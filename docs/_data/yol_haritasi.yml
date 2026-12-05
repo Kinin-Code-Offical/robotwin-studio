@@ -4006,6 +4006,48 @@ asamalar:
     oncelik: P1
     durum: yapilacak
     not: '5 Aralık''ta deneylerin paralel koşusu ölçülürken bulundu.'
+  - id: tel-isinma
+    baslik: 'İnce tel ve kablo akımla ısınır, kızarır, erir ve ark atar'
+    ayrinti: 'Bir kablo ya da ince tel kendi direncinin akımla ısıttığı kadar ısınır (bakırın direnci sıcaklıkla artar), havaya taşınım ve ışınımla soğur. Kızgın tel sıcaklığına göre koyu kızıldan turuncuya, sarıya ve beyaza parlar (siyah cisim rengi) ve ortama ışık verir; yalıtımı yumuşar, dumanlanır, yanar. Erime sıcaklığını geçince kopar; kopan uçlar arasında gerilim yetiyorsa mavi beyaz bir ark yanar, ark gerilimi ve uçlar açıldıkça söner. Sigortanın teli aynı modeldir: ayrı bir kural yok. Bitti: 12 V aküye bağlı 0,1 mm bakır tel kızarıp kopuyor, kopma anı ve ark süresi ölçülebilir; kalın kablo aynı akımı ısınmadan taşıyor.'
+    alan: Fizik
+    oncelik: P1
+    durum: yapilacak
+    not: '5 Aralık''ta kullanıcının isteğiyle 0.13''e eklendi.'
+  - id: sigorta-kutusu
+    baslik: 'Sigorta türleri, sigorta kutusu ve otomatik sigorta'
+    ayrinti: 'Hızlı ve gecikmeli cam sigortalar (5×20, 6,3×32), otomotiv bıçak sigortaları (mini, standart, maksi), seramik sigortalar ve üreticilerin erime eğrileri (I²t); sigorta yuvaları ve birden çok sigortalı sigorta kutusu (dünyada parça, devrede bağlantı); B, C ve D eğrili otomatik sigorta (ısıl ve manyetik açma) ile kaçak akım rölesi. Atan cam sigortanın içinde tel kopuk ve kararmış görünür. Bitti: aşırı yükte doğru sigorta eğrisinin dediği sürede atıyor, kısa devrede otomatik sigortanın manyetik kısmı anında açıyor.'
+    alan: Devre ve PCB
+    oncelik: P1
+    durum: yapilacak
+    not: '5 Aralık''ta kullanıcının isteğiyle 0.13''e eklendi.'
+  - id: em-alan
+    baslik: 'Manyetik alan: teller, bobinler ve mıknatıslar'
+    ayrinti: 'Akım taşıyan her kablonun ve bobinin manyetik alanı Biot–Savart ile, mıknatısınki kendi mıknatıslanmasıyla hesaplanır; alanlar üst üste biner. İki paralel tel birbirini çeker ya da iter (Ampère), pusula ve manyetometre sensörü dünyanın alanını ve yakındaki kabloları görür, Hall sensörü mıknatısı okur. Alan çizgileri ve şiddet haritası görünümde açılır. Bitti: düz telin ve solenoidin alanı formülüyle, iki telin kuvveti Ampère tanımıyla birebir.'
+    alan: Fizik
+    oncelik: P1
+    durum: yapilacak
+    not: '5 Aralık''ta kullanıcının isteğiyle 0.13''e eklendi.'
+  - id: em-induksiyon
+    baslik: 'İndüksiyon, bobin çekirdeği ve kıvılcım'
+    ayrinti: 'Bobinden geçen mıknatıs gerilim üretir (Faraday), dönen mıknatıs jeneratör olur, iletken plakada girdap akımı frenler. Bobin çekirdeği doyar, iki bobin birbirine bağlanır (transformatör). Bobin akımı kesilince kontakta kıvılcım çakar: hava, aralığa ve basınca göre (Paschen) delinir; röle ve anahtar kontakları her açılışta aşınır. Kıvılcım ve ark görünür ve ses çıkarır. Bitti: düşen mıknatısın bobinde ürettiği gerilim ve bakır borudaki yavaş düşüşü ölçümle örtüşüyor; 1 mm aralığın delinme gerilimi Paschen eğrisinde.'
+    alan: Fizik
+    oncelik: P1
+    durum: yapilacak
+    not: '5 Aralık''ta kullanıcının isteğiyle 0.13''e eklendi.'
+  - id: isi-etken
+    baslik: 'Soğuk ve sıcağın elektrik parçalarına etkisi'
+    ayrinti: 'Her parça kendi sıcaklığında çalışır: direnç sıcaklık katsayısıyla, LEDin ileri gerilimi ve parlaklığı, pilin kapasitesi ve iç direnci soğukta, motorun sargı direnci ısınınca, kondansatörün kapasitesi, kristalin frekansı, LCDnin tepkisi soğukta. Sıcaklık dünyanın ısısından gelir (ortam, güneş, yakın sıcak parça). Bitti: -20 °Cde LiPonun verdiği enerji ve +60 °Cde LEDin ışığı üretici eğrisinde.'
+    alan: Sıvı ve ısı
+    oncelik: P1
+    durum: yapilacak
+    not: '5 Aralık''ta kullanıcının isteğiyle 0.13''e eklendi.'
+  - id: basliksiz-render-kumas
+    baslik: 'Başsız render: kumaş, esnek gövde, açık su ve karmaşık geometri'
+    ayrinti: 'render.frame ve render videosu kumaşı parçacıklarıyla, esnek gövdeyi eğilmiş hâliyle, açık suyu dalgalarıyla, sıvıyı ve karmaşık CAD geometrisini uygulamadaki gibi çizer. Belirleyicilik: aynı dünya, tohum ve kamera her platformda aynı resmi verir (görüntü özeti testte tutulur); kumaşın, esnek gövdenin ve üretilen geometrinin (boolean, dolgu, delik, yuvarlatma) sonucu çalıştırmadan çalıştırmaya bit bit aynı. Bitti: her biri için bir test, başsız resim uygulamanın kaydıyla eşdeğer.'
+    alan: API ve Headless
+    oncelik: P1
+    durum: yapilacak
+    not: '5 Aralık''ta kullanıcının isteğiyle 0.13''e eklendi.'
 - id: s014
   surum: '0.14'
   ad: 'Gerçek donanım ve dijital ikiz'
