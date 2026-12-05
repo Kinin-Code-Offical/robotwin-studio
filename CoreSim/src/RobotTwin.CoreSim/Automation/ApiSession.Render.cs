@@ -93,9 +93,34 @@ namespace RobotTwin.CoreSim.Automation
             if (light is { } l && l.Length < 1e-9) throw ApiException.BadParam("light", "a direction, not [0, 0, 0]");
             double exposure = J.Num(p, "exposure", 0.05, 20) ?? 1;
             int k = samples == 16 ? 4 : samples == 4 ? 2 : 1;
-            var reading = RayCamera.Render(r, eye, LookAt(eye, target), w * k, h * k, fov, max, output, null, "render", tint, J.Bool(p, "shadows", false), light, exposure,
-                default, cam.OrthoHeight, HiddenOf(p));
+            var (section, ghosts, ghostAlpha, transparent, crop) = PictureOptions(p, output, w, h);
+            var hidden = HiddenOf(p);
+            var look = LookAt(eye, target);
+            var reading = RayCamera.Render(r, eye, look, w * k, h * k, fov, max, output, null, "render", tint, J.Bool(p, "shadows", false), light, exposure,
+                default, cam.OrthoHeight, hidden, section);
+            if (ghosts != null)
+            {
+                // [render-kamera] the see-through objects: the picture without them, the picture with them laid over it
+                var without = new HashSet<string>(hidden ?? (IEnumerable<string>)Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+                without.UnionWith(ghosts);
+                var behind = RayCamera.Render(r, eye, look, w * k, h * k, fov, max, output, null, "render", tint, J.Bool(p, "shadows", false), light, exposure,
+                    default, cam.OrthoHeight, without, section);
+                Blend(reading, behind, ghostAlpha);
+                reading["ghost"] = J.Strs(ghosts);
+            }
+
+            if (transparent)
+            {
+                // [render-kamera] what is no object (the sky, the floor) clear: the objects' picture by its own id
+                var ids = RayCamera.Render(r, eye, look, w * k, h * k, fov, max, CameraOutput.Instance, null, "render", null, false, null, 1,
+                    default, cam.OrthoHeight, hidden, section);
+                WithAlpha(reading, Convert.FromBase64String((string)ids["data"]!));
+            }
+
             if (k > 1) Downsample(reading, w, h, k);
+            if (crop is { } c) Crop(reading, c.X, c.Y, c.W, c.H);
+            if (transparent) reading["png"] = Convert.ToBase64String(Formats.PngImage.Encode(Convert.FromBase64String((string)reading["data"]!), (int)reading["width"]!, (int)reading["height"]!, 4));
+            if (section is { } cut) reading["section"] = new JsonObject { ["point"] = J.V(cut.Point), ["normal"] = J.V(cut.Normal) };
             if (J.Str(p, "camera") is { } named) reading["camera"] = named;
             reading["fov_deg"] = J.N(fov);
             reading["eye"] = J.V(eye);

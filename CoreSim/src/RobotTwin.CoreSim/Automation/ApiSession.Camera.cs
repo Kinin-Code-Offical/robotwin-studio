@@ -175,6 +175,96 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>The objects a picture leaves out, by id.</summary>
+        /// <summary>
+        /// [render-kamera] A picture's cut, see-through objects, clear background and crop, checked before anything is drawn:
+        /// section {point, normal} (what is on the normal's side is cut away), ghost [objects] with ghost_alpha (0 … 1, 0.35),
+        /// background sky | transparent, crop [x, y, width, height] in the picture's pixels.
+        /// </summary>
+        private ((Vec3 Point, Vec3 Normal)? Section, List<string>? Ghosts, double GhostAlpha, bool Transparent, (int X, int Y, int W, int H)? Crop) PictureOptions(JsonObject? p, CameraOutput output, int w, int h)
+        {
+            (Vec3, Vec3)? section = null;
+            if (J.Get(p, "section") is { } s)
+            {
+                if (s is not JsonObject so) throw ApiException.BadParam("section", "{point: [x, y, z], normal: [x, y, z]}: what is on the normal's side is cut away");
+                var pt = J.Vec(so, "point", 1e4) ?? throw ApiException.BadParam("section.point", "the plane's point [x, y, z] (m)");
+                var n = J.Vec(so, "normal", 1e6) ?? throw ApiException.BadParam("section.normal", "the plane's normal [x, y, z], toward the side cut away");
+                if (n.Length < 1e-9) throw ApiException.BadParam("section.normal", "a direction, not [0, 0, 0]");
+                section = (pt, n.Normalized());
+            }
+
+            List<string>? ghosts = null;
+            if (J.StrList(p, "ghost") is { Count: > 0 } g)
+            {
+                if (output != CameraOutput.Rgb) throw ApiException.BadParam("ghost", "see-through objects are drawn in a colour picture (output rgb)");
+                ghosts = g.Select(x => ObjectId(x)).ToList();
+            }
+
+            double alpha = J.Num(p, "ghost_alpha", 0, 1) ?? 0.35;
+            string background = J.Str(p, "background") ?? "sky";
+            if (background != "sky" && background != "transparent") throw ApiException.BadParam("background", "sky | transparent");
+            bool transparent = background == "transparent";
+            if (transparent && output != CameraOutput.Rgb) throw ApiException.BadParam("background", "a clear background is a colour picture's (output rgb)");
+            (int, int, int, int)? crop = null;
+            if (J.Get(p, "crop") is { } c)
+            {
+                if (output == CameraOutput.Points) throw ApiException.BadParam("crop", "a point cloud has no pixels to crop");
+                var v = c is JsonArray a && a.Count == 4 && a.All(x => x is JsonValue xv && xv.TryGetValue(out double _)) ? a.Select(x => (double)x!).ToArray() : null;
+                if (v == null || v.Any(x => x < 0 || Math.Abs(x - Math.Round(x)) > 1e-9)) throw ApiException.BadParam("crop", "[x, y, width, height]: whole pixels of the picture");
+                int cx = (int)v[0], cy = (int)v[1], cw = (int)v[2], chh = (int)v[3];
+                if (cw < 1 || chh < 1 || cx + cw > w || cy + chh > h)
+                    throw new ApiException(ApiException.InvalidParams, "the crop must lie inside the " + w + " × " + h + " picture", "invalid_param", "crop")
+                    { Received = c.DeepClone(), Expected = new JsonObject { ["width"] = w, ["height"] = h } };
+                crop = (cx, cy, cw, chh);
+            }
+
+            return (section, ghosts, alpha, transparent, crop);
+        }
+
+        /// <summary>[render-kamera] The see-through objects: the picture with them laid at <paramref name="alpha"/> over the one without them.</summary>
+        private static void Blend(JsonObject front, JsonObject behind, double alpha)
+        {
+            var a = Convert.FromBase64String((string)front["data"]!);
+            var b = Convert.FromBase64String((string)behind["data"]!);
+            for (int i = 0; i < a.Length && i < b.Length; i++) a[i] = (byte)Math.Round(alpha * a[i] + (1 - alpha) * b[i]);
+            front["data"] = Convert.ToBase64String(a);
+        }
+
+        /// <summary>[render-kamera] A colour picture made RGBA: clear where no object is (the id picture's 0: the sky and the floor).</summary>
+        private static void WithAlpha(JsonObject reading, byte[] ids)
+        {
+            var rgb = Convert.FromBase64String((string)reading["data"]!);
+            int n = rgb.Length / 3;
+            var rgba = new byte[n * 4];
+            for (int i = 0; i < n; i++)
+            {
+                rgba[i * 4] = rgb[i * 3];
+                rgba[i * 4 + 1] = rgb[i * 3 + 1];
+                rgba[i * 4 + 2] = rgb[i * 3 + 2];
+                rgba[i * 4 + 3] = ids[i * 2] != 0 || ids[i * 2 + 1] != 0 ? (byte)255 : (byte)0;
+            }
+
+            reading["data"] = Convert.ToBase64String(rgba);
+            reading["encoding"] = "rgba8";
+            reading["step"] = (int)reading["width"]! * 4;
+        }
+
+        /// <summary>[render-kamera] A region of the picture: its pixels, its size and its principal point moved with it.</summary>
+        private static void Crop(JsonObject reading, int x0, int y0, int cw, int ch)
+        {
+            var all = Convert.FromBase64String((string)reading["data"]!);
+            int w = (int)reading["width"]!;
+            int bpp = all.Length / Math.Max(1, w * (int)reading["height"]!);
+            var part = new byte[cw * ch * bpp];
+            for (int y = 0; y < ch; y++) Buffer.BlockCopy(all, ((y0 + y) * w + x0) * bpp, part, y * cw * bpp, cw * bpp);
+            reading["data"] = Convert.ToBase64String(part);
+            reading["width"] = cw;
+            reading["height"] = ch;
+            reading["step"] = cw * bpp;
+            if (reading["cx"] is { } cxv) reading["cx"] = J.N((double)cxv - x0);
+            if (reading["cy"] is { } cyv) reading["cy"] = J.N((double)cyv - y0);
+            reading["crop"] = new JsonArray(x0, y0, cw, ch);
+        }
+
         private HashSet<string>? HiddenOf(JsonObject? p)
         {
             var names = J.StrList(p, "hide");
@@ -204,22 +294,23 @@ namespace RobotTwin.CoreSim.Automation
         private static void Downsample(JsonObject reading, int w, int h, int k)
         {
             var big = Convert.FromBase64String((string)reading["data"]!);
-            var small = new byte[w * h * 3];
+            int ch = (string?)reading["encoding"] == "rgba8" ? 4 : 3;   // [render-kamera] a clear background's alpha averaged too
+            var small = new byte[w * h * ch];
             int bw = w * k;
             for (int y = 0; y < h; y++)
                 for (int x = 0; x < w; x++)
-                    for (int c = 0; c < 3; c++)
+                    for (int c = 0; c < ch; c++)
                     {
                         int sum = 0;
                         for (int dy = 0; dy < k; dy++)
-                            for (int dx = 0; dx < k; dx++) sum += big[((y * k + dy) * bw + x * k + dx) * 3 + c];
-                        small[(y * w + x) * 3 + c] = (byte)((sum + k * k / 2) / (k * k));
+                            for (int dx = 0; dx < k; dx++) sum += big[((y * k + dy) * bw + x * k + dx) * ch + c];
+                        small[(y * w + x) * ch + c] = (byte)((sum + k * k / 2) / (k * k));
                     }
 
             reading["data"] = Convert.ToBase64String(small);
             reading["width"] = w;
             reading["height"] = h;
-            reading["step"] = w * 3;
+            reading["step"] = w * ch;
             foreach (var key in new[] { "fx", "fy", "cx", "cy" })
                 if (reading[key] is { } v) reading[key] = J.N((double)v / k);
             if (reading["metres_per_pixel"] is { } m) reading["metres_per_pixel"] = J.N((double)m * k);

@@ -4728,12 +4728,13 @@ asamalar:
     ayrinti: '720p–4K ve üstü; perspektif ve ortografik; ön, arka, yan, üst ve izometrik görünüm; nesneye yakınlaşma, nesneyi izleyen kamera, kesit, nesne gizleme ve saydamlaştırma, patlatılmış görünüm, saydam arka planlı PNG, kırpılmış bölge.'
     alan: API ve Headless
     oncelik: P1
-    durum: kismen
-    tarih: 2026-12-05
+    durum: bitti
+    tarih: 2026-12-06
+    kanit: 'CoreSim/tests/RobotTwin.CoreSim.Tests/ApiPictureOptionsTests.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/ApiCameraTests.cs'
     kim: Test ve API oturumu
     dis: 'AI 1'
     baglanti: gelistirici/tasarim/api-0.13.md
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 5 Aralık: 4096 piksel ve 64 MB sınırı, focal_mm/sensor_mm, ortografik, hazır görünümler, samples, hide, camera.add/list/remove ve izleyen kamera (ApiCameraTests).'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 5 Aralık: 4096 piksel ve 64 MB sınırı, focal_mm/sensor_mm, ortografik, hazır görünümler, samples, hide, camera.add/list/remove ve izleyen kamera (ApiCameraTests). 6 Aralık: section, ghost, background: transparent (RGBA, PNG) ve crop (ApiPictureOptionsTests). 0.14''e kalan: çok çekirdekte çizim ve patlatılmış görünüm.'
   - id: analiz-katmanlari
     baslik: 'Bilimsel analiz katmanları renderda'
     ayrinti: 'Gerilme (von Mises, asal), sıcaklık ve ısı akısı, hız, basınç, girdap ve akış çizgisi, gerçek ve büyütülmüş şekil değiştirme, temas ve eklem kuvvetleri, titreşim biçimleri, akım yoğunluğu ve gerilim düşümü, kaldırma merkezi; birden çok katman üst üste; renk ölçeği, birim ve büyütme elle.'

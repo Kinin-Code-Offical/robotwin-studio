@@ -4,7 +4,7 @@ using RobotTwin.CoreSim.Pcb;
 
 namespace RobotTwin.CoreSim.Formats
 {
-    /// <summary>[belge-goruntu] An 8-bit RGB picture as a PNG file (one IDAT, no filter), written without an imaging library.</summary>
+    /// <summary>[belge-goruntu] An 8-bit RGB (or [render-kamera] RGBA) picture as a PNG file (one IDAT, no filter), written without an imaging library.</summary>
     public static class PngImage
     {
         private static readonly uint[] Crc = BuildCrc();
@@ -22,18 +22,23 @@ namespace RobotTwin.CoreSim.Formats
             return t;
         }
 
-        public static byte[] Encode(byte[] rgb, int width, int height)
+        public static byte[] Encode(byte[] rgb, int width, int height) => Encode(rgb, width, height, 3);
+
+        /// <summary>A picture of 3 (RGB) or 4 (RGBA, its alpha straight) bytes a pixel.</summary>
+        public static byte[] Encode(byte[] pixels, int width, int height, int channels)
         {
-            if (rgb.Length != width * height * 3) throw new ArgumentException("rgb must hold width × height × 3 bytes", nameof(rgb));
-            var raw = new byte[(width * 3 + 1) * height];
-            for (int y = 0; y < height; y++) Buffer.BlockCopy(rgb, y * width * 3, raw, y * (width * 3 + 1) + 1, width * 3);
+            if (channels != 3 && channels != 4) throw new ArgumentException("3 (RGB) or 4 (RGBA) channels", nameof(channels));
+            if (pixels.Length != width * height * channels) throw new ArgumentException("the pixels must hold width × height × channels bytes", nameof(pixels));
+            int row = width * channels;
+            var raw = new byte[(row + 1) * height];
+            for (int y = 0; y < height; y++) Buffer.BlockCopy(pixels, y * row, raw, y * (row + 1) + 1, row);
             using var ms = new MemoryStream();
             ms.Write(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }, 0, 8);
             var ihdr = new byte[13];
             Put(ihdr, 0, (uint)width);
             Put(ihdr, 4, (uint)height);
             ihdr[8] = 8;   // bits a channel
-            ihdr[9] = 2;   // RGB
+            ihdr[9] = (byte)(channels == 4 ? 6 : 2);   // RGBA or RGB
             Chunk(ms, "IHDR", ihdr);
             Chunk(ms, "IDAT", PdfFile.Zlib(raw));
             Chunk(ms, "IEND", Array.Empty<byte>());

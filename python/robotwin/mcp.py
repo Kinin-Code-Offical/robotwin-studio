@@ -239,13 +239,22 @@ TOOLS: List[Tool] = [
          "A picture of the world now from any viewpoint: with nothing given the whole scene is framed; object looks at one "
          "object; eye and target ([x, y, z] m) place the camera. overlay \"temperature\" tints every part by its temperature, "
          "\"stress\" the flexible bodies by their stress against their yield (blue low, red at yield). output \"segmentation\" "
-         "or \"instance\" gives each pixel's class or object (with the legend), \"points\" the point cloud's size, \"depth\" distances.",
+         "or \"instance\" gives each pixel's class or object (with the legend), \"points\" the point cloud's size, \"depth\" distances. "
+         "hide leaves objects out, ghost draws them see-through, section {point, normal} cuts away the normal's side, background "
+         "transparent gives a PNG with only the objects, crop [x, y, width, height] a region.",
          _schema({"object": {"type": "string"}, "output": {"type": "string", "enum": ["rgb", "depth", "segmentation", "instance", "points"]},
                   "eye": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
                   "target": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
                   "width": {"type": "integer", "minimum": 8, "maximum": 1280}, "height": {"type": "integer", "minimum": 8, "maximum": 960},
-                  "overlay": {"type": "string", "enum": ["temperature", "stress"]}, "depth": {"type": "boolean"}}),
-         lambda sim, a: sim.call("render.frame", **_pick(a, "object", "output", "eye", "target", "width", "height", "overlay", "depth")), read_only=True),
+                  "overlay": {"type": "string", "enum": ["temperature", "stress"]}, "depth": {"type": "boolean"},
+                  "view": {"type": "string", "enum": ["front", "back", "left", "right", "top", "iso"]},
+                  "hide": {"type": "array", "items": {"type": "string"}}, "ghost": {"type": "array", "items": {"type": "string"}},
+                  "background": {"type": "string", "enum": ["sky", "transparent"]},
+                  "crop": {"type": "array", "items": {"type": "integer", "minimum": 0}, "minItems": 4, "maxItems": 4},
+                  "section": {"type": "object", "properties": {"point": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+                                                               "normal": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}}}}),
+         lambda sim, a: sim.call("render.frame", **_pick(a, "object", "output", "eye", "target", "width", "height", "overlay", "depth",
+                                                         "view", "hide", "ghost", "background", "crop", "section")), read_only=True),
     Tool("run_analysis", "Record a run",
          "Runs the loaded world from its start for seconds (a copy: the live run is not touched) the way the app's render does "
          "and records every channel: positions, speeds, forces, currents, voltages, temperatures, machines, radio. stress "
@@ -598,11 +607,14 @@ def _content(result: Any) -> List[dict]:
         if isinstance(node, dict):
             if "data" in node and node.get("encoding") == "xyz32":   # a point cloud: its count, not its bytes
                 return {k: v for k, v in node.items() if k != "data"}
-            if "data" in node and node.get("encoding") in ("rgb8", "32FC1", "mono16"):
-                png = _picture(node) if node.get("encoding") != "mono16" else _mask_picture(node)
+            if "data" in node and node.get("encoding") in ("rgb8", "rgba8", "32FC1", "mono16"):
+                if node.get("encoding") == "rgba8":   # [render-kamera] a clear background: the server's own PNG
+                    png = base64.b64decode(node["png"]) if node.get("png") else None
+                else:
+                    png = _picture(node) if node.get("encoding") != "mono16" else _mask_picture(node)
                 if png is not None:
                     pictures.append({"type": "image", "data": base64.b64encode(png).decode("ascii"), "mimeType": "image/png"})
-                    rest = {k: v for k, v in node.items() if k != "data"}
+                    rest = {k: v for k, v in node.items() if k not in ("data", "png")}
                     rest["picture"] = len(pictures)
                     return rest
             return {k: lift(v) for k, v in node.items()}

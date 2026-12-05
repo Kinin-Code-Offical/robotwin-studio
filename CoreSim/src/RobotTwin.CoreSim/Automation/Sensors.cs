@@ -894,7 +894,7 @@ namespace RobotTwin.CoreSim.Automation
         /// </summary>
         public static JsonObject Render(SimRunner runner, Vec3 p, Quat q, int w, int h, double fovDeg, double max, CameraOutput output, string? ignore, string frame,
             Func<SceneBody?, (double R, double G, double B)?>? tint = null, bool shadows = false, Vec3? lightTo = null, double exposure = 1, LensDistortion lens = default,
-            double orthoHeight = 0, ISet<string>? hidden = null)
+            double orthoHeight = 0, ISet<string>? hidden = null, (Vec3 Point, Vec3 Normal)? section = null)
         {
             double fov = fovDeg * Math.PI / 180;
             // [render-kamera] an orthographic camera: parallel rays from a plane orthoHeight high, the pixels that many metres apart
@@ -934,12 +934,28 @@ namespace RobotTwin.CoreSim.Automation
                         ray = q.Rotate(new Vec3(1, 0, 0));
                     }
 
-                    SceneRayHit hh;
-                    bool hit = tiles != null ? tiles.Scene.RaycastAmong(from, ray, max, out hh, tiles.At(u, v))
-                        : hidden != null ? runner.RaycastWhere(from, ray, max, shown, out hh) : runner.Raycast(from, ray, max, ignore, out hh);
+                    // [render-kamera] a section: what is on the normal's side of the plane is cut away, the ray starts where it
+                    // enters the kept side and ends where it would leave it (its distance still from the camera)
+                    double startT = 0, rayMax = max;
+                    if (section is { } cut)
+                    {
+                        double s0 = cut.Normal.Dot(from - cut.Point), dn = cut.Normal.Dot(ray);
+                        if (s0 > 0)
+                        {
+                            if (dn >= -1e-12) startT = double.PositiveInfinity;   // it never comes back to the kept side
+                            else startT = s0 / -dn;
+                        }
+                        else if (dn > 1e-12) rayMax = Math.Min(rayMax, -s0 / dn);
+                        if (startT > 0 && double.IsFinite(startT)) from += ray * startT;
+                        rayMax -= double.IsFinite(startT) ? startT : rayMax;
+                    }
+
+                    SceneRayHit hh = default;
+                    bool hit = rayMax > 0 && (tiles != null ? tiles.Scene.RaycastAmong(from, ray, rayMax, out hh, tiles.At(u, v))
+                        : hidden != null ? runner.RaycastWhere(from, ray, rayMax, shown, out hh) : runner.Raycast(from, ray, rayMax, ignore, out hh));
                     // [basliksiz-render-kumas] a CAD part's hull: past it, to its own mesh (a surface) and what is behind
                     if (hit && hh.Body != null && drawnAsMesh.Count > 0 && !notDrawnAsMesh(hh.Body))
-                        hit = runner.RaycastWhere(from, ray, max, notDrawnAsMesh, out hh);
+                        hit = runner.RaycastWhere(from, ray, rayMax, notDrawnAsMesh, out hh);
                     int k = (v * w + u) * bpp;
                     // [d20-9] a clear body in the way: what is behind it, and how much of its light gets through
                     double clear = hit && hh.Body != null ? Optics.Of(hh.Body) : 0;
@@ -948,7 +964,7 @@ namespace RobotTwin.CoreSim.Automation
                     double through = 0;
                     if (clear > 0 && output != CameraOutput.Segmentation && output != CameraOutput.Instance)
                     {
-                        behindHit = runner.RaycastOptical(from, ray, max, ignore, 0, out behind, out through);
+                        behindHit = runner.RaycastOptical(from, ray, rayMax, ignore, 0, out behind, out through);
                         if (output == CameraOutput.Depth || output == CameraOutput.Points)
                         {
                             hit = behindHit;   // a depth camera's light goes through glass too
@@ -961,7 +977,7 @@ namespace RobotTwin.CoreSim.Automation
                     RayHit surfaceHit = default;
                     // through a clear body (water in a glass) to what is behind it; a picture of classes sees the glass
                     bool throughGlass = clear > 0 && output != CameraOutput.Segmentation && output != CameraOutput.Instance;
-                    double reach = !hit ? max : throughGlass ? (behindHit ? behind.Distance : max) : hh.Distance;
+                    double reach = !hit ? rayMax : throughGlass ? (behindHit ? behind.Distance : rayMax) : hh.Distance;
                     foreach (var s in surfaces)
                     {
                         if (!s.Raycast(from, ray, reach, out var sh) || sh.Distance >= reach) continue;
@@ -978,7 +994,7 @@ namespace RobotTwin.CoreSim.Automation
                         {
                             case CameraOutput.Depth:
                             {
-                                var bytes = BitConverter.GetBytes((float)surfaceHit.Distance);
+                                var bytes = BitConverter.GetBytes((float)(surfaceHit.Distance + startT));
                                 if (!BitConverter.IsLittleEndian) Array.Reverse(bytes);
                                 Buffer.BlockCopy(bytes, 0, data, sk, 4);
                                 continue;
@@ -1040,7 +1056,7 @@ namespace RobotTwin.CoreSim.Automation
                     {
                         case CameraOutput.Depth:
                         {
-                            float dist = hit ? (float)hh.Distance : float.PositiveInfinity;
+                            float dist = hit ? (float)(hh.Distance + startT) : float.PositiveInfinity;   // from the camera, a section's start included
                             var bytes = BitConverter.GetBytes(dist);
                             if (!BitConverter.IsLittleEndian) Array.Reverse(bytes);
                             Buffer.BlockCopy(bytes, 0, data, k, 4);
