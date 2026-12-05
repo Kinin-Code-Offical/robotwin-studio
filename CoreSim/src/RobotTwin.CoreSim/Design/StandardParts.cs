@@ -219,12 +219,24 @@ namespace RobotTwin.CoreSim.Design
                 P("tolerance", "Tolerans", "30", "%"))
                 .TwoPin();
 
+            // [sigorta-kutusu] its element is a wire heated by its current (Analog/Devices/HeatedWire.cs), sized from its kind's
+            // melting I²t and fusing current: its time–current curve, its glow and its arc are the wire's
             Def(lib, "fuse", "Sigorta", Passive, "F", SymbolKind.Fuse, "AXIAL-600", "rating",
-                c => c.Add(new Fuse(c.RefDes, c.Pin("A"), c.Pin("B"), c.Num("rating", 1))
+                c =>
                 {
-                    TimeConstant = c.Text("speed") == "slow" ? 5.0 : 0.1
-                }),
-                P("rating", "Akım", "1", "A"), P("speed", "Tip", "fast", "", "fast", "slow"))
+                    string body = c.Text("body") is { Length: > 0 } bd ? bd : "glass";
+                    bool slow = c.Text("speed") == "slow";
+                    string kind = body switch
+                    {
+                        "glass32" => slow ? "glass32-slow" : "glass32",
+                        "ceramic" => slow ? "ceramic-slow" : "ceramic",
+                        "blade" or "blade-mini" or "blade-maxi" => body,
+                        _ => slow ? "slow" : "fast"
+                    };
+                    c.Add(HeatedWire.Fuse(c.RefDes, c.Pin("A"), c.Pin("B"), c.Num("rating", 1), kind));
+                },
+                P("rating", "Akım", "1", "A"), P("speed", "Tip", "fast", "", "fast", "slow"),
+                P("body", "Gövde", "glass", "", "glass", "glass32", "ceramic", "blade-mini", "blade", "blade-maxi"))
                 .TwoPin();
 
             Def(lib, "capacitor", "Kondansatör", Passive, "C", SymbolKind.Capacitor, "RADIAL-2.5", "capacitance",
@@ -286,6 +298,11 @@ namespace RobotTwin.CoreSim.Design
             Preset(lib, "ldr-gl5528", "LDR GL5528", "ldr", Passive, "5 mm fotodirenç, 10-20 kΩ @10 lux", "resistance=15k;gamma=0.7");
             Preset(lib, "fuse-500mA", "Sigorta 500 mA", "fuse", Passive, "Hızlı atan cam sigorta", "rating=0.5");
             Preset(lib, "fuse-2A-slow", "Sigorta 2 A (gecikmeli)", "fuse", Passive, "Gecikmeli, motor devreleri için", "rating=2;speed=slow");
+            Preset(lib, "fuse-10A-ceramic", "Seramik sigorta 10 A", "fuse", Passive, "Kumlu, yüksek kesme kapasiteli 5×20", "rating=10;body=ceramic");
+            Preset(lib, "fuse-5A-6x32", "Cam sigorta 5 A (6,3×32)", "fuse", Passive, "Hızlı atan 6,3×32", "rating=5;body=glass32");
+            Preset(lib, "fuse-blade-mini-5A", "Mini bıçak sigorta 5 A", "fuse", Passive, "Otomotiv, mini", "rating=5;body=blade-mini");
+            Preset(lib, "fuse-blade-10A", "Bıçak sigorta 10 A", "fuse", Passive, "Otomotiv, standart", "rating=10;body=blade");
+            Preset(lib, "fuse-blade-maxi-40A", "Maksi bıçak sigorta 40 A", "fuse", Passive, "Otomotiv, maksi", "rating=40;body=blade-maxi");
             Preset(lib, "polyfuse-500mA", "PTC Sigorta 500 mA", "fuse", Passive, "Kendini sıfırlayan polyfuse", "rating=0.5;speed=slow;footprint=RADIAL-5.0");
 
             foreach (var (value, label) in new[] { ("10p", "10 pF"), ("22p", "22 pF"), ("100p", "100 pF"), ("1n", "1 nF"), ("10n", "10 nF"), ("100n", "100 nF"), ("1u", "1 µF") })

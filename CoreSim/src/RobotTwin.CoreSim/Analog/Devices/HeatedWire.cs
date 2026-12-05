@@ -155,6 +155,19 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// <summary>Whether a melted wire may strike an arc (a fuse's sand quenches it: false).</summary>
         public bool CanArc { get; set; } = true;
 
+        /// <summary>
+        /// [sigorta-kutusu] Heat that leaves along the conductor to what holds its ends (W/K, its mean excess temperature to
+        /// the ambient): a fuse element soldered into its end caps loses most of its heat this way (for a uniformly heated
+        /// wire whose ends are held at the ambient, 12·k·A/L).
+        /// </summary>
+        public double EndConductance { get; set; }
+
+        /// <summary>[sigorta-kutusu] A fuse's rated current (A); NaN for a wire. A fuse that melts has blown (fuse_blown).</summary>
+        public double FuseRating { get; set; } = double.NaN;
+
+        /// <summary>[sigorta-kutusu] The fuse's kind as its part names it (fast, slow, blade …), for what it says.</summary>
+        public string FuseKind { get; set; } = string.Empty;
+
         /// <summary>The ambient the wire cools to (°C); NaN: the simulator's.</summary>
         public double AmbientC { get; set; } = double.NaN;
 
@@ -205,7 +218,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double d = OuterDiameter, area = Math.PI * d * Length;
             double t = tempC + 273.15, ta = ambientC + 273.15;
             double eps = Insulation > 0 && _insulation < 3 ? 0.9 : Material.Emissivity;
-            double rad = eps * Sigma * area * (t * t * t * t - ta * ta * ta * ta);
+            double rad = eps * Sigma * area * (t * t * t * t - ta * ta * ta * ta) + EndConductance * (tempC - ambientC);
             if (InVacuum) return rad;
             double dt = t - ta;
             if (Math.Abs(dt) < 1e-9) return rad;
@@ -330,7 +343,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
                     if (got >= need)
                     {
                         _melted = 1;
-                        Part(ctx, power);
+                        Part(ctx, ctx.Time - (left - need / net));
                         return;
                     }
 
@@ -375,8 +388,11 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
         }
 
-        /// <summary>It melts through: the circuit opens, or an arc takes the current on if there is enough of it.</summary>
-        private void Part(AcceptContext ctx, double power)
+        /// <summary>
+        /// It melts through at <paramref name="when"/> (inside the step just taken): the circuit opens, or an arc takes the
+        /// current on if there is enough of it.
+        /// </summary>
+        private void Part(AcceptContext ctx, double when)
         {
             if (!ctx.EnableDamage)
             {
@@ -385,8 +401,20 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
 
             double amps = Math.Abs(Current);
-            Fail(FailureMode.Open, EventCodes.WireMelted, $"{amps:F2} A ile eriyip koptu ({Material.MeltingPointC:F0} °C)",
-                Invariant($"melted through at {amps:F2} A ({Material.MeltingPointC:F0} °C)"), ctx);
+            int before = ctx.Events.Count;
+            if (!double.IsNaN(FuseRating))
+                Fail(FailureMode.Open, EventCodes.FuseBlown, $"{amps:F2} A ile attı (anma {FuseRating:G3} A)",
+                    Invariant($"blew at {amps:F2} A (rated {FuseRating:G3} A)"), ctx);
+            else
+                Fail(FailureMode.Open, EventCodes.WireMelted, $"{amps:F2} A ile eriyip koptu ({Material.MeltingPointC:F0} °C)",
+                    Invariant($"melted through at {amps:F2} A ({Material.MeltingPointC:F0} °C)"), ctx);
+            // the event at the moment it parted, not the step's end
+            if (ctx.Events.Count > before && when < ctx.Time && when > ctx.Time - ctx.Dt)
+            {
+                var e = ctx.Events[ctx.Events.Count - 1];
+                ctx.Events[ctx.Events.Count - 1] = new AnalogEvent(when, e.DeviceId, e.Kind, e.Code, e.Message, e.English);
+            }
+
             _temp = Material.MeltingPointC;
             _gap = 0;
             if (CanArc && amps >= Material.ArcMinCurrent && Math.Abs(Voltage) + amps * _r > 0)
@@ -451,6 +479,65 @@ namespace RobotTwin.CoreSim.Analog.Devices
             sink.Write(Id, "ARC", Arcing ? 1.0 : 0.0);
             sink.Write(Id, "GAP", _gap);
             sink.Write(Id, "MELT", _melted);
+        }
+
+        /// <summary>
+        /// [sigorta-kutusu] A fuse's kinds: its element's length (m) inside the body, its nominal melting I²t per square
+        /// ampere of rating (A²s/A²), the current it melts at in the long run per its rating, and whether its body quenches
+        /// the arc. Fast and time-lag glass (IEC 60127-2: holds 1.5·In, opens at 2.1·In; Littelfuse 217 and 218 put I²t
+        /// near 0.7·In² and 4·In²), 6.3 × 32 glass, ceramic sand-filled (the arc quenched), automotive blades (ISO 8820-3:
+        /// holds 1.1·In, opens at 1.35·In).
+        /// </summary>
+        public static (double Length, double I2tPerA2, double FusingRatio, bool Quenched) FuseKindOf(string kind) => kind switch
+        {
+            "slow" => (0.018, 4.0, 1.8, false),
+            "glass32" => (0.028, 0.9, 1.8, false),
+            "glass32-slow" => (0.028, 5.0, 1.8, false),
+            "ceramic" => (0.018, 0.7, 1.8, true),
+            "ceramic-slow" => (0.018, 4.0, 1.8, true),
+            "blade" => (0.006, 2.0, 1.25, false),
+            "blade-mini" => (0.004, 1.5, 1.25, false),
+            "blade-maxi" => (0.010, 3.0, 1.25, false),
+            _ => (0.018, 0.7, 1.8, false)
+        };
+
+        /// <summary>
+        /// The adiabatic constant of a conductor: the I²t (per square metre of its section squared) that takes it from the
+        /// ambient through its melting point with no heat lost, ∫ρ_m·c/ρ_e(T) dT + ρ_m·L_f/ρ_e(T_m) (A²s/m⁴).
+        /// </summary>
+        public static double AdiabaticConstant(WireMaterial m, double ambientC)
+        {
+            double sum = 0;
+            const int n = 400;
+            double dt = (m.MeltingPointC - ambientC) / n;
+            for (int i = 0; i < n; i++)
+            {
+                double tc = ambientC + (i + 0.5) * dt;
+                sum += m.Density * m.SpecificHeat / m.ResistivityAt(tc) * dt;
+            }
+
+            return sum + m.Density * m.LatentHeat / m.ResistivityAt(m.MeltingPointC);
+        }
+
+        /// <summary>
+        /// [sigorta-kutusu] A fuse as its element: a copper wire in its body (still air: radiation only) whose section gives
+        /// its kind's melting I²t at its rating (short faults melt it with no time to lose heat), and whose loss to its end
+        /// caps is what lets it carry its rating and melt at its fusing current in the long run. Everything between (its
+        /// time–current curve) follows from the same heat balance.
+        /// </summary>
+        public static HeatedWire Fuse(string id, int a, int b, double rating, string kind, double ambientC = 25)
+        {
+            rating = Math.Max(1e-3, rating);
+            var (length, i2t, ratio, quenched) = FuseKindOf(kind);
+            var m = WireMaterial.Copper;
+            double area = Math.Sqrt(i2t * rating * rating / AdiabaticConstant(m, ambientC));
+            double d = Math.Sqrt(4 * area / Math.PI);
+            var w = new HeatedWire(id, a, b, m, d, length) { InVacuum = true, CanArc = !quenched, FuseRating = rating, FuseKind = kind };
+            // in the long run it holds at its melting point at ratio × its rating: the ends take what radiation does not
+            double fusing = ratio * rating, rm = m.ResistivityAt(m.MeltingPointC) * length / area;
+            double rad = w.HeatLoss(m.MeltingPointC, ambientC);
+            w.EndConductance = Math.Max(0, (fusing * fusing * rm - rad) / (m.MeltingPointC - ambientC));
+            return w;
         }
 
         /// <summary>A world cable: copper of its gauge in PVC (0.25 of its diameter thick, at least 0.2 mm), plus its plugs.</summary>
