@@ -113,7 +113,7 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
             int size = (n + chunks - 1) / chunks;
             // [perf] On the solver's work team, which stays awake from one iteration to the next (a CG solve makes
             // thousands of products; the thread pool woke its threads for each one).
-            if (Mechanics.WorkTeam.Shared.TryRun(n, size, (from, to) =>
+            if (Mechanics.WorkTeam.Shared.RunOrWait(n, size, (from, to) =>
                 {
                     for (int r = from; r < to; r++) y[r] = RowDot(r, x);
                 }))

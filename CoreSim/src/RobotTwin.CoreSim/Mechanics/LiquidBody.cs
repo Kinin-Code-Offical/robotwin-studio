@@ -1205,7 +1205,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private static void For(int n, Action<int, int> body)
         {
             int chunk = Chunk(n);
-            if (WorkTeam.Shared.TryRun(n, chunk, body)) return;
+            if (WorkTeam.Shared.RunOrWait(n, chunk, body)) return;
             Parallel.ForEach(Partitioner.Create(0, n, chunk), range => body(range.Item1, range.Item2));
         }
 

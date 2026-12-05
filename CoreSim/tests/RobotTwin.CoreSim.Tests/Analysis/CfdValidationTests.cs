@@ -9,6 +9,7 @@ using Xunit.Abstractions;
 namespace RobotTwin.CoreSim.Tests.Analysis
 {
     /// <summary>[analysis] Lattice-Boltzmann flow solver against analytic and benchmark flows.</summary>
+    [Collection("Lbm3D")]   // [per-takim] the flow solvers one after another, each with the whole work team, beside the other tests
     public class CfdValidationTests
     {
         private readonly ITestOutputHelper _out;

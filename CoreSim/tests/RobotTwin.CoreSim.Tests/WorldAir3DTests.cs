@@ -13,6 +13,7 @@ namespace RobotTwin.CoreSim.Tests
     /// drag holds its weight, at the terminal speed that drag gives; a clamped rubber strip in an updraft is lifted by the
     /// air's force on each of its pieces, by what beam theory gives for that force.
     /// </summary>
+    [Collection("Lbm3D")]   // [per-takim] the flow solvers one after another, each with the whole work team, beside the other tests
     public class WorldAir3DTests
     {
         private readonly ITestOutputHelper _out;

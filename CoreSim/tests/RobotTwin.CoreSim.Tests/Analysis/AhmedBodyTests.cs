@@ -15,6 +15,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
     /// the flow on it, and with no wall model its boundary layer is not resolved. A resting no-slip floor or an open
     /// bottom ran away at this Reynolds number.
     /// </summary>
+    [Collection("Lbm3D")]   // [per-takim] the flow solvers one after another, each with the whole work team, beside the other tests
     public class AhmedBodyTests
     {
         private readonly ITestOutputHelper _out;

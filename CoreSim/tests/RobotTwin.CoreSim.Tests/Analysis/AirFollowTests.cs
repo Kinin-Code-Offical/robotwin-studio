@@ -14,6 +14,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
     /// by whole cells while the air stays where it is in the world, so its cells can be fine where a box over its whole path
     /// was coarse.
     /// </summary>
+    [Collection("Lbm3D")]   // [per-takim] the flow solvers one after another, each with the whole work team, beside the other tests
     public class AirFollowTests
     {
         private readonly ITestOutputHelper _out;

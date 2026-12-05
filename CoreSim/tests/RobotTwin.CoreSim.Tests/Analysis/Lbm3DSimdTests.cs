@@ -11,7 +11,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
     /// bit: a sphere at Re 1000 with the eddy viscosity and an absorbing layer, stepped both ways, leaves the same flow and
     /// the same drag, and runs faster.
     /// </summary>
-    [Collection("Lbm3DSimd")]
+    [Collection("Lbm3D")]
     public class Lbm3DSimdTests
     {
         private readonly ITestOutputHelper _out;

@@ -72,5 +72,28 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(200 * 500, a);
             Assert.Equal(200 * 500, b);
         }
+
+        [Fact]
+        public void ASecondThreadWaitsItsTurnAndAPassWithinAPassRunsOnItsOwn()
+        {
+            if (WorkTeam.Shared.Workers == 0) return;
+            // [per-takim] two threads asking at once both get the team (the second waits instead of going to the pool)
+            int a = 0, b = 0, onTeam = 0;
+            Parallel.Invoke(
+                () => { for (int k = 0; k < 200; k++) if (WorkTeam.Shared.RunOrWait(500, 16, (f, t) => Interlocked.Add(ref a, t - f))) Interlocked.Increment(ref onTeam); },
+                () => { for (int k = 0; k < 200; k++) if (WorkTeam.Shared.RunOrWait(500, 16, (f, t) => Interlocked.Add(ref b, t - f))) Interlocked.Increment(ref onTeam); });
+            Assert.Equal(200 * 500, a);
+            Assert.Equal(200 * 500, b);
+            Assert.Equal(400, onTeam);
+            // a job asked for inside a pass cannot wait for the team it is part of: refused at once, done by the caller
+            int nested = 0, done = 0;
+            WorkTeam.Shared.RunOrWait(64, 8, (from, to) =>
+            {
+                if (!WorkTeam.Shared.RunOrWait(4, 1, (x, y) => { })) Interlocked.Increment(ref nested);
+                WorkTeam.For(4, 1, i => Interlocked.Increment(ref done));
+            });
+            Assert.Equal(8, nested);
+            Assert.Equal(32, done);
+        }
     }
 }

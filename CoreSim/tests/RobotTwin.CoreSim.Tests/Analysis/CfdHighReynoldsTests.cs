@@ -17,6 +17,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
     /// sphere) separates too early on a coarse grid and drags too much, +41 % on 14 cells and +18 % on 20 (the local
     /// refinement below gives it the cells it needs). Also [d3-7] a spinning cylinder (Magnus) and [d3-10] a nested fine box.
     /// </summary>
+    [Collection("Lbm3D")]   // [per-takim] the flow solvers one after another, each with the whole work team, beside the other tests
     public class CfdHighReynoldsTests
     {
         private readonly ITestOutputHelper _out;

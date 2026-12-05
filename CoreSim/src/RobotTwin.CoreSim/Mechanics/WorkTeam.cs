@@ -41,6 +41,11 @@ namespace RobotTwin.CoreSim.Mechanics
         private readonly int _workers;
         private Thread[]? _threads;
         private int _busy;   // 1 while a caller runs a pass
+        private readonly object _free = new object();   // pulsed when a pass ends, for callers waiting their turn
+        private int _waiting;
+
+        /// <summary>Whether this thread is inside a pass's body (the caller's or a worker's): a job it starts cannot wait for the team.</summary>
+        [ThreadStatic] private static bool _inPass;
         private readonly object _sleep = new object();   // sleeping workers wait on this
         private Pass? _current;
 
@@ -92,20 +97,47 @@ namespace RobotTwin.CoreSim.Mechanics
             finally
             {
                 Volatile.Write(ref _busy, 0);
+                if (Volatile.Read(ref _waiting) > 0)
+                    lock (_free) Monitor.PulseAll(_free);
             }
         }
 
         /// <summary>
+        /// [per-takim] <see cref="TryRun"/>, waiting its turn while another thread's pass runs (two flow boxes at once take
+        /// the team in turns instead of the second going to the thread pool); false at once when there is no team or this
+        /// thread is inside a pass (it would wait for itself), and the caller runs the job on its own.
+        /// </summary>
+        public bool RunOrWait(int count, int chunk, Action<int, int> body)
+        {
+            if (_workers == 0 || _inPass) return false;
+            while (!TryRun(count, chunk, body))
+            {
+                Interlocked.Increment(ref _waiting);
+                try
+                {
+                    lock (_free)
+                        if (Volatile.Read(ref _busy) != 0) Monitor.Wait(_free, 1);   // the millisecond covers a pulse just missed
+                }
+                finally
+                {
+                    Interlocked.Decrement(ref _waiting);
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>
         /// [split] <paramref name="body"/>(i) for every i in [0, <paramref name="count"/>), one at a time as threads take
-        /// them, on the shared team; in order on the caller's thread when the team is busy (another caller, or a job
-        /// started from inside an item). The first exception is rethrown as it was.
+        /// them, on the shared team (waiting its turn while another thread's pass runs); in order on the caller's thread
+        /// for a job started from inside an item, or with no team. The first exception is rethrown as it was.
         /// </summary>
         public static void Each(int count, Action<int> body)
         {
             bool shared;
             try
             {
-                shared = count > 1 && Shared.TryRun(count, 1, (from, to) =>
+                shared = count > 1 && Shared.RunOrWait(count, 1, (from, to) =>
                 {
                     for (int i = from; i < to; i++) body(i);
                 });
@@ -122,11 +154,11 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>
         /// <paramref name="body"/>(i) for every i in [0, <paramref name="count"/>), <paramref name="chunk"/> at a time,
-        /// on the shared team, or on the thread pool when the team is busy.
+        /// on the shared team (waiting its turn when another thread has it), or on the thread pool from inside a pass.
         /// </summary>
         public static void For(int count, int chunk, Action<int> body)
         {
-            if (Shared.TryRun(count, chunk, (from, to) =>
+            if (Shared.RunOrWait(count, chunk, (from, to) =>
                 {
                     for (int i = from; i < to; i++) body(i);
                 }))
@@ -157,6 +189,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 int from = (int)(t & 0xFFFFFFFF);
                 if (from >= pass.Count) return;
                 int to = (int)Math.Min(pass.Count, (long)from + add);
+                bool was = _inPass;
+                _inPass = true;
                 try
                 {
                     pass.Body(from, to);
@@ -167,6 +201,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
                 finally
                 {
+                    _inPass = was;
                     Interlocked.Add(ref _done, to - from);
                 }
             }
