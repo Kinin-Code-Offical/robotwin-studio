@@ -115,6 +115,17 @@ A part's temperature (the API's `temperature_c`, the charts, the thermal camera)
 | Melting | at the melting point | The joint lets go, an event is written |
 | Thermal stress | $`\sigma = -E\,\alpha\,\Delta T`$ (in the FEM analysis) | Added to the stress map |
 
+**Temperature tables.** Structural steel's and 6061-T6 aluminium's properties come from published curves. Each curve is kept as factors of the 20 °C value, straight between its points. Past a table the end value is used, and that is a validity warning.
+
+| Material | Property | Source |
+| --- | --- | --- |
+| Structural steel | E, yield (k_E,θ and k_y,θ), conductivity, specific heat (with the Curie peak at 735 °C), expansion (zero through the 750–860 °C phase change) | EN 1993-1-2 |
+| Aluminium 6061-T6 | Yield and tensile strength (after 10 000 h at that temperature) | ASM Handbook, Vol. 2 |
+| Aluminium 6061-T6 | E (approximate) | MMPDS |
+| Aluminium 6061-T6 | Specific heat | NIST-JANAF |
+
+Materials without a table use the softening formula: plastics lose an order of magnitude of E through their glass transition, metals soften slowly. Flexible bodies, living hinges, joint break forces and the stress analysis read these values. In the FEM each element uses E, yield and conductivity at its own mean temperature. The thermal strain is $`\int\alpha\,dT`$. When conductivity varies with temperature, the heat solve repeats until the temperature field settles. The world's heat cells keep k and c_p at their room-temperature values.
+
 To see it: **Görünüm → Isı kamerası (dünya)** (View → Thermal camera). With the mouse over a part, the temperature at that point and the part's nodes are shown.
 
 **Thermal expansion.** A part's collision shape is its drawn size at the room's temperature, scaled by 1 + α·(T − T_room) (a box, a sphere, a cylinder, a convex hull; a mesh or a part of several pieces keeps its size). A hinge on a plain bearing (a bronze or plastic bush, a pin in a printed hole) is a shaft in a bore with a running clearance of 0.25 % of the bore: when the shaft outgrows its bore the fit presses with Lamé's pressure, p = δ / (d·[(1/E_h)·((D² + d²)/(D² − d²) + ν_h) + (1/E_s)·(1 − ν_s)]) for a solid shaft in a hub twice its bore, and the bearing's friction holds the joint with μ·p·π·d·L·d/2: a hot shaft seizes in a cold bush. A rigid part pressed between other parts as it grows does not carry the thermal stress E·α·ΔT; a flexible part does (see Flexible bodies).

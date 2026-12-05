@@ -46,7 +46,8 @@ namespace RobotTwin.CoreSim.Tests
             m.FixNodes(p => p.Y < 1e-9, false, true, false);
             m.FixNodes(p => p.Z < 1e-9, false, false, true);
             var sol = m.Solve(new FemLoadCase { InertiaRelief = false });
-            double theory = -m.Material.E * m.Material.Alpha * dT;
+            // σ = −E·∫α dT: steel's α grows with its temperature (EN 1993-1-2), its E holds to 100 °C
+            double theory = -m.Material.E * m.Material.ModulusFactor(20 + dT) * m.Material.FreeStrain(20, 20 + dT);
             var layer = m.Layers(sol, Vec3.UnitX).Single();
             _out.WriteLine($"σ along the bar {layer.MeanAxial / 1e6:F2} MPa ({layer.MinAxial / 1e6:F2}…{layer.MaxAxial / 1e6:F2}), theory {theory / 1e6:F2} MPa");
             ValidationRecord.Row("fem.thermal-bar", theory / 1e6, layer.MeanAxial / 1e6, "MPa", 2, 3);

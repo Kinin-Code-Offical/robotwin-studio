@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace RobotTwin.CoreSim.Analysis.Fem
 {
@@ -108,6 +109,8 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// </summary>
         public double ModulusFactor(double tempC)
         {
+            if (ECurve != null)   // [malzeme-sicaklik] a published curve where there is one
+                return !double.IsNaN(MeltingPoint) && tempC >= MeltingPoint ? 0 : ECurve.At(tempC);
             double f = Math.Max(0.2, 1 - SofteningPerK * Math.Max(0, tempC - 25));
             if (double.IsNaN(GlassTransition)) return f;
             double step = 1.0 / (1.0 + Math.Exp((tempC - GlassTransition) / 4.0));
@@ -117,7 +120,42 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         }
 
         /// <summary>Yield(T)/Yield(25 °C): follows the stiffness for polymers (glassy → rubbery → melt).</summary>
-        public double YieldFactor(double tempC) => ModulusFactor(tempC);
+        public double YieldFactor(double tempC) =>
+            YieldCurve == null ? ModulusFactor(tempC) : !double.IsNaN(MeltingPoint) && tempC >= MeltingPoint ? 0 : YieldCurve.At(tempC);
+
+        /// <summary>[malzeme-sicaklik] Ultimate(T)/Ultimate(20 °C): its own curve, else the yield's.</summary>
+        public double UltimateFactor(double tempC) => UltimateCurve?.At(tempC) ?? YieldFactor(tempC);
+
+        /// <summary>[malzeme-sicaklik] E against temperature (factors of <see cref="E"/>); null: the softening formula above.</summary>
+        public PropertyCurve? ECurve { get; set; }
+
+        /// <summary>[malzeme-sicaklik] Yield strength against temperature; null: it follows E.</summary>
+        public PropertyCurve? YieldCurve { get; set; }
+
+        /// <summary>[malzeme-sicaklik] Tensile strength against temperature; null: it follows the yield.</summary>
+        public PropertyCurve? UltimateCurve { get; set; }
+
+        /// <summary>[malzeme-sicaklik] Thermal conductivity against temperature; null: constant.</summary>
+        public PropertyCurve? ConductivityCurve { get; set; }
+
+        /// <summary>[malzeme-sicaklik] Specific heat against temperature; null: constant.</summary>
+        public PropertyCurve? SpecificHeatCurve { get; set; }
+
+        /// <summary>[malzeme-sicaklik] Expansion coefficient (the instantaneous one, dε/dT) against temperature; null: constant.</summary>
+        public PropertyCurve? AlphaCurve { get; set; }
+
+        public double ConductivityAt(double tempC) => Conductivity * (ConductivityCurve?.At(tempC) ?? 1);
+
+        public double SpecificHeatAt(double tempC) => SpecificHeat * (SpecificHeatCurve?.At(tempC) ?? 1);
+
+        public double AlphaAt(double tempC) => Alpha * (AlphaCurve?.At(tempC) ?? 1);
+
+        /// <summary>[malzeme-sicaklik] The free thermal strain from one temperature to another, ∫α(T) dT.</summary>
+        public double FreeStrain(double fromC, double toC) => Alpha * (AlphaCurve?.Integral(fromC, toC) ?? toC - fromC);
+
+        /// <summary>[malzeme-sicaklik] Whether a temperature lies past one of its tables (the end value is used there).</summary>
+        public bool OutsideTables(double tempC) =>
+            new[] { ECurve, YieldCurve, UltimateCurve, ConductivityCurve, SpecificHeatCurve, AlphaCurve }.Any(c => c != null && !c.Covers(tempC));
 
         /// <summary>Plain-language state of the material at a temperature.</summary>
         public string StateAt(double tempC)
@@ -128,12 +166,17 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             return "katı";
         }
 
-        /// <summary>A copy with E and yield at a temperature.</summary>
+        /// <summary>A copy with its properties at a temperature (E, strengths, conductivity, specific heat, expansion), flat there.</summary>
         public StructuralMaterial AtTemperature(double tempC)
         {
             var m = Clone();
             m.E = E * ModulusFactor(tempC);
             m.Yield = Yield * YieldFactor(tempC);
+            if (_ultimate > 0) m._ultimate = _ultimate * UltimateFactor(tempC);
+            m.Conductivity = ConductivityAt(tempC);
+            m.SpecificHeat = SpecificHeatAt(tempC);
+            m.Alpha = AlphaAt(tempC);
+            m.ECurve = m.YieldCurve = m.UltimateCurve = m.ConductivityCurve = m.SpecificHeatCurve = m.AlphaCurve = null;
             return m;
         }
 
@@ -148,8 +191,10 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             ["PLA"] = new StructuralMaterial { Name = "PLA", E = 3.5e9, Nu = 0.36, Yield = 50e6, Density = 1240, Conductivity = 0.13, SpecificHeat = 1800, Emissivity = 0.92, Alpha = 68e-6, GlassTransition = 60, MeltingPoint = 160, RubberyRatio = 0.02, Ultimate = 55e6, FatigueStrength = 17e6, Elongation = 0.06 },
             ["ABS"] = new StructuralMaterial { Name = "ABS", E = 2.2e9, Nu = 0.35, Yield = 40e6, Density = 1050, Conductivity = 0.17, SpecificHeat = 1400, Emissivity = 0.92, Alpha = 90e-6, GlassTransition = 105, MeltingPoint = 230, RubberyRatio = 0.01, Ultimate = 42e6, FatigueStrength = 12e6, Elongation = 0.2 },
             ["PETG"] = new StructuralMaterial { Name = "PETG", E = 2.1e9, Nu = 0.38, Yield = 50e6, Density = 1270, Conductivity = 0.2, SpecificHeat = 1200, Emissivity = 0.9, Alpha = 68e-6, GlassTransition = 80, MeltingPoint = 230, RubberyRatio = 0.01, Ultimate = 53e6, FatigueStrength = 15e6, Elongation = 0.25 },
-            ["ALÜMİNYUM"] = new StructuralMaterial { Name = "Alüminyum 6061-T6", E = 69e9, Nu = 0.33, Yield = 276e6, Density = 2700, Conductivity = 167, SpecificHeat = 896, Emissivity = 0.1, Alpha = 23e-6, SofteningPerK = 0.0004, MeltingPoint = 582, Ultimate = 310e6, FatigueStrength = 97e6, Elongation = 0.12 },
-            ["ÇELİK"] = new StructuralMaterial { Name = "Yapı çeliği S235", E = 200e9, Nu = 0.29, Yield = 235e6, Density = 7850, Conductivity = 50, SpecificHeat = 490, Emissivity = 0.3, Alpha = 12e-6, SofteningPerK = 0.0003, MeltingPoint = 1450, Ultimate = 360e6, FatigueStrength = 180e6, EnduranceLimit = true, Elongation = 0.26 },
+            ["ALÜMİNYUM"] = new StructuralMaterial { Name = "Alüminyum 6061-T6", E = 69e9, Nu = 0.33, Yield = 276e6, Density = 2700, Conductivity = 167, SpecificHeat = 896, Emissivity = 0.1, Alpha = 23e-6, SofteningPerK = 0.0004, MeltingPoint = 582, Ultimate = 310e6, FatigueStrength = 97e6, Elongation = 0.12,
+                ECurve = TemperatureCurves.AluminiumE, YieldCurve = TemperatureCurves.AluminiumYield, UltimateCurve = TemperatureCurves.AluminiumUltimate, SpecificHeatCurve = TemperatureCurves.AluminiumSpecificHeat },
+            ["ÇELİK"] = new StructuralMaterial { Name = "Yapı çeliği S235", E = 200e9, Nu = 0.29, Yield = 235e6, Density = 7850, Conductivity = 50, SpecificHeat = 490, Emissivity = 0.3, Alpha = 12e-6, SofteningPerK = 0.0003, MeltingPoint = 1450, Ultimate = 360e6, FatigueStrength = 180e6, EnduranceLimit = true, Elongation = 0.26,
+                ECurve = TemperatureCurves.SteelE, YieldCurve = TemperatureCurves.SteelYield, ConductivityCurve = TemperatureCurves.SteelConductivity, SpecificHeatCurve = TemperatureCurves.SteelSpecificHeat, AlphaCurve = TemperatureCurves.SteelExpansion },
             ["AHŞAP"] = new StructuralMaterial { Name = "Ahşap (çam, lif yönü)", E = 9e9, Nu = 0.3, Yield = 40e6, Density = 500, Conductivity = 0.12, SpecificHeat = 1700, Emissivity = 0.9, Alpha = 5e-6, SofteningPerK = 0.002, MeltingPoint = 270, Ultimate = 80e6, FatigueStrength = 24e6, Elongation = 0.01 },
             ["MDF"] = new StructuralMaterial { Name = "MDF", E = 3.5e9, Nu = 0.25, Yield = 18e6, Density = 750, Conductivity = 0.1, SpecificHeat = 1700, Emissivity = 0.9, Alpha = 10e-6, SofteningPerK = 0.002, MeltingPoint = 250, Ultimate = 20e6, FatigueStrength = 6e6, Elongation = 0.01 },
             ["KONTRPLAK"] = new StructuralMaterial { Name = "Kontrplak", E = 8e9, Nu = 0.3, Yield = 35e6, Density = 600, Conductivity = 0.13, SpecificHeat = 1700, Emissivity = 0.9, Alpha = 6e-6, SofteningPerK = 0.002, MeltingPoint = 270, Ultimate = 40e6, FatigueStrength = 12e6, Elongation = 0.01 },

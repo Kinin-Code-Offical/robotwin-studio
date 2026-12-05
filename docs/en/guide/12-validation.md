@@ -260,10 +260,13 @@ What the step leaves grows as the motion gets quicker for its size: a pendulum's
 | <!--v:fem.regular-tet-->Mesh quality, a regular tetrahedron: aspect ratio / scaled Jacobian | 1 / 1 | 1.000 / 1.000 | 0 | ≈0 % | ±10⁻⁹ |
 | <!--v:fem.round-meshes-->Meshes of round and holed parts (65 × 26 mm wheel, Ø40 mm sphere, holed plate): badly shaped elements; lowest scaled Jacobian | 0 | 0 / 0 / 0; 0.10 / 0.10 / 0.10 | — | — | 0 elements; > 0 (before the fix 42 / 171 / 0 elements, lowest 0.05) |
 | <!--v:fem.relief-->Freely accelerating bar (inertia relief), mid stress | 250.00 kPa | 250.00 kPa | 0 kPa | ≈0 % | ±10 % |
-| <!--v:fem.thermal-bar-->Steel bar held at both ends, 50 K warmer (100 × 10 × 10 mm): stress along it −E·α·ΔT | −120.00 MPa | −120.00 MPa | 0 MPa | ≈0 % | ±0.1 % |
+| <!--v:fem.thermal-bar-->Steel bar held at both ends, 50 K warmer (100 × 10 × 10 mm): stress along it −E·∫α dT (α grows with temperature, EN 1993-1-2) | −121.97 MPa | −121.97 MPa | 0 MPa | ≈0 % | ±0.1 % |
 | <!--v:fem.thermal-plate-->Free aluminium plate (2 mm), one face 20 K hotter: stress-free curvature α·ΔT/h | 0.2300 1/m | 0.2300 1/m | 0 | ≈0 % | ±1 % |
 | <!--v:fem.bimetal-->Invar–brass strip (1 + 1 mm), 100 K warmer: curvature (Timoshenko 1925) | 1.398 1/m | 1.401 1/m | +0.003 1/m | +0.23 % | ±3 % |
 | <!--v:fem.fin-->Aluminium fin (100 × 4 × 4 mm, root 100 °C, h 25 W/m²K): tip temperature, cosh profile | 63.32 °C | 63.33 °C | +0.01 °C | +0.01 % | ±0.3 °C |
+| <!--v:mat.al-yield-200-->6061-T6 yield strength at 200 °C (ASM, 10 000 h; straight between 149 and 204 °C) | 111.1 MPa | 111.1 MPa | 0 MPa | ≈0 % | ±0.1 % |
+| <!--v:mat.pla-warm-beam-->A PLA cantilever's deflection at 50 °C over that at 20 °C: E(20)/E(50) | 1.2003 | 1.2003 | 0 | ≈0 % | ±0.1 % |
+| <!--v:mat.steel-kirchhoff-->Middle of a steel bar with its ends at 20 and 600 °C, k(T) from EN 1993-1-2 (Kirchhoff transform) | 278.32 °C | 278.33 °C | +0.01 °C | ≈0 % | ±0.2 °C |
 | <!--v:fem.part-reference-->The part editor's static analysis: cantilever tip deflection (fixture and force picked on faces, 2.5 mm elements; the analysis's reference solution) | 0.2015 mm | 0.1995 mm | −0.0021 mm | −1.0 % | ±5 % |
 | <!--v:fem.modal-1-->Natural frequency: 200 × 10 × 10 mm steel cantilever, 1st bending (Euler–Bernoulli, βL = 1.8751) | 203.8 Hz | 204.1 Hz | +0.3 Hz | +0.14 % | ±2 % |
 | <!--v:fem.modal-2-->Same cantilever, 2nd bending (βL = 4.6941; shear and rotary inertia lower it) | 1277.5 Hz | 1264.8 Hz | −12.7 Hz | −1.0 % | −4 / +2 % |

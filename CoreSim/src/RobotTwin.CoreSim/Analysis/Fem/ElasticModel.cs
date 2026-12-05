@@ -271,7 +271,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             {
                 if ((e & 1023) == 0) cancel.ThrowIfCancellationRequested();
                 var el = Mesh.Elements[e];
-                var me = MaterialOf(e);   // [fem-isil-gerilme] a layered part: each element its own material
+                var me = Effective(e);   // [fem-isil-gerilme] a layered part: each element its own material; [malzeme-sicaklik] at its temperature
                 double lam = me.Lame, mu = me.ShearModulus;
                 Array.Clear(ke, 0, ke.Length);
                 for (int q = 0; q < rules.Length; q++)
@@ -821,7 +821,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             for (int e = 0; e < Mesh.Elements.Count; e++)
             {
                 var el = Mesh.Elements[e];
-                var me = MaterialOf(e);
+                var me = Effective(e);
                 double lam = me.Lame, mu = me.ShearModulus;
                 for (int a = 0; a < _npe; a++)
                 {
@@ -849,7 +849,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     }
 
                     // [fem-isil-gerilme] the free thermal strain where the node is: the part's uniform α·ΔT and its own temperature's
-                    double tr = lam * (exx + eyy + ezz) - (3 * lam + 2 * mu) * (ThermalStrain + FreeStrainAt(me, el[a]));
+                    double tr = lam * (exx + eyy + ezz) - (3 * lam + 2 * mu) * (ThermalStrain + FreeStrainAt(e, el[a]));
                     int o = el[a] * 6;
                     yieldAt[el[a]] = Math.Min(yieldAt[el[a]], me.Yield);
                     s[o] += tr + 2 * mu * exx;

@@ -115,6 +115,17 @@ Bir parçanın sıcaklığı (API'nin `temperature_c`'si, grafikler, ısı kamer
 | Erime | erime sıcaklığına ulaşınca | Bağlantı bırakılır, olay yazılır |
 | Isıl gerilme | $`\sigma = -E\,\alpha\,\Delta T`$ (FEM analizinde) | Gerilme haritasına eklenir |
 
+**Sıcaklığa bağlı tablolar.** Yapı çeliğinin ve 6061-T6 alüminyumun özellikleri yayımlanmış eğrilerden gelir. Eğriler 20 °C'deki değerin katı olarak tutulur ve noktalar arasında doğrusaldır. Tablonun dışında son değer kullanılır ve bu bir geçerlilik uyarısıdır.
+
+| Malzeme | Özellik | Kaynak |
+| --- | --- | --- |
+| Yapı çeliği | E, akma (k_E,θ ve k_y,θ), ısı iletkenliği, özgül ısı (735 °C Curie tepesi dahil), genleşme (750–860 °C faz dönüşümünde sıfır) | EN 1993-1-2 |
+| Alüminyum 6061-T6 | Akma ve çekme dayanımı (o sıcaklıkta 10 000 saat sonra) | ASM Handbook, Cilt 2 |
+| Alüminyum 6061-T6 | E (yaklaşık) | MMPDS |
+| Alüminyum 6061-T6 | Özgül ısı | NIST-JANAF |
+
+Tablosu olmayan malzemeler yumuşama formülünü kullanır: plastiklerde camsı geçişte E büyüklük mertebesiyle düşer, metallerde yavaşça. Esnek gövdeler, canlı menteşeler, bağlantıların kopma kuvvetleri ve gerilme analizi bu değerleri okur. FEM'de her eleman kendi ortalama sıcaklığındaki E, akma ve iletkenlikle çalışır. Isıl şekil değiştirme $`\int\alpha\,dT`$'dir. İletkenlik sıcaklıkla değişince ısı çözümü sıcaklık alanı yerine oturana kadar yinelenir. Dünyanın ısı hücreleri k ve cp'yi oda sıcaklığındaki değerde tutar.
+
 Görmek için: **Görünüm → Isı kamerası (dünya)**. Fare bir parçanın üstündeyken o noktanın sıcaklığı ve parçanın düğümleri gösterilir.
 
 **Isıl genleşme.** Bir parçanın çarpışma şekli oda sıcaklığındaki çizilmiş boyutudur, 1 + α·(T − T_oda) ile ölçeklenir (kutu, küre, silindir, dışbükey gövde; ağ ya da çok parçalı parça boyutunu korur). Düz yataklı bir menteşe (bronz ya da plastik burç, baskı deliğinde pim) çapın %0,25'i çalışma boşluklu bir delikteki mildir: mil deliğinden fazla büyüyünce geçme Lamé basıncıyla sıkar, göbeği çapının iki katı dolu mil için p = δ / (d·[(1/E_h)·((D² + d²)/(D² − d²) + ν_h) + (1/E_s)·(1 − ν_s)]), yatağın sürtünmesi de eklemi μ·p·π·d·L·d/2 ile tutar: sıcak mil soğuk burçta sıkışır. Büyürken başka parçalar arasında sıkışan rijit parça E·α·ΔT ısıl gerilmesini taşımaz; esnek parça taşır (bkz. Esnek gövdeler).

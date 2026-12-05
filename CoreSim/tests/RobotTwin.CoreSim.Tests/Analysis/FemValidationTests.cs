@@ -65,7 +65,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             Assert.True(pla.ModulusFactor(70) < 0.1, "above T_g PLA is rubbery");
             Assert.Equal("eriyor", pla.StateAt(170));
             var steel = StructuralMaterial.For("ÇELİK");
-            Assert.True(steel.ModulusFactor(150) > 0.95, "steel barely notices 150 °C");
+            Assert.InRange(steel.ModulusFactor(150), 0.949, 0.951);   // [malzeme-sicaklik] EN 1993-1-2: 95 % at 150 °C, all of it to 100 °C
         }
 
         [Fact]

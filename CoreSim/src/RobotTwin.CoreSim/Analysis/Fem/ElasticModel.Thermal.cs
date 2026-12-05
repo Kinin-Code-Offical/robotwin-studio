@@ -74,8 +74,39 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             ElementMaterials = list;
         }
 
-        /// <summary>Each node's temperature (°C); null: the part is at <see cref="ReferenceTemperature"/> (bar <see cref="ThermalStrain"/>).</summary>
-        public double[]? NodeTemperature { get; set; }
+        private double[]? _nodeTemperature;
+        private StructuralMaterial[]? _hot;
+
+        /// <summary>
+        /// Each node's temperature (°C); null: the part is at <see cref="ReferenceTemperature"/> (bar <see cref="ThermalStrain"/>).
+        /// [malzeme-sicaklik] Each element then has its material's properties at its own temperature (assembled again).
+        /// </summary>
+        public double[]? NodeTemperature
+        {
+            get => _nodeTemperature;
+            set
+            {
+                _nodeTemperature = value;
+                _hot = null;
+                Stiffness = null;
+            }
+        }
+
+        /// <summary>[malzeme-sicaklik] An element's material at its mean temperature (its own when the part has no temperatures).</summary>
+        private StructuralMaterial Effective(int e)
+        {
+            if (_nodeTemperature == null) return MaterialOf(e);
+            _hot ??= new StructuralMaterial[Mesh.Elements.Count];
+            return _hot[e] ??= MaterialOf(e).AtTemperature(MeanTemperature(e, _nodeTemperature));
+        }
+
+        private double MeanTemperature(int e, double[] t)
+        {
+            var el = Mesh.Elements[e];
+            double sum = 0;
+            for (int a = 0; a < 4; a++) sum += t[el[a]];
+            return sum / 4;
+        }
 
         /// <summary>The temperature the part has no thermal strain at (°C): where it was made or assembled.</summary>
         public double ReferenceTemperature { get; set; } = 20;
@@ -88,9 +119,9 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             NodeTemperature = t;
         }
 
-        /// <summary>The free thermal strain of a material at a node, beyond the part's uniform <see cref="ThermalStrain"/>.</summary>
-        private double FreeStrainAt(StructuralMaterial m, int node) =>
-            NodeTemperature == null ? 0 : m.Alpha * (NodeTemperature[node] - ReferenceTemperature);
+        /// <summary>An element's free thermal strain at a node, ∫α dT from the reference, beyond the part's uniform <see cref="ThermalStrain"/>.</summary>
+        private double FreeStrainAt(int e, int node) =>
+            _nodeTemperature == null ? 0 : MaterialOf(e).FreeStrain(ReferenceTemperature, _nodeTemperature[node]);
 
         private Vec3 Middle(int[] el) => (Mesh.Nodes[el[0]] + Mesh.Nodes[el[1]] + Mesh.Nodes[el[2]] + Mesh.Nodes[el[3]]) / 4;
 
@@ -107,7 +138,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             for (int e = 0; e < Mesh.Elements.Count; e++)
             {
                 var el = Mesh.Elements[e];
-                var me = MaterialOf(e);
+                var me = Effective(e);
                 double k = 3 * me.Lame + 2 * me.ShearModulus;
                 for (int q = 0; q < rules.Length; q++)
                 {
@@ -117,7 +148,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     {
                         double t = 0;
                         for (int a = 0; a < _npe; a++) t += n[a] * NodeTemperature[el[a]];
-                        strain += me.Alpha * (t - ReferenceTemperature);
+                        strain += MaterialOf(e).FreeStrain(ReferenceTemperature, t);
                     }
 
                     double w = weights[q] * Math.Abs(det) * k * strain;
@@ -169,6 +200,35 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// </summary>
         public double[] SolveTemperature(ThermalBoundary boundary)
         {
+            // [malzeme-sicaklik] k(T): solved again with each element's k at the last solve's temperature until it settles
+            bool varies = false;
+            for (int e = 0; e < Mesh.Elements.Count && !varies; e++) varies = MaterialOf(e).ConductivityCurve != null;
+            double[]? last = null;
+            double[] t = Array.Empty<double>();
+            for (int pass = 0; pass < (varies ? 40 : 1); pass++)
+            {
+                t = SolveTemperatureOnce(boundary, last);
+                if (last != null)
+                {
+                    double change = 0, span = 1e-9;
+                    for (int i = 0; i < t.Length; i++)
+                    {
+                        change = Math.Max(change, Math.Abs(t[i] - last[i]));
+                        span = Math.Max(span, Math.Abs(t[i] - t[0]));
+                    }
+
+                    if (change < 1e-9 * span + 1e-12) break;
+                }
+
+                last = t;
+            }
+
+            NodeTemperature = t;
+            return t;
+        }
+
+        private double[] SolveTemperatureOnce(ThermalBoundary boundary, double[]? previous)
+        {
             int nn = Mesh.Nodes.Count;
             var k = SparseMatrix.FromNodeGraph(nn, Mesh.Elements, 1);
             var b = new double[nn];
@@ -180,7 +240,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             for (int e = 0; e < Mesh.Elements.Count; e++)
             {
                 var el = Mesh.Elements[e];
-                double c = MaterialOf(e).Conductivity;
+                double c = previous == null ? MaterialOf(e).Conductivity : MaterialOf(e).ConductivityAt(MeanTemperature(e, previous));
                 for (int q = 0; q < rules.Length; q++)
                 {
                     double w = weights[q] * Math.Abs(Gradients(el, rules[q], n, dn, g)) * c;
@@ -238,7 +298,6 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             var x = new double[nn];
             ConjugateGradient.Solve(k, b, x, any ? held : null, 1e-12);
             for (int i = 0; i < nn; i++) x[i] = held[i] ? lift[i] : x[i] + lift[i];
-            NodeTemperature = x;
             return x;
         }
 
@@ -259,7 +318,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             for (int e = 0; e < Mesh.Elements.Count; e++)
             {
                 var el = Mesh.Elements[e];
-                var me = MaterialOf(e);
+                var me = Effective(e);
                 double det = Gradients(el, centre, n, dn, g);
                 double exx = 0, eyy = 0, ezz = 0, gxy = 0, gyz = 0, gzx = 0, t = 0;
                 for (int a = 0; a < _npe; a++)
@@ -277,7 +336,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 }
 
                 double lam = me.Lame, mu = me.ShearModulus;
-                double free = ThermalStrain + (NodeTemperature != null ? me.Alpha * (t - ReferenceTemperature) : 0);
+                double free = ThermalStrain + (NodeTemperature != null ? MaterialOf(e).FreeStrain(ReferenceTemperature, t) : 0);
                 double tr = lam * (exx + eyy + ezz) - (3 * lam + 2 * mu) * free;
                 double sxx = tr + 2 * mu * exx, syy = tr + 2 * mu * eyy, szz = tr + 2 * mu * ezz, txy = mu * gxy, tyz = mu * gyz, tzx = mu * gzx;
                 double along = axis.X * (sxx * axis.X + txy * axis.Y + tzx * axis.Z)
@@ -285,11 +344,12 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                              + axis.Z * (tzx * axis.X + tyz * axis.Y + szz * axis.Z);
                 double vm = Math.Sqrt(0.5 * ((sxx - syy) * (sxx - syy) + (syy - szz) * (syy - szz) + (szz - sxx) * (szz - sxx)) + 3 * (txy * txy + tyz * tyz + tzx * tzx));
                 double v = Math.Abs(det) / 6;
-                if (!layers.TryGetValue(me, out var layer))
+                var key = MaterialOf(e);
+                if (!layers.TryGetValue(key, out var layer))
                 {
-                    layer = new LayerStress { Material = me.Name, MinAxial = double.PositiveInfinity, MaxAxial = double.NegativeInfinity };
-                    layers[me] = layer;
-                    sums[me] = 0;
+                    layer = new LayerStress { Material = key.Name, MinAxial = double.PositiveInfinity, MaxAxial = double.NegativeInfinity, SafetyFactor = double.PositiveInfinity };
+                    layers[key] = layer;
+                    sums[key] = 0;
                 }
 
                 layer.Elements++;
@@ -297,14 +357,11 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 layer.MinAxial = Math.Min(layer.MinAxial, along);
                 layer.MaxAxial = Math.Max(layer.MaxAxial, along);
                 layer.MaxVonMises = Math.Max(layer.MaxVonMises, vm);
-                sums[me] += along * v;
+                if (vm > 0) layer.SafetyFactor = Math.Min(layer.SafetyFactor, me.Yield / vm);   // against its strength at its own temperature
+                sums[key] += along * v;
             }
 
-            foreach (var (m, layer) in layers)
-            {
-                layer.MeanAxial = layer.Volume > 0 ? sums[m] / layer.Volume : 0;
-                layer.SafetyFactor = layer.MaxVonMises > 0 ? m.Yield / layer.MaxVonMises : double.PositiveInfinity;
-            }
+            foreach (var (m, layer) in layers) layer.MeanAxial = layer.Volume > 0 ? sums[m] / layer.Volume : 0;
 
             return layers.Values.ToList();
         }
