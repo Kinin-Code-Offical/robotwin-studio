@@ -377,3 +377,66 @@
 .x-thr .core text { text-anchor: middle; font-weight: 600; }
 .x-thr .lk { stroke: var(--muted); stroke-width: 2; }
 @media (max-width: 600px) { .x-row { grid-template-columns: minmax(0, 1fr) auto; } .x-why { grid-column: 1 / -1; justify-self: start; text-align: left; } }
+
+/* [tasarim-013] workspace mockups: panels, trees, chips, plots; flat colours only */
+.ux-ws { display: grid; gap: 8px; align-items: stretch; }
+.ux-ws.ws-3 { grid-template-columns: minmax(150px, .9fr) minmax(0, 2fr) minmax(150px, .9fr); }
+.ux-ws.ws-2 { grid-template-columns: minmax(170px, .8fr) minmax(0, 2fr); }
+.ux-ws > figcaption { grid-column: 1 / -1; margin-bottom: 0; }
+.ux-ws .pn { background: var(--app-2); border: 1px solid var(--app-line); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; min-width: 0; }
+.ux-ws .pn p { margin: 0; }
+.ux-ws .ph { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--app-soft); font-size: 11.5px; margin: 6px 0 6px; }
+.ux-ws .ph:first-child { margin-top: 0; }
+.ux-ws .vp { background: #15191c; }
+.ux-ws svg { width: 100%; height: auto; display: block; }
+.ux .tree { list-style: none; margin: 0; padding: 0; }
+.ux .tree li { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0 3px 12px; }
+.ux .tree li span { color: var(--app-soft); }
+.ux .tree li.g { padding-left: 0; color: var(--app-soft); margin-top: 4px; }
+.ux .tree li.on { background: #2f4a73; border-radius: 4px; }
+.ux .tree li.off, .ux .tree li.more { color: var(--app-soft); }
+.ux .ok { color: #39c26a; } .ux .bad { color: #ff6b6b; }
+.ux .chip { display: inline-block; border: 1px solid var(--app-line); border-radius: 12px; padding: 1px 8px; margin: 2px 4px 2px 0; font-size: 12px; color: var(--app-ink); white-space: nowrap; }
+.ux .chip.on { background: #3a5f9c; border-color: #3a5f9c; }
+.ux .chips { border-bottom: 0; }
+.ux .kv { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; }
+.ux .kv b { font-family: var(--mono, ui-monospace, monospace); font-weight: 500; }
+.ux .kv b.in { background: #171b1e; border: 1px solid var(--app-line); border-radius: 4px; padding: 0 6px; }
+.ux .kv.sub { color: var(--app-soft); padding-top: 0; }
+.ux .srch { background: #171b1e; border: 1px solid var(--app-line); border-radius: 6px; padding: 4px 8px; color: var(--app-soft); margin-bottom: 6px; }
+.ux .soft { color: var(--app-soft); }
+.ux-insp .row.go span::after { content: " ›"; color: var(--app-soft); }
+.ux-insp .row.dim { color: var(--app-soft); }
+.ux-insp .row.ind { padding-left: 16px; }
+.ux-insp .row.rb { color: #f2b705; border-bottom: 2px solid #f2b705; }
+.ux .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 8px; vertical-align: -1px; }
+.ux .jk { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border: 2px solid #f2b705; vertical-align: -1px; }
+.ux .jk.h { border-radius: 50%; } .ux .jk.f { border-color: #9aa4aa; } .ux .jk.b { border-radius: 50%; border-color: #4c8dff; background: #4c8dff; }
+.ux .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; }
+.ux .cards span { height: 44px; background: #15191c; border: 1px solid var(--app-line); border-radius: 6px; }
+.ux .scrub { position: relative; height: 18px; margin-top: 6px; border-top: 2px solid var(--app-line); }
+.ux .scrub .t { position: absolute; right: 0; top: 2px; color: var(--app-soft); font-size: 11.5px; }
+.ux .scrub i { position: absolute; top: -8px; width: 2px; height: 14px; background: var(--app-ink); }
+.ux .scrub b { position: absolute; top: -5px; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: #f2b705; }
+.ux .scrub b.w { background: #ff6b6b; }
+.ux-ws svg .b0 { fill: #3d6bd1; } .ux-ws svg .b1 { fill: #2fa3a0; } .ux-ws svg .b2 { fill: #6fbf3f; } .ux-ws svg .b3 { fill: #e7b43a; } .ux-ws svg .b4 { fill: #e0573f; }
+.ux svg .lbl { fill: var(--app-ink); font-size: 12px; }
+.ux svg .lbl.bad { fill: #ff6b6b; }
+.ux svg .cut { stroke: #e6e9eb; stroke-dasharray: 5 4; stroke-width: 1.5; }
+.ux svg .probe { fill: #15191c; stroke: #f2b705; stroke-width: 2.5; }
+.ux svg .ax { stroke: #5b666d; stroke-width: 1.5; }
+.ux svg .crv { fill: none; stroke: #4c8dff; stroke-width: 3; }
+.ux svg .hdl { fill: #e0573f; } .ux svg .hdl.x { fill: #9aa4aa; }
+.ux svg .meas circle { fill: #e6e9eb; }
+.ux svg .part { fill: #2a3136; stroke: #5b666d; stroke-width: 1.5; }
+.ux svg .axis { stroke: #f2b705; stroke-dasharray: 6 4; stroke-width: 1.5; }
+.ux svg .jh { fill: none; stroke: #f2b705; stroke-width: 3; }
+.ux svg .jf { fill: none; stroke: #9aa4aa; stroke-width: 3; }
+.ux svg .jb { fill: #4c8dff; }
+.ux svg .clash { fill: none; stroke: #ff6b6b; stroke-width: 2.5; }
+.ux svg .dof rect { fill: #3a5f9c; } .ux svg .dof text { fill: #fff; font-size: 12px; text-anchor: middle; }
+.ux svg .nl rect { fill: #15191c; stroke: #f2b705; } .ux svg .nl text { fill: #f2b705; font-size: 10.5px; }
+.ux svg .pwr { fill: none; stroke: #ff6b4a; stroke-width: 2.5; } .ux svg .pwr.thin { stroke-width: 1.5; }
+.ux svg .gnd { fill: none; stroke: #9aa4aa; stroke-width: 2.5; }
+.ux svg .bus { fill: none; stroke: #4c8dff; stroke-width: 6; }
+@media (max-width: 860px) { .ux-ws.ws-3, .ux-ws.ws-2 { grid-template-columns: 1fr; } }

@@ -13,6 +13,9 @@
             <span class="rm-prio rm-{{ m.oncelik | downcase }}">{{ m.oncelik }}</span>
             {%- endif %}
             <span>{{ m.alan }}</span>
+            {%- if m.kim and m.durum != "bitti" %}
+            <span class="rm-kim">{{ m.kim }}</span>
+            {%- endif %}
             {%- if m.kaynak %}
             <a href="{{ include.review_url }}#:~:text={{ key | url_encode }}">İncelemede {{ m.kaynak }}</a>
             {%- endif %}
@@ -23,7 +26,7 @@
             {%- assign c0 = m.baglanti | slice: 0 %}
             {%- if m.baglanti contains "://" %}<a href="{{ m.baglanti }}">Bağlantı</a>
             {%- elsif c0 == "/" %}<a href="{{ m.baglanti | relative_url }}">{% if m.baglanti contains "/arayuz/" %}Arayüz yönünde{% else %}Bağlantı{% endif %}</a>
-            {%- else %}{%- capture link_url -%}{% include url.html path=m.baglanti %}{%- endcapture -%}<a href="{{ link_url }}">Bağlantı</a>{%- endif %}
+            {%- else %}{%- capture link_url -%}{% include url.html path=m.baglanti %}{%- endcapture -%}<a href="{{ link_url }}">{% if m.baglanti contains "tasarim/" %}Tasarım{% else %}Bağlantı{% endif %}</a>{%- endif %}
             {%- endif %}
             {%- if m.dis %}
             <span>Dış liste {{ m.dis }}</span>

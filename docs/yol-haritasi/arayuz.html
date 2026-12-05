@@ -460,6 +460,310 @@ description: RobotWin Studio arayüzü için öneriler. Belgeler arasındaki ba�
   </div>
 </section>
 
+<section class="ux-band ux-top" id="tasarim-013">
+  <div>
+    <h2>0.13 tasarımları</h2>
+    <p class="ux-lead">0.13'ün arayüz maddeleri yapılmadan önce burada tasarlanır; onaylanan tasarım koda geçer. Her maketin altında davranışı ve yol haritasındaki maddeleri var. Fizik ve API tasarımları geliştirici belgelerinde: <a href="{% include url.html path="gelistirici/tasarim/fizik-0.13.md" %}">fizik</a>, <a href="{% include url.html path="gelistirici/tasarim/api-0.13.md" %}">API ve başsız</a>.</p>
+  </div>
+</section>
+
+<section class="ux-band" id="analiz-calisma-alani">
+  <div class="ux-head"><h2>Analiz çalışma alanı: ağaç, görünüm, sonuçlar</h2>{% include ux-durum.html ids="analiz-calisma-alani,render-panel,ui-yogunluk" %}</div>
+  <figure class="ux-app ux-ws ws-3">
+    <figcaption>Önerilen · Analiz › Servo kol · gerilme</figcaption>
+    <div class="pn">
+      <p class="ph">Analiz ağacı</p>
+      <ul class="tree">
+        <li class="g">Dünya<span>Servo kol</span></li>
+        <li class="g">Yükler</li><li>Yerçekimi</li><li>M1 torku<span>0,18 N·m</span></li>
+        <li class="g">Sınır koşulları</li><li>Taban sabit</li>
+        <li class="g">Çözücüler</li><li>Katı cisim<span>1 ms</span></li><li class="on">FEM, ince parça<span>0,2 ms</span></li><li class="off">Hava<span>kapalı</span></li>
+        <li class="g">Yakınsama</li><li>Zaman adımı<span class="ok">0,6 %</span></li><li>Ağ<span class="ok">GCI 2,1 %</span></li>
+        <li class="g">Sonuçlar</li><li>Gerilme</li><li>Sıcaklık</li><li>Kuvvet akışı</li>
+      </ul>
+    </div>
+    <div class="pn vp">
+      <p class="ph">Gerilme (von Mises) <span class="chip on">Ölçek sabit: 0–40 MPa</span></p>
+      <svg viewBox="0 0 420 230" role="img" aria-labelledby="aw-t"><title id="aw-t">Servo kolun gerilme haritası: kolun dibinde kırmızı, uca doğru sarı, yeşil ve mavi bantlar; iki ölçüm sondası ve bir kesit düzlemi</title>
+        <rect x="40" y="150" width="70" height="40" class="b0"/>
+        <rect x="104" y="96" width="60" height="28" class="b4"/><rect x="164" y="96" width="60" height="28" class="b3"/><rect x="224" y="96" width="60" height="28" class="b2"/><rect x="284" y="96" width="60" height="28" class="b1"/><rect x="344" y="96" width="40" height="28" class="b0"/>
+        <rect x="86" y="110" width="26" height="56" class="b4"/>
+        <line x1="230" y1="70" x2="230" y2="150" class="cut"/><text x="236" y="80" class="lbl">kesit</text>
+        <circle cx="120" cy="104" r="6" class="probe"/><text x="128" y="92" class="lbl">P1 31,2 MPa</text>
+        <circle cx="300" cy="110" r="6" class="probe"/><text x="308" y="92" class="lbl">P2 6,8 MPa</text>
+        <g class="scale"><rect x="40" y="206" width="40" height="10" class="b0"/><rect x="80" y="206" width="40" height="10" class="b1"/><rect x="120" y="206" width="40" height="10" class="b2"/><rect x="160" y="206" width="40" height="10" class="b3"/><rect x="200" y="206" width="40" height="10" class="b4"/><text x="40" y="228" class="lbl">0</text><text x="226" y="228" class="lbl">40 MPa</text></g>
+      </svg>
+      <div class="scrub"><span class="t">1,82 s</span><i style="left:45%"></i><b style="left:45%" title="akma sınırının %62'si"></b><b class="w" style="left:71%" title="M1 aşırı akım"></b></div>
+    </div>
+    <div class="pn">
+      <p class="ph">Sonuçlar</p>
+      <p class="kv">En büyük gerilme<b>31,2 MPa</b></p><p class="kv sub">1,82 s · kolun dibi</p>
+      <p class="kv">Emniyet katsayısı<b>1,6</b></p>
+      <p class="kv">En büyük çökme<b>0,42 mm</b></p>
+      <p class="ph">Olaylar</p>
+      <p class="kv">Akmanın %62'si<b>1,82 s</b></p><p class="kv">M1 aşırı akım<b>2,84 s</b></p>
+      <p class="ph">Güvenilirlik</p>
+      <p class="kv">Enerji farkı<b class="ok">0,3 %</b></p><p class="kv">En derin iç içe geçme<b class="ok">0,02 mm</b></p>
+    </div>
+  </figure>
+  <div class="ux-cols">
+    <div><p>Bugün render penceresinin kendi sabit düzeni var (2000 satır), ayarları tek sütunda; sonuç sayıları grafiklerin arasında. Önerilen: üç panel ortak panel sisteminde. Solda ağaç işin tamamını gösterir; bir düğüm seçilince ayarı sağda açılır, sağ tıkla eklenir ya da kapatılır. Ortada görünüm, altında olay işaretli zaman çubuğu; bir olaya tıklamak görünümü o ana götürür.</p></div>
+    <div><p>Renk ölçeği sabitlenebilir: iki çalışma aynı ölçekle karşılaştırılır. Sondalar (P1, P2) ve kesit düzlemi görünümde sürüklenir, değerleri sonuçlarda kalır. Az kullanılan çözücü ayarları ağacın düğümünde katlı; değiştirilmiş bir ayar düğümünde işaretlenir. Aynı çalışma alanı başsızda <code>analysis.*</code> ile, aynı adlarla.</p>
+    <p class="ux-refs">Yol haritasında: {% include ux-ref.html id="analiz-calisma-alani" text="analiz çalışma alanı" %}, {% include ux-ref.html id="render-panel" text="ortak panel sistemi" %}, {% include ux-ref.html id="ui-yogunluk" text="sadelik" %}, {% include ux-ref.html id="analiz-katmanlari" text="analiz katmanları" %}</p></div>
+  </div>
+</section>
+
+<section class="ux-band" id="baglamsal-gecis">
+  <div class="ux-head"><h2>Seçilen parçanın bütün belgeleri tek tıkla</h2>{% include ux-durum.html ids="baglamsal-gecis,iliskili-vurgu" %}</div>
+  <div class="ux-pair">
+    <figure class="ux-app ux-insp before">
+      <figcaption>Bugün: Dünya'da M1 seçili</figcaption>
+      <p class="i-h">M1 DC Motor</p>
+      <p>Konum ve yön</p><p>Fizik</p><p>Elektrik</p>
+      <p class="para">Devresini görmek için Devre sayfasına geçip M1'i aramak, PCB'de konnektörünü bulmak, kodda pinini aramak gerekiyor.</p>
+    </figure>
+    <figure class="ux-app ux-insp after">
+      <figcaption>Önerilen: başlıkta "Bağlantılar"</figcaption>
+      <p class="i-h">M1 DC Motor <span class="mbtn">Bağlantılar</span></p>
+      <p class="row go">Devre<span>M1, U3 sürücüsünden</span></p>
+      <p class="row go">PCB<span>J3 konnektörü</span></p>
+      <p class="row go">Kod<span>analogWrite(D5) · satır 42</span></p>
+      <p class="row go">Montaj<span>Sol tekerlek ← mil, menteşe</span></p>
+      <p class="row go">3B model<span>TT motor 1:48</span></p>
+      <p class="row go">Analiz<span>Servo kol · gerilme, son koşu</span></p>
+      <p class="row">Şimdi<span>48 °C · 0,62 A</span></p>
+    </figure>
+  </div>
+  <div class="ux-cols">
+    <div><p>Her satır o belgeyi aynı parça seçili açar; Ctrl ile tıklamak bölünmüş görünümde açar. Alt+← ve Alt+→ gidilen belgeler arasında geri ve ileri götürür. Satırlar parçanın kalıcı kimliğinden çıkar: devre, PCB, kod pini, montaj eklemi ve analizler aynı kimliği taşır.</p></div>
+    <div><p>Aynı liste her çalışma alanında: şemada bir parçadan dünyadaki yerine, koddaki bir pinden devredeki parçaya gidilir. Seçilen parçaya bağlı olanlar (kablosu, eklemle bağlı tekerleği, kartı) görünümde birlikte vurgulanır.</p>
+    <p class="ux-refs">Yol haritasında: {% include ux-ref.html id="baglamsal-gecis" text="bağlamsal geçiş" %}, {% include ux-ref.html id="iliskili-vurgu" text="ilişkili vurgu" %}</p></div>
+  </div>
+</section>
+
+<section class="ux-band" id="malzeme-editor">
+  <div class="ux-head"><h2>Malzeme editörü: eğri, tablo, içe aktarma</h2>{% include ux-durum.html ids="malzeme-editor,h-malzeme-tablo,malzeme-sicaklik" %}</div>
+  <figure class="ux-app ux-ws ws-3">
+    <figcaption>Önerilen · Malzemeler › Yapısal çelik S235</figcaption>
+    <div class="pn">
+      <p class="ph">Malzemeler</p>
+      <p class="srch">Ara</p>
+      <ul class="tree"><li class="g">Projede</li><li class="on">Yapısal çelik S235</li><li>Alüminyum 6061-T6</li><li class="g">Kütüphane</li><li>PLA</li><li>PETG</li><li>Ahşap (çam)</li><li>Bakır</li><li class="more">… 31 daha</li></ul>
+    </div>
+    <div class="pn vp">
+      <p class="ph"><span><span class="chip on">Gerilme–şekil değiştirme</span><span class="chip">S-N</span><span class="chip">Sıcaklık</span></span><span class="chip">CSV içe al</span></p>
+      <svg viewBox="0 0 420 220" role="img" aria-labelledby="me-t"><title id="me-t">Gerilme–şekil değiştirme eğrisi: 235 MPa'da akma noktası, 360 MPa'da çekme dayanımı, %20 kopma uzaması; noktalar sürüklenebilir, ölçülmüş eğri noktalarla üstünde</title>
+        <line x1="40" y1="190" x2="400" y2="190" class="ax"/><line x1="40" y1="190" x2="40" y2="20" class="ax"/>
+        <text x="44" y="18" class="lbl">MPa</text><text x="372" y="206" class="lbl">%20</text>
+        <polyline points="40,190 46,98 120,92 260,70 380,58 392,66" class="crv"/>
+        <circle cx="46" cy="98" r="6" class="hdl"/><text x="54" y="112" class="lbl">akma 235</text>
+        <circle cx="380" cy="58" r="6" class="hdl"/><text x="300" y="48" class="lbl">çekme 360</text>
+        <circle cx="392" cy="66" r="5" class="hdl x"/><text x="350" y="84" class="lbl">kopma</text>
+        <g class="meas"><circle cx="80" cy="95" r="2.5"/><circle cx="140" cy="88" r="2.5"/><circle cx="200" cy="80" r="2.5"/><circle cx="260" cy="72" r="2.5"/><circle cx="320" cy="64" r="2.5"/></g>
+      </svg>
+    </div>
+    <div class="pn">
+      <p class="ph">Mekanik</p>
+      <p class="kv">Elastisite modülü<b class="in">200 GPa</b></p><p class="kv">Akma dayanımı<b class="in">235 MPa</b></p><p class="kv">Çekme dayanımı<b class="in">360 MPa</b></p><p class="kv">Kopma uzaması<b class="in">%20</b></p><p class="kv">Pekleşme modülü<b>632 MPa</b></p>
+      <p class="ph">Isıl</p>
+      <p class="kv">Isı iletimi<b class="in">50 W/m·K</b></p><p class="kv">Isıl genleşme<b class="in">12 µm/m·K</b></p>
+      <p class="mbtn">Projeye kaydet</p>
+    </div>
+  </figure>
+  <div class="ux-cols">
+    <div><p>Eğrideki noktalar (akma, çekme, kopma) sürüklenir ya da sağda yazılır: iki yol aynı değeri değiştirir. Ölçülmüş bir eğri CSV'den içe alınınca noktalarla üstüne çizilir, model ona uydurulur ve sapması gösterilir. S-N ve Sıcaklık sekmeleri aynı düzende: yorulma eğrisi, sıcaklıkla değişen E ve akma.</p></div>
+    <div><p>Kütüphane malzemesi değiştirilmez; düzenlenen malzeme projeye kopyalanır ve bütün çözücüler (katı cisim, esnek gövde, FEM, ısı) onu kullanır. Denetçideki malzeme tablosu (0.13'te yapıldı) satırına tıklamak editörü o özellikte açar.</p>
+    <p class="ux-refs">Yol haritasında: {% include ux-ref.html id="malzeme-editor" text="malzeme editörü" %}, {% include ux-ref.html id="h-malzeme-tablo" text="malzeme tablosu" %}, {% include ux-ref.html id="malzeme-sicaklik" text="sıcaklığa bağlı özellikler" %}</p></div>
+  </div>
+</section>
+
+<section class="ux-band" id="ui-montaj-baglanti">
+  <div class="ux-head"><h2>Montajda bağlantılar, serbestlik ve çakışma görünür</h2>{% include ux-durum.html ids="ui-montaj-baglanti,montaj-sd-cakisma" %}</div>
+  <div class="ux-split" id="montaj-sd-cakisma">
+    <figure class="ux-app ux-ws ws-2">
+      <figcaption>Önerilen · Montaj › Engelden kaçan robot</figcaption>
+      <div class="pn">
+        <p class="ph">Sahne</p>
+        <ul class="tree"><li class="g">Nesneler<span>22</span></li><li>Şase</li><li>M1 DC Motor</li><li class="g">Bağlantılar<span>11</span></li><li><i class="jk h"></i>Sol tekerlek ← M1 mili</li><li><i class="jk h"></i>Sağ tekerlek ← M2 mili</li><li><i class="jk f"></i>M1 → Şase</li><li><i class="jk b"></i>Sarhoş teker → Şase</li><li class="more">… 7 daha</li><li class="g">Kablolar<span>18</span></li></ul>
+      </div>
+      <div class="pn vp">
+        <svg viewBox="0 0 420 220" role="img" aria-labelledby="mj-t"><title id="mj-t">Montaj görünümü: tekerleklerin milinde menteşe işareti ve ekseni, motorlarda sabit bağlantı işareti, sarhoş tekerde küre işareti; çakışan iki parça kırmızı çerçeveli, bir parçada 2 serbestlik derecesi rozeti</title>
+          <rect x="90" y="80" width="240" height="70" rx="6" class="part"/>
+          <circle cx="90" cy="150" r="34" class="part"/><circle cx="330" cy="150" r="34" class="part"/>
+          <line x1="40" y1="150" x2="140" y2="150" class="axis"/><circle cx="90" cy="150" r="7" class="jh"/>
+          <line x1="280" y1="150" x2="380" y2="150" class="axis"/><circle cx="330" cy="150" r="7" class="jh"/>
+          <rect x="150" y="98" width="14" height="14" class="jf"/><rect x="256" y="98" width="14" height="14" class="jf"/>
+          <circle cx="210" cy="160" r="6" class="jb"/>
+          <rect x="176" y="40" width="70" height="44" rx="4" class="clash"/><text x="252" y="56" class="lbl bad">çakışma 0,8 cm³</text>
+          <g class="dof"><rect x="300" y="44" width="58" height="22" rx="11"/><text x="329" y="59">2 SD</text></g>
+        </svg>
+      </div>
+    </figure>
+    <div class="ux-text">
+      <p>Bugün montajda 11 bağlantı var, görünümde ve ağaçta hiçbiri ayırt edilmiyor. Önerilen: her bağlantı türünün işaretiyle (menteşe daire ve eksen, kızak ok, sabit kare, küre nokta, dişli diş) parçaların arasında çizilir; ağaçta kendi grubunda. Üstüne gelince iki parçası vurgulanır, tıklayınca ayarı denetçide açılır.</p>
+      <p>Bir parçanın kalan serbestlik derecesi rozetle (2 SD), hiç bağlanmamış parça 6 SD ile görünür. Çakışan parçalar kırmızı çerçeveyle ve hacmiyle işaretlenir; açılışta yalnız uyarı satırı değil, işaret de çıkar.</p>
+      <p class="ux-refs">Yol haritasında: {% include ux-ref.html id="ui-montaj-baglanti" text="bağlantılar görünür" %}, {% include ux-ref.html id="montaj-sd-cakisma" text="serbestlik ve çakışma" %}</p>
+    </div>
+  </div>
+</section>
+
+<section class="ux-band" id="ui-pcb-katman">
+  <div class="ux-head"><h2>PCB'de katman çubuğu ve üretim kartı</h2>{% include ux-durum.html ids="ui-pcb-katman" %}</div>
+  <div class="ux-pair">
+    <figure class="ux-app ux-insp">
+      <figcaption>Önerilen · tuvalin sol kenarında katmanlar</figcaption>
+      <p class="row"><span><i class="sw" style="background:#c7784a"></i>Üst bakır</span><span>● etkin</span></p>
+      <p class="row"><span><i class="sw" style="background:#4c74c9"></i>Alt bakır</span><span>görünür</span></p>
+      <p class="row"><span><i class="sw" style="background:#e9e9e9"></i>Üst serigrafi</span><span>görünür</span></p>
+      <p class="row dim"><span><i class="sw" style="background:#b9b9b9"></i>Alt serigrafi</span><span>gizli</span></p>
+      <p class="row dim"><span><i class="sw" style="background:#2f7d4f"></i>Lehim maskesi</span><span>gizli</span></p>
+      <p class="row"><span><i class="sw" style="background:#f2c230"></i>Kart kenarı</span><span>görünür</span></p>
+      <p class="row"><span>Yalnız etkin katman</span><span class="tg"></span></p>
+    </figure>
+    <figure class="ux-app ux-insp">
+      <figcaption>Önerilen · Kart › Üretim</figcaption>
+      <p class="row">Katmanlar<span>2 bakır</span></p>
+      <p class="row">Kalınlık<span>1,6 mm FR-4</span></p>
+      <p class="row">Bakır<span>1 oz</span></p>
+      <p class="row">Kaplama<span>HASL</span></p>
+      <p class="row">Maske / serigrafi<span>yeşil / beyaz</span></p>
+      <p class="row">DRC<span class="bad">1 hata</span></p>
+      <p class="row">Gerber · delik · dizgi · BOM<span>Dışa aktar</span></p>
+    </figure>
+  </div>
+  <div class="ux-cols">
+    <div><p>Bugün etkin katman yalnız araç çubuğundaki açılır listede; hangi katmanın görünür olduğu tuvalde yazmıyor. Önerilen çubuk tuvalin sol kenarında katlanabilir: rengi, adı, göz simgesi; tıklamak etkin yapar, göze tıklamak gizler. PgUp/PgDn etkin bakırı değiştirir; renk örneği katmanın tuvaldeki rengiyle aynıdır.</p></div>
+    <div><p>Üretim kartı kartın yığınını ve çıktılarını tek yerde toplar; DRC sonucuna tıklamak hatalar sekmesini açar. Değerler kartın ayarlarından okunur, buradan değiştirilince orada da değişir.</p>
+    <p class="ux-refs">Yol haritasında: {% include ux-ref.html id="ui-pcb-katman" text="katman çubuğu ve üretim" %}</p></div>
+  </div>
+</section>
+
+<section class="ux-band" id="ui-gezgin-arama">
+  <div class="ux-head"><h2>Gezginde ve ana sayfada arama</h2>{% include ux-durum.html ids="ui-gezgin-arama,ui-sablon-kesif" %}</div>
+  <div class="ux-pair" id="ui-sablon-kesif">
+    <figure class="ux-app ux-insp">
+      <figcaption>Önerilen · Proje gezgini</figcaption>
+      <p class="srch">motor</p>
+      <p class="chips"><span class="chip on">Hepsi</span><span class="chip">Devre</span><span class="chip">Robot</span><span class="chip">Parça</span><span class="chip">Dünya</span><span class="chip">Analiz</span></p>
+      <p class="row">▾ Robotlar</p>
+      <p class="row ind"><b>Motor</b> braketi</p>
+      <p class="row">▾ Devreler</p>
+      <p class="row ind"><b>Motor</b> sürücü kartı</p>
+      <p class="row">▾ Çalışmalar</p>
+      <p class="row ind">Servo kol · <b>motor</b> ısınması</p>
+      <p class="row soft">3 eşleşme · Esc temizler</p>
+    </figure>
+    <figure class="ux-app ux-insp">
+      <figcaption>Önerilen · Ana sayfa › Şablonlar</figcaption>
+      <p class="srch">Şablon ara</p>
+      <p class="chips"><span class="chip on">Hepsi</span><span class="chip">Devre</span><span class="chip">Robot</span><span class="chip">Dünya</span><span class="chip">Fizik</span><span class="chip">Gömülü</span></p>
+      <p class="chips"><span class="chip">Başlangıç</span><span class="chip">Orta</span><span class="chip">İleri</span><span class="soft">· 64 şablon</span></p>
+      <div class="cards"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    </figure>
+  </div>
+  <div class="ux-cols">
+    <div><p>Gezgin: arama kutusu en üstte (Ctrl+P), türe göre çipler; eşleşen öğelerin klasörleri açık, eşleşen kısım kalın. Ok tuşları sonuçlarda gezer, Enter açar. "Hepsini daralt" başlıktaki simgede; son açılanlar aramanın boş hâlinde listelenir.</p></div>
+    <div><p>Ana sayfa: şablonlar arama ve iki sıra çiple (alan, düzey) süzülür; sayısı yanında yazar. Süzgeç oturum boyunca hatırlanır. Kartlar bugünkü kapaklarıyla aynı.</p>
+    <p class="ux-refs">Yol haritasında: {% include ux-ref.html id="ui-gezgin-arama" text="gezginde arama" %}, {% include ux-ref.html id="ui-sablon-kesif" text="şablonların keşfi" %}</p></div>
+  </div>
+</section>
+
+<section class="ux-band" id="ui-sema-hiyerarsi">
+  <div class="ux-head"><h2>Şemada besleme sembolleri, kısa teller ve veri yolları</h2>{% include ux-durum.html ids="ui-sema-hiyerarsi" %}</div>
+  <div class="ux-pair">
+    <figure class="ux-app">
+      <figcaption>Bugün: yalnız hat etiketleri (0 kablo, 25 hat)</figcaption>
+      <svg viewBox="0 0 400 200" role="img" aria-labelledby="sh-b"><title id="sh-b">Her pinin yanında bir etiket: 5V, GND, SDA, SCL; parçalar arasında hiç çizgi yok</title>
+        <rect x="140" y="30" width="110" height="140" rx="6" class="part"/><text x="176" y="104" class="lbl">UNO</text>
+        <rect x="300" y="40" width="80" height="60" rx="4" class="part"/><text x="314" y="74" class="lbl">LCD</text>
+        <g class="nl"><rect x="80" y="52" width="40" height="16" rx="3"/><text x="88" y="64">5V</text><rect x="80" y="82" width="40" height="16" rx="3"/><text x="85" y="94">GND</text><rect x="80" y="132" width="40" height="16" rx="3"/><text x="85" y="144">SDA</text><rect x="256" y="52" width="40" height="16" rx="3"/><text x="264" y="64">5V</text><rect x="256" y="82" width="40" height="16" rx="3"/><text x="261" y="94">SDA</text></g>
+      </svg>
+    </figure>
+    <figure class="ux-app">
+      <figcaption>Önerilen</figcaption>
+      <svg viewBox="0 0 400 200" role="img" aria-labelledby="sh-a"><title id="sh-a">Besleme üstte ok sembolüyle, toprak altta toprak sembolüyle; I²C hattı SDA ve SCL'yi taşıyan kalın bir demet olarak UNO'dan LCD'ye gidiyor; hat sınıfları renkli</title>
+        <rect x="120" y="50" width="110" height="110" rx="6" class="part"/><text x="156" y="110" class="lbl">UNO</text>
+        <rect x="290" y="70" width="80" height="60" rx="4" class="part"/><text x="304" y="104" class="lbl">LCD</text>
+        <path d="M150,50 V26 M140,26 h20 l-10,-12z" class="pwr"/><text x="164" y="24" class="lbl">5V</text>
+        <path d="M150,160 V182 M138,182 h24 M143,187 h14 M147,192 h6" class="gnd"/>
+        <path d="M230,100 H290" class="bus"/><text x="238" y="94" class="lbl">I²C (SDA, SCL)</text>
+        <path d="M330,70 V36 H150" class="pwr thin"/>
+      </svg>
+    </figure>
+  </div>
+  <div class="ux-cols">
+    <div><p>Besleme ve toprak kendi sembolleriyle, yukarı ve aşağı; sinyaller kısa tellerle; I²C, SPI ve UART demet olarak tek kalın çizgiyle, adıyla. Hat sınıfları (güç, toprak, sinyal, veri yolu) renkli ve açıklaması köşede.</p></div>
+    <div><p>Etiketle bağlantı kalır ama uzak bağlantılar içindir. Şablonlar bu düzene göre yeniden çizilir; "Düzenle" komutu var olan bir şemayı sembollere ve demetlere çevirir.</p>
+    <p class="ux-refs">Yol haritasında: {% include ux-ref.html id="ui-sema-hiyerarsi" text="şema hiyerarşisi" %}</p></div>
+  </div>
+</section>
+
+<section class="ux-band" id="ui-cad-gecmis">
+  <div class="ux-head"><h2>CAD özellik geçmişi kendi panelinde</h2>{% include ux-durum.html ids="ui-cad-gecmis,cad-denklem" %}</div>
+  <div class="ux-split">
+    <figure class="ux-app ux-insp">
+      <figcaption>Önerilen · Parça › Motor braketi › Geçmiş</figcaption>
+      <p class="row"><span>▭ Taban: eskiz 1</span><span>40 × 30</span></p>
+      <p class="row"><span>⬆ Ekstrüzyon</span><span>= kalınlık (3 mm)</span></p>
+      <p class="row"><span>◯ Delik ⌀3 × 4</span><span>M3</span></p>
+      <p class="row dim"><span>✂ Kesim (bastırılmış)</span><span></span></p>
+      <p class="row rb"><span>— geri sarma çizgisi —</span><span></span></p>
+      <p class="row dim"><span>◜ Yuvarlatma 2 mm</span><span></span></p>
+      <p class="row">Değişkenler<span>kalınlık = 3 mm · aralık = 2 × kalınlık</span></p>
+    </figure>
+    <div class="ux-text">
+      <p>Geçmiş bugün yalnız seçili parçanın denetçisinde. Önerilen: kendi panelinde ağaç olarak; geri sarma çizgisi sürüklenince parça o adımdaki hâline döner, sonraki adımlar soluk. Bir adım seçilince ölçüleri denetçide açılır; adımlar sürüklenip yeniden sıralanır.</p>
+      <p>Ölçüler denklemle bağlanır (aralık = 2 × kalınlık); değişkenler tablosu panelin altında. Bir değişken değişince bağlı ölçüler ve sonraki adımlar yeniden kurulur.</p>
+      <p class="ux-refs">Yol haritasında: {% include ux-ref.html id="ui-cad-gecmis" text="özellik geçmişi" %}, {% include ux-ref.html id="cad-denklem" text="denklemle ölçüler" %}</p>
+    </div>
+  </div>
+</section>
+
+<section class="ux-band" id="ui-yogunluk">
+  <div class="ux-head"><h2>Az kullanılan ayarlar katlı, değişenler görünür</h2>{% include ux-durum.html ids="ui-yogunluk,ayar-arama" %}</div>
+  <div class="ux-pair" id="ayar-arama">
+    <figure class="ux-app ux-insp">
+      <figcaption>Önerilen · Render ayarları</figcaption>
+      <p class="row">Süre<span>4 s</span></p>
+      <p class="row">Doğruluk<span>Dengeli</span></p>
+      <p class="row">Çıktı<span>Gerilme, sıcaklık</span></p>
+      <p class="row">Daha fazla<span>7 ayar · 1 değişti</span></p>
+      <p class="chips"><span class="chip on">FEM alt adımı 0,2 ms</span></p>
+    </figure>
+    <figure class="ux-app ux-insp">
+      <figcaption>Önerilen · Ayarlar</figcaption>
+      <p class="srch">iş parçacığı</p>
+      <p class="row">Simülasyon › <b>İş parçacığı</b><span class="tg on"></span></p>
+      <p class="row">Render › Paralel <b>iş</b><span>4</span></p>
+      <p class="row soft">2 eşleşme</p>
+    </figure>
+  </div>
+  <div class="ux-cols">
+    <div><p>Analiz seçenekleri ve kodun hata ayıklama panelleri en sık kullanılan üç-dört ayarı gösterir; gerisi "Daha fazla" altında, kaçının değiştiği yazar. Varsayılandan farklı bir ayar katlı olsa bile çip olarak görünür kalır; çipe tıklamak onu açar.</p></div>
+    <div><p>Ayarlar penceresinin üstünde arama: eşleşen satırlar bölüm adıyla listelenir, eşleşen kısım kalın. Komut paletinde "Ayar:" ile başlayan arama aynı listeyi verir.</p>
+    <p class="ux-refs">Yol haritasında: {% include ux-ref.html id="ui-yogunluk" text="sadelik" %}, {% include ux-ref.html id="ayar-arama" text="ayar arama" %}</p></div>
+  </div>
+</section>
+
+<section class="ux-band" id="ui-sablon-kadraj">
+  <div class="ux-head"><h2>Her şablon kadrajında, uyarısız açılır</h2>{% include ux-durum.html ids="ui-sablon-kadraj,iliskili-vurgu" %}</div>
+  <div class="ux-split" id="iliskili-vurgu">
+    <figure class="ux-app ux-status">
+      <div class="fc">
+        <p><em class="bad">Kesik</em><span>Arduino: LCD + OLED · potansiyometre koordinat göstergesinin altında</span><s>devre</s></p>
+        <p><em class="bad">Uyarı</em><span>Engelden kaçan robot · 3B model şasi robotun yanında, iç içe parça</span><s>montaj</s></p>
+        <p><em class="warn">Kadraj</em><span>Engelden kaçan robot · engel kutusu görüntünün yarısını kapatıyor</span><s>montaj</s></p>
+        <p><em class="info">Denetim</em><span>Her şablon açılır, sınırları bindirmelerin dışında kalmalı, açılışta uyarı olmamalı</span><s>test</s></p>
+      </div>
+    </figure>
+    <div class="ux-text">
+      <p>Açılışta kamera tasarımın bütününe, bindirmelerin (koordinat göstergesi, araç kutusu, görünüm küpü) kapladığı yer dışarıda bırakılarak oturur. Bütün şablonları açıp kadrajı ve açılış uyarılarını denetleyen bir test eklenir; bugün görülen üç sorun ilk vakalar.</p>
+      <p>Seçilen bir nesneye bağlı olanlar (kablosu, eklemle bağlı parçaları, kartı) birlikte vurgulanır; çoklu seçimde ortak özellikler birlikte düzenlenir, farklı olanlar "karışık" yazar.</p>
+      <p class="ux-refs">Yol haritasında: {% include ux-ref.html id="ui-sablon-kadraj" text="kadraj" %}, {% include ux-ref.html id="iliskili-vurgu" text="ilişkili vurgu" %}</p>
+    </div>
+  </div>
+</section>
+
 </main>
 <script>
 {
