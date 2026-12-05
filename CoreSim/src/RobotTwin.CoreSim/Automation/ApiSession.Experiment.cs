@@ -224,6 +224,7 @@ namespace RobotTwin.CoreSim.Automation
             provenance["results_sha256"] = ResultsHash(result);
             spec.Provenance = provenance;   // written with experiment.json, report.md and junit.xml
             Remember(provenance);
+            KeepExperiment((string)provenance["run_id"]!, result, world);   // [deney-teshis]
             _runSpecs[(string)provenance["run_id"]!] = ExperimentSpec.FromJson(spec.ToJson());
             var files = outFolder != null ? result.Save(outFolder, world.Title) : null;
             var json = ExperimentJson(result, world.Title, files);

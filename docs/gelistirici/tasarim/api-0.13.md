@@ -621,7 +621,7 @@ Durum: yapıldı (6 Aralık). Makine adı kaydedilmez (kişisel bilgi): işlemci
 
 Yol haritasında: `deney-teshis` (0.13, P1). Bir deney başarısız olunca olaylar, sınır aşımları ve doğrulama sonuçlarından olası nedenler sıralanır; kesin bilinen neden ile ilişkiye dayanan tahmin ayrılır.
 
-Durum: tasarım, onayınızı bekliyor.
+Durum: yapıldı (6 Aralık). Testler: düşme deneyinde (Ay'ın yerçekimi başarısız) faktör ve ilk ayrışma; yapay kayıtlarla sıkışmanın şüphelilerin başına geçmesi ve yalnız başarısız koşuda kopan kablonun yüksek güvenle gelmesi. Teori değeriyle karşılaştırma (başarılı koşu yokken) bulguları kıyassız sıralar.
 
 **Yöntem.** `experiment.diagnose {id?}` (son deney) → `{failed: [{metric, value, accept, run}], first_deviation: {metric, time, run}, suspects: [{cause, evidence[], confidence: high|medium|low}]}`.
 
