@@ -15,8 +15,16 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Overlap volume (mm³); 0 for parts that only touch (when touching counts).</summary>
         public double VolumeMm3 { get; internal set; }
 
+        /// <summary>[montaj-ortami] Overlap volume (m³).</summary>
+        public double VolumeM3 => VolumeMm3 * 1e-9;
+
         /// <summary>Middle of the overlap, world metres.</summary>
         public Vec3 Center { get; internal set; }
+
+        /// <summary>[montaj-ortami] The box (world, m) the overlap lies in.</summary>
+        public Vec3 Min { get; internal set; }
+
+        public Vec3 Max { get; internal set; }
 
         /// <summary>Joined by a joint (a horn on its servo, a wheel on its motor): often meant to overlap.</summary>
         public bool Joined { get; internal set; }
@@ -82,6 +90,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     double cx = size.X / nx, cy = size.Y / ny, cz = size.Z / nz;
                     int hits = 0;
                     var sum = Vec3.Zero;
+                    Vec3 bmin = hi, bmax = lo;
                     for (int x = 0; x < nx; x++)
                     for (int y = 0; y < ny; y++)
                     for (int z = 0; z < nz; z++)
@@ -90,6 +99,8 @@ namespace RobotTwin.CoreSim.Sandbox
                         if (!a.Inside(p, tol) || !b.Inside(p, tol)) continue;
                         hits++;
                         sum += p;
+                        bmin = new Vec3(Math.Min(bmin.X, p.X - cx / 2), Math.Min(bmin.Y, p.Y - cy / 2), Math.Min(bmin.Z, p.Z - cz / 2));
+                        bmax = new Vec3(Math.Max(bmax.X, p.X + cx / 2), Math.Max(bmax.Y, p.Y + cy / 2), Math.Max(bmax.Z, p.Z + cz / 2));
                     }
 
                     double cell = Math.Max(cx, 1e-12) * Math.Max(cy, 1e-12) * Math.Max(cz, 1e-12);
@@ -99,7 +110,8 @@ namespace RobotTwin.CoreSim.Sandbox
                     result.Add(new InterferencePair
                     {
                         A = a.Id, B = b.Id, VolumeMm3 = volume, Joined = isJoined,
-                        Center = hits > 0 ? sum / hits : (lo + hi) / 2
+                        Center = hits > 0 ? sum / hits : (lo + hi) / 2,
+                        Min = hits > 0 ? bmin : lo, Max = hits > 0 ? bmax : hi
                     });
                 }
             }

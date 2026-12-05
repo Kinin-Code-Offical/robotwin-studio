@@ -87,6 +87,9 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>Object → its bounds in its own frame (m).</summary>
         public Func<WorldObject, (Vec3 Min, Vec3 Max)?>? Bounds { get; set; }
+
+        /// <summary>[montaj-ortami] Object → its body as the physics takes it, its triangle mesh included (the app's 3D model).</summary>
+        public Func<WorldObject, WorldBodyGeometry>? Body { get; set; }
     }
 
     /// <summary>

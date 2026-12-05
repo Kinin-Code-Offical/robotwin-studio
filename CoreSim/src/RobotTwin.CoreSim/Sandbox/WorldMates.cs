@@ -120,6 +120,10 @@ namespace RobotTwin.CoreSim.Sandbox
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public MateFeature? D { get; set; }
 
+        /// <summary>[montaj-ortami] A shaft pressed into its hole on purpose: the interference check leaves this pair alone.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool PressFit { get; set; }
+
         /// <summary>Every feature the mate names: A, B and, where it has them, C and D.</summary>
         [JsonIgnore]
         public IEnumerable<MateFeature> Features
@@ -133,7 +137,7 @@ namespace RobotTwin.CoreSim.Sandbox
             }
         }
 
-        public WorldMate Clone() => new WorldMate { Id = Id, Kind = Kind, A = A.Clone(), B = B.Clone(), C = C?.Clone(), D = D?.Clone(), Value = Value, Value2 = Value2 };
+        public WorldMate Clone() => new WorldMate { Id = Id, Robot = Robot, Kind = Kind, A = A.Clone(), B = B.Clone(), C = C?.Clone(), D = D?.Clone(), Value = Value, Value2 = Value2, PressFit = PressFit };
     }
 
     public enum MateState
