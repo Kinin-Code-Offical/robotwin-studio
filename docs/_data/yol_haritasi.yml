@@ -4759,7 +4759,10 @@ asamalar:
     ayrinti: 'Bir kaptaki ve bir kesitten geçen sıvının kütlesi, gerçekleşen hacmi ve anlık debisi; parçacık sayısı ve yoğunluk hatası raporu.'
     alan: Sıvı ve ısı
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-05
+    commit: 10c64003
+    kanit: 'LiquidMeasureTests: musluğun bardağa döktüğü 30 mL''den 29,90 g verildi, kesitten 29,90 g geçti, bardak 29,90 g tutuyor; durgun su yoğunluğunun %0,15 içinde; kesitin döküş sırasındaki debisi musluğunkinin %4 içinde (Doğrulama, Sıvılar)'
     kim: Fizik oturumu
     dis: 'H B.10'
     baglanti: gelistirici/tasarim/fizik-0.13.md
