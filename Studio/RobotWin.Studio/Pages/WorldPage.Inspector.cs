@@ -165,6 +165,7 @@ namespace RobotWin.Studio.Pages
             var o = world.Find(Scene.Selected);
             if (o == null)
             {
+                if (EnvironmentCard(world)) return;   // [ui-agac-ortam] a picked light, wind, gravity or camera row
                 BuildWorldSummary(world);
                 return;
             }

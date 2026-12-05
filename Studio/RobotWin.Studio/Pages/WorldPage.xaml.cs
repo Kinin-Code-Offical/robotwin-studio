@@ -115,6 +115,7 @@ namespace RobotWin.Studio.Pages
             Scene.SelectionChanged += _ =>
             {
                 _treeLink = null;   // [montaj-ortami] a picked mate or joint row lets go (its own click picks it again after)
+                ForgetEnvironmentPick();   // [ui-agac-ortam] so does an environment row
                 BuildInspector();
                 BuildTree();   // [montaj-ortami] the tree is always in sight
                 // [crossprobe] a circuit part picked in the Montaj is picked in its circuit and on its PCB too
@@ -635,6 +636,18 @@ namespace RobotWin.Studio.Pages
             if (template == "world-assembly")
             {
                 WorldAssemblySnapshot();   // [montaj-ortami] Pages/WorldPage.AssemblyUnit.cs
+                return;
+            }
+
+            if (template == "tree-env")
+            {
+                // [ui-agac-ortam] Pages/WorldPage.EnvironmentTree.cs
+                var te = WorldTemplates.Find("servo-arm") ?? WorldTemplates.All[1];
+                _main.NewWorld(te.Build());
+                OnShown();
+                Scene.FrameAll();
+                string envReport = EnvironmentTreeSnapshot();
+                if (App.SnapshotPath != null) System.IO.File.WriteAllText(System.IO.Path.ChangeExtension(App.SnapshotPath, ".txt"), envReport);
                 return;
             }
 

@@ -4156,7 +4156,8 @@ asamalar:
     alan: Arayüz
     oncelik: P1
     kim: Ana oturum
-    durum: yapilacak
+    durum: bitti
+    kanit: 'Pages/WorldPage.EnvironmentTree.cs (light, wind, gravity, cameras; inspector card; direction arrow World/WorldScene.Direction.cs); --fault tree-env'
     not: '5 Aralık''ta kullanıcının ekran görüntüsünden eklendi.'
   - id: ui-ikon-secimler
     baslik: 'Kip seçimleri yazı yerine simge'

@@ -44,6 +44,7 @@ namespace RobotWin.Studio.Pages
                 h.Add(o.Material);
                 h.Add(o.IsStatic);
                 h.Add(WorldBuilding.IsActive(o));
+                h.Add((WorldBuilding.IsHidden(o), WorldBuilding.IsLocked(o), WorldBuilding.IsGhost(o)));   // [ui-agac-gorunurluk] a row's eye and lock
                 h.Add(WorldLayers.TagOf(o));
                 if (o.Kind == WorldObjectKind.Board) h.Add(world.FindDesign(o.DesignId)?.Package.Schematic.Parts.Count ?? -1);
                 if (o.Kind == WorldObjectKind.Body) h.Add(RobotTwin.CoreSim.Sandbox.ReadyParts.Of(o)?.Name ?? RobotTwin.CoreSim.Sandbox.DriveParts.Of(o)?.Name);
@@ -55,6 +56,13 @@ namespace RobotWin.Studio.Pages
                 h.Add(j.ObjectB);
                 h.Add(j.PortB);
             }
+
+            // [ui-agac-ortam] the environment rows: what they say and which is picked; [ui-agac-gorunurluk] show only this
+            h.Add(_envPick);
+            h.Add((world.Environment.Gravity, world.RoomLight, world.Environment.Sensing?.LightElevationDeg, world.Environment.Sensing?.LightAzimuthDeg));
+            h.Add((world.Sdk.Wind.Speed, world.Sdk.Wind.DirectionDeg, world.Sdk.Wind.Vertical));
+            foreach (var v in world.CameraViews ?? new List<WorldCameraView>()) h.Add(v.Name);
+            h.Add(Scene.Isolated?.Count ?? -1);
 
             foreach (var c in world.Cables)
             {
@@ -113,6 +121,7 @@ namespace RobotWin.Studio.Pages
 
             var children = world.Objects.ToLookup(o => parent.TryGetValue(o.Id, out var p) ? p.Parent : string.Empty);
             TreePanel.Children.Add(GroupingSwitch());
+            EnvironmentSection(world);   // [ui-agac-ortam] light, wind, gravity, cameras (Pages/WorldPage.EnvironmentTree.cs)
             if (_treeByKind)
             {
                 // [sahne-agaci] grouped by what each thing is, each group folding on its own
@@ -271,6 +280,10 @@ namespace RobotWin.Studio.Pages
         {
             Brush Stage(Color c) => new SolidColorBrush(c);
             if (kind == Kind.Cable) return ("I.Cable", (Brush)FindResource("B.TextMuted"));
+            if (kind == Kind.Light) return ("I.Bulb", (Brush)FindResource("B.Warning"));   // [ui-agac-ortam]
+            if (kind == Kind.Wind) return ("I.Wind", (Brush)FindResource("B.Info"));
+            if (kind == Kind.Gravity) return ("I.Force", (Brush)FindResource("B.TextMuted"));
+            if (kind == Kind.Camera) return ("I.Focus", (Brush)FindResource("B.TextMuted"));
             if (kind == Kind.Joint) return ("I.Joint", (Brush)FindResource("B.Warning"));
             if (kind is Kind.Mate or Kind.Assembly) return ("I.Assembly", Stage(Shell.StageColors.Assembly));   // [montaj-ortami]
             if (o == null) return ("I.Cube", Stage(Shell.StageColors.Code));
@@ -296,6 +309,10 @@ namespace RobotWin.Studio.Pages
 
         private enum Kind
         {
+            Light,   // [ui-agac-ortam] the environment's rows
+            Wind,
+            Gravity,
+            Camera,
             Board,
             Part,
             Body,
