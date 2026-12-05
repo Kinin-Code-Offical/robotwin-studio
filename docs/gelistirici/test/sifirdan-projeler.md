@@ -105,3 +105,44 @@ Kurulum: geliştirme derlemesi, `ROBOTWIN_PROFILE` ile ayrı bir test profili (k
 
     Hareket şablonla aynı (fark %1'in altında). Yükseklik farkı M2'nin kolun üstüne elle 3 mm yüksek konmasından:
     konumlar elle yazıldı; bağ aracı (yüz yüze) gelince bu fark kalmayacak.
+
+## 2. Pil, motor ve tekerlek (montaj ortamında, test oturumu)
+
+Şablon (`motor-wheel`): 4×AA pil, masaya vidalı sehpa (sabit), TT redüktörlü motor sehpaya sabit, tekerlek miline
+takılı, pilin iki ucu motorun A ve B'sine kablolu. Kurulum: 5 Aralık, ayrı test profili, İngilizce arayüz.
+
+1. New project → Empty project → Create: proje açıldı; gezginde Circuit and board, Part, Assembly, World, Import.
+2. Circuit and board: devre açıldı. 4×AA Battery 6 V ve TT Gear Motor 1:48 yerleştirildi.
+   - Parça aramasında "TT" yazınca TT motoru listede yok, PTC sigorta ve diyotlar önde; "TT motor" bulur. *Açık.*
+3. Kablolar pinden pine çekildi (+ → motorun sol ucu, − → sağ ucu); yollar düzgün. Kaydedildi.
+4. + → Part iki kez: kutu ("Sehpa") ve Ø65 × 26 mm silindir ("Tekerlek"); gezginden Rename ile adlandırıldı.
+   - Parça düzenleyicisi açık ve etkinken sekme çubuğunda parçanın sekmesi yok, yalnız "Circuit" var. *Açık.*
+5. + → Assembly: boş montaj açıldı; şeritte Çalıştır yok, "Dünyada dene" var.
+   - Devre, Sehpa ve Tekerlek gezginden sürüklenerek montaja kondu (sürükleme yavaş yapılınca alıyor).
+   - Montajda gövdeler parça dosyasının adıyla değil içindeki nesnenin adıyla görünüyor: "Box", "Cylinder"
+     ("Sehpa", "Tekerlek" beklenirdi). *Açık.*
+   - İngilizce arayüzde kablo adları yarı Türkçe: "BT1 Batarya + → M1 DC Motor A"; ağaç "BT1 Battery" derken
+     denetçinin başlığı "BT1 Batarya". *Açık.*
+6. Bağlar (B, hedef sahne ağacından):
+   - Tekerlek → M1 DC Motor: menü temiz ("Motor shaft: seat its end on it", "fix where it is", "fix to its body",
+     Hinge, Slider …). İlk denemede seçilen satır uygulanmadı, ikincide "Cylinder ⇒ M1 DC Motor attached" geldi.
+     *Gözlem.*
+   - **Tekerlek mile oturmadı.** "seat its end on it" sonrası silindir ekseni dik, motorun yanında yere yatık
+     kaldı (konum z −2 mm, zemine giriyor); motorun mili yatay. Şablonda tekerlek mile dik takılı. *Açık: montaj
+     bağ aracı.*
+   - M1 DC Motor → Box: "Box · fix to its body" ile sabitlendi.
+   - Denetçideki "Fixed (anchored to the ground/table)" anahtarı üç tıkta da açılmadı; şeritteki Pin düğmesi
+     sehpayı sabitledi ("Fixed: Box") ve anahtar ancak o zaman açık göründü. *Açık.*
+7. Dünyada dene: projede "World" açıldı, montaj dosyasına bağlı kondu ("matches its project"); kaydedildi.
+   - Gezginde devre montajda kullanıldığı hâlde "not used" yazıyor. *Açık.*
+8. Kıyas (`docs/gelistirici/test/kiyas/motor-tekerlek/`, `kiyas_motor_tekerlek.py`): iki dünya aynı başsız
+   deneyle (4 s, 5 ms örnek), her biri kendi nesne adlarıyla.
+
+    | Ölçüm | Şablon | Sıfırdan |
+    |---|---|---|
+    | Tekerlek dönüş periyodu (pitch) | 0,286 s | dönmüyor |
+    | Tekerlek ortalama yükseklik | 61,2 mm | 0,05 mm |
+    | Tekerlek eğikliği | 90,1° | 0,4° |
+
+    Sıfırdan kurulanın tekerleği dönmüyor: mile değil yere yatık takıldı (6. adım). Bağ aracı tekerleği mil eksenine
+    dik oturttuğunda kıyas yeniden koşulacak.

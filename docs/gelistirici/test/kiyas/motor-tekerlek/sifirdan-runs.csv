@@ -1,0 +1,2 @@
+combination,seed,"Tekerlek dönüş periyodu, roll (s)","Tekerlek dönüş periyodu, pitch (s)","Tekerlek dönüş periyodu, yaw (s)",Tekerlek merkezi hız en çok (m/s),Tekerlek yükseklik ortalama (m),Tekerlek eğiklik ortalama (°),Motor yükseklik aralığı (m),Motor hız en çok (m/s),error
+1,1,,,,0.0628024987,5.24872087E-05,0.401567296,0.000375320208,2.02947325E-17,

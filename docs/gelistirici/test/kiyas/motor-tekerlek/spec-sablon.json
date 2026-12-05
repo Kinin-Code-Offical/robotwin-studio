@@ -1,0 +1,51 @@
+{
+  "name": "motor-tekerlek-kiyas",
+  "duration": 4,
+  "sampleInterval": 0.005,
+  "repeats": 1,
+  "seed": 1,
+  "firmware": false,
+  "parallel": false,
+  "metrics": [
+    {
+      "name": "Tekerlek dönüş periyodu, roll (s)",
+      "source": "Tekerlek.roll",
+      "reduce": "period"
+    },
+    {
+      "name": "Tekerlek dönüş periyodu, pitch (s)",
+      "source": "Tekerlek.pitch",
+      "reduce": "period"
+    },
+    {
+      "name": "Tekerlek dönüş periyodu, yaw (s)",
+      "source": "Tekerlek.yaw",
+      "reduce": "period"
+    },
+    {
+      "name": "Tekerlek merkezi hız en çok (m/s)",
+      "source": "Tekerlek.speed",
+      "reduce": "max"
+    },
+    {
+      "name": "Tekerlek yükseklik ortalama (m)",
+      "source": "Tekerlek.z",
+      "reduce": "mean"
+    },
+    {
+      "name": "Tekerlek eğiklik ortalama (°)",
+      "source": "Tekerlek.tilt",
+      "reduce": "mean"
+    },
+    {
+      "name": "Motor yükseklik aralığı (m)",
+      "source": "TT Redüktörlü Motor 1:48.z",
+      "reduce": "range"
+    },
+    {
+      "name": "Motor hız en çok (m/s)",
+      "source": "TT Redüktörlü Motor 1:48.speed",
+      "reduce": "max"
+    }
+  ]
+}
