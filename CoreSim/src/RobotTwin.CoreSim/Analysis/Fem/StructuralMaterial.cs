@@ -44,6 +44,31 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         public bool EnduranceLimit { get; set; }
 
         /// <summary>
+        /// [malzeme-editor] A measured S-N curve's Basquin fit σa = σ'f·(2N)^b: the coefficient σ'f (Pa); 0 (with
+        /// <see cref="BasquinExponent"/>): the line from 0.9·UTS at 10³ cycles to the fatigue strength at 10⁷.
+        /// </summary>
+        public double BasquinCoefficient { get; set; }
+
+        /// <summary>[malzeme-editor] The Basquin fit's exponent b (negative); 0: none.</summary>
+        public double BasquinExponent { get; set; }
+
+        /// <summary>[malzeme-editor] A measured engineering stress–strain curve (strain, Pa) from the start to the break; null: none (the bilinear model).</summary>
+        public IReadOnlyList<(double Strain, double Stress)>? StressStrain { get; set; }
+
+        /// <summary>
+        /// [malzeme-editor] The measured curve as true stress against true strain, up to its top (necking):
+        /// σt = σ·(1 + ε), εt = ln(1 + ε). Null without one.
+        /// </summary>
+        public IReadOnlyList<(double Strain, double Stress)>? TrueStressStrain()
+        {
+            if (StressStrain is not { Count: > 1 } c) return null;
+            int top = 0;
+            for (int i = 1; i < c.Count; i++)
+                if (c[i].Stress > c[top].Stress) top = i;
+            return c.Take(top + 1).Select(p => (Math.Log(1 + p.Strain), p.Stress * (1 + p.Strain))).ToList();
+        }
+
+        /// <summary>
         /// [canli-mentese] Elongation at break (engineering strain): stretched past it, the material tears. 0: 5 %, a
         /// plastic's. A brittle one (glass, a composite, wood) breaks at about its elastic strain.
         /// </summary>
@@ -220,8 +245,17 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             ["ÇİNKO"] = new StructuralMaterial { Name = "Çinko döküm (Zamak 3)", E = 85e9, Nu = 0.27, Yield = 210e6, Density = 6600, Conductivity = 113, SpecificHeat = 419, Emissivity = 0.1, Alpha = 27e-6, SofteningPerK = 0.001, MeltingPoint = 385, Ultimate = 280e6, FatigueStrength = 48e6, Elongation = 0.1 }
         };
 
-        /// <summary>Material for a world object material name (Turkish or ASCII spelling); PLA when unknown.</summary>
-        public static StructuralMaterial For(string? name) => Table.TryGetValue(Key(name), out var m) ? m.Clone() : Table["PLA"].Clone();
+        /// <summary>
+        /// Material for a world object material name (Turkish or ASCII spelling); PLA when unknown. [malzeme-editor] A project
+        /// material's name gives the project's material (<see cref="UserMaterials"/>).
+        /// </summary>
+        public static StructuralMaterial For(string? name) => UserMaterials.Structural(name) ?? Library(name);
+
+        /// <summary>[malzeme-editor] The library's material for a name, never a project's; PLA when unknown.</summary>
+        public static StructuralMaterial Library(string? name) => Table.TryGetValue(Key(name), out var m) ? m.Clone() : Table["PLA"].Clone();
+
+        /// <summary>[malzeme-editor] Whether a name is one of the library's materials or spellings (a project material may not take it).</summary>
+        public static bool IsLibrary(string? name) => !string.IsNullOrWhiteSpace(name) && (Table.ContainsKey(Key(name)) || Mechanics.Materials.IsLibrary(name));
 
         /// <summary>
         /// [d2-9] Its loss factor η, the share of a vibration's energy it turns to heat each radian (2π·η a cycle): its own
@@ -229,7 +263,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// (Cremer, Heckl and Petersson, Structure-Borne Sound; Beranek and Vér, Noise and Vibration Control): metals 0.0002–0.002,
         /// glass 0.002, wood 0.01, polymers 0.02–0.05, rubber 0.1.
         /// </summary>
-        public static double LossFactorOf(string? name) => Key(name) switch
+        public static double LossFactorOf(string? name) => Key(UserMaterials.BaseOf(name)) switch
         {
             "ÇELİK" => 0.0006,
             "İNVAR" => 0.0006,
@@ -252,13 +286,13 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         };
 
         /// <summary>[mesh-bolge] Whether the table knows the name (or one of its spellings), rather than falling back to PLA.</summary>
-        public static bool IsKnown(string? name) => !string.IsNullOrWhiteSpace(name) && Table.ContainsKey(Key(name));
+        public static bool IsKnown(string? name) => !string.IsNullOrWhiteSpace(name) && (UserMaterials.IsProjectMaterial(name) || Table.ContainsKey(Key(name)));
 
         /// <summary>
         /// [optics] Refractive index at 589 nm of a material light goes through (soda-lime glass 1.52, acrylic 1.49, a PET
         /// bottle 1.575); 0 for one it does not go through (a printed PETG part scatters it).
         /// </summary>
-        public static double RefractiveIndexOf(string? name) => Key(name) switch
+        public static double RefractiveIndexOf(string? name) => Key(UserMaterials.BaseOf(name)) switch
         {
             "CAM" => 1.52,
             "AKRİLİK" => 1.49,

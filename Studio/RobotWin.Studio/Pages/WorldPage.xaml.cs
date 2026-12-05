@@ -640,6 +640,12 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
+            if (template == "material-editor")
+            {
+                MaterialEditorSnapshot();   // [malzeme-editor] Pages/WorldPage.Materials.cs
+                return;
+            }
+
             if (template == "magnetic-field")
             {
                 MagneticFieldSnapshot();   // [em-alan] Pages/WorldPage.FrictionPairs.cs's neighbour: below

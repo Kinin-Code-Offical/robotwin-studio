@@ -285,6 +285,8 @@ Adımın bıraktığı hata, hareket boyuna göre hızlandıkça büyür: sarkac
 | <!--v:mat.al-yield-200-->6061-T6 akma dayanımı 200 °C'de (ASM, 10 000 saat; 149 ile 204 °C arası doğrusal) | 111,1 MPa | 111,1 MPa | 0 MPa | ≈0 % | ±0,1 % |
 | <!--v:mat.pla-warm-beam-->PLA konsolun 50 °C'deki sehiminin 20 °C'dekine oranı: E(20)/E(50) | 1,2003 | 1,2003 | 0 | ≈0 % | ±0,1 % |
 | <!--v:mat.steel-kirchhoff-->Uçları 20 ve 600 °C çelik çubuğun ortası, k(T) EN 1993-1-2 (Kirchhoff dönüşümü) | 278,32 °C | 278,33 °C | +0,01 °C | ≈0 % | ±0,2 °C |
+| <!--v:mat.fit-e-->Ölçülmüş çekme eğrisinden elastisite modülü: Ramberg–Osgood eğrisi, 6061-T6'nın tipik değerleri (n = 17), malzeme editörünün uydurması | 68,9 GPa | 68,6 GPa | −0,3 GPa | −0,4 % | ±1 % |
+| <!--v:mat.fit-yield-->Aynı eğriden %0,2 ötelemeli akma dayanımı | 276,00 MPa | 275,95 MPa | −0,05 MPa | ≈0 % | ±2 % |
 | <!--v:fem.adaptive-kt-->Delikli plaka (çeyrek, 3 mm hücre) hata tahminiyle inceltilerek, 4 tur: Kt Peterson'a karşı; tahmini hata %3,45 → 1,73 → 0,76 → 0,48 | 3,133 | 2,524 → 2,859 → 2,995 → 3,162 | +0,029 | +0,9 % | ±3 % |
 | <!--v:fem.symmetry-->Desteğin üstünde ortasından bastırılan plaka: simetri düzlemli yarısı bütününe karşı, yükün altındaki çökme | 8,0124 µm | 8,0123 µm | −0,0001 µm | ≈0 % | ±0,5 % |
 | <!--v:fem.support-->10⁹ N/m³ destek üstünde 20 × 20 × 10 mm çelik blok, üstünde 1 MPa: üstünün oturması p/k + p·H/E | 1000,050 µm | 1000,050 µm | 0 | ≈0 % | ±1 % |

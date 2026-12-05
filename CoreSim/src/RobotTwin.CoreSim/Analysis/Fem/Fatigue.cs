@@ -43,6 +43,8 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             if (sUlt <= sE || sE <= 0) return double.PositiveInfinity;
             if (amplitude >= m.Ultimate) return 1;
             if (amplitude < sE && m.EnduranceLimit) return double.PositiveInfinity;
+            if (m.BasquinCoefficient > 0 && m.BasquinExponent < 0)   // [malzeme-editor] a measured S-N curve's fit: σa = σ'f·(2N)^b
+                return Math.Max(1, 0.5 * Math.Pow(amplitude / m.BasquinCoefficient, 1 / m.BasquinExponent));
             // log N = 3 + 4 · log(sUlt / S) / log(sUlt / sE): 10³ at 0.9·UTS, 10⁷ at the fatigue strength
             double n = 3 + 4 * Math.Log(sUlt / amplitude) / Math.Log(sUlt / sE);
             return Math.Pow(10, Math.Max(0, n));
@@ -62,7 +64,9 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             if (m.EnduranceLimit && amplitude * m.E < sE) return double.PositiveInfinity;
             double Strain(double logN)
             {
-                double s = Math.Min(m.Ultimate, sUlt * Math.Pow(10, -(logN - 3) * slope));   // the S-N line, no higher than the strength
+                double s = Math.Min(m.Ultimate, m.BasquinCoefficient > 0 && m.BasquinExponent < 0
+                    ? m.BasquinCoefficient * Math.Pow(2 * Math.Pow(10, logN), m.BasquinExponent)   // [malzeme-editor] the measured S-N curve's fit
+                    : sUlt * Math.Pow(10, -(logN - 3) * slope));   // the S-N line, no higher than the strength
                 return s / m.E + m.FatigueDuctility * Math.Pow(2 * Math.Pow(10, logN), m.FatigueDuctilityExponent);
             }
 

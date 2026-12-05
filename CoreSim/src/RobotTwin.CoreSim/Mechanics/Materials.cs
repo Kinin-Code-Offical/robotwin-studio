@@ -296,11 +296,15 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Canonical material name (aliases, Turkish names and case are accepted); unknown → "plastic".</summary>
         public static string Canonical(string? name)
         {
+            name = Analysis.Fem.UserMaterials.BaseOf(name);   // [malzeme-editor] a project material touches as its base does
             if (string.IsNullOrWhiteSpace(name)) return Default;
             return Aliases.TryGetValue(Normalize(name!), out var c) ? c : Default;
         }
 
-        public static bool IsKnown(string? name) => !string.IsNullOrWhiteSpace(name) && Aliases.ContainsKey(Normalize(name!));
+        public static bool IsKnown(string? name) => IsLibrary(Analysis.Fem.UserMaterials.BaseOf(name));
+
+        /// <summary>[malzeme-editor] Whether the surface table knows the name itself (not through a project material).</summary>
+        public static bool IsLibrary(string? name) => !string.IsNullOrWhiteSpace(name) && Aliases.ContainsKey(Normalize(name!));
 
         public static SurfaceMaterial Get(string? name) => ByName[Canonical(name)];
 

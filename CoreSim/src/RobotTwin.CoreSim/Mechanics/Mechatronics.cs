@@ -589,7 +589,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// is PLA). A metal, wood or glass part is solid whatever its infill says.
         /// </summary>
         public static bool IsPrinted(string? material) =>
-            (material ?? string.Empty).ToUpperInvariant() is "" or "PLA" or "PETG" or "ABS" or "NAYLON" or "NYLON";
+            (RobotTwin.CoreSim.Analysis.Fem.UserMaterials.BaseOf(material) ?? string.Empty).ToUpperInvariant() is "" or "PLA" or "PETG" or "ABS" or "NAYLON" or "NYLON";   // [malzeme-editor] a project material prints as its base
 
         /// <summary>
         /// A body's density with its infill (kg/m³): a print's solid walls and skins plus its infill
@@ -598,7 +598,10 @@ namespace RobotTwin.CoreSim.Mechanics
         public static double EffectiveDensity(string? material, double infill) =>
             IsPrinted(material) ? MaterialDensity.Printed(DensityOf(material ?? string.Empty), infill) : DensityOf(material ?? string.Empty);
 
-        public static double DensityOf(string material) => (material ?? string.Empty).ToUpperInvariant() switch
+        public static double DensityOf(string material) =>
+            RobotTwin.CoreSim.Analysis.Fem.UserMaterials.Find(material) is { Density: > 0 } own ? own.Density : LibraryDensityOf(material);   // [malzeme-editor]
+
+        private static double LibraryDensityOf(string material) => (material ?? string.Empty).ToUpperInvariant() switch
         {
             "PETG" => MaterialDensity.Petg,
             "ABS" => MaterialDensity.Abs,

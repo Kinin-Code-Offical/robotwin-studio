@@ -416,7 +416,7 @@ Durum: tasarım, onayınızı bekliyor.
 
 ## Malzeme editörünün fizik tarafı {#malzeme-editor}
 
-Yol haritasında: `malzeme-editor` (0.13, P1). Arayüzü Ana oturumun ([Arayüz yönü](../../yol-haritasi/arayuz/#malzeme-editor)); bu bölüm eğrinin çözücülere nasıl girdiğini tasarlar. Durum: tasarım, onayınızı bekliyor.
+Yol haritasında: `malzeme-editor` (0.13, P1). Arayüzü Ana oturumun ([Arayüz yönü](../../yol-haritasi/arayuz/#malzeme-editor)); bu bölüm eğrinin çözücülere nasıl girdiğini tasarlar. Durum: yapıldı (6 Aralık, Ana oturum): `Analysis/Fem/ProjectMaterial.cs` (proje malzemesi, `UserMaterials`, `MaterialFit`); S-N uydurması `Fatigue.cs`'te. Kalan: FEM plastisitesinin ölçülen eğriyi tablo pekleşmesi olarak kullanması (`TrueStressStrain`).
 
 **Gerilme–şekil değiştirme eğrisi.** Mühendislik eğrisi CSV'den ya da elle (nokta listesi). Gerçek gerilme–gerçek şekil değiştirmeye dönüştürülür, boyun vermeye kadar: σt = σ·(1 + ε), εt = ln(1 + ε). Eğriden çıkanlar:
 

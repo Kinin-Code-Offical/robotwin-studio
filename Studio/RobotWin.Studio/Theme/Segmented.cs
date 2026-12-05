@@ -63,6 +63,9 @@ namespace RobotWin.Studio.Theme
         /// <summary>Raised when another option is chosen (its value).</summary>
         public event Action<string>? Changed;
 
+        /// <summary>Chooses an option as a click would (raises <see cref="Changed"/> when it is another).</summary>
+        public void Select(string value) => Choose(value);
+
         private void Choose(string value)
         {
             foreach (var b in _buttons) b.IsChecked = string.Equals((string)b.Tag, value, StringComparison.OrdinalIgnoreCase);

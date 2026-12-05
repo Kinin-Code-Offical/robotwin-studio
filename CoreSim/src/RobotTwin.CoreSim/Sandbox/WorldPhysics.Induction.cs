@@ -61,7 +61,7 @@ namespace RobotTwin.CoreSim.Sandbox
         public double DisplayResponseFactor(string objectId) => TemperatureEffects.LcdResponseFactor(TemperatureOf(objectId));
 
         /// <summary>Electrical conductivity (S/m) of the metals a tube can carry eddy currents in, by the world's material names.</summary>
-        public static double ElectricalConductivity(string? material) => (material ?? string.Empty).ToUpperInvariant() switch
+        public static double ElectricalConductivity(string? material) => (RobotTwin.CoreSim.Analysis.Fem.UserMaterials.BaseOf(material) ?? string.Empty).ToUpperInvariant() switch   // [malzeme-editor] a project material conducts as its base
         {
             "BAKIR" or "COPPER" => 5.8e7,              // annealed copper, 100 % IACS
             "ALÜMİNYUM" or "ALUMINIUM" or "ALUMINUM" => 2.5e7,   // 6061-T6, 43 % IACS

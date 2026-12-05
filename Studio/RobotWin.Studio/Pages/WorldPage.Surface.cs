@@ -37,9 +37,10 @@ namespace RobotWin.Studio.Pages
 
             void Group(string title) => host.Children.Add(new TextBlock { Text = title, Style = (Style)FindResource("Text.Overline"), Margin = new Thickness(0, 4, 0, 2) });
 
-            void Row(string label, string value)
+            void Row(string label, string value, string tab = "ss")
             {
-                var row = new DockPanel { Margin = new Thickness(0, 0, 0, 2) };
+                var row = new DockPanel { Margin = new Thickness(0, 0, 0, 2), Background = Brushes.Transparent, Cursor = System.Windows.Input.Cursors.Hand };
+                row.MouseLeftButtonUp += (_, _) => OpenMaterialEditor(name, tab);   // [malzeme-editor] the editor at that property
                 var v = new TextBlock { Text = value, Style = (Style)FindResource("Text.Mono"), HorizontalAlignment = HorizontalAlignment.Right };
                 DockPanel.SetDock(v, Dock.Right);
                 row.Children.Add(v);
@@ -55,14 +56,14 @@ namespace RobotWin.Studio.Pages
             Row("Çekme dayanımı", $"{F(m.Ultimate / 1e6, "0.#")} MPa");
             Row("Kopma uzaması", $"%{F(m.Elongation * 100, "0.#")}");
             if (m.Elongation > 3 * m.Yield / m.E) Row("Pekleşme modülü", $"{F(m.Hardening / 1e6, "0")} MPa");   // a brittle one breaks before it hardens
-            Row("Yorulma dayanımı", $"{F(m.FatigueStrength / 1e6, "0.#")} MPa");
+            Row("Yorulma dayanımı", $"{F(m.FatigueStrength / 1e6, "0.#")} MPa", "sn");
             Group("Isıl");
-            Row("Isı iletimi", $"{F(m.Conductivity, "0.###")} W/m·K");
-            Row("Özgül ısı", $"{F(m.SpecificHeat, "0")} J/kg·K");
-            Row("Isıl genleşme", $"{F(m.Alpha * 1e6, "0.#")} µm/m·K");
-            Row("Işınım (ε)", F(m.Emissivity, "0.##"));
-            if (!double.IsNaN(m.GlassTransition)) Row("Camsı geçiş", $"{F(m.GlassTransition, "0")} °C");
-            if (!double.IsNaN(m.MeltingPoint)) Row("Erime / bozunma", $"{F(m.MeltingPoint, "0")} °C");
+            Row("Isı iletimi", $"{F(m.Conductivity, "0.###")} W/m·K", "t");
+            Row("Özgül ısı", $"{F(m.SpecificHeat, "0")} J/kg·K", "t");
+            Row("Isıl genleşme", $"{F(m.Alpha * 1e6, "0.#")} µm/m·K", "t");
+            Row("Işınım (ε)", F(m.Emissivity, "0.##"), "t");
+            if (!double.IsNaN(m.GlassTransition)) Row("Camsı geçiş", $"{F(m.GlassTransition, "0")} °C", "t");
+            if (!double.IsNaN(m.MeltingPoint)) Row("Erime / bozunma", $"{F(m.MeltingPoint, "0")} °C", "t");
             return host;
         }
 

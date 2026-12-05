@@ -285,6 +285,8 @@ What the step leaves grows as the motion gets quicker for its size: a pendulum's
 | <!--v:mat.al-yield-200-->6061-T6 yield strength at 200 °C (ASM, 10 000 h; straight between 149 and 204 °C) | 111.1 MPa | 111.1 MPa | 0 MPa | ≈0 % | ±0.1 % |
 | <!--v:mat.pla-warm-beam-->A PLA cantilever's deflection at 50 °C over that at 20 °C: E(20)/E(50) | 1.2003 | 1.2003 | 0 | ≈0 % | ±0.1 % |
 | <!--v:mat.steel-kirchhoff-->Middle of a steel bar with its ends at 20 and 600 °C, k(T) from EN 1993-1-2 (Kirchhoff transform) | 278.32 °C | 278.33 °C | +0.01 °C | ≈0 % | ±0.2 °C |
+| <!--v:mat.fit-e-->Young's modulus from a measured tension curve: a Ramberg–Osgood curve with 6061-T6's typical values (n = 17), the material editor's fit | 68.9 GPa | 68.6 GPa | −0.3 GPa | −0.4 % | ±1 % |
+| <!--v:mat.fit-yield-->The 0.2 % offset yield strength from the same curve | 276.00 MPa | 275.95 MPa | −0.05 MPa | ≈0 % | ±2 % |
 | <!--v:fem.adaptive-kt-->Plate with a hole (quarter, 3 mm cells) cut finer by its error estimate, 4 rounds: Kt against Peterson; the estimated error 3.45 → 1.73 → 0.76 → 0.48 % | 3.133 | 2.524 → 2.859 → 2.995 → 3.162 | +0.029 | +0.9 % | ±3 % |
 | <!--v:fem.symmetry-->A plate on a support pressed in its middle: its half with a symmetry plane against the whole, the sag under the load | 8.0124 µm | 8.0123 µm | −0.0001 µm | ≈0 % | ±0.5 % |
 | <!--v:fem.support-->A 20 × 20 × 10 mm steel block on a 10⁹ N/m³ support, 1 MPa on top: its top's settlement p/k + p·H/E | 1000.050 µm | 1000.050 µm | 0 | ≈0 % | ±1 % |

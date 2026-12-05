@@ -4358,8 +4358,9 @@ asamalar:
     oncelik: P1
     kim: Ana oturum
     baglanti: /yol-haritasi/arayuz/#malzeme-editor
-    durum: yapilacak
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi.'
+    durum: bitti
+    kanit: 'ProjectMaterialTests: Ramberg–Osgood çekme eğrisinden (6061-T6 tipik değerleri, n = 17) E %0,4, %0,2 ötelemeli akma %0,02 içinde; gevrek eğri tepesinde akar; Basquin noktaları σ''f ve b''''yi geri verir, yorulma ömrü onu izler; CSV ondalık virgül, yüzde ve birimle okunur; proje malzemesi adıyla çözücülere ulaşır (dayanım, yoğunluk, ısı, sıcaklık tablosu), temas ve iletim temelininki, kütüphane adı alınamaz, dosyada saklanır. Uygulama: --fault material-editor (çelikten kopya, ölçülen eğri uydurulur, akma sürüklenir, kaydedilir, kutuya verilir, S-N içe alınır). Doğrulama sayfasında iki satır.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi. 6 Aralık''ta bitti (Ana oturum): çözücüler malzemenin uydurulan değerlerini kullanır (FEM plastisitesi doğrusal pekleşmeyle); ölçülen eğrinin kendisi gerçek gerilme–gerçek şekil değiştirme olarak StructuralMaterial.TrueStressStrain''de, tablo pekleşmesi için hazır.'
   - id: h-snapshot-kaynak
     baslik: 'Anlık görüntü yüklendiği dosyanın içeriğini tutar'
     ayrinti: 'Dosyadan yüklenen dünyada anlık görüntü dosyanın yolunu tutuyordu; dosya sonra değişince geri yükleme yeni hâli getiriyordu. Artık okunduğu andaki içerik tutuluyor.'

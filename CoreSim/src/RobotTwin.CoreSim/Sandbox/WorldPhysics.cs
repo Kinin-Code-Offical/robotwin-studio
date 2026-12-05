@@ -159,6 +159,7 @@ namespace RobotTwin.CoreSim.Sandbox
         public static WorldPhysics Build(WorldDocument world, Func<WorldObject, WorldBodyGeometry> geometry, WorldCircuit? circuit, LiquidQuality? liquid = null)
         {
             world = world.ForRun();   // [active] [empty] a switched-off object is not in the run
+            Analysis.Fem.UserMaterials.Use(world.Materials);   // [malzeme-editor] the project's own materials, as they are now
             var p = new WorldPhysics(circuit);
             var env = world.Environment;
             p.Scene.Gravity = new Vec3(0, 0, -env.RunGravity);   // [robust] Sandbox/WorldPhysics.Inputs.cs

@@ -636,6 +636,22 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[surtunme-ayrinti] The world's own contact pairs over the material table's (Sandbox/WorldPhysics.Friction.cs); null when none.</summary>
         public List<FrictionPair>? FrictionPairs { get; set; }
 
+        /// <summary>
+        /// [malzeme-editor] The project's own materials (Analysis/Fem/ProjectMaterial.cs), objects name them in their material;
+        /// null when none. Made known to the solvers as the world is read and as it is run.
+        /// </summary>
+        public List<Analysis.Fem.ProjectMaterial>? Materials
+        {
+            get => _materials;
+            set
+            {
+                _materials = value;
+                Analysis.Fem.UserMaterials.Use(value);
+            }
+        }
+
+        private List<Analysis.Fem.ProjectMaterial>? _materials;
+
         /// <summary>[explode] The exploded view's steps, played in order (Sandbox/ExplodedView.cs); null when the world has none.</summary>
         public List<ExplodeStep>? Explode { get; set; }
 

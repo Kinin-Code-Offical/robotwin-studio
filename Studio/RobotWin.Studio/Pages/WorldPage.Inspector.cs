@@ -235,6 +235,9 @@ namespace RobotWin.Studio.Pages
                 var mat = new ComboBox { Margin = new Thickness(0, 0, 0, 6) };
                 // The entry that is simulated: "steel" (a URDF's, a script's) is ÇELİK, an unknown name PLA.
                 string simulated = RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For(o.Material).Name;
+                // [malzeme-editor] the project's own materials first, by their names
+                foreach (var pm in world.Materials ?? new List<RobotTwin.CoreSim.Analysis.Fem.ProjectMaterial>())
+                    mat.Items.Add(new ComboBoxItem { Content = pm.Name, Tag = pm.Name, IsSelected = pm.Name == simulated });
                 // [montaj-ortami] the materials by their names ("Yapı çeliği S235", not ÇELİK), the key in Tag
                 foreach (var m in RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.Names)
                     mat.Items.Add(new ComboBoxItem { Content = Lang.T(RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For(m).Name), Tag = m, IsSelected = RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For(m).Name == simulated });   // [lang] the value in Tag: the shown name may be translated
@@ -250,7 +253,7 @@ namespace RobotWin.Studio.Pages
                         });
                 };
                 Inspector.Children.Add(Labeled("Malzeme", mat));
-                Inspector.Children.Add(MaterialTable(o.Material ?? "PLA"));   // [surface] a table of its numbers (Pages/WorldPage.Surface.cs)
+                Inspector.Children.Add(MaterialTable(o.Material ?? "PLA"));   // [surface] a table of its numbers (Pages/WorldPage.Surface.cs); a row opens the material editor
                 if (Printed(o.Material))
                     Inspector.Children.Add(NumberField("Doluluk (%)", o.Infill * 100, v => Edit("Doluluk değişti", () =>
                     {
@@ -393,6 +396,7 @@ namespace RobotWin.Studio.Pages
             // [ui-sade] no how-to paragraphs: the guide has them, the empty states and "?" point to it
             if (world.IsAssembly) MontajSources(world);   // [assembly] which circuits, how
             FrictionPairsSection(world);   // [surtunme-ayrinti] Pages/WorldPage.FrictionPairs.cs
+            MaterialsButton();   // [malzeme-editor] Pages/WorldPage.Materials.cs
             // [ui-montaj-baglanti] no list of the objects here: the scene tree is that list
         }
 
