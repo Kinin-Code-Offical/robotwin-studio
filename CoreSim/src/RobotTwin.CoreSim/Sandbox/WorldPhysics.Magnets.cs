@@ -14,7 +14,7 @@ namespace RobotTwin.CoreSim.Sandbox
     /// from their +Z face only. What is pulled is every steel part in front of a pulling face: along the face's axis, at
     /// the steel's nearest point, as strongly as its gap says and less as the steel sits off the pole; the magnet or the
     /// coil is pulled back as much (a free magnet jumps to the steel). Limits: two magnets meet as magnet and steel (they
-    /// attract, never repel); the coil's inductance (its current's rise and the plunger's back-EMF) is not in the circuit.
+    /// attract, never repel); the coil's inductance and the plunger's back-EMF are the induction's (Sandbox/WorldPhysics.Induction.cs).
     /// </summary>
     public sealed partial class WorldPhysics
     {
@@ -64,6 +64,21 @@ namespace RobotTwin.CoreSim.Sandbox
 
                 bool solenoid = string.Equals(o.PartId, "solenoid", StringComparison.OrdinalIgnoreCase);
                 bool holding = string.Equals(o.PartId, "electromagnet", StringComparison.OrdinalIgnoreCase);
+                if (string.Equals(o.PartId, "coil", StringComparison.OrdinalIgnoreCase))
+                {
+                    // [em-induksiyon] an air-core winding: a field source and a coil the world induces in, no iron to pull steel
+                    if (_circuit?.ComponentRef(o.Id) is not { } cr) continue;
+                    var winding = _circuit.Compiled.DevicesOf(cr).OfType<Resistor>().FirstOrDefault();
+                    if (winding == null) continue;
+                    var cp = ParamsOf(o);
+                    (_magnets ??= new List<MagnetSource>()).Add(new MagnetSource
+                    {
+                        Item = it, Coil = winding, Turns = Math.Max(1, Read(cp, "turns", 500)),
+                        FieldRadius = Math.Max(5e-4, Read(cp, "diameter", 20) / 2000), FieldHalf = Math.Max(5e-4, Read(cp, "length", 20) / 2000)
+                    });
+                    continue;
+                }
+
                 if (!solenoid && !holding) continue;
                 if (_circuit?.ComponentRef(o.Id) is not { } r) continue;
                 var coil = _circuit.Compiled.DevicesOf(r).OfType<Resistor>().FirstOrDefault();
@@ -165,7 +180,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 m.LastPull = 0;
                 m.LastGap = double.PositiveInfinity;
                 double ampereTurns = coils ? Math.Abs(m.Coil!.Current) * m.Turns : 0;
-                if (coils && ampereTurns < 1e-6) continue;
+                if (coils && (ampereTurns < 1e-6 || m.Circuit == null)) continue;   // an air coil has no iron to pull steel with
                 var src = m.Item.Body;
                 if (PoseOf(m.Item.Object.Id) is not { } pose) continue;
                 var axis = pose.Orientation.Rotate(new Vec3(0, 0, 1));

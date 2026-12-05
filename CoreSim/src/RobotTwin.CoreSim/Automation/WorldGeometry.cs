@@ -241,6 +241,18 @@ namespace RobotTwin.CoreSim.Automation
             o.Parameters.TryGetValue("model", out var modelParam);
             string model = ((modelParam ?? string.Empty) + " " + preset).ToUpperInvariant();
             var def = o.PartId != null ? _library.Find(o.PartId) : null;
+            if (part == "coil")
+            {
+                // [em-induksiyon] a winding standing on its end, hollow (Sandbox/WorldPhysics.Induction.cs): its copper and a PLA bobbin
+                var (outer, wall, length, copper) = Sandbox.WorldPhysics.CoilBody(o);
+                double bobbin = Math.PI * outer * 1e-3 * length * 1240;
+                return new WorldBodyGeometry
+                {
+                    Min = new Vec3(-outer / 2, -outer / 2, 0), Max = new Vec3(outer / 2, outer / 2, length),
+                    Shape = "cylinder-z", MassKg = Math.Max(1e-3, copper + bobbin)
+                };
+            }
+
             if (part == "dc-motor" || def?.Id == "dc-motor")
             {
                 if (model.Contains("2212"))

@@ -136,6 +136,22 @@ Kablonun akımı her parçasında I·dl × B kuvveti görür (dört Gauss noktas
 
 Bir telin ötekilerden gelen alanı onların durduğu yerde amper başına saklanır; itişi ağırlığının binde biri kadar değişebilecek kadar oynadıklarında yeniden kurulur; başka bir telin 3 mm içindeki parçaları (kesişme) her adımda durdukları gibi alınır. Olası en büyük itişi bu binde birin altında kalan çiftler atlanır. Sınırlar: telin kendi alanının kendisine etkisi (çember kuvveti) yok; bobinde demir çekirdek yok; iki mıknatıs birbirini mıknatıs ve çelik gibi çeker.
 
+### İndüksiyon
+
+Sargı (**Sargı (hava çekirdekli)** parçası, solenoidin ve tutucu elektromıknatısın sargısı) devrede bakırının direnci, kendi endüktansı ve indüklenen gerilim olarak seri durur:
+
+- **İndüklenen gerilim:** her adımda e = −dλ/dt; λ dışarıdakinin sarımlarından geçen akısı. Mıknatısın akısı çemberden çembere gelir (sargının sarımlarıyla mıknatısın yüzey akımı arasında Neumann integrali); kablonunki sargının kesiti üstünden. Sargının içinden geçen ya da önünde dönen mıknatıs gerilim üretir; yüklüyse akımı mıknatısı frenler.
+- **Endüktans:** havada Nagaoka katsayısı × μ0·N²·π·a²/ℓ. Demirliyse demir devresinin taşıdığı akımdaki ve aralığındaki artımsal endüktansı; demir doydukça düşer. Aralığı kapatan piston geri EMK indükler.
+- **Transformatör:** birbirine yakın sargılar devrede karşılıklı endüktanslarıyla örtük bağlanır.
+- **Girdap akımı:** bakır, alüminyum ya da pirinç boru (`tube.wall`) halkalar yığınıdır: her biri 2π·r/(σ·w·h) direnci ve endüktansıyla, Maxwell'in eş eksenli halka formülüyle birbirine bağlı. Boru boyunca giden mıknatıs halkaların akısını değiştirir, akımları onu frenler (örtük, hafif mıknatıs kalın boruda salınmadan oturur), ısıları boruya geçer.
+
+Sınırlar:
+
+- girdap borusundaki mıknatıs borunun ekseninde olmalı;
+- plaka ve diskte henüz girdap akımı yok;
+- sargının demiri dışarıdaki akıyı toplamaz;
+- indüklenen gerilim hareketin bir fizik adımı gerisinden gelir.
+
 ## Çarpışma şekilleri
 
 ```mermaid

@@ -136,6 +136,22 @@ A cable's current feels I·dl × B on each piece (four Gauss points; a piece nea
 
 A wire's field from the others is kept per ampere where they lie and made again when they have moved enough to change its push by a thousandth of its weight; pieces of another wire within 3 mm (a crossing) are taken each step as they lie. A pair whose largest possible push is under that thousandth is skipped. Limits: a wire's own field on itself (its hoop force) is left out; a coil has no iron core; two magnets attract as magnet and steel.
 
+### Induction
+
+A winding (the **Winding (air core)** part, a solenoid's, a holding electromagnet's) is in the circuit as its copper's resistance, its own inductance and an induced voltage in series:
+
+- **Induced voltage:** e = −dλ/dt each step, λ the flux of what is outside it through its turns. A magnet's flux comes circle to circle (Neumann's integral between the winding's turns and the magnet's sheet current); a cable's comes over the winding's section. A magnet passing through a winding, or turning in front of it, makes a voltage; loaded, its current brakes the magnet.
+- **Inductance:** in air, Nagaoka's coefficient × μ0·N²·π·a²/ℓ. With iron, the iron circuit's incremental inductance at the current it carries and the gap it has, which falls as the iron saturates. A plunger closing the gap induces its back-EMF.
+- **Transformer:** windings near each other are coupled in the circuit by their mutual inductance, solved implicitly.
+- **Eddy currents:** a tube of copper, aluminium or brass (`tube.wall`) is a stack of rings, each its resistance 2π·r/(σ·w·h) and inductance, coupled by Maxwell's coaxial-loop formula. A magnet moving along the tube changes their flux, their currents brake it (implicitly, so a light magnet in a thick tube settles), and their heat goes into the tube.
+
+Limits:
+
+- the eddy tube's magnet must lie along its axis;
+- plates and discs carry no eddy currents yet;
+- a winding's iron does not gather the outside flux;
+- the induced voltage lags the motion by one physics step.
+
 ## Collision shapes
 
 ```mermaid

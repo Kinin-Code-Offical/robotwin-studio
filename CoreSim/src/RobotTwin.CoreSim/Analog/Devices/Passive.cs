@@ -94,9 +94,19 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public override void Accept(AcceptContext ctx)
         {
-            Voltage = ctx.V(A, B);
-            Current = Voltage / _effective;
-            Power = Voltage * Current;
+            double v = ctx.V(A, B);
+            double i = v / _effective;
+            Heat(v, i, v * i, ctx);
+        }
+
+        /// <summary>[em-induksiyon] Its copper at a voltage and current: <paramref name="power"/> W heats it (a winding's I²R).</summary>
+        protected void AcceptCopper(double voltage, double current, AcceptContext ctx) => Heat(voltage, current, current * current * _effective, ctx);
+
+        private void Heat(double voltage, double current, double power, AcceptContext ctx)
+        {
+            Voltage = voltage;
+            Current = current;
+            Power = power;
             if (Thermal == null || ctx.IsDc) return;
             Thermal.Advance(Power, ctx.Dt, ctx.AmbientTempC);
             if (ctx.EnableDamage && !IsFailed && Thermal.TemperatureC >= MaxTempC)

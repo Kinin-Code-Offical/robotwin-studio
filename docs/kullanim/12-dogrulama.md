@@ -590,7 +590,7 @@ Kalıcı mıknatıs: düzgün mıknatıslanmış silindirin yüzlerindeki manyet
 | <!--v:mag.d82-paper-->Aynı disk, 0,76 mm kâğıt arayla | 13,3 N | 14,2 N | +7,1 % |
 | <!--v:mag.ledex-b12-->Ledex B12 solenoid, dört görev çevrimi eğrisi (178–561 A·sarım, 0,64–5,08 mm strok; grafiğin 1 oz'dan büyük okunan 16 noktası) | veri sayfası | — | en çok −10,4 % |
 
-**Test ve sınırlar:** `MagneticsTests` (dünyada mıknatıs çeliği kaldırır, alüminyumu bırakır; 12 V solenoid pistonunu yalnız enerjiliyken çeker). İki mıknatıs birbirini mıknatıs ve çelik gibi çeker, itmez; bobinin endüktansı (akımın yükselişi, pistonun geri EMK'sı) devrede yok; çok hafif bir parça bir adımda yüzeyi geçmesin diye çekiş o adımda aralığı kapatacak kadarla sınırlı.
+**Test ve sınırlar:** `MagneticsTests` (dünyada mıknatıs çeliği kaldırır, alüminyumu bırakır; 12 V solenoid pistonunu yalnız enerjiliyken çeker). İki mıknatıs birbirini mıknatıs ve çelik gibi çeker, itmez; bobinin endüktansı ve pistonun geri EMK'sı devrede (bkz. Manyetik alan, indüksiyon); çok hafif bir parça bir adımda yüzeyi geçmesin diye çekiş o adımda aralığı kapatacak kadarla sınırlı.
 
 ### Manyetik alan
 
@@ -603,6 +603,9 @@ Akım taşıyan kablonun her düz parçası Biot–Savart'ın sonlu doğru parç
 | <!--v:em.ampere-->1 m'lik iki paralel tel, 10 mm arayla, 10 A ve 10 A (aynı yön): kuvvet (Ampère, sonlu teller) | −1,98010 mN | −1,98010 mN | 0 mN | ≈0 % | ±%0,0001 |
 | <!--v:em.ampere-repel-->Aynı teller, 10 A ve −10 A (ters yön) | 1,98010 mN | 1,98010 mN | 0 mN | ≈0 % | ±%0,0001 |
 | <!--v:em.compass-->Dünyada Ø10 × 4 mm N42 diskin 28 mm üstündeki GY-271 pusula: mıknatısın katkısı (eksenel alan formülü) | 19125,6 mG | 19125,6 mG | 0 mG | ≈0 % | ±%3 |
+| <!--v:em.faraday-->Ø10 × 5 mm N42 disk 500 sarımlı, Ø24 × 20 mm sargının içinden düşüyor: indüklenen gerilimin tepesi (kendi yolunun kapalı biçimli −dλ/dt'si) | 574,73 mV | 572,67 mV | −2,06 mV | −0,36 % | ±%3 |
+| <!--v:em.transformer-->10:1 transformatör (L1 100 mH, L2 1 mH, k 0,999), 50 Hz, açık devre: gerilim oranı (ω·M/√(R1² + ω²·L1²)) | 0,09989 | 0,09989 | 0 | ≈0 % | ±%0,1 |
+| <!--v:em.eddy-tube-->Ø10 × 10 mm N42 mıknatıs Ø26 × 2 mm bakır boruda düşüyor: son hızı (ince cidarın sürüklemesi σ·w·2π·a·v·∫B_ρ² dz) | 41,0 mm/s | 41,0 mm/s | 0 mm/s | +0,10 % | ±%5 |
 | <!--v:em.hall-->Aynı diskin 10 mm üstündeki SS49E Hall sensörü: 5 V'ta çıkışı (eksenel alan, 2,5 V + 1,4 mV/G) | 2926,7 mV | 2926,7 mV | 0 mV | ≈0 % | ±%0,001 |
 
 **Test ve sınırlar:** `MagneticFieldTests`: solenoidin eksen dışındaki alanı sarımlarının tek tek toplamıyla %0,001 içinde; mıknatısın eksenel alanı formülüyle birebir; dünyada 40 W ısıtıcının gidiş ve dönüş kabloları birbirini iter, her birine etki kendi ipinin Biot–Savart hesabıyla alanın tabanı içinde; mıknatısın alan çizgileri içinden geçip kapanır; doğrusal Hall sensörü (SS49E) kendi Z ekseni boyunca alanı besleme oranlı gerilim olarak verir, ±1000 G ötesinde doyar. Telin kendi alanının kendisine etkisi (çember kuvveti) yok; bobin demir çekirdeksiz (havada) sayılır; iki mıknatıs birbirini hâlâ mıknatıs ve çelik gibi çeker. Bir tel çiftinin olası en büyük itişi hafif telin ağırlığının binde birinin altındaysa atlanır; tellerin alanı amper başına saklanır ve itiş bu taban kadar değişebilecek kadar oynadıklarında yeniden kurulur.

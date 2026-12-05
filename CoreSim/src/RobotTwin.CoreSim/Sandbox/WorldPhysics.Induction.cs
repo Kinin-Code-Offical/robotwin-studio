@@ -1,0 +1,428 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RobotTwin.CoreSim.Analog.Devices;
+using RobotTwin.CoreSim.Mechanics;
+
+namespace RobotTwin.CoreSim.Sandbox
+{
+    /// <summary>
+    /// [em-induksiyon] Induction in the world.
+    ///
+    /// A coil (a "coil" part in air, a solenoid's or a holding electromagnet's winding) is linked by the flux of what is
+    /// outside it, the magnets and the cables carrying a current (λ = N·∫B·dA over its section, averaged along it); its
+    /// circuit sees e = −dλ/dt each step, so a magnet passing through it or turning in front of it makes a voltage. Its own
+    /// inductance is a solenoid's in air (Nagaoka) or its iron circuit's at the current it carries and the gap it has,
+    /// whichever is more, and a plunger closing the gap induces the back-EMF of its own flux's change. Coils near each
+    /// other are coupled by their mutual inductance (the flux of one's field through the other per ampere) inside the
+    /// circuit: a transformer. Their currents push back on the magnets near them (the magnet's sheet current in the coil's
+    /// field) and the coil takes the reaction.
+    ///
+    /// A tube of copper, aluminium or brass ("tube.wall") is a stack of rings, each its resistance 2π·r/(σ·w·h) and
+    /// inductance, coupled to the others (Maxwell's coaxial loops): a magnet moving along it changes each ring's flux
+    /// (a coaxial cylinder's closed form), the rings' currents solve (M + R·Δt)·i = M·i_old − Δλ, and they brake the magnet
+    /// by Σ i·∂λ/∂z, put in implicitly along its motion (a light magnet in a thick tube is stiffly damped). Their heat goes
+    /// into the tube. Limits: the tube's magnet must lie along its axis (its lateral offset and tilt are left out), plates
+    /// and discs do not carry eddy currents yet, and a coil's iron does not gather the outside flux.
+    /// </summary>
+    public sealed partial class WorldPhysics
+    {
+        private sealed class InductionCoil
+        {
+            public Item Item = null!;
+            public Coil Device = null!;
+            public double Turns, Radius, Half;
+            public Magnetics.CoilCircuit? Circuit;
+            public MagnetSource? Source;
+            public double Linkage = double.NaN, Gap = double.NaN;
+            public Vec3 Centre, Axis;
+            public double AirInductance;
+        }
+
+        private sealed class EddyTube
+        {
+            public Item Item = null!;
+            public double R, Wall, Half, H, Sigma;
+            public int N;
+            public double[] Z = Array.Empty<double>();         // the rings' heights from the tube's middle
+            public double[] Resistance = Array.Empty<double>();
+            public double[,] M = new double[0, 0];             // own and mutual inductances
+            public double[,] Factor = new double[0, 0];        // Cholesky of M + R·Δt
+            public double FactorDt;
+            public double[] I = Array.Empty<double>();
+            public readonly Dictionary<MagnetSource, double[]> Linkage = new Dictionary<MagnetSource, double[]>();
+            public double LastForce, LastHeat;
+        }
+
+        private List<InductionCoil>? _coils;
+        private List<EddyTube>? _tubes;
+
+        /// <summary>Electrical conductivity (S/m) of the metals a tube can carry eddy currents in, by the world's material names.</summary>
+        public static double ElectricalConductivity(string? material) => (material ?? string.Empty).ToUpperInvariant() switch
+        {
+            "BAKIR" or "COPPER" => 5.8e7,              // annealed copper, 100 % IACS
+            "ALÜMİNYUM" or "ALUMINIUM" or "ALUMINUM" => 2.5e7,   // 6061-T6, 43 % IACS
+            "PİRİNÇ" or "BRASS" => 1.6e7,              // C26000, 28 % IACS
+            _ => 0
+        };
+
+        /// <summary>
+        /// [em-induksiyon] A winding's body: its outer diameter and length (m) and its wall (the winding's layers of enamelled
+        /// wire, AWG's bare diameter × 1.07, on a 1 mm bobbin), its copper's mass (kg).
+        /// </summary>
+        internal static (double Outer, double Wall, double Length, double CopperKg) CoilBody(WorldObject o)
+        {
+            double Get(string key, double fallback) =>
+                o.Parameters.TryGetValue(key, out var v) && double.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var x) ? x : fallback;
+            double turns = Math.Max(1, Get("turns", 500)), d = Math.Max(1e-3, Get("diameter", 20) / 1000), length = Math.Max(1e-3, Get("length", 20) / 1000);
+            double awg = Get("awg", 30);
+            double bare = 0.127e-3 * Math.Pow(92, (36 - awg) / 39), wire = 1.07 * bare;
+            int perLayer = Math.Max(1, (int)(length / wire));
+            double layers = Math.Ceiling(turns / perLayer), winding = layers * wire;
+            double copper = turns * Math.PI * d * Math.PI * bare * bare / 4 * 8960;
+            return (d + winding, winding + 1e-3, length, copper);
+        }
+
+        private static double CoilWall(WorldObject o) => CoilBody(o).Wall;
+
+        private void BuildInduction()
+        {
+            _coils = null;
+            _tubes = null;
+            if (_fieldSources != null)
+                foreach (var m in _fieldSources)
+                {
+                    if (m.Permanent || m.Coil is not Coil device) continue;
+                    var o = m.Item.Object;
+                    var p = ParamsOf(o);
+                    double radius = Math.Max(1e-4, m.FieldRadius), half = Math.Max(1e-4, m.FieldHalf);
+                    var c = new InductionCoil
+                    {
+                        Item = m.Item, Device = device, Turns = m.Turns, Radius = radius, Half = half, Circuit = m.Circuit, Source = m,
+                        AirInductance = Induction.SolenoidSelf(m.Turns, radius, 2 * half)
+                    };
+                    device.Inductance = c.AirInductance;
+                    (_coils ??= new List<InductionCoil>()).Add(c);
+                }
+
+            foreach (var it in _items.Values)
+            {
+                var o = it.Object;
+                if (it.Body == null || o.Kind != WorldObjectKind.Body || o.Shape != "cylinder") continue;
+                double sigma = ElectricalConductivity(MaterialOf(o)), wall = Param(o, "tube.wall", 0);
+                if (!(sigma > 0) || !(wall > 0)) continue;
+                double ro = o.SizeX / 2, height = o.SizeZ;
+                wall = Math.Min(wall, ro * 0.9);
+                double r = ro - wall / 2;
+                double h = Math.Max(5e-4, Math.Min(r / 3, height / 8));
+                int n = Math.Max(2, Math.Min(400, (int)Math.Ceiling(height / h)));
+                h = height / n;
+                var t = new EddyTube { Item = it, R = r, Wall = wall, Half = height / 2, H = h, Sigma = sigma, N = n, Z = new double[n], Resistance = new double[n], M = new double[n, n], I = new double[n] };
+                for (int k = 0; k < n; k++)
+                {
+                    t.Z[k] = -height / 2 + (k + 0.5) * h;
+                    t.Resistance[k] = 2 * Math.PI * r / (sigma * wall * h);
+                }
+
+                double self = Induction.RingSelf(r, wall, h);
+                for (int a = 0; a < n; a++)
+                {
+                    t.M[a, a] = self;
+                    for (int b = a + 1; b < n; b++) t.M[a, b] = t.M[b, a] = Induction.LoopMutual(r, r, t.Z[b] - t.Z[a]);
+                }
+
+                (_tubes ??= new List<EddyTube>()).Add(t);
+            }
+        }
+
+        /// <summary>[em-induksiyon] What a coil's circuit sees now: its induced voltage (V) and inductance (H); null for a part that is not one.</summary>
+        public (double Emf, double Inductance, double Linkage)? CoilState(string objectId)
+        {
+            var c = _coils?.FirstOrDefault(x => string.Equals(x.Item.Object.Id, objectId, StringComparison.OrdinalIgnoreCase));
+            return c == null ? null : (c.Device.Emf, c.Device.Inductance, c.Linkage);
+        }
+
+        /// <summary>[em-induksiyon] A conductive tube's eddy braking on its magnet this step (N, along its axis) and the heat its rings made (W).</summary>
+        public (double Force, double Heat, int Rings)? EddyState(string objectId)
+        {
+            var t = _tubes?.FirstOrDefault(x => string.Equals(x.Item.Object.Id, objectId, StringComparison.OrdinalIgnoreCase));
+            return t == null ? null : (t.LastForce, t.LastHeat, t.N);
+        }
+
+        /// <summary>The field of the cables carrying a current (what links a coil from outside besides the magnets; coils are coupled in the circuit).</summary>
+        private Vec3 CableField(Vec3 p)
+        {
+            var b = Vec3.Zero;
+            foreach (var c in _cables)
+            {
+                double i = CableCurrent(c);
+                if (i == 0) continue;
+                var pts = c.Rope.Points;
+                double core = Math.Sqrt(c.Rope.ConductorArea / Math.PI);
+                for (int k = 0; k + 1 < pts.Count; k++) b += MagneticField.Segment(pts[k], pts[k + 1], i, p, core);
+            }
+
+            return b;
+        }
+
+        private void StepInduction(double dt)
+        {
+            if (_coils != null) StepCoils(dt);
+            if (_tubes != null) StepTubes(dt);
+        }
+
+        private void StepCoils(double dt)
+        {
+            foreach (var c in _coils!)
+            {
+                if (PoseOf(c.Item.Object.Id) is not { } pose) continue;
+                var centre = c.Item.Body.Position;
+                var axis = pose.Orientation.Rotate(new Vec3(0, 0, 1));
+                c.Centre = centre;
+                c.Axis = axis;
+                // the flux of what is outside it, through its turns: magnets circle to circle (a magnet passing through it has
+                // its sheet current inside the disc, where a sum over the disc would not see the field's jump), cables over the disc
+                double linkage = c.Turns * Induction.FluxThroughDisc(centre, axis, c.Radius, c.Half, 3, CableField);
+                if (_fieldSources != null)
+                    foreach (var m in _fieldSources)
+                    {
+                        if (!m.Permanent || Frame(m) is not { } f) continue;
+                        if ((f.Centre - centre).Length > 12 * (c.Radius + c.Half + m.FieldRadius + m.FieldHalf)) continue;
+                        linkage += Induction.CoilMagnetLinkage(centre, axis, c.Radius, c.Half, c.Turns, f.Centre, f.Axis, m.FieldRadius, m.FieldHalf, m.Br / MagneticField.Mu0);
+                    }
+
+                double emf = double.IsNaN(c.Linkage) ? 0 : -(linkage - c.Linkage) / dt;
+                c.Linkage = linkage;
+                // its own inductance: in air, or its iron circuit's at its current and gap, and the plunger's back-EMF
+                double inductance = c.AirInductance;
+                if (c.Circuit != null && c.Source != null)
+                {
+                    var circuit = c.Circuit;
+                    double ni = c.Turns * c.Device.Current, gap = Math.Min(c.Source.LastGap, 0.05);
+                    double Lambda(double amps, double g) => c.Turns * circuit.FluxDensity(amps, g) * circuit.PoleArea * Math.Sign(amps);
+                    double step = Math.Max(1e-3, 1e-3 * Math.Abs(ni));
+                    double iron = c.Turns * (Lambda(ni + step, gap) - Lambda(ni - step, gap)) / (2 * step);   // N·dλ/d(NI): its incremental L
+                    inductance = Math.Max(inductance, iron);
+                    // the plunger's back-EMF: its own flux's change with the gap at the current it carries (L·di/dt is the circuit's)
+                    if (!double.IsNaN(c.Gap)) emf -= (Lambda(ni, gap) - Lambda(ni, c.Gap)) / dt;
+                    c.Gap = gap;
+                }
+
+                c.Device.Inductance = inductance;
+                c.Device.Emf = emf;
+            }
+
+            // the coils near each other: their mutual inductances in the circuit
+            for (int a = 0; a < _coils!.Count; a++)
+                for (int b = a + 1; b < _coils.Count; b++)
+                {
+                    var ca = _coils[a];
+                    var cb = _coils[b];
+                    double reach = 10 * Math.Max(ca.Radius + ca.Half, cb.Radius + cb.Half);
+                    double m = 0;
+                    if ((ca.Centre - cb.Centre).Length < reach)
+                    {
+                        m = Induction.CoilMutual(ca.Centre, ca.Axis, ca.Radius, ca.Half, ca.Turns, cb.Centre, cb.Axis, cb.Radius, cb.Half, cb.Turns);
+                        // never past perfect coupling (the disc integral's error on two tight coils)
+                        double most = 0.999 * Math.Sqrt(ca.Device.Inductance * cb.Device.Inductance);
+                        m = Math.Max(-most, Math.Min(most, m));
+                    }
+
+                    Coil.Couple(ca.Device, cb.Device, m);
+                }
+
+            // a coil's current pushes the magnets near it (their side's sheet current in its field), and takes it back
+            if (_fieldSources == null) return;
+            foreach (var c in _coils)
+            {
+                double ni = c.Turns * c.Device.Current;
+                if (Math.Abs(ni) < 1e-6) continue;
+                double sheet = ni / (2 * c.Half);
+                foreach (var m in _fieldSources)
+                {
+                    if (!m.Permanent || Frame(m) is not { } f) continue;
+                    if ((f.Centre - c.Centre).Length > 10 * (c.Radius + c.Half + m.FieldRadius + m.FieldHalf)) continue;
+                    var (force, torque) = MagnetPush(m, f.Centre, f.Axis, q => MagneticField.Solenoid(c.Centre, c.Axis, c.Radius, c.Half, sheet, q));
+                    var body = m.Item.Body;
+                    if (!body.IsStatic)
+                    {
+                        body.AddForce(force);
+                        body.AddTorque(torque);
+                    }
+
+                    var coil = c.Item.Body;
+                    if (!coil.IsStatic)
+                    {
+                        coil.AddForce(-force);
+                        coil.AddTorque(-torque - (f.Centre - coil.Position).Cross(force));
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// The push (N) and twist (N·m, about its centre) of a field on a magnet: its side's sheet current Br/μ0 in rings
+        /// (four along it, twelve pieces round), I·dl × B at each piece's Gauss points.
+        /// </summary>
+        private static (Vec3 Force, Vec3 Torque) MagnetPush(MagnetSource m, Vec3 centre, Vec3 axis, Func<Vec3, Vec3> field)
+        {
+            var u = Induction.Perpendicular(axis);
+            var v = axis.Cross(u);
+            double sheet = m.Br / MagneticField.Mu0, a = m.FieldRadius, b = m.FieldHalf;
+            const int Rings = 4, Pieces = 12;
+            var force = Vec3.Zero;
+            var torque = Vec3.Zero;
+            for (int r = 0; r < Rings; r++)
+            {
+                double z = -b + (r + 0.5) * 2 * b / Rings, current = sheet * 2 * b / Rings;
+                for (int k = 0; k < Pieces; k++)
+                {
+                    double t0 = 2 * Math.PI * k / Pieces, t1 = 2 * Math.PI * (k + 1) / Pieces;
+                    var p0 = centre + axis * z + (u * Math.Cos(t0) + v * Math.Sin(t0)) * a;
+                    var p1 = centre + axis * z + (u * Math.Cos(t1) + v * Math.Sin(t1)) * a;
+                    var f = MagneticField.ForceOnPiece(p0, p1, current, field);
+                    force += f;
+                    torque += ((p0 + p1) * 0.5 - centre).Cross(f);
+                }
+            }
+
+            return (force, torque);
+        }
+
+        private void StepTubes(double dt)
+        {
+            if (_fieldSources == null) return;
+            foreach (var t in _tubes!)
+            {
+                t.LastForce = 0;
+                t.LastHeat = 0;
+                if (PoseOf(t.Item.Object.Id) is not { } pose) continue;
+                var tc = t.Item.Body.Position;
+                var ta = pose.Orientation.Rotate(new Vec3(0, 0, 1));
+                if (t.FactorDt != dt) Factorise(t, dt);
+                // the magnets along its axis, in its bore
+                var dlam = new double[t.N];
+                var grad = new List<(MagnetSource Magnet, double[] Gradient, double Sign)>();
+                foreach (var m in _fieldSources)
+                {
+                    if (!m.Permanent || Frame(m) is not { } f) continue;
+                    var rel = f.Centre - tc;
+                    double along = rel.Dot(ta), off = (rel - ta * along).Length;
+                    double sign = Math.Sign(f.Axis.Dot(ta));
+                    bool inside = off < t.R - t.Wall / 2 && Math.Abs(f.Axis.Dot(ta)) > 0.95 && Math.Abs(along) < t.Half + 10 * t.R;
+                    if (!inside)
+                    {
+                        t.Linkage.Remove(m);
+                        continue;
+                    }
+
+                    double sheet = sign * m.Br / MagneticField.Mu0;
+                    var now = new double[t.N];
+                    var g = new double[t.N];
+                    double reach = m.FieldHalf + 10 * t.R, dz = 1e-5;
+                    for (int k = 0; k < t.N; k++)
+                    {
+                        double d = along - t.Z[k];
+                        if (Math.Abs(d) > reach) continue;
+                        now[k] = Induction.MagnetFluxThroughLoop(t.R, m.FieldRadius, m.FieldHalf, sheet, d);
+                        g[k] = (Induction.MagnetFluxThroughLoop(t.R, m.FieldRadius, m.FieldHalf, sheet, d + dz)
+                                - Induction.MagnetFluxThroughLoop(t.R, m.FieldRadius, m.FieldHalf, sheet, d - dz)) / (2 * dz);
+                    }
+
+                    if (t.Linkage.TryGetValue(m, out var was))
+                        for (int k = 0; k < t.N; k++) dlam[k] += now[k] - was[k];
+                    t.Linkage[m] = now;
+                    grad.Add((m, g, sign));
+                }
+
+                // (M + R·Δt)·i = M·i_old − Δλ
+                var rhs = new double[t.N];
+                for (int a = 0; a < t.N; a++)
+                {
+                    double s = -dlam[a];
+                    for (int b = 0; b < t.N; b++) s += t.M[a, b] * t.I[b];
+                    rhs[a] = s;
+                }
+
+                var next = Solve(t.Factor, rhs);
+                double heat = 0;
+                for (int k = 0; k < t.N; k++) heat += next[k] * next[k] * t.Resistance[k];
+                Array.Copy(next, t.I, t.N);
+                t.LastHeat = heat;
+                if (heat > 0 && _thermal.TryGetValue(t.Item.Object.Id, out var node))
+                {
+                    DepositHeat(node, t.Item.Body, tc, heat * dt);
+                    Energy.Book(EnergyAccount.Electrical, EnergyAccount.Thermal, heat * dt, "girdap akımı");
+                }
+
+                // each magnet: braked by Σ i·∂λ/∂z, put in implicitly along the axis (its drag coefficient from one more solve)
+                foreach (var (m, g, _) in grad)
+                {
+                    double force = 0;
+                    for (int k = 0; k < t.N; k++) force += t.I[k] * g[k];
+                    var body = m.Item.Body;
+                    // moved by Δz the rings answer i = −(M + RΔt)⁻¹·G·Δz: a drag C = Gᵀ(M + RΔt)⁻¹G·Δt (N per m/s); taken
+                    // implicitly, v' = (v + Δt·g)/(1 + C·Δt/m), so a light magnet in a thick tube settles instead of ringing
+                    double stiff = 0;
+                    var sol = Solve(t.Factor, g);
+                    for (int k = 0; k < t.N; k++) stiff += g[k] * sol[k];
+                    double a = body.IsStatic ? 0 : stiff * dt * dt / Math.Max(1e-12, body.Mass);
+                    double gravity = Scene.Gravity.Dot(ta);
+                    double applied = (force - a * body.Mass * gravity) / (1 + a);
+                    if (!body.IsStatic) body.AddForce(ta * applied);
+                    if (!t.Item.Body.IsStatic) t.Item.Body.AddForce(ta * -applied);
+                    t.LastForce += applied;
+                }
+            }
+        }
+
+        private static void Factorise(EddyTube t, double dt)
+        {
+            int n = t.N;
+            var a = new double[n, n];
+            for (int i = 0; i < n; i++)
+            {
+                for (int j = 0; j < n; j++) a[i, j] = t.M[i, j];
+                a[i, i] += t.Resistance[i] * dt;
+            }
+
+            for (int j = 0; j < n; j++)
+            {
+                double d = a[j, j];
+                for (int k = 0; k < j; k++) d -= a[j, k] * a[j, k];
+                d = Math.Sqrt(Math.Max(d, 1e-300));
+                a[j, j] = d;
+                for (int i = j + 1; i < n; i++)
+                {
+                    double s = a[i, j];
+                    for (int k = 0; k < j; k++) s -= a[i, k] * a[j, k];
+                    a[i, j] = s / d;
+                }
+            }
+
+            t.Factor = a;
+            t.FactorDt = dt;
+        }
+
+        private static double[] Solve(double[,] l, double[] b)
+        {
+            int n = b.Length;
+            var y = new double[n];
+            for (int i = 0; i < n; i++)
+            {
+                double s = b[i];
+                for (int k = 0; k < i; k++) s -= l[i, k] * y[k];
+                y[i] = s / l[i, i];
+            }
+
+            for (int i = n - 1; i >= 0; i--)
+            {
+                double s = y[i];
+                for (int k = i + 1; k < n; k++) s -= l[k, i] * y[k];
+                y[i] = s / l[i, i];
+            }
+
+            return y;
+        }
+    }
+}

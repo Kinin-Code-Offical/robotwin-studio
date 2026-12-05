@@ -207,6 +207,7 @@ namespace RobotTwin.CoreSim.Sandbox
             p.BuildGas(world);   // [gas] pressure vessels, propellant grains, nozzles, water (Sandbox/WorldPhysics.Gas.cs)
             p.BuildChutes();   // [launch] recovery parachutes (Sandbox/WorldPhysics.Launch.cs)
             p.BuildMagnets(world);   // [cf-manyetik] magnets and coils pull steel (Sandbox/WorldPhysics.Magnets.cs)
+            p.BuildInduction();   // [em-induksiyon] coils' induced voltages and couplings, eddy currents in tubes (Sandbox/WorldPhysics.Induction.cs)
             p.BuildConstantForces();   // [cforce] Unity's Constant Force (Sandbox/WorldPhysics.ConstantForce.cs)
             p.BuildTriggers(world, geometry);   // [trigger] Unity's trigger zones
             p.ApplyTransmittance();   // [d20-9] a part's own clarity (Mechanics/PhysicsScene.Optics.cs)
@@ -306,6 +307,7 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             if (g.Shape is "cylinder-z" or "cylinder-x" or "cylinder-y" && Param(o, "tube.wall", 0) > 0) MakeTube(body, Param(o, "tube.wall", 0), Param(o, "tube.bottom", 0));   // [tube]
+            else if (g.Shape == "cylinder-z" && string.Equals(o.PartId, "coil", StringComparison.OrdinalIgnoreCase)) MakeTube(body, CoilWall(o));   // [em-induksiyon] a winding's bore
 
             if (g.SensorOrigin is { } so && _circuit?.ComponentRef(o.Id) is { } sref)
             {
@@ -742,6 +744,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 TakeForces("mıknatıs", EnergyAccount.Elastic);
                 StepMagnets(true);   // [cf-manyetik] the coils pull with their current (the circuit's energy)
                 TakeForces("bobin", EnergyAccount.Electrical);
+                StepInduction(Step);   // [em-induksiyon] induced voltages in the coils, the coils' and the eddy rings' push on the magnets
+                TakeForces("indüksiyon", EnergyAccount.Electrical);
                 t1 = Lap(ref Times.Air, ref Times.AirBytes, t1);
                 FlexSubstep();   // [shared] the flexible bodies' substep: finer while they touch something
                 TakeForces("esnek gövdeler", EnergyAccount.Elastic);

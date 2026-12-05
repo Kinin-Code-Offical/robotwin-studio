@@ -590,7 +590,7 @@ Permanent magnet: the magnetic charge on a uniformly magnetised cylinder's faces
 | <!--v:mag.d82-paper-->The same disc through 0.76 mm of paper | 13.3 N | 14.2 N | +7.1 % |
 | <!--v:mag.ledex-b12-->Ledex B12 solenoid, its four duty-cycle curves (178–561 ampere-turns, 0.64–5.08 mm stroke; the 16 points the chart reads above 1 oz) | datasheet | — | at most −10.4 % |
 
-**Test and limits:** `MagneticsTests` (in the world a magnet lifts steel and leaves aluminium; a 12 V solenoid pulls its plunger in only when powered). Two magnets attract as magnet and steel, never repel; the coil's inductance (its current's rise, the plunger's back-EMF) is not in the circuit; so that a very light part does not pass through a face within a step, the pull is held to what closes the gap in that step.
+**Test and limits:** `MagneticsTests` (in the world a magnet lifts steel and leaves aluminium; a 12 V solenoid pulls its plunger in only when powered). Two magnets attract as magnet and steel, never repel; the coil's inductance and the plunger's back-EMF are in the circuit (see Magnetic field, induction); so that a very light part does not pass through a face within a step, the pull is held to what closes the gap in that step.
 
 ### Magnetic field
 
@@ -603,6 +603,9 @@ Each straight piece of a cable carrying a current by Biot–Savart's finite-segm
 | <!--v:em.ampere-->Two parallel 1 m wires 10 mm apart, 10 A and 10 A (the same way): their force (Ampère, finite wires) | −1.98010 mN | −1.98010 mN | 0 mN | ≈0 % | ±0.0001 % |
 | <!--v:em.ampere-repel-->The same wires, 10 A and −10 A (opposed) | 1.98010 mN | 1.98010 mN | 0 mN | ≈0 % | ±0.0001 % |
 | <!--v:em.compass-->A GY-271 compass in the world 28 mm above a Ø10 × 4 mm N42 disc: the magnet's part (axial field formula) | 19125.6 mG | 19125.6 mG | 0 mG | ≈0 % | ±3 % |
+| <!--v:em.faraday-->A Ø10 × 5 mm N42 disc falling through a 500-turn, Ø24 × 20 mm winding: the induced voltage's peak (its own path's closed-form −dλ/dt) | 574.73 mV | 572.67 mV | −2.06 mV | −0.36 % | ±3 % |
+| <!--v:em.transformer-->A 10:1 transformer (L1 100 mH, L2 1 mH, k 0.999), 50 Hz, open: voltage ratio (ω·M/√(R1² + ω²·L1²)) | 0.09989 | 0.09989 | 0 | ≈0 % | ±0.1 % |
+| <!--v:em.eddy-tube-->A Ø10 × 10 mm N42 magnet falling in a Ø26 × 2 mm copper tube: its terminal speed (the thin wall's drag σ·w·2π·a·v·∫B_ρ² dz) | 41.0 mm/s | 41.0 mm/s | 0 mm/s | +0.10 % | ±5 % |
 | <!--v:em.hall-->An SS49E Hall sensor 10 mm above the same disc: its output at 5 V (axial field, 2.5 V + 1.4 mV/G) | 2926.7 mV | 2926.7 mV | 0 mV | ≈0 % | ±0.001 % |
 
 **Test and limits:** `MagneticFieldTests`: the solenoid's field off its axis within 0.001 % of its turns summed one by one; the magnet's axial field equal to the formula; in the world a 40 W heater's leads out and back push each other off, each push within the field's floor of its rope's own Biot–Savart sum; a magnet's field lines close through it; a linear Hall sensor (SS49E) gives the field along its own Z axis as a ratiometric voltage, saturating past ±1000 G. A wire's own field on itself (its hoop force) is left out; a coil has no iron core (it is in air); two magnets still attract as magnet and steel. A pair of wires whose largest possible push is under a thousandth of the lighter one's weight is skipped; the wires' field is kept per ampere and made again when they have moved enough to change the push by that floor.
