@@ -139,7 +139,7 @@ Durum: tasarım, onayınızı bekliyor.
 
 Yol haritasında: `render-olay` (0.13, P1). render.frame ve video bir olayın (kopma, çarpışma, en yüksek akım, en yüksek sıcaklık) öncesi ve sonrasında, istenen anda; sıcaklık, sıvı, kablo, kumaş ve şekil değiştirme geçmişi kayıtlı; ara değerlenmiş kare öyle işaretlenir. Sabit renk ölçeği (en küçük, en büyük, palet, logaritmik), şekil değiştirme büyütmesi, katmanların üst üste bindirilmesi; derinlik, nesne kimliği ve segmentasyon haritaları, pikselden nesne sorgusu.
 
-Durum: tasarım, onayınızı bekliyor.
+Durum: kısmen. Yapılanlar: olay, tepe ve zaman anı (`moment`, `unknown_event`, `out_of_range`), iki örnek arasında gövdelerin ara konumu ve `interpolated`/`sample_time` (videoda * ile), kaydın bütünü üzerinden sabit ölçek ve `scale` {min, max, palette, log}, `overlays` [{kind, alpha}], `deform_scale` (çözülmüş parçanın bükülmüş yüzeyi), `render.pick`. Kalan: ısı ızgaraları, sıvı, kablo ve kumaş geçmişinin kayıt hızı ve bellek sınırı ayarı (`record`), piksel başına (düğüm başına) gerilme ve sıcaklık rengi; bugün parça başına tek renk.
 
 **Yöntemler.** `analysis.frame` ve `analysis.video` anı üç yoldan alır:
 

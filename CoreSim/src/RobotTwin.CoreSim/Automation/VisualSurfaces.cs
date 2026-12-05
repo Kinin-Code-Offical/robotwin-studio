@@ -67,6 +67,9 @@ namespace RobotTwin.CoreSim.Automation
 
         public IReadOnlyList<(string ObjectId, string Name, string Kind, double Spacing, float[] Positions)> Liquids { get; set; } =
             Array.Empty<(string, string, string, double, float[])>();
+
+        /// <summary>[render-olay] A solved part drawn bent (its surface in its own frame) and its colour, or null for its body.</summary>
+        public Func<string, (MeshModel Mesh, (double R, double G, double B)? Colour)?> Deformed { get; set; } = _ => null;
     }
 
     /// <summary>

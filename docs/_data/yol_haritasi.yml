@@ -4313,8 +4313,9 @@ asamalar:
     oncelik: P1
     kim: Test ve API oturumu
     baglanti: gelistirici/tasarim/api-0.13.md
-    durum: yapilacak
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi.'
+    durum: kismen
+    tarih: 2026-12-05
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi. 5 Aralık: event/peak anı, ara değerli kare, sabit ölçek ve paletler, çoklu katman, deform_scale, render.pick (ApiRenderMomentTests).'
   - id: sonuc-sorgu
     baslik: 'Sonuç sorguları ve otomatik olay tespiti'
     ayrinti: 'Kanallar üzerinde en küçük/en büyük ve zamanı, ortalama, RMS, integral, türev, yüzdelik, eşik geçişi ve üstünde kalma süresi, yerleşme ve aşım, FFT, korelasyon, faz farkı; birimleri ve örneklemesiyle. Noktada, çizgi boyunca, yüzeyde ve kesitte alan sorguları. Bir deneyin önemli olayları (aşırı akım, sıkışma, aşırı ısınma, akma, salınım, kablo kopması, yakınsamama) zamanı, nesneleri ve önem derecesiyle kendiliğinden listelenir.'

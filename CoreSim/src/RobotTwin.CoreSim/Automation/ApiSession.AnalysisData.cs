@@ -41,7 +41,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddAnalysisDataMethods()
         {
-            Add("analysis.frame", "{time, eye?[x,y,z], target?[x,y,z] | object?, width=320, height=240, fov_deg=60, output?: rgb|depth|segmentation|instance|points, overlay?: stress|fatigue|temperature|speed, shadows=true} → a picture of the replay", AnalysisFrame);
+            Add("analysis.frame", "{time | event: {code?, source?, index=0, offset_s} | peak: {channel, of: max|min}, eye?[x,y,z], target?[x,y,z] | object?, width=320, height=240, fov_deg=60, output?: rgb|depth|segmentation|instance|points, overlay?: stress|fatigue|temperature|speed, overlays?: [{kind, alpha}], scale?: {min, max, palette: heat|viridis|inferno|coolwarm|grey, log}, deform_scale?, shadows=true} → a picture of the replay {…, time, sample_time, interpolated}", AnalysisFrame);
             Add("analysis.thermal", "{object?, time?} → heated parts [{object, name, grid, sources, history}] | one part's temperature grid at a time", AnalysisThermal);
             Add("analysis.stress_field", "{object, time} → {nodes[x,y,z…], surface[…], von_mises_pa[…], displacement_m[…]}", AnalysisStressField);
             Add("analysis.heat_field", "{object?, time?} → parts with a temperature field inside [{object, name, cells, hottest_c}] | one part's cells: centres (object frame) and °C at a time", AnalysisHeatField);
@@ -50,7 +50,8 @@ namespace RobotTwin.CoreSim.Automation
                 .Select(s => (JsonNode)new JsonObject { ["object"] = s.ObjectId, ["name"] = s.Name, ["frequencies_hz"] = J.Arr(s.Modal!.Frequencies) }).ToArray()));
             Add("analysis.flow", "{time?} → the air flow's frames [{time, name, cd, cl, drag_n …}] | one frame's slice fields and streamlines", AnalysisFlow);
             Add("analysis.events", "{from?, to?, kind?, code?, max=1000} → [{time, source, kind, code, message}]", AnalysisEvents);
-            Add("analysis.video", "{path (.gif), from?, to?, fps=20, speed=1, width=480, height=360, fov_deg=50, eye?[x,y,z], target?[x,y,z] | object?, overlay?} → {path, frames, bytes}", AnalysisVideo);
+            Add("analysis.video", "{path (.gif), from?, to? | around: {event | peak, before_s=0.5, after_s=0.5}, fps=20, speed=1, width=480, height=360, fov_deg=50, eye?[x,y,z], target?[x,y,z] | object?, overlay?, overlays?, scale?, deform_scale?} → {path, frames, bytes} (frames between two samples marked *)", AnalysisVideo);
+            AddRenderMomentMethods();   // [render-olay] render.pick (Automation/ApiSession.RenderMoment.cs)
         }
 
         // ================================================================ the replay as a picture
@@ -94,10 +95,12 @@ namespace RobotTwin.CoreSim.Automation
         private JsonNode AnalysisFrame(JsonObject? p)
         {
             var r = AnalysisOrThrow();
-            double t = J.Num(p, "time", -1e9, 1e9) ?? 0;
-            int i = r.Channels.Count > 0 ? AnalysisRun.SampleAt(r.Channels, t) : 0;
+            var (t, moment) = MomentOf(r, p);   // [render-olay] a time, an event or a peak
+            int i = r.Channels.Count > 0 ? AnalysisRun.SampleAt(r.Channels, t + 1e-7) : 0;   // a sample's own time, a hair off, is that sample
             var replay = ReplayAt(r, i);
-            double time = r.Channels.Count > 0 ? r.Channels.Time(i) : 0;
+            bool interpolated = BlendPoses(r, replay, i, t);
+            double sampleTime = r.Channels.Count > 0 ? r.Channels.Time(i) : 0;
+            double time = interpolated ? t + (r.Channels.Count > 0 ? r.Channels.Time(0) : 0) : sampleTime;
             int w = J.Int(p, "width") ?? 320, h = J.Int(p, "height") ?? 240;
             if (w < 8 || w > 1280) throw ApiException.BadParam("width", "must be within 8 … 1280");
             if (h < 8 || h > 960) throw ApiException.BadParam("height", "must be within 8 … 960");
@@ -108,16 +111,14 @@ namespace RobotTwin.CoreSim.Automation
                 "instance" => CameraOutput.Instance, "points" => CameraOutput.Points,
                 _ => throw ApiException.BadParam("output", "one of rgb | depth | segmentation | instance | points")
             };
-            string overlay = J.Str(p, "overlay") ?? "none";
-            var (values, low, high, unit) = overlay switch
+            // [render-olay] the overlays on a fixed scale: the whole recording's range unless given, one palette
+            var layers = OverlaysOf(p).Select(o =>
             {
-                "none" => (new Dictionary<string, double>(), 0.0, 1.0, string.Empty),
-                "stress" => StressValues(r, time),
-                "fatigue" => FatigueValues(r),
-                "temperature" => TemperatureValues(r, time),
-                "speed" => SpeedValues(r, i),
-                _ => throw ApiException.BadParam("overlay", "one of none | stress | fatigue | temperature | speed")
-            };
+                var (v, lo, hi, u) = OverlayValues(r, o.Kind, time, i);
+                var sc = ScaleOf(p, lo, hi);
+                return (o.Kind, o.Alpha, Values: v, sc.Low, sc.High, Unit: u, sc.Palette, sc.Log);
+            }).ToList();
+            string overlay = layers.Count > 0 ? layers[0].Kind : "none";
 
             var (centre, radius) = SceneBounds(replay);
             Vec3 target;
@@ -135,23 +136,61 @@ namespace RobotTwin.CoreSim.Automation
             if ((target - eye).Length < 1e-6) throw ApiException.BadParam("eye", "must not be the target");
             double max = J.Num(p, "range_max", 0.1, 1e4) ?? Math.Max(20, (target - eye).Length * 4);
             Func<SceneBody?, (double R, double G, double B)?>? tint = null;
-            if (overlay != "none")
-                tint = body =>
+            (double R, double G, double B)? TintOf(string id)
+            {
+                double sr = 0, sg = 0, sb = 0, sw = 0;
+                bool grey = false;
+                foreach (var l in layers)
                 {
-                    var o = replay.ObjectOf(body);
-                    if (o == null || !values.TryGetValue(o.Id, out double v) || !double.IsFinite(v)) return overlay == "stress" || overlay == "fatigue" ? (0.5, 0.5, 0.52) : null;
-                    return Heat((v - low) / Math.Max(1e-12, high - low));
-                };
+                    if (!l.Values.TryGetValue(id, out double v) || !double.IsFinite(v))
+                    {
+                        grey |= l.Kind == "stress" || l.Kind == "fatigue";
+                        continue;
+                    }
+
+                    var c = PaletteColour(l.Palette, OnScale(v, l.Low, l.High, l.Log));
+                    sr += l.Alpha * c.R;
+                    sg += l.Alpha * c.G;
+                    sb += l.Alpha * c.B;
+                    sw += l.Alpha;
+                }
+
+                if (sw > 0) return (sr / sw, sg / sw, sb / sw);
+                return grey ? (0.5, 0.5, 0.52) : null;
+            }
+
+            if (layers.Count > 0)
+                tint = body => replay.ObjectOf(body) is { } o ? TintOf(o.Id) : null;
+
+            // [render-olay] the solved parts bent by their displacement, magnified
+            double deform = J.Num(p, "deform_scale", 0, 1e7) ?? 0;
+            if (deform > 0 && replay.Replay != null)
+            {
+                var bent = r.Stress.Where(s => s.Frames.Count > 0).ToDictionary(s => s.ObjectId, s => Deformed(s, time, deform));
+                replay.Replay.Deformed = id => bent.TryGetValue(id, out var m) && m != null ? (m, TintOf(id)) : null;
+            }
 
             var reading = RayCamera.Render(replay, eye, LookAt(eye, target), w, h, fov, max, output, null, "analysis", tint, J.Bool(p, "shadows", true));
             reading["time"] = J.N(time);
+            reading["sample_time"] = J.N(sampleTime);
+            reading["interpolated"] = interpolated;
+            if (moment != null) reading["moment"] = moment;
+            if (deform > 0) reading["deform_scale"] = J.N(deform);
             reading["eye"] = J.V(eye);
             reading["target"] = J.V(target);
-            if (overlay != "none")
+            JsonObject Layer((string Kind, double Alpha, Dictionary<string, double> Values, double Low, double High, string Unit, string Palette, bool Log) l) => new JsonObject
             {
+                ["kind"] = l.Kind, ["alpha"] = J.N(l.Alpha),
+                ["scale"] = new JsonObject { ["low"] = J.N(l.Low), ["high"] = J.N(l.High), ["unit"] = l.Unit, ["palette"] = l.Palette, ["log"] = l.Log },
+                ["values"] = new JsonObject(l.Values.Where(kv => double.IsFinite(kv.Value)).Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)J.N(kv.Value)))),
+            };
+            if (layers.Count > 0)
+            {
+                var first = Layer(layers[0]);
                 reading["overlay"] = overlay;
-                reading["scale"] = new JsonObject { ["low"] = J.N(low), ["high"] = J.N(high), ["unit"] = unit };
-                reading["values"] = new JsonObject(values.Where(kv => double.IsFinite(kv.Value)).Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)J.N(kv.Value))));
+                reading["scale"] = first["scale"]!.DeepClone();
+                reading["values"] = first["values"]!.DeepClone();
+                if (layers.Count > 1 || J.Get(p, "overlays") != null) reading["overlays"] = new JsonArray(layers.Select(l => (JsonNode)Layer(l)).ToArray());
             }
 
             return reading;
@@ -184,6 +223,13 @@ namespace RobotTwin.CoreSim.Automation
             if (store.Count == 0) throw ApiException.Missing("recording", "analysis");
             double start = store.Time(0), end = store.Time(store.Count - 1);
             double from = Math.Max(start, J.Num(p, "from", -1e9, 1e9) ?? start), to = Math.Min(end, J.Num(p, "to", -1e9, 1e9) ?? end);
+            if (J.Get(p, "around") is JsonObject around)
+            {
+                // [render-olay] the seconds round an event or a channel's peak
+                var (at, _) = MomentOf(r, around);
+                from = Math.Max(start, start + at - (J.Num(around, "before_s", 0, 1e6) ?? 0.5));
+                to = Math.Min(end, start + at + (J.Num(around, "after_s", 0, 1e6) ?? 0.5));
+            }
             if (!(to > from)) throw ApiException.BadParam("to", "must be after from, within the recording (" + start.ToString("0.###", CultureInfo.InvariantCulture) + " … " + end.ToString("0.###", CultureInfo.InvariantCulture) + " s)");
             double fps = J.Num(p, "fps", 1, 60) ?? 20, speed = J.Num(p, "speed", 0.01, 100) ?? 1;
             int w = J.Int(p, "width") ?? 480, h = J.Int(p, "height") ?? 360;
@@ -193,7 +239,7 @@ namespace RobotTwin.CoreSim.Automation
             if (frames > 1500) throw ApiException.BadParam("fps", "at most 1500 frames: fewer a second, a shorter span or a faster speed");
             double fov = J.Num(p, "fov_deg", 5, 170) ?? 50;
             var view = new JsonObject { ["width"] = w, ["height"] = h, ["fov_deg"] = J.N(fov) };
-            foreach (string key in new[] { "object", "overlay", "eye", "target", "range_max", "shadows" })
+            foreach (string key in new[] { "object", "overlay", "overlays", "scale", "deform_scale", "eye", "target", "range_max", "shadows" })
                 if (J.Get(p, key) is { } n) view[key] = JsonNode.Parse(n.ToJsonString());
             if (!view.ContainsKey("object") && !view.ContainsKey("eye") && !view.ContainsKey("target"))
             {
@@ -210,7 +256,7 @@ namespace RobotTwin.CoreSim.Automation
             var pictures = new List<byte[]>(frames);
             for (int k = 0; k < frames; k++)
             {
-                view["time"] = J.N(Math.Min(to, from + k * speed / fps));
+                view["time"] = J.N(Math.Min(to, from + k * speed / fps) - start);
                 var reading = (JsonObject)AnalysisFrame(view);
                 var rgb = Convert.FromBase64String((string)reading["data"]!);
                 var bgra = new byte[w * h * 4];
@@ -222,7 +268,8 @@ namespace RobotTwin.CoreSim.Automation
                     bgra[i * 4 + 3] = 255;
                 }
 
-                Stamp(bgra, w, h, "t=" + ((double)view["time"]!).ToString("0.00", CultureInfo.InvariantCulture) + "s");
+                bool between = reading["interpolated"]?.GetValue<bool>() == true;   // [render-olay] a frame between two samples: marked *
+                Stamp(bgra, w, h, "t=" + ((double)view["time"]!).ToString("0.00", CultureInfo.InvariantCulture) + "s" + (between ? "*" : string.Empty));
                 pictures.Add(bgra);
             }
 
@@ -308,6 +355,7 @@ namespace RobotTwin.CoreSim.Automation
             ['.'] = new[] { "000", "000", "000", "000", "010" }, ['='] = new[] { "000", "111", "000", "111", "000" },
             ['t'] = new[] { "010", "111", "010", "010", "011" }, ['s'] = new[] { "011", "100", "010", "001", "110" },
             ['-'] = new[] { "000", "000", "111", "000", "000" }, [' '] = new[] { "000", "000", "000", "000", "000" },
+            ['*'] = new[] { "000", "101", "010", "101", "000" },
         };
 
         private static StressFrame Nearest(StressResult s, double time) => s.Frames.OrderBy(f => Math.Abs(f.Time - time)).First();
@@ -340,8 +388,10 @@ namespace RobotTwin.CoreSim.Automation
                 v[th.ObjectId] = th.Frames[f].Where(x => double.IsFinite(x)).DefaultIfEmpty(float.NaN).Max();
             }
 
-            double low = v.Count > 0 ? v.Values.Where(double.IsFinite).DefaultIfEmpty(20).Min() : 20;
-            double high = v.Count > 0 ? v.Values.Where(double.IsFinite).DefaultIfEmpty(low + 1).Max() : low + 1;
+            // [render-olay] the scale is the whole recording's, so every frame gives a colour the same value
+            var all = r.Thermal.SelectMany(th => th.Frames.Select(fr => fr.Where(x => float.IsFinite(x)).DefaultIfEmpty(float.NaN).Max())).Where(x => float.IsFinite(x)).ToList();
+            double low = all.Count > 0 ? all.Min() : 20;
+            double high = all.Count > 0 ? all.Max() : low + 1;
             return (v, low, Math.Max(low + 1, high), "°C");
         }
 
