@@ -607,6 +607,40 @@ description: RobotWin Studio arayüzü için öneriler. Belgeler arasındaki ba�
   </div>
 </section>
 
+<section class="ux-band" id="em-alan-gorunum">
+  <div class="ux-head"><h2>Manyetik alan görünümü: çizgiler ve şiddet haritası</h2>{% include ux-durum.html ids="em-alan" %}</div>
+  <div class="ux-split">
+    <figure class="ux-app ux-ws ws-2">
+      <figcaption>Önerilen · Dünya › Görünüm › Alanlar</figcaption>
+      <div class="pn">
+        <p class="ph">Alanlar</p>
+        <p class="kv">Alan çizgileri<span class="tg on"></span></p>
+        <p class="kv">Şiddet haritası<span class="tg"></span></p>
+        <p class="kv">Dünyanın alanı<span class="tg"></span></p>
+        <p class="kv">Düzlem<b class="in">XY · Z 20 mm</b></p>
+        <p class="kv">Ölçek<b class="in">0–5 mT</b></p>
+        <p class="ph">İmlecin altında</p>
+        <p class="kv">|B|<b>1,84 mT</b></p><p class="kv">Yön<b>+X 12°</b></p>
+        <p class="kv">Kabloya kuvvet<b>0,6 mN</b></p>
+      </div>
+      <div class="pn vp">
+        <svg viewBox="0 0 420 230" role="img" aria-labelledby="em-t"><title id="em-t">Bir mıknatısın alan çizgileri kuzeyden güneye kıvrılıyor; yanındaki akım taşıyan telin çevresinde halka biçimli çizgiler; düzlemde basamaklı renklerle şiddet; imleçte okunan değer</title>
+          <rect x="150" y="96" width="60" height="34" class="part"/><text x="160" y="118" class="lbl">N  S</text>
+          <path d="M210,104 C280,60 80,60 150,104" class="fl"/><path d="M210,112 C320,30 40,30 150,112" class="fl"/><path d="M210,122 C280,166 80,166 150,122" class="fl"/><path d="M210,128 C320,206 40,206 150,128" class="fl"/>
+          <line x1="330" y1="20" x2="330" y2="210" class="wire"/>
+          <circle cx="330" cy="115" r="16" class="fl"/><circle cx="330" cy="115" r="30" class="fl"/><circle cx="330" cy="115" r="46" class="fl"/>
+          <g class="cur"><circle cx="262" cy="140" r="5"/><text x="270" y="158" class="lbl">1,84 mT</text></g>
+        </svg>
+      </div>
+    </figure>
+    <div class="ux-text">
+      <p>Alan çizgileri her mıknatısın ve bobinin içinden, akım taşıyan her telin çevresinden geçer; sık çizgi güçlü alan demektir. Şiddet haritası seçilen bir düzlemde basamaklı renklerle gösterilir; ölçek elle sabitlenebilir. Dünyanın alanı ayrıca açılır.</p>
+      <p>İmlecin altında alanın büyüklüğü ve yönü, bir kablonun üstündeyken ona etkiyen kuvvet okunur. Çizgiler simülasyon çalışırken her karede değil, alan değişince yeniden kurulur. Aynı katman render analizlerinde ve başsızda (field.at, field.lines) kullanılır.</p>
+      <p class="ux-refs">Yol haritasında: {% include ux-ref.html id="em-alan" text="manyetik alan" %}</p>
+    </div>
+  </div>
+</section>
+
 <section class="ux-band" id="ui-pcb-katman">
   <div class="ux-head"><h2>PCB'de katman çubuğu ve üretim kartı</h2>{% include ux-durum.html ids="ui-pcb-katman" %}</div>
   <div class="ux-pair">

@@ -440,3 +440,10 @@
 .ux svg .gnd { fill: none; stroke: #9aa4aa; stroke-width: 2.5; }
 .ux svg .bus { fill: none; stroke: #4c8dff; stroke-width: 6; }
 @media (max-width: 860px) { .ux-ws.ws-3, .ux-ws.ws-2 { grid-template-columns: 1fr; } }
+.ux svg .fl { fill: none; stroke: #4c8dff; stroke-width: 1.6; }
+.ux svg .wire { stroke: #f2b705; stroke-width: 4; }
+.ux svg .cur circle { fill: #15191c; stroke: #e6e9eb; stroke-width: 2; }
+.ux-ws .pn .kv .tg { margin-top: 2px; }
+.ux-ws .tg { display: inline-block; width: 26px; height: 14px; border-radius: 8px; background: #3a444b; position: relative; flex: none; }
+.ux-ws .tg::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: #cfd5d9; }
+.ux-ws .tg.on { background: #3a7bd5; } .ux-ws .tg.on::after { left: 14px; background: #fff; }
