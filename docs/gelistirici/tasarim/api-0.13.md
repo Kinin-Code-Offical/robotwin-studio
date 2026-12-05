@@ -177,7 +177,7 @@ Yanıt `sample_time` (en yakın kayıt örneği) ve `interpolated` taşır. İki
 
 Yol haritasında: `sonuc-sorgu` (0.13, P1). Kanallar üzerinde en küçük/en büyük ve zamanı, ortalama, RMS, integral, türev, yüzdelik, eşik geçişi ve üstünde kalma süresi, yerleşme ve aşım, FFT, korelasyon, faz farkı; birimleri ve örneklemesiyle. Noktada, çizgi boyunca, yüzeyde ve kesitte alan sorguları. Bir deneyin önemli olayları (aşırı akım, sıkışma, aşırı ısınma, akma, salınım, kablo kopması, yakınsamama) zamanı, nesneleri ve önem derecesiyle kendiliğinden listelenir.
 
-Durum: tasarım, onayınızı bekliyor.
+Durum: yapıldı. Tasarımdan farkları: sıcaklık, gerilme ve yer değiştirme `object` ister ve noktalar parçanın ekseninde verilir (hız ve basınç dünya ekseninde, yalnızca 3B akışta); `severity` süzgeci o ve daha ağır olanları verir; parçaların kırılması ayrı `break` türüyle gelir; bulgular olay günlüğüne ikinci kez yazılmaz (çoğu zaten bir olaydan okunur).
 
 **Kanal sorguları.** `analysis.query {channel | channels[], op, from?, to?, …}` → `{value, unit, at?, samples, rate_hz}`. İşlemler:
 
