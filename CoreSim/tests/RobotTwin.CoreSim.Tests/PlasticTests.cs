@@ -65,5 +65,44 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(0, sol.MaxPlasticStrain);
             Assert.True(Math.Abs(permanent) < 1e-9);
         }
+
+        /// <summary>
+        /// [malzeme-editor] A material with a measured stress–strain curve hardens along it: a bar pulled to a stress on its
+        /// plastic part stretches as the curve says there (its true stress and strain), and keeps all but σ/E of it.
+        /// </summary>
+        [Theory]
+        [InlineData(300e6)]
+        [InlineData(360e6)]
+        [InlineData(395e6)]
+        public void ABarWithAMeasuredCurveStretchesAlongIt(double sigma)
+        {
+            const double L = 0.1, W = 0.01;
+            var m = new StructuralMaterial
+            {
+                Name = "ölçülmüş çelik", E = 200e9, Nu = 0.3, Yield = 250e6, Ultimate = 410e6, Elongation = 0.08, Density = 7850,
+                StressStrain = new[] { (0.0, 0.0), (0.00125, 250e6), (0.005, 300e6), (0.01, 340e6), (0.02, 380e6), (0.04, 400e6), (0.08, 410e6) }
+            };
+            var mesh = TetMesh.Box(Vec3.Zero, new Vec3(L, W, W), 8, 2, 2, 2);
+            var model = new ElasticModel(mesh, m);
+            model.FixNodes(p => p.X < 1e-9, x: true, y: false, z: false);
+            model.FixNodes(p => p.Y < 1e-9, x: false, y: true, z: false);
+            model.FixNodes(p => p.Z < 1e-9, x: false, y: false, z: true);
+            model.Assemble();
+            var f = new double[model.DofCount];
+            model.AddTraction(f, p => p.X > L - 1e-9, new Vec3(sigma, 0, 0));
+            var sol = model.SolvePlastic(f, model.Fixed, 20);
+            double End(double[] u) => Enumerable.Range(0, mesh.Nodes.Count).Where(i => mesh.Nodes[i].X > L - 1e-9).Average(i => u[3 * i]);
+            // the curve's true strain at this stress (small strains: the bar's force over its area is its true stress)
+            var curve = m.TrueStressStrain()!;
+            int k = 1;
+            while (curve[k].Stress < sigma) k++;
+            double strain = curve[k - 1].Strain + (curve[k].Strain - curve[k - 1].Strain) * (sigma - curve[k - 1].Stress) / (curve[k].Stress - curve[k - 1].Stress);
+            double loaded = End(sol.Loaded) / L, permanent = End(sol.Permanent) / L;
+            _out.WriteLine($"σ {sigma / 1e6:F0} MPa: strain {loaded * 100:F4} % (the curve's {strain * 100:F4} %), kept {permanent * 100:F4} % (less σ/E: {(strain - sigma / m.E) * 100:F4} %), {sol.Iterations} iterations");
+            if (sigma == 360e6) ValidationRecord.Row("fem.measured-curve", strain * 100, loaded * 100, "%", 4, 2);
+            Assert.True(sol.Converged);
+            Assert.InRange(loaded / strain, 0.98, 1.02);
+            Assert.InRange(permanent / (strain - sigma / m.E), 0.97, 1.03);
+        }
     }
 }

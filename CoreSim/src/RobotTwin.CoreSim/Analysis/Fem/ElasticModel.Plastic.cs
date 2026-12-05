@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using RobotTwin.CoreSim.Analysis.Numerics;
 
@@ -55,6 +56,28 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             var gbar = new double[alpha.Length];
             var dir = new double[alpha.Length * 6];
             double lam = Material.Lame, mu = Material.ShearModulus, yield = Material.Yield, h = Material.Hardening;
+            // [malzeme-editor] a measured curve's hardening (plastic strain against true stress) where the material has one
+            var hard = HardeningTable(Material);
+            double SigmaY(double a)
+            {
+                if (hard == null) return yield + h * a;
+                var (ps, ss) = hard.Value;
+                if (a <= ps[0]) return ss[0];
+                int i = 1;
+                while (i < ps.Length && ps[i] < a) i++;
+                if (i >= ps.Length) return ss[ss.Length - 1];   // past its necking: flat
+                return ss[i - 1] + (ss[i] - ss[i - 1]) * (a - ps[i - 1]) / (ps[i] - ps[i - 1]);
+            }
+
+            double Slope(double a)
+            {
+                if (hard == null) return h;
+                var (ps, ss) = hard.Value;
+                int i = 1;
+                while (i < ps.Length && ps[i] < a) i++;
+                return i >= ps.Length ? 0 : Math.Max(0, (ss[i] - ss[i - 1]) / (ps[i] - ps[i - 1]));
+            }
+
             var u = new double[dofs];
             var fint = new double[dofs];
             var r = new double[dofs];
@@ -104,7 +127,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                         double norm = Math.Sqrt(dxx * dxx + dyy * dyy + dzz * dzz + 2 * (sxy * sxy + syz * syz + szx * szx));
                         double q2 = Math.Sqrt(1.5) * norm;   // von Mises
                         int a = e * gp + q;
-                        double yieldNow = yield + h * alpha[a];
+                        double yieldNow = SigmaY(alpha[a]);
                         for (int c = 0; c < 6; c++) epTrial[s + c] = ep[s + c];
                         alphaTrial[a] = alpha[a];
                         beta[a] = 1;
@@ -112,7 +135,17 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                         if (q2 > yieldNow * (1 + 1e-9) && norm > 0)   // past its surface by more than rounding: on it, it unloads elastically
                         {
                             // radial return: Δγ = (q − σy(α))/(3μ + H), the deviator scaled back to the yield surface
-                            double dg = (q2 - yieldNow) / (3 * mu + h);
+                            double dg = (q2 - yieldNow) / (3 * mu + Slope(alpha[a]));
+                            // [malzeme-editor] on a measured curve: Newton on q − 3μ·Δγ − σy(α + Δγ) = 0
+                            if (hard != null)
+                                for (int it = 0; it < 30; it++)
+                                {
+                                    double res = q2 - 3 * mu * dg - SigmaY(alpha[a] + dg);
+                                    if (Math.Abs(res) <= 1e-12 * q2) break;
+                                    dg = Math.Max(0, dg + res / (3 * mu + Slope(alpha[a] + dg)));
+                                }
+
+                            double hNow = Slope(alpha[a] + dg);
                             double scale = 1 - 3 * mu * dg / q2;
                             double nx = dxx / norm, ny = dyy / norm, nz = dzz / norm, nxy = sxy / norm, nyz = syz / norm, nzx = szx / norm;
                             double flow = Math.Sqrt(1.5) * dg;   // Δεp = √(3/2)·Δγ·n
@@ -124,7 +157,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                             epTrial[s + 5] += flow * nzx;
                             alphaTrial[a] = alpha[a] + dg;
                             beta[a] = scale;
-                            gbar[a] = 3 * mu / (3 * mu + h) - (1 - scale);
+                            gbar[a] = 3 * mu / (3 * mu + hNow) - (1 - scale);
                             dir[6 * a] = nx;
                             dir[6 * a + 1] = ny;
                             dir[6 * a + 2] = nz;
@@ -302,6 +335,27 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             result.MaxPlasticStrain = most;
             result.PlasticWork = work;
             return result;
+        }
+
+        /// <summary>
+        /// [malzeme-editor] A measured curve as hardening: its true points past the yield, plastic strain εp = εt − σt/E against
+        /// σt, from (0, σy); null when the material has none (the linear model).
+        /// </summary>
+        private static (double[] Plastic, double[] Stress)? HardeningTable(StructuralMaterial m)
+        {
+            if (m.TrueStressStrain() is not { Count: > 1 } curve) return null;
+            var ps = new List<double> { 0 };
+            var ss = new List<double> { m.Yield };
+            foreach (var (strain, stress) in curve)
+            {
+                if (stress <= m.Yield) continue;
+                double p = strain - stress / m.E;
+                if (p <= ps[ps.Count - 1] + 1e-12) continue;
+                ps.Add(p);
+                ss.Add(Math.Max(stress, ss[ss.Count - 1]));
+            }
+
+            return ps.Count < 2 ? null : (ps.ToArray(), ss.ToArray());
         }
     }
 }
