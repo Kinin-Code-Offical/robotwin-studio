@@ -1,0 +1,87 @@
+# Simülasyonu bekletmeyen arayüz ve kendi iş parçacığında çizim
+
+6 Aralık 2026. Onay bekliyor.
+
+Yol haritası maddeleri: **per-kilit** ve **per-render** (0.13, Performans). 0.13'ün bitti ölçütündeki "arayüz simülasyonu hiç
+bekletmiyor" bu iki maddeye dayanır. Bu not kodu yazmadan önceki tasarımdır; onaydan sonra adım adım uygulanır.
+
+## Bugün
+
+- **Tek kilit.** Çalışan bir dünya ya da devre kendi iş parçacığında ilerler (`Simulation/SimThread.cs`). İki iş parçacığını
+  tek bir kilit, `SimThread.Gate`, ayırır. Simülasyon en çok 2 ms'lik parçalar hâlinde ilerler ve arayüz beklerken parçasını
+  bir sonraki adımda bitirir.
+- **Arayüz kilidi her işte tutar.** `Dispatcher.Hooks` ile arayüz iş parçacığı çizim dışındaki her işi (girdi, zamanlayıcı,
+  gönderilmiş iş, bağlama) kilidi tutarak yapar. Sayfalar çalışan simülasyonu kilidin varlığını bilmeden okur ve değiştirir.
+  Bedeli: arayüz bir girdiyi ya da zamanlayıcıyı işlerken simülasyon bekler.
+- **Çizim de okur.** Çizim geçişinde sahnenin karesi, osiloskop, multimetre, oyun görünümü ve radyo katmanı simülasyonu
+  `SimThread.Hold()` içinde okur.
+- **GPU çizici.** `Render/GpuHost.cs` her karede (`CompositionTarget.Rendering`) WPF sahnesini `SceneMirror` ile okur: her
+  ağ, dünya dönüşümü, malzeme ve ışık. Bu okuma arayüz iş parçacığındadır. Çizim Direct3D 11'de yapılır, resim iki
+  `D3DImage` ile gösterilir.
+- Simülasyonun arayüzü ne kadar beklediği bugün ölçülmüyor.
+
+## Hedef
+
+1. **Yayımlanan durum.** Simülasyon her parçasının sonunda değişmez bir kopya yayımlar (`SimSnapshot`): nesnelerin
+   konumları (esnek gövdelerin parçalarıyla), eklem açıları, kabloların akımı ve sıcaklığı, kartların pin durumları,
+   son yayından beri alınan prob ve osiloskop örnekleri, simülasyon zamanı ve durumu. İki kopya dönüşümlü tutulur ve
+   `Interlocked.Exchange` ile değiştirilir. Arayüzün okuyanları (sahne karesi, osiloskop, multimetre, denetçinin canlı
+   değerleri, HMI, durum satırı) en son kopyayı kilitsiz okur.
+2. **Komut kuyruğu.** Çalışan simülasyona arayüzden giden her değişiklik bir komut olur: buton, kaydırıcı, klavyeyle
+   sürüş, pin zorlama, durdurma, adım, çalışırken parametre değişikliği. Komutlar `ConcurrentQueue<Action<…>>` ile
+   sıralanır. Simülasyon iş parçacığı onları bir sonraki parçasının başında, en çok 2 ms sonra, sırasıyla uygular.
+   Simülasyon dururken yapılan düzenlemeler bugünkü gibi doğrudandır.
+3. **Kilit kancadan kalkar.** Okuyanların hepsi kopyayı, yazanların hepsi kuyruğu kullanınca `Dispatcher.Hooks` kilidi
+   tutmaz. `Hold()` yalnız simülasyonun başlaması, durması ve dururkenki düzenlemeler için kalır.
+4. **Kendi iş parçacığında çizim.** GPU çizicinin kendi iş parçacığı olur.
+   - Sahnenin durağan ağları yalnız sahnenin yapısı değişince okunur ve yüklenir: düzenleme yapılınca, her karede değil.
+     `SceneMirror` bu iş için arayüzde kalır.
+   - Karedeki dönüşümler simülasyonun yayımladığı kopyadan gelir.
+   - Çizim, anahtarlı muteksi olan paylaşılan bir dokuya yapılır. Bu doku `D3DImage` için D3D9Ex'te açılır. Arayüz
+     iş parçacığı yalnız hazır kareyi gösterir: `Lock`, `SetBackBuffer`, `AddDirtyRect`, `Unlock`.
+   - Paylaşılan doku açılamazsa (WARP, eski sürücü) bugünkü yol kullanılır.
+
+## Adımlar
+
+Her adım kendi denetimiyle ayrı bir değişikliktir.
+
+1. **Ölçüm.**
+   - `SimThread` iki süreyi sayar: arayüzün kilidi tuttuğu süre ve simülasyonun bekleyerek geçirdiği süre.
+   - İkisi Performans panelinde görünür ve başsız bir kıyasla ölçülür (servo kol, fabrika hücresi, kumaş).
+   - Bugünkü değerler bu adımda kaydedilir.
+2. **Dünyanın kopyası.** Dünyanın konumları, eklemleri ve zamanı kopyada yayımlanır. Sahnenin karesi onları kopyadan okur
+   ve kilidi tutmaz.
+3. **Ölçü araçları.** Osiloskop, multimetre ve denetçinin canlı değerleri kopyadan okur.
+4. **Kuyruk.** Çalışma sırasındaki girdiler kuyruğa alınır: HMI, butonlar, kaydırıcılar, klavyeyle sürüş, servo
+   komutları.
+5. **Kancasız kilit.** Dünya oturumlarında `Dispatcher.Hooks` kilidi bırakır. Devre oturumları bundan sonra gelir.
+6. **Çizim iş parçacığı.**
+   - Sahnenin yapı sürümüne göre tutulan durağan ağ önbelleği.
+   - Kopyadan gelen kare dönüşümleri.
+   - Paylaşılan doku ile gösterim.
+   - Hata olursa bugünkü yola dönüş.
+
+## Kabul ölçütü
+
+- **Bekleme.** Ağır bir dünya çalışırken arayüzün girdileri ve zamanlayıcıları simülasyonu bekletmez: simülasyonun
+  bekleme süresi toplam sürenin %1'inin altındadır. Simülasyon bir çekirdeği tam kullanırken arayüzün karesi 16 ms'nin
+  altındadır.
+- **Aynı sonuçlar.** Altın izler değişmez; simülasyonun belirlenimciliği etkilenmez.
+- **Testler:**
+  - bir okuyan hiçbir zaman yarım yazılmış bir kopya görmez;
+  - kuyruktaki komutlar sırasını korur;
+  - paylaşılan doku açılamazsa çizim bugünkü yola döner.
+
+## Riskler
+
+- **Gizli okuma yolları.** Çizim dışında simülasyonu okuyan arayüz yolları olabilir; örneğin seçilince kurulan denetçi.
+  Hata ayıklama derlemesinde bir denetim, simülasyon iş parçacığı dışında kilitsiz yapılan her erişimi günlüğe yazar.
+  Bu yollar kopyaya ya da kuyruğa taşınır.
+- **Direct3D–WPF bağlantısı.** Bağlantı karmaşıktır. Bugünkü yol her zaman geri dönüş olarak kalır.
+- **Kopyanın maliyeti.** Kopyanın yayını her parçada küçük bir maliyettir. Yalnız değişen nesneler kopyalanır; büyük
+  sahnelerde maliyet ölçülür.
+
+## İş bölümü
+
+Ana oturum arayüzü, çizim iş parçacığını ve birleştirmeyi yapar. Fizik oturumu `WorldSession`'ın kopya yayınını ve
+komutların uygulanmasını yapar; her iki tarafın altın izleri değişmeden kalır.

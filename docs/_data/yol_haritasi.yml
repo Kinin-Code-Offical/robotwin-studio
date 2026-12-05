@@ -3862,6 +3862,7 @@ asamalar:
     durum: yapilacak
     kaynak: '16'
     dis: '13.4'
+    not: '6 Aralık: tasarımı docs/gelistirici/tasarim/per-kilit-ve-cizim.md; onay bekliyor.'
   - id: per-alt
     baslik: Alt sistemler ayrı çekirdeklerde
     ayrinti: Katı cisim, devre ve firmware ağırlıklı dünyalar 4 çekirdekte ortalama 1,2–1,3 çekirdek kullanıyor. Devre, her mikrodenetleyici, fizik adaları ve ısı her adımda paralel, belirlenimci bir birleştirmeyle.
@@ -3922,6 +3923,7 @@ asamalar:
     kim: Ana oturum
     durum: yapilacak
     kaynak: '16'
+    not: '6 Aralık: tasarımı docs/gelistirici/tasarim/per-kilit-ve-cizim.md; onay bekliyor.'
   - id: d13-1
     baslik: Her çözücü için CPU, GPU, bellek ve süre profili
     ayrinti: Çözücü başına süre, toplam bellek ve GPU süresi var; çözücü başına bellek/GPU ve API'den okuma yok. Aşama 4 (profiler) işi.
