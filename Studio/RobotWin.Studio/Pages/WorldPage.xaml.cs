@@ -639,6 +639,17 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
+            if (template == "go-to")
+            {
+                // [baglamsal-gecis] Pages/WorldPage.GoTo.cs
+                var tg = WorldTemplates.Find("servo-arm") ?? WorldTemplates.All[1];
+                _main.NewWorld(tg.Build());
+                OnShown();
+                string goReport = GoToSnapshot() + "\n" + GoToAssemblySnapshot();
+                if (App.SnapshotPath != null) System.IO.File.WriteAllText(System.IO.Path.ChangeExtension(App.SnapshotPath, ".txt"), goReport);
+                return;
+            }
+
             if (template == "tree-env")
             {
                 // [ui-agac-ortam] Pages/WorldPage.EnvironmentTree.cs

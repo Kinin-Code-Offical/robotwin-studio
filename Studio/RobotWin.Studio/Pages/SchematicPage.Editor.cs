@@ -106,6 +106,7 @@ namespace RobotWin.Studio.Pages
                 case SchematicCommand.Datasheet: if (part != null) OpenDatasheet(part); break;
                 case SchematicCommand.ShowInPcb: if (part != null) (Window.GetWindow(this) as MainWindow)?.ShowPartInPcb(part.RefDes); break;
                 case SchematicCommand.ShowCode: if (part != null) (Window.GetWindow(this) as MainWindow)?.ShowPartCode(part.RefDes); break;   // [proje-gezinme]
+                case SchematicCommand.ShowInAssembly: if (part != null) (Window.GetWindow(this) as MainWindow)?.ShowPartInAssembly(part.Uid, part.RefDes); break;   // [baglamsal-gecis]
                 case SchematicCommand.Find: ShowFind(false); break;
                 case SchematicCommand.EditNote: EditNote(target); break;   // [notes]
                 case SchematicCommand.EditTable when target is SchematicShape table: EditSheetTable(table); break;   // [table]

@@ -56,6 +56,7 @@ namespace RobotWin.Studio.Pages
                 // [montaj-ortami] its most used commands as icons on top, then its own links, then the rest (Pages/WorldPage.PartMenu.cs)
                 menu.Items.Add(MenuIconRow(menu, o));
                 if (LinksMenu(o) is { } links) menu.Items.Add(links);
+                if (GoMenu(o) is { } go) menu.Items.Add(go);   // [baglamsal-gecis] its circuit, PCB, code, assembly, model, temperature, analysis
                 menu.Items.Add(new Separator());
             }
 

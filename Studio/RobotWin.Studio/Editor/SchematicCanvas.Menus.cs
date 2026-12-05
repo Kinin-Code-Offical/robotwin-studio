@@ -136,6 +136,7 @@ namespace RobotWin.Studio.Editor
                         if (pin != null) Item($"{part.RefDes}.{pin.Value.Pin.Name}: NC işareti", "Q", () => ToggleNoConnectAt(at));
                         Item("PCB'de göster", "", () => RequestCommand(SchematicCommand.ShowInPcb, part), !power);
                         if (IsBoardPart(part)) Item("Kodunu aç", "", () => RequestCommand(SchematicCommand.ShowCode, part));   // [proje-gezinme]
+                        Item("Montajda göster", "", () => RequestCommand(SchematicCommand.ShowInAssembly, part), !power);   // [baglamsal-gecis]
                         break;
                     }
 

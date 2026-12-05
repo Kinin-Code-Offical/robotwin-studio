@@ -27,6 +27,7 @@ namespace RobotWin.Studio.Editor
         ChooseFootprint,
         Datasheet,
         ShowInPcb,
+        ShowInAssembly,   // [baglamsal-gecis]
         ShowCode,
         Find,
         Replace,

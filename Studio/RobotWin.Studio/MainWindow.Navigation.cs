@@ -270,6 +270,16 @@ namespace RobotWin.Studio
             Navigate("code");
         }
 
+        /// <summary>
+        /// [baglamsal-gecis] A circuit's part in its assembly: the project's assembly opened (made when it has none) and the
+        /// part's object picked there by its identity.
+        /// </summary>
+        public void ShowPartInAssembly(string? uid, string refDes)
+        {
+            OpenProjectAssembly(ask: false);
+            Dispatcher.BeginInvoke(new Action(() => CrossProbe.SelectPart(this, uid, refDes)), System.Windows.Threading.DispatcherPriority.Loaded);
+        }
+
         /// <summary>Switches to the schematic with a part selected and centred (PCB "show in schematic").</summary>
         public void ShowPartInSchematic(string refDes)
         {
