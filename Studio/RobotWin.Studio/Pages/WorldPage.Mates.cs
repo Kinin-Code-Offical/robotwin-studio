@@ -115,6 +115,7 @@ namespace RobotWin.Studio.Pages
             MateKind.LimitAngle => "Açı sınırı",
             MateKind.Symmetric => "Simetrik",
             MateKind.Width => "Genişlik",
+            MateKind.Gear => "Dişli",
             _ => "Açı"
         };
 
@@ -145,16 +146,18 @@ namespace RobotWin.Studio.Pages
                 else menu.Items.Add(mi);
             }
 
-            Item(MateKind.Mate, "Yüz yüze (birbirine dayalı)");
-            Item(MateKind.Flush, "Aynı hizada (yüzler aynı yöne)");
-            Item(MateKind.Concentric, "Eş eksenli (mil deliğinde)");
+            // [no-explanations] names and values; what each does is in the docs
+            Item(MateKind.Mate, "Yüz yüze");
+            Item(MateKind.Flush, "Aynı hiza");
+            Item(MateKind.Concentric, "Eş eksenli");
             Item(MateKind.Parallel, "Paralel");
             Item(MateKind.Perpendicular, "Dik");
-            Item(MateKind.Distance, $"Mesafe: şimdiki {distance * 1000:0.##} mm", Math.Round(distance, 6));
-            Item(MateKind.Angle, $"Açı: şimdiki {angle:0.#}°", Math.Round(angle, 2));
+            Item(MateKind.Gear, "Dişli", 20, 20);   // [montaj-ortami] two turning axes; the teeth are set in the inspector
+            Item(MateKind.Distance, Shell.Lang.T("Mesafe") + $" · {distance * 1000:0.##} mm", Math.Round(distance, 6));
+            Item(MateKind.Angle, Shell.Lang.T("Açı") + $" · {angle:0.#}°", Math.Round(angle, 2));
             // [mate-limit] SolidWorks' advanced mates: a range around where it is now, both ends then set in the inspector
-            Item(MateKind.LimitDistance, $"Mesafe sınırı: şimdiki {distance * 1000:0.##} mm ± 10 mm", Math.Round(distance - 0.01, 6), Math.Round(distance + 0.01, 6));
-            Item(MateKind.LimitAngle, $"Açı sınırı: şimdiki {angle:0.#}° ± 15°", Math.Round(Math.Max(0, angle - 15), 2), Math.Round(Math.Min(180, angle + 15), 2));
+            Item(MateKind.LimitDistance, Shell.Lang.T("Sınırlı mesafe") + $" · {distance * 1000:0.##} ± 10 mm", Math.Round(distance - 0.01, 6), Math.Round(distance + 0.01, 6));
+            Item(MateKind.LimitAngle, Shell.Lang.T("Sınırlı açı") + $" · {angle:0.#} ± 15°", Math.Round(Math.Max(0, angle - 15), 2), Math.Round(Math.Min(180, angle + 15), 2));
             // [mate-adv] SolidWorks' symmetric and width: these two first, the plane or the other two faces picked next
             void More(MateKind kind, string text, string next)
             {
@@ -168,8 +171,8 @@ namespace RobotWin.Studio.Pages
                 menu.Items.Add(mi);
             }
 
-            More(MateKind.Symmetric, "Simetrik… (sonra simetri düzlemi)", "Simetrik: simetri düzlemi");
-            More(MateKind.Width, "Genişlik… (ilki oluğun, ikincisi tırnağın yüzü)", "Genişlik: oluğun öbür yüzü");
+            More(MateKind.Symmetric, "Simetrik…", "Simetrik: simetri düzlemi");
+            More(MateKind.Width, "Genişlik…", "Genişlik: oluğun öbür yüzü");
             if (menu.Items.Count == 0)
             {
                 W.Status = "Bu ikisi arasında kurulabilecek ilişki yok";
@@ -268,6 +271,46 @@ namespace RobotWin.Studio.Pages
             };
         }
 
+        /// <summary>
+        /// [montaj-ortami] A shaft in its hole: how it fits (clearance, transition, interference, by how much), read from
+        /// the parts' meshes, and whether it can be where the mates put it (a blind hole's end, a shaft wider than its
+        /// hole); a pair pressed in on purpose is marked so, and its interference is no longer reported.
+        /// </summary>
+        private void FitRows(WorldDocument world, WorldMate mate)
+        {
+            FitResult fit;
+            try
+            {
+                var scene = new SceneGeometry(Scene);
+                fit = AssemblyFit.Of(world, mate, new AssemblyGeometry { Body = scene.GeometryOf });
+            }
+            catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
+            {
+                return;
+            }
+
+            if (!fit.Unknown)
+            {
+                string kind = fit.Kind switch { FitKind.Clearance => "Boşluklu", FitKind.Transition => "Geçiş", _ => "Sıkı" };
+                string text = Shell.Lang.T(kind) + $" · {fit.AmountM * 1000:0.###} mm · Ø{fit.ShaftDiameterM * 1000:0.##} / Ø{fit.HoleDiameterM * 1000:0.##}";
+                var line = Note(text);
+                if (fit.Kind == FitKind.Interference && !mate.PressFit) line.SetResourceReference(TextBlock.ForegroundProperty, "B.Danger");
+                else if (fit.Kind == FitKind.Clearance) line.SetResourceReference(TextBlock.ForegroundProperty, "B.Success");
+                Inspector.Children.Add(line);
+            }
+
+            if (!fit.ThroughOk && fit.Reason != null)
+            {
+                var why = Note(Shell.Lang.Current == "tr" ? fit.Reason : fit.ReasonEnglish ?? fit.Reason);
+                why.SetResourceReference(TextBlock.ForegroundProperty, "B.Danger");
+                Inspector.Children.Add(why);
+            }
+
+            var pressed = new CheckBox { Content = Shell.Lang.T("Bilerek sıkı geçme"), IsChecked = mate.PressFit, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 2, 0, 6) };
+            pressed.Click += (_, _) => Edit(pressed.IsChecked == true ? "Sıkı geçme" : "Sıkı geçme kaldırıldı", () => mate.PressFit = pressed.IsChecked == true);
+            Inspector.Children.Add(pressed);
+        }
+
         /// <summary>The part's mates: each with its offset or angle to set, and a button to remove it; the freedom left.</summary>
         private void MatesSection(WorldDocument world, WorldObject o)
         {
@@ -305,6 +348,12 @@ namespace RobotWin.Studio.Pages
                     Inspector.Children.Add(NumberField("En az (°)", mate.Value, v => SetMateValue(world, mate, v), 0, 180, "0.##"));
                     Inspector.Children.Add(NumberField("En çok (°)", mate.Value2, v => SetMateValue(world, mate, v, second: true), 0, 180, "0.##"));
                 }
+                else if (mate.Kind == MateKind.Concentric) FitRows(world, mate);
+                else if (mate.Kind == MateKind.Gear)
+                {
+                    Inspector.Children.Add(NumberField("Diş sayısı (ilk)", mate.Value, v => SetMateValue(world, mate, v), 1, 10000, "0"));
+                    Inspector.Children.Add(NumberField("Diş sayısı (ikinci)", mate.Value2, v => SetMateValue(world, mate, v, second: true), 1, 10000, "0"));
+                }
             }
 
             if (_mateResult != null) Inspector.Children.Add(Note(Describe(world, _mateResult, o.Id)));
@@ -334,7 +383,7 @@ namespace RobotWin.Studio.Pages
         /// </summary>
         private void MateWidthSnapshot()
         {
-            var w = new WorldDocument { Title = "Genişlik ve simetrik" };
+            var w = new WorldDocument { Title = "Genişlik ve simetrik", IsAssembly = true };
             var floor = w.AddBody("box", 0.3, 0.2, 0.02, new WorldPose());
             floor.Name = "Taban";
             floor.Color = "#8A8F98";
@@ -368,7 +417,7 @@ namespace RobotWin.Studio.Pages
 
         private void MateSnapshot()
         {
-            var w = new WorldDocument { Title = "Montaj ilişkileri" };
+            var w = new WorldDocument { Title = "Montaj ilişkileri", IsAssembly = true };
             var table = w.AddBody("box", 0.3, 0.2, 0.02, new WorldPose());
             table.Name = "Masa";
             table.IsStatic = true;
