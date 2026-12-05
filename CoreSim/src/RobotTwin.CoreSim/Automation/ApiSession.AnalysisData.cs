@@ -112,13 +112,22 @@ namespace RobotTwin.CoreSim.Automation
                 _ => throw ApiException.BadParam("output", "one of rgb | depth | segmentation | instance | points")
             };
             // [render-olay] the overlays on a fixed scale: the whole recording's range unless given, one palette
-            var layers = OverlaysOf(p).Select(o =>
+            var asked = OverlaysOf(p);
+            var notes = new List<string>();
+            foreach (var a in asked.Where(a => UnrecordedKinds.Contains(a.Kind)))
+                notes.Add(a.Kind + ": not kept per part by the analysis yet (analysis.field reads the solved fields)");
+            var layers = asked.Where(o => TintKinds.Contains(o.Kind)).Select(o =>
             {
                 var (v, lo, hi, u) = OverlayValues(r, o.Kind, time, i);
                 var sc = ScaleOf(p, lo, hi);
                 return (o.Kind, o.Alpha, Values: v, sc.Low, sc.High, Unit: u, sc.Palette, sc.Log);
             }).ToList();
-            string overlay = layers.Count > 0 ? layers[0].Kind : "none";
+            string overlay = layers.Count > 0 ? layers[0].Kind : asked.Count > 0 ? asked[0].Kind : "none";
+            if (layers.Any(l => StressFamily(l.Kind)))
+            {
+                var unsolved = replay.World.Objects.Where(o => !o.IsStatic && replay.TryGetBody(o.Id, out _) && !r.Stress.Any(s => s.ObjectId == o.Id && s.Frames.Count > 0)).Select(o => o.Name).Distinct().ToList();
+                if (unsolved.Count > 0) notes.Add("no stress solved for " + string.Join(", ", unsolved.Take(12)) + ": drawn grey (analysis.run {stress: [...]})");
+            }
 
             var (centre, radius) = SceneBounds(replay);
             Vec3 target;
@@ -144,11 +153,11 @@ namespace RobotTwin.CoreSim.Automation
                 {
                     if (!l.Values.TryGetValue(id, out double v) || !double.IsFinite(v))
                     {
-                        grey |= l.Kind == "stress" || l.Kind == "fatigue";
+                        grey |= StressFamily(l.Kind) || l.Kind == "fatigue";
                         continue;
                     }
 
-                    var c = PaletteColour(l.Palette, OnScale(v, l.Low, l.High, l.Log));
+                    var c = LayerColour(l.Kind, v, l.Low, l.High, l.Palette, l.Log);
                     sr += l.Alpha * c.R;
                     sg += l.Alpha * c.G;
                     sb += l.Alpha * c.B;
@@ -162,15 +171,39 @@ namespace RobotTwin.CoreSim.Automation
             if (layers.Count > 0)
                 tint = body => replay.ObjectOf(body) is { } o ? TintOf(o.Id) : null;
 
-            // [render-olay] the solved parts bent by their displacement, magnified
+            // [render-olay] the solved parts bent by their displacement, magnified; [analiz-katmanlari] coloured node by node
             double deform = J.Num(p, "deform_scale", 0, 1e7) ?? 0;
-            if (deform > 0 && replay.Replay != null)
+            var contour = layers.FirstOrDefault(l => StressFamily(l.Kind));
+            if ((deform > 0 || contour.Kind != null) && replay.Replay != null)
             {
-                var bent = r.Stress.Where(s => s.Frames.Count > 0).ToDictionary(s => s.ObjectId, s => Deformed(s, time, deform));
-                replay.Replay.Deformed = id => bent.TryGetValue(id, out var m) && m != null ? (m, TintOf(id)) : null;
+                var parts = r.Stress.Where(s => s.Frames.Count > 0).ToDictionary(s => s.ObjectId, s =>
+                {
+                    var fr = Nearest(s, time);
+                    Func<int, (double R, double G, double B)>? colourOf = contour.Kind == null ? null
+                        : n => LayerColour(contour.Kind, NodeValue(contour.Kind, s, fr, n), contour.Low, contour.High, contour.Palette, contour.Log);
+                    return SurfaceOf(s, fr, deform, colourOf);
+                });
+                replay.Replay.Deformed = id => parts.TryGetValue(id, out var m) && m.Mesh != null ? (m.Mesh, TintOf(id), m.Colours) : null;
             }
 
             var reading = RayCamera.Render(replay, eye, LookAt(eye, target), w, h, fov, max, output, null, "analysis", tint, J.Bool(p, "shadows", true));
+            // [analiz-katmanlari] the contact forces as arrows, the streamlines as lines, over the colour picture
+            var legend = new JsonArray(layers.Select(l => (JsonNode)new JsonObject
+            {
+                ["kind"] = l.Kind, ["unit"] = l.Unit, ["min"] = J.N(l.Low), ["max"] = J.N(l.High), ["palette"] = l.Palette, ["log"] = l.Log,
+                ["reversed"] = Reversed(l.Kind), ["alpha"] = J.N(l.Alpha), ["per_node"] = StressFamily(l.Kind) && l.Kind == contour.Kind,
+            }).ToArray());
+            foreach (var a in asked.Where(a => LineKinds.Contains(a.Kind)))
+            {
+                var segments = LinesOf(r, a.Kind, time, radius, p, notes, out double lo, out double hi, out string u);
+                var sc = ScaleOf(p, lo, hi);
+                if (output == CameraOutput.Rgb && segments.Count > 0)
+                    DrawLines(reading, eye, LookAt(eye, target), w, h, fov, segments.Select(x => (x.A, x.B, LayerColour(a.Kind, x.Value, sc.Low, sc.High, sc.Palette, sc.Log))));
+                legend.Add(new JsonObject { ["kind"] = a.Kind, ["unit"] = u, ["min"] = J.N(sc.Low), ["max"] = J.N(sc.High), ["palette"] = sc.Palette, ["log"] = sc.Log, ["lines"] = segments.Count });
+            }
+
+            if (legend.Count > 0) reading["legend"] = legend;
+            if (notes.Count > 0) reading["notes"] = new JsonArray(notes.Select(n => (JsonNode)n).ToArray());
             reading["time"] = J.N(time);
             reading["sample_time"] = J.N(sampleTime);
             reading["interpolated"] = interpolated;

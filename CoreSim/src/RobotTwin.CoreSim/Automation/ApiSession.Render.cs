@@ -38,7 +38,8 @@ namespace RobotTwin.CoreSim.Automation
             };
             int samples = SamplesOf(p, w, h, output);   // [render-kamera] within 64 MB, 1, 4 or 16 rays a pixel
             string overlay = J.Str(p, "overlay") ?? "none";
-            if (overlay != "none" && overlay != "temperature" && overlay != "stress") throw ApiException.BadParam("overlay", "one of none | temperature | stress");
+            if (overlay != "none" && overlay != "temperature" && overlay != "stress")   // [analiz-katmanlari] the others are read of an analysis
+                throw OverlayKinds.Contains(overlay) ? new ApiException(ApiException.Unsupported, "the '" + overlay + "' overlay is read of an analysis: analysis.run, then analysis.frame {overlay: '" + overlay + "'}", "unsupported", "overlay") : UnknownOverlay(overlay, "overlay");
 
             // what to look at: an object, a point, or the whole scene
             var (centre, radius) = SceneBounds(r);

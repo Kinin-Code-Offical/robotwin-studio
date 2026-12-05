@@ -489,7 +489,7 @@ Durum: kısmen. Yapılanlar: 4096 piksele kadar ve 64 MB sınırı (`expected.ma
 
 Yol haritasında: `analiz-katmanlari` (0.13, P1). Gerilme (von Mises, asal), sıcaklık ve ısı akısı, hız, basınç, girdap ve akış çizgisi, gerçek ve büyütülmüş şekil değiştirme, temas ve eklem kuvvetleri, titreşim biçimleri, akım yoğunluğu ve gerilim düşümü, kaldırma merkezi; birden çok katman üst üste; renk ölçeği, birim ve büyütme elle.
 
-Durum: tasarım, onayınızı bekliyor.
+Durum: kısmen. Yapılanlar: `analysis.frame` katmanları `safety_factor`, `displacement`, `velocity`, `contact_forces` (oklar), `streamlines`; çözülmüş parçada düğüm başına renk (VisualSurface köşe renkleri), `legend`, `notes`, `unknown_overlay`; canlı `render.frame` analiz türlerine `unsupported`. Kalan: `strain`, `heat_flux`, `pressure` (kayıtta parça başına yok), asal gerilmeler, akım yoğunluğu ve gerilim düşümü, titreşim biçimleri, kaldırma merkezi; çizgiler örtülmeyi hesaba katmaz.
 
 **Katmanlar.** `render.frame` ve `analysis.frame` `overlays: [{kind, alpha=1, scale?}]` alır:
 

@@ -87,7 +87,7 @@ namespace RobotTwin.CoreSim.Tests
             var late = Ok(s, "analysis.frame", "{\"time\":0.24,\"width\":64,\"height\":48,\"overlay\":\"speed\",\"object\":\"Kutu\"}");
             Assert.True((double)late["values"]![box]! > (double)early["values"]![box]! + 1.5, "the box falls faster: " + late["values"]);
             Assert.True((double)late["target"]![2]! < 0.35, "the picture looks where the box is then");
-            Assert.Equal("invalid_param", Reason(s, "analysis.frame", "{\"time\":0.1,\"overlay\":\"vibes\"}"));
+            Assert.Equal("unknown_overlay", Reason(s, "analysis.frame", "{\"time\":0.1,\"overlay\":\"vibes\"}"));
 
             // the fields: none heated, none solved, no air here; the events are there to read
             Assert.Empty((JsonArray)Ok(s, "analysis.thermal"));

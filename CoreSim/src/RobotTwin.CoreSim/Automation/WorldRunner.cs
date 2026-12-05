@@ -702,7 +702,8 @@ namespace RobotTwin.CoreSim.Automation
                 // [render-olay] a solved part bent by its displacement, magnified, in its body's place
                 if (replay.Deformed(o.Id) is not { } bent || Physics!.PoseOf(o.Id) is not { } at) continue;
                 list.RemoveAll(s => s.Key == o.Id && s.ReplacesBody);
-                list.Add(new VisualSurface(o.Id, o.Name, o.Kind.ToString().ToLowerInvariant(), bent.Colour ?? ColorOfObject(o), 1, VisualMeshes.Placed(bent.Mesh, at.Position, at.Orientation), replacesBody: true));
+                list.Add(new VisualSurface(o.Id, o.Name, o.Kind.ToString().ToLowerInvariant(), bent.Colour ?? ColorOfObject(o), 1, VisualMeshes.Placed(bent.Mesh, at.Position, at.Orientation), replacesBody: true,
+                    vertexColours: bent.VertexColours));
             }
 
             foreach (var l in replay.Liquids)

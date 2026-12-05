@@ -4680,11 +4680,12 @@ asamalar:
     ayrinti: 'Gerilme (von Mises, asal), sıcaklık ve ısı akısı, hız, basınç, girdap ve akış çizgisi, gerçek ve büyütülmüş şekil değiştirme, temas ve eklem kuvvetleri, titreşim biçimleri, akım yoğunluğu ve gerilim düşümü, kaldırma merkezi; birden çok katman üst üste; renk ölçeği, birim ve büyütme elle.'
     alan: API ve Headless
     oncelik: P1
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-05
     kim: Test ve API oturumu
     dis: 'AI 3'
     baglanti: gelistirici/tasarim/api-0.13.md
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 5 Aralık: düğüm başına kontur (stress, safety_factor, displacement), contact_forces okları, streamlines, legend, notes, unknown_overlay (ApiLayerTests).'
   - id: belge-goruntu
     baslik: 'Mühendislik belgelerinin başsız görüntüsü'
     ayrinti: 'Şema (bütünü, seçili parça, vurgulanmış hat), PCB (üst, alt, katmanlar, 3B), CAD (teknik resim, kesit, ölçü, ağ), montaj (patlatılmış, eklemler), yazılımın pin eşleşmesi, PLC (merdiven, FBD), osiloskop ve mantık analizörü, FEM ve CFD, malzeme eğrisi başsızda resim olarak alınır.'

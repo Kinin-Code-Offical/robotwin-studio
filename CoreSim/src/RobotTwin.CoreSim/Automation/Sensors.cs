@@ -982,7 +982,7 @@ namespace RobotTwin.CoreSim.Automation
                         }
 
                         var at = new SceneRayHit { Distance = surfaceHit.Distance, Point = surfaceHit.Point, Normal = n };
-                        var (sr, sg, sb) = Lit(seenSurface.Colour, at, ray);
+                        var (sr, sg, sb) = Lit(seenSurface.ColourAt(surfaceHit), at, ray);
                         bool inGlass = throughGlass && hit && surfaceHit.Distance > hh.Distance;
                         if (seenSurface.Opacity < 1)
                         {

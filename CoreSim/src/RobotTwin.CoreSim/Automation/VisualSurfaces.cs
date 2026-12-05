@@ -13,9 +13,17 @@ namespace RobotTwin.CoreSim.Automation
     public sealed class VisualSurface
     {
         private readonly MeshBvh _bvh;
+        private readonly int[]? _indices;
 
-        public VisualSurface(string key, string name, string cls, (double R, double G, double B) colour, double opacity, MeshModel mesh, bool replacesBody = false)
+        public VisualSurface(string key, string name, string cls, (double R, double G, double B) colour, double opacity, MeshModel mesh, bool replacesBody = false,
+            (double R, double G, double B)[]? vertexColours = null)
         {
+            if (vertexColours != null && vertexColours.Length == mesh.Vertices.Count)
+            {
+                VertexColours = vertexColours;
+                _indices = mesh.Indices.ToArray();
+            }
+
             ReplacesBody = replacesBody;
             Key = key;
             Name = name;
@@ -47,6 +55,20 @@ namespace RobotTwin.CoreSim.Automation
         /// </summary>
         public bool ReplacesBody { get; }
 
+        /// <summary>[analiz-katmanlari] A colour at each vertex (a solved part's stress contour), or null for one colour.</summary>
+        public (double R, double G, double B)[]? VertexColours { get; }
+
+        /// <summary>The colour where a ray met it: its vertices' colours between them, or its own colour.</summary>
+        public (double R, double G, double B) ColourAt(RayHit hit)
+        {
+            if (VertexColours == null || _indices == null || hit.Triangle < 0 || 3 * hit.Triangle + 2 >= _indices.Length) return Colour;
+            var a = VertexColours[_indices[3 * hit.Triangle]];
+            var b = VertexColours[_indices[3 * hit.Triangle + 1]];
+            var c = VertexColours[_indices[3 * hit.Triangle + 2]];
+            double w0 = 1 - hit.U - hit.V;
+            return (w0 * a.R + hit.U * b.R + hit.V * c.R, w0 * a.G + hit.U * b.G + hit.V * c.G, w0 * a.B + hit.U * b.B + hit.V * c.B);
+        }
+
         /// <summary>The nearest crossing of the ray, seen from either side.</summary>
         public bool Raycast(Vec3 origin, Vec3 direction, double maxDistance, out RayHit hit) =>
             _bvh.Raycast(origin, direction, maxDistance, out hit);
@@ -68,8 +90,11 @@ namespace RobotTwin.CoreSim.Automation
         public IReadOnlyList<(string ObjectId, string Name, string Kind, double Spacing, float[] Positions)> Liquids { get; set; } =
             Array.Empty<(string, string, string, double, float[])>();
 
-        /// <summary>[render-olay] A solved part drawn bent (its surface in its own frame) and its colour, or null for its body.</summary>
-        public Func<string, (MeshModel Mesh, (double R, double G, double B)? Colour)?> Deformed { get; set; } = _ => null;
+        /// <summary>
+        /// [render-olay] A solved part drawn by its own surface (in its own frame), bent when asked, with its colour or a colour
+        /// at each vertex (its stress contour), or null for its body.
+        /// </summary>
+        public Func<string, (MeshModel Mesh, (double R, double G, double B)? Colour, (double R, double G, double B)[]? VertexColours)?> Deformed { get; set; } = _ => null;
     }
 
     /// <summary>

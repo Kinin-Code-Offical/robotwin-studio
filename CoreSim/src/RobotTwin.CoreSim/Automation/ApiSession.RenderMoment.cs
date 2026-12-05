@@ -21,7 +21,14 @@ namespace RobotTwin.CoreSim.Automation
     {
         public static readonly string[] Palettes = { "heat", "viridis", "inferno", "coolwarm", "grey" };
 
-        private static readonly string[] OverlayKinds = { "stress", "fatigue", "temperature", "speed" };
+        private static readonly string[] OverlayKinds = { "stress", "safety_factor", "displacement", "fatigue", "temperature", "speed", "velocity", "contact_forces", "streamlines", "strain", "heat_flux", "pressure" };
+
+        private static ApiException UnknownOverlay(string kind, string param)
+        {
+            var e = new ApiException(ApiException.InvalidParams, "'" + param + "': no overlay '" + kind + "' (" + string.Join(", ", OverlayKinds) + ")", "unknown_overlay", param) { Received = kind };
+            if (ApiException.Closest(kind, OverlayKinds) is { } close) e.Suggestions.Add(close);
+            return e;
+        }
 
         private void AddRenderMomentMethods()
         {
@@ -129,13 +136,13 @@ namespace RobotTwin.CoreSim.Automation
                 {
                     if (!(a[k] is JsonObject o)) throw ApiException.BadParam("overlays[" + k + "]", "expected {kind, alpha}");
                     string kind = J.ReqStr(o, "kind");
-                    if (!OverlayKinds.Contains(kind)) throw ApiException.UnknownName("overlay", kind, OverlayKinds, "overlays[" + k + "].kind", "invalid_param");
+                    if (!OverlayKinds.Contains(kind)) throw UnknownOverlay(kind, "overlays[" + k + "].kind");
                     list.Add((kind, J.Num(o, "alpha", 0, 1) ?? 1));
                 }
             }
             else if (J.Str(p, "overlay") is { } one && one != "none")
             {
-                if (!OverlayKinds.Contains(one)) throw ApiException.BadParam("overlay", "one of none | stress | fatigue | temperature | speed");
+                if (!OverlayKinds.Contains(one)) throw UnknownOverlay(one, "overlay");
                 list.Add((one, 1));
             }
 
@@ -159,7 +166,14 @@ namespace RobotTwin.CoreSim.Automation
         private static double OnScale(double v, double low, double high, bool log)
         {
             double f = log ? (Math.Log(Math.Max(v, 1e-300)) - Math.Log(low)) / (Math.Log(high) - Math.Log(low)) : (v - low) / Math.Max(1e-300, high - low);
-            return Math.Max(0, Math.Min(1, f));
+            return double.IsNaN(f) ? 0 : Math.Max(0, Math.Min(1, f));
+        }
+
+        /// <summary>[analiz-katmanlari] A value's colour on its layer's scale (a safety factor's low end red).</summary>
+        private static (double R, double G, double B) LayerColour(string kind, double v, double low, double high, string palette, bool log)
+        {
+            double f = OnScale(v, low, high, log);
+            return PaletteColour(palette, Reversed(kind) ? 1 - f : f);
         }
 
         /// <summary>A palette's colour at 0 … 1.</summary>
@@ -182,36 +196,6 @@ namespace RobotTwin.CoreSim.Automation
             return (r0 + (r1 - r0) * u, g0 + (g1 - g0) * u, b0 + (b1 - b0) * u);
         }
 
-        /// <summary>
-        /// A solved part's surface bent by its displacement at a time, magnified <paramref name="scale"/> times, in the
-        /// object's frame (its corners of each surface triangle); null when it has no surface.
-        /// </summary>
-        private static MeshModel? Deformed(StressResult s, double time, double scale)
-        {
-            if (s.Frames.Count == 0 || s.Surface.Length < 3) return null;
-            var f = Nearest(s, time);
-            int per = s.Order == 2 && s.Method != "beam" ? 6 : 3;
-            var m = new MeshModel();
-            var index = new Dictionary<int, int>();
-            int Vertex(int n)
-            {
-                if (index.TryGetValue(n, out int k)) return k;
-                var d = 3 * n + 2 < f.Displacement.Length ? new Vec3(f.Displacement[3 * n], f.Displacement[3 * n + 1], f.Displacement[3 * n + 2]) : Vec3.Zero;
-                m.Vertices.Add(s.BodyOffset + s.BodyTurn.Rotate(s.Node(n) + d * scale));
-                index[n] = m.Vertices.Count - 1;
-                return m.Vertices.Count - 1;
-            }
-
-            for (int t = 0; t + per <= s.Surface.Length; t += per)
-            {
-                m.Indices.Add(Vertex(s.Surface[t]));
-                m.Indices.Add(Vertex(s.Surface[t + 1]));
-                m.Indices.Add(Vertex(s.Surface[t + 2]));
-            }
-
-            return m;
-        }
-
         // ---------------------------------------------------------------- the object under a pixel
 
         private JsonNode RenderPick(JsonObject? p)
@@ -226,7 +210,7 @@ namespace RobotTwin.CoreSim.Automation
             if ((target - eye).Length < 1e-6) throw ApiException.BadParam("eye", "must not be the target");
             double fov = J.Num(p, "fov_deg", 5, 170) ?? 60;
             string? overlay = J.Str(p, "overlay");
-            if (overlay != null && !OverlayKinds.Contains(overlay)) throw ApiException.BadParam("overlay", "one of stress | fatigue | temperature | speed");
+            if (overlay != null && !TintKinds.Contains(overlay)) throw UnknownOverlay(overlay, "overlay");
 
             SimRunner runner;
             Dictionary<string, double>? values = null;
@@ -299,8 +283,11 @@ namespace RobotTwin.CoreSim.Automation
             "stress" => StressValues(r, time),
             "fatigue" => FatigueValues(r),
             "temperature" => TemperatureValues(r, time),
-            "speed" => SpeedValues(r, i),
-            _ => throw ApiException.BadParam("overlay", "one of stress | fatigue | temperature | speed"),
+            "speed" or "velocity" => SpeedValues(r, i),
+            "safety_factor" => (r.Stress.Where(s => s.Frames.Count > 0).ToDictionary(s => s.ObjectId, s => Nearest(s, time).MaxVonMises is var vm && vm > 0 ? Math.Min(1e3, s.Yield / vm) : 1e3), 0.0, 3.0, "×"),
+            "displacement" => (r.Stress.Where(s => s.Frames.Count > 0).ToDictionary(s => s.ObjectId, s => Nearest(s, time).MaxDisplacement), 0.0,
+                Math.Max(1e-9, r.Stress.SelectMany(s => s.Frames).Select(f => f.MaxDisplacement).Where(double.IsFinite).DefaultIfEmpty(0).Max()), "m"),
+            _ => throw UnknownOverlay(kind, "overlay"),
         };
     }
 }
