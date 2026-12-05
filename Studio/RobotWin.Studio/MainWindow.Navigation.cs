@@ -343,6 +343,14 @@ namespace RobotWin.Studio
         public void PrepareSnapshot(string page, string? simulate, string? fault = null)
         {
             if (fault is "notices" or "notice-list") StageNoticesForSnapshot(fault == "notice-list");   // [ui-bildirim] --fault notices | notice-list
+            if (page == "home" && fault == "project-manage" && App.SnapshotPath != null)   // [proje-yonetimi] Pages/HomePage.Projects.cs
+            {
+                string scratch = Path.Combine(Path.GetTempPath(), "robotwin-project-manage");
+                if (Directory.Exists(scratch)) Directory.Delete(scratch, true);
+                Directory.CreateDirectory(scratch);
+                File.WriteAllText(Path.ChangeExtension(App.SnapshotPath, ".txt"), _home.ProjectManageSnapshot(scratch));
+            }
+
             if (page == "home" && fault == "examples")   // [examples] the example cards in view
                 Dispatcher.BeginInvoke(new Action(() => _home.ExampleList.BringIntoView(new Rect(0, 0, 10, 700))), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
 

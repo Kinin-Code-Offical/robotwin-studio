@@ -117,8 +117,8 @@ namespace RobotWin.Studio.Pages
         private void BuildRecent()
         {
             RecentList.Children.Clear();
-            var files = RecentFiles.Load();
-            RecentEmpty.Visibility = files.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            var files = RecentEntries();   // [proje-yonetimi] the pinned ones first
+            RecentEmpty.Visibility = files.Count == 0 && !_allShown ? Visibility.Visible : Visibility.Collapsed;
             foreach (var path in files.Take(6)) RecentList.Children.Add(RecentCard(path));
         }
 
@@ -143,6 +143,27 @@ namespace RobotWin.Studio.Pages
             var stats = Chip(string.Empty, HorizontalAlignment.Left, VerticalAlignment.Bottom);
             stats.Visibility = Visibility.Collapsed;
             picture.Children.Add(stats);
+            // [proje-yonetimi] a pinned card's pin, and the card's menu behind a … at its corner (shown under the pointer)
+            if (IsPinned(path))
+            {
+                var pin = new Theme.Icon { Data = (Geometry)FindResource("I.Pin"), Size = 13, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 8, 8), ToolTip = Lang.T("Sabitlendi") };
+                pin.SetResourceReference(Theme.Icon.ForegroundProperty, "B.TextSecondary");
+                picture.Children.Add(pin);
+            }
+
+            var more = new Button { Style = (Style)FindResource("Btn.Icon"), Width = 24, Height = 24, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 4, 4, 0), Opacity = 0, ToolTip = Lang.T("Proje menüsü"), Content = new Theme.Icon { Data = (Geometry)FindResource("I.More"), Size = 14 } };
+            System.Windows.Automation.AutomationProperties.SetName(more, Lang.T("Proje menüsü"));
+            more.SetResourceReference(Control.BackgroundProperty, "B.Raised");
+            more.Click += (_, e) =>
+            {
+                var menu = ProjectMenu(path);
+                menu.PlacementTarget = more;
+                menu.IsOpen = true;
+                e.Handled = true;   // not the card's own click
+            };
+            picture.Children.Add(more);
+            picture.MouseEnter += (_, _) => more.Opacity = 1;
+            picture.MouseLeave += (_, _) => more.Opacity = 0;
             var frame = new Border { Child = picture, BorderBrush = (Brush)FindResource("B.Border"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4), ClipToBounds = true };
             var text = new StackPanel { Width = width, Margin = new Thickness(0, 8, 0, 0) };
             // a file in its own project folder is shown by the project's name: every new project's circuit is "Circuit"
@@ -169,7 +190,12 @@ namespace RobotWin.Studio.Pages
                 Content = stack,
                 ToolTip = path
             };
-            card.Click += (_, _) => _shell.OpenFile(path);
+            card.Click += (_, e) =>
+            {
+                if (e.OriginalSource is Button b && !ReferenceEquals(b, card)) return;   // the … button's click bubbled here
+                _shell.OpenFile(path);
+            };
+            card.ContextMenu = ProjectMenu(path);   // [proje-yonetimi]
             // [montaj-proje] a world file that is a Montaj says so (its chip read "Dünya")
             System.Threading.Tasks.Task.Run(() => (Preview: ReadPreview(path), Montaj: ext == ".rwworld" && RobotTwin.CoreSim.Sandbox.WorldRobots.IsRobotFile(path))).ContinueWith(t =>
             {

@@ -1186,6 +1186,42 @@ namespace RobotWin.Studio.Shell
             }
         }
 
+        /// <summary>[proje-yonetimi] Takes an entry off the list (the file stays).</summary>
+        public static void Remove(string path) => Rewrite(list => list.RemoveAll(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase)));
+
+        /// <summary>[proje-yonetimi] An entry renamed or moved: the new path where the old one stood.</summary>
+        public static void Replace(string from, string to) => Rewrite(list =>
+        {
+            int i = list.FindIndex(p => string.Equals(p, from, StringComparison.OrdinalIgnoreCase));
+            if (i >= 0) list[i] = to;
+        });
+
+        private static void Rewrite(Action<List<string>> change)
+        {
+            if (Override != null)
+            {
+                var own = Override.ToList();
+                change(own);
+                Override = own;
+                return;
+            }
+
+            if (Unattended.Active) return;
+            try
+            {
+                if (!File.Exists(StorePath)) return;
+                var list = File.ReadAllLines(StorePath).Where(l => !string.IsNullOrWhiteSpace(l)).ToList();
+                change(list);
+                File.WriteAllLines(StorePath, list);
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
+
         public static void Clear()
         {
             try

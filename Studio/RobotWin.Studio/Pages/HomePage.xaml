@@ -25,8 +25,13 @@
                 </StackPanel>
                 <ContentControl x:Name="UpdateHost" Focusable="False"/>
 
-                <TextBlock x:Name="RecentTitle" Text="Son çalışmalar" Style="{StaticResource Text.Overline}" Margin="0,40,0,10"/>
+                <!-- [proje-yonetimi] the recent cards, or every project (Pages/HomePage.Projects.cs) -->
+                <DockPanel Margin="0,40,0,10">
+                    <Button x:Name="AllProjectsButton" DockPanel.Dock="Right" Style="{StaticResource Btn.Ghost}" Content="Tüm projeler" Padding="8,2" Click="OnAllProjects"/>
+                    <TextBlock x:Name="RecentTitle" Text="Son çalışmalar" Style="{StaticResource Text.Overline}" VerticalAlignment="Center"/>
+                </DockPanel>
                 <WrapPanel x:Name="RecentList"/>
+                <StackPanel x:Name="AllProjectsHost" Visibility="Collapsed"/>
                 <TextBlock x:Name="RecentEmpty" Text="Henüz kaydedilmiş bir proje yok." Style="{StaticResource Text.Caption}"/>
 
                 <!-- [examples] the examples as cards first (Pages/HomePage.Examples.cs), the world templates under them -->

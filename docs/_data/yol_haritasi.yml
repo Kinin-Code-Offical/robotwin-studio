@@ -4227,7 +4227,8 @@ asamalar:
     alan: Arayüz
     oncelik: P1
     kim: Ana oturum
-    durum: yapilacak
+    durum: bitti
+    kanit: 'Pages/HomePage.Projects.cs (card menu: open, rename with folder, show in folder, duplicate, pin, remove, delete to Recycle Bin; All projects with search and sort); --fault project-manage'
     not: '5 Aralık''ta kullanıcının isteğiyle eklendi.'
   - id: proje-gezinme
     baslik: 'Proje belgeye göre gezinir: devre, PCB, kod, montaj birbirine girmez'

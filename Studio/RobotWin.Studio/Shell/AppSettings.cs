@@ -351,6 +351,9 @@ namespace RobotWin.Studio.Shell
         /// <summary>[tabs] Files whose tabs are pinned (they open pinned).</summary>
         public List<string> PinnedFiles { get; set; } = new List<string>();
 
+        /// <summary>[proje-yonetimi] Recent entries pinned to the start page's front (their files).</summary>
+        public List<string> PinnedProjects { get; set; } = new List<string>();
+
         /// <summary>[favorites] Commands the user starred in the palette (group and title), first in it when nothing is typed.</summary>
         public List<string> FavoriteCommands { get; set; } = new List<string>();
 
