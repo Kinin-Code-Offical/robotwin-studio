@@ -206,7 +206,7 @@ namespace RobotWin.Studio.Pages
 
         private void Exclude(DrcViolation v)
         {
-            string? note = Dialog.Prompt(Window.GetWindow(this)!, "İstisna olarak işaretle", $"{v.Rule}: {v.Message}\n\nNeden kabul edildiği (isteğe bağlı, raporda görünür):", string.Empty, allowEmpty: true);
+            string? note = Dialog.Prompt(Window.GetWindow(this)!, "İstisna olarak işaretle", $"{v.Rule}: {v.Message}\n\nNeden:", string.Empty, allowEmpty: true);
             if (note == null) return;
             PolicyEdit($"DRC istisnası: {v.Rule}", () => DrcPolicy.Exclude(Board, v, note));
             W.Status = "İşaret istisna olarak işaretlendi; 'İstisnalar' ile görünür";

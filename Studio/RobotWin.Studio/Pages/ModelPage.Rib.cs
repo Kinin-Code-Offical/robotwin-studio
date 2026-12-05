@@ -40,7 +40,7 @@ namespace RobotWin.Studio.Pages
             double u0 = Get(b.Min, axes.U), u1 = Get(b.Max, axes.U), v0 = Get(b.Min, axes.V), v1 = Get(b.Max, axes.V);
             double w = u1 - u0, h = v1 - v0;
             var r = ParamDialog.Show(Owner, "Kaburga (" + name + " düzlemi)",
-                "Parçanın kendi " + name + " düzleminde bir çizgi: kaburga bu çizgiden parçaya doğru dolar ve verilen kalınlıkta, düzlemin iki yanına eşit olur. Ölçüler parçanın kendi ekseninde, mm.",
+                "",
                 ("Başlangıç " + name[0] + " (mm)", Math.Round(u0 + 0.1 * w, 2)), ("Başlangıç " + name[1] + " (mm)", Math.Round(v0 + 0.75 * h, 2)),
                 ("Bitiş " + name[0] + " (mm)", Math.Round(u0 + 0.75 * w, 2)), ("Bitiş " + name[1] + " (mm)", Math.Round(v0 + 0.1 * h, 2)),
                 ("Düzlemin yeri (mm)", Math.Round((Get(b.Min, axes.N) + Get(b.Max, axes.N)) / 2, 2)), ("Kalınlık (mm)", 3));

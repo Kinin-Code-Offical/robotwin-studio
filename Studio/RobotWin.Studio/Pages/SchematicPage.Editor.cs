@@ -890,7 +890,7 @@ namespace RobotWin.Studio.Pages
                 var accept = new MenuItem { Header = "İstisna olarak işaretle…" };
                 accept.Click += (_, _) =>
                 {
-                    string? note = Dialog.Prompt(Window.GetWindow(this)!, "İstisna olarak işaretle", $"{v.Message}\n\nNeden kabul edildiği (isteğe bağlı):", string.Empty, allowEmpty: true);
+                    string? note = Dialog.Prompt(Window.GetWindow(this)!, "İstisna olarak işaretle", $"{v.Message}\n\nNeden:", string.Empty, allowEmpty: true);
                     if (note == null) return;
                     ErcPolicyEdit($"ERC istisnası: {name}", () => ErcPolicy.Exclude(W.Schematic, v, note));
                     ShowToast("İşaret istisna olarak işaretlendi; 'İstisnalar' ile görünür");

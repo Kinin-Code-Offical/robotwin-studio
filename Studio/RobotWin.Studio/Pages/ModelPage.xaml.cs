@@ -503,7 +503,7 @@ namespace RobotWin.Studio.Pages
                 menu.Items.Add(Item("Merkezde birleştir", "M", _ed.MergeAtCenter));
                 menu.Items.Add(Item("Mesafeye göre birleştir…", null, () =>
                 {
-                    var r = ParamDialog.Show(Owner, "Mesafeye göre birleştir", "Bu mesafeden yakın noktalar tek noktada birleşir.", ("Mesafe (mm)", 0.01));
+                    var r = ParamDialog.Show(Owner, "Mesafeye göre birleştir", "", ("Mesafe (mm)", 0.01));
                     if (r != null) _ed.MergeByDistance(Math.Max(0, r[0]));
                 }));
                 menu.Items.Add(Item("Üçgenlere böl", null, _ed.TriangulateFaces));
@@ -549,6 +549,7 @@ namespace RobotWin.Studio.Pages
             menu.Items.Add(Item("Etkin nesneye bağla (ebeveyn)", "Ctrl+P", _ed.ParentToActive, two));
             menu.Items.Add(Item("Ebeveyn bağını kaldır", "Alt+P", _ed.ClearParent, _ed.SelectedObjects.Any(o => o.ParentId != null)));
             menu.Items.Add(new Separator());
+            menu.Items.Add(Item("Yeniden adlandır", "F2", () => StartRename(_ed.ActiveId), _ed.Active != null));   // [ux] not only by F2 or a double click
             menu.Items.Add(Item("Gizle", "H", () => _ed.HideSelected(), any));
             menu.Items.Add(Item("Hepsini göster", "Alt+H", _ed.UnhideAll, _ed.Doc.Objects.Any(o => !o.Visible)));
             menu.Items.Add(Item("Seçimi çerçevele", "Numpad .", _vp.FrameSelected, any));
@@ -561,7 +562,7 @@ namespace RobotWin.Studio.Pages
         private void LinearArrayDialog()
         {
             var b = ModelOps.WorldBounds(_ed.Doc, _ed.SelectedRoots());
-            var r = ParamDialog.Show(Owner, "Doğrusal dizi", "Seçimin kopyaları eşit aralıklarla dizilir (aralık mm).",
+            var r = ParamDialog.Show(Owner, "Doğrusal dizi", "",
                 ("Adet (toplam)", 4), ("Aralık X", Math.Round(b.Size.X + 5, 2)), ("Aralık Y", 0), ("Aralık Z", 0));
             if (r == null) return;
             _ed.ArrayLinear((int)Math.Round(r[0]), new Vec3(r[1], r[2], r[3]));

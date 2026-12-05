@@ -80,7 +80,7 @@ namespace RobotWin.Studio.Pages
         {
             if (World is not { } world) return;
             string suggested = Lang.T("Görünüm") + " " + ((world.CameraViews?.Count ?? 0) + 1).ToString(CultureInfo.InvariantCulture);
-            string? name = Dialog.Prompt(Window.GetWindow(this), Lang.T("Görünümü kaydet"), Lang.T("Kamera görünümünün adı: dünyayla birlikte saklanır."), suggested);
+            string? name = Dialog.Prompt(Window.GetWindow(this), Lang.T("Görünümü kaydet"), Lang.T("Ad"), suggested);
             if (string.IsNullOrWhiteSpace(name)) return;
             var cam = Scene.Camera;
             var view = new WorldCameraView { Name = name.Trim(), Target = new[] { cam.Target.X, cam.Target.Y, cam.Target.Z }, Distance = cam.Distance, Yaw = cam.Yaw, Pitch = cam.Pitch };
