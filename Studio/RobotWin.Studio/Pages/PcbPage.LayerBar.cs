@@ -34,7 +34,7 @@ namespace RobotWin.Studio.Pages
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
-                row.Children.Add(new Rectangle { Width = 8, Height = 8, RadiusX = 2, RadiusY = 2, Fill = new SolidColorBrush(BoardCanvas.LayerColor(l)), Opacity = hidden ? 0.35 : 1, Margin = new Thickness(5, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+                row.Children.Add(new Rectangle { Width = 8, Height = 8, RadiusX = 2, RadiusY = 2, Fill = new SolidColorBrush(BoardCanvas.LayerColor(l)), Opacity = hidden ? 0.35 : 1, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
                 var name = new TextBlock { Text = PcbLayers.KiCadName(l), FontSize = TypeScale.Caption, FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 4, 0) };
                 name.SetResourceReference(TextBlock.ForegroundProperty, active ? "B.Text" : hidden ? "B.TextMuted" : "B.TextSecondary");
                 Lang.SetKeep(name, true);
