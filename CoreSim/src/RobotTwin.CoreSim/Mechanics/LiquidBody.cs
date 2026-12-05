@@ -50,7 +50,10 @@ namespace RobotTwin.CoreSim.Mechanics
         // but gives it no speed and its wall no push back (see Walls)
         private double[] _corr = Array.Empty<double>();
         private int[] _cell = Array.Empty<int>(), _cellStart = Array.Empty<int>(), _sorted = Array.Empty<int>();
-        private readonly List<SceneBody> _near = new List<SceneBody>();
+        private readonly List<SceneBody> _near = new List<SceneBody>(), _nearBefore = new List<SceneBody>();
+        private Vec3[] _pushForce = Array.Empty<Vec3>(), _pushMoment = Array.Empty<Vec3>();
+        private bool[] _pushTouched = Array.Empty<bool>();
+        private int[] _pushWet = Array.Empty<int>();
         private readonly Dictionary<SceneBody, (Vec3 X, Quat Q)> _poses = new Dictionary<SceneBody, (Vec3, Quat)>();
         private (Vec3 X, Quat Q)[] _start = Array.Empty<(Vec3, Quat)>();
         private int _substeps;
@@ -282,11 +285,26 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         public bool[] Pools()
         {
+            // [per-takim] once a step: the heat step's vessel, headspace and vapour all ask, and it built a dictionary of
+            // lists each time (7 MB of garbage a simulated second in a glass of water); its buffers are kept
             int n = Count;
-            var pool = new bool[n];
+            if (_poolBuilt == _wetStep && _poolCount == n && _pool.Length == n) return _pool;
+            _poolBuilt = _wetStep;
+            _poolCount = n;
+            if (_pool.Length != n) _pool = new bool[n];
+            var pool = _pool;
             if (n == 0) return pool;
+            if (_poolParent.Length < n)
+            {
+                int cap = Math.Max(n, 2 * _poolParent.Length);
+                _poolParent = new int[cap];
+                _poolSize = new int[cap];
+                _poolKey = new long[cap];
+                _poolIdx = new int[cap];
+            }
+
             double reach = 1.5 * Spacing, inv = 1 / reach, reach2 = reach * reach;
-            var parent = new int[n];
+            var parent = _poolParent;
             for (int i = 0; i < n; i++) parent[i] = i;
 
             int Root(int i)
@@ -295,26 +313,43 @@ namespace RobotTwin.CoreSim.Mechanics
                 return i;
             }
 
-            var cells = new Dictionary<(long, long, long), List<int>>();
-            var key = new (long X, long Y, long Z)[n];
+            // each particle's cell, packed 21 bits a side, and the particles sorted by it: a cell's particles side by side
+            var key = _poolKey;
+            var idx = _poolIdx;
+            long Pack(long x, long y, long z) => ((x & 0x1FFFFF) << 42) | ((y & 0x1FFFFF) << 21) | (z & 0x1FFFFF);
             for (int i = 0; i < n; i++)
             {
-                var k = ((long)Math.Floor(_x[3 * i] * inv), (long)Math.Floor(_x[3 * i + 1] * inv), (long)Math.Floor(_x[3 * i + 2] * inv));
-                key[i] = k;
-                if (!cells.TryGetValue(k, out var list)) cells[k] = list = new List<int>();
-                list.Add(i);
+                key[i] = Pack((long)Math.Floor(_x[3 * i] * inv), (long)Math.Floor(_x[3 * i + 1] * inv), (long)Math.Floor(_x[3 * i + 2] * inv));
+                idx[i] = i;
+            }
+
+            var sorted = _poolSorted.Length >= n ? _poolSorted : (_poolSorted = new long[Math.Max(n, 2 * _poolSorted.Length)]);
+            Array.Copy(key, sorted, n);
+            Array.Sort(sorted, idx, 0, n);
+            int First(long k)
+            {
+                int lo = 0, hi = n;
+                while (lo < hi)
+                {
+                    int mid = (lo + hi) >> 1;
+                    if (sorted[mid] < k) lo = mid + 1;
+                    else hi = mid;
+                }
+
+                return lo;
             }
 
             for (int i = 0; i < n; i++)
             {
-                var c = key[i];
+                long cx = (long)Math.Floor(_x[3 * i] * inv), cy = (long)Math.Floor(_x[3 * i + 1] * inv), cz = (long)Math.Floor(_x[3 * i + 2] * inv);
                 for (long dx = -1; dx <= 1; dx++)
                 for (long dy = -1; dy <= 1; dy++)
                 for (long dz = -1; dz <= 1; dz++)
                 {
-                    if (!cells.TryGetValue((c.X + dx, c.Y + dy, c.Z + dz), out var list)) continue;
-                    foreach (int j in list)
+                    long k = Pack(cx + dx, cy + dy, cz + dz);
+                    for (int s = First(k); s < n && sorted[s] == k; s++)
                     {
+                        int j = idx[s];
                         if (j <= i) continue;
                         double ex = _x[3 * j] - _x[3 * i], ey = _x[3 * j + 1] - _x[3 * i + 1], ez = _x[3 * j + 2] - _x[3 * i + 2];
                         if (ex * ex + ey * ey + ez * ez > reach2) continue;
@@ -324,7 +359,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
             }
 
-            var size = new int[n];
+            var size = _poolSize;
+            Array.Clear(size, 0, n);
             for (int i = 0; i < n; i++) size[Root(i)]++;
             int largest = 0;
             for (int i = 0; i < n; i++) largest = Math.Max(largest, size[i]);
@@ -332,6 +368,11 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int i = 0; i < n; i++) pool[i] = size[Root(i)] >= least;
             return pool;
         }
+
+        private bool[] _pool = Array.Empty<bool>();
+        private int _poolBuilt = -1, _poolCount = -1;
+        private int[] _poolParent = Array.Empty<int>(), _poolSize = Array.Empty<int>(), _poolIdx = Array.Empty<int>();
+        private long[] _poolKey = Array.Empty<long>(), _poolSorted = Array.Empty<long>();
 
         /// <summary>
         /// All positions as x, y, z floats (for drawing and recording), each particle at its lasting number: two snapshots
@@ -370,10 +411,13 @@ namespace RobotTwin.CoreSim.Mechanics
         /// [shared] The area the liquid covers seen from above (m²): the spacing-wide columns that hold a particle. A glass's
         /// mouth, a puddle's top, two puddles together; a drop thrown out adds its own column, not its height.
         /// </summary>
+        private readonly HashSet<long> _columns = new HashSet<long>();
+
         public double FootprintArea()
         {
             if (Count == 0) return 0;
-            var columns = new HashSet<long>();
+            var columns = _columns;   // [per-takim] kept from the last time
+            columns.Clear();
             double inv = 1 / Spacing;
             for (int i = 0; i < Count; i++)
             {
@@ -769,7 +813,9 @@ namespace RobotTwin.CoreSim.Mechanics
             double pad = _h + 0.02;
             lo -= new Vec3(pad, pad, pad);
             hi += new Vec3(pad, pad, pad);
-            var before = new List<SceneBody>(_near);
+            var before = _nearBefore;   // [per-takim] kept from step to step
+            before.Clear();
+            before.AddRange(_near);
             _near.Clear();
             foreach (var b in scene.Bodies)
             {
@@ -1077,6 +1123,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </remarks>
         public void Settle(PhysicsScene scene, double maxTime = 0.4)
         {
+            _poolBuilt = -1;   // [per-takim] they move: the pools are found again
             if (Count == 0) return;
             // At the step it will run with: the resting state of a 0.1 ms liquid is not that of a 1 ms one. [perf] A finer
             // step first comes to rest at 1 ms (a tenth of the substeps), then settles at its own until it rests there too
@@ -1470,10 +1517,23 @@ namespace RobotTwin.CoreSim.Mechanics
             _wet.Clear();
             if (_near.Count == 0) return;
             int nb = _near.Count;
-            var force = new Vec3[nb];
-            var moment = new Vec3[nb];
-            var touched = new bool[nb];
-            var wet = new int[nb];
+            if (_pushForce.Length < nb)
+            {
+                _pushForce = new Vec3[nb];
+                _pushMoment = new Vec3[nb];
+                _pushTouched = new bool[nb];
+                _pushWet = new int[nb];
+            }
+
+            // [per-takim] kept from step to step, cleared for the bodies near now
+            var force = _pushForce;
+            var moment = _pushMoment;
+            var touched = _pushTouched;
+            var wet = _pushWet;
+            Array.Clear(force, 0, nb);
+            Array.Clear(moment, 0, nb);
+            Array.Clear(touched, 0, nb);
+            Array.Clear(wet, 0, nb);
             double scale = Mass / (h * stepDt);
             _pressSubsteps++;
             for (int i = 0; i < Count; i++)
@@ -1654,13 +1714,23 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         internal static long CellKey(long x, long y, long z) => ((x & 0x1FFFFF) << 42) | ((y & 0x1FFFFF) << 21) | (z & 0x1FFFFF);
 
-        /// <summary>Puts particles that are close in space close in memory (every 16 substeps), for the caches.</summary>
+        /// <summary>
+        /// Puts particles that are close in space close in memory (every 16 substeps), for the caches. [per-takim] Into spare
+        /// arrays kept from the last time and swapped in: it made new ones each time (15 MB of garbage a simulated second in
+        /// a glass of water).
+        /// </summary>
         private void Reorder(PhysicsScene scene)
         {
             int n = Count;
             if (n < 2) return;
-            var key = new long[n];
-            var idx = new int[n];
+            if (_reorderKey.Length < n)
+            {
+                _reorderKey = new long[_x.Length / 3];
+                _reorderIdx = new int[_x.Length / 3];
+            }
+
+            var key = _reorderKey;
+            var idx = _reorderIdx;
             double inv = 1 / _h;
             for (int i = 0; i < n; i++)
             {
@@ -1669,10 +1739,13 @@ namespace RobotTwin.CoreSim.Mechanics
                 idx[i] = i;
             }
 
-            Array.Sort(key, idx);
-            var x = new double[_x.Length];
-            var v = new double[_v.Length];
-            var ids = new int[_id.Length];
+            Array.Sort(key, idx, 0, n);
+            if (_spareX.Length != _x.Length) _spareX = new double[_x.Length];
+            if (_spareV.Length != _v.Length) _spareV = new double[_v.Length];
+            if (_spareId.Length != _id.Length) _spareId = new int[_id.Length];
+            var x = _spareX;
+            var v = _spareV;
+            var ids = _spareId;
             for (int a = 0; a < n; a++)
             {
                 int i = idx[a];
@@ -1684,10 +1757,15 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
             }
 
-            _x = x;
-            _v = v;
-            _id = ids;
+            (_spareX, _x) = (_x, x);
+            (_spareV, _v) = (_v, v);
+            (_spareId, _id) = (_id, ids);
         }
+
+        private long[] _reorderKey = Array.Empty<long>();
+        private int[] _reorderIdx = Array.Empty<int>();
+        private double[] _spareX = Array.Empty<double>(), _spareV = Array.Empty<double>();
+        private int[] _spareId = Array.Empty<int>();
 
         // ------------------------------------------------------------------ viscosity, surface tension
 
