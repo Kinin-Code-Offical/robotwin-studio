@@ -211,6 +211,10 @@ namespace RobotWin.Studio
             };
             W.DocumentChanged += (_, _) => UpdateStats();
             W.WorldChanged += (_, _) => UpdateStats();
+            _model.Editor.Changed += change =>
+            {
+                if ((change & Modeling.ModelChange.Geometry) != 0 || change == Modeling.ModelChange.All) UpdateStats();   // [parca-sekme] the part's count follows it
+            };
             UpdateTitle();
             UpdateStats();
             UpdateSimDot();
@@ -458,6 +462,14 @@ namespace RobotWin.Studio
             if (world != null)
             {
                 StatsText.Text = $"{world.Objects.Count} nesne · {world.Cables.Count} kablo · {world.Joints.Count} bağlantı";
+                return;
+            }
+
+            if (doc.Kind == DocumentKind.Part || _current == "model")
+            {
+                // [parca-sekme] the part's own count (it showed the circuit's parts and wires behind it)
+                int bodies = _model.Editor.Doc.Objects.Count(o => o.ParentId == null);
+                StatsText.Text = bodies == 1 ? Lang.T("1 gövde") : Lang.T($"{bodies} gövde");
                 return;
             }
 
