@@ -39,7 +39,7 @@ namespace RobotWin.Studio.Pages
             Palette.Children.Clear();
             Palette.ContextMenu = null;   // [hierarchy] the scene tab sets its own
             SearchRow.Visibility = TabParts.IsChecked == true || TabScene.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;   // [tree-search] the scene tab searches too
-            string hint = TabScene.IsChecked == true ? "Sahnede ara (t: etiket, l: katman)" : "Parça ara (servo, motor, pil, sensör…)";
+            string hint = TabScene.IsChecked == true ? "Sahnede ara" : "Parça ara";
             SearchBox.Tag = Shell.Lang.T(hint);
             // [ui-review] the hint fits the box; what a search reads is in the tooltip
             SearchBox.ToolTip = Shell.Lang.T(TabScene.IsChecked == true ? "Ada ya da türe göre arar; t: ile etikete, l: ile katmana göre süzer (t:robot, l:engeller)" : "Parçanın adına, numarasına ve açıklamasına göre arar");

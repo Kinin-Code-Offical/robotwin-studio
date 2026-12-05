@@ -159,7 +159,7 @@ namespace RobotTwin.CoreSim.Design
                 new ParameterDefinition("vacuum", "Vakum seviyesi", "65", "kPa"),
                 new ParameterDefinition("cups", "Vantuz sayısı", "1", "", new[] { "1", "2", "4" }),
                 new ParameterDefinition("generator", "Vakum üreteci", VacuumPump, "", new[] { VacuumPump, VacuumEjector }),
-                new ParameterDefinition("air", "Hava kaynağı (ejektör: kompresör adı)", ""),
+                new ParameterDefinition("air", "Hava kaynağı", ""),
                 new ParameterDefinition("ejector_flow", "Ejektörün hava tüketimi (6 bar)", "40", "NL/dk"),
                 new ParameterDefinition("ejector_vacuum", "Ejektörün en yüksek vakumu", "85", "kPa"));
             Preset(lib, "vacuum-cup-50-ejector", "Vakum Vantuz · Ø50 mm, ejektörlü", VacuumId, "Basınçlı havayla venturi vakum, 85 kPa'ya kadar", "generator=" + VacuumEjector);
@@ -182,7 +182,7 @@ namespace RobotTwin.CoreSim.Design
                 // [d9-11] an opening in both side guides (a reject gate): where along the belt from its middle (+ toward the end
                 // stop) and how wide; a pusher beside it puts a part off the belt through it
                 new ParameterDefinition("opening", "Kılavuzdaki açıklık (ortadan, sona doğru +)", "0", "m"),
-                new ParameterDefinition("opening_w", "Açıklığın genişliği (0 = yok)", "0", "m"),
+                new ParameterDefinition("opening_w", "Açıklığın genişliği", "0", "m"),
                 new ParameterDefinition("io_v", "G/Ç gerilimi", "5", "V", new[] { "5", "24" }));
             conveyor.Build = c => BuildIo(c, new[] { "RUN" }, new[] { "SENSOR" });
             AddPins(conveyor, new[] { "RUN" }, new[] { "SENSOR" });
@@ -350,13 +350,13 @@ namespace RobotTwin.CoreSim.Design
                 new ParameterDefinition("coil_v", "Bobin gerilimi", "24", "V", new[] { "12", "24" }),
                 new ParameterDefinition("coil_w", "Bobin gücü", "1", "W"),
                 // [d9-11] a push plate on the rod's end (width × height, 10 mm steel): a part is pushed squarely, not spun on a corner
-                new ParameterDefinition("plate", "İtme plakası (genişlik × yükseklik, 0 = yok)", "0", "mm"),
+                new ParameterDefinition("plate", "İtme plakası (genişlik × yükseklik)", "0", "mm"),
                 new ParameterDefinition("action", "Etki", ActionDouble, "", new[] { ActionDouble, ActionSingle }),
                 new ParameterDefinition("valve", "Valf", ValveSingle, "", new[] { ValveSingle, ValveDouble }) { ShownWhen = ("action", ActionDouble) },
                 // [d9-8] a single-acting cylinder's return spring: its force retracted and at full stroke (0 = the catalogue's, 6 % and 12 % of the full force)
                 new ParameterDefinition("spring0", "Yay kuvveti (geride)", "0", "N") { ShownWhen = ("action", ActionSingle) },
                 new ParameterDefinition("spring1", "Yay kuvveti (ileride)", "0", "N") { ShownWhen = ("action", ActionSingle) },
-                new ParameterDefinition("air", "Hava kaynağı (kompresör adı; boş = sabit besleme)", ""),
+                new ParameterDefinition("air", "Hava kaynağı", ""),
                 new ParameterDefinition("io_v", "Sensör gerilimi", "24", "V", new[] { "5", "24" }));
             Action<PartBuildContext> cylinderBuild = c =>
             {
@@ -384,7 +384,7 @@ namespace RobotTwin.CoreSim.Design
                 new ParameterDefinition("coil_v", "Bobin gerilimi", "24", "V", new[] { "12", "24" }),
                 new ParameterDefinition("coil_w", "Bobin gücü", "1", "W"),
                 new ParameterDefinition("valve", "Valf", ValveSingle, "", new[] { ValveSingle, ValveDouble }),
-                new ParameterDefinition("air", "Hava kaynağı (kompresör adı; boş = sabit besleme)", ""),
+                new ParameterDefinition("air", "Hava kaynağı", ""),
                 new ParameterDefinition("io_v", "Sensör gerilimi", "24", "V", new[] { "5", "24" }));
             rotary.Build = cylinderBuild;
             AddPins(rotary, new[] { "SOL", "SOL2" }, new[] { "EXT", "RET" });
@@ -451,7 +451,7 @@ namespace RobotTwin.CoreSim.Design
                 new ParameterDefinition("rod", "Mil çapı", "22", "mm"),
                 new ParameterDefinition("stroke", "Strok", "200", "mm"),
                 new ParameterDefinition("flow", "Valf anma debisi (kenar başına 10 bar düşümde)", "20", "L/dk"),
-                new ParameterDefinition("unit", "Hidrolik ünite (adı; boş = sabit besleme)", ""),
+                new ParameterDefinition("unit", "Hidrolik ünite", ""),
                 new ParameterDefinition("supply", "Sabit besleme basıncı (ünite yokken)", "100", "bar"),
                 new ParameterDefinition("coil_v", "Bobin gerilimi", "24", "V", new[] { "12", "24" }),
                 new ParameterDefinition("coil_w", "Bobin gücü", "10", "W"),

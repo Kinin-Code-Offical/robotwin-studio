@@ -78,7 +78,6 @@ namespace RobotWin.Studio.Theme
         /// </summary>
         public static Action Attach(Slider slider, TextBox box, Func<double, string> show, Func<string, NumberRead> read, Action? committed = null, string unit = "")
         {
-            if (box.ToolTip == null) box.ToolTip = RobotWin.Studio.Shell.Lang.T("Değeri yazıp Enter'a basın · ↑/↓ adım (Shift: büyük adım)");
             var check = NumberCheck.Attach(box, unit, read);
             void Show() => check.SetQuietly(show(slider.Value));
             Show();

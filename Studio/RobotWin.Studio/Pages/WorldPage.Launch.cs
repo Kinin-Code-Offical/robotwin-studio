@@ -88,8 +88,8 @@ namespace RobotWin.Studio.Pages
             Inspector.Children.Add(Field(o, "parachute", "Kanopi çapı (m)", ""));
             if (o.Parameters.ContainsKey("parachute"))
             {
-                Inspector.Children.Add(Field(o, "parachute.deploy", "Açılma zamanı (s, boş = tepe noktasında)", ""));
-                Inspector.Children.Add(Field(o, "parachute.cd", "Sürükleme katsayısı (boş = 0.75, düz dairesel)", ""));
+                Inspector.Children.Add(Field(o, "parachute.deploy", "Açılma zamanı (s)", ""));
+                Inspector.Children.Add(Field(o, "parachute.cd", "Sürükleme katsayısı", ""));
             }
         }
     }

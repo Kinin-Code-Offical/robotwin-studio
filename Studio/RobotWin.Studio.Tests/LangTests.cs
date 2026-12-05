@@ -218,7 +218,7 @@ public class LangTests
     [InlineData("DRC kuralı 'Kısa devre': Uyarı", "DRC rule 'Short circuit': Warning")]
     [InlineData("2 hata, 1 uyarı, 1 istisna", "2 errors, 1 warnings, 1 exclusions")]
     [InlineData("0 hata · 2 uyarı · 0 bilgi · t = 0 s", "0 errors · 2 warnings · 0 info · t = 0 s")]
-    [InlineData("İç direnç (0 = varsayılan) (Ω)", "Internal resistance (0 = default) (Ω)")]
+    [InlineData("İç direnç (Ω)", "Internal resistance (Ω)")]
     [InlineData("Duvar 2", "Wall 2")]
     [InlineData("İtki    : 0.2 N · 8.4 g/s · çıkış 21 m/s", "Thrust  : 0.2 N · 8.4 g/s · exit 21 m/s")]
     [InlineData("12k nokta", "12k points")]
@@ -333,6 +333,34 @@ public class LangTests
     /// Every Turkish label written in the Studio's XAML has its English in the built-in pack, so a label added
     /// without one fails here instead of showing Turkish in the English interface.
     /// </summary>
+    /// <summary>
+    /// [ui-etiket] A field's label is its name and unit: what an empty or zero value does ("Kütle (g, 0 = otomatik)",
+    /// "Patlama basıncı (bar, boş = malzemeden)") is the guide's, not the panel's. New fields kept bringing them back.
+    /// </summary>
+    [Fact]
+    public void NoLabelExplainsItsEmptyOrZeroValue()
+    {
+        string? dir = System.AppContext.BaseDirectory;
+        while (dir != null && !System.IO.Directory.Exists(System.IO.Path.Combine(dir, "Studio", "RobotWin.Studio"))) dir = System.IO.Path.GetDirectoryName(dir);
+        Assert.NotNull(dir);
+        // a quoted text with a parenthesis that says what empty or 0 means
+        var explained = new Regex("\"[^\"\\n]*\\([^\")\\n]*(?:\\bboş\\s*[=:]|\\bboşsa\\b|\\b0\\s*[=:]\\s*[^\\d\\s,.)]|\\b360\\s*=|\\b1\\s*=\\s*kırılma)[^\")\\n]*\\)[^\"\\n]*\"");
+        var found = new System.Collections.Generic.List<string>();
+        foreach (var root in new[] { System.IO.Path.Combine(dir!, "Studio", "RobotWin.Studio"), System.IO.Path.Combine(dir!, "CoreSim", "src", "RobotTwin.CoreSim", "Design"), System.IO.Path.Combine(dir!, "CoreSim", "src", "RobotTwin.CoreSim", "Sdk") })
+            foreach (var f in System.IO.Directory.GetFiles(root, "*.cs", System.IO.SearchOption.AllDirectories))
+            {
+                if (f.Contains("\\obj\\") || f.Contains("\\bin\\") || f.Contains("/obj/") || f.Contains("/bin/")) continue;
+                foreach (var line in System.IO.File.ReadLines(f))
+                {
+                    string code = line.TrimStart();
+                    if (code.StartsWith("//") || code.StartsWith("///")) continue;
+                    foreach (Match m in explained.Matches(line)) found.Add(System.IO.Path.GetFileName(f) + ": " + m.Value);
+                }
+            }
+
+        Assert.True(found.Count == 0, "Labels that explain an empty or zero value:\n" + string.Join("\n", found.Take(40)));
+    }
+
     [Fact]
     public void EveryXamlLabelHasItsEnglish()
     {

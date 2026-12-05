@@ -250,14 +250,14 @@ namespace RobotWin.Studio.Pcb
             panel.Children.Add(Row("Ad", Text(z.Name, v => z.Name = v.Trim()), 170));
             panel.Children.Add(Row("Öncelik", Number(z.Priority, v => z.Priority = (int)Math.Round(v), 0, 100, true), 170, "Yüksek öncelikli dolgu çakışan alanda bakırını korur"));
             panel.Children.Add(Overline("Bakır"));
-            panel.Children.Add(Row("Boşluk (mm, 0 = sınıf)", Number(z.Clearance, v => z.Clearance = v, 0, 10, true), 170));
+            panel.Children.Add(Row("Boşluk (mm)", Number(z.Clearance, v => z.Clearance = v, 0, 10, true), 170));
             panel.Children.Add(Row("En küçük genişlik (mm)", Number(z.MinWidth, v => z.MinWidth = v, 0.05, 5), 170));
             panel.Children.Add(Row("Ped bağlantısı", Combo(new[] { ZonePadConnection.Thermal, ZonePadConnection.Solid, ZonePadConnection.None }, z.PadConnection, v => z.PadConnection = v, PadConnectionName), 170));
             panel.Children.Add(Row("Termal boşluk (mm)", Number(z.ThermalGap, v => z.ThermalGap = v, 0.05, 5), 170));
             panel.Children.Add(Row("Termal kol genişliği (mm)", Number(z.ThermalSpokeWidth, v => z.ThermalSpokeWidth = v, 0.05, 5), 170));
             panel.Children.Add(Row("Adalar", Combo(new[] { IslandRemoval.Always, IslandRemoval.Never, IslandRemoval.BelowArea }, z.IslandRemoval, v => z.IslandRemoval = v, IslandName), 170));
             panel.Children.Add(Row("Ada alan sınırı (mm²)", Number(z.MinIslandArea, v => z.MinIslandArea = v, 0, 1e6, true), 170));
-            panel.Children.Add(Caption(z.IsWholeBoard ? "Sınır: kartın tamamı (kenar boşluğu kadar içeride)." : $"Sınır: {z.Outline.Count} köşeli çokgen (seçiliyken köşeleri sürükleyebilirsiniz).", 8));
+            panel.Children.Add(Caption(z.IsWholeBoard ? "Sınır: kartın tamamı" : $"Sınır: {z.Outline.Count} köşeli çokgen (seçiliyken köşeleri sürükleyebilirsiniz).", 8));
 
             Window? dlg = null;
             dlg = MakeDialog(owner, "Dolgu alanı", 420, panel, out var ok, isNew ? "Ekle ve doldur" : "Uygula", isNew ? null : "Sil", () =>
@@ -314,7 +314,7 @@ namespace RobotWin.Studio.Pcb
             panel.Children.Add(Row("Metin", box, 200));
             var border = new CheckBox { Content = "Çerçeve (yazı kutusu)", IsChecked = text.Border, Margin = new Thickness(0, 4, 0, 4) };
             panel.Children.Add(border);
-            panel.Children.Add(Row("Kutu genişliği (mm, 0: sığdır)", Number(boxWidth, v => boxWidth = v, 0, 500)));
+            panel.Children.Add(Row("Kutu genişliği (mm)", Number(boxWidth, v => boxWidth = v, 0, 500)));
             panel.Children.Add(Row("Katman", Combo(new[] { GraphicLayer.SilkTop, GraphicLayer.SilkBottom, GraphicLayer.FabTop, GraphicLayer.FabBottom, GraphicLayer.Drawings }, layer, v => layer = v, GraphicLayerName), 200));
             panel.Children.Add(Row("Yükseklik (mm)", Number(size, v => size = v, 0.3, 50)));
             panel.Children.Add(Row("Çizgi kalınlığı (mm)", Number(thickness, v => thickness = v, 0.05, 5)));

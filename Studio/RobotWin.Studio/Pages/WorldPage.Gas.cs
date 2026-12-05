@@ -84,11 +84,11 @@ namespace RobotWin.Studio.Pages
 
             Inspector.Children.Add(Choice(o, "gas", "Gaz", new[] { ("hava", "Hava"), ("co2", "CO₂"), ("azot", "Azot"), ("helyum", "Helyum") }, "hava"));
             Inspector.Children.Add(Field(o, "pressure", "Basınç (bar, gösterge)", "0"));
-            Inspector.Children.Add(Field(o, "volume", "İç hacim (L, boş = şekilden)", ""));
+            Inspector.Children.Add(Field(o, "volume", "İç hacim (L)", ""));
             Inspector.Children.Add(Field(o, "wall", "Duvar (mm)", "2"));
             Inspector.Children.Add(Field(o, "water", "Su (L)", "0"));
             Inspector.Children.Add(Caption("Lüle ve vana", 8));
-            Inspector.Children.Add(Field(o, "nozzle", "Boğaz çapı (mm, 0 = kapalı)", "0"));
+            Inspector.Children.Add(Field(o, "nozzle", "Boğaz çapı (mm)", "0"));
             Inspector.Children.Add(Field(o, "nozzle.exit", "Çıkış çapı (mm, genişleyen lüle)", ""));
             Inspector.Children.Add(Choice(o, "nozzle.axis", "Jetin çıktığı yüz", new[] { ("-z", "alt (−z)"), ("+z", "üst (+z)"), ("+x", "ön (+x)"), ("-x", "arka (−x)"), ("+y", "sol (+y)"), ("-y", "sağ (−y)") }, "-z"));
             Inspector.Children.Add(Field(o, "valve.at", "Vana açılır (s, rampa bırakır)", "0"));
@@ -100,7 +100,7 @@ namespace RobotWin.Studio.Pages
                 Inspector.Children.Add(Field(o, "grain.core", "Kor (delik) çapı (mm)", ""));
                 Inspector.Children.Add(Field(o, "grain.length", "Tane boyu (mm)", ""));
                 Inspector.Children.Add(Field(o, "grain.segments", "Tane sayısı (BATES)", "1"));
-                Inspector.Children.Add(Field(o, "ignite.at", "Ateşleme zamanı (s, boş = e-match)", ""));
+                Inspector.Children.Add(Field(o, "ignite.at", "Ateşleme zamanı (s)", ""));
                 var matches = world.Objects.Where(x => string.Equals(x.PartId, RobotTwin.CoreSim.Design.AvionicsParts.EMatchId, StringComparison.OrdinalIgnoreCase))
                     .Select(x => (x.Id, x.Name)).Prepend((string.Empty, "motora bağlı olan")).ToArray();
                 Inspector.Children.Add(Choice(o, "igniter", "Ateşleme (e-kibrit)", matches, string.Empty));
@@ -113,7 +113,7 @@ namespace RobotWin.Studio.Pages
             double wall = (double.TryParse(o.Parameters.TryGetValue("wall", out var ws) ? ws : "2", NumberStyles.Float, CultureInfo.InvariantCulture, out var wv) ? wv : 2) / 1000;
             double r = (o.Shape == "box" ? Math.Min(o.SizeX, o.SizeY) : o.SizeX) / 2 - wall;
             double burst = r > 0 ? mat.Yield * wall / r * (o.Shape == "sphere" ? 2 : 1) / 1e5 : 0;
-            Inspector.Children.Add(Field(o, "burst", "Patlama basıncı (bar, boş = malzemeden)", ""));
+            Inspector.Children.Add(Field(o, "burst", "Patlama basıncı (bar)", ""));
             Inspector.Children.Add(Note($"{mat.Name}, {wall * 1000:0.0#} mm duvar: çeper gerilmesi σ = p·r/t malzemenin dayanımına ({mat.Yield / 1e6:0} MPa) ≈ {burst:0.0} bar'da ulaşır."));
         }
 

@@ -106,7 +106,7 @@ namespace RobotTwin.CoreSim.Sdk.Builtins
         [Parameter("Rotor çapı", Unit = "m", Min = 0.01)] public double Diameter { get; set; } = 0.3;
         [Parameter("En büyük güç katsayısı C_Pmax", Min = 0, Max = 0.593)] public double CpMax { get; set; } = 0.4;
         [Parameter("En iyi uç hız oranı λ*", Min = 0.5)] public double OptimalTipSpeedRatio { get; set; } = 6;
-        [Parameter("Mafsal (boşsa nesneye bağlı ilk menteşe)")] public string Joint { get; set; } = string.Empty;
+        [Parameter("Mafsal")] public string Joint { get; set; } = string.Empty;
         [Parameter("Dönüş yönü (+1 / −1)")] public double Direction { get; set; } = 1;
 
         private ISimJoint? _joint;

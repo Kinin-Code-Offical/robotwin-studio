@@ -97,7 +97,7 @@ namespace RobotWin.Studio.Pages
             slider.Click += (_, _) => MakeJoint(source, targetId, WorldJointKind.Slider, string.Empty);
             menu.Items.Add(slider);
             // [d6] Unity's character and configurable joints
-            var character = new MenuItem { Header = "Karakter eklemiyle bağla (omuz / kalça: sınırlı burulur ve salınır)" };
+            var character = new MenuItem { Header = "Karakter eklemiyle bağla" };
             character.Click += (_, _) => MakeJoint(source, targetId, WorldJointKind.Character, string.Empty);
             menu.Items.Add(character);
             var configurable = new MenuItem { Header = "Yapılandırılabilir eklemle bağla (her eksen kilitli / sınırlı / serbest)" };

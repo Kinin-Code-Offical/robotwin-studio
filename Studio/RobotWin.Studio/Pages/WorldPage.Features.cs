@@ -123,7 +123,7 @@ namespace RobotWin.Studio.Pages
 
             bool body = o.Kind == WorldObjectKind.Body;
             if (body && o.Shape == "box" && !WorldComponents.Has(o, "shell") && WorldPhysics.LidOf(o) == null && !WorldComponents.Has(o, "vessel"))
-                Item("Kabuk (içi boş gövde)", "Kutu 2 mm duvarlı, üstü açık bir kabuğa döner: içine kart, pil ve servo konur, duvarlar onlarla çarpışır, kablolar deliklerden geçer.", () =>
+                Item("Kabuk", "Kutu 2 mm duvarlı, üstü açık bir kabuğa döner: içine kart, pil ve servo konur, duvarlar onlarla çarpışır, kablolar deliklerden geçer.", () =>
                 {
                     o.Parameters["shell"] = "true";
                     o.Parameters["wall"] = "0.002";

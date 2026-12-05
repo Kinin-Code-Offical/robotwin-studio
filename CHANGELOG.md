@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Field labels are a name and a unit:** about seventy labels said what an empty or zero value does ("Mass (g, 0 = automatic)", "Burst pressure (bar, empty = from the material)"), and the PID tuner's rows and the number boxes carried how-to tooltips; they are gone, and a test keeps new ones out.
 - **The performance check measures each template in a process of its own (e-sira-etkisi):** a light world measured after a heavy one no longer comes out slower; each is warmed up for at least 1.5 s and timed as the best of three.
 - **An experiment's runs go side by side on the cores by default (per-deney):** eight runs of the servo arm with its board's code took 12.0 s one after the other and 1.8 s side by side, every number the same to the bit and in the same order; `"parallel": false` (or the box unticked) runs them one after the other.
 

@@ -231,8 +231,7 @@ namespace RobotWin.Studio.Pages
                                 i + 1, ch.Reflectance, ch.Signal, ch.Diffuse, ch.Specular, ch.Ambient, ch.Voltage, ch.DigitalLow == null ? string.Empty : ch.DigitalLow == true ? Shell.Lang.T(" BEYAZ") : Shell.Lang.T(" SİYAH")));
                         }
 
-                        sb.Append(Shell.Lang.T("\n(sinyal = yayınık + parlama + ortam IR)"));
-                        _text.Text = sb.ToString();
+                                                _text.Text = sb.ToString();
                         break;
                     case ImuReading imu:
                         _text.Text = string.Format(c, Shell.Lang.T("ivme  {0,7:0.00} {1,7:0.00} {2,7:0.00} m/s²\njiro  {3,7:0.000} {4,7:0.000} {5,7:0.000} rad/s\ngerçek ivme z {6:0.00} · jiro z {7:0.000}"),
@@ -625,7 +624,7 @@ namespace RobotWin.Studio.Pages
                 if (ir.SelectedItem is ComboBoxItem it && Math.Abs((double)it.Tag - view.AmbientIr) > 1e-4) Edit("Ortam IR ışığı değişti", () => Se().AmbientIr = (double)it.Tag);
             };
             Palette.Children.Add(Labeled("IR kaynağı", ir));
-            Palette.Children.Add(NumberField("Ortam IR (güneş = 1)", view.AmbientIr, v => Edit("Ortam IR ışığı değişti", () => Se().AmbientIr = v), 0, 2));
+            Palette.Children.Add(NumberField("Ortam IR", view.AmbientIr, v => Edit("Ortam IR ışığı değişti", () => Se().AmbientIr = v), 0, 2));
             Palette.Children.Add(NumberField("Işık yüksekliği (°)", view.LightElevationDeg, v => Edit("Işık yönü değişti", () => Se().LightElevationDeg = v), 0, 90, "0"));
             Palette.Children.Add(NumberField("Işık yönü (° +X'ten)", view.LightAzimuthDeg, v => Edit("Işık yönü değişti", () => Se().LightAzimuthDeg = v), -360, 360, "0"));
             Palette.Children.Add(Tip("Parlak bant ve parlak zemin, ışık kaynağını tam yansıtma açısında sensöre aynalar: o noktalarda siyah bant beyaz okunur. TCRT5000'in gün ışığı filtresi güneşi tam kesmez."));

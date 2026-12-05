@@ -76,7 +76,7 @@ namespace RobotWin.Studio.Pages
                 bool hingeB = b.Kind == WorldJointKind.Hinge;
                 Inspector.Children.Add(NumberField(hingeB ? "Boşluk (°)" : "Boşluk (mm)", c.Backlash, v => Edit("Dişli boşluğu değişti", () => coupling.Backlash = v), 0, hingeB ? 30 : 10, "0.###"));
                 if (c.Kind == WorldCoupling.Belt)
-                    Inspector.Children.Add(NumberField("Kayış rijitliği (N/mm, 0 = rijit)", c.BeltStiffness, v => Edit("Kayış rijitliği değişti", () => coupling.BeltStiffness = v), 0, 1e6, "0.#"));
+                    Inspector.Children.Add(NumberField("Kayış rijitliği (N/mm)", c.BeltStiffness, v => Edit("Kayış rijitliği değişti", () => coupling.BeltStiffness = v), 0, 1e6, "0.#"));
                 var reverse = new CheckBox
                 {
                     Content = "Ters yön",

@@ -230,7 +230,7 @@ namespace RobotWin.Studio.Pages
             // the box says only that there is none (its 260 px cut the long line short in English); the page's empty state and
             // the tip say what to add
             TargetBox.ItemsSource = _targets.Count > 0 ? _targets : (System.Collections.IEnumerable)new[] { "(programlanabilir kart yok)" };
-            TargetBox.ToolTip = _targets.Count > 0 ? null : Lang.T("(programlanabilir kart yok: devreye ya da dünyaya Uno, Nano, ESP32 ekleyin)");
+            TargetBox.ToolTip = _targets.Count > 0 ? null : Lang.T("(programlanabilir kart yok)");
             _target = _targets.FirstOrDefault(t => t.Key == keepTarget) ?? _targets.FirstOrDefault();
             TargetBox.SelectedItem = (object?)_target ?? TargetBox.Items[0];
             _loading = false;

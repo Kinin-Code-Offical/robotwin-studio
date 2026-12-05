@@ -377,7 +377,7 @@ namespace RobotWin.Studio.Analysis
             stress.Children.Add(_parts);
             var tunnel = new StackPanel { Margin = new Thickness(18, 2, 0, 0), Visibility = Visibility.Collapsed };
             tunnel.Children.Add(Row("Hava hızı (m/s)", _aeroSpeed));
-            tunnel.Children.Add(Row("Estiği yön (°, 0 = +X, 90 = +Y)", _aeroDir));
+            tunnel.Children.Add(Row("Estiği yön (°)", _aeroDir));
             tunnel.Children.Add(Row("Eğim (°, + yukarı)", _aeroElev));
             _tunnel.Checked += (_, _) => tunnel.Visibility = Visibility.Visible;
             _tunnel.Unchecked += (_, _) => tunnel.Visibility = Visibility.Collapsed;
@@ -611,7 +611,7 @@ namespace RobotWin.Studio.Analysis
             _speed.SelectedIndex = 3;
             _speed.Width = 64;
             _speed.Margin = new Thickness(8, 0, 0, 0);
-            _speed.ToolTip = "Oynatma hızı (×0.1 = 10 kat ağır çekim)";
+            _speed.ToolTip = "Oynatma hızı";
             leftSide.Children.Add(_speed);
             DockPanel.SetDock(leftSide, Dock.Left);
             bar.Children.Add(leftSide);

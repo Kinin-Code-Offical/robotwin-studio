@@ -81,7 +81,7 @@ namespace RobotWin.Studio.Pages
             reset.Click += (_, _) => Edit("Renk: malzeme rengi", () => o.Color = null);
             row.Children.Add(reset);
             Inspector.Children.Add(row);
-            var color = new TextBox { Text = current, Tag = "#RRGGBB (boş = malzeme rengi)" };
+            var color = new TextBox { Text = current, Tag = "#RRGGBB" };
             color.LostFocus += (_, _) =>
             {
                 string c = color.Text.Trim();

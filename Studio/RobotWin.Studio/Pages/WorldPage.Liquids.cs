@@ -96,7 +96,7 @@ namespace RobotWin.Studio.Pages
                     o.MassKg = LiquidKind.Find(o.Parameters["liquid"]).Density * WorldPhysics.LiquidVolume(o);
                 })));
             double spacing = o.Parameters.TryGetValue("liquid.spacing", out var sp) && double.TryParse(sp, NumberStyles.Float, CultureInfo.InvariantCulture, out double sv) ? sv : 0;
-            Inspector.Children.Add(NumberField("Parçacık aralığı (mm, 0 = otomatik)", spacing * 1000, val => Edit("Parçacık aralığı değişti", () =>
+            Inspector.Children.Add(NumberField("Parçacık aralığı (mm)", spacing * 1000, val => Edit("Parçacık aralığı değişti", () =>
             {
                 if (val <= 0) o.Parameters.Remove("liquid.spacing");
                 else o.Parameters["liquid.spacing"] = (val / 1000).ToString(CultureInfo.InvariantCulture);

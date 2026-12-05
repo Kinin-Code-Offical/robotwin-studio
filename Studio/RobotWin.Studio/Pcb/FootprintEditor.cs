@@ -717,7 +717,7 @@ namespace RobotWin.Studio.Pcb
             _props.Children.Add(Row("Aralık / adım (mm)", Number(pitch, v => pitch = v, 0.05, 100)));
             _props.Children.Add(Row("Sıralar arası (mm)", Number(row, v => row = v, 0.05, 200)));
             _props.Children.Add(Row("Ped G × Y (mm)", PairEditor(w, h, v => w = v, v => h = v), 130));
-            _props.Children.Add(Row("Delik (mm, SMD: yok)", Number(drill, v => drill = v, 0.05, 20)));
+            _props.Children.Add(Row("Delik (mm)", Number(drill, v => drill = v, 0.05, 20)));
             _props.Children.Add(Row("Şekil", Combo(new[] { PadShape.Oval, PadShape.Circle, PadShape.Rect, PadShape.RoundRect }, shape, v => shape = v, ShapeName), 130));
             _props.Children.Add(Row("İlk numara", Number(start, v => start = (int)Math.Round(v), 0)));
             _props.Children.Add(Switch("SMD (delik yok)", smd, v => smd = v));
@@ -836,7 +836,7 @@ namespace RobotWin.Studio.Pcb
 
                 case FootprintText t:
                     _selection.Children.Add(Overline("Seçili yazı"));
-                    _selection.Children.Add(Row("Metin (%R = referans)", Text(t.Text, v => { t.Text = v; Edited(); }), 130));
+                    _selection.Children.Add(Row("Metin", Text(t.Text, v => { t.Text = v; Edited(); }), 130));
                     _selection.Children.Add(Row("Yükseklik (mm)", Number(t.Size, v => { t.Size = v; Edited(); }, 0.2, 20)));
                     _selection.Children.Add(Row("Katman", Combo(new[] { GraphicLayer.SilkTop, GraphicLayer.FabTop }, t.Layer, v => { t.Layer = v; Edited(); }, v => v == GraphicLayer.SilkTop ? "Serigrafi" : "Fab"), 130));
                     _selection.Children.Add(Buttons(Button("Sil", (_, _) => _canvas.DeleteSelected())));

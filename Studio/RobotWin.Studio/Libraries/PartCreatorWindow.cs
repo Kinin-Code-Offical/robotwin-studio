@@ -540,7 +540,7 @@ namespace RobotWin.Studio.Libraries
             Radio("Dikdörtgen (bacaklar sol ve sağda, adlarıyla)", UserSymbolStyle.Box);
             Radio("Konnektör şeridi (tek sütun)", UserSymbolStyle.Connector);
             Radio("Yerleşik modelin sembolü", UserSymbolStyle.FromModel);
-            Bound(p, "Gövde yazısı (boşsa parça adı)", _spec.BodyLabel, v => _spec.BodyLabel = v);
+            Bound(p, "Gövde yazısı", _spec.BodyLabel, v => _spec.BodyLabel = v);
             var big = new DefinitionPreview { Height = 320, Margin = new Thickness(0, 14, 0, 0) };
             try
             {
@@ -640,7 +640,7 @@ namespace RobotWin.Studio.Libraries
                         Num(_pkg.Family == PackageFamily.Dip ? "Sıra aralığı (mm)" : _pkg.Family == PackageFamily.Soic ? "Ped merkezleri arası (mm)" : "Gövde (mm)", _pkg.Span, v => _pkg.Span = v);
                     }
 
-                    if (_pkg.Family == PackageFamily.Qfn || _pkg.Family == PackageFamily.Qfp) Num("Isı pedi (mm, 0 = yok)", _pkg.ExposedPad, v => _pkg.ExposedPad = v);
+                    if (_pkg.Family == PackageFamily.Qfn || _pkg.Family == PackageFamily.Qfp) Num("Isı pedi (mm)", _pkg.ExposedPad, v => _pkg.ExposedPad = v);
                     Num("Yükseklik (mm, 3B)", _pkg.Height, v => _pkg.Height = v);
                     box.Children.Add(Row(Btn("Bacak sayısını parçadan al", () =>
                     {

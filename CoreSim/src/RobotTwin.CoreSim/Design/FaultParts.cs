@@ -34,7 +34,7 @@ namespace RobotTwin.CoreSim.Design
             line.Parameters.Add(new ParameterDefinition("rate", "Ortalama sıklık (parazit)", "100", "Hz", null));
             line.Parameters.Add(new ParameterDefinition("width", "Darbe genişliği (parazit)", "2u", "s", null));
             line.Parameters.Add(new ParameterDefinition("start", "Başlangıç", "0", "s", null));
-            line.Parameters.Add(new ParameterDefinition("duration", "Süre (0 = sürekli)", "0", "s", null));
+            line.Parameters.Add(new ParameterDefinition("duration", "Süre", "0", "s", null));
             line.Parameters.Add(new ParameterDefinition("ron", "Kısa devre direnci", "1", "Ω", null));
             line.Parameters.Add(new ParameterDefinition("seed", "Tohum (aynı tohum aynı arızalar)", "1", "", null));
             line.Pins.Add(new PinDefinition("HAT", "1", -4, 0));
@@ -61,7 +61,7 @@ namespace RobotTwin.CoreSim.Design
             loose.Parameters.Add(new ParameterDefinition("rate", "Ortalama sıklık (kesik kesik)", "10", "Hz", null));
             loose.Parameters.Add(new ParameterDefinition("width", "Kopukluk süresi (kesik kesik)", "1m", "s", null));
             loose.Parameters.Add(new ParameterDefinition("start", "Başlangıç", "0", "s", null));
-            loose.Parameters.Add(new ParameterDefinition("duration", "Süre (0 = sürekli)", "0", "s", null));
+            loose.Parameters.Add(new ParameterDefinition("duration", "Süre", "0", "s", null));
             loose.Parameters.Add(new ParameterDefinition("seed", "Tohum (aynı tohum aynı arızalar)", "1", "", null));
             loose.Pins.Add(new PinDefinition("A", "1", -3, 0));
             loose.Pins.Add(new PinDefinition("B", "2", 3, 0));

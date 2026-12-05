@@ -88,8 +88,8 @@ namespace RobotWin.Studio.Pages
 
         private void SwingFields(WorldJoint joint, bool first, bool second)
         {
-            if (first) Inspector.Children.Add(NumberField("Salınım 1 sınırı (°, 0 = kilitli)", joint.SwingLimit1, v => Edit("Eklem sınırı", () => joint.SwingLimit1 = v), 0, 177, "0.#"));
-            if (second) Inspector.Children.Add(NumberField("Salınım 2 sınırı (°, 0 = kilitli)", joint.SwingLimit2, v => Edit("Eklem sınırı", () => joint.SwingLimit2 = v), 0, 177, "0.#"));
+            if (first) Inspector.Children.Add(NumberField("Salınım 1 sınırı (°)", joint.SwingLimit1, v => Edit("Eklem sınırı", () => joint.SwingLimit1 = v), 0, 177, "0.#"));
+            if (second) Inspector.Children.Add(NumberField("Salınım 2 sınırı (°)", joint.SwingLimit2, v => Edit("Eklem sınırı", () => joint.SwingLimit2 = v), 0, 177, "0.#"));
         }
 
         /// <summary>The configurable joint's drives (Unity's X / Y / Z Drive and Slerp Drive), folded until one is set.</summary>

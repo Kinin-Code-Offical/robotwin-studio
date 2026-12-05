@@ -121,12 +121,12 @@ namespace RobotWin.Studio.Pages
             Palette.Children.Add(NumberField("Deniz seviyesi basıncı (hPa)", atm.PressureHPa, v => SdkEdit("Basınç değişti", () => atm.PressureHPa = v), 300, 1100, "0.##"));
             Palette.Children.Add(NumberField("Rakım (m)", atm.AltitudeM, v => SdkEdit("Rakım değişti", () => atm.AltitudeM = v), -400, 11000, "0"));
             Palette.Children.Add(NumberField("Bağıl nem (%)", atm.Humidity * 100, v => SdkEdit("Nem değişti", () => atm.Humidity = v / 100), 0, 100, "0"));
-            Palette.Children.Add(NumberField("Sabit yoğunluk (kg/m³, 0 = hesapla)", atm.DensityOverride ?? 0, v => SdkEdit("Hava yoğunluğu değişti", () => atm.DensityOverride = v <= 0 ? null : v), 0, 2000, "0.####"));
+            Palette.Children.Add(NumberField("Sabit yoğunluk (kg/m³)", atm.DensityOverride ?? 0, v => SdkEdit("Hava yoğunluğu değişti", () => atm.DensityOverride = v <= 0 ? null : v), 0, 2000, "0.####"));
 
             var wind = s.Wind;
             Palette.Children.Add(Caption("Rüzgâr"));
             Palette.Children.Add(NumberField("Ortalama hız (m/s)", wind.Speed, v => SdkEdit("Rüzgâr hızı değişti", () => wind.Speed = v), 0, 100, "0.##"));
-            Palette.Children.Add(NumberField("Estiği yön (°, 0 = +X, 90 = +Y)", wind.DirectionDeg, v => SdkEdit("Rüzgâr yönü değişti", () => wind.DirectionDeg = v), -360, 360, "0.#"));
+            Palette.Children.Add(NumberField("Estiği yön (°)", wind.DirectionDeg, v => SdkEdit("Rüzgâr yönü değişti", () => wind.DirectionDeg = v), -360, 360, "0.#"));
             Palette.Children.Add(NumberField("Dikey bileşen (m/s, + yukarı)", wind.Vertical, v => SdkEdit("Dikey rüzgâr değişti", () => wind.Vertical = v), -50, 50, "0.##"));
             Palette.Children.Add(SdkCombo("Yükseklik profili", new[] { ("Düzgün", "uniform"), ("Üstel yasa", "power"), ("Logaritmik", "log") }, wind.Profile,
                 v => SdkEdit("Rüzgâr profili değişti", () => wind.Profile = v)));
@@ -385,8 +385,8 @@ namespace RobotWin.Studio.Pages
             Inspector.Children.Add(SdkSwitch("Hava sürüklemesi", aero?.Drag ?? true, v => SdkEdit("Sürükleme değişti", () => s.AeroFor(o.Id).Drag = v)));
             if (aero?.Drag ?? true)
             {
-                Inspector.Children.Add(NumberField("Cd (0 = şekilden)", aero?.Cd ?? 0, v => SdkEdit("Cd değişti", () => s.AeroFor(o.Id).Cd = v <= 0 ? null : v), 0, 10, "0.###"));
-                Inspector.Children.Add(NumberField("Referans alan (cm², 0 = izdüşüm)", (aero?.AreaM2 ?? 0) * 1e4, v => SdkEdit("Alan değişti", () => s.AeroFor(o.Id).AreaM2 = v <= 0 ? null : v / 1e4), 0, 1e6, "0.##"));
+                Inspector.Children.Add(NumberField("Cd", aero?.Cd ?? 0, v => SdkEdit("Cd değişti", () => s.AeroFor(o.Id).Cd = v <= 0 ? null : v), 0, 10, "0.###"));
+                Inspector.Children.Add(NumberField("Referans alan (cm²)", (aero?.AreaM2 ?? 0) * 1e4, v => SdkEdit("Alan değişti", () => s.AeroFor(o.Id).AreaM2 = v <= 0 ? null : v / 1e4), 0, 1e6, "0.##"));
             }
 
             Inspector.Children.Add(SdkSwitch("Kaldırma kuvveti (ρ·V·g)", aero?.Buoyancy ?? false, v => SdkEdit("Kaldırma değişti", () => s.AeroFor(o.Id).Buoyancy = v),
@@ -404,7 +404,7 @@ namespace RobotWin.Studio.Pages
                 parent.Items.Add(mi);
             }
 
-            Item(menu, "İfade (F.x = …)", () => SdkEdit("İfade eklendi", () => s.Behaviors.Add(new BehaviorAttachment
+            Item(menu, "İfade", () => SdkEdit("İfade eklendi", () => s.Behaviors.Add(new BehaviorAttachment
             {
                 Id = s.NextId("B"), ObjectId = objectId, Type = BehaviorAttachment.ExpressionType,
                 Expression = "# yay + sönüm: x0 başlangıç konumu\nF.x = -k*(x - x0) - c*vx",

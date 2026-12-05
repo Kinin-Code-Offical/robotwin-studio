@@ -428,7 +428,7 @@ namespace RobotTwin.CoreSim.Design
                 P("rth", "Rth", "200", "K/W"), P("cje", "Cbe", "22p", "F"), P("cjc", "Cbc", "7p", "F"), P("pinout", "Bacak sırası", "EBC"),
                 P("hfespread", "hFE dağılımı", "40", "%"),
                 // [bjt] Gummel–Poon: the knee current where high injection rolls the gain off, base-emitter recombination (0: none)
-                P("ikf", "Diz akımı IKF (0: yok)", "0", "A"), P("ise", "Yeniden birleşme ISE (0: yok)", "0", "A"), P("ne", "NE", "1.5")
+                P("ikf", "Diz akımı IKF", "0", "A"), P("ise", "Yeniden birleşme ISE", "0", "A"), P("ne", "NE", "1.5")
             };
 
             Def(lib, "npn", "NPN Transistör", Semiconductor, "Q", SymbolKind.Npn, "TO92", "model", Bjt(Polarity.N), bjtParams)
@@ -633,12 +633,12 @@ namespace RobotTwin.CoreSim.Design
                 P("model", "Model", "AA Alkalin"),
                 P("chemistry", "Kimya", "Alkaline", "", Enum.GetNames(typeof(BatteryChemistry))),
                 P("cells", "Hücre sayısı", "1"), P("capacity", "Kapasite", "2.5", "Ah"), P("soc", "Doluluk", "1", "0-1"),
-                P("rint", "İç direnç (0 = varsayılan)", "0", "Ω"),
-                P("charge", "USB-C şarj akımı (0 = şarj girişi yok)", "0", "A"),
+                P("rint", "İç direnç", "0", "Ω"),
+                P("charge", "USB-C şarj akımı", "0", "A"),
                 P("usb", "USB-C şarj kablosu", "false", "", "false", "true", "cable"),
                 P("usbplugged", "USB-C takılı (dünyada)", "false", "", "false", "true"),
                 P("protect", "Koruma devresi (BMS)", "false", "", "false", "true"),
-                P("regulated", "Sabit çıkış (0 = hücre gerilimi)", "0", "V"))
+                P("regulated", "Sabit çıkış", "0", "V"))
                 .Vertical();
 
             Preset(lib, "bat-aa", "AA Pil 1.5 V", "battery", Power, "Alkalin AA, 2500 mAh");
@@ -708,7 +708,7 @@ namespace RobotTwin.CoreSim.Design
                     c.Add(new VoltageSource(c.RefDes, c.Pin("+"), c.Pin("-"), w) { SeriesResistance = Math.Max(0.0, c.Num("rs", 50)) });
                 },
                 P("shape", "Dalga", "square", "", "square", "sine", "triangle", "ramp", "pulse"), P("frequency", "Frekans", "1k", "Hz"),
-                P("amplitude", "Genlik (kare/darbe: tepe, sinüs: ±)", "5", "V"), P("offset", "Ofset", "0", "V"), P("duty", "Doluluk / darbe genişliği", "0.5", "0-1"),
+                P("amplitude", "Genlik", "5", "V"), P("offset", "Ofset", "0", "V"), P("duty", "Doluluk / darbe genişliği", "0.5", "0-1"),
                 P("edge", "Yükselme/düşme süresi", "10n", "s"), P("phase", "Faz", "0", "°"),
                 P("rs", "Çıkış empedansı", "50", "Ω"), P("load", "Genlik ayarı", "hiz", "", "hiz", "50"), P("output", "Çıkış", "on", "", "on", "off"))
                 .Vertical();
@@ -726,7 +726,7 @@ namespace RobotTwin.CoreSim.Design
                     double cout = c.Num("cout", 470e-6);
                     if (cout > 0) c.Add(new Capacitor(c.Sub("COUT"), c.Pin("+"), c.Pin("-"), cout));
                 },
-                P("voltage", "Gerilim ayarı (CV)", "12", "V"), P("ilimit", "Akım sınırı (CC)", "1", "A"), P("ovp", "Aşırı gerilim koruması (0 = kapalı)", "0", "V"),
+                P("voltage", "Gerilim ayarı (CV)", "12", "V"), P("ilimit", "Akım sınırı (CC)", "1", "A"), P("ovp", "Aşırı gerilim koruması", "0", "V"),
                 P("output", "Çıkış", "on", "", "on", "off"), P("cout", "Çıkış kondansatörü", "470u", "F"))
                 .Vertical().Size(3, 2.4);
 
@@ -743,7 +743,7 @@ namespace RobotTwin.CoreSim.Design
                 }),
                 P("mode", "Çıkış tipi", "dc", "", "dc", "ac", "acdc"), P("voltage", "DC gerilim (CV)", "12", "V"), P("vrms", "AC gerilim (RMS)", "12", "V"),
                 P("frequency", "AC frekans", "50", "Hz"), P("phase", "AC faz", "0", "°"), P("ilimit", "Akım sınırı (CC, AC'de tepe)", "1", "A"),
-                P("ovp", "Aşırı gerilim koruması (tepe, 0 = kapalı)", "0", "V"), P("output", "Çıkış", "on", "", "on", "off"))
+                P("ovp", "Aşırı gerilim koruması (tepe)", "0", "V"), P("output", "Çıkış", "on", "", "on", "off"))
                 .Vertical().Size(3, 2.4);
 
             Def(lib, "multimeter", "Dijital Multimetre", Instruments, "XMM", SymbolKind.Multimeter, "", "mode",
@@ -866,8 +866,8 @@ namespace RobotTwin.CoreSim.Design
                 P("model", "Model", "TT Motor 1:48"), P("voltage", "Nominal gerilim", "6", "V"), P("rpm", "Yüksüz devir (çıkış)", "200", "rpm"),
                 P("i0", "Yüksüz akım", "0.15", "A"), P("istall", "Kilitlenme akımı", "1.5", "A"), P("gear", "Dişli oranı", "48"),
                 P("variant", "Üretim", "datasheet", "", "datasheet", "klon"),
-                P("inductance", "Endüktans", "1m", "H"), P("load", "Yük torku", "0", "N·m"), P("inertia", "Rotor ataleti (0 = otomatik)", "0", "kg·m²"),
-                P("rth", "Isıl direnç (0 = varsayılan)", "0", "K/W"), P("cth", "Isıl kapasite (0 = varsayılan)", "0", "J/K"),
+                P("inductance", "Endüktans", "1m", "H"), P("load", "Yük torku", "0", "N·m"), P("inertia", "Rotor ataleti", "0", "kg·m²"),
+                P("rth", "Isıl direnç", "0", "K/W"), P("cth", "Isıl kapasite", "0", "J/K"),
                 P("tolerance", "Üretim toleransı", "10", "%"))
                 .TwoPin();
 

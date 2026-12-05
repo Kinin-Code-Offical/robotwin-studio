@@ -199,7 +199,7 @@ namespace RobotWin.Studio.Pages
 
             // mesh
             _study.Children.Add(Overline(Lang.T("Ağ")));
-            _study.Children.Add(Row(Lang.T("Eleman boyu (mm, 0 = otomatik)"), Number(s.ElementSize, v => StudyEdit("eleman boyu", st => st.ElementSize = v), 0, 1000, true), 80));
+            _study.Children.Add(Row(Lang.T("Eleman boyu (mm)"), Number(s.ElementSize, v => StudyEdit("eleman boyu", st => st.ElementSize = v), 0, 1000, true), 80));
             var check = new CheckBox { Style = (Style)FindResource("Switch"), Content = Lang.T("Ağ yakınsaması denetimi (iki kaba ağla daha)"), IsChecked = s.MeshCheck };
             check.Click += (_, _) => StudyEdit("ağ denetimi", st => st.MeshCheck = check.IsChecked == true);
             _study.Children.Add(check);

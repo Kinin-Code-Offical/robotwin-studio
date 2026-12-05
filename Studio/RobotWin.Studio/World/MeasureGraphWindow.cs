@@ -306,7 +306,7 @@ namespace RobotWin.Studio.World
                 else
                 {
                     var box = new TextBox { Text = n.Param(s), Margin = new Thickness(0, 0, 0, 10),
-                        ToolTip = s == "accept" ? T("Kabul ölçütü: ≤ 0,2 · ≥ 1 · 0,1 … 0,3 (boş: yok)") : null };
+                        ToolTip = s == "accept" ? T("Kabul ölçütü") : null };
                     box.LostKeyboardFocus += (_, _) => Set(n, setting, box.Text.Trim());
                     box.KeyDown += (_, e) =>
                     {

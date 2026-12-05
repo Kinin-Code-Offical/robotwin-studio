@@ -425,7 +425,7 @@ namespace RobotWin.Studio.Analysis
                 plot.Series.Add(new PlotSeries { Name = st.Name, Unit = "MPa", X = st.Frames.Select(f => f.Time - (r.Channels.Count > 0 ? r.Channels.Time(0) : 0)).ToArray(), Y = st.Frames.Select(f => f.MaxVonMises / 1e6).ToArray(), Color = LinePlot.Palette[k++ % LinePlot.Palette.Length] });
             plot.Refresh();
             string Life(double s) => double.IsPositiveInfinity(s) ? "∞" : s > 3.15e7 ? N(s / 3.15e7, "0.#") + " " + Lang.T("yıl") : s > 3600 ? N(s / 3600, "0.#") + " " + Lang.T("saat") : N(s, "0.#") + " s";
-            var table = Table(new[] { "Parça", "Malzeme", "Hasar (1 = kırılma)", "Tekrar", "Sürekli çalışmada ömür", "En büyük genlik (MPa)", "Çevrim" },
+            var table = Table(new[] { "Parça", "Malzeme", "Hasar", "Tekrar", "Sürekli çalışmada ömür", "En büyük genlik (MPa)", "Çevrim" },
                 new double[] { 170, 100, 120, 90, 150, 140, 70 },
                 rows.Select(f => new[] { f.Part, f.Material, N(f.Damage, "0.###E+0"), N(f.Repetitions, "0.##E+0"), Life(f.LifeSeconds), N(f.PeakAmplitudePa / 1e6, "0.##"), N(f.Cycles, "0.#") }).ToList(), null);
             return Split(table, plot, rows.Count == 0
@@ -592,7 +592,7 @@ namespace RobotWin.Studio.Analysis
         /// <summary>[r-cesit-2] What the fatigue colours mean, the most damaged part and the scale.</summary>
         private void FatigueLegend(System.Text.StringBuilder legend)
         {
-            legend.AppendLine("Renk: yorulma hasarı (Miner kuralı, log ölçek; 1 = kırılma), kayıttaki yükler tekrarlandıkça");
+            legend.AppendLine("Renk: yorulma hasarı (log)");
             if (_fatigueWorst.Damage > 0)
                 legend.AppendLine($"En hasarlı: {_fatigueWorst.Part}, hasar {_fatigueWorst.Damage.ToString("0.##E+0", CultureInfo.InvariantCulture)} ({N(1 / _fatigueWorst.Damage, "0.##E+0")} tekrarda kırılır)");
             else legend.AppendLine("Hasar yok: yükler yorulma sınırının altında");

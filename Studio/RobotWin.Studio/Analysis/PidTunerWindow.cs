@@ -82,15 +82,15 @@ namespace RobotWin.Studio.Analysis
             _loop.SelectedIndex = 0;
             left.Children.Add(_loop);
             left.Children.Add(Caption("1. Adım testi"));
-            left.Children.Add(Row("Besleme (V)", _supply, "PWM 255'in motora verdiği gerilim: pil ya da sürücünün çıkışı"));
-            left.Children.Add(Row("Test PWM'i", _stepPwm, "Duran motora birden verilen PWM; hız oturana kadar ölçülür"));
+            left.Children.Add(Row("Besleme (V)", _supply));
+            left.Children.Add(Row("Test PWM'i", _stepPwm));
             left.Children.Add(_runStep);
             left.Children.Add(_model);
 
             left.Children.Add(Caption("2. Kural"));
-            left.Children.Add(Row("Döngü periyodu (ms)", _period, "Yazılımınızda PID'in kaç milisaniyede bir çalıştığı; yarım periyot ölü zamana eklenir"));
-            left.Children.Add(Row("Kapalı çevrim τc (ms)", _closedLoop, "SIMC ve IMC'nin ayar düğmesi: küçük = hızlı ama hassas, büyük = yavaş ama sağlam. Boş: kendiliğinden"));
-            left.Children.Add(Row("Ayar noktası", _setpoint, "Hız döngüsünde denenecek hız (dev/dk; boş: test hızının %60'ı), konum döngüsünde dönülecek açı (derece; boş: 90°)"));
+            left.Children.Add(Row("Döngü periyodu (ms)", _period));
+            left.Children.Add(Row("Kapalı çevrim τc (ms)", _closedLoop));
+            left.Children.Add(Row("Ayar noktası", _setpoint));
             left.Children.Add(_reverse);
             left.Children.Add(_rules);
             var buttons = new StackPanel { Orientation = Orientation.Horizontal };
@@ -138,9 +138,9 @@ namespace RobotWin.Studio.Analysis
 
         private TextBlock Note(string text) => new TextBlock { Text = text, Style = (Style)Application.Current.FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) };
 
-        private FrameworkElement Row(string label, Control box, string tip)
+        private FrameworkElement Row(string label, Control box)
         {
-            var g = new Grid { Margin = new Thickness(0, 0, 0, 6), ToolTip = tip };
+            var g = new Grid { Margin = new Thickness(0, 0, 0, 6) };
             g.ColumnDefinitions.Add(new ColumnDefinition());
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Foreground = Res("B.TextSecondary") });

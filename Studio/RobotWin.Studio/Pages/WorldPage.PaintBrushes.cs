@@ -59,7 +59,7 @@ namespace RobotWin.Studio.Pages
             if (_liquidMode == "source")
             {
                 Palette.Children.Add(NumberField("Debi (L/dk)", _tapFlow, v => _tapFlow = Math.Max(0.001, v), 0.001, 1000, "0.###"));
-                Palette.Children.Add(NumberField("En çok (L, 0 = sınırsız)", _tapMost, v => _tapMost = Math.Max(0, v), 0, 1000, "0.###"));
+                Palette.Children.Add(NumberField("En çok (L)", _tapMost, v => _tapMost = Math.Max(0, v), 0, 1000, "0.###"));
                 return;
             }
 
@@ -100,7 +100,7 @@ namespace RobotWin.Studio.Pages
                     HeatBrushLabel();
                 }, -60, 1200, "0.#"));
             if (_heatMode is "power" or "hold")
-                Palette.Children.Add(NumberField(_heatMode == "hold" ? "En çok güç (W, 0 = sınırsız)" : "Güç (W)", _heatWatts, v =>
+                Palette.Children.Add(NumberField(_heatMode == "hold" ? "En çok güç (W)" : "Güç (W)", _heatWatts, v =>
                 {
                     _heatWatts = v;
                     HeatBrushLabel();

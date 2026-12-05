@@ -113,7 +113,7 @@ namespace RobotTwin.CoreSim.Design
             };
             drv.Parameters.Add(new ParameterDefinition("model", "Model", name.Split(' ')[0], ""));
             drv.Parameters.Add(new ParameterDefinition("imax", "Akım sınırı (tepe, Vref ayarı)", current.ToString(CultureInfo.InvariantCulture), "A"));
-            drv.Parameters.Add(new ParameterDefinition("rds", "Köprü direnci (0 = çipin)", "0", "Ω"));
+            drv.Parameters.Add(new ParameterDefinition("rds", "Köprü direnci", "0", "Ω"));
             for (int k = 0; k < 8; k++)
             {
                 drv.Pins.Add(new PinDefinition(left[k], (k + 1).ToString(CultureInfo.InvariantCulture), -6, -7 + 2 * k));

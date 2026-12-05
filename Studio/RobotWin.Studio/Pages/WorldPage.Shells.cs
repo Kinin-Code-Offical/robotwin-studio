@@ -18,7 +18,7 @@ namespace RobotWin.Studio.Pages
     {
         private void ShellPalette()
         {
-            Palette.Children.Add(Caption("Gövde kabukları (içi boş, kapaklı)"));
+            Palette.Children.Add(Caption("Gövde kabukları"));
             Palette.Children.Add(Tip("İçine kart, pil, servo koyup kabloları geçirebileceğiniz içi boş gövdeler. Duvarlar içerideki parçalarla çarpışır; kapak vidalanır. Seçince “Sığma denetimi” kapağın kapanıp kapanmadığını ve ezilen kabloları gösterir."));
             Palette.Children.Add(Row("Elektronik kutusu + vidalı kapak", "120 × 80 × 40 mm PLA, 2 mm duvar", () => AddShell(0.12, 0.08, 0.04, "PLA", 0.002, "Kutu")));
             Palette.Children.Add(Row("Uçak gövdesi (pod) + kapak", "260 × 50 × 45 mm balsa, 2 mm duvar", () => AddShell(0.26, 0.05, 0.045, "BALSA", 0.002, "Gövde")));
@@ -53,7 +53,7 @@ namespace RobotWin.Studio.Pages
             string? lidOf = WorldPhysics.LidOf(o);
             if (!isShell && lidOf == null)
             {
-                OffCard(o, "shell", "Kabuk (içi boş gövde)", "Kabuk kaldırıldı", () =>
+                OffCard(o, "shell", "Kabuk", "Kabuk kaldırıldı", () =>
                 {
                     o.Parameters.Remove("shell");
                     o.Parameters.Remove("wall");
@@ -66,12 +66,12 @@ namespace RobotWin.Studio.Pages
 
             FitCheck(world, shell);   // first: whether it all fits is what matters most
             Inspector.Children.Add(isShell && lid == null
-                ? FeatureHeader("Kabuk (içi boş gövde)", "Kabuk kaldırıldı", () =>
+                ? FeatureHeader("Kabuk", "Kabuk kaldırıldı", () =>
                 {
                     o.Parameters.Remove("shell");
                     o.Parameters.Remove("wall");
                 }, toggle: "shell")
-                : Caption(isShell ? "Kabuk (içi boş gövde)" : "Kapak"));
+                : Caption(isShell ? "Kabuk" : "Kapak"));
             if (isShell)
             {
                 var wall = new TextBox { Text = (WorldPhysics.WallOf(o) * 1000).ToString("0.0#", CultureInfo.CurrentCulture) };

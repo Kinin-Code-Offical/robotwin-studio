@@ -290,7 +290,7 @@ namespace RobotWin.Studio.Shell
             _compare.Children.Clear();
             _compare.Children.Add(new TextBlock
             {
-                Text = code ? "Karşılaştırma (aynı 1 s, kartların kodu da çalıştı)" : "Karşılaştırma (aynı 1 s, yalnız devre: kartların kodu burada çalışmaz)",
+                Text = code ? "Karşılaştırma (aynı 1 s, kartların kodu da çalıştı)" : "Karşılaştırma",
                 Style = R<Style>("Text.Subtitle"),
                 Margin = new Thickness(0, 0, 0, 6)
             });

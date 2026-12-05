@@ -295,7 +295,7 @@ namespace RobotWin.Studio.Pages
 
                 Knob("Gerilim", () => psu.Voltage, v => psu.Voltage = v, "V");
                 Knob("Akım sınırı", () => psu.CurrentLimit, v => psu.CurrentLimit = v, "A");
-                Knob("OVP (0 = kapalı)", () => psu.OvpLevel, v => psu.OvpLevel = v, "V");
+                Knob("OVP", () => psu.OvpLevel, v => psu.OvpLevel = v, "V");
                 var output = new CheckBox { Style = (Style)FindResource("Switch"), Content = psu.OvpTripped ? "Çıkış (OVP attı — açınca sıfırlanır)" : "Çıkış açık", IsChecked = psu.OutputEnabled && !psu.OvpTripped };
                 output.Click += (_, _) =>
                 {

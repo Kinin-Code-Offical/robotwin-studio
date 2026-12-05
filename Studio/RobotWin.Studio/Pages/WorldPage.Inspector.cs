@@ -236,7 +236,7 @@ namespace RobotWin.Studio.Pages
                 Inspector.Children.Add(NumberField("Doluluk (%)", o.Infill * 100, v => Edit("Doluluk değişti", () => o.Infill = v / 100), 5, 100, "0"));
             }
 
-            Inspector.Children.Add(NumberField("Kütle (g, 0 = otomatik)", (o.MassKg ?? 0) * 1000, v => Edit("Kütle değişti", () => o.MassKg = v <= 0 ? null : v / 1000), 0, 1e6, "0.#"));
+            Inspector.Children.Add(NumberField("Kütle (g)", (o.MassKg ?? 0) * 1000, v => Edit("Kütle değişti", () => o.MassKg = v <= 0 ? null : v / 1000), 0, 1e6, "0.#"));
             Inspector.Children.Add(Note("Otomatik kütle: " + EstimateMass(world, o).ToString("0.#", CultureInfo.InvariantCulture) + " g"));
             RigidbodyFields(o);   // [d10-3] the collision shape against the model is in there too   // [rigidbody] damping and frozen axes (Pages/WorldPage.Rigidbody.cs)
 

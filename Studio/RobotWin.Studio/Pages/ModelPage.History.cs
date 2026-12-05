@@ -185,7 +185,7 @@ namespace RobotWin.Studio.Pages
                     });
                 };
                 host.Children.Add(kind);
-                Num(host, "Derinlik (0: boydan boya)", drill.Depth, "mm", v =>
+                Num(host, "Derinlik", drill.Depth, "mm", v =>
                 {
                     drill.Depth = Math.Max(0, v);
                     f.Name = "Delik: " + HoleWizard.Describe(drill);

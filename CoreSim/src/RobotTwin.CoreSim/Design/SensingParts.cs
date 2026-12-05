@@ -87,12 +87,12 @@ namespace RobotTwin.CoreSim.Design
                 P("model", "Sensör", "OV2640", "", "OV7670", "OV2640", "USB720", "IMX219"),
                 P("framesize", "Kare boyutu", "VGA", "", "QQVGA", "QCIF", "HQVGA", "240X240", "QVGA", "CIF", "HVGA", "VGA", "SVGA", "XGA", "HD", "SXGA", "UXGA", "FHD"),
                 P("format", "Piksel biçimi", "RGB565", "", "RGB565", "GRAYSCALE", "JPEG", "YUV422", "RGB888"),
-                P("fov", "Yatay görüş açısı (0 = lens varsayılanı)", "0", "°"),
-                P("k1", "Lens bozulması k1 (eksi: fıçı, geniş açı)", "0"),   // [d11-8]
+                P("fov", "Yatay görüş açısı", "0", "°"),
+                P("k1", "Lens bozulması k1", "0"),   // [d11-8]
                 P("k2", "Lens bozulması k2", "0"),
-                P("fps", "Kare hızı sınırı (0 = sensörün en yükseği)", "0", "fps"),
-                P("quality", "JPEG kalitesi (0–63, düşük = iyi)", "12"),
-                P("host", "Bağlı ESP32 (nesne kimliği, boş = otomatik)", ""),
+                P("fps", "Kare hızı sınırı", "0", "fps"),
+                P("quality", "JPEG kalitesi (0–63)", "12"),
+                P("host", "Bağlı ESP32", ""),
                 P("noise", "Sensör gerçekçiliği", "true", "", "true", "false"));
             cam.Pin("VCC", "1", -4, -3).Pin("GND", "2", -4, -1).Pin("SDA", "3", -4, 1).Pin("SCL", "4", -4, 3).Size(3, 4);
             Preset(lib, "cam-ov7670", "OV7670 Kamera Modülü (640×480, 30 fps)", CameraId, VisionCategory,
@@ -120,7 +120,7 @@ namespace RobotTwin.CoreSim.Design
                     c.Add(new DigitalPin(c.Sub("RXD"), c.Pin("RX"), v33, gnd) { Mode = PinMode.Input });   // an A1 takes its requests here
                 },
                 P("model", "Model", "A1", "", "A1", "LD06", "VLP16"), P("scanrate", "Tarama hızı", "0", "Hz"),
-                P("azimuth", "Yatay adım (3D, 0 = varsayılan)", "1", "°"));
+                P("azimuth", "Yatay adım (3D)", "1", "°"));
             lidar.Pin("VCC", "1", -4, -4).Pin("GND", "2", -4, -2).Pin("TX", "3", -4, 0).Pin("RX", "4", -4, 2).Pin("MOTOCTL", "5", -4, 4).Size(3, 5);
             Preset(lib, "lidar-a1", "360° 2D LiDAR (RPLIDAR A1 sınıfı)", LidarId, VisionCategory,
                 "8000 ölçüm/s, 5.5 Hz (1–10), 0.15–12 m, ≈%1 mesafe hatası", "model=A1;scanrate=5.5");

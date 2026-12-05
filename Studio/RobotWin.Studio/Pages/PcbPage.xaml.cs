@@ -449,7 +449,7 @@ namespace RobotWin.Studio.Pages
                     new List<OutlinePoint> { new(0, 0), new(w * 0.45, 0), new(w * 0.45, h * 0.55), new(w, h * 0.55), new(w, h), new(0, h) }))));
             BoardPanel.Children.Add(Row("Yeni kenar köşe yarıçapı", Number(Canvas.OutlineCornerRadius, v => Canvas.OutlineCornerRadius = v, 0, 50, true), tip: null));
             BoardPanel.Children.Add(Row("Montaj deliği Ø (mm)", Number(Canvas.HoleDrill, v => Canvas.HoleDrill = v, 0.3, 20)));
-            BoardPanel.Children.Add(Row("Delik pedi Ø (0 = kaplamasız)", Number(Canvas.HolePad, v => Canvas.HolePad = v, 0, 30, true)));
+            BoardPanel.Children.Add(Row("Delik pedi Ø", Number(Canvas.HolePad, v => Canvas.HolePad = v, 0, 30, true)));
 
             BoardPanel.Children.Add(Overline("Izgara ve birim"));
             var units = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
@@ -610,7 +610,7 @@ namespace RobotWin.Studio.Pages
                 case MountingHole h:
                     host.Children.Add(new TextBlock { Text = h.Plated ? "Kaplamalı montaj deliği" : "Montaj deliği (NPTH)", Style = S("Text.Subtitle") });
                     host.Children.Add(Row("Delik Ø (mm)", Number(h.Drill, d => Edit("Delik çapı", () => h.Drill = d), 0.3, 20)));
-                    host.Children.Add(Row("Ped Ø (0 = yok)", Number(h.PadDiameter, d => Edit("Delik pedi", () => h.PadDiameter = d), 0, 30, true)));
+                    host.Children.Add(Row("Ped Ø", Number(h.PadDiameter, d => Edit("Delik pedi", () => h.PadDiameter = d), 0, 30, true)));
                     host.Children.Add(Row("Hat", Text(h.Net, n => Edit("Delik hattı", () => h.Net = n.Trim())), 120));
                     host.Children.Add(Buttons(Button("Sil", (_, _) => Canvas.DeleteSelection())));
                     break;

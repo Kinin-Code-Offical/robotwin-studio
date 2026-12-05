@@ -62,9 +62,9 @@ namespace RobotWin.Studio.Pages
                 }
             }
 
-            box.Children.Add(NumberField(j.Kind == WorldJointKind.Fixed && j.Fastening.Length > 0 ? "Kırılma kuvveti (N, 0 = bağlantı türünden)" : "Kırılma kuvveti (N, 0 = kopmaz)",
+            box.Children.Add(NumberField(j.Kind == WorldJointKind.Fixed && j.Fastening.Length > 0 ? "Kırılma kuvveti (N)" : "Kırılma kuvveti (N)",
                 j.BreakForce, v => Edit("Kırılma kuvveti", () => j.BreakForce = v), 0, 1e7, "0.##"));
-            box.Children.Add(NumberField("Kırılma torku (N·m, 0 = kopmaz)", j.BreakTorque, v => Edit("Kırılma torku", () => j.BreakTorque = v), 0, 1e6, "0.###"));
+            box.Children.Add(NumberField("Kırılma torku (N·m)", j.BreakTorque, v => Edit("Kırılma torku", () => j.BreakTorque = v), 0, 1e6, "0.###"));
             // [collide] its two parts strike each other (they need their clearance at the pin)
             var collide = new CheckBox
             {

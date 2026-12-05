@@ -59,7 +59,7 @@ namespace RobotWin.Studio.Pages
             axis.Changed += a => axisIndex = Array.IndexOf(axisNames, a);
             circularBox.Children.Add(Labeled("Eksen", axis));
             circularBox.Children.Add(Vector3Row("Merkez (mm) X · Y · Z", centre.X * 1000, centre.Y * 1000, centre.Z * 1000, (x, y, z) => centre = new Vec3(x / 1000, y / 1000, z / 1000)));
-            circularBox.Children.Add(NumberField("Toplam açı (°, 360 = tam tur)", angle, v => angle = v, -360, 360, "0.##"));
+            circularBox.Children.Add(NumberField("Toplam açı (°)", angle, v => angle = v, -360, 360, "0.##"));
             circularBox.Children.Add(new TextBlock
             {
                 Text = Lang.T(holder != null ? $"Merkez, parçanın takılı olduğu {holder.Name} nesnesinin yeridir; değiştirilebilir." : "Merkez dünyanın başlangıç noktasıdır; değiştirilebilir."),

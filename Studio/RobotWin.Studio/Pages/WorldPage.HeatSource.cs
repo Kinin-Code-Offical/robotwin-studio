@@ -67,7 +67,7 @@ namespace RobotWin.Studio.Pages
                 else o.Parameters["temperature"] = InvText(v);
             }), -60, 1500, "0.#"));
             if (WorldPhysics.IsLiquid(o)) return;   // a liquid's heat is its own node
-            Inspector.Children.Add(NumberField("Isı kaynağı (W, 0 = yok)", ParamOr(o, "heat.w", 0), v => Edit("Isı kaynağı değişti", () =>
+            Inspector.Children.Add(NumberField("Isı kaynağı (W)", ParamOr(o, "heat.w", 0), v => Edit("Isı kaynağı değişti", () =>
             {
                 if (v == 0) o.Parameters.Remove("heat.w");
                 else o.Parameters["heat.w"] = InvText(v);
@@ -131,7 +131,7 @@ namespace RobotWin.Studio.Pages
             Inspector.Children.Add(on);
             if (!tap) return;
             Inspector.Children.Add(NumberField("Debi (L/dk)", ParamOr(o, "liquid.flow", 1), v => Edit("Debi değişti", () => o.Parameters["liquid.flow"] = InvText(v)), 0.001, 1000, "0.###"));
-            Inspector.Children.Add(NumberField("En çok (L, 0 = parçacık sınırına kadar)", ParamOr(o, "liquid.flow.max", 0), v => Edit("Musluğun sınırı değişti", () =>
+            Inspector.Children.Add(NumberField("En çok (L)", ParamOr(o, "liquid.flow.max", 0), v => Edit("Musluğun sınırı değişti", () =>
             {
                 if (v <= 0) o.Parameters.Remove("liquid.flow.max");
                 else o.Parameters["liquid.flow.max"] = InvText(v);

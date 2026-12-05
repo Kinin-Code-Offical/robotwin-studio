@@ -31,7 +31,7 @@ namespace RobotWin.Studio.Pages
             var plate = WorldPhysics.FlexPlateFor(o, size);   // [flex-plate] thin and wide: it bends both ways
             Inspector.Children.Add(Field(o, WorldPhysics.FlexSegmentsKey, "Parça sayısı", plate != null && !o.Parameters.ContainsKey(WorldPhysics.FlexSegmentsKey) ? WorldPhysics.PlateSegments.ToString(CultureInfo.InvariantCulture) : "10"));
             Inspector.Children.Add(Field(o, WorldPhysics.FlexDampingKey, "Sönüm oranı", "0.02"));
-            Inspector.Children.Add(Field(o, WorldPhysics.FlexRadiusKey, "Eğrilik yarıçapı (m, 0 = düz)", "0"));   // [shell] an arch, a curved panel
+            Inspector.Children.Add(Field(o, WorldPhysics.FlexRadiusKey, "Eğrilik yarıçapı (m)", "0"));   // [shell] an arch, a curved panel
             double mass = o.MassKg ?? StructuralMaterial.For(WorldPhysics.PhysicsMaterialOf(o)).Density * WorldPhysics.BodyVolume(o);   // [flex-rod] a cylinder's and a tube's own volume
             if (plate != null)
             {

@@ -571,12 +571,12 @@ namespace RobotWin.Studio.Pages
             if (axes.Count == 1)
             {
                 // [refgeom] about the selected reference axis
-                var ra = ParamDialog.Show(Owner, "Dairesel dizi", $"Kopyalar {axes[0].Name} ekseni çevresinde dağıtılır (360° = tam daire).", ("Adet (toplam)", 6), ("Toplam açı (°)", 360));
+                var ra = ParamDialog.Show(Owner, "Dairesel dizi", "", ("Adet (toplam)", 6), ("Toplam açı (°)", 360));
                 if (ra != null) _ed.ArrayCircularAbout((int)Math.Round(ra[0]), ra[1], axes[0]);
                 return;
             }
 
-            var r = ParamDialog.Show(Owner, "Dairesel dizi", "Kopyalar Z ekseni etrafında, merkez noktası çevresinde dağıtılır (360° = tam daire).",
+            var r = ParamDialog.Show(Owner, "Dairesel dizi", "",
                 ("Adet (toplam)", 6), ("Toplam açı (°)", 360), ("Merkez X (mm)", 0), ("Merkez Y (mm)", 0));
             if (r == null) return;
             _ed.ArrayCircular((int)Math.Round(r[0]), r[1], Axis.Z, new Vec3(r[2], r[3], 0));

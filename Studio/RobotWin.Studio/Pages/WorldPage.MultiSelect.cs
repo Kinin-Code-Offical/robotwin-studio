@@ -133,7 +133,7 @@ namespace RobotWin.Studio.Pages
             {
                 if (e.Key == Key.Enter) ApplyMass();
             };
-            Inspector.Children.Add(Labeled("Kütle (g, 0 = otomatik)", mass));
+            Inspector.Children.Add(Labeled("Kütle (g)", mass));
 
             // material, for the bodies and models among them
             var shaped = all.Where(o => o.Kind == WorldObjectKind.Body || o.Kind == WorldObjectKind.Model).ToList();
