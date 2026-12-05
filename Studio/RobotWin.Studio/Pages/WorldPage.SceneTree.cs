@@ -76,17 +76,17 @@ namespace RobotWin.Studio.Pages
 
         private void BuildScenePalette()
         {
-            _sceneTreeShown = SearchBox.Text.Trim().Length == 0 && _session.State == Simulation.SimState.Stopped ? SceneTreeSignature() : 0;   // [k16]
+            _sceneTreeShown = TreeSearch.Text.Trim().Length == 0 && _session.State == Simulation.SimState.Stopped ? SceneTreeSignature() : 0;   // [k16]
             _treeOrder.Clear();   // [multiselect] the rows' order, for a Shift+click range
             TreeRootDrop();   // [reparent] a row dropped on empty room leaves its parent
             var world = World;
             if (world == null) return;
             // [u18] how the tree reads: a tip, put away once read
             if (world.Objects.Count > 0)
-                Palette.Children.Add(Tip("Bir nesneye bağlanan (vidalanan, kola / mile takılan) her şey onun altında görünür; bir satırı başka bir satırın üstüne sürüklemek onu oraya sabitler, boş yere bırakmak ayırır."));
+                TreePanel.Children.Add(Tip("Bir nesneye bağlanan (vidalanan, kola / mile takılan) her şey onun altında görünür; bir satırı başka bir satırın üstüne sürüklemek onu oraya sabitler, boş yere bırakmak ayırır."));
             if (world.Objects.Count == 0)
             {
-                Palette.Children.Add(Tip("Dünya boş"));
+                TreePanel.Children.Add(Tip("Dünya boş"));
                 return;
             }
 
@@ -99,20 +99,20 @@ namespace RobotWin.Studio.Pages
                 parent[j.ObjectA] = (j.ObjectB!, j.PortB);
             }
 
-            Palette.ContextMenu = SceneMenu(null);   // [hierarchy] paste, create
-            string query = SearchBox.Text.Trim();
+            TreePanel.ContextMenu = SceneMenu(null);   // [hierarchy] paste, create
+            string query = TreeSearch.Text.Trim();
             if (query.Length > 0)
             {
                 // [tree-search] Unity's Hierarchy search: the matches as a flat list ("t:" a tag, "l:" a layer)
                 var hits = world.Objects.Where(o => TreeMatches(world, o, query)).OrderBy(o => o.Name, StringComparer.CurrentCulture).ToList();
-                Palette.Children.Add(Caption(hits.Count == 0 ? "Eşleşen nesne yok" : $"{hits.Count} eşleşme", 6));
+                TreePanel.Children.Add(Caption(hits.Count == 0 ? "Eşleşen nesne yok" : $"{hits.Count} eşleşme", 6));
                 var none = Enumerable.Empty<WorldObject>().ToLookup(o => string.Empty);
                 foreach (var hit in hits) AddNode(hit, 0, none, parent);
                 return;
             }
 
             var children = world.Objects.ToLookup(o => parent.TryGetValue(o.Id, out var p) ? p.Parent : string.Empty);
-            Palette.Children.Add(GroupingSwitch());
+            TreePanel.Children.Add(GroupingSwitch());
             if (_treeByKind)
             {
                 // [sahne-agaci] grouped by what each thing is, each group folding on its own
@@ -174,7 +174,7 @@ namespace RobotWin.Studio.Pages
                         PickTreeLink("joint", id);   // [montaj-ortami] Delete takes the joint, not the part
                     }, null, IsTreeLink("joint", id));
                     jointRow.ContextMenu = TreeLinkMenu("joint", id);
-                    Palette.Children.Add(jointRow);
+                    TreePanel.Children.Add(jointRow);
                 }
             }
 
@@ -188,7 +188,7 @@ namespace RobotWin.Studio.Pages
                     // ("O1:5V → O3:V+") goes under it with the gauge, a name the user gave stays on top
                     string ends = $"{a?.Name ?? "?"} {c.A.Pin} → {b?.Name ?? "?"} {c.B.Pin}";
                     bool ids = c.Name.Length == 0 || (c.Name.StartsWith(c.A.ObjectId + ":", StringComparison.Ordinal) && c.Name.Contains(" → " + c.B.ObjectId + ":", StringComparison.Ordinal));
-                    Palette.Children.Add(TreeRow(0, Kind.Cable, ids ? ends : c.Name,
+                    TreePanel.Children.Add(TreeRow(0, Kind.Cable, ids ? ends : c.Name,
                         (ids ? string.Empty : ends + " · ") + $"{c.Awg:0} AWG", false, false, null, () => Scene.Select(c.A.ObjectId), null));
                 }
             }
@@ -248,7 +248,7 @@ namespace RobotWin.Studio.Pages
                 BuildPalette();
                 e.Handled = true;
             };
-            Palette.Children.Add(head);
+            TreePanel.Children.Add(head);
             return open;
         }
 
@@ -351,7 +351,7 @@ namespace RobotWin.Studio.Pages
             // [u9] a board's or a PLC's state, a dot and a word before the subtitle; [montaj-ortami] in an assembly, a part's freedom
             var chip = StateChip(o) ?? (World is { } cw ? FreedomChip(cw, o) : null);
             _treeOrder.Add(o.Id);
-            Palette.Children.Add(TreeRow(depth, kind, o.Name, sub, kids.Count > 0, open, o.Id, chip,
+            TreePanel.Children.Add(TreeRow(depth, kind, o.Name, sub, kids.Count > 0, open, o.Id, chip,
                 () => ClickTreeRow(o.Id),   // [multiselect] Ctrl+click, Shift+click (Pages/WorldPage.MultiSelect.cs)
                 kids.Count == 0 ? null : () =>
                 {

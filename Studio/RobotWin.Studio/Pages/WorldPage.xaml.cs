@@ -113,7 +113,7 @@ namespace RobotWin.Studio.Pages
             {
                 _treeLink = null;   // [montaj-ortami] a picked mate or joint row lets go (its own click picks it again after)
                 BuildInspector();
-                if (TabScene.IsChecked == true) BuildPalette();
+                BuildTree();   // [montaj-ortami] the tree is always in sight
                 // [crossprobe] a circuit part picked in the Montaj is picked in its circuit and on its PCB too
                 if (!_crossSelecting && Scene.World?.Find(Scene.Selected ?? string.Empty) is { } o && (o.PartUid != null || o.ProjectRef != null))
                     CrossProbe.SelectPart(this, o.PartUid, RefDesOf(o));
@@ -160,7 +160,7 @@ namespace RobotWin.Studio.Pages
             _session.FaultsChanged += () =>
             {
                 // [u8] the marks and the Problems list follow the run's faults
-                if (TabScene.IsChecked == true) BuildPalette();
+                BuildTree();   // [montaj-ortami] the tree is always in sight
                 Shell.ProblemsHub.Notify();
             };
             W.ActiveDocumentChanged += (_, _) =>
@@ -304,8 +304,9 @@ namespace RobotWin.Studio.Pages
             double scene = Lap();
             RefreshCollisionView();   // [hull] the parts moved or changed: rebuild their bodies
             double collision = Lap();
-            bool treeAsShown = TabScene.IsChecked == true && _sceneTreeShown != 0 && _sceneTreeShown == SceneTreeSignature();   // [k16] its rows would show the same
-            if (!treeAsShown && (TabScene.IsChecked == true || TabBoards.IsChecked == true || TabEnv.IsChecked == true || TabSdk.IsChecked == true)) BuildPalette();   // [sdk]
+            bool treeAsShown = _sceneTreeShown != 0 && _sceneTreeShown == SceneTreeSignature();   // [k16] its rows would show the same
+            if (!treeAsShown) BuildTree();
+            if (TabBoards.IsChecked == true || TabEnv.IsChecked == true || TabSdk.IsChecked == true) BuildLibrary();   // [sdk] what they list follows the world
             double palette = Lap();
             BuildInspector();
             ScheduleClashes();   // [montaj-sd-cakisma]

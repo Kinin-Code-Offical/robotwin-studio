@@ -42,16 +42,14 @@ namespace RobotWin.Studio.Pages
             // together in an assembly)
             TabBoards.Content = Lang.T(montaj ? "Kartlar" : "Montajlar");
             TabParts.Visibility = montaj ? Visibility.Visible : Visibility.Collapsed;
-            if (!montaj && TabParts.IsChecked == true)
+            if ((!montaj && TabParts.IsChecked == true) || (montaj && (TabEnv.IsChecked == true || TabSdk.IsChecked == true || TabTerrain.IsChecked == true)))
             {
-                TabScene.IsChecked = true;
-                OnPaletteTab(TabScene, new RoutedEventArgs());
+                TabBoards.IsChecked = true;   // a tab this document has not: its first palette
+                OnPaletteTab(TabBoards, new RoutedEventArgs());
             }
-
-            if (montaj && (TabEnv.IsChecked == true || TabSdk.IsChecked == true || TabTerrain.IsChecked == true))
+            else if (TabBoards.IsChecked == true)
             {
-                TabScene.IsChecked = true;
-                OnPaletteTab(TabScene, new RoutedEventArgs());
+                BuildLibrary();   // Kartlar and Montajlar are one tab: what it lists follows the document
             }
 
             // the checks are an assembly's and stand in its bar each as an icon; the bar has the connect tools and the ruler too

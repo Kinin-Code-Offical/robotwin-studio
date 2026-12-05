@@ -550,7 +550,7 @@ namespace RobotWin.Studio.Pages
                 BuildInspector();
             }
             int ts = Array.IndexOf(args, "--tree-search");   // [tree-search] --tree-search <query>: the scene tree filtered
-            if (ts >= 0 && ts + 1 < args.Length) SearchBox.Text = args[ts + 1];
+            if (ts >= 0 && ts + 1 < args.Length) TreeSearch.Text = args[ts + 1];
             int rp = Array.IndexOf(args, "--reparent");   // [reparent] --reparent <part name>: the selection's row dropped on that part's row
             if (rp >= 0 && rp + 1 < args.Length && Scene.Selected is { } dragged && World?.Objects.FirstOrDefault(x => x.Name.Contains(args[rp + 1], StringComparison.CurrentCultureIgnoreCase)) is { } under)
                 Reparent(dragged, under.Id);
@@ -712,7 +712,7 @@ namespace RobotWin.Studio.Pages
             {
                 // [hierarchy] the selected row's right-click menu, open, as the picture
                 var menu = SceneMenu(Scene.Selected);
-                menu.PlacementTarget = Palette;
+                menu.PlacementTarget = TreePanel;
                 menu.IsOpen = true;
                 menu.UpdateLayout();
                 App.SnapshotTarget = menu;

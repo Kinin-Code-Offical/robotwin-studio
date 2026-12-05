@@ -264,14 +264,8 @@ namespace RobotWin.Studio.Pages
         private void StartRename(string? id)
         {
             if (id == null || World?.Find(id) == null) return;
-            if (TabScene.IsChecked != true)
-            {
-                TabScene.IsChecked = true;
-                OnPaletteTab(TabScene, new RoutedEventArgs());
-            }
-
             _renaming = id;
-            BuildPalette();
+            BuildTree();   // the tree is always in sight
         }
 
         /// <summary>The box a row's name turns into while renaming.</summary>

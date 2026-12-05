@@ -166,11 +166,28 @@
                     <ColumnDefinition Width="300" MinWidth="220"/>
                 </Grid.ColumnDefinitions>
 
-                <!-- Palette -->
-                <DockPanel x:Name="PalettePane" Grid.Column="0" Margin="12,12,6,0">
+                <!-- Palette: [montaj-ortami] the document's own content (its scene tree) on top, the ready palettes below; the
+                     line between them moves -->
+                <Grid x:Name="PalettePane" Grid.Column="0" Margin="12,12,6,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" MinHeight="80"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*" MinHeight="80"/>
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <Grid DockPanel.Dock="Top" Margin="0,0,6,8">
+                            <TextBox x:Name="TreeSearch" Tag="Sahnede ara" Padding="28,4,8,4" TextChanged="OnTreeSearch"/>
+                            <t:Icon Data="{StaticResource I.Search}" Size="14" Foreground="{DynamicResource B.TextMuted}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="10,0,0,0" IsHitTestVisible="False"/>
+                        </Grid>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel x:Name="TreePanel" Margin="0,0,6,8"/>
+                        </ScrollViewer>
+                    </DockPanel>
+                    <GridSplitter Grid.Row="1" Height="9" HorizontalAlignment="Stretch" Background="Transparent" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext"/>
+                    <Border Grid.Row="1" Height="1" Margin="0,4" Background="{DynamicResource B.Border}" IsHitTestVisible="False"/>
+                    <DockPanel Grid.Row="2" Margin="0,8,0,0">
                     <WrapPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
-                        <RadioButton x:Name="TabScene" Style="{StaticResource Chip}" Content="Sahne" GroupName="pal" IsChecked="True" Margin="0,0,0,4" Click="OnPaletteTab" ToolTip="{x:Null}"/>
-                        <RadioButton x:Name="TabBoards" Style="{StaticResource Chip}" Content="Kartlar" GroupName="pal" Margin="4,0,0,4" Click="OnPaletteTab"/>
+                        <RadioButton x:Name="TabBoards" Style="{StaticResource Chip}" Content="Kartlar" GroupName="pal" IsChecked="True" Margin="0,0,0,4" Click="OnPaletteTab"/>
                         <RadioButton x:Name="TabParts" Style="{StaticResource Chip}" Content="Parçalar" GroupName="pal" Margin="4,0,4,4" Click="OnPaletteTab"/>
                         <RadioButton x:Name="TabMech" Style="{StaticResource Chip}" Content="Mekanik" GroupName="pal" Margin="0,0,0,4" Click="OnPaletteTab"/>
                         <RadioButton x:Name="TabEnv" Style="{StaticResource Chip}" Content="Ortam" GroupName="pal" Margin="4,0,0,4" Click="OnPaletteTab"/>
@@ -186,7 +203,8 @@
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel x:Name="Palette" Margin="0,0,6,12"/>
                     </ScrollViewer>
-                </DockPanel>
+                    </DockPanel>
+                </Grid>
                 <Border Grid.Column="1" Background="{DynamicResource B.Border}"/>
 
                 <w:WorldScene x:Name="Scene" Grid.Column="2"/>

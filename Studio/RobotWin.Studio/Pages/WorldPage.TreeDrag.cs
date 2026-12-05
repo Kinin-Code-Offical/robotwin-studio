@@ -32,13 +32,13 @@ namespace RobotWin.Studio.Pages
             }
             row.PreviewMouseLeftButtonDown += (_, e) =>
             {
-                _treeDragFrom = e.GetPosition(Palette);
+                _treeDragFrom = e.GetPosition(TreePanel);
                 _treeDragId = id;
             };
             row.PreviewMouseMove += (_, e) =>
             {
                 if (e.LeftButton != MouseButtonState.Pressed || _treeDragFrom is not { } from || _treeDragId != id) return;
-                var now = e.GetPosition(Palette);
+                var now = e.GetPosition(TreePanel);
                 if (Math.Abs(now.X - from.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(now.Y - from.Y) < SystemParameters.MinimumVerticalDragDistance) return;
                 _treeDragFrom = null;
                 DragDrop.DoDragDrop(row, new DataObject(TreeDragFormat, id), DragDropEffects.Move);
@@ -95,12 +95,12 @@ namespace RobotWin.Studio.Pages
         private void TreeRootDrop()
         {
             FileDrop();
-            Palette.AllowDrop = true;
-            Palette.Background ??= Brushes.Transparent;
-            Palette.DragOver -= OnTreeRootDragOver;
-            Palette.DragOver += OnTreeRootDragOver;
-            Palette.Drop -= OnTreeRootDrop;
-            Palette.Drop += OnTreeRootDrop;
+            TreePanel.AllowDrop = true;
+            TreePanel.Background ??= Brushes.Transparent;
+            TreePanel.DragOver -= OnTreeRootDragOver;
+            TreePanel.DragOver += OnTreeRootDragOver;
+            TreePanel.Drop -= OnTreeRootDrop;
+            TreePanel.Drop += OnTreeRootDrop;
         }
 
         private void OnTreeRootDragOver(object sender, DragEventArgs e)

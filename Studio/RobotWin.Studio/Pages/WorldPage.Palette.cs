@@ -27,25 +27,42 @@ namespace RobotWin.Studio.Pages
 
         private void OnPaletteTab(object sender, RoutedEventArgs e)
         {
-            if (SearchBox.Text.Length > 0) SearchBox.Text = string.Empty;   // [tree-search] each tab starts unfiltered (this rebuilds)
-            else BuildPalette();
+            if (SearchBox.Text.Length > 0) SearchBox.Text = string.Empty;   // each tab starts unfiltered (this rebuilds)
+            else BuildLibrary();
         }
 
-        private void OnSearch(object sender, TextChangedEventArgs e) => BuildPalette();
+        private void OnSearch(object sender, TextChangedEventArgs e) => BuildLibrary();
 
+        /// <summary>The scene tree and the palette shown below it, both.</summary>
         private void BuildPalette()
         {
-            _sceneTreeShown = 0;   // [k16] set again by the scene tree when it is the one shown
+            BuildTree();
+            BuildLibrary();
+        }
+
+        /// <summary>[montaj-ortami] The document's own content: its scene tree, always in sight on top of the panel.</summary>
+        private void BuildTree()
+        {
+            _sceneTreeShown = 0;   // [k16] set again as it is built
+            TreePanel.Children.Clear();
+            TreePanel.ContextMenu = null;
+            TreeSearch.ToolTip = Shell.Lang.T("Ada ya da türe göre arar; t: ile etikete, l: ile katmana göre süzer (t:robot, l:engeller)");
+            BuildScenePalette();
+        }
+
+        private void OnTreeSearch(object sender, TextChangedEventArgs e) => BuildTree();
+
+        /// <summary>The ready palettes under the tree: boards or assemblies, parts, mechanics, environment, scripts, terrain.</summary>
+        private void BuildLibrary()
+        {
             Palette.Children.Clear();
-            Palette.ContextMenu = null;   // [hierarchy] the scene tab sets its own
-            SearchRow.Visibility = TabParts.IsChecked == true || TabScene.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;   // [tree-search] the scene tab searches too
-            string hint = TabScene.IsChecked == true ? "Sahnede ara" : "Parça ara";
-            SearchBox.Tag = Shell.Lang.T(hint);
+            Palette.ContextMenu = null;
+            SearchRow.Visibility = TabParts.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+            SearchBox.Tag = Shell.Lang.T("Parça ara");
             // [ui-review] the hint fits the box; what a search reads is in the tooltip
-            SearchBox.ToolTip = Shell.Lang.T(TabScene.IsChecked == true ? "Ada ya da türe göre arar; t: ile etikete, l: ile katmana göre süzer (t:robot, l:engeller)" : "Parçanın adına, numarasına ve açıklamasına göre arar");
+            SearchBox.ToolTip = Shell.Lang.T("Parçanın adına, numarasına ve açıklamasına göre arar");
             if (TerrainPalette()) return; // [terrain] Arazi tab
-            if (TabScene.IsChecked == true) BuildScenePalette();
-            else if (TabBoards.IsChecked == true && World?.IsAssembly == false) BuildAssembliesPalette();   // [montaj-ortami] a world's Montajlar
+            if (TabBoards.IsChecked == true && World?.IsAssembly == false) BuildAssembliesPalette();   // [montaj-ortami] a world's Montajlar
             else if (TabBoards.IsChecked == true) BuildBoardsPalette();
             else if (TabParts.IsChecked == true) BuildPartsPalette();
             else if (TabMech.IsChecked == true) BuildMechPalette();

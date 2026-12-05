@@ -93,7 +93,7 @@ namespace RobotWin.Studio.Pages
                 _ => (Lang.T("projesi bulunamadı"), "fault")
             };
             bool picked = SelectedAssembly()?.Id == robot.Id;
-            Palette.Children.Add(TreeRow(0, Kind.Assembly, Lang.Name(robot.Name), Lang.T("Montaj") + " · " + Lang.T($"{parts.Count} parça"), true, open, null, chip,
+            TreePanel.Children.Add(TreeRow(0, Kind.Assembly, Lang.Name(robot.Name), Lang.T("Montaj") + " · " + Lang.T($"{parts.Count} parça"), true, open, null, chip,
                 () => ClickTreeRow(lead.Id), () =>
                 {
                     if (!_openAssemblies.Remove(robot.Id)) _openAssemblies.Add(robot.Id);

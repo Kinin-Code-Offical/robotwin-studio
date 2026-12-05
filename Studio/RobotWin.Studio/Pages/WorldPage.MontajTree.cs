@@ -153,7 +153,7 @@ namespace RobotWin.Studio.Pages
                     PickTreeLink("mate", mateId);   // Delete takes the mate, not the part
                 }, null, IsTreeLink("mate", mateId));
                 row.ContextMenu = TreeLinkMenu("mate", mateId);
-                Palette.Children.Add(row);
+                TreePanel.Children.Add(row);
             }
         }
 
