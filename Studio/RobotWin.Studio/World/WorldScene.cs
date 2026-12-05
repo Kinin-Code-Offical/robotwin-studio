@@ -799,6 +799,9 @@ namespace RobotWin.Studio.World
         /// <summary>[overlays] The view's overlay panels (Unity's Scene view overlays): docked, floating, collapsed.</summary>
         public Shell.OverlayHost OverlayPanels { get; } = new Shell.OverlayHost();
 
+        /// <summary>[montaj-ortami] A dragged part offered to the page first (its mates): true when the page moved it.</summary>
+        public Func<string, RobotTwin.CoreSim.Mechanics.Vec3, bool>? MateDrag { get; set; }
+
         /// <summary>[viewcube] Raised with the camera's yaw and pitch whenever it moves.</summary>
         public event Action<double, double>? CameraTurned;
 
@@ -1962,6 +1965,16 @@ namespace RobotWin.Studio.World
                 }
 
                 if (!onCorner) SnapDrag(o, p, ref nx, ref ny, ref nz); // [terrain] follow the terrain surface
+                // [montaj-ortami] a mated part moves only along what its mates leave free, its mated parts following
+                if (MateDrag != null && MateDrag(o.Id, new RobotTwin.CoreSim.Mechanics.Vec3(nx, ny, nz)))
+                {
+                    foreach (var item in _items.Values) item.Placed = PoseMatrix(item.Object.Pose);
+                    UpdateKinematics();
+                    RebuildCables();
+                    RebuildOverlay();
+                    return;
+                }
+
                 MoveGroupMates(o, nx - o.Pose.X, ny - o.Pose.Y, nz - o.Pose.Z); // [terrain] groups move together
                 // [multiselect] the rest of the selection comes along (an assembly in a world is selected whole)
                 var others = IsSelected(o.Id) ? OtherSelectedRoots(o) : new List<WorldObject>();

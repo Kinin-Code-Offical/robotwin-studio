@@ -134,6 +134,7 @@ namespace RobotWin.Studio.Pages
             };
             Scene.BeginEdit += () => W.BeginWorldChange();
             Scene.EditDropped += () => W.DropWorldChange();   // a drag let go where it began
+            Scene.MateDrag = MateDrag;   // [montaj-ortami] Pages/WorldPage.MatePanel.cs
             Scene.EmptyRightClick += ShowAddSearch;   // [men-bos] a right-click on empty room: the Add menu
             Scene.ObjectRightClick += OpenPartMenu;   // [montaj-ortami] on a part: its menu, as on its tree row
             Scene.TapeDrawn += OnTapeDrawn;
@@ -636,6 +637,13 @@ namespace RobotWin.Studio.Pages
             if (template == "world-assembly")
             {
                 WorldAssemblySnapshot();   // [montaj-ortami] Pages/WorldPage.AssemblyUnit.cs
+                return;
+            }
+
+            if (template == "mate-panel")
+            {
+                string mp = MatePanelSnapshot();   // [montaj-ortami] Pages/WorldPage.MatePanel.cs
+                if (App.SnapshotPath != null) System.IO.File.WriteAllText(System.IO.Path.ChangeExtension(App.SnapshotPath, ".txt"), mp);
                 return;
             }
 

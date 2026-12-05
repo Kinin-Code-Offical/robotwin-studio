@@ -50,7 +50,7 @@ namespace RobotWin.Studio.Pages
 
             var first = _mateFirst;
             _mateFirst = null;
-            ShowMateMenu(world, first, feature);
+            ShowMatePanel(world, first, feature);   // [montaj-ortami] Pages/WorldPage.MatePanel.cs
         }
 
         /// <summary>The picked spot as a face, or as the part's axis when the round side of a shaft, wheel or gear was picked.</summary>
@@ -124,65 +124,6 @@ namespace RobotWin.Studio.Pages
         {
             var o = w.Find(f.Object)!;
             return (o.Pose.ToWorld(f.Origin), o.Pose.Orientation.Rotate(f.Direction).Normalized());
-        }
-
-        private void ShowMateMenu(WorldDocument world, MateFeature a, MateFeature b)
-        {
-            var menu = new ContextMenu { PlacementTarget = Scene, Placement = PlacementMode.MousePoint };
-            var (pa, da) = Where(world, a);
-            var (pb, db) = Where(world, b);
-            double distance = (pb - pa).Dot(da), angle = Math.Acos(Math.Max(-1, Math.Min(1, da.Dot(db)))) * 180 / Math.PI;
-            // [mate-suggest] the relation the two most likely mean goes first, marked, and Enter takes it
-            var likely = WorldMates.Likely(a.Kind, da, b.Kind, db);
-            if (likely is { } lk && !WorldMates.Fits(lk, a.Kind, b.Kind)) likely = null;
-            void Item(MateKind kind, string text, double value = 0, double value2 = 0)
-            {
-                if (!WorldMates.Fits(kind, a.Kind, b.Kind)) return;
-                bool suggested = kind == likely;
-                var mi = new MenuItem { Header = suggested ? Shell.Lang.T(text) + " · " + Shell.Lang.T("önerilen") : text };
-                if (suggested) mi.FontWeight = FontWeights.SemiBold;
-                mi.Click += (_, _) => AddMate(world, kind, a, b, value, value2);
-                if (suggested) menu.Items.Insert(0, mi);
-                else menu.Items.Add(mi);
-            }
-
-            // [no-explanations] names and values; what each does is in the docs
-            Item(MateKind.Mate, "Yüz yüze");
-            Item(MateKind.Flush, "Aynı hiza");
-            Item(MateKind.Concentric, "Eş eksenli");
-            Item(MateKind.Parallel, "Paralel");
-            Item(MateKind.Perpendicular, "Dik");
-            Item(MateKind.Gear, "Dişli", 20, 20);   // [montaj-ortami] two turning axes; the teeth are set in the inspector
-            Item(MateKind.Distance, Shell.Lang.T("Mesafe") + $" · {distance * 1000:0.##} mm", Math.Round(distance, 6));
-            Item(MateKind.Angle, Shell.Lang.T("Açı") + $" · {angle:0.#}°", Math.Round(angle, 2));
-            // [mate-limit] SolidWorks' advanced mates: a range around where it is now, both ends then set in the inspector
-            Item(MateKind.LimitDistance, Shell.Lang.T("Sınırlı mesafe") + $" · {distance * 1000:0.##} ± 10 mm", Math.Round(distance - 0.01, 6), Math.Round(distance + 0.01, 6));
-            Item(MateKind.LimitAngle, Shell.Lang.T("Sınırlı açı") + $" · {angle:0.#} ± 15°", Math.Round(Math.Max(0, angle - 15), 2), Math.Round(Math.Min(180, angle + 15), 2));
-            // [mate-adv] SolidWorks' symmetric and width: these two first, the plane or the other two faces picked next
-            void More(MateKind kind, string text, string next)
-            {
-                if (!WorldMates.Fits(kind, a.Kind, b.Kind)) return;
-                var mi = new MenuItem { Header = text };
-                mi.Click += (_, _) =>
-                {
-                    _matePending = (kind, new List<MateFeature> { a, b });
-                    W.Status = next;
-                };
-                menu.Items.Add(mi);
-            }
-
-            More(MateKind.Symmetric, "Simetrik…", "Simetrik: simetri düzlemi");
-            More(MateKind.Width, "Genişlik…", "Genişlik: oluğun öbür yüzü");
-            if (menu.Items.Count == 0)
-            {
-                W.Status = "Bu ikisi arasında kurulabilecek ilişki yok";
-                return;
-            }
-
-            OpenAtPointer(menu, () =>
-            {
-                if (likely != null && menu.Items[0] is MenuItem first) first.Dispatcher.BeginInvoke(new Action(() => first.Focus()), System.Windows.Threading.DispatcherPriority.Input);
-            });
         }
 
         /// <summary>[mate-adv] The symmetric mate's plane, or the width mate's groove face then tab face; the mate is made once all are in.</summary>

@@ -4199,8 +4199,8 @@ asamalar:
     alan: Arayüz
     oncelik: P1
     kim: Ana oturum
-    durum: yapilacak
-    kanit: docs/gelistirici/tasarim/montaj-ortami.md
+    durum: bitti
+    kanit: 'docs/gelistirici/tasarim/montaj-ortami.md Durum; Pages/WorldPage.MontajEnv.cs, MontajTree.cs, AssemblyUnit.cs, Measure.cs, PartMenu.cs, MatePanel.cs (mate panel, drag along free axes); TemplateSplit; --fault montaj-ortam, world-assembly, measure, hinge-frame, mate-panel'
     not: '5 Aralık: kullanıcı "montaj ile dünyanın farkı ne, iç içe girmiş"; program bir mühendislik ortamı, robot odaklı değil. Tasarım onaylandı ("buna göre başla").'
   - id: cap-nokta
     baslik: 'Nesnenin kendi döndürme noktası'
