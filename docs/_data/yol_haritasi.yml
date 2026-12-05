@@ -4835,7 +4835,10 @@ asamalar:
     ayrinti: 'Eklemlerde ve dişli çiftlerinde boşluk (backlash) ve onun konum hatasına, titreşime ve darbeye etkisi.'
     alan: Fizik
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-05
+    commit: 2b9459ac
+    kanit: 'Servonun backlash ayarı: boşlukta kol dişliden bağımsız, dişli boşluğu motorun boştaki hızıyla kapatır; 4° boşluklu SG90 geri dönüşte 5,0 ms geç (kuram 4,14 ms, 1 ms adım içinde). Dişli bağlarında boşluk zaten vardı. BacklashTests'
     kim: Fizik oturumu
     dis: 'H B.7'
     baglanti: gelistirici/tasarim/fizik-0.13.md
