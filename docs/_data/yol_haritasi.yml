@@ -5041,10 +5041,10 @@ asamalar:
     alan: AI ajanları
     oncelik: P1
     kim: Test ve API oturumu
-    durum: kismen
-    tarih: 2026-12-01
-    kanit: CoreSim/src/RobotTwin.CoreSim/Firmware/ArduinoCli.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/FirmwareBuildTests.cs
-    not: 'firmware.build çizimi derler (AVR: arduino-cli, uygulamanın bulduğu gibi; ESP32, Pico, STM32: dünyada koşu başlarken), GCC iletilerini dosya, satır, sütun ve önemiyle verir, derlenince karta yükleyip koşuyu baştan başlatır; dünyadaki kart kodu tutar (sıfırlama, geri dönme, deney). Derlenmeyen çizim bir yanıttır, hata değil. Deney junit.xml''i zaten veriyor; MCP''de build_firmware, Python''da build_firmware(). Kalan: ESP32 ve Pico derleme iletilerinin de satır satır gelmesi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
+    durum: bitti
+    tarih: 2026-12-06
+    kanit: 'CoreSim/tests/RobotTwin.CoreSim.Tests/Esp32BuildMessagesTests.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/FirmwareBuildTests.cs'
+    not: 'firmware.build çizimi derler (AVR: arduino-cli, uygulamanın bulduğu gibi; ESP32, Pico, STM32: dünyada koşu başlarken), GCC iletilerini dosya, satır, sütun ve önemiyle verir, derlenince karta yükleyip koşuyu baştan başlatır; dünyadaki kart kodu tutar (sıfırlama, geri dönme, deney). Derlenmeyen çizim bir yanıttır, hata değil. Deney junit.xml''i zaten veriyor; MCP''de build_firmware, Python''da build_firmware(). Kalan: ESP32 ve Pico derleme iletilerinin de satır satır gelmesi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: ESP32, Pico ve STM32''nin derleme iletileri de dosya, satır ve sütunla geliyor (önbellekteki başarısız derlemeden de).'
   - id: ai-gorev
     baslik: 'Görev tanımı'
     ayrinti: 'Amaç, ödül, bitiş koşulu ve gözlem/eylem uzayları JSON bir görev dosyasında; Gymnasium ortamı ve deney ondan kurulur, aynı görev başka bir dünyaya taşınır.'

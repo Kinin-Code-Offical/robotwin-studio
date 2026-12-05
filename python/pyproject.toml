@@ -20,3 +20,6 @@ robotwin-mcp = "robotwin.mcp:main"
 
 [tool.setuptools]
 packages = ["robotwin"]
+
+[tool.setuptools.package-data]
+robotwin = ["mcp_schemas.json"]   # the MCP tools' schemas from the API (tools/scripts/gen_mcp_schemas.py)

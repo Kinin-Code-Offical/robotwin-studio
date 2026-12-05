@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -33,6 +34,39 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         /// <summary>Why the last build on this thread gave no DLL (no compiler, the sketch's first error); null after one that did.</summary>
         public static string? LastError => _lastError;
 
+        [ThreadStatic]
+        private static List<CompilerDiagnostic>? _lastDiagnostics;
+
+        /// <summary>
+        /// [ai-yazilim-dongusu] Every message of the last failed build on this thread (errors, warnings, notes), each by the
+        /// sketch's file, line and column (the preprocessor's #line points them at the .ino); kept beside the failed build so a
+        /// cached failure gives them again. Empty when the build did not reach the compiler.
+        /// </summary>
+        public static IReadOnlyList<CompilerDiagnostic> LastDiagnostics => (IReadOnlyList<CompilerDiagnostic>?)_lastDiagnostics ?? Array.Empty<CompilerDiagnostic>();
+
+        private static void WriteDiagnostics(string path, IEnumerable<CompilerDiagnostic> list) =>
+            File.WriteAllLines(path, list.Select(d => string.Join("\t", Path.GetFileName(d.File), d.Line.ToString(CultureInfo.InvariantCulture),
+                d.Column.ToString(CultureInfo.InvariantCulture), d.Severity.ToString(), d.Code, d.Message.Replace('\t', ' ').Replace('\n', ' '))), new UTF8Encoding(false));
+
+        private static List<CompilerDiagnostic> ReadDiagnostics(string path)
+        {
+            var list = new List<CompilerDiagnostic>();
+            if (!File.Exists(path)) return list;
+            foreach (var line in File.ReadAllLines(path))
+            {
+                var f = line.Split('\t');
+                if (f.Length < 6) continue;
+                list.Add(new CompilerDiagnostic
+                {
+                    File = f[0], Line = int.TryParse(f[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int l) ? l : 0,
+                    Column = int.TryParse(f[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out int c) ? c : 0,
+                    Severity = Enum.TryParse<CompilerSeverity>(f[3], out var sev) ? sev : CompilerSeverity.Error, Code = f[4], Message = f[5],
+                });
+            }
+
+            return list;
+        }
+
         /// <summary>A builder for <see cref="Automation.RunnerOptions.Esp32Builder"/> (or the Pico's): the DLL's path, or null.</summary>
         public static Func<string, string?> Builder(string? root = null, IReadOnlyList<string>? libraryRoots = null, string target = "esp32") =>
             source => Build(source, root ?? DefaultRoot, libraryRoots ?? DefaultLibraryRoots, target);
@@ -40,6 +74,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         public static string? Build(string source, string root, IReadOnlyList<string> libraryRoots, string target = "esp32")
         {
             _lastError = null;
+            _lastDiagnostics = null;
             string libs = Esp32SketchCompiler.LibraryStamp(source, libraryRoots);
             string dir = Path.Combine(root, target, "abi" + Esp32CoSimulation.AbiVersion + "-" + FirmwareSource.HashOf(target + "\n" + source)
                 + "-h" + Esp32SketchCompiler.ShimStamp + (libs.Length > 0 ? "-l" + libs : string.Empty));
@@ -48,6 +83,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             if (File.Exists(failed))
             {
                 _lastError = File.ReadAllText(failed);
+                _lastDiagnostics = ReadDiagnostics(failed + ".tsv");
                 return null;
             }
 
@@ -86,6 +122,8 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
                 var error = build.Diagnostics.FirstOrDefault(d => d.Severity == CompilerSeverity.Error);
                 _lastError = error != null ? Path.GetFileName(error.File) + ":" + error.Line + ": " + error.Message : "the build failed";
+                _lastDiagnostics = build.Diagnostics.ToList();
+                WriteDiagnostics(failed + ".tsv", _lastDiagnostics);
                 File.WriteAllText(failed, _lastError);
                 return null;
             }

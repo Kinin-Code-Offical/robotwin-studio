@@ -96,7 +96,16 @@ namespace RobotTwin.CoreSim.Automation
             var watch = System.Diagnostics.Stopwatch.StartNew();
             r.Reset();
             var failed = r.EventsSince(0).Where(e => e.Code == EventCodes.FirmwareBuildFailed && (e.Source == board.Name || e.Source == board.RefDes || e.Source.StartsWith(board.ObjectId, StringComparison.OrdinalIgnoreCase))).ToList();
-            var answer = Answer(board, failed.Count == 0, failed.Select(e => new BuildDiagnostic { File = "sketch.ino", Message = e.English.Length > 0 ? e.English : e.Message }), true);
+            // [ai-yazilim-dongusu] the compiler's own messages by file, line and column when the build reached it; the run's sentence otherwise (no compiler, no builder)
+            var messages = failed.Count > 0 && Firmware.Esp32.Esp32SketchCache.LastDiagnostics is { Count: > 0 } said
+                ? said.Select(d => new BuildDiagnostic
+                {
+                    File = System.IO.Path.GetFileName(d.File), Line = d.Line, Column = d.Column,
+                    Severity = d.Severity == Firmware.Esp32.CompilerSeverity.Error ? "error" : d.Severity == Firmware.Esp32.CompilerSeverity.Warning ? "warning" : "note",
+                    Message = d.Code.Length > 0 ? d.Code + ": " + d.Message : d.Message,
+                }).ToList()
+                : failed.Select(e => new BuildDiagnostic { File = "sketch.ino", Message = e.English.Length > 0 ? e.English : e.Message }).ToList();
+            var answer = Answer(board, failed.Count == 0, messages, true);
             answer["took_s"] = J.N(watch.Elapsed.TotalSeconds);
             return answer;
         }
