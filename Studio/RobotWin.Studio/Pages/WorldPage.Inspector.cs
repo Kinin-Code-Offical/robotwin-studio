@@ -836,7 +836,7 @@ namespace RobotWin.Studio.Pages
             var o = world?.Find(Scene.Selected);
             if (o == null || _session.State == SimState.Stopped || _session.Circuit == null)
             {
-                _live.Text = "Simülasyon çalışırken burada sıcaklık, akım, açı ve gerilimler görünür.";
+                _live.Text = "Simülasyon durdu";
                 return;
             }
 

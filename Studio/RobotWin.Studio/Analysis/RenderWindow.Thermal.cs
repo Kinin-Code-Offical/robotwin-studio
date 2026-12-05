@@ -227,7 +227,6 @@ namespace RobotWin.Studio.Analysis
 
             HotSpots(true, i);   // [r-isi-2] each warm part's hottest point, labelled
             legend.AppendLine($"Isı kamerası (demir paleti): siyah {low:0} °C → kırmızı → sarı → beyaz {high:0.0} °C");
-            legend.AppendLine("İmleci bir parçanın üstüne getirin: o noktanın sıcaklığı görünür");
             if (hottest.Length > 0) legend.AppendLine("En sıcak: " + hottest);
         }
     }

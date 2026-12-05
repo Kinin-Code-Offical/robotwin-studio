@@ -191,7 +191,7 @@ namespace RobotWin.Studio.Pages
             var s = _armSolution;
             if (s == null)
             {
-                _armResult.Text = "Hedefi yazın ya da sahnede seçin, sonra Çöz'e basın.";
+                _armResult.Text = "Hedef yok";
                 return;
             }
 

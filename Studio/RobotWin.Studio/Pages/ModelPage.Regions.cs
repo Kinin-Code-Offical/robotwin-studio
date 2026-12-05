@@ -48,7 +48,7 @@ namespace RobotWin.Studio.Pages
                 row.Children.Add(name);
                 Props.Children.Add(row);
                 if (stale > 0)
-                    Caption(Shell.Lang.T($"{stale} yüzü artık parçada yok (ağ değişti): yüzleri yeniden seçip 'Seçili yüzler bu bölge olsun' deyin."));
+                    Caption(Shell.Lang.T($"{stale} yüz artık yok"));
 
                 var host = new StackPanel { Margin = new Thickness(12, 0, 0, 0) };
                 Props.Children.Add(host);

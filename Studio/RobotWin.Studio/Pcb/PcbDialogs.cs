@@ -59,7 +59,7 @@ namespace RobotWin.Studio.Pcb
                 blind.IsEnabled = st.CopperLayers >= 4;
                 double min = st.MinimumThickness(outer);
                 thin.Visibility = st.Thickness + 1e-9 < min ? Visibility.Visible : Visibility.Collapsed;
-                thin.Text = $"Bu yığın en az {min:0.00} mm kalınlık ister: kart kalınlığını artırın ya da prepreg'i inceltin.";
+                thin.Text = $"Yığın en az {min:0.00} mm";
                 table.Children.Clear();
                 foreach (var l in st.Build(outer))
                 {

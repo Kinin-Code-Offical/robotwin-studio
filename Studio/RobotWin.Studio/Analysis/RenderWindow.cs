@@ -1125,7 +1125,7 @@ namespace RobotWin.Studio.Analysis
                 _benchPick.Items.Clear();
                 foreach (var b in series) _benchPick.Items.Add(new ComboBoxItem { Content = b.Name, Tag = b });
                 if (_benchPick.Items.Count > 0) _benchPick.SelectedIndex = 0;
-                _benchResult.Text = $"{Path.GetFileName(dlg.FileName)}: {series.Count} sinyal, {series.FirstOrDefault()?.T.Length ?? 0} örnek, {series.FirstOrDefault()?.T.LastOrDefault() ?? 0:0.###} s. Soldan karşılaştırılacak simülasyon kanalını seçin.";
+                _benchResult.Text = $"{Path.GetFileName(dlg.FileName)}: {series.Count} sinyal, {series.FirstOrDefault()?.T.Length ?? 0} örnek, {series.FirstOrDefault()?.T.LastOrDefault() ?? 0:0.###} s";
             }
             catch (Exception ex) when (ex is IOException || ex is FormatException || ex is UnauthorizedAccessException)
             {
@@ -1140,7 +1140,7 @@ namespace RobotWin.Studio.Analysis
             var c = item == null ? null : _result.Channels.Find((string)item.Tag);
             if (c == null)
             {
-                _benchResult.Text = "Önce soldan bir simülasyon kanalı seçin (ör. servonun akımı).";
+                _benchResult.Text = "Kanal seçilmedi";
                 return;
             }
 
@@ -1645,7 +1645,7 @@ namespace RobotWin.Studio.Analysis
 
             if (now.Count == 0)
             {
-                legend.AppendLine("Bu renderda basınç kaydı yok (silindir, kompresör, hidrolik ünite ya da gaz kabı).");
+                legend.AppendLine("Basınç kaydı yok");
                 return tints;
             }
 
@@ -1830,7 +1830,7 @@ namespace RobotWin.Studio.Analysis
             mat.Children.Add(new DiffuseMaterial(HeatBrush));
             mat.Children.Add(new EmissiveMaterial(HeatBrush) { Color = Color.FromRgb(170, 170, 170) });
             g.Children.Add(new GeometryModel3D(mesh, mat) { BackMaterial = mat });
-            legend.AppendLine($"Hava (t = {a.Time:0.00} s): havayla taşınan duman, {n} parçacık hareket ediyor; mavi yavaş, kırmızı {vmax:0.##} m/s. Havanın hareketli parçalara kuvveti {SiValue.Format(a.Force.Length, "N")}.");
+            legend.AppendLine($"Hava (t = {a.Time:0.00} s): {n} parçacık · en hızlı {vmax:0.##} m/s · kuvvet {SiValue.Format(a.Force.Length, "N")}");
         }
 
         /// <summary>A thin tube along a streamline (x, y, z, speed per point), texture u = speed / max for the heat colours.</summary>
@@ -1942,7 +1942,7 @@ namespace RobotWin.Studio.Analysis
         public void ShowLive(AnalysisResult r)
         {
             Show(r);
-            _status.Text = $"Canlı koşunun kendi kaydı: {r.SimulatedSeconds:0.###} s, {r.Channels.Count} kare, {r.Serial.Count} seri satırı, {r.Logic.Count} pin izi. Render tam fizikle (gerilme, akış, ısı) yeniden hesaplar.";
+            _status.Text = $"Canlı koşu kaydı: {r.SimulatedSeconds:0.###} s · {r.Channels.Count} kare · {r.Serial.Count} seri satırı · {r.Logic.Count} pin izi";
         }
 
         /// <summary>Shows a saved render of this world (its poses are matched to the world's objects by id).</summary>

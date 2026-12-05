@@ -30,7 +30,7 @@ namespace RobotWin.Studio.Shell
             root.Children.Add(_name);
             root.Children.Add(new TextBlock
             {
-                Text = "Pin olacak hatlar (karttaki konnektörlere giden hatlar ve GND önceden seçili). İç devre, başka bir projeye eklendiğinde tümüyle simüle edilir.",
+                Text = "Pin olacak hatlar",
                 Style = (Style)Application.Current.FindResource("Text.Caption"),
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 14, 0, 6)

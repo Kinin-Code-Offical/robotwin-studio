@@ -204,11 +204,6 @@ namespace RobotWin.Studio.Analysis
         {
             var card = new StackPanel { Margin = new Thickness(24, 20, 24, 20) };
             card.Children.Add(new TextBlock { Text = Lang.T("Ne render edilsin?"), FontSize = 22, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White });
-            card.Children.Add(new TextBlock
-            {
-                Text = Lang.T("Bir hazır seçim render'ı hemen başlatır. Soldaki katalogdan tek tek de seçebilirsiniz."),
-                FontSize = 13, Foreground = new SolidColorBrush(Color.FromRgb(0xD8, 0xD9, 0xDE)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 14),
-            });
             var grid = new UniformGrid { Columns = 2 };
             foreach (var (key, name, tip) in _presetInfo)
                 grid.Children.Add(ChoiceButton(Lang.T(name), Lang.T(tip), () =>

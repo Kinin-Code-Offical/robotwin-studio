@@ -112,18 +112,18 @@ namespace RobotWin.Studio.Pages
             {
                 if (_ed.Doc.Find(id) is { } target) _ed.Drill(target, point, normal, placed);
             };
-            _ed.Status(Lang.T($"{HoleWizard.Describe(placed)}: deliği açmak için nesnenin yüzeyine tıklayın · sağ tık: bitir"));
+            _ed.Status(HoleWizard.Describe(placed));
         }
 
         private void StartShell()
         {
             if (_ed.Mode != EditorMode.Edit)
             {
-                _ed.Status("Kabuk düzenleme modunda çalışır: Tab, sonra açılacak yüzleri seçin (3: yüz)");
+                _ed.Status("Kabuk: düzenleme modu gerekli");
                 return;
             }
 
-            if (_ed.SelectedFaceList().Count == 0) _ed.Status("Kabuk: açılacak yüz seçilmedi; gövde içi boş kapalı kabuk olur");
+            if (_ed.SelectedFaceList().Count == 0) _ed.Status("Kabuk: açık yüz yok · kapalı kabuk");
             _vp.StartModal(ModalKind.Solidify);
         }
     }

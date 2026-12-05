@@ -119,11 +119,6 @@ namespace RobotWin.Studio.Modeling
             var root = new DockPanel { Margin = new Thickness(22, 18, 22, 16) };
             var head = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
             head.Children.Add(new TextBlock { Text = "Ölçülü eskiz", Style = R<Style>("Text.Title"), FontSize = 18 });
-            head.Children.Add(new TextBlock
-            {
-                Text = "Kabaca çizin, sonra ilişki ve ölçü verin: çizim ölçülere oturur. Kapalı çizgi ve yay döngüleri profil olur; en büyüğü dış şekil, içindekiler delik.",
-                Style = R<Style>("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0)
-            });
             DockPanel.SetDock(head, Dock.Top);
             root.Children.Add(head);
 
@@ -171,11 +166,6 @@ namespace RobotWin.Studio.Modeling
 
             _construction.Style = R<Style>("Switch");
             left.Children.Add(_construction);
-            left.Children.Add(new TextBlock
-            {
-                Text = "Yakın noktaya tıklamak onu paylaşır; neredeyse yatay ya da dikey çizilen çizgi öyle kalır.",
-                Style = R<Style>("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0)
-            });
             DockPanel.SetDock(left, Dock.Left);
             root.Children.Add(left);
 

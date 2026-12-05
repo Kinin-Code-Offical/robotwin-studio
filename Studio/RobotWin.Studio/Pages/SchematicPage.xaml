@@ -150,8 +150,6 @@
                 </Border>
                 <StackPanel x:Name="EmptyHint" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" MaxWidth="340">
                     <TextBlock Text="Boş sayfa" Style="{StaticResource Text.Subtitle}" HorizontalAlignment="Center" FontWeight="Normal"/>
-                    <TextBlock Style="{StaticResource Text.Caption}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,6,0,0" LineHeight="17"
-                               Text="Soldan bir parça seçip tuvale tıklayın. Bir pinden başlayıp başka bir pine tıklayarak kablo çekin."/>
                 </StackPanel>
                 <StackPanel x:Name="WorldBoards" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,170,0,0" MaxWidth="420" Visibility="Collapsed"/>
                 <Border x:Name="ToastHost" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="12,12,12,0" Visibility="Collapsed"

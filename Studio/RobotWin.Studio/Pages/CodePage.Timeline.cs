@@ -57,12 +57,12 @@ namespace RobotWin.Studio.Pages
             var p = DebugKey is { } key && FirmwareDebugger.ProgramFor(key) is { IsAvr: true } avr ? avr : null;   // [d8-7] an emulated MCU's
             if (p == null)
             {
-                TimelineNote.Text = "Kart çalışırken pinleri ve kesmeleri burada bir mantık analizörü gibi görürsünüz.";
+                TimelineNote.Text = "Kart çalışmıyor";
                 return;
             }
 
             string edge = Timeline.RightEdge.ToString("0.000000", CultureInfo.CurrentCulture);
-            TimelineNote.Text = $"Pencere {TimelineView.Duration(Timeline.Window)} · sağ kenar t = {edge} s · tekerlek yakınlaştırır, sürükleme geri kaydırır, çift tık şimdiye döner";
+            TimelineNote.Text = $"Pencere {TimelineView.Duration(Timeline.Window)} · sağ kenar t = {edge} s";
         }
 
         /// <summary>[timeline] Brings the Zaman çizelgesi tab to the front (for checks and snapshots).</summary>

@@ -27,7 +27,7 @@ namespace RobotWin.Studio.Pages
             }
 
             Section("Kesit yükseklikleri");
-            Caption("Her kesitin Z yüksekliği, alttan üste: \"0; 25; 50\" (mm). Gövde kesitlerden eğrilerle geçer; Uçlarda dik açıkken uç kesitlerden dik çıkar.");
+            Caption("Z (mm), alttan üste: 0; 25; 50");
             var heights = spec.Heights;
             var box = new TextBox
             {

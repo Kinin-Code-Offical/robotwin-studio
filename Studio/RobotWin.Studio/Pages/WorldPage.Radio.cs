@@ -335,7 +335,7 @@ namespace RobotWin.Studio.Pages
                 var o = World?.Find(Scene.Selected);
                 if (o == null || radio == null)
                 {
-                    _radioLive.Text = "Simülasyon çalışırken burada bağlantı durumu, RSSI ve paket sayıları görünür.";
+                    _radioLive.Text = "Simülasyon durdu";
                 }
                 else if (_session.GamepadNodeOf(o.Id) is { } pad)
                 {

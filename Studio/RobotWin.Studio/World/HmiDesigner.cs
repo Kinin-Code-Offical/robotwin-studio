@@ -549,7 +549,7 @@ namespace RobotWin.Studio.World
             if (w.Kind == HmiWidget.Navigate)
             {
                 var targets = Panel.ScreenNames.Where(n => n != Screen).ToList();
-                if (targets.Count == 0) _props.Children.Add(Caption(Lang.T("Panelde başka ekran yok: soldan + Ekran ile ekleyin."), 0));
+                if (targets.Count == 0) _props.Children.Add(Caption(Lang.T("Başka ekran yok"), 0));
                 else _props.Children.Add(Row(Lang.T("Açtığı ekran"), Combo(targets, targets.Contains(w.Target) ? w.Target : targets[0], v => Set("ekran düğmesi", () => w.Target = v)), 160));
             }
 
@@ -697,11 +697,6 @@ namespace RobotWin.Studio.World
         private void BuildAlarms()
         {
             _alarms.Children.Clear();
-            _alarms.Children.Add(new TextBlock
-            {
-                Text = Lang.T("Her alarm bir PLC değişkenine bağlıdır: düzeyi (HH çok yüksek, H yüksek, L düşük, LL çok düşük, mesaj), koşulu ve eşiği, operatörün okuyacağı metni. Çalışırken koşul tutunca gelir, bırakınca gider; panelin alarm listesinde onaylanana kadar kalır."),
-                TextWrapping = TextWrapping.Wrap, Style = R<Style>("Text.Caption"), Margin = new Thickness(0, 0, 0, 10),
-            });
             var plcs = Plcs;
             if (plcs.Count == 0)
             {

@@ -124,7 +124,7 @@ namespace RobotWin.Studio.Analysis
 
             if (mesh.Positions.Count == 0)
             {
-                legend.AppendLine(Shell.Lang.T("Ağ kenarları: bu karede çözülmüş bir ağ yok (gerilme, parça içi ısı alanı ya da havanın kesiti)"));
+                legend.AppendLine(Shell.Lang.T("Bu karede çözülmüş ağ yok"));
                 return;
             }
 

@@ -104,7 +104,7 @@ namespace RobotWin.Studio.Pages
             _acSource.SelectedItem = keepSource != null && _acSource.Items.Contains(keepSource) ? keepSource : _acSource.Items.Count > 0 ? _acSource.Items[0] : null;
             _acOut.SelectedItem = keepOut != null && _acOut.Items.Contains(keepOut) ? keepOut : _acOut.Items.Count > 0 ? _acOut.Items[_acOut.Items.Count - 1] : null;
             _acRef.SelectedIndex = 0;
-            if (_acSource.Items.Count == 0 && _acResult != null) _acResult.Text = "Devrede gerilim kaynağı yok: bir pil, güç kaynağı ya da sinyal üreteci ekleyin.";
+            if (_acSource.Items.Count == 0 && _acResult != null) _acResult.Text = "Devrede gerilim kaynağı yok";
         }
 
         private void RunAc()
@@ -129,7 +129,7 @@ namespace RobotWin.Studio.Pages
                 var points = sim.AcResponse(source, outNode, refNode, AnalogSimulator.Decades(from, to, 30)).Where(p => !double.IsNaN(p.Gain.Real)).ToList();
                 if (points.Count == 0)
                 {
-                    _acResult.Text = "Çözüm yok: devre bu kaynakla tekil (kaynağın uçları kısa ya da açık mı?).";
+                    _acResult.Text = "Çözüm yok: devre tekil";
                     return;
                 }
 

@@ -63,7 +63,7 @@ namespace RobotWin.Studio.Pages
             {
                 Outliner.Children.Add(new TextBlock
                 {
-                    Text = "Henüz parça yok. Shift+A ile şekil ya da Kütüphane panelinden hazır parça ekleyin. Bir dosyada istediğiniz kadar parça olur: en üstteki her nesne ayrı bir parçadır, altına bağlanan (Ctrl+P) nesneler onunla tek parça olur. Bitince 'Montaja gönder'.",
+                    Text = "Parça yok",
                     Style = (Style)FindResource("Text.Caption"),
                     TextWrapping = TextWrapping.Wrap,
                     Margin = new Thickness(8, 4, 8, 0)
@@ -777,7 +777,7 @@ namespace RobotWin.Studio.Pages
             spec.Sketch ??= new Sketch2D { Outer = new SketchShape { Kind = SketchShapeKind.Custom, Points = new List<double> { 0, 0, 10, 0, 10, 10, 0, 10 } } };
             var outer = spec.Sketch.Outer;
             Section("Profil noktaları", "yarıçap, yükseklik");
-            Caption("Z ekseni etrafında döndürülen kesit: \"r,z; r,z; …\" (mm). Örnek kasnak: 3,0; 15,0; 15,2; 12,4; 12,8; 15,10; 15,12; 3,12");
+            Caption("r,z; r,z; … (mm)");
             string text = outer.Kind == SketchShapeKind.Custom && outer.Points != null
                 ? string.Join("; ", Enumerable.Range(0, outer.Points.Count / 2).Select(i => string.Format(CultureInfo.InvariantCulture, "{0:0.###},{1:0.###}", outer.Points[2 * i], outer.Points[2 * i + 1])))
                 : string.Empty;
@@ -794,7 +794,7 @@ namespace RobotWin.Studio.Pages
                     double r = rr.Value, z = zz.Value;
                     if (xy.Length != 2 || !rr.Ok || !zz.Ok)
                     {
-                        _ed.Status("Profil okunamadı: her nokta \"r,z\" biçiminde, noktalar ';' ile ayrılmalı");
+                        _ed.Status("Profil okunamadı: r,z; r,z; …");
                         return;
                     }
 
@@ -1026,7 +1026,6 @@ namespace RobotWin.Studio.Pages
             string text = own is { } first && ownFirst ? stats.InFrame(first).Report(title, Shell.Lang.T, "nesnenin eksenleri") : stats.Report(title, Shell.Lang.T);
             var panel = new StackPanel { Width = 560 };
             panel.Children.Add(new TextBlock { Text = Shell.Lang.T("Kütle özellikleri"), Style = (Style)FindResource("Text.Title"), FontSize = Shell.TypeScale.Heading, Margin = new Thickness(0, 0, 0, 4) });
-            panel.Children.Add(new TextBlock { Text = Shell.Lang.T("Malzemenin yoğunluğu ve doluluk oranıyla; ağırlık merkezi ve tensör seçilen eksenlerde."), Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
             var box = new TextBox
             {
                 Text = text, IsReadOnly = true, FontFamily = (FontFamily)FindResource("F.Mono"), FontSize = 12, TextWrapping = TextWrapping.NoWrap,

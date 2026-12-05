@@ -48,11 +48,6 @@ namespace RobotWin.Studio.Pages
             var popup = new Popup { PlacementTarget = anchor, Placement = PlacementMode.Bottom, StaysOpen = false, AllowsTransparency = false };
             var root = new StackPanel { Width = 330, Margin = new Thickness(12, 10, 12, 12) };
             root.Children.Add(new TextBlock { Text = Lang.T("Damla (teardrop)"), FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
-            root.Children.Add(new TextBlock
-            {
-                Text = Lang.T("İnce hattın ped ya da via'ya girdiği yerde bakır pedden hatta doğru genişler: delik kayarsa, aşındırma yerse ya da kart esnerse bağlantı kopmaz. Başka ağlara kural aralığından yakın düşecek damla daraltılır ya da konmaz."),
-                Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8)
-            });
 
             CheckBox Switch(string text, bool value, Action<TeardropSettings, bool> set)
             {

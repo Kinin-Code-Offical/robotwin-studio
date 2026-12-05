@@ -347,7 +347,7 @@ namespace RobotWin.Studio.Pages
             if (boards.Count == 0) return;
             WorldBoards.Children.Add(new TextBlock
             {
-                Text = $"Açık dünya \u201C{world!.Title}\u201D projeden ayrı bir belgedir. Kartları:",
+                Text = $"Açık dünya \u201C{world!.Title}\u201D · kartlar",
                 Style = (Style)FindResource("Text.Caption"), TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8)
             });
             foreach (var o in boards.Take(8))

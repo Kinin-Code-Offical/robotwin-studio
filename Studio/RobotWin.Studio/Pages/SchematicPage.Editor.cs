@@ -578,8 +578,8 @@ namespace RobotWin.Studio.Pages
             var ids = FootprintLibrary.KnownIds.Concat(FootprintLibrary.UserIds).Distinct(StringComparer.OrdinalIgnoreCase)
                 .Select(id => (Id: id, Fp: FootprintLibrary.Get(id))).Where(x => x.Fp != null).ToList();
             var body = new StackPanel();
-            body.Children.Add(Caption($"{part.RefDes}: {pads} pin/pad gerekiyor. Uyumlu kılıflar üstte (✓)."));
-            var filter = new TextBox { Tag = "Kılıf ara (DIP, TO92, 0805…)" };
+            body.Children.Add(Caption($"{part.RefDes}: {pads} pin"));
+            var filter = new TextBox { Tag = "Kılıf ara" };
             body.Children.Add(filter);
             var list = new ListBox { Height = 280, Margin = new Thickness(0, 8, 0, 0) };
             body.Children.Add(list);

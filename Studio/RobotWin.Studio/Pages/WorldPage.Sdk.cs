@@ -498,7 +498,7 @@ namespace RobotWin.Studio.Pages
                 var o = World?.Find(Scene.Selected);
                 if (o == null || rt == null)
                 {
-                    _sdkLive.Text = "Çalışırken: rüzgâr, havaya göre hız, sürükleme ve betik kuvvetleri.";
+                    _sdkLive.Text = "Simülasyon durdu";
                 }
                 else if (rt.Readout(o.Id) is { } r)
                 {

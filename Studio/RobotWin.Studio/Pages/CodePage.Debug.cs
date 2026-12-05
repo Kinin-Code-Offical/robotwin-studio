@@ -149,12 +149,12 @@ namespace RobotWin.Studio.Pages
             DebugOver.IsEnabled = DebugInto.IsEnabled = DebugOut.IsEnabled = paused && lines;
             DebugClear.IsEnabled = count > 0;
             DebugDot.Fill = (Brush)FindResource(p == null ? "B.TextSecondary" : p.IsHalted ? "B.Warning" : "B.Success");
-            string marks = count == 0 ? "kesme noktası yok (satır numarasına tıklayın)" : count + " kesme noktası";
-            if (p == null) DebugState.Text = $"{marks} · kart çalışmıyor: Karta yükle ve çalıştır (F5) ile başlayın";
+            string marks = count == 0 ? "kesme noktası yok" : count + " kesme noktası";
+            if (p == null) DebugState.Text = $"{marks} · kart çalışmıyor";
             else if (p.IsHalted) DebugState.Text = $"Durdu · {StopText(p)}";
             else if (p.Chip != null) DebugState.Text = "Çalışıyor";   // [d8-9] the emulated ESP32: registers and memory, no lines
-            else if (!lines) DebugState.Text = "Çalışıyor · bu yazılım burada derlenmedi; satırda durmak için Karta yükle ve çalıştır (F5) ile yeniden derleyin";
-            else if (paused) DebugState.Text = $"Duraklatıldı · {marks} · Adım ile kodun bir sonraki satırına gidin";
+            else if (!lines) DebugState.Text = "Çalışıyor · bu yazılım burada derlenmedi";
+            else if (paused) DebugState.Text = $"Duraklatıldı · {marks}";
             else DebugState.Text = $"Çalışıyor · {marks}";
             if (p != null && lines && FirmwareFor(key) is { IsBuildCurrent: false }) DebugState.Text += " · kod son yüklemeden sonra değişti: satırlar kayabilir";
             ShowVariables();
@@ -239,7 +239,7 @@ namespace RobotWin.Studio.Pages
             if (p == null)
             {
                 VariablesList.ItemsSource = null;
-                VariablesNote.Text = "Kart çalışırken programın değişkenleri burada görünür; bir kesme noktasında durduğunda o anki değerleriyle.";
+                VariablesNote.Text = "Kart çalışmıyor";
                 return;
             }
 
@@ -253,7 +253,7 @@ namespace RobotWin.Studio.Pages
             if (p.Info == null)
             {
                 VariablesList.ItemsSource = null;
-                VariablesNote.Text = "Bu yazılım burada derlenmedi (örneğin hazır bir örneğin yazılımı): değişkenleri görmek için Karta yükle ve çalıştır (F5) ile derleyin.";
+                VariablesNote.Text = "Bu yazılım burada derlenmedi";
                 return;
             }
 
@@ -304,7 +304,7 @@ namespace RobotWin.Studio.Pages
             VariablesList.ItemsSource = rows;
             if (locals > 0)
             {
-                VariablesNote.Text = Lang.T("Önce seçili çerçevenin parametreleri ve yerelleri (yazmaçta, yığında ya da derleyicinin başkalarından hesapladığı değer), sonra global ve static değişkenler; \"iyileştirildi\": derleyici bu noktada değerini tutmuyor.");
+                VariablesNote.Text = string.Empty;
                 return;
             }
 

@@ -43,7 +43,7 @@ namespace RobotWin.Studio.Pages
             BuildLibrary();
             HookLibraryDrop();   // [model-kutuphane] a tile dropped on the view is added there
             OnEditorChanged(ModelChange.All);
-            StatusText.Text = "Shift+A ekle · G/R/S taşı-döndür-ölçekle (sonra X/Y/Z ve sayı) · Tab düzenleme modu · orta tuş döndür, Shift+orta kaydır, tekerlek yakınlaştır";
+            StatusText.Text = string.Empty;
             Loaded += (_, _) =>
             {
                 if (_ed.Doc.Objects.Count == 0 && !_loadedOnce)
@@ -411,7 +411,7 @@ namespace RobotWin.Studio.Pages
             ToolScale.IsChecked = tool == ModelTool.Scale;
             ToolMeasure.IsChecked = tool == ModelTool.Measure;
             if (tool != ModelTool.Measure) _vp.ClearMeasure();
-            else _ed.Status("Ölç: ilk noktaya, sonra ikinci noktaya tıklayın (köşelere yapışır) · Esc bitir");
+            else _ed.Status("Ölç");
             _vp.RefreshOverlays();
         }
 
@@ -466,7 +466,7 @@ namespace RobotWin.Studio.Pages
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var added = _ed.AddPart(id, at ?? DropPoint());
-            if (added.Count > 0) _ed.Status($"{added[0].Name} eklendi ({sw.ElapsedMilliseconds} ms) · ölçüleri Özellikler panelinden değiştirin");
+            if (added.Count > 0) _ed.Status($"{added[0].Name} eklendi ({sw.ElapsedMilliseconds} ms)");
         }
 
         private void ShowShadingMenu()
@@ -835,7 +835,7 @@ namespace RobotWin.Studio.Pages
             var sent = new List<WorldObject>();
             if (roots.Count == 0)
             {
-                _ed.Status("Montaja gönderilecek parça yok · Shift+A ile şekil ekleyin");
+                _ed.Status("Montaja gönderilecek parça yok");
                 return sent;
             }
 
@@ -943,7 +943,7 @@ namespace RobotWin.Studio.Pages
             var set = ExportSet();
             if (set.Count == 0)
             {
-                _ed.Status("Dünyaya gönderilecek nesne yok · Shift+A ile şekil ekleyin");
+                _ed.Status("Dünyaya gönderilecek nesne yok");
                 return null;
             }
 
@@ -973,7 +973,7 @@ namespace RobotWin.Studio.Pages
             wo.Infill = main.Infill;
             wo.Color = main.Color;
             w.CommitWorldChange($"'{name}' dünyaya eklendi ({stats.MassG:0.#} g)");
-            _ed.Status($"'{wo.Name}' dünyaya eklendi · {stats.Size.X:0.#}×{stats.Size.Y:0.#}×{stats.Size.Z:0.#} mm · {stats.MassG:0.#} g ({main.Material}) · Dünya sayfasında görün");
+            _ed.Status($"'{wo.Name}' dünyaya eklendi · {stats.Size.X:0.#}×{stats.Size.Y:0.#}×{stats.Size.Z:0.#} mm · {stats.MassG:0.#} g ({main.Material})");
             return wo;
         }
     }

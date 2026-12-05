@@ -22,7 +22,7 @@ namespace RobotWin.Studio.Pages
             Section("Profil (kesit)");
             ShapeEditor(spec.Sketch.Outer, false);
             Section("Yol noktaları", $"{spec.Path.Count / 3} nokta");
-            Caption("Kesitin taşındığı yol: \"x,y,z; x,y,z; …\" (mm). Köşelerde kesit ikiye bölen düzlemde durur, duvar kalınlığı korunur. Örnek kulp: -30,0,0; -30,0,30; 30,0,30; 30,0,0");
+            Caption("x,y,z; x,y,z; … (mm)");
             var path = spec.Path;
             string text = string.Join("; ", Enumerable.Range(0, path.Count / 3).Select(i => string.Format(CultureInfo.InvariantCulture, "{0:0.###},{1:0.###},{2:0.###}", path[3 * i], path[3 * i + 1], path[3 * i + 2])));
             var box = new TextBox { Text = text, TextWrapping = TextWrapping.Wrap, FontFamily = (FontFamily)FindResource("F.Mono"), FontSize = 12, Padding = new Thickness(6, 4, 6, 4), MinHeight = 48 };
@@ -34,7 +34,7 @@ namespace RobotWin.Studio.Pages
                     var xyz = triple.Split(',');
                     if (xyz.Length != 3 || !xyz.All(v => RobotTwin.CoreSim.Design.NumberInput.Read(v).Ok))
                     {
-                        _ed.Status("Yol okunamadı: her nokta \"x,y,z\" biçiminde, noktalar ';' ile ayrılmalı");
+                        _ed.Status("Yol okunamadı: x,y,z; x,y,z; …");
                         return;
                     }
 

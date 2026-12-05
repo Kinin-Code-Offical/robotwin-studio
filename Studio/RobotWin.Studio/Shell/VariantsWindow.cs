@@ -44,11 +44,6 @@ namespace RobotWin.Studio.Shell
 
             var panel = new StackPanel { Margin = new Thickness(26, 22, 26, 20), Width = 680 };
             panel.Children.Add(new TextBlock { Text = "Tasarım alternatifleri", Style = R<Style>("Text.Title"), FontSize = Shell.TypeScale.Heading });
-            panel.Children.Add(new TextBlock
-            {
-                Text = "Aynı devrenin sürümleri: bazı parçalar takılmaz, bazı değerler ya da parçalar başkadır. Seçili olan simüle edilir, BOM'a, üretim dosyalarına ve montaja girer. Bir alternatif seçiliyken parçanın değişikliğini denetçisinden yaparsınız.",
-                Style = R<Style>("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 14)
-            });
             panel.Children.Add(new ScrollViewer { Content = _list, MaxHeight = 360, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(0, 0, 6, 0) });
             panel.Children.Add(_compare);
 

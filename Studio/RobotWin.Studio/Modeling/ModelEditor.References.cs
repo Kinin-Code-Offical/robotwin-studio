@@ -72,7 +72,7 @@ namespace RobotWin.Studio.Modeling
                 Selected.Add(made.Id);
                 ActiveId = made.Id;
             }, ModelChange.All);
-            if (made != null) Status($"{made.Name}: {how} · G ile taşıyın, R ile döndürün");
+            if (made != null) Status($"{made.Name}: {how}");
         }
 
         /// <summary>Mirrored copies of the selected parts across the selected reference plane.</summary>

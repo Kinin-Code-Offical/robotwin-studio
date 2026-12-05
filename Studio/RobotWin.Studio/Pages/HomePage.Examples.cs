@@ -192,7 +192,7 @@ namespace RobotWin.Studio.Pages
                 guide = new Button
                 {
                     Content = Lang.T($"Rehberi başlat · düzey {level}"), Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(12, 4, 12, 4),
-                    ToolTip = Lang.T($"Öğrenme yolunun {level}. düzeyi ({MainWindow.LearningLevelNames[level - 1]}): örnek açılır, köşedeki kart adım adım ne yapacağınızı gösterir")
+                    ToolTip = Lang.T($"Düzey {level} · {MainWindow.LearningLevelNames[level - 1]}")
                 };
                 buttons.Children.Add(guide);
             }

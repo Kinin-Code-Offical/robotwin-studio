@@ -86,7 +86,7 @@ namespace RobotWin.Studio.Pages
             var top = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
             _libStatus = new TextBlock { Style = (Style)FindResource("Text.Caption"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
             DockPanel.SetDock(_libStatus, Dock.Right);
-            _libSearch = new TextBox { Tag = "Kütüphane ara: servo, lcd i2c, dht, json, Servo.h …", MinWidth = 280 };
+            _libSearch = new TextBox { Tag = "Kütüphane ara", MinWidth = 280 };
             var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
             timer.Tick += (_, _) =>
             {
@@ -122,9 +122,9 @@ namespace RobotWin.Studio.Pages
             string query = _libSearch.Text.Trim();
             _libList.Children.Clear();
             if (headers.Esp32)
-                _libList.Children.Add(Shell.Tips.Wrap("code", "ESP32: kurulu kütüphaneler", Note("ESP32: kurulu kütüphaneler çizimle birlikte simülasyon katmanına (HAL) derlenir. ESP32 yazmaçlarını doğrudan kullanan kütüphaneler derlenmeyebilir.")));   // [u18]
+                _libList.Children.Add(Shell.Tips.Wrap("code", "ESP32: kurulu kütüphaneler", Note("ESP32 · simülasyon katmanı (HAL)")));   // [u18]
             else if (!headers.CoreFound)
-                _libList.Children.Add(Note("Arduino AVR çekirdeği bulunamadı: Arduino derleyicisi kurulumun bir bileşenidir; Ayarlar → Güncellemeler → Bileşenleri değiştir ile ekleyin ya da Ayarlar → Derleyiciler'den kendi arduino-cli'nizi seçin. Tamamlama o zamana kadar sınırlıdır."));
+                _libList.Children.Add(Note("Arduino AVR çekirdeği bulunamadı"));
 
             var installed = headers.Libraries.ToList();
             if (query.Length == 0)

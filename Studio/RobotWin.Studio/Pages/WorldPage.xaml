@@ -10,8 +10,6 @@
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="560">
                 <t:Icon Data="{StaticResource I.World}" Size="44" Foreground="{DynamicResource B.Accent}" HorizontalAlignment="Left"/>
                 <TextBlock Text="Dünya: her şeyi bir araya getirin" Style="{StaticResource Text.Title}" Margin="0,16,0,6"/>
-                <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource B.TextSecondary}"
-                           Text="Bir dünyaya istediğiniz kadar kendi tasarladığınız kartı, servoları, motorları, pilleri, sensörleri, ekranları, mekanik parçaları ve 3D modelleri koyun; pinlerini kablolarla, gövdelerini bağlantılarla birleştirin. Hepsi tek bir devre ve tek bir fizik ortamı olarak birlikte simüle edilir."/>
                 <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
                     <Button Style="{StaticResource Btn.Primary}" Content="Yeni dünya" Padding="16,0" Click="OnNewWorld"/>
                     <Button Content="Bu devreyi yeni bir dünyaya koy" Margin="8,0,0,0" Padding="14,0" Click="OnWorldFromDesign"/>

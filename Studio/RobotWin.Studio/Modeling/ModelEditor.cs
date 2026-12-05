@@ -558,7 +558,7 @@ namespace RobotWin.Studio.Modeling
             var seeds = SelectedVertexSet();
             if (seeds.Count == 0)
             {
-                Status("Bağlı parçayı seçmek için önce bir nokta, kenar ya da yüz seçin");
+                Status("Seçim yok");
                 return;
             }
 
@@ -749,7 +749,7 @@ namespace RobotWin.Studio.Modeling
             var objs = SelectedObjects.ToList();
             if (active == null || objs.Count < 2)
             {
-                Status("Birleştirmek için en az iki nesne seçin (son seçilen etkin nesne olur)");
+                Status("En az iki nesne gerekli");
                 return;
             }
 
@@ -767,7 +767,7 @@ namespace RobotWin.Studio.Modeling
             var tools = SelectedObjects.Where(o => o != active).ToList();
             if (active == null || tools.Count == 0)
             {
-                Status("Boolean için iki nesne seçin: önce araç(lar), en son hedef (etkin) nesne");
+                Status("İki nesne gerekli");
                 return;
             }
 
@@ -935,7 +935,7 @@ namespace RobotWin.Studio.Modeling
             var children = SelectedObjects.Where(o => o != parent).ToList();
             if (parent == null || children.Count == 0)
             {
-                Status("Ebeveyn için önce çocukları, en son ebeveyni seçin");
+                Status("En az iki nesne gerekli");
                 return;
             }
 

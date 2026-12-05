@@ -147,7 +147,7 @@ namespace RobotWin.Studio.Pages
                 var faces = PickedFaces();
                 if (faces.Count == 0)
                 {
-                    _ed.Status(Lang.T("Önce düzenleme kipinde (Tab) yüz seçimiyle sabitlenecek yüzleri seçin."));
+                    _ed.Status(Lang.T("Yüz seçilmedi"));
                     return;
                 }
 
@@ -183,7 +183,7 @@ namespace RobotWin.Studio.Pages
                 var faces = PickedFaces();
                 if (faces.Count == 0)
                 {
-                    _ed.Status(Lang.T("Önce düzenleme kipinde (Tab) yük binecek yüzleri seçin."));
+                    _ed.Status(Lang.T("Yüz seçilmedi"));
                     return;
                 }
 
@@ -244,7 +244,7 @@ namespace RobotWin.Studio.Pages
             if (StudyTarget is not { } o) return;
             if (_ed.Mode != EditorMode.Edit || _ed.ActiveId != o.Id)
             {
-                _ed.Status(Lang.T("Yüzleri görmek için parçayı düzenleme kipinde (Tab) açın."));
+                _ed.Status(Lang.T("Düzenleme modu gerekli"));
                 return;
             }
 

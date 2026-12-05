@@ -183,7 +183,7 @@ namespace RobotWin.Studio.Pages
         {
             var model = CellGeometry.ModelOf(o);
             Inspector.Children.Add(Caption("Öğretme paneli"));
-            Inspector.Children.Add(Note($"{model.Name}: {model.Description}. Erişim {model.Reach * 1000:0} mm, anma yükü {model.RatedPayload:0.##} kg."));
+            Inspector.Children.Add(Note($"{model.Name} · erişim {model.Reach * 1000:0} mm · anma yükü {model.RatedPayload:0.##} kg"));
             StatusBlock();
 
             // ---- tool on the flange
@@ -496,14 +496,14 @@ namespace RobotWin.Studio.Pages
             if (o.PartId == CellParts.GripperId)
             {
                 double force = CellParts.Num(p, "force", 80), stroke = CellParts.Num(p, "stroke", 60);
-                Inspector.Children.Add(Note($"Strok {stroke:0} mm, parmak başı {force:0} N. Kauçuk pedle (μ≈0.6–0.75) sürtünmeyle en çok ≈ {2 * force * 0.65 / 9.81:0.#} kg tutar (hızlanma payı hariç)."));
+                Inspector.Children.Add(Note($"Strok {stroke:0} mm · parmak {force:0} N · tutma ≈ {2 * force * 0.65 / 9.81:0.#} kg"));
             }
             else
             {
                 double d = CellParts.Num(p, "diameter", 50) / 1000, kpa = CellParts.Num(p, "vacuum", 65);
                 int cups = (int)Math.Max(1, CellParts.Num(p, "cups", 1));
                 double hold = 0.8 * kpa * 1000 * Math.PI * d * d / 4 * cups;
-                Inspector.Children.Add(Note($"{cups} × Ø{d * 1000:0} mm, −{kpa:0} kPa: tutma kuvveti ≈ {hold:0} N ({hold / 9.81 / 1.5:0.#} kg, 1.5 güvenlik katsayısıyla). Düz yüzeye dik oturmalı."));
+                Inspector.Children.Add(Note($"{cups} × Ø{d * 1000:0} mm · −{kpa:0} kPa · tutma ≈ {hold:0} N ({hold / 9.81 / 1.5:0.#} kg, ×1.5 pay)"));
             }
 
             Inspector.Children.Add(Note(arm != null ? $"'{arm.Name}' flanşına takılı. Komut: robot programındaki KAVRA / BIRAK." : "Bir robot flanşına takılı değil: kolu seçip öğretme panelinden takın."));

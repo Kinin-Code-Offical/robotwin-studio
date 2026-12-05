@@ -82,7 +82,7 @@ namespace RobotWin.Studio.Pages
                 CoreLine.Text = CycleLine.Text = string.Empty;
                 GeneralRegisters.ItemsSource = null;
                 RegistersList.ItemsSource = null;
-                RegistersNote.Text = "Kart çalışırken ATmega328P'nin yazmaçları burada görünür; bir kesme noktasında durduğunda o anki değerleriyle.";
+                RegistersNote.Text = "Kart çalışmıyor";
                 return;
             }
 

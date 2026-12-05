@@ -139,7 +139,7 @@ namespace RobotWin.Studio.Libraries
             var builtIn = new HashSet<string>(PartLibrary.Default.Presets.Where(p => !UserLibrary.PartIds.Contains(p.Id)).Select(p => p.Id), StringComparer.OrdinalIgnoreCase);
             var conflicts = cat.Conflicts(builtIn);
             int parts = cat.Libraries.Where(l => l.Source != LibrarySourceKind.Arduino).Sum(l => l.PartIds.Count);
-            _sub.Text = $"{cat.Libraries.Count} kütüphane · {parts} parça · {cat.Libraries.Count(l => !l.Enabled)} kapalı · {conflicts.Count} çakışma. Klasör: {cat.Folder}";
+            _sub.Text = $"{cat.Libraries.Count} kütüphane · {parts} parça · {cat.Libraries.Count(l => !l.Enabled)} kapalı · {conflicts.Count} çakışma · {cat.Folder}";
 
             _list.Children.Clear();
             string q = _search.Text.Trim();
@@ -254,7 +254,7 @@ namespace RobotWin.Studio.Libraries
             _side.Children.Add(new TextBlock { Text = "ÇAKIŞMALAR", Style = S("Text.Overline") });
             if (conflicts.Count == 0)
             {
-                _side.Children.Add(Caption("Aynı kimlikle birden çok kütüphanede bulunan parça yok."));
+                _side.Children.Add(Caption("Çakışma yok"));
             }
             else
             {

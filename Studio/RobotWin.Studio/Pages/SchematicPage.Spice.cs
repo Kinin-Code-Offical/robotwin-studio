@@ -47,7 +47,7 @@ namespace RobotWin.Studio.Pages
                 var model = SpiceModels.Parse(box.Text).FirstOrDefault(m => SpiceModels.Fits(m, part.PartId));
                 if (model == null)
                 {
-                    note.Text = "Bu parçaya uyan bir .model kartı bulunamadı (diyot için D, NPN/PNP transistör, NMOS/PMOS).";
+                    note.Text = "Uyan .model kartı yok";
                     return;
                 }
 

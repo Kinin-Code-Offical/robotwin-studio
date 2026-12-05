@@ -189,7 +189,7 @@ namespace RobotWin.Studio.Pages
             var physics = _session.State != SimState.Stopped ? _session.Physics : null;
             if (physics == null)
             {
-                _vehicleLive.Text = "Çalışırken burada tekerlek hızları, tekerleklerden hesaplanan hız ile gerçek hız (kayma) ve odometri sapması görünür.";
+                _vehicleLive.Text = "Simülasyon durdu";
                 return;
             }
 

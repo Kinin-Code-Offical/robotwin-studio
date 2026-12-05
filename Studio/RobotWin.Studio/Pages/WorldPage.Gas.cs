@@ -114,7 +114,7 @@ namespace RobotWin.Studio.Pages
             double r = (o.Shape == "box" ? Math.Min(o.SizeX, o.SizeY) : o.SizeX) / 2 - wall;
             double burst = r > 0 ? mat.Yield * wall / r * (o.Shape == "sphere" ? 2 : 1) / 1e5 : 0;
             Inspector.Children.Add(Field(o, "burst", "Patlama basıncı (bar)", ""));
-            Inspector.Children.Add(Note($"{mat.Name}, {wall * 1000:0.0#} mm duvar: çeper gerilmesi σ = p·r/t malzemenin dayanımına ({mat.Yield / 1e6:0} MPa) ≈ {burst:0.0} bar'da ulaşır."));
+            Inspector.Children.Add(Note($"{mat.Name} · {wall * 1000:0.0#} mm duvar · akma {mat.Yield / 1e6:0} MPa · patlama ≈ {burst:0.0} bar"));
         }
 
         private TextBlock LiveGasText() => new TextBlock { FontFamily = (FontFamily)FindResource("F.Mono"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("B.TextSecondary"), Margin = new Thickness(0, 0, 0, 8) };
@@ -127,7 +127,7 @@ namespace RobotWin.Studio.Pages
             var g = o != null ? physics?.GasOf(o.Id) : null;
             if (g == null)
             {
-                _gasLive.Text = "Simülasyon çalışırken burada basınç, sıcaklık, itki ve kabın durumu görünür.";
+                _gasLive.Text = "Simülasyon durdu";
                 return;
             }
 

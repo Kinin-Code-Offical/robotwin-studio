@@ -156,11 +156,6 @@ namespace RobotWin.Studio.Pages
                 s.WorldSizeStepMm = Math.Round(v, 4);
                 Save();
             }, box => SliderInput.AttachLength(box.Slider, box.Box)));
-            root.Children.Add(new TextBlock
-            {
-                Text = Lang.T("Boyut 0: taşıma adımı kullanılır. Ctrl+E seçiliyi döndürme adımı kadar çevirir."),
-                Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 10)
-            });
 
             // [grid] Unity's Grid Position: where the lines start; from the selected part, or back to the world's origin
             root.Children.Add(new TextBlock { Text = Lang.T("Izgaranın yeri"), Style = (Style)FindResource("Text.Overline"), Margin = new Thickness(0, 4, 0, 6) });

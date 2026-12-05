@@ -797,7 +797,7 @@ namespace RobotWin.Studio.Pages
                 LayersPanel.Children.Add(row);
             }
 
-            if (board.Zones.Count == 0) LayersPanel.Children.Add(Caption("Henüz dolgu yok. Z ile çokgen çizin veya hızlı ekleyin:", 0));
+            if (board.Zones.Count == 0) LayersPanel.Children.Add(Caption("Dolgu yok", 0));
             var buttons = new List<UIElement>
             {
                 Button("+ GND (alt)", (_, _) => QuickZone(CopperLayer.Bottom)),
@@ -1039,7 +1039,7 @@ namespace RobotWin.Studio.Pages
             }
             else
             {
-                DrcSummary.Text = $"{errors} hata, {warnings} uyarı · bir satıra tıklayınca yerine gider (F8 sonraki)";
+                DrcSummary.Text = $"{errors} hata, {warnings} uyarı";
                 DrcSummary.Foreground = errors > 0 ? B("B.Danger") : B("B.Warning");
             }
 

@@ -291,7 +291,7 @@ namespace RobotWin.Studio.Pages
                 // [backup] the last run ended in a crash: the copies made during it come first
                 var since = files.Where(f => f.LastWriteTime >= Backups.CrashedRunStart).ToList();
                 CrashNote.Visibility = Backups.CrashedLastTime && since.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-                CrashText.Text = $"RobotWin Studio geçen sefer beklenmedik biçimde kapandı. O çalışmada alınan {since.Count} otomatik yedek aşağıda: kaydetmediğiniz işi buradan açıp kurtarabilirsiniz.";
+                CrashText.Text = $"Beklenmedik kapanış · {since.Count} otomatik yedek";
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {

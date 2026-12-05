@@ -94,16 +94,6 @@ namespace RobotWin.Studio.Pcb
             _gpu = Render.GpuHost.Attach(this, _view, auto: false, focus: () => _distance);   // [render] our GPU renderer draws the view
             _effects.Project = Project;
             Children.Add(_effects);
-            Children.Add(new TextBlock
-            {
-                Text = "Sol tuş: döndür · Sağ tuş: kaydır · Teker: yakınlaştır · Çift tık: üstten",
-                Foreground = new SolidColorBrush(Color.FromRgb(0x8E, 0x8E, 0x97)),
-                FontSize = 12,
-                Margin = new Thickness(14, 0, 0, 10),
-                VerticalAlignment = VerticalAlignment.Bottom,
-                HorizontalAlignment = HorizontalAlignment.Left,
-                IsHitTestVisible = false
-            });
 
             MouseDown += (_, e) =>
             {

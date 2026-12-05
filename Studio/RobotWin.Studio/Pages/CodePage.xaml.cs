@@ -869,7 +869,7 @@ namespace RobotWin.Studio.Pages
                     if (await ArduinoCompiler.ToolchainOfAsync(fqbn) is { } toolchain)
                     {
                         if (tf.Toolchain is { Length: > 0 } before && !string.Equals(before, toolchain, StringComparison.Ordinal))
-                            BuildLog.Text = Shell.Lang.T($"Not: bu kart en son {before} ile derlenmişti; bu derleme {toolchain} ile.") + "\n\n" + BuildLog.Text;
+                            BuildLog.Text = Shell.Lang.T($"Derleyici değişti: {before} → {toolchain}") + "\n\n" + BuildLog.Text;
                         tf.Toolchain = toolchain;
                         BuildStatus.ToolTip = toolchain;
                     }

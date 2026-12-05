@@ -72,7 +72,7 @@ namespace RobotWin.Studio.Analysis
             {
                 _accuracyReport.Children.Add(new TextBlock
                 {
-                    Text = Lang.T("Bu render'da sayısal belirsizlik ölçülmedi: ayarlarda \"Zaman adımı denetimi\" ya da \"Ağ yakınsaması denetimi\" açılıp yeniden render alınınca burada görünür."),
+                    Text = Lang.T("Sayısal belirsizlik ölçülmedi"),
                     TextWrapping = TextWrapping.Wrap, Foreground = Res("B.TextSecondary")
                 });
                 return;
@@ -148,11 +148,6 @@ namespace RobotWin.Studio.Analysis
                 _accuracyReport.Children.Add(row);
             }
 
-            _accuracyReport.Children.Add(new TextBlock
-            {
-                Text = Lang.T("Sınırlar: %2'ye kadar değişim bağımsız, %10'a kadar az duyarlı, üstü duyarlı sayılır (ağ yakınsama indeksinin mühendislikteki kullanımı gibi)."),
-                TextWrapping = TextWrapping.Wrap, Foreground = Res("B.TextSecondary"), Margin = new Thickness(0, 6, 0, 0)
-            });
         }
     }
 }

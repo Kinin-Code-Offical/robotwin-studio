@@ -31,8 +31,6 @@
                 <Border x:Name="FileTypesCard" Style="{StaticResource Card}" Margin="0,0,0,14">
                     <StackPanel>
                         <TextBlock Text="Dosya türleri" Style="{StaticResource Text.Subtitle}"/>
-                        <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,4,0,12"
-                                   Text="RobotWin kendi paket biçimlerini kullanır. Hepsi sürümlü ZIP kapsayıcılarıdır; içlerinde manifest.json bulunur."/>
                         <StackPanel x:Name="FileTypes" Margin="0,0,0,12"/>
                         <StackPanel Orientation="Horizontal">
                             <Button x:Name="AssocButton" Content="Windows'ta bu uygulamayla aç" Click="OnRegisterFiles"/>

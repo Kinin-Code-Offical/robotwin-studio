@@ -48,7 +48,7 @@ namespace RobotWin.Studio.Shell
             panel.SetResourceReference(Border.BackgroundProperty, "B.Raised");
             panel.SetResourceReference(Border.BorderBrushProperty, "B.BorderStrong");
             var stack = new StackPanel();
-            _query.Tag = "Komut, sayfa, sekme, dosya, şablon veya parça ara…";
+            _query.Tag = "Ara";
             _query.FontSize = Shell.TypeScale.Subtitle;
             _query.Margin = new Thickness(10, 10, 10, 6);
             _query.Padding = new Thickness(10, 8, 10, 8);
@@ -59,9 +59,6 @@ namespace RobotWin.Studio.Shell
             stack.Children.Add(_scroll);
             _empty.SetResourceReference(TextBlock.ForegroundProperty, "B.TextMuted");
             stack.Children.Add(_empty);
-            var hint = new TextBlock { Text = "↑↓ seç · Enter çalıştır · Ctrl+D favori · Esc kapat", FontSize = 12, Margin = new Thickness(14, 4, 14, 10) };
-            hint.SetResourceReference(TextBlock.ForegroundProperty, "B.TextMuted");
-            stack.Children.Add(hint);
             panel.Child = stack;
             Children.Add(panel);
         }

@@ -157,11 +157,6 @@ namespace RobotWin.Studio.Pages
             }
 
             var panel = new StackPanel();
-            panel.Children.Add(new TextBlock
-            {
-                Text = Lang.T("İşaretli kutu iki katmanın parçalarının çarpıştığını gösterir; işareti kaldırınca birbirinin içinden geçerler (zemin, arazi ve kablolar her zaman çarpışır). Çalıştırmada uygulanır."),
-                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12), Foreground = (Brush)FindResource("B.TextSecondary")
-            });
             panel.Children.Add(grid);
             var dlg = RobotWin.Studio.Pcb.PcbForms.MakeDialog(Window.GetWindow(this), Lang.T("Çarpışma matrisi"), Math.Max(420, 200 + 34 * used.Count), panel, out var ok, Lang.T("Kapat"), withCancel: false);
             ok.Click += (_, _) => dlg.DialogResult = true;
