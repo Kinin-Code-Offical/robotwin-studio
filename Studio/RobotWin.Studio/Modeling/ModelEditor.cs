@@ -430,7 +430,7 @@ namespace RobotWin.Studio.Modeling
             SelFaces.Clear();
             Selected.Clear();
             Selected.Add(o.Id);
-            Status($"Düzenleme modu: {o.Name} · 1/2/3 nokta/kenar/yüz seçimi · E çıkar · I içe kaydır · Tab çıkış");
+            Status($"Düzenleme modu · {o.Name}");   // a state, not how-to: the keys are in the tooltips and the guide
             Changed?.Invoke(ModelChange.All);
         }
 

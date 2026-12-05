@@ -4135,8 +4135,10 @@ asamalar:
     alan: Arayüz
     oncelik: P1
     kim: Ana oturum
-    durum: yapilacak
-    not: '5 Aralık''ta kullanıcının ekran görüntüsünden eklendi.'
+    durum: bitti
+    tarih: 2026-12-05
+    kanit: Studio/RobotWin.Studio/Pages/ModelPage.EditShelf.cs
+    not: '5 Aralık''ta kullanıcının ekran görüntüsünden eklendi. Gruplar basılı tutunca ya da sağ tıkla açılır; görünüm kısaysa şerit ikinci sütuna sarar.'
   - id: ui-agac-gorunurluk
     baslik: 'Sahne ağacında görünürlük ve kilit'
     ayrinti: 'Her satırın sağında göz ve kilit: göz nesneyi yalnız görünümde gizler (simülasyonda kalır), kilit seçilmesini ve taşınmasını engeller. Sağ tık menüsünde Gizle / Göster, Yalnız bunu göster (öbürleri gizlenir, bir daha basınca geri gelir), Yarı saydam, Kilitle / Kilidi aç. Gizli, yarı saydam ve kilitli satırlar ağaçta soluk ya da simgesiyle ayırt edilir.'

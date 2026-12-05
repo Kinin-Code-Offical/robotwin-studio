@@ -27,8 +27,6 @@ namespace RobotWin.Studio.Pages
             Section(Shell.Lang.T("Esnek bölgeler"), regions.Count == 0 ? null : Shell.Lang.T($"{regions.Count} bölge"));
             var picked = editing ? _ed.SelectedFaceList() : new List<int>();
             int faceCount = editing && _ed.EditMesh != null ? _ed.EditMesh.Faces.Count : o.LocalMesh().Faces.Count;
-            if (regions.Count == 0)
-                Caption(Shell.Lang.T("Yüz kipinde (3) yüzleri seçip bölge yapın: bölge esner (canlı menteşe, kat yeri), parçanın kalanı rijit kalır. Parça dünyaya gidince fizik bölgeyi bu yüzlerden kurar."));
 
             for (int i = 0; i < regions.Count; i++)
             {
@@ -87,7 +85,6 @@ namespace RobotWin.Studio.Pages
                     host.Children.Add(mat);
                     Num(host, Shell.Lang.T("Kalınlık"), r.Thickness * 1000, "mm", v => r.Thickness = Math.Max(0, v) / 1000,
                         Shell.Lang.T("Bölge kalınlığı"), false, 0.1, 2, 0, 50);
-                    if (r.Thickness <= 0) host.Children.Add(new TextBlock { Text = Shell.Lang.T("Kalınlık 0: yüzlerinden ölçülür."), Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) });
                     Num(host, Shell.Lang.T("Sönüm oranı"), r.Damping, string.Empty, v => r.Damping = Math.Max(0, Math.Min(1, v)),
                         Shell.Lang.T("Bölge sönümü"), false, 0.01, 3, 0, 1);
                 }

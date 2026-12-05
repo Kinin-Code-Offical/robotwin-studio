@@ -1288,48 +1288,7 @@ namespace RobotWin.Studio.Pages
                 Num(host, "Z", c.Z, "mm", v => MoveTo(2, v), "Nokta taşındı", true, 0.5, 3).Scrubbed += _ => _vp.RefreshEditMesh();
             }
 
-            Section("İşlemler");
-            var wrap = new WrapPanel();
-            wrap.Children.Add(SmallButton("Çıkar  E", () => _vp.StartModal(ModalKind.Extrude), "Seçili yüzleri normal yönünde çıkarır; nokta/kenar modunda seçili kenarlardan yeni yüz çeker"));
-            wrap.Children.Add(SmallButton("İçe kaydır  I", () => _vp.StartModal(ModalKind.Inset)));
-            wrap.Children.Add(SmallButton("Bıçak  K", () => _vp.StartModal(ModalKind.Knife), "Ekrana çizdiğiniz çizgi boyunca keser (seçim varsa yalnız seçili yüzleri). C ile kip: kes / sağ tarafı sil / sol tarafı sil; silinen taraf kapatılır"));
-            wrap.Children.Add(SmallButton("Halka kes  Ctrl+R", () => _vp.StartModal(ModalKind.LoopCut), "Fareyle bir kenarın üzerine gelin: dörtgen halkası boyunca yeni kenar halkaları ekler; tekerlek kesim sayısını değiştirir"));
-            wrap.Children.Add(SmallButton("Pah kır  Ctrl+B", () => _vp.StartModal(ModalKind.Bevel), "Seçili kenarların yerine düz pah yüzü koyar; fareyle genişliği ayarlayın veya mm yazın"));
-            wrap.Children.Add(SmallButton("Yuvarla (radyüs)", () =>
-            {
-                _vp.NextBevelSegments = 8;
-                _vp.StartModal(ModalKind.Bevel);
-            }, "Seçili kenarlar iki yüze teğet bir yayla yuvarlanır; fareyle ya da mm yazarak yarıçapı, tekerlekle parça sayısını ayarlayın"));
-            wrap.Children.Add(SmallButton("Kalınlık ver", () => _vp.StartModal(ModalKind.Solidify), "Yüzeye içe doğru et kalınlığı verir: açık yüzey kalın bir duvar, kapalı gövde içi boş kabuk olur"));
-            wrap.Children.Add(SmallButton("Kabuk", StartShell, "Seçili yüzler açılır, gövdenin geri kalanı içe doğru duvar kalınlığı alır (kutu, kapak, muhafaza)"));
-            wrap.Children.Add(SmallButton("Alt böl", _ed.Subdivide));
-            Button? spin = null;
-            spin = SmallButton("Döndürerek çoğalt…", () =>   // [spin] Blender's Spin, about one of the object's axes
-            {
-                var menu = new ContextMenu { PlacementTarget = spin, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
-                foreach (var (axisName, axis) in SpinAxes)
-                {
-                    var mi = new MenuItem { Header = Shell.Lang.T($"{axisName} ekseni çevresinde…") };
-                    mi.Click += (_, _) => SpinDialog(axisName, axis);
-                    menu.Items.Add(mi);
-                }
-
-                menu.IsOpen = true;
-            }, "Seçili yüzleri ya da kenarları bir eksen çevresinde adım adım döndürerek çoğaltır; tam turda kendine kapanır (torna gibi)");
-            wrap.Children.Add(spin);
-            wrap.Children.Add(SmallButton("Yumuşat", _ed.SmoothSubdivide, "Catmull–Clark: tüm ağ"));
-            wrap.Children.Add(SmallButton("Birleştir  M", _ed.MergeAtCenter));
-            wrap.Children.Add(SmallButton("Yüz yap  F", _ed.Fill));
-            wrap.Children.Add(SmallButton("Normaller", _ed.RecalculateNormals, "Normalleri dışa çevir (Shift+N)"));
-            wrap.Children.Add(SmallButton("Ayır  P", _ed.Separate));
-            wrap.Children.Add(SmallButton("Sil  X", _ed.DeleteElements));
-            Props.Children.Add(wrap);
-            Section("Seçim");
-            var selWrap = new WrapPanel();
-            selWrap.Children.Add(SmallButton("Bağlıları seç  L", () => { _ed.SelectLinked(); _vp.RefreshEditMesh(); }, "Seçimle bağlantılı bütün parçayı seçer (dilimlenmiş ya da birleştirilmiş parçaları ayırmak için)"));
-            selWrap.Children.Add(SmallButton("Büyüt  Ctrl+Num+", () => { _ed.GrowSelection(true); _vp.RefreshEditMesh(); }));
-            selWrap.Children.Add(SmallButton("Küçült  Ctrl+Num−", () => { _ed.GrowSelection(false); _vp.RefreshEditMesh(); }));
-            Props.Children.Add(selWrap);
+            // [ui-parca-islem-seridi] the operations are on the view's tool strip (Pages/ModelPage.EditShelf.cs)
             RegionsSection(o, true);   // [mesh-bolge] faces made a flexible region
         }
     }

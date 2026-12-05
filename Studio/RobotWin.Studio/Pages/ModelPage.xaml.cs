@@ -71,6 +71,7 @@ namespace RobotWin.Studio.Pages
         private void InitToolStrip()
         {
             var items = Shell.PageOverlays.ItemsOf((Panel)ToolShelf.Child);
+            items.AddRange(BuildEditShelf());   // [ui-parca-islem-seridi] the mesh operations, shown in edit mode
             ToolShelf.Visibility = Visibility.Collapsed;
             _toolsOverlay = new Shell.SceneOverlay("tools", "Araçlar", (System.Windows.Media.Geometry)FindResource("I.Pointer"), o => Shell.PageOverlays.Strip(o, items));
             _overlays = Shell.PageOverlays.Attach((Panel)ToolShelf.Parent, "model", "tools:Left:40:40:Vertical:0:1:Left", new[] { _toolsOverlay }, column: 2);
@@ -88,6 +89,7 @@ namespace RobotWin.Studio.Pages
             ModeObject.IsChecked = _ed.Mode == EditorMode.Object;
             ModeEdit.IsChecked = _ed.Mode == EditorMode.Edit;
             ElementBar.Visibility = _ed.Mode == EditorMode.Edit ? Visibility.Visible : Visibility.Collapsed;
+            ShowEditShelf(_ed.Mode == EditorMode.Edit);   // [ui-parca-islem-seridi] Pages/ModelPage.EditShelf.cs
             ElVertex.IsChecked = _ed.Element == ElementMode.Vertex;
             ElEdge.IsChecked = _ed.Element == ElementMode.Edge;
             ElFace.IsChecked = _ed.Element == ElementMode.Face;
