@@ -157,8 +157,13 @@ namespace RobotTwin.CoreSim.Sandbox
                         Add(ref sum, Took(b, HydroForces.Apply(b, HydroShape.For(shape), water, t, dt, Scene.Gravity, null, false)));
                     }
 
-                    if (sum.SubmergedVolume > 0) _hydro[it.Object.Id] = sum;
-                    break;
+                    // [bug] the first basin whose box (±1 m) held it ended the search even when the part was not in its water: a
+                    // float in an upper pool sank whenever a lower pool came first in the world. Only a basin it is in ends it.
+                    if (sum.SubmergedVolume > 0)
+                    {
+                        _hydro[it.Object.Id] = sum;
+                        break;
+                    }
                 }
             }
 

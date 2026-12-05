@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A float takes its own pool's water whichever pool was made first:** open water searched the basins in the world's order and stopped at the first whose box (±1 m) held the part, even when the part was not in its water; with a second pool below, a float in the upper pool sank (an outside test: 860 mm made upper-first, 276 mm lower-first). Test: OpenWaterOrderTests.
 - **A snapshot holds the world it was taken in:** a world loaded from a file is kept as the file's content was when it was read; a restore read the file again, so a box moved in the file after the snapshot came back moved.
 - **A restore keeps nothing sent after its snapshot:** a command still on its way (a 100 ms action latency) arrived in the restored run; a restore now starts as a load does: no command on its way, no latency, the world's own masses and noise.
 - **An edit no longer adds the load's obstacles again:** the environment given to `world.load` was applied again at every `world.edit` (one obstacle became three after two edits).
