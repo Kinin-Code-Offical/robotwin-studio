@@ -34,6 +34,10 @@
                 <StackPanel x:Name="AllProjectsHost" Visibility="Collapsed"/>
                 <TextBlock x:Name="RecentEmpty" Text="Henüz kaydedilmiş bir proje yok." Style="{StaticResource Text.Caption}"/>
 
+                <!-- [egitim-projeleri] the tutorials and the learning path's levels (Pages/HomePage.Tutorials.cs) -->
+                <TextBlock Text="Eğitimler" Style="{StaticResource Text.Overline}" Margin="0,40,0,6"/>
+                <WrapPanel x:Name="TutorialList" Margin="0,4,0,0"/>
+
                 <!-- [examples] the examples as cards first (Pages/HomePage.Examples.cs), the world templates under them -->
                 <TextBlock Text="Şablonlar" Style="{StaticResource Text.Overline}" Margin="0,40,0,6"/>
                 <!-- [ui-sablon-kesif] the templates searched and filtered by area and level (Pages/HomePage.Examples.cs) -->

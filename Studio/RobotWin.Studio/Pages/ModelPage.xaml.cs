@@ -80,6 +80,10 @@ namespace RobotWin.Studio.Pages
         /// <summary>The editor behind the page (document, selection, undo).</summary>
         public ModelEditor Editor => _ed;
 
+        /// <summary>[egitim-projeleri] A primitive added as the Add panel adds it (the tutorial's button).</summary>
+        internal void AddPrimitiveForGuide(RobotTwin.CoreSim.Modeling.PrimitiveKind kind) =>
+            _ed.Do(Shell.Lang.T("Eklendi"), () => _ed.Select(RobotTwin.CoreSim.Modeling.ModelOps.AddPrimitive(_ed.Doc, kind).Id), RobotWin.Studio.Modeling.ModelChange.All);
+
         private Window? Owner => Window.GetWindow(this);
 
         // ================================================================ editor → UI

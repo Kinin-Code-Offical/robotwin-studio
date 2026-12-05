@@ -512,6 +512,7 @@ namespace RobotWin.Studio
             if (fault == "debug-chip" && App.SnapshotPath != null) RunChipPanelCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [d8-9]
             if (fault == "new-project-results" && App.SnapshotPath != null) RunNewProjectResultsCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [api-yeni-proje]
             if (fault == "learning-e2e" && App.SnapshotPath != null) RunLearningCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [learning]
+            if (fault == "tutorials-e2e" && App.SnapshotPath != null) RunTutorialCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [egitim-projeleri]
             if (fault != null && fault.StartsWith("guide-e2e", StringComparison.Ordinal) && App.SnapshotPath != null)   // guide-e2e[-hand][:N] — N steps only
             {
                 bool byHand = fault.StartsWith("guide-e2e-hand", StringComparison.Ordinal);   // [k27] the arm opened by hand, the first step skipped

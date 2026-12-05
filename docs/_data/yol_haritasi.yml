@@ -4967,7 +4967,8 @@ asamalar:
     ayrinti: 'Her çalışma alanı ve her fizik türü için adım adım eğitim projesi; şablonlarla birlikte ana sayfada.'
     alan: Belgeler
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    kanit: 'MainWindow.Tutorials.cs (9 tutorials: Parça, Montaj, Analiz; liquid, heat and steam, cloth, air, flexible bodies, heated wire) and the learning path''s levels on the start page (Pages/HomePage.Tutorials.cs); --fault tutorials-e2e'
     kim: Ana oturum
     dis: 'H F.25'
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
