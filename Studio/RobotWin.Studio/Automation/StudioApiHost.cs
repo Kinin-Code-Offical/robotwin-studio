@@ -213,7 +213,7 @@ namespace RobotWin.Studio.Automation
         private static double EstimateMass(WorldDocument world, WorldObject o)
         {
             if (o.MassKg is { } m) return m * 1000;
-            double density = MechatronicSystem.DensityOf(o.Material == "KAUÇUK" ? "ABS" : o.Material) * Math.Max(0.05, o.Infill);
+            double density = o.Material == "KAUÇUK" ? MechatronicSystem.DensityOf("ABS") : MechatronicSystem.EffectiveDensity(o.Material, o.Infill);   // the physics' rule (WorldGeometry): a print's walls plus its infill, any other material solid
             switch (o.Kind)
             {
                 case WorldObjectKind.Body:
