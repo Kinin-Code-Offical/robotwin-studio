@@ -398,10 +398,13 @@ namespace RobotWin.Studio.Shell
             }
         }
 
-        /// <summary>[proje] The open circuit's views under it: its schematic, its board, its code, its assembly.</summary>
+        /// <summary>
+        /// [proje] The open circuit's views under it: its schematic, its board, its code. [montaj-proje] A Montaj is not a
+        /// circuit's: it is the project's own document that puts circuits and parts together.
+        /// </summary>
         private void Views(ProjectMapEntry e)
         {
-            foreach (var (page, name, icon) in new[] { ("schematic", "Şema", "I.Schematic"), ("pcb", "PCB", "I.Pcb"), ("code", "Kod", "I.Chip"), ("assembly", "Montaj", "I.Assembly") })
+            foreach (var (page, name, icon) in new[] { ("schematic", "Şema", "I.Schematic"), ("pcb", "PCB", "I.Pcb"), ("code", "Kod", "I.Chip") })
             {
                 var p = page;
                 var row = Start(icon, name, () => _main.OpenCircuitView(e.Path, p), 26);
@@ -439,7 +442,34 @@ namespace RobotWin.Studio.Shell
         {
             var (severity, info, detail) = StateOf(e);
             bool open = _active != null && string.Equals(e.Path, _active, StringComparison.OrdinalIgnoreCase);
-            var row = new ActivatableGrid { Cursor = System.Windows.Input.Cursors.Hand, MinHeight = 24, Activate = () => Open(e) };
+            bool dragged = false;
+            var row = new ActivatableGrid
+            {
+                Cursor = System.Windows.Input.Cursors.Hand,
+                MinHeight = 24,
+                Activate = () =>
+                {
+                    if (dragged) dragged = false;   // a drag onto a Montaj or a world does not open it
+                    else Open(e);
+                }
+            };
+            if (e.Kind is "project" or "model" or "robot")
+            {
+                // [montaj-proje] dragged onto a Montaj or a world: put into it there
+                Point? down = null;
+                row.PreviewMouseLeftButtonDown += (_, m) => down = m.GetPosition(row);
+                row.PreviewMouseMove += (_, m) =>
+                {
+                    if (down is not { } d || m.LeftButton != System.Windows.Input.MouseButtonState.Pressed) return;
+                    var now = m.GetPosition(row);
+                    if (Math.Abs(now.X - d.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(now.Y - d.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+                    down = null;
+                    dragged = true;
+                    DragDrop.DoDragDrop(row, new DataObject(MainWindow.ProjectFileFormat, e.Path), DragDropEffects.Copy);
+                    Dispatcher.BeginInvoke(new Action(() => dragged = false), System.Windows.Threading.DispatcherPriority.Background);
+                };
+                row.PreviewMouseLeftButtonUp += (_, _) => down = null;
+            }
             row.Describe(e.Title, info);
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -486,14 +516,11 @@ namespace RobotWin.Studio.Shell
             row.MouseLeave += (_, _) => Paint(false);
             var menu = new ContextMenu();
             menu.Items.Add(Item("Aç", () => Open(e)));
-            if (e.Kind == "robot")
-            {
-                // [l6] a robot document into the open world, linked to it as a robot is to its project
-                menu.Items.Add(Item("Açık dünyaya robot olarak koy", () => _main.PlaceRobotInWorld(e.Path)));
-            }
-
+            // [montaj-proje] into a Montaj (circuits and parts) or a world (parts as bodies, circuits and Montajs as robots)
+            if (e.Kind is "project" or "model") menu.Items.Add(Item("Montaja ekle", () => _main.AddToMontaj(e.Path)));
+            if (e.Kind is "project" or "model" or "robot") menu.Items.Add(Item("Dünyaya ekle", () => _main.AddToWorld(e.Path)));
             if (e.Kind == "project")
-                menu.Items.Add(Item("Montajı robot belgesi olarak kaydet", () => _main.SaveMontajAsRobot(e.Path)));   // [l6]
+                menu.Items.Add(Item("Montajını ayrı belgeye çıkar", () => _main.SaveMontajAsRobot(e.Path)));   // [l6] a Montaj kept inside the circuit (before)
 
             if (e.Kind == "analysis")
             {
@@ -506,7 +533,7 @@ namespace RobotWin.Studio.Shell
             if (e.Kind == "project")
             {
                 // its views, each a click away
-                foreach (var (page, name) in new[] { ("schematic", "Devre"), ("pcb", "PCB"), ("code", "Kod"), ("assembly", "Montaj") })
+                foreach (var (page, name) in new[] { ("schematic", "Devre"), ("pcb", "PCB"), ("code", "Kod") })
                 {
                     var p = page;
                     menu.Items.Add(Item(name, () =>

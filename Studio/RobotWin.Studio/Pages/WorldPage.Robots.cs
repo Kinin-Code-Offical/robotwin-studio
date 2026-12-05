@@ -25,10 +25,10 @@ namespace RobotWin.Studio.Pages
         }
 
         /// <summary>[l6] A robot document or a project's Montaj placed in the open world (the project explorer's Dünyaya koy).</summary>
-        internal void PlaceRobot(string path) => AddRobotFrom(path);
+        internal void PlaceRobot(string path, System.Windows.Media.Media3D.Point3D? at = null) => AddRobotFrom(path, at);
 
         /// <summary>A robot document, or a project's Montaj (the one it saved, else one put together from its circuit), placed as a robot.</summary>
-        private void AddRobotFrom(string path)
+        private void AddRobotFrom(string path, System.Windows.Media.Media3D.Point3D? at = null)
         {
             EnsureWorld();
             RobotSource source;
@@ -49,7 +49,9 @@ namespace RobotWin.Studio.Pages
             }
 
             WorldRobot? robot = null;
-            Edit("Robot eklendi", () => robot = WorldRobots.Place(World!, source.Montaj, path, NewPose(), sourceHash: source.Hash));
+            // [montaj-proje] dropped from the explorer: where it was dropped
+            var pose = at is { } p ? new WorldPose { X = p.X, Y = p.Y, Z = Scene.GroundZAt(p.X, p.Y) } : NewPose();
+            Edit("Robot eklendi", () => robot = WorldRobots.Place(World!, source.Montaj, path, pose, sourceHash: source.Hash));
             if (robot == null) return;
             if (WorldRobots.ObjectsOf(World!, robot.Id).FirstOrDefault() is { } first) Scene.Select(first.Id);
             W.Status = Lang.T($"'{robot.Name}' dünyaya kondu; projesine bağlı, proje değişince güncellenebilir");

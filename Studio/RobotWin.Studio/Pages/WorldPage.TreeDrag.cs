@@ -63,9 +63,38 @@ namespace RobotWin.Studio.Pages
             };
         }
 
+        /// <summary>
+        /// [montaj-proje] Circuits and parts dragged from the project explorer onto the view: into the Montaj (its parts,
+        /// cables and bodies, linked to their files) or the world (a part as a body, a circuit or a Montaj as a robot),
+        /// where they were dropped.
+        /// </summary>
+        private void FileDrop()
+        {
+            Scene.AllowDrop = true;
+            Scene.DragOver -= OnFileDragOver;
+            Scene.DragOver += OnFileDragOver;
+            Scene.Drop -= OnFileDrop;
+            Scene.Drop += OnFileDrop;
+        }
+
+        private void OnFileDragOver(object sender, DragEventArgs e)
+        {
+            if (!e.Data.GetDataPresent(MainWindow.ProjectFileFormat)) return;
+            e.Effects = W.ActiveDocument.World != null ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Handled = true;
+        }
+
+        private void OnFileDrop(object sender, DragEventArgs e)
+        {
+            if (e.Data.GetData(MainWindow.ProjectFileFormat) is not string path || Window.GetWindow(this) is not MainWindow mw) return;
+            e.Handled = true;
+            mw.AddFileTo(W.ActiveDocument, path, Scene.FloorAt(e.GetPosition(Scene)));
+        }
+
         /// <summary>Drops on the tree's empty room take the part off its parent.</summary>
         private void TreeRootDrop()
         {
+            FileDrop();
             Palette.AllowDrop = true;
             Palette.Background ??= Brushes.Transparent;
             Palette.DragOver -= OnTreeRootDragOver;

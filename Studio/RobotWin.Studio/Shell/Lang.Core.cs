@@ -444,6 +444,26 @@ namespace RobotWin.Studio.Shell
             }
         }
 
+        /// <summary>
+        /// [lang] The length of the longest name the user gave that <paramref name="text"/> starts with (<paramref name="head"/>)
+        /// or ends with, standing apart from the rest (a space or a sign after or before it); 0 when none.
+        /// </summary>
+        private static int UserNameAt(string text, bool head)
+        {
+            var names = _userNames;
+            if (names.Count == 0) return 0;
+            int best = 0;
+            foreach (var n in names)
+            {
+                if (n.Length >= text.Length || n.Length <= best) continue;
+                if (head ? !text.StartsWith(n, StringComparison.Ordinal) || char.IsLetterOrDigit(text[n.Length])
+                         : !text.EndsWith(n, StringComparison.Ordinal) || char.IsLetterOrDigit(text[text.Length - n.Length - 1])) continue;
+                best = n.Length;
+            }
+
+            return best;
+        }
+
         /// <summary>[lang] A text that is data, not words: one marked by <see cref="Name"/>, a name the user gave, or a file's name.</summary>
         private static bool IsData(string text)
         {
@@ -506,8 +526,12 @@ namespace RobotWin.Studio.Shell
             }
             else
             {
+                // a name the user gave at either end ("Kol 1 ← M1 · horn"): no pattern whose words fall inside it ("Kol {…}")
+                int headName = UserNameAt(text, true), tailName = UserNameAt(text, false);
                 foreach (var pat in Patterns)
                 {
+                    if (headName > 0 && pat.Prefix.Length > 0 && pat.Prefix.Length <= headName) continue;
+                    if (tailName > 0 && pat.Suffix.Length > 0 && pat.Suffix.Length <= tailName) continue;
                     // Most patterns are ruled out by their own text before the expression runs (canvases draw live values).
                     if (!text.StartsWith(pat.Prefix, StringComparison.Ordinal) || !text.EndsWith(pat.Suffix, StringComparison.Ordinal)
                         || text.IndexOf(pat.Anchor, StringComparison.Ordinal) < 0) continue;

@@ -68,3 +68,15 @@ Kurulum: geliştirme derlemesi, `ROBOTWIN_PROFILE` ile ayrı bir test profili (k
    - Gezginde Rename ile "Taban" yapıldı; parça sayfası eski yolu tuttu, sonraki Ctrl+S "Part.rwmodel"i yeniden
      yazdı: projede aynı parça iki kez. Silinen açık parça da kaydedince geri geliyordu. **Düzeltildi.**
    - Son çalışmalar kartında "1 bodies". **Düzeltildi** (tekil biçimler).
+8. Montaj (ikinci tur, proje düzeyinde montaj):
+   - Montaj kurulum penceresi projedeki parça belgelerini sunmuyordu; gezginden sürüklemek de çalışmıyordu. Taban, Kol 1,
+     Kol 2 montaja giremedi. **Düzeltildi:** + → Montaj boş bir montaj açar; devre ve parçalar gezginden sürüklenip
+     bırakılır (bırakılan yere gelir) ya da sağ tık Montaja ekle / montajın + Ekle'siyle eklenir.
+   - Üç parça montaja tek parça gibi girdi ("Updated: Kol 2"): kimlik dosya yolundan türetiliyordu ve "Part" adıyla
+     oluşturulup yeniden adlandırılan üç belge aynı kimliği taşıyordu. **Düzeltildi.**
+   - Parça sayfasının malzeme listesi dünyanınkinden kısaydı (AHŞAP yok). **Düzeltildi:** aynı tablo.
+   - Sahne ağacının bilgi kartı Taban'ı 100 × 100 × 100 mm gösteriyordu. **Düzeltildi.**
+   - Bağlantı satırında "Kol 1" "Arm 1" oldu; servo başlığı menüsü Türkçe ve açıklamalıydı. **Düzeltildi.**
+   - Denetçiye tıklanamıyordu: sebep RobotWin değil, ekranın sağ üstündeki Claude penceresi tıklamaları alıyordu.
+   - M1 tabana sabitlendi, Kol 1 M1'in başlığına takıldı. Montaj ile dünyanın aynı sayfayı paylaştığı görüldü;
+     kullanıcıyla montaj ortamı tasarlandı (`docs/gelistirici/tasarim/montaj-ortami.md`). Kalan adımlar o ortamda.

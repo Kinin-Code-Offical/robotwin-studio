@@ -4241,9 +4241,18 @@ asamalar:
     alan: Arayüz
     oncelik: P1
     kim: Ana oturum
-    durum: yapilacak
-    kanit: docs/gelistirici/tasarim/proje-gezinme.md (Montaj projenin kendi belgesi)
+    durum: bitti
+    kanit: 'docs/gelistirici/tasarim/proje-gezinme.md (Montaj projenin kendi belgesi); servo kol sıfırdan kurulurken devre ve üç parça gezginden sürüklenip montaja kondu'
     not: '5 Aralık: servo kol sıfırdan kurulurken Taban, Kol 1, Kol 2 parçaları montaja hiç giremedi; kullanıcı: "Assembly neden Circuit''in altında?" Tasarım onay bekliyor.'
+  - id: montaj-ortami
+    baslik: 'Montaj ortamı: bağlar, girişim ve boşluk, cetvel; dünyadan ayrı'
+    ayrinti: 'Montaj belgesi kendi ortamında açılır: Bağlar klasörlü ağaç, ikonlu şerit (Seç, Bağla, Ölç, Sabitle, Girişim, Patlat), Çalıştır yerine Dünyada dene; dünyada Hizala kalkar. Yüz, kenar, eksen seçimi; bağ türleri (yüz yüze, aynı hiza, paralel, dik, eş eksenli, teğet, mesafe, açı, simetrik, genişlik, sınırlı, sabitle; menteşe, kızak, dişli, motor başlığı), öneri, çözücü, serbestlik gösterimi, serbest eksende sürükleme. Gerçek geometriyle girişim, mil–delik boşluğu ve tam geçirme. Cetvel, kütle, ağırlık merkezi. Bağlar dünyada eklem olur. Kullanıcıya görünen metinlerde robot yerine montaj.'
+    alan: Arayüz
+    oncelik: P1
+    kim: Ana oturum
+    durum: yapilacak
+    kanit: docs/gelistirici/tasarim/montaj-ortami.md
+    not: '5 Aralık: kullanıcı "montaj ile dünyanın farkı ne, iç içe girmiş"; program bir mühendislik ortamı, robot odaklı değil. Tasarım onaylandı ("buna göre başla").'
   - id: cap-nokta
     baslik: 'Nesnenin kendi döndürme noktası'
     ayrinti: 'Tutamaç ve döndürme varsayılan olarak şeklin ortasında (çoğu parçanın konumu tabanı: tekerlek tabanının çevresinde dönüyordu). Bir nesnenin kendi döndürme noktası sağ tık → Döndürme noktası ile atanır: tıklanan nokta, şeklin ortası, tabanın ortası ya da konumu; geri alınır, dünyayla kaydedilir, fiziği değiştirmez.'

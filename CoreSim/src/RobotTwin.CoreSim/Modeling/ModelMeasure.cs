@@ -35,7 +35,42 @@ namespace RobotTwin.CoreSim.Modeling
 
     public static class ModelMaterials
     {
-        public static IReadOnlyList<ModelMaterial> All { get; } = new[]
+        /// <summary>
+        /// The part page's materials: the printed and sheet ones first, then every other material the physics knows
+        /// (the world's list: wood, glass, copper …), each with the physics' density. A part's material and a world
+        /// object's are one list (the servo arm's base was wood in its world and could not be on the part page).
+        /// </summary>
+        public static IReadOnlyList<ModelMaterial> All { get; } = Own().Concat(FromPhysics()).ToList();
+
+        private static IEnumerable<ModelMaterial> FromPhysics()
+        {
+            var own = new HashSet<string>(Own().Select(m => m.Name), StringComparer.OrdinalIgnoreCase);
+            foreach (var name in Analysis.Fem.StructuralMaterial.Names)
+            {
+                if (own.Contains(name)) continue;
+                yield return new ModelMaterial(name, Analysis.Fem.StructuralMaterial.For(name).Density, ColorOf(name), false);
+            }
+        }
+
+        /// <summary>A material's look on the part page (its own colour, as the world draws it).</summary>
+        private static string ColorOf(string name) => name.ToUpperInvariant() switch
+        {
+            "AHŞAP" => "#C8A06E",
+            "BALSA" => "#E3CFA0",
+            "KURŞUN" => "#5E6066",
+            "PET" => "#CFE3EA",
+            "KARTON" => "#B08A5A",
+            "CAM" => "#CFE8EE",
+            "BAKIR" => "#B87333",
+            "POM" => "#EEEDE6",
+            "İNVAR" => "#9A9EA6",
+            "PİRİNÇ" => "#C9A548",
+            "PP" => "#EDEDE6",
+            "ÇİNKO" => "#A8ADB4",
+            _ => "#B9BFC9"
+        };
+
+        private static ModelMaterial[] Own() => new[]
         {
             new ModelMaterial("PLA", MaterialDensity.Pla, "#E87A2C", true),
             new ModelMaterial("PETG", MaterialDensity.Petg, "#2E7DB8", true),

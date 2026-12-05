@@ -75,14 +75,18 @@ namespace RobotWin.Studio.Pages
             if (port is { } pf)
             {
                 // [mount] Usually wanted: the part's end sits on the horn / shaft, flat against it, and turns with it.
-                var snapItem = new MenuItem { Header = $"{target.Name} · {pf.Label}ne tak: ucu {pf.Label.ToLowerInvariant()}ne oturur, birlikte döner", FontWeight = FontWeights.SemiBold };
+                // [no-explanations] what it does in a few words, in the language in use (it stood in Turkish with a sentence)
+                string at = Lang.Name(target.Name) + " · " + Lang.T(pf.Label) + ": ";
+                var snapItem = new MenuItem { Header = at + Lang.T("ucunu oturt"), FontWeight = FontWeights.SemiBold };
+                Lang.SetKeep(snapItem, true);
                 snapItem.Click += (_, _) =>
                 {
                     SnapToPort(source, targetId, pf);
                     MakeJoint(source, targetId, WorldJointKind.Fixed, pf.Name);
                 };
                 menu.Items.Add(snapItem);
-                var portItem = new MenuItem { Header = $"{target.Name} · {pf.Label}ne olduğu yerde sabitle (birlikte döner)" };
+                var portItem = new MenuItem { Header = at + Lang.T("olduğu yerde sabitle") };
+                Lang.SetKeep(portItem, true);
                 portItem.Click += (_, _) => MakeJoint(source, targetId, WorldJointKind.Fixed, pf.Name);
                 menu.Items.Add(portItem);
             }

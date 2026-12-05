@@ -29,6 +29,7 @@ namespace RobotWin.Studio.Shell
         {
             ("project", "Devre ve kart", "I.Schematic", RobotWinFormats.ProjectExtension),
             ("model", "Parça", "I.Part", ModelDocument.Extension),
+            ("robot", "Montaj", "I.Assembly", WorldDocument.Extension),   // [montaj-proje] the project's, not a circuit's
             ("world", "Dünya", "I.World", WorldDocument.Extension),
         };
 
@@ -82,14 +83,17 @@ namespace RobotWin.Studio.Shell
                     string path = Unique(folder, name ?? Lang.T("Parça"), ModelDocument.Extension);
                     var doc = RobotWin.Studio.Modeling.ModelEditor.NewDocument();
                     doc.Title = Path.GetFileNameWithoutExtension(path);
+                    // [montaj-proje] an identity of its own: one taken from the path was the same for a part made where a
+                    // renamed one had been ("Part" → "Taban", a new "Part" → "Kol 1"), and a Montaj took them for one part
+                    doc.Uid = Guid.NewGuid().ToString("N");
                     doc.Save(path);
                     return path;
                 }
 
                 case "robot":
                 {
-                    // [l6] a robot document: an empty Montaj of its own, its parts and boards (from any project) added there
-                    string path = Unique(folder, name ?? Lang.T("Robot"), WorldDocument.Extension);
+                    // [montaj-proje] an empty Montaj of the project's own: its circuits and parts dragged in from the explorer
+                    string path = Unique(folder, name ?? Lang.T("Montaj"), WorldDocument.Extension);
                     new WorldDocument { Title = Path.GetFileNameWithoutExtension(path), IsAssembly = true }.Save(path);
                     return path;
                 }
@@ -142,6 +146,7 @@ namespace RobotWin.Studio.Shell
             string copy = Unique(folder, Path.GetFileNameWithoutExtension(path), ext);
             File.Copy(path, copy);
             Retitle(copy, Path.GetFileNameWithoutExtension(copy));
+            Reidentify(copy);
             return copy;
         }
 
@@ -169,10 +174,37 @@ namespace RobotWin.Studio.Shell
                 if (string.Equals(Path.GetFullPath(target), Path.GetFullPath(f), StringComparison.OrdinalIgnoreCase)) continue;   // already here
                 if (File.Exists(target)) target = Unique(folder, Path.GetFileNameWithoutExtension(f), ext);
                 File.Copy(f, target);
+                Reidentify(target);
                 made.Add(target);
             }
 
             return made;
+        }
+
+        /// <summary>
+        /// [montaj-proje] A copy is a document of its own: a circuit gets a project id, a part an identity of its own (a copy
+        /// kept the original's, and a Montaj or a world holding both took them for one).
+        /// </summary>
+        public static void Reidentify(string path)
+        {
+            switch (ProjectMap.KindOf(path))
+            {
+                case "project":
+                {
+                    var p = ProjectPackage.Load(path);
+                    p.Schematic.ProjectId = Guid.NewGuid().ToString("N");
+                    p.Save(path);
+                    return;
+                }
+
+                case "model":
+                {
+                    var doc = ModelDocument.Load(path);
+                    doc.Uid = Guid.NewGuid().ToString("N");
+                    doc.Save(path);
+                    return;
+                }
+            }
         }
 
         /// <summary>Gives a saved document a new title inside it (what the explorer, the tabs and the title block show).</summary>

@@ -367,6 +367,18 @@ namespace RobotWin.Studio.Pages
         private FrameworkElement TreeRow(int depth, Kind kind, string title, string subtitle, bool hasKids, bool open, string? id, Action click, Action? toggle) =>
             TreeRow(depth, kind, title, subtitle, hasKids, open, id, null, click, toggle);
 
+        /// <summary>
+        /// An object's size as it is drawn (its own box, unturned): a part or a model has no size fields of its own, and a
+        /// 140 × 100 × 18 mm base read "100 × 100 × 100 mm".
+        /// </summary>
+        private string SizeText(WorldObject obj)
+        {
+            var b = Scene.LocalBounds(obj.Id);
+            return b.IsEmpty
+                ? $"{obj.SizeX * 1000:0.#} × {obj.SizeY * 1000:0.#} × {obj.SizeZ * 1000:0.#} mm"
+                : $"{b.SizeX * 1000:0.#} × {b.SizeY * 1000:0.#} × {b.SizeZ * 1000:0.#} mm";
+        }
+
         private FrameworkElement TreeRow(int depth, Kind kind, string title, string subtitle, bool hasKids, bool open, string? id, (string Text, string Kind)? chip, Action click, Action? toggle)
         {
             bool selected = id != null && Scene.IsSelected(id);   // [multiselect]
@@ -378,7 +390,7 @@ namespace RobotWin.Studio.Pages
             {
                 (Shell.Lang.T("Tür"), Shell.Lang.T(KindText(obj))),
                 (Shell.Lang.T("Malzeme"), obj.Material ?? string.Empty),
-                (Shell.Lang.T("Boyut"), $"{obj.SizeX * 1000:0.#} × {obj.SizeY * 1000:0.#} × {obj.SizeZ * 1000:0.#} mm"),
+                (Shell.Lang.T("Boyut"), SizeText(obj)),
                 (Shell.Lang.T("Konum"), $"{obj.Pose.X * 1000:0}, {obj.Pose.Y * 1000:0}, {obj.Pose.Z * 1000:0} mm"),
                 (Shell.Lang.T("Katman"), Shell.Lang.T(WorldLayers.NameOf(World!, WorldLayers.LayerOf(obj)))),
             }));

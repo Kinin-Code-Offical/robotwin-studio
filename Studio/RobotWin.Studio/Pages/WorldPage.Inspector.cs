@@ -298,7 +298,8 @@ namespace RobotWin.Studio.Pages
         /// </summary>
         private void MontajSources(WorldDocument world)
         {
-            if (Window.GetWindow(this) is not MainWindow mw || W.ActiveDocument is not { IsMontaj: true } tab) return;
+            if (Window.GetWindow(this) is not MainWindow mw || W.ActiveDocument is not { World: { IsAssembly: true } } tab) return;
+            bool own = tab.OwnerProject == null;   // [montaj-proje] the project's own Montaj: no circuit is its home
             Inspector.Children.Add(Caption("Montajdaki projeler"));
             foreach (var src in world.AssemblySources.ToList())
             {
@@ -320,13 +321,34 @@ namespace RobotWin.Studio.Pages
                     if (form.SelectedItem is ComboBoxItem { Tag: AssemblyForm f }) mw.SetMontajForm(tab, source, f);
                 };
                 box.Children.Add(form);
-                if (src.ProjectId != world.ProjectId)
+                if (own || src.ProjectId != world.ProjectId)
                     box.Children.Add(Action("Montajdan çıkar", () => mw.RemoveProjectFromMontaj(tab, source)));
                 Inspector.Children.Add(box);
             }
 
             var more = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
-            more.Children.Add(Action("+ Proje ekle", () => mw.AddProjectsToMontaj(tab), "Başka bir projenin devresini bu montaja ekler (açık sekmeden ya da dosyadan)"));
+            if (own)
+            {
+                // [montaj-proje] the project's circuits and parts, each a click away (or dragged from the explorer)
+                Button? add = null;
+                add = Action("+ Ekle", () =>
+                {
+                    var menu = new ContextMenu { PlacementTarget = add, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+                    foreach (var (title, path, part) in mw.ProjectSources())
+                    {
+                        var p = path;
+                        var item = new MenuItem { Header = title, Icon = new Theme.Icon { Data = (Geometry)FindResource(part ? "I.Part" : "I.Schematic"), Size = 14 } };
+                        Shell.Lang.SetKeep(item, true);   // the project's own names
+                        item.Click += (_, _) => mw.AddFileTo(tab, p, null);
+                        menu.Items.Add(item);
+                    }
+
+                    if (menu.Items.Count == 0) menu.Items.Add(new MenuItem { Header = Shell.Lang.T("Projede devre ya da parça yok"), IsEnabled = false });
+                    menu.IsOpen = true;
+                });
+                more.Children.Add(add);
+            }
+            else more.Children.Add(Action("+ Proje ekle", () => mw.AddProjectsToMontaj(tab), "Başka bir projenin devresini bu montaja ekler (açık sekmeden ya da dosyadan)"));
             more.Children.Add(Action("Projeden güncelle", () => mw.SyncMontaj(tab, quiet: false), "Devre, PCB ve koddaki değişiklikleri getirir (montaj açılınca kendiliğinden de yapılır)"));
             Inspector.Children.Add(more);
 
@@ -421,6 +443,9 @@ namespace RobotWin.Studio.Pages
             string Shown(double v) => v.ToString(format, CultureInfo.InvariantCulture) is { } s && s.StartsWith("-", StringComparison.Ordinal) && s.Trim('-', '0', '.') .Length == 0 ? s.Substring(1) : v.ToString(format, CultureInfo.InvariantCulture);
             // each box names its axis on hover too (the three read alike)
             var boxes = exact.Select((v, i) => new TextBox { Text = Shown(v), Margin = new Thickness(0, 0, 4, 0), HorizontalContentAlignment = HorizontalAlignment.Right, ToolTip = "XYZ"[i].ToString() }).ToArray();
+            // [k10-k14] each a number box from the start: the first click takes the box and its whole value (a click after
+            // picking the object in the scene tree left the caret out, and the typed digits went nowhere)
+            foreach (var bx in boxes) Theme.NumberCheck.Of(bx);
             var shown = boxes.Select(x => x.Text).ToArray();
             void Apply()
             {

@@ -289,7 +289,8 @@ namespace RobotWin.Studio
             UpdateTitle();
             UpdateStats();
             var doc = W.ActiveDocument;
-            if (doc.IsMontaj) SyncMontaj(doc, quiet: true);   // [assembly] a Montaj follows its projects
+            // [assembly] a Montaj follows its projects ([montaj-proje] the project's own too: its circuits read from their files)
+            if (doc.IsMontaj || doc.World is { IsAssembly: true } m && m.AssemblySources.Count > 0) SyncMontaj(doc, quiet: true);
             if (doc.Kind == DocumentKind.World)
             {
                 if (_current != "world" && _second != "world") Navigate("world");

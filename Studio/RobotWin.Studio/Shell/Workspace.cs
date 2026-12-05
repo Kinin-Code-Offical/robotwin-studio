@@ -161,7 +161,7 @@ namespace RobotWin.Studio.Shell
             }
         }
 
-        public string KindText => IsMontaj ? "Montaj" : Kind == DocumentKind.World ? "Dünya" : IsEmbedded ? "Dünyadaki kart" : "Devre";
+        public string KindText => IsMontaj || World is { IsAssembly: true } ? "Montaj" : Kind == DocumentKind.World ? "Dünya" : IsEmbedded ? "Dünyadaki kart" : "Devre";
 
         /// <summary>True for a fresh, untouched "new circuit" tab that can be replaced by an opened file.</summary>
         internal bool IsPristine => Kind == DocumentKind.Design && !IsDirty && FilePath == null && !IsEmbedded &&

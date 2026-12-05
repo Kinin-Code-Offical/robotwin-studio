@@ -1699,6 +1699,9 @@ namespace RobotWin.Studio.World
             return (_camera.Position, dir);
         }
 
+        /// <summary>[montaj-proje] Where a screen point falls on the floor (metres), or null above the horizon.</summary>
+        public Point3D? FloorAt(Point screen) => OnPlane(screen, 0);
+
         private Point3D? OnPlane(Point screen, double z)
         {
             var (o, d) = Ray(screen);

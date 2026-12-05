@@ -137,7 +137,8 @@ namespace RobotWin.Studio.Pages
             var image = ext == ".rwworld" ? new Image { Stretch = Stretch.UniformToFill } : new Image { Stretch = Stretch.Uniform, Margin = new Thickness(12, 24, 12, 22) };
             RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
             picture.Children.Add(image);
-            picture.Children.Add(Chip(label, HorizontalAlignment.Left, VerticalAlignment.Top));
+            var kindChip = Chip(label, HorizontalAlignment.Left, VerticalAlignment.Top);
+            picture.Children.Add(kindChip);
             var stats = Chip(string.Empty, HorizontalAlignment.Left, VerticalAlignment.Bottom);
             stats.Visibility = Visibility.Collapsed;
             picture.Children.Add(stats);
@@ -168,10 +169,12 @@ namespace RobotWin.Studio.Pages
                 ToolTip = path
             };
             card.Click += (_, _) => _shell.OpenFile(path);
-            System.Threading.Tasks.Task.Run(() => ReadPreview(path)).ContinueWith(t =>
+            // [montaj-proje] a world file that is a Montaj says so (its chip read "Dünya")
+            System.Threading.Tasks.Task.Run(() => (Preview: ReadPreview(path), Montaj: ext == ".rwworld" && RobotTwin.CoreSim.Sandbox.WorldRobots.IsRobotFile(path))).ContinueWith(t =>
             {
                 if (t.Status != System.Threading.Tasks.TaskStatus.RanToCompletion) return;
-                var (bitmap, summary) = t.Result;
+                var (bitmap, summary) = t.Result.Preview;
+                if (t.Result.Montaj && kindChip.Child is TextBlock kindText) kindText.Text = Lang.T("Montaj");
                 if (bitmap != null)
                 {
                     image.Source = bitmap;
