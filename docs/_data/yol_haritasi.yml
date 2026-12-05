@@ -4343,16 +4343,19 @@ asamalar:
     ayrinti: 'Bir deneyin action_latency_ms ayarı sonraki deneye geçmemeli. Geri yükleme ve düzenleme için düzeltildi; deney koşuları arasında doğrulanacak.'
     alan: API ve Headless
     oncelik: P0
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-05
     kim: Test ve API oturumu
     dis: 'H A.1'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 5 Aralık: deney koşuları kendi koşucularını kurar, oturumun gecikmesini almaz; gecikmesiz bir sıfırlama gecikme bırakmaz (ApiLatencyCarryTests).'
   - id: h-enerji-denetim
     baslik: 'Başarısız enerji denetimi ayarları değiştirmez'
     ayrinti: 'Hata veren bir enerji denetimi çağrısı mevcut ayarları değiştiriyor; hata dönen her çağrı dünyayı olduğu gibi bırakmalı.'
     alan: API ve Headless
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-05
+    commit: 284d2b1f
     kim: Test ve API oturumu
     dis: 'H A.1'
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
@@ -4361,7 +4364,9 @@ asamalar:
     ayrinti: 'liquid= ve water= yanlış bir adla sessizce varsayılana düşüyor; malzeme gibi öneriyle reddedilecek.'
     alan: API ve Headless
     oncelik: P0
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-05
+    commit: 4f7bb9a9
     kim: Test ve API oturumu
     dis: 'H A.2'
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
@@ -4370,7 +4375,9 @@ asamalar:
     ayrinti: 'Bilinmeyen parametre anahtarı ya da aralık dışı değer (eksi kütle, sıfır hücre) hata ya da uyarı olayı verir.'
     alan: API ve Headless
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-05
+    commit: 4f7bb9a9
     kim: Test ve API oturumu
     dis: 'H A.2'
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
@@ -4390,7 +4397,9 @@ asamalar:
     ayrinti: 'Darbe olayları kaydedildiği hâlde temas raporu boş kalabiliyor; iki kaynak aynı temasları vermeli.'
     alan: API ve Headless
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-05
+    commit: 284d2b1f
     kim: Test ve API oturumu
     dis: 'H A.2'
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
@@ -4399,7 +4408,9 @@ asamalar:
     ayrinti: 'Isıtan ve soğutan kaynaklar aynı satırda net olarak birbirini gizleyebiliyor; her kaynak kendi satırında, giren ve çıkan ayrı.'
     alan: Sıvı ve ısı
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-05
+    commit: 284d2b1f
     kim: Test ve API oturumu
     dis: 'H A.2, B.11'
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
@@ -4408,7 +4419,9 @@ asamalar:
     ayrinti: 'Eklem raporlarında doğrusal eklem mm ve N, dönel eklem ° ve N·m vermeli.'
     alan: API ve Headless
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-05
+    commit: 284d2b1f
     kim: Test ve API oturumu
     dis: 'H A.4'
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
@@ -4417,7 +4430,9 @@ asamalar:
     ayrinti: 'Başsız Linux paketinde Türkçe rapor oluşturulamıyor (kültür ya da yazı tipi).'
     alan: API ve Headless
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-05
+    commit: 284d2b1f
     kim: Test ve API oturumu
     dis: 'H A.4'
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
@@ -4426,7 +4441,9 @@ asamalar:
     ayrinti: 'Uygulamadaki her FEM ve CFD ayarı (ağ, malzeme modeli, sınır koşulları, çözücü) APIden de verilebilir.'
     alan: API ve Headless
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-05
+    commit: 8f954dbe
     kim: Test ve API oturumu
     dis: 'H A.4'
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
@@ -4435,7 +4452,9 @@ asamalar:
     ayrinti: 'Hata yanıtı alanı, gelen değeri, önerileri, beklenen aralığı, dünyanın değişip değişmediğini (world_modified) ve yeniden denenebilirliğini (recoverable) verir.'
     alan: API ve Headless
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-05
+    commit: 4f7bb9a9
     kim: Test ve API oturumu
     dis: 'AI 17'
     baglanti: gelistirici/tasarim/api-0.13.md
