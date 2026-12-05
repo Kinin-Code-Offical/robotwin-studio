@@ -4594,11 +4594,12 @@ asamalar:
     ayrinti: 'Bir koşu bir koşul (motor sıcaklığı 80 °Cyi geçince), bir olay (kablo koptuğunda), denge ya da doğruluk sınırı aşılınca durur; o anda anlık görüntü, render ve ölçüm alınır, isteğe bağlı başka bir deney başlar.'
     alan: API ve Headless
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-05
     kim: Test ve API oturumu
     dis: 'AI 11'
     baglanti: gelistirici/tasarim/api-0.13.md
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 5 Aralık: sim.run_until ve deneyde stop_when (ApiRunUntilTests).'
   - id: geometri-sorgu
     baslik: 'Geometri ve bağlantı sorguları'
     ayrinti: 'Her nesnenin yüzleri, kenarları, bağlantı noktaları, kütle merkezi ve atalet tensörü, ağı ve çarpışma geometrisi; ışın, hacim içi, en yakın nokta, çarpışma öngörüsü, açıklık, montaj denetimi, elektrik ve mekanik bağlantı çizgesi, serbestlik derecesi. Sonuçlar dünya, nesne ve CAD koordinatları arasında dönüştürülür.'

@@ -411,7 +411,7 @@ Okuma (`J.Num` vb.) aynı tablodan yapılır. Böylece şema ile davranış ayr�
 
 Yol haritasında: `kosul-durdur` (0.13, P1). Bir koşu bir koşul (motor sıcaklığı 80 °Cyi geçince), bir olay (kablo koptuğunda), denge ya da doğruluk sınırı aşılınca durur; o anda anlık görüntü, render ve ölçüm alınır, isteğe bağlı başka bir deney başlar.
 
-Durum: tasarım, onayınızı bekliyor.
+Durum: yapıldı (`sim.run_until`, deneyde `stop_when`). Tasarımdan farkı: geçişin anı adım içinde ara değerlenmez; `time` koşulun ilk tuttuğu denetimdir, çözünürlüğü `check_every_s`.
 
 **Yöntem.** `sim.run_until {until, timeout_s, check_every_s?=adım}` → `{met, time, reason: condition|event|timeout, values: {…}, event?}`.
 

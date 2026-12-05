@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A run that stops on a condition or an event (kosul-durdur):** `sim.run_until` runs until an expression over the objects' motion holds, an event comes, or its time is up; an experiment's `stop_when` ends each run the same way.
 - **The magnetic field through the API:** `field.at`, `field.lines`, `field.slice` and `field.cable_force`, one to one with the physics' field (em-alan); over a magnet's axis `field.at` reads its formula.
 - **Parts at their own temperature (isi-etken):** an LED's light falls with its junction's heat as its datasheet's curves (red e^(−ΔT/107 K), amber 62 K, green 650 K, blue flat; Broadcom Moonstone) and its forward voltage drifts −1.8 or −2.0 mV/K as they say; a ceramic capacitor follows its class (C0G, X7R, X5R, Y5V, Z5U) and an electrolytic loses value and gains ESR in the cold; a microcontroller's clock follows its board's temperature (an Uno's resonator, a Nano's crystal), so millis() drifts; a liquid-crystal display answers slower in the cold. Batteries, resistors, diodes and motors already did. Tests: PartTemperatureTests.
 - **A schema for every API method (api-tam-sema):** `api.schema {method}` and `api.openrpc` give each method's parameters read from its signature; a parameter name with a slip is refused with the meant one, an unknown one is answered with a warning, a number out of its range says the range (`expected`). Missing names were added to the signatures of `world.load`, `sim.step`, `render.frame` and the edits.

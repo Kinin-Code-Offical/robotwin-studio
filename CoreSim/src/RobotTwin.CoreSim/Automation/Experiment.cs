@@ -62,6 +62,12 @@ namespace RobotTwin.CoreSim.Automation
         public bool Parallel { get; set; } = true;
 
         /// <summary>
+        /// [kosul-durdur] A run ends when this holds, as sim.run_until's "until" ({expr} | {event} | {any} | {all}); its metrics
+        /// are taken up to then. Null: every run lasts <see cref="Duration"/>.
+        /// </summary>
+        public System.Text.Json.Nodes.JsonObject? StopWhen { get; set; }
+
+        /// <summary>
         /// [d12-9] What ran it last: the program's version and commit, the system and the runtime (BuildInfo.Line), written
         /// with the results so they can be repeated with the same build; a spec that is run again gets the new one.
         /// </summary>
@@ -940,11 +946,17 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             Sample();
+            long mark = runner.EventCount;
+            var stop = spec.StopWhen is { } when
+                ? ApiSession.BuildCondition(when, "stop_when", () => runner, k => runner.ResolveObject(k).Id, new Dictionary<string, Func<double>>(), () => mark, _ => { })
+                : null;
             while (runner.Time < spec.Duration - 1e-9)
             {
                 cancel.ThrowIfCancellationRequested();
                 runner.Step(Math.Min(dt, spec.Duration - runner.Time));
                 Sample();
+                if (stop != null && stop()) break;   // [kosul-durdur] the run's own end
+                mark = runner.EventCount;
             }
 
             // [machine-events] A station whose PLC fell into STOP did not run the cycle being measured: the run failed.
