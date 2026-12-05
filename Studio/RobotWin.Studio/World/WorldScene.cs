@@ -1523,6 +1523,7 @@ namespace RobotWin.Studio.World
             using (Shell.Perf.Measure("radyo")) RadioFrame();   // [radio] waves, RF links, controller lightbars
             using (Shell.Perf.Measure("sensörler")) SenseFrame();   // [sense] sensor overlays, camera sensors (World/WorldScene.Sense.cs)
             using (Shell.Perf.Measure("rüzgâr")) SdkFrame();   // [sdk] wind arrows, wind sock, force-field regions
+            using (Shell.Perf.Measure("manyetik alan")) FieldFrame();   // [em-alan] field lines and strength map (World/WorldScene.MagneticField.cs)
             using (Shell.Perf.Measure("paraşüt")) ChuteFrame();   // [launch] canopies (World/WorldScene.Parachutes.cs)
             using (Shell.Perf.Measure("jetler")) PlumeFrame();   // [gas] exhaust flames and smoke in the 3D scene (World/WorldScene.Plume.cs)
             if (Playback == null) LiquidFrame();   // [liquid] water and other liquids (World/WorldScene.Liquids.cs)

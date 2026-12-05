@@ -640,6 +640,12 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
+            if (template == "magnetic-field")
+            {
+                MagneticFieldSnapshot();   // [em-alan] Pages/WorldPage.FrictionPairs.cs's neighbour: below
+                return;
+            }
+
             if (template == "friction-pairs")
             {
                 var tf = WorldTemplates.Find("servo-arm") ?? WorldTemplates.All[1];   // [surtunme-ayrinti]

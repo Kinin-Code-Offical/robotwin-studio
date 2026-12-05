@@ -76,6 +76,32 @@ namespace RobotWin.Studio.Pages
             Inspector.Children.Add(NumberField("Viskoz (s/m)", pair.Viscous, v => Edit("Sürtünme değişti", () => pair.Viscous = v), 0, 100, "0.####"));
         }
 
+        /// <summary>
+        /// [em-alan] --fault magnetic-field: two N42 discs side by side, the world run a moment with the field shown; how many
+        /// lines and whether the strength map is drawn.
+        /// </summary>
+        private async void MagneticFieldSnapshot()
+        {
+            var w = new WorldDocument { Title = Lang.T("Manyetik alan") };
+            foreach (var (x, name) in new[] { (-0.03, "N42 a"), (0.03, "N42 b") })
+            {
+                var disc = w.AddBody("cylinder", 0.02, 0.02, 0.01, new WorldPose { X = x, Z = 0.06 }, "PLA");
+                disc.Name = name;
+                disc.IsStatic = true;
+                disc.Parameters[WorldPhysics.MagnetKey] = "N42";
+            }
+
+            _main.NewWorld(w);
+            OnShown();
+            Scene.FrameAll();
+            Scene.ShowMagneticField = true;
+            ToggleRun();
+            await System.Threading.Tasks.Task.Delay(1500);
+            if (_session.Physics is { } physics) Scene.RefreshMagneticField(physics);
+            string report = $"lines {Scene.FieldLinesShown}, map {Scene.FieldMapShown}";
+            if (App.SnapshotPath != null) System.IO.File.WriteAllText(System.IO.Path.ChangeExtension(App.SnapshotPath, ".txt"), report);
+        }
+
         /// <summary>[surtunme-ayrinti] --fault friction-pairs: a pair added from the inspector's button and its μk set.</summary>
         internal string FrictionPairsSnapshot()
         {
