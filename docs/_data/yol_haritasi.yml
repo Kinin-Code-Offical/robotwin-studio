@@ -3872,7 +3872,9 @@ asamalar:
     ayrinti: Deney koşuları tek süreçte sırayla yürüyor; koşular bağımsız olduğu için çekirdek sayısıyla neredeyse doğrusal hızlanır.
     alan: Performans
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-05
+    not: '5 Aralık, bitti (Tester): deney koşuları artık varsayılan olarak çekirdeklerde yan yana (ExperimentSpec.Parallel varsayılanı açık; uygulamada kutu işaretli, API''de "parallel": false sırayla koşturur). ExperimentParallelTests: servo kolunun Uno''su gerçek yazılımıyla, sekiz yerçekiminde; sırayla 12,0 s, yan yana 1,8 s (23 çekirdekte ×6,7, koşu sayısıyla sınırlı), her koşunun sayıları bit bit aynı ve aynı sırada.'
     kaynak: '16'
   - id: per-takim
     baslik: Sıvı çözücüsünün iş takımı verimi

@@ -33,7 +33,7 @@ namespace RobotWin.Studio.World
         // [d20-21] a campaign: every combination (the grid), or so many runs drawn at random or by Latin hypercube
         private readonly ComboBox _sampling = new ComboBox { Width = 150, ItemsSource = new[] { "Izgara", "Rastgele", "Latin hiperküp" }, SelectedIndex = 0 };
         private readonly TextBox _samples = new TextBox { Text = "100" };
-        private readonly CheckBox _parallel = new CheckBox { Content = "Çekirdeklerde yan yana" };
+        private readonly CheckBox _parallel = new CheckBox { Content = "Çekirdeklerde yan yana", IsChecked = true };
         private static readonly string[] SamplingKeys = { "grid", "random", "latin" };
         private readonly CheckBox _tolerances = new CheckBox { Content = "Parça toleransları (her koşuda yeniden çekilir)" };
         private readonly CheckBox _firmware = new CheckBox { Content = "Kart yazılımları çalışsın", IsChecked = true };

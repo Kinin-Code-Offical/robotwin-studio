@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A randomized mass stays the episode's:** domain randomization wrote its draws into the design; `world.save` and `world.edit` now take the design, and an episode without randomization is back on it.
 - **`sim.step` with a `duration` runs that long:** whole steps of `dt`, the last one cut short to land on it (0.15 s at dt 0.1 ran one step of 0.1, silently).
 
+### Changed
+
+- **An experiment's runs go side by side on the cores by default (per-deney):** eight runs of the servo arm with its board's code took 12.0 s one after the other and 1.8 s side by side, every number the same to the bit and in the same order; `"parallel": false` (or the box unticked) runs them one after the other.
+
 ## [0.12.0] - 2026-12-04 (Early access)
 
 ### Added

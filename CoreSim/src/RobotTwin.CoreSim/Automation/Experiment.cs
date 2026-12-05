@@ -56,9 +56,10 @@ namespace RobotTwin.CoreSim.Automation
 
         /// <summary>
         /// [d20-21] Runs side by side on the cores, each on its own copy of the world; the results are the same and in the
-        /// same order as one after the other.
+        /// same order as one after the other. [per-deney] On unless asked otherwise: eight runs of the servo arm with its
+        /// board's code took 12.0 s one after the other and 1.8 s side by side, every number the same to the bit.
         /// </summary>
-        public bool Parallel { get; set; }
+        public bool Parallel { get; set; } = true;
 
         /// <summary>
         /// [d12-9] What ran it last: the program's version and commit, the system and the runtime (BuildInfo.Line), written
