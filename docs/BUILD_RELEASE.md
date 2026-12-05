@@ -62,6 +62,9 @@ An installation recorded in *Apps* (Windows) is found again: a newer setup updat
 | `/NODESKTOP`, `/NOTYPES`, `/LAUNCH` | no desktop shortcut, no file types, start the app afterwards |
 | `/SOURCE=<folder or URL>` | take the components from a folder (offline, a network share) or a mirror instead of GitHub |
 | `/KEEP` | keep the downloaded components |
+| `/REPORT=<file.json>` | write what the run did: the version, the kind, where, the language, each component (its file, size, SHA-256, whether it matched, where it came from, how many files it installed), how long it took and the error, if any |
+| `/VERSION=<x.y.z>` | install another release: its setup is fetched from that release, checked against the SHA-256 GitHub records for it and run with the other switches; `/DRYRUN` fetches and checks it only |
+| `--help`, `/?` | these switches and this release's components (`app`, `dotnet`, `arduino`, `occt`) with their sizes |
 
 Offline installation: put the `.rwpack` files next to the setup (or anywhere, with `/SOURCE=`); each one found with the right size is checked and used, the rest are downloaded. Default folders: `%LOCALAPPDATA%\Programs\RobotWin Studio` (this user), `%ProgramFiles%\RobotWin Studio` (all users), `RobotWin Studio` beside the setup (portable). File associations are registered by running `RobotWinStudio.exe --register-file-types` (and removed with `--unregister-file-types`).
 

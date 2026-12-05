@@ -16,7 +16,11 @@
 //   setup.exe                                  the wizard
 //   setup.exe /S | /PASSIVE                    silent | progress window only (the in-app updater)
 //       [/TYPE=full|lite|custom] [/COMPONENTS=...] [/LANG=en|tr] [/D=<dir>] [/ALLUSERS] [/PORTABLE]
-//       [/NODESKTOP] [/NOTYPES] [/LAUNCH] [/SOURCE=<url or folder>] [/KEEP]
+//       [/NODESKTOP] [/NOTYPES] [/LAUNCH] [/SOURCE=<url or folder>] [/KEEP] [/REPORT=<file.json>]
+//   setup.exe /VERSION=<x.y.z> [...]          another release: its setup fetched from that release, checked against
+//                                              the SHA-256 GitHub gives for it and run with the same arguments
+//                                              (/DRYRUN: fetched and checked only)
+//   setup.exe --help | /?                      these switches and this release's components
 //   setup.exe --pack <dir> <out.rwpack>        build time: packs a component's folder
 //   Uninstall.exe [/S]                         removes the installation (the setup copies itself there)
 //   Uninstall.exe /MODIFY                      the wizard on the installed copy: add or remove components
@@ -470,6 +474,28 @@ struct Options
 };
 
 static bool g_hasDotnet = false;
+
+// [kurulum-rapor] What a run did, for /REPORT=<file.json>: each component's source, its SHA-256 check and its files.
+struct PartReport
+{
+    std::wstring id, source;
+    std::string sha256;
+    bool verified = false;
+    size_t files = 0;
+};
+
+static std::wstring ArgValue(const wchar_t* prefix);   // the command line's value of a switch (below)
+static std::vector<PartReport> g_report;
+static std::string g_started;
+static ULONGLONG g_startTick = 0;
+
+static PartReport& ReportOf(const std::wstring& id)
+{
+    for (auto& r : g_report)
+        if (r.id == id) return r;
+    g_report.push_back(PartReport{ id });
+    return g_report.back();
+}
 
 static int PartCount()
 {
@@ -1471,9 +1497,14 @@ static std::wstring Install(const Options& o)
         if (!local[i].empty())
         {
             Report(Tx(L"Doğrulanıyor", L"Verifying") + nth + name, local[i].wstring(), dlFraction(fetched));
-            if (Sha256(local[i]) == c.sha256)
+            std::string have = Sha256(local[i]);
+            if (have == c.sha256)
             {
                 packs[i] = local[i];
+                auto& r = ReportOf(c.id);   // [kurulum-rapor]
+                r.source = local[i].wstring();
+                r.sha256 = have;
+                r.verified = true;
                 Note(L"✓ " + name + Tx(L" (eldeki dosya: ", L" (file at hand: ") + local[i].parent_path().wstring() + L")");
                 continue;
             }
@@ -1500,7 +1531,15 @@ static std::wstring Install(const Options& o)
             });
             if (!err.empty()) return g_cancel ? Cancelled() : name + L": " + err;
             Report(Tx(L"Doğrulanıyor", L"Verifying") + nth + name, L"SHA-256", dlFraction(fetched + c.size));
-            if (Sha256(target) == c.sha256) break;
+            std::string got = Sha256(target);
+            if (got == c.sha256)
+            {
+                auto& r = ReportOf(c.id);   // [kurulum-rapor]
+                r.source = url;
+                r.sha256 = got;
+                r.verified = true;
+                break;
+            }
             DeleteFileW(target.c_str());
             if (pass == 1) return name + Tx(L": indirilen dosya bozuk (SHA-256 tutmuyor). Yeniden deneyin.", L": the downloaded file is damaged (SHA-256 mismatch). Try again.");
             Note(name + Tx(L": indirilen dosya bozuk; yeniden indiriliyor", L": the download was damaged; downloading it again"));
@@ -1540,6 +1579,7 @@ static std::wstring Install(const Options& o)
         if (kept[i])
         {
             installed.insert(installed.end(), kept[i]->begin(), kept[i]->end());
+            ReportOf(parts[i]->id).source = L"kept";   // [kurulum-rapor] installed before, left as it is
             Note(L"✓ " + PartName(parts[i]->id) + Tx(L" (kurulu, olduğu gibi kaldı)", L" (installed, left as it is)"));
             continue;
         }
@@ -1567,6 +1607,7 @@ static std::wstring Install(const Options& o)
 
     // 3. What the previous installation had and this one does not.
     firstOf[parts.size()] = installed.size();
+    for (size_t i = 0; i < parts.size(); i++) ReportOf(parts[i]->id).files = firstOf[i + 1] - firstOf[i];   // [kurulum-rapor]
     installed.push_back(L"Uninstall.exe");
     installed.push_back(L"install.json");
     RemoveLeftovers(dir, previous, installed, backup);
@@ -1986,6 +2027,8 @@ static void CreateControls(HWND h)
 static std::wstring HelperArgs(const Options& o)
 {
     std::wstring a = L"/INSTALL /PASSIVE /ALLUSERS /NOUSERLANG /COMPONENTS=";
+    std::wstring report = ArgValue(L"/REPORT=");   // [kurulum-rapor] the helper that installs writes the report
+    if (!report.empty()) a = L"\"/REPORT=" + report + L"\" " + a;
     bool first = true;
     for (auto* p : Chosen(o))
     {
@@ -2351,6 +2394,133 @@ static void InitDpi()
     }
 }
 
+// [kurulum-rapor] /REPORT=<file.json>: the version, the kind, where, each component (its file, size, SHA-256 and
+// whether it matched, where it came from, how many files it installed), how long it took and the error if any.
+static void WriteReport(const Options& o, bool ok, const std::wstring& error)
+{
+    std::wstring path = ArgValue(L"/REPORT=");
+    if (path.empty()) return;
+    char secs[32];
+    sprintf_s(secs, "%.1f", (GetTickCount64() - g_startTick) / 1000.0);
+    std::string j = "{\n";
+    j += "  \"app\": \"" + JsonEscape(AppName) + "\",\n";
+    j += "  \"version\": \"" + JsonEscape(AppVersion) + "\",\n";
+    j += "  \"result\": \"" + std::string(ok ? "ok" : "failed") + "\",\n";
+    j += "  \"error\": \"" + JsonEscape(error) + "\",\n";
+    j += "  \"started\": \"" + g_started + "\",\n";
+    j += "  \"seconds\": " + std::string(secs) + ",\n";
+    j += "  \"kind\": \"" + JsonEscape(KindId(o.kind)) + "\",\n";
+    j += "  \"where\": \"" + JsonEscape(WhereId(o.where)) + "\",\n";
+    j += "  \"dir\": \"" + JsonEscape(o.dir) + "\",\n";
+    j += "  \"language\": \"" + JsonEscape(o.lang) + "\",\n";
+    j += "  \"components\": [";
+    bool first = true;
+    for (auto* c : Chosen(o))
+    {
+        PartReport r;
+        for (auto& x : g_report)
+            if (x.id == c->id) r = x;
+        j += first ? "\n" : ",\n";
+        first = false;
+        j += "    { \"id\": \"" + JsonEscape(c->id) + "\", \"file\": \"" + JsonEscape(c->file) + "\", \"size\": " + std::to_string(c->size)
+           + ", \"sha256\": \"" + std::string(c->sha256) + "\", \"verified\": " + (r.verified ? "true" : "false")
+           + ", \"source\": \"" + JsonEscape(r.source) + "\", \"files\": " + std::to_string(r.files) + " }";
+    }
+
+    j += first ? "]\n}\n" : "\n  ]\n}\n";
+    if (!WriteBytes(path, j)) Trace(L"report not written: " + path);
+}
+
+// --help, /?: the switches and this release's components, on the console it was started from.
+static int Help()
+{
+    if (!AttachConsole(ATTACH_PARENT_PROCESS)) AllocConsole();
+    FILE* f;
+    _wfreopen_s(&f, L"CONOUT$", L"w", stdout);
+    std::wstring t = std::wstring(L"RobotWin Studio Setup ") + AppVersion + L"\n\n";
+    t += Tx(L"Kullanım", L"Usage") + std::wstring(L":\n");
+    t += L"  setup.exe [/S | /PASSIVE] [/TYPE=full|lite|custom] [/COMPONENTS=id,id...] [/LANG=en|tr]\n";
+    t += L"            [/D=<dir>] [/ALLUSERS | /PORTABLE] [/NODESKTOP] [/NOTYPES] [/LAUNCH] [/SOURCE=<url|dir>] [/KEEP]\n";
+    t += L"            [/REPORT=<file.json>] [/VERSION=<x.y.z> [/DRYRUN]]\n";
+    t += L"  Uninstall.exe [/S] | /MODIFY\n\n";
+    t += Tx(L"Bileşenler", L"Components") + std::wstring(L" (/COMPONENTS=):\n");
+    for (const ComponentInfo* c = Components; c->id; c++)
+        t += L"  " + std::wstring(c->id) + std::wstring(wcslen(c->id) < 10 ? 10 - wcslen(c->id) : 1, L' ') + PartName(c->id) + L" · " + SizeText((double)c->size) + L"\n";
+    if (!Components[0].id) t += Tx(L"  (bu kurulum programında bileşen listesi yok)\n", L"  (this setup carries no list of components)\n");
+    fputws(t.c_str(), stdout);
+    fflush(stdout);
+    return 0;
+}
+
+// [kurulum-rapor] /VERSION=<x.y.z>: that release's setup, from that release on GitHub, checked against the SHA-256
+// GitHub records for it, then run with this run's other arguments (its exit code is this one's). /DRYRUN: no run.
+static int OtherVersion(std::wstring version)
+{
+    if (!version.empty() && (version[0] == L'v' || version[0] == L'V')) version = version.substr(1);
+    std::wstring file = L"RobotWinStudio-Setup-" + version + L".exe";
+    fs::path cache = CacheDir();
+    std::error_code ec;
+    fs::create_directories(cache, ec);
+    fs::path api = cache / (L"release-" + version + L".json"), exe = cache / file;
+    DeleteFileW(api.c_str());
+    Http http;
+    auto none = [](uint64_t, double) {};
+    std::wstring err = http.Get(L"https://api.github.com/repos/" + std::wstring(RW_REPO) + L"/releases/tags/v" + version, api, 0, none);
+    std::string json, digest;
+    if (err.empty() && ReadBytes(api, json))
+    {
+        // the asset of that name and the digest in its record (the next asset's name ends it)
+        size_t at = json.find("\"" + Utf8(file) + "\"");
+        size_t end = at == std::string::npos ? std::string::npos : json.find("\"browser_download_url\"", at);
+        size_t d = at == std::string::npos ? std::string::npos : json.find("\"digest\"", at);
+        if (d != std::string::npos && end != std::string::npos && d < end)
+        {
+            size_t q = json.find("sha256:", d);
+            if (q != std::string::npos) digest = json.substr(q + 7, 64);
+        }
+    }
+
+    DeleteFileW(api.c_str());
+    auto fail = [&](const std::wstring& why)
+    {
+        Trace(L"version " + version + L": " + why);
+        Options blank;
+        WriteReport(blank, false, why);
+        if (!HasArg(L"/S") && !HasArg(L"/PASSIVE")) MessageBoxW(nullptr, why.c_str(), L"RobotWin Studio Setup", MB_ICONERROR);
+        return 1;
+    };
+    if (!err.empty()) return fail(Tx(L"Sürümün bilgisi alınamadı: ", L"The release's record could not be read: ") + err);
+    if (digest.size() != 64) return fail(Tx(L"Sürümün kurulum programı ya da SHA-256'sı bulunamadı: ", L"The release's setup or its SHA-256 was not found: ") + file);
+    err = http.Get(L"https://github.com/" + std::wstring(RW_REPO) + L"/releases/download/v" + version + L"/" + file, exe, 0, none);
+    if (!err.empty()) return fail(err);
+    if (Sha256(exe) != digest)
+    {
+        DeleteFileW(exe.c_str());
+        return fail(Tx(L"İndirilen kurulum programı bozuk (SHA-256 tutmuyor): ", L"The downloaded setup is damaged (SHA-256 mismatch): ") + file);
+    }
+
+    Trace(L"version " + version + L": " + exe.wstring() + L" verified");
+    if (HasArg(L"/DRYRUN"))
+    {
+        std::wstring path = ArgValue(L"/REPORT=");
+        if (!path.empty()) WriteBytes(path, "{\n  \"version\": \"" + JsonEscape(version) + "\",\n  \"setup\": \"" + JsonEscape(exe.wstring()) + "\",\n  \"sha256\": \"" + digest + "\",\n  \"verified\": true\n}\n");
+        return 0;
+    }
+
+    std::wstring args = L"\"" + exe.wstring() + L"\"";
+    for (int i = 1; i < g_argc; i++)
+        if (_wcsnicmp(g_argv[i], L"/VERSION=", 9) != 0) args += L" \"" + std::wstring(g_argv[i]) + L"\"";
+    STARTUPINFOW si{ sizeof(si) };
+    PROCESS_INFORMATION pi{};
+    if (!CreateProcessW(exe.c_str(), args.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) return fail(Tx(L"Kurulum programı başlatılamadı: ", L"The setup could not be started: ") + file);
+    WaitForSingleObject(pi.hProcess, INFINITE);
+    DWORD code = 1;
+    GetExitCodeProcess(pi.hProcess, &code);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    return (int)code;
+}
+
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
 {
     g_argv = CommandLineToArgvW(GetCommandLineW(), &g_argc);
@@ -2363,7 +2533,22 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
         return Pack(g_argv[2], g_argv[3]);
     }
 
+    g_started = NowIso();   // [kurulum-rapor]
+    g_startTick = GetTickCount64();
+    if (HasArg(L"--help") || HasArg(L"/?") || HasArg(L"-h"))
+    {
+        g_tr = SystemLanguage() == L"tr";
+        return Help();
+    }
+
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    {
+        std::wstring version = ArgValue(L"/VERSION=");
+        std::wstring own = version;
+        if (!own.empty() && (own[0] == L'v' || own[0] == L'V')) own = own.substr(1);
+        if (!version.empty() && own != AppVersion) return OtherVersion(version);   // [kurulum-rapor]
+    }
+
     bool silent = HasArg(L"/S");
     Options& o = g_opt;
     o.modify = HasArg(L"/MODIFY");
@@ -2451,6 +2636,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
     {
         std::wstring err = Install(o);
         Trace(err.empty() ? L"done" : L"failed: " + err);
+        WriteReport(o, err.empty(), err);   // [kurulum-rapor]
         if (!err.empty()) return 1;
         if (o.launch) LaunchApp(o.dir);
         return 0;
@@ -2491,6 +2677,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
 
     if (g_worker.joinable()) g_worker.join();
     Trace(g_ok ? L"done" : L"ended: " + g_result);
+    WriteReport(o, g_ok, g_ok ? L"" : g_result);   // [kurulum-rapor]
     CoUninitialize();
     return g_ok ? 0 : 1;
 }

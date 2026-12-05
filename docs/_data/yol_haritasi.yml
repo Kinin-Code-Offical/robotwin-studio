@@ -4248,7 +4248,8 @@ asamalar:
     alan: Kurulum
     oncelik: P2
     kim: Ana oturum
-    durum: yapilacak
+    durum: bitti
+    kanit: 'Installer/setup.cpp WriteReport (/REPORT=), OtherVersion (/VERSION= with GitHub''s SHA-256, /DRYRUN), Help (--help, /?); docs/BUILD_RELEASE.md, DERLEME.md'
     not: '5 Aralık''ta kullanıcının paylaştığı kurulum değerlendirmesinden eklendi.'
   - id: ui-sema-hiyerarsi
     baslik: 'Devre şemasında bağlantı hiyerarşisi'

@@ -72,6 +72,9 @@ Windows *Uygulamalar* listesine kaydedilmiş bir kurulum yeniden bulunur: yeni b
 | `/NODESKTOP`, `/NOTYPES`, `/LAUNCH` | masaüstü kısayolu yok, dosya türü yok, sonra uygulamayı başlat |
 | `/SOURCE=<klasör ya da adres>` | bileşenleri GitHub yerine bir klasörden (internetsiz, ağ paylaşımı) ya da bir yansıdan al |
 | `/KEEP` | indirilen bileşenleri sakla |
+| `/REPORT=<dosya.json>` | çalışmanın ne yaptığını yaz: sürüm, tür, yer, dil, her bileşen (dosyası, boyutu, SHA-256'sı ve tutup tutmadığı, nereden geldiği, kaç dosya kurduğu), ne kadar sürdüğü ve varsa hata |
+| `/VERSION=<x.y.z>` | başka bir sürümü kur: o sürümün kurulum programı kendi sürümünden alınır, GitHub'ın onun için kaydettiği SHA-256 ile denetlenir ve öbür anahtarlarla çalıştırılır; `/DRYRUN` yalnız alır ve denetler |
+| `--help`, `/?` | bu anahtarlar ve bu sürümün bileşenleri (`app`, `dotnet`, `arduino`, `occt`) boyutlarıyla |
 
 İnternetsiz kurulum: `.rwpack` dosyalarını kurulum programının yanına koyun (ya da herhangi bir yere, `/SOURCE=` ile); doğru boyutta bulunan her biri denetlenip kullanılır, kalanlar indirilir. Varsayılan klasörler: `%LOCALAPPDATA%\Programs\RobotWin Studio` (bu kullanıcı), `%ProgramFiles%\RobotWin Studio` (tüm kullanıcılar), kurulum programının yanında `RobotWin Studio` (taşınabilir). Dosya ilişkilendirmeleri `RobotWinStudio.exe --register-file-types` ile kaydedilir (`--unregister-file-types` ile kaldırılır).
 
