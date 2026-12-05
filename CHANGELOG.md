@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`sensor.add` takes `temporary`:** a sensor that is the run's only and is not saved with the world; the others are saved (see Fixed).
+
+### Fixed
+
+- **A snapshot holds the world it was taken in:** a world loaded from a file is kept as the file's content was when it was read; a restore read the file again, so a box moved in the file after the snapshot came back moved.
+- **A restore keeps nothing sent after its snapshot:** a command still on its way (a 100 ms action latency) arrived in the restored run; a restore now starts as a load does: no command on its way, no latency, the world's own masses and noise.
+- **An edit no longer adds the load's obstacles again:** the environment given to `world.load` was applied again at every `world.edit` (one obstacle became three after two edits).
+- **Sensors added through the API are saved:** `world.save` writes them with the world and a load adds them again (they were lost on reopening).
+- **A randomized mass stays the episode's:** domain randomization wrote its draws into the design; `world.save` and `world.edit` now take the design, and an episode without randomization is back on it.
+- **`sim.step` with a `duration` runs that long:** whole steps of `dt`, the last one cut short to land on it (0.15 s at dt 0.1 ran one step of 0.1, silently).
+
 ## [0.12.0] - 2026-12-04 (Early access)
 
 ### Added
