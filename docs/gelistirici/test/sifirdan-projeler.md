@@ -147,9 +147,9 @@ takılı, pilin iki ucu motorun A ve B'sine kablolu. Kurulum: 5 Aralık, ayrı t
    - Denetçideki Fixed anahtarı, RobotWin penceresi Claude penceresinin görünmez kaplamasından uzağa (sola)
      taşınınca çalıştı: sorun uygulamada değil. **Kapandı.**
    - **Ağaçta bağ satırı seçilip Delete'e basılınca bağ değil parçanın kendisi siliniyor** ("Cylinder deleted";
-     geri alındı). *Açık.*
+     geri alındı). **Düzeltildi** (c53b654b; sarkaçta doğrulandı: "Joint released", parça yerinde).
    - Bağ satırının sağ tık menüsünde bağa ait iş yok (yalnız Paste, Create): bağı silmenin ya da düzenlemenin
-     yolu yok. *Açık.*
+     yolu yok. *Ana oturum düzeltti (c53b654b); bağ satırının menüsü fareyle denenmedi.*
    - Sehpa Z'si 60 mm yapıldı: ona sabit motor ve mildeki tekerlek birlikte yükseldi.
    - Dünyada dene dünyadaki montajı güncelledi ve denetçi "matches its project" diyor; ama "Assembly whose project
      changed · Update" bildirimi ekranda kaldı. *Açık.*
@@ -179,16 +179,19 @@ f768cdca'dan sonraki derleme, ayrı test profili, İngilizce arayüz, RobotWin p
      projeye ancak File → Open project ile geçildi. *Açık.*
    - Durum çubuğu kullanıcının verdiği adı çevirdi: "Project opened: Pendulum". *Açık.*
    - Ctrl+O penceresi test profilinin değil kullanıcının gerçek Belgeler klasörünü açtı (Open project doğru yeri
-     açıyor). *Açık.*
+     açıyor). **Düzeltildi** (05242300; doğrulandı: Ctrl+O test profilindeki proje klasöründe açılıyor). Gezgin ve
+     durum çubuğu düzeltmeleri bu turda denenmedi.
 2. Üç parça: Yatak (20 × 20 × 24 mm kutu), Kol (12 × 3 × 286 mm kutu), Top (Ø40 küre); Rename ile adlandırıldı.
    Parça düzenleyicisinde sekme yine yok (sekmede "New Circuit"). **Düzeltildi** (03041b7d, doğrulandı).
 3. + → Assembly; üç parça gezginden sürüklendi: adlar artık doğru ("Kol", "Top", "Yatak").
 4. Konum, dönüş ve malzeme denetçiden yazıldı (Yatak 0, 0, 396 mm, ALUMINIUM, Pin ile sabit; Kol 3, 0, 413,2 mm,
    dönüş Y 210° → 180, −30, 180 olarak gösterildi; Top −150, 0, 128,2 mm, STEEL).
-   - Malzeme listesi büyük harfli iç adlar gösteriyor ("ALUMINIUM", "STEEL"). *Gözlem.*
+   - Malzeme listesi büyük harfli iç adlar gösteriyor ("ALUMINIUM", "STEEL"). **Düzeltildi** (05242300; liste
+     "Aluminium 6061-T6" diyor, metalde doluluk satırı yok). Denetçinin alt başlığı hâlâ "3D model · Box · ALUMINIUM".
    - **Malzeme ve doluluk değişince kütle güncellenmiyor gibi görünüyor:** çelik topta "Mass 22,5 g, Automatic mass
      22,5 g" (PLA değeri) kaldı; doluluk 100 yapılınca da değişmedi. Sonraki bir düzenlemede otomatik kütle 263 g
-     göründü: hesap doğru, gösterge geç tazeleniyor. Metal bir parçada doluluk varsayılanı %30 kalıyor. *Açık.*
+     göründü: hesap doğru, gösterge geç tazeleniyor. Metal bir parçada doluluk varsayılanı %30 kalıyor. *Ana oturum
+     düzeltti (05242300); fareyle denenmedi.* Eski dosyada kalan değer: Yatak "Mass 6,5 g, Automatic mass 25,9 g".
 5. Bağlar (B, hedef ağaçtan):
    - Top → Kol "fix to its body": **ilk tıklama yine uygulanmadı**; o anda durum çubuğu "Mass changed" dedi: menü
      açıkken denetçideki kütle kutusu odağı kaybedip değerini işledi ve yeniden çizim menünün tıklamasını yuttu.
@@ -196,10 +199,11 @@ f768cdca'dan sonraki derleme, ayrı test profili, İngilizce arayüz, RobotWin p
      değiştirilip Enter'la işlendikten sonra, menünün ilk seçimi ilk tıkta uygulandı ("Top → Yatak attached").
    - Gözlem: Kol'a bağlı Top Yatak'a bağlanınca önceki "Top ⇐ Kol" bağı bildirimsiz kalktı (bir parçanın tek
      bağı olabiliyor gibi). *İncelenecek.*
-   - Kol → Yatak "Hinge": kuruldu, ama bağ listesinde kullanıcının adı çevrildi: "Arm ⇐ Yatak". *Açık.*
+   - Kol → Yatak "Hinge": kuruldu, ama bağ listesinde kullanıcının adı çevrildi: "Arm ⇐ Yatak". **Düzeltildi**
+     (f03f2948; doğrulandı: "Kol ⇐ Yatak").
    - **Menteşe hep dikey eksenle kuruluyor:** dosyada eksen (0, 0, 1), tutturma noktası kolun orijininde; görünümde
      sarı dikey çizgi. Ekseni ya da noktayı seçecek bir yer yok (menü sormuyor, denetçide bağ bölümü yok): çıkmaz yol.
-     Şablonda eksen Y, nokta yatağın ortasında. *Açık: montaj bağ aracı.*
+     Şablonda eksen Y, nokta yatağın ortasında. **Düzeltildi** (f03f2948; doğrulandı, 8. adım).
 6. Dünyada dene: projede "World" açıldı, montaj kondu; kaydedildi.
 7. Kıyas (`docs/gelistirici/test/kiyas/sarkac/`, `kiyas_sarkac.py`, 10 s, 5 ms örnek):
 
@@ -211,3 +215,40 @@ f768cdca'dan sonraki derleme, ayrı test profili, İngilizce arayüz, RobotWin p
 
     Sıfırdan kurulan sarkaç sallanmıyor: menteşe dikey (5. adım). Menteşenin ekseni seçilebildiğinde kıyas yeniden
     koşulacak; konumlar ve kütleler şablonla aynı.
+8. Dördüncü tur (ccfcafec'ten sonraki derleme, aynı proje, pencere ekranı kaplayacak kadar büyük):
+   - Bağ satırı tek başına seçiliyor; Delete bağı siliyor ("Joint released"), parçayı değil.
+   - Kol seçili, B, hedef ağaçtan Yatak, Hinge: ilk tıkta kuruldu. Dosyada eksen (0, 1, 0), nokta yatağın ortası
+     (dünyada 73,5, 0, 408 mm; şablonda 0, 0, 408 mm: montaj dünyaya 73,5 mm kaymış kondu). Görünümde sarı çizgi
+     yatay, yataktan geçiyor.
+   - Parçanın sağ tık menüsü: üstte simge satırı, sonra "Connections (2)", sonra öbür seçenekler.
+   - Ölçü aracı: topa ve yatağa birer tık "Top ↔ Yatak 288,09 mm", açı ve ΔX/ΔY/ΔZ verdi.
+   - Dünyada dene: dünyada montaj tek satır ("Assembly · 3 parts"); topa tıklayınca bütün montaj seçiliyor, denetçide
+     montaj kartı. Kayıttan sonra "out of date" işareti kalktı.
+   - Denetçideki bağ satırının Axis X/Y/Z ve Point düğmelerine ulaşılamadı: denetçi pencerenin sağında, Claude
+     penceresinin görünmez kaplamasının altında kalıyor, tıklamalar uygulamaya gitmiyor. Ekseni dosyadan okudum.
+   - Kıyas (`kiyas_sarkac.py`, 10 s, 5 ms örnek):
+
+    | Ölçüm | Şablon | Sıfırdan |
+    |---|---|---|
+    | Top x periyodu | 1,1074 s | 1,1090 s (+%0,1) |
+    | Top x aralığı | 299,7 mm | 317,3 mm (+%5,9) |
+    | Top z aralığı | 40,2 mm | 47,6 mm (+%18,5) |
+    | Top en yüksek hız | 0,895 m/s | 0,947 m/s (+%5,8) |
+    | Kol eğikliği (en az … en çok) | 150° … 180° | 150° … 180° |
+
+    Sarkaç sallanıyor ve periyodu şablonu tutuyor. Salınım şablondan geniş: top yatağın 150 mm solundan bırakılıyor,
+    şablonda karşı yanda 150 mm'ye varıyor (aralık 299,7 mm), sıfırdan kurulanda 167 mm'ye çıkıyor. Bırakıldığı
+    yükseklikten öteye çıkıyorsa salınıma enerji ekleniyor. Olası neden: montajda kol ile yatak iç içe ("çakışma 676 mm²"
+    uyarısı); şablonda kol yatağın yanında. Ayrıca sıfırdan kurulan parçalar model gövdesi, dosyada boyutları
+    100 × 100 × 100 mm görünüyor. *İncelenecek: fizik.*
+   - Görülenler:
+     - Pencere büyütülünce ya da F11 ile tam ekrana geçilince seçim çerçevesi ve taşıma tutamaçları parçanın eski
+       ekran yerinde kalıyor; parça yeniden seçilene kadar yanlış yerde. *Açık.*
+     - F11 ekranında açıklama cümlesi var ("Scene (left): editor camera, grid, selection and sensor overlays · Game
+       (right): …"), kamera seçeneği "Chase camera (behind the robot)" diyor, durum kutusu İngilizce arayüzde Türkçe:
+       "ekran 165 fps · gerçek zaman ×1.00". *Açık.*
+     - Çakışma etiketi İngilizce arayüzde Türkçe: "çakışma 676 mm²". *Açık.*
+     - Durum çubuğu: "1 assemblies updated from their projects". *Açık.*
+     - Denetçinin yüzey bölümünde açıklama paragrafı: "The material's own surface. Thermal emissivity …". *Açık.*
+     - Dünyada montajın üstündeki bilgi kartı montajın değil kök parçanın adını ve kütlesini gösteriyor ("Yatak
+       6,5 g"). *Gözlem.*
