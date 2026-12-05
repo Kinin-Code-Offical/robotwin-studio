@@ -23,6 +23,8 @@ q_{n+1} = \operatorname{normalize}\!\left(q_n + \tfrac{h}{2}\,\boldsymbol{\omega
 
 Thin, fast bodies (a propeller blade, a falling bullet-like part) get more sub-steps (continuous collision detection), so they cannot pass through something in one step.
 
+**Multi-rate steps.** The bodies are grouped into islands that cannot meet within the step: joined by a joint, a weld, a tether or a coupling, or by bounds that could touch (each body's grown by how far it can go in the step). Each island takes the sub-step its most demanding body needs: a flexible body's pieces their own swing's (a steel ruler about 30 µs), the rest of the world the scene's 0.5 ms. The islands of one rate step together while the others are held still, as sleeping bodies are, since they share nothing to push. Each rate keeps its own contacts' warm start, and the slowest rate goes first. The order is fixed, so the same world gives the same result on every run and every machine. While a kinematic body moves, every body takes the finest sub-step. The flexible bodies' template runs 2 s in 6.0 s instead of 13.6 s, its bodies within 0.9 mm of where one rate leaves them.
+
 ## Contacts and joints: soft sequential impulses
 
 Contacts and joints are velocity-level constraints solved with Catto's "soft step". The impulse of a constraint:

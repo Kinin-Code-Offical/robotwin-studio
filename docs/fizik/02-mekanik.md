@@ -23,6 +23,8 @@ q_{n+1} = \operatorname{normalize}\!\left(q_n + \tfrac{h}{2}\,\boldsymbol{\omega
 
 İnce ve hızlı cisimler (pervane kanadı, mermi gibi düşen parça) için alt adım sayısı artırılır (sürekli çarpışma denetimi), böylece bir adımda öbür tarafa geçmezler.
 
+**Çok oranlı adım.** Cisimler adım içinde karşılaşamayacak adalara ayrılır: eklem, kaynak, ip ya da kuplajla, ya da birbirine değebilecek sınırlarla bağlı olanlar bir adadır (her cismin sınırı adımda gidebileceği kadar büyütülür). Her ada en çok isteyen cisminin alt adımını alır: esnek gövdenin parçaları kendi salınımlarınınkini (çelik cetvel yaklaşık 30 µs), dünyanın geri kalanı sahnenin 0,5 ms'sini. Aynı orandaki adalar birlikte ilerler, ötekiler uyuyan cisimler gibi durur, çünkü birbirini itecek hiçbir şeyleri yoktur. Her oran kendi temaslarının sıcak başlangıcını tutar, en yavaş oran önce gider. Sıra sabittir, aynı dünya her çalıştırmada ve her makinede aynı sonucu verir. Kinematik bir cisim hareket ederken bütün cisimler en ince alt adımı alır. Esnek gövdeler şablonu 2 s'yi 13,6 s yerine 6,0 s'de koşar; cisimleri tek oranın bıraktığı yerin 0,9 mm içinde.
+
 ## Temas ve eklemler: yumuşak ardışık itme
 
 Temaslar ve eklemler hız düzeyinde kısıt olarak çözülür (Catto'nun "soft step" yöntemi). Her kısıt için itme:

@@ -131,7 +131,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// [cok-oranli] Whether a new world's islands take their own substeps: a flexible body's island its fine one, the
         /// rest the scene's (off: every body the finest any of them needs, as before).
         /// </summary>
-        public static bool MultiRateDefault { get; set; }
+        public static bool MultiRateDefault { get; set; } = true;
 
         /// <summary>[api] Automation hook: called for every moving port (object id, its hinge) before the circuit drives it; return true when it was driven.</summary>
         public Func<string, SceneJoint, bool>? DriveOverride { get; set; }   // [api]
@@ -223,6 +223,7 @@ namespace RobotTwin.CoreSim.Sandbox
             p.BuildConstantForces();   // [cforce] Unity's Constant Force (Sandbox/WorldPhysics.ConstantForce.cs)
             p.BuildTriggers(world, geometry);   // [trigger] Unity's trigger zones
             p.ApplyTransmittance();   // [d20-9] a part's own clarity (Mechanics/PhysicsScene.Optics.cs)
+            p.FlexSubstep(false);   // [cok-oranli] the flexible pieces' own substeps, now that every piece is built
             return p;
         }
 

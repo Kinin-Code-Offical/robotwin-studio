@@ -31,6 +31,11 @@ namespace RobotTwin.CoreSim.Mechanics
 
         public int MultiRateFactor { get; private set; } = 1;
 
+        /// <summary>[cok-oranli] The last step's rates: each rate's moving bodies (an empty map: one rate).</summary>
+        public IReadOnlyDictionary<int, int> MultiRateGroups => _groups;
+
+        private readonly SortedDictionary<int, int> _groups = new SortedDictionary<int, int>();
+
         private readonly Dictionary<int, (Dictionary<long, WarmImpulse> Cur, Dictionary<long, WarmImpulse> Next)> _warmByRate = new Dictionary<int, (Dictionary<long, WarmImpulse>, Dictionary<long, WarmImpulse>)>();
         private int[] _rateOf = Array.Empty<int>();
         private bool[] _asleepSaved = Array.Empty<bool>();
@@ -50,6 +55,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             MultiRateFactor = 1;
             MultiRateFineBodies = 0;
+            _groups.Clear();
             if (count > 2000) return MergeWarm();   // its pair test would cost more than the rates save
             int finest = FinestSubsteps(dt, n);
             if (finest == n) return MergeWarm();
@@ -132,9 +138,11 @@ namespace RobotTwin.CoreSim.Mechanics
 
             if (_rateOf.Length < count) _rateOf = new int[Math.Max(count, 2 * _rateOf.Length)];
             int fineCount = 0, most = 1;
+            _groups.Clear();
             for (int i = 0; i < count; i++)
             {
                 _rateOf[i] = Moving(i) ? islandRate[Root(i)] : 0;
+                if (_rateOf[i] > 0) _groups[_rateOf[i]] = (_groups.TryGetValue(_rateOf[i], out var c) ? c : 0) + 1;
                 if (_rateOf[i] > 1) fineCount++;
                 most = Math.Max(most, _rateOf[i]);
             }
