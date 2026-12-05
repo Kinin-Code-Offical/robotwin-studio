@@ -42,7 +42,7 @@ namespace RobotWin.Studio.Shell
                 var watch = Stopwatch.StartNew();
                 try
                 {
-                    var options = new RunnerOptions { Esp32Builder = Automation.StudioApiHost.BuildEsp32, Rp2040Builder = Automation.StudioApiHost.BuildRp2040 };
+                    var options = new RunnerOptions { Esp32Builder = Automation.StudioApiHost.BuildEsp32, Rp2040Builder = Automation.StudioApiHost.BuildRp2040, AvrBuilder = Automation.StudioApiHost.BuildAvr };
                     options.FirmwareSearchPath.Add(Path.Combine(AppContext.BaseDirectory, "Firmware"));
                     var world = t.Build();
                     using (var runner = new WorldRunner(world, options, Automation.StudioApiHost.SceneGeometry.For(world)))

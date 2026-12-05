@@ -109,7 +109,7 @@ namespace RobotTwin.CoreSim.Analysis
         {
             var acc = s.AccuracyValues;
             double dt = 1.0 / s.OutputRate;
-            var options = new RunnerOptions { Seed = s.Seed, Firmware = s.Firmware, MaxStep = acc.AnalogMaxStep, RelTol = acc.RelTol, Liquid = s.LiquidQuality, Esp32Builder = Esp32Builder, Rp2040Builder = Rp2040Builder, MechanicsFirst = mechanicsFirst };
+            var options = new RunnerOptions { Seed = s.Seed, Firmware = s.Firmware, MaxStep = acc.AnalogMaxStep, RelTol = acc.RelTol, Liquid = s.LiquidQuality, Esp32Builder = Esp32Builder, Rp2040Builder = Rp2040Builder, AvrBuilder = AvrBuilder, MechanicsFirst = mechanicsFirst };
             var temp = new AnalysisResult { Settings = s };
             using (var runner = new WorldRunner(world, options, geometry))
             {

@@ -100,16 +100,25 @@ namespace RobotWin.Studio.Pages
                     // [k17] Sketches not built yet are built first, off the window's thread, with the progress in the status bar:
                     // the start then finds them built. (A snapshot or a script keeps the start in step with its call.)
                     var unbuilt = Shell.Unattended.Active ? new System.Collections.Generic.List<(string Where, string Source, bool Rp2040)>() : _session.UnbuiltSketches(world, Scene.CableLength);
-                    if (unbuilt.Count > 0)
+                    var unbuiltAvr = Shell.Unattended.Active ? new System.Collections.Generic.List<(string Where, string Source, string Fqbn)>() : _session.UnbuiltAvrSketches(world, Scene.CableLength);   // [avr-basliksiz]
+                    if (unbuilt.Count + unbuiltAvr.Count > 0)
                     {
                         _prebuilding = true;
                         try
                         {
+                            int total = unbuilt.Count + unbuiltAvr.Count;
                             for (int k = 0; k < unbuilt.Count; k++)
                             {
                                 var (where, source, rp2040) = unbuilt[k];
-                                W.Status = $"Çizim derleniyor: {where} ({k + 1}/{unbuilt.Count})…";
+                                W.Status = $"Çizim derleniyor: {where} ({k + 1}/{total})…";
                                 await System.Threading.Tasks.Task.Run(() => RobotWin.Studio.Firmware.ArduinoCompiler.CompileEsp32(source, rp2040));
+                            }
+
+                            for (int k = 0; k < unbuiltAvr.Count; k++)
+                            {
+                                var (where, source, fqbn) = unbuiltAvr[k];
+                                W.Status = $"Çizim derleniyor: {where} ({unbuilt.Count + k + 1}/{total})…";
+                                await System.Threading.Tasks.Task.Run(() => Automation.StudioApiHost.BuildAvr(source, fqbn));
                             }
                         }
                         finally

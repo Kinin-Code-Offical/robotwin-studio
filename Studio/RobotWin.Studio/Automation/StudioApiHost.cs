@@ -62,6 +62,7 @@ namespace RobotWin.Studio.Automation
                 Geometry = (world, path) => SceneGeometry.For(world),
                 Esp32Builder = BuildEsp32,
                 Rp2040Builder = BuildRp2040,   // [rp2040] a Pico's sketch, built as an RP2040
+                AvrBuilder = BuildAvr,   // [avr-basliksiz] an Uno's or a Nano's sketch that came as source only
                 Shutdown = () => dispatcher.BeginInvoke(new Action(() => app.Shutdown(0)), DispatcherPriority.Background)
             };
             host.FirmwareSearchPath.Add(Path.Combine(AppContext.BaseDirectory, "Firmware"));
@@ -147,6 +148,15 @@ namespace RobotWin.Studio.Automation
             var build = Firmware.ArduinoCompiler.CompileEsp32(source);
             return build.Success && build.Hex != null && build.Hex.StartsWith("esp32:", StringComparison.Ordinal) ? build.Hex.Substring(6) : null;
         }
+
+        /// <summary>
+        /// [avr-basliksiz] An Uno's or a Nano's sketch that came as source only, for a run, an analysis, an experiment or
+        /// the API: built with the compiler the Code page uses (the one chosen in Settings, else the bundled one) and kept
+        /// in the build cache the headless tool shares.
+        /// </summary>
+        internal static string? BuildAvr(string source, string fqbn) =>
+            RobotTwin.CoreSim.Firmware.AvrSketchCache.Build(source, fqbn, RobotTwin.CoreSim.Firmware.AvrSketchCache.DefaultRoot,
+                Firmware.ArduinoCompiler.FindCli(), new[] { Libraries.LibraryManager.ArduinoFolder });
 
         /// <summary>[rp2040] A Raspberry Pi Pico's sketch for a headless run, an analysis or the API (its own build cache).</summary>
         internal static string? BuildRp2040(string source)

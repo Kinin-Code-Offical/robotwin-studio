@@ -164,6 +164,12 @@ namespace RobotTwin.CoreSim.Automation
         public Func<string, string?>? Rp2040Builder { get; set; }
 
         /// <summary>
+        /// [avr-basliksiz] Builds an Uno's or a Nano's sketch whose code came as source only ((sketch, FQBN) → Intel HEX, or
+        /// null), as <see cref="Firmware.AvrSketchCache.Builder"/> does; null: such a board idles, saying so.
+        /// </summary>
+        public Func<string, string, string?>? AvrBuilder { get; set; }
+
+        /// <summary>
         /// [esp32hw] The real-chip build of an ESP32 sketch for the hardware-compatible mode (source in; the ELF and the
         /// merged flash image out), or null when there is none: such a board then runs as the fast mode, saying why.
         /// </summary>
@@ -802,6 +808,46 @@ namespace RobotTwin.CoreSim.Automation
             return new RunnerEvent(0, board.Name, RunnerEventKind.Warning, tr) { Code = EventCodes.FirmwareBuildFailed, English = en };
         }
 
+        /// <summary>[avr-basliksiz] A firmware file that is a sketch's source (built for the run), not its HEX.</summary>
+        protected static bool IsSketchFile(string path) =>
+            path.EndsWith(".ino", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".cpp", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// [avr-basliksiz] An Uno's or a Nano's sketch that came without its build, built for the run; null (the board idles)
+        /// with an event saying why: no builder on this host, no arduino-cli, or the sketch's first error.
+        /// </summary>
+        protected string? BuildAvrSketch(BoardInfo board, string source)
+        {
+            string? fqbn = Firmware.ArduinoCli.FqbnFor(board.PartId);
+            if (fqbn == null) return null;
+            string? hex = Options.AvrBuilder?.Invoke(source, fqbn);
+            if (hex != null)
+            {
+                board.Firmware = string.IsNullOrEmpty(board.Firmware) ? "sketch.ino" : board.Firmware;
+                return hex;
+            }
+
+            string tr, en;
+            if (Options.AvrBuilder == null)
+            {
+                tr = "Arduino çizimi derlenmedi: bu ana bilgisayarda AVR derleyicisi tanımlı değil (uygulama ve RobotWin.Headless tanımlar; kendi programınızda ApiHostOptions.AvrBuilder) — kart boşta.";
+                en = "The Arduino sketch was not built: this host has no AVR build (the app and RobotWin.Headless have one; a program of its own sets ApiHostOptions.AvrBuilder); the board idles.";
+            }
+            else if (Firmware.AvrSketchCache.LastError is { } why)
+            {
+                tr = "Arduino çizimi derlenemedi: " + why + " — kart boşta.";
+                en = "The Arduino sketch did not build: " + why + "; the board idles.";
+            }
+            else
+            {
+                tr = "Arduino çizimi derlenemedi — kart boşta.";
+                en = "The Arduino sketch did not build; the board idles.";
+            }
+
+            AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, tr) { Code = EventCodes.FirmwareBuildFailed, English = en });
+            return null;
+        }
+
         /// <summary>[rp2040] A Raspberry Pi Pico: its sketch built as an RP2040's, run by the HAL model with the Pico's pins.</summary>
         private IEsp32Board? AttachRp2040(BoardInfo board, string source)
         {
@@ -1041,13 +1087,18 @@ namespace RobotTwin.CoreSim.Automation
                     hex = embedded.Hex;
                     board.Firmware = embedded.FileName;
                 }
+                else if (hex == null && useProject && embedded != null && !string.IsNullOrWhiteSpace(embedded.Source))
+                {
+                    board.Firmware = embedded.FileName;
+                    hex = BuildAvrSketch(board, embedded.Bundle());   // [avr-basliksiz] its code came without its build
+                }
                 else if (hex == null && !string.IsNullOrEmpty(fw))
                 {
                     var path = Options.ResolveFirmware(fw);
                     if (path != null && System.IO.File.Exists(path))
                     {
-                        hex = System.IO.File.ReadAllText(path);
                         board.Firmware = System.IO.Path.GetFileName(path);
+                        hex = IsSketchFile(path) ? BuildAvrSketch(board, System.IO.File.ReadAllText(path)) : System.IO.File.ReadAllText(path);
                     }
                     else
                     {

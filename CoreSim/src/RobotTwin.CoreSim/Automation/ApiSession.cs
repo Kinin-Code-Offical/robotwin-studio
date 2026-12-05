@@ -31,6 +31,9 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[rp2040] Builds a Raspberry Pi Pico's sketch (source → co-simulation DLL); without it a Pico sits idle.</summary>
         public Func<string, string?>? Rp2040Builder { get; set; }
 
+        /// <summary>[avr-basliksiz] Builds an Uno's or a Nano's sketch that came as source only ((sketch, FQBN) → HEX); without it such a board idles.</summary>
+        public Func<string, string, string?>? AvrBuilder { get; set; }
+
         /// <summary>[ai-yazilim-dongusu] The arduino-cli firmware.build uses; null: ROBOTWIN_ARDUINO_CLI, the one beside the program, then the PATH's.</summary>
         public string? ArduinoCli { get; set; }
 
@@ -780,7 +783,8 @@ namespace RobotTwin.CoreSim.Automation
                 RelTol = J.Num(p, "rel_tol", 1e-9, 0.5) ?? 1e-3,
                 EnableDamage = J.Bool(p, "damage", true),
                 Esp32Builder = _host.Esp32Builder,
-                Rp2040Builder = _host.Rp2040Builder
+                Rp2040Builder = _host.Rp2040Builder,
+                AvrBuilder = _host.AvrBuilder
             };
             options.FirmwareSearchPath.AddRange(_host.FirmwareSearchPath);
             SimRunner runner;

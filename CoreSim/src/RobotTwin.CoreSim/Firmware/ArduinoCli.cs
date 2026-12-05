@@ -48,6 +48,16 @@ namespace RobotTwin.CoreSim.Firmware
             foreach (var c in new[] { given, Environment.GetEnvironmentVariable("ROBOTWIN_ARDUINO_CLI"), Path.Combine(AppContext.BaseDirectory, "tools", "arduino", exe) })
                 if (!string.IsNullOrWhiteSpace(c) && File.Exists(c)) return Path.GetFullPath(c!);
             if (!fromPath) return null;
+            // [avr-basliksiz] the installed app's compiler (per user, then for all users), then installed ones as the app looks
+            string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), programs = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+            foreach (var c in new[]
+                     {
+                         Path.Combine(local, "Programs", "RobotWin Studio", "tools", "arduino", exe),
+                         Path.Combine(programs, "RobotWin Studio", "tools", "arduino", exe),
+                         Path.Combine(programs, "Arduino CLI", exe),
+                         Path.Combine(local, "Programs", "Arduino CLI", exe),
+                     })
+                if (local.Length > 0 && programs.Length > 0 && File.Exists(c)) return c;
             foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(Path.PathSeparator))
             {
                 try
@@ -101,8 +111,39 @@ namespace RobotTwin.CoreSim.Firmware
             return list;
         }
 
-        /// <summary>Builds a sketch (its text: one .ino) for a board; a build that failed has its messages, not an exception.</summary>
-        public static SketchBuild Compile(string cli, string source, string fqbn, TimeSpan timeout, CancellationToken cancel = default)
+        /// <summary>
+        /// [avr-basliksiz] The data folder (cores, library list) of the app's bundled compiler: its writable copy the app keeps
+        /// when it is installed for all users, otherwise the folder beside it; null for any other arduino-cli (it keeps its own).
+        /// </summary>
+        public static string? BundledData(string cli)
+        {
+            string? beside = Path.GetDirectoryName(Path.GetFullPath(cli));
+            if (beside == null || !Directory.Exists(Path.Combine(beside, "data", "packages"))) return null;
+            string copy = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RobotWinStudio", "arduino-data");
+            return Directory.Exists(Path.Combine(copy, "packages")) && !CanWrite(Path.Combine(beside, "data")) ? copy : Path.Combine(beside, "data");
+        }
+
+        private static bool CanWrite(string dir)
+        {
+            try
+            {
+                string probe = Path.Combine(dir, ".rw-write-test-" + Guid.NewGuid().ToString("N"));
+                File.WriteAllText(probe, string.Empty);
+                File.Delete(probe);
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Builds a sketch for a board (its text: one .ino, or a <see cref="Formats.FirmwareSource.Bundle"/> of its files);
+        /// a build that failed has its messages, not an exception. <paramref name="libraries"/>: folders of installed
+        /// libraries the sketch may include, as the app gives its own.
+        /// </summary>
+        public static SketchBuild Compile(string cli, string source, string fqbn, TimeSpan timeout, CancellationToken cancel = default, IEnumerable<string>? libraries = null)
         {
             var result = new SketchBuild();
             var watch = Stopwatch.StartNew();
@@ -112,13 +153,35 @@ namespace RobotTwin.CoreSim.Firmware
             {
                 Directory.CreateDirectory(sketchDir);
                 Directory.CreateDirectory(outDir);
-                File.WriteAllText(Path.Combine(sketchDir, "sketch.ino"), source, new UTF8Encoding(false));
+                bool first = true;
+                string root = Path.GetFullPath(sketchDir) + Path.DirectorySeparatorChar;
+                foreach (var (path, content) in Formats.FirmwareSource.Unbundle(source))   // [avr-basliksiz] every file of the sketch
+                {
+                    string full = first ? Path.Combine(sketchDir, "sketch.ino") : Path.GetFullPath(Path.Combine(sketchDir, path.Replace('/', Path.DirectorySeparatorChar)));
+                    first = false;
+                    if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase)) continue;   // a path climbing out is not written
+                    Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+                    File.WriteAllText(full, content, new UTF8Encoding(false));
+                }
+
                 var psi = new ProcessStartInfo(cli)
                 {
                     UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true,
                     StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8,
                 };
                 foreach (var a in new[] { "compile", "--fqbn", fqbn, "--output-dir", outDir, "--warnings", "default", "--no-color", sketchDir }) psi.ArgumentList.Add(a);
+                foreach (var lib in libraries ?? Enumerable.Empty<string>())
+                {
+                    if (!Directory.Exists(lib)) continue;
+                    psi.ArgumentList.Add("--libraries");
+                    psi.ArgumentList.Add(lib);
+                }
+
+                if (BundledData(cli) is { } data)   // [avr-basliksiz] the bundled compiler runs on its own cores, as in the app
+                {
+                    psi.Environment["ARDUINO_DIRECTORIES_DATA"] = data;
+                    psi.Environment["ARDUINO_DIRECTORIES_DOWNLOADS"] = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RobotWinStudio", "arduino-downloads");
+                }
                 var log = new StringBuilder();
                 using (var p = new Process { StartInfo = psi })
                 {

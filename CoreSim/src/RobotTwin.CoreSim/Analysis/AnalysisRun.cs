@@ -35,6 +35,9 @@ namespace RobotTwin.CoreSim.Analysis
         /// <summary>[rp2040] The same for a Raspberry Pi Pico's sketch: the analysis runs the code the live world runs.</summary>
         public static Func<string, string?>? Rp2040Builder { get; set; }
 
+        /// <summary>[avr-basliksiz] The same for an Uno's or a Nano's sketch that came as source only ((sketch, FQBN) → HEX).</summary>
+        public static Func<string, string, string?>? AvrBuilder { get; set; }
+
         public static AnalysisResult Run(WorldDocument world, AnalysisSettings settings, IWorldGeometry? geometry = null,
             CancellationToken cancel = default, Action<string, double>? progress = null)
         {
@@ -43,7 +46,7 @@ namespace RobotTwin.CoreSim.Analysis
             var watch = Stopwatch.StartNew();
             var timing = new RunTiming();
             var acc = s.AccuracyValues;
-            var options = new RunnerOptions { Seed = s.Seed, Firmware = s.Firmware, MaxStep = acc.AnalogMaxStep, RelTol = acc.RelTol, Liquid = s.LiquidQuality, Esp32Builder = Esp32Builder, Rp2040Builder = Rp2040Builder };
+            var options = new RunnerOptions { Seed = s.Seed, Firmware = s.Firmware, MaxStep = acc.AnalogMaxStep, RelTol = acc.RelTol, Liquid = s.LiquidQuality, Esp32Builder = Esp32Builder, Rp2040Builder = Rp2040Builder, AvrBuilder = AvrBuilder };
             var stressIds = s.Stress ? s.StressObjects.Where(id => world.Find(id) != null).ToList() : new List<string>();
 
             using (var runner = new WorldRunner(world, options, geometry))
@@ -280,7 +283,7 @@ namespace RobotTwin.CoreSim.Analysis
             for (int k = 1; k <= s.UncertaintyRuns; k++)
             {
                 if (cancel.IsCancellationRequested) break;
-                var options = new RunnerOptions { Seed = s.Seed, Firmware = s.Firmware, MaxStep = acc.AnalogMaxStep, RelTol = acc.RelTol, Tolerances = tol, ToleranceRun = k, Liquid = s.LiquidQuality, Esp32Builder = Esp32Builder, Rp2040Builder = Rp2040Builder };
+                var options = new RunnerOptions { Seed = s.Seed, Firmware = s.Firmware, MaxStep = acc.AnalogMaxStep, RelTol = acc.RelTol, Tolerances = tol, ToleranceRun = k, Liquid = s.LiquidQuality, Esp32Builder = Esp32Builder, Rp2040Builder = Rp2040Builder, AvrBuilder = AvrBuilder };
                 var temp = new AnalysisResult { Settings = s };
                 using (var runner = new WorldRunner(world, options, geometry))
                 {

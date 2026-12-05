@@ -78,7 +78,7 @@ The API reads and writes files only inside --workdir (default: the current folde
             }
 
             // [experiment] a designed experiment (CoreSim Automation/Experiment.cs), before any world is loaded for the API
-            if (Arg("--experiment") is { } specPath) return Experiment(specPath, Arg("--world"), Arg("--out"));
+            if (Arg("--experiment") is { } specPath) return Experiment(specPath, Arg("--world"), Arg("--out"), Arg("--arduino-cli"));
 
             var host = new ApiHostOptions { Backend = "headless", Token = Arg("--token") };
             host.FirmwareSearchPath.Add(Path.Combine(AppContext.BaseDirectory, "Firmware"));
@@ -87,6 +87,8 @@ The API reads and writes files only inside --workdir (default: the current folde
             // [esp32-headless] ESP32, Pico and STM32 boards run their code here too (MSVC on Windows), built as the app builds them
             host.Esp32Builder = RobotTwin.CoreSim.Firmware.Esp32.Esp32SketchCache.Builder();
             host.Rp2040Builder = RobotTwin.CoreSim.Firmware.Esp32.Esp32SketchCache.Builder(target: "rp2040");
+            // [avr-basliksiz] an Uno's or a Nano's sketch that came as source only, built with the app's compiler as the app builds it
+            host.AvrBuilder = RobotTwin.CoreSim.Firmware.AvrSketchCache.Builder(cli: host.ArduinoCli);
             using var session = new ApiSession(host);
 
             // Optional preload (same parameters as world.load).
@@ -197,7 +199,7 @@ The API reads and writes files only inside --workdir (default: the current folde
         /// "progress n/total", then "ROBOTWIN_EXPERIMENT_DONE folder=…". 0: every run finished (and met its acceptance
         /// criteria); 1: some failed; 2: no start (every problem of the definition listed); 3: every run finished, some missed a criterion.
         /// </summary>
-        private static int Experiment(string specPath, string? worldPath, string? outFolder)
+        private static int Experiment(string specPath, string? worldPath, string? outFolder, string? arduinoCli)
         {
             try
             {
@@ -211,6 +213,10 @@ The API reads and writes files only inside --workdir (default: the current folde
                 }
 
                 var doc = RobotTwin.CoreSim.Sandbox.WorldDocument.Load(world);
+                // [avr-basliksiz] the boards run their code in every run, as in the app (ESP32 and Pico boards idled here too)
+                ExperimentRunner.Esp32Builder ??= RobotTwin.CoreSim.Firmware.Esp32.Esp32SketchCache.Builder();
+                ExperimentRunner.Rp2040Builder ??= RobotTwin.CoreSim.Firmware.Esp32.Esp32SketchCache.Builder(target: "rp2040");
+                ExperimentRunner.AvrBuilder ??= RobotTwin.CoreSim.Firmware.AvrSketchCache.Builder(cli: arduinoCli is { } given ? Path.GetFullPath(given) : null);
                 string stem = string.Concat(spec.Name.Split(Path.GetInvalidFileNameChars()));
                 string folder = Path.GetFullPath(outFolder ?? Path.Combine(specDir, stem + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)));
                 Directory.CreateDirectory(folder);

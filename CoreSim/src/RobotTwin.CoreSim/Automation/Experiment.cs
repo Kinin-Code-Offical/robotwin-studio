@@ -530,6 +530,9 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[rp2040] The same for a Raspberry Pi Pico's sketch.</summary>
         public static Func<string, string?>? Rp2040Builder { get; set; }
 
+        /// <summary>[avr-basliksiz] The same for an Uno's or a Nano's sketch that came as source only ((sketch, FQBN) → HEX).</summary>
+        public static Func<string, string, string?>? AvrBuilder { get; set; }
+
         public static ExperimentResult Run(ExperimentSpec spec, WorldDocument world, IProgress<(int Done, int Total)>? progress = null, CancellationToken cancel = default)
         {
             // [experiment] the whole definition checked before the first run: a metric no world has used to fail every run,
@@ -875,7 +878,7 @@ namespace RobotTwin.CoreSim.Automation
 
         internal static double[] Measure(WorldDocument w, ExperimentSpec spec, int seed, CancellationToken cancel, List<MeasureResult?>? graphs = null)
         {
-            var options = new RunnerOptions { Seed = seed, Firmware = spec.Firmware, Esp32Builder = Esp32Builder, Rp2040Builder = Rp2040Builder };
+            var options = new RunnerOptions { Seed = seed, Firmware = spec.Firmware, Esp32Builder = Esp32Builder, Rp2040Builder = Rp2040Builder, AvrBuilder = AvrBuilder };
             if (spec.Tolerances)
             {
                 // A new draw of every part's value from its tolerance band per run (the seed picks the "board").

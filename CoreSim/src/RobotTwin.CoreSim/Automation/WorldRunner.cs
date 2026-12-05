@@ -342,7 +342,13 @@ namespace RobotTwin.CoreSim.Automation
 
                 string? hex = OverrideHex(prog.RefDes, prog.ObjectId) ?? prog.Firmware?.Hex;
                 board.Firmware = FirmwareOverrides.Count > 0 && OverrideHex(prog.RefDes, prog.ObjectId) != null ? "(API)" : prog.Firmware?.FileName ?? string.Empty;
-                if (hex == null && !string.IsNullOrEmpty(fw))
+                bool told = false;
+                if (hex == null && prog.Firmware != null && !string.IsNullOrWhiteSpace(prog.Firmware.Source))
+                {
+                    hex = BuildAvrSketch(board, prog.Firmware.Bundle());   // [avr-basliksiz] its code came without its build
+                    told = hex == null;
+                }
+                else if (hex == null && !string.IsNullOrEmpty(fw))
                 {
                     var path = Options.ResolveFirmware(fw);
                     if (path != null && System.IO.File.Exists(path) && path.EndsWith(".hex", StringComparison.OrdinalIgnoreCase))
@@ -350,11 +356,24 @@ namespace RobotTwin.CoreSim.Automation
                         hex = System.IO.File.ReadAllText(path);
                         board.Firmware = System.IO.Path.GetFileName(path);
                     }
+                    else if (path != null && System.IO.File.Exists(path) && IsSketchFile(path))
+                    {
+                        board.Firmware = System.IO.Path.GetFileName(path);
+                        hex = BuildAvrSketch(board, System.IO.File.ReadAllText(path));
+                        told = hex == null;
+                    }
+                    else
+                    {
+                        // [avr-basliksiz] which file was looked for, not only that there is none
+                        AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "Yazılım bulunamadı: " + fw + " (kart boşta).") { Code = EventCodes.FirmwareMissing, English = "Firmware not found: " + fw + " (the board idles)." });
+                        told = true;
+                    }
                 }
 
                 if (hex == null)
                 {
-                    AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "Yüklü yazılım yok (kart boşta).") { Code = EventCodes.FirmwareMissing, English = "No firmware loaded (the board idles)." });
+                    if (!told)
+                        AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "Yüklü yazılım yok (kart boşta).") { Code = EventCodes.FirmwareMissing, English = "No firmware loaded (the board idles)." });
                     continue;
                 }
 

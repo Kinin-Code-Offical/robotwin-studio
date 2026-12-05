@@ -39,6 +39,7 @@ namespace RobotWin.Studio
                 var sb = new StringBuilder();
                 ExperimentRunner.Esp32Builder ??= Automation.StudioApiHost.BuildEsp32;   // the boards run their code in every run
                 ExperimentRunner.Rp2040Builder ??= Automation.StudioApiHost.BuildRp2040;
+                ExperimentRunner.AvrBuilder ??= Automation.StudioApiHost.BuildAvr;   // [avr-basliksiz]
                 var result = ExperimentRunner.Run(spec, doc, new LogProgress(p =>
                 {
                     sb.Append(p.Done).Append('/').Append(p.Total).Append('\n');

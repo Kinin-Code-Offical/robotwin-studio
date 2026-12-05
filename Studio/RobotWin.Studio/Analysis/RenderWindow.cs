@@ -142,6 +142,7 @@ namespace RobotWin.Studio.Analysis
         {
             AnalysisRun.Esp32Builder ??= RobotWin.Studio.Automation.StudioApiHost.BuildEsp32;   // ESP32 boards run their firmware in the render too
             AnalysisRun.Rp2040Builder ??= RobotWin.Studio.Automation.StudioApiHost.BuildRp2040;   // [rp2040] and Picos theirs
+            AnalysisRun.AvrBuilder ??= RobotWin.Studio.Automation.StudioApiHost.BuildAvr;   // [avr-basliksiz] an Uno's sketch that came as source only
             _world = world;
             _geometry = geometry;
             Title = "Render — " + world.Title;

@@ -187,7 +187,7 @@ namespace RobotWin.Studio.Shell
         /// </summary>
         private static (double Ms, string Parts) Measure(Examples.WorldTemplate template, double seconds)
         {
-            var options = new RunnerOptions { Esp32Builder = Automation.StudioApiHost.BuildEsp32, Rp2040Builder = Automation.StudioApiHost.BuildRp2040 };
+            var options = new RunnerOptions { Esp32Builder = Automation.StudioApiHost.BuildEsp32, Rp2040Builder = Automation.StudioApiHost.BuildRp2040, AvrBuilder = Automation.StudioApiHost.BuildAvr };
             options.FirmwareSearchPath.Add(Path.Combine(AppContext.BaseDirectory, "Firmware"));
             // The bodies' shapes the world page gives the physics (the parts' 3D hulls, the cables' real pins), not the
             // headless tool's boxes: what a world costs in the app.

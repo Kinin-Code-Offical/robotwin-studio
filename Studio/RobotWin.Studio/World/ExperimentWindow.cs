@@ -473,6 +473,7 @@ namespace RobotWin.Studio.World
             try
             {
                 ExperimentRunner.Esp32Builder ??= Automation.StudioApiHost.BuildEsp32;   // the boards run their code in every run
+                ExperimentRunner.AvrBuilder ??= Automation.StudioApiHost.BuildAvr;   // [avr-basliksiz]
                 ExperimentRunner.Rp2040Builder ??= Automation.StudioApiHost.BuildRp2040;
                 var result = await Task.Run(() => ExperimentRunner.Run(spec, world, progress, token));
                 _report.Text = Shell.Lang.T(Summary(result));

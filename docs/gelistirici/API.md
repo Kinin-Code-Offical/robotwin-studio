@@ -56,7 +56,7 @@ flowchart LR
 
 | Komut | Ne yapar |
 | --- | --- |
-| `RobotWin.Headless --api 5555` | Platformlar arası başsız sunucu (.NET 10, Windows/Linux/macOS). |
+| `RobotWin.Headless --api 5555` | Platformlar arası başsız sunucu (.NET 10, Windows/Linux/macOS). Uno ya da Nano'nun yalnız kaynağıyla (HEX'siz) gelen çizimi uygulamanın derlediği gibi arduino-cli ile derlenir: kurulu uygulamanın derleyicisi ve AVR çekirdeği, ya da verilen (`--arduino-cli`, `ROBOTWIN_ARDUINO_CLI`) veya kurulu olan (Arduino CLI, PATH); HEX `%LOCALAPPDATA%/RobotWin/build/avr` altında saklanır, derlenmeyen çizim yeniden denenmez; derleyici yoksa kart boşta kalır ve bir olay nedenini söyler. |
 | `RobotWin.Headless --api 0 --example car --parent-pid 1234` | Boş bir port seçer, örneği yükler; `ROBOTWIN_API_READY port=<n>` satırını yazar; üst süreçle birlikte kapanır. |
 | `RobotWin.Headless --run 5 --world robot.rwworld [--dt 0.01] [--seed 3]` | Toplu koşu: JSON raporu `build` (sürüm, commit, platform, çalışma zamanı) ile standart çıktıya yazar (çözücü durduysa çıkış kodu 4, bir parça ya da makine arızalandıysa, örneğin PLC STOP'a düştüyse 5). |
 | `RobotWinStudio.exe --api 5555 [--world f.rwworld]` | Uygulamanın kendisi, pencere açmadan: dünya gövdeleri uygulamanın 3B modellerinden gelir (arayüzle birebir aynı fizik), ESP32 çizimleri uygulamanın MSVC ayarlarıyla derlenir. |
@@ -466,6 +466,6 @@ Araçlar:
 
 - ESP32 kartları ile kumandalar arasındaki Wi-Fi, BLE ve Bluetooth bağlantıları başsız koşuda da çalışır (`WorldRunner.Radio`: kumandanın `Input`'unu ayarlayarak sürün). IR kumandalar, sesler ve seri monitörün USB kablosuna bağlı oluşu başsız koşuda yoktur.
 - `RobotWin.Headless`, pişmiş geometri yoksa gövde boyutlarını veri sayfası ölçülerinden yaklaşık hesaplar (TT motor, 4×AA pil, ESP32, Nano ve Uno uygulamayla aynı; diğer parçalar kutu). Uygulamanın birebir gövdeleri için `RobotWinStudio.exe --api` ya da `--bake-geometry` kullanın. Kablolar yalnız fişlerinin yeri bilinince halattır (sarkar, çeker, takılır); bu yerler pişmiş dosyadaki uygulama modellerinden gelir, yoksa kablo akımını taşır ama fiziği yoktur. `sim.status` durumu söyler: `cable_physics` (`none`, `on`, `partial`, `off`; `cables_without_physics` ile) ve `geometry` (`baked`, `stale`, `approximate`, `app`); başta bir uyarı olayı da söyler. Pişmiş dosya yapıldığı dünyanın bir anahtarını tutar; o günden beri değişmiş (nesneleri ya da kabloları) bir dünya dosyayı `geometry: "stale"` ve bir uyarıyla yükler: yeniden pişirin.
-- ESP32 kartları yalnızca çizim derleyebilen bir sunucuda çalışır (MSVC'li uygulama ya da MSVC kurulu makine); başsız araç onları boşta bırakır.
+- ESP32, Pico ve STM32 kartları yalnızca çizimleri derlenebilen yerde (Windows'ta MSVC), HEX'siz Uno ve Nano çizimleri yalnızca arduino-cli bulunan yerde çalışır; başka yerde böyle bir kart boşta kalır ve bir olay nedenini söyler. `ApiSession`'ı kendi programına gömen derlemeleri kendisi verir (`ApiHostOptions.Esp32Builder`, `Rp2040Builder`, `AvrBuilder`: `AvrSketchCache.Builder()`).
 - Eklem düzeyindeki eyleyici komutları ve sanal sensörler idealleştirilmiş eklemelerdir (yukarıda anlatıldı); pin ve sürücü komutları gerçek devreden geçer.
 - Işın izlemeli kamera düz renkli ve düşük çözünürlüklüdür: öğrenme hatları içindir, fotogerçekçi değildir.

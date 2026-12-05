@@ -17,7 +17,10 @@ Sınırlar:
 - ESP32 kodu MSVC ile bir Windows DLL'ine derlenir: Linux'ta ESP32 kartları
   yazılımsız çalışır (devre ve fizik yine çalışır).
 - Arduino (ATmega328P) emülasyonu her yerde çalışır; hazır .hex dosyaları
-  doğrudan, çizimler arduino-cli kuruluysa derlenerek.
+  doğrudan, HEX'siz çizimler arduino-cli ile derlenerek (kurulu RobotWin
+  Studio'nun derleyicisi ve AVR çekirdeği, --arduino-cli ya da PATH'teki).
+  Derleme %LOCALAPPDATA%/RobotWin/build/avr altında saklanır; derleyici
+  yoksa kart boşta kalır ve olaylar nedenini söyler.
 - Parçaların biçimi ve kabloların fiş konumları uygulamanın 3B modellerinden
   gelir. Windows'ta "RobotWinStudio.exe --bake-geometry dunya.rwworld" ile
   dünyanın yanına dunya.rwworld.geometry.json yazın; başsız koşu bu dosyayı

@@ -4006,8 +4006,9 @@ asamalar:
     ayrinti: 'Uno''su yalnız .ino kaynağıyla gelen şablonlar (çizgi izleyen robot ve benzerleri) başsız koşuda ve deneylerde kartı boşta çalıştırıyor: çekirdek AVR çizimini derleyemiyor, uygulama derliyor. Sonuç uyarısız farklı. Yapılacak: başsız paket çizimi uygulamanın derleyicisiyle (paketlenmiş arduino-cli ve AVR çekirdeği) derler ve önbelleğe alır; derleyici yoksa koşu olaylarda nedenini söyler, kart sessizce boş kalmaz. Bitti: çizgi izleyen şablon başsızda ve uygulamada aynı seri çıktıyı ve motor sürüşünü veriyor.'
     alan: Gömülü
     oncelik: P1
-    durum: yapilacak
-    not: '5 Aralık''ta deneylerin paralel koşusu ölçülürken bulundu.'
+    durum: bitti
+    tarih: 2026-12-05
+    not: '5 Aralık''ta deneylerin paralel koşusu ölçülürken bulundu; aynı gün bitti. Şablonların Uno''ları uygulamanın hazır HEX''iyle gelir (başsız araç onları taşır); boşta kalan kart, Firmware klasörü olmayan bir ana bilgisayardı. Yalnız kaynağıyla gelen Uno ve Nano çizimi artık başsız koşuda, analizde ve deneyde uygulamanın derlediği gibi arduino-cli ile derlenir (kurulu uygulamanın derleyicisi ve AVR çekirdeği), %LOCALAPPDATA%/RobotWin/build/avr altında saklanır; derleyici yoksa ya da çizim derlenmezse olay nedenini söyler, bulunamayan yazılım dosyası adıyla söylenir. Uygulama da böyle bir kartı başlatmadan önce derler. Gerçek arduino-cli ile derlenen line-follower.ino, uygulamanın HEX''iyle 3 s boyunca aynı seri çıktıyı ve bit bit aynı gövde konumlarını veriyor (AvrHeadlessBuildTests). Başsız deneylerde ESP32 ve Pico kartları da artık kodunu çalıştırıyor.'
   - id: tel-isinma
     baslik: 'İnce tel ve kablo akımla ısınır, kızarır, erir ve ark atar'
     ayrinti: 'Bir kablo ya da ince tel kendi direncinin akımla ısıttığı kadar ısınır (bakırın direnci sıcaklıkla artar), havaya taşınım ve ışınımla soğur. Kızgın tel sıcaklığına göre koyu kızıldan turuncuya, sarıya ve beyaza parlar (siyah cisim rengi) ve ortama ışık verir; yalıtımı yumuşar, dumanlanır, yanar. Erime sıcaklığını geçince kopar; kopan uçlar arasında gerilim yetiyorsa mavi beyaz bir ark yanar, ark gerilimi ve uçlar açıldıkça söner. Sigortanın teli aynı modeldir: ayrı bir kural yok. Bitti: 12 V aküye bağlı 0,1 mm bakır tel kızarıp kopuyor, kopma anı ve ark süresi ölçülebilir; kalın kablo aynı akımı ısınmadan taşıyor.'

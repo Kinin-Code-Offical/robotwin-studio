@@ -651,7 +651,18 @@ namespace RobotWin.Studio.World
 
                 string? hex = prog.Firmware?.Hex;
                 string source = prog.Firmware?.FileName ?? string.Empty;
-                if (hex == null && prog.Parameters.TryGetValue("firmware", out var fw) && !string.IsNullOrEmpty(fw))
+                if (hex == null && prog.Firmware != null && !string.IsNullOrWhiteSpace(prog.Firmware.Source) && target != null)
+                {
+                    // [avr-basliksiz] its code came without its build: built as the headless run builds it
+                    hex = Automation.StudioApiHost.BuildAvr(prog.Firmware.Bundle(), target);
+                    if (hex == null)
+                    {
+                        SetBoardState(prog.ObjectId, "derlenmedi", "idle");
+                        AddLog(new SimLogEntry(0, where, "Arduino çizimi derlenemedi: " + (RobotTwin.CoreSim.Firmware.AvrSketchCache.LastError ?? "?") + " (kart boşta).", AnalogEventKind.Warning));
+                        continue;
+                    }
+                }
+                else if (hex == null && prog.Parameters.TryGetValue("firmware", out var fw) && !string.IsNullOrEmpty(fw))
                 {
                     var path = SimulationSession.ResolveFirmwarePath(fw);
                     if (path != null && System.IO.File.Exists(path) && path.EndsWith(".hex", StringComparison.OrdinalIgnoreCase))
@@ -717,6 +728,34 @@ namespace RobotWin.Studio.World
         /// the start, off the window's thread, so pressing Run no longer freezes the app while a compiler works. The source and
         /// key are made as <see cref="AttachEsp32"/> makes them; a board in the hardware mode builds its own way and is left out.
         /// </summary>
+        /// <summary>
+        /// [avr-basliksiz] The world's Uno and Nano sketches that came as source only and are not in the build cache: built
+        /// before the start, off the window's thread, as the HAL-model sketches are.
+        /// </summary>
+        public List<(string Where, string Source, string Fqbn)> UnbuiltAvrSketches(WorldDocument world, Func<WorldCable, double> cableLength)
+        {
+            var list = new List<(string, string, string)>();
+            WorldCircuit circuit;
+            try
+            {
+                circuit = WorldCompiler.Compile(world.ForRun(), _library, cableLength);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
+            {
+                return list;   // the start says why
+            }
+
+            foreach (var prog in circuit.Programmables)
+            {
+                string? target = Firmware.ArduinoCompiler.FqbnFor(prog.Definition.Id);
+                if (target == null || Firmware.ArduinoCompiler.IsHalModel(target) || prog.Firmware == null || prog.Firmware.Hex != null || string.IsNullOrWhiteSpace(prog.Firmware.Source)) continue;
+                var o = world.Find(prog.ObjectId);
+                list.Add(((o?.Name ?? prog.ObjectId) + " " + prog.InnerRefDes, prog.Firmware.Bundle(), target));
+            }
+
+            return list;
+        }
+
         public List<(string Where, string Source, bool Rp2040)> UnbuiltSketches(WorldDocument world, Func<WorldCable, double> cableLength)
         {
             var list = new List<(string, string, bool)>();
