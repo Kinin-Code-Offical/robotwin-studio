@@ -176,6 +176,15 @@ A cold lid over water boiled by a 900 °C stone takes 0.15 g of condensate in 3 
 
 A liquid body with `liquid.flow` (L/min) gives off its liquid at that rate through one of its faces: `liquid.flow.dir` names it in the body's own axes (`+z`, the top, unless `-z`, `+x`, `-x`, `+y` or `-y`). The liquid leaves the face as whole layers of particles at the speed the flow takes through it, v = Q / A (the face's area being its particles' cells), at the body's `temperature`, until `liquid.flow.max` litres have come or the liquid holds 200 000 particles. `liquid.empty` (`true`) starts it with none of its own volume, only what flows. The new liquid's warmth mixes into the liquid's one temperature and its heat capacity joins it at once. It comes from outside the world: the energy ledger books its warmth c·m·(T − T_room) and its motion ½·m·v² from the room (`sıvı kaynağı`, `liquid source`). Measured (`SourceTests`): a 20 mm tap at 1 L/min, 60 °C, for 3 s gives 48.72 mL (the flow's 50.00 mL, short of a whole 1.62 mL layer), 47.91 g at 60 °C water's density; the heat books close to 0.0000 J of the 7013 J it brought.
 
+## Measuring a liquid
+
+- **What a container holds** (`LiquidIn`): the particles within its own box (a tube's or a glass's bore and height). Their mass, their volume at the liquid's density at its temperature, and the volume their cells make.
+- **Density error** (`LiquidDensityError`): its inside particles' ρ/ρ0 − 1, mean and largest. Inside means those with as many neighbours as most; at the surface and at walls fewer neighbours lower it by design.
+- **Flow through a measuring section** (`AddLiquidSection`, `LiquidSectionFlow`): a disc anywhere. Each step counts the particles crossing it, by the side they were on before the step's motion, signed along its normal, averaged over 0.1 s, plus the total that has crossed.
+- **A source's flow** (`LiquidSourceFlow`): averaged over ten of its layers.
+
+A tap pouring 30 mL into a glass gives 29.90 g; 29.90 g crosses a section under it, the glass holds 29.90 g, and the water at rest in it is within 0.15 % of its density.
+
 ## A propeller under water
 
 A propeller works in the medium its disc is in (`WorldPhysics.MediumAt`): a liquid's density where its particles are within the disc's radius, otherwise the air's. Thrust and torque scale with the density: 815 times the air's in water. The water's torque slows the motor and it draws more current. The disc gives the particles behind it the opposite of the thrust it gives its body as an impulse; momentum is kept, and the water speeds up through the disc. The propeller's hub meets the liquid as an actuator disc, not as a solid plate (thin blades do not sweep the water before them). Its drag torque is applied implicitly on the hub's inertia, so a light hub stays stable in water.

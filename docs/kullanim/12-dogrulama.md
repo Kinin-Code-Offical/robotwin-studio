@@ -446,6 +446,8 @@ Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede beşte bir için
 | <!--v:liq.compression-->En büyük sıkışma | 0 | %1,18 | — | — | %3 |
 | <!--v:liq.free-tank-->Serbest kabın taşıdığı su ağırlığı | 1,6922 N | 1,6921 N | 0 N | ≈0 % | ±3 % |
 | <!--v:liq.start-mass-->Dünya başlarken bardaktaki suyun kütlesi (ρV, odanın 25 °C'sinde ρ 997,05 kg/m³) | 192,45 g | 192,45 g | 0 g | ≈0 % | ±0,01 % |
+| <!--v:liquid.section-total-->Musluk bir ölçüm kesitinden bardağa 30 mL döker: kesitten geçen kütle, musluğun verdiğine karşı | 29,90 g | 29,90 g | 0 g | ≈0 % | ±%2 |
+| <!--v:liquid.glass-holds-->Aynısı: bardağın tuttuğu kütle | 29,90 g | 29,90 g | 0 g | ≈0 % | −%3 … 0 |
 | <!--v:liq.start-rest-->Bardaktaki su, başlangıçtan 0,2 s sonra: ortalama hız / sıkışma | 0 / 0 | 22,8 mm/s / %1,00 | — | — | < 30 mm/s / < %2 |
 | <!--v:liquid.source-2-->6 mL'lik kaynak (60 °C su, musluğun yüzü 20 × 20 mm), 2 mm parçacık: verdiği hacim | 6,000 mL | 6,001 mL | +0,001 mL | +0,01 % | ±½ parçacık |
 | <!--v:liquid.source-3-->Aynısı 3 mm parçacıkla | 6,000 mL | 5,990 mL | −0,010 mL | −0,17 % | ±½ parçacık |

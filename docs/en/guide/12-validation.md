@@ -446,6 +446,8 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | <!--v:liq.compression-->Largest compression | 0 | 1.18 % | — | — | 3 % |
 | <!--v:liq.free-tank-->Weight of the water carried by a free container | 1.6922 N | 1.6921 N | 0 N | ≈0 % | ±3 % |
 | <!--v:liq.start-mass-->Mass of the water in the glass when the world starts (ρV, at the room's 25 °C: ρ 997.05 kg/m³) | 192.45 g | 192.45 g | 0 g | ≈0 % | ±0.01 % |
+| <!--v:liquid.section-total-->A tap pours 30 mL into a glass through a measuring section: the mass that crossed it against what the tap gave | 29.90 g | 29.90 g | 0 g | ≈0 % | ±2 % |
+| <!--v:liquid.glass-holds-->The same: the mass the glass holds | 29.90 g | 29.90 g | 0 g | ≈0 % | −3 % … 0 |
 | <!--v:liq.start-rest-->Water in the glass 0.2 s after the start: rms speed / compression | 0 / 0 | 22.8 mm/s / 1.00 % | — | — | < 30 mm/s / < 2 % |
 | <!--v:liquid.source-2-->A 6 mL source (60 °C water, a tap's face 20 × 20 mm) at 2 mm particles: volume given | 6.000 mL | 6.001 mL | +0.001 mL | +0.01 % | ±½ particle |
 | <!--v:liquid.source-3-->The same at 3 mm particles | 6.000 mL | 5.990 mL | −0.010 mL | −0.17 % | ±½ particle |

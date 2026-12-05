@@ -176,6 +176,15 @@ Sıvının buharlaşan ve kaynayan kütlesi odaya, sıvının üstündeki havan�
 
 `liquid.flow` (L/dk) verilen bir sıvı gövdesi sıvısını o debiyle yüzlerinden birinden verir: `liquid.flow.dir` o yüzü gövdenin kendi eksenlerinde adlandırır (`+z`, üst yüz; ya da `-z`, `+x`, `-x`, `+y`, `-y`). Sıvı yüzden bütün parçacık katmanları hâlinde, debinin o yüzden geçerken aldığı hızla çıkar, v = Q / A (yüzün alanı parçacıklarının hücreleri), gövdenin `temperature` sıcaklığında; `liquid.flow.max` litre gelene ya da sıvı 200 000 parçacığa ulaşana kadar. `liquid.empty` (`true`) onu kendi hacmi olmadan, yalnız akanla başlatır. Gelen sıvının sıcaklığı sıvının tek sıcaklığına karışır, ısı sığası hemen ona katılır. Dünyanın dışından gelir: enerji defteri onun sıcaklığını c·m·(T − T_oda) ve hareketini ½·m·v² odadan yazar (`sıvı kaynağı`). Ölçülen (`SourceTests`): 1 L/dk, 60 °C'lik 20 mm'lik musluk 3 s'de 48,72 mL veriyor (debinin 50,00 mL'si, bütün bir 1,62 mL'lik katman eksik), 60 °C suyun yoğunluğunda 47,91 g; ısı defteri getirdiği 7013 J'ün 0,0000 J'ü içinde kapanıyor.
 
+## Sıvıyı ölçmek
+
+- **Bir kabın tuttuğu** (`LiquidIn`): kabın kendi kutusundaki (tüpün ya da bardağın deliği ve yüksekliği) parçacıklar. Kütleleri, sıvının o sıcaklıktaki yoğunluğundan hacimleri ve hücrelerinin yaptığı hacim.
+- **Yoğunluk hatası** (`LiquidDensityError`): iç parçacıkların ρ/ρ0 − 1'inin ortalaması ve en büyüğü. İç demek, çoğunluk kadar komşusu olanlar; yüzeyde ve duvarda daha az komşu yoğunluğu bile bile düşürür.
+- **Ölçüm kesitinden debi** (`AddLiquidSection`, `LiquidSectionFlow`): herhangi bir yerde bir disk. Her adımda içinden geçen parçacıklar sayılır: adımın hareketinden önce hangi yanda olduklarına göre, normali boyunca işaretli, 0,1 s'de ortalanır; bir de geçenlerin toplamı.
+- **Kaynağın debisi** (`LiquidSourceFlow`): on katmanında ortalanır.
+
+Bardağa 30 mL döken musluk 29,90 g verir; altındaki kesitten 29,90 g geçer, bardak 29,90 g tutar, durgun su yoğunluğunun %0,15 içindedir.
+
 ## Su altında pervane
 
 Pervane diskin bulunduğu ortamda çalışır (`WorldPhysics.MediumAt`): diskin yarıçapı içinde sıvı parçacıkları varsa o sıvının yoğunluğu, yoksa havanınki. İtki ve tork yoğunlukla ölçeklenir: suda havanın 815 katı. Suyun torku motoru yavaşlatır ve daha çok akım çeker. Disk, gövdeye verdiği itkinin tersini arkasındaki parçacıklara impuls olarak verir; momentum korunur, su diskten geçerken hızlanır. Pervanenin göbeği sıvıya katı bir plaka olarak değil itki diski olarak görünür (ince kanatlar suyu önlerinde süpürmez). Sürükleme torku göbeğin ataletine örtük uygulanır, böylece hafif göbek suda kararlı kalır.

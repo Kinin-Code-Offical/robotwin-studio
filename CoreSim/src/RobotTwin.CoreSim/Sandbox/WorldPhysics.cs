@@ -766,6 +766,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 StepValves();   // [cf-aktuator] the solenoid valves' coils pull in or let go
                 StepPumps(Step);   // [cf-aktuator] the pumps lift their liquid to their hoses' ends
                 StepLiquids(Step);   // [liquid] before the bodies, against where they are going: its push acts in this step
+                MeasureLiquidSections(Step);   // [sivi-olcum] the liquid crossing the measuring sections (Sandbox/WorldPhysics.LiquidMeasure.cs)
                 StepWaters(Step);   // [f-acik-su] open water's buoyancy, drag and waves, in this step too
                 TakeForces("sıvı itişi", EnergyAccount.Fluid);
                 t1 = Lap(ref Times.Liquids, ref Times.LiquidsBytes, t1);

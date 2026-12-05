@@ -274,6 +274,11 @@ namespace RobotTwin.CoreSim.Mechanics
         public Vec3 Position(int i) => new Vec3(_x[3 * i], _x[3 * i + 1], _x[3 * i + 2]);
         public Vec3 Velocity(int i) => new Vec3(_v[3 * i], _v[3 * i + 1], _v[3 * i + 2]);
 
+        /// <summary>[sivi-olcum] A particle's density as the solver found it last (kg/m³) and how many neighbours it had.</summary>
+        public double DensityOf(int i) => i < _rho.Length ? _rho[i] : double.NaN;
+
+        public int NeighboursOf(int i) => i < _nbCount.Length ? _nbCount[i] : 0;
+
         /// <summary>Particle i's lasting number (the memory order changes as the liquid moves; this does not).</summary>
         public int ParticleId(int i) => _id[i];
 
