@@ -977,6 +977,10 @@ namespace RobotTwin.CoreSim.Sandbox
         /// [shared] Every solid an object is made of: its body, a flexible body's other pieces, a shell's walls. What holds heat,
         /// takes a push or reaches into a zone is all of them, as the one part they are in reality.
         /// </summary>
+        /// <summary>[geometri-sorgu] Every solid an object is made of (its body, a flexible body's pieces, a shell's walls), or none.</summary>
+        public IReadOnlyList<SceneBody> BodiesOf(string objectId) =>
+            _items.TryGetValue(objectId, out var it) && it.Body != null ? SolidsOf(it).Distinct().ToList() : (IReadOnlyList<SceneBody>)Array.Empty<SceneBody>();
+
         private static IEnumerable<SceneBody> SolidsOf(Item it)
         {
             yield return it.Body;

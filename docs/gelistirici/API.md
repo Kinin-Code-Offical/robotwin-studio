@@ -250,6 +250,12 @@ Python'da: `sim.flexes()`, `sim.flex("Cetvel")`.
 | --- | --- | --- |
 | `thermal.list` | – | her nesnenin `temperature_c`'si (en sıcak dış yüzeyi; sıvının kendi sıcaklığı; ısı alışverişi yoksa odanınki); `surface_max_c`, `surface_mean_c` (dış yüzeyinin en sıcağı ve alanla ağırlıklı ortalaması), `core_c` (ortasına en yakın hücre), `mean_c` (ısı sığasıyla ortalama), `min_c`, `max_c`, `lumped` (tek sıcaklık: hepsi eşit) |
 | `contacts.list` | `object?`, `min_force_n`=0 | son fizik adımının her teması `[{a, a_name, b, b_name, point, normal, normal_force_n, friction_force_n, friction [x, y, z], slip_speed_m_s, penetration_m}]` (`b` null: zemin); bir gövdenin temaslarının sürtünmeleri vektör olarak toplanır. `impact` olayı `peak_force_n`, `duration_s` (temasın süresi, yuvarlak gövdede Hertz'inki), `relative_speed_m_s` ve `impulse_ns` taşır; `analysis.report`'un `contacts.impacts`'i de |
+| `geometry.bounds` | `object` | bir nesnenin katılarını şimdi saran kutu `{min, max, size, centre}` (m, dünya ekseni) |
+| `geometry.mass` | `object` | fiziğin tuttuğu gibi `{mass_kg, com, inertia_kg_m2 [[3×3]] (kütle merkezine göre, dünya eksenleri), volume_m3, material}` |
+| `geometry.distance` | `a`, `b` | iki nesnenin katıları arasındaki boşluk ve en yakın noktaları `{distance_m, point_a, point_b, touching}` (GJK; değince 0 ve touching) |
+| `geometry.raycast` | `from`, `direction`, `max_m`=10, `ignore?` | bir ışının karşılaştığı ilk katı ya da zemin `{hit, object, name, point, normal, distance_m}` |
+| `geometry.overlap` | `a?`, `b?`, `min_depth_m`=0,0001 | şimdi iç içe geçen katılar `[{a, b, depth_m, point}]` |
+| `world.graph` | `contacts`=true | `{nodes [{id, name, kind}], edges [{a, b, kind: joint \| cable \| contact, id?, detail?}]}`: neyin neye eklemle, kabloyla bağlı olduğu ve neyin neye değdiği |
 | `field.at` | `x`, `y`, `z`, `earth`=true | bir noktadaki manyetik alan `{b_t [x, y, z], magnitude_t, magnitude_g}`: kabloların, bobinlerin ve mıknatısların, `earth` ile Dünya'nınki de |
 | `field.lines` | `per_source`=8, `earth`=false, `max_points`=600 | her mıknatıstan ve bobinden geçen, akım taşıyan her kablonun çevresinde dolanan alan çizgileri `[{points [[x, y, z] …]}]` |
 | `field.slice` | `corner`, `u`, `v` [x, y, z], `nu`=24, `nv`=24, `earth`=true | bir düzlem üzerinde B `{nu, nv, b_t [[x, y, z] …], magnitude_t []}`, `u` boyunca satır satır |

@@ -321,6 +321,12 @@ In Python: `sim.flexes()`, `sim.flex("Cetvel")`.
 |---|---|---|
 | `thermal.list` | – | every object's `temperature_c` (its hottest outer surface; a liquid's own; the room's when it exchanges no heat); `surface_max_c`, `surface_mean_c` (its outer surface's hottest and area-weighted mean), `core_c` (the cell nearest its middle), `mean_c` (heat-capacity mean), `min_c`, `max_c`, `lumped` (one temperature: all equal) |
 | `contacts.list` | `object?`, `min_force_n`=0 | every contact of the last physics step `[{a, a_name, b, b_name, point, normal, normal_force_n, friction_force_n, friction [x, y, z], slip_speed_m_s, penetration_m}]` (`b` null: the floor); a body's contacts' frictions add up as vectors. An `impact` event carries `peak_force_n`, `duration_s` (the contact's time, Hertz's for a round body), `relative_speed_m_s` and `impulse_ns`; `analysis.report`'s `contacts.impacts` the same |
+| `geometry.bounds` | `object` | the box round an object's solids now `{min, max, size, centre}` (m, world frame) |
+| `geometry.mass` | `object` | `{mass_kg, com, inertia_kg_m2 [[3×3]] (about the centre of mass, world axes), volume_m3, material}` as the physics holds them |
+| `geometry.distance` | `a`, `b` | the gap between two objects' solids and their nearest points `{distance_m, point_a, point_b, touching}` (GJK; 0 and touching when they meet) |
+| `geometry.raycast` | `from`, `direction`, `max_m`=10, `ignore?` | the first solid or the floor a ray meets `{hit, object, name, point, normal, distance_m}` |
+| `geometry.overlap` | `a?`, `b?`, `min_depth_m`=0.0001 | the solids overlapping now `[{a, b, depth_m, point}]` |
+| `world.graph` | `contacts`=true | `{nodes [{id, name, kind}], edges [{a, b, kind: joint \| cable \| contact, id?, detail?}]}`: what is joined, wired and touching what |
 | `field.at` | `x`, `y`, `z`, `earth`=true | the magnetic field at a point `{b_t [x, y, z], magnitude_t, magnitude_g}`: the cables', coils' and magnets' and, with `earth`, the Earth's |
 | `field.lines` | `per_source`=8, `earth`=false, `max_points`=600 | field lines through every magnet and coil and round every cable carrying current `[{points [[x, y, z] …]}]` |
 | `field.slice` | `corner`, `u`, `v` [x, y, z], `nu`=24, `nv`=24, `earth`=true | B over a plane `{nu, nv, b_t [[x, y, z] …], magnitude_t []}`, row by row along `u` |

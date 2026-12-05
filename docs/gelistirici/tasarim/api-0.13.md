@@ -438,7 +438,7 @@ Durum: yapıldı (`sim.run_until`, deneyde `stop_when`). Tasarımdan farkı: ge�
 
 Yol haritasında: `geometri-sorgu` (0.13, P1). Her nesnenin yüzleri, kenarları, bağlantı noktaları, kütle merkezi ve atalet tensörü, ağı ve çarpışma geometrisi; ışın, hacim içi, en yakın nokta, çarpışma öngörüsü, açıklık, montaj denetimi, elektrik ve mekanik bağlantı çizgesi, serbestlik derecesi. Sonuçlar dünya, nesne ve CAD koordinatları arasında dönüştürülür.
 
-Durum: tasarım, onayınızı bekliyor.
+Durum: yapıldı. Tasarımdan farkı: `exact` seçeneği yok; mesafe fizik şekilleri üzerinden (CAD parçasında dışbükey parçaları), küre merkezi ve yarıçapıyla, silindir kenarlarıyla.
 
 **Yöntemler.**
 
