@@ -4787,7 +4787,10 @@ asamalar:
     ayrinti: 'Yük kaldırıldıktan sonra kalan şekil değiştirme ayrıca ölçülür ve raporlanır; plastik şekil değiştirme ve enerjisi haritada.'
     alan: Fizik
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-05
+    commit: 65309e67
+    kanit: 'PlasticTests: akmasının 1,5 katına çekilip bırakılan çelik çubuk boyunun tam (σ − σy)/H''sini kalıcı tutuyor (16,5625 µm/mm), yük altında σ/E + (σ − σy)/H, plastik iş σ̄·εp·V; akmanın altında hiçbir şey; FlexBodyTests: plastik momentinin ötesinde bükülen cetvelin plastik işi 1,11 J (Mp × kalıcı/L 1,03 J) (Doğrulama, Gerilme analizi)'
     kim: Fizik oturumu
     dis: 'H B.7, H 4'
     baglanti: gelistirici/tasarim/fizik-0.13.md
