@@ -395,7 +395,7 @@
 .ux .tree li.g { padding-left: 0; color: var(--app-soft); margin-top: 4px; }
 .ux .tree li.on { background: #2f4a73; border-radius: 4px; }
 .ux .tree li.off, .ux .tree li.more { color: var(--app-soft); }
-.ux .ok { color: #39c26a; } .ux .bad { color: #ff6b6b; }
+.ux .gd { color: #39c26a; } .ux span.bad { color: #ff6b6b; background: none; }
 .ux .chip { display: inline-block; border: 1px solid var(--app-line); border-radius: 12px; padding: 1px 8px; margin: 2px 4px 2px 0; font-size: 12px; color: var(--app-ink); white-space: nowrap; }
 .ux .chip.on { background: #3a5f9c; border-color: #3a5f9c; }
 .ux .chips { border-bottom: 0; }
