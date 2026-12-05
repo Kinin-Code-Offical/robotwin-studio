@@ -121,6 +121,15 @@ namespace RobotWin.Studio.Shell
                 _name.Focus();
                 _name.SelectAll();
             };
+            // the name taken whole when the box is clicked again (after picking a template the typed name went beside the
+            // old one: "New Araba")
+            _name.PreviewMouseLeftButtonDown += (_, e) =>
+            {
+                if (_name.IsKeyboardFocusWithin) return;
+                e.Handled = true;
+                _name.Focus();
+            };
+            _name.GotKeyboardFocus += (_, _) => _name.SelectAll();
         }
 
         private static TextBlock Label(string text)

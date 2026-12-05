@@ -665,7 +665,7 @@ namespace RobotTwin.CoreSim.Design
 
             Preset(lib, "bat-aa", "AA Pil 1.5 V", "battery", Power, "Alkalin AA, 2500 mAh");
             Preset(lib, "bat-2aa", "2×AA Pil 3 V", "battery", Power, "2 adet alkalin AA", "model=2×AA;cells=2");
-            Preset(lib, "bat-4aa", "4×AA Pil 6 V", "battery", Power, "4 adet alkalin AA (robot şasileri)", "model=4×AA;cells=4");
+            Preset(lib, "bat-4aa", "4×AA Pil 6 V", "battery", Power, "4 adet alkalin AA", "model=4×AA;cells=4");
             Preset(lib, "bat-9v", "9 V Pil", "battery", Power, "Alkalin 6LR61, 550 mAh", "model=9V;cells=6;capacity=0.55;rint=1.7");
             Preset(lib, "bat-4nimh", "4×AA NiMH 4.8 V", "battery", Power, "Şarj edilebilir 2000 mAh", "model=4×NiMH;chemistry=NiMH;cells=4;capacity=2");
             Preset(lib, "bat-18650", "18650 Li-ion 3.7 V", "battery", Power, "1S Li-ion 3000 mAh", "model=18650;chemistry=LithiumIon;cells=1;capacity=3");
@@ -861,7 +861,7 @@ namespace RobotTwin.CoreSim.Design
 
             Preset(lib, "tact-6mm", "Buton 6×6 mm", "button", Switching, "Tactile push buton");
             Preset(lib, "toggle-spst", "Açma/Kapama Anahtarı", "switch", Switching, "SPST toggle anahtar");
-            Preset(lib, "limit-switch", "Sınır Anahtarı", "switch", Switching, "Mikro switch (robot kolu uç durdurucu)");
+            Preset(lib, "limit-switch", "Sınır Anahtarı", "switch", Switching, "Mikro switch (uç durdurucu)");
             Preset(lib, "reed-switch", "Reed Anahtar", "switch", Switching, "Mıknatısla kapanan cam reed", "footprint=AXIAL-600");
             Preset(lib, "relay-srd-05", "Röle SRD-05VDC", "relay", Switching, "5 V bobinli 10 A röle");
             Preset(lib, "relay-srd-12", "Röle SRD-12VDC", "relay", Switching, "12 V bobinli 10 A röle",
@@ -893,12 +893,12 @@ namespace RobotTwin.CoreSim.Design
                 P("tolerance", "Üretim toleransı", "10", "%"))
                 .TwoPin();
 
-            Preset(lib, "motor-tt", "TT Redüktörlü Motor 1:48", "dc-motor", Electromechanical, "Robot araba motoru, 3-6 V");
+            Preset(lib, "motor-tt", "TT Redüktörlü Motor 1:48", "dc-motor", Electromechanical, "Redüktörlü DC motor, 3-6 V");
             Preset(lib, "motor-n20", "N20 Mikro Motor 1:100", "dc-motor", Electromechanical, "6 V 300 rpm metal dişli",
                 "model=N20 1:100;voltage=6;rpm=300;i0=0.04;istall=0.36;gear=100;inductance=0.5m");
             Preset(lib, "motor-25ga370", "25GA-370 Redüktörlü Motor", "dc-motor", Electromechanical, "6 V 280 rpm",
                 "model=25GA-370;voltage=6;rpm=280;i0=0.12;istall=2;gear=21.3;inductance=1.5m");
-            Preset(lib, "motor-jga25-12v", "JGA25-370 12 V 100 rpm", "dc-motor", Electromechanical, "Encoder'lı robot motoru",
+            Preset(lib, "motor-jga25-12v", "JGA25-370 12 V 100 rpm", "dc-motor", Electromechanical, "Encoder'lı redüktörlü motor",
                 "model=JGA25-370;voltage=12;rpm=100;i0=0.08;istall=1.6;gear=78;inductance=2m");
             // [esc] 2204 2300 KV brushless (5" quad class), seen from its ESC as an averaged DC machine:
             // 2300 rpm/V, 90 mΩ winding, 0.7 A no-load; outrunner bell inertia.

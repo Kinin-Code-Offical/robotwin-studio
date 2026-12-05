@@ -728,15 +728,18 @@ namespace RobotWin.Studio.Shell
             foreach (var t in texts)
             {
                 if (string.IsNullOrEmpty(t)) continue;
-                sb.Append(t.ToLower(Turkish)).Append('\n');
-                if (Current != "tr") sb.Append(T(t).ToLower(Culture)).Append('\n');
+                sb.Append(Signs(t.ToLower(Turkish))).Append('\n');
+                if (Current != "tr") sb.Append(Signs(T(t).ToLower(Culture))).Append('\n');
             }
 
             return sb.ToString();
         }
 
         /// <summary>What the user typed, lower-cased the way of the language in use.</summary>
-        public static string Fold(string query) => query.ToLower(Current == "tr" ? Turkish : Culture);
+        public static string Fold(string query) => Signs(query.ToLower(Current == "tr" ? Turkish : Culture));
+
+        /// <summary>Signs not on the keyboard read as the letters typed for them: "4×AA" is found by "4xAA".</summary>
+        private static string Signs(string s) => s.Replace('×', 'x');
 
         /// <summary>Number of exact texts and patterns loaded.</summary>
         public static (int Exact, int Patterns) Size => (Exact.Count, Patterns.Count);
