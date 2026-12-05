@@ -57,7 +57,7 @@ namespace RobotTwin.CoreSim.Automation
                 _draft = pkg;
                 return DraftJson(pkg);
             });
-            Add("circuit.edit", "{ops:[{op: add_part|set|remove|connect|net|disconnect|firmware, …}]} → {results[], parts, nets, …} — hep ya da hiç", CircuitEdit);
+            Add("circuit.edit", "{ops:[{op: add_part|set|remove|connect|net|disconnect|firmware, …}], dry_run?} → {results[], parts, nets, …} — hep ya da hiç", CircuitEdit);
             Add("circuit.netlist", "→ {title, parts[{ref, part, params, pins{pin: net}}], nets[{name, ground, pins[]}], unconnected[], warnings[], erc[], firmware[]}", p => DraftJson(Draft));
             // [d7-8] a DC sweep of the draft, as SPICE's .DC: the running simulation is not touched
             Add("circuit.dc_sweep", "{source, from, to, points=51, nets?[], ambient?} → {source, values[], nets{name: []}, current[], failed}", p =>

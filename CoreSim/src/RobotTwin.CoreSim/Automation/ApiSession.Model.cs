@@ -35,7 +35,7 @@ namespace RobotTwin.CoreSim.Automation
                 _model = ModelDocument.Load(path);
                 return ModelJson(_model);
             });
-            Add("model.edit", "{ops:[{op: add_shape|add_part|move|set|boolean|duplicate|remove, …}]} → model — hep ya da hiç", ModelEdit);
+            Add("model.edit", "{ops:[{op: add_shape|add_part|move|set|boolean|duplicate|remove, …}], dry_run?} → model — hep ya da hiç", ModelEdit);
             Add("model.get", "→ {title, objects[{id, name, kind, template?, params{}, position, rotation, scale, size}], size}", p => ModelJson(ModelDraft));
             Add("model.save", "{path} → path — taslağı .rwmodel olarak kaydeder (Parça sayfasında açılır)", p =>
             {

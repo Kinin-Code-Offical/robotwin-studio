@@ -352,7 +352,7 @@ Durum: yapıldı. `edit.undo`, `edit.redo` (ve `world.undo`, `world.redo`), dör
 
 Yol haritasında: `api-tam-sema` (0.13, P0). Her yöntemin parametreleri tipi, birimi, varsayılanı, sınırları, yan etkileri ve örneğiyle şemada; parçalar, malzemeler, sensörler, çözücüler, render katmanları ve dosya biçimleri çalışırken keşfedilir.
 
-Durum: tasarım, onayınızı bekliyor.
+Durum: yapıldı, tasarımdan farkıyla. Bildirimsel tablo yerine her yöntemin zaten yazılı olan imzası ayrıştırılıyor (`ApiMethodSchema`): 140'ı aşkın yöntem tek seferde şemalı oldu ve imza ile şema ayrılamaz. `api.schema {method}`, `api.openrpc`; bir yöntemin parametresinden bir harf kaymış ad önerisiyle reddedilir, hiçbir yöntemin okumadığı uzak ad uyarıyla yanıtlanır; bir yöntemin imzasında unutulmuş ama başka yerde okunan ad (`ApiParamNames`, kaynaktan; bir test eşit tutar) asla reddedilmez. Aralık hataları `expected` taşır. Sınır: sonuçların şeması imzanın sonuç tanımı kadardır; birimler imzada yazılı olduğu kadar.
 
 **Bugün.** Her yöntemin bir yardım dizgesi var (`methods`). `api.schema` yalnız gözlemlerin, eylemlerin, olayların ve `sim.step`'in şemasını verir.
 

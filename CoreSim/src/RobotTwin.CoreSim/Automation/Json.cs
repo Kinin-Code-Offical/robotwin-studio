@@ -45,13 +45,24 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[api-hata] What was sent for the faulty parameter, echoed in error.data.received.</summary>
         public System.Text.Json.Nodes.JsonNode? Received { get; set; }
 
+        /// <summary>[api-tam-sema] What the parameter must be ({type, min, max} or {one_of}), in error.data.expected.</summary>
+        public System.Text.Json.Nodes.JsonObject? Expected { get; set; }
+
         /// <summary>[api-hata] The likely meant values, in error.data.suggestions (the closest first).</summary>
         public List<string> Suggestions { get; } = new List<string>();
+
+        /// <summary>The same error under another code, keeping what it carries.</summary>
+        public ApiException With(int code)
+        {
+            var e = new ApiException(code, Message, Reason, Param) { Time = Time, Received = Received?.DeepClone() };
+            e.Suggestions.AddRange(Suggestions);
+            return e;
+        }
 
         /// <summary>The same error with a prefix on its message ("ops[2]: …"), keeping what it carries.</summary>
         public ApiException Prefixed(string prefix)
         {
-            var e = new ApiException(Code, prefix + Message, Reason, Param) { Time = Time, Received = Received?.DeepClone() };
+            var e = new ApiException(Code, prefix + Message, Reason, Param) { Time = Time, Received = Received?.DeepClone(), Expected = (System.Text.Json.Nodes.JsonObject?)Expected?.DeepClone() };
             e.Suggestions.AddRange(Suggestions);
             return e;
         }
@@ -354,7 +365,11 @@ namespace RobotTwin.CoreSim.Automation
         public static double? Num(JsonObject? p, string name, double min, double max)
         {
             var d = Num(p, name);
-            if (d is { } v && (v < min || v > max)) throw ApiException.BadParam(name, "must be within " + Fmt(min) + " … " + Fmt(max));
+            if (d is { } v && (v < min || v > max))
+                throw new ApiException(ApiException.InvalidParams, "'" + name + "': must be within " + Fmt(min) + " … " + Fmt(max), null, name)
+                {
+                    Received = v, Expected = new System.Text.Json.Nodes.JsonObject { ["type"] = "number", ["min"] = min, ["max"] = max },   // [api-tam-sema]
+                };
             return d;
         }
 

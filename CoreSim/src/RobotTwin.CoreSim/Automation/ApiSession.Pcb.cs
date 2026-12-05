@@ -46,7 +46,7 @@ namespace RobotTwin.CoreSim.Automation
                 sch.Board = board;
                 return PcbJson(board);
             });
-            Add("pcb.edit", "{ops:[{op: place|track|via|board|route|clear, …}]} → pcb.get — hep ya da hiç", PcbEdit);
+            Add("pcb.edit", "{ops:[{op: place|track|via|board|route|clear, …}], dry_run?} → pcb.get — hep ya da hiç", PcbEdit);
             Add("pcb.get", "→ {width, height, layers, components[{ref, footprint, x, y, rotation, side}], nets[{name, pads, routed}], tracks, vias, unrouted[]}", p => PcbJson(DraftBoard()));
             Add("pcb.drc", "→ {errors, warnings, violations[{severity, rule, message, x, y, net}]} — kartın tasarım kuralı denetimi", p =>
             {

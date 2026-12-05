@@ -4583,11 +4583,12 @@ asamalar:
     ayrinti: 'Her yöntemin parametreleri tipi, birimi, varsayılanı, sınırları, yan etkileri ve örneğiyle şemada; parçalar, malzemeler, sensörler, çözücüler, render katmanları ve dosya biçimleri çalışırken keşfedilir.'
     alan: API ve Headless
     oncelik: P0
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-05
     kim: Test ve API oturumu
     dis: 'H D.17, AI 15'
     baglanti: gelistirici/tasarim/api-0.13.md
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 5 Aralık: api.schema {method}, api.openrpc, adların denetimi, expected (ApiSchemaMethodsTests). Şemalar yöntemlerin imzalarından okunuyor; sonuçların ayrıntılı şeması ve birimler (x-unit) imzada yazılı olduğu kadar.'
   - id: kosul-durdur
     baslik: 'Koşul ya da olay gerçekleşince duran koşu'
     ayrinti: 'Bir koşu bir koşul (motor sıcaklığı 80 °Cyi geçince), bir olay (kablo koptuğunda), denge ya da doğruluk sınırı aşılınca durur; o anda anlık görüntü, render ve ölçüm alınır, isteğe bağlı başka bir deney başlar.'

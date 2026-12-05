@@ -273,7 +273,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 // [api-hata] what was sent for the faulty parameter, when the error did not say it itself
                 var received = ex.Received ?? (ex.Param != null && p != null && p.TryGetPropertyValue(ex.Param, out var sent) ? sent?.DeepClone() : null);
-                return notification ? null : Error(id, ex.Code, ex.Message, ex.Reason, ex.Param, ex.Time, received, ex.Suggestions);
+                return notification ? null : Error(id, ex.Code, ex.Message, ex.Reason, ex.Param, ex.Time, received, ex.Suggestions, ex.Expected);
             }
             catch (Exception ex) when (ex is JsonException || ex is InvalidDataException || ex is FormatException)
             {
@@ -295,7 +295,7 @@ namespace RobotTwin.CoreSim.Automation
         /// the simulation.
         /// </summary>
         private static JsonObject Error(JsonNode? id, int code, string message, string? reason = null, string? param = null, double? time = null,
-            JsonNode? received = null, IReadOnlyList<string>? suggestions = null)
+            JsonNode? received = null, IReadOnlyList<string>? suggestions = null, JsonObject? expected = null)
         {
             var data = new JsonObject { ["reason"] = reason ?? ApiException.ReasonOf(code) };
             if (param != null) data["param"] = param;
@@ -304,6 +304,7 @@ namespace RobotTwin.CoreSim.Automation
             // request had already moved the simulation: data.time), and whether the session goes on as it was
             if (received != null) data["received"] = received;
             if (suggestions is { Count: > 0 }) data["suggestions"] = J.Strs(suggestions);
+            if (expected != null) data["expected"] = expected.DeepClone();
             data["world_modified"] = time != null;
             data["recoverable"] = code != ApiException.InternalError;
             return new JsonObject
@@ -317,8 +318,49 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>Runs one method with its params (throws <see cref="ApiException"/> on errors).</summary>
         public JsonNode? Call(string method, JsonObject? p)
         {
-            if (!_methods.TryGetValue(method, out var m)) throw new ApiException(ApiException.MethodNotFound, "Unknown method: " + method);
-            return m.Run(p);
+            if (!_methods.TryGetValue(method, out var m)) throw ApiException.Missing("method", method, _methods.Keys).With(ApiException.MethodNotFound);
+            var warnings = CheckNames(method, m.Help, p);
+            var result = m.Run(p);
+            if (warnings != null && result is JsonObject o && !o.ContainsKey("warnings")) o["warnings"] = J.Strs(warnings);
+            return result;
+        }
+
+        /// <summary>[api-tam-sema] Each method's parameters, read once from its signature.</summary>
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, ApiMethodSchema> Schemas =
+            new System.Collections.Concurrent.ConcurrentDictionary<string, ApiMethodSchema>(StringComparer.Ordinal);
+
+        public static ApiMethodSchema SchemaOf(string method, string help) => Schemas.GetOrAdd(method, _ => ApiMethodSchema.Parse(method, help));
+
+        /// <summary>
+        /// [api-tam-sema] The names a call was sent, against its method's parameters: one a slip away from a parameter is refused
+        /// with it ("acuracy" → "accuracy"); one far from all of them is answered, the result saying so in "warnings". A method
+        /// whose signature is open ("…") is not checked.
+        /// </summary>
+        private static List<string>? CheckNames(string method, string help, JsonObject? p)
+        {
+            if (p == null || p.Count == 0) return null;
+            var schema = SchemaOf(method, help);
+            if (schema.Open) return null;
+            var known = schema.Params.Select(x => x.Name).Concat(new[] { "token" }).ToList();
+            List<string>? warnings = null;
+            foreach (var kv in p)
+            {
+                if (known.Contains(kv.Key, StringComparer.Ordinal)) continue;
+                if (System.Environment.GetEnvironmentVariable("RW_API_NAME_LOG") is { Length: > 0 } log)
+                    lock (Schemas) System.IO.File.AppendAllText(log, method + "\t" + kv.Key + "\n");
+                // a name some method reads is never refused (its signature may leave it out): only a slip from them all is
+                if (!ApiParamNames.All.Contains(kv.Key) && ApiException.Closest(kv.Key, known) is { } close && !string.Equals(close, kv.Key, StringComparison.OrdinalIgnoreCase))
+                {
+                    var e = ApiException.BadParam(kv.Key, "not a parameter of " + method + " — did you mean '" + close + "'? (its parameters: " + string.Join(", ", schema.Params.Select(x => x.Name)) + ")");
+                    e.Received = kv.Key;
+                    e.Suggestions.Add(close);
+                    throw e;
+                }
+
+                (warnings ??= new List<string>()).Add("'" + kv.Key + "' is not a parameter of " + method + "; it was not used");
+            }
+
+            return warnings;
         }
 
         private SimRunner R => Runner ?? throw new ApiException(ApiException.NotLoaded, "Nothing is loaded: call world.load first");
@@ -359,8 +401,20 @@ namespace RobotTwin.CoreSim.Automation
 
                 return o;
             });
-            Add("api.schema", "{def?} → the JSON Schema of the observations, actions, events and sim.step's answer (versioned), or one of its definitions", p =>
+            Add("api.schema", "{def?, method?} → the JSON Schema of the observations, actions, events and sim.step's answer (versioned), one of its definitions, or a method's params and result", p =>
             {
+                if (J.Str(p, "method") is { } wanted)
+                {
+                    // [api-tam-sema] a method's parameters as JSON Schema, read from its signature
+                    if (!_methods.TryGetValue(wanted, out var mm)) throw ApiException.Missing("method", wanted, _methods.Keys);
+                    var ms = SchemaOf(wanted, mm.Help);
+                    return new JsonObject
+                    {
+                        ["method"] = wanted, ["params"] = ms.ParamsSchema(), ["result"] = new JsonObject { ["description"] = ms.Result },
+                        ["checked"] = !ms.Open, ["help"] = mm.Help,
+                    };
+                }
+
                 var doc = ApiSchema.Document();
                 if (J.Str(p, "def") is not { } name) return doc;
                 var defs = (JsonObject)doc["$defs"]!;
@@ -368,6 +422,34 @@ namespace RobotTwin.CoreSim.Automation
                 return new JsonObject { ["version"] = ApiSchema.Version, ["name"] = name, ["schema"] = one.DeepClone() };
             });
             Add("ping", "→ \"pong\"", p => "pong");
+            Add("api.openrpc", "→ the OpenRPC 1.3 document of every method (params from its signature, its help as description)", p =>
+            {
+                // [api-tam-sema] for client generators: every method with its params' schema
+                var methods = new JsonArray();
+                foreach (var kv in _methods.OrderBy(k => k.Key, StringComparer.Ordinal))
+                {
+                    var ms = SchemaOf(kv.Key, kv.Value.Help);
+                    var ps = new JsonArray();
+                    foreach (var prm in ms.Params)
+                    {
+                        var one = (JsonObject)ms.ParamsSchema()["properties"]![prm.Name]!.DeepClone();
+                        ps.Add(new JsonObject { ["name"] = prm.Name, ["required"] = !prm.Optional, ["schema"] = one });
+                    }
+
+                    methods.Add(new JsonObject
+                    {
+                        ["name"] = kv.Key, ["description"] = kv.Value.Help, ["paramStructure"] = "by-name", ["params"] = ps,
+                        ["result"] = new JsonObject { ["name"] = "result", ["schema"] = new JsonObject { ["description"] = ms.Result } },
+                    });
+                }
+
+                return new JsonObject
+                {
+                    ["openrpc"] = "1.3.2",
+                    ["info"] = new JsonObject { ["title"] = "RobotWin Studio API", ["version"] = ApiVersion },
+                    ["methods"] = methods,
+                };
+            });
             Add("methods", "→ yöntem listesi", p =>
             {
                 var o = new JsonObject();
@@ -381,7 +463,7 @@ namespace RobotTwin.CoreSim.Automation
             });
 
             // ---------------------------------------------------------------- loading
-            Add("world.load", "{path | example | world_json | project_data, seed?, firmware?, start?: rest|steady, max_step?, rel_tol?, damage?, geometry?, environment?, arena?, sensors?[]} → describe", p =>
+            Add("world.load", "{path | example | world_json | project_data, world?, seed?, firmware?, start?: rest|steady, max_step?, rel_tol?, damage?, geometry?, environment?, arena?, sensors?[], cable_ropes?, network?} → describe", p =>
             {
                 Load(p ?? new JsonObject());
                 Fresh();
@@ -426,7 +508,7 @@ namespace RobotTwin.CoreSim.Automation
             });
 
             // ---------------------------------------------------------------- stepping
-            Add("sim.step", "{dt=0.01, steps=1, actions?[], observe?[], pace?, stop_on_failure?, events?} → {time, rtf, observation, ...}", Step);
+            Add("sim.step", "{dt=0.01, steps=1, duration?, actions?[], observe?[], pace?, stop_on_failure?, events?} → {time, rtf, observation, ...}", Step);
             Add("sim.status", "→ zaman, gerçek-zaman oranı, arızalar", p => R.Status());
             Add("sim.cancel", "→ bool — çalışan adımı (başka bir bağlantıdan) şimdiki diliminden sonra durdurur", p => Cancel());
             Add("events.codes", "→ [{code, description}] — olayların kalıcı kodları", p =>

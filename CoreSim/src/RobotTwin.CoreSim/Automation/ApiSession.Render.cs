@@ -17,7 +17,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddRenderMethods()
         {
-            Add("render.frame", "{eye?[x,y,z], target?[x,y,z] | object?, width=320, height=240, fov_deg=60, output?: rgb|depth|segmentation|instance|points, overlay?: temperature|stress, range_max?, shadows?, light?[x,y,z], exposure=1, colour_seed?} → kamera okuması", RenderFrame);
+            Add("render.frame", "{eye?[x,y,z], target?[x,y,z] | object?, width=320, height=240, fov_deg=60, output?: rgb|depth|segmentation|instance|points, overlay?: temperature|stress, range_max?, shadows?, light?[x,y,z], exposure=1, colour_seed?, depth?} → kamera okuması", RenderFrame);
         }
 
         private JsonNode RenderFrame(JsonObject? p)
