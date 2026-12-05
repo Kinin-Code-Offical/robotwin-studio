@@ -39,6 +39,8 @@ bool rw_has_core1();
 void setup(void);
 void loop(void);
 
+extern thread_local uint32_t rw_pending_cycles;   // [h-esp32-hesap-zamani] defined below, outside rw
+
 namespace rw {
 
 rw_host_api api;
@@ -72,6 +74,8 @@ struct Task {
     char name[32] = {0};
     volatile LONG in_api = 0;
     uint32_t notify[2] = {0, 0};  // FreeRTOS task notification: value, pending
+    uint64_t pending_cycles = 0;  // [h-esp32-hesap-zamani] the sketch's own computing, not charged yet (cycles)
+    uint64_t api_at = 0;          // [h-esp32-hesap-zamani] simulated time of its last Arduino call (its task watchdog's feed)
 };
 
 INIT_ONCE g_init_once = INIT_ONCE_STATIC_INIT;
@@ -103,6 +107,8 @@ bool g_stopping = false;
 volatile bool g_stopping_flag = false;
 bool g_crashed = false;
 bool g_hung = false;
+volatile bool g_sim_wdt = false;   // [h-esp32-hesap-zamani] a task computed past its watchdog (simulated time)
+char g_sim_wdt_name[32] = {0};
 uint64_t g_now = 0;
 uint64_t g_limit = 0;
 uint64_t g_seq = 0;
@@ -348,6 +354,7 @@ Task* new_task(void (*fn)(void*), const char* name, int prio, bool is_sys) {
     t->prio = prio;
     t->is_sys = is_sys;
     t->wake = g_now;
+    t->api_at = g_now;
     strncpy_s(t->name, sizeof t->name, name ? name : "task", _TRUNCATE);
     g_tasks.push_back(t);
     uintptr_t h = _beginthreadex(nullptr, 1u << 20, task_entry, t, STACK_SIZE_PARAM_IS_A_RESERVATION, nullptr);
@@ -467,9 +474,27 @@ uint64_t cost(double ns) {
 
 bool g_port_registers_used = false;
 
+static void advance(uint64_t ns);
+
+/* An Arduino call's time: it feeds the task's watchdog (the simulated one: [h-esp32-hesap-zamani]). */
 void charge(uint64_t ns) {
     Task* t = t_self;
     if (!t) return;
+    t->api_at = g_now + ns;
+    advance(ns);
+}
+
+static void advance(uint64_t ns) {
+    Task* t = t_self;
+    if (!t) return;
+    t->pending_cycles += ::rw_pending_cycles;
+    ::rw_pending_cycles = 0;
+    if (t->pending_cycles) {
+        // [h-esp32-hesap-zamani] the computing since the last charge, at the CPU's clock
+        uint32_t mhz = cpu_mhz();
+        ns += t->pending_cycles * 1000ull / (mhz ? mhz : 240);
+        t->pending_cycles = 0;
+    }
     if (g_port_registers_used) hal_port_settle();   // what a library wrote through a port register pointer, onto the pins
     touch_watchdog();
     g_now += ns;
@@ -858,6 +883,7 @@ RW_EXPORT int rw_start(uint64_t start_ns) {
     g_stopping_flag = false;
     g_crashed = false;
     g_hung = false;
+    g_sim_wdt = false;
     g_irq_enabled = true;
     g_status = RW_STATUS_OK;
     g_status_msg[0] = 0;
@@ -937,6 +963,19 @@ RW_EXPORT int rw_run_until(uint64_t time_ns) {
     }
 
     if (g_crashed) return RW_STATUS_CRASHED;
+    if (g_sim_wdt) {
+        // [h-esp32-hesap-zamani] a task computed for watchdog_ms of simulated time without an Arduino call
+        unsigned long ms = (unsigned long)(uptime_ns() / 1000000ull);
+        report(RW_STATUS_WATCHDOG,
+               "E (%lu) task_wdt: Task watchdog got triggered. The following tasks did not reset the watchdog in time:\r\n"
+               "E (%lu) task_wdt:  - %s (CPU 1)\r\n"
+               "E (%lu) task_wdt: Tasks currently running:\r\n"
+               "E (%lu) task_wdt: CPU 0: IDLE\r\n"
+               "E (%lu) task_wdt: CPU 1: %s\r\n"
+               "(simulator: %s computed for %u ms of simulated time without calling the Arduino API)",
+               ms, ms, g_sim_wdt_name, ms, ms, ms, g_sim_wdt_name, g_sim_wdt_name, config.watchdog_ms);
+        return RW_STATUS_WATCHDOG;
+    }
     if (rw_halted_status() == RW_STATUS_BREAK) return RW_STATUS_BREAK;   // [d8-7] a task stopped at a breakpoint inside the slice
 #ifdef ROBOTWIN_RP2040
     rw::hal_pio_slice_end(time_ns);   // [pio] the in-step state machines run to the slice's end, their edges go out
@@ -981,6 +1020,7 @@ RW_EXPORT void rw_stop(void) {
     g_stopping_flag = false;
     g_hung = false;
     g_crashed = false;
+    g_sim_wdt = false;
 }
 
 RW_EXPORT void rw_pin_changed(int gpio, int level, uint64_t time_ns) {
@@ -1005,6 +1045,40 @@ static volatile bool g_break_any = false;
 static bool g_step = false;
 static bool g_halted = false;
 static int g_break_where = 0;
+
+/* [h-esp32-hesap-zamani] What the sketch's own code costs the chip, said by its lines (SketchCost at build time): kept on the
+   task and charged with its next Arduino call, or once it reaches 10 µs of the chip's time on its own (a loop that calls
+   nothing still moves the clock, lets the other tasks and the interrupts run, and can be preempted). */
+static const uint64_t kChargeEveryCycles = 2400;
+thread_local uint32_t rw_pending_cycles = 0;   // where the sketch's lines add their cycles (Arduino.h's RW_COST)
+
+extern "C" void rw_line(int where);
+
+/* A task that only computes, calling nothing of the Arduino API for watchdog_ms of simulated time, has hung: the chip's task
+   watchdog fires (the host's run ends with RW_STATUS_WATCHDOG and the board reboots, as it did when such a loop froze the
+   host's clock). */
+
+extern "C" void rw_cost(uint32_t cycles) {
+    Task* t = t_self;
+    if (!t) return;
+    t->pending_cycles += cycles + rw_pending_cycles;
+    rw_pending_cycles = 0;
+    if (t->pending_cycles < kChargeEveryCycles) return;
+    advance(0);
+    if (t->is_sys || g_sim_wdt || g_now - t->api_at <= (uint64_t)config.watchdog_ms * 1000000ull) return;
+    Lock l;
+    g_sim_wdt = true;
+    strncpy_s(g_sim_wdt_name, sizeof g_sim_wdt_name, t->name, _TRUNCATE);
+    g_limit = g_now;          // the slice ends here: the host reports the watchdog
+    t->wake = g_now;
+    g_running = nullptr;
+    g_host_turn = true;
+    WakeConditionVariable(&g_host_cv);
+    t->in_api++;
+    wait_turn(t);
+    t->in_api--;
+}
+
 
 extern "C" void rw_line(int where) {
     if (!g_break_any) return;

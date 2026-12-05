@@ -60,7 +60,18 @@ Arduino-ESP32 3.3.13 ile derlenen `esp32-dimmer` çiziminin ELF'i: 7 yüklenecek
 | metin (snprintf, String) | 1987e3a8 / 1987e3a8 | 0 / 3384 | 3701 / 1747 |
 | pid-trig (sinf, cosf) | 0000c3fa / 0000c3fa | 0 / 7127 | 3290 / 943 |
 
-İki mod aynı sonucu hesaplar, kayan noktalı iş yükleri de. Hızlı mod hesaplamaya simülasyon zamanı harcatmaz: çizimin kendi saati bir turu 0 µs görür, yongada 1,1 ile 7,1 ms sürer. Hızını kendi hesabının belirlediği bir çizim (`delay`'siz bir denetim döngüsü, geride kalan bir süzgeç) bu yüzden hızlı modda yongadakinden hızlı koşar; donanım uyumlu mod yonganın zamanını tutar. İki mod da dünyayı burada gerçek zamanın yaklaşık 0,4 katında koşturdu: hızı çizim değil devresi belirliyor.
+İki mod aynı sonucu hesaplar, kayan noktalı iş yükleri de. Hızlı mod önce hesaplamaya simülasyon zamanı harcatmıyordu (çizimin kendi saati bir turu 0 µs görüyordu); artık yonganın çevrimlerinin bir tahminini harcatır (h-esp32-hesap-zamani). Çizimin her satırı kendi deyiminin maliyetini, her döngü her turunun maliyetini söyler: işlem başına 0,45 çevrim, çağrı başına 12, sık kullanılan kütüphane çağrılarının (`sinf`, `snprintf`, `qsort` …) bilinen maliyeti; işlemcinin saatiyle (240 MHz ya da `setCpuFrequencyMhz`'in kurduğu; Pico'da 133 MHz, STM32'de 72 ya da 84 MHz). Tahmin koşudan koşuya aynıdır. Gerçek yonga derlemesine karşı ölçüm (her biri 3 simülasyon saniyesi):
+
+| İş yükü | Sağlama (iki modda) | Bir tur, yongada, donanım uyumlu (µs) | Hızlı modun tahmini (µs) | Tahmin ÷ yonga |
+|---|---|---|---|---|
+| crc32 (16 KB, bitwise) | 9bf86749 | 3899 | 8055 | 2.07 |
+| fft-256 (float) | 000000c0 | 1149 | 882 | 0.77 |
+| matris-32 (int32) | 4a2d604a | 1671 | 2090 | 1.25 |
+| siralama-2000 (qsort) | bae1f837 | 3214 | 3127 | 0.97 |
+| metin (snprintf, String) | 1987e3a8 | 3384 | 3730 | 1.10 |
+| pid-trig (sinf, cosf) | 0000c3fa | 7128 | 7900 | 1.11 |
+
+Tahmin yonganın yaklaşık iki katı içindedir: sıkı tamsayı döngüleri yonganın iki katına kadar okunur (derleyicisi birkaç işlemi tek komutta yapar), kütüphane ağırlıklı kod dörtte bir içinde. Çizimin eklediği bir kütüphanedeki kod yalnız çağrısıyla sayılır. Yongaya mikrosaniyesine uyması gereken zamanlama donanım uyumlu modda koşar. Bekçi köpeğinin süresi boyunca (simülasyon zamanı) Arduino API'sinden hiçbir şey çağırmadan yalnız hesap yapan görev görev bekçi köpeğini tetikler ve kart yeniden başlar, yongadaki meşgul döngü gibi; önce böyle bir döngü simülasyonun saatini donduruyordu ve onu ana bilgisayarın bekçi köpeği yakalıyordu.
 
 ## Doğrulama
 

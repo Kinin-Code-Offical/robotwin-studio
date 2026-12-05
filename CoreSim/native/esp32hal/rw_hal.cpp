@@ -464,6 +464,8 @@ rw_hw_timer* timer_alloc(int index, uint32_t freq) {
 
 /* ======================================================================= rw:: hooks */
 namespace rw {
+uint32_t cpu_mhz() { return g_cpu_mhz; }   // [h-esp32-hesap-zamani] for the runtime's charges
+
 
 void hal_reset() {
     twdt_reset();

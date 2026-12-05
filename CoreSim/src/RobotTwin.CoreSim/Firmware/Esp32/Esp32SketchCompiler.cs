@@ -726,6 +726,8 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 stream?.CopyTo(ms);
             }
 
+            byte[] cost = Encoding.UTF8.GetBytes("sketch-cost " + SketchCost.Stamp);   // [h-esp32-hesap-zamani] its calibration builds afresh
+            ms.Write(cost, 0, cost.Length);
             byte[] hash = sha.ComputeHash(ms.ToArray());
             return BitConverter.ToString(hash, 0, 4).Replace("-", string.Empty).ToLowerInvariant();
         }

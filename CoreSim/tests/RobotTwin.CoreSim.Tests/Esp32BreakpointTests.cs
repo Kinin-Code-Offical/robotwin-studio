@@ -40,7 +40,7 @@ namespace RobotTwin.CoreSim.Tests
             string dir = Path.Combine(Path.GetTempPath(), "robotwin-esp32-brk-" + Guid.NewGuid().ToString("N").Substring(0, 8));
             var build = new Esp32SketchCompiler().Compile(Sketch, dir);
             Assert.True(build.Success, string.Join("\n", build.Diagnostics) + "\n" + build.Log);
-            Assert.Contains("RW_LINE(7); digitalWrite", build.GeneratedSource);
+            Assert.Matches(@"RW_LINE_C\(7, \d+\); digitalWrite", build.GeneratedSource);
 
             var w = new WorldDocument();
             w.AddComponent(lib, Esp32Parts.DevKitCId, new WorldPose());

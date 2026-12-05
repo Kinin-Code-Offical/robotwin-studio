@@ -253,8 +253,17 @@ volatile uint32_t* rw_port_register(int kind, int port);
 /* [d8-7] Each line of the sketch starts with RW_LINE(file * 100000 + line) (Firmware/Esp32/ArduinoSketchPreprocessor):
    a task that reaches a breakpoint's line stops there, and with it the whole simulation. */
 void rw_line(int where);
+/* [h-esp32-hesap-zamani] the line's own cost on the chip (cycles), and a loop's each time round: added on the task's own
+   counter where the code is (a call only every 2400 cycles, the chip's 10 µs at 240 MHz) */
+void rw_cost(uint32_t cycles);
 #ifdef __cplusplus
 }
+extern thread_local uint32_t rw_pending_cycles;
+#define RW_COST(cycles) do { if ((rw_pending_cycles += (cycles)) >= 2400u) rw_cost(0); } while (0)
+#define RW_LINE_C(where, cycles) do { RW_COST(cycles); rw_line(where); } while (0)
+#else
+#define RW_LINE_C(where, cycles) rw_line(where)
+#define RW_COST(cycles) ((void)0)
 #endif
 #define RW_LINE(where) rw_line(where)
 #define digitalPinToPort(pin) (((pin) > 31) ? 1 : 0)

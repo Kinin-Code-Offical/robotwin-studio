@@ -30,6 +30,36 @@ Durum: büyük kısmı yapıldı (c5119f55, bu kural gelmeden başlamıştı); k
 - Eşdeğerlik öz denetimi: kumaş, göl, su bardağı, esnek gövdeler, CAD parçası.
 - Esnek ağın uygulama ve çekirdekte aynı köşeleri verdiği bir birim testi.
 
+## ESP32 hızlı modunda hesap zamanı {#h-esp32-hesap-zamani}
+
+Yol haritasında: `h-esp32-hesap-zamani` (0.13, P1, hata). Hızlı modda çizimin kendi saati (`micros`, `millis`) ağır hesabı 0 µs görüyordu; yonga aynı işe 1,1–7,1 ms harcar. PID'in dt'si, zaman aşımları ve örnekleme hızı yanlış çıkıyordu.
+
+Durum: yapıldı.
+
+**Model.** Çizimin her kod satırı derlemede zaten çalışma zamanına başladığını söylüyor (`RW_LINE`, kesme noktaları için). Artık deyiminin yongada kaç çevrim tuttuğunu da söylüyor (`RW_LINE_C(yer, çevrim)`).
+
+- Ayraçlı her döngü her turunda başlığının denetimini ve adımını, gövdesinin aynı satırdaki kısmını öder: `{`'in hemen içinde `RW_COST(n)`.
+- Tek deyimli gövde aynı satırdaysa `{ RW_COST(n); deyim; }` ile sarılır.
+
+Maliyet `Firmware/Esp32/SketchCost.cs`'te hesaplanır:
+
+- işlemler (ad, sayı, işleç) × 0,45 çevrim;
+- çağrı başına 12 çevrim;
+- bilinen kütüphane çağrılarının maliyeti.
+
+Çalışma zamanı çevrimleri görevin üstünde biriktirir. Bir sonraki Arduino çağrısıyla ya da 2400 çevrime (240 MHz'te 10 µs) ulaşınca simülasyon zamanına ekler, işlemcinin o anki saatiyle. Hiçbir şey çağırmayan döngü de saati ilerletir, kesmelere ve öteki görevlere yer açar. Tahmin belirleyicidir.
+
+**Kalibrasyon.** `--esp32-compare` altı iş yükünü (CRC32, FFT, matris, sıralama, metin, PID) donanım uyumlu modun gerçek yonga derlemesiyle karşılaştırır. Tahmin ÷ yonga oranları: 2,07, 0,77, 1,25, 0,97, 1,10, 1,11. Tablo `ESP32_MODLARI.md`'de.
+
+**Sınırlar.**
+- Çizimin eklediği kütüphanelerin içi yalnız çağrılarıyla sayılır.
+- Derleyicinin iyileştirmesi (birkaç işlemi tek komutta yapma) sayılmaz; sıkı tamsayı döngüsü iki kata kadar fazla okunur.
+- Mikrosaniye doğruluğu donanım uyumlu modda.
+
+**Testler.**
+- `Esp32ComputeTimeTests`: 1 KB'lık CRC'nin süresi 100–2000 µs, 4 KB'lığın dört katı, iki koşuda aynı.
+- `SketchLineHookTests`: kancalar ve döngü maliyetleri.
+
 ## Gerçek fiziksel checkpoint {#gercek-checkpoint}
 
 Yol haritasında: `gercek-checkpoint` (0.13, P1). Anlık görüntü komutları baştan oynatmak yerine durumun kendisini tutar: gövdeler ve hızlar, eklemler, kondansatör gerilimleri ve bobin akımları, mikrodenetleyici belleği, sıcaklık alanları, sıvı parçacıkları, plastik şekil değiştirme, kablolar, rastgele sayı üreteçleri, bekleyen komutlar. Durum özeti (hash) ve iki durumun sayısal karşılaştırması; aynı andan dallanan deneyler. Bitti: geri yüklenen durumdan devam, baştan oynatmayla bit bit aynı.

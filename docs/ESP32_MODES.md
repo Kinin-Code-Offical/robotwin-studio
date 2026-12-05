@@ -60,7 +60,18 @@ The ELF of the `esp32-dimmer` sketch built with Arduino-ESP32 3.3.13: 7 loadable
 | metin (snprintf, String) | 1987e3a8 / 1987e3a8 | 0 / 3384 | 3701 / 1747 |
 | pid-trig (sinf, cosf) | 0000c3fa / 0000c3fa | 0 / 7127 | 3290 / 943 |
 
-Both modes compute the same results, the float workloads too. The fast mode charges no simulated time for computing: the sketch's own clock sees a round take 0 µs, where the chip takes 1.1 to 7.1 ms. A sketch whose rate is set by its own computing (a control loop with no `delay`, a filter that falls behind) therefore runs faster in the fast mode than on the chip; the hardware-compatible mode keeps the chip's time. Both modes ran the world at about 0.4× real time here: its circuit, not the sketch, sets the pace.
+Both modes compute the same results, the float workloads too. The fast mode first charged no simulated time for computing (the sketch's own clock saw a round take 0 µs); it now charges an estimate of the chip's cycles (h-esp32-hesap-zamani). Each line of the sketch says what its statement costs, each loop what it costs each time round: its operations at 0.45 cycles each, a call's 12, and the known cost of the common library calls (`sinf`, `snprintf`, `qsort` …), at the CPU's clock (240 MHz, or what `setCpuFrequencyMhz` set; 133 MHz on a Pico, 72 or 84 MHz on an STM32). The estimate is the same from run to run. Measured against the real-chip build (3 simulated seconds each):
+
+| Workload | Checksum (both modes) | One round on the chip, hardware-compatible (µs) | The fast mode's estimate (µs) | Estimate ÷ chip |
+|---|---|---|---|---|
+| crc32 (16 KB, bitwise) | 9bf86749 | 3899 | 8055 | 2.07 |
+| fft-256 (float) | 000000c0 | 1149 | 882 | 0.77 |
+| matris-32 (int32) | 4a2d604a | 1671 | 2090 | 1.25 |
+| siralama-2000 (qsort) | bae1f837 | 3214 | 3127 | 0.97 |
+| metin (snprintf, String) | 1987e3a8 | 3384 | 3730 | 1.10 |
+| pid-trig (sinf, cosf) | 0000c3fa | 7128 | 7900 | 1.11 |
+
+The estimate is within a factor of about two of the chip: tight integer loops read up to twice the chip's time (its compiler does several operations in one instruction), library-heavy code within a quarter. Code in a library the sketch includes is charged by its calls only. Timing that must match the chip to the microsecond runs in the hardware-compatible mode. A task that only computes, calling nothing of the Arduino API for the watchdog's time (simulated), trips the task watchdog and the board reboots, as a busy loop does on the chip; before, such a loop froze the simulation's clock and the host's watchdog caught it.
 
 ## Validation
 

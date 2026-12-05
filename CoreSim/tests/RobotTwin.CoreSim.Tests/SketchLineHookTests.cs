@@ -66,7 +66,7 @@ void loop() {
             var lines = Lines(code);
             // the generated text keeps each sketch line after its #line directive: find it by its own text
             string original = Sketch.Replace("\r\n", "\n").Split('\n')[n - 1].Trim();
-            return lines.First(l => l.EndsWith(original) && !l.StartsWith("#line"));
+            return lines.First(l => System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(l, @"\{ RW_COST\(\d+\); (.*) \}$", "$1"), @" ?RW_COST\(\d+\);", string.Empty).EndsWith(original) && !l.StartsWith("#line"));   // [h-esp32-hesap-zamani] a loop's charge aside
         }
 
         [Fact]
@@ -74,12 +74,12 @@ void loop() {
         {
             string code = ArduinoSketchPreprocessor.Process(new[] { new SketchSourceFile("sketch.ino", Sketch) }).Code;
             _out.WriteLine(string.Join("\n", Lines(code).Where(l => !l.StartsWith("#line"))));
-            bool Hooked(int n) => Line(code, n).Contains("RW_LINE(" + n + ")");
+            bool Hooked(int n) => Line(code, n).Contains("RW_LINE_C(" + n + ", ");
             foreach (int n in new[] { 11, 15, 16, 19, 23, 25, 27, 28, 32, 33, 35, 36, 40 })
                 Assert.True(Hooked(n), "line " + n + ": a statement");   // in a function, a for's and an if's start, under a case, a lambda, a do
             foreach (int n in new[] { 2, 6, 17, 18, 20, 21, 22, 24, 26, 29, 37 })
                 Assert.False(Hooked(n), "line " + n);   // a struct's member, an initializer's element, a for's header, what an if or a for governs without braces, else, an expression's second line, case, default, } while
-            Assert.Equal(14, Lines(code).Count(l => l.Contains("RW_LINE(")));
+            Assert.Equal(14, Lines(code).Count(l => l.Contains("RW_LINE_C(")));
         }
 
         [Fact]
@@ -90,8 +90,8 @@ void loop() {
                 new SketchSourceFile("main.ino", "void setup() {\n  helper();\n}\nvoid loop() {}\n"),
                 new SketchSourceFile("helper.ino", "void helper() {\n  delay(1);\n}\n"),
             }).Code;
-            Assert.Contains("RW_LINE(2); helper();", code);
-            Assert.Contains("RW_LINE(100002); delay(1);", code);   // file 1, line 2
+            Assert.Matches(@"RW_LINE_C\(2, \d+\); helper\(\);", code);
+            Assert.Matches(@"RW_LINE_C\(100002, \d+\); delay\(1\);", code);   // file 1, line 2
         }
     }
 }

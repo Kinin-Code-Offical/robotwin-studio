@@ -29,6 +29,7 @@ uint64_t deadline_ns(uint64_t ns);
    host's slice blocks here until the host advances; may also switch to the ISR/system
    task or round-robin to another task. No-op off the sketch threads. */
 void charge(uint64_t ns);
+uint32_t cpu_mhz();   /* [h-esp32-hesap-zamani] the CPU clock the sketch runs at (rw_hal.cpp; setCpuFrequencyMhz) */
 extern bool g_port_registers_used;   /* a library holds a port register pointer: charge() settles the copies (rw_hal.cpp) */
 void hal_port_settle();
 /* delay()/vTaskDelay(): block the calling task until the given absolute time. */

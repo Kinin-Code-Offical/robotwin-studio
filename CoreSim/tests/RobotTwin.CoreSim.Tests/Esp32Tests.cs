@@ -1276,7 +1276,7 @@ void loop() { delay(100); }
             var wall = Stopwatch.StartNew();
             using (var rig = new Rig(compiled, _fx.Dll("hung"), options))
             {
-                rig.Run(0.8, 1e-3);
+                rig.Run(2.0, 1e-3);   // [h-esp32-hesap-zamani] the hung loop's computing moves the clock: its watchdog fires after 1 s of it
                 string serial = rig.Serial.ToString();
                 _out.WriteLine(serial);
                 _out.WriteLine("wall: " + wall.Elapsed.TotalSeconds.ToString("F2") + " s");

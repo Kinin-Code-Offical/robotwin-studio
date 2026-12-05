@@ -222,7 +222,7 @@ void loop() {
             {
                 var s = new RobotTwin.CoreSim.Analysis.AnalysisSettings
                 {
-                    Preset = RobotTwin.CoreSim.Analysis.AnalysisPreset.Custom, Duration = 0.6, OutputRate = 1000, Firmware = true
+                    Preset = RobotTwin.CoreSim.Analysis.AnalysisPreset.Custom, Duration = 0.6, OutputRate = 1170, Firmware = true   // not a divisor of the 5 kHz PWM: 1000 a second looked at one phase of it, on or off by luck
                 };
                 var r = RobotTwin.CoreSim.Analysis.AnalysisRun.Run(w, s);
                 string serial = string.Join("\n", r.Serial.Select(l => $"[{l.Time:0.000}] {l.Board}: {l.Text}"));

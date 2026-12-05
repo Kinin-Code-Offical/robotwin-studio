@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 
 namespace RobotTwin.CoreSim.Firmware.Esp32
@@ -135,6 +136,14 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             string body = new string(original);
             int insertLine = definitions.Count > 0 ? LineOf(lineStart, definitions[0].HeaderStart) : -1;
             var hooks = LineHooks(masked, lineStart);   // [d8-7] where a statement starts a line of code
+            // [h-esp32-hesap-zamani] what the loops charge each time round, by line and column
+            var loopCosts = new Dictionary<int, List<(int Column, string Text)>>();
+            foreach (var (position, insert) in SketchCost.Loops(masked))
+            {
+                int l = LineOf(lineStart, position);
+                if (!loopCosts.TryGetValue(l, out var at)) loopCosts[l] = at = new List<(int, string)>();
+                at.Add((position - lineStart[l], insert));
+            }
 
             var sb = new StringBuilder();
             sb.Append("#include <Arduino.h>\n");
@@ -160,12 +169,21 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 }
 
                 string text = lines[ln];
+                var inserts = new List<(int Column, string Text)>();
+                if (loopCosts.TryGetValue(ln, out var loops)) inserts.AddRange(loops);
                 if (hooks.TryGetValue(ln, out int column) && column <= text.Length)
                 {
-                    // [d8-7] the line tells the runtime where it is: file × 100000 + its line, for breakpoints and steps
+                    // [d8-7] the line tells the runtime where it is: file × 100000 + its line, for breakpoints and steps;
+                    // [h-esp32-hesap-zamani] and what its statement costs the chip (cycles)
                     int where = lineFile[ln] * 100000 + lineNumber[ln];
-                    text = text.Substring(0, column) + "RW_LINE(" + where.ToString(CultureInfo.InvariantCulture) + "); " + text.Substring(column);
+                    int lineEnd = ln + 1 < lineStart.Length ? lineStart[ln + 1] : masked.Length;
+                    int cycles = SketchCost.Line(masked, lineStart[ln] + column, lineEnd);
+                    inserts.Add((column, "RW_LINE_C(" + where.ToString(CultureInfo.InvariantCulture) + ", " + cycles.ToString(CultureInfo.InvariantCulture) + "); "));
                 }
+
+                // from the last column back, so the earlier columns stay where they were
+                foreach (var (col, insert) in inserts.Where(x => x.Column <= text.Length).OrderByDescending(x => x.Column).ThenBy(x => x.Text.StartsWith("RW_LINE_C", StringComparison.Ordinal) ? 1 : 0))
+                    text = text.Substring(0, col) + insert + text.Substring(col);
 
                 sb.Append(text).Append('\n');
             }

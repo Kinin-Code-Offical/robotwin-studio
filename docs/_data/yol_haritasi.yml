@@ -3997,6 +3997,16 @@ asamalar:
     dis: '8.2'
     kanit: docs/gelistirici/ESP32_MODLARI.md:87 (donanım modu 1,2–8, hızlı mod 1,7–15 kat)
     not: '0.9''dan taşındı. 5 Aralık: --esp32-compare yoğun hesaplı altı çizimi (CRC32, FFT, matris, sıralama, metin, PID) iki modda ölçüyor (ESP32_MODLARI.md): sonuçlar aynı, ama hızlı mod hesaplamaya simülasyon zamanı harcatmıyor (çizimin saati 0 µs, yongada 1,1–7,1 ms). Kalan: hızlı modda hesap süresinin yongadaki karşılığı (çevrim tahmini) ve gerçek bir projenin ESP-IDF firmware''iyle aynı tablo.'
+  - id: h-esp32-hesap-zamani
+    baslik: 'ESP32 hızlı modunda çizimin hesabı zaman alır'
+    ayrinti: 'Hızlı modda çizimin kendi saati (micros, millis) ağır hesabı 0 µs görüyordu; yonga aynı işe 1,1–7,1 ms harcar, PID''in dt''si, zaman aşımları ve örnekleme hızı yanlış çıkıyordu. Çizimin satırları ve döngüleri yongadaki çevrim tahminini öder.'
+    alan: Gömülü
+    oncelik: P1
+    durum: bitti
+    tarih: 2026-12-05
+    kim: Test ve API oturumu
+    baglanti: gelistirici/tasarim/api-0.13.md
+    not: '5 Aralık''ta d8-2''nin ölçümünden çıktı, aynı gün yapıldı: tahmin ÷ yonga 0,77–2,07 (altı iş yükü, ESP32_MODLARI.md); belirleyici. Testler: Esp32ComputeTimeTests, SketchLineHookTests.'
   - id: d11-1
     baslik: Başsız kamera görüntüsünün masaüstüyle eşdeğerliği
     ayrinti: Masaüstünde kamera parçası GPU çizimi ve görüntü hattıyla; başsız ışın kamerası düz renkli, en çok 640×480. Ekransız render ile (YOL_HARITASI.md:68).
