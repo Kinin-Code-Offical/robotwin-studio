@@ -310,7 +310,7 @@ Durum: yapıldı (`contacts.list`; darbe olayının `peak_force_n`, `duration_s`
 
 Yol haritasında: `h-isil-ayrim` (0.13, P2). Bir parçanın yüzey ve iç sıcaklığı, en büyüğü ve ortalaması ayrı ayrı okunur.
 
-Durum: tasarım, onayınızı bekliyor.
+Durum: yapıldı (`thermal.list`). `thermal.get`in en sıcak ve en soğuk noktası yok: o noktalar `analysis.heat_field`de.
 
 **Yöntem.** `thermal.list` her nesne için şunları verir: `temperature_c` (bugünkü, en sıcak dış yüzey, geri uyum), `surface_max_c`, `surface_mean_c`, `core_c`, `mean_c`, `min_c`.
 

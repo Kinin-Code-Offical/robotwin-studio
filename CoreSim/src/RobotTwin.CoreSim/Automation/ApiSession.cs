@@ -576,12 +576,25 @@ namespace RobotTwin.CoreSim.Automation
 
                 return list;
             });
-            Add("thermal.list", "→ [{id, name, temperature_c}] — her nesnenin sıcaklığı (en sıcak dış yüzeyi)", p =>
+            Add("thermal.list", "→ [{id, name, temperature_c, surface_max_c, surface_mean_c, core_c, mean_c, min_c, max_c, lumped}] — her nesnenin sıcaklığı (temperature_c: en sıcak dış yüzeyi) ve ayrımı", p =>
             {
                 var w = WorldOnly("thermal.list");
-                return new JsonArray(w.World.Objects.Select(o => (JsonNode)new JsonObject
+                return new JsonArray(w.World.Objects.Select(o =>
                 {
-                    ["id"] = o.Id, ["name"] = o.Name, ["temperature_c"] = J.N(w.Physics?.TemperatureOf(o.Id) ?? w.World.Environment.AmbientC)
+                    var row = new JsonObject { ["id"] = o.Id, ["name"] = o.Name, ["temperature_c"] = J.N(w.Physics?.TemperatureOf(o.Id) ?? w.World.Environment.AmbientC) };
+                    // [h-isil-ayrim] its surface's hottest and mean, its core, its mean, its range apart
+                    if (w.Physics?.ThermalDetail(o.Id) is { } t)
+                    {
+                        row["surface_max_c"] = J.N(t.SurfaceMax);
+                        row["surface_mean_c"] = J.N(t.SurfaceMean);
+                        row["core_c"] = J.N(t.Core);
+                        row["mean_c"] = J.N(t.Mean);
+                        row["min_c"] = J.N(t.Min);
+                        row["max_c"] = J.N(t.Max);
+                        row["lumped"] = t.Lumped;
+                    }
+
+                    return (JsonNode)row;
                 }).ToArray());
             });
             Add("liquid.list", "→ [{id, name, temperature_c, boiling_c, boiled_kg, evaporated_kg, vapour_rate_kg_s, condensed_kg}]", p =>

@@ -558,6 +558,54 @@ namespace RobotTwin.CoreSim.Sandbox
             return t;
         }
 
+        /// <summary>
+        /// [h-isil-ayrim] A part's temperatures apart (°C): its outer surface's hottest and its area-weighted mean, its core (the
+        /// cell nearest its middle), its heat-capacity mean and its coldest; a part of one temperature (no field) is "lumped",
+        /// all of them its one. Null for an object with no thermal node.
+        /// </summary>
+        public (double SurfaceMax, double SurfaceMean, double Core, double Mean, double Min, double Max, bool Lumped)? ThermalDetail(string objectId)
+        {
+            if (!_thermal.TryGetValue(objectId, out var n)) return null;
+            if (n.Field is not { } f || f.Count == 0) return (n.T, n.T, n.T, n.T, n.T, n.T, true);
+            double sMax = double.NegativeInfinity, sSum = 0, sArea = 0, cSum = 0, cap = 0;
+            var mid = Vec3.Zero;
+            for (int c = 0; c < f.Count; c++)
+            {
+                cSum += f.C[c] * f.T[c];
+                cap += f.C[c];
+                mid += f.Grid.Centre(c) * f.C[c];
+                if (f.Area[c] > 0)
+                {
+                    sMax = Math.Max(sMax, f.T[c]);
+                    sSum += f.Area[c] * f.T[c];
+                    sArea += f.Area[c];
+                }
+            }
+
+            mid = cap > 0 ? mid * (1 / cap) : mid;
+            int core = 0;
+            double best = double.PositiveInfinity;
+            for (int c = 0; c < f.Count; c++)
+            {
+                double d = (f.Grid.Centre(c) - mid).LengthSquared;
+                if (d < best)
+                {
+                    best = d;
+                    core = c;
+                }
+            }
+
+            double mean = cap > 0 ? cSum / cap : f.T.Average();
+            if (sArea <= 0)
+            {
+                sMax = f.Hottest;
+                sSum = mean;
+                sArea = 1;
+            }
+
+            return (sMax, sSum / sArea, f.T[core], mean, f.Coldest, f.Hottest, false);
+        }
+
         /// <summary>Every thermal node of an object with its temperature (gearbox, can, winding …).</summary>
         public IReadOnlyList<(string Label, double T)> PartTemperatures(string objectId)
         {

@@ -4558,11 +4558,12 @@ asamalar:
     ayrinti: 'Bir parçanın yüzey ve iç sıcaklığı, en büyüğü ve ortalaması ayrı ayrı okunur.'
     alan: Sıvı ve ısı
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-05
     kim: Test ve API oturumu
     dis: 'H A.3'
     baglanti: gelistirici/tasarim/api-0.13.md
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 5 Aralık: thermal.list yüzey, çekirdek, ortalama ve aralığı ayrı veriyor (ApiThermalSplitTests).'
   - id: api-atomik
     baslik: 'Atomik ve geri alınabilir API işlemleri'
     ayrinti: 'Bir yazma çağrısı ya bütünüyle olur ya hiç olmaz; her yazma geri alınabilir (api.undo) ve dünyadaki değişikliği fark olarak verir.'
