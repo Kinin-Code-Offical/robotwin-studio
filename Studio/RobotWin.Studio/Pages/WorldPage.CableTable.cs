@@ -91,20 +91,22 @@ namespace RobotWin.Studio.Pages
                 menu.Items.Add(portItem);
             }
 
-            var fixedItem = new MenuItem { Header = $"{target.Name} gövdesine sabitle (vida / yapıştırıcı)" };
+            // [no-explanations] the joints by their names; what each does is in the docs
+            var fixedItem = new MenuItem { Header = Lang.Name(target.Name) + " · " + Lang.T("gövdesine sabitle") };
+            Lang.SetKeep(fixedItem, true);
             fixedItem.Click += (_, _) => MakeJoint(source, targetId, WorldJointKind.Fixed, string.Empty);
             menu.Items.Add(fixedItem);
-            var hinge = new MenuItem { Header = "Menteşe ile bağla (serbest döner)" };
+            var hinge = new MenuItem { Header = "Menteşe" };
             hinge.Click += (_, _) => MakeJoint(source, targetId, WorldJointKind.Hinge, string.Empty);
             menu.Items.Add(hinge);
-            var slider = new MenuItem { Header = "Kızakla bağla (doğrusal kayar)" };
+            var slider = new MenuItem { Header = "Kızak" };
             slider.Click += (_, _) => MakeJoint(source, targetId, WorldJointKind.Slider, string.Empty);
             menu.Items.Add(slider);
             // [d6] Unity's character and configurable joints
-            var character = new MenuItem { Header = "Karakter eklemiyle bağla" };
+            var character = new MenuItem { Header = "Karakter eklemi" };
             character.Click += (_, _) => MakeJoint(source, targetId, WorldJointKind.Character, string.Empty);
             menu.Items.Add(character);
-            var configurable = new MenuItem { Header = "Yapılandırılabilir eklemle bağla (her eksen kilitli / sınırlı / serbest)" };
+            var configurable = new MenuItem { Header = "Yapılandırılabilir eklem" };
             configurable.Click += (_, _) => MakeJoint(source, targetId, WorldJointKind.Configurable, string.Empty);
             menu.Items.Add(configurable);
             menu.IsOpen = true;
