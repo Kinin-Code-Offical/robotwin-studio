@@ -218,9 +218,12 @@ Bir model belli bir aralıkta sınanmıştır; dışına çıkan koşu bunu kend
 | --- | --- |
 | Hava (sürükleme, kaldırma, kanatlar) | Mach 0,3'ün altı: sıkıştırılamaz |
 | Sıcaklık tablolu malzemeler | tablolarının ulaştığından sıcak değil (6061-T6: özgül ısıda 327 °C, dayanımda 371 °C; çelik 1200 °C) |
-| Tek sıcaklıkta tutulan katı parça | Biot sayısı h·L/k 0,1'in altında |
+| Tek sıcaklıkta tutulan katı parça | Biot sayısı h·L/k 0,1'in altında (odadan 1 K'den fazla farklıyken) |
 | Adım | mekanizmanın en hızlı kipi 10 adımdan uzun |
 | Esnek gövdeler | şekil değiştirme %5'in altında |
+| Sıvılar | %3'ün altında sıkışma (zayıf sıkıştırılabilir parçacıklar) |
+| Kanat kesitleri | veter Reynolds sayısı 20 000'in üstünde (2 m/s'den hızlı uçarken) |
+| MOSFET'ler | drain-source gerilimi ve drain akımı anma değerlerinin içinde (modelin uydurulduğu güvenli çalışma alanı) |
 
 Her çözücünün kendi hatası koşu boyunca `sim.accuracy` ile okunur.
 

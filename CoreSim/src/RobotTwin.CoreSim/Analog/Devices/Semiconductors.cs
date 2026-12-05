@@ -843,6 +843,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             Power = Math.Abs(Vds * DrainCurrent);
             if (ctx.IsDc) return;
             Thermal?.Advance(Power, ctx.Dt, ctx.AmbientTempC);
+            CheckRatings(p, ctx);   // [gecerlilik-uyari]
             if (!ctx.EnableDamage || IsFailed) return;
 
             if (Thermal != null && Thermal.TemperatureC >= MaxJunctionTempC)
@@ -860,6 +861,32 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 Fail(FailureMode.Short, EventCodes.MosfetAvalanche, $"drain-source çığ kırılması {Vds:F0} V'ta",
                     Invariant($"drain-source avalanche breakdown at {Vds:F0} V"), ctx);
             }
+        }
+
+        private bool _pastRating;
+
+        /// <summary>
+        /// [gecerlilik-uyari] Past its rated drain-source voltage or drain current its model is past where it was fitted (the
+        /// data sheet's safe area): said once going past, once coming back under 95 % of them.
+        /// </summary>
+        private void CheckRatings(double p, AcceptContext ctx)
+        {
+            if (IsFailed) return;
+            double v = MaxDrainSourceVoltage > 0 ? p * Vds / MaxDrainSourceVoltage : 0;
+            double i = MaxDrainCurrent > 0 ? Math.Abs(DrainCurrent) / MaxDrainCurrent : 0;
+            double worst = Math.Max(v, i);
+            bool past = _pastRating ? worst > 0.95 : worst > 1;
+            if (past == _pastRating) return;
+            _pastRating = past;
+            if (past)
+                ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.Warning, EventCodes.ModelLimit,
+                    v >= i ? $"Vds {p * Vds:F1} V, anma değerinin ({MaxDrainSourceVoltage:F0} V) üstünde: model güvenli çalışma alanının dışında"
+                           : $"{Math.Abs(DrainCurrent):F2} A, anma akımının ({MaxDrainCurrent:F1} A) üstünde: model güvenli çalışma alanının dışında",
+                    v >= i ? Invariant($"Vds {p * Vds:F1} V, over its rating ({MaxDrainSourceVoltage:F0} V): past the model's safe operating area")
+                           : Invariant($"{Math.Abs(DrainCurrent):F2} A, over its rating ({MaxDrainCurrent:F1} A): past the model's safe operating area")));
+            else
+                ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.StateChange, EventCodes.ModelLimitBack,
+                    "yeniden anma değerlerinin içinde", "back within its ratings"));
         }
 
         public override void Report(ISignalSink sink)

@@ -29,6 +29,12 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Strain past which a flexible body's small-strain model is out of its range.</summary>
         public const double SmallStrain = 0.05;
 
+        /// <summary>A liquid's compression past which its weakly compressible particles are out of range.</summary>
+        public const double LiquidCompression = 0.03;
+
+        /// <summary>The chord Reynolds number the wing sections' data start from (low-Re model aircraft sections are measured from about 2·10⁴).</summary>
+        public const double MinWingReynolds = 2e4;
+
         private const double ValidityEvery = 0.01, ComeBack = 0.95;
         private readonly Dictionary<string, bool> _outside = new Dictionary<string, bool>(StringComparer.Ordinal);
         private double _validityAt = double.NegativeInfinity;
@@ -69,7 +75,8 @@ namespace RobotTwin.CoreSim.Sandbox
                     $"{name} malzemesinin tablolarına döndü", $"{name} back within its material's tables");
                 // one temperature for the whole part: Bi = h·Lc/k, Lc = V/A (a plain solid: a part with a datasheet's
                 // thermal resistance, a motor or a cell, has its inside in that figure already)
-                bool plain = n.Item.Object.Kind is WorldObjectKind.Body or WorldObjectKind.Model && n.Devices.Count == 0 && n.GRated == 0;
+                bool plain = n.Item.Object.Kind is WorldObjectKind.Body or WorldObjectKind.Model && n.Devices.Count == 0 && n.GRated == 0
+                             && Math.Abs(n.T - _ambient) > 1;   // only while heat flows through it: at the room's temperature one temperature is exact
                 if (plain && n.Field == null && n.Area > 0 && n.Material.Conductivity > 0 && n.Material.Density > 0 && n.Material.SpecificHeat > 0)
                 {
                     double volume = n.Capacity / (n.Material.Density * n.Material.SpecificHeat);
@@ -91,6 +98,28 @@ namespace RobotTwin.CoreSim.Sandbox
                     $"Mekanizmanın en hızlı kipi ({top.Frequency.ToString("0", tr)} Hz) {steps.ToString("0.0", tr)} adımda bir döner (10'dan az): adım onu izleyemez",
                     $"The mechanism's fastest mode ({top.Frequency.ToString("0", inv)} Hz) turns in {steps.ToString("0.0", inv)} steps (under 10): the step cannot follow it",
                     "Mekanizmanın en hızlı kipi yeniden 10 adımdan uzun", "The mechanism's fastest mode back over 10 steps");
+            }
+
+            // liquids: the particles' density held within 3 % of the rest density (weakly compressible beyond)
+            foreach (var l in _liquids)
+            {
+                double comp = l.Body.MaxCompression;
+                Range("liquid:" + l.Object.Id, comp, LiquidCompression, true,
+                    $"{l.Object.Name} %{(comp * 100).ToString("0.0", tr)} sıkışıyor: sıvı %3'e kadar sıkıştırılamaz alınıyor; basınçlar ve debiler burada güvenilmez",
+                    $"{l.Object.Name} compressed {(comp * 100).ToString("0.0", inv)} %: the liquid is held incompressible to 3 %; its pressures and flows are not to be trusted there",
+                    $"{l.Object.Name} yeniden %3'ün altında sıkışıyor", $"{l.Object.Name} back under 3 % compression");
+            }
+
+            // wings: the section data's Reynolds range (laminar separation below it is not in them)
+            foreach (var w in _wings)
+            {
+                double chord = (w.Surface.RootChord + w.Surface.TipChord) / 2, speed = w.Last.Airspeed;
+                if (!(speed > 2)) continue;
+                double re = Scene.AirDensity * speed * chord / RobotTwin.CoreSim.Sdk.Atmosphere.Viscosity(_ambient);
+                Range("reynolds:" + w.Item.Object.Id, MinWingReynolds / Math.Max(1, re), 1, true,
+                    $"{w.Item.Object.Name} Reynolds sayısı {re.ToString("0", tr)}: kesit verileri 20 000'den büyük için; kaldırma ve sürükleme burada güvenilmez",
+                    $"{w.Item.Object.Name} at Reynolds {re.ToString("0", inv)}: its section data are for over 20 000; its lift and drag are not to be trusted there",
+                    $"{w.Item.Object.Name} Reynolds sayısı yeniden aralıkta", $"{w.Item.Object.Name}'s Reynolds number back in range");
             }
 
             // flexible bodies: small strains

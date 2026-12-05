@@ -78,7 +78,7 @@ namespace RobotTwin.CoreSim.Tests
         [Fact]
         public void TemplatesStayWithinTheirModels()
         {
-            foreach (string name in new[] { "sarkac", "esnek-govdeler", "motor-wheel" })
+            foreach (string name in new[] { "sarkac", "esnek-govdeler", "motor-wheel", "glider", "su-bardagi" })
             {
                 var w = WorldCatalog.Build(name, PartLibrary.Default)!;
                 using var r = new WorldRunner(w, new RunnerOptions { Firmware = false });
@@ -87,6 +87,51 @@ namespace RobotTwin.CoreSim.Tests
                 _out.WriteLine($"{name}: {past.Count} past");
                 Assert.Empty(past);
             }
+        }
+
+        [Fact]
+        public void AWingUnderItsSectionsReynoldsRangeIsSaid()
+        {
+            // a 20 mm chord wing at 8 m/s: Re ≈ 11 000, under the section data's 20 000
+            var w = new WorldDocument();
+            var wing = w.AddBody("wing", 0.02, 0.2, 0.002, new WorldPose { Z = 80 }, "BALSA");
+            using var r = new WorldRunner(w, new RunnerOptions { Firmware = false });
+            r.Physics!.Scene.Bodies.First(b => b.Id == wing.Id).Velocity = new Vec3(8, 0, 0);
+            var events = Run(r, 0.5);
+            Assert.Equal(1, Count(events, EventCodes.ModelLimit, "Reynolds"));
+        }
+
+        [Fact]
+        public void AMosfetPastItsRatingIsSaidOnceAndOnceBack()
+        {
+            var c = new RobotTwin.CoreSim.Analog.AnalogCircuit();
+            int vcc = c.Node("vcc"), d = c.Node("d"), g = c.Node("g");
+            var supply = c.Add(new RobotTwin.CoreSim.Analog.Devices.VoltageSource("V1", vcc, 0, 60));
+            c.Add(new RobotTwin.CoreSim.Analog.Devices.VoltageSource("VG", g, 0, 0));
+            c.Add(new RobotTwin.CoreSim.Analog.Devices.Resistor("RL", vcc, d, 100));
+            c.Add(new RobotTwin.CoreSim.Analog.Devices.Mosfet("Q1", d, g, 0) { Threshold = 2, MaxDrainSourceVoltage = 55, MaxDrainCurrent = 10 });
+            var sim = new RobotTwin.CoreSim.Analog.AnalogSimulator(c);
+            sim.Initialize();
+            var events = new System.Collections.Generic.List<RobotTwin.CoreSim.Analog.AnalogEvent>();
+            for (int i = 0; i < 10; i++) { sim.Step(1e-4); events.AddRange(sim.DrainEvents()); }
+            supply.Waveform = 40;   // back under its 55 V
+            for (int i = 0; i < 10; i++) { sim.Step(1e-4); events.AddRange(sim.DrainEvents()); }
+            foreach (var e in events) _out.WriteLine($"{e.Time:F4} s {e.Code}: {e.English}");
+            Assert.Equal(1, events.Count(e => e.Code == EventCodes.ModelLimit));
+            Assert.Equal(1, events.Count(e => e.Code == EventCodes.ModelLimitBack));
+            Assert.DoesNotContain(events, e => e.Code == EventCodes.MosfetAvalanche);
+        }
+
+        [Fact]
+        public void ALiquidSqueezedPastThreePercentIsSaid()
+        {
+            // the glass of water poured with one pressure pass a substep: its particles crowd past 3 %
+            var w = WorldCatalog.Build("su-bardagi", PartLibrary.Default)!;
+            foreach (var o in w.Objects.Where(WorldPhysics.IsLiquid)) o.Parameters["liquid.iterations"] = "1";
+            using var r = new WorldRunner(w, new RunnerOptions { Firmware = false });
+            var events = Run(r, 0.3);
+            foreach (var l in r.Physics!.Liquids) _out.WriteLine($"{l.Object.Name}: compression {l.Body.MaxCompression * 100:F2} %");
+            Assert.True(Count(events, EventCodes.ModelLimit, "compressed") >= 1);
         }
     }
 }

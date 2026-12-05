@@ -218,9 +218,12 @@ Each model was checked over a range, and a run that leaves it says so itself. Wh
 | --- | --- |
 | Air (drag, lift, wings) | under Mach 0.3: incompressible |
 | Materials with temperature tables | no hotter than their tables reach (6061-T6: 327 °C for its specific heat, 371 °C for its strength; steel 1200 °C) |
-| A solid part at one temperature | Biot number h·L/k under 0.1 |
+| A solid part at one temperature | Biot number h·L/k under 0.1 (while it is more than 1 K off the room) |
 | The step | the mechanism's fastest mode over 10 steps |
 | Flexible bodies | strain under 5 % |
+| Liquids | compressed under 3 % (weakly compressible particles) |
+| Wing sections | chord Reynolds number over 20 000 (while flying faster than 2 m/s) |
+| MOSFETs | drain-source voltage and drain current within their ratings (the safe operating area the model was fitted in) |
 
 Each solver's own error over the run is read with `sim.accuracy`.
 
