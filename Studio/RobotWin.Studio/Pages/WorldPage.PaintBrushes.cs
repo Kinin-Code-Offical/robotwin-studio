@@ -44,9 +44,9 @@ namespace RobotWin.Studio.Pages
                 if (kind.SelectedItem is ComboBoxItem { Tag: string id }) _brushLiquid = id;
             };
             Palette.Children.Add(Labeled("Sıvı", kind));
-            var mode = new Theme.Segmented(new[] { ("fill", Lang.T("Doldur")), ("source", Lang.T("Musluk")) }, _liquidMode)
+            var mode = new Theme.Segmented(new (string, string, string?)[] { ("fill", Lang.T("Doldur"), "I.Fill"), ("source", Lang.T("Musluk"), "I.Drop") }, _liquidMode)   // [ui-ikon-secimler]
             {
-                Margin = new Thickness(0, 0, 0, 6), ToolTip = Lang.T("Doldur"),
+                Margin = new Thickness(0, 0, 0, 6),
             };
             mode.Changed += v =>
             {
@@ -81,10 +81,9 @@ namespace RobotWin.Studio.Pages
                 W.Status = Scene.HeatBrushOn ? "Isı fırçası" : "Isı fırçası bırakıldı";
             };
             Palette.Children.Add(on);
-            var mode = new Theme.Segmented(new[] { ("start", Lang.T("Sıcaklık")), ("power", Lang.T("Kaynak")), ("hold", Lang.T("Termostat")) }, _heatMode)
+            var mode = new Theme.Segmented(new (string, string, string?)[] { ("start", Lang.T("Sıcaklık"), "I.Thermometer"), ("power", Lang.T("Kaynak"), "I.Spark"), ("hold", Lang.T("Termostat"), "I.Lock") }, _heatMode)   // [ui-ikon-secimler]
             {
                 Margin = new Thickness(0, 0, 0, 6),
-                ToolTip = Lang.T("Sıcaklık"),
             };
             mode.Changed += v =>
             {

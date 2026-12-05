@@ -444,9 +444,11 @@ namespace RobotWin.Studio.Pages
             row.Children.Add(tabbed);
 
             var tabs = new StackPanel { Orientation = Orientation.Horizontal };
-            foreach (var (key, label) in new[] { ("scene", "Sahne"), ("game", "Oyun") })
+            foreach (var (key, label, icon) in new[] { ("scene", "Sahne", "I.Cube"), ("game", "Oyun", "I.Play") })
             {
-                var b = new RadioButton { Style = (Style)FindResource("Chip"), Content = label, GroupName = "studio-tab", Margin = new Thickness(0, 0, 4, 0), IsChecked = key == _studioTab, Tag = key };
+                // [ui-ikon-secimler] the two views as icons, their names in the tooltips
+                var b = new RadioButton { Style = (Style)FindResource("Toggle.Tool"), Content = new Theme.Icon { Data = (Geometry)FindResource(icon), Size = 15 }, ToolTip = Lang.T(label), GroupName = "studio-tab", Margin = new Thickness(0, 0, 2, 0), IsChecked = key == _studioTab, Tag = key };
+                System.Windows.Automation.AutomationProperties.SetName(b, Lang.T(label));
                 b.Click += (_, _) =>
                 {
                     _studioTab = (string)b.Tag;

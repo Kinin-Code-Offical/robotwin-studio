@@ -109,18 +109,18 @@ namespace RobotWin.Studio.Pages
         private void HeatLayerRow()
         {
             LayersPanel.Children.Add(PcbForms.Overline("Isı katmanı"));
-            var row = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
-            foreach (var (layer, label) in new[] { (BoardHeatLayer.Off, "Kapalı"), (BoardHeatLayer.Temperature, "Sıcaklık"), (BoardHeatLayer.Power, "Güç kaybı") })
+            // [ui-ikon-secimler] three choices as icons, their names in the tooltips
+            var row = new Theme.Segmented(new (string, string, string?)[]
             {
-                var chip = new RadioButton { Style = (Style)FindResource("Chip"), Content = label, GroupName = "pcbheat", IsChecked = Canvas.HeatLayer == layer, Margin = new Thickness(0, 0, 4, 4) };
-                var l = layer;
-                chip.Checked += (_, _) =>
-                {
-                    Canvas.HeatLayer = l;
-                    Canvas.InvalidateVisual();
-                };
-                row.Children.Add(chip);
-            }
+                (nameof(BoardHeatLayer.Off), Shell.Lang.T("Kapalı"), "I.EyeOff"), (nameof(BoardHeatLayer.Temperature), Shell.Lang.T("Sıcaklık"), "I.Thermometer"),
+                (nameof(BoardHeatLayer.Power), Shell.Lang.T("Güç kaybı"), "I.Bolt"),
+            }, Canvas.HeatLayer.ToString()) { Margin = new Thickness(0, 0, 0, 4) };
+            row.Changed += v =>
+            {
+                if (!Enum.TryParse(v, out BoardHeatLayer l)) return;
+                Canvas.HeatLayer = l;
+                Canvas.InvalidateVisual();
+            };
 
             LayersPanel.Children.Add(row);
         }

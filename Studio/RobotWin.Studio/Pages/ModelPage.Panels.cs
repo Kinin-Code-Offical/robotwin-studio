@@ -1043,7 +1043,7 @@ namespace RobotWin.Studio.Pages
             if (own is { } frame)
             {
                 // [e-cad-olcum] the output's axes: the world's, or the object's own (its origin and turn), as SolidWorks reports relative to a coordinate system
-                var axes = new Theme.Segmented(new[] { ("world", Shell.Lang.T("Dünya eksenleri")), ("own", Shell.Lang.T("Nesnenin eksenleri")) }, ownFirst ? "own" : "world");
+                var axes = new Theme.Segmented(new (string, string, string?)[] { ("world", Shell.Lang.T("Dünya eksenleri"), "I.SpaceWorld"), ("own", Shell.Lang.T("Nesnenin eksenleri"), "I.SpaceLocal") }, ownFirst ? "own" : "world");   // [ui-ikon-secimler]
                 axes.Margin = new Thickness(0, 0, 0, 8);
                 axes.Changed += key =>
                 {

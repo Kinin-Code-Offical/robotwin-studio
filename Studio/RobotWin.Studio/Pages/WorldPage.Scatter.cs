@@ -21,7 +21,7 @@ namespace RobotWin.Studio.Pages
         private void ScatterPalette(WorldDocument world)
         {
             Palette.Children.Add(Caption("Engel serp"));
-            var kind = new Theme.Segmented(new[] { ("box", Lang.T("Kutu")), ("sphere", Lang.T("Taş")), ("cylinder", Lang.T("Direk")) }, _scatterShape);   // [ui-segment]
+            var kind = new Theme.Segmented(new (string, string, string?)[] { ("box", Lang.T("Kutu"), "I.Cube"), ("sphere", Lang.T("Taş"), "I.Sphere"), ("cylinder", Lang.T("Direk"), "I.Cylinder") }, _scatterShape);   // [ui-segment] [ui-ikon-secimler]
             kind.Changed += v => _scatterShape = v;
             Palette.Children.Add(Labeled(Lang.T("Ne"), kind));
             Palette.Children.Add(NumberField("Sayı", _scatterCount, v => _scatterCount = (int)Math.Round(v), 1, 2000, "0"));

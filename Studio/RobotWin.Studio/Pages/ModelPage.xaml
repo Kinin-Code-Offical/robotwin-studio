@@ -158,9 +158,9 @@
                 <StackPanel>
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="Analiz" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                        <RadioButton x:Name="AnalysisDraft" Style="{StaticResource Chip}" Content="Draft" GroupName="analysis" IsChecked="True" Tag="Draft" Click="OnAnalysisMode" ToolTip="Draft analizi"/>
-                        <RadioButton x:Name="AnalysisCurvature" Style="{StaticResource Chip}" Content="Eğrilik" GroupName="analysis" Tag="Curvature" Click="OnAnalysisMode" ToolTip="Eğrilik analizi"/>
-                        <RadioButton x:Name="AnalysisSymmetry" Style="{StaticResource Chip}" Content="Simetri" GroupName="analysis" Tag="Symmetry" Click="OnAnalysisMode" ToolTip="Simetri denetimi"/>
+                        <RadioButton x:Name="AnalysisDraft" Style="{StaticResource Toggle.Tool}" GroupName="analysis" IsChecked="True" Tag="Draft" Click="OnAnalysisMode" ToolTip="Draft analizi"><t:Icon Data="{StaticResource I.Draft}" Size="16"/></RadioButton>
+                        <RadioButton x:Name="AnalysisCurvature" Style="{StaticResource Toggle.Tool}" GroupName="analysis" Tag="Curvature" Click="OnAnalysisMode" ToolTip="Eğrilik analizi"><t:Icon Data="{StaticResource I.Curvature}" Size="16"/></RadioButton>
+                        <RadioButton x:Name="AnalysisSymmetry" Style="{StaticResource Toggle.Tool}" GroupName="analysis" Tag="Symmetry" Click="OnAnalysisMode" ToolTip="Simetri denetimi"><t:Icon Data="{StaticResource I.Mirror}" Size="16"/></RadioButton>
                         <Border Width="1" Height="16" Background="{DynamicResource B.Border}" Margin="8,0"/>
                         <StackPanel x:Name="AnalysisAxisPanel" Orientation="Horizontal">
                             <TextBlock x:Name="AnalysisAxisLabel" Text="Çekme yönü" VerticalAlignment="Center" Margin="0,0,6,0"/>
