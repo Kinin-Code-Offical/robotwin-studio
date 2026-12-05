@@ -4745,7 +4745,10 @@ asamalar:
     ayrinti: 'Her fizik adası kendi alt adımıyla ilerler: esnek bir plaka 10 µsde giderken dünyanın geri kalanı kendi adımında kalır; birleşme belirlenimci.'
     alan: Performans
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-05
+    commit: b241a72a
+    kanit: 'MultiRateTests: esnek gövdeler şablonu 2 s''yi 13,6 s yerine 6,0 s''de koşuyor, cisimleri tek oranın bıraktığı yerin 0,9 mm içinde; aynı dünya iki kez bit bit aynı; altın izler (milyarda bir kelvinle de) izlerinde. 6c8efe5c bayrağın arkasında, b241a72a varsayılan açık ve altın izlerin esnek gövdeler sahnesi yeniden kaydedildi'
     kim: Fizik oturumu
     dis: 'H B.5'
     baglanti: gelistirici/tasarim/fizik-0.13.md
