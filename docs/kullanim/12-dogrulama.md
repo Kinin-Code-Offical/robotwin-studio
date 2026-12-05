@@ -588,6 +588,21 @@ Kalıcı mıknatıs: düzgün mıknatıslanmış silindirin yüzlerindeki manyet
 
 **Test ve sınırlar:** `MagneticsTests` (dünyada mıknatıs çeliği kaldırır, alüminyumu bırakır; 12 V solenoid pistonunu yalnız enerjiliyken çeker). İki mıknatıs birbirini mıknatıs ve çelik gibi çeker, itmez; bobinin endüktansı (akımın yükselişi, pistonun geri EMK'sı) devrede yok; çok hafif bir parça bir adımda yüzeyi geçmesin diye çekiş o adımda aralığı kapatacak kadarla sınırlı.
 
+### Manyetik alan
+
+Akım taşıyan kablonun her düz parçası Biot–Savart'ın sonlu doğru parçası çözümüyle; bobin ve mıknatıs sonlu solenoidin kapalı biçimli alanıyla (Derby ve Olbert, Bulirsch'ün genel tam eliptik integrali), mıknatıs yan yüzündeki Br/μ0 yüzey akımıyla; Dünya'nın alanı ortamdan; hepsi üst üste. Telin parçasına etki I·dl × B, parça başına dört Gauss noktası, başka bir tele yakın parçalar aradaki boşluk kadar kısa alt parçalara bölünür.
+
+| Durum | Formül | RobotWin | Fark | Bağıl | Tolerans |
+|---|---|---|---|---|---|
+| <!--v:em.wire-->10 A taşıyan 100 m'lik düz telin 10 mm yanında (μ0·I/(2π·r)) | 200,000 µT | 200,000 µT | 0 µT | ≈0 % | ±%0,0001 |
+| <!--v:em.solenoid-->100 mm boyunda, 20 mm çapında, metrede 1000 amper-sarım solenoidin ortası (μ0·n·I·b/√(a² + b²)) | 1,2322 mT | 1,2322 mT | 0 mT | ≈0 % | ±%0,0000001 |
+| <!--v:em.ampere-->1 m'lik iki paralel tel, 10 mm arayla, 10 A ve 10 A (aynı yön): kuvvet (Ampère, sonlu teller) | −1,98010 mN | −1,98010 mN | 0 mN | ≈0 % | ±%0,0001 |
+| <!--v:em.ampere-repel-->Aynı teller, 10 A ve −10 A (ters yön) | 1,98010 mN | 1,98010 mN | 0 mN | ≈0 % | ±%0,0001 |
+| <!--v:em.compass-->Dünyada Ø10 × 4 mm N42 diskin 28 mm üstündeki GY-271 pusula: mıknatısın katkısı (eksenel alan formülü) | 19125,6 mG | 19125,6 mG | 0 mG | ≈0 % | ±%3 |
+| <!--v:em.hall-->Aynı diskin 10 mm üstündeki SS49E Hall sensörü: 5 V'ta çıkışı (eksenel alan, 2,5 V + 1,4 mV/G) | 2926,7 mV | 2926,7 mV | 0 mV | ≈0 % | ±%0,001 |
+
+**Test ve sınırlar:** `MagneticFieldTests`: solenoidin eksen dışındaki alanı sarımlarının tek tek toplamıyla %0,001 içinde; mıknatısın eksenel alanı formülüyle birebir; dünyada 40 W ısıtıcının gidiş ve dönüş kabloları birbirini iter, her birine etki kendi ipinin Biot–Savart hesabıyla alanın tabanı içinde; mıknatısın alan çizgileri içinden geçip kapanır; doğrusal Hall sensörü (SS49E) kendi Z ekseni boyunca alanı besleme oranlı gerilim olarak verir, ±1000 G ötesinde doyar. Telin kendi alanının kendisine etkisi (çember kuvveti) yok; bobin demir çekirdeksiz (havada) sayılır; iki mıknatıs birbirini hâlâ mıknatıs ve çelik gibi çeker. Bir tel çiftinin olası en büyük itişi hafif telin ağırlığının binde birinin altındaysa atlanır; tellerin alanı amper başına saklanır ve itiş bu taban kadar değişebilecek kadar oynadıklarında yeniden kurulur.
+
 ## 9. Diğer programlarla karşılaştırma
 
 Aynı senaryo, aynı boyutlar, kütleler, sürtünme ve adım, başka programlarda da koşturuldu. Her motor kendi temas modelinin analitik yanıtıyla karşılaştırılır: RobotWin'in yuvarlanma direnci kendi referansında, MuJoCo'nun yumuşak temasları ve yay–sönüm sekmesi kendisinde. Betikler `tools/compare/` klasöründe, RobotWin tarafı `EngineComparisonTests`.

@@ -766,6 +766,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 // [phys] The ropes after the bodies: their contacts are solved against where the parts are now (stepped
                 // first, a wire inside a plane at 12 m/s trailed its fuselage by 12 mm), and their pull on the plugs is
                 // applied in the next step.
+                StepField();   // [em-alan] the field's push on the currents in the cables, and back on the magnets (Sandbox/WorldPhysics.Field.cs)
+                TakeForces("manyetik alan", EnergyAccount.Electrical);
                 StepCables(Step);
                 TakeForces("kablo çekişi", EnergyAccount.Elastic);   // applied in the next step
                 StepCloths(Step);   // [kumas-zar] the cloths after the bodies, as the ropes: their push acts in the next step

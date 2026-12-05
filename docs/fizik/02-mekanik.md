@@ -123,6 +123,19 @@ Birbirine bağlı parçalar birbirleriyle çarpışmaz, çünkü bağlantı yüz
 
 Denetim simülasyon başlarken **Olaylar** sekmesine, anlık görüntü günlüğüne ve tüm şablonların çakışma raporuna (`--overlap-report`) yazılır. Bilinen sınır: dolu bir kart dışbükey zarfıyla çarpışır. Bileşenlerinin arasından geçen bir tel zarfın içinde sayılabilir.
 
+### Manyetik alan
+
+Bir dünyanın bütün kaynakları tek bir alanda toplanır, her noktada okunur (`MagneticFieldAt`):
+
+- **akım taşıyan kablo**: ipinin her düz parçası Biot–Savart'ın sonlu doğru parçası çözümüyle, akımı devrenin çözdüğü gibi A ucundan B ucuna; bakırının yarıçapı içinde alan eksende sıfıra iner, yuvarlak iletkende Ampère yasasının verdiği gibi;
+- **bobin** (solenoid, tutucu elektromıknatıs): sarımı × akımı boyuna yayılmış, sargısının ortalama yarıçapında sonlu bir solenoid, parçanın Z ekseni boyunca;
+- **kalıcı mıknatıs**: düzgün mıknatıslanmış silindir, yan yüzünde Br/μ0 yüzey akımı; sonlu solenoidin alanı içte ve dışta kapalı biçimlidir (Derby ve Olbert, Bulirsch'ün genel tam eliptik integraliyle);
+- **Dünya**: ortamın alanı (şiddeti, eğimi ve sapması).
+
+Kablonun akımı her parçasında I·dl × B kuvveti görür (dört Gauss noktası; başka bir tele yakın parça aradaki boşluk kadar kısa alt parçalara bölünür): akımları aynı yönde iki kablo birbirini çeker, gidiş ve dönüş kabloları birbirini iter. İtiş ipin parçacıklarına, fişlerin payı takılı oldukları parçaya verilir; mıknatıs ya da bobin de parçaların kollarının döndürmesiyle aynı kuvvetle geri itilir. Pusula aynı alanı bulunduğu yerde, Dünya'nınkinin üstüne okur; doğrusal Hall sensörü (SS49E) kendi Z ekseni boyuncakini: alansızken beslemesinin yarısı, 5 V'ta 1,4 mV/G, ±1000 G ötesinde doyar. Çizim için `MagneticFieldLines` her mıknatıstan ve bobinden geçen, akım taşıyan her telin çevresinde dolanan çizgileri izler; `MagneticFieldSlice` bir düzlem üzerindeki alanı verir.
+
+Bir telin ötekilerden gelen alanı onların durduğu yerde amper başına saklanır; itişi ağırlığının binde biri kadar değişebilecek kadar oynadıklarında yeniden kurulur; başka bir telin 3 mm içindeki parçaları (kesişme) her adımda durdukları gibi alınır. Olası en büyük itişi bu binde birin altında kalan çiftler atlanır. Sınırlar: telin kendi alanının kendisine etkisi (çember kuvveti) yok; bobinde demir çekirdek yok; iki mıknatıs birbirini mıknatıs ve çelik gibi çeker.
+
 ## Çarpışma şekilleri
 
 ```mermaid

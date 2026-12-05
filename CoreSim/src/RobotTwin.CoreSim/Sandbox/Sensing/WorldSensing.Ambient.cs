@@ -13,7 +13,8 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
     /// temperature of the object they are on from the heat network; an LDR the light falling on its face (the room's, what
     /// the surfaces round it reflect, the world's LEDs and lamps with their beams, shadows and floor bounce); a PIR the warm
     /// things moving across its view; a microphone module the buzzers' sound; an IR obstacle and a reflectance module what
-    /// is in front of / under them; a soil probe the liquid its prongs stand in. Each part used to keep the value set in
+    /// is in front of / under them; a soil probe the liquid its prongs stand in; a Hall sensor the magnetic field along its
+    /// axis. Each part used to keep the value set in
     /// its parameters.
     /// </summary>
     public sealed partial class WorldSensing
@@ -68,6 +69,9 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                 case "sound":
                     _mics.Add(new MicUnit { Object = o, Source = source, RefDes = refDes });
                     break;
+                case "magnetic":
+                    _halls.Add(new HallUnit { Object = o, Source = source });
+                    break;
                 case "obstacle":
                 case "reflectance":
                 case "moisture":
@@ -79,6 +83,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         private void AdvanceAmbient(double time, double dt)
         {
             foreach (var t in _thermos) SampleTemperature(t);
+            foreach (var h in _halls) SampleHall(h);
             if (_ldrs.Count > 0)
             {
                 if (time >= _lightNext)
@@ -114,6 +119,33 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                     else if (probes) SampleProbe(u);
                 }
             }
+        }
+
+        // ================================================================ magnetic field
+
+        private readonly List<HallUnit> _halls = new List<HallUnit>();
+
+        private sealed class HallUnit
+        {
+            public WorldObject Object = null!;
+            public ControlledSource Source = null!;
+        }
+
+        /// <summary>
+        /// [em-alan] A linear Hall sensor's output as a share of its supply at a flux density <paramref name="gauss"/> along
+        /// its axis (G, + toward a south pole at its face): half at none, 1.4 mV/G at 5 V (ratiometric), saturating at
+        /// 0.86 and 4.21 V of 5 V (Honeywell SS49E, typical).
+        /// </summary>
+        public static double HallRatio(double gauss) => Math.Max(0.172, Math.Min(0.842, 0.5 + 2.8e-4 * gauss));
+
+        /// <summary>The field where it sits along its own Z axis: the world's cables, coils and magnets and the Earth's.</summary>
+        private void SampleHall(HallUnit u)
+        {
+            var (at, q) = PoseOf(u.Object);
+            var b = _physics!.MagneticFieldAt(at);
+            double gauss = b.Dot(q.Rotate(new Vec3(0, 0, 1))) * 1e4;
+            double level = HallRatio(gauss);
+            if (Math.Abs(u.Source.Level - level) > 1e-5) u.Source.Level = level;   // 0.036 G: every new level is a step edge
         }
 
         // ================================================================ temperature

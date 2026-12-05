@@ -588,6 +588,21 @@ Permanent magnet: the magnetic charge on a uniformly magnetised cylinder's faces
 
 **Test and limits:** `MagneticsTests` (in the world a magnet lifts steel and leaves aluminium; a 12 V solenoid pulls its plunger in only when powered). Two magnets attract as magnet and steel, never repel; the coil's inductance (its current's rise, the plunger's back-EMF) is not in the circuit; so that a very light part does not pass through a face within a step, the pull is held to what closes the gap in that step.
 
+### Magnetic field
+
+Each straight piece of a cable carrying a current by Biot–Savart's finite-segment solution; a coil and a magnet by the finite solenoid's closed-form field (Derby and Olbert, over Bulirsch's general complete elliptic integral), the magnet as a sheet current Br/μ0 round its side; the Earth's field from the environment; all superposed. The push on a wire's piece is I·dl × B at four Gauss points a piece; a piece near another wire is split into parts as short as the gap between them.
+
+| Case | Formula | RobotWin | Difference | Relative | Tolerance |
+|---|---|---|---|---|---|
+| <!--v:em.wire-->10 mm beside a straight 100 m wire carrying 10 A (μ0·I/(2π·r)) | 200.000 µT | 200.000 µT | 0 µT | ≈0 % | ±0.0001 % |
+| <!--v:em.solenoid-->The middle of a 100 mm long, 20 mm wide solenoid of 1000 ampere-turns a metre (μ0·n·I·b/√(a² + b²)) | 1.2322 mT | 1.2322 mT | 0 mT | ≈0 % | ±0.0000001 % |
+| <!--v:em.ampere-->Two parallel 1 m wires 10 mm apart, 10 A and 10 A (the same way): their force (Ampère, finite wires) | −1.98010 mN | −1.98010 mN | 0 mN | ≈0 % | ±0.0001 % |
+| <!--v:em.ampere-repel-->The same wires, 10 A and −10 A (opposed) | 1.98010 mN | 1.98010 mN | 0 mN | ≈0 % | ±0.0001 % |
+| <!--v:em.compass-->A GY-271 compass in the world 28 mm above a Ø10 × 4 mm N42 disc: the magnet's part (axial field formula) | 19125.6 mG | 19125.6 mG | 0 mG | ≈0 % | ±3 % |
+| <!--v:em.hall-->An SS49E Hall sensor 10 mm above the same disc: its output at 5 V (axial field, 2.5 V + 1.4 mV/G) | 2926.7 mV | 2926.7 mV | 0 mV | ≈0 % | ±0.001 % |
+
+**Test and limits:** `MagneticFieldTests`: the solenoid's field off its axis within 0.001 % of its turns summed one by one; the magnet's axial field equal to the formula; in the world a 40 W heater's leads out and back push each other off, each push within the field's floor of its rope's own Biot–Savart sum; a magnet's field lines close through it; a linear Hall sensor (SS49E) gives the field along its own Z axis as a ratiometric voltage, saturating past ±1000 G. A wire's own field on itself (its hoop force) is left out; a coil has no iron core (it is in air); two magnets still attract as magnet and steel. A pair of wires whose largest possible push is under a thousandth of the lighter one's weight is skipped; the wires' field is kept per ampere and made again when they have moved enough to change the push by that floor.
+
 ## 9. Against other programs
 
 The same scenario, with the same sizes, masses, friction and step, run in other programs as well. Each engine is set against the analytic answer for its own contact model: RobotWin's rolling resistance is in its reference, MuJoCo's soft contacts and spring–damper bounce are MuJoCo's. The scripts are in `tools/compare/`, the RobotWin side is `EngineComparisonTests`.

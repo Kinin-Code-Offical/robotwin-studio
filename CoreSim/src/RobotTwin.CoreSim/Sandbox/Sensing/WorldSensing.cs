@@ -715,11 +715,13 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             if (time < c.Next) return;
             double rate = HmcRates[(c.Device.ConfigA >> 2) & 7];
             c.Next = time + 1.0 / rate;
-            var (_, q) = PoseOf(c.Object);
+            var (at, q) = PoseOf(c.Object);
             var (fx, fy, fz) = _world.Environment.Sensing?.MagneticField() ?? new SensingEnvironment().MagneticField();
+            // [em-alan] and the world's own sources where it sits: cables' currents, coils, magnets (T → G)
+            var near = _physics != null && _physics.HasFieldSources ? _physics.MagneticSourcesAt(at) * 1e4 : Vec3.Zero;
             // µT → Gauss; [temp] the HMC5883L's uncompensated sensitivity falls 0.3 % per °C (its sheet's tempco)
             double gain = 1 - 0.003 * (TemperatureOf(c.Object) - 25);
-            var body = (q.InverseRotate(new Vec3(fx, fy, fz) * 0.01) + c.HardIron) * gain;
+            var body = (q.InverseRotate(new Vec3(fx, fy, fz) * 0.01 + near) + c.HardIron) * gain;
             // [sensorspec] the HMC5883L's noise floor: 2 mG per axis
             body = new Vec3(body.X + 0.002 * Gauss(c.Rng), body.Y + 0.002 * Gauss(c.Rng), body.Z + 0.002 * Gauss(c.Rng));
             var fault = FaultOf(c.Object, time);

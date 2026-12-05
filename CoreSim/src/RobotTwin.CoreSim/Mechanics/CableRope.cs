@@ -154,6 +154,23 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private PhysicsScene? _scene;
         private bool _asleep;
+
+        /// <summary>
+        /// [em-alan] Forces on the rope's particles from outside it (N each, held through the step), such as a field's push on
+        /// the current it carries; null for none. A sleeping rope wakes when they change by more than a hundredth of a
+        /// particle's weight.
+        /// </summary>
+        public Vec3[]? ExternalLoad
+        {
+            get => _load;
+            set
+            {
+                if (value != null && value.Length != Segments + 1) throw new ArgumentException("one force a particle", nameof(value));
+                _load = value;
+            }
+        }
+
+        private Vec3[]? _load, _sleepLoad;
         private double _still;
         private Vec3 _lastA, _lastB;
 
@@ -388,6 +405,9 @@ namespace RobotTwin.CoreSim.Mechanics
         private bool IsPinned(int i) =>
             (A.Attached && i < _pinned) || (B.Attached && i > Segments - _pinned);
 
+        /// <summary>[em-alan] Whether particle <paramref name="i"/> is held in a plug's housing (it moves with the part).</summary>
+        public bool PinnedAt(int i) => IsPinned(i);
+
         // ================================================================ stepping
 
         /// <summary>
@@ -433,7 +453,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (IsPinned(i)) continue;
                     double t = i / (double)Segments;
                     var u = vA * (1 - t) + vB * t;
-                    var v = _v[i] + g * h;
+                    var v = _v[i] + (_load == null ? g : g + _load[i] * _w[i]) * h;
                     v = u + (v - u) * keep;
                     var air = frame != null ? frame.PointVelocity(_x[i]) : scene.Wind;
                     var rel = v - air;
@@ -922,6 +942,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
             }
 
+            if (endsStill && nearStill && _asleep && LoadMoved()) nearStill = false;
             if (!endsStill || !nearStill)
             {
                 _asleep = false;
@@ -936,7 +957,29 @@ namespace RobotTwin.CoreSim.Mechanics
             if (_still < 0.2) return false;
             _asleep = true;
             for (int i = 0; i < _v.Length; i++) _v[i] = Vec3.Zero;
+            if (_load == null) _sleepLoad = null;
+            else
+            {
+                _sleepLoad ??= new Vec3[_load.Length];
+                Array.Copy(_load, _sleepLoad, _load.Length);
+            }
+
             return true;
+        }
+
+        /// <summary>[em-alan] Whether the outside forces changed since the rope fell asleep by more than a hundredth of a particle's weight.</summary>
+        private bool LoadMoved()
+        {
+            if (_load == null && _sleepLoad == null) return false;
+            double weight = 9.81 * LinearDensity * SegmentLength, limit = 0.01 * weight * 0.01 * weight;
+            for (int i = 0; i <= Segments; i++)
+            {
+                var a = _load?[i] ?? Vec3.Zero;
+                var b = _sleepLoad?[i] ?? Vec3.Zero;
+                if ((a - b).LengthSquared > limit) return true;
+            }
+
+            return false;
         }
 
         private double SegmentTension(int seg, double h)

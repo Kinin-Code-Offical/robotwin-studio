@@ -29,6 +29,9 @@ namespace RobotTwin.CoreSim.Sandbox
             public double Turns;
             public Magnetics.CoilCircuit? Circuit;
 
+            /// <summary>[em-alan] Its field's cylinder: a magnet's own; a coil's winding across its body and along its height.</summary>
+            public double FieldRadius, FieldHalf;
+
             /// <summary>The pull this step (N) and its gap (m), the strongest target's: for the API and the tests.</summary>
             public double LastPull, LastGap = double.PositiveInfinity;
         }
@@ -40,17 +43,21 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             _magnets = null;
             _steel = null;
+            _sensingEnv = world.Environment.Sensing;
             foreach (var it in _items.Values)
             {
                 var o = it.Object;
                 if (it.Body == null) continue;
                 if (string.Equals(MaterialOf(o), "steel", StringComparison.Ordinal) || o.Parameters.ContainsKey(MagnetKey)) (_steel ??= new List<Item>()).Add(it);
                 var (hx, hy, hz) = LocalHalfSizes(it);
+                // a round part's own radius; a block's face as a disc of its area
+                double faceRadius = it.Body.Shape.Kind == ShapeKind.Cylinder ? it.Body.Shape.Radius : Math.Sqrt(4 * hx * hy / Math.PI);
                 if (o.Parameters.TryGetValue(MagnetKey, out var grade))
                 {
                     (_magnets ??= new List<MagnetSource>()).Add(new MagnetSource
                     {
-                        Item = it, Permanent = true, Br = Magnetics.Remanence(grade), Radius = Math.Sqrt(4 * hx * hy / Math.PI), Length = 2 * hz
+                        Item = it, Permanent = true, Br = Magnetics.Remanence(grade), Radius = faceRadius, Length = 2 * hz,
+                        FieldRadius = faceRadius, FieldHalf = hz
                     });
                     continue;
                 }
@@ -76,9 +83,15 @@ namespace RobotTwin.CoreSim.Sandbox
                     c = Magnetics.CoilCircuit.Holding(Math.Max(0.005, Read(p, "diameter", 20) / 1000), i * turns, Math.Max(0.1, Read(p, "hold", 25)));
                 }
 
-                (_magnets ??= new List<MagnetSource>()).Add(new MagnetSource { Item = it, Coil = coil, Turns = turns, Circuit = c, Radius = Math.Sqrt(c.PoleArea / Math.PI) });
+                // [em-alan] its winding's mean radius: halfway between the pole and the body's side
+                double side = faceRadius, poleRadius = Math.Sqrt(c.PoleArea / Math.PI);
+                (_magnets ??= new List<MagnetSource>()).Add(new MagnetSource
+                {
+                    Item = it, Coil = coil, Turns = turns, Circuit = c, Radius = poleRadius, FieldRadius = Math.Max(poleRadius, 0.5 * (poleRadius + side)), FieldHalf = hz
+                });
             }
 
+            _fieldSources = _magnets;   // [em-alan] every magnet and coil is in the field, steel or none
             if (_magnets == null || _steel == null) _magnets = null;
         }
 

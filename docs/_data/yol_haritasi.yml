@@ -4055,8 +4055,9 @@ asamalar:
     oncelik: P1
     kim: Fizik oturumu
     baglanti: gelistirici/tasarim/fizik-0.13.md
-    durum: yapilacak
-    not: '5 Aralık''ta kullanıcının isteğiyle 0.13''e eklendi.'
+    durum: kismen
+    kanit: 'MagneticFieldTests: düz telin alanı μ0·I/(2π·r) ile, solenoidin ortası ve ekseni dışı formülüyle ve sarımlarının toplamıyla, iki telin kuvveti Ampère ile birebir; dünyada pusula N42 diskin alanını 0,1 mG içinde okur, ısıtıcının gidiş ve dönüş kabloları birbirini iter, SS49E Hall sensörü mıknatısın alanını gerilim olarak verir, mıknatısın alan çizgileri içinden kapanır (Doğrulama, Manyetik alan)'
+    not: '5 Aralık''ta kullanıcının isteğiyle 0.13''e eklendi. Fizik tamam (alan, kuvvet, pusula, SS49E Hall sensörü; MagneticFieldLines ve MagneticFieldSlice hazır); kalan: görünümde alan çizgileri ve şiddet haritası (arayüz).'
   - id: em-induksiyon
     baslik: 'İndüksiyon, bobin çekirdeği ve kıvılcım'
     ayrinti: 'Bobinden geçen mıknatıs gerilim üretir (Faraday), dönen mıknatıs jeneratör olur, iletken plakada girdap akımı frenler. Bobin çekirdeği doyar, iki bobin birbirine bağlanır (transformatör). Bobin akımı kesilince kontakta kıvılcım çakar: hava, aralığa ve basınca göre (Paschen) delinir; röle ve anahtar kontakları her açılışta aşınır. Kıvılcım ve ark görünür ve ses çıkarır. Bitti: düşen mıknatısın bobinde ürettiği gerilim ve bakır borudaki yavaş düşüşü ölçümle örtüşüyor; 1 mm aralığın delinme gerilimi Paschen eğrisinde.'

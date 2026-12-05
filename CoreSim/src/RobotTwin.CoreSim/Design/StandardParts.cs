@@ -1065,6 +1065,9 @@ namespace RobotTwin.CoreSim.Design
                 "model=LM35;mode=absolute;level=0.25;isupply=60u;quantity=temperature;footprint=TO92;pinmap=VCC:1,OUT:2,GND:3");
             Preset(lib, "tmp36", "TMP36 Sıcaklık Sensörü", "sensor-module", Sensors, "500 mV + 10 mV/°C (TO-92)",
                 "model=TMP36;mode=absolute;level=0.75;isupply=50u;quantity=temperature;footprint=TO92;pinmap=VCC:1,OUT:2,GND:3");
+            // [em-alan] a linear Hall sensor: ratiometric, half its supply at no field (Honeywell SS49E)
+            Preset(lib, "ss49e", "SS49E Hall Sensörü", "sensor-module", Sensors, "Doğrusal, 1,4 mV/G, ±1000 G (TO-92)",
+                "model=SS49E;level=0.5;isupply=6m;quantity=magnetic;footprint=TO92;pinmap=VCC:1,GND:2,OUT:3");
             Preset(lib, "ir-obstacle", "IR Engel Sensörü Modülü", "sensor-module", Sensors, "Dijital çıkış, engel varken LOW",
                 "model=IR Engel;level=1;isupply=20m;quantity=obstacle");
             Preset(lib, "tcrt5000", "TCRT5000 Çizgi Sensörü Modülü", "sensor-module", Sensors, "Yansıma ile çizgi algılama, analog çıkış",

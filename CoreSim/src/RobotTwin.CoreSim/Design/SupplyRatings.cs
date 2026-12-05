@@ -46,6 +46,7 @@ namespace RobotTwin.CoreSim.Design
             ["gps-neo6m"] = One("VCC", 3.0, 6.0, "GY-NEO6MV2: 3–5 V into its LDO (6 V at most), which feeds the NEO-6M's 2.7–3.6 V"),
             ["gps-neo-m8n"] = One("VCC", 3.0, 6.0, "NEO-M8N module: 3–5 V into its LDO (6 V at most)"),
             ["gy-271"] = One("VCC", 3.0, 6.0, "GY-271: 3–5 V into its LDO (6 V at most), which feeds the HMC5883L's 2.16–3.6 V"),
+            ["ss49e"] = One("VCC", 2.7, 6.5, "SS49E: 2.7–6.5 V"),
             ["lidar-a1"] = One("VCC", 4.9, 5.5, "RPLIDAR A1: 5 V (4.9–5.5 V) for its scan motor and ranging core"),
             ["lidar-ld06"] = One("VCC", 4.5, 5.5, "LD06: 5 V (4.5–5.5 V)"),
             ["lidar-16ch"] = One("VCC", 9.0, 18.0, "VLP-16: 9–18 V"),

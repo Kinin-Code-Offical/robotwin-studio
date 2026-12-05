@@ -123,6 +123,19 @@ Parts joined to each other do not collide, because they touch at their mounting 
 
 It is written to the **Events** tab when a run starts, to the snapshot log, and to the all-templates overlap report (`--overlap-report`). A known limit: a populated board collides as its convex hull, so a wire running between its components can count as inside it.
 
+### Magnetic field
+
+Every source of a world adds up to one field, read anywhere (`MagneticFieldAt`):
+
+- **a cable carrying a current**: each straight piece of its rope by Biot–Savart's exact finite-segment field, its current from end A to end B as the circuit solves it; inside its copper's radius the field falls to zero at the axis, as Ampère's law gives in a round conductor;
+- **a coil** (a solenoid, a holding electromagnet): a finite solenoid of its turns × current over its height at its winding's mean radius, along its part's Z axis;
+- **a permanent magnet**: a uniformly magnetised cylinder, a sheet current Br/μ0 round its side; the finite solenoid's field is closed-form inside and out (Derby and Olbert, over Bulirsch's general complete elliptic integral);
+- **the Earth**: the environment's field (its strength, dip and declination).
+
+A cable's current feels I·dl × B on each piece (four Gauss points; a piece near another wire split into parts as short as the gap): two leads with their currents alike pull together, out and back they push apart. Each push is put on the rope's particles, its plugs' share on the parts they sit in, and a magnet or coil is pushed back as much with the twist of the pieces' arms. The compass reads the same field where it sits, on top of the Earth's, and a linear Hall sensor (SS49E) the field along its own Z axis: half its supply at none, 1.4 mV/G at 5 V, saturating past ±1000 G. For drawing, `MagneticFieldLines` traces lines through each magnet and coil and round each wire carrying a current, and `MagneticFieldSlice` gives the field over a plane.
+
+A wire's field from the others is kept per ampere where they lie and made again when they have moved enough to change its push by a thousandth of its weight; pieces of another wire within 3 mm (a crossing) are taken each step as they lie. A pair whose largest possible push is under that thousandth is skipped. Limits: a wire's own field on itself (its hoop force) is left out; a coil has no iron core; two magnets attract as magnet and steel.
+
 ## Collision shapes
 
 ```mermaid
