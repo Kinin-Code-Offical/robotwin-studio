@@ -4896,10 +4896,13 @@ asamalar:
     alan: Fizik
     oncelik: P1
     durum: kismen
+    tarih: 2026-12-06
+    commit: c5faf3d2
+    kanit: 'ValidityWarningTests: Mach 0,3''ü geçen gövde bir kez model_limit, havanın yavaşlatmasıyla geri dönünce bir kez model_limit_back; ısıtılan 2 cm alüminyum küp tablolarını (327 °C) aşınca bir kez; 236 Hz''lik kip 1 ms adımda 4,2 adım: bir kez; sarkaç, esnek gövdeler ve motor-tekerlek şablonları aralık içinde, uyarı yok (Doğrulama, geçerlilik tablosu).'
     kim: Fizik oturumu
     dis: 'H B.5, AI 10'
     baglanti: gelistirici/tasarim/fizik-0.13.md
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi. 0.13''te: temas ve eklem sınırlarına ek olarak Mach 0,3, malzeme tablolarının üstü, tek sıcaklıklı katıda Biot > 0,1, 10 adımdan kısa kip, esnek gövdede %5 şekil değiştirme; çıkışta ve dönüşte birer olay. Kalan: sıvı (kesitte parçacık sayısı, yoğunluk hatası, CFL), devre aygıtlarının model aralığı, kendi üstüne sarılmış kablo, kanat hücum açısı ve Reynolds tabloları.'
   - id: analiz-calisma-alani
     baslik: 'Analiz çalışma alanı'
     ayrinti: 'Render ve analiz için tek çalışma alanı: solda analiz ağacı (yükler, sınır koşulları, çözücü ayarları, yakınsama), ortada görünüm, sağda sonuçlar; kesitler, ölçüm sondaları ve sabitlenebilir renk ölçekleri.'
