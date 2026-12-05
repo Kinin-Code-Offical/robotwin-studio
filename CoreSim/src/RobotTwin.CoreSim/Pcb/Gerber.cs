@@ -740,7 +740,7 @@ namespace RobotTwin.CoreSim.Pcb
 
         private static char Glyph(char raw)
         {
-            char c = char.ToUpper(raw, CultureInfo.GetCultureInfo("tr-TR"));
+            char c = char.ToUpper(raw, RobotTwin.CoreSim.Formats.TextCulture.Turkish);
             if (c == 'ı') c = 'I';
             if (Fold.TryGetValue(c, out var f)) c = f;
             if (!Glyphs.ContainsKey(c)) c = char.ToUpperInvariant(raw);

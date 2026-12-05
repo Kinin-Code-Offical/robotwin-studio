@@ -48,8 +48,15 @@ namespace RobotTwin.CoreSim.Analysis.Reports
     {
         public string Id { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
+        /// <summary>[eklem-birim] A slider: its travel in mm, its speed in m/s, its drive a force (N); else a turn in °, rad/s and N·m.</summary>
+        public bool Linear { get; set; }
+
         public double MinAngleDeg { get; set; }
         public double MaxAngleDeg { get; set; }
+        public double MinMm { get; set; } = double.NaN;
+        public double MaxMm { get; set; } = double.NaN;
+        public string SpeedUnit => Linear ? "m/s" : "rad/s";
+        public string DriveUnit => Linear ? "N" : "N·m";
         public double MaxSpeed { get; set; }
         public double PeakForce { get; set; }
         public double PeakTorque { get; set; }
@@ -116,6 +123,9 @@ namespace RobotTwin.CoreSim.Analysis.Reports
 
     public sealed class ContactRow
     {
+        /// <summary>The object's id (its body's, or the owner of its pieces).</summary>
+        public string Id { get; set; } = string.Empty;
+
         public string Name { get; set; } = string.Empty;
         public double PeakForce { get; set; }
         public double PeakTime { get; set; }
@@ -337,12 +347,17 @@ namespace RobotTwin.CoreSim.Analysis.Reports
 
                 var power = s.Find("joint/" + id + "/power");
                 double work = power == null ? 0 : Integral(s, i => At(power, i), out _);
+                // [eklem-birim] a slider's "angle" is its travel in metres: it read as degrees (an outside tester's 0.12 report)
+                bool linear = angle.Unit == "m";
                 rows.Add(new JointRow
                 {
                     Id = id,
                     Name = Subject(angle),
-                    MinAngleDeg = lo <= hi ? lo * 180 / Math.PI : double.NaN,
-                    MaxAngleDeg = lo <= hi ? hi * 180 / Math.PI : double.NaN,
+                    Linear = linear,
+                    MinAngleDeg = lo <= hi && !linear ? lo * 180 / Math.PI : double.NaN,
+                    MaxAngleDeg = lo <= hi && !linear ? hi * 180 / Math.PI : double.NaN,
+                    MinMm = lo <= hi && linear ? lo * 1000 : double.NaN,
+                    MaxMm = lo <= hi && linear ? hi * 1000 : double.NaN,
                     MaxSpeed = MaxAbs(s.Find("joint/" + id + "/speed")),
                     PeakForce = MaxAbs(s.Find("joint/" + id + "/f")),
                     PeakTorque = MaxAbs(s.Find("joint/" + id + "/t")),
@@ -502,10 +517,33 @@ namespace RobotTwin.CoreSim.Analysis.Reports
                         at = s.Time(i) - s.Time(0);
                     }
 
-                if (peak <= 1e-6) continue;
-                rows.Add(new ContactRow { Name = Subject(label), PeakForce = peak, PeakTime = at, ImpulseNs = Integral(s, i => i < fc.Length ? fc[i] : double.NaN, out _) });
+                rows.Add(new ContactRow { Id = id, Name = Subject(label), PeakForce = peak, PeakTime = at, ImpulseNs = Integral(s, i => i < fc.Length ? fc[i] : double.NaN, out _) });
             }
 
+            // [temas-darbe] the impacts the solver saw at every step are contacts too: a knock between two samples was in the
+            // impacts and not in the bodies' contacts, so a run with impacts could report no contact (an outside tester's 0.12
+            // report: two sources out of step). Each impact's body has its row, its peak at least the impact's force.
+            double start = s.Count > 0 ? s.Time(0) : 0;
+            foreach (var e in Impacts(r))
+            {
+                if (!double.IsFinite(e.Value) || e.Value <= 0) continue;
+                string owner = OwnerOf(e.Source);
+                var row = rows.FirstOrDefault(x => string.Equals(x.Id, owner, StringComparison.Ordinal) || string.Equals(x.Name, e.Source, StringComparison.Ordinal));
+                if (row == null)
+                {
+                    var label = s.Find("body/" + owner + "/fc") ?? s.Find("pose/" + owner + "/px");
+                    row = new ContactRow { Id = owner, Name = label != null ? Subject(label) : e.Source, ImpulseNs = double.NaN };
+                    rows.Add(row);
+                }
+
+                if (e.Value > row.PeakForce)
+                {
+                    row.PeakForce = e.Value;
+                    row.PeakTime = e.Time - start;
+                }
+            }
+
+            rows.RemoveAll(x => x.PeakForce <= 1e-6);
             return rows.OrderByDescending(x => x.PeakForce).ToList();
         }
 

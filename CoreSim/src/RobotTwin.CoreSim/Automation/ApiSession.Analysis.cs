@@ -116,9 +116,9 @@ namespace RobotTwin.CoreSim.Automation
                     }),
                     "joints" => Rows(RenderReports.Joints(r), j => new JsonObject
                     {
-                        ["joint"] = j.Id, ["name"] = j.Name, ["min_angle_deg"] = J.N(j.MinAngleDeg), ["max_angle_deg"] = J.N(j.MaxAngleDeg),
+                        ["joint"] = j.Id, ["name"] = j.Name, ["kind"] = j.Linear ? "linear" : "rotary", ["min_mm"] = J.N(j.MinMm), ["max_mm"] = J.N(j.MaxMm), ["speed_unit"] = j.SpeedUnit, ["drive_unit"] = j.DriveUnit, ["peak_drive_n"] = J.N(j.Linear ? j.PeakDrive : double.NaN), ["min_angle_deg"] = J.N(j.MinAngleDeg), ["max_angle_deg"] = J.N(j.MaxAngleDeg),
                         ["max_speed"] = J.N(j.MaxSpeed), ["peak_force_n"] = J.N(j.PeakForce), ["peak_torque_nm"] = J.N(j.PeakTorque),
-                        ["peak_drive_nm"] = J.N(j.PeakDrive), ["peak_power_w"] = J.N(j.PeakPower), ["work_j"] = J.N(j.WorkJ),
+                        ["peak_drive_nm"] = J.N(j.Linear ? double.NaN : j.PeakDrive), ["peak_power_w"] = J.N(j.PeakPower), ["work_j"] = J.N(j.WorkJ),
                     }),
                     "contacts" => new JsonObject
                     {

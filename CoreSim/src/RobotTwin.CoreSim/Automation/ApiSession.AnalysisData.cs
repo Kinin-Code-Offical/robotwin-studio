@@ -230,7 +230,7 @@ namespace RobotTwin.CoreSim.Automation
             GifWriter.Write(ms, w, h, pictures, (int)Math.Round(1000 / fps));
             var inv = CultureInfo.InvariantCulture;
             string caption = language == "tr"
-                ? string.Format(CultureInfo.GetCultureInfo("tr-TR"), "{0:0.##}–{1:0.##} s, saniyede {2:0.#} kare, {3:0.##}× hız{4}", from, to, fps, speed, view.ContainsKey("overlay") ? ", " + J.Str(view, "overlay") : string.Empty)
+                ? string.Format(Formats.TextCulture.Turkish, "{0:0.##}–{1:0.##} s, saniyede {2:0.#} kare, {3:0.##}× hız{4}", from, to, fps, speed, view.ContainsKey("overlay") ? ", " + J.Str(view, "overlay") : string.Empty)
                 : string.Format(inv, "{0:0.##}–{1:0.##} s at {2:0.#} frames a second, {3:0.##}× speed{4}", from, to, fps, speed, view.ContainsKey("overlay") ? ", " + J.Str(view, "overlay") : string.Empty);
             return (ms.ToArray(), frames, w, h, fps, from, to, caption, view["eye"]?.ToJsonString() is { } e ? JsonNode.Parse(e) : null,
                 view["target"]?.ToJsonString() is { } t ? JsonNode.Parse(t) : null);

@@ -393,9 +393,11 @@ namespace RobotWin.Studio.Analysis
         {
             var rows = RenderReports.Joints(r);
             var plot = NewPlot("Eklem");
-            var table = Table(new[] { "Eklem", "Açı aralığı (°)", "En yüksek hız (rad/s)", "Tepki kuvveti (N)", "Tepki momenti (N·m)", "Sürücü torku (N·m)", "Güç (W)", "İş (J)" },
+            // [eklem-birim] each joint in its own units: a slider's travel in mm and its drive in N, a hinge's turn in ° and N·m
+            var table = Table(new[] { "Eklem", "Aralık", "En yüksek hız", "Tepki kuvveti (N)", "Tepki momenti (N·m)", "Sürücü", "Güç (W)", "İş (J)" },
                 new double[] { 150, 110, 120, 110, 120, 120, 70, 70 },
-                rows.Select(j => new[] { Friendly(j.Name), Range(j.MinAngleDeg, j.MaxAngleDeg), N(j.MaxSpeed, "0.##"), N(j.PeakForce, "0.##"), N(j.PeakTorque, "0.####"), N(j.PeakDrive, "0.####"), N(j.PeakPower, "0.##"), N(j.WorkJ) }).ToList(),
+                rows.Select(j => new[] { Friendly(j.Name), j.Linear ? N(j.MinMm, "0.#") + " … " + N(j.MaxMm, "0.#") + " mm" : Range(j.MinAngleDeg, j.MaxAngleDeg) + "°",
+                    N(j.MaxSpeed, "0.##") + " " + j.SpeedUnit, N(j.PeakForce, "0.##"), N(j.PeakTorque, "0.####"), N(j.PeakDrive, "0.####") + " " + j.DriveUnit, N(j.PeakPower, "0.##"), N(j.WorkJ) }).ToList(),
                 k => Plot(plot, r, ("joint/" + rows[k].Id + "/angle", Friendly(rows[k].Name) + " · " + Lang.T("açı")), ("joint/" + rows[k].Id + "/power", Friendly(rows[k].Name) + " · " + Lang.T("güç"))));
             return Split(table, plot, "Tepe değerler; iş, sürücünün verdiği güç zamanla toplanarak. Bir satır o eklemin açısını ve gücünü çizer.");
         }

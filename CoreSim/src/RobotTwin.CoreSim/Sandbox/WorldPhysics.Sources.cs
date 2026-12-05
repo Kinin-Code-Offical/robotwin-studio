@@ -189,11 +189,21 @@ namespace RobotTwin.CoreSim.Sandbox
             return (num + src.Applied) / den;
         }
 
+        /// <summary>
+        /// [enerji-ayri] What the heaters gave and what the coolers took, each on its own line: summed into one, a 10 W heater
+        /// and a 10 W cooler read as nothing moving (an outside tester's 0.12 report).
+        /// </summary>
         private void BookHeatSources(double h)
         {
-            double total = 0;
-            foreach (var (_, src) in _heatSources) total += src.Applied;
-            Energy.Book(EnergyAccount.Room, EnergyAccount.Thermal, total * h, "ısı kaynağı");
+            double heating = 0, cooling = 0;
+            foreach (var (_, src) in _heatSources)
+            {
+                if (src.Applied > 0) heating += src.Applied;
+                else cooling -= src.Applied;
+            }
+
+            Energy.Book(EnergyAccount.Room, EnergyAccount.Thermal, heating * h, "ısı kaynağı");
+            Energy.Book(EnergyAccount.Thermal, EnergyAccount.Room, cooling * h, "ısı kaynağı");
         }
     }
 }

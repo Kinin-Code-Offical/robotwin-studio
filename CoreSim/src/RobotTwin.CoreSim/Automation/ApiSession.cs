@@ -1576,15 +1576,21 @@ namespace RobotTwin.CoreSim.Automation
             var ledger = physics.Energy;
             if (J.Get(p, "mute") is JsonArray mute)
             {
-                // the names as booked, or their English: a coupling switched off from here on (a test of the audit itself)
-                ledger.Muted.Clear();
-                foreach (var n in mute)
+                // the names as booked, or their English: a coupling switched off from here on (a test of the audit itself).
+                // [api-atomik] every name checked before any is taken: a wrong one left the mute list cleared (an outside
+                // tester's 0.12 report: a failed call changed the settings)
+                var muting = new List<string>();
+                for (int i = 0; i < mute.Count; i++)
                 {
-                    string site = (string?)n ?? string.Empty;
+                    if (!(mute[i] is JsonValue v && v.TryGetValue(out string? site) && site != null))
+                        throw new ApiException(ApiException.InvalidParams, "'mute[" + i + "]': expected a site's name", null, "mute") { Received = mute[i]?.DeepClone() };
                     string? turkish = EnergySiteEnglish.FirstOrDefault(kv => string.Equals(kv.Value, site, StringComparison.OrdinalIgnoreCase)).Key;
                     if (turkish == null && !EnergySiteEnglish.ContainsKey(site)) throw ApiException.Missing("site", site, EnergySiteEnglish.Values);
-                    ledger.Muted.Add(turkish ?? site);
+                    muting.Add(turkish ?? site);
                 }
+
+                ledger.Muted.Clear();
+                foreach (var s in muting) ledger.Muted.Add(s);
             }
 
             if (J.Bool(p, "reset", false)) ledger.Reset();

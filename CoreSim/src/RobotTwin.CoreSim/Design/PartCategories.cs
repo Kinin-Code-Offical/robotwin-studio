@@ -76,7 +76,7 @@ namespace RobotTwin.CoreSim.Design
         /// <summary>Main categories with their sub-categories and how many parts each holds, alphabetical (Turkish order).</summary>
         public static List<(string Main, int Count, List<(string Sub, int Count)> Subs)> Tree(IEnumerable<PartPreset> presets)
         {
-            var culture = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+            var culture = RobotTwin.CoreSim.Formats.TextCulture.Turkish;
             var cmp = StringComparer.Create(culture, true);
             return presets.GroupBy(MainOf, StringComparer.OrdinalIgnoreCase)
                 .OrderBy(g => g.Key, cmp)

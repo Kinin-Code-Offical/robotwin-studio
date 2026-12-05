@@ -433,7 +433,7 @@ namespace RobotTwin.CoreSim.Design
                     : fallback;
             }
 
-            string reason = string.IsNullOrEmpty(device.FailureReason) ? string.Empty : char.ToUpper(device.FailureReason[0], CultureInfo.GetCultureInfo("tr-TR")) + device.FailureReason.Substring(1) + ". ";
+            string reason = string.IsNullOrEmpty(device.FailureReason) ? string.Empty : char.ToUpper(device.FailureReason[0], RobotTwin.CoreSim.Formats.TextCulture.Turkish) + device.FailureReason.Substring(1) + ". ";
             switch (device)
             {
                 case Lamp _:
@@ -790,7 +790,7 @@ namespace RobotTwin.CoreSim.Design
                             $"{part.RefDes}.{pin}: {kind} boşta",
                             def.Symbol == SymbolKind.Nmos || def.Symbol == SymbolKind.Pmos
                                 ? "Kapı hiçbir yere bağlı değil. MOSFET kapısı bir kondansatördür: boşta kalınca statik yükle rastgele açılır/kapanır ve yarı iletimde ısınabilir."
-                                : $"{kind.Substring(0, 1).ToUpper(CultureInfo.GetCultureInfo("tr-TR")) + kind.Substring(1)} hiçbir yere bağlı değil. CMOS girişler çok yüksek empedanslıdır; boşta kalınca gürültüyle rastgele 0/1 okur ve fazladan akım çeker.",
+                                : $"{kind.Substring(0, 1).ToUpper(RobotTwin.CoreSim.Formats.TextCulture.Turkish) + kind.Substring(1)} hiçbir yere bağlı değil. CMOS girişler çok yüksek empedanslıdır; boşta kalınca gürültüyle rastgele 0/1 okur ve fazladan akım çeker.",
                             def.Symbol == SymbolKind.Nmos || def.Symbol == SymbolKind.Pmos
                                 ? "Kapı ile source arasına 10–100 kΩ direnç ekleyin ve kapıyı bir sürücüye bağlayın."
                                 : "Kullanılmayan girişi GND'ye veya VCC'ye bağlayın; sinyal girişine 10 kΩ pull-up/pull-down ekleyin.",
@@ -1053,10 +1053,10 @@ namespace RobotTwin.CoreSim.Design
                             ? I($"{s.Quantity} {valueText}; sınır {ratingText}. Sıcaklık artışının sınıra oranı %{s.Ratio * 100:0}.")
                             : I($"{s.Quantity} {valueText}, anma değeri {ratingText} (%{s.Ratio * 100:0} kullanım).");
                         string title = sev == DiagnosisSeverity.Error
-                            ? $"{who}: {s.Quantity.ToLower(CultureInfo.GetCultureInfo("tr-TR"))} anma değerinin üstünde"
+                            ? $"{who}: {s.Quantity.ToLower(RobotTwin.CoreSim.Formats.TextCulture.Turkish)} anma değerinin üstünde"
                             : sev == DiagnosisSeverity.Warning
-                                ? $"{who}: {s.Quantity.ToLower(CultureInfo.GetCultureInfo("tr-TR"))} sınıra yakın"
-                                : I($"{who}: {s.Quantity.ToLower(CultureInfo.GetCultureInfo("tr-TR"))} marjı %{(1 - s.Ratio) * 100:0}");
+                                ? $"{who}: {s.Quantity.ToLower(RobotTwin.CoreSim.Formats.TextCulture.Turkish)} sınıra yakın"
+                                : I($"{who}: {s.Quantity.ToLower(RobotTwin.CoreSim.Formats.TextCulture.Turkish)} marjı %{(1 - s.Ratio) * 100:0}");
                         list.Add(new Diagnosis(sev, sev == DiagnosisSeverity.Info ? "MARGIN" : "OVER_RATING", title, detail,
                             RatingSuggestion(device, s), kv.Key) { MarginPercent = (1 - s.Ratio) * 100 });
                     }

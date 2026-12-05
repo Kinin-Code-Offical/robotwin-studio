@@ -22,6 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A refused `energy.balance` changes nothing:** a wrong site name in `mute` left the muted sites cleared; every name is now checked first.
+- **Heaters and coolers are two lines in the energy records:** a 10 W heater and a 10 W cooler were summed into one line that read as nothing moving.
+- **Every impact has its contact in the report:** a knock between two recorded samples was in the impacts and not in the bodies' contacts, so a run with impacts could report no contact.
+- **Sliders report in their own units:** a slider's travel read as degrees and its drive as N·m; the joints report, the app's table and `analysis.report` give a slider in mm, m/s and N (`kind`, `speed_unit`, `drive_unit`).
+- **Turkish reports on the Linux package:** the headless package's globalization-invariant mode could not make the Turkish culture, and every Turkish summary, report and circuit diagnosis failed; Turkish numbers are written without it.
 - **A misspelt liquid or water name is refused:** a body with `liquid: "waterr"` ran as water and one with `water: "waterr"` as a plain solid; now the request is refused with the likely name (`unknown_liquid`).
 - **A body parameter with a slip or out of its range is refused:** `cloth.cellz` was taken and ignored, `cloth.cells: 500` clamped; now refused with the meant name (`unknown_param`) or the range (`out_of_range`); a name far from every one the physics reads is kept and listed in `warnings`.
 - **API errors say what was sent and what it left:** `error.data` carries `received`, `suggestions`, `world_modified` and `recoverable`.

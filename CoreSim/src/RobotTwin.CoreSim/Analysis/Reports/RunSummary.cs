@@ -280,7 +280,7 @@ namespace RobotTwin.CoreSim.Analysis.Reports
             }
         }
 
-        private static CultureInfo Culture(bool turkish) => turkish ? CultureInfo.GetCultureInfo("tr-TR") : CultureInfo.InvariantCulture;
+        private static CultureInfo Culture(bool turkish) => turkish ? Formats.TextCulture.Turkish : CultureInfo.InvariantCulture;
 
         private static string Seconds(double t, CultureInfo c) => t.ToString("0.###", c) + " s";
 

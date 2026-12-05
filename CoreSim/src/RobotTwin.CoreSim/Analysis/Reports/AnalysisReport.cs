@@ -334,10 +334,14 @@ namespace RobotTwin.CoreSim.Analysis.Reports
             var rows = RenderReports.Joints(r);
             if (rows.Count == 0) return;
             p.H2(p.T("Eklemler", "Joints"));
-            p.Table(new[] { p.T("Eklem", "Joint"), p.T("Açı aralığı (°)", "Angle range (°)"), p.T("En yüksek hız", "Top speed"), p.T("Tepki kuvveti (N)", "Reaction force (N)"),
-                    p.T("Tepki momenti (N·m)", "Reaction moment (N·m)"), p.T("Sürücü torku (N·m)", "Drive torque (N·m)"), p.T("Güç (W)", "Power (W)"), p.T("İş (J)", "Work (J)") },
-                rows.Select(j => new[] { p.Name(j.Name), j.MaxAngleDeg - j.MinAngleDeg > 360 ? p.N((j.MaxAngleDeg - j.MinAngleDeg) / 360, "0.#") + " " + p.T("tur", "turns") : p.N(j.MinAngleDeg, "0.#") + " … " + p.N(j.MaxAngleDeg, "0.#"), p.N(j.MaxSpeed, "0.##"), p.N(j.PeakForce, "0.##"),
-                    p.N(j.PeakTorque), p.N(j.PeakDrive), p.N(j.PeakPower), p.N(j.WorkJ) }).ToList());
+            // [eklem-birim] each joint in its own units: a slider's travel in mm and its drive in N, a hinge's turn in ° and N·m
+            p.Table(new[] { p.T("Eklem", "Joint"), p.T("Aralık", "Range"), p.T("En yüksek hız", "Top speed"), p.T("Tepki kuvveti (N)", "Reaction force (N)"),
+                    p.T("Tepki momenti (N·m)", "Reaction moment (N·m)"), p.T("Sürücü", "Drive"), p.T("Güç (W)", "Power (W)"), p.T("İş (J)", "Work (J)") },
+                rows.Select(j => new[] { p.Name(j.Name),
+                    j.Linear ? p.N(j.MinMm, "0.#") + " … " + p.N(j.MaxMm, "0.#") + " mm"
+                    : j.MaxAngleDeg - j.MinAngleDeg > 360 ? p.N((j.MaxAngleDeg - j.MinAngleDeg) / 360, "0.#") + " " + p.T("tur", "turns") : p.N(j.MinAngleDeg, "0.#") + " … " + p.N(j.MaxAngleDeg, "0.#") + "°",
+                    p.N(j.MaxSpeed, "0.##") + " " + j.SpeedUnit, p.N(j.PeakForce, "0.##"),
+                    p.N(j.PeakTorque), p.N(j.PeakDrive) + " " + j.DriveUnit, p.N(j.PeakPower), p.N(j.WorkJ) }).ToList());
         }
 
         private static void ContactsSection(Page p, AnalysisResult r)
@@ -440,7 +444,7 @@ namespace RobotTwin.CoreSim.Analysis.Reports
             {
                 _english = english;
                 _nameOf = nameOf;
-                _culture = english ? CultureInfo.InvariantCulture : CultureInfo.GetCultureInfo("tr-TR");
+                _culture = english ? CultureInfo.InvariantCulture : Formats.TextCulture.Turkish;
             }
 
             public StringBuilder Sb { get; } = new StringBuilder();
