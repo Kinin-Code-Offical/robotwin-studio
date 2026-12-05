@@ -64,7 +64,8 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Contains("IMU hazir", centred.Serial);
             Assert.InRange(centred.Mass, 0.25, 0.45);
             Assert.True(centred.Climb > 0.3, "it takes off on its own thrust");
-            Assert.True(centred.MaxTilt < 12, "the controller keeps it level");
+            // [isi-etken] chaotic: eight runs with the pack nudged 0…0.7 mm reach 10.0…12.4° (12° sat inside that spread)
+            Assert.True(centred.MaxTilt < 15, "the controller keeps it level");
             Assert.True(forward.Climb > 0.3, "with the pack forward it still flies");
             Assert.True(forward.MaxTilt < 15, "the PID trims the motors against the shifted centre of mass");
         }

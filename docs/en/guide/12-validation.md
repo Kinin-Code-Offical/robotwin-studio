@@ -614,6 +614,21 @@ Each straight piece of a cable carrying a current by Biot–Savart's finite-segm
 
 **Test and limits:** `MagneticFieldTests`: the solenoid's field off its axis within 0.001 % of its turns summed one by one; the magnet's axial field equal to the formula; in the world a 40 W heater's leads out and back push each other off, each push within the field's floor of its rope's own Biot–Savart sum; a magnet's field lines close through it; a linear Hall sensor (SS49E) gives the field along its own Z axis as a ratiometric voltage, saturating past ±1000 G. A wire's own field on itself (its hoop force) is left out; a coil has no iron core (it is in air); two magnets still attract as magnet and steel. A pair of wires whose largest possible push is under a thousandth of the lighter one's weight is skipped; the wires' field is kept per ampere and made again when they have moved enough to change the push by that floor.
 
+### Parts at their own temperature
+
+Electrical parts run at their own temperature: an LED's light and forward voltage with its junction's (Broadcom Moonstone, AV02-0129EN), a ceramic capacitor by its class (EIA), an electrolytic's value and ESR in the cold, a microcontroller's clock with its resonator's or crystal's, a liquid-crystal display's response with its viscosity.
+
+| Case | Reference | RobotWin | Difference | Relative | Tolerance |
+|---|---|---|---|---|---|
+| <!--v:isi.led-red-->A red (AlInGaP) LED's light at a 75 °C junction, against 25 °C (read off its datasheet's chart) | 62.0 % | 62.7 % | +0.7 % | +1.1 % | ±3 points |
+| <!--v:isi.led-amber-->An amber LED, the same | 45.0 % | 44.6 % | −0.4 % | −0.8 % | ±3 points |
+| <!--v:isi.led-vf-alingap-->A 2.0 V LED's forward voltage drift, 20 mA, in a circuit from 25 to 75 °C | −1.80 mV/K | −1.81 mV/K | −0.01 mV/K | −0.4 % | ±15 % |
+| <!--v:isi.led-vf-ingan-->A 3.2 V (InGaN) LED, the same | −2.00 mV/K | −2.01 mV/K | −0.01 mV/K | −0.4 % | ±15 % |
+| <!--v:isi.electrolytic-cold-->A 100 µF electrolytic at −40 °C: its RC time constant with 1 kΩ (its value there) | 82.00 ms | 82.00 ms | 0 ms | ≈0 % | ±2 % |
+| <!--v:isi.tuning-fork-->A 32.768 kHz tuning-fork crystal at −10 °C: its day's drift (−0.034 ppm/K²) | −3.60 s/gün | −3.60 s/gün | 0 s/gün | ≈0 % | ±0.5 % |
+
+**Test and limits:** `PartTemperatureTests`. X7R and X5R within ±15 %, Y5V within +22/−82 %; the electrolytic's Z(−25)/Z(20) ≤ 4, Z(−40)/Z(20) ≤ 8; a ceramic resonator within ±0.2 % (−20…80 °C), an AT-cut crystal within ±10 ppm (−20…70 °C). The capacitor curves are their classes' typical ones, not a given maker's; a resonator's drift is taken as a straight slope to its datasheet's limit.
+
 ## 9. Against other programs
 
 The same scenario, with the same sizes, masses, friction and step, run in other programs as well. Each engine is set against the analytic answer for its own contact model: RobotWin's rolling resistance is in its reference, MuJoCo's soft contacts and spring–damper bounce are MuJoCo's. The scripts are in `tools/compare/`, the RobotWin side is `EngineComparisonTests`.

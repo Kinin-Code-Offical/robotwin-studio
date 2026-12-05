@@ -50,13 +50,20 @@ namespace RobotTwin.CoreSim.Firmware
 
         public Atmega328P(double clockHz = 16e6)
         {
-            ClockHz = clockHz;
+            NominalClockHz = clockHz;
             for (int i = 0; i < _eeprom.Length; i++) _eeprom[i] = 0xFF;
             for (int i = 0; i < _flash.Length; i++) _flash[i] = 0xFFFF;
             Reset();
         }
 
-        public double ClockHz { get; }
+        /// <summary>Its clock now (Hz): its nominal frequency off by its source's error at its temperature.</summary>
+        public double ClockHz => NominalClockHz * (1 + ClockError);
+
+        /// <summary>The frequency its clock is marked (Hz).</summary>
+        public double NominalClockHz { get; }
+
+        /// <summary>[isi-etken] Its clock's error (fraction): its crystal's or resonator's at its board's temperature.</summary>
+        public double ClockError { get; internal set; }
         public ulong Cycles { get; private set; }
         public int ProgramCounter => _pc * 2;
         public bool IsSleeping => _sleeping;

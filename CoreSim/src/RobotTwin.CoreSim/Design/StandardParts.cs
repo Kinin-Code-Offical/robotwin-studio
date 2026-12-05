@@ -243,7 +243,8 @@ namespace RobotTwin.CoreSim.Design
                 c => c.Add(new Capacitor(c.RefDes, c.Pin("A"), c.Pin("B"), c.Num("capacitance", 100e-9))
                 {
                     VoltageRating = c.Num("voltage", 50),
-                    SeriesResistance = c.Num("esr", 0)
+                    SeriesResistance = c.Num("esr", 0),
+                    Dielectric = c.Text("dielectric")   // [isi-etken] its value follows its class with temperature
                 }),
                 P("capacitance", "Kapasite", "100n", "F"), P("voltage", "Gerilim", "50", "V"), P("esr", "ESR", "0", "Ω"),
                 P("tolerance", "Tolerans", "10", "%"), P("dielectric", "Dielektrik", "X7R", "", "C0G", "X7R", "X5R", "Y5V", "Z5U"))
@@ -255,7 +256,8 @@ namespace RobotTwin.CoreSim.Design
                     VoltageRating = c.Num("voltage", 16),
                     SeriesResistance = c.Num("esr", 0.1),
                     LeakageResistance = 1e7,
-                    Polarized = true
+                    Polarized = true,
+                    Dielectric = "electrolytic"   // [isi-etken] its value and ESR in the cold
                 }),
                 P("capacitance", "Kapasite", "100u", "F"), P("voltage", "Gerilim", "16", "V"), P("esr", "ESR", "0.1", "Ω"),
                 P("tolerance", "Tolerans", "-20/+80", "%"))
@@ -379,7 +381,10 @@ namespace RobotTwin.CoreSim.Design
                 .TwoPin("A", "K", "2", "1");
 
             Def(lib, "led", "LED", Semiconductor, "D", SymbolKind.Led, "LED-5MM", "color",
-                c => c.Add(new Led(c.RefDes, c.Pin("A"), c.Pin("K"), c.Num("vf", 2.0), c.Num("if", 0.02))),
+                c => c.Add(new Led(c.RefDes, c.Pin("A"), c.Pin("K"), c.Num("vf", 2.0), c.Num("if", 0.02))
+                {
+                    LightTemperature = TemperatureEffects.LedT0(c.Text("color"), c.Num("vf", 2.0))   // [isi-etken] its colour's light against heat
+                }),
                 P("color", "Renk", "red", "", "red", "orange", "yellow", "green", "blue", "white", "ir", "uv"),
                 P("vf", "İleri gerilim", "2.0", "V"), P("if", "Nominal akım", "20m", "A"), P("vftol", "Vf dağılımı", "5", "%"))
                 .TwoPin("A", "K", "2", "1").Size(2, 2.4);

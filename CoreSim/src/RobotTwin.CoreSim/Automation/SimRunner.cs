@@ -625,7 +625,11 @@ namespace RobotTwin.CoreSim.Automation
             {
                 var mcu = new Atmega328P();
                 mcu.LoadHex(hex);
-                var cosim = new FirmwareCoSimulation(mcu, Compiled!, board.RefDes, supply);
+                var cosim = new FirmwareCoSimulation(mcu, Compiled!, board.RefDes, supply)
+                {
+                    // [isi-etken] its clock's source at its board's temperature (the world's; the room's in a circuit alone)
+                    ClockSource = FirmwareCoSimulation.ClockSourceOf(board.PartId), BoardTemperature = () => TemperatureOf(board.RefDes)
+                };
                 string key = board.RefDes;
                 cosim.SerialOutput += text => AppendSerial(key, text);
                 Avr.Add(cosim);

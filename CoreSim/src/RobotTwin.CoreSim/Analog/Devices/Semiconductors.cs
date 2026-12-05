@@ -297,14 +297,22 @@ namespace RobotTwin.CoreSim.Analog.Devices
             ThermalCapacitance = 1e-3;
             MaxJunctionTempC = 125.0;
             SetForwardPoint(forwardVoltage, ratedCurrent);
+            // [isi-etken] its forward voltage drifts as its datasheet's (AlInGaP −1.8, InGaN −2.0 mV/K): the band gap in its
+            // saturation current's temperature law that gives dV/dT = (Vj − Eg)/T − 3k/q at its rated current
+            double vj = forwardVoltage - ratedCurrent * SeriesResistance;
+            BandGap = vj - 300.15 * (TemperatureEffects.LedVfTempco(forwardVoltage) + 3 * AnalogMath.ThermalVoltage(27.0) / 300.15);
+            LightTemperature = TemperatureEffects.LedT0(null, forwardVoltage);
         }
 
         /// <summary>Current at which the LED reaches its nominal brightness.</summary>
         public double RatedCurrent { get; }
 
-        /// <summary>Light output relative to the rated current (0 = dark, 1 = nominal).</summary>
+        /// <summary>[isi-etken] Its material's characteristic temperature (K): its light falls as e^(−(Tj − 25)/T0); infinite for none.</summary>
+        public double LightTemperature { get; set; }
+
+        /// <summary>Light output relative to the rated current at 25 °C (0 = dark, 1 = nominal), its junction's temperature included.</summary>
         public double Brightness =>
-            IsFailed || Current <= 0.0 ? 0.0 : Math.Min(Current / RatedCurrent, 3.0);
+            IsFailed || Current <= 0.0 ? 0.0 : Math.Min(Current / RatedCurrent, 3.0) * TemperatureEffects.LedLight(Thermal?.TemperatureC ?? 25, LightTemperature);
 
         public override void Report(ISignalSink sink)
         {

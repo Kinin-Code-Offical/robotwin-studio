@@ -1065,6 +1065,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 double g = n.GStill + n.GRated;
                 foreach (var d in n.Devices)
                 {
+                    if (d is Capacitor cap) cap.BodyTempC = n.T;   // [isi-etken] a capacitor at its part's temperature
                     if (d is DcMotor || d is Battery || DeviceThermal(d) is not { } ts || ts.Driven) continue;
                     ts.AmbientOverride = n.T;
                     ts.ResistanceToAmbient = g > 0 ? Math.Max(0, ts.ThermalResistance - 1 / g) : ts.ThermalResistance;

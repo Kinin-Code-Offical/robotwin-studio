@@ -57,6 +57,9 @@ namespace RobotTwin.CoreSim.Sandbox
         private List<InductionCoil>? _coils;
         private List<EddyTube>? _tubes;
 
+        /// <summary>[isi-etken] How much slower a liquid-crystal display on this object answers than at 25 °C (its temperature's viscosity).</summary>
+        public double DisplayResponseFactor(string objectId) => TemperatureEffects.LcdResponseFactor(TemperatureOf(objectId));
+
         /// <summary>Electrical conductivity (S/m) of the metals a tube can carry eddy currents in, by the world's material names.</summary>
         public static double ElectricalConductivity(string? material) => (material ?? string.Empty).ToUpperInvariant() switch
         {

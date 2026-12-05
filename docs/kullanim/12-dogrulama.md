@@ -614,6 +614,21 @@ Akım taşıyan kablonun her düz parçası Biot–Savart'ın sonlu doğru parç
 
 **Test ve sınırlar:** `MagneticFieldTests`: solenoidin eksen dışındaki alanı sarımlarının tek tek toplamıyla %0,001 içinde; mıknatısın eksenel alanı formülüyle birebir; dünyada 40 W ısıtıcının gidiş ve dönüş kabloları birbirini iter, her birine etki kendi ipinin Biot–Savart hesabıyla alanın tabanı içinde; mıknatısın alan çizgileri içinden geçip kapanır; doğrusal Hall sensörü (SS49E) kendi Z ekseni boyunca alanı besleme oranlı gerilim olarak verir, ±1000 G ötesinde doyar. Telin kendi alanının kendisine etkisi (çember kuvveti) yok; bobin demir çekirdeksiz (havada) sayılır; iki mıknatıs birbirini hâlâ mıknatıs ve çelik gibi çeker. Bir tel çiftinin olası en büyük itişi hafif telin ağırlığının binde birinin altındaysa atlanır; tellerin alanı amper başına saklanır ve itiş bu taban kadar değişebilecek kadar oynadıklarında yeniden kurulur.
 
+### Parçaların sıcaklığı
+
+Elektrik parçaları kendi sıcaklıklarında çalışır: LED'in ışığı ve ileri gerilimi bağlantı sıcaklığıyla (Broadcom Moonstone, AV02-0129EN), seramik kondansatör sınıfıyla (EIA), elektrolitik değeri ve ESR'si soğukta, mikrodenetleyicinin saati rezonatörünün ya da kristalinin sıcaklığıyla, sıvı kristal ekranın tepkisi viskozitesiyle.
+
+| Durum | Referans | RobotWin | Fark | Bağıl | Tolerans |
+|---|---|---|---|---|---|
+| <!--v:isi.led-red-->Kırmızı (AlInGaP) LED'in 75 °C bağlantıda ışığı, 25 °C'ye göre (veri sayfasının eğrisinden okunan) | 62,0 % | 62,7 % | +0,7 % | +1,1 % | ±3 puan |
+| <!--v:isi.led-amber-->Kehribar LED, aynı | 45,0 % | 44,6 % | −0,4 % | −0,8 % | ±3 puan |
+| <!--v:isi.led-vf-alingap-->2,0 V'luk LED'in ileri gerilim kayması, 20 mA, devrede 25 → 75 °C | −1,80 mV/K | −1,81 mV/K | −0,01 mV/K | −0,4 % | ±%15 |
+| <!--v:isi.led-vf-ingan-->3,2 V'luk (InGaN) LED, aynı | −2,00 mV/K | −2,01 mV/K | −0,01 mV/K | −0,4 % | ±%15 |
+| <!--v:isi.electrolytic-cold-->100 µF elektrolitik −40 °C'de: RC zaman sabiti, 1 kΩ (o sıcaklıktaki değeri) | 82,00 ms | 82,00 ms | 0 ms | ≈0 % | ±%2 |
+| <!--v:isi.tuning-fork-->32,768 kHz diyapazon kristali −10 °C'de: günlük sapma (−0,034 ppm/K²) | −3,60 s/gün | −3,60 s/gün | 0 s/gün | ≈0 % | ±%0,5 |
+
+**Test ve sınırlar:** `PartTemperatureTests`. X7R ve X5R ±%15 içinde, Y5V +%22/−%82 içinde; elektrolitiğin Z(−25)/Z(20) ≤ 4, Z(−40)/Z(20) ≤ 8; seramik rezonatör ±%0,2 (−20…80 °C), AT kristal ±10 ppm (−20…70 °C). Kondansatör eğrileri sınıflarının tipik eğrileridir, belirli bir üreticinin değil; rezonatörün sıcaklıkla değişimi veri sayfasının sınırına giden düz bir eğim olarak alınır.
+
 ## 9. Diğer programlarla karşılaştırma
 
 Aynı senaryo, aynı boyutlar, kütleler, sürtünme ve adım, başka programlarda da koşturuldu. Her motor kendi temas modelinin analitik yanıtıyla karşılaştırılır: RobotWin'in yuvarlanma direnci kendi referansında, MuJoCo'nun yumuşak temasları ve yay–sönüm sekmesi kendisinde. Betikler `tools/compare/` klasöründe, RobotWin tarafı `EngineComparisonTests`.

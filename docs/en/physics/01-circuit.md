@@ -130,6 +130,16 @@ flowchart LR
 
 The charger is a 4.2 V-per-cell regulator limited to $`I_\text{charge}`$: constant current until the cell reaches 4.2 V, then constant voltage with a tapering current.
 
+### Parts at their own temperature
+
+Every part runs at its own temperature: its body's in the world's heat network, its junction's or its winding's above that. A resistor follows its temperature coefficient, a diode's junction its saturation current's law, a cell its cold (above), a motor its winding's copper and its magnets.
+
+- **LED:** its light falls as e^(−(Tj − 25 °C)/T0): T0 = 107 K for red AlInGaP, 62 K for amber, orange and yellow, 650 K for green InGaN, flat for blue and white. Its forward voltage drifts −1.8 mV/K (AlInGaP) or −2.0 mV/K (InGaN). Both are fitted to Broadcom's Moonstone curves (AV02-0129EN).
+- **Ceramic capacitor:** its value by its class's typical curve (C0G flat; X7R and X5R within ±15 %; Y5V +22/−82 %; Z5U).
+- **Aluminium electrolytic:** −18 % of its value and 7.5 times its ESR at −40 °C.
+- **Microcontroller clock:** an Uno's ceramic resonator −36 ppm/K (±0.2 % over −20…80 °C); a Nano's AT-cut crystal Bechmann's cubic, within ±10 ppm; a tuning fork −0.034 ppm/K². Its millis() and its timers run with it, at its board's temperature.
+- **Liquid-crystal display:** its response slows with its viscosity, Arrhenius at 0.4 eV: 4 times at 0 °C, 16 times at −20 °C (`DisplayResponseFactor`).
+
 ## Losses and failures
 
 Every device reports its instantaneous power loss; the [heat network](03-heat.md) turns it into temperature. Devices driven beyond their ratings fail as real ones do: a resistor burns open, a MOSFET's gate oxide punches through, a lithium cell goes into thermal runaway, a cable melts. A failed device stays in the circuit in its new state (open / short).

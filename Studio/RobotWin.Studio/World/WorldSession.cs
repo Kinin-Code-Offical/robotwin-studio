@@ -684,7 +684,12 @@ namespace RobotWin.Studio.World
                     var mcu = new Atmega328P();
                     mcu.LoadHex(hex);
                     string refDes = prog.RefDes;
-                    var cosim = new FirmwareCoSimulation(mcu, circuit.Compiled, refDes, () => Simulator == null ? 0 : circuit.Compiled.PinVoltage(Simulator, refDes, "5V"));
+                    var cosim = new FirmwareCoSimulation(mcu, circuit.Compiled, refDes, () => Simulator == null ? 0 : circuit.Compiled.PinVoltage(Simulator, refDes, "5V"))
+                    {
+                        // [isi-etken] its clock's source at its board's temperature, as the headless runner's
+                        ClockSource = FirmwareCoSimulation.ClockSourceOf(prog.Definition.Id),
+                        BoardTemperature = () => Physics?.TemperatureOf(prog.ObjectId) ?? World?.Environment.AmbientC ?? 25
+                    };
                     cosim.SerialOutput += text =>
                     {
                         if (SerialRouted(cosim)) AppendSerial(where, text);   // [radio] only while the USB cable is plugged

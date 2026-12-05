@@ -151,6 +151,17 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public double Capacitance { get; set; }
 
+        /// <summary>[isi-etken] Its dielectric ("C0G", "X7R", "X5R", "Y5V", "Z5U", "electrolytic"; empty: none), which sets how its value and ESR follow its temperature.</summary>
+        public string Dielectric { get; set; } = string.Empty;
+
+        /// <summary>[isi-etken] Its body's temperature (°C) from the world's heat; NaN: the circuit's ambient.</summary>
+        public double BodyTempC { get; set; } = double.NaN;
+
+        private double _cEff, _esrEff;
+
+        /// <summary>Its value now, at its temperature (F).</summary>
+        public double EffectiveCapacitance => _cEff > 0 ? _cEff : Capacitance;
+
         /// <summary>Equivalent series resistance in ohms (0 = ideal).</summary>
         public double SeriesResistance { get; set; }
 
@@ -186,6 +197,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public override void BeginStep(StepInfo step)
         {
+            double tempC = double.IsNaN(BodyTempC) ? step.AmbientTempC : BodyTempC;
+            _cEff = Capacitance * TemperatureEffects.CapacitanceFactor(Dielectric, tempC);
+            _esrEff = SeriesResistance * TemperatureEffects.EsrFactor(Dielectric, tempC);
             if (step.IsDc || IsFailed)
             {
                 _geq = 0.0;
@@ -195,19 +209,19 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
             if (step.Trapezoidal)
             {
-                _geq = 2.0 * Capacitance / step.Dt;
+                _geq = 2.0 * _cEff / step.Dt;
                 _ieq = -_geq * _vPrev - _iPrev;
             }
             else
             {
-                _geq = Capacitance / step.Dt;
+                _geq = _cEff / step.Dt;
                 _ieq = -_geq * _vPrev;
             }
         }
 
         public override void Stamp(StampContext ctx)
         {
-            if (SeriesResistance > 0.0) ctx.AddConductance(A, _plate, 1.0 / SeriesResistance);
+            if (SeriesResistance > 0.0) ctx.AddConductance(A, _plate, 1.0 / (_esrEff > 0 ? _esrEff : SeriesResistance));
 
             if (Failure == FailureMode.Short)
             {

@@ -43,6 +43,17 @@ namespace RobotTwin.CoreSim.Firmware
         public string BoardRefDes { get; }
 
         private double _epochTime = double.NaN;
+        private double _clockCheck = double.NegativeInfinity;
+
+        /// <summary>[isi-etken] Its board's temperature (°C), when it sits in a world: its clock source's frequency follows it.</summary>
+        public Func<double>? BoardTemperature { get; set; }
+
+        /// <summary>[isi-etken] What clocks it: an Uno's ceramic resonator unless set.</summary>
+        public ClockSource ClockSource { get; set; } = ClockSource.CeramicResonator;
+
+        /// <summary>[isi-etken] A board's clock source by its part: a Nano's quartz crystal, an Uno's (and the rest's) ceramic resonator.</summary>
+        public static ClockSource ClockSourceOf(string? partId) =>
+            (partId ?? string.Empty).IndexOf("nano", StringComparison.OrdinalIgnoreCase) >= 0 ? ClockSource.AtCutCrystal : ClockSource.CeramicResonator;
         private ulong _epochCycles;
 
         /// <summary>[debug] Breakpoints and stepping (<see cref="AttachDebugger"/>); null until a debugger is attached.</summary>
@@ -135,6 +146,23 @@ namespace RobotTwin.CoreSim.Firmware
 
             FeedInputs(now);
             FeedUartRx(now);
+
+            if (BoardTemperature != null && now - _clockCheck >= 0.05)
+            {
+                // [isi-etken] its clock at its board's temperature; the epoch moves to now so time runs on without a jump
+                _clockCheck = now;
+                double error = TemperatureEffects.ClockError(ClockSource, BoardTemperature());
+                if (double.IsFinite(error) && error != Mcu.ClockError)
+                {
+                    if (!double.IsNaN(_epochTime))
+                    {
+                        _epochTime += ((long)Mcu.Cycles - (long)_epochCycles) / Mcu.ClockHz;
+                        _epochCycles = Mcu.Cycles;
+                    }
+
+                    Mcu.ClockError = error;
+                }
+            }
 
             ulong startCycle = Mcu.Cycles;
             Mcu.PortLog.Clear();

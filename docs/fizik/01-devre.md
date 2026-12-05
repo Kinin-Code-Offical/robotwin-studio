@@ -130,6 +130,16 @@ flowchart LR
 
 Şarj, akımı $`I_\text{şarj}`$ ile sınırlı bir 4,2 V/hücre regülatörüdür: hücre 4,2 V'a ulaşana kadar sabit akım, sonra sabit gerilimde azalan akım.
 
+### Parçaların kendi sıcaklığı
+
+Her parça kendi sıcaklığında çalışır: gövdesininki dünyanın ısı ağında, bağlantısınınki ya da sargısınınki onun üstünde. Direnç sıcaklık katsayısını, diyotun bağlantısı doyma akımının yasasını, pil soğuğunu (yukarıda), motor sargısının bakırını ve mıknatıslarını izler.
+
+- **LED:** ışığı e^(−(Tj − 25 °C)/T0) ile düşer: T0 kırmızı AlInGaP için 107 K, kehribar, turuncu ve sarı için 62 K, yeşil InGaN için 650 K; mavi ve beyazda düz. İleri gerilimi −1,8 mV/K (AlInGaP) ya da −2,0 mV/K (InGaN) kayar. İkisi de Broadcom Moonstone eğrilerine uydurulmuştur (AV02-0129EN).
+- **Seramik kondansatör:** değeri sınıfının tipik eğrisiyle (C0G düz; X7R ve X5R ±%15 içinde; Y5V +%22/−%82; Z5U).
+- **Alüminyum elektrolitik:** −40 °C'de değeri %18 azalır, ESR'si 7,5 katına çıkar.
+- **Mikrodenetleyici saati:** Uno'nun seramik rezonatörü −36 ppm/K (−20…80 °C'de ±%0,2); Nano'nun AT kesim kristali Bechmann kübiği, ±10 ppm içinde; diyapazon kristali −0,034 ppm/K². millis() ve zamanlayıcılar onunla, kartın sıcaklığında yürür.
+- **Sıvı kristal ekran:** tepkisi viskozitesiyle yavaşlar, Arrhenius 0,4 eV: 0 °C'de 4 kat, −20 °C'de 16 kat (`DisplayResponseFactor`).
+
 ## Kayıplar ve arızalar
 
 Her eleman anlık güç kaybını raporlar; [ısı ağı](03-isi.md) bunu sıcaklığa çevirir. Sınırlarının dışında sürülen elemanlar gerçekteki gibi bozulur: direnç yanar (açık devre), MOSFET'in kapı oksidi delinir, lityum pil termal kaçağa girer, kablo erir. Bozulan eleman devrede yeni durumuyla (açık / kısa) kalır.

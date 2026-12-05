@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Parts at their own temperature (isi-etken):** an LED's light falls with its junction's heat as its datasheet's curves (red e^(−ΔT/107 K), amber 62 K, green 650 K, blue flat; Broadcom Moonstone) and its forward voltage drifts −1.8 or −2.0 mV/K as they say; a ceramic capacitor follows its class (C0G, X7R, X5R, Y5V, Z5U) and an electrolytic loses value and gains ESR in the cold; a microcontroller's clock follows its board's temperature (an Uno's resonator, a Nano's crystal), so millis() drifts; a liquid-crystal display answers slower in the cold. Batteries, resistors, diodes and motors already did. Tests: PartTemperatureTests.
 - **Undo, redo and dry runs for the API's edits (api-atomik):** `edit.undo` and `edit.redo` take the last world, circuit, board or part edit back and again (50 deep); every edit takes `dry_run`. A test sends each method that changes the run a call that goes wrong further in and checks the world is left as it was.
 - **A part's temperatures apart (h-isil-ayrim):** `thermal.list` gives its surface's hottest and mean, its core, its mean and its range; a plastic block cooling in the air reads its skin cooler than its core.
 - **Contact forces and impact durations (h-temas-kuvvet):** `contacts.list` gives each contact's point, normal and friction force, slip speed and overlap; an `impact` event carries its peak force, contact time, speed and impulse. A box held on a 20° slope reads m g cos θ and m g sin θ to the percent.
