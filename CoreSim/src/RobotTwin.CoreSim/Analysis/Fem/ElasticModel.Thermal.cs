@@ -1,0 +1,312 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RobotTwin.CoreSim.Analysis.Numerics;
+using RobotTwin.CoreSim.Mechanics;
+
+namespace RobotTwin.CoreSim.Analysis.Fem
+{
+    /// <summary>[fem-isil-gerilme] How heat leaves or enters a part in a steady conduction solve.</summary>
+    public sealed class ThermalBoundary
+    {
+        /// <summary>A node's held temperature (°C), null where it is free.</summary>
+        public Func<Vec3, double?>? Held { get; set; }
+
+        /// <summary>Film coefficient to the surroundings h (W/m²·K); 0: no convection.</summary>
+        public double Film { get; set; }
+
+        /// <summary>The surroundings' temperature (°C).</summary>
+        public double Ambient { get; set; } = 20;
+
+        /// <summary>Which surface faces the film acts on (their middle); null: every face.</summary>
+        public Func<Vec3, bool>? FilmOn { get; set; }
+
+        /// <summary>Heat flux into the part through faces (W/m², by the face's middle).</summary>
+        public List<(Func<Vec3, bool> Where, double WattsPerM2)> Fluxes { get; } = new List<(Func<Vec3, bool>, double)>();
+    }
+
+    /// <summary>[fem-isil-gerilme] One material's layer of a part and the stress in it (Pa, at the elements' middles).</summary>
+    public sealed class LayerStress
+    {
+        public string Material { get; set; } = "";
+        public int Elements { get; set; }
+        public double Volume { get; set; }
+
+        /// <summary>The stress along the report's axis: its least, greatest and volume mean.</summary>
+        public double MinAxial { get; set; }
+        public double MaxAxial { get; set; }
+        public double MeanAxial { get; set; }
+
+        public double MaxVonMises { get; set; }
+        public double SafetyFactor { get; set; }
+    }
+
+    /// <summary>
+    /// [fem-isil-gerilme] Thermal stress from a temperature field. Each node has a temperature (the world's heat field, or
+    /// this part's own steady conduction <see cref="SolveTemperature"/>); at a Gauss point the free thermal strain is
+    /// α·(T − T_ref)·I of the element's own material, its equivalent nodal loads ∫Bᵀ·D·ε_th dV, and the stress
+    /// D·(ε − ε_th). Elements may each have their material (a bimetal strip, a layered board), and the stress is
+    /// reported layer by layer.
+    /// </summary>
+    public sealed partial class ElasticModel
+    {
+        private StructuralMaterial[]? _elementMaterials;
+
+        /// <summary>Each element's material (null entries, or none: <see cref="Material"/>). Set before assembling.</summary>
+        public StructuralMaterial[]? ElementMaterials
+        {
+            get => _elementMaterials;
+            set
+            {
+                _elementMaterials = value;
+                Stiffness = null;   // assembled again with them
+            }
+        }
+
+        public StructuralMaterial MaterialOf(int element) =>
+            _elementMaterials != null && element < _elementMaterials.Length && _elementMaterials[element] is { } m ? m : Material;
+
+        /// <summary>Gives each element the material where its middle is.</summary>
+        public void SetMaterials(Func<Vec3, StructuralMaterial> at)
+        {
+            var list = new StructuralMaterial[Mesh.Elements.Count];
+            for (int e = 0; e < list.Length; e++) list[e] = at(Middle(Mesh.Elements[e]));
+            ElementMaterials = list;
+        }
+
+        /// <summary>Each node's temperature (°C); null: the part is at <see cref="ReferenceTemperature"/> (bar <see cref="ThermalStrain"/>).</summary>
+        public double[]? NodeTemperature { get; set; }
+
+        /// <summary>The temperature the part has no thermal strain at (°C): where it was made or assembled.</summary>
+        public double ReferenceTemperature { get; set; } = 20;
+
+        /// <summary>Samples a temperature field at the nodes (the world's heat field, a formula).</summary>
+        public void SetTemperature(Func<Vec3, double> at)
+        {
+            var t = new double[Mesh.Nodes.Count];
+            for (int i = 0; i < t.Length; i++) t[i] = at(Mesh.Nodes[i]);
+            NodeTemperature = t;
+        }
+
+        /// <summary>The free thermal strain of a material at a node, beyond the part's uniform <see cref="ThermalStrain"/>.</summary>
+        private double FreeStrainAt(StructuralMaterial m, int node) =>
+            NodeTemperature == null ? 0 : m.Alpha * (NodeTemperature[node] - ReferenceTemperature);
+
+        private Vec3 Middle(int[] el) => (Mesh.Nodes[el[0]] + Mesh.Nodes[el[1]] + Mesh.Nodes[el[2]] + Mesh.Nodes[el[3]]) / 4;
+
+        /// <summary>Equivalent nodal loads of the thermal strain: ∫ Bᵀ·D·ε_th dV = (3λ+2μ)·∫ ε_th·∇N dV, element by element.</summary>
+        private void AddThermalLoad(double[] f)
+        {
+            if (ThermalStrain == 0 && NodeTemperature == null) return;
+            var n = new double[10];
+            var dn = new double[30];
+            var g = new double[30];
+            // a temperature varying across the element (quadratic on T10) times ∇N: degree 3, the five-point rule
+            var rules = NodeTemperature != null ? Gauss5 : Mesh.Order == 2 ? Gauss4 : new[] { new[] { 0.25, 0.25, 0.25, 0.25 } };
+            var weights = NodeTemperature != null ? Gauss5W : Mesh.Order == 2 ? Gauss4W : new[] { 1.0 / 6 };
+            for (int e = 0; e < Mesh.Elements.Count; e++)
+            {
+                var el = Mesh.Elements[e];
+                var me = MaterialOf(e);
+                double k = 3 * me.Lame + 2 * me.ShearModulus;
+                for (int q = 0; q < rules.Length; q++)
+                {
+                    double det = Gradients(el, rules[q], n, dn, g);
+                    double strain = ThermalStrain;
+                    if (NodeTemperature != null)
+                    {
+                        double t = 0;
+                        for (int a = 0; a < _npe; a++) t += n[a] * NodeTemperature[el[a]];
+                        strain += me.Alpha * (t - ReferenceTemperature);
+                    }
+
+                    double w = weights[q] * Math.Abs(det) * k * strain;
+                    for (int a = 0; a < _npe; a++)
+                    {
+                        int o = 3 * el[a];
+                        f[o] += w * g[3 * a];
+                        f[o + 1] += w * g[3 * a + 1];
+                        f[o + 2] += w * g[3 * a + 2];
+                    }
+                }
+            }
+        }
+
+        // the 7-point rule on a triangle (degree 5, Dunavant): area coordinates and weights
+        private static readonly double[][] Tri7 =
+        {
+            new[] { 1.0 / 3, 1.0 / 3, 1.0 / 3 },
+            new[] { 0.0597158717, 0.4701420641, 0.4701420641 }, new[] { 0.4701420641, 0.0597158717, 0.4701420641 }, new[] { 0.4701420641, 0.4701420641, 0.0597158717 },
+            new[] { 0.7974269853, 0.1012865073, 0.1012865073 }, new[] { 0.1012865073, 0.7974269853, 0.1012865073 }, new[] { 0.1012865073, 0.1012865073, 0.7974269853 }
+        };
+
+        private static readonly double[] Tri7W = { 0.225, 0.1323941527, 0.1323941527, 0.1323941527, 0.1259391805, 0.1259391805, 0.1259391805 };
+
+        /// <summary>A surface face's shape functions at area coordinates l (a, b, c, ab, bc, ca; the linear three when it has no mid nodes).</summary>
+        private static int FaceShape(int[] face, double[] l, double[] n)
+        {
+            if (face.Length < 6 || face[3] < 0)
+            {
+                n[0] = l[0];
+                n[1] = l[1];
+                n[2] = l[2];
+                return 3;
+            }
+
+            n[0] = l[0] * (2 * l[0] - 1);
+            n[1] = l[1] * (2 * l[1] - 1);
+            n[2] = l[2] * (2 * l[2] - 1);
+            n[3] = 4 * l[0] * l[1];
+            n[4] = 4 * l[1] * l[2];
+            n[5] = 4 * l[2] * l[0];
+            return 6;
+        }
+
+        /// <summary>
+        /// The part's steady temperature: k·∇²T = 0 inside (each element its material's k), held temperatures, a film
+        /// h·(T − T∞) and fluxes on the surface; the same mesh and shape functions as the stress. Sets
+        /// <see cref="NodeTemperature"/> and returns it.
+        /// </summary>
+        public double[] SolveTemperature(ThermalBoundary boundary)
+        {
+            int nn = Mesh.Nodes.Count;
+            var k = SparseMatrix.FromNodeGraph(nn, Mesh.Elements, 1);
+            var b = new double[nn];
+            var n = new double[10];
+            var dn = new double[30];
+            var g = new double[30];
+            var rules = Mesh.Order == 2 ? Gauss4 : new[] { new[] { 0.25, 0.25, 0.25, 0.25 } };
+            var weights = Mesh.Order == 2 ? Gauss4W : new[] { 1.0 / 6 };
+            for (int e = 0; e < Mesh.Elements.Count; e++)
+            {
+                var el = Mesh.Elements[e];
+                double c = MaterialOf(e).Conductivity;
+                for (int q = 0; q < rules.Length; q++)
+                {
+                    double w = weights[q] * Math.Abs(Gradients(el, rules[q], n, dn, g)) * c;
+                    for (int a = 0; a < _npe; a++)
+                    for (int bb = 0; bb < _npe; bb++)
+                        k.Values[k.Find(el[a], el[bb])] += w * (g[3 * a] * g[3 * bb] + g[3 * a + 1] * g[3 * bb + 1] + g[3 * a + 2] * g[3 * bb + 2]);
+                }
+            }
+
+            // film and fluxes over the surface faces
+            var fn = new double[6];
+            foreach (var face in Mesh.Surface)
+            {
+                Vec3 pa = Mesh.Nodes[face[0]], pb = Mesh.Nodes[face[1]], pc = Mesh.Nodes[face[2]];
+                double area = (pb - pa).Cross(pc - pa).Length / 2;
+                var mid = (pa + pb + pc) / 3;
+                double h = boundary.Film > 0 && (boundary.FilmOn == null || boundary.FilmOn(mid)) ? boundary.Film : 0;
+                double flux = 0;
+                foreach (var (where, watts) in boundary.Fluxes)
+                    if (where(mid)) flux += watts;
+                if (h == 0 && flux == 0) continue;
+                for (int q = 0; q < Tri7.Length; q++)
+                {
+                    int cnt = FaceShape(face, Tri7[q], fn);
+                    double w = Tri7W[q] * area;
+                    for (int a = 0; a < cnt; a++)
+                    {
+                        b[face[a]] += w * fn[a] * (h * boundary.Ambient + flux);
+                        if (h == 0) continue;
+                        for (int bb = 0; bb < cnt; bb++) k.Values[k.Find(face[a], face[bb])] += w * h * fn[a] * fn[bb];
+                    }
+                }
+            }
+
+            // held nodes: the unknown is the departure from the held values (zero there)
+            var held = new bool[nn];
+            var lift = new double[nn];
+            bool any = false;
+            if (boundary.Held != null)
+                for (int i = 0; i < nn; i++)
+                    if (boundary.Held(Mesh.Nodes[i]) is double t)
+                    {
+                        held[i] = true;
+                        lift[i] = t;
+                        any = true;
+                    }
+
+            if (any)
+            {
+                var kl = new double[nn];
+                k.Multiply(lift, kl);
+                for (int i = 0; i < nn; i++) b[i] -= kl[i];
+            }
+
+            var x = new double[nn];
+            ConjugateGradient.Solve(k, b, x, any ? held : null, 1e-12);
+            for (int i = 0; i < nn; i++) x[i] = held[i] ? lift[i] : x[i] + lift[i];
+            NodeTemperature = x;
+            return x;
+        }
+
+        /// <summary>
+        /// The stress in each material's layer, at the elements' middles: along <paramref name="axis"/> (a strip's length)
+        /// its least, greatest and volume mean, and the greatest von Mises with its safety factor against that material.
+        /// </summary>
+        public List<LayerStress> Layers(FemSolution sol, Vec3 axis)
+        {
+            axis = axis.Normalized();
+            var n = new double[10];
+            var dn = new double[30];
+            var g = new double[30];
+            var centre = new[] { 0.25, 0.25, 0.25, 0.25 };
+            var layers = new Dictionary<StructuralMaterial, LayerStress>();
+            var sums = new Dictionary<StructuralMaterial, double>();
+            var u = sol.Displacement;
+            for (int e = 0; e < Mesh.Elements.Count; e++)
+            {
+                var el = Mesh.Elements[e];
+                var me = MaterialOf(e);
+                double det = Gradients(el, centre, n, dn, g);
+                double exx = 0, eyy = 0, ezz = 0, gxy = 0, gyz = 0, gzx = 0, t = 0;
+                for (int a = 0; a < _npe; a++)
+                {
+                    int na = el[a];
+                    double ux = u[3 * na], uy = u[3 * na + 1], uz = u[3 * na + 2];
+                    double gx = g[3 * a], gy = g[3 * a + 1], gz = g[3 * a + 2];
+                    exx += ux * gx;
+                    eyy += uy * gy;
+                    ezz += uz * gz;
+                    gxy += ux * gy + uy * gx;
+                    gyz += uy * gz + uz * gy;
+                    gzx += uz * gx + ux * gz;
+                    if (NodeTemperature != null) t += n[a] * NodeTemperature[na];
+                }
+
+                double lam = me.Lame, mu = me.ShearModulus;
+                double free = ThermalStrain + (NodeTemperature != null ? me.Alpha * (t - ReferenceTemperature) : 0);
+                double tr = lam * (exx + eyy + ezz) - (3 * lam + 2 * mu) * free;
+                double sxx = tr + 2 * mu * exx, syy = tr + 2 * mu * eyy, szz = tr + 2 * mu * ezz, txy = mu * gxy, tyz = mu * gyz, tzx = mu * gzx;
+                double along = axis.X * (sxx * axis.X + txy * axis.Y + tzx * axis.Z)
+                             + axis.Y * (txy * axis.X + syy * axis.Y + tyz * axis.Z)
+                             + axis.Z * (tzx * axis.X + tyz * axis.Y + szz * axis.Z);
+                double vm = Math.Sqrt(0.5 * ((sxx - syy) * (sxx - syy) + (syy - szz) * (syy - szz) + (szz - sxx) * (szz - sxx)) + 3 * (txy * txy + tyz * tyz + tzx * tzx));
+                double v = Math.Abs(det) / 6;
+                if (!layers.TryGetValue(me, out var layer))
+                {
+                    layer = new LayerStress { Material = me.Name, MinAxial = double.PositiveInfinity, MaxAxial = double.NegativeInfinity };
+                    layers[me] = layer;
+                    sums[me] = 0;
+                }
+
+                layer.Elements++;
+                layer.Volume += v;
+                layer.MinAxial = Math.Min(layer.MinAxial, along);
+                layer.MaxAxial = Math.Max(layer.MaxAxial, along);
+                layer.MaxVonMises = Math.Max(layer.MaxVonMises, vm);
+                sums[me] += along * v;
+            }
+
+            foreach (var (m, layer) in layers)
+            {
+                layer.MeanAxial = layer.Volume > 0 ? sums[m] / layer.Volume : 0;
+                layer.SafetyFactor = layer.MaxVonMises > 0 ? m.Yield / layer.MaxVonMises : double.PositiveInfinity;
+            }
+
+            return layers.Values.ToList();
+        }
+    }
+}

@@ -119,6 +119,14 @@ Görmek için: **Görünüm → Isı kamerası (dünya)**. Fare bir parçanın �
 
 **Isıl genleşme.** Bir parçanın çarpışma şekli oda sıcaklığındaki çizilmiş boyutudur, 1 + α·(T − T_oda) ile ölçeklenir (kutu, küre, silindir, dışbükey gövde; ağ ya da çok parçalı parça boyutunu korur). Düz yataklı bir menteşe (bronz ya da plastik burç, baskı deliğinde pim) çapın %0,25'i çalışma boşluklu bir delikteki mildir: mil deliğinden fazla büyüyünce geçme Lamé basıncıyla sıkar, göbeği çapının iki katı dolu mil için p = δ / (d·[(1/E_h)·((D² + d²)/(D² − d²) + ν_h) + (1/E_s)·(1 − ν_s)]), yatağın sürtünmesi de eklemi μ·p·π·d·L·d/2 ile tutar: sıcak mil soğuk burçta sıkışır. Büyürken başka parçalar arasında sıkışan rijit parça E·α·ΔT ısıl gerilmesini taşımaz; esnek parça taşır (bkz. Esnek gövdeler).
 
+### FEM'de ısıl gerilme
+
+Gerilme analizi parçanın her düğümünde bir sıcaklıkla çalışır. Sıcaklık dünyanın ısı alanından ya da parçanın kendi kararlı ısı iletim çözümünden gelir. İkincisinde aynı ağ ve aynı T10 elemanlarla $`\nabla\cdot(k\,\nabla T) = 0`$ çözülür; sınırda sabit sıcaklık, ısı akısı ve $`h\,(T - T_\infty)`$ taşınımı verilir.
+
+Her Gauss noktasında elemanın kendi malzemesiyle serbest ısıl şekil değiştirme $`\varepsilon_{th} = \alpha\,(T - T_{ref})\,I`$ olur. Eşdeğer düğüm yükleri $`\int B^T D\,\varepsilon_{th}\,dV`$, gerilme $`D\,(\varepsilon - \varepsilon_{th})`$. Elemanların her biri ayrı malzemede olabilir: bimetal şerit, katmanlı kart. Gerilme katman katman raporlanır: bir eksen boyunca en küçük, en büyük ve hacim ortalaması gerilme, en büyük von Mises ve o katmanın malzemesine göre güvenlik katsayısı. Bir düğümün güvenlik katsayısı, ona değen en zayıf malzemenin akmasıyla bulunur.
+
+İki ucu tutulmuş çubuk $`-E\,\alpha\,\Delta T`$ ile sıkışır. Bir yüzü sıcak serbest plaka gerilmesiz $`\kappa = \alpha\,\Delta T/h`$ eğrilir. Invar–pirinç şeridin eğriliği Timoshenko'nun formülünü %0,3 içinde verir; pirinç katman ortalamada sıkışır, Invar çekilir, ikisinin kuvvetleri dengelenir (bkz. [Doğrulama](../kullanim/12-dogrulama.md)).
+
 ## Geçerlilik aralığı
 
 Modelin doğruluğu aşağıdaki aralıkta ölçülmüştür; her sayının testi [Doğrulama](../kullanim/12-dogrulama.md) bölümündedir.

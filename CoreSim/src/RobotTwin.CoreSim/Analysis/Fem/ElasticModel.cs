@@ -154,31 +154,6 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// </summary>
         public double ThermalStrain { get; set; }
 
-        /// <summary>Equivalent nodal loads of the thermal strain: ∫ Bᵀ·D·(α·ΔT·I) dV = (3λ+2μ)·α·ΔT·∫∇N dV.</summary>
-        private void AddThermalLoad(double[] f)
-        {
-            if (ThermalStrain == 0) return;
-            double k = (3 * Material.Lame + 2 * Material.ShearModulus) * ThermalStrain;
-            var n = new double[10];
-            var dn = new double[30];
-            var g = new double[30];
-            var rules = Mesh.Order == 2 ? Gauss4 : new[] { new[] { 0.25, 0.25, 0.25, 0.25 } };
-            var weights = Mesh.Order == 2 ? Gauss4W : new[] { 1.0 / 6 };
-            foreach (var el in Mesh.Elements)
-            {
-                for (int q = 0; q < rules.Length; q++)
-                {
-                    double w = weights[q] * Math.Abs(Gradients(el, rules[q], n, dn, g)) * k;
-                    for (int a = 0; a < _npe; a++)
-                    {
-                        int o = 3 * el[a];
-                        f[o] += w * g[3 * a];
-                        f[o + 1] += w * g[3 * a + 1];
-                        f[o + 2] += w * g[3 * a + 2];
-                    }
-                }
-            }
-        }
         public int DofCount => Mesh.Nodes.Count * 3;
 
         public void FixNodes(Func<Vec3, bool> where, bool x = true, bool y = true, bool z = true)
@@ -285,7 +260,6 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         public void Assemble(CancellationToken cancel = default)
         {
             var k = SparseMatrix.FromNodeGraph(Mesh.Nodes.Count, Mesh.Elements, 3);
-            double lam = Material.Lame, mu = Material.ShearModulus;
             var n = new double[10];
             var dn = new double[30];
             var g = new double[30];
@@ -297,6 +271,8 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             {
                 if ((e & 1023) == 0) cancel.ThrowIfCancellationRequested();
                 var el = Mesh.Elements[e];
+                var me = MaterialOf(e);   // [fem-isil-gerilme] a layered part: each element its own material
+                double lam = me.Lame, mu = me.ShearModulus;
                 Array.Clear(ke, 0, ke.Length);
                 for (int q = 0; q < rules.Length; q++)
                 {
@@ -354,11 +330,12 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             var n = new double[10];
             var dn = new double[30];
             var g = new double[30];
-            double rho = Material.Density;
             double mass = 0;
             var first = Vec3.Zero;
-            foreach (var el in Mesh.Elements)
+            for (int e = 0; e < Mesh.Elements.Count; e++)
             {
+                var el = Mesh.Elements[e];
+                double rho = MaterialOf(e).Density;
                 for (int q = 0; q < Gauss5.Length; q++)
                 {
                     double det = Gradients(el, Gauss5[q], n, dn, g);
@@ -380,8 +357,10 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             for (int i = 0; i < nn; i++) nx[i] -= c * nm[i];
             // Inertia about c from the straight-sided corner tetrahedra (exact second moments of a tetrahedron).
             double ixx = 0, iyy = 0, izz = 0, ixy = 0, iyz = 0, izx = 0;
-            foreach (var el in Mesh.Elements)
+            for (int e = 0; e < Mesh.Elements.Count; e++)
             {
+                var el = Mesh.Elements[e];
+                double rho = MaterialOf(e).Density;
                 var p = new[] { Mesh.Nodes[el[0]] - c, Mesh.Nodes[el[1]] - c, Mesh.Nodes[el[2]] - c, Mesh.Nodes[el[3]] - c };
                 double v = Math.Abs(TetMesh.TetVolume(p[0], p[1], p[2], p[3]));
                 // ∫ x_i x_j dV = V/20 (Σ_a x_ai x_aj + Σ_a x_ai Σ_b x_bj)
@@ -835,11 +814,15 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             var n = new double[10];
             var dn = new double[30];
             var g = new double[30];
-            double lam = Material.Lame, mu = Material.ShearModulus;
             var u = sol.Displacement;
             var l = new double[4];
-            foreach (var el in Mesh.Elements)
+            var yieldAt = new double[nn];
+            for (int i = 0; i < nn; i++) yieldAt[i] = double.PositiveInfinity;
+            for (int e = 0; e < Mesh.Elements.Count; e++)
             {
+                var el = Mesh.Elements[e];
+                var me = MaterialOf(e);
+                double lam = me.Lame, mu = me.ShearModulus;
                 for (int a = 0; a < _npe; a++)
                 {
                     Array.Clear(l, 0, 4);
@@ -865,8 +848,10 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                         gzx += uz * gx + ux * gz;
                     }
 
-                    double tr = lam * (exx + eyy + ezz) - (3 * lam + 2 * mu) * ThermalStrain;
+                    // [fem-isil-gerilme] the free thermal strain where the node is: the part's uniform α·ΔT and its own temperature's
+                    double tr = lam * (exx + eyy + ezz) - (3 * lam + 2 * mu) * (ThermalStrain + FreeStrainAt(me, el[a]));
                     int o = el[a] * 6;
+                    yieldAt[el[a]] = Math.Min(yieldAt[el[a]], me.Yield);
                     s[o] += tr + 2 * mu * exx;
                     s[o + 1] += tr + 2 * mu * eyy;
                     s[o + 2] += tr + 2 * mu * ezz;
@@ -878,7 +863,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             }
 
             var vm = new double[nn];
-            double max = 0, maxU = 0;
+            double max = 0, maxU = 0, safety = double.PositiveInfinity;
             int maxNode = 0;
             for (int i = 0; i < nn; i++)
             {
@@ -886,6 +871,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     for (int k = 0; k < 6; k++)
                         s[i * 6 + k] /= count[i];
                 vm[i] = VonMises(s, i);
+                if (vm[i] > 0 && count[i] > 0) safety = Math.Min(safety, yieldAt[i] / vm[i]);   // each node against its weakest material
                 if (vm[i] > max)
                 {
                     max = vm[i];
@@ -900,7 +886,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             sol.MaxVonMises = max;
             sol.MaxVonMisesNode = maxNode;
             sol.MaxDisplacement = maxU;
-            sol.MinSafetyFactor = max > 0 ? Material.Yield / max : double.PositiveInfinity;
+            sol.MinSafetyFactor = max > 0 ? safety : double.PositiveInfinity;
         }
 
         public static double VonMises(double[] s, int node)

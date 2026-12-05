@@ -119,6 +119,14 @@ To see it: **Görünüm → Isı kamerası (dünya)** (View → Thermal camera).
 
 **Thermal expansion.** A part's collision shape is its drawn size at the room's temperature, scaled by 1 + α·(T − T_room) (a box, a sphere, a cylinder, a convex hull; a mesh or a part of several pieces keeps its size). A hinge on a plain bearing (a bronze or plastic bush, a pin in a printed hole) is a shaft in a bore with a running clearance of 0.25 % of the bore: when the shaft outgrows its bore the fit presses with Lamé's pressure, p = δ / (d·[(1/E_h)·((D² + d²)/(D² − d²) + ν_h) + (1/E_s)·(1 − ν_s)]) for a solid shaft in a hub twice its bore, and the bearing's friction holds the joint with μ·p·π·d·L·d/2: a hot shaft seizes in a cold bush. A rigid part pressed between other parts as it grows does not carry the thermal stress E·α·ΔT; a flexible part does (see Flexible bodies).
 
+### Thermal stress in the FEM
+
+The stress analysis works with a temperature at each node of the part. It comes from the world's heat field or from the part's own steady conduction solve. The latter solves $`\nabla\cdot(k\,\nabla T) = 0`$ on the same mesh with the same T10 elements, with held temperatures, heat fluxes and a film $`h\,(T - T_\infty)`$ on the surface.
+
+At each Gauss point the element's own material gives the free thermal strain $`\varepsilon_{th} = \alpha\,(T - T_{ref})\,I`$. Its equivalent nodal loads are $`\int B^T D\,\varepsilon_{th}\,dV`$ and the stress is $`D\,(\varepsilon - \varepsilon_{th})`$. Each element may have its own material: a bimetal strip, a layered board. The stress is reported layer by layer: along an axis its least, greatest and volume-mean value, the greatest von Mises, and the safety factor against that layer's material. A node's safety factor is taken against the weakest material touching it.
+
+A bar held at both ends is compressed by $`-E\,\alpha\,\Delta T`$. A free plate with one face hotter curves stress-free with $`\kappa = \alpha\,\Delta T/h`$. An Invar–brass strip curls within 0.3 % of Timoshenko's formula; the brass layer is compressed on average, the Invar pulled, and their forces balance (see [Validation](../guide/12-validation.md)).
+
 ## Validity range
 
 The model's accuracy has been measured over the range below; the test behind each figure is in the [Validation](../guide/12-validation.md) chapter.

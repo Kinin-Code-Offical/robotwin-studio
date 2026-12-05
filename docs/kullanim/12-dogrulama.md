@@ -260,6 +260,10 @@ Adımın bıraktığı hata, hareket boyuna göre hızlandıkça büyür: sarkac
 | <!--v:fem.regular-tet-->Ağ kalitesi, düzgün dörtyüzlü: en-boy oranı / ölçekli Jacobian | 1 / 1 | 1,000 / 1,000 | 0 | ≈0 % | ±10⁻⁹ |
 | <!--v:fem.round-meshes-->Yuvarlak ve delikli parçaların ağı (65 × 26 mm tekerlek, Ø40 mm küre, delikli plaka): kötü biçimli eleman; en düşük ölçekli Jacobian | 0 | 0 / 0 / 0; 0,10 / 0,10 / 0,10 | — | — | 0 eleman; > 0 (düzeltmeden önce 42 / 171 / 0 eleman, en düşük 0,05) |
 | <!--v:fem.relief-->Serbest ivmelenen çubuk (atalet dengesi), orta gerilme | 250,00 kPa | 250,00 kPa | 0 kPa | ≈0 % | ±10 % |
+| <!--v:fem.thermal-bar-->İki ucu tutulmuş çelik çubuk 50 K ısınınca (100 × 10 × 10 mm): boyuna gerilme −E·α·ΔT | −120,00 MPa | −120,00 MPa | 0 MPa | ≈0 % | ±0,1 % |
+| <!--v:fem.thermal-plate-->Bir yüzü 20 K sıcak serbest alüminyum plaka (2 mm): gerilmesiz eğrilik α·ΔT/h | 0,2300 1/m | 0,2300 1/m | 0 | ≈0 % | ±1 % |
+| <!--v:fem.bimetal-->Invar–pirinç şerit (1 + 1 mm) 100 K ısınınca: eğrilik (Timoshenko 1925) | 1,398 1/m | 1,401 1/m | +0,003 1/m | +0,23 % | ±3 % |
+| <!--v:fem.fin-->Alüminyum kanatçık (100 × 4 × 4 mm, kök 100 °C, h 25 W/m²K): uç sıcaklığı, cosh profili | 63,32 °C | 63,33 °C | +0,01 °C | +0,01 % | ±0,3 °C |
 | <!--v:fem.part-reference-->Parça düzenleyicinin statik analizi: konsol uç sehimi (yüz seçimiyle sabitleme ve kuvvet, 2,5 mm eleman; analizin referans çözümü) | 0,2015 mm | 0,1995 mm | −0,0021 mm | −1,0 % | ±5 % |
 | <!--v:fem.modal-1-->Doğal frekans: 200 × 10 × 10 mm çelik konsol, 1. eğilme (Euler–Bernoulli, βL = 1,8751) | 203,8 Hz | 204,1 Hz | +0,3 Hz | +0,14 % | ±2 % |
 | <!--v:fem.modal-2-->Aynı konsol, 2. eğilme (βL = 4,6941; kayma ve dönme ataleti düşürür) | 1277,5 Hz | 1264,8 Hz | −12,7 Hz | −1,0 % | −4 / +2 % |
