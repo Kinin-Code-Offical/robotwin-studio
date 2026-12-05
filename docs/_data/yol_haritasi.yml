@@ -4333,8 +4333,9 @@ asamalar:
     oncelik: P1
     kim: Test ve API oturumu
     baglanti: gelistirici/tasarim/api-0.13.md
-    durum: yapilacak
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi.'
+    durum: bitti
+    tarih: 2026-12-05
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi. 5 Aralık: analysis.reliability (8 denetim, kararı ve nedenleri), kayıtta scene/penetration ve scene/joint_drift (ApiReliabilityTests).'
   - id: baglamsal-gecis
     baslik: 'Seçilen parçanın bütün verilerine bağlamsal geçiş'
     ayrinti: 'Dünyada, montajda ya da devrede seçilen bir parçadan (motor) onun devresine, PCBsine, kontrol koduna, mekanik montajına, 3B modeline, sıcaklığına ve analiz sonuçlarına tek tıkla gidilir; diğer çalışma alanında aynı parça seçili açılır.'

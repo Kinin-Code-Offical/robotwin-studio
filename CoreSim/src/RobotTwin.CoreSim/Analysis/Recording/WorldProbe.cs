@@ -50,7 +50,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
         private readonly List<(string BodyId, double Force, Vec3 Point)> _impacts = new List<(string, double, Vec3)>();
         private readonly Dictionary<string, List<ContactTrack.Touch>> _restingTouches = new Dictionary<string, List<ContactTrack.Touch>>();
         private readonly HashSet<string> _loadBodies;
-        private Channel? _ke, _pe, _et, _nc, _pc;
+        private Channel? _ke, _pe, _et, _nc, _pc, _pen, _drift;
         private readonly Dictionary<string, Channel> _signals = new Dictionary<string, Channel>(StringComparer.Ordinal);
 
         public WorldProbe(IProbeSource runner, AnalysisSettings settings, AnalysisResult result, IEnumerable<string> loadBodies)
@@ -134,6 +134,9 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                 _et = _store.Get("scene/e", "Toplam mekanik enerji", "J", "Sahne");
                 _nc = _store.Get("scene/contacts", "Temas sayısı", "", "Sahne");
                 _pc = _store.Get("scene/peak_contact", "En büyük temas kuvveti", "N", "Sahne");
+                // [guvenilirlik-raporu] how far the solver let the contacts in and the joints open, step by step
+                _pen = _store.Get("scene/penetration", "En derin iç içe geçme", "m", "Sahne");
+                _drift = _store.Get("scene/joint_drift", "En büyük eklem açıklığı", "m", "Sahne");
             }
 
             DiscoverMachines();   // [analysis] WorldProbe.Machines.cs
@@ -343,6 +346,8 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                 _store.Set(_et!, ke + pe);
                 _store.Set(_nc!, _contacts.Count);
                 _store.Set(_pc!, scene.PeakContactForce);
+                _store.Set(_pen!, scene.CurrentPenetration);
+                _store.Set(_drift!, scene.CurrentJointDrift);
                 RecordLoads(scene, t);
                 RecordContacts(t);
             }

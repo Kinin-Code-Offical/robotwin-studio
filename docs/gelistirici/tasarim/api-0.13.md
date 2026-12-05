@@ -221,7 +221,7 @@ Her biri olay günlüğüne de girer.
 
 Yol haritasında: `guvenilirlik-raporu` (0.13, P1). Her koşunun sonunda: enerji (var), momentum ve kütle korunumu, eklem kısıt hatası, en derin iç içe geçme, Kirchhoff artıkları, ısı bilançosu, FEM ağ ve zaman adımı duyarlılığı, CFD artıkları; modellerin geçerlilik sınırı aşımı. Aynı deneyi birkaç zaman adımı ve ağ çözünürlüğünde koşturan otomatik yakınsama çalışması.
 
-Durum: tasarım, onayınızı bekliyor.
+Durum: yapıldı. Tasarımdan farkları: momentum ve kütle korunumu ile ısı bilançosu ayrı denetim değil, enerji defterinin açıklanamayan payında görünür; yakınsama çalışması mevcut time_step_check, order_check ve mesh_check ile yapılır, yeni bir toplu çalışma eklenmedi; analiz raporuna "Güvenilirlik" bölümü otomatik-rapor maddesine kaldı. Test: kaba adımlı sarkacın adım payı ince adımlınınkinin üç katından büyük; enerji kaçıran dünya testi yerine düşen kutunun enerji denetimi ok.
 
 **Yöntem.** `analysis.reliability` (`analysis.run`'dan sonra) → `{verdict: ok|caution|unreliable, reasons[], checks: {…}}`. Denetimler:
 

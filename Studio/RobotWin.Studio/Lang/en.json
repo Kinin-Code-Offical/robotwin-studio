@@ -2654,6 +2654,8 @@
   "En az üç köşe gerekli.": "At least three corners are required.",
   "En büyük güç katsayısı C_Pmax": "Maximum power coefficient C_Pmax",
   "En büyük temas kuvveti": "Largest contact force",
+  "En derin iç içe geçme": "Deepest penetration",
+  "En büyük eklem açıklığı": "Largest joint gap",
   "En büyük zaman adımı": "Maximum time step",
   "En düşük": "Lowest",
   "En iyi uç hız oranı λ*": "Optimal tip speed ratio λ*",
