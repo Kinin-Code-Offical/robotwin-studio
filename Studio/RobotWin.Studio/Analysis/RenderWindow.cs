@@ -160,22 +160,18 @@ namespace RobotWin.Studio.Analysis
             // [render-layout] As the reference study found (docs/gelistirici/ARAC_ENVANTERI.md, "Render ve sonuç görüntüleme"):
             // the settings in foldable groups with the actions always at hand below them; the view with one status line, the
             // frame's details on request and the overlays as icons; the transport as one icon cluster; the tabs resizable.
-            var root = new DockPanel { Background = Res("B.Surface") };
-            var side = new DockPanel { Width = 300, Margin = new Thickness(14, 12, 10, 12) };
+            // [render-panel] the settings, the analysis tree and the results are panels (Analysis/RenderWindow.Panels.cs)
+            var side = new DockPanel { Margin = new Thickness(14, 12, 10, 12) };
             var actions = BuildActions();
             DockPanel.SetDock(actions, Dock.Bottom);
             side.Children.Add(actions);
             var left = new StackPanel();
             side.Children.Add(new ScrollViewer { Content = left, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 0, 0, 10) });
-            DockPanel.SetDock(side, Dock.Left);
-            root.Children.Add(side);
             BuildSettings(left, duration);
 
             var center = new Grid();
             center.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star), MinHeight = 160 });
             center.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            center.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            center.RowDefinitions.Add(new RowDefinition { Height = new GridLength(250), MinHeight = 90 });
             var view = new Grid();
             view.Children.Add(_scene);
             var strip = new Border { Background = new SolidColorBrush(Color.FromArgb(0xA0, 0x10, 0x10, 0x14)), Padding = new Thickness(8, 3, 8, 3), Child = _frameLine, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(8), IsHitTestVisible = false };
@@ -197,14 +193,8 @@ namespace RobotWin.Studio.Analysis
             var bar = BuildTimeline();
             Grid.SetRow(bar, 1);
             center.Children.Add(bar);
-            var splitter = new GridSplitter { Height = 5, HorizontalAlignment = HorizontalAlignment.Stretch, Background = Res("B.Border"), ResizeDirection = GridResizeDirection.Rows, ToolTip = null };
-            Grid.SetRow(splitter, 2);
-            center.Children.Add(splitter);
             BuildTabs();
-            Grid.SetRow(_tabs, 3);
-            center.Children.Add(_tabs);
-            root.Children.Add(center);
-            Content = root;
+            Content = BuildWorkspace(side, center);
 
             foreach (var cb in new[] { _aero, _tunnel, _thermal, _bands, _meshCheck, _modal, _stepCheck, _orderCheck, _stressOn }) cb.Foreground = Res("B.Text");
             _timer.Tick += (_, _) => Tick();
@@ -995,6 +985,7 @@ namespace RobotWin.Studio.Analysis
         {
             if (!_switchingSlot) AddSlot(r);   // [r-yuvalar] every result in its own slot (Analysis/RenderWindow.Slots.cs)
             _result = r;
+            BuildAnalysisTree();   // [analiz-calisma-alani] the results' rows
             RebindPins();   // [r-deger] the pins stay; those on a stress mesh find the same part's mesh in this result
             ShowReports(r);   // [r-cesit] the reports' tabs (Analysis/RenderWindow.Reports.cs)
             _unified.Load(r);

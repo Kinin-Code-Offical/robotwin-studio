@@ -3831,7 +3831,8 @@ asamalar:
     oncelik: P2
     kim: Ana oturum
     baglanti: /yol-haritasi/arayuz/#analiz-calisma-alani
-    durum: yapilacak
+    durum: bitti
+    kanit: 'Analysis/RenderWindow.Panels.cs: settings, analysis tree and results as DockManager panels (dock, minimize, tear off, layout kept)'
     not: 'calisma maddesinden ayrıldı (2 Aralık): analizin belge olması, yeniden koşulması ve render sırası 0.12''de bitti; pencerenin 2000 satırlık düzeninin panel sistemine taşınması ayrı bir sayfa işi.'
   - id: fdm-1
     baslik: 'FDM 3B yazıcı 1: nozuldan eriyik ve katmanlar'
@@ -4923,7 +4924,8 @@ asamalar:
     ayrinti: 'Render ve analiz için tek çalışma alanı: solda analiz ağacı (yükler, sınır koşulları, çözücü ayarları, yakınsama), ortada görünüm, sağda sonuçlar; kesitler, ölçüm sondaları ve sabitlenebilir renk ölçekleri.'
     alan: Arayüz
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    kanit: 'Analysis/RenderWindow.Panels.cs BuildAnalysisTree (model, boundary conditions, loads, solver, results); sections (RenderWindow.Flow.cs), probes (Pins.cs), colour scale (Scale.cs) in the middle'
     kim: Ana oturum
     dis: 'H E.22, H G'
     baglanti: /yol-haritasi/arayuz/#analiz-calisma-alani
