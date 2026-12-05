@@ -39,6 +39,12 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Mechanical steps taken.</summary>
         public long Steps;
 
+        /// <summary>
+        /// [d13-1] Bytes each part allocated on the managed heap since the world was built (the garbage collector's work it
+        /// makes): beside its seconds, which solver churns memory. Read two of them apart for a stretch.
+        /// </summary>
+        public long BodiesBytes, FlexBytes, CablesBytes, LiquidsBytes, ThermalBytes, DrivesBytes, AirBytes, ScriptsBytes, SensorsBytes;
+
         public double Total => Bodies + Flex + Cables + Liquids + Thermal + Drives + Air + Scripts + Sensors;
 
         public PhysicsTimes Copy() => (PhysicsTimes)MemberwiseClone();

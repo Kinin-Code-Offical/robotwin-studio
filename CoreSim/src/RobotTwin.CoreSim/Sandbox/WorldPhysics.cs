@@ -707,6 +707,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
 
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                _lapBytes = GC.GetAllocatedBytesForCurrentThread();   // [d13-1]
                 BookSources(Step);   // [cf-enerji-defteri] the cells' and supplies' energy into the circuit over the step
                 // [cf-enerji-defteri] each stage's forces on the bodies under its name (Sandbox/WorldPhysics.Energy.cs); what
                 // is on them now came between two steps: a script's or the API's push
@@ -719,10 +720,10 @@ namespace RobotTwin.CoreSim.Sandbox
                 TakeForces("makara çekişi", EnergyAccount.Room);
                 StepMachines(sim);   // [arm]
                 TakeForces("makineler", EnergyAccount.Fluid);
-                long t1 = Lap(ref Times.Drives, t0);
+                long t1 = Lap(ref Times.Drives, ref Times.DrivesBytes, t0);
                 Sdk?.BeforeStep(Step, sim);   // [sdk]
                 TakeForces("ortam", EnergyAccount.Room);   // the room's wind, buoyancy and spin drag, fields, behaviours
-                t1 = Lap(ref Times.Scripts, t1);
+                t1 = Lap(ref Times.Scripts, ref Times.ScriptsBytes, t1);
                 ReleaseLaunches();   // [uav] hand launch after a hold
                 TakeForces("fırlatma", EnergyAccount.Room);
                 StepWings(Step);   // [aero] wings, tails, fins (Sandbox/WorldPhysics.Wings.cs)
@@ -741,27 +742,27 @@ namespace RobotTwin.CoreSim.Sandbox
                 TakeForces("mıknatıs", EnergyAccount.Elastic);
                 StepMagnets(true);   // [cf-manyetik] the coils pull with their current (the circuit's energy)
                 TakeForces("bobin", EnergyAccount.Electrical);
-                t1 = Lap(ref Times.Air, t1);
+                t1 = Lap(ref Times.Air, ref Times.AirBytes, t1);
                 FlexSubstep();   // [shared] the flexible bodies' substep: finer while they touch something
                 TakeForces("esnek gövdeler", EnergyAccount.Elastic);
-                t1 = Lap(ref Times.Flex, t1);
+                t1 = Lap(ref Times.Flex, ref Times.FlexBytes, t1);
                 StepValves();   // [cf-aktuator] the solenoid valves' coils pull in or let go
                 StepPumps(Step);   // [cf-aktuator] the pumps lift their liquid to their hoses' ends
                 StepLiquids(Step);   // [liquid] before the bodies, against where they are going: its push acts in this step
                 StepWaters(Step);   // [f-acik-su] open water's buoyancy, drag and waves, in this step too
                 TakeForces("sıvı itişi", EnergyAccount.Fluid);
-                t1 = Lap(ref Times.Liquids, t1);
+                t1 = Lap(ref Times.Liquids, ref Times.LiquidsBytes, t1);
                 Scene.Step(Step);
                 if (KeepImpacts) KeepImpactPeaks();   // [r-cesit-2] a render's impacts between its samples (Sandbox/WorldPhysics.Impacts.cs)
                 BookPushes();   // [cf-enerji-defteri] what those forces, the air and the drives did on the bodies over the step
                 MarkForces();
-                t1 = Lap(ref Times.Bodies, t1);
+                t1 = Lap(ref Times.Bodies, ref Times.BodiesBytes, t1);
                 StepFlex();   // [flex] stresses, yield, plastic hinges (Sandbox/WorldPhysics.FlexState.cs)
                 StepHinges();   // [canli-mentese] living hinges' bending, set and fatigue (Sandbox/WorldPhysics.LivingHinge.cs)
                 TakeForces("esnek gövdeler", EnergyAccount.Elastic);
-                t1 = Lap(ref Times.Flex, t1);
+                t1 = Lap(ref Times.Flex, ref Times.FlexBytes, t1);
                 StepTriggers();   // [trigger] who is inside each zone now
-                t1 = Lap(ref Times.Bodies, t1);
+                t1 = Lap(ref Times.Bodies, ref Times.BodiesBytes, t1);
                 // [phys] The ropes after the bodies: their contacts are solved against where the parts are now (stepped
                 // first, a wire inside a plane at 12 m/s trailed its fuselage by 12 mm), and their pull on the plugs is
                 // applied in the next step.
@@ -769,28 +770,34 @@ namespace RobotTwin.CoreSim.Sandbox
                 TakeForces("kablo çekişi", EnergyAccount.Elastic);   // applied in the next step
                 StepCloths(Step);   // [kumas-zar] the cloths after the bodies, as the ropes: their push acts in the next step
                 TakeForces("kumaş", EnergyAccount.Elastic);
-                t1 = Lap(ref Times.Cables, t1);
-                t1 = Lap(ref Times.Liquids, t1);
+                t1 = Lap(ref Times.Cables, ref Times.CablesBytes, t1);
+                t1 = Lap(ref Times.Liquids, ref Times.LiquidsBytes, t1);
                 FeedBack();
                 FeedBackReady();   // [objs] propeller load without the hub's inertia
-                t1 = Lap(ref Times.Drives, t1);
+                t1 = Lap(ref Times.Drives, ref Times.DrivesBytes, t1);
                 Sdk?.AfterStep(Step, sim);   // [sdk]
                 TakeForces("betik", EnergyAccount.Room);
-                t1 = Lap(ref Times.Scripts, t1);
+                t1 = Lap(ref Times.Scripts, ref Times.ScriptsBytes, t1);
                 StepThermal(Step, sim);   // [thermal]
-                t1 = Lap(ref Times.Thermal, t1);
+                t1 = Lap(ref Times.Thermal, ref Times.ThermalBytes, t1);
                 if (++_sonarTick % 5 == 0) Ranging();
-                Lap(ref Times.Sensors, t1);
+                Lap(ref Times.Sensors, ref Times.SensorsBytes, t1);
                 Times.Steps++;
             }
         }
 
-        private static long Lap(ref double seconds, long since)
+        private long Lap(ref double seconds, ref long bytes, long since)
         {
             long now = System.Diagnostics.Stopwatch.GetTimestamp();
             seconds += (now - since) / (double)System.Diagnostics.Stopwatch.Frequency;
+            long allocated = GC.GetAllocatedBytesForCurrentThread();   // [d13-1] what the part allocated over its lap
+            bytes += allocated - _lapBytes;
+            _lapBytes = allocated;
             return now;
         }
+
+        /// <summary>[d13-1] The thread's allocated bytes at the last lap.</summary>
+        private long _lapBytes;
 
         /// <summary>[perf] Wall-clock seconds the mechanics spent in each of its parts since the world was built.</summary>
         public PhysicsTimes Times { get; } = new PhysicsTimes();

@@ -58,5 +58,32 @@ namespace RobotTwin.CoreSim.Tests
             Ok(s, "world.load", "{\"example\":\"empty\"}");
             Assert.Equal(0.0, (double)Ok(s, "sim.profile")["simulated_s"]!);   // a new world starts its own count
         }
+
+        /// <summary>
+        /// [d13-1] Each solver's memory beside its time: the bytes it allocated on the managed heap over the stretch (the
+        /// collector's work it makes), and the process's memory now. The glass of water's liquid is among the solvers that
+        /// allocate, and every solver's bytes add up to at most what the run allocated.
+        /// </summary>
+        [Fact]
+        public void EverySolversMemoryIsReportedBesideItsTime()
+        {
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{\"example\":\"su-bardagi\",\"firmware\":false}");
+            Ok(s, "sim.profile", "{\"reset\":true}");
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            Ok(s, "sim.step", "{\"dt\":0.01,\"steps\":20}");
+            long run = GC.GetAllocatedBytesForCurrentThread() - before;
+            var p = Ok(s, "sim.profile");
+            var solvers = ((JsonArray)p["solvers"]!).Select(x => (Name: (string)x!["name"]!, Bytes: (long)x["allocated_bytes"]!, MbPerS: (double?)x["allocated_mb_per_sim_s"])).ToList();
+            foreach (var x in solvers) _out.WriteLine($"{x.Name}: {x.Bytes / 1024.0:F0} kB ({x.MbPerS:F2} MB per simulated s)");
+            _out.WriteLine("memory: " + p["memory"]!.ToJsonString());
+            Assert.Contains(solvers, x => x.Name == "liquids");
+            Assert.All(solvers, x => Assert.True(x.Bytes >= 0));
+            Assert.InRange(solvers.Sum(x => x.Bytes), 0, run);   // the step's own work; the request's JSON is the rest
+            var m = p["memory"]!;
+            Assert.True((long)m["managed_bytes"]! > 0 && (long)m["working_set_bytes"]! > 0);
+            Assert.True((long)m["peak_working_set_bytes"]! >= (long)m["working_set_bytes"]!);
+            Assert.Equal(3, ((JsonArray)m["collections"]!).Count);
+        }
     }
 }

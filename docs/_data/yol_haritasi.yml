@@ -3917,7 +3917,9 @@ asamalar:
     ayrinti: Çözücü başına süre, toplam bellek ve GPU süresi var; çözücü başına bellek/GPU ve API'den okuma yok. Aşama 4 (profiler) işi.
     alan: Performans
     oncelik: P1
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-05
+    not: '5 Aralık, bitti (Tester): sim.profile her çözücünün süresinin yanında o sürede yönetilen yığında ayırdığı baytı (allocated_bytes, allocated_mb_per_sim_s) ve sürecin belleğini (managed_bytes, working_set_bytes, peak_working_set_bytes, kuşak başına çöp toplama) veriyor; zamanlayıcıların her turu GC.GetAllocatedBytesForCurrentThread ile ölçülüyor (firmware, devre ve dünyanın her alt sistemi). GPU: çözücüler CPU''da çalışır, GPU yalnız çizer (gpu null). İlk bulgu: su bardağında ısı simüle saniye başına 21,5 MB, sıvı 15,7 MB ayırıyor. ApiProfileTests.EverySolversMemoryIsReportedBesideItsTime.'
     dis: '13.1'
     kanit: docs/gelistirici/YOL_HARITASI.md:156 (çözücü payları, Ctrl+Shift+F), :87 (profiler, yapılacak)
   - id: d13-3

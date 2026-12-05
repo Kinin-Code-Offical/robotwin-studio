@@ -320,6 +320,15 @@ namespace RobotTwin.CoreSim.Automation
 
         public double CircuitSeconds { get; private set; }
         public double MechanicsSeconds { get; private set; }
+
+        /// <summary>[d13-1] Bytes the boards' code, the circuit and the mechanics allocated on the managed heap since the run began.</summary>
+        public long FirmwareBytes { get; private set; }
+
+        /// <summary>[d13-1] See <see cref="FirmwareBytes"/>.</summary>
+        public long CircuitBytes { get; private set; }
+
+        /// <summary>[d13-1] See <see cref="FirmwareBytes"/>.</summary>
+        public long MechanicsBytes { get; private set; }
         public long CircuitSubsteps { get; private set; }
         public long NewtonIterations { get; private set; }
 
@@ -459,16 +468,16 @@ namespace RobotTwin.CoreSim.Automation
                 while (covered < seconds - 1e-15)
                 {
                     double dt = Math.Min(chunk, seconds - covered);
-                    long t0 = Stopwatch.GetTimestamp();
+                    long t0 = Stopwatch.GetTimestamp(), b0 = GC.GetAllocatedBytesForCurrentThread();
                     bool mechanicsFirst = Options.MechanicsFirst;
                     if (mechanicsFirst) AdvanceMechanics(dt);   // [order] the order check's run
-                    long tf = Stopwatch.GetTimestamp();
+                    long tf = Stopwatch.GetTimestamp(), bf = GC.GetAllocatedBytesForCurrentThread();
                     for (int i = 0; i < Avr.Count; i++) Avr[i].Advance(dt, sim.Time);
                     for (int i = 0; i < Esp.Count; i++) Esp[i].Advance(dt, sim.Time);
                     // [d8-7] a sketch stopping at a breakpoint inside the slice stops the circuit at that very instant
                     var stopped = BreakBoard;
                     if (stopped != null) dt = Math.Max(0, Math.Min(dt, stopped.BreakTime - sim.Time));
-                    long t1 = Stopwatch.GetTimestamp();
+                    long t1 = Stopwatch.GetTimestamp(), b1 = GC.GetAllocatedBytesForCurrentThread();
                     if (stopped != null && dt <= 1e-15)
                     {
                         FirmwareSeconds += (t1 - tf) / (double)Stopwatch.Frequency;
@@ -478,12 +487,15 @@ namespace RobotTwin.CoreSim.Automation
                     BeforeCircuit(sim, dt);
                     ApplyOverrides(sim);
                     sim.Step(dt);
-                    long t2 = Stopwatch.GetTimestamp();
+                    long t2 = Stopwatch.GetTimestamp(), b2 = GC.GetAllocatedBytesForCurrentThread();
                     if (!mechanicsFirst) AdvanceMechanics(dt);
-                    long t3 = Stopwatch.GetTimestamp();
+                    long t3 = Stopwatch.GetTimestamp(), b3 = GC.GetAllocatedBytesForCurrentThread();
                     FirmwareSeconds += (t1 - tf) / (double)Stopwatch.Frequency;
                     CircuitSeconds += (t2 - t1) / (double)Stopwatch.Frequency;
                     MechanicsSeconds += (t3 - t2 + tf - t0) / (double)Stopwatch.Frequency;
+                    FirmwareBytes += b1 - bf;   // [d13-1]
+                    CircuitBytes += b2 - b1;
+                    MechanicsBytes += b3 - b2 + bf - b0;
                     CircuitSubsteps += sim.Statistics.Substeps;
                     NewtonIterations += sim.Statistics.NewtonIterations;
                     CircuitRejectedSteps += sim.Statistics.RejectedSteps;   // [d6-8]

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Each solver's memory beside its time (d13-1):** `sim.profile` gives every solver's bytes allocated on the managed heap over the stretch (`allocated_bytes`, `allocated_mb_per_sim_s`) and the process's memory (managed heap, working set, peak, collections per generation). In the glass of water, heat allocates 21.5 MB and the liquid 15.7 MB per simulated second.
 - **`sensor.add` takes `temporary`:** a sensor that is the run's only and is not saved with the world; the others are saved (see Fixed).
 
 ### Fixed
