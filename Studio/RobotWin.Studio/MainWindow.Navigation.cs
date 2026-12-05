@@ -473,6 +473,13 @@ namespace RobotWin.Studio
                 if (some.Count > 9) AppSettings.Current.RecentCommands.Add(PaletteMatch.Key(some[9]));
                 OpenPalette();
             }
+            if (fault == "palette-settings")   // [ayar-arama] the settings the palette finds, asked for by a word
+            {
+                var found = SettingsCommands().ToList();
+                if (App.SnapshotPath != null)
+                    File.WriteAllText(Path.ChangeExtension(App.SnapshotPath, ".txt"), $"settings commands: {found.Count}\n" + string.Join("\n", found.Select(c => (c.OnlyWhenAsked ? "  " : "") + c.Title)));
+                _palette.Open(PaletteCommands, "tema", _current);
+            }
             if (fault != null && fault.StartsWith("learning:", StringComparison.Ordinal) && int.TryParse(fault.Substring(9), out int learnLevel)) StartLearningGuide(learnLevel);   // [learning]
             if (fault is "debug-e2e" or "debug-registers" or "debug-memory" or "debug-timeline" or "debug-timeline-scope" or "debug-unified" && App.SnapshotPath != null) RunDebugCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"), fault.Substring("debug-".Length));   // [debug]
             if (fault == "tabs" && App.SnapshotPath != null) RunTabsCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [tabs]

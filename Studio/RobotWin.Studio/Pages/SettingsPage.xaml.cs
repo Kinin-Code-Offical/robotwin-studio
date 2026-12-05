@@ -412,6 +412,28 @@ namespace RobotWin.Studio.Pages
             return sb.ToString();
         }
 
+        /// <summary>[ayar-arama] The categories in the list's order, for the command palette.</summary>
+        internal IReadOnlyList<string> Categories() => _categories.Select(c => c.Name).ToList();
+
+        /// <summary>[ayar-arama] Every card with its category, its title and the words the search reads: the command palette's settings.</summary>
+        internal IEnumerable<(string Category, FrameworkElement Card, string Title, string Text)> Cards()
+        {
+            foreach (var (category, card, text) in _index)
+            {
+                string? title = _cards.FirstOrDefault(c => c.Card == card).Title
+                    ?? ((card as Border)?.Child as Panel)?.Children.OfType<TextBlock>().FirstOrDefault()?.Text;
+                if (!string.IsNullOrEmpty(title)) yield return (category, card, title!, text);
+            }
+        }
+
+        /// <summary>[ayar-arama] One card from the palette: its category shown, the search cleared, the card scrolled to.</summary>
+        internal void ShowCard(string category, FrameworkElement? card)
+        {
+            SearchBox.Text = string.Empty;
+            ShowCategory(category);
+            if (card != null) Dispatcher.BeginInvoke(new Action(() => card.BringIntoView()), System.Windows.Threading.DispatcherPriority.Loaded);
+        }
+
         /// <summary>Search: every card whose title, notes or settings mention the words, from all categories.</summary>
         private void OnSearch(object sender, TextChangedEventArgs e)
         {

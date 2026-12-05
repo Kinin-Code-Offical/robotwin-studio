@@ -38,6 +38,37 @@ namespace RobotWin.Studio
             else _palette.Open(PaletteCommands, context: _current);
         }
 
+        /// <summary>
+        /// [ayar-arama] The settings in the palette: each category, and each card (asked for by name; its settings' words
+        /// find it too). The settings page is built here the first time (a tenth of a second).
+        /// </summary>
+        private IEnumerable<PaletteCommand> SettingsCommands()
+        {
+            const string group = "Ayarlar";
+            if (_pages["settings"] is not SettingsPage settings) yield break;
+            foreach (string category in settings.Categories())
+            {
+                string name = category;
+                yield return new PaletteCommand(group, Lang.T(name), () =>
+                {
+                    Navigate("settings");
+                    settings.ShowCard(name, null);
+                }) { Keywords = "settings preferences ayar tercih " + Lang.Searchable(name) };
+            }
+
+            foreach (var (category, card, title, text) in settings.Cards())
+            {
+                if (title == category) continue;   // the category's own command opens it
+                string name = category;
+                var shown = card;
+                yield return new PaletteCommand(group, Lang.T(name) + " \u203a " + Lang.T(title), () =>
+                {
+                    Navigate("settings");
+                    settings.ShowCard(name, shown);
+                }) { Keywords = "settings ayar " + text + " " + Lang.Searchable(Lang.T(title)), OnlyWhenAsked = true };
+            }
+        }
+
         private IEnumerable<PaletteCommand> PaletteCommands()
         {
             const string go = "Git", file = "Dosya", view = "Görünüm", tab = "Sekmeler", sim = "Simülasyon";
@@ -52,6 +83,8 @@ namespace RobotWin.Studio
                 string page = kv.Key;
                 yield return new PaletteCommand(go, kv.Value, () => Navigate(page));
             }
+
+            foreach (var c in SettingsCommands()) yield return c;   // [ayar-arama]
 
             yield return new PaletteCommand(file, "Yeni proje…", () => NewProject(), "Ctrl+N");
             yield return new PaletteCommand(file, "Proje aç…", () => OpenProjectFolder());

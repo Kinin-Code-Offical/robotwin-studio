@@ -4977,7 +4977,8 @@ asamalar:
     ayrinti: 'Ayarlar penceresinde arama; komut paletinden ayarlara gidiş.'
     alan: Arayüz
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    kanit: 'Pages/SettingsPage.xaml.cs (Cards, ShowCard); MainWindow.Palette.cs SettingsCommands; --fault palette-settings'
     kim: Ana oturum
     dis: 'H E.19'
     baglanti: /yol-haritasi/arayuz/#ayar-arama
