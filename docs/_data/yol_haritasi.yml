@@ -4769,11 +4769,13 @@ asamalar:
     ayrinti: 'MCP araçları proje, devre, PCB, CAD, montaj, dünya, yazılım, simülasyon, checkpoint, sensör, analiz, render, doğrulama, optimizasyon, teşhis, rapor ve kaynaklar altında; görüntü, JSON, dosya ve büyük sonuçlara başvuru döner; karmaşık işler tek komutla başlar.'
     alan: API ve Headless
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-06
+    kanit: 'python/tests/test_mcp.py, python/robotwin/mcp.py, tools/scripts/gen_mcp_schemas.py'
     kim: Test ve API oturumu
     dis: 'AI 16, H D.17'
     baglanti: gelistirici/tasarim/api-0.13.md
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 6 Aralık: 67 MCP aracı alanlara göre (project_ … report_); 34 ince araç şemasını api.schema''dan alıyor; analysis_investigate ve experiment_compare üst düzey; büyük sonuç dosya ve bağlantı olarak; eski adlar çalışıyor. experiment.result eklendi.'
   - id: bilimsel-iz
     baslik: 'Deney kimliği ve izlenebilirlik'
     ayrinti: 'Her deneyin benzersiz kimliği; proje, yazılım ve malzeme verisinin özeti (hash) ve sürümü; uygulama ve çekirdek sürümü, commit ve platform kaydedilir; sonuçlar bu kimlikle saklanır.'

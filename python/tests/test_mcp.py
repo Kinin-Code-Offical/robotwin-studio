@@ -12,6 +12,7 @@ import os
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import unittest
 import urllib.error
@@ -20,7 +21,7 @@ import urllib.request
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from robotwin import RobotWinError, find_server  # noqa: E402
-from robotwin.mcp import PROTOCOLS, TOOLS, McpServer, http_server  # noqa: E402
+from robotwin.mcp import API_TOOLS, DOMAINS, LARGE_RESULT, PROTOCOLS, TOOLS, McpServer, http_server  # noqa: E402
 
 try:
     find_server()
@@ -47,6 +48,13 @@ class FakeSim:
                 {"name": "body/O1/pz", "label": "Kutu z", "unit": "m", "values": [0.5, 0.45, 0.3], "min": 0.3, "max": 0.5, "mean": 0.42, "last": 0.3}]}
         if method == "object.get_pose" and params.get("id") == "NOPE":
             raise RobotWinError(-32004, "No object 'NOPE'", method, {"reason": "unknown_object"})
+        if method == "big.result":
+            return {"rows": [{"t": i, "v": i * 0.5} for i in range(40000)], "name": "big"}
+        if method == "experiment.result":
+            mean = 1.0 if params.get("run_id") == "A" else 1.5
+            return {"name": params.get("run_id"), "passed": params.get("run_id") == "A", "runs_accepted": 2,
+                    "combinations": [{"levels": {"Kutu.z": "0.3"}, "metrics": [{"name": "z", "mean": mean}]}],
+                    "provenance": {"world": {"sha256": "abc"}}}
         return {"method": method, "params": params}
 
     def close(self):
@@ -105,7 +113,7 @@ class ProtocolTests(unittest.TestCase):
         text = got["messages"][0]["content"]["text"]
         self.assertIn("sarkac", text)
         self.assertIn("What is its period?", text)
-        self.assertIn("run_experiment", text)
+        self.assertIn("experiment_run", text)
         self.assertIn("world", request(self.server, "prompts/get", {"name": "experiment", "arguments": {"question": "?"}})["error"]["message"])
 
     def test_notifications_get_no_answer(self):
@@ -119,8 +127,86 @@ class ProtocolTests(unittest.TestCase):
         for t in tools:
             self.assertEqual("object", t["inputSchema"]["type"], t["name"])
             self.assertTrue(t["description"])
-        for wanted in ("load_world", "step", "read_sensors", "set_actuator", "events", "call"):
+        for wanted in ("world_load", "sim_step", "sensor_read", "sim_actuator", "sim_events", "api_call"):
             self.assertIn(wanted, names)
+
+    def test_tools_are_grouped_by_domain_and_the_old_names_still_answer(self):
+        """[mcp-yuksek-seviye] The listing's snapshot: domain by domain, every tool one API method or a stated sequence."""
+        names = [t.name for t in TOOLS]
+        self.assertEqual(len(names), len(set(names)))
+        domains = [n.split("_")[0] for n in names]
+        self.assertTrue(set(domains) <= set(DOMAINS), set(domains) - set(DOMAINS))
+        self.assertEqual(domains, sorted(domains, key=DOMAINS.index), "grouped by domain in the listing")
+        self.assertEqual(["project_compare", "project_map", "circuit_build", "circuit_run", "circuit_netlist", "circuit_voltage",
+                          "circuit_sweep", "pcb_layout", "pcb_drc", "pcb_gerber", "model_get", "model_edit", "model_export",
+                          "assembly_open", "assembly_save", "world_load", "world_parts", "world_edit", "world_describe", "world_pose",
+                          "world_graph", "world_save", "world_undo", "geometry_distance", "geometry_overlap", "geometry_mass",
+                          "geometry_raycast", "firmware_build", "sim_step", "sim_status", "sim_reset", "sim_profile", "sim_actuator",
+                          "sim_events", "sim_run_until", "checkpoint_save", "checkpoint_restore", "checkpoint_list", "sensor_read",
+                          "sensor_record", "analysis_run", "analysis_channels", "analysis_plot", "analysis_summary", "analysis_query",
+                          "analysis_findings", "analysis_field", "analysis_provenance", "analysis_investigate", "render_view",
+                          "render_replay", "render_video", "render_pick", "render_document", "validation_recording",
+                          "validation_reliability", "validation_accuracy", "validation_energy", "optimization_run",
+                          "diagnosis_experiment", "experiment_run", "experiment_replay", "experiment_result", "experiment_compare",
+                          "report_export", "report_analysis", "api_call"], names)
+        for t in TOOLS:
+            self.assertTrue(t.calls, t.name)
+            self.assertTrue(all(c == "*" or "." in c for c in t.calls), t.name)
+        # the names before 0.13 call the same tools
+        request(self.server, "tools/call", {"name": "load_world", "arguments": {"example": "car"}})
+        self.assertEqual(("world.load", {"example": "car"}), self.sim.calls[-1])
+        request(self.server, "tools/call", {"name": "run_experiment", "arguments": {"spec": {}}})
+        self.assertEqual(("experiment.run", {"spec": {}}), self.sim.calls[-1])
+
+    def test_the_api_tools_take_the_apis_own_schemas(self):
+        """[mcp-yuksek-seviye] A thin tool's schema and description come from api.schema (tools/scripts/gen_mcp_schemas.py)."""
+        with open(os.path.join(os.path.dirname(__file__), "..", "robotwin", "mcp_schemas.json"), encoding="utf-8") as f:
+            schemas = json.load(f)
+        listed = {t["name"]: t for t in request(self.server, "tools/list")["result"]["tools"]}
+        for name, method, _, _ in API_TOOLS:
+            self.assertIn(method, schemas, method)
+            self.assertEqual(schemas[method]["params"].get("properties"), listed[name]["inputSchema"].get("properties"), name)
+            self.assertIn("(API: " + method + ")", listed[name]["description"])
+        self.assertIn("align", listed["sensor_record"]["inputSchema"]["properties"])
+        request(self.server, "tools/call", {"name": "sensor_record", "arguments": {"sensors": ["imu"], "duration_s": 0.5}})
+        self.assertEqual(("sensors.record", {"sensors": ["imu"], "duration_s": 0.5}), self.sim.calls[-1])
+
+    def test_a_question_about_a_world_is_one_call(self):
+        r = request(self.server, "tools/call", {"name": "analysis_investigate", "arguments": {"world": "sarkac", "seconds": 1.5, "question": "Does it swing?"}})["result"]
+        self.assertFalse(r["isError"])
+        self.assertEqual(["world.load", "analysis.run", "analysis.findings", "analysis.reliability", "analysis.summary"],
+                         [c[0] for c in self.sim.calls[-5:]])
+        self.assertEqual({"example": "sarkac"}, self.sim.calls[-5][1])
+        self.assertEqual("Does it swing?", json.loads(r["content"][0]["text"])["question"])
+
+    def test_two_experiments_side_by_side(self):
+        r = request(self.server, "tools/call", {"name": "experiment_compare", "arguments": {"a": "A", "b": "B"}})["result"]
+        out = json.loads(r["content"][0]["text"])
+        self.assertTrue(out["same_world"])
+        self.assertEqual(0.5, out["metrics"][0]["difference"])
+        self.assertEqual({"Kutu.z": "0.3"}, out["metrics"][0]["levels"])
+
+    def test_a_large_result_is_a_file_and_a_link(self):
+        folder = tempfile.mkdtemp()
+        old = os.environ.get("ROBOTWIN_MCP_RESULTS")
+        os.environ["ROBOTWIN_MCP_RESULTS"] = folder
+        try:
+            r = request(self.server, "tools/call", {"name": "api_call", "arguments": {"method": "big.result"}})["result"]
+            self.assertFalse(r["isError"])
+            summary = json.loads(r["content"][0]["text"])["large_result"]
+            self.assertGreater(summary["characters"], LARGE_RESULT)
+            self.assertEqual({"rows": 40000, "name": 3}, summary["outline"])
+            link = r["content"][1]
+            self.assertEqual("resource_link", link["type"])
+            with open(summary["path"], encoding="utf-8") as f:
+                self.assertEqual(40000, len(json.load(f)["rows"]))
+        finally:
+            if old is None:
+                os.environ.pop("ROBOTWIN_MCP_RESULTS", None)
+            else:
+                os.environ["ROBOTWIN_MCP_RESULTS"] = old
+            import shutil
+            shutil.rmtree(folder, ignore_errors=True)
 
     def test_a_tool_calls_the_api(self):
         r = request(self.server, "tools/call", {"name": "load_world", "arguments": {"example": "factory-cell", "seed": 3}})["result"]
@@ -309,13 +395,18 @@ class EndToEndTests(unittest.TestCase):
                 return r
 
             ask("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test"}})
-            described = json.loads(tool("load_world", example="car")["content"][0]["text"])
+            described = json.loads(tool("world_load", example="car")["content"][0]["text"])
             self.assertTrue(described)
-            stepped = json.loads(tool("step", seconds=0.2)["content"][0]["text"])
+            stepped = json.loads(tool("sim_step", seconds=0.2)["content"][0]["text"])
             self.assertAlmostEqual(0.2, stepped["time"], places=3)
-            tool("call", method="sensor.add", params={"type": "camera", "name": "cam", "object": "O1", "width": 16, "height": 12})
-            seen = tool("read_sensors", names=["cam"])
+            tool("api_call", method="sensor.add", params={"type": "camera", "name": "cam", "object": "O1", "width": 16, "height": 12})
+            seen = tool("sensor_read", names=["cam"])
             self.assertEqual("image", seen["content"][1]["type"])
+            # [mcp-yuksek-seviye] a question about a world in one call, against the real simulator
+            found = json.loads(tool("analysis_investigate", world="sarkac", seconds=0.3, accuracy="fast")["content"][0]["text"])
+            self.assertIn("findings", found)
+            self.assertIn("reliability", found)
+            self.assertTrue(found["run"]["run_id"])
         finally:
             p.stdin.close()
             p.wait(timeout=60)

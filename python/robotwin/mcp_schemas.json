@@ -1,0 +1,769 @@
+{
+ "analysis.field": {
+  "help": "{kind: temperature|stress|displacement|velocity|pressure, object?, time?, at: [x,y,z] | {from, to, n} | {origin, normal, size, n}} → {kind, unit, time, frame, points[], values[], vectors?[]}",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "at": {
+     "description": "at: [x,y,z]",
+     "type": "array"
+    },
+    "kind": {
+     "description": "kind: temperature",
+     "enum": [
+      "temperature",
+      "stress",
+      "displacement",
+      "velocity",
+      "pressure"
+     ],
+     "type": "string"
+    },
+    "object": {
+     "description": "object?"
+    },
+    "time": {
+     "description": "time?"
+    }
+   },
+   "required": [
+    "kind",
+    "at"
+   ],
+   "type": "object"
+  }
+ },
+ "analysis.findings": {
+  "help": "{severity?: critical|warning|info, kinds?[]} → [{code, time, until?, objects[], severity, value, unit, limit, count, message}]",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "kinds": {
+     "description": "kinds?[]",
+     "type": "array"
+    },
+    "severity": {
+     "description": "severity?: critical",
+     "enum": [
+      "critical",
+      "warning",
+      "info"
+     ],
+     "type": "string"
+    }
+   },
+   "type": "object"
+  }
+ },
+ "analysis.provenance": {
+  "help": "{run_id?} → {run_id, kind, made_at, version, commit, platform, runtime, processors, world{title, sha256}, inputs[], seed, settings, took_s, results_sha256} — what a run of this session was (default: the last one)",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "run_id": {
+     "description": "run_id?"
+    }
+   },
+   "type": "object"
+  }
+ },
+ "analysis.query": {
+  "help": "{channel | channels[], op: min|max|mean|rms|integral|derivative|percentile|crossings|time_above|settling|overshoot|fft|correlation|phase, from?, to?, p?, level?, direction?: up|down|both, band=0.02, with?, hz?, max_peaks=5, max=2000} → {channel, op, value, unit, at?, times?, peaks?, samples, rate_hz}",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "band": {
+     "default": "0.02",
+     "description": "band=0.02",
+     "type": "number"
+    },
+    "channel": {
+     "description": "channel",
+     "x-instead-of": [
+      "channels"
+     ]
+    },
+    "channels": {
+     "description": "channels[]",
+     "type": "array",
+     "x-instead-of": [
+      "channel"
+     ]
+    },
+    "direction": {
+     "description": "direction?: up",
+     "enum": [
+      "up",
+      "down",
+      "both"
+     ],
+     "type": "string"
+    },
+    "from": {
+     "description": "from?"
+    },
+    "hz": {
+     "description": "hz?"
+    },
+    "level": {
+     "description": "level?"
+    },
+    "max": {
+     "default": "2000",
+     "description": "max=2000",
+     "type": "number"
+    },
+    "max_peaks": {
+     "default": "5",
+     "description": "max_peaks=5",
+     "type": "number"
+    },
+    "op": {
+     "description": "op: min",
+     "enum": [
+      "min",
+      "max",
+      "mean",
+      "rms",
+      "integral",
+      "derivative",
+      "percentile",
+      "crossings",
+      "time_above",
+      "settling",
+      "overshoot",
+      "fft",
+      "correlation",
+      "phase"
+     ],
+     "type": "string"
+    },
+    "p": {
+     "description": "p?"
+    },
+    "to": {
+     "description": "to?"
+    },
+    "with": {
+     "description": "with?"
+    }
+   },
+   "required": [
+    "op"
+   ],
+   "type": "object"
+  }
+ },
+ "analysis.reliability": {
+  "help": "{determinism=false, determinism_s=0.2} → {verdict: ok|caution|unreliable, reasons[], checks{time_step, order, energy, contacts, circuit, fem, cfd, determinism: {status, value, unit, threshold, note, enable?}}}",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "determinism": {
+     "default": "false",
+     "description": "determinism=false",
+     "type": "boolean"
+    },
+    "determinism_s": {
+     "default": "0.2",
+     "description": "determinism_s=0.2",
+     "type": "number"
+    }
+   },
+   "type": "object"
+  }
+ },
+ "assembly.open": {
+  "help": "→ describe — taslağın montajını (yoksa boş bir montajı) oturumun dünyası olarak açar; world.edit ile kurulur",
+  "params": {
+   "additionalProperties": false,
+   "properties": {},
+   "type": "object"
+  }
+ },
+ "assembly.save": {
+  "help": "→ {objects, joints} — oturumdaki dünyayı taslağın montajı olarak yazar (circuit.save onu .rwproj'a koyar)",
+  "params": {
+   "additionalProperties": false,
+   "properties": {},
+   "type": "object"
+  }
+ },
+ "circuit.netlist": {
+  "help": "→ {title, parts[{ref, part, params, pins{pin: net}}], nets[{name, ground, pins[]}], unconnected[], warnings[], erc[], firmware[]}",
+  "params": {
+   "additionalProperties": false,
+   "properties": {},
+   "type": "object"
+  }
+ },
+ "circuit.param_sweep": {
+  "help": "{ref, param, from, to, points=21, log?, nets?[], ambient?} → {ref, param, values[], nets{name: []}, current[], failed}",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "ambient": {
+     "description": "ambient?"
+    },
+    "from": {
+     "description": "from"
+    },
+    "log": {
+     "description": "log?"
+    },
+    "nets": {
+     "description": "nets?[]",
+     "type": "array"
+    },
+    "param": {
+     "description": "param"
+    },
+    "points": {
+     "default": "21",
+     "description": "points=21",
+     "type": "number"
+    },
+    "ref": {
+     "description": "ref"
+    },
+    "to": {
+     "description": "to"
+    }
+   },
+   "required": [
+    "ref",
+    "param",
+    "from",
+    "to"
+   ],
+   "type": "object"
+  }
+ },
+ "circuit.voltage": {
+  "help": "{node: net adı | \"nesne:pin\"} → V",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "node": {
+     "description": "node: net adı",
+     "enum": [
+      "\"nesne:pin\""
+     ]
+    }
+   },
+   "required": [
+    "node"
+   ],
+   "type": "object"
+  }
+ },
+ "doc.render": {
+  "help": "{kind: schematic|pcb|model, format?: svg|pdf|png, path?, page?, net?, part?, layers?[], side?: top|bottom, object?, view?: front|back|left|right|top|iso, width?, height?} → {kind, format, bytes, digest, path? | data, pages?, layers?}",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "format": {
+     "description": "format?: svg",
+     "enum": [
+      "svg",
+      "pdf",
+      "png"
+     ],
+     "type": "string"
+    },
+    "height": {
+     "description": "height?"
+    },
+    "kind": {
+     "description": "kind: schematic",
+     "enum": [
+      "schematic",
+      "pcb",
+      "model"
+     ],
+     "type": "string"
+    },
+    "layers": {
+     "description": "layers?[]",
+     "type": "array"
+    },
+    "net": {
+     "description": "net?"
+    },
+    "object": {
+     "description": "object?"
+    },
+    "page": {
+     "description": "page?"
+    },
+    "part": {
+     "description": "part?"
+    },
+    "path": {
+     "description": "path?"
+    },
+    "side": {
+     "description": "side?: top",
+     "enum": [
+      "top",
+      "bottom"
+     ],
+     "type": "string"
+    },
+    "view": {
+     "description": "view?: front",
+     "enum": [
+      "front",
+      "back",
+      "left",
+      "right",
+      "top",
+      "iso"
+     ],
+     "type": "string"
+    },
+    "width": {
+     "description": "width?"
+    }
+   },
+   "required": [
+    "kind"
+   ],
+   "type": "object"
+  }
+ },
+ "energy.balance": {
+  "help": "{reset?, mute?[]} → {accounts[{account, store_j, in_j, out_j, unaccounted_j}], flows[{from, to, joules}], sites[{site, site_tr, from, to, joules}], total_flow_j, unaccounted_share}",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "mute": {
+     "description": "mute?[]",
+     "type": "array"
+    },
+    "reset": {
+     "description": "reset?"
+    }
+   },
+   "type": "object"
+  }
+ },
+ "experiment.diagnose": {
+  "help": "{run_id? (default: the last experiment), seconds? (the replays' length, default the experiment's duration)} → {failed[], factors[], failed_run, reference_run, first_deviation, suspects[{cause, objects, time, confidence: high|medium|low, evidence[]}]}",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "run_id": {
+     "description": "run_id? (default: the last experiment)"
+    },
+    "seconds": {
+     "description": "seconds? (the replays' length, default the experiment's duration)"
+    }
+   },
+   "type": "object"
+  }
+ },
+ "experiment.replay": {
+  "help": "{path (an experiment.json written with out) | run_id (an experiment of this session), out?} → the experiment's result with replay_of and same_results — runs it again on the recorded world",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "out": {
+     "description": "out?"
+    },
+    "path": {
+     "description": "path (an experiment.json written with out)",
+     "x-instead-of": [
+      "run_id"
+     ]
+    },
+    "run_id": {
+     "description": "run_id (an experiment of this session)",
+     "x-instead-of": [
+      "path"
+     ]
+    }
+   },
+   "type": "object"
+  }
+ },
+ "experiment.result": {
+  "help": "{run_id? (default: the last experiment)} → the experiment's result as experiment.run gave it, with its provenance — for comparing two experiments",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "run_id": {
+     "description": "run_id? (default: the last experiment)"
+    }
+   },
+   "type": "object"
+  }
+ },
+ "geometry.distance": {
+  "help": "{a, b} → {distance_m, point_a[x,y,z], point_b[x,y,z], touching} — the gap between two objects' solids and their nearest points (0 and touching when they meet)",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "a": {
+     "description": "a"
+    },
+    "b": {
+     "description": "b"
+    }
+   },
+   "required": [
+    "a",
+    "b"
+   ],
+   "type": "object"
+  }
+ },
+ "geometry.mass": {
+  "help": "{object} → {mass_kg, com[x,y,z], inertia_kg_m2[[3×3]] (about the centre of mass, world axes), volume_m3, material} — an object's mass properties as the physics holds them",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "object": {
+     "description": "object"
+    }
+   },
+   "required": [
+    "object"
+   ],
+   "type": "object"
+  }
+ },
+ "geometry.overlap": {
+  "help": "{a?, b?, min_depth_m=0.0001} → [{a, b, depth_m, point[x,y,z]}] — the solids overlapping now (deeper than min_depth_m), of a or between a and b",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "a": {
+     "description": "a?"
+    },
+    "b": {
+     "description": "b?"
+    },
+    "min_depth_m": {
+     "default": "0.0001",
+     "description": "min_depth_m=0.0001",
+     "type": "number"
+    }
+   },
+   "type": "object"
+  }
+ },
+ "geometry.raycast": {
+  "help": "{from[x,y,z], direction[x,y,z], max_m=10, ignore?} → {hit, object?, name?, point?, normal?, distance_m?} — the first solid (or the floor) a ray meets",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "direction": {
+     "description": "direction[x,y,z]",
+     "type": "array"
+    },
+    "from": {
+     "description": "from[x,y,z]",
+     "type": "array"
+    },
+    "ignore": {
+     "description": "ignore?"
+    },
+    "max_m": {
+     "default": "10",
+     "description": "max_m=10",
+     "type": "number"
+    }
+   },
+   "required": [
+    "from",
+    "direction"
+   ],
+   "type": "object"
+  }
+ },
+ "model.edit": {
+  "help": "{ops:[{op: add_shape|add_part|move|set|boolean|duplicate|remove, …}], dry_run?} → model — hep ya da hiç",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "dry_run": {
+     "description": "dry_run?"
+    },
+    "ops": {
+     "description": "ops:[{op: add_shape|add_part|move|set|boolean|duplicate|remove, …}]",
+     "type": "array"
+    }
+   },
+   "required": [
+    "ops"
+   ],
+   "type": "object"
+  }
+ },
+ "model.export": {
+  "help": "{path, objects?[]} → {path, triangles} — ağ olarak dışa aktarır (.stl, .obj, .ply; mm)",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "objects": {
+     "description": "objects?[]",
+     "type": "array"
+    },
+    "path": {
+     "description": "path"
+    }
+   },
+   "required": [
+    "path"
+   ],
+   "type": "object"
+  }
+ },
+ "model.get": {
+  "help": "→ {title, objects[{id, name, kind, template?, params{}, position, rotation, scale, size}], size}",
+  "params": {
+   "additionalProperties": false,
+   "properties": {},
+   "type": "object"
+  }
+ },
+ "pcb.drc": {
+  "help": "→ {errors, warnings, violations[{severity, rule, message, x, y, net}]} — kartın tasarım kuralı denetimi",
+  "params": {
+   "additionalProperties": false,
+   "properties": {},
+   "type": "object"
+  }
+ },
+ "pcb.gerber": {
+  "help": "{path} → {path, files[]} — Gerber, delik ve dizgi dosyalarını .zip olarak yazar",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "path": {
+     "description": "path"
+    }
+   },
+   "required": [
+    "path"
+   ],
+   "type": "object"
+  }
+ },
+ "pcb.layout": {
+  "help": "{width?, height?, layers?, place?=true} → pcb.get — kartı şemayla eşitler, yeni parçaları yerleştirir",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "height": {
+     "description": "height?"
+    },
+    "layers": {
+     "description": "layers?"
+    },
+    "place": {
+     "default": "true",
+     "description": "place?=true",
+     "type": "boolean"
+    },
+    "width": {
+     "description": "width?"
+    }
+   },
+   "type": "object"
+  }
+ },
+ "project.map": {
+  "help": "{folder, depth=3} → {folder, documents[{path, kind, title, modified, unreadable, used_in[], uses[]}]} — klasördeki belgeler; hangi dünya hangi projeyi robot ya da kart olarak kullanıyor ve güncel mi",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "depth": {
+     "default": "3",
+     "description": "depth=3",
+     "type": "number"
+    },
+    "folder": {
+     "description": "folder"
+    }
+   },
+   "required": [
+    "folder"
+   ],
+   "type": "object"
+  }
+ },
+ "render.pick": {
+  "help": "{x, y, width=320, height=240, eye[x,y,z], target[x,y,z], fov_deg=60, time?, overlay?} → {hit, object, name, class, point, normal, distance, value?} — what a picture's pixel sees: the live world, or the last analysis' replay at time",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "eye": {
+     "description": "eye[x,y,z]",
+     "type": "array"
+    },
+    "fov_deg": {
+     "default": "60",
+     "description": "fov_deg=60",
+     "type": "number"
+    },
+    "height": {
+     "default": "240",
+     "description": "height=240",
+     "type": "number"
+    },
+    "overlay": {
+     "description": "overlay?"
+    },
+    "target": {
+     "description": "target[x,y,z]",
+     "type": "array"
+    },
+    "time": {
+     "description": "time?"
+    },
+    "width": {
+     "default": "320",
+     "description": "width=320",
+     "type": "number"
+    },
+    "x": {
+     "description": "x"
+    },
+    "y": {
+     "description": "y"
+    }
+   },
+   "required": [
+    "x",
+    "y",
+    "eye",
+    "target"
+   ],
+   "type": "object"
+  }
+ },
+ "sensors.record": {
+  "help": "{sensors?[] (default: every sensor but cameras), observe?[] (pose:, pin:, part:, machine:), rate_hz=100, duration_s=1, align?: hold|nearest|linear, path? (.csv)} → {rate_hz, align, times[], channels{name: {measured[], truth[], sampled_at[], delivered_at[]}}, warnings[]} — runs the world and records the sensors on one time axis with the ground truth (align: hold by default)",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "align": {
+     "description": "align?: hold",
+     "enum": [
+      "hold",
+      "nearest",
+      "linear"
+     ],
+     "type": "string"
+    },
+    "duration_s": {
+     "default": "1",
+     "description": "duration_s=1",
+     "type": "number"
+    },
+    "observe": {
+     "description": "observe?[] (pose:, pin:, part:, machine:)",
+     "type": "array"
+    },
+    "path": {
+     "description": "path? (.csv)"
+    },
+    "rate_hz": {
+     "default": "100",
+     "description": "rate_hz=100",
+     "type": "number"
+    },
+    "sensors": {
+     "description": "sensors?[] (default: every sensor but cameras)",
+     "type": "array"
+    }
+   },
+   "type": "object"
+  }
+ },
+ "sim.accuracy": {
+  "help": "{reset?} → {circuit{max_error_ratio, max_local_error_v, error_rel_tol, error_abs_tol_v, rejected_steps, forced_steps}, rigid_bodies{deepest_penetration_m, between, worst_joint_drift_m, joint, joint_drift_now_m}, cables{count, max_stretch, cable, max_penetration_m}, liquids[{id, max_compression, mean_density_error, compression_tolerance}], energy{unaccounted_share, worst_account, unaccounted_j}} — each solver's own error since the run began (or the last reset)",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "reset": {
+     "description": "reset?"
+    }
+   },
+   "type": "object"
+  }
+ },
+ "sim.run_until": {
+  "help": "{until: {expr} | {event: {code, source?}} | {any: [...]} | {all: [...]}, timeout_s=10, check_every_s=0.01} → {met, reason: condition|event|timeout, time, values{}, event?} — runs until the condition holds (an expression of x, y, z, vx, vy, vz, speed, w, temperature of objects by id, and t), an event comes, or the time is up",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "check_every_s": {
+     "default": "0.01",
+     "description": "check_every_s=0.01",
+     "type": "number"
+    },
+    "timeout_s": {
+     "default": "10",
+     "description": "timeout_s=10",
+     "type": "number"
+    },
+    "until": {
+     "description": "until: {expr}",
+     "type": "object"
+    }
+   },
+   "required": [
+    "until"
+   ],
+   "type": "object"
+  }
+ },
+ "sim.snapshots": {
+  "help": "→ [{id, time, calls}]",
+  "params": {
+   "additionalProperties": false,
+   "properties": {},
+   "type": "object"
+  }
+ },
+ "world.graph": {
+  "help": "{contacts=true} → {nodes[{id, name, kind}], edges[{a, b, kind: joint|cable|contact, id?, detail?}]} — what is joined, wired and touching what",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "contacts": {
+     "default": "true",
+     "description": "contacts=true",
+     "type": "boolean"
+    }
+   },
+   "type": "object"
+  }
+ },
+ "world.save": {
+  "help": "{path} — yüklü dünyayı .rwworld olarak kaydeder (uygulamada açılır)",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "path": {
+     "description": "path"
+    }
+   },
+   "required": [
+    "path"
+   ],
+   "type": "object"
+  }
+ },
+ "world.undo": {
+  "help": "→ edit.undo",
+  "params": {
+   "additionalProperties": false,
+   "properties": {},
+   "type": "object"
+  }
+ }
+}

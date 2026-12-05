@@ -23,6 +23,15 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddDiagnoseMethods()
         {
+            Add("experiment.result", "{run_id? (default: the last experiment)} → the experiment's result as experiment.run gave it, with its provenance — for comparing two experiments", p =>
+            {
+                string? id = J.Str(p, "run_id") ?? _experimentRuns.Keys.LastOrDefault();
+                if (id == null) throw new ApiException(ApiException.NotLoaded, "no experiment yet: experiment.run first", "unknown_experiment");
+                if (!_experimentRuns.TryGetValue(id, out var kept)) throw ApiException.Missing("experiment", id, _experimentRuns.Keys);
+                var json = ExperimentJson(kept.Result, kept.Result.Spec.Provenance?["world"]?["title"]?.GetValue<string>() ?? string.Empty, null);
+                json["provenance"] = kept.Result.Spec.Provenance?.DeepClone();
+                return json;
+            });
             Add("experiment.diagnose", "{run_id? (default: the last experiment), seconds? (the replays' length, default the experiment's duration)} → {failed[], factors[], failed_run, reference_run, first_deviation, suspects[{cause, objects, time, confidence: high|medium|low, evidence[]}]}", Diagnose);
         }
 

@@ -26,6 +26,7 @@ import os
 import secrets
 import struct
 import sys
+import tempfile
 import threading
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -38,16 +39,18 @@ __all__ = ["McpServer", "TOOLS", "main", "http_server"]
 PROTOCOLS = ("2025-06-18", "2025-03-26", "2024-11-05")   # newest first; an older client gets its own
 SERVER_INFO = {"name": "robotwin", "title": "RobotWin Studio", "version": "1.0.0"}
 INSTRUCTIONS = (
-    "RobotWin Studio simulates robots, circuits, firmware and machines with real physics. Load a world first "
-    "(load_world; ready-made worlds by name such as car, factory-cell, servo-arm, hydraulic-press, esnek-govdeler), "
-    "read it with describe_world, advance time with step, read sensors with read_sensors, act with set_actuator, "
-    "and watch faults with events and status. The call tool reaches every other API method (methods lists them), among "
-    "them what the simulation holds: plc.get and plc.set, cable.list, flex.get, thermal.list, liquid.list, vapour.get, machine.get. "
-    "Objects are named O1, O2 …; times are simulated seconds, lengths metres, angles radians unless a name says _deg. "
-    "save_state and restore_state branch a run and bring it back to the bit; run_experiment runs a designed experiment "
-    "judged by criteria and theory, optimize_design searches the best design values within bounds and criteria; run_analysis records a run, run_summary tells it in a few lines, and render_replay, replay_video, export_report show and "
-    "report it; solver_profile says what is slow; build_circuit builds a circuit pin to pin and run_circuit runs it. The resources hold the API's methods and the guides (robotwin://), "
-    "the prompts a whole experiment and a diagnosis.")
+    "RobotWin Studio simulates robots, circuits, firmware and machines with real physics. The tools are grouped by domain: "
+    "project_, circuit_, pcb_, model_ (parts), assembly_, world_, geometry_, firmware_, sim_, checkpoint_, sensor_, analysis_, "
+    "render_, validation_, optimization_, diagnosis_, experiment_ and report_. Load a world first (world_load; ready-made "
+    "worlds by name such as car, factory-cell, servo-arm, hydraulic-press, sarkac), read it with world_describe, advance time "
+    "with sim_step or sim_run_until, read sensors with sensor_read (sensor_record: on one clock with the ground truth), act "
+    "with sim_actuator and watch faults with sim_events and sim_status. analysis_investigate answers a question about a world "
+    "in one call (a recorded run, what happened, how far it can be trusted, a summary); experiment_run runs a designed "
+    "experiment, diagnosis_experiment says why one failed, experiment_compare sets two side by side; optimization_run searches "
+    "the best design values. checkpoint_save and checkpoint_restore branch a run. A result too large to send comes back as a "
+    "file and a link with its outline. api_call reaches every other API method (methods lists them). Objects are named O1, "
+    "O2 …; times are simulated seconds, lengths metres, angles radians unless a name says _deg. The names before 0.13 "
+    "(load_world, step, run_experiment …) still answer.")
 
 
 # ---------------------------------------------------------------------- resources and prompts [ai]
@@ -83,13 +86,13 @@ PROMPTS = {
         "arguments": [{"name": "world", "description": "A ready-made world by name (car, sarkac, kagit-dusurme …) or a file", "required": True},
                       {"name": "question", "description": "What to find out", "required": True}],
         "text": ("Use RobotWin to answer this question: {question}\n\n"
-                 "1. Load the world {world} with load_world (a fixed seed) and look at it with describe_world.\n"
-                 "2. Design an experiment for run_experiment: the factors to vary, repeats, and metrics read from the objects "
+                 "1. Load the world {world} with world_load (a fixed seed) and look at it with world_describe.\n"
+                 "2. Design an experiment for experiment_run: the factors to vary, repeats, and metrics read from the objects "
                  "(x, y, z, speed, tilt, temperature, a machine's quantity) reduced to one number (final, max, mean, time <= level, "
                  "period). Put the range a run must meet in accept and, where a formula gives one, the value in theory.\n"
                  "3. Run it and read the verdict, each combination's mean and confidence interval and each metric's difference from theory.\n"
-                 "4. Record one run with run_analysis (accuracy fast steps as the experiment does) and write the report with "
-                 "export_report (path .html, video true): the verdict, every run, the replay and the charts in one page.\n"
+                 "4. Record one run with analysis_run (accuracy fast steps as the experiment does) and write the report with "
+                 "report_export (path .html, video true): the verdict, every run, the replay and the charts in one page.\n"
                  "5. Answer the question with the numbers, say how sure they are, and give the report's path."),
     },
     "diagnose": {
@@ -98,13 +101,13 @@ PROMPTS = {
         "arguments": [{"name": "world", "description": "The world by name or file", "required": True},
                       {"name": "symptom", "description": "What goes wrong", "required": True}],
         "text": ("In RobotWin, find out why this happens: {symptom}\n\n"
-                 "1. Load the world {world} with load_world (a fixed seed) and read it with describe_world.\n"
-                 "2. save_state at the start. Step in short slices (step) with observe on what the symptom concerns; read events "
-                 "after each (key on their code, not the wording) and status for faults.\n"
-                 "3. If the run is slow, solver_profile says which solver holds it back.\n"
-                 "4. When the symptom shows, record the run (run_analysis), read run_summary first (each failure with what "
-                 "came just before it) and look at it (plot_channels, render_replay).\n"
-                 "5. Test a fix: restore_state, change one thing (set_actuator, or call with world.edit), step the same way, compare.\n"
+                 "1. Load the world {world} with world_load (a fixed seed) and read it with world_describe.\n"
+                 "2. checkpoint_save at the start. Step in short slices (sim_step) with observe on what the symptom concerns; read sim_events "
+                 "after each (key on their code, not the wording) and sim_status for faults.\n"
+                 "3. If the run is slow, sim_profile says which solver holds it back.\n"
+                 "4. When the symptom shows, record the run (analysis_run), read analysis_summary first (each failure with what "
+                 "came just before it) and look at it (analysis_plot, render_replay).\n"
+                 "5. Test a fix: checkpoint_restore, change one thing (sim_actuator, or world_edit), step the same way, compare.\n"
                  "6. Report the cause with the evidence (events by code, values over time) and what changed it."),
     },
 }
@@ -122,9 +125,13 @@ def _pick(args: dict, *names: str) -> dict:
 
 
 class Tool:
+    """A tool: its name, what it does, its input schema and how it runs. ``calls`` names the API methods it makes (in
+    order), so every tool is one API method or a stated sequence of them; ``aliases`` are its names before 0.13."""
+
     def __init__(self, name: str, title: str, description: str, schema: dict, run: Callable[[Any, dict], Any],
-                 read_only: bool = False):
+                 read_only: bool = False, calls: Sequence[str] = (), aliases: Sequence[str] = ()):
         self.name, self.title, self.description, self.schema, self.run, self.read_only = name, title, description, schema, run, read_only
+        self.calls, self.aliases = list(calls), list(aliases)
 
     def listing(self) -> dict:
         return {"name": self.name, "title": self.title, "description": self.description, "inputSchema": self.schema,
@@ -399,6 +406,150 @@ TOOLS: List[Tool] = [
          lambda sim, a: sim.call(a["method"], **(a.get("params") or {}))),
 ]
 
+# [mcp-yuksek-seviye] the tools by domain: each hand-written tool's 0.13 name (its old one stays an alias) and the calls it makes
+_DOMAIN_NAMES = {
+    "load_world": "world_load", "list_parts": "world_parts", "edit_world": "world_edit", "describe_world": "world_describe",
+    "get_pose": "world_pose", "step": "sim_step", "status": "sim_status", "reset": "sim_reset", "set_actuator": "sim_actuator",
+    "events": "sim_events", "solver_profile": "sim_profile", "save_state": "checkpoint_save", "restore_state": "checkpoint_restore",
+    "read_sensors": "sensor_read", "render_view": "render_view", "render_replay": "render_replay", "replay_video": "render_video",
+    "run_analysis": "analysis_run", "list_channels": "analysis_channels", "plot_channels": "analysis_plot",
+    "run_summary": "analysis_summary", "analysis_report": "report_analysis", "export_report": "report_export",
+    "compare_recording": "validation_recording", "compare_versions": "project_compare", "build_circuit": "circuit_build",
+    "run_circuit": "circuit_run", "build_firmware": "firmware_build", "run_experiment": "experiment_run",
+    "optimize_design": "optimization_run", "call": "api_call",
+}
+_CALLS = {'load_world': ['world.load'], 'list_parts': ['parts.list'], 'edit_world': ['world.edit'], 'describe_world': ['world.describe'], 'step': ['sim.step'], 'status': ['sim.status'], 'reset': ['world.reset'], 'get_pose': ['object.get_pose'], 'read_sensors': ['sensor.read'], 'render_view': ['render.frame'], 'run_analysis': ['analysis.run'], 'list_channels': ['analysis.channels'], 'plot_channels': ['analysis.channel'], 'render_replay': ['analysis.frame'], 'solver_profile': ['sim.profile'], 'compare_versions': ['project.diff'], 'build_circuit': ['circuit.new', 'circuit.edit', 'circuit.netlist'], 'run_circuit': ['circuit.save', 'circuit.run'], 'save_state': ['sim.snapshot'], 'restore_state': ['sim.restore'], 'run_experiment': ['experiment.run'], 'build_firmware': ['firmware.build'], 'optimize_design': ['experiment.optimize'], 'replay_video': ['analysis.video'], 'export_report': ['analysis.export'], 'compare_recording': ['analysis.compare'], 'run_summary': ['analysis.summary'], 'analysis_report': ['analysis.report'], 'set_actuator': ['actuator.set'], 'events': ['events.poll'], 'call': ['*']}
+for _t in TOOLS:
+    _t.calls = list(_CALLS[_t.name])
+    if _DOMAIN_NAMES[_t.name] != _t.name:
+        _t.aliases.append(_t.name)
+        _t.name = _DOMAIN_NAMES[_t.name]
+
+
+# ---------------------------------------------------------------------- tools made from the API's own schema [mcp-yuksek-seviye]
+
+def _api_schemas() -> Dict[str, dict]:
+    """The API methods' parameter schemas and help, as tools/scripts/gen_mcp_schemas.py wrote them from api.schema."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mcp_schemas.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+# (tool, API method, title, read only): each a thin tool over one method, its schema and description the API's own
+API_TOOLS: List[Tuple[str, str, str, bool]] = [
+    ("project_map", "project.map", "What a project holds", True),
+    ("circuit_netlist", "circuit.netlist", "The circuit's netlist", True),
+    ("circuit_voltage", "circuit.voltage", "A net's voltage", True),
+    ("circuit_sweep", "circuit.param_sweep", "Sweep a circuit part's value", False),
+    ("pcb_layout", "pcb.layout", "Lay out the board", False),
+    ("pcb_drc", "pcb.drc", "Check the board's design rules", True),
+    ("pcb_gerber", "pcb.gerber", "Write the board's Gerber files", False),
+    ("model_get", "model.get", "A part model's features and size", True),
+    ("model_edit", "model.edit", "Edit a part model", False),
+    ("model_export", "model.export", "Export a part model", False),
+    ("assembly_open", "assembly.open", "Open an assembly", False),
+    ("assembly_save", "assembly.save", "Save an assembly", False),
+    ("world_graph", "world.graph", "How the world's objects are joined", True),
+    ("world_save", "world.save", "Save the world", False),
+    ("world_undo", "world.undo", "Undo a world edit", False),
+    ("geometry_distance", "geometry.distance", "Distance between two objects", True),
+    ("geometry_overlap", "geometry.overlap", "Objects that overlap", True),
+    ("geometry_mass", "geometry.mass", "Mass, centre of mass and inertia", True),
+    ("geometry_raycast", "geometry.raycast", "Cast a ray into the world", True),
+    ("sim_run_until", "sim.run_until", "Run until a condition or an event", False),
+    ("checkpoint_list", "sim.snapshots", "List the saved runs", True),
+    ("sensor_record", "sensors.record", "Record sensors on one clock with the ground truth", False),
+    ("analysis_query", "analysis.query", "Ask a recorded channel", True),
+    ("analysis_findings", "analysis.findings", "What happened in a recorded run", True),
+    ("analysis_field", "analysis.field", "A field's values inside a part", True),
+    ("analysis_provenance", "analysis.provenance", "What a run was", True),
+    ("render_pick", "render.pick", "What is at a pixel", True),
+    ("render_document", "doc.render", "A picture of a schematic, board or part", True),
+    ("validation_reliability", "analysis.reliability", "How far a recorded run can be trusted", True),
+    ("validation_accuracy", "sim.accuracy", "The run's numerical error", True),
+    ("validation_energy", "energy.balance", "Where the energy went", True),
+    ("diagnosis_experiment", "experiment.diagnose", "Why an experiment failed", False),
+    ("experiment_replay", "experiment.replay", "Run a saved experiment again", False),
+    ("experiment_result", "experiment.result", "An experiment's result by its run id", True),
+]
+
+
+def _api_tool(name: str, method: str, title: str, read_only: bool, schemas: Dict[str, dict]) -> Tool:
+    known = schemas.get(method) or {}
+    schema = dict(known.get("params") or {"type": "object"})
+    schema.setdefault("type", "object")
+    help_ = known.get("help") or ("The API method " + method + " (docs/API.md).")
+    return Tool(name, title, help_ + " (API: " + method + ")", schema, lambda sim, a, m=method: sim.call(m, **a), read_only=read_only, calls=[method])
+
+
+_SCHEMAS = _api_schemas()
+TOOLS += [_api_tool(n, m, ti, ro, _SCHEMAS) for n, m, ti, ro in API_TOOLS]
+
+
+def _investigate(sim, a: dict):
+    """[mcp-yuksek-seviye] One call for a question about a world: load it (when given), record a run, then what happened,
+    how far it can be trusted and the run told in a few lines."""
+    if a.get("world"):
+        w = str(a["world"])
+        sim.call("world.load", **({"path": w} if w.lower().endswith((".rwworld", ".rwproj")) else {"example": w}), **_pick(a, "seed"))
+    run = sim.call("analysis.run", seconds=float(a.get("seconds", 2)), **_pick(a, "accuracy", "stress", "thermal", "firmware"))
+    out = {"question": a.get("question"), "run": run,
+           "findings": sim.call("analysis.findings"),
+           "reliability": sim.call("analysis.reliability"),
+           "summary": sim.call("analysis.summary", **_pick(a, "language"))}
+    return out
+
+
+def _compare_experiments(sim, a: dict):
+    """[mcp-yuksek-seviye] Two experiments of this session side by side: each metric's mean in each combination and the
+    difference, the verdicts, and whether the worlds were the same (their SHA-256)."""
+    ra, rb = sim.call("experiment.result", run_id=a["a"]), sim.call("experiment.result", run_id=a["b"])
+
+    def means(r):
+        out = {}
+        for i, c in enumerate(r.get("combinations") or []):
+            for m in c.get("metrics") or []:
+                out[(json.dumps(c.get("levels"), sort_keys=True), m["name"])] = m.get("mean")
+        return out
+
+    ma, mb = means(ra), means(rb)
+    rows = []
+    for key in sorted(set(ma) | set(mb)):
+        x, y = ma.get(key), mb.get(key)
+        rows.append({"levels": json.loads(key[0]), "metric": key[1], "a": x, "b": y,
+                     "difference": (y - x) if isinstance(x, (int, float)) and isinstance(y, (int, float)) else None})
+    pa, pb = ra.get("provenance") or {}, rb.get("provenance") or {}
+    return {"a": {"run_id": a["a"], "name": ra.get("name"), "passed": ra.get("passed"), "runs_accepted": ra.get("runs_accepted")},
+            "b": {"run_id": a["b"], "name": rb.get("name"), "passed": rb.get("passed"), "runs_accepted": rb.get("runs_accepted")},
+            "same_world": (pa.get("world") or {}).get("sha256") == (pb.get("world") or {}).get("sha256"),
+            "metrics": rows}
+
+
+TOOLS += [
+    Tool("analysis_investigate", "Investigate a world in one call",
+         "Loads a world (world: a ready-made one by name or a file; optional), records a run of seconds (default 2), and "
+         "returns what happened (findings: overcurrent, stall, overheat, yield, break, oscillation, cable break), how far "
+         "the run can be trusted (reliability) and the run told in a few lines (summary). question is kept with the answer.",
+         _schema({"world": {"type": "string"}, "seconds": {"type": "number", "exclusiveMinimum": 0, "maximum": 600},
+                  "question": {"type": "string"}, "seed": {"type": "integer"},
+                  "accuracy": {"type": "string", "enum": ["fast", "standard", "fine", "reference"]},
+                  "stress": {}, "thermal": {}, "firmware": {"type": "boolean"}, "language": {"type": "string", "enum": ["en", "tr"]}}),
+         _investigate, calls=["world.load", "analysis.run", "analysis.findings", "analysis.reliability", "analysis.summary"]),
+    Tool("experiment_compare", "Compare two experiments",
+         "Two experiments of this session by their run ids (experiment_run returns it in provenance): each metric's mean in "
+         "each combination side by side with the difference (b − a), both verdicts and whether they ran on the same world.",
+         _schema({"a": {"type": "string"}, "b": {"type": "string"}}, ["a", "b"]),
+         _compare_experiments, read_only=True, calls=["experiment.result", "experiment.result"]),
+]
+
+# the listing's order: by domain, as a project is made and examined
+DOMAINS = ("project", "circuit", "pcb", "model", "assembly", "world", "geometry", "firmware", "sim", "checkpoint", "sensor",
+           "analysis", "render", "validation", "optimization", "diagnosis", "experiment", "report", "api")
+TOOLS.sort(key=lambda x: DOMAINS.index(x.name.split("_")[0]) if x.name.split("_")[0] in DOMAINS else len(DOMAINS))
+
 
 def _picture(reading: dict) -> Optional[bytes]:
     """A camera reading as PNG: RGB as it is, depth as grey (near light, far dark, nothing black)."""
@@ -463,6 +614,41 @@ def _content(result: Any) -> List[dict]:
     return [{"type": "text", "text": text}] + pictures
 
 
+LARGE_RESULT = 256 * 1024   # characters of JSON text: above it a result goes to a file and the answer refers to it
+
+
+def _results_dir() -> str:
+    folder = os.environ.get("ROBOTWIN_MCP_RESULTS") or os.path.join(tempfile.gettempdir(), "robotwin-mcp")
+    os.makedirs(folder, exist_ok=True)
+    return folder
+
+
+def _referenced(tool: str, content: List[dict]) -> List[dict]:
+    """[mcp-yuksek-seviye] A large result as a file and a link to it (resource_link), with its outline in text: the top-level
+    keys and how big each is, so the assistant reads only what it needs."""
+    if not content or content[0].get("type") != "text" or len(content[0]["text"]) <= LARGE_RESULT:
+        return content
+    text = content[0]["text"]
+    path = os.path.join(_results_dir(), "%s-%s.json" % (tool, secrets.token_hex(6)))
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+    try:
+        value = json.loads(text)
+    except ValueError:
+        value = None
+    if isinstance(value, dict):
+        outline = {k: (len(v) if isinstance(v, (list, dict, str)) else v) for k, v in value.items()}
+    elif isinstance(value, list):
+        outline = {"items": len(value)}
+    else:
+        outline = {}
+    summary = {"large_result": {"path": path, "characters": len(text), "outline": outline}}
+    uri = "file:///" + path.replace("\\", "/").lstrip("/")
+    return [{"type": "text", "text": json.dumps(summary, ensure_ascii=False)},
+            {"type": "resource_link", "uri": uri, "name": os.path.basename(path), "mimeType": "application/json",
+             "description": "The whole result of " + tool}] + content[1:]
+
+
 class McpServer:
     """The protocol: handle() answers one JSON-RPC message (None for a notification); serve() runs it over stdio.
 
@@ -474,6 +660,7 @@ class McpServer:
         self._sim: Any = None
         self._log = log
         self._tools = {t.name: t for t in TOOLS}
+        self._tools.update({a: t for t in TOOLS for a in t.aliases})   # the names before 0.13 still answer
         self._resources = [r for r in RESOURCES if r[5] is None or _repo_file(*r[5])]
 
     @property
@@ -562,6 +749,7 @@ class McpServer:
             try:
                 out = tool.run(self.sim, args)
                 content = out["__mcp_content__"] if isinstance(out, dict) and "__mcp_content__" in out else _content(out)
+                content = _referenced(tool.name, content)
                 return {"jsonrpc": "2.0", "id": id_, "result": {"content": content, "isError": False}}
             except RobotWinError as exc:
                 text = "%s failed [%s]: %s" % (exc.method or tool.name, exc.reason or exc.code, exc.message)

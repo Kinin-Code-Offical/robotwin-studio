@@ -108,7 +108,7 @@ class RobotWinClient:
         line, _, self._buffer = self._buffer.partition(b"\n")
         return line
 
-    def call(self, method: str, **params: Any) -> Any:
+    def call(self, method: str, /, **params: Any) -> Any:
         """Calls one API method; raises :class:`RobotWinError` on errors."""
         params = {k: v for k, v in params.items() if v is not None}
         request = {"jsonrpc": "2.0", "id": next(self._ids), "method": method, "params": params}

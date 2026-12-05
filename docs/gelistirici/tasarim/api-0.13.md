@@ -567,7 +567,7 @@ Durum: yapıldı (6 Aralık). Kayıt CSV yazar; Parquet büyük veri biçimleriy
 
 Yol haritasında: `mcp-yuksek-seviye` (0.13, P1). MCP araçları proje, devre, PCB, CAD, montaj, dünya, yazılım, simülasyon, checkpoint, sensör, analiz, render, doğrulama, optimizasyon, teşhis, rapor ve kaynaklar altında; görüntü, JSON, dosya ve büyük sonuçlara başvuru döner; karmaşık işler tek komutla başlar.
 
-Durum: tasarım, onayınızı bekliyor.
+Durum: yapıldı (6 Aralık). Elle yazılmış eski araçların şemaları (sınırları ve açıklamalarıyla) yerinde kaldı; yeni ince araçların şeması ve açıklaması `api.schema`'dan üretilir, `python/robotwin/mcp_schemas.json`'a yazılır (araç listesi istemci için simülatörü başlatmasın diye). Büyük sonuç (256 bin karakter üstü) dosyaya yazılır, yanıt `resource_link` ve sonucun ana hatlarını verir. Kaynaklar (robotwin://) MCP kaynakları olarak zaten vardı.
 
 **Bugün.** MCP sunucusu (`python/robotwin/mcp.py`) API yöntemlerine birebir yakın birçok araç sunuyor.
 

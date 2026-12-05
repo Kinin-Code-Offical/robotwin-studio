@@ -49,25 +49,28 @@ sorunu yeniden üretir, nedenini bulur ve kaydedilen durumdan bir düzeltmeyi de
 
 | İhtiyaç | API | MCP aracı |
 | --- | --- | --- |
-| Hazır bir dünya, dosya ya da JSON açmak; dünya kurmak ve düzenlemek | `world.load`, `world.edit`, `parts.list` | `load_world`, `call` |
-| İçinde ne olduğunu görmek | `world.describe`, `object.list`, `machine.list` | `describe_world` |
-| Tek çağrıda etki edip gözlemek | `actions` ve `observe` ile `sim.step` | `step` |
-| Sensör okumak (kamera resim olarak), eyleyici sürmek | `sensor.read`, `actuator.set`, `pin.write` | `read_sensors`, `set_actuator` |
-| Aynı noktadan başka bir yol denemek | `sim.snapshot`, `sim.restore` (bit bit) | `save_state`, `restore_state` |
-| Gerçek robot için eğitmek: kütleler ve sürtünme her bölümde yeniden çekilir | `world.reset {randomize: {mass, friction}}` | `reset` |
-| Olayları yoklamadan duymak | `events.subscribe` (adımlar sürerken itilir), `events.poll` | `events` |
-| Bir koşuyu kaydedip her kanalını okumak | `analysis.run`, `analysis.channels`, `analysis.channel` | `run_analysis`, `list_channels`, `plot_channels` |
-| Koşuya bakmak | `analysis.frame`, `analysis.video`, `render.frame` | `render_replay`, `replay_video`, `render_view` |
-| Önce ne olduğunu birkaç satırda okumak | `analysis.summary` (arızalar ve en olası nedenleri, uyarılar, geçilen sınırlar) | `run_summary` |
-| Raporlarını almak | `analysis.report`, `analysis.export` (HTML ya da JSON) | `analysis_report`, `export_report` |
-| Deney yapmak | `experiment.run` | `run_experiment` |
-| Gerçek robotun kaydını simülasyonun yanına koymak (sapma, hata, gecikme, karar) | `analysis.compare` | `compare_recording` |
-| Bir kartın kodunu değiştirip derlemek, dünyada sınamak | `firmware.build` (satır satır iletiler), sonra `experiment.run` (`junit.xml`) | `build_firmware`, `run_experiment` |
+| Hazır bir dünya, dosya ya da JSON açmak; dünya kurmak ve düzenlemek | `world.load`, `world.edit`, `parts.list` | `world_load`, `api_call` |
+| İçinde ne olduğunu görmek | `world.describe`, `object.list`, `machine.list` | `world_describe` |
+| Tek çağrıda etki edip gözlemek | `actions` ve `observe` ile `sim.step` | `sim_step` |
+| Sensör okumak (kamera resim olarak), eyleyici sürmek | `sensor.read`, `actuator.set`, `pin.write` | `sensor_read`, `sim_actuator` |
+| Aynı noktadan başka bir yol denemek | `sim.snapshot`, `sim.restore` (bit bit) | `checkpoint_save`, `checkpoint_restore` |
+| Gerçek robot için eğitmek: kütleler ve sürtünme her bölümde yeniden çekilir | `world.reset {randomize: {mass, friction}}` | `sim_reset` |
+| Olayları yoklamadan duymak | `events.subscribe` (adımlar sürerken itilir), `events.poll` | `sim_events` |
+| Bir koşuyu kaydedip her kanalını okumak | `analysis.run`, `analysis.channels`, `analysis.channel` | `analysis_run`, `analysis_channels`, `analysis_plot` |
+| Koşuya bakmak | `analysis.frame`, `analysis.video`, `render.frame` | `render_replay`, `render_video`, `render_view` |
+| Önce ne olduğunu birkaç satırda okumak | `analysis.summary` (arızalar ve en olası nedenleri, uyarılar, geçilen sınırlar) | `analysis_summary` |
+| Raporlarını almak | `analysis.report`, `analysis.export` (HTML ya da JSON) | `report_analysis`, `report_export` |
+| Deney yapmak | `experiment.run` | `experiment_run` |
+| Bir dünya hakkındaki soruyu tek çağrıyla yanıtlamak: kaydedilmiş koşu, ne olduğu, ne kadar güvenilir olduğu, özet | `analysis.run`, `analysis.findings`, `analysis.reliability`, `analysis.summary` | `analysis_investigate` |
+| Bir deneyin neden başarısız olduğunu bulmak ya da iki deneyi yan yana koymak | `experiment.diagnose`, `experiment.result` | `diagnosis_experiment`, `experiment_compare` |
+| Sensörleri ortak saatte gerçek değerle kaydetmek | `sensors.record` | `sensor_record` |
+| Gerçek robotun kaydını simülasyonun yanına koymak (sapma, hata, gecikme, karar) | `analysis.compare` | `validation_recording` |
+| Bir kartın kodunu değiştirip derlemek, dünyada sınamak | `firmware.build` (satır satır iletiler), sonra `experiment.run` (`junit.xml`) | `firmware_build`, `experiment_run` |
 | JSON olarak yazılmış bir görevde politika eğitmek (dünya, gözlemler, eylemler, ödül, başarı) | Python `robotwin.task.load_task`, `evaluate` | – |
-| Sınırlar ve ölçütler içinde en iyi tasarım değerlerini bulmak | `experiment.optimize` | `optimize_design` |
-| Hangi çözücünün yavaş olduğunu görmek | `sim.profile` | `solver_profile` |
+| Sınırlar ve ölçütler içinde en iyi tasarım değerlerini bulmak | `experiment.optimize` | `optimization_run` |
+| Hangi çözücünün yavaş olduğunu görmek | `sim.profile` | `sim_profile` |
 | Her okumanın, eylemin ve olayın biçimini bilmek (sürümlü JSON Şeması) | `api.schema`, `hello {schema_version}` | `robotwin://api/schema` kaynağı |
-| Devreyi pinden pine kurmak, denetlemek, çalıştırıp kaydetmek | `circuit.new`, `circuit.edit`, `circuit.netlist`, `circuit.run`, `circuit.save` | `build_circuit`, `run_circuit` |
+| Devreyi pinden pine kurmak, denetlemek, çalıştırıp kaydetmek | `circuit.new`, `circuit.edit`, `circuit.netlist`, `circuit.run`, `circuit.save` | `circuit_build`, `circuit_run` |
 
 ## Bir ajan için iyi alışkanlıklar
 

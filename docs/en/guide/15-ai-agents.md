@@ -49,25 +49,28 @@ report with its video, `diagnose` reproduces a problem, finds its cause and test
 
 | Need | API | MCP tool |
 | --- | --- | --- |
-| Open a ready-made world, a file, or JSON; build and edit one | `world.load`, `world.edit`, `parts.list` | `load_world`, `call` |
-| See what is in it | `world.describe`, `object.list`, `machine.list` | `describe_world` |
-| Act and observe in one call | `sim.step` with `actions` and `observe` | `step` |
-| Read sensors (a camera as a picture) and drive actuators | `sensor.read`, `actuator.set`, `pin.write` | `read_sensors`, `set_actuator` |
-| Try another way from the same point | `sim.snapshot`, `sim.restore` (to the bit) | `save_state`, `restore_state` |
-| Train for the real robot: masses and friction drawn anew every episode | `world.reset {randomize: {mass, friction}}` | `reset` |
-| Hear events without polling | `events.subscribe` (pushed while steps run), `events.poll` | `events` |
-| Record a run and read every channel | `analysis.run`, `analysis.channels`, `analysis.channel` | `run_analysis`, `list_channels`, `plot_channels` |
-| Look at the run | `analysis.frame`, `analysis.video`, `render.frame` | `render_replay`, `replay_video`, `render_view` |
-| Read what happened first, in a few lines | `analysis.summary` (failures with their likeliest cause, warnings, limits passed) | `run_summary` |
-| Get its reports | `analysis.report`, `analysis.export` (HTML or JSON) | `analysis_report`, `export_report` |
-| Run an experiment | `experiment.run` | `run_experiment` |
-| Set a real robot's recording beside the simulation (offset, error, lag, verdict) | `analysis.compare` | `compare_recording` |
-| Change a board's code, build it, test it in the world | `firmware.build` (messages by line), then `experiment.run` (`junit.xml`) | `build_firmware`, `run_experiment` |
+| Open a ready-made world, a file, or JSON; build and edit one | `world.load`, `world.edit`, `parts.list` | `world_load`, `api_call` |
+| See what is in it | `world.describe`, `object.list`, `machine.list` | `world_describe` |
+| Act and observe in one call | `sim.step` with `actions` and `observe` | `sim_step` |
+| Read sensors (a camera as a picture) and drive actuators | `sensor.read`, `actuator.set`, `pin.write` | `sensor_read`, `sim_actuator` |
+| Try another way from the same point | `sim.snapshot`, `sim.restore` (to the bit) | `checkpoint_save`, `checkpoint_restore` |
+| Train for the real robot: masses and friction drawn anew every episode | `world.reset {randomize: {mass, friction}}` | `sim_reset` |
+| Hear events without polling | `events.subscribe` (pushed while steps run), `events.poll` | `sim_events` |
+| Record a run and read every channel | `analysis.run`, `analysis.channels`, `analysis.channel` | `analysis_run`, `analysis_channels`, `analysis_plot` |
+| Look at the run | `analysis.frame`, `analysis.video`, `render.frame` | `render_replay`, `render_video`, `render_view` |
+| Read what happened first, in a few lines | `analysis.summary` (failures with their likeliest cause, warnings, limits passed) | `analysis_summary` |
+| Get its reports | `analysis.report`, `analysis.export` (HTML or JSON) | `report_analysis`, `report_export` |
+| Run an experiment | `experiment.run` | `experiment_run` |
+| Answer a question about a world in one call: a recorded run, what happened, how far it can be trusted, a summary | `analysis.run`, `analysis.findings`, `analysis.reliability`, `analysis.summary` | `analysis_investigate` |
+| Find out why an experiment failed, or set two side by side | `experiment.diagnose`, `experiment.result` | `diagnosis_experiment`, `experiment_compare` |
+| Record sensors on one clock with the ground truth | `sensors.record` | `sensor_record` |
+| Set a real robot's recording beside the simulation (offset, error, lag, verdict) | `analysis.compare` | `validation_recording` |
+| Change a board's code, build it, test it in the world | `firmware.build` (messages by line), then `experiment.run` (`junit.xml`) | `firmware_build`, `experiment_run` |
 | Train a policy on a task written as JSON (world, observations, actions, reward, success) | Python `robotwin.task.load_task`, `evaluate` | – |
-| Find the best design values within bounds and criteria | `experiment.optimize` | `optimize_design` |
-| See which solver is slow | `sim.profile` | `solver_profile` |
+| Find the best design values within bounds and criteria | `experiment.optimize` | `optimization_run` |
+| See which solver is slow | `sim.profile` | `sim_profile` |
 | Know the shape of every reading, action and event (versioned JSON Schema) | `api.schema`, `hello {schema_version}` | resource `robotwin://api/schema` |
-| Build a circuit pin to pin, check it, run and save it | `circuit.new`, `circuit.edit`, `circuit.netlist`, `circuit.run`, `circuit.save` | `build_circuit`, `run_circuit` |
+| Build a circuit pin to pin, check it, run and save it | `circuit.new`, `circuit.edit`, `circuit.netlist`, `circuit.run`, `circuit.save` | `circuit_build`, `circuit_run` |
 
 ## Good habits for an agent
 

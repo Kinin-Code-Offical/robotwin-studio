@@ -22,7 +22,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddSensorRecordMethods()
         {
-            Add("sensors.record", "{sensors?[] (default: every sensor but cameras), observe?[] (pose:, pin:, part:, machine:), rate_hz=100, duration_s=1, align: hold|nearest|linear = hold, path? (.csv)} → {rate_hz, align, times[], channels{name: {measured[], truth[], sampled_at[], delivered_at[]}}, warnings[]} — runs the world and records the sensors on one time axis with the ground truth", SensorsRecord);
+            Add("sensors.record", "{sensors?[] (default: every sensor but cameras), observe?[] (pose:, pin:, part:, machine:), rate_hz=100, duration_s=1, align?: hold|nearest|linear, path? (.csv)} → {rate_hz, align, times[], channels{name: {measured[], truth[], sampled_at[], delivered_at[]}}, warnings[]} — runs the world and records the sensors on one time axis with the ground truth (align: hold by default)", SensorsRecord);
         }
 
         private sealed class RecordedSensor
