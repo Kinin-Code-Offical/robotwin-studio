@@ -5051,10 +5051,10 @@ asamalar:
     alan: AI ajanları
     oncelik: P2
     kim: Test ve API oturumu
-    durum: kismen
-    tarih: 2026-12-01
-    kanit: python/robotwin/task.py, python/examples/tasks/drive-to-line.json
-    not: 'Erken geldi: görev JSON dosyasında (dünya, sensörler, gözlemler, eylemler, koşudan okunan adlı değerler, ödül, başarı ve başarısızlık ifadeleri; ifadeler yalnız sayı, işleç ve beyaz listedeki işlevlerle güvenli değerlendirilir); load_task Gymnasium ortamını kurar, world/example ile görev başka dünyaya taşınır, evaluate tohumlu bölümlerde getiri, başarı oranı ve uzunluk verir. Kalan: görevden deney.json üretmek ve görevi uygulamada seçip izlemek. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
+    durum: bitti
+    tarih: 2026-12-06
+    kanit: 'python/tests/test_task.py (TaskExperimentTests, test_the_tasks_experiment_runs), python/robotwin/task.py'
+    not: 'Erken geldi: görev JSON dosyasında (dünya, sensörler, gözlemler, eylemler, koşudan okunan adlı değerler, ödül, başarı ve başarısızlık ifadeleri; ifadeler yalnız sayı, işleç ve beyaz listedeki işlevlerle güvenli değerlendirilir); load_task Gymnasium ortamını kurar, world/example ile görev başka dünyaya taşınır, evaluate tohumlu bölümlerde getiri, başarı oranı ve uzunluk verir. Kalan: görevden deney.json üretmek ve görevi uygulamada seçip izlemek. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: task_experiment görevi deney olarak yazıyor (experiment.json; konum değerleri ölçüt, başarının aralığı kabul ölçütü). 0.14''e kalan: görevi uygulamada seçip izlemek (arayüz işi, önce tasarım).'
   - id: ai-ozet
     baslik: 'Koşunun yazılı özeti'
     ayrinti: 'analysis.summary: bir koşunun olaylarından, kanallarından ve raporlarından kurallarla üretilen kısa özet (ne oldu, ne zaman, hangi sınır aşıldı, neye bağlı); ajanların ve insanların ilk okuyacağı yer.'

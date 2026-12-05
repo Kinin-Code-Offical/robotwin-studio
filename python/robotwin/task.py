@@ -18,7 +18,9 @@ takes them), a few named values read from the run, and the reward, success and f
 
 ``load_task(path)`` gives the EnvSpec (``RobotWinEnv(load_task(...))``); ``world=`` / ``example=`` move the same task to
 another world. ``evaluate(env, policy, episodes)`` runs a policy over seeded episodes and gives the return, the success
-rate and the length of each, with their means: the task's experiment.
+rate and the length of each, with their means: the task's experiment. ``task_experiment(task)`` writes the same task as
+an experiment the app and experiment.run run (experiment.json): the world's own controller over seeded repeats, the
+task's position values as metrics, its success as their criteria where it says a range.
 
 A value is ``<sensor>.<field>`` or ``pose:<object>.<field>`` with an optional ``[i]`` or ``[a:b]``, or an object
 ``{"sensor" | "pose" | "pin" (with "board"), "field", "index"?, "reduce"?: min | max | mean | sum}``. An expression
@@ -39,7 +41,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Union
 
 from .env import EnvSpec
 
-__all__ = ["load_task", "evaluate", "TaskError", "Expression"]
+__all__ = ["load_task", "evaluate", "task_experiment", "TaskError", "Expression"]
 
 
 class TaskError(ValueError):
@@ -309,3 +311,72 @@ def evaluate(env: Any, policy: Callable[[Any], Any], episodes: int = 10, seed: i
         "success_rate": sum(1 for r in rows if r["end"] == "success") / n,
         "mean_steps": sum(r["steps"] for r in rows) / n,
     }
+
+
+# ---------------------------------------------------------------------- the task as an experiment [ai-gorev]
+
+_AXES = {0: "x", 1: "y", 2: "z"}
+_NUM = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?"
+_BAND = re.compile(r"^abs\(\s*(\w+)\s*-\s*(" + _NUM + r")\s*\)\s*(<=?)\s*(" + _NUM + r")$")
+_SIDE = re.compile(r"^(\w+)\s*(<=?|>=?)\s*(" + _NUM + r")$")
+
+
+def _criteria(success: Optional[str]) -> Dict[str, str]:
+    """The success expression's ranges per value, where it says one: "abs(x - 0.5) < 0.03" → x: "0.47 … 0.53", "x > 1" → x: "> 1",
+    joined by and. Anything else is not a range: its value has no criterion."""
+    out: Dict[str, str] = {}
+    if not success:
+        return out
+    for part in re.split(r"\band\b", success):
+        part = part.strip().strip("()").strip()
+        m = _BAND.match(part)
+        if m:
+            name, centre, _, tol = m.group(1), float(m.group(2)), m.group(3), float(m.group(4))
+            out[name] = "%s … %s" % (repr(round(centre - tol, 12)), repr(round(centre + tol, 12)))
+            continue
+        m = _SIDE.match(part)
+        if m:
+            out[m.group(1)] = "%s %s" % (m.group(2), m.group(3))
+    return out
+
+
+def task_experiment(task: Union[str, dict], repeats: int = 10, path: Optional[str] = None) -> dict:
+    """A task as an experiment (experiment.json): the world's own controller (its firmware or scripts) runs one episode's length
+    (dt × max_episode_steps) over seeded repeats, sampled every dt. Each value that is an object's position
+    ("pose:O1.position[0]") is a metric read at the end (O1.x), its criterion from the success expression where that says a
+    range ("abs(x - 0.5) < 0.03" → 0.47 … 0.53); a value from a sensor has no experiment source and is listed in
+    ``skipped``. The world: a task's file goes in world_file; a ready-made one is named in ``load`` to load before
+    experiment.run (the spec runs on the loaded world). ``path`` also writes it."""
+    if not isinstance(task, dict):
+        with open(task, encoding="utf-8") as f:
+            task = json.load(f)
+    load_task(task)   # every problem of the task at once, before anything is written
+    dt, steps = float(task.get("dt", 0.02)), int(task.get("max_episode_steps", 500))
+    ranges = _criteria(task.get("success"))
+    metrics, skipped = [], []
+    for name, spec in (task.get("values") or {}).items():
+        item = _value_item(name, spec)
+        axis = (item.get("index") or [None])[0] if item.get("field") == "position" else None
+        if "pose" in item and axis in _AXES:
+            m = {"name": name, "source": "%s.%s" % (item["pose"], _AXES[axis]), "reduce": "final"}
+            if name in ranges:
+                m["accept"] = ranges[name]
+            metrics.append(m)
+        else:
+            skipped.append(name)
+    if not metrics:
+        raise TaskError("no value of the task is an object's position (pose:<object>.position[i]): an experiment has nothing to measure")
+    w = dict(task.get("world") or {})
+    spec: Dict[str, Any] = {
+        "name": task.get("name") or "task", "duration": round(dt * steps, 9), "sampleInterval": dt, "repeats": int(repeats),
+        "seed": int(task.get("seed", 0)), "firmware": bool(task.get("firmware", True)), "factors": [], "metrics": metrics,
+    }
+    if w.get("path"):
+        spec["worldFile"] = w["path"]
+    out = {"spec": spec, "skipped": skipped, "load": {"example": w["example"]} if w.get("example") else {"path": w.get("path")}}
+    if path:
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(spec, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+    return out
+

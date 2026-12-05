@@ -66,7 +66,7 @@ report with its video, `diagnose` reproduces a problem, finds its cause and test
 | Record sensors on one clock with the ground truth | `sensors.record` | `sensor_record` |
 | Set a real robot's recording beside the simulation (offset, error, lag, verdict) | `analysis.compare` | `validation_recording` |
 | Change a board's code, build it, test it in the world | `firmware.build` (messages by line), then `experiment.run` (`junit.xml`) | `firmware_build`, `experiment_run` |
-| Train a policy on a task written as JSON (world, observations, actions, reward, success) | Python `robotwin.task.load_task`, `evaluate` | – |
+| Train a policy on a task written as JSON (world, observations, actions, reward, success) | Python `robotwin.task.load_task`, `evaluate`; `task_experiment` writes it as an experiment | – |
 | Find the best design values within bounds and criteria | `experiment.optimize` | `optimization_run` |
 | See which solver is slow | `sim.profile` | `sim_profile` |
 | Know the shape of every reading, action and event (versioned JSON Schema) | `api.schema`, `hello {schema_version}` | resource `robotwin://api/schema` |

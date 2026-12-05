@@ -81,8 +81,46 @@ class LoadTests(unittest.TestCase):
         self.assertEqual(0.0, beyond.reward({"pose:O1": {"position": [1.0, 2.0, 3.0]}}, {}))
 
 
+class TaskExperimentTests(unittest.TestCase):
+    """[ai-gorev] A task written as the experiment the app and experiment.run run."""
+
+    def test_positions_become_metrics_and_the_success_their_range(self):
+        from robotwin.task import task_experiment
+        out = task_experiment(TASK, repeats=4)
+        spec = out["spec"]
+        self.assertEqual(10.0, spec["duration"])   # dt 0.05 × 200 steps
+        self.assertEqual(0.05, spec["sampleInterval"])
+        self.assertEqual((4, 0, False), (spec["repeats"], spec["seed"], spec["firmware"]))
+        self.assertEqual([{"name": "x", "source": "O1.x", "reduce": "final", "accept": "0.47 … 0.53"}], spec["metrics"])
+        self.assertEqual(["v"], out["skipped"])   # a sensor's value: no experiment source
+        self.assertEqual({"example": "car"}, out["load"])
+
+    def test_one_sided_criteria_and_a_task_without_positions(self):
+        from robotwin.task import TaskError, _criteria, task_experiment
+        self.assertEqual({"x": "> 1.5", "y": "<= -0.2"}, _criteria("x > 1.5 and y <= -0.2"))
+        self.assertEqual({}, _criteria("hypot(x, y) < 0.1"))
+        with open(TASK, encoding="utf-8") as f:
+            task = json.load(f)
+        task["values"] = {"v": "odom.linear_velocity[0]"}
+        task["reward"] = "-abs(v)"
+        task["success"] = None
+        task["failure"] = None
+        with self.assertRaises(TaskError):
+            task_experiment(task)
+
+
 @unittest.skipUnless(HAVE_SERVER, "RobotWin.Headless not built")
 class RunTests(unittest.TestCase):
+    def test_the_tasks_experiment_runs(self):
+        from robotwin import launch
+        from robotwin.task import task_experiment
+        out = task_experiment(TASK, repeats=2)
+        spec = dict(out["spec"], duration=0.5)
+        with launch(**out["load"], firmware=False) as server:
+            r = server.client().call("experiment.run", spec=spec)
+        self.assertEqual(2, len(r["runs"]))
+        self.assertIn("x", r["runs"][0]["values"])
+
     def test_a_controller_reaches_the_line_and_reversing_fails(self):
         from robotwin.env import RobotWinEnv
         env = RobotWinEnv(load_task(TASK))

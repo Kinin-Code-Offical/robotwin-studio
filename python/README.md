@@ -65,7 +65,9 @@ koşudan okunan adlı değerler (`"x": "pose:O1.position[0]"`) ve onlar üstünd
 (`"reward": "-abs(x - 0.5)"`, `"success": "abs(x - 0.5) < 0.03"`; yalnız sayılar, işleçler ve abs, min, max, sqrt, clip …
 çalışır). `RobotWinEnv(load_task("gorev.json"))`; `load_task(..., example="empty")` aynı görevi başka bir dünyaya taşır;
 `evaluate(env, politika, episodes=10)` her bölümün getirisini, uzunluğunu ve sonunu (başarı, başarısızlık, süre) verir.
-Örnek: `examples/tasks/drive-to-line.json`.
+`task_experiment("gorev.json", repeats=10, path="experiment.json")` aynı görevi uygulamanın ve `experiment.run`'ın
+koştuğu deney olarak yazar: dünyanın kendi denetleyicisi bir bölüm boyu, nesnelerin konum değerleri ölçüt, başarı ifadesinin
+söylediği aralık kabul ölçütü. Örnek: `examples/tasks/drive-to-line.json`.
 
 Paralel: `VectorEnv(spec, n)` (her ortam ayrı sunucu süreci) ya da gymnasium kuruluysa
 `vector.make_gym_vector_env(make_spec, n)`.
@@ -198,7 +200,9 @@ expressions over them (`"reward": "-abs(x - 0.5) - 0.1 * abs(v)"`, `"success": "
 `success_reward`, `failure_reward`; only numbers, operators, comparisons, and/or/not, `a if c else b` and abs, min, max,
 sqrt, exp, log, hypot, clip, sum, mean run). `RobotWinEnv(load_task("task.json"))`; `load_task(..., example="empty")`
 moves the same task to another world; `evaluate(env, policy, episodes=10)` gives each episode's return, length and end
-(success, failure, time) with their means. Example: `examples/tasks/drive-to-line.json` (a proportional controller
+(success, failure, time) with their means; `task_experiment("task.json", repeats=10, path="experiment.json")` writes the
+same task as the experiment the app and `experiment.run` run (the world's own controller for an episode's length, the
+objects' position values as metrics, the success's range as their criteria). Example: `examples/tasks/drive-to-line.json` (a proportional controller
 reaches the line in about 58 steps; reversing fails).
 
 Parallel training: `VectorEnv(spec, n)` (threads on our side, one server process per env) or
