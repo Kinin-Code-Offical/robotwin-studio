@@ -1,0 +1,189 @@
+using System;
+using System.Collections.Generic;
+
+namespace RobotTwin.CoreSim.Mechanics
+{
+    public sealed partial class SceneBody
+    {
+        /// <summary>
+        /// [cok-oranli] The longest substep this body can take (s): a flexible body's pieces need a fine one; infinite for
+        /// the scene's own (<see cref="PhysicsScene.MaxSubstep"/>).
+        /// </summary>
+        public double SubstepLimit { get; set; } = double.PositiveInfinity;
+    }
+
+    /// <summary>
+    /// [cok-oranli] Multi-rate steps. The bodies are grouped into islands that cannot meet within the step: joined by a
+    /// joint, a weld, a tether or a coupling, or by bounds that could touch (each body's grown by how far it can go in the
+    /// step). Each island takes the substep its most demanding body needs (a flexible body's pieces a fine one), m of them
+    /// in each of the scene's. The islands of one rate step together, the others held still as a sleeping body is (they
+    /// share nothing to push), each rate with its own contacts' warm start, the slowest rate first: the order is fixed,
+    /// so the same world gives the same result on every run and every machine. Off (<see cref="MultiRate"/>), or when a
+    /// kinematic body moves (it would move in every pass), every body takes the finest substep as before.
+    /// </summary>
+    public sealed partial class PhysicsScene
+    {
+        /// <summary>[cok-oranli] Whether islands may take their own substeps.</summary>
+        public bool MultiRate { get; set; }
+
+        /// <summary>[cok-oranli] The last step's groups: bodies on the fine substep, and its fine substeps per coarse one (1: one rate).</summary>
+        public int MultiRateFineBodies { get; private set; }
+
+        public int MultiRateFactor { get; private set; } = 1;
+
+        private readonly Dictionary<int, (Dictionary<long, WarmImpulse> Cur, Dictionary<long, WarmImpulse> Next)> _warmByRate = new Dictionary<int, (Dictionary<long, WarmImpulse>, Dictionary<long, WarmImpulse>)>();
+        private int[] _rateOf = Array.Empty<int>();
+        private bool[] _asleepSaved = Array.Empty<bool>();
+        private int[] _rateParent = Array.Empty<int>();
+
+        /// <summary>The substep count the whole scene would take (every body's limit in it): what a one-rate step does.</summary>
+        private int FinestSubsteps(double dt, int n)
+        {
+            double h = dt / n, least = h;
+            foreach (var b in Bodies)
+                if (!b.IsStatic && b.SubstepLimit < least) least = b.SubstepLimit;
+            return least < h ? n * (int)Math.Ceiling(h / Math.Max(1e-9, least) - 1e-9) : n;
+        }
+
+        /// <summary>Steps in two rates when it can (true); false to step as one.</summary>
+        private bool TryMultiRateStep(double dt, int n, int count)
+        {
+            MultiRateFactor = 1;
+            MultiRateFineBodies = 0;
+            if (count > 2000) return MergeWarm();   // its pair test would cost more than the rates save
+            int finest = FinestSubsteps(dt, n);
+            if (finest == n) return MergeWarm();
+            for (int i = 0; i < count; i++)
+                if (Bodies[i].IsKinematic && (Bodies[i].Velocity.LengthSquared > 0 || Bodies[i].AngularVelocity.LengthSquared > 0)) return MergeWarm();
+
+            // the islands that cannot meet within the step
+            if (_rateParent.Length < count) _rateParent = new int[Math.Max(count, 2 * _rateParent.Length)];
+            for (int i = 0; i < count; i++) _rateParent[i] = i;
+            bool Moving(int s) => s >= 0 && s < count && !Bodies[s].IsStatic && !Asleep(s);
+            int Root(int x)
+            {
+                while (_rateParent[x] != x)
+                {
+                    _rateParent[x] = _rateParent[_rateParent[x]];
+                    x = _rateParent[x];
+                }
+
+                return x;
+            }
+
+            void Join(int a, int b)
+            {
+                if (!Moving(a) || !Moving(b)) return;
+                a = Root(a);
+                b = Root(b);
+                if (a != b) _rateParent[Math.Max(a, b)] = Math.Min(a, b);
+            }
+
+            foreach (var j in Joints)
+                if (j.Enabled && !j.Broken && j.ParentBody != null) Join(j.ChildBody.Slot, j.ParentBody.Slot);
+            foreach (var t in Tethers)
+                if (t.A != null && t.B != null) Join(t.A.Slot, t.B.Slot);
+            foreach (var c in Couplings)
+            {
+                Join(c.A.ChildBody.Slot, c.B.ChildBody.Slot);
+                if (c.A.ParentBody != null) Join(c.A.ChildBody.Slot, c.A.ParentBody.Slot);
+                if (c.B.ParentBody != null) Join(c.B.ChildBody.Slot, c.B.ParentBody.Slot);
+            }
+
+            foreach (var g in _weldGroups)
+                for (int k = 1; k < g.Members.Count; k++) Join(g.Members[0], g.Members[k]);
+            // bounds grown by the step's travel (its speed and the fall it can gather) and a margin
+            double fall = 0.5 * Gravity.Length * dt * dt;
+            var lo = new Vec3[count];
+            var hi = new Vec3[count];
+            for (int i = 0; i < count; i++)
+            {
+                var b = Bodies[i];
+                double r = (b.EffectiveShape?.BoundingRadius ?? 0.05) + (b.Velocity.Length + b.AngularVelocity.Length * (b.EffectiveShape?.BoundingRadius ?? 0.05)) * dt + fall + 0.005;
+                lo[i] = b.Position - new Vec3(r, r, r);
+                hi[i] = b.Position + new Vec3(r, r, r);
+            }
+
+            for (int a = 0; a < count; a++)
+            {
+                if (!Moving(a)) continue;
+                for (int b = a + 1; b < count; b++)
+                {
+                    if (!Moving(b)) continue;
+                    if (lo[a].X > hi[b].X || lo[b].X > hi[a].X || lo[a].Y > hi[b].Y || lo[b].Y > hi[a].Y || lo[a].Z > hi[b].Z || lo[b].Z > hi[a].Z) continue;
+                    Join(a, b);
+                }
+            }
+
+            // each island at the substep its most demanding body needs: m of them in each of the scene's
+            double coarse = dt / n;
+            var islandRate = new Dictionary<int, int>();
+            for (int i = 0; i < count; i++)
+            {
+                if (!Moving(i)) continue;
+                double limit = Bodies[i].SubstepLimit;
+                int need = limit < coarse ? (int)Math.Ceiling(coarse / Math.Max(1e-9, limit) - 1e-9) : 1;
+                int root = Root(i);
+                islandRate[root] = islandRate.TryGetValue(root, out var had) ? Math.Max(had, need) : need;
+            }
+
+            var rates = new SortedSet<int>(islandRate.Values);
+            if (rates.Count < 2) return MergeWarm();   // one rate for every island
+
+            if (_rateOf.Length < count) _rateOf = new int[Math.Max(count, 2 * _rateOf.Length)];
+            int fineCount = 0, most = 1;
+            for (int i = 0; i < count; i++)
+            {
+                _rateOf[i] = Moving(i) ? islandRate[Root(i)] : 0;
+                if (_rateOf[i] > 1) fineCount++;
+                most = Math.Max(most, _rateOf[i]);
+            }
+
+            // one pass a rate, slowest first, each with the others held still and its own warm start
+            if (_asleepSaved.Length < _asleep.Length) _asleepSaved = new bool[_asleep.Length];
+            Array.Copy(_asleep, _asleepSaved, _asleep.Length);
+            double start = Time;
+            int substeps = 0;
+            foreach (int m in rates)
+            {
+                if (!_warmByRate.TryGetValue(m, out var pair))
+                    _warmByRate[m] = pair = (new Dictionary<long, WarmImpulse>(_warm), new Dictionary<long, WarmImpulse>());
+                for (int i = 0; i < count; i++) _asleep[i] = _asleepSaved[i] || (!Bodies[i].IsStatic && _rateOf[i] != m);
+                var (sceneWarm, sceneNext) = (_warm, _warmNext);
+                (_warm, _warmNext) = pair;
+                double h = coarse / m;
+                _h = h;
+                Time = start;
+                for (int s = 0; s < n * m; s++) Substep(h);
+                _warmByRate[m] = (_warm, _warmNext);
+                (_warm, _warmNext) = (sceneWarm, sceneNext);
+                substeps += n * m;
+            }
+
+            // rates no island needs any more give their warm starts back
+            foreach (int m in new List<int>(_warmByRate.Keys))
+                if (!rates.Contains(m))
+                {
+                    foreach (var kv in _warmByRate[m].Cur) _warm[kv.Key] = kv.Value;
+                    _warmByRate.Remove(m);
+                }
+
+            Array.Copy(_asleepSaved, _asleep, _asleep.Length);
+            Time = start + dt;
+            MultiRateFactor = most;
+            MultiRateFineBodies = fineCount;
+            PhaseTimes.Substeps += substeps;
+            return true;
+        }
+
+        /// <summary>Back to one rate: the rates' warm starts are the scene's again.</summary>
+        private bool MergeWarm()
+        {
+            if (_warmByRate.Count == 0) return false;
+            foreach (var pair in _warmByRate.Values)
+                foreach (var kv in pair.Cur) _warm[kv.Key] = kv.Value;
+            _warmByRate.Clear();
+            return false;
+        }
+    }
+}

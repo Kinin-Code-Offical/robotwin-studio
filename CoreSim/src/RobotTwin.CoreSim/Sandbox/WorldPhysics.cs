@@ -79,6 +79,11 @@ namespace RobotTwin.CoreSim.Sandbox
 
             // [flex] a flexible body's pieces from its -axis end (the first is Body), their lengths and the beam's axis (Sandbox/WorldPhysics.Flex.cs)
             public List<SceneBody>? Flex;
+
+            /// <summary>[cok-oranli] Its own flexible pieces' fastest swing (rad/s), the least substep it may take, and whether it needs the fine one alone.</summary>
+            public double FlexOmega, FlexFloor = 1;
+
+            public bool FlexWide;
             public double[]? FlexLengths;
             public int FlexAxis;
             public FlexInfo? FlexInfo;   // [flex] stresses and yield (Sandbox/WorldPhysics.FlexState.cs)
@@ -121,6 +126,12 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>Simulated mechanical time step (s).</summary>
         public double Step { get; set; } = 1e-3;
+
+        /// <summary>
+        /// [cok-oranli] Whether a new world's islands take their own substeps: a flexible body's island its fine one, the
+        /// rest the scene's (off: every body the finest any of them needs, as before).
+        /// </summary>
+        public static bool MultiRateDefault { get; set; }
 
         /// <summary>[api] Automation hook: called for every moving port (object id, its hinge) before the circuit drives it; return true when it was driven.</summary>
         public Func<string, SceneJoint, bool>? DriveOverride { get; set; }   // [api]
@@ -206,6 +217,7 @@ namespace RobotTwin.CoreSim.Sandbox
             p.BuildHeatSources();   // [fir-isi] a body's own heater or thermostat (Sandbox/WorldPhysics.Sources.cs)
             p.BuildGas(world);   // [gas] pressure vessels, propellant grains, nozzles, water (Sandbox/WorldPhysics.Gas.cs)
             p.BuildChutes();   // [launch] recovery parachutes (Sandbox/WorldPhysics.Launch.cs)
+            p.Scene.MultiRate = MultiRateDefault;   // [cok-oranli] islands at their own substeps (Mechanics/PhysicsScene.MultiRate.cs)
             p.BuildMagnets(world);   // [cf-manyetik] magnets and coils pull steel (Sandbox/WorldPhysics.Magnets.cs)
             p.BuildInduction();   // [em-induksiyon] coils' induced voltages and couplings, eddy currents in tubes (Sandbox/WorldPhysics.Induction.cs)
             p.BuildConstantForces();   // [cforce] Unity's Constant Force (Sandbox/WorldPhysics.ConstantForce.cs)

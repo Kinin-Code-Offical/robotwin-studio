@@ -614,14 +614,16 @@ namespace RobotTwin.CoreSim.Tests
             var w = new WorldDocument();
             var bar = Bar(w, flex: true, clamped: true);
             var p = WorldPhysics.Build(w, Geometry, null);
-            double own = p.Scene.MaxSubstep;
+            // [cok-oranli] the flexible body's substep: its pieces' own with multi-rate steps, the scene's without
+            double Substep() => p.Scene.MultiRate ? p.Scene.Bodies.Min(x => x.SubstepLimit) : p.Scene.MaxSubstep;
+            double own = Substep();
             Assert.True(own < 5e-4, "the pieces ask for a finer substep than the default");
             p.Scene.MaxSubstep = 5e-4;   // an analysis's accuracy, set after the build
             p.Advance(1e-3, null);
-            Assert.InRange(p.Scene.MaxSubstep, own * 0.999, own * 1.001);
+            Assert.InRange(Substep(), own * 0.999, own * 1.001);
             p.SubstepScale = 0.5;   // the time-step check
             p.Advance(1e-3, null);
-            Assert.InRange(p.Scene.MaxSubstep, own * 0.4995, own * 0.5005);
+            Assert.InRange(Substep(), own * 0.4995, own * 0.5005);
             Assert.NotNull(p.FlexTip(bar.Id));
         }
     }

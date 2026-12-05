@@ -230,9 +230,12 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[shared] Every substep scales by this (an analysis's time-step check halves it); 1 for a live run.</summary>
         public double SubstepScale { get; set; } = 1;
 
-        private void NoteFlexOmega(double omega, double floor, bool wide = false)
+        private void NoteFlexOmega(Item it, double omega, double floor, bool wide = false)
         {
             if (!(omega > 0)) return;
+            it.FlexOmega = Math.Max(it.FlexOmega, omega);   // [cok-oranli] each body's own rate
+            it.FlexFloor = Math.Min(it.FlexFloor, floor);
+            it.FlexWide |= wide;
             if (wide) _flexCoarse = 1.5;
             _flexOmega = Math.Max(_flexOmega, omega);
             _flexFloor = Math.Min(_flexFloor, floor);
@@ -251,6 +254,23 @@ namespace RobotTwin.CoreSim.Sandbox
             double k = Math.Max(0.05, Math.Min(1, SubstepScale));
             double limit = (Scene.Time < _flexFineUntil ? 1.5 : _flexCoarse) / _flexOmega;
             _flexSet = Math.Min(_flexBase, Math.Max(_flexFloor, limit) * k);
+            if (Scene.MultiRate && _items.Values.All(x => x.FlexOmega <= 0 || x.Flex != null))
+            {
+                // [cok-oranli] each flexible body's island takes its own fine substep (its own swing's), the rest of the world
+                // keeps the scene's
+                Scene.MaxSubstep = _flexBase;
+                bool fine = Scene.Time < _flexFineUntil;
+                foreach (var it in _items.Values)
+                {
+                    if (it.Flex == null || it.FlexOmega <= 0) continue;
+                    double own = (fine ? 1.5 : it.FlexWide ? 1.5 : 6) / it.FlexOmega;
+                    double set = Math.Min(_flexBase, Math.Max(it.FlexFloor, own) * k);
+                    foreach (var b in it.Flex) b.SubstepLimit = set;
+                }
+
+                return;
+            }
+
             Scene.MaxSubstep = _flexSet;
         }
 
@@ -335,7 +355,7 @@ namespace RobotTwin.CoreSim.Sandbox
             }
             double soft = Math.Min(k.Y / iA, k.Z / iB);   // the softer bending axis (the one gravity shows across a strip)
             double omegaMax = 2 * Math.Sqrt(Math.Max(soft, k.X / iT));
-            NoteFlexOmega(omegaMax, 2e-5);
+            NoteFlexOmega(it, omegaMax, 2e-5);
             // A section far stiffer one way (a strip, a wing, a plate edge-on: its width bending in its own plane) bends that way
             // faster than the substep can follow: its spring rang at the step's own frequency, the pieces' velocity with it, and
             // anything reading velocities (a wing's air, an IMU) read the ringing. Such an axis is held rigid; its moment is read

@@ -252,7 +252,7 @@ namespace RobotTwin.CoreSim.Sandbox
             // [shared] coarse alone, fine when it touches something; cells thick for their size (h over a tenth of a cell: a
             // 10 mm PLA strip 150 mm wide cut in 14 × 3) need the fine one alone too: at the coarse one it swung ±115 mm for the
             // 19 mm it sags
-            NoteFlexOmega(maxOmega, 1e-5, h > 0.1 * Math.Min(cu, cv));
+            NoteFlexOmega(it, maxOmega, 1e-5, h > 0.1 * Math.Min(cu, cv));
             var tipPiece = pieces[p.Index(p.Nu, p.Nv / 2)];   // [shell] where its free edge's middle rests, in its root's frame
             info.RestTip = root.Orientation.Conjugate.Rotate(tipPiece.Position + tipPiece.Orientation.Rotate(Along(p.AxisU, p.LengthsU[p.Nu] / 2)) - root.Position);
         }

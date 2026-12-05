@@ -111,7 +111,7 @@ namespace RobotTwin.CoreSim.Mechanics
     /// A rigid body of a <see cref="PhysicsScene"/>: its origin is the centre of mass, the
     /// collision <see cref="RigidBody.Shape"/> and the mass properties are in that frame.
     /// </summary>
-    public sealed class SceneBody : RigidBody
+    public sealed partial class SceneBody : RigidBody
     {
         public SceneBody(string id = "body")
         {
@@ -841,8 +841,20 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var b in Bodies) ClearWeldAccumulators(b);
             BuildWelds(count);   // [weld] welded parts move as one rigid body (Mechanics/PhysicsScene.Welds.cs)
             PhaseTimes.Other += Lap();
-            for (int s = 0; s < n; s++) Substep(h);
-            PhaseTimes.Substeps += n;
+            if (MultiRate && TryMultiRateStep(dt, n, count)) { }   // [cok-oranli] the islands at their own rates (Mechanics/PhysicsScene.MultiRate.cs)
+            else
+            {
+                if (MultiRate)
+                {
+                    // one rate: every body at the finest substep any of them needs
+                    n = FinestSubsteps(dt, n);
+                    h = dt / n;
+                    _h = h;
+                }
+
+                for (int s = 0; s < n; s++) Substep(h);
+                PhaseTimes.Substeps += n;
+            }
 
             foreach (var j in Joints)
             {

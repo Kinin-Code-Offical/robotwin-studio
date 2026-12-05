@@ -399,7 +399,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 double omega = Math.Sqrt(hinge.Stiffness * (1 / Swing(a) + 1 / Swing(b)));
                 double zeta = Math.Max(0, Math.Min(1, band.Region.Damping));
                 joint.SpringDamping = omega > 0 ? 2 * zeta * hinge.Stiffness / omega : 0;
-                if (omega > 0) NoteFlexOmega(omega, 2e-5);
+                if (omega > 0) NoteFlexOmega(it, omega, 2e-5);
                 it.Hinges.Add(hinge);
             }
         }
