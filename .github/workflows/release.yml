@@ -180,10 +180,16 @@ jobs:
     needs: [windows, linux]
     runs-on: ubuntu-latest
     steps:
+      # only the release files: the windows job also uploads perf-history (perf-run.json, tools/perf/history.json), which
+      # is not a release file and broke the checksums (sha256sum: tools: Is a directory) in 0.12.0's first run
       - uses: actions/download-artifact@v4
         with:
+          name: windows
           path: files
-          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux
+          path: files
 
       # The public key the tag's app carries, to check the signature against (the job builds nothing: only this file).
       - uses: actions/checkout@v6
