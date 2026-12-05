@@ -4923,11 +4923,14 @@ asamalar:
     ayrinti: 'E, akma ve çekme dayanımı, ısı iletimi ve özgül ısı sıcaklığa bağlı tablo; bütün çözücüler kullanır.'
     alan: Fizik
     oncelik: P1
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-06
+    commit: ee57fe7c
+    kanit: 'MaterialTemperatureTests: 6061-T6 akması 200 °C''de ASM tablosundan (111,1 MPa), çeliğin E, akma, k, cp ve genleşmesi EN 1993-1-2 formülleriyle; PLA konsolun 50 °C''deki sehimi E(T) oranında (1,2003); k(T)''li çelik çubuğun kararlı profili Kirchhoff dönüşümüyle 0,01 °C içinde. ThermalStressTests: tutulmuş çubukta −E·∫α dT (Doğrulama, Gerilme analizi).'
     kim: Fizik oturumu
     dis: 'H B.11'
     baglanti: gelistirici/tasarim/fizik-0.13.md
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi. 0.13''te: çelik (EN 1993-1-2) ve 6061-T6 tabloları; esnek gövde, canlı menteşe, bağlantı dayanımı ve FEM (eleman sıcaklığında E, akma, ∫α dT, k(T)) kullanır. 0.14''e kalan: dünyanın ısı hücrelerinde k(T) ve cp(T) (enerji defterinde ∫cp dT), plastikler için üretici tabloları.'
   - id: enerji-momentum
     baslik: 'Çözücüler arası enerji ve momentum ayrı ayrı'
     ayrinti: 'Enerji defterine ek olarak momentum ve kütle defteri; her çözücü çiftinin aktardığı ayrı satırda.'
