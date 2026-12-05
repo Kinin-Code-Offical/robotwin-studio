@@ -126,5 +126,52 @@ namespace RobotTwin.CoreSim.Tests
             if (hold < 25) Assert.True(power < 0, "it takes heat out to hold the block under the room");
             else Assert.InRange(power, 0.005, watts > 0 ? watts : 100);   // what the block loses to the air at its setting
         }
+
+        /// <summary>
+        /// [h-sivi-kaynak] A small source with a limit gives its limit, whatever its particles' size: the last layer is given
+        /// partly (whole layers only gave 6 mL as 5.6 at 2 mm and 6.4 at 4 mm, and from a wide face as 4).
+        /// </summary>
+        [Theory]
+        [InlineData(0.002)]
+        [InlineData(0.003)]
+        [InlineData(0.004)]
+        public void ASmallSourceGivesItsLimit(double spacing)
+        {
+            var (w, tap) = Tap(0.2, 0.006);
+            tap.Parameters["liquid.spacing"] = spacing.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var p = Build(w);
+            var water = p.Liquids.Single();
+            double cell = water.Body.Mass / water.Body.RestDensity;
+            for (int i = 0; i < 2500; i++) p.Advance(1e-3, null);
+            double emitted = p.LiquidSourceEmitted(tap.Id);
+            _out.WriteLine($"{spacing * 1000:F0} mm: {emitted * 1e6:F3} mL of 6 mL (a particle {cell * 1e6:F4} mL), {water.Body.Count} particles, {water.Body.TotalMass * 1000:F3} g");
+            ValidationRecord.Row("liquid.source-" + (spacing * 1000).ToString("F0", System.Globalization.CultureInfo.InvariantCulture), 6, emitted * 1e6, "mL", 3, 2);
+            Assert.InRange(emitted, 6e-6 - cell / 2, 6e-6 + cell / 2);
+            Assert.InRange(water.Body.TotalMass, 0.999 * emitted * 983.2, 1.001 * emitted * 983.2);   // its volume's mass at 60 °C
+        }
+
+        /// <summary>
+        /// [h-sivi-kaynak] A source's flow as measured over its window (ten of its layers) is its set flow while it pours, and
+        /// nothing a window after it stopped at its limit.
+        /// </summary>
+        [Fact]
+        public void ASourcesMeasuredFlowIsItsSetFlow()
+        {
+            var (w, tap) = Tap(1.0, 0.03);
+            var p = Build(w);
+            (double Measured, double Set, double Emitted, double Max, double Window)? pouring = null;
+            for (int i = 0; i < 3500; i++)
+            {
+                p.Advance(1e-3, null);
+                if (i == 1499) pouring = p.LiquidSourceFlow(tap.Id);
+            }
+
+            var f = pouring!.Value;
+            var done = p.LiquidSourceFlow(tap.Id)!.Value;
+            _out.WriteLine($"at 1.5 s {f.Measured * 6e4:F4} L/min over {f.Window:F2} s (set {f.Set * 6e4:F2}); at 3.5 s {done.Measured * 6e4:F4} L/min, {done.Emitted * 1e6:F2} mL of 30");
+            ValidationRecord.Row("liquid.source-flow", 1.0, f.Measured * 6e4, "L/min", 4, 2);
+            Assert.InRange(f.Measured, 0.9 * f.Set, 1.1 * f.Set);   // within a layer of its window's ten
+            Assert.Equal(0, done.Measured);
+        }
     }
 }

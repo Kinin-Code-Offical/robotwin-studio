@@ -4379,7 +4379,8 @@ asamalar:
     ayrinti: '6 mLlik kaynak enerji verisine göre ≈4 mL veriyor. Kaynağın verdiği hacim ve anlık debisi hedefe eşit ya da sapması raporlanır.'
     alan: Sıvı ve ısı
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    kanit: 'SourceTests: 6 mL''lik kaynak 2, 3 ve 4 mm parçacıkla 6,001, 5,990 ve 5,977 mL veriyor (yarım parçacık içinde); 1 L/min musluğun ölçülen debisi 1,0001 L/min (Doğrulama, Sıvılar)'
     kim: Fizik oturumu
     dis: 'H A.2'
     baglanti: gelistirici/tasarim/fizik-0.13.md

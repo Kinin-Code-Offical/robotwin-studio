@@ -125,7 +125,7 @@ Durum: tasarım, onayınızı bekliyor.
 
 Yol haritasında: `h-sivi-kaynak` (0.13, P1). 6 mLlik kaynak enerji verisine göre ≈4 mL veriyor. Kaynağın verdiği hacim ve anlık debisi hedefe eşit ya da sapması raporlanır.
 
-Tasarım: yazılacak.
+Hataydı, düzeltildi. Kaynak sınırına yalnız bütün katmanlarla varıyordu, yarım katman içinde kaçırıyordu; son katman artık kısmi, sınır yarım parçacık içinde. `LiquidSourceFlow` ölçülen debiyi on katmanlık pencerede verir. Testler: `SourceTests`; satırlar Doğrulama sayfasında (Sıvılar).
 
 ## Çok oranlı zaman adımı {#cok-oranli}
 

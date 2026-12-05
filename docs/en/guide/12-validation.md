@@ -447,6 +447,10 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | <!--v:liq.free-tank-->Weight of the water carried by a free container | 1.6922 N | 1.6921 N | 0 N | ≈0 % | ±3 % |
 | <!--v:liq.start-mass-->Mass of the water in the glass when the world starts (ρV, at the room's 25 °C: ρ 997.05 kg/m³) | 192.45 g | 192.45 g | 0 g | ≈0 % | ±0.01 % |
 | <!--v:liq.start-rest-->Water in the glass 0.2 s after the start: rms speed / compression | 0 / 0 | 22.8 mm/s / 1.00 % | — | — | < 30 mm/s / < 2 % |
+| <!--v:liquid.source-2-->A 6 mL source (60 °C water, a tap's face 20 × 20 mm) at 2 mm particles: volume given | 6.000 mL | 6.001 mL | +0.001 mL | +0.01 % | ±½ particle |
+| <!--v:liquid.source-3-->The same at 3 mm particles | 6.000 mL | 5.990 mL | −0.010 mL | −0.17 % | ±½ particle |
+| <!--v:liquid.source-4-->The same at 4 mm particles | 6.000 mL | 5.977 mL | −0.023 mL | −0.39 % | ±½ particle |
+| <!--v:liquid.source-flow-->A 1 L/min tap: its flow as measured over its window (ten of its layers) while it pours | 1.0000 L/min | 1.0001 L/min | +0.0001 L/min | +0.01 % | ±10 % |
 | <!--v:liq.pour-->Glass of water template: water poured into the bowl (ESP32 + SG90) | — | 97 % | — | — | > 60 % |
 | <!--v:liq.dam-break-->Dam break, front x/a (Martin & Moyce 1952), T = 0.84 … 2.98 | 1.22 … 3.67 | 1.25 … 3.79 | — | +2.7 … +7.5 % | ±12 % |
 | <!--v:liq.surface-tension-->Surface tension with temperature: water at 0 / 20 / 50 / 80 / 100 °C (IAPWS); ethanol at 50 °C (Vázquez et al. 1995); a pool of water kept at 80 °C in the solver | 75.65 / 72.74 / 67.94 / 62.67 / 58.91 mN/m; 19.89 mN/m; ×0.8616 | within 0.1 %; 19.80 mN/m; ×0.8617 | — | ≤ 0.1 %; −0.4 %; +0.01 % | ±0.2 %; ±1 %; ±1 % |

@@ -23,7 +23,15 @@ namespace RobotTwin.CoreSim.Sandbox
             public Vec3 Centre, Normal;
             public readonly List<Vec3> Face = new List<Vec3>();
             public double Flow, Max, Emitted, Pending, TempC, Speed;
+
+            /// <summary>[h-sivi-kaynak] What it gave in each of its last steps (time, m³), for its flow as measured.</summary>
+            public readonly Queue<(double Time, double Volume)> Recent = new Queue<(double, double)>();
+            public double RecentVolume, Window = SourceFlowWindow, Started = double.NaN;
         }
+
+        /// <summary>The shortest span (s) a source's measured flow is averaged over; longer for a source whose layers come
+        /// seldom (ten layers' time: its flow comes in layers, so a shorter span would read them, not the flow).</summary>
+        public const double SourceFlowWindow = 0.1;
 
         private readonly List<LiquidSource> _liquidSources = new List<LiquidSource>();
 
@@ -33,6 +41,24 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var s in _liquidSources)
                 if (s.Liquid.Object.Id == objectId) return s.Emitted;
             return 0;
+        }
+
+        /// <summary>
+        /// [h-sivi-kaynak] A liquid source as it gives: its flow as measured over its window (m³/s: what came over the last
+        /// window, or since it started), its set flow (m³/s), what it has given and its limit (m³, 0 for none), and the window
+        /// (s); null for a liquid that is not one.
+        /// </summary>
+        public (double Measured, double Set, double Emitted, double Max, double Window)? LiquidSourceFlow(string objectId)
+        {
+            foreach (var s in _liquidSources)
+                if (s.Liquid.Object.Id == objectId)
+                {
+                    double since = double.IsNaN(s.Started) ? 0 : Scene.Time - s.Started;
+                    double span = Math.Min(s.Window, since);
+                    return (span > 0 ? s.RecentVolume / span : 0, s.Flow, s.Emitted, s.Max, s.Window);
+                }
+
+            return null;
         }
 
         private static bool StartsEmpty(WorldObject o) =>
@@ -90,20 +116,37 @@ namespace RobotTwin.CoreSim.Sandbox
                 var body = src.Liquid.Body;
                 double cell = body.Mass / body.RestDensity, layer = src.Face.Count * cell;
                 double left = src.Max > 0 ? src.Max - src.Emitted : double.PositiveInfinity;
-                if (left < layer / 2 || body.Count + src.Face.Count > SourceParticleLimit) continue;
+                double now = Scene.Time;
+                if (double.IsNaN(src.Started)) src.Started = now - dt;
+                src.Window = Math.Max(SourceFlowWindow, 10 * layer / src.Flow);
+                while (src.Recent.Count > 0 && src.Recent.Peek().Time <= now - src.Window) src.RecentVolume -= src.Recent.Dequeue().Volume;
+                if (src.Recent.Count == 0) src.RecentVolume = 0;   // no rounding left over in an empty window
+                if (left < cell / 2 || body.Count + 1 > SourceParticleLimit) continue;
                 src.Pending += src.Flow * dt;
+                // whole layers while a whole one fits what is left (to within half a particle), then the last one partly:
+                // the particles that make up what is left, spread over the face [h-sivi-kaynak: whole layers only gave a
+                // limit to within half a layer, 6 mL as 4 or 8 from a wide face]
                 int layers = 0;
-                while (src.Pending >= (layers + 1) * layer && left - layers * layer >= layer / 2 && body.Count + (layers + 1) * src.Face.Count <= SourceParticleLimit) layers++;
-                if (layers == 0) continue;
-                src.Pending -= layers * layer;
-                var points = new List<Vec3>(layers * src.Face.Count);
+                while (src.Pending >= (layers + 1) * layer && left - layers * layer >= layer - cell / 2 && body.Count + (layers + 1) * src.Face.Count <= SourceParticleLimit) layers++;
+                int partial = 0;
+                double rest = left - layers * layer;
+                if (src.Max > 0 && rest < layer - cell / 2 && src.Pending - layers * layer >= rest - cell / 2)
+                    partial = Math.Min(src.Face.Count, Math.Max(0, (int)Math.Round(rest / cell)));
+                if (layers == 0 && partial == 0) continue;
+                src.Pending -= layers * layer + partial * cell;
+                if (partial > 0) src.Pending = Math.Max(0, src.Pending);
+                var points = new List<Vec3>(layers * src.Face.Count + partial);
                 double s = body.Spacing;
                 for (int k = 0; k < layers; k++)
                 {
                     // the newest at the face, the earlier ones of this step as far out as they have come
-                    var at = src.Centre + src.Normal * (s / 2 + (layers - 1 - k) * s);
+                    var at = src.Centre + src.Normal * (s / 2 + (layers - (partial > 0 ? 0 : 1) - k) * s);
                     foreach (var p in src.Face) points.Add(at + p);
                 }
+
+                for (int k = 0; k < partial; k++)
+                    points.Add(src.Centre + src.Normal * (s / 2) + src.Face[(int)((k + 0.5) * src.Face.Count / partial)]);
+                if (points.Count == 0) continue;
 
                 double m = points.Count * body.Mass, cp = body.Kind.SpecificHeat;
                 var l = src.Liquid;
@@ -115,6 +158,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 l.Capacity = c + cp * m;
                 body.Add(points, src.Normal * src.Speed);
                 src.Emitted += points.Count * cell;
+                src.Recent.Enqueue((now, points.Count * cell));
+                src.RecentVolume += points.Count * cell;
                 Energy.Book(EnergyAccount.Room, EnergyAccount.Thermal, cp * m * (src.TempC - _ambient), "sıvı kaynağı");
                 Energy.Book(EnergyAccount.Room, EnergyAccount.Fluid, 0.5 * m * src.Speed * src.Speed, "sıvı kaynağı");
             }

@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A small liquid source gives what it is set to (h-sivi-kaynak):** a source with a limit gave whole layers of particles across its face only, so it stopped up to half a layer off: 6 mL came as 5.6 mL at 2 mm particles, 6.4 mL at 4 mm, and about 4 mL from a wide face. The last layer is now given partly, so a source gives its limit to within half a particle (6.001, 5.990 and 5.977 mL at 2, 3 and 4 mm). `LiquidSourceFlow` gives its flow as measured over ten of its layers (a 1 L/min tap measures 1.0001 L/min), its set flow, what it has given and its limit. Tests: SourceTests.
 - **A refused `energy.balance` changes nothing:** a wrong site name in `mute` left the muted sites cleared; every name is now checked first.
 - **Heaters and coolers are two lines in the energy records:** a 10 W heater and a 10 W cooler were summed into one line that read as nothing moving.
 - **Every impact has its contact in the report:** a knock between two recorded samples was in the impacts and not in the bodies' contacts, so a run with impacts could report no contact.
