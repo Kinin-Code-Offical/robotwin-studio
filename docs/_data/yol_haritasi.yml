@@ -4172,7 +4172,10 @@ asamalar:
     alan: Fizik
     oncelik: P1
     kim: Side chat
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-05
+    commit: eed3fc6d
+    kanit: 'Kumaşın üçgenleri de çarpışır; şablonda örtü yüzeyinin hiçbir noktası masanın içinde değil (önce 12 mm). ClothTests.TheTemplatesTableclothLiesOverTheTablesEdges'
     not: '5 Aralık''ta kullanıcının ekran görüntüsünden eklendi.'
   - id: ui-sablon-kadraj
     baslik: 'Her şablon kadrajında açılır'
