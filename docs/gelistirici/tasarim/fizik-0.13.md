@@ -131,70 +131,306 @@ Hataydı, düzeltildi. Kaynak sınırına yalnız bütün katmanlarla varıyordu
 
 Yol haritasında: `cok-oranli` (0.13, P1). Her fizik adası kendi alt adımıyla ilerler: esnek bir plaka 10 µsde giderken dünyanın geri kalanı kendi adımında kalır; birleşme belirlenimci.
 
-Tasarım: yazılacak.
+Durum: tasarım, onayınızı bekliyor.
+
+**Sorun.** Ölçüm (4 çekirdek, 2 s benzetim): `esnek-govdeler` 10,6 s sürüyor, 10,4 s'si gövdelerde. Esnek plaka ≈10 µs'lik alt adım istiyor ve bütün sahne bu adımla ilerliyor.
+
+**Model.** Sahne bugün de adalara ayrılıyor (`PhysicsScene.Islands.cs`). Her ada kendi alt adımını seçer: hiΔ = Δt / 2^k, en küçük k bayrağıyla. Bu k adanın en sert üyesinin istediğinden gelir: esnek plakada eleman CFL'si h ≤ c·L/√(E/ρ), eklem zincirinde bugünkü kural. Adımlar ikinin kuvveti olduğundan bütün adalar Δt sonunda buluşur. Adalar arası bağlar adımın başında ve sonunda değişir, ada içinde değişmez: kablo, alan, sıvı itişi, ısı. Adım içinde iki ada temas ederse ikisi bir sonraki Δt'de tek ada olur, küçük olan alt adımla. Temas kaçmasın diye adaların sınır kutuları Δt boyunca süpürülür; kesişen adalar baştan birleşik çözülür.
+
+**Belirlenimcilik.** Ada sırası en küçük gövde dizinine göre sabit. Adalar çekirdeklerde yan yana ama sonuç iş parçacığı sayısından bağımsız: her ada yalnız kendi gövdelerine yazar, birleştirme sabit sırada. Bayrak `MultiRate` kapalıyken bugünkü yol bit bit aynı.
+
+**Doğrulama.**
+
+- Bayrak kapalı: altın izler aynı.
+- Bayrak açık, `esnek-govdeler` ve plaka testleri tek alt adımlı çalışmaya karşı: plakanın sehimi ve ilk frekansı %1 içinde; enerji defteri kapanıyor; aynı dünya iki kez ve 1/4/8 çekirdekte aynı sonuç.
+
+**Performans hedefi.** `esnek-govdeler` 10,6 s → 3 s altı. Ölçülünce bayrak varsayılan olur; altın izler ayrı bir commit'te, gerekçesiyle yeniden kaydedilir.
+
+**Enerji defteri.** Değişmez; adaların iş ve ısı kayıtları aynı hesaplara.
 
 ## Sıvının kütlesi, hacmi ve debisi ölçülür {#sivi-olcum}
 
 Yol haritasında: `sivi-olcum` (0.13, P1). Bir kaptaki ve bir kesitten geçen sıvının kütlesi, gerçekleşen hacmi ve anlık debisi; parçacık sayısı ve yoğunluk hatası raporu.
 
-Tasarım: yazılacak.
+Durum: tasarım, onayınızı bekliyor.
+
+**Ölçüler.**
+
+- **Kaptaki sıvı:** kabın (kabuk ya da oyuk parça) iç hacmindeki parçacıklar, işaretli uzaklık alanıyla seçilir.
+  - kütle Σm;
+  - hacim kütle/ρ(T), sıvının o sıcaklıktaki gerçek yoğunluğuyla;
+  - "gerçekleşen hacim" N·hücre;
+  - yoğunluk hatası: iç parçacıklarda ρi/ρ0 − 1'in ortalaması ve en büyüğü (çözücünün sıkışması).
+- **Kesitten debi:** kullanıcının koyduğu bir düzlem parçası (dikdörtgen ya da daire, dünyada bir nesne). Adım başına içinden işaretle geçen parçacıklar → kütle debisi ve hacim debisi. Pencereyle ortalanır, kaynaktaki gibi on katman ya da 0,1 s.
+- **Kaynak:** `LiquidSourceFlow` (`h-sivi-kaynak`'ta yapıldı).
+
+Hepsi API'de ve görünümde (Test ve API oturumu, Ana oturum).
+
+**Doğrulama.**
+
+- Tabandaki yarıktan boşalan tank: kesitteki debi Torricelli'nin Q = Cd·A·√(2gh)'siyle ve tanktaki kütle kaybıyla (mevcut orifis testi).
+- Kütlenin korunumu: tank + akan = başlangıç, parçacık sayısı tam.
+- Durgun bardakta yoğunluk hatası Doğrulama'daki %0,16 ile aynı.
+
+**Performans.** Kap için parçacık başına bir uzaklık sorgusu, istenince ya da 10 Hz. Kesit adım başına parçacık sayısıyla doğrusal, ızgarada yalnız komşu hücreler.
+
+**Enerji defteri.** Etkisi yok, yalnız ölçer.
 
 ## Kaldırma ve basınç merkezi görünür {#kaldirma-merkezi}
 
 Yol haritasında: `kaldirma-merkezi` (0.13, P1). Yüzen her parçanın kaldırma merkezi, basınç merkezi ve batan hacmi görünümde ve APIde.
 
-Tasarım: yazılacak.
+Durum: tasarım, onayınızı bekliyor.
+
+**Model.**
+
+- **Açık su:** `Water.cs` batan hacmi ve kaldırma merkezini zaten hesaplıyor. Eksikleri: basınç merkezi, su hattı alanı ve metasantr.
+  - BM = I_suhattı/V, I su hattı kesitinin yatırma eksenine göre ikinci momenti;
+  - GM = KB + BM − KG.
+- **Parçacıklı sıvı:** gövdeye gelen itiş F ve moment M (itme tamponları) → basınç merkezi, etki çizgisinin gövdeye en yakın noktası r = (F × M)/|F|².
+  - Batan hacim F_düşey/(ρ·g), durgunken.
+  - Kaldırma merkezi gövdenin yerel yüzeyin (gövdenin çevresindeki parçacıkların en üst katmanı) altında kalan kısmının ağırlık merkezi, kesilmiş dışbükey parçalarla.
+- **Görünüm ve API:** B, P ve G noktaları, GM ve batan hacim (Ana oturum ve Test ve API oturumu).
+
+**Doğrulama.** Kutu mavna (L × B × T) analitik çözümle; `water.barge-roll`'daki yalpa periyodu GM'den T = 2π·k/√(g·GM) ile:
+
+- B, T/2 derinlikte;
+- BM = B²/(12·T);
+- %20 yatırılmış kutuda B'nin kayması kapalı biçimiyle;
+- küre ve yatık silindirde batan hacmin ağırlık merkezi formülleriyle;
+- parçacıklı tankta mevcut gövde testinde (`liq.hull-draft`) batan hacim Arşimet'le.
+
+**Performans.** Açık suda kapalı biçim; parçacıkta istenince.
+
+**Enerji defteri.** Etkisi yok.
 
 ## Yük kalkınca kalıcı şekil değiştirme ölçülür {#kalici-sekil-olcum}
 
 Yol haritasında: `kalici-sekil-olcum` (0.13, P1). Yük kaldırıldıktan sonra kalan şekil değiştirme ayrıca ölçülür ve raporlanır; plastik şekil değiştirme ve enerjisi haritada.
 
-Tasarım: yazılacak.
+Durum: tasarım, onayınızı bekliyor.
+
+**Bugün.** FEM doğrusal elastik; akma yalnız güvenlik katsayısında (σ_akma/σ_vM). Dünyada esnek gövdenin plastik mafsalı var (`FlexState`), kablonun da kalıcı uzaması.
+
+**Model.**
+
+- **FEM:**
+  - J2 plastisite, izotropik pekleşme (malzemenin akma ve çekme dayanımı ile kopma uzamasından iki doğrulu eğri; `malzeme-editor`le ölçülmüş eğri);
+  - Gauss noktasında geri dönüş eşlemesi (radial return), tutarlı teğet rijitlik, Newton;
+  - yük adımlarla artar, sonra sıfıra iner.
+  - Raporlanan: kalıcı yer değiştirme alanı, eşdeğer plastik şekil değiştirme haritası, plastik iş (∫σ:dεp) ve geri esneme.
+- **Dünyada:** yük kalkınca esnek gövdenin ve kablonun kalıcı şekli ayrıca raporlanır; mafsal açıları ve plastik enerji.
+
+**Doğrulama.**
+
+- Tek eksenli çubuk: yükle ve boşalt, kalıcı şekil değiştirme ε − σ/E.
+- Dikdörtgen kesitli kirişin tam plastik momenti Mp = σy·b·h²/4. Akmanın ötesinde yüklenip boşaltılan kirişin kalıcı sehimi elastik–tam plastik kapalı çözümle.
+- Kalın cidarlı borunun iç basınçla kısmi akması: Hill'in kapalı çözümü.
+
+**Performans.** Newton, adım başına 3–8 yineleme. Seyrek Cholesky her yinelemede yeniden çarpanlanır; teğet az değişince eskisi ön koşul olur.
+
+**Enerji defteri.** Plastik iş ısıya (Taylor–Quinney 0,9).
 
 ## Eklem ve dişli boşluğu {#eklem-boslugu}
 
 Yol haritasında: `eklem-boslugu` (0.13, P1). Eklemlerde ve dişli çiftlerinde boşluk (backlash) ve onun konum hatasına, titreşime ve darbeye etkisi.
 
-Tasarım: yazılacak.
+Durum: tasarım, onayınızı bekliyor.
+
+**Bugün.** Motorun dişli kutusunda boşluk var (`Assembly.BacklashDeg`, `Drivetrain`); eklemlerde ve dünyadaki dişli çiftlerinde yok.
+
+**Model.** Eklem ve dişli çifti başına `backlash`: açısal boşlukta derece, kayar eklemde mm. Boşluk içinde bağ kısıt değil, serbest: ölü bölgeli tek yönlü kısıt çifti, bir yanda temas, öbür yanda temas. Temas anında çarpma, malzeme çiftinin geri sekme katsayısıyla. Dişli çiftinde boşluk diş kalınlığı açığından (GearGeometry: j = Δs). Eklem başına değer denetçide.
+
+**Doğrulama.**
+
+- Boşluklu sarkacın yön değiştirmesinde ölü bölge kadar kayıp hareket.
+- Konum hatası boşluğa eşit: bir kol, motor yön değiştirince boşluk kadar geri kalır.
+- Boşluklu dişli çiftinde titreşim ve darbe: çarpma hızı v = ω·r ile, geri sekme katsayısıyla.
+- Enerji defterinde çarpma kaybı.
+
+**Performans.** Kısıt başına iki tek yönlü satır, sıfıra yakın ek.
+
+**Enerji defteri.** Çarpma kaybı mekanik → ısı.
 
 ## Statik ve dinamik sürtünmenin ayrıntılı tanımı {#surtunme-ayrinti}
 
 Yol haritasında: `surtunme-ayrinti` (0.13, P1). Malzeme çifti başına statik ve kinetik katsayı, Stribeck eğrisi ve hıza bağlı sürtünme; denetçide ve APIde.
 
-Tasarım: yazılacak.
+Durum: tasarım, onayınızı bekliyor.
+
+**Bugün.** Malzeme çifti başına statik ve kinetik katsayı var (`Materials.cs`); hıza bağlı değil.
+
+**Model.** Stribeck eğrisi: μ(v) = μk + (μs − μk)·exp(−(v/vs)^δ) + σv·v. vs Stribeck hızı, δ ≈ 1–2, σv viskoz terim (yağlı çiftte). Değerler çift başına; tablosu olmayan çift bugünkü gibi. Çözücüde temasın teğet sınırı o adımın kayma hızıyla. Yapış–kay geçişinde sayısal salınım olmasın diye v < v_eşik'te statik sınır. İsteğe bağlı: yapışma süresiyle büyüyen μs (Dieterich), sonraki iş.
+
+**Doğrulama.**
+
+- Eğik düzlemde kayma açısı tan θ = μs.
+- Kayan bloğun yavaşlaması μk·g.
+- Yay–kütle sürükleme düzeneğinde yapış–kay periyodu ve genliği, Stribeck'li sürtünmenin kapalı çözümüyle (Berger 2002'deki model).
+- Bilinen yağlı çift eğrisi (çelik–bronz): ölçülmüş Stribeck eğrisine uyum.
+
+**Performans.** Temas başına bir üstel; ihmal edilebilir.
+
+**Enerji defteri.** Sürtünme ısısı bugünkü gibi.
 
 ## Mekanizmanın doğal frekansı ve rezonans uyarısı {#rezonans-uyari}
 
 Yol haritasında: `rezonans-uyari` (0.13, P1). Bir mekanizmanın doğal frekansları hesaplanır; bir motor ya da titreşim kaynağı onlara yaklaşınca uyarı olayı çıkar.
 
-Tasarım: yazılacak.
+Durum: tasarım, onayınızı bekliyor.
+
+**Model.** Mekanizma (rijit gövdeler + eklemler + yaylar + esnek parçalar) çalışma noktasında doğrusallaştırılır: M·q̈ + K·q = 0. q eklemlerin serbest koordinatları; K eklem yaylarından, esnek parçaların modal rijitliğinden, yerçekiminin geometrik terimlerinden. Özdeğer çözümü: küçükse yoğun, büyükse mevcut kaydırmalı ters alt uzay (`ElasticModel.Modal`). Kaynaklar dönme frekanslarıyla izlenir: motor (dönüş ve dişli kademeleri), pervane (kanat geçişi), titreşim motoru, Modbus ya da PLC'nin sürdüğü eyleyiciler. Bir kaynak doğal frekansın %10 içine girince uyarı olayı (`resonance_near`): frekans, mod şekli, kaynak.
+
+**Doğrulama.**
+
+- Kütle–yay sistemi √(k/m)/2π.
+- Çift sarkaçın iki modu kapalı biçimle.
+- Ankastre kirişin ilk üç modu Euler–Bernoulli ile; FEM modal sonuçla örtüşmeli.
+- Dengesiz motorlu bir taşıyıcıda genliğin rezonansta büyüdüğü dünya testi; uyarının o anda çıkması.
+
+**Performans.** Yeniden doğrusallaştırma eklem açıları belirgin değişince, ya da 1 Hz. Yoğun çözüm 100 serbestliğe kadar milisaniyeler.
+
+**Enerji defteri.** Etkisi yok.
 
 ## Isıl gerilme ve bimetal katman analizi {#fem-isil-gerilme}
 
 Yol haritasında: `fem-isil-gerilme` (0.13, P1). FEMde sıcaklık alanından ısıl gerilme ve şekil değiştirme; bimetal ve çok katmanlı şeritte katman başına iç gerilme.
 
-Tasarım: yazılacak.
+Durum: tasarım, onayınızı bekliyor.
+
+**Bugün.** FEM'de yalnız düzgün ısıl şekil değiştirme α·ΔT var (`ElasticModel.ThermalStrain`).
+
+**Model.**
+
+- Sıcaklık alanı düğüm başına T(x): dünyanın ısı alanından (`HeatField`) ya da FEM'in kendi kararlı ısı iletim çözümünden. İkinci için aynı ağ ve T10 elemanlar, k·∇²T = 0 ve sınır koşulları: sabit T, ısı akısı, taşınım h(T − T∞).
+- Gauss noktasında ε_ısıl = α(T)·(T − T_ref)·I; eşdeğer düğüm yükleri ∫Bᵀ·D·ε_ısıl dV.
+- Çok malzemeli parça: eleman başına malzeme; bimetal şerit, katmanlı kart.
+- Katman başına iç gerilme raporu.
+
+**Doğrulama.**
+
+- Bimetal şerit: Timoshenko'nun (1925) eğrilik formülü, 1/ρ = 6·(α2 − α1)·ΔT·(1 + m)² / (h·(3(1 + m)² + (1 + m·n)(m² + 1/(m·n)))).
+- İki ucu tutulmuş çubuk: σ = −E·α·ΔT.
+- Doğrusal sıcaklık farklı serbest plaka: gerilmesiz eğilir, κ = α·ΔT/h.
+- Kalın cidarlı silindirde radyal sıcaklık dağılımının gerilmesi: kapalı çözüm.
+
+**Performans.** Isı çözümü aynı seyrek Cholesky'yle, bir kez. Yük vektörü ucuz.
+
+**Enerji defteri.** Çevrimdışı çözücü, etkisi yok.
 
 ## FEM ağ iyileştirme, kalite haritası ve sınır koşulları {#fem-ag-iyilestirme}
 
 Yol haritasında: `fem-ag-iyilestirme` (0.13, P1). Otomatik ve bölgesel ağ iyileştirme, ağ kalite haritası, kullanıcının tanımladığı sınır koşulları (yer değiştirme, basınç, yay, sıcaklık); modal ve dinamik sonuçların ayrıntılı görünümü.
 
-Tasarım: yazılacak.
+Durum: tasarım, onayınızı bekliyor.
+
+**Model.**
+
+- **Kalite haritası:** eleman başına en-boy oranı, en küçük dihedral açı ve Jacobian oranı (`TetMesh.Quality` var). Haritada renkle, kötü elemanların listesi.
+- **Otomatik iyileştirme:** Zienkiewicz–Zhu gerilme düzeltme hata tahmincisi; elemanın hatası hedefin üstündeyse en uzun kenardan ikiye bölünür (Rivara), uygunluk için komşular da. Hedef hata ya da en çok eleman sayısına kadar yinelenir.
+- **Bölgesel iyileştirme:** kullanıcının seçtiği yüz, kenar ya da kutuda hedef eleman boyu.
+- **Sınır koşulları:** yer değiştirme (sabit, kayar, simetri), basınç, yay (yüze yayılı rijitlik), uzak kuvvet ve moment (RBE3 benzeri dağıtma), cıvata ön yükü. Hepsi yüz seçimiyle.
+
+**Doğrulama.**
+
+- Delikli plakada gerilme yığılması Kt (Peterson): iyileştirdikçe 3,0'a yakınsar, hata tahmini gerçek hatayı izler.
+- Ankastre kirişin uç sehimi ağ yoğunluğuyla yakınsar.
+- Simetri koşullu çeyrek model tam modelle aynı.
+- Yay sınırı kapalı biçimli yay–kiriş çözümüyle.
+
+**Performans.** Bölme yerel, yeni ağda Cholesky baştan; yakınsama 3–5 turda.
+
+**Enerji defteri.** Etkisi yok.
 
 ## Mekanik özellikler sıcaklıkla değişir {#malzeme-sicaklik}
 
 Yol haritasında: `malzeme-sicaklik` (0.13, P1). E, akma ve çekme dayanımı, ısı iletimi ve özgül ısı sıcaklığa bağlı tablo; bütün çözücüler kullanır.
 
-Tasarım: yazılacak.
+Durum: tasarım, onayınızı bekliyor.
+
+**Model.** Malzeme özellikleri sıcaklığa bağlı tablo olur: E, ν, akma ve çekme dayanımı, ısı iletkenliği k, özgül ısı cp, genleşme α, yoğunluk. Tablo noktaları arasında parçalı doğrusal, dışında son değer ve geçerlilik uyarısı.
+
+- Kaynaklar: metallerde MMPDS ve ASM eğrileri (Al 6061-T6, çelik 1018 ve 304); plastiklerde camsı geçiş çevresinde (PLA 55–65 °C, PETG, ABS) üretici veri sayfaları. Plastiklerde E camsı geçişte iki kat değil, büyüklük mertebesi düşer.
+- Bütün çözücüler malzemenin o anki sıcaklığındaki değeri okur: dünya (esnek gövde, temas), FEM (eleman sıcaklığı), ısı (k(T), cp(T)), sıvı (zaten var).
+- Arayüzü `malzeme-editor`.
+
+**Doğrulama.**
+
+- 6061-T6'nın 200 °C'deki akma dayanımı MMPDS eğrisinde.
+- 60 °C'de PLA'dan kirişin sehimi oda sıcaklığındakine göre E(T) oranında.
+- Isı iletiminde k(T)'li çubuğun kararlı profili Kirchhoff dönüşümüyle kapalı biçimde.
+
+**Performans.** Tablo aramaları; ihmal edilebilir.
+
+**Enerji defteri.** cp(T) ile ısı enerjisi ∫cp dT olur; defter bunu kullanır.
 
 ## Çözücüler arası enerji ve momentum ayrı ayrı {#enerji-momentum}
 
 Yol haritasında: `enerji-momentum` (0.13, P1). Enerji defterine ek olarak momentum ve kütle defteri; her çözücü çiftinin aktardığı ayrı satırda.
 
-Tasarım: yazılacak.
+Durum: tasarım, onayınızı bekliyor.
+
+**Bugün.** Enerji defteri var: hesaplar ve aktarım satırları, "site" başına.
+
+**Model.**
+
+- **Momentum ve kütle defteri,** enerji defterinin yanında. Her çözücü çifti (gövdeler ↔ sıvı, gövdeler ↔ hava, kablo ↔ gövde, alan ↔ kablo ve mıknatıs, roket gazı ↔ gövde) aktardığı doğrusal ve açısal momentumu kendi satırına yazar.
+- Dışarıdan gelenler ayrı satırlarda: yerçekimi, zemin, sabitlenmiş gövdeler, kaynaklar. Zemin ve sabit gövdeler "dünya dışı" hesabıdır.
+- Her satırda Σ = 0 denetlenir. Tutmayan çift raporlanır: örneğin iki açık parçanın Biot–Savart kuvveti eşit-zıt değildir, bu beklenen ve belgelenen bir sapmadır.
+- Kütle: sıvı ve gaz parçacıkları, buharlaşma, roket yakıtı.
+
+**Doğrulama.**
+
+- Serbest uzayda çarpışan gövdeler: toplam momentum korunur.
+- Sıvı dolu serbest kapta dış kuvvet yokken kap + sıvı momentumu sabit.
+- Roket: itki ile kütle debisi × çıkış hızı aynı satırda.
+- Kapalı devrede (iki kablo bir halka) manyetik kuvvetlerin toplamı sıfır.
+
+**Performans.** Her aktarım noktasında birkaç toplama.
+
+**Enerji defteri.** Değişmez; yanına iki defter gelir.
 
 ## Model geçerlilik sınırı uyarılarının genişlemesi {#gecerlilik-uyari}
 
 Yol haritasında: `gecerlilik-uyari` (0.13, P1). Her fizik modeli geçerlilik aralığından çıkınca (Reynolds, şekil değiştirme, sıcaklık, zaman adımı) uyarı olayı verir.
 
-Tasarım: yazılacak.
+Durum: tasarım, onayınızı bekliyor.
+
+**Bugün.** `WorldPhysics.Limits.cs` temas ve eklem sınırlarını denetliyor: kütle oranı, sızma. Doğrulama sayfasında her modelin geçerlilik aralığı yazılı.
+
+**Model.** Her model kendi geçerlilik koşullarını bildirir; adım sonunda denetlenir; aralık dışına çıkınca bir kez olay (`model_limit`, model, nicelik, değer, aralık), geri girince yine bir kez.
+
+- Hava ve kanat: Reynolds (sürükleme katsayısı tablosunun aralığı), Mach > 0,3 (sıkıştırılamaz varsayım), kanat hücum açısı tablonun dışında.
+- Esnek gövde: şekil değiştirme > %5 (küçük şekil değiştirme), plaka sehimi > kalınlık.
+- Isı: Biot > 0,1, toplu (lumped) gövde için.
+- Sıvı: parçacık sayısı kesitte < 4 (orifis), yoğunluk hatası > %3, CFL.
+- Devre: bir aygıt model aralığının dışında (diyotta ters kırılma, MOSFET'te SOA).
+- Zaman adımı: en hızlı yay–kütle periyodu < 10 adım.
+- Alan: kablo kendi üstüne sarılmış (öz alan yok).
+
+**Doğrulama.** Her koşul için bir dünya testi: aralığın içinde olay yok, dışında tam bir kez. Doğrulama sayfasındaki geçerlilik satırlarıyla bire bir eşleşme denetimi (her satırın bir koşulu).
+
+**Performans.** Adım başına model başına sabit sayıda karşılaştırma; olaylar ayrık.
+
+**Enerji defteri.** Etkisi yok.
+
+## Malzeme editörünün fizik tarafı {#malzeme-editor}
+
+Yol haritasında: `malzeme-editor` (0.13, P1). Arayüzü Ana oturumun ([Arayüz yönü](../../yol-haritasi/arayuz/#malzeme-editor)); bu bölüm eğrinin çözücülere nasıl girdiğini tasarlar. Durum: tasarım, onayınızı bekliyor.
+
+**Gerilme–şekil değiştirme eğrisi.** Mühendislik eğrisi CSV'den ya da elle (nokta listesi). Gerçek gerilme–gerçek şekil değiştirmeye dönüştürülür, boyun vermeye kadar: σt = σ·(1 + ε), εt = ln(1 + ε). Eğriden çıkanlar:
+
+- E: ilk doğrusal kısmın en küçük kareler eğimi;
+- akma: %0,2 ötelemeli;
+- çekme dayanımı ve kopma uzaması;
+- pekleşme: plastik kısmı Ramberg–Osgood ya da Voce'a uydurma, ya da tablo olarak doğrudan.
+
+Uydurmanın kalıntısı raporlanır. Kullananlar: FEM plastisitesi (`kalici-sekil-olcum`), esnek gövdenin plastik mafsalı, kablonun akma eğrisi (bugün bakır için sabit).
+
+**S-N eğrisi.** Basquin σa = σf'·(2N)^b, nokta listesinden uydurma; ortalama gerilme düzeltmesi (Goodman, Gerber); dayanım sınırı. Kullanan: `Fatigue.cs` (bugün malzeme başına sabit).
+
+**Sıcaklık tabloları.** `malzeme-sicaklik`.
+
+**Doğrulama.** Yayımlanmış çekme eğrisinden (6061-T6, MMPDS) uydurulan E, akma ve çekme değerleri tablo değerleriyle %2 içinde. İçe alınan eğriyle FEM'deki tek eksenli çubuğun cevabı eğrinin kendisi. Basquin uydurması bilinen çelik verisinde.
+
+**Performans ve enerji defteri.** Etkisi yok, yalnız girdi.
