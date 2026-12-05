@@ -761,6 +761,306 @@ namespace RobotTwin.CoreSim.Sandbox
             return rows.ToArray();
         }
 
+        /// <summary>[montaj-ortami] One part's motions left by the mates (world): directions it slides along, axes it turns about.</summary>
+        internal sealed class Motions
+        {
+            public int Freedom;
+            public bool Grounded;
+            public readonly List<Vec3> Slides = new List<Vec3>();
+            public readonly List<Vec3> Turns = new List<Vec3>();
+            public readonly List<Vec3> TurnPoints = new List<Vec3>();
+        }
+
+        /// <summary>
+        /// [montaj-ortami] Each mated part's motions where the parts stand now: the mates' equations linearised there
+        /// (every free group's turn about its pivot and shift), their null space, and that space seen from each group's
+        /// six unknowns. A part's own freedom counts what the parts it hangs on can still do (an elbow turns about the
+        /// shoulder too). Its motions are split into pure slides and turns, each turn with a point on its axis.
+        /// </summary>
+        internal static Dictionary<string, Motions> FreeMotions(WorldDocument w)
+        {
+            var result = new Dictionary<string, Motions>(StringComparer.Ordinal);
+            var mates = w.Mates?.Where(m => m.Features.All(f => w.Find(f.Object) != null)).ToList() ?? new List<WorldMate>();
+            if (mates.Count == 0) return result;
+            var groups = Groups(w, mates);
+            var movable = groups.Values.Distinct().Where(g => !g.Grounded).ToList();
+            for (int i = 0; i < movable.Count; i++) movable[i].Index = 6 * i;
+            int n = 6 * movable.Count;
+            var null6 = NullSpace(mates, groups, n);
+            foreach (var g in groups.Values.Distinct())
+            {
+                var motions = new Motions { Grounded = g.Grounded };
+                if (!g.Grounded && null6 != null)
+                {
+                    var basis = Span(null6, g.Index);
+                    motions.Freedom = basis.Count;
+                    Split(basis, g.Pivot, motions);
+                }
+
+                foreach (var o in g.Members) result[o.Id] = motions;
+            }
+
+            return result;
+        }
+
+        /// <summary>The null space of the mates' equations at the unknowns' zero (columns, n long each); null when there are no unknowns.</summary>
+        private static List<double[]>? NullSpace(List<WorldMate> mates, Dictionary<string, Group> groups, int n)
+        {
+            if (n == 0) return null;
+            var x0 = new double[n];
+            var rows = Residuals(mates, groups, x0, rank: true, null);
+            var basis = new List<double[]>();
+            if (rows.Length == 0)
+            {
+                for (int i = 0; i < n; i++)
+                {
+                    var e = new double[n];
+                    e[i] = 1;
+                    basis.Add(e);
+                }
+
+                return basis;
+            }
+
+            double[] G(double[] x) => Residuals(mates, groups, x, rank: true, null);
+            var j = LeastSquares.Jacobian(G, x0, rows.Length);
+            var jtj = new double[n, n];
+            for (int a = 0; a < n; a++)
+                for (int b = a; b < n; b++)
+                {
+                    double s = 0;
+                    for (int r = 0; r < rows.Length; r++) s += j[r, a] * j[r, b];
+                    jtj[a, b] = jtj[b, a] = s;
+                }
+
+            var (values, vectors) = NaturalModes.Jacobi(jtj);
+            double top = values.Max(Math.Abs);
+            for (int k = 0; k < n; k++)
+            {
+                if (values[k] > 1e-10 * Math.Max(top, 1e-12)) continue;
+                var v = new double[n];
+                for (int i = 0; i < n; i++) v[i] = vectors[i, k];
+                basis.Add(v);
+            }
+
+            return basis;
+        }
+
+        /// <summary>An orthonormal basis of what the null space does to one group's six unknowns (from <paramref name="at"/>).</summary>
+        private static List<double[]> Span(List<double[]> space, int at)
+        {
+            var m = new double[6, 6];
+            foreach (var v in space)
+                for (int a = 0; a < 6; a++)
+                    for (int b = 0; b < 6; b++) m[a, b] += v[at + a] * v[at + b];
+            var (values, vectors) = NaturalModes.Jacobi(m);
+            double top = values.Max(Math.Abs);
+            var basis = new List<double[]>();
+            for (int k = 0; k < 6; k++)
+            {
+                if (values[k] <= 1e-9 * Math.Max(top, 1e-12) || values[k] <= 1e-12) continue;
+                var b = new double[6];
+                for (int i = 0; i < 6; i++) b[i] = vectors[i, k];
+                basis.Add(b);
+            }
+
+            return basis;
+        }
+
+        /// <summary>A group's motions as pure slides and turns: the combinations that turn nothing are slides, the rest turns.</summary>
+        private static void Split(List<double[]> basis, Vec3 pivot, Motions into)
+        {
+            int d = basis.Count;
+            if (d == 0) return;
+            var rr = new double[d, d];
+            for (int a = 0; a < d; a++)
+                for (int b = 0; b < d; b++)
+                    rr[a, b] = basis[a][0] * basis[b][0] + basis[a][1] * basis[b][1] + basis[a][2] * basis[b][2];
+            var (values, vectors) = NaturalModes.Jacobi(rr);
+            double top = values.Max(Math.Abs);
+            for (int k = 0; k < d; k++)
+            {
+                var r = Vec3.Zero;
+                var t = Vec3.Zero;
+                for (int a = 0; a < d; a++)
+                {
+                    double c = vectors[a, k];
+                    r += new Vec3(basis[a][0], basis[a][1], basis[a][2]) * c;
+                    t += new Vec3(basis[a][3], basis[a][4], basis[a][5]) * c;
+                }
+
+                if (values[k] <= 1e-9 * Math.Max(top, 1e-12) || r.Length < 1e-9)
+                {
+                    if (t.Length > 1e-12) into.Slides.Add(Tidy(t.Normalized()));
+                    continue;
+                }
+
+                // a turn r with the pivot moving t: its axis passes where the motion has no part across it
+                into.Turns.Add(Tidy(r.Normalized()));
+                into.TurnPoints.Add(pivot + r.Cross(t) / r.LengthSquared);
+            }
+        }
+
+        /// <summary>A direction with its rounding noise cleared (a slide along x reads (1, 0, 0)).</summary>
+        private static Vec3 Tidy(Vec3 v)
+        {
+            double C(double x) => Math.Abs(x) < 1e-9 ? 0 : x;
+            var u = new Vec3(C(v.X), C(v.Y), C(v.Z));
+            // the larger part positive, so a direction reads the same each time
+            double big = Math.Abs(u.X) >= Math.Abs(u.Y) && Math.Abs(u.X) >= Math.Abs(u.Z) ? u.X : Math.Abs(u.Y) >= Math.Abs(u.Z) ? u.Y : u.Z;
+            return big < 0 ? -u : u;
+        }
+
+        /// <summary>
+        /// [montaj-ortami] Moves a part's origin towards <paramref name="target"/> (world) only as its mates allow, the parts
+        /// mated to it following: each step projects the wanted move onto what the mates leave free (least squares over
+        /// the null space), takes it, and lets the mates pull everything back on (a turn's arc). A set of parts with
+        /// nothing anchored moves whole. False when it could not move at all.
+        /// </summary>
+        internal static bool Drag(WorldDocument w, string objectId, Vec3 target)
+        {
+            var o = w.Find(objectId);
+            if (o == null || o.IsStatic) return false;
+            var mates = w.Mates?.Where(m => m.Features.All(f => w.Find(f.Object) != null)).ToList() ?? new List<WorldMate>();
+            if (!mates.Any(m => m.Features.Any(f => f.Object == objectId)))
+            {
+                // unmated: it goes where it is dragged
+                o.Pose.X = target.X;
+                o.Pose.Y = target.Y;
+                o.Pose.Z = target.Z;
+                return true;
+            }
+
+            bool moved = false;
+            for (int step = 0; step < 12; step++)
+            {
+                var groups = Groups(w, mates);
+                var g = groups[objectId];
+                var delta = target - o.Pose.Position;
+                if (delta.Length < 1e-7) break;
+                if (g.Grounded)
+                {
+                    // nothing anchored in its set: the whole set goes with it
+                    if (w.Objects.Any(ob => groups.TryGetValue(ob.Id, out var gx) && gx.Grounded && ob.IsStatic && Joined(groups, mates, gx, g))) break;
+                    foreach (var ob in w.Objects)
+                        if (groups.TryGetValue(ob.Id, out var gx) && Joined(groups, mates, gx, g))
+                        {
+                            ob.Pose.X += delta.X;
+                            ob.Pose.Y += delta.Y;
+                            ob.Pose.Z += delta.Z;
+                        }
+
+                    return true;
+                }
+
+                var movable = groups.Values.Distinct().Where(x => !x.Grounded).ToList();
+                for (int i = 0; i < movable.Count; i++) movable[i].Index = 6 * i;
+                int n = 6 * movable.Count;
+                var space = NullSpace(mates, groups, n);
+                if (space == null || space.Count == 0) break;
+                // the origin's velocity for each null-space direction: t + r × (origin − pivot)
+                var arm = o.Pose.Position - g.Pivot;
+                var a = new List<Vec3>();
+                foreach (var v in space)
+                {
+                    var r = new Vec3(v[g.Index], v[g.Index + 1], v[g.Index + 2]);
+                    var t = new Vec3(v[g.Index + 3], v[g.Index + 4], v[g.Index + 5]);
+                    a.Add(t + r.Cross(arm));
+                }
+
+                // least squares: the combination c minimising |Σ c·a − delta|, damped so a far target is reached in steps
+                int k = a.Count;
+                var ata = new double[k, k];
+                var atb = new double[k];
+                for (int i = 0; i < k; i++)
+                {
+                    atb[i] = a[i].Dot(delta);
+                    for (int m = 0; m < k; m++) ata[i, m] = a[i].Dot(a[m]);
+                    ata[i, i] += 1e-12;
+                }
+
+                var c = SolveSmall(ata, atb);
+                if (c == null) break;
+                var x = new double[n];
+                for (int i = 0; i < k; i++)
+                    for (int e = 0; e < n; e++) x[e] += c[i] * space[i][e];
+                // no more than a tenth of a turn a step: the arc is followed, not its tangent
+                double turn = 0;
+                for (int i = 0; i < movable.Count; i++) turn = Math.Max(turn, new Vec3(x[6 * i], x[6 * i + 1], x[6 * i + 2]).Length);
+                if (turn > 0.6)
+                    for (int e = 0; e < n; e++) x[e] *= 0.6 / turn;
+                double reach = 0;
+                for (int i = 0; i < k; i++) reach += Math.Abs(c[i]);
+                if (reach < 1e-12) break;
+                Apply(movable, x);
+                Solve(w, explain: false);
+                moved = true;
+            }
+
+            return moved;
+        }
+
+        /// <summary>Whether two groups are in one set of mated parts.</summary>
+        private static bool Joined(Dictionary<string, Group> groups, List<WorldMate> mates, Group a, Group b)
+        {
+            if (a == b) return true;
+            var seen = new HashSet<Group> { a };
+            var stack = new Stack<Group>();
+            stack.Push(a);
+            while (stack.Count > 0)
+            {
+                var g = stack.Pop();
+                foreach (var m in mates)
+                {
+                    var joined = m.Features.Select(f => groups[f.Object]).ToList();
+                    if (!joined.Contains(g)) continue;
+                    foreach (var other in joined)
+                    {
+                        if (other == b) return true;
+                        if (seen.Add(other)) stack.Push(other);
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>A small symmetric system by Gaussian elimination with pivoting; null when singular.</summary>
+        private static double[]? SolveSmall(double[,] a, double[] b)
+        {
+            int n = b.Length;
+            var m = (double[,])a.Clone();
+            var x = (double[])b.Clone();
+            for (int col = 0; col < n; col++)
+            {
+                int piv = col;
+                for (int r = col + 1; r < n; r++)
+                    if (Math.Abs(m[r, col]) > Math.Abs(m[piv, col])) piv = r;
+                if (Math.Abs(m[piv, col]) < 1e-300) return null;
+                if (piv != col)
+                {
+                    for (int c2 = 0; c2 < n; c2++) (m[col, c2], m[piv, c2]) = (m[piv, c2], m[col, c2]);
+                    (x[col], x[piv]) = (x[piv], x[col]);
+                }
+
+                for (int r = col + 1; r < n; r++)
+                {
+                    double f = m[r, col] / m[col, col];
+                    for (int c2 = col; c2 < n; c2++) m[r, c2] -= f * m[col, c2];
+                    x[r] -= f * x[col];
+                }
+            }
+
+            for (int r = n - 1; r >= 0; r--)
+            {
+                double s = x[r];
+                for (int c2 = r + 1; c2 < n; c2++) s -= m[r, c2] * x[c2];
+                x[r] = s / m[r, r];
+            }
+
+            return x;
+        }
+
         private static void Apply(List<Group> movable, double[] x)
         {
             foreach (var g in movable)

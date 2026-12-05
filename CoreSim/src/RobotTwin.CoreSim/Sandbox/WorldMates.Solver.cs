@@ -43,6 +43,9 @@ namespace RobotTwin.CoreSim.Sandbox
         public List<Vec3> Slides { get; } = new List<Vec3>();
         public List<Vec3> Turns { get; } = new List<Vec3>();
 
+        /// <summary>A point on each turn's axis (world), in the order of <see cref="Turns"/>.</summary>
+        public List<Vec3> TurnPoints { get; } = new List<Vec3>();
+
         /// <summary>It stays put: fixed (anchored, static) or held fully by its mates.</summary>
         public bool Fixed { get; init; }
     }
@@ -94,23 +97,8 @@ namespace RobotTwin.CoreSim.Sandbox
         /// </summary>
         public static MateSolveResult Drag(WorldDocument w, string objectId, Vec3 targetPoint)
         {
-            // [montaj-ortami] first version: the part goes to the target and the mates pull it back onto what they allow
-            var o = w.Find(objectId);
-            if (o == null) return Solve(w);
-            var before = o.Pose.Position;
-            o.Pose.X = targetPoint.X;
-            o.Pose.Y = targetPoint.Y;
-            o.Pose.Z = targetPoint.Z;
-            var result = Solve(w, new HashSet<string>(StringComparer.Ordinal) { objectId });
-            if (!result.Solved)
-            {
-                o.Pose.X = before.X;
-                o.Pose.Y = before.Y;
-                o.Pose.Z = before.Z;
-                return Solve(w);
-            }
-
-            return result;
+            WorldMates.Drag(w, objectId, targetPoint);
+            return Report(w, WorldMates.Solve(w, explain: false));
         }
 
         private static List<WorldObject> Hold(WorldDocument w, ISet<string>? fixedIds)
@@ -162,10 +150,21 @@ namespace RobotTwin.CoreSim.Sandbox
                 });
             }
 
+            // each part's own motions where the parts now stand (not on a contradiction: nothing was placed)
+            var motions = raw.State == MateState.Conflicting ? new Dictionary<string, WorldMates.Motions>() : WorldMates.FreeMotions(w);
             foreach (var o in w.Objects)
             {
-                if (raw.FreedomOf(o.Id) is not { } f) continue;
-                result.Objects[o.Id] = new ObjectFreedom { ObjectId = o.Id, Freedom = o.IsStatic ? 0 : f, Fixed = o.IsStatic || f == 0 };
+                if (!motions.TryGetValue(o.Id, out var m))
+                {
+                    if (raw.FreedomOf(o.Id) is { } f) result.Objects[o.Id] = new ObjectFreedom { ObjectId = o.Id, Freedom = o.IsStatic ? 0 : f, Fixed = o.IsStatic || f == 0 };
+                    continue;
+                }
+
+                var of = new ObjectFreedom { ObjectId = o.Id, Freedom = m.Grounded ? 0 : m.Freedom, Fixed = m.Grounded || m.Freedom == 0 };
+                of.Slides.AddRange(m.Slides);
+                of.Turns.AddRange(m.Turns);
+                of.TurnPoints.AddRange(m.TurnPoints);
+                result.Objects[o.Id] = of;
             }
 
             return result;
