@@ -508,7 +508,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
 
                 if (broke) AddFault(new RunnerEvent(pe.Time, pe.Source, RunnerEventKind.Failure, pe.Message, pe.Value) { Area = FaultAreas.OfPhysics(pe.Source), Code = pe.Code, English = pe.English }, World.Find(pe.Source) != null ? pe.Source : string.Empty);
-                else AddEvent(new RunnerEvent(pe.Time, pe.Source, trigger ? RunnerEventKind.Info : RunnerEventKind.Impact, pe.Message, pe.Value) { Code = pe.Code, English = pe.English });
+                else AddEvent(new RunnerEvent(pe.Time, pe.Source, trigger ? RunnerEventKind.Info : RunnerEventKind.Impact, pe.Message, pe.Value) { Code = pe.Code, English = pe.English, Data = pe.Data });
             }
         }
 

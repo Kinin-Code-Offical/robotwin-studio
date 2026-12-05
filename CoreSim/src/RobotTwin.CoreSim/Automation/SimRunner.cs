@@ -66,6 +66,9 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[api-olaylar] The message in English (what the API gives); <see cref="Message"/> stays the app's Turkish.</summary>
         public string English { get; init; } = string.Empty;
 
+        /// <summary>[h-temas-kuvvet] The event's measured quantities by name (an impact's peak force, duration, impulse …), as JSON fields.</summary>
+        public IReadOnlyDictionary<string, double>? Data { get; init; }
+
         /// <summary>The runners' own source names in English for the API (an object's or a board's name stays as it is).</summary>
         private static readonly Dictionary<string, string> Sources = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -86,6 +89,8 @@ namespace RobotTwin.CoreSim.Automation
                 ["value"] = J.N(Value)
             };
             if (Area is { } area) o["area"] = FaultAreas.Key(area);
+            if (Data != null)
+                foreach (var kv in Data) o[kv.Key] = J.N(kv.Value);
             return o;
         }
     }

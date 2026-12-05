@@ -129,6 +129,8 @@ namespace RobotTwin.CoreSim.Automation
                         ["impacts"] = Rows(RenderReports.Impacts(r), e => new JsonObject
                         {
                             ["time"] = J.N(e.Time), ["source"] = e.Source, ["code"] = e.Code, ["message"] = e.Message,
+                            ["peak_force_n"] = J.N(e.Value), ["duration_s"] = J.N(e.Data != null && e.Data.TryGetValue("duration_s", out var d) ? d : double.NaN),
+                            ["impulse_ns"] = J.N(e.Data != null && e.Data.TryGetValue("impulse_ns", out var imp) ? imp : double.NaN),
                         }),
                     },
                     "fatigue" => Rows(RenderReports.Fatigue(r), f => new JsonObject

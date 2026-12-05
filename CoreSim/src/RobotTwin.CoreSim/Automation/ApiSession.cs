@@ -552,6 +552,30 @@ namespace RobotTwin.CoreSim.Automation
             // [cf-enerji-defteri] the world's energy books: each account's store, what came in and went out, what it is short of
             Add("energy.balance", "{reset?, mute?[]} → {accounts[{account, store_j, in_j, out_j, unaccounted_j}], flows[{from, to, joules}], sites[{site, site_tr, from, to, joules}], total_flow_j, unaccounted_share}", p =>
                 EnergyBalanceJson(WorldOnly("energy.balance"), p));
+            // [h-temas-kuvvet] every contact of the last physics substep: where, between whom, the normal and friction forces
+            Add("contacts.list", "{object?, min_force_n=0} → [{a, a_name, b, b_name, point, normal, normal_force_n, friction_force_n, friction[x,y,z], slip_speed_m_s, penetration_m}] — the contacts now (b null: the floor)", p =>
+            {
+                var w = WorldOnly("contacts.list");
+                double min = J.Num(p, "min_force_n", 0, 1e9) ?? 0;
+                string? only = J.Str(p, "object") is { } key ? w.ResolveObject(key).Id : null;
+                var samples = new List<ContactSample>();
+                w.Physics?.Scene.CopyContacts(samples);
+                var list = new JsonArray();
+                foreach (var c in samples)
+                {
+                    var (_, aId, aName) = w.LabelOf(c.A);
+                    var (_, bId, bName) = c.B != null ? w.LabelOf(c.B) : ("floor", null!, null!);
+                    if (only != null && aId != only && bId != only) continue;
+                    if (c.NormalForce < min) continue;
+                    list.Add(new JsonObject
+                    {
+                        ["a"] = aId, ["a_name"] = aName, ["b"] = bId, ["b_name"] = bName, ["point"] = J.V(c.Point), ["normal"] = J.V(c.Normal),
+                        ["normal_force_n"] = J.N(c.NormalForce), ["friction_force_n"] = J.N(c.FrictionForce), ["friction"] = J.V(c.Friction), ["slip_speed_m_s"] = J.N(c.SlipSpeed), ["penetration_m"] = J.N(c.Penetration),
+                    });
+                }
+
+                return list;
+            });
             Add("thermal.list", "→ [{id, name, temperature_c}] — her nesnenin sıcaklığı (en sıcak dış yüzeyi)", p =>
             {
                 var w = WorldOnly("thermal.list");

@@ -4547,11 +4547,12 @@ asamalar:
     ayrinti: 'Her temasın normal ve sürtünme kuvveti, temas noktası ve darbenin süresi raporlanır.'
     alan: API ve Headless
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-05
     kim: Test ve API oturumu
     dis: 'H A.3'
     baglanti: gelistirici/tasarim/api-0.13.md
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 5 Aralık: contacts.list ve darbe olayının süresi ve itmesi (ApiContactForceTests).'
   - id: h-isil-ayrim
     baslik: 'Isıl en büyük, ortalama ve iç sıcaklık ayrı'
     ayrinti: 'Bir parçanın yüzey ve iç sıcaklığı, en büyüğü ve ortalaması ayrı ayrı okunur.'

@@ -34,6 +34,9 @@ namespace RobotTwin.CoreSim.Analysis
 
         /// <summary>[ai-ozet] The event's number (an impact's force in N, a part's temperature …), NaN when it has none.</summary>
         public double Value { get; set; } = double.NaN;
+
+        /// <summary>[h-temas-kuvvet] The event's measured quantities (an impact's duration_s, impulse_ns …); not kept in saved files.</summary>
+        public Dictionary<string, double>? Data { get; set; }
     }
 
     /// <summary>

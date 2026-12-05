@@ -286,7 +286,7 @@ Durum: yapıldı (cloth.list, cloth.state; `ClothSheet.State()`). `contacts` ala
 
 Yol haritasında: `h-temas-kuvvet` (0.13, P1). Her temasın normal ve sürtünme kuvveti, temas noktası ve darbenin süresi raporlanır.
 
-Durum: tasarım, onayınızı bekliyor.
+Durum: yapıldı (`contacts.list`; darbe olayının `peak_force_n`, `duration_s`, `relative_speed_m_s`, `impulse_ns` alanları). Darbe süresi açılıp kapanan temasla değil, malzeme çiftinin temas süresiyle (yuvarlakta Hertz) ölçülür; analiz kaydına kaydedilen dosyalarda olayların bu alanları tutulmaz.
 
 **Canlı temaslar.** `contacts.list {object?, min_force_n=0}` → `[{a, b, a_name, b_name, point: [x, y, z], normal: [x, y, z], normal_force_n, friction_force_n, slip_speed_m_s, penetration_m, since_s}]`. Kaynak, çözücünün son adımdaki temas manifoldu ve birikmiş itmeler: kuvvet = itme / adım.
 

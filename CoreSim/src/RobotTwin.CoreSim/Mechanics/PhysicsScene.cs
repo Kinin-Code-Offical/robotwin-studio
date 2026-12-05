@@ -87,6 +87,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Force (N) or torque (N·m) that caused the event.</summary>
         public double Value { get; }
 
+        /// <summary>[h-temas-kuvvet] The event's measured quantities by name (an impact's peak force, duration, impulse …), or null.</summary>
+        public IReadOnlyDictionary<string, double>? Data { get; init; }
+
         public bool Severe { get; }
         public override string ToString() => $"{Time:F3} {Source}: {Message}";
     }
@@ -2199,8 +2202,8 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
                     var at = _state[c.SA].X + c.RA;
                     var other = c.B >= 0 ? Bodies[c.B] : null;
-                    Record(Bodies[c.A], force, at, -c.Vn0, c.MassN, tau, other);
-                    if (other != null && !other.IsStatic) Record(other, force, at, -c.Vn0, c.MassN, tau, Bodies[c.A]);
+                    Record(Bodies[c.A], force, at, -c.Vn0, c.MassN, tau, other, c.Pn);
+                    if (other != null && !other.IsStatic) Record(other, force, at, -c.Vn0, c.MassN, tau, Bodies[c.A], c.Pn);
                 }
             }
 
@@ -2289,7 +2292,7 @@ namespace RobotTwin.CoreSim.Mechanics
             return double.IsFinite(peak) && double.IsFinite(duration) ? (peak, duration) : null;
         }
 
-        private void Record(SceneBody b, double force, Vec3 point, double speed, double mass, double duration, SceneBody? other = null)
+        private void Record(SceneBody b, double force, Vec3 point, double speed, double mass, double duration, SceneBody? other = null, double impulse = double.NaN)
         {
             if (force > b.PeakContactForce) b.PeakContactForce = force;
             double acc = force / b.Mass;
@@ -2313,7 +2316,12 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 if (_lastImpactReport.TryGetValue(b, out double last) && Time - last < 0.25) return;
                 _lastImpactReport[b] = Time;
-                Report(new PhysicsEvent(Time, b.Id, PhysicsEventKind.Impact, EventCodes.Impact, $"darbe {force:F1} N ({force / weight:F0} g) · {HitName(other)}", Invariant($"impact {force:F1} N ({force / weight:F0} g) · {EventCodes.En(HitName(other))}"), force, force > 4 * ImpactReportG * weight));
+                // [h-temas-kuvvet] the blow's peak force, how long the contact lasted (the material pair's contact time, Hertz's for a
+                // round body), the speed it struck at and the impulse the solver gave it
+                Report(new PhysicsEvent(Time, b.Id, PhysicsEventKind.Impact, EventCodes.Impact, $"darbe {force:F1} N ({force / weight:F0} g) · {HitName(other)}", Invariant($"impact {force:F1} N ({force / weight:F0} g) · {EventCodes.En(HitName(other))}"), force, force > 4 * ImpactReportG * weight)
+                {
+                    Data = new Dictionary<string, double> { ["peak_force_n"] = force, ["duration_s"] = duration, ["relative_speed_m_s"] = speed, ["impulse_ns"] = impulse },
+                });
             }
         }
 

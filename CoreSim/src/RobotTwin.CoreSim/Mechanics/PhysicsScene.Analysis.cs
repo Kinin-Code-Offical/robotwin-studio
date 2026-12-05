@@ -5,14 +5,31 @@ namespace RobotTwin.CoreSim.Mechanics
     /// <summary>[analysis] One contact of the last physics substep: where, between whom, and the force on <see cref="A"/>.</summary>
     public readonly struct ContactSample
     {
-        public ContactSample(SceneBody a, SceneBody? b, Vec3 point, Vec3 normal, Vec3 forceOnA)
+        public ContactSample(SceneBody a, SceneBody? b, Vec3 point, Vec3 normal, Vec3 forceOnA, double normalForce = double.NaN, double frictionForce = double.NaN,
+            double slipSpeed = double.NaN, double penetration = double.NaN)
         {
             A = a;
             B = b;
             Point = point;
             Normal = normal;
             ForceOnA = forceOnA;
+            NormalForce = normalForce;
+            FrictionForce = frictionForce;
+            SlipSpeed = slipSpeed;
+            Penetration = penetration;
         }
+
+        /// <summary>[h-temas-kuvvet] The force along the normal (N), the friction across it (N), how fast the surfaces slide past (m/s) and how far they overlap (m).</summary>
+        public double NormalForce { get; }
+
+        public double FrictionForce { get; }
+
+        /// <summary>The friction on <see cref="A"/> as a vector (N, world frame): a body's contacts' frictions add up as vectors.</summary>
+        public Vec3 Friction => ForceOnA - Normal * NormalForce;
+
+        public double SlipSpeed { get; }
+
+        public double Penetration { get; }
 
         public SceneBody A { get; }
 
@@ -46,7 +63,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (p.LengthSquared == 0) continue;
                 var a = Bodies[c.A];
                 var b = c.B >= 0 && c.B < Bodies.Count ? Bodies[c.B] : null;
-                into.Add(new ContactSample(a, b, _state[c.SA].X + c.RA, c.N, p / _h));   // [weld] RA is from the solver body's centre
+                var slip = c.Dv0 - c.N * c.Dv0.Dot(c.N);
+                into.Add(new ContactSample(a, b, _state[c.SA].X + c.RA, c.N, p / _h,   // [weld] RA is from the solver body's centre
+                    c.Pn / _h, System.Math.Sqrt(c.Pt1 * c.Pt1 + c.Pt2 * c.Pt2) / _h, slip.Length, System.Math.Max(0, -c.Sep)));
             }
         }
     }

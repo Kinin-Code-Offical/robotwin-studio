@@ -387,7 +387,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
             foreach (var e in _runner.TakeEvents())
             {
                 if (_result.Events.Count < 20000)
-                    _result.Events.Add(new EventLine { Time = e.Time, Source = e.Source, Kind = e.Kind.ToString().ToLowerInvariant(), Message = e.Message, Code = e.Code, English = e.English, Value = e.Value });
+                    _result.Events.Add(new EventLine { Time = e.Time, Source = e.Source, Kind = e.Kind.ToString().ToLowerInvariant(), Message = e.Message, Code = e.Code, English = e.English, Value = e.Value, Data = e.Data != null ? new Dictionary<string, double>(e.Data) : null });
             }
         }
 
