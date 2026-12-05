@@ -123,10 +123,12 @@ Every error carries `data`: `reason`, a stable English word for programs (`parse
 `unknown_object`, `unknown_sensor`, `unknown_board`, `unknown_pin`, `unknown_part`, `unknown_actuator`,
 `unknown_machine`, `unknown_body`, `unknown_file`, `unknown_observation`); `param`, the parameter at fault, when
 there is one (`steps`, `actions[1].pin` …); and `time`, the simulated time, when the request had already changed the
-simulation. Messages are English and for people; programs read `reason`.
+simulation. It also carries `received`, what was sent for that parameter; `suggestions`, the likely meant values when the error knows them (a material, a liquid, a part, a parameter name: `waterr` → `water`); `world_modified`, true only when the request had already changed the simulation (then `time` says when); and `recoverable`, true unless the server itself failed: the session goes on as it was. Messages are English and for people; programs read `reason`.
+
+A world body's parameters (`world.edit` `params`) are checked as the physics reads them: a name a slip away from one it reads is refused (`unknown_param`, `cloth.cellz` → `cloth.cells`), a liquid's or open water's name must be one there is (`unknown_liquid`), and a counted or sized one within its range (`out_of_range`: `cloth.cells` 2 … 80, `flex.segments` 2 … 40 …); a name far from every one is kept and listed in the result's `warnings`.
 
 ```text
-← {"jsonrpc":"2.0","id":3,"error":{"code":-32602,"message":"'steps': expected a whole number","data":{"reason":"invalid_param","param":"steps"}}}
+← {"jsonrpc":"2.0","id":3,"error":{"code":-32602,"message":"'steps': expected a whole number","data":{"reason":"invalid_param","param":"steps","received":2.5,"world_modified":false,"recoverable":true}}}
 ```
 
 **All or nothing.** A request checks all its parameters, looks up its observation names and tries its actions

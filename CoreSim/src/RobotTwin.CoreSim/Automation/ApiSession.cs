@@ -271,7 +271,9 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (ApiException ex)
             {
-                return notification ? null : Error(id, ex.Code, ex.Message, ex.Reason, ex.Param, ex.Time);
+                // [api-hata] what was sent for the faulty parameter, when the error did not say it itself
+                var received = ex.Received ?? (ex.Param != null && p != null && p.TryGetPropertyValue(ex.Param, out var sent) ? sent?.DeepClone() : null);
+                return notification ? null : Error(id, ex.Code, ex.Message, ex.Reason, ex.Param, ex.Time, received, ex.Suggestions);
             }
             catch (Exception ex) when (ex is JsonException || ex is InvalidDataException || ex is FormatException)
             {
@@ -292,11 +294,18 @@ namespace RobotTwin.CoreSim.Automation
         /// invalid_param …), data.param when one parameter is at fault, and data.time when the request had already changed
         /// the simulation.
         /// </summary>
-        private static JsonObject Error(JsonNode? id, int code, string message, string? reason = null, string? param = null, double? time = null)
+        private static JsonObject Error(JsonNode? id, int code, string message, string? reason = null, string? param = null, double? time = null,
+            JsonNode? received = null, IReadOnlyList<string>? suggestions = null)
         {
             var data = new JsonObject { ["reason"] = reason ?? ApiException.ReasonOf(code) };
             if (param != null) data["param"] = param;
             if (time is { } t) data["time"] = J.N(t);
+            // [api-hata] what was sent, what was likely meant, whether the world changed before the error (only when the
+            // request had already moved the simulation: data.time), and whether the session goes on as it was
+            if (received != null) data["received"] = received;
+            if (suggestions is { Count: > 0 }) data["suggestions"] = J.Strs(suggestions);
+            data["world_modified"] = time != null;
+            data["recoverable"] = code != ApiException.InternalError;
             return new JsonObject
             {
                 ["jsonrpc"] = "2.0",

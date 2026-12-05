@@ -53,6 +53,7 @@ namespace RobotTwin.CoreSim.Automation
             if (!(J.Get(p, "ops") is JsonArray ops) || ops.Count == 0) throw ApiException.BadParam("ops", "expected a list of edits");
             if (ops.Count > 500) throw ApiException.BadParam("ops", "at most 500 edits in one request");
             var doc = WorldDocument.FromJsonStrict(Design(w).ToJson());   // a copy of the design: an edit that fails leaves the loaded world as it was
+            _warnings = new List<string>();
             var ids = new JsonArray();
             for (int i = 0; i < ops.Count; i++)
             {
@@ -63,12 +64,14 @@ namespace RobotTwin.CoreSim.Automation
                 }
                 catch (ApiException ex)
                 {
-                    throw new ApiException(ex.Code, "ops[" + i + "]: " + ex.Message, ex.Reason, ex.Param);
+                    throw ex.Prefixed("ops[" + i + "]: ");
                 }
             }
 
             Reload(w, doc);
-            return new JsonObject { ["ids"] = ids, ["world"] = R.Describe() };
+            var result = new JsonObject { ["ids"] = ids, ["world"] = R.Describe() };
+            if (_warnings is { Count: > 0 } said) result["warnings"] = J.Strs(said);   // [api-parametre] parameters no body reads, kept
+            return result;
         }
 
         /// <summary>
@@ -393,6 +396,37 @@ namespace RobotTwin.CoreSim.Automation
             ["refresh_board"] = new[] { "op", "board" },
         };
 
+        /// <summary>[api-parametre] This edit's parameters that no body reads (kept, said in the result).</summary>
+        [ThreadStatic]
+        private static List<string>? _warnings;
+
+        /// <summary>
+        /// [api-parametre] A world body's parameter checked as the physics will read it: a name a slip away from one it reads is
+        /// refused with that one, a liquid's or open water's name must be one there is, a counted or sized one within its
+        /// range; a name far from every one is kept and said in the result's warnings.
+        /// </summary>
+        private static void CheckBodyParameter(string key, string value)
+        {
+            string param = "params." + key;
+            if (!BodyParameters.IsKnown(key))
+            {
+                if (ApiException.Closest(key, BodyParameters.Known) is { } close) throw ApiException.UnknownParam(key, close, param);
+                (_warnings ??= new List<string>()).Add(param + ": no body reads '" + key + "'; kept as it is");
+                return;
+            }
+
+            if (string.Equals(key, "liquid", StringComparison.OrdinalIgnoreCase) && value.Trim().Length > 0
+                && !BodyParameters.LiquidNames.Contains(value.Trim(), StringComparer.OrdinalIgnoreCase))
+                throw ApiException.UnknownName("liquid", value, BodyParameters.LiquidNames, param, "unknown_liquid");
+            if (string.Equals(key, WorldPhysics.WaterKey, StringComparison.OrdinalIgnoreCase) && value.Trim().Length > 0
+                && !BodyParameters.WaterNames.Contains(value.Trim(), StringComparer.OrdinalIgnoreCase))
+                throw ApiException.UnknownName("water", value, BodyParameters.WaterNames, param, "unknown_liquid");
+            if (BodyParameters.Ranges.TryGetValue(key, out var range) && double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double d)
+                && (d < range.Min || d > range.Max))
+                throw new ApiException(ApiException.InvalidParams, "'" + param + "': must be within " + range.Min.ToString("R", CultureInfo.InvariantCulture) + " … "
+                    + range.Max.ToString("R", CultureInfo.InvariantCulture), "out_of_range", param) { Received = d };
+        }
+
         /// <summary>What add_part, add_body and set share: the name, fixed or free, the mass, the material and the parameters.</summary>
         private static void Common(WorldDocument doc, WorldObject o, JsonObject op)
         {
@@ -423,6 +457,7 @@ namespace RobotTwin.CoreSim.Automation
                     else if (kv.Value is JsonValue b && b.TryGetValue(out bool flag)) o.Parameters[kv.Key] = flag ? "true" : "false";
                     else if (kv.Value is JsonValue s && s.TryGetValue(out string? text)) o.Parameters[kv.Key] = text ?? string.Empty;
                     else throw ApiException.BadParam("params." + kv.Key, "a number, true or false, a text or null");
+                    if (o.PartId == null && o.Parameters.TryGetValue(kv.Key, out var set)) CheckBodyParameter(kv.Key, set);   // [api-parametre]
                 }
             }
         }

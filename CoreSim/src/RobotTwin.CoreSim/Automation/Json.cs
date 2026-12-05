@@ -42,6 +42,28 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[api-atomic] The simulated time, when the error came after the request had changed something (error.data.time).</summary>
         public double? Time { get; set; }
 
+        /// <summary>[api-hata] What was sent for the faulty parameter, echoed in error.data.received.</summary>
+        public System.Text.Json.Nodes.JsonNode? Received { get; set; }
+
+        /// <summary>[api-hata] The likely meant values, in error.data.suggestions (the closest first).</summary>
+        public List<string> Suggestions { get; } = new List<string>();
+
+        /// <summary>The same error with a prefix on its message ("ops[2]: …"), keeping what it carries.</summary>
+        public ApiException Prefixed(string prefix)
+        {
+            var e = new ApiException(Code, prefix + Message, Reason, Param) { Time = Time, Received = Received?.DeepClone() };
+            e.Suggestions.AddRange(Suggestions);
+            return e;
+        }
+
+        private ApiException Suggesting(string? close, IEnumerable<string> more)
+        {
+            if (close != null) Suggestions.Add(close);
+            foreach (var m in more)
+                if (Suggestions.Count < 5 && !Suggestions.Contains(m, StringComparer.OrdinalIgnoreCase)) Suggestions.Add(m);
+            return this;
+        }
+
         public static string ReasonOf(int code) => code switch
         {
             ParseError => "parse_error",
@@ -73,7 +95,7 @@ namespace RobotTwin.CoreSim.Automation
             string? close = Closest(name, names);
             string text = e.Message + (close != null ? " — did you mean '" + close + "'?" : string.Empty)
                           + " (" + kind + "s: " + string.Join(", ", names.Take(10)) + (names.Count > 10 ? ", … " + names.Count + " in all" : string.Empty) + ")";
-            return new ApiException(NotFound, text, "unknown_" + kind);
+            return new ApiException(NotFound, text, "unknown_" + kind) { Received = name }.Suggesting(close, Array.Empty<string>());
         }
 
         /// <summary>The known name a typed one most likely meant: at most a third of its letters off (at least 2), else null.</summary>
@@ -128,7 +150,7 @@ namespace RobotTwin.CoreSim.Automation
             string text = "Part '" + typed + "' not found" + (close != null ? " — did you mean '" + close + "'?" : string.Empty)
                           + (holding.Count > 0 ? " (like it: " + string.Join(", ", holding.Take(10)) + (holding.Count > 10 ? ", … " + holding.Count + " in all" : string.Empty) + ")" : string.Empty)
                           + "; parts.list {query} searches the library";
-            return new ApiException(NotFound, text, "unknown_part");
+            return new ApiException(NotFound, text, "unknown_part") { Received = typed }.Suggesting(close, holding);
         }
 
         /// <summary>
@@ -141,7 +163,24 @@ namespace RobotTwin.CoreSim.Automation
             var (close, _) = Likely(typed, all);
             string text = "Material '" + typed + "' is not known" + (close != null ? " — did you mean '" + close + "'?" : string.Empty)
                           + " (known: " + string.Join(", ", all.Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x, StringComparer.OrdinalIgnoreCase)) + ")";
-            return new ApiException(InvalidParams, text, "unknown_material", param);
+            return new ApiException(InvalidParams, text, "unknown_material", param) { Received = typed }.Suggesting(close, Array.Empty<string>());
+        }
+
+        /// <summary>[api-parametre] A value no model knows for a parameter that names something (a liquid, a body of water), with the likely one.</summary>
+        public static ApiException UnknownName(string what, string typed, IEnumerable<string> names, string param, string reason)
+        {
+            var all = names.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var (close, _) = Likely(typed, all);
+            string text = char.ToUpperInvariant(what[0]) + what.Substring(1) + " '" + typed + "' is not known" + (close != null ? " — did you mean '" + close + "'?" : string.Empty)
+                          + " (known: " + string.Join(", ", all) + ")";
+            return new ApiException(InvalidParams, text, reason, param) { Received = typed }.Suggesting(close, Array.Empty<string>());
+        }
+
+        /// <summary>[api-parametre] A parameter name a slip away from one the physics reads ("cloth.cellz" → "cloth.cells").</summary>
+        public static ApiException UnknownParam(string typed, string close, string param)
+        {
+            var e = new ApiException(InvalidParams, "'" + param + "': no body reads '" + typed + "' — did you mean '" + close + "'?", "unknown_param", param) { Received = typed };
+            return e.Suggesting(close, Array.Empty<string>());
         }
 
         /// <summary>The likeliest of <paramref name="ids"/> for what was typed, and the others like it.</summary>
