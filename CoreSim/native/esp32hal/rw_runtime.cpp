@@ -1052,13 +1052,13 @@ static int g_break_where = 0;
 static const uint64_t kChargeEveryCycles = 2400;
 thread_local uint32_t rw_pending_cycles = 0;   // where the sketch's lines add their cycles (Arduino.h's RW_COST)
 
-extern "C" void rw_line(int where);
+void rw_line(int where);   // C++: see Arduino.h (a stop leaves by an exception)
 
 /* A task that only computes, calling nothing of the Arduino API for watchdog_ms of simulated time, has hung: the chip's task
    watchdog fires (the host's run ends with RW_STATUS_WATCHDOG and the board reboots, as it did when such a loop froze the
    host's clock). */
 
-extern "C" void rw_cost(uint32_t cycles) {
+void rw_cost(uint32_t cycles) {
     Task* t = t_self;
     if (!t) return;
     t->pending_cycles += cycles + rw_pending_cycles;
@@ -1080,7 +1080,7 @@ extern "C" void rw_cost(uint32_t cycles) {
 }
 
 
-extern "C" void rw_line(int where) {
+void rw_line(int where) {
     if (!g_break_any) return;
     Task* t = t_self;
     if (!t || t->is_sys || t_isr_depth > 0) return;

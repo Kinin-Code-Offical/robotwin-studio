@@ -76,7 +76,7 @@ namespace RobotTwin.CoreSim.Tests
             var st = Ok(flex, "render.frame", "{\"width\":32,\"height\":24,\"overlay\":\"stress\"}");
             Assert.Equal("of yield", (string)st["scale"]!["unit"]!);
 
-            Assert.Equal("invalid_param", Reason(flex, "render.frame", "{\"overlay\":\"sound\"}"));
+            Assert.Equal("unknown_overlay", Reason(flex, "render.frame", "{\"overlay\":\"sound\"}"));   // [analiz-katmanlari] docs/API.md: an unknown overlay is unknown_overlay
             Assert.Equal("invalid_param", Reason(flex, "render.frame", "{\"width\":5000}"));
             Assert.Equal("invalid_param", Reason(flex, "render.frame", "{\"eye\":[0,0,0],\"target\":[0,0,0]}"));
         }

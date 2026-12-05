@@ -4004,10 +4004,9 @@ asamalar:
     oncelik: P1
     durum: bitti
     tarih: 2026-12-05
-    commit: 1f1aef0c
     kim: Test ve API oturumu
     baglanti: gelistirici/tasarim/api-0.13.md
-    not: '5 Aralık''ta d8-2''nin ölçümünden çıktı, aynı gün yapıldı: tahmin ÷ yonga 0,77–2,07 (altı iş yükü, ESP32_MODLARI.md); belirleyici. Testler: Esp32ComputeTimeTests, SketchLineHookTests.'
+    not: '5 Aralık''ta d8-2''nin ölçümünden çıktı, aynı gün yapıldı: tahmin ÷ yonga 0,77–2,07 (altı iş yükü, ESP32_MODLARI.md); belirleyici. Testler: Esp32ComputeTimeTests, SketchLineHookTests. 5 Aralık düzeltme: bekçi tetiklenince yeniden başlatma çöküyordu (süreç içi erişim hatası, ayrı süreçte 60 s bekleyiş): rw_cost ve rw_line artık C++ işlevi, durdurma istisnası extern "C" çerçeveden geçmiyor; HungSketchTriggersWatchdogAndReboots 0,2 s.'
   - id: d11-1
     baslik: Başsız kamera görüntüsünün masaüstüyle eşdeğerliği
     ayrinti: Masaüstünde kamera parçası GPU çizimi ve görüntü hattıyla; başsız ışın kamerası düz renkli, en çok 640×480. Ekransız render ile (YOL_HARITASI.md:68).

@@ -250,22 +250,26 @@ int rw_stm32_analog_index(int p);
 extern "C" {
 #endif
 volatile uint32_t* rw_port_register(int kind, int port);
+#ifdef __cplusplus
+}
 /* [d8-7] Each line of the sketch starts with RW_LINE(file * 100000 + line) (Firmware/Esp32/ArduinoSketchPreprocessor):
    a task that reaches a breakpoint's line stops there, and with it the whole simulation. */
 void rw_line(int where);
 /* [h-esp32-hesap-zamani] the line's own cost on the chip (cycles), and a loop's each time round: added on the task's own
-   counter where the code is (a call only every 2400 cycles, the chip's 10 µs at 240 MHz) */
+   counter where the code is (a call only every 2400 cycles, the chip's 10 µs at 240 MHz).
+   Both are C++ functions, not extern "C": a task stopped in them (at a breakpoint, or past its watchdog) leaves by an
+   exception when the board stops or reboots, and MSVC (/EHsc) takes an extern "C" function for one that never throws:
+   unwinding through it crashed the reboot after a task watchdog (in a sketch process, a host that waited 60 s for it). */
 void rw_cost(uint32_t cycles);
-#ifdef __cplusplus
-}
 extern thread_local uint32_t rw_pending_cycles;
 #define RW_COST(cycles) do { if ((rw_pending_cycles += (cycles)) >= 2400u) rw_cost(0); } while (0)
 #define RW_LINE_C(where, cycles) do { RW_COST(cycles); rw_line(where); } while (0)
-#else
-#define RW_LINE_C(where, cycles) rw_line(where)
-#define RW_COST(cycles) ((void)0)
-#endif
 #define RW_LINE(where) rw_line(where)
+#else
+#define RW_LINE_C(where, cycles) ((void)0)
+#define RW_COST(cycles) ((void)0)
+#define RW_LINE(where) ((void)0)
+#endif
 #define digitalPinToPort(pin) (((pin) > 31) ? 1 : 0)
 #define digitalPinToBitMask(pin) (1UL << (digitalPinToGPIONumber(pin) % 32))
 #define digitalPinToTimer(pin) (0)
