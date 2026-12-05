@@ -3840,13 +3840,18 @@ asamalar:
     oncelik: P2
     kim: Fizik oturumu
     durum: yapilacak
+    not: '0.14''e taşınması önerildi: eriyik, nozul, G-code ve katman kaynaşması sürümlük bir iş; sıvı adımının hızlanmasına dayanır.'
   - id: f-render-hiz-2
     baslik: Render hesabının ikinci hızlanması
     ayrinti: 'e-render-hiz''in ölçümünden kalanlar. (1) Gerilme: ince parçalarda her an için ~2600 CG yinelemesi yapılıyor (24 bin serbestlik derecesi, blok Jacobi). Ya parça başına bir kez seyrek Cholesky ile çarpanlara ayrılmalı (sertlik matrisi anlar boyunca aynı) ya da cebirsel çok ızgaralı bir önkoşullayıcı kullanılmalı. (2) Hava kafesi bellek bant genişliğine dayanıyor: açık hücreler için yazılmış özel yol hızlandırmadı. Tek dizide yerinde akış (AA düzeni) okuma ve yazmayı yarıya indirir. (3) Sıvı adımı: 41 bin parçacık 0,1 ms''de, 0,1 s başına 18 s sürüyor.'
     alan: Performans
     oncelik: P2
     kim: Fizik oturumu
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-06
+    commit: 8ca4af53
+    kanit: '(1) Gerilme: sertlik matrisi parça başına bir kez SkylineCholesky ile çarpanlara ayrılır (ters Cuthill–McKee, satır zarfı); ikinci ve sonraki anlar iki üçgen taramayla, modal alt uzay K + aM''yi bir kez ayrıştırır (8ca4af53; FEM ve modal doğrulama sayıları değişmedi).'
+    not: '0.14''e kalan: (2) hava kafesinde tek dizide yerinde akış (AA düzeni), (3) sıvı adımının hızlanması (e-sivi-dokme ile birlikte).'
   - id: per-kilit
     baslik: Arayüz ile simülasyon arasındaki genel kilit kalksın
     ayrinti: 'Bugün tek bir kilit: arayüz bir girdiyi ya da zamanlayıcıyı işlerken simülasyon bekliyor. Simülasyon her adımda durumun bir kopyasını yayımlasın, arayüz onu okusun, komutlar bir kuyrukla gitsin.'
@@ -3865,6 +3870,7 @@ asamalar:
     durum: yapilacak
     kaynak: '16'
     dis: '13.10'
+    not: '0.14''e taşınması önerildi: devre bölümleri (şeritler), fizik adaları ve kablolar zaten paralel; kartlar ise dilimleri içinde UART yollarını başka kartlara ve radyo ortamına yazıyor, bunlar sabit bir birleştirme noktasına ertelenmeden paralel koşu belirlenimci olmaz. Isı adımının Gauss–Seidel taramaları da sıralı.'
   - id: per-deney
     baslik: Deney koşuları paralel
     ayrinti: Deney koşuları tek süreçte sırayla yürüyor; koşular bağımsız olduğu için çekirdek sayısıyla neredeyse doğrusal hızlanır.
@@ -3880,7 +3886,10 @@ asamalar:
     alan: Performans
     oncelik: P2
     kim: Fizik oturumu
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-06
+    commit: b8f3b920
+    kanit: 'WorkTeam: işçiler bir geçişten sonra 2 ms döner, iş gelmezse uyur; iş paylaşılan bir sayaçtan parça parça alınır (yavaş çekirdek az alır); ikinci çağıran sırasını bekler, iş havuzuna düşüp çekirdekler için çekişmez (b8f3b920, WorkTeamTests). Su bardağının ısı ve sıvı adımının çöpü saniyede 22 ve 15,5 MB''tan 0,9 ve 2,5 MB''a indi, sonuçlar bit bit aynı (5bc275c6, SolverAllocationTests).'
     kaynak: '16'
   - id: per-simd
     baslik: Vektör komutları (SIMD)
@@ -3888,8 +3897,12 @@ asamalar:
     alan: Performans
     oncelik: P2
     kim: Fizik oturumu
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-06
+    commit: 8ca4af53
+    kanit: 'Lbm3D''nin iç hücreleri Vector256<double> ile dörder dörder çarpışır, sıradan yolun işlem sırasıyla (bit bit aynı, Lbm3DSimdTests; Re 1e5 küresi 243 s''den 81 s''ye); SkylineCholesky''nin çarpımları vektörlü (8ca4af53).'
     kaynak: '16'
+    not: '0.14''e kalan: sıvı (SPH) çekirdekleri, FEM birleştirmesi ve esnek gövdeler; bunlar sonuçların son bitlerini değiştirir, altın izler ve kaotik sıvı sınırlarıyla birlikte yapılmalı.'
   - id: per-gpu
     baslik: GPU hesaplaması
     ayrinti: GPU yalnız çizimde. Sıvı ve buhar parçacıkları, 3B hava akışı, LiDAR ve derinlik ışınları GPU'da; başsız sürüm için platformlar arası bir yol ya da CPU yedeği.
@@ -3899,6 +3912,7 @@ asamalar:
     durum: yapilacak
     kaynak: '16'
     dis: '13.14'
+    not: '0.14''e taşınması önerildi: platformlar arası bir GPU yolu ve CPU yedeğiyle sürümlük bir iş.'
   - id: per-render
     baslik: 3B çizim simülasyonun kopyasından
     ayrinti: GPU çizici bugün her karede WPF sahnesini okuyor (SceneMirror), bu iş arayüz iş parçacığında. Çizim kendi iş parçacığında, simülasyonun yayımladığı durumdan.
@@ -3943,6 +3957,7 @@ asamalar:
     kim: Fizik oturumu
     durum: yapilacak
     eski: dökmede 1 ms’ye inmek
+    not: '0.14''e taşınması önerildi: duvar ve basınç yinelemelerinin maliyeti f-render-hiz-2''nin sıvı kısmıyla birlikte ele alınmalı.'
   - id: r-simulasyon
     baslik: Render simülasyonunun gelişimi
     ayrinti: Olay anlarında sıklaşan kayıt, uzun render'da ara kayıt ve kaldığı yerden sürdürme, gerilme ve akış çözümlerinin çekirdeklere dağılması.
@@ -3950,7 +3965,7 @@ asamalar:
     oncelik: P2
     kim: Fizik oturumu
     durum: yapilacak
-    not: '0.9''dan taşındı: olay anlarında sıklaşan kayıt düzgün örneklemeye dayanan FFT, belirsizlik bandı ve adım denetimini değiştirir; kaldığı yerden sürdürme ve çekirdeklere dağıtma 0.13''ün hedefi.'
+    not: '0.14''e taşınması önerildi: olay anlarında sıklaşan kayıt FFT, belirsizlik bandı ve adım denetimini değiştirir; kaldığı yerden sürdürme kaydın durumunu tümüyle saklamayı ister.'
   - id: d15-1
     baslik: Direct3D 11 çizicinin kararlılığı ve GPU uyumluluğu
     ayrinti: FL 11.0/10.1, WARP ve aygıt kaybında WPF'ye dönüş, CI'da WARP ile --render-test var; farklı GPU ve sürücülerde uyumluluk denemesi yok
