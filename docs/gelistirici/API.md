@@ -329,9 +329,10 @@ salladığına ve sonunda durgun yatıp yatmadığına göre) ve on beş saniyed
 | --- | --- | --- |
 | `sensor.list` | – | açıklamalar (`name`, `type`, `object`, sınırlar, çözünürlük) |
 | `sensor.types` | – | `sensor.add` ile eklenebilen türler |
-| `sensor.read` | `name` ya da `names[]` (yoksa kameralar dışında hepsi) | okuma(lar); her okumada `time` vardır |
-| `sensor.add` | `type`, `name?`, `object?`, `offset?` [x,y,z] (nesne çerçevesi), `rpy_deg?`, `temporary?` (yalnız koşunun: dünyayla kaydedilmez), türün parametreleri (üst düzeyde ya da `params` içinde) | açıklama |
+| `sensor.read` | `name` ya da `names[]` (yoksa kameralar dışında hepsi), `truth?` (`name` ile) | okuma(lar); her okumada `time` vardır; `truth: true` aynı andaki gürültüsüz okumayı `truth` olarak ekler |
+| `sensor.add` | `type`, `name?`, `object?`, `offset?` [x,y,z] (nesne çerçevesi), `rpy_deg?`, `temporary?` (yalnız koşunun: dünyayla kaydedilmez), türün parametreleri (üst düzeyde ya da `params` içinde); her sensör ayrıca `rate_hz` (kendi örnekleme saati), `latency_s` (örneklemeden teslime), `baud` ve `message_bytes` (seri sensör: iletinin aktarımı, bayt başına 10 bit, teslime eklenir; GPS'in iletisi varsayılan 72 bayt) alır | açıklama |
 | `sensor.remove` | `name` | bool |
+| `sensors.record` | `sensors?[]` (yoksa kameralar dışında hepsi), `observe?[]` (`pose:`, `pin:`, `part:`, `machine:`), `rate_hz` = 100, `duration_s` = 1, `align`: `hold` \| `nearest` \| `linear` = `hold`, `path?` (.csv) | dünyayı koşturur ve tek zaman ekseninde kaydeder: `times[]` ve `channels{"imu.linear_acceleration.z": {measured[], truth[], sampled_at[], delivered_at[]}}`. `truth` satırın anındaki gürültüsüz değer; kendi `rate_hz`'i olan sensör kendi saatinde örnekler (aradaki satırlar `hold` ile son örneği tekrarlar, `nearest` ile yakın olanı alır, `linear` ile ikisinin arasından çizer); `delivered_at` `latency_s`'i ve seri iletinin aktarımını ekler. `observe` kanalları gerçek değerdir. `warnings[]`: kayıt sensörden hızlıysa `rate_above_sensor` ve `expected`. `path` ile CSV (önce t, sonra her kanalın dört sütunu) ve dizilerin yerine `channel_names[]`. Hatalar: `unknown_sensor` (var olan adlarla), `invalid_param` |
 
 Hazır sensörler; dünya: `<nesne>.range` (HC-SR04 parçası: `range`, `in_range`, ışının `from`/`to`'su, `echo_pulse`), `<nesne>.encoder` (motor/servo çıkışı: `angle`, `velocity`, 1440 cpr'de `ticks`). Araç: `odom`, `imu`, `gps` ve takılı her sensör refdes adıyla (`value`, `triggered`, `range`).
 

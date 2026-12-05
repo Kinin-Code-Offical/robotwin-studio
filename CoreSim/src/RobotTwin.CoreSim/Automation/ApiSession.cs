@@ -490,7 +490,8 @@ namespace RobotTwin.CoreSim.Automation
             AddAssemblyMethods();   // [d12-6] assembly.open, assembly.save: the draft's Montaj built as a world
             AddRegionMethods();   // [mesh-bolge] region.list, region.set (Automation/ApiSession.Regions.cs)
             AddClothMethods();   // [h-kumas-durum] cloth.list, cloth.state (Automation/ApiSession.Cloth.cs)
-            AddRunUntilMethods();   // [kosul-durdur] sim.run_until (Automation/ApiSession.RunUntil.cs)
+            AddRunUntilMethods();
+            AddSensorRecordMethods();   // [sensor-zaman-esit] sensors.record (Automation/ApiSession.SensorRecord.cs)   // [kosul-durdur] sim.run_until (Automation/ApiSession.RunUntil.cs)
             AddGeometryMethods();   // [geometri-sorgu] geometry.*, world.graph (Automation/ApiSession.Geometry.cs)
             AddResultMethods();   // [sonuc-sorgu] analysis.query, analysis.field, analysis.findings (Automation/ApiSession.Results.cs)
             AddReliabilityMethods();   // [guvenilirlik-raporu] analysis.reliability (Automation/ApiSession.Reliability.cs)
@@ -779,10 +780,15 @@ namespace RobotTwin.CoreSim.Automation
             // ---------------------------------------------------------------- sensors
             Add("sensor.list", "→ [{name, type, object, ...}]", p => R.Sensors.List());
             Add("sensor.types", "→ sensor.add türleri", p => J.Strs(SensorRegistry.Types));
-            Add("sensor.read", "{name | names[]} → okuma(lar)", p =>
+            Add("sensor.read", "{name | names[], truth?: bool} → okuma(lar); truth: true adds the noise-free value at the same instant", p =>
             {
                 var names = J.StrList(p, "names");
-                if (names.Count == 0 && J.Str(p, "name") is { } one) return R.Sensors.Read(one);
+                if (names.Count == 0 && J.Str(p, "name") is { } one)
+                {
+                    var reading = R.Sensors.Read(one);
+                    if (J.Bool(p, "truth", false)) reading["truth"] = R.Sensors.ReadTruth(one);   // [sensor-zaman-esit]
+                    return reading;
+                }
                 var o = new JsonObject();
                 foreach (var n in names.Count > 0 ? names : R.Sensors.All.Where(s => s.Type != "camera" && s.Type != "depth").Select(s => s.Name).ToList()) o[n] = Observe(n);
                 return o;

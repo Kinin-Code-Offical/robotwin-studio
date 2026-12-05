@@ -496,11 +496,17 @@ namespace RobotTwin.CoreSim.Automation
             _random = new Random(seed);
         }
 
+        /// <summary>
+        /// [sensor-zaman-esit] While set, the source gives no noise and draws nothing: a sensor read through it gives the
+        /// true value, and the measured readings around it keep the same sequence as without it.
+        /// </summary>
+        public bool Muted { get; set; }
+
         public double Uniform() => _random.NextDouble();
 
         public double Gaussian(double sigma)
         {
-            if (sigma <= 0) return 0;
+            if (sigma <= 0 || Muted) return 0;
             if (_hasSpare)
             {
                 _hasSpare = false;

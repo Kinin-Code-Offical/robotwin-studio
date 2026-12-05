@@ -400,9 +400,10 @@ through MCP `run_experiment`.
 |---|---|---|
 | `sensor.list` | – | descriptions (`name`, `type`, `object`, limits, resolution) |
 | `sensor.types` | – | types available to `sensor.add` |
-| `sensor.read` | `name` or `names[]` (none = all except cameras) | reading(s); every reading has `time` |
-| `sensor.add` | `type`, `name?`, `object?`, `offset?` [x,y,z] (object frame), `rpy_deg?`, `temporary?` (the run's only: not saved with the world), type parameters (top level or nested in `params`) | description |
+| `sensor.read` | `name` or `names[]` (none = all except cameras), `truth?` (with `name`) | reading(s); every reading has `time`; `truth: true` adds `truth`, the same reading at the same instant without the sensor's noise |
+| `sensor.add` | `type`, `name?`, `object?`, `offset?` [x,y,z] (object frame), `rpy_deg?`, `temporary?` (the run's only: not saved with the world), type parameters (top level or nested in `params`); any sensor also takes `rate_hz` (its own sampling clock), `latency_s` (sampling to delivery), `baud` and `message_bytes` (a serial sensor: the message's transfer, 10 bits a byte, adds to the delivery; a GPS's message is 72 bytes by default) | description |
 | `sensor.remove` | `name` | bool |
+| `sensors.record` | `sensors?[]` (none = all except cameras), `observe?[]` (`pose:`, `pin:`, `part:`, `machine:`), `rate_hz` = 100, `duration_s` = 1, `align`: `hold` \| `nearest` \| `linear` = `hold`, `path?` (.csv) | runs the world and records on one time axis: `times[]` and `channels{"imu.linear_acceleration.z": {measured[], truth[], sampled_at[], delivered_at[]}}`. `truth` is the noise-free value at the row's instant; a sensor with its own `rate_hz` samples on its clock (rows between repeat its last sample with `hold`, take the nearer one with `nearest`, are drawn between two with `linear`); `delivered_at` adds `latency_s` and a serial message's transfer. `observe` channels are true values. `warnings[]`: `rate_above_sensor` with `expected` when the record is faster than the sensor. With `path` a CSV (t, then each channel's four columns) and `channel_names[]` instead of the arrays. Errors: `unknown_sensor` (with the names there are), `invalid_param` |
 
 Built-in sensors — world: `<object>.range` (HC-SR04 part: `range`, `in_range`, beam `from`/`to`, `echo_pulse`),
 `<object>.encoder` (motor/servo port: `angle`, `velocity`, `ticks` @1440 cpr). Vehicle: `odom`, `imu`, `gps`,

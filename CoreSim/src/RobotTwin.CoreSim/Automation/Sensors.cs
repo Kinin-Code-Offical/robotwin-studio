@@ -175,6 +175,9 @@ namespace RobotTwin.CoreSim.Automation
                 throw ApiException.BadParam("source", "one of truth | wheels");
             Opt("threshold", 0, 1);
             Opt("rate_hz", 1e-3, 1e5);
+            Opt("latency_s", 0, 10);   // [sensor-zaman-esit] from sampling to delivery
+            Opt("baud", 1, 1e8);   // a serial sensor: its message's transfer adds to the delivery
+            Whole("message_bytes", 1, 65536);
             Whole("samples", 1, 4096);
             Whole("layers", 1, 64);
             Whole("width", 1, 640);
@@ -261,6 +264,15 @@ namespace RobotTwin.CoreSim.Automation
             return r;
         }
 
+        /// <summary>[sensor-zaman-esit] The sensor's reading now without its noise (the ground truth); a sensor with no noise model gives its reading.</summary>
+        public JsonObject ReadTruth(string name)
+        {
+            var s = Get(name);
+            var r = s is MountedSensor m ? m.ReadTruth() : s.Read();
+            r["time"] = J.N(_runner.Time);
+            return r;
+        }
+
         // ================================================================ built-in sensors
 
         private IEnumerable<ISimSensor> BuiltIn()
@@ -336,6 +348,25 @@ namespace RobotTwin.CoreSim.Automation
         };
 
         public abstract JsonObject Read();
+
+        /// <summary>
+        /// [sensor-zaman-esit] The same reading at the same instant without the sensor's noise: the ground truth. It draws no
+        /// noise, so the measured readings keep their sequence. An IMU's few-millisecond filter stays: the unfiltered
+        /// one-millisecond difference of the body's velocity carries the contact solver's step-to-step jitter (an error of
+        /// about 1.4 m/s² on a car at rest), not a physical acceleration.
+        /// </summary>
+        public JsonObject ReadTruth()
+        {
+            Noise.Muted = true;
+            try
+            {
+                return Read();
+            }
+            finally
+            {
+                Noise.Muted = false;
+            }
+        }
     }
 
     /// <summary>Accelerometer (specific force) and gyroscope in the sensor frame, with optional Gaussian noise and bias.</summary>

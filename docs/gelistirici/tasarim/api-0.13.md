@@ -542,7 +542,7 @@ Durum: kısmen. Yapılanlar: `doc.render` kind schematic (çekirdekte SchematicP
 
 Yol haritasında: `sensor-zaman-esit` (0.13, P1). Kamera, LiDAR, IMU ve diğer sensörler aynı simülasyon anında ölçer; görüntü, konum, eklem açısı, akım ve komut ortak zaman damgasıyla kaydedilir; sensörün okuduğu ile gerçek değer (ground truth) ayrı verilir.
 
-Durum: tasarım, onayınızı bekliyor.
+Durum: yapıldı (6 Aralık). Kayıt CSV yazar; Parquet büyük veri biçimleriyle (`buyuk-veri`, 0.14) gelir. IMU'nun gerçek değeri gürültüsüz ama filtresi yerinde: filtresiz 1 ms'lik hız farkı temas çözücüsünün adım adım titreşimini taşıyor (duran arabada 1,4 m/s²), fiziksel bir ivme değil.
 
 **Kayıt.** `sensors.record {sensors[], rate_hz, duration_s}` koşar ve ortak zaman ekseninde bir tablo döner (ya da `path` ile CSV veya Parquet yazar). Her satır:
 
