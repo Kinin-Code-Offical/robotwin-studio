@@ -343,6 +343,13 @@ namespace RobotTwin.CoreSim.Sandbox
                 ? JointKind.Ball
                 : kind;
 
+        /// <summary>
+        /// [kablo-baslangic] Settling steps a run's cables get before its first step. A rope that has come to rest ends its
+        /// settling early, so a long budget costs only the ropes that need it (six jumpers: ~40 ms); 120 or 320 steps left
+        /// a jumper still swinging, its speed zeroed, and it swung for 2 to 3.5 s after Run, each step paid in full.
+        /// </summary>
+        public const int StartRelaxSteps = 1500;
+
         /// <summary>[perf] From this many cables they are stepped side by side on the cores (each against the same scene).</summary>
         internal static int CablesSideBySideFrom = 4;
 

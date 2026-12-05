@@ -196,6 +196,7 @@ namespace RobotTwin.CoreSim.Sandbox
             p.CoupleMimics(world);   // [urdf] mimic joints follow their masters
             p.CoupleJoints(world);   // [couple] gears, belts, lead screws (Sandbox/WorldPhysics.Couplings.cs)
             p.FinishReady(world);   // [objs] propellers on shafts, light rotors
+            p.OutOfTheFloor();   // [kablo-baslangic] free parts placed into the floor set on it (Sandbox/WorldPhysics.Floor.cs)
             p.BuildFans(world);   // [cf-aktuator] cased fans blow through their faces (Sandbox/WorldPhysics.Fans.cs)
             p.Liquid = liquid ?? LiquidQuality.Live;
             p.BuildLiquids(world, geometry);   // [liquid] water, oil, honey … as particles (Sandbox/WorldPhysics.Liquids.cs)

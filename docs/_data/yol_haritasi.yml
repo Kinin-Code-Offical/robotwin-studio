@@ -4177,6 +4177,14 @@ asamalar:
     commit: eed3fc6d
     kanit: 'Kumaşın üçgenleri de çarpışır; şablonda örtü yüzeyinin hiçbir noktası masanın içinde değil (önce 12 mm). ClothTests.TheTemplatesTableclothLiesOverTheTablesEdges'
     not: '5 Aralık''ta kullanıcının ekran görüntüsünden eklendi.'
+  - id: h-kablo-baslangic
+    baslik: 'Çalıştır''a basınca kablolar ve parçalar sıçramasın'
+    ayrinti: 'Servo kol şablonu ilk saniyelerde gerçek zamanın gerisinde kalıyordu: zemine yerleştirilmiş Arduino (lehim pinleri 2,9 mm zeminde) çalıştırınca 2,9 mm sıçrıyor, ona takılı atlama kabloları 2 ila 3,5 s sallanıyor, her adımı tam ödeniyordu. Zeminin içinde başlayan serbest parça ilk adımdan önce zemine konur; kablolar dinlenene kadar gevşetilir.'
+    alan: Fizik
+    oncelik: P1
+    kim: Side chat
+    durum: yapilacak
+    not: '5 Aralık''ta ana oturumun servo kol ölçümünden eklendi.'
   - id: ui-sablon-kadraj
     baslik: 'Her şablon kadrajında açılır'
     ayrinti: 'Şablon açılınca bütün tasarım görünür ve hiçbir parça bir katmanın altında kalmaz: devre şablonunda potansiyometre kenarda kesik ve koordinat göstergesinin altında, montajda engel kutusu görüntüyü kapatıyor. Engelden kaçan robot montajında 3B modelli şasi robotun yanında ayrı duruyor ve açılışta iç içe parça uyarısı çıkıyor: şablon düzeltilir. Bütün şablonları açıp kadrajı ve uyarıları denetleyen bir test.'

@@ -22,7 +22,7 @@ namespace RobotWin.Studio.World
             if (Physics == null || World == null || CablePins == null) return;
             try
             {
-                Physics.AttachCables(World, CablePins, 120, CableSeed);
+                Physics.AttachCables(World, CablePins, WorldPhysics.StartRelaxSteps, CableSeed);   // [kablo-baslangic]
                 foreach (var (id, span, length) in Physics.ShortCables)
                 {
                     var c = World.Cables.FirstOrDefault(x => x.Id == id);

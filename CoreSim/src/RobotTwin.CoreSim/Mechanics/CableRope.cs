@@ -864,6 +864,14 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         public void Relax(PhysicsScene scene, int steps, double dt = 0.002) => RelaxPart(scene, 0, steps, steps, dt);
 
+        /// <summary>
+        /// [kablo-baslangic] Damping of the settling's stiff last fifth (1/s): near critical for a hanging jumper's slowest
+        /// swing (1 to 2 Hz). The settled shape does not depend on it, only how soon it is reached; 30 to 46/s, as before,
+        /// is overdamped: the sag crept with a half-second time constant, the settling ended short of rest, and the run
+        /// swung the rest out for seconds.
+        /// </summary>
+        internal const double SettleDamping = 15;
+
         /// <summary>[perf] The settling schedule's next step (later when the rope was already still, see <see cref="RelaxPart"/>).</summary>
         private int _relaxNext;
 
@@ -884,7 +892,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int k = Math.Max(from, _relaxNext); k < end; k++)
             {
                 double f = k / (double)Math.Max(1, total - 1);
-                Damping = 6 + 40 * f * f;
+                Damping = f < 0.8 ? 6 + 40 * f * f : SettleDamping;
                 // Dropped limp first (so it drapes instead of standing as a buckled arch), then stiffened.
                 _bendScale = f < 0.5 ? 0.02 : Math.Min(1, 0.02 + (f - 0.5) / 0.3);
                 Step(scene, dt, false);
@@ -923,6 +931,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// Rope sleeping: once it has lain still for 0.2 s it is not stepped until a plug moves or
         /// a body next to it moves.
         /// </summary>
+        /// <summary>[kablo-baslangic] Whether it lies asleep (not stepped until a plug or a body next to it moves).</summary>
+        public bool Asleep => _asleep;
+
         private bool Sleeping(PhysicsScene scene, double dt)
         {
             var a = A.Attached ? A.World : _x[0];
