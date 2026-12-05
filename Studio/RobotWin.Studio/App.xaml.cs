@@ -246,6 +246,51 @@ namespace RobotWin.Studio
                 }
             };
 
+            if (Arg("--frame-check") is { } framePath)
+            {
+                // [ui-sablon-kadraj] every circuit example and world template opened in the window, its framing checked
+                window.Width = 1600;
+                window.Height = 1000;
+                window.Left = -3000;
+                window.ShowActivated = false;
+                window.ShowInTaskbar = false;
+                window.Show();
+                window.Dispatcher.BeginInvoke(new Action(async () =>
+                {
+                    var log = new System.Text.StringBuilder();
+                    int bad = 0;
+                    async System.Threading.Tasks.Task Idle() => await window.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                    foreach (var ex in ExampleProjects.All)
+                    {
+                        Workspace.Current.Load(ex.Build(), null);
+                        window.Navigate("schematic");
+                        await Idle();
+                        var p = window.SchematicFitProblems();
+                        bad += p.Count > 0 ? 1 : 0;
+                        log.AppendLine($"devre {ex.Id,-24} " + (p.Count == 0 ? "tamam" : string.Join("; ", p)));
+                        File.WriteAllText(framePath, log.ToString());
+                    }
+
+                    foreach (var t in Examples.WorldTemplates.All)
+                    {
+                        window.NewWorld(t.Build());
+                        window.Navigate("world");
+                        await Idle();
+                        await Idle();
+                        var p = window.WorldFramingProblems();
+                        bad += p.Count > 0 ? 1 : 0;
+                        log.AppendLine($"dünya {t.Id,-24} " + (p.Count == 0 ? "tamam" : string.Join("; ", p)));
+                        File.WriteAllText(framePath, log.ToString());
+                    }
+
+                    log.AppendLine($"sonuç: {bad} şablonda sorun");
+                    File.WriteAllText(framePath, log.ToString());
+                    window.ForceClose();
+                    Shutdown(bad == 0 ? 0 : 1);
+                }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                return;
+            }
+
             if (Arg("--make-covers") is { } coversFolder)
             {
                 // [kapak] every template's cover drawn into the app's Branding\Covers (Shell/TemplateCovers.cs)

@@ -354,8 +354,12 @@ namespace RobotWin.Studio.Pages
 
         private void BuildWorldSummary(WorldDocument world)
         {
-            Inspector.Children.Add(new TextBlock { Text = world.Title, FontSize = TitleSize, Margin = new Thickness(0, 0, 0, 4), TextWrapping = TextWrapping.Wrap });
-            Inspector.Children.Add(Note($"{world.Objects.Count} nesne · {world.Designs.Count} kart tasarımı · {world.Cables.Count} kablo · {world.Joints.Count} mekanik bağlantı"));
+            // the assembly's name without the " — montaj" its document carries (the page's badge says it is one)
+            string title = world.IsAssembly && world.Title.EndsWith(" — montaj", StringComparison.Ordinal) ? world.Title.Substring(0, world.Title.Length - 9) : world.Title;
+            Inspector.Children.Add(new TextBlock { Text = title, FontSize = TitleSize, Margin = new Thickness(0, 0, 0, 4), TextWrapping = TextWrapping.Wrap });
+            string? N(int n) => n > 0 ? n.ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
+            Inspector.Children.Add(InfoTable(("Nesne", world.Objects.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("Kart tasarımı", N(world.Designs.Count)),
+                ("Kablo", N(world.Cables.Count)), ("Mekanik bağlantı", N(world.Joints.Count))));
             // [ui-sade] no how-to paragraphs: the guide has them, the empty states and "?" point to it
             if (world.IsAssembly) MontajSources(world);   // [assembly] which projects, how; the environment to try it in
 
@@ -694,14 +698,10 @@ namespace RobotWin.Studio.Pages
                 // [baglantilar] while it runs, the current the cable carries (its drop over its resistance)
                 double ohm = drop > 0 ? _session.CableElectrical(c).Resistance : 0;
                 string current = ohm > 1e-9 ? $" · akım {SiValue.Format(drop / ohm, "A")}" : string.Empty;
-                sp.Children.Add(new TextBlock
-                {
-                    Text = $"AWG {c.Awg:0} · {len * 100:0} cm (uçlar arası {span * 100:0} cm, {verdict}) · {WorldCable.Resistance(c.Awg, len) * 1000:0.#} mΩ"
-                        + (drop > 0 ? $" · düşüm {SiValue.Format(drop, "V")}{current}" : string.Empty) + $" · en çok {WorldCable.Ampacity(c.Awg):0.#} A",
-                    Style = (Style)FindResource("Text.Caption"),
-                    TextWrapping = TextWrapping.Wrap
-                });
-                if (bad) ((TextBlock)sp.Children[sp.Children.Count - 1]).Foreground = DangerBrush;
+                sp.Children.Add(InfoTable(("Kesit", $"AWG {c.Awg:0}"), ("Uzunluk", $"{len * 100:0} cm"), ("Uçlar arası", $"{span * 100:0} cm"),
+                    ("Direnç", $"{WorldCable.Resistance(c.Awg, len) * 1000:0.#} mΩ"), ("Düşüm", drop > 0 ? SiValue.Format(drop, "V") : null),
+                    ("Akım", drop > 0 && ohm > 1e-9 ? SiValue.Format(drop / ohm, "A") : null), ("En çok", $"{WorldCable.Ampacity(c.Awg):0.#} A")));
+                sp.Children.Add(new TextBlock { Text = verdict, Style = (Style)FindResource("Text.Caption"), Foreground = bad ? DangerBrush : (Brush)FindResource("B.TextSecondary") });
                 // [baglantilar] a click on the row shows the cable in the scene
                 string cableId = c.Id;
                 sp.Background = Brushes.Transparent;

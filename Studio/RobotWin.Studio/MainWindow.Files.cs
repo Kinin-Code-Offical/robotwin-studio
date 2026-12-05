@@ -50,6 +50,20 @@ namespace RobotWin.Studio
 
         private void OnLogoClick(object sender, System.Windows.Input.MouseButtonEventArgs e) => Navigate("home");
 
+        /// <summary>[ui-sablon-kadraj] The open world framed as it opens, and what of it is cut or blocked.</summary>
+        internal List<string> WorldFramingProblems()
+        {
+            _world.Scene.FrameAll();
+            return _world.Scene.FramingProblems();
+        }
+
+        /// <summary>[ui-sablon-kadraj] The open schematic fitted as it opens, and the parts it leaves cut.</summary>
+        internal List<string> SchematicFitProblems()
+        {
+            _schematic.Canvas.FitToContent();
+            return _schematic.Canvas.FitProblems();
+        }
+
         public void NewWorld(WorldDocument? world = null)
         {
             W.NewWorld(world);

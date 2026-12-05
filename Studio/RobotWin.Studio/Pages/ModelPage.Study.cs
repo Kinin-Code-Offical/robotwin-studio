@@ -469,7 +469,8 @@ namespace RobotWin.Studio.Pages
             _study.Children.Add(plots);
             string Stress(double pa) => (pa / 1e6).ToString(pa < 1e6 ? "0.###" : "0.#", CultureInfo.CurrentCulture) + " MPa";
             string Disp(double m) => m < 1e-3 ? (m * 1e6).ToString("0.##", CultureInfo.CurrentCulture) + " µm" : (m * 1e3).ToString("0.###", CultureInfo.CurrentCulture) + " mm";
-            _study.Children.Add(Pcb.PcbForms.Caption(Lang.T($"En yüksek von Mises {Stress(r.MaxVonMises)} (%98: {Stress(r.P98)}) · en büyük yer değiştirme {Disp(r.MaxDisplacement)} · en düşük emniyet katsayısı {r.MinSafetyFactor:0.##}"), 2));
+            _study.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(("En yüksek von Mises", Stress(r.MaxVonMises)), ("Von Mises, %98", Stress(r.P98)),
+                ("En büyük yer değiştirme", Disp(r.MaxDisplacement)), ("En düşük emniyet katsayısı", r.MinSafetyFactor.ToString("0.##", CultureInfo.CurrentCulture))));
             if (r.MinSafetyFactor < 1) _study.Children.Add(Colored(Lang.T("Emniyet katsayısı 1'in altında: parça bu yükte akar (kalıcı şekil değiştirir)."), "B.Danger"));
 
             // the colour scale: unit, range (automatic or fixed), the bands with their values
@@ -524,7 +525,7 @@ namespace RobotWin.Studio.Pages
             if (PartStudyRunner.ReferenceSolved)
             {
                 var rf = PartStudyRunner.Reference();
-                _study.Children.Add(Pcb.PcbForms.Caption(Lang.T($"Referans konsol: {Disp(rf.Fem)} · teori {Disp(rf.Theory)} · %{rf.Deviation * 100:0.0}"), 2));
+                _study.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(("Referans konsol", Disp(rf.Fem)), ("Teori", Disp(rf.Theory)), ("Sapma", $"%{rf.Deviation * 100:0.0}")));
             }
 
             foreach (string a in r.Assumptions) _study.Children.Add(Pcb.PcbForms.Caption("• " + Lang.T(a), 2));

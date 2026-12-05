@@ -586,9 +586,135 @@ namespace RobotWin.Studio.World
             var b = Rect3D.Empty;
             foreach (var it in _items.Values) b.Union(it.Visual.Content.Bounds is { IsEmpty: false } bb ? it.Visual.Transform.TransformBounds(bb) : Rect3D.Empty);
             if (b.IsEmpty) return;
-            _target = new Point3D(b.X + b.SizeX / 2, b.Y + b.SizeY / 2, b.Z + b.SizeZ / 3);
+            // [ui-sablon-kadraj] a tall scene (a rocket, a pendulum's frame) is aimed at its middle, a flat one a third up
+            double aimZ = b.SizeZ > 0.6 * Math.Max(b.SizeX, b.SizeY) ? b.SizeZ / 2 : b.SizeZ / 3;
+            _target = new Point3D(b.X + b.SizeX / 2, b.Y + b.SizeY / 2, b.Z + aimZ);
             _distance = Math.Max(0.25, Math.Max(b.SizeX, Math.Max(b.SizeY, b.SizeZ)) * 1.9);
+            FitDistance(b);
+            _yaw = ClearYaw(_yaw);
+            FitDistance(b);
             UpdateCamera();
+        }
+
+        /// <summary>
+        /// [ui-sablon-kadraj] The nearest camera distance at which every corner of <paramref name="b"/> is inside the view,
+        /// clear of the tool strip on the left and a margin round the edges (a bisection between a bounding sphere's distance
+        /// and a third of it). A rule of 1.9 × the largest side cut tall and wide scenes (the pendulum's frame, a lake).
+        /// </summary>
+        private void FitDistance(Rect3D b)
+        {
+            if (ActualWidth < 100 || ActualHeight < 100) return;
+            double r = 0.5 * Math.Sqrt(b.SizeX * b.SizeX + b.SizeY * b.SizeY + b.SizeZ * b.SizeZ);
+            double half = Math.Max(0.1, _camera.FieldOfView * Math.PI / 360);
+            double vhalf = Math.Atan(Math.Tan(half) * ActualHeight / ActualWidth);
+            double hi = Math.Max(0.05, r / Math.Sin(Math.Min(half, vhalf)) * 1.1), lo = hi / 3;
+            bool Fits(double d)
+            {
+                _distance = d;
+                UpdateCamera();
+                foreach (var x in new[] { b.X, b.X + b.SizeX })
+                    foreach (var y in new[] { b.Y, b.Y + b.SizeY })
+                        foreach (var z in new[] { b.Z, b.Z + b.SizeZ })
+                        {
+                            var (s, _, visible) = Project(new Point3D(x, y, z));
+                            if (!visible || s.X < 64 || s.Y < 16 || s.X > ActualWidth - 16 || s.Y > ActualHeight - 16) return false;
+                        }
+
+                return true;
+            }
+
+            if (!Fits(hi))
+            {
+                _distance = hi;
+                return;
+            }
+
+            for (int i = 0; i < 14; i++)
+            {
+                double mid = 0.5 * (lo + hi);
+                if (Fits(mid)) hi = mid;
+                else lo = mid;
+            }
+
+            _distance = Math.Max(0.05, hi);
+        }
+
+        /// <summary>
+        /// [ui-sablon-kadraj] After <see cref="FrameAll"/>: the objects whose box reaches past the view's edges (less the
+        /// view cube's corner and the tool strip), and whether the room's obstacles still block every view of them.
+        /// </summary>
+        public List<string> FramingProblems()
+        {
+            var problems = new List<string>();
+            if (World == null || ActualWidth < 100 || ActualHeight < 100) return problems;
+            if (_frameBlocked) problems.Add("ortamın bir engeli her açıdan görüşü kapatıyor");
+            foreach (var it in _items.Values)
+            {
+                if (it.Visual.Content?.Bounds is not { IsEmpty: false } bb) continue;
+                var b = it.Visual.Transform.TransformBounds(bb);
+                foreach (var x in new[] { b.X, b.X + b.SizeX })
+                    foreach (var y in new[] { b.Y, b.Y + b.SizeY })
+                        foreach (var z in new[] { b.Z, b.Z + b.SizeZ })
+                        {
+                            var (s, _, visible) = Project(new Point3D(x, y, z));
+                            if (!visible || s.X < 56 || s.Y < 8 || s.X > ActualWidth - 8 || s.Y > ActualHeight - 8)
+                            {
+                                problems.Add("kadraj dışında: " + it.Object.Name);
+                                goto next;
+                            }
+                        }
+
+                next: ;
+            }
+
+            return problems;
+        }
+
+        private bool _frameBlocked;
+
+        /// <summary>
+        /// [ui-sablon-kadraj] The yaw nearest to <paramref name="yaw"/> from which the line from the eye to the target passes
+        /// no obstacle of the room (an arena's boxes; its walls are low): an obstacle box filled half the assembly's view.
+        /// </summary>
+        private double ClearYaw(double yaw)
+        {
+            _frameBlocked = false;
+            if (World?.Environment is not { } env || env.Obstacles.Count == 0) return yaw;
+            bool Blocked(double y)
+            {
+                var dir = new Vector3D(Math.Cos(_pitch) * Math.Cos(y), Math.Cos(_pitch) * Math.Sin(y), -Math.Sin(_pitch));
+                var eye = _target - dir * _distance;
+                foreach (var ob in env.Obstacles)
+                {
+                    // the segment eye → target against the obstacle's box (slab test), its last 15 % (the robot itself) left out
+                    double t0 = 0, t1 = 0.85;
+                    bool Slab(double o, double d, double lo, double hi)
+                    {
+                        if (Math.Abs(d) < 1e-12) return o >= lo && o <= hi;
+                        double a = (lo - o) / d, c = (hi - o) / d;
+                        if (a > c) (a, c) = (c, a);
+                        t0 = Math.Max(t0, a);
+                        t1 = Math.Min(t1, c);
+                        return t0 <= t1;
+                    }
+
+                    var v = _target - eye;
+                    if (Slab(eye.X, v.X, ob.X - ob.SizeX / 2, ob.X + ob.SizeX / 2) && Slab(eye.Y, v.Y, ob.Y - ob.SizeY / 2, ob.Y + ob.SizeY / 2)
+                        && Slab(eye.Z, v.Z, 0, ob.Height)) return true;
+                }
+
+                return false;
+            }
+
+            for (int k = 0; k <= 12; k++)
+            {
+                // the nearest turn first: 0, +15°, −15°, +30° …
+                double step = (k + 1) / 2 * (Math.PI / 12) * (k % 2 == 1 ? 1 : -1);
+                if (!Blocked(yaw + step)) return yaw + step;
+            }
+
+            _frameBlocked = true;
+            return yaw;
         }
 
         /// <summary>Camera distance from its target (m).</summary>

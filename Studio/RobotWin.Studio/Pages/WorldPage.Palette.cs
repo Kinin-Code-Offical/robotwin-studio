@@ -57,6 +57,12 @@ namespace RobotWin.Studio.Pages
         private TextBlock Note(string text) => new TextBlock { Text = text, Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 6) };
 
         /// <summary>
+        /// Facts as a small table, a row each: the name on the left, the value on the right in the mono face. A row whose
+        /// value is null is left out. Facts strung on one line with dots read as a sentence.
+        /// </summary>
+        private static StackPanel InfoTable(params (string Label, string? Value)[] rows) => RobotWin.Studio.Theme.InfoTable.Build(rows);
+
+        /// <summary>
         /// [u18] A paragraph that explains rather than shows: read once, put away with its × for good (Settings → Bring back
         /// the explanations returns them). The palette's standing explanations are these; data and warnings stay notes.
         /// </summary>

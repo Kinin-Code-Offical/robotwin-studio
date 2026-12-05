@@ -540,11 +540,8 @@ namespace RobotWin.Studio.Pages
 
             var netlist = W.Schematic.BuildNetlist(W.Library);
             Section("Özet");
-            Inspector.Children.Add(new TextBlock
-            {
-                Text = $"{W.Schematic.Parts.Count} parça · {W.Schematic.Wires.Count} kablo · {netlist.Nets.Count} hat",
-                Style = (Style)FindResource("Text.Body")
-            });
+            Inspector.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(("Parça", W.Schematic.Parts.Count.ToString(CultureInfo.InvariantCulture)),
+                ("Kablo", RobotWin.Studio.Theme.InfoTable.Count(W.Schematic.Wires.Count)), ("Hat", RobotWin.Studio.Theme.InfoTable.Count(netlist.Nets.Count))));
 
             if (netlist.Warnings.Count > 0)
             {

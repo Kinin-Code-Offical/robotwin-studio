@@ -38,7 +38,7 @@ namespace RobotWin.Studio.Analysis
         private readonly ComboBox _loop = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 0, 0, 8) };
         private readonly CheckBox _reverse = new CheckBox { Content = "İki yönlü sürücü (−255…255)", Margin = new Thickness(0, 4, 0, 8), ToolTip = null };
         private readonly Button _runStep = new Button { Content = "Adım testini çalıştır", Padding = new Thickness(12, 6, 12, 6), Margin = new Thickness(0, 4, 0, 8) };
-        private readonly TextBlock _model = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
+        private readonly ContentControl _model = new ContentControl { Margin = new Thickness(0, 0, 0, 8), Focusable = false };
         private readonly ListBox _rules = new ListBox { Height = 210, Margin = new Thickness(0, 4, 0, 8) };
         private readonly Button _tryPhysics = new Button { Content = "Gerçek fizikte dene", Padding = new Thickness(12, 6, 12, 6), IsEnabled = false };
         private readonly Button _copy = new Button { Content = "Kodu kopyala", Padding = new Thickness(12, 6, 12, 6), Margin = new Thickness(6, 0, 0, 0), IsEnabled = false };
@@ -210,8 +210,8 @@ namespace RobotWin.Studio.Analysis
             }
 
             var m = _fit.Value;
-            _model.Text = $"Model: K = {G(m.Gain)} dev/dk / PWM · τ = {Ms(m.TimeConstant)} · θ = {Ms(m.DeadTime)}. "
-                          + $"PWM {_stepCommand:0} ile {_step[^1].Y.ToString("0", CultureInfo.CurrentCulture)} dev/dk'ya {Ms(_step[^1].T)} içinde oturdu.";
+            _model.Content = RobotWin.Studio.Theme.InfoTable.Build(("Kazanç K", $"{G(m.Gain)} dev/dk / PWM"), ("Zaman sabiti τ", Ms(m.TimeConstant)), ("Ölü zaman θ", Ms(m.DeadTime)),
+                ("Basamak", $"PWM {_stepCommand:0}"), ("Oturduğu hız", $"{_step[^1].Y.ToString("0", CultureInfo.CurrentCulture)} dev/dk"), ("Oturma süresi", Ms(_step[^1].T)));
             Retune();
             DrawStep();
             Busy(false, "Bir kural seçin; grafikte modelin öngördüğü yanıt görünür. Sonra gerçek fizikte deneyin.");

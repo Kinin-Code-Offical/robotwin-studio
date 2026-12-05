@@ -330,6 +330,29 @@ namespace RobotWin.Studio.Editor
         private GridPoint ToGrid(Point p) => new GridPoint((p.X - _offset.X) / _scale, (p.Y - _offset.Y) / _scale);
         private static GridPoint Snap(GridPoint p) => new GridPoint(Math.Round(p.X), Math.Round(p.Y));
 
+        /// <summary>
+        /// [ui-sablon-kadraj] What lies over the canvas' edges and must not hide a part when it is fitted: the tool strip on
+        /// the left, the coordinate readout at the foot (px).
+        /// </summary>
+        public Thickness FitInsets { get; set; } = new Thickness(64, 16, 16, 40);
+
+        /// <summary>[ui-sablon-kadraj] After <see cref="FitToContent"/>: the parts that reach into the overlays or past the edges.</summary>
+        public List<string> FitProblems()
+        {
+            var problems = new List<string>();
+            var ins = FitInsets;
+            foreach (var part in SheetParts)
+            {
+                var b = PartBounds(part);
+                var a = ToScreen(b.Left, b.Top);
+                var c = ToScreen(b.Right, b.Bottom);
+                if (Math.Min(a.X, c.X) < ins.Left || Math.Min(a.Y, c.Y) < ins.Top || Math.Max(a.X, c.X) > ActualWidth - ins.Right || Math.Max(a.Y, c.Y) > ActualHeight - ins.Bottom)
+                    problems.Add("kadraj dışında: " + part.RefDes);
+            }
+
+            return problems;
+        }
+
         public void FitToContent()
         {
             if (ActualWidth < 10 || ActualHeight < 10) return;
@@ -370,8 +393,11 @@ namespace RobotWin.Studio.Editor
             double labelRoom = SheetLabels.Any() ? 12 : 0;
             double w2 = Math.Max(10, maxX - minX + 8 + labelRoom), h2 = Math.Max(8, maxY - minY + 8);
             // [sema-yogunluk] a small circuit is not blown up to fill the view: at most 14 px a grid step, a sheet's scale
-            _scale = Math.Max(MinScale, Math.Min(14, Math.Min(ActualWidth / w2, ActualHeight / h2)));
-            _offset = new Vector(ActualWidth / 2 - (minX + maxX) / 2 * _scale, ActualHeight / 2 - (minY + maxY) / 2 * _scale);
+            // [ui-sablon-kadraj] into the room the overlays leave, centred there
+            var ins = FitInsets;
+            double roomW = Math.Max(40, ActualWidth - ins.Left - ins.Right), roomH = Math.Max(40, ActualHeight - ins.Top - ins.Bottom);
+            _scale = Math.Max(MinScale, Math.Min(14, Math.Min(roomW / w2, roomH / h2)));
+            _offset = new Vector(ins.Left + roomW / 2 - (minX + maxX) / 2 * _scale, ins.Top + roomH / 2 - (minY + maxY) / 2 * _scale);
             InvalidateVisual();
         }
 

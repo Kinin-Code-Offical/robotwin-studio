@@ -88,7 +88,8 @@ namespace RobotWin.Studio.Pages
             }
 
             Palette.Children.Add(Caption("Arazi", 0));
-            Palette.Children.Add(Note($"{map.Width:0.##} × {map.Depth:0.##} m · {map.CellSize * 100:0.#} cm hücre · {map.Columns} × {map.Rows} nokta · {Scene.TerrainRenderer?.ChunkCount ?? 0} parça (LOD)"));
+            Palette.Children.Add(InfoTable(("Boyut", $"{map.Width:0.##} × {map.Depth:0.##} m"), ("Hücre", $"{map.CellSize * 100:0.#} cm"),
+                ("Nokta", $"{map.Columns} × {map.Rows}"), ("Parça (LOD)", (Scene.TerrainRenderer?.ChunkCount ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture))));
 
             // Tools.
             Palette.Children.Add(Caption("Araç"));
@@ -322,8 +323,9 @@ namespace RobotWin.Studio.Pages
                 Grid.SetColumn(sp, 1);
                 bool used = map.ActiveLayers.Contains(l.Index);
                 sp.Children.Add(new TextBlock { Text = l.Name + (used ? "  ·  kullanımda" : string.Empty) });
-                var soil = l.Soil is { } s ? $" · gevşek: c {s.Cohesion / 1000:0.##} kPa, φ {s.FrictionAngle:0}°, n {s.N:0.#}" : string.Empty;
-                sp.Children.Add(new TextBlock { Text = $"μ kauçuk {l.Rubber.Static:0.00}/{l.Rubber.Kinetic:0.00} · plastik {l.Plastic.Static:0.00} · çelik {l.Steel.Static:0.00} · Crr {l.Rubber.Rolling:0.000}{soil}", Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap });
+                var soil = l.Soil is { } s ? $"c {s.Cohesion / 1000:0.##} kPa, φ {s.FrictionAngle:0}°, n {s.N:0.#}" : null;
+                sp.Children.Add(InfoTable(("μ kauçuk", $"{l.Rubber.Static:0.00} / {l.Rubber.Kinetic:0.00}"), ("μ plastik", $"{l.Plastic.Static:0.00}"), ("μ çelik", $"{l.Steel.Static:0.00}"),
+                    ("Yuvarlanma (Crr)", $"{l.Rubber.Rolling:0.000}"), ("Gevşek zemin", soil)));
                 if (l.Note.Length > 0) sp.Children.Add(new TextBlock { Text = l.Note, Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap });
                 grid.Children.Add(sp);
                 row.Child = grid;

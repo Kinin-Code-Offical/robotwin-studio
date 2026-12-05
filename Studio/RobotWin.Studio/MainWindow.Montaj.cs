@@ -161,8 +161,8 @@ namespace RobotWin.Studio
             if (plan.Parts) _model.SendToAssembly();
             int boards = w.Objects.Count(o => o.Kind == WorldObjectKind.Board), parts = w.Objects.Count(o => o.ProjectRef != null && !o.ProjectRef.Contains("/~"));
             W.Status = (w.Objects.Count == 0
-                ? "Montaj kuruldu ama boş: kartları ve parçaları Devre'de ekleyin, gövde ve braketleri Parça sayfasında modelleyip 'Montaja gönder' deyin."
-                : $"Montaj kuruldu: {plan.Projects.Count} proje" + (boards > 0 ? $", {boards} PCB kartı" : string.Empty) + $", {parts} parça, {w.Cables.Count} kablo. Bağla aracıyla (B) birleştirin, ▶ Montajı çalıştır ile deneyin.")
+                ? "Montaj kuruldu · boş"
+                : $"Montaj kuruldu: {plan.Projects.Count} proje" + (boards > 0 ? $", {boards} PCB kartı" : string.Empty) + $", {parts} parça, {w.Cables.Count} kablo")
                 + (notes.Count > 0 ? " · " + string.Join(" · ", notes) : string.Empty);
             return w;
         }

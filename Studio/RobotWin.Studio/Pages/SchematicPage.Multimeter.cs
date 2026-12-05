@@ -85,7 +85,8 @@ namespace RobotWin.Studio.Pages
             {
             }
 
-            var spec = new TextBlock { Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0), MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Left };
+            var spec = new ContentControl { Margin = new Thickness(0, 10, 0, 0), MaxWidth = 360, HorizontalAlignment = HorizontalAlignment.Left, Focusable = false };
+            string specKey = string.Empty;
             var warning = new TextBlock { Foreground = (Brush)FindResource("B.Warning"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0), MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Left, FontSize = Shell.TypeScale.Body };
             _meterRefresh.Add(() =>
             {
@@ -93,17 +94,29 @@ namespace RobotWin.Studio.Pages
                 var mode = meter?.Mode ?? sim.MeterMode;
                 var (pct, digits) = MultimeterSpec.Accuracy(mode);
                 string range = meter != null ? meter.Range.Label : MultimeterSpec.Ranges(mode)[0].Label;
-                string what = mode switch
+                // its specification: values only (the meaning of each is in the guide)
+                var extra = mode switch
                 {
-                    MultimeterMode.DcVoltage or MultimeterMode.AcVoltage => "Giriş empedansı 10 MΩ: yüksek dirençli noktalarda ölçülen gerilim düşük çıkar (yükleme etkisi).",
-                    MultimeterMode.DcCurrent or MultimeterMode.AcCurrent => $"Seri bağlanır. Şönt (yük gerilimi): mA girişi 1.8 Ω, 10 A girişi 0.03 Ω{(meter != null ? $" · şu an {SiValue.Format(meter.BurdenVoltage, "V")}" : string.Empty)}. Sigortalar: F 440 mA, F 11 A.",
-                    MultimeterMode.Resistance => "Test gerilimi ≤ 1 V. Yalnızca enerjisiz devrede ölçün; paralel parçalar okumayı düşürür.",
-                    MultimeterMode.Continuity => "30 Ω altında bip sesi.",
-                    MultimeterMode.Diode => "≈1 mA test akımı, açık devrede 3.3 V: ileri yönde Vf, ters yönde OL.",
-                    MultimeterMode.Capacitance => "Bilinen dirençle şarj süresinden ölçer; büyük kapasitelerde okuma yavaşlar. Kondansatör boşaltılmış olmalı.",
-                    _ => "Frekans ve doluluk oranı (karşılıklı sayım); düşük genlikte 0 Hz okur."
+                    MultimeterMode.DcVoltage or MultimeterMode.AcVoltage => new (string, string?)[] { ("Giriş empedansı", "10 MΩ") },
+                    MultimeterMode.DcCurrent or MultimeterMode.AcCurrent => new (string, string?)[] { ("Şönt", "mA 1,8 Ω · 10 A 0,03 Ω"), ("Yük gerilimi", meter != null ? SiValue.Format(meter.BurdenVoltage, "V") : null), ("Sigortalar", "F 440 mA · F 11 A") },
+                    MultimeterMode.Resistance => new (string, string?)[] { ("Test gerilimi", "≤ 1 V") },
+                    MultimeterMode.Continuity => new (string, string?)[] { ("Bip eşiği", "30 Ω") },
+                    MultimeterMode.Diode => new (string, string?)[] { ("Test akımı", "≈ 1 mA"), ("Açık devre", "3,3 V") },
+                    MultimeterMode.Capacitance => new (string, string?)[] { ("Yöntem", "şarj süresi") },
+                    _ => new (string, string?)[] { ("Yöntem", "karşılıklı sayım") }
                 };
-                spec.Text = $"{MultimeterSpec.ModeName(mode)} · aralık {range} · doğruluk ±({pct.ToString("0.##", CultureInfo.InvariantCulture)} % + {digits} sayım) · 6000 sayım · 3 okuma/s\n{what}";
+                var rows = new System.Collections.Generic.List<(string, string?)>
+                {
+                    ("İşlev", MultimeterSpec.ModeName(mode)), ("Aralık", range),
+                    ("Doğruluk", $"±({pct.ToString("0.##", CultureInfo.InvariantCulture)} % + {digits} sayım)"), ("Çözünürlük", "6000 sayım"), ("Okuma hızı", "3 /s")
+                };
+                rows.AddRange(extra);
+                string key = string.Join("|", rows);
+                if (key != specKey)
+                {
+                    specKey = key;
+                    spec.Content = RobotWin.Studio.Theme.InfoTable.Build(rows.ToArray());
+                }
                 string? warn = meter?.Reading.Warning;
                 if (meter != null && (meter.MilliAmpFuseBlown || meter.AmpFuseBlown)) warn = "Sigorta atık! Kırmızı uç akım girişindeyken iki noktaya paralel bağlandı (kısa devre). Sağ tık → 'Hasarlı parçaları onar' ile sigortayı değiştirin.";
                 if (meter != null && sim.Compiled != null && (mode is MultimeterMode.Resistance or MultimeterMode.Continuity or MultimeterMode.Diode or MultimeterMode.Capacitance) &&

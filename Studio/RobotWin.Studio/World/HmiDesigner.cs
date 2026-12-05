@@ -531,7 +531,8 @@ namespace RobotWin.Studio.World
                 }
 
                 _props.Children.Add(Overline(Lang.T("Panel")));
-                _props.Children.Add(Caption(Lang.T($"{Widgets.Count} öğe · {Panel.Width:0} × {Panel.Height:0} px · {_world.HmiAlarms?.Count ?? 0} alarm"), 0));
+                _props.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(("Öğe", Widgets.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("Boyut", $"{Panel.Width:0} × {Panel.Height:0} px"),
+                    ("Alarm", RobotWin.Studio.Theme.InfoTable.Count(_world.HmiAlarms?.Count ?? 0))));
                 _props.Children.Add(Caption(Lang.T("Seçili öğe yok."), 8));
                 return;
             }

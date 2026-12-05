@@ -992,8 +992,13 @@ namespace RobotWin.Studio.Pages
             Line("Tabla teması", $"{r.BedContact:0} mm²");
             int minutes = (int)Math.Round(r.Hours * 60);
             string time = minutes >= 60 ? $"{minutes / 60} sa {minutes % 60} dk" : $"{minutes} dk";
-            Line("Tahmin", $"{r.FilamentG:0.#} g · {r.FilamentM:0.##} m · {time} · {r.Layers} katman", Res("B.Text"));
-            Caption($"%{o.Infill * 100:0} doluluk, {printer.Layer:0.##} mm katman, {printer.Nozzle:0.#} mm uç, {printer.Speed:0} mm/s; destek ve dolaşma payıyla tahmini.");
+            Line("Filament", $"{r.FilamentG:0.#} g · {r.FilamentM:0.##} m", Res("B.Text"));
+            Line("Baskı süresi", time, Res("B.Text"));
+            Line("Katman", r.Layers.ToString(CultureInfo.InvariantCulture));
+            Line("Doluluk", $"%{o.Infill * 100:0}");
+            Line("Katman kalınlığı", $"{printer.Layer:0.##} mm");
+            Line("Uç", $"{printer.Nozzle:0.#} mm");
+            Line("Hız", $"{printer.Speed:0} mm/s");
         }
 
         private static string FaceName(Vec3 down) =>
@@ -1253,8 +1258,11 @@ namespace RobotWin.Studio.Pages
             if (o == null || mesh == null) return;
             Section("Düzenleme: " + o.Name);
             var vs = _ed.SelectedVertexSet();
-            Line("Seçim", $"{vs.Count} n · {_ed.SelectedEdges().Count} k · {_ed.SelectedFaceList().Count} y");
-            Line("Ağ", $"{mesh.Vertices.Count} nokta · {mesh.Faces.Count} yüz");
+            Line("Seçili nokta", vs.Count.ToString(CultureInfo.InvariantCulture));
+            Line("Seçili kenar", _ed.SelectedEdges().Count.ToString(CultureInfo.InvariantCulture));
+            Line("Seçili yüz", _ed.SelectedFaceList().Count.ToString(CultureInfo.InvariantCulture));
+            Line("Ağ noktası", mesh.Vertices.Count.ToString(CultureInfo.InvariantCulture));
+            Line("Ağ yüzü", mesh.Faces.Count.ToString(CultureInfo.InvariantCulture));
             var topo = mesh.Topology();
             Line("Durum", topo.IsClosed ? "kapalı" : $"açık: {topo.BoundaryEdges} sınır, {topo.NonManifoldEdges} çoklu kenar", topo.IsClosed ? Res("B.Success") : Res("B.Warning"));
             if (vs.Count > 0)

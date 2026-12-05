@@ -4110,7 +4110,9 @@ asamalar:
     oncelik: P1
     kim: Ana oturum
     baglanti: /yol-haritasi/arayuz/#ui-sablon-kadraj
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-05
+    kanit: tools/scripts/frame_check.py (66/66)
     not: '5 Aralık''ta 0.12.0''ın dış görsel incelemesinden ve ekran görüntülerinin kendi incelememizden eklendi.'
   - id: ui-gezgin-arama
     baslik: 'Proje gezgininde arama ve süzme'
@@ -4987,6 +4989,24 @@ asamalar:
     kim: Test ve API oturumu
     dis: 'AI 27'
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
+  - id: ui-durum-cumleleri
+    baslik: 'Durum mesajlarında talimat cümlesi kalmasın'
+    ayrinti: 'Durum çubuğundaki ve araçların mesajlarındaki yaklaşık 80 talimat cümlesi (… tıklayın, Önce … seçin) duruma ya da uyarıya döner: Seçili yüz yok, Montaj kuruldu: 1 proje, 7 parça. Bir dil testi yeni bir talimat cümlesini yakalar.'
+    alan: Arayüz
+    oncelik: P2
+    kim: Ana oturum
+    durum: yapilacak
+    dis: 'kullanıcı'
+    not: '5 Aralık''ta montajın açılış mesajında görüldü; o mesaj düzeltildi.'
+  - id: render-yeni-fizik
+    baslik: 'Render ve analizde yeni fizik: manyetik alan, ısınan tel, ark, sigorta, indüksiyon'
+    ayrinti: 'Render türleri ve analiz katmanları 0.13''te gelen fiziği ayrıntılı gösterir: manyetik alanın çizgileri ve şiddet haritası zamanla, kablolara etkiyen kuvvetler, tellerin boyunca sıcaklık ve parlaklık, yalıtım durumu, erime ve ark anları (olay işaretiyle), sigortaların ısınması ve atma anı, indüksiyonla üretilen gerilim ve girdap akımı frenlemesi, sıcaklığın parçaların değerlerine etkisi. Her biri render kataloğunda kendi türü, analiz ağacında kendi düğümü; başsızda aynı katmanlar.'
+    alan: Render
+    oncelik: P1
+    kim: Ana oturum
+    durum: yapilacak
+    dis: 'kullanıcı'
+    not: '5 Aralık''ta kullanıcının isteğiyle eklendi (manyetik alan ve diğer yeni fizik render ve analizde de ayrıntılı olsun).'
 - id: s014
   surum: '0.14'
   ad: 'Gerçek donanım, dijital ikiz ve fizik genişlemeleri'

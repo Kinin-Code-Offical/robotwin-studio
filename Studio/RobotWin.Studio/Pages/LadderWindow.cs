@@ -473,7 +473,7 @@ namespace RobotWin.Studio.Pages
             if (!keepFocus) Check();
             _loading = true;
             var cell = Selected;
-            _selectedText.Text = _selected is { } s ? $"Basamak {s.Rung + 1} · satır {s.Row + 1} · sütun {s.Col + 1}" : "Bir hücre seçin";
+            _selectedText.Text = _selected is { } s ? $"Basamak {s.Rung + 1} · satır {s.Row + 1} · sütun {s.Col + 1}" : "Seçim yok";
             if (!_operand.IsKeyboardFocusWithin) _operand.Text = cell?.Operand ?? string.Empty;
             if (!_param.IsKeyboardFocusWithin) _param.Text = cell?.Param ?? string.Empty;
             if (!_reset.IsKeyboardFocusWithin) _reset.Text = cell?.Reset ?? string.Empty;

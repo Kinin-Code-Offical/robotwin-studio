@@ -35,7 +35,7 @@ namespace RobotWin.Studio.Pages
                 int cols = Math.Max(1, (int)((avail + gap) / (min + gap)));
                 Resources["Lib.CardWidth"] = Math.Floor((avail + gap) / cols - gap);
             };
-            Subtitle.Text = $"{Lib.Presets.Count} gerçek parça · {Lib.Parts.Count()} simülasyon modeli · {Lib.Categories.Count()} kategori. Her parçanın elektriksel modeli, PCB kılıfı ve bacak eşleşmesi var.";
+            Subtitle.Text = $"{Lib.Presets.Count} gerçek parça · {Lib.Parts.Count()} simülasyon modeli · {Lib.Categories.Count()} kategori";
             BuildCategoryChips();
 
             Filter();

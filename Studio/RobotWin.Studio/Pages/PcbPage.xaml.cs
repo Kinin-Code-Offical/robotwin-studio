@@ -394,7 +394,8 @@ namespace RobotWin.Studio.Pages
             BoardPanel.Children.Add(_selectionHost);
 
             BoardPanel.Children.Add(Overline("Kart"));
-            BoardPanel.Children.Add(Caption($"{board.LayerCount} bakır katman · {board.Stackup.Thickness:0.##} mm · dış bakır {BoardStackup.UmToOz(board.Rules.CopperThicknessUm):0.#} oz{(board.Stackup.AllowBlindBuriedVias ? " · kör/gömülü via" : string.Empty)}", 0));
+            BoardPanel.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(("Bakır katman", board.LayerCount.ToString(CultureInfo.InvariantCulture)), ("Kalınlık", $"{board.Stackup.Thickness:0.##} mm"),
+                ("Dış bakır", $"{BoardStackup.UmToOz(board.Rules.CopperThicknessUm):0.#} oz"), ("Kör/gömülü via", board.Stackup.AllowBlindBuriedVias ? "izinli" : null)));
             BoardPanel.Children.Add(Buttons(Button("Kart ayarları…", OnBoardSetup), Button("İstatistikler…", OnStatistics, tip: "Parçalar")));
             bool polygon = board.Outline.Count >= 3;
             if (!polygon)
@@ -574,7 +575,8 @@ namespace RobotWin.Studio.Pages
                 case Track t:
                 {
                     host.Children.Add(new TextBlock { Text = $"Yol · {t.Net}", Style = S("Text.Subtitle") });
-                    host.Children.Add(Caption($"{PcbLayers.DisplayName(t.Layer)} · {Canvas.Length(t.Length)} · sınıf {board.ClassNameFor(t.Net)} · {board.CurrentCapacity(t.Width, t.Layer):0.0} A · {Impedance.OfTrack(board, t.Layer, t.Width).Z0:0} Ω", 2));
+                    host.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(("Katman", PcbLayers.DisplayName(t.Layer)), ("Uzunluk", Canvas.Length(t.Length)), ("Sınıf", board.ClassNameFor(t.Net)),
+                        ("Akım kapasitesi", $"{board.CurrentCapacity(t.Width, t.Layer):0.0} A"), ("Empedans", $"{Impedance.OfTrack(board, t.Layer, t.Width).Z0:0} Ω")));
                     host.Children.Add(Row("Genişlik (mm)", Number(t.Width, v => Edit($"{t.Net} yol genişliği {Fmt(v)} mm", () => t.Width = v), 0.05, 10)));
                     host.Children.Add(Row("Katman", Combo(board.CopperLayers(), t.Layer, l => Edit($"{t.Net} yolu {PcbLayers.DisplayName(l)} katmanına", () => t.Layer = l), PcbLayers.DisplayName), 130));
                     host.Children.Add(Buttons(
@@ -599,7 +601,7 @@ namespace RobotWin.Studio.Pages
                 {
                     host.Children.Add(new TextBlock { Text = $"Dolgu · {z.Net}", Style = S("Text.Subtitle") });
                     string state = !z.IsFilled ? "doldurulmadı" : ZoneFiller.IsOutdated(board, z) ? "güncel değil" : $"{z.FilledRegions.Count} ada, {z.FilledRegions.Sum(rg => rg.Area):0} mm²";
-                    host.Children.Add(Caption($"{PcbLayers.DisplayName(z.Layer)} · öncelik {z.Priority} · {state}", 2));
+                    host.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(("Katman", PcbLayers.DisplayName(z.Layer)), ("Öncelik", z.Priority.ToString(CultureInfo.InvariantCulture)), ("Durum", state)));
                     host.Children.Add(Buttons(
                         Button("Özellikler…", (_, _) => EditItem(z), true),
                         Button("Doldur", (_, _) => Edit($"{z.Net} dolgusu dolduruldu", () => ZoneFiller.FillAll(board))),
