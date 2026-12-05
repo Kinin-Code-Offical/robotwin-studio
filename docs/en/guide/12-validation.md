@@ -247,6 +247,7 @@ What the step leaves grows as the motion gets quicker for its size: a pendulum's
 | --- | --- | --- | --- | --- | --- |
 | <!--v:fem.cantilever-tip-->Cantilever tip deflection (Timoshenko) | 0.20156 mm | 0.19993 mm | −0.00163 mm | −0.81 % | −3 / +2 % |
 | <!--v:fem.tension-stress-->Tensile bar (steel, 100 × 10 × 10 mm, 1 kN): stress across the middle, F/A | 10.000 MPa | 10.000 MPa | 0 MPa | ≈0 % | ±2 % |
+| <!--v:fem.plastic-set-->The same bar pulled to 1.5 × its yield (250 MPa, hardening H 755 MPa) and let go: its permanent stretch (σ − σy)/H·L | 16562.50 µm | 16562.50 µm | 0 µm | ≈0 % | ±1 % |
 | <!--v:fem.tension-stretch-->Same, the end's stretch F·L/(E·A) | 5.0000 µm | 4.9979 µm | −0.0021 µm | −0.04 % | −3 / +1 % |
 | <!--v:fem.cantilever-root-->Cantilever root stress | 60.00 MPa | 60.06 MPa | +0.06 MPa | +0.11 % | ±5 % |
 | <!--v:fem.cantilever-quarter-->Cantilever σxx at L/4 | 45.00 MPa | 45.06 MPa | +0.06 MPa | +0.14 % | ±5 % |
@@ -267,6 +268,8 @@ What the step leaves grows as the motion gets quicker for its size: a pendulum's
 | <!--v:fem.load-transfer-->A 200 × 20 × 5 mm steel cantilever welded to a wall, 0.5 kg welded to its tip, solved from the weld's force and moment the render recorded from the physics: what the weld holds / the root's stress (T10; beam) | 6.445 N / 14.21 MPa | 6.445 N / 14.13; 14.21 MPa | 0 / −0.08; 0 MPa | 0 / −0.6 %; 0 % | ±2 % / ±10 %; ±2 % |
 
 **Test, source, conditions and validity:** `FemValidationTests`, `PartStudyTests`, `GridConvergenceTests`, `DynamicAnalysisTests`. References: beam theory (Euler–Bernoulli and Timoshenko), F/A and F·L/(E·A), Peterson's stress-concentration charts for a plate with a hole of finite width, the inertial balance of an accelerating bar. Conditions: material, size and load in the rows; quadratic T10 elements. Validity: linear elastic material and small displacements; beyond yield and buckling lie outside this table.
+
+**Plasticity** (`ElasticModel.SolvePlastic`): J2 (von Mises) plasticity with linear isotropic hardening from the material's yield, tensile strength and elongation. The stress at each Gauss point comes by radial return; each load increment's equilibrium by Newton's method on its consistent tangent (Simo and Taylor). It loads in steps and lets go in as many, and reports the permanent displacement, the equivalent plastic strain and the plastic work. Small strains. A bar below its yield keeps nothing; one at 1.5 × keeps exactly (σ − σy)/H of its length, in 44 iterations over its 20 steps. In the world, a flexible body's plastic hinges also count their work: a steel ruler bent past its plastic moment took 1.11 J for Mp × set/L 1.03 J.
 
 ## 3. Heat
 

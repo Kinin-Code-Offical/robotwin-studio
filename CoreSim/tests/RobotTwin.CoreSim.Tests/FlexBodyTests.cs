@@ -116,6 +116,11 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Single(events);
             Assert.True(s.Plastic);
             Assert.True(s.ResidualTip > 0.005, "the ruler keeps a set");
+            // [kalici-sekil-olcum] its hinge's work: about its plastic moment times the turn that left the set (its tip's set over its length)
+            var pl = p.FlexPlasticity(ruler.Id)!.Value;
+            double hinge = plastic * pl.PermanentTip / L;
+            _out.WriteLine($"plastic work {pl.PlasticWork * 1000:F2} mJ (Mp·set/L {hinge * 1000:F2} mJ)");
+            Assert.InRange(pl.PlasticWork, 0.7 * hinge, 1.5 * hinge);
         }
 
         /// <summary>[flex] A recording keeps the readings and the bent pieces: the replay draws the body as it was.</summary>

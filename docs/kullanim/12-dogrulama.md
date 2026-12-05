@@ -247,6 +247,7 @@ Adımın bıraktığı hata, hareket boyuna göre hızlandıkça büyür: sarkac
 | --- | --- | --- | --- | --- | --- |
 | <!--v:fem.cantilever-tip-->Konsol uç sehimi (Timoshenko) | 0,20156 mm | 0,19993 mm | −0,00163 mm | −0,81 % | −3 / +2 % |
 | <!--v:fem.tension-stress-->Çekme çubuğu (çelik, 100 × 10 × 10 mm, 1 kN): orta kesitte gerilme F/A | 10,000 MPa | 10,000 MPa | 0 MPa | ≈0 % | ±2 % |
+| <!--v:fem.plastic-set-->Aynı çubuk akmasının 1,5 katına çekilip bırakılınca (250 MPa, pekleşme H 755 MPa): kalıcı uzaması (σ − σy)/H·L | 16562,50 µm | 16562,50 µm | 0 µm | ≈0 % | ±%1 |
 | <!--v:fem.tension-stretch-->Aynı, uç uzaması F·L/(E·A) | 5,0000 µm | 4,9979 µm | −0,0021 µm | −0,04 % | −3 / +1 % |
 | <!--v:fem.cantilever-root-->Konsol kök gerilmesi | 60,00 MPa | 60,06 MPa | +0,06 MPa | +0,11 % | ±5 % |
 | <!--v:fem.cantilever-quarter-->Konsolda σxx (L/4) | 45,00 MPa | 45,06 MPa | +0,06 MPa | +0,14 % | ±5 % |
@@ -267,6 +268,8 @@ Adımın bıraktığı hata, hareket boyuna göre hızlandıkça büyür: sarkac
 | <!--v:fem.load-transfer-->Duvara kaynaklı 200 × 20 × 5 mm çelik konsol, ucunda kaynaklı 0,5 kg; render'ın fizikten kaydettiği kaynak kuvveti ve momentiyle: kaynağın taşıdığı / kökteki gerilme (T10; kiriş) | 6,445 N / 14,21 MPa | 6,445 N / 14,13; 14,21 MPa | 0 / −0,08; 0 MPa | 0 / −0,6 %; 0 % | ±2 % / ±10 %; ±2 % |
 
 **Test, kaynak, koşullar ve geçerlilik:** `FemValidationTests`, `PartStudyTests`, `GridConvergenceTests`, `DynamicAnalysisTests`. Referanslar: kiriş teorisi (Euler–Bernoulli ve Timoshenko), F/A ve F·L/(E·A), sonlu genişlikte delikli plaka için Peterson'un gerilme yığılması tabloları, ivmelenen çubukta atalet dengesi. Koşullar: malzeme, boyut ve yük satırlarda; ikinci derece T10 elemanlar. Geçerlilik: doğrusal elastik malzeme ve küçük yer değiştirme; akmanın ötesi ve burkulma bu tablonun dışında.
+
+**Plastisite** (`ElasticModel.SolvePlastic`): malzemenin akma, çekme dayanımı ve uzamasından doğrusal izotropik pekleşmeli J2 (von Mises) plastisitesi. Her Gauss noktasında gerilme radyal dönüşle bulunur; her yük artımının dengesi tutarlı teğeti üstünde Newton yöntemiyle (Simo ve Taylor). Adım adım yüklenir, aynı adımlarla bırakılır; kalıcı yer değiştirme, eşdeğer plastik şekil değiştirme ve plastik iş raporlanır. Küçük şekil değiştirmeler. Akmasının altında çekilen çubuk hiçbir şey tutmaz; 1,5 katında boyunun tam (σ − σy)/H'sini tutar, 20 adımında 44 yinelemede. Dünyada esnek gövdenin plastik mafsalları da işlerini sayar: plastik momentinin ötesinde bükülen çelik cetvel 1,11 J aldı, Mp × kalıcı/L 1,03 J.
 
 ## 3. Isı
 

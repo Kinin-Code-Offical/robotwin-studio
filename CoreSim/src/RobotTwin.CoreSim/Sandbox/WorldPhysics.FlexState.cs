@@ -89,6 +89,9 @@ namespace RobotTwin.CoreSim.Sandbox
             public Vec3[] Rest = Array.Empty<Vec3>();   // each joint's rest angles (twist, swing about A, swing about B), rad
             public double SideA, SideB;          // the section's sides along A and along B (m)
             public double Yield, Length, Piece;  // Pa, m, m (ℓ)
+
+            /// <summary>[kalici-sekil-olcum] The work its plastic hinges have taken (J): the moment they yield at times the turn they take.</summary>
+            public double PlasticWork;
             public double Centre0;               // the root piece's centre along the beam, from the beam's centre (m)
             public bool Rod;                     // [flex-rod] a round section: a solid rod or a tube
             public double RodOuter, RodInner;    // its radii (m)
@@ -184,6 +187,10 @@ namespace RobotTwin.CoreSim.Sandbox
         /// at its two ends (the clamp's at a static root); a plate's piece, in its lattice's order, the stress of its own cell
         /// (its moments from the turns of the sides it has); null for any other object.
         /// </summary>
+        /// <summary>[kalici-sekil-olcum] The work a flexible body's plastic hinges have taken (J), and its tip's permanent set now (m); null for a part that is not one.</summary>
+        public (double PlasticWork, double PermanentTip)? FlexPlasticity(string objectId) =>
+            _items.TryGetValue(objectId, out var it) && it.FlexInfo is { } f ? (f.PlasticWork, f.Last.ResidualTip) : null;
+
         public double[]? FlexPieceStresses(string objectId)
         {
             if (!_items.TryGetValue(objectId, out var it) || it.FlexInfo is not { } f || it.Flex == null) return null;
@@ -641,6 +648,7 @@ namespace RobotTwin.CoreSim.Sandbox
                         double cap = mp + hard * k * turned;   // [d5-4] hardened by the plastic turn it has taken
                         if (k <= 0 || Math.Abs(k * e) <= cap) return e;
                         double d = (Math.Abs(k * e) - cap) / (k * (1 + hard));
+                        f.PlasticWork += (cap + 0.5 * hard * k * d) * d;   // [kalici-sekil-olcum] its moment, hardening over the turn
                         r += Math.Sign(e) * d;
                         turned += d;
                         moved = true;
@@ -705,6 +713,7 @@ namespace RobotTwin.CoreSim.Sandbox
                         if (m > cap && m > 0)
                         {
                             double keep = hardens ? 1 - (m - cap) / (m * (1 + hard)) : cap / m;
+                            if (kb > 0) f.PlasticWork += cap * (m - cap) / (kb * (hardens ? 1 + hard : 1));   // [kalici-sekil-olcum]
                             if (hardens && kb > 0) gy += (m - cap) / (kb * (1 + hard));
                             e1 *= keep;
                             e2 *= keep;
