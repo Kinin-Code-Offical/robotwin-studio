@@ -240,7 +240,15 @@ f768cdca'dan sonraki derleme, ayrı test profili, İngilizce arayüz, RobotWin p
     şablonda karşı yanda 150 mm'ye varıyor (aralık 299,7 mm), sıfırdan kurulanda 167 mm'ye çıkıyor. Bırakıldığı
     yükseklikten öteye çıkıyorsa salınıma enerji ekleniyor. Olası neden: montajda kol ile yatak iç içe ("çakışma 676 mm²"
     uyarısı); şablonda kol yatağın yanında. Ayrıca sıfırdan kurulan parçalar model gövdesi, dosyada boyutları
-    100 × 100 × 100 mm görünüyor. *İncelenecek: fizik.*
+    100 × 100 × 100 mm görünüyor. **Kapandı** (2cbdc7b9, fizik oturumu): fark şablondaymış. Kola sabit top sürtünmeli
+    bir tekerlek gibi davranıp şablonun salınımından enerji alıyordu. Düzeltmeden sonra aynı dünyalarla yeniden koşu:
+
+    | Ölçüm | Şablon | Sıfırdan |
+    |---|---|---|
+    | Top x periyodu | 1,1083 s | 1,1090 s (+%0,1) |
+    | Top x aralığı | 317,0 mm | 317,3 mm (+%0,1) |
+    | Top z aralığı | 47,5 mm | 47,6 mm (+%0,4) |
+    | Top en yüksek hız | 0,946 m/s | 0,947 m/s (+%0,1) |
    - Görülenler:
      - Pencere büyütülünce ya da F11 ile tam ekrana geçilince seçim çerçevesi ve taşıma tutamaçları parçanın eski
        ekran yerinde kalıyor; parça yeniden seçilene kadar yanlış yerde. *Açık.*
@@ -252,3 +260,16 @@ f768cdca'dan sonraki derleme, ayrı test profili, İngilizce arayüz, RobotWin p
      - Denetçinin yüzey bölümünde açıklama paragrafı: "The material's own surface. Thermal emissivity …". *Açık.*
      - Dünyada montajın üstündeki bilgi kartı montajın değil kök parçanın adını ve kütlesini gösteriyor ("Yatak
        6,5 g"). *Gözlem.*
+9. Beşinci tur (6 Aralık, ccfcafec'ten sonraki derleme; pencere ekranın solunda, denetçi Claude penceresinin kaplamasından uzak):
+   - Bağ satırının sağ tık menüsünde yalnız "Detach (Del)" var; bağı kaldırıyor. Bağın eksenini ya da türünü değiştirmenin
+     yolu menüde yok (denetçideki eksen düğmeleri bu turda denenmedi). *Gözlem.*
+   - 3B görünümde parçaya sağ tık: üstte simge satırı, "Connections (1)", sonra öbür seçenekler.
+   - Malzeme değişince kütle yeniden hesaplanıyor (çelik topta 263 g; ahşapta 16,6 g; PETG'de doluluk satırı geliyor, metalde
+     ve ahşapta yok).
+   - **Mass kutusu malzeme değişince "0" gösteriyor**; üstteki bilgi kartı ve "Automatic mass" doğru değeri veriyor. *Açık.*
+   - **Kutuya yazılan kütle malzeme değişince siliniyor:** 30 g yazılıp malzeme alüminyum yapılınca kütle 89 g'a döndü (ana
+     oturumun notunda yazılan kütle kalmalıydı). *Açık.*
+   - Bilgi ipucunda malzeme hâlâ iç adla: "Material STEEL". *Açık.*
+   - Denemeler geri alındı (top yine çelik, 263 g); dosya kaydedilmedi.
+   - Denenmeyenler (tur kullanıcı isteğiyle durdu): araç çubuğundaki kütle düğmesi, yeni proje akışı.
+
