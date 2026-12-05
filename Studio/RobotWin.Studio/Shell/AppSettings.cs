@@ -353,7 +353,7 @@ namespace RobotWin.Studio.Shell
             if (Unattended.Active) return new AppSettings();   // snapshots, bench, self-test: the defaults, never the user's
             try
             {
-                if (File.Exists(StorePath)) return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(StorePath)) ?? new AppSettings();
+                if (File.Exists(StorePath)) return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(StorePath), Json) ?? new AppSettings();
                 // [setup] A user's first start: the language chosen in the installer (install.json beside the exe).
                 var first = new AppSettings();
                 string? chosen = Updates.InstallProfile.Current?.Language;
@@ -376,13 +376,24 @@ namespace RobotWin.Studio.Shell
             return new AppSettings();
         }
 
+        /// <summary>
+        /// [ux] How the settings are written and read: a window never placed yet keeps its place as NaN
+        /// (<see cref="WindowLeft"/>, <see cref="WindowTop"/>), which plain JSON refuses: a first start (no settings file)
+        /// stopped on its splash when a page saved a setting before the window had been placed.
+        /// </summary>
+        public static readonly JsonSerializerOptions Json = new JsonSerializerOptions
+        {
+            WriteIndented = true,
+            NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals,
+        };
+
         public void Save()
         {
             try
             {
                 if (!Unattended.Active)   // after a snapshot, bench or self-test the user's settings are as they were
                 {
-                    SafeFile.WriteAllText(StorePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));   // [atomic]
+                    SafeFile.WriteAllText(StorePath, JsonSerializer.Serialize(this, Json));   // [atomic]
                 }
             }
             catch (IOException)

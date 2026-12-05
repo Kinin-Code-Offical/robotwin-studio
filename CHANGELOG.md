@@ -47,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A first start (no settings yet) stopped on the splash screen: a page saved a setting before the window had a place, and the not-yet-placed window position could not be written; the settings now keep it and the app opens to its welcome.
 - Status lines in the Monte Carlo and analysis readers, the SDK build, the HMI alarms and the project check say the state only.
 - **Circuit, PCB and code no longer mix (proje-gezinme):** the schematic, PCB and code pages show the document in hand, not the last circuit that was active. With a world open they go to its board. The explorer lists the open world's boards, each with its schematic, PCB and code, and a circuit's views open that circuit first. The code page lists the boards of the document in hand once each: a world board opened for editing stood twice, and another open world's boards mixed in. The Montaj is the circuit in hand's; a world asks for none, and none is made unasked. A plain Arduino's code opens without turning it into a board design. An untouched empty circuit is no tab beside other documents. The explorer no longer rebuilds its list twice a second, which closed a row's right-click menu. A check (`--fault nav-e2e`) walks these ways through the real pages.
 - The part editor's object menu offers Rename (F2); the merge-by-distance, linear array, rib and spin dialogs, the DRC/ERC exception and the camera view name ask only for their values, without a paragraph.
