@@ -101,7 +101,7 @@ namespace RobotWin.Studio.Shell
 
             Content = CardWindow.Card(this, panel);   // [siniflar] the dialogs' one card
 
-            _where.Text = AppSettings.Current.ProjectsFolder is { Length: > 0 } f ? f : ProjectActions.DefaultRoot;
+            _where.Text = ProjectActions.Root;
             _name.TextChanged += (_, _) =>
             {
                 if (!_naming) _named = true;

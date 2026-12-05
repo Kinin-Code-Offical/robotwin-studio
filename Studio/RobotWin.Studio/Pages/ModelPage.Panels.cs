@@ -105,6 +105,7 @@ namespace RobotWin.Studio.Pages
                 Foreground = !o.Visible ? Res("B.TextDisabled") : active ? Res("B.Text") : selected ? Res("B.Text") : Res("B.TextSecondary"),
                 FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal
             };
+            Shell.Lang.SetKeep(name, true);   // [lang] a name is the document's own, made in the language in use ("Taban" stood as "Base")
             Grid.SetColumn(name, 2);
             grid.Children.Add(name);
             var eye = new Button
@@ -182,7 +183,8 @@ namespace RobotWin.Studio.Pages
                 string text = box.Text.Trim();
                 if (commit && text.Length > 0 && text != o.Name)
                 {
-                    _ed.Do("Yeniden adlandırıldı: " + text, () => o.Name = text, ModelChange.Selection);
+                    Shell.Lang.UserName(text);   // [lang] shown as written wherever the part goes (a Montaj, a world)
+                    _ed.Do(Shell.Lang.T("Yeniden adlandırıldı") + ": " + Shell.Lang.Name(text), () => o.Name = text, ModelChange.Selection);   // the name as typed
                 }
                 else BuildOutliner();
             }
@@ -475,11 +477,15 @@ namespace RobotWin.Studio.Pages
             nameBox.LostKeyboardFocus += (_, _) =>
             {
                 string t = nameBox.Text.Trim();
-                if (t.Length > 0 && t != o.Name) _ed.Do("Yeniden adlandırıldı: " + t, () => o.Name = t, ModelChange.Selection);
+                if (t.Length > 0 && t != o.Name)
+                {
+                    Shell.Lang.UserName(t);   // [lang] shown as written wherever the part goes (a Montaj, a world)
+                    _ed.Do(Shell.Lang.T("Yeniden adlandırıldı") + ": " + Shell.Lang.Name(t), () => o.Name = t, ModelChange.Selection);
+                }
             };
             Props.Children.Add(nameBox);
             string kind = o.Reference is { } rf
-                ? (rf.Kind == ReferenceKind.Plane ? "Referans düzlem" : rf.Kind == ReferenceKind.Axis ? "Referans eksen" : "Referans nokta") + " · katı yok, yalnız ölçü yeri"
+                ? (rf.Kind == ReferenceKind.Plane ? "Referans düzlem" : rf.Kind == ReferenceKind.Axis ? "Referans eksen" : "Referans nokta")
                 : o.Primitive != null
                 ? (o.Primitive.Kind == PrimitiveKind.Part ? RobotParts.Find(o.Primitive.Template)?.Name ?? "Parça" : PrimitiveSchema.Name(o.Primitive.Kind)) + " · parametrik"
                 : $"Düzenlenebilir ağ · {o.LocalMesh().Vertices.Count} nokta, {o.LocalMesh().Faces.Count} yüz";
@@ -836,17 +842,24 @@ namespace RobotWin.Studio.Pages
         {
             Section("Malzeme ve baskı");
             var combo = new ComboBox { Margin = new Thickness(0, 0, 0, 6) };
-            foreach (var m in ModelMaterials.All) combo.Items.Add(new ComboBoxItem { Content = $"{m.Name}  ·  {m.Density:0} kg/m³", Tag = m.Name });
+            foreach (var m in ModelMaterials.All) combo.Items.Add(new ComboBoxItem { Content = $"{Shell.Lang.T(m.Name)}  ·  {m.Density:0} kg/m³", Tag = m.Name });   // [lang] the key stays Turkish (files keep it)
             combo.SelectedItem = combo.Items.Cast<ComboBoxItem>().FirstOrDefault(i => string.Equals((string)i.Tag, ModelMaterials.Get(o.Material).Name, StringComparison.OrdinalIgnoreCase));
             combo.SelectionChanged += (_, _) =>
             {
                 if (combo.SelectedItem is ComboBoxItem it && (string)it.Tag != o.Material)
                 {
                     var objs = _ed.SelectedObjects.ToList();
-                    _ed.Do("Malzeme: " + it.Tag, () =>
+                    _ed.Do(Shell.Lang.T("Malzeme") + ": " + Shell.Lang.T((string)it.Tag), () =>
                     {
-                        foreach (var x in objs) x.Material = (string)it.Tag;
-                    }, ModelChange.Selection);
+                        foreach (var x in objs)
+                        {
+                            // a part not painted by hand takes the material's own colour (plywood stood grey)
+                            bool plain = string.Equals(x.Color, new ModelObject().Color, StringComparison.OrdinalIgnoreCase)
+                                || string.Equals(x.Color, ModelMaterials.Get(x.Material).Color, StringComparison.OrdinalIgnoreCase);
+                            x.Material = (string)it.Tag;
+                            if (plain) x.Color = ModelMaterials.Get(x.Material).Color;
+                        }
+                    }, ModelChange.Selection | ModelChange.Geometry);   // the view redrawn: the colour may change
                 }
             };
             Props.Children.Add(combo);

@@ -46,6 +46,30 @@ public class LangTests
     }
 
     [Fact]
+    public void NamesTheUserGaveAndFileNamesStayAsWritten()
+    {
+        // [lang] a part named "Kol 1" stood as "Arm 1" (a pattern of templates' names), its file in a status too
+        Lang.LoadJson("en", """{ "strings": { "Zıpkın": "Harpoon", "Yeniden adlandırıldı": "Renamed", "parça": "parts" }, "patterns": { "Kol {n}": "Arm {0}", "{a}: {b}": "{0}: {1}", "{a} · {b}": "{0} · {1}" } }""");
+        try
+        {
+            Assert.Equal("Arm 1", Lang.T("Kol 1"));   // a template's object, as before
+            Assert.Equal("Kol 1.rwmodel", Lang.T("Kol 1.rwmodel"));
+            Assert.Equal("Renamed: Kol 1.rwmodel", Lang.T("Yeniden adlandırıldı: Kol 1.rwmodel"));
+            // a text joined from parts that ends in a file's name is still translated part by part
+            Assert.Equal("parts · Circuit.rwproj", Lang.T("parça · Circuit.rwproj"));
+            // a name marked as the user's, and a name registered as one
+            Assert.Equal("Renamed: " + Lang.Name("Zıpkın"), Lang.T("Yeniden adlandırıldı: " + Lang.Name("Zıpkın")));
+            Assert.Equal("Harpoon", Lang.T("Zıpkın"));
+            Lang.UserName("Zıpkın");
+            Assert.Equal("Zıpkın", Lang.T("Zıpkın"));
+        }
+        finally
+        {
+            Lang.Load("tr");
+        }
+    }
+
+    [Fact]
     public void AYesNoChoiceReadsAsWords()
     {
         // [ui-anahtar] a setting's "true" and "false" are shown as words, the other choices as the pack has them

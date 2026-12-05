@@ -33,3 +33,38 @@ Kurulum: geliştirme derlemesi, `ROBOTWIN_PROFILE` ile ayrı bir test profili (k
      tek hat oldu. Soldaki 5 V/GND'den çıkan kablolar da Arduino gövdesinin içinden geçiyordu. **Düzeltildi:** son
      ayak, başka hatların pinlerine, kablolarına ve parça gövdelerine değmeyen bir ızgara yolu buluyor
      (`Editor/SchematicCanvas.WireRoute.cs`).
+5. Kaydedildi (Ctrl+S), uygulama kapatılıp yeniden açıldı.
+   - **Ayarlar her açılışta sıfırlanıyordu.** Durum çubuğu: "The settings did not read (… could not be converted to
+     System.Double. Path: $.WindowLeft …)". Pencere hiç yerleşmemişken konum NaN olarak yazılıyor; okuyan seçenekler
+     dosyada `Current = Load()`'dan sonra tanımlı olduğu için yükleme sırasında henüz kurulmamıştı ve NaN okunamadı.
+     Sonuç: dil, tema her açılışta varsayılan, hoş geldin penceresi her seferinde yeniden. Ayarları dışa aktarmak da
+     NaN'da çöküyordu. **Düzeltildi** (`Shell/AppSettings.cs`, `Pages/SettingsPage.More.cs`).
+   - Son çalışmalar kartında her yeni projenin adı "Circuit"ti (projenin devre dosyası); kullanıcının yazdığı
+     "Servo kol" ise alt satırda "Servo arm" diye çevrilmişti. Gezgin başlığı da "Servo arm" gösteriyordu.
+     **Düzeltildi:** proje klasöründeki dosyanın kartı projenin adıyla, adlar çevrilmeden.
+   - Ayarlar'daki "Proje klasörü" kullanılmayan eski bir alanı değiştiriyordu; Yeni proje başka bir alanı okuyor.
+     **Düzeltildi:** ikisi aynı kök (`ProjectActions.Root`).
+6. Kod: Code → sketch.ino klavyeyle satır satır yazıldı (şablonun kütüphanesiz tarama kodunun aynısı).
+   - Enter'dan sonra girinti geliyor; `}` yazınca satır geri çekilmiyordu. Geri çekme yalnız ABD klavyesindeki
+     Shift+] tuşuna bağlıydı, Türkçe klavyede `}` AltGr+0. **Düzeltildi:** yazılan karaktere bağlı.
+   - F7: derlendi, 2530 bayt flash (%7), 218 bayt RAM, hata yok, 1,7 s.
+7. Parça: gezgin + → Part. Parça editörü açılıyor, gezginde Parts › Part.
+   - Sekme şeridinde parça için sekme yok; "Circuit •" (sonra boş "New Circuit") sekmesi seçili duruyor. *Açık.*
+   - Şekil ekle → "box" araması → Enter: 20 mm küp.
+   - **Sayı alanına tıklayıp yazmak değeri bozuyordu:** imleç metnin ortasına düşüyor, "20 mm" + 140 → "20 mm140"
+     (sessizce reddedildi), "20" + 18 → "2018 mm". **Düzeltildi:** her sayı kutusu ilk tıkta tüm değeri seçiyor
+     (`Theme/NumberCheck.cs`: model, şema, PCB, dünya alanlarının hepsi).
+   - Yükseklik değişince kutu zemine oturmuyor (merkez Z=10 kaldı: 18 mm'de 1 mm havada, 2018 mm'de zeminin altında).
+     *Açık.*
+   - Kutunun adı "Taban" yapıldı: parça listesinde ve durum çubuğunda "Base" diye çevrildi. **Düzeltildi.**
+   - Malzeme listesinde NAYLON, AKRİLİK, KONTRPLAK, ALÜMİNYUM, ÇELİK, KARBON, KAUÇUK İngilizce arayüzde Türkçe.
+     **Düzeltildi.** Şablon tabanı "AHŞAP" kullanıyor ama parça malzemelerinde yok; en yakını kontrplak.
+   - Malzeme seçmek rengi değiştirmiyordu (kontrplak gri kalıyordu); renk kutusu değişse de görünüm yeniden
+     çizilmiyordu. **Düzeltildi:** elle boyanmamış parça malzemenin rengini alıyor ve görünüm yenileniyor.
+   - Kütle 151,2 g (140 × 100 × 18 mm kontrplak); şablonun notu ≈150 g. Uyuşuyor.
+   - **Ctrl+S parçayı değil devreyi kaydediyordu** (odak sağ paneldeyken, ya da Dosya › Kaydet ile): durum
+     "Saved: Circuit.rwproj", parça dosyası boş kalmıştı. **Düzeltildi.**
+   - Parça listesindeki satıra tıklamak parçayı seçmedi; görünümde tıklamak seçti. *İncelenecek.*
+   - Gezginde Rename ile "Taban" yapıldı; parça sayfası eski yolu tuttu, sonraki Ctrl+S "Part.rwmodel"i yeniden
+     yazdı: projede aynı parça iki kez. Silinen açık parça da kaydedince geri geliyordu. **Düzeltildi.**
+   - Son çalışmalar kartında "1 bodies". **Düzeltildi** (tekil biçimler).

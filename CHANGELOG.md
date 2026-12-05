@@ -47,6 +47,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Settings were lost at every start** when the window had never been placed: its position was saved as NaN and the reader's options were set up after the settings were loaded (static fields in written order), so the file read as broken, the language and theme went back to their defaults and the welcome came again. Exporting the settings then crashed. Found building the servo arm from scratch (docs/gelistirici/test/sifirdan-projeler.md).
+- **Ctrl+S on the part page saved the circuit, not the part**, when the focus was in a side panel or through File › Save. A part renamed or deleted in the explorer while open now follows its file (a save wrote the old file again: the project had the part twice).
+- **A number box takes its whole value on the first click:** typing went where the caret fell ("20 mm" + 140 read "20 mm140" and was refused; + 18 read "2018 mm"). Every number box (part, circuit, board, world).
+- **Names the user gave are no longer translated:** a project "Servo kol" stood as "Servo arm" in the explorer and on its card, a part "Taban" as "Base", "Kol 1.rwmodel" as "Arm 1.rwmodel" in a status, "Kol 2" as "Arm 2" in a Montaj. File names are never translated, and the project's and documents' names and the names typed are kept as written.
+- A recent project's card is called by the project's name (every new project's card said "Circuit"); "1 bodies" and the like read in the singular.
+- The settings' project folder is the one New project uses (it set another, unused one).
+- `}` pulls the line back on any keyboard (only the US key did; on a Turkish keyboard `}` is AltGr+0).
+- The part materials and the fuses are in English in the English interface (NYLON, PLYWOOD, "Mini blade fuse 5 A"…), and so is the main board's name ("Ana kart"). A material picked gives a part not painted by hand its colour, and the view is redrawn (plywood stayed grey).
+- A Montaj laid jumpers from a board to itself: an Uno's GND1 cabled to its own GND2 and GND3, which it joins inside. Test: PinsJoinedInsideAPartGetNoCableToThemselves.
+- A reference's inspector no longer explains itself ("no solid, only a place to measure from").
 - **The tablecloth no longer sinks into the table's edges** (h-kumas-masa): a cloth's triangles collide as well as its particles, as plates of its collision radius, pushed out of a box or hull by separating axes and out of a round body by its signed distance. In the cloth template the triangles between particles on the top and particles hanging down the side cut 12 mm into the table's edge, and the top showed through the cloth; now no point of the cloth lies inside the table. A triangle does not collide with the body it is pinned to. Tests: ClothTests
 - A first start (no settings yet) stopped on the splash screen: a page saved a setting before the window had a place, and the not-yet-placed window position could not be written; the settings now keep it and the app opens to its welcome.
 - Status lines in the Monte Carlo and analysis readers, the SDK build, the HMI alarms and the project check say the state only.

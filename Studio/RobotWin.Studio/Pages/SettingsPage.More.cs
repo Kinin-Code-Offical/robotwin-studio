@@ -298,7 +298,7 @@ namespace RobotWin.Studio.Pages
             if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
             try
             {
-                File.WriteAllText(dlg.FileName, JsonSerializer.Serialize(S, new JsonSerializerOptions { WriteIndented = true }));
+                File.WriteAllText(dlg.FileName, JsonSerializer.Serialize(S, AppSettings.Json));   // a window not placed yet is NaN
                 Workspace.Current.Status = "Ayarlar dışa aktarıldı: " + dlg.FileName;
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
@@ -313,7 +313,7 @@ namespace RobotWin.Studio.Pages
             if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
             try
             {
-                var other = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(dlg.FileName));
+                var other = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(dlg.FileName), AppSettings.Json);
                 if (other == null) throw new JsonException("boş dosya");
                 S.CopyFrom(other);
                 S.Save();

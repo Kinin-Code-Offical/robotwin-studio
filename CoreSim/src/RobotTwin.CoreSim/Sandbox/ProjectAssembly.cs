@@ -845,6 +845,16 @@ namespace RobotTwin.CoreSim.Sandbox
             string Pin(WorldObject o, string pin) => o.MirroredLeads ? pin == "A" ? "B" : pin == "B" ? "A" : pin : pin;
 
             var wanted = new List<(CableEnd A, CableEnd B, double Awg, string Color, string Net)>();
+            // A pin joined inside its part to another (an Uno's GND1, GND2, GND3): which of those groups it is in, or null.
+            string? Inside(NetConnection c)
+            {
+                var def = sch.FindPart(c.RefDes) is { } p ? library.Find(p.PartId) : null;
+                if (def == null) return null;
+                for (int g = 0; g < def.InternalConnections.Count; g++)
+                    if (Array.IndexOf(def.InternalConnections[g], c.Pin) >= 0) return c.RefDes + "#" + g;
+                return null;
+            }
+
             int colour = 0;
             string[] signal = { "#F2A33B", "#2F7FD8", "#4CC38A", "#B07CF2", "#F2F2F2", "#E8C547" };
             foreach (var net in netlist.Nets.OrderBy(n => n.Name, StringComparer.Ordinal))
@@ -859,6 +869,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 double awg = ground || power ? 22 : 26;
                 CableEnd anchor;
                 IEnumerable<NetConnection> rest;
+                var reached = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 if (onPcb.Count > 0)
                 {
                     var best = onPcb.OrderBy(c => sch.FindPart(c.RefDes) is { } bp && library.Find(bp.PartId)?.Symbol == SymbolKind.Connector ? 0 : 1)
@@ -872,10 +883,14 @@ namespace RobotTwin.CoreSim.Sandbox
                         .ThenBy(c => c.RefDes, StringComparer.OrdinalIgnoreCase).ThenBy(c => c.Pin, StringComparer.Ordinal).First();
                     anchor = new CableEnd { ObjectId = objects[hub.RefDes].Id, Pin = Pin(objects[hub.RefDes], hub.Pin) };
                     rest = loose.Where(c => c != hub);
+                    if (Inside(hub) is { } joined) reached.Add(joined);
                 }
 
                 foreach (var c in rest)
                 {
+                    // a pin its part already joins inside to one cabled needs no cable: the Uno got jumpers from its GND1
+                    // to its own GND2 and GND3
+                    if (Inside(c) is { } group && !reached.Add(group)) continue;
                     var o = objects[c.RefDes];
                     wanted.Add((anchor, new CableEnd { ObjectId = o.Id, Pin = Pin(o, c.Pin) }, awg, col, pid + "/" + net.Name));
                 }

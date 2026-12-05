@@ -119,7 +119,8 @@ namespace RobotWin.Studio.Pages
             });
             Card("Dosyalar", "Yeni projelerin klasörü ve son açılanlar listesi.", c =>
             {
-                c.Children.Add(Text("Proje klasörü", S.ProjectFolder, v => S.ProjectFolder = v, "Yeni projeler için varsayılan klasör (yedek klasörü ayrıca seçilmediyse yedekler de burada)."));
+                // the folder New project offers (it set another, unused one: a project went where it always had)
+                c.Children.Add(Text("Proje klasörü", ProjectActions.Root, v => S.ProjectsFolder = v.Trim(), "Yeni projeler için varsayılan klasör."));
                 c.Children.Add(Choice("Son dosyalar listesi", new[] { ("5", 5), ("10", 10), ("20", 20) }, S.RecentFileCount, v =>
                 {
                     S.RecentFileCount = v;

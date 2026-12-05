@@ -4224,6 +4224,15 @@ asamalar:
     tarih: 2026-12-05
     kanit: docs/gelistirici/tasarim/proje-gezinme.md; --snapshot --fault nav-e2e (17/17); --fault montaj-e2e (12/12)
     not: '5 Aralık''ta kullanıcının "devre, PCB, kod birbirine girmiş" bildiriminden; hatalar koddan izlenerek bulundu.'
+  - id: montaj-proje
+    baslik: 'Montaj projenin kendi belgesi: devreleri ve parçaları birleştirir'
+    ayrinti: 'Montaj bir devrenin altında durmaz: projede kendi dosyası olan bir belge, gezginde Montajlar grubu, + menüsünde Montaj. Kurulum penceresi projenin bütün devrelerini (PCB''li ya da PCB''siz) ve bütün parça belgelerini listeler; devre ve parçanın sağ tık menüsünde Montaja ekle; gezginden sürükleyip bırakma. Canlı bağ sürer. Eski projelerin devre içindeki montajı ayrı belgeye çıkarılır.'
+    alan: Arayüz
+    oncelik: P1
+    kim: Ana oturum
+    durum: yapilacak
+    kanit: docs/gelistirici/tasarim/proje-gezinme.md (Montaj projenin kendi belgesi)
+    not: '5 Aralık: servo kol sıfırdan kurulurken Taban, Kol 1, Kol 2 parçaları montaja hiç giremedi; kullanıcı: "Assembly neden Circuit''in altında?" Tasarım onay bekliyor.'
   - id: cap-nokta
     baslik: 'Nesnenin kendi döndürme noktası'
     ayrinti: 'Tutamaç ve döndürme varsayılan olarak şeklin ortasında (çoğu parçanın konumu tabanı: tekerlek tabanının çevresinde dönüyordu). Bir nesnenin kendi döndürme noktası sağ tık → Döndürme noktası ile atanır: tıklanan nokta, şeklin ortası, tabanın ortası ya da konumu; geri alınır, dünyayla kaydedilir, fiziği değiştirmez.'

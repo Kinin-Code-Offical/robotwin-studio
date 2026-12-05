@@ -376,5 +376,35 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(first, w.Objects.Count);
             Assert.DoesNotContain(w.Cables, c => c.ProjectNet!.StartsWith(b.ProjectId));
         }
+
+        /// <summary>
+        /// Pins a part joins inside (an Uno's GND1, GND2, GND3) are one place for the cables: a servo arm drawn from
+        /// scratch (each servo's ground to its own GND pin) got two jumpers from the Uno to itself.
+        /// </summary>
+        [Fact]
+        public void PinsJoinedInsideAPartGetNoCableToThemselves()
+        {
+            var sch = new Schematic { Title = "Servo kol" };
+            var uno = sch.AddPart(Lib, "arduino-uno", new GridPoint(10, 10));
+            var m1 = sch.AddPart(Lib, "servo-sg90", new GridPoint(40, 4));
+            var m2 = sch.AddPart(Lib, "servo-sg90", new GridPoint(40, 20));
+            GridPoint Pin(SchematicPart part, string pin)
+            {
+                var p = Lib.Get(part.PartId).FindPin(pin) ?? throw new ArgumentException(part.PartId + " has no pin " + pin);
+                return part.Transform(p.X, p.Y);
+            }
+
+            sch.AddWire(Pin(uno, "D9"), Pin(m1, "SIG"));
+            sch.AddWire(Pin(uno, "D10"), Pin(m2, "SIG"));
+            sch.AddWire(Pin(uno, "5V"), Pin(m1, "V+"));
+            sch.AddWire(Pin(uno, "5V"), Pin(m2, "V+"));
+            sch.AddWire(Pin(uno, "GND1"), Pin(m1, "GND"));
+            sch.AddWire(Pin(uno, "GND2"), Pin(m2, "GND"));
+
+            var w = ProjectAssembly.Build(new ProjectPackage { Schematic = sch }, Lib);
+            foreach (var c in w.Cables) _out.WriteLine($"{c.A.ObjectId}:{c.A.Pin} -> {c.B.ObjectId}:{c.B.Pin}");
+            Assert.DoesNotContain(w.Cables, c => c.A.ObjectId == c.B.ObjectId);
+            Assert.Equal(6, w.Cables.Count);   // the template's six: signal, power and ground to each servo
+        }
     }
 }

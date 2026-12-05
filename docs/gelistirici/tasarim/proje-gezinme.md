@@ -39,13 +39,14 @@ modelini yazar.
 
 - **Sıra yok.** Proje bir klasör; içindeki her belge kendi başına: devre, parça, montaj, dünya, çalışma.
 - **Gezgin tek yol.** Her belge bir satır, görünümleri altında:
-  - Devre → Şema, PCB, Kod, Montaj
+  - Devre → Şema, PCB, Kod
   - Dünya → kartları → her kartın Şema, PCB, Kod'u
-  - Parça → Parça düzenleyicisi; Montaj → Montaj
+  - Parça → Parça düzenleyicisi; Montaj → Montaj (projenin kendi belgesi, aşağıda)
 - **Devre düzenleyicileri bağlamdaki devreyi gösterir:** gezginde seçilen devre dosyası ya da bir dünyanın kartı. Başlık
   hangisi olduğunu söyler: `Servo kol › Arduino Uno R3 › Kod`.
 - **Hayalet devre yok.** Açık devre yoksa Şema/PCB/Kod "Devre açık değil" der.
-- **Montaj yalnız bir devreden açılır.** Dünya etkinken Montaj istenmez.
+- **Montaj projenin belgesi:** devreleri ve parçaları birleştirir, bir devrenin altında durmaz (aşağıda). Dünya
+  etkinken Montaj istenmez.
 - **Kod sayfası yalnız bağlamdaki devrenin kartlarını gösterir;** her kartın tek kodu vardır.
 - **Kısayollar bağlama göre çalışır.** Ctrl+1/2/3 bağlamdaki devrenin görünümünü açar. Dünya etkinken seçili kartın (tek
   kart varsa onun) görünümünü açar.
@@ -60,3 +61,34 @@ modelini yazar.
 
 Her adımdan sonra uygulama elle denenir: şablon dünyası aç → kartın şeması, PCB'si, kodu; yeni devre → şema, PCB, kod,
 montaj; iki devre ve bir dünya birlikte açıkken her birinin görünümleri.
+
+## Montaj projenin kendi belgesi (5 Aralık akşam, onay bekliyor)
+
+Kullanıcı: "Assembly neden Circuit'in altında? Montaj parçaları ve birden fazla devreyi birleştiren kısım değil mi?"
+Servo kolu sıfırdan kurarken görüldü (`docs/gelistirici/test/sifirdan-projeler.md`).
+
+**Bugün:**
+- Montaj bir devre dosyasının içinde saklanan bir dünya (`ProjectPackage.Montaj`, `montaj/montaj.rwworld`). Gezginde o
+  devrenin altında "Assembly" satırı; yalnız o devreden açılıyor.
+- Kurulum penceresi o devreyi (ve dosyadan seçilen başka bir devreyi) ve yalnız Parça sayfasında o an açık olan modeli
+  sunuyor. Projedeki parça belgeleri (Taban, Kol 1, Kol 2) seçilemiyor. Paletten ya da gezginden sürükleyerek de
+  eklenemiyor. Sıfırdan kurulan servo kolda üç parça montaja hiç giremedi.
+
+**Hedef:**
+1. Montaj projenin bir belgesi, kendi dosyasıyla (`<ad>.rwasm`; içi bugünkü montaj dünyası ve kaynaklarının listesi).
+   Gezginde Devreler, Parçalar, Dünyalar gibi bir "Montajlar" grubu; "+" menüsünde Montaj. Bir projede birden çok
+   montaj olabilir (iki robot gibi).
+2. Devrenin altındaki "Assembly" satırı kalkar. Devrenin ve parçanın sağ tık menüsünde "Montaja ekle" (var olan bir
+   montaja ya da yenisine).
+3. Kurulum penceresi projenin bütün devrelerini (her biri PCB'li ya da PCB'siz) ve bütün parça belgelerini işaret
+   kutularıyla listeler. Başka bir klasörden dosya da eklenebilir.
+4. Gezginden montaj görünümüne sürüklenen devre ya da parça montaja girer.
+5. Canlı bağ bugünkü gibi sürer: kaydedilen devre ya da parça, açık montajlarda yerinde güncellenir
+   (`FollowSavedModel`, "Projeden güncelle"). Eklemler, cıvatalar ve kablolar korunur.
+6. Eski projeler: devre dosyasının içindeki montaj açılınca projeye ayrı bir belge olarak yazılır ve durum çubuğu
+   bunu söyler. Devre dosyasındaki kopya bir sürüm boyunca okunur, sonra bırakılır.
+7. Montaj bugünkü gibi dünyaya robot olarak eklenir.
+
+**Sıra:** biçim ve okuma (eski projeden çıkarma dahil) → gezgin grubu ve "+" → kurulum penceresinin listesi →
+"Montaja ekle" ve sürükle-bırak → testler (montaj e2e, eski proje dönüşümü).
+

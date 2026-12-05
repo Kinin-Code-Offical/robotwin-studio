@@ -68,6 +68,21 @@ namespace RobotWin.Studio.Theme
                 if (!_timer.IsEnabled) Hide();
             };
             box.Unloaded += (_, _) => Hide();
+            // A number is typed over: the first click into the box (or Tab) takes its whole value, so typing replaces it.
+            // A click landed the caret anywhere: "20 mm" typed 140 read "20 mm140" (refused), typed 18 read "2018 mm".
+            box.PreviewMouseLeftButtonDown += (_, e) =>
+            {
+                if (box.IsKeyboardFocusWithin || !box.IsEnabled) return;
+                box.Focus();
+                e.Handled = true;
+            };
+            // at once (keys typed right after the click came before a later selection: "110" read "1020"), and again after
+            // the box's own handlers, before any key (a bound value is edited as its formula: the text changes on focus)
+            box.GotKeyboardFocus += (_, _) =>
+            {
+                box.SelectAll();
+                box.Dispatcher.BeginInvoke(new Action(box.SelectAll), DispatcherPriority.Send);
+            };
         }
 
         private static readonly ConditionalWeakTable<TextBox, NumberCheck> Notes = new ConditionalWeakTable<TextBox, NumberCheck>();

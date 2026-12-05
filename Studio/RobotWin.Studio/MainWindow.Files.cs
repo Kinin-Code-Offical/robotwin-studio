@@ -283,6 +283,14 @@ namespace RobotWin.Studio
 
         private void OnSave(object sender, RoutedEventArgs e)
         {
+            // [proje] on the part page Ctrl+S (or File › Save) saves the part shown there: with the focus in its side
+            // panels the key came here and saved the circuit while the part stayed unsaved
+            if (_current == "model")
+            {
+                _model.SaveFile(saveAs: false);
+                return;
+            }
+
             var doc = W.ActiveDocument;
             if (doc.IsMontaj)
             {
@@ -298,6 +306,13 @@ namespace RobotWin.Studio
 
             if (W.FilePath == null) SaveAs();
             else Save(W.FilePath);
+        }
+
+        /// <summary>File › Save as (Ctrl+Shift+S): the part on the part page, else the document in hand.</summary>
+        private void SaveAsCommand()
+        {
+            if (_current == "model") _model.SaveFile(saveAs: true);
+            else SaveAs();
         }
 
         private bool SaveAs()

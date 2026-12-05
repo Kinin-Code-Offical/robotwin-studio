@@ -47,7 +47,7 @@ namespace RobotWin.Studio
         public void OpenProjectFolder()
         {
             var dlg = new Microsoft.Win32.OpenFolderDialog { Title = Lang.T("Proje aç (projenin klasörü)") };
-            string root = AppSettings.Current.ProjectsFolder is { Length: > 0 } f ? f : ProjectActions.DefaultRoot;
+            string root = ProjectActions.Root;
             if (Directory.Exists(root)) dlg.InitialDirectory = root;
             if (dlg.ShowDialog(this) != true) return;
             OpenProject(dlg.FolderName, null);
@@ -131,7 +131,7 @@ namespace RobotWin.Studio
         public void RenameDocument(string path)
         {
             var open = W.FindOpen(path);
-            if (open is { IsDirty: true })
+            if (open is { IsDirty: true } || _model.Holds(path) && _model.IsDirty)
             {
                 Dialog.Show(this, Lang.T("Önce kaydedin"), Lang.T("Bu belgede kaydedilmemiş değişiklik var; yeniden adlandırmadan önce kaydedin."), Lang.T("Tamam"));
                 return;
@@ -154,6 +154,8 @@ namespace RobotWin.Studio
                     open.FilePath = to;
                     if (open.Kind == DocumentKind.Design && open == W.ActiveDocument) W.Project.Schematic.Title = Path.GetFileNameWithoutExtension(to);
                 }
+
+                if (_model.Holds(path)) _model.FollowRename(to);   // the part on the part page follows its file
 
                 _ = _explorer?.Rescan();
                 FollowExplorer();
@@ -219,7 +221,9 @@ namespace RobotWin.Studio
 
             try
             {
+                bool shown = _model.Holds(path);
                 ProjectActions.Delete(path);
+                if (shown) _model.FollowDelete();   // the part page lets the deleted part go
                 _ = _explorer?.Rescan();
                 W.Status = Lang.T("Silindi") + ": " + name;
             }

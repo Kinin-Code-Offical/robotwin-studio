@@ -125,7 +125,7 @@ namespace RobotWin.Studio
             m.Items.Add(recent);
             m.Items.Add(new Separator());
             m.Items.Add(Item("_Kaydet", "Ctrl+S", () => OnSave(this, new RoutedEventArgs())));
-            m.Items.Add(Item("Farklı kaydet…", "Ctrl+Shift+S", () => SaveAs()));
+            m.Items.Add(Item("Farklı kaydet…", "Ctrl+Shift+S", () => SaveAsCommand()));
             m.Items.Add(Item("Simülasyon kaydını kaydet (.rwsim)…", null, SaveRecording));
             m.Items.Add(Item("Kartı çizdir (SVG / PDF)…", null, () =>   // [plot] KiCad's File ▸ Plot
             {

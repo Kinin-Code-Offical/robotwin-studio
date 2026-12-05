@@ -243,12 +243,17 @@ namespace RobotWin.Studio.Pages
 
                 // [cok-kart] the board it sits on: one of the project's, or a new one by typing its name
                 Section("Kart");
-                var boards = RobotTwin.CoreSim.Design.MultiBoard.Names(W.Schematic);
-                var boardBox = new ComboBox { IsEditable = true, ItemsSource = boards, Text = RobotTwin.CoreSim.Design.MultiBoard.BoardOf(W.Schematic, part), IsEnabled = !locked };
+                // [lang] the main board not named by the user is shown in the language in use ("Ana kart" stood in English)
+                string main = RobotTwin.CoreSim.Design.MultiBoard.MainName(W.Schematic);
+                string mainShown = string.IsNullOrWhiteSpace(W.Schematic.MainBoardName) ? Shell.Lang.T(main) : main;
+                string Shown(string n) => n == main ? mainShown : n;
+                var boards = RobotTwin.CoreSim.Design.MultiBoard.Names(W.Schematic).Select(Shown).ToList();
+                var boardBox = new ComboBox { IsEditable = true, ItemsSource = boards, Text = Shown(RobotTwin.CoreSim.Design.MultiBoard.BoardOf(W.Schematic, part)), IsEnabled = !locked };
+                Shell.Lang.SetKeep(boardBox, true);   // board names are the project's
                 void SetBoard()
                 {
                     string name = (boardBox.Text ?? string.Empty).Trim();
-                    string? value = name.Length == 0 || RobotTwin.CoreSim.Design.MultiBoard.IsMain(W.Schematic, name) ? null : name;
+                    string? value = name.Length == 0 || name == mainShown || RobotTwin.CoreSim.Design.MultiBoard.IsMain(W.Schematic, name) ? null : name;
                     if (string.Equals(value, part.BoardName, StringComparison.Ordinal)) return;
                     W.Edit(value == null ? "Ana karta taşındı" : "Karta taşındı: " + value, () => part.BoardName = value);
                 }

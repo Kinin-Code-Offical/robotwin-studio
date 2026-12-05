@@ -245,7 +245,7 @@ namespace RobotWin.Studio
             Command("file.versions", "Dosya", "Önceki sürümler", string.Empty, ShowVersions);   // [versions]
             Command("file.map", "Dosya", "Proje haritası", string.Empty, ShowProjectMap);   // [l11]
             Command("file.save", "Dosya", "Kaydet", "Ctrl+S", () => OnSave(this, new RoutedEventArgs()));
-            Command("file.saveAs", "Dosya", "Farklı kaydet", "Ctrl+Shift+S", () => SaveAs());
+            Command("file.saveAs", "Dosya", "Farklı kaydet", "Ctrl+Shift+S", () => SaveAsCommand());
             Command("tabs.close", "Sekmeler", "Sekmeyi kapat", "Ctrl+W", () => CloseTab(W.ActiveDocument));
             Command("tabs.next", "Sekmeler", "Sonraki sekme", "Ctrl+Tab", () => CycleTab(1));
             Command("tabs.previous", "Sekmeler", "Önceki sekme", "Ctrl+Shift+Tab", () => CycleTab(-1));

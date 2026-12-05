@@ -143,9 +143,18 @@ namespace RobotWin.Studio.Pages
             picture.Children.Add(stats);
             var frame = new Border { Child = picture, BorderBrush = (Brush)FindResource("B.Border"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4), ClipToBounds = true };
             var text = new StackPanel { Width = width, Margin = new Thickness(0, 8, 0, 0) };
-            text.Children.Add(new TextBlock { Text = Path.GetFileNameWithoutExtension(path), Foreground = (Brush)FindResource("B.Text"), FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis });
+            // a file in its own project folder is shown by the project's name: every new project's circuit is "Circuit"
+            string folder = Path.GetFileName(Path.GetDirectoryName(path) ?? string.Empty);
+            bool inProject = IsProjectFolder(Path.GetDirectoryName(path));
+            string title = inProject ? folder : Path.GetFileNameWithoutExtension(path);
+            string where = inProject ? Path.GetFileNameWithoutExtension(path) : folder;
+            var name = new TextBlock { Text = title, Foreground = (Brush)FindResource("B.Text"), FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis };
+            Lang.SetKeep(name, true);   // the user's own name: "Servo kol" stood as "Servo arm"
+            text.Children.Add(name);
             string when = File.Exists(path) ? File.GetLastWriteTime(path).ToString("dd.MM.yyyy HH:mm") : RobotWin.Studio.Shell.Lang.T("dosya bulunamadı");
-            text.Children.Add(new TextBlock { Text = when + " · " + Path.GetFileName(Path.GetDirectoryName(path) ?? string.Empty), Style = (Style)FindResource("Text.Caption"), TextTrimming = TextTrimming.CharacterEllipsis });
+            var caption = new TextBlock { Text = when + " · " + where, Style = (Style)FindResource("Text.Caption"), TextTrimming = TextTrimming.CharacterEllipsis };
+            Lang.SetKeep(caption, true);
+            text.Children.Add(caption);
             var stack = new StackPanel();
             stack.Children.Add(frame);
             stack.Children.Add(text);
@@ -177,6 +186,21 @@ namespace RobotWin.Studio.Pages
                 }
             }, System.Threading.Tasks.TaskScheduler.FromCurrentSynchronizationContext());
             return card;
+        }
+
+        /// <summary>[home] Whether a folder is a project of the projects folder (a new project's own folder).</summary>
+        private static bool IsProjectFolder(string? dir)
+        {
+            if (string.IsNullOrEmpty(dir)) return false;
+            try
+            {
+                string? parent = Path.GetDirectoryName(Path.GetFullPath(dir));
+                return parent != null && string.Equals(parent.TrimEnd('\\', '/'), Path.GetFullPath(ProjectActions.Root).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException)
+            {
+                return false;
+            }
         }
 
         /// <summary>[home] A file kind's label on its card.</summary>

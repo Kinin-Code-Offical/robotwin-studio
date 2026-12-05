@@ -21,6 +21,9 @@ namespace RobotWin.Studio.Shell
         /// <summary>Where new projects go unless the user picks another place: Documents\RobotWin Projeleri.</summary>
         public static string DefaultRoot => Path.Combine(RobotWin.Studio.Shell.UserDirs.Documents, "RobotWin Projeleri");
 
+        /// <summary>The folder above the projects: the one chosen in the settings, else <see cref="DefaultRoot"/>.</summary>
+        public static string Root => AppSettings.Current.ProjectsFolder is { Length: > 0 } f ? f : DefaultRoot;
+
         /// <summary>The kinds a project's explorer can make: its key, its name, its icon, its file's extension.</summary>
         public static readonly (string Kind, string Name, string Icon, string Extension)[] Makeable =
         {

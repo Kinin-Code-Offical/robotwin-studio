@@ -262,7 +262,11 @@ namespace RobotWin.Studio.Pages
                 done = true;
                 _renaming = null;
                 string name = box.Text.Trim();
-                if (keep && name.Length > 0 && name != o.Name) Edit(Shell.Lang.T($"Ad değişti: {name}"), () => o.Name = name);
+                if (keep && name.Length > 0 && name != o.Name)
+                {
+                    Shell.Lang.UserName(name);   // [lang] shown as written
+                    Edit(Shell.Lang.T("Ad değişti") + ": " + name, () => o.Name = name);
+                }
                 else Dispatcher.BeginInvoke(new Action(BuildPalette));
             }
 

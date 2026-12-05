@@ -172,7 +172,11 @@ namespace RobotWin.Studio.Pages
             var name = new TextBox { Text = o.Name, FontSize = TitleSize };
             name.LostFocus += (_, _) =>
             {
-                if (name.Text.Trim().Length > 0 && name.Text != o.Name) Edit("Ad değişti", () => o.Name = name.Text.Trim());
+                if (name.Text.Trim().Length > 0 && name.Text != o.Name)
+                {
+                    Shell.Lang.UserName(name.Text);   // [lang] shown as written ("Kol 2" stood as "Arm 2")
+                    Edit("Ad değişti", () => o.Name = name.Text.Trim());
+                }
             };
             Inspector.Children.Add(ActiveHeader(o, name));   // [active] Unity's checkbox before the name (Pages/WorldPage.Active.cs)
             Inspector.Children.Add(Note(KindText(o)));

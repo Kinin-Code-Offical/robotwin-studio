@@ -11,6 +11,19 @@ namespace RobotWin.Studio.Shell
         private static readonly string StorePath =
             Path.Combine(RobotWin.Studio.Shell.UserDirs.Roaming, "RobotWinStudio", "settings.json");
 
+        /// <summary>
+        /// [ux] How the settings are written and read: a window never placed yet keeps its place as NaN
+        /// (<see cref="WindowLeft"/>, <see cref="WindowTop"/>), which plain JSON refuses: a first start (no settings file)
+        /// stopped on its splash when a page saved a setting before the window had been placed.
+        /// It stands before <see cref="Current"/>: static fields are set in the order written, and <see cref="Load"/>
+        /// run with these still unset read every such file as broken (each start reset the settings and showed the welcome again).
+        /// </summary>
+        public static readonly JsonSerializerOptions Json = new JsonSerializerOptions
+        {
+            WriteIndented = true,
+            NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals,
+        };
+
         public static AppSettings Current { get; } = Load();
 
         /// <summary>Raised after <see cref="Save"/>; pages re-read what they use.</summary>
@@ -375,17 +388,6 @@ namespace RobotWin.Studio.Shell
 
             return new AppSettings();
         }
-
-        /// <summary>
-        /// [ux] How the settings are written and read: a window never placed yet keeps its place as NaN
-        /// (<see cref="WindowLeft"/>, <see cref="WindowTop"/>), which plain JSON refuses: a first start (no settings file)
-        /// stopped on its splash when a page saved a setting before the window had been placed.
-        /// </summary>
-        public static readonly JsonSerializerOptions Json = new JsonSerializerOptions
-        {
-            WriteIndented = true,
-            NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals,
-        };
 
         public void Save()
         {

@@ -100,6 +100,7 @@ namespace RobotWin.Studio.Editor
             _box.SelectionChanged += (_, _) => Redraw();
             _box.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler((_, _) => Redraw()));
             _box.PreviewKeyDown += OnKey;
+            _box.PreviewTextInput += OnCloseBrace;
             _box.SizeChanged += (_, _) => Redraw();
             InitCompletion();   // [code] Editor/CodeEditor.Completion.cs
         }
@@ -276,28 +277,30 @@ namespace RobotWin.Studio.Editor
                 return;
             }
 
-            if (e.Key == Key.OemCloseBrackets && (Keyboard.Modifiers & ModifierKeys.Shift) != 0 && box.SelectionLength == 0)
-            {
-                // '}' on a whitespace-only line pulls the indentation back one level.
-                int line = box.GetLineIndexFromCharacterIndex(box.CaretIndex);
-                int start = box.GetCharacterIndexFromLineIndex(line);
-                string before = box.Text.Substring(start, box.CaretIndex - start);
-                if (before.Length >= 2 && before.Trim().Length == 0)
-                {
-                    box.Select(box.CaretIndex - 2, 2);
-                    box.SelectedText = "}";
-                    box.Select(box.SelectionStart + 1, 0);
-                    e.Handled = true;
-                }
-
-                return;
-            }
-
             if (e.Key == Key.OemQuestion && Keyboard.Modifiers == ModifierKeys.Control || e.Key == Key.Divide && Keyboard.Modifiers == ModifierKeys.Control)
             {
                 ToggleComment();
                 e.Handled = true;
             }
+        }
+
+        /// <summary>
+        /// '}' typed on a whitespace-only line pulls the indentation back one level. Taken from the typed character, not
+        /// the key: on a Turkish keyboard '}' is AltGr+0, and the key it was bound to (Shift+]) is another character there.
+        /// </summary>
+        private void OnCloseBrace(object sender, TextCompositionEventArgs e)
+        {
+            var box = _box;
+            if (e.Text != "}" || box.SelectionLength != 0) return;
+            int line = box.GetLineIndexFromCharacterIndex(box.CaretIndex);
+            int start = box.GetCharacterIndexFromLineIndex(line);
+            if (line < 0 || start < 0) return;
+            string before = box.Text.Substring(start, box.CaretIndex - start);
+            if (before.Length < 2 || before.Trim().Length != 0) return;
+            box.Select(box.CaretIndex - 2, 2);
+            box.SelectedText = "}";
+            box.Select(box.SelectionStart + 1, 0);
+            e.Handled = true;
         }
 
         private void Insert(string text)

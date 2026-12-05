@@ -406,10 +406,58 @@ namespace RobotWin.Studio.Shell
                 ["LithiumCoin"] = "Lityum düğme pil", ["ZincCarbon"] = "Çinko-karbon",
             };
 
+        /// <summary>
+        /// [lang] A name that is the user's data, marked so it is never read as words: "Yeniden adlandırıldı: " +
+        /// Name("Taban") stays "Renamed: Taban" (the status's parts are translated one by one, and "Taban" is also a word
+        /// of the interface). The mark is a zero-width space on each side: it is not seen.
+        /// </summary>
+        public static string Name(string name) => NameMark + name + NameMark;
+
+        private const char NameMark = '\u200B';
+
+        /// <summary>
+        /// A file's name: data, never words ("Kol 1.rwmodel" stood as "Arm 1.rwmodel" in a status). Not a text joined from
+        /// parts that ends in one ("3 parça · … · Circuit.rwproj"): its parts are translated one by one.
+        /// </summary>
+        private static readonly Regex FileName = new Regex(@"^[^\\/:*?""<>|\r\n·→←]+\.(rw[a-z]+|ino|cpp|hpp|h|c|s|hex|elf|bin|stl|obj|ply|step|stp|iges|igs|json|csv|png|svg|kicad_pcb|kicad_sch|gbr|drl|txt|md|zip)$",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+        /// <summary>
+        /// [lang] The names the user gave (a project's, a document's, a part's), kept as written wherever they show: the
+        /// interface translates the names of templates' objects where it shows them, and a name the user wrote that is
+        /// also a template's ("Kol 2", "Taban") came out as "Arm 2", "Base". Copied on write: read from any thread.
+        /// </summary>
+        private static HashSet<string> _userNames = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>[lang] Keeps a name the user gave as written (see <see cref="_userNames"/>).</summary>
+        public static void UserName(string? name)
+        {
+            if (string.IsNullOrWhiteSpace(name)) return;
+            string n = name!.Trim();
+            lock (Gate)
+            {
+                if (_userNames.Contains(n)) return;
+                _userNames = new HashSet<string>(_userNames, StringComparer.Ordinal) { n };
+                // texts worked out before ("Renamed: Kol 2") are worked out again
+                Cache = new Dictionary<string, string>(StringComparer.Ordinal);
+                OlderCache = new Dictionary<string, string>(StringComparer.Ordinal);
+            }
+        }
+
+        /// <summary>[lang] A text that is data, not words: one marked by <see cref="Name"/>, a name the user gave, or a file's name.</summary>
+        private static bool IsData(string text)
+        {
+            if (text.Length > 1 && text[0] == NameMark && text[text.Length - 1] == NameMark) return true;
+            if (_userNames.Contains(text)) return true;
+            int dot = text.LastIndexOf('.');
+            return dot > 0 && text.Length - dot <= 11 && FileName.IsMatch(text);
+        }
+
         /// <summary>A Turkish text in the language in use (itself when the pack has none).</summary>
         public static string T(string text)
         {
             if (Current == "tr" || string.IsNullOrEmpty(text)) return text;
+            if (IsData(text)) return text;
             if (Exact.TryGetValue(text, out var hit)) return hit;
             lock (Gate)
             {

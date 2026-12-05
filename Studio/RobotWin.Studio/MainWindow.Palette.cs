@@ -61,7 +61,7 @@ namespace RobotWin.Studio
             yield return new PaletteCommand(file, "Projeye içe aktar…", () => ImportIntoProject());
             yield return new PaletteCommand(file, "Aç…", () => OnOpen(this, new RoutedEventArgs()), "Ctrl+O");
             yield return new PaletteCommand(file, "Kaydet", () => OnSave(this, new RoutedEventArgs()), "Ctrl+S");
-            yield return new PaletteCommand(file, "Farklı kaydet…", () => SaveAs(), "Ctrl+Shift+S");
+            yield return new PaletteCommand(file, "Farklı kaydet…", () => SaveAsCommand(), "Ctrl+Shift+S");
             yield return new PaletteCommand(file, "Simülasyon kaydını kaydet (.rwsim)", SaveRecording);
             yield return new PaletteCommand(file, "Yedek klasörünü aç", () => RevealInExplorer(BackupFolder, true));
             yield return new PaletteCommand(tab, "Sekmeyi kapat", () => CloseTab(W.ActiveDocument), "Ctrl+W");

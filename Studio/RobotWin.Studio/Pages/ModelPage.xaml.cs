@@ -604,6 +604,42 @@ namespace RobotWin.Studio.Pages
             return r == 1;
         }
 
+        /// <summary>[proje] Whether the part open here is the file at <paramref name="path"/>.</summary>
+        public bool Holds(string path)
+        {
+            if (_ed.FilePath == null) return false;
+            try
+            {
+                return string.Equals(Path.GetFullPath(_ed.FilePath), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase);
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// [proje] The part open here was renamed in the explorer: it goes on under the new name (a save wrote the old
+        /// file again, and the project had the part twice).
+        /// </summary>
+        public void FollowRename(string to)
+        {
+            _ed.FilePath = to;
+            _ed.Doc.Title = Path.GetFileNameWithoutExtension(to);
+            UpdateHint();
+        }
+
+        /// <summary>[proje] The part open here was deleted in the explorer: the page starts empty (a save brought it back).</summary>
+        public void FollowDelete()
+        {
+            _ed.Load(ModelEditor.NewDocument(), null);
+            _vp.FrameAll();
+            UpdateHint();
+        }
+
+        /// <summary>[proje] Unsaved work on the part open here (the explorer asks before renaming or deleting it).</summary>
+        public bool IsDirty => _ed.IsDirty && _ed.Doc.Objects.Count > 0;
+
         private void OnNew(object sender, RoutedEventArgs e)
         {
             if (!ConfirmDiscard()) return;
@@ -647,6 +683,9 @@ namespace RobotWin.Studio.Pages
         }
 
         private void OnSave(object sender, RoutedEventArgs e) => Save(false);
+
+        /// <summary>Saves the part shown (the window's Save and Save as while this page is in front).</summary>
+        public bool SaveFile(bool saveAs) => Save(saveAs);
 
         private bool Save(bool saveAs)
         {

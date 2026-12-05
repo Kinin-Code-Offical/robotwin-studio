@@ -46,6 +46,9 @@ namespace RobotWin.Studio.Shell
         public ProjectExplorer(MainWindow main)
         {
             _main = main;
+            // the project's own name, as the user wrote it ("Servo kol" stood as "Servo arm"); kept before any text is
+            // set, since the translator follows the text and a later Keep comes after it has changed it
+            Lang.SetKeep(_title, true);
             Width = PanelWidth;
             SetResourceReference(BackgroundProperty, "B.Canvas");
             SetResourceReference(BorderBrushProperty, "B.Border");
@@ -356,6 +359,13 @@ namespace RobotWin.Studio.Shell
 
             string name = System.IO.Path.GetFileName(_folder.TrimEnd(System.IO.Path.DirectorySeparatorChar));
             _title.Text = name.Length > 0 ? name : _folder;
+            // [lang] the project's and its documents' names are the user's: kept as written wherever they show (a part
+            // "Kol 2" stood as "Arm 2" in a Montaj); a new document's own name ("Devre", "Part") is a word, not a name
+            Lang.UserName(name);
+            foreach (var e in _entries)
+                if (!ProjectActions.Makeable.Any(m => e.Title.StartsWith(m.Name, StringComparison.Ordinal) || e.Title.StartsWith(Lang.T(m.Name), StringComparison.Ordinal)
+                        || e.Title.StartsWith("Devre", StringComparison.Ordinal) || e.Title.StartsWith(Lang.T("Devre"), StringComparison.Ordinal)))
+                    Lang.UserName(e.Title);
             _title.ToolTip = _folder;
             int stale = _entries.Sum(e => e.Uses.Count(u => u.State == RobotLinkState.SourceChanged));
             _note.Text = _entries.Count == 0 ? Lang.T("Proje boş")
@@ -454,6 +464,7 @@ namespace RobotWin.Studio.Shell
 
             row.Children.Add(dot);
             var title = new TextBlock { Text = e.Title, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, FontWeight = open ? FontWeights.SemiBold : FontWeights.Normal };
+            Lang.SetKeep(title, true);   // a document is called what its file is called
             title.SetResourceReference(TextBlock.ForegroundProperty, "B.Text");
             Grid.SetColumn(title, 1);
             row.Children.Add(title);
