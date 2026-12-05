@@ -862,9 +862,14 @@ namespace RobotTwin.CoreSim.Automation
         /// where a falling sheet's shadow on the floor shows how high it is.
         /// </summary>
         public static JsonObject Render(SimRunner runner, Vec3 p, Quat q, int w, int h, double fovDeg, double max, CameraOutput output, string? ignore, string frame,
-            Func<SceneBody?, (double R, double G, double B)?>? tint = null, bool shadows = false, Vec3? lightTo = null, double exposure = 1, LensDistortion lens = default)
+            Func<SceneBody?, (double R, double G, double B)?>? tint = null, bool shadows = false, Vec3? lightTo = null, double exposure = 1, LensDistortion lens = default,
+            double orthoHeight = 0, ISet<string>? hidden = null)
         {
             double fov = fovDeg * Math.PI / 180;
+            // [render-kamera] an orthographic camera: parallel rays from a plane orthoHeight high, the pixels that many metres apart
+            bool ortho = orthoHeight > 0;
+            double metresPerPixel = ortho ? orthoHeight / h : 0;
+            bool shown(SceneBody b) => hidden == null || !hidden.Contains(runner.LabelOf(b).Id);
             double f = w / 2.0 / Math.Tan(fov / 2);
             var floor = runner.Floor;
             // [d11-11] the direction to the light and the exposure: varied per picture, a dataset's light is not one light
@@ -878,11 +883,11 @@ namespace RobotTwin.CoreSim.Automation
                 foreach (var o in wr.World.Objects) instances[o.Id] = (instances.Count + 1, o.Name);
             var seen = new SortedSet<int>();
             // [api-render] a world's picture tests on each pixel only the bodies that can be on its tile's rays (the same hits)
-            var tiles = ignore == null && runner is WorldRunner world && world.Physics?.Scene is { } scene ? new RayTiles(scene, p, q, w, h, f) : null;
+            var tiles = ignore == null && !ortho && hidden == null && runner is WorldRunner world && world.Physics?.Scene is { } scene ? new RayTiles(scene, p, q, w, h, f) : null;
             // [basliksiz-render-kumas] cloths, liquids and open water as the app draws them this moment
-            var surfaces = runner.VisualSurfaces();
+            var surfaces = runner.VisualSurfaces().Where(s => hidden == null || !hidden.Contains(s.Key)).ToList();
             var drawnAsMesh = new HashSet<string>(surfaces.Where(s => s.ReplacesBody).Select(s => s.Key), StringComparer.OrdinalIgnoreCase);
-            Func<SceneBody, bool> notDrawnAsMesh = b => !drawnAsMesh.Contains(runner.LabelOf(b).Id);
+            Func<SceneBody, bool> notDrawnAsMesh = b => !drawnAsMesh.Contains(runner.LabelOf(b).Id) && shown(b);
             for (int v = 0; v < h; v++)
             {
                 for (int u = 0; u < w; u++)
@@ -891,11 +896,19 @@ namespace RobotTwin.CoreSim.Automation
                     double nx = (u + 0.5 - w / 2.0) / f, ny = (v + 0.5 - h / 2.0) / f;
                     if (!lens.IsNone) (nx, ny) = lens.Undistort(nx, ny);
                     var ray = q.Rotate(new Vec3(1, -nx, -ny).Normalized());
+                    var from = p;
+                    if (ortho)
+                    {
+                        from = p + q.Rotate(new Vec3(0, -(u + 0.5 - w / 2.0) * metresPerPixel, -(v + 0.5 - h / 2.0) * metresPerPixel));
+                        ray = q.Rotate(new Vec3(1, 0, 0));
+                    }
+
                     SceneRayHit hh;
-                    bool hit = tiles != null ? tiles.Scene.RaycastAmong(p, ray, max, out hh, tiles.At(u, v)) : runner.Raycast(p, ray, max, ignore, out hh);
+                    bool hit = tiles != null ? tiles.Scene.RaycastAmong(from, ray, max, out hh, tiles.At(u, v))
+                        : hidden != null ? runner.RaycastWhere(from, ray, max, shown, out hh) : runner.Raycast(from, ray, max, ignore, out hh);
                     // [basliksiz-render-kumas] a CAD part's hull: past it, to its own mesh (a surface) and what is behind
                     if (hit && hh.Body != null && drawnAsMesh.Count > 0 && !notDrawnAsMesh(hh.Body))
-                        hit = runner.RaycastWhere(p, ray, max, notDrawnAsMesh, out hh);
+                        hit = runner.RaycastWhere(from, ray, max, notDrawnAsMesh, out hh);
                     int k = (v * w + u) * bpp;
                     // [d20-9] a clear body in the way: what is behind it, and how much of its light gets through
                     double clear = hit && hh.Body != null ? Optics.Of(hh.Body) : 0;
@@ -904,7 +917,7 @@ namespace RobotTwin.CoreSim.Automation
                     double through = 0;
                     if (clear > 0 && output != CameraOutput.Segmentation && output != CameraOutput.Instance)
                     {
-                        behindHit = runner.RaycastOptical(p, ray, max, ignore, 0, out behind, out through);
+                        behindHit = runner.RaycastOptical(from, ray, max, ignore, 0, out behind, out through);
                         if (output == CameraOutput.Depth || output == CameraOutput.Points)
                         {
                             hit = behindHit;   // a depth camera's light goes through glass too
@@ -920,7 +933,7 @@ namespace RobotTwin.CoreSim.Automation
                     double reach = !hit ? max : throughGlass ? (behindHit ? behind.Distance : max) : hh.Distance;
                     foreach (var s in surfaces)
                     {
-                        if (!s.Raycast(p, ray, reach, out var sh) || sh.Distance >= reach) continue;
+                        if (!s.Raycast(from, ray, reach, out var sh) || sh.Distance >= reach) continue;
                         reach = sh.Distance;
                         seenSurface = s;
                         surfaceHit = sh;
@@ -1100,6 +1113,11 @@ namespace RobotTwin.CoreSim.Automation
                 ["cx"] = J.N(w / 2.0),
                 ["cy"] = J.N(h / 2.0),
             };
+            if (ortho)
+            {
+                reading["projection"] = "orthographic";
+                reading["metres_per_pixel"] = J.N(metresPerPixel);
+            }
             if (points != null)
             {
                 var raw = new byte[points.Count * 4];

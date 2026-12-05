@@ -464,7 +464,7 @@ Durum: yapıldı. Tasarımdan farkı: `exact` seçeneği yok; mesafe fizik şeki
 
 Yol haritasında: `render-kamera` (0.13, P1). 720p–4K ve üstü; perspektif ve ortografik; ön, arka, yan, üst ve izometrik görünüm; nesneye yakınlaşma, nesneyi izleyen kamera, kesit, nesne gizleme ve saydamlaştırma, patlatılmış görünüm, saydam arka planlı PNG, kırpılmış bölge.
 
-Durum: tasarım, onayınızı bekliyor.
+Durum: kısmen. Yapılanlar: 4096 piksele kadar ve 64 MB sınırı (`expected.max_bytes`), `focal_mm` ve `sensor_mm`, `projection: orthographic` (`ortho_height_m`, yanıtta `metres_per_pixel`), `samples` 1/4/16, hazır `view`ler (front, back, left, right, top, iso), `hide`, `camera.add/list/remove` (uygulamanın `CameraViews` kaydına `Follow`, `Offset`, `FovDeg`, `Projection`, `OrthoHeight` eklendi) ve izleyen kamera. Kalan: resmin çekirdeklerde parça parça çizilmesi (bugün tek iş parçacığı), kesit, saydamlaştırma, patlatılmış görünüm, saydam arka planlı PNG ve kırpılmış bölge.
 
 **Çözünürlük.** `width` ve `height` 4096'ya kadar. Resim parçalar (tiles) hâlinde çekirdeklerde yan yana çizilir. Bellek sınırı yanıt başına 64 MB'tır; üstü `invalid_param`, `expected` ile.
 

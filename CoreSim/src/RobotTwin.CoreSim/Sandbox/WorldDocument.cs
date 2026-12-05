@@ -1159,5 +1159,20 @@ namespace RobotTwin.CoreSim.Sandbox
         public double Yaw { get; set; }
 
         public double Pitch { get; set; }
+
+        /// <summary>[render-kamera] The object the camera follows (its offset kept), or null for a fixed view.</summary>
+        public string? Follow { get; set; }
+
+        /// <summary>[render-kamera] A following camera's place from its object (m, world axes).</summary>
+        public double[]? Offset { get; set; }
+
+        /// <summary>[render-kamera] The lens's angle across (degrees), or null for the picture's own.</summary>
+        public double? FovDeg { get; set; }
+
+        /// <summary>[render-kamera] "orthographic", or null for a perspective camera.</summary>
+        public string? Projection { get; set; }
+
+        /// <summary>[render-kamera] An orthographic camera's picture height (m).</summary>
+        public double? OrthoHeight { get; set; }
     }
 }

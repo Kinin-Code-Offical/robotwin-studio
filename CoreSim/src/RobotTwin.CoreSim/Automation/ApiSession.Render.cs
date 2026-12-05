@@ -17,16 +17,17 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddRenderMethods()
         {
-            Add("render.frame", "{eye?[x,y,z], target?[x,y,z] | object?, width=320, height=240, fov_deg=60, output?: rgb|depth|segmentation|instance|points, overlay?: temperature|stress, range_max?, shadows?, light?[x,y,z], exposure=1, colour_seed?, depth?} → kamera okuması", RenderFrame);
+            Add("render.frame", "{eye?[x,y,z], target?[x,y,z] | object?, camera?: name, view?: front|back|left|right|top|iso, distance?, width=320, height=240 (≤ 4096), fov_deg=60 | focal_mm, sensor_mm?[w,h], projection?: perspective|orthographic, ortho_height_m?, samples=1|4|16, hide?[objects], output?: rgb|depth|segmentation|instance|points, overlay?: temperature|stress, range_max?, shadows?, light?[x,y,z], exposure=1, colour_seed?, depth?} → kamera okuması", RenderFrame);
+            AddCameraMethods();   // [render-kamera] camera.add, camera.list, camera.remove (Automation/ApiSession.Camera.cs)
         }
 
         private JsonNode RenderFrame(JsonObject? p)
         {
             var r = R;
             int w = J.Int(p, "width") ?? 320, h = J.Int(p, "height") ?? 240;
-            if (w < 8 || w > 1280) throw ApiException.BadParam("width", "must be within 8 … 1280");
-            if (h < 8 || h > 960) throw ApiException.BadParam("height", "must be within 8 … 960");
-            double fov = J.Num(p, "fov_deg", 5, 170) ?? 60;
+            if (w < 8 || w > 4096) throw ApiException.BadParam("width", "must be within 8 … 4096");
+            if (h < 8 || h > 4096) throw ApiException.BadParam("height", "must be within 8 … 4096");
+            double fov = FovOf(p) ?? 60;   // [render-kamera] an angle, or a focal length on a sensor
             // [d11-9][d11-3] colour, depth, the class or the object of each pixel, or the points seen ("depth": true as before)
             string kind = J.Str(p, "output") ?? (J.Bool(p, "depth", false) ? "depth" : "rgb");
             var output = kind switch
@@ -35,6 +36,7 @@ namespace RobotTwin.CoreSim.Automation
                 "instance" => CameraOutput.Instance, "points" => CameraOutput.Points,
                 _ => throw ApiException.BadParam("output", "one of rgb | depth | segmentation | instance | points")
             };
+            int samples = SamplesOf(p, w, h, output);   // [render-kamera] within 64 MB, 1, 4 or 16 rays a pixel
             string overlay = J.Str(p, "overlay") ?? "none";
             if (overlay != "none" && overlay != "temperature" && overlay != "stress") throw ApiException.BadParam("overlay", "one of none | temperature | stress");
 
@@ -52,8 +54,11 @@ namespace RobotTwin.CoreSim.Automation
 
             double distance = Math.Max(0.15, radius / Math.Sin(fov * Math.PI / 360) * 1.15);
             var eye = J.Vec(p, "eye", 1e4) ?? target + new Vec3(-0.62, -0.55, 0.56).Normalized() * distance;
+            // [render-kamera] a kept camera, a standard view, the projection
+            var cam = CameraOf(r, p, eye, target, fov, radius, J.Get(p, "eye") != null);
+            (eye, target, fov) = (cam.Eye, cam.Target, cam.Fov);
             if ((target - eye).Length < 1e-6) throw ApiException.BadParam("eye", "must not be the target");
-            double max = J.Num(p, "range_max", 0.1, 1e4) ?? Math.Max(20, (target - eye).Length * 4);
+            double max = J.Num(p, "range_max", 0.1, 1e4) ?? Math.Max(20, (target - eye).Length * 4 + (cam.OrthoHeight > 0 ? 2 * radius : 0));
 
             Func<SceneBody?, (double R, double G, double B)?>? tint = null;
             JsonObject? scale = null;
@@ -86,7 +91,12 @@ namespace RobotTwin.CoreSim.Automation
             var light = J.Vec(p, "light", 1e6);
             if (light is { } l && l.Length < 1e-9) throw ApiException.BadParam("light", "a direction, not [0, 0, 0]");
             double exposure = J.Num(p, "exposure", 0.05, 20) ?? 1;
-            var reading = RayCamera.Render(r, eye, LookAt(eye, target), w, h, fov, max, output, null, "render", tint, J.Bool(p, "shadows", false), light, exposure);
+            int k = samples == 16 ? 4 : samples == 4 ? 2 : 1;
+            var reading = RayCamera.Render(r, eye, LookAt(eye, target), w * k, h * k, fov, max, output, null, "render", tint, J.Bool(p, "shadows", false), light, exposure,
+                default, cam.OrthoHeight, HiddenOf(p));
+            if (k > 1) Downsample(reading, w, h, k);
+            if (J.Str(p, "camera") is { } named) reading["camera"] = named;
+            reading["fov_deg"] = J.N(fov);
             reading["eye"] = J.V(eye);
             reading["target"] = J.V(target);
             reading["time"] = J.N(r.Time);
