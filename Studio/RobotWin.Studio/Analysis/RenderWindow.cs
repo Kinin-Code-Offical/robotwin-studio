@@ -214,7 +214,7 @@ namespace RobotWin.Studio.Analysis
                 _timer.Stop();
                 _cancel?.Cancel();
             };
-            _frameLine.Text = "Render alınınca kayıt burada saniye saniye oynatılır.";
+            _frameLine.Text = "Render yok";
         }
 
         public AnalysisResult? Result => _result;

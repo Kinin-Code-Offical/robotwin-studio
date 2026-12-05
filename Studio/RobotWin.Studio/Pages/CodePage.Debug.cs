@@ -310,7 +310,7 @@ namespace RobotWin.Studio.Pages
 
             VariablesNote.Text = rows.Count == 0
                 ? "Kodunuzda sabit adresli (global ya da static) değişken yok."
-                : (p.IsHalted ? "Değerler kartın durduğu andaki RAM'den okunuyor" : "Değerler çalışırken RAM'den okunuyor") + "; turuncu: son bakıştan beri değişen.";
+                : (p.IsHalted ? "Kartın durduğu an" : "Canlı") + "; turuncu: son bakıştan beri değişen.";
         }
 
         /// <summary>[debug] The line the editor marks as where the stopped program is (for checks).</summary>

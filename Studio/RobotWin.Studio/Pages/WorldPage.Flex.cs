@@ -80,7 +80,7 @@ namespace RobotWin.Studio.Pages
             var physics = _session.State == RobotWin.Studio.Simulation.SimState.Stopped ? null : _session.Physics;
             if (physics?.FlexStateOf(_flexLiveId) is not { } f)
             {
-                _flexLive.Text = RobotWin.Studio.Shell.Lang.T("Sehim, gerilme ve akma payı çalışırken burada görünür.");
+                _flexLive.Text = RobotWin.Studio.Shell.Lang.T("Simülasyon durdu");
                 return;
             }
 

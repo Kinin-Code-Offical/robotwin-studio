@@ -55,7 +55,7 @@ namespace RobotWin.Studio.Pages
                 if (!W.Simulation.IsActive)
                 {
                     PinPanel.Children.Add(Hint(board.Parameters.ContainsKey("firmware")
-                        ? "Simülasyonu başlatınca kart bu firmware'i gerçek ATmega328P komut seti ile çalıştırır; pinler devreyi sürer, ADC devredeki gerilimi okur."
+                        ? "ATmega328P · gerçek komut seti"
                         : "Firmware yoksa pinleri simülasyon sırasında buradan elle sürebilirsiniz (giriş, pull-up, LOW, HIGH, PWM)."));
                     continue;
                 }

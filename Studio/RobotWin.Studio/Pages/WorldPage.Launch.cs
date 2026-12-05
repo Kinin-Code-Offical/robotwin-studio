@@ -59,7 +59,7 @@ namespace RobotWin.Studio.Pages
                 {
                     Content = closed == true ? "Aç" : "Kapat",
                     IsEnabled = closed != null,
-                    ToolTip = closed == null ? "Simülasyon çalışırken anahtarı buradan açıp kapatabilirsiniz." : "Anahtarı şimdi " + (closed == true ? "aç" : "kapat"),
+                    ToolTip = closed == null ? "Simülasyon durdu" : "Anahtarı şimdi " + (closed == true ? "aç" : "kapat"),
                     Margin = new Thickness(0, 0, 0, 6),
                     HorizontalAlignment = HorizontalAlignment.Left,
                     Padding = new Thickness(14, 3, 14, 3)

@@ -231,7 +231,7 @@ namespace RobotWin.Studio.Pages
             var plc = physics?.PlcOf(o.Id);
             if (plc == null)
             {
-                sb.Append("Dünya çalışırken PLC durumu burada görünür.");
+                sb.Append("Simülasyon durdu");
                 return;
             }
 

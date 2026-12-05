@@ -725,7 +725,6 @@ namespace RobotWin.Studio.Pages
             LayersPanel.Children.Add(Overline("Görünüm"));
             LayersPanel.Children.Add(Switch("Serigrafi", Canvas.ShowSilk, v => { Canvas.ShowSilk = v; Canvas.InvalidateVisual(); }));
             LayersPanel.Children.Add(Switch("Ratsnest", Canvas.ShowRatsnest, v => { Canvas.ShowRatsnest = v; Canvas.InvalidateVisual(); }));
-            LayersPanel.Children.Add(Tip("Kapalıyken seçili parçaların ve sağ tık ▸ Yerel ratsnest'i göster ile işaretlenenlerin çizgileri görünür.", 4));   // [local-rats]
             LayersPanel.Children.Add(Switch("Kilitleri geçersiz kıl", Canvas.OverrideLocks, v =>   // [locks] KiCad's Override locks
             {
                 Canvas.OverrideLocks = v;

@@ -142,7 +142,7 @@ namespace RobotWin.Studio
                 try
                 {
                     FileAssociations.Register();
-                    W.Status = "RobotWin dosya türleri bu kullanıcı için kaydedildi; Gezgin'de simgeleriyle görünür.";
+                    W.Status = "Dosya türleri kaydedildi";
                 }
                 catch (Exception ex) when (ex is UnauthorizedAccessException || ex is System.Security.SecurityException || ex is IOException)
                 {

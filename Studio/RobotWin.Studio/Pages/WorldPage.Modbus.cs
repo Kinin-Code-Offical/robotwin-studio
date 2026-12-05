@@ -22,12 +22,12 @@ namespace RobotWin.Studio.Pages
                     string baud = p.TryGetValue("baud", out var bd) && !string.IsNullOrWhiteSpace(bd) ? bd : "9600";
                     string format = p.TryGetValue("format", out var fm) && !string.IsNullOrWhiteSpace(fm) ? fm : "8E1";
                     sb.AppendLine($"Modbus RTU : {baud} baud {format} · adres {unit}");
-                    sb.Append("Dünya çalışırken RX ve TX bacaklarından gelen isteklere yanıt verir.");
+                    sb.Append("Simülasyon durdu");
                     return;
                 }
 
                 sb.AppendLine($"Adres      : {bind}:{port} · birim {unit}");
-                sb.Append("Dünya çalışırken Modbus TCP sunucusu açılır.");
+                sb.Append("Simülasyon durdu");
                 return;
             }
 

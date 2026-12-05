@@ -551,7 +551,7 @@ namespace RobotWin.Studio.Pages
                 case CellParts.VacuumId:
                 {
                     var t = physics?.ToolOf(o.Id);
-                    if (t == null) sb.Append("Dünya çalışırken takım durumu burada görünür.");
+                    if (t == null) sb.Append("Simülasyon durdu");
                     else if (t.IsVacuum)
                     {
                         sb.AppendLine($"Komut      : {(t.Command ? "VAKUM AÇIK" : "kapalı")}");
@@ -576,7 +576,7 @@ namespace RobotWin.Studio.Pages
                 case CellParts.ConveyorId:
                 {
                     var cv = physics?.ConveyorOf(o.Id);
-                    if (cv == null) sb.Append("Dünya çalışırken bant durumu burada görünür.");
+                    if (cv == null) sb.Append("Simülasyon durdu");
                     else
                     {
                         var p = ParamsOf(o);
@@ -591,7 +591,7 @@ namespace RobotWin.Studio.Pages
                 case CellParts.CurtainId:
                 {
                     var lc = physics?.CurtainOf(o.Id);
-                    sb.Append(lc == null ? "Dünya çalışırken perde durumu burada görünür." : lc.Blocked ? $"KESİLDİ · {lc.Beams.Count(b => b.Cut)} / {lc.Beams.Count} ışın · OSSD düşük" : $"Serbest · {lc.Beams.Count} ışın · OSSD yüksek");
+                    sb.Append(lc == null ? "Simülasyon durdu" : lc.Blocked ? $"KESİLDİ · {lc.Beams.Count(b => b.Cut)} / {lc.Beams.Count} ışın · OSSD düşük" : $"Serbest · {lc.Beams.Count} ışın · OSSD yüksek");
                     break;
                 }
 
@@ -603,7 +603,7 @@ namespace RobotWin.Studio.Pages
                     var ph = physics?.PhotoOf(o.Id);
                     if (ph == null)
                     {
-                        sb.Append("Dünya çalışırken sensör durumu burada görünür.");
+                        sb.Append("Simülasyon durdu");
                     }
                     else
                     {
@@ -622,7 +622,7 @@ namespace RobotWin.Studio.Pages
                     var c = physics?.CompressorOf(o.Id);
                     if (c == null)
                     {
-                        sb.Append("Dünya çalışırken tank basıncı ve motor burada görünür.");
+                        sb.Append("Simülasyon durdu");
                     }
                     else
                     {
@@ -642,7 +642,7 @@ namespace RobotWin.Studio.Pages
                     var cy = physics?.CylinderOf(o.Id);
                     if (cy == null)
                     {
-                        sb.Append("Dünya çalışırken silindir durumu burada görünür.");
+                        sb.Append("Simülasyon durdu");
                     }
                     else
                     {
@@ -664,7 +664,7 @@ namespace RobotWin.Studio.Pages
                     var u = physics?.HydraulicUnitOf(o.Id);
                     if (u == null)
                     {
-                        sb.Append("Dünya çalışırken hat basıncı ve pompa burada görünür.");
+                        sb.Append("Simülasyon durdu");
                     }
                     else
                     {
@@ -682,7 +682,7 @@ namespace RobotWin.Studio.Pages
                     var hc = physics?.HydraulicCylinderOf(o.Id);
                     if (hc == null)
                     {
-                        sb.Append("Dünya çalışırken silindir durumu burada görünür.");
+                        sb.Append("Simülasyon durdu");
                     }
                     else
                     {
@@ -699,7 +699,7 @@ namespace RobotWin.Studio.Pages
                 case CellParts.LimitId:
                 {
                     var ls = physics?.LimitOf(o.Id);
-                    sb.Append(ls == null ? "Dünya çalışırken anahtar durumu burada görünür." : ls.Pressed ? $"BASILI · makara {ls.Travel * 1000:0.0} mm · C–NO kapalı" : $"Serbest · makara {ls.Travel * 1000:0.0} mm · C–NC kapalı");
+                    sb.Append(ls == null ? "Simülasyon durdu" : ls.Pressed ? $"BASILI · makara {ls.Travel * 1000:0.0} mm · C–NO kapalı" : $"Serbest · makara {ls.Travel * 1000:0.0} mm · C–NC kapalı");
                     break;
                 }
             }

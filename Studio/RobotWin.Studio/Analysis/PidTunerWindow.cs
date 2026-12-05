@@ -330,7 +330,7 @@ namespace RobotWin.Studio.Analysis
             sb.AppendLine($"{rule.Name}, {sp.ToString("0", CultureInfo.CurrentCulture)} {Unit}:");
             sb.AppendLine($"Model : yükselme {Ms(pred.RiseTime)}, aşma {Pct(pred.Overshoot)}, oturma {(double.IsNaN(pred.SettlingTime) ? "—" : Ms(pred.SettlingTime))}, kalıcı hata {Pct(Math.Abs(pred.SteadyError))}");
             sb.Append($"Fizik : yükselme {Ms(_real.RiseTime)}, aşma {Pct(_real.Overshoot)}, oturma {(double.IsNaN(_real.SettlingTime) ? "—" : Ms(_real.SettlingTime))}, kalıcı hata {Pct(Math.Abs(_real.SteadyError))}");
-            if (_real.Saturated > 0.3) sb.Append($"\nPWM zamanın {Pct(_real.Saturated * 100)}'inde sınırda: bu hız için motor ya da besleme yetmiyor olabilir.");
+            if (_real.Saturated > 0.3) sb.Append($"\nPWM zamanın {Pct(_real.Saturated * 100)}'inde sınırda (motor ya da besleme yetmiyor)");
             if (_real.Overshoot > pred.Overshoot + 15) sb.Append("\nFizikteki aşma modelden çok fazla: yük doğrusal değil (sürtünme, boşluk)");
             _result.Text = sb.ToString();
             DrawLoop(_real);

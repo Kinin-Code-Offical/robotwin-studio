@@ -205,7 +205,7 @@ namespace RobotWin.Studio.Firmware
             var trace = mcu?.Trace;
             if (mcu == null || trace == null)
             {
-                dc.DrawText(T("Kart çalışırken pinleri ve kesmeleri burada bir mantık analizörü gibi görürsünüz.", quiet), new Point(12, 12));
+                dc.DrawText(T("Kart çalışmıyor", quiet), new Point(12, 12));
                 return;
             }
 

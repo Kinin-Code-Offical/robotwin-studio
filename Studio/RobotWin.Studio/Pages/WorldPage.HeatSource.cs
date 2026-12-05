@@ -97,7 +97,7 @@ namespace RobotWin.Studio.Pages
             if (_heatSourceLive == null || _heatSourceId == null) return;
             var physics = _session.State == RobotWin.Studio.Simulation.SimState.Stopped ? null : _session.Physics;
             _heatSourceLive.Text = physics == null
-                ? Lang.T("Çalışırken uygulanan güç burada görünür.")
+                ? Lang.T("Simülasyon durdu")
                 : string.Format(CultureInfo.CurrentCulture, Lang.T("Uygulanan güç: {0:0.##} W"), physics.HeatSourcePower(_heatSourceId));
         }
 
@@ -163,7 +163,7 @@ namespace RobotWin.Studio.Pages
             if (_sourceLive == null || _sourceId == null) return;
             var physics = _session.State == RobotWin.Studio.Simulation.SimState.Stopped ? null : _session.Physics;
             _sourceLive.Text = physics == null
-                ? Lang.T("Çalışırken akan miktar burada görünür.")
+                ? Lang.T("Simülasyon durdu")
                 : string.Format(CultureInfo.CurrentCulture, Lang.T("Akan: {0:0.#} ml"), physics.LiquidSourceEmitted(_sourceId) * 1e6);
         }
     }

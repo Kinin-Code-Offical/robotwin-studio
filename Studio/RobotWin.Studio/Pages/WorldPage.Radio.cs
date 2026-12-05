@@ -152,7 +152,7 @@ namespace RobotWin.Studio.Pages
             {
                 if (!_session.StartPairing(o.Id))
                 {
-                    W.Status = "Önce dünyayı çalıştırın: eşleşme, ESP32'deki Bluepad32 çizimi çalışırken olur.";
+                    W.Status = "Simülasyon durdu";
                     return;
                 }
 
@@ -200,7 +200,7 @@ namespace RobotWin.Studio.Pages
                     slider.VerticalAlignment = VerticalAlignment.Center;
                     distRow.Children.Add(slider);
                     sp.Children.Add(distRow);
-                    if (!running) sp.Children.Add(Note("Kaydırıcı simülasyon çalışırken etkin."));
+                    if (!running) sp.Children.Add(Note("Simülasyon durdu"));
                     Inspector.Children.Add(sp);
                 }
             }

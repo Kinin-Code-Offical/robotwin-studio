@@ -266,7 +266,7 @@ namespace RobotWin.Studio.Pages
             if (!live)
             {
                 _diagValues.RowDefinitions.Add(new RowDefinition());
-                var hint = Note("Akım, düşüm ve kayıp simülasyon çalışırken görünür.");
+                var hint = Note("Simülasyon durdu");
                 Grid.SetRow(hint, rows.Count);
                 Grid.SetColumnSpan(hint, 2);
                 _diagValues.Children.Add(hint);
@@ -362,7 +362,7 @@ namespace RobotWin.Studio.Pages
                 yield return $"• Bu akım bir model değeridir (±%{sp.Fraction * 100:0}, {sp.Reason}). Hareket mantığı için güvenilir; güç kaynağı ve kablo kesiti seçerken tezgâhta ölçerek doğrulayın. Render'da 'belirsizlik bandı' gerçek parçaların dağılımını gösterir.";
             }
 
-            if (n == 0) yield return live ? "• Sorun görünmüyor." : "• Simülasyonu başlatınca akım, düşüm ve olası sorunlar burada görünür.";
+            if (n == 0) yield return live ? "• Sorun görünmüyor." : "• Simülasyon durdu";
         }
 
         // ================================================================ table

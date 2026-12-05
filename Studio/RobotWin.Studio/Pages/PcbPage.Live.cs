@@ -123,7 +123,6 @@ namespace RobotWin.Studio.Pages
             }
 
             LayersPanel.Children.Add(row);
-            LayersPanel.Children.Add(Tip("Devre çalışırken her parça sıcaklığına ya da kaybettiği güce göre boyanır; bantlar sabittir (85 °C ticari, 125 °C endüstriyel sınır; 125 mW 0805, ¼ W).", 4));
         }
 
         /// <summary>The live lines of a selected part, under its place on the board (only while the simulation runs).</summary>

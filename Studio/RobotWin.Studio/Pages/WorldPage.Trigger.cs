@@ -37,7 +37,7 @@ namespace RobotWin.Studio.Pages
             var physics = _session.State == SimState.Stopped ? null : _session.Physics;
             if (physics == null)
             {
-                _triggerLive.Text = "İçindekiler çalışırken burada görünür.";
+                _triggerLive.Text = "Simülasyon durdu";
                 return;
             }
 

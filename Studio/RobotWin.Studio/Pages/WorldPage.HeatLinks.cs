@@ -36,7 +36,7 @@ namespace RobotWin.Studio.Pages
             var physics = _session.State == RobotWin.Studio.Simulation.SimState.Stopped ? null : _session.Physics;
             if (physics?.HeatLinksOf(_heatLiveId) is not { Count: > 0 } links)
             {
-                _heatLive.Text = RobotWin.Studio.Shell.Lang.T("Bağlı parçalarla arasındaki ısı yolları (iletkenlik ve akan ısı) çalışırken burada görünür.");
+                _heatLive.Text = RobotWin.Studio.Shell.Lang.T("Simülasyon durdu");
                 return;
             }
 

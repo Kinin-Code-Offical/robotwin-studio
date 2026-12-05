@@ -39,7 +39,7 @@ namespace RobotWin.Studio.Pages
             int bands = WorldPhysics.HingeCuts(o).Length;
             if (bands == 0)
             {
-                Inspector.Children.Add(Note(RobotWin.Studio.Shell.Lang.T("Bant yok: konum parçanın uzun kenarı boyunca, ortadan ölçülür ve parçanın içinde, en az bir bant boyu kenardan uzak olmalı.")));
+                Inspector.Children.Add(Note(RobotWin.Studio.Shell.Lang.T("Bant yok")));
                 return;
             }
 
@@ -65,7 +65,7 @@ namespace RobotWin.Studio.Pages
             var physics = _session.State == RobotWin.Studio.Simulation.SimState.Stopped ? null : _session.Physics;
             if (physics?.LivingHingesOf(_hingeLiveId) is not { Count: > 0 } hinges)
             {
-                _hingeLive.Text = RobotWin.Studio.Shell.Lang.T("Her bandın açısı, şekil değiştirmesi, kalıcı açısı ve yorulması çalışırken burada görünür.");
+                _hingeLive.Text = RobotWin.Studio.Shell.Lang.T("Simülasyon durdu");
                 return;
             }
 

@@ -131,7 +131,7 @@ namespace RobotWin.Studio.Analysis
             _rows.Clear();
             if (_lanes.Count == 0)
             {
-                dc.DrawText(F(Lang.T("Render alınınca olaylar, yazılım, devre ve hareket burada tek zaman ekseninde görünür."), quiet), new Point(12, 10));
+                dc.DrawText(F(Lang.T("Render yok"), quiet), new Point(12, 10));
                 return;
             }
 

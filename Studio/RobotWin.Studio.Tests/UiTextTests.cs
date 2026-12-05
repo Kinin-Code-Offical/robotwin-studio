@@ -14,7 +14,7 @@ namespace RobotWin.Studio.Tests;
 public class UiTextTests
 {
     private static readonly Regex Shown = new Regex(
-        "(Caption|Note|Status|Text\\s*=|ToolTip\\s*=|Tag\\s*=)\\s*\\(?\\s*(?:Shell\\.)?(?:Lang\\.T\\()?\\s*\\$?@?\"([^\"\\\\]*(?:\\\\.[^\"\\\\]*)*)\"");
+        @"(Caption|Note|Status|Text\s*=|ToolTip\s*=|Tag\s*=|Append|DrawText\(T|DrawText\(F)\s*\(?\s*(?:[\w.]*Lang\.T\()?\s*\$?@?""((?:[^""\\]|\\.)*)""");
 
     private static readonly string[] NotPanels = { "Guide", "Help", "Learning", "Tour", "Snapshot", "Journeys", "Soak", "PerfCheck", "LongRun", "PluginCli", "Gallery" };
 
@@ -54,9 +54,10 @@ public class UiTextTests
     }
 
     private static readonly Regex Said = new Regex(
-        @"(Status|Say|Tip|Caption|Note|Text\s*=|ToolTip\s*=|Header\s*=)\s*\(?\s*(?:Shell\.)?(?:Lang\.T\()?\s*\$?@?""((?:[^""\\]|\\.)*)""");
+        @"(Status|Say|Tip|Caption|Note|Text\s*=|ToolTip\s*=|Header\s*=|Append|DrawText\(T|DrawText\(F)\s*\(?\s*(?:[\w.]*Lang\.T\()?\s*\$?@?""((?:[^""\\]|\\.)*)""");
 
-    private static readonly Regex HowTo = new Regex("(?<![a-zçğıöşü])(tıklayın|seçin|basın|sürükleyin|ekleyin|yazın|çizin|açın)(?![a-zçğıöşü])");
+    /// <summary>Saying what to do, or what will show up here once something runs: an empty panel says its state instead.</summary>
+    private static readonly Regex HowTo = new Regex("(?<![a-zçğıöşü])(tıklayın|seçin|basın|sürükleyin|ekleyin|yazın|çizin|açın|görürsünüz)(?![a-zçğıöşü])|burada görünür|çalışırken görünür");
 
     [Fact]
     public void NoTextSaysWhatToClick()

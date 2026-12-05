@@ -470,7 +470,7 @@ namespace RobotWin.Studio.Pages
             if (project) W.CommitChange(Lang.T($"{t.Title}: {to}"));
             else t.Changed(Lang.T($"{t.Title}: {to}"));   // a world's or a board design's: saved with the world
             UpdateTargetText();
-            W.Status = Lang.T(W.Simulation.IsActive ? $"{t.Title} {to} moduna alındı; durdurup yeniden başlatınca bu modda çalışır" : $"{t.Title} {to} moduna alındı");
+            W.Status = Lang.T(W.Simulation.IsActive ? $"{t.Title} {to} moduna alındı · yeniden başlatınca" : $"{t.Title} {to} moduna alındı");
         }
 
         private void OnTargetChanged(object sender, SelectionChangedEventArgs e)
