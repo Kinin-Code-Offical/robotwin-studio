@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Undo, redo and dry runs for the API's edits (api-atomik):** `edit.undo` and `edit.redo` take the last world, circuit, board or part edit back and again (50 deep); every edit takes `dry_run`. A test sends each method that changes the run a call that goes wrong further in and checks the world is left as it was.
 - **A part's temperatures apart (h-isil-ayrim):** `thermal.list` gives its surface's hottest and mean, its core, its mean and its range; a plastic block cooling in the air reads its skin cooler than its core.
 - **Contact forces and impact durations (h-temas-kuvvet):** `contacts.list` gives each contact's point, normal and friction force, slip speed and overlap; an `impact` event carries its peak force, contact time, speed and impulse. A box held on a 20° slope reads m g cos θ and m g sin θ to the percent.
 - **A cloth's state through the API (h-kumas-durum):** `cloth.list` and `cloth.state` give its particles, how far it is stretched and sheared, how sharply it bends and where it folds; a cloth hung over a rod folds along the rod.

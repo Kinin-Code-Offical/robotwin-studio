@@ -385,6 +385,8 @@ namespace RobotTwin.CoreSim.Automation
             {
                 Load(p ?? new JsonObject());
                 Fresh();
+                _undo.Clear();   // [api-atomik] another world's edits are not this one's to undo
+                _redo.Clear();
                 ForgetResults();   // [api-yeni-proje] a new world starts without the last one's analysis and experiment
                 _journal.Clear();   // [api-anlik] a snapshot from here on is this world and what is done to it
                 return R.Describe();

@@ -41,9 +41,88 @@ namespace RobotTwin.CoreSim.Automation
                     ["pins"] = J.Strs(lib.Find(x.Part)?.Pins.Select(pin => pin.Name) ?? Enumerable.Empty<string>()),
                 }).ToArray());
             });
-            Add("world.edit", "{ops:[{op: add_part|add_body|move|set|remove|connect|disconnect|join|unjoin|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter, …}]} → {ids[], world} — hep ya da hiç; dünya baştan kurulur", Edit);
+            Add("world.edit", "{ops:[{op: add_part|add_body|move|set|remove|connect|disconnect|join|unjoin|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter, …}], dry_run?} → {ids[], world, warnings?} | dry_run: {ids[], would{added[], removed[], changed[], joints, cables}} — hep ya da hiç; dünya baştan kurulur; world.undo geri alır", Edit);
+            Add("edit.undo", "→ {undone: world.edit | circuit.edit | model.edit, left, world?} — the last edit (world, circuit or board, part model) taken back; as many as 50", p => UndoRedo(true));
+            Add("edit.redo", "→ {redone, left, world?} — the edit edit.undo took back, again", p => UndoRedo(false));
+            Add("world.undo", "→ edit.undo", p => UndoRedo(true));
+            Add("world.redo", "→ edit.redo", p => UndoRedo(false));
             Add("project.map", "{folder, depth=3} → {folder, documents[{path, kind, title, modified, unreadable, used_in[], uses[]}]} — klasördeki belgeler; hangi dünya hangi projeyi robot ya da kart olarak kullanıyor ve güncel mi", Map);
             Add("world.links", "→ {robots[{id, name, path, state, objects[]}], boards[{design, name, path, state, objects[]}]} — projelerine bağlı robotlar ve kartlar; state: up_to_date|source_changed|source_missing|source_unreadable", Links);
+        }
+
+        /// <summary>[api-atomik] How many edits world.undo can take back.</summary>
+        private const int UndoDepth = 50;
+
+        /// <summary>[api-atomik] An edit's before: which draft (world, circuit and board, part model) and how it was.</summary>
+        private sealed class EditState
+        {
+            public string Kind = "world";
+            public string? World;
+            public byte[]? Package;
+            public string? Model;
+        }
+
+        private readonly List<EditState> _undo = new List<EditState>(), _redo = new List<EditState>();
+
+        private EditState Current(string kind) => kind switch
+        {
+            "world" => new EditState { Kind = kind, World = Design((WorldRunner)R).ToJson() },
+            "model" => new EditState { Kind = kind, Model = ModelDraft.ToJson() },
+            _ => new EditState { Kind = kind, Package = Draft.ToBytes() },
+        };
+
+        /// <summary>[api-atomik] A draft's state before its edit goes on the undo list (the redo list starts again).</summary>
+        private void Remember(EditState before)
+        {
+            _undo.Add(before);
+            if (_undo.Count > UndoDepth) _undo.RemoveAt(0);
+            _redo.Clear();
+        }
+
+        /// <summary>[api-atomik] What an edit would change: the objects it adds, removes and changes (by id and name).</summary>
+        private static JsonObject Would(WorldDocument before, WorldDocument after)
+        {
+            JsonNode Row(WorldObject o) => new JsonObject { ["id"] = o.Id, ["name"] = o.Name };
+            var was = before.Objects.ToDictionary(o => o.Id, o => o, StringComparer.Ordinal);
+            var now = after.Objects.ToDictionary(o => o.Id, o => o, StringComparer.Ordinal);
+            string Json(WorldObject o) => System.Text.Json.JsonSerializer.Serialize(o);
+            return new JsonObject
+            {
+                ["added"] = new JsonArray(after.Objects.Where(o => !was.ContainsKey(o.Id)).Select(Row).ToArray()),
+                ["removed"] = new JsonArray(before.Objects.Where(o => !now.ContainsKey(o.Id)).Select(Row).ToArray()),
+                ["changed"] = new JsonArray(after.Objects.Where(o => was.TryGetValue(o.Id, out var old) && Json(old) != Json(o)).Select(Row).ToArray()),
+                ["joints"] = after.Joints.Count - before.Joints.Count,
+                ["cables"] = after.Cables.Count - before.Cables.Count,
+            };
+        }
+
+        /// <summary>[api-atomik] The last edit (of the world, the circuit or board, the part model) taken back or done again.</summary>
+        private JsonNode UndoRedo(bool undo)
+        {
+            var from = undo ? _undo : _redo;
+            var to = undo ? _redo : _undo;
+            if (from.Count == 0)
+                throw new ApiException(ApiException.InvalidParams, undo ? "Nothing to undo: no edit since the world was loaded" : "Nothing to redo", undo ? "nothing_to_undo" : "nothing_to_redo");
+            var target = from[from.Count - 1];
+            to.Add(Current(target.Kind));
+            from.RemoveAt(from.Count - 1);
+            var r = new JsonObject { [undo ? "undone" : "redone"] = target.Kind switch { "world" => "world.edit", "model" => "model.edit", _ => "circuit.edit" }, ["left"] = from.Count };
+            switch (target.Kind)
+            {
+                case "world":
+                    if (!(R is WorldRunner w)) throw new ApiException(ApiException.Unsupported, "the world's edit can be undone in its world only", "unsupported", null);
+                    Reload(w, WorldDocument.FromJsonStrict(target.World!));
+                    r["world"] = R.Describe();
+                    break;
+                case "model":
+                    _model = RobotTwin.CoreSim.Modeling.ModelDocument.FromJson(target.Model!);
+                    break;
+                default:
+                    _draft = ProjectPackage.FromBytes(target.Package!);
+                    break;
+            }
+
+            return r;
         }
 
         /// <summary>The edits on a copy of the world; the copy loaded in its place only when every one of them took.</summary>
@@ -68,6 +147,9 @@ namespace RobotTwin.CoreSim.Automation
                 }
             }
 
+            var before = Design(w);
+            if (J.Bool(p, "dry_run", false)) return new JsonObject { ["dry_run"] = true, ["ids"] = ids, ["would"] = Would(before, doc) };   // [api-atomik] checked, not applied
+            Remember(new EditState { Kind = "world", World = before.ToJson() });   // [api-atomik] the design before the edit, for edit.undo
             Reload(w, doc);
             var result = new JsonObject { ["ids"] = ids, ["world"] = R.Describe() };
             if (_warnings is { Count: > 0 } said) result["warnings"] = J.Strs(said);   // [api-parametre] parameters no body reads, kept

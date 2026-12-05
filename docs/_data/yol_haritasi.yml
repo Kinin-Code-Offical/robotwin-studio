@@ -4569,11 +4569,12 @@ asamalar:
     ayrinti: 'Bir yazma çağrısı ya bütünüyle olur ya hiç olmaz; her yazma geri alınabilir (api.undo) ve dünyadaki değişikliği fark olarak verir.'
     alan: API ve Headless
     oncelik: P0
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-05
     kim: Test ve API oturumu
     dis: 'H D.17, AI 17'
     baglanti: gelistirici/tasarim/api-0.13.md
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 5 Aralık: edit.undo/redo, dry_run; reddedilen çağrının dünyayı değiştirmediği ApiAtomicityTests ile denetleniyor. Bilinmeyen üst düzey parametre adlarının reddi api-tam-sema ile.'
   - id: api-tam-sema
     baslik: 'Tam tipli, kendini açıklayan API'
     ayrinti: 'Her yöntemin parametreleri tipi, birimi, varsayılanı, sınırları, yan etkileri ve örneğiyle şemada; parçalar, malzemeler, sensörler, çözücüler, render katmanları ve dosya biçimleri çalışırken keşfedilir.'

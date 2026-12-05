@@ -107,6 +107,8 @@ namespace RobotTwin.CoreSim.Automation
                 {
                     Load((JsonObject)snap.Load.DeepClone(), snap.File);
                     Fresh();   // [api-0.13] nothing of the run after the snapshot: no command on its way, no latency
+                    _undo.Clear();   // [api-atomik] the replayed calls build the snapshot's own undo history again
+                    _redo.Clear();
                     _journal.Clear();
                     foreach (var (method, prm) in snap.Calls)
                     {

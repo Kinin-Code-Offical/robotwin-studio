@@ -92,10 +92,12 @@ namespace RobotTwin.CoreSim.Automation
                 }
                 catch (ApiException ex)
                 {
-                    throw new ApiException(ex.Code, "ops[" + i + "]: " + ex.Message, ex.Reason, ex.Param);
+                    throw ex.Prefixed("ops[" + i + "]: ");
                 }
             }
 
+            if (J.Bool(p, "dry_run", false)) return new JsonObject { ["dry_run"] = true, ["results"] = results };   // [api-atomik] checked, not applied
+            Remember(new EditState { Kind = "circuit", Package = Draft.ToBytes() });
             _draft = pkg;
             var json = (JsonObject)PcbJson(board);
             json["results"] = results;

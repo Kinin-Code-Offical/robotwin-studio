@@ -332,7 +332,7 @@ Durum: yapıldı (`thermal.list`). `thermal.get`in en sıcak ve en soğuk noktas
 
 Yol haritasında: `api-atomik` (0.13, P0). Bir yazma çağrısı ya bütünüyle olur ya hiç olmaz; her yazma geri alınabilir (api.undo) ve dünyadaki değişikliği fark olarak verir.
 
-Durum: tasarım, onayınızı bekliyor.
+Durum: yapıldı. `edit.undo`, `edit.redo` (ve `world.undo`, `world.redo`), dört düzenleme yönteminde `dry_run`; reddedilen çağrının dünyayı, koşuyu ve ayarları değiştirmediği `ApiAtomicityTests` ile her durum değiştiren yöntem için denetlenir. Bilinmeyen parametre adlarının reddi `api-tam-sema` ile gelir.
 
 **Kural.** Durumu değiştiren her yöntem önce bütün parametrelerini denetler, sonra uygular. Yarıda kalan bir değişiklik yoktur. Bugün `world.edit`, `world.reset` ve `energy.balance` böyle. Kalanlar tek tek ele alınır: `actuator.set`, `sensor.add`, `circuit.edit`, `pcb.edit`, `model.edit`, `firmware.set`, `plc.set`, `switch.set`.
 
