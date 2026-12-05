@@ -772,6 +772,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 StepWaters(Step);   // [f-acik-su] open water's buoyancy, drag and waves, in this step too
                 TakeForces("sıvı itişi", EnergyAccount.Fluid);
                 t1 = Lap(ref Times.Liquids, ref Times.LiquidsBytes, t1);
+                StartMomentum();   // [enerji-momentum] the books open on what the bodies hold before the first step
                 Scene.Step(Step);
                 if (KeepImpacts) KeepImpactPeaks();   // [r-cesit-2] a render's impacts between its samples (Sandbox/WorldPhysics.Impacts.cs)
                 BookPushes();   // [cf-enerji-defteri] what those forces, the air and the drives did on the bodies over the step

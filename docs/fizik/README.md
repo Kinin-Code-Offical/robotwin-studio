@@ -103,6 +103,22 @@ Defterin bulduğu, artık düzeltilmiş olanlar: bir beslemenin gücü kendi par
 
 Defter bir denetimdir: yazmak çözücülerin yaptığı hiçbir şeyi değiştirmez.
 
+### Momentum defteri
+
+Enerjinin yanında gövdelerin momentumu da deftere yazılır (`WorldPhysics.MomentumBalance()`). Her kaynağın doğrusal itmesi ve dünyanın orijinine göre açısal itmesi, hareketli gövdelerin tuttuğu (Σ m·v, Σ x × m·v + I·ω) ve hiçbir kaynağın yazmadığı fark.
+
+| Kaynak | Nedir |
+| --- | --- |
+| Yerçekimi | her alt adımda m·g |
+| Zemin | hareketli bir gövdeyle hareket edemeyen arasındaki her çözücü itmesi: zemin, sabit ya da kinematik parça, dünyaya eklem, duran parça |
+| Hava | gövdelere sürükleme ve kaldırma |
+| Tekerlekler | lastik modelinin kuvvetleri |
+| Pervaneler | itki ve düzlem içi sürükleme |
+| Dışarıdan | sahnenin dışından gelen kuvvetler: sıvılar, kablolar, gaz, alanlar, mıknatıslar, betikler |
+| Sönüm | gövdenin sürüklemesi |
+
+İki hareketli gövde arasındaki itmeler eşit ve zıttır, toplamı değiştirmez. Yazılmamış fark Δ(tuttukları) − Σ kaynaklardır. Çarpışan serbest gövdeler doğrusal momentumlarını tam korur. Zemine düşen kutu yerçekiminden aldığını zeminden geri alır. Sarkaç şablonu ve tekerleğindeki motor yazılmamış bir şey bırakmaz. Dışarıdan satırının içindeki çiftler (sıvı ↔ gövde, kablo ↔ gövde, gaz ↔ gövde, alan ↔ teller ve mıknatıslar) ve kütle defteri sonraki iştir.
+
 ## Belirlenimcilik
 
 Aynı dünya ve aynı girişler bit düzeyinde aynı sonucu verir: rastgele görünen her şey (gölgeleme, tolerans çekilişleri) dünyaya ve tohum değerine bağlı sabit bir fonksiyondur. Bu sayede bir kayıt yeniden oynatılabilir, testler kesin sonuç verir ve render penceresi canlı simülasyonu aynen yeniden hesaplayabilir. Birden çok çekirdeğe dağılan hesaplar (adalar, temas arama, kablolar, sıvı) da bunu bozmaz: hepsini kullanan bir sahne yüz kez koşulduğunda her koşunun bütün durumu bit bit aynıdır.

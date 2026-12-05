@@ -940,6 +940,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     Vec3 wf = wb.Force, wt = wb.Torque;
                     w.Apply(this, h);
                     Meter(wb.Slot, MeterWheel, wb.Force - wf, wb.Torque - wt);
+                    if (!wb.IsStatic && !Asleep(wb.Slot)) Impulse(MomentumSource.Wheels, wb.Position, (wb.Force - wf) * h, (wb.Torque - wt) * h);   // [enerji-momentum]
                 }
 
             foreach (var p in Propellers)
@@ -949,6 +950,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     Vec3 pf = pb.Force, pt = pb.Torque;
                     p.Apply(this, h);
                     Meter(pb.Slot, MeterProp, pb.Force - pf, pb.Torque - pt);
+                    if (!pb.IsStatic && !Asleep(pb.Slot)) Impulse(MomentumSource.Propellers, pb.Position, (pb.Force - pf) * h, (pb.Torque - pt) * h);   // [enerji-momentum]
                 }
 
             bool air = AirDensity > 0;
@@ -982,6 +984,12 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 b.Force += b.ExternalForce + g * b.Mass;
                 b.Torque += b.ExternalTorque;
+                if (b.Sheet == null)
+                {
+                    Impulse(MomentumSource.Gravity, b.Position, g * (b.Mass * h), Vec3.Zero);   // [enerji-momentum]
+                    Impulse(MomentumSource.Outside, b.Position, b.ExternalForce * h, b.ExternalTorque * h);
+                }
+
                 Vec3 airF = b.Force, airT = b.Torque;   // [cf-enerji-defteri] what the air adds
                 if (air && b.Plate != null) b.Plate.Apply(b, AirDensity, WindAt(b.Position), g);   // [d20-1] a free thin plate (Mechanics/PlateAero.cs)
                 else if (air && b.HasDrag && b.Sheet == null)   // [d20-1] a sheet's piece takes the whole sheet's air below
@@ -1007,10 +1015,16 @@ namespace RobotTwin.CoreSim.Mechanics
                     b.Plate.Settle(b, AirDensity, h, _touched[i], near, surface, normal);
                 }
                 Meter(i, MeterAir, b.Force - airF, b.Torque - airT);
+                if (b.Sheet == null) Impulse(MomentumSource.Air, b.Position, (b.Force - airF) * h, (b.Torque - airT) * h);   // [enerji-momentum]
                 MeterStart(i, b);
                 _state[i].V0 = b.Velocity;   // [phys] before this substep's forces (a welded group's is set with its own)
                 _state[i].W0 = b.AngularVelocity;
-                if (!InWeldGroup(i) && b.Sheet == null) b.IntegrateVelocity(h, _spinHeld[i]);
+                if (!InWeldGroup(i) && b.Sheet == null)
+                {
+                    var v0 = b.Velocity;
+                    b.IntegrateVelocity(h, _spinHeld[i]);
+                    if (b.LinearDrag > 0) Impulse(MomentumSource.Damping, b.Position, (b.Velocity - v0) * b.Mass - b.Force * h, Vec3.Zero);   // [enerji-momentum] the drag's share
+                }
             }
 
             FlySheets(count, air, g, h);   // [d20-1] a flexible sheet flies as one plate (Mechanics/PlateSheet.cs)
@@ -1045,6 +1059,7 @@ namespace RobotTwin.CoreSim.Mechanics
                         if (b.LinearDamping > 0) st.V *= 1 / (1 + b.LinearDamping * h);
                         if (b.AngularDamping > 0) st.W *= 1 / (1 + b.AngularDamping * h);
                         MeterDamping(b, dv, dw, st.V, st.W);   // [cf-enerji-defteri] what it took
+                        Impulse(MomentumSource.Damping, b.Position, (st.V - dv) * b.Mass, b.InverseInertiaWorld().Inverse() * (st.W - dw));   // [enerji-momentum]
                     }
                     st.V = RigidBody.Unlocked(st.V, b.LockPosition);
                     st.W = RigidBody.Unlocked(st.W, b.LockRotation);
@@ -1934,7 +1949,10 @@ namespace RobotTwin.CoreSim.Mechanics
                 ref var sb = ref _state[b];
                 sb.V -= p * sb.InvMass;
                 sb.W -= sb.InvI * rB.Cross(p);
+                if (sb.InvMass == 0) FromGround(a, p, rA.Cross(p));   // [enerji-momentum]
+                else if (sa.InvMass == 0) FromGround(b, -p, -rB.Cross(p));
             }
+            else FromGround(a, p, rA.Cross(p));
         }
 
         private void ApplyAngular(int a, int b, Vec3 l)
@@ -1945,7 +1963,10 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 ref var sb = ref _state[b];
                 sb.W -= sb.InvI * l;
+                if (sb.InvMass == 0) FromGround(a, Vec3.Zero, l);   // [enerji-momentum]
+                else if (sa.InvMass == 0) FromGround(b, Vec3.Zero, -l);
             }
+            else FromGround(a, Vec3.Zero, l);
         }
 
         private Vec3 RelativeVelocity(in Contact c)
@@ -2636,16 +2657,21 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private void ApplyRow(ref Row r, double imp)
         {
+            bool groundP = true;
             if (r.P >= 0)
             {
                 ref var sp = ref _state[r.P];
                 sp.V += r.LP * (imp * sp.InvMass);
                 sp.W += r.IAP * imp;
+                groundP = sp.InvMass == 0;
             }
 
             ref var sc = ref _state[r.C];
             sc.V += r.LC * (imp * sc.InvMass);
             sc.W += r.IAC * imp;
+            // [enerji-momentum] a joint to the world or to a part that cannot move
+            if (groundP) FromGround(r.C, r.LC * imp, r.AC * imp);
+            else if (sc.InvMass == 0) FromGround(r.P, r.LP * imp, r.AP * imp);
         }
 
         private void ApplyJointImpulse(int p, int c, Vec3 rP, Vec3 rC, Vec3 imp)
@@ -2658,7 +2684,10 @@ namespace RobotTwin.CoreSim.Mechanics
                 ref var sp = ref _state[p];
                 sp.V -= imp * sp.InvMass;
                 sp.W -= sp.InvI * rP.Cross(imp);
+                if (sp.InvMass == 0) FromGround(c, imp, rC.Cross(imp));   // [enerji-momentum]
+                else if (sc.InvMass == 0) FromGround(p, -imp, -rP.Cross(imp));
             }
+            else FromGround(c, imp, rC.Cross(imp));
         }
 
         private void SolveJoints(bool useBias, double biasRate, double massScale, double impulseScale, double h, int island = -1)

@@ -148,6 +148,11 @@ namespace RobotTwin.CoreSim.Mechanics
             ref var s = ref _state[body];
             s.V += l * (impulse * s.InvMass);
             s.W += s.InvI * (a * impulse);
+            if (s.InvMass == 0)   // [enerji-momentum] a coupling's member that cannot move: the ground takes its share
+            {
+                _momLinear[(int)MomentumSource.Ground] -= l * impulse;
+                _momAngular[(int)MomentumSource.Ground] -= s.X.Cross(l * impulse) + a * impulse;
+            }
         }
 
         /// <summary>The couplings' rows for this substep (after the joints have measured their angles), warm-started.</summary>

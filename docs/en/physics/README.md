@@ -103,6 +103,22 @@ What the ledger found, now fixed: a source's power counted as heat in its own pa
 
 The ledger is an audit: booking changes nothing the solvers do.
 
+### Momentum books
+
+Beside the energy, the bodies' momentum is booked (`WorldPhysics.MomentumBalance()`): each source's linear impulse and its angular impulse about the world's origin, what the moving bodies hold (Σ m·v, Σ x × m·v + I·ω), and what no source booked.
+
+| Source | What it is |
+| --- | --- |
+| Gravity | m·g over each substep |
+| Ground | every solver impulse between a moving body and one that cannot move: the floor, a fixed or kinematic part, a joint to the world, a resting part |
+| Air | drag and lift on the bodies |
+| Wheels | the tyre model's forces |
+| Propellers | thrust and in-plane drag |
+| Outside | forces from outside the scene: liquids, cables, gas, fields, magnets, scripts |
+| Damping | a body's drag |
+
+Impulses between two moving bodies are equal and opposite and leave the total alone, so the unbooked change is Δ(what they hold) − Σ sources. Free bodies colliding keep their linear momentum exactly. A box falling onto the floor takes from gravity what the floor gives back. The pendulum template and a motor on its wheel leave nothing unbooked. A source's pairs within the Outside row (liquid ↔ bodies, cable ↔ bodies, gas ↔ bodies, field ↔ wires and magnets) and a mass book are still to come.
+
 ## Determinism
 
 The same world and the same inputs give bit-identical results: everything that looks random (shadowing, tolerance draws) is a fixed function of the world and a seed. A recording can therefore be replayed, tests give definite answers, and the render window can recompute a live run exactly. The work spread over several cores (islands, the contact search, cables, liquids) does not break this: a scene that uses all of it, run a hundred times, ends in the same whole state every time, bit for bit.
