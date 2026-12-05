@@ -4873,12 +4873,12 @@ asamalar:
     oncelik: P1
     durum: kismen
     tarih: 2026-12-06
-    commit: 953f8868
-    kanit: 'MeshRefinementTests: hata tahminiyle 4 turda inceltilen delikli plakada tahmini hata %3,45''ten %0,48''e iner, Kt −%19,5''ten Peterson''un %0,9 içine gelir; elle seçilen bölge 0,44 mm''ye inceltilir (Kt 3,119); simetri düzlemli yarı model bütünle %0,01 içinde; esnek destekteki blok p/k + p·H/E ile birebir oturur, basıncın kuvveti p·A (Doğrulama, Gerilme analizi).'
+    commit: 8f3c98ad
+    kanit: 'MeshRefinementTests: hata tahminiyle 4 turda inceltilen delikli plakada tahmini hata %3,45''ten %0,48''e iner, Kt Peterson''un %0,9 içine gelir; elle seçilen bölge 0,44 mm''ye inceltilir; simetri düzlemli yarı model bütünle %0,01 içinde; esnek destekteki blok p/k + p·H/E ile birebir; 2 kN''a sıkılan cıvata dış çekişten P·Ab/(Ab + Am) payını birebir alır (Doğrulama, Gerilme analizi).'
     kim: Fizik oturumu
     dis: 'H B.8'
     baglanti: gelistirici/tasarim/fizik-0.13.md
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi. 0.13''te: Zienkiewicz–Zhu hata tahmini, bölgesel ve hata güdümlü iyileştirme (derecelenmiş ızgara, uyumlu dörtyüzlüler), yüze basınç, esnek destek ve simetri düzlemi; uzak kuvvet AddJointLoad ile. Kalan: cıvata ön yükü; arayüzde kalite haritası, sınır koşullarının yüz seçimiyle girilmesi, modal ve dinamik sonuçların ayrıntılı görünümü (ana oturum).'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi. Çözücü tarafı tamam: Zienkiewicz–Zhu hata tahmini, bölgesel ve hata güdümlü iyileştirme, yüze basınç, esnek destek, simetri düzlemi, uzak kuvvet (AddJointLoad), cıvata ön yükü. Kalan: arayüzde kalite haritası, sınır koşullarının yüz seçimiyle girilmesi, modal ve dinamik sonuçların ayrıntılı görünümü (ana oturum).'
   - id: malzeme-sicaklik
     baslik: 'Mekanik özellikler sıcaklıkla değişir'
     ayrinti: 'E, akma ve çekme dayanımı, ısı iletimi ve özgül ısı sıcaklığa bağlı tablo; bütün çözücüler kullanır.'
