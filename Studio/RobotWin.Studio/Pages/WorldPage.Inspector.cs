@@ -228,20 +228,33 @@ namespace RobotWin.Studio.Pages
                 var mat = new ComboBox { Margin = new Thickness(0, 0, 0, 6) };
                 // The entry that is simulated: "steel" (a URDF's, a script's) is ÇELİK, an unknown name PLA.
                 string simulated = RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For(o.Material).Name;
+                // [montaj-ortami] the materials by their names ("Yapı çeliği S235", not ÇELİK), the key in Tag
                 foreach (var m in RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.Names)
-                    mat.Items.Add(new ComboBoxItem { Content = m, Tag = m, IsSelected = RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For(m).Name == simulated });   // [lang] the value in Tag: the shown name may be translated
+                    mat.Items.Add(new ComboBoxItem { Content = Lang.T(RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For(m).Name), Tag = m, IsSelected = RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For(m).Name == simulated });   // [lang] the value in Tag: the shown name may be translated
                 mat.SelectionChanged += (_, _) =>
                 {
                     if (mat.SelectedItem is ComboBoxItem it && it.Tag is string m && RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For(m).Name != RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For(o.Material).Name)
-                        Edit("Malzeme değişti", () => o.Material = m);
+                        Edit("Malzeme değişti", () =>
+                        {
+                            bool follows = MassFollows(world, o);
+                            o.Material = m;
+                            if (!Printed(m)) o.Infill = 1;   // a metal, wood or glass part is solid: infill is a print's
+                            if (follows) o.MassKg = null;   // its mass came with its part or its old material: it follows the new one
+                        });
                 };
                 Inspector.Children.Add(Labeled("Malzeme", mat));
                 Inspector.Children.Add(MaterialTable(o.Material ?? "PLA"));   // [surface] a table of its numbers (Pages/WorldPage.Surface.cs)
-                Inspector.Children.Add(NumberField("Doluluk (%)", o.Infill * 100, v => Edit("Doluluk değişti", () => o.Infill = v / 100), 5, 100, "0"));
+                if (Printed(o.Material))
+                    Inspector.Children.Add(NumberField("Doluluk (%)", o.Infill * 100, v => Edit("Doluluk değişti", () =>
+                    {
+                        bool follows = MassFollows(world, o);
+                        o.Infill = v / 100;
+                        if (follows) o.MassKg = null;
+                    }), 5, 100, "0"));
             }
 
             Inspector.Children.Add(NumberField("Kütle (g)", (o.MassKg ?? 0) * 1000, v => Edit("Kütle değişti", () => o.MassKg = v <= 0 ? null : v / 1000), 0, 1e6, "0.#"));
-            Inspector.Children.Add(Note("Otomatik kütle: " + EstimateMass(world, o).ToString("0.#", CultureInfo.InvariantCulture) + " g"));
+            Inspector.Children.Add(Note("Otomatik kütle: " + EstimateMass(world, o, typed: false).ToString("0.#", CultureInfo.InvariantCulture) + " g"));
             RigidbodyFields(o);   // [d10-3] the collision shape against the model is in there too   // [rigidbody] damping and frozen axes (Pages/WorldPage.Rigidbody.cs)
 
             if (o.Kind == WorldObjectKind.Body)
@@ -909,10 +922,26 @@ namespace RobotWin.Studio.Pages
             _live.Text = Shell.Lang.T(string.Join("\n", lines));   // [lang] line by line
         }
 
-        private double EstimateMass(WorldDocument world, WorldObject o)
+        /// <summary>[montaj-ortami] A 3D-printed material (infill means something for it); a metal, wood or glass part is solid.</summary>
+        private static bool Printed(string? material) =>
+            RobotTwin.CoreSim.Modeling.ModelMaterials.All.Any(x => x.Printed && string.Equals(x.Name, material ?? "PLA", StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>
+        /// [montaj-ortami] Whether the object's mass follows its material: none typed, one that came with its part's file (its
+        /// part's material then), or one equal to what its old material gave. A mass the user typed stays.
+        /// </summary>
+        private bool MassFollows(WorldDocument world, WorldObject o)
         {
-            if (o.MassKg is { } m) return m * 1000;
-            double density = RobotTwin.CoreSim.Mechanics.MechatronicSystem.DensityOf(o.Material == "KAUÇUK" ? "ABS" : o.Material) * Math.Max(0.05, o.Infill);
+            if (o.MassKg is not { } kg) return true;
+            if (!string.IsNullOrEmpty(o.ModelPath)) return true;
+            double auto = EstimateMass(world, o, typed: false);
+            return Math.Abs(kg * 1000 - auto) <= 0.01 * Math.Max(1, auto);
+        }
+
+        private double EstimateMass(WorldDocument world, WorldObject o, bool typed = true)
+        {
+            if (typed && o.MassKg is { } m) return m * 1000;
+            double density = RobotTwin.CoreSim.Mechanics.MechatronicSystem.DensityOf(o.Material == "KAUÇUK" ? "ABS" : o.Material) * (Printed(o.Material) ? Math.Max(0.05, o.Infill) : 1);
             switch (o.Kind)
             {
                 case WorldObjectKind.Body:

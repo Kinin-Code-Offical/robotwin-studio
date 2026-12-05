@@ -276,6 +276,9 @@ namespace RobotWin.Studio
         private void OnOpen(object sender, RoutedEventArgs e)
         {
             var dlg = new OpenFileDialog { Filter = RobotWin.Studio.Shell.Lang.Filter(OpenFilter), Title = RobotWin.Studio.Shell.Lang.T("Aç"), Multiselect = true };
+            // the open project's folder, else the projects folder (the profile's when one is in use), not the system's Documents
+            string start = ProjectFolder ?? ProjectActions.Root;
+            if (Directory.Exists(start)) dlg.InitialDirectory = start;
             if (dlg.ShowDialog(this) != true) return;
             foreach (var f in dlg.FileNames) OpenFile(f);
         }

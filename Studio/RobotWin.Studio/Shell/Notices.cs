@@ -95,6 +95,17 @@ namespace RobotWin.Studio.Shell
             return done;
         }
 
+        /// <summary>
+        /// [montaj-ortami] A notice whose action was done another way (the world's copy brought up to date by Dünyada dene):
+        /// spent, so its button goes and its toast with it.
+        /// </summary>
+        public static void Settle(Notice? n)
+        {
+            if (n == null || !n.CanAct) return;
+            n.Spent = true;
+            Changed?.Invoke();
+        }
+
         public static void MarkSeen()
         {
             lock (Gate)

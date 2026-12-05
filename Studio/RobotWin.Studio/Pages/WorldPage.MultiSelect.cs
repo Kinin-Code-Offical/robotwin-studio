@@ -152,7 +152,7 @@ namespace RobotWin.Studio.Pages
                 var mat = new ComboBox { Margin = new Thickness(0, 0, 0, 6) };
                 if (names.Count > 1) mat.Items.Add(new ComboBoxItem { Content = "—", Tag = null, IsSelected = true, ToolTip = Shell.Lang.T("Seçilenlerin malzemeleri farklı") });
                 foreach (var m in RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.Names)
-                    mat.Items.Add(new ComboBoxItem { Content = m, Tag = m, IsSelected = names.Count == 1 && RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For(m).Name == names[0] });
+                    mat.Items.Add(new ComboBoxItem { Content = Shell.Lang.T(RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For(m).Name), Tag = m, IsSelected = names.Count == 1 && RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For(m).Name == names[0] });   // [montaj-ortami] by its name
                 mat.SelectionChanged += (_, _) =>
                 {
                     if (mat.SelectedItem is ComboBoxItem it && it.Tag is string m)

@@ -29,7 +29,11 @@ namespace RobotWin.Studio
                 HideNoticeToast();
             };
             Notices.Raised += n => Dispatcher.BeginInvoke(new Action(() => ShowNoticeToast(n)));
-            Notices.Changed += () => Dispatcher.BeginInvoke(new Action(UpdateNoticeBell));
+            Notices.Changed += () => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                UpdateNoticeBell();
+                if (_shownNotice is { ActionLabel: not null, Spent: true }) HideNoticeToast();   // [montaj-ortami] done another way: it goes
+            }));
             NoticePopup.Closed += (_, _) =>
             {
                 _noticeListClosed = DateTime.UtcNow;

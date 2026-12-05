@@ -69,10 +69,11 @@ namespace RobotWin.Studio.Pages
             if (WorldRobots.Of(world).Count == 0) return;
             var changed = WorldRobots.Of(world).Where(r => WorldRobots.StateOf(r, Lib, out _) == RobotLinkState.SourceChanged).ToList();
             var missing = WorldRobots.Of(world).Where(r => WorldRobots.StateOf(r, Lib, out _) is RobotLinkState.SourceMissing or RobotLinkState.SourceUnreadable).ToList();
+            if (changed.Count == 0) Notices.Settle(_robotsNotice);   // [montaj-ortami] brought up to date since: its notice goes
             if (changed.Count > 0)
             {
                 string names = string.Join(", ", changed.Select(r => r.Name));
-                Notices.Show(Lang.T($"Projesi değişen montaj: {names}"), NoticeKind.Info, Lang.T("Güncelle"), () =>
+                _robotsNotice = Notices.Show(Lang.T($"Projesi değişen montaj: {names}"), NoticeKind.Info, Lang.T("Güncelle"), () =>
                 {
                     if (World != world) return false;
                     RefreshRobots(changed);
@@ -148,6 +149,9 @@ namespace RobotWin.Studio.Pages
             return true;
         }
 
+        /// <summary>[montaj-ortami] The last "assembly whose project changed" notice, settled when the copies are brought up to date another way.</summary>
+        private Notice? _robotsNotice;
+
         private void RefreshRobots(System.Collections.Generic.IReadOnlyList<WorldRobot> robots)
         {
             var world = World;
@@ -164,6 +168,7 @@ namespace RobotWin.Studio.Pages
                     dropped += report.Dropped.Count;
                 }
             });
+            if (WorldRobots.Of(world).All(r => WorldRobots.StateOf(r, Lib, out _) != RobotLinkState.SourceChanged)) Notices.Settle(_robotsNotice);
             if (dropped > 0) Notices.Show(Lang.T($"Montaj güncellendi; parçası kalmayan {dropped} bağlantı kaldırıldı"), NoticeKind.Warning);
             else if (done > 0) W.Status = Lang.T($"{done} montaj projesinden güncellendi");
             else W.Status = Lang.T("Montajlar projeleriyle aynı");

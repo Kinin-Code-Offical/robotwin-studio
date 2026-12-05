@@ -69,7 +69,7 @@ namespace RobotTwin.CoreSim.Sandbox
             wo.ModelOrigin = new[] { part.Origin.X, part.Origin.Y, part.Origin.Z };
             wo.Material = part.Material;
             wo.MassKg = part.MassKg;
-            wo.Infill = part.Infill;
+            wo.Infill = Modeling.ModelMaterials.Get(part.Material).Printed ? part.Infill : 1;   // [montaj-ortami] infill is a print's: a metal part is solid
             wo.Color = part.Color;
             if (modelPath != null)
             {

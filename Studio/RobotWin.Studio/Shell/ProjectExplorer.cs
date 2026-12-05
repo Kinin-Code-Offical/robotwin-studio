@@ -230,7 +230,9 @@ namespace RobotWin.Studio.Shell
             bool marked = !string.Equals(full, _active, StringComparison.OrdinalIgnoreCase);
             _active = full;
             string? folder = full != null ? System.IO.Path.GetDirectoryName(full) : null;
-            if (folder != null && (_folder == null || !Inside(folder, _folder)))
+            // another document come to the front takes the explorer to its folder; the same one still in front does not
+            // take it back from a project just made or opened (New project stayed on the old project)
+            if (folder != null && (_folder == null || (marked && !Inside(folder, _folder))))
             {
                 _folder = folder;
                 if (IsVisible) Watch(folder);

@@ -74,7 +74,7 @@ namespace RobotWin.Studio
             else
             {
                 Navigate("home");
-                W.Status = Lang.T("Proje açıldı") + ": " + Path.GetFileName(folder.TrimEnd(Path.DirectorySeparatorChar));
+                W.Status = Lang.T("Proje açıldı") + ": " + Lang.Name(Path.GetFileName(folder.TrimEnd(Path.DirectorySeparatorChar)));   // the user's name as written ("Sarkaç" read "Pendulum")
             }
         }
 
