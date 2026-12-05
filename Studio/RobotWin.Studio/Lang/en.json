@@ -3,6 +3,9 @@
  "culture": "en-US",
  "note": "RobotWin Studio English language pack. Keys are the interface's source texts (Turkish), values their English. Patterns: {…} in a key is any text (a number, a name), {0} {1} … in the value take them in order. To make another language, copy this file to xx.json, set \"language\" and \"culture\", and translate the values; what it does not translate falls back to English.",
  "strings": {
+  "eski biçim": "old format",
+  "bırakılan": "dropped",
+  "{0}: {1} dosyası {2} biçiminde açıldı · {3} alan eklendi, {4} alan bırakıldı, {5} değer değişti": "{0}: a {1} file opened in the {2} format · {3} fields added, {4} dropped, {5} values changed",
   "Tüm projeler": "All projects",
   "Listeden kaldır": "Remove from list",
   "Sil (Geri Dönüşüm Kutusu'na)": "Delete (to the Recycle Bin)",

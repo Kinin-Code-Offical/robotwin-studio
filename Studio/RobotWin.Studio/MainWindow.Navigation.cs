@@ -494,6 +494,7 @@ namespace RobotWin.Studio
             if (fault == "part-tabs" && App.SnapshotPath != null) RunPartTabsCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [parca-sekme]
             if (fault == "template-split" && App.SnapshotPath != null) File.WriteAllText(Path.ChangeExtension(App.SnapshotPath, ".txt"), TemplateProject.Check());   // [montaj-ortami]
             if (fault == "keys" && App.SnapshotPath != null) RunKeysCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [keys]
+            if (fault == "upgrade" && App.SnapshotPath != null) RunUpgradeCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [proje-donusturme]
             if (fault == "debug-e2e-circuit" && App.SnapshotPath != null) RunCircuitDebugCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));
             if (fault == "debug-e2e-fast" && App.SnapshotPath != null) RunFastDebugCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [d8-7]
             if (fault == "debug-chip" && App.SnapshotPath != null) RunChipPanelCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [d8-9]

@@ -5018,7 +5018,8 @@ asamalar:
     ayrinti: 'Eski sürümün projesi açılınca dönüştürülür, ne değiştiği söylenir; dönüştürmeden önce yedek alınır.'
     alan: Proje yapısı
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    kanit: 'CoreSim Formats/ProjectUpgrade.cs (version, field comparison; ProjectUpgradeTests); Studio MainWindow.Upgrade.cs (backup in Önceki sürümler, marked changed, notice); --fault upgrade'
     kim: Ana oturum
     dis: 'H F.25'
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'

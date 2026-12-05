@@ -104,6 +104,7 @@ namespace RobotWin.Studio
             try
             {
                 string ext = Path.GetExtension(path).ToLowerInvariant();
+                UpgradeBeforeOpen(path, ext);   // [proje-donusturme] an older version's file: kept, then opened in this form (MainWindow.Upgrade.cs)
                 switch (ext)
                 {
                     case RobotWinFormats.PartExtension:
