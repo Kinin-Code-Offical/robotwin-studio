@@ -578,7 +578,7 @@ namespace RobotWin.Studio.Shell
             Grid.SetColumn(title, 1);
             row.Children.Add(title);
             var right = new TextBlock { Text = info, FontSize = TypeScale.Caption, Margin = new Thickness(8, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
-            right.SetResourceReference(TextBlock.ForegroundProperty, "B.TextMuted");
+            right.SetResourceReference(TextBlock.ForegroundProperty, open ? "B.TextSecondary" : "B.TextMuted");   // [ui-kontrast-aa] on the selection's tint, a step stronger
             Grid.SetColumn(right, 2);
             row.Children.Add(right);
 

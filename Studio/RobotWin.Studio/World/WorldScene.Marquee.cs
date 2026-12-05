@@ -113,7 +113,7 @@ namespace RobotWin.Studio.World
             if (World == null) return new List<string>();
             foreach (var it in _items.Values)
             {
-                if (EditorHidden(it.Object) || it.Visual.Content == null) continue;
+                if (EditorHidden(it.Object) || EditorLocked(it.Object) || it.Visual.Content == null) continue;   // [ui-agac-gorunurluk] a locked one is not picked
                 var b = it.Visual.Content.Bounds;
                 if (b.IsEmpty) continue;
                 var mid = it.Visual.Transform.Transform(new Point3D(b.X + b.SizeX / 2, b.Y + b.SizeY / 2, b.Z + b.SizeZ / 2));

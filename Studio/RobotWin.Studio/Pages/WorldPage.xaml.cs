@@ -638,6 +638,18 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
+            if (template == "tree-view-state")
+            {
+                // [ui-agac-gorunurluk] Pages/WorldPage.ViewState.cs
+                var tv = WorldTemplates.Find("servo-arm") ?? WorldTemplates.All[1];
+                _main.NewWorld(tv.Build());
+                OnShown();
+                Scene.FrameAll();
+                string report = ViewStateSnapshot();
+                if (App.SnapshotPath != null) System.IO.File.WriteAllText(System.IO.Path.ChangeExtension(App.SnapshotPath, ".txt"), report);
+                return;
+            }
+
             if (template == "hinge-frame")
             {
                 HingeFrameSnapshot();   // [montaj-ortami] Pages/WorldPage.JointFrame.cs

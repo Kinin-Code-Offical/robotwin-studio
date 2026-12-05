@@ -415,7 +415,7 @@ namespace RobotWin.Studio.Pages
             return text;
         }
 
-        private FrameworkElement TreeRow(int depth, Kind kind, string title, string subtitle, bool hasKids, bool open, string? id, (string Text, string Kind)? chip, Action click, Action? toggle, bool highlight = false)
+        private FrameworkElement TreeRow(int depth, Kind kind, string title, string subtitle, bool hasKids, bool open, string? id, (string Text, string Kind)? chip, Action click, Action? toggle, bool highlight = false, IReadOnlyList<WorldObject>? holds = null)
         {
             bool selected = highlight || (id != null && Scene.IsSelected(id));   // [multiselect]
             // [sahne-agaci] one line a row: what it is (its icon), its name, then a short muted note; the note in full in its tooltip
@@ -435,6 +435,13 @@ namespace RobotWin.Studio.Pages
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(19) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            // [ui-agac-gorunurluk] the eye and the lock at its right (Pages/WorldPage.ViewState.cs)
+            if (ViewButtons(holds ?? (obj != null && kind != Kind.Assembly ? new[] { obj } : null), Shell.Lang.Name(title), row) is { } viewButtons)
+            {
+                Grid.SetColumn(viewButtons, 4);
+                row.Children.Add(viewButtons);
+            }
 
             // Guide lines of the hierarchy.
             if (depth > 0)

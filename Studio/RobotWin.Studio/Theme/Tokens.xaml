@@ -25,7 +25,7 @@
     <!-- Text -->
     <Color x:Key="C.Text">#EDEDEF</Color>
     <Color x:Key="C.TextSecondary">#B4B4BC</Color>
-    <Color x:Key="C.TextMuted">#8E8E97</Color>
+    <Color x:Key="C.TextMuted">#94949D</Color>
     <Color x:Key="C.TextDisabled">#5C5C63</Color>
 
     <!-- The one accent -->

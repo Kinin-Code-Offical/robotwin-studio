@@ -601,7 +601,8 @@ namespace RobotWin.Studio.World
             }
         }
 
-        private bool EditorHidden(WorldObject o) => WorldBuilding.IsHidden(o) || (World != null && !WorldBuilding.ActiveInHierarchy(World, o));   // [active] off: out of the view
+        private bool EditorHidden(WorldObject o) => WorldBuilding.IsHidden(o) || (World != null && !WorldBuilding.ActiveInHierarchy(World, o))   // [active] off: out of the view
+            || Isolated != null && !Isolated.Contains(o.Id);   // [ui-agac-gorunurluk] Yalnız bunu göster
 
         private static bool EditorLocked(WorldObject o) => WorldBuilding.IsLocked(o);
     }

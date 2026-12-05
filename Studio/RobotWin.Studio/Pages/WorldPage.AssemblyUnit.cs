@@ -98,7 +98,7 @@ namespace RobotWin.Studio.Pages
                 {
                     if (!_openAssemblies.Remove(robot.Id)) _openAssemblies.Add(robot.Id);
                     BuildPalette();
-                }, picked));
+                }, picked, parts));
             if (!open) return;
             foreach (var r in roots.OrderBy(x => Rank(x.Kind)).ThenBy(x => x.Name, StringComparer.CurrentCulture)) AddNode(r, 1, children, parent);
         }

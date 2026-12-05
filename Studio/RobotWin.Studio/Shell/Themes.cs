@@ -118,14 +118,16 @@ namespace RobotWin.Studio.Shell
                 {
                     ["Canvas"] = N(0.925), ["Base"] = N(0.945), ["Surface"] = N(0.965), ["Raised"] = N(0.99, 0.6), ["Overlay"] = N(1.0),
                     ["Hover"] = N(0.905), ["Pressed"] = N(0.875), ["Border"] = N(0.865, 0.8), ["BorderStrong"] = N(0.77, 0.8),
-                    ["Text"] = N(0.13, 0.5), ["TextSecondary"] = N(0.31, 0.45), ["TextMuted"] = N(0.45, 0.4), ["TextDisabled"] = N(0.66, 0.4),
-                    ["Success"] = C(0x2E8B57), ["Warning"] = C(0xB7791F), ["Danger"] = C(0xD12C32),
+                    // [ui-kontrast-aa] secondary and muted text 4.5:1 even on a pressed surface (small text, WCAG AA)
+                    ["Text"] = N(0.13, 0.5), ["TextSecondary"] = N(0.27, 0.45), ["TextMuted"] = N(0.37, 0.4), ["TextDisabled"] = N(0.66, 0.4),
+                    // [ui-kontrast-aa] states written as small text on the light surfaces: 4.5:1 and more
+                    ["Success"] = C(0x1A6E3F), ["Warning"] = C(0x8A5A12), ["Danger"] = C(0xC0262C),
                 }
                 : new Dictionary<string, Color>
                 {
                     ["Canvas"] = N(0.057), ["Base"] = N(0.07), ["Surface"] = N(0.089), ["Raised"] = N(0.114), ["Overlay"] = N(0.13),
                     ["Hover"] = N(0.141), ["Pressed"] = N(0.167), ["Border"] = N(0.151), ["BorderStrong"] = N(0.202),
-                    ["Text"] = N(0.935, 0.3), ["TextSecondary"] = N(0.72, 0.35), ["TextMuted"] = N(0.57, 0.3), ["TextDisabled"] = N(0.37, 0.3),
+                    ["Text"] = N(0.935, 0.3), ["TextSecondary"] = N(0.72, 0.35), ["TextMuted"] = N(0.61, 0.3), ["TextDisabled"] = N(0.37, 0.3),   // [ui-kontrast-aa]
                     ["Success"] = C(0x5BB98B), ["Warning"] = C(0xD4A84B), ["Danger"] = C(0xE5484D),
                 };
             return d;
@@ -147,7 +149,7 @@ namespace RobotWin.Studio.Shell
                     {
                         ["Canvas"] = C(0x000000), ["Base"] = C(0x050506), ["Surface"] = C(0x0A0A0B), ["Raised"] = C(0x111113), ["Overlay"] = C(0x141416),
                         ["Hover"] = C(0x19191C), ["Pressed"] = C(0x202024), ["Border"] = C(0x1D1D21), ["BorderStrong"] = C(0x2B2B30),
-                        ["Text"] = C(0xEDEDEF), ["TextSecondary"] = C(0xB4B4BC), ["TextMuted"] = C(0x8E8E97), ["TextDisabled"] = C(0x5C5C63),
+                        ["Text"] = C(0xEDEDEF), ["TextSecondary"] = C(0xB4B4BC), ["TextMuted"] = C(0x94949D), ["TextDisabled"] = C(0x5C5C63),
                         ["Success"] = C(0x5BB98B), ["Warning"] = C(0xD4A84B), ["Danger"] = C(0xE5484D),
                     };
                     break;
@@ -167,7 +169,7 @@ namespace RobotWin.Studio.Shell
                     {
                         ["Canvas"] = C(0x0E0E10), ["Base"] = C(0x111113), ["Surface"] = C(0x161618), ["Raised"] = C(0x1C1C1F), ["Overlay"] = C(0x202023),
                         ["Hover"] = C(0x222226), ["Pressed"] = C(0x29292D), ["Border"] = C(0x242428), ["BorderStrong"] = C(0x323237),
-                        ["Text"] = C(0xEDEDEF), ["TextSecondary"] = C(0xB4B4BC), ["TextMuted"] = C(0x8E8E97), ["TextDisabled"] = C(0x5C5C63),
+                        ["Text"] = C(0xEDEDEF), ["TextSecondary"] = C(0xB4B4BC), ["TextMuted"] = C(0x94949D), ["TextDisabled"] = C(0x5C5C63),
                         ["Success"] = C(0x5BB98B), ["Warning"] = C(0xD4A84B), ["Danger"] = C(0xE5484D),
                     };
                     break;
@@ -380,7 +382,7 @@ namespace RobotWin.Studio.Shell
                 GridDot = t["Border"];
                 Wire = Color.FromRgb(0x8C, 0x8C, 0x94);
                 Text = t["Text"];
-                MutedText = Color.FromRgb(0x6C, 0x6C, 0x74);
+                MutedText = t["TextMuted"];   // [ui-kontrast-aa] a part's value, the cursor's readout: small text, 4.5:1 on the canvas
                 Label = Color.FromRgb(0xA0, 0xA0, 0xA8);
                 Panel = t["Raised"];
                 PanelBorder = t["BorderStrong"];

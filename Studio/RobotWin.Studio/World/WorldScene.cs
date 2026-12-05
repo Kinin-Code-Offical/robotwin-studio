@@ -367,6 +367,7 @@ namespace RobotWin.Studio.World
             foreach (var (o, model, group, placed) in built)
                 if (!WorldBuilding.IsProp(o) && !WorldPhysics.IsOpenWater(o) && FixingMarks(o, model, placed, footprints) is { } fixings)   // [terrain] props are scenery, not clamped parts
                     group.Children.Insert(Math.Min(1, group.Children.Count), fixings);
+            ApplyGhosts();   // [ui-agac-gorunurluk] translucent ones as see-through copies (World/WorldScene.ViewState.cs)
 
             _modelCache = kept;
             double placing = Lap() - models;
@@ -1758,7 +1759,7 @@ namespace RobotWin.Studio.World
                     {
                         if (it.Visual == hit.VisualHit)
                         {
-                            if (Tool != WorldTool.Cable && !Pickable(it.Object)) break;   // [selfilter] filtered out: clicked through
+                            if (Tool != WorldTool.Cable && (!Pickable(it.Object) || EditorLocked(it.Object))) break;   // [selfilter] filtered out, [ui-agac-gorunurluk] or locked: clicked through
                             obj ??= it.Object.Id;
                             if (Tool != WorldTool.Cable) return HitTestResultBehavior.Stop;
                             break;

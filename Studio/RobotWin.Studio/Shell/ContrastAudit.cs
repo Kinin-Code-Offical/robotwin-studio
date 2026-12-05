@@ -40,8 +40,18 @@ namespace RobotWin.Studio.Shell
         /// <summary>Below this, text is hard to read even when large (WCAG's minimum for large text and controls).</summary>
         public const double Minimum = 3.0;
 
-        /// <summary>The ratio a text must reach this run (--contrast-min: 4.5 for WCAG AA's normal text).</summary>
-        public static double Threshold { get; set; } = Minimum;
+        /// <summary>[ui-kontrast-aa] What small text must reach (WCAG AA's normal text).</summary>
+        public const double Normal = 4.5;
+
+        /// <summary>The ratio every text must reach this run (--contrast-min), in place of the size rule; null: <see cref="Needed"/>.</summary>
+        public static double? Threshold { get; set; }
+
+        /// <summary>
+        /// [ui-kontrast-aa] What a text of this size (DIP, the px WCAG counts) and weight must reach: 3:1 from 24 px, or from
+        /// 18.66 px when bold (large text); 4.5:1 below.
+        /// </summary>
+        public static double Needed(double size, FontWeight weight) =>
+            Threshold ?? (size >= 24 || size >= 18.66 && weight.ToOpenTypeWeight() >= 700 ? Minimum : Normal);
 
         public sealed record Finding(string Text, double Ratio, Color Fore, Color Back, string Where);
 
@@ -60,13 +70,13 @@ namespace RobotWin.Studio.Shell
             switch (d)
             {
                 case TextBlock tb:
-                    Check(tb, tb.Text, tb.Foreground, fallback, found);
+                    Check(tb, tb.Text, tb.Foreground, fallback, found, Needed(tb.FontSize, tb.FontWeight));
                     foreach (var run in Runs(tb.Inlines))
                         if (run.ReadLocalValue(TextElement.ForegroundProperty) != DependencyProperty.UnsetValue)
-                            Check(tb, run.Text, run.Foreground, fallback, found);
+                            Check(tb, run.Text, run.Foreground, fallback, found, Needed(run.FontSize, run.FontWeight));
                     break;
                 case TextBox box:
-                    Check(box, box.Text, box.Foreground, fallback, found);
+                    Check(box, box.Text, box.Foreground, fallback, found, Needed(box.FontSize, box.FontWeight));
                     break;
                 case FrameworkElement fe:
                     CheckDrawn(fe, fallback, found);   // text an element draws itself (3D overlays, canvases, charts)
@@ -91,7 +101,7 @@ namespace RobotWin.Studio.Shell
             }
         }
 
-        private static void Check(FrameworkElement e, string text, Brush? fore, Color fallback, List<Finding> found)
+        private static void Check(FrameworkElement e, string text, Brush? fore, Color fallback, List<Finding> found, double need)
         {
             if (string.IsNullOrWhiteSpace(text) || !text.Any(char.IsLetterOrDigit)) return;
             if (!e.IsEnabled || e.ActualWidth < 1 || e.ActualHeight < 1) return;   // a disabled control is dimmed on purpose
@@ -112,7 +122,7 @@ namespace RobotWin.Studio.Shell
                 worstBack = back;
             }
 
-            if (worst >= Threshold) return;
+            if (worst >= need) return;
             found.Add(new Finding(text.Length > 60 ? text.Substring(0, 60) + "…" : text, worst, worstFore, worstBack, Path(e) + (scene ? " (3B sahne üstünde)" : string.Empty)));
         }
 
@@ -187,7 +197,9 @@ namespace RobotWin.Studio.Shell
                             worstBack = back;
                         }
 
-                        if (worst >= Threshold) break;
+                        // [ui-kontrast-aa] the glyphs' size on screen (their em through the drawing's transform) and weight
+                        double drawnSize = gr.GlyphRun.FontRenderingEmSize * Math.Sqrt(Math.Abs(m.Determinant));
+                        if (worst >= Needed(drawnSize, gr.GlyphRun.GlyphTypeface?.Weight ?? FontWeights.Normal)) break;
                         string shown = text.Trim();
                         found.Add(new Finding(shown.Length > 60 ? shown.Substring(0, 60) + "…" : shown, worst, worstFore, worstBack, Path(e) + (scene ? " (çizim, 3B sahne üstünde)" : " (çizim)")));
                         break;

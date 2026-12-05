@@ -84,6 +84,9 @@ namespace RobotWin.Studio.Pages
                 menu.Items.Add(MenuEntry("Görünüme taşı", "Ctrl+Alt+F", () => { Scene.Select(o.Id); MoveToView(); }));
                 menu.Items.Add(MenuEntry("Görünümle hizala", "Ctrl+Shift+F", () => { Scene.Select(o.Id); AlignWithView(); }));   // [align-view]
                 menu.Items.Add(MenuEntry("Görünümü seçime hizala", string.Empty, () => { Scene.Select(o.Id); AlignViewToSelected(); }));
+                menu.Items.Add(new Separator());
+                AddViewItems(menu, o);   // [ui-agac-gorunurluk] hide, only this, translucent, lock (Pages/WorldPage.ViewState.cs)
+                menu.Items.Add(new Separator());
                 menu.Items.Add(MenuEntry("Sahnede referansları bul", null, () => FindReferences(o)));
                 menu.Items.Add(MenuEntry("Alt nesneleri seç", null, () => SelectChildren(o.Id)));   // [multiselect] Unity's Select Children
                 menu.Items.Add(MenuEntry("Seçimi tersine çevir", "Ctrl+I", InvertSelection));

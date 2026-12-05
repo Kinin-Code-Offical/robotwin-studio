@@ -992,7 +992,7 @@ namespace RobotWin.Studio.Editor
             c.Dc.DrawRoundedRectangle(Brush(Color.FromRgb(0x1A, 0x1B, 0x1D)), null, new Rect(-3.6, -4.1, 7.2, 8.2), 0.6, 0.6);
             var lcd = new Rect(-3.2, -3.7, 6.4, 2.6);
             bool on = visual.HasState;
-            c.Dc.DrawRoundedRectangle(Brush(on ? MeterLcd : Color.FromRgb(0x6E, 0x76, 0x63)), null, lcd, 0.2, 0.2);
+            c.Dc.DrawRoundedRectangle(Brush(on ? MeterLcd : Color.FromRgb(0x8A, 0x93, 0x7E)), null, lcd, 0.2, 0.2);   // [ui-kontrast-aa] the unlit screen light enough for its mode's letters
             string mode = visual.MeterMode ?? (parameters.TryGetValue("mode", out var m) ? m.ToUpperInvariant() : "DCV");
             MonoText(c, mode, lcd.Left + 0.2, lcd.Top + 0.1, 0.55, MeterInk);
             if (visual.MeterBeep) MonoText(c, "·)))", lcd.Left + 2.4, lcd.Top + 0.1, 0.55, MeterInk);

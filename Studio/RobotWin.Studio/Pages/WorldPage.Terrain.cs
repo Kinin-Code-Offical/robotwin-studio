@@ -439,10 +439,10 @@ namespace RobotWin.Studio.Pages
                     Edit($"{o.Name} boyutu değişti", () => WorldBuilding.ResizeProp(o, new Vec3(x / 1000, y / 1000, z / 1000)))));
             }
 
-            var hidden = new CheckBox { Content = "Gizle (görünmez, simülasyonda var)", IsChecked = WorldBuilding.IsHidden(o), Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 0, 0, 6) };
+            var hidden = new CheckBox { Content = "Gizle", IsChecked = WorldBuilding.IsHidden(o), Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 0, 0, 6) };
             hidden.Click += (_, _) => Edit(hidden.IsChecked == true ? $"{o.Name} gizlendi" : $"{o.Name} gösterildi", () => WorldBuilding.SetHidden(o, hidden.IsChecked == true));
             Inspector.Children.Add(hidden);
-            var locked = new CheckBox { Content = "Kilitle (taşınamaz, silinemez)", IsChecked = WorldBuilding.IsLocked(o), Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 0, 0, 6) };
+            var locked = new CheckBox { Content = "Kilitle", IsChecked = WorldBuilding.IsLocked(o), Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 0, 0, 6) };
             locked.Click += (_, _) => Edit(locked.IsChecked == true ? $"{o.Name} kilitlendi" : $"{o.Name} kilidi açıldı", () => WorldBuilding.SetLocked(o, locked.IsChecked == true));
             Inspector.Children.Add(locked);
 

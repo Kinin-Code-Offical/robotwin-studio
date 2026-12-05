@@ -144,6 +144,25 @@ namespace RobotWin.Studio.Pages
             return g;
         }
 
+        /// <summary>[ui-kontrast-aa] Near-black or white on a colour: the one with the higher WCAG contrast.</summary>
+        private static Color InkOn(Color back)
+        {
+            static double L(Color c)
+            {
+                static double F(byte v)
+                {
+                    double x = v / 255.0;
+                    return x <= 0.03928 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4);
+                }
+
+                return 0.2126 * F(c.R) + 0.7152 * F(c.G) + 0.0722 * F(c.B);
+            }
+
+            var dark = Colors.Black;   // ink on any swatch, not a theme surface
+            double l = L(back);
+            return (1.05 / (l + 0.05)) >= ((l + 0.05) / (L(dark) + 0.05)) ? Colors.White : dark;
+        }
+
         /// <summary>An accent colour as a dot (a ring around the one in use).</summary>
         private FrameworkElement AccentDot(string id, string name)
         {
@@ -151,7 +170,8 @@ namespace RobotWin.Studio.Pages
             bool selected = S.Accent == id;
             var dot = new Grid { Width = 26, Height = 26 };
             dot.Children.Add(new Ellipse { Fill = new SolidColorBrush(color), Width = 18, Height = 18 });
-            if (id == "tema") dot.Children.Add(new TextBlock { Text = "T", FontSize = 10, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("B.OnPrimary"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });   // [palette] a letter inside an 18 px swatch
+            // [palette] the theme's own accent marked inside its swatch; [ui-kontrast-aa] a dot, not a 10 px letter no colour reads on
+            if (id == "tema") dot.Children.Add(new Ellipse { Width = 6, Height = 6, Fill = new SolidColorBrush(InkOn(color)), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
             var ring = new Border
             {
                 Child = dot, Width = 32, Height = 32, CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(2), Margin = new Thickness(0, 0, 6, 6),

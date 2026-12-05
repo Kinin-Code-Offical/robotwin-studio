@@ -4147,7 +4147,8 @@ asamalar:
     alan: Arayüz
     oncelik: P1
     kim: Ana oturum
-    durum: yapilacak
+    durum: bitti
+    kanit: 'Pages/WorldPage.ViewState.cs (eye, lock, translucent, show only this); World/WorldScene.ViewState.cs; --fault tree-view-state'
     not: '5 Aralık''ta kullanıcının ekran görüntüsünden eklendi.'
   - id: ui-agac-ortam
     baslik: 'Işık, rüzgâr, kamera ve ortam sahne ağacında'
@@ -4332,7 +4333,8 @@ asamalar:
     alan: Arayüz
     oncelik: P2
     kim: Ana oturum
-    durum: yapilacak
+    durum: bitti
+    kanit: 'Shell/ContrastAudit.cs Needed (4.5:1 small, 3:1 large); Shell/Themes.cs muted and state colours; contrast_check.py --quick: no text left'
     not: '5 Aralık''ta 0.12.0''ın dış görsel incelemesinden ve ekran görüntülerinin kendi incelememizden eklendi.'
   - id: ui-yogunluk
     baslik: 'Analiz ve hata ayıklama panellerinde sadelik'

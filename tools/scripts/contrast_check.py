@@ -4,8 +4,9 @@ states (dialogs, popups, tuners) and every Help chapter.
     python tools/scripts/contrast_check.py <RobotWinStudio.exe> [--quick] [--out report.txt]
 
 Every page goes through all 16 themes; the picture states and Help chapters through the four most unlike each other
-(graphite, light, black, pink). --quick: the pages only, in those four. Each finding is a text under 3:1 contrast
-against what lies behind it (see docs/TOOLS.md, --contrast-report). Exits 1 when there is any, and prints them grouped.
+(graphite, light, black, pink). --quick: the pages only, in those four. Each finding is a text under WCAG AA's
+contrast against what lies behind it: 4.5:1 for small text, 3:1 from 24 px (or 18.66 px bold) (see docs/TOOLS.md,
+--contrast-report). Exits 1 when there is any, and prints them grouped.
 """
 import collections, io, json, os, subprocess, sys, tempfile
 

@@ -18,6 +18,9 @@ namespace RobotTwin.CoreSim.Sandbox
         public const string LockedKey = "locked";
         public const string GroupKey = "group";
 
+        /// <summary>[ui-agac-gorunurluk] Drawn translucent in the editor's view (the run does not read it).</summary>
+        public const string GhostKey = "ghost";
+
         /// <summary>[active] Unity's inactive GameObject: off in the run and out of the view, kept in the file.</summary>
         public const string InactiveKey = "inactive";
 
@@ -109,6 +112,8 @@ namespace RobotTwin.CoreSim.Sandbox
         public static bool IsHidden(WorldObject o) => Flag(o, HiddenKey);
         public static void SetHidden(WorldObject o, bool hidden) => SetFlag(o, HiddenKey, hidden);
         public static bool IsLocked(WorldObject o) => Flag(o, LockedKey);
+        public static bool IsGhost(WorldObject o) => Flag(o, GhostKey);
+        public static void SetGhost(WorldObject o, bool ghost) => SetFlag(o, GhostKey, ghost);
 
         /// <summary>[active] Unity's activeSelf: the object's own switch.</summary>
         public static bool IsActive(WorldObject o) => !Flag(o, InactiveKey);

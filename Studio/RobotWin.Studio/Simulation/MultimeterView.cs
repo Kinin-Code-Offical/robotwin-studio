@@ -21,7 +21,7 @@ namespace RobotWin.Studio.Simulation
         private static readonly Color Body = Color.FromRgb(0x1A, 0x1B, 0x1D);
         private static readonly Color Bumper = Color.FromRgb(0xB8, 0x93, 0x2A);
         private static readonly Color LcdBack = Color.FromRgb(0x9C, 0xA6, 0x8C);
-        private static readonly Color LcdOff = Color.FromRgb(0x6E, 0x76, 0x63);
+        private static readonly Color LcdOff = Color.FromRgb(0x8A, 0x93, 0x7E);   // [ui-kontrast-aa] as the symbol's
         private static readonly Color LcdInk = Color.FromRgb(0x17, 0x1C, 0x14);
         private static readonly Color LcdGhost = Color.FromArgb(0x22, 0x17, 0x1C, 0x14);
         private static readonly Color Label = Color.FromRgb(0xC8, 0xC8, 0xCE);
