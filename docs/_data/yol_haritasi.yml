@@ -4911,12 +4911,12 @@ asamalar:
     oncelik: P1
     durum: kismen
     tarih: 2026-12-06
-    commit: c5faf3d2
-    kanit: 'ValidityWarningTests: Mach 0,3''ü geçen gövde bir kez model_limit, havanın yavaşlatmasıyla geri dönünce bir kez model_limit_back; ısıtılan 2 cm alüminyum küp tablolarını (327 °C) aşınca bir kez; 236 Hz''lik kip 1 ms adımda 4,2 adım: bir kez; sarkaç, esnek gövdeler ve motor-tekerlek şablonları aralık içinde, uyarı yok (Doğrulama, geçerlilik tablosu).'
+    commit: 089cad28
+    kanit: 'ValidityWarningTests: Mach 0,3''ü geçen gövde bir kez model_limit, dönünce bir kez model_limit_back; ısıtılan alüminyum küp tablolarını aşınca bir kez; 236 Hz''lik kip 1 ms adımda bir kez; tek geçişle dökülen su %6,5 sıkışınca bir kez, yerleşince bir kez geri; 20 mm veterli kanat Re 10 255''te bir kez; anma 55 V''luk MOSFET 60 V''ta bir kez, 40 V''ta bir kez geri (çığ kırılması yok); sarkaç, esnek gövdeler, motor-tekerlek, planör ve su bardağı şablonları aralık içinde (Doğrulama, geçerlilik tablosu).'
     kim: Fizik oturumu
     dis: 'H B.5, AI 10'
     baglanti: gelistirici/tasarim/fizik-0.13.md
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi. 0.13''te: temas ve eklem sınırlarına ek olarak Mach 0,3, malzeme tablolarının üstü, tek sıcaklıklı katıda Biot > 0,1, 10 adımdan kısa kip, esnek gövdede %5 şekil değiştirme; çıkışta ve dönüşte birer olay. Kalan: sıvı (kesitte parçacık sayısı, yoğunluk hatası, CFL), devre aygıtlarının model aralığı, kendi üstüne sarılmış kablo, kanat hücum açısı ve Reynolds tabloları.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi. 0.13''te: temas ve eklem sınırları, Mach 0,3, malzeme tablolarının üstü, ısı akarken Biot > 0,1, 10 adımdan kısa kip, esnek gövdede %5 şekil değiştirme, sıvıda %3 sıkışma, kanatta Re < 20 000, MOSFET''te anma değerleri; çıkışta ve dönüşte birer olay. Kanat açısı için uyarı gerekmez: kesit modeli tam çemberde geçerli (Viterna). CFL''yi sıvı çözücüsü alt adımıyla kendisi tutar. Kalan: plakanın sehimi kalınlığını aşınca, orifiste kesitte 4''ten az parçacık, kendi üstüne sarılmış kablonun alanı.'
   - id: analiz-calisma-alani
     baslik: 'Analiz çalışma alanı'
     ayrinti: 'Render ve analiz için tek çalışma alanı: solda analiz ağacı (yükler, sınır koşulları, çözücü ayarları, yakınsama), ortada görünüm, sağda sonuçlar; kesitler, ölçüm sondaları ve sabitlenebilir renk ölçekleri.'
