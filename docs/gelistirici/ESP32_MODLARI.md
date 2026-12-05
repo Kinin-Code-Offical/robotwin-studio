@@ -47,6 +47,21 @@ Gerçek firmware'i simülasyonda çalıştırmak için ESP32'nin komutlarını y
 
 Arduino-ESP32 3.3.13 ile derlenen `esp32-dimmer` çiziminin ELF'i: 7 yüklenecek bölüm (DROM `0x3F400020`, RTC hızlı bellek, DRAM `0x3FFBDB60`, IRAM `0x40080000`, IROM `0x400D0020`, RTC yavaş bellek), giriş `0x40081B08` (`call_start_cpu0`). Kod, maske ROM'daki 347 simgeden yalnız 12'sine başvuruyor: libgcc'nin çift duyarlıklı yardımcıları (`__adddf3`, `__subdf3`, `__divdf3`, `__extendsfdf2`, `__fixdfsi`), RF kalibrasyonunun `esp_rom_regi2c_read_mask`/`write`'ı ve newlib'in `open/read/write/close` saplamaları. FPU'nun bölme yardımcı komutlarını (DIV0.S …) hiç kullanmıyor. Sonuç: ROM görüntüsü gerekmez; bu işlevler adresleri araç zincirinin `esp32.rom*.ld` dosyalarından okunup yakalanır ve C#'ta karşılanır.
 
+### Ölçüm: yoğun hesaplı çizimler (d8-2)
+
+`--esp32-compare … --esp32-compare-filter yuk-` gerçek projelerin yaptığı türden altı çizimi trafik ışığının ESP32'sinde iki modda, her biri 8 simülasyon saniyesi koşturur (5 Aralık 2026, Arduino-ESP32 3.3.13). Her tur sonucunun sağlamasını ve çizimin kendi `micros()` ölçümüyle süresini yazar.
+
+| İş yükü | Sağlama (hızlı / donanım) | Bir tur, çipin µs'si (hızlı / donanım) | 8 s'deki tur (hızlı / donanım) |
+|---|---|---|---|
+| crc32 (16 KB, bitwise) | 9bf86749 / 9bf86749 | 0 / 3899 | 3701 / 1605 |
+| fft-256 (float) | 000000c0 / 000000c0 | 0 / 1149 | 3417 / 3385 |
+| matris-32 (int32) | 4a2d604a / 4a2d604a | 0 / 1671 | 3173 / 2683 |
+| siralama-2000 (qsort) | bae1f837 / bae1f837 | 0 / 3214 | 2776 / 1802 |
+| metin (snprintf, String) | 1987e3a8 / 1987e3a8 | 0 / 3384 | 3701 / 1747 |
+| pid-trig (sinf, cosf) | 0000c3fa / 0000c3fa | 0 / 7127 | 3290 / 943 |
+
+İki mod aynı sonucu hesaplar, kayan noktalı iş yükleri de. Hızlı mod hesaplamaya simülasyon zamanı harcatmaz: çizimin kendi saati bir turu 0 µs görür, yongada 1,1 ile 7,1 ms sürer. Hızını kendi hesabının belirlediği bir çizim (`delay`'siz bir denetim döngüsü, geride kalan bir süzgeç) bu yüzden hızlı modda yongadakinden hızlı koşar; donanım uyumlu mod yonganın zamanını tutar. İki mod da dünyayı burada gerçek zamanın yaklaşık 0,4 katında koşturdu: hızı çizim değil devresi belirliyor.
+
 ## Doğrulama
 
 - **Komut testleri:** gerçek derleyiciyle derlenen, kendi sonucunu UART'a "PASS/FAIL" diye yazan test yazılımları; her komut grubu için.

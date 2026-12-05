@@ -102,8 +102,8 @@ namespace RobotWin.Studio.Firmware
                     continue;
                 }
 
-                var fast = RunOnce(template, "fast", seconds);
-                var hardware = RunOnce(template, Esp32Parts.HardwareMode, seconds);
+                var fast = RunOnce(template.Build, "fast", seconds);
+                var hardware = RunOnce(template.Build, Esp32Parts.HardwareMode, seconds);
                 compared++;
                 var a = Lines(fast.Serial);
                 var b = Lines(hardware.Serial);
@@ -152,10 +152,70 @@ namespace RobotWin.Studio.Firmware
             md.AppendLine();
             md.AppendLine("Hız: simülasyon saniyesinin duvar saati saniyesine oranı (devre ve fizik dahil). \"Biçim\": sayılar maskelenerek aynı satırlar (zamanlamalar az kayar).");
             md.AppendLine();
+            Workloads(md, seconds, only);
             md.Append(details);
             File.WriteAllText(reportPath, md.ToString());
             return 0;
         }
+
+        private static readonly Regex WorkLine = new Regex(@"^(\S+) sum=([0-9a-f]+) us=(\d+)$", RegexOptions.Compiled);
+
+        /// <summary>
+        /// [d8-2] The compute-heavy sketches (<see cref="Esp32Workloads"/>) on the traffic light's ESP32 in both modes: whether
+        /// they compute the same, how long the sketch's own clock says one round took (the simulated chip's time), how many
+        /// rounds the simulated time held, and how fast each mode ran against the wall clock.
+        /// </summary>
+        private static void Workloads(StringBuilder md, double seconds, string[]? only)
+        {
+            var rows = new List<string>();
+            foreach (var (id, body) in Esp32Workloads.All)
+            {
+                if (only is { Length: > 0 } && !only.Any(x => ("yuk-" + id).Contains(x, StringComparison.OrdinalIgnoreCase))) continue;
+                string sketch = Esp32Workloads.Sketch(id, body);
+                WorldDocument Build()
+                {
+                    var w = WorldExamples.TrafficLight(PartLibrary.Default);
+                    var esp = w.Objects.First(o => o.PartId?.StartsWith("esp32", StringComparison.OrdinalIgnoreCase) == true);
+                    esp.Parameters.Remove("firmware");
+                    esp.Firmware = new RobotTwin.CoreSim.Formats.FirmwareSource { FileName = id + ".ino", Target = "esp32:esp32:esp32", Source = sketch };
+                    return w;
+                }
+
+                string source = new RobotTwin.CoreSim.Formats.FirmwareSource { Source = sketch }.Bundle();
+                if (ArduinoCompiler.CachedEsp32Hardware(source) == null
+                    && (!ArduinoCompiler.EnsureEsp32HardwareBuildAsync(source).GetAwaiter().GetResult().Success || ArduinoCompiler.CachedEsp32Hardware(source) == null))
+                {
+                    rows.Add($"| {id} | — | — | — | — | — | gerçek yonga derlemesi başarısız |");
+                    continue;
+                }
+
+                var fast = RunOnce(Build, "fast", seconds);
+                var hardware = RunOnce(Build, Esp32Parts.HardwareMode, seconds);
+                var a = Rounds(fast.Serial);
+                var b = Rounds(hardware.Serial);
+                string Sums(List<(string Sum, long Us)> r) => r.Count == 0 ? "—" : string.Join(",", r.Select(x => x.Sum).Distinct().Take(2));
+                string Median(List<(string Sum, long Us)> r) => r.Count == 0 ? "—" : r.Select(x => x.Us).OrderBy(x => x).ElementAt(r.Count / 2).ToString(CultureInfo.InvariantCulture);
+                bool same = a.Count > 0 && b.Count > 0 && Sums(a) == Sums(b);
+                rows.Add(string.Format(CultureInfo.InvariantCulture, "| {0} | {1} / {2} | {3} / {4} | {5} / {6} | {7:0.0}× | {8:0.0}× | {9} |",
+                    id, Sums(a), Sums(b), Median(a), Median(b), a.Count, b.Count,
+                    seconds / Math.Max(1e-6, fast.WallSeconds), seconds / Math.Max(1e-6, hardware.WallSeconds),
+                    a.Count == 0 || b.Count == 0 ? "çıktı yok" : same ? "aynı sonuç" : "sonuç farklı"));
+            }
+
+            if (rows.Count == 0) return;
+            md.AppendLine("## Yoğun hesaplı çizimler");
+            md.AppendLine();
+            md.AppendLine("| İş yükü | Sağlama (hızlı / donanım) | Bir tur, çipin µs'si (hızlı / donanım) | Tur sayısı (hızlı / donanım) | Hızlı mod hızı | Donanım modu hızı | Sonuç |");
+            md.AppendLine("|---|---|---|---|---|---|---|");
+            foreach (var row in rows) md.AppendLine(row);
+            md.AppendLine();
+            md.AppendLine("Bir tur: çizimin kendi `micros()` ölçümünün ortancası (simüle edilen çipin zamanı). Tur sayısı: simülasyon süresine sığan turlar.");
+            md.AppendLine();
+        }
+
+        private static List<(string Sum, long Us)> Rounds(string serial) =>
+            Lines(serial).Select(l => WorkLine.Match(l)).Where(m => m.Success)
+                .Select(m => (m.Groups[2].Value, long.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture))).ToList();
 
         /// <summary>Every ESP32 sketch of a world, bundled as the runners build them.</summary>
         private static List<string> Esp32Sources(WorldDocument world)
@@ -173,7 +233,7 @@ namespace RobotWin.Studio.Firmware
             return list;
         }
 
-        private static RunResult RunOnce(Examples.WorldTemplate template, string mode, double seconds)
+        private static RunResult RunOnce(Func<WorldDocument> build, string mode, double seconds)
         {
             var result = new RunResult();
             var options = new RunnerOptions
@@ -185,7 +245,7 @@ namespace RobotWin.Studio.Firmware
                 Esp32Mode = mode
             };
             options.FirmwareSearchPath.Add(Path.Combine(AppContext.BaseDirectory, "Firmware"));
-            using var runner = new WorldRunner(template.Build(), options);
+            using var runner = new WorldRunner(build(), options);
             var watch = Stopwatch.StartNew();
             runner.Step(seconds);
             result.WallSeconds = watch.Elapsed.TotalSeconds;

@@ -47,6 +47,21 @@ To run the real firmware in the simulation, we write our own emulator of the ESP
 
 The ELF of the `esp32-dimmer` sketch built with Arduino-ESP32 3.3.13: 7 loadable segments (DROM `0x3F400020`, RTC fast memory, DRAM `0x3FFBDB60`, IRAM `0x40080000`, IROM `0x400D0020`, RTC slow memory), entry `0x40081B08` (`call_start_cpu0`). Its code refers to only 12 of the mask ROM's 347 symbols: libgcc's double-precision helpers (`__adddf3`, `__subdf3`, `__divdf3`, `__extendsfdf2`, `__fixdfsi`), the RF calibration's `esp_rom_regi2c_read_mask`/`write`, and newlib's `open/read/write/close` stubs. It never uses the FPU's divide helper instructions (DIV0.S …). So no ROM image is needed: these functions are trapped at their addresses, read from the toolchain's `esp32.rom*.ld` files, and served in C#.
 
+### Measured: compute-heavy sketches (d8-2)
+
+`--esp32-compare … --esp32-compare-filter yuk-` runs six sketches of the kinds of work real projects do on the traffic light's ESP32, in both modes, for 8 simulated seconds each (2026-12-05, Arduino-ESP32 3.3.13). Each round prints its result's checksum and the microseconds the sketch's own `micros()` saw it take.
+
+| Workload | Checksum (fast / hardware) | One round, the chip's µs (fast / hardware) | Rounds in 8 s (fast / hardware) |
+|---|---|---|---|
+| crc32 (16 KB, bitwise) | 9bf86749 / 9bf86749 | 0 / 3899 | 3701 / 1605 |
+| fft-256 (float) | 000000c0 / 000000c0 | 0 / 1149 | 3417 / 3385 |
+| matris-32 (int32) | 4a2d604a / 4a2d604a | 0 / 1671 | 3173 / 2683 |
+| siralama-2000 (qsort) | bae1f837 / bae1f837 | 0 / 3214 | 2776 / 1802 |
+| metin (snprintf, String) | 1987e3a8 / 1987e3a8 | 0 / 3384 | 3701 / 1747 |
+| pid-trig (sinf, cosf) | 0000c3fa / 0000c3fa | 0 / 7127 | 3290 / 943 |
+
+Both modes compute the same results, the float workloads too. The fast mode charges no simulated time for computing: the sketch's own clock sees a round take 0 µs, where the chip takes 1.1 to 7.1 ms. A sketch whose rate is set by its own computing (a control loop with no `delay`, a filter that falls behind) therefore runs faster in the fast mode than on the chip; the hardware-compatible mode keeps the chip's time. Both modes ran the world at about 0.4× real time here: its circuit, not the sketch, sets the pace.
+
 ## Validation
 
 - **Instruction tests:** test firmware compiled with the real compiler that prints its own "PASS/FAIL" over UART, one per instruction group.

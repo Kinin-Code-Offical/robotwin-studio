@@ -3978,7 +3978,7 @@ asamalar:
     durum: kismen
     dis: '8.2'
     kanit: docs/gelistirici/ESP32_MODLARI.md:87 (donanım modu 1,2–8, hızlı mod 1,7–15 kat)
-    not: '0.9''dan taşındı: gerçek ve yoğun firmware ile ölçüm ESP-IDF araç zinciriyle yapılır; hız tablosu 0.13''ün performans ölçümleriyle.'
+    not: '0.9''dan taşındı. 5 Aralık: --esp32-compare yoğun hesaplı altı çizimi (CRC32, FFT, matris, sıralama, metin, PID) iki modda ölçüyor (ESP32_MODLARI.md): sonuçlar aynı, ama hızlı mod hesaplamaya simülasyon zamanı harcatmıyor (çizimin saati 0 µs, yongada 1,1–7,1 ms). Kalan: hızlı modda hesap süresinin yongadaki karşılığı (çevrim tahmini) ve gerçek bir projenin ESP-IDF firmware''iyle aynı tablo.'
   - id: d11-1
     baslik: Başsız kamera görüntüsünün masaüstüyle eşdeğerliği
     ayrinti: Masaüstünde kamera parçası GPU çizimi ve görüntü hattıyla; başsız ışın kamerası düz renkli, en çok 640×480. Ekransız render ile (YOL_HARITASI.md:68).
