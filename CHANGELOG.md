@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The momentum books name where outside pushes come from (enerji-momentum):** MomentumBalance().OutsideSites splits the Outside row by site (a liquid's push, the cables' pull, the gas, the fields, the magnets, a constant force): a box pushed by 6 N for 1 s books exactly 6 N·s at its site.
 - **The world's heat follows the materials' temperature tables too (malzeme-sicaklik):** each heat cell's specific heat is taken at its temperature over the step and its conductances at the cells' mean, a vapour puff's heat lands at the capacity where the part is, and the energy ledger counts a part's heat as ∫c_p dT: a steel cube heated past 270 °C keeps its books within 0.01 J of 9 kJ.
 World view overlay "Magnetic field": while the world runs, the field lines of its magnets, coils and current-carrying cables are drawn, coloured by the field's strength, with a see-through strength map on a level plane through them (log scale over the three decades below the strongest field).
 - **A world's friction pairs in the inspector (surtunme-ayrinti):** with nothing picked, the inspector lists the world's friction pairs, each with its two materials, static and kinetic friction, the Stribeck speed and exponent and a viscous term, and adds or removes a pair; the physics' per-pair Stribeck curve and the API already read them. `--fault friction-pairs` adds one from the button.

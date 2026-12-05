@@ -20,6 +20,12 @@ namespace RobotTwin.CoreSim.Sandbox
         public Vec3 UnaccountedLinear { get; set; }
         public Vec3 UnaccountedAngular { get; set; }
 
+        /// <summary>
+        /// The Outside source by its sites (the liquid's push, the cables' pull, the gas, the fields, the magnets…): each
+        /// site's linear and angular impulse. What Outside holds beyond their sum came from no named site (a script's force).
+        /// </summary>
+        public List<(string Site, Vec3 Linear, Vec3 Angular)> OutsideSites { get; } = new List<(string, Vec3, Vec3)>();
+
         /// <summary>The scale an unbooked change is read against: Σ |each source's impulse| (N·s).</summary>
         public double TotalLinear { get; set; }
         public double TotalAngular { get; set; }
@@ -28,6 +34,18 @@ namespace RobotTwin.CoreSim.Sandbox
     public sealed partial class WorldPhysics
     {
         private (Vec3 Linear, Vec3 Angular)? _momentumStart;
+        private readonly Dictionary<string, (Vec3 Linear, Vec3 Angular)> _momentumSites = new Dictionary<string, (Vec3, Vec3)>(StringComparer.Ordinal);
+
+        /// <summary>A site's push on a body over the step it acted in (its force and torque held through the step).</summary>
+        private void BookMomentum(string site, SceneBody b, Vec3 force, Vec3 torque)
+        {
+            if (!b.IsStatic && !Scene.IsAsleep(b))
+            {
+                var l = force * Step;
+                _momentumSites.TryGetValue(site, out var s);
+                _momentumSites[site] = (s.Linear + l, s.Angular + b.Position.Cross(l) + torque * Step);
+            }
+        }
 
         /// <summary>
         /// [enerji-momentum] The bodies' momentum books since the world's first step: the gravity, the ground (floor, fixed
@@ -52,6 +70,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 r.TotalAngular += a.Length;
             }
 
+            foreach (var (site, (l, a)) in _momentumSites) r.OutsideSites.Add((site, l, a));
             r.UnaccountedLinear = now.Linear - start.Linear - sumL;
             r.UnaccountedAngular = now.Angular - start.Angular - sumA;
             return r;
@@ -63,6 +82,7 @@ namespace RobotTwin.CoreSim.Sandbox
             if (_momentumStart != null) return;
             _momentumStart = Scene.BodiesMomentum();
             Scene.ResetMomentum();
+            _momentumSites.Clear();
         }
     }
 }

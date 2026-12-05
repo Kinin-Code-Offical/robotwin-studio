@@ -409,7 +409,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private static double QDot(Quat a, Quat b) => a.W * b.W + a.X * b.X + a.Y * b.Y + a.Z * b.Z;
 
-        private bool IsAsleep(SceneBody b) => _sleep.TryGetValue(b, out var s) && s.Asleep;
+        internal bool IsAsleep(SceneBody b) => _sleep.TryGetValue(b, out var s) && s.Asleep;
 
         private void WakeBody(SceneBody b)
         {

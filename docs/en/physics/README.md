@@ -117,7 +117,7 @@ Beside the energy, the bodies' momentum is booked (`WorldPhysics.MomentumBalance
 | Outside | forces from outside the scene: liquids, cables, gas, fields, magnets, scripts |
 | Damping | a body's drag |
 
-Impulses between two moving bodies are equal and opposite and leave the total alone, so the unbooked change is Δ(what they hold) − Σ sources. Free bodies colliding keep their linear momentum exactly. A box falling onto the floor takes from gravity what the floor gives back. The pendulum template and a motor on its wheel leave nothing unbooked. A source's pairs within the Outside row (liquid ↔ bodies, cable ↔ bodies, gas ↔ bodies, field ↔ wires and magnets) and a mass book are still to come.
+Impulses between two moving bodies are equal and opposite and leave the total alone, so the unbooked change is Δ(what they hold) − Σ sources. Free bodies colliding keep their linear momentum exactly. A box falling onto the floor takes from gravity what the floor gives back. The pendulum template and a motor on its wheel leave nothing unbooked. The Outside row is split by its sites (`OutsideSites`: the liquid's push, the cables' pull, the gas, the fields, the magnets, a constant force), each the impulse of the same push the energy ledger books the work of. The other side of each pair (the liquid's own momentum against its walls) and a mass book are still to come.
 
 ## Determinism
 

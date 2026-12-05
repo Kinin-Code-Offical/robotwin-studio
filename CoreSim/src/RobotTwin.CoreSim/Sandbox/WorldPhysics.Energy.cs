@@ -196,7 +196,10 @@ namespace RobotTwin.CoreSim.Sandbox
         private void BookPushes()
         {
             foreach (var (site, from, b, f, t) in _pushes)
+            {
                 Energy.Book(from, EnergyAccount.Mechanical, f.Dot(b.ForceTravel) + t.Dot(b.ForceTurn), site);
+                if (!b.IsStatic) BookMomentum(site, b, f, t);   // [enerji-momentum] the same push's impulse, by its site
+            }
             _pushes.Clear();
             Energy.Book(EnergyAccount.Room, EnergyAccount.Mechanical, Scene.TakeAirWork(), "hava");
             Energy.Book(EnergyAccount.Room, EnergyAccount.Mechanical, Scene.TakePropellerWork(), "pervane");

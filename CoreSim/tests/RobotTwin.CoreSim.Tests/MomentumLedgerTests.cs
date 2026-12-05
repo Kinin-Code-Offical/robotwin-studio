@@ -86,5 +86,25 @@ namespace RobotTwin.CoreSim.Tests
             Print("motor-wheel", m);
             Assert.InRange(m.UnaccountedLinear.Length, 0, 1e-3 * m.TotalLinear);
         }
+
+        [Fact]
+        public void TheOutsideRowSplitsByItsSites()
+        {
+            // a 1 kg box pushed along the floor by a constant 6 N for 1 s (past its static friction: it slides, never sleeps): the push is the Outside row, by its site
+            var w = new WorldDocument();
+            var box = w.AddBody("box", 0.05, 0.05, 0.05, new WorldPose(), "ÇELİK");
+            box.MassKg = 1;
+            box.Parameters[WorldPhysics.ConstantForceKey] = "6,0,0";
+            using var r = new WorldRunner(w, new RunnerOptions { Firmware = false });
+            for (int i = 0; i < 1000; i++) r.Step(1e-3);
+            var m = r.Physics!.MomentumBalance();
+            Print("pushed box", m);
+            foreach (var (site, l, a) in m.OutsideSites) _out.WriteLine($"   site {site}: {l} N·s");
+            var outside = m.Sources.Single(s => s.Source == MomentumSource.Outside).Linear;
+            var push = m.OutsideSites.Single(s => s.Linear.Length > 0).Linear;
+            Assert.InRange(outside.X, 5.99, 6.01);   // 6 N for 1 s
+            Assert.InRange((outside - push).Length, 0, 1e-3 * outside.Length);
+            Assert.InRange(m.UnaccountedLinear.Length, 0, 1e-6 * m.TotalLinear);
+        }
     }
 }

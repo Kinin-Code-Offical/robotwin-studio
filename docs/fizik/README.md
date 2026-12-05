@@ -117,7 +117,7 @@ Enerjinin yanında gövdelerin momentumu da deftere yazılır (`WorldPhysics.Mom
 | Dışarıdan | sahnenin dışından gelen kuvvetler: sıvılar, kablolar, gaz, alanlar, mıknatıslar, betikler |
 | Sönüm | gövdenin sürüklemesi |
 
-İki hareketli gövde arasındaki itmeler eşit ve zıttır, toplamı değiştirmez. Yazılmamış fark Δ(tuttukları) − Σ kaynaklardır. Çarpışan serbest gövdeler doğrusal momentumlarını tam korur. Zemine düşen kutu yerçekiminden aldığını zeminden geri alır. Sarkaç şablonu ve tekerleğindeki motor yazılmamış bir şey bırakmaz. Dışarıdan satırının içindeki çiftler (sıvı ↔ gövde, kablo ↔ gövde, gaz ↔ gövde, alan ↔ teller ve mıknatıslar) ve kütle defteri sonraki iştir.
+İki hareketli gövde arasındaki itmeler eşit ve zıttır, toplamı değiştirmez. Yazılmamış fark Δ(tuttukları) − Σ kaynaklardır. Çarpışan serbest gövdeler doğrusal momentumlarını tam korur. Zemine düşen kutu yerçekiminden aldığını zeminden geri alır. Sarkaç şablonu ve tekerleğindeki motor yazılmamış bir şey bırakmaz. Dışarıdan satırı yerlerine bölünür (`OutsideSites`: sıvının itişi, kabloların çekişi, gaz, alanlar, mıknatıslar, sabit kuvvet); her biri, enerji defterinin işini yazdığı aynı itişin itmesidir. Her çiftin öbür yanı (sıvının duvarlarına karşı kendi momentumu) ve kütle defteri sonraki iştir.
 
 ## Belirlenimcilik
 
