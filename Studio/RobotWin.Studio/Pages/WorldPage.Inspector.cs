@@ -621,7 +621,9 @@ namespace RobotWin.Studio.Pages
 
             if (def.Symbol == SymbolKind.Board)
             {
-                Inspector.Children.Add(Action("Kart tasarımına dönüştür ve kodunu aç", () => ConvertToBoard(o), primary: true));
+                // [proje-gezinme] its code as it stands; its circuit (it becomes a board design for that)
+                Inspector.Children.Add(Action("Kodu aç", () => _main.OpenWorldBoard(o.Id, "code"), primary: true));
+                Inspector.Children.Add(Action("Devreyi aç", () => _main.OpenWorldBoard(o.Id, "schematic")));
             }
         }
 
@@ -649,8 +651,7 @@ namespace RobotWin.Studio.Pages
                 o.PresetId = null;
                 o.Material = "FR4";
             });
-            EditBoard(o);
-            _main.Navigate("code");
+            EditBoard(o);   // the page asked for is the caller's to show
         }
 
         private void PortSection(WorldDocument world, WorldObject o)
