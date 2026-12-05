@@ -60,6 +60,29 @@ Maliyet `Firmware/Esp32/SketchCost.cs`'te hesaplanır:
 - `Esp32ComputeTimeTests`: 1 KB'lık CRC'nin süresi 100–2000 µs, 4 KB'lığın dört katı, iki koşuda aynı.
 - `SketchLineHookTests`: kancalar ve döngü maliyetleri.
 
+## Manyetik alan API'de {#em-alan-api}
+
+Yol haritasında: `em-alan`ın (Fizik oturumu) başsız API'si. Alan modeli `em-alan`'da; burada onun API'ye bire bir açılması.
+
+Durum: yapıldı.
+
+**Yöntemler.**
+
+| Yöntem | Parametreler | Yanıt |
+|---|---|---|
+| `field.at` | `x, y, z, earth=true` | `{b_t[x,y,z], magnitude_t, magnitude_g}` (`MagneticFieldAt`) |
+| `field.lines` | `per_source=8, earth=false, max_points=600` | `[{points[[x,y,z]…]}]` (`MagneticFieldLines`) |
+| `field.slice` | `corner, u, v, nu=24, nv=24, earth=true` | `{nu, nv, b_t[], magnitude_t[]}` (`MagneticFieldSlice`) |
+| `field.cable_force` | `cable` | `{cable, force_n[x,y,z], magnitude_n}` (`MagneticForceOnCable`) |
+
+**Hatalar.**
+- `unknown_cable` (önerilerle);
+- aralık dışı `per_source` (1–64), `max_points` (10–10000), `nu` ve `nv` (2–256): `expected` ile.
+
+**Testler.** `ApiFieldTests`:
+- mıknatısın eksenindeki alan yüzey akımı formülüyle binde bir içinde;
+- dilimin ortası `field.at` ile aynı.
+
 ## Gerçek fiziksel checkpoint {#gercek-checkpoint}
 
 Yol haritasında: `gercek-checkpoint` (0.13, P1). Anlık görüntü komutları baştan oynatmak yerine durumun kendisini tutar: gövdeler ve hızlar, eklemler, kondansatör gerilimleri ve bobin akımları, mikrodenetleyici belleği, sıcaklık alanları, sıvı parçacıkları, plastik şekil değiştirme, kablolar, rastgele sayı üreteçleri, bekleyen komutlar. Durum özeti (hash) ve iki durumun sayısal karşılaştırması; aynı andan dallanan deneyler. Bitti: geri yüklenen durumdan devam, baştan oynatmayla bit bit aynı.
