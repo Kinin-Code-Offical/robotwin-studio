@@ -325,6 +325,25 @@ namespace RobotWin.Studio.Analysis
             return new Expander { Header = on, Content = details, IsExpanded = false, Margin = new Thickness(0, 6, 0, 0) };
         }
 
+        /// <summary>
+        /// [ui-yogunluk] Switched analyses: the ones that are on in sight, the rest folded under "Daha fazla" (a box switched on
+        /// there stays in sight the next time the window opens).
+        /// </summary>
+        private FrameworkElement Fewer(params FrameworkElement[] analyses)
+        {
+            var shown = new StackPanel();
+            var more = new StackPanel();
+            foreach (var a in analyses)
+            {
+                var box = a is Border { Child: CheckBox b1 } ? b1 : a is Expander { Header: CheckBox b2 } ? b2 : null;
+                (box?.IsChecked == true ? shown : more).Children.Add(a);
+            }
+
+            if (more.Children.Count == 0) return shown;
+            shown.Children.Add(new Expander { Header = Shell.Lang.T("Daha fazla"), Content = more, IsExpanded = false, Margin = new Thickness(0, 6, 0, 0) });
+            return shown;
+        }
+
         private void BuildSettings(StackPanel left, double duration)
         {
             var title = new StackPanel { Orientation = Orientation.Horizontal };
@@ -409,7 +428,7 @@ namespace RobotWin.Studio.Analysis
             air.Children.Add(tunnel);
             left.Children.Add(Group("Kayıt", record));
             left.Children.Add(Catalogue(stress, air));   // [r-cesit] what the render gives, as a catalogue of tiles (Analysis/RenderWindow.Reports.cs)
-            left.Children.Add(Group("Doğrulama", Analysis(_stepCheck), Analysis(_orderCheck), Analysis(_meshCheck), Analysis(_bands)));   // [order]
+            left.Children.Add(Group("Doğrulama", Fewer(Analysis(_stepCheck), Analysis(_orderCheck), Analysis(_meshCheck), Analysis(_bands))));   // [order] [ui-yogunluk]
             AttachEstimate(left);   // [r-arayuz] the next render's estimated time (Analysis/RenderWindow.Estimate.cs)
         }
 

@@ -37,10 +37,11 @@ namespace RobotWin.Studio.Pages
             _dock.Add(new DockItem("build", "Derleyici", BuildPane, DockPlace.Bottom) { CanBottom = true, Chip = DockBuild, FramedMargin = framed });
             _dock.Add(new DockItem("serial", "Seri monitör", SerialPane, DockPlace.Bottom) { CanBottom = true, Chip = DockSerial, FramedMargin = framed });
             _dock.Add(new DockItem("vars", "Değişkenler", VariablesPane, DockPlace.Bottom) { CanBottom = true, Chip = DockVars, FramedMargin = framed });
-            _dock.Add(new DockItem("regs", "Yazmaçlar", RegistersPane, DockPlace.Bottom) { CanBottom = true, Chip = DockRegs, FramedMargin = framed });
-            _dock.Add(new DockItem("mem", "Bellek", _memPane, DockPlace.Bottom) { CanBottom = true, Chip = memChip, FramedMargin = framed });
-            _dock.Add(new DockItem("timeline", "Zaman çizelgesi", TimelinePane, DockPlace.Bottom) { CanBottom = true, Chip = DockTimeline, FramedMargin = framed });
-            _dock.Add(new DockItem("libs", "Kütüphaneler", _libPane, DockPlace.Bottom) { CanBottom = true, Chip = libChip, FramedMargin = framed });
+            // [ui-yogunluk] the compiler, the serial monitor and the variables in the strip; the rest under its … until picked
+            _dock.Add(new DockItem("regs", "Yazmaçlar", RegistersPane, DockPlace.Bottom) { CanBottom = true, Chip = DockRegs, FramedMargin = framed, Rare = true });
+            _dock.Add(new DockItem("mem", "Bellek", _memPane, DockPlace.Bottom) { CanBottom = true, Chip = memChip, FramedMargin = framed, Rare = true });
+            _dock.Add(new DockItem("timeline", "Zaman çizelgesi", TimelinePane, DockPlace.Bottom) { CanBottom = true, Chip = DockTimeline, FramedMargin = framed, Rare = true });
+            _dock.Add(new DockItem("libs", "Kütüphaneler", _libPane, DockPlace.Bottom) { CanBottom = true, Chip = libChip, FramedMargin = framed, Rare = true });
             _dock.Shown += key =>
             {
                 switch (key)

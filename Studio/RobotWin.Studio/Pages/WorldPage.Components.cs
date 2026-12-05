@@ -323,7 +323,7 @@ namespace RobotWin.Studio.Pages
             root.Children.Add(scroll);
             root.Children.Add(rule);
             root.Children.Add(info);
-            string idle = Shell.Lang.T("Bir bileşenin üzerine gelin: ne eklediği burada yazar. Eklenince kendi kartı açılır.");
+            string idle = string.Empty;   // [ui-yogunluk] the line under the list says what the item under the pointer adds; nothing to explain before
             info.Text = idle;
             var frame = new Border { Child = root, BorderThickness = new Thickness(1), Padding = new Thickness(0, 0, 0, 6) };
             frame.SetResourceReference(Border.BackgroundProperty, "B.Overlay");
@@ -367,6 +367,24 @@ namespace RobotWin.Studio.Pages
                     foreach (var (cat, it) in leaves.Where(l => (l.Item.Header?.ToString() ?? string.Empty).IndexOf(q, StringComparison.CurrentCultureIgnoreCase) >= 0
                                                                  || l.Category.IndexOf(q, StringComparison.CurrentCultureIgnoreCase) >= 0))
                         list.Children.Add(Row((cat.Length > 0 ? cat + " › " : string.Empty) + it.Header, false, () => Take(it), it.ToolTip as string));
+                    // [ui-yogunluk] the settings it already has (its physics, material, limits): picked, the setting is shown
+                    var settings = MatchSettings(q);
+                    if (settings.Count > 0)
+                    {
+                        var head = new TextBlock { Text = Shell.Lang.T("Ayarlar"), Margin = new Thickness(10, 6, 10, 2) };
+                        head.SetResourceReference(StyleProperty, "Text.Overline");
+                        list.Children.Add(head);
+                        foreach (var (card, label) in settings)
+                        {
+                            string c = card, l = label;
+                            list.Children.Add(Row(c + " › " + l, false, () =>
+                            {
+                                popup.IsOpen = false;
+                                RevealSetting(c, l);
+                            }));
+                        }
+                    }
+
                     if (list.Children.Count == 0) list.Children.Add(new TextBlock { Text = Shell.Lang.T("Eşleşen bileşen yok"), Margin = new Thickness(10, 4, 10, 4) });
                     return;
                 }

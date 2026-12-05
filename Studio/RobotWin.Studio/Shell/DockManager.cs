@@ -59,6 +59,12 @@ namespace RobotWin.Studio.Shell
         /// <summary>Its tab button in the bottom panel's strip.</summary>
         public RadioButton? Chip { get; init; }
 
+        /// <summary>
+        /// [ui-yogunluk] A tab used now and then: its chip is in the strip only while it is the one picked; otherwise it
+        /// waits under the strip's … with the others like it.
+        /// </summary>
+        public bool Rare { get; init; }
+
         /// <summary>Margin of the content inside a side frame or its own window (its own margin is kept for its home).</summary>
         public Thickness? FramedMargin { get; init; }
 
@@ -244,6 +250,52 @@ namespace RobotWin.Studio.Shell
             }
         }
 
+        private Button? _more;
+
+        /// <summary>
+        /// [ui-yogunluk] The rare tabs' chips: the picked one in the strip, the rest under a … at the strip's end (shown while
+        /// there is one to offer).
+        /// </summary>
+        private void RareChips()
+        {
+            var rare = _items.Where(i => i.Rare && i.Chip != null && i.Place == DockPlace.Bottom).ToList();
+            foreach (var it in rare) it.Chip!.Visibility = it.Chip.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+            var offered = rare.Where(i => i.Chip!.IsChecked != true).ToList();
+            if (offered.Count == 0)
+            {
+                if (_more != null) _more.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            if (_more == null)
+            {
+                _more = new Button { Width = 26, Height = 22, Margin = new Thickness(4, 0, 0, 0), ToolTip = Lang.T("Daha fazla"), Content = new Theme.Icon { Data = (System.Windows.Media.Geometry)Application.Current.FindResource("I.More"), Size = 14 } };
+                _more.SetResourceReference(FrameworkElement.StyleProperty, "Btn.Icon");
+                System.Windows.Automation.AutomationProperties.SetName(_more, Lang.T("Daha fazla"));
+                _more.Click += (_, _) =>
+                {
+                    var menu = new ContextMenu { PlacementTarget = _more, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+                    foreach (var it in _items.Where(i => i.Rare && i.Chip != null && i.Place == DockPlace.Bottom && i.Chip.IsChecked != true))
+                    {
+                        var item = new MenuItem { Header = Lang.T(it.Title) };
+                        var picked = it;
+                        item.Click += (_, _) =>
+                        {
+                            picked.Chip!.IsChecked = true;
+                            if (BottomHidden) BottomHidden = false;
+                            Shown?.Invoke(picked.Key);
+                        };
+                        menu.Items.Add(item);
+                    }
+
+                    menu.IsOpen = true;
+                };
+                _tabStrip.Children.Add(_more);
+            }
+
+            _more.Visibility = Visibility.Visible;
+        }
+
         public DockItem Add(DockItem item)
         {
             item.HomeMargin = item.Content.Margin;
@@ -272,8 +324,7 @@ namespace RobotWin.Studio.Shell
                     OpenMenu(chip, item);
                     e.Handled = true;
                 };
-                chip.ToolTip ??= item.Title;
-                if (chip.ToolTip is string tip) chip.ToolTip = tip + "\nSürükleyerek ayrı pencereye alın; sağ tık: yerleşim";
+                chip.ToolTip ??= item.Title;   // its name; what it can do is in its right-click menu
             }
 
             return item;
@@ -502,7 +553,7 @@ namespace RobotWin.Studio.Shell
                 {
                     if (it.Chip == null) continue;
                     bool here = it.Place == DockPlace.Bottom;
-                    it.Chip.Visibility = here ? Visibility.Visible : Visibility.Collapsed;
+                    it.Chip.Visibility = here && (!it.Rare || it.Chip.IsChecked == true) ? Visibility.Visible : Visibility.Collapsed;   // [ui-yogunluk]
                     if (here && it.Content.Parent != _tabHost)
                     {
                         Detach(it.Content);
@@ -541,6 +592,8 @@ namespace RobotWin.Studio.Shell
                 if (it.Place == DockPlace.Bottom) it.Content.Visibility = it.Chip?.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
                 else if (it.Place != DockPlace.Hidden) it.Content.Visibility = Visibility.Visible;
             }
+
+            RareChips();   // [ui-yogunluk]
 
             if (picked != null && _started && !_applying) Shown?.Invoke(picked.Key);   // the tab that took over needs filling
         }

@@ -639,6 +639,17 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
+            if (template == "setting-search")
+            {
+                // [ui-yogunluk] Pages/WorldPage.SettingSearch.cs
+                var ts = WorldTemplates.Find("servo-arm") ?? WorldTemplates.All[1];
+                _main.NewWorld(ts.Build());
+                OnShown();
+                string found = SettingSearchSnapshot();
+                if (App.SnapshotPath != null) System.IO.File.WriteAllText(System.IO.Path.ChangeExtension(App.SnapshotPath, ".txt"), found);
+                return;
+            }
+
             if (template == "related")
             {
                 // [iliskili-vurgu] the servo arm's shoulder servo picked: what is tied to it outlined
