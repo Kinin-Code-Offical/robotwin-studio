@@ -46,7 +46,8 @@ namespace RobotTwin.CoreSim.Mechanics
         private static readonly double NeighbourCos = Math.Cos(50 * Math.PI / 180);   // the most two wall faces may turn
         private static readonly double SameCos = Math.Cos(0.3 * Math.PI / 180);       // turning less is one flat face
 
-        public static List<MeshHole> Find(MeshModel mesh)
+        /// <param name="shafts">[montaj-ortami] Find the round walls whose normals point out instead: shafts and bosses.</param>
+        public static List<MeshHole> Find(MeshModel mesh, bool shafts = false)
         {
             var result = new List<MeshHole>();
             int triCount = mesh.Indices.Count / 3;
@@ -141,13 +142,13 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 foreach (int t in patch) used[t] = true;
                 if (patch.Count < 6) continue;
-                if (Fit(patch, tri, normal, area, points, ax) is { } hole) result.Add(hole);
+                if (Fit(patch, tri, normal, area, points, ax, shafts) is { } hole) result.Add(hole);
             }
 
             return result;
         }
 
-        private static MeshHole? Fit(List<int> patch, int[,] tri, Vec3[] normal, double[] area, List<Vec3> points, Vec3 seedAxis)
+        private static MeshHole? Fit(List<int> patch, int[,] tri, Vec3[] normal, double[] area, List<Vec3> points, Vec3 seedAxis, bool shafts)
         {
             // refine the axis: the direction the wall's normals leave out (the smallest spread of n·a)
             var axis = RefineAxis(patch, normal, seedAxis);
@@ -195,7 +196,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 inward += area[t] * Math.Sign(-normal[t].Dot(radial));
             }
 
-            if (inward <= 0) return null;
+            if (shafts ? inward >= 0 : inward <= 0) return null;
             double lo = corners.Min(p => (p - centerLine).Dot(axis)), hi = corners.Max(p => (p - centerLine).Dot(axis));
             if (hi - lo <= r * 1e-3) return null;
             return new MeshHole { Center = centerLine + axis * ((lo + hi) / 2), Axis = axis, Radius = r, Depth = hi - lo };

@@ -48,6 +48,7 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | <!--v:mech.p-sag-->Droop of a P-controlled arm | 1.405° | 1.405° | 0° | ≈0 % | ±1 % |
 | <!--v:mech.mode-spring-->Natural frequency of a 0.5 kg mass on a 200 N/m spring (√(k/m)/2π) | 3.1831 Hz | 3.1831 Hz | 0 Hz | ≈0 % | ±0.01 % |
 | <!--v:mech.mode-pendulum2-->Fast mode of a double pendulum, two 1 kg point masses on 1 m rods (√((g/l)(2 + √2))/2π) | 0.9211 Hz | 0.9211 Hz | 0 Hz | ≈0 % | ±0.1 % |
+| <!--v:asm.interference-->Two 20 mm cubes 5 mm into each other, 3 and 2 mm across: the volume their meshes share (5 × 17 × 18 mm) | 1530.0 mm³ | 1530.0 mm³ | 0 mm³ | ≈0 % | ±0.5 % |
 | <!--v:mech.backlash-->An SG90 with 4° of gear play commanded back: its horn's delay (the play over the gear's free speed) | 4.14 ms | 5.00 ms | 0.86 ms | 21 % | ±1 ms (the step) |
 | <!--v:mech.weld-weight-->Weight carried by a weld (0.5 kg) | 4.905 N | 4.905 N | 0 N | ≈0 % | ±2 % |
 | <!--v:mech.weld-moment-->Bending moment in a weld | 0.1962 N·m | 0.1962 N·m | 0 N·m | ≈0 % | ±5 % |
