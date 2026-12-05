@@ -3937,9 +3937,9 @@ asamalar:
     alan: Performans
     oncelik: P2
     kim: Ana oturum
-    durum: kismen
+    durum: bitti
     dis: '13.8'
-    kanit: Studio/RobotWin.Studio/Render/GpuRenderer.cs:893 (nesne başına tek örnekli çizim)
+    kanit: 'faf5fb6f (d15-6): copies of one mesh in one draw: the frame''s draw order is one buffer for every pass, opaque things sorted by mesh, LOD, side and pictures, each run one DrawIndexedInstanced (Render/GpuRenderer.cs)'
   - id: e-sira-etkisi
     baslik: Performans ölçümünde sıra etkisi
     ayrinti: Hafif bir dünya ağır birinden sonra ölçülünce ~%15 yavaş çıkabiliyor; iki tam koşu arası fark birkaç şablonda ±%15–20. Her şablon ayrı süreçte ya da ısınmayla ölçülmeli.
@@ -3966,16 +3966,6 @@ asamalar:
     kim: Fizik oturumu
     durum: yapilacak
     not: '0.14''e taşınması önerildi: olay anlarında sıklaşan kayıt FFT, belirsizlik bandı ve adım denetimini değiştirir; kaldığı yerden sürdürme kaydın durumunu tümüyle saklamayı ister.'
-  - id: d15-1
-    baslik: Direct3D 11 çizicinin kararlılığı ve GPU uyumluluğu
-    ayrinti: FL 11.0/10.1, WARP ve aygıt kaybında WPF'ye dönüş, CI'da WARP ile --render-test var; farklı GPU ve sürücülerde uyumluluk denemesi yok
-    alan: Render
-    oncelik: P1
-    kim: Ana oturum
-    durum: kismen
-    dis: '15.1'
-    kanit: Studio/RobotWin.Studio/Render/GpuRenderer.cs:246; Render/GpuViewport.cs:64-65; .github/workflows/ci.yml:76-81
-    not: '0.9''dan taşındı: farklı GPU ve sürücülerde deneme donanım ister; WARP ve aygıt kaybında WPF''ye dönüş CI''da sınanıyor. 0.13''ün donanım hedefiyle.'
   - id: h-esp32-hesap-zamani
     baslik: 'ESP32 hızlı modunda çizimin hesabı zaman alır'
     ayrinti: 'Hızlı modda çizimin kendi saati (micros, millis) ağır hesabı 0 µs görüyordu; yonga aynı işe 1,1–7,1 ms harcar, PID''in dt''si, zaman aşımları ve örnekleme hızı yanlış çıkıyordu. Çizimin satırları ve döngüleri yongadaki çevrim tahminini öder.'
@@ -5856,6 +5846,16 @@ asamalar:
     durum: yapilacak
     kim: Test ve API oturumu
     not: 'basliksiz-render-kumas''ın 0.13''te kalan kısmı (6 Aralık); uygulamanın ekranını ister.'
+  - id: d15-1
+    baslik: Direct3D 11 çizicinin kararlılığı ve GPU uyumluluğu
+    ayrinti: FL 11.0/10.1, WARP ve aygıt kaybında WPF'ye dönüş, CI'da WARP ile --render-test var; farklı GPU ve sürücülerde uyumluluk denemesi yok
+    alan: Render
+    oncelik: P1
+    kim: Ana oturum
+    durum: kismen
+    dis: '15.1'
+    kanit: Studio/RobotWin.Studio/Render/GpuRenderer.cs:246; Render/GpuViewport.cs:64-65; .github/workflows/ci.yml:76-81
+    not: '0.9''dan taşındı: farklı GPU ve sürücülerde deneme donanım ister; WARP ve aygıt kaybında WPF''ye dönüş CI''da sınanıyor. 0.13''ün donanım hedefiyle. 6 Aralık: 0.14''e alındı (Gerçek donanım aşaması): WARP, FL 11.0/10.1 ve aygıt kaybında WPF''ye dönüş 0.13''te bitti; kalan farklı GPU ve sürücülerde deneme gerçek donanım ister.'
 - id: s015
   surum: '0.15'
   ad: 'Paylaşım ve işbirliği'
