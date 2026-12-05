@@ -345,12 +345,26 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Motor torque at the output (N·m) from the torque–speed line in the last update.</summary>
         public double MotorTorque { get; private set; }
 
+        /// <summary>
+        /// [eklem-boslugu] Free play of its gear train at the horn (rad): inside it the horn turns free of the gears (its
+        /// bearing's friction only); at either flank the gears push. 0: none.
+        /// </summary>
+        public double Backlash { get; set; }
+
+        /// <summary>[eklem-boslugu] How far its last gear leads the horn within the play now (rad, ±Backlash/2), and whether they touch.</summary>
+        public double Play { get; private set; }
+
+        public bool Engaged { get; private set; } = true;
+
+        private double _gearSpeed;
+
         /// <summary>Configures the joint's drive for the next step from the command and the measured angle.</summary>
-        public void Drive(SceneJoint joint)
+        public void Drive(SceneJoint joint, double dt = 1e-3)
         {
             double v = Math.Max(0, SupplyVoltage / Math.Max(0.1, RatedVoltage));
             // Gear and brush friction acts in the joint whether powered or not (Coulomb: resists motion both ways).
             joint.Friction = FrictionTorque;
+            if (Backlash > 0 && FreeInPlay(joint, v, dt)) return;
             if (double.IsNaN(CommandAngle) || v < 0.4)
             {
                 // Unpowered: open winding, back-driven only against friction.
@@ -369,6 +383,36 @@ namespace RobotTwin.CoreSim.Mechanics
             joint.TargetSpeed = u * v * MotorNoLoadSpeed;
             joint.Damping = c;
             joint.MaxTorque = StallTorque * Math.Max(v, 1e-3);
+        }
+
+        /// <summary>
+        /// [eklem-boslugu] The play over the last step: the gear moved at its own speed (the horn's while they touched, its
+        /// motor's free speed toward its push while they did not), the horn at its. Free (true): the horn turns on its bearing
+        /// alone this step, the gear closing the gap; touching: the drive as without play.
+        /// </summary>
+        private bool FreeInPlay(SceneJoint joint, double v, double dt)
+        {
+            double half = Backlash / 2, horn = joint.Speed;
+            // touching, the gear turned with the horn (the play stays where it was); apart, each at its own speed
+            if (!Engaged) Play = Math.Max(-half, Math.Min(half, Play + (_gearSpeed - horn) * dt));
+            double e = double.IsNaN(CommandAngle) || v < 0.4 ? 0 : CommandAngle - joint.Angle;
+            double u = Math.Abs(e) <= DeadBand ? 0 : Math.Max(-1, Math.Min(1, e / ProportionalBand));
+            const double Touch = 1e-6;
+            bool atUpper = Play >= half - Touch, atLower = Play <= -half + Touch;
+            // driving: touching on the side it drives; holding: touching where the horn presses into the gear
+            Engaged = u > 0 ? atUpper : u < 0 ? atLower : (atUpper && horn <= 0) || (atLower && horn >= 0);
+            if (Engaged)
+            {
+                _gearSpeed = horn;
+                return false;
+            }
+
+            // the gear runs free to close the gap (its motor unloaded); the horn turns on its bearing
+            _gearSpeed = u * v * MotorNoLoadSpeed;
+            Duty = u;
+            joint.Drive = JointDrive.None;
+            joint.Friction = 0.1 * FrictionTorque;
+            return true;
         }
 
         /// <summary>Supply current from the torque the joint drive delivered.</summary>

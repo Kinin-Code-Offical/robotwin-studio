@@ -46,6 +46,7 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | <!--v:mech.car-torque-->Car acceleration under constant torque | 0.9714 m/s² | 0.9714 m/s² | 0 m/s² | ≈0 % | ±5 % |
 | <!--v:mech.slope-slide-->Sliding acceleration on a slope | 2.356 m/s² | 2.356 m/s² | 0 m/s² | ≈0 % | ±5 % |
 | <!--v:mech.p-sag-->Droop of a P-controlled arm | 1.405° | 1.405° | 0° | ≈0 % | ±1 % |
+| <!--v:mech.backlash-->An SG90 with 4° of gear play commanded back: its horn's delay (the play over the gear's free speed) | 4.14 ms | 5.00 ms | 0.86 ms | 21 % | ±1 ms (the step) |
 | <!--v:mech.weld-weight-->Weight carried by a weld (0.5 kg) | 4.905 N | 4.905 N | 0 N | ≈0 % | ±2 % |
 | <!--v:mech.weld-moment-->Bending moment in a weld | 0.1962 N·m | 0.1962 N·m | 0 N·m | ≈0 % | ±5 % |
 | <!--v:mech.weld-group-->Freely spinning welded group, angular momentum | conserved | −0.14 % | — | −0.14 % | ±1.5 % |

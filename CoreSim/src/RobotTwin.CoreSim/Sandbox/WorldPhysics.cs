@@ -408,6 +408,7 @@ namespace RobotTwin.CoreSim.Sandbox
                         it.ServoRef = r;
                         o.Parameters.TryGetValue("model", out var model);
                         it.ServoMotor = ServoMotor.ForModel(model ?? o.PresetId);
+                        it.ServoMotor.Backlash = Math.Max(0, Param(o, "backlash", 0)) * Math.PI / 180;   // [eklem-boslugu] its gears' play (°)
                         s.MechanicallyDriven = true;
                     }
                     else if (d is DcMotor m && it.RotorJoint != null)
@@ -891,7 +892,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     double target = _servoHold.TryGetValue(it.Object.Id, out double held) ? held : it.Servo.TargetAngleDeg;   // [kin]
                     // Horn angle 0 = the servo's centre (90°).
                     m.CommandAngle = double.IsNaN(target) ? double.NaN : (target - 90.0) * Math.PI / 180;
-                    m.Drive(it.RotorJoint);
+                    m.Drive(it.RotorJoint, Step);
                 }
                 else if (it.Motor != null)
                 {
