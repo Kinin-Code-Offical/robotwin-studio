@@ -150,6 +150,24 @@ namespace RobotTwin.CoreSim.Pcb
         /// <summary>KiCad copper finish name: "HAL SnPb", "HAL lead-free", "ENIG", "OSP", "None".</summary>
         public string Finish { get; set; } = "HAL lead-free";
 
+        /// <summary>[ui-pcb-katman] The solder mask's colour, KiCad's name for it ("Green", "Black" …): in the KiCad stackup.</summary>
+        public string MaskColor { get; set; } = "Green";
+
+        /// <summary>The mask colours a fab offers, by KiCad's names.</summary>
+        public static readonly string[] MaskColors = { "Green", "Black", "Blue", "Red", "White", "Yellow", "Purple" };
+
+        /// <summary>A mask colour's name to show ("Green" → "Yeşil").</summary>
+        public static string MaskColorName(string color) => color switch
+        {
+            "Black" => "Siyah",
+            "Blue" => "Mavi",
+            "Red" => "Kırmızı",
+            "White" => "Beyaz",
+            "Yellow" => "Sarı",
+            "Purple" => "Mor",
+            _ => "Yeşil"
+        };
+
         /// <summary>Allows blind and buried vias (4+ layers).</summary>
         public bool AllowBlindBuriedVias { get; set; }
 

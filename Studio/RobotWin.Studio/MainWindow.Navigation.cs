@@ -418,6 +418,8 @@ namespace RobotWin.Studio
             if (page == "library") Library.PrepareSnapshot(fault);
             if (page == "settings" && fault != null) ((Pages.SettingsPage)_pages["settings"]).PrepareSnapshot(fault);   // [settings] // [libs] part creator / manager / import previews
             if (page == "pcb") _pcb.AutoLayoutForSnapshot(fault);
+            if (page == "pcb" && fault == "pcb-layers" && App.SnapshotPath != null)   // [ui-pcb-katman] Pages/PcbPage.LayerBar.cs
+                Dispatcher.BeginInvoke(new Action(() => File.WriteAllText(Path.ChangeExtension(App.SnapshotPath!, ".txt"), _pcb.LayerBarSnapshot())), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
             if (fault is "problems" or "problems-notes") SnapshotProblems(fault == "problems-notes");   // [problems] the status bar's counts and the list (notes open)
             if (page == "pcb" && fault == "fpeditor")
             {

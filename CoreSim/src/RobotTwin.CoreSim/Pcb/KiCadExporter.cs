@@ -259,7 +259,7 @@ namespace RobotTwin.CoreSim.Pcb
             var node = new SNode("stackup",
                 new SNode("layer", Q("F.SilkS"), new SNode("type", Q("Top Silk Screen"))),
                 new SNode("layer", Q("F.Paste"), new SNode("type", Q("Top Solder Paste"))),
-                new SNode("layer", Q("F.Mask"), new SNode("type", Q("Top Solder Mask")), new SNode("thickness", N(st.SolderMaskThickness))));
+                new SNode("layer", Q("F.Mask"), new SNode("type", Q("Top Solder Mask")), new SNode("color", Q(st.MaskColor)), new SNode("thickness", N(st.SolderMaskThickness))));
             foreach (var l in st.Build(board.Rules.CopperThicknessUm))
             {
                 if (l.Type == "copper")
@@ -274,7 +274,7 @@ namespace RobotTwin.CoreSim.Pcb
             }
 
             node.Add(
-                new SNode("layer", Q("B.Mask"), new SNode("type", Q("Bottom Solder Mask")), new SNode("thickness", N(st.SolderMaskThickness))),
+                new SNode("layer", Q("B.Mask"), new SNode("type", Q("Bottom Solder Mask")), new SNode("color", Q(st.MaskColor)), new SNode("thickness", N(st.SolderMaskThickness))),
                 new SNode("layer", Q("B.Paste"), new SNode("type", Q("Bottom Solder Paste"))),
                 new SNode("layer", Q("B.SilkS"), new SNode("type", Q("Bottom Silk Screen"))),
                 new SNode("copper_finish", Q(st.Finish)),

@@ -806,6 +806,8 @@ namespace RobotWin.Studio.Pages
             if (board.Zones.Count > 0) buttons.Add(Button("Tümünü doldur", OnFillZones, true));
             LayersPanel.Children.Add(Buttons(buttons.ToArray()));
             LayersPanel.Children.Add(Switch("Düzenlemeden sonra otomatik doldur", _autoFill, v => _autoFill = v));
+            FabricationSection(board);   // [ui-pcb-katman] the stackup and the fabrication outputs (Pages/PcbPage.LayerBar.cs)
+            BuildLayerBar();   // [ui-pcb-katman] the canvas's own layer bar follows the panel
         }
 
         private static bool IsInside(DependencyObject d, DependencyObject container)

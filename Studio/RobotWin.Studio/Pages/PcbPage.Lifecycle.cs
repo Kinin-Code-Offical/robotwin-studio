@@ -889,6 +889,7 @@ namespace RobotWin.Studio.Pages
             }
 
             _syncingLayerBox = false;
+            BuildLayerBar();   // [ui-pcb-katman] the active layer marked at the canvas's edge too
             ActiveLayerDot.Fill = new SolidColorBrush(BoardCanvas.LayerColor(Canvas.ActiveLayer));
             UpdateLayersPanel();
             UpdateCursorText();

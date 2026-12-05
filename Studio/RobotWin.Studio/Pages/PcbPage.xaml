@@ -139,6 +139,11 @@
             </Border>
 
             <pcb:BoardCanvas x:Name="Canvas" Grid.Column="3"/>
+            <!-- [ui-pcb-katman] the copper layers at the canvas's edge (Pages/PcbPage.LayerBar.cs) -->
+            <Border x:Name="LayerBar" Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,10,34" Padding="2"
+                    Background="{DynamicResource B.Overlay}" BorderBrush="{DynamicResource B.Border}" BorderThickness="1" CornerRadius="6" Panel.ZIndex="4">
+                <StackPanel x:Name="LayerBarRows"/>
+            </Border>
             <pcb:Board3DView x:Name="View3D" Grid.Column="3" Visibility="Collapsed"/>
             <Popup x:Name="FindPopup" Placement="Bottom" PlacementTarget="{Binding ElementName=FindButton}" StaysOpen="False" AllowsTransparency="True" HorizontalOffset="-200">
                 <Border Background="{DynamicResource B.Overlay}" BorderBrush="{DynamicResource B.BorderStrong}" BorderThickness="1" CornerRadius="6" Padding="8" Width="320">
