@@ -4878,7 +4878,10 @@ asamalar:
     ayrinti: 'Bir mekanizmanın doğal frekansları hesaplanır; bir motor ya da titreşim kaynağı onlara yaklaşınca uyarı olayı çıkar.'
     alan: Fizik
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-05
+    commit: 9f4ea43b
+    kanit: 'NaturalModes: eklem koordinatlarında M ve K, Cholesky + Jacobi; yaylı kütle ve çift sarkaç kapalı biçimle aynı, çözücü bulunan frekansta sallar. Motor ve pervane bir moda %10 yaklaşınca resonance_near; yaylı taşıyıcıdaki motor-8520 6 msde 15,4 Hzi geçerken bildirilir. NaturalModeTests'
     kim: Fizik oturumu
     dis: 'H B.7'
     baglanti: gelistirici/tasarim/fizik-0.13.md
