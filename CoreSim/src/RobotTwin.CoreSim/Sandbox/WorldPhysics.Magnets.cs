@@ -56,7 +56,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 {
                     (_magnets ??= new List<MagnetSource>()).Add(new MagnetSource
                     {
-                        Item = it, Permanent = true, Br = Magnetics.Remanence(grade), Radius = faceRadius, Length = 2 * hz,
+                        // its grade's remanence, or "magnet.br" (T) measured (from its face's field: Br = 2·B·√(L² + R²)/L)
+                        Item = it, Permanent = true, Br = Read(ParamsOf(o), "magnet.br", Magnetics.Remanence(grade)), Radius = faceRadius, Length = 2 * hz,
                         FieldRadius = faceRadius, FieldHalf = hz
                     });
                     continue;

@@ -71,6 +71,8 @@ namespace RobotTwin.CoreSim
         public const string InsulationBurnt = "insulation_burnt";
         public const string ArcStruck = "arc_struck";
         public const string ArcOut = "arc_out";
+        public const string GapBreakdown = "gap_breakdown";
+        public const string ContactsWorn = "contacts_worn";
         public const string DiodeOverheated = "diode_overheated";
         public const string DiodeOvercurrent = "diode_overcurrent";
         public const string TransistorOverheated = "transistor_overheated";
@@ -241,7 +243,9 @@ namespace RobotTwin.CoreSim
             [InsulationSoftened] = "A wire's insulation passed 105 °C and softened.",
             [InsulationSmoking] = "A wire's insulation passed 200 °C and is smoking.",
             [InsulationBurnt] = "A wire's insulation passed 300 °C and burnt off; the wire is bare.",
-            [ArcStruck] = "An arc struck across the ends of a wire that melted through, carrying its current on.",
+            [ArcStruck] = "An arc struck across the ends of a wire that melted through, or across a switch's or a relay's contacts as they parted, carrying its current on.",
+            [GapBreakdown] = "A gap's air broke down (Paschen; field emission in a micro-gap): an opening contact's inductive spike passed its breakdown voltage and a spark crossed it.",
+            [ContactsWorn] = "A switch's or a relay's contacts were worn away by their arcs and no longer make contact.",
             [ArcOut] = "An arc went out: the gap grew past what the circuit could keep burning, or its current fell to its least.",
             [DiodeOverheated] = "A diode's junction overheated and it failed open.",
             [DiodeOvercurrent] = "A diode burnt out on a current past its surge limit.",

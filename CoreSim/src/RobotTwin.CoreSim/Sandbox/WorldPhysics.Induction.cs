@@ -109,7 +109,7 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 var o = it.Object;
                 if (it.Body == null || o.Kind != WorldObjectKind.Body || o.Shape != "cylinder") continue;
-                double sigma = ElectricalConductivity(MaterialOf(o)), wall = Param(o, "tube.wall", 0);
+                double sigma = Param(o, "electrical.conductivity", ElectricalConductivity(MaterialOf(o))), wall = Param(o, "tube.wall", 0);
                 if (!(sigma > 0) || !(wall > 0)) continue;
                 double ro = o.SizeX / 2, height = o.SizeZ;
                 wall = Math.Min(wall, ro * 0.9);

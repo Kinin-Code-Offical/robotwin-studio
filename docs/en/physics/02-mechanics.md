@@ -152,6 +152,14 @@ Limits:
 - a winding's iron does not gather the outside flux;
 - the induced voltage lags the motion by one physics step.
 
+### Sparks and arcs
+
+One arc model serves a melted wire's parted ends, a fuse's element and opening contacts. It burns at its electrodes' falls (silver 12 V, copper 13 V) plus 1.5 V a millimetre of column, goes out below its least current (0.4 A), and its falls' heat melts the electrodes. A switch's or a relay's silver contacts part at 0.5 m/s over 0.4 mm:
+
+- **Molten bridge:** parting with at least the least arc current, they draw an arc at once.
+- **Inductive spike:** cutting a smaller current, a coil's spike charges the gap's 10 pF until the air breaks down. That is Paschen's law (A = 11.25 /(Pa·m), B = 273.75 V/(Pa·m), γ = 0.01), or field emission at 75 V/µm in a micro-gap, whichever is less. A spark crosses (`gap_breakdown`).
+- **Lasting arc:** an arc the circuit keeps burning (48 V DC across 0.4 mm) wears the contacts away by the volume its falls melt, until they no longer make contact (`contacts_worn`). A flyback diode keeps the spike, and the spark, away.
+
 ## Collision shapes
 
 ```mermaid

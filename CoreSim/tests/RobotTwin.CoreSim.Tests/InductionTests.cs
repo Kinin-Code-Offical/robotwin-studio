@@ -186,5 +186,38 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(speed, terminal * 0.95, terminal * 1.05);
             Assert.InRange(p.EddyState(tube.Id)!.Value.Heat, 0.9 * mass * 9.81 * speed, 1.1 * mass * 9.81 * speed);   // at its speed its weight's work is the rings' heat
         }
+
+        /// <summary>
+        /// Levin, da Silveira and Rizzato's copper pipe (arXiv physics/0603270, Table I): inner radius 7.85 mm, wall 1.9 mm,
+        /// ρ = 1.75·10⁻⁸ Ω·m; one, two and three Ø12.7 × 6.35 mm, 6 g magnets stuck together, their face's field measured
+        /// 393, 501 and 516 mT (Br = 2·B·√(h² + r²)/h); measured to fall at 7.4, 6.4 and 7.2 cm/s.
+        /// </summary>
+        [Theory]
+        [InlineData(1, 0.393, 0.074)]
+        [InlineData(2, 0.501, 0.064)]
+        [InlineData(3, 0.516, 0.072)]
+        public void MagnetsFallThroughACopperPipeAsMeasured(int n, double faceField, double measured)
+        {
+            const double Ri = 0.00785, Wall = 0.0019, R = 0.00635, D = 0.00635;
+            double h = n * D, br = 2 * faceField * Math.Sqrt(h * h + R * R) / h;
+            var w = new WorldDocument();
+            var tube = w.AddBody("cylinder", 2 * (Ri + Wall), 2 * (Ri + Wall), 0.5, new WorldPose { Z = 0 }, "BAKIR");
+            tube.IsStatic = true;
+            tube.Parameters["tube.wall"] = Wall.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            tube.Parameters["electrical.conductivity"] = (1 / 1.75e-8).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var magnet = w.AddBody("cylinder", 2 * R, 2 * R, h, new WorldPose { Z = 0.45 }, "PLA");
+            magnet.MassKg = 0.006 * n;
+            magnet.Parameters[WorldPhysics.MagnetKey] = "N42";
+            magnet.Parameters["magnet.br"] = br.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var p = WorldPhysics.Build(w, new ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null);
+            var body = p.Scene.Bodies.First(b => ReferenceEquals(b.Tag, magnet));
+            for (int i = 0; i < 300; i++) p.Advance(1e-3, null);
+            double z0 = body.Position.Z;
+            for (int i = 0; i < 500; i++) p.Advance(1e-3, null);
+            double speed = (z0 - body.Position.Z) / 0.5;
+            _out.WriteLine($"{n} magnet(s), Br {br:F3} T, {body.Mass * 1000:F0} g: {speed * 100:F2} cm/s (measured {measured * 100:F1} cm/s)");
+            ValidationRecord.Row("em.eddy-levin-" + n, measured * 100, speed * 100, "cm/s", 2, 1);
+            Assert.InRange(speed, measured * 0.85, measured * 1.15);
+        }
     }
 }

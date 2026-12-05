@@ -80,6 +80,13 @@ namespace RobotTwin.CoreSim.Analog.Devices
             MeltingPointC = 1450, LatentHeat = 270e3, Emissivity = 0.7, ArcVoltage = 15, ArcMinCurrent = 0.5
         };
 
+        /// <summary>[em-induksiyon] Silver: a relay's and a switch's contacts (Holm: its arc's least voltage and current about 12 V, 0.4 A).</summary>
+        public static readonly WireMaterial Silver = new WireMaterial
+        {
+            Name = "silver", Resistivity = 1.59e-8, TempCoefficient = 0.0038, Density = 10490, SpecificHeat = 235,
+            MeltingPointC = 961.8, LatentHeat = 104.6e3, Emissivity = 0.03, ArcVoltage = 12, ArcMinCurrent = 0.4
+        };
+
         /// <summary>Tin-lead and tin alloys of fuse elements (low melting point).</summary>
         public static readonly WireMaterial Tin = new WireMaterial
         {
@@ -95,6 +102,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             "tungsten" or "volfram" or "w" => Tungsten,
             "steel" or "çelik" => Steel,
             "tin" or "kalay" => Tin,
+            "silver" or "gümüş" or "ag" => Silver,
             _ => null
         };
     }
@@ -115,7 +123,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         private const double Sigma = 5.670374419e-8;
 
         /// <summary>The arc column's gradient in air (V/m): about 1.5 V a millimetre for a short arc of a few amperes.</summary>
-        public const double ArcGradient = 1500;
+        public const double ArcGradient = ArcColumn.Gradient;
 
         private double _temp = double.NaN;     // °C, the conductor (and its thin insulation with it)
         private double _melted;                // share of the conductor's latent heat taken
@@ -185,7 +193,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public int InsulationState => Insulation > 0 ? _insulation : 3;
 
         /// <summary>The arc's voltage across the present gap (V).</summary>
-        public double ArcVoltageNow => Material.ArcVoltage + ArcGradient * _gap;
+        public double ArcVoltageNow => ArcColumn.VoltageAt(Material.ArcVoltage, _gap);
 
         private double Area => Math.PI * Diameter * Diameter / 4;
 

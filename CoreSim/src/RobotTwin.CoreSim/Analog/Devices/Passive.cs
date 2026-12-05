@@ -357,6 +357,11 @@ namespace RobotTwin.CoreSim.Analog.Devices
     public sealed class Switch : AnalogDevice
     {
         private bool _closed;
+        private ArcColumn? _arc;
+        private double _travelled;        // how far the contacts have parted (m)
+        private double _lastCurrent;
+        private bool _parting;            // opened carrying a current: its gap is watched for breakdown as it opens
+        private double _vPrev, _gc;       // the gap's capacitance's last voltage and conductance this step
 
         public Switch(string id, int a, int b, bool closed = false) : base(id)
         {
@@ -370,6 +375,35 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double OnResistance { get; set; } = 0.05;
         public double OffResistance { get; set; } = 1e10;
 
+        /// <summary>
+        /// [em-induksiyon] Its contacts' metal (silver unless set; null: an ideal contact that never arcs, a logic switch's).
+        /// Parting with at least its least arc current they draw an arc at once (the molten bridge); otherwise the gap breaks
+        /// down when an inductive spike passes the air's voltage at the gap they have opened (<see cref="ArcColumn.Breakdown"/>).
+        /// </summary>
+        public WireMaterial? ContactMaterial { get; set; } = WireMaterial.Silver;
+
+        /// <summary>How fast the contacts part (m/s) and how far (m): a small relay's 0.5 m/s over 0.4 mm.</summary>
+        public double OpeningSpeed { get; set; } = 0.5;
+
+        public double Travel { get; set; } = 0.4e-3;
+
+        /// <summary>The air's pressure at the gap (Pa).</summary>
+        public double Pressure { get; set; } = 101325;
+
+        /// <summary>A contact's face (m²) and the metal its rivet holds (m³): the arcs' melting wears it away.</summary>
+        public double ContactArea { get; set; } = 3e-6;
+
+        public double ContactVolume { get; set; } = 2e-9;
+
+        /// <summary>
+        /// The capacitance across the open gap and its leads (F): what a coil's current, cut, charges into a spike instead of
+        /// vanishing (taken while the contacts part carrying a current).
+        /// </summary>
+        public double GapCapacitance { get; set; } = 10e-12;
+
+        public override void BeginStep(StepInfo step) =>
+            _gc = !_closed && _parting && !step.IsDc && ContactMaterial != null ? GapCapacitance / step.Dt : 0;
+
         public bool Closed
         {
             get => _closed;
@@ -378,26 +412,116 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 if (_closed == value) return;
                 _closed = value;
                 PendingDiscontinuity = true;
+                if (value)
+                {
+                    _arc?.Quench();
+                    _travelled = 0;
+                }
+                else
+                {
+                    _travelled = 0;
+                    _parting = Math.Abs(_lastCurrent) >= 1e-3;
+                    // parting with enough current: the last bridge of molten metal becomes an arc
+                    if (ContactMaterial != null && !IsFailed)
+                    {
+                        _arc ??= new ArcColumn(ContactMaterial);
+                        _arc.Gap = 0;
+                        if (Math.Abs(_lastCurrent) >= ContactMaterial.ArcMinCurrent) _arc.Strike(_lastCurrent);
+                    }
+                }
             }
         }
 
         public double Voltage { get; private set; }
         public double Current { get; private set; }
 
-        public override void Stamp(StampContext ctx) =>
-            ctx.AddConductance(A, B, 1.0 / (_closed ? OnResistance : OffResistance));
+        /// <summary>[em-induksiyon] Whether an arc burns across its contacts, and what its arcs have done: energy (J) and the share of its contacts worn.</summary>
+        public bool Arcing => _arc?.Burning ?? false;
+
+        public double ArcEnergy => _arc?.Energy ?? 0;
+
+        public double Wear => _arc == null ? 0 : Math.Min(1, _arc.Melted / Math.Max(1e-15, 2 * ContactVolume));
+
+        /// <summary>The voltage across its contacts that breaks the gap down now (V).</summary>
+        public double BreakdownVoltage => ArcColumn.Breakdown(Math.Max(1e-9, _travelled + (_arc?.Gap ?? 0)), Pressure);
+
+        private double Made => OnResistance / Math.Max(0.05, 1 - Wear);   // worn contacts touch on less metal
+
+        public override void Stamp(StampContext ctx)
+        {
+            if (_gc > 0)
+            {
+                // the gap's capacitance, backward Euler: i = C·(v − v_prev)/Δt
+                ctx.AddConductance(A, B, _gc);
+                ctx.AddCurrent(A, B, -_gc * _vPrev);
+            }
+
+            if (!_closed && _arc is { Burning: true } && !ctx.IsDc)
+            {
+                _arc.Stamp(ctx, A, B, OnResistance + 0.02);
+                return;
+            }
+
+            ctx.AddConductance(A, B, 1.0 / (_closed && !IsFailed ? Made : OffResistance));
+        }
 
         public override void Accept(AcceptContext ctx)
         {
             Voltage = ctx.V(A, B);
-            Current = Voltage / (_closed ? OnResistance : OffResistance);
+            if (!_closed && _arc is { Burning: true } && !ctx.IsDc)
+            {
+                Current = _arc.CurrentAt(Voltage, OnResistance + 0.02);
+                _arc.Gap = _travelled;
+                if (!_arc.Step(Current, ctx.Dt, ctx.AmbientTempC, ContactArea, false))
+                {
+                    Current = 0;
+                    ctx.RequestDiscontinuity();
+                    ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.StateChange, EventCodes.ArcOut,
+                        Invariant($"kontaklar arasındaki ark söndü ({_travelled * 1000:F2} mm)"), Invariant($"the arc across the contacts went out ({_travelled * 1000:F2} mm)")));
+                }
+
+                if (Wear >= 1 && !IsFailed)
+                {
+                    _arc.Quench();   // nothing left to burn between
+                    Current = 0;
+                    ctx.RequestDiscontinuity();
+                    Fail(FailureMode.Open, EventCodes.ContactsWorn, "kontaklar arklarla aşınıp bitti", "the contacts were worn away by their arcs", ctx);
+                }
+            }
+            else Current = Voltage / (_closed && !IsFailed ? Made : OffResistance);
+
+            if (!_closed && !ctx.IsDc)
+            {
+                _travelled = Math.Min(Travel, _travelled + OpeningSpeed * ctx.Dt);
+                // an inductive spike past the gap's breakdown: a spark crosses and burns while the circuit keeps it
+                if (_travelled >= Travel && !(_arc?.Burning ?? false) && Math.Abs(Voltage) < 0.5 * BreakdownVoltage) _parting = false;
+                if (ContactMaterial != null && !IsFailed && !(_arc?.Burning ?? false) && Math.Abs(Voltage) >= BreakdownVoltage)
+                {
+                    _arc ??= new ArcColumn(ContactMaterial);
+                    _arc.Gap = _travelled;
+                    _arc.Strike(Voltage);
+                    ctx.RequestDiscontinuity();
+                    ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.StateChange, EventCodes.GapBreakdown,
+                        Invariant($"{_travelled * 1e6:F0} µm'lik aralık {Math.Abs(Voltage):F0} V'ta delindi, kıvılcım"), Invariant($"the {_travelled * 1e6:F0} µm gap broke down at {Math.Abs(Voltage):F0} V: a spark")));
+                }
+            }
+
+            _lastCurrent = Current;
+            _vPrev = Voltage;
         }
+
+        /// <summary>While its contacts part carrying a current it is stepped finely (a spike builds in microseconds); an arc burning, every 0.1 ms.</summary>
+        public override double NextBreakpoint(double time) =>
+            _closed || ContactMaterial == null ? double.PositiveInfinity
+            : _arc is { Burning: true } ? time + 1e-4   // a burning arc changes as its gap does: slowly
+            : _parting && _travelled < Travel ? time + 2e-6 : double.PositiveInfinity;
 
         public override void Report(ISignalSink sink)
         {
             sink.Write(Id, "V", Voltage);
             sink.Write(Id, "I", Current);
             sink.Write(Id, "CLOSED", _closed ? 1.0 : 0.0);
+            sink.Write(Id, "ARC", Arcing ? 1.0 : 0.0);
         }
     }
 
