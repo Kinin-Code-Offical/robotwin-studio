@@ -162,7 +162,7 @@ Mekanik tam 1 ms'lik adımlarla ilerler: bir çağrının `dt`'sinden artan sür
 | `remove` | `id` (kabloları ve eklemleri de gider) |
 | `connect` | `a`, `b` olarak `nesne:pin` (`"Pil:+"`; parçanın pini katalogdan denetlenir), `awg?`=24, `length?` (m), `color?` |
 | `disconnect` | `cable` (kimlik ya da ad) |
-| `join` | `a`, `b` (nesneler), `fastening?` (`vida-somun`, `vida-plastik`, `siyanoakrilat`, `epoksi`, `sicak-tutkal`, `bant`, `kelepce`, `lehim`: dayanımı ve ısı yolu), `name?` — ikisi uygulamadaki gibi birbirine sabitlenir; eklemin kimliğini döndürür |
+| `join` | `a`, `b` (nesneler), `fastening?` (`vida-somun`, `vida-plastik`, `siyanoakrilat`, `epoksi`, `sicak-tutkal`, `bant`, `kelepce`, `lehim`: dayanımı ve ısı yolu), `name?` — ikisi uygulamadaki gibi birbirine sabitlenir; `kind`: `fixed` (varsayılan) \| `hinge` \| `slider`, `axis` [x, y, z] ve `anchor` [x, y, z] m ile (dünya çerçevesi, ikisi de gerekir): `a`, `b` üzerinde eksen çevresinde döner ya da eksen boyunca kayar, uygulamanın bağ aracının kurduğu gibi (bağlayıcı yalnız sabit bağı tutar); eklemin kimliğini döndürür |
 | `unjoin` | `joint` (kimlik ya da ad) |
 | `add_robot` | `path` (bir `.rwproj`), `position?`, `yaw_deg?`, `name?` — projenin montajı (kaydedilen, yoksa devresinden kurulan) projesine bağlı tek bir robot olarak, ortası `position`'da; kimlik robotunkidir (`R1`) |
 | `refresh_robot` | `robot` (kimlik ya da ad) — proje değiştiyse projesinden güncellenir: yeri ve dünyaya kurulan kablolar ve eklemler korunur, parçası kalmayan bağlantı kaldırılır |

@@ -3847,15 +3847,6 @@ asamalar:
     oncelik: P2
     kim: Fizik oturumu
     durum: yapilacak
-  - id: h13
-    baslik: Hızlı ve hassas çalışma modu
-    ayrinti: Firmware açıkken engelden kaçan robot 9,49 kattan 1,22 kata yavaşlıyor; alt sistem profiler'ı ile birlikte.
-    alan: Performans
-    oncelik: P2
-    kim: Test ve API oturumu
-    durum: yapilacak
-    kaynak: H13
-    dis: '13.11'
   - id: per-kilit
     baslik: Arayüz ile simülasyon arasındaki genel kilit kalksın
     ayrinti: 'Bugün tek bir kilit: arayüz bir girdiyi ya da zamanlayıcıyı işlerken simülasyon bekliyor. Simülasyon her adımda durumun bir kopyasını yayımlasın, arayüz onu okusun, komutlar bir kuyrukla gitsin.'
@@ -3916,14 +3907,6 @@ asamalar:
     kim: Ana oturum
     durum: yapilacak
     kaynak: '16'
-  - id: per-surec
-    baslik: Simülasyon motoru ayrı süreçte
-    ayrinti: 'Masaüstü ve başsız aynı motoru kullansın: sonuç farkları kalkar (H11, H14), bir çözücü çökmesi uygulamayı düşürmez, motor bütün çekirdekleri kullanır.'
-    alan: Performans
-    oncelik: P2
-    kim: Test ve API oturumu
-    durum: yapilacak
-    kaynak: '16'
   - id: d13-1
     baslik: Her çözücü için CPU, GPU, bellek ve süre profili
     ayrinti: Çözücü başına süre, toplam bellek ve GPU süresi var; çözücü başına bellek/GPU ve API'den okuma yok. Aşama 4 (profiler) işi.
@@ -3934,15 +3917,6 @@ asamalar:
     not: '5 Aralık, bitti (Tester): sim.profile her çözücünün süresinin yanında o sürede yönetilen yığında ayırdığı baytı (allocated_bytes, allocated_mb_per_sim_s) ve sürecin belleğini (managed_bytes, working_set_bytes, peak_working_set_bytes, kuşak başına çöp toplama) veriyor; zamanlayıcıların her turu GC.GetAllocatedBytesForCurrentThread ile ölçülüyor (firmware, devre ve dünyanın her alt sistemi). GPU: çözücüler CPU''da çalışır, GPU yalnız çizer (gpu null). İlk bulgu: su bardağında ısı simüle saniye başına 21,5 MB, sıvı 15,7 MB ayırıyor. ApiProfileTests.EverySolversMemoryIsReportedBesideItsTime.'
     dis: '13.1'
     kanit: docs/gelistirici/YOL_HARITASI.md:156 (çözücü payları, Ctrl+Shift+F), :87 (profiler, yapılacak)
-  - id: d13-3
-    baslik: Düşük donanımlı bilgisayarlarda performans ölçümü
-    ayrinti: Asgari CPU/RAM/GPU belgelenmemiş; --perf-check CPU puanıyla ölçekliyor ama zayıf makinede ölçüm yok. Aşama 4 (hızlı/hassas mod) ile.
-    alan: Performans
-    oncelik: P1
-    kim: Test ve API oturumu
-    durum: yapilacak
-    dis: '13.3'
-    kanit: tools/perf/baseline.json:3 (temel ölçüm 24 çekirdekte)
   - id: d13-8
     baslik: Tekrarlanan geometrilerde GPU instancing
     ayrinti: Aynı ağ GPU'ya bir kez yükleniyor; ama her nesne ayrı çizim çağrısı, tekrarlananlar tek çağrıda örneklenmiyor. Performans işi (Aşama 4 ile).
@@ -3987,16 +3961,6 @@ asamalar:
     dis: '15.1'
     kanit: Studio/RobotWin.Studio/Render/GpuRenderer.cs:246; Render/GpuViewport.cs:64-65; .github/workflows/ci.yml:76-81
     not: '0.9''dan taşındı: farklı GPU ve sürücülerde deneme donanım ister; WARP ve aygıt kaybında WPF''ye dönüş CI''da sınanıyor. 0.13''ün donanım hedefiyle.'
-  - id: d8-2
-    baslik: ESP32 hız iddialarının gerçek firmware ile doğrulanması
-    ayrinti: Hız yalnız yerleşik şablonlarla ölçüldü (--esp32-compare, --perf-check); yoğun hesaplı ve gerçek projelerden firmware ile ölçüm tablosu yok.
-    alan: Gömülü
-    oncelik: P1
-    kim: Test ve API oturumu
-    durum: kismen
-    dis: '8.2'
-    kanit: docs/gelistirici/ESP32_MODLARI.md:87 (donanım modu 1,2–8, hızlı mod 1,7–15 kat)
-    not: '0.9''dan taşındı. 5 Aralık: --esp32-compare yoğun hesaplı altı çizimi (CRC32, FFT, matris, sıralama, metin, PID) iki modda ölçüyor (ESP32_MODLARI.md): sonuçlar aynı, ama hızlı mod hesaplamaya simülasyon zamanı harcatmıyor (çizimin saati 0 µs, yongada 1,1–7,1 ms). Kalan: hızlı modda hesap süresinin yongadaki karşılığı (çevrim tahmini) ve gerçek bir projenin ESP-IDF firmware''iyle aynı tablo.'
   - id: h-esp32-hesap-zamani
     baslik: 'ESP32 hızlı modunda çizimin hesabı zaman alır'
     ayrinti: 'Hızlı modda çizimin kendi saati (micros, millis) ağır hesabı 0 µs görüyordu; yonga aynı işe 1,1–7,1 ms harcar, PID''in dt''si, zaman aşımları ve örnekleme hızı yanlış çıkıyordu. Çizimin satırları ve döngüleri yongadaki çevrim tahminini öder.'
@@ -4007,33 +3971,6 @@ asamalar:
     kim: Test ve API oturumu
     baglanti: gelistirici/tasarim/api-0.13.md
     not: '5 Aralık''ta d8-2''nin ölçümünden çıktı, aynı gün yapıldı: tahmin ÷ yonga 0,77–2,07 (altı iş yükü, ESP32_MODLARI.md); belirleyici. Testler: Esp32ComputeTimeTests, SketchLineHookTests. 5 Aralık düzeltme: bekçi tetiklenince yeniden başlatma çöküyordu (süreç içi erişim hatası, ayrı süreçte 60 s bekleyiş): rw_cost ve rw_line artık C++ işlevi, durdurma istisnası extern "C" çerçeveden geçmiyor; HungSketchTriggersWatchdogAndReboots 0,2 s.'
-  - id: d11-1
-    baslik: Başsız kamera görüntüsünün masaüstüyle eşdeğerliği
-    ayrinti: Masaüstünde kamera parçası GPU çizimi ve görüntü hattıyla; başsız ışın kamerası düz renkli, en çok 640×480. Ekransız render ile (YOL_HARITASI.md:68).
-    alan: Sensörler
-    oncelik: P1
-    kim: Test ve API oturumu
-    durum: kismen
-    dis: '11.1'
-    kanit: CoreSim/src/RobotTwin.CoreSim/Automation/Sensors.cs:499-503 (RayCamera, düz renk); docs/API.md:273
-    not: '0.10''dan taşındı: başsız kameranın masaüstünün GPU çizimiyle eşdeğerliği GPU''yu başsızda kullanmayı ister; 0.13''ün GPU hedefiyle.'
-  - id: e-ayri-surec
-    baslik: FMU ikilileri ve C# betikleri ayrı süreçte
-    ayrinti: ESP32 çizimi yalıtılmış süreçte çalışıyor; başkasından gelen projedeki FMU ikilisi ve C# betiği ise onaydan sonra uygulamanın içinde, kullanıcının yetkisiyle çalışıyor.
-    alan: Güvenlik
-    oncelik: P2
-    kim: Test ve API oturumu
-    durum: yapilacak
-    eski: FMU ikililerini ve C# betiklerini de ayrı süreçte
-    not: '0.10''dan taşındı: FMU ikililerini ve C# betiklerini ayrı süreçte koşturmak (ESP32 çizimi gibi), 0.13''ün işleri mantıksal parçalara ayırma hedefiyle.'
-  - id: esp32-linux
-    baslik: 'ESP32 hızlı modu Linux''ta'
-    ayrinti: 'Bugün ESP32 çizimi MSVC ile Windows DLL''ine derlenip yüklendiği için Linux''taki başsız pakette kart yazılımsız çalışıyor (belgelerde yazıyor, 2 Aralık''taki dış incelemede de çıktı). Yapılacak: çizim ve Arduino HAL''i Linux''ta g++ ya da clang ile paylaşılan kütüphaneye (.so) derlenir, dlopen ile yüklenir; yalıtılmış çizim süreci POSIX paylaşılan bellek ve semaforla çalışır; aynı çizimin iki kartı ayrı kopya yükler; derleyici yoksa olaylarda nedeni ve kurulacak paket söylenir. Bitti: Linux CI işinde bir ESP32 örnek dünyası yazılımıyla koşuyor ve Windows''taki koşuyla aynı seri çıktıyı ve pin zamanlamasını veriyor.'
-    alan: Gömülü
-    oncelik: P1
-    kim: Test ve API oturumu
-    durum: yapilacak
-    not: '2 Aralık''ta dış incelemeden eklendi.'
   - id: avr-basliksiz
     baslik: 'Arduino çizimleri başsızda derlenir'
     ayrinti: 'Uno''su yalnız .ino kaynağıyla gelen şablonlar (çizgi izleyen robot ve benzerleri) başsız koşuda ve deneylerde kartı boşta çalıştırıyor: çekirdek AVR çizimini derleyemiyor, uygulama derliyor. Sonuç uyarısız farklı. Yapılacak: başsız paket çizimi uygulamanın derleyicisiyle (paketlenmiş arduino-cli ve AVR çekirdeği) derler ve önbelleğe alır; derleyici yoksa koşu olaylarda nedenini söyler, kart sessizce boş kalmaz. Bitti: çizgi izleyen şablon başsızda ve uygulamada aynı seri çıktıyı ve motor sürüşünü veriyor.'
@@ -4099,8 +4036,10 @@ asamalar:
     oncelik: P1
     kim: Test ve API oturumu
     baglanti: gelistirici/tasarim/api-0.13.md
-    durum: kismen
-    not: '5 Aralık''ta kullanıcının isteğiyle 0.13''e eklendi; aynı gün büyük kısmı yapıldı. Başsız kamera kumaşı parçacıklarıyla, sıvıyı parçacıklarının çevresindeki yüzeyle (camın içinden), açık suyu dalgalarıyla, CAD parçasını fizik zarfı yerine kendi ağıyla çiziyor; ağlar uygulamanınkiyle aynı kurulur (su ağını uygulama da artık çekirdekten alıyor). analysis.frame ve analysis.video kaydın kumaşını, esnek gövde parçalarını, sıvısını ve o anki dalgayı çiziyor. Kumaş ve göl şablonları çekirdekte, başsızda yüklenir. Testler: HeadlessRenderTests (her biri çiziliyor; aynı dünya, tohum ve kamera aynı resim; beş dünyanın resim özeti tutuluyor; kumaş, esnek gövde ve üretilen geometri (birleşim, fark, delik, yuvarlatma) bit bit aynı; tekrar oynatma kaydı çiziyor). Kalan: resim özetinin Linux CI''da da tuttuğunun görülmesi ve başsız resmin uygulamanın kaydıyla görüntü karşılaştırması (uygulamada esnek gövde düzgün ağ, başsızda parça kutuları).'
+    durum: bitti
+    tarih: 2026-12-06
+    kanit: 'CoreSim/tests/RobotTwin.CoreSim.Tests/HeadlessRenderTests.cs'
+    not: '5 Aralık''ta kullanıcının isteğiyle 0.13''e eklendi; aynı gün büyük kısmı yapıldı. Başsız kamera kumaşı parçacıklarıyla, sıvıyı parçacıklarının çevresindeki yüzeyle (camın içinden), açık suyu dalgalarıyla, CAD parçasını fizik zarfı yerine kendi ağıyla çiziyor; ağlar uygulamanınkiyle aynı kurulur (su ağını uygulama da artık çekirdekten alıyor). analysis.frame ve analysis.video kaydın kumaşını, esnek gövde parçalarını, sıvısını ve o anki dalgayı çiziyor. Kumaş ve göl şablonları çekirdekte, başsızda yüklenir. Testler: HeadlessRenderTests (her biri çiziliyor; aynı dünya, tohum ve kamera aynı resim; beş dünyanın resim özeti tutuluyor; kumaş, esnek gövde ve üretilen geometri (birleşim, fark, delik, yuvarlatma) bit bit aynı; tekrar oynatma kaydı çiziyor). Kalan: resim özetinin Linux CI''da da tuttuğunun görülmesi ve başsız resmin uygulamanın kaydıyla görüntü karşılaştırması (uygulamada esnek gövde düzgün ağ, başsızda parça kutuları). 6 Aralık: 0.13 kapsamı bitti (resim özetleri Linux CI''da da koşan HeadlessRenderTests''te); uygulamanın kaydıyla görüntü karşılaştırması 0.14''te basliksiz-render-kumas-kalan.'
   - id: ui-aciklama-kalinti
     baslik: 'Kalan açıklama metinleri kalksın'
     ayrinti: 'Montaj ve dünya görünümünün altındaki fare satırı (Sol: seç/taşı …), PCBde seçim yokken çıkan cümle ve kısayol satırı, devrenin Kısayollar satırı ve durum çubuğundaki uzun cümleler (Montaj: … iç içe: tek parça olacaklarsa …) duruyor. Değer ve durum kalır; anlam ipucunda ve kılavuzda.'
@@ -4356,15 +4295,6 @@ asamalar:
     baglanti: /yol-haritasi/arayuz/#ui-cad-gecmis
     durum: yapilacak
     not: '5 Aralık''ta 0.12.0''ın dış görsel incelemesinden ve ekran görüntülerinin kendi incelememizden eklendi.'
-  - id: gercek-checkpoint
-    baslik: 'Gerçek fiziksel checkpoint'
-    ayrinti: 'Anlık görüntü komutları baştan oynatmak yerine durumun kendisini tutar: gövdeler ve hızlar, eklemler, kondansatör gerilimleri ve bobin akımları, mikrodenetleyici belleği, sıcaklık alanları, sıvı parçacıkları, plastik şekil değiştirme, kablolar, rastgele sayı üreteçleri, bekleyen komutlar. Durum özeti (hash) ve iki durumun sayısal karşılaştırması; aynı andan dallanan deneyler. Bitti: geri yüklenen durumdan devam, baştan oynatmayla bit bit aynı.'
-    alan: API ve Headless
-    oncelik: P1
-    kim: Test ve API oturumu
-    baglanti: gelistirici/tasarim/api-0.13.md
-    durum: yapilacak
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi.'
   - id: render-olay
     baslik: 'Olay anında ve istenen anda render'
     ayrinti: 'render.frame ve video bir olayın (kopma, çarpışma, en yüksek akım, en yüksek sıcaklık) öncesi ve sonrasında, istenen anda; sıcaklık, sıvı, kablo, kumaş ve şekil değiştirme geçmişi kayıtlı; ara değerlenmiş kare öyle işaretlenir. Sabit renk ölçeği (en küçük, en büyük, palet, logaritmik), şekil değiştirme büyütmesi, katmanların üst üste bindirilmesi; derinlik, nesne kimliği ve segmentasyon haritaları, pikselden nesne sorgusu.'
@@ -4372,9 +4302,10 @@ asamalar:
     oncelik: P1
     kim: Test ve API oturumu
     baglanti: gelistirici/tasarim/api-0.13.md
-    durum: kismen
-    tarih: 2026-12-05
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi. 5 Aralık: event/peak anı, ara değerli kare, sabit ölçek ve paletler, çoklu katman, deform_scale, render.pick (ApiRenderMomentTests).'
+    durum: bitti
+    tarih: 2026-12-06
+    kanit: 'CoreSim/tests/RobotTwin.CoreSim.Tests/ApiRenderMomentTests.cs'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi. 5 Aralık: event/peak anı, ara değerli kare, sabit ölçek ve paletler, çoklu katman, deform_scale, render.pick (ApiRenderMomentTests). 6 Aralık: 0.13 kapsamı bitti; kalan kayıt ayarı ve düğüm başına renk 0.14''te render-olay-kalan.'
   - id: sonuc-sorgu
     baslik: 'Sonuç sorguları ve otomatik olay tespiti'
     ayrinti: 'Kanallar üzerinde en küçük/en büyük ve zamanı, ortalama, RMS, integral, türev, yüzdelik, eşik geçişi ve üstünde kalma süresi, yerleşme ve aşım, FFT, korelasyon, faz farkı; birimleri ve örneklemesiyle. Noktada, çizgi boyunca, yüzeyde ve kesitte alan sorguları. Bir deneyin önemli olayları (aşırı akım, sıkışma, aşırı ısınma, akma, salınım, kablo kopması, yakınsamama) zamanı, nesneleri ve önem derecesiyle kendiliğinden listelenir.'
@@ -4740,23 +4671,25 @@ asamalar:
     ayrinti: 'Gerilme (von Mises, asal), sıcaklık ve ısı akısı, hız, basınç, girdap ve akış çizgisi, gerçek ve büyütülmüş şekil değiştirme, temas ve eklem kuvvetleri, titreşim biçimleri, akım yoğunluğu ve gerilim düşümü, kaldırma merkezi; birden çok katman üst üste; renk ölçeği, birim ve büyütme elle.'
     alan: API ve Headless
     oncelik: P1
-    durum: kismen
-    tarih: 2026-12-05
+    durum: bitti
+    tarih: 2026-12-06
+    kanit: 'CoreSim/tests/RobotTwin.CoreSim.Tests/ApiLayerTests.cs'
     kim: Test ve API oturumu
     dis: 'AI 3'
     baglanti: gelistirici/tasarim/api-0.13.md
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 5 Aralık: düğüm başına kontur (stress, safety_factor, displacement), contact_forces okları, streamlines, legend, notes, unknown_overlay (ApiLayerTests).'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 5 Aralık: düğüm başına kontur (stress, safety_factor, displacement), contact_forces okları, streamlines, legend, notes, unknown_overlay (ApiLayerTests). 6 Aralık: 0.13 kapsamı bitti; kalan büyüklükler 0.14''te analiz-katmanlari-kalan.'
   - id: belge-goruntu
     baslik: 'Mühendislik belgelerinin başsız görüntüsü'
     ayrinti: 'Şema (bütünü, seçili parça, vurgulanmış hat), PCB (üst, alt, katmanlar, 3B), CAD (teknik resim, kesit, ölçü, ağ), montaj (patlatılmış, eklemler), yazılımın pin eşleşmesi, PLC (merdiven, FBD), osiloskop ve mantık analizörü, FEM ve CFD, malzeme eğrisi başsızda resim olarak alınır.'
     alan: API ve Headless
     oncelik: P1
-    durum: kismen
-    tarih: 2026-12-05
+    durum: bitti
+    tarih: 2026-12-06
+    kanit: 'CoreSim/tests/RobotTwin.CoreSim.Tests/ApiDocRenderTests.cs'
     kim: Test ve API oturumu
     dis: 'AI 5'
     baglanti: gelistirici/tasarim/api-0.13.md
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 5 Aralık: doc.render şema (SVG), PCB (SVG, PDF), model (PNG) (ApiDocRenderTests).'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 5 Aralık: doc.render şema (SVG), PCB (SVG, PDF), model (PNG) (ApiDocRenderTests). 6 Aralık: 0.13 kapsamı bitti; kalan belgeler 0.14''te belge-goruntu-kalan.'
   - id: sensor-zaman-esit
     baslik: 'Sensörlerin ortak zamanla kaydı ve gerçek değer'
     ayrinti: 'Kamera, LiDAR, IMU ve diğer sensörler aynı simülasyon anında ölçer; görüntü, konum, eklem açısı, akım ve komut ortak zaman damgasıyla kaydedilir; sensörün okuduğu ile gerçek değer (ground truth) ayrı verilir.'
@@ -4810,10 +4743,12 @@ asamalar:
     ayrinti: 'Masaüstünde yapılabilen her işlem başsızda da yapılabilir; aradaki farkların listesi tutulur ve her sürümde azalır. Linux ve Windows başsız paketleri arasındaki farklar da bu listede.'
     alan: API ve Headless
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-06
+    kanit: 'docs/gelistirici/basliksiz-esitlik.md, CoreSim/tests/RobotTwin.CoreSim.Tests/ParityListTests.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/ApiJoinKindTests.cs'
     kim: Test ve API oturumu
     dis: 'H C.14, H D.17, AI başlangıç'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 6 Aralık: fark listesi docs/gelistirici/basliksiz-esitlik.md (masaüstü/başsız ve Linux/Windows), her satır bir yol haritası maddesine bağlı; bu turda menteşe ve kızak bağı (world.edit join kind, axis, anchor) kapandı.'
   - id: cok-oranli
     baslik: 'Çok oranlı zaman adımı'
     ayrinti: 'Her fizik adası kendi alt adımıyla ilerler: esnek bir plaka 10 µsde giderken dünyanın geri kalanı kendi adımında kalır; birleşme belirlenimci.'
@@ -5038,10 +4973,10 @@ asamalar:
     alan: AI ajanları
     oncelik: P1
     kim: Test ve API oturumu
-    durum: kismen
-    tarih: 2026-12-01
+    durum: bitti
+    tarih: 2026-12-06
     kanit: CoreSim/tests/RobotTwin.CoreSim.Tests/DomainRandomizationTests.cs, docs/API.md (`world.reset`)
-    not: 'Çok süreçli vektör ortamlar zaten vardı (python/robotwin/vector.py). 1 Aralık''ta alan rastgeleleştirmesi: world.reset {randomize: {mass, friction}} her serbest nesnenin kütlesini ve zeminin sürtünmesini yüklendiği hâlin ± payı içinde bölümün tohumundan çeker (aynı tohum aynı dünya), çekilenleri randomized olarak verir, onlarsız sıfırlama dünyayı geri getirir; Gymnasium ortamının randomize alanı bunu her bölüme taşır. Eğitimin kaydı da (robotwin.training.TrainingLog: her bölümün getirisi, uzunluğu ve sonu, hareketli ortalama; training.csv, returns.png, report.md; SB3 geri çağrısı). Sensör gürültüsü de (randomize sensor_noise: eklenen her sensörün σ''sı kendi değerinin ± payı içinde). Gecikme de (randomize action_latency_ms: her eylem gönderildikten o kadar sonra ulaşır, sabit ya da aralıktan çekilen; adım ulaştığı anda bölünür). Kalan: eğitimin videoları. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
+    not: 'Çok süreçli vektör ortamlar zaten vardı (python/robotwin/vector.py). 1 Aralık''ta alan rastgeleleştirmesi: world.reset {randomize: {mass, friction}} her serbest nesnenin kütlesini ve zeminin sürtünmesini yüklendiği hâlin ± payı içinde bölümün tohumundan çeker (aynı tohum aynı dünya), çekilenleri randomized olarak verir, onlarsız sıfırlama dünyayı geri getirir; Gymnasium ortamının randomize alanı bunu her bölüme taşır. Eğitimin kaydı da (robotwin.training.TrainingLog: her bölümün getirisi, uzunluğu ve sonu, hareketli ortalama; training.csv, returns.png, report.md; SB3 geri çağrısı). Sensör gürültüsü de (randomize sensor_noise: eklenen her sensörün σ''sı kendi değerinin ± payı içinde). Gecikme de (randomize action_latency_ms: her eylem gönderildikten o kadar sonra ulaşır, sabit ya da aralıktan çekilen; adım ulaştığı anda bölünür). Kalan: eğitimin videoları. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13 kapsamı bitti; eğitimin videoları 0.14''te ai-rl-paralel-kalan.'
   - id: ai-yazilim-dongusu
     baslik: 'Yazılımı sınayan döngü'
     ayrinti: 'Bir ajan kartın çizimini değiştirir, derler (firmware.build), senaryolarla dünyada sınar ve sonucu JUnit ile alır; derleme hataları ve test hataları API''de yapılandırılmış gelir.'
@@ -5089,141 +5024,6 @@ asamalar:
     tarih: 2026-12-01
     kanit: CoreSim/src/RobotTwin.CoreSim/Automation/ApiSchema.cs, docs/schema/robotwin-api.schema.json
     not: 'Erken geldi: api.schema sensör okumalarının (11 tür), gözlemlerin, eylemlerin, olayların ve sim.step yanıtının JSON Şemasını (2020-12) sürümüyle verir, docs/schema''da yayımlanır; hello schema_version verir, istemcinin sürümünü alınca uyup uymadığını söyler (aynı ana sürüm). Eklenen alan küçük, kaldırılan ya da adı değişen büyük sürümü artırır; bir test yayımlanan dosyayı koda eşit tutar, başka bir test bir koşunun her okumasını, olayını ve eylemini şemaya göre doğrular. MCP''de robotwin://api/schema kaynağı, Python''da schema(). 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
-  - id: tasarim-optimizasyon-2
-    baslik: 'Çok amaçlı, kısıtlı ve sağlam tasarım optimizasyonu'
-    ayrinti: 'Boyutlar, motorlar, dişli oranları, malzemeler, PID, besleme gerilimi gibi değişkenlerde çok amaçlı arama ve Pareto sınırı, parametre hassasiyeti, kısıtlar, kütüphaneden ayrık parça seçimi, üretim toleranslarına karşı sağlamlık; önce düşük, sonra yüksek doğrulukla eleme.'
-    alan: AI ajanları
-    oncelik: P2
-    durum: yapilacak
-    kim: Test ve API oturumu
-    dis: 'AI 13'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
-  - id: monte-carlo-dunya
-    baslik: 'Dünya düzeyinde Monte Carlo ve belirsizlik'
-    ayrinti: 'Bir proje binlerce üretim koşulunda koşturulur: başarı oranı, hataya yol açan parçalar, kritik parametreler, dağılımlar ve güven aralıkları.'
-    alan: AI ajanları
-    oncelik: P2
-    durum: yapilacak
-    kim: Test ve API oturumu
-    dis: 'AI 14, H C.13'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
-  - id: nedensel-ariza
-    baslik: 'Arızanın nedenini araştırma'
-    ayrinti: 'Olaylar arasındaki fiziksel bağımlılık ve zaman ilişkisi zincir olarak verilir; kesin neden ile olası neden ayrılır; şüpheli parametre değiştirilerek karşılaştırmalı deney başlar.'
-    alan: AI ajanları
-    oncelik: P2
-    durum: yapilacak
-    kim: Test ve API oturumu
-    dis: 'AI 9'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
-  - id: kaynak-yonetimi
-    baslik: 'Paralel deneylerde kaynak yönetimi'
-    ayrinti: 'Deney havuzu; çekirdek, GPU, bellek ve süre bütçesi; duraklatma, sürdürme, iptal, checkpointten devam; artımlı sonuçlar, render kuyruğu, önbellek ve deneyden önce yük tahmini.'
-    alan: AI ajanları
-    oncelik: P2
-    durum: yapilacak
-    kim: Test ve API oturumu
-    dis: 'AI 22, H D.17'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
-  - id: buyuk-veri
-    baslik: 'Büyük sonuç verisi ve bilimsel dosya biçimleri'
-    ayrinti: 'Sonuç özet, istatistik, azaltılmış, bölgesel ve ham düzeylerde; CSV, JSON, Parquet, Arrow, HDF5, VTK/VTU, XDMF, GLB, STL, STEP; birimler, koordinat sistemi, örnekleme ve deney kimliği dosyada.'
-    alan: AI ajanları
-    oncelik: P2
-    durum: yapilacak
-    kim: Test ve API oturumu
-    dis: 'AI 23'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
-  - id: deney-karsilastirma
-    baslik: 'İki deneyin karşılaştırılması'
-    ayrinti: 'Aynı anda, aynı olayda ya da aynı çevrimde fark tablosu; geometri, sıcaklık, gerilme ve hareket farkının renkli renderı.'
-    alan: AI ajanları
-    oncelik: P2
-    durum: yapilacak
-    kim: Test ve API oturumu
-    dis: 'AI 24'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
-  - id: otomatik-rapor
-    baslik: 'Otomatik mühendislik raporu'
-    ayrinti: 'Amaç, proje, parçalar, sınır koşulları, modeller, çözücü ayarları, renderlar, ölçümler, grafikler, arızalar, doğruluk raporu ve teorik karşılaştırma; HTML, PDF, Markdown ve JSON.'
-    alan: AI ajanları
-    oncelik: P2
-    durum: yapilacak
-    kim: Test ve API oturumu
-    dis: 'AI 25, H D.18'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
-  - id: basliksiz-uretim
-    baslik: 'Başsızda uçtan uca ürün tasarlama'
-    ayrinti: 'Gereksinimden şemaya, PCBye, mekaniğe, yazılıma, montaja, simülasyona ve teslim edilebilir projeye kadar her adım başsızda: geometrik kısıtlar, parametrik CAD, Boolean, yol ve delik, montaj bağlantıları; proje uygulamada bütün özellikleriyle düzenlenebilir.'
-    alan: AI ajanları
-    oncelik: P2
-    durum: yapilacak
-    kim: Test ve API oturumu
-    dis: 'AI 18, H D.17'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
-  - id: ai-goruntu-kanallari
-    baslik: 'Yapay zekâ için ek görüntü kanalları'
-    ayrinti: 'Yüzey normalleri, malzeme haritası, görünürlük oranı, hareket vektörleri, optik akış, fiziksel büyüklük haritaları ve tel kafes.'
-    alan: AI ajanları
-    oncelik: P2
-    durum: yapilacak
-    kim: Test ve API oturumu
-    dis: 'AI 4'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
-  - id: python-sdk-2
-    baslik: 'Yüksek seviyeli Python SDK'
-    ayrinti: 'Deney oluşturma, kayıt, izleme, koşu, sonuç sorgusu, olay renderı ve rapor için yüksek seviyeli Python arayüzü (JSON-RPCnin üstünde).'
-    alan: AI ajanları
-    oncelik: P2
-    durum: yapilacak
-    kim: Test ve API oturumu
-    dis: 'AI 26'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
-  - id: sentetik-veri
-    baslik: 'Sentetik eğitim verisi üretimi'
-    ayrinti: 'Nesne tespiti, bölütleme, 6B poz, derinlik, robot kontrolü, arıza tespiti, görsel gezinme, kavrama ve fizik tahmini için veri; COCO, YOLO, NumPy, HDF5, Parquet, ROS bag; ışık, kamera, malzeme ve gürültü projeyi değiştirmeden rastgeleleşir.'
-    alan: AI ajanları
-    oncelik: P3
-    durum: yapilacak
-    kim: Test ve API oturumu
-    dis: 'AI 21'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
-  - id: regresyon-uret
-    baslik: 'Otomatik regresyon testi üretimi'
-    ayrinti: 'Bulunan bir hata için onu yeniden üreten test kendiliğinden yazılır.'
-    alan: AI ajanları
-    oncelik: P1
-    durum: yapilacak
-    kim: Test ve API oturumu
-    dis: 'H D.17'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
-  - id: ai-proje-uretim
-    baslik: 'Projelerin yapay zekâ tarafından eksiksiz oluşturulması'
-    ayrinti: 'Bir yapay zekânın oluşturduğu proje, kullanıcının uygulamada açıp eksiksiz düzenleyebileceği hâlde.'
-    alan: AI ajanları
-    oncelik: P1
-    durum: yapilacak
-    kim: Test ve API oturumu
-    dis: 'H D.17'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
-  - id: gpu-toplu-deney
-    baslik: 'GPU hızlandırmalı toplu deneyler'
-    ayrinti: 'Aynı dünyanın binlerce değişkeni GPUda toplu koşar.'
-    alan: AI ajanları
-    oncelik: P3
-    durum: yapilacak
-    kim: Test ve API oturumu
-    dis: 'AI 27'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
-  - id: model-kalibrasyon
-    baslik: 'Otomatik malzeme ve model kalibrasyonu'
-    ayrinti: 'Ölçülmüş veriden malzeme ve model parametrelerinin otomatik ayarı.'
-    alan: AI ajanları
-    oncelik: P3
-    durum: yapilacak
-    kim: Test ve API oturumu
-    dis: 'AI 27'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
   - id: ui-durum-cumleleri
     baslik: 'Durum mesajlarında talimat cümlesi kalmasın'
     ayrinti: 'Durum çubuğundaki ve araçların mesajlarındaki yaklaşık 80 talimat cümlesi (… tıklayın, Önce … seçin) duruma ya da uyarıya döner: Seçili yüz yok, Montaj kuruldu: 1 proje, 7 parça. Bir dil testi yeni bir talimat cümlesini yakalar.'
@@ -5758,6 +5558,272 @@ asamalar:
     kim: Test ve API oturumu
     dis: 'AI 20'
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: gercek-checkpoint
+    baslik: 'Gerçek fiziksel checkpoint'
+    ayrinti: 'Anlık görüntü komutları baştan oynatmak yerine durumun kendisini tutar: gövdeler ve hızlar, eklemler, kondansatör gerilimleri ve bobin akımları, mikrodenetleyici belleği, sıcaklık alanları, sıvı parçacıkları, plastik şekil değiştirme, kablolar, rastgele sayı üreteçleri, bekleyen komutlar. Durum özeti (hash) ve iki durumun sayısal karşılaştırması; aynı andan dallanan deneyler. Bitti: geri yüklenen durumdan devam, baştan oynatmayla bit bit aynı.'
+    alan: API ve Headless
+    oncelik: P1
+    kim: Test ve API oturumu
+    baglanti: gelistirici/tasarim/api-0.13.md
+    durum: yapilacak
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı var (api-0.13.md), ama her alt sistemin durumunu tutup bit bit aynı devamı istiyor; fizik ve devre motorlarının hepsine dokunur.'
+  - id: esp32-linux
+    baslik: 'ESP32 hızlı modu Linux''ta'
+    ayrinti: 'Bugün ESP32 çizimi MSVC ile Windows DLL''ine derlenip yüklendiği için Linux''taki başsız pakette kart yazılımsız çalışıyor (belgelerde yazıyor, 2 Aralık''taki dış incelemede de çıktı). Yapılacak: çizim ve Arduino HAL''i Linux''ta g++ ya da clang ile paylaşılan kütüphaneye (.so) derlenir, dlopen ile yüklenir; yalıtılmış çizim süreci POSIX paylaşılan bellek ve semaforla çalışır; aynı çizimin iki kartı ayrı kopya yükler; derleyici yoksa olaylarda nedeni ve kurulacak paket söylenir. Bitti: Linux CI işinde bir ESP32 örnek dünyası yazılımıyla koşuyor ve Windows''taki koşuyla aynı seri çıktıyı ve pin zamanlamasını veriyor.'
+    alan: Gömülü
+    oncelik: P1
+    kim: Test ve API oturumu
+    durum: yapilacak
+    not: '2 Aralık''ta dış incelemeden eklendi. 6 Aralık: 0.13''ten 0.14''e taşındı. Linux''ta g++ ya da clang yolu, POSIX paylaşılan bellek ve Linux CI işi istiyor; Windows''taki test oturumunda sınanamıyor.'
+  - id: per-surec
+    baslik: Simülasyon motoru ayrı süreçte
+    ayrinti: 'Masaüstü ve başsız aynı motoru kullansın: sonuç farkları kalkar (H11, H14), bir çözücü çökmesi uygulamayı düşürmez, motor bütün çekirdekleri kullanır.'
+    alan: Performans
+    oncelik: P2
+    kim: Test ve API oturumu
+    durum: yapilacak
+    kaynak: '16'
+    not: '6 Aralık: 0.13''ten 0.14''e taşındı. Süreç mimarisini değiştiriyor.'
+  - id: e-ayri-surec
+    baslik: FMU ikilileri ve C# betikleri ayrı süreçte
+    ayrinti: ESP32 çizimi yalıtılmış süreçte çalışıyor; başkasından gelen projedeki FMU ikilisi ve C# betiği ise onaydan sonra uygulamanın içinde, kullanıcının yetkisiyle çalışıyor.
+    alan: Güvenlik
+    oncelik: P2
+    kim: Test ve API oturumu
+    durum: yapilacak
+    eski: FMU ikililerini ve C# betiklerini de ayrı süreçte
+    not: '0.10''dan taşındı: FMU ikililerini ve C# betiklerini ayrı süreçte koşturmak (ESP32 çizimi gibi), 0.13''ün işleri mantıksal parçalara ayırma hedefiyle. 6 Aralık: 0.13''ten 0.14''e taşındı. Süreç mimarisini değiştiriyor (per-surec ile).'
+  - id: h13
+    baslik: Hızlı ve hassas çalışma modu
+    ayrinti: Firmware açıkken engelden kaçan robot 9,49 kattan 1,22 kata yavaşlıyor; alt sistem profiler'ı ile birlikte.
+    alan: Performans
+    oncelik: P2
+    kim: Test ve API oturumu
+    durum: yapilacak
+    kaynak: H13
+    dis: '13.11'
+    not: '6 Aralık: 0.13''ten 0.14''e taşındı. Hızlı ve hassas çalışma modu fizik oturumuyla birlikte tasarlanacak.'
+  - id: d13-3
+    baslik: Düşük donanımlı bilgisayarlarda performans ölçümü
+    ayrinti: Asgari CPU/RAM/GPU belgelenmemiş; --perf-check CPU puanıyla ölçekliyor ama zayıf makinede ölçüm yok. Aşama 4 (hızlı/hassas mod) ile.
+    alan: Performans
+    oncelik: P1
+    kim: Test ve API oturumu
+    durum: yapilacak
+    dis: '13.3'
+    kanit: tools/perf/baseline.json:3 (temel ölçüm 24 çekirdekte)
+    not: '6 Aralık: 0.13''ten 0.14''e taşındı. Zayıf bir makinede ölçüm istiyor.'
+  - id: d11-1
+    baslik: Başsız kamera görüntüsünün masaüstüyle eşdeğerliği
+    ayrinti: Masaüstünde kamera parçası GPU çizimi ve görüntü hattıyla; başsız ışın kamerası düz renkli, en çok 640×480. Ekransız render ile (YOL_HARITASI.md:68).
+    alan: Sensörler
+    oncelik: P1
+    kim: Test ve API oturumu
+    durum: kismen
+    dis: '11.1'
+    kanit: CoreSim/src/RobotTwin.CoreSim/Automation/Sensors.cs:499-503 (RayCamera, düz renk); docs/API.md:273
+    not: '0.10''dan taşındı: başsız kameranın masaüstünün GPU çizimiyle eşdeğerliği GPU''yu başsızda kullanmayı ister; 0.13''ün GPU hedefiyle. 6 Aralık: 0.13''ten 0.14''e taşındı. Başsızda GPU istiyor.'
+  - id: d8-2
+    baslik: ESP32 hız iddialarının gerçek firmware ile doğrulanması
+    ayrinti: Hız yalnız yerleşik şablonlarla ölçüldü (--esp32-compare, --perf-check); yoğun hesaplı ve gerçek projelerden firmware ile ölçüm tablosu yok.
+    alan: Gömülü
+    oncelik: P1
+    kim: Test ve API oturumu
+    durum: kismen
+    dis: '8.2'
+    kanit: docs/gelistirici/ESP32_MODLARI.md:87 (donanım modu 1,2–8, hızlı mod 1,7–15 kat)
+    not: '0.9''dan taşındı. 5 Aralık: --esp32-compare yoğun hesaplı altı çizimi (CRC32, FFT, matris, sıralama, metin, PID) iki modda ölçüyor (ESP32_MODLARI.md): sonuçlar aynı, ama hızlı mod hesaplamaya simülasyon zamanı harcatmıyor (çizimin saati 0 µs, yongada 1,1–7,1 ms). Kalan: hızlı modda hesap süresinin yongadaki karşılığı (çevrim tahmini) ve gerçek bir projenin ESP-IDF firmware''iyle aynı tablo. 6 Aralık: 0.13''ten 0.14''e taşındı. Kalanı (hızlı modda hesap süresinin yongadaki karşılığı ve gerçek bir ESP-IDF projesiyle tablo) gerçek firmware ve ölçüm düzeneği istiyor.'
+  - id: ai-proje-uretim
+    baslik: 'Projelerin yapay zekâ tarafından eksiksiz oluşturulması'
+    ayrinti: 'Bir yapay zekânın oluşturduğu proje, kullanıcının uygulamada açıp eksiksiz düzenleyebileceği hâlde.'
+    alan: AI ajanları
+    oncelik: P1
+    durum: yapilacak
+    kim: Test ve API oturumu
+    dis: 'H D.17'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı.'
+  - id: basliksiz-uretim
+    baslik: 'Başsızda uçtan uca ürün tasarlama'
+    ayrinti: 'Gereksinimden şemaya, PCBye, mekaniğe, yazılıma, montaja, simülasyona ve teslim edilebilir projeye kadar her adım başsızda: geometrik kısıtlar, parametrik CAD, Boolean, yol ve delik, montaj bağlantıları; proje uygulamada bütün özellikleriyle düzenlenebilir.'
+    alan: AI ajanları
+    oncelik: P2
+    durum: yapilacak
+    kim: Test ve API oturumu
+    dis: 'AI 18, H D.17'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı.'
+  - id: ai-goruntu-kanallari
+    baslik: 'Yapay zekâ için ek görüntü kanalları'
+    ayrinti: 'Yüzey normalleri, malzeme haritası, görünürlük oranı, hareket vektörleri, optik akış, fiziksel büyüklük haritaları ve tel kafes.'
+    alan: AI ajanları
+    oncelik: P2
+    durum: yapilacak
+    kim: Test ve API oturumu
+    dis: 'AI 4'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı.'
+  - id: buyuk-veri
+    baslik: 'Büyük sonuç verisi ve bilimsel dosya biçimleri'
+    ayrinti: 'Sonuç özet, istatistik, azaltılmış, bölgesel ve ham düzeylerde; CSV, JSON, Parquet, Arrow, HDF5, VTK/VTU, XDMF, GLB, STL, STEP; birimler, koordinat sistemi, örnekleme ve deney kimliği dosyada.'
+    alan: AI ajanları
+    oncelik: P2
+    durum: yapilacak
+    kim: Test ve API oturumu
+    dis: 'AI 23'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı.'
+  - id: deney-karsilastirma
+    baslik: 'İki deneyin karşılaştırılması'
+    ayrinti: 'Aynı anda, aynı olayda ya da aynı çevrimde fark tablosu; geometri, sıcaklık, gerilme ve hareket farkının renkli renderı.'
+    alan: AI ajanları
+    oncelik: P2
+    durum: yapilacak
+    kim: Test ve API oturumu
+    dis: 'AI 24'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı. İki deneyin ölçütlerini yan yana koyan MCP aracı experiment_compare 0.13''te geldi; fark renderı yok.'
+  - id: kaynak-yonetimi
+    baslik: 'Paralel deneylerde kaynak yönetimi'
+    ayrinti: 'Deney havuzu; çekirdek, GPU, bellek ve süre bütçesi; duraklatma, sürdürme, iptal, checkpointten devam; artımlı sonuçlar, render kuyruğu, önbellek ve deneyden önce yük tahmini.'
+    alan: AI ajanları
+    oncelik: P2
+    durum: yapilacak
+    kim: Test ve API oturumu
+    dis: 'AI 22, H D.17'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı.'
+  - id: monte-carlo-dunya
+    baslik: 'Dünya düzeyinde Monte Carlo ve belirsizlik'
+    ayrinti: 'Bir proje binlerce üretim koşulunda koşturulur: başarı oranı, hataya yol açan parçalar, kritik parametreler, dağılımlar ve güven aralıkları.'
+    alan: AI ajanları
+    oncelik: P2
+    durum: yapilacak
+    kim: Test ve API oturumu
+    dis: 'AI 14, H C.13'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı.'
+  - id: nedensel-ariza
+    baslik: 'Arızanın nedenini araştırma'
+    ayrinti: 'Olaylar arasındaki fiziksel bağımlılık ve zaman ilişkisi zincir olarak verilir; kesin neden ile olası neden ayrılır; şüpheli parametre değiştirilerek karşılaştırmalı deney başlar.'
+    alan: AI ajanları
+    oncelik: P2
+    durum: yapilacak
+    kim: Test ve API oturumu
+    dis: 'AI 9'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı.'
+  - id: otomatik-rapor
+    baslik: 'Otomatik mühendislik raporu'
+    ayrinti: 'Amaç, proje, parçalar, sınır koşulları, modeller, çözücü ayarları, renderlar, ölçümler, grafikler, arızalar, doğruluk raporu ve teorik karşılaştırma; HTML, PDF, Markdown ve JSON.'
+    alan: AI ajanları
+    oncelik: P2
+    durum: yapilacak
+    kim: Test ve API oturumu
+    dis: 'AI 25, H D.18'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı.'
+  - id: python-sdk-2
+    baslik: 'Yüksek seviyeli Python SDK'
+    ayrinti: 'Deney oluşturma, kayıt, izleme, koşu, sonuç sorgusu, olay renderı ve rapor için yüksek seviyeli Python arayüzü (JSON-RPCnin üstünde).'
+    alan: AI ajanları
+    oncelik: P2
+    durum: yapilacak
+    kim: Test ve API oturumu
+    dis: 'AI 26'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı.'
+  - id: tasarim-optimizasyon-2
+    baslik: 'Çok amaçlı, kısıtlı ve sağlam tasarım optimizasyonu'
+    ayrinti: 'Boyutlar, motorlar, dişli oranları, malzemeler, PID, besleme gerilimi gibi değişkenlerde çok amaçlı arama ve Pareto sınırı, parametre hassasiyeti, kısıtlar, kütüphaneden ayrık parça seçimi, üretim toleranslarına karşı sağlamlık; önce düşük, sonra yüksek doğrulukla eleme.'
+    alan: AI ajanları
+    oncelik: P2
+    durum: yapilacak
+    kim: Test ve API oturumu
+    dis: 'AI 13'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı.'
+  - id: regresyon-uret
+    baslik: 'Otomatik regresyon testi üretimi'
+    ayrinti: 'Bulunan bir hata için onu yeniden üreten test kendiliğinden yazılır.'
+    alan: AI ajanları
+    oncelik: P1
+    durum: yapilacak
+    kim: Test ve API oturumu
+    dis: 'H D.17'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı.'
+  - id: gpu-toplu-deney
+    baslik: 'GPU hızlandırmalı toplu deneyler'
+    ayrinti: 'Aynı dünyanın binlerce değişkeni GPUda toplu koşar.'
+    alan: AI ajanları
+    oncelik: P3
+    durum: yapilacak
+    kim: Test ve API oturumu
+    dis: 'AI 27'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı.'
+  - id: model-kalibrasyon
+    baslik: 'Otomatik malzeme ve model kalibrasyonu'
+    ayrinti: 'Ölçülmüş veriden malzeme ve model parametrelerinin otomatik ayarı.'
+    alan: AI ajanları
+    oncelik: P3
+    durum: yapilacak
+    kim: Test ve API oturumu
+    dis: 'AI 27'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı.'
+  - id: sentetik-veri
+    baslik: 'Sentetik eğitim verisi üretimi'
+    ayrinti: 'Nesne tespiti, bölütleme, 6B poz, derinlik, robot kontrolü, arıza tespiti, görsel gezinme, kavrama ve fizik tahmini için veri; COCO, YOLO, NumPy, HDF5, Parquet, ROS bag; ışık, kamera, malzeme ve gürültü projeyi değiştirmeden rastgeleleşir.'
+    alan: AI ajanları
+    oncelik: P3
+    durum: yapilacak
+    kim: Test ve API oturumu
+    dis: 'AI 21'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı.'
+  - id: render-kamera-kalan
+    baslik: 'Başsız render: çok çekirdekte çizim ve patlatılmış görünüm'
+    ayrinti: 'Işın kamerası resmi çekirdeklerde parça parça çizer; render.frame montajı patlatılmış gösterir (koşunun gövdelerini oynatmadan bir sahne kopyasıyla).'
+    alan: API ve Headless
+    oncelik: P1
+    durum: yapilacak
+    kim: Test ve API oturumu
+    not: 'render-kamera''nın 0.13''te kalan kısmı (6 Aralık).'
+  - id: render-olay-kalan
+    baslik: 'Olay renderı: kayıt ayarı ve düğüm başına renk'
+    ayrinti: 'Isı ızgaraları, sıvı, kablo ve kumaş geçmişinin kayıt hızı ve bellek sınırı (record); gerilme ve sıcaklık pikselde, düğüm başına renk (bugün parça başına tek renk).'
+    alan: API ve Headless
+    oncelik: P1
+    durum: yapilacak
+    kim: Test ve API oturumu
+    not: 'render-olay''ın 0.13''te kalan kısmı (6 Aralık).'
+  - id: analiz-katmanlari-kalan
+    baslik: 'Analiz katmanları: kalan büyüklükler'
+    ayrinti: 'Birim şekil değiştirme, ısı akısı, basınç, asal gerilmeler, akım yoğunluğu ve gerilim düşümü, titreşim biçimleri, kaldırma merkezi; çizgilerin örtülmesi.'
+    alan: API ve Headless
+    oncelik: P1
+    durum: yapilacak
+    kim: Test ve API oturumu
+    not: 'analiz-katmanlari''nın 0.13''te kalan kısmı (6 Aralık).'
+  - id: belge-goruntu-kalan
+    baslik: 'Belge görüntüsü: kalan belgeler'
+    ayrinti: 'Şemanın PNG ve PDF''i, sembollerin kütüphane çizimiyle, PCB''nin PNG''si ve 3B görünümü, teknik resim, montaj, PLC (merdiven, FBD), osiloskop ve malzeme eğrisi.'
+    alan: API ve Headless
+    oncelik: P1
+    durum: yapilacak
+    kim: Test ve API oturumu
+    not: 'belge-goruntu''nun 0.13''te kalan kısmı (6 Aralık).'
+  - id: ai-gorev-kalan
+    baslik: 'Görevi uygulamada seçip izlemek'
+    ayrinti: 'Bir görev dosyası uygulamada açılır, dünyası yüklenir, bölümler izlenir (getiri, başarı, son).'
+    alan: AI ajanları
+    oncelik: P2
+    durum: yapilacak
+    kim: Test ve API oturumu
+    not: 'ai-gorev''in 0.13''te kalan kısmı (6 Aralık); arayüz işi, önce tasarım.'
+  - id: ai-rl-paralel-kalan
+    baslik: 'Eğitimin videoları'
+    ayrinti: 'Pekiştirmeli öğrenmenin raporuna seçilen bölümlerin videoları girer.'
+    alan: AI ajanları
+    oncelik: P2
+    durum: yapilacak
+    kim: Test ve API oturumu
+    not: 'ai-rl-paralel''in 0.13''te kalan kısmı (6 Aralık).'
+  - id: basliksiz-render-kumas-kalan
+    baslik: 'Başsız resim ile uygulamanın kaydının karşılaştırılması'
+    ayrinti: 'Kumaş, esnek gövde, açık su ve CAD geometrisinin başsız resmi uygulamanın kaydıyla görüntü olarak karşılaştırılır (uygulamada esnek gövde düzgün ağ, başsızda parça kutuları).'
+    alan: API ve Headless
+    oncelik: P2
+    durum: yapilacak
+    kim: Test ve API oturumu
+    not: 'basliksiz-render-kumas''ın 0.13''te kalan kısmı (6 Aralık); uygulamanın ekranını ister.'
 - id: s015
   surum: '0.15'
   ad: 'Paylaşım ve işbirliği'

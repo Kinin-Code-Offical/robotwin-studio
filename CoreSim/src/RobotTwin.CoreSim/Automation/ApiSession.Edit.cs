@@ -294,12 +294,34 @@ namespace RobotTwin.CoreSim.Automation
                     string fastening = J.Str(op, "fastening") ?? string.Empty;
                     if (fastening.Length > 0 && !Sandbox.Fastening.All.Any(f => string.Equals(f.Id, fastening, StringComparison.OrdinalIgnoreCase)))
                         throw ApiException.Missing("fastening", fastening, Sandbox.Fastening.All.Select(f => f.Id));
+                    // [basliksiz-esitlik] a hinge or a slider as the app's joint tool makes them: a moving part (a) on a holder (b),
+                    // about or along an axis through an anchor (world frame); both given, as a file's joint has them
+                    string kindName = (J.Str(op, "kind") ?? "fixed").ToLowerInvariant();
+                    var jointKind = kindName switch
+                    {
+                        "fixed" => WorldJointKind.Fixed, "hinge" => WorldJointKind.Hinge, "slider" => WorldJointKind.Slider,
+                        _ => throw ApiException.BadParam("kind", "fixed | hinge | slider")
+                    };
+                    var axis = J.Vec(op, "axis", 1e6);
+                    var anchor = J.Vec(op, "anchor", 1e5);
+                    if (jointKind != WorldJointKind.Fixed)
+                    {
+                        if (axis == null) throw ApiException.BadParam("axis", "a " + kindName + " needs its axis [x, y, z] (world frame): it turns about or slides along it");
+                        if (axis.Value.Length < 1e-9) throw ApiException.BadParam("axis", "a direction, not [0, 0, 0]");
+                        if (anchor == null) throw ApiException.BadParam("anchor", "a " + kindName + " needs its anchor [x, y, z] (m, world frame): the point its axis goes through");
+                        if (fastening.Length > 0) throw ApiException.BadParam("fastening", "a fastening (screw, glue, solder) holds a fixed joint, not a " + kindName);
+                    }
+                    else if (axis != null || anchor != null) throw ApiException.BadParam(axis != null ? "axis" : "anchor", "a fixed joint has no axis: give kind hinge or slider");
+                    var unit = axis?.Normalized() ?? new Vec3(0, 0, 1);
                     var joint = new WorldJoint
                     {
-                        Id = doc.NextId("J"), Kind = WorldJointKind.Fixed, ObjectA = a.Id, ObjectB = b.Id,
+                        Id = doc.NextId("J"), Kind = jointKind, ObjectA = a.Id, ObjectB = b.Id,
                         Fastening = Sandbox.Fastening.All.FirstOrDefault(f => string.Equals(f.Id, fastening, StringComparison.OrdinalIgnoreCase))?.Id ?? string.Empty,
-                        Name = J.Str(op, "name")
+                        Name = J.Str(op, "name"),
+                        AnchorX = anchor?.X ?? 0, AnchorY = anchor?.Y ?? 0, AnchorZ = anchor?.Z ?? 0,
+                        AxisX = unit.X, AxisY = unit.Y, AxisZ = unit.Z,
                     };
+                    if (jointKind != WorldJointKind.Fixed) doc.Joints.RemoveAll(j => j.ObjectA == a.Id && j.ObjectB == b.Id && j.Axial);   // one axis between the two
                     doc.Joints.Add(joint);
                     return joint.Id;
                 }
@@ -468,7 +490,7 @@ namespace RobotTwin.CoreSim.Automation
             ["remove"] = new[] { "op", "id" },
             ["connect"] = new[] { "op", "a", "b", "awg", "color", "length" },
             ["disconnect"] = new[] { "op", "cable" },
-            ["join"] = new[] { "op", "a", "b", "fastening", "name" },
+            ["join"] = new[] { "op", "a", "b", "fastening", "name", "kind", "axis", "anchor" },
             ["unjoin"] = new[] { "op", "joint" },
             ["add_robot"] = new[] { "op", "path", "position", "rpy_deg", "yaw_deg", "name" },
             ["refresh_robot"] = new[] { "op", "robot" },
