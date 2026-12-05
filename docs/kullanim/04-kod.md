@@ -132,7 +132,7 @@ ESP32 kartlarında da kurulu Arduino kütüphaneleri kullanılır:
 | Buton ile LED | D2'deki buton basılıyken D13'teki LED yanar |
 | Analog okuma + seri | A0'daki gerilimi okuyup seri monitöre yazar |
 | HC-SR04 mesafe | Ultrasonik sensörle mesafeyi cm olarak yazar |
-| Engelden kaçan robot | HC-SR04 ve iki motorla engelden kaçar |
+| Engelden kaçan araç | HC-SR04 ve iki motorla engelden kaçar |
 | Çizgi izleyen (2 sensör) | İki TCRT5000 ile çizgi izler |
 | I²C tarayıcı | I²C veri yolundaki cihazların adreslerini bulur |
 | MPU-6050 ivme | İvme ve jiroskop değerlerini okur |

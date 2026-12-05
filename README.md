@@ -335,7 +335,7 @@ Başlangıç sayfasındaki **Dünyalar** listesinde 34 hazır dünya vardır. He
 | Kap ve bilyeler | İçi boş modellere bir şey konur |
 | Su bardağı | Servo cam bardağı devirir, su kâseye dökülür (parçacıklı sıvı) |
 | Sarkaç | Periyot ve sönüm, teoriyle karşılaştırma |
-| Çizgi izleyen robot | Mat, solmuş ve parlak bant |
+| Çizgi izleyen araç | Mat, solmuş ve parlak bant |
 | Sensör gezgini | Kamera, LiDAR, GPS, IMU |
 | ESP32 + OV2640 kamera | Kameradan bant bulma |
 | Rüzgâr, fan, konveyör | Türbülanslı rüzgâr ve ifadeler |

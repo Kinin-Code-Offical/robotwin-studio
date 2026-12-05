@@ -51,7 +51,7 @@ The inspector is made of component cards: **Position and orientation**, **Physic
 | Solid-fuel rocket: e-match launch and parachute | A 41 mm rocket on a G-class KNSB motor; a switch closed by a 2 s countdown fires the e-match, the rocket climbs to ~1 km and throws its parachute at apogee |
 | Container and balls: hollow parts | A tray and a tube made in the modeller; balls and cubes fall into the tray, one ball drops down the tube's bore to the ground |
 | Glass of water: a servo pours the water | An ESP32 tips a glass held on a sideways SG90's horn by 90°; 193 ml of water pours into a bowl ([liquids](#liquids)) |
-| Line-following robot | A 5-channel TCRT5000 over matte, faded and glossy tape |
+| Line-following vehicle | A 5-channel TCRT5000 over matte, faded and glossy tape |
 | Sensor rover | Camera, LiDAR, GPS, IMU, compass and encoders live |
 | Tape finding with ESP32 + OV2640 camera | The camera sees the track from above, the ESP32 finds the tape |
 | Wind, fan, conveyor and expressions | Turbulent wind, a fan, a conveyor and forces written as expressions |
@@ -215,7 +215,7 @@ Give a body **Add component → Trigger zone** and the part becomes a zone nothi
 
 Giving a box body **Add component → Cloth** makes it a sheet over its two longer sides; its thinnest side is its thickness. Cotton (material **fabric**) stretches, shears and bends with its own stiffness along warp and weft; any other material (paper, a thin metal or plastic sheet) takes its stiffness from its E and keeps a crease once bent past its plastic moment. The card has **Cells** (along the longer side, 24 by default) and **Held by** (a joint holds only the particles at its point, or the **Whole edge**). The cloth touches the floor and parts with its friction and drags in the air; while running it is drawn as its particles stand, and a render records them. Example: the **Cloth: a tablecloth and a flag in the wind** template.
 
-Giving a box body **Add component → Open water** makes the box a pool, a lake or a sea; its top is the water's surface. The card has the **Liquid** (fresh water, seawater …), the **Wave** (amplitude), **Wavelength**, **Wave heading** and the **Current**; the waves travel by the dispersion relation of the depth. Every part in it takes buoyancy for its volume under the local surface, drag against the water and added mass; a hollow hull floats until water comes over its rim, then swamps. While running the surface is drawn with its waves. Examples: the **Lake: a boat and a buoy in the waves** and **Underwater robot** templates.
+Giving a box body **Add component → Open water** makes the box a pool, a lake or a sea; its top is the water's surface. The card has the **Liquid** (fresh water, seawater …), the **Wave** (amplitude), **Wavelength**, **Wave heading** and the **Current**; the waves travel by the dispersion relation of the depth. Every part in it takes buoyancy for its volume under the local surface, drag against the water and added mass; a hollow hull floats until water comes over its rim, then swamps. While running the surface is drawn with its waves. Examples: the **Lake: a boat and a buoy in the waves** and **Underwater vehicle** templates.
 
 **Add component → 3D air** makes a part fly in the world in its own flow box: every step the air puts a force and a moment on each of its pieces, and the part pushes the air as it moves (a flexible part piece by piece). The part's strip model and generic drag are then off. The card has the box's **Cells**, its **Box** size in the part's size and the **Fastest air** expected. The box holds only that part; a surface must be at least a cell thick.
 
@@ -782,9 +782,9 @@ A warning shows when a servo spends more than half its stall torque in the solut
 | Orange | The target |
 | Green | The nearest point reached |
 
-### Kinematics and odometry of a wheeled robot
+### Kinematics and odometry of a wheeled vehicle
 
-Select a wheeled robot's chassis (for example the plate of the car template). The inspector shows a **Drive kinematics** section.
+Select a wheeled vehicle's chassis (for example the plate of the car template). The inspector shows a **Drive kinematics** section.
 
 ![The mecanum car sliding sideways: wheel speeds, speed from the wheels and the real one, odometry drift, both paths in the scene](../../images/en/world-vehicle-kinematics.png)
 

@@ -22,7 +22,7 @@ namespace RobotWin.Studio
             ["led-button"] = 1, ["arduino-blink"] = 2, ["motor-driver"] = 3, ["obstacle-avoider"] = 4
         };
 
-        internal static readonly string[] LearningLevelNames = { "Elektronik temelleri", "Gömülü yazılım", "Mekanik ve PCB", "Robotik", "Endüstri" };
+        internal static readonly string[] LearningLevelNames = { "Elektronik temelleri", "Gömülü yazılım", "Mekanik ve PCB", "Mekatronik", "Endüstri" };
 
         /// <summary>Starts a level of the learning path (1–5).</summary>
         public void StartLearningGuide(int level)
@@ -198,16 +198,16 @@ namespace RobotWin.Studio
             },
             4 => new List<GuideStep>
             {
-                GuideOpen("obstacle-avoider", "Engelden Kaçan robotu açın", "Robot Montaj'da kurulu açılır: Uno, HC-SR04 ve iki motorlu bir araç."),
+                GuideOpen("obstacle-avoider", "Engelden Kaçan aracı açın", "Araç Montaj'da kurulu açılır: Uno, HC-SR04 ve iki motor."),
                 new GuideStep
                 {
-                    Title = "Kendi koduyla sürün", Text = "▶ Dünyayı çalıştır'a basın: robot kendi Arduino koduyla engellerden kaçar.",
+                    Title = "Kendi koduyla sürün", Text = "▶ Dünyayı çalıştır'a basın: araç kendi Arduino koduyla engellerden kaçar.",
                     DoText = "Çalıştır", Do = RunWorld, Done = () => WorldRunning(1.0), Target = () => _world.RunButtonElement
                 },
                 GuideManual("Teknik vurgu", "Bir motoru seçin: kabloları, bağlantıları, ağırlık merkezi ve çalışırken torku üstünde görünür."),
                 GuideTemplate("servo-arm", "Ters kinematik", "Kol 2'yi seçin, Kinematik bölümünde bir hedef verin ve Çöz'e basın; ulaşamadığı bir hedefte nedenini okuyun (eksen sınırı, uzaklık ya da çarpışma)."),
                 GuideTemplate("sarkac", "Sarkacın periyodu", "Çalıştırıp periyodu ölçün. Beklenen: bileşik sarkaç için T = 2π√(I/mgh), 30°'den bırakılınca yaklaşık 1,11 s."),
-                LevelTask(4, "Engelden Kaçan robotun kodundaki engel mesafesini ve dönüş süresini değiştirip parkuru en az çarpışmayla tamamlatın; Deneyler ile bu iki değeri tarayıp en iyisini seçin.")
+                LevelTask(4, "Engelden Kaçan aracın kodundaki engel mesafesini ve dönüş süresini değiştirip parkuru en az çarpışmayla tamamlatın; Deneyler ile bu iki değeri tarayıp en iyisini seçin.")
             },
             _ => new List<GuideStep>
             {

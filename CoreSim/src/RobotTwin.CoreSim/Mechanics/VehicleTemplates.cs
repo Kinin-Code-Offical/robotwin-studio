@@ -22,7 +22,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         public static Schematic LineFollower(PartLibrary lib)
         {
-            var sch = new Schematic { Title = "Çizgi izleyen robot" };
+            var sch = new Schematic { Title = "Çizgi izleyen araç" };
             var bat = sch.AddPart(lib, "bat-4nimh", new GridPoint(0, 0));
             Tie(sch, lib, bat, "+", "VBAT");
             Tie(sch, lib, bat, "-", "GND");
@@ -100,7 +100,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         public static Schematic ObstacleAvoider(PartLibrary lib, string firmware = "builtin:obstacle-avoider.hex")
         {
-            var sch = new Schematic { Title = "Engelden kaçan robot (Arduino)" };
+            var sch = new Schematic { Title = "Engelden kaçan araç (Arduino)" };
             var bat = sch.AddPart(lib, "bat-2s-lipo", new GridPoint(-30, 0));
             Tie(sch, lib, bat, "+", "VBAT");
             Tie(sch, lib, bat, "-", "GND");

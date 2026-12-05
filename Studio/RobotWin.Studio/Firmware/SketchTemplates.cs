@@ -92,7 +92,7 @@ void loop() {
   delay(100);
 }
 "),
-            ("Engelden kaçan robot", @"// HC-SR04 (TRIG D9, ECHO D10) ve iki motor sürücü (PWM: sol D5, sağ D6).
+            ("Engelden kaçan araç", @"// HC-SR04 (TRIG D9, ECHO D10) ve iki motor sürücü (PWM: sol D5, sağ D6).
 // Engel 25 cm'den yakınsa sağa döner, yoksa düz gider.
 const int TRIG = 9, ECHO = 10;
 const int LEFT = 5, RIGHT = 6;

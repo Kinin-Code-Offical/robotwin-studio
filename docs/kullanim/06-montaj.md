@@ -26,7 +26,7 @@ Bir projede **Montaj**'a ilk kez geçince ne geleceği sorulur. Hiçbir şey ses
 - **Dosyadan proje ekle:** başka bir `.rwproj` dosyası da aynı montaja gelir ve var olanların yanına kurulur. Birden çok projenin devresi böyle tek montajda birleşir.
 - **Parça sayfası:** modellediğiniz parçalar da gelsin mi? Her biri ayrı bir gövde olur.
 
-Robot örneklerinde (**Robot: Engelden Kaçan**, **Robot: Çizgi İzleyen**) pencere sorulmaz: örnek robotun kendisidir.
+Araç örneklerinde (**Araç: Engelden Kaçan**, **Araç: Çizgi İzleyen**) pencere sorulmaz: örnek aracın kendisidir.
 
 ## Neyi nereye koyar?
 

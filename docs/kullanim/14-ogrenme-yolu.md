@@ -49,16 +49,16 @@ Her düzeyi uygulamanın içinde adım adım da yürüyebilirsiniz: **Yardım �
 
 ## Düzey 4: Robotik
 
-**Başla:** *Robot: Engelden Kaçan (Arduino)* örneği (Montaj'da kurulu açılır).
+**Başla:** *Araç: Engelden Kaçan (Arduino)* örneği (Montaj'da kurulu açılır).
 
 1. Montaj'da **▶ Dünyayı çalıştır** ile robotu kendi koduyla sürün. Bir motoru seçin: kabloları, bağlantıları, ağırlık merkezi ve çalışırken torku (**Teknik vurgu**) üstünde görünür.
 2. *Arduino ile iki eksenli servo kol* şablonunda ters kinematiği açın, kolu bir hedefe gönderin; ulaşamadığı bir hedef verin ve nedenini okuyun (hangi eksenin sınırı ya da ne kadar uzakta).
 3. *Sarkaç* şablonunda periyodu ölçün.
    - Beklenen: bileşik sarkaç için T = 2π√(I/mgh), 30°'den bırakılınca yaklaşık 1,11 s.
-4. *Çizgi izleyen robot* şablonunda farklı bant türlerinde sensör okumalarını karşılaştırın; *Sensör gezgini*nde kamera, LiDAR ve IMU verilerine bakın.
+4. *Çizgi izleyen araç* şablonunda farklı bant türlerinde sensör okumalarını karşılaştırın; *Sensör gezgini*nde kamera, LiDAR ve IMU verilerine bakın.
 5. *Mekanum tekerlekli araba*da tekerlek hızlarını ters kinematikle hesaplatın ve aracı yana sürün.
 
-**Kendi göreviniz:** *Robot: Engelden Kaçan*ın kodundaki engel mesafesini ve dönüş süresini değiştirip parkuru en az çarpışmayla tamamlatın; **Deneyler** (13. bölüm) ile bu iki değeri tarayın ve %95 güven aralığıyla en iyisini seçin. *Robot: Çizgi İzleyen* ise yazılımsız, analog bir devredir: aynı işi dirençlerle yapar.
+**Kendi göreviniz:** *Araç: Engelden Kaçan*ın kodundaki engel mesafesini ve dönüş süresini değiştirip parkuru en az çarpışmayla tamamlatın; **Deneyler** (13. bölüm) ile bu iki değeri tarayın ve %95 güven aralığıyla en iyisini seçin. *Araç: Çizgi İzleyen* ise yazılımsız, analog bir devredir: aynı işi dirençlerle yapar.
 
 ## Düzey 5: Endüstri
 

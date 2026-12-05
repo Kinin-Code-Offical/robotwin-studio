@@ -361,7 +361,7 @@ namespace RobotTwin.CoreSim.Sandbox
         public static WorldDocument LineFollower(PartLibrary lib, Vec3? ttShaft = null, double motorHeight = TtGearboxHeight)
         {
             var pivot = ttShaft ?? TtShaft;
-            var w = new WorldDocument { Title = "Çizgi izleyen robot", Description = "Mat, solmuş ve parlak bant bölümleri; pencere ışığı (IR) açık." };
+            var w = new WorldDocument { Title = "Çizgi izleyen araç", Description = "Mat, solmuş ve parlak bant bölümleri; pencere ışığı (IR) açık." };
             w.Environment = new WorldSpec { Name = "Çizgi pisti", Width = 2.2, Depth = 1.5, Walls = false, Friction = 0.9, Track = "none" };
             w.Environment.Sensing = new SensingEnvironment
             {

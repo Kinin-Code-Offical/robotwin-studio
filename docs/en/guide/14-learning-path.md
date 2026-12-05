@@ -49,16 +49,16 @@ Each level can be walked step by step inside the app too: **Help → Learning pa
 
 ## Level 4: Robotics
 
-**Start:** the *Robot: Obstacle Avoider (Arduino)* example (it opens assembled in the Montaj).
+**Start:** the *Vehicle: Obstacle Avoider (Arduino)* example (it opens assembled in the Montaj).
 
 1. In the Montaj drive the robot with its own code using **▶ Run the world**. Select a motor: its cables, joints, centre of mass and, while running, its torque show on it (**Technical highlight**).
 2. In the *Two-axis servo arm with Arduino* template open the inverse kinematics and send the arm to a target; give it one it cannot reach and read why (which axis' limit, or how far away).
 3. Measure the period in the *Pendulum* template.
    - Expected: for a compound pendulum T = 2π√(I/mgh), about 1.11 s when released from 30°.
-4. Compare the sensor readings on the different tapes in the *Line-following robot* template; look at the camera, LiDAR and IMU data in the *Sensor rover*.
+4. Compare the sensor readings on the different tapes in the *Line-following vehicle* template; look at the camera, LiDAR and IMU data in the *Sensor rover*.
 5. Have the inverse kinematics work out the wheel speeds of the *Mecanum-wheel car* and drive it sideways.
 
-**Your task:** change the obstacle distance and the turning time in the *Robot: Obstacle Avoider*'s code so that it gets round the course with the fewest collisions; sweep the two values with **Experiments** (chapter 13) and choose the best with its 95 % confidence interval. The *Robot: Line Follower*, by the way, is an analog circuit with no code: it does the same job with resistors.
+**Your task:** change the obstacle distance and the turning time in the *Vehicle: Obstacle Avoider*'s code so that it gets round the course with the fewest collisions; sweep the two values with **Experiments** (chapter 13) and choose the best with its 95 % confidence interval. The *Vehicle: Line Follower*, by the way, is an analog circuit with no code: it does the same job with resistors.
 
 ## Level 5: Industry
 

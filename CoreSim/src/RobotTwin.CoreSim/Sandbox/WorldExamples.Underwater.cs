@@ -16,7 +16,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// </summary>
         public static WorldDocument UnderwaterRov(PartLibrary lib)
         {
-            var w = new WorldDocument { Title = "Su altı robotu" };
+            var w = new WorldDocument { Title = "Su altı aracı" };
             w.Environment.AmbientC = 20;
             var tank = w.AddBody("box", 0.40, 0.24, 0.13, new WorldPose(), "CAM");
             tank.Name = "Tank";

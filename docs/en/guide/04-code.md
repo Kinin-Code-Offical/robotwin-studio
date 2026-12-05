@@ -132,7 +132,7 @@ ESP32 boards use installed Arduino libraries too:
 | LED with button | The LED on D13 lights while the button on D2 is pressed |
 | Analog read + serial | Reads the voltage on A0 and prints it to the serial monitor |
 | HC-SR04 distance | Prints the distance in cm from an ultrasonic sensor |
-| Obstacle-avoiding robot | Avoids obstacles with an HC-SR04 and two motors |
+| Obstacle-avoiding vehicle | Avoids obstacles with an HC-SR04 and two motors |
 | Line follower (2 sensors) | Follows a line with two TCRT5000 |
 | I²C scanner | Finds the addresses of the devices on the I²C bus |
 | MPU-6050 acceleration | Reads the accelerometer and gyroscope values |

@@ -297,7 +297,7 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
-            var doc = new ModelDocument { Title = "2WD robot gövdesi" };
+            var doc = new ModelDocument { Title = "2WD araç gövdesi" };
             switch (demo)
             {
                 case "cut":

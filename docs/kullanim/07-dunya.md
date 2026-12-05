@@ -51,7 +51,7 @@ Denetçi bileşen kartlarından oluşur: **Konum ve yön**, **Fizik**, nesnenin 
 | Katı yakıtlı roket: e-kibritle fırlatma ve paraşüt | G sınıfı KNSB motorlu 41 mm roket; 2 s geri sayımla kapanan anahtar e-kibriti ateşler, roket ~1 km'ye çıkar, tepe noktasında paraşüt açılır |
 | Kap ve bilyeler: içi boş parçalar | Modelleyicide yapılmış tepsi ve boru; bilyeler ve küpler tepsinin içine, bir bilye borunun deliğinden yere düşer |
 | Su bardağı: servo suyu döker | ESP32, yan yatırılmış bir SG90'ın kolundaki cam bardağı 90° devirir; 193 ml su kâseye dökülür ([sıvılar](#sıvılar)) |
-| Çizgi izleyen robot | Mat, solmuş ve parlak bant üstünde 5 kanallı TCRT5000 |
+| Çizgi izleyen araç | Mat, solmuş ve parlak bant üstünde 5 kanallı TCRT5000 |
 | Sensör gezgini | Kamera, LiDAR, GPS, IMU, pusula ve enkoderler canlı |
 | ESP32 + OV2640 kamera ile bant bulma | Kamera pisti yukarıdan görür, ESP32 bandı bulur |
 | Rüzgâr, fan, konveyör ve ifadeler | Türbülanslı rüzgâr, fan, konveyör ve ifadeyle yazılan kuvvetler |
@@ -215,7 +215,7 @@ Bir gövdeye **Bileşen ekle → Tetik bölgesi** verince parça, hiçbir şeyin
 
 Bir kutu gövdeye **Bileşen ekle → Kumaş** verince gövde, iki uzun kenarı boyunca bir yaprak olur; en ince kenarı kalınlığıdır. Pamuk (malzeme **fabric**) çözgü ve atkı yönünde ayrı gerilme, kayma ve eğilme sertliğiyle uzar, kayar ve eğilir; başka bir malzeme (kâğıt, ince metal ya da plastik levha) sertliğini kendi E'sinden alır ve plastik momentini geçince kat izini tutar. Kartta **Hücre** (uzun kenar boyunca, varsayılan 24) ve **Tutturma** (bir eklem yalnız bağlantı noktasındaki parçacıkları ya da **Bütün kenar**ı tutar) vardır. Kumaş zemine ve parçalara sürtünmesiyle değer, havada sürüklenir; çalışırken parçacıklarının durduğu gibi çizilir, render kaydı da onları tutar. Örnek: **Kumaş: masa örtüsü ve rüzgârda bayrak** şablonu.
 
-Bir kutu gövdeye **Bileşen ekle → Açık su** verince kutu bir havuz, göl ya da deniz olur; üstü su yüzeyidir. Kartta **Sıvı** (tatlı su, deniz suyu …), **Dalga** (genlik), **Dalga boyu**, **Dalga yönü** ve **Akıntı** vardır; dalgalar derinliğin dağılım bağıntısıyla yürür. İçindeki her parça yerel yüzeyin altında kalan hacmi kadar kaldırma, suya göre sürükleme ve eklenen kütle alır; içi boş tekne kenarından su alana kadar yüzer, sonra batar. Çalışırken yüzey dalgalarıyla çizilir. Örnek: **Göl: dalgada kayık ve şamandıra** ve **Su altı robotu** şablonları.
+Bir kutu gövdeye **Bileşen ekle → Açık su** verince kutu bir havuz, göl ya da deniz olur; üstü su yüzeyidir. Kartta **Sıvı** (tatlı su, deniz suyu …), **Dalga** (genlik), **Dalga boyu**, **Dalga yönü** ve **Akıntı** vardır; dalgalar derinliğin dağılım bağıntısıyla yürür. İçindeki her parça yerel yüzeyin altında kalan hacmi kadar kaldırma, suya göre sürükleme ve eklenen kütle alır; içi boş tekne kenarından su alana kadar yüzer, sonra batar. Çalışırken yüzey dalgalarıyla çizilir. Örnek: **Göl: dalgada kayık ve şamandıra** ve **Su altı aracı** şablonları.
 
 **Bileşen ekle → 3B hava** parçayı dünyada kendi akış kutusunda uçurur: hava her adımda parçanın her parçasına kuvvet ve moment verir, parça da hareketiyle havayı iter (esnek parçada her parçası ayrı). Parçanın şerit modeli ve genel sürüklemesi o zaman devre dışı kalır. Kartta kutunun **Hücre** sayısı, parçanın boyuna göre **Kutu** büyüklüğü ve beklenen **En hızlı hava** vardır. Kutuda yalnız o parça vardır; yüzey en az bir hücre kalınlığında olmalıdır.
 
@@ -781,7 +781,7 @@ Bütün servo eksenleri paralelse (servo kol şablonundaki gibi) uç tek bir dü
 | Turuncu | Hedef |
 | Yeşil | Ulaşılan en yakın nokta |
 
-### Tekerlekli robotun kinematiği ve odometri
+### Tekerlekli aracın kinematiği ve odometri
 
 Tekerlekli bir robotun şasisini seçin (örneğin araba şablonunda plaka). Denetçide **Sürüş kinematiği** bölümü çıkar.
 

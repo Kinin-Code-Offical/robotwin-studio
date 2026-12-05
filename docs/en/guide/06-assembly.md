@@ -26,7 +26,7 @@ The first time you open **Assembly** in a project it asks what goes in. Nothing 
 - **Add project from file (.rwproj)…**: another `.rwproj` joins the same Assembly, set up beside what is there. This is how several projects' circuits come together in one Assembly.
 - **Part page**: should the parts you modelled come too? Each one becomes a body of its own.
 
-Robot examples (**Robot: Obstacle Avoider (Arduino)**, **Robot: Line Follower**) do not ask: the example is the robot.
+Vehicle examples (**Vehicle: Obstacle Avoider (Arduino)**, **Vehicle: Line Follower**) do not ask: the example is the vehicle.
 
 ## What goes where
 
