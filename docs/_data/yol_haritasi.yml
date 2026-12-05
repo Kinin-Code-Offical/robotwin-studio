@@ -4711,11 +4711,12 @@ asamalar:
     ayrinti: 'Şema (bütünü, seçili parça, vurgulanmış hat), PCB (üst, alt, katmanlar, 3B), CAD (teknik resim, kesit, ölçü, ağ), montaj (patlatılmış, eklemler), yazılımın pin eşleşmesi, PLC (merdiven, FBD), osiloskop ve mantık analizörü, FEM ve CFD, malzeme eğrisi başsızda resim olarak alınır.'
     alan: API ve Headless
     oncelik: P1
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-05
     kim: Test ve API oturumu
     dis: 'AI 5'
     baglanti: gelistirici/tasarim/api-0.13.md
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 5 Aralık: doc.render şema (SVG), PCB (SVG, PDF), model (PNG) (ApiDocRenderTests).'
   - id: sensor-zaman-esit
     baslik: 'Sensörlerin ortak zamanla kaydı ve gerçek değer'
     ayrinti: 'Kamera, LiDAR, IMU ve diğer sensörler aynı simülasyon anında ölçer; görüntü, konum, eklem açısı, akım ve komut ortak zaman damgasıyla kaydedilir; sensörün okuduğu ile gerçek değer (ground truth) ayrı verilir.'

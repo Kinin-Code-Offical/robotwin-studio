@@ -494,6 +494,7 @@ namespace RobotTwin.CoreSim.Automation
             AddGeometryMethods();   // [geometri-sorgu] geometry.*, world.graph (Automation/ApiSession.Geometry.cs)
             AddResultMethods();   // [sonuc-sorgu] analysis.query, analysis.field, analysis.findings (Automation/ApiSession.Results.cs)
             AddReliabilityMethods();   // [guvenilirlik-raporu] analysis.reliability (Automation/ApiSession.Reliability.cs)
+            AddDocMethods();   // [belge-goruntu] doc.render (Automation/ApiSession.Docs.cs)
             AddFieldMethods();   // [em-alan] field.at, field.lines, field.slice, field.cable_force (Automation/ApiSession.Field.cs)
             AddFirmwareMethods();   // [ai-yazilim-dongusu] firmware.build (Automation/ApiSession.Firmware.cs)
             Add("world.save", "{path} — yüklü dünyayı .rwworld olarak kaydeder (uygulamada açılır)", p =>

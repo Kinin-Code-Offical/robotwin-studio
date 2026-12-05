@@ -515,7 +515,7 @@ Her katman kendi renk ölçeğini (`render-olay`) ve yanıtta açıklamasını d
 
 Yol haritasında: `belge-goruntu` (0.13, P1). Şema (bütünü, seçili parça, vurgulanmış hat), PCB (üst, alt, katmanlar, 3B), CAD (teknik resim, kesit, ölçü, ağ), montaj (patlatılmış, eklemler), yazılımın pin eşleşmesi, PLC (merdiven, FBD), osiloskop ve mantık analizörü, FEM ve CFD, malzeme eğrisi başsızda resim olarak alınır.
 
-Durum: tasarım, onayınızı bekliyor.
+Durum: kısmen. Yapılanlar: `doc.render` kind schematic (çekirdekte SchematicPlot: parça gövdesi kütüphane kutusuyla, pinler, referans ve değer, teller, bağlantı noktaları, etiketler, sayfa sembolleri; `net` vurgusu, `part` işareti, `page`), kind pcb (BoardPlot ile SVG ve PDF, `layers` ya da `side`), kind model (ışın kamerasıyla PNG; çekirdekte PngImage). Kalan: şemanın PNG ve PDF'i, sembollerin kütüphane çizimiyle (bugün gövde kutusu), PCB'nin PNG'si ve 3B görünümü, teknik resim, montaj, PLC, osiloskop ve malzeme eğrisi.
 
 **Yöntem.** `doc.render {kind, path?, format: png|svg|pdf, width?, height?, …}`:
 
