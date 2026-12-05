@@ -201,6 +201,24 @@ bağ seçimi, bağ listesi, girişim ve ölçme pencereleri.
 - Sırada: bağ paneli (seçim kutusu, ikonlu türler, öneri, hizalama), serbest eksende sürükleme; hazır dünya
   şablonlarının parçaları montaj olarak yeniden kurulması.
 
+## Şablonlar yeni sisteme göre (kullanıcının isteği, 5 Aralık)
+
+Kullanıcı: bütün şablonlar baştan, olması gereken sisteme göre kurulacak. Bugün bir dünya şablonu tek bir dünya
+dosyası; cihazın parçaları dünyada tek tek duruyor. Yeni sistemde bir şablon bir projedir:
+
+- **Montaj belgeleri:** şablondaki her cihaz (birbirine eklem, kablo, bağ ya da dişliyle bağlı parçalar; içinde kart ya
+  da devre parçası olan ya da hareket eden en az iki parça) ayrı bir Montaj dosyası olur. Adı şablonun adı (tek cihaz)
+  ya da cihazın ana parçasının adı (birden çok cihaz).
+- **Dünya belgesi:** cihaz dışında kalanlar (zemin, masa, duvarlar, engeller, şeritler, arazi, sıvılar, kumaşlar, tek
+  başına duran serbest cisimler) dünyada kalır; her Montaj dünyaya tek parça olarak, şablondaki yerinde konur ve
+  dosyasına bağlı kalır.
+- Cihazı olmayan fizik deneyleri (sıvı, kumaş, rüzgâr, düşen kâğıt) yalnız dünyadır.
+- Devre örneklerinin içinde gömülü Montaj varsa o da ayrı Montaj belgesi olur, devresine bağlı.
+
+Davranış aynı kalmalı: her şablonun eski dünyası ile yeni projenin dünyası aynı süre başsız koşulur ve adı aynı
+nesnelerin konumları karşılaştırılır (`--fault template-split`); sapma kabul edilmez. Ardından test oturumu her şablonu
+arayüzden sıfırdan bu düzende kurar ve kıyaslar (sifirdan-projeler.md).
+
 ## Test
 
 - Servo kol ve tüm hazır projeler sıfırdan bu ortamda kurulur; sonuçlar `sifirdan-projeler.md`'ye yazılır.

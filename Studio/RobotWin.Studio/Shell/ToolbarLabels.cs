@@ -18,6 +18,17 @@ namespace RobotWin.Studio.Shell
         private static readonly DependencyProperty OriginalProperty =
             DependencyProperty.RegisterAttached("ToolbarLabelsOriginal", typeof(object), typeof(ToolbarLabels), new PropertyMetadata(null));
 
+        /// <summary>
+        /// [montaj-ortami] A bar of many tools that keeps its icons alone even with the words on (the assembly's fifteen tools
+        /// with their words pushed the view's buttons off the toolbar); its words stay in the tips.
+        /// </summary>
+        public static readonly DependencyProperty IconsOnlyProperty =
+            DependencyProperty.RegisterAttached("IconsOnly", typeof(bool), typeof(ToolbarLabels), new PropertyMetadata(false));
+
+        public static void SetIconsOnly(DependencyObject d, bool value) => d.SetValue(IconsOnlyProperty, value);
+
+        public static bool GetIconsOnly(DependencyObject d) => (bool)d.GetValue(IconsOnlyProperty);
+
         /// <summary>The short label of a tip: the words before its shortcut, its colon or its first sentence's end.</summary>
         public static string Short(string tip)
         {
@@ -84,7 +95,7 @@ namespace RobotWin.Studio.Shell
                     continue;   // a button's own parts are not bars
                 }
 
-                if (c is Popup) continue;
+                if (c is Popup || GetIconsOnly(c)) continue;
                 Collect(c, into);
             }
         }

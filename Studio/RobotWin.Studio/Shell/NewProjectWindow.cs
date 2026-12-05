@@ -165,14 +165,8 @@ namespace RobotWin.Studio.Shell
                 Add(new Template
                 {
                     Key = "world:" + t.Id, Title = t.Title, Description = t.Description, Page = "world",
-                    Make = (folder, name) =>
-                    {
-                        string path = ProjectActions.Unique(folder, name, WorldDocument.Extension);
-                        var world = t.Build();
-                        world.Title = Path.GetFileNameWithoutExtension(path);
-                        world.Save(path);
-                        return path;
-                    },
+                    // [montaj-ortami] its devices as assemblies and the world they stand in (Shell/TemplateProject.cs)
+                    Make = (folder, name) => TemplateProject.Write(t.Build(), folder, name, !TemplateProject.Unsplit.Contains(t.Id)),
                 });
             }
 

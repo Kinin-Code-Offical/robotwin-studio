@@ -477,6 +477,7 @@ namespace RobotWin.Studio
             if (fault is "debug-e2e" or "debug-registers" or "debug-memory" or "debug-timeline" or "debug-timeline-scope" or "debug-unified" && App.SnapshotPath != null) RunDebugCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"), fault.Substring("debug-".Length));   // [debug]
             if (fault == "tabs" && App.SnapshotPath != null) RunTabsCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [tabs]
             if (fault == "part-tabs" && App.SnapshotPath != null) RunPartTabsCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [parca-sekme]
+            if (fault == "template-split" && App.SnapshotPath != null) File.WriteAllText(Path.ChangeExtension(App.SnapshotPath, ".txt"), TemplateProject.Check());   // [montaj-ortami]
             if (fault == "keys" && App.SnapshotPath != null) RunKeysCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [keys]
             if (fault == "debug-e2e-circuit" && App.SnapshotPath != null) RunCircuitDebugCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));
             if (fault == "debug-e2e-fast" && App.SnapshotPath != null) RunFastDebugCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [d8-7]
