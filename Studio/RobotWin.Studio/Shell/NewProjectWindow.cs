@@ -140,7 +140,7 @@ namespace RobotWin.Studio.Shell
             {
                 Key = "empty", Title = Lang.T("Boş proje"), Description = Lang.T("Boş bir klasör: devreyi, parçaları ve dünyaları proje gezgininden Yeni ekle ile siz eklersiniz."),
             });
-            heading = "Devre ve robot örnekleri";
+            heading = "Devre ve montaj örnekleri";
             foreach (var ex in Examples.ExampleProjects.All)
             {
                 var x = ex;

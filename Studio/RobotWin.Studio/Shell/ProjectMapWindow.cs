@@ -104,7 +104,7 @@ namespace RobotWin.Studio.Shell
             string head = entries.Count == 0
                 ? Lang.T($"{_folder} klasöründe RobotWin belgesi yok.")
                 : Lang.T($"{_folder} · {entries.Count} belge");
-            _summary.Text = changed > 0 ? head + "\n" + Lang.T($"Projesi değişmiş {changed} robot ya da kart var: dünyası açılınca güncellenebilir.") : head;
+            _summary.Text = changed > 0 ? head + "\n" + Lang.T($"Projesi değişmiş {changed} montaj ya da kart var: dünyası açılınca güncellenebilir.") : head;
             foreach (var (kind, heading) in Groups)
             {
                 var group = entries.Where(e => e.Kind == kind).ToList();
@@ -142,7 +142,7 @@ namespace RobotWin.Studio.Shell
 
         internal static string Use(ProjectUse u)
         {
-            string what = Lang.T(u.As == "robot" ? "robot" : "kart");
+            string what = Lang.T(u.As == "robot" ? "montaj" : "kart");
             string state = Lang.T(u.State switch
             {
                 RobotLinkState.UpToDate => "güncel",

@@ -369,7 +369,7 @@ namespace RobotWin.Studio.Shell
             _title.ToolTip = _folder;
             int stale = _entries.Sum(e => e.Uses.Count(u => u.State == RobotLinkState.SourceChanged));
             _note.Text = _entries.Count == 0 ? Lang.T("Proje boş")
-                : Count(_entries.Count, "1 belge", "{0} belge") + (stale > 0 ? " · " + Count(stale, "1 robot ya da kart eskide", "{0} robot ya da kart eskide") : string.Empty);
+                : Count(_entries.Count, "1 belge", "{0} belge") + (stale > 0 ? " · " + Count(stale, "1 montaj ya da kart eskide", "{0} montaj ya da kart eskide") : string.Empty);
             if (_entries.Count == 0)
             {
                 // an empty project: its first document, one click away
@@ -652,7 +652,7 @@ namespace RobotWin.Studio.Shell
                     if (e.Uses.Any(u => u.State == RobotLinkState.SourceChanged)) return (RailSeverity.Warning, Lang.T("eskide kaldı"), detail);
                     int robots = e.Uses.Count(u => u.As == "robot"), boards = e.Uses.Count - robots;
                     var parts = new List<string>();
-                    if (robots > 0) parts.Add(Count(robots, "1 robot", "{0} robot"));
+                    if (robots > 0) parts.Add(Count(robots, "1 montaj", "{0} montaj"));
                     if (boards > 0) parts.Add(Count(boards, "1 kart", "{0} kart"));
                     return (RailSeverity.Ok, string.Join(" · ", parts), detail);
                 }

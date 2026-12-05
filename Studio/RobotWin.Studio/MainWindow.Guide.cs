@@ -38,7 +38,7 @@ namespace RobotWin.Studio
         }
 
         /// <summary>[learning] The card's heading: the guide's name ("İLK ROBOTUN", "ÖĞRENME YOLU · DÜZEY 2").</summary>
-        private string _guideName = "İLK ROBOTUN";
+        private string _guideName = "İLK PROJEN";
 
         private Border? _guideCard;
         private TextBlock _guideStepText = null!, _guideTitle = null!, _guideBody = null!;
@@ -84,7 +84,7 @@ namespace RobotWin.Studio
         }
 
         /// <summary>Starts (or restarts) the first-robot guide.</summary>
-        public void StartGuide() => StartGuide("İLK ROBOTUN", BuildGuide());
+        public void StartGuide() => StartGuide("İLK PROJEN", BuildGuide());
 
         /// <summary>[learning] Starts a guide on the card: the first robot's, or a level of the learning path.</summary>
         private void StartGuide(string name, List<GuideStep> steps)
@@ -242,7 +242,7 @@ namespace RobotWin.Studio
             },
             new GuideStep
             {
-                Title = "Tebrikler, ilk robotunuz çalıştı!",
+                Title = "Tebrikler, ilk projeniz çalıştı!",
                 Text = "Hazır bir kolu açtınız, Arduino kodunu değiştirip karta yüklediniz, motorların akımını ölçtünüz ve kaydettiniz. " +
                        "Kol çalıştıkça taban yavaşça kayar: masaya vidalı değil, hızlı kolun tepkisi onu yürütür (gerçekte de öyle). Tabanı seçip Denetçi'de Sabit'i açarsanız yerinde durur. " +
                        "Sırada: kendi devrenizi Devre'de çizin, gövdesini Parça'da modelleyin, hepsini Montaj'da birleştirin.",

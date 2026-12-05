@@ -38,22 +38,22 @@ namespace RobotWin.Studio
                 var source = WorldRobots.SourceOf(package, W.Library, projectPath);
                 if (source.Montaj.Objects.Count == 0)
                 {
-                    W.Status = Lang.T("Projenin Montajında parça yok: robot belgesi yapılmadı.");
+                    W.Status = Lang.T("Projenin Montajında parça yok: montaj belgesi yapılmadı.");
                     return null;
                 }
 
                 var robot = source.Montaj;
                 robot.IsAssembly = true;
                 string title = string.IsNullOrWhiteSpace(package.Schematic.Title) ? Path.GetFileNameWithoutExtension(projectPath) : package.Schematic.Title;
-                string path = ProjectActions.Unique(Path.GetDirectoryName(projectPath)!, title + " " + Lang.T("robotu"), WorldDocument.Extension);
+                string path = ProjectActions.Unique(Path.GetDirectoryName(projectPath)!, title + " " + Lang.T("montajı"), WorldDocument.Extension);
                 robot.Title = Path.GetFileNameWithoutExtension(path);
                 robot.Save(path);
-                W.Status = Lang.T($"Robot belgesi kaydedildi: {Path.GetFileName(path)}");
+                W.Status = Lang.T($"Montaj belgesi kaydedildi: {Path.GetFileName(path)}");
                 return path;
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is System.Text.Json.JsonException || ex is UnauthorizedAccessException)
             {
-                W.Fail(Lang.T("Robot belgesi kaydedilemedi") + ": " + ex.Message);
+                W.Fail(Lang.T("Montaj belgesi kaydedilemedi") + ": " + ex.Message);
                 if (Unattended.Active) throw;
                 return null;
             }

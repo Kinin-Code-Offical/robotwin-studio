@@ -127,14 +127,14 @@ namespace RobotWin.Studio.Pages
             if (!montaj)
             {
                 // [l1-l2] the whole robot (its Montaj: board, parts, chassis, joints, cables), linked to its project
-                Palette.Children.Add(Caption("Robot ekle"));
+                Palette.Children.Add(Caption("Montaj ekle"));
                 foreach (var doc in open.Where(d => d.FilePath != null))
                 {
                     var d = doc;
-                    Palette.Children.Add(Row("Açık sekmeden robot: " + d.BaseTitle, "Montajı projesine bağlı olarak konur", () => AddRobotFrom(d.FilePath!)));
+                    Palette.Children.Add(Row("Açık sekmeden montaj: " + d.BaseTitle, "Montajı projesine bağlı olarak konur", () => AddRobotFrom(d.FilePath!)));
                 }
 
-                Palette.Children.Add(Action("Proje dosyasından robot ekle (.rwproj)…", AddRobotFromFile,
+                Palette.Children.Add(Action("Proje dosyasından montaj ekle (.rwproj)…", AddRobotFromFile,
                     "Projenin montajını (kart, parçalar, şasi, eklemler, kablolar) tek parça olarak koyar; proje değişince güncellenebilir"));
             }
 

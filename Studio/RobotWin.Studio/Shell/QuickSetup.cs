@@ -78,7 +78,7 @@ namespace RobotWin.Studio.Shell
                 owner.ApplyUiScale(s.UiScale);
             });
 
-            var guideBox = new CheckBox { Content = "İlk robot rehberi", IsChecked = true, Margin = new Thickness(0, 2, 0, 20) };
+            var guideBox = new CheckBox { Content = "İlk proje rehberi", IsChecked = true, Margin = new Thickness(0, 2, 0, 20) };
             guideBox.Click += (_, _) => guide = guideBox.IsChecked == true;
             panel.Children.Add(guideBox);
 

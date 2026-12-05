@@ -38,7 +38,7 @@ namespace RobotWin.Studio.Pages
 
             if (World?.IsAssembly != true)
             {
-                entries.Add(new PaletteCommand("Ekle", "Proje dosyasından robot ekle (.rwproj)…", AddRobotFromFile) { Keywords = "robot montaj assembly" });
+                entries.Add(new PaletteCommand("Ekle", "Proje dosyasından montaj ekle (.rwproj)…", AddRobotFromFile) { Keywords = "robot montaj assembly" });
                 entries.Add(new PaletteCommand("Ekle", "Proje dosyasından kart ekle (.rwproj)…", AddDesignFromFile) { Keywords = "kart board pcb" });
             }
 

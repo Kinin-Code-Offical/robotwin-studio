@@ -424,7 +424,7 @@ namespace RobotWin.Studio.Pages
                 caption.FontWeight = FontWeights.SemiBold;
                 caption.Foreground = (Brush)FindResource("B.Text");
                 caption.TextDecorations = new TextDecorationCollection { new TextDecoration { Location = TextDecorationLocation.Underline, Pen = new Pen((Brush)FindResource("B.Accent"), 1) { DashStyle = DashStyles.Dot } } };
-                caption.ToolTip = Shell.Lang.T($"Robotunda: {(robotValue.Length > 0 ? robotValue : "—")} · Robot kartındaki Kaynağa döndür geri alır");
+                caption.ToolTip = Shell.Lang.T($"Montajında: {(robotValue.Length > 0 ? robotValue : "—")} · Montaj kartındaki Kaynağa döndür geri alır");
             }
 
             grid.Children.Add(caption);

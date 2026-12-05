@@ -265,7 +265,7 @@ namespace RobotWin.Studio.Pages
             if (example.Page == "assembly") _shell.OpenProjectAssembly(ask: false);   // the example is the robot: nothing to ask
             else _shell.Navigate(example.Page);
             // [assembly] a robot example opens on its Montaj: the robot put together, ▶ runs it on its own code
-            if (example.Page == "assembly") Workspace.Current.Status = $"{example.Title}: robot Montaj'da kuruldu — ▶ Dünyayı çalıştır ile kendi koduyla sürün";
+            if (example.Page == "assembly") Workspace.Current.Status = $"{example.Title}: Montaj'da kuruldu";
             return true;
         }
 

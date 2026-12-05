@@ -42,9 +42,9 @@ Başlangıç sayfasında şunlar vardır:
 
 > İpucu: Bir örneğe tıklamak onu yeni bir sekmede açar. Örnekleri bozmaktan korkmayın; kaydetmediğiniz sürece orijinal hali değişmez.
 
-## İlk robotun: etkileşimli rehber
+## İlk projen: etkileşimli rehber
 
-Uygulamayı ilk açtığınızda küçük bir hızlı kurulum penceresi gelir: dil (English, Türkçe), tema (koyu, açık), arayüz boyutu ve 5–10 dakikalık rehber. Tema ve boyut seçildiği an uygulanır; yeni dil için uygulama kendini yeniden açar ve istediyseniz rehber orada başlar. Hepsi sonra **Ayarlar**'dan değişir. Rehber yalnız bu ilk açılışta sorulur (**Atla** ile geçilir); daha sonra **Yardım → İlk robot rehberi** ile istediğiniz zaman yeniden başlar.
+Uygulamayı ilk açtığınızda küçük bir hızlı kurulum penceresi gelir: dil (English, Türkçe), tema (koyu, açık), arayüz boyutu ve 5–10 dakikalık rehber. Tema ve boyut seçildiği an uygulanır; yeni dil için uygulama kendini yeniden açar ve istediyseniz rehber orada başlar. Hepsi sonra **Ayarlar**'dan değişir. Rehber yalnız bu ilk açılışta sorulur (**Atla** ile geçilir); daha sonra **Yardım → İlk proje rehberi** ile istediğiniz zaman yeniden başlar.
 
 Rehber sağ altta küçük bir kart olarak durur. Her adımda neye basacağınızı yazar ve o düğmenin çevresini turuncu bir çerçeveyle gösterir. Adımı yaptığınızda kendiliğinden fark eder ve sonrakine geçer. Karttaki düğme (örneğin **Servo kolu aç**, **Yükle ve çalıştır**) adımı sizin yerinize yapar; **Bu adımı atla** sonrakine geçer.
 
@@ -56,7 +56,7 @@ Rehber sağ altta küçük bir kart olarak durur. Her adımda neye basacağını
 6. **Akımı ölçün:** **Kablolar ve ölçümler** sekmesinde servoların kablolarındaki akım canlı görünür.
 7. **Kaydedin:** dünya, değiştirdiğiniz kodla birlikte saklanır.
 
-![İlk robotun rehberi](../images/guide.png)
+![İlk projen rehberi](../images/guide.png)
 
 ## Ekranın bölümleri
 

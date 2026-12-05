@@ -19,7 +19,7 @@ namespace RobotWin.Studio.Pages
     {
         private void AddRobotFromFile()
         {
-            var dlg = new OpenFileDialog { Filter = Lang.Filter("Robot ya da proje (*.rwworld;*.rwproj)|*.rwworld;*.rwproj"), Title = Lang.T("Dünyaya robot ekle"), Multiselect = true };
+            var dlg = new OpenFileDialog { Filter = Lang.Filter("Montaj ya da proje (*.rwworld;*.rwproj)|*.rwworld;*.rwproj"), Title = Lang.T("Dünyaya montaj ekle"), Multiselect = true };
             if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
             foreach (var f in dlg.FileNames) AddRobotFrom(f);
         }
@@ -38,7 +38,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is System.Text.Json.JsonException || ex is UnauthorizedAccessException)
             {
-                W.Fail(Lang.T("Robot eklenemedi") + ": " + ex.Message);
+                W.Fail(Lang.T("Montaj eklenemedi") + ": " + ex.Message);
                 return;
             }
 
@@ -51,7 +51,7 @@ namespace RobotWin.Studio.Pages
             WorldRobot? robot = null;
             // [montaj-proje] dropped from the explorer: where it was dropped
             var pose = at is { } p ? new WorldPose { X = p.X, Y = p.Y, Z = Scene.GroundZAt(p.X, p.Y) } : NewPose();
-            Edit("Robot eklendi", () => robot = WorldRobots.Place(World!, source.Montaj, path, pose, sourceHash: source.Hash));
+            Edit("Montaj eklendi", () => robot = WorldRobots.Place(World!, source.Montaj, path, pose, sourceHash: source.Hash));
             if (robot == null) return;
             if (WorldRobots.ObjectsOf(World!, robot.Id).FirstOrDefault() is { } first) Scene.Select(first.Id);
             W.Status = Lang.T($"'{robot.Name}' dünyaya kondu; projesine bağlı, proje değişince güncellenebilir");
@@ -72,7 +72,7 @@ namespace RobotWin.Studio.Pages
             if (changed.Count > 0)
             {
                 string names = string.Join(", ", changed.Select(r => r.Name));
-                Notices.Show(Lang.T($"Projesi değişen robot: {names}"), NoticeKind.Info, Lang.T("Güncelle"), () =>
+                Notices.Show(Lang.T($"Projesi değişen montaj: {names}"), NoticeKind.Info, Lang.T("Güncelle"), () =>
                 {
                     if (World != world) return false;
                     RefreshRobots(changed);
@@ -81,7 +81,7 @@ namespace RobotWin.Studio.Pages
             }
 
             if (missing.Count > 0)
-                Notices.Show(Lang.T($"Projesi bulunamayan robot (dünyadaki kopyası kullanılıyor): {string.Join(", ", missing.Select(r => r.Name))}"), NoticeKind.Warning);
+                Notices.Show(Lang.T($"Projesi bulunamayan montaj (dünyadaki kopyası kullanılıyor): {string.Join(", ", missing.Select(r => r.Name))}"), NoticeKind.Warning);
         }
 
         /// <summary>[l4-l5] Parts from the Part page whose model changed since they were taken: named, one click to update where they stand.</summary>
@@ -138,7 +138,7 @@ namespace RobotWin.Studio.Pages
             var world = World;
             if (world == null) return;
             int done = 0, dropped = 0;
-            Edit("Robot güncellendi", () =>
+            Edit("Montaj güncellendi", () =>
             {
                 foreach (var r in robots)
                 {
@@ -149,9 +149,9 @@ namespace RobotWin.Studio.Pages
                     dropped += report.Dropped.Count;
                 }
             });
-            if (dropped > 0) Notices.Show(Lang.T($"Robot güncellendi; parçası kalmayan {dropped} bağlantı kaldırıldı"), NoticeKind.Warning);
-            else if (done > 0) W.Status = Lang.T($"{done} robot projesinden güncellendi");
-            else W.Status = Lang.T("Robotlar projeleriyle aynı");
+            if (dropped > 0) Notices.Show(Lang.T($"Montaj güncellendi; parçası kalmayan {dropped} bağlantı kaldırıldı"), NoticeKind.Warning);
+            else if (done > 0) W.Status = Lang.T($"{done} montaj projesinden güncellendi");
+            else W.Status = Lang.T("Montajlar projeleriyle aynı");
         }
 
         /// <summary>[ui-gecersiz] A compared field by its name in the inspector (a parameter by its label).</summary>
@@ -204,7 +204,7 @@ namespace RobotWin.Studio.Pages
 
             if (o.Robot == null || WorldRobots.Find(world, o.Robot) is not { } robot) return;
             var state = WorldRobots.StateOf(robot, Lib, out _);
-            Inspector.Children.Add(Caption(Lang.T("Robot")));
+            Inspector.Children.Add(Caption(Lang.T("Montaj")));
             string text = state switch
             {
                 RobotLinkState.UpToDate => $"{robot.Name} · projesiyle aynı",
@@ -216,24 +216,24 @@ namespace RobotWin.Studio.Pages
             // [ui-gecersiz] what the world changed on this part from its robot's (kept when the robot is updated)
             var changed = WorldRobots.Overrides(o);
             if (changed.Count > 0)
-                Inspector.Children.Add(Note(Lang.T("Robotundan farklı") + ": " + string.Join(", ", changed.Select(c => FieldName(o, c.Field) + " (" + Shown(c.Field, RobotValue(o, c.Field, c.Robot)) + " → " + Shown(c.Field, c.Now) + ")"))));
+                Inspector.Children.Add(Note(Lang.T("Montajından farklı") + ": " + string.Join(", ", changed.Select(c => FieldName(o, c.Field) + " (" + Shown(c.Field, RobotValue(o, c.Field, c.Robot)) + " → " + Shown(c.Field, c.Now) + ")"))));
             var row = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
             if (changed.Count > 0)
-                row.Children.Add(Action("Kaynağa döndür", () => Edit("Robotun değerlerine döndürüldü", () => WorldRobots.Revert(o)),
-                    "Bu parçanın dünyada değişen değerlerini robotundakilere döndürür"));
+                row.Children.Add(Action("Kaynağa döndür", () => Edit("Montajın değerlerine döndürüldü", () => WorldRobots.Revert(o)),
+                    "Bu parçanın dünyada değişen değerlerini montajındakilere döndürür"));
             if (state == RobotLinkState.SourceChanged)
-                row.Children.Add(Action("Projesinden güncelle", () => RefreshRobots(new[] { robot }), "Robotu projesinin şimdiki montajıyla değiştirir; dünyadaki yeri ve dünyaya bağlı kabloları korunur", primary: true));
+                row.Children.Add(Action("Projesinden güncelle", () => RefreshRobots(new[] { robot }), "Montajı projesindeki şimdiki hâliyle değiştirir; dünyadaki yeri ve dünyaya bağlı kabloları korunur", primary: true));
             row.Children.Add(Action("Bağı kopar", () =>
             {
-                Edit("Robotun bağı koparıldı", () => WorldRobots.Unlink(world, robot.Id));
+                Edit("Montajın bağı koparıldı", () => WorldRobots.Unlink(world, robot.Id));
                 Notices.Show(Lang.T($"'{robot.Name}' artık projesini izlemiyor; parçaları dünyanın kendi nesneleri"), NoticeKind.Info);
             }, "Parçalar dünyada kalır ama projeyi artık izlemez"));
-            row.Children.Add(Action("Robotu kaldır", () =>
+            row.Children.Add(Action("Montajı kaldır", () =>
             {
                 int n = 0;
-                Edit("Robot kaldırıldı", () => n = WorldRobots.Remove(world, robot.Id));
+                Edit("Montaj kaldırıldı", () => n = WorldRobots.Remove(world, robot.Id));
                 if (W.ActiveDocument is { } doc) W.OfferWorldUndo(doc, Lang.T($"'{robot.Name}' kaldırıldı ({n} nesne)"));
-            }, "Robotun bütün parçalarını, eklemlerini ve kablolarını dünyadan çıkarır"));
+            }, "Montajın bütün parçalarını, eklemlerini ve kablolarını dünyadan çıkarır"));
             Inspector.Children.Add(row);
         }
     }

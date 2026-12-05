@@ -345,7 +345,7 @@ namespace RobotWin.Studio
 
         private void HelpMenu(MenuItem m)
         {
-            m.Items.Add(Item("İlk robot rehberi", null, StartGuide));   // [guide]
+            m.Items.Add(Item("İlk proje rehberi", null, StartGuide));   // [guide]
             // [learning] the learning path's five levels, each a guide on the same card
             var path = new MenuItem { Header = "Öğrenme yolu" };
             for (int level = 1; level <= LearningLevelNames.Length; level++)

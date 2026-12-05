@@ -540,7 +540,7 @@ namespace RobotWin.Studio.Pages
             title.Children.Add(new TextBlock { Text = "RobotWin Studio", Style = (Style)FindResource("Text.Hero") });
             title.Children.Add(new TextBlock
             {
-                Text = $"Sürüm {AppVersion.Text} · Devre, PCB, kod, 3D modelleme ve gerçek fizikli açık dünyada robot simülasyonu.",
+                Text = $"Sürüm {AppVersion.Text} · Devre, PCB, kod, parça ve montaj tasarımı; gerçek fizikle simülasyon.",
                 Style = (Style)FindResource("Text.Body"),
                 Margin = new Thickness(0, 4, 0, 0)
             });

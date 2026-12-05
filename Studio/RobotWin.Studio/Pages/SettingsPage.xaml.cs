@@ -113,7 +113,7 @@ namespace RobotWin.Studio.Pages
             Card("Açılış", "Uygulama açıldığında ne görüneceği.", c =>
             {
                 c.Children.Add(Toggle("Açılışta başlangıç sayfasını göster", S.ShowHomeOnStart, v => S.ShowHomeOnStart = v, "Kapalıyken son açılan proje veya dünya doğrudan açılır."));
-                var guide = new Button { Content = "İlk robot rehberini başlat", Style = (Style)FindResource("Btn.Ghost"), HorizontalAlignment = HorizontalAlignment.Left };
+                var guide = new Button { Content = "İlk proje rehberini başlat", Style = (Style)FindResource("Btn.Ghost"), HorizontalAlignment = HorizontalAlignment.Left };
                 guide.Click += (_, _) => (Window.GetWindow(this) as MainWindow)?.StartGuide();
                 c.Children.Add(guide);
             });

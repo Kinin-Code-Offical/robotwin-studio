@@ -205,8 +205,8 @@ namespace RobotWin.Studio.Pages
             ModeBadge.BorderBrush = new SolidColorBrush(Color.FromArgb(0x66, accent.R, accent.G, accent.B));
             ModeBadge.Background = new SolidColorBrush(Color.FromArgb(0x1A, accent.R, accent.G, accent.B));
             ModeBadge.ToolTip = montaj
-                ? $"'{title}' projesinin montajı: robotun kendisi. Projeyle birlikte kaydedilir; devre, PCB ve kod değişiklikleri açılınca gelir."
-                : $"'{title}' bir dünya: robotları ve nesneleri bir ortamda denediğiniz ayrı bir belge.";
+                ? $"'{title}' projesinin montajı. Projeyle birlikte kaydedilir; devre, PCB ve kod değişiklikleri açılınca gelir."
+                : $"'{title}' bir dünya: montajları ve nesneleri bir ortamda denediğiniz ayrı bir belge.";
             RunButton.ToolTip = montaj ? "Montajı simüle et / duraklat (F5): kartların yazılımı, devre ve mekanik birlikte" : "Dünyayı simüle et / duraklat (F5)";
         }
 
