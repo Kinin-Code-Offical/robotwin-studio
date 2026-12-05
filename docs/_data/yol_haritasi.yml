@@ -3999,6 +3999,13 @@ asamalar:
     oncelik: P1
     durum: yapilacak
     not: '2 Aralık''ta dış incelemeden eklendi.'
+  - id: avr-basliksiz
+    baslik: 'Arduino çizimleri başsızda derlenir'
+    ayrinti: 'Uno''su yalnız .ino kaynağıyla gelen şablonlar (çizgi izleyen robot ve benzerleri) başsız koşuda ve deneylerde kartı boşta çalıştırıyor: çekirdek AVR çizimini derleyemiyor, uygulama derliyor. Sonuç uyarısız farklı. Yapılacak: başsız paket çizimi uygulamanın derleyicisiyle (paketlenmiş arduino-cli ve AVR çekirdeği) derler ve önbelleğe alır; derleyici yoksa koşu olaylarda nedenini söyler, kart sessizce boş kalmaz. Bitti: çizgi izleyen şablon başsızda ve uygulamada aynı seri çıktıyı ve motor sürüşünü veriyor.'
+    alan: Gömülü
+    oncelik: P1
+    durum: yapilacak
+    not: '5 Aralık''ta deneylerin paralel koşusu ölçülürken bulundu.'
 - id: s014
   surum: '0.14'
   ad: 'Gerçek donanım ve dijital ikiz'
