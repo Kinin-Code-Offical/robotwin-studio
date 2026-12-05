@@ -3,6 +3,11 @@
  "culture": "en-US",
  "note": "RobotWin Studio English language pack. Keys are the interface's source texts (Turkish), values their English. Patterns: {…} in a key is any text (a number, a name), {0} {1} … in the value take them in order. To make another language, copy this file to xx.json, set \"language\" and \"culture\", and translate the values; what it does not translate falls back to English.",
  "strings": {
+  "Döndürme noktası": "Turning point",
+  "Tıklanan nokta": "The clicked point",
+  "Şeklin ortası": "The shape's middle",
+  "Tabanın ortası": "The base's middle",
+  "Konumu": "Its position",
   "Klasör yok": "No folders",
   "Kodu aç": "Open code",
   "Devreyi aç": "Open circuit",
@@ -11590,6 +11595,7 @@
   "Mafsal": "Joint"
  },
  "patterns": {
+  "{…}: döndürme noktası {…}": "{0}: turning point {1}",
   "PWM zamanın {…}'inde sınırda (motor ya da besleme yetmiyor)": "PWM at its limit {0} of the time (motor or supply short)",
   "'{…}' kartı dünyaya kopyalandı": "'{0}' board copied into the world",
   "'{…}' modülü kütüphaneye eklendi ({…} pin)": "'{0}' module added to the library ({1} pins)",

@@ -1773,6 +1773,7 @@ namespace RobotWin.Studio.World
                 _orbit = p;
                 _pan = e.ChangedButton == MouseButton.Right || (e.ChangedButton == MouseButton.Middle && Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
                 _rightDown = e.ChangedButton == MouseButton.Right ? p : null;   // [men-bos] a right-click that does not pan
+                if (e.ChangedButton == MouseButton.Right) NoteRightClick(e.GetPosition(_view));   // [cap-nokta]
                 CaptureMouse();
                 return;
             }

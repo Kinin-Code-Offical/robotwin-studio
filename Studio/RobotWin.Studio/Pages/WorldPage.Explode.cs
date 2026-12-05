@@ -433,11 +433,11 @@ namespace RobotWin.Studio.Pages
                 OnHoleAlignment(this, new RoutedEventArgs());
             }
 
-            int gz = Array.IndexOf(args, "--gizmo");   // [gizmo] --gizmo move|rotate|scale|all [--gizmo-world] [--gizmo-center]
+            int gz = Array.IndexOf(args, "--gizmo");   // [gizmo] --gizmo move|rotate|scale|all [--gizmo-world] [--gizmo-pivot]
             if (gz >= 0 && gz + 1 < args.Length)
             {
                 Scene.GizmoLocal = !args.Contains("--gizmo-world");
-                Scene.GizmoCenter = args.Contains("--gizmo-center");
+                Scene.GizmoCenter = !args.Contains("--gizmo-pivot");   // the app's default, the middle; --gizmo-pivot for the pivot
                 PickGizmo(args[gz + 1] switch { "rotate" => RobotWin.Studio.World.GizmoMode.Rotate, "scale" => RobotWin.Studio.World.GizmoMode.Scale, "all" => RobotWin.Studio.World.GizmoMode.All, "rect" => RobotWin.Studio.World.GizmoMode.Rect, _ => RobotWin.Studio.World.GizmoMode.Move });
             }
 

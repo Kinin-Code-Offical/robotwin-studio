@@ -26,6 +26,25 @@ namespace RobotWin.Studio.Pages
             return m;
         }
 
+        /// <summary>
+        /// [cap-nokta] The object's turning point: the point the right click fell on, its shape's middle, its base's middle
+        /// or its position; or none of its own again. The handles stand there and a turn goes about it.
+        /// </summary>
+        private MenuItem AnchorMenu(WorldObject o)
+        {
+            var item = new MenuItem { Header = "Döndürme noktası" };
+            var b = Scene.LocalBounds(o.Id);
+            void Set(string what, System.Windows.Media.Media3D.Point3D? p) => Edit($"{o.Name}: döndürme noktası {what}", () => RobotWin.Studio.World.WorldScene.SetAnchor(o, p));
+            var hit = Scene.RightClickPoint;
+            item.Items.Add(MenuEntry("Tıklanan nokta", null, () => Set("tıklanan noktada", hit!.Value.Local), hit?.ObjectId == o.Id));
+            item.Items.Add(MenuEntry("Şeklin ortası", null, () => Set("ortada", new System.Windows.Media.Media3D.Point3D(b.X + b.SizeX / 2, b.Y + b.SizeY / 2, b.Z + b.SizeZ / 2)), !b.IsEmpty));
+            item.Items.Add(MenuEntry("Tabanın ortası", null, () => Set("tabanda", new System.Windows.Media.Media3D.Point3D(b.X + b.SizeX / 2, b.Y + b.SizeY / 2, b.Z)), !b.IsEmpty));
+            item.Items.Add(MenuEntry("Konumu", null, () => Set("konumunda", new System.Windows.Media.Media3D.Point3D(0, 0, 0))));
+            item.Items.Add(new Separator());
+            item.Items.Add(MenuEntry("Kaldır", null, () => Set("kaldırıldı", null), RobotWin.Studio.World.WorldScene.AnchorOf(o) != null));
+            return item;
+        }
+
         /// <summary>The right-click menu of a scene tree row (an object), or of the tree's empty room (id null).</summary>
         private ContextMenu SceneMenu(string? id)
         {
@@ -63,6 +82,7 @@ namespace RobotWin.Studio.Pages
                 menu.Items.Add(MenuEntry("Sil (takılı olanlarla)", "Del", () => { Scene.Select(o.Id); Delete(); }));
                 menu.Items.Add(MenuEntry("Yalnız bunu sil (takılı olanlar kalır)", null, () => DeleteOnly(o)));
                 menu.Items.Add(new Separator());
+                menu.Items.Add(AnchorMenu(o));   // [cap-nokta]
                 menu.Items.Add(MenuEntry("Odakla", "F", () =>
                 {
                     Scene.Select(o.Id);

@@ -4211,6 +4211,26 @@ asamalar:
     kim: Ana oturum
     durum: yapilacak
     not: '5 Aralık''ta kullanıcının isteğiyle eklendi.'
+  - id: proje-gezinme
+    baslik: 'Proje belgeye göre gezinir: devre, PCB, kod, montaj birbirine girmez'
+    ayrinti: 'Proje sıralı bir hat değil: her belge kendi düzenleyicisinde. Şema, PCB ve Kod sayfaları elinizdeki belgeyi gösterir (son etkin devreyi değil); dünya elinizdeyken o dünyanın kartına gider. Gezginde açık dünyanın her kartı altında Şema, PCB, Kod; bir devrenin görünümleri önce o devreye geçer. Kod sayfası yalnız elinizdeki belgenin kartlarını, her birini bir kez gösterir. Montaj elinizdeki devrenin; dünya için montaj açılmaz, montajdan dünyaya geçerken istenmeden yeni dünya açılmaz. Düz bir Arduino''nun kodu onu kart tasarımına çevirmeden açılır. Boş, dokunulmamış devre başka belge açıkken sekme olmaz. Gezgin listesi yarım saniyede bir baştan kurulmaz (sağ tık menüsünü kapatıyordu).'
+    alan: Arayüz
+    oncelik: P1
+    kim: Ana oturum
+    durum: bitti
+    tarih: 2026-12-05
+    kanit: docs/gelistirici/tasarim/proje-gezinme.md; --snapshot --fault nav-e2e (17/17); --fault montaj-e2e (12/12)
+    not: '5 Aralık''ta kullanıcının "devre, PCB, kod birbirine girmiş" bildiriminden; hatalar koddan izlenerek bulundu.'
+  - id: cap-nokta
+    baslik: 'Nesnenin kendi döndürme noktası'
+    ayrinti: 'Tutamaç ve döndürme varsayılan olarak şeklin ortasında (çoğu parçanın konumu tabanı: tekerlek tabanının çevresinde dönüyordu). Bir nesnenin kendi döndürme noktası sağ tık → Döndürme noktası ile atanır: tıklanan nokta, şeklin ortası, tabanın ortası ya da konumu; geri alınır, dünyayla kaydedilir, fiziği değiştirmez.'
+    alan: Arayüz
+    oncelik: P1
+    kim: Ana oturum
+    durum: bitti
+    tarih: 2026-12-05
+    kanit: Studio/RobotWin.Studio/World/WorldScene.Anchor.cs; Pages/WorldPage.SceneMenu.cs AnchorMenu
+    not: '5 Aralık''ta kullanıcının isteğiyle ("rotate centerdan neden alınmıyor … orta nokta atama, anchor") eklendi.'
   - id: ui-sablon-detay
     baslik: 'Yeni projede seçilen örneğin ayrıntıları'
     ayrinti: 'Yeni proje penceresinde seçilen örneğin önizlemesinin yanında adı, kısa tanımı ve değerleri küçük bir tablo olarak: kart, parça, kablo, kod, düzey. Varsayılan proje adı arayüzün dilinde (İngilizce arayüzde Pico: İki Çekirdek yazıyordu).'

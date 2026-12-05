@@ -82,8 +82,11 @@ namespace RobotWin.Studio.World
         /// <summary>The handles turn with the part (its own axes) rather than lying along the world's.</summary>
         public bool GizmoLocal { get; set; } = true;
 
-        /// <summary>The handles sit in the middle of the part's shape rather than on its pivot.</summary>
-        public bool GizmoCenter { get; set; }
+        /// <summary>
+        /// The handles sit in the middle of the part's shape rather than on its pivot, and a turn goes about it. The middle
+        /// by default: most parts' pivot is their base (where they stand), and a wheel turned about its base swung away.
+        /// </summary>
+        public bool GizmoCenter { get; set; } = true;
 
         /// <summary>Rotation step (degrees) when not holding Alt.</summary>
         public double RotateStep { get; set; } = 15;
@@ -143,6 +146,7 @@ namespace RobotWin.Studio.World
                 origin = new Point3D(b.X + b.SizeX / 2, b.Y + b.SizeY / 2, b.Z + b.SizeZ / 2);
             }
 
+            if (AnchorNow(o) is { } anchor) origin = anchor;   // [cap-nokta] its own turning point (World/WorldScene.Anchor.cs)
             if (VertexPivotFor(o) is { } corner) origin = corner;   // [vertex-pivot] V held: on the corner nearest the cursor
 
             if (!GizmoLocal && !forScale) return (origin, new Vector3D(1, 0, 0), new Vector3D(0, 1, 0), new Vector3D(0, 0, 1));
