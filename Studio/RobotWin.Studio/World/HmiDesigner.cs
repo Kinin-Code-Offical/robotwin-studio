@@ -700,7 +700,7 @@ namespace RobotWin.Studio.World
             var plcs = Plcs;
             if (plcs.Count == 0)
             {
-                _alarms.Children.Add(new TextBlock { Text = Lang.T("Dünyada PLC yok: alarmlar PLC değişkenlerine bağlanır."), Foreground = R<Brush>("B.Warning") });
+                _alarms.Children.Add(new TextBlock { Text = Lang.T("Dünyada PLC yok"), Foreground = R<Brush>("B.Warning") });
                 return;
             }
 

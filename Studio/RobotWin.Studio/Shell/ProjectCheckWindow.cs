@@ -219,7 +219,7 @@ namespace RobotWin.Studio.Shell
         {
             if (ArduinoCompiler.FindCli() == null)
             {
-                _status.Text = "arduino-cli bulunamadı: önce Arduino derleyicisi gerekli.";
+                _status.Text = "arduino-cli bulunamadı";
                 return;
             }
 

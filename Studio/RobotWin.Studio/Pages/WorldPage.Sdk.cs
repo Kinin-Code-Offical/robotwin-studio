@@ -787,7 +787,7 @@ namespace RobotWin.Studio.Pages
                 }
 
                 StopSimulation();
-                diag.Text = "Derleniyor… (ilk derleme birkaç saniye sürebilir)";
+                diag.Text = "Derleniyor…";
                 compile.IsEnabled = false;
                 System.Threading.Tasks.Task.Run(() => SdkServices.CompileScripts(world)).ContinueWith(t => Dispatcher.BeginInvoke(new Action(() =>
                 {

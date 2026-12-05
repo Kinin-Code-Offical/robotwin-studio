@@ -45,6 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Status lines in the Monte Carlo and analysis readers, the SDK build, the HMI alarms and the project check say the state only.
 - The part editor's object menu offers Rename (F2); the merge-by-distance, linear array, rib and spin dialogs, the DRC/ERC exception and the camera view name ask only for their values, without a paragraph.
 - Drawing a differential pair, finishing it, taking its last leg back and dropping it are on the right-click menu as well as the keys; routing a track offers "Finish to the target" there too; the move and routing status lines say what is happening, not what to click.
 - **The 3D view no longer flashes darker:** when the GPU could not draw a frame for a moment (another window or screen in front, the middle of a resize) the view switched to its fallback drawing for that frame, darker and without shadows; the last picture stays now. The move handle's plane squares stay between their arrows as the camera turns instead of jumping to the side facing it.

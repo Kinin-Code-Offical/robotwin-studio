@@ -517,7 +517,7 @@ namespace RobotWin.Studio.Analysis
             var s = ReadSettings();
             if (s == null)
             {
-                _status.Text = Shell.Lang.T("Bir değer okunamadı: kutunun altındaki nota bakın.");
+                _status.Text = Shell.Lang.T("Bir değer okunamadı");
                 return;
             }
 

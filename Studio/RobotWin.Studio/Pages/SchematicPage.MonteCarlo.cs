@@ -96,7 +96,7 @@ namespace RobotWin.Studio.Pages
             var runs = _mcRunsCheck.Take();
             if (!duration.Ok || !from.Ok || !runs.Ok)
             {
-                _mcProgress.Text = Lang.T("Bir değer okunamadı: kutunun altındaki nota bakın.");
+                _mcProgress.Text = Lang.T("Bir değer okunamadı");
                 return;
             }
 
