@@ -4820,10 +4820,13 @@ asamalar:
     alan: Fizik
     oncelik: P1
     durum: kismen
+    tarih: 2026-12-06
+    commit: b3c56c53
+    kanit: 'FrictionCurveTests: eğimde tan θ = μs''ye kadar tutunur, kayan blok v²/(2·μk·g)''de %0,15 içinde durur, bantta yay–kütle yapış-kayı Coulomb kapalı çözümüyle (0,989…4,886 N, kuram 0,976…4,905 N), temasın katsayısı Stribeck eğrisini birebir izler (μk + (μs − μk)·e^(−(v/v_s)^δ) + σv·v); dünyanın kendi çifti (WorldDocument.FrictionPairs) sahneye ulaşır (Doğrulama, Mekanik).'
     kim: Fizik oturumu
     dis: 'H B.7'
     baglanti: gelistirici/tasarim/fizik-0.13.md
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi. Fizik tamam: çift başına μs, μk, Stribeck hızı, üs ve viskoz terim (WorldDocument.FrictionPairs, PhysicsScene.SetPair). Kalan: çiftlerin denetçide (ana oturum) ve API''de (world.friction_pairs) düzenlenmesi.'
   - id: rezonans-uyari
     baslik: 'Mekanizmanın doğal frekansı ve rezonans uyarısı'
     ayrinti: 'Bir mekanizmanın doğal frekansları hesaplanır; bir motor ya da titreşim kaynağı onlara yaklaşınca uyarı olayı çıkar.'
