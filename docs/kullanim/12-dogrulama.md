@@ -40,7 +40,7 @@ Her özellik üç durumdan birindedir. **Doğrulandı:** sonucu bilinen probleml
 | Ölçüm | Teori / referans | Simülasyon | Mutlak hata | Bağıl hata | Kabul sınırı |
 | --- | --- | --- | --- | --- | --- |
 | <!--v:mech.hinge-pendulum-->Menteşeli fiziksel sarkaç periyodu | 0,89769 s | 0,89767 s | −0,00003 s | −0,003 % | ±0,5 % |
-| <!--v:mech.pendulum-template-->Sarkaç şablonu periyodu (28°, büyük genlik düzeltmeli) | 1,1069 s | 1,1072 s | +0,0003 s | +0,03 % | ±1 % |
+| <!--v:mech.pendulum-template-->Sarkaç şablonu periyodu (30°, büyük genlik düzeltmeli) | 1,1091 s | 1,1081 s | −0,0010 s | −0,09 % | ±1 % |
 | <!--v:mech.pendulum-energy-->Sarkaç enerjisinin korunması | 0 | −0,75 % | −0,75 % | −0,75 % | ±3 % |
 | <!--v:mech.bounce-->Sekme yüksekliği e²·h | 0,4232 m | 0,4226 m | −0,0006 m | −0,15 % | ±5 % |
 | <!--v:mech.car-torque-->Sabit torkla araba ivmesi | 0,9714 m/s² | 0,9714 m/s² | 0 m/s² | ≈0 % | ±5 % |

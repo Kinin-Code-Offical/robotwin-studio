@@ -532,7 +532,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 WorldJointKind.Character or WorldJointKind.Configurable => JointKind.Configurable,   // [d6]
                 _ => JointKind.Fixed
             };
-            kind = CasterKind(kind, child, parent); // [phys] a ball held in a socket rolls freely
+            kind = CasterKind(kind, child, parent, j.ObjectB != null && _items.TryGetValue(j.ObjectB, out var po) ? po.Object : null); // [phys] a ball held in a socket rolls freely
             // Parent first so Angle measures the child.
             var joint = parent != null ? Scene.AddJoint(kind, parent, childBody, anchor, axis.Normalized(), j.Id) : Scene.AddJoint(kind, childBody, null, anchor, axis.Normalized(), j.Id);
             bool turns = kind is JointKind.Hinge or JointKind.Configurable;   // [d6] a twist is kept in degrees like a hinge's angle

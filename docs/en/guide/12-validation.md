@@ -40,7 +40,7 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | Measurement | Theory / reference | Simulation | Absolute error | Relative error | Tolerance |
 | --- | --- | --- | --- | --- | --- |
 | <!--v:mech.hinge-pendulum-->Hinged physical pendulum period | 0.89769 s | 0.89767 s | −0.00003 s | −0.003 % | ±0.5 % |
-| <!--v:mech.pendulum-template-->Pendulum template period (28°, large-amplitude corrected) | 1.1069 s | 1.1072 s | +0.0003 s | +0.03 % | ±1 % |
+| <!--v:mech.pendulum-template-->Pendulum template period (30°, large-amplitude corrected) | 1.1091 s | 1.1081 s | −0.0010 s | −0.09 % | ±1 % |
 | <!--v:mech.pendulum-energy-->Pendulum energy conservation | 0 | −0.75 % | −0.75 % | −0.75 % | ±3 % |
 | <!--v:mech.bounce-->Bounce height e²·h | 0.4232 m | 0.4226 m | −0.0006 m | −0.15 % | ±5 % |
 | <!--v:mech.car-torque-->Car acceleration under constant torque | 0.9714 m/s² | 0.9714 m/s² | 0 m/s² | ≈0 % | ±5 % |

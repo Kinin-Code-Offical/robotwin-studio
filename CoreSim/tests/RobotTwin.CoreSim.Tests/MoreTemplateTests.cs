@@ -45,7 +45,9 @@ namespace RobotTwin.CoreSim.Tests
             double Angle()
             {
                 r.TryGetBody(ball.Id, out var b);
-                return Math.Atan2(b.Position.X, pivotZ - b.Position.Z) * 180 / Math.PI;
+                // the ball's middle: it is welded to the arm and turns with it, so its origin (its bottom) does not lie on the arm's line
+                var middle = b.Position + b.Orientation.Rotate(new Vec3(0, 0, ball.SizeX / 2));
+                return Math.Atan2(middle.X, pivotZ - middle.Z) * 180 / Math.PI;
             }
 
             // Theory: a 286 mm bar (axle 6 mm from its top) and a 40 mm ball whose centre is 300 mm below the axle.

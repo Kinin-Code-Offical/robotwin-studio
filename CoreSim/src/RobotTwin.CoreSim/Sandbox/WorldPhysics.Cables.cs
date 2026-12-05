@@ -337,11 +337,22 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>
         /// A sphere fixed under a chassis is a ball caster: the ball sits in a socket and rolls in
         /// every direction (steel ball on the floor: rolling resistance only), it is not welded.
+        /// Under means below the parent's underside, in the parent's own frame (its origin is its bottom):
+        /// a ball fixed at a pendulum arm's end or on a rocket's tip is welded on and turns with it (as a
+        /// socket it kept still while the arm swung, its own inertia left out of the swing).
         /// </summary>
-        private static JointKind CasterKind(JointKind kind, Item child, SceneBody? parent) =>
+        private static JointKind CasterKind(JointKind kind, Item child, SceneBody? parent, WorldObject? parentObject) =>
             kind == JointKind.Fixed && parent != null && child.Object.Kind == WorldObjectKind.Body && child.Object.Shape == "sphere"
+            && (parentObject == null || Under(child.Object, parentObject))
                 ? JointKind.Ball
                 : kind;
+
+        /// <summary>Whether a sphere's middle lies below its parent's underside (the parent's frame).</summary>
+        private static bool Under(WorldObject ball, WorldObject parent)
+        {
+            var middle = ball.Pose.ToWorld(new Vec3(0, 0, ball.SizeX / 2));
+            return parent.Pose.Orientation.InverseRotate(middle - parent.Pose.Position).Z < 0;
+        }
 
         /// <summary>
         /// [kablo-baslangic] Settling steps a run's cables get before its first step. A rope that has come to rest ends its
