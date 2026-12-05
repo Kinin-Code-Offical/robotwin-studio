@@ -1,0 +1,41 @@
+{
+  "name": "sarkac-kiyas",
+  "duration": 10,
+  "sampleInterval": 0.005,
+  "repeats": 1,
+  "seed": 1,
+  "firmware": false,
+  "parallel": false,
+  "metrics": [
+    {
+      "name": "Top x aralığı (m)",
+      "source": "Sarkaç topu (Ø40 çelik).x",
+      "reduce": "range"
+    },
+    {
+      "name": "Top x periyodu (s)",
+      "source": "Sarkaç topu (Ø40 çelik).x",
+      "reduce": "period"
+    },
+    {
+      "name": "Top z aralığı (m)",
+      "source": "Sarkaç topu (Ø40 çelik).z",
+      "reduce": "range"
+    },
+    {
+      "name": "Top hız en çok (m/s)",
+      "source": "Sarkaç topu (Ø40 çelik).speed",
+      "reduce": "max"
+    },
+    {
+      "name": "Kol eğiklik en çok (°)",
+      "source": "Sarkaç kolu (alüminyum lama).tilt",
+      "reduce": "max"
+    },
+    {
+      "name": "Kol eğiklik en az (°)",
+      "source": "Sarkaç kolu (alüminyum lama).tilt",
+      "reduce": "min"
+    }
+  ]
+}

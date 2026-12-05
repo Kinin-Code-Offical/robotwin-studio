@@ -1,0 +1,41 @@
+{
+  "name": "sarkac-kiyas",
+  "duration": 10,
+  "sampleInterval": 0.005,
+  "repeats": 1,
+  "seed": 1,
+  "firmware": false,
+  "parallel": false,
+  "metrics": [
+    {
+      "name": "Top x aralığı (m)",
+      "source": "Top.x",
+      "reduce": "range"
+    },
+    {
+      "name": "Top x periyodu (s)",
+      "source": "Top.x",
+      "reduce": "period"
+    },
+    {
+      "name": "Top z aralığı (m)",
+      "source": "Top.z",
+      "reduce": "range"
+    },
+    {
+      "name": "Top hız en çok (m/s)",
+      "source": "Top.speed",
+      "reduce": "max"
+    },
+    {
+      "name": "Kol eğiklik en çok (°)",
+      "source": "Kol.tilt",
+      "reduce": "max"
+    },
+    {
+      "name": "Kol eğiklik en az (°)",
+      "source": "Kol.tilt",
+      "reduce": "min"
+    }
+  ]
+}

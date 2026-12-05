@@ -136,13 +136,71 @@ takılı, pilin iki ucu motorun A ve B'sine kablolu. Kurulum: 5 Aralık, ayrı t
 7. Dünyada dene: projede "World" açıldı, montaj dosyasına bağlı kondu ("matches its project"); kaydedildi.
    - Gezginde devre montajda kullanıldığı hâlde "not used" yazıyor. *Açık.*
 8. Kıyas (`docs/gelistirici/test/kiyas/motor-tekerlek/`, `kiyas_motor_tekerlek.py`): iki dünya aynı başsız
-   deneyle (4 s, 5 ms örnek), her biri kendi nesne adlarıyla.
+   deneyle (4 s, 5 ms örnek), her biri kendi nesne adlarıyla. İlk koşuda sıfırdan kurulanın tekerleği dönmüyordu
+   (6. adım).
+9. İkinci tur (f768cdca'dan sonra, aynı proje):
+   - Mile oturtma düzeldi: tekerlek yeniden oturtulunca ekseni mile dik döndü (dönüş 135° / −90° / 225°).
+   - Denetçideki Fixed anahtarı, RobotWin penceresi Claude penceresinin görünmez kaplamasından uzağa (sola)
+     taşınınca çalıştı: sorun uygulamada değil. **Kapandı.**
+   - **Ağaçta bağ satırı seçilip Delete'e basılınca bağ değil parçanın kendisi siliniyor** ("Cylinder deleted";
+     geri alındı). *Açık.*
+   - Bağ satırının sağ tık menüsünde bağa ait iş yok (yalnız Paste, Create): bağı silmenin ya da düzenlemenin
+     yolu yok. *Açık.*
+   - Sehpa Z'si 60 mm yapıldı: ona sabit motor ve mildeki tekerlek birlikte yükseldi.
+   - Dünyada dene dünyadaki montajı güncelledi ve denetçi "matches its project" diyor; ama "Assembly whose project
+     changed · Update" bildirimi ekranda kaldı. *Açık.*
+   - Önceden eklenen gövdeler ve kablolar eski adlarını koruyor ("Box", "Cylinder", "BT1 Batarya …"): düzeltme yeni
+     eklenenlere geçerli.
 
     | Ölçüm | Şablon | Sıfırdan |
     |---|---|---|
-    | Tekerlek dönüş periyodu (pitch) | 0,286 s | dönmüyor |
-    | Tekerlek ortalama yükseklik | 61,2 mm | 0,05 mm |
-    | Tekerlek eğikliği | 90,1° | 0,4° |
+    | Tekerlek dönüş periyodu (pitch) | 0,2864 s | 0,2867 s (+%0,1) |
+    | Tekerlek eğikliği | 90,1° | 90,0° |
+    | Tekerlek ortalama yükseklik | 61,2 mm | 71,2 mm |
+    | Tekerlek merkezinin en yüksek hızı | 0,715 m/s | 0 |
 
-    Sıfırdan kurulanın tekerleği dönmüyor: mile değil yere yatık takıldı (6. adım). Bağ aracı tekerleği mil eksenine
-    dik oturttuğunda kıyas yeniden koşulacak.
+    Dönüş hızı şablonla aynı: motor modeli, pil ve kablolama aynı sonucu veriyor. Roll ve yaw periyotları farklı
+    çünkü tekerleğin ekseni iki dünyada başka yöne bakıyor (Euler açıları eksenden etkilenir). Yükseklik farkı sehpanın
+    elle verilen yüksekliğinden. Şablonda tekerlek merkezinin bir anlık 0,7 m/s hızı dikkat çekici (merkezde dönen bir
+    tekerleğin merkezi durmalı); şablonun başlangıcında bir sıçrama olabilir. *İncelenecek.*
+
+## 3. Sarkaç (montaj ortamında, test oturumu)
+
+Şablon (`sarkac`): sabit yatak (rulman), 12 × 3 × 286 mm alüminyum kol 30° yatık, ucunda Ø40 çelik top (263 g);
+kol yatağa menteşeli (eksen Y, yatağın ortasında), top kola sabit. Devre yok: mühendislik örneği. Kurulum: 5 Aralık,
+f768cdca'dan sonraki derleme, ayrı test profili, İngilizce arayüz, RobotWin penceresi Claude penceresinden uzakta.
+
+1. New project → Empty project ("Sarkaç") → Create, açık bir proje varken:
+   - Klasör oluştu ama **gezgin eski projede kaldı**; son sekme kapatılınca yerine boş "New Circuit" açıldı. Yeni
+     projeye ancak File → Open project ile geçildi. *Açık.*
+   - Durum çubuğu kullanıcının verdiği adı çevirdi: "Project opened: Pendulum". *Açık.*
+   - Ctrl+O penceresi test profilinin değil kullanıcının gerçek Belgeler klasörünü açtı (Open project doğru yeri
+     açıyor). *Açık.*
+2. Üç parça: Yatak (20 × 20 × 24 mm kutu), Kol (12 × 3 × 286 mm kutu), Top (Ø40 küre); Rename ile adlandırıldı.
+   Parça düzenleyicisinde sekme yine yok (sekmede "New Circuit"). *Açık (2. turdaki 6).*
+3. + → Assembly; üç parça gezginden sürüklendi: adlar artık doğru ("Kol", "Top", "Yatak").
+4. Konum, dönüş ve malzeme denetçiden yazıldı (Yatak 0, 0, 396 mm, ALUMINIUM, Pin ile sabit; Kol 3, 0, 413,2 mm,
+   dönüş Y 210° → 180, −30, 180 olarak gösterildi; Top −150, 0, 128,2 mm, STEEL).
+   - Malzeme listesi büyük harfli iç adlar gösteriyor ("ALUMINIUM", "STEEL"). *Gözlem.*
+   - **Malzeme ve doluluk değişince kütle güncellenmiyor gibi görünüyor:** çelik topta "Mass 22,5 g, Automatic mass
+     22,5 g" (PLA değeri) kaldı; doluluk 100 yapılınca da değişmedi. Sonraki bir düzenlemede otomatik kütle 263 g
+     göründü: hesap doğru, gösterge geç tazeleniyor. Metal bir parçada doluluk varsayılanı %30 kalıyor. *Açık.*
+5. Bağlar (B, hedef ağaçtan):
+   - Top → Kol "fix to its body": **ilk tıklama yine uygulanmadı**; o anda durum çubuğu "Mass changed" dedi: menü
+     açıkken denetçideki kütle kutusu odağı kaybedip değerini işledi ve yeniden çizim menünün tıklamasını yuttu.
+     İkinci denemede "Top ⇒ Kol attached". *Açık (2. turdaki 7).*
+   - Kol → Yatak "Hinge": kuruldu, ama bağ listesinde kullanıcının adı çevrildi: "Arm ⇐ Yatak". *Açık.*
+   - **Menteşe hep dikey eksenle kuruluyor:** dosyada eksen (0, 0, 1), tutturma noktası kolun orijininde; görünümde
+     sarı dikey çizgi. Ekseni ya da noktayı seçecek bir yer yok (menü sormuyor, denetçide bağ bölümü yok): çıkmaz yol.
+     Şablonda eksen Y, nokta yatağın ortasında. *Açık: montaj bağ aracı.*
+6. Dünyada dene: projede "World" açıldı, montaj kondu; kaydedildi.
+7. Kıyas (`docs/gelistirici/test/kiyas/sarkac/`, `kiyas_sarkac.py`, 10 s, 5 ms örnek):
+
+    | Ölçüm | Şablon | Sıfırdan |
+    |---|---|---|
+    | Top x periyodu | 1,107 s | sallanmıyor |
+    | Top x aralığı | 299,7 mm | 0,1 mm |
+    | Kol eğikliği (en az … en çok) | 150° … 180° | 150° … 150° |
+
+    Sıfırdan kurulan sarkaç sallanmıyor: menteşe dikey (5. adım). Menteşenin ekseni seçilebildiğinde kıyas yeniden
+    koşulacak; konumlar ve kütleler şablonla aynı.
