@@ -59,6 +59,7 @@ namespace RobotTwin.CoreSim.Sandbox
             ("sarkac", WorldExamples.Pendulum),
             ("kagit-dusurme", WorldExamples.PaperDrop),   // [d20-1]
             ("su-alti-robotu", WorldExamples.UnderwaterRov),   // [d20-16]
+            ("kizaran-tel", WorldExamples.GlowingWire),   // [tel-isinma]
             ("line-follower", lib => WorldExamples.LineFollower(lib)),
             ("sensor-rover", WorldExamples.SensorRover),
             ("camera-line", WorldExamples.CameraLine),

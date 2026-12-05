@@ -1335,6 +1335,18 @@ namespace RobotWin.Studio.World
         }
 
         /// <summary>
+        /// [tel-isinma] A cable's copper as the circuit heats it: its temperature (°C), its insulation (0 sound, 1 softened,
+        /// 2 smoking, 3 burnt off), whether it melted through, whether an arc burns across the break and how wide the gap is
+        /// (m); null when it is not a heated wire or no run is on.
+        /// </summary>
+        public (double TempC, int Insulation, bool Melted, bool Arcing, double Gap)? CableHeat(WorldCable cable)
+        {
+            if (Circuit == null || Simulator == null || !Circuit.CableDevices.TryGetValue(cable.Id, out var r)) return null;
+            if (r is not RobotTwin.CoreSim.Analog.Devices.HeatedWire w) return null;
+            return (w.TemperatureC, w.InsulationState, w.IsFailed, w.Arcing, w.Gap);
+        }
+
+        /// <summary>
         /// Resistance the circuit sees in a cable right now (copper + both plug contacts, rising
         /// while a plug is pulled) and the voltage across it (V, end A minus end B).
         /// </summary>

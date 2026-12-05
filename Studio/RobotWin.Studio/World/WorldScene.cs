@@ -987,6 +987,7 @@ namespace RobotWin.Studio.World
             _cableModels.Clear();
             _cableSeen.Clear();
             var lookup = new WorldLookup(World);   // [perf] once a frame, not two list walks per cable end
+            var arcs = new List<(Point3D A, Point3D B, double Amps)>();   // [tel-isinma]
             foreach (var c in World.Cables)
             {
                 var a = lookup.Find(c.A.ObjectId);
@@ -998,15 +999,13 @@ namespace RobotWin.Studio.World
                 double r = Math.Max(0.0006, Math.Sqrt(WorldCable.CrossSection(c.Awg) / Math.PI) + 0.0003);
                 var color = CableColour(c.Color);
                 var state = Session?.CableState(c);
-                if (state is { Burned: true }) color = Color.FromRgb(0x2A, 0x20, 0x1A);
+                // [tel-isinma] its insulation as it heats, and its glow at its copper's temperature (25 °C steps, shared looks)
+                var hot = Session?.CableHeat(c);
+                if (hot is { } h) color = InsulationColour(color, h.Insulation);
+                else if (state is { Burned: true }) color = Color.FromRgb(0x2A, 0x20, 0x1A);
                 if (CableColor?.Invoke(c) is Color replay) color = replay;   // [render] current colours in a replay
-                int heat = 0;
-                if (state is { Burned: false } s && s.Power > 0)
-                {
-                    // Glows as it heats toward its rating (in steps of 5 % of it, so the look can be shared).
-                    double load = Math.Abs(s.Current) / WorldCable.Ampacity(c.Awg);
-                    if (load > 0.8) heat = (int)Math.Round(Math.Min(load, 3.0) * 20);
-                }
+                int heat = hot is { } hw && !(hw.Melted && !hw.Arcing) && hw.TempC >= 475 ? (int)(hw.TempC / 25) * 25 : 0;
+                double gap = hot is { Melted: true } m ? Math.Max(0.002, m.Gap) : 0;
 
                 bool selected = c.Id == SelectedCable;
                 if (selected) r *= 1.8;   // selected: thicker and lit in the accent colour
@@ -1021,11 +1020,34 @@ namespace RobotWin.Studio.World
                 var look = CableLookOf(c.Id);
                 look.Tube.Material = CableMaterial(color, heat, selected);
                 // [perf] The tube is built again only when the rope moved (or its thickness changed); the GPU keeps the rest.
-                if (r != look.Radius || !SamePath(look.Path, path))
+                if (r != look.Radius || !SamePath(look.Path, path) || gap != look.Gap)
                 {
-                    FillTube(look.Mesh, path, r, 8);
+                    if (gap > 0 && path.Count >= 2)
+                    {
+                        // [tel-isinma] melted through: parted at its middle, as wide as the arc burnt it back
+                        var (first, second) = PartAtMiddle(path, gap);
+                        FillTube(look.Mesh, first, r, 8);
+                        FillTube(look.Rest, second, r, 8);
+                        look.BreakA = first[first.Count - 1];
+                        look.BreakB = second[0];
+                    }
+                    else FillTube(look.Mesh, path, r, 8);
+
                     look.Path = path;
                     look.Radius = r;
+                    look.Gap = gap;
+                }
+
+                if (gap > 0)
+                {
+                    look.RestModel.Material = look.Tube.Material;
+                    children.Add(look.RestModel);
+                    if (hot is { Arcing: true }) arcs.Add((look.BreakA, look.BreakB, state?.Current ?? 0));
+                }
+                else if (heat > 0 && path.Count > 0)
+                {
+                    var glow = RobotTwin.CoreSim.Analog.Devices.Incandescence.Glow(heat);
+                    _hotSpots.Add((path[path.Count / 2], GlowColour(heat), glow.Strength));
                 }
 
                 // Plugs at the ends: one box moved where each plug is.
@@ -1037,6 +1059,7 @@ namespace RobotWin.Studio.World
                 children.Add(look.PlugModelB);
             }
 
+            WireHeatFrame(arcs);   // [tel-isinma] arcs and the light of hot wires (World/WorldScene.WireHeat.cs)
             if (_cableLooks.Count > _cableSeen.Count)
                 foreach (var gone in _cableLooks.Keys.Where(k => !_cableSeen.Contains(k)).ToList()) _cableLooks.Remove(gone);
             var usb = new Model3DGroup();
@@ -1093,9 +1116,16 @@ namespace RobotWin.Studio.World
             public List<Point3D> Path = new List<Point3D>();
             public double Radius = double.NaN;
 
+            // [tel-isinma] melted through: the far half, where the ends are, the gap drawn
+            public readonly MeshGeometry3D Rest = new MeshGeometry3D();
+            public readonly GeometryModel3D RestModel;
+            public Point3D BreakA, BreakB;
+            public double Gap;
+
             public CableLook()
             {
                 Tube = new GeometryModel3D { Geometry = Mesh };
+                RestModel = new GeometryModel3D { Geometry = Rest };
                 PlugModelA = new GeometryModel3D(PlugMesh, PlugMaterial) { Transform = PlugA };
                 PlugModelB = new GeometryModel3D(PlugMesh, PlugMaterial) { Transform = PlugB };
             }
@@ -1136,11 +1166,7 @@ namespace RobotWin.Studio.World
             var mat = new MaterialGroup();
             mat.Children.Add(new DiffuseMaterial(new SolidColorBrush(color)));
             mat.Children.Add(new SpecularMaterial(new SolidColorBrush(Color.FromArgb(0x50, 255, 255, 255)), 30));
-            if (heat > 0)
-            {
-                double load = heat / 20.0;
-                mat.Children.Add(new EmissiveMaterial(new SolidColorBrush(Color.FromRgb((byte)Math.Min(255, 120 * load), (byte)Math.Min(120, 30 * load), 0))));
-            }
+            if (heat > 0) mat.Children.Add(new EmissiveMaterial(new SolidColorBrush(GlowColour(heat))));   // [tel-isinma] its black body's colour
 
             if (selected) mat.Children.Add(new EmissiveMaterial(new SolidColorBrush(Color.FromRgb(0x3B, 0x82, 0xF6))));
             mat.Freeze();

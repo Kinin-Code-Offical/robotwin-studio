@@ -395,9 +395,15 @@ namespace RobotTwin.CoreSim.Sandbox
             var rope = c.Rope;
             if (!rope.A.Attached || !rope.B.Attached) return;
             double pullOut = Math.Max(1e-6, rope.PullOutForce);
-            double r = WorldCable.Resistance(c.Cable.Awg, rope.Length)
-                + c.Cable.EndContact(true, rope.A.Tension / pullOut)
-                + c.Cable.EndContact(false, rope.B.Tension / pullOut);
+            double contacts = c.Cable.EndContact(true, rope.A.Tension / pullOut) + c.Cable.EndContact(false, rope.B.Tension / pullOut);
+            if (wire is Analog.Devices.HeatedWire heated)
+            {
+                // [tel-isinma] its copper's resistance is its own (with its temperature): only the plugs' contacts change
+                if (Math.Abs(contacts - heated.ContactResistance) > 1e-6) heated.ContactResistance = contacts;
+                return;
+            }
+
+            double r = WorldCable.Resistance(c.Cable.Awg, rope.Length) + contacts;
             if (Math.Abs(r - wire.Resistance) > 1e-6) wire.Resistance = r;
         }
 
