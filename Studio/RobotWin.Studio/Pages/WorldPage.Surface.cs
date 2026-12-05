@@ -24,14 +24,46 @@ namespace RobotWin.Studio.Pages
             ("Mavi", "#3B82C4"), ("Lacivert", "#24407A"), ("Mor", "#7C5CC4"), ("Kraft", "#C9A56E")
         };
 
-        private static string MaterialCard(string name)
+        /// <summary>
+        /// A material's numbers as a table, a property a row (its name on the left, its value and unit on the right), in two
+        /// groups: mechanical and thermal. They used to run on in one line.
+        /// </summary>
+        private UIElement MaterialTable(string name)
         {
             var m = StructuralMaterial.For(name);
             string F(double v, string f) => v.ToString(f, RobotWin.Studio.Shell.Lang.Culture);
-            string soft = !double.IsNaN(m.GlassTransition) ? $"camsı geçiş {F(m.GlassTransition, "0")} °C, " : string.Empty;
-            string melt = !double.IsNaN(m.MeltingPoint) ? $"erime/bozunma {F(m.MeltingPoint, "0")} °C" : string.Empty;
-            return $"{m.Name}: yoğunluk {F(m.Density, "0")} kg/m³ · E {F(m.E / 1e9, "0.##")} GPa · akma {F(m.Yield / 1e6, "0")} MPa · ısı iletimi {F(m.Conductivity, "0.###")} W/m·K · özgül ısı {F(m.SpecificHeat, "0")} J/kg·K · ışınım ε {F(m.Emissivity, "0.##")}" +
-                   (soft.Length + melt.Length > 0 ? " · " + soft + melt : string.Empty);
+            var host = new StackPanel { Margin = new Thickness(0, 2, 0, 8) };
+            host.Children.Add(new TextBlock { Text = m.Name, Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) });
+
+            void Group(string title) => host.Children.Add(new TextBlock { Text = title, Style = (Style)FindResource("Text.Overline"), Margin = new Thickness(0, 4, 0, 2) });
+
+            void Row(string label, string value)
+            {
+                var row = new DockPanel { Margin = new Thickness(0, 0, 0, 2) };
+                var v = new TextBlock { Text = value, Style = (Style)FindResource("Text.Mono"), HorizontalAlignment = HorizontalAlignment.Right };
+                DockPanel.SetDock(v, Dock.Right);
+                row.Children.Add(v);
+                row.Children.Add(new TextBlock { Text = label, Style = (Style)FindResource("Text.Caption"), TextTrimming = TextTrimming.CharacterEllipsis });
+                host.Children.Add(row);
+            }
+
+            Group("Mekanik");
+            Row("Yoğunluk", $"{F(m.Density, "0")} kg/m³");
+            Row("Elastisite modülü", $"{F(m.E / 1e9, "0.##")} GPa");
+            Row("Poisson oranı", F(m.Nu, "0.###"));
+            Row("Akma dayanımı", $"{F(m.Yield / 1e6, "0.#")} MPa");
+            Row("Çekme dayanımı", $"{F(m.Ultimate / 1e6, "0.#")} MPa");
+            Row("Kopma uzaması", $"%{F(m.Elongation * 100, "0.#")}");
+            if (m.Elongation > 3 * m.Yield / m.E) Row("Pekleşme modülü", $"{F(m.Hardening / 1e6, "0")} MPa");   // a brittle one breaks before it hardens
+            Row("Yorulma dayanımı", $"{F(m.FatigueStrength / 1e6, "0.#")} MPa");
+            Group("Isıl");
+            Row("Isı iletimi", $"{F(m.Conductivity, "0.###")} W/m·K");
+            Row("Özgül ısı", $"{F(m.SpecificHeat, "0")} J/kg·K");
+            Row("Isıl genleşme", $"{F(m.Alpha * 1e6, "0.#")} µm/m·K");
+            Row("Işınım (ε)", F(m.Emissivity, "0.##"));
+            if (!double.IsNaN(m.GlassTransition)) Row("Camsı geçiş", $"{F(m.GlassTransition, "0")} °C");
+            if (!double.IsNaN(m.MeltingPoint)) Row("Erime / bozunma", $"{F(m.MeltingPoint, "0")} °C");
+            return host;
         }
 
         /// <summary>[fasten] How a fixed joint is fastened: its strength, heat path and softening come with it.</summary>

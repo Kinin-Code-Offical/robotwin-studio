@@ -232,7 +232,7 @@ namespace RobotWin.Studio.Pages
                         Edit("Malzeme değişti", () => o.Material = m);
                 };
                 Inspector.Children.Add(Labeled("Malzeme", mat));
-                Inspector.Children.Add(Note(MaterialCard(o.Material ?? "PLA")));   // [surface] Pages/WorldPage.Surface.cs
+                Inspector.Children.Add(MaterialTable(o.Material ?? "PLA"));   // [surface] a table of its numbers (Pages/WorldPage.Surface.cs)
                 Inspector.Children.Add(NumberField("Doluluk (%)", o.Infill * 100, v => Edit("Doluluk değişti", () => o.Infill = v / 100), 5, 100, "0"));
             }
 
