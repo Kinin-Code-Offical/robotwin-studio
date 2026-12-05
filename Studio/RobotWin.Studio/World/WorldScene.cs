@@ -1879,6 +1879,7 @@ namespace RobotWin.Studio.World
                         {
                             _drag = id;
                             _dragMoved = false;
+                            _dragFrom = (o.Pose.X, o.Pose.Y, o.Pose.Z);
                             _dragPlaneZ = o.Pose.Z;
                             _dragStartScreen = p;
                             _dragStartZ = o.Pose.Z;
@@ -2009,6 +2010,12 @@ namespace RobotWin.Studio.World
         /// <summary>[men-bos] Where the right button went down, until it moves away (then it pans).</summary>
         private Point? _rightDown;
 
+        /// <summary>Where the dragged object stood when the drag began.</summary>
+        private (double X, double Y, double Z) _dragFrom;
+
+        /// <summary>A drag begun (<see cref="BeginEdit"/>) that changed nothing: the page drops its undo step.</summary>
+        public event Action? EditDropped;
+
         /// <summary>[men-bos] A right-click on empty room (not dragged, nothing under it): the page opens its Add menu there.</summary>
         public event Action? EmptyRightClick;
 
@@ -2039,7 +2046,16 @@ namespace RobotWin.Studio.World
             if (EditorMouseUp(e)) return; // [terrain]
             if (_drag != null && _dragMoved && World?.Find(_drag) is { } o)
             {
-                EditCommitted?.Invoke($"{o.Name} taşındı ({o.Pose.X * 1000:F0}, {o.Pose.Y * 1000:F0}, {o.Pose.Z * 1000:F0} mm)");
+                // a drag let go where it began (the grid or a snap took it back) moved nothing: no "moved", no undo step
+                if (Math.Abs(o.Pose.X - _dragFrom.X) < 1e-9 && Math.Abs(o.Pose.Y - _dragFrom.Y) < 1e-9 && Math.Abs(o.Pose.Z - _dragFrom.Z) < 1e-9)
+                {
+                    EditDropped?.Invoke();
+                    _dragMoved = false;
+                }
+                else
+                {
+                    EditCommitted?.Invoke($"{o.Name} taşındı ({o.Pose.X * 1000:F0}, {o.Pose.Y * 1000:F0}, {o.Pose.Z * 1000:F0} mm)");
+                }
             }
 
             if (_drag != null && _dragMoved) TrySnapDropped(_drag);   // [objs] drop a wheel / propeller onto a shaft

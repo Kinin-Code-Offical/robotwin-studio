@@ -1056,6 +1056,15 @@ namespace RobotWin.Studio.Shell
             _active.WorldRedo.Clear();
         }
 
+        /// <summary>A change begun with <see cref="BeginWorldChange"/> that changed nothing: its undo step goes, the world stays saved.</summary>
+        public void DropWorldChange()
+        {
+            if (_active.World == null || _active.WorldUndo.Count == 0) return;
+            _active.WorldUndo.Pop();
+            _objectsBefore = null;
+            OnPropertyChanged(nameof(CanUndo));
+        }
+
         public void CommitWorldChange(string? status = null)
         {
             if (_active.World == null) return;

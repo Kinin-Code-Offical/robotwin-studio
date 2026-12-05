@@ -129,6 +129,7 @@ namespace RobotWin.Studio.Pages
                 if (IsVisible) Dispatcher.BeginInvoke(new Action(FollowCrossSelection), System.Windows.Threading.DispatcherPriority.Background);
             };
             Scene.BeginEdit += () => W.BeginWorldChange();
+            Scene.EditDropped += () => W.DropWorldChange();   // a drag let go where it began
             Scene.EmptyRightClick += ShowAddSearch;   // [men-bos] a right-click on empty room: the Add menu
             Scene.ObjectRightClick += OpenPartMenu;   // [montaj-ortami] on a part: its menu, as on its tree row
             Scene.TapeDrawn += OnTapeDrawn;
