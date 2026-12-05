@@ -9,7 +9,7 @@ namespace RobotWin.Studio.Shell
     public sealed class AppSettings
     {
         private static readonly string StorePath =
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RobotWinStudio", "settings.json");
+            Path.Combine(RobotWin.Studio.Shell.UserDirs.Roaming, "RobotWinStudio", "settings.json");
 
         public static AppSettings Current { get; } = Load();
 
@@ -298,7 +298,7 @@ namespace RobotWin.Studio.Shell
 
         /// <summary>Folder offered for new projects.</summary>
         public string ProjectFolder { get; set; } =
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "RobotWin");
+            Path.Combine(RobotWin.Studio.Shell.UserDirs.Documents, "RobotWin");
 
         /// <summary>[code] Folders opened on the code page from elsewhere on disk ("Klasör aç…").</summary>
         public List<string> CodeFolders { get; set; } = new List<string>();

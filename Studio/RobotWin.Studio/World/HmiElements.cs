@@ -278,7 +278,7 @@ namespace RobotWin.Studio.World
                 foreach (var e in items)
                 {
                     var ev = e;
-                    var row = new DockPanel { Margin = new Thickness(0, 1, 0, 1), Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = Lang.T("Tıklayın: onayla") };
+                    var row = new DockPanel { Margin = new Thickness(0, 1, 0, 1), Background = Brushes.Transparent, Cursor = Cursors.Hand };
                     var level = new Border
                     {
                         Background = ev.Alarm.Severity <= 1 ? Res("B.Danger") : ev.Alarm.Severity <= 3 ? Res("B.Warning") : Res("B.Info"),

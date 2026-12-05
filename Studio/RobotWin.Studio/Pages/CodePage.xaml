@@ -61,7 +61,7 @@
                         <Button x:Name="MoreButton" Style="{StaticResource Btn.Icon}" ToolTip="Dosya" Click="OnMore"><t:Icon Data="{StaticResource I.More}" Size="14"/></Button>
                     </StackPanel>
                 </DockPanel>
-                <TreeView x:Name="Explorer" BorderThickness="0" Background="Transparent" Margin="4,0,0,6"
+                <TreeView x:Name="Explorer" BorderThickness="0" Background="Transparent" Margin="4,0,0,6" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                           SelectedItemChanged="OnExplorerPick" MouseRightButtonUp="OnExplorerMenu" AllowDrop="True" Drop="OnExplorerDrop">
                     <TreeView.Resources>
                         <!-- The selected file: the theme's soft accent, not the system's white. -->

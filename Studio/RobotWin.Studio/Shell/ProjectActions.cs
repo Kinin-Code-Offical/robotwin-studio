@@ -19,14 +19,13 @@ namespace RobotWin.Studio.Shell
     internal static class ProjectActions
     {
         /// <summary>Where new projects go unless the user picks another place: Documents\RobotWin Projeleri.</summary>
-        public static string DefaultRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "RobotWin Projeleri");
+        public static string DefaultRoot => Path.Combine(RobotWin.Studio.Shell.UserDirs.Documents, "RobotWin Projeleri");
 
         /// <summary>The kinds a project's explorer can make: its key, its name, its icon, its file's extension.</summary>
         public static readonly (string Kind, string Name, string Icon, string Extension)[] Makeable =
         {
             ("project", "Devre ve kart", "I.Schematic", RobotWinFormats.ProjectExtension),
             ("model", "Parça", "I.Part", ModelDocument.Extension),
-            ("robot", "Robot", "I.Assembly", WorldDocument.Extension),   // [l6] a Montaj of its own
             ("world", "Dünya", "I.World", WorldDocument.Extension),
         };
 

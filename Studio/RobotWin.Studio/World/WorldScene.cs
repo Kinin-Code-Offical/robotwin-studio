@@ -1959,6 +1959,18 @@ namespace RobotWin.Studio.World
             UpdateCamera();
         }
 
+        /// <summary>[h-pan] Pans the camera by a drag of so many screen pixels (the bench's pan; the mouse's does the same).</summary>
+        public void PanBy(double dx, double dy)
+        {
+            var right = Vector3D.CrossProduct(_camera.LookDirection, new Vector3D(0, 0, 1));
+            right.Normalize();
+            var fwd = new Vector3D(_camera.LookDirection.X, _camera.LookDirection.Y, 0);
+            if (fwd.Length > 1e-6) fwd.Normalize();
+            double k = _distance * 0.0016;
+            _target += -right * dx * k + fwd * dy * k;
+            UpdateCamera();
+        }
+
         /// <summary>[men-bos] Where the right button went down, until it moves away (then it pans).</summary>
         private Point? _rightDown;
 

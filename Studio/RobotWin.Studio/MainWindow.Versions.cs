@@ -41,7 +41,7 @@ namespace RobotWin.Studio
         public void ShowProjectMap()
         {
             string? path = W.ActiveDocument.FilePath ?? W.FilePath;
-            string folder = path != null && Path.GetDirectoryName(Path.GetFullPath(path)) is { } dir ? dir : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            string folder = path != null && Path.GetDirectoryName(Path.GetFullPath(path)) is { } dir ? dir : RobotWin.Studio.Shell.UserDirs.Documents;
             var window = new ProjectMapWindow(this, folder);
             if (App.IsSnapshot)
             {

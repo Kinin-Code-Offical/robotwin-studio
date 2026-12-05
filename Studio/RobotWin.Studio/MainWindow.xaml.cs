@@ -111,6 +111,9 @@ namespace RobotWin.Studio
         /// <summary>--bench: run / stop the active world.</summary>
         public void RunWorldForBench() => _world.ToggleRun();
 
+        /// <summary>[h-pan] The World's camera panned sideways by so many screen pixels, as a right-button drag does.</summary>
+        public void PanWorldForBench(double dx) => _world.Scene.PanBy(dx, 0);
+
         /// <summary>[k16] What one edit of the world costs: the World page's refresh after a change (ms), and where the scene's went.</summary>
         public (double Ms, string Profile) EditWorldForBench() => _world.RefreshForBench();
 
@@ -489,6 +492,17 @@ namespace RobotWin.Studio
             FocusButton.Visibility = narrow;
             AppTitle.Visibility = narrower;
             QuickFile.Visibility = narrower;
+        }
+
+        /// <summary>[proje] The boards of the world on the World page (for the project explorer): their id and name.</summary>
+        internal System.Collections.Generic.IReadOnlyList<(string Id, string Name)> ActiveWorldBoards() =>
+            W.ActiveDocument?.Kind == DocumentKind.World ? _world.Boards() : System.Array.Empty<(string, string)>();
+
+        /// <summary>[proje] Opens a board of the active world on the circuit or code page.</summary>
+        internal void OpenWorldBoard(string id, string page)
+        {
+            if (!_world.OpenBoard(id)) return;
+            Navigate(page);
         }
 
         private void OnStateChanged()

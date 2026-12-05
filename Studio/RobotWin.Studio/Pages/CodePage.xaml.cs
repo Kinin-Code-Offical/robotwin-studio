@@ -268,7 +268,7 @@ namespace RobotWin.Studio.Pages
             if (boards.Items.Count == 0) boards.Items.Add(new TreeViewItem { Header = Muted("(kart yok)"), Focusable = false });
             var disk = Group("KOD KLASÖRLERİM", "Diskteki klasörler: " + WorkspaceRoot + " ve açtığınız diğer klasörler");
             foreach (var f in _folders.OfType<DiskCode>()) disk.Items.Add(FolderNode(f));
-            if (disk.Items.Count == 0) disk.Items.Add(new TreeViewItem { Header = Muted("(Yeni klasör ya da Klasör aç)"), Focusable = false });
+            if (disk.Items.Count == 0) disk.Items.Add(new TreeViewItem { Header = Muted("Klasör yok"), Focusable = false });
             Explorer.Items.Add(boards);
             Explorer.Items.Add(disk);
             _loading = false;

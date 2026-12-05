@@ -57,7 +57,7 @@ namespace RobotWin.Studio.Shell
         private static readonly string? TestPath = Environment.GetEnvironmentVariable("ROBOTWIN_WORKSPACES");
 
         private static string StorePath => string.IsNullOrWhiteSpace(TestPath)
-            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RobotWinStudio", "workspaces.json")
+            ? Path.Combine(RobotWin.Studio.Shell.UserDirs.Roaming, "RobotWinStudio", "workspaces.json")
             : TestPath!;
 
         private static readonly JsonSerializerOptions Json = new JsonSerializerOptions { WriteIndented = true };

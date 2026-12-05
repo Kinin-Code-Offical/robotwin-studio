@@ -497,6 +497,22 @@ namespace RobotWin.Studio.Pages
         /// [boards] Opens a board of the active world in the circuit, PCB and code pages: a board design directly, a plain
         /// Arduino / ESP32 component after turning it into a one-board design (its built-in program becomes editable code).
         /// </summary>
+        /// <summary>[proje] The world's boards: designs and plain Arduino / ESP32 / Pico boards, by name.</summary>
+        public System.Collections.Generic.IReadOnlyList<(string Id, string Name)> Boards()
+        {
+            if (World is not { } world) return Array.Empty<(string, string)>();
+            return world.Objects.Where(o => o.Kind == WorldObjectKind.Board || (o.PartId != null && Lib.Find(o.PartId)?.Symbol == SymbolKind.Board))
+                .Select(o => (o.Id, string.IsNullOrEmpty(o.Name) ? o.Id : o.Name)).ToList();
+        }
+
+        /// <summary>[proje] Opens a board of the world by its id (as <see cref="OpenBoard(WorldObject)"/>); false when there is none.</summary>
+        public bool OpenBoard(string id)
+        {
+            if (World?.Find(id) is not { } o) return false;
+            OpenBoard(o);
+            return true;
+        }
+
         public void OpenBoard(WorldObject o)
         {
             if (o.Kind == WorldObjectKind.Board)
@@ -664,10 +680,9 @@ namespace RobotWin.Studio.Pages
                 var mine = isA ? c.A : c.B;
                 var other = isA ? c.B : c.A;
                 var otherObj = world.Find(other.ObjectId);
-                var grid = new Grid { Margin = new Thickness(0, 0, 0, 4) };
-                grid.ColumnDefinitions.Add(new ColumnDefinition());
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                // [ui-dar] a cable a block of its own: its ends and the delete on one line, its values as a table, its gauge
+                // and length under them; side by side with the values, a narrow panel broke the values a letter a line
+                var grid = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
                 var sp = new StackPanel();
                 var dot = new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Margin = new Thickness(0, 0, 6, 0) };
                 try
@@ -679,9 +694,14 @@ namespace RobotWin.Studio.Pages
                     dot.Fill = Brushes.Orange;   // [palette] a cable's insulation when its colour cannot be read
                 }
 
-                var line = new StackPanel { Orientation = Orientation.Horizontal };
+                var line = new DockPanel();
+                dot.VerticalAlignment = VerticalAlignment.Center;
+                DockPanel.SetDock(dot, Dock.Left);
                 line.Children.Add(dot);
-                line.Children.Add(new TextBlock { Text = $"{mine.Pin} → {otherObj?.Name} {other.Pin}", TextTrimming = TextTrimming.CharacterEllipsis });
+                var del = new Button { Style = (Style)FindResource("Btn.Icon"), Width = 26, Height = 26, ToolTip = "Kabloyu sök", Content = new Theme.Icon { Data = (Geometry)FindResource("I.Delete"), Size = 13 } };
+                DockPanel.SetDock(del, Dock.Right);
+                line.Children.Add(del);
+                line.Children.Add(new TextBlock { Text = $"{mine.Pin} → {otherObj?.Name} {other.Pin}", TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
                 sp.Children.Add(line);
                 var (span, len, verdict, bad) = CableFit(c);
                 double drop = CableDrop(c);
@@ -696,25 +716,20 @@ namespace RobotWin.Studio.Pages
                 string cableId = c.Id;
                 sp.Background = Brushes.Transparent;
                 sp.Cursor = Cursors.Hand;
-                sp.ToolTip = Shell.Lang.T("Tıklayın: kablo sahnede vurgulanır");
                 sp.MouseLeftButtonUp += (_, _) => Scene.SelectCable(cableId);
                 grid.Children.Add(sp);
-                var awg = new ComboBox { Width = 64, Margin = new Thickness(4, 0, 4, 0), ToolTip = "Kablo kesiti (AWG)" };
+                var awg = new ComboBox { Width = 64, Margin = new Thickness(0, 0, 4, 0), ToolTip = "Kablo kesiti (AWG)" };
                 foreach (var g in new[] { 30, 28, 26, 24, 22, 20, 18, 16, 14, 12 }) awg.Items.Add(new ComboBoxItem { Content = g.ToString(CultureInfo.InvariantCulture), Tag = (double)g, IsSelected = Math.Abs(g - c.Awg) < 0.5 });
                 var cable = c;
                 awg.SelectionChanged += (_, _) =>
                 {
                     if (awg.SelectedItem is ComboBoxItem it && Math.Abs((double)it.Tag - cable.Awg) > 0.1) Edit("Kablo kesiti değişti", () => cable.Awg = (double)it.Tag);
                 };
-                var sizes = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                var sizes = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(14, 2, 0, 0) };
                 sizes.Children.Add(awg);
                 sizes.Children.Add(JumperLengthBox(cable));
-                Grid.SetColumn(sizes, 1);
                 grid.Children.Add(sizes);
-                var del = new Button { Style = (Style)FindResource("Btn.Icon"), Width = 26, Height = 26, ToolTip = "Kabloyu sök", Content = new Theme.Icon { Data = (Geometry)FindResource("I.Delete"), Size = 13 } };
                 del.Click += (_, _) => Edit("Kablo söküldü", () => world.Cables.Remove(cable));
-                Grid.SetColumn(del, 2);
-                grid.Children.Add(del);
                 Inspector.Children.Add(grid);
             }
         }

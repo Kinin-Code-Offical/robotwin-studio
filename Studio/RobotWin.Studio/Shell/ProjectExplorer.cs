@@ -54,6 +54,14 @@ namespace RobotWin.Studio.Shell
             _settle.Tick += async (_, _) =>
             {
                 _settle.Stop();
+                // a row's menu is open: the list waits for it to close (rebuilding the rows took the menu's row away and
+                // closed it under the mouse, each time the open world was saved)
+                if (MenuOpen())
+                {
+                    _settle.Start();
+                    return;
+                }
+
                 await Rescan();
             };
 
@@ -161,8 +169,7 @@ namespace RobotWin.Studio.Shell
             foreach (var (kind, name, icon, _) in ProjectActions.Makeable)
             {
                 var k = kind;
-                var item = Item("Yeni " + name.ToLower(CultureInfo.GetCultureInfo("tr-TR")), () => _main.AddToProject(k));
-                item.Header = Lang.T("Yeni") + " " + Lang.T(name).ToLower(CultureInfo.CurrentCulture);
+                var item = Item(name, () => _main.AddToProject(k));
                 item.Icon = MenuIcon(icon);
                 menu.Items.Add(item);
             }
@@ -271,6 +278,9 @@ namespace RobotWin.Studio.Shell
             }
         }
 
+        /// <summary>Whether a row's menu (or the list's own) is open now.</summary>
+        private bool MenuOpen() => _list.Children.OfType<FrameworkElement>().Any(r => r.ContextMenu is { IsOpen: true });
+
         /// <summary>Watches the folder (and below) for RobotWin documents made, saved, renamed or deleted.</summary>
         private void Watch(string? folder)
         {
@@ -309,7 +319,7 @@ namespace RobotWin.Studio.Shell
 
         private static readonly (string Kind, string Heading)[] Groups =
         {
-            ("project", "Devreler ve kartlar"), ("robot", "Robotlar"), ("model", "Parçalar"), ("world", "Dünyalar"), ("analysis", "Çalışmalar"), ("recording", "Kayıtlar"),
+            ("project", "Devreler ve kartlar"), ("robot", "Montajlar"), ("model", "Parçalar"), ("world", "Dünyalar"), ("analysis", "Çalışmalar"), ("recording", "Kayıtlar"),
             ("part", "Kütüphane parçaları"), ("library", "Kütüphaneler"),
         };
 
@@ -340,7 +350,7 @@ namespace RobotWin.Studio.Shell
                 foreach (var (kind, kindName, icon, _) in ProjectActions.Makeable)
                 {
                     var k = kind;
-                    _list.Children.Add(Start(icon, Lang.T("Yeni") + " " + Lang.T(kindName).ToLower(CultureInfo.CurrentCulture), () => _main.AddToProject(k)));
+                    _list.Children.Add(Start(icon, kindName, () => _main.AddToProject(k)));
                 }
 
                 _list.Children.Add(Start("I.Import", "İçe aktar…", () => _main.ImportIntoProject()));
@@ -357,6 +367,7 @@ namespace RobotWin.Studio.Shell
                 {
                     _list.Children.Add(Row(e));
                     if (kind == "project" && _active != null && string.Equals(e.Path, _active, StringComparison.OrdinalIgnoreCase)) Views(e);
+                    if (kind == "world" && _active != null && string.Equals(e.Path, _active, StringComparison.OrdinalIgnoreCase)) WorldBoards();
                 }
             }
         }
@@ -372,6 +383,21 @@ namespace RobotWin.Studio.Shell
                 if (current == p) row.SetResourceReference(Panel.BackgroundProperty, "B.Selection");
                 _pageRows[p] = row;
                 _list.Children.Add(row);
+            }
+        }
+
+        /// <summary>
+        /// [proje] The open world's boards under it (an Arduino, an ESP32, a board designed for it), each with its circuit
+        /// and its code: a template's world holds them inside it, and the project showed the world alone.
+        /// </summary>
+        private void WorldBoards()
+        {
+            foreach (var (id, name) in _main.ActiveWorldBoards())
+            {
+                string boardId = id;
+                _list.Children.Add(Start("I.Chip", name, () => _main.OpenWorldBoard(boardId, "schematic"), 26));
+                _list.Children.Add(Start("I.Schematic", "Devre", () => _main.OpenWorldBoard(boardId, "schematic"), 44));
+                _list.Children.Add(Start("I.Chip", "Kod", () => _main.OpenWorldBoard(boardId, "code"), 44));
             }
         }
 

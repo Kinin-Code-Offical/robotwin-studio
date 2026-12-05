@@ -24,7 +24,7 @@ namespace RobotWin.Studio.Libraries
 
         /// <summary>Arduino libraries installed from the Kütüphane page (passed to arduino-cli with --libraries).</summary>
         public static string ArduinoFolder { get; } =
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RobotWinStudio", "Arduino", "libraries");
+            Path.Combine(RobotWin.Studio.Shell.UserDirs.Roaming, "RobotWinStudio", "Arduino", "libraries");
 
         public static event EventHandler? Changed;
 

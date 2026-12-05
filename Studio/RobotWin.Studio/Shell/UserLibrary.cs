@@ -14,7 +14,7 @@ namespace RobotWin.Studio.Shell
     public static class UserLibrary
     {
         public static string Folder { get; } =
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RobotWinStudio", "Library");
+            Path.Combine(RobotWin.Studio.Shell.UserDirs.Roaming, "RobotWinStudio", "Library");
 
         /// <summary>Ids of parts that came from the user library (for the "Kullanıcı" badge).</summary>
         public static HashSet<string> PartIds { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

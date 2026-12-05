@@ -37,9 +37,9 @@ namespace RobotWin.Studio.Firmware
     public static partial class ArduinoCompiler
     {
         public static string BuildRoot { get; } =
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RobotWinStudio", "Build");
+            Path.Combine(RobotWin.Studio.Shell.UserDirs.Local, "RobotWinStudio", "Build");
 
-        private static string LocalAppData => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        private static string LocalAppData => RobotWin.Studio.Shell.UserDirs.Local;
 
         /// <summary>[setup] The Arduino compiler that comes with the app: arduino-cli with the AVR core and the library list.</summary>
         public static string BundledCli => Path.Combine(AppContext.BaseDirectory, "tools", "arduino", "arduino-cli.exe");
@@ -127,8 +127,8 @@ namespace RobotWin.Studio.Firmware
             var candidates = new List<string>
             {
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Arduino CLI", "arduino-cli.exe"),
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Arduino CLI", "arduino-cli.exe"),
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WinGet", "Links", "arduino-cli.exe")
+                Path.Combine(RobotWin.Studio.Shell.UserDirs.Local, "Programs", "Arduino CLI", "arduino-cli.exe"),
+                Path.Combine(RobotWin.Studio.Shell.UserDirs.Local, "Microsoft", "WinGet", "Links", "arduino-cli.exe")
             };
             foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(Path.PathSeparator))
             {
@@ -198,7 +198,7 @@ namespace RobotWin.Studio.Firmware
         public static IReadOnlyList<string> LibraryRoots => new[]
         {
             RobotWin.Studio.Libraries.LibraryManager.ArduinoFolder,
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Arduino", "libraries")
+            Path.Combine(RobotWin.Studio.Shell.UserDirs.Documents, "Arduino", "libraries")
         }.Concat(SessionLibraryRoots).ToList();
 
         /// <summary>Library folders for this run only (snapshots use a temporary one, never the user's).</summary>

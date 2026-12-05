@@ -13,7 +13,7 @@ namespace RobotWin.Studio.Shell
     public sealed class PluginSettings
     {
         private static readonly string StorePath =
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RobotWinStudio", "plugins.json");
+            Path.Combine(RobotWin.Studio.Shell.UserDirs.Roaming, "RobotWinStudio", "plugins.json");
 
         /// <summary>Plugin ids not to load.</summary>
         public List<string> Disabled { get; set; } = new List<string>();

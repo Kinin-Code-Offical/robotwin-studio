@@ -45,7 +45,7 @@ namespace RobotWin.Studio.Editor.Completion
         public DateTime Updated { get; }
 
         /// <summary>The compiler's data folder (the app sets it to its bundled compiler's; Arduino15 otherwise).</summary>
-        public static string DataFolder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Arduino15");
+        public static string DataFolder { get; set; } = Path.Combine(RobotWin.Studio.Shell.UserDirs.Local, "Arduino15");
 
         public static string DefaultPath => Path.Combine(DataFolder, "library_index.json");
 

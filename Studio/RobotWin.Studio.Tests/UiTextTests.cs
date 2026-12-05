@@ -57,7 +57,7 @@ public class UiTextTests
         @"(Status|Say|Tip|Caption|Note|Text\s*=|ToolTip\s*=|Header\s*=|Append|DrawText\(T|DrawText\(F)\s*\(?\s*(?:[\w.]*Lang\.T\()?\s*\$?@?""((?:[^""\\]|\\.)*)""");
 
     /// <summary>Saying what to do, or what will show up here once something runs: an empty panel says its state instead.</summary>
-    private static readonly Regex HowTo = new Regex("(?<![a-zçğıöşü])(tıklayın|seçin|basın|sürükleyin|ekleyin|yazın|çizin|açın|görürsünüz)(?![a-zçğıöşü])|burada görünür|çalışırken görünür");
+    private static readonly Regex HowTo = new Regex("(?<![a-zçğıöşü])(tıklayın|seçin|basın|sürükleyin|ekleyin|yazın|çizin|açın|görürsünüz)(?![a-zçğıöşü])|burada görünür|çalışırken görünür", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     [Fact]
     public void NoTextSaysWhatToClick()

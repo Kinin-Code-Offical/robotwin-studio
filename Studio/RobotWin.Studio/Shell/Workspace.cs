@@ -1087,7 +1087,7 @@ namespace RobotWin.Studio.Shell
     public static class RecentFiles
     {
         private static string StorePath =>
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RobotWinStudio", "recent.txt");
+            Path.Combine(RobotWin.Studio.Shell.UserDirs.Roaming, "RobotWinStudio", "recent.txt");
 
         public static int Limit { get; set; } = 10;
 

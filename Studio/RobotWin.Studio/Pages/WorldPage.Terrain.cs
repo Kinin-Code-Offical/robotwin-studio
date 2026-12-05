@@ -300,7 +300,6 @@ namespace RobotWin.Studio.Pages
                 Palette.Children.Add(NumberField("Yön (°)  Q / E", brush.Angle, v => brush.Angle = v, -360, 360, "0"));
             }
 
-            Palette.Children.Add(Tip("Tıklayın: şekil zemine eklenir (Shift: ters, ör. tümsek yerine çukur). Not: dikey yüzler bir hücre genişliğinde eğime dönüşür; keskin bordür/basamak için Nesneler'den katı parça koyun."));
         }
 
         private void BuildLayerList(TerrainBrush brush, TerrainMap map)

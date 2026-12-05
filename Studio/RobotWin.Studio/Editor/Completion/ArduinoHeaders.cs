@@ -57,7 +57,7 @@ namespace RobotWin.Studio.Editor.Completion
             }
             else
             {
-                string data = arduinoData ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Arduino15");
+                string data = arduinoData ?? Path.Combine(RobotWin.Studio.Shell.UserDirs.Local, "Arduino15");
                 string avr = Path.Combine(data, "packages", "arduino", "hardware", "avr");
                 string? core = Directory.Exists(avr) ? Directory.GetDirectories(avr).OrderBy(VersionKey).LastOrDefault() : null;
                 if (core != null)

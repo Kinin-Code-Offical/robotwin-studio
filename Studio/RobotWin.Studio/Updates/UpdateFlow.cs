@@ -119,7 +119,7 @@ namespace RobotWin.Studio.Updates
             // FOLDERID_Downloads has no Environment.SpecialFolder value; it lives next to Documents on every Windows.
             string user = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             string dl = Path.Combine(user, "Downloads");
-            return Directory.Exists(dl) ? dl : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            return Directory.Exists(dl) ? dl : RobotWin.Studio.Shell.UserDirs.Documents;
         }
 
         public static void Reveal(string path)

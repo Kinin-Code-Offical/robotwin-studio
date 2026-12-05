@@ -406,7 +406,7 @@ namespace RobotWin.Studio
                 }
                 else
                 {
-                    string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RobotWinStudio");
+                    string dir = Path.Combine(RobotWin.Studio.Shell.UserDirs.Roaming, "RobotWinStudio");
                     Directory.CreateDirectory(dir);
                     string log = Path.Combine(dir, "crash.log");
                     if (File.Exists(log) && new FileInfo(log).Length > 5 * 1024 * 1024) File.Move(log, log + ".old", true);
@@ -761,6 +761,9 @@ namespace RobotWin.Studio
             // [bigscene] Above the frames' own priority: a scene whose frames take longer than the frame interval keeps the
             // renderer always due, and a Background timer (the default) then never ran: the measurement never ended.
             var timer = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(100) };
+            int panStep = 0;
+            var panTimer = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(8) };   // a mouse's moves, faster than frames
+            panTimer.Tick += (_, _) => window.PanWorldForBench(++panStep % 240 < 120 ? 6 : -6);
             timer.Tick += (_, _) =>
             {
                 double elapsed = (DateTime.Now - phaseStart).TotalSeconds;
@@ -790,6 +793,16 @@ namespace RobotWin.Studio
                     case 1 when elapsed > 1.5:
                         log.AppendLine($"{templates[index].Id,-14} durgun     {Perf.EndRecording()}");
                         log.AppendLine($"{string.Empty,-14} yükleme    {window.WorldLoadProfile}");   // [perf] where opening it went
+                        // [h-pan] the camera dragged sideways a step every frame, as a right-button pan does
+                        Write($"{templates[index].Id,-14} kaydırılıyor…");
+                        phase = 4;
+                        phaseStart = DateTime.Now;
+                        Perf.BeginRecording();
+                        panTimer.Start();
+                        break;
+                    case 4 when elapsed > 1.5:
+                        panTimer.Stop();
+                        log.AppendLine($"{templates[index].Id,-14} kaydırma   {Perf.EndRecording()}");
                         var edited = window.EditWorldForBench();   // [k16] what an edit costs: the page's refresh, twice (the second warm)
                         edited = window.EditWorldForBench();
                         log.AppendLine(string.Format(CultureInfo.InvariantCulture, "{0,-14} düzenleme  {1:F0} ms · {2}", string.Empty, edited.Ms, edited.Profile));

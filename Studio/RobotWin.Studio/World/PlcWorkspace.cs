@@ -291,7 +291,7 @@ namespace RobotWin.Studio.World
             if (line > 0)
             {
                 row.Cursor = Cursors.Hand;
-                row.ToolTip = Lang.T("Tıklayın: satıra git");
+                row.ToolTip = null;
                 row.MouseLeftButtonUp += (_, _) => GoToLine(line);
             }
 

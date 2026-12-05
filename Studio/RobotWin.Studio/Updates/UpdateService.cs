@@ -85,10 +85,10 @@ namespace RobotWin.Studio.Updates
         private static readonly HttpClient Http = CreateClient();
 
         /// <summary>%APPDATA%\RobotWinStudio\updates: cached API answers and the read/unread state.</summary>
-        public static string DataFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RobotWinStudio", "updates");
+        public static string DataFolder => Path.Combine(RobotWin.Studio.Shell.UserDirs.Roaming, "RobotWinStudio", "updates");
 
         /// <summary>%LOCALAPPDATA%\RobotWinStudio\Updates: downloaded installers (cleaned up on the next start).</summary>
-        public static string DownloadFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RobotWinStudio", "Updates");
+        public static string DownloadFolder => Path.Combine(RobotWin.Studio.Shell.UserDirs.Local, "RobotWinStudio", "Updates");
 
         private static HttpClient CreateClient()
         {

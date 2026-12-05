@@ -624,7 +624,7 @@ namespace RobotWin.Studio.Pages
 
         private void OnOpenDataFolder(object sender, RoutedEventArgs e)
         {
-            string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RobotWinStudio");
+            string dir = Path.Combine(RobotWin.Studio.Shell.UserDirs.Roaming, "RobotWinStudio");
             Directory.CreateDirectory(dir);
             Process.Start(new ProcessStartInfo("explorer.exe", "\"" + dir + "\"") { UseShellExecute = true });
         }

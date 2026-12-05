@@ -277,7 +277,7 @@ namespace RobotWin.Studio.Pages
 
             Card("Tanılama", "Bir sorunu bildirirken işe yarayan dosyalar.", c =>
             {
-                string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RobotWinStudio");
+                string dir = Path.Combine(RobotWin.Studio.Shell.UserDirs.Roaming, "RobotWinStudio");
                 string log = Path.Combine(dir, "crash.log");
                 c.Children.Add(new TextBlock
                 {

@@ -20,7 +20,7 @@ namespace RobotWin.Studio.Shell
         private const string Classes = @"Software\Classes\";
 
         public static string IconFolder { get; } =
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RobotWinStudio", "Icons");
+            Path.Combine(RobotWin.Studio.Shell.UserDirs.Local, "RobotWinStudio", "Icons");
 
         private static string ExePath => Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "RobotWinStudio.exe");
 

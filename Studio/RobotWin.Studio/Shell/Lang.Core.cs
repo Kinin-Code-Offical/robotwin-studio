@@ -106,7 +106,7 @@ namespace RobotWin.Studio.Shell
         public static bool Active => Current != "tr" && (Exact.Count > 0 || Patterns.Count > 0);
 
         /// <summary>Folder of the user's own packs (one JSON per language; its file name is its id).</summary>
-        public static string UserFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RobotWin", "lang");
+        public static string UserFolder => Path.Combine(RobotWin.Studio.Shell.UserDirs.Roaming, "RobotWin", "lang");
 
         /// <summary>The languages to choose from: Turkish, the built-in packs and the user's.</summary>
         public static List<(string Id, string Name)> Available()

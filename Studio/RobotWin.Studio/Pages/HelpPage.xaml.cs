@@ -513,7 +513,7 @@ namespace RobotWin.Studio.Pages
         {
             var um = UpdateManager.Current;
             var info = um.Install;
-            string data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RobotWinStudio");
+            string data = Path.Combine(RobotWin.Studio.Shell.UserDirs.Roaming, "RobotWinStudio");
             return "## Bu kopya\n\n| | |\n| --- | --- |\n" +
                    $"| Sürüm | **{um.CurrentVersion}** |\n" +
                    $"| Kurulum | {info.ModeText} · {info.ContentText} |\n" +
@@ -552,7 +552,7 @@ namespace RobotWin.Studio.Pages
             buttons.Children.Add(ActionButton("Haberler", () => Open(_newsTopic, null)));
             buttons.Children.Add(ActionButton("Ayar ve günlük klasörünü aç", () =>
             {
-                string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RobotWinStudio");
+                string dir = Path.Combine(RobotWin.Studio.Shell.UserDirs.Roaming, "RobotWinStudio");
                 Directory.CreateDirectory(dir);
                 OpenUrl(dir);
             }));

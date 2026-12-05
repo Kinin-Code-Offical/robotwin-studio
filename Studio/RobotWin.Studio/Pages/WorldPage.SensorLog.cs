@@ -140,7 +140,7 @@ namespace RobotWin.Studio.Pages
             if (folder == null)
             {
                 string stem = string.Concat((string.IsNullOrWhiteSpace(World?.Title) ? Shell.Lang.T("Dünya") : World!.Title).Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
-                folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "RobotWin", Shell.Lang.T("Sensör kayıtları"),
+                folder = Path.Combine(RobotWin.Studio.Shell.UserDirs.Documents, "RobotWin", Shell.Lang.T("Sensör kayıtları"),
                     stem + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture));
             }
 

@@ -617,6 +617,12 @@ namespace RobotWin.Studio.Shell
             }
         }
 
+        /// <summary>
+        /// [ui-dar] How narrow a side panel may be dragged: its rows (a label, a value, a unit) still fit. At 180 px a
+        /// panel's content no longer fitted and was cut on its left, the header's title with it.
+        /// </summary>
+        private const double SideMin = 240;
+
         private void Sizes()
         {
             bool left = !_collapsed && _items.Any(i => i.Place == DockPlace.Left);
@@ -625,9 +631,9 @@ namespace RobotWin.Studio.Shell
             bool anyBottom = !_collapsed && _items.Any(i => i.Place == DockPlace.Bottom);
             bool bottom = anyBottom && !_bottomHidden;
             bool folded = anyBottom && _bottomHidden;   // [fold] only its tab strip: a tab opens it again
-            Column(_leftCol, left, leftMin ? StripWidth : _leftWidth, leftMin ? StripWidth : 180);
+            Column(_leftCol, left, leftMin ? StripWidth : _leftWidth, leftMin ? StripWidth : SideMin);
             Column(_leftCol + 1, left, 1, 0);
-            Column(_rightCol, right, rightMin ? StripWidth : _rightWidth, rightMin ? StripWidth : 180);
+            Column(_rightCol, right, rightMin ? StripWidth : _rightWidth, rightMin ? StripWidth : SideMin);
             Column(_rightCol - 1, right, 1, 0);
             _leftSplit.Visibility = left && !leftMin ? Visibility.Visible : Visibility.Collapsed;
             _rightSplit.Visibility = right && !rightMin ? Visibility.Visible : Visibility.Collapsed;
@@ -661,8 +667,8 @@ namespace RobotWin.Studio.Shell
         /// <summary>Remembers sizes the user changed with the splitters before the layout is rebuilt.</summary>
         private void CaptureSizes()
         {
-            if (_leftShown) _leftWidth = Math.Max(180, Width(_leftCol));
-            if (_rightShown) _rightWidth = Math.Max(180, Width(_rightCol));
+            if (_leftShown) _leftWidth = Math.Max(SideMin, Width(_leftCol));
+            if (_rightShown) _rightWidth = Math.Max(SideMin, Width(_rightCol));
             if (_bottomShown) _bottomHeight = Math.Max(36, _bottomRow.Height.IsAbsolute ? _bottomRow.Height.Value : _bottomRow.ActualHeight);
             CaptureWeights();
 
@@ -1341,7 +1347,7 @@ namespace RobotWin.Studio.Shell
         private static readonly string? TestPath = Environment.GetEnvironmentVariable("ROBOTWIN_LAYOUT");
 
         private static readonly string StorePath = string.IsNullOrWhiteSpace(TestPath)
-            ? System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RobotWinStudio", "layout.json")
+            ? System.IO.Path.Combine(RobotWin.Studio.Shell.UserDirs.Roaming, "RobotWinStudio", "layout.json")
             : TestPath;
 
         /// <summary>ROBOTWIN_LAYOUT points the store at a test file (layout round-trip checks).</summary>

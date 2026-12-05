@@ -164,7 +164,7 @@ namespace RobotWin.Studio.Shell
 
         // ================================================================ crash note
 
-        private static string SessionFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RobotWinStudio", "session.lock");
+        private static string SessionFile => Path.Combine(RobotWin.Studio.Shell.UserDirs.Roaming, "RobotWinStudio", "session.lock");
 
         /// <summary>The last run ended without closing (a crash, a power cut): the start page points at the autosaves.</summary>
         public static bool CrashedLastTime { get; private set; }

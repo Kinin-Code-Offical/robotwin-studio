@@ -536,7 +536,7 @@ namespace RobotWin.Studio.World
         private void Save(ExperimentResult r)
         {
             string stem = string.Concat(r.Spec.Name.Select(ch => Path.GetInvalidFileNameChars().Contains(ch) ? '_' : ch));
-            string folder = Path.Combine(_outRoot ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "RobotWin", Shell.Lang.T("Deneyler")),
+            string folder = Path.Combine(_outRoot ?? Path.Combine(RobotWin.Studio.Shell.UserDirs.Documents, "RobotWin", Shell.Lang.T("Deneyler")),
                 stem + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture));
             try
             {
