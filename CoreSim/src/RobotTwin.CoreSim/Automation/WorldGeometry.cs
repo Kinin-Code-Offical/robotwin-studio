@@ -82,7 +82,7 @@ namespace RobotTwin.CoreSim.Automation
                         var mb = mesh.Bounds;
                         mesh.Translate(new Vec3(-(mb.Min.X + mb.Max.X) / 2, -(mb.Min.Y + mb.Max.Y) / 2, -mb.Min.Z));
                         var b = mesh.Bounds;
-                        double density = MechatronicSystem.DensityOf(o.Material) * Math.Max(0.05, o.Infill);
+                        double density = MechatronicSystem.EffectiveDensity(o.Material, o.Infill);   // infill lightens a print only, as the part editor weighs it
                         double mass = Math.Abs(MassProperties.FromMesh(mesh, density).Mass);
                         return new WorldBodyGeometry { Min = b.Min, Max = b.Max, Shape = "mesh", Mesh = mesh, MassKg = Math.Max(1e-4, mass) };
                     }
@@ -190,7 +190,8 @@ namespace RobotTwin.CoreSim.Automation
 
         private static WorldBodyGeometry BodyGeometry(WorldObject o)
         {
-            double density = MechatronicSystem.DensityOf(o.Material == "KAUÇUK" ? "ABS" : o.Material) * Math.Max(0.05, o.Infill);
+            // infill lightens a print only (walls and skins solid, as the part editor weighs it); a metal or wood body is solid
+            double density = o.Material == "KAUÇUK" ? MechatronicSystem.DensityOf("ABS") : MechatronicSystem.EffectiveDensity(o.Material, o.Infill);
             switch (o.Shape)
             {
                 case "wheel":

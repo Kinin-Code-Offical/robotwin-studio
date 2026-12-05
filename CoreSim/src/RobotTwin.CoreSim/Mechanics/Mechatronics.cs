@@ -476,9 +476,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (a.ChassisMesh != null)
             {
                 ChassisModel = MeshModel.FromEmbedded(a.ChassisMesh);
-                string mat = (a.ChassisMaterial ?? "PLA").ToUpperInvariant();
-                bool printed = mat == "PLA" || mat == "PETG" || mat == "ABS" || mat == "NAYLON" || mat == "NYLON";
-                double density = printed ? MaterialDensity.Printed(DensityOf(a.ChassisMaterial ?? "PLA"), a.ChassisInfill) : DensityOf(a.ChassisMaterial ?? "PLA");
+                double density = EffectiveDensity(a.ChassisMaterial ?? "PLA", a.ChassisInfill);
                 var mp = a.ChassisMassOverride is double m && m > 0 ? MassProperties.FromMeshWithMass(ChassisModel, m) : MassProperties.FromMesh(ChassisModel, density);
                 parts.Add(new MassPart(mp, Vec3.Zero));
                 MassBreakdown.Add(("Gövde modeli (" + (string.IsNullOrEmpty(a.ChassisMeshName) ? "3B" : a.ChassisMeshName) + ")", mp.Mass));
@@ -585,6 +583,20 @@ namespace RobotTwin.CoreSim.Mechanics
                 w.Wheel.LateralStiffness = 18 * body.Mass * 9.81;
             }
         }
+
+        /// <summary>
+        /// Whether a material is an FDM print, so its infill lightens it: PLA, PETG, ABS, nylon (and no material, which
+        /// is PLA). A metal, wood or glass part is solid whatever its infill says.
+        /// </summary>
+        public static bool IsPrinted(string? material) =>
+            (material ?? string.Empty).ToUpperInvariant() is "" or "PLA" or "PETG" or "ABS" or "NAYLON" or "NYLON";
+
+        /// <summary>
+        /// A body's density with its infill (kg/m³): a print's solid walls and skins plus its infill
+        /// (<see cref="MaterialDensity.Printed"/>, as the part editor weighs it), any other material solid.
+        /// </summary>
+        public static double EffectiveDensity(string? material, double infill) =>
+            IsPrinted(material) ? MaterialDensity.Printed(DensityOf(material ?? string.Empty), infill) : DensityOf(material ?? string.Empty);
 
         public static double DensityOf(string material) => (material ?? string.Empty).ToUpperInvariant() switch
         {
