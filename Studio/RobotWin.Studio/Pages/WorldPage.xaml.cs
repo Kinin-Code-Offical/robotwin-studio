@@ -110,6 +110,7 @@ namespace RobotWin.Studio.Pages
             };
             Scene.SelectionChanged += _ =>
             {
+                _treeLink = null;   // [montaj-ortami] a picked mate or joint row lets go (its own click picks it again after)
                 BuildInspector();
                 if (TabScene.IsChecked == true) BuildPalette();
                 // [crossprobe] a circuit part picked in the Montaj is picked in its circuit and on its PCB too
@@ -128,6 +129,7 @@ namespace RobotWin.Studio.Pages
             };
             Scene.BeginEdit += () => W.BeginWorldChange();
             Scene.EmptyRightClick += ShowAddSearch;   // [men-bos] a right-click on empty room: the Add menu
+            Scene.ObjectRightClick += OpenPartMenu;   // [montaj-ortami] on a part: its menu, as on its tree row
             Scene.TapeDrawn += OnTapeDrawn;
             Scene.LiquidFillRequested += OnLiquidFill;   // [fir-sivi] Pages/WorldPage.PaintBrushes.cs
             Scene.LiquidPourRequested += OnLiquidPour;
@@ -166,6 +168,7 @@ namespace RobotWin.Studio.Pages
             W.WorldChanged += (_, _) =>
             {
                 if (W.ActiveWorld != null && W.ActiveWorld == _shown && !_terrainQuiet && !_hmiQuiet) Refresh(); // [terrain] strokes do not rebuild the scene; [hmi] nor do panel edits
+                if (_massShown) ShowMassCard();   // [montaj-ortami] the mass card follows the assembly
                 if (!_hmiQuiet) _hmiDesigner?.Rebind(W.ActiveWorld);   // [hmi-designer] an undo hands it the world as it is now
                 if (_dockHmi != null && DockShowing("hmi", _dockHmi)) BuildHmiPanel();   // [hmi] the panel as it is now
             };

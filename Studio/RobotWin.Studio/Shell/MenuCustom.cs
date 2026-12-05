@@ -28,6 +28,9 @@ namespace RobotWin.Studio.Shell
 
         private static bool IsMine(object item) => Ours.TryGetValue(item, out _);
 
+        /// <summary>[montaj-ortami] The tag of a menu's icon row: it stays on top, above the pinned items.</summary>
+        public const string TopTag = "menu-top";
+
         /// <summary>An item's key: its Turkish words (the settings do not change with the language).</summary>
         public static string KeyOf(MenuItem item)
         {
@@ -65,8 +68,11 @@ namespace RobotWin.Studio.Shell
             var s = AppSettings.Current;
             var pinned = named.Where(m => s.MenuPinned.Contains(KeyOf(m))).OrderBy(m => s.MenuPinned.IndexOf(KeyOf(m))).ToList();
             var hidden = named.Where(m => s.MenuHidden.Contains(KeyOf(m)) && !pinned.Contains(m)).ToList();
-            var rest = items.Where(x => !pinned.Contains(x) && !hidden.Contains(x)).ToList();
-            var arranged = new List<object>(pinned);
+            var top = items.Where(x => x is FrameworkElement { Tag: TopTag }).ToList();
+            var rest = items.Where(x => !pinned.Contains(x) && !hidden.Contains(x) && !top.Contains(x)).ToList();
+            var arranged = new List<object>(top);
+            if (top.Count > 0 && pinned.Count > 0) arranged.Add(Mine(new Separator()));
+            arranged.AddRange(pinned);
             if (pinned.Count > 0) arranged.Add(Mine(new Separator()));
             arranged.AddRange(rest);
             menu.Items.Clear();

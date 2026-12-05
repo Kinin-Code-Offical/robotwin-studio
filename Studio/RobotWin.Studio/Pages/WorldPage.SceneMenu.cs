@@ -51,6 +51,14 @@ namespace RobotWin.Studio.Pages
             var menu = new ContextMenu();
             var world = World;
             var o = id != null ? world?.Find(id) : null;
+            if (o != null)
+            {
+                // [montaj-ortami] its most used commands as icons on top, then its own links, then the rest (Pages/WorldPage.PartMenu.cs)
+                menu.Items.Add(MenuIconRow(menu, o));
+                if (LinksMenu(o) is { } links) menu.Items.Add(links);
+                menu.Items.Add(new Separator());
+            }
+
             if (o != null && (o.Kind == WorldObjectKind.Board || (o.PartId != null && Lib.Find(o.PartId)?.Symbol == RobotTwin.CoreSim.Design.SymbolKind.Board)))
             {
                 // a board (an Arduino, an ESP32, one designed for the world): its code and its circuit first, as its own things
@@ -60,34 +68,19 @@ namespace RobotWin.Studio.Pages
                 menu.Items.Add(new Separator());
             }
 
-            if (o != null)
-            {
-                menu.Items.Add(MenuEntry("Kes", "Ctrl+X", () => { Scene.Select(o.Id); CutSelection(); }));
-                menu.Items.Add(MenuEntry("Kopyala", "Ctrl+C", () => { Scene.Select(o.Id); CopySelection(); }));
-            }
-
             menu.Items.Add(MenuEntry("Yapıştır", "Ctrl+V", () => PasteClipboard(false), _clipboard != null));
             if (o != null)
             {
                 menu.Items.Add(MenuEntry("Bunun üstüne takılı olarak yapıştır", "Ctrl+Shift+V", () => { Scene.Select(o.Id); PasteClipboard(true); }, _clipboard != null));
                 menu.Items.Add(new Separator());
-                menu.Items.Add(MenuEntry("Yeniden adlandır", "F2", () => StartRename(o.Id)));
-                menu.Items.Add(MenuEntry(WorldBuilding.IsActive(o) ? "Devre dışı bırak" : "Etkinleştir", "Alt+Shift+A", () => ToggleActive(o)));   // [active]
-                menu.Items.Add(MenuEntry("Çoğalt", "Ctrl+D", () => { Scene.Select(o.Id); Duplicate(); }));
                 menu.Items.Add(MenuEntry("Desenle çoğalt…", string.Empty, () =>   // [pattern] a row or a ring of copies
                 {
                     if (!SelectionIds().Contains(o.Id)) Scene.Select(o.Id);
                     ShowPatternDialog();
                 }));
-                menu.Items.Add(MenuEntry("Sil (takılı olanlarla)", "Del", () => { Scene.Select(o.Id); Delete(); }));
                 menu.Items.Add(MenuEntry("Yalnız bunu sil (takılı olanlar kalır)", null, () => DeleteOnly(o)));
                 menu.Items.Add(new Separator());
                 menu.Items.Add(AnchorMenu(o));   // [cap-nokta]
-                menu.Items.Add(MenuEntry("Odakla", "F", () =>
-                {
-                    Scene.Select(o.Id);
-                    Scene.FrameSelected();
-                }));
                 menu.Items.Add(MenuEntry("Görünüme taşı", "Ctrl+Alt+F", () => { Scene.Select(o.Id); MoveToView(); }));
                 menu.Items.Add(MenuEntry("Görünümle hizala", "Ctrl+Shift+F", () => { Scene.Select(o.Id); AlignWithView(); }));   // [align-view]
                 menu.Items.Add(MenuEntry("Görünümü seçime hizala", string.Empty, () => { Scene.Select(o.Id); AlignViewToSelected(); }));
@@ -104,6 +97,15 @@ namespace RobotWin.Studio.Pages
             menu.Items.Add(CreateMenu());
             if (id != null) AddToolItems(menu, id);   // [pid] PID tuner, arm kinematics, drive kinematics (Pages/WorldPage.Pid.cs)
             return menu;
+        }
+
+        /// <summary>[montaj-ortami] A part right-clicked in the view: picked, and its menu at the pointer.</summary>
+        private void OpenPartMenu(string id)
+        {
+            if (World?.Find(id) == null) return;
+            if (!Scene.IsSelected(id)) Scene.Select(id);
+            var menu = SceneMenu(id);
+            OpenAtPointer(menu);
         }
 
         /// <summary>Unity's Create ▸: the kinds the palette's tabs hold, by name.</summary>

@@ -36,7 +36,7 @@ namespace RobotWin.Studio.Pages
             var run = montaj ? Visibility.Collapsed : Visibility.Visible;
             RunButton.Visibility = RunMore.Visibility = StepButton.Visibility = StopButton.Visibility = run;
             RecordButton.Visibility = SpeedBox.Visibility = run;
-            TryButton.Visibility = montaj ? Visibility.Visible : Visibility.Collapsed;
+            MontajBar.Visibility = montaj ? Visibility.Visible : Visibility.Collapsed;   // the assembly's tools in groups, Dünyada dene among them
             TabEnv.Visibility = TabSdk.Visibility = TabTerrain.Visibility = run;
             if (montaj && (TabEnv.IsChecked == true || TabSdk.IsChecked == true || TabTerrain.IsChecked == true))
             {
@@ -44,8 +44,11 @@ namespace RobotWin.Studio.Pages
                 OnPaletteTab(TabScene, new RoutedEventArgs());
             }
 
-            EvaluateButton.Visibility = montaj ? Visibility.Visible : Visibility.Collapsed;   // the checks are an assembly's
-            AnchorButton.Visibility = montaj ? Visibility.Visible : Visibility.Collapsed;
+            // the checks are an assembly's and stand in its bar each as an icon; the bar has the connect tools and the ruler too
+            EvaluateButton.Visibility = Visibility.Collapsed;
+            ToolCable.Visibility = montaj ? Visibility.Collapsed : Visibility.Visible;
+            ToolMeasure.Visibility = montaj ? Visibility.Collapsed : Visibility.Visible;
+            if (!montaj && MassToggle.IsChecked == true) ClearMeasure();
             Theme.ToolFlyout.SetChoices(ToolCable, montaj ? MontajConnect : WorldConnect);
             if (!montaj && Scene.Tool == WorldTool.Mate) SetTool(WorldTool.Select);
         }

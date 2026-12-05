@@ -65,7 +65,7 @@ namespace RobotWin.Studio
                 Check("montaj sayfası", _current == "world", _current);
                 string? montajPath = tab.FilePath;
                 Check("montaj projede kayıtlı", montajPath != null && File.Exists(montajPath) && WorldRobots.IsRobotFile(montajPath), montajPath ?? "yok");
-                Check("montajda Dünyada dene görünür", _world.TryButton.Visibility == Visibility.Visible);
+                Check("montajda Dünyada dene görünür", _world.MontajBar.Visibility == Visibility.Visible && _world.TryButton.Visibility == Visibility.Visible);   // in the assembly's bar
                 Check("montajda Çalıştır gizli", _world.RunButton.Visibility != Visibility.Visible);
 
                 // Montaja ekle: the circuit (twice: once in) and the first part
@@ -80,7 +80,7 @@ namespace RobotWin.Studio
                 var worldTab = W.ActiveDocument;
                 Check("Dünyada dene bir dünyaya geçti", worldTab.World is { IsAssembly: false }, worldTab.TabTitle);
                 Check("dünyada Çalıştır görünür", _world.RunButton.Visibility == Visibility.Visible);
-                Check("dünyada Dünyada dene gizli", _world.TryButton.Visibility != Visibility.Visible);
+                Check("dünyada Dünyada dene gizli", _world.MontajBar.Visibility != Visibility.Visible);
                 bool Same(string? a, string b) => a != null && string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
                 WorldRobot? Placed() => worldTab.World?.Robots?.FirstOrDefault(r => Same(r.SourcePath, montajPath!));
                 int Members(WorldRobot r) => worldTab.World!.Objects.Count(o => o.Robot == r.Id);

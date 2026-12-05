@@ -189,8 +189,12 @@ bağ seçimi, bağ listesi, girişim ve ölçme pencereleri.
   yüzlerin ve eksenlerin aralığı, eksenin yüze yüksekliği. Çizgi ve değeri görünümde, değerler köşedeki kartta.
   Çap, yüz alanı ve montajla kaydedilen ölçü sonra.
 - Parça belgeleri kendi sekmelerinde açılır; her sekme parçasını geri alma geçmişiyle tutar.
-- Sırada: bağ paneli (seçim kutusu, ikonlu türler, öneri, hizalama), serbest eksende sürükleme, kütle ve ağırlık
-  merkezi.
+- Şerit gruplandı (kullanıcının isteği, 5 Aralık): ortadaki Dünyada dene düğmesi kalktı; montajın araçları dört
+  ikon grubunda: bağla (bağ, eklem, kablo), tut ve düzenle (sabitle, desen, patlat), denetle ve ölç (çakışma,
+  boşluk, delik hizası, cetvel, kütle ve ağırlık merkezi), Dünyada dene.
+- Parçanın sağ tık menüsü: üstte ikonlu kısayollar, altında yalnız o parçanın bağlantıları, sonra öbür komutlar;
+  görünümde de açılır. Ağaçtaki bağ satırı kendi başına seçilir; Delete bağı siler.
+- Sırada: bağ paneli (seçim kutusu, ikonlu türler, öneri, hizalama), serbest eksende sürükleme.
 
 ## Test
 

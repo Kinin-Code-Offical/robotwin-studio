@@ -88,6 +88,8 @@ namespace RobotWin.Studio.Pages
         {
             _measureFirst = null;
             _measured = null;
+            _massShown = false;   // the card is the mass's too (Pages/WorldPage.PartMenu.cs)
+            MassToggle.IsChecked = false;
             Scene.ClearMeasure();
         }
 

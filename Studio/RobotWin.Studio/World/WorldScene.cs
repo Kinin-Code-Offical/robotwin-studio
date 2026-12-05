@@ -1995,6 +1995,9 @@ namespace RobotWin.Studio.World
         /// <summary>[men-bos] A right-click on empty room (not dragged, nothing under it): the page opens its Add menu there.</summary>
         public event Action? EmptyRightClick;
 
+        /// <summary>[montaj-ortami] A right-click on a part (not dragged): the page opens the part's menu there.</summary>
+        public event Action<string>? ObjectRightClick;
+
         private void OnMouseUp(object sender, MouseButtonEventArgs e)
         {
             if (SelectBrushUp()) return;   // [fir-secim]
@@ -2003,11 +2006,13 @@ namespace RobotWin.Studio.World
             {
                 _rightDown = null;
                 var up = e.GetPosition(this);
-                if ((up - down).Length < 4 && Pick(up).ObjectId == null && !ReadOnly)
+                if ((up - down).Length < 4 && !ReadOnly)
                 {
+                    var under = Pick(up).ObjectId;
                     _orbit = null;
                     ReleaseMouseCapture();
-                    EmptyRightClick?.Invoke();
+                    if (under == null) EmptyRightClick?.Invoke();
+                    else ObjectRightClick?.Invoke(under);
                     return;
                 }
             }

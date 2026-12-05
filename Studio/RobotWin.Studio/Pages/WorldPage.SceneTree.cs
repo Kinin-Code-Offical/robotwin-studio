@@ -143,7 +143,7 @@ namespace RobotWin.Studio.Pages
                     // the port by its name ("Servo kolu"), not its key ("horn")
                     string port = string.IsNullOrEmpty(j.PortB) ? string.Empty
                         : " · " + (b != null && Scene.PortOf(b.Id) is { } pf && pf.Name == j.PortB ? Shell.Lang.T(pf.Label) : j.PortB);
-                    string on = b != null ? b.Name + port : "zemin";
+                    string on = b != null ? Shell.Lang.Name(b.Name) + port : Shell.Lang.T("zemin");
                     string kind = j.Kind switch
                     {
                         WorldJointKind.Fixed when !string.IsNullOrEmpty(j.PortB) && b != null && Scene.PortOf(b.Id) != null => "tahrikli",   // on a turning shaft
@@ -154,11 +154,14 @@ namespace RobotWin.Studio.Pages
                         _ => "ayarlı"
                     };
                     string id = j.Id;
-                    Palette.Children.Add(TreeRow(0, Kind.Joint, $"{a?.Name ?? "?"} ← {on}", kind, false, false, null, () =>
+                    var jointRow = TreeRow(0, Kind.Joint, $"{(a != null ? Shell.Lang.Name(a.Name) : "?")} ← {on}", kind, false, false, null, null, () =>
                     {
                         Scene.Select(j.ObjectA);
                         Scene.HighlightJoint(id);
-                    }, null));
+                        PickTreeLink("joint", id);   // [montaj-ortami] Delete takes the joint, not the part
+                    }, null, IsTreeLink("joint", id));
+                    jointRow.ContextMenu = TreeLinkMenu("joint", id);
+                    Palette.Children.Add(jointRow);
                 }
             }
 
@@ -398,9 +401,9 @@ namespace RobotWin.Studio.Pages
             return text;
         }
 
-        private FrameworkElement TreeRow(int depth, Kind kind, string title, string subtitle, bool hasKids, bool open, string? id, (string Text, string Kind)? chip, Action click, Action? toggle)
+        private FrameworkElement TreeRow(int depth, Kind kind, string title, string subtitle, bool hasKids, bool open, string? id, (string Text, string Kind)? chip, Action click, Action? toggle, bool highlight = false)
         {
-            bool selected = id != null && Scene.IsSelected(id);   // [multiselect]
+            bool selected = highlight || (id != null && Scene.IsSelected(id));   // [multiselect]
             // [sahne-agaci] one line a row: what it is (its icon), its name, then a short muted note; the note in full in its tooltip
             var row = new Grid { Cursor = Cursors.Hand, Background = selected ? (Brush)FindResource("B.AccentSoft") : Brushes.Transparent, Margin = new Thickness(0, 0, 4, 0), MinHeight = 22 };
             var obj = id != null ? World?.Find(id) : null;

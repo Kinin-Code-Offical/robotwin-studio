@@ -16,6 +16,9 @@ namespace RobotWin.Studio.World
     {
         public Point? First;
         public Point? A, B;
+
+        /// <summary>[montaj-ortami] The assembly's centre of mass: the drawing's symbol (a circle, two quarters dark).</summary>
+        public Point? Com;
         public string Label = string.Empty;
 
         public MeasureMarks() => IsHitTestVisible = false;
@@ -30,6 +33,14 @@ namespace RobotWin.Studio.World
             var edge = Res("B.BorderStrong", Brushes.Gray);
             var pen = new Pen(accent, 2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
             if (First is { } f) dc.DrawEllipse(accent, new Pen(back, 1.5), f, 4.5, 4.5);
+            if (Com is { } c)
+            {
+                const double r = 8;
+                dc.DrawEllipse(text, new Pen(back, 1.5), c, r, r);
+                Quarter(dc, back, c, r, 0);   // the upper right and lower left quarters dark, as drawings mark it
+                Quarter(dc, back, c, r, 2);
+            }
+
             if (A is not { } a || B is not { } b) return;
             dc.DrawLine(pen, a, b);
             dc.DrawEllipse(accent, new Pen(back, 1.5), a, 4, 4);
@@ -42,12 +53,27 @@ namespace RobotWin.Studio.World
             dc.DrawRoundedRectangle(back, new Pen(edge, 1), box, 4, 4);
             dc.DrawText(ft, new Point(box.X + 7, box.Y + 3));
         }
+
+        private static void Quarter(DrawingContext dc, Brush fill, Point c, double r, int k)
+        {
+            double a0 = -Math.PI / 2 + k * Math.PI / 2, a1 = a0 + Math.PI / 2;
+            var g = new StreamGeometry();
+            using (var ctx = g.Open())
+            {
+                ctx.BeginFigure(c, true, true);
+                ctx.LineTo(new Point(c.X + r * Math.Cos(a0), c.Y + r * Math.Sin(a0)), false, false);
+                ctx.ArcTo(new Point(c.X + r * Math.Cos(a1), c.Y + r * Math.Sin(a1)), new Size(r, r), 0, false, SweepDirection.Clockwise, false, false);
+            }
+
+            g.Freeze();
+            dc.DrawGeometry(fill, null, g);
+        }
     }
 
     public sealed partial class WorldScene
     {
         private readonly MeasureMarks _measureMarks = new MeasureMarks();
-        private Point3D? _measureFirst, _measureA, _measureB;
+        private Point3D? _measureFirst, _measureA, _measureB, _massAt;
 
         private readonly Border _measureCard = new Border
         {
@@ -85,7 +111,7 @@ namespace RobotWin.Studio.World
         public void SetMeasureFirst(Point3D at)
         {
             _measureFirst = at;
-            _measureA = _measureB = null;
+            _measureA = _measureB = _massAt = null;
             _measureMarks.Label = string.Empty;
             _measureCard.Visibility = Visibility.Collapsed;
             PlaceMeasure();
@@ -94,10 +120,24 @@ namespace RobotWin.Studio.World
         /// <summary>A measurement: the line between its ends with its value, and the card's rows (name, value).</summary>
         public void ShowMeasure(Point3D a, Point3D b, string label, System.Collections.Generic.IReadOnlyList<(string Name, string Value)> rows)
         {
-            _measureFirst = null;
+            _measureFirst = _massAt = null;
             _measureA = a;
             _measureB = b;
             _measureMarks.Label = label;
+            FillCard(rows);
+        }
+
+        /// <summary>[montaj-ortami] The assembly's centre of mass marked in the view and its values in the card.</summary>
+        public void ShowMass(Point3D centre, System.Collections.Generic.IReadOnlyList<(string Name, string Value)> rows)
+        {
+            _measureFirst = _measureA = _measureB = null;
+            _massAt = centre;
+            _measureMarks.Label = string.Empty;
+            FillCard(rows);
+        }
+
+        private void FillCard(System.Collections.Generic.IReadOnlyList<(string Name, string Value)> rows)
+        {
             _measureRows.Children.Clear();
             _measureRows.RowDefinitions.Clear();
             for (int i = 0; i < rows.Count; i++)
@@ -122,14 +162,14 @@ namespace RobotWin.Studio.World
         /// <summary>No measurement on the view.</summary>
         public void ClearMeasure()
         {
-            _measureFirst = _measureA = _measureB = null;
+            _measureFirst = _measureA = _measureB = _massAt = null;
             _measureMarks.Label = string.Empty;
             _measureCard.Visibility = Visibility.Collapsed;
             PlaceMeasure();
         }
 
         /// <summary>Whether a measurement (or its first pick) is on the view.</summary>
-        public bool HasMeasure => _measureFirst != null || _measureA != null;
+        public bool HasMeasure => _measureFirst != null || _measureA != null || _massAt != null;
 
         /// <summary>The marks where the points are on screen now (each frame: the camera may have moved).</summary>
         private void PlaceMeasure()
@@ -138,7 +178,9 @@ namespace RobotWin.Studio.World
             var first = On(_measureFirst);
             var a = On(_measureA);
             var b = On(_measureB);
-            if (first == null && a == null && _measureMarks.First == null && _measureMarks.A == null) return;   // nothing drawn, nothing to draw
+            var com = On(_massAt);
+            if (first == null && a == null && com == null && _measureMarks.First == null && _measureMarks.A == null && _measureMarks.Com == null) return;   // nothing drawn, nothing to draw
+            _measureMarks.Com = com;
             _measureMarks.First = first;
             _measureMarks.A = a;
             _measureMarks.B = b;

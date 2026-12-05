@@ -58,9 +58,6 @@
                                       ToolTip="Ölç (M)"><t:Icon Data="{StaticResource I.Measure}" Size="16"/></ToggleButton>
                         <Button x:Name="EditButton" Style="{StaticResource Btn.Icon}" Click="OnEditAction" Margin="2,0"
                                 ToolTip="Düzenle (Ctrl+E)"/>
-                        <!-- [montaj-ortami] an assembly's own: the selected part held in place (Pages/WorldPage.MontajEnv.cs) -->
-                        <Button x:Name="AnchorButton" Style="{StaticResource Btn.Icon}" Click="OnAnchorSelected" Margin="2,0"
-                                ToolTip="Sabitle" Visibility="Collapsed"><t:Icon Data="{StaticResource I.Lock}" Size="16"/></Button>
                         <!-- [overlays] the scene's own tools: the Araçlar and Izgara overlays take them (Pages/WorldPage.Overlays.cs) -->
                         <StackPanel x:Name="SceneToolHolder" Visibility="Collapsed">
                             <ToggleButton x:Name="ToolSelect" Style="{StaticResource Toggle.Tool}" ToolTip="Seç ve taşı (Esc)" Click="OnTool" Tag="Select" IsChecked="True">
@@ -104,10 +101,30 @@
                     </StackPanel>
 
                     <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12,0">
-                        <!-- [montaj-ortami] an assembly is not run: it is tried in a world -->
-                        <Button x:Name="TryButton" Style="{StaticResource Btn.Primary}" Padding="14,0" MinHeight="28" MinWidth="44" Click="OnTryInWorld" ToolTip="Dünyada dene (F5)" Visibility="Collapsed">
-                            <t:Icon Data="{StaticResource I.World}" Size="14" Foreground="{DynamicResource B.OnPrimary}"/>
-                        </Button>
+                        <!-- [montaj-ortami] an assembly's tools in groups, each an icon of its own (Pages/WorldPage.MontajEnv.cs): connect, hold and
+                             arrange, check and measure, try in a world. A world has the run controls here instead. -->
+                        <StackPanel x:Name="MontajBar" Orientation="Horizontal" Visibility="Collapsed">
+                            <Border Background="{DynamicResource B.Surface}" CornerRadius="6" Padding="2" Margin="0,0,6,0" VerticalAlignment="Center"><StackPanel Orientation="Horizontal">
+                                <ToggleButton x:Name="BarMate" Style="{StaticResource Toggle.Tool}" Click="OnTool" Tag="Mate" ToolTip="Bağ kur (H)"><t:Icon Data="{StaticResource I.Assembly}" Size="16"/></ToggleButton>
+                                <ToggleButton x:Name="BarJoint" Style="{StaticResource Toggle.Tool}" Click="OnTool" Tag="Joint" ToolTip="Eklem (B)"><t:Icon Data="{StaticResource I.Joint}" Size="16"/></ToggleButton>
+                                <ToggleButton x:Name="BarCable" Style="{StaticResource Toggle.Tool}" Click="OnTool" Tag="Cable" ToolTip="Kablo çek (K)"><t:Icon Data="{StaticResource I.Cable}" Size="16"/></ToggleButton>
+                            </StackPanel></Border>
+                            <Border Background="{DynamicResource B.Surface}" CornerRadius="6" Padding="2" Margin="0,0,6,0" VerticalAlignment="Center"><StackPanel Orientation="Horizontal">
+                                <Button x:Name="AnchorButton" Style="{StaticResource Btn.Icon}" Click="OnAnchorSelected" ToolTip="Sabitle"><t:Icon Data="{StaticResource I.Lock}" Size="16"/></Button>
+                                <Button Style="{StaticResource Btn.Icon}" Click="OnMontajAction" Tag="Pattern" ToolTip="Desenle çoğalt"><t:Icon Data="{StaticResource I.Pattern}" Size="16"/></Button>
+                                <Button Style="{StaticResource Btn.Icon}" Click="OnEvaluate" Tag="Explode" ToolTip="Patlatılmış görünüm"><t:Icon Data="{StaticResource I.Explode}" Size="16"/></Button>
+                            </StackPanel></Border>
+                            <Border Background="{DynamicResource B.Surface}" CornerRadius="6" Padding="2" Margin="0,0,6,0" VerticalAlignment="Center"><StackPanel Orientation="Horizontal">
+                                <Button Style="{StaticResource Btn.Icon}" Click="OnEvaluate" Tag="Interference" ToolTip="Çakışma algılama"><t:Icon Data="{StaticResource I.Interference}" Size="16"/></Button>
+                                <Button Style="{StaticResource Btn.Icon}" Click="OnEvaluate" Tag="Clearance" ToolTip="Boşluk doğrulama"><t:Icon Data="{StaticResource I.Clearance}" Size="16"/></Button>
+                                <Button Style="{StaticResource Btn.Icon}" Click="OnEvaluate" Tag="Holes" ToolTip="Delik hizası"><t:Icon Data="{StaticResource I.HoleAlign}" Size="16"/></Button>
+                                <ToggleButton x:Name="BarMeasure" Style="{StaticResource Toggle.Tool}" Click="OnTool" Tag="Measure" ToolTip="Ölç (M)"><t:Icon Data="{StaticResource I.Measure}" Size="16"/></ToggleButton>
+                                <ToggleButton x:Name="MassToggle" Style="{StaticResource Toggle.Tool}" Click="OnMassToggle" ToolTip="Kütle ve ağırlık merkezi"><t:Icon Data="{StaticResource I.CentreOfMass}" Size="16"/></ToggleButton>
+                            </StackPanel></Border>
+                            <Border Background="{DynamicResource B.Surface}" CornerRadius="6" Padding="2" Margin="0,0,6,0" VerticalAlignment="Center"><StackPanel Orientation="Horizontal">
+                                <Button x:Name="TryButton" Style="{StaticResource Btn.Icon}" Click="OnTryInWorld" ToolTip="Dünyada dene (F5)"><t:Icon Data="{StaticResource I.World}" Size="16"/></Button>
+                            </StackPanel></Border>
+                        </StackPanel>
                         <Button x:Name="RunButton" Style="{StaticResource Btn.Primary}" Padding="14,0" MinHeight="28" MinWidth="44" Click="OnRun" ToolTip="Dünyayı simüle et / duraklat (F5)">
                             <StackPanel Orientation="Horizontal">
                                 <t:Icon x:Name="RunIcon" Data="{StaticResource I.Play}" Size="13" Filled="True" Foreground="{DynamicResource B.OnPrimary}"/>

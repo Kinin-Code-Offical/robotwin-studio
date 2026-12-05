@@ -118,6 +118,11 @@
     <Geometry x:Key="I.Move">M12,3 V21 M3,12 H21 M9,6 L12,3 L15,6 M9,18 L12,21 L15,18 M6,9 L3,12 L6,15 M18,9 L21,12 L18,15</Geometry>
     <Geometry x:Key="I.Import">M12,4 V15 M7.5,10.5 L12,15 L16.5,10.5 M5,19 H19</Geometry>
     <Geometry x:Key="I.Zone">M4,6 L14,4 L20,10 L17,20 L6,18 Z M6.5,14.5 L12.5,6.5 M9,18.2 L17,8.2 M13.2,19.2 L18.6,12.8</Geometry>
+    <!-- [montaj-ortami] the drawing's centre-of-mass symbol: a circle crossed, two quarters filled by the stroke's hatch -->
+    <Geometry x:Key="I.CentreOfMass">M12,4 A8,8 0 1 1 11.99,4 Z M12,4 V20 M4,12 H20 M12,7 L7,12 M12,9.5 L9.5,12 M17,12 L12,17 M14.5,12 L12,14.5</Geometry>
+    <Geometry x:Key="I.Pattern">M3,9 H8 V15 H3 Z M9.5,9 H14.5 V15 H9.5 Z M16,9 H21 V15 H16 Z</Geometry>
+    <Geometry x:Key="I.Cut">M6,17 A2.5,2.5 0 1 1 5.99,17 Z M18,17 A2.5,2.5 0 1 1 17.99,17 Z M7.9,15.3 L17,4 M16.1,15.3 L7,4</Geometry>
+    <Geometry x:Key="I.Copy">M9,9 H20 V20 H9 Z M5,15 H4 V4 H15 V5</Geometry>
     <Geometry x:Key="I.Measure">M3,15 L15,3 L21,9 L9,21 Z M7,11 L9,13 M10,8 L12,10 M13,5 L15,7 M5,13 L6,14</Geometry>
     <Geometry x:Key="I.Text">M5,7 V4.5 H19 V7 M12,4.5 V19.5 M9,19.5 H15</Geometry>
     <Geometry x:Key="I.Dimension">M4,7 V17 M20,7 V17 M4,12 H20 M7,9.5 L4,12 L7,14.5 M17,9.5 L20,12 L17,14.5</Geometry>

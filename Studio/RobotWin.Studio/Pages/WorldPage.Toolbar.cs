@@ -44,7 +44,10 @@ namespace RobotWin.Studio.Pages
             ToolSelect.IsChecked = tool == WorldTool.Select;
             ToolCable.IsChecked = tool is WorldTool.Cable or WorldTool.Joint or WorldTool.Mate;   // [toolbar] the connect group
             if (tool is WorldTool.Cable or WorldTool.Joint or WorldTool.Mate) Theme.ToolFlyout.Select(ToolCable, tool.ToString());
-            ToolMeasure.IsChecked = tool == WorldTool.Measure;   // [montaj-ortami] the ruler
+            ToolMeasure.IsChecked = BarMeasure.IsChecked = tool == WorldTool.Measure;   // [montaj-ortami] the ruler
+            BarMate.IsChecked = tool == WorldTool.Mate;   // the assembly's bar
+            BarJoint.IsChecked = tool == WorldTool.Joint;
+            BarCable.IsChecked = tool == WorldTool.Cable;
             if (tool != WorldTool.Measure) ClearMeasure();
             if (tool != WorldTool.Mate)
             {
@@ -86,6 +89,7 @@ namespace RobotWin.Studio.Pages
 
         private void Delete()
         {
+            if (DeleteTreeLink()) return;   // [montaj-ortami] a mate or joint row picked in the tree
             var world = World;
             var o = world?.Find(Scene.Selected);
             if (world == null || o == null) return;

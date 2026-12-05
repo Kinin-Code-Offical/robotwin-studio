@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Windows.Controls;
 using RobotTwin.CoreSim.Sandbox;
 using RobotWin.Studio.Shell;
 
@@ -136,7 +137,7 @@ namespace RobotWin.Studio.Pages
             foreach (var m in world.Mates.Take(200))
             {
                 numbers[m.Kind] = numbers.TryGetValue(m.Kind, out int n) ? n + 1 : 1;
-                string a = world.Find(m.A.Object)?.Name ?? "?", b = world.Find(m.B.Object)?.Name ?? "?";
+                string a = world.Find(m.A.Object) is { } oa ? Lang.Name(oa.Name) : "?", b = world.Find(m.B.Object) is { } ob ? Lang.Name(ob.Name) : "?";   // the user's names as written
                 var status = state?.Mates.FirstOrDefault(s => s.MateId == m.Id);
                 (string Text, string Kind)? chip = status?.State switch
                 {
@@ -145,10 +146,66 @@ namespace RobotWin.Studio.Pages
                     MateSolveState.Unsolved => (Lang.T(status.Reason ?? "Tutmuyor"), "stop"),
                     _ => null
                 };
-                string first = m.A.Object;
-                Palette.Children.Add(TreeRow(0, Kind.Mate, Lang.T(MateLabel(m.Kind)) + " " + numbers[m.Kind], a + " ↔ " + b, false, false, null, chip,
-                    () => Scene.Select(first), null));
+                string first = m.A.Object, mateId = m.Id;
+                var row = TreeRow(0, Kind.Mate, Lang.T(MateLabel(m.Kind)) + " " + numbers[m.Kind], a + " ↔ " + b, false, false, null, chip, () =>
+                {
+                    Scene.Select(first);
+                    PickTreeLink("mate", mateId);   // Delete takes the mate, not the part
+                }, null, IsTreeLink("mate", mateId));
+                row.ContextMenu = TreeLinkMenu("mate", mateId);
+                Palette.Children.Add(row);
             }
+        }
+
+        /// <summary>
+        /// The mate or joint row picked in the tree: its first part is selected (the inspector shows its links), and Delete
+        /// or the row's menu removes the link, not the part (Delete took the part with it). Picking anything else lets go.
+        /// </summary>
+        private (string Kind, string Id)? _treeLink;
+
+        private void PickTreeLink(string kind, string id)
+        {
+            _treeLink = (kind, id);
+            BuildPalette();
+        }
+
+        private bool IsTreeLink(string kind, string id) => _treeLink is { } l && l.Kind == kind && l.Id == id;
+
+        /// <summary>Removes the mate or joint picked in the tree; false when none is.</summary>
+        private bool DeleteTreeLink()
+        {
+            if (_treeLink is not { } link || World is not { } world) return false;
+            _treeLink = null;
+            if (link.Kind == "mate" && world.Mates?.FirstOrDefault(m => m.Id == link.Id) is { } mate)
+            {
+                Edit(Lang.T(MateLabel(mate.Kind)) + " " + Lang.T("silindi"), () => world.Mates!.Remove(mate));
+                return true;
+            }
+
+            if (link.Kind == "joint" && world.Joints.FirstOrDefault(j => j.Id == link.Id) is { } joint)
+            {
+                Edit("Bağlantı çözüldü", () =>
+                {
+                    world.Joints.Remove(joint);
+                    world.PruneCouplings();   // [couple] its gears go with it
+                });
+                return true;
+            }
+
+            return false;
+        }
+
+        private ContextMenu TreeLinkMenu(string kind, string id)
+        {
+            var menu = new ContextMenu();
+            var remove = new MenuItem { Header = kind == "mate" ? "Bağı sil" : "Bağlantıyı çöz", InputGestureText = "Del" };
+            remove.Click += (_, _) =>
+            {
+                _treeLink = (kind, id);
+                DeleteTreeLink();
+            };
+            menu.Items.Add(remove);
+            return menu;
         }
     }
 }
