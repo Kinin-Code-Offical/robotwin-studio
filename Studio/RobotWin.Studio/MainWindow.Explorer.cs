@@ -56,6 +56,7 @@ namespace RobotWin.Studio
         /// <summary>[proje] Shows a project and opens its main document (if any) on <paramref name="page"/>.</summary>
         public void OpenProject(string folder, string? main, string page = "schematic")
         {
+            CloseLastProjectsWindows(folder);   // [api-yeni-proje] the last project's results go with it
             _explorer?.SetProject(folder);
             if (!Unattended.Active)
             {

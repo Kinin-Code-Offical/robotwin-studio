@@ -23,6 +23,22 @@ namespace RobotTwin.CoreSim.Automation
         private WorldRunner? _replay;
         private AnalysisResult? _replayFor;
 
+        /// <summary>
+        /// [api-yeni-proje] The last world's results let go when another is loaded: its analysis (and the world it was run on,
+        /// and its replay) and its experiment were still read after it (an outside tester's 0.12.0 run: analysis.summary
+        /// described the old world's box in an empty one, and an export carried the old experiment).
+        /// </summary>
+        private void ForgetResults()
+        {
+            _analysis = null;
+            _analysisWorld = null;
+            _replay?.Dispose();
+            _replay = null;
+            _replayFor = null;
+            _experiment = null;
+            _experimentWorld = string.Empty;
+        }
+
         private void AddAnalysisDataMethods()
         {
             Add("analysis.frame", "{time, eye?[x,y,z], target?[x,y,z] | object?, width=320, height=240, fov_deg=60, output?: rgb|depth|segmentation|instance|points, overlay?: stress|fatigue|temperature|speed, shadows=true} → a picture of the replay", AnalysisFrame);

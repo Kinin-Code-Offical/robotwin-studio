@@ -425,6 +425,7 @@ namespace RobotWin.Studio
             if (fault == "debug-e2e-circuit" && App.SnapshotPath != null) RunCircuitDebugCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));
             if (fault == "debug-e2e-fast" && App.SnapshotPath != null) RunFastDebugCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [d8-7]
             if (fault == "debug-chip" && App.SnapshotPath != null) RunChipPanelCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [d8-9]
+            if (fault == "new-project-results" && App.SnapshotPath != null) RunNewProjectResultsCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [api-yeni-proje]
             if (fault == "learning-e2e" && App.SnapshotPath != null) RunLearningCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [learning]
             if (fault != null && fault.StartsWith("guide-e2e", StringComparison.Ordinal) && App.SnapshotPath != null)   // guide-e2e[-hand][:N] — N steps only
             {

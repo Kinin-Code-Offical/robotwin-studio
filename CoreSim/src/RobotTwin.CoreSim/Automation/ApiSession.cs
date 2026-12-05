@@ -373,6 +373,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 Load(p ?? new JsonObject());
                 Fresh();
+                ForgetResults();   // [api-yeni-proje] a new world starts without the last one's analysis and experiment
                 _journal.Clear();   // [api-anlik] a snapshot from here on is this world and what is done to it
                 return R.Describe();
             });

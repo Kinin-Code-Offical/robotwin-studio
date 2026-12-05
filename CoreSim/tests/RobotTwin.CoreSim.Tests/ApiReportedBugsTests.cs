@@ -145,6 +145,68 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(1.0, kg);
         }
 
+        /// <summary>
+        /// 7) A new world starts without the last one's results (an outside tester's 0.12.0 run): its analysis, its replay and
+        /// its experiment were still read after another world was loaded, and an export of the new world's analysis carried
+        /// the old experiment.
+        /// </summary>
+        [Fact]
+        public void ANewWorldStartsWithoutTheLastOnesResults()
+        {
+            using var s = new ApiSession();
+            Call(s, "world.load", new JsonObject { ["world_json"] = World(0).ToJson(), ["firmware"] = false });
+            Call(s, "analysis.run", new JsonObject { ["seconds"] = 0.1, ["accuracy"] = "fast", ["rate"] = 100 });
+            Call(s, "experiment.run", new JsonObject
+            {
+                ["spec"] = new JsonObject
+                {
+                    ["name"] = "eski deney", ["duration"] = 0.05, ["sample_interval"] = 0.01, ["repeats"] = 1, ["firmware"] = false,
+                    ["metrics"] = new JsonArray(new JsonObject { ["name"] = "z", ["source"] = "Kutu.z", ["reduce"] = "final" }),
+                },
+            });
+            Assert.NotNull(Call(s, "analysis.summary"));
+
+            Call(s, "world.load", new JsonObject { ["example"] = "empty", ["firmware"] = false });
+            string line = new JsonObject { ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = "analysis.summary", ["params"] = new JsonObject() }.ToJsonString();
+            var r = JsonNode.Parse(s.Handle(line)!)!.AsObject();
+            _out.WriteLine("analysis.summary after a new world: " + (r["error"]?.ToJsonString() ?? r["result"]?.ToJsonString()));
+            Assert.Equal("no_analysis", (string?)r["error"]?["data"]?["reason"]);
+
+            // the new world's own analysis, exported: no trace of the old world's experiment
+            Call(s, "world.edit", new JsonObject { ["ops"] = new JsonArray(new JsonObject { ["op"] = "add_body", ["name"] = "Top", ["shape"] = "sphere", ["position"] = new JsonArray(0.0, 0.0, 0.2) }) });
+            Call(s, "analysis.run", new JsonObject { ["seconds"] = 0.1, ["accuracy"] = "fast", ["rate"] = 100 });
+            string path = Path.Combine(_dir, "report.json");
+            Call(s, "analysis.export", new JsonObject { ["path"] = path });
+            string report = File.ReadAllText(path);
+            Assert.DoesNotContain("eski deney", report);
+        }
+
+        /// <summary>
+        /// 8) A world loaded with its baked geometry (the cables' plug places) keeps its cables' physics through an edit: the
+        /// edit built the world again without the geometry it was loaded with, and every cable lost its plugs.
+        /// </summary>
+        [Fact]
+        public void AnEditKeepsTheBakedGeometrysCables()
+        {
+            string baked = Path.Combine(_dir, "baked.json");
+            using (var bake = new ApiSession())
+            {
+                Call(bake, "world.load", new JsonObject { ["example"] = "line-follower", ["world"] = true, ["firmware"] = false, ["cable_ropes"] = true });
+                Call(bake, "world.export_geometry", new JsonObject { ["path"] = baked });
+            }
+
+            int Unplugged(ApiSession s) => ((JsonArray)Call(s, "events.poll", new JsonObject())!)
+                .Count(e => ((string?)e!["message"] ?? "").Contains("no plug positions"));
+            using var s = new ApiSession();
+            Call(s, "world.load", new JsonObject { ["example"] = "line-follower", ["world"] = true, ["firmware"] = false, ["geometry"] = baked });
+            int before = Unplugged(s);
+            Call(s, "world.edit", new JsonObject { ["ops"] = new JsonArray(new JsonObject { ["op"] = "add_body", ["fixed"] = true, ["position"] = new JsonArray(0.8, 0.6, 0.0) }) });
+            int after = Unplugged(s);
+            _out.WriteLine($"'no plug positions' warnings: loaded {before}, after the edit {after}");
+            Assert.Equal(0, before);
+            Assert.Equal(0, after);
+        }
+
         /// <summary>6) A step of a duration runs that long, its last step cut short to land on it.</summary>
         [Fact]
         public void AStepOfADurationRunsThatLong()

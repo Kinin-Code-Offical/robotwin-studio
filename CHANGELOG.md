@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Sensors added through the API are saved:** `world.save` writes them with the world and a load adds them again (they were lost on reopening).
 - **A randomized mass stays the episode's:** domain randomization wrote its draws into the design; `world.save` and `world.edit` now take the design, and an episode without randomization is back on it.
 - **`sim.step` with a `duration` runs that long:** whole steps of `dt`, the last one cut short to land on it (0.15 s at dt 0.1 ran one step of 0.1, silently).
+- **An unknown material is refused:** `world.add_body`, `world.scatter`, `world.set` and a region's material said `material: "steeel"` was taken and ran as plastic; it is now refused with the likely one ("did you mean 'steel'?") and the known names.
+- **A new world starts without the last one's results:** after `world.load` the API still answered `analysis.summary`, the replay and the experiment of the world before; in the app, opening another project leaves the last one's render and experiment windows closed.
+- **An edit keeps a baked geometry's cables:** a world loaded with its baked geometry (`geometry`, or the `.geometry.json` beside it) lost its cables' plug places at the first `world.edit`, and its cable physics with them.
 
 ### Changed
 

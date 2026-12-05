@@ -81,7 +81,18 @@ namespace RobotTwin.CoreSim.Automation
             var load = (JsonObject)(_loadParams?.DeepClone() ?? new JsonObject());
             // [api-0.13] "environment" too: the document already holds what the load set (its obstacles, friction …); applied
             // again on top, every edit added the load's obstacles once more (one became three after two edits)
+            // [api-geometri] the geometry it was loaded with goes on (a baked file named, or the one beside its file): built again
+            // without it, every cable lost its plug places and ran without physics after an edit (objects the edit added take
+            // the approximate geometry, as a baked file's unknown objects always have)
+            string? baked = J.Str(load, "geometry");
+            if (baked == null && J.Str(load, "path") is { } from)
+            {
+                string beside = SafePath(from, WorldDocument.Extension, ".rwproj", ".rwpkg", ".json") + BakedGeometry.Suffix;
+                if (File.Exists(beside)) baked = beside;
+            }
+
             foreach (var key in new[] { "path", "example", "geometry", "sensors", "environment" }) load.Remove(key);
+            if (baked != null) load["geometry"] = baked;
             load["world_json"] = doc.ToJson();
             var carried = w.Sensors.Specs.Where(s => s.Asked != null && (s.Object == null || doc.Find(s.Object) != null))
                 .Select(s => (JsonNode)s.Asked!.DeepClone()).ToArray();
