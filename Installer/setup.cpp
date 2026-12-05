@@ -419,6 +419,11 @@ static std::mutex g_progLock;
 static std::wstring g_progStatus, g_progDetail;
 static double g_progFraction = 0;
 static std::vector<std::wstring> g_progLines;
+// [kurulum-ilerleme] each component's state line (by its place in Components[]) and the one in hand's own bar
+static std::vector<std::wstring> g_partStates;
+static std::wstring g_partLine;
+static double g_partFraction = 0;
+static std::atomic<bool> g_paused{ false };
 enum { WmProgress = WM_APP + 1, WmDone = WM_APP + 2 };
 
 static void Post()
@@ -439,6 +444,41 @@ static void Report(const std::wstring& status, const std::wstring& detail, doubl
 
     if (changed) Trace(status);
     Post();
+}
+
+// [kurulum-ilerleme] A component's state in its row (waiting, downloading, verifying, installed, with its SHA-256).
+static void PartState(size_t index, const std::wstring& state)
+{
+    {
+        std::lock_guard<std::mutex> l(g_progLock);
+        if (g_partStates.size() <= index) g_partStates.resize(index + 1);
+        g_partStates[index] = state;
+    }
+
+    Post();
+}
+
+// [kurulum-ilerleme] The component in hand: its own bar and line (bytes, speed, time left).
+static void PartProgress(double fraction, const std::wstring& line)
+{
+    {
+        std::lock_guard<std::mutex> l(g_progLock);
+        g_partFraction = std::clamp(fraction, 0.0, 1.0);
+        g_partLine = line;
+    }
+
+    Post();
+}
+
+// "~2 dk 10 sn" / "~40 s": how long is left at this speed.
+static std::wstring TimeLeft(double seconds)
+{
+    if (!(seconds > 0) || seconds > 360000) return L"";
+    int s = (int)(seconds + 0.5);
+    std::wstring t = L"~";
+    if (s >= 60) t += std::to_wstring(s / 60) + Tx(L" dk ", L" min ");
+    t += std::to_wstring(s % 60) + Tx(L" sn", L" s");
+    return Tx(L"kalan ", L"left ") + t;
 }
 
 static void Note(const std::wstring& line)
@@ -877,6 +917,7 @@ public:
                 bool good = true;
                 for (;;)
                 {
+                    while (g_paused && !g_cancel) Sleep(100);   // [kurulum-ilerleme] Duraklat
                     if (g_cancel)
                     {
                         good = false;
@@ -1483,6 +1524,11 @@ static std::wstring Install(const Options& o)
     Report(Tx(L"Çalışan RobotWin Studio aranıyor…", L"Looking for a running RobotWin Studio…"), L"", 0.01);
     if (!CloseRunningCopies(o.dir, 60000)) return Tx(L"RobotWin Studio hâlâ açık. Uygulamayı kapatıp kurulumu yeniden başlatın.", L"RobotWin Studio is still open. Close it and start the setup again.");
 
+    // [kurulum-ilerleme] every chosen component in its row, waiting
+    auto indexOf = [](const ComponentInfo* c) { return (size_t)(c - Components); };
+    for (size_t i = 0; i < parts.size(); i++) PartState(indexOf(parts[i]), kept[i] ? Tx(L"Kurulu, olduğu gibi kalıyor", L"Installed, left as it is") : Tx(L"Bekliyor", L"Waiting"));
+    auto shaText = [](const std::string& sha) { return L"SHA-256 ✓ " + Wide(sha.substr(0, 12)) + L"…"; };
+
     // 1. Every component fetched and checked before the installation changes.
     double dlShare = 0.6;
     uint64_t fetched = 0;
@@ -1497,9 +1543,11 @@ static std::wstring Install(const Options& o)
         if (!local[i].empty())
         {
             Report(Tx(L"Doğrulanıyor", L"Verifying") + nth + name, local[i].wstring(), dlFraction(fetched));
+            PartState(indexOf(&c), Tx(L"Doğrulanıyor (SHA-256)…", L"Verifying (SHA-256)…"));
             std::string have = Sha256(local[i]);
             if (have == c.sha256)
             {
+                PartState(indexOf(&c), Tx(L"Eldeki dosya · ", L"File at hand · ") + shaText(have));
                 packs[i] = local[i];
                 auto& r = ReportOf(c.id);   // [kurulum-rapor]
                 r.source = local[i].wstring();
@@ -1523,17 +1571,27 @@ static std::wstring Install(const Options& o)
         Trace(L"GET " + url);
         for (int pass = 0;; pass++)
         {
+            PartState(indexOf(&c), Tx(L"İniyor", L"Downloading"));
             std::wstring err = http.Get(url, target, c.size, [&](uint64_t have, double rate)
             {
-                std::wstring detail = SizeText((double)have) + L" / " + SizeText((double)c.size);
-                if (rate > 0) detail += L"   ·   " + SizeText(rate) + Tx(L"/sn", L"/s");
-                Report(Tx(L"İndiriliyor", L"Downloading") + nth + name, detail, dlFraction(fetched + have));
+                // [kurulum-ilerleme] the whole run's bytes, share and time left; the component's own beneath
+                uint64_t all = fetched + have;
+                std::wstring detail = Tx(L"Toplam ", L"Total ") + SizeText((double)all) + L" / " + SizeText((double)download)
+                                    + L" · %" + std::to_wstring(download > 0 ? (int)(100.0 * (double)all / (double)download) : 100);
+                if (rate > 0) detail += L" · " + SizeText(rate) + Tx(L"/sn", L"/s") + L" · " + TimeLeft((double)(download > all ? download - all : 0) / rate);
+                if (g_paused) detail += Tx(L" · duraklatıldı", L" · paused");
+                Report(Tx(L"İndiriliyor", L"Downloading") + nth + name, detail, dlFraction(all));
+                std::wstring line = name + L" · " + SizeText((double)have) + L" / " + SizeText((double)c.size);
+                if (rate > 0) line += L" · " + TimeLeft((double)(c.size > have ? c.size - have : 0) / rate);
+                PartProgress(c.size > 0 ? (double)have / (double)c.size : 1.0, line);
             });
             if (!err.empty()) return g_cancel ? Cancelled() : name + L": " + err;
             Report(Tx(L"Doğrulanıyor", L"Verifying") + nth + name, L"SHA-256", dlFraction(fetched + c.size));
+            PartState(indexOf(&c), Tx(L"Doğrulanıyor (SHA-256)…", L"Verifying (SHA-256)…"));
             std::string got = Sha256(target);
             if (got == c.sha256)
             {
+                PartState(indexOf(&c), Tx(L"İndirildi · ", L"Downloaded · ") + shaText(got));
                 auto& r = ReportOf(c.id);   // [kurulum-rapor]
                 r.source = url;
                 r.sha256 = got;
@@ -1585,9 +1643,13 @@ static std::wstring Install(const Options& o)
         }
 
         std::wstring name = PartName(parts[i]->id), nth = L" " + std::to_wstring(i + 1) + L"/" + std::to_wstring(parts.size()) + L": ";
+        PartState(indexOf(parts[i]), Tx(L"Kuruluyor", L"Installing"));
+        uint64_t partWritten = 0, partSize = std::max<uint64_t>(1, parts[i]->installed);
         std::wstring err = Unpack(packs[i], dir, installed, [&](const std::wstring& rel, uint64_t bytes)
         {
             bytesWritten += bytes;
+            partWritten += bytes;
+            PartProgress((double)partWritten / (double)partSize, name + L" · " + SizeText((double)partWritten) + L" / " + SizeText((double)partSize));
             written.push_back(rel);
             Report(Tx(L"Kuruluyor", L"Installing") + nth + name, rel, start + (0.96 - start) * (double)bytesWritten / (double)std::max<uint64_t>(1, unpacked));
         }, backup);
@@ -1603,6 +1665,7 @@ static std::wstring Install(const Options& o)
             return name + L": " + err;
         }
         Note(L"✓ " + name + Tx(L" kuruldu", L" installed"));
+        PartState(indexOf(parts[i]), Tx(L"Kuruldu · ", L"Installed · ") + std::to_wstring(installed.size() - firstOf[i]) + Tx(L" dosya", L" files"));
     }
 
     // 3. What the previous installation had and this one does not.
@@ -1788,10 +1851,12 @@ enum
 {
     IdBack = 10, IdNext, IdCancelBtn,
     IdLang = 100, IdFull, IdLite, IdCustom, IdUser, IdAll, IdPortable, IdDir, IdBrowse, IdDesktop, IdTypes, IdLaunch,
-    IdBar, IdList, IdStatus, IdSummary, IdDoneTitle, IdDoneText,
+    IdBar, IdList, IdStatus, IdSummary, IdDoneTitle, IdDoneText, IdPartBar, IdPause,
+    IdPartState = 300,     // + index: a component's row on the work page
     IdPart = 200,          // + index: a component's check box
     IdDim = 1000,          // statics from here on are drawn dimmed
-    IdExisting = IdDim, IdFullDesc, IdLiteDesc, IdCustomDesc, IdPartsHint, IdSource, IdDetail, IdDonePath,
+    IdExisting = IdDim, IdFullDesc, IdLiteDesc, IdCustomDesc, IdPartsHint, IdSource, IdDetail, IdDonePath, IdPartLine,
+    IdPartName = IdDim + 300,   // + index: a component's name on the work page
     IdPartDesc = IdDim + 100,   // + index
     IdPartSize = IdDim + 200,   // + index
 };
@@ -2012,10 +2077,23 @@ static void CreateControls(HWND h)
     Add(h, K, L"STATIC", nullptr, nullptr, SS_NOPREFIX | SS_PATHELLIPSIS, 36, 132, 568, 20, IdDetail);
     HWND bar = Add(h, K, PROGRESS_CLASSW, nullptr, nullptr, PBS_SMOOTH, 36, 160, 568, 14, IdBar);
     SendMessageW(bar, PBM_SETRANGE32, 0, 1000);
+    // [kurulum-ilerleme] the component in hand (its line and bar), then every component with its state
+    Add(h, K, L"STATIC", nullptr, nullptr, SS_NOPREFIX | SS_ENDELLIPSIS, 36, 182, 568, 18, IdPartLine);
+    HWND partBar = Add(h, K, PROGRESS_CLASSW, nullptr, nullptr, PBS_SMOOTH, 36, 202, 568, 6, IdPartBar);
+    SendMessageW(partBar, PBM_SETRANGE32, 0, 1000);
+    int rows = PartCount();
+    for (int i = 0; i < rows; i++)
+    {
+        Add(h, K, L"STATIC", nullptr, nullptr, SS_NOPREFIX | SS_ENDELLIPSIS, 36, 218 + i * 20, 180, 18, IdPartName + i);
+        Add(h, K, L"STATIC", nullptr, nullptr, SS_NOPREFIX | SS_ENDELLIPSIS, 220, 218 + i * 20, 384, 18, IdPartState + i);
+    }
+
+    int listTop = 226 + rows * 20;
     Add(h, D, L"STATIC", nullptr, nullptr, SS_NOPREFIX, 36, 106, 568, 24, IdDoneTitle, g_bold);
     Add(h, D, L"STATIC", nullptr, nullptr, SS_NOPREFIX | SS_PATHELLIPSIS, 36, 132, 568, 20, IdDonePath);
     Add(h, D, L"STATIC", nullptr, nullptr, SS_NOPREFIX, 36, 154, 568, 44, IdDoneText);
-    Add(h, K | D, WC_LISTBOXW, nullptr, nullptr, LBS_NOINTEGRALHEIGHT | LBS_NOSEL | WS_VSCROLL, 36, 202, 568, 262, IdList);
+    Add(h, K | D, WC_LISTBOXW, nullptr, nullptr, LBS_NOINTEGRALHEIGHT | LBS_NOSEL | WS_VSCROLL, 36, std::max(listTop, 202), 568, 464 - std::max(listTop, 202), IdList);
+    Add(h, K, L"BUTTON", L"Duraklat", L"Pause", BS_PUSHBUTTON | WS_TABSTOP, 412, 494, 90, 30, IdPause);
 
     // ---- footer
     Add(h, T | P | W, L"STATIC", nullptr, nullptr, SS_NOPREFIX, 36, 448, 568, 20, IdSummary);
@@ -2241,9 +2319,30 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l)
             lines.swap(g_progLines);
         }
 
+        std::vector<std::wstring> states;
+        std::wstring partLine;
+        double partFraction;
+        {
+            std::lock_guard<std::mutex> lock(g_progLock);
+            states = g_partStates;
+            partLine = g_partLine;
+            partFraction = g_partFraction;
+        }
+
         SetText(IdStatus, status);
         SetText(IdDetail, detail);
         SendMessageW(ItemOf(IdBar), PBM_SETPOS, (WPARAM)(fraction * 1000), 0);
+        // [kurulum-ilerleme] the component in hand and every component's state
+        SetText(IdPartLine, partLine);
+        SendMessageW(ItemOf(IdPartBar), PBM_SETPOS, (WPARAM)(partFraction * 1000), 0);
+        for (size_t i = 0; i < states.size(); i++)
+        {
+            if (Components[i].id == nullptr) break;
+            SetText(IdPartName + (int)i, states[i].empty() ? L"" : PartName(Components[i].id));
+            SetText(IdPartState + (int)i, states[i]);
+        }
+
+        EnableWindow(ItemOf(IdPause), g_cancellable);
         HWND list = ItemOf(IdList);
         for (auto& line : lines) SendMessageW(list, LB_ADDSTRING, 0, (LPARAM)line.c_str());
         if (!lines.empty()) SendMessageW(list, LB_SETTOPINDEX, SendMessageW(list, LB_GETCOUNT, 0, 0) - 1, 0);
@@ -2339,6 +2438,11 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l)
         case IdCancelBtn:
             if (g_working) AskCancel(h);
             else DestroyWindow(h);
+            return 0;
+
+        case IdPause:   // [kurulum-ilerleme] the downloads wait, and go on where they stopped
+            g_paused = !g_paused;
+            SetWindowTextW(ItemOf(IdPause), g_paused ? Tx(L"Sürdür", L"Resume") : Tx(L"Duraklat", L"Pause"));
             return 0;
         }
 

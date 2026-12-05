@@ -4255,7 +4255,8 @@ asamalar:
     alan: Kurulum
     oncelik: P1
     kim: Ana oturum
-    durum: yapilacak
+    durum: bitti
+    kanit: 'Installer/setup.cpp (total bytes, share, speed, time left; the component''s own bar; rows with waiting, downloading, verifying, SHA-256, installed; Pause/Resume)'
     not: '5 Aralık''ta kullanıcının paylaştığı kurulum değerlendirmesinden eklendi.'
   - id: kurulum-rapor
     baslik: 'Kurulumun makine okunur raporu'
