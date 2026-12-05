@@ -4088,7 +4088,10 @@ asamalar:
     oncelik: P1
     kim: Fizik oturumu
     baglanti: gelistirici/tasarim/fizik-0.13.md
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-05
+    commit: ccb2aa36
+    kanit: 'PartTemperatureTests: kırmızı ve kehribar LED''in 75 °C''deki ışığı Broadcom Moonstone eğrisinde (3 puan içinde), ileri gerilim kayması devrede −1,81/−2,01 mV/K (veri sayfası −1,8/−2,0); X7R/X5R ±%15, elektrolitiğin −40 °C''de RC''si değeriyle, ESR oranları sınırlarında; saat kaynakları kararlılık sınırlarında, diyapazon −10 °C''de günde −3,60 s; LCD 0 °C''de 4, −20 °C''de 16 kat yavaş; pil soğukta ve direnç, diyot, motor zaten (Doğrulama, Parçaların sıcaklığı)'
     not: '5 Aralık''ta kullanıcının isteğiyle 0.13''e eklendi.'
   - id: basliksiz-render-kumas
     baslik: 'Başsız render: kumaş, esnek gövde, açık su ve karmaşık geometri'
