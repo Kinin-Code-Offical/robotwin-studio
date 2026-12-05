@@ -69,7 +69,15 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// [d5-1] Around concave surfaces the axes are cut finer where the surface curves along them (a graded grid: the cells
         /// stay boxes, so the tetrahedra stay conforming), so a hole's edge is <see cref="CellsPerRadius"/> cells to its radius.
         /// </summary>
-        public static TetMesh FromSolid(Solid solid, double h, int order = 2, int maxCells = 400000)
+        public static TetMesh FromSolid(Solid solid, double h, int order = 2, int maxCells = 400000) => FromSolid(solid, h, order, maxCells, null);
+
+        /// <summary>
+        /// [fem-ag-iyilestirme] The same, cut finer in <paramref name="regions"/>: every grid line crossing a region's span is
+        /// split until its cells there are no longer than the region's size (the grid stays boxes, the tetrahedra conforming;
+        /// the cut runs through the part along those lines). The regions are what the user chose (a box round a fillet) or
+        /// what the error estimate asked for (<see cref="AdaptiveFem"/>).
+        /// </summary>
+        public static TetMesh FromSolid(Solid solid, double h, int order, int maxCells, IReadOnlyList<RefineRegion>? regions)
         {
             var b = solid.Bounds;
             var size = b.Size;
@@ -100,6 +108,23 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             var ys = Lines(o.Y, hy, ny);
             var zs = Lines(o.Z, hz, nz);
             if (Grade(solid, keep, nx, ny, nz, ref xs, ref ys, ref zs, maxCells))
+            {
+                nx = xs.Length - 1;
+                ny = ys.Length - 1;
+                nz = zs.Length - 1;
+                keep = new bool[nx * ny * nz];
+                for (int k = 0; k < nz; k++)
+                for (int j = 0; j < ny; j++)
+                for (int i = 0; i < nx; i++)
+                {
+                    var c = new Vec3((xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2, (zs[k] + zs[k + 1]) / 2);
+                    keep[(k * ny + j) * nx + i] = solid.Distance(c) < 0;
+                }
+
+                dropped = KeepLargestPiece(keep, nx, ny, nz);
+            }
+
+            if (regions != null && regions.Count > 0 && RefineLines(regions, ref xs, ref ys, ref zs, maxCells))
             {
                 nx = xs.Length - 1;
                 ny = ys.Length - 1;
@@ -198,6 +223,36 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             var l = new double[n + 1];
             for (int i = 0; i <= n; i++) l[i] = o + i * h;
             return l;
+        }
+
+        /// <summary>[fem-ag-iyilestirme] Splits the lines crossing the regions' spans to their sizes; false when the grid would pass <paramref name="maxCells"/>.</summary>
+        private static bool RefineLines(IReadOnlyList<RefineRegion> regions, ref double[] xs, ref double[] ys, ref double[] zs, int maxCells)
+        {
+            static double[] Split(double[] lines, IReadOnlyList<RefineRegion> regions, Func<Vec3, double> axis)
+            {
+                var l = new List<double> { lines[0] };
+                for (int i = 0; i + 1 < lines.Length; i++)
+                {
+                    double a = lines[i], b = lines[i + 1], s = double.PositiveInfinity;
+                    foreach (var r in regions)
+                        if (r.Size > 0 && a < axis(r.Max) && b > axis(r.Min)) s = Math.Min(s, r.Size);
+                    int n = double.IsInfinity(s) ? 1 : Math.Max(1, (int)Math.Ceiling((b - a) / s - 1e-9));
+                    for (int p = 1; p < n; p++) l.Add(a + (b - a) * p / n);
+                    l.Add(b);
+                }
+
+                return l.ToArray();
+            }
+
+            var nx = Split(xs, regions, v => v.X);
+            var ny = Split(ys, regions, v => v.Y);
+            var nz = Split(zs, regions, v => v.Z);
+            if (nx.Length == xs.Length && ny.Length == ys.Length && nz.Length == zs.Length) return false;
+            if ((long)(nx.Length - 1) * (ny.Length - 1) * (nz.Length - 1) > maxCells) return false;
+            xs = nx;
+            ys = ny;
+            zs = nz;
+            return true;
         }
 
         private static double Finest(double[] lines)
