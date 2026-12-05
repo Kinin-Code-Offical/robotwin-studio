@@ -17,6 +17,12 @@ namespace RobotWin.Studio.Theme
         private readonly List<ToggleButton> _buttons = new List<ToggleButton>();
 
         public Segmented(IEnumerable<(string Value, string Label)> options, string selected)
+            : this(options.Select(o => (o.Value, o.Label, (string?)null)), selected)
+        {
+        }
+
+        /// <summary>Choices as icons (a resource key each): the word is the tooltip and the name read out.</summary>
+        public Segmented(IEnumerable<(string Value, string Label, string? Icon)> options, string selected)
         {
             Value = selected;
             SetResourceReference(BorderBrushProperty, "B.Border");
@@ -26,11 +32,24 @@ namespace RobotWin.Studio.Theme
             HorizontalAlignment = HorizontalAlignment.Stretch;
             var row = new UniformGrid { Rows = 1 };
             Child = row;
-            foreach (var (value, label) in options)
+            foreach (var (value, label, icon) in options)
             {
-                var b = new ToggleButton { Content = label, IsChecked = string.Equals(value, selected, StringComparison.OrdinalIgnoreCase), Tag = value, Height = 24, Padding = new Thickness(8, 0, 8, 0) };
+                var b = new ToggleButton { IsChecked = string.Equals(value, selected, StringComparison.OrdinalIgnoreCase), Tag = value, Height = 24 };
                 b.SetResourceReference(StyleProperty, "Toggle.Tool");
-                b.Width = double.NaN;   // the tool style's square, widened to its word
+                if (icon != null && Application.Current?.TryFindResource(icon) is System.Windows.Media.Geometry data)
+                {
+                    b.Content = new Icon { Data = data, Size = 15 };
+                    b.Width = 28;
+                    b.ToolTip = label;
+                    row.HorizontalAlignment = HorizontalAlignment.Left;
+                }
+                else
+                {
+                    b.Content = label;
+                    b.Padding = new Thickness(8, 0, 8, 0);
+                    b.Width = double.NaN;   // the tool style's square, widened to its word
+                }
+
                 AutomationProperties.SetName(b, label);
                 b.Click += (_, _) => Choose(value);
                 _buttons.Add(b);

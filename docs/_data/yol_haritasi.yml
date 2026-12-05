@@ -4101,8 +4101,60 @@ asamalar:
     oncelik: P1
     kim: Ana oturum
     baglanti: /yol-haritasi/arayuz/#ui-montaj-baglanti
+    durum: bitti
+    tarih: 2026-12-05
+    kanit: Studio/RobotWin.Studio/World/WorldScene.JointMarks.cs; Pages/WorldPage.SceneTree.cs (Bağlantılar grubu)
+    not: '5 Aralık''ta 0.12.0''ın dış görsel incelemesinden ve ekran görüntülerinin kendi incelememizden eklendi. Bir motor miline ya da servo koluna sabitlenen parça, mille dönen tahrikli menteşe olarak işaretlenir.'
+  - id: ui-secim-cizgi
+    baslik: 'Seçim çerçevesi ince ve sakin'
+    ayrinti: 'Seçimin kutusu 3B tüp olarak çiziliyordu: kamera yaklaşınca kalınlaşıp parlıyordu. Ekranda her uzaklıkta bir piksel genişliğinde, yarı saydam çizilir; seçilinin etiketi ad ve küçük bir değer tablosu olur, sıfır olan değer (0 kablo) yazılmaz.'
+    alan: Arayüz
+    oncelik: P1
+    kim: Ana oturum
+    durum: bitti
+    tarih: 2026-12-05
+    kanit: Studio/RobotWin.Studio/World/WorldScene.SelectionBox.cs; World/WorldScene.Technical.cs SetTechRows
+    not: '5 Aralık''ta kullanıcının ekran görüntüsünden eklendi.'
+  - id: ui-parca-islem-seridi
+    baslik: 'Parça düzenleyicinin işlemleri görünümde simge şeridi'
+    ayrinti: 'Düzenleme kipinde Çıkar, İçe kaydır, Bıçak, Halka kes, Pah kır, Yuvarla, Kalınlık ver, Kabuk, Alt böl, Döndürerek çoğalt, Yumuşat, Birleştir, Yüz yap, Normaller, Ayır, Sil özellikler panelinde yazılı düğme yığını olarak duruyor. Görünümün kenarında simgeli bir araç şeridi olur (adı ve kısayolu ipucunda); seçim kipleri ve seçim işlemleri de şeritte. Panelde yalnız seçimin değerleri küçük bir tablo olarak kalır (nokta, kenar, yüz sayıları; ağ; durum).'
+    alan: Arayüz
+    oncelik: P1
+    kim: Ana oturum
     durum: yapilacak
-    not: '5 Aralık''ta 0.12.0''ın dış görsel incelemesinden ve ekran görüntülerinin kendi incelememizden eklendi.'
+    not: '5 Aralık''ta kullanıcının ekran görüntüsünden eklendi.'
+  - id: ui-agac-gorunurluk
+    baslik: 'Sahne ağacında görünürlük ve kilit'
+    ayrinti: 'Her satırın sağında göz ve kilit: göz nesneyi yalnız görünümde gizler (simülasyonda kalır), kilit seçilmesini ve taşınmasını engeller. Sağ tık menüsünde Gizle / Göster, Yalnız bunu göster (öbürleri gizlenir, bir daha basınca geri gelir), Yarı saydam, Kilitle / Kilidi aç. Gizli, yarı saydam ve kilitli satırlar ağaçta soluk ya da simgesiyle ayırt edilir.'
+    alan: Arayüz
+    oncelik: P1
+    kim: Ana oturum
+    durum: yapilacak
+    not: '5 Aralık''ta kullanıcının ekran görüntüsünden eklendi.'
+  - id: ui-agac-ortam
+    baslik: 'Işık, rüzgâr, kamera ve ortam sahne ağacında'
+    ayrinti: 'Rüzgâr esiyor, ışık ve kamera var ama sahne ağacında görünmüyorlar; yalnız Ortam sekmesinde ayarlanıyorlar. Ağacın başında bir Ortam grubu: güneş ışığı, rüzgâr (eserken), yerçekimi, ortamın kameraları ve su; birine tıklamak özelliklerini sağ panelde açar, görünümde yönü bir okla gösterilir.'
+    alan: Arayüz
+    oncelik: P1
+    kim: Ana oturum
+    durum: yapilacak
+    not: '5 Aralık''ta kullanıcının ekran görüntüsünden eklendi.'
+  - id: ui-ikon-secimler
+    baslik: 'Kip seçimleri yazı yerine simge'
+    ayrinti: 'Hiyerarşi / Türe göre gibi iki üç seçenekli kip anahtarları simgeyle gösterilir, adları ipucunda. Sahne ağacının anahtarı simge oldu; öbür sayfalardaki yazılı kip anahtarları da gözden geçirilir.'
+    alan: Arayüz
+    oncelik: P2
+    kim: Ana oturum
+    durum: suruyor
+    not: '5 Aralık''ta kullanıcının ekran görüntüsünden eklendi.'
+  - id: h-kumas-masa
+    baslik: 'Masa örtüsü masanın içinden geçiyor'
+    ayrinti: 'Kumaş şablonunda örtü masanın üst tablasının kenarlarında tablanın içine giriyor: tablanın üst yüzü örtünün içinden görünüyor. Kumaşın noktaları tablanın üstünde dursa da aralarındaki üçgenler köşeyi kesiyor ya da çarpışma payı yok. Kumaşın kalınlığı kadar pay ve kenarlarda üçgenlerin de çarpışması; örtünün tablaya oturduğunu ölçen bir test.'
+    alan: Fizik
+    oncelik: P1
+    kim: Side chat
+    durum: yapilacak
+    not: '5 Aralık''ta kullanıcının ekran görüntüsünden eklendi.'
   - id: ui-sablon-kadraj
     baslik: 'Her şablon kadrajında açılır'
     ayrinti: 'Şablon açılınca bütün tasarım görünür ve hiçbir parça bir katmanın altında kalmaz: devre şablonunda potansiyometre kenarda kesik ve koordinat göstergesinin altında, montajda engel kutusu görüntüyü kapatıyor. Engelden kaçan robot montajında 3B modelli şasi robotun yanında ayrı duruyor ve açılışta iç içe parça uyarısı çıkıyor: şablon düzeltilir. Bütün şablonları açıp kadrajı ve uyarıları denetleyen bir test.'
@@ -4745,7 +4797,9 @@ asamalar:
     ayrinti: 'Her parçanın kalan serbestlik dereceleri işaretle, çakışan parçalar renkle görünümde ve ağaçta.'
     alan: Arayüz
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-05
+    kanit: Studio/RobotWin.Studio/World/WorldScene.JointMarks.cs (SD rozetleri, çakışma kutuları); Pages/WorldPage.Interference.cs ScheduleClashes
     kim: Ana oturum
     dis: 'H E.20'
     baglanti: /yol-haritasi/arayuz/#montaj-sd-cakisma

@@ -174,7 +174,11 @@ namespace RobotWin.Studio.World
                 IsHitTestVisible = false;
             }
 
-            protected override void OnRender(DrawingContext dc) => _scene.DrawGizmo(dc);
+            protected override void OnRender(DrawingContext dc)
+            {
+                _scene.DrawSelectionBoxes(dc);   // [secim-cizgi] World/WorldScene.SelectionBox.cs
+                _scene.DrawGizmo(dc);
+            }
         }
 
         private GizmoLayer? _gizmoLayer;

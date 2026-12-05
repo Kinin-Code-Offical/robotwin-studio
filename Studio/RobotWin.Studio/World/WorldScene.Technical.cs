@@ -148,7 +148,8 @@ namespace RobotWin.Studio.World
             BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top
         };
 
-        private readonly TextBlock _techText = new TextBlock { FontSize = 11.5 };
+        private readonly TextBlock _techText = new TextBlock { FontSize = 11.5, FontWeight = FontWeights.SemiBold };
+        private readonly Grid _techRows = new Grid { Margin = new Thickness(0, 2, 0, 0) };
         private readonly TranslateTransform _techLabelAt = new TranslateTransform();
         private readonly TechMarks _techMarks = new TechMarks();
         private Point3D? _techAt;   // where the label stands (world): the top of the selection
@@ -177,7 +178,12 @@ namespace RobotWin.Studio.World
 
         private void InitTechnical()
         {
-            _techLabel.Child = _techText;
+            var stack = new StackPanel();
+            stack.Children.Add(_techText);
+            _techRows.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            _techRows.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            stack.Children.Add(_techRows);
+            _techLabel.Child = stack;
             _techLabel.SetResourceReference(Border.BackgroundProperty, "B.Overlay");
             _techLabel.SetResourceReference(Border.BorderBrushProperty, "B.BorderStrong");
             _techText.SetResourceReference(TextBlock.ForegroundProperty, "B.Text");
@@ -281,15 +287,52 @@ namespace RobotWin.Studio.World
 
 
             int cables = World.Cables.Count(TiedToSelection);
-            var parts = new System.Collections.Generic.List<string> { string.IsNullOrEmpty(it.Object.Name) ? it.Object.Id : it.Object.Name };
-            if (mass > 0) parts.Add(mass < 1 ? (mass * 1000).ToString("0.#", CultureInfo.CurrentCulture) + " g" : mass.ToString("0.###", CultureInfo.CurrentCulture) + " kg");
-            parts.Add(Lang.T(cables + " kablo"));
-            parts.Add(Lang.T(joints + " bağlantı"));
-            if (speed is double v && Session is { State: not Simulation.SimState.Stopped }) parts.Add(v.ToString("0.00", CultureInfo.CurrentCulture) + " m/s");
-            if (torque is double tq) parts.Add("τ " + tq.ToString("0.000", CultureInfo.CurrentCulture) + " N·m");
-            _techText.Text = string.Join(" · ", parts);
+            _techText.Text = string.IsNullOrEmpty(it.Object.Name) ? it.Object.Id : it.Object.Name;
+            SetTechRows(
+                ("Kütle", mass > 0 ? (mass < 1 ? (mass * 1000).ToString("0.#", CultureInfo.CurrentCulture) + " g" : mass.ToString("0.###", CultureInfo.CurrentCulture) + " kg") : null),
+                ("Kablo", cables > 0 ? cables.ToString(CultureInfo.CurrentCulture) : null),
+                ("Mekanik bağlantı", joints > 0 ? joints.ToString(CultureInfo.CurrentCulture) : null),
+                ("Hız", speed is double v && Session is { State: not Simulation.SimState.Stopped } ? v.ToString("0.00", CultureInfo.CurrentCulture) + " m/s" : null),
+                ("Tork", torque is double tq ? tq.ToString("0.000", CultureInfo.CurrentCulture) + " N·m" : null));
             _techAt = new Point3D(bounds.X + bounds.SizeX / 2, bounds.Y + bounds.SizeY / 2, bounds.Z + bounds.SizeZ);
             PlaceTechLabel();
+        }
+
+        /// <summary>
+        /// [technical] The label's values as a small table, a row each (name, value); a row whose value is null (a zero, a
+        /// speed while stopped) is left out. The rows' text blocks are kept and refilled: the label changes every frame.
+        /// </summary>
+        private void SetTechRows(params (string Label, string? Value)[] rows)
+        {
+            int n = 0;
+            foreach (var (label, value) in rows)
+            {
+                if (value == null) continue;
+                if (_techRows.RowDefinitions.Count <= n)
+                {
+                    _techRows.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                    var name = new TextBlock { FontSize = 10.5, Margin = new Thickness(0, 0, 10, 0) };
+                    name.SetResourceReference(TextBlock.ForegroundProperty, "B.TextMuted");
+                    var val = new TextBlock { FontSize = 10.5, HorizontalAlignment = HorizontalAlignment.Right };
+                    val.SetResourceReference(TextBlock.ForegroundProperty, "B.Text");
+                    val.SetResourceReference(TextBlock.FontFamilyProperty, "F.Mono");
+                    System.Windows.Controls.Grid.SetRow(name, n);
+                    System.Windows.Controls.Grid.SetRow(val, n);
+                    System.Windows.Controls.Grid.SetColumn(val, 1);
+                    _techRows.Children.Add(name);
+                    _techRows.Children.Add(val);
+                }
+
+                var nameBlock = (TextBlock)_techRows.Children[2 * n];
+                var valueBlock = (TextBlock)_techRows.Children[2 * n + 1];
+                nameBlock.Text = Lang.T(label);
+                valueBlock.Text = value;
+                nameBlock.Visibility = valueBlock.Visibility = Visibility.Visible;
+                n++;
+            }
+
+            for (int i = 2 * n; i < _techRows.Children.Count; i++) _techRows.Children[i].Visibility = Visibility.Collapsed;
+            _techRows.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         /// <summary>

@@ -16,6 +16,30 @@ namespace RobotWin.Studio.Pages
     /// </summary>
     public partial class WorldPage
     {
+        private bool _clashesDue;
+
+        /// <summary>
+        /// [montaj-sd-cakisma] In an assembly, the parts that pass into one another (not touching, not joined) found when the
+        /// page is idle after an edit and outlined in the view with their shared volume.
+        /// </summary>
+        private void ScheduleClashes()
+        {
+            if (World is not { IsAssembly: true } || _clashesDue) return;
+            _clashesDue = true;
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                _clashesDue = false;
+                if (World is not { IsAssembly: true } world || _session.State != Simulation.SimState.Stopped)
+                {
+                    Scene.SetClashes(Array.Empty<(string, string, double)>());
+                    return;
+                }
+
+                var pairs = Interference.Find(world, new SceneGeometry(Scene), new InterferenceOptions());
+                Scene.SetClashes(pairs.Select(p => (p.A, p.B, p.VolumeMm3)));
+            }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        }
+
         /// <summary>[palette] Opens the interference check.</summary>
         public void CheckInterference() => OnInterference(this, new RoutedEventArgs());
 

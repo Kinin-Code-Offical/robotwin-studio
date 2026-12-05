@@ -6463,6 +6463,8 @@
   "saat yönünde döner": "turns clockwise",
   "saat yönünün tersine döner": "turns anticlockwise",
   "sabit": "fixed",
+  "tahrikli": "driven",
+  "ayarlı": "configurable",
   "sabit · ": "pinned · ",
   "sabitlenen dosya hatırlanıyor": "the pinned file is remembered",
   "sabitlenen sekme en sola geçti": "the pinned tab moved to the far left",

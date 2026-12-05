@@ -130,6 +130,32 @@ namespace RobotWin.Studio.Pages
                 }
             }
 
+            if (world.Joints.Count > 0 && Section("§joints", "Bağlantılar", world.Joints.Count))
+            {
+                // [ui-montaj-baglanti] each joint: its part on what it is joined to, its kind; a click picks it in the view
+                foreach (var j in world.Joints.Take(200))
+                {
+                    var a = world.Find(j.ObjectA);
+                    var b = string.IsNullOrEmpty(j.ObjectB) ? null : world.Find(j.ObjectB!);
+                    string on = b != null ? b.Name + (string.IsNullOrEmpty(j.PortB) ? string.Empty : " · " + j.PortB) : "zemin";
+                    string kind = j.Kind switch
+                    {
+                        WorldJointKind.Fixed when !string.IsNullOrEmpty(j.PortB) && b != null && Scene.PortOf(b.Id) != null => "tahrikli",   // on a turning shaft
+                        WorldJointKind.Fixed => "sabit",
+                        WorldJointKind.Hinge => "menteşe",
+                        WorldJointKind.Slider => "kızak",
+                        WorldJointKind.Character => "küre",
+                        _ => "ayarlı"
+                    };
+                    string id = j.Id;
+                    Palette.Children.Add(TreeRow(0, Kind.Joint, $"{a?.Name ?? "?"} ← {on}", kind, false, false, null, () =>
+                    {
+                        Scene.Select(j.ObjectA);
+                        Scene.HighlightJoint(id);
+                    }, null));
+                }
+            }
+
             if (world.Cables.Count > 0 && Section("§cables", "Kablolar", world.Cables.Count))
             {
                 foreach (var c in world.Cables.Take(200))
@@ -170,9 +196,9 @@ namespace RobotWin.Studio.Pages
         /// <summary>The switch between the hierarchy and the groups by kind, at the tree's top.</summary>
         private FrameworkElement GroupingSwitch()
         {
-            var pick = new Theme.Segmented(new[] { ("tree", Shell.Lang.T("Hiyerarşi")), ("kind", Shell.Lang.T("Türe göre")) }, _treeByKind ? "kind" : "tree")
+            var pick = new Theme.Segmented(new (string, string, string?)[] { ("tree", Shell.Lang.T("Hiyerarşi"), "I.Hierarchy"), ("kind", Shell.Lang.T("Türe göre"), "I.Kinds") }, _treeByKind ? "kind" : "tree")
             {
-                HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(6, 2, 0, 4), ToolTip = Shell.Lang.T("Sahne ağacı"),
+                HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(6, 2, 0, 4),
             };
             pick.Changed += v =>
             {
@@ -223,6 +249,7 @@ namespace RobotWin.Studio.Pages
         {
             Brush Stage(Color c) => new SolidColorBrush(c);
             if (kind == Kind.Cable) return ("I.Cable", (Brush)FindResource("B.TextMuted"));
+            if (kind == Kind.Joint) return ("I.Joint", (Brush)FindResource("B.Warning"));
             if (o == null) return ("I.Cube", Stage(Shell.StageColors.Code));
             if (o.Kind == WorldObjectKind.Board) return ("I.Pcb", Stage(Shell.StageColors.Pcb));
             if (WorldPhysics.IsLiquid(o)) return ("I.Drop", (Brush)FindResource("B.Info"));
@@ -250,7 +277,8 @@ namespace RobotWin.Studio.Pages
             Part,
             Body,
             Model,
-            Cable
+            Cable,
+            Joint
         }
 
         /// <summary>[tree-search] Whether an object matches the scene search: its name, part, kind or tag; "t:" only tags, "l:" only layers.</summary>

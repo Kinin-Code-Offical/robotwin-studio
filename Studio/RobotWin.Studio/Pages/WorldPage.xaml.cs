@@ -101,6 +101,13 @@ namespace RobotWin.Studio.Pages
                 if (DockShowing("cables", DockCables)) BuildCableTable();
             };
             Scene.MiniBarAction += OnMiniBar;   // [men-mini] the toolbar beside the selection
+            Scene.JointPicked += id =>
+            {
+                // [ui-montaj-baglanti] a joint's mark picked: its part selected and the joint lit
+                if (World?.Joints.FirstOrDefault(j => j.Id == id) is not { } joint) return;
+                Scene.Select(joint.ObjectA);
+                Scene.HighlightJoint(id);
+            };
             Scene.SelectionChanged += _ =>
             {
                 BuildInspector();
@@ -294,6 +301,7 @@ namespace RobotWin.Studio.Pages
             if (!treeAsShown && (TabScene.IsChecked == true || TabBoards.IsChecked == true || TabEnv.IsChecked == true || TabSdk.IsChecked == true)) BuildPalette();   // [sdk]
             double palette = Lap();
             BuildInspector();
+            ScheduleClashes();   // [montaj-sd-cakisma]
             LastRefreshProfile = string.Format(System.Globalization.CultureInfo.InvariantCulture, "sahne {0:F0} · çarpışma {1:F0} · palet {2:F0} · denetçi {3:F0} ms", scene, collision, palette, Lap());
         }
 

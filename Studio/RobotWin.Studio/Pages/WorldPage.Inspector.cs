@@ -362,17 +362,7 @@ namespace RobotWin.Studio.Pages
                 ("Kablo", N(world.Cables.Count)), ("Mekanik bağlantı", N(world.Joints.Count))));
             // [ui-sade] no how-to paragraphs: the guide has them, the empty states and "?" point to it
             if (world.IsAssembly) MontajSources(world);   // [assembly] which projects, how; the environment to try it in
-
-            Inspector.Children.Add(Caption("Nesneler"));
-            foreach (var o in world.Objects)
-            {
-                var id = o.Id;
-                Inspector.Children.Add(Row(o.Name, KindText(o), () =>
-                {
-                    Scene.Select(id);
-                    Scene.FrameSelected();
-                }));
-            }
+            // [ui-montaj-baglanti] no list of the objects here: the scene tree is that list
         }
 
         private string KindText(WorldObject o)

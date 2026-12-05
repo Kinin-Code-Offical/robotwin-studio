@@ -84,6 +84,7 @@ namespace RobotWin.Studio.World
             _effects.IsHitTestVisible = false;
             Children.Add(_effects);
             InitTechnical();   // [technical] the selection's label (World/WorldScene.Technical.cs)
+            InitJointMarks();   // [ui-montaj-baglanti] the assembly's joints, freedoms and clashes (World/WorldScene.JointMarks.cs)
             InitMiniBar();   // [men-mini] the toolbar under it (World/WorldScene.MiniBar.cs)
             LoadBrushes();   // [fir-ortak] the brushes as they were left (World/WorldScene.Brushes.cs)
             AddGizmoLayer();   // [gizmo] the handles, drawn over the view (World/WorldScene.Gizmo.cs)
@@ -965,6 +966,7 @@ namespace RobotWin.Studio.World
             foreach (var v in _anchorVisuals.Keys.ToList()) _view.Children.Remove(v);
             _anchorVisuals.Clear();
             var g = new Model3DGroup();
+            _selectionBoxes.Clear();
             foreach (var selectedId in World != null ? SelectedAll : Array.Empty<string>())   // [multiselect] every selected object's box
             {
                 if (!_items.TryGetValue(selectedId, out var sel)) continue;
@@ -972,12 +974,9 @@ namespace RobotWin.Studio.World
                 var b = ShownBounds(sel);   // [flex] [mesh-bolge] a bending or split body: where its pieces are drawn
                 if (!b.IsEmpty)
                 {
-                    var accent = new EmissiveMaterial(new SolidColorBrush(active ? Color.FromArgb(0xFF, 0x6E, 0x9B, 0xFF) : Color.FromArgb(0xFF, 0xA9, 0xC3, 0xFF)));
-                    double e = active ? 0.0012 : 0.0008;
-                    var box = new Model3DGroup();
-                    foreach (var (a, c) in BoxEdges(b)) box.Children.Add(new GeometryModel3D(Edge(a, c, e), accent));
-                    box.Transform = new MatrixTransform3D(ExplodedMatrix(sel.Object.Id, sel.Current));   // [explode] the box goes where the part is shown
-                    g.Children.Add(box);
+                    // [secim-cizgi] the box's edges where the part is shown ([explode]), drawn one pixel wide on the 2D layer
+                    var m = ExplodedMatrix(sel.Object.Id, sel.Current);
+                    _selectionBoxes.Add((BoxEdges(b).Select(e => (m.Transform(e.Item1), m.Transform(e.Item2))).ToArray(), active));
                 }
             }
 
@@ -1455,6 +1454,7 @@ namespace RobotWin.Studio.World
 
             GpuFrame();   // [render] our GPU renderer draws what the frame built (World/WorldScene.Gpu.cs)
             PlaceTechLabel();   // [technical] the label follows the camera
+            PlaceJointMarks();   // [ui-montaj-baglanti] and the joints' marks
         }
 
         private long _sceneStart;     // [perf] when the last frame began building the scene (Stopwatch ticks)
@@ -1764,6 +1764,7 @@ namespace RobotWin.Studio.World
             if (!ReadOnly && PaintBrushDown(e, p)) return;   // [fir-sivi] [fir-isi] World/WorldScene.PaintBrushes.cs
             if (!ReadOnly && e.ChangedButton == MouseButton.Left && ShowsRotate && SurfaceSnapHeld && TurnSelectedToward(p)) return;   // [look-at] Unity's rotate towards a surface
             if (!ReadOnly && EditorMouseDown(e, p)) return; // [terrain] terrain brush, prop placement, gizmo
+            if (e.ChangedButton == MouseButton.Left && !Keyboard.Modifiers.HasFlag(ModifierKeys.Alt) && JointClick()) return;   // [ui-montaj-baglanti] a joint's mark
             bool altLeft = e.ChangedButton == MouseButton.Left && Keyboard.Modifiers.HasFlag(ModifierKeys.Alt);
             if (e.ChangedButton != MouseButton.Left || altLeft)
             {
@@ -1881,6 +1882,7 @@ namespace RobotWin.Studio.World
             if (SelectBrushMove(p)) return;   // [fir-secim] painting the selection
             if (PaintBrushMove(p)) return;   // [fir-sivi] [fir-isi]
             if (EditorMouseMove(e, p)) return; // [terrain]
+            if (_drag == null && _orbit == null && e.LeftButton != MouseButtonState.Pressed && JointHover(p)) return;   // [ui-montaj-baglanti]
             if (_drag != null && World?.Find(_drag) is { } o && _items.TryGetValue(_drag, out var it))
             {
                 if (!_dragMoved)
