@@ -597,7 +597,7 @@ Araçların girdi şemaları `api-tam-sema`'dan üretilir; elle yazılmaz.
 
 Yol haritasında: `bilimsel-iz` (0.13, P1). Her deneyin benzersiz kimliği; proje, yazılım ve malzeme verisinin özeti (hash) ve sürümü; uygulama ve çekirdek sürümü, commit ve platform kaydedilir; sonuçlar bu kimlikle saklanır.
 
-Durum: tasarım, onayınızı bekliyor.
+Durum: yapıldı (6 Aralık). Makine adı kaydedilmez (kişisel bilgi): işlemci sayısı ve platform yeter. `runs.csv`'ye başlık satırı eklenmedi, okuyan programları bozmasın diye: künye yanındaki `experiment.json`'da. Çözücü sürümleri ayrı ayrı yazılmıyor; uygulamanın sürümü ve commit'i hepsini belirliyor.
 
 **Kimlik.** Her `analysis.run` ve `experiment.run` bir kimlik (`run_id`, UUID v7, zamana göre sıralı) ve bir künye alır:
 - sürüm, commit, platform, .NET;

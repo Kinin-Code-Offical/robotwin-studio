@@ -34,7 +34,7 @@ namespace RobotTwin.CoreSim.Automation
             "path", "peak", "per_source", "pin", "pins", "pitch", "place", "points", "port", "port_axis", "port_pivot",
             "position", "positions", "prefix", "project_data", "projection", "query", "radius", "randomize", "range_max",
             "rate", "rate_hz", "ref", "regions", "rel_tol", "reset", "resolution", "right", "robot", "roll", "rotation",
-            "rpy_deg", "run_s", "samples", "scale", "schema_version", "seconds", "seed", "sensor_axis", "sensor_mm",
+            "rpy_deg", "run_id", "run_s", "samples", "scale", "schema_version", "seconds", "seed", "sensor_axis", "sensor_mm",
             "sensor_noise", "sensor_origin", "sensors", "severity", "shadows", "shape", "side", "size", "size_max",
             "size_min", "size_x", "size_y", "smagorinsky", "source", "space", "spec", "speed", "speed_m_s", "start",
             "step", "steps", "stop_on_failure", "supply", "target", "target_altitude", "template", "text", "thickness_m",

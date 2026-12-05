@@ -194,9 +194,16 @@ namespace RobotTwin.CoreSim.Automation
             }
             else throw ApiException.BadParam("spec", "an experiment {name, duration, repeats, factors, metrics} or file: a saved one (.json)");
 
-            var world = ExperimentWorld(spec.WorldFile, specDir, "experiment.run", out string? worldPath);
+            return RunExperimentSpec(spec, specDir, J.Str(p, "out") is { } o ? SafePath(o) : null, "experiment.run");
+        }
+
+        /// <summary>An experiment run from its spec: the world from its file or the session's, the provenance recorded with it.</summary>
+        private JsonNode RunExperimentSpec(ExperimentSpec spec, string? specDir, string? outFolder, string method)
+        {
+            var world = ExperimentWorld(spec.WorldFile, specDir, method, out string? worldPath);
             if (worldPath != null) spec.WorldFile = worldPath;
-            string? outFolder = J.Str(p, "out") is { } o ? SafePath(o) : null;
+            spec.Provenance = null;
+            var provenance = Provenance.Make("experiment", world, spec.Seed, JsonNode.Parse(spec.ToJson()));   // [bilimsel-iz] the spec as run
             ExperimentResult result;
             try
             {
@@ -213,8 +220,15 @@ namespace RobotTwin.CoreSim.Automation
 
             _experiment = result;
             _experimentWorld = world.Title;
+            provenance["took_s"] = J.N(result.Elapsed.TotalSeconds);
+            provenance["results_sha256"] = ResultsHash(result);
+            spec.Provenance = provenance;   // written with experiment.json, report.md and junit.xml
+            Remember(provenance);
+            _runSpecs[(string)provenance["run_id"]!] = ExperimentSpec.FromJson(spec.ToJson());
             var files = outFolder != null ? result.Save(outFolder, world.Title) : null;
-            return ExperimentJson(result, world.Title, files);
+            var json = ExperimentJson(result, world.Title, files);
+            json["provenance"] = provenance.DeepClone();
+            return json;
         }
 
         /// <summary>sim.status's progress while the runs go: how many of them are done.</summary>

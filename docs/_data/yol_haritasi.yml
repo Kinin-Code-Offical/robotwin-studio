@@ -4778,11 +4778,13 @@ asamalar:
     ayrinti: 'Her deneyin benzersiz kimliği; proje, yazılım ve malzeme verisinin özeti (hash) ve sürümü; uygulama ve çekirdek sürümü, commit ve platform kaydedilir; sonuçlar bu kimlikle saklanır.'
     alan: Deneyler
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-06
+    kanit: 'CoreSim/tests/RobotTwin.CoreSim.Tests/ApiProvenanceTests.cs, docs/API.md (`analysis.provenance`, `experiment.replay`)'
     kim: Test ve API oturumu
     dis: 'H D.18, AI 27'
     baglanti: gelistirici/tasarim/api-0.13.md
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 6 Aralık: her analiz ve deney koşusuna UUID v7 kimlik ve künye (yapı, platform, dünyanın ve girdilerinin SHA-256''sı, tohum, ayarlar, sonucun SHA-256''sı); experiment.json, report.md, junit.xml ve analiz dışa aktarımında; experiment.replay aynı sonucu doğruluyor, başka dünyada provenance_mismatch.'
   - id: deney-teshis
     baslik: 'Başarısız deneyin otomatik teşhisi'
     ayrinti: 'Bir deney başarısız olunca olaylar, sınır aşımları ve doğrulama sonuçlarından olası nedenler sıralanır; kesin bilinen neden ile ilişkiye dayanan tahmin ayrılır.'

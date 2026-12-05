@@ -73,6 +73,12 @@ namespace RobotTwin.CoreSim.Automation
         /// </summary>
         public string? MadeWith { get; set; }
 
+        /// <summary>
+        /// [bilimsel-iz] The last run's record (Provenance): its id, the build, the world's and its inputs' SHA-256, the seed and
+        /// the result's SHA-256; experiment.replay checks the world against it and says whether the result came out the same.
+        /// </summary>
+        public System.Text.Json.Nodes.JsonObject? Provenance { get; set; }
+
         private static readonly JsonSerializerOptions Json = new JsonSerializerOptions
         {
             WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
@@ -400,6 +406,8 @@ namespace RobotTwin.CoreSim.Automation
             sb.Append("    <properties>\n");
             sb.Append("      <property name=\"world\" value=\"").Append(X(worldTitle)).Append("\"/>\n");
             sb.Append("      <property name=\"made_with\" value=\"").Append(X(Spec.MadeWith ?? BuildInfo.Line)).Append("\"/>\n");
+            if (Spec.Provenance?["run_id"] is { } runId)   // [bilimsel-iz]
+                sb.Append("      <property name=\"run_id\" value=\"").Append(X(runId.GetValue<string>())).Append("\"/>\n");
             foreach (var f in Spec.Factors) sb.Append("      <property name=\"factor ").Append(X(f.Target)).Append("\" value=\"").Append(X(string.Join(", ", f.Levels()))).Append("\"/>\n");
             for (int m = 0; m < Spec.Metrics.Count; m++)
             {
@@ -434,6 +442,9 @@ namespace RobotTwin.CoreSim.Automation
             sb.Append("# ").Append(Spec.Name).Append("\n\n");
             sb.Append("- World: ").Append(worldTitle).Append('\n');
             sb.Append("- Made with: ").Append(Spec.MadeWith ?? BuildInfo.Line).Append('\n');   // [d12-9] the version, commit and system
+            if (Spec.Provenance?["run_id"] is { } runId)   // [bilimsel-iz]
+                sb.Append("- Run: ").Append(runId.GetValue<string>()).Append(", world SHA-256 ").Append(Spec.Provenance["world"]?["sha256"]?.GetValue<string>() ?? "?")
+                  .Append(", results SHA-256 ").Append(Spec.Provenance["results_sha256"]?.GetValue<string>() ?? "?").Append('\n');
             sb.Append("- Started: ").Append(Started.ToString("yyyy-MM-dd HH:mm:ss", inv)).Append(", took ").Append(Elapsed.TotalSeconds.ToString("0.0", inv)).Append(" s\n");
             sb.Append("- Each run: ").Append(Spec.Duration.ToString("0.###", inv)).Append(" s simulated, sampled every ").Append((Spec.SampleInterval * 1000).ToString("0.###", inv)).Append(" ms\n");
             sb.Append("- ").Append(Combinations.Count).Append(" combinations × ").Append(Spec.Repeats).Append(" seeds (").Append(Spec.Seed).Append('–').Append(Spec.Seed + Spec.Repeats - 1).Append(") = ").Append(Runs.Count).Append(" runs");

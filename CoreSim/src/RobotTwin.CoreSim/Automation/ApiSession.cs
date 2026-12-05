@@ -491,7 +491,8 @@ namespace RobotTwin.CoreSim.Automation
             AddRegionMethods();   // [mesh-bolge] region.list, region.set (Automation/ApiSession.Regions.cs)
             AddClothMethods();   // [h-kumas-durum] cloth.list, cloth.state (Automation/ApiSession.Cloth.cs)
             AddRunUntilMethods();
-            AddSensorRecordMethods();   // [sensor-zaman-esit] sensors.record (Automation/ApiSession.SensorRecord.cs)   // [kosul-durdur] sim.run_until (Automation/ApiSession.RunUntil.cs)
+            AddSensorRecordMethods();
+            AddProvenanceMethods();   // [bilimsel-iz] analysis.provenance, experiment.replay (Automation/ApiSession.Provenance.cs)   // [sensor-zaman-esit] sensors.record (Automation/ApiSession.SensorRecord.cs)   // [kosul-durdur] sim.run_until (Automation/ApiSession.RunUntil.cs)
             AddGeometryMethods();   // [geometri-sorgu] geometry.*, world.graph (Automation/ApiSession.Geometry.cs)
             AddResultMethods();   // [sonuc-sorgu] analysis.query, analysis.field, analysis.findings (Automation/ApiSession.Results.cs)
             AddReliabilityMethods();   // [guvenilirlik-raporu] analysis.reliability (Automation/ApiSession.Reliability.cs)

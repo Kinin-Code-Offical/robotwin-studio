@@ -218,6 +218,7 @@ namespace RobotTwin.CoreSim.Automation
                         ["message"] = e.English.Length > 0 ? e.English : e.Message, ["message_tr"] = e.Message, ["value"] = J.N(e.Value),
                     }).ToArray()),
                     ["experiment"] = extras.Experiment != null ? ExperimentJson(extras.Experiment, extras.ExperimentWorld, null) : null,
+                    ["provenance"] = _analysisProvenance?.DeepClone(),   // [bilimsel-iz]
                     ["video"] = gifPath,
                 }.ToJsonString(new JsonSerializerOptions { WriteIndented = true }),
                 _ => throw ApiException.BadParam("format", "html or json"),
@@ -340,6 +341,7 @@ namespace RobotTwin.CoreSim.Automation
             settings.Thermal = Pick(p, "thermal", world, settings.ThermalObjects);
             Solvers(p, settings, world);
 
+            var provenance = Provenance.Make("analysis", world, w.Seed, p?.DeepClone());   // [bilimsel-iz] before the run: the world as it starts
             using var cancel = new CancellationTokenSource();
             _stepping = true;   // sim.cancel stops it, and sim.status says how far it is
             try
@@ -358,8 +360,13 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             var r = _analysis;
+            provenance["took_s"] = J.N(r.WallSeconds);
+            provenance["results_sha256"] = ChannelsHash(r.Channels);
+            _analysisProvenance = Remember(provenance);
             return new JsonObject
             {
+                ["run_id"] = provenance["run_id"]!.DeepClone(),
+                ["provenance"] = provenance.DeepClone(),
                 ["simulated_s"] = J.N(r.SimulatedSeconds),
                 ["took_s"] = J.N(r.WallSeconds),
                 ["cancelled"] = r.Cancelled,
