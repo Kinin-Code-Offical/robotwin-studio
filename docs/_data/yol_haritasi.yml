@@ -4895,7 +4895,10 @@ asamalar:
     ayrinti: 'FEMde sıcaklık alanından ısıl gerilme ve şekil değiştirme; bimetal ve çok katmanlı şeritte katman başına iç gerilme.'
     alan: FEM
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-06
+    commit: 7837598c
+    kanit: 'ThermalStressTests: iki ucu tutulmuş çubukta −E·α·ΔT birebir; bir yüzü sıcak serbest plaka gerilmesiz α·ΔT/h eğrilir; Invar–pirinç şerit Timoshenko eğriliğini %0,23 içinde verir, katmanların kuvvetleri dengelenir; kanatçığın kararlı sıcaklığı cosh profilini 0,01 °C içinde (Doğrulama, Gerilme analizi). Sıcaklık dünyanın ısı alanından ya da parçanın kendi kararlı ısı iletiminden; eleman başına malzeme; katman başına gerilme raporu.'
     kim: Fizik oturumu
     dis: 'H B.8, H 4'
     baglanti: gelistirici/tasarim/fizik-0.13.md
