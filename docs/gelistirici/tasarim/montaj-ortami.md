@@ -182,7 +182,10 @@ bağ seçimi, bağ listesi, girişim ve ölçme pencereleri.
   denetimler montajda); dünyada bağ yok; bağla aracında hedef ağaçtan seçilebilir.
 - Fizik oturumu sözleşmeleri gönderdi (72bf85f8): `MateSolver`, `AssemblyFit`, `AssemblyMass`, `MatesToJoints`,
   `AssemblyInterference`, `WorldMate.PressFit`.
-- Sırada: ağaçta Bağlar klasörü ve serbestlik işareti, bağ paneli (seçim kutusu, türler, öneri, hizalama), cetvel.
+- Ağaçta Bağlar klasörü ve parça başına serbestlik işareti tamam (çözücü kopyada çalışır, hiçbir şey kımıldamaz).
+- Fizik oturumu çekirdeği doldurdu (abfcb518): serbest eksenler, Drag, mil–delik geçme, bağdan ekleme (dişli dahil),
+  gerçek ağla çakışma.
+- Sırada: bağ paneli (seçim kutusu, ikonlu türler, öneri, hizalama), serbest eksende sürükleme, cetvel.
 
 ## Test
 

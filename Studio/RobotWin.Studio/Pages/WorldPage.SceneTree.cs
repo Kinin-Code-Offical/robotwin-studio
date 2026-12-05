@@ -130,14 +130,20 @@ namespace RobotWin.Studio.Pages
                 }
             }
 
-            if (world.Joints.Count > 0 && Section("§joints", "Bağlantılar", world.Joints.Count))
+            // [montaj-ortami] an assembly's Bağlar folder: its mates, then its joints
+            int mateCount = world.IsAssembly ? world.Mates?.Count ?? 0 : 0;
+            if (world.Joints.Count + mateCount > 0 && Section("§joints", world.IsAssembly ? "Bağlar" : "Bağlantılar", world.Joints.Count + mateCount))
             {
+                if (mateCount > 0) MateRows(world);
                 // [ui-montaj-baglanti] each joint: its part on what it is joined to, its kind; a click picks it in the view
                 foreach (var j in world.Joints.Take(200))
                 {
                     var a = world.Find(j.ObjectA);
                     var b = string.IsNullOrEmpty(j.ObjectB) ? null : world.Find(j.ObjectB!);
-                    string on = b != null ? b.Name + (string.IsNullOrEmpty(j.PortB) ? string.Empty : " · " + j.PortB) : "zemin";
+                    // the port by its name ("Servo kolu"), not its key ("horn")
+                    string port = string.IsNullOrEmpty(j.PortB) ? string.Empty
+                        : " · " + (b != null && Scene.PortOf(b.Id) is { } pf && pf.Name == j.PortB ? Shell.Lang.T(pf.Label) : j.PortB);
+                    string on = b != null ? b.Name + port : "zemin";
                     string kind = j.Kind switch
                     {
                         WorldJointKind.Fixed when !string.IsNullOrEmpty(j.PortB) && b != null && Scene.PortOf(b.Id) != null => "tahrikli",   // on a turning shaft
@@ -250,6 +256,7 @@ namespace RobotWin.Studio.Pages
             Brush Stage(Color c) => new SolidColorBrush(c);
             if (kind == Kind.Cable) return ("I.Cable", (Brush)FindResource("B.TextMuted"));
             if (kind == Kind.Joint) return ("I.Joint", (Brush)FindResource("B.Warning"));
+            if (kind == Kind.Mate) return ("I.Assembly", Stage(Shell.StageColors.Assembly));   // [montaj-ortami]
             if (o == null) return ("I.Cube", Stage(Shell.StageColors.Code));
             if (o.Kind == WorldObjectKind.Board) return ("I.Pcb", Stage(Shell.StageColors.Pcb));
             if (WorldPhysics.IsLiquid(o)) return ("I.Drop", (Brush)FindResource("B.Info"));
@@ -278,7 +285,8 @@ namespace RobotWin.Studio.Pages
             Body,
             Model,
             Cable,
-            Joint
+            Joint,
+            Mate
         }
 
         /// <summary>[tree-search] Whether an object matches the scene search: its name, part, kind or tag; "t:" only tags, "l:" only layers.</summary>
@@ -323,7 +331,8 @@ namespace RobotWin.Studio.Pages
                 else if (!double.IsNaN(t) && t > 60) sub = $"{t:0} °C · " + sub;
             }
 
-            var chip = StateChip(o);   // [u9] a board's or a PLC's state, a dot and a word before the subtitle
+            // [u9] a board's or a PLC's state, a dot and a word before the subtitle; [montaj-ortami] in an assembly, a part's freedom
+            var chip = StateChip(o) ?? (World is { } cw ? FreedomChip(cw, o) : null);
             _treeOrder.Add(o.Id);
             Palette.Children.Add(TreeRow(depth, kind, o.Name, sub, kids.Count > 0, open, o.Id, chip,
                 () => ClickTreeRow(o.Id),   // [multiselect] Ctrl+click, Shift+click (Pages/WorldPage.MultiSelect.cs)
