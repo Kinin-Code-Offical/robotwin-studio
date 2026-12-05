@@ -170,7 +170,7 @@ namespace RobotWin.Studio.Pages
             });
             if (WorldRobots.Of(world).All(r => WorldRobots.StateOf(r, Lib, out _) != RobotLinkState.SourceChanged)) Notices.Settle(_robotsNotice);
             if (dropped > 0) Notices.Show(Lang.T($"Montaj güncellendi; parçası kalmayan {dropped} bağlantı kaldırıldı"), NoticeKind.Warning);
-            else if (done > 0) W.Status = Lang.T($"{done} montaj projesinden güncellendi");
+            else if (done > 0) W.Status = done == 1 ? Lang.T("1 montaj projesinden güncellendi") : Lang.T($"{done} montaj projesinden güncellendi");
             else W.Status = Lang.T("Montajlar projeleriyle aynı");
         }
 

@@ -173,6 +173,9 @@ namespace RobotWin.Studio.World
             }
         }
 
+        /// <summary>[montaj-ortami] A world's assembly picked whole: its name and whole mass (kg) for the label, from the part picked.</summary>
+        public Func<string, (string Name, double MassKg)?>? GroupLabel { get; set; }
+
         /// <summary>The object's estimated mass (g) when the physics has no body for it (the inspector's "Otomatik kütle").</summary>
         public Func<WorldObject, double>? EstimatedMassGrams { get; set; }
 
@@ -288,6 +291,12 @@ namespace RobotWin.Studio.World
 
             int cables = World.Cables.Count(TiedToSelection);
             _techText.Text = string.IsNullOrEmpty(it.Object.Name) ? it.Object.Id : it.Object.Name;
+            if (Group(it.Object.Id) != null && GroupLabel?.Invoke(it.Object.Id) is { } whole)
+            {
+                // [montaj-ortami] a world's assembly reads as itself: its name and its whole mass (it read its leading part's)
+                _techText.Text = whole.Name;
+                mass = whole.MassKg;
+            }
             SetTechRows(
                 ("Kütle", mass > 0 ? (mass < 1 ? (mass * 1000).ToString("0.#", CultureInfo.CurrentCulture) + " g" : mass.ToString("0.###", CultureInfo.CurrentCulture) + " kg") : null),
                 ("Kablo", cables > 0 ? cables.ToString(CultureInfo.CurrentCulture) : null),

@@ -500,9 +500,9 @@ namespace RobotWin.Studio.Pages
             if (_studioPanelsBox != null) _studioPanelsBox.IsChecked = _studioPanels;
             if (_studioHint != null)
             {
-                _studioHint.Text = _studioTabbed
-                    ? "Sahne: düzenleyici kamerası, ızgara, seçim ve sensör katmanları · Oyun: seçili kamera / takip kamerası, katmansız"
-                    : "Sahne (sol): düzenleyici kamerası, ızgara, seçim ve sensör katmanları · Oyun (sağ): seçili kamera / takip kamerası, katmansız";
+                // [no-explanations] what the two views are is in the guide, not a sentence over them
+                _studioHint.Text = string.Empty;
+                _studioHint.Visibility = Visibility.Collapsed;
             }
 
             if (_studioTabbed)

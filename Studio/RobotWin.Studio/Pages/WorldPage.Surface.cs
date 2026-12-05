@@ -141,7 +141,8 @@ namespace RobotWin.Studio.Pages
             var mat = StructuralMaterial.For(o.Material);
             var finish = SurfaceFinish.For(o.Parameters.TryGetValue("surface", out var s) ? s : null);
             double eps = SurfaceFinish.EmissivityOf(o, mat.Emissivity);
-            Inspector.Children.Add(Note((finish?.Note ?? "Malzemenin kendi yüzeyi.") + $" Isıl ışınım ε = {eps.ToString("0.##", RobotWin.Studio.Shell.Lang.Culture)}: ısı ağı, soğuma ve ısı kamerası bu değerle hesaplanır."));
+            // [no-explanations] the value only; what it is used for is in the docs
+            Inspector.Children.Add(Note(RobotWin.Studio.Shell.Lang.T("Isıl ışınım") + $" ε = {eps.ToString("0.##", RobotWin.Studio.Shell.Lang.Culture)}"));
         }
     }
 }

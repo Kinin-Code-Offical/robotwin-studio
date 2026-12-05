@@ -152,7 +152,7 @@ namespace RobotWin.Studio.World
                                 y1 = Math.Max(y1, s.Y);
                             }
 
-                    if (all) _jointMarks.Boxes.Add((new Rect(x0, y0, x1 - x0, y1 - y0), vol > 0 ? $"çakışma {vol.ToString(vol < 10 ? "0.#" : "0", CultureInfo.CurrentCulture)} mm³" : "değiyor"));
+                    if (all) _jointMarks.Boxes.Add((new Rect(x0, y0, x1 - x0, y1 - y0), vol > 0 ? Shell.Lang.T("çakışma") + $" {vol.ToString(vol < 10 ? "0.#" : "0", CultureInfo.CurrentCulture)} mm³" : Shell.Lang.T("değiyor")));   // the interface's language
                 }
             }
 

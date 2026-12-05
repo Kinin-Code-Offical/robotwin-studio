@@ -192,6 +192,9 @@ namespace RobotWin.Studio.World
         {
             _gizmoLayer = new GizmoLayer(this);
             Children.Insert(Children.IndexOf(_view) + 1, _gizmoLayer);
+            // the view resized (the window, F11): the selection's box and the handles drawn again where the part is now, once
+            // the view has its new size (they stayed where the part had been until it was picked again)
+            SizeChanged += (_, _) => Dispatcher.BeginInvoke(new Action(() => _gizmoLayer?.InvalidateVisual()), System.Windows.Threading.DispatcherPriority.Loaded);
         }
 
         /// <summary>The handles are drawn again (the selection, the camera or a drag changed).</summary>

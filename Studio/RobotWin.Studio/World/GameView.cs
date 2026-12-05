@@ -130,7 +130,7 @@ namespace RobotWin.Studio.World
             // What the user is looking at now; null only when nothing was chosen yet (then the world's default view).
             string? keep = was == null ? null : was.CameraId ?? was.PilotId ?? (was.Top ? "#top" : "#chase");
             _source.Items.Clear();
-            _source.Items.Add(new Source { Label = "Takip kamerası (robotun arkası)" });
+            _source.Items.Add(new Source { Label = "Takip kamerası" });   // [not-only-robots] behind what it follows
             _source.Items.Add(new Source { Label = "Üstten takip", Top = true });
             int pilotIndex = -1;
             if (world != null)
@@ -310,7 +310,7 @@ namespace RobotWin.Studio.World
                 _camera.FieldOfView = unit?.HorizontalFovDeg ?? info.Fov;
                 if (unit?.Latest is { } frame)
                 {
-                    cameraLine = $"\n{info.Spec.Name} · {frame.Width}×{frame.Height} {frame.Format} · {frame.AchievedFps:0.#}/{frame.TargetFps:0.#} fps · pozlama {frame.ExposureMs:0.##} ms · kazanç {frame.Gain:0.0}×";
+                    cameraLine = $"\n{info.Spec.Name} · {frame.Width}×{frame.Height} {frame.Format} · {frame.AchievedFps:0.#}/{frame.TargetFps:0.#} fps · {Shell.Lang.T("pozlama")} {frame.ExposureMs:0.##} ms · {Shell.Lang.T("kazanç")} {frame.Gain:0.0}×";
                     if (_sensorMode.IsChecked == true && frame.FrameIndex != _shownFrame) ShowFrame(frame);
                 }
                 else
@@ -330,7 +330,8 @@ namespace RobotWin.Studio.World
 
             double t = Session?.Time ?? 0;
             string state = Session == null || Session.State == Simulation.SimState.Stopped ? "durdu" : Session.State == Simulation.SimState.Paused ? "duraklatıldı" : "çalışıyor";
-            _hud.Text = $"t = {t:0.000} s · {state}\nekran {_fps:0} fps · gerçek zaman ×{(Session?.RealtimeFactor ?? 0):0.00}" + cameraLine;
+            // the interface's language (it stood in Turkish in the English interface)
+            _hud.Text = $"t = {t:0.000} s · {Shell.Lang.T(state)}\n{Shell.Lang.T("ekran")} {_fps:0} fps · {Shell.Lang.T("gerçek zaman")} ×{(Session?.RealtimeFactor ?? 0):0.00}" + cameraLine;
         }
 
         private void ShowFrame(CameraReading frame)

@@ -399,11 +399,12 @@ namespace RobotWin.Studio.Pages
                     var def = o.PartId != null ? Lib.Find(o.PartId) : null;
                     return "Parça · " + (preset?.Name ?? def?.Name ?? o.PartId) + (def != null ? " · " + def.Category : string.Empty);
                 case WorldObjectKind.Model:
-                    return "3D model · " + (o.MeshName ?? "?") + " · " + o.Material;
+                    // [montaj-ortami] its part's file by name and its material by its name (it read "Box · ALUMINIUM")
+                    return "3D model · " + Lang.Name(!string.IsNullOrEmpty(o.ModelPath) ? Path.GetFileNameWithoutExtension(o.ModelPath) : o.MeshName ?? "?") + " · " + Lang.T(RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For(o.Material).Name);
                 case WorldObjectKind.Empty:
                     return "Boş nesne · " + (World?.MountedOn(o.Id).Count ?? 0) + " alt nesne";   // [empty]
                 default:
-                    return ReadyKind(o) ?? DriveKind(o) ?? "Mekanik · " + o.Shape + " · " + o.Material;   // [objs] [drive]
+                    return ReadyKind(o) ?? DriveKind(o) ?? "Mekanik · " + o.Shape + " · " + Lang.T(RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For(o.Material).Name);   // [objs] [drive]
             }
         }
 
