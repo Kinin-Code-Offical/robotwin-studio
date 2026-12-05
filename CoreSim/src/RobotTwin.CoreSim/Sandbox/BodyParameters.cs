@@ -17,7 +17,7 @@ namespace RobotTwin.CoreSim.Sandbox
         public static IReadOnlyList<string> Known { get; } = new[]
         {
             "model", "name", "part", "position", "size", "electrical.conductivity",
-            "address", "aim", "aim.axis", "air3d", "airfoil", "autostart", "bore", "burst", "capacity", "cforce", "cforce.local",
+            "address", "aim", "aim.axis", "air3d", "airfoil", "autostart", "backlash", "bore", "burst", "capacity", "cforce", "cforce.local",
             "close.at", "closed", "cloth", "cloth.bend", "cloth.cells", "cloth.pin", "cloth.shear", "cloth.stretch",
             "color", "control", "control.arm", "control.chord", "control.deflection", "control.gain", "control.horn",
             "control.linkage", "control.offset", "control.rod", "control.servo", "control.torque", "ctorque", "ctorque.local",

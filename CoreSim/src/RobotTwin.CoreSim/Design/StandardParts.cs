@@ -1045,6 +1045,7 @@ namespace RobotTwin.CoreSim.Design
             Preset(lib, "pump-5v-mini", "Mini dalgıç pompa 5 V", "pump", Electromechanical, "120 L/h, 0,2 A, en çok 0,8 m basar", "voltage=5;current=0.2;flow=120;head=0.8;hose.d=6");
             Preset(lib, "solenoid-valve-12v", "Selenoid valf 12 V NC", "solenoid-valve", Electromechanical, "Doğrudan etkili, 12 V, 0,25 A, enerjisizken kapalı");
             Preset(lib, "solenoid-valve-12v-no", "Selenoid valf 12 V NO", "solenoid-valve", Electromechanical, "Doğrudan etkili, 12 V, 0,25 A, enerjisizken açık", "normally=NO");
+            Preset(lib, "coil-500", "Sargı 500 sarım", "coil", Electromechanical, "Hava çekirdekli, Ø20 mm, 20 mm boy, AWG 30");   // [em-induksiyon]
             Preset(lib, "solenoid-valve-24v", "Selenoid valf 24 V NC", "solenoid-valve", Electromechanical, "Doğrudan etkili, 24 V, 0,15 A, enerjisizken kapalı", "voltage=24;current=0.15");
             Preset(lib, "solenoid-b12-12v", "Solenoid 12 V, 5 mm strok", "solenoid", Electromechanical, "Kutu gövde 16 × 10 × 8 mm, Ø4 mm piston, 110,8 Ω, 1632 sarım");
             Preset(lib, "solenoid-b12-6v", "Solenoid 6 V, 5 mm strok", "solenoid", Electromechanical, "Kutu gövde 16 × 10 × 8 mm, Ø4 mm piston, 27,7 Ω, 824 sarım", "voltage=6;resistance=27.7;turns=824");
