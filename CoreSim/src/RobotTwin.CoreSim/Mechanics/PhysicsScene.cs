@@ -760,7 +760,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 return new ContactProperties(mu, mu, 0.05, p.RollingResistance, p.Stiffness);
             }
 
-            return Materials.Pair(bodyMaterial, floor);
+            return PairOf(bodyMaterial, floor);
         }
 
         /// <summary>[d20-16] The density of the liquid round a point within a reach (m) (kg/m³), null where it is air (the world's <c>MediumAt</c>).</summary>
@@ -1543,7 +1543,7 @@ namespace RobotTwin.CoreSim.Mechanics
             var qb = B.Orientation;
             // [perf] boxes overlapping, solids apart: settled by their support functions before the face-by-face tests
             if (Heavy(sa) && Heavy(sb) && (sa.Kind != ShapeKind.Box || sb.Kind != ShapeKind.Box) && StillApart(a, b, sa, xa, qa, sb, xb, qb, margin)) return;
-            var props = Materials.Pair(A.MaterialIndex, B.MaterialIndex);
+            var props = PairOf(A.MaterialIndex, B.MaterialIndex);   // [surtunme-ayrinti] the world's own pairs first
 
             if (sa.Kind == ShapeKind.Sphere)
             {
@@ -1880,9 +1880,9 @@ namespace RobotTwin.CoreSim.Mechanics
             // [phys] Sticking or sliding is the motion at the start of the substep. What this substep's forces add (gravity
             // down a slope, a push) is what static friction is there to cancel, so it must not decide it: judged after
             // them, a box a slope holds slipped as soon as the step was long enough for gravity to add StickVelocity.
-            // [d2-8] The Stribeck curve from the static to the kinetic as it slides (it switched at the stick speed).
-            double slide = (dv0 - n * dv0.Dot(n)).Length / Math.Max(StickVelocity, 1e-12);
-            c.Mu = props.KineticFriction + (props.StaticFriction - props.KineticFriction) * Math.Exp(-slide * slide);
+            // [d2-8] The Stribeck curve from the static to the kinetic as it slides (it switched at the stick speed);
+            // [surtunme-ayrinti] the pair's own speed, exponent and viscous term where it has them
+            c.Mu = props.FrictionAt((dv0 - n * dv0.Dot(n)).Length, StickVelocity);
             c.Wet = props.WetFactor;   // [f-islak-surtunme]
             c.E = props.Restitution;
             c.Vn0 = vn;

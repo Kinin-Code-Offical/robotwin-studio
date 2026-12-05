@@ -224,6 +224,8 @@ Sürtünme ve sekme, iki yüzeyin malzeme çiftinden gelir (kauçuk–zemin, çe
 
 **Statikten kinetiğe.** Yüzeyler birbirinin üstünden kaydıkça sürtünme statikten kinetiğe Stribeck eğrisiyle düşer: $`\mu = \mu_k + (\mu_s - \mu_k)\,e^{-(v/v_s)^2}`$, $`v_s`$ = 5 mm/s (hızla zayıflama, kuru temaslarda ölçüldüğü gibi). Duran bir gövde statik sürtünmesinin tamamına sahiptir; 10 mm/s ile kayan neredeyse kinetiktedir. Kayma hızı alt adımın başında, kuvvetlerinden önce okunur; eğimin çekişi onu hiç belirlemez. Yapış-kay buradan gelir: yayla sürüklenen blok μs·m·g'de kopar ve yay kuvveti 2(μs − μk)·m·g düşene dek kayar, döngü döngü. Sürtünme sıcaklıkla değişmez (lastiğin ısınması, camsı geçişine yaklaşan polimer, 0 °C'ye yaklaşan buz).
 
+**Çiftin kendi eğrisi.** Bir dünya, bir malzeme çiftinin sürtünmesini kendisi verebilir (`WorldDocument.FrictionPairs`): statik ve kinetik katsayı, Stribeck hızı $`v_s`$, üs $`\delta`$ (ölçülmüş eğrilerde 1–2) ve yağlı çiftin viskoz terimi $`\sigma_v`$: $`\mu(v) = \mu_k + (\mu_s - \mu_k)\,e^{-(v/v_s)^\delta} + \sigma_v\,v`$. Verilmeyen değer tablonunkidir. Diğer çiftler tablodaki gibi kalır. Eğimde blok $`\tan\theta = \mu_s`$'ye kadar tutunur, kayan blok $`v^2/(2\,\mu_k\,g)`$'de durur, bantta yaya bağlı blok Coulomb kapalı çözümüyle yapışıp kayar, temasın katsayısı eğriyi birebir izler (bkz. [Doğrulama](../kullanim/12-dogrulama.md)).
+
 ### Geçersiz değerler
 
 Hiçbir parçanın taşıyamayacağı bir değer simülasyonu bozmaz. Örneğin sayı olmayan (NaN) ya da 1e308 gibi saçma büyüklükte bir boyut, kütle ya da konum, NaN açılar, eklemin NaN noktası ya da ekseni, NaN ya da 1e308 yerçekimi. Bu değer okunduğu yerde, parçanın onsuz alacağı değerle değiştirilir; dünya belgesi değişmez. Kural şöyle:

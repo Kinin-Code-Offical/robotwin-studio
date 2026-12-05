@@ -633,6 +633,9 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[mate] Assembly mates between the objects' faces and axes (Sandbox/WorldMates.cs); null when the world has none.</summary>
         public List<WorldMate>? Mates { get; set; }
 
+        /// <summary>[surtunme-ayrinti] The world's own contact pairs over the material table's (Sandbox/WorldPhysics.Friction.cs); null when none.</summary>
+        public List<FrictionPair>? FrictionPairs { get; set; }
+
         /// <summary>[explode] The exploded view's steps, played in order (Sandbox/ExplodedView.cs); null when the world has none.</summary>
         public List<ExplodeStep>? Explode { get; set; }
 

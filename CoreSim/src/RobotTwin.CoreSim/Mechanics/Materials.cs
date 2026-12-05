@@ -21,9 +21,48 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         private readonly double _wet;
+        private readonly double _stribeck, _exponent, _viscous;   // [surtunme-ayrinti]
 
-        private ContactProperties(in ContactProperties dry, double wet) : this(dry.StaticFriction, dry.KineticFriction, dry.Restitution, dry.RollingResistance, dry.Stiffness) =>
+        private ContactProperties(in ContactProperties dry, double wet) : this(dry.StaticFriction, dry.KineticFriction, dry.Restitution, dry.RollingResistance, dry.Stiffness)
+        {
             _wet = Math.Max(0, Math.Min(1, wet));
+            _stribeck = dry._stribeck;
+            _exponent = dry._exponent;
+            _viscous = dry._viscous;
+        }
+
+        private ContactProperties(in ContactProperties p, double stribeck, double exponent, double viscous)
+            : this(p.StaticFriction, p.KineticFriction, p.Restitution, p.RollingResistance, p.Stiffness)
+        {
+            _wet = p._wet;
+            _stribeck = stribeck > 0 && double.IsFinite(stribeck) ? stribeck : 0;
+            _exponent = exponent > 0 && double.IsFinite(exponent) ? exponent : 0;
+            _viscous = viscous > 0 && double.IsFinite(viscous) ? viscous : 0;
+        }
+
+        /// <summary>
+        /// [surtunme-ayrinti] The pair's Stribeck speed v_s (m/s): its friction falls from the static to the kinetic as it
+        /// slides past it, μ(v) = μk + (μs − μk)·e^(−(v/v_s)^δ) + σv·v. NaN: the scene's (<see cref="PhysicsScene.StickVelocity"/>).
+        /// </summary>
+        public double StribeckSpeed => _stribeck > 0 ? _stribeck : double.NaN;
+
+        /// <summary>[surtunme-ayrinti] The curve's exponent δ (1–2 measured; 2 unless the pair says).</summary>
+        public double StribeckExponent => _exponent > 0 ? _exponent : 2;
+
+        /// <summary>[surtunme-ayrinti] The viscous term σv (s/m): a lubricated pair's friction growing with its sliding speed.</summary>
+        public double ViscousFriction => _viscous;
+
+        /// <summary>[surtunme-ayrinti] The same pair with its own Stribeck curve.</summary>
+        public ContactProperties WithStribeck(double speed, double exponent = 2, double viscous = 0) => new ContactProperties(this, speed, exponent, viscous);
+
+        /// <summary>[surtunme-ayrinti] Its friction coefficient sliding at <paramref name="speed"/> (m/s), with the scene's Stribeck speed where it has none.</summary>
+        public double FrictionAt(double speed, double sceneStribeck)
+        {
+            double vs = _stribeck > 0 ? _stribeck : sceneStribeck;
+            double x = Math.Abs(speed) / Math.Max(vs, 1e-12);
+            double d = StribeckExponent;
+            return KineticFriction + (StaticFriction - KineticFriction) * Math.Exp(-(d == 2 ? x * x : Math.Pow(x, d))) + _viscous * Math.Abs(speed);
+        }
 
         /// <summary>
         /// [f-islak-surtunme] Its friction wetted by water (a liquid, condensate or dew between the surfaces), as a share of
@@ -45,7 +84,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Duration of a short elastic impact of mass <paramref name="mass"/> (half period of m on k), seconds.</summary>
         public double ImpactDuration(double mass) => Math.PI * Math.Sqrt(Math.Max(mass, 1e-9) / Stiffness);
 
-        public ContactProperties WithFriction(double mu) => new ContactProperties(mu, mu, Restitution, RollingResistance, Stiffness).WithWet(WetFactor);
+        public ContactProperties WithFriction(double mu) => new ContactProperties(mu, mu, Restitution, RollingResistance, Stiffness).WithWet(WetFactor).WithStribeck(_stribeck, _exponent, _viscous);
 
         public override string ToString() => $"μs={StaticFriction:G3} μk={KineticFriction:G3} e={Restitution:G2} Crr={RollingResistance:G3}";
     }
