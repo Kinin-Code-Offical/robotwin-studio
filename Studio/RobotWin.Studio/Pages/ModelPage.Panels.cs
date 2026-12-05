@@ -1239,7 +1239,7 @@ namespace RobotWin.Studio.Pages
 
             ParametersSection(doc);   // [param]
             // [ui-sade] the keys are in the shortcut sheet (F1), not listed here for every empty selection
-            var keys = SmallButton(Shell.Lang.T("Kısayollar · F1"), () => (Window.GetWindow(this) as MainWindow)?.ShowHelp("shortcuts"));
+            var keys = SmallButton(Shell.Lang.T("Kısayollar"), () => (Window.GetWindow(this) as MainWindow)?.ShowHelp("shortcuts"));
             keys.Style = (Style)FindResource("Btn.Ghost");
             keys.HorizontalAlignment = HorizontalAlignment.Left;
             keys.Margin = new Thickness(0, 14, 0, 0);

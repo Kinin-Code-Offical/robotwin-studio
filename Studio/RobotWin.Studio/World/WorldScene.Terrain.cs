@@ -62,7 +62,7 @@ namespace RobotWin.Studio.World
             {
                 _pendingProp = value;
                 UpdateTerrainOverlay();
-                if (value != null) _hint.Text = $"{TerrainProps.Find(value)?.Name ?? value}: yerleştirmek için araziye tıklayın (Shift: art arda) · Esc: iptal";
+                if (value != null) _hint.Text = TerrainProps.Find(value)?.Name ?? value;
                 else if (_terrainEditing) UpdateTerrainHint();
                 else UpdateHint();
             }
@@ -567,7 +567,7 @@ namespace RobotWin.Studio.World
                 at = $"  ·  x {h.X:0.00} m  y {h.Y:0.00} m  ·  yükseklik {FormatLength(h.Z)}  ·  eğim {map.SlopeDegrees(h.X, h.Y):0.0}°  ·  {layer.Name} (μ kauçuk {f.Static:0.00}/{f.Kinetic:0.00}, Crr {f.Rolling:0.000}{(layer.IsLoose ? ", gevşek zemin" : string.Empty)})";
             }
 
-            _hint.Text = $"Arazi · {tool}: {how} · fırça {FormatLength(Brush.Radius)}{at}  ·  sağ: döndür, orta: kaydır";
+            _hint.Text = $"Arazi · {tool} · fırça {FormatLength(Brush.Radius)}{at}";
         }
 
         // ================================================================ snapping, hide / lock / group (hooks)

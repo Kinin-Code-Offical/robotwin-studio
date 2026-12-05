@@ -637,10 +637,8 @@ namespace RobotWin.Studio.Pages
                     break;
                 case BoardCanvas.OutlineSelection:
                     host.Children.Add(new TextBlock { Text = "Kart kenarı", Style = S("Text.Subtitle") });
-                    host.Children.Add(Caption(board.Outline.Count >= 3 ? "Köşeleri sürükleyin; Del: dikdörtgene dön." : "Dikdörtgen kart: ölçüleri aşağıdan değiştirin veya kenar aracıyla çokgen çizin.", 2));
                     break;
                 default:
-                    host.Children.Add(Body("Bir parçaya, yola, viaya, dolguya veya yazıya tıklayın."));
                     break;
             }
         }

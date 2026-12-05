@@ -4058,8 +4058,9 @@ asamalar:
     ayrinti: 'Montaj ve dünya görünümünün altındaki fare satırı (Sol: seç/taşı …), PCBde seçim yokken çıkan cümle ve kısayol satırı, devrenin Kısayollar satırı ve durum çubuğundaki uzun cümleler (Montaj: … iç içe: tek parça olacaklarsa …) duruyor. Değer ve durum kalır; anlam ipucunda ve kılavuzda.'
     alan: Arayüz
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
     not: '5 Aralık''ta 0.12.0''ın dış görsel incelemesinden ve ekran görüntülerinin kendi incelememizden eklendi.'
+    bitti: '5 Aralık: dünya ve montaj görünümünün fare satırı yalnız etkin aracı ve değerlerini gösteriyor (Kablo · J1.2 →, Seçim fırçası · 24 px), boştayken yok; PCB''nin araç satırı aracın adı; PCB''de seçim yokken ve kart kenarında cümle yok; arazi, köşe yakalama ve ölçek uyarısı değere indi; montajın durum mesajı yalnız sonucu ve iç içe uyarısını söylüyor; Kısayollar düğmesi. Alan etiketlerindeki (boş = …) açıklamaları Tester kaldırdı (9a53b8aa).'
   - id: ui-montaj-baglanti
     baslik: 'Mekanik bağlantılar görünür ve ayırt edilir'
     ayrinti: 'Montajda 11 bağlantı var ama görünümde ve ağaçta hiçbiri görünmüyor. Her bağlantı 3Bde türünün işaretiyle (sabit, menteşe, kızak, küre, dişli) ve ekseniyle çizilir, üstüne gelince iki parçası vurgulanır; sahne ağacında türünün simgesiyle kendi grubunda durur. Özelliklerdeki Nesneler listesi ağacın tekrarı: kalkar.'

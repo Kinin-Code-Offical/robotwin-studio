@@ -530,7 +530,7 @@ namespace RobotWin.Studio.World
             if (part == GizmoPart.None || o == null) return false;
             if (part is GizmoPart.ScaleX or GizmoPart.ScaleY or GizmoPart.ScaleZ or GizmoPart.ScaleAll or GizmoPart.RectEdge or GizmoPart.RectCorner && !CanScale(o))
             {
-                _hint.Text = $"{o.Name} ölçeklenemez: bir hazır parçanın boyu modelinden gelir (gövdeler ve arazi nesneleri ölçeklenir)";
+                _hint.Text = $"{o.Name} · ölçeklenemez";
                 return true;
             }
 

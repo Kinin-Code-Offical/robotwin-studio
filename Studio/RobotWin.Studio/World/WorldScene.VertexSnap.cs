@@ -41,7 +41,7 @@ namespace RobotWin.Studio.World
                 corner = Corners(it).Select(c => (C: c, D: (Project(c).Screen - p).Length)).OrderBy(x => x.D).Select(x => (Point3D?)x.C).FirstOrDefault();
             if (corner == _vertexPivot) return;
             _vertexPivot = corner;
-            if (corner != null) _hint.Text = Shell.Lang.T("Köşe yakalama (V): tutamaç köşede; sürüklemek o köşeyi taşır, döndürmek o köşe çevresinde döndürür");
+            if (corner != null) _hint.Text = Shell.Lang.T("Köşe yakalama");
             _gizmoLayer?.InvalidateVisual();
         }
 

@@ -600,7 +600,7 @@ namespace RobotWin.Studio.Pages
         /// <summary>[ui-sade] One quiet link to the shortcut sheet, where a list of keys stood.</summary>
         private FrameworkElement ShortcutLink()
         {
-            var b = new Button { Content = Shell.Lang.T("Kısayollar · F1"), Style = (Style)FindResource("Btn.Ghost"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 14, 0, 0), Padding = new Thickness(6, 2, 6, 2) };
+            var b = new Button { Content = Shell.Lang.T("Kısayollar"), Style = (Style)FindResource("Btn.Ghost"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 14, 0, 0), Padding = new Thickness(6, 2, 6, 2) };
             b.Click += (_, _) => (Window.GetWindow(this) as MainWindow)?.ShowHelp("shortcuts");
             return b;
         }

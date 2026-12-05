@@ -143,37 +143,38 @@ namespace RobotWin.Studio.Pcb
             InvalidateVisual();
         }
 
+        // [ui-aciklama-kalinti] the tool in use, by name; how to use it is in the guide (F1)
         public string ToolHint() => _tool switch
         {
-            PcbTool.Route => "Yol: bir pede/yola/viaya tıklayın · tıklayarak ilerleyin (engellerin etrafından dolaşır) · V: via + katman · PgUp/PgDn: katman · W: genişlik · /: açı yönü · Boşluk: 45°/90° · Geri: son parça · Enter: bitir · Esc: iptal · F1: kısayollar",
-            PcbTool.Zone => "Dolgu alanı: köşelere tıklayın · çift tık veya Enter: kapat · Geri: son köşeyi sil · Esc: iptal",
-            PcbTool.Measure => "Ölç (Ctrl+Shift+M): iki noktaya tıklayın (pedlere ve vialara yapışır) · Esc: çık",
-            PcbTool.Text => "Yazı: serigrafiye yazı koymak için tıklayın",
-            PcbTool.Line => "Çizgi: başlangıca ve bitişe tıklayın; her bitiş yeni çizginin başı olur · Esc: bitir",
-            PcbTool.Rectangle => "Dikdörtgen: iki karşı köşeye tıklayın · Esc: iptal",
-            PcbTool.Circle => "Daire: merkeze, sonra çevresinden bir noktaya tıklayın · Esc: iptal",
-            PcbTool.Arc => "Yay: merkeze, başlangıca ve bitişe tıklayın (saat yönünün tersine) · Esc: iptal",
-            PcbTool.Bezier => "Bezier eğrisi: başlangıca, bitişe, sonra iki denetim noktasına tıklayın · Esc: iptal",
-            PcbTool.Table => "Tablo: sol üst köşesine tıklayın (3 × 3); sonra hücreler yazılır · Esc: iptal",
-            PcbTool.Image => "Resim: koymak istediğiniz yere tıklayın (seçenek çubuğundaki katmana; üretime girmez, yalnız yol gösterir) · Esc: iptal",
-            PcbTool.Polygon => "Çokgen: köşelere tıklayın · çift tık, ilk köşeye tıklamak ya da Enter: kapat · Esc: iptal",
-            PcbTool.Via => "Via: yere tıklayın (altındaki yolun, pedin ya da dolgunun hattını alır) · Esc: çık",
-            PcbTool.Keepout => "Yasak bölge: köşelere tıklayın · çift tık veya Enter: kapat · seçenek çubuğundan katman ve neyin yasak olduğu · Esc: iptal",
-            PcbTool.DiffPair => "Fark çifti: bir çiftin (D+/D−, CAN H/L, _P/_N …) pedine tıklayın · tıklayarak ilerleyin, iki yol çiftin aralığıyla birlikte gider · karşı uçtaki çift pedine tıklayınca biter · Enter: burada bitir · Geri: son parça · Esc: iptal",
-            PcbTool.Tune => "Uzunluk ayarı: kısa kalan hattın uzun, düz bir parçasına tıklayın; kıvrımlar hattı çiftinin ya da grubunun uzunluğuna getirir · Esc: çık",
-            PcbTool.Erase => "Silici: tıklanan öğe silinir (seçim süzgecinin izin verdikleri) · Ctrl+Z geri alır · Esc: çık",
+            PcbTool.Route => "Yol",
+            PcbTool.Zone => "Dolgu alanı",
+            PcbTool.Measure => "Ölç",
+            PcbTool.Text => "Yazı",
+            PcbTool.Line => "Çizgi",
+            PcbTool.Rectangle => "Dikdörtgen",
+            PcbTool.Circle => "Daire",
+            PcbTool.Arc => "Yay",
+            PcbTool.Bezier => "Bezier eğrisi",
+            PcbTool.Table => "Tablo",
+            PcbTool.Image => "Resim",
+            PcbTool.Polygon => "Çokgen",
+            PcbTool.Via => "Via",
+            PcbTool.Keepout => "Yasak bölge",
+            PcbTool.DiffPair => "Fark çifti",
+            PcbTool.Tune => "Uzunluk ayarı",
+            PcbTool.Erase => "Silici",
             PcbTool.Dimension => DimKind switch
             {
-                DimensionKind.Orthogonal => "Dik ölçü: iki noktaya tıklayın, sonra üstüne/altına (yatay) ya da yanına (dikey) çekip tıklayın",
-                DimensionKind.Radial => "Yarıçap: merkeze, sonra çemberin bir noktasına tıklayın, sonra dışarı çekip tıklayın",
-                DimensionKind.Leader => "Kılavuz: okun ucuna, sonra yazının yerine tıklayın; not sorulur",
-                DimensionKind.Center => "Merkez işareti: merkeze, sonra işaretin ucuna tıklayın",
-                _ => "Ölçü çizgisi: başlangıç ve bitişe tıklayın, sonra kaydırıp tıklayın"
+                DimensionKind.Orthogonal => "Dik ölçü",
+                DimensionKind.Radial => "Yarıçap",
+                DimensionKind.Leader => "Kılavuz",
+                DimensionKind.Center => "Merkez işareti",
+                _ => "Ölçü çizgisi"
             },
-            PcbTool.Outline => "Kart kenarı: köşelere tıklayın · çift tık veya Enter: kapat (köşe yarıçapı panelden) · Esc: iptal",
-            PcbTool.Hole => "Montaj deliği: yerleştirmek için tıklayın",
-            PcbTool.Highlight => "Hattı vurgula: bir yola, pede, via'ya ya da dolguya tıklayın · aynı hatta ya da boşa tıklayınca kalkar · Esc: çık",
-            _ => "Sağ tık: menü · Sürükle: kutu seçimi · M: taşı · G: yollarla sürükle · D: yol sürükle · R: döndür · F: çevir · Del: sil · U: tüm yol · W: genişlik · `: hat vurgula · B: doldur · X: yol · Ctrl+Z: geri al · F1 / ?: kısayollar"
+            PcbTool.Outline => "Kart kenarı",
+            PcbTool.Hole => "Montaj deliği",
+            PcbTool.Highlight => "Hattı vurgula",
+            _ => string.Empty
         };
 
         private void CancelInteractions()

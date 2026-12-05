@@ -902,11 +902,10 @@ namespace RobotWin.Studio.Pages
             // Parts inside each other that are not one part: a tyre on its hub sent as two bodies falls off.
             var inside = Interpenetrating(roots).ToList();
             if (inside.Count > 0)
-                notes.Add($"'{inside[0].A}' ile '{inside[0].B}'" + (inside.Count > 1 ? $" (ve {inside.Count - 1} çift daha)" : string.Empty) +
-                          " iç içe: tek parça olacaklarsa Ctrl+P ile birini ötekine bağlayın, değilse Montaj'da Bağla ile birleştirin");
+                notes.Add($"'{inside[0].A}' ile '{inside[0].B}'" + (inside.Count > 1 ? $" (ve {inside.Count - 1} çift daha)" : string.Empty) + " iç içe");
 
             string what = (added > 0 ? $"{added} parça eklendi" : string.Empty) + (added > 0 && updated > 0 ? ", " : string.Empty) + (updated > 0 ? $"{updated} parça güncellendi" : string.Empty);
-            string msg = $"Montaj: {what}" + (notes.Count > 0 ? " · " + string.Join(" · ", notes) : " · Montaj'da (Ctrl+5) Bağla aracıyla (B) parçaları birbirine, motor miline ya da servo koluna takın");
+            string msg = $"Montaj: {what}" + (notes.Count > 0 ? " · " + string.Join(" · ", notes) : string.Empty);
             w.Status = msg;
             _ed.Status(msg);
             return sent;
