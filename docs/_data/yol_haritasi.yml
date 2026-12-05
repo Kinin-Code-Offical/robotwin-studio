@@ -5862,6 +5862,14 @@ asamalar:
     dis: '15.1'
     kanit: Studio/RobotWin.Studio/Render/GpuRenderer.cs:246; Render/GpuViewport.cs:64-65; .github/workflows/ci.yml:76-81
     not: '0.9''dan taşındı: farklı GPU ve sürücülerde deneme donanım ister; WARP ve aygıt kaybında WPF''ye dönüş CI''da sınanıyor. 0.13''ün donanım hedefiyle. 6 Aralık: 0.14''e alındı (Gerçek donanım aşaması): WARP, FL 11.0/10.1 ve aygıt kaybında WPF''ye dönüş 0.13''te bitti; kalan farklı GPU ve sürücülerde deneme gerçek donanım ister.'
+  - id: mentese-surtunme-adim
+    baslik: 'Menteşe sürtünmesinin kısa adımda yönü'
+    ayrinti: '1 ms''den kısa adımlarda menteşenin sürtünmesi hafif bir parçayı ters yöne döndürüyor; sürtünme torku dönüşün tersine, adımdan bağımsız olmalı. Bitti: hafif ve ağır parça 1 ms, 0,5 ms ve 0,1 ms adımda aynı yönde ve sürtünme yasasıyla aynı yavaşlamayla döner.'
+    alan: Fizik
+    oncelik: P1
+    durum: yapilacak
+    kim: Fizik oturumu
+    not: '6 Aralık''ta Fizik oturumunun bulduğu hata olarak eklendi.'
 - id: s015
   surum: '0.15'
   ad: 'Paylaşım ve işbirliği'
