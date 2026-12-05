@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using RobotTwin.CoreSim.Analysis.Fem;
 using RobotTwin.CoreSim.Mechanics;
 using Xunit;
@@ -94,6 +95,26 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"middle {sim:F3} °C, Kirchhoff {mid:F3} °C (constant k would give 310)");
             ValidationRecord.Row("mat.steel-kirchhoff", mid, sim, "°C", 2, 3);
             Assert.InRange(sim - mid, -0.2, 0.2);
+        }
+
+        [Fact]
+        public void AHotSteelPartStoresItsHeatAlongItsSpecificHeatCurve()
+        {
+            // a 2 cm steel cube heated by 3 kW for 3 s: c_p grows with it (EN 1993-1-2), the energy books count ∫c_p dT
+            var w = new RobotTwin.CoreSim.Sandbox.WorldDocument();
+            var cube = w.AddBody("box", 0.02, 0.02, 0.02, new RobotTwin.CoreSim.Sandbox.WorldPose(), "ÇELİK");
+            cube.Parameters["heat.w"] = "3000";
+            using var r = new RobotTwin.CoreSim.Automation.WorldRunner(w, new RobotTwin.CoreSim.Automation.RunnerOptions { Firmware = false });
+            for (int i = 0; i < 3000; i++) r.Step(1e-3);
+            var p = r.Physics!;
+            double t = p.TemperatureOf(cube.Id);
+            var thermal = p.EnergyBalance().Single(a => a.Account == RobotTwin.CoreSim.Sandbox.EnergyAccount.Thermal);
+            var steel = StructuralMaterial.For("ÇELİK");
+            double mean = steel.SpecificHeatCurve!.Integral(20, t) / (t - 20);
+            _out.WriteLine($"{t:F1} °C, its c_p on average ×{mean:F3} of 20 °C's; heat stored {thermal.Store:F1} J, unbooked {thermal.Unaccounted:F3} J of {thermal.In:F1} J in");
+            Assert.True(t > 250, "it got hot");
+            Assert.True(mean > 1.1, "its c_p grew with it");
+            Assert.InRange(Math.Abs(thermal.Unaccounted), 0, 0.005 * thermal.In);
         }
     }
 }

@@ -190,7 +190,8 @@ namespace RobotTwin.CoreSim.Tests
                 p.Advance(dt, null);
                 double tk = t + 273.15, ta = 293.15;
                 // [convection] still air over a 20 mm cube by Churchill and Chu's correlation at its temperature now
-                t -= (ConvectionReference.StillAir(0.02, t, 20) + steel.Emissivity * sigma * (tk * tk + ta * ta) * (tk + ta)) * area * (t - 20) * dt / c;
+                // [malzeme-sicaklik] its c_p at its temperature (EN 1993-1-2)
+                t -= (ConvectionReference.StillAir(0.02, t, 20) + steel.Emissivity * sigma * (tk * tk + ta * ta) * (tk + ta)) * area * (t - 20) * dt / (c * steel.SpecificHeatAt(t) / steel.SpecificHeat);
             }
 
             double model = p.TemperatureOf(cube.Id);
@@ -268,7 +269,7 @@ namespace RobotTwin.CoreSim.Tests
             var steel = RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For("steel");
             var cam = RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For("CAM");
             var water = p.Liquids.Single().Body;
-            double lost = block.MassKg!.Value * steel.SpecificHeat * (80 - p.TemperatureOf(block.Id));
+            double lost = block.MassKg!.Value * steel.SpecificHeat * steel.SpecificHeatCurve!.Integral(p.TemperatureOf(block.Id), 80);   // [malzeme-sicaklik] ∫c_p dT
             double inWater = water.TotalMass * water.Kind.SpecificHeat * (p.TemperatureOf(liquid.Id) - 20);
             double inGlass = 0.21 * cam.SpecificHeat * (Heat(p, glass.Id) - 20);
             _out.WriteLine($"3 s: block −{80 - p.TemperatureOf(block.Id):F3} K ({lost:F1} J), water +{p.TemperatureOf(liquid.Id) - 20:F4} K ({inWater:F1} J), glass +{p.TemperatureOf(glass.Id) - 20:F4} K ({inGlass:F2} J)");
@@ -555,7 +556,7 @@ namespace RobotTwin.CoreSim.Tests
             for (int i = 0; i < 3000; i++) p.Advance(1e-3, null);
             var steel = RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For("steel");
             var cam = RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For("CAM");
-            double lost = block.MassKg!.Value * steel.SpecificHeat * (600 - p.TemperatureOf(block.Id));
+            double lost = block.MassKg!.Value * steel.SpecificHeat * steel.SpecificHeatCurve!.Integral(p.TemperatureOf(block.Id), 600);   // [malzeme-sicaklik] ∫c_p dT
             double warmed = mass0 * LiquidKind.Water.SpecificHeat * (water.Temperature - 99.5);
             double inGlass = 0.21 * cam.SpecificHeat * (Heat(p, glass.Id) - 99.5);
             double latent = (water.Boiled + water.Evaporated) * LiquidKind.Water.LatentHeat;   // boiled, and evaporated off its surface

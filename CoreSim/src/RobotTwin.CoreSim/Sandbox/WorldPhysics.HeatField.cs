@@ -411,15 +411,17 @@ namespace RobotTwin.CoreSim.Sandbox
         /// </summary>
         private static void DepositHeat(ThermalNode n, SceneBody body, Vec3 world, double joules)
         {
+            // [malzeme-sicaklik] at its capacity where it is now (its material's c_p there)
+            var cp = n.Material.SpecificHeatCurve;
             if (n.Field == null)
             {
-                n.T += joules / Math.Max(1e-9, n.Capacity);
+                n.T += joules / Math.Max(1e-9, n.Capacity * (cp?.At(n.T) ?? 1));
                 return;
             }
 
             int c = CellOf(n, body, world);
-            n.Field.T[c] += joules / Math.Max(1e-9, n.Field.C[c]);
-            n.T += joules / Math.Max(1e-9, n.Capacity);   // its mean: the cells' capacities add up to the part's
+            n.Field.T[c] += joules / Math.Max(1e-9, n.Field.C[c] * (cp?.At(n.Field.T[c]) ?? 1));
+            n.T = n.Field.Mean();   // its mean: the cells' capacities add up to the part's
         }
 
         /// <summary>A node's temperature where a world point on one of its solids is (its one temperature without a field).</summary>
@@ -442,10 +444,14 @@ namespace RobotTwin.CoreSim.Sandbox
         private void SweepField(ThermalNode n, double h)
         {
             var f = n.Field!;
+            // [malzeme-sicaklik] a cell's capacity at its temperature, a pair's conductance at their mean (the material's curves)
+            var cp = n.Material.SpecificHeatCurve;
+            var kc = n.Material.ConductivityCurve;
             for (int s = 0; s < f.Sweeps; s++)
                 for (int i = 0; i < f.Count; i++)
                 {
-                    double num = f.C[i] / h * f.T0[i] + n.Power * f.Share[i] + f.Local[i] + f.Air[i] * _ambient, den = f.C[i] / h + f.Air[i];
+                    double ci = cp != null ? f.C[i] * cp.At(0.5 * (f.T0[i] + f.T[i])) : f.C[i];   // at the step's middle: ∫c_p dT to second order
+                    double num = ci / h * f.T0[i] + n.Power * f.Share[i] + f.Local[i] + f.Air[i] * _ambient, den = ci / h + f.Air[i];
                     for (int w = 0; w < n.Wet.Count && w < f.WetShares.Count; w++)
                     {
                         double g = n.Wet[w].G * f.WetShares[w][i];
@@ -455,8 +461,9 @@ namespace RobotTwin.CoreSim.Sandbox
 
                     for (int e = f.NStart[i]; e < f.NStart[i + 1]; e++)
                     {
-                        num += f.NG[e] * f.T[f.NCell[e]];
-                        den += f.NG[e];
+                        double g = kc != null ? f.NG[e] * kc.At(0.5 * (f.T[i] + f.T[f.NCell[e]])) : f.NG[e];
+                        num += g * f.T[f.NCell[e]];
+                        den += g;
                     }
 
                     if (n.CellLinks?[i] is { } links)

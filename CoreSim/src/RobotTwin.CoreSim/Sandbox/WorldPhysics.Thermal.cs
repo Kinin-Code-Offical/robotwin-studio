@@ -968,7 +968,8 @@ namespace RobotTwin.CoreSim.Sandbox
                         continue;
                     }
 
-                    double num = n.Capacity / h * n.T0 + n.Power + (n.GAmbient + n.GRated) * _ambient, den = n.Capacity / h + n.GAmbient + n.GRated;
+                    double cap = n.Material.SpecificHeatCurve is { } cpc ? n.Capacity * cpc.At(0.5 * (n.T0 + n.T)) : n.Capacity;   // [malzeme-sicaklik] c_p at its temperature
+                    double num = cap / h * n.T0 + n.Power + (n.GAmbient + n.GRated) * _ambient, den = cap / h + n.GAmbient + n.GRated;
                     foreach (var (l, g) in n.Wet)
                     {
                         num += g * l.T;

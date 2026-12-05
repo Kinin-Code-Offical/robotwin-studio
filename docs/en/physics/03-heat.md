@@ -124,7 +124,7 @@ A part's temperature (the API's `temperature_c`, the charts, the thermal camera)
 | Aluminium 6061-T6 | E (approximate) | MMPDS |
 | Aluminium 6061-T6 | Specific heat | NIST-JANAF |
 
-Materials without a table use the softening formula: plastics lose an order of magnitude of E through their glass transition, metals soften slowly. Flexible bodies, living hinges, joint break forces and the stress analysis read these values. In the FEM each element uses E, yield and conductivity at its own mean temperature. The thermal strain is $`\int\alpha\,dT`$. When conductivity varies with temperature, the heat solve repeats until the temperature field settles. The world's heat cells keep k and c_p at their room-temperature values.
+Materials without a table use the softening formula: plastics lose an order of magnitude of E through their glass transition, metals soften slowly. Flexible bodies, living hinges, joint break forces and the stress analysis read these values. In the FEM each element uses E, yield and conductivity at its own mean temperature. The thermal strain is $`\int\alpha\,dT`$. When conductivity varies with temperature, the heat solve repeats until the temperature field settles. The world's heat cells take c_p at their temperature over the step (the energy books count the heat as ∫c_p dT) and their conductances at the two cells' mean temperature.
 
 To see it: **Görünüm → Isı kamerası (dünya)** (View → Thermal camera). With the mouse over a part, the temperature at that point and the part's nodes are shown.
 

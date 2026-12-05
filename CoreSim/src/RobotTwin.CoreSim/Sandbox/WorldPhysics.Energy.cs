@@ -32,9 +32,12 @@ namespace RobotTwin.CoreSim.Sandbox
 
             foreach (var n in _thermalNodes)
             {
+                // [malzeme-sicaklik] its heat above the room: C·∫c_p(T)/c_p(20 °C) dT where its material's c_p changes
+                var cp = n.Material.SpecificHeatCurve;
+                double Above(double t) => cp != null ? cp.Integral(_ambient, t) : t - _ambient;
                 if (n.Field != null)
-                    for (int c = 0; c < n.Field.Count; c++) s[(int)EnergyAccount.Thermal] += n.Field.C[c] * (n.Field.T[c] - _ambient);
-                else s[(int)EnergyAccount.Thermal] += n.Capacity * (n.T - _ambient);
+                    for (int c = 0; c < n.Field.Count; c++) s[(int)EnergyAccount.Thermal] += n.Field.C[c] * Above(n.Field.T[c]);
+                else s[(int)EnergyAccount.Thermal] += n.Capacity * Above(n.T);
             }
 
             // a liquid takes its temperature and capacity in its first thermal step: before it, what it will start with

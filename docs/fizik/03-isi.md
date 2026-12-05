@@ -124,7 +124,7 @@ Bir parçanın sıcaklığı (API'nin `temperature_c`'si, grafikler, ısı kamer
 | Alüminyum 6061-T6 | E (yaklaşık) | MMPDS |
 | Alüminyum 6061-T6 | Özgül ısı | NIST-JANAF |
 
-Tablosu olmayan malzemeler yumuşama formülünü kullanır: plastiklerde camsı geçişte E büyüklük mertebesiyle düşer, metallerde yavaşça. Esnek gövdeler, canlı menteşeler, bağlantıların kopma kuvvetleri ve gerilme analizi bu değerleri okur. FEM'de her eleman kendi ortalama sıcaklığındaki E, akma ve iletkenlikle çalışır. Isıl şekil değiştirme $`\int\alpha\,dT`$'dir. İletkenlik sıcaklıkla değişince ısı çözümü sıcaklık alanı yerine oturana kadar yinelenir. Dünyanın ısı hücreleri k ve cp'yi oda sıcaklığındaki değerde tutar.
+Tablosu olmayan malzemeler yumuşama formülünü kullanır: plastiklerde camsı geçişte E büyüklük mertebesiyle düşer, metallerde yavaşça. Esnek gövdeler, canlı menteşeler, bağlantıların kopma kuvvetleri ve gerilme analizi bu değerleri okur. FEM'de her eleman kendi ortalama sıcaklığındaki E, akma ve iletkenlikle çalışır. Isıl şekil değiştirme $`\int\alpha\,dT`$'dir. İletkenlik sıcaklıkla değişince ısı çözümü sıcaklık alanı yerine oturana kadar yinelenir. Dünyanın ısı hücreleri cp'yi adım boyunca sıcaklıklarında alır (enerji defteri ısıyı ∫cp dT ile sayar), iletkenliklerini iki hücrenin ortalama sıcaklığında.
 
 Görmek için: **Görünüm → Isı kamerası (dünya)**. Fare bir parçanın üstündeyken o noktanın sıcaklığı ve parçanın düğümleri gösterilir.
 
