@@ -28,7 +28,7 @@ iç içe geçen parça varsa hata göstermeli; boşluk varsa sorun yok." Ve: "Am
 
 - Montaj, `IsAssembly` işaretli bir `WorldDocument`. Dünya sayfasının kendisiyle açılıyor: aynı şerit, aynı palet,
   Çalıştır düğmesi, deneme ortamı seçimi. Bu yüzden ikisi aynı görünüyor.
-- Bağ motoru var: `CoreSim/Sandbox/WorldMates.cs`. Türleri: yüz yüze (Mate), aynı hiza (Flush), eş eksenli
+- Bağ motoru var: `CoreSim/src/RobotTwin.CoreSim/Sandbox/WorldMates.cs`. Türleri: yüz yüze (Mate), aynı hiza (Flush), eş eksenli
   (Concentric), paralel, dik, mesafe, açı, sınırlı mesafe, sınırlı açı, simetrik, genişlik. Arayüzü dünya sayfasında
   "Hizala" aracı (`Pages/WorldPage.Mates.cs`).
 - Eklem aracı (B): gövdeye sabitle, menteşe, kızak, servo başlığına ya da mile tak (`Pages/WorldPage.CableTable.cs`).

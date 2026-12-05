@@ -74,6 +74,7 @@ namespace RobotWin.Studio.Shell
                     string path = Unique(folder, name ?? Lang.T("Devre"), RobotWinFormats.ProjectExtension);
                     var package = new ProjectPackage();
                     package.Schematic.Title = Path.GetFileNameWithoutExtension(path);
+                    package.Schematic.EnsureProjectId();   // [montaj-proje] kept in its file: read again, it is the same circuit
                     package.Save(path);
                     return path;
                 }
