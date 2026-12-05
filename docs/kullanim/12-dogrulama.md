@@ -46,6 +46,8 @@ Her özellik üç durumdan birindedir. **Doğrulandı:** sonucu bilinen probleml
 | <!--v:mech.car-torque-->Sabit torkla araba ivmesi | 0,9714 m/s² | 0,9714 m/s² | 0 m/s² | ≈0 % | ±5 % |
 | <!--v:mech.slope-slide-->Eğimde kayma ivmesi | 2,356 m/s² | 2,356 m/s² | 0 m/s² | ≈0 % | ±5 % |
 | <!--v:mech.p-sag-->P-kontrollü kolun sarkması | 1,405° | 1,405° | 0° | ≈0 % | ±1 % |
+| <!--v:mech.mode-spring-->200 N/m yaydaki 0,5 kg kütlenin doğal frekansı (√(k/m)/2π) | 3,1831 Hz | 3,1831 Hz | 0 Hz | ≈0 % | ±%0,01 |
+| <!--v:mech.mode-pendulum2-->Çift sarkacın hızlı modu, 1 m çubuklarda iki 1 kg nokta kütle (√((g/l)(2 + √2))/2π) | 0,9211 Hz | 0,9211 Hz | 0 Hz | ≈0 % | ±%0,1 |
 | <!--v:mech.backlash-->4° dişli boşluklu SG90 geri döndürülünce kolunun gecikmesi (boşluk bölü dişlinin boştaki hızı) | 4,14 ms | 5,00 ms | 0,86 ms | %21 | ±1 ms (adım) |
 | <!--v:mech.weld-weight-->Kaynağın taşıdığı ağırlık (0,5 kg) | 4,905 N | 4,905 N | 0 N | ≈0 % | ±2 % |
 | <!--v:mech.weld-moment-->Kaynakta eğilme momenti | 0,1962 N·m | 0,1962 N·m | 0 N·m | ≈0 % | ±5 % |

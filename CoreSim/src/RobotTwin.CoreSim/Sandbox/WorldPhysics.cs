@@ -782,6 +782,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 TakeForces("esnek gövdeler", EnergyAccount.Elastic);
                 t1 = Lap(ref Times.Flex, ref Times.FlexBytes, t1);
                 StepTriggers();   // [trigger] who is inside each zone now
+                StepResonance();   // [rezonans-uyari] motors and propellers near a natural frequency (Sandbox/WorldPhysics.Resonance.cs)
                 t1 = Lap(ref Times.Bodies, ref Times.BodiesBytes, t1);
                 // [phys] The ropes after the bodies: their contacts are solved against where the parts are now (stepped
                 // first, a wire inside a plane at 12 m/s trailed its fuselage by 12 mm), and their pull on the plugs is

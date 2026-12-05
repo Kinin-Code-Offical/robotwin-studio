@@ -73,6 +73,7 @@ namespace RobotTwin.CoreSim
         public const string ArcOut = "arc_out";
         public const string GapBreakdown = "gap_breakdown";
         public const string ContactsWorn = "contacts_worn";
+        public const string ResonanceNear = "resonance_near";
         public const string DiodeOverheated = "diode_overheated";
         public const string DiodeOvercurrent = "diode_overcurrent";
         public const string TransistorOverheated = "transistor_overheated";
@@ -246,6 +247,7 @@ namespace RobotTwin.CoreSim
             [ArcStruck] = "An arc struck across the ends of a wire that melted through, or across a switch's or a relay's contacts as they parted, carrying its current on.",
             [GapBreakdown] = "A gap's air broke down (Paschen; field emission in a micro-gap): an opening contact's inductive spike passed its breakdown voltage and a spark crossed it.",
             [ContactsWorn] = "A switch's or a relay's contacts were worn away by their arcs and no longer make contact.",
+            [ResonanceNear] = "A motor's or a propeller's turning (once a turn, a gearbox's rotor, its blades' passing) came within 10 % of one of the mechanism's natural frequencies: it shakes it at resonance.",
             [ArcOut] = "An arc went out: the gap grew past what the circuit could keep burning, or its current fell to its least.",
             [DiodeOverheated] = "A diode's junction overheated and it failed open.",
             [DiodeOvercurrent] = "A diode burnt out on a current past its surge limit.",
