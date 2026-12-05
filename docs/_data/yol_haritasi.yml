@@ -3943,8 +3943,10 @@ asamalar:
     ayrinti: Hafif bir dünya ağır birinden sonra ölçülünce ~%15 yavaş çıkabiliyor; iki tam koşu arası fark birkaç şablonda ±%15–20. Her şablon ayrı süreçte ya da ısınmayla ölçülmeli.
     alan: Performans
     oncelik: P3
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-05
     eski: Kalan sıra etkisi
+    not: '5 Aralık''ta bitti: her şablon kendi sürecinde ölçülüyor (aynı PGO ve çağrı sayma ayarlarıyla), en az 1,5 s ısınıyor, üç ölçümün en iyisi alınıyor. Hafif bir şablon ağır olanlardan sonra ve tek başına aynı süreyi veriyor (sarkaç 21,6 ve 22,2 ms/s, rüzgâr 22,2 ve 22,4); kalan ±%10 dağılım makinenin o anki yükünden.'
   - id: e-sivi-dokme
     baslik: Sıvı dökmede adım maliyeti
     ayrinti: Dökme sırasında 1 ms'lik adım ~2 ms sürüyor; gerçek zamana inmek için duvar ve basınç yinelemelerinin maliyeti yarıya inmeli.

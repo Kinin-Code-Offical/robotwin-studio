@@ -1,6 +1,6 @@
 # Sürümden sürüme performans
 
-Her sürümde bütün dünya şablonları başsız çalıştırılır ve simülasyon saniyesinin kaç milisaniye hesap tuttuğu ölçülür (`--perf-check`). Bu süre aynı koşuda ölçülen sabit bir işlemci yüküne bölünür (384 × 384 matris çarpımı ve bir karekök-sinüs toplamı, tek iş parçacığı, beşin en iyisi; `cpu-1`): çıkan **puan** başka bir bilgisayarda ölçülmüş bir sürümle de karşılaştırılabilir. Puan küçüldükçe şablon hızlanmıştır.
+Her sürümde bütün dünya şablonları başsız çalıştırılır ve simülasyon saniyesinin kaç milisaniye hesap tuttuğu ölçülür (`--perf-check`). Bu süre aynı koşuda ölçülen sabit bir işlemci yüküne bölünür (384 × 384 matris çarpımı ve bir karekök-sinüs toplamı, tek iş parçacığı, beşin en iyisi; `cpu-1`): çıkan **puan** başka bir bilgisayarda ölçülmüş bir sürümle de karşılaştırılabilir. Puan küçüldükçe şablon hızlanmıştır. Her şablon kendi sürecinde ölçülür: en az 1,5 s ısınır, üç ölçümün en iyisi alınır; böylece bir şablonun geride bıraktığı (yöntemlerinin profili, yığın) sonrakinin süresine girmez.
 
 Kalibrasyon yükü motordan bağımsızdır. Önceden 64 kutunun 1 s fiziğiydi: fizik yavaşladıkça kalibrasyon da yavaşladı (0.8.0'dan bu yana 134 ms'den 841 ms'ye) ve daha yavaş bir motor puanıyla daha hızlı göründü. Eski kalibrasyonla kaydedilmiş bir ölçüm yalnız aynı bilgisayarda ham sürelerle karşılaştırılır.
 

@@ -14,8 +14,8 @@ namespace RobotWin.Studio.Shell
 {
     /// <summary>
     /// [perf] The automatic performance regression check (<c>--perf-check</c>): every world template runs headless, with the
-    /// bodies' shapes the world page uses, for the same simulated time, and what one simulated second costs (best of two,
-    /// after a warm-up) is set against a baseline.
+    /// bodies' shapes the world page uses, for the same simulated time, and what one simulated second costs (best of three,
+    /// after a warm-up, each world in a process of its own) is set against a baseline.
     /// Each cost is also divided by a fixed CPU workload timed in the same run, so a baseline from another computer still
     /// means something; on the same computer the raw times are compared. [d19-10] That workload is a plain floating-point
     /// kernel, not the engine: it was 64 boxes' physics, which got slower with the physics itself and made a slower engine
@@ -70,14 +70,106 @@ namespace RobotWin.Studio.Shell
             baselinePath ??= Path.Combine(RepoRoot() ?? AppContext.BaseDirectory, DefaultBaseline);
             var report = new StringBuilder();
             report.AppendLine($"RobotWin Studio performans denetimi · {DateTime.Now:yyyy-MM-dd HH:mm} · {seconds.ToString("0.##", CultureInfo.InvariantCulture)} s/şablon · tolerans %{tolerance * 100:0}");
-            double calibration = Calibrate();
+            double calibration = Environment.GetEnvironmentVariable(OneMarker) != null ? 1 : Calibrate();   // a child's time is scored by its parent
             report.AppendLine($"Kalibrasyon (sabit işlemci yükü, {CalibrationKind}): {calibration.ToString("0.0", CultureInfo.InvariantCulture)} ms");
             Write(reportPath, report);
 
-            // Every world once, untimed, first: the code they share reaches the optimising tier before any is timed (that
-            // takes wall time, and a light world's warm-up is a few milliseconds of it), so a world's cost no longer depends
-            // on what was measured before it.
             var chosen = Examples.WorldTemplates.All.Where(t => only == null || only.Contains(t.Id)).ToList();
+            var entries = new List<Entry>();
+            // [e-sira-etkisi] each world measured in a process of its own: what one leaves (its methods' profile, the heap,
+            // the thread pool) is not in the next one's time; in one process a light world measured after a heavy one came
+            // out up to 15 % slower
+            bool isolated = chosen.Count > 1 && Environment.GetEnvironmentVariable(OneMarker) == null && Environment.ProcessPath != null;
+            if (isolated)
+            {
+                foreach (var template in chosen)
+                {
+                    var e = MeasureInItsOwnProcess(template.Id, seconds);
+                    e.Score = e.MsPerSecond / calibration;
+                    entries.Add(e);
+                    report.AppendLine(Line(e));
+                    Write(reportPath, report);
+                }
+            }
+            else
+                MeasureHere(chosen, seconds, calibration, entries, report, reportPath);
+
+            if (Environment.GetEnvironmentVariable(OneMarker) is { Length: > 0 } onePath)
+            {
+                // [e-sira-etkisi] the child: its world's time for the parent, which compares and saves
+                var one = entries.FirstOrDefault();
+                var node = new JsonObject { ["ms_per_s"] = one?.MsPerSecond, ["parts"] = one?.Parts, ["error"] = one == null ? "no template" : one.Error };
+                File.WriteAllText(onePath, node.ToJsonString(), new UTF8Encoding(false));
+                return 0;
+            }
+
+            return Compare(report, reportPath, baselinePath, update, tolerance, only, jsonPath, calibration, seconds, entries);
+        }
+
+        /// <summary>[e-sira-etkisi] Where the child writes its world's time; set, the process measures only its one world.</summary>
+        private const string OneMarker = "ROBOTWIN_PERF_ONE";
+
+        private static string Line(Entry e) => e.Error == null
+            ? $"{e.Id,-16} {e.MsPerSecond.ToString("0.0", CultureInfo.InvariantCulture),9} ms/s   puan {e.Score.ToString("0.00", CultureInfo.InvariantCulture),7}   {e.Parts}"
+            : $"{e.Id,-16} HATA: {e.Error}";
+
+        /// <summary>[e-sira-etkisi] One world measured by a fresh copy of the app, run as the check's own process is (tiered, PGO, no call-counting delay).</summary>
+        private static Entry MeasureInItsOwnProcess(string id, double seconds)
+        {
+            var e = new Entry { Id = id };
+            string result = Path.Combine(Path.GetTempPath(), "robotwin-perf-" + Guid.NewGuid().ToString("N") + ".json");
+            string log = Path.ChangeExtension(result, ".txt");
+            try
+            {
+                var start = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false };
+                foreach (var a in new[] { "--perf-check", log, "--perf-filter", id, "--perf-seconds", seconds.ToString("R", CultureInfo.InvariantCulture) }) start.ArgumentList.Add(a);
+                start.Environment[ChildMarker] = "1";
+                start.Environment[OneMarker] = result;
+                start.Environment["DOTNET_TieredPGO"] = "1";
+                start.Environment["DOTNET_TC_CallCountingDelayMs"] = "0";
+                start.Environment.Remove("DOTNET_TieredCompilation");
+                using var child = Process.Start(start);
+                if (child == null)
+                {
+                    e.Error = "ölçüm süreci başlamadı";
+                    return e;
+                }
+
+                child.WaitForExit();
+                if (!File.Exists(result) || JsonNode.Parse(File.ReadAllText(result)) is not JsonObject o)
+                {
+                    e.Error = "ölçüm süreci sonuç yazmadı (çıkış kodu " + child.ExitCode.ToString(CultureInfo.InvariantCulture) + ")";
+                    return e;
+                }
+
+                e.Error = (string?)o["error"];
+                e.MsPerSecond = (double?)o["ms_per_s"] ?? double.NaN;
+                e.Parts = (string?)o["parts"] ?? string.Empty;
+                return e;
+            }
+            catch (Exception ex) when (ex is IOException || ex is System.ComponentModel.Win32Exception || ex is JsonException || ex is InvalidOperationException)
+            {
+                e.Error = ex.Message;
+                return e;
+            }
+            finally
+            {
+                foreach (var f in new[] { result, log })
+                    try
+                    {
+                        File.Delete(f);
+                    }
+                    catch (IOException)
+                    {
+                    }
+            }
+        }
+
+        /// <summary>The worlds measured one after another in this process (one world: the child of an isolated check).</summary>
+        private static void MeasureHere(List<Examples.WorldTemplate> chosen, double seconds, double calibration, List<Entry> entries, StringBuilder report, string reportPath)
+        {
+            // Every world once, untimed, first: the code they share reaches the optimising tier before any is timed (that
+            // takes wall time, and a light world's warm-up is a few milliseconds of it).
             foreach (var template in chosen)
             {
                 try
@@ -85,7 +177,7 @@ namespace RobotWin.Studio.Shell
                     // a light world's half second is a few milliseconds: again until its code has had time to be optimised
                     // (this pass is not timed, so how long it runs changes nothing that is)
                     var warm = Stopwatch.StartNew();
-                    for (int rep = 0; rep < 8 && (rep == 0 || warm.ElapsedMilliseconds < 300); rep++) Measure(template, WarmUp);
+                    for (int rep = 0; rep < 40 && (rep == 0 || warm.ElapsedMilliseconds < 1500); rep++) Measure(template, WarmUp);   // [e-sira-etkisi] alone in its process, no other world warms the code it shares
                 }
                 catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is IOException || ex is KeyNotFoundException || ex is NotSupportedException || ex is ApiException)
                 {
@@ -93,7 +185,6 @@ namespace RobotWin.Studio.Shell
             }
 
             System.Threading.Thread.Sleep(500);   // the optimising compiler works in the background
-            var entries = new List<Entry>();
             foreach (var template in chosen)
             {
                 var e = new Entry { Id = template.Id };
@@ -101,7 +192,7 @@ namespace RobotWin.Studio.Shell
                 try
                 {
                     double best = double.PositiveInfinity;
-                    for (int rep = 0; rep < 2; rep++)
+                    for (int rep = 0; rep < 3; rep++)   // [e-sira-etkisi] best of three: a run's spread was ±10 %
                     {
                         // the worlds before leave garbage that the collector would otherwise sweep while this one is timed
                         GC.Collect();
@@ -121,12 +212,13 @@ namespace RobotWin.Studio.Shell
                     e.Error = ex.Message;
                 }
 
-                report.AppendLine(e.Error == null
-                    ? $"{e.Id,-16} {e.MsPerSecond.ToString("0.0", CultureInfo.InvariantCulture),9} ms/s   puan {e.Score.ToString("0.00", CultureInfo.InvariantCulture),7}   {e.Parts}"
-                    : $"{e.Id,-16} HATA: {e.Error}");
+                report.AppendLine(Line(e));
                 Write(reportPath, report);
             }
+        }
 
+        private static int Compare(StringBuilder report, string reportPath, string baselinePath, bool update, double tolerance, IReadOnlyCollection<string>? only, string? jsonPath, double calibration, double seconds, List<Entry> entries)
+        {
             var baseline = Load(baselinePath);
             int regressions = 0;
             if (baseline == null)

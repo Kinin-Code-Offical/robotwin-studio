@@ -1,6 +1,6 @@
 # Performance from release to release
 
-At every release all the world templates run headless and the milliseconds of computing each simulated second takes are measured (`--perf-check`). That time is divided by a fixed CPU workload timed in the same run (a 384 × 384 matrix product and a square-root and sine sum, one thread, the best of five; `cpu-1`): the resulting **score** compares with a release measured on another computer too. A smaller score is a faster template.
+At every release all the world templates run headless and the milliseconds of computing each simulated second takes are measured (`--perf-check`). That time is divided by a fixed CPU workload timed in the same run (a 384 × 384 matrix product and a square-root and sine sum, one thread, the best of five; `cpu-1`): the resulting **score** compares with a release measured on another computer too. A smaller score is a faster template. Each template is measured in a process of its own, warmed up for at least 1.5 s and timed as the best of three runs, so what one template leaves behind (its methods' profile, the heap) does not reach the next one's time.
 
 The calibration workload is independent of the engine. It used to be 64 boxes' physics for 1 s: as the physics got slower so did the calibration (from 134 ms to 841 ms since 0.8.0), and a slower engine looked faster by its scores. A measurement saved with the old calibration is compared by raw times on the same computer only.
 
