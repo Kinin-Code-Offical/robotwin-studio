@@ -220,7 +220,7 @@ namespace RobotWin.Studio
             package.Schematic.AddPart(W.Library, part.Id, new RobotTwin.CoreSim.Design.GridPoint(0, 0));
             W.LoadPackage(package, null);
             Navigate("schematic");
-            W.Status = string.Format(System.Globalization.CultureInfo.InvariantCulture, RobotWin.Studio.Shell.Lang.T("FMU açıldı: {0}; girişleri ve çıkışları pinlerinde, REF'i toprağa bağlayın"), part.Name);
+            W.Status = string.Format(System.Globalization.CultureInfo.InvariantCulture, RobotWin.Studio.Shell.Lang.T("FMU açıldı: {0}"), part.Name);
         }
 
         /// <summary>Saves the current run (probes, log, serial, trajectory, project) as a .rwsim recording.</summary>
@@ -229,7 +229,7 @@ namespace RobotWin.Studio
             var sim = W.Simulation;
             if (sim.Time <= 0 && sim.Probes.Count == 0)
             {
-                Dialog.Show(this, "Kayıt yok", "Önce simülasyonu çalıştırın; kanallar, olaylar ve araç yörüngesi kayda alınır.", "Tamam");
+                Dialog.Show(this, "Kayıt yok", "Simülasyon kaydı yok", "Tamam");
                 return;
             }
 

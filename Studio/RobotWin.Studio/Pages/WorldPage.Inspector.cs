@@ -654,7 +654,7 @@ namespace RobotWin.Studio.Pages
             Inspector.Children.Add(Caption($"Kablolar ({cables.Count}) · {pins.Count} bağlanabilir pin"));
             if (cables.Count == 0)
             {
-                Inspector.Children.Add(Note(pins.Count == 0 ? "Bu nesnede elektrik bağlantısı yok." : "Pinleri bağlamak için Kablo aracını (K) seçin, sarı noktalara tıklayın."));
+                Inspector.Children.Add(Note(pins.Count == 0 ? "Elektrik bağlantısı yok" : "Kablo yok"));
                 return;
             }
 

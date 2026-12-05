@@ -50,7 +50,7 @@ namespace RobotWin.Studio
             SecondPane.Visibility = Visibility.Visible;
             SelectSecond(page);
             Shown(page);
-            W.Status = $"Bölünmüş görünüm: {_pageNames[_current]} | {_pageNames[page]} (sağdaki sayfayı üstteki listeden değiştirin)";
+            W.Status = $"Bölünmüş görünüm: {_pageNames[_current]} | {_pageNames[page]}";
         }
 
         private void CloseSplit()
@@ -163,7 +163,7 @@ namespace RobotWin.Studio
             StatusRow.Height = new GridLength(on ? 0 : 26);
             StatusBar.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
             FollowExplorer();   // [l11] focus mode folds the explorer too
-            if (on) W.Status = "Odak modu: gezinme çubuğu gizlendi (tekrar tıklayın veya F11 ile tam ekran)";
+            if (on) W.Status = "Odak modu";
         }
 
         private void ToggleFullScreen()

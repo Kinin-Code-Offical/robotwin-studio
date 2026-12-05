@@ -131,7 +131,7 @@ namespace RobotWin.Studio.Modeling
                 }
                 else
                 {
-                    _ed.Status("Bir nesnenin yüzeyine tıklayın · sağ tık: bitir");
+                    _ed.Status("Yüzey yok");
                 }
 
                 e.Handled = true;
@@ -499,7 +499,7 @@ namespace RobotWin.Studio.Modeling
 
                 if (kind == ModalKind.Bevel && _ed.SelectedEdges().Count == 0)
                 {
-                    _ed.Status("Pah kırmak için kenar seçin (2: kenar modu)");
+                    _ed.Status("Kenar seçilmedi");
                     return false;
                 }
 
@@ -529,7 +529,7 @@ namespace RobotWin.Studio.Modeling
                     var faces = _ed.SelectedFaceList();
                     if (faces.Count == 0)
                     {
-                        _ed.Status(kind == ModalKind.Extrude ? "Çıkarmak için yüz seçin (3: yüz modu)" : "İçe kaydırmak için yüz seçin");
+                        _ed.Status("Yüz seçilmedi");
                         return false;
                     }
 
@@ -553,7 +553,7 @@ namespace RobotWin.Studio.Modeling
                     var vs = _ed.SelectedVertexSet();
                     if (vs.Count == 0)
                     {
-                        _ed.Status("Önce nokta / kenar / yüz seçin");
+                        _ed.Status("Seçim yok");
                         return false;
                     }
 
@@ -579,7 +579,7 @@ namespace RobotWin.Studio.Modeling
                     var target = _ed.Active;
                     if (target == null || !ModelEditor.IsMeshLike(target))
                     {
-                        _ed.Status("Dilimlemek için bir nesne seçin");
+                        _ed.Status("Seçim yok");
                         return false;
                     }
 
@@ -594,7 +594,7 @@ namespace RobotWin.Studio.Modeling
                 var roots = _ed.SelectedRoots();
                 if (roots.Count == 0)
                 {
-                    _ed.Status("Önce bir nesne seçin");
+                    _ed.Status("Seçim yok");
                     return false;
                 }
 
@@ -668,8 +668,7 @@ namespace RobotWin.Studio.Modeling
             double? typed = Typed();
             bool snap = SnapActive;
             string typedText = m.Typed.Length > 0 ? $"[{m.Typed}|]  " : string.Empty;
-            string hint = "   ·   X/Y/Z eksen · Shift+X düzlem · Ctrl adım · sayı yazın · Enter onay · Esc iptal"
-                          + (m.Soft.Count > 0 || (Proportional && _ed.Mode == EditorMode.Edit) ? $" · orantılı {ProportionalRadius:0.##} mm (tekerlek)" : string.Empty);
+            string hint = m.Soft.Count > 0 || (Proportional && _ed.Mode == EditorMode.Edit) ? $"   ·   orantılı {ProportionalRadius:0.##} mm" : string.Empty;
             Affine t;
             switch (m.Kind)
             {
@@ -756,7 +755,7 @@ namespace RobotWin.Studio.Modeling
                     var r = MeshEdit.ExtrudeFaces(mesh, m.Faces, amount * m.LocalPerWorld, m.LocalDir);
                     _ed.SetEditMesh(mesh);
                     _ed.SelectResult(r);
-                    m.Header = $"Çıkar (normal yönünde): {typedText}{amount:0.###} mm   ·   Ctrl adım · sayı yazın · Enter onay · Esc iptal";
+                    m.Header = $"Çıkar (normal yönünde): {typedText}{amount:0.###} mm";
                     RefreshEditMesh();
                     return;
                 }
@@ -769,9 +768,7 @@ namespace RobotWin.Studio.Modeling
                         : m.KnifeMode == 0 ? (m.Faces.Count > 0 ? "Bıçak: seçili yüzleri keser" : "Bıçak: tüm ağı keser")
                         : m.KnifeMode == 1 ? "Bıçak: kesip çizginin sağ tarafını siler (kesit kapatılır)"
                         : "Bıçak: kesip çizginin sol tarafını siler (kesit kapatılır)";
-                    m.Header = m.KnifeA == null
-                        ? what + "   ·   çizginin başlangıcına tıklayın · Esc iptal"
-                        : what + $"   ·   bitişe tıklayın (Enter){(edit ? " · C kip" : string.Empty)} · Esc iptal";
+                    m.Header = what;
                     RefreshOverlays();
                     return;
                 }
@@ -816,8 +813,8 @@ namespace RobotWin.Studio.Modeling
                     _ed.SetEditMesh(mesh);
                     _ed.SelectResult(r);
                     m.Header = m.Cuts > 1
-                        ? $"Yuvarla ({m.Edges.Count} kenar, {m.Cuts} parça): {typedText}{width:0.###} mm   ·   fareyi sağa sürükleyin · sayı yazın · tekerlek veya +/−: parça sayısı (1: pah) · Enter onay · Esc iptal"
-                        : $"Pah kır ({m.Edges.Count} kenar): {typedText}{width:0.###} mm   ·   fareyi sağa sürükleyin · sayı yazın · tekerlek veya +: yuvarlat · Enter onay · Esc iptal";
+                        ? $"Yuvarla ({m.Edges.Count} kenar, {m.Cuts} parça): {typedText}{width:0.###} mm"
+                        : $"Pah kır ({m.Edges.Count} kenar): {typedText}{width:0.###} mm";
                     RefreshEditMesh();
                     return;
                 }
@@ -834,8 +831,8 @@ namespace RobotWin.Studio.Modeling
                     _ed.SelVerts.Clear();
                     _ed.SelFaces.Clear();
                     m.Header = m.Faces.Count > 0
-                        ? $"Kabuk ({m.Faces.Count} yüz açık): {typedText}{thick:0.###} mm duvar   ·   fareyi sağa sürükleyin · sayı yazın · Enter onay · Esc iptal"
-                        : $"Kalınlık ver: {typedText}{thick:0.###} mm (içe doğru)   ·   fareyi sağa sürükleyin · sayı yazın · Enter onay · Esc iptal";
+                        ? $"Kabuk ({m.Faces.Count} yüz açık): {typedText}{thick:0.###} mm duvar"
+                        : $"Kalınlık ver: {typedText}{thick:0.###} mm (içe doğru)";
                     RefreshEditMesh();
                     return;
                 }
@@ -849,7 +846,7 @@ namespace RobotWin.Studio.Modeling
                     var r = MeshEdit.InsetFaces(mesh, m.Faces, Math.Max(0, thick) * m.LocalPerWorld, m.Individual);
                     _ed.SetEditMesh(mesh);
                     _ed.SelectResult(r);
-                    m.Header = $"İçe kaydır{(m.Individual ? " (tek tek)" : string.Empty)}: {typedText}{thick:0.###} mm   ·   fareyi sağa sürükleyin · I tek tek · Enter onay · Esc iptal";
+                    m.Header = $"İçe kaydır{(m.Individual ? " (tek tek)" : string.Empty)}: {typedText}{thick:0.###} mm";
                     RefreshEditMesh();
                     return;
                 }

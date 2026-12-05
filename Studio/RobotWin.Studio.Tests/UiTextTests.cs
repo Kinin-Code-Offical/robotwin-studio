@@ -52,4 +52,33 @@ public class UiTextTests
 
         Assert.True(found.Count == 0, "Paragraphs in panels (values, states and warnings only; the explanation goes to the guide):\n" + string.Join("\n", found.Take(40)));
     }
+
+    private static readonly Regex Said = new Regex(
+        @"(Status|Say|Tip|Caption|Note|Text\s*=|ToolTip\s*=|Header\s*=)\s*\(?\s*(?:Shell\.)?(?:Lang\.T\()?\s*\$?@?""((?:[^""\\]|\\.)*)""");
+
+    private static readonly Regex HowTo = new Regex("(?<![a-zçğıöşü])(tıklayın|seçin|basın|sürükleyin|ekleyin|yazın|çizin|açın)(?![a-zçğıöşü])");
+
+    [Fact]
+    public void NoTextSaysWhatToClick()
+    {
+        string? dir = System.AppContext.BaseDirectory;
+        while (dir != null && !Directory.Exists(Path.Combine(dir, "Studio", "RobotWin.Studio"))) dir = Path.GetDirectoryName(dir);
+        Assert.NotNull(dir);
+        var found = new List<string>();
+        foreach (var f in Directory.GetFiles(Path.Combine(dir!, "Studio", "RobotWin.Studio"), "*.*", SearchOption.AllDirectories))
+        {
+            if (!(f.EndsWith(".cs") || f.EndsWith(".xaml")) || f.Contains(@"\obj\") || f.Contains(@"\bin\") || f.Contains("/obj/")) continue;
+            if (NotPanels.Any(n => Path.GetFileName(f).Contains(n) || f.Contains(Path.DirectorySeparatorChar + n))) continue;
+            int line = 0;
+            foreach (var text in File.ReadLines(f))
+            {
+                line++;
+                if (text.TrimStart().StartsWith("//")) continue;
+                foreach (Match m in Said.Matches(text))
+                    if (HowTo.IsMatch(m.Groups[2].Value)) found.Add(Path.GetFileName(f) + ":" + line + "  " + m.Groups[2].Value);
+            }
+        }
+
+        Assert.True(found.Count == 0, "Texts that say what to click (a state, a value or a warning instead):\n" + string.Join("\n", found.Take(40)));
+    }
 }

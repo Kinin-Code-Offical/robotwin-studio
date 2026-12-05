@@ -174,7 +174,7 @@ namespace RobotWin.Studio.Pages
 
             Validate();
             var row = new WrapPanel { Margin = new Thickness(0, 4, 0, 4) };
-            row.Children.Add(Small("FBD düzenleyiciyi aç", () => OpenFbd(o, Validate).Show(), "Blokları yerleştirip bağlayın: mantık, karşılaştırma, aritmetik, zamanlayıcılar, sayıcılar, kenarlar", true));
+            row.Children.Add(Small("FBD düzenleyiciyi aç", () => OpenFbd(o, Validate).Show(), "FBD", true));
             row.Children.Add(Small("Yeniden başlat", () => _session.Physics?.RestartPlc(o.Id), "Hatadan sonra PLC'yi STOP'tan RUN'a alır (değişkenler baştan)"));
             Inspector.Children.Add(row);
             Inspector.Children.Add(check);
@@ -217,7 +217,7 @@ namespace RobotWin.Studio.Pages
                     Owner = Window.GetWindow(this)
                 };
                 window.Show();
-            }, "Basamakları çizin: kontaklar, bobinler, zamanlayıcılar, sayıcılar ve paralel kollar", true));
+            }, "Merdiven", true));
             row.Children.Add(Small("Yeniden başlat", () => _session.Physics?.RestartPlc(o.Id), "Hatadan sonra PLC'yi STOP'tan RUN'a alır (değişkenler baştan)"));
             row.Children.Add(Small("Çalışma alanı…", () => OpenPlcWorkspace(o), "Merdiven, değişken tablosu, blok kütüphanesi, canlı izleme grafiği ve denetim konsolu tek pencerede"));
             Inspector.Children.Add(row);

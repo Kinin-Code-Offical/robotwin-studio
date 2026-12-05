@@ -326,7 +326,7 @@ namespace RobotWin.Studio.Pages
             CategoryTitle.Text = name;
             CategoryNote.Text = name == ChangedCategory && common!.Count == 0
                 ? "Bütün ayarlar varsayılan değerinde."
-                : _categories.FirstOrDefault(c => c.Name == name).Note ?? string.Empty;
+                : string.Empty;
             Scroll.ScrollToTop();
         }
 
@@ -432,7 +432,7 @@ namespace RobotWin.Studio.Pages
 
             foreach (ToggleButton b in SectionNav.Children.OfType<ToggleButton>()) b.IsChecked = false;
             CategoryTitle.Text = $"Arama: \u201c{q}\u201d";
-            CategoryNote.Text = found == 0 ? "Eşleşen ayar yok. Başka bir sözcük deneyin." : $"{found} bölümde bulundu.";
+            CategoryNote.Text = found == 0 ? "Eşleşen ayar yok" : $"{found} bölümde bulundu.";
         }
 
         private void ApplyTheme()
@@ -448,7 +448,7 @@ namespace RobotWin.Studio.Pages
         {
             var sp = new StackPanel();
             sp.Children.Add(new TextBlock { Text = title, Style = (Style)FindResource("Text.Subtitle") });
-            sp.Children.Add(new TextBlock { Text = subtitle, Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 14) });
+            ((FrameworkElement)sp.Children[0]).Margin = new Thickness(0, 0, 0, 10);   // no sentence under the title: its words are searched
             fill(sp);
             if (_shadow != null)
             {
@@ -459,7 +459,7 @@ namespace RobotWin.Studio.Pages
             var card = new Border { Style = (Style)FindResource("Card"), Margin = new Thickness(0, 0, 0, 14), Child = sp };
             Sections.Children.Add(card);
             _cards.Add((title, card));
-            _index.Add((_category, card, RobotWin.Studio.Shell.Lang.Searchable(_category) + SearchText(sp)));
+            _index.Add((_category, card, RobotWin.Studio.Shell.Lang.Searchable(_category) + SearchText(sp) + " " + RobotWin.Studio.Shell.Lang.Searchable(subtitle)));
         }
 
         /// <summary>Every text a card shows (titles, labels, notes, choices) for the search box.</summary>

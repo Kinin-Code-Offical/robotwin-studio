@@ -142,7 +142,7 @@ namespace RobotWin.Studio.Pages
             try
             {
                 KiCadExporter.WriteProjectZip(dlg.FileName, W.Schematic, W.Library, board, name);
-                W.Status = "KiCad projesi kaydedildi: " + Path.GetFileName(dlg.FileName) + " — zip'i açıp " + name + ".kicad_pro dosyasını KiCad ile açın";
+                W.Status = "KiCad projesi kaydedildi: " + Path.GetFileName(dlg.FileName);
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException)
             {
@@ -167,7 +167,7 @@ namespace RobotWin.Studio.Pages
                 var part = RobotTwin.CoreSim.Formats.CustomPart.FromDesign(W.Schematic, W.Library, id, dlg.ModuleName, dlg.SelectedPorts);
                 part.Author = Environment.UserName;
                 UserLibrary.Save(W.Library, part);
-                W.Status = $"'{part.Name}' modülü kütüphaneye eklendi ({part.Module!.Ports.Count} pin) — başka projelerde Kütüphane › Modüllerim'den ekleyin";
+                W.Status = $"'{part.Name}' modülü kütüphaneye eklendi ({part.Module!.Ports.Count} pin)";
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException || ex is ArgumentException)
             {

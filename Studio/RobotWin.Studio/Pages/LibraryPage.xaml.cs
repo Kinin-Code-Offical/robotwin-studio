@@ -335,7 +335,7 @@ namespace RobotWin.Studio.Pages
             {
                 if (string.IsNullOrWhiteSpace(name.Text))
                 {
-                    status.Text = "Bir ad girin.";
+                    status.Text = "Ad boş";
                     return;
                 }
 

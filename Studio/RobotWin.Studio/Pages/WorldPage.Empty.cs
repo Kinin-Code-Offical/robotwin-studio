@@ -120,8 +120,8 @@ namespace RobotWin.Studio.Pages
             var kids = world.MountedOn(o.Id);
             Inspector.Children.Add(Caption("Boş nesne"));
             Inspector.Children.Add(Note(kids.Count == 0
-                ? "Şekli, kütlesi ve devresi yok. Bir yer ya da grup olarak kullanın: sahne ağacında parçaları onun altına alın (sağ tık → Oluştur → Boş üst nesne) ya da alt nesne ekleyin."
-                : $"{kids.Count} nesne bunun altında: düzenleyicide onunla taşınır ve döner. Çalıştırmada boş nesne yoktur; altındakiler onun takılı olduğu yere takılı sayılır, boşta duruyorsa serbesttir."));
+                ? "Alt nesne yok"
+                : $"{kids.Count} alt nesne"));
             Inspector.Children.Add(Action("Boş alt nesne oluştur (Alt+Shift+N)", CreateEmptyChild));
         }
 

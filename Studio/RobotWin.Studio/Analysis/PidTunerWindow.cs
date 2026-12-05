@@ -214,7 +214,7 @@ namespace RobotWin.Studio.Analysis
                 ("Basamak", $"PWM {_stepCommand:0}"), ("Oturduğu hız", $"{_step[^1].Y.ToString("0", CultureInfo.CurrentCulture)} dev/dk"), ("Oturma süresi", Ms(_step[^1].T)));
             Retune();
             DrawStep();
-            Busy(false, "Bir kural seçin; grafikte modelin öngördüğü yanıt görünür. Sonra gerçek fizikte deneyin.");
+            Busy(false, string.Empty);
         }
 
         private void DrawStep()
@@ -331,10 +331,10 @@ namespace RobotWin.Studio.Analysis
             sb.AppendLine($"Model : yükselme {Ms(pred.RiseTime)}, aşma {Pct(pred.Overshoot)}, oturma {(double.IsNaN(pred.SettlingTime) ? "—" : Ms(pred.SettlingTime))}, kalıcı hata {Pct(Math.Abs(pred.SteadyError))}");
             sb.Append($"Fizik : yükselme {Ms(_real.RiseTime)}, aşma {Pct(_real.Overshoot)}, oturma {(double.IsNaN(_real.SettlingTime) ? "—" : Ms(_real.SettlingTime))}, kalıcı hata {Pct(Math.Abs(_real.SteadyError))}");
             if (_real.Saturated > 0.3) sb.Append($"\nPWM zamanın {Pct(_real.Saturated * 100)}'inde sınırda: bu hız için motor ya da besleme yetmiyor olabilir.");
-            if (_real.Overshoot > pred.Overshoot + 15) sb.Append("\nFizikteki aşma modelden çok fazla: yük doğrusal değil (sürtünme, boşluk). Daha büyük bir τc deneyin.");
+            if (_real.Overshoot > pred.Overshoot + 15) sb.Append("\nFizikteki aşma modelden çok fazla: yük doğrusal değil (sürtünme, boşluk)");
             _result.Text = sb.ToString();
             DrawLoop(_real);
-            Busy(false, "Beğendiyseniz kodu kopyalayın; beğenmediyseniz τc'yi ya da kuralı değiştirip yeniden deneyin.");
+            Busy(false, string.Empty);
         }
 
         private void CopyCode()
@@ -350,7 +350,7 @@ namespace RobotWin.Studio.Analysis
             }
             catch (System.Runtime.InteropServices.ExternalException)
             {
-                _status.Text = "Pano şu an kullanılamıyor; yeniden deneyin.";
+                _status.Text = "Pano kullanılamıyor";
             }
         }
 

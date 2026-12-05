@@ -608,7 +608,7 @@ namespace RobotWin.Studio.Pages
             if (!ConfirmDiscard()) return;
             _ed.Load(ModelEditor.NewDocument(), null);
             _vp.FrameAll();
-            _ed.Status("Yeni model · Shift+A ile şekil ekleyin");
+            _ed.Status("Yeni model");
         }
 
         private void OnOpen(object sender, RoutedEventArgs e)

@@ -424,7 +424,7 @@ namespace RobotWin.Studio.Analysis
             if (wind > 0.05 || env.Gust > 0.05) return (true, "Açık: dünyada rüzgâr var.");
             var pusher = world.Objects.FirstOrDefault(o => RobotTwin.CoreSim.Sandbox.ReadyParts.Of(o)?.Kind == RobotTwin.CoreSim.Sandbox.ReadyPartKind.Propeller || WorldPhysics.IsWing(o));
             if (pusher != null) return (true, "Açık: " + pusher.Name + " havayı itiyor.");
-            return (false, "Kapalı: dünyada rüzgâr ve havayı iten parça (pervane, kanat) yok; akış render süresinin çoğunu alırdı. Hareket eden parçaların havasını görmek için açın.");
+            return (false, "Kapalı: rüzgâr ve havayı iten parça yok");
         }
 
         /// <summary>[render-layout] Below the settings, always in reach: the progress, one status line, the render button and the files.</summary>

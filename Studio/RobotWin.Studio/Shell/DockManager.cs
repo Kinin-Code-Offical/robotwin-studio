@@ -1260,7 +1260,7 @@ namespace RobotWin.Studio.Shell
         {
             if (s.LeftWidth >= 180) _leftWidth = s.LeftWidth;
             if (s.RightWidth >= 180) _rightWidth = s.RightWidth;
-            if (s.BottomHeight >= 36) _bottomHeight = s.BottomHeight;
+            if (s.BottomHeight >= 36) _bottomHeight = Math.Min(s.BottomHeight, 360);   // a bottom left tall last time opens at most this tall
             _bottomHidden = s.BottomHidden;
             _leftMin = s.LeftMinimized;   // [dock-min]
             _rightMin = s.RightMinimized;

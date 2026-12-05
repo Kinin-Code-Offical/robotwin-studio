@@ -691,7 +691,7 @@ namespace RobotWin.Studio.Pages
             void Search()
             {
                 var hits = SchematicSearch.Find(W.Schematic, W.Library, find.Text, Options());
-                count.Text = find.Text.Trim().Length == 0 ? "Aramak için yazın · Enter: sonraki" : $"{hits.Count} sonuç";
+                count.Text = find.Text.Trim().Length == 0 ? string.Empty : $"{hits.Count} sonuç";
                 list.ItemsSource = hits.Select(h => new ListBoxItem
                 {
                     Content = new TextBlock

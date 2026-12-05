@@ -351,7 +351,7 @@ namespace RobotWin.Studio.Pcb
             if (board == null) return;
             if (HitTrack(x, y) is not { } seg)
             {
-                Say("Uzunluk ayarı: bir yol parçasına tıklayın");
+                Say("Uzunluk ayarı");
                 return;
             }
 

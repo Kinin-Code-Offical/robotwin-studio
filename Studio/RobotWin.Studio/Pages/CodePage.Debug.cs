@@ -67,7 +67,7 @@ namespace RobotWin.Studio.Pages
         {
             if (DebugKey is not { } key || BuildFile(_file) is not { } file)
             {
-                W.Status = "Kesme noktası için önce bir kartın kodunu açın.";
+                W.Status = "Kod açık değil";
                 return;
             }
 

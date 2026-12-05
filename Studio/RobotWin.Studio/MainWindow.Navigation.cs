@@ -53,7 +53,7 @@ namespace RobotWin.Studio
                 else
                 {
                     NewWorld();
-                    W.Status = "Yeni test dünyası açıldı. Robotu kendi montajında denemek için Montaj'da 'Denemek için ortam'ı kullanın; şablonlar Dosya → Yeni → Dünya şablonları'nda.";
+                    W.Status = "Yeni test dünyası açıldı";
                 }
 
                 return;

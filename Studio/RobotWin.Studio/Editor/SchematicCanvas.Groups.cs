@@ -48,7 +48,7 @@ namespace RobotWin.Studio.Editor
             if (!GuardEditing()) return;
             if (_selection.Count < 2)
             {
-                W.Status = "Gruplamak için en az iki öğe seçin";
+                W.Status = "En az iki öğe gerekli";
                 return;
             }
 

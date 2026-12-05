@@ -49,7 +49,7 @@ namespace RobotWin.Studio.Simulation
             dc.DrawLine(axisPen, new Point(plot.Left, plot.Top), new Point(plot.Left, plot.Bottom));
             if (r == null || r.Histogram.Length == 0)
             {
-                var hint = Label(r == null ? "Monte Carlo sonucu yok: soldan ayarlayıp 'Çalıştır'a basın." : "Geçerli sonuç yok.", Muted, 11.5);
+                var hint = Label(r == null ? "Monte Carlo sonucu yok" : "Geçerli sonuç yok.", Muted, 11.5);
                 dc.DrawText(hint, new Point(plot.Left + 12, plot.Top + plot.Height / 2 - hint.Height / 2));
                 return;
             }

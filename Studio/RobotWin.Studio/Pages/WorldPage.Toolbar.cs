@@ -42,7 +42,7 @@ namespace RobotWin.Studio.Pages
                 _mateFirst = null;   // [mate] a half-made pair is dropped
                 _matePending = null;   // [mate-adv] and a symmetric or width mate waiting for its plane or faces
             }
-            if (tool == WorldTool.Joint && Scene.Selected == null) W.Status = "Önce takılacak nesneyi seçin, sonra takılacağı yeri tıklayın";
+            if (tool == WorldTool.Joint && Scene.Selected == null) W.Status = "Seçim yok";
         }
 
         private void OnRotate(object sender, RoutedEventArgs e) => Rotate(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? -RotateStepNow : RotateStepNow);

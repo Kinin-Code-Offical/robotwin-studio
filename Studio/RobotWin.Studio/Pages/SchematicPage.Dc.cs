@@ -126,8 +126,8 @@ namespace RobotWin.Studio.Pages
             if (pick.Count == 0) pick = nets.Take(4).ToList();
             foreach (var n in pick) _dcNets.SelectedItems.Add(n);
             if (_dcSource.Items.Count == 0 && _dcResult != null)
-                _dcResult.Text = DcByPart ? Shell.Lang.T("Değeri taranacak parça yok: bir direnç, potansiyometre ya da değer alan bir parça ekleyin.")
-                    : Shell.Lang.T("Taranacak gerilim kaynağı yok: bir güç kaynağı ya da sinyal üreteci ekleyin (pilin gerilimi kimyasından gelir).");
+                _dcResult.Text = DcByPart ? Shell.Lang.T("Değeri taranacak parça yok")
+                    : Shell.Lang.T("Taranacak gerilim kaynağı yok");
             if (DcByPart) FillDcParams();
         }
 
@@ -257,7 +257,7 @@ namespace RobotWin.Studio.Pages
             var def = DcParamDef(out var part);
             if (def == null || part == null)
             {
-                _dcResult.Text = Shell.Lang.T("Önce bir parça ve değerini seçin.");
+                _dcResult.Text = Shell.Lang.T("Parça seçilmedi");
                 return;
             }
 

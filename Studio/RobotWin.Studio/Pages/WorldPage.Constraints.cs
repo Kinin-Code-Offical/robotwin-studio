@@ -138,7 +138,7 @@ namespace RobotWin.Studio.Pages
                     Inspector.Children.Add(Action("Şimdiki yerini koru", () => Edit(title + ": yeri korundu", () => Activate(o, key, source)),
                         "Parçanın kaynağa göre şimdiki yeri ve açısı yeni fark olur."));
                 Inspector.Children.Add(Note(source == null
-                    ? "Kaynak seçin: parça ona göre yerleşir."
+                    ? "Kaynak seçilmedi"
                     : "Kaynak taşınınca ya da döndürülünce parça (ve ona takılı olanlar) izler. Çalışırken parçaları yalnız fizik yürütür: birlikte gitmesi gereken bir parçayı takın ya da hizalayın."));
             }
         }

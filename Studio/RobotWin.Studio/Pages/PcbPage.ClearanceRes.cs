@@ -22,7 +22,7 @@ namespace RobotWin.Studio.Pages
             var items = Canvas.SelectionItems.Where(o => o is Track or Via or BoardComponent or Zone).ToList();
             if (items.Count != 2)
             {
-                W.Status = Lang.T("Aralık çözümlemesi için iki öğe seçin (Ctrl+tık): hat, via, parça ya da dolgu");
+                W.Status = Lang.T("İki öğe gerekli");
                 return;
             }
 

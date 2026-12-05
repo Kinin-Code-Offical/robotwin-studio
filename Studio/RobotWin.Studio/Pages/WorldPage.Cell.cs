@@ -446,7 +446,7 @@ namespace RobotWin.Studio.Pages
             name = (name ?? string.Empty).Trim();
             if (name.Length == 0 || name.Contains('=') || name.Contains(' '))
             {
-                W.Status = "Geçerli bir nokta adı yazın (boşluksuz)";
+                W.Status = "Geçersiz nokta adı";
                 return;
             }
 

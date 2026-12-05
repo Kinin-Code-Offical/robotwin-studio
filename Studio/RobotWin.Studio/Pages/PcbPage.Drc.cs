@@ -105,7 +105,7 @@ namespace RobotWin.Studio.Pages
             SetDrc(violations);
             W.Status = Lang.T(result.Complete
                 ? $"{net} hattı yeniden çizildi: {result.Routed} bağlantı, {result.ViasAdded} via"
-                : $"{net} hattında {result.Failed.Count} bağlantı çizilemedi: parçaları açın, katman ekleyin ya da elle çizin");
+                : $"{net} hattında {result.Failed.Count} bağlantı çizilemedi");
             UpdatePanel();
             Canvas.InvalidateVisual();
         }

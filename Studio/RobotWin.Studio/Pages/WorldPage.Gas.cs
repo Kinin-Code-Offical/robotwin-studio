@@ -32,7 +32,7 @@ namespace RobotWin.Studio.Pages
                 o.Name = World!.UniqueName("PET şişe");
                 SetVessel(o, ("volume", "2.0"), ("wall", "0.3"), ("pressure", "4"), ("water", "0.6"), ("nozzle", "21.5"), ("nozzle.axis", "-z"), ("valve.at", "1"));
             })));
-            Palette.Children.Add(Row("Hava tankı 1 L (çelik)", "6 bar, 2 mm lüle kapalı (vanayı açın)", () => AddBody("cylinder", 0.10, 0.10, 0.20, o =>
+            Palette.Children.Add(Row("Hava tankı 1 L (çelik)", "6 bar · 2 mm lüle kapalı", () => AddBody("cylinder", 0.10, 0.10, 0.20, o =>
             {
                 o.Material = "ÇELİK";
                 o.Name = World!.UniqueName("Hava tankı");

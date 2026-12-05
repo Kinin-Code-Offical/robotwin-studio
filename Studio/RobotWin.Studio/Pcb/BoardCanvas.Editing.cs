@@ -740,7 +740,7 @@ namespace RobotWin.Studio.Pcb
             if (locked.Count > 0) _sel.RemoveAll(o => o is BoardComponent c && Held(c));
             if (_sel.Count == 0 || _sel.All(o => o is OutlineSelection))
             {
-                if (locked.Count > 0) Say($"{string.Join(", ", locked.Select(c => c.RefDes))} kilitli (L ile açın)");
+                if (locked.Count > 0) Say($"{string.Join(", ", locked.Select(c => c.RefDes))} kilitli");
                 return false;
             }
 
@@ -804,7 +804,7 @@ namespace RobotWin.Studio.Pcb
                 }
             }
 
-            Say(paste ? "Yapıştır: konuma tıklayın · Esc / sağ tık: vazgeç" : $"{(kind == MoveKind.Drag ? "Sürükle (yollar uçlarıyla gelir)" : "Taşı")}: bırakmak için tıklayın · R: döndür · Esc / sağ tık: vazgeç");
+            Say(paste ? "Yapıştır" : kind == MoveKind.Drag ? "Sürükle" : "Taşı");
             return true;
         }
 
@@ -970,7 +970,7 @@ namespace RobotWin.Studio.Pcb
             var track = _selected as Track ?? HitTrack(_cursor.X, _cursor.Y);
             if (track == null)
             {
-                Say("D: sürüklemek için bir yol parçası seçin veya üstüne gelin");
+                Say("Yol parçası seçilmedi");
                 return;
             }
 
@@ -981,7 +981,7 @@ namespace RobotWin.Studio.Pcb
             _dragStarted = true;
             BeginDrag();
             _keyboardSegmentDrag = true;
-            Say("Yol parçasını sürükleyin, tıklayınca bırakılır · Esc: vazgeç");
+            Say("Yol sürükle");
         }
 
         private bool _keyboardSegmentDrag;
@@ -1563,7 +1563,7 @@ namespace RobotWin.Studio.Pcb
             var tracks = _sel.OfType<Track>().ToList();
             if (tracks.Count == 0)
             {
-                Say("W: genişliği değiştirmek için yol seçin (yol çizerken de çalışır)");
+                Say("Yol seçilmedi");
                 return;
             }
 

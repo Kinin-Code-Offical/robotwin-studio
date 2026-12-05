@@ -32,14 +32,14 @@ namespace RobotWin.Studio.Pages
                     Canvas.Tool = EditorTool.Select;
                     if (W.Schematic.Parts.Count == 0)
                     {
-                        ShowToast("Simüle edilecek parça yok. Önce kütüphaneden parça ekleyin.");
+                        ShowToast("Simüle edilecek parça yok");
                         return;
                     }
 
                     if (sim.Start())
                     {
                         AutoProbe();
-                        W.Status = "Simülasyon çalışıyor: butonlara tıklayın, potları tekerlekle çevirin, kablolara tıklayıp ölçün";
+                        W.Status = "Simülasyon çalışıyor";
                     }
 
                     break;

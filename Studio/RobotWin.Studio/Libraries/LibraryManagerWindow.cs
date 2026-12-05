@@ -180,7 +180,7 @@ namespace RobotWin.Studio.Libraries
 
                 if (_list.Children.Count == 0)
                 {
-                    _list.Children.Add(Body("Bu filtrede kütüphane yok. Kütüphane sayfasındaki 'Dış kütüphane' menüsünden KiCad, SPICE, Fritzing veya Arduino kütüphanesi ekleyin; ya da 'Parça oluştur' ile kendi parçanızı yapın."));
+                    _list.Children.Add(Body("Kütüphane yok"));
                 }
             }
 

@@ -249,7 +249,7 @@ namespace RobotWin.Studio.Pages
                     steps.Items.Add(new ListBoxItem { Content = row, Tag = i });
                 }
 
-                if (steps.Items.Count == 0) steps.Items.Add(new ListBoxItem { Content = Lang.T("Henüz adım yok: bir parça seçip adım ekleyin ya da otomatik patlatın."), IsEnabled = false });
+                if (steps.Items.Count == 0) steps.Items.Add(new ListBoxItem { Content = Lang.T("Adım yok"), IsEnabled = false });
                 if (select >= 0 && select < list.Count) steps.SelectedIndex = select;
                 bool any = list.Count > 0;
                 up.IsEnabled = down.IsEnabled = remove.IsEnabled = clear.IsEnabled = any;
@@ -259,7 +259,7 @@ namespace RobotWin.Studio.Pages
             void ShowPick()
             {
                 string? id = Scene.Selected;
-                pick.Text = id != null ? Lang.T($"Parça: {NameOf(id)}") : Lang.T("Önce sahnede bir parça seçin");
+                pick.Text = id != null ? Lang.T($"Parça: {NameOf(id)}") : Lang.T("Parça seçilmedi");
                 pick.SetResourceReference(TextBlock.ForegroundProperty, id != null ? "B.Text" : "B.TextSecondary");
                 add.IsEnabled = id != null;
             }

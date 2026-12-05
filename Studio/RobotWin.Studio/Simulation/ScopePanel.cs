@@ -149,7 +149,7 @@ namespace RobotWin.Studio.Simulation
             _root.Children.Add(opts);
             var probeRow = Row();
             var probeLabel = new TextBlock { Style = Res("Text.Caption"), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 180 };
-            _refresh.Add(() => probeLabel.Text = Sim.ScopeProbes[Sim.SelectedScopeChannel] is { } p ? "Prob: " + p.Name : "Prob bağlı değil (kabloya tıklayın)");
+            _refresh.Add(() => probeLabel.Text = Sim.ScopeProbes[Sim.SelectedScopeChannel] is { } p ? "Prob: " + p.Name : "Prob bağlı değil");
             var detach = Btn("Çıkar", () => Sim.DetachScopeChannel(Sim.SelectedScopeChannel), ghost: true);
             detach.Margin = new Thickness(0, 0, 8, 0);
             probeRow.Children.Add(detach);

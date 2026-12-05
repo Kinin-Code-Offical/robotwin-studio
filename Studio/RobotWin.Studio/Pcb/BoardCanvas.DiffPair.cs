@@ -46,7 +46,7 @@ namespace RobotWin.Studio.Pcb
                 var pair = pad is { } p ? DiffPairRouting.PairOf(board, p.Net) : null;
                 if (pad is not { } hit || pair == null)
                 {
-                    Say("Fark çifti: bir çiftin (D+/D−, CAN H/L, _P/_N …) ağındaki bir pede tıklayın");
+                    Say("Fark çifti");
                     return;
                 }
 

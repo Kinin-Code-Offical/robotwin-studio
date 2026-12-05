@@ -430,7 +430,7 @@ namespace RobotWin.Studio.Pages
 
             if (!reg.OfKind(SdkTypeKind.Behavior).Any(t => t.PluginId == BehaviorRegistry.ScriptId))
             {
-                menu.Items.Add(new MenuItem { Header = "Betik yok — Betikler sekmesinden C# betiği yazın", IsEnabled = false });
+                menu.Items.Add(new MenuItem { Header = "Betik yok", IsEnabled = false });
             }
 
             menu.IsOpen = true;
@@ -588,7 +588,7 @@ namespace RobotWin.Studio.Pages
                 {
                     var script = sc;
                     int lines = script.Source.Count(c => c == '\n') + 1;
-                    Palette.Children.Add(Row(script.Name, $"{lines} satır · {(script.Enabled ? "etkin" : "kapalı")} · düzenlemek için tıklayın", () => OpenScriptEditor(world, script)));
+                    Palette.Children.Add(Row(script.Name, $"{lines} satır · {(script.Enabled ? "etkin" : "kapalı")}", () => OpenScriptEditor(world, script)));
                 }
 
                 Palette.Children.Add(Action("+ Yeni C# betiği", () =>
@@ -798,7 +798,7 @@ namespace RobotWin.Studio.Pages
                     if (r.Success)
                     {
                         var types = PluginHost.Shared.Find(BehaviorRegistry.ScriptId)?.Types ?? Array.Empty<SdkTypeInfo>();
-                        sb.AppendLine("Türler: " + (types.Count == 0 ? "(yok — public bir WorldBehavior sınıfı yazın)" : string.Join(", ", types.Select(x => x.Name))));
+                        sb.AppendLine("Türler: " + (types.Count == 0 ? "(yok)" : string.Join(", ", types.Select(x => x.Name))));
                     }
 
                     diag.Text = sb.ToString();

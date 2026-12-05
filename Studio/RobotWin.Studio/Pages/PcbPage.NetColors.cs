@@ -40,7 +40,7 @@ namespace RobotWin.Studio.Pages
                 MinHeight = 24,
                 Padding = new Thickness(0),
                 Content = chip,
-                ToolTip = Lang.T(now != null ? "Ağın rengi: bakırı bu renkte görünür (değiştirmek için tıklayın)" : "Ağa renk ver: bakırı her katmanda bu renkte görünür")
+                ToolTip = Lang.T(now != null ? "Ağın rengi" : "Ağa renk ver")
             };
             button.Click += (_, _) =>
             {

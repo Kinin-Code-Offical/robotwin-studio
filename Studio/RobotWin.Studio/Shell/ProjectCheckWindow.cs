@@ -146,7 +146,7 @@ namespace RobotWin.Studio.Shell
                     var info = UpdateManager.Current.Install;
                     if (InstallEnvironment.CanModify(info))
                         return Action("Derleyiciyi ekle…", "Kurulum programını açar; Arduino derleyicisi bileşeni seçili gelir. Uygulama değişiklik sırasında kapanıp yeniden açılır.", () => Run(() => InstallEnvironment.StartModify(info, "arduino")));
-                    return Action("Derleyici ayarları", "Kendi arduino-cli'nizin yolunu Ayarlar → Derleyiciler'de seçin.", () =>
+                    return Action("Derleyici ayarları", "Ayarlar → Derleyiciler", () =>
                     {
                         Close();
                         _main.ShowSettings("Derleyiciler");

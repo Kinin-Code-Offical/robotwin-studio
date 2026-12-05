@@ -95,7 +95,7 @@ namespace RobotWin.Studio.Pcb
                 else
                 {
                     if (StartFromRatsnest(x, y)) return;   // clicking a ratsnest line routes that connection
-                    Say("Yol çizmeye başlamak için bir pede, yola, viaya veya bir ratsnest çizgisine tıklayın.");
+                    Say("Burada yol başlamaz");
                     return;
                 }
 
@@ -115,7 +115,7 @@ namespace RobotWin.Studio.Pcb
             CommitPreview();
             if (!reached)
             {
-                Say("Hedefe kuralları bozmadan ulaşılamıyor; yol engelin önünde durdu. Başka bir noktaya tıklayın veya via ile katman değiştirin.");
+                Say("Hedefe kuralları bozmadan ulaşılamıyor");
                 InvalidateVisual();
                 return;
             }
@@ -183,7 +183,7 @@ namespace RobotWin.Studio.Pcb
             var to = blind ? newLayer : CopperLayer.Bottom;
             if (!_router.ViaClear(at.X, at.Y, from, to))
             {
-                Say("Via buraya sığmıyor (aralık veya delik kuralı). Biraz ilerleyip tekrar deneyin.");
+                Say("Via buraya sığmıyor (aralık veya delik kuralı)");
                 return false;
             }
 

@@ -79,7 +79,6 @@ namespace RobotWin.Studio.Pages
                     MeterPanel.Children.Add(row);
                 }
 
-                MeterPanel.Children.Add(Tip("Uçları şemada bir kabloya veya pine takın: 'Tak'a basıp noktaya tıklayın (ya da kabloya sağ tıklayın). Kırmızı ucun takılı olduğu giriş (VΩ / mA / 10A) multimetrenin altındaki soketlerden seçilir."));
             }
             else
             {
@@ -118,7 +117,7 @@ namespace RobotWin.Studio.Pages
                     spec.Content = RobotWin.Studio.Theme.InfoTable.Build(rows.ToArray());
                 }
                 string? warn = meter?.Reading.Warning;
-                if (meter != null && (meter.MilliAmpFuseBlown || meter.AmpFuseBlown)) warn = "Sigorta atık! Kırmızı uç akım girişindeyken iki noktaya paralel bağlandı (kısa devre). Sağ tık → 'Hasarlı parçaları onar' ile sigortayı değiştirin.";
+                if (meter != null && (meter.MilliAmpFuseBlown || meter.AmpFuseBlown)) warn = "Sigorta atık (kısa devre)";
                 if (meter != null && sim.Compiled != null && (mode is MultimeterMode.Resistance or MultimeterMode.Continuity or MultimeterMode.Diode or MultimeterMode.Capacitance) &&
                     meter.IsConnected && Multimeter.CircuitIsEnergized(sim.Compiled.Circuit))
                 {

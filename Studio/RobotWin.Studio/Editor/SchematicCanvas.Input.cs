@@ -130,7 +130,7 @@ namespace RobotWin.Studio.Editor
                     if (!GuardEditing()) return;
                     if (HitObject(_mouseGrid) is not { } hit)
                     {
-                        W.Status = Shell.Lang.T("Silici: silinecek bir öğeye tıklayın");
+                        W.Status = Shell.Lang.T("Silici");
                         return;
                     }
 

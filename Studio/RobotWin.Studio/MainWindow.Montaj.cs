@@ -178,7 +178,7 @@ namespace RobotWin.Studio
             if (W.ActiveWorld == w && _world.SimulationState.State != SimState.Stopped)
             {
                 // Not in the middle of a run: the parts it is simulating would change under it.
-                if (!quiet) W.Status = "Montaj çalışırken güncellenmez: durdurup (Shift+F5) yeniden deneyin";
+                if (!quiet) W.Status = "Montaj çalışırken güncellenmez";
                 return;
             }
 

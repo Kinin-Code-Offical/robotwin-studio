@@ -119,7 +119,7 @@ namespace RobotWin.Studio.World
 
                 case HmiWidget.SetPoint:
                 {
-                    var box = new TextBox { ToolTip = Lang.T("Değeri yazıp Enter'a basın"), VerticalAlignment = VerticalAlignment.Center };
+                    var box = new TextBox { VerticalAlignment = VerticalAlignment.Center };
                     box.KeyDown += (_, e) =>
                     {
                         if (e.Key != Key.Enter) return;
@@ -175,7 +175,7 @@ namespace RobotWin.Studio.World
                 case HmiWidget.Navigate:
                 {
                     // [hmi-screens] a button to another screen: its label, or the screen's name
-                    var go = new Button { Content = w.Label.Length > 0 ? w.Label : w.Target.Length > 0 ? "→ " + Lang.T(w.Target) : Lang.T("Ekran seçin"), Padding = new Thickness(10, 6, 10, 6) };
+                    var go = new Button { Content = w.Label.Length > 0 ? w.Label : w.Target.Length > 0 ? "→ " + Lang.T(w.Target) : Lang.T("Ekran yok"), Padding = new Thickness(10, 6, 10, 6) };
                     go.Click += (_, _) =>
                     {
                         if (ctx.Live && w.Target.Length > 0) ctx.ShowScreen(w.Target);

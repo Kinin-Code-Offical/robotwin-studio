@@ -52,7 +52,7 @@ namespace RobotWin.Studio.Pages
             if (added != null)
             {
                 Scene.Select(added.Id);
-                W.Status = $"{added.Name} dünyaya eklendi · pinlerini Kablo aracıyla bağlayın";
+                W.Status = $"{added.Name} dünyaya eklendi";
             }
         }
 
@@ -88,7 +88,7 @@ namespace RobotWin.Studio.Pages
             if (added != null)
             {
                 Scene.Select(added.Id);
-                W.Status = $"'{added.Name}' kartı dünyaya kopyalandı (dünya kendi kopyasını tutar; 'Kartı düzenle' ile değiştirin)";
+                W.Status = $"'{added.Name}' kartı dünyaya kopyalandı";
             }
         }
 

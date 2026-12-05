@@ -28,7 +28,7 @@ namespace RobotWin.Studio
             else if (world == null && W.ActiveWorld == null)
             {
                 Dialog.Show(this, "Çalışmanın dünyası bulunamadı",
-                    Lang.T($"\"{Path.GetFileName(path)}\" çalışmasının dünyası ({(result.WorldPath.Length > 0 ? Path.GetFileName(result.WorldPath) : result.WorldTitle)}) yok. Bir dünya açıp çalışmayı yeniden açın."), "Tamam");
+                    Lang.T($"\"{Path.GetFileName(path)}\" çalışmasının dünyası ({(result.WorldPath.Length > 0 ? Path.GetFileName(result.WorldPath) : result.WorldTitle)}) yok"), "Tamam");
                 return;
             }
 

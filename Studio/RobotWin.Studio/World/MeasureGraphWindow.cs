@@ -255,7 +255,7 @@ namespace RobotWin.Studio.World
             Rebuild();
             var problems = _graph.Problems();
             int ends = _graph.Nodes.Count(n => n.Kind == "criterion");
-            if (ends != 1) problems.Insert(0, ends == 0 ? "Bir Ölçüt düğümü ekleyin: ölçümün değeri onun girişindeki sayıdır." : "Tek bir Ölçüt düğümü olmalı.");
+            if (ends != 1) problems.Insert(0, ends == 0 ? "Ölçüt düğümü yok" : "Tek bir Ölçüt düğümü olmalı.");
             _problems.Text = problems.Count == 0 ? T("Grafik tamam.") : string.Join("\n", problems.Take(4).Select(T)) + (problems.Count > 4 ? "\n…" : "");
             _problems.SetResourceReference(TextBlock.ForegroundProperty, problems.Count == 0 ? "B.TextSecondary" : "B.Warning");
             _ok.IsEnabled = problems.Count == 0;
@@ -270,7 +270,7 @@ namespace RobotWin.Studio.World
             var kind = n != null ? MeasureGraph.KindOf(n.Kind) : null;
             if (n == null || kind == null)
             {
-                _settings.Children.Add(new TextBlock { Text = T("Bir düğüm seçin; ayarları burada."), TextWrapping = TextWrapping.Wrap, Style = R<Style>("Text.Caption") });
+                _settings.Children.Add(new TextBlock { Text = T("Düğüm seçilmedi"), TextWrapping = TextWrapping.Wrap, Style = R<Style>("Text.Caption") });
                 return;
             }
 
@@ -295,7 +295,7 @@ namespace RobotWin.Studio.World
                 else if (s == "source")
                 {
                     var box = new ComboBox { IsEditable = true, ItemsSource = _sources, Text = n.Param(s), Margin = new Thickness(0, 0, 0, 10),
-                        ToolTip = T("Ölçülecek şey: listeden seçin ya da yazın (nesne.x, node:…, machine:nesne.büyüklük, pin:kart.pin)") };
+                        ToolTip = T("nesne.x, node:…, machine:nesne.büyüklük, pin:kart.pin") };
                     box.LostKeyboardFocus += (_, _) => Set(n, setting, box.Text.Trim());
                     box.SelectionChanged += (_, _) =>
                     {

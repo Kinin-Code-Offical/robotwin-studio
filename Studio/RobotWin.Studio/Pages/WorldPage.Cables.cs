@@ -292,7 +292,7 @@ namespace RobotWin.Studio.Pages
             if (burned)
             {
                 n++;
-                yield return $"• Kablo yandı: akım AWG {c.Awg:0} kesitin taşıyabileceği {amp:0.#} A'yı aştı. AWG {Math.Max(12, c.Awg - 4):0} kullanın ya da yükün akımını sınırlayın (sigorta, akım sınırlı kaynak).";
+                yield return $"• Kablo yandı: akım AWG {c.Awg:0} kesitin taşıyabileceği {amp:0.#} A'yı aştı";
             }
 
             var rope = live ? _session.Physics?.RopeOf(c.Id) : null;
@@ -305,7 +305,7 @@ namespace RobotWin.Studio.Pages
             else if (verdict == "fiş çıktı")
             {
                 n++;
-                yield return "• Fiş yuvasından çıktı ve devre açıldı: kablo hareket eden parçayla gerildi. Daha uzun kablo seçin ya da kabloyu parçaya sabitleyin.";
+                yield return "• Fiş yuvasından çıktı ve devre açıldı: kablo hareket eden parçayla gerildi";
             }
             else if (rope != null && rope.PlasticStrain > 1e-3)
             {
@@ -323,7 +323,7 @@ namespace RobotWin.Studio.Pages
                 double need = span * 1.15 + 0.03;
                 double next = JumperLengths.Where(l => l >= need).DefaultIfEmpty(0).First();
                 yield return $"• Kablo kısa: fişler {span * 100:0} cm ayrık, rahat bağlantı için yaklaşık {need * 100:0} cm gerekir"
-                    + (next > 0 ? $" — {next * 100:0} cm jumper seçin." : " — daha uzun bir kablo kullanın.");
+                    + (next > 0 ? $" — {next * 100:0} cm jumper" : string.Empty);
             }
 
             if (live && contact > c.ContactResistance * 1.5)

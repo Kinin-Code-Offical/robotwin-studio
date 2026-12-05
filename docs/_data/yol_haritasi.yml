@@ -4203,6 +4203,56 @@ asamalar:
     baglanti: /yol-haritasi/arayuz/#ui-sablon-kesif
     durum: yapilacak
     not: '5 Aralık''ta 0.12.0''ın dış görsel incelemesinden ve ekran görüntülerinin kendi incelememizden eklendi.'
+  - id: proje-yonetimi
+    baslik: 'Projeler yönetilir: sil, yeniden adlandır, bütün projeler'
+    ayrinti: 'Son çalışmalar listesinde bir projeye sağ tık ya da … menüsü: Aç, Yeniden adlandır (klasörüyle), Klasörde göster, Çoğalt, Sabitle, Listeden kaldır, Sil (Geri Dönüşüm Kutusu''na). Bütün projeler görünümü: proje klasöründeki ve açılmış her proje, arama, ada ya da tarihe göre sıralama, boyut ve son açılış; olmayan bir projenin satırı yok diye işaretlenir.'
+    alan: Arayüz
+    oncelik: P1
+    kim: Ana oturum
+    durum: yapilacak
+    not: '5 Aralık''ta kullanıcının isteğiyle eklendi.'
+  - id: ui-sablon-detay
+    baslik: 'Yeni projede seçilen örneğin ayrıntıları'
+    ayrinti: 'Yeni proje penceresinde seçilen örneğin önizlemesinin yanında adı, kısa tanımı ve değerleri küçük bir tablo olarak: kart, parça, kablo, kod, düzey. Varsayılan proje adı arayüzün dilinde (İngilizce arayüzde Pico: İki Çekirdek yazıyordu).'
+    alan: Arayüz
+    oncelik: P1
+    kim: Ana oturum
+    durum: yapilacak
+    not: '5 Aralık''ta kullanıcının isteğiyle eklendi.'
+  - id: h-tam-ekran
+    baslik: 'Tam ekranda görev çubuğu durum çubuğunun üstünde'
+    ayrinti: 'F11 tam ekranında pencere bütün monitörü kaplıyor ama Windows boyutlandırma çerçeveli pencereyi tam ekran saymıyor ve görev çubuğu durum çubuğunun alt kenarını örtüyordu. Pencere görev çubuğuna tam ekran olarak bildirilir (ITaskbarList2).'
+    alan: Arayüz
+    oncelik: P1
+    kim: Ana oturum
+    durum: bitti
+    tarih: 2026-12-05
+    kanit: Studio/RobotWin.Studio/Shell/WindowBehavior.cs FullScreen
+    not: '5 Aralık''ta kullanıcının isteğiyle eklendi.'
+  - id: kurulum-gorunum
+    baslik: 'Kurulum programı uygulamanın görünümünde'
+    ayrinti: 'Kurulum penceresi klasik Windows düğmeleri ve geniş boşluklarla uygulamadan ayrı duruyor. Windows temasına göre açık ya da koyu, uygulamanın yazı tipi ve simgeleri, ince başlık, düz düğmeler, sıkı aralıklar, küçük bir adım göstergesi; Tam, Hafif ve Özel seçenekleri yan yana kompakt; yüksek DPI ve ölçekleme.'
+    alan: Kurulum
+    oncelik: P1
+    kim: Ana oturum
+    durum: yapilacak
+    not: '5 Aralık''ta kullanıcının paylaştığı kurulum değerlendirmesinden eklendi.'
+  - id: kurulum-ilerleme
+    baslik: 'Kurulumda ayrıntılı ilerleme'
+    ayrinti: 'Toplam ilerleme (MB, yüzde, hız, kalan süre) ve o anda inen bileşenin ilerlemesi ayrı çubuklarda; sıradaki bileşenler bekliyor, iniyor, doğrulanıyor, kuruldu durumlarıyla bir listede; SHA-256 doğrulaması görünür; duraklat ve iptal.'
+    alan: Kurulum
+    oncelik: P1
+    kim: Ana oturum
+    durum: yapilacak
+    not: '5 Aralık''ta kullanıcının paylaştığı kurulum değerlendirmesinden eklendi.'
+  - id: kurulum-rapor
+    baslik: 'Kurulumun makine okunur raporu'
+    ayrinti: 'Sessiz kurulum ve kaldırma zaten var (/S, /PASSIVE, /COMPONENTS=, /PORTABLE, /D=). Bir de /REPORT=dosya.json: kurulan sürüm, bileşenler, yerleri, dosyaların SHA-256 sonucu, süre ve hata; /VERSION= ile belirli bir sürümü kurmak; bileşen adları belgede ve --help çıktısında.'
+    alan: Kurulum
+    oncelik: P2
+    kim: Ana oturum
+    durum: yapilacak
+    not: '5 Aralık''ta kullanıcının paylaştığı kurulum değerlendirmesinden eklendi.'
   - id: ui-sema-hiyerarsi
     baslik: 'Devre şemasında bağlantı hiyerarşisi'
     ayrinti: 'Şablonların çoğu bağlantıyı yalnız hat etiketleriyle yapıyor (0 kablo, 25 hat): besleme ve toprak kendi sembolleriyle, sinyaller kısa tellerle ve renkli hat sınıflarıyla, veri yolları demetle çizilir; etiketler parçanın pinine hizalı ve okunur.'
@@ -5077,9 +5127,11 @@ asamalar:
     alan: Arayüz
     oncelik: P2
     kim: Ana oturum
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-05
+    kanit: Studio/RobotWin.Studio.Tests/UiTextTests.cs (NoPanelCarriesAParagraph, NoTextSaysWhatToClick)
     dis: 'kullanıcı'
-    not: '5 Aralık''ta montajın açılış mesajında görüldü; o mesaj düzeltildi.'
+    not: '5 Aralık''ta montajın açılış mesajında görüldü. Panellerdeki yetmiş kadar açıklama paragrafı ve araçlardaki yüz elli kadar talimat (… tıklayın, Önce … seçin, Esc iptal) duruma, değere ya da uyarıya döndü; ayar kartlarının açıklaması yalnız aramada.'
   - id: render-yeni-fizik
     baslik: 'Render ve analizde yeni fizik: manyetik alan, ısınan tel, ark, sigorta, indüksiyon'
     ayrinti: 'Render türleri ve analiz katmanları 0.13''te gelen fiziği ayrıntılı gösterir: manyetik alanın çizgileri ve şiddet haritası zamanla, kablolara etkiyen kuvvetler, tellerin boyunca sıcaklık ve parlaklık, yalıtım durumu, erime ve ark anları (olay işaretiyle), sigortaların ısınması ve atma anı, indüksiyonla üretilen gerilim ve girdap akımı frenlemesi, sıcaklığın parçaların değerlerine etkisi. Her biri render kataloğunda kendi türü, analiz ağacında kendi düğümü; başsızda aynı katmanlar.'
@@ -5095,6 +5147,41 @@ asamalar:
   hedef: 'Simülasyon gerçek kartlara, PLC''lere ve robotlara bağlanır; gerçekten ölçülen ile simülasyonun verdiği aynı zaman çizelgesinde karşılaştırılır. Yeni fizik alanları da burada: doğrusal olmayan katı mekaniği, kırılma, kompozit, sünme, çok fazlı sıvılar, akış ile yapının bağlanması, granüler zemin ve ses, 3B yazıcının basılan parçası, algılamada füzyon. (0.20 5 Aralık''ta bu aşamaya alındı.)'
   bitti_olcutu: 'Gerçek bir Arduino seri hattan simüle edilen bir dünyayı sürüyor ve gerçek bir robotun kaydı simülasyonla üst üste çizilip sapması raporlanıyor; büyük şekil değiştirmede bükülen çubuk, karışmayan iki sıvı, tekerleğin battığı kum ve çarpılan bir FDM baskı doğrulama sayfalarında ölçümle karşılaştırılmış.'
   maddeler:
+  - id: kurulum-delta
+    baslik: 'Artımlı güncelleme'
+    ayrinti: 'Güncelleme yalnız değişen dosyaları (ya da dosyaların farkını) indirir; her dosya SHA-256 ile doğrulanır, yarım kalan güncelleme önceki sürüme döner (dönüş zaten var).'
+    alan: Kurulum
+    oncelik: P2
+    durum: yapilacak
+    not: '5 Aralık''ta kullanıcının paylaştığı kurulum değerlendirmesinden eklendi.'
+  - id: kurulum-yan-yana
+    baslik: 'Birden çok sürüm yan yana'
+    ayrinti: 'Eski bir çözücü sürümüyle sonuçları karşılaştırmak için iki sürüm aynı bilgisayarda kurulu durabilir; ayarlar ve kullanıcı kütüphanesi ortak, her sürüm kendi klasöründe; Başlat menüsünde sürümüyle.'
+    alan: Kurulum
+    oncelik: P2
+    durum: yapilacak
+    not: '5 Aralık''ta kullanıcının paylaştığı kurulum değerlendirmesinden eklendi.'
+  - id: kurulum-yonetici
+    baslik: 'Uygulama içinde güncelleme ve bileşen yöneticisi'
+    ayrinti: 'Ayarlar → Güncellemeler: kurulu sürüm ve durumu, kanal (kararlı, ön sürüm), kurulu sürümler, bileşenler (ESP32, STM32, RP2040, ROS 2, headless ve Python SDK, MCP sunucusu, örnekler) eklenip kaldırılır, kurulumu onar (dosyalar doğrulanıp eksik ya da bozuk olan yeniden indirilir), kurulum günlüğünü dışarı aktar, indirme hızı sınırı. Güncellemede projeler, kütüphaneler ve ayarlar korunur; dosya biçimi değişmişse proje dönüştürülmeden önce yedeklenir.'
+    alan: Kurulum
+    oncelik: P2
+    durum: yapilacak
+    not: '5 Aralık''ta kullanıcının paylaştığı kurulum değerlendirmesinden eklendi.'
+  - id: ilk-acilis-kontrol
+    baslik: 'İlk açılışta sistem denetimi'
+    ayrinti: 'İlk açılışta kısa bir denetim satırı: .NET çalışma ortamı, grafik, fizik, Arduino derleyicisi, CAD dönüştürücü, headless API, proje klasörleri; her biri hazır ya da eksik (eksik olanın bileşeni kurulabilir).'
+    alan: Kurulum
+    oncelik: P3
+    durum: yapilacak
+    not: '5 Aralık''ta kullanıcının paylaştığı kurulum değerlendirmesinden eklendi.'
+  - id: kurulum-arm64
+    baslik: 'Windows ARM64'
+    ayrinti: 'Uygulama ve kurulum programı ARM64 için de derlenir; yerel motorlar (NativeEngine) ARM64 yapısıyla.'
+    alan: Kurulum
+    oncelik: P3
+    durum: yapilacak
+    not: '5 Aralık''ta kullanıcının paylaştığı kurulum değerlendirmesinden eklendi.'
   - id: d18-7
     baslik: Gerçek donanımla HIL doğrulaması
     ayrinti: HIL planda, gerçek kart testi 'kart olunca'. Modbus TCP ve OPC UA ile dış PLC/SCADA bağlanabiliyor, ama donanımla doğrulanmadı
@@ -6118,9 +6205,9 @@ asamalar:
     dis: '21.12'
   - id: e-kod-imza
     baslik: Kod imzalama sertifikası
-    ayrinti: Kurulum programı ve uygulama imzasız; Windows uyarı gösteriyor. Sertifika satın almayı gerektirir, proje sahibinin kararı.
+    ayrinti: Kurulum programı ve uygulama imzasız; Windows uyarı gösteriyor. Sertifika satın almayı gerektirir, proje sahibinin kararı. İmza iş akışı (signtool, zaman damgası) sertifika gelince CI'a eklenir.
     alan: Kurulum
-    oncelik: P2
+    oncelik: P1
     kim: Ana oturum
     durum: yapilacak
     eski: Kod imzalama sertifikası

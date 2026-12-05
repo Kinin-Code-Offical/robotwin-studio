@@ -300,7 +300,7 @@ namespace RobotWin.Studio.Pages
             var k = b != null ? FbdProgram.KindOf(b.Kind) : null;
             if (b == null || k == null)
             {
-                _settings.Children.Add(new TextBlock { Text = T("Bir blok seçin; ayarları burada. Blok eklemek için Shift+A ya da çift tık; bağ için bir çıkışı bir girişe sürükleyin."), TextWrapping = TextWrapping.Wrap, Style = R<Style>("Text.Caption") });
+                _settings.Children.Add(new TextBlock { Text = T("Blok seçilmedi"), TextWrapping = TextWrapping.Wrap, Style = R<Style>("Text.Caption") });
                 return;
             }
 

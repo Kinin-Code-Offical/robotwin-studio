@@ -110,7 +110,7 @@ namespace RobotWin.Studio.Pages
             var imu = World.Objects.FirstOrDefault(o => o.PartId == "mpu6050");
             if (imu == null)
             {
-                W.Status = "IMU bulunamadı: füzyon için dünyaya bir MPU-6050 ekleyin.";
+                W.Status = "IMU bulunamadı (MPU-6050)";
                 return;
             }
 

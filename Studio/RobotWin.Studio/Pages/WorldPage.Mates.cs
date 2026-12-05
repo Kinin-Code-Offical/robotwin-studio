@@ -44,7 +44,7 @@ namespace RobotWin.Studio.Pages
             if (_mateFirst == null || _mateFirst.Object == id)
             {
                 _mateFirst = feature;
-                W.Status = $"Hizala: {o.Name} · {FeatureName(feature)} seçildi; şimdi öteki parçanın yüzünü ya da eksenini tıklayın";
+                W.Status = $"Hizala: {o.Name} · {FeatureName(feature)} seçildi";
                 return;
             }
 
@@ -168,11 +168,11 @@ namespace RobotWin.Studio.Pages
                 menu.Items.Add(mi);
             }
 
-            More(MateKind.Symmetric, "Simetrik… (sonra simetri düzlemi)", "Simetrik: simetri düzlemi olacak yüzü tıklayın (Esc vazgeçer)");
-            More(MateKind.Width, "Genişlik… (ilki oluğun, ikincisi tırnağın yüzü)", "Genişlik: oluğun öbür yüzünü tıklayın (Esc vazgeçer)");
+            More(MateKind.Symmetric, "Simetrik… (sonra simetri düzlemi)", "Simetrik: simetri düzlemi");
+            More(MateKind.Width, "Genişlik… (ilki oluğun, ikincisi tırnağın yüzü)", "Genişlik: oluğun öbür yüzü");
             if (menu.Items.Count == 0)
             {
-                W.Status = "Bu ikisi arasında kurulabilecek ilişki yok (bir yüz ya da eksen seçin)";
+                W.Status = "Bu ikisi arasında kurulabilecek ilişki yok";
                 return;
             }
 
@@ -185,14 +185,14 @@ namespace RobotWin.Studio.Pages
         {
             if (f.Kind != MateFeatureKind.Plane)
             {
-                W.Status = $"{MateName(kind)}: eksen ya da nokta değil, bir yüz seçin";
+                W.Status = $"{MateName(kind)}: yüz gerekli";
                 return;
             }
 
             picked.Add(f);
             if (kind == MateKind.Width && picked.Count == 3)
             {
-                W.Status = "Genişlik: tırnağın öbür yüzünü tıklayın (Esc vazgeçer)";
+                W.Status = "Genişlik: tırnağın öbür yüzü";
                 return;
             }
 

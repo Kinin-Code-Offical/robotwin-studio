@@ -78,7 +78,7 @@ namespace RobotWin.Studio.Theme
                 e.Handled = true;
             };
             string tip = button.ToolTip as string ?? string.Empty;
-            button.ToolTip = (tip.Length > 0 ? tip + "\n" : string.Empty) + "Basılı tutun ya da sağ tıklayın: gruptaki diğer araçlar";
+            button.ToolTip = tip.Length > 0 ? tip : null;   // the corner mark says it is a group
         }
 
         /// <summary>The group's face follows a tool picked elsewhere (its key, a menu); false when the tag is not in the group.</summary>

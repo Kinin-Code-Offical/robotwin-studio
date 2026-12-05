@@ -52,7 +52,7 @@ namespace RobotWin.Studio.Pages
                 _recordStart = _session.Time;
                 if (_recording) _session.BeginJournal();   // [replay] controller reports and interventions, time-stamped
                 if (_recording) _liveRecording = new RobotTwin.CoreSim.Analysis.Recording.LiveRecorder(_session);   // [unified-timeline] no render needed for it
-                if (_recording) Shell.Workspace.Current.Status = "Kayıt alınıyor: kumanda ve müdahaleler de kaydediliyor. Bitirmek için Kayıt düğmesine yeniden basın.";
+                if (_recording) Shell.Workspace.Current.Status = "Kayıt alınıyor";
             }
             else
             {
@@ -79,7 +79,7 @@ namespace RobotWin.Studio.Pages
             var world = World;
             if (world == null)
             {
-                Shell.Workspace.Current.Status = "Render için önce bir dünya açın.";
+                Shell.Workspace.Current.Status = "Dünya açık değil";
                 return null;
             }
 

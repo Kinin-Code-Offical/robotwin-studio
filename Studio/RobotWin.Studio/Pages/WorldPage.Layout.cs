@@ -40,6 +40,7 @@ namespace RobotWin.Studio.Pages
                 else if (key == "hmi") BuildHmiPanel();
             };
             _dock.StartFolded = true;   // [fold] events, serial, cables … open when picked or when something arrives
+            _dock.FoldEveryStart = true;   // as the other pages: the page opens with its bottom as its tabs, not half the window
             _dock.Start();
         }
 

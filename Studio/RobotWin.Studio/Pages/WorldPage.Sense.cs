@@ -635,7 +635,7 @@ namespace RobotWin.Studio.Pages
 
             Palette.Children.Add(Caption("Zemindeki bantlar"));
             var tapes = view.Tapes;
-            if (tapes.Count == 0) Palette.Children.Add(Tip("Henüz bant yok. Pist ekleyin; her bölümün cinsi (mat, solmuş, parlak, metalik) ayrı seçilir."));
+            if (tapes.Count == 0) Palette.Children.Add(Tip("Bant yok"));
             foreach (var tape in tapes.ToList())
             {
                 var t = tape;
@@ -691,7 +691,7 @@ namespace RobotWin.Studio.Pages
             brush.Click += (_, _) =>
             {
                 Scene.TapeBrushOn = brush.IsChecked == true;
-                W.Status = Scene.TapeBrushOn ? "Pist fırçası: zemine sol tuşla çizin · Esc bitirir" : "Pist fırçası bırakıldı";
+                W.Status = Scene.TapeBrushOn ? "Pist fırçası" : "Pist fırçası bırakıldı";
             };
             Palette.Children.Add(brush);
             Palette.Children.Add(Action("Düz bant ekle (60 cm, mat)", () => Edit("Bant eklendi", () =>

@@ -716,7 +716,7 @@ namespace RobotWin.Studio.Pages
             SetDrc(violations);
             W.Status = result.Complete
                 ? $"Rota tamam: {result.Routed} bağlantı ({result.PlaneConnections} düzleme), {result.ViasAdded} via, {result.TotalLength:0} mm yol"
-                : $"{result.Failed.Count} bağlantı çizilemedi — kartı büyütün, parçaları açın veya katman ekleyin";
+                : $"{result.Failed.Count} bağlantı çizilemedi";
             UpdatePanel();
             Canvas.InvalidateVisual();
         }
@@ -831,7 +831,7 @@ namespace RobotWin.Studio.Pages
             var board = Board;
             if (board.Zones.Count == 0)
             {
-                W.Status = "Dolgu alanı yok: Z ile çizin veya Katmanlar sekmesinden hızlı GND dolgu ekleyin";
+                W.Status = "Dolgu alanı yok";
                 ShowPanel(1);
                 return;
             }

@@ -86,7 +86,7 @@ namespace RobotWin.Studio.Pages
                     BuildInspector();
                     SolveArm();
                 });
-                Shell.Workspace.Current.Status = $"Sahnede kolun ucunun gideceği yere tıklayın (z = {planeZ * 1000:0.#} mm düzleminde). Vazgeçmek için düğmeye yeniden basın.";
+                Shell.Workspace.Current.Status = $"Hedef · z = {planeZ * 1000:0.#} mm";
             }, "Sahnede tıkladığınız nokta hedef olur (ucun şu anki yüksekliğinde)"));
             row.Children.Add(Small("Ucu hedef yap", () =>
             {
@@ -306,11 +306,11 @@ namespace RobotWin.Studio.Pages
             try
             {
                 Clipboard.SetText(sb.ToString());
-                Shell.Workspace.Current.Status = "Servo açıları panoya kopyalandı: kodunuza yapıştırıp servo.write(...) ile kullanın.";
+                Shell.Workspace.Current.Status = "Servo açıları panoya kopyalandı";
             }
             catch (System.Runtime.InteropServices.ExternalException)
             {
-                Shell.Workspace.Current.Status = "Pano şu an kullanılamıyor; yeniden deneyin.";
+                Shell.Workspace.Current.Status = "Pano kullanılamıyor";
             }
         }
 

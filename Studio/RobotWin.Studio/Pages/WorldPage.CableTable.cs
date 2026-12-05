@@ -59,7 +59,7 @@ namespace RobotWin.Studio.Pages
             if (source == null)
             {
                 Scene.Select(targetId);
-                W.Status = "Takılacak nesne seçildi; şimdi takılacağı yeri tıklayın";
+                W.Status = "Takılacak nesne seçildi";
                 return;
             }
 

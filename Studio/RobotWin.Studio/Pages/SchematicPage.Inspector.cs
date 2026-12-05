@@ -317,7 +317,6 @@ namespace RobotWin.Studio.Pages
                     BuildMeterPanel();
                 };
                 Inspector.Children.Add(open);
-                Inspector.Children.Add(Tip("Akım ölçmek için mA (≤ 400 mA) veya A girişini devreye SERİ bağlayın; gerilim için VΩ ve COM'u ölçülecek iki noktaya bağlayın."));
             }
 
             if (W.Simulation.IsActive && W.Simulation.IsPartFailed(part.RefDes) && W.Simulation.Compiled is { } compiled)

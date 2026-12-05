@@ -180,7 +180,7 @@ namespace RobotWin.Studio.Pages
             var host = ontoSelected ? world.Find(Scene.Selected) : null;
             if (ontoSelected && host == null)
             {
-                W.Status = "Önce üstüne takılacak parçayı seçin";
+                W.Status = "Parça seçilmedi";
                 return;
             }
 

@@ -251,7 +251,7 @@ namespace RobotWin.Studio.World
         {
             if (Plcs.Count == 0 && HmiWidget.Bound(kind))
             {
-                MessageText(Lang.T("Önce dünyaya bir PLC ekleyin: öğeler PLC değişkenlerine bağlanır."));
+                MessageText(Lang.T("PLC yok"));
                 return;
             }
 

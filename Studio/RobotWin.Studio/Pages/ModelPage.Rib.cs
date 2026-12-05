@@ -32,7 +32,7 @@ namespace RobotWin.Studio.Pages
             var o = _ed.Active;
             if (o == null || o.IsReference || o.LocalMesh().IsEmpty)
             {
-                _ed.Status("Kaburga için bir parça seçin");
+                _ed.Status("Seçim yok");
                 return;
             }
 

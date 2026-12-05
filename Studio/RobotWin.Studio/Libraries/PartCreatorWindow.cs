@@ -466,7 +466,7 @@ namespace RobotWin.Studio.Libraries
                     var fp = CurrentFootprint();
                     if (fp == null)
                     {
-                        Dialog.Show(_w, "Kılıf yok", "Önce 4. adımda bir kılıf seçin ya da üretin.", "Tamam");
+                        Dialog.Show(_w, "Kılıf yok", "4. adımda kılıf seçilmedi", "Tamam");
                         return;
                     }
 

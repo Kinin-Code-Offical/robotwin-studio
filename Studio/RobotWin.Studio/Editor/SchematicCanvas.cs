@@ -237,7 +237,7 @@ namespace RobotWin.Studio.Editor
             if (_tool != EditorTool.Select) Tool = EditorTool.Select;
             _placingLead = red;
             Cursor = Cursors.Cross;
-            W.Status = red ? "Kırmızı ucu ölçülecek noktaya (kablo/pin) tıklayın · Esc iptal" : "Siyah (COM) ucu referans noktasına tıklayın (genellikle GND) · Esc iptal";
+            W.Status = red ? "Kırmızı uç" : "Siyah uç (COM)";
             Focus();
             InvalidateVisual();
         }
@@ -1127,7 +1127,7 @@ namespace RobotWin.Studio.Editor
             if (_placingLead != null)
             {
                 var pin = HitPin(_mouseGrid);
-                var hint = Text(_placingLead == true ? "Kırmızı uç: tıklayın" : "Siyah uç (COM): tıklayın", 11, _placingLead == true ? LeadRed : TextColor, true);
+                var hint = Text(_placingLead == true ? "Kırmızı uç" : "Siyah uç (COM)", 11, _placingLead == true ? LeadRed : TextColor, true);
                 DrawPill(dc, new Point(_mouse.X + 14, _mouse.Y + 12), hint, PanelColor);
                 if (pin != null) dc.DrawEllipse(null, MakePen(_placingLead == true ? LeadRed : TextColor, 1.6), ToScreen(pin.Value.Part.Transform(pin.Value.Pin.X, pin.Value.Pin.Y)), 6, 6);
             }
@@ -1444,7 +1444,7 @@ namespace RobotWin.Studio.Editor
             }
             else
             {
-                W.Status = "Siyah (COM) ucu referans noktasına tıklayın (genellikle GND) · Esc iptal";
+                W.Status = "Siyah uç (COM)";
             }
 
             LeadPlaced?.Invoke(this, EventArgs.Empty);

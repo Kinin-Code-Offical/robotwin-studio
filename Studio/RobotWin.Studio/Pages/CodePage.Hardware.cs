@@ -119,7 +119,7 @@ namespace RobotWin.Studio.Pages
             Log($"{port} üzerindeki karta yazılıyor (esptool) …");
             BuildStatus.Text = $"{port} kartına yükleniyor…";
             bool ok = await ArduinoCompiler.UploadEsp32Async(_hardwareOut, port, Log, work.Token);
-            End(ok ? $"{port} kartına yüklendi" : $"{port} kartına yüklenemedi (bağlantıyı ve BOOT düğmesini deneyin)", ok);
+            End(ok ? $"{port} kartına yüklendi" : $"{port} kartına yüklenemedi", ok);
         }
 
         private async Task ExportImage()

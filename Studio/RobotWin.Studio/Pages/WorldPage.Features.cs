@@ -111,7 +111,7 @@ namespace RobotWin.Studio.Pages
             var menu = new ContextMenu();
             void Item(string header, string tip, Action add, bool sdk = false)
             {
-                var mi = new MenuItem { Header = header, ToolTip = tip };
+                var mi = new MenuItem { Header = header };   // its name alone, as Unity lists components
                 mi.Click += (_, _) =>
                 {
                     if (sdk) SdkEdit(header + " eklendi", add);
@@ -178,7 +178,7 @@ namespace RobotWin.Studio.Pages
             menu.Items.Add(behaviours);
 
             // [components] Unity's Add Component: a searchable list by category over the same features
-            var add = Action("Bileşen ekle", () => { }, "Bu nesneye bileşen ekleyin: kabuk, basınçlı kap, paraşüt, sabit kuvvet, hava ayarı, arıza, eşleme, yay, rulman, davranış. Aramak için yazın.");
+            var add = Action("Bileşen ekle", () => { }, "Bileşen ekle");
             add.HorizontalAlignment = HorizontalAlignment.Stretch;
             add.HorizontalContentAlignment = HorizontalAlignment.Center;
             add.Margin = new Thickness(0, 10, 0, 6);

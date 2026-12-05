@@ -589,7 +589,7 @@ namespace RobotWin.Studio.Pcb
             Tool(FootprintTool.SmdPad, "SMD ped", "Tıklayarak SMD ped ekle (numara otomatik artar)");
             Tool(FootprintTool.ThtPad, "THT ped", "Tıklayarak delikli ped ekle");
             Tool(FootprintTool.SilkLine, "Serigrafi çizgi", "Tıkla-tıkla çizgi; sağ tık / Esc bitirir");
-            Tool(FootprintTool.SilkCircle, "Serigrafi çember", "Merkeze, sonra yarıçapa tıklayın");
+            Tool(FootprintTool.SilkCircle, "Serigrafi çember", "Serigrafi çember");
             Tool(FootprintTool.FabLine, "Fab çizgi", "Montaj (F.Fab) çizgisi");
             Tool(FootprintTool.Text, "Yazı", "Serigrafi yazısı ekle");
             tools.Children.Add(new Border { Width = 1, Height = 20, Background = B("B.Border"), Margin = new Thickness(8, 0, 8, 0) });
@@ -869,7 +869,7 @@ namespace RobotWin.Studio.Pcb
 
             if (_fp.Pads.Count == 0)
             {
-                RobotWin.Studio.Shell.Dialog.Show(this, "Ped yok", "En az bir ped ekleyin.", "Tamam");
+                RobotWin.Studio.Shell.Dialog.Show(this, "Ped yok", "En az bir ped gerekli", "Tamam");
                 return;
             }
 

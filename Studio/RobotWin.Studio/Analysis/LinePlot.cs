@@ -235,7 +235,7 @@ namespace RobotWin.Studio.Analysis
             if (Title.Length > 0) dc.DrawText(T(Title, Res("B.Text", Brushes.White), 12), new Point(8, 4));
             if (live.Count == 0)
             {
-                dc.DrawText(T("Grafik için soldan bir veya daha fazla kanal seçin.", text), new Point(12, h / 2 - 8));
+                dc.DrawText(T("Kanal seçilmedi", text), new Point(12, h / 2 - 8));
                 return;
             }
 

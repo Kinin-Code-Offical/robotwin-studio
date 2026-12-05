@@ -25,7 +25,7 @@ namespace RobotWin.Studio.World
             if (scripts.Count == 0 || SdkServices.ScriptsUpToDate(world)) return;
             if (!SdkServices.Settings.AutoCompileScripts)
             {
-                AddLog(new SimLogEntry(0, "betikler", "Betikler değişti ama otomatik derleme kapalı; Betikler sekmesinden 'Derle'ye basın.", AnalogEventKind.Warning));
+                AddLog(new SimLogEntry(0, "betikler", "Betikler değişti, otomatik derleme kapalı", AnalogEventKind.Warning));
                 return;
             }
 

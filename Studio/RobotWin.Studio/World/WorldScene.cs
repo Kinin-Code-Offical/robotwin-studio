@@ -936,7 +936,8 @@ namespace RobotWin.Studio.World
                 ? new ImageBrush(look) { TileMode = TileMode.Tile, ViewportUnits = BrushMappingMode.Absolute, Viewport = new Rect(0, 0, 1, 1) }
                 : GridBrush(w, d);   // [grid] lines at the snap step, from the grid's position (World/WorldScene.Grid.cs)
             RenderOptions.SetBitmapScalingMode(tile, BitmapScalingMode.HighQuality);
-            if (!TerrainReplacesFloor) g.Children.Add(new GeometryModel3D(ground, new DiffuseMaterial(tile)) { BackMaterial = new DiffuseMaterial(new SolidColorBrush(Color.FromRgb(0x10, 0x10, 0x12))) });
+            // the floor has no underside: from below the camera sees the parts' undersides through it, not a black slab
+            if (!TerrainReplacesFloor) g.Children.Add(new GeometryModel3D(ground, new DiffuseMaterial(tile)));
             if (UprightGrid(w, d) is { } upright) g.Children.Add(upright);   // [grid] Unity's grid plane XZ / YZ
             if (env != null)
             {

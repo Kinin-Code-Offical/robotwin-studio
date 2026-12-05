@@ -182,23 +182,23 @@ namespace RobotWin.Studio.Editor
             return _tool switch
             {
                 EditorTool.Bus => Shell.Lang.T("Bus · kablo gibi çizilir; üyeleri (D[0..7], {SDA SCL}) etiketleriyle bağlanır"),
-                EditorTool.BusEntry => Shell.Lang.T("Bus girişi · bus üstüne tıklayın (Shift: sola)"),
+                EditorTool.BusEntry => Shell.Lang.T("Bus girişi"),
                 EditorTool.Wire => "Kablo · " + WireModeText + " · / köşe yönü · Shift+Boşluk mod",
-                EditorTool.Label => "Etiket · tıklayın",
-                EditorTool.Text => "Metin · yazının sol üst köşesine tıklayın",
-                EditorTool.GlobalLabel => "Global etiket · tıklayın",
-                EditorTool.NoConnect => "NC işareti · pin uçlarına tıklayın",
-                EditorTool.Junction => "Bağlantı noktası · tellerin kesiştiği yere tıklayın: birleşirler · elle konmuş noktaya tıklayınca ayrılırlar",
+                EditorTool.Label => "Etiket",
+                EditorTool.Text => "Metin",
+                EditorTool.GlobalLabel => "Global etiket",
+                EditorTool.NoConnect => "NC işareti",
+                EditorTool.Junction => "Bağlantı noktası",
                 EditorTool.Erase => "Silici · tıklanan öğe silinir (tel, parça, etiket, not, işaret) · Esc seçime döner",   // [erase]
-                EditorTool.Highlight => "Hattı vurgula · pine, tele ya da etikete tıklayın · aynı hatta ya da boşa tıklayınca kalkar",
-                EditorTool.Line => "Çizgi · köşelere tıklayın · çift tık, Enter ya da Esc: bitir",
-                EditorTool.Rectangle => "Dikdörtgen · iki köşeye tıklayın",
-                EditorTool.Circle => "Daire · merkeze, sonra çemberin bir noktasına tıklayın",
-                EditorTool.Arc => "Yay · başlangıca, yayın bir noktasına, sonra bitişe tıklayın",
-                EditorTool.Bezier => "Bezier eğrisi · başlangıca, bitişe, sonra iki denetim noktasına tıklayın",
-                EditorTool.Image => "Resim · koymak istediğiniz yere tıklayın · Esc vazgeçer",
-                EditorTool.Table => "Tablo · sol üst köşesine tıklayın (3 × 3); sonra hücreler yazılır",
-                EditorTool.RuleArea => "Kural alanı · iki köşeye tıklayın; içindeki hatlar alanın net sınıfını alır",
+                EditorTool.Highlight => "Hattı vurgula",
+                EditorTool.Line => "Çizgi",
+                EditorTool.Rectangle => "Dikdörtgen",
+                EditorTool.Circle => "Daire",
+                EditorTool.Arc => "Yay",
+                EditorTool.Bezier => "Bezier eğrisi",
+                EditorTool.Image => "Resim",
+                EditorTool.Table => "Tablo",
+                EditorTool.RuleArea => "Kural alanı",
                 EditorTool.Place => "Yerleştir · R döndür · X/Y aynala · Esc bitir",
                 _ => string.Empty
             };
@@ -623,7 +623,7 @@ namespace RobotWin.Studio.Editor
             if (verb == "Çoğaltıldı" && !IsMouseOver) at = fragment.Anchor + new GridPoint(4, 4);
             _floating.MoveAnchorTo(at);
             Focus();
-            W.Status = $"{fragment.Count} öğe: yerleştirmek için tıklayın · R döndür · X/Y aynala · Esc iptal";
+            W.Status = $"Yapıştır · {fragment.Count} öğe";
             InvalidateVisual();
         }
 

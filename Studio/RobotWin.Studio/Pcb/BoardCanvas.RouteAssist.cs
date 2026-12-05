@@ -46,8 +46,8 @@ namespace RobotWin.Studio.Pcb
             }
 
             Say(candidates.Count == 0
-                ? "Bu katmanda aynı hatta ped yok: V ile via koyup katman değiştirin."
-                : "Aynı hattın pedlerine bu katmanda engelsiz yol bulunamadı: bir ara noktaya tıklayın veya V ile katman değiştirin.");
+                ? "Bu katmanda aynı hatta ped yok"
+                : "Bu katmanda engelsiz yol yok");
             return true;
         }
 

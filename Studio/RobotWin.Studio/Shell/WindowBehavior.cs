@@ -50,8 +50,49 @@ namespace RobotWin.Studio.Shell
             };
         }
 
-        /// <summary>When true the window covers the whole monitor (taskbar included) while maximised.</summary>
-        public bool FullScreen { get; set; }
+        private bool _fullScreen;
+
+        /// <summary>
+        /// When true the window covers the whole monitor (taskbar included) while maximised. The taskbar is told so: a
+        /// window the size of the monitor with a resize frame is not taken for a full-screen one, and the taskbar stayed
+        /// over its bottom edge (its status bar half under it).
+        /// </summary>
+        public bool FullScreen
+        {
+            get => _fullScreen;
+            set
+            {
+                _fullScreen = value;
+                try
+                {
+                    var hwnd = new WindowInteropHelper(_window).Handle;
+                    if (hwnd == IntPtr.Zero) return;
+                    var bar = (ITaskbarList2)new TaskbarList();
+                    bar.HrInit();
+                    bar.MarkFullscreenWindow(hwnd, value);
+                    Marshal.ReleaseComObject(bar);
+                }
+                catch (COMException)
+                {
+                }
+            }
+        }
+
+        [ComImport, Guid("602D4995-B13A-429b-A66E-1935E44F4317"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        private interface ITaskbarList2
+        {
+            void HrInit();
+            void AddTab(IntPtr hwnd);
+            void DeleteTab(IntPtr hwnd);
+            void ActivateTab(IntPtr hwnd);
+            void SetActiveAlt(IntPtr hwnd);
+            void MarkFullscreenWindow(IntPtr hwnd, [MarshalAs(UnmanagedType.Bool)] bool fullscreen);
+        }
+
+        [ComImport, Guid("56FDF344-FD6D-11d0-958A-006097C9A090"), ClassInterface(ClassInterfaceType.None)]
+        private class TaskbarList
+        {
+        }
 
         public void ShowSystemMenu(Point at)
         {

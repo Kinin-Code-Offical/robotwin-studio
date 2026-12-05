@@ -548,15 +548,10 @@ namespace RobotWin.Studio.World
             string tool = ToolName(TerrainTool);
             string how = TerrainTool switch
             {
-                TerrainTool.Raise => "sol: yükselt · Shift: alçalt",
-                TerrainTool.Lower => "sol: alçalt · Shift: yükselt",
-                TerrainTool.Flatten => "sol: tıklanan yüksekliğe düzleştir · Ctrl+tık: yüksekliği al",
-                TerrainTool.SetHeight => $"sol: {FormatLength(Brush.TargetHeight)} yüksekliğe çek · Ctrl+tık: yüksekliği al",
-                TerrainTool.Noise => "sol: pürüz ekle · Shift: ters",
-                TerrainTool.Ramp => "başlangıçtan bitişe sürükleyin · Ctrl: bitiş = hedef yükseklik",
-                TerrainTool.Stamp => $"tık: {StampName(Brush.Stamp)} · Shift: ters · Q/E: döndür",
-                TerrainTool.Paint => $"sol: {TerrainLayers.Get(Brush.Layer).Name} boya",
-                TerrainTool.Road => _road.Count == 0 ? "noktalara tıklayın · Enter/çift tık: bitir · Geri: son noktayı sil" : $"{_road.Count} nokta · Enter/çift tık: yolu döşe · Esc: iptal",
+                TerrainTool.SetHeight => FormatLength(Brush.TargetHeight),
+                TerrainTool.Stamp => StampName(Brush.Stamp),
+                TerrainTool.Paint => TerrainLayers.Get(Brush.Layer).Name,
+                TerrainTool.Road => _road.Count > 0 ? $"{_road.Count} nokta" : string.Empty,
                 _ => string.Empty
             };
             string at = string.Empty;

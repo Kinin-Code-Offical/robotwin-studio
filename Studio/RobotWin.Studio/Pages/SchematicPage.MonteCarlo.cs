@@ -86,7 +86,7 @@ namespace RobotWin.Studio.Pages
         {
             if (_mcNet.SelectedItem is not string net)
             {
-                _mcProgress.Text = "Önce ölçülecek hattı seçin.";
+                _mcProgress.Text = "Hat seçilmedi";
                 return;
             }
 

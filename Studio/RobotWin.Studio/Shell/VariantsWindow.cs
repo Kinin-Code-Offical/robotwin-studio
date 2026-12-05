@@ -226,7 +226,7 @@ namespace RobotWin.Studio.Shell
         {
             var live = s.Parts.ToDictionary(p => p.Uid, p => p.RefDes, StringComparer.Ordinal);
             var changes = v.Parts.Where(kv => live.ContainsKey(kv.Key) && !kv.Value.IsEmpty).ToList();
-            if (changes.Count == 0) return "Değişiklik yok: bir parçayı seçip denetçisinden değiştirin.";
+            if (changes.Count == 0) return "Değişiklik yok";
             var off = changes.Where(kv => kv.Value.NotFitted).Select(kv => live[kv.Key]).OrderBy(r => r, StringComparer.Ordinal).ToList();
             var values = changes.Where(kv => !kv.Value.NotFitted && kv.Value.Parameters.Count > 0).Select(kv => live[kv.Key]).OrderBy(r => r, StringComparer.Ordinal).ToList();
             var swapped = changes.Where(kv => !kv.Value.NotFitted && (kv.Value.PartId != null || kv.Value.PresetId != null)).Select(kv => live[kv.Key]).OrderBy(r => r, StringComparer.Ordinal).ToList();

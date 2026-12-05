@@ -210,7 +210,7 @@ namespace RobotWin.Studio.Editor
             if (_sheetCorner is not { } a)
             {
                 _sheetCorner = at;
-                W.Status = Shell.Lang.T("Sayfa: karşı köşeye tıklayın");
+                W.Status = Shell.Lang.T("Sayfa");
                 InvalidateVisual();
                 return;
             }
@@ -246,7 +246,7 @@ namespace RobotWin.Studio.Editor
             });
             if (sheet == null)
             {
-                W.Status = Shell.Lang.T("Sayfa pini: bir sayfa sembolünün kenarına tıklayın");
+                W.Status = Shell.Lang.T("Sayfa pini");
                 return;
             }
 

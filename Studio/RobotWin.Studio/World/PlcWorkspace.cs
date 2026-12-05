@@ -379,7 +379,7 @@ namespace RobotWin.Studio.World
             }
 
             _tabs.SelectedIndex = 0;
-            if (!_ladderEditor.PlaceBlock(name)) Log(Lang.T($"{name} merdivene konamadı: önce bir hücre seçin (merdivende TON, TOF, TP, CTU, R_TRIG ve F_TRIG var)."), true, -1);
+            if (!_ladderEditor.PlaceBlock(name)) Log(Lang.T($"{name} merdivene konamadı: hücre seçilmedi"), true, -1);
         }
 
         /// <summary>A library call at the editor's cursor (on a line of its own when the cursor is at a line's end).</summary>

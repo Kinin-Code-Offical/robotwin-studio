@@ -76,7 +76,7 @@ namespace RobotWin.Studio.Pages
             var world = World;
             if (world == null)
             {
-                Palette.Children.Add(Tip("Önce bir dünya açın veya oluşturun."));
+                Palette.Children.Add(Tip("Dünya açık değil"));
                 return;
             }
 
@@ -138,7 +138,6 @@ namespace RobotWin.Studio.Pages
                     break;
                 case TerrainTool.Ramp:
                     Palette.Children.Add(NumberField("Bitiş yüksekliği (Ctrl, mm)", brush.TargetHeight * 1000, v => brush.TargetHeight = v / 1000, -10000, 10000, "0.#"));
-                    Palette.Children.Add(Tip("Rampanın başından sonuna sürükleyin: iki uçtaki zemin yüksekliği doğrusal olarak birleştirilir, genişlik = fırça çapı. Ctrl ile bitiş yüksekliği yukarıdaki değer olur."));
                     break;
                 case TerrainTool.Stamp:
                     BuildStampOptions(brush);
@@ -159,7 +158,6 @@ namespace RobotWin.Studio.Pages
                     var flat = new CheckBox { Content = "Enine düzleştir (yol yatay, boyuna eğimi izler)", IsChecked = brush.RoadFlatten, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 4, 0, 6) };
                     flat.Click += (_, _) => brush.RoadFlatten = flat.IsChecked == true;
                     Palette.Children.Add(flat);
-                    Palette.Children.Add(Tip("Araziye noktalar tıklayın; eğri (spline) bu noktalardan geçer. Enter veya çift tık yolu döşer, Geri tuşu son noktayı siler."));
                     Palette.Children.Add(Action($"Yolu döşe (Enter) · {Scene.RoadPoints} nokta", () => Scene.FinishRoad(), primary: true));
                     BuildLayerList(brush, map);
                     break;
@@ -177,7 +175,7 @@ namespace RobotWin.Studio.Pages
             Palette.Children.Add(hist);
 
             // Props.
-            Palette.Children.Add(Caption("Nesneler (tıklayın, sonra araziye yerleştirin)"));
+            Palette.Children.Add(Caption("Nesneler"));
             foreach (var def in TerrainProps.All)
             {
                 var id = def.Id;
@@ -477,7 +475,7 @@ namespace RobotWin.Studio.Pages
         private bool DeleteBlocked(WorldObject o)
         {
             if (!WorldBuilding.IsLocked(o)) return false;
-            W.Status = $"{o.Name} kilitli; önce kilidini açın";
+            W.Status = $"{o.Name} kilitli";
             return true;
         }
 

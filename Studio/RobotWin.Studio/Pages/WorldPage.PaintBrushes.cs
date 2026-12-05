@@ -34,7 +34,7 @@ namespace RobotWin.Studio.Pages
             on.Click += (_, _) =>
             {
                 Scene.LiquidBrushOn = on.IsChecked == true;
-                W.Status = Scene.LiquidBrushOn ? "Sıvı fırçası: bir kabı tıklayın ya da bir yüzeye sürükleyin · Esc bitirir" : "Sıvı fırçası bırakıldı";
+                W.Status = Scene.LiquidBrushOn ? "Sıvı fırçası" : "Sıvı fırçası bırakıldı";
             };
             Palette.Children.Add(on);
             var kind = new ComboBox { Margin = new Thickness(0, 0, 0, 6) };
@@ -78,7 +78,7 @@ namespace RobotWin.Studio.Pages
             on.Click += (_, _) =>
             {
                 Scene.HeatBrushOn = on.IsChecked == true;
-                W.Status = Scene.HeatBrushOn ? "Isı fırçası: nesnelerin üstünden sürükleyin · Esc bitirir" : "Isı fırçası bırakıldı";
+                W.Status = Scene.HeatBrushOn ? "Isı fırçası" : "Isı fırçası bırakıldı";
             };
             Palette.Children.Add(on);
             var mode = new Theme.Segmented(new[] { ("start", Lang.T("Sıcaklık")), ("power", Lang.T("Kaynak")), ("hold", Lang.T("Termostat")) }, _heatMode)

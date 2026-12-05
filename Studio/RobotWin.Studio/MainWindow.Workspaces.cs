@@ -215,7 +215,7 @@ namespace RobotWin.Studio
             name = name.Trim();
             if (WorkspaceProfiles.FindBuiltin(name) != null)
             {
-                W.Status = "Bu ad hazır bir çalışma alanının; başka bir ad seçin";
+                W.Status = "Bu ad hazır bir çalışma alanının";
                 return;
             }
 
@@ -236,7 +236,7 @@ namespace RobotWin.Studio
             if (WorkspaceProfiles.Active is not { } name || WorkspaceProfiles.Find(name) == null) return;
             string? to = Dialog.Prompt(this, "Çalışma alanını yeniden adlandır", "Yeni ad:", name);
             if (string.IsNullOrWhiteSpace(to) || to.Trim() == name) return;
-            if (!WorkspaceProfiles.Rename(name, to)) W.Status = "Bu ad kullanılıyor; başka bir ad seçin";
+            if (!WorkspaceProfiles.Rename(name, to)) W.Status = "Bu ad kullanılıyor";
             UpdateWorkspaceButton();
         }
 

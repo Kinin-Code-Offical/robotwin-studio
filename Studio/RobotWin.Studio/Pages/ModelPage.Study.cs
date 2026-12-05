@@ -103,7 +103,7 @@ namespace RobotWin.Studio.Pages
             _study.Children.Add(new TextBlock { Text = Lang.T(kindName), Style = (Style)FindResource("Text.Subtitle"), Margin = new Thickness(0, 0, 0, 2) });
             if (o == null || s == null)
             {
-                _study.Children.Add(Pcb.PcbForms.Caption(Lang.T("Önce bir parça modelleyin ya da seçin."), 0));
+                _study.Children.Add(Pcb.PcbForms.Caption(Lang.T("Parça yok"), 0));
                 return;
             }
 

@@ -446,7 +446,7 @@ namespace RobotWin.Studio.Pages
             // [mode-badge] how this board runs, always in sight beside it (the roadmap's "çalışma modu rozeti")
             ModeBadgeText.Text = Lang.T(!esp ? "AVR emülasyonu" : hardware ? "Donanım uyumlu" : "Hızlı simülasyon");
             // [d21-3] the fast simulation runs the code natively: its timing is not the chip's instruction by instruction
-            ModeBadge.ToolTip = esp && !hardware ? Lang.T("Hızlı simülasyon: kod bilgisayarda yerel çalışır; komut düzeyinde zamanlama deneysel. Zamanlamayı ölçüyorsanız donanım uyumlu moda geçin (tıklayın).") : null;
+            ModeBadge.ToolTip = esp && !hardware ? Lang.T("Hızlı simülasyon · zamanlama deneysel") : null;
             ModeBadge.ToolTip = Lang.T(!esp
                 ? "ATmega328P'nin kendisi emüle edilir: derlenen .hex komut komut çalışır"
                 : hardware
@@ -526,7 +526,7 @@ namespace RobotWin.Studio.Pages
             var fw = _folder?.Board?.Firmware;
             if (_folder is DiskCode)
             {
-                BuildStatus.Text = _target != null ? $"Klasör · yüklenecek kart: {_target.Title}" : "Klasör · yüklemek için bir kart seçin";
+                BuildStatus.Text = _target != null ? $"Klasör · yüklenecek kart: {_target.Title}" : "Klasör · kart seçilmedi";
                 BuildStatus.Foreground = (Brush)FindResource("B.TextMuted");
             }
             else if (fw?.Hex == null)
@@ -595,7 +595,7 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
-            string? name = Dialog.Prompt(OwnerWindow!, "Yeni dosya", "Dosya adı (.ino, .h, .cpp, .c …). Alt klasör için yol yazın: src/motor.cpp", "yeni.h");
+            string? name = Dialog.Prompt(OwnerWindow!, "Yeni dosya", "Dosya adı (.ino, .h, .cpp, .c, src/motor.cpp)", "yeni.h");
             if (name == null) return;
             string path = CodeFolder.Normalize((dir.Length > 0 ? dir + "/" : string.Empty) + name);
             if (folder.Files.Contains(path))
@@ -936,7 +936,7 @@ namespace RobotWin.Studio.Pages
             if (_folder == null) return;
             if (_target == null)
             {
-                W.Status = "Yüklenecek kart yok: devreye ya da dünyaya Arduino Uno, Nano ya da ESP32 ekleyin.";
+                W.Status = "Yüklenecek kart yok";
                 return;
             }
 

@@ -79,8 +79,8 @@ namespace RobotWin.Studio.Shell
             panel.Children.Add(new TextBlock
             {
                 Text = into == null
-                    ? "Montaj, robotun bütün parçalarının bir araya geldiği yerdir: devrelerin kartları ve parçaları gerçek 3B parçalar olarak gelir, Parça sayfasında modellediğiniz gövde ve braketlerle birleştirilir."
-                    : "Bu montaja başka projelerin devrelerini ekleyin: her proje var olanların yanına kurulur.",
+                    ? "Montaj"
+                    : "Proje ekle",
                 TextWrapping = TextWrapping.Wrap,
                 Style = (Style)Application.Current.FindResource("Text.Caption"),
                 Margin = new Thickness(0, 0, 0, 12)

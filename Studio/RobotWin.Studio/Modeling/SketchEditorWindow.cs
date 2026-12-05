@@ -146,15 +146,15 @@ namespace RobotWin.Studio.Modeling
             left.Children.Add(new TextBlock { Text = "Çizim", Style = R<Style>("Text.Overline"), Margin = new Thickness(0, 0, 0, 6) });
             foreach (var (tool, name, tip) in new[]
             {
-                (Tool.Select, "Seç / taşı", "Nokta ya da çizgi seçin (Ctrl ile çoklu), noktayı sürükleyin"),
-                (Tool.Line, "Çizgi", "Tıklaya tıklaya çizgi zinciri; Esc ya da sağ tık bitirir"),
-                (Tool.Rectangle, "Dikdörtgen", "İki köşe"),
-                (Tool.Circle, "Daire", "Merkez, sonra çevre"),
-                (Tool.Arc, "Yay", "Merkez, başlangıç, bitiş (saat yönünün tersine)"),
-                (Tool.Ellipse, "Elips", "Merkez, büyük eksenin ucu, sonra küçük eksen"),
-                (Tool.Spline, "Spline", "Geçeceği noktalara tıklayın; çift tık, Enter, Esc ya da sağ tık bitirir; ilk noktaya tıklamak kapatır"),
-                (Tool.Trim, "Buda", "Çizginin, dairenin ya da yayın tıklanan parçasını kesiştiği öğeler arasında siler; hiçbir şey kesmiyorsa tamamını"),
-                (Tool.Extend, "Uzat", "Çizginin tıklanan yakınındaki serbest ucunu ilk kesiştiği öğeye uzatır")
+                (Tool.Select, "Seç / taşı", "Seç / taşı"),
+                (Tool.Line, "Çizgi", "Çizgi"),
+                (Tool.Rectangle, "Dikdörtgen", "Dikdörtgen"),
+                (Tool.Circle, "Daire", "Daire"),
+                (Tool.Arc, "Yay", "Yay"),
+                (Tool.Ellipse, "Elips", "Elips"),
+                (Tool.Spline, "Spline", "Spline"),
+                (Tool.Trim, "Buda", "Buda"),
+                (Tool.Extend, "Uzat", "Uzat")
             })
             {
                 var t = tool;
@@ -298,13 +298,13 @@ namespace RobotWin.Studio.Modeling
             foreach (var kv in _tools) kv.Value.IsChecked = kv.Key == t;
             _hint.Text = t switch
             {
-                Tool.Line => "Çizgi: başlangıca, sonra her köşeye tıklayın. Esc ya da sağ tık bitirir.",
-                Tool.Rectangle => "Dikdörtgen: bir köşeye, sonra karşı köşeye tıklayın.",
-                Tool.Circle => "Daire: merkeze, sonra çevresinde bir yere tıklayın.",
-                Tool.Arc => "Yay: merkez, başlangıç ve bitiş (saat yönünün tersine).",
-                Tool.Ellipse => "Elips: merkeze, büyük eksenin ucuna, sonra küçük eksenin genişliğine tıklayın.",
-                Tool.Spline => "Spline: geçeceği noktalara sırayla tıklayın. Çift tık, Enter, Esc ya da sağ tık bitirir; ilk noktaya tıklamak eğriyi kapatır.",
-                _ => "Seçin: noktalar ve çizgiler; sürükleyerek noktayı taşıyın. Sağ tuşla sürükleme görünümü kaydırır, tekerlek yakınlaştırır."
+                Tool.Line => "Çizgi",
+                Tool.Rectangle => "Dikdörtgen",
+                Tool.Circle => "Daire",
+                Tool.Arc => "Yay",
+                Tool.Ellipse => "Elips",
+                Tool.Spline => "Spline",
+                _ => "Seç"
             };
             Redraw();
         }
@@ -557,7 +557,7 @@ namespace RobotWin.Studio.Modeling
                 var target = EntityAt(p);
                 if (target == null || (_tool == Tool.Extend && target.Kind != SketchEntityKind.Line))   // [sketch-trim] trim takes circles and arcs too
                 {
-                    _message = _tool == Tool.Trim ? "Budamak için bir çizgiye, daireye ya da yaya tıklayın." : "Uzatmak için bir çizgiye tıklayın.";
+                    _message = _tool == Tool.Trim ? "Buda" : "Uzat";
                     ShowState();
                     return;
                 }
@@ -1094,7 +1094,7 @@ namespace RobotWin.Studio.Modeling
                 _relations.Children.Add(new TextBlock
                 {
                     Text = _selection.Count == 0
-                        ? "İlişki ya da ölçü vermek için seçin: bir çizgi (boy, yatay/dikey), iki çizgi (paralel, dik, açı), daire (çap), iki nokta (mesafe)."
+                        ? "Seçim yok"
                         : "Bu seçimle verilebilecek ilişki yok.",
                     Style = R<Style>("Text.Caption"), TextWrapping = TextWrapping.Wrap
                 });

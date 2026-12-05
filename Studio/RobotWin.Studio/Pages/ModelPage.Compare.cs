@@ -15,7 +15,7 @@ namespace RobotWin.Studio.Pages
             var two = _ed.SelectedObjects.Where(o => !o.IsReference).ToList();
             if (two.Count != 2)
             {
-                _ed.Status("Karşılaştırmak için iki gövde seçin");
+                _ed.Status("İki gövde gerekli");
                 return;
             }
 

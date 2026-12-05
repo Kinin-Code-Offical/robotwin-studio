@@ -195,7 +195,7 @@ namespace RobotWin.Studio.Theme
             string T(string s) => Shell.Lang.T(s);
             return r.Problem switch
             {
-                NumberProblem.Empty => T("Bir değer yazın."),
+                NumberProblem.Empty => T("Değer boş"),
                 NumberProblem.NotANumber => string.Format(CultureInfo.CurrentCulture, T("'{0}' bir sayı olarak okunamadı."), typed.Trim())
                     + (NumberInput.TakesPrefix(u) && u != "m" ? " " + T("Örnek: 4k7, 100n, 2.2M, 500m.") : string.Empty),
                 NumberProblem.NotFinite => T("Sonsuz ya da tanımsız bir değer olamaz."),
@@ -204,7 +204,7 @@ namespace RobotWin.Studio.Theme
                 NumberProblem.AboveMax => string.Format(CultureInfo.CurrentCulture, T("En çok {0} olabilir."), Bound(r.Limit)),
                 NumberProblem.NotWhole => T("Tam sayı olmalı."),
                 NumberProblem.NotPositive => T("Sıfırdan büyük olmalı."),
-                NumberProblem.Separators => T("Tek ondalık ayırıcı kullanın: 1.5 ya da 1,5 (binlik ayırıcı yok)."),
+                NumberProblem.Separators => T("Birden çok ondalık ayırıcı"),
                 _ => string.Empty
             };
         }

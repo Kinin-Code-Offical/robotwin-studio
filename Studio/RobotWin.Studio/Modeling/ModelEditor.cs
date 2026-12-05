@@ -416,7 +416,7 @@ namespace RobotWin.Studio.Modeling
             var o = Active;
             if (o == null)
             {
-                Status("Düzenlemek için bir nesne seçin");
+                Status("Seçim yok");
                 return;
             }
 
@@ -794,7 +794,7 @@ namespace RobotWin.Studio.Modeling
                 Selected.Add(target.Id);
             }, ModelChange.All);
             var topo = target.LocalMesh().Topology();
-            Status($"Delik açıldı: {what} · {(topo.IsClosed ? "kapalı (su geçirmez)" : "açık ağ: " + topo)} · başka yere tıklayın, sağ tık: bitir");
+            Status($"Delik açıldı: {what} · {(topo.IsClosed ? "kapalı (su geçirmez)" : "açık ağ: " + topo)}");
         }
 
         /// <summary>Cuts <paramref name="target"/> in two closed pieces along a world plane; both pieces end up selected.</summary>
@@ -1016,7 +1016,7 @@ namespace RobotWin.Studio.Modeling
             var verts = SelectedVertexSet();
             if (verts.Count < 2)
             {
-                Status("Birleştirmek için en az iki nokta seçin");
+                Status("En az iki nokta gerekli");
                 return;
             }
 
@@ -1064,7 +1064,7 @@ namespace RobotWin.Studio.Modeling
             var edges = faces.Count > 0 ? new List<(int A, int B)>() : SelectedEdges();
             if (faces.Count == 0 && edges.Count == 0)
             {
-                Status("Döndürerek çoğaltmak için yüz ya da kenar seçin");
+                Status("Yüz ya da kenar seçilmedi");
                 return;
             }
 
@@ -1104,7 +1104,7 @@ namespace RobotWin.Studio.Modeling
             var verts = SelectedVertexSet();
             if (verts.Count < 3)
             {
-                Status("Yüz oluşturmak için en az üç nokta seçin");
+                Status("En az üç nokta gerekli");
                 return;
             }
 
@@ -1137,7 +1137,7 @@ namespace RobotWin.Studio.Modeling
             var faces = SelectedFaceList();
             if (faces.Count == 0)
             {
-                Status("Ayırmak için yüz seçin");
+                Status("Yüz seçilmedi");
                 return;
             }
 

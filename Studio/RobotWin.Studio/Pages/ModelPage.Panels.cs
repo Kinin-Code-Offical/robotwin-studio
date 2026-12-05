@@ -443,8 +443,8 @@ namespace RobotWin.Studio.Pages
         {
             Section("Kes, kırp, birleştir", objs.Count > 1 ? $"{objs.Count} nesne seçili" : null);
             var wrap = new WrapPanel();
-            wrap.Children.Add(SmallButton("Dilimle  K", () => _vp.StartModal(ModalKind.Knife), "Ekrana bir çizgi çizin: etkin nesne o çizgi boyunca iki kapalı parçaya ayrılır; parçaları ayrı ayrı taşıyıp döndürebilirsiniz"));
-            wrap.Children.Add(SmallButton("Fark (kırp)", () => _ed.Boolean(BooleanOp.Difference), "Hedeften, ona geçen araç nesnelerinin hacmini oyar (iç içe geçen kısım kırpılır)"));
+            wrap.Children.Add(SmallButton("Dilimle  K", () => _vp.StartModal(ModalKind.Knife), "Dilimle (K)"));
+            wrap.Children.Add(SmallButton("Fark (kırp)", () => _ed.Boolean(BooleanOp.Difference), "Fark"));
             wrap.Children.Add(SmallButton("Birleşim", () => _ed.Boolean(BooleanOp.Union), "İç içe geçen nesneleri tek kapalı gövdede birleştirir"));
             wrap.Children.Add(SmallButton("Kesişim", () => _ed.Boolean(BooleanOp.Intersection), "Yalnız nesnelerin ortak hacmi kalır"));
             Button? rib = null;
@@ -463,9 +463,6 @@ namespace RobotWin.Studio.Pages
             wrap.Children.Add(rib);
             wrap.Children.Add(SmallButton("Delik sihirbazı…", OpenHoleWizard, "Vida ölçüsüne göre delik: geçiş, silindir başlı, havşa başlı, kılavuz, ısıyla gömme somun; yüzeye tıklayarak yerleştirin"));
             Props.Children.Add(wrap);
-            TipCaption(objs.Count > 1
-                ? "Boolean hedefi en son seçilen (etkin) nesnedir; diğerleri araçtır ve işlemden sonra kaldırılır."
-                : "Boolean için önce araç nesnesini, sonra Shift+tık ile hedefi seçin. Ayrıntılı nokta/kenar/yüz düzenleme: Tab.");
         }
 
         private void ObjectHeader(ModelObject o, int count)
@@ -635,8 +632,7 @@ namespace RobotWin.Studio.Pages
             row.Children.Add(SmallButton("+ Oluk", () => _ed.Do("Delik eklendi", () => sk.Holes.Add(SketchShape.Slot(14, 4)))));
             row.Children.Add(SmallButton("+ Altıgen", () => _ed.Do("Delik eklendi", () => sk.Holes.Add(SketchShape.Ngon(6, 3.2)))));
             Props.Children.Add(row);
-            var draw = SmallButton("Ölçülü eskize çevir…", () => OpenSketch(sk, ConstrainedSketch.From(sk)),
-                "Profili çizgi, daire ve yaylarla çizin; ilişki ve ölçü verin (dikdörtgen ve yuvarlak delikler ölçüleriyle gelir)");
+            var draw = SmallButton("Ölçülü eskize çevir…", () => OpenSketch(sk, ConstrainedSketch.From(sk)));
             draw.HorizontalAlignment = HorizontalAlignment.Left;
             Props.Children.Add(draw);
         }

@@ -112,7 +112,7 @@ namespace RobotWin.Studio.Pages
             {
                 string next = NextRegionName(regions);
                 RegionEdit(o, Shell.Lang.T($"'{next}' bölgesi yapıldı ({picked.Count} yüz)"), list => list.Add(new MeshRegion { Name = next, Faces = picked.OrderBy(f => f).ToList() }));
-            }, picked.Count == 0 ? Shell.Lang.T("Önce yüz kipinde (3) bölge olacak yüzleri seçin") : Shell.Lang.T("Seçili yüzler esnek bir bölge olur; parçanın kalanı rijit kalır"));
+            }, picked.Count == 0 ? Shell.Lang.T("Yüz seçilmedi") : null);
             add.IsEnabled = picked.Count > 0;
             ToolTipService.SetShowOnDisabled(add, true);
             Props.Children.Add(add);

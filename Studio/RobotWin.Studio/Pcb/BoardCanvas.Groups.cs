@@ -29,7 +29,7 @@ namespace RobotWin.Studio.Pcb
             var board = Board;
             if (board == null || _sel.Count < 2)
             {
-                Say("Gruplamak için en az iki öğe seçin");
+                Say("En az iki öğe gerekli");
                 return;
             }
 

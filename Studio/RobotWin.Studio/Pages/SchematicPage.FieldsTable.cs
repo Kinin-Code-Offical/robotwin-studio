@@ -104,7 +104,7 @@ namespace RobotWin.Studio.Pages
                         if (param?.Choices is { Length: > 0 } choices)
                         {
                             // [fields] a value from a list: chosen, not typed
-                            var combo = new ComboBox { Margin = new Thickness(0, 2, 8, 2), ToolTip = Lang.T("Satırdaki bütün parçalar için seçin") };
+                            var combo = new ComboBox { Margin = new Thickness(0, 2, 8, 2), ToolTip = Lang.T("Satırdaki bütün parçalar") };
                             string current = W.Schematic.ResolveParameters(W.Library, parts[0]).TryGetValue(def.ValueKey!, out var cur) ? cur : string.Empty;
                             foreach (var c in choices) combo.Items.Add(c);
                             combo.SelectedItem = choices.FirstOrDefault(c => string.Equals(c, current, StringComparison.OrdinalIgnoreCase));

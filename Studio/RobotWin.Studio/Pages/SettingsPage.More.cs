@@ -175,12 +175,12 @@ namespace RobotWin.Studio.Pages
             g.Children.Add(name);
             string Keys() => S.KeyBindings.TryGetValue(cmd.Id, out var k) ? k : cmd.Defaults;   // [changed] the settings being shown
             string Shown() => Keys().Length == 0 ? "(tuş yok)" : Keys();
-            var keys = new Button { Content = Shown(), FontFamily = (FontFamily)FindResource("F.Mono"), HorizontalContentAlignment = HorizontalAlignment.Left, ToolTip = "Değiştirmek için tıklayın", Tag = "tuş" };   // [changed]
+            var keys = new Button { Content = Shown(), FontFamily = (FontFamily)FindResource("F.Mono"), HorizontalContentAlignment = HorizontalAlignment.Left, Tag = "tuş" };   // [changed]
             bool capturing = false;
             keys.Click += (_, _) =>
             {
                 capturing = true;
-                keys.Content = "Tuşlara basın…";
+                keys.Content = "Tuş bekleniyor…";
                 keys.Focus();
             };
             keys.LostKeyboardFocus += (_, _) =>
@@ -215,7 +215,7 @@ namespace RobotWin.Studio.Pages
                 if (mods == ModifierKeys.None && !function && (cmd.Page == null || cmd.Page == PageShortcuts.Code))   // a page's own keys may be single letters (not the code page's: they would go into the code)
                 {
                     keys.Content = Shown();
-                    Workspace.Current.Status = "Tek bir tuş pencere kısayolu olamaz (yazarken çalışırdı): Ctrl, Alt ya da Shift ile birlikte basın; F1–F12 tek başına olur.";
+                    Workspace.Current.Status = "Tek tuş kısayol olamaz (F1–F12 dışında)";
                     return;
                 }
 
@@ -223,7 +223,7 @@ namespace RobotWin.Studio.Pages
                 Shortcuts.Set(cmd.Id, text);
                 Build();
                 var clash = Shortcuts.Clashes(cmd).FirstOrDefault();
-                Workspace.Current.Status = clash == null ? $"{cmd.Title}: {text}" : $"{cmd.Title}: {text} — {clash.Title} ile çakışıyor; ikisinden birini değiştirin.";
+                Workspace.Current.Status = clash == null ? $"{cmd.Title}: {text}" : $"{cmd.Title}: {text} — {clash.Title} ile çakışıyor";
             };
             Grid.SetColumn(keys, 1);
             g.Children.Add(keys);

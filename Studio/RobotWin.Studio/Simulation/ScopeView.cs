@@ -186,9 +186,7 @@ namespace RobotWin.Studio.Simulation
             if (Scope.Channels.All(c => c.Source == null))
             {
                 var hint = new FormattedText(
-                    RobotWin.Studio.Shell.Lang.T(Sim.IsActive
-                        ? "Probu bağlamak için şemada bir kabloya tıklayın (CH1, CH2…).\nCtrl + parçaya tıklama: akım probu."
-                        : "Simülasyonu başlatın, ardından ölçmek istediğiniz kabloya tıklayın."),
+                    RobotWin.Studio.Shell.Lang.T(Sim.IsActive ? "Prob bağlı değil" : "Simülasyon durdu"),
                     CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Typefaces.Ui, 12.5, SymbolRenderer.Brush(Muted), Dpi)
                 {
                     TextAlignment = TextAlignment.Center
