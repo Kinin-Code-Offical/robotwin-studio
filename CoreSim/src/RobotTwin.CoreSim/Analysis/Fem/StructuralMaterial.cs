@@ -153,9 +153,9 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// <summary>[malzeme-sicaklik] The free thermal strain from one temperature to another, ∫α(T) dT.</summary>
         public double FreeStrain(double fromC, double toC) => Alpha * (AlphaCurve?.Integral(fromC, toC) ?? toC - fromC);
 
-        /// <summary>[malzeme-sicaklik] Whether a temperature lies past one of its tables (the end value is used there).</summary>
+        /// <summary>[malzeme-sicaklik] Whether a temperature is hotter than one of its tables reach (the end value is used there; they start at the room's).</summary>
         public bool OutsideTables(double tempC) =>
-            new[] { ECurve, YieldCurve, UltimateCurve, ConductivityCurve, SpecificHeatCurve, AlphaCurve }.Any(c => c != null && !c.Covers(tempC));
+            new[] { ECurve, YieldCurve, UltimateCurve, ConductivityCurve, SpecificHeatCurve, AlphaCurve }.Any(c => c != null && tempC > c.High + 1e-9);
 
         /// <summary>Plain-language state of the material at a temperature.</summary>
         public string StateAt(double tempC)

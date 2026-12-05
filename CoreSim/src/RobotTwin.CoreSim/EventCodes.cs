@@ -123,6 +123,7 @@ namespace RobotTwin.CoreSim
         public const string CablesWithoutPhysics = "cables_without_physics";
         public const string InputReplaced = "input_replaced";
         public const string ModelLimit = "model_limit";   // [gecerlilik]
+        public const string ModelLimitBack = "model_limit_back";   // [gecerlilik-uyari]
         public const string GeometryStale = "geometry_stale";
         public const string FirmwareRunning = "firmware_running";
         public const string FirmwareLoadFailed = "firmware_load_failed";
@@ -294,7 +295,8 @@ namespace RobotTwin.CoreSim
             [SupplyRecovered] = "A part's supply came back into its working range.",
             [CablesWithoutPhysics] = "Some cables have no plug positions and run without cable physics.",
             [InputReplaced] = "A value the physics could not use (NaN or absurd) was replaced by the part's own.",
-            [ModelLimit] = "The run went past where a model was checked (a contact held over a millimetre in, a joint held a millimetre open): its numbers there are not to be trusted.",
+            [ModelLimit] = "The run went past where a model was checked (a contact held over a millimetre in, a joint held a millimetre open, Mach 0.3, a material's tables, a Biot number over 0.1, a mode under ten steps, a strain over 5 %): its numbers there are not to be trusted.",
+            [ModelLimitBack] = "The run came back within a model's range.",
             [GeometryStale] = "The baked geometry was made from another state of the world.",
             [FirmwareRunning] = "A board's program started.",
             [FirmwareLoadFailed] = "A board's program could not be loaded.",

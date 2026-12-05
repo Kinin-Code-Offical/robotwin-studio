@@ -212,7 +212,17 @@ Every other block of the stack is 2 mm off centre, so no interface is symmetric.
 
 ### Where the models stop being right
 
-Each model was checked over a range, and a run that leaves it says so itself. When a contact stays more than 1 mm in, or a joint stays 1 mm open, for a fifth of a second, a **validity** warning goes into the run's log once: the positions, loads and energy books there are not to be trusted. Headless, the same warning is the `model_limit` event and `model_limits` in `sim.status`. A blow, or parts placed into each other at the start, is pushed out within a few steps; the warning comes only under a load the solver cannot carry. Each solver's own error over the run is read with `sim.accuracy`.
+Each model was checked over a range, and a run that leaves it says so itself. When a contact stays more than 1 mm in, or a joint stays 1 mm open, for a fifth of a second, a **validity** warning goes into the run's log once: the positions, loads and energy books there are not to be trusted. Headless, the same warning is the `model_limit` event and `model_limits` in `sim.status`. A blow, or parts placed into each other at the start, is pushed out within a few steps; the warning comes only under a load the solver cannot carry. Each model's own range is checked the same way, and said once going past it and once (`model_limit_back`) coming back:
+
+| Model | Its range |
+| --- | --- |
+| Air (drag, lift, wings) | under Mach 0.3: incompressible |
+| Materials with temperature tables | no hotter than their tables reach (6061-T6: 327 °C for its specific heat, 371 °C for its strength; steel 1200 °C) |
+| A solid part at one temperature | Biot number h·L/k under 0.1 |
+| The step | the mechanism's fastest mode over 10 steps |
+| Flexible bodies | strain under 5 % |
+
+Each solver's own error over the run is read with `sim.accuracy`.
 
 The rigid contacts' mass-ratio limit (`ModelLimitTests`): a 5 cm box of 1 kg on a lighter one, 1 s:
 

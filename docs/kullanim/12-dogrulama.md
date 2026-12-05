@@ -212,7 +212,17 @@ Yığında bloklar ikide bir 2 mm kaydırılmıştır, hiçbir arayüz simetrik 
 
 ### Modellerin geçerlilik sınırları
 
-Bir model belli bir aralıkta sınanmıştır; dışına çıkan koşu bunu kendisi söyler. Bir temas 1 mm'den derinde ya da bir eklem 1 mm açık beşte bir saniye kalırsa koşunun günlüğüne bir kez **geçerlilik** uyarısı düşer: o bölgedeki konumlara, yüklere ve enerji defterine güvenilmez. Başsız koşuda aynı uyarı `model_limit` olayıdır ve `sim.status`'ta `model_limits` olarak durur. Bir darbe ya da başta birbirinin içine konmuş parçalar birkaç adımda dışarı itilir; uyarı yalnız çözücünün taşıyamadığı bir yükte çıkar. Her çözücünün kendi hatası koşu boyunca `sim.accuracy` ile okunur.
+Bir model belli bir aralıkta sınanmıştır; dışına çıkan koşu bunu kendisi söyler. Bir temas 1 mm'den derinde ya da bir eklem 1 mm açık beşte bir saniye kalırsa koşunun günlüğüne bir kez **geçerlilik** uyarısı düşer: o bölgedeki konumlara, yüklere ve enerji defterine güvenilmez. Başsız koşuda aynı uyarı `model_limit` olayıdır ve `sim.status`'ta `model_limits` olarak durur. Bir darbe ya da başta birbirinin içine konmuş parçalar birkaç adımda dışarı itilir; uyarı yalnız çözücünün taşıyamadığı bir yükte çıkar. Her modelin kendi aralığı da aynı biçimde denetlenir; dışına çıkınca bir kez, geri girince bir kez (`model_limit_back`) söylenir:
+
+| Model | Aralığı |
+| --- | --- |
+| Hava (sürükleme, kaldırma, kanatlar) | Mach 0,3'ün altı: sıkıştırılamaz |
+| Sıcaklık tablolu malzemeler | tablolarının ulaştığından sıcak değil (6061-T6: özgül ısıda 327 °C, dayanımda 371 °C; çelik 1200 °C) |
+| Tek sıcaklıkta tutulan katı parça | Biot sayısı h·L/k 0,1'in altında |
+| Adım | mekanizmanın en hızlı kipi 10 adımdan uzun |
+| Esnek gövdeler | şekil değiştirme %5'in altında |
+
+Her çözücünün kendi hatası koşu boyunca `sim.accuracy` ile okunur.
 
 Katı temasların kütle oranı sınırı (`ModelLimitTests`): 5 cm'lik, 1 kg'lık kutu kendisinden hafif bir kutunun üstünde, 1 s:
 
