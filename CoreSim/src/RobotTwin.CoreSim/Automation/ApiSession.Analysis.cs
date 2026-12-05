@@ -24,7 +24,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddAnalysisMethods()
         {
-            Add("analysis.run", "{seconds=2, accuracy: fast|standard|fine|reference = standard, rate=200, stress?: bool | [id], thermal?: bool | [id], firmware?} → özet", RunAnalysis);
+            Add("analysis.run", "{seconds=2, accuracy: fast|standard|fine|reference = standard, rate=200, stress?: bool | [id], thermal?: bool | [id], firmware?, fem?{method: auto|tet|beam, element_mm, cells, instants, mesh_check, modal}, heat?{cell_mm, convection_h, extend_s, frames}, cfd?: bool | {object, speed_m_s, axis, three_d, tunnel, direction_deg, elevation_deg, resolution, passes, smagorinsky, follow}, record?{bodies, joints, circuit, nodes}, uncertainty_runs?, time_step_check?, order_check?} → özet", RunAnalysis);
             Add("analysis.compare", "{path (.csv), time_column=time, channels: {column: channel}, tolerance?: {column: rms}, offset_s?, max_lag_s=0.5, out?} → {passed, channels:[{column, channel, samples, bias, rms, max_error, max_error_time, nrms, correlation, lag_s, tolerance, passed}], files}", CompareRecording);
             Add("analysis.channels", "{prefix?, group?, max=2000} → [{name, label, unit, group, count}]", p =>
             {
@@ -336,6 +336,7 @@ namespace RobotTwin.CoreSim.Automation
             };
             settings.Stress = Pick(p, "stress", world, settings.StressObjects);
             settings.Thermal = Pick(p, "thermal", world, settings.ThermalObjects);
+            Solvers(p, settings, world);
 
             using var cancel = new CancellationTokenSource();
             _stepping = true;   // sim.cancel stops it, and sim.status says how far it is
@@ -368,6 +369,89 @@ namespace RobotTwin.CoreSim.Automation
                 ["thermal"] = J.Strs(r.Thermal.Select(t => t.ObjectId)),
                 ["events"] = r.Events.Count,
             };
+        }
+
+        /// <summary>
+        /// [api-fem-cfd] Every setting of the app's analysis window reaches the API (an outside tester's 0.12 report: the FEM's
+        /// method, element size and modes, the heat grid and the whole air flow were the app's only): "fem", "heat" and
+        /// "cfd" objects (cfd: true takes its defaults), "record", "uncertainty_runs", "time_step_check", "order_check".
+        /// A key a slip away from one of them is refused with it, as a value out of its range.
+        /// </summary>
+        private static void Solvers(JsonObject? p, AnalysisSettings s, WorldDocument world)
+        {
+            if (Options(p, "fem", "method", "element_mm", "cells", "instants", "mesh_check", "modal") is { } fem)
+            {
+                if (J.Str(fem, "method") is { } m)
+                    s.StressMethod = m is "auto" or "tet" or "beam" ? m : throw ApiException.BadParam("fem.method", "one of auto | tet | beam");
+                if (J.Num(fem, "element_mm", 0, 1000) is { } el) s.StressElementSize = el / 1000;
+                if (J.Num(fem, "cells", 50, 500000) is { } cells) s.StressTargetCells = (int)cells;
+                if (J.Num(fem, "instants", 1, 1000) is { } inst) s.StressInstants = (int)inst;
+                s.StressMeshCheck = J.Bool(fem, "mesh_check", s.StressMeshCheck);
+                s.StressModal = J.Bool(fem, "modal", s.StressModal);
+            }
+
+            if (Options(p, "heat", "cell_mm", "convection_h", "extend_s", "frames") is { } heat)
+            {
+                if (J.Num(heat, "cell_mm", 0.05, 1000) is { } cell) s.ThermalCell = cell / 1000;
+                if (J.Num(heat, "convection_h", 0, 1e5) is { } h) s.ConvectionH = h;
+                if (J.Num(heat, "extend_s", 0, 1e6) is { } ext) s.ThermalExtend = ext;
+                if (J.Num(heat, "frames", 2, 5000) is { } fr) s.ThermalFrames = (int)fr;
+            }
+
+            if (J.Get(p, "cfd") is JsonValue on && on.TryGetValue(out bool flag)) s.Aero = flag;
+            else if (Options(p, "cfd", "object", "speed_m_s", "axis", "three_d", "tunnel", "direction_deg", "elevation_deg", "resolution", "passes", "smagorinsky", "follow") is { } cfd)
+            {
+                s.Aero = true;
+                if (J.Str(cfd, "object") is { } key)
+                    s.AeroObject = (world.Find(key) ?? world.Objects.FirstOrDefault(x => string.Equals(x.Name, key, StringComparison.OrdinalIgnoreCase))
+                                    ?? throw ApiException.Missing("object", key, world.Objects.SelectMany(o => new[] { o.Id, o.Name }))).Id;
+                if (J.Num(cfd, "speed_m_s", 0, 400) is { } v) s.AeroSpeed = v;
+                if (J.Str(cfd, "axis") is { } axis)
+                    s.AeroAxis = axis is "+X" or "-X" or "+Y" or "-Y" or "+Z" or "-Z" ? axis : throw ApiException.BadParam("cfd.axis", "one of +X | -X | +Y | -Y | +Z | -Z");
+                s.Aero3D = J.Bool(cfd, "three_d", s.Aero3D);
+                s.AeroTunnel = J.Bool(cfd, "tunnel", s.AeroTunnel);
+                if (J.Num(cfd, "direction_deg", -360, 360) is { } dir) s.AeroDirectionDeg = dir;
+                if (J.Num(cfd, "elevation_deg", -90, 90) is { } el) s.AeroElevationDeg = el;
+                if (J.Num(cfd, "resolution", 8, 512) is { } res) s.AeroResolution = (int)res;
+                if (J.Num(cfd, "passes", 1, 1000) is { } passes) s.AeroPasses = passes;
+                if (J.Num(cfd, "smagorinsky", 0, 1) is { } cs) s.AeroSmagorinsky = cs;
+                s.AeroFollow = J.Bool(cfd, "follow", s.AeroFollow);
+            }
+
+            // the flat flow needs a body: as the app's air preset, the first that moves (it ran nothing, silently)
+            if (s.Aero && !s.Aero3D && s.AeroObject == null)
+                s.AeroObject = world.Objects.FirstOrDefault(o => !o.IsStatic && (o.Kind == WorldObjectKind.Body || o.Kind == WorldObjectKind.Model))?.Id
+                               ?? throw ApiException.BadParam("cfd", "no body moves in this world: give cfd.object, or cfd.three_d");
+
+            if (Options(p, "record", "bodies", "joints", "circuit", "nodes") is { } rec)
+            {
+                s.RecordBodies = J.Bool(rec, "bodies", s.RecordBodies);
+                s.RecordJoints = J.Bool(rec, "joints", s.RecordJoints);
+                s.RecordCircuit = J.Bool(rec, "circuit", s.RecordCircuit);
+                s.RecordNodes = J.Bool(rec, "nodes", s.RecordNodes);
+            }
+
+            if (J.Num(p, "uncertainty_runs", 0, 1000) is { } runs) s.UncertaintyRuns = (int)runs;
+            s.TimeStepCheck = J.Bool(p, "time_step_check", s.TimeStepCheck);
+            s.OrderCheck = J.Bool(p, "order_check", s.OrderCheck);
+        }
+
+        /// <summary>An options object of analysis.run, its keys checked: one a slip away from a known one is refused with it.</summary>
+        private static JsonObject? Options(JsonObject? p, string key, params string[] known)
+        {
+            if (J.Get(p, key) is not { } node) return null;
+            if (node is not JsonObject o) throw ApiException.BadParam(key, "expected {" + string.Join(", ", known) + "}");
+            foreach (var kv in o)
+                if (!known.Contains(kv.Key))
+                {
+                    var e = ApiException.BadParam(key + "." + kv.Key, "not a setting of " + key + (ApiException.Closest(kv.Key, known) is { } close ? " — did you mean '" + close + "'?" : string.Empty)
+                                                                     + " (its settings: " + string.Join(", ", known) + ")");
+                    e.Received = kv.Key;
+                    if (ApiException.Closest(kv.Key, known) is { } c) e.Suggestions.Add(c);
+                    throw e;
+                }
+
+            return o;
         }
 
         /// <summary>"stress": true takes every body that can be solved; a list names them (ids or names).</summary>
