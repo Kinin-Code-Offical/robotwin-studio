@@ -116,25 +116,29 @@ takılı, pilin iki ucu motorun A ve B'sine kablolu. Kurulum: 5 Aralık, ayrı t
    - Parça aramasında "TT" yazınca TT motoru listede yok, PTC sigorta ve diyotlar önde; "TT motor" bulur. *Açık.*
 3. Kablolar pinden pine çekildi (+ → motorun sol ucu, − → sağ ucu); yollar düzgün. Kaydedildi.
 4. + → Part iki kez: kutu ("Sehpa") ve Ø65 × 26 mm silindir ("Tekerlek"); gezginden Rename ile adlandırıldı.
-   - Parça düzenleyicisi açık ve etkinken sekme çubuğunda parçanın sekmesi yok, yalnız "Circuit" var. *Açık.*
+   - Parça düzenleyicisi açık ve etkinken sekme çubuğunda parçanın sekmesi yok, yalnız "Circuit" var.
+     **Düzeltildi** (03041b7d; doğrulandı: "Kol" ve "Top" kendi sekmelerinde, aralarında geçiş).
 5. + → Assembly: boş montaj açıldı; şeritte Çalıştır yok, "Dünyada dene" var.
    - Devre, Sehpa ve Tekerlek gezginden sürüklenerek montaja kondu (sürükleme yavaş yapılınca alıyor).
    - Montajda gövdeler parça dosyasının adıyla değil içindeki nesnenin adıyla görünüyor: "Box", "Cylinder"
-     ("Sehpa", "Tekerlek" beklenirdi). *Açık.*
+     ("Sehpa", "Tekerlek" beklenirdi). **Düzeltildi** (f768cdca; doğrulandı: sarkaçta "Kol", "Top", "Yatak").
    - İngilizce arayüzde kablo adları yarı Türkçe: "BT1 Batarya + → M1 DC Motor A"; ağaç "BT1 Battery" derken
-     denetçinin başlığı "BT1 Batarya". *Açık.*
+     denetçinin başlığı "BT1 Batarya". **Düzeltildi** (f768cdca: kütüphane parçalarının adları arayüz dilinden;
+     önceden eklenenler eski adını koruyor, yeni eklenende henüz denenmedi).
 6. Bağlar (B, hedef sahne ağacından):
    - Tekerlek → M1 DC Motor: menü temiz ("Motor shaft: seat its end on it", "fix where it is", "fix to its body",
      Hinge, Slider …). İlk denemede seçilen satır uygulanmadı, ikincide "Cylinder ⇒ M1 DC Motor attached" geldi.
-     *Gözlem.*
+     **Düzeltildi** (03041b7d; doğrulandı, 3. turdaki 5. adıma bakın).
    - **Tekerlek mile oturmadı.** "seat its end on it" sonrası silindir ekseni dik, motorun yanında yere yatık
      kaldı (konum z −2 mm, zemine giriyor); motorun mili yatay. Şablonda tekerlek mile dik takılı. *Açık: montaj
      bağ aracı.*
    - M1 DC Motor → Box: "Box · fix to its body" ile sabitlendi.
    - Denetçideki "Fixed (anchored to the ground/table)" anahtarı üç tıkta da açılmadı; şeritteki Pin düğmesi
-     sehpayı sabitledi ("Fixed: Box") ve anahtar ancak o zaman açık göründü. *Açık.*
+     sehpayı sabitledi ("Fixed: Box") ve anahtar ancak o zaman açık göründü. **Kapandı:** Claude penceresinin
+     görünmez kaplaması tıklamayı alıyordu; pencere sola taşınınca anahtar çalıştı.
 7. Dünyada dene: projede "World" açıldı, montaj dosyasına bağlı kondu ("matches its project"); kaydedildi.
-   - Gezginde devre montajda kullanıldığı hâlde "not used" yazıyor. *Açık.*
+   - Gezginde devre montajda kullanıldığı hâlde "not used" yazıyor. **Düzeltildi** (f768cdca; doğrulandı:
+     "in 1 assembly · in 1 world").
 8. Kıyas (`docs/gelistirici/test/kiyas/motor-tekerlek/`, `kiyas_motor_tekerlek.py`): iki dünya aynı başsız
    deneyle (4 s, 5 ms örnek), her biri kendi nesne adlarıyla. İlk koşuda sıfırdan kurulanın tekerleği dönmüyordu
    (6. adım).
@@ -177,7 +181,7 @@ f768cdca'dan sonraki derleme, ayrı test profili, İngilizce arayüz, RobotWin p
    - Ctrl+O penceresi test profilinin değil kullanıcının gerçek Belgeler klasörünü açtı (Open project doğru yeri
      açıyor). *Açık.*
 2. Üç parça: Yatak (20 × 20 × 24 mm kutu), Kol (12 × 3 × 286 mm kutu), Top (Ø40 küre); Rename ile adlandırıldı.
-   Parça düzenleyicisinde sekme yine yok (sekmede "New Circuit"). *Açık (2. turdaki 6).*
+   Parça düzenleyicisinde sekme yine yok (sekmede "New Circuit"). **Düzeltildi** (03041b7d, doğrulandı).
 3. + → Assembly; üç parça gezginden sürüklendi: adlar artık doğru ("Kol", "Top", "Yatak").
 4. Konum, dönüş ve malzeme denetçiden yazıldı (Yatak 0, 0, 396 mm, ALUMINIUM, Pin ile sabit; Kol 3, 0, 413,2 mm,
    dönüş Y 210° → 180, −30, 180 olarak gösterildi; Top −150, 0, 128,2 mm, STEEL).
@@ -188,7 +192,10 @@ f768cdca'dan sonraki derleme, ayrı test profili, İngilizce arayüz, RobotWin p
 5. Bağlar (B, hedef ağaçtan):
    - Top → Kol "fix to its body": **ilk tıklama yine uygulanmadı**; o anda durum çubuğu "Mass changed" dedi: menü
      açıkken denetçideki kütle kutusu odağı kaybedip değerini işledi ve yeniden çizim menünün tıklamasını yuttu.
-     İkinci denemede "Top ⇒ Kol attached". *Açık (2. turdaki 7).*
+     İkinci denemede "Top ⇒ Kol attached". **Düzeltildi** (03041b7d): aynı adımlar, kütle kutuları gerçekten
+     değiştirilip Enter'la işlendikten sonra, menünün ilk seçimi ilk tıkta uygulandı ("Top → Yatak attached").
+   - Gözlem: Kol'a bağlı Top Yatak'a bağlanınca önceki "Top ⇐ Kol" bağı bildirimsiz kalktı (bir parçanın tek
+     bağı olabiliyor gibi). *İncelenecek.*
    - Kol → Yatak "Hinge": kuruldu, ama bağ listesinde kullanıcının adı çevrildi: "Arm ⇐ Yatak". *Açık.*
    - **Menteşe hep dikey eksenle kuruluyor:** dosyada eksen (0, 0, 1), tutturma noktası kolun orijininde; görünümde
      sarı dikey çizgi. Ekseni ya da noktayı seçecek bir yer yok (menü sormuyor, denetçide bağ bölümü yok): çıkmaz yol.
