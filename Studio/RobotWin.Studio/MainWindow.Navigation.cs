@@ -451,6 +451,7 @@ namespace RobotWin.Studio
             if (page == "code") _code.SnapshotBuildAndRun(fault);
             if (fault == "montaj-e2e" && App.SnapshotPath != null) RunMontajCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [assembly]
             if (fault == "nav-e2e" && App.SnapshotPath != null) RunNavigationCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [proje-gezinme]
+            if (fault == "montaj-ortam" && App.SnapshotPath != null) RunMontajEnvironmentCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [montaj-ortami]
             if (fault == "guide") StartGuide();   // [guide] the card at its first step
             if (fault == "quicksetup") QuickSetup.Show(this);   // [quicksetup] the first start's window (nothing is saved)
             if (fault == "palette")   // [favorites] the palette with two starred commands and one run lately (this run only: nothing is saved)
