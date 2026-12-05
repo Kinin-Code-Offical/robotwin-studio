@@ -94,6 +94,17 @@ namespace RobotTwin.CoreSim.Automation
             Fresh();
         }
 
+        /// <summary>
+        /// [api-malzeme] The material an op names, if it names one: a material the world's models know (its structure's or its
+        /// surface's name, in either language), or refused with the likely one.
+        /// </summary>
+        internal static string? MaterialOf(JsonObject? op, string param = "material")
+        {
+            if (!(J.Str(op, param) is { } m)) return null;
+            if (Analysis.Fem.StructuralMaterial.IsKnown(m) || Mechanics.Materials.IsKnown(m)) return m;
+            throw ApiException.UnknownMaterial(m, Analysis.Fem.StructuralMaterial.Names.Concat(Mechanics.Materials.Names), param);
+        }
+
         private JsonNode? EditOne(WorldDocument doc, JsonObject op)
         {
             string kind = J.ReqStr(op, "op");
@@ -120,7 +131,7 @@ namespace RobotTwin.CoreSim.Automation
                     double radius = J.Num(op, "radius", 0.01, 1000) ?? 1.0;
                     double least = J.Num(op, "size_min", 0.002, 100) ?? 0.05, most = J.Num(op, "size_max", 0.002, 100) ?? 0.15;
                     if (most < least) throw ApiException.BadParam("size_max", "must be at least size_min");
-                    var made = WorldScatter.Scatter(doc, shape, count, at.X, at.Y, radius, least, most, J.Int(op, "seed", 1), J.Str(op, "material") ?? "PLA",
+                    var made = WorldScatter.Scatter(doc, shape, count, at.X, at.Y, radius, least, most, J.Int(op, "seed", 1), MaterialOf(op) ?? "PLA",
                         J.Get(op, "fixed") == null || J.Bool(op, "fixed", true));
                     return J.Strs(made.Select(o => o.Id));
                 }
@@ -131,7 +142,7 @@ namespace RobotTwin.CoreSim.Automation
                     if (!new[] { "box", "plate", "cylinder", "sphere", "wheel" }.Contains(shape)) throw ApiException.BadParam("shape", "one of box | plate | cylinder | sphere | wheel");
                     var size = J.Vec(op, "size", 100) ?? new Vec3(0.1, 0.1, 0.1);
                     if (size.X <= 0 || size.Y <= 0 || size.Z <= 0) throw ApiException.BadParam("size", "every side must be above 0 (m)");
-                    var o = doc.AddBody(shape, size.X, size.Y, size.Z, Pose(op, new WorldPose()), J.Str(op, "material") ?? "PLA");
+                    var o = doc.AddBody(shape, size.X, size.Y, size.Z, Pose(op, new WorldPose()), MaterialOf(op) ?? "PLA");
                     Common(doc, o, op);
                     return o.Id;
                 }
@@ -383,7 +394,7 @@ namespace RobotTwin.CoreSim.Automation
 
             if (J.Get(op, "fixed") is { }) o.IsStatic = J.Bool(op, "fixed", false);
             if (J.Num(op, "mass_g", 0, 1e9) is { } grams) o.MassKg = grams > 0 ? grams / 1000 : null;
-            if (J.Str(op, "material") is { } material && o.Kind == WorldObjectKind.Body) o.Material = material;
+            if (MaterialOf(op) is { } material && o.Kind == WorldObjectKind.Body) o.Material = material;
             if (J.Get(op, "position") is { } || J.Get(op, "rpy_deg") is { }) o.Pose = Pose(op, o.Pose.Clone());
             if (J.Get(op, "params") is { } raw)
             {

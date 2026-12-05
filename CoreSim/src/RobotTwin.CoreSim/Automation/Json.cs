@@ -124,6 +124,29 @@ namespace RobotTwin.CoreSim.Automation
         /// </summary>
         public static ApiException UnknownPart(string typed, IEnumerable<string> ids)
         {
+            var (close, holding) = Likely(typed, ids);
+            string text = "Part '" + typed + "' not found" + (close != null ? " — did you mean '" + close + "'?" : string.Empty)
+                          + (holding.Count > 0 ? " (like it: " + string.Join(", ", holding.Take(10)) + (holding.Count > 10 ? ", … " + holding.Count + " in all" : string.Empty) + ")" : string.Empty)
+                          + "; parts.list {query} searches the library";
+            return new ApiException(NotFound, text, "unknown_part");
+        }
+
+        /// <summary>
+        /// [api-malzeme] A material no model knows, with the likely one: a body of "xyz" was taken and ran as plastic, silently
+        /// (an outside tester's 0.12.0 run).
+        /// </summary>
+        public static ApiException UnknownMaterial(string typed, IEnumerable<string> names, string param)
+        {
+            var all = names.ToList();
+            var (close, _) = Likely(typed, all);
+            string text = "Material '" + typed + "' is not known" + (close != null ? " — did you mean '" + close + "'?" : string.Empty)
+                          + " (known: " + string.Join(", ", all.Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x, StringComparer.OrdinalIgnoreCase)) + ")";
+            return new ApiException(InvalidParams, text, "unknown_material", param);
+        }
+
+        /// <summary>The likeliest of <paramref name="ids"/> for what was typed, and the others like it.</summary>
+        private static (string? Close, List<string> Like) Likely(string typed, IEnumerable<string> ids)
+        {
             var all = ids.Where(i => !string.IsNullOrEmpty(i)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             string lower = typed.ToLowerInvariant();
             // an id holding all of what was typed ("18650" → "bat-18650") is the likeliest, the shortest such first
@@ -143,10 +166,7 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             if (close != null) holding.Remove(close);
-            string text = "Part '" + typed + "' not found" + (close != null ? " — did you mean '" + close + "'?" : string.Empty)
-                          + (holding.Count > 0 ? " (like it: " + string.Join(", ", holding.Take(10)) + (holding.Count > 10 ? ", … " + holding.Count + " in all" : string.Empty) + ")" : string.Empty)
-                          + "; parts.list {query} searches the library";
-            return new ApiException(NotFound, text, "unknown_part");
+            return (close, holding);
         }
 
         /// <summary>The longest run of letters two names share.</summary>

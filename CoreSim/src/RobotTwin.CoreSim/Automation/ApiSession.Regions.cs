@@ -48,7 +48,8 @@ namespace RobotTwin.CoreSim.Automation
                     }
 
                     string? material = J.Str(r, "material");
-                    if (material != null && !StructuralMaterial.IsKnown(material)) throw ApiException.BadParam(at + ".material", "not a known material");
+                    if (material != null && !StructuralMaterial.IsKnown(material))
+                        throw ApiException.UnknownMaterial(material, StructuralMaterial.Names, at + ".material");   // [api-malzeme] with the likely one
                     regions.Add(new MeshRegion
                     {
                         Name = J.Str(r, "name") ?? "bölge " + (i + 1),

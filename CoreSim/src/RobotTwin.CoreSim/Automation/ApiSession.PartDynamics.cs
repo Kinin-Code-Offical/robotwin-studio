@@ -150,7 +150,7 @@ namespace RobotTwin.CoreSim.Automation
             if (force.Length <= 0) throw ApiException.BadParam("force", "a load that is not zero");
             var study = new PartStudy
             {
-                Material = J.Str(p, "material") ?? (string.IsNullOrWhiteSpace(o.Material) ? "PLA" : o.Material),
+                Material = MaterialOf(p) ?? (string.IsNullOrWhiteSpace(o.Material) ? "PLA" : o.Material),
                 ElementSize = J.Num(p, "element_size") ?? 0
             };
             study.Fixtures.Add(new StudyFixture { Faces = fixedFaces });

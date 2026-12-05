@@ -75,6 +75,24 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Contains("parts.list", m);
         }
 
+        /// <summary>
+        /// [api-malzeme] A material the world does not know is refused with the likely one (an outside tester's 0.12.0 run: a
+        /// body of "xyz" was taken and ran as plastic, silently); one it knows, in either language, is taken.
+        /// </summary>
+        [Fact]
+        public void AnUnknownMaterialIsRefusedWithTheLikelyOne()
+        {
+            using var w = new ApiSession();
+            Assert.Null(Request(w, "world.load", "{\"example\":\"empty\",\"firmware\":false}")["error"]);
+            var r = Request(w, "world.edit", "{\"ops\":[{\"op\":\"add_body\",\"material\":\"steeel\"}]}");
+            Assert.Equal("unknown_material", (string)r["error"]!["data"]!["reason"]!);
+            Assert.Contains("did you mean 'steel'?", (string)r["error"]!["message"]!);
+            Assert.Equal("unknown_material", (string)Request(w, "world.edit", "{\"ops\":[{\"op\":\"add_body\",\"material\":\"xyz\"}]}")["error"]!["data"]!["reason"]!);
+            Assert.Equal("unknown_material", (string)Request(w, "world.edit", "{\"ops\":[{\"op\":\"scatter\",\"count\":2,\"material\":\"plasstic\"}]}")["error"]!["data"]!["reason"]!);
+            Assert.Null(Request(w, "world.edit", "{\"ops\":[{\"op\":\"add_body\",\"name\":\"Kutu\",\"material\":\"ÇELİK\"},{\"op\":\"add_body\",\"material\":\"aluminium\"},{\"op\":\"add_body\",\"material\":\"rubber\"}]}")["error"]);
+            Assert.Equal("unknown_material", (string)Request(w, "world.edit", "{\"ops\":[{\"op\":\"set\",\"id\":\"Kutu\",\"material\":\"xyz\"}]}")["error"]!["data"]!["reason"]!);
+        }
+
         [Fact]
         public void AnUnknownNodeIsNotFoundWithTheNetsThereAre()
         {
