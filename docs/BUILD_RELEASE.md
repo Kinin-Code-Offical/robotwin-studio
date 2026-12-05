@@ -65,6 +65,9 @@ An installation recorded in *Apps* (Windows) is found again: a newer setup updat
 | `/REPORT=<file.json>` | write what the run did: the version, the kind, where, the language, each component (its file, size, SHA-256, whether it matched, where it came from, how many files it installed), how long it took and the error, if any |
 | `/VERSION=<x.y.z>` | install another release: its setup is fetched from that release, checked against the SHA-256 GitHub records for it and run with the other switches; `/DRYRUN` fetches and checks it only |
 | `--help`, `/?` | these switches and this release's components (`app`, `dotnet`, `arduino`, `occt`) with their sizes |
+| `/SNAPSHOT=<file.bmp> [/PAGE=type\|parts\|where\|work\|done] [/THEME=dark\|light]` | for checking the look: the window opened off screen (no focus taken), the page drawn into a BMP (the work page with sample progress) and closed; nothing is installed |
+
+The window follows Windows' light or dark apps setting (its title bar too) with the app's tones and font (Segoe UI Variable Text on Windows 11), a thin band with the steps, flat buttons, and Full, Lite and Custom side by side.
 
 Offline installation: put the `.rwpack` files next to the setup (or anywhere, with `/SOURCE=`); each one found with the right size is checked and used, the rest are downloaded. Default folders: `%LOCALAPPDATA%\Programs\RobotWin Studio` (this user), `%ProgramFiles%\RobotWin Studio` (all users), `RobotWin Studio` beside the setup (portable). File associations are registered by running `RobotWinStudio.exe --register-file-types` (and removed with `--unregister-file-types`).
 

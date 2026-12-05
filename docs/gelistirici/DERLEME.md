@@ -75,6 +75,9 @@ Windows *Uygulamalar* listesine kaydedilmiş bir kurulum yeniden bulunur: yeni b
 | `/REPORT=<dosya.json>` | çalışmanın ne yaptığını yaz: sürüm, tür, yer, dil, her bileşen (dosyası, boyutu, SHA-256'sı ve tutup tutmadığı, nereden geldiği, kaç dosya kurduğu), ne kadar sürdüğü ve varsa hata |
 | `/VERSION=<x.y.z>` | başka bir sürümü kur: o sürümün kurulum programı kendi sürümünden alınır, GitHub'ın onun için kaydettiği SHA-256 ile denetlenir ve öbür anahtarlarla çalıştırılır; `/DRYRUN` yalnız alır ve denetler |
 | `--help`, `/?` | bu anahtarlar ve bu sürümün bileşenleri (`app`, `dotnet`, `arduino`, `occt`) boyutlarıyla |
+| `/SNAPSHOT=<dosya.bmp> [/PAGE=type\|parts\|where\|work\|done] [/THEME=dark\|light]` | görünümü denetlemek için: pencere ekran dışında açılır (odak almaz), sayfa bir BMP'ye çizilir (kurulum sayfası örnek ilerlemeyle) ve kapanır; hiçbir şey kurulmaz |
+
+Pencere Windows'un uygulamalar için açık ya da koyu ayarını (başlık çubuğu da) uygulamanın tonları ve yazı tipiyle (Windows 11'de Segoe UI Variable Text) izler: adımları gösteren ince bir bant, düz düğmeler, yan yana Tam, Hafif ve Özel.
 
 İnternetsiz kurulum: `.rwpack` dosyalarını kurulum programının yanına koyun (ya da herhangi bir yere, `/SOURCE=` ile); doğru boyutta bulunan her biri denetlenip kullanılır, kalanlar indirilir. Varsayılan klasörler: `%LOCALAPPDATA%\Programs\RobotWin Studio` (bu kullanıcı), `%ProgramFiles%\RobotWin Studio` (tüm kullanıcılar), kurulum programının yanında `RobotWin Studio` (taşınabilir). Dosya ilişkilendirmeleri `RobotWinStudio.exe --register-file-types` ile kaydedilir (`--unregister-file-types` ile kaldırılır).
 

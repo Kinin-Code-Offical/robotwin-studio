@@ -4247,7 +4247,8 @@ asamalar:
     alan: Kurulum
     oncelik: P1
     kim: Ana oturum
-    durum: yapilacak
+    durum: bitti
+    kanit: 'Installer/setup.cpp InitTheme (Windows light/dark, dark title bar, app tones and font), thin band with steps, flat buttons (WM_DRAWITEM), themed check boxes (NM_CUSTOMDRAW), kinds side by side; /SNAPSHOT pages in both themes'
     not: '5 Aralık''ta kullanıcının paylaştığı kurulum değerlendirmesinden eklendi.'
   - id: kurulum-ilerleme
     baslik: 'Kurulumda ayrıntılı ilerleme'

@@ -42,6 +42,9 @@
 #include <shobjidl.h>
 #include <objbase.h>
 #include <shellapi.h>
+#include <dwmapi.h>
+#include <uxtheme.h>
+#include <vssym32.h>
 #include <compressapi.h>
 #include <winhttp.h>
 #include <bcrypt.h>
@@ -71,6 +74,8 @@
 #pragma comment(lib, "winhttp.lib")
 #pragma comment(lib, "bcrypt.lib")
 #pragma comment(lib, "version.lib")
+#pragma comment(lib, "dwmapi.lib")
+#pragma comment(lib, "uxtheme.lib")
 #pragma comment(linker, "\"/manifestdependency:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
 
 namespace fs = std::filesystem;
@@ -131,17 +136,17 @@ struct PartText
 static const PartText PartTexts[] =
 {
     { L"app", L"RobotWin Studio", L"RobotWin Studio",
-      L"Uygulama: devre, PCB, kod, 3B model, montaj ve dünya; örnekler ve kılavuz. Her kurulumda var.",
-      L"The application: circuit, PCB, code, 3D model, assembly and world; examples and the guide. Always installed." },
+      L"Devre, PCB, kod, 3B model, montaj, dünya; örnekler ve kılavuz",
+      L"Circuit, PCB, code, 3D model, assembly, world; examples and the guide" },
     { L"dotnet", L".NET 10 çalışma zamanı", L".NET 10 runtime",
-      L"Uygulamanın kendi .NET 10 kopyası, kendi klasöründe. Bilgisayarda .NET 10 Masaüstü Çalışma Zamanı yoksa gerekir.",
-      L"The app's own copy of .NET 10, in its folder. Needed when the PC has no .NET 10 Desktop Runtime." },
+      L"Uygulamanın kendi .NET 10'u, kendi klasöründe",
+      L"The app's own .NET 10, in its folder" },
     { L"arduino", L"Arduino derleyicisi", L"Arduino compiler",
-      L"arduino-cli ve AVR çekirdeği: Uno ve Nano kodu internetsiz derlenir. Yoksa kendi arduino-cli'niz kullanılır.",
-      L"arduino-cli with the AVR core: Uno and Nano code builds offline. Without it, your own arduino-cli is used." },
+      L"arduino-cli ve AVR çekirdeği · internetsiz derleme",
+      L"arduino-cli and the AVR core · offline builds" },
     { L"occt", L"STEP / IGES desteği", L"STEP / IGES support",
-      L"Open CASCADE köprüsü: STEP, IGES ve BREP modellerini açar, STEP olarak kaydeder.",
-      L"The Open CASCADE bridge: opens STEP, IGES and BREP models and saves STEP." },
+      L"Open CASCADE · STEP, IGES, BREP açma; STEP kaydetme",
+      L"Open CASCADE · opens STEP, IGES, BREP; saves STEP" },
 };
 
 static const PartText* TextOf(const std::wstring& id)
@@ -1882,6 +1887,55 @@ static std::thread g_worker;
 static std::wstring g_result;
 
 static int Dp(int v) { return MulDiv(v, g_dpi, 96); }
+
+// [kurulum-gorunum] The app's look: Windows' light or dark (Settings → Personalisation → Colours), the app's own tones
+// (its graphite surfaces, or its light ones), the app's font, a thin band, flat buttons and a small step indicator.
+struct SetupPalette
+{
+    COLORREF bg, band, field, text, muted, border, primary, onPrimary;
+};
+
+static bool g_dark = false;
+static SetupPalette g_pal{};
+static HBRUSH g_bgBrush = nullptr, g_bandBrush = nullptr, g_fieldBrush = nullptr;
+static const int BandHeight = 56;
+
+static void InitTheme()
+{
+    DWORD light = 1, size = sizeof(light);
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &size) != ERROR_SUCCESS) light = 1;
+    g_dark = light == 0;
+    std::wstring forced = Lower(ArgValue(L"/THEME="));   // /THEME=dark|light: a snapshot's own
+    if (forced == L"dark" || forced == L"light") g_dark = forced == L"dark";
+    g_pal = g_dark
+        ? SetupPalette{ RGB(0x16, 0x16, 0x18), RGB(0x1C, 0x1C, 0x1F), RGB(0x22, 0x22, 0x26), RGB(0xED, 0xED, 0xEF), RGB(0x94, 0x94, 0x9D), RGB(0x32, 0x32, 0x37), RGB(0xED, 0xED, 0xEF), RGB(0x16, 0x16, 0x18) }
+        : SetupPalette{ RGB(0xF7, 0xF7, 0xF8), RGB(0xEE, 0xEE, 0xF0), RGB(0xFF, 0xFF, 0xFF), RGB(0x1C, 0x1C, 0x21), RGB(0x58, 0x58, 0x60), RGB(0xD4, 0xD4, 0xDA), RGB(0x1C, 0x1C, 0x21), RGB(0xF7, 0xF7, 0xF8) };
+    g_bgBrush = CreateSolidBrush(g_pal.bg);
+    g_bandBrush = CreateSolidBrush(g_pal.band);
+    g_fieldBrush = CreateSolidBrush(g_pal.field);
+}
+
+static int CALLBACK FontFound(const LOGFONTW*, const TEXTMETRICW*, DWORD, LPARAM found)
+{
+    *(bool*)found = true;
+    return 0;
+}
+
+/// The app's font (Segoe UI Variable Text on Windows 11), else Segoe UI.
+static const wchar_t* UiFace()
+{
+    static const wchar_t* face = nullptr;
+    if (face) return face;
+    bool found = false;
+    LOGFONTW lf{};
+    lf.lfCharSet = DEFAULT_CHARSET;
+    wcscpy_s(lf.lfFaceName, L"Segoe UI Variable Text");
+    HDC dc = GetDC(nullptr);
+    EnumFontFamiliesExW(dc, &lf, FontFound, (LPARAM)&found, 0);
+    ReleaseDC(nullptr, dc);
+    face = found ? L"Segoe UI Variable Text" : L"Segoe UI";
+    return face;
+}
 static HWND ItemOf(int id) { return GetDlgItem(g_wnd, id); }
 static void SetText(int id, const std::wstring& t) { SetWindowTextW(ItemOf(id), t.c_str()); }
 static bool Checked(int id) { return IsDlgButtonChecked(g_wnd, id) == BST_CHECKED; }
@@ -1897,21 +1951,30 @@ static std::wstring GetText(int id)
 static HWND Add(HWND parent, unsigned pages, const wchar_t* cls, const wchar_t* tr, const wchar_t* en, DWORD style, int x, int y, int w, int h, int id, HFONT font = nullptr)
 {
     if (_wcsicmp(cls, L"STATIC") == 0) style |= SS_NOPREFIX;   // "Apps & features" as written
+    // [kurulum-gorunum] the band is 28 px thinner: what is under it moves up; push buttons are drawn flat (WM_DRAWITEM)
+    if (y >= 96) y -= 84 - BandHeight;
+    bool button = _wcsicmp(cls, L"BUTTON") == 0;
+    DWORD type = style & BS_TYPEMASK;
+    if (button && (type == BS_PUSHBUTTON || type == BS_DEFPUSHBUTTON)) style = (style & ~BS_TYPEMASK) | BS_OWNERDRAW;
     HWND c = CreateWindowExW(0, cls, tr ? Tx(tr, en) : L"", WS_CHILD | style, Dp(x), Dp(y), Dp(w), Dp(h), parent, (HMENU)(INT_PTR)id, GetModuleHandleW(nullptr), nullptr);
     SendMessageW(c, WM_SETFONT, (WPARAM)(font ? font : g_font), TRUE);
+    if (g_dark)
+    {
+        if (_wcsicmp(cls, L"COMBOBOX") == 0) SetWindowTheme(c, L"DarkMode_CFD", nullptr);
+        else if (!(button && (style & BS_TYPEMASK) == BS_OWNERDRAW) && _wcsicmp(cls, L"STATIC") != 0) SetWindowTheme(c, L"DarkMode_Explorer", nullptr);
+    }
     g_items.push_back({ c, pages, tr, en });
     return c;
 }
 
 static std::wstring SourceText()
 {
-    if (!g_opt.source.empty()) return std::wstring(Tx(L"Kaynak: ", L"Source: ")) + g_opt.source + Tx(L"  ·  her dosya SHA-256 ile doğrulanır", L"  ·  every file is checked with SHA-256");
+    if (!g_opt.source.empty()) return std::wstring(Tx(L"Kaynak: ", L"Source: ")) + g_opt.source + L" · SHA-256";
     bool allLocal = true;
     for (auto* c : Chosen(g_opt))
         if (FindLocal(*c, g_opt).empty()) allLocal = false;
-    if (allLocal) return Tx(L"Kaynak: eldeki bileşen dosyaları (internet gerekmez); her dosya SHA-256 ile doğrulanır.", L"Source: the component files at hand (no internet needed); every file is checked with SHA-256.");
-    return std::wstring(Tx(L"Kaynak: GitHub · ", L"Source: GitHub · ")) + RW_REPO + L" · v" + AppVersion +
-           Tx(L"\nHer dosya SHA-256 ile doğrulanır; yarım kalan indirme kaldığı yerden sürer.", L"\nEvery file is checked with SHA-256; a broken download goes on where it stopped.");
+    if (allLocal) return Tx(L"Kaynak: eldeki dosyalar · internetsiz · SHA-256", L"Source: the files at hand · offline · SHA-256");
+    return std::wstring(Tx(L"Kaynak: GitHub · ", L"Source: GitHub · ")) + RW_REPO + L" · v" + AppVersion + L" · SHA-256";
 }
 
 static void UpdateDynamic()
@@ -1923,9 +1986,9 @@ static void UpdateDynamic()
         for (auto& id : SetOf(k, g_opt.components)) s += Part(id)->size;
         return s;
     };
-    SetText(IdFull, std::wstring(Tx(L"Tam (önerilen)", L"Full (recommended)")) + L"   ·   " + SizeText((double)sizeOf(Kind::Full)));
-    SetText(IdLite, std::wstring(Tx(L"Hafif", L"Lite")) + L"   ·   " + SizeText((double)sizeOf(Kind::Lite)));
-    SetText(IdCustom, std::wstring(Tx(L"Özel", L"Custom")) + L"   ·   " + Tx(L"bileşenleri siz seçersiniz", L"you choose the components"));
+    SetText(IdFull, std::wstring(Tx(L"Tam", L"Full")) + L" · " + SizeText((double)sizeOf(Kind::Full)));
+    SetText(IdLite, std::wstring(Tx(L"Hafif", L"Lite")) + L" · " + SizeText((double)sizeOf(Kind::Lite)));
+    SetText(IdCustom, Tx(L"Özel", L"Custom"));
     auto set = SetOf(g_opt.kind, g_opt.components);
     for (int i = 0; Components[i].id; i++)
     {
@@ -1934,7 +1997,7 @@ static void UpdateDynamic()
         CheckDlgButton(g_wnd, IdPart + i, set.count(id) ? BST_CHECKED : BST_UNCHECKED);
         EnableWindow(ItemOf(IdPart + i), !forced);
         SetText(IdPart + i, PartName(id));
-        SetText(IdPartDesc + i, PartDesc(id) + (id == L"dotnet" && !g_hasDotnet ? Tx(L" Bu bilgisayarda yok: gerekli.", L" This PC has none: needed.") : L""));
+        SetText(IdPartDesc + i, PartDesc(id) + (id == L"dotnet" && !g_hasDotnet ? Tx(L" · bu bilgisayarda yok: gerekli", L" · this PC has none: needed") : L""));
         SetText(IdPartSize + i, SizeText((double)Components[i].size));
     }
 
@@ -1983,6 +2046,11 @@ static void ShowPage(int p)
 {
     g_page = p;
     for (auto& it : g_items) ShowWindow(it.h, (it.pages & PAGE(p)) ? SW_SHOW : SW_HIDE);
+    if (g_wnd)
+    {
+        RECT band{ 0, 0, 10000, Dp(BandHeight) };
+        InvalidateRect(g_wnd, &band, TRUE);   // [kurulum-gorunum] the step indicator
+    }
     UpdateFooter();
     UpdateDynamic();
     HWND focus = ItemOf(p == PWork ? IdCancelBtn : IdNext);
@@ -2028,20 +2096,18 @@ static void CreateControls(HWND h)
     SendMessageW(lang, CB_SETCURSEL, at == g_langIds.end() ? 0 : at - g_langIds.begin(), 0);
     Add(h, T, L"STATIC", nullptr, nullptr, SS_NOPREFIX | SS_ENDELLIPSIS, 36, 136, 568, 20, IdExisting);
     Add(h, T, L"STATIC", L"Kurulum türü", L"Type of installation", 0, 36, 170, 568, 22, 0, g_bold);
-    Add(h, T, L"BUTTON", nullptr, nullptr, BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP, 36, 198, 568, 22, IdFull);
-    Add(h, T, L"STATIC", L"Uygulama, kendi .NET 10'u, Arduino derleyicisi ve STEP / IGES desteği. Kurulur kurulmaz her şey internetsiz çalışır.",
-        L"The app, its own .NET 10, the Arduino compiler and STEP / IGES support. Everything works offline right away.", 0, 58, 221, 546, 42, IdFullDesc);
-    Add(h, T, L"BUTTON", nullptr, nullptr, BS_AUTORADIOBUTTON, 36, 268, 568, 22, IdLite);
-    Add(h, T, L"STATIC", L"Yalnız uygulama; bilgisayardaki .NET 10'u kullanır (yoksa kendi kopyasını ekler). Derleyici ve STEP / IGES sonradan eklenebilir.",
-        L"The app alone; it uses the PC's .NET 10 (adds its own copy if there is none). The compiler and STEP / IGES can be added later.", 0, 58, 291, 546, 42, IdLiteDesc);
-    Add(h, T, L"BUTTON", nullptr, nullptr, BS_AUTORADIOBUTTON, 36, 338, 568, 22, IdCustom);
-    Add(h, T, L"STATIC", L"Bileşenleri tek tek seçin (sonraki sayfa). Kurulumdan sonra Uygulamalar'da 'Değiştir' ile eklenip kaldırılabilir.",
-        L"Choose the components one by one (next page). Later, Apps & features → Modify adds or removes them.", 0, 58, 361, 546, 42, IdCustomDesc);
+    // [kurulum-gorunum] the three kinds side by side, each in a few words
+    Add(h, T, L"BUTTON", nullptr, nullptr, BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP, 36, 198, 184, 22, IdFull);
+    Add(h, T, L"STATIC", L"Uygulama, .NET 10, Arduino, STEP / IGES", L"App, .NET 10, Arduino, STEP / IGES", 0, 54, 222, 166, 40, IdFullDesc);
+    Add(h, T, L"BUTTON", nullptr, nullptr, BS_AUTORADIOBUTTON, 228, 198, 184, 22, IdLite);
+    Add(h, T, L"STATIC", L"Uygulama · bilgisayarın .NET 10'u", L"App · the PC's .NET 10", 0, 246, 222, 166, 40, IdLiteDesc);
+    Add(h, T, L"BUTTON", nullptr, nullptr, BS_AUTORADIOBUTTON, 420, 198, 184, 22, IdCustom);
+    Add(h, T, L"STATIC", L"Bileşenler tek tek", L"Components one by one", 0, 438, 222, 166, 40, IdCustomDesc);
     CheckRadioButton(h, IdFull, IdCustom, g_opt.kind == Kind::Full ? IdFull : g_opt.kind == Kind::Lite ? IdLite : IdCustom);
 
     // ---- the components
     Add(h, P, L"STATIC", L"Bileşenler", L"Components", 0, 36, 103, 568, 22, 0, g_bold);
-    Add(h, P, L"STATIC", L"Kurulacak parçaları seçin. Boyutlar indirme boyutudur.", L"Choose what to install. Sizes are download sizes.", 0, 36, 127, 568, 20, IdPartsHint);
+    Add(h, P, L"STATIC", L"İndirme boyutu", L"Download size", SS_RIGHT, 36, 127, 568, 20, IdPartsHint);
     int n = PartCount();
     int step = n > 0 ? std::min(72, 288 / n) : 72;
     for (int i = 0; i < n; i++)
@@ -2054,10 +2120,9 @@ static void CreateControls(HWND h)
 
     // ---- where and how
     Add(h, W, L"STATIC", L"Kurulum biçimi", L"How to install", 0, 36, 103, 568, 22, 0, g_bold);
-    Add(h, W, L"BUTTON", L"Bu kullanıcı için (önerilen)", L"For this user (recommended)", BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP, 36, 128, 568, 22, IdUser);
-    Add(h, W, L"BUTTON", L"Tüm kullanıcılar için (yönetici izni ister)", L"For all users (needs an administrator)", BS_AUTORADIOBUTTON, 36, 152, 568, 22, IdAll);
-    Add(h, W, L"BUTTON", L"Taşınabilir: yalnız bir klasör (kısayol, kayıt ve dosya türü yok; USB bellek için)",
-        L"Portable: a folder only (no shortcuts, registry or file types; for a USB stick)", BS_AUTORADIOBUTTON, 36, 176, 568, 22, IdPortable);
+    Add(h, W, L"BUTTON", L"Bu kullanıcı", L"This user", BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP, 36, 128, 184, 22, IdUser);
+    Add(h, W, L"BUTTON", L"Tüm kullanıcılar · yönetici", L"All users · administrator", BS_AUTORADIOBUTTON, 228, 128, 184, 22, IdAll);
+    Add(h, W, L"BUTTON", L"Taşınabilir · yalnız klasör", L"Portable · a folder only", BS_AUTORADIOBUTTON, 420, 128, 184, 22, IdPortable);
     CheckRadioButton(h, IdUser, IdPortable, g_opt.where == Where::AllUsers ? IdAll : g_opt.where == Where::Portable ? IdPortable : IdUser);
     Add(h, W, L"STATIC", L"Klasör", L"Folder", 0, 36, 212, 568, 22, 0, g_bold);
     Add(h, W, L"EDIT", nullptr, nullptr, WS_BORDER | ES_AUTOHSCROLL | WS_TABSTOP | WS_GROUP, 36, 236, 470, 26, IdDir);
@@ -2277,32 +2342,169 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l)
         HDC dc = BeginPaint(h, &ps);
         RECT rc;
         GetClientRect(h, &rc);
-        RECT band{ 0, 0, rc.right, Dp(84) };
-        HBRUSH bg = CreateSolidBrush(RGB(0x1C, 0x1C, 0x1F));
-        FillRect(dc, &band, bg);
-        DeleteObject(bg);
-        DrawIconEx(dc, Dp(28), Dp(14), g_icon, Dp(56), Dp(56), 0, nullptr, DI_NORMAL);
+        // [kurulum-gorunum] a thin band: the icon, the name and version, the steps at the right
+        RECT band{ 0, 0, rc.right, Dp(BandHeight) };
+        FillRect(dc, &band, g_bandBrush);
+        RECT bandRule{ 0, Dp(BandHeight) - 1, rc.right, Dp(BandHeight) };
+        HBRUSH border = CreateSolidBrush(g_pal.border);
+        FillRect(dc, &bandRule, border);
+        DrawIconEx(dc, Dp(24), Dp(12), g_icon, Dp(32), Dp(32), 0, nullptr, DI_NORMAL);
         SetBkMode(dc, TRANSPARENT);
-        SetTextColor(dc, RGB(255, 255, 255));
+        SetTextColor(dc, g_pal.text);
         HGDIOBJ old = SelectObject(dc, g_title);
-        TextOutW(dc, Dp(100), Dp(14), AppName, (int)wcslen(AppName));
+        TextOutW(dc, Dp(66), Dp(9), AppName, (int)wcslen(AppName));
         SelectObject(dc, g_font);
-        SetTextColor(dc, RGB(0xC8, 0xC8, 0xCC));
-        std::wstring sub = std::wstring(Tx(L"Sürüm ", L"Version ")) + AppVersion + L" · " + Tx(L"Erken erişim", L"Early access") + L"  ·  " + (g_opt.modify ? Tx(L"bileşenleri değiştir", L"change the components") : Tx(L"kurulum", L"setup"));
-        TextOutW(dc, Dp(102), Dp(52), sub.c_str(), (int)sub.size());
-        RECT rule{ 0, Dp(480), rc.right, Dp(480) + 1 };
-        FillRect(dc, &rule, GetSysColorBrush(COLOR_3DLIGHT));
+        SetTextColor(dc, g_pal.muted);
+        std::wstring sub = std::wstring(Tx(L"Sürüm ", L"Version ")) + AppVersion + (g_opt.modify ? std::wstring(L" · ") + Tx(L"bileşenleri değiştir", L"change the components") : std::wstring());
+        TextOutW(dc, Dp(66), Dp(31), sub.c_str(), (int)sub.size());
+        std::vector<std::pair<int, std::wstring>> steps{ { PType, Tx(L"Tür", L"Kind") } };
+        if (g_opt.kind == Kind::Custom) steps.push_back({ PParts, Tx(L"Bileşenler", L"Components") });
+        steps.push_back({ PWhere, Tx(L"Yer", L"Where") });
+        steps.push_back({ PWork, Tx(L"Kurulum", L"Install") });
+        steps.push_back({ PDone, Tx(L"Bitti", L"Done") });
+        int xr = rc.right - Dp(24);
+        for (int i = (int)steps.size() - 1; i >= 0; i--)
+        {
+            bool now = steps[i].first == g_page;
+            SelectObject(dc, now ? g_bold : g_font);
+            SetTextColor(dc, now ? g_pal.text : g_pal.muted);
+            std::wstring t = (i > 0 ? L"  ›  " : L"") + steps[i].second;
+            if (i > 0)
+            {
+                SIZE sep;
+                GetTextExtentPoint32W(dc, L"  ›  ", 5, &sep);
+                SIZE word;
+                GetTextExtentPoint32W(dc, steps[i].second.c_str(), (int)steps[i].second.size(), &word);
+                xr -= word.cx;
+                TextOutW(dc, xr, Dp(19), steps[i].second.c_str(), (int)steps[i].second.size());
+                SelectObject(dc, g_font);
+                SetTextColor(dc, g_pal.muted);
+                xr -= sep.cx;
+                TextOutW(dc, xr, Dp(19), L"  ›  ", 5);
+            }
+            else
+            {
+                SIZE word;
+                GetTextExtentPoint32W(dc, steps[i].second.c_str(), (int)steps[i].second.size(), &word);
+                xr -= word.cx;
+                TextOutW(dc, xr, Dp(19), steps[i].second.c_str(), (int)steps[i].second.size());
+            }
+        }
+
+        RECT rule{ 0, Dp(452), rc.right, Dp(452) + 1 };
+        FillRect(dc, &rule, border);
+        DeleteObject(border);
         SelectObject(dc, old);
         EndPaint(h, &ps);
         return 0;
     }
 
     case WM_CTLCOLORSTATIC:
+    case WM_CTLCOLORBTN:
     {
+        // [kurulum-gorunum] the theme's surface and its text, a quieter tone for notes
         HDC dc = (HDC)w;
         SetBkMode(dc, TRANSPARENT);
-        SetTextColor(dc, GetSysColor(GetDlgCtrlID((HWND)l) >= IdDim ? COLOR_GRAYTEXT : COLOR_WINDOWTEXT));
-        return (LRESULT)GetSysColorBrush(COLOR_WINDOW);
+        SetTextColor(dc, GetDlgCtrlID((HWND)l) >= IdDim || !IsWindowEnabled((HWND)l) ? g_pal.muted : g_pal.text);
+        SetBkColor(dc, g_pal.bg);
+        return (LRESULT)g_bgBrush;
+    }
+
+    case WM_CTLCOLOREDIT:
+    case WM_CTLCOLORLISTBOX:
+    {
+        HDC dc = (HDC)w;
+        SetTextColor(dc, g_pal.text);
+        SetBkColor(dc, g_pal.field);
+        return (LRESULT)g_fieldBrush;
+    }
+
+    case WM_DRAWITEM:
+    {
+        // [kurulum-gorunum] flat buttons: the next step filled (the app's primary), the others outlined
+        auto* d = (DRAWITEMSTRUCT*)l;
+        if (d->CtlType != ODT_BUTTON) break;
+        bool primary = d->CtlID == IdNext, disabled = (d->itemState & ODS_DISABLED) != 0, pressed = (d->itemState & ODS_SELECTED) != 0;
+        COLORREF fill = primary ? g_pal.primary : (pressed ? g_pal.field : g_pal.bg);
+        if (primary && pressed) fill = g_pal.muted;
+        HBRUSH b = CreateSolidBrush(fill);
+        HPEN pen = CreatePen(PS_SOLID, 1, primary ? fill : g_pal.border);
+        HGDIOBJ ob = SelectObject(d->hDC, b), op = SelectObject(d->hDC, pen);
+        FillRect(d->hDC, &d->rcItem, g_bgBrush);
+        RoundRect(d->hDC, d->rcItem.left, d->rcItem.top, d->rcItem.right, d->rcItem.bottom, Dp(8), Dp(8));
+        SelectObject(d->hDC, ob);
+        SelectObject(d->hDC, op);
+        DeleteObject(b);
+        DeleteObject(pen);
+        wchar_t text[128];
+        GetWindowTextW(d->hwndItem, text, 128);
+        SetBkMode(d->hDC, TRANSPARENT);
+        SetTextColor(d->hDC, disabled ? g_pal.muted : primary ? g_pal.onPrimary : g_pal.text);
+        HGDIOBJ of = SelectObject(d->hDC, primary ? g_bold : g_font);
+        RECT r = d->rcItem;
+        DrawTextW(d->hDC, text, -1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+        SelectObject(d->hDC, of);
+        if (d->itemState & ODS_FOCUS)
+        {
+            RECT f = d->rcItem;
+            InflateRect(&f, -Dp(3), -Dp(3));
+            DrawFocusRect(d->hDC, &f);
+        }
+
+        return TRUE;
+    }
+
+    case WM_NOTIFY:
+    {
+        // [kurulum-gorunum] a check box's or option's words in the theme's colour (Windows draws them black on the dark one)
+        auto* cd = (NMCUSTOMDRAW*)l;
+        if (cd->hdr.code != NM_CUSTOMDRAW || cd->dwDrawStage != CDDS_PREPAINT) break;
+        wchar_t cls[16];
+        GetClassNameW(cd->hdr.hwndFrom, cls, 16);
+        LONG st = GetWindowLongW(cd->hdr.hwndFrom, GWL_STYLE) & BS_TYPEMASK;
+        bool radio = st == BS_AUTORADIOBUTTON || st == BS_RADIOBUTTON;
+        if (_wcsicmp(cls, L"Button") != 0 || !(radio || st == BS_AUTOCHECKBOX || st == BS_CHECKBOX)) break;
+        HWND c = cd->hdr.hwndFrom;
+        bool on = SendMessageW(c, BM_GETCHECK, 0, 0) == BST_CHECKED, enabled = IsWindowEnabled(c) != FALSE;
+        bool hot = (cd->uItemState & CDIS_HOT) != 0, down = (cd->uItemState & CDIS_SELECTED) != 0;
+        FillRect(cd->hdc, &cd->rc, g_bgBrush);
+        HTHEME th = OpenThemeData(c, L"Button");
+        int part = radio ? BP_RADIOBUTTON : BP_CHECKBOX;
+        int state = radio
+            ? (on ? (!enabled ? RBS_CHECKEDDISABLED : down ? RBS_CHECKEDPRESSED : hot ? RBS_CHECKEDHOT : RBS_CHECKEDNORMAL)
+                  : (!enabled ? RBS_UNCHECKEDDISABLED : down ? RBS_UNCHECKEDPRESSED : hot ? RBS_UNCHECKEDHOT : RBS_UNCHECKEDNORMAL))
+            : (on ? (!enabled ? CBS_CHECKEDDISABLED : down ? CBS_CHECKEDPRESSED : hot ? CBS_CHECKEDHOT : CBS_CHECKEDNORMAL)
+                  : (!enabled ? CBS_UNCHECKEDDISABLED : down ? CBS_UNCHECKEDPRESSED : hot ? CBS_UNCHECKEDHOT : CBS_UNCHECKEDNORMAL));
+        SIZE glyph{ Dp(16), Dp(16) };
+        if (th) GetThemePartSize(th, cd->hdc, part, state, nullptr, TS_DRAW, &glyph);
+        RECT g{ cd->rc.left, cd->rc.top + (cd->rc.bottom - cd->rc.top - glyph.cy) / 2, cd->rc.left + glyph.cx, 0 };
+        g.bottom = g.top + glyph.cy;
+        if (th)
+        {
+            DrawThemeBackground(th, cd->hdc, part, state, &g, nullptr);
+            CloseThemeData(th);
+        }
+
+        wchar_t text[256];
+        GetWindowTextW(c, text, 256);
+        RECT t = cd->rc;
+        t.left = g.right + Dp(6);
+        SetBkMode(cd->hdc, TRANSPARENT);
+        SetTextColor(cd->hdc, enabled ? g_pal.text : g_pal.muted);
+        HGDIOBJ of = SelectObject(cd->hdc, (HFONT)SendMessageW(c, WM_GETFONT, 0, 0));
+        DrawTextW(cd->hdc, text, -1, &t, DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS);
+        if (cd->uItemState & CDIS_FOCUS)
+        {
+            RECT f = t;
+            DrawTextW(cd->hdc, text, -1, &f, DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_CALCRECT);
+            f.top = t.top + (t.bottom - t.top - (f.bottom - f.top)) / 2;
+            f.bottom = f.top + (f.bottom - f.top);
+            InflateRect(&f, Dp(2), 0);
+            DrawFocusRect(cd->hdc, &f);
+        }
+
+        SelectObject(cd->hdc, of);
+        return CDRF_SKIPDEFAULT;
     }
 
     case WmProgress:
@@ -2625,6 +2827,41 @@ static int OtherVersion(std::wstring version)
     return (int)code;
 }
 
+// [kurulum-gorunum] /SNAPSHOT=<file.bmp> [/PAGE=type|parts|where|work|done]: the window opened off screen (no focus
+// taken), the page drawn into a 32-bit BMP (the work page with sample progress), then closed. For checking the look.
+static bool SaveWindowBitmap(HWND h, const std::wstring& path)
+{
+    RECT r;
+    GetWindowRect(h, &r);
+    int w = r.right - r.left, hh = r.bottom - r.top;
+    HDC screen = GetDC(nullptr);
+    HDC mem = CreateCompatibleDC(screen);
+    BITMAPINFO bi{};
+    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bi.bmiHeader.biWidth = w;
+    bi.bmiHeader.biHeight = -hh;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+    void* bits = nullptr;
+    HBITMAP bmp = CreateDIBSection(screen, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    HGDIOBJ old = SelectObject(mem, bmp);
+    PrintWindow(h, mem, 2 /* PW_RENDERFULLCONTENT */);
+    GdiFlush();
+    BITMAPFILEHEADER fh{};
+    fh.bfType = 0x4D42;
+    fh.bfOffBits = sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER);
+    fh.bfSize = fh.bfOffBits + (DWORD)w * hh * 4;
+    std::string data((const char*)&fh, sizeof(fh));
+    data.append((const char*)&bi.bmiHeader, sizeof(BITMAPINFOHEADER));
+    data.append((const char*)bits, (size_t)w * hh * 4);
+    SelectObject(mem, old);
+    DeleteObject(bmp);
+    DeleteDC(mem);
+    ReleaseDC(nullptr, screen);
+    return WriteBytes(path, data);
+}
+
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
 {
     g_argv = CommandLineToArgvW(GetCommandLineW(), &g_argc);
@@ -2749,25 +2986,62 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
     INITCOMMONCONTROLSEX icc{ sizeof(icc), ICC_PROGRESS_CLASS | ICC_STANDARD_CLASSES };
     InitCommonControlsEx(&icc);
     InitDpi();
-    g_font = CreateFontW(-Dp(15), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
-    g_bold = CreateFontW(-Dp(15), 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
-    g_title = CreateFontW(-Dp(28), 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
-    g_icon = (HICON)LoadImageW(inst, MAKEINTRESOURCEW(1), IMAGE_ICON, Dp(56), Dp(56), LR_DEFAULTCOLOR);
+    InitTheme();   // [kurulum-gorunum]
+    g_font = CreateFontW(-Dp(14), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, UiFace());
+    g_bold = CreateFontW(-Dp(14), 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, UiFace());
+    g_title = CreateFontW(-Dp(18), 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, UiFace());
+    g_icon = (HICON)LoadImageW(inst, MAKEINTRESOURCEW(1), IMAGE_ICON, Dp(32), Dp(32), LR_DEFAULTCOLOR);
 
     WNDCLASSW wc{};
     wc.lpfnWndProc = WndProc;
     wc.hInstance = inst;
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
-    wc.hbrBackground = GetSysColorBrush(COLOR_WINDOW);
+    wc.hbrBackground = g_bgBrush;   // [kurulum-gorunum]
     wc.hIcon = g_icon;
     wc.lpszClassName = L"RobotWinSetup";
     RegisterClassW(&wc);
     DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
-    RECT r{ 0, 0, Dp(640), Dp(540) };
+    RECT r{ 0, 0, Dp(640), Dp(540 - (84 - BandHeight)) };   // [kurulum-gorunum] the thinner band
     AdjustWindowRect(&r, style, FALSE);
     int ww = r.right - r.left, wh = r.bottom - r.top;
     HWND h = CreateWindowW(L"RobotWinSetup", Tx(L"RobotWin Studio Kurulum", L"RobotWin Studio Setup"), style,
         (GetSystemMetrics(SM_CXSCREEN) - ww) / 2, (GetSystemMetrics(SM_CYSCREEN) - wh) / 2, ww, wh, nullptr, nullptr, inst, nullptr);
+    BOOL darkBar = g_dark ? TRUE : FALSE;   // [kurulum-gorunum] the title bar follows the theme too
+    DwmSetWindowAttribute(h, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &darkBar, sizeof(darkBar));
+    std::wstring snapshot = ArgValue(L"/SNAPSHOT=");
+    if (!snapshot.empty())
+    {
+        SetWindowPos(h, nullptr, -4000, -4000, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        ShowWindow(h, SW_SHOWNOACTIVATE);
+        std::wstring page = Lower(ArgValue(L"/PAGE="));
+        int pg = page == L"parts" ? PParts : page == L"where" ? PWhere : page == L"work" ? PWork : page == L"done" ? PDone : PType;
+        if (pg == PParts) g_opt.kind = Kind::Custom;
+        if (pg != PType) ShowPage(pg);
+        if (pg == PWork)
+        {
+            for (int i = 0; Components[i].id; i++) PartState(i, i == 0 ? std::wstring(Tx(L"İndirildi · ", L"Downloaded · ")) + L"SHA-256 ✓ 5f54bf9f9e53…" : i == 1 ? Tx(L"İniyor", L"Downloading") : Tx(L"Bekliyor", L"Waiting"));
+            Report(Tx(L"İndiriliyor 2/4: ", L"Downloading 2/4: ") + PartName(Components[1].id ? Components[1].id : L"app"), Tx(L"Toplam 120 MB / 410 MB · %29 · 8,4 MB/sn · kalan ~34 sn", L"Total 120 MB / 410 MB · 29% · 8.4 MB/s · left ~34 s"), 0.29);
+            PartProgress(0.42, Tx(L".NET 10 çalışma zamanı · 30 MB / 72 MB · kalan ~5 sn", L".NET 10 runtime · 30 MB / 72 MB · left ~5 s"));
+        }
+
+        MSG pending;
+        DWORD until = GetTickCount() + 400;
+        while (GetTickCount() < until)
+        {
+            while (PeekMessageW(&pending, nullptr, 0, 0, PM_REMOVE))
+            {
+                TranslateMessage(&pending);
+                DispatchMessageW(&pending);
+            }
+
+            Sleep(20);
+        }
+
+        bool saved = SaveWindowBitmap(h, snapshot);
+        DestroyWindow(h);
+        return saved ? 0 : 1;
+    }
+
     ShowWindow(h, show);
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0) > 0)
