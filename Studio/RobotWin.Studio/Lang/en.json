@@ -3,6 +3,13 @@
  "culture": "en-US",
  "note": "RobotWin Studio English language pack. Keys are the interface's source texts (Turkish), values their English. Patterns: {…} in a key is any text (a number, a name), {0} {1} … in the value take them in order. To make another language, copy this file to xx.json, set \"language\" and \"culture\", and translate the values; what it does not translate falls back to English.",
  "strings": {
+  "Özellik geçmişi yok": "No feature history",
+  "Geri sarma çubuğu": "Rollback bar",
+  "Sona al": "Roll to the end",
+  "Buraya geri sar": "Roll back to here",
+  "Geri sarma çubuğundan sonra": "After the rollback bar",
+  "Geçmiş sona alındı": "History rolled to the end",
+  "Geçmiş geri sarıldı": "History rolled back",
   "Daha fazla": "More",
   "Etkin katman gizlenmez": "The active layer is not hidden",
   "Yüzey kaplaması": "Surface finish",

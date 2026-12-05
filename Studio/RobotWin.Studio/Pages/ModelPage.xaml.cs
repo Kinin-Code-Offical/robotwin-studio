@@ -104,6 +104,7 @@ namespace RobotWin.Studio.Pages
             {
                 BuildOutliner();
                 BuildProperties();
+                BuildHistoryPanel();   // [ui-cad-gecmis]
             }
 
             UpdateHint();

@@ -37,6 +37,13 @@ namespace RobotWin.Studio.Pages
 
         public void PrepareSnapshot(string? demo)
         {
+            if (demo == "history-panel")   // [ui-cad-gecmis] the history demo, rolled back in its own panel
+            {
+                PrepareSnapshot("history");
+                HistoryPanelSnapshot();
+                return;
+            }
+
             // [model-kutuphane] "add-panel[:search]": the Add panel with two groups open (or a search), as the + opens it
             if (demo != null && demo.StartsWith("add-panel", StringComparison.Ordinal))
             {

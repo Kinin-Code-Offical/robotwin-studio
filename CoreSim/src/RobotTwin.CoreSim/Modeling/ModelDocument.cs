@@ -496,6 +496,19 @@ namespace RobotTwin.CoreSim.Modeling
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         public List<ModelFeature>? Features { get; set; }
 
+        /// <summary>
+        /// [ui-cad-gecmis] The history rolled back: only the features before this place are applied, the rest wait, kept
+        /// (a CAD rollback bar); null: all of them.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public int? RollbackAt { get; set; }
+
+        /// <summary>[ui-cad-gecmis] The features the part is built with now: those before the rollback bar.</summary>
+        [JsonIgnore]
+        public IReadOnlyList<ModelFeature> AppliedFeatures =>
+            Features == null ? Array.Empty<ModelFeature>()
+            : RollbackAt is int r && r < Features.Count ? Features.GetRange(0, Math.Max(0, r)) : Features;
+
         [JsonIgnore]
         public bool IsPrimitive => Primitive != null;
 
@@ -527,11 +540,12 @@ namespace RobotTwin.CoreSim.Modeling
         {
             string? key = Primitive != null ? Primitive.CacheKey() : Mesh != null ? "mesh" : null;
             if (key == null) return new PolyMesh();
-            if (Features is { Count: > 0 }) key += "|" + ModelFeatures.Stamp(Features);   // [history] the features rebuild with their base
+            var features = AppliedFeatures;   // [ui-cad-gecmis] up to the rollback bar
+            if (features.Count > 0) key += "|" + ModelFeatures.Stamp(features);   // [history] the features rebuild with their base
             if (_cache != null && _cacheKey == key) return _cache;
             var mesh = Primitive != null ? PrimitiveBuilder.Build(Primitive) : Mesh!.ToPolyMesh();
             var notes = new List<string?>();
-            if (Features is { Count: > 0 }) mesh = ModelFeatures.Apply(mesh, Features, notes);
+            if (features.Count > 0) mesh = ModelFeatures.Apply(mesh, features, notes);
             _featureNotes = notes;
             _cache = mesh;
             _cacheKey = key;

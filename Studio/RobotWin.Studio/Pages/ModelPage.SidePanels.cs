@@ -22,6 +22,7 @@ namespace RobotWin.Studio.Pages
             _dock.Add(new DockItem("library", "Kütüphane", LibraryPane, DockPlace.Left));
             _dock.Add(new DockItem("outliner", "Parçalar", OutlinerPane, DockPlace.Right));
             _dock.Add(new DockItem("properties", "Özellikler", PropsPane, DockPlace.Right));
+            _dock.Add(new DockItem("history", "Geçmiş", HistoryPane(), DockPlace.Right));   // [ui-cad-gecmis] Pages/ModelPage.HistoryPanel.cs
             _dock.Add(new DockItem("study", "Dayanım analizi", StudyPane(), DockPlace.Left));   // [part-study] static, frequency response, transient (d5-6)
             _dock.Start();
             _dock.SetVisible("study", false);   // opened by its toolbar button

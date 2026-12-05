@@ -95,6 +95,11 @@ namespace RobotWin.Studio.Pages
                     name.SetResourceReference(TextBlock.ForegroundProperty, "B.TextMuted");
                     name.TextDecorations = TextDecorations.Strikethrough;
                 }
+                else if (o.RollbackAt is int rolled && index >= rolled)
+                {
+                    name.SetResourceReference(TextBlock.ForegroundProperty, "B.TextMuted");   // [ui-cad-gecmis] after the rollback bar: waiting
+                    name.ToolTip = Shell.Lang.T("Geri sarma çubuğundan sonra");
+                }
                 else if (note != null)
                 {
                     // [d10-7] K33: a feature that failed or did nothing is marked, its reason on hover and under it
