@@ -91,7 +91,14 @@ namespace RobotTwin.CoreSim.Sandbox
         /// faces A and C, its middle plane on the groove's (the groove's faces on one part or two, as two walls make one;
         /// <see cref="WorldMate.Value"/> moves the tab off the middle, m).
         /// </summary>
-        Width
+        Width,
+
+        /// <summary>
+        /// [montaj-ortami] A gear pair between two parts' axes: <see cref="WorldMate.Value"/> teeth on A's gear,
+        /// <see cref="WorldMate.Value2"/> on B's. It places nothing (each gear sits by its own mates); in a world it becomes
+        /// a gear coupling between the two parts' turning joints.
+        /// </summary>
+        Gear
     }
 
     public sealed class WorldMate
@@ -219,6 +226,7 @@ namespace RobotTwin.CoreSim.Sandbox
             MateKind.Distance or MateKind.LimitDistance => a == MateFeatureKind.Plane,
             MateKind.Symmetric => a == b,   // [mate-adv] its plane comes third
             MateKind.Width => a == MateFeatureKind.Plane && b == MateFeatureKind.Plane,
+            MateKind.Gear => a == MateFeatureKind.Axis && b == MateFeatureKind.Axis,
             _ => false
         };
 
@@ -453,7 +461,7 @@ namespace RobotTwin.CoreSim.Sandbox
         public static (WorldJoint? Joint, string? Why) JointFor(WorldDocument w, string objectId)
         {
             var mates = w.Mates?.Where(m => m.Features.All(f => w.Find(f.Object) != null)).ToList() ?? new List<WorldMate>();
-            var mine = mates.FirstOrDefault(m => m.Features.Any(f => f.Object == objectId));
+            var mine = mates.FirstOrDefault(m => m.Kind != MateKind.Gear && m.Features.Any(f => f.Object == objectId));   // a gear places nothing
             if (mine == null) return (null, "ilişkisi yok");
             var groups = Groups(w, mates);
             var g = groups[objectId];

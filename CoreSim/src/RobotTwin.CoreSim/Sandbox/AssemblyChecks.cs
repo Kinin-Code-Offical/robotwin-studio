@@ -383,27 +383,86 @@ namespace RobotTwin.CoreSim.Sandbox
     }
 
     /// <summary>
-    /// [montaj-ortami] An assembly's mates as the physics' joints when it is put into a world: what a part's mates leave it
-    /// (nothing: a fixed joint; one turning: a hinge; one sliding: a slider). Gear and motor or servo-horn mates follow
-    /// with their mate kinds.
+    /// [montaj-ortami] An assembly's mates as the physics' joints when it is put into a world:
+    /// <list type="bullet">
+    /// <item>A part left nothing by its mates becomes a fixed joint.</item>
+    /// <item>A part left one turn becomes a hinge, one slide a slider.</item>
+    /// <item>A part whose one turn is a motor's or a servo's output axis rides on that output (fixed to its shaft or horn), so the motor drives it.</item>
+    /// <item>A gear mate becomes a gear coupling between its two parts' turning joints (their hinges, or a motor's rotor).</item>
+    /// </list>
     /// </summary>
     public static class MatesToJoints
     {
+        /// <summary>How far off a motor's output axis a part's turning axis may lie and still be on it (m), and how askew (cos).</summary>
+        private const double OnOutputM = 1e-3;
+
+        private static readonly double AlongCos = Math.Cos(2 * Math.PI / 180);
+
         /// <param name="notes">Why a part got no joint (Turkish), when asked.</param>
-        public static List<WorldJoint> Convert(WorldDocument montaj, List<string>? notes = null)
+        /// <param name="couplings">The gear mates as couplings (their joints are the returned ones or a motor's rotor), when asked.</param>
+        /// <param name="geometry">Where each part's output is (a motor's shaft, a servo's horn); the library's otherwise.</param>
+        public static List<WorldJoint> Convert(WorldDocument montaj, List<string>? notes = null, List<WorldCoupling>? couplings = null,
+            Func<WorldObject, WorldBodyGeometry>? geometry = null)
         {
+            geometry ??= new ApproximateGeometry(montaj, PartLibrary.Default).GeometryOf;
             var joints = new List<WorldJoint>();
-            var mated = new HashSet<string>((montaj.Mates ?? new List<WorldMate>()).SelectMany(m => m.Features.Select(f => f.Object)), StringComparer.Ordinal);
+            var mates = montaj.Mates ?? new List<WorldMate>();
+            var mated = new HashSet<string>(mates.Where(m => m.Kind != MateKind.Gear).SelectMany(m => m.Features.Select(f => f.Object)), StringComparer.Ordinal);
+            var turning = new Dictionary<string, string>(StringComparer.Ordinal);   // object → the joint that turns it (for gears)
+            var joinedAlready = new HashSet<string>(montaj.Joints.SelectMany(j => new[] { j.ObjectA, j.ObjectB ?? "" }), StringComparer.Ordinal);
+            var ids = new HashSet<string>(montaj.Joints.Select(j => j.Id), StringComparer.Ordinal);
+            int next = 1;
             foreach (var o in montaj.Objects)
             {
-                if (!mated.Contains(o.Id) || o.IsStatic) continue;
-                if (montaj.Joints.Any(j => j.ObjectA == o.Id || j.ObjectB == o.Id)) continue;   // joined already
+                if (!mated.Contains(o.Id) || o.IsStatic || joinedAlready.Contains(o.Id)) continue;
                 var (joint, why) = WorldMates.JointFor(montaj, o.Id);
-                if (joint != null) joints.Add(joint);
-                else if (why != null) notes?.Add($"{o.Name}: {why}");
+                if (joint == null)
+                {
+                    if (why != null) notes?.Add($"{o.Name}: {why}");
+                    continue;
+                }
+
+                while (!ids.Add("J" + next)) next++;   // each joint its own id (JointFor names each the assembly's next)
+                joint.Id = "J" + next;
+                if (joint.Kind == WorldJointKind.Hinge && OutputOf(montaj, joint, geometry) is { } port)
+                {
+                    // on a motor's shaft or a servo's horn: it turns with the output
+                    joint.Kind = WorldJointKind.Fixed;
+                    joint.PortB = port;
+                    turning[o.Id] = joint.ObjectB + ":" + port;
+                }
+                else if (joint.Kind == WorldJointKind.Hinge) turning[o.Id] = joint.Id;
+
+                joints.Add(joint);
+            }
+
+            if (couplings == null) return joints;
+            foreach (var m in mates.Where(m => m.Kind == MateKind.Gear))
+            {
+                if (!turning.TryGetValue(m.A.Object, out var ja) || !turning.TryGetValue(m.B.Object, out var jb))
+                {
+                    notes?.Add($"{montaj.Find(m.A.Object)?.Name} – {montaj.Find(m.B.Object)?.Name}: dişlilerin ikisi de dönebilmeli");
+                    continue;
+                }
+
+                couplings.Add(new WorldCoupling { Id = "dişli-" + m.Id, Kind = WorldCoupling.Gear, JointA = ja, JointB = jb, SizeA = Math.Max(1, m.Value), SizeB = Math.Max(1, m.Value2) });
             }
 
             return joints;
+        }
+
+        /// <summary>The output (port name) of the hinge's other part whose axis the hinge turns about, or null.</summary>
+        private static string? OutputOf(WorldDocument w, WorldJoint hinge, Func<WorldObject, WorldBodyGeometry> geometry)
+        {
+            if (hinge.ObjectB == null || w.Find(hinge.ObjectB) is not { } m) return null;
+            var g = geometry(m);
+            if (g.PortName == null) return null;
+            var axis = m.Pose.Orientation.Rotate(g.PortAxis).Normalized();
+            var pivot = m.Pose.ToWorld(g.PortPivot);
+            var along = new Vec3(hinge.AxisX, hinge.AxisY, hinge.AxisZ).Normalized();
+            if (Math.Abs(axis.Dot(along)) < AlongCos) return null;
+            var off = pivot - new Vec3(hinge.AnchorX, hinge.AnchorY, hinge.AnchorZ);
+            return (off - along * off.Dot(along)).Length <= OnOutputM ? g.PortName : null;
         }
     }
 }
