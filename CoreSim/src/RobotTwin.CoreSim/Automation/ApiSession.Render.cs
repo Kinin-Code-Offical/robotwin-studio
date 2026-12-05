@@ -123,7 +123,20 @@ namespace RobotTwin.CoreSim.Automation
             var points = new List<Vec3>();
             var ids = r is WorldRunner w ? w.World.Objects.Select(o => o.Id) : new[] { "vehicle" };
             foreach (var id in ids)
-                if (r.TryGetBody(id, out var s) && double.IsFinite(s.Position.X)) points.Add(s.Position);
+            {
+                if (r.TryGetBody(id, out var s) && double.IsFinite(s.Position.X))
+                {
+                    points.Add(s.Position);
+                    continue;
+                }
+
+                // [basliksiz-render-kumas] a cloth where its particles are, a fixed one (a table, a lake) where it stands
+                if (r is not WorldRunner wr || wr.World.Find(id) is not { } o) continue;
+                if (wr.Physics?.ClothOf(id) is { } sheet && sheet.Positions.Count > 0)
+                    points.Add(new Vec3(sheet.Positions.Average(x => x.X), sheet.Positions.Average(x => x.Y), sheet.Positions.Average(x => x.Z)));
+                else
+                    points.Add(new Vec3(o.Pose.X, o.Pose.Y, o.Pose.Z));
+            }
             if (points.Count == 0) return (Vec3.Zero, 0.5);
             var c = new Vec3(points.Average(x => x.X), points.Average(x => x.Y), points.Average(x => x.Z));
             return (c, Math.Max(0.1, points.Max(x => (x - c).Length) + 0.05));

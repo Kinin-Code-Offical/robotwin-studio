@@ -1,0 +1,250 @@
+using System;
+using System.Collections.Generic;
+using RobotTwin.CoreSim.Fluids;
+using RobotTwin.CoreSim.Mechanics;
+
+namespace RobotTwin.CoreSim.Automation
+{
+    /// <summary>
+    /// [basliksiz-render-kumas] What a camera sees besides the rigid bodies: a cloth by its particles, a liquid by the
+    /// surface around its particles, open water by its waves, each a triangle mesh built for the frame as the app builds it
+    /// (<see cref="VisualMeshes"/>), with the object it belongs to, its colour and how much light it lets through.
+    /// </summary>
+    public sealed class VisualSurface
+    {
+        private readonly MeshBvh _bvh;
+
+        public VisualSurface(string key, string name, string cls, (double R, double G, double B) colour, double opacity, MeshModel mesh, bool replacesBody = false)
+        {
+            ReplacesBody = replacesBody;
+            Key = key;
+            Name = name;
+            Class = cls;
+            Colour = colour;
+            Opacity = Math.Max(0, Math.Min(1, opacity));
+            _bvh = new MeshBvh(mesh);
+            TriangleCount = mesh.TriangleCount;
+        }
+
+        /// <summary>The object it is (its id), for an instance picture.</summary>
+        public string Key { get; }
+
+        public string Name { get; }
+
+        /// <summary>Its class in a segmentation picture (the object's kind).</summary>
+        public string Class { get; }
+
+        public (double R, double G, double B) Colour { get; }
+
+        /// <summary>1 opaque; a clear liquid lets the rest of the light through to what is behind it.</summary>
+        public double Opacity { get; }
+
+        public int TriangleCount { get; }
+
+        /// <summary>
+        /// The object's own mesh drawn in place of its body: a CAD part's pockets, holes and fillets, where the physics holds
+        /// it by a convex hull. The camera looks past that body's hull to this.
+        /// </summary>
+        public bool ReplacesBody { get; }
+
+        /// <summary>The nearest crossing of the ray, seen from either side.</summary>
+        public bool Raycast(Vec3 origin, Vec3 direction, double maxDistance, out RayHit hit) =>
+            _bvh.Raycast(origin, direction, maxDistance, out hit);
+    }
+
+    /// <summary>
+    /// [basliksiz-render-kumas] A recording's moment for a replayed world: its cloths' particles, its flexible bodies'
+    /// pieces, its liquids' particles and its time, as the app's playback draws them (Analysis/RenderWindow's Playback).
+    /// </summary>
+    public sealed class ReplayMoment
+    {
+        public double Time { get; set; }
+
+        public Func<string, (float[] Positions, int Nx, int Ny)?> Cloth { get; set; } = _ => null;
+
+        /// <summary>An object's pieces in its own frame.</summary>
+        public Func<string, List<(Vec3 Position, Quat Orientation, double Length)>?> FlexPieces { get; set; } = _ => null;
+
+        public IReadOnlyList<(string ObjectId, string Name, string Kind, double Spacing, float[] Positions)> Liquids { get; set; } =
+            Array.Empty<(string, string, string, double, float[])>();
+    }
+
+    /// <summary>
+    /// [basliksiz-render-kumas] The meshes the app draws for what is not a rigid body, built by the core so the app's
+    /// viewport and the headless camera draw the same: open water as a grid over its basin at the waves' height with its
+    /// sides down to its floor, a cloth's particles joined by its triangles, a liquid's surface (<see cref="LiquidSurface"/>)
+    /// with its loose drops.
+    /// </summary>
+    public static class VisualMeshes
+    {
+        /// <summary>Open water at time <paramref name="t"/>: a cell an eighth of a wave (a still pool a few cells), at most 96 along a side.</summary>
+        public static MeshModel Water(WaterBody w, double t)
+        {
+            var m = new MeshModel();
+            double sx = w.Max.X - w.Min.X, sy = w.Max.Y - w.Min.Y;
+            if (!(sx > 0 && sy > 0)) return m;
+            double cell = w.WaveAmplitude > 0 ? w.WaveLength / 8 : Math.Max(sx, sy) / 4;
+            int nx = Math.Max(2, Math.Min(96, (int)Math.Ceiling(sx / cell) + 1)), ny = Math.Max(2, Math.Min(96, (int)Math.Ceiling(sy / cell) + 1));
+            for (int i = 0; i < nx; i++)
+                for (int j = 0; j < ny; j++)
+                {
+                    double x = w.Min.X + sx * i / (nx - 1), y = w.Min.Y + sy * j / (ny - 1);
+                    m.Vertices.Add(new Vec3(x, y, Math.Min(w.Max.Z + w.WaveAmplitude, w.SurfaceAt(x, y, t))));
+                }
+
+            for (int i = 0; i + 1 < nx; i++)
+                for (int j = 0; j + 1 < ny; j++)
+                    Quad(m, i * ny + j, (i + 1) * ny + j, (i + 1) * ny + j + 1, i * ny + j + 1);
+
+            void Side(List<int> edge)
+            {
+                int start = m.Vertices.Count;
+                foreach (int k in edge)
+                {
+                    var top = m.Vertices[k];
+                    m.Vertices.Add(top);
+                    m.Vertices.Add(new Vec3(top.X, top.Y, w.Min.Z));
+                }
+
+                for (int e = 0; e + 1 < edge.Count; e++)
+                {
+                    int a = start + 2 * e;
+                    Quad(m, a, a + 1, a + 3, a + 2);
+                }
+            }
+
+            var south = new List<int>();
+            var north = new List<int>();
+            var west = new List<int>();
+            var east = new List<int>();
+            for (int i = 0; i < nx; i++)
+            {
+                south.Add(i * ny);
+                north.Add(i * ny + ny - 1);
+            }
+
+            for (int j = 0; j < ny; j++)
+            {
+                west.Add(j);
+                east.Add((nx - 1) * ny + j);
+            }
+
+            Side(south);
+            Side(north);
+            Side(west);
+            Side(east);
+            return m;
+        }
+
+        /// <summary>A recorded cloth's grid of <paramref name="nx"/> × <paramref name="ny"/> particles, joined as <see cref="ClothSheet.Triangles"/> joins them.</summary>
+        public static MeshModel ClothGrid(float[] xyz, int nx, int ny)
+        {
+            var m = new MeshModel();
+            for (int k = 0; k + 2 < xyz.Length; k += 3) m.Vertices.Add(new Vec3(xyz[k], xyz[k + 1], xyz[k + 2]));
+            for (int i = 0; i + 1 < nx; i++)
+                for (int j = 0; j + 1 < ny; j++)
+                {
+                    int a = i * ny + j, b = (i + 1) * ny + j, c = (i + 1) * ny + j + 1, d = i * ny + j + 1;
+                    m.Indices.AddRange(new[] { a, b, c, a, c, d });
+                }
+
+            return m;
+        }
+
+        /// <summary>A flexible body's pieces (each a box of its size at its pose), as a recording keeps them.</summary>
+        public static MeshModel Boxes(IReadOnlyList<(Vec3 Position, Quat Orientation, Vec3 Size)> pieces)
+        {
+            var m = new MeshModel();
+            foreach (var (p, q, size) in pieces)
+            {
+                int s = m.Vertices.Count;
+                for (int c = 0; c < 8; c++)
+                    m.Vertices.Add(p + q.Rotate(new Vec3((c & 1) != 0 ? size.X / 2 : -size.X / 2, (c & 2) != 0 ? size.Y / 2 : -size.Y / 2, (c & 4) != 0 ? size.Z / 2 : -size.Z / 2)));
+                foreach (var (a, b, c, d) in new[] { (0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5) })
+                    m.Indices.AddRange(new[] { s + a, s + b, s + c, s + a, s + c, s + d });
+            }
+
+            return m;
+        }
+
+        /// <summary>A cloth as its particles stand, joined by its triangles.</summary>
+        public static MeshModel Cloth(ClothSheet sheet)
+        {
+            var m = new MeshModel();
+            foreach (var p in sheet.Positions) m.Vertices.Add(p);
+            foreach (var (a, b, c) in sheet.Triangles())
+            {
+                m.Indices.Add(a);
+                m.Indices.Add(b);
+                m.Indices.Add(c);
+            }
+
+            return m;
+        }
+
+        /// <summary>A liquid's surface around its particles and its loose drops (small octahedra of <paramref name="dropRadius"/>).</summary>
+        public static MeshModel Liquid(LiquidMesh surface, double dropRadius)
+        {
+            var m = new MeshModel();
+            for (int i = 0; i + 2 < surface.Positions.Length; i += 3) m.Vertices.Add(new Vec3(surface.Positions[i], surface.Positions[i + 1], surface.Positions[i + 2]));
+            m.Indices.AddRange(surface.Triangles);
+            for (int i = 0; i + 2 < surface.Drops.Length; i += 3)
+            {
+                var c = new Vec3(surface.Drops[i], surface.Drops[i + 1], surface.Drops[i + 2]);
+                int s = m.Vertices.Count;
+                m.Vertices.Add(c + new Vec3(dropRadius, 0, 0));
+                m.Vertices.Add(c + new Vec3(-dropRadius, 0, 0));
+                m.Vertices.Add(c + new Vec3(0, dropRadius, 0));
+                m.Vertices.Add(c + new Vec3(0, -dropRadius, 0));
+                m.Vertices.Add(c + new Vec3(0, 0, dropRadius));
+                m.Vertices.Add(c + new Vec3(0, 0, -dropRadius));
+                foreach (var (a, b, d) in new[] { (0, 2, 4), (2, 1, 4), (1, 3, 4), (3, 0, 4), (2, 0, 5), (1, 2, 5), (3, 1, 5), (0, 3, 5) })
+                {
+                    m.Indices.Add(s + a);
+                    m.Indices.Add(s + b);
+                    m.Indices.Add(s + d);
+                }
+            }
+
+            return m;
+        }
+
+        /// <summary>
+        /// A model's mesh as the app places it in its object's frame: centred across, its lowest point on the frame's floor;
+        /// <see cref="Placed"/> turns it to where the object is.
+        /// </summary>
+        public static MeshModel Centred(MeshModel mesh)
+        {
+            var b = mesh.Bounds;
+            var shift = new Vec3(-(b.Min.X + b.Max.X) / 2, -(b.Min.Y + b.Max.Y) / 2, -b.Min.Z);
+            var m = new MeshModel();
+            foreach (var v in mesh.Vertices) m.Vertices.Add(v + shift);
+            m.Indices.AddRange(mesh.Indices);
+            return m;
+        }
+
+        public static MeshModel Placed(MeshModel local, Vec3 position, Quat orientation)
+        {
+            var m = new MeshModel();
+            foreach (var v in local.Vertices) m.Vertices.Add(position + orientation.Rotate(v));
+            m.Indices.AddRange(local.Indices);
+            return m;
+        }
+
+        /// <summary>How opaque a liquid looks at normal incidence, as the app draws it: clear liquids mostly let the light through.</summary>
+        public static double LiquidAlpha(LiquidKind kind) => Math.Max(0.22, Math.Min(0.96, 0.22 + 0.75 * kind.Opacity));
+
+        public static (double R, double G, double B) LiquidColour(LiquidKind kind) =>
+            (((kind.Color >> 16) & 255) / 255.0, ((kind.Color >> 8) & 255) / 255.0, (kind.Color & 255) / 255.0);
+
+        private static void Quad(MeshModel m, int a, int b, int c, int d)
+        {
+            m.Indices.Add(a);
+            m.Indices.Add(b);
+            m.Indices.Add(c);
+            m.Indices.Add(a);
+            m.Indices.Add(c);
+            m.Indices.Add(d);
+        }
+    }
+}

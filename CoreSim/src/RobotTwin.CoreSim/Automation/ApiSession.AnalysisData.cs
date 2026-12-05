@@ -69,6 +69,25 @@ namespace RobotTwin.CoreSim.Automation
             foreach (var o in _replay.World.Objects)
                 if (AnalysisRun.RecordedPose(r.Channels, o.Id, i) is { } pose && _replay.TryGetBody(o.Id, out _))
                     _replay.SetPose(o.Id, pose.Position, pose.Orientation, true);
+
+            // [basliksiz-render-kumas] what the recording kept besides the poses: cloths, flexible bodies, liquids, the time
+            double time = r.Channels.Count > 0 ? r.Channels.Time(i) : 0;
+            var liquids = new List<(string, string, string, double, float[])>();
+            foreach (var l in r.Liquids)
+            {
+                int f = -1;
+                for (int k = 0; k < l.Times.Count && l.Times[k] <= time + 1e-9; k++) f = k;
+                if (f >= 0) liquids.Add((l.ObjectId, l.Name, l.Kind, l.Spacing, l.Positions(f)));
+            }
+
+            var store = r.Channels;
+            _replay.Replay = new ReplayMoment
+            {
+                Time = time,
+                Cloth = id => AnalysisRun.RecordedCloth(store, id, i),
+                FlexPieces = id => AnalysisRun.RecordedFlexPieces(store, id, i),
+                Liquids = liquids,
+            };
             return _replay;
         }
 

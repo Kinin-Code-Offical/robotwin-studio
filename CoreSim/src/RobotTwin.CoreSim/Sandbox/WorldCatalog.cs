@@ -38,6 +38,8 @@ namespace RobotTwin.CoreSim.Sandbox
             ("motor-glider", lib => WorldExamples.MotorGlider(lib)),
             ("glider", WorldExamples.Glider),
             ("mecanum", lib => WorldExamples.Mecanum(lib)),
+            ("cloth", WorldExamples.Cloth),   // [basliksiz-render-kumas] the app's own, now built by the core
+            ("lake", WorldExamples.Lake),
             ("lights", WorldExamples.Lights),
             ("esp32-mdns", WorldExamples.MdnsPair),
             ("esp32-internet", WorldExamples.InternetPair),

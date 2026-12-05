@@ -879,6 +879,10 @@ namespace RobotTwin.CoreSim.Automation
             var seen = new SortedSet<int>();
             // [api-render] a world's picture tests on each pixel only the bodies that can be on its tile's rays (the same hits)
             var tiles = ignore == null && runner is WorldRunner world && world.Physics?.Scene is { } scene ? new RayTiles(scene, p, q, w, h, f) : null;
+            // [basliksiz-render-kumas] cloths, liquids and open water as the app draws them this moment
+            var surfaces = runner.VisualSurfaces();
+            var drawnAsMesh = new HashSet<string>(surfaces.Where(s => s.ReplacesBody).Select(s => s.Key), StringComparer.OrdinalIgnoreCase);
+            Func<SceneBody, bool> notDrawnAsMesh = b => !drawnAsMesh.Contains(runner.LabelOf(b).Id);
             for (int v = 0; v < h; v++)
             {
                 for (int u = 0; u < w; u++)
@@ -889,6 +893,9 @@ namespace RobotTwin.CoreSim.Automation
                     var ray = q.Rotate(new Vec3(1, -nx, -ny).Normalized());
                     SceneRayHit hh;
                     bool hit = tiles != null ? tiles.Scene.RaycastAmong(p, ray, max, out hh, tiles.At(u, v)) : runner.Raycast(p, ray, max, ignore, out hh);
+                    // [basliksiz-render-kumas] a CAD part's hull: past it, to its own mesh (a surface) and what is behind
+                    if (hit && hh.Body != null && drawnAsMesh.Count > 0 && !notDrawnAsMesh(hh.Body))
+                        hit = runner.RaycastWhere(p, ray, max, notDrawnAsMesh, out hh);
                     int k = (v * w + u) * bpp;
                     // [d20-9] a clear body in the way: what is behind it, and how much of its light gets through
                     double clear = hit && hh.Body != null ? Optics.Of(hh.Body) : 0;
@@ -903,6 +910,86 @@ namespace RobotTwin.CoreSim.Automation
                             hit = behindHit;   // a depth camera's light goes through glass too
                             hh = behind;
                         }
+                    }
+
+                    // [basliksiz-render-kumas] a cloth, a liquid or open water nearer than the body: what the pixel sees
+                    VisualSurface? seenSurface = null;
+                    RayHit surfaceHit = default;
+                    // through a clear body (water in a glass) to what is behind it; a picture of classes sees the glass
+                    bool throughGlass = clear > 0 && output != CameraOutput.Segmentation && output != CameraOutput.Instance;
+                    double reach = !hit ? max : throughGlass ? (behindHit ? behind.Distance : max) : hh.Distance;
+                    foreach (var s in surfaces)
+                    {
+                        if (!s.Raycast(p, ray, reach, out var sh) || sh.Distance >= reach) continue;
+                        reach = sh.Distance;
+                        seenSurface = s;
+                        surfaceHit = sh;
+                    }
+
+                    if (seenSurface != null)
+                    {
+                        var n = surfaceHit.Normal.Dot(ray) > 0 ? -surfaceHit.Normal : surfaceHit.Normal;   // the side the camera sees
+                        int sk = (v * w + u) * bpp;
+                        switch (output)
+                        {
+                            case CameraOutput.Depth:
+                            {
+                                var bytes = BitConverter.GetBytes((float)surfaceHit.Distance);
+                                if (!BitConverter.IsLittleEndian) Array.Reverse(bytes);
+                                Buffer.BlockCopy(bytes, 0, data, sk, 4);
+                                continue;
+                            }
+
+                            case CameraOutput.Points:
+                                points!.Add((float)surfaceHit.Point.X);
+                                points.Add((float)surfaceHit.Point.Y);
+                                points.Add((float)surfaceHit.Point.Z);
+                                continue;
+
+                            case CameraOutput.Segmentation:
+                            case CameraOutput.Instance:
+                            {
+                                int id;
+                                if (output == CameraOutput.Segmentation)
+                                {
+                                    int c = Array.IndexOf((string[])Classes, seenSurface.Class);
+                                    id = c >= 0 ? c : Classes.Count - 1;
+                                }
+                                else
+                                {
+                                    if (!instances.TryGetValue(seenSurface.Key, out var inst)) instances[seenSurface.Key] = inst = (instances.Count + 1, seenSurface.Name);
+                                    id = inst.Id;
+                                }
+
+                                seen.Add(id);
+                                data[sk] = (byte)(id & 0xFF);
+                                data[sk + 1] = (byte)(id >> 8);
+                                continue;
+                            }
+                        }
+
+                        var at = new SceneRayHit { Distance = surfaceHit.Distance, Point = surfaceHit.Point, Normal = n };
+                        var (sr, sg, sb) = Lit(seenSurface.Colour, at, ray);
+                        bool inGlass = throughGlass && hit && surfaceHit.Distance > hh.Distance;
+                        if (seenSurface.Opacity < 1)
+                        {
+                            // a clear liquid: its colour where it is opaque, what is behind it where the light gets through
+                            var back = inGlass ? Shade(behindHit, behind) : Shade(hit, hh);
+                            double a = seenSurface.Opacity;
+                            (sr, sg, sb) = (a * sr + (1 - a) * back.R, a * sg + (1 - a) * back.G, a * sb + (1 - a) * back.B);
+                        }
+
+                        if (inGlass)
+                        {
+                            // [d20-9] seen through the glass: its own colour where it reflects
+                            var glass = Shade(true, hh);
+                            (sr, sg, sb) = (through * sr + (1 - through) * glass.R, through * sg + (1 - through) * glass.G, through * sb + (1 - through) * glass.B);
+                        }
+
+                        data[sk] = ToByte(sr * exposure);
+                        data[sk + 1] = ToByte(sg * exposure);
+                        data[sk + 2] = ToByte(sb * exposure);
+                        continue;
                     }
 
                     switch (output)
@@ -973,6 +1060,12 @@ namespace RobotTwin.CoreSim.Automation
                             (r, g, b) = tint?.Invoke(at.Body) ?? runner.ColorOf(at.Body);
                         }
 
+                        return Lit((r, g, b), at, ray);
+                    }
+
+                    (double R, double G, double B) Lit((double R, double G, double B) colour, SceneRayHit at, Vec3 dir)
+                    {
+                        var (r, g, b) = colour;
                         double lit = Math.Max(0, at.Normal.Dot(light));
                         if (shadows && lit > 0 && (tiles != null ? tiles.Shadowed(at.Point + at.Normal * 1e-4, light) : runner.Raycast(at.Point + at.Normal * 1e-4, light, 50, null, out _))) lit = 0;
                         double shade = 0.45 + 0.55 * lit;

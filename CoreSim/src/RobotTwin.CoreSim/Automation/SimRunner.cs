@@ -1518,6 +1518,16 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[d11-9] A body's class (RayCamera.Classes), the object it belongs to and that object's name, for masks.</summary>
         public virtual (string Class, string Id, string Name) LabelOf(SceneBody body) => ("object", body.Id, body.Id);
 
+        /// <summary>
+        /// [basliksiz-render-kumas] What a camera sees besides the bodies, built for one frame as the app draws it: cloths,
+        /// liquids, open water. None for a runner without them.
+        /// </summary>
+        public virtual IReadOnlyList<VisualSurface> VisualSurfaces() => Array.Empty<VisualSurface>();
+
+        /// <summary>[basliksiz-render-kumas] A ray among the bodies <paramref name="keep"/> keeps (past a part's hull, to its own mesh).</summary>
+        public virtual bool RaycastWhere(Vec3 origin, Vec3 direction, double maxDistance, Func<SceneBody, bool> keep, out SceneRayHit hit) =>
+            Raycast(origin, direction, maxDistance, null, out hit);
+
         // ================================================================ describe / actuators (per mode)
 
         public abstract JsonObject Describe();

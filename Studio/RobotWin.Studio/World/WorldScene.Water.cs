@@ -59,76 +59,13 @@ namespace RobotWin.Studio.World
             foreach (var (w, t) in bodies)
             {
                 if (!_items.TryGetValue(w.Id, out var it)) continue;
-                double sx = w.Max.X - w.Min.X, sy = w.Max.Y - w.Min.Y;
-                if (!(sx > 0 && sy > 0)) continue;
-                // a cell an eighth of a wave (a still pool a few cells), at most 96 along a side
-                double cell = w.WaveAmplitude > 0 ? w.WaveLength / 8 : Math.Max(sx, sy) / 4;
-                int nx = Math.Max(2, Math.Min(96, (int)Math.Ceiling(sx / cell) + 1)), ny = Math.Max(2, Math.Min(96, (int)Math.Ceiling(sy / cell) + 1));
+                // [basliksiz-render-kumas] the core's mesh, the one the headless camera draws
+                var built = RobotTwin.CoreSim.Automation.VisualMeshes.Water(w, t);
+                if (built.TriangleCount == 0) continue;
                 var mesh = new MeshGeometry3D();
-                var pts = new Point3DCollection(nx * ny + 2 * (nx + ny) * 2);
-                var idx = new Int32Collection();
-                for (int i = 0; i < nx; i++)
-                    for (int j = 0; j < ny; j++)
-                    {
-                        double x = w.Min.X + sx * i / (nx - 1), y = w.Min.Y + sy * j / (ny - 1);
-                        pts.Add(new Point3D(x, y, Math.Min(w.Max.Z + w.WaveAmplitude, w.SurfaceAt(x, y, t))));
-                    }
-
-                for (int i = 0; i + 1 < nx; i++)
-                    for (int j = 0; j + 1 < ny; j++)
-                    {
-                        int a = i * ny + j, b = (i + 1) * ny + j, c = (i + 1) * ny + j + 1, d = i * ny + j + 1;
-                        idx.Add(a);
-                        idx.Add(b);
-                        idx.Add(c);
-                        idx.Add(a);
-                        idx.Add(c);
-                        idx.Add(d);
-                    }
-
-                // its four sides, from the surface's edge down to the floor
-                void Side(IList<int> edge)
-                {
-                    int start = pts.Count;
-                    foreach (int k in edge)
-                    {
-                        var top = pts[k];
-                        pts.Add(top);
-                        pts.Add(new Point3D(top.X, top.Y, w.Min.Z));
-                    }
-
-                    for (int e = 0; e + 1 < edge.Count; e++)
-                    {
-                        int a = start + 2 * e, b = a + 1, c = a + 3, d = a + 2;
-                        idx.Add(a);
-                        idx.Add(b);
-                        idx.Add(c);
-                        idx.Add(a);
-                        idx.Add(c);
-                        idx.Add(d);
-                    }
-                }
-
-                var south = new List<int>();
-                var north = new List<int>();
-                var west = new List<int>();
-                var east = new List<int>();
-                for (int i = 0; i < nx; i++)
-                {
-                    south.Add(i * ny);
-                    north.Add(i * ny + ny - 1);
-                }
-
-                for (int j = 0; j < ny; j++)
-                {
-                    west.Add(j);
-                    east.Add((nx - 1) * ny + j);
-                }
-
-                Side(south);
-                Side(north);
-                Side(west);
-                Side(east);
+                var pts = new Point3DCollection(built.Vertices.Count);
+                foreach (var v in built.Vertices) pts.Add(new Point3D(v.X, v.Y, v.Z));
+                var idx = new Int32Collection(built.Indices);
                 mesh.Positions = pts;
                 mesh.TriangleIndices = idx;
                 mesh.Freeze();

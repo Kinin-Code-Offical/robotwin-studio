@@ -634,11 +634,132 @@ namespace RobotTwin.CoreSim.Automation
         public override (string Class, string Id, string Name) LabelOf(SceneBody body) =>
             ObjectOf(body) is { } o ? (o.Kind.ToString().ToLowerInvariant(), o.Id, o.Name) : ("object", body.Id, body.Id);
 
+        /// <summary>
+        /// [basliksiz-render-kumas] The world's cloths, liquids and open water as the app draws them this moment: a cloth by
+        /// its particles, a liquid's surface (the app's live cell, half its particle spacing), the water's waves.
+        /// </summary>
+        /// <summary>[basliksiz-render-kumas] A recording's moment this world is replaying (analysis.frame, analysis.video), or null for the live world.</summary>
+        public ReplayMoment? Replay { get; set; }
+
+        public override IReadOnlyList<VisualSurface> VisualSurfaces()
+        {
+            var list = new List<VisualSurface>();
+            if (Physics == null) return list;
+            if (Replay is { } replay)
+            {
+                ReplaySurfaces(replay, list);
+                return list;
+            }
+
+            foreach (var sheet in Physics.Cloths)
+            {
+                var o = World.Find(sheet.Id);
+                list.Add(new VisualSurface(sheet.Id, o?.Name ?? sheet.Id, (o?.Kind ?? WorldObjectKind.Body).ToString().ToLowerInvariant(),
+                    o != null ? ColorOfObject(o) : (0.86, 0.86, 0.84), 1, VisualMeshes.Cloth(sheet)));
+            }
+
+            foreach (var l in Physics.Liquids)
+            {
+                var xyz = l.Body.Snapshot();
+                if (xyz.Length < 3) continue;
+                var surface = LiquidSurface.Build(xyz, l.Body.Spacing, 0.5, 2_000_000, l.Body.VelocitySnapshot());
+                list.Add(new VisualSurface(l.Object.Id, l.Object.Name, l.Object.Kind.ToString().ToLowerInvariant(),
+                    VisualMeshes.LiquidColour(l.Body.Kind), VisualMeshes.LiquidAlpha(l.Body.Kind), VisualMeshes.Liquid(surface, 0.55 * l.Body.Spacing)));
+            }
+
+            ModelSurfaces(list);
+            foreach (var w in Physics.Waters)
+            {
+                var o = World.Find(w.Id);
+                var kind = LiquidKind.Find(o != null && WorldPhysics.IsOpenWater(o) ? o.Parameters[WorldPhysics.WaterKey] : "water");
+                list.Add(new VisualSurface(w.Id, o?.Name ?? w.Id, (o?.Kind ?? WorldObjectKind.Body).ToString().ToLowerInvariant(),
+                    VisualMeshes.LiquidColour(kind), VisualMeshes.LiquidAlpha(kind), VisualMeshes.Water(w, Physics.Scene.Time)));
+            }
+
+            return list;
+        }
+
+        /// <summary>[basliksiz-render-kumas] What a recording kept at its moment: cloths, flexible bodies, liquids, the water's waves then.</summary>
+        private void ReplaySurfaces(ReplayMoment replay, List<VisualSurface> list)
+        {
+            ModelSurfaces(list);
+            foreach (var o in World.Objects)
+            {
+                string cls = o.Kind.ToString().ToLowerInvariant();
+                if (WorldPhysics.IsCloth(o) && replay.Cloth(o.Id) is { } cloth)
+                    list.Add(new VisualSurface(o.Id, o.Name, cls, ColorOfObject(o), 1, VisualMeshes.ClothGrid(cloth.Positions, cloth.Nx, cloth.Ny)));
+                else if (replay.FlexPieces(o.Id) is { } pieces && WorldPhysics.FlexPieceSizes(o) is { } sizes && sizes.Count == pieces.Count && Physics!.PoseOf(o.Id) is { } pose)
+                {
+                    var boxes = new List<(Vec3, Quat, Vec3)>(pieces.Count);
+                    for (int k = 0; k < pieces.Count; k++)
+                        boxes.Add((pose.Position + pose.Orientation.Rotate(pieces[k].Position), pose.Orientation * pieces[k].Orientation, sizes[k]));
+                    list.Add(new VisualSurface(o.Id, o.Name, cls, ColorOfObject(o), 1, VisualMeshes.Boxes(boxes), replacesBody: true));
+                }
+            }
+
+            foreach (var l in replay.Liquids)
+            {
+                if (l.Positions.Length < 3) continue;
+                var kind = LiquidKind.Find(l.Kind);
+                var o = World.Find(l.ObjectId);
+                list.Add(new VisualSurface(l.ObjectId, l.Name, (o?.Kind ?? WorldObjectKind.Body).ToString().ToLowerInvariant(), VisualMeshes.LiquidColour(kind), VisualMeshes.LiquidAlpha(kind),
+                    VisualMeshes.Liquid(LiquidSurface.Build(l.Positions, l.Spacing, 0.5, 2_000_000), 0.55 * l.Spacing)));
+            }
+
+            foreach (var w in Physics!.Waters)
+            {
+                var o = World.Find(w.Id);
+                var kind = LiquidKind.Find(o != null && WorldPhysics.IsOpenWater(o) ? o.Parameters[WorldPhysics.WaterKey] : "water");
+                list.Add(new VisualSurface(w.Id, o?.Name ?? w.Id, (o?.Kind ?? WorldObjectKind.Body).ToString().ToLowerInvariant(),
+                    VisualMeshes.LiquidColour(kind), VisualMeshes.LiquidAlpha(kind), VisualMeshes.Water(w, replay.Time)));
+            }
+        }
+
+        /// <summary>[basliksiz-render-kumas] Each CAD part by its own mesh where it stands.</summary>
+        private void ModelSurfaces(List<VisualSurface> list)
+        {
+            foreach (var o in World.Objects)
+            {
+                // a CAD part's own mesh, where the physics holds it by its hull: its pockets, holes and fillets
+                if (o.Kind != WorldObjectKind.Model || o.Mesh == null || Physics.PoseOf(o.Id) is not { } pose) continue;
+                if (!_visualMeshes.TryGetValue(o.Id, out var local))
+                {
+                    try
+                    {
+                        local = VisualMeshes.Centred(MeshModel.FromEmbedded(o.Mesh));
+                    }
+                    catch (Exception ex) when (ex is FormatException || ex is System.IO.InvalidDataException)
+                    {
+                        local = null;
+                    }
+
+                    _visualMeshes[o.Id] = local;
+                }
+
+                if (local == null || local.TriangleCount == 0) continue;
+                list.Add(new VisualSurface(o.Id, o.Name, o.Kind.ToString().ToLowerInvariant(), ColorOfObject(o), 1, VisualMeshes.Placed(local, pose.Position, pose.Orientation), replacesBody: true));
+            }
+        }
+
+        /// <summary>[basliksiz-render-kumas] Each model's mesh in its own frame, decoded once.</summary>
+        private readonly Dictionary<string, MeshModel?> _visualMeshes = new Dictionary<string, MeshModel?>(StringComparer.Ordinal);
+
+        public override bool RaycastWhere(Vec3 origin, Vec3 direction, double maxDistance, Func<SceneBody, bool> keep, out SceneRayHit hit)
+        {
+            hit = default;
+            return Physics != null && Physics.Scene.Raycast(origin, direction, maxDistance, out hit, keep);
+        }
+
         public override (double R, double G, double B) ColorOf(SceneBody? body)
         {
             if (body == null) return (0.55, 0.55, 0.57);
             var o = body.Tag as WorldObject ?? World.Find(body.Id.Split(':')[0]);
             if (o == null) return body.Id == "obstacle" ? (0.62, 0.36, 0.25) : (0.6, 0.6, 0.62);
+            return ColorOfObject(o);
+        }
+
+        private static (double R, double G, double B) ColorOfObject(WorldObject o)
+        {
             if (TryParseColor(o.Color, out var c)) return c;
             if (o.Kind == WorldObjectKind.Board) return (0.12, 0.34, 0.19);
             if (o.Kind == WorldObjectKind.Component) return (0.22, 0.24, 0.30);

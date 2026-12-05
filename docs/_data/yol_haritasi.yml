@@ -4051,8 +4051,8 @@ asamalar:
     ayrinti: 'render.frame ve render videosu kumaşı parçacıklarıyla, esnek gövdeyi eğilmiş hâliyle, açık suyu dalgalarıyla, sıvıyı ve karmaşık CAD geometrisini uygulamadaki gibi çizer. Belirleyicilik: aynı dünya, tohum ve kamera her platformda aynı resmi verir (görüntü özeti testte tutulur); kumaşın, esnek gövdenin ve üretilen geometrinin (boolean, dolgu, delik, yuvarlatma) sonucu çalıştırmadan çalıştırmaya bit bit aynı. Bitti: her biri için bir test, başsız resim uygulamanın kaydıyla eşdeğer.'
     alan: API ve Headless
     oncelik: P1
-    durum: yapilacak
-    not: '5 Aralık''ta kullanıcının isteğiyle 0.13''e eklendi.'
+    durum: kismen
+    not: '5 Aralık''ta kullanıcının isteğiyle 0.13''e eklendi; aynı gün büyük kısmı yapıldı. Başsız kamera kumaşı parçacıklarıyla, sıvıyı parçacıklarının çevresindeki yüzeyle (camın içinden), açık suyu dalgalarıyla, CAD parçasını fizik zarfı yerine kendi ağıyla çiziyor; ağlar uygulamanınkiyle aynı kurulur (su ağını uygulama da artık çekirdekten alıyor). analysis.frame ve analysis.video kaydın kumaşını, esnek gövde parçalarını, sıvısını ve o anki dalgayı çiziyor. Kumaş ve göl şablonları çekirdekte, başsızda yüklenir. Testler: HeadlessRenderTests (her biri çiziliyor; aynı dünya, tohum ve kamera aynı resim; beş dünyanın resim özeti tutuluyor; kumaş, esnek gövde ve üretilen geometri (birleşim, fark, delik, yuvarlatma) bit bit aynı; tekrar oynatma kaydı çiziyor). Kalan: resim özetinin Linux CI''da da tuttuğunun görülmesi ve başsız resmin uygulamanın kaydıyla görüntü karşılaştırması (uygulamada esnek gövde düzgün ağ, başsızda parça kutuları).'
   - id: ui-aciklama-kalinti
     baslik: 'Kalan açıklama metinleri kalksın'
     ayrinti: 'Montaj ve dünya görünümünün altındaki fare satırı (Sol: seç/taşı …), PCBde seçim yokken çıkan cümle ve kısayol satırı, devrenin Kısayollar satırı ve durum çubuğundaki uzun cümleler (Montaj: … iç içe: tek parça olacaklarsa …) duruyor. Değer ve durum kalır; anlam ipucunda ve kılavuzda.'
