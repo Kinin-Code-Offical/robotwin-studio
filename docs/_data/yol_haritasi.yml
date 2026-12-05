@@ -4023,8 +4023,8 @@ asamalar:
     ayrinti: 'Hızlı ve gecikmeli cam sigortalar (5×20, 6,3×32), otomotiv bıçak sigortaları (mini, standart, maksi), seramik sigortalar ve üreticilerin erime eğrileri (I²t); sigorta yuvaları ve birden çok sigortalı sigorta kutusu (dünyada parça, devrede bağlantı); B, C ve D eğrili otomatik sigorta (ısıl ve manyetik açma) ile kaçak akım rölesi. Atan cam sigortanın içinde tel kopuk ve kararmış görünür. Bitti: aşırı yükte doğru sigorta eğrisinin dediği sürede atıyor, kısa devrede otomatik sigortanın manyetik kısmı anında açıyor.'
     alan: Devre ve PCB
     oncelik: P1
-    durum: yapilacak
-    not: '5 Aralık''ta kullanıcının isteğiyle 0.13''e eklendi.'
+    durum: kismen
+    not: '5 Aralık''ta kullanıcının isteğiyle 0.13''e eklendi. Aynı gün: sigorta artık teliyle (HeatedWire): kesiti türünün erime I²t''sinden, uç kapaklara iletimi uzun süreli erime akımından; zaman–akım eğrisi ısı dengesinden çıkıyor ve IEC 60127-2 (hızlı, gecikmeli cam) ile ISO 8820-3 (bıçak) kapılarında. 48 V''ta cam sigorta ark atarak, kumlu seramik arksız açılıyor. Gövdeler: cam 5×20, 6,3×32, seramik, mini, standart ve maksi bıçak. Kalan: sigorta kutusu, otomatik sigorta (B/C/D) ve kaçak akım rölesi, atan sigortanın görünüşü, uç kapakların ısıl kütlesi.'
   - id: em-alan
     baslik: 'Manyetik alan: teller, bobinler ve mıknatıslar'
     ayrinti: 'Akım taşıyan her kablonun ve bobinin manyetik alanı Biot–Savart ile, mıknatısınki kendi mıknatıslanmasıyla hesaplanır; alanlar üst üste biner. İki paralel tel birbirini çeker ya da iter (Ampère), pusula ve manyetometre sensörü dünyanın alanını ve yakındaki kabloları görür, Hall sensörü mıknatısı okur. Alan çizgileri ve şiddet haritası görünümde açılır. Bitti: düz telin ve solenoidin alanı formülüyle, iki telin kuvveti Ampère tanımıyla birebir.'
@@ -4123,6 +4123,48 @@ asamalar:
     oncelik: P3
     durum: yapilacak
     not: '5 Aralık''ta 0.12.0''ın dış görsel incelemesinden ve ekran görüntülerinin kendi incelememizden eklendi.'
+  - id: gercek-checkpoint
+    baslik: 'Gerçek fiziksel checkpoint'
+    ayrinti: 'Anlık görüntü komutları baştan oynatmak yerine durumun kendisini tutar: gövdeler ve hızlar, eklemler, kondansatör gerilimleri ve bobin akımları, mikrodenetleyici belleği, sıcaklık alanları, sıvı parçacıkları, plastik şekil değiştirme, kablolar, rastgele sayı üreteçleri, bekleyen komutlar. Durum özeti (hash) ve iki durumun sayısal karşılaştırması; aynı andan dallanan deneyler. Bitti: geri yüklenen durumdan devam, baştan oynatmayla bit bit aynı.'
+    alan: API ve Headless
+    oncelik: P1
+    durum: yapilacak
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi.'
+  - id: render-olay
+    baslik: 'Olay anında ve istenen anda render'
+    ayrinti: 'render.frame ve video bir olayın (kopma, çarpışma, en yüksek akım, en yüksek sıcaklık) öncesi ve sonrasında, istenen anda; sıcaklık, sıvı, kablo, kumaş ve şekil değiştirme geçmişi kayıtlı; ara değerlenmiş kare öyle işaretlenir. Sabit renk ölçeği (en küçük, en büyük, palet, logaritmik), şekil değiştirme büyütmesi, katmanların üst üste bindirilmesi; derinlik, nesne kimliği ve segmentasyon haritaları, pikselden nesne sorgusu.'
+    alan: API ve Headless
+    oncelik: P1
+    durum: yapilacak
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi.'
+  - id: sonuc-sorgu
+    baslik: 'Sonuç sorguları ve otomatik olay tespiti'
+    ayrinti: 'Kanallar üzerinde en küçük/en büyük ve zamanı, ortalama, RMS, integral, türev, yüzdelik, eşik geçişi ve üstünde kalma süresi, yerleşme ve aşım, FFT, korelasyon, faz farkı; birimleri ve örneklemesiyle. Noktada, çizgi boyunca, yüzeyde ve kesitte alan sorguları. Bir deneyin önemli olayları (aşırı akım, sıkışma, aşırı ısınma, akma, salınım, kablo kopması, yakınsamama) zamanı, nesneleri ve önem derecesiyle kendiliğinden listelenir.'
+    alan: API ve Headless
+    oncelik: P1
+    durum: yapilacak
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi.'
+  - id: guvenilirlik-raporu
+    baslik: 'Sayısal güvenilirlik raporu'
+    ayrinti: 'Her koşunun sonunda: enerji (var), momentum ve kütle korunumu, eklem kısıt hatası, en derin iç içe geçme, Kirchhoff artıkları, ısı bilançosu, FEM ağ ve zaman adımı duyarlılığı, CFD artıkları; modellerin geçerlilik sınırı aşımı. Aynı deneyi birkaç zaman adımı ve ağ çözünürlüğünde koşturan otomatik yakınsama çalışması.'
+    alan: Deneyler
+    oncelik: P1
+    durum: yapilacak
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi.'
+  - id: baglamsal-gecis
+    baslik: 'Seçilen parçanın bütün verilerine bağlamsal geçiş'
+    ayrinti: 'Dünyada, montajda ya da devrede seçilen bir parçadan (motor) onun devresine, PCBsine, kontrol koduna, mekanik montajına, 3B modeline, sıcaklığına ve analiz sonuçlarına tek tıkla gidilir; diğer çalışma alanında aynı parça seçili açılır.'
+    alan: Arayüz
+    oncelik: P1
+    durum: yapilacak
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi.'
+  - id: malzeme-editor
+    baslik: 'Malzeme editörü ve deneysel eğriler'
+    ayrinti: 'Malzemenin gerilme–şekil değiştirme eğrisi grafikte: akma, pekleşme ve kopma noktaları sürüklenerek ya da yazılarak düzenlenir; ölçülmüş eğri CSVden içe alınır, S-N eğrisi ve sıcaklıkla değişen özellikler; kullanıcının malzemesi projede saklanır ve bütün çözücüler onu kullanır.'
+    alan: Fizik
+    oncelik: P1
+    durum: yapilacak
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi.'
 - id: s014
   surum: '0.14'
   ad: 'Gerçek donanım ve dijital ikiz'
