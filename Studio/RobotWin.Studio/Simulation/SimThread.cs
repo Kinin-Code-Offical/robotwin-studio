@@ -100,8 +100,25 @@ namespace RobotWin.Studio.Simulation
             InputManager.Current.PostNotifyInput += (_, _) => Busy(ref _inputs, -1);
         }
 
-        /// <summary>WPF draws at render priority (the frame handlers, layout, rendering): that is what may run beside a simulation.</summary>
-        private static bool Handles(DispatcherOperation op) => op.Priority != DispatcherPriority.Render;
+        /// <summary>
+        /// WPF draws at render priority (the frame handlers, layout, rendering): that is what may run beside a simulation.
+        /// [per-kilit] So does WPF's own housekeeping after each frame, two operations at input priority that read no
+        /// simulation: the input marker and the hit-test refresh (a mouse event the refresh raises is input, which holds the
+        /// gate itself). They were half of the UI's holds (two a frame, 120 a second), each one a hand-over the simulation
+        /// thread paid twice for.
+        /// </summary>
+        private static bool Handles(DispatcherOperation op)
+        {
+            if (op.Priority == DispatcherPriority.Render) return false;
+            if (op.Priority != DispatcherPriority.Input || OperationMethod?.GetValue(op) is not Delegate d) return true;
+            var type = d.Method.DeclaringType;
+            return !(type == typeof(InputManager) && d.Method.Name == "HitTestInvalidatedAsyncCallback"
+                     || type?.FullName == "System.Windows.Media.MediaContext" && d.Method.Name == "InputMarkerMessageHandler");
+        }
+
+        // the operation's delegate (WPF keeps it in a private field; without it every operation holds the gate, as before)
+        private static readonly System.Reflection.FieldInfo? OperationMethod =
+            typeof(DispatcherOperation).GetField("_method", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
 
         private static void Busy(ref int counter, int delta)
         {
@@ -111,7 +128,7 @@ namespace RobotWin.Studio.Simulation
             counter += delta;
             bool now = _operations + _inputs > 0;
             if (!before && now) Take();
-            else if (before && !now) Monitor.Exit(Gate);
+            else if (before && !now) Release();
         }
 
         private static void Take()
@@ -119,6 +136,7 @@ namespace RobotWin.Studio.Simulation
             if (Monitor.IsEntered(Gate))
             {
                 Monitor.Enter(Gate);
+                _depth++;
                 return;
             }
 
@@ -131,6 +149,52 @@ namespace RobotWin.Studio.Simulation
             {
                 _uiWaiting = false;
             }
+
+            if (_depth++ == 0) _heldFrom = Stopwatch.GetTimestamp();
+        }
+
+        /// <summary>Gives the gate back; the outermost release of the UI thread's hold is counted (<see cref="GateProfile"/>).</summary>
+        private static void Release()
+        {
+            if (--_depth == 0 && _ui != null && _ui.CheckAccess())
+            {
+                long held = Stopwatch.GetTimestamp() - _heldFrom;
+                Interlocked.Add(ref _uiHeldTicks, held);
+                Interlocked.Increment(ref _uiHolds);
+                if (held > Interlocked.Read(ref _uiLongest)) Interlocked.Exchange(ref _uiLongest, held);
+            }
+
+            Monitor.Exit(Gate);
+        }
+
+        [ThreadStatic] private static int _depth;          // this thread's holds of the gate (re-entrant)
+        [ThreadStatic] private static long _heldFrom;      // when its outermost hold began
+        private static long _uiHeldTicks, _uiHolds, _uiLongest, _simWaitTicks, _simAdvanceTicks, _markedAt;
+
+        /// <summary>[per-kilit] Starts counting the gate's costs afresh (the bench's running measurement).</summary>
+        public static void MarkGate()
+        {
+            Interlocked.Exchange(ref _uiHeldTicks, 0);
+            Interlocked.Exchange(ref _uiHolds, 0);
+            Interlocked.Exchange(ref _uiLongest, 0);
+            Interlocked.Exchange(ref _simWaitTicks, 0);
+            Interlocked.Exchange(ref _simAdvanceTicks, 0);
+            Interlocked.Exchange(ref _markedAt, Stopwatch.GetTimestamp());
+        }
+
+        /// <summary>
+        /// [per-kilit] What the one gate cost since <see cref="MarkGate"/>, per second of wall time: how long the simulation
+        /// thread waited for it and advanced with it, and how often and how long the UI thread held it (its longest hold too).
+        /// </summary>
+        public static string GateProfile()
+        {
+            double wall = (Stopwatch.GetTimestamp() - Interlocked.Read(ref _markedAt)) / (double)Stopwatch.Frequency;
+            if (wall <= 0) return "—";
+            double Ms(long ticks) => ticks * 1000.0 / Stopwatch.Frequency;
+            var c = System.Globalization.CultureInfo.InvariantCulture;
+            return string.Format(c, "simülasyon bekledi {0:F0} ms/s, ilerledi {1:F0} ms/s · arayüz tuttu {2:F0} ms/s, {3:F0} kez/s, en uzun {4:F1} ms",
+                Ms(Interlocked.Read(ref _simWaitTicks)) / wall, Ms(Interlocked.Read(ref _simAdvanceTicks)) / wall,
+                Ms(Interlocked.Read(ref _uiHeldTicks)) / wall, Interlocked.Read(ref _uiHolds) / wall, Ms(Interlocked.Read(ref _uiLongest)));
         }
 
         /// <summary>
@@ -142,7 +206,7 @@ namespace RobotWin.Studio.Simulation
             if (_ui == null || !_ui.CheckAccess() || _inputs == 0) return;
             bool before = _operations + _inputs > 0;
             _inputs = 0;
-            if (before && _operations == 0) Monitor.Exit(Gate);
+            if (before && _operations == 0) Release();
         }
 
         /// <summary>
@@ -164,7 +228,7 @@ namespace RobotWin.Studio.Simulation
 
             public void Dispose()
             {
-                if (_held) Monitor.Exit(Gate);
+                if (_held) Release();
             }
         }
 
@@ -200,9 +264,13 @@ namespace RobotWin.Studio.Simulation
             while (true)
             {
                 // The lock is not fair: a UI thread asking for it goes first.
+                long asked = Stopwatch.GetTimestamp();
                 while (_uiWaiting) Thread.Yield();
                 bool behind = false, any;
-                lock (Gate)
+                Monitor.Enter(Gate);
+                long got = Stopwatch.GetTimestamp();
+                Interlocked.Add(ref _simWaitTicks, got - asked);
+                try
                 {
                     any = Work.Count > 0;
                     for (int i = 0; i < Work.Count; i++)
@@ -219,6 +287,11 @@ namespace RobotWin.Studio.Simulation
                     }
 
                     foreach (var (work, _) in errors) Work.Remove(work);
+                }
+                finally
+                {
+                    Interlocked.Add(ref _simAdvanceTicks, Stopwatch.GetTimestamp() - got);
+                    Monitor.Exit(Gate);
                 }
 
                 foreach (var (work, error) in errors) _ui?.BeginInvoke(new Action(() => work.FailedOnSimThread(error)));
