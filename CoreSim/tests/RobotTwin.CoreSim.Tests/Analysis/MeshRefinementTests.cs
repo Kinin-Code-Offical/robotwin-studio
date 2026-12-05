@@ -136,5 +136,40 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             Assert.InRange(total.Z / (-p * side * side), 0.9999, 1.0001);
             Assert.InRange(top / theory, 0.99, 1.01);
         }
+
+        [Fact]
+        public void ABoltCarriesItsPreloadAndItsShareOfAPull()
+        {
+            // a 4 × 4 mm steel core (the bolt) bonded in a 12 × 12 mm sleeve (what it clamps), 40 mm long, tightened to 2 kN
+            const double half = 0.006, core = 0.002, len = 0.04, preload = 2000;
+            var mesh = TetMesh.Box(new Vec3(-half, -half, 0), new Vec3(half, half, len), 6, 6, 20);
+            var model = new ElasticModel(mesh, Steel);
+            bool InCore(Vec3 x) => Math.Abs(x.X) < core && Math.Abs(x.Y) < core;
+            var bolt = model.AddBolt(InCore, Vec3.UnitZ, preload);
+            var held = model.ThreeTwoOne();
+            model.TightenBolts(held);
+            var f0 = new double[model.DofCount];
+            model.AddInitialStrainLoads(f0);
+            var tight = model.Solve(f0, held);
+            double ab = 4 * core * core, am = 4 * half * half - ab;
+            // plane sections: the core's shrink ε0 is shared out by the two areas, F = E·|ε0|·Ab·Am/(Ab + Am)
+            double strain = -preload * (ab + am) / (Steel.E * ab * am);
+            double boltNow = model.BoltForce(tight, bolt);
+            _out.WriteLine($"bolt {boltNow:F1} N, its strain {bolt.Strain * 1e6:F1} µε (plane sections {strain * 1e6:F1} µε)");
+            Assert.InRange(boltNow / preload, 0.999, 1.001);
+            Assert.InRange(bolt.Strain / strain, 0.95, 1.05);
+
+            // pulled apart by 1 kN over its ends: the bolt takes P·Ab/(Ab + Am) of it (the joint diagram, equal stiffness per area)
+            const double pull = 1000;
+            var f = new double[model.DofCount];
+            model.AddInitialStrainLoads(f);
+            model.AddTraction(f, x => x.Z > len - 1e-9, new Vec3(0, 0, pull / (4 * half * half)));
+            model.AddTraction(f, x => x.Z < 1e-9, new Vec3(0, 0, -pull / (4 * half * half)));
+            var loaded = model.Solve(f, held);
+            double share = model.BoltForce(loaded, bolt) - preload, theory = pull * ab / (ab + am);
+            _out.WriteLine($"pulled by {pull} N: the bolt takes {share:F1} N, Ab/(Ab + Am)·P {theory:F1} N");
+            ValidationRecord.Row("fem.bolt", theory, share, "N", 1, 2);
+            Assert.InRange(share / theory, 0.95, 1.05);
+        }
     }
 }

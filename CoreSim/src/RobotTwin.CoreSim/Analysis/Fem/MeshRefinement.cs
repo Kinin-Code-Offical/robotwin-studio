@@ -87,6 +87,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     sh[3] = mu * gxy;
                     sh[4] = mu * gyz;
                     sh[5] = mu * gzx;
+                    Prestress(e, lam, mu, sh, 0);
                     sum += w * Compliance(me, ss[0] - sh[0], ss[1] - sh[1], ss[2] - sh[2], ss[3] - sh[3], ss[4] - sh[4], ss[5] - sh[5]);
                     energy += w * Compliance(me, sh[0], sh[1], sh[2], sh[3], sh[4], sh[5]);
                 }

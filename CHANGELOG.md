@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Bolt preload in the stress analysis (fem-ag-iyilestirme):** a bolt's shank is tightened to its preload against what it clamps, several bolts together, and an external load then shares out by the joint's stiffnesses: a bolt bonded in a sleeve takes exactly P·Ab/(Ab + Am) of a pull.
 - **A world's friction pairs through the API (surtunme-ayrinti):** world.edit's friction_pair op sets or removes a pair of materials' static and kinetic friction, Stribeck speed and exponent and viscous term; the world is built again with it.
 - **Liquids, wings and MOSFETs say when they leave their model's range too (gecerlilik-uyari):** a liquid compressed past 3 %, a wing section flying under Reynolds 20 000, and a MOSFET past its rated drain-source voltage or current raise model_limit once and model_limit_back once; the Biot check speaks only while heat flows through the part.
 - **Template schematics drawn as schematics (ui-sema-hiyerarsi):** a circuit template drawn with net labels alone now shows its supplies and ground as their own symbols (ground below, a rail above, on a short stub out of the pin) and a signal that only joins two pins facing each other a few steps apart as a short wire. `SchematicTidy.Apply` builds the netlist again after every change and takes back any change that alters which pins are joined or what the nets are called; where a symbol would touch another connection the label stays. On the line follower every supply and ground label became a symbol.

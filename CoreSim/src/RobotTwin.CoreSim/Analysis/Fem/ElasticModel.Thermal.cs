@@ -339,6 +339,12 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 double free = ThermalStrain + (NodeTemperature != null ? MaterialOf(e).FreeStrain(ReferenceTemperature, t) : 0);
                 double tr = lam * (exx + eyy + ezz) - (3 * lam + 2 * mu) * free;
                 double sxx = tr + 2 * mu * exx, syy = tr + 2 * mu * eyy, szz = tr + 2 * mu * ezz, txy = mu * gxy, tyz = mu * gyz, tzx = mu * gzx;
+                if (_prestrain != null && _prestrain.TryGetValue(e, out var pre))
+                {
+                    var c6 = new[] { sxx, syy, szz, txy, tyz, tzx };
+                    Prestress(e, lam, mu, c6, 0);
+                    (sxx, syy, szz, txy, tyz, tzx) = (c6[0], c6[1], c6[2], c6[3], c6[4], c6[5]);
+                }
                 double along = axis.X * (sxx * axis.X + txy * axis.Y + tzx * axis.Z)
                              + axis.Y * (txy * axis.X + syy * axis.Y + tyz * axis.Z)
                              + axis.Z * (tzx * axis.X + tyz * axis.Y + szz * axis.Z);

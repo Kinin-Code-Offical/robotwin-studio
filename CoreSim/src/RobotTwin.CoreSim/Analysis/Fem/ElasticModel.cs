@@ -619,6 +619,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
 
             AddBodyAcceleration(f, lc.Gravity);
             AddThermalLoad(f);   // self-balanced: it never changes the inertia-relief acceleration
+            AddPrestrainLoad(f);   // [fem-ag-iyilestirme] bolts' preload, self-balanced too
             totalLoad += Mass * lc.Gravity.Length;
             reliefAccel = Vec3.Zero;
             if (!lc.InertiaRelief) return f;
@@ -858,6 +859,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     s[o + 3] += mu * gxy;
                     s[o + 4] += mu * gyz;
                     s[o + 5] += mu * gzx;
+                    Prestress(e, lam, mu, s, o);   // [fem-ag-iyilestirme] a bolt's preload strain
                     count[el[a]]++;
                 }
             }
