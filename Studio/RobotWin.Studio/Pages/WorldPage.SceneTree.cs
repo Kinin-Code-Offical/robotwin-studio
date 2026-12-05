@@ -165,9 +165,9 @@ namespace RobotWin.Studio.Pages
                     // [ui-review] a cable reads by what it joins ("Uno 5V → Omuz servosu V+"); a name made of ids
                     // ("O1:5V → O3:V+") goes under it with the gauge, a name the user gave stays on top
                     string ends = $"{a?.Name ?? "?"} {c.A.Pin} → {b?.Name ?? "?"} {c.B.Pin}";
-                    bool ids = c.Name.Length == 0 || c.Name == $"{c.A.ObjectId}:{c.A.Pin} → {c.B.ObjectId}:{c.B.Pin}";
+                    bool ids = c.Name.Length == 0 || (c.Name.StartsWith(c.A.ObjectId + ":", StringComparison.Ordinal) && c.Name.Contains(" → " + c.B.ObjectId + ":", StringComparison.Ordinal));
                     Palette.Children.Add(TreeRow(0, Kind.Cable, ids ? ends : c.Name,
-                        (ids ? (c.Name.Length > 0 ? c.Name + " · " : string.Empty) : ends + " · ") + $"{c.Awg:0} AWG", false, false, null, () => Scene.Select(c.A.ObjectId), null));
+                        (ids ? string.Empty : ends + " · ") + $"{c.Awg:0} AWG", false, false, null, () => Scene.Select(c.A.ObjectId), null));
                 }
             }
         }
@@ -361,6 +361,9 @@ namespace RobotWin.Studio.Pages
             return null;
         }
 
+        /// <summary>The tree's rows by object id (as last built), for opening a row's menu after the tree was built again.</summary>
+        private readonly Dictionary<string, FrameworkElement> _treeRows = new Dictionary<string, FrameworkElement>(StringComparer.OrdinalIgnoreCase);
+
         private FrameworkElement TreeRow(int depth, Kind kind, string title, string subtitle, bool hasKids, bool open, string? id, Action click, Action? toggle) =>
             TreeRow(depth, kind, title, subtitle, hasKids, open, id, null, click, toggle);
 
@@ -468,9 +471,22 @@ namespace RobotWin.Studio.Pages
                 }
 
                 row.ContextMenu = menu;
-                row.MouseRightButtonDown += (_, _) =>
+                _treeRows[id] = row;
+                row.MouseRightButtonDown += (_, e) =>
                 {
-                    if (!Scene.IsSelected(id)) Scene.Select(id);   // [multiselect] a right click on the selection keeps it
+                    if (Scene.IsSelected(id)) return;   // [multiselect] a right click on the selection keeps it
+                    // selecting builds the tree again and this row goes with its menu: the new row's menu is opened instead
+                    Scene.Select(id);
+                    e.Handled = true;
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        if (_treeRows.TryGetValue(id, out var now) && now.ContextMenu is { } m && now.IsVisible)
+                        {
+                            m.PlacementTarget = now;
+                            m.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
+                            m.IsOpen = true;
+                        }
+                    }), System.Windows.Threading.DispatcherPriority.Loaded);
                 };
             }
 

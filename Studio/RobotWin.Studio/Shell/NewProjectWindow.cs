@@ -223,7 +223,7 @@ namespace RobotWin.Studio.Shell
             if (!_named && Chosen is { } t)
             {
                 _naming = true;
-                _name.Text = t.Key == "empty" ? Lang.T("Yeni proje") : t.Title;
+                _name.Text = t.Key == "empty" ? Lang.T("Yeni proje") : Lang.T(t.Title);
                 _naming = false;
             }
         }
