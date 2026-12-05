@@ -251,7 +251,7 @@ Durum: yapıldı (4f7bb9a9); kalan `expected`'ın tasarımı aşağıda.
 
 Yol haritasında: `h-kumas-durum` (0.13, P1). Kumaşın parçacık konumları, gerilmesi, bükülmesi ve katlanmaları APIden okunabilir.
 
-Durum: tasarım, onayınızı bekliyor.
+Durum: yapıldı (cloth.list, cloth.state; `ClothSheet.State()`). `contacts` alanı yok: temaslar `h-temas-kuvvet`in `contacts.list`inde.
 
 **Yöntem.** `cloth.state {id, positions=false, max_points=20000}` →
 

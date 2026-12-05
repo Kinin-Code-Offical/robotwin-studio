@@ -405,6 +405,7 @@ namespace RobotTwin.CoreSim.Automation
             AddModelMethods();   // [d12-6] model.new, model.open, model.edit, model.get, model.save, model.export (Automation/ApiSession.Model.cs)
             AddAssemblyMethods();   // [d12-6] assembly.open, assembly.save: the draft's Montaj built as a world
             AddRegionMethods();   // [mesh-bolge] region.list, region.set (Automation/ApiSession.Regions.cs)
+            AddClothMethods();   // [h-kumas-durum] cloth.list, cloth.state (Automation/ApiSession.Cloth.cs)
             AddFirmwareMethods();   // [ai-yazilim-dongusu] firmware.build (Automation/ApiSession.Firmware.cs)
             Add("world.save", "{path} — yüklü dünyayı .rwworld olarak kaydeder (uygulamada açılır)", p =>
             {

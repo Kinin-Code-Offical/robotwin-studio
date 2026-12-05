@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace RobotTwin.CoreSim.Mechanics
 {
@@ -51,6 +52,21 @@ namespace RobotTwin.CoreSim.Mechanics
     /// each triangle across it (½ρ·C_n·v_n² with C_n 1.17, a flat plate's) and drags along it. Pinned particles follow a
     /// body (or the world) and pull on it with what their constraints carry.
     /// </summary>
+    /// <summary>[h-kumas-durum] A cloth's state at a moment (<see cref="ClothSheet.State"/>).</summary>
+    public sealed class ClothState
+    {
+        public int Particles, Nx, Ny;
+        public bool Creased;
+        public double KineticJ;
+        public double StretchMax, StretchMean;
+        public Vec3 StretchAt;
+        public double ShearMaxDeg;
+        public double BendMaxCurvature;
+        public Vec3 BendAt;
+        public List<int> Pinned { get; } = new List<int>();
+        public List<(Vec3 From, Vec3 To, double AngleDeg)> Folds { get; } = new List<(Vec3, Vec3, double)>();
+    }
+
     public sealed class ClothSheet
     {
         private struct Link
@@ -290,6 +306,110 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>The kinetic energy of its particles (J).</summary>
+        /// <summary>
+        /// [h-kumas-durum] The sheet's physical state as it stands: how far its links are stretched (their length over their
+        /// rest length), how far its cells are sheared (their corner off square), how sharply it bends (the turn between
+        /// neighbouring triangles over their shared edge's reach) and where it is folded (edges whose two triangles face
+        /// more than 120° apart, joined into lines), for an outside tester's 0.12 report: none of it could be read.
+        /// </summary>
+        public ClothState State()
+        {
+            var st = new ClothState { Particles = _x.Length, Nx = Nx, Ny = Ny, Creased = Creased, KineticJ = KineticEnergy };
+            for (int k = 0; k < _x.Length; k++)
+                if (_pinned[k]) st.Pinned.Add(k);
+            double sum = 0;
+            int n = 0;
+            foreach (var l in _links)
+            {
+                if (!(l.Rest > 0)) continue;
+                double e = (_x[l.A] - _x[l.B]).Length / l.Rest - 1;
+                sum += e;
+                n++;
+                if (e > st.StretchMax)
+                {
+                    st.StretchMax = e;
+                    st.StretchAt = (_x[l.A] + _x[l.B]) * 0.5;
+                }
+            }
+
+            st.StretchMean = n > 0 ? sum / n : 0;
+            for (int i = 0; i + 1 < Nx; i++)
+                for (int j = 0; j + 1 < Ny; j++)
+                {
+                    var u = _x[Index(i + 1, j)] - _x[Index(i, j)];
+                    var v = _x[Index(i, j + 1)] - _x[Index(i, j)];
+                    double cos = u.Dot(v) / Math.Max(1e-12, u.Length * v.Length);
+                    st.ShearMaxDeg = Math.Max(st.ShearMaxDeg, Math.Abs(90 - Math.Acos(Math.Max(-1, Math.Min(1, cos))) * 180 / Math.PI));
+                }
+
+            // every interior edge: the turn between the triangles on its two sides
+            var tris = Triangles().ToList();
+            var normals = tris.Select(t => (_x[t.B] - _x[t.A]).Cross(_x[t.C] - _x[t.A]).Normalized()).ToList();
+            var edges = new Dictionary<long, int>();
+            var folds = new List<(int A, int B, double Deg)>();
+            for (int k = 0; k < tris.Count; k++)
+            {
+                var (a, b, c) = tris[k];
+                foreach (var (p, q) in new[] { (a, b), (b, c), (c, a) })
+                {
+                    long key = Math.Min(p, q) * (long)_x.Length + Math.Max(p, q);
+                    if (!edges.TryGetValue(key, out int other))
+                    {
+                        edges[key] = k;
+                        continue;
+                    }
+
+                    double turn = Math.Acos(Math.Max(-1, Math.Min(1, normals[k].Dot(normals[other])))) * 180 / Math.PI;
+                    double reach = Math.Max(1e-9, 0.5 * (Dx + Dy));
+                    double curvature = 2 * Math.Sin(turn * Math.PI / 360) / reach;
+                    if (curvature > st.BendMaxCurvature)
+                    {
+                        st.BendMaxCurvature = curvature;
+                        st.BendAt = (_x[p] + _x[q]) * 0.5;
+                    }
+
+                    if (turn > 120) folds.Add((p, q, turn));
+                }
+            }
+
+            // fold edges sharing a particle are one fold: its ends the two farthest of its particles
+            var parent = new Dictionary<int, int>();
+            int Find(int x)
+            {
+                while (parent.TryGetValue(x, out int px) && px != x) x = px;
+                return x;
+            }
+
+            foreach (var (a, b, _) in folds)
+            {
+                if (!parent.ContainsKey(a)) parent[a] = a;
+                if (!parent.ContainsKey(b)) parent[b] = b;
+                parent[Find(a)] = Find(b);
+            }
+
+            foreach (var group in folds.GroupBy(f => Find(f.A)))
+            {
+                var pts = group.SelectMany(f => new[] { f.A, f.B }).Distinct().ToList();
+                int s0 = pts[0], s1 = pts[0];
+                double best = -1;
+                foreach (var p in pts)
+                    foreach (var q in pts)
+                    {
+                        double d = (_x[p] - _x[q]).LengthSquared;
+                        if (d > best)
+                        {
+                            best = d;
+                            s0 = p;
+                            s1 = q;
+                        }
+                    }
+
+                st.Folds.Add((_x[s0], _x[s1], group.Max(f => f.Deg)));
+            }
+
+            return st;
+        }
+
         public double KineticEnergy
         {
             get

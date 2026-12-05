@@ -4004,6 +4004,7 @@ asamalar:
     oncelik: P1
     durum: bitti
     tarih: 2026-12-05
+    commit: 1f1aef0c
     kim: Test ve API oturumu
     baglanti: gelistirici/tasarim/api-0.13.md
     not: '5 Aralık''ta d8-2''nin ölçümünden çıktı, aynı gün yapıldı: tahmin ÷ yonga 0,77–2,07 (altı iş yükü, ESP32_MODLARI.md); belirleyici. Testler: Esp32ComputeTimeTests, SketchLineHookTests.'
@@ -4533,11 +4534,12 @@ asamalar:
     ayrinti: 'Kumaşın parçacık konumları, gerilmesi, bükülmesi ve katlanmaları APIden okunabilir.'
     alan: API ve Headless
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-05
     kim: Test ve API oturumu
     dis: 'H A.3'
     baglanti: gelistirici/tasarim/api-0.13.md
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 5 Aralık: cloth.list ve cloth.state (ApiClothStateTests).'
   - id: h-temas-kuvvet
     baslik: 'Temas kuvvetleri ve darbe süresi raporlanır'
     ayrinti: 'Her temasın normal ve sürtünme kuvveti, temas noktası ve darbenin süresi raporlanır.'
