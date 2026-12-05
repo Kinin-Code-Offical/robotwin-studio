@@ -4065,8 +4065,11 @@ asamalar:
     oncelik: P1
     kim: Fizik oturumu
     baglanti: gelistirici/tasarim/fizik-0.13.md
-    durum: yapilacak
-    not: '5 Aralık''ta kullanıcının isteğiyle 0.13''e eklendi.'
+    durum: bitti
+    tarih: 2026-12-05
+    commit: 3d06b2b0
+    kanit: 'CoilTests, InductionTests, ArcTests: sargıdan düşen mıknatısın gerilim tepesi kapalı biçimli −dλ/dt ile 572,7/574,7 mV; transformatör oranı ω·M/√(R1² + ω²·L1²) ile %0,01; bakır boruda bir, iki, üç mıknatıs 6,35/5,95/7,42 cm/s (Levin ve ark. ölçümü 7,4/6,4/7,2); 1 mm hava 5,0 kV''ta delinir (Schumann 4,6 kV); bobin akımı kesilince kıvılcım, 48 V DC ark kontakları aşındırır (Doğrulama, Manyetik alan)'
+    not: '5 Aralık''ta kullanıcının isteğiyle 0.13''e eklendi. Bitti: a8c195bc (sargı, Faraday, transformatör, girdap borusu) ve 3d06b2b0 (kıvılcım, ark, aşınma). Dışında kalan: plaka ve diskte girdap akımı, rölenin elektriksel ömrünün veri sayfasıyla karşılaştırılması; kıvılcımın görüntüsü ve sesi arayüzde.'
   - id: isi-etken
     baslik: 'Soğuk ve sıcağın elektrik parçalarına etkisi'
     ayrinti: 'Her parça kendi sıcaklığında çalışır: direnç sıcaklık katsayısıyla, LEDin ileri gerilimi ve parlaklığı, pilin kapasitesi ve iç direnci soğukta, motorun sargı direnci ısınınca, kondansatörün kapasitesi, kristalin frekansı, LCDnin tepkisi soğukta. Sıcaklık dünyanın ısısından gelir (ortam, güneş, yakın sıcak parça). Bitti: -20 °Cde LiPonun verdiği enerji ve +60 °Cde LEDin ışığı üretici eğrisinde.'
@@ -4441,6 +4444,8 @@ asamalar:
     alan: Sıvı ve ısı
     oncelik: P1
     durum: bitti
+    tarih: 2026-12-05
+    commit: 12de1e76
     kanit: 'SourceTests: 6 mL''lik kaynak 2, 3 ve 4 mm parçacıkla 6,001, 5,990 ve 5,977 mL veriyor (yarım parçacık içinde); 1 L/min musluğun ölçülen debisi 1,0001 L/min (Doğrulama, Sıvılar)'
     kim: Fizik oturumu
     dis: 'H A.2'
