@@ -6228,3 +6228,12 @@ asamalar:
     kim: Ana oturum
     durum: yapilacak
     eski: Kod imzalama sertifikası
+  - id: ux-sayfa-denetimi
+    baslik: 'Sayfa sayfa kullanılabilirlik denetimi'
+    ayrinti: 'Dünya, Montaj, Parça, Şema, PCB, Kod, Giriş, gezgin ve Ayarlar elle kullanılarak denetlenir: her nesnenin sağ tık menüsü kendi işlerini sunar, çıkmaz yol, durumsuz boş panel, yalnız kısayolla ulaşılan komut, yana sıçrama ve neye tıklanacağını anlatan metin kalmaz.'
+    alan: Arayüz
+    oncelik: P1
+    kim: Test ve API oturumu
+    durum: kismen
+    tarih: 2026-12-05
+    not: '5 Aralık: PCB''de fark çifti çizerken burada bitir, son parçayı geri al ve iptal yalnız klavyedeydi, sağ tık menüsüne girdi; yol çiziminde Hedefe bitir (F) menüye eklendi; tıklama tarif eden son 4 durum metni durum söyler oldu, LangTests.NoHintTellsHowToUseATool artık açık.'

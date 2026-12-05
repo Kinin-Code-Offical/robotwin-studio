@@ -82,7 +82,7 @@ namespace RobotWin.Studio.Pcb
             if (_routePts.Count == 0) return true;
             _cursor = (to.X, to.Y);
             UpdateRoutePreview();
-            Say($"{net}: {from.Component.RefDes}.{from.Pad.Name} → {to.Component.RefDes}.{to.Pad.Name} · tıklayarak ilerleyin, F ile hedefe bitirin");
+            Say($"{net}: {from.Component.RefDes}.{from.Pad.Name} → {to.Component.RefDes}.{to.Pad.Name}");   // [ux] "Hedefe bitir" is on the right-click menu
             InvalidateVisual();
             return true;
         }

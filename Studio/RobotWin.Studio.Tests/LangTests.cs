@@ -361,6 +361,32 @@ public class LangTests
         Assert.True(found.Count == 0, "Labels that explain an empty or zero value:\n" + string.Join("\n", found.Take(40)));
     }
 
+    /// <summary>
+    /// [ui-aciklama-kalinti] A tool's hint line is its name and values, not how to use it: "Kablo: bir pine tıklayın … · Esc:
+    /// iptal" kept coming back in mouse rows and status lines. A text telling the user to click, drag, pick or press, or
+    /// carrying "Esc: …", turns this red.
+    /// </summary>
+    [Fact]
+    public void NoHintTellsHowToUseATool()
+    {
+        string? dir = System.AppContext.BaseDirectory;
+        while (dir != null && !System.IO.Directory.Exists(System.IO.Path.Combine(dir, "Studio", "RobotWin.Studio"))) dir = System.IO.Path.GetDirectoryName(dir);
+        Assert.NotNull(dir);
+        var howTo = new Regex("\"[^\"\\n]*(?:\\b(?:tıklayın|sürükleyin|seçin|basın|bırakın|çizin|yazın)\\b[^\"\\n]*·|·\\s*Esc\\s*:)[^\"\\n]*\"");
+        var found = new System.Collections.Generic.List<string>();
+        foreach (var f in System.IO.Directory.GetFiles(System.IO.Path.Combine(dir!, "Studio", "RobotWin.Studio"), "*.cs", System.IO.SearchOption.AllDirectories))
+        {
+            if (f.Contains("\\obj\\") || f.Contains("\\bin\\") || f.Contains("/obj/") || f.Contains("/bin/")) continue;
+            foreach (var line in System.IO.File.ReadLines(f))
+            {
+                if (line.TrimStart().StartsWith("//")) continue;
+                foreach (Match m in howTo.Matches(line)) found.Add(System.IO.Path.GetFileName(f) + ": " + m.Value);
+            }
+        }
+
+        Assert.True(found.Count == 0, "Hints that tell how to use a tool:\n" + string.Join("\n", found.Take(40)));
+    }
+
     [Fact]
     public void EveryXamlLabelHasItsEnglish()
     {

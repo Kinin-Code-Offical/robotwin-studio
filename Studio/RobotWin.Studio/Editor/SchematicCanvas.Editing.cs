@@ -176,8 +176,8 @@ namespace RobotWin.Studio.Editor
         /// <summary>A one-line description of the current mode for the HUD.</summary>
         private string ModeText()
         {
-            if (_floating != null) return $"{_floating.Count} öğe imleci izliyor · tık: bırak · R/X/Y: döndür/aynala · Esc: iptal";
-            if (_keyMove) return "Taşı · tık: bırak · Esc: iptal";
+            if (_floating != null) return $"{_floating.Count} öğe taşınıyor";   // [ux] a state; the keys are in the right-click menu
+            if (_keyMove) return "Taşınıyor";
             if (_wirePoints != null) return "Kablo · " + WireModeText + " · tık: köşe · çift tık / Esc: bitir · Backspace: son köşeyi sil";
             return _tool switch
             {

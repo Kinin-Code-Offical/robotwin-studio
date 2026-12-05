@@ -1670,9 +1670,18 @@ namespace RobotWin.Studio.Pcb
                 else menu.Items.Add(item);
             }
 
+            if (_tool == PcbTool.DiffPair && DiffPairActive)
+            {
+                var pairMenu = DiffPairMenu();   // [ux] the pair's keys, reachable without the keyboard
+                pairMenu.PlacementTarget = this;
+                pairMenu.IsOpen = true;
+                return;
+            }
+
             if (_tool == PcbTool.Route && _routePts.Count > 0)
             {
                 Add(Item("Yolu bitir", "Enter", () => RouteKey(Key.Enter, false)));
+                Add(Item("Hedefe bitir", "F", () => RouteKey(Key.F, false)));   // [ux] the router finishes to the net's nearest pad
                 Add(Item("Via ekle, katman çiftinin öbürüne geç", "V", () => RouteKey(Key.V, false)));
                 Add(Sub("Katmana geç (via ile)", board.CopperLayers().Where(l => l != _routeLayer).Select(l => Item(PcbLayers.DisplayName(l), null, () => RouteToLayer(l)))));
                 Add(Item("Açı yönünü değiştir", "/", TogglePosture));

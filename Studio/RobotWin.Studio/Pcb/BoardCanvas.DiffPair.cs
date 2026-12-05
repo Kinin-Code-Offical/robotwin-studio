@@ -62,7 +62,7 @@ namespace RobotWin.Studio.Pcb
                 _dpLayer = hit.OnLayer(ActiveLayer) ? ActiveLayer : hit.SmdLayer;
                 _dpPath.Clear();
                 UpdateDiffPreview();
-                Say($"Fark çifti {pair} · aralık {Length(pair.Gap)} · genişlik {Length(PairWidth(pair))}: tıklayarak ilerleyin · karşı uçtaki çift pedine tıklayınca biter · Enter: burada bitir · Geri: son parça · Esc: iptal");
+                Say($"Fark çifti {pair} · aralık {Length(pair.Gap)} · genişlik {Length(PairWidth(pair))}");   // [ux] its keys are in the right-click menu
                 InvalidateVisual();
                 return;
             }
@@ -155,6 +155,17 @@ namespace RobotWin.Studio.Pcb
             DiffPairCancel();
             Edited($"Fark çifti {pair}: {Length(route.PositiveLength)} / {Length(route.NegativeLength)} · fark {Length(route.Skew)}" +
                    (route.Skew > pair.MaxSkew ? $" (en çok {Length(pair.MaxSkew)}: uzunluk ayarıyla eşitleyin)" : string.Empty));
+        }
+
+        /// <summary>[ux] The pair being drawn, on the right-click menu as well as its keys: put it down here, the last leg back, drop it.</summary>
+        private System.Windows.Controls.ContextMenu DiffPairMenu()
+        {
+            var menu = new System.Windows.Controls.ContextMenu();
+            menu.Items.Add(Item("Çifti burada bitir", "Enter", () => DiffPairKey(Key.Enter)));
+            menu.Items.Add(Item("Son parçayı geri al", "Geri", () => DiffPairKey(Key.Back), _dpPath.Count > 0));
+            menu.Items.Add(new System.Windows.Controls.Separator());
+            menu.Items.Add(Item("Çifti iptal et", "Esc", () => DiffPairKey(Key.Escape)));
+            return menu;
         }
 
         /// <summary>The tool's keys: Enter puts the pair down, Backspace takes the last leg back, Esc drops it.</summary>
