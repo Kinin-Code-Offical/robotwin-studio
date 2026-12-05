@@ -989,9 +989,20 @@ namespace RobotWin.Studio.World
                 {
                     // [secim-cizgi] the box's edges where the part is shown ([explode]), drawn one pixel wide on the 2D layer
                     var m = ExplodedMatrix(sel.Object.Id, sel.Current);
-                    _selectionBoxes.Add((BoxEdges(b).Select(e => (m.Transform(e.Item1), m.Transform(e.Item2))).ToArray(), active));
+                    _selectionBoxes.Add((BoxEdges(b).Select(e => (m.Transform(e.Item1), m.Transform(e.Item2))).ToArray(), active ? BoxActive : BoxOther));
                 }
             }
+
+            // [iliskili-vurgu] one object picked: what is joined or cabled to it, and its board's other parts, dashed
+            if (World != null && Selected != null && SelectedAll.Count == 1 && ShowRelated)
+                foreach (var id in RelatedTo(Selected))
+                {
+                    if (!_items.TryGetValue(id, out var rel) || EditorHidden(rel.Object)) continue;
+                    var b = ShownBounds(rel);
+                    if (b.IsEmpty) continue;
+                    var m = ExplodedMatrix(rel.Object.Id, rel.Current);
+                    _selectionBoxes.Add((BoxEdges(b).Select(e => (m.Transform(e.Item1), m.Transform(e.Item2))).ToArray(), BoxRelated));
+                }
 
             AppendJointHighlight(g);   // [baglantilar] World/WorldScene.JointHighlight.cs
             AppendGap(g);   // [clearance] World/WorldScene.Explode.cs

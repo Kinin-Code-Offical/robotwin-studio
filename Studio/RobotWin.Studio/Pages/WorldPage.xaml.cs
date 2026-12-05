@@ -639,6 +639,21 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
+            if (template == "related")
+            {
+                // [iliskili-vurgu] the servo arm's shoulder servo picked: what is tied to it outlined
+                var tr = WorldTemplates.Find("servo-arm") ?? WorldTemplates.All[1];
+                _main.NewWorld(tr.Build());
+                OnShown();
+                Scene.FrameAll();
+                var servo = World!.Objects.FirstOrDefault(o => o.Name.Contains("Omuz")) ?? World.Objects[0];
+                Scene.Select(servo.Id);
+                Scene.RefreshOverlays();
+                string rel = servo.Name + " → " + string.Join(", ", Scene.RelatedTo(servo.Id).Select(id => World.Find(id)?.Name)) + " · drawn " + Scene.RelatedShown;
+                if (App.SnapshotPath != null) System.IO.File.WriteAllText(System.IO.Path.ChangeExtension(App.SnapshotPath, ".txt"), rel);
+                return;
+            }
+
             if (template == "go-to")
             {
                 // [baglamsal-gecis] Pages/WorldPage.GoTo.cs

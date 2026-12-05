@@ -221,6 +221,9 @@ namespace RobotWin.Studio.Shell
 
         /// <summary>[overlays] The World scene's overlays (Unity's Overlay menu).</summary>
         public bool WorldShowHint { get; set; } = true;
+
+        /// <summary>[iliskili-vurgu] The objects tied to the picked one outlined in the world view.</summary>
+        public bool WorldShowRelated { get; set; } = true;
         public bool WorldShowGizmo { get; set; } = true;
         public bool WorldShowSensorOverlays { get; set; } = true;
 

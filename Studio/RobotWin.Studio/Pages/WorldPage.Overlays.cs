@@ -23,6 +23,7 @@ namespace RobotWin.Studio.Pages
         private IEnumerable<(string Name, string Tip, Func<bool> Get, Action<bool> Set)> Overlays()
         {
             yield return ("İpucu satırı", "Sahnenin altındaki fare ve tuş ipuçları", () => Scene.ShowHint, v => { Scene.ShowHint = v; AppSettings.Current.WorldShowHint = v; });
+            yield return ("İlişkili nesneler", "Seçili nesneye eklemle ya da kabloyla bağlı olanlar ve aynı karta bağlı parçalar kesikli çerçeveyle", () => Scene.ShowRelated, v => { Scene.ShowRelated = v; AppSettings.Current.WorldShowRelated = v; });   // [iliskili-vurgu]
             yield return ("Tutamaç", "Seçili nesneyi taşıma, döndürme ve ölçekleme tutamacı", () => Scene.ShowGizmo, v => { Scene.ShowGizmo = v; AppSettings.Current.WorldShowGizmo = v; });
             yield return ("Teknik vurgu", "Seçili nesnenin kabloları, bağlantıları (bağlantı noktası ve ekseni), ağırlık merkezi ve yanında kütlesi", () => Scene.ShowTechnical, v => { Scene.ShowTechnical = v; AppSettings.Current.WorldShowTechnical = v; });
             yield return ("Buhar yoğunluğu", "Sıvıların havadaki buharı: her sıvınınki kendi renginde, odanın kendi buharının üstündeki yoğunluğu kadar koyu. Sis bu kapalıyken de görünür.", () => Scene.ShowVapourDensity, v => { Scene.ShowVapourDensity = v; AppSettings.Current.WorldShowVapourDensity = v; });
@@ -39,6 +40,7 @@ namespace RobotWin.Studio.Pages
         private void ApplyOverlaySettings()
         {
             Scene.ShowHint = AppSettings.Current.WorldShowHint;
+            Scene.ShowRelated = AppSettings.Current.WorldShowRelated;   // [iliskili-vurgu]
             Scene.ShowGizmo = AppSettings.Current.WorldShowGizmo;
             Scene.ShowSensorOverlays = AppSettings.Current.WorldShowSensorOverlays;
             Scene.ShowTechnical = AppSettings.Current.WorldShowTechnical;   // [technical]

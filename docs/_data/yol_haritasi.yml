@@ -4927,7 +4927,8 @@ asamalar:
     ayrinti: 'Bir nesne seçilince ona bağlı nesneler (eklemle, kabloyla, aynı karttan) vurgulanır; çoklu seçimde ortak özellikler birlikte düzenlenir.'
     alan: Arayüz
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    kanit: 'World/WorldScene.SelectionBox.cs RelatedTo (joints, cables, same board; dashed boxes; overlay switch); multi-select common settings card (MultiEditCard); --fault related'
     kim: Ana oturum
     dis: 'H E.19'
     baglanti: /yol-haritasi/arayuz/#iliskili-vurgu
