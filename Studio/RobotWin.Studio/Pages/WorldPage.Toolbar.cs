@@ -27,7 +27,7 @@ namespace RobotWin.Studio.Pages
 
         private void OnTool(object sender, RoutedEventArgs e)
         {
-            var tool = (string)((FrameworkElement)sender).Tag switch { "Cable" => WorldTool.Cable, "Joint" => WorldTool.Joint, "Mate" => WorldTool.Mate, _ => WorldTool.Select };
+            var tool = (string)((FrameworkElement)sender).Tag switch { "Cable" => WorldTool.Cable, "Joint" => WorldTool.Joint, "Mate" => WorldTool.Mate, "Measure" => WorldTool.Measure, _ => WorldTool.Select };
             SetTool(tool);
         }
 
@@ -44,6 +44,8 @@ namespace RobotWin.Studio.Pages
             ToolSelect.IsChecked = tool == WorldTool.Select;
             ToolCable.IsChecked = tool is WorldTool.Cable or WorldTool.Joint or WorldTool.Mate;   // [toolbar] the connect group
             if (tool is WorldTool.Cable or WorldTool.Joint or WorldTool.Mate) Theme.ToolFlyout.Select(ToolCable, tool.ToString());
+            ToolMeasure.IsChecked = tool == WorldTool.Measure;   // [montaj-ortami] the ruler
+            if (tool != WorldTool.Measure) ClearMeasure();
             if (tool != WorldTool.Mate)
             {
                 _mateFirst = null;   // [mate] a half-made pair is dropped
@@ -252,6 +254,9 @@ namespace RobotWin.Studio.Pages
                     break;
                 case Key.H when !ctrl:
                     SetTool(WorldTool.Mate);
+                    break;
+                case Key.M when !ctrl:   // [montaj-ortami] the ruler
+                    SetTool(Scene.Tool == WorldTool.Measure ? WorldTool.Select : WorldTool.Measure);
                     break;
                 case Key.Escape:
                     if (_pie?.IsOpen == true)

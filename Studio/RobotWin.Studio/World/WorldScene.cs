@@ -21,7 +21,10 @@ namespace RobotWin.Studio.World
         Joint,
 
         /// <summary>[mate] Hizala: two faces or axes, then a relation between them.</summary>
-        Mate
+        Mate,
+
+        /// <summary>[montaj-ortami] Ölç: two faces, axes or spots, then their distance and angle (World/WorldScene.Measure.cs).</summary>
+        Measure
     }
 
     /// <summary>3D editor and live view of a <see cref="WorldDocument"/>.</summary>
@@ -84,6 +87,7 @@ namespace RobotWin.Studio.World
             _effects.IsHitTestVisible = false;
             Children.Add(_effects);
             InitTechnical();   // [technical] the selection's label (World/WorldScene.Technical.cs)
+            InitMeasure();   // [montaj-ortami] the ruler's marks and card (World/WorldScene.Measure.cs)
             InitJointMarks();   // [ui-montaj-baglanti] the assembly's joints, freedoms and clashes (World/WorldScene.JointMarks.cs)
             InitMiniBar();   // [men-mini] the toolbar under it (World/WorldScene.MiniBar.cs)
             LoadBrushes();   // [fir-ortak] the brushes as they were left (World/WorldScene.Brushes.cs)
@@ -1456,6 +1460,7 @@ namespace RobotWin.Studio.World
             GpuFrame();   // [render] our GPU renderer draws what the frame built (World/WorldScene.Gpu.cs)
             PlaceTechLabel();   // [technical] the label follows the camera
             PlaceJointMarks();   // [ui-montaj-baglanti] and the joints' marks
+            PlaceMeasure();   // [montaj-ortami] and the ruler's
         }
 
         private long _sceneStart;     // [perf] when the last frame began building the scene (Stopwatch ticks)
@@ -1837,6 +1842,15 @@ namespace RobotWin.Studio.World
                     }
 
                     break;
+                case WorldTool.Measure:
+                    if (SurfaceAt(p) is { } measured)
+                    {
+                        MeasurePicked?.Invoke(measured.Id, measured.Point, measured.Normal);
+                        return;
+                    }
+
+                    if (HasMeasure) MeasureCleared?.Invoke();   // empty room: the measurement goes, the drag orbits
+                    break;
                 default:
                     if (id != null && World?.Find(id) is { } o)
                     {
@@ -2082,6 +2096,7 @@ namespace RobotWin.Studio.World
                 WorldTool.Cable => _pendingPin == null ? "Kablo" : $"Kablo · {_pendingPin.Pin} →",
                 WorldTool.Joint => "Bağla",
                 WorldTool.Mate => "Hizala",
+                WorldTool.Measure => "Ölç",
                 _ when _selectBrush => $"Seçim fırçası · {SelectBrushRadius:0} px",   // [fir-secim]
                 _ when _liquidBrush && LiquidBrushText.Length > 0 => $"Sıvı fırçası · {LiquidBrushText}",   // [fir-sivi]
                 _ when _liquidBrush => $"Sıvı fırçası · %{FillLevel * 100:0} · {PourDepth * 1000:0} mm",   // [fir-sivi]

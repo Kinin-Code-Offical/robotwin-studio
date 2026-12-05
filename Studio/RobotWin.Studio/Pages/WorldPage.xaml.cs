@@ -140,6 +140,8 @@ namespace RobotWin.Studio.Pages
             Scene.CableRequested += AddCable;
             Scene.JointTargetPicked += OnJointTarget;
             Scene.MateFacePicked += OnMateFace;   // [mate] Pages/WorldPage.Mates.cs
+            Scene.MeasurePicked += OnMeasurePick;   // [montaj-ortami] the ruler (Pages/WorldPage.Measure.cs)
+            Scene.MeasureCleared += ClearMeasure;
             Simulation.EventLogView.Bind(LogList, _session.Log, id => Scene.Select(id));   // [u8] coloured, filtered, grouped; a failure's row selects its object
             _session.Updated += (_, _) => OnSimUpdated();
             Shell.Themes.Changed += () => ShowMode(World);   // [theme] the badge's ink follows the theme
@@ -618,6 +620,12 @@ namespace RobotWin.Studio.Pages
             if (template == "constraints")
             {
                 ConstraintSnapshot();   // [constraints]
+                return;
+            }
+
+            if (template == "measure")
+            {
+                MeasureSnapshot();   // [montaj-ortami] Pages/WorldPage.Measure.cs
                 return;
             }
 

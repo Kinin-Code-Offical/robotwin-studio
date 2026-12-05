@@ -53,6 +53,9 @@
                                       ToolTip="Bağla (K)"/>
                         <Button x:Name="EvaluateButton" Style="{StaticResource Btn.Icon}" Click="OnEvaluate" Margin="2,0"
                                 ToolTip="Değerlendir"/>
+                        <!-- [montaj-ortami] the ruler (Pages/WorldPage.Measure.cs) -->
+                        <ToggleButton x:Name="ToolMeasure" Style="{StaticResource Toggle.Tool}" Click="OnTool" Tag="Measure" Margin="2,0"
+                                      ToolTip="Ölç (M)"><t:Icon Data="{StaticResource I.Measure}" Size="16"/></ToggleButton>
                         <Button x:Name="EditButton" Style="{StaticResource Btn.Icon}" Click="OnEditAction" Margin="2,0"
                                 ToolTip="Düzenle (Ctrl+E)"/>
                         <!-- [montaj-ortami] an assembly's own: the selected part held in place (Pages/WorldPage.MontajEnv.cs) -->

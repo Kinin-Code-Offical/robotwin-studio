@@ -185,7 +185,12 @@ bağ seçimi, bağ listesi, girişim ve ölçme pencereleri.
 - Ağaçta Bağlar klasörü ve parça başına serbestlik işareti tamam (çözücü kopyada çalışır, hiçbir şey kımıldamaz).
 - Fizik oturumu çekirdeği doldurdu (abfcb518): serbest eksenler, Drag, mil–delik geçme, bağdan ekleme (dişli dahil),
   gerçek ağla çakışma.
-- Sırada: bağ paneli (seçim kutusu, ikonlu türler, öneri, hizalama), serbest eksende sürükleme, cetvel.
+- Cetvel tamam (Ölç, M; `AssemblyMeasure`): iki yüz, eksen ya da nokta arasında mesafe, açı ve ΔX/ΔY/ΔZ; paralel
+  yüzlerin ve eksenlerin aralığı, eksenin yüze yüksekliği. Çizgi ve değeri görünümde, değerler köşedeki kartta.
+  Çap, yüz alanı ve montajla kaydedilen ölçü sonra.
+- Parça belgeleri kendi sekmelerinde açılır; her sekme parçasını geri alma geçmişiyle tutar.
+- Sırada: bağ paneli (seçim kutusu, ikonlu türler, öneri, hizalama), serbest eksende sürükleme, kütle ve ağırlık
+  merkezi.
 
 ## Test
 
