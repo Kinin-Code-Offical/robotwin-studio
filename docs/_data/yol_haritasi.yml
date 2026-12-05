@@ -4050,6 +4050,76 @@ asamalar:
     oncelik: P1
     durum: yapilacak
     not: '5 Aralık''ta kullanıcının isteğiyle 0.13''e eklendi.'
+  - id: ui-aciklama-kalinti
+    baslik: 'Kalan açıklama metinleri kalksın'
+    ayrinti: 'Montaj ve dünya görünümünün altındaki fare satırı (Sol: seç/taşı …), PCBde seçim yokken çıkan cümle ve kısayol satırı, devrenin Kısayollar satırı ve durum çubuğundaki uzun cümleler (Montaj: … iç içe: tek parça olacaklarsa …) duruyor. Değer ve durum kalır; anlam ipucunda ve kılavuzda.'
+    alan: Arayüz
+    oncelik: P1
+    durum: yapilacak
+    not: '5 Aralık''ta 0.12.0''ın dış görsel incelemesinden ve ekran görüntülerinin kendi incelememizden eklendi.'
+  - id: ui-montaj-baglanti
+    baslik: 'Mekanik bağlantılar görünür ve ayırt edilir'
+    ayrinti: 'Montajda 11 bağlantı var ama görünümde ve ağaçta hiçbiri görünmüyor. Her bağlantı 3Bde türünün işaretiyle (sabit, menteşe, kızak, küre, dişli) ve ekseniyle çizilir, üstüne gelince iki parçası vurgulanır; sahne ağacında türünün simgesiyle kendi grubunda durur. Özelliklerdeki Nesneler listesi ağacın tekrarı: kalkar.'
+    alan: Arayüz
+    oncelik: P1
+    durum: yapilacak
+    not: '5 Aralık''ta 0.12.0''ın dış görsel incelemesinden ve ekran görüntülerinin kendi incelememizden eklendi.'
+  - id: ui-sablon-kadraj
+    baslik: 'Her şablon kadrajında açılır'
+    ayrinti: 'Şablon açılınca bütün tasarım görünür ve hiçbir parça bir katmanın altında kalmaz: devre şablonunda potansiyometre kenarda kesik ve koordinat göstergesinin altında, montajda engel kutusu görüntüyü kapatıyor. Engelden kaçan robot montajında 3B modelli şasi robotun yanında ayrı duruyor ve açılışta iç içe parça uyarısı çıkıyor: şablon düzeltilir. Bütün şablonları açıp kadrajı ve uyarıları denetleyen bir test.'
+    alan: Arayüz
+    oncelik: P1
+    durum: yapilacak
+    not: '5 Aralık''ta 0.12.0''ın dış görsel incelemesinden ve ekran görüntülerinin kendi incelememizden eklendi.'
+  - id: ui-gezgin-arama
+    baslik: 'Proje gezgininde arama ve süzme'
+    ayrinti: 'Büyük projede gezinme: gezginin üstünde ad ve türe göre arama, eşleşenlerin klasörleri açık, Hepsini daralt, son açılanlar. Klavyeyle ilk eşleşmeye gidilir.'
+    alan: Arayüz
+    oncelik: P2
+    durum: yapilacak
+    not: '5 Aralık''ta 0.12.0''ın dış görsel incelemesinden ve ekran görüntülerinin kendi incelememizden eklendi.'
+  - id: ui-sablon-kesif
+    baslik: 'Şablonların keşfi'
+    ayrinti: 'Ana sayfadaki şablon listesinde arama ve alana (devre, robot, dünya, fizik) ve düzeye göre süzme; liste uzadıkça hepsi kaydırılarak aranmasın.'
+    alan: Arayüz
+    oncelik: P2
+    durum: yapilacak
+    not: '5 Aralık''ta 0.12.0''ın dış görsel incelemesinden ve ekran görüntülerinin kendi incelememizden eklendi.'
+  - id: ui-sema-hiyerarsi
+    baslik: 'Devre şemasında bağlantı hiyerarşisi'
+    ayrinti: 'Şablonların çoğu bağlantıyı yalnız hat etiketleriyle yapıyor (0 kablo, 25 hat): besleme ve toprak kendi sembolleriyle, sinyaller kısa tellerle ve renkli hat sınıflarıyla, veri yolları demetle çizilir; etiketler parçanın pinine hizalı ve okunur.'
+    alan: Arayüz
+    oncelik: P2
+    durum: yapilacak
+    not: '5 Aralık''ta 0.12.0''ın dış görsel incelemesinden ve ekran görüntülerinin kendi incelememizden eklendi.'
+  - id: ui-pcb-katman
+    baslik: 'PCBde katman çubuğu ve üretim bilgisi'
+    ayrinti: 'Tuvalin kenarında görünür katmanlar renk örnekleriyle, etkin katman ve tek tıkla gizle/göster; kartın katman yığını (bakır katmanlar, kalınlık, bakır ağırlığı, yüzey kaplaması, lehim maskesi rengi) ve üretim çıktıları (Gerber, delik, dizgi, BOM) tek panelde.'
+    alan: Arayüz
+    oncelik: P2
+    durum: yapilacak
+    not: '5 Aralık''ta 0.12.0''ın dış görsel incelemesinden ve ekran görüntülerinin kendi incelememizden eklendi.'
+  - id: ui-kontrast-aa
+    baslik: 'Küçük metinlerde 4,5:1 kontrast'
+    ayrinti: 'Kontrast denetimi bugün 3:1 arıyor ve dört temada temiz. Küçük metin için eşik 4,5:1e çıkar (büyük ve kalın metin 3:1 kalır); ikinci satır gri metinler (Parça · Arduino Uno R3 · Geliştirme Kartı gibi) buna göre açılır.'
+    alan: Arayüz
+    oncelik: P2
+    durum: yapilacak
+    not: '5 Aralık''ta 0.12.0''ın dış görsel incelemesinden ve ekran görüntülerinin kendi incelememizden eklendi.'
+  - id: ui-yogunluk
+    baslik: 'Analiz ve hata ayıklama panellerinde sadelik'
+    ayrinti: 'Analiz seçenekleri ve kodun hata ayıklama panelleri en sık kullanılanları gösterir, gerisi Daha fazla altında; seçilen bir ayar görünür kalır. Dünya düzenleyicide fizik ayarları Bileşen eklede aranabilir.'
+    alan: Arayüz
+    oncelik: P2
+    durum: yapilacak
+    not: '5 Aralık''ta 0.12.0''ın dış görsel incelemesinden ve ekran görüntülerinin kendi incelememizden eklendi.'
+  - id: ui-cad-gecmis
+    baslik: 'CAD özellik geçmişi kendi panelinde'
+    ayrinti: 'Parçanın özellik geçmişi (taban, kesimler, birleşimler, delikler; bastırma, sıralama, düzenleme) var ama yalnız seçili parçanın denetçisinde: ağaç olarak kendi panelinde, geri sarma çubuğuyla.'
+    alan: Arayüz
+    oncelik: P3
+    durum: yapilacak
+    not: '5 Aralık''ta 0.12.0''ın dış görsel incelemesinden ve ekran görüntülerinin kendi incelememizden eklendi.'
 - id: s014
   surum: '0.14'
   ad: 'Gerçek donanım ve dijital ikiz'
