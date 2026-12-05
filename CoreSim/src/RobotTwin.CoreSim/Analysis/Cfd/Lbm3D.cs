@@ -25,7 +25,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
     /// momentum exchange over every fluid–solid link. Inflow at −x, zero-gradient outflow at +x, far field on the four
     /// lateral sides (<see cref="FarField"/>). Parallel over z slices, deterministic.
     /// </summary>
-    public sealed class Lbm3D
+    public sealed partial class Lbm3D
     {
         public static readonly int[] Cx = { 0, 1, -1, 0, 0, 0, 0, 1, -1, 1, -1, 1, -1, 1, -1, 0, 0, 0, 0 };
         public static readonly int[] Cy = { 0, 0, 0, 1, -1, 0, 0, 1, -1, -1, 1, 0, 0, 0, 0, 1, -1, 1, -1 };
@@ -44,7 +44,11 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                     if (Cx[p] == -Cx[q] && Cy[p] == -Cy[q] && Cz[p] == -Cz[q])
                         Opp[q] = p;
             }
+
+            BuildSimdTables();   // [per-simd] Analysis/Cfd/Lbm3D.Simd.cs
         }
+
+        static partial void BuildSimdTables();
 
         private float[] _f, _g;
         private readonly double[] _sliceF;
@@ -418,8 +422,13 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                 int nxL = nx, nyL = ny, nzL = nz, nL = n, spongeL = sponge;
                 bool boxL = box, openL = open, regL = regularized;
                 double t0L = tau0, csL = cs, u0L = u0, tauSpongeL = tauSponge;
+                double smagL = 18 * Math.Sqrt(2) * csL * csL;   // [per-simd] the eddy viscosity's factor, as the scalar path forms it
+#if NET7_0_OR_GREATER
+                bool simdL = SimdReady;
+#endif
                 Span<double> fq = stackalloc double[19];
                 Span<double> fe = stackalloc double[19];
+                Span<double> lanes = stackalloc double[4];
                 double sfx = 0, sfy = 0, sfz = 0;
                 bool zInner = z > 0 && z < nzL - 1;
                 for (int y = 0; y < nyL; y++)
@@ -428,6 +437,32 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                     for (int x = 0; x < nxL; x++)
                     {
                         int i = (z * nyL + y) * nxL + x;
+#if NET7_0_OR_GREATER
+                        // [per-simd] four plain interior cells at once, bit for bit as below (Analysis/Cfd/Lbm3D.Simd.cs)
+                        if (simdL && yzInner && x >= 1 && x + 4 <= nxL - 1 && Plain4(solidL, offL, i))
+                        {
+                            for (int k = 0; k < 4; k++)
+                            {
+                                int xk = x + k;
+                                double tk = t0L;
+                                if (spongeL > 0)
+                                {
+                                    int edge = Math.Min(Math.Min(Math.Min(y, nyL - 1 - y), perZ ? int.MaxValue : Math.Min(spongeBottom ? z : int.MaxValue, nzL - 1 - z)), Math.Min(xk, nxL - 1 - xk));
+                                    if (edge < spongeL)
+                                    {
+                                        double r = (spongeL - edge) / (double)spongeL;
+                                        tk = t0L + (tauSpongeL - t0L) * r * r;
+                                    }
+                                }
+
+                                lanes[k] = tk;
+                            }
+
+                            Collide4(srcL, dstL, nL, offL, i, System.Runtime.Intrinsics.Vector256.Create(lanes[0], lanes[1], lanes[2], lanes[3]), smagL, csL > 0, regL, rhoL, uxL, uyL, uzL);
+                            x += 3;
+                            continue;
+                        }
+#endif
                         if (solidL[i])
                         {
                             for (int q = 0; q < 19; q++) dstL[q * nL + i] = 0;

@@ -24,7 +24,8 @@ namespace RobotTwin.CoreSim.Analysis.Fem
     /// <summary>
     /// [modal] Free vibration of the part: K φ = ω² M φ with the consistent mass matrix (∫ρ NᵀN dV, a degree-5 rule exact for
     /// the T10 element's products), solved for the lowest modes by shift-invert subspace iteration: each round M X, then
-    /// (K + αM) Z = M X with the conjugate-gradient solver (warm-started from the last round), then Rayleigh–Ritz on the
+    /// (K + αM) Z = M X (by its Cholesky factor, made once; by the conjugate-gradient solver, warm-started from the last
+    /// round, when its profile is too wide to factor), then Rayleigh–Ritz on the
     /// subspace (the small generalised problem by Cholesky and Jacobi rotations). Held nodes stay fixed; a free part's six
     /// rigid-body modes come out at zero and are left out.
     /// </summary>
@@ -148,6 +149,8 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 }
             }
 
+            // [f-render-hiz-2] K + αM factored once (it is the same every round): each solve is two triangular sweeps
+            var factor = Numerics.SkylineCholesky.TryFactor(a, fixedDof, cancel);
             var y = new double[n];
             var last = new double[q];
             double[] lambda = new double[q];
@@ -160,7 +163,8 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     mass.Multiply(x[j], y);
                     for (int i = 0; i < n; i++)
                         if (fixedDof[i]) y[i] = 0;
-                    ConjugateGradient.Solve(a, y, z[j], fixedDof, Math.Min(Tolerance, 1e-8), 0, cancel);
+                    if (factor != null) factor.Solve(y, z[j]);
+                    else ConjugateGradient.Solve(a, y, z[j], fixedDof, Math.Min(Tolerance, 1e-8), 0, cancel);
                 }
 
                 // Rayleigh–Ritz: Kr = Zᵀ K Z, Mr = Zᵀ M Z

@@ -1,0 +1,246 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using System.Threading;
+
+namespace RobotTwin.CoreSim.Analysis.Numerics
+{
+    /// <summary>
+    /// [f-render-hiz-2] A symmetric positive definite sparse matrix factored once, A = L·Lᵀ, so each solve after is two
+    /// triangular sweeps instead of a conjugate-gradient run. The free unknowns (held ones left out) are renumbered by reverse
+    /// Cuthill–McKee over the matrix's node graph, its blocks kept together, which keeps a mesh's profile narrow; L is kept
+    /// row by row over each row's envelope (its first nonzero to the diagonal), the factorization's inner products vectorised.
+    /// For a part meshed in quadratic tetrahedra (20 000 unknowns, a few hundred wide) it factors in about a second and solves
+    /// in milliseconds. <see cref="TryFactor"/> declines a matrix whose envelope would not fit the memory allowed, or one that
+    /// is not positive definite; the caller then keeps its iterative solver.
+    /// </summary>
+    public sealed class SkylineCholesky
+    {
+        /// <summary>The largest envelope factored (entries): 40 million doubles, 320 MB.</summary>
+        public const long MaxEntries = 40_000_000;
+
+        private readonly int[] _order;     // the new position's original unknown
+        private readonly int[] _first;     // each new row's first column in its envelope
+        private readonly long[] _start;    // where each row's envelope begins in _l (its first column's entry)
+        private readonly double[] _l;
+        private readonly int _n, _size;
+        private readonly double[] _work, _work2;
+
+        private SkylineCholesky(int size, int[] order, int[] first, long[] start, double[] l)
+        {
+            _size = size;
+            _n = order.Length;
+            _order = order;
+            _first = first;
+            _start = start;
+            _l = l;
+            _work = new double[_n];
+            _work2 = new double[_n];
+        }
+
+        /// <summary>The unknowns factored (the free ones).</summary>
+        public int Count => _n;
+
+        /// <summary>The envelope's entries stored.</summary>
+        public long Entries => _l.LongLength;
+
+        /// <summary>
+        /// Factors <paramref name="a"/> over its unknowns not in <paramref name="fixedDof"/>; null when its envelope is over
+        /// <see cref="MaxEntries"/> or it is not positive definite.
+        /// </summary>
+        public static SkylineCholesky? TryFactor(SparseMatrix a, bool[]? fixedDof = null, CancellationToken cancel = default)
+        {
+            int size = a.Size, bs = Math.Max(1, a.BlockSize);
+            if (size == 0 || size % bs != 0) return null;
+            int nodes = size / bs;
+
+            // the node graph: a node's neighbours are its first unknown's columns, by block
+            var adj = new List<int>[nodes];
+            for (int v = 0; v < nodes; v++)
+            {
+                adj[v] = new List<int>();
+                int row = v * bs;
+                int last = -1;
+                for (int k = a.RowStart[row]; k < a.RowStart[row + 1]; k++)
+                {
+                    int u = a.Columns[k] / bs;
+                    if (u != v && u != last) adj[v].Add(u);
+                    last = u;
+                }
+            }
+
+            var nodeOrder = ReverseCuthillMcKee(adj);
+            var order = new List<int>(size);
+            foreach (int v in nodeOrder)
+                for (int c = 0; c < bs; c++)
+                {
+                    int dof = v * bs + c;
+                    if (fixedDof == null || !fixedDof[dof]) order.Add(dof);
+                }
+
+            int n = order.Count;
+            var position = new int[size];
+            for (int i = 0; i < size; i++) position[i] = -1;
+            for (int i = 0; i < n; i++) position[order[i]] = i;
+
+            // each row's envelope: its first free column at or before the diagonal
+            var first = new int[n];
+            for (int i = 0; i < n; i++)
+            {
+                int row = order[i], f = i;
+                for (int k = a.RowStart[row]; k < a.RowStart[row + 1]; k++)
+                {
+                    int j = position[a.Columns[k]];
+                    if (j >= 0 && j < f) f = j;
+                }
+
+                first[i] = f;
+            }
+
+            var start = new long[n + 1];
+            for (int i = 0; i < n; i++) start[i + 1] = start[i] + (i - first[i] + 1);
+            if (start[n] > MaxEntries) return null;
+            var l = new double[start[n]];
+            for (int i = 0; i < n; i++)
+            {
+                int row = order[i];
+                for (int k = a.RowStart[row]; k < a.RowStart[row + 1]; k++)
+                {
+                    int j = position[a.Columns[k]];
+                    if (j < 0 || j > i) continue;
+                    l[start[i] + (j - first[i])] = a.Values[k];
+                }
+            }
+
+            // L Lᵀ row by row: l_ij = (a_ij − Σ_k l_ik l_jk) / l_jj over the two rows' common envelope, then the diagonal
+            for (int i = 0; i < n; i++)
+            {
+                if ((i & 255) == 0) cancel.ThrowIfCancellationRequested();
+                long si = start[i];
+                int fi = first[i];
+                for (int j = fi; j < i; j++)
+                {
+                    long sj = start[j];
+                    int fj = first[j];
+                    int from = Math.Max(fi, fj);
+                    double s = l[si + (j - fi)] - Dot(l, si + (from - fi), l, sj + (from - fj), j - from);
+                    l[si + (j - fi)] = s / l[sj + (j - fj)];
+                }
+
+                double d = l[si + (i - fi)] - Dot(l, si, l, si, i - fi);
+                if (!(d > 0) || !double.IsFinite(d)) return null;
+                l[si + (i - fi)] = Math.Sqrt(d);
+            }
+
+            return new SkylineCholesky(size, order.ToArray(), first, start, l);
+        }
+
+        /// <summary>Σ a[ia + k]·b[ib + k] over <paramref name="count"/> entries, vectorised.</summary>
+        private static double Dot(double[] a, long ia, double[] b, long ib, int count)
+        {
+            if (count <= 0) return 0;
+            var sa = new Span<double>(a, (int)ia, count);
+            var sb = new Span<double>(b, (int)ib, count);
+            int w = Vector<double>.Count, k = 0;
+            double sum = 0;
+            if (Vector.IsHardwareAccelerated && count >= 2 * w)
+            {
+                var acc = Vector<double>.Zero;
+                for (; k + w <= count; k += w) acc += new Vector<double>(sa.Slice(k, w)) * new Vector<double>(sb.Slice(k, w));
+                sum = Vector.Dot(acc, Vector<double>.One);
+            }
+
+            for (; k < count; k++) sum += sa[k] * sb[k];
+            return sum;
+        }
+
+        /// <summary>x = A⁻¹·b over the free unknowns (held ones set to zero).</summary>
+        public void Solve(double[] b, double[] x)
+        {
+            var y = _work;
+            for (int i = 0; i < _n; i++) y[i] = b[_order[i]];
+            // L y = b, row by row
+            for (int i = 0; i < _n; i++)
+            {
+                long si = _start[i];
+                int fi = _first[i];
+                y[i] = (y[i] - Dot(_l, si, y, fi, i - fi)) / _l[si + (i - fi)];
+            }
+
+            // Lᵀ x = y, by columns from the last
+            var z = _work2;
+            Array.Copy(y, z, _n);
+            for (int i = _n - 1; i >= 0; i--)
+            {
+                long si = _start[i];
+                int fi = _first[i];
+                double xi = z[i] / _l[si + (i - fi)];
+                z[i] = xi;
+                for (int k = fi; k < i; k++) z[k] -= _l[si + (k - fi)] * xi;
+            }
+
+            Array.Clear(x, 0, Math.Min(x.Length, _size));
+            for (int i = 0; i < _n; i++) x[_order[i]] = z[i];
+        }
+
+        /// <summary>Reverse Cuthill–McKee: breadth first from a far node, each level by rising degree, reversed.</summary>
+        private static int[] ReverseCuthillMcKee(List<int>[] adj)
+        {
+            int n = adj.Length;
+            var result = new List<int>(n);
+            var seen = new bool[n];
+            var level = new int[n];
+            while (result.Count < n)
+            {
+                // a pseudo-peripheral start in this component: from its lowest-degree node, twice to the farthest node
+                int s = -1;
+                for (int v = 0; v < n; v++)
+                    if (!seen[v] && (s < 0 || adj[v].Count < adj[s].Count)) s = v;
+                for (int pass = 0; pass < 2; pass++) s = Farthest(adj, s, seen, level);
+
+                int begin = result.Count;
+                result.Add(s);
+                seen[s] = true;
+                for (int h = begin; h < result.Count; h++)
+                {
+                    var next = new List<int>();
+                    foreach (int u in adj[result[h]])
+                        if (!seen[u])
+                        {
+                            seen[u] = true;
+                            next.Add(u);
+                        }
+
+                    next.Sort((p, q) => adj[p].Count.CompareTo(adj[q].Count));
+                    result.AddRange(next);
+                }
+            }
+
+            result.Reverse();
+            return result.ToArray();
+        }
+
+        /// <summary>The node breadth first search from <paramref name="s"/> reaches last (among those not yet ordered), lowest degree first.</summary>
+        private static int Farthest(List<int>[] adj, int s, bool[] taken, int[] level)
+        {
+            var queue = new Queue<int>();
+            var mark = new Dictionary<int, int> { [s] = 0 };
+            queue.Enqueue(s);
+            int far = s;
+            while (queue.Count > 0)
+            {
+                int v = queue.Dequeue();
+                int lv = mark[v];
+                if (lv > mark[far] || (lv == mark[far] && adj[v].Count < adj[far].Count)) far = v;
+                foreach (int u in adj[v])
+                    if (!taken[u] && !mark.ContainsKey(u))
+                    {
+                        mark[u] = lv + 1;
+                        queue.Enqueue(u);
+                    }
+            }
+
+            return far;
+        }
+    }
+}

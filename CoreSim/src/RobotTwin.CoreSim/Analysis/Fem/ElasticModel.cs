@@ -745,16 +745,70 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             return sol;
         }
 
-        /// <summary>Solves K·u = f with the given fixed components and recovers stresses.</summary>
+        // [f-render-hiz-2] the stiffness matrix factored for the held components it was last solved with
+        private SkylineCholesky? _factor;
+        private SparseMatrix? _factorOf, _seenOf;
+        private bool[]? _factorFixed, _seenFixed;
+
+        /// <summary>
+        /// Solves K·u = f with the given fixed components and recovers stresses. [f-render-hiz-2] The first solve with a
+        /// stiffness and its held components goes by conjugate gradients; a second with the same factors K once (a render's
+        /// instants, a sweep of loads), and every one after is two triangular sweeps.
+        /// </summary>
         public FemSolution Solve(double[] f, bool[] fixedDof, CancellationToken cancel = default)
         {
             if (Stiffness == null) Assemble(cancel);
+            var k = Stiffness!;
+            if (!(ReferenceEquals(_factorOf, k) && Same(_factorFixed, fixedDof)))
+            {
+                _factor = null;
+                if (ReferenceEquals(_seenOf, k) && Same(_seenFixed, fixedDof))
+                {
+                    _factor = SkylineCholesky.TryFactor(k, fixedDof, cancel);
+                    _factorOf = k;
+                    _factorFixed = (bool[])fixedDof.Clone();
+                }
+
+                _seenOf = k;
+                _seenFixed = (bool[])fixedDof.Clone();
+            }
+
             var u = _lastU != null && _lastU.Length == DofCount ? (double[])_lastU.Clone() : new double[DofCount];
-            var rep = ConjugateGradient.Solve(Stiffness!, f, u, fixedDof, Tolerance, 0, cancel);
+            SolveReport rep;
+            if (_factor != null)
+            {
+                _factor.Solve(f, u);
+                rep = new SolveReport(0, Residual(k, f, u, fixedDof), true);
+            }
+            else rep = ConjugateGradient.Solve(k, f, u, fixedDof, Tolerance, 0, cancel);
             _lastU = u;
             var sol = new FemSolution { Displacement = u, Solver = rep };
             RecoverStress(sol);
             return sol;
+        }
+
+        private static bool Same(bool[]? a, bool[] b)
+        {
+            if (a == null || a.Length != b.Length) return false;
+            for (int i = 0; i < a.Length; i++)
+                if (a[i] != b[i]) return false;
+            return true;
+        }
+
+        /// <summary>|f − K·u| / |f| over the free components.</summary>
+        private static double Residual(SparseMatrix k, double[] f, double[] u, bool[] fixedDof)
+        {
+            var ku = new double[u.Length];
+            k.Multiply(u, ku);
+            double r = 0, b = 0;
+            for (int i = 0; i < u.Length; i++)
+            {
+                if (fixedDof[i]) continue;
+                r += (f[i] - ku[i]) * (f[i] - ku[i]);
+                b += f[i] * f[i];
+            }
+
+            return b > 0 ? Math.Sqrt(r / b) : 0;
         }
 
         private double Reactions(double[] u, double[] f, bool[] fixedDof)
