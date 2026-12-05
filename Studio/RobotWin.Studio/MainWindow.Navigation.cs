@@ -251,6 +251,17 @@ namespace RobotWin.Studio
             }
         }
 
+        /// <summary>
+        /// [proje-gezinme] The code of a board part of the circuit in hand (the schematic's "Kodunu aç"): its own code in a
+        /// circuit file, the world's code when the circuit is a world's board.
+        /// </summary>
+        public void ShowPartCode(string refDes)
+        {
+            string? board = OpenWorldBoardId();
+            _code.WantKey(board != null ? "d:" + board + ":" + refDes : "p:" + refDes);
+            Navigate("code");
+        }
+
         /// <summary>Switches to the schematic with a part selected and centred (PCB "show in schematic").</summary>
         public void ShowPartInSchematic(string refDes)
         {

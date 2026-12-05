@@ -73,6 +73,9 @@ namespace RobotWin.Studio
                 OpenCircuitView(path, "code");
                 keys = _code.TargetKeys();
                 Check("devrenin kodu yalnız kendi kartları", keys.Count == 1 && keys[0].StartsWith("p:", StringComparison.Ordinal), string.Join(", ", keys));
+                OpenCircuitView(path, "schematic");
+                ShowPartCode(keys.Count > 0 ? keys[0].Substring(2) : "U1");
+                Check("şemadaki kartın kodu açılır", _current == "code" && _code.TargetKeys().Count == 1, _current);
 
                 // back to the world's board from the explorer while the circuit is in hand
                 W.Activate(worldDoc);

@@ -105,6 +105,7 @@ namespace RobotWin.Studio.Pages
                 case SchematicCommand.ChooseFootprint: if (part != null) ChooseFootprint(part); break;
                 case SchematicCommand.Datasheet: if (part != null) OpenDatasheet(part); break;
                 case SchematicCommand.ShowInPcb: if (part != null) (Window.GetWindow(this) as MainWindow)?.ShowPartInPcb(part.RefDes); break;
+                case SchematicCommand.ShowCode: if (part != null) (Window.GetWindow(this) as MainWindow)?.ShowPartCode(part.RefDes); break;   // [proje-gezinme]
                 case SchematicCommand.Find: ShowFind(false); break;
                 case SchematicCommand.EditNote: EditNote(target); break;   // [notes]
                 case SchematicCommand.EditTable when target is SchematicShape table: EditSheetTable(table); break;   // [table]

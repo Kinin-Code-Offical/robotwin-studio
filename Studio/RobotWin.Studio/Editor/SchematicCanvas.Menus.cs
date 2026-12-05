@@ -88,6 +88,7 @@ namespace RobotWin.Studio.Editor
                     Item($"{part.RefDes} akımını osiloskoba ekle", "Ctrl+Tık", () => Sim.AddCurrentProbe(part.RefDes, null, PartCenter(part)));
                     if (Sim.IsPartFailed(part.RefDes)) Item($"{part.RefDes} parçasını onar (yenisiyle değiştir)", "", () => Sim.RepairPart(part.RefDes));
                     Item("PCB'de göster", "", () => RequestCommand(SchematicCommand.ShowInPcb, part));
+                    if (IsBoardPart(part)) Item("Kodunu aç", "", () => RequestCommand(SchematicCommand.ShowCode, part));   // [proje-gezinme]
                 }
 
                 Item("Hasarlı parçaları onar", "", Sim.RepairAll);
@@ -134,6 +135,7 @@ namespace RobotWin.Studio.Editor
 
                         if (pin != null) Item($"{part.RefDes}.{pin.Value.Pin.Name}: NC işareti", "Q", () => ToggleNoConnectAt(at));
                         Item("PCB'de göster", "", () => RequestCommand(SchematicCommand.ShowInPcb, part), !power);
+                        if (IsBoardPart(part)) Item("Kodunu aç", "", () => RequestCommand(SchematicCommand.ShowCode, part));   // [proje-gezinme]
                         break;
                     }
 
@@ -344,5 +346,8 @@ namespace RobotWin.Studio.Editor
             _wirePoints = points.Take(points.Length - 1).ToList();
             SimulateCursor(points[^1]);
         }
+
+        /// <summary>[proje-gezinme] A programmable board (an Arduino, an ESP32, a Pico): it has code to open.</summary>
+        private bool IsBoardPart(SchematicPart part) => W.Library.Find(part.PartId)?.Symbol == RobotTwin.CoreSim.Design.SymbolKind.Board;
     }
 }

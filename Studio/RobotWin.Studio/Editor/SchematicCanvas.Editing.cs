@@ -27,6 +27,7 @@ namespace RobotWin.Studio.Editor
         ChooseFootprint,
         Datasheet,
         ShowInPcb,
+        ShowCode,
         Find,
         Replace,
         Help,

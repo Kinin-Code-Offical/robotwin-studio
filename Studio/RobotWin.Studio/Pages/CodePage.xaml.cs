@@ -143,6 +143,12 @@ namespace RobotWin.Studio.Pages
         /// <summary>[proje-gezinme] The next time the page is shown, this world board's code is the one open.</summary>
         internal void WantBoard(string objectId) => _wantBoard = objectId;
 
+        /// <summary>[proje-gezinme] A board by its key ("p:U1", "d:O1:U1") the next refresh shows.</summary>
+        private string? _wantKey;
+
+        /// <summary>[proje-gezinme] The next time the page is shown, the board with this key is the one open.</summary>
+        internal void WantKey(string key) => _wantKey = key;
+
         /// <summary>[proje-gezinme] The world board whose code is open (its object's id), or null.</summary>
         internal string? OpenWorldBoard()
         {
@@ -254,9 +260,11 @@ namespace RobotWin.Studio.Pages
             // the tip say what to add
             TargetBox.ItemsSource = _targets.Count > 0 ? _targets : (System.Collections.IEnumerable)new[] { "(programlanabilir kart yok)" };
             TargetBox.ToolTip = _targets.Count > 0 ? null : Lang.T("(programlanabilir kart yok)");
-            var wanted = _wantBoard == null ? null
+            var wanted = _wantKey != null ? _targets.FirstOrDefault(t => t.Key == _wantKey)
+                : _wantBoard == null ? null
                 : _targets.FirstOrDefault(t => t.Key == "w:" + _wantBoard || t.Key.StartsWith("d:" + _wantBoard + ":", StringComparison.Ordinal));
             _wantBoard = null;
+            _wantKey = null;
             if (wanted != null) keepFolder = null;   // the board's own folder, not the one open before
             _target = wanted ?? _targets.FirstOrDefault(t => t.Key == keepTarget) ?? _targets.FirstOrDefault();
             TargetBox.SelectedItem = (object?)_target ?? TargetBox.Items[0];
