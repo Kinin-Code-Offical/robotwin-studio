@@ -4183,7 +4183,10 @@ asamalar:
     alan: Fizik
     oncelik: P1
     kim: Side chat
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-05
+    commit: 213233e8
+    kanit: 'Zeminde başlayan serbest parça ilk adımdan önce zemine konur; kablolar 1500 adıma kadar, son beşte biri kritik sönüme yakın gevşetilir. Servo kolda tabandaki atlama kabloları 0,2 sde uyur (önce 2–3,5 s), ilk 4 sde kablo maliyeti 14 kat az. RunStartTests'
     not: '5 Aralık''ta ana oturumun servo kol ölçümünden eklendi.'
   - id: ui-sablon-kadraj
     baslik: 'Her şablon kadrajında açılır'
