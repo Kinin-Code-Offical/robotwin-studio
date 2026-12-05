@@ -3821,7 +3821,7 @@ asamalar:
 - id: s013
   surum: '0.13'
   ad: Performans, güvenilirlik ve bütünleşme
-  hedef: 'Bilgisayarın bütün çekirdeklerini, vektör komutlarını ve GPU''yu kullanmak; dış incelemelerin bulduğu hataları kapatmak; başsız API''yi güvenilir, keşfedilebilir ve atomik yapmak; çalışma alanlarını birbirine bağlamak. Yeni özellikler önce tasarlanır, tasarım onaylanınca yapılır.'
+  hedef: 'Bilgisayarın bütün çekirdeklerini, vektör komutlarını ve GPU''yu kullanmak; dış incelemelerin bulduğu hataları kapatmak; başsız API''yi güvenilir, keşfedilebilir ve atomik yapmak; çalışma alanlarını birbirine bağlamak; bir ajanın simülasyonda tasarımı iyileştirmesi (optimizasyon, pekiştirmeli öğrenme, yazılımı sınayan döngüler; 0.16 5 Aralık''ta bu aşamaya alındı).'
   bitti_olcutu: 'Katı cisim, devre ve firmware ağırlıklı dünyalar 4 çekirdekte en az 2,5 kat hızlanıyor; arayüz simülasyonu hiç bekletmiyor; 0.12 dış incelemesinin P0 ve P1 hatalarının hepsi testiyle kapalı; her yeni özelliğin onaylı tasarımı var.'
   maddeler:
   - id: render-panel
@@ -4767,11 +4767,212 @@ asamalar:
     kim: Ana oturum
     dis: 'H F.25'
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
+  - id: ai-optimizasyon
+    baslik: 'Deneyle parametre optimizasyonu'
+    ayrinti: 'experiment.optimize: bir hedef ölçüt, sınırlar ve kısıtlarla (kabul ölçütleri) parametre araması (Bayes optimizasyonu, CMA-ES); her deneme kaydedilir, en iyi tasarım raporlanır, Pareto cephesi çizilir.'
+    alan: AI ajanları
+    oncelik: P1
+    durum: bitti
+    tarih: 2026-12-01
+    kanit: CoreSim/src/RobotTwin.CoreSim/Automation/ExperimentOptimizer.cs, docs/en/guide/13-experiments.md (Optimizing a design)
+    not: 'Erken geldi: experiment.optimize değişkenleri sınırlarıyla, hedefi (en küçük, en büyük ya da bir değere getirilen ölçüt) ve kabul ölçütlerini kısıt olarak alır; her deneme deneyin koşusu gibi çalışır, arama CMA-ES (karşılaştırma için rastgele); en iyi deneme, kuşaklara göre ilerleme, birden çok hedefte Pareto cephesi, trials.csv, optimize.json, report.md; Python optimize(), MCP optimize_design. 0,4 s''de inen kutunun yüksekliği 36 denemede 0,815 m (serbest düşüş 0,8148 m). Aynı gün Bayes optimizasyonu (Gauss süreci, marjinal olabilirlikle seçilen uzunluk ve gürültü, beklenen iyileşme, Latin hiperküp başlangıcı; aynı yükseklik 12 denemede 0,816 m) ve iki hedefte pareto.svg (rapor gösterir) de geldi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
+  - id: ai-rl-paralel
+    baslik: 'Paralel pekiştirmeli öğrenme'
+    ayrinti: 'Çok süreçli vektör ortamlar, anlık görüntüden hızlı sıfırlama ve alan rastgeleleştirmesi (kütle, sürtünme, sensör gürültüsü, gecikme); eğitim sürecinin ölçüleri ve videoları rapora girer.'
+    alan: AI ajanları
+    oncelik: P1
+    kim: Test ve API oturumu
+    durum: kismen
+    tarih: 2026-12-01
+    kanit: CoreSim/tests/RobotTwin.CoreSim.Tests/DomainRandomizationTests.cs, docs/API.md (`world.reset`)
+    not: 'Çok süreçli vektör ortamlar zaten vardı (python/robotwin/vector.py). 1 Aralık''ta alan rastgeleleştirmesi: world.reset {randomize: {mass, friction}} her serbest nesnenin kütlesini ve zeminin sürtünmesini yüklendiği hâlin ± payı içinde bölümün tohumundan çeker (aynı tohum aynı dünya), çekilenleri randomized olarak verir, onlarsız sıfırlama dünyayı geri getirir; Gymnasium ortamının randomize alanı bunu her bölüme taşır. Eğitimin kaydı da (robotwin.training.TrainingLog: her bölümün getirisi, uzunluğu ve sonu, hareketli ortalama; training.csv, returns.png, report.md; SB3 geri çağrısı). Sensör gürültüsü de (randomize sensor_noise: eklenen her sensörün σ''sı kendi değerinin ± payı içinde). Gecikme de (randomize action_latency_ms: her eylem gönderildikten o kadar sonra ulaşır, sabit ya da aralıktan çekilen; adım ulaştığı anda bölünür). Kalan: eğitimin videoları. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
+  - id: ai-yazilim-dongusu
+    baslik: 'Yazılımı sınayan döngü'
+    ayrinti: 'Bir ajan kartın çizimini değiştirir, derler (firmware.build), senaryolarla dünyada sınar ve sonucu JUnit ile alır; derleme hataları ve test hataları API''de yapılandırılmış gelir.'
+    alan: AI ajanları
+    oncelik: P1
+    kim: Test ve API oturumu
+    durum: kismen
+    tarih: 2026-12-01
+    kanit: CoreSim/src/RobotTwin.CoreSim/Firmware/ArduinoCli.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/FirmwareBuildTests.cs
+    not: 'firmware.build çizimi derler (AVR: arduino-cli, uygulamanın bulduğu gibi; ESP32, Pico, STM32: dünyada koşu başlarken), GCC iletilerini dosya, satır, sütun ve önemiyle verir, derlenince karta yükleyip koşuyu baştan başlatır; dünyadaki kart kodu tutar (sıfırlama, geri dönme, deney). Derlenmeyen çizim bir yanıttır, hata değil. Deney junit.xml''i zaten veriyor; MCP''de build_firmware, Python''da build_firmware(). Kalan: ESP32 ve Pico derleme iletilerinin de satır satır gelmesi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
+  - id: ai-gorev
+    baslik: 'Görev tanımı'
+    ayrinti: 'Amaç, ödül, bitiş koşulu ve gözlem/eylem uzayları JSON bir görev dosyasında; Gymnasium ortamı ve deney ondan kurulur, aynı görev başka bir dünyaya taşınır.'
+    alan: AI ajanları
+    oncelik: P2
+    kim: Test ve API oturumu
+    durum: kismen
+    tarih: 2026-12-01
+    kanit: python/robotwin/task.py, python/examples/tasks/drive-to-line.json
+    not: 'Erken geldi: görev JSON dosyasında (dünya, sensörler, gözlemler, eylemler, koşudan okunan adlı değerler, ödül, başarı ve başarısızlık ifadeleri; ifadeler yalnız sayı, işleç ve beyaz listedeki işlevlerle güvenli değerlendirilir); load_task Gymnasium ortamını kurar, world/example ile görev başka dünyaya taşınır, evaluate tohumlu bölümlerde getiri, başarı oranı ve uzunluk verir. Kalan: görevden deney.json üretmek ve görevi uygulamada seçip izlemek. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
+  - id: ai-ozet
+    baslik: 'Koşunun yazılı özeti'
+    ayrinti: 'analysis.summary: bir koşunun olaylarından, kanallarından ve raporlarından kurallarla üretilen kısa özet (ne oldu, ne zaman, hangi sınır aşıldı, neye bağlı); ajanların ve insanların ilk okuyacağı yer.'
+    alan: AI ajanları
+    oncelik: P2
+    durum: bitti
+    tarih: 2026-12-01
+    kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Reports/RunSummary.cs, docs/API.md (`analysis.summary`)
+    not: 'Erken geldi: analysis.summary her arızayı zamanıyla ve hemen öncesinde olanla (aynı kaynağın son arızası, uyarısı ya da çarpması), uyarıları kodlarına göre, akma sınırını geçen ya da 1,5''tan küçük emniyet katsayısıyla dayanan parçayı, yorulmayı, rezonansı, tükenen pili, sonra bilinmeye değer sayıları yazar (İngilizce ve Türkçe); HTML raporu onunla açılır, JSON dışa aktarımı ve MCP''nin run_summary aracı onu verir. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
+  - id: ai-mcp-uzak
+    baslik: 'Uzaktan MCP'
+    ayrinti: 'MCP sunucusunun HTTP (akışlı) taşıyıcısı, belirteçle kimlik doğrulama ve çalışma klasörü sınırıyla; uzaktaki bir asistan bir simülasyon sunucusunu kullanır.'
+    alan: AI ajanları
+    oncelik: P2
+    durum: bitti
+    tarih: 2026-12-01
+    kanit: python/robotwin/mcp.py (http_server), docs/API.md (From another computer)
+    not: 'Erken geldi: --http [HOST:]PORT aynı MCP sunucusunu /mcp adresinde akışlı HTTP ile sunar (POST ileti, JSON yanıt, initialize ile oturum ve Mcp-Session-Id, DELETE ile kapanış, oturum başına ayrı simülatör, --max-sessions); bu bilgisayarın dışında Bearer belirteci zorunlu (--http-token, ROBOTWIN_MCP_TOKEN), tarayıcı kaynakları denetlenir (--allow-origin), dosyalar başsız sunucunun --workdir sınırında. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
+  - id: ai-sozlesme
+    baslik: 'Sürümlü gözlem ve eylem şeması'
+    ayrinti: 'Sensör okumalarının, eylemlerin ve olayların JSON şeması sürümlü yayımlanır; istemciler sürüm farkını görür, eski istemciler bozulmaz.'
+    alan: AI ajanları
+    oncelik: P2
+    durum: bitti
+    tarih: 2026-12-01
+    kanit: CoreSim/src/RobotTwin.CoreSim/Automation/ApiSchema.cs, docs/schema/robotwin-api.schema.json
+    not: 'Erken geldi: api.schema sensör okumalarının (11 tür), gözlemlerin, eylemlerin, olayların ve sim.step yanıtının JSON Şemasını (2020-12) sürümüyle verir, docs/schema''da yayımlanır; hello schema_version verir, istemcinin sürümünü alınca uyup uymadığını söyler (aynı ana sürüm). Eklenen alan küçük, kaldırılan ya da adı değişen büyük sürümü artırır; bir test yayımlanan dosyayı koda eşit tutar, başka bir test bir koşunun her okumasını, olayını ve eylemini şemaya göre doğrular. MCP''de robotwin://api/schema kaynağı, Python''da schema(). 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
+  - id: tasarim-optimizasyon-2
+    baslik: 'Çok amaçlı, kısıtlı ve sağlam tasarım optimizasyonu'
+    ayrinti: 'Boyutlar, motorlar, dişli oranları, malzemeler, PID, besleme gerilimi gibi değişkenlerde çok amaçlı arama ve Pareto sınırı, parametre hassasiyeti, kısıtlar, kütüphaneden ayrık parça seçimi, üretim toleranslarına karşı sağlamlık; önce düşük, sonra yüksek doğrulukla eleme.'
+    alan: AI ajanları
+    oncelik: P2
+    durum: yapilacak
+    kim: Test ve API oturumu
+    dis: 'AI 13'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
+  - id: monte-carlo-dunya
+    baslik: 'Dünya düzeyinde Monte Carlo ve belirsizlik'
+    ayrinti: 'Bir proje binlerce üretim koşulunda koşturulur: başarı oranı, hataya yol açan parçalar, kritik parametreler, dağılımlar ve güven aralıkları.'
+    alan: AI ajanları
+    oncelik: P2
+    durum: yapilacak
+    kim: Test ve API oturumu
+    dis: 'AI 14, H C.13'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
+  - id: nedensel-ariza
+    baslik: 'Arızanın nedenini araştırma'
+    ayrinti: 'Olaylar arasındaki fiziksel bağımlılık ve zaman ilişkisi zincir olarak verilir; kesin neden ile olası neden ayrılır; şüpheli parametre değiştirilerek karşılaştırmalı deney başlar.'
+    alan: AI ajanları
+    oncelik: P2
+    durum: yapilacak
+    kim: Test ve API oturumu
+    dis: 'AI 9'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
+  - id: kaynak-yonetimi
+    baslik: 'Paralel deneylerde kaynak yönetimi'
+    ayrinti: 'Deney havuzu; çekirdek, GPU, bellek ve süre bütçesi; duraklatma, sürdürme, iptal, checkpointten devam; artımlı sonuçlar, render kuyruğu, önbellek ve deneyden önce yük tahmini.'
+    alan: AI ajanları
+    oncelik: P2
+    durum: yapilacak
+    kim: Test ve API oturumu
+    dis: 'AI 22, H D.17'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
+  - id: buyuk-veri
+    baslik: 'Büyük sonuç verisi ve bilimsel dosya biçimleri'
+    ayrinti: 'Sonuç özet, istatistik, azaltılmış, bölgesel ve ham düzeylerde; CSV, JSON, Parquet, Arrow, HDF5, VTK/VTU, XDMF, GLB, STL, STEP; birimler, koordinat sistemi, örnekleme ve deney kimliği dosyada.'
+    alan: AI ajanları
+    oncelik: P2
+    durum: yapilacak
+    kim: Test ve API oturumu
+    dis: 'AI 23'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
+  - id: deney-karsilastirma
+    baslik: 'İki deneyin karşılaştırılması'
+    ayrinti: 'Aynı anda, aynı olayda ya da aynı çevrimde fark tablosu; geometri, sıcaklık, gerilme ve hareket farkının renkli renderı.'
+    alan: AI ajanları
+    oncelik: P2
+    durum: yapilacak
+    kim: Test ve API oturumu
+    dis: 'AI 24'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
+  - id: otomatik-rapor
+    baslik: 'Otomatik mühendislik raporu'
+    ayrinti: 'Amaç, proje, parçalar, sınır koşulları, modeller, çözücü ayarları, renderlar, ölçümler, grafikler, arızalar, doğruluk raporu ve teorik karşılaştırma; HTML, PDF, Markdown ve JSON.'
+    alan: AI ajanları
+    oncelik: P2
+    durum: yapilacak
+    kim: Test ve API oturumu
+    dis: 'AI 25, H D.18'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
+  - id: basliksiz-uretim
+    baslik: 'Başsızda uçtan uca ürün tasarlama'
+    ayrinti: 'Gereksinimden şemaya, PCBye, mekaniğe, yazılıma, montaja, simülasyona ve teslim edilebilir projeye kadar her adım başsızda: geometrik kısıtlar, parametrik CAD, Boolean, yol ve delik, montaj bağlantıları; proje uygulamada bütün özellikleriyle düzenlenebilir.'
+    alan: AI ajanları
+    oncelik: P2
+    durum: yapilacak
+    kim: Test ve API oturumu
+    dis: 'AI 18, H D.17'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
+  - id: ai-goruntu-kanallari
+    baslik: 'Yapay zekâ için ek görüntü kanalları'
+    ayrinti: 'Yüzey normalleri, malzeme haritası, görünürlük oranı, hareket vektörleri, optik akış, fiziksel büyüklük haritaları ve tel kafes.'
+    alan: AI ajanları
+    oncelik: P2
+    durum: yapilacak
+    kim: Test ve API oturumu
+    dis: 'AI 4'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
+  - id: python-sdk-2
+    baslik: 'Yüksek seviyeli Python SDK'
+    ayrinti: 'Deney oluşturma, kayıt, izleme, koşu, sonuç sorgusu, olay renderı ve rapor için yüksek seviyeli Python arayüzü (JSON-RPCnin üstünde).'
+    alan: AI ajanları
+    oncelik: P2
+    durum: yapilacak
+    kim: Test ve API oturumu
+    dis: 'AI 26'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
+  - id: sentetik-veri
+    baslik: 'Sentetik eğitim verisi üretimi'
+    ayrinti: 'Nesne tespiti, bölütleme, 6B poz, derinlik, robot kontrolü, arıza tespiti, görsel gezinme, kavrama ve fizik tahmini için veri; COCO, YOLO, NumPy, HDF5, Parquet, ROS bag; ışık, kamera, malzeme ve gürültü projeyi değiştirmeden rastgeleleşir.'
+    alan: AI ajanları
+    oncelik: P3
+    durum: yapilacak
+    kim: Test ve API oturumu
+    dis: 'AI 21'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
+  - id: regresyon-uret
+    baslik: 'Otomatik regresyon testi üretimi'
+    ayrinti: 'Bulunan bir hata için onu yeniden üreten test kendiliğinden yazılır.'
+    alan: AI ajanları
+    oncelik: P1
+    durum: yapilacak
+    kim: Test ve API oturumu
+    dis: 'H D.17'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
+  - id: ai-proje-uretim
+    baslik: 'Projelerin yapay zekâ tarafından eksiksiz oluşturulması'
+    ayrinti: 'Bir yapay zekânın oluşturduğu proje, kullanıcının uygulamada açıp eksiksiz düzenleyebileceği hâlde.'
+    alan: AI ajanları
+    oncelik: P1
+    durum: yapilacak
+    kim: Test ve API oturumu
+    dis: 'H D.17'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
+  - id: gpu-toplu-deney
+    baslik: 'GPU hızlandırmalı toplu deneyler'
+    ayrinti: 'Aynı dünyanın binlerce değişkeni GPUda toplu koşar.'
+    alan: AI ajanları
+    oncelik: P3
+    durum: yapilacak
+    kim: Test ve API oturumu
+    dis: 'AI 27'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
+  - id: model-kalibrasyon
+    baslik: 'Otomatik malzeme ve model kalibrasyonu'
+    ayrinti: 'Ölçülmüş veriden malzeme ve model parametrelerinin otomatik ayarı.'
+    alan: AI ajanları
+    oncelik: P3
+    durum: yapilacak
+    kim: Test ve API oturumu
+    dis: 'AI 27'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı.'
 - id: s014
   surum: '0.14'
-  ad: 'Gerçek donanım ve dijital ikiz'
-  hedef: 'Simülasyon gerçek kartlara, PLC''lere ve robotlara bağlanır; gerçekten ölçülen ile simülasyonun verdiği aynı zaman çizelgesinde karşılaştırılır.'
-  bitti_olcutu: 'Gerçek bir Arduino seri hattan simüle edilen bir dünyayı sürüyor ve gerçek bir robotun kaydı simülasyonla üst üste çizilip sapması raporlanıyor.'
+  ad: 'Gerçek donanım, dijital ikiz ve fizik genişlemeleri'
+  hedef: 'Simülasyon gerçek kartlara, PLC''lere ve robotlara bağlanır; gerçekten ölçülen ile simülasyonun verdiği aynı zaman çizelgesinde karşılaştırılır. Yeni fizik alanları da burada: doğrusal olmayan katı mekaniği, kırılma, kompozit, sünme, çok fazlı sıvılar, akış ile yapının bağlanması, granüler zemin ve ses, 3B yazıcının basılan parçası, algılamada füzyon. (0.20 5 Aralık''ta bu aşamaya alındı.)'
+  bitti_olcutu: 'Gerçek bir Arduino seri hattan simüle edilen bir dünyayı sürüyor ve gerçek bir robotun kaydı simülasyonla üst üste çizilip sapması raporlanıyor; büyük şekil değiştirmede bükülen çubuk, karışmayan iki sıvı, tekerleğin battığı kum ve çarpılan bir FDM baskı doğrulama sayfalarında ölçümle karşılaştırılmış.'
   maddeler:
   - id: d18-7
     baslik: Gerçek donanımla HIL doğrulaması
@@ -4855,6 +5056,397 @@ asamalar:
     kim: Test ve API oturumu
     dis: 'H D.18'
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
+  - id: d5-10
+    baslik: Geometrik ve malzeme bakımından doğrusal olmayan FEM
+    ayrinti: FEM doğrusal; esnek gövdeler büyük dönmeyi ve plastik mafsalı ayrı modelle karşılıyor. Büyük çözücü işi olduğu için sonraya; 5.4 ile örtüşür.
+    alan: FEM
+    oncelik: P3
+    kim: Fizik oturumu
+    durum: yapilacak
+    dis: '5.10'
+    kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Studies/PartStudy.cs:240 (doğrusal elastik, küçük yer değiştirme)
+    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı. fem-buyuk, fem-plastik ve fem-temas maddeleriyle ayrıntılandı. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: fem-buyuk
+    baslik: 'Büyük yer değiştirme'
+    ayrinti: 'Geometrik doğrusal olmama: corotational ya da toplam Lagrange formülasyonu, Newton–Raphson ve yay uzunluğu (arc-length) yöntemi, burkulma sonrası davranış; esnek gövdelerin bugünkü büyük dönme modeliyle karşılaştırma. Bitti: Euler burkulması sonrası ve büyük eğilmede analitik çözümlerle %2 içinde.'
+    alan: FEM
+    oncelik: P2
+    kim: Fizik oturumu
+    durum: yapilacak
+    not: '0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: fem-plastik
+    baslik: 'Plastiklik ve pekleşme'
+    ayrinti: 'J2 (von Mises) plastikliği, izotropik ve kinematik pekleşme, geri dönüş (return mapping), kalıcı şekil ve artık gerilme; esnek gövdelerin plastik mafsal modelinin yerini alır. Bitti: çekme deneyinin gerilme–şekil değiştirme eğrisi ve bükülen sacın geri yaylanması ölçümle karşılaştırılmış.'
+    alan: FEM
+    oncelik: P2
+    kim: Fizik oturumu
+    durum: yapilacak
+    not: '0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: fem-temas
+    baslik: 'FEM içinde temas'
+    ayrinti: 'Parçalar arası sürtünmeli temas (ceza ya da Lagrange çarpanları), cıvatalı bağlantının ön gerilmesi, geçme bağlantılar. Bitti: Hertz temas basıncı analitikle %5 içinde, ön gerilmeli cıvatanın sıkıştırdığı plakalar.'
+    alan: FEM
+    oncelik: P3
+    kim: Fizik oturumu
+    durum: yapilacak
+    not: '0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: d4-12
+    baslik: Çok fazlı akış ve farklı sıvıların karışması
+    ayrinti: 'Her sıvı yalnız katılara karşı adımlanıyor, iki sıvı birbirini görmüyor; hava kabarcığı yok. Yeni alan, büyük genişleme: sonra.'
+    alan: Sıvı ve ısı
+    oncelik: P3
+    kim: Fizik oturumu
+    durum: yapilacak
+    dis: '4.12'
+    kanit: WorldPhysics.Liquids.cs:185-196; 07-sivilar.md:124, :165
+    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı. sivi-karismaz, sivi-kabarcik ve sivi-karisim maddeleriyle ayrıntılandı. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: sivi-karismaz
+    baslik: 'Karışmayan iki sıvı'
+    ayrinti: 'Yoğunluk ve yüzey gerilimiyle ayrışan sıvılar (yağ ve su), aralarında arayüz ve arayüz gerilimi; dökülürken birbirini taşıyan akış. Bitti: yağ suyun üstüne çıkıyor, iki hacim ayrı ayrı korunuyor.'
+    alan: Sıvı ve ısı
+    oncelik: P3
+    kim: Fizik oturumu
+    durum: yapilacak
+    not: '0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: sivi-kabarcik
+    baslik: 'Hava kabarcıkları ve gaz cepleri'
+    ayrinti: 'Sıvının içinde kaldırma kuvvetiyle yükselen kabarcıklar, pompanın emdiği hava, çalkalanan şişede köpürme; kabarcığın sıvıyla ısı alışverişi. Bitti: bir kabarcığın yükselme hızı ölçümle (ve Stokes/Clift bağıntılarıyla) karşılaştırılmış.'
+    alan: Sıvı ve ısı
+    oncelik: P3
+    kim: Fizik oturumu
+    durum: yapilacak
+    not: '0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: sivi-karisim
+    baslik: 'Karışan sıvılar ve derişim'
+    ayrinti: 'Tuzlu suyla tatlı su gibi karışan sıvılarda derişimin yayılması (difüzyon ve akışla taşınma), yoğunluk farkıyla katmanlaşma; iletkenlik ve pH sensörleri onu okur. Bitti: tuz derişiminin yayılması analitik difüzyon çözümüyle karşılaştırılmış.'
+    alan: Sıvı ve ısı
+    oncelik: P3
+    kim: Fizik oturumu
+    durum: yapilacak
+    not: '0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: fdm-2
+    baslik: 'FDM 3B yazıcı 2: soğuma, çarpılma ve basılan parça'
+    ayrinti: 'Boncukların soğuması (fan, tabla ısısı), ısıl gerilmeden çarpılma ve tabladan kalkma; basılan şeklin katı bir gövdeye dönmesi (katman yönünde zayıf malzeme) ve dünyada kullanılması. Bitti: ince uzun bir ABS ve PLA parçanın köşe kalkması yayımlanmış ölçümlerle, katman yönündeki çekme dayanımının düzlem içine oranı test verisiyle karşılaştırılmış; basılan parça dünyada bir gövde olarak çarpışıyor.'
+    alan: Sıvı ve ısı
+    oncelik: P3
+    kim: Fizik oturumu
+    durum: yapilacak
+    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: e-toprak
+    baslik: Dünyada toprak
+    ayrinti: 'Dünyada toprak ve kum: granüler malzeme (Mohr–Coulomb ya da ayrık eleman), nem ve sıkışma; tekerleğin batması ve kayması (Bekker–Wong), kazılan ve dökülen kum; nem probu toprağın nemini okur. Bitti: bir tekerleğin batma derinliği ve çekiş kuvveti Bekker–Wong bağıntılarıyla karşılaştırılmış.'
+    alan: Dünya
+    oncelik: P3
+    kim: Fizik oturumu
+    durum: yapilacak
+    eski: 'Dünyada toprak yok:'
+    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: ses
+    baslik: Motorların ve çarpmaların sesi
+    ayrinti: 'Motorların (fırçalı, step, BLDC: devir ve yükle değişen ton), dişlilerin, pervanelerin ve çarpmaların (malzemeye ve hıza göre) sesi bilgisayarın hoparlöründen; dünyanın içinde konumlu (uzaklıkla azalan), mikrofon sensörü de duyar. Bugün ses yalnız buzzer''lardan geliyor. Bitti: bir step motorun tonu adım hızıyla, çarpmanın şiddeti hızla değişiyor; mikrofonun frekans tayfında motorun tonu görülüyor.'
+    alan: Fizik ve gömülü
+    oncelik: P3
+    kim: Fizik oturumu
+    durum: yapilacak
+    eski: Ses yalnız buzzer’lardan
+    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: e-radyo-engel
+    baslik: Radyo engelinde gerçek biçim
+    ayrinti: 'Radyo engeli bir kutu; 3 cm''den küçük parçalar gölge yapmıyor. Parçanın kendi biçimi (silindir, küre, birleşik gövde) ve dalga boyuna göre kırınım: küçük bir parça boyutuyla orantılı zayıflatır. Bitti: metal bir levhanın kenarındaki gölge bıçak kenarı kırınımıyla (ITU-R P.526) karşılaştırılmış, 1 cm''lik bir çubuk bağlantıyı dalga boyuna oranla zayıflatıyor.'
+    alan: Sensörler
+    oncelik: P3
+    kim: Test ve API oturumu
+    durum: yapilacak
+    eski: Radyo engeli bir
+    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: d11-12
+    baslik: Sensör füzyonu ve gelişmiş algılama simülasyonları
+    ayrinti: Duruş füzyonu deneyi var; GPS/IMU Kalman süzgeci, SLAM ve nesne algılama yok.
+    alan: Sensörler
+    oncelik: P3
+    kim: Test ve API oturumu
+    durum: kismen
+    dis: '11.12'
+    kanit: CoreSim/.../Sandbox/Sensing/AttitudeFilters.cs:99-171 (tümleyen, Mahony, Madgwick); FusionExperiment.cs
+    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı. fuzyon-ekf ve fuzyon-slam maddeleriyle ayrıntılandı. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: fuzyon-ekf
+    baslik: 'GPS ve IMU füzyonu'
+    ayrinti: 'Hazır bir genişletilmiş Kalman süzgeci bloğu (IMU ön işlemesi, GPS ve odometri güncellemesi, ölçüm gürültüsünün kestirimi); tahmin simülasyonun gerçek konumuyla aynı grafikte, hatası raporda. Bitti: bir aracın tahmini yolu gerçeğine 1 m içinde, GPS kesildiğinde hatanın büyümesi görülüyor.'
+    alan: Sensörler
+    oncelik: P2
+    kim: Test ve API oturumu
+    durum: yapilacak
+    not: '0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: fuzyon-slam
+    baslik: '2B SLAM'
+    ayrinti: 'LiDAR ile ızgara haritası ve konum (parçacık süzgeci); ROS 2 köprüsünden slam_toolbox ile de; harita gerçeğiyle karşılaştırılır. Bitti: dünyadaki bir odanın haritası gerçeğine 5 cm içinde.'
+    alan: Sensörler
+    oncelik: P3
+    kim: Test ve API oturumu
+    durum: yapilacak
+    not: '0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: d15-9
+    baslik: Fotogerçekçi algılayıcı görüntüsü için render seçenekleri
+    ayrinti: GPU PBR karesine pozlama, gürültü, hareket bulanıklığı, kayan kepenk, vinyet ve JPEG ekleniyor; lens bozulması, alan derinliği yok, başsız kamera basit
+    alan: Render
+    oncelik: P3
+    kim: Ana oturum
+    durum: kismen
+    dis: '15.9'
+    kanit: CoreSim/src/RobotTwin.CoreSim/Sandbox/Sensing/CameraModels.cs:249-254 (CameraPipeline)
+    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: kirilma-mekanigi
+    baslik: 'Kırılma mekaniği'
+    ayrinti: 'Çatlak başlangıcı ve ilerlemesi, kırılma enerjisi ve hasar dağılımı.'
+    alan: Fizik
+    oncelik: P2
+    durum: yapilacak
+    kim: Fizik oturumu
+    dis: 'H B.6, H 4'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: kompozit
+    baslik: 'Kompozit ve çok katmanlı malzemeler'
+    ayrinti: 'İkiden çok katman, lif yönleri, yönle değişen özellikler ve katman ayrılması.'
+    alan: Fizik
+    oncelik: P2
+    durum: yapilacak
+    kim: Fizik oturumu
+    dis: 'H B.6, H 4'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: sunme
+    baslik: 'Sünme ve viskoelastisite'
+    ayrinti: 'Sıcaklığa, yük süresine ve şekil değiştirme hızına bağlı davranış; sıcaklığa bağlı yorulma.'
+    alan: Fizik
+    oncelik: P2
+    durum: yapilacak
+    kim: Fizik oturumu
+    dis: 'H B.6, H 4'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: yorulma-omur
+    baslik: 'Dünyada yorulma ve parça ömrü'
+    ayrinti: 'Tekrarlı yüklemelerde S-N eğrisi, hasar birikimi ve tahmini ömür; titreşim kaynaklı ve ısıl çevrim yorulması.'
+    alan: Fizik
+    oncelik: P2
+    durum: yapilacak
+    kim: Fizik oturumu
+    dis: 'H B.6, B.7, B.11'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: rulman-asinma
+    baslik: 'Rulman aşınması ve yağlama'
+    ayrinti: 'Rulman ve yatak aşınması, yağlama modelleri.'
+    alan: Fizik
+    oncelik: P2
+    durum: yapilacak
+    kim: Fizik oturumu
+    dis: 'H B.7'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: disli-temas
+    baslik: 'Dişli temas gerilmesi ve verimi'
+    ayrinti: 'Diş temas gerilmesi (Hertz), kayma kayıpları ve verim.'
+    alan: Fizik
+    oncelik: P2
+    durum: yapilacak
+    kim: Fizik oturumu
+    dis: 'H B.7'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: on-yuk
+    baslik: 'Bağlantı elemanlarında ön yük ve gevşeme'
+    ayrinti: 'Cıvatanın ön yükü, titreşimle gevşemesi ve sıcaklıkla değişimi.'
+    alan: Fizik
+    oncelik: P2
+    durum: yapilacak
+    kim: Fizik oturumu
+    dis: 'H B.7'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: tolerans-analiz
+    baslik: 'Mekanik tolerans ve üretim hatası analizi'
+    ayrinti: 'Ölçü toleranslarının montaja ve harekete etkisi; ısıl genleşmeyle sıkışma.'
+    alan: Fizik
+    oncelik: P2
+    durum: yapilacak
+    kim: Fizik oturumu
+    dis: 'H B.7, B.11'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: fem-burkulma
+    baslik: 'FEM burkulma analizi'
+    ayrinti: 'Doğrusal burkulma yükleri ve biçimleri.'
+    alan: FEM
+    oncelik: P2
+    durum: yapilacak
+    kim: Fizik oturumu
+    dis: 'H B.8'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: fem-yorulma
+    baslik: 'FEM yorulma ve ömür analizi'
+    ayrinti: 'FEM sonucundan yüzey başına ömür haritası.'
+    alan: FEM
+    oncelik: P2
+    durum: yapilacak
+    kim: Fizik oturumu
+    dis: 'H B.8'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: topoloji
+    baslik: 'Topoloji optimizasyonu'
+    ayrinti: 'Yük ve sınır koşullarına göre malzeme dağılımının optimizasyonu.'
+    alan: FEM
+    oncelik: P3
+    durum: yapilacak
+    kim: Fizik oturumu
+    dis: 'H B.8'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: fsi
+    baslik: 'Ayrıntılı CFD ile yapının çift yönlü bağlanması'
+    ayrinti: 'Akış basıncı yapıyı şekillendirir, şekil değişimi akışı değiştirir; isteğe bağlı ve adım adım.'
+    alan: Fizik
+    oncelik: P2
+    durum: yapilacak
+    kim: Fizik oturumu
+    dis: 'H B.5, B.9'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: cfd-sinir
+    baslik: 'CFD sınır koşulları, akış bölgeleri ve basınç kaybı'
+    ayrinti: 'Basınç ve hız sınır koşulları, kullanıcının tanımladığı akış bölgeleri, basınç kaybı ve debi; uyarlanabilir çözünürlük; akış kaynaklı titreşim.'
+    alan: Fizik
+    oncelik: P2
+    durum: yapilacak
+    kim: Fizik oturumu
+    dis: 'H B.9'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: cht
+    baslik: 'Akışkan ile katı arasında ısı aktarımı'
+    ayrinti: 'Konjuge ısı aktarımı: akışın taşıdığı ısı parçaya, parçanınki akışa.'
+    alan: Sıvı ve ısı
+    oncelik: P2
+    durum: yapilacak
+    kim: Fizik oturumu
+    dis: 'H B.9, B.11'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: gemi-kararlilik
+    baslik: 'Yüzen sistemlerin kararlılığı'
+    ayrinti: 'Metasentrik yükseklik, doğrultma momenti eğrisi ve devrilme açısı.'
+    alan: Sıvı ve ısı
+    oncelik: P2
+    durum: yapilacak
+    kim: Fizik oturumu
+    dis: 'H B.10, H 4'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: dalga-spektrum
+    baslik: 'Dalga spektrumları ve düzensiz deniz'
+    ayrinti: 'Düzensiz deniz için dalga spektrumları (JONSWAP, Pierson–Moskowitz).'
+    alan: Sıvı ve ısı
+    oncelik: P2
+    durum: yapilacak
+    kim: Fizik oturumu
+    dis: 'H B.10'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: pervane-kavitasyon
+    baslik: 'Pervane verimi ve kavitasyon'
+    ayrinti: 'Pervanenin itki ve tork katsayıları, verimi ve kavitasyon başlangıcı.'
+    alan: Sıvı ve ısı
+    oncelik: P2
+    durum: yapilacak
+    kim: Fizik oturumu
+    dis: 'H B.10'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: boru-agi
+    baslik: 'Boru ağları, pompa ve valf karakteristikleri'
+    ayrinti: 'Boru ağında basınç kaybı, pompa eğrisi ve valf karakteristiği.'
+    alan: Sıvı ve ısı
+    oncelik: P2
+    durum: yapilacak
+    kim: Fizik oturumu
+    dis: 'H B.10'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: yuzey-gerilim-dogrulama
+    baslik: 'Yüzey gerilimi ve ıslanmanın doğrulanması'
+    ayrinti: 'Kılcal yükselme, damla açısı ve damla biçiminin ölçümle karşılaştırılması.'
+    alan: Sıvı ve ısı
+    oncelik: P2
+    durum: yapilacak
+    kim: Fizik oturumu
+    dis: 'H B.10'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: isil-temas
+    baslik: 'Isıl temas direnci ve soğutucu–fan birlikte'
+    ayrinti: 'Temas basıncına ve yüzeye bağlı ısıl temas direnci; soğutucu ve fanın birlikte çözümü; ısı yollarının görünümü.'
+    alan: Sıvı ve ısı
+    oncelik: P2
+    durum: yapilacak
+    kim: Fizik oturumu
+    dis: 'H B.11'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: faz-degisim-izleme
+    baslik: 'Faz değişiminde kütle ve gizli ısı takibi'
+    ayrinti: 'Buharlaşan, yoğuşan ve donan kütle ile gizli ısının ayrı defteri; kapalı kapta basınç ve sıcaklık analizi.'
+    alan: Sıvı ve ısı
+    oncelik: P2
+    durum: yapilacak
+    kim: Fizik oturumu
+    dis: 'H B.11'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: kumas-muhendislik
+    baslik: 'Kumaşın mühendislik verileri'
+    ayrinti: 'Gerilme ve şekil değiştirme haritası, bükülme enerjisi, yırtılma ve dikiş bağlantıları, kendisiyle çarpışma, şekil değiştirmiş ağın dışa aktarımı.'
+    alan: Fizik
+    oncelik: P2
+    durum: yapilacak
+    kim: Fizik oturumu
+    dis: 'H B.12'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: adaptif-adim
+    baslik: 'Uyarlanabilir zaman adımı'
+    ayrinti: 'Adım boyu hata tahmininden ayarlanır; doğruluk ile hız arasında kullanıcının seçtiği denge.'
+    alan: Fizik
+    oncelik: P2
+    durum: yapilacak
+    kim: Fizik oturumu
+    dis: 'H B.5'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: fizik-uyku
+    baslik: 'Duran fiziğin uyuması'
+    ayrinti: 'Duran gövdeler, durgun su ve dengedeki ısı hesaplanmaz; bir şey dokununca uyanır.'
+    alan: Performans
+    oncelik: P2
+    durum: yapilacak
+    kim: Fizik oturumu
+    dis: 'H F.24'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: anahtarlama-kaybi
+    baslik: 'MOSFET ve sürücü anahtarlama kayıpları'
+    ayrinti: 'Anahtarlama anındaki kayıp, sıcaklığa etkisi ve verim.'
+    alan: Devre ve PCB
+    oncelik: P2
+    durum: yapilacak
+    kim: Fizik oturumu
+    dis: 'H C.13'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: pil-yaslanma
+    baslik: 'Pil yaşlanması'
+    ayrinti: 'Çevrim ve takvim yaşlanması, iç direncin artışı ve kapasitenin düşüşü.'
+    alan: Devre ve PCB
+    oncelik: P2
+    durum: yapilacak
+    kim: Fizik oturumu
+    dis: 'H C.13'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: gurultu-analizi
+    baslik: 'Devre gürültü analizi'
+    ayrinti: 'Isıl, atış ve 1/f gürültüsü; çıkıştaki gürültü yoğunluğu.'
+    alan: Devre ve PCB
+    oncelik: P2
+    durum: yapilacak
+    kim: Fizik oturumu
+    dis: 'H C.13'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: termal-kamera
+    baslik: 'Termal kamera sensörü'
+    ayrinti: 'Dünyanın sıcaklık alanını gören kamera; renk ölçeği ve gürültüsüyle.'
+    alan: Sensörler
+    oncelik: P2
+    durum: yapilacak
+    kim: Test ve API oturumu
+    dis: 'AI 20'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
 - id: s015
   surum: '0.15'
   ad: 'Paylaşım ve işbirliği'
@@ -4922,213 +5514,6 @@ asamalar:
     durum: yapilacak
     kim: Fizik oturumu
     dis: 'H F.25'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-- id: s016
-  surum: '0.16'
-  ad: 'AI ajanları: öğrenme ve tasarım'
-  hedef: 'Bir ajan simülasyonda yalnız deney yapmaz, tasarımı da iyileştirir: parametre optimizasyonu, pekiştirmeli öğrenme ve yazılımı sınayan döngüler.'
-  bitti_olcutu: 'Bir ajan bir robotun parametrelerini optimize ediyor, denetleyicisini eğitip senaryo testlerinden geçiriyor ve sonucu videolu raporla veriyor.'
-  maddeler:
-  - id: ai-optimizasyon
-    baslik: 'Deneyle parametre optimizasyonu'
-    ayrinti: 'experiment.optimize: bir hedef ölçüt, sınırlar ve kısıtlarla (kabul ölçütleri) parametre araması (Bayes optimizasyonu, CMA-ES); her deneme kaydedilir, en iyi tasarım raporlanır, Pareto cephesi çizilir.'
-    alan: AI ajanları
-    oncelik: P1
-    durum: bitti
-    tarih: 2026-12-01
-    kanit: CoreSim/src/RobotTwin.CoreSim/Automation/ExperimentOptimizer.cs, docs/en/guide/13-experiments.md (Optimizing a design)
-    not: 'Erken geldi: experiment.optimize değişkenleri sınırlarıyla, hedefi (en küçük, en büyük ya da bir değere getirilen ölçüt) ve kabul ölçütlerini kısıt olarak alır; her deneme deneyin koşusu gibi çalışır, arama CMA-ES (karşılaştırma için rastgele); en iyi deneme, kuşaklara göre ilerleme, birden çok hedefte Pareto cephesi, trials.csv, optimize.json, report.md; Python optimize(), MCP optimize_design. 0,4 s''de inen kutunun yüksekliği 36 denemede 0,815 m (serbest düşüş 0,8148 m). Aynı gün Bayes optimizasyonu (Gauss süreci, marjinal olabilirlikle seçilen uzunluk ve gürültü, beklenen iyileşme, Latin hiperküp başlangıcı; aynı yükseklik 12 denemede 0,816 m) ve iki hedefte pareto.svg (rapor gösterir) de geldi.'
-  - id: ai-rl-paralel
-    baslik: 'Paralel pekiştirmeli öğrenme'
-    ayrinti: 'Çok süreçli vektör ortamlar, anlık görüntüden hızlı sıfırlama ve alan rastgeleleştirmesi (kütle, sürtünme, sensör gürültüsü, gecikme); eğitim sürecinin ölçüleri ve videoları rapora girer.'
-    alan: AI ajanları
-    oncelik: P1
-    kim: Test ve API oturumu
-    durum: kismen
-    tarih: 2026-12-01
-    kanit: CoreSim/tests/RobotTwin.CoreSim.Tests/DomainRandomizationTests.cs, docs/API.md (`world.reset`)
-    not: 'Çok süreçli vektör ortamlar zaten vardı (python/robotwin/vector.py). 1 Aralık''ta alan rastgeleleştirmesi: world.reset {randomize: {mass, friction}} her serbest nesnenin kütlesini ve zeminin sürtünmesini yüklendiği hâlin ± payı içinde bölümün tohumundan çeker (aynı tohum aynı dünya), çekilenleri randomized olarak verir, onlarsız sıfırlama dünyayı geri getirir; Gymnasium ortamının randomize alanı bunu her bölüme taşır. Eğitimin kaydı da (robotwin.training.TrainingLog: her bölümün getirisi, uzunluğu ve sonu, hareketli ortalama; training.csv, returns.png, report.md; SB3 geri çağrısı). Sensör gürültüsü de (randomize sensor_noise: eklenen her sensörün σ''sı kendi değerinin ± payı içinde). Gecikme de (randomize action_latency_ms: her eylem gönderildikten o kadar sonra ulaşır, sabit ya da aralıktan çekilen; adım ulaştığı anda bölünür). Kalan: eğitimin videoları.'
-  - id: ai-yazilim-dongusu
-    baslik: 'Yazılımı sınayan döngü'
-    ayrinti: 'Bir ajan kartın çizimini değiştirir, derler (firmware.build), senaryolarla dünyada sınar ve sonucu JUnit ile alır; derleme hataları ve test hataları API''de yapılandırılmış gelir.'
-    alan: AI ajanları
-    oncelik: P1
-    kim: Test ve API oturumu
-    durum: kismen
-    tarih: 2026-12-01
-    kanit: CoreSim/src/RobotTwin.CoreSim/Firmware/ArduinoCli.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/FirmwareBuildTests.cs
-    not: 'firmware.build çizimi derler (AVR: arduino-cli, uygulamanın bulduğu gibi; ESP32, Pico, STM32: dünyada koşu başlarken), GCC iletilerini dosya, satır, sütun ve önemiyle verir, derlenince karta yükleyip koşuyu baştan başlatır; dünyadaki kart kodu tutar (sıfırlama, geri dönme, deney). Derlenmeyen çizim bir yanıttır, hata değil. Deney junit.xml''i zaten veriyor; MCP''de build_firmware, Python''da build_firmware(). Kalan: ESP32 ve Pico derleme iletilerinin de satır satır gelmesi.'
-  - id: ai-gorev
-    baslik: 'Görev tanımı'
-    ayrinti: 'Amaç, ödül, bitiş koşulu ve gözlem/eylem uzayları JSON bir görev dosyasında; Gymnasium ortamı ve deney ondan kurulur, aynı görev başka bir dünyaya taşınır.'
-    alan: AI ajanları
-    oncelik: P2
-    kim: Test ve API oturumu
-    durum: kismen
-    tarih: 2026-12-01
-    kanit: python/robotwin/task.py, python/examples/tasks/drive-to-line.json
-    not: 'Erken geldi: görev JSON dosyasında (dünya, sensörler, gözlemler, eylemler, koşudan okunan adlı değerler, ödül, başarı ve başarısızlık ifadeleri; ifadeler yalnız sayı, işleç ve beyaz listedeki işlevlerle güvenli değerlendirilir); load_task Gymnasium ortamını kurar, world/example ile görev başka dünyaya taşınır, evaluate tohumlu bölümlerde getiri, başarı oranı ve uzunluk verir. Kalan: görevden deney.json üretmek ve görevi uygulamada seçip izlemek.'
-  - id: ai-ozet
-    baslik: 'Koşunun yazılı özeti'
-    ayrinti: 'analysis.summary: bir koşunun olaylarından, kanallarından ve raporlarından kurallarla üretilen kısa özet (ne oldu, ne zaman, hangi sınır aşıldı, neye bağlı); ajanların ve insanların ilk okuyacağı yer.'
-    alan: AI ajanları
-    oncelik: P2
-    durum: bitti
-    tarih: 2026-12-01
-    kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Reports/RunSummary.cs, docs/API.md (`analysis.summary`)
-    not: 'Erken geldi: analysis.summary her arızayı zamanıyla ve hemen öncesinde olanla (aynı kaynağın son arızası, uyarısı ya da çarpması), uyarıları kodlarına göre, akma sınırını geçen ya da 1,5''tan küçük emniyet katsayısıyla dayanan parçayı, yorulmayı, rezonansı, tükenen pili, sonra bilinmeye değer sayıları yazar (İngilizce ve Türkçe); HTML raporu onunla açılır, JSON dışa aktarımı ve MCP''nin run_summary aracı onu verir.'
-  - id: ai-mcp-uzak
-    baslik: 'Uzaktan MCP'
-    ayrinti: 'MCP sunucusunun HTTP (akışlı) taşıyıcısı, belirteçle kimlik doğrulama ve çalışma klasörü sınırıyla; uzaktaki bir asistan bir simülasyon sunucusunu kullanır.'
-    alan: AI ajanları
-    oncelik: P2
-    durum: bitti
-    tarih: 2026-12-01
-    kanit: python/robotwin/mcp.py (http_server), docs/API.md (From another computer)
-    not: 'Erken geldi: --http [HOST:]PORT aynı MCP sunucusunu /mcp adresinde akışlı HTTP ile sunar (POST ileti, JSON yanıt, initialize ile oturum ve Mcp-Session-Id, DELETE ile kapanış, oturum başına ayrı simülatör, --max-sessions); bu bilgisayarın dışında Bearer belirteci zorunlu (--http-token, ROBOTWIN_MCP_TOKEN), tarayıcı kaynakları denetlenir (--allow-origin), dosyalar başsız sunucunun --workdir sınırında.'
-  - id: ai-sozlesme
-    baslik: 'Sürümlü gözlem ve eylem şeması'
-    ayrinti: 'Sensör okumalarının, eylemlerin ve olayların JSON şeması sürümlü yayımlanır; istemciler sürüm farkını görür, eski istemciler bozulmaz.'
-    alan: AI ajanları
-    oncelik: P2
-    durum: bitti
-    tarih: 2026-12-01
-    kanit: CoreSim/src/RobotTwin.CoreSim/Automation/ApiSchema.cs, docs/schema/robotwin-api.schema.json
-    not: 'Erken geldi: api.schema sensör okumalarının (11 tür), gözlemlerin, eylemlerin, olayların ve sim.step yanıtının JSON Şemasını (2020-12) sürümüyle verir, docs/schema''da yayımlanır; hello schema_version verir, istemcinin sürümünü alınca uyup uymadığını söyler (aynı ana sürüm). Eklenen alan küçük, kaldırılan ya da adı değişen büyük sürümü artırır; bir test yayımlanan dosyayı koda eşit tutar, başka bir test bir koşunun her okumasını, olayını ve eylemini şemaya göre doğrular. MCP''de robotwin://api/schema kaynağı, Python''da schema().'
-  - id: tasarim-optimizasyon-2
-    baslik: 'Çok amaçlı, kısıtlı ve sağlam tasarım optimizasyonu'
-    ayrinti: 'Boyutlar, motorlar, dişli oranları, malzemeler, PID, besleme gerilimi gibi değişkenlerde çok amaçlı arama ve Pareto sınırı, parametre hassasiyeti, kısıtlar, kütüphaneden ayrık parça seçimi, üretim toleranslarına karşı sağlamlık; önce düşük, sonra yüksek doğrulukla eleme.'
-    alan: AI ajanları
-    oncelik: P2
-    durum: yapilacak
-    kim: Test ve API oturumu
-    dis: 'AI 13'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: monte-carlo-dunya
-    baslik: 'Dünya düzeyinde Monte Carlo ve belirsizlik'
-    ayrinti: 'Bir proje binlerce üretim koşulunda koşturulur: başarı oranı, hataya yol açan parçalar, kritik parametreler, dağılımlar ve güven aralıkları.'
-    alan: AI ajanları
-    oncelik: P2
-    durum: yapilacak
-    kim: Test ve API oturumu
-    dis: 'AI 14, H C.13'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: nedensel-ariza
-    baslik: 'Arızanın nedenini araştırma'
-    ayrinti: 'Olaylar arasındaki fiziksel bağımlılık ve zaman ilişkisi zincir olarak verilir; kesin neden ile olası neden ayrılır; şüpheli parametre değiştirilerek karşılaştırmalı deney başlar.'
-    alan: AI ajanları
-    oncelik: P2
-    durum: yapilacak
-    kim: Test ve API oturumu
-    dis: 'AI 9'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: kaynak-yonetimi
-    baslik: 'Paralel deneylerde kaynak yönetimi'
-    ayrinti: 'Deney havuzu; çekirdek, GPU, bellek ve süre bütçesi; duraklatma, sürdürme, iptal, checkpointten devam; artımlı sonuçlar, render kuyruğu, önbellek ve deneyden önce yük tahmini.'
-    alan: AI ajanları
-    oncelik: P2
-    durum: yapilacak
-    kim: Test ve API oturumu
-    dis: 'AI 22, H D.17'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: buyuk-veri
-    baslik: 'Büyük sonuç verisi ve bilimsel dosya biçimleri'
-    ayrinti: 'Sonuç özet, istatistik, azaltılmış, bölgesel ve ham düzeylerde; CSV, JSON, Parquet, Arrow, HDF5, VTK/VTU, XDMF, GLB, STL, STEP; birimler, koordinat sistemi, örnekleme ve deney kimliği dosyada.'
-    alan: AI ajanları
-    oncelik: P2
-    durum: yapilacak
-    kim: Test ve API oturumu
-    dis: 'AI 23'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: deney-karsilastirma
-    baslik: 'İki deneyin karşılaştırılması'
-    ayrinti: 'Aynı anda, aynı olayda ya da aynı çevrimde fark tablosu; geometri, sıcaklık, gerilme ve hareket farkının renkli renderı.'
-    alan: AI ajanları
-    oncelik: P2
-    durum: yapilacak
-    kim: Test ve API oturumu
-    dis: 'AI 24'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: otomatik-rapor
-    baslik: 'Otomatik mühendislik raporu'
-    ayrinti: 'Amaç, proje, parçalar, sınır koşulları, modeller, çözücü ayarları, renderlar, ölçümler, grafikler, arızalar, doğruluk raporu ve teorik karşılaştırma; HTML, PDF, Markdown ve JSON.'
-    alan: AI ajanları
-    oncelik: P2
-    durum: yapilacak
-    kim: Test ve API oturumu
-    dis: 'AI 25, H D.18'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: basliksiz-uretim
-    baslik: 'Başsızda uçtan uca ürün tasarlama'
-    ayrinti: 'Gereksinimden şemaya, PCBye, mekaniğe, yazılıma, montaja, simülasyona ve teslim edilebilir projeye kadar her adım başsızda: geometrik kısıtlar, parametrik CAD, Boolean, yol ve delik, montaj bağlantıları; proje uygulamada bütün özellikleriyle düzenlenebilir.'
-    alan: AI ajanları
-    oncelik: P2
-    durum: yapilacak
-    kim: Test ve API oturumu
-    dis: 'AI 18, H D.17'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: ai-goruntu-kanallari
-    baslik: 'Yapay zekâ için ek görüntü kanalları'
-    ayrinti: 'Yüzey normalleri, malzeme haritası, görünürlük oranı, hareket vektörleri, optik akış, fiziksel büyüklük haritaları ve tel kafes.'
-    alan: AI ajanları
-    oncelik: P2
-    durum: yapilacak
-    kim: Test ve API oturumu
-    dis: 'AI 4'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: python-sdk-2
-    baslik: 'Yüksek seviyeli Python SDK'
-    ayrinti: 'Deney oluşturma, kayıt, izleme, koşu, sonuç sorgusu, olay renderı ve rapor için yüksek seviyeli Python arayüzü (JSON-RPCnin üstünde).'
-    alan: AI ajanları
-    oncelik: P2
-    durum: yapilacak
-    kim: Test ve API oturumu
-    dis: 'AI 26'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: sentetik-veri
-    baslik: 'Sentetik eğitim verisi üretimi'
-    ayrinti: 'Nesne tespiti, bölütleme, 6B poz, derinlik, robot kontrolü, arıza tespiti, görsel gezinme, kavrama ve fizik tahmini için veri; COCO, YOLO, NumPy, HDF5, Parquet, ROS bag; ışık, kamera, malzeme ve gürültü projeyi değiştirmeden rastgeleleşir.'
-    alan: AI ajanları
-    oncelik: P3
-    durum: yapilacak
-    kim: Test ve API oturumu
-    dis: 'AI 21'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: regresyon-uret
-    baslik: 'Otomatik regresyon testi üretimi'
-    ayrinti: 'Bulunan bir hata için onu yeniden üreten test kendiliğinden yazılır.'
-    alan: AI ajanları
-    oncelik: P1
-    durum: yapilacak
-    kim: Test ve API oturumu
-    dis: 'H D.17'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: ai-proje-uretim
-    baslik: 'Projelerin yapay zekâ tarafından eksiksiz oluşturulması'
-    ayrinti: 'Bir yapay zekânın oluşturduğu proje, kullanıcının uygulamada açıp eksiksiz düzenleyebileceği hâlde.'
-    alan: AI ajanları
-    oncelik: P1
-    durum: yapilacak
-    kim: Test ve API oturumu
-    dis: 'H D.17'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: gpu-toplu-deney
-    baslik: 'GPU hızlandırmalı toplu deneyler'
-    ayrinti: 'Aynı dünyanın binlerce değişkeni GPUda toplu koşar.'
-    alan: AI ajanları
-    oncelik: P3
-    durum: yapilacak
-    kim: Test ve API oturumu
-    dis: 'AI 27'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: model-kalibrasyon
-    baslik: 'Otomatik malzeme ve model kalibrasyonu'
-    ayrinti: 'Ölçülmüş veriden malzeme ve model parametrelerinin otomatik ayarı.'
-    alan: AI ajanları
-    oncelik: P3
-    durum: yapilacak
-    kim: Test ve API oturumu
-    dis: 'AI 27'
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
 - id: s017
   surum: '0.17'
@@ -5448,395 +5833,6 @@ asamalar:
     durum: yapilacak
     kim: Test ve API oturumu
     dis: 'H C.14'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-- id: s020
-  surum: '0.20'
-  ad: 'Fizik ve imalat genişlemeleri'
-  hedef: 'Yeni fizik alanları: doğrusal olmayan katı mekaniği, çok fazlı sıvılar, granüler zemin ve ses; 3B yazıcının basılan parçası; algılamada füzyon ve fotogerçekçi kamera.'
-  bitti_olcutu: 'Büyük şekil değiştirmede bükülen bir çubuk, akıp kalıcı şekil alan bir sac, bir bardakta karışmayan iki sıvı ve yükselen kabarcık, tekerleğin battığı kum, adım hızıyla tonu değişen bir step motor sesi ve çarpılan bir FDM baskı doğrulama sayfalarında ölçümle karşılaştırılmış.'
-  maddeler:
-  - id: d5-10
-    baslik: Geometrik ve malzeme bakımından doğrusal olmayan FEM
-    ayrinti: FEM doğrusal; esnek gövdeler büyük dönmeyi ve plastik mafsalı ayrı modelle karşılıyor. Büyük çözücü işi olduğu için sonraya; 5.4 ile örtüşür.
-    alan: FEM
-    oncelik: P3
-    kim: Fizik oturumu
-    durum: yapilacak
-    dis: '5.10'
-    kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Studies/PartStudy.cs:240 (doğrusal elastik, küçük yer değiştirme)
-    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı. fem-buyuk, fem-plastik ve fem-temas maddeleriyle ayrıntılandı.'
-  - id: fem-buyuk
-    baslik: 'Büyük yer değiştirme'
-    ayrinti: 'Geometrik doğrusal olmama: corotational ya da toplam Lagrange formülasyonu, Newton–Raphson ve yay uzunluğu (arc-length) yöntemi, burkulma sonrası davranış; esnek gövdelerin bugünkü büyük dönme modeliyle karşılaştırma. Bitti: Euler burkulması sonrası ve büyük eğilmede analitik çözümlerle %2 içinde.'
-    alan: FEM
-    oncelik: P2
-    kim: Fizik oturumu
-    durum: yapilacak
-  - id: fem-plastik
-    baslik: 'Plastiklik ve pekleşme'
-    ayrinti: 'J2 (von Mises) plastikliği, izotropik ve kinematik pekleşme, geri dönüş (return mapping), kalıcı şekil ve artık gerilme; esnek gövdelerin plastik mafsal modelinin yerini alır. Bitti: çekme deneyinin gerilme–şekil değiştirme eğrisi ve bükülen sacın geri yaylanması ölçümle karşılaştırılmış.'
-    alan: FEM
-    oncelik: P2
-    kim: Fizik oturumu
-    durum: yapilacak
-  - id: fem-temas
-    baslik: 'FEM içinde temas'
-    ayrinti: 'Parçalar arası sürtünmeli temas (ceza ya da Lagrange çarpanları), cıvatalı bağlantının ön gerilmesi, geçme bağlantılar. Bitti: Hertz temas basıncı analitikle %5 içinde, ön gerilmeli cıvatanın sıkıştırdığı plakalar.'
-    alan: FEM
-    oncelik: P3
-    kim: Fizik oturumu
-    durum: yapilacak
-  - id: d4-12
-    baslik: Çok fazlı akış ve farklı sıvıların karışması
-    ayrinti: 'Her sıvı yalnız katılara karşı adımlanıyor, iki sıvı birbirini görmüyor; hava kabarcığı yok. Yeni alan, büyük genişleme: sonra.'
-    alan: Sıvı ve ısı
-    oncelik: P3
-    kim: Fizik oturumu
-    durum: yapilacak
-    dis: '4.12'
-    kanit: WorldPhysics.Liquids.cs:185-196; 07-sivilar.md:124, :165
-    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı. sivi-karismaz, sivi-kabarcik ve sivi-karisim maddeleriyle ayrıntılandı.'
-  - id: sivi-karismaz
-    baslik: 'Karışmayan iki sıvı'
-    ayrinti: 'Yoğunluk ve yüzey gerilimiyle ayrışan sıvılar (yağ ve su), aralarında arayüz ve arayüz gerilimi; dökülürken birbirini taşıyan akış. Bitti: yağ suyun üstüne çıkıyor, iki hacim ayrı ayrı korunuyor.'
-    alan: Sıvı ve ısı
-    oncelik: P3
-    kim: Fizik oturumu
-    durum: yapilacak
-  - id: sivi-kabarcik
-    baslik: 'Hava kabarcıkları ve gaz cepleri'
-    ayrinti: 'Sıvının içinde kaldırma kuvvetiyle yükselen kabarcıklar, pompanın emdiği hava, çalkalanan şişede köpürme; kabarcığın sıvıyla ısı alışverişi. Bitti: bir kabarcığın yükselme hızı ölçümle (ve Stokes/Clift bağıntılarıyla) karşılaştırılmış.'
-    alan: Sıvı ve ısı
-    oncelik: P3
-    kim: Fizik oturumu
-    durum: yapilacak
-  - id: sivi-karisim
-    baslik: 'Karışan sıvılar ve derişim'
-    ayrinti: 'Tuzlu suyla tatlı su gibi karışan sıvılarda derişimin yayılması (difüzyon ve akışla taşınma), yoğunluk farkıyla katmanlaşma; iletkenlik ve pH sensörleri onu okur. Bitti: tuz derişiminin yayılması analitik difüzyon çözümüyle karşılaştırılmış.'
-    alan: Sıvı ve ısı
-    oncelik: P3
-    kim: Fizik oturumu
-    durum: yapilacak
-  - id: fdm-2
-    baslik: 'FDM 3B yazıcı 2: soğuma, çarpılma ve basılan parça'
-    ayrinti: 'Boncukların soğuması (fan, tabla ısısı), ısıl gerilmeden çarpılma ve tabladan kalkma; basılan şeklin katı bir gövdeye dönmesi (katman yönünde zayıf malzeme) ve dünyada kullanılması. Bitti: ince uzun bir ABS ve PLA parçanın köşe kalkması yayımlanmış ölçümlerle, katman yönündeki çekme dayanımının düzlem içine oranı test verisiyle karşılaştırılmış; basılan parça dünyada bir gövde olarak çarpışıyor.'
-    alan: Sıvı ve ısı
-    oncelik: P3
-    kim: Fizik oturumu
-    durum: yapilacak
-    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı.'
-  - id: e-toprak
-    baslik: Dünyada toprak
-    ayrinti: 'Dünyada toprak ve kum: granüler malzeme (Mohr–Coulomb ya da ayrık eleman), nem ve sıkışma; tekerleğin batması ve kayması (Bekker–Wong), kazılan ve dökülen kum; nem probu toprağın nemini okur. Bitti: bir tekerleğin batma derinliği ve çekiş kuvveti Bekker–Wong bağıntılarıyla karşılaştırılmış.'
-    alan: Dünya
-    oncelik: P3
-    kim: Fizik oturumu
-    durum: yapilacak
-    eski: 'Dünyada toprak yok:'
-    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı.'
-  - id: ses
-    baslik: Motorların ve çarpmaların sesi
-    ayrinti: 'Motorların (fırçalı, step, BLDC: devir ve yükle değişen ton), dişlilerin, pervanelerin ve çarpmaların (malzemeye ve hıza göre) sesi bilgisayarın hoparlöründen; dünyanın içinde konumlu (uzaklıkla azalan), mikrofon sensörü de duyar. Bugün ses yalnız buzzer''lardan geliyor. Bitti: bir step motorun tonu adım hızıyla, çarpmanın şiddeti hızla değişiyor; mikrofonun frekans tayfında motorun tonu görülüyor.'
-    alan: Fizik ve gömülü
-    oncelik: P3
-    kim: Fizik oturumu
-    durum: yapilacak
-    eski: Ses yalnız buzzer’lardan
-    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı.'
-  - id: e-radyo-engel
-    baslik: Radyo engelinde gerçek biçim
-    ayrinti: 'Radyo engeli bir kutu; 3 cm''den küçük parçalar gölge yapmıyor. Parçanın kendi biçimi (silindir, küre, birleşik gövde) ve dalga boyuna göre kırınım: küçük bir parça boyutuyla orantılı zayıflatır. Bitti: metal bir levhanın kenarındaki gölge bıçak kenarı kırınımıyla (ITU-R P.526) karşılaştırılmış, 1 cm''lik bir çubuk bağlantıyı dalga boyuna oranla zayıflatıyor.'
-    alan: Sensörler
-    oncelik: P3
-    kim: Test ve API oturumu
-    durum: yapilacak
-    eski: Radyo engeli bir
-    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı.'
-  - id: d11-12
-    baslik: Sensör füzyonu ve gelişmiş algılama simülasyonları
-    ayrinti: Duruş füzyonu deneyi var; GPS/IMU Kalman süzgeci, SLAM ve nesne algılama yok.
-    alan: Sensörler
-    oncelik: P3
-    kim: Test ve API oturumu
-    durum: kismen
-    dis: '11.12'
-    kanit: CoreSim/.../Sandbox/Sensing/AttitudeFilters.cs:99-171 (tümleyen, Mahony, Madgwick); FusionExperiment.cs
-    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı. fuzyon-ekf ve fuzyon-slam maddeleriyle ayrıntılandı.'
-  - id: fuzyon-ekf
-    baslik: 'GPS ve IMU füzyonu'
-    ayrinti: 'Hazır bir genişletilmiş Kalman süzgeci bloğu (IMU ön işlemesi, GPS ve odometri güncellemesi, ölçüm gürültüsünün kestirimi); tahmin simülasyonun gerçek konumuyla aynı grafikte, hatası raporda. Bitti: bir aracın tahmini yolu gerçeğine 1 m içinde, GPS kesildiğinde hatanın büyümesi görülüyor.'
-    alan: Sensörler
-    oncelik: P2
-    kim: Test ve API oturumu
-    durum: yapilacak
-  - id: fuzyon-slam
-    baslik: '2B SLAM'
-    ayrinti: 'LiDAR ile ızgara haritası ve konum (parçacık süzgeci); ROS 2 köprüsünden slam_toolbox ile de; harita gerçeğiyle karşılaştırılır. Bitti: dünyadaki bir odanın haritası gerçeğine 5 cm içinde.'
-    alan: Sensörler
-    oncelik: P3
-    kim: Test ve API oturumu
-    durum: yapilacak
-  - id: d15-9
-    baslik: Fotogerçekçi algılayıcı görüntüsü için render seçenekleri
-    ayrinti: GPU PBR karesine pozlama, gürültü, hareket bulanıklığı, kayan kepenk, vinyet ve JPEG ekleniyor; lens bozulması, alan derinliği yok, başsız kamera basit
-    alan: Render
-    oncelik: P3
-    kim: Ana oturum
-    durum: kismen
-    dis: '15.9'
-    kanit: CoreSim/src/RobotTwin.CoreSim/Sandbox/Sensing/CameraModels.cs:249-254 (CameraPipeline)
-    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı.'
-  - id: kirilma-mekanigi
-    baslik: 'Kırılma mekaniği'
-    ayrinti: 'Çatlak başlangıcı ve ilerlemesi, kırılma enerjisi ve hasar dağılımı.'
-    alan: Fizik
-    oncelik: P2
-    durum: yapilacak
-    kim: Fizik oturumu
-    dis: 'H B.6, H 4'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: kompozit
-    baslik: 'Kompozit ve çok katmanlı malzemeler'
-    ayrinti: 'İkiden çok katman, lif yönleri, yönle değişen özellikler ve katman ayrılması.'
-    alan: Fizik
-    oncelik: P2
-    durum: yapilacak
-    kim: Fizik oturumu
-    dis: 'H B.6, H 4'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: sunme
-    baslik: 'Sünme ve viskoelastisite'
-    ayrinti: 'Sıcaklığa, yük süresine ve şekil değiştirme hızına bağlı davranış; sıcaklığa bağlı yorulma.'
-    alan: Fizik
-    oncelik: P2
-    durum: yapilacak
-    kim: Fizik oturumu
-    dis: 'H B.6, H 4'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: yorulma-omur
-    baslik: 'Dünyada yorulma ve parça ömrü'
-    ayrinti: 'Tekrarlı yüklemelerde S-N eğrisi, hasar birikimi ve tahmini ömür; titreşim kaynaklı ve ısıl çevrim yorulması.'
-    alan: Fizik
-    oncelik: P2
-    durum: yapilacak
-    kim: Fizik oturumu
-    dis: 'H B.6, B.7, B.11'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: rulman-asinma
-    baslik: 'Rulman aşınması ve yağlama'
-    ayrinti: 'Rulman ve yatak aşınması, yağlama modelleri.'
-    alan: Fizik
-    oncelik: P2
-    durum: yapilacak
-    kim: Fizik oturumu
-    dis: 'H B.7'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: disli-temas
-    baslik: 'Dişli temas gerilmesi ve verimi'
-    ayrinti: 'Diş temas gerilmesi (Hertz), kayma kayıpları ve verim.'
-    alan: Fizik
-    oncelik: P2
-    durum: yapilacak
-    kim: Fizik oturumu
-    dis: 'H B.7'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: on-yuk
-    baslik: 'Bağlantı elemanlarında ön yük ve gevşeme'
-    ayrinti: 'Cıvatanın ön yükü, titreşimle gevşemesi ve sıcaklıkla değişimi.'
-    alan: Fizik
-    oncelik: P2
-    durum: yapilacak
-    kim: Fizik oturumu
-    dis: 'H B.7'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: tolerans-analiz
-    baslik: 'Mekanik tolerans ve üretim hatası analizi'
-    ayrinti: 'Ölçü toleranslarının montaja ve harekete etkisi; ısıl genleşmeyle sıkışma.'
-    alan: Fizik
-    oncelik: P2
-    durum: yapilacak
-    kim: Fizik oturumu
-    dis: 'H B.7, B.11'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: fem-burkulma
-    baslik: 'FEM burkulma analizi'
-    ayrinti: 'Doğrusal burkulma yükleri ve biçimleri.'
-    alan: FEM
-    oncelik: P2
-    durum: yapilacak
-    kim: Fizik oturumu
-    dis: 'H B.8'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: fem-yorulma
-    baslik: 'FEM yorulma ve ömür analizi'
-    ayrinti: 'FEM sonucundan yüzey başına ömür haritası.'
-    alan: FEM
-    oncelik: P2
-    durum: yapilacak
-    kim: Fizik oturumu
-    dis: 'H B.8'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: topoloji
-    baslik: 'Topoloji optimizasyonu'
-    ayrinti: 'Yük ve sınır koşullarına göre malzeme dağılımının optimizasyonu.'
-    alan: FEM
-    oncelik: P3
-    durum: yapilacak
-    kim: Fizik oturumu
-    dis: 'H B.8'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: fsi
-    baslik: 'Ayrıntılı CFD ile yapının çift yönlü bağlanması'
-    ayrinti: 'Akış basıncı yapıyı şekillendirir, şekil değişimi akışı değiştirir; isteğe bağlı ve adım adım.'
-    alan: Fizik
-    oncelik: P2
-    durum: yapilacak
-    kim: Fizik oturumu
-    dis: 'H B.5, B.9'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: cfd-sinir
-    baslik: 'CFD sınır koşulları, akış bölgeleri ve basınç kaybı'
-    ayrinti: 'Basınç ve hız sınır koşulları, kullanıcının tanımladığı akış bölgeleri, basınç kaybı ve debi; uyarlanabilir çözünürlük; akış kaynaklı titreşim.'
-    alan: Fizik
-    oncelik: P2
-    durum: yapilacak
-    kim: Fizik oturumu
-    dis: 'H B.9'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: cht
-    baslik: 'Akışkan ile katı arasında ısı aktarımı'
-    ayrinti: 'Konjuge ısı aktarımı: akışın taşıdığı ısı parçaya, parçanınki akışa.'
-    alan: Sıvı ve ısı
-    oncelik: P2
-    durum: yapilacak
-    kim: Fizik oturumu
-    dis: 'H B.9, B.11'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: gemi-kararlilik
-    baslik: 'Yüzen sistemlerin kararlılığı'
-    ayrinti: 'Metasentrik yükseklik, doğrultma momenti eğrisi ve devrilme açısı.'
-    alan: Sıvı ve ısı
-    oncelik: P2
-    durum: yapilacak
-    kim: Fizik oturumu
-    dis: 'H B.10, H 4'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: dalga-spektrum
-    baslik: 'Dalga spektrumları ve düzensiz deniz'
-    ayrinti: 'Düzensiz deniz için dalga spektrumları (JONSWAP, Pierson–Moskowitz).'
-    alan: Sıvı ve ısı
-    oncelik: P2
-    durum: yapilacak
-    kim: Fizik oturumu
-    dis: 'H B.10'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: pervane-kavitasyon
-    baslik: 'Pervane verimi ve kavitasyon'
-    ayrinti: 'Pervanenin itki ve tork katsayıları, verimi ve kavitasyon başlangıcı.'
-    alan: Sıvı ve ısı
-    oncelik: P2
-    durum: yapilacak
-    kim: Fizik oturumu
-    dis: 'H B.10'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: boru-agi
-    baslik: 'Boru ağları, pompa ve valf karakteristikleri'
-    ayrinti: 'Boru ağında basınç kaybı, pompa eğrisi ve valf karakteristiği.'
-    alan: Sıvı ve ısı
-    oncelik: P2
-    durum: yapilacak
-    kim: Fizik oturumu
-    dis: 'H B.10'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: yuzey-gerilim-dogrulama
-    baslik: 'Yüzey gerilimi ve ıslanmanın doğrulanması'
-    ayrinti: 'Kılcal yükselme, damla açısı ve damla biçiminin ölçümle karşılaştırılması.'
-    alan: Sıvı ve ısı
-    oncelik: P2
-    durum: yapilacak
-    kim: Fizik oturumu
-    dis: 'H B.10'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: isil-temas
-    baslik: 'Isıl temas direnci ve soğutucu–fan birlikte'
-    ayrinti: 'Temas basıncına ve yüzeye bağlı ısıl temas direnci; soğutucu ve fanın birlikte çözümü; ısı yollarının görünümü.'
-    alan: Sıvı ve ısı
-    oncelik: P2
-    durum: yapilacak
-    kim: Fizik oturumu
-    dis: 'H B.11'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: faz-degisim-izleme
-    baslik: 'Faz değişiminde kütle ve gizli ısı takibi'
-    ayrinti: 'Buharlaşan, yoğuşan ve donan kütle ile gizli ısının ayrı defteri; kapalı kapta basınç ve sıcaklık analizi.'
-    alan: Sıvı ve ısı
-    oncelik: P2
-    durum: yapilacak
-    kim: Fizik oturumu
-    dis: 'H B.11'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: kumas-muhendislik
-    baslik: 'Kumaşın mühendislik verileri'
-    ayrinti: 'Gerilme ve şekil değiştirme haritası, bükülme enerjisi, yırtılma ve dikiş bağlantıları, kendisiyle çarpışma, şekil değiştirmiş ağın dışa aktarımı.'
-    alan: Fizik
-    oncelik: P2
-    durum: yapilacak
-    kim: Fizik oturumu
-    dis: 'H B.12'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: adaptif-adim
-    baslik: 'Uyarlanabilir zaman adımı'
-    ayrinti: 'Adım boyu hata tahmininden ayarlanır; doğruluk ile hız arasında kullanıcının seçtiği denge.'
-    alan: Fizik
-    oncelik: P2
-    durum: yapilacak
-    kim: Fizik oturumu
-    dis: 'H B.5'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: fizik-uyku
-    baslik: 'Duran fiziğin uyuması'
-    ayrinti: 'Duran gövdeler, durgun su ve dengedeki ısı hesaplanmaz; bir şey dokununca uyanır.'
-    alan: Performans
-    oncelik: P2
-    durum: yapilacak
-    kim: Fizik oturumu
-    dis: 'H F.24'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: anahtarlama-kaybi
-    baslik: 'MOSFET ve sürücü anahtarlama kayıpları'
-    ayrinti: 'Anahtarlama anındaki kayıp, sıcaklığa etkisi ve verim.'
-    alan: Devre ve PCB
-    oncelik: P2
-    durum: yapilacak
-    kim: Fizik oturumu
-    dis: 'H C.13'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: pil-yaslanma
-    baslik: 'Pil yaşlanması'
-    ayrinti: 'Çevrim ve takvim yaşlanması, iç direncin artışı ve kapasitenin düşüşü.'
-    alan: Devre ve PCB
-    oncelik: P2
-    durum: yapilacak
-    kim: Fizik oturumu
-    dis: 'H C.13'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: gurultu-analizi
-    baslik: 'Devre gürültü analizi'
-    ayrinti: 'Isıl, atış ve 1/f gürültüsü; çıkıştaki gürültü yoğunluğu.'
-    alan: Devre ve PCB
-    oncelik: P2
-    durum: yapilacak
-    kim: Fizik oturumu
-    dis: 'H C.13'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: termal-kamera
-    baslik: 'Termal kamera sensörü'
-    ayrinti: 'Dünyanın sıcaklık alanını gören kamera; renk ölçeği ve gürültüsüyle.'
-    alan: Sensörler
-    oncelik: P2
-    durum: yapilacak
-    kim: Test ve API oturumu
-    dis: 'AI 20'
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
 - id: s021
   surum: '0.21'
