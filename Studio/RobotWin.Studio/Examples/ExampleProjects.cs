@@ -20,6 +20,7 @@ namespace RobotWin.Studio.Examples
             {
                 var sch = build();
                 if (Shell.Lang.Current != "tr") sch.Title = Shell.Lang.T(sch.Title);
+                SchematicTidy.Apply(sch, PartLibrary.Default);   // [ui-sema-hiyerarsi] supplies and ground as symbols, near pairs as wires
                 return sch;
             };
         }
