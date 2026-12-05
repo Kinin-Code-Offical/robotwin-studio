@@ -770,7 +770,7 @@ namespace RobotWin.Studio.Pages
                 grid.Children.Add(del);
                 grid.Children.Add(new TextBlock
                 {
-                    Text = (j.ObjectA == o.Id ? "→ " : "← ") + (other?.Name ?? "zemin") + (port.Length > 0 ? " · " + port : string.Empty) + " (" + kind + ")",
+                    Text = (j.ObjectA == o.Id ? "→ " : "← ") + (other != null ? Lang.Name(other.Name) : Lang.T("zemin")) + (port.Length > 0 ? " · " + Lang.T(port) : string.Empty) + " (" + Lang.T(kind) + ")",   // [montaj-ortami] the user's names as written
                     VerticalAlignment = VerticalAlignment.Center,
                     TextTrimming = TextTrimming.CharacterEllipsis,
                     FontWeight = Scene.HighlightedJoint == j.Id ? FontWeights.SemiBold : FontWeights.Normal,
@@ -791,6 +791,7 @@ namespace RobotWin.Studio.Pages
                 if (j.SixAxis && j.ObjectA == o.Id) SixAxisRows(j);   // [d6] Pages/WorldPage.SixAxis.cs
                 if (j.Sprung && j.ObjectA == o.Id) SpringRows(j);   // [spring] Pages/WorldPage.Couplings.cs
                 if (j.Bearing != null && j.ObjectA == o.Id) BearingRows(j);   // [bearing] Pages/WorldPage.Couplings.cs
+                if (j.Axial && j.ObjectA == o.Id && string.IsNullOrEmpty(j.PortB)) JointFrameRows(j);   // [montaj-ortami] its axis and point (Pages/WorldPage.JointFrame.cs)
                 if (j.ObjectA == o.Id && j.MimicOf == null) JointLimitRows(j);   // [break] limits, break force and torque (Pages/WorldPage.JointLimits.cs)
             }
 

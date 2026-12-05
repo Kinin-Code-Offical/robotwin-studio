@@ -623,6 +623,12 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
+            if (template == "hinge-frame")
+            {
+                HingeFrameSnapshot();   // [montaj-ortami] Pages/WorldPage.JointFrame.cs
+                return;
+            }
+
             if (template == "measure")
             {
                 MeasureSnapshot();   // [montaj-ortami] Pages/WorldPage.Measure.cs

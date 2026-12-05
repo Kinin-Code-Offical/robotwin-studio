@@ -213,10 +213,19 @@ namespace RobotWin.Studio.Pages
             var world = World!;
             var child = world.Find(childId)!;
             var parent = world.Find(parentId)!;
-            Edit($"{child.Name} → {parent.Name} bağlandı", () =>
+            // [montaj-ortami] a part is fixed to one part: an earlier fixing of it gives way, and the status says so
+            var replaced = kind == WorldJointKind.Fixed
+                ? world.Joints.Where(j => j.ObjectA == childId && j.Kind == WorldJointKind.Fixed && j.ObjectB != parentId).Select(j => world.Find(j.ObjectB ?? string.Empty)?.Name).Where(n => n != null).ToList()
+                : new List<string?>();
+            var portFrame = Scene.PortOf(parentId);
+            // [montaj-ortami] a hinge or a slider on a part with no output: the moving part's own axis and pivot, not the world's up
+            (Vec3 Axis, Vec3 Anchor)? frame = portFrame == null && kind is WorldJointKind.Hinge or WorldJointKind.Slider ? MovingJointFrame(child, parent, kind) : null;
+            string status = Lang.Name(child.Name) + " → " + Lang.Name(parent.Name) + " " + Lang.T("bağlandı");
+            if (replaced.Count > 0) status += " · " + string.Join(", ", replaced.Select(n => Lang.Name(n!))) + " " + Lang.T("bağı çözüldü");
+            Edit(status, () =>
             {
                 world.Joints.RemoveAll(j => j.ObjectA == childId && j.Kind == WorldJointKind.Fixed && kind == WorldJointKind.Fixed);
-                var pf = Scene.PortOf(parentId);
+                var pf = portFrame;
                 var made = new WorldJoint
                 {
                     Id = world.NextId("J"),
@@ -224,12 +233,12 @@ namespace RobotWin.Studio.Pages
                     ObjectA = childId,
                     ObjectB = parentId,
                     PortB = port,
-                    AnchorX = child.Pose.X,
-                    AnchorY = child.Pose.Y,
-                    AnchorZ = child.Pose.Z,
-                    AxisX = pf?.Axis.X ?? 0,
-                    AxisY = pf?.Axis.Y ?? 0,
-                    AxisZ = pf?.Axis.Z ?? 1
+                    AnchorX = frame?.Anchor.X ?? child.Pose.X,
+                    AnchorY = frame?.Anchor.Y ?? child.Pose.Y,
+                    AnchorZ = frame?.Anchor.Z ?? child.Pose.Z,
+                    AxisX = frame?.Axis.X ?? pf?.Axis.X ?? 0,
+                    AxisY = frame?.Axis.Y ?? pf?.Axis.Y ?? 0,
+                    AxisZ = frame?.Axis.Z ?? pf?.Axis.Z ?? 1
                 };
                 if (kind == WorldJointKind.Character)
                 {
