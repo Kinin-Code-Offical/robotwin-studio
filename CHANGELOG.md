@@ -85,6 +85,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The test round's findings:** the mass box shows the mass a part has (the one typed, else the one its material and size give; it read 0), a mass typed there stays when the material changes (it was overwritten), the tree's hover card names the material as the inspector does (it read STEEL), a mate's or joint's row menu picks its parts, opens its value and switches a press fit before removing it (only removing was there), the status line says "1 object" and "1 joint" in the singular, and full screen's status says only its state.
 - The Python client could not send a parameter named `method` (`api.schema {method}` raised a TypeError): `call`'s method name is positional-only now.
 - **A ball fixed to an arm or a rocket turns with it:** every sphere fixed to another part was taken for a ball caster in its socket, so the pendulum template's steel ball kept still while its arm swung (its own inertia left out: 1.1074 s against the theory's 1.1091 s) and differed from the same pendulum built from part files. Only a ball under its parent's underside is a caster now; the pendulum swings at 1.1081 s.
 - **A metal, wood or glass body weighs its whole volume whatever its infill says:** infill lightens only a 3D print, and a printed body now weighs its solid walls and skins plus its infill, the same as the part editor weighs the part (it weighed only its infill share before).

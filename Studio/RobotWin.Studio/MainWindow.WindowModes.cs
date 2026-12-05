@@ -179,7 +179,7 @@ namespace RobotWin.Studio
                 WindowState = WindowState.Normal;
                 WindowState = WindowState.Maximized;
                 Root.Margin = new Thickness(0);
-                W.Status = "Tam ekran (Esc veya F11 ile çık)";
+                W.Status = "Tam ekran";   // leaving it (Esc, F11) is in the shortcut list and the menu
             }
             else
             {

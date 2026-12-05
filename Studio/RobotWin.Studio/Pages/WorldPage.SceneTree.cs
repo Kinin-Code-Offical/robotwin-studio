@@ -442,7 +442,7 @@ namespace RobotWin.Studio.Pages
             Shell.HoverPreview.Attach(row, () => Shell.HoverPreview.Card(title, subtitle, obj == null ? null : new[]
             {
                 (Shell.Lang.T("Tür"), Shell.Lang.T(KindText(obj))),
-                (Shell.Lang.T("Malzeme"), obj.Material ?? string.Empty),
+                (Shell.Lang.T("Malzeme"), Shell.Lang.T(RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For(obj.Material).Name)),
                 (Shell.Lang.T("Boyut"), SizeText(obj)),
                 (Shell.Lang.T("Konum"), $"{obj.Pose.X * 1000:0}, {obj.Pose.Y * 1000:0}, {obj.Pose.Z * 1000:0} mm"),
                 (Shell.Lang.T("Katman"), Shell.Lang.T(WorldLayers.NameOf(World!, WorldLayers.LayerOf(obj)))),

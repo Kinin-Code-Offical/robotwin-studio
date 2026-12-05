@@ -461,7 +461,7 @@ namespace RobotWin.Studio
             var world = W.ActiveWorld;
             if (world != null)
             {
-                StatsText.Text = $"{world.Objects.Count} nesne · {world.Cables.Count} kablo · {world.Joints.Count} bağlantı";
+                StatsText.Text = Count(world.Objects.Count, "1 nesne", "{0} nesne") + " · " + Count(world.Cables.Count, "1 kablo", "{0} kablo") + " · " + Count(world.Joints.Count, "1 bağlantı", "{0} bağlantı");
                 return;
             }
 
@@ -474,8 +474,12 @@ namespace RobotWin.Studio
             }
 
             var s = W.Schematic;
-            StatsText.Text = $"{s.Parts.Count} parça · {s.Wires.Count} kablo";
+            StatsText.Text = Count(s.Parts.Count, "1 parça", "{0} parça") + " · " + Count(s.Wires.Count, "1 kablo", "{0} kablo");
         }
+
+        /// <summary>A count in words, one and many apart so that each language says both ("1 object", "3 objects").</summary>
+        private static string Count(int n, string one, string many) =>
+            n == 1 ? Lang.T(one) : string.Format(System.Globalization.CultureInfo.CurrentCulture, Lang.T(many), n);
 
         private void UpdateSimDot()
         {

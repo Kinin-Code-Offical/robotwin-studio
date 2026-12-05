@@ -260,7 +260,14 @@ namespace RobotWin.Studio.Pages
                     }), 5, 100, "0"));
             }
 
-            Inspector.Children.Add(NumberField("Kütle (g)", (o.MassKg ?? 0) * 1000, v => Edit("Kütle değişti", () => o.MassKg = v <= 0 ? null : v / 1000), 0, 1e6, "0.#"));
+            // the mass it has: the one typed, else the one its material and size give (the box read 0 then); a typed one is
+            // marked so that a change of material keeps it (0 gives the mass back to the material)
+            Inspector.Children.Add(NumberField("Kütle (g)", EstimateMass(world, o), v => Edit("Kütle değişti", () =>
+            {
+                o.MassKg = v <= 0 ? null : v / 1000;
+                if (v > 0) o.Parameters[MassTypedKey] = "true";
+                else o.Parameters.Remove(MassTypedKey);
+            }), 0, 1e6, "0.#"));
             Inspector.Children.Add(Note("Otomatik kütle: " + EstimateMass(world, o, typed: false).ToString("0.#", CultureInfo.InvariantCulture) + " g"));
             RigidbodyFields(o);   // [d10-3] the collision shape against the model is in there too   // [rigidbody] damping and frozen axes (Pages/WorldPage.Rigidbody.cs)
 
@@ -938,9 +945,12 @@ namespace RobotWin.Studio.Pages
         /// [montaj-ortami] Whether the object's mass follows its material: none typed, one that came with its part's file (its
         /// part's material then), or one equal to what its old material gave. A mass the user typed stays.
         /// </summary>
+        private const string MassTypedKey = "massTyped";
+
         private bool MassFollows(WorldDocument world, WorldObject o)
         {
             if (o.MassKg is not { } kg) return true;
+            if (o.Parameters.TryGetValue(MassTypedKey, out var typedMark) && typedMark == "true") return false;   // typed in the inspector: it stays
             if (!string.IsNullOrEmpty(o.ModelPath)) return true;
             double auto = EstimateMass(world, o, typed: false);
             return Math.Abs(kg * 1000 - auto) <= 0.01 * Math.Max(1, auto);

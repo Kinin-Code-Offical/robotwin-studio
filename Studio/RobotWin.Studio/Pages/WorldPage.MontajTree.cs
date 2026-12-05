@@ -198,6 +198,41 @@ namespace RobotWin.Studio.Pages
         private ContextMenu TreeLinkMenu(string kind, string id)
         {
             var menu = new ContextMenu();
+            var world = World;
+            // the parts it joins (picked, the inspector shows its links and values)
+            var ids = new List<string>();
+            WorldMate? mate = null;
+            if (world != null && kind == "mate" && world.Mates?.FirstOrDefault(m => m.Id == id) is { } m)
+            {
+                mate = m;
+                ids.AddRange(new[] { m.A.Object, m.B.Object, m.C?.Object, m.D?.Object }.Where(x => !string.IsNullOrEmpty(x)).Select(x => x!).Distinct());
+            }
+            else if (world != null && world.Joints.FirstOrDefault(j => j.Id == id) is { } joint)
+                ids.AddRange(new[] { joint.ObjectA, joint.ObjectB }.Where(x => !string.IsNullOrEmpty(x)).Select(x => x!).Distinct());
+            foreach (var partId in ids)
+                if (world?.Find(partId) is { } part)
+                {
+                    var pick = new MenuItem { Header = Lang.Name(part.Name) + " · " + Lang.T("seç") };
+                    Lang.SetKeep(pick, true);
+                    pick.Click += (_, _) => Scene.Select(part.Id);
+                    menu.Items.Add(pick);
+                }
+
+            if (mate != null && ids.Count > 0)
+            {
+                var value = new MenuItem { Header = Lang.T("Değerini düzenle") };
+                value.Click += (_, _) => Scene.Select(ids[0]);   // the inspector's mates section has its offset or angle
+                menu.Items.Add(value);
+                if (mate.Kind == MateKind.Concentric)
+                {
+                    var press = new MenuItem { Header = Lang.T("Baskı geçme"), IsCheckable = true, IsChecked = mate.PressFit };
+                    var picked = mate;
+                    press.Click += (_, _) => Edit(Lang.T("Baskı geçme"), () => picked.PressFit = !picked.PressFit);
+                    menu.Items.Add(press);
+                }
+            }
+
+            if (menu.Items.Count > 0) menu.Items.Add(new Separator());
             var remove = new MenuItem { Header = kind == "mate" ? "Bağı sil" : "Bağlantıyı çöz", InputGestureText = "Del" };
             remove.Click += (_, _) =>
             {
