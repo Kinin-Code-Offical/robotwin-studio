@@ -41,7 +41,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["pins"] = J.Strs(lib.Find(x.Part)?.Pins.Select(pin => pin.Name) ?? Enumerable.Empty<string>()),
                 }).ToArray());
             });
-            Add("world.edit", "{ops:[{op: add_part|add_body|move|set|remove|connect|disconnect|join|unjoin|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter, …}], dry_run?} → {ids[], world, warnings?} | dry_run: {ids[], would{added[], removed[], changed[], joints, cables}} — hep ya da hiç; dünya baştan kurulur; world.undo geri alır", Edit);
+            Add("world.edit", "{ops:[{op: add_part|add_body|move|set|remove|connect|disconnect|join|unjoin|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter|friction_pair, …}], dry_run?} → {ids[], world, warnings?} | dry_run: {ids[], would{added[], removed[], changed[], joints, cables}} — hep ya da hiç; dünya baştan kurulur; world.undo geri alır", Edit);
             Add("edit.undo", "→ {undone: world.edit | circuit.edit | model.edit, left, world?} — the last edit (world, circuit or board, part model) taken back; as many as 50", p => UndoRedo(true));
             Add("edit.redo", "→ {redone, left, world?} — the edit edit.undo took back, again", p => UndoRedo(false));
             Add("world.undo", "→ edit.undo", p => UndoRedo(true));
@@ -394,8 +394,34 @@ namespace RobotTwin.CoreSim.Automation
                     return design.Id;
                 }
 
+                case "friction_pair":
+                {
+                    // [surtunme-ayrinti] a pair of materials' own friction and Stribeck curve (Sandbox/WorldPhysics.Friction.cs)
+                    string a = MaterialOf(op, "a") ?? throw ApiException.BadParam("a", "a material");
+                    string b = MaterialOf(op, "b") ?? throw ApiException.BadParam("b", "a material");
+                    bool Same(FrictionPair f) => (string.Equals(f.A, a, StringComparison.OrdinalIgnoreCase) && string.Equals(f.B, b, StringComparison.OrdinalIgnoreCase))
+                                                 || (string.Equals(f.A, b, StringComparison.OrdinalIgnoreCase) && string.Equals(f.B, a, StringComparison.OrdinalIgnoreCase));
+                    doc.FrictionPairs ??= new List<FrictionPair>();
+                    doc.FrictionPairs.RemoveAll(Same);
+                    if (J.Bool(op, "remove", false))
+                    {
+                        if (doc.FrictionPairs.Count == 0) doc.FrictionPairs = null;
+                        return a + "|" + b;
+                    }
+
+                    double us = J.Num(op, "static", 0, 5) ?? 0, uk = J.Num(op, "kinetic", 0, 5) ?? 0;
+                    if (us > 0 && uk > us) throw ApiException.BadParam("kinetic", "at most the static friction");
+                    doc.FrictionPairs.Add(new FrictionPair
+                    {
+                        A = a, B = b, StaticFriction = us, KineticFriction = uk,
+                        StribeckSpeed = J.Num(op, "stribeck_speed", 0, 10) ?? 0, StribeckExponent = J.Num(op, "stribeck_exponent", 0, 10) ?? 0,
+                        Viscous = J.Num(op, "viscous", 0, 1000) ?? 0
+                    });
+                    return a + "|" + b;
+                }
+
                 default:
-                    throw ApiException.BadParam("op", "one of add_part | add_body | move | set | remove | connect | disconnect | add_robot | refresh_robot | remove_robot | unlink_robot | refresh_board | revert | scatter");
+                    throw ApiException.BadParam("op", "one of add_part | add_body | move | set | remove | connect | disconnect | add_robot | refresh_robot | remove_robot | unlink_robot | refresh_board | revert | scatter | friction_pair");
             }
         }
 
@@ -498,6 +524,7 @@ namespace RobotTwin.CoreSim.Automation
             ["unlink_robot"] = new[] { "op", "robot" },
             ["revert"] = new[] { "op", "id", "field" },
             ["refresh_board"] = new[] { "op", "board" },
+            ["friction_pair"] = new[] { "op", "a", "b", "static", "kinetic", "stribeck_speed", "stribeck_exponent", "viscous", "remove" },
         };
 
         /// <summary>[api-parametre] This edit's parameters that no body reads (kept, said in the result).</summary>

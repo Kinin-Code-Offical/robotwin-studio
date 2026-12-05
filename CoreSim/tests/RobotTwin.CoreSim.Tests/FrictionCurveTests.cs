@@ -150,5 +150,27 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal((0.9, 0.7, 0.002, 0.1), (pair.StaticFriction, pair.KineticFriction, pair.StribeckSpeed, pair.ViscousFriction));
             Assert.Equal(Materials.Pair("steel", "glass").StaticFriction, other.StaticFriction);   // the rest as the table has them
         }
+
+        private static System.Text.Json.Nodes.JsonNode Ok(RobotTwin.CoreSim.Automation.ApiSession s, string method, string paramsJson)
+        {
+            string line = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + method + "\",\"params\":" + paramsJson + "}";
+            var r = System.Text.Json.Nodes.JsonNode.Parse(s.Handle(line)!)!.AsObject();
+            Assert.True(r["error"] == null, method + ": " + r["error"]?.ToJsonString());
+            return r["result"]!;
+        }
+
+        [Fact]
+        public void AnAgentSetsAPairsFrictionThroughTheApi()
+        {
+            using var s = new RobotTwin.CoreSim.Automation.ApiSession();
+            Ok(s, "world.load", "{\"example\":\"empty\",\"firmware\":false}");
+            Ok(s, "world.edit", "{\"ops\":[{\"op\":\"friction_pair\",\"a\":\"ÇELİK\",\"b\":\"AHŞAP\",\"static\":0.8,\"kinetic\":0.6,\"stribeck_speed\":0.003,\"viscous\":0.2}]}");
+            var physics = ((RobotTwin.CoreSim.Automation.WorldRunner)s.Runner!).Physics!;
+            var pair = physics.Scene.PairOf(Materials.IndexOf("steel"), Materials.IndexOf("wood"));
+            Assert.Equal((0.8, 0.6, 0.003, 0.2), (pair.StaticFriction, pair.KineticFriction, pair.StribeckSpeed, pair.ViscousFriction));
+            Ok(s, "world.edit", "{\"ops\":[{\"op\":\"friction_pair\",\"a\":\"AHŞAP\",\"b\":\"ÇELİK\",\"remove\":true}]}");
+            physics = ((RobotTwin.CoreSim.Automation.WorldRunner)s.Runner!).Physics!;
+            Assert.Equal(Materials.Pair("steel", "wood").StaticFriction, physics.Scene.PairOf(Materials.IndexOf("steel"), Materials.IndexOf("wood")).StaticFriction);
+        }
     }
 }

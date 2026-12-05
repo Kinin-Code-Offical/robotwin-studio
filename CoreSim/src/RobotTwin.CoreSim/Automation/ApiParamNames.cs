@@ -12,7 +12,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         public static readonly HashSet<string> All = new HashSet<string>(StringComparer.Ordinal)
         {
-            "a", "accuracy", "action_latency_ms", "actions", "actuator", "after_s", "align", "all", "alpha", "ambient",
+            "a", "accuracy", "kinetic", "remove", "static", "stribeck_exponent", "stribeck_speed", "viscous", "action_latency_ms", "actions", "actuator", "after_s", "align", "all", "alpha", "ambient",
             "ambient_c", "anchor", "angle", "angle_max", "angle_min", "angular_velocity", "any", "apply", "arena",
             "armed", "around", "arrow_scale", "at", "awg", "axis", "b", "background", "band", "base", "baud", "before_s",
             "board", "bodies", "cable", "cable_ropes", "camera", "cancelled", "category", "cell_mm", "cells", "center",
