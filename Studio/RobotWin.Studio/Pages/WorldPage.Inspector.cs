@@ -947,7 +947,8 @@ namespace RobotWin.Studio.Pages
         private double EstimateMass(WorldDocument world, WorldObject o, bool typed = true)
         {
             if (typed && o.MassKg is { } m) return m * 1000;
-            double density = RobotTwin.CoreSim.Mechanics.MechatronicSystem.DensityOf(o.Material == "KAUÇUK" ? "ABS" : o.Material) * (Printed(o.Material) ? Math.Max(0.05, o.Infill) : 1);
+            // the physics' own rule (WorldGeometry): a print's walls plus its infill, any other material solid
+            double density = o.Material == "KAUÇUK" ? RobotTwin.CoreSim.Mechanics.MechatronicSystem.DensityOf("ABS") : RobotTwin.CoreSim.Mechanics.MechatronicSystem.EffectiveDensity(o.Material, o.Infill);
             switch (o.Kind)
             {
                 case WorldObjectKind.Body:
