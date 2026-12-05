@@ -62,6 +62,14 @@ namespace RobotWin.Studio
 
         public void Navigate(string page)
         {
+            // [parca-sekme] the Parça page shows a part tab; a circuit page asked for while a part is in front shows the circuit
+            if (page == "model" && W.ActiveDocument.Kind != DocumentKind.Part)
+            {
+                ShowPartPage();
+                return;
+            }
+
+            if (page is "schematic" or "pcb" or "code" or "assembly" && W.ActiveDocument.Kind == DocumentKind.Part) W.Activate(W.DesignDocument);
             // [proje-gezinme] a circuit page asked for while a world is in hand: that world's board (the selected one, else
             // its first), not whatever circuit was active last; a world's Montaj is not asked for
             if (page is "schematic" or "pcb" or "code" or "assembly" && W.ActiveDocument is { Kind: DocumentKind.World, IsMontaj: false })
@@ -291,12 +299,16 @@ namespace RobotWin.Studio
             var doc = W.ActiveDocument;
             // [assembly] a Montaj follows its projects ([montaj-proje] the project's own too: its circuits read from their files)
             if (doc.IsMontaj || doc.World is { IsAssembly: true } m && m.AssemblySources.Count > 0) SyncMontaj(doc, quiet: true);
-            if (doc.Kind == DocumentKind.World)
+            if (doc.Kind == DocumentKind.Part)
+            {
+                ShowDocumentPage(doc);   // [parca-sekme] MainWindow.Parts.cs
+            }
+            else if (doc.Kind == DocumentKind.World)
             {
                 if (_current != "world" && _second != "world") Navigate("world");
                 else _world.OnShown();
             }
-            else if (_current == "world" || _current == "home")
+            else if (_current == "world" || _current == "home" || _current == "model")
             {
                 Navigate("schematic");
             }
@@ -464,6 +476,7 @@ namespace RobotWin.Studio
             if (fault != null && fault.StartsWith("learning:", StringComparison.Ordinal) && int.TryParse(fault.Substring(9), out int learnLevel)) StartLearningGuide(learnLevel);   // [learning]
             if (fault is "debug-e2e" or "debug-registers" or "debug-memory" or "debug-timeline" or "debug-timeline-scope" or "debug-unified" && App.SnapshotPath != null) RunDebugCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"), fault.Substring("debug-".Length));   // [debug]
             if (fault == "tabs" && App.SnapshotPath != null) RunTabsCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [tabs]
+            if (fault == "part-tabs" && App.SnapshotPath != null) RunPartTabsCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [parca-sekme]
             if (fault == "keys" && App.SnapshotPath != null) RunKeysCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [keys]
             if (fault == "debug-e2e-circuit" && App.SnapshotPath != null) RunCircuitDebugCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));
             if (fault == "debug-e2e-fast" && App.SnapshotPath != null) RunFastDebugCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [d8-7]

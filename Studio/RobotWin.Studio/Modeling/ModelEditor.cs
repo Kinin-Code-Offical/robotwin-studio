@@ -52,7 +52,7 @@ namespace RobotWin.Studio.Modeling
     /// </summary>
     public sealed partial class ModelEditor
     {
-        private sealed class Snapshot
+        internal sealed class Snapshot
         {
             public string Json = string.Empty;
             public List<string> Selected = new List<string>();
@@ -157,6 +157,53 @@ namespace RobotWin.Studio.Modeling
             _redo.Clear();
             Selected.Clear();
             ActiveId = null;
+            Mode = EditorMode.Object;
+            Changed?.Invoke(ModelChange.All);
+        }
+
+        /// <summary>
+        /// [parca-sekme] Everything about the part in hand, its undo and redo too: a part's tab keeps it while another tab
+        /// is in front (the Parça page has one editor).
+        /// </summary>
+        public sealed class State
+        {
+            internal ModelDocument Doc = new ModelDocument();
+            internal string? FilePath;
+            internal bool IsDirty;
+            internal List<Snapshot> Undo = new List<Snapshot>(), Redo = new List<Snapshot>();
+            internal List<string> Selected = new List<string>();
+            internal string? ActiveId;
+
+            /// <summary>The part kept (to save it while its tab is not in front).</summary>
+            public ModelDocument Document => Doc;
+        }
+
+        /// <summary>[parca-sekme] The part in hand as it is, to be brought back by <see cref="Restore"/>; an edit-mode mesh is kept in it.</summary>
+        public State Stash()
+        {
+            if (Mode == EditorMode.Edit) ExitEditInternal(true);
+            return new State
+            {
+                Doc = Doc, FilePath = FilePath, IsDirty = IsDirty, Undo = new List<Snapshot>(_undo), Redo = new List<Snapshot>(_redo),
+                Selected = new List<string>(Selected), ActiveId = ActiveId
+            };
+        }
+
+        /// <summary>[parca-sekme] Brings a part back as <see cref="Stash"/> kept it, with its undo and redo.</summary>
+        public void Restore(State state)
+        {
+            if (Mode == EditorMode.Edit) ExitEditInternal(false);
+            Doc = state.Doc;
+            FilePath = state.FilePath;
+            IsDirty = state.IsDirty;
+            _undo.Clear();
+            _undo.AddRange(state.Undo);
+            _redo.Clear();
+            _redo.AddRange(state.Redo);
+            _pending = null;
+            Selected.Clear();
+            Selected.AddRange(state.Selected.Where(id => Doc.Find(id) != null));
+            ActiveId = Doc.Find(state.ActiveId) != null ? state.ActiveId : null;
             Mode = EditorMode.Object;
             Changed?.Invoke(ModelChange.All);
         }

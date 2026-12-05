@@ -80,7 +80,7 @@ namespace RobotWin.Studio
             m.Items.Add(Item("Projeye yeni parça ekle", null, () => AddToProject("model")));
             m.Items.Add(Item("Projeye yeni dünya ekle", "Ctrl+Shift+N", () => AddToProject("world")));
             m.Items.Add(Item("Projeye içe aktar…", null, () => ImportIntoProject()));
-            m.Items.Add(Item("Yeni 3D model", null, () => Navigate("model")));
+            m.Items.Add(Item("Yeni 3D model", null, () => W.AddPart(null)));   // [parca-sekme] a new part in a tab of its own
             var templates = Sub("Dünya şablonundan");
             foreach (var t in Examples.WorldTemplates.All)
             {
@@ -158,8 +158,18 @@ namespace RobotWin.Studio
         private void EditMenu(MenuItem m)
         {
             // [u13] what each would do, in the change's own words
-            m.Items.Add(Item(W.UndoLabel is { } undo ? "_Geri al: " + undo : "_Geri al", "Ctrl+Z", () => W.Undo(), W.CanUndo));
-            m.Items.Add(Item(W.RedoLabel is { } redo ? "_Yinele: " + redo : "_Yinele", "Ctrl+Y", () => W.Redo(), W.CanRedo));
+            if (W.ActiveDocument.Kind == DocumentKind.Part)
+            {
+                // [parca-sekme] the part's own undo (it undid the circuit behind it)
+                m.Items.Add(Item("_Geri al", "Ctrl+Z", () => _model.Editor.Undo(), _model.Editor.CanUndo));
+                m.Items.Add(Item("_Yinele", "Ctrl+Y", () => _model.Editor.Redo(), _model.Editor.CanRedo));
+            }
+            else
+            {
+                m.Items.Add(Item(W.UndoLabel is { } undo ? "_Geri al: " + undo : "_Geri al", "Ctrl+Z", () => W.Undo(), W.CanUndo));
+                m.Items.Add(Item(W.RedoLabel is { } redo ? "_Yinele: " + redo : "_Yinele", "Ctrl+Y", () => W.Redo(), W.CanRedo));
+            }
+
             m.Items.Add(new Separator());
             m.Items.Add(Item("Komut paleti: her şeyi ara…", "Ctrl+K", OpenPalette));
             m.Items.Add(Item("Parça ekle…", null, OpenPalette));

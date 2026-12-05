@@ -179,8 +179,10 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
-            menu.IsOpen = true;
-            if (likely != null && menu.Items[0] is MenuItem first) first.Dispatcher.BeginInvoke(new Action(() => first.Focus()), System.Windows.Threading.DispatcherPriority.Input);
+            OpenAtPointer(menu, () =>
+            {
+                if (likely != null && menu.Items[0] is MenuItem first) first.Dispatcher.BeginInvoke(new Action(() => first.Focus()), System.Windows.Threading.DispatcherPriority.Input);
+            });
         }
 
         /// <summary>[mate-adv] The symmetric mate's plane, or the width mate's groove face then tab face; the mate is made once all are in.</summary>

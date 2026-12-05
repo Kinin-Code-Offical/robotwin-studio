@@ -139,8 +139,7 @@ namespace RobotWin.Studio
                         return;
 
                     case RobotTwin.CoreSim.Modeling.ModelDocument.Extension:
-                        Navigate("model");   // [l11] a Parça document opens in the Parça editor (from the explorer, the map, the command line)
-                        _model.OpenFile(path);   // added to the recent files there, once it is open
+                        OpenPart(path);   // [l11] [parca-sekme] a Parça document opens in a tab of its own on the Parça page
                         return;
 
                     case ".kicad_sch":
@@ -285,13 +284,13 @@ namespace RobotWin.Studio
         {
             // [proje] on the part page Ctrl+S (or File › Save) saves the part shown there: with the focus in its side
             // panels the key came here and saved the circuit while the part stayed unsaved
-            if (_current == "model")
+            var doc = W.ActiveDocument;
+            if (doc.Kind == DocumentKind.Part)
             {
-                _model.SaveFile(saveAs: false);
+                SavePart(doc, saveAs: false);
                 return;
             }
 
-            var doc = W.ActiveDocument;
             if (doc.IsMontaj)
             {
                 SaveMontajProject(doc, saveAs: false);   // [assembly] a Montaj is saved inside its project
@@ -311,13 +310,14 @@ namespace RobotWin.Studio
         /// <summary>File › Save as (Ctrl+Shift+S): the part on the part page, else the document in hand.</summary>
         private void SaveAsCommand()
         {
-            if (_current == "model") _model.SaveFile(saveAs: true);
+            if (W.ActiveDocument.Kind == DocumentKind.Part) SavePart(W.ActiveDocument, saveAs: true);
             else SaveAs();
         }
 
         private bool SaveAs()
         {
             var doc = W.ActiveDocument;
+            if (doc.Kind == DocumentKind.Part) return SavePart(doc, saveAs: true);   // [parca-sekme]
             if (doc.IsMontaj) return SaveMontajProject(doc, saveAs: true);   // [assembly]
             if (doc.IsEmbedded)
             {
@@ -373,7 +373,7 @@ namespace RobotWin.Studio
             if (doc != W.ActiveDocument) W.Activate(doc);
             var answer = Dialog.Show(this, "Kaydedilmemiş değişiklikler",
                 $"'{doc.BaseTitle}' içinde kaydedilmemiş değişiklikler var.", "Kaydet", "Kaydetme", "Vazgeç");
-            if (answer == 0) return doc.FilePath != null ? Save(doc.FilePath) : SaveAs();
+            if (answer == 0) return doc.Kind == DocumentKind.Part ? SavePart(doc, saveAs: false) : doc.FilePath != null ? Save(doc.FilePath) : SaveAs();
             return answer == 1;
         }
 
@@ -381,13 +381,7 @@ namespace RobotWin.Studio
         {
             if (!_forceClose)
             {
-                // The 3D modeller keeps its own document outside the tabs.
-                if (!_model.ConfirmCloseApp(this))
-                {
-                    e.Cancel = true;
-                    return;
-                }
-
+                // [parca-sekme] a part is a tab too: asked about with the others
                 foreach (var doc in W.Documents.Where(d => !d.IsEmbedded).ToList())
                 {
                     if (!ConfirmDiscard(doc))

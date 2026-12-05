@@ -165,6 +165,8 @@ namespace RobotWin.Studio
         /// <summary>The context menu open now, wherever it opened (a menu is a popup of its own).</summary>
         private static ContextMenu? OpenContextMenu()
         {
+            // a pick's menu opens once the click is over (WorldPage.OpenAtPointer): let it
+            Application.Current.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle);
             foreach (PresentationSource source in PresentationSource.CurrentSources)
             {
                 if (source.RootVisual is not Visual root) continue;

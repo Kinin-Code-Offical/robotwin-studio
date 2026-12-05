@@ -153,6 +153,8 @@ namespace RobotWin.Studio
                 {
                     open.FilePath = to;
                     if (open.Kind == DocumentKind.Design && open == W.ActiveDocument) W.Project.Schematic.Title = Path.GetFileNameWithoutExtension(to);
+                    if (open.PartState is Modeling.ModelEditor.State kept) kept.FilePath = to;   // [parca-sekme] a part tab not in front
+                    if (Pages.ModelPage.KeptIn(open) is { } part) part.Title = Path.GetFileNameWithoutExtension(to);
                 }
 
                 if (_model.Holds(path)) _model.FollowRename(to);   // the part on the part page follows its file

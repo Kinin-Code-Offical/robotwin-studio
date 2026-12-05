@@ -123,6 +123,67 @@ namespace RobotWin.Studio.Pages
                 : Lang.T($"Nesne {_ed.Selected.Count}/{_ed.Doc.Objects.Count}");
             string file = _ed.FilePath != null ? Path.GetFileName(_ed.FilePath) : _ed.Doc.Title;
             HintText.Text = $"{sel}   ·   {Lang.T($"Üçgen {tris:N0}")}   ·   {file}{(_ed.IsDirty ? " •" : string.Empty)}";
+            SyncTab();
+        }
+
+        // ================================================================ [parca-sekme] the part's tab
+
+        private OpenDocument? _tab;
+
+        /// <summary>The part tab shown here; null before one was, or after it was closed.</summary>
+        public OpenDocument? Tab => _tab != null && Workspace.Current.Documents.Contains(_tab) ? _tab : null;
+
+        /// <summary>Nothing in hand: a new part, untouched (an opened file takes its tab's place).</summary>
+        public bool IsBlank => _ed.FilePath == null && !_ed.IsDirty && _ed.Doc.Objects.Count == 0;
+
+        /// <summary>
+        /// Shows a part tab: the part in hand is kept in its own tab (undo and all), this one's is brought back, or read in
+        /// (a file's part the main window loaded into it), or a new part.
+        /// </summary>
+        public void ShowTab(OpenDocument doc)
+        {
+            if (ReferenceEquals(Tab, doc)) return;
+            if (Tab is { } shown) shown.PartState = _ed.Stash();
+            _tab = doc;
+            switch (doc.PartState)
+            {
+                case ModelEditor.State kept:
+                    _ed.Restore(kept);
+                    break;
+                case ModelDocument read:
+                    _ed.Load(read, doc.FilePath);
+                    if (doc.FilePath != null)
+                    {
+                        RobotWin.Studio.Shell.RecentFiles.Add(doc.FilePath);   // [home] [l11] a part opened here is a recent document too
+                        _ed.Status($"Açıldı: {Path.GetFileName(doc.FilePath)} · {read.Objects.Count} nesne");
+                    }
+
+                    break;
+                default:
+                    _ed.Load(ModelEditor.NewDocument(), null);
+                    break;
+            }
+
+            doc.PartState = null;
+            _vp.FrameAll();
+            UpdateHint();
+        }
+
+        /// <summary>The part kept by a tab that is not in front (null for the one shown here, whose part is the editor's).</summary>
+        public static ModelDocument? KeptIn(OpenDocument doc) => doc.PartState switch
+        {
+            ModelEditor.State kept => kept.Document,
+            ModelDocument read => read,
+            _ => null
+        };
+
+        /// <summary>The tab says what the editor holds: unsaved or not, the part's name, the file a save wrote.</summary>
+        private void SyncTab()
+        {
+            if (Tab is not { } tab) return;
+            tab.IsDirty = IsDirty;
+            if (!string.Equals(tab.FilePath, _ed.FilePath, StringComparison.OrdinalIgnoreCase)) tab.FilePath = _ed.FilePath;
+            tab.PartTitle = _ed.Doc.Title;
         }
 
         // ================================================================ keyboard
@@ -587,23 +648,6 @@ namespace RobotWin.Studio.Pages
 
         // ================================================================ files
 
-        /// <summary>Asked by the main window before the app closes: save, discard or cancel unsaved model work.</summary>
-        public bool ConfirmCloseApp(Window owner)
-        {
-            if (!_ed.IsDirty || _ed.Doc.Objects.Count == 0) return true;
-            int r = Dialog.Show(owner, "Kaydedilmemiş model", $"'{_ed.Doc.Title}' modelindeki değişiklikler kaydedilsin mi?", "Kaydet", "Kaydetme", "İptal");
-            if (r == 0) return Save(false);
-            return r == 1;
-        }
-
-        private bool ConfirmDiscard()
-        {
-            if (!_ed.IsDirty || _ed.Doc.Objects.Count == 0) return true;
-            int r = Dialog.Show(Owner!, "Kaydedilmemiş model", $"'{_ed.Doc.Title}' modelindeki değişiklikler kaydedilsin mi?", "Kaydet", "Kaydetme", "İptal");
-            if (r == 0) return Save(false);
-            return r == 1;
-        }
-
         /// <summary>[proje] Whether the part open here is the file at <paramref name="path"/>.</summary>
         public bool Holds(string path)
         {
@@ -632,6 +676,7 @@ namespace RobotWin.Studio.Pages
         /// <summary>[proje] The part open here was deleted in the explorer: the page starts empty (a save brought it back).</summary>
         public void FollowDelete()
         {
+            _tab = null;
             _ed.Load(ModelEditor.NewDocument(), null);
             _vp.FrameAll();
             UpdateHint();
@@ -642,9 +687,7 @@ namespace RobotWin.Studio.Pages
 
         private void OnNew(object sender, RoutedEventArgs e)
         {
-            if (!ConfirmDiscard()) return;
-            _ed.Load(ModelEditor.NewDocument(), null);
-            _vp.FrameAll();
+            Workspace.Current.AddPart(null);   // [parca-sekme] a new part has a tab of its own
             _ed.Status("Yeni model");
         }
 
@@ -667,19 +710,7 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
-            if (!ConfirmDiscard()) return;
-            try
-            {
-                var doc = ModelDocument.Load(path);
-                _ed.Load(doc, path);
-                RobotWin.Studio.Shell.RecentFiles.Add(path);   // [home] [l11] a part opened here is a recent document too
-                _vp.FrameAll();
-                _ed.Status($"Açıldı: {Path.GetFileName(path)} · {doc.Objects.Count} nesne");
-            }
-            catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is System.Text.Json.JsonException || ex is UnauthorizedAccessException)
-            {
-                Dialog.Show(Owner!, "Model açılamadı", ex.Message, "Tamam");
-            }
+            if (Window.GetWindow(this) is MainWindow main) main.OpenPart(path);   // [parca-sekme] in a tab of its own
         }
 
         private void OnSave(object sender, RoutedEventArgs e) => Save(false);

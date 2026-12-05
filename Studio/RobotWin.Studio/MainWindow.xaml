@@ -99,6 +99,9 @@
                                     <DataTrigger Binding="{Binding Kind}" Value="World">
                                         <Setter TargetName="TabIcon" Property="Data" Value="{StaticResource I.World}"/>
                                     </DataTrigger>
+                                    <DataTrigger Binding="{Binding Kind}" Value="Part">
+                                        <Setter TargetName="TabIcon" Property="Data" Value="{StaticResource I.Part}"/>
+                                    </DataTrigger>
                                     <DataTrigger Binding="{Binding IsMontaj}" Value="True">
                                         <Setter TargetName="TabIcon" Property="Data" Value="{StaticResource I.Assembly}"/>
                                     </DataTrigger>

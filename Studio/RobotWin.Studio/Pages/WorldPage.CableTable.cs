@@ -109,7 +109,23 @@ namespace RobotWin.Studio.Pages
             var configurable = new MenuItem { Header = "Yapılandırılabilir eklem" };
             configurable.Click += (_, _) => MakeJoint(source, targetId, WorldJointKind.Configurable, string.Empty);
             menu.Items.Add(configurable);
-            menu.IsOpen = true;
+            OpenAtPointer(menu);
+        }
+
+        /// <summary>
+        /// A menu a pick brings up (a joint's or a mate's), opened at the pointer once the click that picked is over: opened
+        /// inside the click (the view's mouse-down, a tree row's mouse-up) it lost the mouse to it, and its first choice
+        /// was ignored.
+        /// </summary>
+        private void OpenAtPointer(ContextMenu menu, Action? opened = null)
+        {
+            menu.PlacementTarget = this;
+            menu.Placement = PlacementMode.MousePoint;
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                menu.IsOpen = true;
+                opened?.Invoke();
+            }), System.Windows.Threading.DispatcherPriority.Background);
         }
 
         /// <summary>

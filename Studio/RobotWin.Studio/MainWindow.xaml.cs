@@ -361,7 +361,9 @@ namespace RobotWin.Studio
         private void OnTabClick(object sender, MouseButtonEventArgs e)
         {
             if (e.OriginalSource is DependencyObject d && FindParent<Button>(d) != null) return;
-            if ((sender as FrameworkElement)?.DataContext is OpenDocument doc) W.Activate(doc);
+            if ((sender as FrameworkElement)?.DataContext is not OpenDocument doc) return;
+            if (doc == W.ActiveDocument) ShowDocumentPage(doc);   // [parca-sekme] the tab in front, clicked from another page
+            else W.Activate(doc);
         }
 
         private void OnTabMiddle(object sender, MouseButtonEventArgs e)

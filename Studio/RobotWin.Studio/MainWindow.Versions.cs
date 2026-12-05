@@ -22,7 +22,7 @@ namespace RobotWin.Studio
             var doc = W.ActiveDocument;
             if (doc.Kind == DocumentKind.Design) W.FlushActiveDesign();
             bool own = doc.FilePath != null && !doc.IsEmbedded && !doc.IsMontaj;
-            string ext = doc.Kind == DocumentKind.World ? WorldDocument.Extension : RobotWinFormats.ProjectExtension;
+            string ext = doc.Kind == DocumentKind.World ? WorldDocument.Extension : doc.Kind == DocumentKind.Part ? RobotTwin.CoreSim.Modeling.ModelDocument.Extension : RobotWinFormats.ProjectExtension;
             string name = own ? Path.GetFileNameWithoutExtension(doc.FilePath!) : doc.BaseTitle;
             var window = new VersionsWindow(this, name, Backups.VersionsOf(own ? Backups.KeyOf(doc.FilePath, doc.BaseTitle, doc.BackupId) : doc.BackupKey, ext), own && File.Exists(doc.FilePath));
             if (App.IsSnapshot)

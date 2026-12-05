@@ -49,7 +49,7 @@ namespace RobotWin.Studio
             int saved = 0;
             try
             {
-                foreach (var doc in W.Documents.Where(d => d.IsDirty && !d.IsEmbedded && !d.IsMontaj).ToList())
+                foreach (var doc in W.Documents.Where(d => d.IsDirty && !d.IsEmbedded && !d.IsMontaj && d.Kind != DocumentKind.Part).ToList())
                 {
                     if (doc.Kind == DocumentKind.World && doc.World != null)
                     {

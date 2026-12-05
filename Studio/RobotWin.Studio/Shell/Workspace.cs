@@ -18,7 +18,10 @@ namespace RobotWin.Studio.Shell
         Design,
 
         /// <summary>An open world with boards, parts, bodies, cables and joints (.rwworld).</summary>
-        World
+        World,
+
+        /// <summary>[parca-sekme] A part (.rwmodel), edited on the Parça page.</summary>
+        Part
     }
 
     /// <summary>One open tab.</summary>
@@ -60,6 +63,24 @@ namespace RobotWin.Studio.Shell
         public OpenDocument? OwnerProject { get; set; }
 
         public bool IsMontaj => Kind == DocumentKind.World && OwnerProject != null;
+
+        // ---- part state
+        /// <summary>[parca-sekme] The part's editor state while its tab is not in front (the Parça page holds the one in front).</summary>
+        internal object? PartState { get; set; }
+
+        private string? _partTitle;
+
+        /// <summary>[parca-sekme] An unsaved part's title (a saved one goes by its file's name).</summary>
+        public string? PartTitle
+        {
+            get => _partTitle;
+            set
+            {
+                if (_partTitle == value) return;
+                _partTitle = value;
+                Changed();
+            }
+        }
         internal Stack<WorldDocument.Snapshot> WorldUndo { get; } = new Stack<WorldDocument.Snapshot>();   // [undo] with the boards' designs
         internal Stack<WorldDocument.Snapshot> WorldRedo { get; } = new Stack<WorldDocument.Snapshot>();
 
@@ -106,7 +127,7 @@ namespace RobotWin.Studio.Shell
             get
             {
                 string t = !IsEmbedded && !IsMontaj && !string.IsNullOrEmpty(FilePath) ? Path.GetFileNameWithoutExtension(FilePath)
-                    : Kind == DocumentKind.World ? World?.Title ?? "Dünya" : Package.Schematic.Title;
+                    : Kind == DocumentKind.World ? World?.Title ?? "Dünya" : Kind == DocumentKind.Part ? PartTitle ?? "Parça" : Package.Schematic.Title;
                 if (string.IsNullOrWhiteSpace(t)) t = "Adsız";
                 return IsEmbedded ? t + " (" + (OwnerWorld!.World?.Title ?? "dünya") + ")" : t;
             }
@@ -161,7 +182,7 @@ namespace RobotWin.Studio.Shell
             }
         }
 
-        public string KindText => IsMontaj || World is { IsAssembly: true } ? "Montaj" : Kind == DocumentKind.World ? "Dünya" : IsEmbedded ? "Dünyadaki kart" : "Devre";
+        public string KindText => IsMontaj || World is { IsAssembly: true } ? "Montaj" : Kind == DocumentKind.World ? "Dünya" : Kind == DocumentKind.Part ? "Parça" : IsEmbedded ? "Dünyadaki kart" : "Devre";
 
         /// <summary>True for a fresh, untouched "new circuit" tab that can be replaced by an opened file.</summary>
         internal bool IsPristine => Kind == DocumentKind.Design && !IsDirty && FilePath == null && !IsEmbedded &&
@@ -932,6 +953,24 @@ namespace RobotWin.Studio.Shell
             Documents.Add(doc);
             Activate(doc);
             Status = path == null ? "Yeni dünya oluşturuldu" : "Açıldı: " + Path.GetFileName(path);
+            return doc;
+        }
+
+        /// <summary>
+        /// [parca-sekme] A part's tab, made active (the Parça page loads it): the file's, or a new part's when
+        /// <paramref name="path"/> is null. A part already open is brought to the front.
+        /// </summary>
+        public OpenDocument AddPart(string? path, string? title = null)
+        {
+            if (path != null && FindOpen(path) is { } open)
+            {
+                Activate(open);
+                return open;
+            }
+
+            var doc = new OpenDocument(DocumentKind.Part) { FilePath = path, PartTitle = title };
+            Documents.Add(doc);
+            Activate(doc);
             return doc;
         }
 
