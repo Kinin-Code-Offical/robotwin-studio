@@ -918,6 +918,170 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
                 }
             }
+
+            CollideTriangles(scene, h, share);
+        }
+
+        /// <summary>
+        /// [h-kumas-masa] Its triangles as plates of its collision radius: particles resting on a table's top and hanging
+        /// down its side have a triangle between them that cuts the table's edge (a 29 mm grid over a square edge cut 12 mm
+        /// into it, the top showing through the cloth). Each triangle near a solid is pushed out of it by the least move
+        /// that frees it, by separating axes for a box or a convex hull (the solid's faces, the triangle's own normal, its
+        /// edges crossed with the solid's axes); for a round solid by its signed distance at the triangle's middle and the
+        /// middles of its edges. The push moves its free particles alike (the triangle as a whole), with friction, and
+        /// acts back on the body; a triangle pinned to a body does not collide with that body.
+        /// </summary>
+        private void CollideTriangles(PhysicsScene scene, double h, double share)
+        {
+            if (_near.Count == 0) return;
+            double r = CollisionRadius;
+            for (int i = 0; i + 1 < Nx; i++)
+                for (int j = 0; j + 1 < Ny; j++)
+                {
+                    TriangleContact(scene, Index(i, j), Index(i + 1, j), Index(i + 1, j + 1), r, h, share);
+                    TriangleContact(scene, Index(i, j), Index(i + 1, j + 1), Index(i, j + 1), r, h, share);
+                }
+        }
+
+        private void TriangleContact(PhysicsScene scene, int a, int b, int c, double r, double h, double share)
+        {
+            bool fa = !_pinned[a], fb = !_pinned[b], fc = !_pinned[c];
+            int free = (fa ? 1 : 0) + (fb ? 1 : 0) + (fc ? 1 : 0);
+            if (free == 0) return;
+            var mid = (_p[a] + _p[b] + _p[c]) / 3;
+            double reach = Math.Max((_p[a] - mid).Length, Math.Max((_p[b] - mid).Length, (_p[c] - mid).Length)) + r;
+            foreach (var body in _near)
+            {
+                // a triangle held by a pin on this body is fastened to it there, not lying on it
+                if ((!fa && _pinBody[a] == body) || (!fb && _pinBody[b] == body) || (!fc && _pinBody[c] == body)) continue;
+                var shape = body.EffectiveShape!;
+                var lm = body.Orientation.InverseRotate(mid - body.Position);
+                if ((lm - shape.LocalCentre).LengthSquared > (shape.LocalRadius + reach) * (shape.LocalRadius + reach)) continue;
+                if (!body.SignedDistanceSolid(shape, lm, reach, out _, out _)) continue;
+                var la = body.Orientation.InverseRotate(_p[a] - body.Position);
+                var lb = body.Orientation.InverseRotate(_p[b] - body.Position);
+                var lc = body.Orientation.InverseRotate(_p[c] - body.Position);
+                Vec3? local = null;
+                if (body.Pieces is { Length: > 0 } pieces)
+                {
+                    foreach (var piece in pieces)
+                        if (TrianglePush(piece, la, lb, lc, r) is { } q && (local == null || q.LengthSquared > local.Value.LengthSquared)) local = q;
+                }
+                else
+                {
+                    local = TrianglePush(shape, la, lb, lc, r);
+                }
+
+                if (local is not { } pl) continue;
+                var push = body.Orientation.Rotate(pl) * (3.0 / free);
+                double pen = push.Length;
+                var surface = body.Velocity + body.AngularVelocity.Cross(mid - body.Position);
+                var pair = Materials.Pair(Material, body.Material);
+                var moved = Vec3.Zero;
+                foreach (var (k, isFree) in new[] { (a, fa), (b, fb), (c, fc) })
+                {
+                    if (!isFree) continue;
+                    var before = _p[k];
+                    _p[k] += push;
+                    Rub(k, push / pen, pen, surface, pair, body, h, share);
+                    moved += (_p[k] - before) * _m[k];
+                }
+
+                if (!body.IsStatic) body.AddForceAtPoint(-moved * (share / (h * h)), mid);
+                mid = (_p[a] + _p[b] + _p[c]) / 3;
+            }
+        }
+
+        /// <summary>
+        /// The least move (the solid's frame) that takes a triangle, thickened by <paramref name="r"/> on both sides, out of
+        /// one convex solid; null when they do not touch.
+        /// </summary>
+        private static Vec3? TrianglePush(CollisionShape shape, Vec3 a, Vec3 b, Vec3 c, double r)
+        {
+            if (shape.Kind == ShapeKind.Box || shape.Kind == ShapeKind.ConvexHull || shape.Kind == ShapeKind.Points)
+            {
+                if (shape.Planes.Length == 0 && shape.Kind != ShapeKind.Box) return null;
+                double best = double.MaxValue;
+                var bestN = Vec3.Zero;
+                var spans = shape.Kind == ShapeKind.Box ? null : shape.PlaneSpans;
+                bool Overlaps(Vec3 n, int face = -1)
+                {
+                    double nl = n.Length;
+                    if (nl < 1e-9) return true;
+                    n /= nl;
+                    double lo, hi;
+                    if (shape.Kind == ShapeKind.Box)
+                    {
+                        var e = shape.HalfExtents;
+                        hi = e.X * Math.Abs(n.X) + e.Y * Math.Abs(n.Y) + e.Z * Math.Abs(n.Z);
+                        lo = -hi;
+                    }
+                    else if (face >= 0)
+                    {
+                        (lo, hi) = spans![face];
+                    }
+                    else
+                    {
+                        lo = double.MaxValue;
+                        hi = double.MinValue;
+                        foreach (var v in shape.Vertices)
+                        {
+                            double q = v.Dot(n);
+                            if (q < lo) lo = q;
+                            if (q > hi) hi = q;
+                        }
+                    }
+
+                    double pa = a.Dot(n), pb = b.Dot(n), pc = c.Dot(n);
+                    double smin = Math.Min(pa, Math.Min(pb, pc)) - r, smax = Math.Max(pa, Math.Max(pb, pc)) + r;
+                    double up = hi - smin, down = smax - lo;
+                    if (up <= 0 || down <= 0) return false;
+                    if (up < best)
+                    {
+                        best = up;
+                        bestN = n;
+                    }
+
+                    if (down < best)
+                    {
+                        best = down;
+                        bestN = -n;
+                    }
+
+                    return true;
+                }
+
+                if (shape.Kind == ShapeKind.Box)
+                {
+                    if (!Overlaps(Vec3.UnitX) || !Overlaps(Vec3.UnitY) || !Overlaps(Vec3.UnitZ)) return null;
+                }
+                else
+                {
+                    var planes = shape.Planes;
+                    for (int k = 0; k < planes.Length; k++)
+                        if (!Overlaps(planes[k].Normal, k)) return null;
+                }
+
+                if (!Overlaps((b - a).Cross(c - a))) return null;
+                foreach (var e in new[] { b - a, c - b, a - c })
+                    if (!Overlaps(e.Cross(Vec3.UnitX)) || !Overlaps(e.Cross(Vec3.UnitY)) || !Overlaps(e.Cross(Vec3.UnitZ))) return null;
+                return bestN * best;
+            }
+
+            // round or mesh: its signed distance at the triangle's middle and at its edges' middles, the deepest of them
+            Vec3? push = null;
+            double worst = 0;
+            foreach (var p in new[] { (a + b + c) / 3, (a + b) * 0.5, (b + c) * 0.5, (c + a) * 0.5 })
+            {
+                if (!shape.SignedDistance(p, r, out double d, out var n) || d >= r) continue;
+                if (r - d > worst)
+                {
+                    worst = r - d;
+                    push = n * worst;
+                }
+            }
+
+            return push;
         }
 
         /// <summary>Coulomb friction on a particle pushed out of a surface by <paramref name="pen"/>: it holds where it touched, or slides less.</summary>

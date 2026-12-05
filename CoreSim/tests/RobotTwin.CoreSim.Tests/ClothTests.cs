@@ -116,6 +116,47 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(corner < 0.5 - 0.12, "its corners hang down");
         }
 
+        /// <summary>
+        /// [h-kumas-masa] The cloth template's tablecloth rests on the table and over its edges: no point of its surface (its
+        /// triangles, not only its particles) lies inside the table, so nowhere does the top show through it, at the
+        /// edges where its triangles fold down over the table's corner least of all.
+        /// </summary>
+        [Fact]
+        public void TheTemplatesTableclothLiesOverTheTablesEdges()
+        {
+            var w = RobotTwin.CoreSim.Sandbox.WorldExamples.Cloth(RobotTwin.CoreSim.Design.PartLibrary.Default);
+            var table = w.Objects.First(o => o.Name == "Masa");
+            var sheet = w.Objects.First(o => o.Name == "Masa örtüsü");
+            using var r = new RobotTwin.CoreSim.Automation.WorldRunner(w);
+            r.Step(2.0);
+            var cloth = r.Physics!.ClothOf(sheet.Id)!;
+            var x = cloth.Positions;
+            // the table as the physics has it: a box, its top face the one the cloth lies on
+            var body = r.Physics.Scene.Bodies.First(b => ReferenceEquals(b.Tag, table));
+            var box = body.EffectiveShape!;
+            double Depth(Vec3 p)
+            {
+                var l = body.Orientation.InverseRotate(p - body.Position) - box.LocalCentre;
+                var e = box.HalfExtents;
+                return Math.Min(Math.Min(e.X - Math.Abs(l.X), e.Y - Math.Abs(l.Y)), e.Z - Math.Abs(l.Z));
+            }
+
+            double top = body.Position.Z + body.Orientation.Rotate(box.LocalCentre).Z + box.HalfExtents.Z;
+            double deepest = 0, onTop = double.MaxValue;
+            foreach (var (a, b, c) in cloth.Triangles())
+            {
+                for (int i = 0; i <= 8; i++)
+                    for (int j = 0; i + j <= 8; j++)
+                        deepest = Math.Max(deepest, Depth(x[a] + (x[b] - x[a]) * (i / 8.0) + (x[c] - x[a]) * (j / 8.0)));
+            }
+
+            foreach (var p in x)
+                if (Depth(new Vec3(p.X, p.Y, top - 0.01)) > 0) onTop = Math.Min(onTop, p.Z - top);
+            _out.WriteLine($"the cloth's surface reaches {deepest * 1000:F2} mm into the table; its particles over the top lie {onTop * 1000:F2} mm above it at the least");
+            Assert.True(deepest < 1e-4, "no part of the top shows through the cloth");
+            Assert.InRange(onTop, 0, 0.003);   // it rests on the top
+        }
+
         /// <summary>On a wooden slope a cloth stays below its static friction's angle and slides above its kinetic one's.</summary>
         [Theory]
         [InlineData(0.7, false)]
