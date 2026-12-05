@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The 3D view no longer flashes darker:** when the GPU could not draw a frame for a moment (another window or screen in front, the middle of a resize) the view switched to its fallback drawing for that frame, darker and without shadows; the last picture stays now. The move handle's plane squares stay between their arrows as the camera turns instead of jumping to the side facing it.
 - **No text says what to click:** about a hundred and fifty statuses, tool names, tooltips and messages that told what to click, select, press or drag ("Click the start of the line · Esc cancel", "Select an edge to bevel (2: edge mode)") are now the tool's name, the state or the warning ("Line", "No edges selected"); the part editor's modal headers keep their values only; a group button's tooltip no longer says to hold it (its corner mark does); the settings cards show their titles, their sentences stay findable by the settings search. A test (UiTextTests.NoTextSaysWhatToClick) keeps it so.
 - **Full screen covers the taskbar:** in F11 full screen the taskbar stayed over the window's bottom edge, half over the status bar; the window now tells the taskbar it is full screen.
 - **The floor from below:** under the floor the camera saw a black slab; the floor has no underside now and the parts are seen from below through it.

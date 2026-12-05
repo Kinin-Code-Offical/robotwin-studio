@@ -376,13 +376,15 @@ namespace RobotWin.Studio.World
             }
         }
 
-        /// <summary>A plane handle's corners: a small square in the quadrant of the two axes nearer the camera.</summary>
+        /// <summary>
+        /// A plane handle's corners: a small square between the two axes' arrows. It stays there as the camera turns: one
+        /// that jumped to the quadrant facing the camera read as the handle sliding about while the view moved.
+        /// </summary>
         private static (Point3D, Point3D, Point3D, Point3D) PlaneSquare(Point3D c, Vector3D a, Vector3D b, double L, Point3D eye)
         {
-            var toEye = eye - c;
-            double sa = Vector3D.DotProduct(toEye, a) >= 0 ? 1 : -1, sb = Vector3D.DotProduct(toEye, b) >= 0 ? 1 : -1;
+            _ = eye;
             double lo = L * 0.12, hi = L * 0.32;
-            Point3D P(double u, double v) => c + a * (u * sa) + b * (v * sb);
+            Point3D P(double u, double v) => c + a * u + b * v;
             return (P(lo, lo), P(hi, lo), P(hi, hi), P(lo, hi));
         }
 

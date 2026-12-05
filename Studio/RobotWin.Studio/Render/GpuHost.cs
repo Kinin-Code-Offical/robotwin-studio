@@ -90,6 +90,10 @@ namespace RobotWin.Studio.Render
         {
             bool want = !_failed && Shell.AppSettings.Current.Renderer3D != "wpf" && _view.Visibility == Visibility.Visible;
             bool drawn = want && _gpu.Draw();
+            // A frame the GPU could not draw for a moment (its front buffer lost while another window or screen was in
+            // front, no size in the middle of a resize) keeps the last picture: switching to the WPF view for that frame
+            // showed its darker, shadowless look in a flash.
+            if (!drawn && want && _shown) return false;
             Show(drawn);
             return drawn;
         }
