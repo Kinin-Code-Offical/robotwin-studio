@@ -276,20 +276,10 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var (cable, keyA, keyB, _, _, _, _) in cableEnds)
             {
                 double length = cable.Length > 0 ? cable.Length : cableLength?.Invoke(cable) ?? 0.2;
-                double copper = WorldCable.Resistance(cable.Awg, length);
-                double r = copper + cable.ContactResistance;   // plug contacts at both ends
-                double amp = WorldCable.Ampacity(cable.Awg);
-                var wire = new Resistor("cable:" + cable.Id, circuit.Node(keyA), circuit.Node(keyB), r)
-                {
-                    // Insulation (PVC) softens around 105 °C and burns through well above it;
-                    // rated current gives ≈ 85 K rise in free air.
-                    PowerRating = amp * amp * r,
-                    MaxTempC = 160.0,
-                    // [cable-heat] its copper and insulation: a short heats an AWG 12 lead over seconds, an AWG 30 one in
-                    // milliseconds (every cable had a 4 s time constant at its rating, so a 113 A short burnt an AWG 12
-                    // lead in under a second)
-                    HeatCapacity = WorldCable.HeatCapacity(cable.Awg, length)
-                };
+                // [tel-isinma] the cable as it is: copper of its gauge in PVC, heated by its current and cooled by the air; its
+                // insulation softens, smokes and burns off, the copper melts and may arc (Analog/Devices/HeatedWire.cs).
+                // Its plug contacts at both ends are in series and do not heat with it.
+                var wire = HeatedWire.Cable("cable:" + cable.Id, circuit.Node(keyA), circuit.Node(keyB), cable.Awg, length, cable.ContactResistance);
                 circuit.Add(wire);
                 result.CableDevices[cable.Id] = wire;
                 compiled.DevicesByPart["cable:" + cable.Id] = new List<AnalogDevice> { wire };

@@ -1,0 +1,548 @@
+using System;
+using static System.FormattableString;
+
+namespace RobotTwin.CoreSim.Analog.Devices
+{
+    /// <summary>[tel-isinma] What a conductor is made of: its resistance, heat, melting and how it glows.</summary>
+    public sealed class WireMaterial
+    {
+        public string Name { get; set; } = string.Empty;
+
+        /// <summary>Resistivity at 20 °C (Ω·m).</summary>
+        public double Resistivity { get; set; }
+
+        /// <summary>
+        /// How the resistivity follows the absolute temperature: ρ(T) = ρ20·(T / 293.15 K)^<see cref="ResistivityExponent"/>
+        /// when set (tungsten), otherwise linearly with <see cref="TempCoefficient"/>.
+        /// </summary>
+        public double ResistivityExponent { get; set; }
+
+        /// <summary>Fractional change of the resistivity per kelvin about 20 °C.</summary>
+        public double TempCoefficient { get; set; }
+
+        public double Density { get; set; }
+
+        /// <summary>Specific heat (J/(kg·K)).</summary>
+        public double SpecificHeat { get; set; }
+
+        public double MeltingPointC { get; set; }
+
+        /// <summary>Latent heat of fusion (J/kg).</summary>
+        public double LatentHeat { get; set; }
+
+        /// <summary>Emissivity of its surface hot (oxidised for copper and steel).</summary>
+        public double Emissivity { get; set; }
+
+        /// <summary>
+        /// The arc between its broken ends: the voltage its cathode and anode falls take (V) and the least current that keeps
+        /// it burning (A) (copper: about 13 V and 0.4 A).
+        /// </summary>
+        public double ArcVoltage { get; set; } = 13;
+
+        public double ArcMinCurrent { get; set; } = 0.4;
+
+        /// <summary>Resistivity at a temperature (Ω·m).</summary>
+        public double ResistivityAt(double tempC)
+        {
+            if (ResistivityExponent > 0) return Resistivity * Math.Pow(Math.Max(1.0, tempC + 273.15) / 293.15, ResistivityExponent);
+            return Resistivity * Math.Max(0.05, 1 + TempCoefficient * (tempC - 20));
+        }
+
+        public static readonly WireMaterial Copper = new WireMaterial
+        {
+            Name = "copper", Resistivity = 1.724e-8, TempCoefficient = 0.00393, Density = 8960, SpecificHeat = 385,
+            MeltingPointC = 1085, LatentHeat = 205e3, Emissivity = 0.5, ArcVoltage = 13, ArcMinCurrent = 0.4
+        };
+
+        public static readonly WireMaterial Aluminium = new WireMaterial
+        {
+            Name = "aluminium", Resistivity = 2.82e-8, TempCoefficient = 0.0039, Density = 2700, SpecificHeat = 897,
+            MeltingPointC = 660, LatentHeat = 397e3, Emissivity = 0.2, ArcVoltage = 14, ArcMinCurrent = 0.4
+        };
+
+        /// <summary>Nichrome 80/20: a heating element's wire, its resistance nearly flat with temperature.</summary>
+        public static readonly WireMaterial Nichrome = new WireMaterial
+        {
+            Name = "nichrome", Resistivity = 1.10e-6, TempCoefficient = 0.0001, Density = 8400, SpecificHeat = 450,
+            MeltingPointC = 1400, LatentHeat = 290e3, Emissivity = 0.85, ArcVoltage = 15, ArcMinCurrent = 0.5
+        };
+
+        /// <summary>Tungsten: a lamp's filament (ρ ∝ T^1.2).</summary>
+        public static readonly WireMaterial Tungsten = new WireMaterial
+        {
+            Name = "tungsten", Resistivity = 5.6e-8, ResistivityExponent = 1.2, Density = 19300, SpecificHeat = 134,
+            MeltingPointC = 3422, LatentHeat = 192e3, Emissivity = 0.35, ArcVoltage = 15, ArcMinCurrent = 1.0
+        };
+
+        public static readonly WireMaterial Steel = new WireMaterial
+        {
+            Name = "steel", Resistivity = 1.43e-7, TempCoefficient = 0.0045, Density = 7850, SpecificHeat = 490,
+            MeltingPointC = 1450, LatentHeat = 270e3, Emissivity = 0.7, ArcVoltage = 15, ArcMinCurrent = 0.5
+        };
+
+        /// <summary>Tin-lead and tin alloys of fuse elements (low melting point).</summary>
+        public static readonly WireMaterial Tin = new WireMaterial
+        {
+            Name = "tin", Resistivity = 1.09e-7, TempCoefficient = 0.0045, Density = 7310, SpecificHeat = 227,
+            MeltingPointC = 232, LatentHeat = 59e3, Emissivity = 0.3, ArcVoltage = 12, ArcMinCurrent = 0.3
+        };
+
+        public static WireMaterial? Find(string? name) => (name ?? string.Empty).Trim().ToLowerInvariant() switch
+        {
+            "copper" or "bakır" or "cu" => Copper,
+            "aluminium" or "aluminum" or "alüminyum" or "al" => Aluminium,
+            "nichrome" or "nikrom" or "nicr" => Nichrome,
+            "tungsten" or "volfram" or "w" => Tungsten,
+            "steel" or "çelik" => Steel,
+            "tin" or "kalay" => Tin,
+            _ => null
+        };
+    }
+
+    /// <summary>
+    /// [tel-isinma] A wire as it is: a conductor of its material, diameter and length, in its insulation or bare, heated by
+    /// the current it carries (its resistance rising with its temperature) and cooled by the air around it (natural
+    /// convection off a horizontal cylinder, Churchill–Chu, and radiation, εσ(T⁴ − T∞⁴)). It glows as it heats (see
+    /// <see cref="Incandescence"/>); its insulation softens (105 °C), smokes (200 °C) and burns off (300 °C); past its
+    /// melting point it takes its latent heat and parts. If the current at that moment is enough to keep one, an arc
+    /// burns across the gap: its voltage is the electrodes' falls plus the column's gradient over the gap, and the falls'
+    /// power melts the ends back, so the gap grows until the circuit can no longer keep the arc (or, on AC, it goes out at
+    /// a zero crossing and stays out). A cable, a bare wire, a fuse's element and a lamp's filament are this one model.
+    /// The heat it gives off leaves for the room's air (the world's energy books it there, as a cable's).
+    /// </summary>
+    public sealed class HeatedWire : Resistor
+    {
+        private const double Sigma = 5.670374419e-8;
+
+        /// <summary>The arc column's gradient in air (V/m): about 1.5 V a millimetre for a short arc of a few amperes.</summary>
+        public const double ArcGradient = 1500;
+
+        private double _temp = double.NaN;     // °C, the conductor (and its thin insulation with it)
+        private double _melted;                // share of the conductor's latent heat taken
+        private double _gap;                   // m, between the ends once parted
+        private double _arcSign;               // +1 / −1 while an arc burns, 0 otherwise
+        private int _insulation;               // 0 sound, 1 softened, 2 smoking, 3 burnt off
+        private double _r;                     // Ω the circuit sees this step
+        private double _acceptedAt = double.NaN, _rate;
+
+        public HeatedWire(string id, int a, int b, WireMaterial material, double diameter, double length) : base(id, a, b, 0)
+        {
+            Material = material;
+            Diameter = Math.Max(1e-6, diameter);
+            Length = Math.Max(1e-5, length);
+            Resistance = ConductorResistance(20) + ContactResistance;
+        }
+
+        public WireMaterial Material { get; }
+
+        /// <summary>The conductor's diameter (m).</summary>
+        public double Diameter { get; }
+
+        public double Length { get; }
+
+        /// <summary>Insulation's thickness (m); 0 for a bare wire. PVC: k 0.19 W/(m·K), 1400 kg/m³, 1000 J/(kg·K), ε 0.9.</summary>
+        public double Insulation { get; set; }
+
+        /// <summary>Resistance of what is in series and does not heat with it: the plug contacts at both ends (Ω).</summary>
+        public double ContactResistance { get; set; }
+
+        /// <summary>
+        /// The air around it is still (a lamp's filament in its bulb: no convection, only radiation, and a fill gas's
+        /// little conduction left out).
+        /// </summary>
+        public bool InVacuum { get; set; }
+
+        /// <summary>Whether a melted wire may strike an arc (a fuse's sand quenches it: false).</summary>
+        public bool CanArc { get; set; } = true;
+
+        /// <summary>The ambient the wire cools to (°C); NaN: the simulator's.</summary>
+        public double AmbientC { get; set; } = double.NaN;
+
+        public double TemperatureC => double.IsNaN(_temp) ? 25 : _temp;
+
+        public bool Arcing => _arcSign != 0;
+
+        /// <summary>Gap between the parted ends (m).</summary>
+        public double Gap => _gap;
+
+        /// <summary>Share of the latent heat taken (0 … 1); 1 parts it.</summary>
+        public double Melted => _melted;
+
+        /// <summary>0 sound, 1 softened, 2 smoking, 3 burnt off (and a bare wire 3).</summary>
+        public int InsulationState => Insulation > 0 ? _insulation : 3;
+
+        /// <summary>The arc's voltage across the present gap (V).</summary>
+        public double ArcVoltageNow => Material.ArcVoltage + ArcGradient * _gap;
+
+        private double Area => Math.PI * Diameter * Diameter / 4;
+
+        private double OuterDiameter => Diameter + (Insulation > 0 && _insulation < 3 ? 2 * Insulation : 0);
+
+        private double ConductorResistance(double tempC) => Material.ResistivityAt(tempC) * Length / Area;
+
+        /// <summary>Heat capacity of the conductor and its insulation while it has it (J/K).</summary>
+        public double HeatCapacityNow
+        {
+            get
+            {
+                double c = Area * Length * Material.Density * Material.SpecificHeat;
+                if (Insulation > 0 && _insulation < 3)
+                {
+                    double ro = Diameter / 2 + Insulation;
+                    c += Math.PI * (ro * ro - Diameter * Diameter / 4) * Length * 1400 * 1000;
+                }
+
+                return c;
+            }
+        }
+
+        /// <summary>
+        /// Heat it gives the air at a temperature (W): free convection off its outer surface (Churchill–Chu for a horizontal
+        /// cylinder, the air's properties at the film temperature) and radiation.
+        /// </summary>
+        public double HeatLoss(double tempC, double ambientC)
+        {
+            double d = OuterDiameter, area = Math.PI * d * Length;
+            double t = tempC + 273.15, ta = ambientC + 273.15;
+            double eps = Insulation > 0 && _insulation < 3 ? 0.9 : Material.Emissivity;
+            double rad = eps * Sigma * area * (t * t * t * t - ta * ta * ta * ta);
+            if (InVacuum) return rad;
+            double dt = t - ta;
+            if (Math.Abs(dt) < 1e-9) return rad;
+            double film = Math.Max(200, 0.5 * (t + ta));
+            double k = 0.0241 * Math.Pow(film / 273.15, 0.81);          // air's conductivity
+            double nu = 1.33e-5 * Math.Pow(film / 273.15, 1.75);        // its kinematic viscosity
+            const double pr = 0.71;
+            double ra = 9.81 / film * Math.Abs(dt) * d * d * d / (nu * nu) * pr;
+            double nuss = 0.6 + 0.387 * Math.Pow(ra, 1.0 / 6) / Math.Pow(1 + Math.Pow(0.559 / pr, 9.0 / 16), 8.0 / 27);
+            nuss *= nuss;
+            return rad + nuss * k / d * area * dt;
+        }
+
+        public override void Setup(AnalogCircuit circuit)
+        {
+            // its own thermal model, below; the base's ThermalState is set from it for whoever reads one
+            Thermal = new ThermalState(1, 1);
+        }
+
+        public override void Reset()
+        {
+            _temp = double.NaN;
+            _melted = 0;
+            _gap = 0;
+            _arcSign = 0;
+            _insulation = 0;
+            _acceptedAt = double.NaN;
+            _rate = 0;
+            Voltage = Current = Power = 0.0;
+            Thermal?.Reset(25.0);
+        }
+
+        /// <summary>A new wire: cold, whole, in its insulation.</summary>
+        public override void Repair()
+        {
+            base.Repair();
+            Reset();
+        }
+
+        public override void BeginStep(StepInfo step)
+        {
+            // Resistance set to (nearly) open from outside: the cable cut or pulled out
+            if (Resistance >= 1e11 || (IsFailed && !Arcing))
+            {
+                _r = 1e12;
+                return;
+            }
+
+            _r = Math.Max(MinResistance, ConductorResistance(TemperatureC) + ContactResistance);
+        }
+
+        public override void Stamp(StampContext ctx)
+        {
+            if (Arcing && Resistance < 1e11)
+            {
+                // I = (V − s·Va)/Rs: the arc as a fixed voltage drop in its current's direction behind a small resistance
+                double g = 1.0 / ArcSeries;
+                ctx.AddConductance(A, B, g);
+                ctx.AddCurrent(A, B, -_arcSign * ArcVoltageNow * g);
+                return;
+            }
+
+            ctx.AddConductance(A, B, 1.0 / _r);
+        }
+
+        private double ArcSeries => 0.02 + ContactResistance;
+
+        public override void Accept(AcceptContext ctx)
+        {
+            double ambient = double.IsNaN(AmbientC) ? ctx.AmbientTempC : AmbientC;
+            if (double.IsNaN(_temp)) _temp = ambient;
+            Voltage = ctx.V(A, B);
+            if (Arcing && Resistance < 1e11)
+            {
+                Current = (Voltage - _arcSign * ArcVoltageNow) / ArcSeries;
+                Power = Voltage * Current;
+            }
+            else
+            {
+                Current = Voltage / _r;
+                Power = Voltage * Current;
+            }
+
+            Thermal?.Set(TemperatureC);
+            if (ctx.IsDc || ctx.Dt <= 0) return;
+            _acceptedAt = ctx.Time;
+
+            if (Arcing)
+            {
+                ArcStep(ctx, ambient);
+                return;
+            }
+
+            if (IsFailed) return;
+            Heat(Power, ctx.Dt, ambient, ctx);
+            Thermal?.Set(TemperatureC);
+        }
+
+        /// <summary>The conductor's heat over a step at the power the circuit put into it (sub-stepped where it heats fast).</summary>
+        private void Heat(double power, double dt, double ambient, AcceptContext ctx)
+        {
+            double c = HeatCapacityNow;
+            double left = dt;
+            int guard = 0;
+            _rate = 0;
+            while (left > 0 && guard++ < 2000)
+            {
+                double loss = HeatLoss(_temp, ambient);
+                // the step a tenth of the time it takes to move 20 K (or to lose its excess)
+                double net = power - loss;
+                double h = left;
+                if (Math.Abs(net) > 1e-12) h = Math.Min(h, Math.Max(1e-7, 20 * c / Math.Abs(net)));
+                double excess = Math.Abs(_temp - ambient);
+                if (loss != 0 && excess > 1e-6) h = Math.Min(h, Math.Max(1e-7, 0.2 * c * excess / Math.Abs(loss)));
+                double melt = Material.MeltingPointC;
+                if (_temp >= melt - 1e-9 && net > 0)
+                {
+                    // at the melting point: the heat goes into melting it
+                    double latent = Area * Length * Material.Density * Material.LatentHeat;
+                    double need = (1 - _melted) * latent;
+                    double got = net * h;
+                    if (got >= need)
+                    {
+                        _melted = 1;
+                        Part(ctx, power);
+                        return;
+                    }
+
+                    _melted += got / latent;
+                    _temp = melt;
+                }
+                else
+                {
+                    double next = _temp + net * h / c;
+                    if (next > melt && _temp < melt)
+                    {
+                        // up to the melting point; the rest of the step melts it
+                        double hm = (melt - _temp) * c / net;
+                        _temp = melt;
+                        left -= hm;
+                        continue;
+                    }
+
+                    _temp = next;
+                }
+
+                left -= h;
+                _rate = net / c;
+                Insulate(ctx);
+            }
+        }
+
+        private void Insulate(AcceptContext ctx)
+        {
+            if (Insulation <= 0 || _insulation >= 3) return;
+            int now = _temp >= 300 ? 3 : _temp >= 200 ? 2 : _temp >= 105 ? 1 : 0;
+            while (_insulation < now)
+            {
+                _insulation++;
+                var (code, tr, en) = _insulation switch
+                {
+                    1 => (EventCodes.InsulationSoftened, $"yalıtımı {TemperatureC:F0} °C'de yumuşadı", Invariant($"insulation softened at {TemperatureC:F0} °C")),
+                    2 => (EventCodes.InsulationSmoking, $"yalıtımı {TemperatureC:F0} °C'de dumanlanıyor", Invariant($"insulation smoking at {TemperatureC:F0} °C")),
+                    _ => (EventCodes.InsulationBurnt, $"yalıtımı {TemperatureC:F0} °C'de yandı, tel çıplak", Invariant($"insulation burnt off at {TemperatureC:F0} °C, the wire is bare"))
+                };
+                ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.Warning, code, tr, en));
+            }
+        }
+
+        /// <summary>It melts through: the circuit opens, or an arc takes the current on if there is enough of it.</summary>
+        private void Part(AcceptContext ctx, double power)
+        {
+            if (!ctx.EnableDamage)
+            {
+                _melted = 0.999;
+                return;
+            }
+
+            double amps = Math.Abs(Current);
+            Fail(FailureMode.Open, EventCodes.WireMelted, $"{amps:F2} A ile eriyip koptu ({Material.MeltingPointC:F0} °C)",
+                Invariant($"melted through at {amps:F2} A ({Material.MeltingPointC:F0} °C)"), ctx);
+            _temp = Material.MeltingPointC;
+            _gap = 0;
+            if (CanArc && amps >= Material.ArcMinCurrent && Math.Abs(Voltage) + amps * _r > 0)
+            {
+                _arcSign = Current >= 0 ? 1 : -1;
+                ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.StateChange, EventCodes.ArcStruck,
+                    $"kopan uçlar arasında {amps:F1} A'lik ark", Invariant($"an arc of {amps:F1} A across the parted ends")));
+            }
+        }
+
+        /// <summary>An arc's step: the falls' heat melts the ends back; out below its least current or once reversed.</summary>
+        private void ArcStep(AcceptContext ctx, double ambient)
+        {
+            double along = _arcSign * Current;   // in the arc's own direction
+            if (along < Material.ArcMinCurrent)
+            {
+                _arcSign = 0;
+                Current = Power = 0;
+                ctx.RequestDiscontinuity();
+                ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.StateChange, EventCodes.ArcOut,
+                    Invariant($"ark söndü (aralık {_gap * 1000:F1} mm)"), Invariant($"the arc went out (gap {_gap * 1000:F1} mm)")));
+                return;
+            }
+
+            // the electrodes' falls (Va·I) melt the ends back: the gap grows by the conductor they melt from room heat
+            double perVolume = Material.Density * (Material.SpecificHeat * Math.Max(0, Material.MeltingPointC - ambient) + Material.LatentHeat);
+            _gap += Material.ArcVoltage * along * ctx.Dt / (perVolume * Area);
+            _gap = Math.Min(_gap, 0.1);
+        }
+
+        /// <summary>
+        /// A step ends where the wire would reach its melting point (and every tenth of a millisecond while an arc burns), so
+        /// it parts when it would and not at the end of a long step.
+        /// </summary>
+        public override double NextBreakpoint(double time)
+        {
+            if (Arcing) return time + 1e-4;
+            if (IsFailed || double.IsNaN(_acceptedAt) || _rate <= 0 || double.IsNaN(_temp)) return double.PositiveInfinity;
+            double t = _acceptedAt + (Material.MeltingPointC - _temp) / _rate;
+            return t > time ? t : double.PositiveInfinity;
+        }
+
+        /// <summary>Light it gives off in the visible (W), from its surface at its temperature.</summary>
+        public double VisibleLight
+        {
+            get
+            {
+                if (IsFailed && !Arcing) return 0;
+                double eps = Insulation > 0 && _insulation < 3 ? 0.9 : Material.Emissivity;
+                return eps * Math.PI * OuterDiameter * Length * Incandescence.VisibleExitance(TemperatureC);
+            }
+        }
+
+        public override void Report(ISignalSink sink)
+        {
+            sink.Write(Id, "V", Voltage);
+            sink.Write(Id, "I", Current);
+            sink.Write(Id, "P", Power);
+            sink.Write(Id, "R", Arcing ? ArcSeries : _r);
+            sink.Write(Id, "T", TemperatureC);
+            sink.Write(Id, "GLOW", VisibleLight);
+            sink.Write(Id, "ARC", Arcing ? 1.0 : 0.0);
+            sink.Write(Id, "GAP", _gap);
+            sink.Write(Id, "MELT", _melted);
+        }
+
+        /// <summary>A world cable: copper of its gauge in PVC (0.25 of its diameter thick, at least 0.2 mm), plus its plugs.</summary>
+        public static HeatedWire Cable(string id, int a, int b, double awg, double length, double contactResistance)
+        {
+            double area = Sandbox.WorldCable.CrossSection(awg), d = Math.Sqrt(4 * area / Math.PI);
+            return new HeatedWire(id, a, b, WireMaterial.Copper, d, length)
+            {
+                Insulation = Math.Max(0.2e-3, 0.25 * d),
+                ContactResistance = contactResistance,
+                Resistance = WireMaterial.Copper.ResistivityAt(20) * Math.Max(1e-5, length) / area + contactResistance
+            };
+        }
+    }
+
+    /// <summary>
+    /// [tel-isinma] A hot surface's glow: Planck's law over the visible band, and the colour it is seen in. A body is
+    /// first seen dull red around 525 °C (Draper point), turns orange, yellow and white as it heats.
+    /// </summary>
+    public static class Incandescence
+    {
+        private const double H = 6.62607015e-34, C = 2.99792458e8, K = 1.380649e-23;
+
+        /// <summary>Spectral exitance of a black body (W/m² per metre of wavelength).</summary>
+        public static double Planck(double lambda, double kelvin)
+        {
+            double x = H * C / (lambda * K * kelvin);
+            if (x > 700) return 0;
+            return 2 * Math.PI * H * C * C / Math.Pow(lambda, 5) / (Math.Exp(x) - 1);
+        }
+
+        /// <summary>A black body's exitance between 380 and 780 nm at a temperature (W/m²).</summary>
+        public static double VisibleExitance(double tempC)
+        {
+            double t = tempC + 273.15;
+            if (t < 600) return 0;
+            double sum = 0;
+            const int n = 40;
+            for (int i = 0; i < n; i++)
+            {
+                double l = 380e-9 + (i + 0.5) * 400e-9 / n;
+                sum += Planck(l, t);
+            }
+
+            return sum * 400e-9 / n;
+        }
+
+        // CIE 1931 colour matching functions, the multi-lobe Gaussian fit of Wyman, Sloan and Shirley (2013); λ in nm
+        private static double G(double l, double mu, double s1, double s2)
+        {
+            double t = (l - mu) / (l < mu ? s1 : s2);
+            return Math.Exp(-0.5 * t * t);
+        }
+
+        private static double Xbar(double l) => 1.056 * G(l, 599.8, 37.9, 31.0) + 0.362 * G(l, 442.0, 16.0, 26.7) - 0.065 * G(l, 501.1, 20.4, 26.2);
+        private static double Ybar(double l) => 0.821 * G(l, 568.8, 46.9, 40.5) + 0.286 * G(l, 530.9, 16.3, 31.1);
+        private static double Zbar(double l) => 1.217 * G(l, 437.0, 11.8, 36.0) + 0.681 * G(l, 459.0, 26.0, 13.8);
+
+        /// <summary>A black body's CIE XYZ (unnormalised; Y is its luminance's measure) at a temperature.</summary>
+        public static (double X, double Y, double Z) Xyz(double tempC)
+        {
+            double t = tempC + 273.15, x = 0, y = 0, z = 0;
+            for (double l = 380; l <= 780; l += 5)
+            {
+                double p = Planck(l * 1e-9, t);
+                x += p * Xbar(l);
+                y += p * Ybar(l);
+                z += p * Zbar(l);
+            }
+
+            return (x, y, z);
+        }
+
+        /// <summary>
+        /// The colour a glowing body is seen in (sRGB, gamma-encoded, the brightest channel 1) with how bright it reads (0
+        /// cold … 1 white-hot): its black-body XYZ in sRGB's primaries, and its luminance on a log scale from Draper's point
+        /// (≈ 800 K, first seen in the dark) to ≈ 2800 K.
+        /// </summary>
+        public static (double R, double G, double B, double Strength) Glow(double tempC)
+        {
+            double t = tempC + 273.15;
+            if (t < 750) return (0, 0, 0, 0);
+            var (x, y, z) = Xyz(tempC);
+            double r = Math.Max(0, 3.2406 * x - 1.5372 * y - 0.4986 * z);
+            double g = Math.Max(0, -0.9689 * x + 1.8758 * y + 0.0415 * z);
+            double b = Math.Max(0, 0.0557 * x - 0.2040 * y + 1.0570 * z);
+            double m = Math.Max(r, Math.Max(g, b));
+            if (m <= 0) return (0, 0, 0, 0);
+            static double Gamma(double c) => c <= 0.0031308 ? 12.92 * c : 1.055 * Math.Pow(c, 1 / 2.4) - 0.055;
+            double y0 = Xyz(800 - 273.15).Y, y1 = Xyz(2800 - 273.15).Y;
+            double s = y <= y0 ? 0 : Math.Min(1, Math.Log(y / y0) / Math.Log(y1 / y0));
+            return (Gamma(r / m), Gamma(g / m), Gamma(b / m), s);
+        }
+    }
+}

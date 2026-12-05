@@ -37,14 +37,14 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// <summary>Body temperature at which the part burns open.</summary>
         public double MaxTempC { get; set; } = 250.0;
 
-        public ThermalState? Thermal { get; private set; }
+        public ThermalState? Thermal { get; protected set; }
 
         /// <summary>Its body's heat capacity (J/K); NaN: a few seconds' time constant at its rating (a component's).</summary>
         public double HeatCapacity { get; set; } = double.NaN;
 
-        public double Voltage { get; private set; }
-        public double Current { get; private set; }
-        public double Power { get; private set; }
+        public double Voltage { get; protected set; }
+        public double Current { get; protected set; }
+        public double Power { get; protected set; }
         public double EffectiveResistance => _effective;
 
         public override void Setup(AnalogCircuit circuit)

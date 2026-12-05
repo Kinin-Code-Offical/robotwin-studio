@@ -1287,9 +1287,12 @@ namespace RobotWin.Studio.World
         public (double Current, bool Burned, double Power) CableState(WorldCable cable)
         {
             if (Circuit == null || Simulator == null || !Circuit.CableDevices.TryGetValue(cable.Id, out var r)) return (0, false, 0);
+            // [tel-isinma] the current the circuit solved (an arc's too); burnt: insulation burnt off or copper melted
+            var hw = r as RobotTwin.CoreSim.Analog.Devices.HeatedWire;
             double v = Simulator.NodeVoltage(r.A) - Simulator.NodeVoltage(r.B);
-            double i = r.IsFailed ? 0 : v / Math.Max(1e-9, r.Resistance);
-            return (i, r.IsFailed, i * i * r.Resistance);
+            double i = r.IsFailed && !(hw?.Arcing ?? false) ? 0 : hw != null ? hw.Current : v / Math.Max(1e-9, r.Resistance);
+            bool burnt = r.IsFailed || (hw != null && hw.Insulation > 0 && hw.InsulationState >= 3);
+            return (i, burnt, Math.Abs(v * i));
         }
 
         /// <summary>

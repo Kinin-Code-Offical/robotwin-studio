@@ -1150,13 +1150,25 @@ namespace RobotTwin.CoreSim.Automation
             };
             if (Circuit != null && Simulator != null && Circuit.CableDevices.TryGetValue(c.Id, out var r))
             {
-                double v = r.IsFailed ? 0 : Simulator.NodeVoltage(r.A) - Simulator.NodeVoltage(r.B);
-                double i = r.IsFailed ? 0 : v / Math.Max(1e-9, r.Resistance);
+                // [tel-isinma] the current the circuit solved (an arc's too), the copper's temperature and its insulation
+                var hw = r as Analog.Devices.HeatedWire;
+                bool open = r.IsFailed && !(hw?.Arcing ?? false);
+                double v = open ? 0 : Simulator.NodeVoltage(r.A) - Simulator.NodeVoltage(r.B);
+                double i = open ? 0 : hw != null ? hw.Current : v / Math.Max(1e-9, r.Resistance);
                 o["current_a"] = J.N(i);
                 o["drop_v"] = J.N(v);
-                o["power_w"] = J.N(i * i * r.Resistance);
+                o["power_w"] = J.N(Math.Abs(v * i));
                 o["resistance_ohm"] = J.N(r.EffectiveResistance);
-                o["burnt"] = r.IsFailed;
+                if (hw != null)
+                {
+                    o["temperature_c"] = J.N(hw.TemperatureC);
+                    o["insulation"] = hw.InsulationState switch { 0 => "sound", 1 => "softened", 2 => "smoking", _ => "burnt" };
+                    o["melted"] = hw.IsFailed;
+                    o["arcing"] = hw.Arcing;
+                }
+
+                // burnt: its insulation burnt off, or its copper melted through
+                o["burnt"] = r.IsFailed || (hw != null && hw.Insulation > 0 && hw.InsulationState >= 3);
                 if (r.IsFailed) o["failure"] = r.FailureReason;
             }
 

@@ -101,7 +101,7 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
-        public void ThinCableAcrossALipoBurnsOpen()
+        public void ThinCableAcrossALipoOverheatsItsInsulationButHolds()
         {
             var world = new WorldDocument();
             var bat = world.AddComponent(Lib, "bat-2s-lipo", new WorldPose());
@@ -112,16 +112,16 @@ namespace RobotTwin.CoreSim.Tests
             var wc = WorldCompiler.Compile(world, Lib, c => 0.5);
             var sim = new AnalogSimulator(wc.Compiled.Circuit, new AnalogOptions { MaxStep = 1e-3, EnableDamage = true });
             sim.Initialize(InitialState.OperatingPoint);
-            double burnedAt = double.NaN;
-            for (double t = 0; t < 30 && double.IsNaN(burnedAt); t += 0.01)
-            {
-                sim.Step(0.01);
-                if (wc.CableDevices.Values.Any(c => c.IsFailed)) burnedAt = sim.Time;
-            }
-
+            // [tel-isinma] ~5 A is five times its rating but under the ≈ 10 A its 0.25 mm of copper fuses at (Preece): it
+            // settles hot enough to soften its PVC, and still carries the current
+            for (double t = 0; t < 30; t += 0.05) sim.Step(0.05);
+            var wire = wc.CableDevices.Values.OfType<HeatedWire>().First();
             foreach (var e in sim.Events.Take(5)) _out.WriteLine(e.ToString());
-            _out.WriteLine($"AWG30 ampacity {WorldCable.Ampacity(30):F2} A, burned at {burnedAt:F2} s");
-            Assert.False(double.IsNaN(burnedAt), "an AWG 30 wire carrying ~7 A must burn");
+            _out.WriteLine($"AWG30 ampacity {WorldCable.Ampacity(30):F2} A; after 30 s {wire.TemperatureC:F0} °C at {wire.Current:F2} A, insulation {wire.InsulationState}");
+            Assert.Contains(sim.Events, e => e.Code == EventCodes.InsulationSoftened);
+            Assert.InRange(wire.TemperatureC, 105, 300);
+            Assert.False(wire.IsFailed, "its copper holds");
+            Assert.True(Math.Abs(wire.Current) > 4);
         }
 
         [Fact]

@@ -10,7 +10,8 @@ namespace RobotTwin.CoreSim.Tests
     /// [cable-heat] A 3S LiPo shorted through 20 cm of wire, as a slip of a battery lead does. A cable heats with its own
     /// copper and insulation: AWG 30 (0.05 mm²) burns within milliseconds, AWG 12 (3.3 mm²) carries the short for seconds.
     /// Every cable had a 4 s time constant at its rating and a Dupont socket's 25 mΩ at each end, so AWG 12 burnt under a
-    /// second while its contacts made eight times the heat of its copper.
+    /// second while its contacts made eight times the heat of its copper. [tel-isinma] Burnt is its insulation burnt off
+    /// (300 °C); the copper melts through later, or not at all below its fusing current.
     /// </summary>
     public class CableShortTests
     {
@@ -25,38 +26,40 @@ namespace RobotTwin.CoreSim.Tests
             return r["result"]!;
         }
 
-        /// <summary>When the cable burnt (s; NaN: it held for <paramref name="seconds"/>) and its current at the start (A).</summary>
-        private (double BurntAt, double Current) Short(int awg, double seconds, double dt)
+        /// <summary>
+        /// When the cable burnt (its insulation, s; NaN: it held for <paramref name="seconds"/>), when its copper melted through
+        /// (NaN: it did not) and its current at the start (A).
+        /// </summary>
+        private (double BurntAt, double MeltedAt, double Current) Short(int awg, double seconds, double dt)
         {
             using var s = new ApiSession();
             Ok(s, "world.load", "{\"example\":\"empty\",\"firmware\":false}");
             Ok(s, "world.edit", "{\"ops\":[{\"op\":\"add_part\",\"part\":\"bat-3s-lipo\",\"name\":\"Bat\"},{\"op\":\"connect\",\"a\":\"Bat:+\",\"b\":\"Bat:-\",\"awg\":" + awg + ",\"length\":0.2}]}");
-            double first = double.NaN;
-            for (double t = dt; t <= seconds + 1e-9; t += dt)
+            double first = double.NaN, burnt = double.NaN, melted = double.NaN;
+            for (double t = dt; t <= seconds + 1e-9 && double.IsNaN(melted); t += dt)
             {
                 Ok(s, "sim.step", "{\"dt\":" + dt.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\"steps\":1}");
                 var c = ((JsonArray)Ok(s, "cable.list"))[0]!;
                 if (double.IsNaN(first)) first = (double)c["current_a"]!;
-                if ((bool)c["burnt"]!)
-                {
-                    _out.WriteLine($"AWG {awg}: {first:0} A, burnt at {t:0.000} s");
-                    return (t, first);
-                }
+                if (double.IsNaN(burnt) && (bool)c["burnt"]!) burnt = t;
+                if ((bool)c["melted"]!) melted = t;
             }
 
-            _out.WriteLine($"AWG {awg}: {first:0} A, held {seconds} s");
-            return (double.NaN, first);
+            _out.WriteLine($"AWG {awg}: {first:0} A, insulation burnt at {burnt:0.000} s, copper melted at {melted:0.000} s (of {seconds} s)");
+            return (burnt, melted, first);
         }
 
         [Fact]
         public void AThinLeadBurnsInMillisecondsAndABatteryLeadInSeconds()
         {
-            var thin = Short(30, 0.2, 0.002);
+            var thin = Short(30, 1.0, 0.002);
             Assert.InRange(thin.Current, 50, 90);   // 11.1 V over the pack's 60 mΩ, 2 × 25 mΩ of Dupont and 68 mΩ of copper
-            Assert.InRange(thin.BurntAt, 0.004, 0.06);   // ≈ 10 kK/s in its 0.09 g of copper and its insulation
+            Assert.InRange(thin.BurntAt, 0.02, 0.15);   // ≈ 5 kK/s to 300 °C in its 0.09 g of copper and its insulation
+            Assert.InRange(thin.MeltedAt, thin.BurntAt, 1.0);   // seven times its fusing current: the copper parts soon after
             var thick = Short(12, 8, 0.05);
             Assert.InRange(thick.Current, 150, 230);   // the pack's resistance holds it: the lead and its XT60s are 1.6 mΩ
-            Assert.InRange(thick.BurntAt, 1.5, 6);   // ≈ 40 K/s at 300 A in its 2.3 g of copper and 1.1 g of PVC
+            Assert.InRange(thick.BurntAt, 1.5, 7);   // ≈ 40 K/s at 200 A in its 2.3 g of copper and 1.1 g of PVC
+            Assert.True(double.IsNaN(thick.MeltedAt), "below its ≈ 235 A fusing current (Preece) the copper holds");
         }
 
         [Fact]
