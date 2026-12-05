@@ -33,8 +33,20 @@ iç içe geçen parça varsa hata göstermeli; boşluk varsa sorun yok." Ve: "Am
   "Hizala" aracı (`Pages/WorldPage.Mates.cs`).
 - Eklem aracı (B): gövdeye sabitle, menteşe, kızak, servo başlığına ya da mile tak (`Pages/WorldPage.CableTable.cs`).
 - Nesnenin kendi döndürme noktası var (`cap-nokta`).
-- Girişim yalnız kutularla bakılıyor (`ModelPage.Interpenetrating`): gerçek geometriyle değil; boşluk ve geçme yok.
-- Ölçme yalnız parça sayfasında var; iki parça arasında ölçülemiyor.
+- Çekirdek büyük ölçüde hazır:
+  - bağ çözücü (`WorldMates.Solve`: durum, toplam serbestlik, artık hata, sorunlu bağlar);
+  - bağ önerisi (`WorldMates.Likely`);
+  - bağdan ekleme dönüşümü (`WorldMates.JointFor`);
+  - gerçek geometriyle çakışma (`Sandbox/Interference.cs`: çiftler, ortak hacim, merkez); montajda kendiliğinden
+    hesaplanıp görünümde işaretleniyor;
+  - boşluk doğrulama (`Sandbox/Clearance.cs`) ve delik hizası (`Sandbox/HoleAlignment.cs`).
+- Bunlar dünya sayfasının genel "Değerlendir" ve "Bağla" gruplarına gömülü; montaj ile dünya aynı ortamı kullanıyor.
+- Eksikler:
+  - parça başına serbestlik ve serbest eksende sürükleme;
+  - mil–delik geçme sınıfı ve "tam geçirme";
+  - iki parça arasında ölçme (cetvel yalnız parça sayfasında);
+  - ağaçta Bağlar klasörü ve serbestlik işareti.
+- (Parça sayfasındaki `ModelPage.Interpenetrating` yalnız kutularla bakar; montajın çakışması ondan ayrıdır.)
 - Kullanıcıya görünen metinlerde "robot" geçiyor: "Robot eklendi", "Robotu kaldır", "robot belgesi", "Açık dünyaya
   robot olarak koy", "{0} robot ya da kart eskide" ve benzerleri.
 
@@ -107,6 +119,49 @@ iç içe geçen parça varsa hata göstermeli; boşluk varsa sorun yok." Ve: "Am
 - Programı tanıtan metinler de mühendislik ortamı diye anlatır: Hakkında ("… açık dünyada robot simülasyonu" yazıyor),
   README, GitHub açıklaması, kurulum ve ilk açılış rehberi ("İlk robot rehberi", "Tebrikler, ilk robotunuz çalıştı!").
 
+## İnceleme: kurulu bir CAD programının montaj ekranları (5 Aralık)
+
+Programın örnek menteşe montajı (iki kanat ve pim) bir kopyadan açıldı. Görülenler:
+
+- **İki şerit sekmesi.**
+  - Montaj sekmesi: bileşen ekle, bağ, bileşeni taşı, doğrusal çoğaltma, bağlantı elemanları, referans geometrisi,
+    malzeme listesi, patlatma görünümü.
+  - Hesapla sekmesi: girişim algılama, boşluk doğrulama, delik hizalama, kütle özellikleri, ölçüm.
+  - Tasarım ile denetim ayrı duruyor.
+- **Bağ paneli.**
+  - En üstte bir seçim kutusu var; iki öğe seçilir.
+  - Bağ türleri üç sekmede:
+    - Standart: çakışık, paralel, dik, teğet, eş merkezli, kilitle, mesafe, açı;
+    - Gelişmiş: profil merkezi, simetrik, genişlik, yol, doğrusal bağlayıcı, sınırlı mesafe ya da açı;
+    - Makine: kam, yuva, menteşe, dişli, kremayer–pinyon, vida, kardan mafsalı.
+  - Mesafe ve açının değer kutuları var. Hizalama yönü iki düğmeyle değişir (aynı yön, ters yön).
+  - Altta bu oturumda kurulan bağların listesi ve önizleme seçeneği var.
+- **Ağaç.**
+  - Her parçanın adının önünde serbestlik işareti: sabit, eksik tanımlı, fazla tanımlı.
+  - Ayrı bir Bağlar klasörü var. Her satırda türün simgesi, tür ve numara, bağlanan iki parça yazar.
+- **Girişim algılama.**
+  - İncelenecek parçalar seçilir, Hesapla'ya basılır.
+  - Sonuç listesinde her çift ve kesişim hacmi yer alır. Bir çift yok sayılabilir, sonuçlar kaydedilebilir.
+  - Seçenekler: yüzey teması girişim sayılsın mı; girişen parçalar şeffaf olsun mu; girişmeyen parçalar tel kafes,
+    gizli ya da şeffaf mı görünsün.
+  - Sonuç yoksa "girişim yok" yazar.
+- **Boşluk doğrulama** ve **delik hizalama** ayrı komutlar: seçilen parçalar arasındaki en küçük boşluk bir eşikle
+  karşılaştırılır; parçalar arasında hizasız delikler bulunur.
+- **Ölçüm** küçük, yüzen bir pencere:
+  - simge şeridinde birim, merkez/en kısa/en uzun mesafe, XYZ, noktadan noktaya ve geçmiş var;
+  - seçilen öğelerin sonucu pencerede ve görünümde etiket olarak çıkar.
+
+**Bizde uygulanışı.**
+- Şerit, ikonlarla iki grupta: tasarım (Bağla, Taşı, Sabitle, Patlat) ve denetim (Girişim, Boşluk, Ölç, Kütle).
+- Bağ paneli denetçide açılır:
+  - seçim kutusu iki öğeyi gösterir;
+  - türler üç ikon grubunda (Standart, Gelişmiş, Makine);
+  - en olası tür önerilir;
+  - değer kutuları ve hizalama yönü düğmesi vardır.
+- Ağaçta parça satırının başında serbestlik işareti ve ayrı bir Bağlar klasörü olur.
+- Girişim ve boşluk sonuçları denetçide liste olur: tıklanınca o çift görünür, istenirse yok sayılır.
+- Ölçüm görünümün köşesinde küçük bir kart olur; sonuç görünümde etiket olarak çıkar.
+
 ## Sıra
 
 1. Sözcükler. Montaj belgesi (+ → Montaj, gezginden sürükle-bırak, Montaja ekle) zaten çalışıyor; gönderilir.
@@ -119,6 +174,15 @@ iç içe geçen parça varsa hata göstermeli; boşluk varsa sorun yok." Ve: "Am
 
 Arayüz adımlarından önce, ekran düzenini uydurmamak için kurulu bir CAD programının montaj ekranları incelenir:
 bağ seçimi, bağ listesi, girişim ve ölçme pencereleri.
+
+## Durum (5 Aralık akşam)
+
+- 1. adım: sözcükler (test oturumu, a6304f12) ve montaj belgesi tamam.
+- 2. adım tamam: montaj ortamı (Dünyada dene, gizlenen çalıştırma araçları ve sekmeler, Bağ kur başta, Sabitle,
+  denetimler montajda); dünyada bağ yok; bağla aracında hedef ağaçtan seçilebilir.
+- Fizik oturumu sözleşmeleri gönderdi (72bf85f8): `MateSolver`, `AssemblyFit`, `AssemblyMass`, `MatesToJoints`,
+  `AssemblyInterference`, `WorldMate.PressFit`.
+- Sırada: ağaçta Bağlar klasörü ve serbestlik işareti, bağ paneli (seçim kutusu, türler, öneri, hizalama), cetvel.
 
 ## Test
 
@@ -137,27 +201,21 @@ uca testi ana oturum yapıyor.
 | Oturum | Sahip olduğu | Dosyalar |
 |---|---|---|
 | Ana | montaj ortamının arayüzü (şerit, Bağlar klasörlü ağaç, Dünyada dene), yüz/kenar/eksen seçimi, bağ aracı, cetvel ve girişim panelleri, metinler, birleştirme, uçtan uca test | `Studio/RobotWin.Studio/Pages/WorldPage*`, `World/WorldScene*`, `MainWindow*`, `Shell/*` |
-| Fizik | bağ çözücü, serbestlik sayımı, bağdan ekleme dönüşüm, gerçek geometriyle girişim, mil–delik boşluğu, kütle ve ağırlık merkezi | `CoreSim/src/RobotTwin.CoreSim/Sandbox/WorldMates*.cs` ve yeni `Assembly*.cs`, testleri |
+| Fizik | çözücünün eksikleri (parça başına serbestlik, sürükleme), mil–delik geçme, mekanik bağların eklem karşılığı, çakışmanın doğrulanması | `CoreSim/src/RobotTwin.CoreSim/Sandbox/WorldMates*.cs`, `Interference.cs`, yeni `AssemblyFit.cs`, testleri |
 | Test | "robot" metinlerinin montaja çevrilmesi (kod ve en.json), montaj e2e denetimi (`--fault montaj-ortam`), hazır projelerin yeni ortamda sıfırdan kurulması | `Studio/RobotWin.Studio/Lang/en.json` ilgili satırları, `MainWindow.NavCheck.cs` ve yeni e2e dosyası, `docs/gelistirici/test/` |
 
 ### Sözleşmeler (CoreSim, fizik oturumu yazar, ana oturum kullanır)
 
-- `MateSolver.Solve(WorldDocument w, ISet<string>? fixedIds = null)`:
-  - verir: `MateSolveResult`;
-  - `Solved` (bool); her bağ için `MateState` (Satisfied, Unsolved, OverDefined) ve artık hata;
-  - her nesne için serbestlik sayısı ve serbest eksenleri.
-  - Nesnelerin konumunu yerinde değiştirir.
-- `MateSolver.Drag(WorldDocument w, string objectId, Vec3 targetPoint)`: sürüklenen parçayı yalnız serbest eksenlerinde
-  hedefe yaklaştırır, bağlı parçaları da çözer.
-- `AssemblyInterference.Find(WorldDocument w, AssemblyGeometry geometry)`: `InterferencePair` listesi verir.
-  - Her çift: `A`, `B`, `VolumeM3`, kesişim kutusu.
-  - "Bilerek sıkı" işaretli bağların çiftleri atlanır.
+Var olanların üzerine kurulur, yeniden yazılmaz.
+
+- `WorldMates.Solve` nesne başına serbestlik de verir: her nesnenin kalan serbestlik sayısı ve serbest eksenleri.
+- `WorldMates.Drag(WorldDocument w, string objectId, Vec3 target)`: sürüklenen parça yalnız serbest eksenlerinde
+  hedefe yaklaşır, bağlı parçalar yeniden çözülür.
 - `AssemblyFit.Of(WorldDocument w, WorldMate concentric)`:
   - verir: `FitResult`, içinde `Kind` (Clearance, Transition, Interference), `AmountM` ve mil ile deliğin çapları;
   - `ThroughOk` (mil delikten geçiyor mu), `Reason`.
-- `MatesToJoints.Convert(WorldDocument montaj)`: montaj dünyaya konarken bağları eklemlere çevirir (tablo yukarıda).
-  `WorldRobots.Place` bunu çağırır.
-- `AssemblyMass.Of(WorldDocument w)`: toplam kütle, ağırlık merkezi, eylemsizlik.
+- `WorldMates.JointFor` mekanik bağların hepsini kapsar: menteşe, kızak, dişli ya da oran, motor ya da servo başlığı.
+- `Interference`, bilinen kesişim hacimli testlerle doğrulanır.
 
 ### Kurallar
 

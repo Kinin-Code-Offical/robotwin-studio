@@ -80,3 +80,28 @@ Kurulum: geliştirme derlemesi, `ROBOTWIN_PROFILE` ile ayrı bir test profili (k
    - Denetçiye tıklanamıyordu: sebep RobotWin değil, ekranın sağ üstündeki Claude penceresi tıklamaları alıyordu.
    - M1 tabana sabitlendi, Kol 1 M1'in başlığına takıldı. Montaj ile dünyanın aynı sayfayı paylaştığı görüldü;
      kullanıcıyla montaj ortamı tasarlandı (`docs/gelistirici/tasarim/montaj-ortami.md`). Kalan adımlar o ortamda.
+9. Montaj ortamında kurulum (üçüncü tur, ayrı montaj ortamı):
+   - Montaj açılınca Çalıştır, adım, kayıt ve hız yerine "Dünyada dene"; palette Ortam, Betik, Arazi yok; şeritte
+     Sabitle; bağlama grubunun başında Bağ kur.
+   - Uygulama açılırken montaj gezginden önce kurulduğu için parça adları yine "Arm 1, Base" diye çevrildi.
+     **Düzeltildi:** kullanıcının parça dosyasından gelen gövdeler hiç çevrilmez.
+   - 3 mm'lik ince kol görünümde seçilemiyordu: tıklama arkadaki tabana gitti. **Düzeltildi:** bağla aracı açıkken
+     hedef sahne ağacından da seçilir.
+   - Ağaçta bir satırı başka satırın üstüne sürüklemek (takmak) çalışmadı. *İncelenecek.*
+   - Kinematik paneli açıklama cümlesi gösteriyor, "Zincir:" Türkçe kalmış. *Açık.*
+   - Kurulan zincir: Taban › M1 › Kol 1 (başlıkta) › M2 › Kol 2 (başlıkta), 4 bağlantı, 6 kablo; kaydedildi.
+   - Dünyada dene: projede yeni bir dünya açıldı, montaj dosyasına bağlı olarak kondu; Çalıştır'la kollar
+     tarandı.
+10. Kıyas (`docs/gelistirici/test/kiyas/servo-kol/`): şablon dünyası API'den (`world.load {example: servo-arm}`),
+    sıfırdan kurulanın dünyası projeden; ikisi aynı başsız deneyle (8 s, 10 ms örnek, kod çalışıyor).
+
+    | Ölçüm | Şablon | Sıfırdan |
+    |---|---|---|
+    | Kol 1 dönüş aralığı | 176,4° | 176,7° |
+    | Kol 1 dönüş periyodu | 3,435 s | 3,435 s |
+    | Kol 2 dönüş aralığı | 265,0° | 265,4° |
+    | Kol 2 dönüş periyodu | 3,434 s | 3,434 s |
+    | Kol 2 ortalama yükseklik | 83,4 mm | 86,6 mm |
+
+    Hareket şablonla aynı (fark %1'in altında). Yükseklik farkı M2'nin kolun üstüne elle 3 mm yüksek konmasından:
+    konumlar elle yazıldı; bağ aracı (yüz yüze) gelince bu fark kalmayacak.

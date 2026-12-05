@@ -33,6 +33,13 @@ namespace RobotWin.Studio.Pages
 
         private void SetTool(WorldTool tool)
         {
+            if (tool == WorldTool.Mate && World?.IsAssembly != true)
+            {
+                // [montaj-ortami] mates are an assembly's: a world takes its parts already put together
+                W.Status = Lang.T("Bağlar montajda kurulur");
+                return;
+            }
+
             Scene.Tool = tool;
             ToolSelect.IsChecked = tool == WorldTool.Select;
             ToolCable.IsChecked = tool is WorldTool.Cable or WorldTool.Joint or WorldTool.Mate;   // [toolbar] the connect group
@@ -269,7 +276,7 @@ namespace RobotWin.Studio.Pages
                 case Key.F5:
                     if (mods.HasFlag(ModifierKeys.Shift)) StopSimulation();
                     else if (ctrl) OpenAnalysis();
-                    else Run();
+                    else RunOrTry();
                     break;
                 default:
                     return;

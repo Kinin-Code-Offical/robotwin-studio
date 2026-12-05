@@ -352,30 +352,7 @@ namespace RobotWin.Studio.Pages
             more.Children.Add(Action("Projeden güncelle", () => mw.SyncMontaj(tab, quiet: false), "Devre, PCB ve koddaki değişiklikleri getirir (montaj açılınca kendiliğinden de yapılır)"));
             Inspector.Children.Add(more);
 
-            Inspector.Children.Add(Caption("Denemek için ortam"));
-            var env = new ComboBox { ToolTip = null };
-            foreach (var (key, name) in new[] { ("", "Atölye (düz masa)"), ("empty", "Boş zemin"), ("oval", "Oval çizgi pisti"), ("eight", "Sekiz çizgi pisti"), ("obstacles", "Engelli alan"), ("ramps", "Rampalı alan") })
-                env.Items.Add(new ComboBoxItem { Content = name, Tag = key });
-            env.SelectedIndex = -1;
-            env.Text = world.Environment.Name;
-            env.SelectionChanged += (_, _) =>
-            {
-                if (env.SelectedItem is not ComboBoxItem { Tag: string key }) return;
-                Edit("Ortam: " + ((ComboBoxItem)env.SelectedItem).Content, () =>
-                {
-                    var spec = key.Length == 0
-                        ? new RobotTwin.CoreSim.Mechanics.WorldSpec { Name = "Atölye", Width = 4, Depth = 3, Walls = false, Track = "none" }
-                        : RobotTwin.CoreSim.Mechanics.WorldSpec.FromPreset(key);
-                    if (key.Length > 0) spec.Name = RobotTwin.CoreSim.Mechanics.Arena.Create(key).Name;
-                    spec.Gravity = world.Environment.Gravity;
-                    spec.AmbientC = world.Environment.AmbientC;
-                    world.Environment = spec;
-                    // The whole robot to the arena's start (the oval's straight, the eight's heading …), as it is put together.
-                    RobotTwin.CoreSim.Sandbox.ProjectAssembly.MoveToStart(world, Lib, RobotTwin.CoreSim.Sandbox.ProjectAssembly.ArenaStart(key));
-                });
-            };
-            Inspector.Children.Add(new TextBlock { Text = "Şu an: " + world.Environment.Name, Style = (Style)FindResource("Text.Caption"), Margin = new Thickness(0, 0, 0, 4) });
-            Inspector.Children.Add(env);
+            // [montaj-ortami] no environment to try it in here: an assembly is tried in a world (Dünyada dene)
         }
 
         private void BuildWorldSummary(WorldDocument world)
@@ -387,7 +364,7 @@ namespace RobotWin.Studio.Pages
             Inspector.Children.Add(InfoTable(("Nesne", world.Objects.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("Kart tasarımı", N(world.Designs.Count)),
                 ("Kablo", N(world.Cables.Count)), ("Mekanik bağlantı", N(world.Joints.Count))));
             // [ui-sade] no how-to paragraphs: the guide has them, the empty states and "?" point to it
-            if (world.IsAssembly) MontajSources(world);   // [assembly] which projects, how; the environment to try it in
+            if (world.IsAssembly) MontajSources(world);   // [assembly] which circuits, how
             // [ui-montaj-baglanti] no list of the objects here: the scene tree is that list
         }
 

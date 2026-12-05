@@ -133,6 +133,21 @@ namespace RobotWin.Studio.Pages
         }
 
         /// <summary>Brings robots up to date from their projects, as one change (undone in one step).</summary>
+        /// <summary>
+        /// [montaj-ortami] The world's copies of the assembly at <paramref name="path"/> brought up to date from it; false
+        /// when the world holds none (Dünyada dene then puts one in).
+        /// </summary>
+        internal bool RefreshFrom(string path)
+        {
+            if (World is not { } world) return false;
+            string full = System.IO.Path.GetFullPath(path);
+            var linked = WorldRobots.Of(world).Where(r => !string.IsNullOrEmpty(r.SourcePath)
+                && string.Equals(System.IO.Path.GetFullPath(r.SourcePath), full, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (linked.Count == 0) return false;
+            RefreshRobots(linked);
+            return true;
+        }
+
         private void RefreshRobots(System.Collections.Generic.IReadOnlyList<WorldRobot> robots)
         {
             var world = World;

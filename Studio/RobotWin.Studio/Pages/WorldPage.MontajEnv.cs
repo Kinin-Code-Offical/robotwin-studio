@@ -1,0 +1,80 @@
+using System.Windows;
+using RobotTwin.CoreSim.Sandbox;
+using RobotWin.Studio.Shell;
+using RobotWin.Studio.World;
+
+namespace RobotWin.Studio.Pages
+{
+    /// <summary>
+    /// [montaj-ortami] An assembly is a design document, not a run: it opens in its own environment
+    /// (docs/gelistirici/tasarim/montaj-ortami.md). Its tools are the assembly's: mates first in the connect group,
+    /// the checks (interference, clearance, hole alignment, exploded view) and Sabitle; Run, step, record and speed give
+    /// way to Dünyada dene, and the palette has no environment, scripts or terrain. A world keeps the run and has no mates.
+    /// </summary>
+    public partial class WorldPage
+    {
+        private bool? _montajEnv;
+
+        /// <summary>The connect group in an assembly: mates first, then joints and cables.</summary>
+        private static readonly Theme.ToolChoice[] MontajConnect =
+        {
+            new Theme.ToolChoice("Mate", "Bağ kur", "I.Assembly", "H"), new Theme.ToolChoice("Joint", "Eklem", "I.Joint", "B"),
+            new Theme.ToolChoice("Cable", "Kablo çek", "I.Cable", "K")
+        };
+
+        /// <summary>The connect group in a world: cables and joints (mates belong to assemblies).</summary>
+        private static readonly Theme.ToolChoice[] WorldConnect =
+        {
+            new Theme.ToolChoice("Cable", "Kablo çek", "I.Cable", "K"), new Theme.ToolChoice("Joint", "Eklem", "I.Joint", "B")
+        };
+
+        /// <summary>Shows the assembly's environment or the world's, as the document in hand is one or the other.</summary>
+        private void ApplyEnvironment(bool montaj)
+        {
+            if (_montajEnv == montaj) return;
+            _montajEnv = montaj;
+            var run = montaj ? Visibility.Collapsed : Visibility.Visible;
+            RunButton.Visibility = RunMore.Visibility = StepButton.Visibility = StopButton.Visibility = run;
+            RecordButton.Visibility = SpeedBox.Visibility = run;
+            TryButton.Visibility = montaj ? Visibility.Visible : Visibility.Collapsed;
+            TabEnv.Visibility = TabSdk.Visibility = TabTerrain.Visibility = run;
+            if (montaj && (TabEnv.IsChecked == true || TabSdk.IsChecked == true || TabTerrain.IsChecked == true))
+            {
+                TabScene.IsChecked = true;
+                OnPaletteTab(TabScene, new RoutedEventArgs());
+            }
+
+            EvaluateButton.Visibility = montaj ? Visibility.Visible : Visibility.Collapsed;   // the checks are an assembly's
+            AnchorButton.Visibility = montaj ? Visibility.Visible : Visibility.Collapsed;
+            Theme.ToolFlyout.SetChoices(ToolCable, montaj ? MontajConnect : WorldConnect);
+            if (!montaj && Scene.Tool == WorldTool.Mate) SetTool(WorldTool.Select);
+        }
+
+        /// <summary>Run, F5 and the menu's run: an assembly is tried in a world instead.</summary>
+        private void RunOrTry()
+        {
+            if (World?.IsAssembly == true) TryInWorld();
+            else Run();
+        }
+
+        private void OnTryInWorld(object sender, RoutedEventArgs e) => TryInWorld();
+
+        private void TryInWorld()
+        {
+            if (Window.GetWindow(this) is MainWindow mw) mw.TryInWorld();
+        }
+
+        /// <summary>Sabitle: the selected part held where it is (or let go), as its inspector's switch does.</summary>
+        private void OnAnchorSelected(object sender, RoutedEventArgs e)
+        {
+            if (World is not { } world || Scene.Selected is not { } id || world.Find(id) is not { } o)
+            {
+                W.Status = "Seçim yok";
+                return;
+            }
+
+            bool fix = !o.IsStatic;
+            Edit(fix ? Lang.T("Sabitlendi") + ": " + Lang.Name(o.Name) : Lang.T("Serbest bırakıldı") + ": " + Lang.Name(o.Name), () => o.IsStatic = fix);
+        }
+    }
+}

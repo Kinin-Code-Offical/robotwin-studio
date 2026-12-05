@@ -1,0 +1,66 @@
+{
+  "name": "servo-kol-kiyas",
+  "duration": 8,
+  "sampleInterval": 0.01,
+  "repeats": 1,
+  "seed": 1,
+  "firmware": true,
+  "parallel": false,
+  "metrics": [
+    {
+      "name": "Kol 1 dönüş aralığı (°)",
+      "source": "Kol 1.yaw",
+      "reduce": "range"
+    },
+    {
+      "name": "Kol 1 dönüş en az (°)",
+      "source": "Kol 1.yaw",
+      "reduce": "min"
+    },
+    {
+      "name": "Kol 1 dönüş en çok (°)",
+      "source": "Kol 1.yaw",
+      "reduce": "max"
+    },
+    {
+      "name": "Kol 1 dönüş periyodu (s)",
+      "source": "Kol 1.yaw",
+      "reduce": "period"
+    },
+    {
+      "name": "Kol 1 eğiklik en çok (°)",
+      "source": "Kol 1.tilt",
+      "reduce": "max"
+    },
+    {
+      "name": "Kol 2 dönüş aralığı (°)",
+      "source": "Kol 2.yaw",
+      "reduce": "range"
+    },
+    {
+      "name": "Kol 2 dönüş periyodu (s)",
+      "source": "Kol 2.yaw",
+      "reduce": "period"
+    },
+    {
+      "name": "Kol 2 yükseklik ortalama (m)",
+      "source": "Kol 2.z",
+      "reduce": "mean"
+    },
+    {
+      "name": "Kol 2 x aralığı (m)",
+      "source": "Kol 2.x",
+      "reduce": "range"
+    },
+    {
+      "name": "Kol 2 y aralığı (m)",
+      "source": "Kol 2.y",
+      "reduce": "range"
+    },
+    {
+      "name": "Kol 2 eğiklik en çok (°)",
+      "source": "Kol 2.tilt",
+      "reduce": "max"
+    }
+  ]
+}

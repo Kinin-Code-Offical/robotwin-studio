@@ -81,6 +81,18 @@ namespace RobotWin.Studio.Theme
             button.ToolTip = tip.Length > 0 ? tip : null;   // the corner mark says it is a group
         }
 
+        /// <summary>
+        /// [montaj-ortami] A group's tools changed (an assembly's connect group starts with its mates, a world's has none):
+        /// the face stays on its tool when that is still in the group, else it shows the first.
+        /// </summary>
+        public static void SetChoices(ButtonBase button, IReadOnlyList<ToolChoice> choices)
+        {
+            if (!States.TryGetValue(button, out var state) || choices.Count == 0) return;
+            state.Choices = choices;
+            var keep = choices.FirstOrDefault(c => c.Tag == button.Tag as string);
+            Show(button, keep ?? choices[0]);
+        }
+
         /// <summary>The group's face follows a tool picked elsewhere (its key, a menu); false when the tag is not in the group.</summary>
         public static bool Select(ButtonBase button, string tag)
         {

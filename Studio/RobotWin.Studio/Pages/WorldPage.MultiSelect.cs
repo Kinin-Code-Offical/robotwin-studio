@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using RobotTwin.CoreSim.Sandbox;
+using RobotWin.Studio.World;
 
 namespace RobotWin.Studio.Pages
 {
@@ -24,6 +25,14 @@ namespace RobotWin.Studio.Pages
 
         private void ClickTreeRow(string id)
         {
+            // [montaj-ortami] with the joint tool on, a row is the part to join to: a thin part (a 3 mm arm) is hard to
+            // hit in the view, and a pick went through it to the part behind
+            if (Scene.Tool == WorldTool.Joint && Scene.Selected is { } source && !string.Equals(source, id, StringComparison.OrdinalIgnoreCase))
+            {
+                OnJointTarget(id);
+                return;
+            }
+
             var mods = Keyboard.Modifiers;
             if (mods.HasFlag(ModifierKeys.Shift) && (_rangeAnchor ?? Scene.Selected) is { } anchor)
             {

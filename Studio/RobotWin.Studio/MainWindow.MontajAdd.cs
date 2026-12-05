@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Windows;
 using System.Windows.Media.Media3D;
 using RobotTwin.CoreSim.Formats;
 using RobotTwin.CoreSim.Modeling;
@@ -40,6 +41,36 @@ namespace RobotWin.Studio
             W.Activate(tab);
             if (_current != "world") Navigate("world");
             AddFileTo(tab, path, null);
+        }
+
+        /// <summary>
+        /// [montaj-ortami] Dünyada dene: the assembly in hand saved and put into a world of the project (the one open, the
+        /// project's, else a new one) as a group linked to its file; a world that already holds it brings it up to date.
+        /// </summary>
+        public void TryInWorld()
+        {
+            var tab = W.ActiveDocument;
+            if (tab.World is not { IsAssembly: true }) return;
+            string? path;
+            if (tab.IsMontaj)
+            {
+                // a circuit's own assembly (made before assemblies were documents): saved with its circuit, placed from it
+                if (!SaveMontajProject(tab, saveAs: false)) return;
+                path = tab.OwnerProject?.FilePath;
+            }
+            else
+            {
+                if (tab.FilePath == null || tab.IsDirty) OnSave(this, new RoutedEventArgs());
+                if (tab.FilePath == null || tab.IsDirty) return;   // not saved (cancelled)
+                path = tab.FilePath;
+            }
+
+            if (path == null) return;
+            var world = WorldForAdding();
+            if (world == null) return;
+            W.Activate(world);
+            if (_current != "world") Navigate("world");
+            if (!_world.RefreshFrom(path)) AddFileTo(world, path, null);
         }
 
         /// <summary>
@@ -82,9 +113,14 @@ namespace RobotWin.Studio
             W.FlushActiveDesign();
             var open = W.FindOpen(path);
             var package = open == null ? ProjectPackage.Load(path) : open == W.DesignDocument ? W.Project : open.Package;
+            bool hadId = !string.IsNullOrEmpty(package.Schematic.ProjectId);
             string pid = package.Schematic.EnsureProjectId();
-            if (world.SourceOf(pid) != null)
+            if (!hadId && open == null) package.Save(path);   // an identity kept in its file: read again, it is the same circuit
+            string full = Path.GetFullPath(path);
+            bool already = world.SourceOf(pid) != null || world.AssemblySources.Any(s => s.Path != null && string.Equals(Path.GetFullPath(s.Path), full, StringComparison.OrdinalIgnoreCase));
+            if (already)
             {
+                // a circuit without a stored identity got a new one each time it was read, and went in twice
                 W.Status = Lang.T("Bu devre zaten montajda") + ": " + Lang.Name(Path.GetFileNameWithoutExtension(path));
                 return false;
             }

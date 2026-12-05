@@ -25,7 +25,7 @@ namespace RobotWin.Studio.Pages
     {
         // ================================================================ simulation
 
-        private void OnRun(object sender, RoutedEventArgs e) => Run();
+        private void OnRun(object sender, RoutedEventArgs e) => RunOrTry();
 
         /// <summary>Parts of the active world that start inside each other (for --overlap-report and checks).</summary>
         public System.Collections.Generic.IReadOnlyList<string> OverlapReport()
@@ -49,7 +49,7 @@ namespace RobotWin.Studio.Pages
         }
 
         /// <summary>Run / pause / resume the world simulation (menu bar).</summary>
-        public void ToggleRun() => Run();
+        public void ToggleRun() => RunOrTry();   // [montaj-ortami] an assembly is tried in a world
 
         /// <summary>[code] Starts the world from the beginning (new code was written to one of its boards).</summary>
         public void RestartSimulation()
@@ -188,10 +188,15 @@ namespace RobotWin.Studio.Pages
             if (SpeedBox?.SelectedItem is ComboBoxItem item) _session.Speed = double.Parse((string)item.Tag, CultureInfo.InvariantCulture);
         }
 
-        /// <summary>[assembly] The badge left of the tools: MONTAJ (a project's robot, orange) or DÜNYA (a test world, teal).</summary>
+        /// <summary>[assembly] The badge left of the tools: MONTAJ (an assembly, orange) or DÜNYA (a world, teal).</summary>
         private void ShowMode(WorldDocument? world)
         {
             bool montaj = world?.IsAssembly == true;
+            ApplyEnvironment(montaj);   // [montaj-ortami] its own tools
+            // [lang] the user's parts are called what their files call them, wherever they show (connections, statuses)
+            if (world != null)
+                foreach (var o in world.Objects)
+                    if (o.ModelSource != null) Lang.UserName(o.Name);
             var accent = montaj ? Shell.StageColors.Assembly : Shell.StageColors.World;   // [d14-1]
             var ink = Shell.Themes.Readable(accent, "Base");   // [theme] teal and orange read 1.9–2.2:1 on the light themes
             ModeIcon.Data = (Geometry)FindResource(montaj ? "I.Assembly" : "I.World");
@@ -204,10 +209,8 @@ namespace RobotWin.Studio.Pages
             ModeTitle.Visibility = Visibility.Collapsed;
             ModeBadge.BorderBrush = new SolidColorBrush(Color.FromArgb(0x66, accent.R, accent.G, accent.B));
             ModeBadge.Background = new SolidColorBrush(Color.FromArgb(0x1A, accent.R, accent.G, accent.B));
-            ModeBadge.ToolTip = montaj
-                ? $"'{title}' projesinin montajı. Projeyle birlikte kaydedilir; devre, PCB ve kod değişiklikleri açılınca gelir."
-                : $"'{title}' bir dünya: montajları ve nesneleri bir ortamda denediğiniz ayrı bir belge.";
-            RunButton.ToolTip = montaj ? "Montajı simüle et / duraklat (F5): kartların yazılımı, devre ve mekanik birlikte" : "Dünyayı simüle et / duraklat (F5)";
+            ModeBadge.ToolTip = montaj ? Lang.T("Montaj") + " · " + Lang.Name(title) : Lang.T("Dünya") + " · " + Lang.Name(title);   // [no-explanations]
+            RunButton.ToolTip = "Dünyayı simüle et / duraklat (F5)";
         }
 
         private void UpdateRunButton()

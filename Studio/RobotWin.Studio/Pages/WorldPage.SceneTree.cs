@@ -379,6 +379,16 @@ namespace RobotWin.Studio.Pages
                 : $"{b.SizeX * 1000:0.#} × {b.SizeY * 1000:0.#} × {b.SizeZ * 1000:0.#} mm";
         }
 
+        /// <summary>
+        /// [lang] A body from the user's own part file is called what the part calls it ("Kol 1" stood as "Arm 1"): never
+        /// translated. A template's objects and a circuit's parts (named after the library's parts) still are.
+        /// </summary>
+        private static TextBlock Keep(WorldObject? o, TextBlock text)
+        {
+            if (o?.ModelSource != null) Shell.Lang.SetKeep(text, true);
+            return text;
+        }
+
         private FrameworkElement TreeRow(int depth, Kind kind, string title, string subtitle, bool hasKids, bool open, string? id, (string Text, string Kind)? chip, Action click, Action? toggle)
         {
             bool selected = id != null && Scene.IsSelected(id);   // [multiselect]
@@ -434,12 +444,12 @@ namespace RobotWin.Studio.Pages
 
             var text = new DockPanel { Margin = new Thickness(0, 2, 0, 2), LastChildFill = true };
             if (id != null && id == _renaming && World?.Find(id) is { } renamed) text.Children.Add(RenameBox(renamed));   // [hierarchy] F2
-            else text.Children.Add(new TextBlock
+            else text.Children.Add(Keep(obj, new TextBlock
             {
                 Text = title, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = (Brush)FindResource(selected ? "B.Text" : "B.TextSecondary"), VerticalAlignment = VerticalAlignment.Center,
                 FontWeight = id != null && string.Equals(World?.DefaultParent, id, StringComparison.OrdinalIgnoreCase) ? FontWeights.Bold : FontWeights.Normal,   // [default-parent] bold, as Unity shows it
                 ToolTip = id != null && string.Equals(World?.DefaultParent, id, StringComparison.OrdinalIgnoreCase) ? Shell.Lang.T("Varsayılan üst nesne: yeni nesneler buna takılır") : null
-            });
+            }));
             if (text.Children[0] is FrameworkElement name) DockPanel.SetDock(name, Dock.Left);
             var subLine = new TextBlock { Text = subtitle, Style = (Style)FindResource("Text.Caption"), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, FontSize = Shell.TypeScale.Caption - 0.5 };
             if (chip is { } c)
