@@ -685,7 +685,7 @@ namespace RobotWin.Studio.Editor
         private List<GridPoint> WirePreview()
         {
             var pts = new List<GridPoint>(_wirePoints!);
-            pts.AddRange(SchematicEditing.Route(_wirePoints![^1], WireSnap(_mouseGrid), _wireMode, _alternatePosture));
+            pts.AddRange(RouteLeg(_wirePoints![^1], WireSnap(_mouseGrid)));   // [kablo-yol]
             return pts;
         }
 
@@ -699,7 +699,7 @@ namespace RobotWin.Studio.Editor
                 return;
             }
 
-            foreach (var q in SchematicEditing.Route(_wirePoints[^1], p, _wireMode, _alternatePosture))
+            foreach (var q in RouteLeg(_wirePoints[^1], p))   // [kablo-yol] clear of other pins, wires and bodies
             {
                 if (!q.Equals(_wirePoints[^1])) _wirePoints.Add(q);
             }
