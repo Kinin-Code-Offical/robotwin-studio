@@ -118,6 +118,11 @@ Glass and acrylic parts are drawn after the liquid, so water shows through a gla
 
 A body with `water` set to a liquid (water, seawater …) is open water instead of particles: a basin over its box, its surface at the box's top, too large to fill with particles. Its surface carries linear (Airy) waves, `water.wave` high, `water.wavelength` long, travelling `water.wavedir` degrees from +x, at $`\omega^2 = g k \tanh(k d)`$ for its depth, and a current (`water.current.x`, `water.current.y`). Every part in it takes Archimedes' buoyancy from the exactly clipped volume under the local surface (tilted to its slope), drag against the moving water (current and wave orbit), damping of its turning face by face and the water it carries as added mass ($`0.5\,\rho V`$), that over the whole jointed assembly it belongs to. A hollow hull displaces its whole outer box below the waterline until water comes over its rim; then it floods and sinks. What lies inside a dry hull takes no buoyancy of its own. A propeller under its surface works on the water's density, as in a particle tank. The same hull floats as deep in a lake as in the particle tank, a box barge rolls at its hydrostatic period and a small buoy rides the waves.
 
+## Where a floating part is held up
+
+- **Open water** (`WaterStability`): the submerged volume and centre of buoyancy, its hull clipped exactly at the surface, and the centre of gravity. It also gives the metacentric heights about the part's own two horizontal axes: BM is the centre of buoyancy's shift as the water plane heels a milliradian at constant displacement (I_waterplane/V for any hull), and GM = BM − BG. A 400 × 300 × 100 mm box barge at half the water's density: B 25.00 mm above its keel, GM 125.00 and 241.67 mm, exactly KB + B²/(12T) − KG.
+- **Particle liquid** (`LiquidPush`): the push and twist on a part, and the centre of pressure on their line of action (F × M/|F|² from its centre). On a tank's side wall it acts 20.29 mm up for 60 mm of water (a third: 20.00).
+
 ## Validation
 
 The numbers are on the [12. Validation](../guide/12-validation.md) page:

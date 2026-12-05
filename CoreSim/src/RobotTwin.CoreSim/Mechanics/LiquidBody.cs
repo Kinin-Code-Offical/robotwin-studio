@@ -215,6 +215,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Force (N) the liquid puts on each body it touches, averaged over its last step.</summary>
         public IReadOnlyDictionary<SceneBody, Vec3> LastForces => _forces;
 
+        /// <summary>[kaldirma-merkezi] The twist the liquid put on each body in the last step, about its centre (N·m).</summary>
+        public IReadOnlyDictionary<SceneBody, Vec3> LastTorques => _torques;
+
         /// <summary>
         /// [render] One cell of a body's surface the liquid presses on (cells two spacings wide, in the body's frame): the
         /// surface points and normals of the particles at it summed, and the liquid's force on the body there over the last

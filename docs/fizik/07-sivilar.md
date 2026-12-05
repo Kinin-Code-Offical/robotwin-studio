@@ -118,6 +118,11 @@ Cam ve akrilik parçalar sıvıdan sonra çizilir; bu sayede su bardağın için
 
 `water` bir sıvıya (su, deniz suyu …) ayarlanmış bir gövde parçacık değil açık sudur: kutusunun üstünde, yüzeyi kutunun tepesinde, parçacıkla doldurulamayacak kadar büyük bir havuz. Yüzeyi doğrusal (Airy) dalgalar taşır: `water.wave` yüksekliğinde, `water.wavelength` boyunda, +x'ten `water.wavedir` derece yönde, derinliğine göre $`\omega^2 = g k \tanh(k d)`$ ile; bir de akıntı (`water.current.x`, `water.current.y`). İçindeki her parça yerel yüzeyin (eğimine yatırılmış) altında tam kırpılan hacminden Arşimet kaldırması, hareket eden suya (akıntı ve dalga yörüngesi) karşı sürükleme, dönmesine yüz yüz sönüm ve taşıdığı suyu eklenen kütle olarak ($`0.5\,\rho V`$) alır; bu sonuncusu bağlı olduğu bütün eklemli düzene göre. Oyuk bir tekne su kenarından taşana kadar su hattının altındaki bütün dış kutusu kadar su taşırır; taşınca dolar ve batar. Kuru bir teknenin içindeki şey kendi kaldırmasını almaz. Yüzeyinin altındaki pervane, parçacıklı tanktaki gibi suyun yoğunluğuyla çalışır. Aynı tekne gölde parçacıklı tanktaki kadar derin yüzer, kutu duba hidrostatik periyodunda yalpalar, küçük bir şamandıra dalgaları izler.
 
+## Yüzen parça nereden taşınır
+
+- **Açık su** (`WaterStability`): batan hacim ve kaldırma merkezi (gövde yüzeyde tam kırpılır) ve ağırlık merkezi. Parçanın kendi iki yatay ekseni etrafındaki metasantr yükseklikleri de verilir: BM, su düzlemi sabit su çekimiyle bir miliradyan yatırılınca kaldırma merkezinin kayması (her gövde için I_su hattı/V), GM = BM − BG. Suyun yarı yoğunluğunda 400 × 300 × 100 mm kutu mavna: B omurgasının 25,00 mm üstünde, GM 125,00 ve 241,67 mm, tam KB + B²/(12T) − KG.
+- **Parçacıklı sıvı** (`LiquidPush`): parçaya itiş ve döndürme, ve etki çizgileri üstündeki basınç merkezi (merkezinden F × M/|F|²). Tankın yan duvarında 60 mm suda 20,29 mm yukarıda etki eder (üçte bir: 20,00).
+
 ## Doğrulama
 
 Sayılar [12. Doğrulama](../kullanim/12-dogrulama.md) sayfasındadır:
