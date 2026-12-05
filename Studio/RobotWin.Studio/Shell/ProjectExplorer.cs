@@ -635,12 +635,19 @@ namespace RobotWin.Studio.Shell
             switch (e.Kind)
             {
                 case "project":
+                case "model" when e.UsedIn.Count > 0:
                 {
-                    int worlds = e.UsedIn.Select(u => u.World).Distinct(StringComparer.OrdinalIgnoreCase).Count();
-                    if (worlds == 0) return (RailSeverity.None, Lang.T("kullanılmıyor"), null);
+                    // [montaj-ortami] the assemblies it is in and the worlds, apart
+                    int assemblies = e.UsedIn.Where(u => u.As == "assembly").Select(u => u.World).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+                    int worlds = e.UsedIn.Where(u => u.As != "assembly").Select(u => u.World).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+                    if (assemblies + worlds == 0) return (RailSeverity.None, Lang.T("kullanılmıyor"), null);
                     string detail = Lang.T("Kullanıldığı yerler") + ": " + string.Join(", ", e.UsedIn.Select(u => System.IO.Path.GetFileNameWithoutExtension(u.World) + " (" + ProjectMapWindow.Use(u) + ")"));
                     bool stale = e.UsedIn.Any(u => u.State == RobotLinkState.SourceChanged);
-                    return stale ? (RailSeverity.Warning, Count(worlds, "1 dünyada, eskide", "{0} dünyada, eskide"), detail) : (RailSeverity.Ok, Count(worlds, "1 dünyada", "{0} dünyada"), detail);
+                    var where = new List<string>();
+                    if (assemblies > 0) where.Add(Count(assemblies, "1 montajda", "{0} montajda"));
+                    if (worlds > 0) where.Add(Count(worlds, "1 dünyada", "{0} dünyada"));
+                    string text = string.Join(" · ", where);
+                    return stale ? (RailSeverity.Warning, text + ", " + Lang.T("eskide"), detail) : (RailSeverity.Ok, text, detail);
                 }
 
                 case "world":
@@ -650,10 +657,16 @@ namespace RobotWin.Studio.Shell
                     if (e.Uses.Any(u => u.State != RobotLinkState.UpToDate && u.State != RobotLinkState.SourceChanged))
                         return (RailSeverity.Error, Lang.T("kaynağı yok"), detail);
                     if (e.Uses.Any(u => u.State == RobotLinkState.SourceChanged)) return (RailSeverity.Warning, Lang.T("eskide kaldı"), detail);
-                    int robots = e.Uses.Count(u => u.As == "robot"), boards = e.Uses.Count - robots;
+                    // [montaj-ortami] a Montaj holds circuits and parts ("assembly"), a world assemblies, boards and parts
+                    static bool Circuit(ProjectUse u) => u.Project.EndsWith(".rwproj", StringComparison.OrdinalIgnoreCase);
+                    int robots = e.Uses.Count(u => u.As == "robot"), boards = e.Uses.Count(u => u.As == "board");
+                    int circuits = e.Uses.Count(u => u.As == "assembly" && Circuit(u));
+                    int bodies = e.Uses.Count(u => u.As == "part" || (u.As == "assembly" && !Circuit(u)));
                     var parts = new List<string>();
                     if (robots > 0) parts.Add(Count(robots, "1 montaj", "{0} montaj"));
+                    if (circuits > 0) parts.Add(Count(circuits, "1 devre", "{0} devre"));
                     if (boards > 0) parts.Add(Count(boards, "1 kart", "{0} kart"));
+                    if (bodies > 0) parts.Add(Count(bodies, "1 parça", "{0} parça"));
                     return (RailSeverity.Ok, string.Join(" · ", parts), detail);
                 }
 

@@ -193,6 +193,7 @@ namespace RobotWin.Studio
             // the guide's pictures are written for it. The app itself opens in the language of the settings.
             bool automated = args.Any(a => a is "--snapshot" or "--selftest" or "--bench" or "--soak" or "--startup-report" or "--overlap-report" or "--gallery" or "--api");
             Shell.Lang.Load(Arg("--lang") ?? (automated ? "tr" : Shell.AppSettings.Current.Language));
+            RobotTwin.CoreSim.Sandbox.ProjectAssembly.Words = Shell.Lang.T;   // [lang] an assembly's part names in the language in use
             Shell.SearchMenu.RegisterEverywhere();   // [men-arama] a letter typed into a long right-click menu searches it
             Shell.MenuOrder.RegisterEverywhere();   // [men-ortak] every right-click menu in one order, its shortcuts from one table
             if (Shell.Lang.Current != "tr")

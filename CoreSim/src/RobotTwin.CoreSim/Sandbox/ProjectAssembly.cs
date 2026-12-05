@@ -104,6 +104,13 @@ namespace RobotTwin.CoreSim.Sandbox
     /// </summary>
     public static class ProjectAssembly
     {
+        /// <summary>
+        /// [lang] The host's words for the names an assembly gives its parts (a battery's "Batarya", a chassis's "Şase"):
+        /// the app's language, so a name is data in the language it was made in (the English interface read "BT1 Battery"
+        /// in the tree and "BT1 Batarya" in the inspector and the cables). Itself by default (headless, tests).
+        /// </summary>
+        public static Func<string, string> Words { get; set; } = s => s;
+
         /// <summary>Symbols that are not physical parts.</summary>
         private static bool IsVirtual(PartDefinition def) =>
             def.Symbol is SymbolKind.Ground or SymbolKind.Ammeter or SymbolKind.Voltmeter or SymbolKind.Multimeter || def.Pins.Count == 0;
@@ -441,7 +448,7 @@ namespace RobotTwin.CoreSim.Sandbox
             double axleX = Math.Max(-length / 2 + r * 0.6, Math.Min(length / 2 - 0.05, a.AxleX));
 
             var plate = w.AddBody("plate", length, plateWidth, 0.003, new WorldPose { Z = plateZ }, string.IsNullOrEmpty(a.ChassisMaterial) ? "PLA" : a.ChassisMaterial);
-            plate.Name = w.UniqueName("Şase");
+            plate.Name = w.UniqueName(Words("Şase"));
             plate.Color = "#3E7CC8";
             plate.ProjectRef = pid + Own + "şase";
             var fixedTo = new List<WorldObject>();
@@ -456,8 +463,8 @@ namespace RobotTwin.CoreSim.Sandbox
             fixedTo.Add(mr);
             var wl = w.AddBody("wheel", 2 * r, wheelW, wheelW, new WorldPose { X = axleX, Y = 0.03 + shaftTip + wheelW / 2 + 0.002, Z = 0 });
             var wr = w.AddBody("wheel", 2 * r, wheelW, wheelW, new WorldPose { X = axleX, Y = -0.03 - shaftTip - wheelW / 2 - 0.002, Z = 0 });
-            wl.Name = w.UniqueName("Sol tekerlek");
-            wr.Name = w.UniqueName("Sağ tekerlek");
+            wl.Name = w.UniqueName(Words("Sol tekerlek"));
+            wr.Name = w.UniqueName(Words("Sağ tekerlek"));
             wl.ProjectRef = pid + Own + "tekerlek-sol";
             wr.ProjectRef = pid + Own + "tekerlek-sağ";
             w.Joints.Add(new WorldJoint { Id = w.NextId("J"), ObjectA = wl.Id, ObjectB = ml.Id, PortB = "shaft" });
@@ -467,10 +474,10 @@ namespace RobotTwin.CoreSim.Sandbox
             const double ball = 0.016;
             double casterX = length / 2 - 0.025;
             var caster = w.AddBody("sphere", ball, ball, ball, new WorldPose { X = casterX, Z = 0 }, "ÇELİK");
-            caster.Name = w.UniqueName("Sarhoş teker");
+            caster.Name = w.UniqueName(Words("Sarhoş teker"));
             caster.ProjectRef = pid + Own + "sarhoş-teker";
             var post = w.AddBody("box", 0.012, 0.012, plateZ - ball * 0.8, new WorldPose { X = casterX, Z = ball * 0.8 }, "PLA");
-            post.Name = w.UniqueName("Teker ayağı");
+            post.Name = w.UniqueName(Words("Teker ayağı"));
             post.ProjectRef = pid + Own + "teker-ayağı";
             fixedTo.Add(caster);
             fixedTo.Add(post);
@@ -491,7 +498,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     if (plateZ - top > 0.002)
                     {
                         var leg = w.AddBody("box", 0.006, 0.01, plateZ - top, new WorldPose { X = Math.Min(x - (hi.X - lo.X) / 2 - 0.004, length / 2 - 0.004), Y = s.Y, Z = top }, "PLA");
-                        leg.Name = w.UniqueName("Sensör ayağı");
+                        leg.Name = w.UniqueName(Words("Sensör ayağı"));
                         leg.ProjectRef = pid + Own + "sensör-ayağı-" + s.RefDes;
                         fixedTo.Add(leg);
                     }
@@ -745,7 +752,7 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             var design = w.AddDesign(BoardPackage(package, library, onBoard), sourcePath);
             var board = w.AddBoard(design, pose);
-            board.Name = w.UniqueName(TitleOf(package.Schematic) + " (kart)");
+            board.Name = w.UniqueName(TitleOf(package.Schematic) + " (" + Words("kart") + ")");
             return board;
         }
 
@@ -753,7 +760,7 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             var def = library.Find(p.PartId)!;
             var o = w.AddComponent(library, p.PresetId ?? def.Id, pose);
-            o.Name = w.UniqueName($"{p.RefDes} {def.Name}");
+            o.Name = w.UniqueName($"{p.RefDes} {Words(def.Name)}");
             o.ProjectRef = pid + "/" + p.RefDes;
             o.PartUid = p.Uid;   // [integrity]
             foreach (var kv in p.Parameters) o.Parameters[kv.Key] = kv.Value;

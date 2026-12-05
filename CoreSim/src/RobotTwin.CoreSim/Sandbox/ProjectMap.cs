@@ -120,6 +120,13 @@ namespace RobotTwin.CoreSim.Sandbox
                 uses.Add(new ProjectUse { World = full, Project = r.SourcePath, As = "robot", Name = r.Name, State = WorldRobots.StateOf(r, library, out _) });
             foreach (var d in WorldRobots.LinkedDesigns(world))
                 uses.Add(new ProjectUse { World = full, Project = System.IO.Path.GetFullPath(d.SourcePath!), As = "board", Name = d.Name, State = WorldRobots.DesignState(d, out _) });
+            // [montaj-ortami] an assembly's circuits (read from their files), and the parts a world or an assembly holds
+            // (a circuit in an assembly read "not used")
+            if (world.IsAssembly)
+                foreach (var s in world.AssemblySources.Where(s => !string.IsNullOrEmpty(s.Path)))
+                    uses.Add(new ProjectUse { World = full, Project = System.IO.Path.GetFullPath(s.Path!), As = "assembly", Name = s.Title, State = RobotLinkState.UpToDate });
+            foreach (var path in world.Objects.Where(o => !string.IsNullOrEmpty(o.ModelPath)).Select(o => o.ModelPath!).Distinct(StringComparer.OrdinalIgnoreCase))
+                uses.Add(new ProjectUse { World = full, Project = System.IO.Path.GetFullPath(path), As = world.IsAssembly ? "assembly" : "part", Name = System.IO.Path.GetFileNameWithoutExtension(path), State = RobotLinkState.UpToDate });
             return uses;
         }
 

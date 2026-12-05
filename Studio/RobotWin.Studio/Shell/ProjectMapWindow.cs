@@ -142,7 +142,7 @@ namespace RobotWin.Studio.Shell
 
         internal static string Use(ProjectUse u)
         {
-            string what = Lang.T(u.As == "robot" ? "montaj" : "kart");
+            string what = Lang.T(u.As switch { "robot" or "assembly" => "montaj", "part" => "parça", _ => "kart" });
             string state = Lang.T(u.State switch
             {
                 RobotLinkState.UpToDate => "güncel",

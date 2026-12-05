@@ -181,7 +181,10 @@ namespace RobotWin.Studio
                     }
                     else
                     {
-                        wo = world.AddModel(part.Mesh, root.Name, new WorldPose { X = part.Frame.X, Y = part.Frame.Y, Z = part.Frame.Z }, part.Material);
+                        // a part of one body is called what its document is called ("Tekerlek", not its "Cylinder")
+                        string bodyName = roots.Count == 1 ? Path.GetFileNameWithoutExtension(path) : root.Name;
+                        Lang.UserName(bodyName);
+                        wo = world.AddModel(part.Mesh, bodyName, new WorldPose { X = part.Frame.X, Y = part.Frame.Y, Z = part.Frame.Z }, part.Material);
                         wo.ModelSource = key;
                         fresh.Add(wo);
                         added++;

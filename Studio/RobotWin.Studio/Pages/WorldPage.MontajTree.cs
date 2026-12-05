@@ -15,16 +15,19 @@ namespace RobotWin.Studio.Pages
     public partial class WorldPage
     {
         private WorldDocument? _mateStateWorld;
-        private int _mateStateEdits = -1;
+        private int _mateStateKey;
         private MateSolveResult? _mateState;
 
         /// <summary>The assembly's mates and freedoms as they stand; null in a world or when they cannot be solved.</summary>
         private MateSolveResult? SolvedMates(WorldDocument world)
         {
             if (!world.IsAssembly) return null;
-            if (ReferenceEquals(_mateStateWorld, world) && _mateStateEdits == _worldEdits) return _mateState;
+            // keyed on what a solve reads (the mates, the parts' places, what is fixed and joined), not on an edit count:
+            // the tree is built in the same change event that would count the edit, sometimes before it
+            int key = MateKey(world);
+            if (ReferenceEquals(_mateStateWorld, world) && _mateStateKey == key) return _mateState;
             _mateStateWorld = world;
-            _mateStateEdits = _worldEdits;
+            _mateStateKey = key;
             try
             {
                 _mateState = MateSolver.Solve(world.Clone());
@@ -35,6 +38,52 @@ namespace RobotWin.Studio.Pages
             }
 
             return _mateState;
+        }
+
+        /// <summary>A hash of everything a mate solve reads.</summary>
+        private static int MateKey(WorldDocument world)
+        {
+            var h = new HashCode();
+            foreach (var m in world.Mates ?? Enumerable.Empty<WorldMate>())
+            {
+                h.Add(m.Id);
+                h.Add(m.Kind);
+                h.Add(m.Value);
+                h.Add(m.Value2);
+                h.Add(m.PressFit);
+                foreach (var f in m.Features)
+                {
+                    h.Add(f.Object);
+                    h.Add(f.Kind);
+                    h.Add(f.X);
+                    h.Add(f.Y);
+                    h.Add(f.Z);
+                    h.Add(f.DX);
+                    h.Add(f.DY);
+                    h.Add(f.DZ);
+                }
+            }
+
+            foreach (var o in world.Objects)
+            {
+                h.Add(o.Id);
+                h.Add(o.IsStatic);
+                h.Add(o.Pose.X);
+                h.Add(o.Pose.Y);
+                h.Add(o.Pose.Z);
+                h.Add(o.Pose.Roll);
+                h.Add(o.Pose.Pitch);
+                h.Add(o.Pose.Yaw);
+            }
+
+            foreach (var j in world.Joints)
+            {
+                h.Add(j.ObjectA);
+                h.Add(j.ObjectB);
+                h.Add(j.Kind);
+            }
+
+            return h.ToHashCode();
         }
 
         private static bool Mated(WorldDocument world, string id) =>

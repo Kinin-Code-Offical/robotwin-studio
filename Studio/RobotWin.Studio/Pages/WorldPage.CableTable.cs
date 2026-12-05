@@ -115,8 +115,10 @@ namespace RobotWin.Studio.Pages
         /// <summary>
         /// [mount] Puts a part onto a horn / shaft the way it is screwed on in reality: its face lies flat on the output
         /// (just above the pivot along the axis) and, for a long part such as an arm, one end is over the pivot so the arm
-        /// reaches out from it, on the side where the part already was; a compact part is centred on it. Its orientation
-        /// is kept. Whatever is mounted on the part comes along.
+        /// reaches out from it, on the side where the part already was; a compact part is centred on it. [montaj-ortami]
+        /// A part is first turned so its own axis runs along the output's: a wheel's or a gear's turning axis, a plate's
+        /// thinnest side (a wheel lying flat beside a motor stayed flat, its shaft horizontal, and never turned). An arm
+        /// already flat on a horn is not turned. Whatever is mounted on the part comes along, as one undo step.
         /// </summary>
         private void SnapToPort(string childId, string parentId, PortFrame pf)
         {
@@ -124,19 +126,56 @@ namespace RobotWin.Studio.Pages
             var child = world?.Find(childId);
             var parent = world?.Find(parentId);
             if (world == null || child == null || parent == null) return;
+            Edit($"{child.Name}, {parent.Name} {pf.Label.ToLowerInvariant()}ne oturtuldu", () => SeatOnPort(world, child, parent, pf));
+        }
+
+        /// <summary>The part's own axis to lay along an output: a round part's turning axis, else a plate's thinnest side; null for a block.</summary>
+        private static Vec3? OwnAxis(WorldObject o, Vec3 half)
+        {
+            if (WorldMates.AxisOf(o) is { } axis) return axis.Direction.Normalized();
+            var sizes = new[] { (Vec3.UnitX, half.X), (Vec3.UnitY, half.Y), (Vec3.UnitZ, half.Z) };
+            for (int k = 0; k < 3; k++)
+            {
+                // round: the other two sides alike (a wheel 65 × 65 × 26 turns about its 26)
+                var (s1, s2) = (sizes[(k + 1) % 3].Item2, sizes[(k + 2) % 3].Item2);
+                if (Math.Abs(s1 - s2) <= 0.05 * Math.Max(s1, s2) && Math.Abs(sizes[k].Item2 - s1) > 0.15 * s1) return sizes[k].Item1;
+            }
+
+            var thin = sizes.OrderBy(x => x.Item2).ToList();
+            return thin[0].Item2 < 0.6 * thin[1].Item2 ? thin[0].Item1 : null;   // a plate lies flat on it
+        }
+
+        private void SeatOnPort(WorldDocument world, WorldObject child, WorldObject parent, PortFrame pf)
+        {
             var qp = parent.Pose.Orientation;
             var pivot = new Vec3(parent.Pose.X, parent.Pose.Y, parent.Pose.Z) + qp.Rotate(ToVec(pf.Pivot));
             var axis = qp.Rotate(ToVec(pf.Axis)).Normalized();
             var g = Scene.GeometryOf(child);
-            var qc = child.Pose.Orientation;
             var centreLocal = (g.Min + g.Max) * 0.5;
             var half = (g.Max - g.Min) * 0.5;
+
+            // turned first: its own axis along the output's (the nearer way round)
+            if (OwnAxis(child, half) is { } own)
+            {
+                var a = child.Pose.Orientation.Rotate(own).Normalized();
+                var want = a.Dot(axis) >= 0 ? axis : -axis;
+                double angle = Math.Acos(Math.Max(-1, Math.Min(1, a.Dot(want))));
+                if (angle > 2 * Math.PI / 180)
+                {
+                    var turnAxis = a.Cross(want);
+                    if (turnAxis.Length < 1e-9) turnAxis = Math.Abs(a.Dot(Vec3.UnitX)) < 0.9 ? a.Cross(Vec3.UnitX) : a.Cross(Vec3.UnitY);
+                    var middle = new Vec3(child.Pose.X, child.Pose.Y, child.Pose.Z) + child.Pose.Orientation.Rotate(centreLocal);
+                    world.RotateAssembly(child, Quat.FromAxisAngle(turnAxis.Normalized(), angle), middle);
+                }
+            }
+
+            var qc = child.Pose.Orientation;
             // The child's own axes in the world and its half sizes along them.
             var axes = new[] { (qc.Rotate(Vec3.UnitX), half.X), (qc.Rotate(Vec3.UnitY), half.Y), (qc.Rotate(Vec3.UnitZ), half.Z) };
             // Thickness along the output axis: the part rests on the pivot plane.
-            double along = axes.Sum(a => Math.Abs(a.Item1.Dot(axis)) * a.Item2);
+            double along = axes.Sum(x => Math.Abs(x.Item1.Dot(axis)) * x.Item2);
             // The longest of its axes across the output axis: an arm reaches out along it.
-            var across = axes.Select(a => (Dir: (a.Item1 - axis * a.Item1.Dot(axis)), a.Item2)).Where(a => a.Dir.Length > 0.7).OrderByDescending(a => a.Item2).ToList();
+            var across = axes.Select(x => (Dir: (x.Item1 - axis * x.Item1.Dot(axis)), x.Item2)).Where(x => x.Dir.Length > 0.7).OrderByDescending(x => x.Item2).ToList();
             var centreNow = new Vec3(child.Pose.X, child.Pose.Y, child.Pose.Z) + qc.Rotate(centreLocal);
             var centre = pivot + axis * (along + 0.0002);
             if (across.Count >= 2 && across[0].Item2 > 1.6 * across[1].Item2)
@@ -149,11 +188,7 @@ namespace RobotWin.Studio.Pages
 
             var target = centre - qc.Rotate(centreLocal);
             double dx = target.X - child.Pose.X, dy = target.Y - child.Pose.Y, dz = target.Z - child.Pose.Z;
-            if (Math.Abs(dx) + Math.Abs(dy) + Math.Abs(dz) < 1e-6) return;
-            Edit($"{child.Name}, {parent.Name} {pf.Label.ToLowerInvariant()}ne oturtuldu", () =>
-            {
-                world.MoveAssembly(child, dx, dy, dz);
-            });
+            if (Math.Abs(dx) + Math.Abs(dy) + Math.Abs(dz) >= 1e-6) world.MoveAssembly(child, dx, dy, dz);
         }
 
         private void MakeJoint(string childId, string parentId, WorldJointKind kind, string port)
