@@ -44,18 +44,16 @@ namespace RobotWin.Studio
 
             if (page == "world" && W.ActiveDocument.IsMontaj)
             {
+                // [proje-gezinme] the open test world, if there is one; none is made unasked
                 var test = W.Documents.LastOrDefault(d => d.Kind == DocumentKind.World && !d.IsMontaj);
-                if (test != null)
+                if (test == null)
                 {
-                    W.Activate(test);
-                    if (_current != "world") Navigate("world");
-                }
-                else
-                {
-                    NewWorld();
-                    W.Status = "Yeni test dünyası açıldı";
+                    W.Status = "Açık dünya yok";
+                    return;
                 }
 
+                W.Activate(test);
+                if (_current != "world") Navigate("world");
                 return;
             }
 
@@ -63,6 +61,37 @@ namespace RobotWin.Studio
         }
 
         public void Navigate(string page)
+        {
+            // [proje-gezinme] a circuit page asked for while a world is in hand: that world's board (the selected one, else
+            // its first), not whatever circuit was active last; a world's Montaj is not asked for
+            if (page is "schematic" or "pcb" or "code" or "assembly" && W.ActiveDocument is { Kind: DocumentKind.World, IsMontaj: false })
+            {
+                if (page == "assembly")
+                {
+                    W.Status = "Montaj bir devreden açılır";
+                    return;
+                }
+
+                var boards = ActiveWorldBoards();
+                string? board = _world.SelectedBoard(boards.Select(b => b.Id)) ?? (boards.Count > 0 ? boards[0].Id : null);
+                if (board != null)
+                {
+                    OpenWorldBoard(board, page);
+                    return;
+                }
+
+                if (page != "code")
+                {
+                    W.Status = "Bu dünyada kart yok";
+                    return;
+                }
+            }
+
+            ShowPage(page);
+        }
+
+        /// <summary>Shows a page as it is (the routing by the document in hand is <see cref="Navigate"/>'s).</summary>
+        private void ShowPage(string page)
         {
             if (page == "assembly")
             {

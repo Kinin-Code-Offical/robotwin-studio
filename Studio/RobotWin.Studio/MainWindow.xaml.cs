@@ -189,7 +189,12 @@ namespace RobotWin.Studio
             PageHost.Content = _home;
             SecondPageBox.ItemsSource = _pageNames.Where(kv => kv.Key != "home" && kv.Key != "settings").Select(kv => new ComboBoxItem { Content = kv.Value, Tag = kv.Key }).ToList();
 
-            Tabs.ItemsSource = W.Documents;
+            // [proje-gezinme] an untouched empty circuit is no tab of its own while another document is open: it is only what
+            // the circuit editors keep while nothing else is open, and it stood beside every world as "Yeni Devre"
+            var tabs = new System.Windows.Data.ListCollectionView(W.Documents) { Filter = d => d is not OpenDocument { IsPristine: true } doc || doc.IsActive || W.Documents.Count == 1 };
+            Tabs.ItemsSource = tabs;
+            W.Documents.CollectionChanged += (_, _) => tabs.Refresh();
+            W.ActiveDocumentChanged += (_, _) => tabs.Refresh();
             W.PreviewProvider = RenderPreview;
             Loaded += (_, _) => UpdateWorkspaceButton();   // [workspaces]
             Loaded += (_, _) =>
@@ -495,13 +500,64 @@ namespace RobotWin.Studio
         }
 
         /// <summary>[proje] The boards of the world on the World page (for the project explorer): their id and name.</summary>
-        internal System.Collections.Generic.IReadOnlyList<(string Id, string Name)> ActiveWorldBoards() =>
-            W.ActiveDocument?.Kind == DocumentKind.World ? _world.Boards() : System.Array.Empty<(string, string)>();
+        internal System.Collections.Generic.IReadOnlyList<(string Id, string Name)> ActiveWorldBoards()
+        {
+            // the world in hand: the active one, or the one whose board is open in the circuit editors (a Montaj's boards
+            // are its circuit's, listed under the circuit)
+            var a = W.ActiveDocument;
+            var worldDoc = a.Kind == DocumentKind.World ? a : a.OwnerWorld;
+            if (worldDoc?.World is not { } world || worldDoc.IsMontaj) return System.Array.Empty<(string, string)>();
+            return world.Objects.Where(o => o.Kind == RobotTwin.CoreSim.Sandbox.WorldObjectKind.Board
+                                            || (o.PartId != null && W.Library.Find(o.PartId)?.Symbol == RobotTwin.CoreSim.Design.SymbolKind.Board))
+                .Select(o => (o.Id, string.IsNullOrEmpty(o.Name) ? o.Id : o.Name)).ToList();
+        }
 
-        /// <summary>[proje] Opens a board of the active world on the circuit or code page.</summary>
+        /// <summary>[proje-gezinme] The world board open in the circuit editors now (its object's id), if one is.</summary>
+        internal string? OpenWorldBoardId()
+        {
+            var a = W.ActiveDocument;
+            if (a.Kind == DocumentKind.World) return _current == "code" ? _code.OpenWorldBoard() : null;   // a plain board's code, its world in hand
+            if (a.OwnerWorld?.World is not { } world || a.DesignId == null) return null;
+            return world.Objects.FirstOrDefault(o => o.DesignId == a.DesignId)?.Id;
+        }
+
+        /// <summary>
+        /// [proje-gezinme] Opens a board of the world in hand on the schematic, PCB or code page. With another of its boards
+        /// open, its world is taken up first: the World page opens boards of the active world only, and did nothing.
+        /// </summary>
         internal void OpenWorldBoard(string id, string page)
         {
+            if (W.ActiveDocument.OwnerWorld is { } owner) W.Activate(owner);
+            if (page == "code" && W.ActiveWorld?.Find(id) is { Kind: not RobotTwin.CoreSim.Sandbox.WorldObjectKind.Board })
+            {
+                // a plain Arduino or ESP32: its program is written into it as it stands; it does not become a board design
+                _code.WantBoard(id);
+                ShowPage("code");
+                return;
+            }
+
             if (!_world.OpenBoard(id)) return;
+            if (page == "code") _code.WantBoard(id);
+            ShowPage(page);
+        }
+
+        /// <summary>
+        /// [proje-gezinme] Opens a view of a circuit file: the circuit is made the one in hand first (open, or activated if
+        /// it is open), then its schematic, PCB, code or Montaj is shown. The views showed whatever circuit was last active.
+        /// </summary>
+        internal void OpenCircuitView(string path, string page)
+        {
+            var doc = W.Documents.FirstOrDefault(d => d.Kind == DocumentKind.Design && !d.IsEmbedded && d.FilePath != null
+                                                      && string.Equals(System.IO.Path.GetFullPath(d.FilePath), System.IO.Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase));
+            if (doc == null)
+            {
+                W.Open(path);
+                doc = W.Documents.FirstOrDefault(d => d.Kind == DocumentKind.Design && d.FilePath != null
+                                                      && string.Equals(System.IO.Path.GetFullPath(d.FilePath), System.IO.Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (doc == null) return;
+            W.Activate(doc);
             Navigate(page);
         }
 

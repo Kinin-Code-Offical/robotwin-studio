@@ -74,7 +74,13 @@ namespace RobotWin.Studio
         }
 
         /// <summary>The project the circuit pages show, unless it is a board opened out of a world.</summary>
-        private OpenDocument? MontajProject() => W.DesignDocument.IsEmbedded ? null : W.DesignDocument;
+        private OpenDocument? MontajProject()
+        {
+            // [proje-gezinme] the Montaj of the circuit in hand: never the last circuit's (or the empty one's) while a world is
+            var a = W.ActiveDocument;
+            if (a.IsMontaj) return a.OwnerProject;
+            return a.Kind == DocumentKind.Design && !a.IsEmbedded ? a : null;
+        }
 
         /// <summary>The open Montaj of the current project (a world opened from a file is adopted when it is that project's).</summary>
         private OpenDocument? OpenMontajTab(OpenDocument project)
@@ -100,11 +106,12 @@ namespace RobotWin.Studio
             if (project == null)
             {
                 // A board edited out of a world: that world is where it is put together.
-                if (W.DesignDocument.OwnerWorld is { } owner)
+                if (W.ActiveDocument.OwnerWorld is { } owner)
                 {
                     W.Activate(owner);
                     W.Status = "Bu kart bir dünyanın parçası: montajı o dünyadır";
                 }
+                else if (show) W.Status = "Montaj bir devreden açılır";
 
                 return null;
             }

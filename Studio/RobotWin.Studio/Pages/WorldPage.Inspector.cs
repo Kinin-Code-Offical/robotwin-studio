@@ -475,11 +475,7 @@ namespace RobotWin.Studio.Pages
             var d = world.FindDesign(o.DesignId);
             if (d == null) return;
             Inspector.Children.Add(Action("Kartı düzenle (devre · PCB · kod)", () => EditBoard(o), "Kart kendi sekmesinde açılır; yaptığınız her değişiklik bu dünyadaki tüm kopyalarına işlenir.", primary: true));
-            Inspector.Children.Add(Action("Kartın kodunu yaz", () =>
-            {
-                EditBoard(o);
-                _main.Navigate("code");
-            }));
+            Inspector.Children.Add(Action("Kartın kodunu yaz", () => _main.OpenWorldBoard(o.Id, "code")));
             var fw = d.Package.Firmware;
             if (fw.Count > 0) Inspector.Children.Add(Note("Yazılım: " + string.Join(", ", fw.Select(f => f.BoardRefDes + " · " + f.FileName + (f.IsBuildCurrent ? " (derli)" : " (derlenmemiş)")))));
             int copies = world.Objects.Count(x => x.DesignId == d.Id);
@@ -504,6 +500,10 @@ namespace RobotWin.Studio.Pages
             return world.Objects.Where(o => o.Kind == WorldObjectKind.Board || (o.PartId != null && Lib.Find(o.PartId)?.Symbol == SymbolKind.Board))
                 .Select(o => (o.Id, string.IsNullOrEmpty(o.Name) ? o.Id : o.Name)).ToList();
         }
+
+        /// <summary>[proje-gezinme] The selected object, when it is one of these boards.</summary>
+        public string? SelectedBoard(System.Collections.Generic.IEnumerable<string> boards) =>
+            Scene.Selected is { } id && boards.Contains(id) ? id : null;
 
         /// <summary>[proje] Opens a board of the world by its id (as <see cref="OpenBoard(WorldObject)"/>); false when there is none.</summary>
         public bool OpenBoard(string id)

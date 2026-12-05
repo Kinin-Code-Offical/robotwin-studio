@@ -8,22 +8,32 @@ modelini yazar.
 
 1. **Devre, PCB ve Kod sayfaları açık belgeyi değil "son etkin devre"yi gösteriyor.** `Workspace.DesignDocument`
    (`Shell/Workspace.cs:371`) yalnız bir devre sekmesi etkinleşince değişir (`:385`). Bir dünya açıkken Ctrl+1/2/3,
-   dünyayla ilgisiz son devreyi ya da boş "Yeni Devre"yi açar.
+   dünyayla ilgisiz son devreyi ya da boş "Yeni Devre"yi açar. **Düzeltildi:** dünya elinizdeyken Şema/PCB/Kod o
+   dünyanın kartına (seçiliyse o, yoksa ilki) gider; gezginin görünüm satırları önce kendi belgesine geçer.
 2. **Her zaman boş bir "Yeni Devre" tutuluyor.** Son devre kapanınca yerine boşu açılır (`Workspace.cs:433-439`), açılışta
    da vardır. Yalnız bir dünya şablonu açan kullanıcı bu hayalet devreyi sekmede, kod sayfasında ve montajda görür.
+   **Düzeltildi:** başka belge açıkken dokunulmamış boş devre sekmede durmaz; kod sayfasında ve montajda da yok.
 3. **Montaj açık belgeye değil `DesignDocument`'a bağlı.** `MontajProject()` (`MainWindow.Montaj.cs:77`) şablon dünyası
-   açıkken boş "Yeni Devre"nin montajını kurar.
+   açıkken boş "Yeni Devre"nin montajını kurar. **Düzeltildi:** montaj elinizdeki devrenin (ya da açık montajın kendi
+   devresinin); dünya elinizdeyken montaj istenmez.
 4. **PCB'ye ve koda gezginden yol yok.** Gezgin Şema/PCB/Kod/Montaj satırlarını yalnız etkin devre dosyasının altında
    gösteriyor (`Shell/ProjectExplorer.cs`, `Views`). Bir dünyanın içindeki kartın dosyası yok, satırı da yok. Başlık
    çubuğundaki düzenleyici düğmeleri kaldırıldı (`Shell/ModeBar.cs:58-60`): geriye yalnız kısayollar kalıyor.
-5. **Kod sayfası aynı kartı iki kez listeliyor ve iki ayrı kopyaya yazıyor.** Dünyanın kartı düzenlemeye açılınca onun
-   gömülü kopyası "proje" kartı olarak (`Pages/CodePage.xaml.cs:153`, `p:`), dünyadaki aslı da ayrıca (`:192`, `d:`)
-   listeleniyor. Birine yazılan kod öbürüne geçmiyor: kod kaybı riski.
+   **Düzeltildi:** açık dünyanın her kartı gezginde, altında Şema, PCB, Kod; bir kartı açıkken de dünya gezginde
+   işaretli kalır. Gezgin listesi yarım saniyede bir baştan kurulmuyordu (sağ tık menüsünü kapatıyordu): artık
+   yalnız görünüm satırlarının vurgusu değişiyor.
+5. **Kod sayfası aynı kartı iki kez listeliyor.** Dünyanın kartı düzenlemeye açılınca o kart "proje" kartı olarak
+   (`Pages/CodePage.xaml.cs:153`, `p:`), dünyadaki hali de ayrıca (`:192`, `d:`) listeleniyor. İkisi bellekte aynı
+   yazılımı gösteriyor (gömülü belgenin paketi dünyadakiyle aynı nesne); ama iki ayrı düzenleyici sekmesinde açılırsa
+   sonra kaydedilen öbürünü ezer. (İlk sürümde "iki ayrı kopyaya yazıyor" diye yazılmıştı; kod incelenince düzeltildi.)
+   **Düzeltildi:** liste elinizdeki belgenin kartlarını, her birini bir kez gösteriyor.
 6. **Kod sayfası etkin belge bir devreyken de "ilk açık dünyanın" kartlarını listeliyor**
-   (`Pages/CodePage.xaml.cs:160`): ilgisiz bir dünya karışıyor.
+   (`Pages/CodePage.xaml.cs:160`): ilgisiz bir dünya karışıyor. **Düzeltildi.**
 7. **Montaj açıkken Dünya istenince sessizce yeni bir dünya açılıyor** (`MainWindow.Navigation.cs:45-57`).
+   **Düzeltildi:** açık dünya yoksa "Açık dünya yok" der.
 8. **Düz bir Arduino'nun kodunu açmak onu sessizce kart tasarımına çeviriyor** (`Pages/WorldPage.Inspector.cs`,
-   `OpenBoard` → `ConvertToBoard`); kullanıcı yalnız kodu görmek istemişti.
+   `OpenBoard` → `ConvertToBoard`); kullanıcı yalnız kodu görmek istemişti. **Düzeltildi:** düz kartın kodu kendi
+   içinde açılır; devresi ya da PCB'si istenince tasarıma çevrilir.
 
 ## Hedef model
 

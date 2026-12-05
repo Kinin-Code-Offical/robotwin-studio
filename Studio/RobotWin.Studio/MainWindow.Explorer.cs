@@ -233,8 +233,9 @@ namespace RobotWin.Studio
         private string? ExplorerActivePath()
         {
             if (_current == "model" && _model.Editor.FilePath is { } model) return model;
+            // a world's board open in the circuit editors is its world's; nothing falls back on the last circuit's file
             var doc = W.ActiveDocument;
-            return doc.FilePath ?? doc.OwnerProject?.FilePath ?? W.FilePath;
+            return doc.FilePath ?? doc.OwnerWorld?.FilePath ?? doc.OwnerProject?.FilePath;
         }
 
         /// <summary>Keeps the explorer on the open document and shown as the setting, the window's width and focus mode say.</summary>

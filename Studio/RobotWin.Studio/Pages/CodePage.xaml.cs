@@ -137,14 +137,37 @@ namespace RobotWin.Studio.Pages
             Editor.Focus();
         }
 
+        /// <summary>[proje-gezinme] A world board (its object's id) the next refresh shows, as the explorer or a menu asked.</summary>
+        private string? _wantBoard;
+
+        /// <summary>[proje-gezinme] The next time the page is shown, this world board's code is the one open.</summary>
+        internal void WantBoard(string objectId) => _wantBoard = objectId;
+
+        /// <summary>[proje-gezinme] The world board whose code is open (its object's id), or null.</summary>
+        internal string? OpenWorldBoard()
+        {
+            string? key = _target?.Key;
+            if (key == null) return null;
+            if (key.StartsWith("w:", StringComparison.Ordinal)) return key.Substring(2);
+            if (key.StartsWith("d:", StringComparison.Ordinal) && key.IndexOf(':', 2) is int end and > 2) return key.Substring(2, end - 2);
+            return null;
+        }
+
         /// <summary>Keys of the boards the page offers ("p:U1", "w:O3" …), for checks.</summary>
         internal List<string> TargetKeys() => FindTargets().Select(t => t.Key).ToList();
 
-        /// <summary>Every programmable board: the project's circuit, then the open world (objects and board designs).</summary>
+        /// <summary>
+        /// [proje-gezinme] The programmable boards of the document in hand, each once: a circuit's own boards (its Montaj's
+        /// are the same ones); a world's boards (a board of that world opened in the circuit editors is listed once, as the
+        /// world's). Never another open world's, nor the last circuit's while a world is in hand: listed as a "project"
+        /// board as well, a world's board opened for editing stood twice in the list, and another world's boards mixed in.
+        /// </summary>
         private List<CodeTarget> FindTargets()
         {
             var list = new List<CodeTarget>();
-            foreach (var p in W.Schematic.Parts)
+            var active = W.ActiveDocument;
+            bool projectBoards = (active.Kind == DocumentKind.Design && !active.IsEmbedded) || (active.IsMontaj && active.OwnerProject == W.DesignDocument);
+            foreach (var p in projectBoards ? W.Schematic.Parts : Enumerable.Empty<RobotTwin.CoreSim.Design.SchematicPart>())
             {
                 var def = W.Library.Find(p.PartId);
                 string? fqbn = def != null && def.Symbol == SymbolKind.Board ? ArduinoCompiler.FqbnFor(def.Id) : null;
@@ -157,7 +180,7 @@ namespace RobotWin.Studio.Pages
                     BuiltinSource(part.Parameters)) { Parameters = part.Parameters });
             }
 
-            var worldDoc = W.ActiveDocument.Kind == DocumentKind.World ? W.ActiveDocument : W.Documents.FirstOrDefault(d => d.Kind == DocumentKind.World);
+            var worldDoc = active.Kind == DocumentKind.World ? active : active.OwnerWorld;
             var world = worldDoc?.World;
             if (world != null)
             {
@@ -231,7 +254,11 @@ namespace RobotWin.Studio.Pages
             // the tip say what to add
             TargetBox.ItemsSource = _targets.Count > 0 ? _targets : (System.Collections.IEnumerable)new[] { "(programlanabilir kart yok)" };
             TargetBox.ToolTip = _targets.Count > 0 ? null : Lang.T("(programlanabilir kart yok)");
-            _target = _targets.FirstOrDefault(t => t.Key == keepTarget) ?? _targets.FirstOrDefault();
+            var wanted = _wantBoard == null ? null
+                : _targets.FirstOrDefault(t => t.Key == "w:" + _wantBoard || t.Key.StartsWith("d:" + _wantBoard + ":", StringComparison.Ordinal));
+            _wantBoard = null;
+            if (wanted != null) keepFolder = null;   // the board's own folder, not the one open before
+            _target = wanted ?? _targets.FirstOrDefault(t => t.Key == keepTarget) ?? _targets.FirstOrDefault();
             TargetBox.SelectedItem = (object?)_target ?? TargetBox.Items[0];
             _loading = false;
 
@@ -263,10 +290,10 @@ namespace RobotWin.Studio.Pages
         {
             _loading = true;
             Explorer.Items.Clear();
-            var boards = Group("KARTLAR", "Projedeki ve açık dünyadaki her programlanabilir kart; her birinin kodu kendi klasöründe");
+            var boards = Group("KARTLAR");
             foreach (var f in _folders.OfType<BoardCode>()) boards.Items.Add(FolderNode(f));
             if (boards.Items.Count == 0) boards.Items.Add(new TreeViewItem { Header = Muted("(kart yok)"), Focusable = false });
-            var disk = Group("KOD KLASÖRLERİM", "Diskteki klasörler: " + WorkspaceRoot + " ve açtığınız diğer klasörler");
+            var disk = Group("KOD KLASÖRLERİM");
             foreach (var f in _folders.OfType<DiskCode>()) disk.Items.Add(FolderNode(f));
             if (disk.Items.Count == 0) disk.Items.Add(new TreeViewItem { Header = Muted("Klasör yok"), Focusable = false });
             Explorer.Items.Add(boards);
@@ -274,8 +301,8 @@ namespace RobotWin.Studio.Pages
             _loading = false;
         }
 
-        private TreeViewItem Group(string title, string tip) =>
-            new TreeViewItem { Header = new TextBlock { Text = title, FontSize = Shell.TypeScale.Caption, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("B.TextMuted") }, IsExpanded = true, ToolTip = tip, Focusable = false };
+        private TreeViewItem Group(string title) =>
+            new TreeViewItem { Header = new TextBlock { Text = title, FontSize = Shell.TypeScale.Caption, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("B.TextMuted") }, IsExpanded = true, Focusable = false };
 
         private TextBlock Muted(string text) => new TextBlock { Text = text, Foreground = (Brush)FindResource("B.TextMuted"), FontSize = 12 };
 

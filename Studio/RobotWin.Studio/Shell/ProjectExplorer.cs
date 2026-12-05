@@ -146,8 +146,23 @@ namespace RobotWin.Studio.Shell
 
         private readonly Dictionary<string, FrameworkElement> _pageRows = new Dictionary<string, FrameworkElement>();
 
-        /// <summary>Marks the view shown now among the open circuit's views.</summary>
-        public void PageShown() => Show();
+        /// <summary>[proje-gezinme] Every view row (a circuit's or a world board's): its page and, for a board, its object.</summary>
+        private readonly List<(FrameworkElement Row, string Page, string? Board)> _viewRows = new List<(FrameworkElement, string, string?)>();
+
+        /// <summary>
+        /// Marks the view shown now: its row is lit, the others not. The list itself is not built again: rebuilt twice a
+        /// second with the rail's refresh, it took a row's open menu away under the mouse and cost a rebuild each time.
+        /// </summary>
+        public void PageShown()
+        {
+            string page = _main.CurrentPage;
+            string? board = _main.OpenWorldBoardId();
+            foreach (var (row, p, b) in _viewRows)
+            {
+                bool on = p == page && b == board;
+                row.SetResourceReference(Panel.BackgroundProperty, on ? "B.Selection" : "B.Transparent");
+            }
+        }
 
         /// <summary>The RobotWin documents a drag carries.</summary>
         private static string[]? Dropped(DragEventArgs e) =>
@@ -327,6 +342,7 @@ namespace RobotWin.Studio.Shell
         {
             _list.Children.Clear();
             _pageRows.Clear();
+            _viewRows.Clear();
             if (_folder == null)
             {
                 _title.Text = Lang.T("Proje");
@@ -375,15 +391,16 @@ namespace RobotWin.Studio.Shell
         /// <summary>[proje] The open circuit's views under it: its schematic, its board, its code, its assembly.</summary>
         private void Views(ProjectMapEntry e)
         {
-            string current = _main.CurrentPage;
-            foreach (var (page, name, icon) in new[] { ("schematic", "Devre", "I.Schematic"), ("pcb", "PCB", "I.Pcb"), ("code", "Kod", "I.Chip"), ("assembly", "Montaj", "I.Assembly") })
+            foreach (var (page, name, icon) in new[] { ("schematic", "Şema", "I.Schematic"), ("pcb", "PCB", "I.Pcb"), ("code", "Kod", "I.Chip"), ("assembly", "Montaj", "I.Assembly") })
             {
                 var p = page;
-                var row = Start(icon, name, () => _main.NavigateStage(p), 26);
-                if (current == p) row.SetResourceReference(Panel.BackgroundProperty, "B.Selection");
+                var row = Start(icon, name, () => _main.OpenCircuitView(e.Path, p), 26);
                 _pageRows[p] = row;
+                _viewRows.Add((row, p, null));
                 _list.Children.Add(row);
             }
+
+            PageShown();
         }
 
         /// <summary>
@@ -396,9 +413,16 @@ namespace RobotWin.Studio.Shell
             {
                 string boardId = id;
                 _list.Children.Add(Start("I.Chip", name, () => _main.OpenWorldBoard(boardId, "schematic"), 26));
-                _list.Children.Add(Start("I.Schematic", "Devre", () => _main.OpenWorldBoard(boardId, "schematic"), 44));
-                _list.Children.Add(Start("I.Chip", "Kod", () => _main.OpenWorldBoard(boardId, "code"), 44));
+                foreach (var (page, label, icon) in new[] { ("schematic", "Şema", "I.Schematic"), ("pcb", "PCB", "I.Pcb"), ("code", "Kod", "I.Chip") })
+                {
+                    var p = page;
+                    var row = Start(icon, label, () => _main.OpenWorldBoard(boardId, p), 44);
+                    _viewRows.Add((row, p, boardId));
+                    _list.Children.Add(row);
+                }
             }
+
+            PageShown();
         }
 
         private FrameworkElement Row(ProjectMapEntry e)
