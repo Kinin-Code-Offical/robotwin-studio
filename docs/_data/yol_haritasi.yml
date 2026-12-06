@@ -5438,12 +5438,11 @@ asamalar:
     alan: Fizik
     oncelik: P2
     durum: kismen
-    tarih: 2026-12-06
-    commit: 3df26073
-    kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Fem/Creep.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/CreepTests.cs
+    tarih: 2026-12-07
+    kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Fem/CreepFem.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/Analysis/CreepFemTests.cs
     kim: Fizik oturumu
     dis: 'H B.6, H 4'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık (Test ve API oturumu): yasalar çekirdekte (Analysis/Fem/Creep.cs): Norton–Bailey (zaman ve şekil değiştirme pekleşmesi, Arrhenius), Prony serisi (genelleştirilmiş Maxwell; Simo''''nun özyinelemeli adımı, şekil değiştirme hızına bağlılık bununla), Kelvin–Voigt ve Maxwell sünmesi; kapalı biçimlerle 12 basamak. Kalan: FEM çözümüne bağlanması (başlangıç şekil değiştirmesi kancası, fizik oturumu ekleyecek), malzeme kütüphanesine ölçülmüş sünme ve Prony katsayıları, sıcaklığa bağlı yorulma.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık (Test ve API oturumu): yasalar çekirdekte (Analysis/Fem/Creep.cs): Norton–Bailey (zaman ve şekil değiştirme pekleşmesi, Arrhenius), Prony serisi (genelleştirilmiş Maxwell; Simo''''nun özyinelemeli adımı, şekil değiştirme hızına bağlılık bununla), Kelvin–Voigt ve Maxwell sünmesi; kapalı biçimlerle 12 basamak. Kalan: FEM çözümüne bağlanması (başlangıç şekil değiştirmesi kancası, fizik oturumu ekleyecek), malzeme kütüphanesine ölçülmüş sünme ve Prony katsayıları, sıcaklığa bağlı yorulma. 7 Aralık, FEM (Test ve API oturumu; başlangıç şekil değiştirmesi kancası Fizik oturumunun, nokta başına): CreepFem, integrasyon noktasında Norton–Bailey (şekil değiştirme sertleşmesi, Prandtl–Reuss yönü), açık adım (elastik şekil değiştirmenin onda biri). Çubuk kapalı biçimle birebir (uç 171,658 µm); sabit momentli kiriş kararlı profile oturur (dış satır 21,321 MPa, kararlı 21,32; 2e5–1e6 s arası %0,1). Eleman başına sabit ε₀ T10''da kaymaya yol açıyordu; noktalara alındı. Kalan: analizde ve API''de sünme, malzeme kütüphanesine sünme ve Prony katsayıları, sıcaklığa bağlı yorulma.'
   - id: yorulma-omur
     baslik: 'Dünyada yorulma ve parça ömrü'
     ayrinti: 'Tekrarlı yüklemelerde S-N eğrisi, hasar birikimi ve tahmini ömür; titreşim kaynaklı ve ısıl çevrim yorulması.'

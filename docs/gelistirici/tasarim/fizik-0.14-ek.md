@@ -596,7 +596,7 @@ Akış tarafı, 4 hücre kalınlıktaki kanatla da doğru. Fark bağlamada:
 
 ## Sünme ve viskoelastisite {#sunme}
 
-Durum: kısmen (6 Aralık). Yasalar çekirdekte; FEM'e bağlanmadı.
+Durum: kısmen (7 Aralık). Yasalar çekirdekte; FEM'de sünme yapıldı. Analize ve API'ye bağlanmadı.
 
 **Model** (`Analysis/Fem/Creep.cs`):
 
@@ -619,9 +619,24 @@ Durum: kısmen (6 Aralık). Yasalar çekirdekte; FEM'e bağlanmadı.
 
 **Kalan.**
 
-- FEM çözümüne bağlanma: başlangıç şekil değiştirmesi kancası gerekir; fizik oturumu ekleyecek.
+- Analizde ve API'de sünme (parçanın kayıttaki yükleri altında uzun süre).
 - Malzeme kütüphanesine ölçülmüş sünme ve Prony katsayıları.
 - Sıcaklığa bağlı yorulma.
+
+### FEM'de sünme (sunme, ikinci adım)
+
+**Model** (`Analysis/Fem/CreepFem.cs`). Başlangıç şekil değiştirmesi kancası Fizik oturumunun (`ElasticModel.InitialStrain`, `StiffnessRule`, `PointStress`):
+
+- Rijitliğin her integrasyon noktasında sünme şekil değiştirmesi, noktanın von Mises gerilmesinde Norton–Bailey yasasıyla büyür. Eşdeğer sünme şekil değiştirmesi ε̄_c üzerinde şekil değiştirme sertleşmesi kullanılır.
+- Yön Prandtl–Reuss: Δε_c = Δε̄_c·(3/2)·s/σ_vm; hacim değişmez.
+- Sünme şekil değiştirmesi cisme başlangıç şekil değiştirmesi olarak geri verilir. Sonraki çözüm onu gerilmeden çıkarır; gerilmeler gevşer, yeniden dağılır ve yasanın kararlı haline oturur.
+- Zamanda açık adım. Hiçbir nokta bir adımda elastik şekil değiştirmesinin onda birinden fazla sünmez. Rijitlik değişmediği için çarpanlanmış K her adımda yeniden kullanılır.
+- Neden noktalarda: ikinci derece elemanda sünme eleman içinde sabit tutulunca, toplam şekil değiştirmenin eleman içinde değişen kısmı hiç gevşemedi. Kiriş kararlı profilin altına kaymayı sürdürdü (1e6 s'de %9 altında). Noktalarda tutulunca oturdu.
+
+**Doğrulama** (`CreepFemTests`):
+
+- Çekmede çubuk (Norton–Bailey, n 4,5, m −0,4, 50 MPa, 1 saat): her noktada sünme şekil değiştirmesi kapalı biçimle birebir; uç uzaması 171,658 µm, beklenen 171,658.
+- Sabit momentli kiriş (n 5, 20 × 10 × 2 hücre, T10): dış satırın gerilmesi elastik doğrudan kararlı sünme profiline iner: σ(y) = M·y^(1/n)/I_n, I_n = 2b·(h/2)^(2 + 1/n)/(2 + 1/n). Elastikte 26,730 MPa (kiriş 26,730); sünmeden sonra 21,321 (kararlı 21,32). 2·10⁵ ile 10⁶ s arasında %0,1 değişir; kaymaz.
 
 ## Kırılma mekaniği {#kirilma-mekanigi}
 
