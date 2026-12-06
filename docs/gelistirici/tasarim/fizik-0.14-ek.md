@@ -583,3 +583,35 @@ Durum: kısmen (6 Aralık). Doğrusal elastik kırılma mekaniği çekirdekte; F
 - FEM'den J-integrali ve çatlak ucunda K: ortak çözücüye bir kanca gerekir.
 - Çatlak başlangıcının ve ilerlemesinin parçada gösterimi, hasar dağılımı.
 - Malzeme kütüphanesine K_IC ve Paris katsayıları.
+
+## Topoloji optimizasyonu {#topoloji}
+
+Durum: kısmen (6 Aralık). 2B SIMP yapıldı ve yayımlanmış kıyasla birebir tutuyor.
+
+**Model** (`Analysis/Fem/Topology.cs`, `Simp2D`). Andreassen, Clausen, Schevenels, Lazarov ve Sigmund'un 88 satırlık kodu (2011); kökü Sigmund'un 2001'deki 99 satırı:
+
+- Birim, iki doğrusal, düzlem gerilme elemanları. Rijitlik E_min + xᵖ·(E₀ − E_min).
+- Uyum c = UᵀKU ve duyarlılığı.
+- Süzgeç: Sigmund'un duyarlılık süzgeci ya da Bruns ve Tortorelli'nin yoğunluk süzgeci, r_min yarıçaplı koni üzerinde.
+- Optimallik ölçütü güncellemesi: adım 0,2; hacim çarpanı ikiye bölmeyle. Yoğunluklardan hiçbiri 0,01'den fazla oynamayınca durur.
+- Çözücü: genel rijitliğin bant Cholesky ayrışımı.
+
+**API.** `analysis.topology`: dikdörtgen bir alan, yükler, mesnetler, istenen hacim → yoğunluk haritası.
+
+**Doğrulama** (`TopologyTests`). Andreassen ve diğ. 2011, Şekil 3: MBB kirişinin yarısı, 60×20 eleman, hacim 0,5, p 3, r_min 2,4.
+
+| Süzgeç | Sonuç | Yayımlanmış | Yineleme |
+|---|---|---|---|
+| Duyarlılık | c 216,81 | 216,81 | 106 |
+| Yoğunluk | c 233,71 | 233,71 | 144 |
+
+Ayrıca:
+
+- Eleman rijitliği simetrik; katı öteleme şekil değiştirmesizdir.
+- API'den kurulan konsol, yükün doğrultusuna göre ayna simetrik çıkar.
+
+**Kalan.**
+
+- 3B ve projenin parçalarının kendi FEM ağında optimizasyon.
+- Sonucun parçaya dönüştürülmesi (eşik, yüzey).
+- Uygulamada görünüm.

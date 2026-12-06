@@ -5396,6 +5396,7 @@ asamalar:
     oncelik: P2
     durum: kismen
     tarih: 2026-12-06
+    commit: dab9eff4
     kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Fem/Fracture.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/FractureTests.cs
     kim: Fizik oturumu
     dis: 'H B.6, H 4'
@@ -5511,10 +5512,12 @@ asamalar:
     ayrinti: 'Yük ve sınır koşullarına göre malzeme dağılımının optimizasyonu.'
     alan: FEM
     oncelik: P3
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Fem/Topology.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/TopologyTests.cs
     kim: Fizik oturumu
     dis: 'H B.8'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık (Test ve API oturumu): 2B SIMP (Analysis/Fem/Topology.cs: 88 satırlık kodun eleman rijitliği, duyarlılık ve yoğunluk süzgeci, OC güncellemesi, bant Cholesky), analysis.topology. Doğrulama: Andreassen ve diğ. 2011 Şekil 3, MBB 60×20, hacim 0,5, p 3, r_min 2,4: c 216,81 (duyarlılık) ve 233,71 (yoğunluk), iki ondalığa dek aynı. Kalan: 3B ve projenin parçalarının kendi geometrisinde (FEM ağında) optimizasyon, sonucun parçaya dönüştürülmesi (eşik, yüzey), uygulamada görünümü.'
   - id: fsi
     baslik: 'Ayrıntılı CFD ile yapının çift yönlü bağlanması'
     ayrinti: 'Akış basıncı yapıyı şekillendirir, şekil değişimi akışı değiştirir; isteğe bağlı ve adım adım.'
