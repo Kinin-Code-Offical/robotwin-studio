@@ -231,7 +231,9 @@ Parallel training: `VectorEnv(spec, n)` (threads on our side, one server process
 
 The training's record: `log = TrainingLog()`, `env = log.watch(env)` (or `log.callback()` for SB3) records every episode as
 it ends (return, length, success / failure / time); `log.save("runs/ppo-1", title=...)` writes `training.csv`,
-`returns.png` (each return and the moving average) and `report.md`.
+`returns.png` (each return and the moving average) and `report.md`. `TrainingLog(videos={"episodes": ["first", "best",
+"last", 50], "fps": 10})` films those episodes through the server's camera (`render.record`; `width`, `height`, `eye`,
+`target` or `object` too) and `save` writes them to `videos/` and shows them in the report.
 
 ### High-level SDK (`robotwin.sdk`)
 

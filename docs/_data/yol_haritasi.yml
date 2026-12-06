@@ -5936,9 +5936,11 @@ asamalar:
     ayrinti: 'Pekiştirmeli öğrenmenin raporuna seçilen bölümlerin videoları girer.'
     alan: AI ajanları
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Automation/ApiSession.Record.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/LiveVideoTests.cs, python/tests/test_training.py
     kim: Test ve API oturumu
-    not: 'ai-rl-paralel''in 0.13''te kalan kısmı (6 Aralık).'
+    not: 'ai-rl-paralel''in 0.13''te kalan kısmı (6 Aralık). 6 Aralık: render.record / render.record_stop (canlı koşu, simülasyon zamanında fps, uzun adımın içinden kareler, GIF); TrainingLog(videos=…) ilk, en iyi, son ve numaralı bölümleri filme alır, save videos/ klasörüne yazar ve rapora bağlar. MP4 yok: GIF (ek kütüphane gerekmeden her tarayıcıda oynar).'
   - id: basliksiz-render-kumas-kalan
     baslik: 'Başsız resim ile uygulamanın kaydının karşılaştırılması'
     ayrinti: 'Kumaş, esnek gövde, açık su ve CAD geometrisinin başsız resmi uygulamanın kaydıyla görüntü olarak karşılaştırılır (uygulamada esnek gövde düzgün ağ, başsızda parça kutuları).'

@@ -473,6 +473,8 @@ reddedilir.
 
 ### Eğitimin videoları {#ai-rl-paralel-kalan}
 
+Durum: yapıldı (6 Aralık). Videolar rl.train'de değil, Python'daki TrainingLog'da (eğitim döngüsü kullanıcının: SB3 ya da kendi döngüsü); biçim GIF.
+
 `rl.train {…, videos: {episodes: [first, best, last] | [n…], format: mp4|gif}}`: seçilen bölümler başsız videoyla kaydedilir,
 rapora bağlanır.
 
