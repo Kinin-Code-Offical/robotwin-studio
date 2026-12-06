@@ -172,6 +172,12 @@ namespace RobotWin.Studio
                 return;
             }
 
+            if (Arg("--render-compat") is { } renderCompatPath)
+            {
+                Shutdown(Render.RenderCompat.Run(renderCompatPath));   // [d15-1] the renderer on every graphics card and feature level
+                return;
+            }
+
             if (Shell.PluginCli.TryRun(args, out int pluginCode))   // [plugin-security] --plugin-keygen / --plugin-sign / --plugin-check
             {
                 Shutdown(pluginCode);

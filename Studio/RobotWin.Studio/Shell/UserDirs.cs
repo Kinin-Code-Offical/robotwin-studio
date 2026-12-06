@@ -19,7 +19,7 @@ namespace RobotWin.Studio.Shell
         /// <summary>The command-line switches of an automated run (as Shell/Unattended.cs lists them).</summary>
         private static readonly string[] AutomatedFlags =
         {
-            "--snapshot", "--bench", "--soak", "--selftest", "--gallery", "--export-logo", "--overlap-report", "--startup-report", "--perf-check", "--longrun", "--journeys", "--make-covers", "--frame-check",
+            "--snapshot", "--bench", "--soak", "--selftest", "--gallery", "--export-logo", "--overlap-report", "--startup-report", "--perf-check", "--longrun", "--journeys", "--make-covers", "--frame-check", "--render-test", "--render-compat",
         };
 
         private static readonly bool Automated = Environment.GetCommandLineArgs().Any(a => AutomatedFlags.Contains(a, StringComparer.OrdinalIgnoreCase));

@@ -340,24 +340,52 @@ namespace RobotWin.Studio.Render
 
         /// <param name="window">A window for the Direct3D 9 device WPF shares the picture with; zero draws offscreen only.</param>
         /// <param name="driver">The GPU, or (tests on a machine without one) Windows' software rasterizer, WARP.</param>
-        private GpuRenderer(IntPtr window, DriverType driver = DriverType.Hardware)
+        /// <param name="adapter">[d15-1] The graphics card to draw on (the compatibility run tries each), or null for Windows' choice.</param>
+        /// <param name="levels">[d15-1] The Direct3D feature levels to accept, highest first.</param>
+        private GpuRenderer(IntPtr window, DriverType driver = DriverType.Hardware, IDXGIAdapter? adapter = null, FeatureLevel[]? levels = null)
         {
-            D3D11.D3D11CreateDevice(IntPtr.Zero, driver, DeviceCreationFlags.BgraSupport, new[] { FeatureLevel.Level_11_0, FeatureLevel.Level_10_1 }, out var device, out var ctx).CheckError();
-            _device = device!;
-            _ctx = ctx!;
             if (window != IntPtr.Zero) (_d3d9, _d9) = CreateD3D9(window);
-            var vsCode = Compiler.Compile(Shaders.Source, "VS", "render", "vs_5_0", ShaderFlags.OptimizationLevel3, EffectFlags.None);
-            var depthCode = Compiler.Compile(Shaders.Source, "VSDepth", "render", "vs_5_0", ShaderFlags.OptimizationLevel3, EffectFlags.None);
-            var psCode = Compiler.Compile(Shaders.Source, "PS", "render", "ps_5_0", ShaderFlags.OptimizationLevel3, EffectFlags.None);
+            // [d15-1] Shown through WPF, the picture must be drawn on the card WPF's Direct3D 9 device is on: on a computer
+            // with two (an integrated and a separate one), Windows may give Direct3D 11 the other, and a picture drawn there
+            // cannot be shared (the renderer fell back to WPF's own drawing). Measured: --render-compat.
+            var same = adapter == null && _d3d9 != null && driver == DriverType.Hardware ? SameCardAs(_d3d9) : null;
+            try
+            {
+                var on = adapter ?? same;
+                D3D11.D3D11CreateDevice(on?.NativePointer ?? IntPtr.Zero, on != null ? DriverType.Unknown : driver, DeviceCreationFlags.BgraSupport,
+                    levels ?? new[] { FeatureLevel.Level_11_0, FeatureLevel.Level_10_1 }, out var device, out var ctx).CheckError();
+                _device = device!;
+                _ctx = ctx!;
+            }
+            catch
+            {
+                _d9?.Dispose();
+                _d3d9?.Dispose();
+                throw;
+            }
+            finally
+            {
+                same?.Dispose();
+            }
+
+            using (var dxgi = _device.QueryInterface<IDXGIDevice>())
+            using (var card = dxgi.GetAdapter())
+                CardName = card.Description.Description.Trim();
+            // [d15-1] Shader model 5 needs feature level 11; a 10.1 card (and 10.0) takes the same shaders compiled for its model.
+            string sm = _device.FeatureLevel >= FeatureLevel.Level_11_0 ? "5_0" : _device.FeatureLevel >= FeatureLevel.Level_10_1 ? "4_1" : "4_0";
+            string vs = "vs_" + sm, ps = "ps_" + sm;
+            var vsCode = Compiler.Compile(Shaders.Source, "VS", "render", vs, ShaderFlags.OptimizationLevel3, EffectFlags.None);
+            var depthCode = Compiler.Compile(Shaders.Source, "VSDepth", "render", vs, ShaderFlags.OptimizationLevel3, EffectFlags.None);
+            var psCode = Compiler.Compile(Shaders.Source, "PS", "render", ps, ShaderFlags.OptimizationLevel3, EffectFlags.None);
             _vs = _device.CreateVertexShader(vsCode.Span);
             _vsDepth = _device.CreateVertexShader(depthCode.Span);
             _ps = _device.CreatePixelShader(psCode.Span);
-            var fullCode = Compiler.Compile(Shaders.Source, "FullscreenVS", "render", "vs_5_0", ShaderFlags.OptimizationLevel3, EffectFlags.None);
-            var aoCode = Compiler.Compile(Shaders.Source, "AoPS", "render", "ps_5_0", ShaderFlags.OptimizationLevel3, EffectFlags.None);
+            var fullCode = Compiler.Compile(Shaders.Source, "FullscreenVS", "render", vs, ShaderFlags.OptimizationLevel3, EffectFlags.None);
+            var aoCode = Compiler.Compile(Shaders.Source, "AoPS", "render", ps, ShaderFlags.OptimizationLevel3, EffectFlags.None);
             _vsFull = _device.CreateVertexShader(fullCode.Span);
             _psAo = _device.CreatePixelShader(aoCode.Span);
-            _psOit = _device.CreatePixelShader(Compiler.Compile(Shaders.Source, "PSOit", "render", "ps_5_0", ShaderFlags.OptimizationLevel3, EffectFlags.None).Span);
-            _psOitComposite = _device.CreatePixelShader(Compiler.Compile(Shaders.Source, "OitCompositePS", "render", "ps_5_0", ShaderFlags.OptimizationLevel3, EffectFlags.None).Span);
+            _psOit = _device.CreatePixelShader(Compiler.Compile(Shaders.Source, "PSOit", "render", ps, ShaderFlags.OptimizationLevel3, EffectFlags.None).Span);
+            _psOitComposite = _device.CreatePixelShader(Compiler.Compile(Shaders.Source, "OitCompositePS", "render", ps, ShaderFlags.OptimizationLevel3, EffectFlags.None).Span);
             _layout = _device.CreateInputLayout(new[]
             {
                 new InputElementDescription("POSITION", 0, Format.R32G32B32_Float, 0, 0),
@@ -517,6 +545,41 @@ namespace RobotWin.Studio.Render
                 D3D9.CreateFlags.HardwareVertexProcessing | D3D9.CreateFlags.Multithreaded | D3D9.CreateFlags.FpuPreserve, pp);
             return (d3d9, d9);
         }
+
+        /// <summary>[d15-1] The feature level the device runs at.</summary>
+        internal FeatureLevel Level => _device.FeatureLevel;
+
+        /// <summary>[d15-1] The graphics card the device draws on.</summary>
+        internal string CardName { get; } = string.Empty;
+
+        /// <summary>[d15-1] The DXGI card Direct3D 9's first card is (the one WPF shows pictures on), or null.</summary>
+        private static IDXGIAdapter1? SameCardAs(D3D9.IDirect3D9Ex d3d9)
+        {
+            try
+            {
+                var luid = d3d9.GetAdapterLuid(0);
+                using var factory = DXGI.CreateDXGIFactory1<IDXGIFactory1>();
+                for (uint i = 0; factory.EnumAdapters1(i, out var a).Success; i++)
+                {
+                    var l = a.Description1.Luid;
+                    if (l.LowPart == luid.LowPart && l.HighPart == luid.HighPart) return a;
+                    a.Dispose();
+                }
+            }
+            catch (Exception ex) when (ex is SharpGen.Runtime.SharpGenException || ex is COMException)
+            {
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// [d15-1] A renderer on one graphics card at the given feature levels (the compatibility run): offscreen, or sharing
+        /// its pictures with a Direct3D 9 device as the app's views do when <paramref name="window"/> is given. Throws when
+        /// the card refuses.
+        /// </summary>
+        internal static GpuRenderer CreateOn(IDXGIAdapter? adapter, DriverType driver, FeatureLevel[] levels, IntPtr window = default) =>
+            new GpuRenderer(window, driver, adapter, levels);
 
         /// <summary>
         /// A renderer that draws offscreen only, for the render self-test: on the GPU, or with WARP where there is none

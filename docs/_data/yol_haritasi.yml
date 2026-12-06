@@ -5879,10 +5879,11 @@ asamalar:
     alan: Render
     oncelik: P1
     kim: Ana oturum
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-06
     dis: '15.1'
     kanit: Studio/RobotWin.Studio/Render/GpuRenderer.cs:246; Render/GpuViewport.cs:64-65; .github/workflows/ci.yml:76-81
-    not: '0.9''dan taşındı: farklı GPU ve sürücülerde deneme donanım ister; WARP ve aygıt kaybında WPF''ye dönüş CI''da sınanıyor. 0.13''ün donanım hedefiyle. 6 Aralık: 0.14''e alındı (Gerçek donanım aşaması): WARP, FL 11.0/10.1 ve aygıt kaybında WPF''ye dönüş 0.13''te bitti; kalan farklı GPU ve sürücülerde deneme gerçek donanım ister.'
+    not: '6 Aralık: --render-compat çiziciyi her ekran kartında ve 11.1–10.0 her düzeyde dener (bu dizüstünde NVIDIA RTX 5070, Intel Graphics, yazılım kartı, WARP; 11.1, 11.0 ve 10.1''de 15 denetimin hepsi geçti, kapaklar en çok 0,1/255 farklı). İki bulgu düzeldi: çizici artık WPF''nin kartında çizer (öbür kartta çizilen resim paylaşılamıyor, görünümler WPF''ye düşüyordu); 10.1 kartlar kendi düzeyleri için derlenen shader''larla açılır. 10.0 desteklenmez, orada WPF çizer. Ayrıntı: docs/gelistirici/TESTLER.md.'
   - id: mentese-surtunme-adim
     baslik: 'Menteşe sürtünmesinin kısa adımda yönü'
     ayrinti: '1 ms''den kısa adımlarda menteşenin sürtünmesi hafif bir parçayı ters yöne döndürüyor; sürtünme torku dönüşün tersine, adımdan bağımsız olmalı. Bitti: hafif ve ağır parça 1 ms, 0,5 ms ve 0,1 ms adımda aynı yönde ve sürtünme yasasıyla aynı yavaşlamayla döner.'

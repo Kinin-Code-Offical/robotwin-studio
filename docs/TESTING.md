@@ -94,6 +94,26 @@ For every example in `Studio/RobotWin.Studio/Examples/ExampleProjects.cs` it:
 
 Each example prints one line (`parts`, `nets`, `warn`, `sim=OK`, `routed=x/y`, `vias`, `drcErrors`, plus vehicle mass/distance/altitude). An example fails on an exception, incomplete routing or any DRC error. The last line is `SELFTEST PASS` or `SELFTEST FAIL (n)`; the exit code is 0 on success, 1 on failure.
 
+
+## Graphics card compatibility
+
+```powershell
+builds\RobotWin.Studio\Release\net10.0-windows\RobotWinStudio.exe --render-compat compat\report.md
+```
+
+The renderer (`Render/GpuRenderer.cs`) opens on each graphics card of the computer and on Windows' software rasterizer WARP, separately at Direct3D feature levels 11.1, 11.0, 10.1 and 10.0 (`Render/RenderCompat.cs`). For each: whether the device opened, the render test's pixel checks, the servo arm template's cover (beside the report as `kapak-<card>-<level>.png`) and how long it took, and the mean colour difference per pixel from the first card's cover. For each card also whether its picture can be shared with WPF's Direct3D 9 device, as the app's views share it. The last line names the card the app picks for its views.
+
+The renderer draws on the card WPF shows the picture on: the DXGI card with the LUID of Direct3D 9's first card. On a computer with two graphics cards Windows may give Direct3D 11 the other one; a picture drawn there cannot be shared (the Intel row below) and the views fell back to WPF's slow drawing. Shaders are compiled for the card's level (11.0 and up SM 5.0, 10.1 SM 4.1); 10.0 is not supported (comparison sampling from the shadow map array is not in SM 4.0), and there WPF draws the views.
+
+On a laptop with an Intel and an NVIDIA card, 6 December 2026:
+
+| Card | Driver | 11.1 · 11.0 · 10.1 | 10.0 | Cover (11.1) | Cover difference | Shared with WPF |
+| --- | --- | --- | --- | --- | --- | --- |
+| NVIDIA GeForce RTX 5070 Laptop GPU | 32.0.16.2124 | all 15 checks | does not open | 7 ms | — (first card) | shared, WPF's card |
+| Intel(R) Graphics | 32.0.101.8860 | all 15 checks | does not open | 10 ms | 0.03 · 0% | not shared: WPF is on the NVIDIA |
+| Microsoft Basic Render Driver | 10.0.26100.9818 | all 15 checks | does not open | 48 ms | 0.10 · 0.07% | not shared |
+| WARP | Windows | all 15 checks | does not open | 47 ms | 0.10 · 0.07% | — |
+
 ## Snapshot testing
 
 `--snapshot` renders a page off screen to PNG without user interaction, then exits. It is how the screenshots in `docs/images/` are made and how UI changes are verified.

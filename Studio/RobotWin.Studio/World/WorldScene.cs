@@ -467,6 +467,19 @@ namespace RobotWin.Studio.World
             return RobotWin.Studio.Render.GpuSnapshot.Draw(_view, width, height, background);
         }
 
+        /// <summary>[d15-1] The cover drawn by a given renderer (the compatibility run's cards), the cover's camera.</summary>
+        internal System.Windows.Media.Imaging.BitmapSource? RenderCoverWith(RobotWin.Studio.Render.GpuRenderer gpu, int width, int height, Color background)
+        {
+            if (World == null || World.Objects.Count == 0) return null;
+            Measure(new Size(width, height));
+            Arrange(new Rect(0, 0, width, height));
+            UpdateLayout();
+            _yaw = 0.95;
+            _pitch = 0.5;
+            FrameSubject();
+            return RobotWin.Studio.Render.GpuSnapshot.DrawWith(gpu, _view, width, height, background);
+        }
+
         /// <summary>
         /// [kapak] The camera on what a scene is about rather than on all of it: a floor, a table top or a sheet (a slab far
         /// wider than it is thick) stays in the picture but does not set the frame, nor does a part lying far from where the

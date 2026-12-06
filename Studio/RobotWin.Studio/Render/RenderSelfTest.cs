@@ -156,7 +156,7 @@ namespace RobotWin.Studio.Render
 
         private const int Size = 256;
 
-        private static void DrawChecks(GpuRenderer renderer, Action<string, bool, string> check)
+        internal static void DrawChecks(GpuRenderer renderer, Action<string, bool, string> check)
         {
             var target = renderer.CreateTarget();
             target.Resize(Size, Size);

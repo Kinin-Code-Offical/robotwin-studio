@@ -33,16 +33,7 @@ namespace RobotWin.Studio.Render
                 if (_gpu == null) return null;
                 try
                 {
-                    using var target = _gpu.CreateTarget();
-                    target.Resize(width, height);
-                    var mirror = new SceneMirror();
-                    mirror.Read(view);
-                    _gpu.Render(target, mirror, new GpuRenderer.Camera(cam.Position, cam.LookDirection, cam.UpDirection, cam.FieldOfView, cam.NearPlaneDistance, cam.FarPlaneDistance), background);
-                    var pixels = _gpu.ReadPixels(target);
-                    for (int i = 3; i < pixels.Length; i += 4) pixels[i] = 255;   // opaque: the background is drawn, not left clear
-                    var bmp = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, width * 4);
-                    bmp.Freeze();
-                    return bmp;
+                    return DrawWith(_gpu, view, width, height, background);
                 }
                 catch (Exception ex) when (ex is not OutOfMemoryException)
                 {
@@ -50,6 +41,22 @@ namespace RobotWin.Studio.Render
                     return null;
                 }
             }
+        }
+
+        /// <summary>[d15-1] The view drawn by a given renderer (the compatibility run's cards); throws when the card fails.</summary>
+        internal static BitmapSource? DrawWith(GpuRenderer gpu, Viewport3D view, int width, int height, Color background)
+        {
+            if (view.Camera is not PerspectiveCamera cam || width <= 0 || height <= 0) return null;
+            using var target = gpu.CreateTarget();
+            target.Resize(width, height);
+            var mirror = new SceneMirror();
+            mirror.Read(view);
+            gpu.Render(target, mirror, new GpuRenderer.Camera(cam.Position, cam.LookDirection, cam.UpDirection, cam.FieldOfView, cam.NearPlaneDistance, cam.FarPlaneDistance), background);
+            var pixels = gpu.ReadPixels(target);
+            for (int i = 3; i < pixels.Length; i += 4) pixels[i] = 255;   // opaque: the background is drawn, not left clear
+            var bmp = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, width * 4);
+            bmp.Freeze();
+            return bmp;
         }
 
         /// <summary>The view as a picture drawn on the GPU, or the view itself (WPF draws it) when that cannot be.</summary>

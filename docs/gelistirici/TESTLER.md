@@ -94,6 +94,26 @@ Get-Content render-test.txt
 
 Önce sahne aynası (`Render/SceneMirror.cs`) denetlenir: katmanlı gövde malzemesi (boş kömürleşme katmanı gövdeyi saydam yapmaz, yarı kömürleşmiş katman örtüsünü taşır), yalnız ışıyan malzeme (seçilen renk, arkasına eklenir), tam saydam seçim hedefi (çizilmez), donmuş geçişli fırça (resme çevrilir) ve değişen geçiş (ortalama renk), iç içe dönüşümler, güneş, lamba ve spot ışığı. Sonra küçük sahneler GPU çizicisiyle (`Render/GpuRenderer.cs`) ekran dışında çizilip piksel piksel geri okunur: güneşle aydınlanan kırmızı kutu ve zemin rengi, eğik güneşin kutu gölgesi (gölgedeki zemin ışıktakinin %60'ından karanlık), siyah üzerine kendi ışığı (tam seçilen renk), beyaz zemin üstünde yarı saydam mavi katman, resmin yönü (solda kırmızı, sağda yeşil), WPF'nin sonsuz uzak düzlemiyle dik (ortografik) kamera ve saydam zemin (kare dışında alfa 0), sonsuz uzak düzlemli perspektif, kademeli gölge (6 m yükseklikten bakarken 12 m'deki küçük kutunun da 40 m'deki büyük kutunun da gölgesi). `RW_RENDER_TEST_PNG=klasör` çizilen her sahneyi PNG olarak yazar; bir denetim düştüğünde bakmak için. Ekran kartı olmayan makinede (CI) çizim Windows'un yazılım çizicisi WARP'ta yapılır; `RW_RENDER_WARP=1` WARP'ı ekran kartı olan makinede de zorlar. Çıkış kodu başarıda 0'dır.
 
+
+## Ekran kartı uyumluluğu
+
+```powershell
+builds\RobotWin.Studio\Release\net10.0-windows\RobotWinStudio.exe --render-compat uyumluluk\rapor.md
+```
+
+Çizici (`Render/GpuRenderer.cs`) bilgisayarın her ekran kartında ve Windows'un yazılım çizicisi WARP'ta, Direct3D'nin 11.1, 11.0, 10.1 ve 10.0 özellik düzeylerinin her birinde ayrı açılır (`Render/RenderCompat.cs`). Her biri için: aygıt açıldı mı, çizim testinin piksel denetimleri, servo kol şablonunun kapağı (raporun yanına `kapak-<kart>-<düzey>.png`) ve çizim süresi, ilk kartın kapağına göre piksel başına ortalama renk farkı. Her kart için bir de resmin, uygulamanın görünümlerinde olduğu gibi, WPF'nin Direct3D 9 aygıtıyla paylaşılıp paylaşılamadığı. Son satır uygulamanın görünümler için seçtiği kartı yazar.
+
+Çizici WPF'nin resmi gösterdiği kartta çizer: Direct3D 9'un ilk kartıyla aynı LUID'yi taşıyan DXGI kartı seçilir. İki ekran kartlı bir bilgisayarda Windows Direct3D 11'e öbür kartı verebilir; orada çizilen resim paylaşılamaz (aşağıdaki Intel satırı) ve görünümler WPF'nin yavaş çizimine düşerdi. Shader'lar kartın düzeyine göre derlenir (11.0 ve üstü SM 5.0, 10.1 SM 4.1); 10.0 desteklenmez (gölge haritası dizisinden karşılaştırmalı örnekleme SM 4.0'da yok), orada görünümleri WPF çizer.
+
+6 Aralık 2026'da Intel ve NVIDIA kartlı bir dizüstünde:
+
+| Kart | Sürücü | 11.1 · 11.0 · 10.1 | 10.0 | Kapak (11.1) | Kapak farkı | WPF ile paylaşım |
+| --- | --- | --- | --- | --- | --- | --- |
+| NVIDIA GeForce RTX 5070 Laptop GPU | 32.0.16.2124 | 15 denetimin hepsi | açılmaz | 7 ms | — (ilk kart) | paylaşılır, WPF'nin kartı |
+| Intel(R) Graphics | 32.0.101.8860 | 15 denetimin hepsi | açılmaz | 10 ms | 0,03 · %0 | paylaşılamaz: WPF NVIDIA'da |
+| Microsoft Basic Render Driver | 10.0.26100.9818 | 15 denetimin hepsi | açılmaz | 48 ms | 0,10 · %0,07 | paylaşılamaz |
+| WARP | Windows | 15 denetimin hepsi | açılmaz | 47 ms | 0,10 · %0,07 | — |
+
 ## Ekran görüntüsü testi
 
 `--snapshot` bir sayfayı ekran dışında, kullanıcı etkileşimi olmadan PNG'ye çizer ve kapanır. `docs/images/` içindeki ekran görüntüleri böyle yapılır, arayüz değişiklikleri böyle denetlenir.
