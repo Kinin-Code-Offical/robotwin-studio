@@ -899,6 +899,9 @@ namespace RobotTwin.CoreSim.Automation
         /// a body stands between the light and (a ray to the light from every lit point): the replay's pictures and videos,
         /// where a falling sheet's shadow on the floor shows how high it is.
         /// </summary>
+        /// <summary>[render-kamera-kalan] Draws on one core (the picture is the same either way; a test compares the two).</summary>
+        public static bool SingleCore { get; set; }
+
         public static JsonObject Render(SimRunner runner, Vec3 p, Quat q, int w, int h, double fovDeg, double max, CameraOutput output, string? ignore, string frame,
             Func<SceneBody?, (double R, double G, double B)?>? tint = null, bool shadows = false, Vec3? lightTo = null, double exposure = 1, LensDistortion lens = default,
             double orthoHeight = 0, ISet<string>? hidden = null, (Vec3 Point, Vec3 Normal)? section = null)
@@ -926,8 +929,14 @@ namespace RobotTwin.CoreSim.Automation
             var surfaces = runner.VisualSurfaces().Where(s => hidden == null || !hidden.Contains(s.Key)).ToList();
             var drawnAsMesh = new HashSet<string>(surfaces.Where(s => s.ReplacesBody).Select(s => s.Key), StringComparer.OrdinalIgnoreCase);
             Func<SceneBody, bool> notDrawnAsMesh = b => !drawnAsMesh.Contains(runner.LabelOf(b).Id) && shown(b);
-            for (int v = 0; v < h; v++)
+            // [render-kamera-kalan] rows on every core: each pixel depends on nothing but the scene, so the picture is the one
+            // a single core draws, bit for bit; the classes seen and the points come back row by row, in order
+            var rowSeen = new List<int>[h];
+            var rowPoints = points != null ? new List<float>[h] : null;
+            void Row(int v)
             {
+                var seenRow = rowSeen[v] = new List<int>();
+                var pointsRow = rowPoints != null ? rowPoints[v] = new List<float>() : null;
                 for (int u = 0; u < w; u++)
                 {
                     // [d11-8] through the lens: the pixel's pinhole direction is where the lens takes its light from
@@ -1008,9 +1017,9 @@ namespace RobotTwin.CoreSim.Automation
                             }
 
                             case CameraOutput.Points:
-                                points!.Add((float)surfaceHit.Point.X);
-                                points.Add((float)surfaceHit.Point.Y);
-                                points.Add((float)surfaceHit.Point.Z);
+                                pointsRow!.Add((float)surfaceHit.Point.X);
+                                pointsRow!.Add((float)surfaceHit.Point.Y);
+                                pointsRow!.Add((float)surfaceHit.Point.Z);
                                 continue;
 
                             case CameraOutput.Segmentation:
@@ -1028,7 +1037,7 @@ namespace RobotTwin.CoreSim.Automation
                                     id = inst.Id;
                                 }
 
-                                seen.Add(id);
+                                seenRow.Add(id);
                                 data[sk] = (byte)(id & 0xFF);
                                 data[sk + 1] = (byte)(id >> 8);
                                 continue;
@@ -1073,9 +1082,9 @@ namespace RobotTwin.CoreSim.Automation
                         case CameraOutput.Points:
                             if (hit)
                             {
-                                points!.Add((float)hh.Point.X);
-                                points.Add((float)hh.Point.Y);
-                                points.Add((float)hh.Point.Z);
+                                pointsRow!.Add((float)hh.Point.X);
+                                pointsRow!.Add((float)hh.Point.Y);
+                                pointsRow!.Add((float)hh.Point.Z);
                             }
 
                             continue;
@@ -1100,7 +1109,7 @@ namespace RobotTwin.CoreSim.Automation
                                 }
                             }
 
-                            seen.Add(id);
+                            seenRow.Add(id);
                             data[k] = (byte)(id & 0xFF);
                             data[k + 1] = (byte)(id >> 8);
                             continue;
@@ -1152,6 +1161,16 @@ namespace RobotTwin.CoreSim.Automation
                     data[k + 1] = ToByte(g * exposure);
                     data[k + 2] = ToByte(b * exposure);
                 }
+            }
+
+            if (!SingleCore && w * h >= 4096 && Environment.ProcessorCount > 1)
+                System.Threading.Tasks.Parallel.For(0, h, Row);
+            else
+                for (int v = 0; v < h; v++) Row(v);
+            for (int v = 0; v < h; v++)
+            {
+                foreach (int id in rowSeen[v]) seen.Add(id);
+                if (rowPoints != null) points!.AddRange(rowPoints[v]);
             }
 
             var reading = new JsonObject

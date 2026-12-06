@@ -5831,9 +5831,11 @@ asamalar:
     ayrinti: 'Işın kamerası resmi çekirdeklerde parça parça çizer; render.frame montajı patlatılmış gösterir (koşunun gövdelerini oynatmadan bir sahne kopyasıyla).'
     alan: API ve Headless
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Automation/Sensors.cs (Render, SingleCore), CoreSim/tests/RobotTwin.CoreSim.Tests/RenderCoresExplodedTests.cs
     kim: Test ve API oturumu
-    not: 'render-kamera''nın 0.13''te kalan kısmı (6 Aralık).'
+    not: 'render-kamera''nın 0.13''te kalan kısmı (6 Aralık). 6 Aralık: ışın kamerası satırları bütün çekirdeklerde (bu makinede 3–6 kat hızlı), tek çekirdekle bit bit aynı; render.frame exploded 0–1 sahnenin kopyasında.'
   - id: render-olay-kalan
     baslik: 'Olay renderı: kayıt ayarı ve düğüm başına renk'
     ayrinti: 'Isı ızgaraları, sıvı, kablo ve kumaş geçmişinin kayıt hızı ve bellek sınırı (record); gerilme ve sıcaklık pikselde, düğüm başına renk (bugün parça başına tek renk).'

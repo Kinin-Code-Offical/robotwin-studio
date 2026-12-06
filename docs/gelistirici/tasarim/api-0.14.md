@@ -385,6 +385,8 @@ YOLO satırları normalize.
 
 ### Başsız render: çok çekirdekte çizim ve patlatılmış görünüm {#render-kamera-kalan}
 
+Durum: yapıldı (6 Aralık). Patlatma, dünyanın kayıtlı patlatma adımları yerine otomatik (merkezden dışa) patlatmayı kullanır.
+
 - Işın kamerası satır blokları hâlinde `Parallel.For` ile çizer; sonuç tek çekirdekle bit bit aynı.
 - `render.frame {exploded: 0..1}`: montaj parçaları montaj merkezinden uzaklaştırılmış bir sahne kopyasında; koşunun gövdeleri
   oynamaz.

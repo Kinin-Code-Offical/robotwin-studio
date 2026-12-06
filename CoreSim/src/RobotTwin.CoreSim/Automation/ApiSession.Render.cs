@@ -21,9 +21,39 @@ namespace RobotTwin.CoreSim.Automation
             AddCameraMethods();   // [render-kamera] camera.add, camera.list, camera.remove (Automation/ApiSession.Camera.cs)
         }
 
+        /// <summary>
+        /// [render-kamera-kalan] The scene as it is now in a copy, each part moved out from the assembly's middle by the share of
+        /// the automatic explode (0 none, 1 all of it); null for 0.
+        /// </summary>
+        private static WorldRunner? ExplodedScene(SimRunner r, double amount)
+        {
+            if (amount <= 0) return null;
+            if (!(r is WorldRunner wr)) throw new ApiException(ApiException.Unsupported, "an exploded picture needs a world", "unsupported", "exploded");
+            var copy = new WorldRunner(WorldDocument.FromJsonStrict(wr.World.ToJson()), new RunnerOptions { Firmware = false, Seed = wr.Seed }, wr.Geometry);
+            var steps = ExplodedView.Auto(wr.World, wr.Geometry, ExplodeLayout.Radial, new Vec3(0, 0, 1));
+            var offsets = ExplodedView.Offsets(wr.World, steps, amount, wr.Geometry);
+            if (wr.Physics == null || copy.Physics == null) return copy;
+            foreach (var o in wr.World.Objects)
+            {
+                var now = wr.Physics.BodiesOf(o.Id);
+                var moved = copy.Physics.BodiesOf(o.Id);
+                var d = offsets.TryGetValue(o.Id, out var off) ? off : default;
+                for (int i = 0; i < now.Count && i < moved.Count; i++)
+                {
+                    moved[i].Position = now[i].Position + d;
+                    moved[i].Orientation = now[i].Orientation;
+                }
+            }
+
+            return copy;
+        }
+
         private JsonNode RenderFrame(JsonObject? p)
         {
-            var r = R;
+            SimRunner r = R;
+            // [render-kamera-kalan] an exploded picture: a copy of the scene with the parts moved apart, the run's bodies untouched
+            using var exploded = ExplodedScene(r, J.Num(p, "exploded", 0, 1) ?? 0);
+            if (exploded != null) r = exploded;
             int w = J.Int(p, "width") ?? 320, h = J.Int(p, "height") ?? 240;
             if (w < 8 || w > 4096) throw ApiException.BadParam("width", "must be within 8 … 4096");
             if (h < 8 || h > 4096) throw ApiException.BadParam("height", "must be within 8 … 4096");
