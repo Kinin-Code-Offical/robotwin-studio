@@ -16,8 +16,26 @@ namespace RobotTwin.CoreSim.Mechanics
     /// </summary>
     public sealed class WorkTeam
     {
-        /// <summary>The process's team: a worker for every core but the caller's own.</summary>
-        public static readonly WorkTeam Shared = new WorkTeam(Environment.ProcessorCount - 1);
+        /// <summary>
+        /// The process's team: a worker for every core but the caller's own, at most <see cref="MostWorkers"/>
+        /// (ROBOTWIN_WORKERS sets how many, for measuring).
+        /// </summary>
+        public static readonly WorkTeam Shared = new WorkTeam(DefaultWorkers());
+
+        /// <summary>
+        /// [per-alt] The most workers the team takes. A solver's passes are tens of microseconds: past eight threads their
+        /// chunks are too small to share, and the idle ones spin through their 2 ms (on a hybrid CPU, 8 performance and 16
+        /// efficiency cores, taking the power the busy ones would turbo with). Measured headless, 2 s of each: the shell box
+        /// 6.6–6.9× real time with 23 workers, 7.5–7.7× with 4 to 7; the underwater robot and the terrain course the same
+        /// within their noise (1.3–1.9×, 2.2–2.8×).
+        /// </summary>
+        public const int MostWorkers = 7;
+
+        private static int DefaultWorkers()
+        {
+            var set = Environment.GetEnvironmentVariable("ROBOTWIN_WORKERS");
+            return int.TryParse(set, out int n) && n >= 0 ? n : Math.Min(MostWorkers, Environment.ProcessorCount - 1);
+        }
 
         /// <summary>How long a worker waits for the next pass before it sleeps.</summary>
         private static readonly long SpinTicks = Stopwatch.Frequency / 500;   // 2 ms
