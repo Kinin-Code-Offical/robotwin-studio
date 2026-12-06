@@ -5603,11 +5603,10 @@ asamalar:
     oncelik: P2
     durum: kismen
     tarih: 2026-12-06
-    commit: bf3f21a9
     kanit: CoreSim/src/RobotTwin.CoreSim/Sandbox/ContactConductance.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/ContactConductanceTests.cs
     kim: Test ve API oturumu
     dis: 'H B.11'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık: Test ve API oturumuna geçti. Yapılan: temas iletkenliği basınca, pürüze, iletkenliğe ve sertliğe bağlı (Mikic–Yovanovich, metallerde plastik, polimerlerde elastik temas; Yovanovich gaz boşluğu; Antonetti eğimi; Tabor sertliği), assembly.contact; Incropera Tablo 3.1 ile 100 kPada alüminyum ve paslanmazda tutuyor. Dünyaya bağlanmadı: 10 MPada model Incroperanın 4–8 katı (düzlük ve dalgalılık modelde yok), vidalı bağlantıların gerçek basınç dağılımı da bilinmiyor; bağlanırsa parçalar gerçekdışı iletken olur. Soğutucu–fan birlikte (fanın akımı önündekini soğutur) ve ısı yolları (baglantilar) zaten vardı; ısı yollarının uygulamada görünümü ana oturumun dosyalarında.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık: Test ve API oturumuna geçti. Yapılan: temas iletkenliği basınca, pürüze, iletkenliğe ve sertliğe bağlı (Mikic–Yovanovich, metallerde plastik, polimerlerde elastik temas; Yovanovich gaz boşluğu; Antonetti eğimi; Tabor sertliği), assembly.contact; Incropera Tablo 3.1 ile 100 kPada alüminyum ve paslanmazda tutuyor. Dünyaya bağlanmadı: 10 MPada model Incroperanın 4–8 katı (düzlük ve dalgalılık modelde yok), vidalı bağlantıların gerçek basınç dağılımı da bilinmiyor; bağlanırsa parçalar gerçekdışı iletken olur. Soğutucu–fan birlikte (fanın akımı önündekini soğutur) ve ısı yolları (baglantilar) zaten vardı; ısı yollarının uygulamada görünümü ana oturumun dosyalarında. Düzlük denemesi (6 Aralık): yüzeyler küresel taç (düzlük sapması δ), makro temas Hertz''le, daralma direnci ψ/(2·k·a) ile; tek bir tipik δ (2–10 µm, Ø25 numune) Incropera''nın iki sütununu birden tutmuyor: alüminyumda 10 MPa tutarken 100 kPa %25 yüksek, paslanmazda 100 kPa 3–10 kat yüksek. Numunelerin ölçülmüş düzlüğü olmadan δ''yı seçmek veriye uydurmak olur; dünyaya bağlamak için ölçülmüş düzlük (ya da Lambert & Fletcher''ın kendi numune verisi) gerekiyor.'
   - id: faz-degisim-izleme
     baslik: 'Faz değişiminde kütle ve gizli ısı takibi'
     ayrinti: 'Buharlaşan, yoğuşan ve donan kütle ile gizli ısının ayrı defteri; kapalı kapta basınç ve sıcaklık analizi.'
@@ -5624,6 +5623,7 @@ asamalar:
     oncelik: P2
     durum: kismen
     tarih: 2026-12-06
+    commit: 9abf1ef1
     kanit: CoreSim/src/RobotTwin.CoreSim/Mechanics/Cloth.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/ClothEngineeringTests.cs
     kim: Test ve API oturumu
     dis: 'H B.12'
