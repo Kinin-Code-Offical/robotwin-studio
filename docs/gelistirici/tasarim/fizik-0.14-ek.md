@@ -625,7 +625,7 @@ Durum: kısmen (6 Aralık). Yasalar çekirdekte; FEM'e bağlanmadı.
 
 ## Kırılma mekaniği {#kirilma-mekanigi}
 
-Durum: kısmen (6 Aralık). Doğrusal elastik kırılma mekaniği çekirdekte; FEM'den J ve K yok.
+Durum: kısmen (6 Aralık). Doğrusal elastik kırılma mekaniği çekirdekte; FEM'den J ve K, düz cephede yapıldı.
 
 **Model** (`Analysis/Fem/Fracture.cs`):
 
@@ -648,6 +648,28 @@ Durum: kısmen (6 Aralık). Doğrusal elastik kırılma mekaniği çekirdekte; F
 **Kalan.**
 
 - FEM'den J-integrali ve çatlak ucunda K: ortak çözücüye bir kanca gerekir.
+- Çatlak başlangıcının ve ilerlemesinin parçada gösterimi, hasar dağılımı.
+- Malzeme kütüphanesine K_IC ve Paris katsayıları.
+
+### FEM'den J ve K (kirilma-mekanigi, ikinci adım)
+
+**Model** (`Analysis/Fem/CrackIntegral.cs`). Çözülmüş elastik cisimde düz bir çatlak cephesinin J-integrali, eşdeğer alan integraliyle (de Lorenzi 1982; Shih, Moran ve Nakamura 1986):
+
+- J·∫q ds = ∫_V (σ_ij·∂u_i/∂x_k·d_k − W·d_j)·∂q/∂x_j dV. d çatlağın ilerleme yönü; W = ½σ:ε.
+- q ağırlığı: cepheye `inner`'dan yakın düğümlerde 1, `outer`'a doğru doğrusal azalır, ötesinde 0. Düğümlerden şekil fonksiyonlarıyla aradeğerlenir; elemanları izlemesi gerekmez.
+- Alanlar modelin kendisinden okunur (`ElasticModel.ElementFields`, Fizik oturumunun okuma yolu): yer değiştirme gradyanı, şekil değiştirme, gerilme; elemanın 14 noktalı kuralında. Paylaşılan çözücüye dokunulmadı.
+- Doğrusal elastikte J = G, K_I = √(E'·J). Simetri düzleminde yarım model integralin yarısını taşır; `symmetric` ikiye katlar.
+
+**Doğrulama** (`CrackIntegralTests`). Çekmede kenar çatlaklı şerit (yükseklik 2b), yarısı çatlak düzleminin üstünde modellendi: bağ bölgesi simetriyle tutuldu, çatlak yüzleri serbest, düzlem şekil değiştirme; 40 × 80 hücre, ikinci derece dörtyüzlüler.
+
+- a/b 0,3: K 1,5957 MPa·√m, Tada 1,6115 (−%0,98).
+- a/b 0,5: K 3,5025, Tada 3,5423 (−%1,12).
+- İki ayrı alan (2–6 ve 3–10 hücre) aynı J'yi verir: fark %0,01'in altında.
+
+**Kalan.**
+
+- Karma mod (K_II, K_III) için etkileşim integrali; eğri cephe boyunca yerel J.
+- Analizde bir parçanın çatlağının tanımlanması, ağın çatlağa göre açılması ve API'de sunulması.
 - Çatlak başlangıcının ve ilerlemesinin parçada gösterimi, hasar dağılımı.
 - Malzeme kütüphanesine K_IC ve Paris katsayıları.
 

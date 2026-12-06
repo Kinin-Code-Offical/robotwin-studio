@@ -5409,11 +5409,10 @@ asamalar:
     oncelik: P2
     durum: kismen
     tarih: 2026-12-06
-    commit: dab9eff4
-    kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Fem/Fracture.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/FractureTests.cs
+    kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Fem/CrackIntegral.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/Analysis/CrackIntegralTests.cs
     kim: Fizik oturumu
     dis: 'H B.6, H 4'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık (Test ve API oturumu): LEFM çekirdekte (Analysis/Fem/Fracture.cs): K_I = Y·σ·√(πa) el kitabı geometrileri (Tada kenar çatlağı: a/b 0,5''''te 2,83, 0,3''''te 1,66; Feddersen ortası çatlak; yüzey çatlağı 1,12; penny çatlağı), G = K²/E'''' (düzlem şekil değiştirme), K_IC''''de kritik çatlak, Paris yasası (değişen Y için Simpson; sabit Y kapalı biçimle 9 basamak). Kalan: FEM''''den J-integrali ve çatlak ucu K''''si, çatlak başlangıcının ve ilerlemesinin parçada (dünyada) gösterimi, hasar dağılımı, malzeme kütüphanesine K_IC ve Paris katsayıları.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık (Test ve API oturumu): LEFM çekirdekte (Analysis/Fem/Fracture.cs): K_I = Y·σ·√(πa) el kitabı geometrileri (Tada kenar çatlağı: a/b 0,5''''te 2,83, 0,3''''te 1,66; Feddersen ortası çatlak; yüzey çatlağı 1,12; penny çatlağı), G = K²/E'''' (düzlem şekil değiştirme), K_IC''''de kritik çatlak, Paris yasası (değişen Y için Simpson; sabit Y kapalı biçimle 9 basamak). Kalan: FEM''''den J-integrali ve çatlak ucu K''''si, çatlak başlangıcının ve ilerlemesinin parçada (dünyada) gösterimi, hasar dağılımı, malzeme kütüphanesine K_IC ve Paris katsayıları. 6 Aralık, FEM (Test ve API oturumu; alan okuma yolu Fizik oturumunun ElasticModel.ElementFields''i): CrackIntegral.J eşdeğer alan integrali (de Lorenzi; Shih, Moran, Nakamura), q düğümlerden aradeğerli, simetrik yarım model; K_I = √(E''J). Kenar çatlaklı şerit, düzlem şekil değiştirme, T10: a/b 0,3''te K Tada''ya −%0,98, 0,5''te −%1,12; iki alan aynı J (%0,01). Kalan: karma mod (etkileşim integrali), eğri cephe, analizde çatlak tanımı ve ağın açılması, API, ilerleme gösterimi, malzeme kütüphanesine K_IC ve Paris katsayıları.'
   - id: kompozit
     baslik: 'Kompozit ve çok katmanlı malzemeler'
     ayrinti: 'İkiden çok katman, lif yönleri, yönle değişen özellikler ve katman ayrılması.'
