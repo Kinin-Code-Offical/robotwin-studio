@@ -32,6 +32,18 @@ namespace RobotTwin.CoreSim.Fmi
     {
         public static IFmuInstance Open(FmuArchive fmu, string instanceName) =>
             fmu.Description.IsFmi3 ? new Fmu3Instance(fmu, instanceName) : new Fmu2Instance(fmu, instanceName);
+
+        /// <summary>
+        /// [e-ayri-surec] FMUs in a circuit run in a process of their own when the host is there (RobotWin.Headless
+        /// --fmu-sandbox): a crash in an FMU's binary stops that FMU (the event fmu_crashed), not the simulation.
+        /// </summary>
+        public static bool Isolate { get; set; } = true;
+
+        /// <summary>An FMU for a circuit: in its own process when <see cref="Isolate"/> and the host are there, else in this one.</summary>
+        public static IFmuInstance OpenForCircuit(FmuArchive fmu, string instanceName) =>
+            Isolate && fmu.Packed != null && SandboxedFmuInstance.FindHost() != null
+                ? new SandboxedFmuInstance(fmu, fmu.Packed, instanceName)
+                : Open(fmu, instanceName);
     }
 
     /// <summary>

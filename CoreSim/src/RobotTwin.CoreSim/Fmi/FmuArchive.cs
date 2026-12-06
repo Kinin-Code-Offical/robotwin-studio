@@ -22,6 +22,9 @@ namespace RobotTwin.CoreSim.Fmi
         /// <summary>Where the FMU is unpacked.</summary>
         public string Folder { get; }
 
+        /// <summary>[e-ayri-surec] The FMU as it was given (for a process of its own to open); null when opened from a folder.</summary>
+        public byte[]? Packed { get; private set; }
+
         public FmuDescription Description { get; }
 
         /// <summary>The binary for 64-bit Windows (co-simulation, else [fmi-me] model exchange), or null when the FMU has none.</summary>
@@ -94,6 +97,8 @@ namespace RobotTwin.CoreSim.Fmi
             }
         }
 
+        private static readonly object UnpackGate = new object();
+
         /// <summary>Unpacks an FMU given as its bytes (as a project keeps it) and reads its description.</summary>
         public static FmuArchive Open(byte[] fmu)
         {
@@ -101,6 +106,8 @@ namespace RobotTwin.CoreSim.Fmi
             using (var sha = SHA256.Create()) hash = string.Concat(sha.ComputeHash(fmu).Take(10).Select(b => b.ToString("x2")));
             string folder = Path.Combine(CacheRoot, hash);
             string marker = Path.Combine(folder, ".unpacked");
+            lock (UnpackGate)   // [e-ayri-surec] two instances of one FMU opened at once unpacked it over each other
+            {
             if (!File.Exists(marker))
             {
                 if (Directory.Exists(folder)) Directory.Delete(folder, true);
@@ -129,11 +136,12 @@ namespace RobotTwin.CoreSim.Fmi
             {
                 Touch(marker);
             }
+            }
 
             Prune(folder);
             string xml = Path.Combine(folder, "modelDescription.xml");
             if (!File.Exists(xml)) throw new InvalidDataException("FMU'da modelDescription.xml yok.");
-            return new FmuArchive(folder, FmuDescription.Parse(File.ReadAllText(xml)));
+            return new FmuArchive(folder, FmuDescription.Parse(File.ReadAllText(xml))) { Packed = fmu };
         }
     }
 }

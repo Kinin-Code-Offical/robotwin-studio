@@ -93,7 +93,7 @@ namespace RobotTwin.CoreSim.Fmi
             var parameters = new Dictionary<string, double>();
             foreach (var v in d.Parameters.Where(Numeric))
                 if (ctx.Text(v.Name).Length > 0) parameters[v.Name] = ctx.Num(v.Name, v.Start ?? 0);
-            var block = new FmuBlock(ctx.RefDes, FmuInstance.Open(fmu, ctx.RefDes), pin(ReferencePin),
+            var block = new FmuBlock(ctx.RefDes, FmuInstance.OpenForCircuit(fmu, ctx.RefDes), pin(ReferencePin),
                 d.Inputs.Where(Numeric).Select(v => (v, pin(v.Name))),
                 d.Outputs.Where(Numeric).Select(v => (v, pin(v.Name))),
                 parameters);

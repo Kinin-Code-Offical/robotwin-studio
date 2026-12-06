@@ -1,0 +1,94 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using RobotTwin.CoreSim.Analog;
+using RobotTwin.CoreSim.Analog.Devices;
+using RobotTwin.CoreSim.Fmi;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace RobotTwin.CoreSim.Tests
+{
+    /// <summary>Runs where MSVC builds the test FMUs and the headless program (the FMUs' host) is built.</summary>
+    public sealed class SandboxFactAttribute : FactAttribute
+    {
+        public SandboxFactAttribute()
+        {
+            if (RobotTwin.CoreSim.Firmware.Esp32.Esp32Toolchain.FindVcVars(null) == null) Skip = "MSVC kurulu değil.";
+            else if (!File.Exists(FmuSandboxTests.Host)) Skip = "RobotWin.Headless derlenmemiş.";
+        }
+    }
+
+    /// <summary>
+    /// [e-ayri-surec] An FMU in a process of its own: it gives what it gives in this process, and when its binary crashes
+    /// that FMU stops — its outputs let go, the event fmu_crashed — while the circuit and this process go on.
+    /// </summary>
+    public sealed class FmuSandboxTests
+    {
+        private readonly ITestOutputHelper _out;
+
+        public FmuSandboxTests(ITestOutputHelper output) => _out = output;
+
+        internal static string Host => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "RobotWin.Headless", "Release", "net10.0", "RobotWin.Headless.exe"));
+
+        [SandboxFact]
+        public void AnFmuInItsOwnProcessGivesWhatItGivesHere()
+        {
+            SandboxedFmuInstance.HostPath = Host;
+            var bytes = FmuTests.Build("lowpass");
+            var fmu = FmuArchive.Open(bytes);
+            var u = fmu.Description.Find("u")!;
+            var y = fmu.Description.Find("y")!;
+            using var here = new Fmu2Instance(fmu, "here");
+            using var apart = new SandboxedFmuInstance(fmu, bytes, "apart");
+            Assert.NotEqual(Process.GetCurrentProcess().Id, apart.ProcessId);
+            here.Initialise(0);
+            apart.Initialise(0);
+            for (int k = 0; k < 50; k++)
+            {
+                here.Set(u, 1.0);
+                apart.Set(u, 1.0);
+                here.Step(0.001);
+                apart.Step(0.001);
+                Assert.Equal(here.Get(y), apart.Get(y));
+            }
+
+            Assert.Equal(here.Time, apart.Time, 12);
+        }
+
+        [SandboxFact]
+        public void ACrashingFmuStopsAloneAndTheCircuitGoesOn()
+        {
+            SandboxedFmuInstance.HostPath = Host;
+            var bytes = FmuTests.Build("crash");
+            var fmu = FmuArchive.Open(bytes);
+            var d = fmu.Description;
+            var c = new AnalogCircuit();
+            int input = c.Node("in"), output = c.Node("out");
+            c.Add(new VoltageSource("V1", input, AnalogCircuit.Ground, 1.0));
+            c.Add(new Resistor("RL", output, AnalogCircuit.Ground, 1000));
+            var block = c.Add(new FmuBlock("U1", new SandboxedFmuInstance(fmu, bytes, "U1"), AnalogCircuit.Ground,
+                new[] { (d.Find("u")!, input) }, new[] { (d.Find("y")!, output) }, new Dictionary<string, double>()));
+            using (block)
+            {
+                var sim = new AnalogSimulator(c);
+                sim.Initialize(InitialState.OperatingPoint);
+                double before = 0;
+                for (int i = 0; i < 100; i++)
+                {
+                    sim.Step(0.001);
+                    if (i == 40) before = sim.NodeVoltage(output);
+                }
+
+                _out.WriteLine($"out {before:0.000} V at 40 ms, {sim.NodeVoltage(output):0.000} V at 100 ms; {string.Join(" | ", block.Instance.Messages)}");
+                Assert.True(before > 0.1, "it ran before it crashed");
+                Assert.True(block.IsFailed);
+                Assert.Equal(EventCodes.FmuCrashed, block.FailureCode);
+                Assert.Equal(0, sim.NodeVoltage(output), 3);   // its output let go
+                Assert.InRange(sim.Time, 0.0999, 0.1001);       // the circuit went on to the end
+                Assert.Contains(sim.DrainEvents(), e => e.Code == EventCodes.FmuCrashed);
+            }
+        }
+    }
+}

@@ -75,14 +75,26 @@ namespace RobotTwin.CoreSim.Fmi
 
         public override void Accept(AcceptContext ctx)
         {
-            if (ctx.IsDc || !_started) return;
+            if (ctx.IsDc || !_started || IsFailed) return;
             // At each communication point the circuit has reached (its breakpoints land on them), one whole step: the
             // circuit's own steps in between exchange nothing, so the outputs change, and the circuit restarts, only there.
             while (ctx.Time - _fmu.Time >= CommunicationStep * (1 - 1e-9))
             {
                 double h = CommunicationStep;
                 foreach (var (v, node) in _inputs) _fmu.Set(v, ctx.V(node) - ctx.V(_reference));
-                _fmu.Step(h);
+                try
+                {
+                    _fmu.Step(h);
+                }
+                catch (FmuSandboxCrashedException ex)
+                {
+                    // [e-ayri-surec] its process died: this FMU stops (its outputs let go), the simulation goes on
+                    for (int k = 0; k < _drive.Length; k++) _drive[k] = 0;
+                    Fail(FailureMode.Open, EventCodes.FmuCrashed, Id + ": FMU'nun süreci çöktü, FMU durdu (" + ex.Message + ")",
+                        Id + ": the FMU's process crashed and the FMU stopped (" + ex.Message + ")", ctx);
+                    ctx.RequestDiscontinuity();
+                    return;
+                }
                 bool changed = false;
                 for (int k = 0; k < _outputs.Count; k++)
                 {

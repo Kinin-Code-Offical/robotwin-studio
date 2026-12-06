@@ -1,0 +1,271 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text.Json.Nodes;
+
+namespace RobotTwin.CoreSim.Fmi
+{
+    /// <summary>[e-ayri-surec] An FMU's process died under it: the simulation goes on, the FMU stops.</summary>
+    public sealed class FmuSandboxCrashedException : InvalidOperationException
+    {
+        public FmuSandboxCrashedException(string message) : base(message)
+        {
+        }
+    }
+
+    /// <summary>
+    /// [e-ayri-surec] An FMU's native binary in a process of its own (RobotWin.Headless --fmu-sandbox): a crash, a hang or a
+    /// leak in someone else's binary takes that process down, not the simulation. One line of JSON each way per call; the
+    /// inputs set since the last step travel with the step, the outputs come back with it.
+    /// </summary>
+    public sealed class SandboxedFmuInstance : IFmuInstance
+    {
+        private readonly Process _process;
+        private readonly Dictionary<string, double> _pending = new Dictionary<string, double>(StringComparer.Ordinal);
+        private readonly Dictionary<string, double> _values = new Dictionary<string, double>(StringComparer.Ordinal);
+        private readonly string _copy;
+        private bool _dead;
+
+        /// <summary>The program that hosts FMUs (RobotWin.Headless); null: beside this one, or ROBOTWIN_HEADLESS.</summary>
+        public static string? HostPath { get; set; }
+
+        /// <summary>The time a call may take before the FMU is taken for hung (ms).</summary>
+        public static int TimeoutMs { get; set; } = 30_000;
+
+        public static string? FindHost()
+        {
+            foreach (var c in new[] { HostPath, Environment.GetEnvironmentVariable("ROBOTWIN_HEADLESS"), Path.Combine(AppContext.BaseDirectory, "RobotWin.Headless.exe"),
+                         Path.Combine(AppContext.BaseDirectory, "Headless", "RobotWin.Headless.exe"), Path.Combine(AppContext.BaseDirectory, "RobotWin.Headless") })
+                if (!string.IsNullOrEmpty(c) && File.Exists(c)) return c;
+            return null;
+        }
+
+        public SandboxedFmuInstance(FmuArchive fmu, byte[] packed, string instanceName)
+        {
+            Description = fmu.Description;
+            string host = FindHost() ?? throw new FileNotFoundException("the FMU host (RobotWin.Headless) is not here");
+            _copy = Path.Combine(Path.GetTempPath(), "robotwin-fmu-" + Guid.NewGuid().ToString("N") + ".fmu");
+            File.WriteAllBytes(_copy, packed);
+            var start = new ProcessStartInfo(host, "--fmu-sandbox")
+            {
+                UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true,
+                StandardOutputEncoding = new System.Text.UTF8Encoding(false)
+            };
+            _process = Process.Start(start) ?? throw new InvalidOperationException("the FMU host did not start");
+            _process.ErrorDataReceived += (_, e) =>
+            {
+                if (e.Data is { Length: > 0 } line) lock (Messages) Messages.Add("[süreç] " + line);
+            };
+            _process.BeginErrorReadLine();
+            Call(new JsonObject { ["op"] = "open", ["fmu"] = _copy, ["name"] = instanceName });
+        }
+
+        public FmuDescription Description { get; }
+        public double Time { get; private set; }
+        public List<string> Messages { get; } = new List<string>();
+        public int ProcessId => _process.Id;
+
+        private JsonObject Call(JsonObject request)
+        {
+            if (_dead) throw new FmuSandboxCrashedException("the FMU's process has stopped");
+            string? line = null;
+            try
+            {
+                _process.StandardInput.WriteLine(request.ToJsonString());
+                _process.StandardInput.Flush();
+                var read = _process.StandardOutput.ReadLineAsync();
+                if (read.Wait(TimeoutMs)) line = read.Result;
+                else
+                {
+                    Kill();
+                    throw new FmuSandboxCrashedException($"the FMU did not answer {request["op"]} in {TimeoutMs / 1000.0:0.#} s and was stopped");
+                }
+            }
+            catch (IOException)
+            {
+                line = null;
+            }
+
+            if (line == null)
+            {
+                _dead = true;
+                _process.WaitForExit(2000);
+                string code = _process.HasExited ? "0x" + _process.ExitCode.ToString("X8", CultureInfo.InvariantCulture) : "?";
+                string message = $"the FMU's process ended during {request["op"]} (exit code {code})";
+                lock (Messages) Messages.Add("[ölümcül] " + message);
+                throw new FmuSandboxCrashedException(message);
+            }
+
+            var answer = JsonNode.Parse(line)!.AsObject();
+            if (answer["messages"] is JsonArray ms)
+                lock (Messages) Messages.AddRange(ms.Select(m => (string)m!));
+            if ((bool?)answer["ok"] != true) throw new InvalidOperationException((string?)answer["error"] ?? "the FMU refused " + request["op"]);
+            if (answer["time"] is JsonValue t) Time = (double)t;
+            if (answer["values"] is JsonObject values)
+                foreach (var kv in values) _values[kv.Key] = (double)kv.Value!;
+            return answer;
+        }
+
+        private JsonObject Pending()
+        {
+            var o = new JsonObject();
+            foreach (var kv in _pending) o[kv.Key] = kv.Value;
+            _pending.Clear();
+            return o;
+        }
+
+        public void Initialise(double startTime, IReadOnlyDictionary<string, double>? values = null)
+        {
+            if (values != null)
+                foreach (var kv in values) _pending[kv.Key] = kv.Value;
+            Call(new JsonObject { ["op"] = "init", ["start"] = startTime, ["values"] = Pending() });
+        }
+
+        public void Set(FmuVariable v, double value)
+        {
+            _pending[v.Name] = value;
+            _values[v.Name] = value;
+        }
+
+        public double Get(FmuVariable v)
+        {
+            if (_values.TryGetValue(v.Name, out double x)) return x;
+            var answer = Call(new JsonObject { ["op"] = "get", ["name"] = v.Name });
+            return (double)answer["value"]!;
+        }
+
+        public void Step(double h) => Call(new JsonObject { ["op"] = "step", ["h"] = h, ["values"] = Pending() });
+
+        private void Kill()
+        {
+            _dead = true;
+            try
+            {
+                if (!_process.HasExited) _process.Kill();
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        }
+
+        public void Dispose()
+        {
+            if (!_dead)
+            {
+                try
+                {
+                    _process.StandardInput.WriteLine(new JsonObject { ["op"] = "close" }.ToJsonString());
+                    _process.StandardInput.Flush();
+                    if (!_process.WaitForExit(2000)) Kill();
+                }
+                catch (IOException)
+                {
+                }
+            }
+
+            Kill();
+            _process.Dispose();
+            try
+            {
+                File.Delete(_copy);
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
+    }
+
+    /// <summary>[e-ayri-surec] The FMU host's side: one FMU in this process, its calls answered line by line.</summary>
+    public static class FmuSandboxHost
+    {
+        public static int Serve(TextReader input, TextWriter output)
+        {
+            IFmuInstance? fmu = null;
+            int sent = 0;
+            try
+            {
+                string? line;
+                while ((line = input.ReadLine()) != null)
+                {
+                    var request = JsonNode.Parse(line)!.AsObject();
+                    var answer = new JsonObject { ["ok"] = true };
+                    try
+                    {
+                        switch ((string?)request["op"])
+                        {
+                            case "open":
+                                fmu = FmuInstance.Open(FmuArchive.Open((string)request["fmu"]!), (string?)request["name"] ?? "fmu");
+                                break;
+                            case "init":
+                                Need(fmu).Initialise((double)request["start"]!, Values(request));
+                                Report(fmu!, answer);
+                                break;
+                            case "step":
+                                foreach (var kv in Values(request)) Need(fmu).Set(Var(fmu!, kv.Key), kv.Value);
+                                Need(fmu).Step((double)request["h"]!);
+                                Report(fmu!, answer);
+                                break;
+                            case "get":
+                                answer["value"] = Need(fmu).Get(Var(fmu!, (string)request["name"]!));
+                                break;
+                            case "close":
+                                fmu?.Dispose();
+                                fmu = null;
+                                output.WriteLine(answer.ToJsonString());
+                                output.Flush();
+                                return 0;
+                            default:
+                                throw new InvalidOperationException("unknown op " + request["op"]);
+                        }
+                    }
+                    catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is IOException || ex is InvalidDataException || ex is FormatException)
+                    {
+                        answer["ok"] = false;
+                        answer["error"] = ex.Message;
+                    }
+
+                    if (fmu != null && fmu.Messages.Count > sent)
+                    {
+                        answer["messages"] = new JsonArray(fmu.Messages.Skip(sent).Select(m => (JsonNode)m).ToArray());
+                        sent = fmu.Messages.Count;
+                    }
+
+                    output.WriteLine(answer.ToJsonString());
+                    output.Flush();
+                }
+
+                return 0;
+            }
+            finally
+            {
+                fmu?.Dispose();
+            }
+        }
+
+        private static IFmuInstance Need(IFmuInstance? fmu) => fmu ?? throw new InvalidOperationException("no FMU is open");
+
+        private static FmuVariable Var(IFmuInstance fmu, string name) => fmu.Description.Find(name) ?? throw new ArgumentException("no variable " + name);
+
+        private static Dictionary<string, double> Values(JsonObject request)
+        {
+            var d = new Dictionary<string, double>(StringComparer.Ordinal);
+            if (request["values"] is JsonObject o)
+                foreach (var kv in o) d[kv.Key] = (double)kv.Value!;
+            return d;
+        }
+
+        private static void Report(IFmuInstance fmu, JsonObject answer)
+        {
+            answer["time"] = fmu.Time;
+            var values = new JsonObject();
+            foreach (var v in fmu.Description.Outputs.Where(v => v.Type != FmuType.String)) values[v.Name] = fmu.Get(v);
+            answer["values"] = values;
+        }
+    }
+}

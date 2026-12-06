@@ -261,6 +261,8 @@ birinci adım onunla birlikte yapılır.
 
 ### FMU ikilileri ve C# betikleri ayrı süreçte {#e-ayri-surec}
 
+Durum: kısmen (6 Aralık). FMU ayrı süreçte; ayrı bir Sandbox.exe yerine RobotWin.Headless --fmu-sandbox (zaten kurulumda), adlandırılmış boru yerine standart giriş/çıkış. Kalan: C# betikleri, kısıtlı belirteç, iş nesnesi ve bellek sınırı.
+
 - `RobotWin.Sandbox.exe`: FMU ikilisini ya da derlenmiş C# betiğini yükleyen küçük süreç; adlandırılmış boru üzerinden
   `fmi2DoStep`/betik çağrıları. Düşük yetkili belirteç (Windows: kısıtlı belirteç, iş nesnesi, bellek sınırı).
 - Çökme simülasyonu düşürmez: olay `sandbox.crashed`, nesne "durdu" durumuna geçer.

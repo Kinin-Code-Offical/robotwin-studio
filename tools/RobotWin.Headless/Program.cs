@@ -53,6 +53,13 @@ The API reads and writes files only inside --workdir (default: the current folde
                 return args.Length == 0 ? 1 : 0;
             }
 
+            // [e-ayri-surec] an FMU in a process of its own: its calls on standard input, answers on standard output
+            if (Flag("--fmu-sandbox"))
+            {
+                RobotTwin.CoreSim.Fmi.FmuInstance.Isolate = false;
+                return RobotTwin.CoreSim.Fmi.FmuSandboxHost.Serve(Console.In, Console.Out);
+            }
+
             // [d16-9] git: a project, world or render as stable text (textconv), and what changed between two versions
             if (Arg("--textconv") is { } converted)
             {

@@ -36,7 +36,7 @@ namespace RobotTwin.CoreSim.Tests
         private static readonly Lazy<byte[]> Ball3 = new Lazy<byte[]>(() => Build("ball3", "x86_64-windows"));   // [fmi3] [fmi-me]
 
         /// <summary>A test FMU: its C source compiled with MSVC and packed with its description, as an FMU is shipped.</summary>
-        private static byte[] Build(string name, string platform = "win64")
+        internal static byte[] Build(string name, string platform = "win64")
         {
             string fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures", "fmu");
             string dir = Path.Combine(Path.GetTempPath(), "robotwin-fmu-build-" + Guid.NewGuid().ToString("N").Substring(0, 8));

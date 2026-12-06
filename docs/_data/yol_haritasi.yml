@@ -5678,9 +5678,11 @@ asamalar:
     alan: Güvenlik
     oncelik: P2
     kim: Test ve API oturumu
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Fmi/FmuSandbox.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/FmuSandboxTests.cs
     eski: FMU ikililerini ve C# betiklerini de ayrı süreçte
-    not: '0.10''dan taşındı: FMU ikililerini ve C# betiklerini ayrı süreçte koşturmak (ESP32 çizimi gibi), 0.13''ün işleri mantıksal parçalara ayırma hedefiyle. 6 Aralık: 0.13''ten 0.14''e taşındı. Süreç mimarisini değiştiriyor (per-surec ile).'
+    not: '0.10''dan taşındı: FMU ikililerini ve C# betiklerini ayrı süreçte koşturmak (ESP32 çizimi gibi), 0.13''ün işleri mantıksal parçalara ayırma hedefiyle. 6 Aralık: 0.13''ten 0.14''e taşındı. Süreç mimarisini değiştiriyor (per-surec ile). 6 Aralık: FMU ikilisi ayrı süreçte (RobotWin.Headless --fmu-sandbox, satır başına JSON; girişler adımla gider, çıkışlar adımla döner). Kasıtlı çöken FMU (50 msde boş işaretçi) yalnız kendini durdurur: çıkışı bırakılır, fmu_crashed olayı, devre sonuna kadar koşar; ayrı süreçteki FMU bu süreçtekiyle bit bit aynı. Başsızda öntanımlı açık; uygulamada açılması ana oturumun (Headless.exe uygulamanın yanında olmalı). Kalan: C# betikleri, düşük yetkili belirteç ve iş nesnesiyle bellek sınırı.'
   - id: h13
     baslik: Hızlı ve hassas çalışma modu
     ayrinti: Firmware açıkken engelden kaçan robot 9,49 kattan 1,22 kata yavaşlıyor; alt sistem profiler'ı ile birlikte.
