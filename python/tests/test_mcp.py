@@ -144,7 +144,7 @@ class ProtocolTests(unittest.TestCase):
                           "geometry_raycast", "firmware_build", "sim_step", "sim_status", "sim_reset", "sim_profile", "sim_actuator",
                           "sim_events", "sim_run_until", "sim_realtime", "checkpoint_save", "checkpoint_restore", "checkpoint_list",
                           "sensor_read", "sensor_record", "sensor_slam", "sensor_fusion", "hardware_connect", "hardware_status", "hardware_disconnect",
-                          "hardware_ports", "hardware_plc", "hardware_plc_status", "hardware_plc_stop",
+                          "hardware_ports", "hardware_plc", "hardware_plc_status", "hardware_plc_stop", "hardware_twin", "hardware_twin_status",
                           "analysis_run", "analysis_channels", "analysis_plot", "analysis_summary", "analysis_query",
                           "analysis_findings", "analysis_field", "analysis_provenance", "analysis_data", "analysis_overlay", "analysis_calibrate",
                           "analysis_material", "analysis_investigate", "render_view",

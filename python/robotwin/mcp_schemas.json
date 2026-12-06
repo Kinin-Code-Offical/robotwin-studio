@@ -1456,6 +1456,50 @@
    "type": "object"
   }
  },
+ "twin.shadow": {
+  "help": "{object (the robot, or one of its parts), url? (rosbridge, ws://host:9090; without it the messages come by twin.feed), joints_topic=/joint_states, pose_topic? (PoseStamped, or Odometry when the name has odom), threshold_rad=0.05, threshold_m=0.05} → twin.status — the real robot's joint states and base pose pose a see-through copy of the world's robot (no physics, it touches nothing); render.frame draws it with shadow: true; a parting past the thresholds is the event twin_diverged, twin_back when they meet again (errors: connect_failed, not_found)",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "joints_topic": {
+     "default": "/joint_states",
+     "description": "joints_topic=/joint_states",
+     "type": "string"
+    },
+    "object": {
+     "description": "object (the robot, or one of its parts)"
+    },
+    "pose_topic": {
+     "description": "pose_topic? (PoseStamped, or Odometry when the name has odom)"
+    },
+    "threshold_m": {
+     "default": "0.05",
+     "description": "threshold_m=0.05",
+     "type": "number"
+    },
+    "threshold_rad": {
+     "default": "0.05",
+     "description": "threshold_rad=0.05",
+     "type": "number"
+    },
+    "url": {
+     "description": "url? (rosbridge, ws://host:9090; without it the messages come by twin.feed)"
+    }
+   },
+   "required": [
+    "object"
+   ],
+   "type": "object"
+  }
+ },
+ "twin.status": {
+  "help": "{} → {robot, source, connected, joints_topic, pose_topic, messages, joints[{name, kind, real, sim, diff}], pose_diff_m, age_ms, diverged, threshold_rad, threshold_m, unknown[]} — the real robot beside the simulated one",
+  "params": {
+   "additionalProperties": false,
+   "properties": {},
+   "type": "object"
+  }
+ },
  "world.graph": {
   "help": "{contacts=true} → {nodes[{id, name, kind}], edges[{a, b, kind: joint|cable|contact, id?, detail?}]} — what is joined, wired and touching what",
   "params": {

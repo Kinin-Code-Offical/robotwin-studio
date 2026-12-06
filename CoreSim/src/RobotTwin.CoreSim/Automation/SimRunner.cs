@@ -432,6 +432,7 @@ namespace RobotTwin.CoreSim.Automation
             Avr.Clear();
             foreach (var h in _hil) h.Dispose();   // [hil-seri] a reload lets the real boards go
             _hil.Clear();
+            _pumps.Clear();   // [ikiz-ros-canli]
             _stoodIn.Clear();
             if (Realtime.Locked) LockRealtime(false, Realtime.MaxLagMs);
             if (Simulator != null)
@@ -536,6 +537,7 @@ namespace RobotTwin.CoreSim.Automation
 
                     BeforeCircuit(sim, dt);
                     for (int i = 0; i < _hil.Count; i++) _hil[i].Pump(sim.Time);   // [hil-seri] a real board's writes, before the overrides take hold
+                    for (int i = 0; i < _pumps.Count; i++) _pumps[i](sim.Time);   // [ikiz-ros-canli] a live twin's messages
                     ApplyOverrides(sim);
                     sim.Step(dt);
                     long t2 = Stopwatch.GetTimestamp(), b2 = GC.GetAllocatedBytesForCurrentThread();
@@ -583,6 +585,12 @@ namespace RobotTwin.CoreSim.Automation
         // ================================================================ [hil-seri] a real board in the loop
 
         private readonly List<Hil.HilLink> _hil = new List<Hil.HilLink>();
+        private readonly List<Action<double>> _pumps = new List<Action<double>>();
+
+        /// <summary>[ikiz-ros-canli] Work done with each step slice at its simulated time (a live twin taking its messages); a reload drops it.</summary>
+        public void AddPump(Action<double> pump) => _pumps.Add(pump);
+
+        public bool RemovePump(Action<double> pump) => _pumps.Remove(pump);
         private readonly Dictionary<BoardInfo, (FirmwareCoSimulation? Avr, IEsp32Board? Esp, bool Running, string Firmware)> _stoodIn =
             new Dictionary<BoardInfo, (FirmwareCoSimulation?, IEsp32Board?, bool, string)>();
 

@@ -512,6 +512,8 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("hardware_plc", "modbus.client", "Put a real PLC in a world PLC's place over Modbus TCP", False),
     ("hardware_plc_status", "modbus.client_status", "The real PLC's link", True),
     ("hardware_plc_stop", "modbus.client_stop", "Take the real PLC out", False),
+    ("hardware_twin", "twin.shadow", "Pose a see-through copy of the world's robot from a real robot's ROS 2 joint states", False),
+    ("hardware_twin_status", "twin.status", "The real robot's joints beside the simulated ones, and whether they have parted", True),
     ("sim_realtime", "sim.realtime", "Keep the run to the wall clock", False),
 ]
 

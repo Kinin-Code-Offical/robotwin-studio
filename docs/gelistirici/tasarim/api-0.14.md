@@ -121,6 +121,8 @@ Yol haritasında: `ikiz-kalibrasyon` (P2). Gerçek kayda en yakın simülasyonu 
 
 ### Gerçek robotun canlı gölgesi {#ikiz-ros-canli}
 
+Durum: yapıldı (6 Aralık). Gölge ayrı bir kopya değil: robotun kendi gövdeleri resim için bir anlığına gerçek konuma taşınır, çizilir, geri konur. Uygulamada saydam çizim ana oturumun işi (WorldScene).
+
 Yol haritasında: `ikiz-ros-canli` (P2).
 
 - `twin.shadow {object, source: ros, joints_topic=/joint_states, pose_topic?, map?}`: ROS 2 köprüsünden gelen eklem durumları ve

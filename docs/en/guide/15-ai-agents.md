@@ -67,6 +67,7 @@ report with its video, `diagnose` reproduces a problem, finds its cause and test
 | Fuse GPS and IMU with an extended Kalman filter and see its error | `fusion.ekf` | `sensor_fusion` |
 | Map a room with 2D SLAM from a LiDAR and see the map's error | `fusion.slam` | `sensor_slam` |
 | Put a real board in the loop over its serial line | `hil.connect` | `hardware_connect` |
+| Follow a real robot live: its ROS 2 joint states beside the simulated ones | `twin.shadow`, `twin.status` | `hardware_twin`, `hardware_twin_status` |
 | The real boards in the loop, round trip and losses | `hil.status` | `hardware_status` |
 | Take a real board out of the loop | `hil.disconnect` | `hardware_disconnect` |
 | The computer's serial ports | `hil.ports` | `hardware_ports` |

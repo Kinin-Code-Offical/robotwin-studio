@@ -196,6 +196,8 @@ namespace RobotTwin.CoreSim
         public const string RemotePlcLost = "remote_plc_lost";
         public const string RemotePlcBack = "remote_plc_back";
         public const string RecordThinned = "record_thinned";
+        public const string TwinDiverged = "twin_diverged";
+        public const string TwinBack = "twin_back";
 
         /// <summary>Every code with a line in English on what it means.</summary>
         public static IReadOnlyDictionary<string, string> Descriptions { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -377,7 +379,9 @@ namespace RobotTwin.CoreSim
             [RealtimeCaughtUp] = "The run locked to the wall clock is back within its lag limit.",
             [RemotePlcLost] = "The real PLC standing in for a world PLC over Modbus TCP stopped answering; the world PLC's outputs are off.",
             [RemotePlcBack] = "The real PLC standing in for a world PLC over Modbus TCP answers again.",
-            [RecordThinned] = "The analysis's record reached its memory limit: every second frame of the liquid, heat and cable history was dropped and their rates halved."
+            [RecordThinned] = "The analysis's record reached its memory limit: every second frame of the liquid, heat and cable history was dropped and their rates halved.",
+            [TwinDiverged] = "A real robot's live shadow (twin.shadow) left the simulation: a joint or the base differs by more than the threshold; the value is the largest difference (rad or m).",
+            [TwinBack] = "A real robot's live shadow meets the simulation again, every difference under the threshold."
         };
 
         /// <summary>
