@@ -304,6 +304,7 @@ Adımın bıraktığı hata, hareket boyuna göre hızlandıkça büyür: sarkac
 | <!--v:fem.buckling-1-->Burkulma: 200 × 10 × 10 mm çelik kolon, bir ucu tutulu, öbür ucundan ekseni boyunca itilen (Euler, π²EI/(4L²)) | 10281 N | 10294 N | +13 N | +0,13 % | −2 / +1 % |
 | <!--v:fem.large-bend-->Büyük sehim: ucunda 2·EI/L² ölü yük taşıyan 200 × 5 × 5 mm çelik konsolun ucunun inişi (elastika) | 98,69 mm | 98,45 mm | −0,25 mm | −0,2 % | ±%2 |
 | <!--v:fem.postbuckling-->Burkulma sonrası: aynı çubuk ekseni boyunca Euler yükünün 1,2 katına itilince ucunun yana sehimi (burkulma sonrası elastika) | 129,8 mm | 128,2 mm | −1,6 mm | −1,2 % | ±%2 |
+| <!--v:fem.hertz-->Temas: 1,5 mm temas yarıçapı için katı düzleme bastırılan çelik kürenin (R 10 mm) tepe basıncı (Hertz; ağ altında 0,15 mm'ye ikiye bölünerek inceltildi) | 20,99 GPa | 21,42 GPa | +0,43 GPa | +2,0 % | ±%5 |
 | <!--v:fem.modal-free-->Aynı çubuk serbest-serbest, 1. eğilme (βL = 4,7300; altı rijit kip ayrıldı) | 1297,1 Hz | 1285,8 Hz | −11,3 Hz | −0,9 % | −3 / +2 % |
 | <!--v:fem.oscillator-->Dinamik analiz: adımlar arasında doğrusal yükle adımlanan bir kipin osilatörü (ani yük ζ = 0 / 5 / 30 %, rampa), periyotta yedi adım: en büyük hata | 0 | p/k'nın 1·10⁻¹⁴ katı | — | — | 10⁻⁹ |
 | <!--v:fem.frf-->200 × 10 × 10 mm konsol ucundan sallanıyor (ζ = %2): f1/1000'de; tepede; yarım güç bandı | statik sehim; f1'de 0,9707/(2ζ) = 24,27 × statik; 2ζ = 0,040 | 1,0000 ×; 204,07 Hz'de 24,27 × (f1 204,12); 0,0403 | — | 0,00 / 0 / +0,7 % | ±0,1 / ±3 / ±5 % |

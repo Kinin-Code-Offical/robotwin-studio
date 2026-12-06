@@ -304,6 +304,7 @@ What the step leaves grows as the motion gets quicker for its size: a pendulum's
 | <!--v:fem.buckling-1-->Buckling: 200 × 10 × 10 mm steel column, held at one end and pushed along its axis at the other (Euler, π²EI/(4L²)) | 10281 N | 10294 N | +13 N | +0.13 % | −2 / +1 % |
 | <!--v:fem.large-bend-->Large deflection: 200 × 5 × 5 mm steel cantilever under a dead tip load of 2·EI/L², its tip's drop (the elastica) | 98.69 mm | 98.45 mm | −0.25 mm | −0.2 % | ±2 % |
 | <!--v:fem.postbuckling-->Past buckling: the same bar pushed along its axis to 1.2 × Euler's load, its tip's sideways deflection (the post-buckled elastica) | 129.8 mm | 128.2 mm | −1.6 mm | −1.2 % | ±2 % |
+| <!--v:fem.hertz-->Contact: a steel sphere (R 10 mm) pressed on a rigid flat for a 1.5 mm contact radius, its peak pressure (Hertz; the mesh bisected to 0.15 mm under it) | 20.99 GPa | 21.42 GPa | +0.43 GPa | +2.0 % | ±5 % |
 | <!--v:fem.modal-free-->Same bar free-free, 1st bending (βL = 4.7300; six rigid modes set apart) | 1297.1 Hz | 1285.8 Hz | −11.3 Hz | −0.9 % | −3 / +2 % |
 | <!--v:fem.oscillator-->Dynamic analysis: a mode's oscillator stepped for a load straight between steps (suddenly applied at ζ = 0 / 5 / 30 %, a ramp), seven steps a period: worst error | 0 | 1·10⁻¹⁴ of p/k | — | — | 10⁻⁹ |
 | <!--v:fem.frf-->The 200 × 10 × 10 mm cantilever swung at its tip (ζ = 2 %): at f1/1000; at its peak; the half-power band | the static deflection; 0.9707/(2ζ) = 24.27 × static at f1; 2ζ = 0.040 | 1.0000 ×; 24.27 × at 204.07 Hz (f1 204.12); 0.0403 | — | 0.00 / 0 / +0.7 % | ±0.1 / ±3 / ±5 % |

@@ -408,3 +408,27 @@ Yol haritasında: `fem-temas` (0.14, P2): sürtünmeli temas, cıvatalı bağlan
 - Hertz %5. Ağ üreticisi ızgara çizgileri boyunca incelttiği için temas yamasını yerel inceltmek bütün parçayı inceltiyor. Ana oturumun kararıyla Hertz, `fem-ag-iyilestirme`'nin yerel inceltmesinin doğrulaması olarak onunla birlikte kapanacak.
 
 Durum: kısmen.
+
+## Yerel ağ inceltme (ikiye bölme) ve Hertz {#fem-ag-iyilestirme-bolme}
+
+Yol haritasında: `fem-ag-iyilestirme` (çözücü tarafı) ve `fem-temas`'ın Hertz'i. Ana oturumun kararıyla Hertz, yerel inceltmenin doğrulaması olarak onunla birlikte kapandı.
+
+**Sorun.** Ağ üreticisi ızgaradan kurulur. Var olan bölgesel inceltme ızgara çizgilerini böler; o çizgiler bütün parçadan geçer. Bir küre temasını 0,15 mm'ye inceltmek, bütün küreyi o yönlerde inceltiyordu.
+
+**Yöntem.** `TetMesh.FromSolidLocal` (`Analysis/Fem/TetMesh.Local.cs`):
+
+- Parça kendi boyunda doğrusal ağlanır.
+- Bölgelerdeki elemanlar, en uzun kenarları bölgenin boyundan uzun kaldıkça en uzun kenarlarından ikiye bölünür. Rivara'nın en uzun kenar yolu kullanılır: bir kenar bölünmeden önce, ona komşu her eleman o kenarı kendi en uzunu olarak taşımalıdır; değilse önce o elemanın en uzun kenarı bölünür. Ağ uyumlu kalır ve açıları sınırlı olur.
+- Bir sınır kenarının yeni orta düğümü parçanın yüzeyine oturtulur. Bir eleman ters dönecekse düz ortada kalır.
+- Ardından kuadratik elemanlar (eğri sınır orta düğümleriyle) ve yüzey bulunur.
+
+**Doğrulama.** `LocalRefineTests` ve `HertzContactTests`:
+
+- 20 mm küp, 4 mm'den bir köşesinde 0,5 mm'ye inceltilir. O köşede en uzun kenar 0,500 mm. Her yüz en çok iki elemanda; sınırı küpün bütün yüzeyi (2400 mm²), hacmi tam. Ölçekli Jacobian en az 0,58.
+- İçinde inceltilmiş küpte çekme gerilmesi her yerde düzgün (yama testi, 10⁻⁸).
+- Kürenin dibinde inceltilen yüzey düğümleri kürenin üstünde.
+- Hertz: R 10 mm çelik kürenin çeyreği (simetri düzlemleri), 2 mm ağ, kutbunun altında 0,15 mm'ye bölünmüş, katı düzleme basıyor.
+  - Temas yarıçapı düğüm kuvvetlerinin ikinci momentinden alınır: Hertz basıncı için ∫p·r²dA / ∫p dA = (2/5)·a².
+  - a 1,4849 mm (Hertz 1,5000, −%1,0), p₀ 21,42 GPa (Hertz 20,99, +%2,0). Doğrulama satırı `fem.hertz`.
+
+**Kalan.** Bu inceltme henüz dayanım analizine bağlı değil; analiz delik ve köşelerde ızgara inceltmesini kullanıyor. Ayrıca `fem-ag-iyilestirme`'nin arayüz parçaları duruyor: kalite haritası, sınır koşullarının yüz seçimiyle girilmesi, modal ve dinamik sonuçların ayrıntılı görünümü.
