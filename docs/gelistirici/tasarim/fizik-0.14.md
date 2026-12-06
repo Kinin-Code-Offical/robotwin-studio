@@ -155,6 +155,6 @@ Yol haritasında: `h13` (ana oturumun; tasarımı [api-0.14.md#h13](api-0.14.md#
 
 **Fizik.** `WorldPhysics.Fast`: katı cisim çözücüsünün geçişleri yarıya (16 → 8, gevşeme 4 → 2); alt adım 0,5 ms kalır. 1 ms alt adımla 20°'lik çelik rampadaki kutu 2 s'de 118 yerine 25 mm kaydı, sarkaç 1,3° öndeydi; geçişlerin yarıya inmesi ikisini de binde bir içinde bıraktı. Sıvı, hava, ısı ve kablolar kendi adımlarında. Koşu sırasında değişebilir (bir sonraki adımdan).
 
-**Doğrulama.** `FastModeTests`: süzgecin gerilimi iki kipte de 1,5 V'un %1'i ve dalgalanmanın içinde, ortalamada adım dokuzda bir; koşu ortasında ortalamaya geçiş; sarkacın açısı ve kutunun kayması 2 s'de hassas kipin %1'i içinde.
+**Doğrulama.** `FastPhysicsTests`: süzgecin gerilimi iki kipte de 1,5 V'un %1'i ve dalgalanmanın içinde, ortalamada adım dokuzda bir; koşu ortasında ortalamaya geçiş; sarkacın açısı ve kutunun kayması 2 s'de hassas kipin %1'i içinde.
 
 Durum: fizik ve devre tarafı bitti; koşucu ve uygulama bağlantısı ana oturumda.
