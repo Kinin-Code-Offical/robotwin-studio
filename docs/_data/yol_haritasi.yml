@@ -5538,6 +5538,7 @@ asamalar:
     oncelik: P2
     durum: kismen
     tarih: 2026-12-06
+    commit: a4b00270
     kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Cfd/LbmThermal2D.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/ConjugateHeatTests.cs
     kim: Fizik oturumu
     dis: 'H B.9, B.11'
@@ -5573,10 +5574,12 @@ asamalar:
     ayrinti: 'Pervanenin itki ve tork katsayıları, verimi ve kavitasyon başlangıcı.'
     alan: Sıvı ve ısı
     oncelik: P2
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Aero/WageningenB.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/WageningenTests.cs
     kim: Fizik oturumu
     dis: 'H B.10'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık (Test ve API oturumu): Wageningen B-serisi K_T (39 terim) ve K_Q (47 terim), η₀; katsayılar Bernitsas, Ray & Kinley 1981 (Michigan Üniv. rapor 237, Tablo 1, Oosterveld & van Oossanen 1975''''ten) metninden alındı; 0,7R''''de kavitasyon sayısı ve Keller''''in en küçük açılım alanı oranı (Aero/WageningenB.cs). B4-70 P/D 1,0: K_T(0) 0,455, 10K_Q(0) 0,675, K_T=0 J 1,06''''da, η₀ tepesi 0,694 (J 0,84). Kalan: raporun açık su eğrileri yalnız şekil olduğundan noktasal karşılaştırma yapılmadı (PDF''''in 47. sayfası, B4-70); dünyadaki su altı pervanesine bağlanması (bugün hava pervanesinin UIUC eğilimini su yoğunluğuyla kullanıyor) ve kavitasyonda itki düşüşü; Burrill çizgisi.'
   - id: boru-agi
     baslik: 'Boru ağları, pompa ve valf karakteristikleri'
     ayrinti: 'Boru ağında basınç kaybı, pompa eğrisi ve valf karakteristiği.'

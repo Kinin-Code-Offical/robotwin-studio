@@ -423,3 +423,30 @@ Durum: kısmen (6 Aralık). 2B konjuge ısı aktarımı yapıldı.
 - Geçici hal için gerçek ρc oranı.
 - 3B çözücü.
 - Dünyadaki parçalara (ısıl ağ) ve analiz akışına (cfd) bağlanması.
+
+## Pervane verimi ve kavitasyon {#pervane-kavitasyon}
+
+Durum: kısmen (6 Aralık). Wageningen B-serisinin katsayıları, kavitasyon sayısı ve Keller ölçütü yapıldı; dünyaya bağlanmadı.
+
+**Model** (`Aero/WageningenB.cs`):
+
+- Açık su katsayıları: K_T = Σ C·J^s·(P/D)^t·(A_E/A_0)^u·Z^v, 39 terimle; K_Q 47 terimle; η₀ = J·K_T/(2π·K_Q).
+  - Kaynak: Oosterveld ve van Oossanen 1975. 120 ölçülmüş pervanenin regresyonu, Rn = 2·10⁶.
+  - Katsayılar Bernitsas, Ray ve Kinley'nin yeniden basımından alındı: Michigan Üniversitesi rapor 237, 1981, Tablo 1 (raporun metin dosyasından).
+  - Geçerlilik: 2–7 kanat, A_E/A_0 0,30–1,05, P/D 0,5–1,4.
+- Kavitasyon sayısı (0,7R'de): σ = (p₀ + ρgh − p_v)/(½ρ·(V_A² + (0,7πnD)²)). Başlangıç ölçütü −Cp_min ≈ σ.
+- Keller'in en küçük açılım alanı oranı: A_E/A_0 = (1,3 + 0,3Z)·T/((p₀ + ρgh − p_v)·D²) + k.
+
+**Doğrulama** (`WageningenTests`):
+
+- Terim sayıları 39 ve 47.
+- B4-70, P/D 1,0: K_T(0) 0,455, 10K_Q(0) 0,675. K_T, J 1,06'da sıfıra iner. η₀ tepesi 0,694, J 0,84'te.
+- P/D 0,6 ve 1,4'te itkinin sıfırlandığı J, P/D'nin 0,95–1,2 katı. Verim tepesi pitch arttıkça yükselir ve daha büyük J'ye kayar.
+- σ ve Keller ölçütü tanımlarıyla birebir.
+
+**Kalan.**
+
+- Raporun eğrileriyle noktasal karşılaştırma: eğriler yalnız şekil olarak var (PDF'te B4-70 sayfası 47).
+- Dünyadaki su altı pervanesine bağlanması: bugün hava pervanesinin UIUC eğilimini su yoğunluğuyla kullanıyor.
+- Kavitasyonda itki düşüşü.
+- Burrill çizgisi.

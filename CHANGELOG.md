@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Marine propeller coefficients and cavitation (pervane-kavitasyon):** the Wageningen B-screw series' thrust and torque coefficients and open-water efficiency (Oosterveld and van Oossanen's 39- and 47-term polynomials, 2 to 7 blades), the cavitation number at 0.7 R and Keller's least blade area for a propeller free of harmful cavitation. A B4-70 of P/D 1.0 loses its thrust at J 1.06 and peaks at 0.694 efficiency.
 - **Conjugate heat transfer on the flow grid (cht):** a temperature field carried by the 2D flow and conducted through both the fluid and the solid cells, with walls held at a temperature, insulated, periodic or open to the outflow. Heat through a solid layer and a still fluid layer meets their series resistance exactly; laminar flow between two hot plates reaches Shah and London's fully developed Nusselt number 7.54 within 2.2 % at the wall.
 - **Heat paths under the thermal camera:** the heat flowing between joined or screwed parts is drawn as orange lines from the hotter part to the colder, thicker the more heat flows, and the hover text lists each path's watts.
 - **Fit and tightening torque in the inspector:** a plain bearing (bronze or plastic bushing, pin) takes an ISO 286 fit, its clearance at the bore shown for each; a screw-and-nut joint takes its tightening torque per screw, the preload following by VDI 2230.
