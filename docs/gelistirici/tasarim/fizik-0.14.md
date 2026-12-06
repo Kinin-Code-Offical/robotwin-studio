@@ -310,4 +310,11 @@ Yol haritasında: `sivi-yuzey-modeli` (0.14, P1). `yuzey-gerilim-dogrulama`, `si
 - Bağımsız: Test oturumunun su birikintisi (`SurfaceTensionValidationTests`, PTFE ve PLA) kapalı biçime %15 içinde. Ardından Jurin kılcal yükselmesi ve küçük damla açısı.
 - Bütün sıvı testleri (Liquid, Vapour, LiquidCoupling, Golden, şablonlar) yeniden koşulur. Bir altın iz değişirse hangisinin, neden ve ne kadar değiştiği commit mesajına yazılır.
 
-Durum: yapılıyor.
+**İlk deneme (6 Aralık).** Akinci kohezyonu, eğrilik terimi ve yüzey düzeltmesi, s = 0,5 mm'de (damla yarıçapı 14 parçacık).
+
+- Eğrilik terimi kafes kilidini çözüyor. Yalnız kohezyonla kalan blok 0,4 s'de bile yuvarlanmıyor; eğrilikle %15 uzatılmış bir elipsoit yaklaşık 30 ms'de küreye dönüyor ve salınıyor.
+- Salınım frekansı yaklaşık 20 Hz, Rayleigh'in l = 2 değeri ise 6,2 Hz. Eğrilik kazancı ×0,5'ten ×2'ye değişince frekans neredeyse aynı kalıyor ve salınım iki-üç periyotta sönüyor; gerçek bir su damlasının viskoz sönüm süresi ise R²/(5ν) ≈ 10 s. Bu çözünürlükte konum tabanlı çözücünün yüzey dinamiği σ'yı değil kendi sertliğini ve sönümünü izliyor. Rayleigh frekansı bu yüzden burada kalibrasyon olamaz.
+- Duragan ölçü olarak 180°'lik birikinti (duvar çekimi kapalı) laboratuvarın "sessile puddle" yöntemiyle σ'yı doğrudan verir: h = 2·l_c. Yeni modelle bu birikinti 2 s sonra hâlâ 10,6 mm'de ve yavaşça yayılıyor (beklenen 5,46 mm; gerçek su yarım saniyede oturur). Sıvı bu çözünürlükte büyük bir ek viskozite ya da akma gerilmesi varmış gibi davranıyor; bu, yüzey kuvveti ne olursa olsun bütün kılcal ölçüleri bozar.
+- Sonuç: nicel kılcallık için çözücü düzeyinde bir değişiklik gerekiyor. Ya yüzeyde daha ince parçacık (uyarlanabilir çözünürlük) ya da basıncı açık çözen bir yöntem (IISPH/DFSPH); yüzey terimi tek başına yetmiyor. Deneme kodu dalda tutulmadı. Dönme hatasının düzeltmesi (57152ffd) bundan bağımsız ve main'de.
+
+Durum: inceleniyor; çözücü değişikliğinin kapsamı ana oturumla ve kullanıcıyla kararlaştırılacak.
