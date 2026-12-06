@@ -5301,6 +5301,14 @@ asamalar:
     kim: Fizik oturumu
     durum: yapilacak
     not: '0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+  - id: sivi-yuzey-modeli
+    baslik: 'Sıvının yüzey gerilimi modeli'
+    ayrinti: 'Parçacıklar arası çekim, bu çözünürlükte sıvıyı kafese kilitliyor: serbest bir damla yuvarlanmıyor, etkin σ suyunkinin 0,39 katı. Kohezyonun yanına yüzeyde eğriliği azaltan bir kuvvet (Akinci, Akinci ve Teschner 2013) ve yüzeydeki eksik komşuların düzeltmesi gelir; kuvvetin büyüklüğü yöntemin kendi kanonik sınamalarından (serbest damlanın Rayleigh frekansı ve yuvarlanması) çıkar. Bitti: serbest damla yuvarlanıyor, l = 2 frekansı Rayleigh''in √(8σ/(ρR³))/(2π) değerine %10 içinde; su birikintisi bağımsız doğrulama olarak kapalı biçime %15 içinde.'
+    alan: Sıvı ve ısı
+    oncelik: P1
+    kim: Fizik oturumu
+    durum: yapilacak
+    not: '6 Aralık''ta yuzey-gerilim-dogrulama''dan çıktı: Test oturumunun ölçtüğü su birikintisi kapalı biçimin %26–33 altında kaldı; inceleme sıvının kendini döndürdüğü hatayı da buldu (57152ffd). sivi-karismaz ve sivi-kabarcik bu modele dayanır.'
   - id: sivi-karisim
     baslik: 'Karışan sıvılar ve derişim'
     ayrinti: 'Tuzlu suyla tatlı su gibi karışan sıvılarda derişimin yayılması (difüzyon ve akışla taşınma), yoğunluk farkıyla katmanlaşma; iletkenlik ve pH sensörleri onu okur. Bitti: tuz derişiminin yayılması analitik difüzyon çözümüyle karşılaştırılmış.'

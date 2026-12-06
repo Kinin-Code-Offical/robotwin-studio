@@ -282,3 +282,32 @@ Yol haritasında: `fem-plastik` (0.14, P2): J2 plastikliği, izotropik ve kinema
 - Ölçülmüş bir çekme eğrisiyle pekleşme `kalici-sekil-olcum`'da var. Geri yaylanma ölçüm yerine kiriş teorisiyle karşılaştırıldı (`fem.springback`, `flex.yield-set`).
 
 Durum: bitti.
+
+## Sıvının yüzey gerilimi modeli {#sivi-yuzey-modeli}
+
+Yol haritasında: `sivi-yuzey-modeli` (0.14, P1). `yuzey-gerilim-dogrulama`, `sivi-karismaz` ve `sivi-kabarcik` buna dayanır.
+
+**Bulunan.** Test oturumunun su birikintisi kapalı biçimin (h = 2·l_c·sin(θ/2)) altında kaldı: PTFE'de %26, PLA'da %33.
+
+- Yapışma kapalıyken (θ = 180°) birikinti 3,41 mm'de durdu; kapalı biçim 5,46 mm. Buradan etkin σ, suyunkinin 0,39 katı.
+- Kirkwood–Buff bağıntısı sürekli bir ortam varsayar. Parçacık kafesinin kesme işi bu çözünürlükte (h = 2s) süreklinin ancak 0,84'ü.
+- Asıl sorun: kohezyonun sin(πr/h) çekimi parçacıkları kendi tepe noktasındaki aralığa toplar ve sıvı kafese kilitlenir. Ağırlıksız serbest bir blok yuvarlanmıyor, uzun kalıyor; sıvı küçük bir akma gerilmesi varmış gibi davranıyor. Birikintide yerçekimi bu kilidi aşıyor, damlada yüzey gerilimi aşamıyor.
+- Yol üstünde düzeltilen: sıkışmazlık itişi açısal momentumu korumuyordu. Ağırlıksız damla 0,7 s'de 12 rad/s'ye kadar kendi kendine dönüp dağılıyordu (57152ffd, `LiquidSpinTests`).
+- Kohezyon kazancını birikintiye göre ayarlamak bir çözüm değil: hem birikinti bağımsız bir doğrulama olmaktan çıkar, hem de kilit sürer.
+
+**Yöntem.** Akinci, Akinci ve Teschner (2013), "Versatile Surface Tension and Adhesion for SPH Fluids":
+
+- Kohezyon, kısa erimde iten bir çekirdekle C(r) olur. Böylece kümelenmeye karşı durur.
+- Eğrilik terimi −γ·m·(n_i − n_j) eklenir. n, renk alanının ölçekli gradyanıdır (n_i = h·Σ m/ρ_j ∇W). Yalnız yüzeyde sıfırdan farklıdır ve yüzeyi küçültür; kilitli kafeste damlayı yuvarlayan kuvvet budur.
+- Yüzeydeki eksik komşular K_ij = 2ρ0/(ρ_i + ρ_j) ile düzeltilir.
+- Duvar yapışması, aynı yazıdaki sınır parçacığı yapışmasının yarı uzay karşılığıdır: (1 + cos θ)/2 ile ölçeklenir.
+- Kuvvetin σ'ya bağlanması yöntemin kendi kanonik sınamasından türetilir, birikintiden değil. Kanonik sınama, serbest bir damlanın l = 2 salınımıdır: ω² = 8σ/(ρR³) (Rayleigh). Kazanç ve nasıl ölçüldüğü kodda not olarak durur.
+- CSF (renk alanından eğrilik, kuvvet σκn) de düşünüldü ama seçilmedi: iç kohezyonu yoktur ve konum tabanlı çözücüde serbest yüzeyi bir arada tutmaz; düşük çözünürlükte eğriliği de gürültülüdür.
+
+**Doğrulama.**
+
+- Kanonik: ağırlıksız bir blok 0,2 s içinde yuvarlanır; l = 2 frekansı Rayleigh'e %10 içinde.
+- Bağımsız: Test oturumunun su birikintisi (`SurfaceTensionValidationTests`, PTFE ve PLA) kapalı biçime %15 içinde. Ardından Jurin kılcal yükselmesi ve küçük damla açısı.
+- Bütün sıvı testleri (Liquid, Vapour, LiquidCoupling, Golden, şablonlar) yeniden koşulur. Bir altın iz değişirse hangisinin, neden ve ne kadar değiştiği commit mesajına yazılır.
+
+Durum: yapılıyor.
