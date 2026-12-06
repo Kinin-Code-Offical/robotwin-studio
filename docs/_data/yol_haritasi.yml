@@ -5170,7 +5170,10 @@ asamalar:
     alan: Gerçek donanım
     oncelik: P2
     kim: Test ve API oturumu
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Industrial/ModbusTcpClient.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/ModbusClientTests.cs
+    not: '6 Aralık: modbus.client, client_status, client_stop; çekirdekte Modbus TCP istemcisi (işlev 1, 2, 3, 4, 5, 6, 15, 16) ve dünyadaki PLC''nin yerine geçen gerçek PLC. Test: hidrolik presin PLC''si yerine bir Modbus sunucusu, ileri valfi silindir sonuna gelene dek açıyor. Gerçek PLC ile deneme d18-7.'
   - id: ikiz-kayit
     baslik: 'Gerçek kaydın simülasyonla karşılaştırılması'
     ayrinti: 'Gerçek robotun kaydı (CSV, rosbag2, seri günlük) yüklenir, simülasyonun kaydıyla aynı zaman çizelgesinde üst üste çizilir; kanal kanal sapma, gecikme ve hata raporu (HTML ve JUnit).'

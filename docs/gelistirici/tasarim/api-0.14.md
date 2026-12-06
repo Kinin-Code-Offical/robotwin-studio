@@ -73,6 +73,8 @@ hızlı dünyada simülasyon zamanı duvar saatinden %2'den fazla ayrılmaz.
 
 ### Gerçek PLC'ye Modbus istemcisi {#hil-modbus-istemci}
 
+Durum: yapıldı (6 Aralık). Tasarımdan farkı: istemci dünyadaki bir PLC nesnesinin yerine geçer (kartın HIL ile yerine geçmesi gibi). Bu yüzden kanal eşlemesi `map` listesi değil, PLCnin sekiz girişi ve sekiz çıkışı için birer adres (`inputs`, `outputs`); dünyanın kablolaması olduğu gibi çalışır.
+
 Yol haritasında: `hil-modbus-istemci` (P2). Simülasyon Modbus TCP istemcisi olarak gerçek bir PLC'nin giriş ve çıkışlarını okur
 ve yazar.
 

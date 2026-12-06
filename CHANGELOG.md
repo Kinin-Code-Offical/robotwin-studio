@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A real PLC drives the simulated machine over Modbus TCP** (`modbus.client`, `modbus.client_status`, `modbus.client_stop`): a real PLC stands in for a world PLC. The world PLC's inputs are written to it and its outputs read back every period, from coils, discrete inputs or a register's bits. A failed poll turns the outputs off and is reported, and a server's exception answer is named. A new Modbus TCP client reads and writes every table. (hil-modbus-istemci)
 - **The run kept to the wall clock** (`sim.realtime`): while a real board is in the loop the run waits when it is ahead. When it falls behind it reports how far, for how long and which part of the step (firmware, circuit, mechanics) is slowest, with the events `realtime_behind` and `realtime_caught_up`. (hil-zaman)
 - **A real board in the loop over its serial line** (`hil.connect`, `hil.status`, `hil.disconnect`, `hil.ports`): an Arduino, ESP32 or Pico running a sketch with the new RobotWinHil library (`tools/hil/RobotWinHil`, a text protocol with checksums) stands in for a world board. Its pin writes drive the simulated motors and drivers, the simulated sensors' voltages go back to it, and an echo measures the line's round trip. Lost and damaged lines are counted and reported as events. An emulated Uno running the library's line-follower sketch drives the line-follower world over its serial port and follows the line. (hil-seri)
 

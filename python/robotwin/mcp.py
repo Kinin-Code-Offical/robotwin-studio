@@ -487,6 +487,9 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("hardware_status", "hil.status", "The real boards in the loop and the wall clock lock", True),
     ("hardware_disconnect", "hil.disconnect", "Take a real board out of the loop", False),
     ("hardware_ports", "hil.ports", "The computer's serial ports", True),
+    ("hardware_plc", "modbus.client", "Put a real PLC in a world PLC's place over Modbus TCP", False),
+    ("hardware_plc_status", "modbus.client_status", "The real PLC's link", True),
+    ("hardware_plc_stop", "modbus.client_stop", "Take the real PLC out", False),
     ("sim_realtime", "sim.realtime", "Keep the run to the wall clock", False),
 ]
 

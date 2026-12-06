@@ -68,6 +68,9 @@ report with its video, `diagnose` reproduces a problem, finds its cause and test
 | The real boards in the loop, round trip and losses | `hil.status` | `hardware_status` |
 | Take a real board out of the loop | `hil.disconnect` | `hardware_disconnect` |
 | The computer's serial ports | `hil.ports` | `hardware_ports` |
+| Put a real PLC in a world PLC's place over Modbus TCP | `modbus.client` | `hardware_plc` |
+| The real PLC's link: polls, errors, outputs | `modbus.client_status` | `hardware_plc_status` |
+| Take the real PLC out | `modbus.client_stop` | `hardware_plc_stop` |
 | Keep the run to the wall clock | `sim.realtime` | `sim_realtime` |
 | Set a real robot's recording beside the simulation (offset, error, lag, verdict) | `analysis.compare` | `validation_recording` |
 | Change a board's code, build it, test it in the world | `firmware.build` (messages by line), then `experiment.run` (`junit.xml`) | `firmware_build`, `experiment_run` |

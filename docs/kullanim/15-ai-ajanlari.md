@@ -68,6 +68,9 @@ sorunu yeniden üretir, nedenini bulur ve kaydedilen durumdan bir düzeltmeyi de
 | Döngüdeki gerçek kartlar, gidiş-dönüş ve kayıplar | `hil.status` | `hardware_status` |
 | Gerçek kartı döngüden çıkarmak | `hil.disconnect` | `hardware_disconnect` |
 | Bilgisayarın seri portları | `hil.ports` | `hardware_ports` |
+| Gerçek bir PLC'yi Modbus TCP ile dünyadaki PLC'nin yerine almak | `modbus.client` | `hardware_plc` |
+| Gerçek PLC bağlantısı: okumalar, hatalar, çıkışlar | `modbus.client_status` | `hardware_plc_status` |
+| Gerçek PLC'yi çıkarmak | `modbus.client_stop` | `hardware_plc_stop` |
 | Koşuyu duvar saatine kilitlemek | `sim.realtime` | `sim_realtime` |
 | Gerçek robotun kaydını simülasyonun yanına koymak (sapma, hata, gecikme, karar) | `analysis.compare` | `validation_recording` |
 | Bir kartın kodunu değiştirip derlemek, dünyada sınamak | `firmware.build` (satır satır iletiler), sonra `experiment.run` (`junit.xml`) | `firmware_build`, `experiment_run` |

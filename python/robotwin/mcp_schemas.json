@@ -555,6 +555,80 @@
    "type": "object"
   }
  },
+ "modbus.client": {
+  "help": "{plc, host, port=502, unit=1, outputs=coil:0 (coil|di|hr|ir:offset), inputs=coil:16 (coil|hr:offset), period_ms=20} → modbus.client_status — a real PLC stands in for a world PLC over Modbus TCP: the world PLC's input levels I0–I7 are written to it and its outputs Q0–Q7 read back every period; the world PLC's program stops (errors: connect_failed, invalid_param)",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "host": {
+     "description": "host"
+    },
+    "inputs": {
+     "default": "coil:16 (coil|hr:offset)",
+     "description": "inputs=coil:16 (coil|hr:offset)",
+     "type": "string"
+    },
+    "outputs": {
+     "default": "coil:0 (coil|di|hr|ir:offset)",
+     "description": "outputs=coil:0 (coil|di|hr|ir:offset)",
+     "type": "string"
+    },
+    "period_ms": {
+     "default": "20",
+     "description": "period_ms=20",
+     "type": "number"
+    },
+    "plc": {
+     "description": "plc"
+    },
+    "port": {
+     "default": "502",
+     "description": "port=502",
+     "type": "number"
+    },
+    "unit": {
+     "default": "1",
+     "description": "unit=1",
+     "type": "number"
+    }
+   },
+   "required": [
+    "plc",
+    "host"
+   ],
+   "type": "object"
+  }
+ },
+ "modbus.client_status": {
+  "help": "{plc} → {plc, host, port, unit, outputs, inputs, period_ms, connected, healthy, polls, errors, last_error, round_trip_ms, outputs_now[], inputs_now[]} — the real PLC's link",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "plc": {
+     "description": "plc"
+    }
+   },
+   "required": [
+    "plc"
+   ],
+   "type": "object"
+  }
+ },
+ "modbus.client_stop": {
+  "help": "{plc} → {stopped} — the real PLC leaves; the world PLC's program runs again",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "plc": {
+     "description": "plc"
+    }
+   },
+   "required": [
+    "plc"
+   ],
+   "type": "object"
+  }
+ },
  "model.edit": {
   "help": "{ops:[{op: add_shape|add_part|move|set|boolean|duplicate|remove, …}], dry_run?} → model — hep ya da hiç",
   "params": {
