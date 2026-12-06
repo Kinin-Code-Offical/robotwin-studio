@@ -5898,8 +5898,12 @@ asamalar:
     ayrinti: '1 ms''den kısa adımlarda menteşenin sürtünmesi hafif bir parçayı ters yöne döndürüyor; sürtünme torku dönüşün tersine, adımdan bağımsız olmalı. Bitti: hafif ve ağır parça 1 ms, 0,5 ms ve 0,1 ms adımda aynı yönde ve sürtünme yasasıyla aynı yavaşlamayla döner.'
     alan: Fizik
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-06
+    commit: 4a8eae23
+    kanit: 'Menteşe noktası yumuşak adımda yalnız kendi itişini geri verir, eksen satırlarının (sürtünme, sınır, sürüş, yay) onu yerinde tutan itişlerini değil. 2 g ve 200 g parça 1, 0,5 ve 0,1 ms adımda T/I ile yavaşlar, sürtünme yasasının açısında durur, geri dönmez (önce 0,1 ms''de −17°, yasa 0,64°). Servo boşluğunun gecikmesi adım küçüldükçe kurama yaklaşır (0,1 ms''de 4,2 ms, kuram 4,14). BearingTests, BacklashTests'
     kim: Fizik oturumu
+    baglanti: gelistirici/tasarim/fizik-0.14.md
     not: '6 Aralık''ta Fizik oturumunun bulduğu hata olarak eklendi.'
   - id: sigorta-uc-kapak
     baslik: 'Sigortanın uç kapaklarının ısıl kütlesi'
