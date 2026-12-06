@@ -512,6 +512,14 @@ Durum: kısmen (6 Aralık). 2B bağlama ve kıyaslar yapıldı. Kanadın uç seh
 - İki kat ince ağda (D 40 hücre) sürükleme 14,311'e iyileşiyor, ama kaldırma %49 artıyor ve yakınsamıyor.
 - Silindir ile kanat arasındaki yük paylaşımı ya da kanadın kök bölgesi incelenmeli.
 
+**Rijit hal (CFD1).** Aynı geometride kanat rijit tutulur. Sonuç: sürükleme 14,371 N/m (kıyas 14,29, +%0,6), kaldırma 1,127 N/m (kıyas 1,119, +%0,75).
+
+Akış tarafı, 4 hücre kalınlıktaki kanatla da doğru. Fark bağlamada:
+
+- Kıyasta 0,82 mm'lik sehim kaldırmayı 1,12'den 0,76'ya düşürür.
+- Burada aynı düşüş için 1,48 mm gerekir: akış bükülmeye yarı duyarlılıkla tepki veriyor.
+- İncelenecekler: hücreden küçük kaymanın Bouzidi kesirleriyle aktarımı ve sehimin kanat boyunca dağılımı.
+
 **Kalan.**
 
 - Bu farkın çözülmesi.

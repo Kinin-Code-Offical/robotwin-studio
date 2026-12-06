@@ -109,5 +109,40 @@ namespace RobotTwin.CoreSim.Tests
             // the bar takes more of the lift than in Turek and Hron's solution; left open (yol_haritasi fsi)
             Assert.True(uy > 0);
         }
+
+        /// <summary>
+        /// [fsi] Turek and Hron's CFD1: the same cylinder and bar held rigid, mean inflow 0.2 m/s (Re 20): drag 14.29 N/m and
+        /// lift 1.119 N/m. The flow side of FSI1 on its own, without the bar bending.
+        /// </summary>
+        [Fact]
+        public void TheRigidBarsForcesAreTurekAndHronsCfd1()
+        {
+            const int cells = 20;
+            double dx = 0.1 / cells;
+            int ny = (int)Math.Round(0.41 / dx), nx = (int)Math.Round(2.5 / dx);
+            double umax = 0.05, ubar = 2.0 / 3 * umax, nu = ubar * cells / 20.0, dt = ubar * dx / 0.2;
+            var lbm = new Lbm2D(nx, ny, 3 * nu + 0.5, 0) { Bottom = LbmBoundary.Wall, Top = LbmBoundary.Wall, Right = LbmBoundary.Pressure, Smagorinsky = 0 };
+            lbm.InletProfile = y => { double eta = (y + 0.5) / ny; return 4 * umax * eta * (1 - eta); };
+            double L(double m) => m / dx - 0.5;
+            double ox = L(0.2), oy = L(0.2), r = 0.05 / dx;
+            var flap = new ElasticFlap2D(lbm, L(0.2 + Math.Sqrt(0.05 * 0.05 - 0.01 * 0.01)), L(0.6), L(0.19) + 0.5, L(0.21) - 0.5, dx, dt, 1000, 1);
+            flap.Mark();
+            for (int y = 0; y < ny; y++)
+                for (int x = 0; x < nx; x++)
+                    if ((x - ox) * (x - ox) + (y - oy) * (y - oy) <= r * r) lbm.Solid[lbm.Index(x, y)] = true;
+            lbm.SetWallFractions((x, y, q) => { double f = flap.Fraction(x, y, q); return double.IsNaN(f) ? Ray(x, y, Lbm2D.Cx[q], Lbm2D.Cy[q], ox, oy, r) : f; });
+            lbm.Initialise(0, 0);
+            double drag = 0, lift = 0, force = 1000 * dx * dx * dx / (dt * dt);
+            for (int k = 0; k < 40; k++)
+            {
+                lbm.Step(1000);
+                drag = lbm.BodyFx * force;
+                lift = lbm.BodyFy * force;
+            }
+
+            _out.WriteLine($"rigid bar: drag {drag:0.000} N/m (14.29), lift {lift:0.0000} N/m (1.119)");
+            Assert.InRange(drag, 14.29 * 0.98, 14.29 * 1.02);
+            Assert.InRange(lift, 1.119 * 0.95, 1.119 * 1.05);
+        }
     }
 }
