@@ -69,6 +69,108 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>
+        /// [gemi-kararlilik] A floating part's righting arm GZ (m) heeled about its own axis <paramref name="axisLocal"/>, from
+        /// upright to <paramref name="maxDeg"/>° in steps of <paramref name="stepDeg"/>°: at each heel the water plane that
+        /// keeps its displacement (secant on the plane's height), its centre of buoyancy B there, and GZ = ((B − G) × n)·axis
+        /// with n the heeled water's normal: positive rights it. Its largest arm, the heel of it, and the heel past which it
+        /// capsizes (GZ back to nought: the angle of vanishing stability; NaN when it rights itself all the way). With GM
+        /// below nought it lolls: GZ is negative first and crosses nought at its angle of loll. Null when it is not afloat in
+        /// open water.
+        /// </summary>
+        public (double[] HeelDeg, double[] Gz, double MaxGz, double MaxAtDeg, double VanishesAtDeg, double LollDeg)? RightingCurve(string objectId, Vec3 axisLocal, double maxDeg = 90, double stepDeg = 1)
+        {
+            if (!_items.TryGetValue(objectId, out var it) || it.Body == null || PoseOf(objectId) is not { } pose) return null;
+            var body = it.Body;
+            HydroShape? hull;
+            Vec3 at = body.Position;
+            if (IsShell(it.Object) && !_flooded.Contains(objectId) && Hull(it) is { } shell)
+            {
+                hull = shell;
+                at = HullFrame(it).Centre;
+            }
+            else hull = body.EffectiveShape is { } shape ? HydroShape.For(shape) : null;
+            if (hull == null || !(stepDeg > 0)) return null;
+            foreach (var w in _waters)
+            {
+                var water = w.Body;
+                var p = body.Position;
+                if (!water.ContainsXY(p.X, p.Y) || p.Z > water.Max.Z + 1 || p.Z < water.Min.Z - 1) continue;
+                var plane = new Vec3(p.X, p.Y, water.SurfaceAt(p.X, p.Y, Scene.Time));
+                var up = Vec3.UnitZ;
+                var upright = hull.Submerge(at, body.Orientation, plane, up);
+                if (!(upright.Volume > 0)) continue;
+                var axis = pose.Orientation.Rotate(axisLocal);
+                axis = (axis - up * axis.Dot(up)).Normalized();
+                int n = (int)Math.Floor(maxDeg / stepDeg + 1e-9) + 1;
+                var heel = new double[n];
+                var gz = new double[n];
+                double offset = 0;
+                for (int k = 0; k < n; k++)
+                {
+                    double deg = k * stepDeg;
+                    heel[k] = deg;
+                    var normal = Quat.FromAxisAngle(axis, deg * Math.PI / 180).Rotate(up);
+                    var (b, s) = Heeled(hull, at, body.Orientation, plane, normal, upright.Volume, offset);
+                    offset = s;   // the next heel starts from this one's plane
+                    gz[k] = (b - body.Position).Cross(normal).Dot(axis);
+                }
+
+                double maxGz = double.NegativeInfinity, maxAt = 0, vanish = double.NaN, loll = double.NaN;
+                for (int k = 0; k < n; k++)
+                    if (gz[k] > maxGz)
+                    {
+                        maxGz = gz[k];
+                        maxAt = heel[k];
+                    }
+
+                // lolling: negative from upright, nought where it settles
+                int from = 1;
+                if (n > 1 && gz[1] < 0)
+                {
+                    for (int k = 1; k + 1 < n; k++)
+                        if (gz[k] < 0 && gz[k + 1] >= 0)
+                        {
+                            loll = heel[k] + (heel[k + 1] - heel[k]) * gz[k] / (gz[k] - gz[k + 1]);
+                            from = k + 1;
+                            break;
+                        }
+                }
+
+                for (int k = from; k + 1 < n; k++)
+                    if (gz[k] > 0 && gz[k + 1] <= 0)
+                    {
+                        vanish = heel[k] + (heel[k + 1] - heel[k]) * gz[k] / (gz[k] - gz[k + 1]);
+                        break;
+                    }
+
+                return (heel, gz, maxGz, maxAt, vanish, loll);
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// [gemi-kararlilik] The hull under a water plane of normal <paramref name="normal"/> through <paramref name="plane"/>
+        /// moved along it until it displaces <paramref name="volume"/>: its centre of buoyancy and the plane's offset.
+        /// </summary>
+        private static (Vec3 Centroid, double Offset) Heeled(HydroShape hull, Vec3 at, Quat orientation, Vec3 plane, Vec3 normal, double volume, double start)
+        {
+            double s0 = start, s1 = start + 1e-4;
+            double v0 = hull.Submerge(at, orientation, plane + normal * s0, normal).Volume - volume;
+            for (int k = 0; k < 60 && Math.Abs(v0) > 1e-12 * volume; k++)
+            {
+                double v1 = hull.Submerge(at, orientation, plane + normal * s1, normal).Volume - volume;
+                if (v1 == v0) break;
+                double s2 = s1 - v1 * (s1 - s0) / (v1 - v0);
+                s0 = s1;
+                v0 = v1;
+                s1 = s2;
+            }
+
+            return (hull.Submerge(at, orientation, plane + normal * s0, normal).Centroid, s0);
+        }
+
+        /// <summary>
         /// [kaldirma-merkezi] The particle liquids' push on a part in the last step (N), their twist about its centre (N·m) and
         /// the centre of pressure on its line of action; null when no liquid touched it.
         /// </summary>

@@ -47,6 +47,65 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(s.GmAboutY, gmY * 0.99, gmY * 1.01);
         }
 
+        private static (WorldPhysics P, WorldObject Hull) Afloat(double lx, double by, double hz, double ratio)
+        {
+            const double Surface = 1.0;
+            var w = new WorldDocument();
+            var lake = w.AddBody("box", 4, 4, Surface, new WorldPose(), "PLA");
+            lake.Parameters[WorldPhysics.WaterKey] = "water";
+            lake.IsStatic = true;
+            var hull = w.AddBody("box", lx, by, hz, new WorldPose { Z = Surface - ratio * hz }, "wood");
+            hull.MassKg = ratio * 998.2 * lx * by * hz;
+            var p = WorldPhysics.Build(w, Geometry, null);
+            p.Advance(1e-3, null);
+            return (p, hull);
+        }
+
+        /// <summary>
+        /// [gemi-kararlilik] The box barge's righting arm heeled about its long axis is the wall-sided hull's closed form,
+        /// GZ = sin φ·(GM + ½·BM·tan²φ), until its deck edge goes under (18.4°): within 0.5 % at 5°, 10° and 15°, its slope
+        /// at upright its GM; past the deck edge it rises more slowly, peaks and falls back to nought where it would capsize.
+        /// </summary>
+        [Fact]
+        public void ABoxBargesRightingArmIsTheWallSidedFormUntilItsDeckGoesUnder()
+        {
+            const double Lx = 0.4, By = 0.3, Hz = 0.1, Ratio = 0.5;
+            var (p, barge) = Afloat(Lx, By, Hz, Ratio);
+            var c = p.RightingCurve(barge.Id, Vec3.UnitX, 90, 1)!.Value;
+            double t = Ratio * Hz, bm = By * By / (12 * t), gm = t / 2 + bm - Hz / 2;
+            double Wall(double deg)
+            {
+                double f = deg * Math.PI / 180, tan = Math.Tan(f);
+                return Math.Sin(f) * (gm + 0.5 * bm * tan * tan);
+            }
+
+            foreach (int deg in new[] { 5, 10, 15, 30, 45, 60, 75, 90 }) _out.WriteLine($"{deg}°: GZ {c.Gz[deg] * 1000:F2} mm (wall-sided {Wall(deg) * 1000:F2} mm)");
+            _out.WriteLine($"largest {c.MaxGz * 1000:F2} mm at {c.MaxAtDeg:F0}°; vanishes at {c.VanishesAtDeg:F1}°");
+            foreach (int deg in new[] { 5, 10, 15 }) Assert.InRange(c.Gz[deg], Wall(deg) * 0.995, Wall(deg) * 1.005);
+            ValidationRecord.Row("water.barge-gz", Wall(15) * 1000, c.Gz[15] * 1000, "mm", 2, 2);
+            Assert.InRange(c.Gz[1] / Math.Sin(Math.PI / 180), gm * 0.995, gm * 1.005);   // the slope at upright: GM
+            Assert.True(c.Gz[30] < Wall(30), "past the deck edge it rises more slowly than a wall-sided hull");
+            Assert.True(double.IsNaN(c.LollDeg), "it stands upright");
+            Assert.True(c.MaxAtDeg > 18 && c.MaxGz > 0, "its arm peaks past the deck edge");
+        }
+
+        /// <summary>
+        /// [gemi-kararlilik] A square log at half the water's density is unstable upright (GM = −H/12) and lolls to 45°, its
+        /// diagonal upright: the wall-sided form's tan φ = √(−2GM/BM) = 1, met exactly where its edges reach the water.
+        /// </summary>
+        [Fact]
+        public void ASquareLogAtHalfTheWatersDensityLollsToFortyFiveDegrees()
+        {
+            const double L = 0.4, S = 0.2, Ratio = 0.5;
+            var (p, log) = Afloat(L, S, S, Ratio);
+            var c = p.RightingCurve(log.Id, Vec3.UnitX, 90, 0.5)!.Value;
+            double gm = p.WaterStability(log.Id)!.Value.GmAboutX;
+            _out.WriteLine($"GM {gm * 1000:F2} mm (−H/12 {-S / 12 * 1000:F2}); GZ at 10° {c.Gz[20] * 1000:F2} mm; lolls to {c.LollDeg:F2}°");
+            Assert.InRange(gm, -S / 12 * 1.01, -S / 12 * 0.99);
+            Assert.True(c.Gz[20] < 0, "upright it heels further");
+            Assert.InRange(c.LollDeg, 44.5, 45.5);
+        }
+
         [Fact]
         public void StillWatersPushOnASideWallActsAThirdOfItsDepthUp()
         {

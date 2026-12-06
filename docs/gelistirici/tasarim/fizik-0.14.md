@@ -77,3 +77,16 @@ Sıvının basıncı ve viskozitesi parçacıktan parçacığa eşit ve zıttır
 - 10 °C kapak altında 60 °C su 3 s buharlaşır: suyun bütünü milyonda bir miligram içinde, momentum defteri binde birin altında.
 
 **Kalan.** Kabloların ve gazın kendi yanı (kablonun momentumu: uçlarındaki fişler, gövdelerle teması, zemin; roket gazının itki = kütle debisi × çıkış hızı satırı) ve roket yakıtının kütlesi. Durum: kısmen.
+
+## Yüzen sistemlerin kararlılığı {#gemi-kararlilik}
+
+Yol haritasında: `gemi-kararlilik` (0.14, P2). Metasantr yüksekliği 0.13'te vardı (`WaterStability`, kaldirma-merkezi); eklenen doğrultma momenti eğrisi ve devrilme açısı.
+
+**Model.** Açık suda yüzen parça kendi ekseni etrafında 0'dan istenen açıya yatırılır (aslında su düzlemi döndürülür). Her açıda düzlem, su çekimini (hacmi) koruyacak yüksekliğe sekant yöntemiyle getirilir; batan hacmin merkezi B, ağırlık merkezi G. Doğrultma kolu GZ = ((B − G) × n)·eksen, n yatık suyun normali; artısı parçayı doğrultur. Doğrultma momenti ρ·g·V·GZ. Eğriden: en büyük kol ve açısı; kolun yeniden sıfıra düştüğü açı (kararlılığın bittiği, devrilme açısı); dik dururken kararsızsa (GM < 0) kolun önce eksi olup sıfırı geçtiği yatma (loll) açısı. Kod: `WorldPhysics.RightingCurve` (`Stability.cs`).
+
+**Doğrulama.** `StabilityTests`:
+
+- 400 × 300 × 100 mm, suyun yarı yoğunluğundaki mavna uzun ekseni etrafında: güverte kenarı suya girene dek (18,4°) düz bordalı teknenin GZ = sin φ·(GM + ½·BM·tan²φ)'si 5°, 10° ve 15°'de %0,5 içinde (ölçülen milimetrenin yüzde biri içinde), dikteki eğimi GM; sonra daha yavaş yükselir, 31°'de 52,9 mm'yle tepe yapar.
+- Suyun yarı yoğunluğundaki kare kesitli kütük dik dururken kararsız (GM = −H/12) ve 45,00°'ye yatar, köşegeni dik (tan φ = √(−2GM/BM) = 1).
+
+Durum: bitti.
