@@ -63,7 +63,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             {
                 // [sunme] less what its initial strain carries
                 var s0 = new double[6];
-                InitialStress(element, lam, mu, s0);
+                InitialStress(element, l, lam, mu, s0);
                 for (int c = 0; c < 6; c++) stress[c] -= s0[c];
             }
 

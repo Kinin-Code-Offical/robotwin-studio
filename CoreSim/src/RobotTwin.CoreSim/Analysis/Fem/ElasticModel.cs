@@ -865,7 +865,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     if (InitialStrain != null)
                     {
                         // [sunme] less what its initial strain carries
-                        InitialStress(e, lam, mu, s0);
+                        InitialStress(e, l, lam, mu, s0);
                         for (int c = 0; c < 6; c++) s[o + c] -= s0[c];
                     }
                     count[el[a]]++;
