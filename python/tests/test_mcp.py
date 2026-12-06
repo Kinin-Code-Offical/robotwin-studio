@@ -137,7 +137,7 @@ class ProtocolTests(unittest.TestCase):
         domains = [n.split("_")[0] for n in names]
         self.assertTrue(set(domains) <= set(DOMAINS), set(domains) - set(DOMAINS))
         self.assertEqual(domains, sorted(domains, key=DOMAINS.index), "grouped by domain in the listing")
-        self.assertEqual(["project_compare", "project_map", "circuit_build", "circuit_run", "circuit_netlist", "circuit_voltage",
+        self.assertEqual(["project_compare", "project_map", "project_validate", "circuit_build", "circuit_run", "circuit_netlist", "circuit_voltage",
                           "circuit_sweep", "pcb_layout", "pcb_drc", "pcb_gerber", "model_get", "model_edit", "model_export",
                           "assembly_open", "assembly_save", "world_load", "world_parts", "world_edit", "world_describe", "world_pose",
                           "world_graph", "world_save", "world_export_fmu", "world_undo", "geometry_distance", "geometry_overlap", "geometry_mass",

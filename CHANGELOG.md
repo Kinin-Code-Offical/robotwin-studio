@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Project validation** (`project.validate`): a project's documents are opened with the app's own loaders, and what would not open whole and editable is listed: unreadable files, parts the library does not know, joints, cables and sensors on no object, missing linked files, duplicate references and the circuit's electrical-rule errors. (ai-proje-uretim)
 - **Charts in `doc.render`**: `scope` draws the last analysis's channels on one chart, and `material_curve` draws a material's stress–strain curve as the physics takes it, as SVG or PNG. (belge-goruntu-kalan)
 - **Videos of a training's episodes**: `TrainingLog(videos={"episodes": ["first", "best", "last"]})` films the chosen episodes and the report shows them. Underneath, `render.record` and `render.record_stop` film the live run at a rate of simulated time, frames taken from within long steps too. (ai-rl-paralel-kalan)
 - **The performance check on a weak computer** (`tools/scripts/weak_machine.ps1`, d13-3): `--perf-check` runs inside a job object with 2 cores at 30 % of this computer's and 4 GB of memory, every process it starts included, and each template's real-time ratio is set beside the unlimited run's (Performance from release to release). The minimum and recommended requirements are in Getting started.

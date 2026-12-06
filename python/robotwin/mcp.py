@@ -457,6 +457,7 @@ def _api_schemas() -> Dict[str, dict]:
 # (tool, API method, title, read only): each a thin tool over one method, its schema and description the API's own
 API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("project_map", "project.map", "What a project holds", True),
+    ("project_validate", "project.validate", "Whether a project's documents open whole and editable in the app, and what is wrong", True),
     ("circuit_netlist", "circuit.netlist", "The circuit's netlist", True),
     ("circuit_voltage", "circuit.voltage", "A net's voltage", True),
     ("circuit_sweep", "circuit.param_sweep", "Sweep a circuit part's value", False),

@@ -47,6 +47,7 @@ namespace RobotTwin.CoreSim.Automation
             Add("world.undo", "→ edit.undo", p => UndoRedo(true));
             Add("world.redo", "→ edit.redo", p => UndoRedo(false));
             Add("project.map", "{folder, depth=3} → {folder, documents[{path, kind, title, modified, unreadable, used_in[], uses[]}]} — klasördeki belgeler; hangi dünya hangi projeyi robot ya da kart olarak kullanıyor ve güncel mi", Map);
+            Add("project.validate", "{path (a .rwproj, .rwworld, .rwpart, model file or a folder), depth=3} → {documents, errors, warnings, clean, issues[{document, severity, code, subject, detail}]} — the documents opened with the app's own loaders: what would not open whole and editable (unreadable, unknown_part, broken_link, missing_file, missing_field, duplicate, erc; warnings out_of_date, no_firmware)", ValidateProject);
             Add("world.links", "→ {robots[{id, name, path, state, objects[]}], boards[{design, name, path, state, objects[]}]} — projelerine bağlı robotlar ve kartlar; state: up_to_date|source_changed|source_missing|source_unreadable", Links);
         }
 
@@ -442,6 +443,27 @@ namespace RobotTwin.CoreSim.Automation
         };
 
         /// <summary>[l10] [l11] A folder's documents, and which world uses which project as a robot or a board.</summary>
+        /// <summary>[ai-proje-uretim] A project's documents checked as the app would open them.</summary>
+        private JsonNode ValidateProject(JsonObject? p)
+        {
+            string path = SafePath(J.ReqStr(p, "path"));
+            if (!System.IO.File.Exists(path) && !System.IO.Directory.Exists(path)) throw ApiException.Missing("path", path);
+            int depth = J.Int(p, "depth") ?? 3;
+            if (depth < 0 || depth > 8) throw ApiException.BadParam("depth", "must be within 0 … 8");
+            var issues = ProjectValidator.Validate(path, _host.Library, depth);
+            int documents = System.IO.File.Exists(path) ? 1
+                : System.IO.Directory.EnumerateFiles(path, "*", System.IO.SearchOption.AllDirectories).Count(f => ProjectMap.KindOf(f) is "project" or "world" or "part" or "model");
+            int errors = issues.Count(i => i.Severity == "error");
+            return new JsonObject
+            {
+                ["path"] = path, ["documents"] = documents, ["errors"] = errors, ["warnings"] = issues.Count - errors, ["clean"] = errors == 0,
+                ["issues"] = new JsonArray(issues.Select(i => (JsonNode)new JsonObject
+                {
+                    ["document"] = i.Document, ["severity"] = i.Severity, ["code"] = i.Code, ["subject"] = i.Subject, ["detail"] = i.Detail
+                }).ToArray())
+            };
+        }
+
         private JsonNode Map(JsonObject? p)
         {
             string folder = SafePath(J.ReqStr(p, "folder"));

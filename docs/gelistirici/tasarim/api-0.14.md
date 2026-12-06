@@ -292,6 +292,8 @@ ve gerçek bir ESP-IDF projesiyle ölçüm tablosu. İkincisi kullanıcının ka
 
 ### Projelerin yapay zekâ tarafından eksiksiz oluşturulması {#ai-proje-uretim}
 
+Durum: kısmen (6 Aralık). project.validate geldi. Kalan: aynı projelerin uygulamanın --selftest yolunda açıldığının denetimi (uygulama dosyaları ana oturumun).
+
 API'yle kurulan bir proje, uygulamada açılıp her özelliğiyle düzenlenebilmeli.
 
 - `project.validate {path}`: dosyaları uygulamanın yükleyicileriyle açar; eksik alan, bilinmeyen kimlik, kopuk bağlantı, uygulamada

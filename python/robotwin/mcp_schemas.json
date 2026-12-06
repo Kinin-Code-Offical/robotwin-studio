@@ -468,10 +468,14 @@
   }
  },
  "doc.render": {
-  "help": "{kind: schematic|pcb|model, format?: svg|pdf|png, path?, page?, net?, part?, layers?[], side?: top|bottom, object?, view?: front|back|left|right|top|iso, width?, height?} → {kind, format, bytes, digest, path? | data, pages?, layers?}",
+  "help": "{kind: schematic|pcb|model|scope|material_curve, format?: svg|pdf|png, channels?[] (scope: the last analysis's), material? (material_curve), path?, page?, net?, part?, layers?[], side?: top|bottom, object?, view?: front|back|left|right|top|iso, width?, height?} → {kind, format, bytes, digest, path? | data, pages?, layers?}",
   "params": {
    "additionalProperties": false,
    "properties": {
+    "channels": {
+     "description": "channels?[] (scope: the last analysis's)",
+     "type": "array"
+    },
     "format": {
      "description": "format?: svg",
      "enum": [
@@ -489,13 +493,18 @@
      "enum": [
       "schematic",
       "pcb",
-      "model"
+      "model",
+      "scope",
+      "material_curve"
      ],
      "type": "string"
     },
     "layers": {
      "description": "layers?[]",
      "type": "array"
+    },
+    "material": {
+     "description": "material? (material_curve)"
     },
     "net": {
      "description": "net?"
@@ -1273,6 +1282,26 @@
    },
    "required": [
     "folder"
+   ],
+   "type": "object"
+  }
+ },
+ "project.validate": {
+  "help": "{path (a .rwproj, .rwworld, .rwpart, model file or a folder), depth=3} → {documents, errors, warnings, clean, issues[{document, severity, code, subject, detail}]} — the documents opened with the app's own loaders: what would not open whole and editable (unreadable, unknown_part, broken_link, missing_file, missing_field, duplicate, erc; warnings out_of_date, no_firmware)",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "depth": {
+     "default": "3",
+     "description": "depth=3",
+     "type": "number"
+    },
+    "path": {
+     "description": "path (a .rwproj, .rwworld, .rwpart, model file or a folder)"
+    }
+   },
+   "required": [
+    "path"
    ],
    "type": "object"
   }
