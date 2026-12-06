@@ -10,7 +10,8 @@ namespace RobotTwin.CoreSim.Tests
     /// [e-radyo-engel] Obstacles shadow the radios by Fresnel–Kirchhoff diffraction of their own outline: the Fresnel integrals are
     /// right; the shadow of a metal plate's edge follows ITU-R P.526's knife edge within 1 dB; a 1 cm rod across a 2.4 GHz link
     /// barely weakens it while a 30 cm plate weakens it strongly; a ball shadows less than the box round it; a wide wall loses its
-    /// own penetration loss and a narrow door less, the waves bending round its edges.
+    /// own penetration loss and a narrow door less, the waves bending round its edges. A propeller shadows by its blades, not
+    /// its disc, and balsa as lightly as a foam.
     /// </summary>
     public sealed class RadioDiffractionTests
     {
@@ -103,6 +104,22 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"wall {wall:F2} dB, door {door:F2} dB");
             Assert.InRange(wall, 17, 21);
             Assert.InRange(door, 8, wall - 1);
+        }
+
+        [Fact]
+        public void APropellerShadowsByItsBladesAndBalsaAsAFoam()
+        {
+            var w = new RobotTwin.CoreSim.Sandbox.WorldDocument();
+            var prop = RobotTwin.CoreSim.Sandbox.ReadyParts.Add(w, "prop-8045-ccw", new RobotTwin.CoreSim.Sandbox.WorldPose());
+            var screw = RobotTwin.CoreSim.Sandbox.ReadyParts.Add(w, "prop-b3-40-ccw", new RobotTwin.CoreSim.Sandbox.WorldPose());
+            var balsa = w.AddBody("box", 0.15, 1, 0.012, new RobotTwin.CoreSim.Sandbox.WorldPose(), "BALSA");
+            double air = WorldRadio.RadioLossDb(prop), marine = WorldRadio.RadioLossDb(screw), wing = WorldRadio.RadioLossDb(balsa);
+            // two blades of 6.4 % of the disc each, ABS (2 dB a blade): 1 − 0.128·(1 − 10^(−0.1))
+            double expected = -20 * Math.Log10(1 - 0.128 * (1 - Math.Pow(10, -0.1)));
+            _out.WriteLine($"8045 prop {air:F3} dB (blades {expected:F3}), B3-50 screw {marine:F3} dB, balsa wing {wing:F1} dB");
+            Assert.Equal(expected, air, 9);
+            Assert.InRange(marine, air, 2);   // half its disc is blade
+            Assert.Equal(1.0, wing, 9);
         }
     }
 }

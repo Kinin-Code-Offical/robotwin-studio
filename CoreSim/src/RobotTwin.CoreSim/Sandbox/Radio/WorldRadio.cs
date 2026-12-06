@@ -49,15 +49,27 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         public static double RadioLossDb(WorldObject o)
         {
             if (WorldPhysics.IsLiquid(o)) return 20.0;   // water absorbs 2.4 GHz within centimetres
-            return Mechanics.Materials.Canonical(o.Material) switch
+            double loss = Mechanics.Materials.Canonical(o.Material) switch
             {
                 "steel" or "aluminium" or "brass" or "zinc" or "copper" or "lead" or "invar" => 20.0,   // [shared] every metal of the material list
                 "carbon" => 12.0,
                 "concrete" or "asphalt" => 12.0,
                 "wood" or "mdf" or "tile" => 4.0,
-                "paper" or "foam" => 1.0,
+                "paper" or "foam" or "balsa" => 1.0,   // balsa: a wood of 160 kg/m³, mostly air (ε_r ≈ 1.3), as light as a foam to the waves
                 _ => 2.0,
             };
+
+            // A propeller's outline is its disc, but its blades cover only their share of it (the expanded area ratio; an air
+            // screw's blade about 6 % of the disc): the field through the disc is 1 − σ·(1 − τ), τ a blade's own transmission.
+            // As a solid disc an 8" prop beside a flight board took 1–3 dB off its link.
+            if (ReadyParts.Of(o) is { Kind: ReadyPartKind.Propeller } prop)
+            {
+                double share = Math.Min(1, prop.AreaRatio > 0 ? prop.AreaRatio : 0.064 * Math.Max(1, prop.Blades));
+                double through = 1 - share * (1 - Math.Pow(10, -loss / 20));
+                loss = -20 * Math.Log10(Math.Max(1e-6, through));
+            }
+
+            return loss;
         }
 
         /// <summary>

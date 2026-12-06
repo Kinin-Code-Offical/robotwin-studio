@@ -21,6 +21,7 @@ L(d) = 20\log_{10}\!\left(\frac{4\pi d_0 f}{c}\right) + 10\,n\,\log_{10}\!\left(
 | --- | --- |
 | Ahşap, MDF | 4 dB |
 | Plastik gövde | 2 dB |
+| Köpük, kâğıt, balsa | 1 dB |
 | Karbon | 12 dB |
 | Metal (çelik, alüminyum) | 20 dB |
 | Arena duvarları, dünya engelleri | 5 dB |
@@ -31,7 +32,7 @@ Engelin gölgesi, ışından bakınca görünen kendi dış hattında (kutu, sil
 \frac{E}{E_0} = 1 - (1 - \tau)\,\frac{j}{2}\,\Big[F(\nu)\Big]_{\nu_1}^{\nu_2}\Big[F(\mu)\Big]_{\mu_1}^{\mu_2},\qquad F = C - jS,\qquad \nu = h\sqrt{\frac{2(d_1+d_2)}{\lambda\, d_1 d_2}}
 ```
 
-$`C`$ ve $`S`$ Fresnel integralleri, $`h`$ dış hattın kenarlarının ışına uzaklığı, $`\tau`$ gövdenin içinden geçen genlik (yukarıdaki tablodan). Zeminde duran engelin altından dalga geçmez. Tek bir kenar ITU-R P.526'nın bıçak kenarını verir. Dar bir kapının kenarlarından dalga kırılır, bu yüzden kendi kaybından az gölgeler; 12 cm'lik dalgaya göre küçük bir parça az kayıp verir; ışının hemen yanındaki engel de birinci Fresnel bölgesinden biraz alır. Antenin yarım dalga boyu yakınında bu artık kırınım değildir: orada gövde yalnız ışın içinden geçerse sayılır.
+$`C`$ ve $`S`$ Fresnel integralleri, $`h`$ dış hattın kenarlarının ışına uzaklığı, $`\tau`$ gövdenin içinden geçen genlik (yukarıdaki tablodan). Zeminde duran engelin altından dalga geçmez. Tek bir kenar ITU-R P.526'nın bıçak kenarını verir. Dar bir kapının kenarlarından dalga kırılır, bu yüzden kendi kaybından az gölgeler; 12 cm'lik dalgaya göre küçük bir parça az kayıp verir; ışının hemen yanındaki engel de birinci Fresnel bölgesinden biraz alır. Antenin yarım dalga boyu yakınında bu artık kırınım değildir: orada gövde yalnız ışın içinden geçerse sayılır. Pervanenin dış hattı diskidir, ama kanatları onun yalnız $`\sigma`$ payını kaplar (açılmış alan oranı; hava pervanesinde kanat başına yaklaşık %6). Bu yüzden $`\tau`$'su $`1 - \sigma(1 - \tau_\text{kanat})`$'dır: 8" iki kanatlı bir pervane yaklaşık 0,2 dB alır.
 
 $`X_\sigma(t)`$, standart sapması $`\sigma`$ olan, zamanla yavaşça değişen log-normal gölgelemedir. Bağlantının iki ucuna, tohum değerine ve zamana bağlı sabit bir fonksiyondur: aynı çalıştırma aynı RSSI izini verir.
 

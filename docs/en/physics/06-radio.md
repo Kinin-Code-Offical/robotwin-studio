@@ -21,6 +21,7 @@ L(d) = 20\log_{10}\!\left(\frac{4\pi d_0 f}{c}\right) + 10\,n\,\log_{10}\!\left(
 | --- | --- |
 | Wood, MDF | 4 dB |
 | Plastic body | 2 dB |
+| Foam, paper, balsa | 1 dB |
 | Carbon | 12 dB |
 | Metal (steel, aluminium) | 20 dB |
 | Arena walls, world obstacles | 5 dB |
@@ -31,7 +32,7 @@ An obstacle's shadow is diffraction by its own outline (box, cylinder or ball) a
 \frac{E}{E_0} = 1 - (1 - \tau)\,\frac{j}{2}\,\Big[F(\nu)\Big]_{\nu_1}^{\nu_2}\Big[F(\mu)\Big]_{\mu_1}^{\mu_2},\qquad F = C - jS,\qquad \nu = h\sqrt{\frac{2(d_1+d_2)}{\lambda\, d_1 d_2}}
 ```
 
-$`C`$ and $`S`$ are the Fresnel integrals, $`h`$ the outline's edges measured from the ray, and $`\tau`$ the amplitude through the body (from the table above). An obstacle standing on the floor lets nothing under it. A single edge gives ITU-R P.526's knife edge. Waves bend round a narrow door, so it shadows less than its own loss; a part small beside the 12 cm wave takes little; an obstacle just beside the ray still takes a little of the first Fresnel zone. Within half a wavelength of an antenna this is not diffraction any more: there a body only counts when the ray passes through it.
+$`C`$ and $`S`$ are the Fresnel integrals, $`h`$ the outline's edges measured from the ray, and $`\tau`$ the amplitude through the body (from the table above). An obstacle standing on the floor lets nothing under it. A single edge gives ITU-R P.526's knife edge. Waves bend round a narrow door, so it shadows less than its own loss; a part small beside the 12 cm wave takes little; an obstacle just beside the ray still takes a little of the first Fresnel zone. Within half a wavelength of an antenna this is not diffraction any more: there a body only counts when the ray passes through it. A propeller's outline is its disc, but its blades cover only their share $`\sigma`$ of it (the expanded area ratio; about 6 % a blade for an air screw), so its $`\tau`$ is $`1 - \sigma(1 - \tau_\text{blade})`$: an 8" two-blade prop takes about 0.2 dB.
 
 $`X_\sigma(t)`$ is slow log-normal shadowing with standard deviation $`\sigma`$. It is a fixed function of the link's two ends, the seed and time: the same run gives the same RSSI trace.
 

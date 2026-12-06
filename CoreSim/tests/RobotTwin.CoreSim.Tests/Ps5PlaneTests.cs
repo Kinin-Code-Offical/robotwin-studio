@@ -152,7 +152,9 @@ namespace RobotTwin.CoreSim.Tests
                             failMinPitch = Math.Min(failMinPitch, pitch);
                         }
 
-                        if (t - since > 3)
+                        // back on after 2 s, about 50 m out: the plane's own gear strap, boom and wing shadow its board
+                        // by 3–5 dB (e-radyo-engel), so at 55 m and flying away the link no longer reaches
+                        if (t - since > 2)
                         {
                             pad.PoweredOn = true;
                             (phase, since) = ("geri", t);
