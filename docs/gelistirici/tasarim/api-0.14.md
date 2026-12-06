@@ -442,9 +442,9 @@ Ana oturumun (6 Aralık'ta Test ve API oturumundan devralındı). Görev dosyas�
 başarısı ve başarısızlığı şimdiye dek yalnız Python'da hesaplanıyordu. Çekirdek de aynı dosyayı okur ve izler; uygulama ve API
 aynı izleyiciyi kullanır.
 
-**Çekirdek.** `Automation/TaskSpec.cs`: dosyayı okur, `load_task` gibi denetler (bilinmeyen anahtar, eksik dünya, gözlemsiz
-görev, bozuk ifade; hepsi birden). `TaskExpression.cs`: task.py'nin küçük dili (sayılar, adlar, `+ - * / ** %`, karşılaştırmalar,
-`and or not`, `a if c else b`, `abs min max sqrt exp log hypot clip sum mean`); başka hiçbir şey çalışmaz. `TaskTracker.cs`: her
+**Çekirdek** (Automation klasöründe). `TaskSpec`: dosyayı okur, `load_task` gibi denetler (bilinmeyen anahtar, eksik dünya, gözlemsiz
+görev, bozuk ifade; hepsi birden). `TaskExpression`: task.py'nin küçük dili (sayılar, adlar, `+ - * / ** %`, karşılaştırmalar,
+`and or not`, `a if c else b`, `abs min max sqrt exp log hypot clip sum mean`); başka hiçbir şey çalışmaz. `TaskTracker`: her
 adımdan sonra değerleri okur (`<sensör>.<alan>[i]`, `pose:<nesne>.<alan>[i]`, `pin:`, nesne biçimi ve `reduce`), ödülü getiriye
 ekler, başarıyı ve başarısızlığı yargılar; bölüm başarıda, başarısızlıkta ya da `max_episode_steps`'te biter.
 
