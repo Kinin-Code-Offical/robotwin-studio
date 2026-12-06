@@ -117,3 +117,27 @@ Durum: kısmen (6 Aralık). Rulmanların yorulma ömrü yapıldı. Burç aşınm
 - Burçların (bronz, POM, pim) aşınması: Archard, V = K·F·s. Malzeme çiftinin ölçülmüş aşınma katsayısını ister.
 - Yağlama: ISO 281'in a_ISO çarpanı için yağın viskozite oranı κ = ν/ν1 gerekir; rulmanın gresi bilinmiyor. Kaymalı yatağın Stribeck eğrisi de kaldı.
 - Doğrusal rulmanlar (LM8UU, ray) için ömür yok.
+
+## Dünyada yorulma ve parça ömrü {#yorulma-omur}
+
+Durum: kısmen (6 Aralık). Dişli dişlerinin canlı yorulması yapıldı. Lehimin ısıl çevrimi, esnek gövdeler ve spektral titreşim kaldı.
+
+**Önce.** Analizlerde FEM yorulması vardı (`Analysis/Fem/Fatigue.cs`: düğüm başına yağmur akışı sayımı, Basquin S-N, Goodman, Miner, ömür haritası). Canlı menteşede şekil değiştirme–ömür hesabı vardı. Dünyanın çalışan parçalarında yorulma yoktu.
+
+**Model** (`GearToothLife`). Kavrayan bir dişlinin her dişi, dişlinin her devrinde bir kez yüklenir: kök gerilmesi sıfırdan Lewis'in σ = F_t/(b·m·Y) değerine çıkıp geri iner. Y, 20° tam dişte diş sayısına göre Shigley'in Tablo 14-2'sinden alınır.
+
+- F_t, dişli çiftinin `GearContact` kuvvetidir.
+- Yük titreşimli olduğundan tam tersinir eşdeğer genlik Goodman ile bulunur. Ömür, analizlerin kullandığı S-N doğrusundan gelir (`Fatigue.CyclesToFailure`). Hasar Miner toplamıdır.
+- Toplam bire varınca `gear_tooth_fatigue` olayı çıkar. `world.life` → `gears[]`.
+
+**Doğrulama** (`BearingLifeTests`):
+
+- Lewis tablosu ve aradeğeri.
+- z20 bir z40'ı 0,5 N·m frenle sürerken F_t 25,00 N. Kök gerilmesi Lewis'inkiyle aynı: z20'de 9,705 MPa, z40'ta 8,029 MPa.
+- Hasar devir/N ile %1 içinde. Pinyon iki kat döner ve Y'si küçüktür; önce o yorulur.
+
+**Kalan.**
+
+- Lehim bağlantılarının ısıl çevrim yorulması: Coffin–Manson ya da Norris–Landzberg yalnız oran verir. Mutlak ömür için paket başına bir başvuru testi gerekir (IPC-9701).
+- Esnek gövdelerin canlı yorulması: kesitte işaretli gerilme gerekir; şimdiki okuma işaretsiz.
+- Kare aralığından hızlı titreşimin spektral yorulması (Dirlik).

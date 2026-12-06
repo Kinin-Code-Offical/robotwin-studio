@@ -96,6 +96,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 EA = ma.E, NuA = ma.Nu, EB = mb.E, NuB = mb.Nu, RadiusB = sb.Module * sb.Teeth / 2,
                 TeethB = sb.Teeth, GearA = ga.Id, GearB = gb.Id
             };
+            KeepGearLife(c.Id, ga, sa, true);   // [yorulma-omur] each gear's teeth's bending fatigue (Sandbox/WorldPhysics.Life.cs)
+            KeepGearLife(c.Id, gb, sb, false);
         }
 
         /// <summary>

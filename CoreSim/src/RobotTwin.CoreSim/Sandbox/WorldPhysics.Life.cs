@@ -101,9 +101,107 @@ namespace RobotTwin.CoreSim.Sandbox
         }
     }
 
+    /// <summary>
+    /// [yorulma-omur] A gear's teeth's bending fatigue as the world runs it: each tooth bends once a revolution of its gear,
+    /// from nothing to Lewis's root stress σ = F_t/(b·m·Y) (Y the 20° full-depth form factor by the tooth count, Shigley's
+    /// Table 14-2) and back, a pulsating load whose fully reversed equivalent is Goodman's σa/(1 − σm/σu) with σa = σm =
+    /// σ/2; its cycles to failure are the material's S-N line (Analysis/Fem/Fatigue.cs, the same the analyses use) and
+    /// Miner sums them: at one a tooth cracks at its root.
+    /// </summary>
+    public sealed class GearToothLife
+    {
+        internal GearToothLife(string coupling, string part, string name, int teeth, double module, double faceWidth, Analysis.Fem.StructuralMaterial material, bool sideA)
+        {
+            Coupling = coupling;
+            Part = part;
+            Name = name;
+            Teeth = teeth;
+            Module = module;
+            FaceWidth = faceWidth;
+            Material = material;
+            SideA = sideA;
+        }
+
+        public string Coupling { get; }
+
+        public string Part { get; }
+
+        public string Name { get; }
+
+        public int Teeth { get; }
+
+        public double Module { get; }
+
+        public double FaceWidth { get; }
+
+        public Analysis.Fem.StructuralMaterial Material { get; }
+
+        internal bool SideA { get; }
+
+        /// <summary>Lewis's form factor of its teeth.</summary>
+        public double FormFactor => LewisFactor(Teeth);
+
+        /// <summary>The root stress now and the largest seen (Pa); revolutions turned (each a load cycle of every tooth).</summary>
+        public double RootStress { get; private set; }
+
+        public double PeakRootStress { get; private set; }
+
+        public double Revolutions { get; private set; }
+
+        public double Seconds { get; private set; }
+
+        /// <summary>Miner's sum of a tooth's cycles over their cycles to failure: one, a cracked tooth.</summary>
+        public double Damage { get; private set; }
+
+        /// <summary>The life in hours at the run's loads and speed (∞ under the endurance limit or standing).</summary>
+        public double LifeHours => Damage > 0 && Seconds > 0 ? Seconds / Damage / 3600 : double.PositiveInfinity;
+
+        internal bool Told;
+
+        // Shigley's Table 14-2: Lewis form factor Y, 20° full depth teeth, by the number of teeth
+        private static readonly double[] Z = { 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24, 26, 28, 30, 34, 38, 43, 50, 60, 75, 100, 150, 300, 400 };
+        private static readonly double[] Y = { 0.245, 0.261, 0.277, 0.290, 0.296, 0.303, 0.309, 0.314, 0.322, 0.328, 0.331, 0.337, 0.346, 0.353, 0.359, 0.371, 0.384, 0.397, 0.409, 0.422, 0.435, 0.447, 0.460, 0.472, 0.480 };
+
+        /// <summary>Lewis's form factor for <paramref name="teeth"/> (linear between the table's rows; 0.485 a rack, the table's ends outside it).</summary>
+        public static double LewisFactor(double teeth)
+        {
+            if (teeth <= Z[0]) return Y[0];
+            if (teeth > Z[^1]) return 0.485;
+            int k = 0;
+            while (teeth > Z[k + 1]) k++;
+            return Y[k] + (teeth - Z[k]) / (Z[k + 1] - Z[k]) * (Y[k + 1] - Y[k]);
+        }
+
+        /// <summary>Lewis's root stress (Pa) at a tangential force (N).</summary>
+        public double StressAt(double tangentialForce) => Math.Abs(tangentialForce) / (FaceWidth * Module * FormFactor);
+
+        /// <summary>Cycles a tooth lasts at a root stress (Pa): its S-N line at the pulsating load's equivalent amplitude.</summary>
+        public double CyclesAt(double rootStress) =>
+            Analysis.Fem.Fatigue.CyclesToFailure(Material, Analysis.Fem.Fatigue.EquivalentAmplitude(Material, rootStress, 1, true));
+
+        internal void Add(double tangentialForce, double turned, double dt)
+        {
+            RootStress = StressAt(tangentialForce);
+            PeakRootStress = Math.Max(PeakRootStress, RootStress);
+            double revolutions = Math.Abs(turned) / (2 * Math.PI);
+            Revolutions += revolutions;
+            Seconds += dt;
+            double n = CyclesAt(RootStress);
+            if (revolutions > 0 && double.IsFinite(n)) Damage += revolutions / n;
+        }
+    }
+
     public sealed partial class WorldPhysics
     {
         private readonly List<BearingLife> _bearingLives = new List<BearingLife>();
+        private readonly List<GearToothLife> _gearLives = new List<GearToothLife>();
+
+        /// <summary>[yorulma-omur] The gears in mesh and their teeth's fatigue so far.</summary>
+        public IReadOnlyList<GearToothLife> GearLives => _gearLives;
+
+        private void KeepGearLife(string coupling, WorldObject gear, DrivePartSpec spec, bool sideA) =>
+            _gearLives.Add(new GearToothLife(coupling, gear.Id, gear.Name, spec.Teeth, spec.Module, Math.Max(1e-4, spec.Length),
+                Analysis.Fem.StructuralMaterial.For(gear.Material), sideA));
 
         /// <summary>[rulman-asinma] The rolling bearings with catalogue ratings that the world's shafts turn in, and how much of their life they used.</summary>
         public IReadOnlyList<BearingLife> BearingLives => _bearingLives;
@@ -126,6 +224,20 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[rulman-asinma] After the bodies: each bearing's step at its joint's reaction and turn.</summary>
         private void StepLife(double dt)
         {
+            foreach (var g in _gearLives)
+            {
+                if (GearContact(g.Coupling) is not { } contact || !_couplings.TryGetValue(g.Coupling, out var c)) continue;
+                g.Add(contact.TangentialForce, (g.SideA ? c.A.Speed : c.B.Speed) * dt, dt);
+                if (!g.Told && g.Damage >= 1)
+                {
+                    g.Told = true;
+                    Scene.Report(new PhysicsEvent(Scene.Time, g.Part, PhysicsEventKind.Information, EventCodes.GearToothFatigue,
+                        $"{g.Name}: diş dibi yorulup çatladı ({g.Revolutions:0} devirde, diş dibi gerilmesi {g.PeakRootStress / 1e6:0.0} MPa'ya dek)",
+                        Invariant($"{g.Name}: a tooth cracked at its root by fatigue ({g.Revolutions:0} revolutions, root stress up to {g.PeakRootStress / 1e6:0.0} MPa)"),
+                        g.Revolutions, false));
+                }
+            }
+
             foreach (var b in _bearingLives)
             {
                 var j = b.Scene;

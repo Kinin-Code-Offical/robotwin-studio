@@ -28,6 +28,7 @@ namespace RobotTwin.CoreSim
         public const string LivingHingeCracked = "living_hinge_cracked";
         public const string BearingLifeReached = "bearing_l10_reached";
         public const string BearingOverloaded = "bearing_overloaded";
+        public const string GearToothFatigue = "gear_tooth_fatigue";
         public const string IgniterFired = "igniter_fired";
         public const string GrainIgnited = "grain_ignited";
         public const string FlameSpread = "flame_spread";
@@ -220,6 +221,7 @@ namespace RobotTwin.CoreSim
             [LivingHingeTorn] = "A living hinge was folded so far that its outer layer stretched past the material's elongation at break; the value is that strain.",
             [LivingHingeCracked] = "A living hinge cracked through by fatigue (its folds' Miner sum reached one); the value is the folds counted.",
             [BearingLifeReached] = "A rolling bearing turned through its L10 life at the loads it carried (ISO 281, Palmgren–Miner): one bearing in ten would have failed by fatigue; the value is the revolutions.",
+            [GearToothFatigue] = "A gear's tooth cracked at its root by bending fatigue (Lewis's root stress on the material's S-N line, Miner's sum reached one); the value is the gear's revolutions.",
             [BearingOverloaded] = "A rolling bearing carried a static load over its static rating C0 (ISO 76): its raceways dent; the value is the load in N.",
             [IgniterFired] = "A motor's igniter fired.",
             [GrainIgnited] = "A motor's propellant grain caught fire.",

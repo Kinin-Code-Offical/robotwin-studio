@@ -96,5 +96,66 @@ namespace RobotTwin.CoreSim.Tests
                 System.IO.File.Delete(path);
             }
         }
+
+        [Fact]
+        public void LewissFormFactorFollowsItsTable()
+        {
+            Assert.Equal(0.322, GearToothLife.LewisFactor(20), 12);
+            Assert.Equal(0.337 + 0.5 * (0.346 - 0.337), GearToothLife.LewisFactor(25), 12);
+            Assert.Equal(0.245, GearToothLife.LewisFactor(10), 12);   // under the table: its first row
+            Assert.Equal(0.485, GearToothLife.LewisFactor(1000), 12);   // a rack
+        }
+
+        /// <summary>
+        /// [yorulma-omur] A z20 driving a z40 (module 1, 8 mm wide, POM) braked by 0.5 N·m: the teeth carry about 25 N, each
+        /// tooth's root bends to Lewis's F_t/(b·m·Y) once a revolution of its gear, and its life is the material's S-N line at
+        /// the pulsating load's Goodman equivalent; the pinion's teeth (smaller Y, twice the turns) wear first.
+        /// </summary>
+        [Fact]
+        public void AGearsTeethTireAtLewissRootStress()
+        {
+            static WorldObject Put(WorldDocument w, string id, double x, double z, bool frame = false)
+            {
+                var o = DriveParts.Add(w, id, new WorldPose { X = x, Z = z });
+                o.IsStatic = frame;
+                return o;
+            }
+
+            var world = new WorldDocument();
+            var a = Put(world, "shaft-8-100", 0, 0.02);
+            Put(world, "bearing-608zz", 0, 0.025, true);
+            Put(world, "bearing-608zz", 0, 0.105, true);
+            var pinion = Put(world, "gear-m1-z20-b8", 0, 0.06);
+            var b = Put(world, "shaft-8-100", 0.03, 0.02);
+            Put(world, "bearing-608zz", 0.03, 0.025, true);
+            Put(world, "bearing-608zz", 0.03, 0.105, true);
+            var wheel = Put(world, "gear-m1-z40-b8", 0.03, 0.06);
+            DriveAssembly.Assemble(world);
+            var drive = world.Joints.First(j => j.ObjectA == a.Id && j.Kind == WorldJointKind.Hinge);
+            drive.Drive = WorldJoint.DriveSpeedMode;
+            drive.DriveTarget = 360;
+            drive.DriveForce = 5;
+            world.Joints.First(j => j.ObjectA == b.Id && j.Kind == WorldJointKind.Hinge).Friction = 0.5;
+            using var runner = new WorldRunner(world, new RunnerOptions { Firmware = false });
+            while (runner.Time < 2 - 1e-6) runner.Step(0.01);
+
+            var lives = runner.Physics!.GearLives;
+            var p = lives.Single(g => g.Part == pinion.Id);
+            var w = lives.Single(g => g.Part == wheel.Id);
+            double ft = runner.Physics.GearContact(world.Couplings!.Single().Id)!.Value.TangentialForce;
+            foreach (var g in new[] { p, w })
+            {
+                double sigma = ft / (g.FaceWidth * g.Module * GearToothLife.LewisFactor(g.Teeth));
+                double n = RobotTwin.CoreSim.Analysis.Fem.Fatigue.CyclesToFailure(g.Material, RobotTwin.CoreSim.Analysis.Fem.Fatigue.EquivalentAmplitude(g.Material, sigma, 1, true));
+                _out.WriteLine($"z{g.Teeth} {g.Material.Name}: F_t {ft:0.00} N, root {g.RootStress / 1e6:0.000} MPa (Lewis {sigma / 1e6:0.000}), {g.Revolutions:0.00} rev, N {n:E3}, damage {g.Damage:E3}, life {g.LifeHours:0.0} h");
+                Assert.Equal(sigma, g.RootStress, 6);
+                Assert.InRange(g.Damage / (g.Revolutions / n), 0.9, 1.1);   // the force settles in the first steps
+            }
+
+            Assert.Equal(20, p.Teeth);
+            Assert.InRange(p.Revolutions / w.Revolutions, 1.99, 2.01);
+            Assert.True(p.Damage > w.Damage);
+            Assert.InRange(ft, 24, 26.5);
+        }
     }
 }
