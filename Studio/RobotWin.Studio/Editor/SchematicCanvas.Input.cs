@@ -223,6 +223,8 @@ namespace RobotWin.Studio.Editor
             if (pin != null && e.ClickCount == 1 && !ctrl && !shift)
             {
                 _wirePoints = new System.Collections.Generic.List<GridPoint> { pin.Value.Part.Transform(pin.Value.Pin.X, pin.Value.Pin.Y) };
+                _wireByPress = true;
+                CaptureMouse();
                 InvalidateVisual();
                 return;
             }
@@ -230,6 +232,8 @@ namespace RobotWin.Studio.Editor
             if (e.ClickCount == 1 && !ctrl && !shift && HitSheetPin(_mouseGrid) is { } sheetPin)   // [sheets] a sheet pin starts a wire too
             {
                 _wirePoints = new System.Collections.Generic.List<GridPoint> { sheetPin.Pin.Position };
+                _wireByPress = true;
+                CaptureMouse();
                 InvalidateVisual();
                 return;
             }
@@ -346,11 +350,21 @@ namespace RobotWin.Studio.Editor
             }
         }
 
+        private bool _wireByPress;   // a wire begun by pressing on a pin: let go on another point, it is drawn to there
+
         protected override void OnMouseUp(MouseButtonEventArgs e)
         {
             var mode = _drag;
             _drag = DragMode.None;
             if (IsMouseCaptured) ReleaseMouseCapture();
+            if (_wireByPress && e.ChangedButton == MouseButton.Left)
+            {
+                _wireByPress = false;
+                // dragged from the pin and let go elsewhere: the wire goes there (ending on a pin or wire finishes it);
+                // let go where it began, it stays open for clicks
+                if (_wirePoints is { Count: 1 } && !WireSnap(_mouseGrid).Equals(_wirePoints[0])) WireClick(false);
+            }
+
             Cursor = _tool == EditorTool.Select && _placingLead == null ? Cursors.Arrow : Cursors.Cross;
 
             if (mode == DragMode.Interact && _pressedButton != null)

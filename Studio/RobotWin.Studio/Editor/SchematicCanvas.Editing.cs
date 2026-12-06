@@ -397,8 +397,9 @@ namespace RobotWin.Studio.Editor
             var items = Targets();
             if (items.Count == 0) return;
             W.BeginChange();
-            SchematicEditing.Rotate(items, SchematicEditing.PivotOf(items, Lib), clockwise);
-            W.CommitChange(items.Count == 1 ? "Döndürüldü" : $"{items.Count} öğe döndürüldü");
+            var pivot = SchematicEditing.PivotOf(items, Lib);
+            int left = SchematicDrag.KeepWiresOnPins(Doc, Lib, items, () => SchematicEditing.Rotate(items, pivot, clockwise));   // wires stay on the pins
+            W.CommitChange((items.Count == 1 ? "Döndürüldü" : $"{items.Count} öğe döndürüldü") + LeftEnds(left));
         }
 
         public void MirrorSelection() => MirrorSelection(false);
@@ -424,9 +425,12 @@ namespace RobotWin.Studio.Editor
             var items = Targets();
             if (items.Count == 0) return;
             W.BeginChange();
-            SchematicEditing.Mirror(items, SchematicEditing.PivotOf(items, Lib), vertical);
-            W.CommitChange(vertical ? "Dikey aynalandı" : "Yatay aynalandı");
+            var pivot = SchematicEditing.PivotOf(items, Lib);
+            int left = SchematicDrag.KeepWiresOnPins(Doc, Lib, items, () => SchematicEditing.Mirror(items, pivot, vertical));
+            W.CommitChange((vertical ? "Dikey aynalandı" : "Yatay aynalandı") + LeftEnds(left));
         }
+
+        private static string LeftEnds(int n) => n > 0 ? $" · {n} kablo ucu yerinde kaldı" : string.Empty;
 
         /// <summary>Arrow keys: moves the selection by whole grid steps, wires stretch along.</summary>
         public void Nudge(double dx, double dy)

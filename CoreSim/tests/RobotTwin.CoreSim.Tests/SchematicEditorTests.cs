@@ -152,6 +152,46 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(original, sch.ToJson());   // exactly as it was, part identities too
         }
 
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        public void TurningOrMirroringOnePartKeepsItsWiresOnThePins(bool clockwise, bool mirror)
+        {
+            var sch = LedLoop();
+            var before = Connectivity(sch);
+            var r = sch.Parts[1];
+            var items = new List<object> { r };
+            var pivot = SchematicEditing.PivotOf(items, Lib);
+            int left = SchematicDrag.KeepWiresOnPins(sch, Lib, items, () =>
+            {
+                if (mirror) SchematicEditing.Mirror(items, pivot, false);
+                else SchematicEditing.Rotate(items, pivot, clockwise);
+            });
+            if (mirror)
+            {
+                // the pins swapped sides: following would run each wire over the other pin, so both stay, nothing shorted
+                Assert.Equal(2, left);
+                Assert.Equal(before.Count, Connectivity(sch).Count);
+            }
+            else
+            {
+                Assert.Equal(0, left);
+                Assert.Equal(before, Connectivity(sch));
+            }
+
+            Assert.Empty(SchematicEditing.DanglingEnds(sch, Lib));
+            foreach (var w in sch.Wires)
+            {
+                for (int i = 0; i + 1 < w.Points.Count; i++)
+                {
+                    var a = w.Points[i];
+                    var b = w.Points[i + 1];
+                    Assert.True(Math.Abs(a.X - b.X) < 1e-9 || Math.Abs(a.Y - b.Y) < 1e-9, $"diagonal segment {a}-{b}");
+                }
+            }
+        }
+
         [Fact]
         public void MoveWithoutRubberBandLeavesWiresBehind()
         {

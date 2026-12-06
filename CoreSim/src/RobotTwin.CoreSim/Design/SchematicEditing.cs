@@ -744,6 +744,111 @@ namespace RobotTwin.CoreSim.Design
             foreach (var s in _stretch) s.Apply(delta, _fixedPoints);
         }
 
+        /// <summary>
+        /// Turning or mirroring parts in place: a wire that ends on a pin of a turned part, and is not turned itself, follows the
+        /// pin to where it lands, its last leg kept horizontal/vertical as in a drag. Without it the wire stayed behind and the
+        /// circuit lost the connection without a word. A wire that could only follow by running over another pin or wire end
+        /// (a mirrored two-pin part, whose pins swap sides) stays where it is; the count of those is returned.
+        /// </summary>
+        public static int KeepWiresOnPins(Schematic doc, PartLibrary library, IReadOnlyCollection<object> items, Action transform)
+        {
+            var parts = items.OfType<SchematicPart>().ToList();
+            var ends = new List<(SchematicWire Wire, bool Start, SchematicPart Part, PinDefinition Pin)>();
+            if (parts.Count > 0)
+            {
+                var moving = new HashSet<object>(items);
+                string? sheet = parts[0].Sheet;
+                foreach (var w in doc.Wires)
+                {
+                    if (moving.Contains(w) || w.Points.Count < 2 || !Schematic.SameSheet(w.Sheet, sheet)) continue;
+                    foreach (bool start in new[] { true, false })
+                    {
+                        var at = start ? w.Points[0] : w.Points[^1];
+                        var hit = parts.SelectMany(p => (library.Find(p.PartId)?.Pins ?? new List<PinDefinition>()).Select(pin => (Part: p, Pin: pin)))
+                            .FirstOrDefault(x => x.Part.Transform(x.Pin.X, x.Pin.Y).Equals(at));
+                        if (hit.Part != null) ends.Add((w, start, hit.Part, hit.Pin));
+                    }
+                }
+            }
+
+            transform();
+            if (ends.Count == 0) return 0;
+
+            var fixedPoints = SchematicEditing.PinTips(doc, library, null, parts[0].Sheet);
+            foreach (var w in doc.Wires)
+            {
+                if (w.Points.Count == 0) continue;
+                fixedPoints.Add(w.Points[0]);
+                fixedPoints.Add(w.Points[^1]);
+            }
+
+            int left = 0;
+            foreach (var (w, start, part, pin) in ends)
+            {
+                var tip = part.Transform(pin.X, pin.Y);
+                var pts = new List<GridPoint>(w.Points);
+                if (start) pts.Reverse();
+                var old = pts[^1];
+                if (old.Equals(tip)) continue;
+
+                // the drag's stretch first, then the two elbows from the last corner; the first that touches nothing on the way
+                var keep = pts.Take(pts.Count - 1).ToList();
+                var prev = keep[^1];
+                var tries = new List<List<GridPoint>>
+                {
+                    WireStretch.StretchEnd(new List<GridPoint>(pts), tip - old, fixedPoints),
+                    keep.Concat(new[] { new GridPoint(prev.X, tip.Y), tip }).ToList(),
+                    keep.Concat(new[] { new GridPoint(tip.X, prev.Y), tip }).ToList(),
+                };
+                List<GridPoint>? route = null;
+                foreach (var t in tries)
+                {
+                    var c = SchematicEditing.CleanPolyline(t);
+                    if (c.Count >= 2 && Orthogonal(c) && Clear(c, w)) { route = c; break; }
+                }
+
+                if (route == null)
+                {
+                    left++;
+                    continue;
+                }
+
+                if (start) route.Reverse();
+                w.Points = route;
+            }
+
+            return left;
+
+            bool Orthogonal(List<GridPoint> c)
+            {
+                for (int i = 0; i + 1 < c.Count; i++)
+                    if (Math.Abs(c[i].X - c[i + 1].X) > GridPoint.Tolerance && Math.Abs(c[i].Y - c[i + 1].Y) > GridPoint.Tolerance) return false;
+                return true;
+            }
+
+            // nothing electrical on the way: no pin tip or other wire's end on it but at its own two ends
+            bool Clear(List<GridPoint> c, SchematicWire self)
+            {
+                var own = new HashSet<GridPoint> { c[0], c[^1] };
+                var other = new HashSet<GridPoint>(SchematicEditing.PinTips(doc, library, null, self.Sheet));
+                foreach (var o in doc.Wires)
+                {
+                    if (ReferenceEquals(o, self) || o.Points.Count == 0 || !Schematic.SameSheet(o.Sheet, self.Sheet)) continue;
+                    other.Add(o.Points[0]);
+                    other.Add(o.Points[^1]);
+                }
+
+                foreach (var p in other)
+                {
+                    if (own.Contains(p)) continue;
+                    for (int i = 0; i + 1 < c.Count; i++)
+                        if (p.Equals(c[i]) || p.Equals(c[i + 1]) || SchematicEditing.OnSegmentInterior(p, c[i], c[i + 1])) return false;
+                }
+
+                return true;
+            }
+        }
+
         /// <summary>Puts everything back where it was.</summary>
         public void Cancel()
         {
@@ -791,7 +896,7 @@ namespace RobotTwin.CoreSim.Design
             /// Moves the last point by delta. The last segment keeps its direction: if the one before
             /// it is perpendicular and its corner is free, the corner slides along; otherwise an elbow is inserted.
             /// </summary>
-            private static List<GridPoint> StretchEnd(List<GridPoint> pts, GridPoint delta, HashSet<GridPoint> fixedPoints)
+            internal static List<GridPoint> StretchEnd(List<GridPoint> pts, GridPoint delta, HashSet<GridPoint> fixedPoints)
             {
                 int n = pts.Count;
                 var oldEnd = pts[n - 1];

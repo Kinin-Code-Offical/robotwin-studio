@@ -121,6 +121,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Circuit wiring by drag:** pressing on a pin and letting go on another draws the wire there; it used to stay half drawn and the next click anywhere threw it away.
+- **Rotate and mirror keep the wires on the pins** (R, Shift+R, X, Y), as a drag does; the wires used to stay behind and the circuit lost those connections without a word. A wire that could only follow over another pin stays put and the status line counts it.
 - **Circuit library drag:** a part dragged from the library onto the sheet is the one the drag started on (the list's selection no longer follows the pointer), and it lands where it was let go.
 - **Edit value from the context menu** opens the inline value box and keeps it open; the closing menu took the focus back and the box vanished before anything could be typed.
 - **Ctrl+, opens Settings:** a shortcut was split at every comma, so the comma key itself was never read and Ctrl+, did nothing.
