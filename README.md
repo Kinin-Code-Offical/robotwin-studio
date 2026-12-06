@@ -94,27 +94,27 @@ Every solver is checked against problems with a known answer: analytic solutions
 
 | Area | Measurement | Theory / reference | Simulation | Deviation | Tolerance |
 | --- | --- | --- | --- | --- | --- |
-| Mechanics | Hinged pendulum period | 0.89769 s | 0.89767 s | −0.002 % | ±0.5 % |
-| Mechanics | Terminal velocity of a sphere in air | 8.5568 m/s | 8.5567 m/s | −0.001 % | ±0.5 % |
-| Flexible bodies | Steel ruler, tip sag under its own weight (q·L⁴/(8·E·I)) | 4.678 mm | 4.659 mm | −0.4 % | ±3 % |
-| Flexible bodies | Cantilever square plate, first frequency (Leissa) | 42.31 Hz | 42.34 Hz | +0.07 % | ±3 % |
-| Flexible bodies | Steel bar held at both ends, +50 K: thermal stress (−E·α·ΔT) | −118.32 MPa | −118.33 MPa | +0.01 % | ±1 % |
-| Flexible bodies | Bimetal strip's curl, +49.7 K (Timoshenko) | 6.930 mm | 6.933 mm | +0.04 % | ±3 % |
-| FEM | Cantilever tip deflection (Timoshenko) | 0.20156 mm | 0.19993 mm | −0.81 % | −3 / +2 % |
-| FEM | Plate with a hole, Kt | 3.133 | 2.946 | −6.0 % | ±8 % |
-| Heat | Energy balance of a heated plate | 18.797 K | 18.798 K | +0.005 % | ±2 % |
-| Aerodynamics | Wing C_L (AR 6, 4°), Glauert's lifting-line solution | 0.3170 | 0.3157 | −0.4 % | ±1 % |
-| Flow (CFD) | Cylinder Cd, Schäfer–Turek 2D-1 (Re 20) | 5.5795 | 5.624 | +0.8 % | ±2 % |
-| Flow (CFD) | Cylinder Strouhal, Schäfer–Turek 2D-2 (Re 100) | 0.300 | 0.2999 | −0.03 % | ±5 % |
-| Flow (CFD) | Sphere Cd (Re 100, Schiller–Naumann) | 1.092 | 1.176 | +7.7 % | −8 / +10 % |
-| Flow (CFD) | Cube Cd, Re 10⁵ (real Re, LES) | ≈1.05 | 0.883 | −15.9 % | −22 / +15 % |
-| Liquids | Force of 6 cm of still water on a side wall | 1.0576 N | 1.0795 N | +2.1 % | ±5 % |
-| Liquids | Dam-break front (Martin & Moyce 1952), T = 2.98 | 3.67 | 3.82 | +4.1 % | ±12 % |
-| Liquids | Evaporation off 1 m² of 80 °C water (Shah 2012, measured pools) | 11.16 kg/h | 11.03 kg/h | −1.1 % | ±15 % |
-| Liquids | Water's boiling point at 2000 m (steam tables) | 93.4 °C | 93.36 °C | −0.04 °C | ±0.3 °C |
-| Liquids | Steam over a 95 °C glass: densest mist (mixing line's peak) | 10.1 g/m³ | 10.0 g/m³ | −1 % | ±15 % |
-| Gas | Air tank blow-down, 0.5 s (adiabatic) | 4.671 bar | 4.709 bar | +0.8 % | −2 / +3 % |
-| Electrical | Motor no-load speed (datasheet) | ≈209 rpm | 210 rpm | +0.5 % | −12 / +2 % |
+| Mechanics | <!--d:mech.hinge-pendulum-->Hinged pendulum period | 0.89769 s | 0.89767 s | −0.003 % | ±0.5 % |
+| Mechanics | <!--d:mech.terminal-->Terminal velocity of a sphere in air | 8.5568 m/s | 8.5567 m/s | ≈0 % | ±0.5 % |
+| Flexible bodies | <!--d:flex.ruler-sag-->Steel ruler, tip sag under its own weight (q·L⁴/(8·E·I)) | 4.678 mm | 4.659 mm | −0.4 % | ±3 % |
+| Flexible bodies | <!--d:flex.plate-f1-->Cantilever square plate, first frequency (Leissa) | 42.31 Hz | 42.35 Hz | +0.09 % | ±3 % |
+| Flexible bodies | <!--d:flex.bar-held-->Steel bar held at both ends, +50 K: thermal stress (−E(T)·α·ΔT) | −119.97 MPa | −119.95 MPa | +0.01 % | ±1 % |
+| Flexible bodies | <!--d:flex.bimetal-->Bimetal strip's curl, +49.7 K (Timoshenko) | 6.933 mm | 6.937 mm | +0.05 % | ±3 % |
+| FEM | <!--d:fem.cantilever-tip-->Cantilever tip deflection (Timoshenko) | 0.20156 mm | 0.19993 mm | −0.81 % | −3 / +2 % |
+| FEM | <!--d:fem.adaptive-kt#3-->Plate with a hole, Kt, the mesh refined by its error estimate | 3.133 | 3.162 | +0.9 % | ±3 % |
+| Heat | <!--d:heat.plate-->Energy balance of a heated plate | 18.797 K | 18.798 K | +0.004 % | ±2 % |
+| Aerodynamics | <!--d:aero.glauert-cl#1-->Wing C_L (AR 6, 4°), Glauert's lifting-line solution | 0.3170 | 0.3157 | −0.4 % | ±1 % |
+| Flow (CFD) | <!--d:cfd.st1-cd-->Cylinder Cd, Schäfer–Turek 2D-1 (Re 20) | 5.5795 | 5.624 | +0.8 % | ±2 % |
+| Flow (CFD) | <!--d:cfd.st2-st-->Cylinder Strouhal, Schäfer–Turek 2D-2 (Re 100) | 0.300 | 0.2999 | −0.05 % | ±5 % |
+| Flow (CFD) | <!--d:cfd.sphere100-->Sphere Cd (Re 100, Schiller–Naumann) | 1.092 | 1.176 | +7.7 % | −8 / +10 % |
+| Flow (CFD) | <!--d:cfd.cube-->Cube Cd, Re 10⁵ (real Re, LES) | ≈1.05 (Hoerner) | 0.883 | −15.9 % | −22 / +15 % |
+| Liquids | <!--d:liq.wall-force-->Force of 6 cm of still water on a side wall | 1.0576 N | 1.0837 N | +2.5 % | ±5 % |
+| Liquids | <!--d:liq.dam-break#1-->Dam-break front (Martin & Moyce 1952), T = 2.98 | 3.67 | 3.79 | +7.5 % | ±12 % |
+| Liquids | <!--d:liq.evaporation#3-->Evaporation off 1 m² of 80 °C water (Shah 2012, measured pools) | 11.16 kg/h | 11.09 kg/h | −0.6 % | ±15 % |
+| Liquids | <!--d:liq.boiling-point#1-->Water's boiling point at 2000 m (steam tables) | 93.4 °C | 93.36 °C | −0.04 °C | ±0.3 °C |
+| Liquids | <!--d:vap.mist-->Steam over a 95 °C glass: densest mist (mixing line's peak) | 10.1 g/m³ | 9.9 g/m³ | −2 % | ±15 % |
+| Gas | <!--d:gas.blowdown-->Air tank blow-down, 0.5 s (adiabatic) | 4.671 bar | 4.709 bar | +0.8 % | −2 / +3 % |
+| Electrical | <!--d:el.no-load-->A TT motor's no-load speed and current at 6 V (datasheet) | 200 rpm / 0.15 A | 200 rpm / 0.15 A | 0 / 0 % | ±2 / ±10 % |
 
 All 184 measurements in eight areas, grid convergence and a before/after comparison: **[12. Validation](docs/en/guide/12-validation.md)**.
 
@@ -354,31 +354,31 @@ Her çözücü sonucu bilinen problemlerle sınanır: analitik çözümler, yay�
 
 | Alan | Ölçüm | Teori / referans | Simülasyon | Sapma | Kabul sınırı |
 | --- | --- | --- | --- | --- | --- |
-| Mekanik | Menteşeli sarkacın periyodu | 0,89769 s | 0,89767 s | −0,002 % | ±0,5 % |
-| Mekanik | Havada düşen kürenin son hızı | 8,5568 m/s | 8,5567 m/s | −0,001 % | ±0,5 % |
-| Mekanik | Sabit torkla araba ivmesi | 0,9714 m/s² | 0,9715 m/s² | +0,01 % | ±5 % |
-| Esnek gövde | Çelik cetvelin kendi ağırlığıyla uç sehimi (q·L⁴/(8·E·I)) | 4,678 mm | 4,659 mm | −0,4 % | ±3 % |
-| Esnek gövde | Konsol kare plakanın ilk frekansı (Leissa) | 42,31 Hz | 42,34 Hz | +0,07 % | ±3 % |
-| Esnek gövde | İki ucu tutulu çelik çubuk, +50 K: ısıl gerilme (−E·α·ΔT) | −118,32 MPa | −118,33 MPa | +0,01 % | ±1 % |
-| Esnek gövde | Bimetal şeridin kıvrılması, +49,7 K (Timoshenko) | 6,930 mm | 6,933 mm | +0,04 % | ±3 % |
-| FEM | Konsol uç sehimi (Timoshenko) | 0,20156 mm | 0,19993 mm | −0,81 % | −3 / +2 % |
-| FEM | Konsol kök gerilmesi | 60,00 MPa | 60,06 MPa | +0,11 % | ±5 % |
-| FEM | Delikli plakada gerilme yığılması Kt | 3,133 | 2,946 | −6,0 % | ±8 % |
-| Isı | Isıtılan plakanın enerji dengesi | 18,797 K | 18,798 K | +0,005 % | ±2 % |
-| Aerodinamik | Kanat C_L (AR 6, 4°), Glauert'ün taşıyıcı çizgi çözümü | 0,3170 | 0,3157 | −0,4 % | ±1 % |
-| Akış (CFD) | Kanal akışı (Poiseuille) u_max | 1,0837·10⁻³ | 1,0770·10⁻³ | −0,6 % | ±1 % |
-| Akış (CFD) | Silindir Cd, Schäfer–Turek 2D-1 (Re 20) | 5,5795 | 5,624 | +0,8 % | ±2 % |
-| Akış (CFD) | Silindir Strouhal, Schäfer–Turek 2D-2 (Re 100) | 0,300 | 0,2999 | −0,03 % | ±5 % |
-| Akış (CFD) | Küre Cd (Re 100, Schiller–Naumann) | 1,092 | 1,176 | +7,7 % | −8 / +10 % |
-| Akış (CFD) | Küp Cd, Re 10⁵ (gerçek Re, LES) | ≈1,05 | 0,883 | −15,9 % | −22 / +15 % |
-| Sıvı | 6 cm durgun suyun yan duvara kuvveti (ρgD²L/2) | 1,0576 N | 1,0795 N | +2,1 % | ±5 % |
-| Sıvı | Baraj yıkılması cephesi (Martin ve Moyce 1952), T = 2,98 | 3,67 | 3,82 | +4,1 % | ±12 % |
-| Sıvı | 80 °C suyun 1 m²'sinden buharlaşma (Shah 2012, ölçülmüş havuzlar) | 11,16 kg/h | 11,03 kg/h | −1,1 % | ±15 % |
-| Sıvı | Suyun 2000 m'de kaynama noktası (buhar tabloları) | 93,4 °C | 93,36 °C | −0,04 °C | ±0,3 °C |
-| Sıvı | 95 °C bardağın buharı: en yoğun sis (karışma çizgisinin tepesi) | 10,1 g/m³ | 10,0 g/m³ | −1 % | ±15 % |
-| Gaz | Hava tankı boşalması, 0,5 s (adyabatik) | 4,671 bar | 4,709 bar | +0,8 % | −2 / +3 % |
-| Elektrik | Motorun yüksüz devri (datasheet) | ≈209 rpm | 210 rpm | +0,5 % | −12 / +2 % |
-| Sensör | GPS medyan yatay hatası (datasheet CEP) | 2,5 m | 2,64 m | +6 % | 1,2–4,5 m |
+| Mekanik | <!--d:mech.hinge-pendulum-->Menteşeli sarkacın periyodu | 0,89769 s | 0,89767 s | −0,003 % | ±0,5 % |
+| Mekanik | <!--d:mech.terminal-->Havada düşen kürenin son hızı | 8,5568 m/s | 8,5567 m/s | ≈0 % | ±0,5 % |
+| Mekanik | <!--d:mech.car-torque-->Sabit torkla araba ivmesi | 0,9714 m/s² | 0,9714 m/s² | ≈0 % | ±5 % |
+| Esnek gövde | <!--d:flex.ruler-sag-->Çelik cetvelin kendi ağırlığıyla uç sehimi (q·L⁴/(8·E·I)) | 4,678 mm | 4,659 mm | −0,4 % | ±3 % |
+| Esnek gövde | <!--d:flex.plate-f1-->Konsol kare plakanın ilk frekansı (Leissa) | 42,31 Hz | 42,35 Hz | +0,09 % | ±3 % |
+| Esnek gövde | <!--d:flex.bar-held-->İki ucu tutulu çelik çubuk, +50 K: ısıl gerilme (−E(T)·α·ΔT) | −119,97 MPa | −119,95 MPa | +0,01 % | ±1 % |
+| Esnek gövde | <!--d:flex.bimetal-->Bimetal şeridin kıvrılması, +49,7 K (Timoshenko) | 6,933 mm | 6,937 mm | +0,05 % | ±3 % |
+| FEM | <!--d:fem.cantilever-tip-->Konsol uç sehimi (Timoshenko) | 0,20156 mm | 0,19993 mm | −0,81 % | −3 / +2 % |
+| FEM | <!--d:fem.cantilever-root-->Konsol kök gerilmesi | 60,00 MPa | 60,06 MPa | +0,11 % | ±5 % |
+| FEM | <!--d:fem.adaptive-kt#3-->Delikli plakada gerilme yığılması Kt, ağ hata tahminiyle inceltilerek | 3,133 | 3,162 | +0,9 % | ±3 % |
+| Isı | <!--d:heat.plate-->Isıtılan plakanın enerji dengesi | 18,797 K | 18,798 K | +0,004 % | ±2 % |
+| Aerodinamik | <!--d:aero.glauert-cl#1-->Kanat C_L (AR 6, 4°), Glauert'ün taşıyıcı çizgi çözümü | 0,3170 | 0,3157 | −0,4 % | ±1 % |
+| Akış (CFD) | <!--d:cfd.poiseuille-->Kanal akışı (Poiseuille) u_max | 1,0837·10⁻³ | 1,0770·10⁻³ | −0,6 % | ±1 % |
+| Akış (CFD) | <!--d:cfd.st1-cd-->Silindir Cd, Schäfer–Turek 2D-1 (Re 20) | 5,5795 | 5,624 | +0,8 % | ±2 % |
+| Akış (CFD) | <!--d:cfd.st2-st-->Silindir Strouhal, Schäfer–Turek 2D-2 (Re 100) | 0,300 | 0,2999 | −0,05 % | ±5 % |
+| Akış (CFD) | <!--d:cfd.sphere100-->Küre Cd (Re 100, Schiller–Naumann) | 1,092 | 1,176 | +7,7 % | −8 / +10 % |
+| Akış (CFD) | <!--d:cfd.cube-->Küp Cd, Re 10⁵ (gerçek Re, LES) | ≈1,05 (Hoerner) | 0,883 | −15,9 % | −22 / +15 % |
+| Sıvı | <!--d:liq.wall-force-->6 cm durgun suyun yan duvara kuvveti (ρgD²L/2) | 1,0576 N | 1,0837 N | +2,5 % | ±5 % |
+| Sıvı | <!--d:liq.dam-break#1-->Baraj yıkılması cephesi (Martin ve Moyce 1952), T = 2,98 | 3,67 | 3,79 | +7,5 % | ±12 % |
+| Sıvı | <!--d:liq.evaporation#3-->80 °C suyun 1 m²'sinden buharlaşma (Shah 2012, ölçülmüş havuzlar) | 11,16 kg/h | 11,09 kg/h | −0,6 % | ±15 % |
+| Sıvı | <!--d:liq.boiling-point#1-->Suyun 2000 m'de kaynama noktası (buhar tabloları) | 93,4 °C | 93,36 °C | −0,04 °C | ±0,3 °C |
+| Sıvı | <!--d:vap.mist-->95 °C bardağın buharı: en yoğun sis (karışma çizgisinin tepesi) | 10,1 g/m³ | 9,9 g/m³ | −2 % | ±15 % |
+| Gaz | <!--d:gas.blowdown-->Hava tankı boşalması, 0,5 s (adyabatik) | 4,671 bar | 4,709 bar | +0,8 % | −2 / +3 % |
+| Elektrik | <!--d:el.no-load-->TT motorun 6 V'ta yüksüz devri ve akımı (datasheet) | 200 rpm / 0,15 A | 200 rpm / 0,15 A | 0 / 0 % | ±2 / ±10 % |
+| Sensör | <!--d:el.gps-->GPS medyan yatay hatası (datasheet CEP) | 2,50 m | 2,64 m | +5 % | 1,2–4,5 m |
 
 Mekanik, FEM ve ısı teoriyle binde birler düzeyinde uyuşur; en büyük sapmalar akışta, kaba ağlarda ve sonlu çözüm alanındadır. Akış çözücüsü ağ inceldikçe ikinci derece yakınsar (küp 20 hücreyle −%3,9, DFG silindiri 40 hücreyle +%0,2). Sekiz alandaki 184 ölçümün tamamı, ağ yakınsaması ve önce/sonra karşılaştırması: **[12. Doğrulama](docs/kullanim/12-dogrulama.md)** (uygulamada **Yardım → 12. Doğrulama**).
 

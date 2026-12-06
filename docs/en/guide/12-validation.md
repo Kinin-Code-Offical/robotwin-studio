@@ -42,8 +42,8 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | <!--v:mech.hinge-pendulum-->Hinged physical pendulum period | 0.89769 s | 0.89767 s | −0.00003 s | −0.003 % | ±0.5 % |
 | <!--v:mech.pendulum-template-->Pendulum template period (30°, large-amplitude corrected) | 1.1091 s | 1.1081 s | −0.0010 s | −0.09 % | ±1 % |
 | <!--v:mech.pendulum-energy-->Pendulum energy conservation | 0 | −0.75 % | −0.75 % | −0.75 % | ±3 % |
-| <!--v:mom.free-collision-->Two free bodies colliding (1 and 3 kg, no gravity): change of their total momentum | 0 | 0.000000 % | 0 | — | ±10⁻⁹ N·s |
-| <!--v:mom.falling-box-->Steel box falling onto the floor, 1.5 s: momentum no source booked, against all booked | 0 | 0.000000 % | 0 | — | ±10⁻⁴ % |
+| <!--v:mom.free-collision-->Two free bodies colliding (1 and 3 kg, no gravity): change of their total momentum | 0.000000 % | 0.000000 % | 0 % | — | ±10⁻⁹ N·s |
+| <!--v:mom.falling-box-->Steel box falling onto the floor, 1.5 s: momentum no source booked, against all booked | 0.000000 % | 0.000000 % | 0 % | — | ±10⁻⁴ % |
 | <!--v:mech.bounce-->Bounce height e²·h | 0.4232 m | 0.4226 m | −0.0006 m | −0.15 % | ±5 % |
 | <!--v:mech.car-torque-->Car acceleration under constant torque | 0.9714 m/s² | 0.9714 m/s² | 0 m/s² | ≈0 % | ±5 % |
 | <!--v:mech.slope-slide-->Sliding acceleration on a slope | 2.356 m/s² | 2.356 m/s² | 0 m/s² | ≈0 % | ±5 % |
@@ -51,7 +51,7 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | <!--v:mech.mode-spring-->Natural frequency of a 0.5 kg mass on a 200 N/m spring (√(k/m)/2π) | 3.1831 Hz | 3.1831 Hz | 0 Hz | ≈0 % | ±0.01 % |
 | <!--v:mech.mode-pendulum2-->Fast mode of a double pendulum, two 1 kg point masses on 1 m rods (√((g/l)(2 + √2))/2π) | 0.9211 Hz | 0.9211 Hz | 0 Hz | ≈0 % | ±0.1 % |
 | <!--v:asm.interference-->Two 20 mm cubes 5 mm into each other, 3 and 2 mm across: the volume their meshes share (5 × 17 × 18 mm) | 1530.0 mm³ | 1530.0 mm³ | 0 mm³ | ≈0 % | ±0.5 % |
-| <!--v:mech.backlash-->An SG90 with 4° of gear play commanded back: its horn's delay (the play over the gear's free speed) | 4.14 ms | 5.00 ms | 0.86 ms | 21 % | ±1 ms (the step) |
+| <!--v:mech.backlash-->An SG90 with 4° of gear play commanded back: its horn's delay (the play over the gear's free speed) | 4.14 ms | 5.00 ms | +0.86 ms | +20.8 % | ±1 ms (the step) |
 | <!--v:mech.weld-weight-->Weight carried by a weld (0.5 kg) | 4.905 N | 4.905 N | 0 N | ≈0 % | ±2 % |
 | <!--v:mech.weld-moment-->Bending moment in a weld | 0.1962 N·m | 0.1962 N·m | 0 N·m | ≈0 % | ±5 % |
 | <!--v:mech.weld-group-->Freely spinning welded group, angular momentum | conserved | −0.14 % | — | −0.14 % | ±1.5 % |
@@ -86,7 +86,7 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | <!--v:mech.stick-slip-->Stick-slip: a 1 kg wooden block on wood (μs 0.50, μk 0.30) dragged through a 50 N/m spring at 10 mm/s, 25 s: the spring's pull when it breaks loose (μs·m·g); how far the spring's pull falls in a slip (2(μs − μk)·m·g); every cycle alike | 4.905 N; 3.924 N | 4.931 N; 3.982 N, all 2 cycles | +0.026 N; +0.058 N | +0.5 %; +1.5 % | −1 / +2 %; ±3 % |
 | <!--v:fric.stop-->A world's own pair (μs 0.50, μk 0.30): a 1 kg block from 1 m/s stops over v²/(2·μk·g) | 169.89 mm | 169.64 mm | −0.25 mm | −0.15 % | ±1 % |
 | <!--v:fric.stick-slip-->The same on a belt at 10 mm/s against a 200 N/m spring: the spring's pull between μk·m·g − k·√(Δ² + (v_b/ω)²) and μs·m·g | 0.976…4.905 N | 0.989…4.886 N | +0.013 / −0.019 N | −0.4 % | ±2 %; ±0.1 N |
-| <!--v:fric.stribeck-->Its contact's friction sliding at v_s (10 mm/s, σv 0.5 s/m): μk + (μs − μk)/e + σv·v | 0.3786 | 0.3786 | 0 | ≈0 % | ±2 % |
+| <!--v:fric.stribeck-->Its contact's friction sliding at v_s (10 mm/s, σv 0.5 s/m): μk + (μs − μk)/e + σv·v | 0.3786 μ | 0.3786 μ | 0 μ | ≈0 % | ±2 % |
 | <!--v:scale.stack-->1 / 10 / 100 g, five stacked wooden cubes, 1 s: drift; how far they press into each other | 0 | 0.000 / 0.000 / 0.000 mm; 0.027 / 0.028 / 0.028 mm | — | — | 1 mm; 0.05 mm |
 | <!--v:scale.pendulum-->1 / 10 / 100 g, a 30 cm rod pendulum (5°): period; how far its hinge opens | 897.69 / 283.88 / 89.769 ms; 0 | 897.67 / 283.78 / 89.769 ms; 4.3 / 4.5 / 4.5 µm | — | at most −0.03 % | ±1 %; 6 µm |
 | <!--v:scale.ruler-->1 / 10 g, a 300 × 25 × 2 mm steel ruler bending under its own weight: root stress; tip sag | 10.40 / 103.96 MPa; 1.170 / 11.696 mm | 10.37 / 103.64 MPa; 1.164 / 11.626 mm | — | −0.3 %; −0.6 % | ±3 % |
@@ -132,35 +132,35 @@ Tests: `CableStretchTests`. 22 AWG wire: 0.3255 mm² of copper, E·A 38.1 kN, yi
 | <!--v:flex.ruler-20g-->The ruler's sag with 20 g at its tip | 8.81 mm | 8.76 mm | −0.05 mm | −0.5 % | ±3 % |
 | <!--v:flex.ruler-stress-->The ruler's root stress (6·M/(b·h²)) | 20.79 MPa | 20.74 MPa | −0.05 MPa | −0.3 % | ±3 % |
 | <!--v:flex.simply-supported-->A 400 × 25 × 1 mm steel ruler laid on two knife edges 380 mm apart: its sag between them against q·L²·(5L² − 24a²)/(384·E·I) | 1.250 mm | 1.243 mm | −0.007 mm | −0.6 % | ±5 % |
-| <!--v:flex.plate-f1-->200 × 200 × 2 mm steel cantilever plate, mode 1 (Leissa, λ² = 3.492, ν = 0.3) | 42.31 Hz | 42.34 Hz | +0.03 Hz | +0.08 % | ±3 % |
-| <!--v:flex.plate-f2-->The same plate, mode 2 (twisting, λ² = 8.525) | 103.29 Hz | 99.39 Hz | −3.90 Hz | −3.8 % | ±5 % |
+| <!--v:flex.plate-f1-->200 × 200 × 2 mm steel cantilever plate, mode 1 (Leissa, λ² = 3.492, ν = 0.3) | 42.31 Hz | 42.35 Hz | +0.04 Hz | +0.09 % | ±3 % |
+| <!--v:flex.plate-f2-->The same plate, mode 2 (twisting, λ² = 8.525) | 103.29 Hz | 99.48 Hz | −3.80 Hz | −3.7 % | ±5 % |
 | <!--v:flex.plate-sag-->The same plate's free-edge middle sag: between the wide plate's q·a⁴/(8D) and the strip's q·a⁴/(8D(1−ν²)) | 0.2116–0.2310 mm | 0.2148 mm | — | in the range | range |
-| <!--v:flex.rod-sag-->Ø8 × 400 mm steel rod, tip sag under its own weight (I = πr⁴/4) | 0.3080 mm | 0.3059 mm | −0.0022 mm | −0.7 % | ±3 % |
-| <!--v:flex.rod-f1-->The same rod's first bending frequency | 35.30 Hz | 35.36 Hz | +0.05 Hz | +0.2 % | ±3 % |
+| <!--v:flex.rod-sag-->Ø8 × 400 mm steel rod, tip sag under its own weight (I = πr⁴/4) | 0.3080 mm | 0.3058 mm | −0.0022 mm | −0.7 % | ±3 % |
+| <!--v:flex.rod-f1-->The same rod's first bending frequency | 35.30 Hz | 35.36 Hz | +0.06 Hz | +0.2 % | ±3 % |
 | <!--v:flex.rod-stress-->The same rod's root stress (M·r/I) | 6.161 MPa | 6.145 MPa | −0.015 MPa | −0.3 % | ±3 % |
 | <!--v:flex.tube-sag-->Ø20 × 1 × 600 mm aluminium tube, tip sag (I = π(r⁴out − r⁴in)/4) | 0.1374 mm | 0.1375 mm | +0.0001 mm | +0.07 % | ±3 % |
 | <!--v:flex.tube-f1-->The same tube's first bending frequency | 52.85 Hz | 53.33 Hz | +0.48 Hz | +0.9 % | ±3 % |
-| <!--v:flex.cool-->A 300 × 25 × 2 mm steel bar, flexible and rigid, cooling 5 s from 120 °C in still air | −1.504 K (rigid) | −1.504 K | 0 K | ≈0 % | ±2 % |
+| <!--v:flex.cool-->A 300 × 25 × 2 mm steel bar, flexible and rigid, cooling 5 s from 120 °C in still air | −1.336 K (rigid) | −1.336 K | 0 K | ≈0 % | ±2 % |
 | <!--v:flex.push-->A 0.5 N constant push on a free flexible bar: its travel in 0.2 s (½·F/m·t²), at the root and the tip | 84.93 mm | 84.90 / 84.90 mm | −0.02 mm | −0.03 % | ±3 % |
 | <!--v:flex.pla-warm-->A 150 × 20 × 3 mm PLA ruler's sag at 55 °C against 25 °C (E(25)/E(55)) | ×1.453 | ×1.454 | 0 | +0.02 % | ±3 % |
 | <!--v:flex.drop-energy-->A 50 g block dropped 28 mm on a clamped steel ruler: its largest mechanical energy | 259.96 mJ (start) | 259.96 mJ | 0 mJ | ≈0 % | +0.1 % |
-| <!--v:flex.brazier-sag-->A Ø40 × 0.2 mm aluminium tube at 85 % of Brazier's limit, tip sag (M/EI = κ − 1.5·C·κ³ integrated along it; linear theory 3.562) | 3.911 mm | 3.869 mm | −0.041 mm | −1.1 % | ±3 % |
+| <!--v:flex.brazier-sag-->A Ø40 × 0.2 mm aluminium tube at 85 % of Brazier's limit, tip sag (M/EI = κ − 1.5·C·κ³ integrated along it; linear theory 3.562) | 3.911 mm | 3.870 mm | −0.040 mm | −1.0 % | ±3 % |
 | <!--v:flex.brazier-ovality-->The same load, flattening ζ at the first section (half a piece, 15 mm, from the clamp) | 0.098 | 0.098 | 0 | −0.3 % | ±5 % |
 | <!--v:flex.brazier-collapse-->The same tube's collapse load against Brazier's limit (0.987·E·r·t²/√(1−ν²)) | 1.000 | 1.013 | +0.013 | +1.3 % | ±3 % |
 | <!--v:flex.local-buckling-->A Ø66 × 0.1 mm aluminium tube's local buckling load against σcr·I/ro (NASA SP-8007's knockdown) | 1.000 | 1.0010 | +0.0010 | +0.10 % | ±3 % |
-| <!--v:flex.plate-warm-->A 200 × 200 × 2 mm aluminium plate clamped along one edge, +99.3 K: its free edge's move along it / across (α·ΔT·L) | 0.4579 / 0.4579 mm | 0.4580 / 0.4580 mm | +0.0001 mm | ≈0 % | ±5 % |
-| <!--v:flex.plate-held-->The same plate held at both ends: its stress along them (−E(T)·α·ΔT) and its free edge's move | −152 MPa / 0 | −151.7 MPa / 0.0000 mm | — | ≈0 % | −5 / +3 %, ±5 % of α·ΔT·L |
+| <!--v:flex.plate-warm-->A 200 × 200 × 2 mm aluminium plate clamped along one edge, +99.3 K: its free edge's move along it / across (α·ΔT·L) | 0.4580 / 0.4580 mm | 0.4581 / 0.4581 mm | +0.0001 mm | ≈0 % | ±5 % |
+| <!--v:flex.plate-held-->The same plate held at both ends: its stress along them (−E(T)·α·ΔT) and its free edge's move | −151 MPa / 0 | −150.5 MPa / 0.0000 mm | — | ≈0 % | −5 / +3 %, ±5 % of α·ΔT·L |
 | <!--v:flex.bar-grows-->A 300 mm aluminium bar clamped at one end, +100 K: its tip's move along it (α·ΔT·L) | 0.6900 mm | 0.6897 mm | −0.0003 mm | −0.04 % | −5 / +3 % |
-| <!--v:flex.bar-held-->A 100 × 10 × 10 mm steel bar clamped at both ends, +50 K: its thermal stress (−E(T)·α·ΔT) | −118.35 MPa | −118.33 MPa | +0.02 MPa | +0.01 % | ±1 % |
-| <!--v:flex.strip-buckling-->A 300 × 25 × 1 mm steel strip clamped at both ends, +30 K: its buckling stress (π²·E·I/(L/2)²/A) | −7.26 MPa | −7.26 MPa | 0 MPa | ≈0 % | ±0.1 % |
-| <!--v:flex.strip-bow-->The same strip at +29.6 K: its middle's bow, a = (2/π)·√(L·ΔL) | 3.422 mm | 3.358 mm | −0.063 mm | −1.8 % | ±10 % |
+| <!--v:flex.bar-held-->A 100 × 10 × 10 mm steel bar clamped at both ends, +50 K: its thermal stress (−E(T)·α·ΔT) | −119.97 MPa | −119.95 MPa | +0.02 MPa | +0.01 % | ±1 % |
+| <!--v:flex.strip-buckling-->A 300 × 25 × 1 mm steel strip clamped at both ends, +30 K: its buckling stress (π²·E·I/(L/2)²/A) | −7.31 MPa | −7.31 MPa | 0 MPa | ≈0 % | ±0.1 % |
+| <!--v:flex.strip-bow-->The same strip at +29.6 K: its middle's bow, a = (2/π)·√(L·ΔL) | 3.422 mm | 3.358 mm | −0.064 mm | −1.9 % | ±10 % |
 | <!--v:flex.arc-sag-->A quarter-circle steel strip of 200 mm radius (20 × 1 mm) clamped at its foot, its own weight: tip sag (the unit-load method on the same centreline) | 2.267 mm | 2.314 mm | +0.047 mm | +2.1 % | ±5 % |
 | <!--v:flex.arc-forward-->The same strip's tip leaning forward | 2.910 mm | 2.933 mm | +0.022 mm | +0.8 % | ±5 % |
 | <!--v:flex.panel-->A quarter-cylinder panel 200 mm wide, the same load: its free edge's move (a wide plate's D·b; the strip's E·I 3.843 mm) | 3.520 mm | 3.524 mm | +0.004 mm | +0.1 % | −10 % of D·b … +10 % of E·I |
 | <!--v:flex.bimetal-->A 100 × 10 × 1 mm bimetal strip (half Invar, half brass) clamped at one end, +49.7 K: its tip's curl (Timoshenko) | 6.933 mm | 6.937 mm | +0.003 mm | +0.05 % | ±3 % |
-| <!--v:flex.hinge-hardening-->A 100 × 10 × 3 mm steel bar under 1.15 times the weight that brings its first section to its plastic moment: the moment its weight puts on its hinge against Mp + (H/E)·k·θp (Mp 5.288 N·m) | 5.649 N·m | 5.683 N·m | +0.034 N·m | +0.6 % | ±25 % of (H/E)·k·θp |
-| <!--v:flex.plate-hinge-->A 200 × 200 × 3 mm steel plate clamped along one edge under 1.05 times its first hinge's weight: the moment a unit width its weight puts on its first row against mp + (H/E)·(D/ℓ)·θp (mp = σy·h²/4 = 528.75 N·m/m) | 535.3 N·m/m | 538.6 N·m/m | +3.3 N·m/m | +0.6 % | ±3 % |
-| <!--v:flex.plate-set-->The same plate unloaded: its free edge's set against the turns its hinges kept | 33.76 mm | 33.70 mm | −0.06 mm | −0.2 % | ±10 % |
+| <!--v:flex.hinge-hardening-->A 100 × 10 × 3 mm steel bar under 1.15 times the weight that brings its first section to its plastic moment: the moment its weight puts on its hinge against Mp + (H/E)·k·θp (Mp 5.288 N·m) | 5.649 N·m | 5.684 N·m | +0.035 N·m | +0.6 % | ±25 % of (H/E)·k·θp |
+| <!--v:flex.plate-hinge-->A 200 × 200 × 3 mm steel plate clamped along one edge under 1.05 times its first hinge's weight: the moment a unit width its weight puts on its first row against mp + (H/E)·(D/ℓ)·θp (mp = σy·h²/4 = 528.75 N·m/m) | 535.4 N·m/m | 538.4 N·m/m | +3.0 N·m/m | +0.6 % | ±3 % |
+| <!--v:flex.plate-set-->The same plate unloaded: its free edge's set against the turns its hinges kept | 34.07 mm | 34.01 mm | −0.07 mm | −0.2 % | ±10 % |
 | <!--v:cloth.peirce-->A cotton strip (150 g/m², bending rigidity 10⁻⁴ N·m) held flat and overhanging twice its bending length: its bending length from the chord's angle by Peirce's c = l·[cos(θ/2)/(8·tan θ)]^⅓ against (B/w)^⅓ | 40.81 mm | 40.60 mm | −0.21 mm | −0.5 % | ±5 % |
 | <!--v:cloth.stretch-->A 200 × 50 mm cotton strip (5 kN/m) carrying a 0.5 kg block: its stretch against F·L/(Y·W) | 3.930 mm | 3.926 mm | −0.004 mm | −0.1 % | ±5 % |
 | <!--v:cloth.paper-fall-->A 200 × 150 mm sheet of paper (80 g/m²) let go flat: its falling speed against √(2·m·g/(ρ·C_n·A)), C_n 1.17 | 1.046 m/s | 1.035 m/s | −0.011 m/s | −1.1 % | ±10 % |
@@ -270,7 +270,7 @@ What the step leaves grows as the motion gets quicker for its size: a pendulum's
 | <!--v:fem.cantilever-tip-->Cantilever tip deflection (Timoshenko) | 0.20156 mm | 0.19993 mm | −0.00163 mm | −0.81 % | −3 / +2 % |
 | <!--v:fem.tension-stress-->Tensile bar (steel, 100 × 10 × 10 mm, 1 kN): stress across the middle, F/A | 10.000 MPa | 10.000 MPa | 0 MPa | ≈0 % | ±2 % |
 | <!--v:fem.plastic-set-->The same bar pulled to 1.5 × its yield (250 MPa, hardening H 755 MPa) and let go: its permanent stretch (σ − σy)/H·L | 16562.50 µm | 16562.50 µm | 0 µm | ≈0 % | ±1 % |
-| <!--v:fem.measured-curve-->A steel bar with a measured stress–strain curve (250 MPa yield, 410 MPa top) pulled to 360 MPa: its strain against the curve's true strain there; it keeps all but σ/E | 1.3651 % | 1.3651 % | 0 | ≈0 % | ±2 % |
+| <!--v:fem.measured-curve-->A steel bar with a measured stress–strain curve (250 MPa yield, 410 MPa top) pulled to 360 MPa: its strain against the curve's true strain there; it keeps all but σ/E | 1.3651 % | 1.3651 % | 0 % | ≈0 % | ±2 % |
 | <!--v:fem.tension-stretch-->Same, the end's stretch F·L/(E·A) | 5.0000 µm | 4.9979 µm | −0.0021 µm | −0.04 % | −3 / +1 % |
 | <!--v:fem.cantilever-root-->Cantilever root stress | 60.00 MPa | 60.06 MPa | +0.06 MPa | +0.11 % | ±5 % |
 | <!--v:fem.cantilever-quarter-->Cantilever σxx at L/4 | 45.00 MPa | 45.06 MPa | +0.06 MPa | +0.14 % | ±5 % |
@@ -280,17 +280,17 @@ What the step leaves grows as the motion gets quicker for its size: a pendulum's
 | <!--v:fem.round-meshes-->Meshes of round and holed parts (65 × 26 mm wheel, Ø40 mm sphere, holed plate): badly shaped elements; lowest scaled Jacobian | 0 | 0 / 0 / 0; 0.10 / 0.10 / 0.10 | — | — | 0 elements; > 0 (before the fix 42 / 171 / 0 elements, lowest 0.05) |
 | <!--v:fem.relief-->Freely accelerating bar (inertia relief), mid stress | 250.00 kPa | 250.00 kPa | 0 kPa | ≈0 % | ±10 % |
 | <!--v:fem.thermal-bar-->Steel bar held at both ends, 50 K warmer (100 × 10 × 10 mm): stress along it −E·∫α dT (α grows with temperature, EN 1993-1-2) | −121.97 MPa | −121.97 MPa | 0 MPa | ≈0 % | ±0.1 % |
-| <!--v:fem.thermal-plate-->Free aluminium plate (2 mm), one face 20 K hotter: stress-free curvature α·ΔT/h | 0.2300 1/m | 0.2300 1/m | 0 | ≈0 % | ±1 % |
-| <!--v:fem.bimetal-->Invar–brass strip (1 + 1 mm), 100 K warmer: curvature (Timoshenko 1925) | 1.398 1/m | 1.401 1/m | +0.003 1/m | +0.23 % | ±3 % |
-| <!--v:fem.fin-->Aluminium fin (100 × 4 × 4 mm, root 100 °C, h 25 W/m²K): tip temperature, cosh profile | 63.32 °C | 63.33 °C | +0.01 °C | +0.01 % | ±0.3 °C |
+| <!--v:fem.thermal-plate-->Free aluminium plate (2 mm), one face 20 K hotter: stress-free curvature α·ΔT/h | 0.2300 1/m | 0.2300 1/m | 0 1/m | ≈0 % | ±1 % |
+| <!--v:fem.bimetal-->Invar–brass strip (1 + 1 mm), 100 K warmer: curvature (Timoshenko 1925) | 1.398 1/m | 1.400 1/m | +0.003 1/m | +0.19 % | ±3 % |
+| <!--v:fem.fin-->Aluminium fin (100 × 4 × 4 mm, root 100 °C, h 25 W/m²K): tip temperature, cosh profile | 63.32 °C | 63.33 °C | +0.01 °C | +0.010 % | ±0.3 °C |
 | <!--v:mat.al-yield-200-->6061-T6 yield strength at 200 °C (ASM, 10 000 h; straight between 149 and 204 °C) | 111.1 MPa | 111.1 MPa | 0 MPa | ≈0 % | ±0.1 % |
-| <!--v:mat.pla-warm-beam-->A PLA cantilever's deflection at 50 °C over that at 20 °C: E(20)/E(50) | 1.2003 | 1.2003 | 0 | ≈0 % | ±0.1 % |
-| <!--v:mat.steel-kirchhoff-->Middle of a steel bar with its ends at 20 and 600 °C, k(T) from EN 1993-1-2 (Kirchhoff transform) | 278.32 °C | 278.33 °C | +0.01 °C | ≈0 % | ±0.2 °C |
+| <!--v:mat.pla-warm-beam-->A PLA cantilever's deflection at 50 °C over that at 20 °C: E(20)/E(50) | 1.2003 × | 1.2003 × | 0 × | ≈0 % | ±0.1 % |
+| <!--v:mat.steel-kirchhoff-->Middle of a steel bar with its ends at 20 and 600 °C, k(T) from EN 1993-1-2 (Kirchhoff transform) | 278.32 °C | 278.33 °C | +0.01 °C | +0.002 % | ±0.2 °C |
 | <!--v:mat.fit-e-->Young's modulus from a measured tension curve: a Ramberg–Osgood curve with 6061-T6's typical values (n = 17), the material editor's fit | 68.9 GPa | 68.6 GPa | −0.3 GPa | −0.4 % | ±1 % |
 | <!--v:mat.fit-yield-->The 0.2 % offset yield strength from the same curve | 276.00 MPa | 275.95 MPa | −0.05 MPa | ≈0 % | ±2 % |
 | <!--v:fem.adaptive-kt-->Plate with a hole (quarter, 3 mm cells) cut finer by its error estimate, 4 rounds: Kt against Peterson; the estimated error 3.45 → 1.73 → 0.76 → 0.48 % | 3.133 | 2.524 → 2.859 → 2.995 → 3.162 | +0.029 | +0.9 % | ±3 % |
-| <!--v:fem.symmetry-->A plate on a support pressed in its middle: its half with a symmetry plane against the whole, the sag under the load | 8.0124 µm | 8.0123 µm | −0.0001 µm | ≈0 % | ±0.5 % |
-| <!--v:fem.support-->A 20 × 20 × 10 mm steel block on a 10⁹ N/m³ support, 1 MPa on top: its top's settlement p/k + p·H/E | 1000.050 µm | 1000.050 µm | 0 | ≈0 % | ±1 % |
+| <!--v:fem.symmetry-->A plate on a support pressed in its middle: its half with a symmetry plane against the whole, the sag under the load | −8.0124 µm | −8.0123 µm | +0.0001 µm | ≈0 % | ±0.5 % |
+| <!--v:fem.support-->A 20 × 20 × 10 mm steel block on a 10⁹ N/m³ support, 1 MPa on top: its top's settlement p/k + p·H/E | −1000.050 µm | −1000.050 µm | 0 µm | ≈0 % | ±1 % |
 | <!--v:fem.bolt-->A 4 × 4 mm steel bolt bonded in a 12 × 12 mm sleeve, tightened to 2 kN, its ends pulled apart by 1 kN: the bolt's share of the pull, P·Ab/(Ab + Am) | 111.1 N | 111.1 N | 0 N | ≈0 % | ±5 % |
 | <!--v:fem.part-reference-->The part editor's static analysis: cantilever tip deflection (fixture and force picked on faces, 2.5 mm elements; the analysis's reference solution) | 0.2015 mm | 0.1995 mm | −0.0021 mm | −1.0 % | ±5 % |
 | <!--v:fem.modal-1-->Natural frequency: 200 × 10 × 10 mm steel cantilever, 1st bending (Euler–Bernoulli, βL = 1.8751) | 203.8 Hz | 204.1 Hz | +0.3 Hz | +0.14 % | ±2 % |
@@ -315,23 +315,23 @@ What the step leaves grows as the motion gets quicker for its size: a pendulum's
 | --- | --- | --- | --- | --- | --- |
 | <!--v:heat.conduction-->1D transient conduction (Fourier series), largest error | — | 0.0174 K / 80 K | — | 0.02 % | 0.1 K |
 | <!--v:heat.plate-->Convective energy balance of a heated plate | 18.797 K | 18.798 K | +0.001 K | +0.004 % | ±2 % |
-| <!--v:heat.cube-->A 20 mm steel cube in the world, 10 s from 80 °C in still 20 °C air (lumped heat balance: Churchill and Chu's still-air h over its 20 mm side at its temperature, 8.1 W/m²K at first, and radiation at ε 0.3) | 79.5149 °C | 79.5149 °C | 0 K | ≈0 % | ±1 % of the cooling |
+| <!--v:heat.cube-->A 20 mm steel cube in the world, 10 s from 80 °C in still 20 °C air (lumped heat balance: Churchill and Chu's still-air h over its 20 mm side at its temperature, 8.1 W/m²K at first, and radiation at ε 0.3) | 79.5512 °C | 79.5512 °C | 0 K | ≈0 % | ±1 % of the cooling |
 | <!--v:heat.expansion-->Thermal expansion: a 100 mm steel cube at 520 °C against 20 °C, its top (it grows about its middle, α·ΔT·h/2); a steel shaft in a bronze bush (8 mm, 0.25 % clearance) turned by 0.5 N·m for 0.2 s, at 15 K under and 35 K over where its growth closes the clearance (228 °C in a 20 °C housing) | 300.0 µm; turns / seized | 300.0 µm; 328 rad / 0.0000 rad | 0 µm | ≈0 % | ±3 %; < 0.01 rad seized |
-| <!--v:heat.tt-burn-->A stalled TT motor on 4×AA: when its winding passes 130 °C and burns (can ~14 J/K, ~35 K/W to the air, winding ~45 K above the can) | ~220 s | 163 s | — | — | 150–600 s |
+| <!--v:heat.tt-burn-->A stalled TT motor on 4×AA: when its winding passes 130 °C and burns (can ~14 J/K, ~35 K/W to the air, winding ~45 K above the can) | ~220 s | 169 s | — | — | 150–600 s |
 | <!--v:heat.block-water-->An 80 °C steel block in a glass of water, 3 s: the heat the water and the glass take over the heat the block gives (198.3 + 4.5 J / 203.5 J; the glass's heat from its cells' mean) | 1.000 | 0.997 | −0.003 | −0.3 % | 0.97–1.0 |
 | <!--v:heat.water-column-->A column of water in a glass warmed from 20 to 80 °C, 0.9 s: its height ratio against the density ratio (Kell: 998.2 / 971.8) | ×1.0272 | ×1.0285 | +0.0013 | +5 % (of the rise) | ±30 % of the rise |
 | <!--v:heat.boiling-->A 600 °C steel block dropped into 99.5 °C water in a glass, 100 °C room, 3 s: the water's warming + the glass + the latent heat of what boiled (192 + 12.7 + 2087 J) over the heat the block gives (2291 J); the water at 99.997 °C, 0.833 g boiled | 1.0000 | 1.0002 | +0.0002 | +0.02 % | 0.95–1.002 |
 | <!--v:heat.resistor-->A 10 Ω 2 W resistor (its own 15 × 5 mm, 2 g body) on 4×AA, still air, 600 s: the part's temperature against 25 °C + P·R_th (datasheet 42.5 K/W); its world body 147.9 °C | 148.2 °C | 147.9 °C | −0.2 K | −0.2 % (of the rise) | −5 / +3 % |
 | <!--v:heat.resistor-block-->The same resistor unpowered, screwed to an 80 °C steel block, 60 s: the part's temperature against its world body's (its 15 × 5 mm face takes the block's heat slowly) | 29.72 °C | 29.72 °C | 0 K | — | ±0.5 K |
 | <!--v:heat.resistor-draught-->The same resistor in a 4 m/s draught, 240 s: its rise over still air's P·R_th (55.9 K / 125.1 K); its body sheds a third of 1/R_th from its surface in still air (Churchill and Chu, 14 W/m²K with radiation over 350 mm²), its leads the rest, and at 4 m/s that surface's h is 94 W/m²K (Churchill and Bernstein) | 0.46 | 0.45 | −0.01 | — | 0.35–0.8 |
-| <!--v:heat.resistor-prop-->A 10 Ω 2 W resistor (its own AXIAL-800 body) in the slipstream of an 8520 motor's 55 mm propeller on a 1S LiPo, 60 s: the air over it (disc theory v_i…2·v_i) / its rise against a draught of that speed | v_i 5.79…11.6 m/s; 1 | 9.77 m/s; 38.67 / 38.74 K | — | −0.2 % | v_i…2·v_i; ±3 % (still air 73.41 K) |
+| <!--v:heat.resistor-prop-->A 10 Ω 2 W resistor (its own AXIAL-800 body) in the slipstream of an 8520 motor's 55 mm propeller on a 1S LiPo, 60 s: the air over it (disc theory v_i…2·v_i) / its rise against a draught of that speed | v_i 5.78…11.6 m/s; 1 | 9.76 m/s; 38.67 / 38.74 K | — | −0.2 % | v_i…2·v_i; ±3 % (still air 73.40 K) |
 | <!--v:heat.cell-resistance-->An 18650 (Li-ion, 50 mΩ at 25 °C) into 2 Ω: its resistance at 0 °C / at −10 °C / at 45 °C over 25 °C's (DC resistance of lithium-ion cells: about ×2, ×3–4 and ×0.6–0.8) | ~2; 3–4; 0.6–0.8 | 2.21; 3.26; 0.62 | — | — | 1.8–2.6; 3.0–4.0; 0.55–0.8 |
 | <!--v:heat.cell-warms-->A 3 Ah lithium-ion cell under 7 A in a −10 °C room, 5 min: its own warming / its resistance after over before | warms; falls | +15.2 K; 0.57 | — | — | > 5 K; < 0.8 |
 | <!--v:heat.cell-cutoff-->The same cell with 15 % of its charge left into 10 Ω: at 25 °C / at −10 °C (it delivers 82 % of its charge there, the last 18 % held back) / warmed back to 25 °C | delivers; cuts; delivers | 3.587 V; 0.000 V; 3.587 V | — | — | > 3.4 V; < 0.1 V; > 3.4 V |
 | <!--v:heat.resistor-standin-->A 470 Ω ¼ W resistor on a 9 V battery, its body a stand-in box (its shape unknown), 180 s: the part's temperature against 25 °C + P·R_th (340 K/W) / its world body's | 90.2 °C; the body's | 89.9 / 89.9 °C | −0.3 K | −0.4 % | −10 / +3 %; the body at most 3 K under it |
 | <!--v:heat.resistor-axial-->A 470 Ω ¼ W resistor on a 9 V battery on its own AXIAL-400 body (0.25 g, ceramic under epoxy 850 J/kgK), 180 s: its share of its 25 °C + P·R_th rise (1 − e^(−180/72)) / its world body against it | 92 %; equal | 92 % (59.9 / 65.2 K); 59.9 K | — | ≈0 % | 88–96 %; −1 / +0.5 K |
 | <!--v:heat.fin-->A 150 × 3 × 3 mm aluminium rod held at one end in a 100 °C steel block, still 20 °C air, settled: its nine cells' share of the base's rise against the fin's profile cosh(m(Lc − x))/cosh(m(Lc − x₀)), m = √(h·P/(k·A)) = 10.81 1/m, Lc = L + A/P | 1.000 … 0.412 | 1.000 … 0.414 | at most 0.002 | — | ±0.02 |
-| <!--v:heat.8520-winding-->An 8520 motor on a thrust stand with a 55 mm prop (1.51 A, 2.89 W copper loss), 90 s: the winding over the can against the copper loss × the winding's share of `rth` (10 K/W); winding settled at 76.9 °C | 28.9 K | 27.8 K | −1.1 K | −4 % | ±20 % |
+| <!--v:heat.8520-winding-->An 8520 motor on a thrust stand with a 55 mm prop (1.51 A, 2.89 W copper loss), 90 s: the winding over the can against the copper loss × the winding's share of `rth` (10 K/W); winding settled at 76.9 °C | 28.9 K | 27.7 K | −1.1 K | −4 % | ±20 % |
 
 **The temperature inside a flexible body:** each piece of a flexible beam is a cell (its section from its own mass). A 150 × 10 × 0.3 mm aluminium strip clamped at one end to a steel block kept at 100 °C, in still 20 °C air: its 9 pieces' rises fit the fin solution cosh(m(Lc − x))/cosh(m·Lc) within 0.038 of the root's rise (±0.05). Inside a circuit part or a motor are its own inner nodes: element and body; winding, core and can.
 
@@ -502,24 +502,24 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | Precise render, glass of water: particles / mass / largest compression | — / 192.45 g / 0 | 41 760 / 192.45 g / 0.01 % | — | — | tolerance 0.2 % |
 | <!--v:liq.viscosity-->Viscosity with temperature (CRC): water at 80 °C / glycerol at 40 °C | 0.355 mPa·s / 0.284 Pa·s | 0.355 mPa·s / 0.284 Pa·s | — | +0.02 / +0.1 % | ±2 / ±3 % |
 | <!--v:liq.honey-->Honey held at 40 °C, the viscosity its solver runs with (over its 20 °C one) | ~0.1 | 0.0951 | — | — | 0.08–0.12 |
-| <!--v:liq.block-cools-->A 20 mm steel cube at 80 °C dropped into 20 °C water: cooling in 2 s, in water / in air (water ~500 W/m²K) | — | 4.518 K / 0.112 K | — | ×40 | > ×15 |
+| <!--v:liq.block-cools-->A 20 mm steel cube at 80 °C dropped into 20 °C water: cooling in 2 s, in water / in air (water ~500 W/m²K) | — | 4.201 K / 0.104 K | — | ×40 | > ×15 |
 | <!--v:liq.evaporation-->Evaporation off 1 m² of water (Shah 2012, a correlation of measured pools), room at 20 °C and 50 %: water at 25 / 40 / 60 / 80 °C | 0.161 / 0.745 / 2.985 / 11.16 kg/h | 0.169 / 0.795 / 3.198 / 11.09 kg/h | +0.008 / +0.050 / +0.213 / −0.07 kg/h | +5.0 / +6.7 / +7.1 / −0.6 % | ±15 % |
 | <!--v:liq.boiling-point-->Boiling point (steam tables): water at sea level / at 2000 m, ethanol | 100.00 / 93.4 / 78.37 °C | 99.997 / 93.36 / 78.32 °C | −0.003 / −0.04 / −0.05 °C | — | ±0.3 °C |
 | <!--v:liq.latent-->Water's latent heat (steam tables) at 20 / 60 °C | 2.454 / 2.359 MJ/kg | 2.488 / 2.377 MJ/kg | +0.034 / +0.018 MJ/kg | +1.4 / +0.8 % | ±2 % |
 | <!--v:liq.evaporation-share-->A glass of 80 °C water, room at 20 °C and 50 %: share of the heat it gives the air that goes by evaporating | — | 66 % | — | — | 50–90 % |
-| <!--v:liq.block-glass-->A 20 mm steel block let go in a glass of water: its bounce on the floor / fastest water / highest water (glass 100 mm) | stays in the glass | 0.0 mm / 4.0 m/s / 78 mm (the median of four runs nudged by 10⁻⁷ m: its landing is chaotic) | — | — | median < 5 mm, each < 25 mm / each < 10 m/s / median in the glass |
-| <!--v:liq.hull-draft-->A hollow 100 × 60 × 40 mm PLA hull carrying 100 g, in a tank (5 mm particles): draft (Archimedes m / ρLB) | 24.09 mm | 22.44 mm | −1.6 mm | −6.8 % | ±3 mm |
-| <!--v:liq.hull-tip-->The same hull tipped 10°, 1.2 s (7 mm particles): load on its floor / on a 60 mm post | rights itself / capsizes | 0.0° / 160° | — | — | < 4° / > 45° |
+| <!--v:liq.block-glass-->A 20 mm steel block let go in a glass of water: its bounce on the floor / fastest water / highest water (glass 100 mm) | stays in the glass | 0.0 mm / 4.0 m/s / 78 mm | — | — | median < 5 mm, each < 25 mm / each < 10 m/s / median in the glass |
+| <!--v:liq.hull-draft-->A hollow 100 × 60 × 40 mm PLA hull carrying 100 g, in a tank (5 mm particles): draft (Archimedes m / ρLB) | 24.09 mm | 22.21 mm | −1.9 mm | −7.8 % | ±3 mm |
+| <!--v:liq.hull-tip-->The same hull tipped 10°, 1.2 s (7 mm particles): load on its floor / on a 60 mm post | rights itself / capsizes | 0.1° / 161° | — | — | < 4° / > 45° |
 | <!--v:water.hull-draft-->The same hull in open water (a lake, no particles): its draft against m/(ρ·L·B) | 24.09 mm | 24.06 mm | −0.03 mm | −0.1 % | ±2 % |
 | <!--v:water.barge-gm-->The same barge upright: its metacentric height about its long axis (KB + B²/(12T) − KG) | 125.00 mm | 125.00 mm | 0 mm | ≈0 % | ±1 % |
 | <!--v:water.barge-roll-->A 400 × 300 × 100 mm box barge at half the water's density, tipped 5° in open water: its roll period against 2π·√(I/(m·g·GM)) | 0.5180 s | 0.5173 s | −0.0007 s | −0.1 % | ±5 % |
 | <!--v:water.buoy-heave-->A 100 mm sphere at half the water's density in 40 mm Airy waves 3 m long: its heave at their frequency against A/(1 − (m + mₐ)·ω²/(ρ·g·A_wp)) | 44.52 mm | 44.61 mm | +0.09 mm | +0.2 % | ±10 % |
 | <!--v:liq.orifice-->Draining through a 16 mm slot at a tank's floor (Torricelli): discharge coefficient Cd at 4 / 5.3 particles across, and towards finer | 0.61 (sharp-edged) | 0.533 / 0.554 → 0.616 | — | +1 % | 0.58 … 0.66 |
 | <!--v:liq.gap-->A gap narrower than a particle (3 mm under 4 mm particles), 0.5 s | holds | 0 of 4200 out | — | — | ≤ 1 % |
-| <!--v:liq.underwater-prop-->An 8520 motor and a 55 mm propeller under water in a tank (1S LiPo), 0.4 s: the density of the disc's medium (over the air's) and the water's speed along the jet ahead of / at / behind the disc (an actuator disc: it speeds up, of the order of v_i = √(T/(2ρA)); the jet meets the motor right behind and the floor 0.7 diameters below); its speed against in air | ×815; v_i 0.315 m/s | ×814; 0.027 / 0.083 / 0.214 m/s; 1364 / 25985 rpm | — | — | 1 %; rising, 0.3–2·v_i; under a fifth of the air's |
+| <!--v:liq.underwater-prop-->An 8520 motor and a 55 mm propeller under water in a tank (1S LiPo), 0.4 s: the density of the disc's medium (over the air's) and the water's speed along the jet ahead of / at / behind the disc (an actuator disc: it speeds up, of the order of v_i = √(T/(2ρA)); the jet meets the motor right behind and the floor 0.7 diameters below); its speed against in air | ×815; v_i 0.317 m/s | ×814; 0.041 / 0.094 / 0.190 m/s; 1369 / 25980 rpm | — | — | 1 %; rising, 0.3–2·v_i; under a fifth of the air's |
 | <!--v:vap.mist-->Steam over a 95 °C glass, room at 20 °C and 50 %: densest mist (the peak of saturated air's mixing line with the room's, latent heat included; a third steam) | 10.1 g/m³ | 9.9 g/m³ | −0.2 g/m³ | −2 % | ±15 % |
 | <!--v:vap.conserved-->Vapour conserved: evaporated = in the air + mist + mixed into the room + condensed | 0.023 g | 0.023 g (what is under a 3 mm puff waits) | — | ≈0 % | ±2 % |
-| <!--v:vap.lid-latent-->A cold steel lid over water boiled by a 900 °C stone, 3 s: warming from the latent heat / the extra warming of the lid's mean (sensible heat too; where the steam meets it is far warmer) | 3.40 K | 3.38 K | — | — | ≥ 80 % of it |
+| <!--v:vap.lid-latent-->A cold steel lid over water boiled by a 900 °C stone, 3 s: warming from the latent heat / the extra warming of the lid's mean (sensible heat too; where the steam meets it is far warmer) | 3.50 K | 3.41 K | — | — | ≥ 80 % of it |
 | Drop mass (Tate, 2π·l_c·σ·0.6/g) / spacing (Rayleigh–Taylor 2π√2·l_c), water | 75 mg / 24 mm | 75 mg / 24 mm | — | — | definition |
 | Furmidge's threshold, water on steel (contact angle 70° ± 10°): the drop that slides on a wall / the tilt at which it runs before Tate's mass (75 mg) | 7 mg / 12° | 7 mg / 12° | — | — | definition |
 | <!--v:vap.dew-latent-->A 60 mm steel block at 5 °C, 25 °C room at 60 %, 10 s: the dew's latent heat / its extra warming over its twin in a dry room (6.9 mg of dew) | equal | 17.48 / 17.41 J | −0.06 J | −0.4 % | ±10 % |
@@ -528,14 +528,14 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | <!--v:vap.dew-rate-->The same 5 °C block's first dew rate (the heat–mass analogy over its five faces in the air, at the same partial pressure, with Churchill and Chu's still-air h over the 60 mm block) | 0.693 mg/s | 0.693 mg/s | 0 mg/s | ≈0 % | ±5 % |
 | <!--v:vap.frost-->Frost: the same block at −10 °C, 10 s: its first rate against the analogy over ice (Buck's vapour pressure over ice); all of it ice; the heat it takes against its dry twin, the sublimation's (vapour's and ice's latent heat) | 1.422 mg/s; all; 41.16 J | 1.422 mg/s; 14.19 of 14.19 mg; 41.04 J | 0; 0; −0.12 J | 0 %; 0 %; −0.3 % | ±5 %; ±0.1 %; ±10 % |
 | <!--v:vap.frost-melts-->A −1 °C steel plate (30 × 30 × 2 mm) in a 30 °C room at 90 %: frosts over, then warms past 0 °C; its frost melts to water, none lost | frost 0 past 0 °C; water = gathered | 1.16 mg of frost before, 0 after; 2.01 mg of water for 2.01 gathered | 0 mg | 0 % | ±0.1 % |
-| <!--v:vap.lid-pressure-->A glass of 95 °C water heated by a 900 °C steel cube, under a steel lid resting on its rim: a 0.226 kg lid lifts at its weight over the headspace's area and rattles; a 5 kg lid holds the pressure, and the water boils at it (Antoine); a lid held 5 mm over the rim | 668 Pa; boils at 101.98 °C for 7.9 kPa; no pressure | 873 Pa, 7 lifts in 2 s; 101.98 °C; 0 Pa | +205 Pa; 0 | +31 % (the pressure is read each 50 ms thermal step, rising up to 701 Pa a step); 0 % | −5 % / + one step's rise; ±0.01 °C; 0 |
+| <!--v:vap.lid-pressure-->A glass of 95 °C water heated by a 900 °C steel cube, under a steel lid resting on its rim: a 0.226 kg lid lifts at its weight over the headspace's area and rattles; a 5 kg lid holds the pressure, and the water boils at it (Antoine); a lid held 5 mm over the rim | 668 Pa; boils at 102.01 °C for 8.0 kPa; no pressure | 881 Pa, 6 lifts in 2 s; 102.01 °C; 0 Pa | +213 Pa; 0 | +32 % (the pressure is read each 50 ms thermal step, rising up to 729 Pa a step); 0 % | −5 % / + one step's rise; ±0.01 °C; 0 |
 | <!--v:vap.headspace-->A glass of 40 °C water 85 mm down, room 40 °C at 50 %, 30 s: open, its evaporation (between its column's pure diffusion, ~26 µg/s, and a bare surface, several hundred); covered, what its headspace holds against $`1 - e^{-30/\tau}`$, τ what it can hold over the rate it started at (94.8 µg/s → 76 s) | 26–400 µg/s; 33 % | 95.2 µg/s; 28 % (2.06 / 7.23 mg) | —; −4 % | — | in between; 0.7–1.15 × |
 | <!--v:vap.stone-->The steam template's steel stone landing on the floor of its glass under water: its fastest rise off the floor at a 0.5 ms / 0.125 ms substep, against off the dry glass | under a tenth of the dry | 0.000 / 0.000 m/s (dry 0.438) | — | — | < 0.061 m/s |
 | A 20 mm steel block let go on the water of a glass: its bounce on the floor; how high the water it squeezes out climbs (glass 100 mm); in eight runs nudged by 10⁻⁷ m | little bounce; in the glass | 0.0 mm; 81 mm; in the eight runs 0–11 mm and 74–90 mm, four with no bounce | — | — | < 15 mm; < 100 mm |
 | <!--v:film.disc-->A squeeze film: a 40 mm steel disc settling flat onto a floor through water from 0.3 mm, 1 s at 0.5 / 0.1 ms: its gap against Stefan's law, 1/h² − 1/h₀² = 4Wt / (3πμR⁴); its tilt; the film's heat against the fall's energy | 27.79 µm at 1 s; 0; equal | 27.77 / 27.79 µm, at most 0.55 % / 0.37 % off after 20 ms; 0.00 µrad; 131.712 / 131.712 µJ | −0.03 µm | ≤ 0.55 % | ±1 %; 1 µrad; ±2 % |
 | <!--v:film.honey-->The same film round a 10 mm steel ball settling through honey (μ 10 Pa·s) from 0.5 mm: its gap against h₀·e^(−Wt / 6πμR²), 0.3 s | 38.38 µm | 38.17 µm, at most 0.6 % off | −0.22 µm | −0.6 % | ±1 % |
 | <!--v:vap.lid-total-->60 °C water under a 10 °C lid, 6 s: the water's total at every step (glass, vapour, mist, film, dripped, mixed into the room, dried, waiting) | constant | 0.0000 µg off | 0 | 0 | 10⁻⁶ mg |
-| <!--v:vap.sloped-lid-->A cold steel lid tilted 25° over water boiled by a 900 °C block, 8 s: the share of what condensed on the lid that ran to its low edge or dripped off it (the glass's cool wall fogs too) | most | 76 % | — | — | ≥ 60 % |
+| <!--v:vap.sloped-lid-->A cold steel lid tilted 25° over water boiled by a 900 °C block, 8 s: the share of what condensed on the lid that ran to its low edge or dripped off it (the glass's cool wall fogs too) | most | 81 % | — | — | ≥ 60 % |
 | Boiling water under a cold lid, five runs with the 600 °C heating block a billionth of a kelvin apart: condensed in 3 s / 12 s (the particles take other paths, the totals stay) | the same | 0.111–0.114 / 0.272–0.274 g | — | ±1 % | ±15 % |
 | <!--v:vap.buoyancy-->Ethanol (20 °C) and water (60 °C) vapour, mean vertical speed after 0.5 s | sinks / rises | −0.008 / +0.028 m/s | — | — | < 0 / > 0.02 |
 
@@ -567,7 +567,7 @@ A small dish evaporates faster per square metre than a pool (its boundary layer 
 | <!--v:hyd.force-->Force at the end stop (relief valve at full flow, 110 bar × A) | 13 823 N | 13 823 N | 0 | ≈0 % | −5 / +12 % |
 | <!--v:hyd.end-stop-->The same load: overrun at the end stop; the reported position (200 mm stroke) | 0 / 200 mm | 0.000 mm / 200.00 mm | 0.000 mm | — | ≤ 0.5 mm / ≤ stroke |
 | <!--v:hyd.pump-curve-->A 12 V liquid pump (240 L/h, 3 m) lifting water 0.5 m from a tank: its flow against the head it gives (H₀s² − (H₀/Q₀²)Q² = Δz + v²/2g); what it gives out in a second | 3.654 L/min at 0.468 m, 0.995 of its speed; 60.9 mL | 3.654 L/min; 61.0 mL | 0 | 0 %; +0.1 % | ±0.1 %; −15 / +5 % (whole layers) |
-| <!--v:hyd.pump-loop-->The same pump circulating water between two tanks for 6 s, steady from 2 s (lifted 0.2 m over the second, back through a slot at the foot of the wall between them): the water's mass; what it drew less its heat and what it gave the water | conserved; 0 | 3100 particles, 0.60072 kg before and after; 0.13 mJ of 28.67 J | 0 | 0 %; 0.00046 % | exact; ≤ 0.5 % |
+| <!--v:hyd.pump-loop-->The same pump circulating water between two tanks for 6 s, steady from 2 s (lifted 0.2 m over the second, back through a slot at the foot of the wall between them): the water's mass; what it drew less its heat and what it gave the water | conserved; 0 | 3100 particles, 0.60072 kg before and after; 0.05 mJ of 28.67 J | 0 | 0 %; 0.00017 % | exact; ≤ 0.5 % |
 
 **Test, source, conditions and validity:** `HydraulicsTests`, `PumpTests`, `PumpLoopTests`. References: a fixed-displacement pump's flow (displacement × speed × volumetric efficiency), continuity (v = Q / A), force balance (F = p A). The network is solved quasi-statically: the sub-millisecond pressure waves of the oil's compressibility are not modelled.
 
@@ -603,7 +603,7 @@ A small dish evaporates faster per square metre than a pool (its boundary layer 
 | <!--v:el.reg-step-->LM7805, a 0.1 → 0.6 A step (1 µs) on 0.1 µF: the output's dip, against the model's equations solved with a fine step | 244.5 mV | 243.9 mV | −0.5 mV | −0.2 % | ±5 % |
 | <!--v:el.gps-->GPS median horizontal error (datasheet CEP) | 2.50 m | 2.64 m | +0.14 m | +5 % | 1.2–4.5 m |
 | <!--v:el.wheel-mesh-->Wheel mesh radius (mean / worst) | — | 0.15 % / 2.15 % | — | — | worst ≤ 3 % |
-| <!--v:el.serial2-->A wire looping an ESP32's Serial2 back, 9600 8N1, 8 characters: 79.5 bits to the last byte's stop-bit middle | 8.281 ms | 8.300 ms | +0.019 ms | +0.2 % | ±2 % |
+| <!--v:el.serial2-->A wire looping an ESP32's Serial2 back, 9600 8N1, 8 characters: 79.5 bits to the last byte's stop-bit middle | 8.281 ms | 8.309 ms | +0.028 ms | +0.3 % | ±2 % |
 | <!--v:el.lidar-compensation-->RPLIDAR A1 angle compensation at 0.25–8 m (Slamtec's driver formula: 8° − 24 mm/distance) | 2.509–7.832° | 2.496–7.830° | at most −0.053° | — | ±0.08° |
 | <!--v:el.lidar-modes-->The A1 in its three modes (standard, Express, Boost), a wall at 0.9 m read with Slamtec's decoding code, ±40° | x = 900 mm | 899.4–899.8 mm (spread 9.1–9.5 mm) | −0.6 mm | −0.07 % | ±5 mm |
 | <!--v:el.lidar-conf-->A1 GET_LIDAR_CONF: sample times, range, answer types (firmware 1.29) | 500 / 250 / 125 µs, 12 m, 81/82/84 | 500 / 250 / 125 µs, 12 m, 81/82/84 | 0 | — | exact |
@@ -619,7 +619,7 @@ A small dish evaporates faster per square metre than a pool (its boundary layer 
 | <!--v:el.nucleo-morpho-->Nucleo-64 ST morpho: CN7's and CN10's outer rows apart (UM1724, Figure 5) | 63.50 mm | 63.50 mm | 0 | — | exact |
 | <!--v:el.uno-headers-->Uno R3 headers against its holes: the power header's first pin, SCL and D0 from their nearest holes (UM1724's Uno-compatible dimensions) | 13.97 / 3.56 / 2.54 mm | 13.97 / 3.56 / 2.54 mm | 0 | — | exact |
 | <!--v:el.lm35-tmp36-->LM35 / TMP36 output, its object at 60 / −10 °C (datasheets: 10 mV/°C; 500 mV + 10 mV/°C) | 599.8 / 400.2 mV | 600.0 / 400.0 mV | +0.2 / −0.2 mV | ≈0 | ±10 mV |
-| <!--v:el.ldr-led-->LDR 3.6 cm under a 5 mm red LED (20 mA, 1.5 lm, 60° diffused lens), dark room: I0/d² | 892 lx | 939 lx (floor bounce included) | +47 lx | +5 % | ×0.4–×2.5 |
+| <!--v:el.ldr-led-->LDR 3.6 cm under a 5 mm red LED (20 mA, 1.5 lm, 60° diffused lens), dark room: I0/d² | 891 lx | 938 lx (floor bounce included) | +47 lx | +5 % | ×0.4–×2.5 |
 | <!--v:el.buzzer-->Sound pressure 10 cm from an active buzzer (datasheet 85 dB) and a microphone module's output with no preamplifier (28 mV/Pa): 2√2·p·S | 85.0 dB, 28.1 mV p-p | 85.0 dB, 28.2 mV p-p | 0 dB; +0.1 mV | ≈0 | 15–40 mV |
 
 **Test, source, conditions and validity:** `CircuitAccuracyTests`, `MotorStartValidationTests`, `MosfetSwitchingValidationTests`, `StepperTests`, `RegulatorLoadValidationTests`, `EnergyBalanceTests`, `EncoderMotorWorldTests`, `AmbientSensingTests` and the sensor tests. References: the analytic solutions of RC, RL and LC circuits, a fine-stepped solution of the model's own equations, datasheets (TI LM7805, SNOSBT0L), the energy method for the stepper. Conditions: circuit values in the rows. Validity: the range of validity in [Circuit](../physics/01-circuit.md).
@@ -750,7 +750,7 @@ one `junit.xml` and a table of every metric beside its theory.
 | Benchmark | Theory | Measured |
 | --- | --- | --- |
 | <!--v:bench.free-fall-->A 50 mm cube falling 0.5 m | √(2h/g) = 0.31928 s | 0.31929 s (+0.003 %; in a vacuum 0.31903 s, the 1 ms step's integration) |
-| <!--v:bench.pendulum-->The pendulum template from 30° | 2π√(I/(m·g·h)) · 2K(sin 15°)/π = 1.1091 s | 1.1078 s (−0.11 %) |
+| <!--v:bench.pendulum-->The pendulum template from 30° | 2π√(I/(m·g·h)) · 2K(sin 15°)/π = 1.1091 s | 1.1088 s (−0.03 %) |
 | <!--v:bench.hydraulic-->A PLC-driven Ø40 mm cylinder | Q/A = 0.14308 m/s, the relief valve's 110 bar | 0.14308 m/s, 110 bar |
 | <!--v:bench.paper-drop-->An A4 sheet from 1.5 m at three tips | lands after 1.43 s, tips past 12°, lies still | 1.73, 1.79, 2.32 s; 19°, 28°, 59° |
 

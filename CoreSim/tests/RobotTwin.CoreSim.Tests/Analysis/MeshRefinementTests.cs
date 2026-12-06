@@ -64,17 +64,20 @@ namespace RobotTwin.CoreSim.Tests.Analysis
         {
             var rounds = AdaptiveFem.Run(Quarter, 0.003, m => { var (model, sol, _) = SolveQuarter(m); return (model, sol); }, target: 0.005, rounds: 4);
             double first = double.NaN, last = double.NaN, lastError = double.MaxValue;
+            var kts = new System.Collections.Generic.List<double>();
             foreach (var r in rounds)
             {
                 double kt = Peak(r.Mesh, r.Solution, 0) / S0;
                 _out.WriteLine($"{r.Mesh.Elements.Count} elements, finest {r.Mesh.MinElementSize * 1000:F2} mm: estimated error {r.Error.Relative * 100:F2} %, Kt {kt:F3} (Peterson {Peterson:F3}, {(kt / Peterson - 1) * 100:+0.0;-0.0} %)");
                 if (double.IsNaN(first)) first = kt;
                 last = kt;
+                kts.Add(kt);
                 Assert.True(r.Error.Relative <= lastError * 1.02, "the estimated error falls round by round");
                 lastError = r.Error.Relative;
             }
 
-            ValidationRecord.Row("fem.adaptive-kt", Peterson, last, "", 3, 1);
+            ValidationRecord.Cells("fem.adaptive-kt", new ValidationRecord.Cell(Peterson, "0.000"), ValidationRecord.Nums("0.000", "", " → ", kts.ToArray()),
+                new ValidationRecord.Cell(last - Peterson, "+0.000"), new ValidationRecord.Cell((last - Peterson) / Peterson * 100, "+0.0", "", true));
             Assert.True(rounds.Count >= 2);
             Assert.True(Math.Abs(last - Peterson) < Math.Abs(first - Peterson), "the cut mesh reads nearer Peterson's");
             Assert.InRange(last / Peterson, 0.97, 1.03);

@@ -263,7 +263,7 @@ A thin, wide body becomes a **plate** rather than a beam and bends in both direc
 How true it is (`FlexPlateTests`), for a 200 × 200 × 2 mm steel plate held along one edge:
 
 - Its first (bending) frequency is 42.34 Hz, against Leissa's cantilever square plate (λ² = 3.492) at 42.31 Hz.
-- Its second (twisting) frequency is 99.39 Hz, against Leissa's λ² = 8.525 at 103.29 Hz (−3.8 %). With 10 cells they are 42.17 and 101.35 Hz (−0.3 %, −1.9 %).
+- Its second (twisting) frequency is 99.48 Hz, against Leissa's λ² = 8.525 at 103.29 Hz (−3.7 %). With 10 cells they are 42.17 and 101.35 Hz (−0.3 %, −1.9 %).
 - Its own weight sags the free edge's middle 0.215 mm: between the wide plate's q·a⁴/(8D) (0.212) and the strip's (0.231).
 
 **Curvature radius** (m; 0 straight, negative the other way) lays the body out along an arc: a beam curves across its thin side (an arch, a ring's segment, a hook), a plate along its long side toward its face (a cylindrical panel). The curve is the body's rest shape; it bends about it, and it is drawn curved when stopped too. A quarter-circle steel strip of 200 mm radius (20 × 1 mm) held at its foot sags 2.31 mm under its own weight and leans 2.93 mm forward; curved-beam theory gives 2.27 and 2.91 mm. A straight strip of the same length would sag 5.63 mm. Doubly curved shells (domes) are not available.

@@ -90,7 +90,9 @@ namespace RobotTwin.CoreSim.Tests
             double fs = Us * G, delta = (Us - Uk) * G / k, omega = Math.Sqrt(k);
             double low = Uk * G - k * Math.Sqrt(delta * delta + vb * vb / (omega * omega));
             _out.WriteLine($"spring {bottom:F3}…{top:F3} N; Coulomb {low:F3}…{fs:F3} N");
-            ValidationRecord.Row("fric.stick-slip", fs, top, "N", 3, 2);
+            ValidationRecord.Cells("fric.stick-slip", ValidationRecord.Nums("0.000", "N", "…", low, fs), ValidationRecord.Nums("0.000", "N", "…", bottom, top),
+                ValidationRecord.Text("{0} / {1} N", "{0} / {1} N", ValidationRecord.Num(bottom - low, "+0.000"), ValidationRecord.Num(top - fs, "+0.000")),
+                new ValidationRecord.Cell((top - fs) / fs * 100, "+0.0", "", true));
             Assert.InRange(top / fs, 0.98, 1.02);
             Assert.InRange(bottom - low, -0.1, 0.1);
         }

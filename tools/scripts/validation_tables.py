@@ -5,7 +5,11 @@ A test records a row with ValidationRecord.Row / .Cells (CoreSim tests); with RO
 second column on from that record, formatted for its language (decimal comma in Turkish, a true minus sign, "≈0 %" for a
 relative error that rounds to nothing).
 
-    python tools/scripts/validation_tables.py --write DIR   # put the tests' numbers into the pages
+README's validation digest follows the same records: a row whose measurement cell (its second) holds <!--d:id--> takes the
+record's theory, simulation and relative deviation (its deviation when it has no relative one); <!--d:id#k--> takes the
+k-th value (from 0) of a record that lists several ("a / b / c", "a … b", "a → b").
+
+    python tools/scripts/validation_tables.py --write DIR   # put the tests' numbers into the pages and the digest
     python tools/scripts/validation_tables.py --check DIR   # CI: fail when a page says something else, or a marked row has no record
 """
 import io
@@ -19,6 +23,8 @@ sys.stdout.reconfigure(encoding='utf-8')
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 PAGES = {'tr': 'docs/kullanim/12-dogrulama.md', 'en': 'docs/en/guide/12-validation.md'}
 MARK = re.compile(r'<!--v:([A-Za-z0-9_.\-]+)-->')
+DIGEST = 'README.md'   # English first, Turkish from its '# Türkçe' heading on
+DMARK = re.compile(r'<!--d:([A-Za-z0-9_.\-]+)(?:#(\d+))?-->')
 MINUS = '−'
 
 
@@ -65,10 +71,48 @@ def rows(lines):
         if line.startswith('|') and line.count('|') > 1:
             ids = MARK.findall(line.split('|')[1])
             if ids:
-                yield i, ids
+                yield i, [(rid, None) for rid in ids]
 
 
-def apply(line, record, lang):
+def digest_rows(lines):
+    """README's digest rows: the record's id (and which of its listed values) in the measurement cell."""
+    for i, line in enumerate(lines):
+        if line.startswith('|') and line.count('|') > 2:
+            m = DMARK.search(line.split('|')[2])
+            if m:
+                yield i, [(m.group(1), int(m.group(2)) if m.group(2) else None)]
+
+
+def pick(text, k):
+    """The k-th of a cell's listed values, with the list's unit when it is written once after the last; a cell that lists
+    nothing stands for all of them."""
+    if k is None or text == '—':
+        return text
+    for sep in (' / ', ' … ', ' → '):
+        if sep in text:
+            items = text.split(sep)
+            break
+    else:
+        return text
+    if k >= len(items):
+        raise ValueError('#%d of a cell that lists %d values (%s)' % (k, len(items), text))
+    unit = re.match(r'\S+\s+(.+)$', items[-1])
+    return items[k] + ' ' + unit.group(1) if unit and ' ' not in items[k] else items[k]
+
+
+def digest_apply(line, record, lang, k=None):
+    parts = line.split('|')   # '' | area | measurement | theory | simulation | deviation | tolerance | ''
+    c = record['cells']
+    if record.get('col', 2) != 2 or len(c) < 4 or len(parts) < 8:
+        raise ValueError('a digest row takes theory, simulation and deviation from a record of theory, simulation, '
+                         'deviation and relative deviation')
+    rel = cell(c[3], lang)
+    for col, text in ((3, cell(c[0], lang)), (4, cell(c[1], lang)), (5, rel if rel != '—' else cell(c[2], lang))):
+        parts[col] = ' ' + pick(text, k) + ' '
+    return '|'.join(parts)
+
+
+def apply(line, record, lang, k=None):
     parts = line.split('|')   # '' | first | c2 | … | ''
     cells = record['cells']
     col = record.get('col', 2)   # the record's first cell's column (2: the one after the measurement's name)
@@ -91,38 +135,41 @@ def main():
             if name.endswith('.json'):
                 r = json.load(io.open(os.path.join(folder, name), encoding='utf-8'))
                 records[r['id']] = r
-    problems, used, changed = [], set(), 0
-    for lang, page in PAGES.items():
+    problems, broken, used, changed = [], [], set(), 0
+    files = [(page, lang, rows, apply) for lang, page in PAGES.items()] + [(DIGEST, None, digest_rows, digest_apply)]
+    for page, lang, find, put in files:
         path = os.path.join(ROOT, page)
         raw = io.open(path, encoding='utf-8', newline='').read()
         nl = '\r\n' if '\r\n' in raw else '\n'
         lines = raw.replace('\r\n', '\n').split('\n')
-        for i, rids in list(rows(lines)):
+        turkish = lines.index('# Türkçe') if '# Türkçe' in lines else len(lines)
+        for i, marks in list(find(lines)):
             new = lines[i]
-            for rid in rids:
+            for rid, k in marks:
                 if rid not in records:
-                    problems.append('%s:%d: no test recorded %s' % (page, i + 1, rid))
+                    broken.append('%s:%d: no test recorded %s' % (page, i + 1, rid))
                     continue
                 used.add(rid)
                 try:
-                    new = apply(new, records[rid], lang)
+                    new = put(new, records[rid], lang or ('tr' if i > turkish else 'en'), k)
                 except ValueError as e:
-                    problems.append('%s:%d: %s: %s' % (page, i + 1, rid, e))
+                    broken.append('%s:%d: %s: %s' % (page, i + 1, rid, e))
             if new != lines[i]:
                 if write:
                     lines[i] = new
                     changed += 1
                 else:
-                    problems.append('%s:%d: %s says\n    %s\n  the test measured\n    %s' % (page, i + 1, ' '.join(rids), lines[i].strip(), new.strip()))
+                    problems.append('%s:%d: %s says\n    %s\n  the test measured\n    %s' % (page, i + 1, ' '.join(r for r, _ in marks), lines[i].strip(), new.strip()))
         if write:
             io.open(path, 'w', encoding='utf-8', newline='').write('\n'.join(lines).replace('\n', nl))
     for rid in sorted(set(records) - used):
         print('note: %s is recorded but no row shows it' % rid)
+    problems = broken + problems
     for p in problems:
         print(p)
     if write:
         print('%d rows written from %d records' % (changed, len(records)))
-        return 1 if any('no test recorded' in p or 'fewer cells' in p for p in problems) else 0
+        return 1 if broken else 0
     print('%d marked rows match the tests' % len(used) if not problems else '%d problem(s)' % len(problems))
     return 1 if problems else 0
 

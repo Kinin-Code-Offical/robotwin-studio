@@ -174,6 +174,7 @@ World view overlay "Magnetic field": while the world runs, the field lines of it
 - **Headless experiments run ESP32 and Pico code:** `RobotWin.Headless --experiment` left those boards idle in every run.
 - **A missing firmware file is named:** a world board whose `builtin:` file is not found says which one, not only that it has no firmware.
 - **An edit keeps a baked geometry's cables:** a world loaded with its baked geometry (`geometry`, or the `.geometry.json` beside it) lost its cables' plug places at the first `world.edit`, and its cable physics with them.
+- **The README's validation table comes from the tests:** its rows are marked with their records like the validation page's and `validation_tables.py --write` fills both (CI's check covers it). It still read older runs: the plate with a hole's Kt 2.946 (3.162 with its mesh refined), the bar held at both ends −118.33 MPa (−119.95 MPa with E(T)), a motor's no-load speed of 210 rpm (the TT motor's 200 rpm at 6 V). The validation page's rows written by hand now read what their tests measured: 44 rows in each language, among them the flexible bar's cooling (−1.336 K), the TT motor's burn (169 s) and the plate's twisting frequency (99.48 Hz, in the guide too).
 
 ### Changed
 

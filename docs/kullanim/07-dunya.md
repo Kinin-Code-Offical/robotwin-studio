@@ -263,7 +263,7 @@ Doğruluğu: 300 × 25 × 1 mm çelik cetvel bir ucundan tutulunca kendi ağırl
 Doğruluğu (`FlexPlateTests`): 200 × 200 × 2 mm çelik plaka bir kenarından tutulunca:
 
 - İlk (eğilme) frekansı 42,34 Hz'dir; Leissa'nın konsol kare plakası (λ² = 3,492) 42,31 Hz verir.
-- İkinci (burulma) frekansı 99,39 Hz'dir (Leissa λ² = 8,525: 103,29 Hz, −%3,8). 10 hücreyle 42,17 ve 101,35 Hz olur (−%0,3, −%1,9).
+- İkinci (burulma) frekansı 99,48 Hz'dir (Leissa λ² = 8,525: 103,29 Hz, −%3,7). 10 hücreyle 42,17 ve 101,35 Hz olur (−%0,3, −%1,9).
 - Kendi ağırlığıyla serbest kenarın ortası 0,215 mm sarkar: geniş plakanın q·a⁴/(8D)'si (0,212) ile şeridinki (0,231) arasında.
 
 **Eğrilik yarıçapı** (m; 0 düz, eksi işaret öbür yana) gövdeyi bir yay boyunca kurar: kiriş ince kenarına doğru eğrilir (kemer, halka parçası, kanca), plaka uzun kenarı boyunca yüzüne doğru (silindirik panel). Eğrilik gövdenin dinlenme şeklidir; gövde onun çevresinde eğilir ve dururken de eğri çizilir. 200 mm yarıçaplı çeyrek daire çelik şerit (20 × 1 mm) ayağından tutulunca kendi ağırlığıyla 2,31 mm sarkar ve 2,93 mm öne yatar; eğri kiriş kuramı 2,27 ve 2,91 mm verir. Aynı boyda düz şerit 5,63 mm sarkardı. Çift eğrilikli kabuk (kubbe) yoktur.
