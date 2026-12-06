@@ -492,6 +492,7 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("validation_accuracy", "sim.accuracy", "The run's numerical error", True),
     ("validation_energy", "energy.balance", "Where the energy went", True),
     ("diagnosis_experiment", "experiment.diagnose", "Why an experiment failed", False),
+    ("experiment_uncertainty", "experiment.uncertainty", "A sampled experiment as a Monte Carlo study", True),
     ("experiment_replay", "experiment.replay", "Run a saved experiment again", False),
     ("experiment_result", "experiment.result", "An experiment's result by its run id", True),
     ("sensor_fusion", "fusion.ekf", "Fuse GPS and IMU with an extended Kalman filter, against the truth", False),

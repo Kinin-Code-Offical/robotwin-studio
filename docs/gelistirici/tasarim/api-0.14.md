@@ -332,6 +332,8 @@ saniyesinden). Checkpointten devam `gercek-checkpoint`le.
 
 ### Dünya düzeyinde Monte Carlo ve belirsizlik {#monte-carlo-dunya}
 
+Durum: yapıldı (6 Aralık). Dağılım ayrı bir sözdizimiyle (`normal(μ,σ)`) değil, var olan `distribution` ile; tolerans `nominal`, `tolerance`, `tolerancePercent`. Rapor `experiment.uncertainty` yanıtında.
+
 `experiment` faktörlerine dağılım (`normal(μ,σ)`, `uniform`, `tolerance: ±`) ve `runs: N`. Rapor: başarı oranı (Wilson güven
 aralığı), başarısızlığa yol açan parametreler (lojistik regresyon katsayısı ve sıra korelasyonu), dağılım histogramları. Test: tek
 parametreye bağlı bilinen bir eşikte başarı oranı analitik değerine güven aralığı içinde.

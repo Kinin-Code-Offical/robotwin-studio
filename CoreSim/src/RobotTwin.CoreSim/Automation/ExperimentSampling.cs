@@ -34,6 +34,12 @@ namespace RobotTwin.CoreSim.Automation
                 string d = (f.Distribution ?? "uniform").Trim().ToLowerInvariant();
                 if (!Distributions.Contains(d)) yield return $"'{f.Target}' etkeninin dağılımı '{f.Distribution}' bilinmiyor: uniform, log ya da normal.";
                 if (f.Values.Count > 0) continue;
+                if (f.Nominal is double nom && f.From == null && f.To == null)   // [monte-carlo-dunya] a nominal and its tolerance
+                {
+                    if (f.Tolerance == null && f.TolerancePercent == null) yield return $"'{f.Target}' etkeninin nominal değeri var ama toleransı (tolerance ya da tolerance_percent) yok.";
+                    continue;
+                }
+
                 if (f.From is not double a || f.To is not double b) yield return $"'{f.Target}' etkeninin ne değer listesi ne aralığı (from, to) var.";
                 else if (d == "log" && (a <= 0 || b <= 0)) yield return $"'{f.Target}' etkeni log dağılımlı: aralığın iki ucu da sıfırdan büyük olmalı.";
             }
@@ -45,6 +51,11 @@ namespace RobotTwin.CoreSim.Automation
             u = Math.Min(Math.Max(u, 1e-12), 1 - 1e-12);
             if (f.Values.Count > 0) return f.Values[Math.Min(f.Values.Count - 1, (int)(u * f.Values.Count))];
             double a = f.From ?? 0, b = f.To ?? a;
+            if (f.From == null && f.To == null && f.Nominal is double nominal)
+            {
+                double tol = f.Tolerance ?? (f.TolerancePercent is double pct ? Math.Abs(nominal) * pct / 100 : 0);
+                (a, b) = (nominal - tol, nominal + tol);
+            }
             double v = (f.Distribution ?? "uniform").Trim().ToLowerInvariant() switch
             {
                 "log" => Math.Exp(Math.Log(a) + (Math.Log(b) - Math.Log(a)) * u),

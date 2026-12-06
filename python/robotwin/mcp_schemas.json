@@ -552,6 +552,23 @@
    "type": "object"
   }
  },
+ "experiment.uncertainty": {
+  "help": "{run_id? (default: the last experiment), bins=12} → {runs, success{passed, failed, rate, wilson95[lo, hi]}, parameters[{factor, coefficient, odds_per_sd, spearman_with_failure, mean_passed, mean_failed}], metrics[{name, mean, sd, ci95[lo, hi], p5, p50, p95, histogram{edges[], counts[]}}]} — a sampled experiment read as a Monte Carlo study: how often it works, which parameters make it fail, how its results spread",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "bins": {
+     "default": "12",
+     "description": "bins=12",
+     "type": "number"
+    },
+    "run_id": {
+     "description": "run_id? (default: the last experiment)"
+    }
+   },
+   "type": "object"
+  }
+ },
  "fusion.ekf": {
   "help": "{imu, gps, odom?, duration_s=10, rate_hz=100, gps_hz=5, gps_sigma? (the sensor's noise, else 1 m), heading=true, gps_outage?: [t0, t1], path? (.csv)} → {rms_m, max_m, outage{start, end, error_at_end_m, sigma_at_end_m, error_1s_after_m}?, final_sigma_m, biases{gyro, accel}, track{t[], est[[x,y]], truth[[x,y]], sigma[]}} — runs the world and fuses its GPS and IMU (and odometer) with an extended Kalman filter, against the true place",
   "params": {

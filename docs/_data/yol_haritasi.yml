@@ -5753,10 +5753,12 @@ asamalar:
     ayrinti: 'Bir proje binlerce üretim koşulunda koşturulur: başarı oranı, hataya yol açan parçalar, kritik parametreler, dağılımlar ve güven aralıkları.'
     alan: AI ajanları
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Automation/ApiSession.Uncertainty.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/MonteCarloTests.cs
     kim: Test ve API oturumu
     dis: 'AI 14, H C.13'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı. 6 Aralık: experiment.uncertainty; etkenler nominal ve tolerance (ya da tolerancePercent) ile. Başarı oranı ve Wilson aralığı, lojistik regresyonla kritik parametreler, ölçütlerin dağılımı. Test: yerçekimi 6 ± 5 m/s², başarısızlıklar düşük yerçekiminde, serbest düşmenin verdiği oran aralığın içinde.'
   - id: nedensel-ariza
     baslik: 'Arızanın nedenini araştırma'
     ayrinti: 'Olaylar arasındaki fiziksel bağımlılık ve zaman ilişkisi zincir olarak verilir; kesin neden ile olası neden ayrılır; şüpheli parametre değiştirilerek karşılaştırmalı deney başlar.'

@@ -113,10 +113,24 @@ namespace RobotTwin.CoreSim.Automation
         /// </summary>
         public string Distribution { get; set; } = "uniform";
 
+        /// <summary>[monte-carlo-dunya] A manufacturing tolerance: the nominal value and its ± band (absolute, or a percentage of
+        /// the nominal); the band is the distribution's 95 % (normal) or its whole range (uniform). From and To win when given.</summary>
+        public double? Nominal { get; set; }
+
+        public double? Tolerance { get; set; }
+        public double? TolerancePercent { get; set; }
+
         public IReadOnlyList<string> Levels()
         {
             if (Values.Count > 0) return Values;
-            if (From is not double a || To is not double b) return Array.Empty<string>();
+            double? from = From, to = To;
+            if (from == null && to == null && Nominal is double nom)   // [monte-carlo-dunya] the tolerance band's ends
+            {
+                double tol = Tolerance ?? (TolerancePercent is double pct ? Math.Abs(nom) * pct / 100 : 0);
+                (from, to) = (nom - tol, nom + tol);
+            }
+
+            if (from is not double a || to is not double b) return Array.Empty<string>();
             int n = Math.Max(1, Steps);
             return Enumerable.Range(0, n).Select(i => (n == 1 ? a : a + (b - a) * i / (n - 1)).ToString("R", CultureInfo.InvariantCulture)).ToList();
         }
