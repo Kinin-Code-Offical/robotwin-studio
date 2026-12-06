@@ -404,7 +404,10 @@ Yol haritasında: `fem-temas` (0.14, P2): sürtünmeli temas, cıvatalı bağlan
 **Kalan.**
 
 - Sürtünme (yük adımlarıyla).
-- Ön gerilmeli cıvatanın sıkıştırdığı plakalar: cıvata ön yükü `ElasticModel.Bolts`'ta var, iki plakanın temasıyla birleştirilecek.
+- ~~Ön gerilmeli cıvatanın sıkıştırdığı plakalar~~ bitti (`BoltedPlateTests`). Ayrı ağlanmış, temas eden 40 × 40 × 5 mm iki çelik plaka; 20 kN ön yük 16 mm pulun alanına üstten ve alttan basar.
+  - Ön yükün hepsi bağlantıdan geçer (19 894 N; pulun dairesi yüzlerin merkezleriyle seçildiği için 20 000 N değil).
+  - Plakalar cıvatanın çevresinde basılı kalır ve kenarlarına doğru açılır (3,64 µm).
+  - Basılı bölgenin çapı (kuvvetin %99'unu taşıyan yarıçap) 20,16 mm. VDI 2230'un bağlantıdaki basınç konisi d_w + l_K·tan φ = 20,65 mm (tan φ = 0,362 + 0,032·ln(β_L/2) + 0,153·ln y = 0,465); fark −%2,4.
 - Hertz %5. Ağ üreticisi ızgara çizgileri boyunca incelttiği için temas yamasını yerel inceltmek bütün parçayı inceltiyor. Ana oturumun kararıyla Hertz, `fem-ag-iyilestirme`'nin yerel inceltmesinin doğrulaması olarak onunla birlikte kapanacak.
 
 Durum: kısmen.
