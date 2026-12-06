@@ -64,6 +64,7 @@ report with its video, `diagnose` reproduces a problem, finds its cause and test
 | Answer a question about a world in one call: a recorded run, what happened, how far it can be trusted, a summary | `analysis.run`, `analysis.findings`, `analysis.reliability`, `analysis.summary` | `analysis_investigate` |
 | Find out why an experiment failed, or set two side by side | `experiment.diagnose`, `experiment.result` | `diagnosis_experiment`, `experiment_compare` |
 | Record sensors on one clock with the ground truth | `sensors.record` | `sensor_record` |
+| Fuse GPS and IMU with an extended Kalman filter and see its error | `fusion.ekf` | `sensor_fusion` |
 | Put a real board in the loop over its serial line | `hil.connect` | `hardware_connect` |
 | The real boards in the loop, round trip and losses | `hil.status` | `hardware_status` |
 | Take a real board out of the loop | `hil.disconnect` | `hardware_disconnect` |

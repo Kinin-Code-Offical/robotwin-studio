@@ -493,6 +493,7 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("diagnosis_experiment", "experiment.diagnose", "Why an experiment failed", False),
     ("experiment_replay", "experiment.replay", "Run a saved experiment again", False),
     ("experiment_result", "experiment.result", "An experiment's result by its run id", True),
+    ("sensor_fusion", "fusion.ekf", "Fuse GPS and IMU with an extended Kalman filter, against the truth", False),
     ("hardware_connect", "hil.connect", "Put a real board in the loop over its serial line", False),
     ("hardware_status", "hil.status", "The real boards in the loop and the wall clock lock", True),
     ("hardware_disconnect", "hil.disconnect", "Take a real board out of the loop", False),

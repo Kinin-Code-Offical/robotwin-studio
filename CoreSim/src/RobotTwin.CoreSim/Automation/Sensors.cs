@@ -311,7 +311,7 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         protected SimRunner Runner { get; }
-        protected SensorSpec Spec { get; }
+        protected internal SensorSpec Spec { get; }   // [fuzyon-ekf] the session reads a sensor's noise
         protected NoiseSource Noise { get; }
         public string Name => Spec.Name;
         public string Type => Spec.Type;

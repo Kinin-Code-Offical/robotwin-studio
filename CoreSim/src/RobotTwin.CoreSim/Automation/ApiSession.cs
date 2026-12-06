@@ -492,6 +492,7 @@ namespace RobotTwin.CoreSim.Automation
             AddClothMethods();   // [h-kumas-durum] cloth.list, cloth.state (Automation/ApiSession.Cloth.cs)
             AddRunUntilMethods();
             AddSensorRecordMethods();
+            AddFusionMethods();   // [fuzyon-ekf] fusion.ekf (Automation/ApiSession.Fusion.cs)
             AddCalibrateMethods();   // [ikiz-kalibrasyon] [model-kalibrasyon] analysis.calibrate, material.calibrate (Automation/ApiSession.Calibrate.cs)
             AddOverlayMethods();   // [deney-csv-karsilastirma] analysis.overlay (Automation/ApiSession.Overlay.cs)
             AddHilMethods();   // [hil-seri] [hil-zaman] hil.*, sim.realtime (Automation/ApiSession.Hil.cs)

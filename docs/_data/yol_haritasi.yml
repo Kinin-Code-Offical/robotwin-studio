@@ -5338,8 +5338,10 @@ asamalar:
     alan: Sensörler
     oncelik: P2
     kim: Test ve API oturumu
-    durum: yapilacak
-    not: '0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+    durum: bitti
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Sandbox/Sensing/Ekf2D.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/FusionEkfTests.cs
+    not: '0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık: fusion.ekf ve çekirdekte Ekf2D (IMU ile tahmin; GPS, odometre ve yön düzeltmesi; jiroskop ve ivmeölçer kayması). Çizgi izleyen arabada 1 m gürültülü GPS ile RMS 0,83 m; 6 s kesintide σ iki katından çok büyüyor, GPS dönünce iniyor.'
   - id: fuzyon-slam
     baslik: '2B SLAM'
     ayrinti: 'LiDAR ile ızgara haritası ve konum (parçacık süzgeci); ROS 2 köprüsünden slam_toolbox ile de; harita gerçeğiyle karşılaştırılır. Bitti: dünyadaki bir odanın haritası gerçeğine 5 cm içinde.'

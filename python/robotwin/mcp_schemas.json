@@ -468,6 +468,58 @@
    "type": "object"
   }
  },
+ "fusion.ekf": {
+  "help": "{imu, gps, odom?, duration_s=10, rate_hz=100, gps_hz=5, gps_sigma? (the sensor's noise, else 1 m), heading=true, gps_outage?: [t0, t1], path? (.csv)} → {rms_m, max_m, outage{start, end, error_at_end_m, sigma_at_end_m, error_1s_after_m}?, final_sigma_m, biases{gyro, accel}, track{t[], est[[x,y]], truth[[x,y]], sigma[]}} — runs the world and fuses its GPS and IMU (and odometer) with an extended Kalman filter, against the true place",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "duration_s": {
+     "default": "10",
+     "description": "duration_s=10",
+     "type": "number"
+    },
+    "gps": {
+     "description": "gps"
+    },
+    "gps_hz": {
+     "default": "5",
+     "description": "gps_hz=5",
+     "type": "number"
+    },
+    "gps_outage": {
+     "description": "gps_outage?: [t0, t1]",
+     "type": "array"
+    },
+    "gps_sigma": {
+     "description": "gps_sigma? (the sensor's noise, else 1 m)"
+    },
+    "heading": {
+     "default": "true",
+     "description": "heading=true",
+     "type": "boolean"
+    },
+    "imu": {
+     "description": "imu"
+    },
+    "odom": {
+     "description": "odom?"
+    },
+    "path": {
+     "description": "path? (.csv)"
+    },
+    "rate_hz": {
+     "default": "100",
+     "description": "rate_hz=100",
+     "type": "number"
+    }
+   },
+   "required": [
+    "imu",
+    "gps"
+   ],
+   "type": "object"
+  }
+ },
  "geometry.distance": {
   "help": "{a, b} → {distance_m, point_a[x,y,z], point_b[x,y,z], touching} — the gap between two objects' solids and their nearest points (0 and touching when they meet)",
   "params": {

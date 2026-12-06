@@ -190,6 +190,8 @@ gördüğü nesneleri kutularla verir (instance resminden; kaçırma olasılığ
 
 ### GPS ve IMU füzyonu {#fuzyon-ekf}
 
+Durum: yapıldı (6 Aralık). Ölçüm gürültüsü yenilenme dizisinden kestirilmiyor; sensörlerin kendi gürültü ayarından ya da `gps_sigma`dan alınıyor. Yön düzeltmesi IMUnun duruşundan (`heading`).
+
 Yol haritasında: `fuzyon-ekf` (P2).
 
 - Çekirdekte `Ekf2D`: durum `[x, y, θ, v, b_ω, b_a]`. Tahmin IMU (dönüş hızı, ileri ivme) ile; düzeltme GPS (konum), odometri (hız).
