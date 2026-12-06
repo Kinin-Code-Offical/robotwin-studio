@@ -12091,7 +12091,11 @@
   "Nemli kum": "Damp sand",
   "Kil toprak": "Clay",
   "Nemli kum: kılcal çekim taneleri tutar.": "Damp sand: capillary pull holds the grains together.",
-  "Kil: kuruyken sağlam, ıslandıkça çamurlaşır.": "Clay: firm when dry, turns to mud as it gets wet."
+  "Kil: kuruyken sağlam, ıslandıkça çamurlaşır.": "Clay: firm when dry, turns to mud as it gets wet.",
+  "Geçme değişti": "Fit changed",
+  "Sıkma torku (N·m)": "Tightening torque (N·m)",
+  "Sıkma torku": "Tightening torque",
+  "0: vidanın ya da parçanın izin verdiği en yüksek": "0: as high as the screw or the part allows"
  },
  "patterns": {
   "Manyetik alan: {…} çizgi, en güçlü {…}": "Magnetic field: {0} lines, strongest {1}",

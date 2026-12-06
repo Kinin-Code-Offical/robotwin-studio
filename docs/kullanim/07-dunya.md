@@ -689,6 +689,8 @@ Menteşeyle ya da kızakla bağlı bir parçaya **Bileşen ekle → Yay ve sön�
 
 10 kg'lık bir volan 8 mm'lik bilyalı rulmanda 10 rad/s'den iki saniyede ancak 0,02 rad/s yavaşlar, bronz burçta 1,26 rad/s. Ağır bir parça yatağını daha çok frenler. Bağlantının **sürtünme** değeri yükten bağımsız kısım olarak kalır (keçe, gres). Çalışırken **Canlı ölçüm** yatağın o anki sürtünmesini gösterir.
 
+Kaymalı yataklarda (bronz ve plastik burç, pim) **Geçme** bir ISO 286 geçmesi seçer (H7/f7 … H7/p6). Listede her geçmenin bu delik çapındaki boşluğu µm olarak yazar. Seçilen geçmenin ortalama boşluğu burcun olağan boşluğunun yerine geçer; eksi değer sıkı geçmedir ve yatağı hemen sıkar. Isıyla büyüyen mil boşluğu kapatabilir. Vidalı bir bağlantıda (**vida ve somun**) **Sıkma torku** vida başına torku verir; ön yükü VDI 2230'a göre ondan gelir. 0, vidanın ya da parçanın izin verdiği en yüksek torktur.
+
 ### Güç aktarım parçaları: gerçekteki gibi kurulan mekanizma
 
 **Mekanik** paletinin **Güç aktarımı** grubunda gerçek ölçülü parçalar vardır: POM düz dişliler (modül 1, 20/30/40/60 diş, involüt profil), pirinç z12 pinyon, GT2 kasnaklar (20/40/60 diş), 608ZZ, 688ZZ, 625ZZ ve 6000ZZ rulmanlar, KP08 yataklı rulman, Ø8 ve Ø5 çelik miller, T8 vidalı miller (hatve 8 ve 2) ile pirinç somunları, LM8UU doğrusal rulman, mil bileziği ve 5 × 8 esnek kaplin. 3B modelleri ölçülerinden kodla üretilir: dişlinin involüt dişleri, kasnağın GT2 boşlukları, rulmanın bilezikleri ve kapakları, vidanın çok ağızlı trapez dişi. Kütleleri malzemelerinden (POM, pirinç, çinko döküm, çelik, alüminyum) ya da katalog değerinden gelir. Halka biçimli parçaların çarpışma şekli de halkadır, mil deliğinden geçer.

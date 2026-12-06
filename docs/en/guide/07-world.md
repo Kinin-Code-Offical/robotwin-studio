@@ -690,6 +690,8 @@ Give a part on a hinge or a slider a spring of its own with **Add component → 
 
 A 10 kg flywheel at 10 rad/s on an 8 mm ball bearing loses only 0.02 rad/s in two seconds; on a bronze bushing it loses 1.26 rad/s. A heavy part brakes its bearing more. The joint's **friction** value stays as the load-free part (seals, grease). While running, **Live readings** show the bearing's friction at that moment.
 
+On a plain bearing (bronze or plastic bushing, pin) **Fit** chooses an ISO 286 fit (H7/f7 … H7/p6). The list shows each fit's clearance at this bore in µm. The chosen fit's mean clearance stands for the bushing's usual one; a negative one is an interference and grips the bearing at once. A shaft growing with heat can close the clearance. On a screwed joint (**screw and nut**) **Tightening torque** gives the torque per screw; the preload follows from it by VDI 2230. 0 is the highest torque the screw or the part allows.
+
 ### Power transmission parts: a mechanism built as in reality
 
 The **Power transmission** group of the **Mechanical** palette has parts at their real sizes: POM spur gears (module 1, 20/30/40/60 teeth, involute profile), a brass z12 pinion, GT2 pulleys (20/40/60 teeth), 608ZZ, 688ZZ, 625ZZ and 6000ZZ bearings, a KP08 pillow block, Ø8 and Ø5 steel shafts, T8 lead screws (lead 8 and 2) with their brass nuts, an LM8UU linear bearing, a shaft collar and a 5 × 8 flexible coupler. Their 3D models are generated from their dimensions: the gear's involute teeth, the pulley's GT2 grooves, the bearing's rings and shields, the screw's multi-start trapezoidal thread. Their masses come from their materials (POM, brass, die-cast zinc, steel, aluminium) or the catalogue. Ring-shaped parts also collide as rings, so a shaft passes through the bore.

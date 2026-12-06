@@ -79,6 +79,14 @@ namespace RobotWin.Studio.Pages
             };
             Inspector.Children.Add(combo);
             var spec = Fastening.For(j.Fastening);
+            if (spec.Id == "vida-somun")
+            {
+                // [on-yuk] the tightening torque per screw (VDI 2230: the preload it gives); 0, as far as the screw or the parts allow
+                var torque = NumberField("Sıkma torku (N·m)", j.TighteningTorque, v => Edit("Sıkma torku", () => j.TighteningTorque = v), 0, 100, "0.##");
+                torque.ToolTip = "0: vidanın ya da parçanın izin verdiği en yüksek";
+                Inspector.Children.Add(torque);
+            }
+
             string soft = double.IsNaN(spec.SoftenC) ? string.Empty : $" {spec.SoftenC:0} °C'den sonra zayıflar, {spec.FailC:0} °C'de bırakır.";
             if (spec.Id.Length > 0) Inspector.Children.Add(new TextBlock { Text = spec.Note + soft, Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 0, 0, 6) });
         }

@@ -238,10 +238,45 @@ namespace RobotWin.Studio.Pages
             bool hinge = j.Kind == WorldJointKind.Hinge;
             if (hinge)
                 Inspector.Children.Add(NumberField("Yatak delik çapı (mm)", j.BearingBore > 0 ? j.BearingBore : spec.Bore, v => Edit("Yatak değişti", () => joint.BearingBore = v), 1, 500, "0.#"));
+            if (hinge && spec.Id is "bronze" or "plastic" or "pin") FitRow(joint, j.BearingBore > 0 ? j.BearingBore : spec.Bore);
             double perNewton = Bearings.LoadFriction(j);
             string drag = hinge ? (perNewton * 100 * 1000).ToString("0.##", CultureInfo.InvariantCulture) + " N·mm" : (perNewton * 100).ToString("0.##", CultureInfo.InvariantCulture) + " N";
             Inspector.Children.Add(Note(spec.Note));
             Inspector.Children.Add(Note("μ = " + spec.Mu.ToString("0.####", CultureInfo.InvariantCulture) + " · 100 N yükte " + drag + " sürtünme"));
+        }
+
+        /// <summary>
+        /// [tolerans-analiz] A plain bearing's ISO 286 fit: its mean clearance at the bore stands for the bush's usual one (CoreSim
+        /// WorldPhysics.Expansion.cs); the list shows each fit's clearance at this bore.
+        /// </summary>
+        private void FitRow(WorldJoint joint, double boreMm)
+        {
+            var box = new ComboBox { Margin = new Thickness(0, 0, 0, 6), ToolTip = "ISO 286" };
+            box.Items.Add(new ComboBoxItem { Content = "—", Tag = string.Empty, IsSelected = string.IsNullOrEmpty(joint.Fit) });
+            foreach (var fit in new[] { "H7/f7", "H7/g6", "H7/h6", "H7/k6", "H7/n6", "H7/p6" })
+            {
+                string range;
+                try
+                {
+                    var f = RobotTwin.CoreSim.Mechanics.IsoFits.Fit(boreMm / 1000, fit);
+                    range = $"{f.Min * 1e6:0} … {f.Max * 1e6:0} µm";
+                }
+                catch (ArgumentException)
+                {
+                    continue;
+                }
+
+                box.Items.Add(new ComboBoxItem { Content = fit + "   " + range, Tag = fit, IsSelected = fit == joint.Fit });
+            }
+
+            box.SelectionChanged += (_, _) =>
+            {
+                if (box.SelectedItem is not ComboBoxItem { Tag: string id }) return;
+                string? value = id.Length == 0 ? null : id;
+                if (value == joint.Fit) return;
+                Edit("Geçme değişti", () => joint.Fit = value);
+            };
+            Inspector.Children.Add(Labeled("Geçme", box));
         }
 
         /// <summary>The load and speed of the selected part's couplings while running.</summary>
