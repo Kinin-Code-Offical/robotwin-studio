@@ -1,4 +1,41 @@
 {
+ "analysis.calibrate": {
+  "help": "{recording: {path, format?, topics?[], time=time, offset_s=0}, channels: {column: channel}, params: [{target (object.setting | environment.setting, as experiment factors), min, max, start?}], budget=40, seconds?, out? (calibration.md)} → {params:[{target, value, sigma, min, max}], cost, rms[{column, rms}], runs, converged, history[]} — the parameters that bring the last analysis's world closest to a real recording (least squares, standard errors from the Jacobian)",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "budget": {
+     "default": "40",
+     "description": "budget=40",
+     "type": "number"
+    },
+    "channels": {
+     "description": "channels: {column: channel}",
+     "type": "object"
+    },
+    "out": {
+     "description": "out? (calibration.md)"
+    },
+    "params": {
+     "description": "params: [{target (object.setting | environment.setting, as experiment factors), min, max, start?}]",
+     "type": "array"
+    },
+    "recording": {
+     "description": "recording: {path, format?, topics?[], time=time, offset_s=0}",
+     "type": "object"
+    },
+    "seconds": {
+     "description": "seconds?"
+    }
+   },
+   "required": [
+    "recording",
+    "channels",
+    "params"
+   ],
+   "type": "object"
+  }
+ },
  "analysis.field": {
   "help": "{kind: temperature|stress|displacement|velocity|pressure, object?, time?, at: [x,y,z] | {from, to, n} | {origin, normal, size, n}} → {kind, unit, time, frame, points[], values[], vectors?[]}",
   "params": {
@@ -584,6 +621,49 @@
      "description": "board?"
     }
    },
+   "type": "object"
+  }
+ },
+ "material.calibrate": {
+  "help": "{test: tensile|heating|damping, data: {path, x, y} (tensile: strain, stress; heating: time, temperature; damping: time, displacement), stress_unit?: MPa|Pa, mass_kg?, area_m2?, specific_heat?} → {test, params{…}, sigma{…}, rms, samples, model} — a material's or model's numbers from a laboratory curve, fitted to the law the simulation uses",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "area_m2": {
+     "description": "area_m2?"
+    },
+    "data": {
+     "description": "data: {path, x, y} (tensile: strain, stress; heating: time, temperature; damping: time, displacement)",
+     "type": "object"
+    },
+    "mass_kg": {
+     "description": "mass_kg?"
+    },
+    "specific_heat": {
+     "description": "specific_heat?"
+    },
+    "stress_unit": {
+     "description": "stress_unit?: MPa",
+     "enum": [
+      "MPa",
+      "Pa"
+     ],
+     "type": "string"
+    },
+    "test": {
+     "description": "test: tensile",
+     "enum": [
+      "tensile",
+      "heating",
+      "damping"
+     ],
+     "type": "string"
+    }
+   },
+   "required": [
+    "test",
+    "data"
+   ],
    "type": "object"
   }
  },

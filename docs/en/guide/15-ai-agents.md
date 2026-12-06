@@ -74,6 +74,8 @@ report with its video, `diagnose` reproduces a problem, finds its cause and test
 | Keep the run to the wall clock | `sim.realtime` | `sim_realtime` |
 | Set a real robot's recording beside the simulation (offset, error, lag, verdict) | `analysis.compare` | `validation_recording` |
 | Draw a channel with a measurement, a formula and its runs' band; their errors | `analysis.overlay` | `analysis_overlay` |
+| Find the world's parameters closest to a real recording, with their errors | `analysis.calibrate` | `analysis_calibrate` |
+| A material's or model's numbers from a laboratory curve | `material.calibrate` | `analysis_material` |
 | Change a board's code, build it, test it in the world | `firmware.build` (messages by line), then `experiment.run` (`junit.xml`) | `firmware_build`, `experiment_run` |
 | Train a policy on a task written as JSON (world, observations, actions, reward, success) | Python `robotwin.task.load_task`, `evaluate`; `task_experiment` writes it as an experiment | – |
 | Find the best design values within bounds and criteria | `experiment.optimize` | `optimization_run` |

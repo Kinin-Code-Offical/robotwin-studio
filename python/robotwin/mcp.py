@@ -483,6 +483,8 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("analysis_field", "analysis.field", "A field's values inside a part", True),
     ("analysis_provenance", "analysis.provenance", "What a run was", True),
     ("analysis_overlay", "analysis.overlay", "A channel with a measurement, a formula and its runs' band on one chart", True),
+    ("analysis_calibrate", "analysis.calibrate", "The world's parameters closest to a real recording", False),
+    ("analysis_material", "material.calibrate", "A material's or a model's numbers from a laboratory curve", True),
     ("render_pick", "render.pick", "What is at a pixel", True),
     ("render_document", "doc.render", "A picture of a schematic, board or part", True),
     ("validation_reliability", "analysis.reliability", "How far a recorded run can be trusted", True),

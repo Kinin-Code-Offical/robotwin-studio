@@ -106,6 +106,8 @@ HTML'nin her kanal için bir grafik içermesi.
 
 ### Ölçüme göre parametre kalibrasyonu {#ikiz-kalibrasyon}
 
+Durum: yapıldı (6 Aralık). Tasarımdan farkı: yalnız en küçük kareler (Levenberg–Marquardt); Bayes araması `experiment.optimize`de var, ölçüt olarak kaydı alacak yolu yok. Kayıt tek bir dosya parametresi değil, `recording` nesnesi (biçim, konular, saat kayması).
+
 Yol haritasında: `ikiz-kalibrasyon` (P2). Gerçek kayda en yakın simülasyonu veren parametreler bulunur.
 
 - `analysis.calibrate {recording, channels[], params: [{path, min, max, start?}], method: least_squares|bayes, budget=40, seconds?}`.
@@ -365,6 +367,8 @@ durum), GPU yolu (katı gövde adımının hesaplama gölgelendiricisi) ayrı bi
 kurulur.
 
 ### Otomatik malzeme ve model kalibrasyonu {#model-kalibrasyon}
+
+Durum: yapıldı (6 Aralık). Çekme yapısal çözücünün kendi iki doğrulu yasasıyla; bulunan değerler malzemeye kendiliğinden yazılmaz, yanıtta döner.
 
 `ikiz-kalibrasyon`un aynısı, deney kaydı yerine laboratuvar verisiyle: çekme eğrisi (gerilme–birim şekil), ısınma eğrisi, sönüm.
 `material.calibrate {test: tensile|heating|damping, data: csv, params[]}` → bulunan değerler ve belirsizlik.

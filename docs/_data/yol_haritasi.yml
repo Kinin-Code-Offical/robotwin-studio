@@ -5190,7 +5190,10 @@ asamalar:
     alan: Gerçek donanım
     oncelik: P2
     kim: Test ve API oturumu
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Automation/ApiSession.Calibrate.cs, CoreSim/src/RobotTwin.CoreSim/Analysis/Reports/LeastSquares.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/CalibrationTests.cs
+    not: '6 Aralık: analysis.calibrate: kaydın (CSV, torba, seri günlük) kanallarına karşı sınırlı Levenberg–Marquardt, her değerlendirmede dünya yeniden koşar; değerler ve standart hataları, calibration.md. 9,0 m/s² altında kaydedilmiş düşüş yerçekimini %2 içinde veriyor.'
   - id: ikiz-ros-canli
     baslik: 'Gerçek robotun canlı gölgesi'
     ayrinti: 'ROS 2''deki gerçek robotun eklem durumları ve konumu dünyada canlı bir gölge olarak çizilir; simülasyonun aynı komutlarla verdiği yerle fark anlık gösterilir.'
@@ -5804,10 +5807,12 @@ asamalar:
     ayrinti: 'Ölçülmüş veriden malzeme ve model parametrelerinin otomatik ayarı.'
     alan: AI ajanları
     oncelik: P3
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Automation/ApiSession.Calibrate.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/CalibrationTests.cs
     kim: Test ve API oturumu
     dis: 'AI 27'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı. 6 Aralık: material.calibrate: çekme (yapısal çözücünün iki doğrulu yasası: E, akma, çekme dayanımı), ısınma (zaman sabiti, ısı taşınım katsayısı), sönüm (sönüm oranı, frekans) eğrilerinden değerler ve standart hataları.'
   - id: sentetik-veri
     baslik: 'Sentetik eğitim verisi üretimi'
     ayrinti: 'Nesne tespiti, bölütleme, 6B poz, derinlik, robot kontrolü, arıza tespiti, görsel gezinme, kavrama ve fizik tahmini için veri; COCO, YOLO, NumPy, HDF5, Parquet, ROS bag; ışık, kamera, malzeme ve gürültü projeyi değiştirmeden rastgeleleşir.'
