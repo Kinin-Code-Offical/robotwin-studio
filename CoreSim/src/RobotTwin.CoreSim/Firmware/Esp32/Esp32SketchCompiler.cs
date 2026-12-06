@@ -839,6 +839,18 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         private static readonly Dictionary<string, Dictionary<string, string>> Environments =
             new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
 
+        /// <summary>
+        /// [kurulum-arm64] The sketch is built for the process that loads it: ARM64 on Windows on ARM (an x64 DLL does not
+        /// load into an ARM64 process), x64 otherwise.
+        /// </summary>
+        internal static bool Arm64 => System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.Arm64;
+
+        // MSVC's environment script and compiler folder for this process: ARM64's own tools, else the x64-hosted ones that
+        // build for ARM64; x64's
+        private static readonly (string Script, string Bin)[] Kits = Arm64
+            ? new[] { ("vcvarsarm64.bat", Path.Combine("bin", "Hostarm64", "arm64")), ("vcvarsamd64_arm64.bat", Path.Combine("bin", "Hostx64", "arm64")) }
+            : new[] { ("vcvars64.bat", Path.Combine("bin", "Hostx64", "x64")) };
+
         public static string? FindVcVars(string? explicitPath)
         {
             if (!string.IsNullOrEmpty(explicitPath)) return File.Exists(explicitPath) ? explicitPath : null;
@@ -848,8 +860,11 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
             foreach (var install in VsWhereInstallations())
             {
-                string candidate = Path.Combine(install, "VC", "Auxiliary", "Build", "vcvars64.bat");
-                if (File.Exists(candidate) && HasCompiler(install)) return candidate;
+                foreach (var (script, bin) in Kits)
+                {
+                    string candidate = Path.Combine(install, "VC", "Auxiliary", "Build", script);
+                    if (File.Exists(candidate) && HasCompiler(install, bin)) return candidate;
+                }
             }
 
             foreach (var root in new[] { Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles) })
@@ -860,8 +875,11 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                     foreach (var edition in new[] { "BuildTools", "Community", "Professional", "Enterprise" })
                     {
                         string install = Path.Combine(root, "Microsoft Visual Studio", version, edition);
-                        string candidate = Path.Combine(install, "VC", "Auxiliary", "Build", "vcvars64.bat");
-                        if (File.Exists(candidate) && HasCompiler(install)) return candidate;
+                        foreach (var (script, bin) in Kits)
+                        {
+                            string candidate = Path.Combine(install, "VC", "Auxiliary", "Build", script);
+                            if (File.Exists(candidate) && HasCompiler(install, bin)) return candidate;
+                        }
                     }
                 }
             }
@@ -869,11 +887,11 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             return null;
         }
 
-        private static bool HasCompiler(string install)
+        private static bool HasCompiler(string install, string bin)
         {
             string tools = Path.Combine(install, "VC", "Tools", "MSVC");
             if (!Directory.Exists(tools)) return false;
-            return Directory.GetDirectories(tools).Any(v => File.Exists(Path.Combine(v, "bin", "Hostx64", "x64", "cl.exe")));
+            return Directory.GetDirectories(tools).Any(v => File.Exists(Path.Combine(v, bin, "cl.exe")));
         }
 
         private static IEnumerable<string> VsWhereInstallations()
@@ -951,8 +969,11 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         {
             if (env.TryGetValue("VCToolsInstallDir", out var tools))
             {
-                string direct = Path.Combine(tools, "bin", "Hostx64", "x64", exe);
-                if (File.Exists(direct)) return direct;
+                foreach (var (_, bin) in Kits)
+                {
+                    string direct = Path.Combine(tools, bin, exe);
+                    if (File.Exists(direct)) return direct;
+                }
             }
 
             if (env.TryGetValue("PATH", out var path))
