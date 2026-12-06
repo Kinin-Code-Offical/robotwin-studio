@@ -436,6 +436,25 @@ Yol haritasında: `fem-ag-iyilestirme` (çözücü tarafı) ve `fem-temas`'ın H
 
 **Kalan.** Bu inceltme henüz dayanım analizine bağlı değil; analiz delik ve köşelerde ızgara inceltmesini kullanıyor. Ayrıca `fem-ag-iyilestirme`'nin arayüz parçaları duruyor: kalite haritası, sınır koşullarının yüz seçimiyle girilmesi, modal ve dinamik sonuçların ayrıntılı görünümü.
 
+### Dayanım analizine bağlama denemesi (7 Aralık)
+
+Amaç: çalışmaya "ağı hataya göre incelt" anahtarı. Zienkiewicz–Zhu tahmini her turda ağı hatanın toplandığı yerde inceltir, son turun çözümü çalışmanın sonucu olur. Sabit düğüme değen elemanlar işaretlenmez, çünkü kenetin kenarı tekildir ve her turu kendine çeker. İki yol denendi, ikisi de gönderilmedi.
+
+**İkiye bölmeyle.** 25 × 40 × 1 mm'lik çeyrek plaka, R 5 mm delik, 3 mm ağ:
+
+- Tahmini hata turdan tura düştü (%3,45 → %0,65), ama Kt 2,52'den 2,27'ye indi (Peterson 3,133).
+- Sebep taban ağ. Tek hücre kalınlığındaki plakada deliğin bütün duvar düğümleri üst ya da alt yüzün üstünde. Izgaranın oturtması onları "yüzeyde" sayıp bırakıyor; delik 7 mm'ye varan bir çokgen kalıyor. İkiye bölme o yanlış biçimi inceltiyor.
+- Kenar düğümleri için bir öznitelik oturtması denendi. Düğüm, üstünde olduğu yüzlerin düzleminde tutuldu; yüzeyden kopuk komşu yüzlerin, kendi normalleri boyunca bulunan yüzeyine en küçük kareyle yaklaştırıldı. Taban delik %5–8'e kadar düzeldi. Ama ince elemanlar arasında eski düğümler yerinde kaldı, delik dalgalandı ve Kt 4,3–4,9'a çıktı.
+- Doğru yol ya inceltme sırasında düğüm düzgünleştirme (iç düğümleri yer açacak biçimde kaydırmak), ya da boyut alanıyla çalışan yapısız bir ağ üretici. İkisi de ayrı bir iş.
+
+**Izgara çizgileriyle** (`AdaptiveFem`, her turda yeniden ağlar). 100 × 50 × 5 mm plaka, Ø5 mm delik, 8 mm ağ:
+
+- %5 hedefle bir turda durdu, Kt 1,17 (Peterson 3,023). Bütün parçanın enerji normu yerel bir tepeyi göstermiyor.
+- %1 hedefle, yüklü ve sabit düğümlere değen elemanlar dışarıda bırakılınca üç turda Kt 2,95'e geldi (−%2,5).
+- Ama 432 elemandan 33 720'ye çıktı ve elemanların %15'i kötü biçimli oldu. Çizgiler bütün plakayı kesiyor; delikten uzakta 0,6 × 8 × 5 mm'lik hücreler kalıyor. Her çalışmada bu uyarıyı gösteren bir anahtar sanayi düzeyinde değil.
+
+**Kalan.** Çalışmaya bağlama, ya düğüm düzgünleştirmeli ikiye bölmeyi ya da yapısız ağ üreticiyi bekliyor. Bu denemeden giren tek düzeltme ikiye bölmede: bir sınır kenarının yüzeye oturan yeni düğümü, iki yarının her biri bütünün hacminin en az dörtte birini tutmuyorsa düz ortada kalır. Önceden yalnız işaretine bakılıyordu ve yüzey noktası başka bir düğüme yaklaşınca neredeyse yassı elemanlar doğuyordu: üçüncü turda ters dönmüş elemanlar, sıfır uzunluklu kenarlar. Hertz ve yerel inceltme sonuçları değişmedi (a 1,4848 mm, p₀ 21,418 GPa). Denemelerin kodu çalışma klasöründe saklı, gönderilmedi.
+
 ## Duran fiziğin uyuması {#fizik-uyku}
 
 Yol haritasında: `fizik-uyku`.

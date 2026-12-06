@@ -132,8 +132,10 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                         var e2 = (int[])el.Clone();
                         e1[Array.IndexOf(el, a)] = m;
                         e2[Array.IndexOf(el, b)] = m;
-                        double s = Math.Sign(TetVolume(Nodes[el[0]], Nodes[el[1]], Nodes[el[2]], Nodes[el[3]]));   // its own turn
-                        if (s * TetVolume(Nodes[e1[0]], Nodes[e1[1]], Nodes[e1[2]], Nodes[e1[3]]) <= 0 || s * TetVolume(Nodes[e2[0]], Nodes[e2[1]], Nodes[e2[2]], Nodes[e2[3]]) <= 0) sound = false;
+                        // each half keeps at least half the volume the straight middle gives it (half the whole's, its own
+                        // turn): a surface point near another node would leave a sliver
+                        double whole = TetVolume(Nodes[el[0]], Nodes[el[1]], Nodes[el[2]], Nodes[el[3]]);
+                        if (TetVolume(Nodes[e1[0]], Nodes[e1[1]], Nodes[e1[2]], Nodes[e1[3]]) / whole < 0.25 || TetVolume(Nodes[e2[0]], Nodes[e2[1]], Nodes[e2[2]], Nodes[e2[3]]) / whole < 0.25) sound = false;
                     }
 
                     if (sound || pass == 1) break;
