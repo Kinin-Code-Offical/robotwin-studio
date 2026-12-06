@@ -5244,9 +5244,12 @@ asamalar:
     alan: FEM
     oncelik: P3
     kim: Fizik oturumu
-    durum: yapilacak
+    baglanti: gelistirici/tasarim/fizik-0.14.md
+    durum: kismen
+    tarih: 2026-12-06
+    commit: 767acef4
     dis: '5.10'
-    kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Studies/PartStudy.cs:240 (doğrusal elastik, küçük yer değiştirme)
+    kanit: 'Ayrıntıları üç maddede: fem-buyuk bitti (toplam Lagrange, yay uzunluğu, elastikaya %0,2–1,2, dayanım analizinde büyük yer değiştirme), fem-plastik bitti (karma pekleşme, yük yolu, artık gerilme; esnek gövdeler kesit lifleriyle), fem-temas kısmen (sürtünmesiz temas, Hertz %2, cıvatalı plakalar VDI''ye %2,4; kalan: sürtünme)'
     not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı. fem-buyuk, fem-plastik ve fem-temas maddeleriyle ayrıntılandı. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
   - id: fem-buyuk
     baslik: 'Büyük yer değiştirme'
