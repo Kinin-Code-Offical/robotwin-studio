@@ -28,7 +28,7 @@ namespace RobotWin.FmuRuntime
         {
             public string Name = string.Empty;
             public string Resources = string.Empty;
-            public CircuitFmuModel Model = null!;
+            public IFmuModel Model = null!;
             public IntPtr Logger, Environment;
             public double Start;
             public bool Initialised;
@@ -42,6 +42,14 @@ namespace RobotWin.FmuRuntime
                 fixed (byte* n = name, c = cat, m = msg)
                     ((delegate* unmanaged[Cdecl]<IntPtr, byte*, int, byte*, byte*, void>)Logger)(Environment, n, status, c, m);
             }
+        }
+
+        /// <summary>[fmu-disa] A world when the resources hold one, else the circuit.</summary>
+        private static IFmuModel LoadModel(string resources)
+        {
+            if (!WorldFmuModel.IsWorld(resources)) return CircuitFmuModel.Load(resources, InterfaceJson.Default.CircuitFmuInterface, SchematicJson.Default.Schematic);
+            RobotTwin.CoreSim.Formats.RobotWinFormats.UseResolver(System.Text.Json.Serialization.Metadata.JsonTypeInfoResolver.Combine(WorldJson.Default, SchematicJson.Default));
+            return WorldFmuModel.Load(resources, WorldInterfaceJson.Default.WorldFmuInterface);
         }
 
         private static Instance? Of(IntPtr c) => c == IntPtr.Zero ? null : GCHandle.FromIntPtr(c).Target as Instance;
@@ -93,8 +101,8 @@ namespace RobotWin.FmuRuntime
             {
                 if (fmuType != 1) throw new InvalidOperationException("bu FMU yalnız ortak benzetimdir (fmi2CoSimulation)");
                 inst.Resources = ResourcePath(Utf8(resourceUri));
-                inst.Model = CircuitFmuModel.Load(inst.Resources, InterfaceJson.Default.CircuitFmuInterface, SchematicJson.Default.Schematic);
-                if (!string.Equals(inst.Model.Interface.Guid, Utf8(guid), StringComparison.OrdinalIgnoreCase))
+                inst.Model = LoadModel(inst.Resources);
+                if (!string.Equals(inst.Model.Guid, Utf8(guid), StringComparison.OrdinalIgnoreCase))
                     throw new InvalidOperationException("GUID modelDescription ile uyuşmuyor");
                 return GCHandle.ToIntPtr(GCHandle.Alloc(inst));
             }
@@ -108,7 +116,9 @@ namespace RobotWin.FmuRuntime
         [UnmanagedCallersOnly(EntryPoint = "fmi2FreeInstance", CallConvs = new[] { typeof(CallConvCdecl) })]
         public static void FreeInstance(IntPtr c)
         {
-            if (c != IntPtr.Zero) GCHandle.FromIntPtr(c).Free();
+            if (c == IntPtr.Zero) return;
+            if (Of(c)?.Model is IDisposable world) world.Dispose();   // [fmu-disa] a world's engine lets go
+            GCHandle.FromIntPtr(c).Free();
         }
 
         [UnmanagedCallersOnly(EntryPoint = "fmi2SetupExperiment", CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -137,7 +147,7 @@ namespace RobotWin.FmuRuntime
         [UnmanagedCallersOnly(EntryPoint = "fmi2Reset", CallConvs = new[] { typeof(CallConvCdecl) })]
         public static int Reset(IntPtr c) => Guard(c, "fmi2Reset", i =>
         {
-            i.Model = CircuitFmuModel.Load(i.Resources, InterfaceJson.Default.CircuitFmuInterface, SchematicJson.Default.Schematic);
+            i.Model = LoadModel(i.Resources);
             i.Initialised = false;
             return Ok;
         });

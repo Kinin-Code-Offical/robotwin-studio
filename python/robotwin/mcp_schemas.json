@@ -1500,6 +1500,47 @@
    "type": "object"
   }
  },
+ "world.export_fmu": {
+  "help": "{path (.fmu), inputs[] (actuator.mode: voltage|duty|speed|torque|angle, pin.PIN), outputs[] (sensor.field, object.x|y|z|vx|vy|vz|wx|wy|wz|roll|pitch|yaw, pin.PIN.voltage, time), step_s=0.01, firmware=false, name?, runtime? (robotwin_fmu.dll)} → {path, bytes, identifier, inputs[], outputs[]} — the loaded world as an FMI 2.0 co-simulation FMU: each communication step sets the inputs and runs the world; the names are checked by running the world once (errors: runtime_missing, invalid_param)",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "firmware": {
+     "default": "false",
+     "description": "firmware=false",
+     "type": "boolean"
+    },
+    "inputs": {
+     "description": "inputs[] (actuator.mode: voltage|duty|speed|torque|angle, pin.PIN)",
+     "type": "array"
+    },
+    "name": {
+     "description": "name?"
+    },
+    "outputs": {
+     "description": "outputs[] (sensor.field, object.x|y|z|vx|vy|vz|wx|wy|wz|roll|pitch|yaw, pin.PIN.voltage, time)",
+     "type": "array"
+    },
+    "path": {
+     "description": "path (.fmu)"
+    },
+    "runtime": {
+     "description": "runtime? (robotwin_fmu.dll)"
+    },
+    "step_s": {
+     "default": "0.01",
+     "description": "step_s=0.01",
+     "type": "number"
+    }
+   },
+   "required": [
+    "path",
+    "inputs",
+    "outputs"
+   ],
+   "type": "object"
+  }
+ },
  "world.graph": {
   "help": "{contacts=true} → {nodes[{id, name, kind}], edges[{a, b, kind: joint|cable|contact, id?, detail?}]} — what is joined, wired and touching what",
   "params": {

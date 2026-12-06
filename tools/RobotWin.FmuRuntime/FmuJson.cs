@@ -22,4 +22,18 @@ namespace RobotWin.FmuRuntime
     internal partial class InterfaceJson : JsonSerializerContext
     {
     }
+
+    /// <summary>[fmu-disa] A world, with the options its files are written with (camel case, enums as strings).</summary>
+    [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UseStringEnumConverter = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, WriteIndented = true)]
+    [JsonSerializable(typeof(RobotTwin.CoreSim.Sandbox.WorldDocument))]
+    internal partial class WorldJson : JsonSerializerContext
+    {
+    }
+
+    /// <summary>[fmu-disa] A world FMU's interface file.</summary>
+    [JsonSerializable(typeof(WorldFmuInterface))]
+    internal partial class WorldInterfaceJson : JsonSerializerContext
+    {
+    }
 }

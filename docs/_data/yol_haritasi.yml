@@ -5214,7 +5214,10 @@ asamalar:
     alan: Gerçek donanım
     oncelik: P2
     kim: Test ve API oturumu
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Fmi/WorldFmu.cs, tools/RobotWin.FmuRuntime/Fmi2Exports.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/WorldFmuTests.cs
+    not: '6 Aralık: world.export_fmu; FMI 2.0 ortak benzetim, girişler actuator.mode ve pin.PIN, çıkışlar sensör alanı, actuator alanı, gövde durumu, pin gerilimi, zaman. Motor ayrı süreç değil, FMU ikilisinin (NativeAOT robotwin_fmu.dll) içinde; dünya kaynak üreteçli JSON ile okunuyor. Kendi FMI 2.0 yükleyicimizle açılan FMU aynı dünyanın doğrudan koşusuyla bit bit aynı. Kalan: linux64 ikilisi (Linux makinede NativeAOT derlemesi), FMI 3.0.'
   - id: deney-csv-karsilastirma
     baslik: 'Deneysel CSV ile ve analitik referansla karşılaştırma'
     ayrinti: 'Ölçülmüş CSV verisi ve analitik denklem bir sonucun üstüne çizilir; fark, güven aralığı ve belirsizlik raporlanır.'

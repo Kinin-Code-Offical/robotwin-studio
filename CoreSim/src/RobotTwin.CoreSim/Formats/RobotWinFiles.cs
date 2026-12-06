@@ -67,6 +67,15 @@ namespace RobotTwin.CoreSim.Formats
             Converters = { new JsonStringEnumConverter() }
         };
 
+        /// <summary>
+        /// [fmu-disa] Metadata made ahead of time for the files' types, tried before reflection: a NativeAOT binary (the FMU
+        /// runtime) cannot make the serializer's generic types by reflection. Only before the first file is read or written.
+        /// </summary>
+        public static void UseResolver(System.Text.Json.Serialization.Metadata.IJsonTypeInfoResolver resolver)
+        {
+            if (!Json.IsReadOnly) Json.TypeInfoResolver = System.Text.Json.Serialization.Metadata.JsonTypeInfoResolver.Combine(resolver, new System.Text.Json.Serialization.Metadata.DefaultJsonTypeInfoResolver());
+        }
+
         internal static bool IsZip(string path)
         {
             using var fs = File.OpenRead(path);

@@ -140,7 +140,7 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(["project_compare", "project_map", "circuit_build", "circuit_run", "circuit_netlist", "circuit_voltage",
                           "circuit_sweep", "pcb_layout", "pcb_drc", "pcb_gerber", "model_get", "model_edit", "model_export",
                           "assembly_open", "assembly_save", "world_load", "world_parts", "world_edit", "world_describe", "world_pose",
-                          "world_graph", "world_save", "world_undo", "geometry_distance", "geometry_overlap", "geometry_mass",
+                          "world_graph", "world_save", "world_export_fmu", "world_undo", "geometry_distance", "geometry_overlap", "geometry_mass",
                           "geometry_raycast", "firmware_build", "sim_step", "sim_status", "sim_reset", "sim_profile", "sim_actuator",
                           "sim_events", "sim_run_until", "sim_realtime", "checkpoint_save", "checkpoint_restore", "checkpoint_list",
                           "sensor_read", "sensor_record", "sensor_slam", "sensor_fusion", "hardware_connect", "hardware_status", "hardware_disconnect",

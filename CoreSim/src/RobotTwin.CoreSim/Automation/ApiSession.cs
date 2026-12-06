@@ -506,6 +506,7 @@ namespace RobotTwin.CoreSim.Automation
             AddOverlayMethods();   // [deney-csv-karsilastirma] analysis.overlay (Automation/ApiSession.Overlay.cs)
             AddHilMethods();   // [hil-seri] [hil-zaman] hil.*, sim.realtime (Automation/ApiSession.Hil.cs)
             AddTwinMethods();   // [ikiz-ros-canli] twin.* (Automation/ApiSession.Twin.cs)
+            AddFmuExportMethods();   // [fmu-disa] world.export_fmu (Automation/ApiSession.Fmu.cs)
             AddProvenanceMethods();
             AddDiagnoseMethods();   // [deney-teshis] experiment.diagnose (Automation/ApiSession.Diagnose.cs)   // [bilimsel-iz] analysis.provenance, experiment.replay (Automation/ApiSession.Provenance.cs)   // [sensor-zaman-esit] sensors.record (Automation/ApiSession.SensorRecord.cs)   // [kosul-durdur] sim.run_until (Automation/ApiSession.RunUntil.cs)
             AddGeometryMethods();   // [geometri-sorgu] geometry.*, world.graph (Automation/ApiSession.Geometry.cs)

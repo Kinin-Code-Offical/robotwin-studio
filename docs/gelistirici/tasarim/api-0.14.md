@@ -149,6 +149,8 @@ elindeki donanımı ister; adımları `12-dogrulama.md`'ye eklenir.
 
 ### Dünyanın FMU olarak dışa aktarılması {#fmu-disa}
 
+Durum: kısmen (6 Aralık). Tasarımdan ayrılış: motor ayrı süreçte değil, devre FMU'sunun NativeAOT ikilisinde (aynı DLL; resources'ta world.json varsa dünya). Daha hızlı, kurulum istemiyor. Kalan: linux64 ikilisi (NativeAOT çapraz derlenemiyor, Linux makinede derlenmeli), FMI 3.0 dünya FMU'su.
+
 Yol haritasında: `fmu-disa` (P2). Devre FMU'su var (`fmu-export`). Dünya için FMI 2.0 co-simulation FMU'su:
 
 - `world.export_fmu {path, inputs: ["motor1.voltage", …], outputs: ["imu.ax", …], step_s}`.

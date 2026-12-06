@@ -68,6 +68,7 @@ sorunu yeniden üretir, nedenini bulur ve kaydedilen durumdan bir düzeltmeyi de
 | LiDAR'la 2B SLAM yapıp haritanın hatasını görmek | `fusion.slam` | `sensor_slam` |
 | Gerçek bir kartı seri hattan döngüye almak | `hil.connect` | `hardware_connect` |
 | Gerçek robotu canlı izlemek: ROS 2 eklem durumlarını simülasyonunkilerin yanında | `twin.shadow`, `twin.status` | `hardware_twin`, `hardware_twin_status` |
+| Dünyayı başka bir araca FMI 2.0 FMU olarak vermek | `world.export_fmu` | `world_export_fmu` |
 | Döngüdeki gerçek kartlar, gidiş-dönüş ve kayıplar | `hil.status` | `hardware_status` |
 | Gerçek kartı döngüden çıkarmak | `hil.disconnect` | `hardware_disconnect` |
 | Bilgisayarın seri portları | `hil.ports` | `hardware_ports` |

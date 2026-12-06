@@ -181,7 +181,7 @@ namespace RobotTwin.CoreSim.Fmi
     /// ideal source on every input net, the solver started at the operating point and stepped over each communication step
     /// with the inputs held.
     /// </summary>
-    public sealed class CircuitFmuModel
+    public sealed class CircuitFmuModel : IFmuModel
     {
         private readonly Schematic _schematic;
         private readonly Dictionary<uint, DcWaveform> _inputs = new Dictionary<uint, DcWaveform>();
@@ -196,6 +196,8 @@ namespace RobotTwin.CoreSim.Fmi
         }
 
         public CircuitFmuInterface Interface { get; }
+
+        public string Guid => Interface.Guid;
 
         public double Time { get; private set; }
 
