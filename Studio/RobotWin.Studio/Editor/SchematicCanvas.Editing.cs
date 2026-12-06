@@ -736,6 +736,21 @@ namespace RobotWin.Studio.Editor
             if (IsMouseOver) WireClick(false);
         }
 
+        /// <summary>
+        /// A part dragged from the library and let go over the sheet: placed where it was dropped (snapped), selected, and the
+        /// tool back to selecting.
+        /// </summary>
+        public void DropPlace(string presetOrPartId, Point at)
+        {
+            if (Simulating) return;
+            BeginPlace(presetOrPartId);
+            _mouse = at;
+            _mouseGrid = ToGrid(at);
+            if (_ghost != null) _ghost.Position = Snap(_mouseGrid);
+            PlaceGhost();
+            Tool = EditorTool.Select;
+        }
+
         private void PlaceGhost()
         {
             if (_ghost == null || _placePreset == null || Simulating) return;

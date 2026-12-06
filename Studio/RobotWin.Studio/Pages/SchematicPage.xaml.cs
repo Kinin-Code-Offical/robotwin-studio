@@ -246,19 +246,33 @@ namespace RobotWin.Studio.Pages
         {
         }
 
+        private PartPreset? _pressedPreset;   // the row the button went down on: a drag moves the list's selection with the pointer
+
+        private void OnPartListDown(object sender, MouseButtonEventArgs e) =>
+            _pressedPreset = (ItemsControl.ContainerFromElement(PartList, e.OriginalSource as DependencyObject) as ListBoxItem)?.DataContext as PartPreset;
+
         private void OnPartListClick(object sender, MouseButtonEventArgs e)
         {
-            if (PartList.SelectedItem is PartPreset preset)
+            var preset = _pressedPreset ?? PartList.SelectedItem as PartPreset;
+            _pressedPreset = null;
+            if (preset == null) return;
+            if (W.Simulation.IsActive)
             {
-                if (W.Simulation.IsActive)
-                {
-                    ShowToast("Parça eklemek için önce simülasyonu durdurun.");
-                    return;
-                }
-
-                Canvas.BeginPlace(preset.Id);
-                W.Status = $"{preset.Name}: tuvale tıklayarak yerleştirin (R döndür, Esc bitir)";
+                ShowToast("Parça eklemek için önce simülasyonu durdurun.");
+                return;
             }
+
+            if (!ReferenceEquals(PartList.SelectedItem, preset)) PartList.SelectedItem = preset;
+            // dragged from the list and let go over the sheet: it goes where it was dropped
+            var at = e.GetPosition(Canvas);
+            if (at.X >= 0 && at.Y >= 0 && at.X <= Canvas.ActualWidth && at.Y <= Canvas.ActualHeight)
+            {
+                Canvas.DropPlace(preset.Id, at);
+                return;
+            }
+
+            Canvas.BeginPlace(preset.Id);
+            W.Status = $"{preset.Name}: tuvale tıklayarak yerleştirin (R döndür, Esc bitir)";
         }
 
         // ================================================================ toolbar

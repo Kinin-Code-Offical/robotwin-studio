@@ -175,7 +175,7 @@
                         <TextBlock x:Name="LibraryCount" DockPanel.Dock="Right" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" Margin="10,0,2,0"/>
                         <ComboBox x:Name="CategoryBox" SelectionChanged="OnCategoryChanged"/>
                     </DockPanel>
-                    <ListBox x:Name="PartList" SelectionChanged="OnPartPicked" PreviewMouseLeftButtonUp="OnPartListClick">
+                    <ListBox x:Name="PartList" SelectionChanged="OnPartPicked" PreviewMouseLeftButtonDown="OnPartListDown" PreviewMouseLeftButtonUp="OnPartListClick">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <!-- [yogunluk] one line a part; its symbol large and its details in the hover preview -->

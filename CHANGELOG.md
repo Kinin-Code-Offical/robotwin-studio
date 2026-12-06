@@ -121,6 +121,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Circuit library drag:** a part dragged from the library onto the sheet is the one the drag started on (the list's selection no longer follows the pointer), and it lands where it was let go.
+- **Edit value from the context menu** opens the inline value box and keeps it open; the closing menu took the focus back and the box vanished before anything could be typed.
 - **Ctrl+, opens Settings:** a shortcut was split at every comma, so the comma key itself was never read and Ctrl+, did nothing.
 - **The cables table** shows a running world's current, load, voltage drop and loss right after each cable's name, and scrolls sideways in a narrow dock instead of cutting the values off; it follows every edit (a deleted part's cables leave it, an undo brings them back).
 - **Save As** opens beside the file, or in the projects folder for a new one, instead of the bare Documents folder.

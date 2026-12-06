@@ -290,7 +290,26 @@ namespace RobotWin.Studio.Pages
                 if (e.Key == Key.Enter) { Finish(true); e.Handled = true; }
                 else if (e.Key == Key.Escape) { Finish(false); e.Handled = true; }
             };
-            box.LostKeyboardFocus += (_, _) => Finish(true);
+            // it closes when the focus leaves it, but only once it has had it: opened from a context menu, the menu closing gave the
+            // focus back to the sheet just after the box took it, and the box closed before anything could be typed
+            var shown = DateTime.UtcNow;
+            box.LostKeyboardFocus += (_, _) =>
+            {
+                if (done) return;
+                if ((DateTime.UtcNow - shown).TotalMilliseconds < 500)
+                {
+                    // the menu that opened it handing its focus back: the box takes it again
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        if (done) return;
+                        box.Focus();
+                        box.SelectAll();
+                    }), System.Windows.Threading.DispatcherPriority.Input);
+                    return;
+                }
+
+                Finish(true);
+            };
             _inlineEditor = card;
             _overlay.Children.Add(card);
             Place(card, anchor.Left - 7, anchor.Top - 7);
@@ -298,7 +317,7 @@ namespace RobotWin.Studio.Pages
             {
                 box.Focus();
                 box.SelectAll();
-            }), System.Windows.Threading.DispatcherPriority.Input);
+            }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);   // after a closing menu hands its focus back
         }
 
         public void EditValueInline(SchematicPart part)
