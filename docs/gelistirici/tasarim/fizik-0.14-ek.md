@@ -671,3 +671,32 @@ Bulgular:
 - Açık: farkın kaynağı. Kıyastaki biçim ya da kanat çevresinde akışın çözümü olabilir.
 
 Sınama `FsiTests.PrescribedShapeDiagnostic`'te. Dakikalar sürdüğü için elle koşulur.
+
+## Render simülasyonunun gelişimi {#r-simulasyon}
+
+Durum: tasarım (6 Aralık). Kod yok.
+
+**Neden düz değil.** Analizin kanalları sabit hızda kaydedilir (`OutputRate`); zaman örnek sırasından çıkar. FFT, belirsizlik bandı (Monte Carlo zarfı) ve adım denetimi buna dayanır. Kanalların hızı olay anında değişirse üçü de bozulur.
+
+**1. Olay anlarında sıklaşan kayıt.** Ana kanallar sabit hızda kalır. Yanına zaman damgalı bir "yoğun kayıt" eklenir:
+
+- Bir çarpışma ya da arıza olayı geldiğinde, sonraki pencere (öntanım 50 ms) adımın k'da biri ile (öntanım 10) ilerletilir.
+- Seçili kanallar her alt adımda kendi zamanlarıyla ayrı bir listeye yazılır.
+- Olaydan önceki an, son olaydan bu yana tutulan halka arabelleğin son karesinden gelir. Geri sarmak gerekmez.
+- Grafikler ve video yoğun kaydı ana kanalın üstüne zamanıyla çizer.
+- FFT ve belirsizlik bandı yalnız ana kanalları okur.
+
+**2. Uzun render'da ara kayıt ve kaldığı yerden sürdürme.** İki yol:
+
+- (a) Tam durum kaydı. Fizik, devre, mikrodenetleyici, sıvı, ısı ve kablo durumunun bit bit yazılması gerekir. Bu, taşınan gercek-checkpoint maddesine bağlıdır.
+- (b) Belirlenimli yeniden koşu. Kaydın kendisi (kanallar, olaylar, alan kareleri) belirli aralıklarla diske yazılır. Sürdürmede dünya aynı tohumla kayıt anına dek kayıtsız ve hızlı modda yeniden koşulur, ardından kayda eklenir. Simülasyon belirlenimli olduğu için (altın izler bunu korur) sonuç aynıdır. Kazanç, kayıtların ve analizlerin yeniden yapılmamasıdır; adımlar yeniden atılır.
+
+Önerim (b), (a) gelince ona geçmek. Sürdürme, ara kayıt dosyasının dünyanın ve ayarların özeti tutmuyorsa reddedilir.
+
+**3. Gerilme ve akış çözümlerinin çekirdeklere dağılması.** FEM anları ve akış kareleri birbirinden bağımsızdır; deney toplu koşusu gibi çekirdeklere dağıtılır. Sonuçlar sırayla birleştirilir; sonuç, tek çekirdekteki koşuyla bit bit aynı kalmalı.
+
+**Doğrulama planı.**
+
+- Yoğun kayıtta, olay penceresinin içindeki değerler 1/k adımlı tam koşununkilerle bit bit aynı.
+- Sürdürülen render'ın kanalları, kesintisiz render'ınkilerle bit bit aynı.
+- Dağıtılmış FEM ve akış, tek çekirdektekiyle aynı.

@@ -5042,7 +5042,8 @@ asamalar:
     oncelik: P2
     kim: Fizik oturumu
     durum: yapilacak
-    not: '0.14''e taşınması önerildi: olay anlarında sıklaşan kayıt FFT, belirsizlik bandı ve adım denetimini değiştirir; kaldığı yerden sürdürme kaydın durumunu tümüyle saklamayı ister. 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla): başlanmadı.'
+    tarih: 2026-12-06
+    not: '0.14''e taşınması önerildi: olay anlarında sıklaşan kayıt FFT, belirsizlik bandı ve adım denetimini değiştirir; kaldığı yerden sürdürme kaydın durumunu tümüyle saklamayı ister. 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla): başlanmadı. 6 Aralık: fizik oturumundan Test ve API oturumuna geçti; tasarım yazıldı (fizik-0.14-ek.md#r-simulasyon): ana kanallar sabit hızda kalır, olay penceresinde zaman damgalı yoğun kayıt yanına eklenir; sürdürme önce belirlenimli yeniden koşuyla (kayıt diske, sürdürmede aynı tohumla kayıtsız koşup ekleme), tam durum kaydı gercek-checkpoint''''e bağlı; FEM anları ve akış kareleri çekirdeklere dağıtılır.'
   - id: fem-ag-iyilestirme
     baslik: 'FEM ağ iyileştirme, kalite haritası ve sınır koşulları'
     ayrinti: 'Otomatik ve bölgesel ağ iyileştirme, ağ kalite haritası, kullanıcının tanımladığı sınır koşulları (yer değiştirme, basınç, yay, sıcaklık); modal ve dinamik sonuçların ayrıntılı görünümü.'
@@ -5560,6 +5561,7 @@ asamalar:
     oncelik: P2
     durum: kismen
     tarih: 2026-12-06
+    commit: 35635605
     kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Cfd/LbmThermal3D.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/ConjugateHeat3DTests.cs
     kim: Fizik oturumu
     dis: 'H B.9, B.11'
