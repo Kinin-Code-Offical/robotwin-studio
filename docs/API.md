@@ -594,6 +594,8 @@ all take or none does, a reading back, a file the app opens.
 | `model.export` | `path` (.stl, .obj, .ply), `objects?` [] | `{path, triangles}`: a mesh in mm for a printer, or for a world (`add_body` takes a mesh file) |
 | `assembly.open` | – | the draft's assembly (its Montaj, or an empty one) as the session's world (as `world.describe`): build it with `world.edit` |
 | `assembly.save` | – | `{objects, joints}`: the world as it is now put back into the draft as its Montaj; `circuit.save` writes it into the .rwproj |
+| `assembly.fit` | `size_mm`, `fit` (hole/shaft: `H7/g6`, `H7/p6`, …), `hole_material?`, `shaft_material?`, `hole_c`=20, `shaft_c`=20 | `hole`, `shaft` {`class`, `lower_um`, `upper_um`}, `min_um`, `max_um` (the clearance; negative an interference), `kind` (clearance \| transition \| interference), `at_temperature?` {`min_um`, `max_um`, `kind`}: ISO 286's limits (IT5–IT11; shafts d e f g h js k m n p, holes D E F G H JS; to 500 mm) |
+| `assembly.tolerance` | `dims` [{`name?`, `nominal_mm`, `lower_mm`, `upper_mm` or `class` (an ISO 286 class at the nominal), `direction`=1 (−1 takes from the gap), `distribution`=normal \| uniform, `material?`, `temperature_c`=20}], `limit_mm`=0, `runs`=10000, `seed`=1 | `nominal_mm`, `mean_mm`, `worst` {`min_mm`, `max_mm`}, `rss` {`sigma_mm`, `min_mm`, `max_mm`, `below_limit`}, `monte_carlo` {`runs`, `mean_mm`, `sigma_mm`, `min_mm`, `max_mm`, `below_limit`}: a dimension chain's gap, each dimension grown from 20 °C by its material |
 
 ### A part's dynamic analysis
 

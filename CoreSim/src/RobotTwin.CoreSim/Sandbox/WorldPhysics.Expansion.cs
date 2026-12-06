@@ -85,7 +85,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 var hub = b != null ? NodeOf(b) : null;
                 if (shaft == null) continue;
                 double grows = shaft.Material.Alpha * (shaft.T - _ambient) - (hub != null ? hub.Material.Alpha * (hub.T - _ambient) : 0);
-                double interference = grows * d - BushClearance * d;
+                double interference = grows * d - FitClearance(wj, d);
                 if (!(interference > 0))
                 {
                     sj.FitFriction = 0;
@@ -98,6 +98,22 @@ namespace RobotTwin.CoreSim.Sandbox
                 double friction = bearing.Mu * p * Math.PI * d * d * d / 2;   // L = d
                 sj.FitFriction = double.IsFinite(friction) ? friction : 0;
             }
+        }
+
+        /// <summary>[tolerans-analiz] A plain bearing's diametral clearance (m): its ISO 286 fit's mean, else the bush's usual share of the bore.</summary>
+        internal static double FitClearance(WorldJoint j, double bore)
+        {
+            if (!string.IsNullOrWhiteSpace(j.Fit))
+                try
+                {
+                    var f = IsoFits.Fit(bore, j.Fit!);
+                    return (f.Min + f.Max) / 2;
+                }
+                catch (ArgumentException)
+                {
+                }
+
+            return BushClearance * bore;
         }
 
         private ThermalNode? NodeOf(SceneBody b) => _thermalByBody.TryGetValue(b, out var n) ? n : null;

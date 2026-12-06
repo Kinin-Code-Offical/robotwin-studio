@@ -5435,7 +5435,7 @@ asamalar:
     oncelik: P2
     durum: kismen
     tarih: 2026-12-06
-    commit: 676f6f29
+    commit: 1b9f0a75
     kanit: CoreSim/src/RobotTwin.CoreSim/Sandbox/WorldPhysics.Life.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/BearingLifeTests.cs
     kim: Test ve API oturumu
     dis: 'H B.7'
@@ -5467,10 +5467,12 @@ asamalar:
     ayrinti: 'Ölçü toleranslarının montaja ve harekete etkisi; ısıl genleşmeyle sıkışma.'
     alan: Fizik
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Mechanics/ToleranceStack.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/ToleranceStackTests.cs
     kim: Test ve API oturumu
     dis: 'H B.7, B.11'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık: Test ve API oturumuna geçti ve yapıldı. ISO 286 geçmeleri (IT5–IT11; d e f g h js k m n p milleri, D E F G H JS delikleri, 500 mmye dek), ölçü zinciri (en kötü durum, RSS, Monte Carlo, 20 °Cden ısıl büyüme), sıcaklıkta geçme; dünyada kaymalı yatağın Fiti ısıl sıkışma modelinin boşluğunu verir. Uygulamada Fiti seçecek alan (ana oturumun dosyaları) yok; belgede ve APIde.'
   - id: fem-burkulma
     baslik: 'FEM burkulma analizi'
     ayrinti: 'Doğrusal burkulma yükleri ve biçimleri.'

@@ -52,6 +52,7 @@ sorunu yeniden üretir, nedenini bulur ve kaydedilen durumdan bir düzeltmeyi de
 | Hazır bir dünya, dosya ya da JSON açmak; dünya kurmak ve düzenlemek | `world.load`, `world.edit`, `parts.list` | `world_load`, `api_call` |
 | İçinde ne olduğunu görmek | `world.describe`, `object.list`, `machine.list` | `world_describe` |
 | Aşınan parçaların ömürlerinden ne kadarını kullandığı: rulmanların L10'u | `world.life` | `world_life` |
+| Bir geçmenin sınırları ve bir ölçü zincirinin boşluğu: en kötü durum, RSS, Monte Carlo, ısıl genleşme | `assembly.fit`, `assembly.tolerance` | `assembly_fit`, `assembly_tolerance` |
 | Tek çağrıda etki edip gözlemek | `actions` ve `observe` ile `sim.step` | `sim_step` |
 | Sensör okumak (kamera resim olarak), eyleyici sürmek | `sensor.read`, `actuator.set`, `pin.write` | `sensor_read`, `sim_actuator` |
 | Aynı noktadan başka bir yol denemek | `sim.snapshot`, `sim.restore` (bit bit) | `checkpoint_save`, `checkpoint_restore` |

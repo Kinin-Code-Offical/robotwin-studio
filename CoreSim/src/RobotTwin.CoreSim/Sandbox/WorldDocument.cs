@@ -576,6 +576,13 @@ namespace RobotTwin.CoreSim.Sandbox
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public double BearingBore { get; set; }
 
+        /// <summary>
+        /// [tolerans-analiz] A plain bearing's fit as ISO 286 gives it ("H7/g6", "H7/p6"): its mean clearance at the bore
+        /// stands for the bush's usual 0.25 % (negative, an interference that presses at once); null for that.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public string? Fit { get; set; }
+
         public const string DrivePosition = "position";
         public const string DriveSpeedMode = "speed";
 

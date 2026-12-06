@@ -158,3 +158,39 @@ Durum: kısmen (6 Aralık). Dişli dişlerinin canlı yorulması yapıldı. Lehi
 - Lehim bağlantılarının ısıl çevrim yorulması: Coffin–Manson ya da Norris–Landzberg yalnız oran verir. Mutlak ömür için paket başına bir başvuru testi gerekir (IPC-9701).
 - Esnek gövdelerin canlı yorulması: kesitte işaretli gerilme gerekir; şimdiki okuma işaretsiz.
 - Kare aralığından hızlı titreşimin spektral yorulması (Dirlik).
+
+## Mekanik tolerans ve üretim hatası analizi {#tolerans-analiz}
+
+Durum: yapıldı (6 Aralık).
+
+**Model** (`Mechanics/ToleranceStack.cs`):
+
+- `IsoFits`: ISO 286-2'nin tabloları, µm cinsinden.
+  - IT5–IT11, 500 mm'ye dek.
+  - Millerin temel sapmaları: d, e, f, g, h için es; k (yalnız IT4–7), m, n, p için ei.
+  - A–H delikleri için EI = −es. JS ve js simetriktir.
+  - Bir geçmenin en küçük ve en büyük boşluğu ve türü: boşluklu, geçiş ya da sıkı.
+- `ToleranceStack`: bir ölçü zinciri. Her ölçünün yönü (±1), dağılımı ve ısıl büyümesi vardır.
+  - Normal dağılımda sınırlar ±3σ'ya, düzgün dağılımda genişlik/√12'ye karşılık gelir.
+  - Isıl büyüme ISO 1'in 20 °C'sinden: L·α·(T − 20).
+  - Sonuçlar: en kötü durum (yarı genişliklerin toplamı), RSS (σ² = Σσᵢ², bir sınırın altında kalma payı normal yasayla) ve tohumlu Monte Carlo.
+- Dünyada: kaymalı yatağın eklemi bir ISO geçmesi taşıyabilir (`WorldJoint.Fit`, örneğin "H7/g6"). Ortalama boşluğu, burcun %0,25'lik payının yerine ısıl sıkışma modeline girer (d20-17). Sıkı geçme soğukken de bastırır.
+
+**API.** `assembly.fit` ve `assembly.tolerance`. MCP araçları `assembly_fit` ve `assembly_tolerance`.
+
+**Doğrulama** (`ToleranceStackTests`):
+
+- Tabloların yayımlanmış sınırlarıyla karşılaştırma:
+  - Ø8 H7/g6 boşluğu 5–29 µm;
+  - Ø20 H7/p6 −35 … −1 µm (sıkı geçme);
+  - Ø50 H7/k6 geçiş geçmesi;
+  - Ø25 f7 −20/−41 µm;
+  - Ø20 G7 +7/+28 µm.
+- Dört ölçülü zincir, biri düzgün dağılımlı:
+  - en kötü durum 0,06–0,44 mm;
+  - 200 000 Monte Carlo koşusunun σ'sı RSS ile %0,03 içinde;
+  - 0,2 mm'nin altında kalma payı 0,0899, normal yasa 0,0881.
+- Isıl büyüme: 50 K sıcak çelik ile alüminyum arasında −55 µm.
+- Yatak geçmesi: H7/g6 Ø8'de 17 µm, H7/p6'da −12 µm.
+
+**Dışarıda.** K, M, N ve P deliklerinin Δ kuralı; IT4'ten ince ve IT11'den kaba dereceler. Uygulamada eklemin `Fit`'ini seçecek alan (ana oturumun dosyaları).

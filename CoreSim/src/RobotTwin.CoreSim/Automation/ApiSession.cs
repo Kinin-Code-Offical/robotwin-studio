@@ -507,6 +507,7 @@ namespace RobotTwin.CoreSim.Automation
             AddHilMethods();   // [hil-seri] [hil-zaman] hil.*, sim.realtime (Automation/ApiSession.Hil.cs)
             AddTwinMethods();   // [ikiz-ros-canli] twin.* (Automation/ApiSession.Twin.cs)
             AddLifeMethods();   // [rulman-asinma] world.life (Automation/ApiSession.Life.cs)
+            AddToleranceMethods();   // [tolerans-analiz] assembly.fit, assembly.tolerance (Automation/ApiSession.Tolerance.cs)
             AddFmuExportMethods();   // [fmu-disa] world.export_fmu (Automation/ApiSession.Fmu.cs)
             AddRecordMethods();   // [ai-rl-paralel-kalan] render.record, render.record_stop (Automation/ApiSession.Record.cs)
             AddProvenanceMethods();

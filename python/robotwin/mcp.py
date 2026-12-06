@@ -471,6 +471,8 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("model_export", "model.export", "Export a part model", False),
     ("assembly_open", "assembly.open", "Open an assembly", False),
     ("assembly_save", "assembly.save", "Save an assembly", False),
+    ("assembly_fit", "assembly.fit", "An ISO 286 fit's limits and clearance", True),
+    ("assembly_tolerance", "assembly.tolerance", "A dimension chain's tolerance stack-up", True),
     ("world_graph", "world.graph", "How the world's objects are joined", True),
     ("world_life", "world.life", "How much of their life the world's wearing parts used", True),
     ("world_save", "world.save", "Save the world", False),

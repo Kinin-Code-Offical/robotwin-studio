@@ -299,6 +299,40 @@
    "type": "object"
   }
  },
+ "assembly.fit": {
+  "help": "{size_mm, fit (hole/shaft: H7/g6, H7/p6, …), hole_material?, shaft_material?, hole_c=20, shaft_c=20} → {hole{class, lower_um, upper_um}, shaft{…}, min_um, max_um, kind: clearance|transition|interference, at_temperature?{min_um, max_um, kind}} — ISO 286's limits (IT5–IT11; shafts d e f g h js k m n p, holes D E F G H JS; to 500 mm), and the clearance once each part is at its temperature",
+  "params": {
+   "properties": {
+    "fit": {
+     "description": "fit (hole/shaft: H7/g6, H7/p6, …)"
+    },
+    "hole_c": {
+     "default": "20",
+     "description": "hole_c=20",
+     "type": "number"
+    },
+    "hole_material": {
+     "description": "hole_material?"
+    },
+    "shaft_c": {
+     "default": "20",
+     "description": "shaft_c=20",
+     "type": "number"
+    },
+    "shaft_material": {
+     "description": "shaft_material?"
+    },
+    "size_mm": {
+     "description": "size_mm"
+    }
+   },
+   "required": [
+    "size_mm",
+    "fit"
+   ],
+   "type": "object"
+  }
+ },
  "assembly.open": {
   "help": "→ describe — taslağın montajını (yoksa boş bir montajı) oturumun dünyası olarak açar; world.edit ile kurulur",
   "params": {
@@ -312,6 +346,37 @@
   "params": {
    "additionalProperties": false,
    "properties": {},
+   "type": "object"
+  }
+ },
+ "assembly.tolerance": {
+  "help": "{dims: [{name?, nominal_mm, lower_mm, upper_mm | class (an ISO 286 class at the nominal: g6, H7), direction=1 (−1 takes from the gap), distribution: normal|uniform = normal, material?, temperature_c=20}], limit_mm=0, runs=10000, seed=1} → {nominal_mm, mean_mm, worst{min_mm, max_mm}, rss{sigma_mm, min_mm, max_mm, below_limit}, monte_carlo{runs, mean_mm, sigma_mm, min_mm, max_mm, below_limit}} — a dimension chain's gap: worst case, root sum of squares (±3σ) and Monte Carlo, each dimension grown by its thermal expansion from 20 °C",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "dims": {
+     "description": "dims: [{name?, nominal_mm, lower_mm, upper_mm | class (an ISO 286 class at the nominal: g6, H7), direction=1 (−1 takes from the gap), distribution: normal|uniform = normal, material?, temperature_c=20}]",
+     "type": "array"
+    },
+    "limit_mm": {
+     "default": "0",
+     "description": "limit_mm=0",
+     "type": "number"
+    },
+    "runs": {
+     "default": "10000",
+     "description": "runs=10000",
+     "type": "number"
+    },
+    "seed": {
+     "default": "1",
+     "description": "seed=1",
+     "type": "number"
+    }
+   },
+   "required": [
+    "dims"
+   ],
    "type": "object"
   }
  },
