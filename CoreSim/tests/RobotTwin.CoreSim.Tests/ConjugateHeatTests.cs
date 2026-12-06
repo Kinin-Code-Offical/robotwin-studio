@@ -65,5 +65,43 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(nuWall, 7.54 * 0.96, 7.54 * 1.04);
             Assert.InRange(nu, 7.54 * 0.95, 7.54 * 1.07);   // the lattice's slight compressibility: Σu falls 6 % along the channel, which the balance reads as heat
         }
+
+        /// <summary>
+        /// [cht] A solid layer at 1 beside a still fluid layer at 0, sealed all round: the heat it holds stays, and they settle at
+        /// the heat-capacity-weighted mean R/(R + 1), R = ρc_s/ρc_f (not ½, which a common ρc would give); the steady flux
+        /// between fixed walls does not change with R.
+        /// </summary>
+        [Theory]
+        [InlineData(1.0)]
+        [InlineData(3.0)]
+        [InlineData(10.0)]
+        public void ASealedSolidAndFluidSettleAtTheirHeatCapacitiesMean(double ratio)
+        {
+            const int nx = 4, ny = 40;
+            var flow = new Lbm2D(nx, ny, 0.8, 0);
+            for (int x = 0; x < nx; x++)
+                for (int y = 0; y < 20; y++) flow.Solid[flow.Index(x, y)] = true;
+            flow.Initialise(0, 0);
+            var heat = new LbmThermal2D(flow, 0.05, 0.05) { SolidHeatCapacityRatio = ratio, Left = ThermalSide.Periodic, Right = ThermalSide.Periodic, Bottom = ThermalSide.Insulated, Top = ThermalSide.Insulated };
+            heat.Initialise(0);
+            for (int x = 0; x < nx; x++)
+                for (int y = 0; y < 20; y++) heat.Temperature[heat.Index(x, y)] = 1;
+            heat = Reseed(heat, flow, ratio);
+            double h0 = heat.Enthalpy();
+            heat.Step(80000);
+            double expected = ratio / (ratio + 1), t = heat.Temperature[heat.Index(1, 30)];
+            _out.WriteLine($"ρc ratio {ratio}: settles at {t:0.00000} ({expected:0.00000}), heat held {heat.Enthalpy() / h0:0.0000000} of the start");
+            Assert.InRange(t, expected - 0.002, expected + 0.002);
+            Assert.InRange(heat.Enthalpy() / h0, 0.9999, 1.0001);
+        }
+
+        private static LbmThermal2D Reseed(LbmThermal2D heat, Lbm2D flow, double ratio)
+        {
+            // a fresh field whose populations start in equilibrium with the solid at 1 and the fluid at 0
+            var t = (double[])heat.Temperature.Clone();
+            var fresh = new LbmThermal2D(flow, 0.05, 0.05) { SolidHeatCapacityRatio = ratio, Left = heat.Left, Right = heat.Right, Bottom = heat.Bottom, Top = heat.Top };
+            fresh.Initialise(t);
+            return fresh;
+        }
     }
 }

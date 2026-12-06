@@ -471,3 +471,15 @@ Dünyaya bağlandı.
 
 - İtki düşüşünün kendisi: nicel ve yayımlanmış bir yasa bulunamadı. %25'in ötesi yalnız bildirilir.
 - Serinin sayısal açık su tablosuyla noktasal karşılaştırma: tablo bulunamadı. Katsayılar, terim sayıları ve eğrinin fiziksel biçimiyle sınandı.
+
+### Geçici hal (cht, ikinci adım)
+
+Korunan nicelik artık entalpidir: H = ρc·T, akışkanın ρc'si birim alınır.
+
+- Dinlenme dağılımı ρc·T − (1 − w₀)·T değerini alır; hareketli dağılımlar w·T·(1 + 3c·u) olarak kalır.
+- Isı akısı yine −k·∇T'dir; iletkenlik hücre başına k = c_s²(τ − ½).
+- Katının ısı sığası oranı `SolidHeatCapacityRatio` ile verilir. Dinlenme dağılımının pozitif kalması için oran en az ⅔ olmalıdır.
+
+**Doğrulama** (`ASealedSolidAndFluidSettleAtTheirHeatCapacitiesMean`). Her yanı yalıtılmış iki katman: katı 1'de, akışkan 0'da başlar. R = 1, 3 ve 10 için ortak sıcaklık R/(R + 1)'e 5 basamakla oturur. Isı başlangıçtakiyle birebir aynı kalır. Kararlı hal sonuçları değişmedi.
+
+**Kalan.** Analizin akış çözümüne ve dünyanın ısıl ağına bağlanma: parçanın akıştan aldığı ısı taşınım katsayısı. Bir de 3B çözücü.

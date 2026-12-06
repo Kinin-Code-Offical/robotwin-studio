@@ -23,8 +23,10 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
     /// both the fluid and the solid cells (D2Q5 advection–diffusion lattice Boltzmann, g_eq = w·T·(1 + 3·c·u), relaxation
     /// τ = 3α + ½ per cell from its own diffusivity). The solid cells have no velocity and conduct with theirs, so the heat
     /// the flow brings goes into the part and the part's into the flow through the same field, flux and temperature
-    /// continuous across the interface for a common ρc (the steady state depends on the conductivities only: set each
-    /// region's α as its k over a common ρc). Lattice units, as the flow solver's.
+    /// continuous across the interface. The conserved quantity is the enthalpy H = ρc·T (the fluid's ρc the unit): the rest
+    /// population takes ρc·T − (1 − w₀)·T and the moving ones w·T·(1 + 3·c·u), so a solid of another heat capacity
+    /// (<see cref="SolidHeatCapacityRatio"/>) stores what it should while the flux stays −k·∇T, k = c_s²(τ − ½) per cell
+    /// (the fluid's α, the solid's α·ρc_s/ρc_f). Lattice units, as the flow solver's.
     /// </summary>
     public sealed class LbmThermal2D
     {
@@ -56,6 +58,11 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
 
         public double SolidDiffusivity { get; set; }
 
+        /// <summary>[cht] The solid's volumetric heat capacity over the fluid's, ρc_s/ρc_f (1: alike). At least ⅔ keeps the rest population positive.</summary>
+        public double SolidHeatCapacityRatio { get; set; } = 1;
+
+        private double CapacityOf(int i) => _flow.Solid[i] ? SolidHeatCapacityRatio : 1;
+
         public double[] Temperature { get; }
 
         public ThermalSide Left { get; set; } = ThermalSide.Fixed;
@@ -70,11 +77,20 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
 
         public void Initialise(double t)
         {
+            var all = new double[Nx * Ny];
+            Array.Fill(all, t);
+            Initialise(all);
+        }
+
+        /// <summary>Each cell at its own temperature, its populations in equilibrium at rest.</summary>
+        public void Initialise(double[] t)
+        {
             int n = Nx * Ny;
             for (int i = 0; i < n; i++)
             {
-                Temperature[i] = t;
-                for (int q = 0; q < 5; q++) _g[q * n + i] = W[q] * t;
+                Temperature[i] = t[i];
+                for (int q = 1; q < 5; q++) _g[q * n + i] = W[q] * t[i];
+                _g[i] = CapacityOf(i) * t[i] - (1 - W[0]) * t[i];
             }
         }
 
@@ -94,7 +110,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         public void Step(int count = 1)
         {
             int nx = Nx, ny = Ny, n = nx * ny;
-            double tauF = 3 * FluidDiffusivity + 0.5, tauS = 3 * SolidDiffusivity + 0.5;
+            double tauF = 3 * FluidDiffusivity + 0.5, tauS = 3 * SolidDiffusivity * SolidHeatCapacityRatio + 0.5;   // k = α·ρc in the fluid's units
             for (int step = 0; step < count; step++)
             {
                 // collide in place
@@ -103,7 +119,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                     double t = Temperature[i], ux = Velocity(i, out double uy), omega = 1 / (_flow.Solid[i] ? tauS : tauF);
                     for (int q = 0; q < 5; q++)
                     {
-                        double eq = W[q] * t * (1 + 3 * (Cx[q] * ux + Cy[q] * uy));
+                        double eq = q == 0 ? CapacityOf(i) * t - (1 - W[0]) * t : W[q] * t * (1 + 3 * (Cx[q] * ux + Cy[q] * uy));
                         _g[q * n + i] += omega * (eq - _g[q * n + i]);
                     }
                 }
@@ -152,12 +168,20 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                 {
                     double t = 0;
                     for (int q = 0; q < 5; q++) t += _g[q * n + i];
-                    Temperature[i] = t;
+                    Temperature[i] = t / CapacityOf(i);   // the enthalpy over the cell's heat capacity
                 }
             }
         }
 
         public int Index(int x, int y) => y * Nx + x;
+
+        /// <summary>[cht] The heat it holds, Σ ρc·T over the cells (the fluid's ρc the unit, per unit depth).</summary>
+        public double Enthalpy()
+        {
+            double h = 0;
+            for (int i = 0; i < Temperature.Length; i++) h += CapacityOf(i) * Temperature[i];
+            return h;
+        }
 
         /// <summary>The flow-weighted (bulk) temperature over column <paramref name="x"/>: Σu·T / Σu over its fluid cells.</summary>
         public double BulkTemperature(int x)

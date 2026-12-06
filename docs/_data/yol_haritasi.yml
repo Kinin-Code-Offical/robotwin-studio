@@ -5538,11 +5538,10 @@ asamalar:
     oncelik: P2
     durum: kismen
     tarih: 2026-12-06
-    commit: a4b00270
     kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Cfd/LbmThermal2D.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/ConjugateHeatTests.cs
     kim: Fizik oturumu
     dis: 'H B.9, B.11'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık (Test ve API oturumu): 2B akış ızgarasında konjuge ısı aktarımı (LbmThermal2D: D2Q5 taşınım–yayınım, hücre başına yayınırlık, katıda iletim; sabit sıcaklık, yalıtım, periyodik, çıkış kenarları). Katı + durgun akışkan katmanında akı seri dirençle birebir, arayüz sıcaklığı 0,9091; sıcak levhalar arasında tam gelişmiş akışta duvar gradyanından Nu 7,70 (Shah & London 7,54, +%2,2). Kalan: ortak ρc varsayımı (kararlı hal yalnız k''''ye bağlı; geçici hal için ρc oranı), 3B, dünyadaki parçalara (ısıl ağ) ve analiz akışına (cfd) bağlanması.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık (Test ve API oturumu): 2B akış ızgarasında konjuge ısı aktarımı (LbmThermal2D: D2Q5 taşınım–yayınım, hücre başına yayınırlık, katıda iletim; sabit sıcaklık, yalıtım, periyodik, çıkış kenarları). Katı + durgun akışkan katmanında akı seri dirençle birebir, arayüz sıcaklığı 0,9091; sıcak levhalar arasında tam gelişmiş akışta duvar gradyanından Nu 7,70 (Shah & London 7,54, +%2,2). Kalan: ortak ρc varsayımı (kararlı hal yalnız k''''ye bağlı; geçici hal için ρc oranı), 3B, dünyadaki parçalara (ısıl ağ) ve analiz akışına (cfd) bağlanması. 6 Aralık, sonra: geçici hal: korunan nicelik entalpi H = ρc·T (dinlenme dağılımı ρc·T − (1 − w₀)·T), katının ρc oranı SolidHeatCapacityRatio, iletkenlik k = α·ρc; yalıtılmış katı + akışkan katmanı R/(R + 1)''''e 5 basamakla oturur (R 1, 3, 10), ısı birebir korunur; kararlı hal sonuçları değişmedi. Kalan: analizin akış çözümüne (AnalysisRun.Air) ve dünyanın ısıl ağına bağlanması (parçanın akıştan aldığı ısı taşınım katsayısı), 3B.'
   - id: gemi-kararlilik
     baslik: 'Yüzen sistemlerin kararlılığı'
     ayrinti: 'Metasentrik yükseklik, doğrultma momenti eğrisi ve devrilme açısı.'
@@ -5576,6 +5575,7 @@ asamalar:
     oncelik: P2
     durum: kismen
     tarih: 2026-12-06
+    commit: c6931899
     kanit: CoreSim/src/RobotTwin.CoreSim/Aero/WageningenB.cs, CoreSim/src/RobotTwin.CoreSim/Mechanics/World3D.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/WageningenTests.cs
     kim: Fizik oturumu
     dis: 'H B.10'
