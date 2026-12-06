@@ -393,6 +393,8 @@ Durum: yapıldı (6 Aralık). Patlatma, dünyanın kayıtlı patlatma adımları
 
 ### Olay renderı: kayıt ayarı ve düğüm başına renk {#render-olay-kalan}
 
+Durum: yapıldı (6 Aralık). Ayarlar `sim.record` yöntemi yerine `analysis.run`ın var olan `record` seçeneğinde; kumaşın ayrı hızı yok (kanallarla, `rate`).
+
 - `sim.record {heat_hz, liquid_hz, cable_hz, cloth_hz, memory_mb}`; sınır dolunca seyreltme (her ikinci kare), olay `record.thinned`.
 - Gerilme ve sıcaklık düğüm başına (köşe rengi, üçgen içinde ara değer); parçanın tek rengi yalnız düğümsüz parçalar için.
 

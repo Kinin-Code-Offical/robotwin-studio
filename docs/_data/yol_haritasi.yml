@@ -5842,9 +5842,11 @@ asamalar:
     ayrinti: 'Isı ızgaraları, sıvı, kablo ve kumaş geçmişinin kayıt hızı ve bellek sınırı (record); gerilme ve sıcaklık pikselde, düğüm başına renk (bugün parça başına tek renk).'
     alan: API ve Headless
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/AnalysisRun.cs (HistoryBytes, Thin), CoreSim/tests/RobotTwin.CoreSim.Tests/RecordHistoryTests.cs
     kim: Test ve API oturumu
-    not: 'render-olay''ın 0.13''te kalan kısmı (6 Aralık).'
+    not: 'render-olay''ın 0.13''te kalan kısmı (6 Aralık). 6 Aralık: analysis.run record liquid_hz, heat_hz, cable_hz, memory_mb (aşılınca seyreltme, record_thinned olayı); analysis.frame temperature katmanında sıcaklık alanlı parça hücrelerinden nokta nokta. Gerilme düğüm başına 0.13''te gelmişti. Kumaş geçmişi kanallarla (rate) kaydedilir.'
   - id: analiz-katmanlari-kalan
     baslik: 'Analiz katmanları: kalan büyüklükler'
     ayrinti: 'Birim şekil değiştirme, ısı akısı, basınç, asal gerilmeler, akım yoğunluğu ve gerilim düşümü, titreşim biçimleri, kaldırma merkezi; çizgilerin örtülmesi.'

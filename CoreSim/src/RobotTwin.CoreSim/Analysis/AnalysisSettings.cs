@@ -91,6 +91,13 @@ namespace RobotTwin.CoreSim.Analysis
 
         public int ThermalFrames { get; set; } = 40;
 
+        /// <summary>[render-olay-kalan] The replay's histories: frames per second of the liquids (with their vapour and pressure), the heat fields and the cables, and how much memory they may take before every second frame goes.</summary>
+        public double LiquidHz { get; set; } = 60;
+
+        public double HeatHz { get; set; } = 60;
+        public double CableHz { get; set; } = 60;
+        public double HistoryMemoryMb { get; set; } = 1024;
+
         // ------------------------------------------------ aerodynamics
         public bool Aero { get; set; }
         public string? AeroObject { get; set; }
@@ -285,6 +292,10 @@ namespace RobotTwin.CoreSim.Analysis
                 ["convection_h"] = ConvectionH,
                 ["thermal_extend"] = ThermalExtend,
                 ["thermal_frames"] = ThermalFrames,
+                ["liquid_hz"] = LiquidHz,
+                ["heat_hz"] = HeatHz,
+                ["cable_hz"] = CableHz,
+                ["history_memory_mb"] = HistoryMemoryMb,
                 ["aero"] = Aero,
                 ["aero_object"] = AeroObject,
                 ["aero_speed"] = AeroSpeed,
@@ -337,6 +348,10 @@ namespace RobotTwin.CoreSim.Analysis
                 ConvectionH = D("convection_h", 10),
                 ThermalExtend = D("thermal_extend", 0),
                 ThermalFrames = I("thermal_frames", 40),
+                LiquidHz = D("liquid_hz", 60),
+                HeatHz = D("heat_hz", 60),
+                CableHz = D("cable_hz", 60),
+                HistoryMemoryMb = D("history_memory_mb", 1024),
                 Aero = B("aero", false),
                 AeroObject = S("aero_object"),
                 AeroSpeed = D("aero_speed", 2),

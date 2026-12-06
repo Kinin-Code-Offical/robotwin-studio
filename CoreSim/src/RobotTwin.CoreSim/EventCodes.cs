@@ -195,6 +195,7 @@ namespace RobotTwin.CoreSim
         public const string RealtimeCaughtUp = "realtime_caught_up";
         public const string RemotePlcLost = "remote_plc_lost";
         public const string RemotePlcBack = "remote_plc_back";
+        public const string RecordThinned = "record_thinned";
 
         /// <summary>Every code with a line in English on what it means.</summary>
         public static IReadOnlyDictionary<string, string> Descriptions { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -375,7 +376,8 @@ namespace RobotTwin.CoreSim
             [RealtimeBehind] = "The run locked to the wall clock fell behind it by more than its limit; the value is the lag in ms.",
             [RealtimeCaughtUp] = "The run locked to the wall clock is back within its lag limit.",
             [RemotePlcLost] = "The real PLC standing in for a world PLC over Modbus TCP stopped answering; the world PLC's outputs are off.",
-            [RemotePlcBack] = "The real PLC standing in for a world PLC over Modbus TCP answers again."
+            [RemotePlcBack] = "The real PLC standing in for a world PLC over Modbus TCP answers again.",
+            [RecordThinned] = "The analysis's record reached its memory limit: every second frame of the liquid, heat and cable history was dropped and their rates halved."
         };
 
         /// <summary>

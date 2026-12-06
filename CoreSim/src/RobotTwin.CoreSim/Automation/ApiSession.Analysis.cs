@@ -22,9 +22,12 @@ namespace RobotTwin.CoreSim.Automation
     {
         private AnalysisResult? _analysis;
 
+        /// <summary>The last analysis.run's result (for tests and an embedding host).</summary>
+        public AnalysisResult? LastAnalysis => _analysis;
+
         private void AddAnalysisMethods()
         {
-            Add("analysis.run", "{seconds=2, accuracy: fast|standard|fine|reference = standard, rate=200, stress?: bool | [id], thermal?: bool | [id], firmware?, fem?{method: auto|tet|beam, element_mm, cells, instants, mesh_check, modal}, heat?{cell_mm, convection_h, extend_s, frames}, cfd?: bool | {object, speed_m_s, axis, three_d, tunnel, direction_deg, elevation_deg, resolution, passes, smagorinsky, follow}, record?{bodies, joints, circuit, nodes}, uncertainty_runs?, time_step_check?, order_check?} → özet", RunAnalysis);
+            Add("analysis.run", "{seconds=2, accuracy: fast|standard|fine|reference = standard, rate=200, stress?: bool | [id], thermal?: bool | [id], firmware?, fem?{method: auto|tet|beam, element_mm, cells, instants, mesh_check, modal}, heat?{cell_mm, convection_h, extend_s, frames}, cfd?: bool | {object, speed_m_s, axis, three_d, tunnel, direction_deg, elevation_deg, resolution, passes, smagorinsky, follow}, record?{bodies, joints, circuit, nodes, liquid_hz=60, heat_hz=60, cable_hz=60, memory_mb=1024}, uncertainty_runs?, time_step_check?, order_check?} → özet", RunAnalysis);
             Add("analysis.compare", "{path (.csv, .mcap, .db3, .log), format?: csv|mcap|db3|serial, topics?[], time_column=time, channels: {column: channel}, tolerance?: {column: rms}, offset_s?, max_lag_s=0.5, out?} → {passed, channels:[{column, channel, samples, bias, rms, max_error, max_error_time, nrms, correlation, lag_s, tolerance, passed}], files}", CompareRecording);
             Add("analysis.channels", "{prefix?, group?, max=2000} → [{name, label, unit, group, count}]", p =>
             {
@@ -435,12 +438,17 @@ namespace RobotTwin.CoreSim.Automation
                 s.AeroObject = world.Objects.FirstOrDefault(o => !o.IsStatic && (o.Kind == WorldObjectKind.Body || o.Kind == WorldObjectKind.Model))?.Id
                                ?? throw ApiException.BadParam("cfd", "no body moves in this world: give cfd.object, or cfd.three_d");
 
-            if (Options(p, "record", "bodies", "joints", "circuit", "nodes") is { } rec)
+            if (Options(p, "record", "bodies", "joints", "circuit", "nodes", "liquid_hz", "heat_hz", "cable_hz", "memory_mb") is { } rec)
             {
                 s.RecordBodies = J.Bool(rec, "bodies", s.RecordBodies);
                 s.RecordJoints = J.Bool(rec, "joints", s.RecordJoints);
                 s.RecordCircuit = J.Bool(rec, "circuit", s.RecordCircuit);
                 s.RecordNodes = J.Bool(rec, "nodes", s.RecordNodes);
+                // [render-olay-kalan] the replay's histories: their rates and the memory they may take
+                if (J.Num(rec, "liquid_hz", 0.1, 1000) is { } lhz) s.LiquidHz = lhz;
+                if (J.Num(rec, "heat_hz", 0.1, 1000) is { } hhz) s.HeatHz = hhz;
+                if (J.Num(rec, "cable_hz", 0.1, 1000) is { } chz) s.CableHz = chz;
+                if (J.Num(rec, "memory_mb", 0.01, 65536) is { } mb) s.HistoryMemoryMb = mb;
             }
 
             if (J.Num(p, "uncertainty_runs", 0, 1000) is { } runs) s.UncertaintyRuns = (int)runs;

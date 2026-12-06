@@ -186,7 +186,22 @@ namespace RobotTwin.CoreSim.Automation
                 replay.Replay.Deformed = id => parts.TryGetValue(id, out var m) && m.Mesh != null ? (m.Mesh, TintOf(id), m.Colours) : null;
             }
 
-            var reading = RayCamera.Render(replay, eye, LookAt(eye, target), w, h, fov, max, output, null, "analysis", tint, J.Bool(p, "shadows", true));
+            // [render-olay-kalan] a part with a temperature field is coloured point by point from its cells, not in one colour
+            Func<SceneBody?, Vec3, (double R, double G, double B)?>? tintAt = null;
+            var heatLayer = layers.FirstOrDefault(l => l.Kind == "temperature");
+            if (heatLayer.Kind != null && r.HeatFields.Count > 0)
+            {
+                var tracks = r.HeatFields.Where(f => f.Frames.Count > 0).ToDictionary(f => f.ObjectId, StringComparer.OrdinalIgnoreCase);
+                tintAt = (body, point) =>
+                {
+                    if (body == null || replay.ObjectOf(body) is not { } o || !tracks.TryGetValue(o.Id, out var f)) return null;
+                    var local = body.Orientation.InverseRotate(point - body.Position);   // the field's grid is in its body's frame
+                    double v = f.Cell(f.Grid.CellAt(local), time);
+                    return double.IsFinite(v) ? LayerColour("temperature", v, heatLayer.Low, heatLayer.High, heatLayer.Palette, heatLayer.Log) : null;
+                };
+            }
+
+            var reading = RayCamera.Render(replay, eye, LookAt(eye, target), w, h, fov, max, output, null, "analysis", tint, J.Bool(p, "shadows", true), tintAt: tintAt);
             // [analiz-katmanlari] the contact forces as arrows, the streamlines as lines, over the colour picture
             var legend = new JsonArray(layers.Select(l => (JsonNode)new JsonObject
             {

@@ -904,7 +904,8 @@ namespace RobotTwin.CoreSim.Automation
 
         public static JsonObject Render(SimRunner runner, Vec3 p, Quat q, int w, int h, double fovDeg, double max, CameraOutput output, string? ignore, string frame,
             Func<SceneBody?, (double R, double G, double B)?>? tint = null, bool shadows = false, Vec3? lightTo = null, double exposure = 1, LensDistortion lens = default,
-            double orthoHeight = 0, ISet<string>? hidden = null, (Vec3 Point, Vec3 Normal)? section = null)
+            double orthoHeight = 0, ISet<string>? hidden = null, (Vec3 Point, Vec3 Normal)? section = null,
+            Func<SceneBody?, Vec3, (double R, double G, double B)?>? tintAt = null)
         {
             double fov = fovDeg * Math.PI / 180;
             // [render-kamera] an orthographic camera: parallel rays from a plane orthoHeight high, the pixels that many metres apart
@@ -1133,7 +1134,8 @@ namespace RobotTwin.CoreSim.Automation
                         }
                         else
                         {
-                            (r, g, b) = tint?.Invoke(at.Body) ?? runner.ColorOf(at.Body);
+                            // [render-olay-kalan] a colour at the very point (a part's temperature field), else the body's
+                            (r, g, b) = tintAt?.Invoke(at.Body, at.Point) ?? tint?.Invoke(at.Body) ?? runner.ColorOf(at.Body);
                         }
 
                         return Lit((r, g, b), at, ray);

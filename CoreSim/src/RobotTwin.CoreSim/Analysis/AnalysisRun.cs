@@ -70,7 +70,10 @@ namespace RobotTwin.CoreSim.Analysis
                 RecordPoses(runner.Physics, result.Channels, poses, world);
                 RecordFieldEffects(runner.Physics, result.Channels, world);   // [render-yeni-fizik]
                 // [liquid] the particles at up to 60 frames per second for the replay
-                int liquidStride = Math.Max(1, (int)Math.Round(s.OutputRate / 60.0));
+                // [render-olay-kalan] each history at its own rate (record.liquid_hz, heat_hz, cable_hz), thinned to fit memory_mb
+                int Stride(double hz) => Math.Max(1, (int)Math.Round(s.OutputRate / Math.Max(0.1, hz)));
+                int liquidStride = Stride(s.LiquidHz), fieldStride = Stride(s.HeatHz), cableStride = Stride(s.CableHz);
+                int thinned = 0;
                 var liquids = new List<LiquidTrack>();
                 if (runner.Physics != null)
                     foreach (var l in runner.Physics.Liquids)
@@ -93,9 +96,11 @@ namespace RobotTwin.CoreSim.Analysis
                 if (runner.Physics != null)
                     foreach (var c in world.Cables)
                         if (runner.Physics.CablePoints(c.Id) != null) cables.Add(new CableTrack { CableId = c.Id });
-                void RecordLiquids()
+                void RecordLiquids(bool liquid = true, bool heat = true, bool cable = true)
                 {
                     if (runner.Physics == null) return;
+                    if (liquid)
+                    {
                     // [vapour] a liquid made during the run (the room's dew falling with no water in the world) from its first frame
                     for (int k = liquids.Count; k < runner.Physics.Liquids.Count; k++)
                     {
@@ -106,15 +111,18 @@ namespace RobotTwin.CoreSim.Analysis
                     for (int k = 0; k < liquids.Count; k++) liquids[k].Add(runner.Time, runner.Physics.Liquids[k].Body.Snapshot());
                     vapour?.Add(runner.Time, runner.Physics.Vapour, runner.Physics.Condensate);
                     pressure?.Add(runner.Time, runner.Physics.LiquidPressures());
-                    foreach (var f in fields)
-                        if (runner.Physics.HeatFieldOf(f.ObjectId) is { } field) f.Add(runner.Time, field.T);
+                    }
+
+                    if (heat)
+                        foreach (var f in fields)
+                            if (runner.Physics.HeatFieldOf(f.ObjectId) is { } field) f.Add(runner.Time, field.T);
                     if (field != null && runner.Time >= fieldNext - 1e-9)
                     {
                         field.Add(runner.Time, runner.Physics);
                         fieldNext = runner.Time + 0.1;
                     }
 
-                    foreach (var c in cables)
+                    foreach (var c in cable ? cables : new List<CableTrack>())
                     {
                         if (runner.Physics.CablePoints(c.CableId) is not { } pts) continue;
                         var (a, b) = runner.Physics.PlugState(c.CableId);
@@ -141,7 +149,26 @@ namespace RobotTwin.CoreSim.Analysis
                     probe.Sample();
                     RecordPoses(runner.Physics, result.Channels, poses, world);
                     RecordFieldEffects(runner.Physics, result.Channels, world);   // [render-yeni-fizik]
-                    if (i % liquidStride == 0) RecordLiquids();
+                    bool lq = i % liquidStride == 0, ht = i % fieldStride == 0, cb = i % cableStride == 0;
+                    if (lq || ht || cb) RecordLiquids(lq, ht, cb);
+                    // [render-olay-kalan] past the memory limit, every second frame goes and the rates halve
+                    if ((i & 7) == 0 && HistoryBytes(liquids, fields, cables, pressure) > s.HistoryMemoryMb * 1e6)
+                    {
+                        foreach (var l in liquids) Thin(l.Times, l.Frames);
+                        foreach (var f in fields) Thin(f.Times, f.Frames);
+                        foreach (var c in cables) Thin(c.Times, c.Points, c.Plugs);
+                        if (pressure != null) Thin(pressure.Times, pressure.Frames);
+                        liquidStride *= 2;
+                        fieldStride *= 2;
+                        cableStride *= 2;
+                        thinned++;
+                        result.Events.Add(new EventLine
+                        {
+                            Time = runner.Time, Source = "kayıt", Kind = "warning", Code = EventCodes.RecordThinned,
+                            Message = $"Kayıt {s.HistoryMemoryMb:0} MB sınırına geldi: sıvı, ısı ve kablo geçmişinin her ikinci karesi atıldı",
+                            English = $"The record reached its {s.HistoryMemoryMb:0} MB limit: every second frame of the liquid, heat and cable history was dropped"
+                        });
+                    }
                     long t2 = Stopwatch.GetTimestamp();
                     stepTicks += t1 - t0;
                     recordTicks += t2 - t1;
@@ -511,5 +538,40 @@ namespace RobotTwin.CoreSim.Analysis
             "-Y" => new Vec3(0, -1, 0),
             _ => Vec3.UnitX
         };
+
+        /// <summary>[render-olay-kalan] What the replay's histories hold, in bytes (near enough to keep them under a limit).</summary>
+        private static double HistoryBytes(List<LiquidTrack> liquids, List<HeatFieldTrack> fields, List<CableTrack> cables, PressureTrack? pressure)
+        {
+            double b = 0;
+            foreach (var l in liquids)
+                foreach (var f in l.Frames) b += f.Q.Length * 2 + 56;
+            foreach (var f in fields)
+                foreach (var fr in f.Frames) b += fr.Length * 4 + 16;
+            foreach (var c in cables)
+                foreach (var p in c.Points) b += p.Length * 4 + 17;
+            if (pressure != null)
+                foreach (var fr in pressure.Frames) b += fr.Length * 64 + 16;
+            return b;
+        }
+
+        /// <summary>Drops every second frame (the first and the last stay), with its time and what goes with it.</summary>
+        private static void Thin<T>(List<double> times, List<T> frames, List<byte>? extra = null)
+        {
+            int n = Math.Min(times.Count, frames.Count);
+            if (n < 3) return;
+            var keep = Enumerable.Range(0, n).Where(k => k % 2 == 0 || k == n - 1).ToList();
+            var t = keep.Select(k => times[k]).ToList();
+            var f = keep.Select(k => frames[k]).ToList();
+            var e = extra != null && extra.Count >= n ? keep.Select(k => extra[k]).ToList() : null;
+            times.Clear();
+            times.AddRange(t);
+            frames.Clear();
+            frames.AddRange(f);
+            if (e != null)
+            {
+                extra!.Clear();
+                extra.AddRange(e);
+            }
+        }
     }
 }
