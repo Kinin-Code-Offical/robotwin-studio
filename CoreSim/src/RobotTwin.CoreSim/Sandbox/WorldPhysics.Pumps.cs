@@ -26,6 +26,7 @@ namespace RobotTwin.CoreSim.Sandbox
             public Item It = null!;
             public string ObjectId = string.Empty;
             public double MaxFlow, MaxHead, Bore, Reach, Pending, Delivered;
+            public double Across = double.NaN;   // [gecerlilik-uyari] its hose's bore in the pumped liquid's particles
             public Vec3? HoseEnd;
             public Vec3 HoseDir = -Vec3.UnitZ;
         }
@@ -102,6 +103,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 double sp = liquid.Spacing, cell = liquid.Mass / liquid.RestDensity, rho = liquid.RestDensity, g = -Scene.Gravity.Z;
                 var (outlet, dir) = u.HoseEnd is { } end ? (end, u.HoseDir) : (body.Position + body.Orientation.Rotate(new Vec3(0, 0, 0.5 * Height(body))), body.Orientation.Rotate(Vec3.UnitZ));
                 var face = Disc(u.Bore, sp, dir);
+                u.Across = u.Bore / sp;
                 double area = face.Count * sp * sp, lift = outlet.Z - surface, k = u.MaxHead / (u.MaxFlow * u.MaxFlow);
                 double q = Math.Sqrt(Math.Max(0, u.MaxHead * speed * speed - lift) / (k + 1 / (2 * g * area * area)));
                 if (!(q > 0)) continue;

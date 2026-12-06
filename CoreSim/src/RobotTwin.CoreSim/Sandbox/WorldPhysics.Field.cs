@@ -164,6 +164,30 @@ namespace RobotTwin.CoreSim.Sandbox
         private static double PassPush(double current, double length, double amps, double gap) => Math.Abs(current) * length * 2e-7 * amps / gap;
 
         /// <summary>
+        /// [gecerlilik-uyari] The most a wire's own field could push it where it is folded on itself (not taken): each piece
+        /// as one straight pass of the pieces past its neighbours within <see cref="TouchReach"/> twice over, at their gap.
+        /// Nought for a wire laid without folds.
+        /// </summary>
+        public static double SelfPush(IReadOnlyList<Vec3> points, double current, double core)
+        {
+            double sum = 0;
+            int n = points.Count;
+            for (int i = 0; i + 1 < n; i++)
+            {
+                double gap = double.PositiveInfinity;
+                for (int j = 0; j + 1 < n; j++)
+                {
+                    if (Math.Abs(j - i) < 3) continue;   // its own neighbours bend with it: a fold is three pieces off or more
+                    gap = Math.Min(gap, MagneticField.DistanceBetweenPieces(points[i], points[i + 1], points[j], points[j + 1]));
+                }
+
+                if (gap < 2 * TouchReach) sum += PassPush(current, (points[i + 1] - points[i]).Length, Math.Abs(current), Math.Max(2 * core, gap));
+            }
+
+            return sum;
+        }
+
+        /// <summary>
         /// What a kernel's folded near pieces could push its wire, at the currents now: each as one straight pass with the
         /// cores touching (0 when they are taken each step).
         /// </summary>

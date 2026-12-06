@@ -221,7 +221,10 @@ Bir model belli bir aralıkta sınanmıştır; dışına çıkan koşu bunu kend
 | Tek sıcaklıkta tutulan katı parça | Biot sayısı h·L/k 0,1'in altında (odadan 1 K'den fazla farklıyken) |
 | Adım | mekanizmanın en hızlı kipi 10 adımdan uzun |
 | Esnek gövdeler | şekil değiştirme %5'in altında |
+| İki ucundan tutulan esnek plakalar | sehim kalınlığının altında (üç kenarı serbest plaka uzamadan silindir gibi eğilir, ne kadar olursa olsun) |
 | Sıvılar | %3'ün altında sıkışma (zayıf sıkıştırılabilir parçacıklar) |
+| Bir açıklıktan geçen sıvılar (pompanın hortumu, kaynağın ağzı) | kesitte en az 4 parçacık |
+| Akım taşıyan kablolar | kendi alanı onu ağırlığının binde biri kadar itebilecek biçimde kendi üstüne sarılmamış (kendi alanı hesaba katılmaz) |
 | Kanat kesitleri | veter Reynolds sayısı 20 000'in üstünde (2 m/s'den hızlı uçarken) |
 | MOSFET'ler | drain-source gerilimi ve drain akımı anma değerlerinin içinde (modelin uydurulduğu güvenli çalışma alanı) |
 

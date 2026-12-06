@@ -10,7 +10,11 @@ namespace RobotTwin.CoreSim.Sandbox
     /// [gecerlilik-uyari] Each model's own range, checked as the run goes: a body faster than a third of the speed of sound
     /// (the air is taken as incompressible), a part hotter than its material's tables reach, a part held at one
     /// temperature whose Biot number is past 0.1 (its inside would differ from its surface), a mode of the mechanism
-    /// shorter than ten steps (the step cannot follow it), a flexible body strained past 5 % (small strains are assumed).
+    /// shorter than ten steps (the step cannot follow it), a flexible body strained past 5 % (small strains are assumed), a
+    /// flexible plate held at both ends sagging further than its thickness (a Kirchhoff plate: its middle surface does not
+    /// stretch; one free on three sides bends as a cylinder, which needs no stretching, however far), a liquid let
+    /// through an opening fewer than four particles across (a pump's hose, a source's face: the flow there is the particles',
+    /// not the liquid's), a cable carrying a current folded on itself (its own field is not taken).
     /// Each goes past once with a <see cref="EventCodes.ModelLimit"/> event and comes back once with
     /// <see cref="EventCodes.ModelLimitBack"/>; a little inside the range is needed to come back, so one at the edge
     /// does not chatter.
@@ -28,6 +32,12 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>Strain past which a flexible body's small-strain model is out of its range.</summary>
         public const double SmallStrain = 0.05;
+
+        /// <summary>[gecerlilik-uyari] A plate held at both ends: its sag past which its middle surface stretches (in its thicknesses).</summary>
+        public const double PlateDeflection = 1;
+
+        /// <summary>[gecerlilik-uyari] The fewest particles across an opening for a liquid's flow through it.</summary>
+        public const double ParticlesAcross = 4;
 
         /// <summary>A liquid's compression past which its weakly compressible particles are out of range.</summary>
         public const double LiquidCompression = 0.03;
@@ -132,7 +142,67 @@ namespace RobotTwin.CoreSim.Sandbox
                     $"{it.Object.Name} %{(strain * 100).ToString("0.0", tr)} şekil değiştiriyor: esnek gövde küçük şekil değiştirme (%5'e kadar) varsayar",
                     $"{it.Object.Name} strained {(strain * 100).ToString("0.0", inv)} %: the flexible body assumes small strains (to 5 %)",
                     $"{it.Object.Name} yeniden %5'in altında", $"{it.Object.Name} back under 5 % strain");
+                // a plate held at both ends: Kirchhoff's, bent without stretching its middle surface, to a sag of about its
+                // thickness (held at its far edge too it must stretch to sag: its membrane stress then grows as (w/h)²)
+                if (it.FlexInfo?.Plate is { } plate && plate.Wall > 0 && it.Flex != null && PlateHeldAcross(it, plate))
+                {
+                    double sag = PlateSag(it, plate) / plate.Wall;
+                    Range("plate:" + it.Object.Id, sag, PlateDeflection, true,
+                        $"{it.Object.Name} kalınlığının {sag.ToString("0.0", tr)} katı sehim yapıyor: plaka orta yüzeyi uzamadan eğilir (sehim kalınlığına kadar); daha ötesinde zar gerilmesi onu sertleştirir",
+                        $"{it.Object.Name} deflects {sag.ToString("0.0", inv)} times its thickness: the plate bends without stretching its middle surface (to its thickness); beyond, membrane stress stiffens it",
+                        $"{it.Object.Name} sehimi yeniden kalınlığının altında", $"{it.Object.Name}'s deflection back under its thickness");
+                }
             }
+
+            // a liquid let through an opening: four particles across at the least for the liquid's flow, not the particles'
+            foreach (var u in _pumps)
+            {
+                if (double.IsNaN(u.Across)) continue;
+                string name = u.It.Object.Name;
+                Range("across:" + u.ObjectId, ParticlesAcross / Math.Max(1e-9, u.Across), 1, true,
+                    $"{name} hortumunun çapı {u.Across.ToString("0.0", tr)} parçacık: 4'ten az parçacıkla akış sıvının değil parçacıkların akışıdır; debi ve basınç burada güvenilmez",
+                    $"{name}'s hose is {u.Across.ToString("0.0", inv)} particles across: under 4 the flow is the particles', not the liquid's; its flow and pressure are not to be trusted there",
+                    $"{name} hortumu yeniden 4 parçacıktan geniş", $"{name}'s hose back over 4 particles across");
+            }
+
+            foreach (var s in _liquidSources)
+            {
+                var o = s.Liquid.Object;
+                Range("across:" + o.Id, ParticlesAcross / Math.Max(1, s.Across), 1, true,
+                    $"{o.Name} ağzı {s.Across} parçacık genişliğinde: 4'ten az parçacıkla akış sıvının değil parçacıkların akışıdır",
+                    $"{o.Name}'s opening is {s.Across} particles across: under 4 the flow is the particles', not the liquid's",
+                    $"{o.Name} ağzı yeniden 4 parçacıktan geniş", $"{o.Name}'s opening back over 4 particles across");
+            }
+
+            // a cable folded on itself: the field of its own pieces is not taken; past its floor, said
+            foreach (var w in _fieldWires)
+            {
+                double self = SelfPush(w.Link.Rope.Points, w.Current, w.Core);
+                double floor = FieldFloor * w.Weight;
+                if (!(floor > 0)) continue;
+                var c = w.Link.Cable;
+                string name = string.IsNullOrEmpty(c.Name) ? c.Id : c.Name;
+                Range("self:" + c.Id, self / floor, 1, true,
+                    $"{name} kendi üstüne sarılmış: kendi alanı hesaba katılmıyor (en çok {(self * 1e6).ToString("0.0", tr)} µN)",
+                    $"{name} is folded on itself: its own field is not taken (at most {(self * 1e6).ToString("0.0", inv)} µN)",
+                    $"{name} yeniden kendi üstünde değil", $"{name} no longer folded on itself");
+            }
+        }
+
+        /// <summary>[gecerlilik-uyari] A plate's largest sag now (m): its pieces off where they lie at rest from its clamped corner, across it.</summary>
+        private static double PlateSag(Item it, FlexPlate p)
+        {
+            var root = it.Flex![0];
+            var normal = root.Orientation.Rotate(Along(p.AxisN, 1));
+            double most = 0;
+            for (int i = 0; i <= p.Nu; i++)
+                for (int j = 0; j <= p.Nv; j++)
+                {
+                    var rest = root.Position + root.Orientation.Rotate(InPlane(p, p.CentresU[i] - p.CentresU[0], p.CentresV[j] - p.CentresV[0]));
+                    most = Math.Max(most, Math.Abs((it.Flex[p.Index(i, j)].Position - rest).Dot(normal)));
+                }
+
+            return most;
         }
 
         /// <summary>One check on one subject: past <paramref name="limit"/> once, back under <see cref="ComeBack"/>·limit once.</summary>

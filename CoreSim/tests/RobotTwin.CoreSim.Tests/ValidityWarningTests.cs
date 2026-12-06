@@ -75,6 +75,93 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(1, Count(events, EventCodes.ModelLimit, "fastest mode"));
         }
 
+        /// <summary>
+        /// [gecerlilik-uyari] A 200 mm square steel plate under its own weight. Clamped along one edge only, 0.5 mm thick, it
+        /// sags 3.4 mm, seven times its thickness, as a cylinder (no stretching): nothing said. Held at both ends, 1 mm thick
+        /// it sags q·a⁴/(384D) ≈ 0.02 mm; 0.2 mm thick, ≈ 0.44 mm, twice its thickness (its middle surface would stretch):
+        /// said.
+        /// </summary>
+        [Fact]
+        public void APlateHeldAtBothEndsSaggingPastItsThicknessIsSaid()
+        {
+            foreach (var (thick, held, said) in new[] { (0.0005, false, false), (0.001, true, false), (0.0002, true, true) })
+            {
+                var w = new WorldDocument();
+                var plate = w.AddBody("box", 0.2, 0.2, thick, new WorldPose { Z = 0.5 }, "steel");
+                plate.IsStatic = true;
+                plate.Parameters[WorldPhysics.FlexKey] = "true";
+                plate.Parameters[WorldPhysics.FlexDampingKey] = "0.3";
+                if (held)
+                {
+                    var block = w.AddBody("box", 0.02, 0.2, 0.02, new WorldPose { X = 0.11, Z = 0.5 - thick / 2 - 0.01 }, "steel");
+                    block.IsStatic = true;
+                    w.Joints.Add(new WorldJoint { Id = "clamp", Kind = WorldJointKind.Fixed, ObjectA = plate.Id, ObjectB = block.Id, AnchorX = 0.1, AnchorZ = 0.5 });
+                }
+
+                using var r = new WorldRunner(w, new RunnerOptions { Firmware = false });
+                var events = Run(r, 1);
+                _out.WriteLine($"{thick * 1000} mm, held at both ends {held}: tip {r.Physics!.FlexStateOf(plate.Id)!.Value.TipDeflection * 1000:F2} mm");
+                Assert.Equal(said ? 1 : 0, Count(events, EventCodes.ModelLimit, "its thickness"));
+            }
+        }
+
+        /// <summary>
+        /// [gecerlilik-uyari] Water drawn by a pump through a hose 8 mm across at a particle spacing of 2.5 mm, 3.2 particles
+        /// across: the flow there is the particles', said; through a 12 mm hose (4.8 across) nothing.
+        /// </summary>
+        [Fact]
+        public void APumpsHoseUnderFourParticlesAcrossIsSaid()
+        {
+            foreach (var (bore, said) in new[] { ("12", false), ("8", true) })
+            {
+                var lib = PartLibrary.Default;
+                var w = new WorldDocument();
+                void Wall(double x, double y, double sx, double sy)
+                {
+                    var b = w.AddBody("box", sx, sy, 0.15, new WorldPose { X = x, Y = y }, "AHŞAP");
+                    b.IsStatic = true;
+                }
+
+                Wall(-0.005, 0.04, 0.01, 0.1);
+                Wall(0.125, 0.04, 0.01, 0.1);
+                Wall(0.06, -0.005, 0.12, 0.01);
+                Wall(0.06, 0.085, 0.12, 0.01);
+                var pump = w.AddComponent(lib, "pump-12v-240lh", new WorldPose { X = 0.022, Y = 0.04 });
+                pump.IsStatic = true;
+                pump.Parameters["hose.d"] = bore;
+                pump.Parameters["hose.x"] = "0.3";
+                pump.Parameters["hose.y"] = "0.04";
+                pump.Parameters["hose.z"] = "0.1";
+                var water = w.AddBody("box", 0.074, 0.079, 0.06, new WorldPose { X = 0.082, Y = 0.04, Z = 0.0005 }, "PLA");
+                water.Parameters["liquid"] = "water";
+                water.Parameters["liquid.spacing"] = "0.0025";
+                water.MassKg = 998.2 * 0.074 * 0.079 * 0.06;
+                var psu = w.AddComponent(lib, "psu-12v", new WorldPose { X = -0.3 });
+                w.Connect(new CableEnd { ObjectId = psu.Id, Pin = "+" }, new CableEnd { ObjectId = pump.Id, Pin = "+" }, 20);
+                w.Connect(new CableEnd { ObjectId = pump.Id, Pin = "-" }, new CableEnd { ObjectId = psu.Id, Pin = "-" }, 20);
+                using var r = new WorldRunner(w, new RunnerOptions { Firmware = false });
+                var events = Run(r, 0.5);
+                Assert.Equal(said ? 1 : 0, Count(events, EventCodes.ModelLimit, "particles across"));
+            }
+        }
+
+        /// <summary>
+        /// [gecerlilik-uyari] A wire's own field is not taken: laid straight it would push itself by nothing; folded back on
+        /// itself 1 mm apart over 10 cm at 3 A it would push itself apart by about μ0·I²·L/(2π·d) = 0.18 mN, and the bound
+        /// said past its floor is at least that.
+        /// </summary>
+        [Fact]
+        public void ACableFoldedOnItselfIsSeen()
+        {
+            var straight = Enumerable.Range(0, 21).Select(i => new Vec3(i * 0.01, 0, 0)).ToList();
+            Assert.Equal(0, WorldPhysics.SelfPush(straight, 3, 0.0003));
+            var hairpin = Enumerable.Range(0, 11).Select(i => new Vec3(i * 0.01, 0, 0))
+                .Concat(Enumerable.Range(0, 11).Select(i => new Vec3(0.1 - i * 0.01, 0.001, 0))).ToList();
+            double self = WorldPhysics.SelfPush(hairpin, 3, 0.0003), ampere = 2e-7 * 3 * 3 * 0.1 / 0.001;
+            _out.WriteLine($"folded: at most {self * 1000:F2} mN (Ampère {ampere * 1000:F2} mN)");
+            Assert.InRange(self, ampere, 2.5 * ampere);
+        }
+
         [Fact]
         public void TemplatesStayWithinTheirModels()
         {

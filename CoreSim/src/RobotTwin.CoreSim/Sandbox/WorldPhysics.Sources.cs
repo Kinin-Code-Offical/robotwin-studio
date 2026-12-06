@@ -23,6 +23,7 @@ namespace RobotTwin.CoreSim.Sandbox
             public Vec3 Centre, Normal;
             public readonly List<Vec3> Face = new List<Vec3>();
             public double Flow, Max, Emitted, Pending, TempC, Speed;
+            public int Across;   // [gecerlilik-uyari] particles across its face's narrower side
 
             /// <summary>[h-sivi-kaynak] What it gave in each of its last steps (time, m³), for its flow as measured.</summary>
             public readonly Queue<(double Time, double Volume)> Recent = new Queue<(double, double)>();
@@ -104,6 +105,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
                 if (src.Face.Count == 0) src.Face.Add(Vec3.Zero);
                 src.Speed = flow / (src.Face.Count * s * s);   // v = Q / A, the face's area being its particles' cells
+                src.Across = Math.Min(nu, nv);
                 _liquidSources.Add(src);
             }
         }

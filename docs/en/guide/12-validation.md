@@ -221,7 +221,10 @@ Each model was checked over a range, and a run that leaves it says so itself. Wh
 | A solid part at one temperature | Biot number h·L/k under 0.1 (while it is more than 1 K off the room) |
 | The step | the mechanism's fastest mode over 10 steps |
 | Flexible bodies | strain under 5 % |
+| Flexible plates held at both ends | sag under their thickness (a plate free on three sides bends as a cylinder, without stretching, however far) |
 | Liquids | compressed under 3 % (weakly compressible particles) |
+| Liquids through an opening (a pump's hose, a source's face) | at least 4 particles across |
+| Cables carrying a current | not folded on themselves so that their own field could push them by a thousandth of their weight (their own field is not taken) |
 | Wing sections | chord Reynolds number over 20 000 (while flying faster than 2 m/s) |
 | MOSFETs | drain-source voltage and drain current within their ratings (the safe operating area the model was fitted in) |
 

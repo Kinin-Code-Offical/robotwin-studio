@@ -30,3 +30,22 @@ Yan etkileri, hepsi doğru yöne:
 **Enerji defteri.** Değişmez: sürtünme satırının işi "sürtünme" satırında; ortadan kalkan kayma hızsız bir konum değişimiydi, deftere girmiyordu.
 
 Durum: bitti.
+
+## Model geçerlilik sınırı uyarılarının genişlemesi {#gecerlilik-uyari}
+
+Yol haritasında: `gecerlilik-uyari` (0.14, P1, 0.13'ten kalan). 0.13'te altı uyarı geldi (tasarım [fizik-0.13.md](fizik-0.13.md#gecerlilik-uyari)); kalan üçü:
+
+- **Plaka sehimi.** Kirchhoff plakası orta yüzeyini uzatmadan eğilir. İki ucundan tutulan plaka ise sehim yapabilmek için uzamak zorundadır: zar gerilmesi (w/h)² ile büyür, sehim kalınlığa yaklaşınca baskın olur. Ölçü: plakanın parçalarının sıkıştırılmış köşesinden göre dinlenme yerlerinden dik uzaklığının en büyüğü, kalınlığa bölünür; sınır 1. Üç kenarı serbest plaka silindir gibi eğilir, uzama gerekmez: rijit parçalı kafes büyük dönmeyi tam izler, uyarı yok. Uzak kenarın tutulması ısıl genleşmenin kullandığı `PlateHeldAcross` ile anlaşılır.
+- **Dar açıklık.** Bir açıklıktan geçen sıvı kesitinde 4'ten az parçacıkla parçacıkların akışıdır, sıvınınki değil. Açıklığı bilinen yerler: pompanın hortumu (çap / pompalanan sıvının parçacık aralığı) ve sıvı kaynağının ağzı (dar kenarındaki parçacık sayısı). Sınır 4.
+- **Kendi üstüne sarılmış kablo.** Akım taşıyan kablonun kendi alanı hesaba katılmaz. Kendi parçalarından üç ya da daha uzaktakiler birbirinin 6 mm yakınındaysa, o parçanın kendisinden alabileceği en büyük itiş tek düz geçişin alanıyla sınırlanır: I·ℓ·μ0·I/(2π·aralık). Bunların toplamı kablonun tabanını (ağırlığının binde biri, alan çözücüsünün tuttuğu duyarlık) geçince uyarı.
+
+Kod: `Sandbox/WorldPhysics.Validity.cs`, `WorldPhysics.SelfPush` (`Field.cs`), `PumpUnit.Across`, `LiquidSource.Across`.
+
+**Doğrulama.** `ValidityWarningTests`:
+
+- 200 mm kare çelik plaka kendi ağırlığı altında. Tek kenarından tutulan 0,5 mm'lik plaka 3,4 mm sarkar, kalınlığının yedi katı, silindir gibi: uyarı yok. İki ucundan tutulan 1 mm'lik plaka q·a⁴/(384D) ≈ 0,02 mm sarkar: uyarı yok. 0,2 mm'lik plaka ≈ 0,44 mm (ölçülen 2,1 kalınlık): bir kez.
+- 2,5 mm parçacıklı suyu 8 mm hortumla çeken pompa (3,2 parçacık): bir kez; 12 mm hortum (4,8): yok.
+- 10 cm boyunca 1 mm aralıkla kendi üstüne katlanmış 3 A'lik tel: sınır Ampère'in 0,18 mN'unun bir ile iki buçuk katı arasında (ölçülen 0,36 mN); düz tel: sıfır.
+- Şablonlar (sarkaç, esnek gövdeler, motor-tekerlek, planör, su bardağı) yine aralıklarının içinde.
+
+Durum: bitti.
