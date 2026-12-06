@@ -67,6 +67,37 @@ namespace RobotTwin.CoreSim.Mechanics
         public List<(Vec3 From, Vec3 To, double AngleDeg)> Folds { get; } = new List<(Vec3, Vec3, double)>();
     }
 
+    /// <summary>
+    /// [kumas-muhendislik] One grid cell's membrane state: its strains along the warp (u) and the weft (v) from its two
+    /// grid lines' springs over their rest, its shear (the corner's angle off its rest, rad), and the forces per width they
+    /// carry, N = Y·ε along each direction and G·γ in shear (N/m: the sheet's own stiffnesses).
+    /// </summary>
+    public readonly struct ClothCell
+    {
+        public ClothCell(int i, int j, Vec3 centre, double strainU, double strainV, double shear, double forceU, double forceV, double forceShear)
+        {
+            I = i;
+            J = j;
+            Centre = centre;
+            StrainU = strainU;
+            StrainV = strainV;
+            Shear = shear;
+            ForceU = forceU;
+            ForceV = forceV;
+            ForceShear = forceShear;
+        }
+
+        public int I { get; }
+        public int J { get; }
+        public Vec3 Centre { get; }
+        public double StrainU { get; }
+        public double StrainV { get; }
+        public double Shear { get; }
+        public double ForceU { get; }
+        public double ForceV { get; }
+        public double ForceShear { get; }
+    }
+
     public sealed class ClothSheet
     {
         private struct Link
@@ -312,6 +343,120 @@ namespace RobotTwin.CoreSim.Mechanics
         /// neighbouring triangles over their shared edge's reach) and where it is folded (edges whose two triangles face
         /// more than 120° apart, joined into lines), for an outside tester's 0.12 report: none of it could be read.
         /// </summary>
+        private Dictionary<long, int>? _linkOf;
+
+        private int LinkOf(int a, int b)
+        {
+            if (_linkOf == null)
+            {
+                _linkOf = new Dictionary<long, int>();
+                for (int c = 0; c < _links.Length; c++) _linkOf[Math.Min(_links[c].A, _links[c].B) * (long)_x.Length + Math.Max(_links[c].A, _links[c].B)] = c;
+            }
+
+            return _linkOf.TryGetValue(Math.Min(a, b) * (long)_x.Length + Math.Max(a, b), out int k) ? k : -1;
+        }
+
+        /// <summary>[kumas-muhendislik] Every cell's strains and forces per width, the sheet's strain and stress map.</summary>
+        public List<ClothCell> StrainMap()
+        {
+            var cells = new List<ClothCell>((Nx - 1) * (Ny - 1));
+            double Strain(int a, int b)
+            {
+                int c = LinkOf(a, b);
+                return c >= 0 && _links[c].Rest > 0 ? (_x[a] - _x[b]).Length / _links[c].Rest - 1 : 0;
+            }
+
+            double Angle(double u, double v, double d) => Math.Acos(Math.Max(-1, Math.Min(1, (u * u + v * v - d * d) / Math.Max(1e-18, 2 * u * v))));
+            double RestOf(int a, int b, double fallback)
+            {
+                int c = LinkOf(a, b);
+                return c >= 0 ? _links[c].Rest : fallback;
+            }
+
+            for (int i = 0; i + 1 < Nx; i++)
+                for (int j = 0; j + 1 < Ny; j++)
+                {
+                    int p00 = Index(i, j), p10 = Index(i + 1, j), p01 = Index(i, j + 1), p11 = Index(i + 1, j + 1);
+                    double eu = 0.5 * (Strain(p00, p10) + Strain(p01, p11)), ev = 0.5 * (Strain(p00, p01) + Strain(p10, p11));
+                    double ru = RestOf(p00, p10, Dx), rv = RestOf(p00, p01, Dy), rd = RestOf(p00, p11, Math.Sqrt(Dx * Dx + Dy * Dy));
+                    double gamma = Angle(ru, rv, rd) - Angle((_x[p10] - _x[p00]).Length, (_x[p01] - _x[p00]).Length, (_x[p11] - _x[p00]).Length);
+                    var centre = (_x[p00] + _x[p10] + _x[p01] + _x[p11]) * 0.25;
+                    // the forces across the cell: its grid lines' springs (each shared with the cell beside it) and its diagonals,
+                    // resolved along the cell's own u and v and taken per width
+                    var du = (_x[p10] - _x[p00] + _x[p11] - _x[p01]).Normalized();
+                    var dv = (_x[p01] - _x[p00] + _x[p11] - _x[p10]).Normalized();
+                    double fu = 0, fv = 0;
+                    void Take(int a, int b, int share)
+                    {
+                        int c = LinkOf(a, b);
+                        if (c < 0) return;
+                        var d = _x[b] - _x[a];
+                        double len = d.Length;
+                        if (len < 1e-15) return;
+                        var f = d * ((len - _links[c].Rest) / _links[c].Compliance / len / share);
+                        fu += Math.Abs(f.Dot(du));
+                        fv += Math.Abs(f.Dot(dv));
+                    }
+
+                    int sharesU0 = (j > 0 ? 1 : 0) + 1, sharesU1 = 1 + (j + 1 < Ny - 1 ? 1 : 0);
+                    int sharesV0 = (i > 0 ? 1 : 0) + 1, sharesV1 = 1 + (i + 1 < Nx - 1 ? 1 : 0);
+                    double fuLines = 0, fvLines = 0, fuDiag = 0, fvDiag = 0;
+                    Take(p00, p10, sharesU0);
+                    Take(p01, p11, sharesU1);
+                    fuLines = fu;
+                    fvLines = fv;
+                    fu = fv = 0;
+                    Take(p00, p01, sharesV0);
+                    Take(p10, p11, sharesV1);
+                    double fuV = fu, fvV = fv;
+                    fu = fv = 0;
+                    Take(p00, p11, 1);
+                    Take(p10, p01, 1);
+                    fuDiag = fu;
+                    fvDiag = fv;
+                    double forceU = (fuLines + fuDiag) / Dy, forceV = (fvV + fvDiag) / Dx;   // a diagonal crosses both cuts, each its own component
+                    cells.Add(new ClothCell(i, j, centre, eu, ev, gamma, forceU * Math.Sign(eu), forceV * Math.Sign(ev), Stiffness.Shear * gamma));
+                }
+
+            return cells;
+        }
+
+        /// <summary>
+        /// [kumas-muhendislik] The elastic energy the sheet holds now (J): its springs' ½k·(l − l₀)² (stretch and shear) and its
+        /// hinges' ½K·(φ − φ₀)² (bending, against each hinge's rest turn, a crease's included).
+        /// </summary>
+        public (double Membrane, double Bending) ElasticEnergy()
+        {
+            double membrane = 0, bending = 0;
+            foreach (var l in _links)
+            {
+                double d = (_x[l.A] - _x[l.B]).Length - l.Rest;
+                membrane += 0.5 * d * d / l.Compliance;
+            }
+
+            for (int h = 0; h < _hinges.Length; h++)
+            {
+                var hg = _hinges[h];
+                double e = Turn(ref hg, _x, out _, out _, out _) - hg.Rest;
+                bending += 0.5 * hg.K * e * e;
+            }
+
+            return (membrane, bending);
+        }
+
+        /// <summary>[kumas-muhendislik] The sheet as it is now, a Wavefront OBJ: its particles and its grid's triangles.</summary>
+        public string ToObj()
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.Append("# ").Append(Id).Append(' ').Append(Nx).Append(" x ").Append(Ny).Append('\n');
+            foreach (var p in _x)
+                sb.Append("v ").Append(p.X.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(' ')
+                  .Append(p.Y.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(' ')
+                  .Append(p.Z.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append('\n');
+            foreach (var (a, b, c) in Triangles()) sb.Append("f ").Append(a + 1).Append(' ').Append(b + 1).Append(' ').Append(c + 1).Append('\n');
+            return sb.ToString();
+        }
+
         public ClothState State()
         {
             var st = new ClothState { Particles = _x.Length, Nx = Nx, Ny = Ny, Creased = Creased, KineticJ = KineticEnergy };

@@ -5622,10 +5622,12 @@ asamalar:
     ayrinti: 'Gerilme ve şekil değiştirme haritası, bükülme enerjisi, yırtılma ve dikiş bağlantıları, kendisiyle çarpışma, şekil değiştirmiş ağın dışa aktarımı.'
     alan: Fizik
     oncelik: P2
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Mechanics/Cloth.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/ClothEngineeringTests.cs
     kim: Test ve API oturumu
     dis: 'H B.12'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık (Test ve API oturumu): başlanmadı. Gerilme ve şekil değiştirme haritası, bükülme enerjisi, yırtılma, dikiş bağlantıları, kendisiyle çarpışma ve şekil değiştirmiş ağın dışa aktarımı kumaş çözücüsünde (Mechanics/Cloth.cs) birkaç ayrı iş; 0.14''te sığmadı, taşınması önerilir.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık (Test ve API oturumu): başlanmadı. Gerilme ve şekil değiştirme haritası, bükülme enerjisi, yırtılma, dikiş bağlantıları, kendisiyle çarpışma ve şekil değiştirmiş ağın dışa aktarımı kumaş çözücüsünde (Mechanics/Cloth.cs) birkaç ayrı iş; 0.14''te sığmadı, taşınması önerilir. 6 Aralık: yapılan: gerilme ve şekil değiştirme haritası (hücre başına ε_u, ε_v, γ ve kesitten geçen genişlik başına kuvvet), esnek enerji (zar ve bükülme), şekil değiştirmiş ağın OBJ dışa aktarımı (cloth.state map/energy, cloth.export). Kendisiyle çarpışma zaten vardı (SelfRadius). Kalan: yırtılma (kuvvet ya da uzama sınırında yay kopması ve yırtığın ilerlemesi) ve dikiş bağlantıları (iki kumaşın kenarlarının dikişle birleşmesi, dikişin dayanımı).'
   - id: adaptif-adim
     baslik: 'Uyarlanabilir zaman adımı'
     ayrinti: 'Adım boyu hata tahmininden ayarlanır; doğruluk ile hız arasında kullanıcının seçtiği denge.'

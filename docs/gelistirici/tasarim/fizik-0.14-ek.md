@@ -278,3 +278,29 @@ Bağıntılar formülleriyle birebir. 10 µm'lik baskı plastiğinde havanın pa
 - Düzlük ve dalgalılık (makro temas) modeli; ardından vidalı bağlantının iletkenliğinin ön yükten gelmesi.
 - Termal macun ve ped bağlantıları.
 - Isı yollarının uygulamada görünümü (ana oturumun dosyaları).
+
+## Kumaşın mühendislik verileri {#kumas-muhendislik}
+
+Durum: kısmen (6 Aralık). Gerilme ve şekil değiştirme haritası, enerji ve ağın dışa aktarımı yapıldı. Yırtılma ve dikiş kaldı.
+
+**Model** (`Mechanics/Cloth.cs`):
+
+- `StrainMap()`, her hücre için:
+  - çözgü ve atkı şekil değiştirmesi: hücrenin iki ızgara çizgisi yayının dinlenme boyuna göre uzaması;
+  - kayma γ: köşe açısının dinlenmedekinden farkı;
+  - genişlik başına kuvvet: kesitten geçen yay ve köşegen kuvvetlerinin hücrenin kendi u ve v yönlerindeki bileşenleri, genişliğe bölünmüş. Komşu hücreyle ortak çizgilerin kuvvetinin yarısı bu hücreye düşer. Köşegenin sertliği ızgara çizgisinden düşüldüğü için "Y·ε" kesitteki kuvveti tam vermez; bu yüzden kuvvet, kesitten geçenlerin toplamı olarak hesaplanır.
+- `ElasticEnergy()`: yayların ½k·(l − l₀)²'si (zar) ve menteşelerin ½K·(φ − φ₀)²'si (bükülme; kat yerleri dahil, dinlenme dönüşlerine göre).
+- `ToObj()`: şimdiki ağ.
+
+**API.** `cloth.state` ile `map` ve `energy`. Ağ için `cloth.export`.
+
+**Doğrulama** (`ClothEngineeringTests`):
+
+- 0,5 kg blok taşıyan, asılı 200 × 50 mm şerit: ortadaki sıranın kuvveti 98,16 N/m; alttaki ağırlık bölü genişlik 98,24 N/m. Şekil değiştirmesi %1,963, F/(Y·W) ile aynı.
+- Kendi ağırlığıyla kısa bir çıkıntı (l = c/2, küçük sehim): bükülme enerjisi 53,4 nJ. Konsolun q²·l⁵/(40·B·w) değeri 47,9 nJ; fark %12, ızgaranın ayrıklığından.
+- OBJ'nin köşe ve üçgen sayıları ağınkilerle aynı.
+
+**Kalan.**
+
+- Yırtılma: kuvvet ya da uzama sınırında yay kopar, yırtık ilerler.
+- Dikiş: iki kumaşın kenarlarını birleştiren, kendi dayanımı olan bağlantı.

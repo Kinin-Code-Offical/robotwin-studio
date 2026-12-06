@@ -29,7 +29,7 @@ namespace RobotTwin.CoreSim.Automation
 
                 return list;
             });
-            Add("cloth.state", "{id, positions=false, max_points=20000} → {id, nx, ny, particles, pinned[], stretch{max, mean, where}, shear{max_deg}, bend{max_curvature_1_m, where}, folds[{from, to, angle_deg}], creased, kinetic_j, positions?[x,y,z…], stride?}", p =>
+            Add("cloth.state", "{id, positions=false, max_points=20000, map=false} → {id, nx, ny, particles, pinned[], stretch{max, mean, where}, shear{max_deg}, bend{max_curvature_1_m, where}, folds[{from, to, angle_deg}], creased, kinetic_j, energy{membrane_j, bending_j}, positions?[x,y,z…], stride?, map?{i[], j[], strain_u[], strain_v[], shear_rad[], force_u_n_m[], force_v_n_m[], force_shear_n_m[]}}", p =>
             {
                 var w = WorldOnly("cloth.state");
                 string key = J.ReqStr(p, "id");
@@ -50,6 +50,19 @@ namespace RobotTwin.CoreSim.Automation
                     ["folds"] = new JsonArray(st.Folds.Select(f => (JsonNode)new JsonObject { ["from"] = J.V(f.From), ["to"] = J.V(f.To), ["angle_deg"] = J.N(f.AngleDeg) }).ToArray()),
                     ["creased"] = st.Creased, ["kinetic_j"] = J.N(st.KineticJ),
                 };
+                var (membrane, bending) = sheet.ElasticEnergy();   // [kumas-muhendislik]
+                r["energy"] = new JsonObject { ["membrane_j"] = JsonValue.Create(membrane), ["bending_j"] = JsonValue.Create(bending) };
+                if (J.Bool(p, "map", false))
+                {
+                    var cells = sheet.StrainMap();
+                    r["map"] = new JsonObject
+                    {
+                        ["i"] = new JsonArray(cells.Select(c => (JsonNode)c.I).ToArray()), ["j"] = new JsonArray(cells.Select(c => (JsonNode)c.J).ToArray()),
+                        ["strain_u"] = J.Arr(cells.Select(c => c.StrainU)), ["strain_v"] = J.Arr(cells.Select(c => c.StrainV)), ["shear_rad"] = J.Arr(cells.Select(c => c.Shear)),
+                        ["force_u_n_m"] = J.Arr(cells.Select(c => c.ForceU)), ["force_v_n_m"] = J.Arr(cells.Select(c => c.ForceV)), ["force_shear_n_m"] = J.Arr(cells.Select(c => c.ForceShear))
+                    };
+                }
+
                 if (J.Bool(p, "positions", false))
                 {
                     int stride = System.Math.Max(1, (st.Particles + max - 1) / max);
@@ -66,6 +79,20 @@ namespace RobotTwin.CoreSim.Automation
                 }
 
                 return r;
+            });
+            // [kumas-muhendislik] the sheet as it is now, as a mesh another tool opens
+            Add("cloth.export", "{id, path (.obj)} → {path, vertices, triangles, bytes} — the cloth's deformed mesh now, a Wavefront OBJ", p =>
+            {
+                var w = WorldOnly("cloth.export");
+                string key = J.ReqStr(p, "id");
+                var o = w.World.Find(key) ?? w.World.Objects.FirstOrDefault(x => string.Equals(x.Name, key, System.StringComparison.OrdinalIgnoreCase))
+                        ?? throw ApiException.Missing("object", key, w.World.Objects.SelectMany(x => new[] { x.Id, x.Name }));
+                if (!WorldPhysics.IsCloth(o) || w.Physics?.ClothOf(o.Id) is not { } sheet)
+                    throw new ApiException(ApiException.InvalidParams, "'" + o.Name + "' is not a cloth (cloth.list lists them)", "not_cloth", "id") { Received = key };
+                string path = SafePath(J.ReqStr(p, "path"), ".obj");
+                string text = sheet.ToObj();
+                System.IO.File.WriteAllText(path, text);
+                return new JsonObject { ["path"] = path, ["vertices"] = sheet.Positions.Count, ["triangles"] = sheet.Triangles().Count(), ["bytes"] = System.Text.Encoding.UTF8.GetByteCount(text) };
             });
         }
     }
