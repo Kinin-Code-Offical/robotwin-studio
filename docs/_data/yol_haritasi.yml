@@ -5281,8 +5281,8 @@ asamalar:
     baglanti: gelistirici/tasarim/fizik-0.14.md
     durum: kismen
     tarih: 2026-12-06
-    commit: 88164093
-    kanit: 'FemContactTests: sürtünmesiz düğüm–yüzey temas; katı zemine basan blok basıncını tam geçirir, eşleşmeyen ağlı iki blok kuvvetin hepsini (gerilme %7 düzgün). HertzContactTests: yerel ikiye bölmeyle 0,15 mm''ye inceltilmiş çelik küre temas yarıçapında Hertz''e %1,0, tepe basıncında %2,0 (fem.hertz). Kalan: sürtünme (yük adımlarıyla), ön gerilmeli cıvatanın sıkıştırdığı plakalar'
+    commit: ee237c49
+    kanit: 'FemContactTests (sürtünmesiz düğüm–yüzey temas: zemine basan blok tam, eşleşmeyen ağlı bloklar %7); HertzContactTests (yerel inceltmeli küre: a %1,0, p₀ %2,0; fem.hertz); BoltedPlateTests (ön yüklü plakalarda basılı bölge VDI 2230 konisine %2,4, ön yükün hepsi bağlantıda, kenarlar açılıyor). Kalan: sürtünme (iki deneme oturmadı; kayan düğümlerin tutarlı teğetiyle Newton gerekiyor)'
     not: '0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
   - id: d4-12
     baslik: Çok fazlı akış ve farklı sıvıların karışması
