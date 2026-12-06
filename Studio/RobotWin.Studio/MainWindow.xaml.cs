@@ -159,6 +159,14 @@ namespace RobotWin.Studio
 
         public MainWindow()
         {
+            // a restart (a new language, Ayarlar › Şimdi yeniden başlat) comes back in front of whatever was behind the app
+            ContentRendered += (_, _) =>
+            {
+                if (!Environment.GetCommandLineArgs().Contains("--restarted")) return;
+                Topmost = true;
+                Topmost = false;
+                Activate();
+            };
             StartupTrace.Mark("Ana pencere", 0.3);
             InitializeComponent();
             LogoImage.Data = Logo.Shape;   // [logo] bare, in the text colour of the theme

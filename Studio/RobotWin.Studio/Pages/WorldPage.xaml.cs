@@ -178,6 +178,7 @@ namespace RobotWin.Studio.Pages
                 if (_massShown) ShowMassCard();   // [montaj-ortami] the mass card follows the assembly
                 if (!_hmiQuiet) _hmiDesigner?.Rebind(W.ActiveWorld);   // [hmi-designer] an undo hands it the world as it is now
                 if (_dockHmi != null && DockShowing("hmi", _dockHmi)) BuildHmiPanel();   // [hmi] the panel as it is now
+                if (DockShowing("cables", DockCables)) BuildCableTable();   // the cables as they are now (a deleted part's go)
             };
             AppSettings.Changed += (_, _) => ApplyGridSettings();
             PreviewKeyDown += OnKeys;

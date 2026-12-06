@@ -379,10 +379,15 @@ namespace RobotWin.Studio.Pages
             }
 
             bool live = _session.State != SimState.Stopped;
-            string[] heads = { "Kablo", "Kesit", "Kablo boyu", "Fişler arası", "Durum", "Direnç (bakır + temas)", "Akım", "Gerilim düşümü", "Kayıp", "Yük" };
-            var grid = new Grid { Margin = new Thickness(4, 2, 4, 2) };
+            // running, what flows comes first (current, load, drop, loss); the cable's build after it. The name takes what it
+            // needs, the values follow it, and a narrow dock scrolls sideways rather than cutting the values off
+            string[] heads = live
+                ? new[] { "Kablo", "Akım", "Yük", "Gerilim düşümü", "Kayıp", "Kesit", "Kablo boyu", "Fişler arası", "Durum", "Direnç (bakır + temas)" }
+                : new[] { "Kablo", "Kesit", "Kablo boyu", "Fişler arası", "Durum", "Direnç (bakır + temas)" };
+            int Col(string head) => Array.IndexOf(heads, head);
+            var grid = new Grid { Margin = new Thickness(4, 2, 4, 2), HorizontalAlignment = HorizontalAlignment.Left };
             foreach (var _ in heads) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            grid.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star);
+            CablePanel.HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
             int row = 0;
             void Cell(string text, int col, Brush? fg = null, bool head = false, string? cableId = null)
             {
@@ -426,11 +431,11 @@ namespace RobotWin.Studio.Pages
                 }
 
                 Cell($"{a?.Name} {c.A.Pin} → {b?.Name} {c.B.Pin}", 0, null, false, c.Id);
-                Cell($"AWG {c.Awg:0}", 1, null, false, c.Id);
-                Cell($"{len * 100:0.0} cm", 2, null, false, c.Id);
-                Cell($"{span * 100:0.0} cm", 3, null, false, c.Id);
-                Cell(verdict, 4, warn, false, c.Id);
-                Cell($"{SiValue.Format(copper + contact, "Ω")} ({copper * 1000:0} + {contact * 1000:0} mΩ)", 5, null, false, c.Id);
+                Cell($"AWG {c.Awg:0}", Col("Kesit"), null, false, c.Id);
+                Cell($"{len * 100:0.0} cm", Col("Kablo boyu"), null, false, c.Id);
+                Cell($"{span * 100:0.0} cm", Col("Fişler arası"), null, false, c.Id);
+                Cell(verdict, Col("Durum"), warn, false, c.Id);
+                Cell($"{SiValue.Format(copper + contact, "Ω")} ({copper * 1000:0} + {contact * 1000:0} mΩ)", Col("Direnç (bakır + temas)"), null, false, c.Id);
                 if (live)
                 {
                     var (i, burned, p) = _session.CableState(c);
@@ -438,15 +443,15 @@ namespace RobotWin.Studio.Pages
                     double load = Math.Abs(i) / amp;
                     if (burned)
                     {
-                        Cell("YANDI", 6, DangerBrush, false, c.Id);
+                        Cell("YANDI", Col("Akım"), DangerBrush, false, c.Id);
                         continue;
                     }
 
                     var (spread, _) = CableSpread(c);
-                    Cell(SiValue.Format(Math.Abs(i), "A") + (spread > 0 ? $" ±%{spread * 100:0}" : string.Empty), 6, null, false, c.Id);
-                    Cell(SiValue.Format(CableDrop(c), "V"), 7, null, false, c.Id);
-                    Cell(SiValue.Format(p, "W"), 8, null, false, c.Id);
-                    Cell(Shell.Lang.Percent(load * 100, "0"), 9, load > 1 ? DangerBrush : load > 0.8 ? WarningBrush : null, false, c.Id);
+                    Cell(SiValue.Format(Math.Abs(i), "A") + (spread > 0 ? $" ±%{spread * 100:0}" : string.Empty), Col("Akım"), null, false, c.Id);
+                    Cell(SiValue.Format(CableDrop(c), "V"), Col("Gerilim düşümü"), null, false, c.Id);
+                    Cell(SiValue.Format(p, "W"), Col("Kayıp"), null, false, c.Id);
+                    Cell(Shell.Lang.Percent(load * 100, "0"), Col("Yük"), load > 1 ? DangerBrush : load > 0.8 ? WarningBrush : null, false, c.Id);
                 }
             }
 

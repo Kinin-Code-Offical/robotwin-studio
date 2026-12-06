@@ -120,6 +120,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Ctrl+, opens Settings:** a shortcut was split at every comma, so the comma key itself was never read and Ctrl+, did nothing.
+- **The cables table** shows a running world's current, load, voltage drop and loss right after each cable's name, and scrolls sideways in a narrow dock instead of cutting the values off; it follows every edit (a deleted part's cables leave it, an undo brings them back).
+- **Save As** opens beside the file, or in the projects folder for a new one, instead of the bare Documents folder.
+- **The welcome card** switches to the chosen language at once, and **a restart** (a new language, Settings › Restart now) brings the app back in front of the window that was behind it.
 - **A liquid no longer spins itself up:** its incompressibility pushed each pair of particles along their predicted line while their velocity came from where they started, which added a little spin every substep wherever the liquid turned. A drop of water floating weightless, held together by its own surface tension, spun up from nothing to 12 rad/s in 0.7 s and flew apart. Each pair is now pushed along the line between where the two stood (central, so the pushes cannot turn the liquid), except where the pair turned sharply within the substep, as under a part landing in it; the drop keeps its angular momentum to 0.002 rad/s.
 - **A thick flexible bar cut fine no longer blows up:** a flexible beam asked for more pieces than its substep can follow (a 200 × 10 × 10 mm steel bar in 20) swung faster than the flexible substep's floor and flew apart under a 2 N push; it is now cut no finer than the substep follows (that bar in 10), and its tip bends within 1 % of beam theory.
 - **A strain asked beside another stress colouring** in `analysis.frame` drew an empty legend; one colouring a picture is drawn and the other is named in `notes`. A beam-solved part now gives its strain (stress over the modulus). `modbus.client` takes `timeout_ms` (1000) for a PLC that answers late.

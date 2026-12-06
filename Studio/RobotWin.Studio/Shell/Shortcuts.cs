@@ -138,12 +138,29 @@ namespace RobotWin.Studio.Shell
         public static List<(Key Key, ModifierKeys Modifiers)> Gestures(string keys)
         {
             var list = new List<(Key, ModifierKeys)>();
-            foreach (var part in (keys ?? string.Empty).Split(','))
+            foreach (var part in Chords(keys ?? string.Empty))
             {
                 if (TryParse(part.Trim(), out var k, out var m)) list.Add((k, m));
             }
 
             return list;
+        }
+
+        /// <summary>
+        /// The chords of a keys text, split at the commas between them: a comma right after a '+' is the comma key itself
+        /// ("Ctrl+," Ayarlar), not a separator; split at every comma, it was two empty chords and the shortcut never worked.
+        /// </summary>
+        private static IEnumerable<string> Chords(string keys)
+        {
+            int start = 0;
+            for (int i = 0; i < keys.Length; i++)
+            {
+                if (keys[i] != ',' || (i > 0 && keys[i - 1] == '+')) continue;
+                yield return keys.Substring(start, i - start);
+                start = i + 1;
+            }
+
+            yield return keys.Substring(start);
         }
 
         private static string Normalize(string keys) => string.Join(", ", Gestures(keys).Select(g => Format(g.Key, g.Modifiers)));

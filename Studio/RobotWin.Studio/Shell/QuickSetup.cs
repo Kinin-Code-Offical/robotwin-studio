@@ -37,6 +37,11 @@ namespace RobotWin.Studio.Shell
             };
 
             var panel = new StackPanel { Margin = new Thickness(26, 22, 26, 20), Width = 470 };
+
+            // the whole card is built from its Turkish texts; choosing a language builds it again, in that language at once
+            void Build()
+            {
+            panel.Children.Clear();
             panel.Children.Add(new TextBlock { Text = "RobotWin Studio'ya hoş geldiniz", Style = (Style)Application.Current.FindResource("Text.Title"), FontSize = TypeScale.Heading });
             panel.Children.Add(new Border { Height = 16 });
 
@@ -65,7 +70,14 @@ namespace RobotWin.Studio.Shell
                 panel.Children.Add(n);
             }
 
-            Row("Dil", Lang.Available().Select(l => (l.Name, l.Id)).ToArray(), s.Language, v => s.Language = v);
+            Row("Dil", Lang.Available().Select(l => (l.Name, l.Id)).ToArray(), s.Language, v =>
+            {
+                if (v == s.Language) return;
+                s.Language = v;
+                Lang.Load(v);   // the pack for this card now; the rest of the app takes it as it restarts
+                Lang.Install();
+                window.Dispatcher.BeginInvoke(new Action(Build));
+            });
             Row("Tema", new[] { ("Koyu tema", "koyu"), ("Açık tema", "acik") }, s.Theme == "acik" ? "acik" : "koyu", v =>
             {
                 s.Theme = v;
@@ -78,7 +90,7 @@ namespace RobotWin.Studio.Shell
                 owner.ApplyUiScale(s.UiScale);
             });
 
-            var guideBox = new CheckBox { Content = "İlk proje rehberi", IsChecked = true, Margin = new Thickness(0, 2, 0, 20) };
+            var guideBox = new CheckBox { Content = "İlk proje rehberi", IsChecked = guide, Margin = new Thickness(0, 2, 0, 20) };
             guideBox.Click += (_, _) => guide = guideBox.IsChecked == true;
             panel.Children.Add(guideBox);
 
@@ -94,6 +106,9 @@ namespace RobotWin.Studio.Shell
             buttons.Children.Add(start);
             buttons.Children.Add(skip);
             panel.Children.Add(buttons);
+            }
+
+            Build();
 
             var card = CardWindow.Card(window, panel);   // [siniflar] the dialogs' one card
             var frame = new Grid { Background = Brushes.Transparent };   // the card with its margin: the whole of it in a picture

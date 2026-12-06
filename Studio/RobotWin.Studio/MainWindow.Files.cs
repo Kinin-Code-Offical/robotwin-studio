@@ -348,9 +348,29 @@ namespace RobotWin.Studio
                 Filter = RobotWin.Studio.Shell.Lang.Filter(world ? WorldFilter : ProjectFilter),
                 Title = RobotWin.Studio.Shell.Lang.T("Farklı kaydet"),
                 FileName = doc.BaseTitle,
-                DefaultExt = world ? WorldDocument.Extension : ".rwproj"
+                DefaultExt = world ? WorldDocument.Extension : ".rwproj",
+                InitialDirectory = SaveFolder(doc)   // a new file goes where the projects are, not to the bare Documents
             };
             return dlg.ShowDialog(this) == true && Save(dlg.FileName);
+        }
+
+        /// <summary>
+        /// Where Save As opens: beside the file when it has one, else the app's projects folder (Documents\RobotWin Projeleri,
+        /// made if it is missing; under ROBOTWIN_PROFILE when one is set).
+        /// </summary>
+        private static string? SaveFolder(RobotWin.Studio.Shell.OpenDocument doc)
+        {
+            if (!string.IsNullOrEmpty(doc.FilePath) && Path.GetDirectoryName(doc.FilePath) is { Length: > 0 } beside && Directory.Exists(beside)) return beside;
+            try
+            {
+                var root = RobotWin.Studio.Shell.ProjectActions.DefaultRoot;
+                Directory.CreateDirectory(root);
+                return root;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                return null;
+            }
         }
 
         private bool Save(string path)
@@ -470,8 +490,14 @@ namespace RobotWin.Studio
         {
             Close();
             if (IsVisible) return;   // the user chose to stay
-            if (Environment.ProcessPath is { } exe)
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = true });
+            if (Environment.ProcessPath is not { } exe) return;
+            var next = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, "--restarted") { UseShellExecute = true });
+            // the new window comes to the front: Windows lets a process take the foreground only when the one holding it allows
+            // it, and without this the window behind the app (a folder, a browser) came up and the app opened under it
+            if (next != null) AllowSetForegroundWindow(next.Id);
         }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool AllowSetForegroundWindow(int processId);
     }
 }
