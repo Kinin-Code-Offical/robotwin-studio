@@ -26,6 +26,27 @@ namespace RobotTwin.CoreSim.Automation
 
         /// <summary>Where the search starts; the middle of the bounds when not given.</summary>
         public double? Start { get; set; }
+
+        /// <summary>[tasarim-optimizasyon-2] A choice among values instead of a range (a library part, a material, a motor): the
+        /// search picks one of them by its place in the list.</summary>
+        public List<string> Choices { get; set; } = new List<string>();
+    }
+
+    public sealed class OptimizeRobust
+    {
+        public int Runs { get; set; } = 8;
+        public Dictionary<string, double> Tolerances { get; set; } = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>"worst" or "mean_k_sigma".</summary>
+        public string Reduce { get; set; } = "worst";
+
+        public double K { get; set; } = 2;
+    }
+
+    public sealed class OptimizeFidelity
+    {
+        public double Duration { get; set; } = 1;
+        public double Keep { get; set; } = 0.5;
     }
 
     /// <summary>[ai-optimizasyon] What a design is judged by: a metric made as small or as large as it goes, or brought to a value.</summary>
@@ -70,11 +91,19 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>The most trials it may take.</summary>
         public int Budget { get; set; } = 40;
 
-        /// <summary>"cmaes" (default), "bayes" (few trials of a slow run: a Gaussian process and the expected improvement) or "random".</summary>
+        /// <summary>"cmaes" (default), "bayes" (few trials of a slow run: a Gaussian process and the expected improvement), "nsga2" (several objectives: a Pareto front bred over generations) or "random".</summary>
         public string Method { get; set; } = "cmaes";
 
-        /// <summary>Trials per CMA-ES generation (4 + 3·ln n when not given).</summary>
+        /// <summary>Trials per CMA-ES generation (4 + 3·ln n when not given); NSGA-II's population (4 n, at least 8).</summary>
         public int? Population { get; set; }
+
+        /// <summary>[tasarim-optimizasyon-2] A design judged against its manufacturing tolerances: each trial run <c>Runs</c> times
+        /// with the variables moved within ± their tolerance, its objectives the worst of them or the mean plus K σ.</summary>
+        public OptimizeRobust? Robust { get; set; }
+
+        /// <summary>[tasarim-optimizasyon-2] A low-fidelity screen (NSGA-II): children first run for <c>Duration</c> seconds,
+        /// the better <c>Keep</c> share of them run in full.</summary>
+        public OptimizeFidelity? Fidelity { get; set; }
 
         public string? MadeWith { get; set; }
 
@@ -121,6 +150,9 @@ namespace RobotTwin.CoreSim.Automation
             public string Missed { get; internal set; } = "";
             public string Error { get; internal set; } = "";
 
+            /// <summary>[tasarim-optimizasyon-2] "low" for a screening run (short, not a result), "high" otherwise.</summary>
+            public string Fidelity { get; internal set; } = "high";
+
             /// <summary>0 a feasible design with its objective, 1 one outside its criteria, 2 one that gave no number.</summary>
             internal int Class => Error.Length > 0 || Objectives.Length == 0 || double.IsNaN(Objectives[0]) ? 2 : Feasible ? 0 : 1;
         }
@@ -135,6 +167,10 @@ namespace RobotTwin.CoreSim.Automation
         public List<double> History { get; } = new List<double>();
 
         public int Generations { get; internal set; }
+
+        /// <summary>[tasarim-optimizasyon-2] How each variable goes with each objective over the full-fidelity trials (Spearman ρ).</summary>
+        public List<(string Variable, string Objective, double Rho)> Sensitivity { get; } = new List<(string, string, double)>();
+
         public bool Converged { get; internal set; }
         public string Stop { get; internal set; } = "";
         public TimeSpan Elapsed { get; internal set; }
@@ -263,26 +299,42 @@ namespace RobotTwin.CoreSim.Automation
             double[] Real(double[] u) => u.Select((x, i) =>
             {
                 var v = spec.Variables[i];
+                if (v.Choices.Count > 0) return Math.Min(v.Choices.Count - 1, Math.Floor(Math.Max(0, Math.Min(1, x)) * v.Choices.Count));   // the choice's place
                 double r = v.Min + Math.Max(0, Math.Min(1, x)) * (v.Max - v.Min);
                 return v.Integer ? Math.Round(r) : r;
             }).ToArray();
+            string Text(int i, double x) => spec.Variables[i].Choices.Count > 0 ? spec.Variables[i].Choices[(int)x] : OptimizeSpec.Text(x);
+            var lowExp = spec.Fidelity != null ? ExperimentSpec.FromJson(exp.ToJson()) : null;
+            if (lowExp != null) lowExp.Duration = Math.Max(1e-3, spec.Fidelity!.Duration);
 
-            OptimizeResult.Trial Evaluate(double[] u, int generation)
+            OptimizeResult.Trial Evaluate(double[] u, int generation, bool low = false)
             {
                 cancel.ThrowIfCancellationRequested();
-                var t = new OptimizeResult.Trial { Index = result.Trials.Count + 1, Generation = generation, X = Real(u) };
+                var t = new OptimizeResult.Trial { Index = result.Trials.Count + 1, Generation = generation, X = Real(u), Fidelity = low ? "low" : "high" };
+                var robust = spec.Robust;
+                var perRun = new List<double[]>();
+                var jitter = new Random(unchecked(spec.Seed * 7919 + t.Index * 104729));
                 var sums = new double[spec.Metrics.Count];
                 var counts = new int[spec.Metrics.Count];
                 var missed = new List<string>();
                 double violation = 0;
-                int repeats = Math.Max(1, spec.Repeats);
+                int repeats = robust != null ? Math.Max(1, robust.Runs) : Math.Max(1, spec.Repeats);
                 try
                 {
                     for (int r = 0; r < repeats; r++)
                     {
                         var w = WorldDocument.FromJson(json);
-                        for (int i = 0; i < n; i++) ExperimentRunner.Apply(w, spec.Variables[i].Target, OptimizeSpec.Text(t.X[i]));
-                        var values = ExperimentRunner.Measure(w, exp, spec.Seed + r, cancel);
+                        for (int i = 0; i < n; i++)
+                        {
+                            double x = t.X[i];
+                            // [tasarim-optimizasyon-2] a robust trial: the variable as made, somewhere within its tolerance
+                            if (robust != null && spec.Variables[i].Choices.Count == 0 && robust.Tolerances.TryGetValue(spec.Variables[i].Target, out double tol) && r > 0)
+                                x += (2 * jitter.NextDouble() - 1) * tol;
+                            ExperimentRunner.Apply(w, spec.Variables[i].Target, Text(i, x));
+                        }
+
+                        var values = ExperimentRunner.Measure(w, low ? lowExp! : exp, spec.Seed + r, cancel);
+                        perRun.Add(values);
                         for (int m = 0; m < values.Length; m++)
                         {
                             if (!double.IsNaN(values[m]))
@@ -303,7 +355,16 @@ namespace RobotTwin.CoreSim.Automation
                 }
 
                 t.Values = sums.Select((s, m) => counts[m] > 0 ? s / counts[m] : double.NaN).ToArray();
-                t.Objectives = objectives.Select((o, k) => Score(o, t.Values[objectiveIndex[k]])).ToArray();
+                t.Objectives = objectives.Select((o, k) =>
+                {
+                    if (robust == null || perRun.Count < 2) return Score(o, t.Values[objectiveIndex[k]]);
+                    // the worst of the runs (or the mean K σ towards worse), in the objective's own direction
+                    var scores = perRun.Select(v => Minimised(o, Score(o, v[objectiveIndex[k]]))).Where(x => !double.IsNaN(x)).ToList();
+                    if (scores.Count == 0) return double.NaN;
+                    double mean = scores.Average(), sd = Math.Sqrt(scores.Sum(x => (x - mean) * (x - mean)) / Math.Max(1, scores.Count - 1));
+                    double worst = string.Equals(robust.Reduce, "mean_k_sigma", StringComparison.OrdinalIgnoreCase) ? mean + robust.K * sd : scores.Max();
+                    return o.Goal == "max" ? -worst : worst;
+                }).ToArray();
                 t.Violation = violation;
                 t.Feasible = t.Error.Length == 0 && violation == 0;
                 t.Missed = string.Join("; ", missed);
@@ -327,7 +388,7 @@ namespace RobotTwin.CoreSim.Automation
 
             void Record()
             {
-                result.Best = result.Trials.OrderBy(t => t, ranked).FirstOrDefault();
+                result.Best = result.Trials.Where(t => t.Fidelity != "low").OrderBy(t => t, ranked).FirstOrDefault();
                 result.History.Add(result.Best != null && result.Best.Class == 0 ? result.Best.Objectives[0] : double.NaN);
             }
 
@@ -348,6 +409,10 @@ namespace RobotTwin.CoreSim.Automation
             {
                 Bayes(spec, rng, budget, (u, g) => Evaluate(u, g), objectives[0], result, Record);
             }
+            else if (spec.Method == "nsga2")
+            {
+                Nsga2(spec, rng, budget, (u, g, low) => Evaluate(u, g, low), objectives, result, Record);   // [tasarim-optimizasyon-2]
+            }
             else
             {
                 Cmaes(spec, rng, budget, (u, g) => Evaluate(u, g), ranked, result, Record);
@@ -356,10 +421,18 @@ namespace RobotTwin.CoreSim.Automation
             // the designs no other beats in every objective (all of them made smaller-is-better)
             if (objectives.Count > 1)
             {
-                var feasible = result.Trials.Where(t => t.Class == 0 && t.Objectives.All(x => !double.IsNaN(x))).ToList();
+                var feasible = result.Trials.Where(t => t.Class == 0 && t.Fidelity != "low" && t.Objectives.All(x => !double.IsNaN(x))).ToList();
                 double[] Key(OptimizeResult.Trial t) => t.Objectives.Select((x, k) => Minimised(objectives[k], x)).ToArray();
                 result.Pareto.AddRange(ParetoFront(feasible.Select(Key).ToList()).Select(i => feasible[i]).OrderBy(t => Key(t)[0]));
             }
+
+            // [tasarim-optimizasyon-2] which variable moves which objective, over the trials run in full
+            var full = result.Trials.Where(t => t.Fidelity != "low" && t.Class != 2).ToList();
+            if (full.Count >= 3)
+                for (int i = 0; i < n; i++)
+                    for (int k = 0; k < objectives.Count; k++)
+                        result.Sensitivity.Add((spec.Variables[i].Target, objectives[k].Metric,
+                            ExperimentSampling.Spearman(full.Select(t => t.X[i]).ToList(), full.Select(t => t.Objectives[k]).ToList())));
 
             result.Elapsed = watch.Elapsed;
             return result;
@@ -416,6 +489,12 @@ namespace RobotTwin.CoreSim.Automation
             if (spec.Variables.Count > 30) problems.Add("En çok 30 değişken.");
             foreach (var v in spec.Variables)
             {
+                if (v.Choices.Count > 0)
+                {
+                    (v.Min, v.Max) = (0, Math.Max(1, v.Choices.Count - 1));   // [tasarim-optimizasyon-2] a choice's place
+                    continue;
+                }
+
                 if (!double.IsFinite(v.Min) || !double.IsFinite(v.Max) || !(v.Min < v.Max)) problems.Add($"Değişken '{v.Target}': min, max'tan küçük iki sayı olmalı.");
                 else if (v.Start is double s && (s < v.Min || s > v.Max)) problems.Add($"Değişken '{v.Target}': başlangıç ({s}) sınırların içinde olmalı.");
             }
@@ -430,7 +509,7 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             if (spec.Budget < 1 || spec.Budget > 5000) problems.Add("Deneme sayısı (budget) 1 … 5000 olmalı.");
-            if (spec.Method != "cmaes" && spec.Method != "bayes" && spec.Method != "random") problems.Add("Yöntem cmaes, bayes ya da random olmalı.");
+            if (spec.Method != "cmaes" && spec.Method != "bayes" && spec.Method != "random" && spec.Method != "nsga2") problems.Add("Yöntem cmaes, bayes, nsga2 ya da random olmalı.");
             if (spec.Population is int pop && (pop < 2 || pop > 500)) problems.Add("Nüfus (population) 2 … 500 olmalı.");
             // the rest as an experiment checks it: the run's numbers, every variable at both bounds, every metric found
             if (spec.Variables.All(v => double.IsFinite(v.Min) && double.IsFinite(v.Max))) problems.AddRange(ExperimentRunner.Validate(spec.ToExperiment(), world));

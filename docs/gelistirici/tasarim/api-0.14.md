@@ -365,6 +365,8 @@ Durum: yapıldı (6 Aralık). Deney kurucusu (`robotwin.experiment.Experiment`) 
 
 ### Çok amaçlı, kısıtlı ve sağlam tasarım optimizasyonu {#tasarim-optimizasyon-2}
 
+Durum: yapıldı (6 Aralık). Var olan `experiment.optimize`ye eklendi; kısıtlar ayrı bir liste değil, ölçütlerin `accept`i (zaten öyleydi). Ayrık seçim `choices` ile.
+
 `experiment.optimize {objectives: [{metric, goal: min|max}], constraints: [{metric, op, value}], variables: [{path, min, max} | {path, choices}], robust?: {tolerances, runs}, fidelity?: [low, high]}`.
 NSGA-II; ayrık seçimler (kütüphane parçası); sağlamlık: her aday toleranslarla N kez, kötü durum ya da ortalama−kσ; çok doğruluklu:
 adaylar önce kısa ya da kaba ayarla elenir. Yanıt: Pareto kümesi, hassasiyet (sıra korelasyonu). Test: bilinen Pareto sınırlı

@@ -5812,10 +5812,12 @@ asamalar:
     ayrinti: 'Boyutlar, motorlar, dişli oranları, malzemeler, PID, besleme gerilimi gibi değişkenlerde çok amaçlı arama ve Pareto sınırı, parametre hassasiyeti, kısıtlar, kütüphaneden ayrık parça seçimi, üretim toleranslarına karşı sağlamlık; önce düşük, sonra yüksek doğrulukla eleme.'
     alan: AI ajanları
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Automation/ExperimentOptimizer.Nsga.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/Nsga2Tests.cs
     kim: Test ve API oturumu
     dis: 'AI 13'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı. 6 Aralık: experiment.optimize nsga2 (SBX, polinom mutasyon, kısıtlı baskınlık), choices (ayrık seçim), robust (tolerans, en kötü ya da ortalama+kσ), fidelity (kısa koşuyla eleme), sensitivity (Spearman). ZDT1 sınırı 0,0016 ortalama sapmayla bulunuyor.'
   - id: regresyon-uret
     baslik: 'Otomatik regresyon testi üretimi'
     ayrinti: 'Bulunan bir hata için onu yeniden üreten test kendiliğinden yazılır.'

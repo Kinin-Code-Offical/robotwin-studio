@@ -141,12 +141,14 @@ namespace RobotTwin.CoreSim.Automation
         internal static JsonObject OptimizeJson(OptimizeResult r, string world, IReadOnlyList<string>? files)
         {
             var spec = r.Spec;
-            JsonObject Levels(double[] x) => Keyed(spec.Variables.Select((v, i) => (v.Target, (JsonNode?)J.Exact(i < x.Length ? x[i] : double.NaN))));
+            JsonObject Levels(double[] x) => Keyed(spec.Variables.Select((v, i) => (v.Target, v.Choices.Count > 0 && i < x.Length && x[i] >= 0 && x[i] < v.Choices.Count
+                ? (JsonNode?)v.Choices[(int)x[i]] : (JsonNode?)J.Exact(i < x.Length ? x[i] : double.NaN))));
             JsonObject Values(double[] x) => Keyed(r.Metrics.Select((m, i) => (m, J.N(i < x.Length ? x[i] : double.NaN))));
             JsonObject Trial(OptimizeResult.Trial t) => new JsonObject
             {
                 ["trial"] = t.Index, ["generation"] = t.Generation, ["levels"] = Levels(t.X), ["values"] = Values(t.Values),
-                ["objective"] = J.N(t.Objectives.Length > 0 ? t.Objectives[0] : double.NaN), ["feasible"] = t.Feasible,
+                ["objective"] = J.N(t.Objectives.Length > 0 ? t.Objectives[0] : double.NaN), ["objectives"] = new JsonArray(t.Objectives.Select(o => J.N(o)).ToArray()),
+                ["feasible"] = t.Feasible, ["fidelity"] = t.Fidelity,
                 ["violation"] = t.Violation > 0 ? J.N(t.Violation) : null, ["missed"] = t.Missed.Length > 0 ? t.Missed : null, ["error"] = t.Error.Length > 0 ? t.Error : null,
             };
 
@@ -164,6 +166,7 @@ namespace RobotTwin.CoreSim.Automation
                 ["best"] = r.Best != null ? Trial(r.Best) : null,
                 ["history"] = new JsonArray(r.History.Select(h => J.N(h)).ToArray()),
                 ["pareto"] = new JsonArray(r.Pareto.Select(t => (JsonNode)Trial(t)).ToArray()),
+                ["sensitivity"] = new JsonArray(r.Sensitivity.Select(x => (JsonNode)new JsonObject { ["variable"] = x.Variable, ["objective"] = x.Objective, ["spearman"] = J.N(x.Rho) }).ToArray()),
                 ["trials"] = new JsonArray(r.Trials.Select(t => (JsonNode)Trial(t)).ToArray()),
                 ["files"] = files != null ? J.Strs(files) : null,
             };
