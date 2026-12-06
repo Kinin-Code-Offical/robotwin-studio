@@ -131,6 +131,7 @@ Tests: `CableStretchTests`. 22 AWG wire: 0.3255 mm² of copper, E·A 38.1 kN, yi
 | <!--v:flex.ruler-f1-->The same ruler's first bending frequency (βL = 1.875) | 9.06 Hz | 9.08 Hz | +0.02 Hz | +0.2 % | ±3 % |
 | <!--v:flex.ruler-20g-->The ruler's sag with 20 g at its tip | 8.81 mm | 8.76 mm | −0.05 mm | −0.5 % | ±3 % |
 | <!--v:flex.ruler-stress-->The ruler's root stress (6·M/(b·h²)) | 20.79 MPa | 20.74 MPa | −0.05 MPa | −0.3 % | ±3 % |
+| <!--v:flex.yield-set-->A 400 × 10 × 10 mm S235 flexible cantilever in 20 pieces, loaded at its tip to 1.2 × its first yield and let go: the set it keeps (beam theory, bilinear steel) | 160.1 µm | 171.8 µm | +11.8 µm | +7.3 % | ±15 % |
 | <!--v:flex.simply-supported-->A 400 × 25 × 1 mm steel ruler laid on two knife edges 380 mm apart: its sag between them against q·L²·(5L² − 24a²)/(384·E·I) | 1.250 mm | 1.243 mm | −0.007 mm | −0.6 % | ±5 % |
 | <!--v:flex.plate-f1-->200 × 200 × 2 mm steel cantilever plate, mode 1 (Leissa, λ² = 3.492, ν = 0.3) | 42.31 Hz | 42.35 Hz | +0.04 Hz | +0.09 % | ±3 % |
 | <!--v:flex.plate-f2-->The same plate, mode 2 (twisting, λ² = 8.525) | 103.29 Hz | 99.48 Hz | −3.80 Hz | −3.7 % | ±5 % |

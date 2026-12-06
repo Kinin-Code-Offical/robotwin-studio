@@ -1,7 +1,9 @@
 using System;
 using System.Linq;
 using RobotTwin.CoreSim.Analysis.Fem;
+using RobotTwin.CoreSim.Analysis.Studies;
 using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Modeling;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -155,6 +157,41 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(resTop, theoryRes - 0.04 * m.Yield, theoryRes + 0.04 * m.Yield);
             Assert.InRange(resBottom, -theoryRes - 0.04 * m.Yield, -theoryRes + 0.04 * m.Yield);
             ValidationRecord.Row("fem.springback", kKept, kept, "1/m", 3, 1);
+        }
+
+        /// <summary>
+        /// The strength analysis's plastic kind: a 100 × 10 × 10 mm S235 bar held at one end and pushed sideways at the
+        /// other by 500 N (its root's outer fibre past the yield, M/My 1.28) keeps a set and a residual stress, its stress
+        /// under the load held near the yield (an elastic solution gives 1.3 times it); at 100 N it keeps nothing.
+        /// </summary>
+        [Theory]
+        [InlineData(500, true)]
+        [InlineData(100, false)]
+        public void APlasticStudyKeepsTheSetOfALoadPastTheYield(double force, bool yields)
+        {
+            var bar = PrimitiveBuilder.Box(100, 10, 10);
+            int root = Enumerable.Range(0, bar.Faces.Count).First(f => bar.FaceNormal(f).X < -0.9);
+            int tip = Enumerable.Range(0, bar.Faces.Count).First(f => bar.FaceNormal(f).X > 0.9);
+            var study = new PartStudy { Material = "ÇELİK", ElementSize = 5, Kind = PartStudy.Plastic };
+            study.Fixtures.Add(new StudyFixture { Faces = { root } });
+            study.Loads.Add(new StudyLoad { Faces = { tip }, Kind = StudyLoad.Force, Magnitude = force, X = 0, Y = 0, Z = -1 });
+            var r = PartStudyRunner.Run(bar, study);
+            var steel = StructuralMaterial.For("ÇELİK");
+            _out.WriteLine($"{force} N: tip {r.MaxDisplacement * 1e3:0.000} mm under load, {r.MaxPermanentDisplacement * 1e3:0.0000} mm kept; εp {r.MaxPlasticStrain * 100:0.###} %; σ under load {r.MaxVonMises / 1e6:0} MPa, residual {r.MaxResidualVonMises / 1e6:0} MPa");
+            Assert.Equal(r.Displacement.Length, r.PermanentDisplacement.Length);
+            if (yields)
+            {
+                Assert.True(r.MaxPlasticStrain > 0);
+                Assert.True(r.MaxPermanentDisplacement > 1e-3 * r.MaxDisplacement);
+                Assert.True(r.MaxResidualVonMises > 0.02 * steel.Yield);
+                // the Gauss points stay on the yield surface; the nodes, the linear field through them, may pass it near the root's edge
+                Assert.True(r.MaxVonMises < 1.3 * steel.Yield, "the stress under the load held near the yield");
+            }
+            else
+            {
+                Assert.Equal(0, r.MaxPlasticStrain);
+                Assert.True(r.MaxPermanentDisplacement < 1e-6 * r.MaxDisplacement + 1e-12);
+            }
         }
     }
 }

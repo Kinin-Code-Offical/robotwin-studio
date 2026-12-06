@@ -267,8 +267,18 @@ Yol haritasında: `fem-plastik` (0.14, P2): J2 plastikliği, izotropik ve kinema
 
 **Kalan.**
 
-- Uygulamada açılması: dayanım analizinde yükleyip bırakan bir tür; kalıcı şekil ve artık gerilme görünümü.
-- Dünyadaki esnek gövdelerin plastik mafsal modelinin bu çözücüyle karşılaştırılması ya da yerine geçmesi.
-- Çekme deneyi eğrisinin ölçümle karşılaştırılması. Ölçülmüş eğriyle pekleşme `kalici-sekil-olcum`'da var; bükülen sacın ölçülmüş geri yaylanması ise bekliyor.
+- ~~Uygulamada açılması~~: dayanım analizinin **Plastik** türü (`PartStudy.Plastic`) bitti. Yükleri sekiz adımda koyup sekiz adımda kaldırır. Yük altında plastik gerilmeyi ve yer değiştirmeyi gösterir; ardından **Kalıcı şekil** ve **Artık gerilme** görünümlerini, en büyük plastik şekil değiştirmeyi de tabloda verir. Düğüm değerleri Gauss noktalarından geçen doğrusal alandandır. Akan elemanlarda noktaları kopyalamak da denendi: kiriş testinde artık gerilme −75 MPa'ya düştü (teori −100,5), komşu elastik elemanlar yüzünden tepe değer de akmanın üstünde kaldı. Bu yüzden doğrusal alanda kalındı; tekil köşede düğüm değeri akmayı biraz geçebilir. Test: `SpringbackTests.APlasticStudyKeepsTheSetOfALoadPastTheYield`.
+- ~~Dünyadaki esnek gövdeler~~ bitti: plastik mafsalın yerine kesit lifleri geldi (`Sandbox/WorldPhysics.FlexFibres.cs`).
+  - Her kesit bir lif ızgarasıdır: dikdörtgende 16 × 16, çubukta 8 halka × 32 dilim. Lifler eğrilikleriyle uzar, ε = κa·z + κb·y. Her lif FEM'in tek boyutlu J2 yasasıyla, malzemenin karma pekleşmesiyle akar.
+  - Kesitin momenti liflerin toplamıdır. Izgara, ikinci momenti tam kesitinkine eşitlenecek biçimde ölçeklenir; elastikte yay momentinin aynısını verir.
+  - Eklem yayı momenti dinlenme açısının kaymasıyla taşır (eğilme − M/k), mafsaldaki gibi. İlk akmaya varmamış kesit hesaplanmaz.
+  - İnce cidarlı borular mafsalda kalır, çünkü önce duvar burkulur ya da kesit çöker. Bimetaller de mafsalda kalır (iki malzeme).
+  - Doğrulama (`FlexYieldTests`):
+    - 400 × 10 × 10 mm, 20 parçalı S235 konsol uçtan 1,2·My'ye kadar yavaş yüklenip bırakılınca 171,8 µm kalıcı şekil tutar. Kiriş teorisi 160,1 µm verir (+%7; doğrulama satırı `flex.yield-set`).
+    - Eski mafsal 1,5·My'nin altında hiç kalıcı şekil tutmazdı.
+    - Aynı yükte 200 mm'lik FEM, kökü daralmaya serbestken teorinin %2,5 altında kalır. Kök yüzü bütün tutulunca %25 az akar: kesitin yanları daralamaz, gerilme üç eksenli olur ve von Mises düşer.
+  - Mevcut esnek gövde, plaka, kanat, altın iz, şablon ve enerji testleri geçer (290).
+  - Bulunan ve ayrı düzeltilen hata: kalın kesitli bir çubuk çok parçaya bölününce (10 × 10 mm'yi 20 parçaya) parçaların ω'sı esnek alt adımın tabanını aşıyor ve dünya patlıyordu.
+- Ölçülmüş bir çekme eğrisiyle pekleşme `kalici-sekil-olcum`'da var. Geri yaylanma ölçüm yerine kiriş teorisiyle karşılaştırıldı (`fem.springback`, `flex.yield-set`).
 
-Durum: kısmen.
+Durum: bitti.

@@ -72,11 +72,12 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         /// [d5-6] What is asked: <see cref="Static"/> (the loads held still), <see cref="Frequency"/> (the loads swinging, at
         /// each frequency up past the part's modes: how far it moves) or <see cref="Transient"/> (the loads put on at once or
         /// as a knock: how it moves over time); [fem-burkulma] <see cref="Buckling"/> (the loads grown until the part
-        /// buckles: by what factor, in what shape).
+        /// buckles: by what factor, in what shape); [fem-plastik] <see cref="Plastic"/> (the loads put on past the yield and
+        /// taken off: the stress under them, the shape and the stress it keeps).
         /// </summary>
         public string Kind { get; set; } = Static;
 
-        public const string Static = "static", Frequency = "frequency", Transient = "transient", Buckling = "buckling";
+        public const string Static = "static", Frequency = "frequency", Transient = "transient", Buckling = "buckling", Plastic = "plastic";
 
         /// <summary>[d5-6] The damping ratio ζ of every mode (a metal part 0.01–0.02, a plastic one 0.03–0.05).</summary>
         public double Damping { get; set; } = 0.02;
@@ -128,6 +129,24 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         public double[] LifePulsating { get; set; } = Array.Empty<double>();
 
         public double[] LifeReversed { get; set; } = Array.Empty<double>();
+
+        /// <summary>
+        /// [fem-plastik] A plastic study's answer once the loads are taken off: the displacement it keeps (3 a node, m), the
+        /// residual von Mises stress (Pa) and the equivalent plastic strain at each node; empty for the other kinds.
+        /// </summary>
+        public double[] PermanentDisplacement { get; set; } = Array.Empty<double>();
+
+        public double[] ResidualVonMises { get; set; } = Array.Empty<double>();
+
+        public double[] PlasticStrain { get; set; } = Array.Empty<double>();
+
+        public double MaxPlasticStrain { get; set; }
+
+        public double MaxPermanentDisplacement { get; set; }
+
+        public double MaxResidualVonMises { get; set; }
+
+        public double PermanentAt(int node) => Math.Sqrt(PermanentDisplacement[3 * node] * PermanentDisplacement[3 * node] + PermanentDisplacement[3 * node + 1] * PermanentDisplacement[3 * node + 1] + PermanentDisplacement[3 * node + 2] * PermanentDisplacement[3 * node + 2]);
 
         /// <summary>[fem-burkulma] A buckling study's load factors, lowest first (the loads times one of them buckle the part).</summary>
         public double[] BucklingFactors { get; set; } = Array.Empty<double>();
@@ -377,6 +396,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             result.Kind = study.Kind;
             if (study.Kind == PartStudy.Frequency || study.Kind == PartStudy.Transient) Dynamic(study, model, loadCase, sol, result, cancel, progress);
             if (study.Kind == PartStudy.Buckling) Buckle(model, loadCase, result, cancel, progress);
+            if (study.Kind == PartStudy.Plastic) PastYield(model, loadCase, result, cancel, progress);
             return result;
         }
 
@@ -384,6 +404,38 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         /// [fem-burkulma] The study's loads grown until the part buckles where it is held (Analysis/Fem/ElasticModel.Buckling.cs):
         /// the four lowest load factors and the first one's shape.
         /// </summary>
+        private static void PastYield(ElasticModel model, FemLoadCase loadCase, PartStudyResult result, CancellationToken cancel, Action<string>? progress)
+        {
+            progress?.Invoke("plastik");
+            var force = model.LoadVector(loadCase, out _, out _);
+            var p = model.SolvePlastic(force, model.Fixed, 8, cancel);
+            int nn = result.Nodes.Length;
+            var vm = new double[nn];
+            var residual = new double[nn];
+            for (int i = 0; i < nn; i++)
+            {
+                vm[i] = ElasticModel.VonMises(p.LoadedStress, i);
+                residual[i] = ElasticModel.VonMises(p.ResidualStress, i);
+            }
+
+            // under the loads: the plastic answer in place of the elastic one
+            result.Displacement = p.Loaded;
+            result.VonMises = vm;
+            result.MaxVonMises = vm.Max();
+            result.P98 = StressJob.P98(vm.Select(v => (float)v).ToArray());
+            result.MaxDisplacement = Enumerable.Range(0, nn).Max(result.DisplacementAt);
+            result.MinSafetyFactor = result.MaxVonMises > 0 ? result.Yield / result.MaxVonMises : double.PositiveInfinity;
+            result.PermanentDisplacement = p.Permanent;
+            result.ResidualVonMises = residual;
+            result.PlasticStrain = p.PlasticStrain;
+            result.MaxPlasticStrain = p.MaxPlasticStrain;
+            result.MaxPermanentDisplacement = Enumerable.Range(0, nn).Max(result.PermanentAt);
+            result.MaxResidualVonMises = residual.Max();
+            result.Assumptions.Add("J2 (von Mises) plastikliği; pekleşme malzemenin akma, çekme dayanımı ve kopma uzamasından; yükler adım adım konup tümüyle kaldırılır.");
+            if (p.MaxPlasticStrain <= 0) result.Notes.Add("Parça akmadı: kalıcı şekil yok.");
+            if (!p.Converged) result.Notes.Add("Plastik çözüm yakınsamadı: sonuçlar yaklaşık.");
+        }
+
         private static void Buckle(ElasticModel model, FemLoadCase loadCase, PartStudyResult result, CancellationToken cancel, Action<string>? progress)
         {
             progress?.Invoke("burkulma");

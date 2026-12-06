@@ -115,7 +115,7 @@ namespace RobotWin.Studio.Pages
             _study.Children.Clear();
             var o = StudyTarget;
             var s = o == null ? null : StudyOf(o) ?? new PartStudy { ObjectId = o.Id, Material = string.IsNullOrWhiteSpace(o.Material) ? "PLA" : o.Material };
-            string kindName = s?.Kind switch { PartStudy.Frequency => "Frekans yanıtı", PartStudy.Transient => "Geçici yük", PartStudy.Buckling => "Burkulma", _ => "Statik analiz" };
+            string kindName = s?.Kind switch { PartStudy.Frequency => "Frekans yanıtı", PartStudy.Transient => "Geçici yük", PartStudy.Buckling => "Burkulma", PartStudy.Plastic => "Plastik", _ => "Statik analiz" };
             _study.Children.Add(new TextBlock { Text = Lang.T(kindName), Style = (Style)FindResource("Text.Subtitle"), Margin = new Thickness(0, 0, 0, 2) });
             if (o == null || s == null)
             {
@@ -126,10 +126,10 @@ namespace RobotWin.Studio.Pages
             _study.Children.Add(Pcb.PcbForms.Caption(Lang.T($"Parça: {o.Name}"), 0));
 
             // [d5-6] what is asked: the loads held still, swinging, or put on in time
-            var kinds = new[] { PartStudy.Static, PartStudy.Frequency, PartStudy.Transient, PartStudy.Buckling };
+            var kinds = new[] { PartStudy.Static, PartStudy.Frequency, PartStudy.Transient, PartStudy.Buckling, PartStudy.Plastic };
             _study.Children.Add(Overline(Lang.T("Analiz türü")));
             _study.Children.Add(Combo(kinds, s.Kind, k => StudyEdit("analiz türü", st => st.Kind = k),
-                k => Lang.T(k switch { PartStudy.Frequency => "Frekans yanıtı", PartStudy.Transient => "Geçici yük", PartStudy.Buckling => "Burkulma", _ => "Statik" })));
+                k => Lang.T(k switch { PartStudy.Frequency => "Frekans yanıtı", PartStudy.Transient => "Geçici yük", PartStudy.Buckling => "Burkulma", PartStudy.Plastic => "Plastik", _ => "Statik" })));
             if (s.Kind is PartStudy.Frequency or PartStudy.Transient)
             {
                 _study.Children.Add(Row(Lang.T("Sönüm oranı ζ"), Number(s.Damping, v => StudyEdit("sönüm", st => st.Damping = v), 0.001, 0.5, true), 110));
@@ -309,13 +309,15 @@ namespace RobotWin.Studio.Pages
             "disp" => Enumerable.Range(0, r.Nodes.Length).Select(r.DisplacementAt).ToArray(),
             "sf" => r.VonMises.Select(v => v > 1 ? Math.Min(10, r.Yield / v) : 10).ToArray(),
             "life" => (_lifeCycle == "reversed" ? r.LifeReversed : r.LifePulsating).Select(n => Math.Min(LifeTop, Math.Log10(Math.Max(1, n)))).ToArray(),
+            "set" when r.PermanentDisplacement.Length == r.Displacement.Length => Enumerable.Range(0, r.Nodes.Length).Select(r.PermanentAt).ToArray(),   // [fem-plastik]
+            "residual" when r.ResidualVonMises.Length == r.VonMises.Length => r.ResidualVonMises,
             _ => r.VonMises,
         };
 
         /// <summary>The unit's factor from SI (Pa, m) and its name.</summary>
         private (double Factor, string Unit) PlotUnit() => _plot switch
         {
-            "disp" => _dispUnit == "µm" ? (1e6, "µm") : (1e3, "mm"),
+            "disp" or "set" => _dispUnit == "µm" ? (1e6, "µm") : (1e3, "mm"),
             "sf" or "life" => (1.0, string.Empty),
             _ => _stressUnit == "kPa" ? (1e-3, "kPa") : _stressUnit == "Pa" ? (1.0, "Pa") : (1e-6, "MPa"),
         };
@@ -413,7 +415,7 @@ namespace RobotWin.Studio.Pages
             if (v.Length == 0) return string.Empty;
             double x = _plot is "sf" or "life" ? v.Min() : v.Max() * f;
             if (_plot == "life") return Lang.T("en kısa ömür") + " " + Cycles(x);
-            string name = _plot == "disp" ? "en büyük yer değiştirme" : _plot == "sf" ? "en düşük emniyet katsayısı" : "en yüksek von Mises";
+            string name = _plot switch { "disp" => "en büyük yer değiştirme", "sf" => "en düşük emniyet katsayısı", "set" => "en büyük kalıcı şekil", "residual" => "en yüksek artık gerilme", _ => "en yüksek von Mises" };
             return Lang.T(name) + " " + x.ToString(x >= 100 ? "0" : "0.###", CultureInfo.CurrentCulture) + (unit.Length > 0 ? " " + unit : string.Empty);
         }
 
@@ -426,6 +428,12 @@ namespace RobotWin.Studio.Pages
             // [fem-burkulma] a buckling study shows its first buckling shape (its largest node 1) where the others show the loads' displacement
             var shown = r.Kind == PartStudy.Buckling && r.BucklingShape.Length == r.Displacement.Length ? r.BucklingShape : r.Displacement;
             double top = ReferenceEquals(shown, r.Displacement) ? r.MaxDisplacement : 1;
+            // [fem-plastik] the shape it keeps, drawn as itself is: with the residual stress and the kept shape
+            if (_plot is "set" or "residual" && r.PermanentDisplacement.Length == r.Displacement.Length)
+            {
+                shown = r.PermanentDisplacement;
+                top = r.MaxDisplacement;   // to the loaded shape's scale: how much of it stays
+            }
             double scale = _deformed && top > 0 ? 0.05 * size / top : 0;
             var geo = new MeshGeometry3D();
             var index = new Dictionary<int, int>();
@@ -472,9 +480,13 @@ namespace RobotWin.Studio.Pages
         private void Results(PartStudyResult r)
         {
             if (r.Kind != PartStudy.Static && r.Modes.Length > 0) DynamicResults(r);
-            _study.Children.Add(Overline(Lang.T(r.Kind == PartStudy.Static ? "Sonuçlar" : "Yük dururken")));
+            _study.Children.Add(Overline(Lang.T(r.Kind is PartStudy.Static or PartStudy.Plastic ? "Sonuçlar" : "Yük dururken")));
             var plots = new WrapPanel();
-            foreach (var (key, name) in new[] { ("mises", "von Mises"), ("disp", "Yer değiştirme"), ("sf", "Emniyet katsayısı"), ("life", "Ömür") })
+            bool kept = r.PermanentDisplacement.Length == r.Displacement.Length && r.Displacement.Length > 0;   // [fem-plastik]
+            if (!kept && _plot is "set" or "residual") _plot = "mises";
+            var chips = new List<(string, string)> { ("mises", "von Mises"), ("disp", "Yer değiştirme"), ("sf", "Emniyet katsayısı"), ("life", "Ömür") };
+            if (kept) chips.AddRange(new[] { ("set", "Kalıcı şekil"), ("residual", "Artık gerilme") });
+            foreach (var (key, name) in chips)
             {
                 var chip = new System.Windows.Controls.Primitives.ToggleButton { Content = Lang.T(name), IsChecked = _plot == key, Style = (Style)FindResource("Chip"), Margin = new Thickness(0, 0, 4, 4) };
                 chip.Click += (_, _) =>
@@ -493,6 +505,9 @@ namespace RobotWin.Studio.Pages
             _study.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(("En yüksek von Mises", Stress(r.MaxVonMises)), ("Von Mises, %98", Stress(r.P98)),
                 ("En büyük yer değiştirme", Disp(r.MaxDisplacement)), ("En düşük emniyet katsayısı", r.MinSafetyFactor.ToString("0.##", CultureInfo.CurrentCulture))));
             if (r.MinSafetyFactor < 1) _study.Children.Add(Colored(Lang.T("Emniyet katsayısı 1'in altında: parça bu yükte akar (kalıcı şekil değiştirir)."), "B.Danger"));
+            if (kept)
+                _study.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(("En büyük kalıcı şekil", Disp(r.MaxPermanentDisplacement)), ("En yüksek artık gerilme", Stress(r.MaxResidualVonMises)),
+                    ("En büyük plastik şekil değiştirme", "%" + (r.MaxPlasticStrain * 100).ToString("0.###", CultureInfo.CurrentCulture))));
             if (r.BucklingFactors.Length > 0)
             {
                 // [fem-burkulma] the lowest load factor the part buckles at (the others in the notes)
@@ -503,8 +518,8 @@ namespace RobotWin.Studio.Pages
 
             // the colour scale: unit, range (automatic or fixed), the bands with their values
             var unitRow = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
-            if (_plot == "mises") unitRow.Children.Add(Combo(new[] { "MPa", "kPa", "Pa" }, _stressUnit, u => { _stressUnit = u; _fixedScale = false; ShowResult(); BuildStudy(); }));
-            if (_plot == "disp") unitRow.Children.Add(Combo(new[] { "mm", "µm" }, _dispUnit, u => { _dispUnit = u; _fixedScale = false; ShowResult(); BuildStudy(); }));
+            if (_plot is "mises" or "residual") unitRow.Children.Add(Combo(new[] { "MPa", "kPa", "Pa" }, _stressUnit, u => { _stressUnit = u; _fixedScale = false; ShowResult(); BuildStudy(); }));
+            if (_plot is "disp" or "set") unitRow.Children.Add(Combo(new[] { "mm", "µm" }, _dispUnit, u => { _dispUnit = u; _fixedScale = false; ShowResult(); BuildStudy(); }));
             if (_plot == "life")
             {
                 // [fem-yorulma] how the loads repeat: from nothing to their peak, or reversed
@@ -641,7 +656,7 @@ namespace RobotWin.Studio.Pages
             int root = Enumerable.Range(0, bar.Faces.Count).First(f => bar.FaceNormal(f).X < -0.9), tip = Enumerable.Range(0, bar.Faces.Count).First(f => bar.FaceNormal(f).X > 0.9);
             var study = new PartStudy { ObjectId = o.Id, Material = "ÇELİK", ElementSize = kind == PartStudy.Static ? 2.5 : 4, MeshCheck = kind == PartStudy.Static, Kind = kind };
             study.Fixtures.Add(new StudyFixture { Faces = { root } });
-            study.Loads.Add(new StudyLoad { Faces = { tip }, Magnitude = plot == "life" ? 360 : 100 });   // [fem-yorulma] the life map: reversed, under the yield, at a load that wears it
+            study.Loads.Add(new StudyLoad { Faces = { tip }, Magnitude = plot == "life" ? 360 : kind == PartStudy.Plastic ? 500 : 100 });   // [fem-yorulma] the life map: reversed, under the yield, at a load that wears it
             _ed.Doc.Studies = new List<PartStudy> { study };
             if (kind == PartStudy.Static) _studyPrevious = PartStudyRunner.Run(bar, new PartStudy { Material = "ALÜMİNYUM", ElementSize = 2.5, Fixtures = study.Clone().Fixtures, Loads = study.Clone().Loads });
             _studyResult = PartStudyRunner.Run(bar, study);

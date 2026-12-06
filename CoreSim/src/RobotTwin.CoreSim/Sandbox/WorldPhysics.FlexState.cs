@@ -154,6 +154,9 @@ namespace RobotTwin.CoreSim.Sandbox
             /// <summary>[d5-4] Each joint's plastic turn so far (twist, about A, about B; rad): what its plastic moment has grown by.</summary>
             public Vec3[]? Hardened;
 
+            /// <summary>[fem-plastik] Its sections' fibres and their plastic state (null until built): see WorldPhysics.FlexFibres.cs.</summary>
+            public FlexFibres? Fibres;
+
             /// <summary>
             /// [d5-4] A plate's: each side's plastic bend (rad, in its joint's swing) and its plastic turn so far, in
             /// <see cref="PlateJoints"/>' order; its cells' diagonals (the cell they cross) and their plastic bends.
@@ -657,7 +660,15 @@ namespace RobotTwin.CoreSim.Sandbox
 
                     double rx = rest.X, ry = rest.Y, rz = rest.Z;
                     double gx = f.Hardened[i].X, gy = f.Hardened[i].Y, gz = f.Hardened[i].Z;
-                    if (f.Rod)
+                    if (f.Rod && shell == null && YieldsByFibres(f))
+                    {
+                        // [fem-plastik] a solid rod or a thick tube yields fibre by fibre
+                        BendFibres(f, i, K, j.Swing1 - warm.Y, j.Swing2 - warm.Z, ref e1, ref e2, ref ry, ref rz, ref gy, ref gz, ref moved);
+                        double cube = Math.Pow(f.RodOuter, 3) - Math.Pow(f.RodInner, 3);
+                        tp = 2 * Math.PI * f.Yield / Math.Sqrt(3) * cube / 3;
+                        eT = Clamp(eT, K.X, tp, ref rx, j.Twist - warm.X, ref gx);
+                    }
+                    else if (f.Rod)
                     {
                         // [flex-rod] a round section's plastic moment (ro³ − ri³)·4σy/3 against the bending's resultant, its
                         // plastic torque (ro³ − ri³)·2π·τy/3 (τy = σy/√3)
@@ -747,8 +758,12 @@ namespace RobotTwin.CoreSim.Sandbox
                     else
                     {
                         eT = Clamp(eT, K.X, tp, ref rx, j.Twist - warm.X, ref gx);
-                        if (!f.LockA) e1 = Clamp(e1, K.Y, mpA, ref ry, j.Swing1 - warm.Y, ref gy);
-                        if (!f.LockB) e2 = Clamp(e2, K.Z, mpB, ref rz, j.Swing2 - warm.Z, ref gz);
+                        if (YieldsByFibres(f)) BendFibres(f, i, K, j.Swing1 - warm.Y, j.Swing2 - warm.Z, ref e1, ref e2, ref ry, ref rz, ref gy, ref gz, ref moved);   // [fem-plastik]
+                        else
+                        {
+                            if (!f.LockA) e1 = Clamp(e1, K.Y, mpA, ref ry, j.Swing1 - warm.Y, ref gy);
+                            if (!f.LockB) e2 = Clamp(e2, K.Z, mpB, ref rz, j.Swing2 - warm.Z, ref gz);
+                        }
                     }
                     if (moved)
                     {
