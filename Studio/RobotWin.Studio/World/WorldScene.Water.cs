@@ -37,6 +37,14 @@ namespace RobotWin.Studio.World
             return body;
         }
 
+        // [per-kilit] what the frame took of the waters under the gate: each one's copy and its time, built after the gate
+        private List<(WaterBody Body, double Time)>? _watersTaken;
+
+        /// <summary>
+        /// [per-kilit] Under the gate: each open water's copy (<see cref="WaterBody.Snapshot"/>, the physics carries on with
+        /// its own) and its time; its box steps aside now, as the frame places the boxes before the waves are built. The waves'
+        /// mesh is built after the gate (<see cref="BuildWaters"/>), at once outside a frame.
+        /// </summary>
         private void UpdateWaters(WorldPhysics? physics)
         {
             if (World == null) return;
@@ -48,15 +56,28 @@ namespace RobotWin.Studio.World
             }
             else if (physics != null)
             {
-                foreach (var w in physics.Waters) bodies.Add((w, physics.Scene.Time));
+                foreach (var w in physics.Waters) bodies.Add((w.Snapshot(), physics.Scene.Time));
             }
 
             if (bodies.Count == 0)
             {
+                _watersTaken = null;
                 if (_waterVisual.Content != null) _waterVisual.Content = null;
                 return;
             }
 
+            foreach (var (w, _) in bodies)
+                if (_items.TryGetValue(w.Id, out var it)) it.Current = Hidden;   // its box steps aside while the waves are drawn (placed again when stopped)
+            _watersTaken = bodies;
+            if (!_inFrame) BuildWaters();
+        }
+
+        /// <summary>[per-kilit] The waves' mesh from what the frame took, after the gate.</summary>
+        private void BuildWaters()
+        {
+            var bodies = _watersTaken;
+            if (bodies == null) return;
+            _watersTaken = null;
             var group = new Model3DGroup();
             foreach (var (w, t) in bodies)
             {
@@ -73,7 +94,6 @@ namespace RobotWin.Studio.World
                 mesh.Freeze();
                 var look = LiquidLookOf(LiquidKind.Find(WorldPhysics.IsOpenWater(it.Object) ? it.Object.Parameters[WorldPhysics.WaterKey] : "water"));
                 group.Children.Add(new GeometryModel3D(mesh, look) { BackMaterial = look });
-                it.Current = Hidden;   // its box steps aside while the waves are drawn (placed again when stopped)
             }
 
             if (group.CanFreeze) group.Freeze();

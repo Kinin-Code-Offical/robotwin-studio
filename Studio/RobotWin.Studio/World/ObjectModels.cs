@@ -283,6 +283,7 @@ namespace RobotWin.Studio.World
                 var look = LiquidLook.Material(kind, 0.5);
                 var mesh = o.Shape == "cylinder" ? M.Cylinder(sx / 2 * Mm, sz * Mm, 2, 48, 0, 0, sz / 2 * Mm) : M.Box(0, 0, sz / 2 * Mm, sx * Mm, sy * Mm, sz * Mm);
                 m.Body.Children.Add(M.Model(mesh, look));
+                m.Bounds = new Rect3D(-o.SizeX / 2, -o.SizeY / 2, 0, o.SizeX, o.SizeY, o.SizeZ);   // the physics' volume (GeometryOf)
                 return m;
             }
 
@@ -291,6 +292,8 @@ namespace RobotWin.Studio.World
                 // [f-acik-su] open water: its basin in its liquid's look, its surface at the box's top (its waves drawn while running)
                 var kind = RobotTwin.CoreSim.Mechanics.LiquidKind.Find(o.Parameters[WorldPhysics.WaterKey]);
                 m.Body.Children.Add(M.Model(M.Box(0, 0, sz / 2 * Mm, sx * Mm, sy * Mm, sz * Mm), LiquidLook.Material(kind, 0.5)));
+                // the basin the physics fills with water (GeometryOf): left unset, the app's lake was a point and nothing floated in it
+                m.Bounds = new Rect3D(-o.SizeX / 2, -o.SizeY / 2, 0, o.SizeX, o.SizeY, o.SizeZ);
                 return m;
             }
 

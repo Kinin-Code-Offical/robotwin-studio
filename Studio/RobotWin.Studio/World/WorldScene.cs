@@ -1544,6 +1544,7 @@ namespace RobotWin.Studio.World
             using (Shell.Perf.Measure("kameralar")) DrawDueCameras();
             using (Shell.Perf.Measure("hücre")) BuildCellExtras();
             using (Shell.Perf.Measure("kumaş")) BuildCloths();
+            using (Shell.Perf.Measure("su")) BuildWaters();   // [per-kilit] World/WorldScene.Water.cs
         }
 
         private void FrameScene(double dt)

@@ -103,4 +103,5 @@ komutların uygulanmasını yapar; her iki tarafın altın izleri değişmeden k
 - **Kumaş** da okuma–kurma: parçacıkların yeri kilit altında kopyalanır, ağ kilitten sonra kurulur; kumaş şablonunda bekleme saniyede 22 ms'den 11 ms'ye indi.
 - **Radyo katmanı** kendi kilidini almıyor: gösterdiğini karenin kilidi altında (`Update`) kopyalıyor, `OnRender` kopyadan çiziyor. Saniyede el değiştirme 137'den 77'ye indi (servo kol, PS5 araba).
 - **Çizim iş parçacığı (per-render), ölçüm:** GPU çizimi zaten bir kare geride ve asenkron; arayüz iş parçacığında kalan D3D11 komut gönderimi kare başına 0,35–1,3 ms, sahne aynası 0,06–0,24 ms. Ayrı iş parçacığı bütün görünümlerin tek bir çizim kuyruğundan geçmesini ister; kazancı küçük, riski büyük olduğundan sonraya önerildi.
-- **Sıradaki:** kumaş, esnek gövde ve su yüzeyinin okuma–kurma ayrımı; ardından kuyruk ve kancasız kilit (4. ve 5. adım).
+- **Su yüzeyi** de okuma–kurma: her açık suyun kopyası (`WaterBody.Snapshot`) kilit altında alınır, dalga ağı kilitten sonra kurulur; gölde simülasyonun beklemesi saniyede 6 ms. Bu sırada bulunan hata: uygulamada açık suyun modeli sınırsızdı (erken dönüş), fizik gölü bir nokta kuruyordu; düzeldi.
+- **Sıradaki:** su roketinin jetleri (kilit içinde saniyede 22 ms), esnek gövde; ardından kuyruk ve kancasız kilit (4. ve 5. adım).
