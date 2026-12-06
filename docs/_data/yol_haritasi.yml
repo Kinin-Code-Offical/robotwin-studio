@@ -5261,7 +5261,11 @@ asamalar:
     alan: FEM
     oncelik: P2
     kim: Fizik oturumu
-    durum: yapilacak
+    baglanti: gelistirici/tasarim/fizik-0.14.md
+    durum: kismen
+    tarih: 2026-12-06
+    commit: f1aed264
+    kanit: 'SpringbackTests: Bauschinger (kinematik pekleşmede σmax − 2σy''de tam yeniden akma, izotropikte geri akma yok, uçlar teoriyle aynı); 1,4·My ile bükülüp bırakılan çubuk kalan eğrilikte kiriş teorisine %0,7, dış lif artık gerilmesinde σy''nin %2''sine; fem.springback satırı. Kalan: dayanım analizinde açılması, esnek gövdeler'
     not: '0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
   - id: fem-temas
     baslik: 'FEM içinde temas'
