@@ -326,6 +326,90 @@
    "type": "object"
   }
  },
+ "dataset.generate": {
+  "help": "{path (a folder), frames=10, width=320, height=240, eye?[x,y,z], target?[x,y,z] | view?, randomize?: {camera_m=0.05, light=true, colours=true, noise=0.02}, outputs?: [rgb, depth, instance] (rgb and instance by default), format: coco|yolo|numpy = coco, seed=1, min_area_px=20} → {path, frames, images[], categories[], boxes, files[]} — labelled pictures of the world for training (the world is not changed)",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "eye": {
+     "description": "eye?[x,y,z]",
+     "type": "array"
+    },
+    "format": {
+     "description": "format: coco",
+     "enum": [
+      "coco",
+      "yolo"
+     ],
+     "type": "string",
+     "x-instead-of": [
+      "numpy"
+     ]
+    },
+    "frames": {
+     "default": "10",
+     "description": "frames=10",
+     "type": "number"
+    },
+    "height": {
+     "default": "240",
+     "description": "height=240",
+     "type": "number"
+    },
+    "min_area_px": {
+     "default": "20",
+     "description": "min_area_px=20",
+     "type": "number"
+    },
+    "numpy": {
+     "default": "coco",
+     "description": "numpy = coco",
+     "type": "string",
+     "x-instead-of": [
+      "format"
+     ]
+    },
+    "outputs": {
+     "description": "outputs?: [rgb, depth, instance] (rgb and instance by default)",
+     "type": "array"
+    },
+    "path": {
+     "description": "path (a folder)"
+    },
+    "randomize": {
+     "description": "randomize?: {camera_m=0.05, light=true, colours=true, noise=0.02}",
+     "type": "object"
+    },
+    "seed": {
+     "default": "1",
+     "description": "seed=1",
+     "type": "number"
+    },
+    "target": {
+     "description": "target?[x,y,z]",
+     "type": "array",
+     "x-instead-of": [
+      "view"
+     ]
+    },
+    "view": {
+     "description": "view?",
+     "x-instead-of": [
+      "target"
+     ]
+    },
+    "width": {
+     "default": "320",
+     "description": "width=320",
+     "type": "number"
+    }
+   },
+   "required": [
+    "path"
+   ],
+   "type": "object"
+  }
+ },
  "doc.render": {
   "help": "{kind: schematic|pcb|model, format?: svg|pdf|png, path?, page?, net?, part?, layers?[], side?: top|bottom, object?, view?: front|back|left|right|top|iso, width?, height?} → {kind, format, bytes, digest, path? | data, pages?, layers?}",
   "params": {

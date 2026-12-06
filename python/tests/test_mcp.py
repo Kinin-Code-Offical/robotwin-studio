@@ -148,7 +148,7 @@ class ProtocolTests(unittest.TestCase):
                           "analysis_run", "analysis_channels", "analysis_plot", "analysis_summary", "analysis_query",
                           "analysis_findings", "analysis_field", "analysis_provenance", "analysis_overlay", "analysis_calibrate",
                           "analysis_material", "analysis_investigate", "render_view",
-                          "render_replay", "render_video", "render_pick", "render_document", "validation_recording",
+                          "render_replay", "render_video", "render_pick", "render_dataset", "render_document", "validation_recording",
                           "validation_reliability", "validation_accuracy", "validation_energy", "optimization_run",
                           "diagnosis_experiment", "experiment_run", "experiment_replay", "experiment_result", "experiment_compare",
                           "report_export", "report_analysis", "api_call"], names)

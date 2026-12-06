@@ -486,6 +486,7 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("analysis_calibrate", "analysis.calibrate", "The world's parameters closest to a real recording", False),
     ("analysis_material", "material.calibrate", "A material's or a model's numbers from a laboratory curve", True),
     ("render_pick", "render.pick", "What is at a pixel", True),
+    ("render_dataset", "dataset.generate", "Labelled training pictures of the world (COCO, YOLO, NumPy)", False),
     ("render_document", "doc.render", "A picture of a schematic, board or part", True),
     ("validation_reliability", "analysis.reliability", "How far a recorded run can be trusted", True),
     ("validation_accuracy", "sim.accuracy", "The run's numerical error", True),

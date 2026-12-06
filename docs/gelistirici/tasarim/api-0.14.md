@@ -381,6 +381,8 @@ Durum: yapıldı (6 Aralık). Çekme yapısal çözücünün kendi iki doğrulu 
 
 ### Sentetik eğitim verisi üretimi {#sentetik-veri}
 
+Durum: kısmen (6 Aralık). Yapılan: rgb, derinlik, örnek maskesi ve kutular; COCO, YOLO, NumPy. Kalan: 6B poz, kavrama, fizik tahmini etiketleri; HDF5, Parquet, ROS bag.
+
 `dataset.generate {camera, frames, randomize: {light, camera_pose, materials, noise}, outputs: [rgb, depth, instance, boxes, pose6d], format: coco|yolo|numpy|hdf5|parquet, path}`.
 Rastgeleleştirme projeyi değiştirmez (her karede kopya sahne). Test: COCO JSON'un kutuları instance maskelerinin sınırlarıyla aynı;
 YOLO satırları normalize.
