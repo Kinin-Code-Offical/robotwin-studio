@@ -5050,9 +5050,9 @@ asamalar:
     alan: FEM
     oncelik: P1
     durum: kismen
-    tarih: 2026-12-06
-    commit: 88164093
-    kanit: 'Çözücü: Zienkiewicz–Zhu hata tahmini, bölgesel ve hata güdümlü inceltme, yüze basınç, esnek destek, simetri, uzak kuvvet, cıvata ön yükü; yerel inceltme ızgaradan bağımsız en uzun kenarı ikiye bölmeyle (TetMesh.FromSolidLocal: uyumlu, yama testi, eğri yüzeye oturan düğümler; Hertz %2 ile doğrulandı). Kalan: bu inceltmenin dayanım analizine bağlanması; arayüzde kalite haritası, sınır koşullarının yüz seçimiyle girilmesi, modal ve dinamik sonuçların ayrıntılı görünümü'
+    tarih: 2026-12-07
+    commit: 9b46d2f6
+    kanit: 'Çözücü: Zienkiewicz–Zhu hata tahmini, bölgesel ve hata güdümlü inceltme, yüze basınç, esnek destek, simetri, uzak kuvvet, cıvata ön yükü; yerel inceltme ızgaradan bağımsız en uzun kenarı ikiye bölmeyle (TetMesh.FromSolidLocal: uyumlu, yama testi, eğri yüzeye oturan düğümler, ezik eleman yok; Hertz %2 ile doğrulandı). Arayüz: dayanım analizinde ağ kalitesi haritası (MeshQuality.Element, NodeQuality; MeshQualityTests). Kalan: inceltmenin dayanım analizine bağlanması (iki yolla denendi, gönderilmedi: taban ağın biçimini düzeltecek düğüm düzgünleştirme ya da yapısız ağ üretici gerekiyor; fizik-0.14.md), sınır koşullarının yüz seçimiyle girilmesi, modal ve dinamik sonuçların ayrıntılı görünümü'
     kim: Fizik oturumu
     dis: 'H B.8'
     baglanti: gelistirici/tasarim/fizik-0.14.md
