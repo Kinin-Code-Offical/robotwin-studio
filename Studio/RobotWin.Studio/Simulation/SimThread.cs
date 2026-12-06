@@ -90,12 +90,25 @@ namespace RobotWin.Studio.Simulation
             _ui = ui;
             ui.Hooks.OperationStarted += (_, e) =>
             {
+                if (_profiling) _opStarts.Push(Stopwatch.GetTimestamp());
                 if (!Handles(e.Operation)) return;
                 if (_profiling && _operations + _inputs == 0) _holder = Describe(e.Operation);
                 Busy(ref _operations, +1);
             };
             ui.Hooks.OperationCompleted += (_, e) =>
             {
+                if (_profiling && _opStarts.Count > 0)
+                {
+                    // [per-kilit] the longest piece of work the UI thread did, drawing included: a long frame that no
+                    // section and no hold explains is one of these
+                    long took = Stopwatch.GetTimestamp() - _opStarts.Pop();
+                    if (_opStarts.Count == 0 && took > _longestOp)
+                    {
+                        _longestOp = took;
+                        _longestOpName = Describe(e.Operation);
+                    }
+                }
+
                 if (Handles(e.Operation)) Busy(ref _operations, -1);
             };
             InputManager.Current.PreNotifyInput += (_, _) =>
@@ -222,11 +235,21 @@ namespace RobotWin.Studio.Simulation
         private static volatile bool _profiling;
         private static string? _holder;   // UI thread: what its current outermost hold is for
         private static readonly Dictionary<string, (long Count, long Ticks)> Holders = new Dictionary<string, (long, long)>();
+        private static readonly Stack<long> _opStarts = new Stack<long>();   // UI thread: when each operation in progress began
+        private static long _longestOp;
+        private static string? _longestOpName;
+
+        /// <summary>[per-kilit] The UI thread's longest operation since <see cref="MarkGate"/> (drawing included), and what it ran.</summary>
+        public static string LongestOperation() =>
+            _longestOpName == null ? "—" : string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0:F1} ms {1}", _longestOp * 1000.0 / Stopwatch.Frequency, _longestOpName);
 
         /// <summary>[per-kilit] Starts counting the gate's costs afresh (the bench's running measurement).</summary>
         public static void MarkGate()
         {
             _profiling = true;
+            _opStarts.Clear();
+            _longestOp = 0;
+            _longestOpName = null;
             lock (Holders) Holders.Clear();
             Interlocked.Exchange(ref _uiHeldTicks, 0);
             Interlocked.Exchange(ref _uiHolds, 0);

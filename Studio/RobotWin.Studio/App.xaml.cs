@@ -746,6 +746,7 @@ namespace RobotWin.Studio
             double warmup = double.TryParse(Environment.GetCommandLineArgs().SkipWhile(a => a != "--bench-warmup").Skip(1).FirstOrDefault(), NumberStyles.Float, CultureInfo.InvariantCulture, out double wu) ? Math.Max(0, wu) : 0.5;
             double runStart = 0;
             double simStart = 0;   // [perf] simulated time when the running measurement began
+            (int G0, int G1, int G2, TimeSpan Pause) gcMark = default;   // [per-kilit] the collector's counts when it began
             // The log is written as it grows, with the step under way last: a run that hangs or is stopped still says
             // what it measured and where it stopped.
             void Write(string? doing)
@@ -821,6 +822,7 @@ namespace RobotWin.Studio
                         simStart = window.WorldSimTime;
                         window.MarkWorldSolvers();
                         Simulation.SimThread.MarkGate();   // [per-kilit]
+                        gcMark = (GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2), GC.GetTotalPauseDuration());   // [per-kilit] the collector's share
                         Perf.BeginRecording();
                         break;
                     case 2 when elapsed > secs:
@@ -832,6 +834,9 @@ namespace RobotWin.Studio
                         log.AppendLine($"{string.Empty,-14} çözücüler  {window.WorldSolverProfile}");   // [bigscene] which one holds it back
                         log.AppendLine($"{string.Empty,-14} kilit      {Simulation.SimThread.GateProfile()}");   // [per-kilit] what the UI's hold on the gate costs
                         log.AppendLine($"{string.Empty,-14} tutan      {Simulation.SimThread.GateHolders()}");   // [per-kilit] and what held it
+                        log.AppendLine(string.Format(CultureInfo.InvariantCulture, "{0,-14} çöp        gen0 {1} · gen1 {2} · gen2 {3} · duraklama {4:F0} ms", string.Empty,
+                            GC.CollectionCount(0) - gcMark.G0, GC.CollectionCount(1) - gcMark.G1, GC.CollectionCount(2) - gcMark.G2, (GC.GetTotalPauseDuration() - gcMark.Pause).TotalMilliseconds));   // [per-kilit] a long frame no section explains
+                        log.AppendLine($"{string.Empty,-14} en uzun iş {Simulation.SimThread.LongestOperation()}");   // [per-kilit] and the UI's longest piece of work
                         log.AppendLine($"{string.Empty,-14} başlatma   {window.WorldStartProfile}");   // [perf] where pressing Run went
                         Write($"{templates[index].Id,-14} durduruluyor…");
                         window.StopWorldForBench();
