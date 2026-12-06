@@ -340,6 +340,8 @@ parametreye bağlı bilinen bir eşikte başarı oranı analitik değerine güve
 
 ### Arızanın nedenini araştırma {#nedensel-ariza}
 
+Durum: yapıldı (6 Aralık). Zincirin bağı dünyanın eklemleri ve kabloları (temaslar koşu boyunca değiştiği için kullanılmaz); karşılaştırmalı deney `verify` ile aynı çağrıda.
+
 `experiment.cause {run_id, event}`: olayın önceki olaylarla fiziksel bağ (aynı nesne, bağlı nesne, kablo/eklem komşuluğu) ve zaman
 sırasıyla zinciri; kesin neden (değiştirilince olay kalkıyor, karşılaştırmalı deneyle sınanmış) ile olası neden ayrılır;
 `verify: true` şüpheli parametreyi değiştiren karşılaştırmalı deneyi başlatır.

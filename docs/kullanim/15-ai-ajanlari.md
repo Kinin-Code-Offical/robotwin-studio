@@ -79,6 +79,7 @@ sorunu yeniden üretir, nedenini bulur ve kaydedilen durumdan bir düzeltmeyi de
 | Işık, kamera ve renkler değiştirilerek etiketli eğitim resimleri (COCO, YOLO, NumPy) üretmek | `dataset.generate` | `render_dataset` |
 | Örneklenmiş deneyi Monte Carlo olarak okumak: başarı oranı ve aralığı, kritik parametreler, dağılımlar | `experiment.uncertainty` | `experiment_uncertainty` |
 | Başarısız bir koşudan regresyon testi (dünya, deney, pytest) yazmak | `experiment.regression` | `experiment_regression` |
+| Başarısız koşunun arızasının nedenini bulmak: olay zinciri ve kesin neden | `experiment.cause` | `diagnosis_cause` |
 | Laboratuvar eğrisinden malzemenin ya da modelin sayıları | `material.calibrate` | `analysis_material` |
 | Bir kartın kodunu değiştirip derlemek, dünyada sınamak | `firmware.build` (satır satır iletiler), sonra `experiment.run` (`junit.xml`) | `firmware_build`, `experiment_run` |
 | JSON olarak yazılmış bir görevde politika eğitmek (dünya, gözlemler, eylemler, ödül, başarı) | Python `robotwin.task.load_task`, `evaluate`; `task_experiment` onu deney olarak yazar | – |

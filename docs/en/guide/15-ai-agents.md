@@ -79,6 +79,7 @@ report with its video, `diagnose` reproduces a problem, finds its cause and test
 | Make labelled training pictures (COCO, YOLO, NumPy) with the light, camera and colours varied | `dataset.generate` | `render_dataset` |
 | Read a sampled experiment as Monte Carlo: success rate and interval, critical parameters, spreads | `experiment.uncertainty` | `experiment_uncertainty` |
 | Write a regression test (world, experiment, pytest) from a failed run | `experiment.regression` | `experiment_regression` |
+| Find why a failed run's fault happened: its chain of events and the certain cause | `experiment.cause` | `diagnosis_cause` |
 | A material's or model's numbers from a laboratory curve | `material.calibrate` | `analysis_material` |
 | Change a board's code, build it, test it in the world | `firmware.build` (messages by line), then `experiment.run` (`junit.xml`) | `firmware_build`, `experiment_run` |
 | Train a policy on a task written as JSON (world, observations, actions, reward, success) | Python `robotwin.task.load_task`, `evaluate`; `task_experiment` writes it as an experiment | – |

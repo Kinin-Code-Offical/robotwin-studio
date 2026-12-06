@@ -493,6 +493,7 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("validation_energy", "energy.balance", "Where the energy went", True),
     ("diagnosis_experiment", "experiment.diagnose", "Why an experiment failed", False),
     ("experiment_uncertainty", "experiment.uncertainty", "A sampled experiment as a Monte Carlo study", True),
+    ("diagnosis_cause", "experiment.cause", "Why a failed run's fault happened: its chain of events and the cause, tried", False),
     ("experiment_regression", "experiment.regression", "A regression test (world, experiment, pytest) from a failed run", False),
     ("experiment_replay", "experiment.replay", "Run a saved experiment again", False),
     ("experiment_result", "experiment.result", "An experiment's result by its run id", True),

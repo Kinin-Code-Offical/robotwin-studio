@@ -501,6 +501,29 @@
    "type": "object"
   }
  },
+ "experiment.cause": {
+  "help": "{run_id? (default: the last experiment), event? (its code; default the first fault the passing run did not have), verify=false, seconds?} → {failed_run, reference_run, event{time, code, source, message}, chain[{time, code, source, message, relation: same_object|joined|wired, before_s}], causes[{factor, failed_level, reference_level, verdict: certain|ruled_out|possible}]} — the chain of events behind a failed run's fault, and which factor causes it (verify: tried one by one)",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "event": {
+     "description": "event? (its code; default the first fault the passing run did not have)"
+    },
+    "run_id": {
+     "description": "run_id? (default: the last experiment)"
+    },
+    "seconds": {
+     "description": "seconds?"
+    },
+    "verify": {
+     "default": "false",
+     "description": "verify=false",
+     "type": "boolean"
+    }
+   },
+   "type": "object"
+  }
+ },
  "experiment.diagnose": {
   "help": "{run_id? (default: the last experiment), seconds? (the replays' length, default the experiment's duration)} → {failed[], factors[], failed_run, reference_run, first_deviation, suspects[{cause, objects, time, confidence: high|medium|low, evidence[]}]}",
   "params": {

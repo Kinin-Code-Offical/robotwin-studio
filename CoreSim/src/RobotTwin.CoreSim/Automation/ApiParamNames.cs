@@ -46,8 +46,8 @@ namespace RobotTwin.CoreSim.Automation
             "stribeck_speed", "supply", "target", "target_altitude", "tcp", "template", "test", "text", "thickness_m",
             "three_d", "throttle", "time", "time_column", "time_step_check", "timeout_s", "title", "to", "token", "tolerance",
             "tools", "topics", "track", "track_scale", "truncated", "truth", "tunnel", "type", "u", "uncertainty_runs",
-            "unit", "until", "v", "value", "vars", "velocity", "video", "view", "viscous", "w", "wait_hello", "wheel_radius",
-            "width", "with", "world", "world_json", "x", "y", "yaw", "yaw_deg", "z",
+            "unit", "until", "v", "value", "vars", "velocity", "verify", "video", "view", "viscous", "w", "wait_hello",
+            "wheel_radius", "width", "with", "world", "world_json", "x", "y", "yaw", "yaw_deg", "z",
         };
     }
 }
