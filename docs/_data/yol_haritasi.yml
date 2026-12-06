@@ -5208,6 +5208,14 @@ asamalar:
     tarih: 2026-12-06
     kanit: CoreSim/src/RobotTwin.CoreSim/Ros/TwinShadow.cs, CoreSim/src/RobotTwin.CoreSim/Automation/ApiSession.Twin.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/TwinShadowTests.cs
     not: '6 Aralık: twin.shadow/status/feed/stop; rosbridge üstünden /joint_states (ve isteğe bağlı taban konumu) dünyadaki robotun saydam kopyasını ileri kinematikle konumlandırır; eklem farkları, twin_diverged/twin_back olayları, render.frame shadow: true. Kinematik, robotun gerçekten gittiği konumla 0,2 mm içinde. Uygulamadaki çizim ana oturumun.'
+  - id: ikiz-golge-uygulama
+    baslik: 'Gerçek robotun gölgesi uygulamada'
+    ayrinti: 'twin.shadow''un gölgesi uygulamanın dünya sayfasında da saydam çizilir: ROS 2 bağlantısı ve konu adları sayfadan seçilir, ayrılma ve yeniden örtüşme olay günlüğüne düşer.'
+    alan: Gerçek donanım
+    oncelik: P2
+    kim: Ana oturum
+    durum: yapilacak
+    not: '6 Aralık: ikiz-ros-canli''nın API tarafı bitti (render.frame shadow: true); uygulamada çizimi ve bağlantının nereden kurulacağı için önce arayüz tasarımı ve kullanıcının onayı. Gölge çekirdekte koşucuya bağlı (Ros/TwinShadow.cs); uygulamanın dünya oturumuna bağlanması da bu maddenin işi.'
   - id: fmu-disa
     baslik: 'Dünyanın FMU olarak dışa aktarılması'
     ayrinti: 'Bir dünya ya da devre FMI 2/3 co-simulation FMU''su olarak dışa aktarılır: girişleri (eyleyiciler) ve çıkışları (sensörler) başka bir araçta kullanılır.'
