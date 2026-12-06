@@ -48,7 +48,7 @@ namespace RobotTwin.CoreSim.Sandbox
             if (now - _validityAt < ValidityEvery - 1e-12) return;
             _validityAt = now;
             var inv = CultureInfo.InvariantCulture;
-            var tr = CultureInfo.GetCultureInfo("tr-TR");
+            var tr = RobotTwin.CoreSim.Formats.TextCulture.Turkish;
 
             // the air: incompressible below Mach 0.3
             foreach (var it in _items.Values)

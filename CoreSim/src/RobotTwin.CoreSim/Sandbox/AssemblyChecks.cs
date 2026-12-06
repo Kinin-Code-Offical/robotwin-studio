@@ -241,7 +241,7 @@ namespace RobotTwin.CoreSim.Sandbox
             double gap = hole.Diameter - shaft.Diameter;
             var kind = gap > TransitionM ? FitKind.Clearance : gap < -TransitionM ? FitKind.Interference : FitKind.Transition;
             string mm(double m) => (m * 1000).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
-            string tr(double m) => (m * 1000).ToString("0.###", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"));
+            string tr(double m) => (m * 1000).ToString("0.###", RobotTwin.CoreSim.Formats.TextCulture.Turkish);
             if (kind == FitKind.Interference && !concentric.PressFit)
             {
                 return new FitResult
