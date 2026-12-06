@@ -3834,45 +3834,6 @@ asamalar:
     durum: bitti
     kanit: 'Analysis/RenderWindow.Panels.cs: settings, analysis tree and results as DockManager panels (dock, minimize, tear off, layout kept)'
     not: 'calisma maddesinden ayrıldı (2 Aralık): analizin belge olması, yeniden koşulması ve render sırası 0.12''de bitti; pencerenin 2000 satırlık düzeninin panel sistemine taşınması ayrı bir sayfa işi.'
-  - id: fdm-1
-    baslik: 'FDM 3B yazıcı 1: nozuldan eriyik ve katmanlar'
-    ayrinti: 'Akışkan bugün SPH sıvı parçacıkları (sıcaklık, viskozite, kaynama). Bir yazıcı için gerekenler: sıcaklıkla değişen viskoziteli eriyik (PLA, PETG, ABS), G-code''la hareket eden ısıtılmış nozul ve ekstruder (adım motorları kartın firmware''i sürer), tablaya boncuk yığma ve katmanların sıcaklıkla kaynaşması. Parçacık sayısı yüzünden bu sürümün sıvı adımı hızlanmasına dayanır.'
-    alan: Sıvı ve ısı
-    oncelik: P2
-    kim: Fizik oturumu
-    durum: yapilacak
-    not: '0.14''e taşınması önerildi: eriyik, nozul, G-code ve katman kaynaşması sürümlük bir iş; sıvı adımının hızlanmasına dayanır.'
-  - id: f-render-hiz-2
-    baslik: Render hesabının ikinci hızlanması
-    ayrinti: 'e-render-hiz''in ölçümünden kalanlar. (1) Gerilme: ince parçalarda her an için ~2600 CG yinelemesi yapılıyor (24 bin serbestlik derecesi, blok Jacobi). Ya parça başına bir kez seyrek Cholesky ile çarpanlara ayrılmalı (sertlik matrisi anlar boyunca aynı) ya da cebirsel çok ızgaralı bir önkoşullayıcı kullanılmalı. (2) Hava kafesi bellek bant genişliğine dayanıyor: açık hücreler için yazılmış özel yol hızlandırmadı. Tek dizide yerinde akış (AA düzeni) okuma ve yazmayı yarıya indirir. (3) Sıvı adımı: 41 bin parçacık 0,1 ms''de, 0,1 s başına 18 s sürüyor.'
-    alan: Performans
-    oncelik: P2
-    kim: Fizik oturumu
-    durum: kismen
-    tarih: 2026-12-06
-    commit: 8ca4af53
-    kanit: '(1) Gerilme: sertlik matrisi parça başına bir kez SkylineCholesky ile çarpanlara ayrılır (ters Cuthill–McKee, satır zarfı); ikinci ve sonraki anlar iki üçgen taramayla, modal alt uzay K + aM''yi bir kez ayrıştırır (8ca4af53; FEM ve modal doğrulama sayıları değişmedi).'
-    not: '0.14''e kalan: (2) hava kafesinde tek dizide yerinde akış (AA düzeni), (3) sıvı adımının hızlanması (e-sivi-dokme ile birlikte).'
-  - id: per-kilit
-    baslik: Arayüz ile simülasyon arasındaki genel kilit kalksın
-    ayrinti: 'Bugün tek bir kilit: arayüz bir girdiyi ya da zamanlayıcıyı işlerken simülasyon bekliyor. Simülasyon her adımda durumun bir kopyasını yayımlasın, arayüz onu okusun, komutlar bir kuyrukla gitsin.'
-    alan: Performans
-    oncelik: P1
-    kim: Ana oturum
-    durum: yapilacak
-    kaynak: '16'
-    dis: '13.4'
-    not: '6 Aralık: tasarımı docs/gelistirici/tasarim/per-kilit-ve-cizim.md; onay bekliyor.'
-  - id: per-alt
-    baslik: Alt sistemler ayrı çekirdeklerde
-    ayrinti: Katı cisim, devre ve firmware ağırlıklı dünyalar 4 çekirdekte ortalama 1,2–1,3 çekirdek kullanıyor. Devre, her mikrodenetleyici, fizik adaları ve ısı her adımda paralel, belirlenimci bir birleştirmeyle.
-    alan: Performans
-    oncelik: P1
-    kim: Fizik oturumu
-    durum: yapilacak
-    kaynak: '16'
-    dis: '13.10'
-    not: '0.14''e taşınması önerildi: devre bölümleri (şeritler), fizik adaları ve kablolar zaten paralel; kartlar ise dilimleri içinde UART yollarını başka kartlara ve radyo ortamına yazıyor, bunlar sabit bir birleştirme noktasına ertelenmeden paralel koşu belirlenimci olmaz. Isı adımının Gauss–Seidel taramaları da sıralı.'
   - id: per-deney
     baslik: Deney koşuları paralel
     ayrinti: Deney koşuları tek süreçte sırayla yürüyor; koşular bağımsız olduğu için çekirdek sayısıyla neredeyse doğrusal hızlanır.
@@ -3893,37 +3854,6 @@ asamalar:
     commit: b8f3b920
     kanit: 'WorkTeam: işçiler bir geçişten sonra 2 ms döner, iş gelmezse uyur; iş paylaşılan bir sayaçtan parça parça alınır (yavaş çekirdek az alır); ikinci çağıran sırasını bekler, iş havuzuna düşüp çekirdekler için çekişmez (b8f3b920, WorkTeamTests). Su bardağının ısı ve sıvı adımının çöpü saniyede 22 ve 15,5 MB''tan 0,9 ve 2,5 MB''a indi, sonuçlar bit bit aynı (5bc275c6, SolverAllocationTests).'
     kaynak: '16'
-  - id: per-simd
-    baslik: Vektör komutları (SIMD)
-    ayrinti: Kodda hiç SIMD yok. Sıvı çekirdekleri, seyrek matris çarpımı, FEM ve esnek gövdeler .NET'in Vector256/Vector512 desteğiyle hızlanabilir.
-    alan: Performans
-    oncelik: P2
-    kim: Fizik oturumu
-    durum: kismen
-    tarih: 2026-12-06
-    commit: 8ca4af53
-    kanit: 'Lbm3D''nin iç hücreleri Vector256<double> ile dörder dörder çarpışır, sıradan yolun işlem sırasıyla (bit bit aynı, Lbm3DSimdTests; Re 1e5 küresi 243 s''den 81 s''ye); SkylineCholesky''nin çarpımları vektörlü (8ca4af53).'
-    kaynak: '16'
-    not: '0.14''e kalan: sıvı (SPH) çekirdekleri, FEM birleştirmesi ve esnek gövdeler; bunlar sonuçların son bitlerini değiştirir, altın izler ve kaotik sıvı sınırlarıyla birlikte yapılmalı.'
-  - id: per-gpu
-    baslik: GPU hesaplaması
-    ayrinti: GPU yalnız çizimde. Sıvı ve buhar parçacıkları, 3B hava akışı, LiDAR ve derinlik ışınları GPU'da; başsız sürüm için platformlar arası bir yol ya da CPU yedeği.
-    alan: Performans
-    oncelik: P2
-    kim: Fizik oturumu
-    durum: yapilacak
-    kaynak: '16'
-    dis: '13.14'
-    not: '0.14''e taşınması önerildi: platformlar arası bir GPU yolu ve CPU yedeğiyle sürümlük bir iş.'
-  - id: per-render
-    baslik: 3B çizim simülasyonun kopyasından
-    ayrinti: GPU çizici bugün her karede WPF sahnesini okuyor (SceneMirror), bu iş arayüz iş parçacığında. Çizim kendi iş parçacığında, simülasyonun yayımladığı durumdan.
-    alan: Performans
-    oncelik: P2
-    kim: Ana oturum
-    durum: yapilacak
-    kaynak: '16'
-    not: '6 Aralık: tasarımı docs/gelistirici/tasarim/per-kilit-ve-cizim.md; onay bekliyor.'
   - id: d13-1
     baslik: Her çözücü için CPU, GPU, bellek ve süre profili
     ayrinti: Çözücü başına süre, toplam bellek ve GPU süresi var; çözücü başına bellek/GPU ve API'den okuma yok. Aşama 4 (profiler) işi.
@@ -3952,23 +3882,6 @@ asamalar:
     tarih: 2026-12-05
     eski: Kalan sıra etkisi
     not: '5 Aralık''ta bitti: her şablon kendi sürecinde ölçülüyor (aynı PGO ve çağrı sayma ayarlarıyla), en az 1,5 s ısınıyor, üç ölçümün en iyisi alınıyor. Hafif bir şablon ağır olanlardan sonra ve tek başına aynı süreyi veriyor (sarkaç 21,6 ve 22,2 ms/s, rüzgâr 22,2 ve 22,4); kalan ±%10 dağılım makinenin o anki yükünden.'
-  - id: e-sivi-dokme
-    baslik: Sıvı dökmede adım maliyeti
-    ayrinti: Dökme sırasında 1 ms'lik adım ~2 ms sürüyor; gerçek zamana inmek için duvar ve basınç yinelemelerinin maliyeti yarıya inmeli.
-    alan: Performans
-    oncelik: P3
-    kim: Fizik oturumu
-    durum: yapilacak
-    eski: dökmede 1 ms’ye inmek
-    not: '0.14''e taşınması önerildi: duvar ve basınç yinelemelerinin maliyeti f-render-hiz-2''nin sıvı kısmıyla birlikte ele alınmalı.'
-  - id: r-simulasyon
-    baslik: Render simülasyonunun gelişimi
-    ayrinti: Olay anlarında sıklaşan kayıt, uzun render'da ara kayıt ve kaldığı yerden sürdürme, gerilme ve akış çözümlerinin çekirdeklere dağılması.
-    alan: Render
-    oncelik: P2
-    kim: Fizik oturumu
-    durum: yapilacak
-    not: '0.14''e taşınması önerildi: olay anlarında sıklaşan kayıt FFT, belirsizlik bandı ve adım denetimini değiştirir; kaldığı yerden sürdürme kaydın durumunu tümüyle saklamayı ister.'
   - id: h-esp32-hesap-zamani
     baslik: 'ESP32 hızlı modunda çizimin hesabı zaman alır'
     ayrinti: 'Hızlı modda çizimin kendi saati (micros, millis) ağır hesabı 0 µs görüyordu; yonga aynı işe 1,1–7,1 ms harcar, PID''in dt''si, zaman aşımları ve örnekleme hızı yanlış çıkıyordu. Çizimin satırları ve döngüleri yongadaki çevrim tahminini öder.'
@@ -4872,19 +4785,6 @@ asamalar:
     dis: 'H B.8, H 4'
     baglanti: gelistirici/tasarim/fizik-0.13.md
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: fem-ag-iyilestirme
-    baslik: 'FEM ağ iyileştirme, kalite haritası ve sınır koşulları'
-    ayrinti: 'Otomatik ve bölgesel ağ iyileştirme, ağ kalite haritası, kullanıcının tanımladığı sınır koşulları (yer değiştirme, basınç, yay, sıcaklık); modal ve dinamik sonuçların ayrıntılı görünümü.'
-    alan: FEM
-    oncelik: P1
-    durum: kismen
-    tarih: 2026-12-06
-    commit: 8f3c98ad
-    kanit: 'MeshRefinementTests: hata tahminiyle 4 turda inceltilen delikli plakada tahmini hata %3,45''ten %0,48''e iner, Kt Peterson''un %0,9 içine gelir; elle seçilen bölge 0,44 mm''ye inceltilir; simetri düzlemli yarı model bütünle %0,01 içinde; esnek destekteki blok p/k + p·H/E ile birebir; 2 kN''a sıkılan cıvata dış çekişten P·Ab/(Ab + Am) payını birebir alır (Doğrulama, Gerilme analizi).'
-    kim: Fizik oturumu
-    dis: 'H B.8'
-    baglanti: gelistirici/tasarim/fizik-0.13.md
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi. Çözücü tarafı tamam: Zienkiewicz–Zhu hata tahmini, bölgesel ve hata güdümlü iyileştirme, yüze basınç, esnek destek, simetri düzlemi, uzak kuvvet (AddJointLoad), cıvata ön yükü. Kalan: arayüzde kalite haritası, sınır koşullarının yüz seçimiyle girilmesi, modal ve dinamik sonuçların ayrıntılı görünümü (ana oturum).'
   - id: malzeme-sicaklik
     baslik: 'Mekanik özellikler sıcaklıkla değişir'
     ayrinti: 'E, akma ve çekme dayanımı, ısı iletimi ve özgül ısı sıcaklığa bağlı tablo; bütün çözücüler kullanır.'
@@ -4898,32 +4798,6 @@ asamalar:
     dis: 'H B.11'
     baglanti: gelistirici/tasarim/fizik-0.13.md
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi. Bitti: çelik (EN 1993-1-2) ve 6061-T6 tabloları; esnek gövde, canlı menteşe, bağlantı dayanımı, FEM (eleman sıcaklığında E, akma, ∫α dT, k(T)) ve dünyanın ısı hücreleri (cp(T), k(T), enerji defterinde ∫cp dT) kullanır; plastikler camsı geçiş modeliyle.'
-  - id: enerji-momentum
-    baslik: 'Çözücüler arası enerji ve momentum ayrı ayrı'
-    ayrinti: 'Enerji defterine ek olarak momentum ve kütle defteri; her çözücü çiftinin aktardığı ayrı satırda.'
-    alan: Fizik
-    oncelik: P1
-    durum: kismen
-    tarih: 2026-12-06
-    commit: 92e57758
-    kanit: 'MomentumLedgerTests: çarpışan serbest gövdelerde toplam momentum tam korunur (açısal %0,1 içinde); zemine düşen kutuda yerçekimi ve zemin satırları birbirini tutar; sarkaç ve motor-tekerlek şablonları yazılmamış bir şey bırakmaz; 6 N''la 1 s itilen kutu Dışarıdan satırında ve kendi yerinde (sabit kuvvet) tam 6 N·s yazar (Doğrulama, Mekanik).'
-    kim: Fizik oturumu
-    dis: 'H B.5, AI 10'
-    baglanti: gelistirici/tasarim/fizik-0.13.md
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi. 0.13''te: gövdelerin momentum defteri (yerçekimi, zemin, hava, tekerlek, pervane, dışarıdan, sönüm; doğrusal ve açısal), Dışarıdan satırı yerlerine bölünmüş. Kalan: çiftlerin öbür yanı (sıvının, kabloların, gazın kendi momentumu) ve kütle defteri (sıvı, buhar, yakıt).'
-  - id: gecerlilik-uyari
-    baslik: 'Model geçerlilik sınırı uyarılarının genişlemesi'
-    ayrinti: 'Her fizik modeli geçerlilik aralığından çıkınca (Reynolds, şekil değiştirme, sıcaklık, zaman adımı) uyarı olayı verir.'
-    alan: Fizik
-    oncelik: P1
-    durum: kismen
-    tarih: 2026-12-06
-    commit: 089cad28
-    kanit: 'ValidityWarningTests: Mach 0,3''ü geçen gövde bir kez model_limit, dönünce bir kez model_limit_back; ısıtılan alüminyum küp tablolarını aşınca bir kez; 236 Hz''lik kip 1 ms adımda bir kez; tek geçişle dökülen su %6,5 sıkışınca bir kez, yerleşince bir kez geri; 20 mm veterli kanat Re 10 255''te bir kez; anma 55 V''luk MOSFET 60 V''ta bir kez, 40 V''ta bir kez geri (çığ kırılması yok); sarkaç, esnek gövdeler, motor-tekerlek, planör ve su bardağı şablonları aralık içinde (Doğrulama, geçerlilik tablosu).'
-    kim: Fizik oturumu
-    dis: 'H B.5, AI 10'
-    baglanti: gelistirici/tasarim/fizik-0.13.md
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi. 0.13''te: temas ve eklem sınırları, Mach 0,3, malzeme tablolarının üstü, ısı akarken Biot > 0,1, 10 adımdan kısa kip, esnek gövdede %5 şekil değiştirme, sıvıda %3 sıkışma, kanatta Re < 20 000, MOSFET''te anma değerleri; çıkışta ve dönüşte birer olay. Kanat açısı için uyarı gerekmez: kesit modeli tam çemberde geçerli (Viterna). CFL''yi sıvı çözücüsü alt adımıyla kendisi tutar. Kalan: plakanın sehimi kalınlığını aşınca, orifiste kesitte 4''ten az parçacık, kendi üstüne sarılmış kablonun alanı.'
   - id: analiz-calisma-alani
     baslik: 'Analiz çalışma alanı'
     ayrinti: 'Render ve analiz için tek çalışma alanı: solda analiz ağacı (yükler, sınır koşulları, çözücü ayarları, yakınsama), ortada görünüm, sağda sonuçlar; kesitler, ölçüm sondaları ve sabitlenebilir renk ölçekleri.'
@@ -5082,6 +4956,132 @@ asamalar:
   hedef: 'Simülasyon gerçek kartlara, PLC''lere ve robotlara bağlanır; gerçekten ölçülen ile simülasyonun verdiği aynı zaman çizelgesinde karşılaştırılır. Yeni fizik alanları da burada: doğrusal olmayan katı mekaniği, kırılma, kompozit, sünme, çok fazlı sıvılar, akış ile yapının bağlanması, granüler zemin ve ses, 3B yazıcının basılan parçası, algılamada füzyon. (0.20 5 Aralık''ta bu aşamaya alındı.)'
   bitti_olcutu: 'Gerçek bir Arduino seri hattan simüle edilen bir dünyayı sürüyor ve gerçek bir robotun kaydı simülasyonla üst üste çizilip sapması raporlanıyor; büyük şekil değiştirmede bükülen çubuk, karışmayan iki sıvı, tekerleğin battığı kum ve çarpılan bir FDM baskı doğrulama sayfalarında ölçümle karşılaştırılmış.'
   maddeler:
+  - id: fdm-1
+    baslik: 'FDM 3B yazıcı 1: nozuldan eriyik ve katmanlar'
+    ayrinti: 'Akışkan bugün SPH sıvı parçacıkları (sıcaklık, viskozite, kaynama). Bir yazıcı için gerekenler: sıcaklıkla değişen viskoziteli eriyik (PLA, PETG, ABS), G-code''la hareket eden ısıtılmış nozul ve ekstruder (adım motorları kartın firmware''i sürer), tablaya boncuk yığma ve katmanların sıcaklıkla kaynaşması. Parçacık sayısı yüzünden bu sürümün sıvı adımı hızlanmasına dayanır.'
+    alan: Sıvı ve ısı
+    oncelik: P2
+    kim: Fizik oturumu
+    durum: yapilacak
+    not: '0.14''e taşınması önerildi: eriyik, nozul, G-code ve katman kaynaşması sürümlük bir iş; sıvı adımının hızlanmasına dayanır. 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla): başlanmadı.'
+  - id: f-render-hiz-2
+    baslik: Render hesabının ikinci hızlanması
+    ayrinti: 'e-render-hiz''in ölçümünden kalanlar. (1) Gerilme: ince parçalarda her an için ~2600 CG yinelemesi yapılıyor (24 bin serbestlik derecesi, blok Jacobi). Ya parça başına bir kez seyrek Cholesky ile çarpanlara ayrılmalı (sertlik matrisi anlar boyunca aynı) ya da cebirsel çok ızgaralı bir önkoşullayıcı kullanılmalı. (2) Hava kafesi bellek bant genişliğine dayanıyor: açık hücreler için yazılmış özel yol hızlandırmadı. Tek dizide yerinde akış (AA düzeni) okuma ve yazmayı yarıya indirir. (3) Sıvı adımı: 41 bin parçacık 0,1 ms''de, 0,1 s başına 18 s sürüyor.'
+    alan: Performans
+    oncelik: P2
+    kim: Fizik oturumu
+    durum: kismen
+    tarih: 2026-12-06
+    commit: 8ca4af53
+    kanit: '(1) Gerilme: sertlik matrisi parça başına bir kez SkylineCholesky ile çarpanlara ayrılır (ters Cuthill–McKee, satır zarfı); ikinci ve sonraki anlar iki üçgen taramayla, modal alt uzay K + aM''yi bir kez ayrıştırır (8ca4af53; FEM ve modal doğrulama sayıları değişmedi).'
+    not: '0.14''e kalan: (2) hava kafesinde tek dizide yerinde akış (AA düzeni), (3) sıvı adımının hızlanması (e-sivi-dokme ile birlikte). 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla): 0.13''te hava kafesi 1,55 kat hızlandı; kalan yerinde akış (AA düzeni) ve sıvı adımı.'
+  - id: per-kilit
+    baslik: Arayüz ile simülasyon arasındaki genel kilit kalksın
+    ayrinti: 'Bugün tek bir kilit: arayüz bir girdiyi ya da zamanlayıcıyı işlerken simülasyon bekliyor. Simülasyon her adımda durumun bir kopyasını yayımlasın, arayüz onu okusun, komutlar bir kuyrukla gitsin.'
+    alan: Performans
+    oncelik: P1
+    kim: Ana oturum
+    durum: yapilacak
+    kaynak: '16'
+    dis: '13.4'
+    not: '6 Aralık: tasarımı docs/gelistirici/tasarim/per-kilit-ve-cizim.md; onay bekliyor. 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla): tasarımı yazıldı (docs/gelistirici/tasarim/per-kilit-ve-cizim.md); kilitlenme düzenini sürümden hemen önce değiştirmemek için kod 0.14''te.'
+  - id: per-alt
+    baslik: Alt sistemler ayrı çekirdeklerde
+    ayrinti: Katı cisim, devre ve firmware ağırlıklı dünyalar 4 çekirdekte ortalama 1,2–1,3 çekirdek kullanıyor. Devre, her mikrodenetleyici, fizik adaları ve ısı her adımda paralel, belirlenimci bir birleştirmeyle.
+    alan: Performans
+    oncelik: P1
+    kim: Fizik oturumu
+    durum: yapilacak
+    kaynak: '16'
+    dis: '13.10'
+    not: '0.14''e taşınması önerildi: devre bölümleri (şeritler), fizik adaları ve kablolar zaten paralel; kartlar ise dilimleri içinde UART yollarını başka kartlara ve radyo ortamına yazıyor, bunlar sabit bir birleştirme noktasına ertelenmeden paralel koşu belirlenimci olmaz. Isı adımının Gauss–Seidel taramaları da sıralı. 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla): başlanmadı; kartların ortak yolları için sabit bir birleştirme noktası gerekiyor.'
+  - id: per-simd
+    baslik: Vektör komutları (SIMD)
+    ayrinti: Kodda hiç SIMD yok. Sıvı çekirdekleri, seyrek matris çarpımı, FEM ve esnek gövdeler .NET'in Vector256/Vector512 desteğiyle hızlanabilir.
+    alan: Performans
+    oncelik: P2
+    kim: Fizik oturumu
+    durum: kismen
+    tarih: 2026-12-06
+    commit: 8ca4af53
+    kanit: 'Lbm3D''nin iç hücreleri Vector256<double> ile dörder dörder çarpışır, sıradan yolun işlem sırasıyla (bit bit aynı, Lbm3DSimdTests; Re 1e5 küresi 243 s''den 81 s''ye); SkylineCholesky''nin çarpımları vektörlü (8ca4af53).'
+    kaynak: '16'
+    not: '0.14''e kalan: sıvı (SPH) çekirdekleri, FEM birleştirmesi ve esnek gövdeler; bunlar sonuçların son bitlerini değiştirir, altın izler ve kaotik sıvı sınırlarıyla birlikte yapılmalı. 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla): 0.13''te sıcak döngülerin bir kısmı vektörlendi; kalan sıvı (SPH), FEM birleştirmesi ve esnek gövdeler.'
+  - id: per-gpu
+    baslik: GPU hesaplaması
+    ayrinti: GPU yalnız çizimde. Sıvı ve buhar parçacıkları, 3B hava akışı, LiDAR ve derinlik ışınları GPU'da; başsız sürüm için platformlar arası bir yol ya da CPU yedeği.
+    alan: Performans
+    oncelik: P2
+    kim: Fizik oturumu
+    durum: yapilacak
+    kaynak: '16'
+    dis: '13.14'
+    not: '0.14''e taşınması önerildi: platformlar arası bir GPU yolu ve CPU yedeğiyle sürümlük bir iş. 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla): başlanmadı.'
+  - id: per-render
+    baslik: 3B çizim simülasyonun kopyasından
+    ayrinti: GPU çizici bugün her karede WPF sahnesini okuyor (SceneMirror), bu iş arayüz iş parçacığında. Çizim kendi iş parçacığında, simülasyonun yayımladığı durumdan.
+    alan: Performans
+    oncelik: P2
+    kim: Ana oturum
+    durum: yapilacak
+    kaynak: '16'
+    not: '6 Aralık: tasarımı docs/gelistirici/tasarim/per-kilit-ve-cizim.md; onay bekliyor. 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla): tasarımı per-kilit ile birlikte yazıldı; kod 0.14''te, per-kilit''ten sonra.'
+  - id: e-sivi-dokme
+    baslik: Sıvı dökmede adım maliyeti
+    ayrinti: Dökme sırasında 1 ms'lik adım ~2 ms sürüyor; gerçek zamana inmek için duvar ve basınç yinelemelerinin maliyeti yarıya inmeli.
+    alan: Performans
+    oncelik: P3
+    kim: Fizik oturumu
+    durum: yapilacak
+    eski: dökmede 1 ms’ye inmek
+    not: '0.14''e taşınması önerildi: duvar ve basınç yinelemelerinin maliyeti f-render-hiz-2''nin sıvı kısmıyla birlikte ele alınmalı. 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla): başlanmadı; f-render-hiz-2''nin sıvı kısmıyla birlikte.'
+  - id: r-simulasyon
+    baslik: Render simülasyonunun gelişimi
+    ayrinti: Olay anlarında sıklaşan kayıt, uzun render'da ara kayıt ve kaldığı yerden sürdürme, gerilme ve akış çözümlerinin çekirdeklere dağılması.
+    alan: Render
+    oncelik: P2
+    kim: Fizik oturumu
+    durum: yapilacak
+    not: '0.14''e taşınması önerildi: olay anlarında sıklaşan kayıt FFT, belirsizlik bandı ve adım denetimini değiştirir; kaldığı yerden sürdürme kaydın durumunu tümüyle saklamayı ister. 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla): başlanmadı.'
+  - id: fem-ag-iyilestirme
+    baslik: 'FEM ağ iyileştirme, kalite haritası ve sınır koşulları'
+    ayrinti: 'Otomatik ve bölgesel ağ iyileştirme, ağ kalite haritası, kullanıcının tanımladığı sınır koşulları (yer değiştirme, basınç, yay, sıcaklık); modal ve dinamik sonuçların ayrıntılı görünümü.'
+    alan: FEM
+    oncelik: P1
+    durum: kismen
+    tarih: 2026-12-06
+    commit: 8f3c98ad
+    kanit: 'MeshRefinementTests: hata tahminiyle 4 turda inceltilen delikli plakada tahmini hata %3,45''ten %0,48''e iner, Kt Peterson''un %0,9 içine gelir; elle seçilen bölge 0,44 mm''ye inceltilir; simetri düzlemli yarı model bütünle %0,01 içinde; esnek destekteki blok p/k + p·H/E ile birebir; 2 kN''a sıkılan cıvata dış çekişten P·Ab/(Ab + Am) payını birebir alır (Doğrulama, Gerilme analizi).'
+    kim: Fizik oturumu
+    dis: 'H B.8'
+    baglanti: gelistirici/tasarim/fizik-0.13.md
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi. Çözücü tarafı tamam: Zienkiewicz–Zhu hata tahmini, bölgesel ve hata güdümlü iyileştirme, yüze basınç, esnek destek, simetri düzlemi, uzak kuvvet (AddJointLoad), cıvata ön yükü. Kalan: arayüzde kalite haritası, sınır koşullarının yüz seçimiyle girilmesi, modal ve dinamik sonuçların ayrıntılı görünümü (ana oturum). 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla): çözücü tarafı 0.13''te bitti; kalan arayüzde kalite haritası, sınır koşullarının yüz seçimiyle girilmesi, modal ve dinamik sonuçların ayrıntılı görünümü.'
+  - id: enerji-momentum
+    baslik: 'Çözücüler arası enerji ve momentum ayrı ayrı'
+    ayrinti: 'Enerji defterine ek olarak momentum ve kütle defteri; her çözücü çiftinin aktardığı ayrı satırda.'
+    alan: Fizik
+    oncelik: P1
+    durum: kismen
+    tarih: 2026-12-06
+    commit: 92e57758
+    kanit: 'MomentumLedgerTests: çarpışan serbest gövdelerde toplam momentum tam korunur (açısal %0,1 içinde); zemine düşen kutuda yerçekimi ve zemin satırları birbirini tutar; sarkaç ve motor-tekerlek şablonları yazılmamış bir şey bırakmaz; 6 N''la 1 s itilen kutu Dışarıdan satırında ve kendi yerinde (sabit kuvvet) tam 6 N·s yazar (Doğrulama, Mekanik).'
+    kim: Fizik oturumu
+    dis: 'H B.5, AI 10'
+    baglanti: gelistirici/tasarim/fizik-0.13.md
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi. 0.13''te: gövdelerin momentum defteri (yerçekimi, zemin, hava, tekerlek, pervane, dışarıdan, sönüm; doğrusal ve açısal), Dışarıdan satırı yerlerine bölünmüş. Kalan: çiftlerin öbür yanı (sıvının, kabloların, gazın kendi momentumu) ve kütle defteri (sıvı, buhar, yakıt). 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla): gövdelerin momentum defteri 0.13''te bitti; kalan çiftlerin sıvı, kablo ve gaz yanı ve kütle defteri.'
+  - id: gecerlilik-uyari
+    baslik: 'Model geçerlilik sınırı uyarılarının genişlemesi'
+    ayrinti: 'Her fizik modeli geçerlilik aralığından çıkınca (Reynolds, şekil değiştirme, sıcaklık, zaman adımı) uyarı olayı verir.'
+    alan: Fizik
+    oncelik: P1
+    durum: kismen
+    tarih: 2026-12-06
+    commit: 089cad28
+    kanit: 'ValidityWarningTests: Mach 0,3''ü geçen gövde bir kez model_limit, dönünce bir kez model_limit_back; ısıtılan alüminyum küp tablolarını aşınca bir kez; 236 Hz''lik kip 1 ms adımda bir kez; tek geçişle dökülen su %6,5 sıkışınca bir kez, yerleşince bir kez geri; 20 mm veterli kanat Re 10 255''te bir kez; anma 55 V''luk MOSFET 60 V''ta bir kez, 40 V''ta bir kez geri (çığ kırılması yok); sarkaç, esnek gövdeler, motor-tekerlek, planör ve su bardağı şablonları aralık içinde (Doğrulama, geçerlilik tablosu).'
+    kim: Fizik oturumu
+    dis: 'H B.5, AI 10'
+    baglanti: gelistirici/tasarim/fizik-0.13.md
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi. 0.13''te: temas ve eklem sınırları, Mach 0,3, malzeme tablolarının üstü, ısı akarken Biot > 0,1, 10 adımdan kısa kip, esnek gövdede %5 şekil değiştirme, sıvıda %3 sıkışma, kanatta Re < 20 000, MOSFET''te anma değerleri; çıkışta ve dönüşte birer olay. Kanat açısı için uyarı gerekmez: kesit modeli tam çemberde geçerli (Viterna). CFL''yi sıvı çözücüsü alt adımıyla kendisi tutar. Kalan: plakanın sehimi kalınlığını aşınca, orifiste kesitte 4''ten az parçacık, kendi üstüne sarılmış kablonun alanı. 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla): 0.13''te altı yeni uyarı; kalan plakanın sehimi, dar açıklıktaki parçacıklar ve kendi üstüne sarılmış kablo.'
   - id: kurulum-delta
     baslik: 'Artımlı güncelleme'
     ayrinti: 'Güncelleme yalnız değişen dosyaları (ya da dosyaların farkını) indirir; her dosya SHA-256 ile doğrulanır, yarım kalan güncelleme önceki sürüme döner (dönüş zaten var).'
