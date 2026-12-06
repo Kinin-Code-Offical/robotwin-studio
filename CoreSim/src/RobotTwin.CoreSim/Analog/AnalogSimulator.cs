@@ -21,6 +21,14 @@ namespace RobotTwin.CoreSim.Analog
     public sealed class AnalogOptions
     {
         public double RelTol { get; set; } = 1e-3;
+
+        /// <summary>
+        /// [h13] The fast mode's circuit: a pin driving PWM (analogWrite) drives its average, duty·Vcc behind its driver's
+        /// resistance (its high and low halves in parallel, weighted by the duty), with no edges for the solver to stop at.
+        /// What filters it sees the same (a motor driver following its input, an RC filter, an LED's mean current); what
+        /// samples it as logic (another board's pulseIn) sees a steady level. Can change while running.
+        /// </summary>
+        public bool AveragePwm { get; set; }
         public double VoltageTol { get; set; } = 1e-6;
         public double CurrentTol { get; set; } = 1e-9;
         public double Gmin { get; set; } = 1e-12;
@@ -673,7 +681,7 @@ namespace RobotTwin.CoreSim.Analog
 
         private bool SolveStep(Part p, double time, double h, bool trapezoidal, out int iterations)
         {
-            var info = new StepInfo(time, h, false, trapezoidal, Options.AmbientTempC);
+            var info = new StepInfo(time, h, false, trapezoidal, Options.AmbientTempC, Options.AveragePwm);
             bool switched = false;
             foreach (var device in p.Devices)
             {

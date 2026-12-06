@@ -125,14 +125,18 @@ namespace RobotTwin.CoreSim.Analog
 
     public readonly struct StepInfo
     {
-        public StepInfo(double time, double dt, bool isDc, bool trapezoidal, double ambientTempC = 25.0)
+        public StepInfo(double time, double dt, bool isDc, bool trapezoidal, double ambientTempC = 25.0, bool averagePwm = false)
         {
             Time = time;
             Dt = dt;
             IsDc = isDc;
             Trapezoidal = trapezoidal;
             AmbientTempC = ambientTempC;
+            AveragePwm = averagePwm;
         }
+
+        /// <summary>[h13] Drive PWM pins by their average (<see cref="AnalogOptions.AveragePwm"/>).</summary>
+        public bool AveragePwm { get; }
 
         /// <summary>[semitemp] The circuit's ambient temperature (°C): a junction without a thermal model of its own is at it.</summary>
         public double AmbientTempC { get; }

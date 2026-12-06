@@ -1,97 +1,88 @@
 using System;
-using System.Collections.Generic;
-using System.Diagnostics;
-using System.IO;
-using RobotTwin.CoreSim.Automation;
+using System.Linq;
+using RobotTwin.CoreSim.Analog;
+using RobotTwin.CoreSim.Analog.Devices;
 using RobotTwin.CoreSim.Mechanics;
-using RobotTwin.CoreSim.Design;
+using RobotTwin.CoreSim.Sandbox;
 using Xunit;
 using Xunit.Abstractions;
 
 namespace RobotTwin.CoreSim.Tests
 {
     /// <summary>
-    /// [h13] Fast mode (RunnerOptions.Fast, sim.mode): the firmware runs in slices ten times as long, so the circuit and the
-    /// mechanics are stepped a tenth as often while it runs. The obstacle avoider, its Arduino running its sketch, keeps to
-    /// the accurate run's path and runs faster.
+    /// [h13] The fast mode's physics and circuit: a PWM pin driven by its average gives a filter the same mean voltage with
+    /// a ninth of the solver's steps, switched on while running; the world's fast solver keeps a pendulum's swing and a box's
+    /// slide within a per cent of the accurate one's (a 1 ms substep did not: 25 mm of slide for 118).
     /// </summary>
-    public sealed class FastModeTests
+    public class FastModeTests
     {
-        private static readonly PartLibrary Lib = PartLibrary.Default;
         private readonly ITestOutputHelper _out;
 
-        public FastModeTests(ITestOutputHelper output)
-        {
-            _out = output;
-        }
+        public FastModeTests(ITestOutputHelper output) => _out = output;
 
-        private static string? FirmwareDir()
+        /// <summary>A 976 Hz, 30 % PWM pin into 10 kΩ and 10 µF (τ 0.1 s), 1 s: the capacitor's voltage and the solver's steps.</summary>
+        private static (double Volts, int Steps) Filter(bool average, double switchAt = double.NaN)
         {
-            var dir = new DirectoryInfo(AppContext.BaseDirectory);
-            while (dir != null)
+            var c = new AnalogCircuit();
+            int vcc = c.Node("vcc"), pin = c.Node("pin"), cap = c.Node("cap");
+            c.Add(new VoltageSource("V", vcc, 0, new DcWaveform(5)));
+            var p = c.Add(new DigitalPin("D5", pin, vcc, 0) { Mode = PinMode.OutputLow });
+            c.Add(new Resistor("R", pin, cap, 10e3));
+            c.Add(new Capacitor("C", cap, 0, 10e-6));
+            var sim = new AnalogSimulator(c, new AnalogOptions { MaxStep = 1e-3, AveragePwm = average });
+            sim.Initialize();
+            int steps = 0;
+            sim.SubstepAccepted = _ => steps++;
+            p.SetPwm(976.5625, 0.3, 0);
+            for (int i = 0; i < 1000; i++)
             {
-                var candidate = Path.Combine(dir.FullName, "Studio", "RobotWin.Studio", "Firmware");
-                if (Directory.Exists(candidate)) return candidate;
-                dir = dir.Parent;
+                if (!double.IsNaN(switchAt) && i == (int)Math.Round(switchAt * 1000)) sim.Options.AveragePwm = !sim.Options.AveragePwm;
+                sim.Step(1e-3);
             }
 
-            return null;
-        }
-
-        private static (List<Vec3> Path, double Wall, double Simulated) Drive(bool fast, double seconds)
-        {
-            var options = new RunnerOptions { Firmware = true, Fast = fast };
-            if (FirmwareDir() is { } d) options.FirmwareSearchPath.Add(d);
-            using var runner = new VehicleRunner(VehicleRunner.Template("obstacle-avoider", Lib)!, null, options);
-            var path = new List<Vec3>();
-            var watch = Stopwatch.StartNew();
-            double simulated = 0;
-            for (int i = 0; i < (int)Math.Round(seconds / 0.1); i++)
-            {
-                simulated += runner.Step(0.1);
-                path.Add(runner.Mechanics!.Body.Position);
-            }
-
-            return (path, watch.Elapsed.TotalSeconds, simulated);
+            return (c.Devices.OfType<Capacitor>().Single().Voltage, steps);
         }
 
         [Fact]
-        public void TheObstacleAvoiderKeepsItsPathInFastModeAndRunsFaster()
+        public void APwmPinDrivenByItsAverageGivesAFilterTheSameVoltage()
         {
-            Assert.NotNull(FirmwareDir());
-            Drive(true, 0.3);   // the code reaches its optimised tier before anything is timed
-            Drive(false, 0.3);
-            var accurate = Drive(false, 6);
-            var fast = Drive(true, 6);
-
-            double length = 0, apart = 0;
-            for (int i = 1; i < accurate.Path.Count; i++) length += (accurate.Path[i] - accurate.Path[i - 1]).Length;
-            for (int i = 0; i < accurate.Path.Count; i++) apart = Math.Max(apart, (fast.Path[i] - accurate.Path[i]).Length);
-            double rtfAccurate = accurate.Simulated / accurate.Wall, rtfFast = fast.Simulated / fast.Wall;
-            _out.WriteLine($"path {length:F2} m, farthest apart {apart * 1000:F0} mm ({apart / length:P1}); real-time ratio accurate {rtfAccurate:F2}, fast {rtfFast:F2} ({rtfFast / rtfAccurate:F1}x)");
-            _out.WriteLine($"end accurate {accurate.Path[^1]}, fast {fast.Path[^1]}");
-
-            Assert.True(length > 0.6, $"the robot drove {length:F2} m");
-            Assert.True(apart < 0.05 * length, $"fast mode's path left the accurate one by {apart * 1000:F0} mm on {length:F2} m");
-            Assert.True(rtfFast > 1.25 * rtfAccurate, $"fast {rtfFast:F2}x real time, accurate {rtfAccurate:F2}x");
+            var edges = Filter(false);
+            var mean = Filter(true);
+            var switched = Filter(false, 0.5);
+            _out.WriteLine($"edges: {edges.Volts:F4} V in {edges.Steps} steps; averaged: {mean.Volts:F4} V in {mean.Steps} steps; switched to averaged at 0.5 s: {switched.Volts:F4} V in {switched.Steps}");
+            Assert.InRange(mean.Volts, 1.5 * 0.99, 1.5 * 1.01);   // 30 % of 5 V (the driver's 25 Ω against 10 kΩ: a quarter of a per cent)
+            Assert.InRange(mean.Volts, edges.Volts - 0.02, edges.Volts + 0.02);   // the edges' ripple, 5 V·T/(4τ) ≈ 13 mV
+            Assert.True(mean.Steps * 5 < edges.Steps, "no edges to stop at");
+            Assert.InRange(switched.Volts, mean.Volts - 0.02, mean.Volts + 0.02);
         }
 
+        /// <summary>A 20 cm pendulum swung 10° and a box sliding down a 20° ramp, 2 s, accurate and fast: within a per cent.</summary>
         [Fact]
-        public void SimModeSwitchesTheRunAndSaysItsSlice()
+        public void TheWorldsFastSolverKeepsAPendulumAndASlide()
         {
-            var host = new ApiHostOptions();
-            if (FirmwareDir() is { } d) host.FirmwareSearchPath.Add(d);
-            using var session = new ApiSession(host);
-            session.Call("world.load", new System.Text.Json.Nodes.JsonObject { ["example"] = "obstacle-avoider" });
-            var now = session.Call("sim.mode", null)!;
-            Assert.Equal("accurate", (string?)now["mode"]);
-            Assert.Equal(SimRunner.FirmwareSlice, (double)now["firmware_slice_s"]!, 12);
-            var fast = session.Call("sim.mode", new System.Text.Json.Nodes.JsonObject { ["mode"] = "fast" })!;
-            Assert.Equal("fast", (string?)fast["mode"]);
-            Assert.Equal(SimRunner.FastFirmwareSlice, (double)fast["firmware_slice_s"]!, 12);
-            session.Call("sim.step", new System.Text.Json.Nodes.JsonObject { ["duration"] = 0.05 });
-            var ex = Assert.Throws<ApiException>(() => session.Call("sim.mode", new System.Text.Json.Nodes.JsonObject { ["mode"] = "quick" }));
-            Assert.Contains("fast", ex.Message + ex.Reason);
+            (double Angle, double Slid) Run(bool fast)
+            {
+                var w = new WorldDocument();
+                var post = w.AddBody("box", 0.02, 0.02, 0.4, new WorldPose { X = -0.5 }, "steel");
+                post.IsStatic = true;
+                var bob = w.AddBody("box", 0.02, 0.02, 0.2, new WorldPose { X = -0.5 + 0.2 * Math.Sin(10 * Math.PI / 180), Z = 0.4 - 0.1 * Math.Cos(10 * Math.PI / 180), Pitch = -10 }, "steel");
+                w.Joints.Add(new WorldJoint { Id = "J", Kind = WorldJointKind.Hinge, ObjectA = bob.Id, ObjectB = post.Id, AnchorX = -0.5, AnchorZ = 0.4, AxisY = 1 });
+                var ramp = w.AddBody("box", 1.0, 0.2, 0.02, new WorldPose { X = 0.5, Z = 0.3, Pitch = 20 }, "steel");
+                ramp.IsStatic = true;
+                var box = w.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { X = 0.5 + 0.3 * Math.Cos(20 * Math.PI / 180), Z = 0.3 - 0.3 * Math.Sin(20 * Math.PI / 180) + 0.031, Pitch = 20 }, "PLA");
+                var p = WorldPhysics.Build(w, o => new WorldBodyGeometry { Min = new Vec3(-o.SizeX / 2, -o.SizeY / 2, 0), Max = new Vec3(o.SizeX / 2, o.SizeY / 2, o.SizeZ), MassKg = o.MassKg ?? 0.1, Shape = "box" }, null);
+                p.Fast = fast;
+                var b0 = p.Scene.FindBody(box.Id)!.Position;
+                for (int i = 0; i < 2000; i++) p.Advance(1e-3, null);
+                var j = p.Scene.Joints.Single(x => x.Id == "J");
+                return (j.Angle, (p.Scene.FindBody(box.Id)!.Position - b0).Length);
+            }
+
+            var acc = Run(false);
+            var fast = Run(true);
+            _out.WriteLine($"accurate: hinge {acc.Angle * 180 / Math.PI:F3}°, slid {acc.Slid * 1000:F2} mm; fast: {fast.Angle * 180 / Math.PI:F3}°, {fast.Slid * 1000:F2} mm");
+            Assert.InRange(fast.Angle, acc.Angle - 0.01 * Math.Abs(10 * Math.PI / 180), acc.Angle + 0.01 * Math.Abs(10 * Math.PI / 180));
+            Assert.InRange(fast.Slid, acc.Slid * 0.99 - 1e-4, acc.Slid * 1.01 + 1e-4);
         }
     }
 }

@@ -1033,6 +1033,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double PwmDuty => _pwmDuty;
         public bool PwmActive => _pwmFrequency > 0.0;
 
+        // [h13] driving its PWM by its average now (the fast mode)
+        private bool _averaged;
+
+        /// <summary>[h13] Whether it drives its PWM's average now: on, between full off and full on.</summary>
+        public bool DrivingAverage => _averaged && _pwmFrequency > 0.0 && _pwmDuty > 0.0 && _pwmDuty < 1.0;
+
         /// <summary>
         /// Hardware PWM like Arduino analogWrite: the pin drives high for
         /// duty × period, then low, starting at <paramref name="startTime"/>.
@@ -1089,6 +1095,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 }
             }
 
+            if (step.AveragePwm != _averaged)
+            {
+                _averaged = step.AveragePwm;
+                if (_pwmFrequency > 0.0) PendingDiscontinuity = true;
+            }
+
             if (_pwmFrequency <= 0.0) return;
             double t = step.Time - step.Dt * 0.5;
             double phase = (t - _pwmStart) * _pwmFrequency;
@@ -1108,7 +1120,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         private double PwmBreakpoint(double time)
         {
-            if (_pwmFrequency <= 0.0 || _pwmDuty <= 0.0 || _pwmDuty >= 1.0) return double.PositiveInfinity;
+            if (_pwmFrequency <= 0.0 || _pwmDuty <= 0.0 || _pwmDuty >= 1.0 || _averaged) return double.PositiveInfinity;   // [h13] averaged: no edges
             double period = 1.0 / _pwmFrequency;
             double eps = Math.Max(1e-15, Math.Abs(time) * 1e-13);
             double k = Math.Floor((time - _pwmStart) / period);
@@ -1133,6 +1145,14 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
 
             if (Failure == FailureMode.Open) return;
+            if (DrivingAverage)
+            {
+                // [h13] high for duty of the time, low for the rest: on average its two halves in parallel, each weighted
+                ctx.AddConductance(Supply, Pin, _pwmDuty / DriveResistance);
+                ctx.AddConductance(Pin, Ground, (1.0 - _pwmDuty) / DriveResistance);
+                return;
+            }
+
             switch (EffectiveMode)
             {
                 case PinMode.OutputHigh:
@@ -1158,7 +1178,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             bool was = _level;
             Voltage = v;
             Time = ctx.Time;
-            Current = EffectiveMode switch
+            Current = DrivingAverage ? ((ctx.V(Supply) - ctx.V(Pin)) * _pwmDuty - v * (1.0 - _pwmDuty)) / DriveResistance : EffectiveMode switch
             {
                 PinMode.OutputHigh => (ctx.V(Supply) - ctx.V(Pin)) / DriveResistance,
                 PinMode.OutputLow => -(v / DriveResistance),

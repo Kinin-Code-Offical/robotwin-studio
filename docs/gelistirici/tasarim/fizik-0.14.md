@@ -146,3 +146,15 @@ Pilin geçmişi parametrelerle verilir: "age_days", "age_cycles", "age_temp", "a
 Yan etki: dört pervaneli uçağın paketi öne alınmış uçuşu kaotik; 10⁻⁴ m dürtülmüş sekiz koşuda en büyük yatma 10,3–14,5° (yaşlanmayla 9,9–15,9°); test dört dürtülmüş koşunun ortancasına bakar (15°'nin altı, her biri 20°'nin altı).
 
 Durum: bitti.
+
+## Hızlı mod: fizik ve devre tarafı {#h13}
+
+Yol haritasında: `h13` (ana oturumun; tasarımı [api-0.14.md#h13](api-0.14.md#h13)). Koşucu ve uygulama tarafı ana oturumda; fizik ve devre tarafı burada.
+
+**Devre.** `AnalogOptions.AveragePwm`: PWM süren bir pin (analogWrite) ortalamasını sürer; yüksek ve alçak yarıları görev oranıyla ağırlıklı paralel (Vcc'ye d/R, toprağa (1 − d)/R), çözücünün duracağı kenar yok. Süzen her şey aynısını görür (girişini süzen motor sürücü, RC süzgeç, LED'in ortalama akımı); pini mantık olarak örnekleyen (başka kartın pulseIn'i) sabit bir düzey görür. Koşu sırasında değişebilir. Ölçüm: 976 Hz, %30 PWM 10 kΩ / 10 µF'a: kenarlarla 9642 adımda 1,5013 V, ortalamayla 1008 adımda 1,4999 V.
+
+**Fizik.** `WorldPhysics.Fast`: katı cisim çözücüsünün geçişleri yarıya (16 → 8, gevşeme 4 → 2); alt adım 0,5 ms kalır. 1 ms alt adımla 20°'lik çelik rampadaki kutu 2 s'de 118 yerine 25 mm kaydı, sarkaç 1,3° öndeydi; geçişlerin yarıya inmesi ikisini de binde bir içinde bıraktı. Sıvı, hava, ısı ve kablolar kendi adımlarında. Koşu sırasında değişebilir (bir sonraki adımdan).
+
+**Doğrulama.** `FastModeTests`: süzgecin gerilimi iki kipte de 1,5 V'un %1'i ve dalgalanmanın içinde, ortalamada adım dokuzda bir; koşu ortasında ortalamaya geçiş; sarkacın açısı ve kutunun kayması 2 s'de hassas kipin %1'i içinde.
+
+Durum: fizik ve devre tarafı bitti; koşucu ve uygulama bağlantısı ana oturumda.
