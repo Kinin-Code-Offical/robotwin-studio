@@ -5647,8 +5647,12 @@ asamalar:
     ayrinti: 'Buharlaşan, yoğuşan ve donan kütle ile gizli ısının ayrı defteri; kapalı kapta basınç ve sıcaklık analizi.'
     alan: Sıvı ve ısı
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-06
+    commit: 98e2519e
+    kanit: 'PhaseBookTests: buharlaşma defteri sıvının sayısıyla aynı, gizli ısısı L''ye %0,01; kırağı L + L_f''ye %0,01; kapalı tencerenin hava ve buhar basınçları toplamı basıncına tam eşit, kaynama noktası Antoine''la aynı; PhaseBooks ve VesselState'
     kim: Test ve API oturumu
+    baglanti: gelistirici/tasarim/fizik-0.14.md
     dis: 'H B.11'
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık (Test ve API oturumu): başlanmadı. Buharlaşan, yoğuşan ve donan kütlenin ve gizli ısının ayrı defteri sıvı ve buhar çözücüsünün içinde (Side chat''in alanı) tutulmalı; kapalı kapta basınç ve sıcaklık analizi de oradaki buhar modelinin üstüne kurulur. Side chat''e verilmesi önerilir.'
   - id: kumas-muhendislik
