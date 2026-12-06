@@ -24,7 +24,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddExperimentMethods()
         {
-            Add("experiment.run", "{spec: {name, duration, sample_interval, repeats, seed, tolerances, firmware, sampling?: grid|random|latin, samples?, parallel?, factors:[{target, values[] | from, to, steps, distribution?: uniform|log|normal}], metrics:[{name, source, reduce, accept, theory}]} | file, out?} → {passed, runs_accepted, combinations[], campaign[]?, runs[]}", RunExperiment);
+            Add("experiment.run", "{spec: {name, duration, sample_interval, repeats, seed, tolerances, firmware, sampling?: grid|random|latin, samples?, parallel?, batch?, factors:[{target, values[] | from, to, steps, distribution?: uniform|log|normal}], metrics:[{name, source, reduce, accept, theory}]} | file, out?} → {passed, runs_accepted, combinations[], campaign[]?, runs[]}", RunExperiment);
             Add("project.diff", "{a, b} (.rwproj | .rwworld) → {same, changes:[{kind, subject, detail}]} — iki sürüm arasında ne değişti", p =>
             {
                 string a = SafePath(J.ReqStr(p, "a"), ".rwproj", ".rwpkg", WorldDocument.Extension), b = SafePath(J.ReqStr(p, "b"), ".rwproj", ".rwpkg", WorldDocument.Extension);
@@ -324,6 +324,21 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>An experiment's result: the verdict, each combination's statistics per metric, and every run.</summary>
+        /// <summary>
+        /// [gpu-toplu-deney] How fast the runs went: runs a second, the cores, the runs' own time summed, and the speed-up over
+        /// running them one after another on one core (that sum over the wall time).
+        /// </summary>
+        internal static JsonObject Throughput(ExperimentResult r)
+        {
+            double wall = Math.Max(1e-9, r.Elapsed.TotalSeconds), own = r.Runs.Sum(x => x.Seconds);
+            return new JsonObject
+            {
+                ["batch"] = r.Spec.Batch, ["cores"] = r.Cores, ["wall_s"] = J.N(wall), ["runs_s"] = J.N(own),
+                ["runs_per_s"] = J.N(r.Runs.Count / wall), ["speedup"] = J.N(own / wall),
+                ["mean_run_s"] = r.Runs.Count > 0 ? J.N(own / r.Runs.Count) : null
+            };
+        }
+
         internal static JsonObject ExperimentJson(ExperimentResult r, string world, IReadOnlyList<string>? files)
         {
             var spec = r.Spec;
@@ -373,6 +388,7 @@ namespace RobotTwin.CoreSim.Automation
                 ["world"] = world,
                 ["made_with"] = spec.MadeWith,
                 ["took_s"] = J.N(r.Elapsed.TotalSeconds),
+                ["throughput"] = Throughput(r),
                 ["runs_total"] = r.Runs.Count,
                 ["runs_failed"] = r.Runs.Count(x => x.Error.Length > 0),
                 ["runs_accepted"] = r.HasCriteria ? r.AcceptedRuns : null,

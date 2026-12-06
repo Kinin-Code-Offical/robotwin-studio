@@ -398,6 +398,8 @@ hatalı dünyada düşer, düzeltilmiş dünyada geçer.
 
 ### GPU hızlandırmalı toplu deneyler {#gpu-toplu-deney}
 
+Durum: kısmen (6 Aralık). Arayüz (batch: true) ve ölçüt (throughput) geldi. Kalan: GPU yolu ve paylaşılan dünya kurulumu.
+
 Aynı dünyanın değişkenleri toplu koşar. Bu sürümde: koşucu havuzu çekirdeklere yayılır (paylaşılan dünya kurulumu, kopya başına
 durum), GPU yolu (katı gövde adımının hesaplama gölgelendiricisi) ayrı bir tasarım ister; burada ölçüt ve arayüz (`batch: true`)
 kurulur.

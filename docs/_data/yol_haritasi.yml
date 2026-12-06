@@ -5859,10 +5859,12 @@ asamalar:
     ayrinti: 'Aynı dünyanın binlerce değişkeni GPUda toplu koşar.'
     alan: AI ajanları
     oncelik: P3
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Automation/Experiment.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/ExperimentBatchTests.cs
     kim: Test ve API oturumu
     dis: 'AI 27'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı. 6 Aralık: experiment.run spec batch (her çekirdek) ve her deneyde throughput {cores, runs_per_s, speedup, mean_run_s}; 8 koşu 8 çekirdekte 5,5 kat hızlı, değerler sırayla koşuyla aynı. Kalan: GPU yolu (katı gövde adımının hesaplama gölgelendiricisi) ayrı tasarım ister; dünya kurulumunun koşular arasında paylaşılması (bugün her koşu kendi kopyasını kurar).'
   - id: model-kalibrasyon
     baslik: 'Otomatik malzeme ve model kalibrasyonu'
     ayrinti: 'Ölçülmüş veriden malzeme ve model parametrelerinin otomatik ayarı.'

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Experiments as a batch** (`batch: true` in an experiment's spec): the runs go over every core, and every experiment now says its throughput: runs a second, the cores, and the speed-up over one core. Eight runs on eight cores came 5.5 times faster, with the same values as run one after another. (gpu-toplu-deney)
 - **Project validation** (`project.validate`): a project's documents are opened with the app's own loaders, and what would not open whole and editable is listed: unreadable files, parts the library does not know, joints, cables and sensors on no object, missing linked files, duplicate references and the circuit's electrical-rule errors. (ai-proje-uretim)
 - **Charts in `doc.render`**: `scope` draws the last analysis's channels on one chart, and `material_curve` draws a material's stress–strain curve as the physics takes it, as SVG or PNG. (belge-goruntu-kalan)
 - **Videos of a training's episodes**: `TrainingLog(videos={"episodes": ["first", "best", "last"]})` films the chosen episodes and the report shows them. Underneath, `render.record` and `render.record_stop` film the live run at a rate of simulated time, frames taken from within long steps too. (ai-rl-paralel-kalan)

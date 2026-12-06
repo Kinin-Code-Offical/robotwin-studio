@@ -62,6 +62,12 @@ namespace RobotTwin.CoreSim.Automation
         public bool Parallel { get; set; } = true;
 
         /// <summary>
+        /// [gpu-toplu-deney] Runs as a batch: on every core (not one kept free for the rest of the computer), and the result says
+        /// how fast (runs a second, the speed-up over one core). A GPU path for the rigid bodies' step has a design of its own.
+        /// </summary>
+        public bool Batch { get; set; }
+
+        /// <summary>
         /// [kosul-durdur] A run ends when this holds, as sim.run_until's "until" ({expr} | {event} | {any} | {all}); its metrics
         /// are taken up to then. Null: every run lasts <see cref="Duration"/>.
         /// </summary>
@@ -289,6 +295,9 @@ namespace RobotTwin.CoreSim.Automation
             /// <summary>[experiment-accept] What it missed: "top speed 2.31 (≤ 2)", one per metric, "; " between.</summary>
             public string Missed { get; internal set; } = "";
 
+            /// <summary>[gpu-toplu-deney] The run's own wall time (s), from its world's copy to its last metric.</summary>
+            public double Seconds { get; internal set; }
+
             /// <summary>[olcum-grafigi] What its graphs' trace nodes drew: each trace's name and samples.</summary>
             public List<(string Name, MeasureSeries Series)> Traces { get; } = new List<(string, MeasureSeries)>();
         }
@@ -311,6 +320,9 @@ namespace RobotTwin.CoreSim.Automation
         public List<Run> Runs { get; } = new List<Run>();
         public DateTime Started { get; internal set; }
         public TimeSpan Elapsed { get; internal set; }
+
+        /// <summary>[gpu-toplu-deney] The cores the runs were spread over (1 when they ran one after another).</summary>
+        public int Cores { get; internal set; } = 1;
 
         /// <summary>Statistics of metric <paramref name="m"/> over combination <paramref name="c"/>'s runs that finished.</summary>
         public Stat StatOf(int c, int m)
@@ -644,6 +656,7 @@ namespace RobotTwin.CoreSim.Automation
                 {
                     cancel.ThrowIfCancellationRequested();
                     var run = new ExperimentResult.Run { Combination = c, Seed = spec.Seed + r, Levels = combos[c], Values = Enumerable.Repeat(double.NaN, spec.Metrics.Count).ToArray() };
+                    var runWatch = System.Diagnostics.Stopwatch.StartNew();
                     try
                     {
                         var w = WorldDocument.FromJson(json);
@@ -672,6 +685,7 @@ namespace RobotTwin.CoreSim.Automation
                         run.Missed = string.Join("; ", missed);
                     }
 
+                    run.Seconds = runWatch.Elapsed.TotalSeconds;
                     runs[index] = run;
                     control?.Finished(index, run);
                     progress?.Report((System.Threading.Interlocked.Increment(ref done), total));
@@ -683,11 +697,13 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             // [d20-21] side by side on the cores when asked, each run on its own copy of the world; kept in order either way
-            if (spec.Parallel && total > 1)
+            if ((spec.Parallel || spec.Batch) && total > 1)
             {
                 try
                 {
-                    System.Threading.Tasks.Parallel.For(0, total, new System.Threading.Tasks.ParallelOptions { CancellationToken = cancel, MaxDegreeOfParallelism = control?.Cores is int cores ? Math.Max(1, cores) : Math.Max(1, Environment.ProcessorCount - 1) }, One);
+                    int width = control?.Cores is int cores ? Math.Max(1, cores) : Math.Max(1, Environment.ProcessorCount - (spec.Batch ? 0 : 1));
+                    result.Cores = Math.Min(width, total);
+                    System.Threading.Tasks.Parallel.For(0, total, new System.Threading.Tasks.ParallelOptions { CancellationToken = cancel, MaxDegreeOfParallelism = width }, One);
                 }
                 catch (AggregateException ex) when (ex.InnerException is OperationCanceledException oce)
                 {
