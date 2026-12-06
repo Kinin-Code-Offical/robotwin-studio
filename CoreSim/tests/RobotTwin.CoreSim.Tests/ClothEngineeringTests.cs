@@ -96,5 +96,39 @@ namespace RobotTwin.CoreSim.Tests
                 File.Delete(path);
             }
         }
+
+        /// <summary>
+        /// [kumas-muhendislik] The same strip carries 98 N/m at rest, and twice that as the block first drops on it (a load
+        /// applied at once): at a strength of 80 N/m it tears through and lets the block fall, at 400 N/m it holds; a seam
+        /// across it holding 20 % of 400 N/m (80 N/m) parts there.
+        /// </summary>
+        [Theory]
+        [InlineData(80, -1, 0.8, true, false)]
+        [InlineData(400, -1, 0.8, false, false)]
+        [InlineData(400, 10, 0.2, true, true)]
+        public void AStripTearsWhereItsStrengthOrItsSeamGives(double strength, int seam, double efficiency, bool tears, bool atSeam)
+        {
+            const double L = 0.2, W = 0.05, M = 0.5;
+            var scene = new PhysicsScene { GroundEnabled = false, AirDensity = 0 };
+            int nx = 21, ny = 6;
+            var cloth = new ClothSheet("strip", nx, ny, L, W, 3e-4, Cotton, (i, j) => new Vec3(j * W / (ny - 1), 0, 1 - i * L / (nx - 1)), "fabric", seamU: seam)
+                { Strength = strength, SeamEfficiency = efficiency };
+            var block = scene.AddBody(SceneBody.Box("block", new Vec3(0.06, 0.02, 0.02), M, new Vec3(W / 2, 0, 1 - L - 0.01)));
+            block.DragArea = Vec3.Zero;
+            block.LinearDamping = 2;
+            for (int j = 0; j < ny; j++)
+            {
+                cloth.Pin(cloth.Index(0, j), null);
+                cloth.Pin(cloth.Index(nx - 1, j), block);
+            }
+
+            double z0 = block.Position.Z;
+            Run(scene, cloth, 1.5);
+            _out.WriteLine($"strength {strength} N/m, seam {seam}: {cloth.Torn} springs torn, first at z {cloth.FirstTearAt.Z:0.000} m, at the seam {cloth.SeamTorn}; the block {(z0 - block.Position.Z) * 1000:0} mm down");
+            Assert.Equal(tears, cloth.Torn >= ny);   // a tear runs right across
+            Assert.Equal(tears, z0 - block.Position.Z > 0.05);
+            Assert.Equal(atSeam, cloth.SeamTorn);
+            if (atSeam) Assert.InRange(cloth.FirstTearAt.Z, 1 - 11.0 / 20 * L, 1 - 10.0 / 20 * L);
+        }
     }
 }

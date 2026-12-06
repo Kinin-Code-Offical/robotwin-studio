@@ -281,7 +281,7 @@ Bağıntılar formülleriyle birebir. 10 µm'lik baskı plastiğinde havanın pa
 
 ## Kumaşın mühendislik verileri {#kumas-muhendislik}
 
-Durum: kısmen (6 Aralık). Gerilme ve şekil değiştirme haritası, enerji ve ağın dışa aktarımı yapıldı. Yırtılma ve dikiş kaldı.
+Durum: yapıldı (6 Aralık). Önce harita, enerji ve dışa aktarım yapıldı; sonra yırtılma ve dikiş (aşağıda "Yırtılma ve dikiş").
 
 **Model** (`Mechanics/Cloth.cs`):
 
@@ -355,3 +355,24 @@ Düzlük δ, parçanın kendi genel toleransından alınır: ISO 2768-2 K sını
 | Paslanmaz çelik | 314·10⁻⁴ (en çok 25) | 47·10⁻⁴ (en çok 4) |
 
 **Dünyada.** İki M3'lü 50 mm alüminyum plaka 4162 N ön yükle 2,45 W/K geçirir: lekeden 1,81, havadan 0,63. Önceki sabit 400 W/m²K × %15 değeri 0,15 W/K veriyordu. Test: `TwoScrewedAluminiumPlatesPassHeatByTheirPreload`.
+
+### Yırtılma ve dikiş (kumas-muhendislik, ikinci adım)
+
+**Model** (`ClothSheet.Strength`, `SeamU`, `SeamEfficiency`):
+
+- Her ızgara çizgisi yayı, temsil ettiği genişliği bilir (iki yanındaki hücrelerin yarısı).
+- Gerilme kuvveti, dayanım × bu genişliği geçince yay kopar ve artık yük taşımaz. Yükü komşularına geçer; yırtık böylece kendiliğinden ilerler.
+- İki karşılıklı çizgisi kopan hücrenin köşegenleri de gider: o hücre ayrılmıştır.
+- Dayanımın kaynağı:
+  - Kumaşta parametre (`cloth.strength`, N/m), şerit deneyinden (ASTM D5035). Kaynaklı bir tipik değer bulunamadığı için öntanımı yoktur; verilmezse kumaş yırtılmaz.
+  - Film, kağıt ya da plastik levhada malzemenin çekme dayanımı × kalınlık.
+- Dikiş (`cloth.seam`: çözgü boyunca yeri, 0–1) iki paneli birleştirir. Kumaş dayanımının `cloth.seam_efficiency` kadarını taşır; öntanım 0,8.
+- İlk yırtılmada `cloth_torn` olayı çıkar; dikişten mi yırtıldığını söyler.
+
+**Doğrulama** (`AStripTearsWhereItsStrengthOrItsSeamGives`). Durağanda 98 N/m taşıyan şerit, blok ilk düştüğünde bunun iki katını görür (aniden uygulanan yük):
+
+- 80 N/m dayanımda baştan sona yırtılır ve blok düşer.
+- 400 N/m dayanımda tutar.
+- Dayanımın %20'sini taşıyan bir dikiş (80 N/m), dikişin olduğu sırada ayrılır.
+
+**Dışarıda.** Yırtılan çizgiyi aşan bükülme menteşeleri ve burulma kalır; zar kuvveti taşımazlar.

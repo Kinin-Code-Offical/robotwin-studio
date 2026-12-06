@@ -104,6 +104,8 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             public int A, B;
             public double Rest, Compliance;
+            public double Width;   // [kumas-muhendislik] the width of sheet a grid line's spring stands for (m); 0 a diagonal
+            public bool Seam;      // it crosses the seam
         }
 
         private struct Hinge
@@ -135,8 +137,9 @@ namespace RobotTwin.CoreSim.Mechanics
         private readonly double _hardening;
 
         public ClothSheet(string id, int nx, int ny, double lengthU, double lengthV, double thickness, SheetStiffness s, Func<int, int, Vec3> at,
-            string material, double yieldMoment = 0, double hardening = 0)
+            string material, double yieldMoment = 0, double hardening = 0, int seamU = -1)
         {
+            SeamU = seamU;
             Id = id;
             Nx = Math.Max(2, nx);
             Ny = Math.Max(2, ny);
@@ -188,6 +191,7 @@ namespace RobotTwin.CoreSim.Mechanics
                         int cells = (j > 0 ? 1 : 0) + (j < Ny - 1 ? 1 : 0);
                         double k = cells * 0.5 * Math.Max(0.1 * s.StretchU * Dy / Dx, s.StretchU * Dy / Dx - 2 * kd * Dx * Dx / d2);
                         Add(Index(i, j), Index(i + 1, j), k);
+                        if (k > 0) links[links.Count - 1] = links[links.Count - 1] with { Width = cells * 0.5 * Dy, Seam = i == seamU };
                     }
 
                     if (j + 1 < Ny)
@@ -195,6 +199,7 @@ namespace RobotTwin.CoreSim.Mechanics
                         int cells = (i > 0 ? 1 : 0) + (i < Nx - 1 ? 1 : 0);
                         double k = cells * 0.5 * Math.Max(0.1 * s.StretchV * Dx / Dy, s.StretchV * Dx / Dy - 2 * kd * Dy * Dy / d2);
                         Add(Index(i, j), Index(i, j + 1), k);
+                        if (k > 0) links[links.Count - 1] = links[links.Count - 1] with { Width = cells * 0.5 * Dx };
                     }
 
                     if (i + 1 < Nx && j + 1 < Ny)
@@ -628,6 +633,75 @@ namespace RobotTwin.CoreSim.Mechanics
         private static Vec3 Pinned(SceneBody? body, Vec3 local) => body != null ? body.Position + body.Orientation.Rotate(local) : local;
 
         /// <summary>Steps it over <paramref name="dt"/> in the scene: its bodies, the ground, gravity and the air.</summary>
+        /// <summary>
+        /// [kumas-muhendislik] Its tensile strength per width (N/m), along the warp and the weft alike: a grid line's spring
+        /// whose force per the width it stands for passes it breaks, and the load it carried moves to its neighbours, so a
+        /// tear runs on by itself; 0 never tears. A woven fabric's from its strip test (ASTM D5035, N per 25 or 50 mm); a film,
+        /// a paper or a sheet of plastic or metal its material's tensile strength times its thickness.
+        /// </summary>
+        public double Strength { get; set; }
+
+        /// <summary>
+        /// [kumas-muhendislik] A seam across the warp between grid columns <see cref="SeamU"/> and SeamU + 1 (−1 for none):
+        /// two panels sewn together there, holding <see cref="SeamEfficiency"/> of the fabric's strength.
+        /// </summary>
+        public int SeamU { get; }
+
+        public double SeamEfficiency { get; set; } = 0.8;
+
+        /// <summary>[kumas-muhendislik] Springs torn so far, and the first tear's place and time (s since it was made).</summary>
+        public int Torn { get; private set; }
+
+        public Vec3 FirstTearAt { get; private set; }
+
+        public bool SeamTorn { get; private set; }
+
+        private void Tear()
+        {
+            if (!(Strength > 0)) return;
+            for (int c = 0; c < _links.Length; c++)
+            {
+                var l = _links[c];
+                if (!(l.Width > 0) || double.IsInfinity(l.Compliance)) continue;
+                double tension = ((_x[l.A] - _x[l.B]).Length - l.Rest) / l.Compliance;
+                double limit = Strength * (l.Seam ? SeamEfficiency : 1) * l.Width;
+                if (tension <= limit) continue;
+                if (Torn == 0) FirstTearAt = (_x[l.A] + _x[l.B]) * 0.5;
+                if (l.Seam) SeamTorn = true;
+                _links[c].Compliance = double.PositiveInfinity;   // it carries nothing more
+                Torn++;
+                CutCellsBeside(l.A, l.B);
+            }
+        }
+
+        private bool Cut(int a, int b)
+        {
+            int c = LinkOf(a, b);
+            return c < 0 || double.IsInfinity(_links[c].Compliance);
+        }
+
+        /// <summary>A cell whose two grid lines across the same direction are both torn is parted: its diagonals go too.</summary>
+        private void CutCellsBeside(int a, int b)
+        {
+            int ia = a / Ny, ja = a % Ny, ib = b / Ny, jb = b % Ny;
+            void Diagonals(int i, int j)
+            {
+                if (i < 0 || j < 0 || i + 1 >= Nx || j + 1 >= Ny) return;
+                int p00 = Index(i, j), p10 = Index(i + 1, j), p01 = Index(i, j + 1), p11 = Index(i + 1, j + 1);
+                bool parted = (Cut(p00, p10) && Cut(p01, p11)) || (Cut(p00, p01) && Cut(p10, p11));
+                if (!parted) return;
+                foreach (var (x, y) in new[] { (p00, p11), (p10, p01) })
+                {
+                    int d = LinkOf(x, y);
+                    if (d >= 0) _links[d].Compliance = double.PositiveInfinity;
+                }
+            }
+
+            int i0 = Math.Min(ia, ib), j0 = Math.Min(ja, jb);
+            if (ja == jb) { Diagonals(i0, j0 - 1); Diagonals(i0, j0); }   // a u line: the cells on its two sides
+            else { Diagonals(i0 - 1, j0); Diagonals(i0, j0); }           // a v line
+        }
+
         public void Step(PhysicsScene scene, double dt)
         {
             if (!(dt > 0)) return;
@@ -672,6 +746,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             Yield();
+            Tear();   // [kumas-muhendislik]
         }
 
         /// <summary>The last solve's conjugate-gradient iterations and its residual against its start.</summary>

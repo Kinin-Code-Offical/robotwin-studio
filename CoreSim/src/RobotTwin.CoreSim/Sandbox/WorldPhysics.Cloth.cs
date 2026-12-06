@@ -58,7 +58,13 @@ namespace RobotTwin.CoreSim.Sandbox
                     return origin + q.Rotate(local);
                 }
 
-                var cloth = new ClothSheet(o.Id, nu, nv, lu, lv, t, sheet, At, IsFabric(o.Material) ? "fabric" : Materials.Canonical(o.Material), yieldMoment, hardening);
+                var cloth = new ClothSheet(o.Id, nu, nv, lu, lv, t, sheet, At, IsFabric(o.Material) ? "fabric" : Materials.Canonical(o.Material), yieldMoment, hardening,
+                    o.Parameters.TryGetValue("cloth.seam", out var seam) && double.TryParse(seam, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double sv) ? (int)Math.Round(sv * (nu - 1)) : -1)
+                {
+                    // [kumas-muhendislik] a fabric tears at its strip strength when given one; a film, paper or plastic sheet at its material's
+                    Strength = IsFabric(o.Material) ? Param(o, "cloth.strength", 0) : Param(o, "cloth.strength", StructuralMaterial.For(o.Material).Ultimate * t),
+                    SeamEfficiency = Param(o, "cloth.seam_efficiency", 0.8)
+                };
                 if (o.IsStatic)
                     for (int j = 0; j < nv; j++) cloth.Pin(cloth.Index(0, j), null);
                 _cloths[o.Id] = cloth;
@@ -131,7 +137,14 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[kumas-zar] Steps every cloth against where the bodies are now; what they push and pull acts in the next step.</summary>
         private void StepCloths(double dt)
         {
-            foreach (var c in _cloths.Values) c.Step(Scene, dt);
+            foreach (var c in _cloths.Values)
+            {
+                int torn = c.Torn;
+                c.Step(Scene, dt);
+                if (torn == 0 && c.Torn > 0)   // [kumas-muhendislik]
+                    Scene.Report(new PhysicsEvent(Scene.Time, c.Id, PhysicsEventKind.BodyBroken, EventCodes.ClothTorn,
+                        c.SeamTorn ? "kumaş dikişinden yırtıldı" : "kumaş yırtıldı", c.SeamTorn ? "the cloth tore at its seam" : "the cloth tore", c.Torn, true));
+            }
         }
 
         private static double Of(Vec3 v, int axis) => axis == 0 ? v.X : axis == 1 ? v.Y : v.Z;
