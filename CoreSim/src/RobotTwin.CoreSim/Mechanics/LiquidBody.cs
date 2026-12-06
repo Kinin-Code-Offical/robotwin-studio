@@ -200,6 +200,9 @@ namespace RobotTwin.CoreSim.Mechanics
             public Vec3 Air, Pushed, Carried;
             /// <summary>Mass come in (sources, pumps' outlets), taken (pumps' inlets), boiled away, fallen off the world (kg).</summary>
             public double Added, Taken, Evaporated, Fallen;
+
+            /// <summary>[e-toprak] Mass soaked into the ground (loose soil drinking it, by Darcy) (kg).</summary>
+            public double Soaked;
         }
 
         /// <summary>[enerji-momentum] The books since they were last opened.</summary>
@@ -2246,7 +2249,15 @@ namespace RobotTwin.CoreSim.Mechanics
         /// nearest first (a pump's inlet drawing from the liquid round it). Returns how many it took; <paramref name="energy"/>
         /// is what they carried per unit mass, summed: ½v² and g·z (J/kg).
         /// </summary>
-        public int Take(Vec3 at, double radius, int n, double g, out double energy)
+        public int Take(Vec3 at, double radius, int n, double g, out double energy) => TakeAs(at, radius, n, g, out energy, "taken");
+
+        /// <summary>
+        /// [e-toprak] As <see cref="Take"/>, the particles soaking into the ground under them (loose soil drinking them): its
+        /// books count them as soaked, apart from what pumps take.
+        /// </summary>
+        public int Soak(Vec3 at, double radius, int n, double g, out double energy) => TakeAs(at, radius, n, g, out energy, "soaked");
+
+        private int TakeAs(Vec3 at, double radius, int n, double g, out double energy, string reason)
         {
             energy = 0;
             if (n <= 0 || Count == 0) return 0;
@@ -2271,7 +2282,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 energy += 0.5 * (vx * vx + vy * vy + vz * vz) + g * _x[3 * i + 2];
             }
 
-            _dropReason = "taken";
+            _dropReason = reason;
             Compact(i => gone[i]);
             _dropReason = "";
             Asleep = false;
@@ -2290,6 +2301,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     Book.Carried -= new Vec3(_v[3 * i], _v[3 * i + 1], _v[3 * i + 2]) * Mass;
                     if (_dropReason == "evaporated") Book.Evaporated += Mass;
                     else if (_dropReason == "taken") Book.Taken += Mass;
+                    else if (_dropReason == "soaked") Book.Soaked += Mass;
                     else Book.Fallen += Mass;
                     continue;
                 }

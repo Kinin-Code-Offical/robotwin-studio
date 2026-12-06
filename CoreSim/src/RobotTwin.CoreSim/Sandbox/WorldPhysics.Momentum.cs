@@ -63,7 +63,9 @@ namespace RobotTwin.CoreSim.Sandbox
         public double Taken { get; set; }
         public double Evaporated { get; set; }
         public double Fallen { get; set; }
-        /// <summary>Now − (start + come − taken − boiled − fallen) (kg).</summary>
+        /// <summary>[e-toprak] Soaked into the ground (kg).</summary>
+        public double Soaked { get; set; }
+        /// <summary>Now − (start + come − taken − boiled − fallen − soaked) (kg).</summary>
         public double UnaccountedMass { get; set; }
 
         /// <summary>
@@ -139,11 +141,11 @@ namespace RobotTwin.CoreSim.Sandbox
                 {
                     Name = liquid.Object.Name, ObjectId = liquid.Object.Id, StartLinear = s0.Linear, NowLinear = p,
                     Gravity = b.Gravity, Moving = b.Moving, Fixed = b.Fixed, Ground = b.Ground, Air = b.Air, Pushed = b.Pushed, Carried = b.Carried,
-                    StartMass = s0.Mass, NowMass = body.TotalMass, Added = b.Added, Taken = b.Taken, Evaporated = b.Evaporated, Fallen = b.Fallen
+                    StartMass = s0.Mass, NowMass = body.TotalMass, Added = b.Added, Taken = b.Taken, Evaporated = b.Evaporated, Fallen = b.Fallen, Soaked = b.Soaked
                 };
                 m.Unaccounted = p - s0.Linear - (b.Gravity + b.Moving + b.Fixed + b.Ground + b.Air + b.Pushed + b.Carried);
                 m.Total = b.Gravity.Length + b.Moving.Length + b.Fixed.Length + b.Ground.Length + b.Air.Length + b.Pushed.Length + b.Carried.Length;
-                m.UnaccountedMass = m.NowMass - (m.StartMass + m.Added - m.Taken - m.Evaporated - m.Fallen);
+                m.UnaccountedMass = m.NowMass - (m.StartMass + m.Added - m.Taken - m.Evaporated - m.Fallen - m.Soaked);
                 var (air, mist, condensed) = VapourFrom(liquid);
                 m.VapourMade = liquid.Boiled + liquid.Evaporated;
                 m.VapourPending = liquid.BoilPending;
@@ -155,7 +157,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 m.MixedIntoRoom = liquid.Body.Kind.Vapour is { } species ? VapourOf(species).Mixed : 0;
                 m.Dried = CondensateDried;
                 m.UnaccountedWater = m.NowMass - m.VapourPending + m.VapourInAir + m.Mist + m.Film + m.MixedIntoRoom + m.Dried + m.VapourWaiting
-                                     - (m.StartMass + m.Added - m.Dripped - m.Taken - m.Fallen);
+                                     - (m.StartMass + m.Added - m.Dripped - m.Taken - m.Fallen - m.Soaked);
                 r.Media.Add(m);
             }
             r.UnaccountedLinear = now.Linear - start.Linear - sumL;

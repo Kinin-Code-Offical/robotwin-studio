@@ -212,5 +212,26 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(l.Carried.Z < 0, "it came moving down");
             Assert.InRange(l.Unaccounted.Length, 0, 0.005 * l.Total);
         }
+
+        /// <summary>
+        /// [e-toprak] Liquid soaking into the ground leaves its books as soaked, apart from what a pump takes; with both, the
+        /// mass is all accounted for.
+        /// </summary>
+        [Fact]
+        public void SoakedLiquidIsBookedApartFromTaken()
+        {
+            var water = new LiquidBody("w", LiquidKind.Water, 0.002);
+            var points = Enumerable.Range(0, 100).Select(i => new Vec3(0.002 * (i % 10), 0.002 * (i / 10), 0)).ToList();
+            water.Add(points);
+            double start = water.TotalMass, m = water.Mass;
+            int taken = water.Take(new Vec3(0, 0, 0), 0.0045, 3, 9.81, out _);
+            int soaked = water.Soak(new Vec3(0.018, 0.018, 0), 0.0045, 5, 9.81, out _);
+            _out.WriteLine($"taken {taken}, soaked {soaked}; books: taken {water.Book.Taken:G4} kg, soaked {water.Book.Soaked:G4} kg");
+            Assert.Equal(3, taken);
+            Assert.Equal(5, soaked);
+            Assert.Equal(3 * m, water.Book.Taken, 12);
+            Assert.Equal(5 * m, water.Book.Soaked, 12);
+            Assert.Equal(start - water.Book.Taken - water.Book.Soaked, water.TotalMass, 12);
+        }
     }
 }
