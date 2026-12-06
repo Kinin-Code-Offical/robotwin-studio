@@ -5278,7 +5278,11 @@ asamalar:
     alan: FEM
     oncelik: P3
     kim: Fizik oturumu
-    durum: yapilacak
+    baglanti: gelistirici/tasarim/fizik-0.14.md
+    durum: kismen
+    tarih: 2026-12-06
+    commit: 43360fd7
+    kanit: 'FemContactTests: sürtünmesiz düğüm–yüzey temas (artırılmış Lagrange); katı zemine basan blok basıncını tam geçirir, eşleşmeyen ağlı iki blok kuvvetin hepsini geçirir (gerilme %7 düzgün). Kalan: sürtünme (yük adımlarıyla), cıvatalı plakalar, Hertz (fem-ag-iyilestirme''nin yerel inceltmesiyle birlikte)'
     not: '0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
   - id: d4-12
     baslik: Çok fazlı akış ve farklı sıvıların karışması
