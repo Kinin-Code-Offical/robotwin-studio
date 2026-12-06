@@ -5740,10 +5740,12 @@ asamalar:
     ayrinti: 'Sonuç özet, istatistik, azaltılmış, bölgesel ve ham düzeylerde; CSV, JSON, Parquet, Arrow, HDF5, VTK/VTU, XDMF, GLB, STL, STEP; birimler, koordinat sistemi, örnekleme ve deney kimliği dosyada.'
     alan: AI ajanları
     oncelik: P2
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Formats/ScienceFiles.cs, CoreSim/src/RobotTwin.CoreSim/Automation/ApiSession.DataExport.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/DataExportTests.cs
     kim: Test ve API oturumu
     dis: 'AI 23'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı. 6 Aralık: analysis.data: düzeyler summary, stats, reduced, region, raw; CSV, JSON, Parquet (kendi yazıcımız, pyarrow ile okunduğu denendi), VTU (gerilme ve sıcaklık alanı), STL, GLB; her dosyada run_id, birimler, çerçeve, örnekleme. Kalan: HDF5, Arrow, XDMF ve STEP yazıcıları.'
   - id: deney-karsilastirma
     baslik: 'İki deneyin karşılaştırılması'
     ayrinti: 'Aynı anda, aynı olayda ya da aynı çevrimde fark tablosu; geometri, sıcaklık, gerilme ve hareket farkının renkli renderı.'

@@ -312,6 +312,8 @@ Durum: yapıldı (6 Aralık). Hareket alanı gövdelerin hızından (öteleme ve
 
 ### Büyük sonuç verisi ve bilimsel dosya biçimleri {#buyuk-veri}
 
+Durum: kısmen (6 Aralık). `analysis.export` yerine ayrı `analysis.data` (raporla karışmasın). Yapılan: CSV, JSON, Parquet, VTU, STL, GLB. Kalan: HDF5, Arrow, XDMF, STEP.
+
 `analysis.export {path, format: csv|json|parquet|arrow|hdf5|vtu|xdmf|glb|stl|step, level: summary|stats|reduced|region|raw}`.
 - Parquet, Arrow ve HDF5: kendi yazıcılarımız (sütun başına düz kodlama, sıkıştırmasız); dosyalar testte pyarrow ve h5py
   kuruluysa onlarla da okunur.

@@ -28,7 +28,7 @@ namespace RobotTwin.CoreSim.Automation
             "gps_outage", "gps_sigma", "gravity", "group", "heading", "heat_hz", "height", "hex", "hide", "history",
             "host", "humidity", "id", "ignore", "imu", "index", "inputs", "instants", "joint", "joints", "keep_tools",
             "keep_velocity", "kind", "kinds", "kinetic", "language", "latency_s", "layer", "layers", "left", "length",
-            "light", "line", "liquid_hz", "load", "lock", "locked", "log", "mass", "mass_g", "mass_kg", "material",
+            "level", "light", "line", "liquid_hz", "load", "lock", "locked", "log", "mass", "mass_g", "mass_kg", "material",
             "max", "max_lag_ms", "max_lag_s", "max_m", "max_notes", "max_peaks", "max_points", "max_s", "max_speed",
             "max_step", "max_torque", "measured", "memory_mb", "mesh_check", "message_bytes", "method", "min", "min_area_px",
             "min_depth_m", "min_force_n", "modal", "mode", "modes", "mute", "n", "name", "names", "net", "nets", "network",

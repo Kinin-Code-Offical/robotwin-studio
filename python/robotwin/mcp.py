@@ -482,6 +482,7 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("analysis_findings", "analysis.findings", "What happened in a recorded run", True),
     ("analysis_field", "analysis.field", "A field's values inside a part", True),
     ("analysis_provenance", "analysis.provenance", "What a run was", True),
+    ("analysis_data", "analysis.data", "The last analysis's results as a data file (CSV, JSON, Parquet, VTU, STL, glTF)", False),
     ("analysis_overlay", "analysis.overlay", "A channel with a measurement, a formula and its runs' band on one chart", True),
     ("analysis_calibrate", "analysis.calibrate", "The world's parameters closest to a real recording", False),
     ("analysis_material", "material.calibrate", "A material's or a model's numbers from a laboratory curve", True),

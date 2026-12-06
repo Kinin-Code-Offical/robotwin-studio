@@ -36,6 +36,63 @@
    "type": "object"
   }
  },
+ "analysis.data": {
+  "help": "{path (.csv | .json | .parquet | .vtu | .stl | .glb), level: summary|stats|reduced|region|raw = raw, channels?[] (names or prefixes), from?, to?, points=2000, time? (.vtu .stl .glb: the moment), object? (.vtu: the solved part)} → {path, format, level, rows, columns, bytes, metadata{}} — the last analysis's results as a data file",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "channels": {
+     "description": "channels?[] (names or prefixes)",
+     "type": "array"
+    },
+    "from": {
+     "description": "from?"
+    },
+    "level": {
+     "description": "level: summary",
+     "enum": [
+      "summary",
+      "stats",
+      "reduced",
+      "region"
+     ],
+     "type": "string",
+     "x-instead-of": [
+      "raw"
+     ]
+    },
+    "object": {
+     "description": "object? (.vtu: the solved part)"
+    },
+    "path": {
+     "description": "path (.csv | .json | .parquet | .vtu | .stl | .glb)"
+    },
+    "points": {
+     "default": "2000",
+     "description": "points=2000",
+     "type": "number"
+    },
+    "raw": {
+     "default": "raw",
+     "description": "raw = raw",
+     "type": "string",
+     "x-instead-of": [
+      "level"
+     ]
+    },
+    "time": {
+     "description": "time? (.vtu .stl .glb: the moment)"
+    },
+    "to": {
+     "description": "to?"
+    }
+   },
+   "required": [
+    "path"
+   ],
+   "type": "object"
+  }
+ },
  "analysis.field": {
   "help": "{kind: temperature|stress|displacement|velocity|pressure, object?, time?, at: [x,y,z] | {from, to, n} | {origin, normal, size, n}} → {kind, unit, time, frame, points[], values[], vectors?[]}",
   "params": {
