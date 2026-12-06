@@ -33,12 +33,42 @@ namespace RobotWin.Studio.World
         public bool ShowRings { get; set; } = true;
         public bool ShowLinks { get; set; } = true;
 
-        /// <summary>Called every frame with the medium (null clears) and a live position lookup by node id.</summary>
+        /// <summary>
+        /// Called every frame with the medium (null clears) and a live position lookup by node id. [per-kilit] It comes from
+        /// the scene's frame while that holds the simulation back: what the layer shows is taken here, and the drawing
+        /// (OnRender) needs no hold of its own (one hand-over a frame less).
+        /// </summary>
         public void Update(RadioMedium? medium, Func<string, Point3D?> position)
         {
             _medium = medium;
             _position = position;
+            Take(medium);
             InvalidateVisual();
+        }
+
+        private double _now;
+
+        private void Take(RadioMedium? m)
+        {
+            _rings.Clear();
+            _links.Clear();
+            _beams.Clear();
+            if (m == null) return;
+            using (Simulation.SimThread.Hold())   // [perf] the radio medium advances on the simulation thread (the frame holds it already: free)
+            {
+                _now = m.Time;
+                if (ShowRings)
+                    foreach (var e in m.Emissions(_now - 2.2)) _rings.Add((e.Tech, e.Time, e.PowerDbm, e.NodeId, e.Position));
+                if (ShowLinks)
+                {
+                    foreach (var link in m.Links()) _links.Add((link.A.Id, link.A.Position(), link.B.Id, link.B.Position(), link.RssiDbm, link.Label));
+                    foreach (var e in m.Ir.Emitters)
+                    {
+                        if (e.LastActivity < _now - 0.25) continue;
+                        foreach (var r in m.Ir.Receivers) _beams.Add((e.Id, e.Position(), r.Id, r.Position(), m.Ir.LineOfSight(e, r)));
+                    }
+                }
+            }
         }
 
         public static Color TechColor(RadioTech tech) => tech switch
@@ -67,27 +97,8 @@ namespace RobotWin.Studio.World
 
         protected override void OnRender(DrawingContext dc)
         {
-            var m = _medium;
-            if (m == null || Project == null) return;
-            double now;
-            _rings.Clear();
-            _links.Clear();
-            _beams.Clear();
-            using (Simulation.SimThread.Hold())   // [perf] the radio medium advances on the simulation thread
-            {
-                now = m.Time;
-                if (ShowRings)
-                    foreach (var e in m.Emissions(now - 2.2)) _rings.Add((e.Tech, e.Time, e.PowerDbm, e.NodeId, e.Position));
-                if (ShowLinks)
-                {
-                    foreach (var link in m.Links()) _links.Add((link.A.Id, link.A.Position(), link.B.Id, link.B.Position(), link.RssiDbm, link.Label));
-                    foreach (var e in m.Ir.Emitters)
-                    {
-                        if (e.LastActivity < now - 0.25) continue;
-                        foreach (var r in m.Ir.Receivers) _beams.Add((e.Id, e.Position(), r.Id, r.Position(), m.Ir.LineOfSight(e, r)));
-                    }
-                }
-            }
+            if (_medium == null || Project == null) return;
+            double now = _now;   // [per-kilit] as the frame took it (Update)
 
             if (ShowRings)
             {
