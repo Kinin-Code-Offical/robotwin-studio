@@ -5780,10 +5780,12 @@ asamalar:
     ayrinti: 'Amaç, proje, parçalar, sınır koşulları, modeller, çözücü ayarları, renderlar, ölçümler, grafikler, arızalar, doğruluk raporu ve teorik karşılaştırma; HTML, PDF, Markdown ve JSON.'
     alan: AI ajanları
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Automation/ApiSession.ReportBuild.cs, CoreSim/src/RobotTwin.CoreSim/Formats/PdfDocument.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/ReportBuildTests.cs
     kim: Test ve API oturumu
     dis: 'AI 25, H D.18'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı. 6 Aralık: report.build: amaç, parçalar, sınır koşulları, modeller ve çözücü, resim, ölçümler, grafikler, arızalar, güvenilirlik, teoriyle karşılaştırma; HTML, Markdown, PDF (çekirdekte PdfDocument), JSON.'
   - id: python-sdk-2
     baslik: 'Yüksek seviyeli Python SDK'
     ayrinti: 'Deney oluşturma, kayıt, izleme, koşu, sonuç sorgusu, olay renderı ve rapor için yüksek seviyeli Python arayüzü (JSON-RPCnin üstünde).'

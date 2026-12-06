@@ -152,7 +152,7 @@ class ProtocolTests(unittest.TestCase):
                           "validation_reliability", "validation_accuracy", "validation_energy", "optimization_run",
                           "diagnosis_experiment", "diagnosis_cause", "experiment_run", "experiment_uncertainty", "experiment_regression",
                           "experiment_replay", "experiment_result", "experiment_compare",
-                          "report_export", "report_analysis", "api_call"], names)
+                          "report_export", "report_analysis", "report_build", "api_call"], names)
         for t in TOOLS:
             self.assertTrue(t.calls, t.name)
             self.assertTrue(all(c == "*" or "." in c for c in t.calls), t.name)

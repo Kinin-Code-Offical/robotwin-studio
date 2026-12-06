@@ -492,6 +492,7 @@ namespace RobotTwin.CoreSim.Automation
             AddClothMethods();   // [h-kumas-durum] cloth.list, cloth.state (Automation/ApiSession.Cloth.cs)
             AddRunUntilMethods();
             AddSensorRecordMethods();
+            AddReportBuildMethods();   // [otomatik-rapor] report.build (Automation/ApiSession.ReportBuild.cs)
             AddCauseMethods();   // [nedensel-ariza] experiment.cause (Automation/ApiSession.Cause.cs)
             AddRegressionMethods();   // [regresyon-uret] experiment.regression (Automation/ApiSession.Regression.cs)
             AddUncertaintyMethods();   // [monte-carlo-dunya] experiment.uncertainty (Automation/ApiSession.Uncertainty.cs)

@@ -348,6 +348,8 @@ sırasıyla zinciri; kesin neden (değiştirilince olay kalkıyor, karşılaşt�
 
 ### Otomatik mühendislik raporu {#otomatik-rapor}
 
+Durum: yapıldı (6 Aralık). PDF yazıcısı ayrı bir sınıf (`Formats/PdfDocument`, standart Helvetica, WinAnsi: Türkçe harflerin bir kısmı Latin karşılığıyla). Teorik karşılaştırma deney ölçütlerinin `theory` değerinden.
+
 `report.build {path, format: html|pdf|md|json, sections?[]}`: amaç, proje, parçalar, sınır koşulları, modeller, çözücü ayarları,
 resimler, ölçümler, grafikler, arızalar, güvenilirlik raporu, teorik karşılaştırma. PDF kendi yazıcımızla (çekirdekteki PDF yazıcısı).
 

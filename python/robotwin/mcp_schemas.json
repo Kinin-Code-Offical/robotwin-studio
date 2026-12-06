@@ -1100,6 +1100,32 @@
    "type": "object"
   }
  },
+ "report.build": {
+  "help": "{path (.html | .md | .pdf | .json), purpose?, plots?: [channel], sections?: [purpose, project, boundary, models, picture, measurements, plots, faults, reliability, theory] = all} → {path, format, sections[], bytes, files[]} — an engineering report of the last analysis",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "path": {
+     "description": "path (.html | .md | .pdf | .json)"
+    },
+    "plots": {
+     "description": "plots?: [channel]",
+     "type": "array"
+    },
+    "purpose": {
+     "description": "purpose?"
+    },
+    "sections": {
+     "description": "sections?: [purpose, project, boundary, models, picture, measurements, plots, faults, reliability, theory] = all",
+     "type": "array"
+    }
+   },
+   "required": [
+    "path"
+   ],
+   "type": "object"
+  }
+ },
  "sensors.record": {
   "help": "{sensors?[] (default: every sensor but cameras), observe?[] (pose:, pin:, part:, machine:), rate_hz=100, duration_s=1, align?: hold|nearest|linear, path? (.csv)} → {rate_hz, align, times[], channels{name: {measured[], truth[], sampled_at[], delivered_at[]}}, warnings[]} — runs the world and records the sensors on one time axis with the ground truth (align: hold by default)",
   "params": {
