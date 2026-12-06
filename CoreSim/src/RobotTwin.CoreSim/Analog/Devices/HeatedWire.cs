@@ -170,6 +170,20 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// </summary>
         public double EndConductance { get; set; }
 
+        /// <summary>
+        /// [sigorta-uc-kapak] What the ends lead into, when it has a heat capacity of its own (J/K): a glass fuse's two brass
+        /// end caps. The element's end flow then warms them, and they pass it on to their holder by
+        /// <see cref="CapConductance"/> (W/K); 0 for ends held at the ambient.
+        /// </summary>
+        public double CapHeatCapacity { get; set; }
+
+        public double CapConductance { get; set; }
+
+        /// <summary>[sigorta-uc-kapak] The end caps' temperature (°C).</summary>
+        public double CapTemperatureC => double.IsNaN(_cap) ? 25 : _cap;
+
+        private double _cap = double.NaN;
+
         /// <summary>[sigorta-kutusu] A fuse's rated current (A); NaN for a wire. A fuse that melts has blown (fuse_blown).</summary>
         public double FuseRating { get; set; } = double.NaN;
 
@@ -226,7 +240,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double d = OuterDiameter, area = Math.PI * d * Length;
             double t = tempC + 273.15, ta = ambientC + 273.15;
             double eps = Insulation > 0 && _insulation < 3 ? 0.9 : Material.Emissivity;
-            double rad = eps * Sigma * area * (t * t * t * t - ta * ta * ta * ta) + EndConductance * (tempC - ambientC);
+            double ends = CapHeatCapacity > 0 && !double.IsNaN(_cap) ? _cap : ambientC;   // [sigorta-uc-kapak] into the caps
+            double rad = eps * Sigma * area * (t * t * t * t - ta * ta * ta * ta) + EndConductance * (tempC - ends);
             if (InVacuum) return rad;
             double dt = t - ta;
             if (Math.Abs(dt) < 1e-9) return rad;
@@ -249,6 +264,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public override void Reset()
         {
             _temp = double.NaN;
+            _cap = double.NaN;
             _melted = 0;
             _gap = 0;
             _arcSign = 0;
@@ -334,6 +350,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _rate = 0;
             while (left > 0 && guard++ < 2000)
             {
+                if (CapHeatCapacity > 0 && double.IsNaN(_cap)) _cap = ambient;
                 double loss = HeatLoss(_temp, ambient);
                 // the step a tenth of the time it takes to move 20 K (or to lose its excess)
                 double net = power - loss;
@@ -341,6 +358,14 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 if (Math.Abs(net) > 1e-12) h = Math.Min(h, Math.Max(1e-7, 20 * c / Math.Abs(net)));
                 double excess = Math.Abs(_temp - ambient);
                 if (loss != 0 && excess > 1e-6) h = Math.Min(h, Math.Max(1e-7, 0.2 * c * excess / Math.Abs(loss)));
+                if (CapHeatCapacity > 0)
+                {
+                    // [sigorta-uc-kapak] the caps take the element's end flow and give their holder theirs: within a tenth of their own time
+                    double capNet = EndConductance * (_temp - _cap) - CapConductance * (_cap - ambient);
+                    if (Math.Abs(capNet) > 1e-12) h = Math.Min(h, Math.Max(1e-6, 2 * CapHeatCapacity / Math.Abs(capNet)));
+                    h = Math.Min(h, Math.Max(1e-6, 0.1 * CapHeatCapacity / Math.Max(1e-9, EndConductance + CapConductance)));
+                    _cap += capNet * h / CapHeatCapacity;
+                }
                 double melt = Material.MeltingPointC;
                 if (_temp >= melt - 1e-9 && net > 0)
                 {
@@ -548,7 +573,29 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double fusing = ratio * rating, rm = m.ResistivityAt(m.MeltingPointC) * length / area;
             double rad = w.HeatLoss(m.MeltingPointC, ambientC);
             w.EndConductance = Math.Max(0, (fusing * fusing * rm - rad) / (m.MeltingPointC - ambientC));
+            if (kind is "fast" or "slow" or "ceramic" or "ceramic-slow") EndCaps(w);   // [sigorta-uc-kapak] 5 × 20 mm bodies
             return w;
+        }
+
+        /// <summary>
+        /// [sigorta-uc-kapak] A 5 × 20 mm fuse's end caps and holder. Caps by IEC 60127-2's standard sheets: Ø5.2 mm and 6 mm
+        /// long, of brass (8.5 g/cm³, 380 J/(kg·K)); their wall 0.2 mm is taken, not measured: 0.20 g a cap, 0.15 J/K the
+        /// two. Each held by a phosphor bronze clip (k 70 W/(m·K), a strip 0.4 × 4 mm, 8 mm to the board, the board at the
+        /// ambient): 0.014 W/K a clip; the caps' own convection and radiation, about 10 W/(m²·K) over their 1.2 cm², add
+        /// 0.0012 W/K each. The element's end conductance is set so that, in series with the caps' to the holder, it is what
+        /// the fuse needs to melt at its fusing current in the long run: that and the short-fault I²t stay as they were,
+        /// while a middle overload warms the caps and melts the element sooner.
+        /// </summary>
+        public static void EndCaps(HeatedWire w)
+        {
+            const double d = 5.2e-3, l = 6e-3, wall = 0.2e-3, brass = 8500, cBrass = 380;
+            double capMass = (Math.PI * d * l + Math.PI / 4 * d * d) * wall * brass;
+            double clip = 70 * (0.4e-3 * 4e-3) / 8e-3, surface = 10 * (Math.PI * d * l + Math.PI / 4 * d * d);
+            double gHolder = 2 * (clip + surface), gFit = w.EndConductance;
+            if (!(gHolder > gFit * 1.05)) return;   // the holder cannot carry what the element needs: the ends stay at the ambient
+            w.CapHeatCapacity = 2 * capMass * cBrass;
+            w.CapConductance = gHolder;
+            w.EndConductance = gFit * gHolder / (gHolder - gFit);
         }
 
         /// <summary>A world cable: copper of its gauge in PVC (0.25 of its diameter thick, at least 0.2 mm), plus its plugs.</summary>

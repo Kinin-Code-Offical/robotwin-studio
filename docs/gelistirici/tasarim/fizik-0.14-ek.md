@@ -304,3 +304,31 @@ Durum: kısmen (6 Aralık). Gerilme ve şekil değiştirme haritası, enerji ve 
 
 - Yırtılma: kuvvet ya da uzama sınırında yay kopar, yırtık ilerler.
 - Dikiş: iki kumaşın kenarlarını birleştiren, kendi dayanımı olan bağlantı.
+
+## Sigortanın uç kapaklarının ısıl kütlesi {#sigorta-uc-kapak}
+
+Durum: yapıldı (6 Aralık).
+
+**Model** (`HeatedWire.EndCaps`). 5 × 20 mm cam ve seramik sigortanın teli ısısını artık ortam sıcaklığındaki uçlara değil, iki pirinç uç kapağına verir.
+
+| Ne | Değer | Kaynak |
+|---|---|---|
+| Kapak ölçüsü | Ø5,2 × 6 mm | IEC 60127-2 standart sayfaları |
+| Kapak malzemesi | pirinç: 8,5 g/cm³, 380 J/(kg·K) | |
+| Kapak et kalınlığı | 0,2 mm | varsayım, ölçülmedi |
+| Kapak kütlesi ve ısı sığası | kapak başına 0,20 g; ikisi 0,15 J/K | yukarıdakilerden |
+| Klips | fosfor bronz, k 70 W/(m·K); şerit 0,4 × 4 mm, karta 8 mm | geometriden |
+| Klips iletkenliği | 14 mW/K | geometriden |
+| Kapağın kendi taşınım ve ışınımı | ≈10 W/(m²·K) × 1,2 cm² | |
+| Kapaktan yuvaya toplam | 30 mW/K | |
+
+Telin uç iletkenliği, kapaktan yuvaya iletkenlikle seri toplamı eski değere eşit olacak biçimde kurulur. Böylece uzun süreli erime akımı ve kısa arızadaki I²t değişmez.
+
+**Doğrulama** (`FuseEndCapTests`). 1 A hızlı ve gecikmeli sigortalar:
+
+- 1,5·In'i tutar; IEC 60127-2'nin 2,1, 2,75, 4 ve 10·In kapılarının içindedir.
+- 10·In'de kapaklı ve kapaksız aynıdır.
+
+**Bulgu.** Cam tüpte tel ısısının çoğunu ışınımla verir; uç yolu yalnız 0,3–1,7 mW/K'dir. Kapaklar 5 s'de ısınır. Orta bölge birkaç yüzde kayar, ama maddenin beklediği gibi erkene değil: soğuk kapaklar başta daha çok çektiği için biraz geçe. Hızlı 1 A sigorta 2,1·In'de kapaklı 399 ms'de, kapaksız 366 ms'de atar.
+
+**Kalan.** Yalnız 0,2 mm'lik et kalınlığı varsayımdır. Kapağın tartılması bu değeri ölçüme bağlar.

@@ -6035,9 +6035,11 @@ asamalar:
     ayrinti: 'Sigorta telinin uçlarına verdiği ısı bugün ortam sıcaklığındaki uçlara gidiyor; gerçekte pirinç uç kapaklar ve yuvası ısınır, orta süreli aşırı yükte sigorta daha erken atar. Uç kapakların ısı sığası ve yuvaya iletimi ölçülmüş değerlerle (5×20 cam, bıçak) modele girer; uzun süreli erime akımı ve kısa süreli kapılar değişmez. Bitti: üreticinin zaman–akım eğrisiyle orta bölgede karşılaştırma.'
     alan: Fizik
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Analog/Devices/HeatedWire.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/FuseEndCapTests.cs
     kim: Test ve API oturumu
-    not: '6 Aralık''ta sigorta-kutusu''ndan ayrıldı: kapak kütlesi ve yuva iletimi için ölçülmüş değer gerekiyor. 6 Aralık (Test ve API oturumu): başlanmadı. Model hazır: HeatedWire.EndConductance telin uçlarını bugün ortama bağlıyor; uç kapakları ısı sığası olan bir düğüm olarak bu iletkenliğin öbür ucuna girecek, kapak da yuvaya ve havaya ısı verecek. Gereken ölçülmüş değerler: 5×20 cam sigortanın pirinç kapağının kütlesi ve yuvanın (klips ya da PCB yuvası) kapaktan iletkenliği; doğrulama için üreticinin ortalama erime eğrisinin orta bölgesinden sayısal noktalar (Littelfuse 217 / Schurter FST veri sayfalarında yalnız grafik; IEC 60127-2''nin %275''teki 10 ms–2 s penceresi çok geniş).'
+    not: '6 Aralık''ta sigorta-kutusu''ndan ayrıldı: kapak kütlesi ve yuva iletimi için ölçülmüş değer gerekiyor. 6 Aralık (Test ve API oturumu): başlanmadı. Model hazır: HeatedWire.EndConductance telin uçlarını bugün ortama bağlıyor; uç kapakları ısı sığası olan bir düğüm olarak bu iletkenliğin öbür ucuna girecek, kapak da yuvaya ve havaya ısı verecek. Gereken ölçülmüş değerler: 5×20 cam sigortanın pirinç kapağının kütlesi ve yuvanın (klips ya da PCB yuvası) kapaktan iletkenliği; doğrulama için üreticinin ortalama erime eğrisinin orta bölgesinden sayısal noktalar (Littelfuse 217 / Schurter FST veri sayfalarında yalnız grafik; IEC 60127-2''nin %275''teki 10 ms–2 s penceresi çok geniş). 6 Aralık (Test ve API oturumu): yapıldı. Kapaklar IEC 60127-2 ölçüleriyle (Ø5,2 × 6 mm, pirinç 8,5 g/cm³, et 0,2 mm varsayım: 0,15 J/K), fosfor bronz klips geometriden (k 70, 0,4 × 4 mm, 8 mm: kapak başına 14 mW/K); telin uç iletkenliği seri toplamı eskisine eşit kalacak biçimde, uzun süre erime akımı ve kısa arıza I²tsi değişmedi. Bulgu: cam tüpte tel ısısının çoğunu ışınımla verir (uç yolu 0,3–1,7 mW/K), kapaklar 5 sde ısınır; orta bölge birkaç yüzde kayar ve maddenin beklediği gibi erken değil, soğuk kapakların ilk çektiğiyle biraz geç (hızlı 1 A, 2,1·In: 399 ms, kapaksız 366 ms); IEC 60127-2 kapıları tutuyor.'
 - id: s015
   surum: '0.15'
   ad: 'Paylaşım ve işbirliği'

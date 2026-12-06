@@ -100,6 +100,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **A glass fuse's end caps hold heat (sigorta-uc-kapak):** a 5 × 20 mm fuse's element leads its heat into its two brass end caps (IEC 60127-2's Ø5.2 × 6 mm, 0.15 J/K), which pass it to their phosphor bronze clips, rather than into ends held at the room's temperature; its long-run fusing current and short-fault I²t are unchanged. In a glass tube the element loses most of its heat by radiation, so the caps move the middle of the curve by only a few per cent (a 1 A fast fuse at 2.1·In: 399 ms against 366 ms), all inside IEC 60127-2's gates.
 - **FMUs run in a process of their own in the app too:** the app starts a copy of itself as the FMU's host (`RobotWinStudio.exe --fmu-sandbox`, served as the headless engine serves it), so an FMU whose binary crashes stops alone and the run goes on; RobotWin.Headless beside the app is used when it is there.
 - A hinge's or slider's axis and point come from the core's one rule (`JointFrames`) in the app and the API alike.
 - **The solvers' worker team stops at eight threads:** on a 24-core machine (8 performance, 16 efficiency cores) a world ran no faster on all of them than on a few: a pass of tens of microseconds is too small to share that widely, and the idle workers spun through their wait. Measured headless, the shell box ran 6.6–6.9× real time with 23 workers and 7.5–7.7× with 4 to 7; machines of eight cores or fewer are unchanged. `ROBOTWIN_WORKERS` sets the team's size for measuring.
