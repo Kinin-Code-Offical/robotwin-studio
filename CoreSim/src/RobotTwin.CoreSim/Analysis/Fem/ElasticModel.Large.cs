@@ -186,6 +186,81 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// <summary>A Newton correction this small next to where it is (10⁻¹⁰): rounding, not progress.</summary>
         private static bool Settled(double[] du, double[] u, bool[] fixedDof) => Math.Sqrt(Dot(du, du, fixedDof)) <= 1e-10 * Math.Max(1e-12, Math.Sqrt(Dot(u, u, fixedDof)));
 
+        /// <summary>
+        /// [fem-buyuk] The Cauchy (true) stress of a large displacement at the nodes (6 a node, Pa): σ = F·S·Fᵀ / det F in
+        /// each element at its nodes, averaged over a node's elements, the deformed part's own stress.
+        /// </summary>
+        public double[] LargeStress(double[] u)
+        {
+            int nn = Mesh.Nodes.Count;
+            var s = new double[nn * 6];
+            var count = new int[nn];
+            var n = new double[10];
+            var dn = new double[30];
+            var g = new double[30];
+            var l = new double[4];
+            for (int e = 0; e < Mesh.Elements.Count; e++)
+            {
+                var el = Mesh.Elements[e];
+                var me = Effective(e);
+                double lam = me.Lame, mu = me.ShearModulus;
+                for (int a = 0; a < _npe; a++)
+                {
+                    Array.Clear(l, 0, 4);
+                    if (a < 4) l[a] = 1;
+                    else
+                    {
+                        l[TetMesh.Edges[a - 4, 0]] = 0.5;
+                        l[TetMesh.Edges[a - 4, 1]] = 0.5;
+                    }
+
+                    Gradients(el, l, n, dn, g);
+                    var f = new double[9];
+                    f[0] = f[4] = f[8] = 1;
+                    for (int b = 0; b < _npe; b++)
+                    {
+                        int nd = el[b];
+                        for (int i = 0; i < 3; i++)
+                        for (int j = 0; j < 3; j++)
+                            f[3 * i + j] += u[3 * nd + i] * g[3 * b + j];
+                    }
+
+                    // E = ½(FᵀF − I), S = λ tr(E) I + 2μ E, σ = F S Fᵀ / J
+                    var c = new double[9];
+                    for (int i = 0; i < 3; i++)
+                    for (int j = 0; j < 3; j++)
+                        for (int k = 0; k < 3; k++) c[3 * i + j] += f[3 * k + i] * f[3 * k + j];
+                    double tr = lam * 0.5 * (c[0] + c[4] + c[8] - 3);
+                    var sp = new double[9];
+                    for (int i = 0; i < 9; i++) sp[i] = mu * (c[i] - (i % 4 == 0 ? 1 : 0)) + (i % 4 == 0 ? tr : 0);
+                    double det = f[0] * (f[4] * f[8] - f[5] * f[7]) - f[1] * (f[3] * f[8] - f[5] * f[6]) + f[2] * (f[3] * f[7] - f[4] * f[6]);
+                    var sig = new double[9];
+                    for (int i = 0; i < 3; i++)
+                    for (int j = 0; j < 3; j++)
+                    {
+                        double v = 0;
+                        for (int p = 0; p < 3; p++)
+                        for (int q = 0; q < 3; q++) v += f[3 * i + p] * sp[3 * p + q] * f[3 * j + q];
+                        sig[3 * i + j] = v / Math.Max(1e-12, det);
+                    }
+
+                    int o = el[a] * 6;
+                    s[o] += sig[0];
+                    s[o + 1] += sig[4];
+                    s[o + 2] += sig[8];
+                    s[o + 3] += sig[1];
+                    s[o + 4] += sig[5];
+                    s[o + 5] += sig[2];
+                    count[el[a]]++;
+                }
+            }
+
+            for (int i = 0; i < nn; i++)
+                if (count[i] > 0)
+                    for (int k = 0; k < 6; k++) s[i * 6 + k] /= count[i];
+            return s;
+        }
+
         private static double Dot(double[] a, double[] b, bool[] fixedDof)
         {
             double s = 0;

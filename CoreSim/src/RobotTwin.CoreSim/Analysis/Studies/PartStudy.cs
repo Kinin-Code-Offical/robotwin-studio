@@ -68,6 +68,9 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         /// <summary>Re-solve on two coarser meshes and report the mesh's convergence (GCI).</summary>
         public bool MeshCheck { get; set; }
 
+        /// <summary>[fem-buyuk] A static study's large displacements: its rotations followed (total Lagrangian), its stress the deformed part's (Cauchy).</summary>
+        public bool LargeDisplacement { get; set; }
+
         /// <summary>
         /// [d5-6] What is asked: <see cref="Static"/> (the loads held still), <see cref="Frequency"/> (the loads swinging, at
         /// each frequency up past the part's modes: how far it moves) or <see cref="Transient"/> (the loads put on at once or
@@ -90,7 +93,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
 
         public PartStudy Clone() => new PartStudy
         {
-            Name = Name, ObjectId = ObjectId, Material = Material, Gravity = Gravity, ElementSize = ElementSize, MeshCheck = MeshCheck,
+            Name = Name, ObjectId = ObjectId, Material = Material, Gravity = Gravity, ElementSize = ElementSize, MeshCheck = MeshCheck, LargeDisplacement = LargeDisplacement,
             Kind = Kind, Damping = Damping, Pulse = Pulse, PulseMs = PulseMs,
             Fixtures = Fixtures.Select(f => new StudyFixture { Faces = f.Faces.ToList() }).ToList(),
             Loads = Loads.Select(l => new StudyLoad { Faces = l.Faces.ToList(), Kind = l.Kind, Magnitude = l.Magnitude, X = l.X, Y = l.Y, Z = l.Z }).ToList(),
@@ -351,6 +354,8 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             result.Displacement = sol.Displacement;
             result.LifePulsating = Fatigue.LifeMap(mat, sol.Stress, true);   // [fem-yorulma]
             result.LifeReversed = Fatigue.LifeMap(mat, sol.Stress, false);
+            bool large = study.Kind == PartStudy.Static && study.LargeDisplacement;
+            if (large) Large(model, loadCase, mat, result, cancel, progress);   // [fem-buyuk]
             result.MaxVonMises = sol.MaxVonMises;
             result.P98 = StressJob.P98(sol.VonMises.Select(v => (float)v).ToArray());
             result.MaxDisplacement = sol.MaxDisplacement;
@@ -370,7 +375,9 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             result.Notes.Add(quality.Summary);
             if (quality.Warning is { } poor) result.Notes.Add(poor);
             foreach (string w in check.Warnings) result.Notes.Add(w);
-            result.Assumptions.Add("Doğrusal elastik malzeme, küçük yer değiştirme (gerilme akma sınırının altında geçerli).");
+            result.Assumptions.Add(large
+                ? "Doğrusal elastik malzeme, büyük dönme ve küçük şekil değiştirme (Saint Venant–Kirchhoff); yükler yönlerini korur; gerilme Cauchy gerilmesidir (akma sınırının altında geçerli)."
+                : "Doğrusal elastik malzeme, küçük yer değiştirme (gerilme akma sınırının altında geçerli).");
             result.Assumptions.Add("Sabit yüzeyler tamamen tutulur (gerçek bağlantıdan daha rijit).");
             result.Assumptions.Add("Kuvvetler yüzeydeki düğümlere eşit paylaştırılır; keskin köşe ve sabitlemenin kenarı tekil tepe verir, bu yüzden %98'lik değer de yazılır.");
 
@@ -404,6 +411,30 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         /// [fem-burkulma] The study's loads grown until the part buckles where it is held (Analysis/Fem/ElasticModel.Buckling.cs):
         /// the four lowest load factors and the first one's shape.
         /// </summary>
+        /// <summary>
+        /// [fem-buyuk] The study's loads taken through large displacements (Analysis/Fem/ElasticModel.Large.cs) in ten steps:
+        /// the displacement, the Cauchy stress and what follows from it in place of the small-displacement answer.
+        /// </summary>
+        private static void Large(ElasticModel model, FemLoadCase loadCase, StructuralMaterial mat, PartStudyResult result, CancellationToken cancel, Action<string>? progress)
+        {
+            progress?.Invoke("büyük yer değiştirme");
+            var force = model.LoadVector(loadCase, out _, out _);
+            var sol = model.SolveLarge(force, model.Fixed, 10, cancel: cancel);
+            var stress = model.LargeStress(sol.Displacement);
+            int nn = result.Nodes.Length;
+            var vm = new double[nn];
+            for (int i = 0; i < nn; i++) vm[i] = ElasticModel.VonMises(stress, i);
+            result.Displacement = sol.Displacement;
+            result.VonMises = vm;
+            result.MaxVonMises = vm.Max();
+            result.P98 = StressJob.P98(vm.Select(v => (float)v).ToArray());
+            result.MaxDisplacement = Enumerable.Range(0, nn).Max(result.DisplacementAt);
+            result.MinSafetyFactor = result.MaxVonMises > 0 ? result.Yield / result.MaxVonMises : double.PositiveInfinity;
+            result.LifePulsating = Fatigue.LifeMap(mat, stress, true);
+            result.LifeReversed = Fatigue.LifeMap(mat, stress, false);
+            if (!sol.Converged) result.Notes.Add("Büyük yer değiştirme çözümü yakınsamadı: sonuçlar yaklaşık.");
+        }
+
         private static void PastYield(ElasticModel model, FemLoadCase loadCase, PartStudyResult result, CancellationToken cancel, Action<string>? progress)
         {
             progress?.Invoke("plastik");

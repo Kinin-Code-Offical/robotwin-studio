@@ -1,7 +1,9 @@
 using System;
 using System.Linq;
 using RobotTwin.CoreSim.Analysis.Fem;
+using RobotTwin.CoreSim.Analysis.Studies;
 using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Modeling;
 using RobotTwin.CoreSim.Sandbox;
 using Xunit;
 using Xunit.Abstractions;
@@ -190,6 +192,37 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"strip: tip sags {sag * 1000:F2} mm under {force * 1000:F1} mN (elastica {theory * 1000:F2} mm: {down * 1000:F2} down, {back * 1000:F2} back; linear theory {force * at * at * (3 * length - at) / (6 * ei) * 1000:F2} mm); σ at the clamp {p.FlexStateOf(strip.Id)!.Value.BendingStress / 1e6:F1} MPa (yield {pla.Yield / 1e6:F0})");
             Assert.InRange(sag, 0.98 * theory, 1.02 * theory);
             ValidationRecord.Row("flex.large-bend", theory * 1000, sag * 1000, "mm", 1, 1);
+        }
+
+        /// <summary>
+        /// [fem-buyuk] The strength analysis's large displacement: a 60 × 4 × 1 mm PLA strip held at one end and pushed across
+        /// at the other by 2·EI/L² drops to the elastica's tip (with the option off, the linear answer, a third too far), and
+        /// its stress is the deformed strip's.
+        /// </summary>
+        [Fact]
+        public void AStudyWithLargeDisplacementFollowsTheElastica()
+        {
+            var strip = PrimitiveBuilder.Box(60, 4, 1);
+            int root = Enumerable.Range(0, strip.Faces.Count).First(f => strip.FaceNormal(f).X < -0.9);
+            int tip = Enumerable.Range(0, strip.Faces.Count).First(f => strip.FaceNormal(f).X > 0.9);
+            var pla = StructuralMaterial.For("PLA");
+            double ei = pla.E * 0.004 * 1e-9 / 12, force = 2 * ei / (0.06 * 0.06);
+            PartStudyResult Run(bool large)
+            {
+                var study = new PartStudy { Material = "PLA", ElementSize = 1, LargeDisplacement = large };
+                study.Fixtures.Add(new StudyFixture { Faces = { root } });
+                study.Loads.Add(new StudyLoad { Faces = { tip }, Kind = StudyLoad.Force, Magnitude = force, X = 0, Y = 0, Z = -1 });
+                return PartStudyRunner.Run(strip, study);
+            }
+
+            var small = Run(false);
+            var big = Run(true);
+            double Down(PartStudyResult r) => -Enumerable.Range(0, r.Nodes.Length).Where(i => r.Nodes[i].X > r.Nodes.Max(n => n.X) - 1e-9).Average(i => r.Displacement[3 * i + 2]);
+            var (across, _) = Elastica(2, false);
+            _out.WriteLine($"tip down: linear {Down(small) * 1000:F2} mm, large {Down(big) * 1000:F2} mm (elastica {across * 60:F2} mm); σ {small.MaxVonMises / 1e6:F1} / {big.MaxVonMises / 1e6:F1} MPa; {big.Assumptions.First(a => a.Contains("Cauchy"))}");
+            Assert.InRange(Down(small), 0.64 * 0.06, 0.70 * 0.06);   // 2/3 L
+            Assert.InRange(Down(big), 0.97 * across * 0.06, 1.03 * across * 0.06);
+            Assert.DoesNotContain(big.Notes, n => n.Contains("yakınsamadı"));
         }
     }
 }

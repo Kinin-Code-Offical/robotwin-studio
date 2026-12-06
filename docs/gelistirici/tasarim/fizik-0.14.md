@@ -380,4 +380,6 @@ Yol haritasında: `fem-buyuk` (0.14, P2): geometrik doğrusal olmama, Newton–R
 - Küçük yükte doğrusal çözümle aynı.
 - Esnek gövdelerle karşılaştırma: dünyadaki 200 × 10 × 1 mm, 20 parçalı PLA şerit, ağırlıksız, uç parçasında 2·EI/a² ölü yük. Ucun yer değiştirmesi 104,32 mm, elastika 104,39 mm (99,22 mm iniş ve 32,45 mm geri çekilme; −%0,07). Satır `flex.large-bend`. Esnek gövdelerin parçalı büyük dönme modeli bu sehimde FEM kadar doğru.
 
-Durum: bitti (çözücü). Dayanım analizinde bir "büyük yer değiştirme" seçeneği (Cauchy gerilmesinin gösterimiyle) ayrıca açılabilir.
+**Uygulamada.** Dayanım analizinin statik türünde **Büyük yer değiştirme** anahtarı vardır (`PartStudy.LargeDisplacement`). Yükler on adımda konur. Yer değiştirme, düğümlerdeki Cauchy gerilmesi (σ = F·S·Fᵀ/det F, `ElasticModel.LargeStress`) ve onlardan çıkan emniyet katsayısı ile ömür, küçük yer değiştirmenin cevabının yerine geçer. Varsayım satırı da buna göre değişir. Test: `LargeDeflectionTests.AStudyWithLargeDisplacementFollowsTheElastica`. 60 × 4 × 1 mm PLA şerit 2·EI/L² ile 29,27 mm iner (elastika 29,61 mm); anahtar kapalıyken 39,28 mm.
+
+Durum: bitti.

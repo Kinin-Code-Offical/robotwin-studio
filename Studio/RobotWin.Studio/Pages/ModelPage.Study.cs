@@ -130,6 +130,14 @@ namespace RobotWin.Studio.Pages
             _study.Children.Add(Overline(Lang.T("Analiz türü")));
             _study.Children.Add(Combo(kinds, s.Kind, k => StudyEdit("analiz türü", st => st.Kind = k),
                 k => Lang.T(k switch { PartStudy.Frequency => "Frekans yanıtı", PartStudy.Transient => "Geçici yük", PartStudy.Buckling => "Burkulma", PartStudy.Plastic => "Plastik", _ => "Statik" })));
+            if (s.Kind == PartStudy.Static)
+            {
+                // [fem-buyuk] its rotations followed, its stress the deformed part's
+                var large = new CheckBox { Style = (Style)FindResource("Switch"), Content = Lang.T("Büyük yer değiştirme"), IsChecked = s.LargeDisplacement, Margin = new Thickness(0, 4, 0, 0) };
+                large.Click += (_, _) => StudyEdit("büyük yer değiştirme", st => st.LargeDisplacement = large.IsChecked == true);
+                _study.Children.Add(large);
+            }
+
             if (s.Kind is PartStudy.Frequency or PartStudy.Transient)
             {
                 _study.Children.Add(Row(Lang.T("Sönüm oranı ζ"), Number(s.Damping, v => StudyEdit("sönüm", st => st.Damping = v), 0.001, 0.5, true), 110));
@@ -645,7 +653,7 @@ namespace RobotWin.Studio.Pages
         }
 
         /// <summary>--snapshot "study": a bar held at one end and pushed down at the other, solved, its stress on view.</summary>
-        internal void StudyForSnapshot(string plot, bool sideBySide = false, string kind = PartStudy.Static)
+        internal void StudyForSnapshot(string plot, bool sideBySide = false, string kind = PartStudy.Static, bool large = false)
         {
             _sideBySide = sideBySide;
             var bar = PrimitiveBuilder.Box(100, 10, 10);
@@ -656,7 +664,9 @@ namespace RobotWin.Studio.Pages
             int root = Enumerable.Range(0, bar.Faces.Count).First(f => bar.FaceNormal(f).X < -0.9), tip = Enumerable.Range(0, bar.Faces.Count).First(f => bar.FaceNormal(f).X > 0.9);
             var study = new PartStudy { ObjectId = o.Id, Material = "ÇELİK", ElementSize = kind == PartStudy.Static ? 2.5 : 4, MeshCheck = kind == PartStudy.Static, Kind = kind };
             study.Fixtures.Add(new StudyFixture { Faces = { root } });
-            study.Loads.Add(new StudyLoad { Faces = { tip }, Magnitude = plot == "life" ? 360 : kind == PartStudy.Plastic ? 500 : 100 });   // [fem-yorulma] the life map: reversed, under the yield, at a load that wears it
+            study.Loads.Add(new StudyLoad { Faces = { tip }, Magnitude = plot == "life" ? 360 : kind == PartStudy.Plastic ? 500 : large ? 600 : 100 });
+            study.LargeDisplacement = large;   // [fem-buyuk] a far bent bar (snapshot "study:large"), of PLA
+            if (large) study.Material = "PLA";   // [fem-yorulma] the life map: reversed, under the yield, at a load that wears it
             _ed.Doc.Studies = new List<PartStudy> { study };
             if (kind == PartStudy.Static) _studyPrevious = PartStudyRunner.Run(bar, new PartStudy { Material = "ALÜMİNYUM", ElementSize = 2.5, Fixtures = study.Clone().Fixtures, Loads = study.Clone().Loads });
             _studyResult = PartStudyRunner.Run(bar, study);
