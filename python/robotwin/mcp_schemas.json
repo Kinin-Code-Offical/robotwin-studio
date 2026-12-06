@@ -516,6 +516,27 @@
    "type": "object"
   }
  },
+ "experiment.regression": {
+  "help": "{run_id? (default: the last experiment), run? (the run's number among them, 1-based; default the first failed), out (a folder)} → {files[], run{combination, seed, levels{}, missed?, error?}, reproduces} — a regression test for a failed run: its world with the run's levels, an experiment of that one run with the same metrics, and a pytest that runs it",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "out": {
+     "description": "out (a folder)"
+    },
+    "run": {
+     "description": "run? (the run's number among them, 1-based; default the first failed)"
+    },
+    "run_id": {
+     "description": "run_id? (default: the last experiment)"
+    }
+   },
+   "required": [
+    "out"
+   ],
+   "type": "object"
+  }
+ },
  "experiment.replay": {
   "help": "{path (an experiment.json written with out) | run_id (an experiment of this session), out?} → the experiment's result with replay_of and same_results — runs it again on the recorded world",
   "params": {

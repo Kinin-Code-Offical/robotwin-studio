@@ -364,6 +364,8 @@ analitik amaçlar (ZDT1) ve küçük bir dünya.
 
 ### Otomatik regresyon testi üretimi {#regresyon-uret}
 
+Durum: yapıldı (6 Aralık). Dünya uygulamanın kendi dosyası (.rwworld): test uygulamada da açılır. Toleranslı devre çekilişlerinin tohumu deneyin tohumu olduğu için regresyonda değişebilir.
+
 `experiment.regression {run_id, out}`: başarısız ya da işaretlenmiş bir koşudan, aynı dünyayı ve tohumu kullanan, gözlenen
 hatayı denetleyen bir deney tanımı (`experiment.json`, `stop_when`, beklenen ölçüt) ve pytest dosyası yazar. Test: üretilen test
 hatalı dünyada düşer, düzeltilmiş dünyada geçer.
