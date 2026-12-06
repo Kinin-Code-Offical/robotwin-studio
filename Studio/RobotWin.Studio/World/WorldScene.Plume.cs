@@ -163,10 +163,29 @@ namespace RobotWin.Studio.World
             return (list, physics.Scene.Time);
         }
 
-        /// <summary>Per frame: emit from every blowing nozzle, move the gas, draw plume and flames (live or replayed).</summary>
+        // [per-kilit] the nozzles the frame took under the gate, for BuildPlume after it
+        private (List<JetSource> Sources, double Time)? _jetsTaken;
+        private bool _jetsDue;
+
+        /// <summary>
+        /// [per-kilit] Per frame, under the gate: the nozzles blowing now (live or replayed). The gas is moved and drawn after
+        /// the gate (<see cref="BuildPlume"/>), at once outside a frame.
+        /// </summary>
         private void PlumeFrame()
         {
-            if (JetSources() is not { } jets)
+            _jetsTaken = JetSources();
+            _jetsDue = true;
+            if (!_inFrame) BuildPlume();
+        }
+
+        /// <summary>Emit from every blowing nozzle the frame took, move the gas, draw plume and flames.</summary>
+        private void BuildPlume()
+        {
+            if (!_jetsDue) return;
+            _jetsDue = false;
+            var taken = _jetsTaken;
+            _jetsTaken = null;
+            if (taken is not { } jets)
             {
                 if (_plume.Count > 0 || _plumeVisual.Content != null) ClearPlume();
                 return;

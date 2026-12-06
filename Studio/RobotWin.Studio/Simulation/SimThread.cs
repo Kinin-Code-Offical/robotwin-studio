@@ -163,7 +163,8 @@ namespace RobotWin.Studio.Simulation
             // [per-kilit] a render pass WPF runs at input priority (when it falls behind) is drawing too: its frame handlers
             // take the gate themselves (one held it 376 ms in the production line while the scene built)
             return !(type == typeof(InputManager) && d.Method.Name == "HitTestInvalidatedAsyncCallback"
-                     || type?.FullName == "System.Windows.Media.MediaContext" && d.Method.Name is "InputMarkerMessageHandler" or "RenderMessageHandler");
+                     || type?.FullName == "System.Windows.Media.MediaContext" && d.Method.Name is "InputMarkerMessageHandler" or "RenderMessageHandler"
+                         or "AnimatedRenderMessageHandler");   // the same render pass with animations (20 ms a second in the sugar motor)
         }
 
         // the operation's delegate (WPF keeps it in a private field; without it every operation holds the gate, as before)

@@ -4984,7 +4984,7 @@ asamalar:
     durum: kismen
     kaynak: '16'
     dis: '13.4'
-    not: '6 Aralık: kare simülasyondan gösterdiğini kilit altında kopyalıyor, 3B modelleri kilitten sonra kuruyor (kablolar, sensörler, kameralar, radyo, hücre, kumaş); radyo katmanı kendi kilidini almıyor (saniyede 137 el değiştirme 77''ye). Simülasyonun beklemesi şablonlarda saniyede 16–137 ms''den 8–22 ms''ye indi. Kalan: girdilerin kuyruğu ve kancasız kilit (tasarımın 4. ve 5. adımı). Tasarımı docs/gelistirici/tasarim/per-kilit-ve-cizim.md; 0.14 ile onaylandı.'
+    not: '6 Aralık: kare simülasyondan gösterdiğini kilit altında kopyalıyor, 3B modelleri kilitten sonra kuruyor (kablolar, sensörler, kameralar, radyo, hücre, kumaş, açık su, jetler); radyo katmanı kendi kilidini almıyor; WPF''nin girdi önceliğindeki çizim geçişleri kilidi tutmuyor. Simülasyonun beklemesi şablonlarda saniyede 16–137 ms''den 2–10 ms''ye indi (su roketi 7, şeker motoru 2, gezgin 9). Bu sırada bulunan hata: uygulamada açık su sınırsızdı, göl bir noktaydı (düzeldi). Kalan: esnek gövdenin ayrımı, girdilerin kuyruğu ve kancasız kilit (tasarımın 4. ve 5. adımı). Tasarımı docs/gelistirici/tasarim/per-kilit-ve-cizim.md; 0.14 ile onaylandı.'
   - id: per-alt
     baslik: Alt sistemler ayrı çekirdeklerde
     ayrinti: Katı cisim, devre ve firmware ağırlıklı dünyalar 4 çekirdekte ortalama 1,2–1,3 çekirdek kullanıyor. Devre, her mikrodenetleyici, fizik adaları ve ısı her adımda paralel, belirlenimci bir birleştirmeyle.

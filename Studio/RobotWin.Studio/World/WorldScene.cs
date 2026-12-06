@@ -1545,6 +1545,7 @@ namespace RobotWin.Studio.World
             using (Shell.Perf.Measure("hücre")) BuildCellExtras();
             using (Shell.Perf.Measure("kumaş")) BuildCloths();
             using (Shell.Perf.Measure("su")) BuildWaters();   // [per-kilit] World/WorldScene.Water.cs
+            using (Shell.Perf.Measure("jetler")) BuildPlume();   // [per-kilit] World/WorldScene.Plume.cs
         }
 
         private void FrameScene(double dt)
@@ -1585,7 +1586,7 @@ namespace RobotWin.Studio.World
             using (Shell.Perf.Measure("rüzgâr")) SdkFrame();   // [sdk] wind arrows, wind sock, force-field regions
             using (Shell.Perf.Measure("manyetik alan")) FieldFrame();   // [em-alan] field lines and strength map (World/WorldScene.MagneticField.cs)
             using (Shell.Perf.Measure("paraşüt")) ChuteFrame();   // [launch] canopies (World/WorldScene.Parachutes.cs)
-            using (Shell.Perf.Measure("jetler")) PlumeFrame();   // [gas] exhaust flames and smoke in the 3D scene (World/WorldScene.Plume.cs)
+            using (Shell.Perf.Measure("jet okuma")) PlumeFrame();   // [gas] exhaust flames and smoke in the 3D scene (World/WorldScene.Plume.cs), built in FrameBuild
             if (Playback == null) LiquidFrame();   // [liquid] water and other liquids (World/WorldScene.Liquids.cs)
             if (Playback == null) VapourFrame();   // [vapour] steam and the vapour density view (World/WorldScene.Vapour.cs)
         }
