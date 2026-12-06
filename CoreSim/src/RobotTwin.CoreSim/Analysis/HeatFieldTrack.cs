@@ -17,6 +17,9 @@ namespace RobotTwin.CoreSim.Analysis
         public HeatGrid Grid { get; set; } = null!;
         public Vec3 Offset { get; set; }
         public Quat Turn { get; set; } = Quat.Identity;
+
+        /// <summary>[analiz-katmanlari-kalan] The part's thermal conductivity (W/m·K), for its heat flux.</summary>
+        public double Conductivity { get; set; }
         public List<double> Times { get; } = new List<double>();
         public List<float[]> Frames { get; } = new List<float[]>();
 

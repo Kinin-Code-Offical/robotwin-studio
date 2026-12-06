@@ -400,6 +400,8 @@ Durum: yapıldı (6 Aralık). Ayarlar `sim.record` yöntemi yerine `analysis.run
 
 ### Analiz katmanları: kalan büyüklükler {#analiz-katmanlari-kalan}
 
+Durum: kısmen (6 Aralık). Yapılanlar: `strain`, `principal_stress`, `mode_shape`, `heat_flux`, `pressure`, çizgilerin kapanması. Kalan: `current_density`, `voltage_drop`, `center_of_lift`.
+
 `analysis.frame {layer: strain|heat_flux|pressure|principal_stress|current_density|voltage_drop|mode_shape:<n>|center_of_lift}`; çizgi
 katmanlarında (akım çizgisi, oklar) kapanma: gövdenin arkasında kalan kısım çizilmez (`occlude: true`).
 

@@ -13,7 +13,7 @@ sınar. Bir fark kapanınca satırı "Kapananlar" bölümüne taşıyın.
 | Montaj bağı | Bağ aracı menteşenin ve kızağın eksenini ve noktasını parçanın kendisinden bulur (yuvarlak ekseni ya da en ince kenarı, küçük bir tutucunun ortası). | `world.edit` `join` `kind: hinge \| slider` ile eksen ve nokta açıkça verilir; kendiliğinden bulunmaz. | `basliksiz-uretim` |
 | Kamera | Kamera parçası GPU ile, ışıklı ve dokulu çizilir. | Işın kamerası düz renkli çizer (sensör 640 × 480'e, `render.frame` 4096 piksele kadar). | `d11-1` |
 | Belgeler | Şema, PCB (3B dahil), teknik resim, PLC merdiven ve FBD, osiloskop ve malzeme eğrisi ekranda. | `doc.render`: şema SVG, PCB SVG ve PDF, parça PNG. Şemanın PNG ve PDF'i, kütüphane sembolleri, PCB'nin PNG ve 3B'si, teknik resim, PLC, osiloskop ve malzeme eğrisi yok. | `belge-goruntu-kalan` |
-| Analiz katmanları | — | `analysis.frame`'de birim şekil değiştirme, ısı akısı, basınç, asal gerilmeler, akım yoğunluğu, gerilim düşümü, titreşim biçimleri ve kaldırma merkezi katmanları yok. | `analiz-katmanlari-kalan` |
+| Analiz katmanları | — | `analysis.frame`'de akım yoğunluğu, gerilim düşümü ve kaldırma merkezi katmanları yok. | `analiz-katmanlari-kalan` |
 | Fizik | Uygulama dünyayı kendi oturumunda kurar. | Başsız koşucu alt sistemleri ayrı kurar: iki yol aynı sonucu vermeli; bir alt sistem birinde unutulursa sonuçlar ayrılır. | `per-surec` |
 | Uygulama tarafı | — (tersi yön) | Görev dosyası (`robotwin.task`) başsızda var; uygulamada görev seçilip izlenemiyor. | `ai-gorev-kalan` |
 | Eğitim | — | Pekiştirmeli öğrenmenin raporunda bölümlerin videoları yok. | `ai-rl-paralel-kalan` |

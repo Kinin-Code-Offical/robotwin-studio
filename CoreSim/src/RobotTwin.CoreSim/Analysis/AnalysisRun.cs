@@ -87,7 +87,7 @@ namespace RobotTwin.CoreSim.Analysis
                 if (runner.Physics != null)
                     foreach (var o in world.Objects)
                         if (runner.Physics.HeatFieldFrame(o.Id) is { } frame)
-                            fields.Add(new HeatFieldTrack { ObjectId = o.Id, Name = o.Name, Grid = frame.Grid, Offset = frame.Offset, Turn = frame.Turn });
+                            fields.Add(new HeatFieldTrack { ObjectId = o.Id, Name = o.Name, Grid = frame.Grid, Offset = frame.Offset, Turn = frame.Turn, Conductivity = runner.Physics.MaterialOf(o.Id)?.Conductivity ?? 0 });
                 // [render-yeni-fizik] the magnetic field, a frame every tenth of a second
                 var field = runner.Physics is { HasMagnetSources: true } ? new FieldTrack() : null;
                 double fieldNext = double.NegativeInfinity;

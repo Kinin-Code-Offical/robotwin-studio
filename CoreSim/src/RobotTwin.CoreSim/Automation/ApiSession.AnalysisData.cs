@@ -112,6 +112,7 @@ namespace RobotTwin.CoreSim.Automation
                 _ => throw ApiException.BadParam("output", "one of rgb | depth | segmentation | instance | points")
             };
             // [render-olay] the overlays on a fixed scale: the whole recording's range unless given, one palette
+            _mode = (int)(J.Num(p, "mode", 1, 1000) ?? 1);   // [analiz-katmanlari-kalan] which vibration mode mode_shape draws
             var asked = OverlaysOf(p);
             var notes = new List<string>();
             foreach (var a in asked.Where(a => UnrecordedKinds.Contains(a.Kind)))
@@ -179,6 +180,9 @@ namespace RobotTwin.CoreSim.Automation
                 var parts = r.Stress.Where(s => s.Frames.Count > 0).ToDictionary(s => s.ObjectId, s =>
                 {
                     var fr = Nearest(s, time);
+                    // [analiz-katmanlari-kalan] a mode shape bends the part by its shape (largest movement 1 × deform_scale)
+                    if (contour.Kind == "mode_shape" && ModeShape(s) is { } shape)
+                        fr = new StressFrame { Time = fr.Time, VonMises = fr.VonMises, Displacement = shape };
                     Func<int, (double R, double G, double B)>? colourOf = contour.Kind == null ? null
                         : n => LayerColour(contour.Kind, NodeValue(contour.Kind, s, fr, n), contour.Low, contour.High, contour.Palette, contour.Log);
                     return SurfaceOf(s, fr, deform, colourOf);
@@ -188,7 +192,8 @@ namespace RobotTwin.CoreSim.Automation
 
             // [render-olay-kalan] a part with a temperature field is coloured point by point from its cells, not in one colour
             Func<SceneBody?, Vec3, (double R, double G, double B)?>? tintAt = null;
-            var heatLayer = layers.FirstOrDefault(l => l.Kind == "temperature");
+            var heatLayer = layers.FirstOrDefault(l => l.Kind is "temperature" or "heat_flux");
+            var pressureLayer = layers.FirstOrDefault(l => l.Kind == "pressure");
             if (heatLayer.Kind != null && r.HeatFields.Count > 0)
             {
                 var tracks = r.HeatFields.Where(f => f.Frames.Count > 0).ToDictionary(f => f.ObjectId, StringComparer.OrdinalIgnoreCase);
@@ -196,8 +201,20 @@ namespace RobotTwin.CoreSim.Automation
                 {
                     if (body == null || replay.ObjectOf(body) is not { } o || !tracks.TryGetValue(o.Id, out var f)) return null;
                     var local = body.Orientation.InverseRotate(point - body.Position);   // the field's grid is in its body's frame
-                    double v = f.Cell(f.Grid.CellAt(local), time);
-                    return double.IsFinite(v) ? LayerColour("temperature", v, heatLayer.Low, heatLayer.High, heatLayer.Palette, heatLayer.Log) : null;
+                    double v = heatLayer.Kind == "temperature" ? f.Cell(f.Grid.CellAt(local), time) : HeatFluxAt(f, local, time, f.Conductivity > 0 ? f.Conductivity : 0.2);
+                    return double.IsFinite(v) ? LayerColour(heatLayer.Kind, v, heatLayer.Low, heatLayer.High, heatLayer.Palette, heatLayer.Log) : null;
+                };
+            }
+            else if (pressureLayer.Kind != null && r.Pressure is { Times.Count: > 0 } pt)
+            {
+                // [analiz-katmanlari-kalan] a wetted surface coloured by the nearest pressure patch the liquid left on it
+                var patches = pt.Frames[NearestIndex(pt.Times, time)].GroupBy(x => x.ObjectId).ToDictionary(g => g.Key, g => g.ToArray(), StringComparer.OrdinalIgnoreCase);
+                tintAt = (body, point) =>
+                {
+                    if (body == null || replay.ObjectOf(body) is not { } o || !patches.TryGetValue(o.Id, out var list)) return null;
+                    var near = list.OrderBy(x => (x.Position - point).LengthSquared).First();
+                    if ((near.Position - point).Length > 0.05) return null;
+                    return LayerColour("pressure", near.Pressure, pressureLayer.Low, pressureLayer.High, pressureLayer.Palette, pressureLayer.Log);
                 };
             }
 
@@ -208,12 +225,21 @@ namespace RobotTwin.CoreSim.Automation
                 ["kind"] = l.Kind, ["unit"] = l.Unit, ["min"] = J.N(l.Low), ["max"] = J.N(l.High), ["palette"] = l.Palette, ["log"] = l.Log,
                 ["reversed"] = Reversed(l.Kind), ["alpha"] = J.N(l.Alpha), ["per_node"] = StressFamily(l.Kind) && l.Kind == contour.Kind,
             }).ToArray());
+            float[]? depthOfPicture = null;
             foreach (var a in asked.Where(a => LineKinds.Contains(a.Kind)))
             {
                 var segments = LinesOf(r, a.Kind, time, radius, p, notes, out double lo, out double hi, out string u);
                 var sc = ScaleOf(p, lo, hi);
+                if (output == CameraOutput.Rgb && segments.Count > 0 && depthOfPicture == null && J.Bool(p, "occlude", true))
+                {
+                    var d = RayCamera.Render(replay, eye, LookAt(eye, target), w, h, fov, max, CameraOutput.Depth, null, "analysis");
+                    var bytes = Convert.FromBase64String((string)d["data"]!);
+                    depthOfPicture = new float[w * h];
+                    Buffer.BlockCopy(bytes, 0, depthOfPicture, 0, Math.Min(bytes.Length, depthOfPicture.Length * 4));
+                }
+
                 if (output == CameraOutput.Rgb && segments.Count > 0)
-                    DrawLines(reading, eye, LookAt(eye, target), w, h, fov, segments.Select(x => (x.A, x.B, LayerColour(a.Kind, x.Value, sc.Low, sc.High, sc.Palette, sc.Log))));
+                    DrawLines(reading, eye, LookAt(eye, target), w, h, fov, segments.Select(x => (x.A, x.B, LayerColour(a.Kind, x.Value, sc.Low, sc.High, sc.Palette, sc.Log))), depthOfPicture);
                 legend.Add(new JsonObject { ["kind"] = a.Kind, ["unit"] = u, ["min"] = J.N(sc.Low), ["max"] = J.N(sc.High), ["palette"] = sc.Palette, ["log"] = sc.Log, ["lines"] = segments.Count });
             }
 

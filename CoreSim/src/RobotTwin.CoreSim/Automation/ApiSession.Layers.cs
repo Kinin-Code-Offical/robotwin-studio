@@ -15,15 +15,33 @@ namespace RobotTwin.CoreSim.Automation
     public sealed partial class ApiSession
     {
         /// <summary>The overlays that colour the parts.</summary>
-        private static readonly string[] TintKinds = { "stress", "safety_factor", "displacement", "fatigue", "temperature", "speed", "velocity" };
+        private static readonly string[] TintKinds = { "stress", "safety_factor", "displacement", "fatigue", "temperature", "speed", "velocity", "strain", "principal_stress", "mode_shape", "heat_flux", "pressure" };
+
+        /// <summary>[analiz-katmanlari-kalan] Which vibration mode mode_shape draws (1 = the first flexible one), for this call.</summary>
+        [ThreadStatic] private static int _mode;
 
         /// <summary>The overlays drawn as lines over the picture.</summary>
         private static readonly string[] LineKinds = { "contact_forces", "streamlines" };
 
         /// <summary>Kinds the recording does not keep per part yet: asked for, they are named in the notes.</summary>
-        private static readonly string[] UnrecordedKinds = { "strain", "heat_flux", "pressure" };
+        private static readonly string[] UnrecordedKinds = Array.Empty<string>();
 
-        private static bool StressFamily(string kind) => kind == "stress" || kind == "safety_factor" || kind == "displacement";
+        private static bool StressFamily(string kind) => kind == "stress" || kind == "safety_factor" || kind == "displacement" || kind == "strain" || kind == "principal_stress" || kind == "mode_shape";
+
+        /// <summary>[analiz-katmanlari-kalan] A part's mode shape (per node, x y z) for the asked mode, scaled to a largest movement of 1; null without one.</summary>
+        private static float[]? ModeShape(StressResult s)
+        {
+            if (s.Modal == null || s.Modal.Shapes.Count == 0) return null;
+            int k = Math.Max(1, _mode) - 1 + s.Modal.RigidModes;
+            if (k >= s.Modal.Shapes.Count) return null;
+            var shape = s.Modal.Shapes[k];
+            double max = 0;
+            for (int i = 0; i + 2 < shape.Length; i += 3) max = Math.Max(max, Math.Sqrt(shape[i] * shape[i] + shape[i + 1] * shape[i + 1] + shape[i + 2] * shape[i + 2]));
+            if (max <= 0) return null;
+            var scaled = new float[shape.Length];
+            for (int i = 0; i < shape.Length; i++) scaled[i] = (float)(shape[i] / max);
+            return scaled;
+        }
 
         /// <summary>A low value is the bad end: drawn red.</summary>
         private static bool Reversed(string kind) => kind == "safety_factor";
@@ -34,6 +52,10 @@ namespace RobotTwin.CoreSim.Automation
             double vm = n < f.VonMises.Length ? f.VonMises[n] : double.NaN;
             switch (kind)
             {
+                case "strain": return n < s.NodeCount ? Analysis.NodalFields.Of(s, f).EquivalentStrain[n] : double.NaN;
+                case "principal_stress": return n < s.NodeCount ? Analysis.NodalFields.Of(s, f).Principal1[n] : double.NaN;
+                case "mode_shape":
+                    return ModeShape(s) is { } m && 3 * n + 2 < m.Length ? Math.Sqrt(m[3 * n] * m[3 * n] + m[3 * n + 1] * m[3 * n + 1] + m[3 * n + 2] * m[3 * n + 2]) : double.NaN;
                 case "stress": return vm / Math.Max(1, s.Yield);
                 case "safety_factor": return vm > 0 ? Math.Min(1e3, s.Yield / vm) : 1e3;
                 default:
@@ -138,7 +160,7 @@ namespace RobotTwin.CoreSim.Automation
         /// Segments drawn over a colour picture through the camera's pinhole (as RayCamera's rays go out), each in its value's
         /// colour; the parts behind the camera left out.
         /// </summary>
-        private static void DrawLines(JsonObject reading, Vec3 eye, Quat q, int w, int h, double fovDeg, IEnumerable<(Vec3 A, Vec3 B, (double R, double G, double B) Colour)> lines)
+        internal static void DrawLines(JsonObject reading, Vec3 eye, Quat q, int w, int h, double fovDeg, IEnumerable<(Vec3 A, Vec3 B, (double R, double G, double B) Colour)> lines, float[]? depth = null)
         {
             var data = Convert.FromBase64String((string)reading["data"]!);
             double f = w / 2.0 / Math.Tan(fovDeg * Math.PI / 360);
@@ -160,6 +182,16 @@ namespace RobotTwin.CoreSim.Automation
                 {
                     double t = steps == 0 ? 0 : s / (double)steps;
                     int x = (int)Math.Round(ua + (ub - ua) * t), y = (int)Math.Round(va + (vb - va) * t);
+                    // [analiz-katmanlari-kalan] a line behind a body is hidden: its point farther along the pixel's ray than what the pixel sees
+                    if (depth != null && x >= 0 && y >= 0 && x < w && y < h)
+                    {
+                        // the point on the segment at this pixel: along the line in the picture is not along it in space, so by its depth
+                        double ia = 1 / a.X, ib = 1 / b.X, inv = ia + (ib - ia) * t;
+                        var pc = (a * ia + (b * ib - a * ia) * t) / inv;
+                        float seen = depth[y * w + x];
+                        if (float.IsFinite(seen) && seen > 0 && pc.Length > seen + 0.004) continue;
+                    }
+
                     for (int dy = 0; dy < thick; dy++)
                         for (int dx = 0; dx < thick; dx++)
                         {

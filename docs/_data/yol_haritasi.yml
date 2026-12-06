@@ -5852,9 +5852,11 @@ asamalar:
     ayrinti: 'Birim şekil değiştirme, ısı akısı, basınç, asal gerilmeler, akım yoğunluğu ve gerilim düşümü, titreşim biçimleri, kaldırma merkezi; çizgilerin örtülmesi.'
     alan: API ve Headless
     oncelik: P1
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/NodalFields.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/AnalysisLayersRemainingTests.cs
     kim: Test ve API oturumu
-    not: 'analiz-katmanlari''nın 0.13''te kalan kısmı (6 Aralık).'
+    not: 'analiz-katmanlari''nın 0.13''te kalan kısmı (6 Aralık). 6 Aralık: strain, principal_stress (düğümlerde, yer değiştirmeden; gerilmiş dört yüzlüyle doğrulandı), mode_shape (mode, deform_scale), heat_flux (nokta nokta), pressure (ıslak yüzey); çizgi katmanları gövde arkasında gizli (occlude). Kalan: akım yoğunluğu, gerilim düşümü ve kaldırma merkezi katmanları (kabloların ve kanatların kayıtlı değerleri resme taşınacak).'
   - id: belge-goruntu-kalan
     baslik: 'Belge görüntüsü: kalan belgeler'
     ayrinti: 'Şemanın PNG ve PDF''i, sembollerin kütüphane çizimiyle, PCB''nin PNG''si ve 3B görünümü, teknik resim, montaj, PLC (merdiven, FBD), osiloskop ve malzeme eğrisi.'

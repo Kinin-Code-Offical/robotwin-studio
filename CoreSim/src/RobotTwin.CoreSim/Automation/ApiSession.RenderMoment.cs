@@ -21,7 +21,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         public static readonly string[] Palettes = { "heat", "viridis", "inferno", "coolwarm", "grey" };
 
-        private static readonly string[] OverlayKinds = { "stress", "safety_factor", "displacement", "fatigue", "temperature", "speed", "velocity", "contact_forces", "streamlines", "strain", "heat_flux", "pressure" };
+        private static readonly string[] OverlayKinds = { "stress", "safety_factor", "displacement", "fatigue", "temperature", "speed", "velocity", "contact_forces", "streamlines", "strain", "heat_flux", "pressure", "principal_stress", "mode_shape" };
 
         private static ApiException UnknownOverlay(string kind, string param)
         {
@@ -287,7 +287,79 @@ namespace RobotTwin.CoreSim.Automation
             "safety_factor" => (r.Stress.Where(s => s.Frames.Count > 0).ToDictionary(s => s.ObjectId, s => Nearest(s, time).MaxVonMises is var vm && vm > 0 ? Math.Min(1e3, s.Yield / vm) : 1e3), 0.0, 3.0, "×"),
             "displacement" => (r.Stress.Where(s => s.Frames.Count > 0).ToDictionary(s => s.ObjectId, s => Nearest(s, time).MaxDisplacement), 0.0,
                 Math.Max(1e-9, r.Stress.SelectMany(s => s.Frames).Select(f => f.MaxDisplacement).Where(double.IsFinite).DefaultIfEmpty(0).Max()), "m"),
+            // [analiz-katmanlari-kalan] from the solved parts' nodes, the temperature fields' cells and the liquids' pressure
+            "strain" => NodeLayer(r, time, f => f.EquivalentStrain, "m/m"),
+            "principal_stress" => NodeLayer(r, time, f => f.Principal1, "Pa"),
+            "mode_shape" => (r.Stress.Where(s => ModeShape(s) != null).ToDictionary(s => s.ObjectId, _ => 1.0), 0.0, 1.0, ""),
+            "heat_flux" => HeatFluxValues(r, time),
+            "pressure" => PressureValues(r, time),
             _ => throw UnknownOverlay(kind, "overlay"),
         };
+
+        private static (Dictionary<string, double>, double, double, string) NodeLayer(AnalysisResult r, double time, Func<Analysis.NodalFields, double[]> pick, string unit)
+        {
+            var values = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            double lo = double.PositiveInfinity, hi = double.NegativeInfinity;
+            foreach (var s in r.Stress.Where(x => x.Frames.Count > 0 && x.Method != "beam"))
+            {
+                var a = pick(Analysis.NodalFields.Of(s, Nearest(s, time))).Where(double.IsFinite).ToList();
+                if (a.Count == 0) continue;
+                values[s.ObjectId] = a.Max();
+                lo = Math.Min(lo, a.Min());
+                hi = Math.Max(hi, a.Max());
+            }
+
+            if (values.Count == 0) return (values, 0, 1, unit);
+            if (unit == "m/m") lo = 0;
+            return (values, lo, hi > lo ? hi : lo + 1e-12, unit);
+        }
+
+        /// <summary>[analiz-katmanlari-kalan] The heat flux at a point of a part's temperature field: k |∇T|, the gradient from the neighbouring cells.</summary>
+        private static double HeatFluxAt(HeatFieldTrack f, Vec3 local, double time, double k)
+        {
+            var d = f.Grid.CellSize;
+            double T(Vec3 q) => f.Cell(f.Grid.CellAt(q), time);
+            double gx = (T(local + new Vec3(d.X, 0, 0)) - T(local - new Vec3(d.X, 0, 0))) / (2 * d.X);
+            double gy = (T(local + new Vec3(0, d.Y, 0)) - T(local - new Vec3(0, d.Y, 0))) / (2 * d.Y);
+            double gz = (T(local + new Vec3(0, 0, d.Z)) - T(local - new Vec3(0, 0, d.Z))) / (2 * d.Z);
+            return k * Math.Sqrt(gx * gx + gy * gy + gz * gz);
+        }
+
+        private static double ConductivityOf(AnalysisResult r, string objectId) =>
+            Analysis.Fem.StructuralMaterial.For(r.Stress.FirstOrDefault(s => s.ObjectId == objectId)?.Material).Conductivity;
+
+        private static (Dictionary<string, double>, double, double, string) HeatFluxValues(AnalysisResult r, double time)
+        {
+            var values = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            foreach (var f in r.HeatFields.Where(x => x.Frames.Count > 0))
+            {
+                double k = f.Conductivity > 0 ? f.Conductivity : 0.2, best = 0;
+                for (int c = 0; c < f.Grid.Count; c++) best = Math.Max(best, HeatFluxAt(f, f.Grid.Centre(c), time, k));
+                values[f.ObjectId] = best;
+            }
+
+            return (values, 0, Math.Max(1e-9, values.Values.DefaultIfEmpty(0).Max()), "W/m²");
+        }
+
+        private static (Dictionary<string, double>, double, double, string) PressureValues(AnalysisResult r, double time)
+        {
+            var values = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            if (r.Pressure is { } p && p.Times.Count > 0)
+            {
+                int k = NearestIndex(p.Times, time);
+                foreach (var g in p.Frames[k].GroupBy(x => x.ObjectId)) values[g.Key] = g.Max(x => (double)x.Pressure);
+            }
+
+            double hi = r.Pressure?.Frames.SelectMany(f => f).Select(x => (double)x.Pressure).DefaultIfEmpty(0).Max() ?? 0;
+            return (values, 0, Math.Max(1e-9, hi), "Pa");
+        }
+
+        private static int NearestIndex(List<double> times, double t)
+        {
+            int best = 0;
+            for (int i = 1; i < times.Count; i++)
+                if (Math.Abs(times[i] - t) < Math.Abs(times[best] - t)) best = i;
+            return best;
+        }
     }
 }
