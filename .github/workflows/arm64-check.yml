@@ -1,0 +1,89 @@
+name: ARM64 check
+
+# [kurulum-arm64] The app built and tested natively on Windows on ARM (GitHub's windows-11-arm runner): what runs as an
+# ARM64 process and what does not, before the setup carries ARM64 components. Each step goes on when one before it
+# fails, so one run shows all of it; the job fails at the end if any did.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/arm64-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  arm64:
+    name: Windows on ARM (native ARM64)
+    runs-on: windows-11-arm
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build (the runner's own architecture)
+        run: dotnet build Studio/RobotWin.Studio/RobotWin.Studio.csproj -c Release
+
+      - name: The app is an ARM64 program
+        id: arch
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Recurse -Filter RobotWinStudio.exe builds/RobotWin.Studio/Release | Select-Object -First 1
+          $b = [IO.File]::ReadAllBytes($exe.FullName)
+          $pe = [BitConverter]::ToInt32($b, 0x3C)
+          $machine = [BitConverter]::ToUInt16($b, $pe + 4)
+          "machine 0x{0:X4} ({1}); process {2}" -f $machine, $(if ($machine -eq 0xAA64) { "ARM64" } elseif ($machine -eq 0x8664) { "x64" } else { "?" }), [Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture
+          if ($machine -ne 0xAA64) { exit 1 }
+
+      - name: Studio tests
+        id: studio
+        continue-on-error: true
+        run: dotnet test Studio/RobotWin.Studio.Tests/RobotWin.Studio.Tests.csproj -c Release
+
+      - name: Render test (Direct3D 11 on the ARM GPU, or WARP)
+        id: render
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Recurse -Filter RobotWinStudio.exe builds/RobotWin.Studio/Release | Select-Object -First 1
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList "--render-test","render-test.txt" -Wait -PassThru
+          Get-Content render-test.txt
+          if ($p.ExitCode -ne 0) { exit 1 }
+
+      - name: Graphics cards (render compatibility)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Recurse -Filter RobotWinStudio.exe builds/RobotWin.Studio/Release | Select-Object -First 1
+          New-Item -ItemType Directory -Force compat | Out-Null
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList "--render-compat","compat/report.md" -Wait -PassThru
+          Get-Content compat/report.md
+
+      - name: Self-test (examples, simulation, PCB, DRC, Arduino build)
+        id: selftest
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Recurse -Filter RobotWinStudio.exe builds/RobotWin.Studio/Release | Select-Object -First 1
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList "--selftest","--selftest-out","selftest.txt" -Wait -PassThru
+          Get-Content selftest.txt
+          if ($p.ExitCode -ne 0) { exit 1 }
+
+      - name: Core tests (sensing, mechanics, circuits, firmware; the heavy physics stays on x64)
+        id: core
+        continue-on-error: true
+        run: dotnet test CoreSim/tests/RobotTwin.CoreSim.Tests/RobotTwin.CoreSim.Tests.csproj -c Release --filter "FullyQualifiedName~Sensing|FullyQualifiedName~Camera|FullyQualifiedName~Analog|FullyQualifiedName~Avr|FullyQualifiedName~Esp32|FullyQualifiedName~Occt|FullyQualifiedName~Step|FullyQualifiedName~Fmu"
+
+      - name: Result
+        shell: pwsh
+        run: |
+          $steps = @{ arch = "${{ steps.arch.outcome }}"; studio = "${{ steps.studio.outcome }}"; render = "${{ steps.render.outcome }}"; selftest = "${{ steps.selftest.outcome }}"; core = "${{ steps.core.outcome }}" }
+          $steps.GetEnumerator() | Sort-Object Name | ForEach-Object { "{0,-9} {1}" -f $_.Name, $_.Value }
+          if ($steps.Values -contains "failure") { exit 1 }
