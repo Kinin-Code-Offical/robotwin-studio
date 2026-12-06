@@ -14,7 +14,7 @@
 # dis: dış listedeki madde numarası.
 # baglanti: isteğe bağlı başka bir bağlantı (tam adres ya da sitenin içinden bir yol).
 
-guncelleme: 2026-12-05
+guncelleme: 2026-12-06
 asamalar:
 - id: s080
   surum: 0.8.0
@@ -4984,7 +4984,7 @@ asamalar:
     durum: yapilacak
     kaynak: '16'
     dis: '13.4'
-    not: '6 Aralık: tasarımı docs/gelistirici/tasarim/per-kilit-ve-cizim.md; onay bekliyor. 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla): tasarımı yazıldı (docs/gelistirici/tasarim/per-kilit-ve-cizim.md); kilitlenme düzenini sürümden hemen önce değiştirmemek için kod 0.14''te.'
+    not: '6 Aralık: tasarımı docs/gelistirici/tasarim/per-kilit-ve-cizim.md; 0.14 ile onaylandı, kod tasarımdaki adımlarla. 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla): tasarımı yazıldı (docs/gelistirici/tasarim/per-kilit-ve-cizim.md); kilitlenme düzenini sürümden hemen önce değiştirmemek için kod 0.14''te.'
   - id: per-alt
     baslik: Alt sistemler ayrı çekirdeklerde
     ayrinti: Katı cisim, devre ve firmware ağırlıklı dünyalar 4 çekirdekte ortalama 1,2–1,3 çekirdek kullanıyor. Devre, her mikrodenetleyici, fizik adaları ve ısı her adımda paralel, belirlenimci bir birleştirmeyle.
@@ -5025,7 +5025,7 @@ asamalar:
     kim: Ana oturum
     durum: yapilacak
     kaynak: '16'
-    not: '6 Aralık: tasarımı docs/gelistirici/tasarim/per-kilit-ve-cizim.md; onay bekliyor. 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla): tasarımı per-kilit ile birlikte yazıldı; kod 0.14''te, per-kilit''ten sonra.'
+    not: '6 Aralık: tasarımı docs/gelistirici/tasarim/per-kilit-ve-cizim.md; 0.14 ile onaylandı, kod tasarımdaki adımlarla. 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla): tasarımı per-kilit ile birlikte yazıldı; kod 0.14''te, per-kilit''ten sonra.'
   - id: e-sivi-dokme
     baslik: Sıvı dökmede adım maliyeti
     ayrinti: Dökme sırasında 1 ms'lik adım ~2 ms sürüyor; gerçek zamana inmek için duvar ve basınç yinelemelerinin maliyeti yarıya inmeli.
@@ -5087,6 +5087,7 @@ asamalar:
     ayrinti: 'Güncelleme yalnız değişen dosyaları (ya da dosyaların farkını) indirir; her dosya SHA-256 ile doğrulanır, yarım kalan güncelleme önceki sürüme döner (dönüş zaten var).'
     alan: Kurulum
     oncelik: P2
+    kim: Ana oturum
     durum: yapilacak
     not: '5 Aralık''ta kullanıcının paylaştığı kurulum değerlendirmesinden eklendi.'
   - id: kurulum-yan-yana
@@ -5094,6 +5095,7 @@ asamalar:
     ayrinti: 'Eski bir çözücü sürümüyle sonuçları karşılaştırmak için iki sürüm aynı bilgisayarda kurulu durabilir; ayarlar ve kullanıcı kütüphanesi ortak, her sürüm kendi klasöründe; Başlat menüsünde sürümüyle.'
     alan: Kurulum
     oncelik: P2
+    kim: Ana oturum
     durum: yapilacak
     not: '5 Aralık''ta kullanıcının paylaştığı kurulum değerlendirmesinden eklendi.'
   - id: kurulum-yonetici
@@ -5101,6 +5103,7 @@ asamalar:
     ayrinti: 'Ayarlar → Güncellemeler: kurulu sürüm ve durumu, kanal (kararlı, ön sürüm), kurulu sürümler, bileşenler (ESP32, STM32, RP2040, ROS 2, headless ve Python SDK, MCP sunucusu, örnekler) eklenip kaldırılır, kurulumu onar (dosyalar doğrulanıp eksik ya da bozuk olan yeniden indirilir), kurulum günlüğünü dışarı aktar, indirme hızı sınırı. Güncellemede projeler, kütüphaneler ve ayarlar korunur; dosya biçimi değişmişse proje dönüştürülmeden önce yedeklenir.'
     alan: Kurulum
     oncelik: P2
+    kim: Ana oturum
     durum: yapilacak
     not: '5 Aralık''ta kullanıcının paylaştığı kurulum değerlendirmesinden eklendi.'
   - id: ilk-acilis-kontrol
@@ -5108,6 +5111,7 @@ asamalar:
     ayrinti: 'İlk açılışta kısa bir denetim satırı: .NET çalışma ortamı, grafik, fizik, Arduino derleyicisi, CAD dönüştürücü, headless API, proje klasörleri; her biri hazır ya da eksik (eksik olanın bileşeni kurulabilir).'
     alan: Kurulum
     oncelik: P3
+    kim: Ana oturum
     durum: yapilacak
     not: '5 Aralık''ta kullanıcının paylaştığı kurulum değerlendirmesinden eklendi.'
   - id: kurulum-arm64
@@ -5115,6 +5119,7 @@ asamalar:
     ayrinti: 'Uygulama ve kurulum programı ARM64 için de derlenir; yerel motorlar (NativeEngine) ARM64 yapısıyla.'
     alan: Kurulum
     oncelik: P3
+    kim: Ana oturum
     durum: yapilacak
     not: '5 Aralık''ta kullanıcının paylaştığı kurulum değerlendirmesinden eklendi.'
   - id: d18-7

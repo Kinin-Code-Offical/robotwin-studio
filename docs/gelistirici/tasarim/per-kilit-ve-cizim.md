@@ -1,8 +1,8 @@
 # Simülasyonu bekletmeyen arayüz ve kendi iş parçacığında çizim
 
-6 Aralık 2026. Onay bekliyor.
+6 Aralık 2026. 0.14 ile onaylandı; adımlar sırayla uygulanıyor.
 
-Yol haritası maddeleri: **per-kilit** ve **per-render** (0.13, Performans). 0.13'ün bitti ölçütündeki "arayüz simülasyonu hiç
+Yol haritası maddeleri: **per-kilit** ve **per-render** (0.14'e taşındı, Performans). 0.13'ün bitti ölçütündeki "arayüz simülasyonu hiç
 bekletmiyor" bu iki maddeye dayanır. Bu not kodu yazmadan önceki tasarımdır; onaydan sonra adım adım uygulanır.
 
 ## Bugün
