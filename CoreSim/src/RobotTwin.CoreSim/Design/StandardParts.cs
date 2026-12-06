@@ -298,6 +298,21 @@ namespace RobotTwin.CoreSim.Design
             Preset(lib, "trimpot-10k", "Trimpot 10 kΩ (3296)", "potentiometer", Passive, "Çok turlu ayar trimpotu", "resistance=10k;footprint=TRIM-3296");
             Preset(lib, "ntc-10k", "NTC 10 kΩ (B3950)", "ntc", Passive, "Sıcaklık ölçümü için NTC", "resistance=10k;beta=3950");
             Preset(lib, "ldr-gl5528", "LDR GL5528", "ldr", Passive, "5 mm fotodirenç, 10-20 kΩ @10 lux", "resistance=15k;gamma=0.7");
+            // [sigorta-kutusu] a fuse box: a supply in, four fused ways out, each its own fuse (an empty slot rated 0)
+            Def(lib, "fuse-box", "Sigorta kutusu", Passive, "FB", SymbolKind.Module, "HDR-1x5", "body",
+                c =>
+                {
+                    string kind = c.Text("body") is { Length: > 0 } bd ? bd : "blade";
+                    for (int i = 1; i <= 4; i++)
+                    {
+                        double r = c.Num("r" + i, 0);
+                        if (r > 0) c.Add(HeatedWire.Fuse(c.RefDes + "." + i, c.Pin("IN"), c.Pin(i.ToString(CultureInfo.InvariantCulture)), r, kind));
+                    }
+                },
+                P("body", "Gövde", "blade", "", "blade-mini", "blade", "blade-maxi", "fast", "slow", "ceramic"),
+                P("r1", "1. yol", "10", "A"), P("r2", "2. yol", "10", "A"), P("r3", "3. yol", "15", "A"), P("r4", "4. yol", "20", "A"))
+                .Pin("IN", "1", -4, 0).Pin("1", "2", 4, -3).Pin("2", "3", 4, -1).Pin("3", "4", 4, 1).Pin("4", "5", 4, 3).Size(3, 4);
+            Preset(lib, "fuse-box-blade-4", "Sigorta kutusu (4 yol, bıçak)", "fuse-box", Passive, "Araç ve 12 V tesisatlar");
             Preset(lib, "fuse-500mA", "Sigorta 500 mA", "fuse", Passive, "Hızlı atan cam sigorta", "rating=0.5");
             Preset(lib, "fuse-2A-slow", "Sigorta 2 A (gecikmeli)", "fuse", Passive, "Gecikmeli, motor devreleri için", "rating=2;speed=slow");
             Preset(lib, "fuse-10A-ceramic", "Seramik sigorta 10 A", "fuse", Passive, "Kumlu, yüksek kesme kapasiteli 5×20", "rating=10;body=ceramic");
@@ -842,6 +857,32 @@ namespace RobotTwin.CoreSim.Design
                 P("closed", "Kapalı", "false", "", "false", "true"))
                 .TwoPin();
 
+            // [sigorta-kutusu] a miniature circuit breaker: its contact is a switch (its handle) and its release opens it on an
+            // overload (thermal) or a short circuit (magnetic, by its curve) (Analog/Devices/CircuitBreaker.cs)
+            Def(lib, "mcb", "Otomatik sigorta", Switching, "Q", SymbolKind.Switch, "SW-2", "rating",
+                c =>
+                {
+                    double rating = Math.Max(1e-3, c.Num("rating", 16));
+                    var contact = c.Add(new Switch(c.RefDes, c.Pin("A"), c.Pin("B"), c.Text("closed") != "false") { ContactMaterial = null, OnResistance = 0.15 / rating });
+                    c.Add(new BreakerRelease(c.RefDes + ".release", contact, rating, (c.Text("curve") is { Length: > 0 } k ? k : "C")[0]));
+                },
+                P("rating", "Akım", "16", "A"), P("curve", "Eğri", "C", "", "B", "C", "D"), P("closed", "Kapalı", "true", "", "true", "false"))
+                .TwoPin();
+
+            // [sigorta-kutusu] a residual-current device: two poles on one handle, opened when what goes out on the line does
+            // not come back on the neutral
+            Def(lib, "rcd", "Kaçak akım rölesi", Switching, "Q", SymbolKind.Module, "HDR-1x4", "residual",
+                c =>
+                {
+                    double rating = Math.Max(1e-3, c.Num("rating", 40));
+                    bool closed = c.Text("closed") != "false";
+                    var line = c.Add(new Switch(c.RefDes, c.Pin("L"), c.Pin("L'"), closed) { ContactMaterial = null, OnResistance = 0.1 / rating });
+                    var neutral = c.Add(new Switch(c.RefDes + ".N", c.Pin("N"), c.Pin("N'"), closed) { ContactMaterial = null, OnResistance = 0.1 / rating });
+                    c.Add(new ResidualRelease(c.RefDes + ".release", line, neutral, c.Num("residual", 0.03)));
+                },
+                P("residual", "Kaçak akım", "30m", "A"), P("rating", "Akım", "40", "A"), P("closed", "Kapalı", "true", "", "true", "false"))
+                .Pin("L", "1", -4, -1).Pin("N", "3", -4, 1).Pin("L'", "2", 4, -1).Pin("N'", "4", 4, 1).Size(3, 3);
+
             Def(lib, "relay", "Röle", Switching, "K", SymbolKind.Relay, "RELAY-SRD", "model",
                 c =>
                 {
@@ -860,6 +901,10 @@ namespace RobotTwin.CoreSim.Design
                 .Pin("COIL1", "1", -4, -2).Pin("COIL2", "2", -4, 2).Pin("NO", "4", 4, -2).Pin("COM", "3", 4, 0).Pin("NC", "5", 4, 2).Size(3, 3);
 
             Preset(lib, "tact-6mm", "Buton 6×6 mm", "button", Switching, "Tactile push buton");
+            Preset(lib, "mcb-b16", "Otomatik sigorta B16", "mcb", Switching, "Aydınlatma ve priz hatları", "rating=16;curve=B");
+            Preset(lib, "mcb-c16", "Otomatik sigorta C16", "mcb", Switching, "Motor ve genel yükler", "rating=16;curve=C");
+            Preset(lib, "mcb-d10", "Otomatik sigorta D10", "mcb", Switching, "Kalkış akımı yüksek yükler", "rating=10;curve=D");
+            Preset(lib, "rcd-40-30", "Kaçak akım rölesi 40 A 30 mA", "rcd", Switching, "İki kutuplu, insan koruması");
             Preset(lib, "toggle-spst", "Açma/Kapama Anahtarı", "switch", Switching, "SPST toggle anahtar");
             Preset(lib, "limit-switch", "Sınır Anahtarı", "switch", Switching, "Mikro switch (uç durdurucu)");
             Preset(lib, "reed-switch", "Reed Anahtar", "switch", Switching, "Mıknatısla kapanan cam reed", "footprint=AXIAL-600");

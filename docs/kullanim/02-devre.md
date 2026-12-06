@@ -127,6 +127,13 @@ Gerçek hayatta yanacak bir devre burada da yanar: dirençsiz LED, aşırı akı
 - Devreyi düzelttikten sonra **Hasarlı parçaları onar** ile parçaları yenileyin.
 - Hasarı tamamen kapatmak için **Simülasyon → Parça hasarı (yanma, sigorta)** seçeneğini kapatın.
 
+### Sigortalar ve koruma
+
+- **Sigorta:** hızlı ve gecikmeli cam (5×20, 6,3×32), seramik ve bıçak (mini, standart, maksi). Teli akımla ısınır; zaman–akım eğrisi ısı dengesinden çıkar. Atan cam sigortanın teli kopuk, camı isli görünür.
+- **Sigorta kutusu:** bir giriş, dört sigortalı çıkış; her yolun akımı ve gövdesi ayrı yazılır (0 = boş yuva). Aşırı yüklenen yol tek başına atar.
+- **Otomatik sigorta (B, C, D):** simülasyonda tıklanınca anahtar gibi açılır ve kapanır. Isıl açtırma aşırı yükte bimetalle (2,55·In'de 1–60 s içinde), manyetik açtırma kısa devrede eğrisinin eşiğinde (B 3–5, C 5–10, D 10–20 kat) atar. Attıktan sonra bimetal bir süre ılık kalır.
+- **Kaçak akım rölesi:** hattan çıkan akımla nötrden dönen akımı karşılaştırır. Fark (topraktan kaçan) anma kaçak akımını (30 mA) geçince iki kutbu birden açar: yarısında açmaz, anmasında 300 ms'de, beş katında 40 ms'de açar. Tıklanınca iki kutup birlikte açılıp kapanır.
+
 ### Hatlar (ağ gezgini)
 
 Araç çubuğundaki göz biçimli **Hattı vurgula** aracıyla bir pine, tele ya da etikete tıklamak o hattı şemada ve kartta öne çıkarır; aynı hatta ya da boşa tıklamak kaldırır (1 tuşunun solundaki tuş imleçtekini vurgular).

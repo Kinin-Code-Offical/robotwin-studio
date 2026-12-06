@@ -127,6 +127,13 @@ A circuit that would burn in real life burns here too: an LED without a resistor
 - After fixing the circuit, renew the parts with **Repair damaged parts**.
 - To switch damage off entirely, turn off **Simulation → Part damage (burning out, fuses)**.
 
+### Fuses and protection
+
+- **Fuse:** fast and time-lag glass (5×20, 6.3×32), ceramic and blade (mini, standard, maxi). Its element heats with the current; its time–current curve comes from the heat balance. A blown glass fuse shows its element parted and its glass sooted.
+- **Fuse box:** one supply in, four fused ways out; each way's rating and body are typed (0 = an empty slot). An overloaded way blows alone.
+- **Circuit breaker (B, C, D):** a click in the simulation opens and closes it as a switch. The thermal release trips on an overload by its bimetal (in 1–60 s at 2.55 In), the magnetic release on a short circuit at its curve's threshold (B 3–5, C 5–10, D 10–20 times). After a trip the bimetal stays warm for a while.
+- **Residual-current device:** compares the current going out on the line with the current coming back on the neutral. When the difference (what leaks to earth) passes its rated residual current (30 mA) it opens both poles: not at half of it, within 300 ms at it, within 40 ms at five times it. A click opens and closes both poles together.
+
 ### Nets (net navigator)
 
 With the eye-shaped **Highlight net** tool in the toolbar, clicking a pin, wire or label makes that net stand out on the schematic and the board; clicking the same net or empty space clears it (the key left of 1 highlights the one under the cursor).

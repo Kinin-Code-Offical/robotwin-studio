@@ -61,6 +61,9 @@ namespace RobotTwin.CoreSim.Design
             ["esp32-devkit-v1"] = new[] { "Hızlı kipte Arduino API'si modellenir; donanım kipinde çekirdek öykünülür. Wi-Fi ve BLE radyosu iki kipte de bir modeldir." },
             ["esp32-devkitc"] = new[] { "Hızlı kipte Arduino API'si modellenir; donanım kipinde çekirdek öykünülür. Wi-Fi ve BLE radyosu iki kipte de bir modeldir." },
             ["bare-wire"] = new[] { "Düz, yatay bir tel durgun havada: sarılmış telin kendini örtmesi ve tutucularına giden ısı yok." },
+            ["mcb"] = new[] { "Isıl açtırma tek zaman sabitli bir bimetal, manyetik eşik eğrinin bandının ortası; kontak arksız açılır (ark hücresi)." },
+            ["rcd"] = new[] { "Yalnız AC tipi: sinüs kaçağı; DC ve darbeli kaçak (A, B tipi) ayrımı yok. Test düğmesi yok." },
+            ["fuse-box"] = new[] { "Yollar ortak girişten ayrı sigortalardır: kutunun kendi ısınması ve yollar arası ısı yok." },
             ["fuse"] = new[] { "I²t ısınma modeli: üreticinin erime eğrisinin biçimi ve ark süresi yok." },
         };
 

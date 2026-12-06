@@ -1474,7 +1474,7 @@ namespace RobotWin.Studio.Editor
                     return;
                 }
 
-                if (def?.Symbol == SymbolKind.Switch && Sim.MainDevice(part.RefDes) is Switch sw)
+                if ((def?.Symbol == SymbolKind.Switch || def?.Id == "rcd") && Sim.MainDevice(part.RefDes) is Switch sw)   // [sigorta-kutusu] a breaker's and an RCD's handle
                 {
                     Sim.SetSwitch(part.RefDes, !sw.Closed);
                     return;

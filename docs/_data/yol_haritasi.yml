@@ -4002,8 +4002,9 @@ asamalar:
     alan: Devre ve PCB
     oncelik: P1
     kim: Ana oturum
-    durum: kismen
-    not: '5 Aralık''ta kullanıcının isteğiyle 0.13''e eklendi. Aynı gün: sigorta artık teliyle (HeatedWire): kesiti türünün erime I²t''sinden, uç kapaklara iletimi uzun süreli erime akımından; zaman–akım eğrisi ısı dengesinden çıkıyor ve IEC 60127-2 (hızlı, gecikmeli cam) ile ISO 8820-3 (bıçak) kapılarında. 48 V''ta cam sigorta ark atarak, kumlu seramik arksız açılıyor. Gövdeler: cam 5×20, 6,3×32, seramik, mini, standart ve maksi bıçak. Kalan: sigorta kutusu, otomatik sigorta (B/C/D) ve kaçak akım rölesi, atan sigortanın görünüşü, uç kapakların ısıl kütlesi.'
+    durum: bitti
+    kanit: 'FuseCurveTests (IEC 60127-2, ISO 8820-3 kapıları, cam sigortada ark, seramikte yok); BreakerTests: C16 1,13·In''''de 1 saat tutar, 1,45·In''''de 98 s, 2,55·In''''de 18,5 s''''de atar; B/C/D bandın alt ucunda 0,1 s tutar, üst ucunda DC''''de 9–11 ms, 50 Hz''''de 6–7 ms''''de açar; kaçak akım rölesi (30 mA, 230 V 50 Hz) 15 mA''''de tutar, 30 mA''''de 32 ms, 150 mA''''de 22 ms''''de iki kutbu açar; sigorta kutusunda aşırı yüklü yol atar, öteki tutar. Atan sigorta şemada kopuk telli ve isli camlı, 3B''''de kararmış.'
+    not: '5 Aralık''ta kullanıcının isteğiyle 0.13''e eklendi. Aynı gün: sigorta artık teliyle (HeatedWire): kesiti türünün erime I²t''sinden, uç kapaklara iletimi uzun süreli erime akımından; zaman–akım eğrisi ısı dengesinden çıkıyor ve IEC 60127-2 (hızlı, gecikmeli cam) ile ISO 8820-3 (bıçak) kapılarında. 48 V''ta cam sigorta ark atarak, kumlu seramik arksız açılıyor. Gövdeler: cam 5×20, 6,3×32, seramik, mini, standart ve maksi bıçak. 6 Aralık: sigorta kutusu (4 yol), otomatik sigorta (B/C/D; ısıl ve manyetik açtırma) ve kaçak akım rölesi; atan sigortanın görünüşü şemada ve 3B''de. Uç kapakların ısıl kütlesi 0.14''e ayrıldı (sigorta-uc-kapak).'
   - id: em-alan
     baslik: 'Manyetik alan: teller, bobinler ve mıknatıslar'
     ayrinti: 'Akım taşıyan her kablonun ve bobinin manyetik alanı Biot–Savart ile, mıknatısınki kendi mıknatıslanmasıyla hesaplanır; alanlar üst üste biner. İki paralel tel birbirini çeker ya da iter (Ampère), pusula ve manyetometre sensörü dünyanın alanını ve yakındaki kabloları görür, Hall sensörü mıknatısı okur. Alan çizgileri ve şiddet haritası görünümde açılır. Bitti: düz telin ve solenoidin alanı formülüyle, iki telin kuvveti Ampère tanımıyla birebir.'
@@ -5872,6 +5873,14 @@ asamalar:
     durum: yapilacak
     kim: Fizik oturumu
     not: '6 Aralık''ta Fizik oturumunun bulduğu hata olarak eklendi.'
+  - id: sigorta-uc-kapak
+    baslik: 'Sigortanın uç kapaklarının ısıl kütlesi'
+    ayrinti: 'Sigorta telinin uçlarına verdiği ısı bugün ortam sıcaklığındaki uçlara gidiyor; gerçekte pirinç uç kapaklar ve yuvası ısınır, orta süreli aşırı yükte sigorta daha erken atar. Uç kapakların ısı sığası ve yuvaya iletimi ölçülmüş değerlerle (5×20 cam, bıçak) modele girer; uzun süreli erime akımı ve kısa süreli kapılar değişmez. Bitti: üreticinin zaman–akım eğrisiyle orta bölgede karşılaştırma.'
+    alan: Fizik
+    oncelik: P2
+    durum: yapilacak
+    kim: Fizik oturumu
+    not: '6 Aralık''ta sigorta-kutusu''ndan ayrıldı: kapak kütlesi ve yuva iletimi için ölçülmüş değer gerekiyor.'
 - id: s015
   surum: '0.15'
   ad: 'Paylaşım ve işbirliği'
