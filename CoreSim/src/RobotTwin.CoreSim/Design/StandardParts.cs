@@ -1286,18 +1286,19 @@ namespace RobotTwin.CoreSim.Design
                     {
                         Resistance = c.Num("rds", 0.5),
                         CurrentRating = c.Num("imax", 1.2),
-                        SaturationVoltage = c.Num("vsat", 0)   // [bipolar] L298N
+                        SaturationVoltage = c.Num("vsat", 0),   // [bipolar] L298N
+                        TransitionTime = c.Num("tsw", 65) * 1e-9   // [anahtarlama-kaybi] TB6612FNG: tr 24 + tf 41 ns
                     });
                     d.ControlNode = c.Pin("PWM");
                     c.Add(new Resistor(c.Sub("RIN"), c.Pin("PWM"), c.Pin("GND"), 100e3));
                 },
                 P("model", "Model", "TB6612 (1 kanal)"), P("rds", "Anahtar direnci", "0.5", "Ω"), P("imax", "Sürekli akım", "1.2", "A"),
-                P("vsat", "Doyma gerilimi", "0", "V"),
+                P("vsat", "Doyma gerilimi", "0", "V"), P("tsw", "Anahtarlama süresi (tr+tf)", "65", "ns"),
                 P("pinmap", "Pin eşleme", "VM:1,PWM:2,OUT:3,GND:4"))
                 .Pin("VM", "1", -4, -3).Pin("PWM", "2", -4, -1).Pin("OUT", "3", -4, 1).Pin("GND", "4", -4, 3).Size(3, 4);
             Preset(lib, "tb6612-ch", "TB6612FNG Motor Sürücü (1 kanal)", "motor-driver", Electromechanical, "PWM girişli MOSFET köprü, 1.2 A");
             Preset(lib, "l298n-ch", "L298N Motor Sürücü (1 kanal)", "motor-driver", Electromechanical, "Bipolar köprü, ~2 V düşümlü, 2 A",
-                "model=L298N (1 kanal);rds=1.15;vsat=1.4;imax=2");
+                "model=L298N (1 kanal);rds=1.15;vsat=1.4;imax=2;tsw=900");   // [anahtarlama-kaybi] the source current's 0.7 µs rise + 0.2 µs fall
 
             // [esc] Brushless ESC: battery in, motor out at the throttle the servo pulse asks for
             // (averaged three-phase stage), arms on low throttle, stops on signal loss, 5 V BEC.
@@ -1309,7 +1310,11 @@ namespace RobotTwin.CoreSim.Design
                     {
                         Resistance = c.Num("rds", 0.012),
                         CurrentRating = c.Num("imax", 20),
-                        ThermalResistance = 25
+                        ThermalResistance = 25,
+                        // [anahtarlama-kaybi] BLHeli_S switches at 24 kHz; its MOSFETs' edges behind a gate driver are some tens
+                        // of nanoseconds (not measured: a parameter)
+                        SwitchingFrequency = c.Num("fpwm", 24) * 1e3,
+                        TransitionTime = c.Num("tsw", 50) * 1e-9
                     });
                     d.PulseNode = c.Pin("SIG");
                     c.Add(new Resistor(c.Sub("RIN"), c.Pin("SIG"), bm, 100e3));
@@ -1318,6 +1323,7 @@ namespace RobotTwin.CoreSim.Design
                     c.Add(new LinearRegulator(c.Sub("BEC"), bp, bm, c.Pin("5V"), 5.0));
                 },
                 P("model", "Model", "BLHeli_S 20A"), P("rds", "Anahtar direnci", "0.012", "Ω"), P("imax", "Sürekli akım", "20", "A"),
+                P("fpwm", "PWM frekansı", "24", "kHz"), P("tsw", "Anahtarlama süresi (tr+tf)", "50", "ns"),
                 P("pinmap", "Pin eşleme", "B+:1,B-:2,SIG:3,5V:4,M+:5,M-:6"))
                 .Pin("B+", "1", -4, -4).Pin("B-", "2", -4, -2).Pin("SIG", "3", -4, 0).Pin("5V", "4", -4, 2).Pin("M+", "5", 4, -1).Pin("M-", "6", 4, 1).Size(3, 5);
             Preset(lib, "esc-20a", "Fırçasız ESC 20 A (BLHeli_S)", "esc", Electromechanical, "1000–2000 µs servo darbesi, düşük gazda kurulur, sinyal kesilince durur, 5 V BEC");
@@ -1328,7 +1334,9 @@ namespace RobotTwin.CoreSim.Design
                     int vbat = c.Pin("VBAT"), gnd = c.Pin("GND");
                     foreach (var m in new[] { "M1", "M2", "M3", "M4" })
                     {
-                        c.Add(new AveragedPwmDriver(c.Sub(m), vbat, c.Pin(m), gnd) { Resistance = 0.03, CurrentRating = 4.0, ThermalResistance = 120 });
+                        // [anahtarlama-kaybi] Betaflight drives brushed motors at 16 kHz; the MCU's pin charges the MOSFET's gate
+                        // itself, slower than a gate driver (a few nC through tens of ohms: about 100 ns, not measured)
+                        c.Add(new AveragedPwmDriver(c.Sub(m), vbat, c.Pin(m), gnd) { Resistance = 0.03, CurrentRating = 4.0, ThermalResistance = 120, SwitchingFrequency = 16e3, TransitionTime = 100e-9 });
                     }
 
                     c.Add(new Resistor(c.Sub("MCU"), vbat, gnd, 3.7 / 0.06));

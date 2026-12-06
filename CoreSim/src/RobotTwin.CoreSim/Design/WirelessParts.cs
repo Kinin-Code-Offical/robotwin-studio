@@ -183,7 +183,7 @@ namespace RobotTwin.CoreSim.Design
                     // channel's HS + LS resistance split between the two outputs; 1 MΩ holds a coasting output's level
                     foreach (var (input, output, pair) in new[] { ("AIN1", "AOUT1", "AIN2"), ("AIN2", "AOUT2", "AIN1"), ("BIN1", "BOUT1", "BIN2"), ("BIN2", "BOUT2", "BIN1") })
                     {
-                        var d = c.Add(new AveragedPwmDriver(c.Sub(output), vm, c.Pin(output), gnd) { Resistance = r / 2, CurrentRating = imax, ThermalResistance = 60 });
+                        var d = c.Add(new AveragedPwmDriver(c.Sub(output), vm, c.Pin(output), gnd) { Resistance = r / 2, CurrentRating = imax, ThermalResistance = 60, TransitionTime = 340e-9 });   // [anahtarlama-kaybi] tR 180 + tF 160 ns
                         d.ControlNode = c.Pin(input);
                         d.PartnerNode = c.Pin(pair);
                         d.Conduction = 0;

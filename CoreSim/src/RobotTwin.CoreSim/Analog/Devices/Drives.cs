@@ -79,6 +79,81 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         private double _partner, _own;
 
+        // ---------------------------------------------------------------- [anahtarlama-kaybi] switching loss
+
+        /// <summary>
+        /// [anahtarlama-kaybi] The output's rise plus fall time (s), from the data sheet (DRV8833: 180 + 160 ns; TB6612FNG:
+        /// 24 + 41 ns; L298: the source current's 0.7 µs rise and 0.2 µs fall). Each PWM period the switch crosses the full
+        /// supply while carrying the load current twice, losing ½·V·I·(tr + tf) of energy (hard switching into an inductive
+        /// load, its freewheel diode clamping the output); 0 for none.
+        /// </summary>
+        public double TransitionTime { get; set; }
+
+        /// <summary>
+        /// [anahtarlama-kaybi] The PWM frequency (Hz) when no pin drives the input: an ESC's own (BLHeli_S 24 kHz), a flight
+        /// controller's (Betaflight's brushed motors 16 kHz), or one commanded through the API. A driver whose input a
+        /// microcontroller's PWM pin drives takes that pin's frequency; one fed edges by anything else measures them.
+        /// </summary>
+        public double SwitchingFrequency { get; set; }
+
+        /// <summary>[anahtarlama-kaybi] The switching loss now (W): ½·V·I·(tr + tf)·f, drawn from the supply and heating the switch.</summary>
+        public double SwitchingLoss { get; private set; }
+
+        /// <summary>[anahtarlama-kaybi] The PWM frequency it switches at now (Hz); 0 while it is fully on or off.</summary>
+        public double SwitchingFrequencyNow { get; private set; }
+
+        /// <summary>[anahtarlama-kaybi] The power it takes from its supply (W) and the share of it the load gets.</summary>
+        public double InputPower { get; private set; }
+
+        public double Efficiency => InputPower > 1e-9 ? Math.Max(0.0, Math.Min(1.0, OutputVoltage * OutputCurrent / InputPower)) : 0.0;
+
+        private AnalogCircuit? _circuit;
+        private int _seenDevices = -1;
+        private DigitalPin? _pin, _partnerPin;
+        private double _switchDraw;   // the supply current the switching loss takes (A), from the last step
+        private bool _edgeHigh;
+        private double _lastRise = -1, _edgePeriod;
+
+        public override void Setup(AnalogCircuit circuit) => _circuit = circuit;
+
+        /// <summary>The frequency the switch runs at: its input pin's PWM, else edges seen on the input, else its own.</summary>
+        private double SwitchingFrequencyAt(AcceptContext ctx)
+        {
+            if (Failure != FailureMode.None) return 0.0;
+            if (ControlNode >= 0)
+            {
+                if (_circuit != null && _seenDevices != _circuit.Devices.Count)
+                {
+                    _seenDevices = _circuit.Devices.Count;
+                    _pin = _partnerPin = null;
+                    foreach (var d in _circuit.Devices)
+                        if (d is DigitalPin p)
+                        {
+                            if (p.Pin == ControlNode) _pin = p;
+                            else if (PartnerNode >= 0 && p.Pin == PartnerNode) _partnerPin = p;
+                        }
+                }
+
+                double f = Math.Max(Pwm(_pin), Pwm(_partnerPin));
+                if (f > 0.0) return f;
+                // edges from anything else (a signal generator): their period, forgotten after two periods without one
+                double level = ctx.V(ControlNode, Ground) / LogicHigh;
+                bool high = _edgeHigh ? level > 0.3 : level > 0.6;
+                if (high && !_edgeHigh)
+                {
+                    if (_lastRise >= 0) _edgePeriod = ctx.Time - _lastRise;
+                    _lastRise = ctx.Time;
+                }
+
+                _edgeHigh = high;
+                return _edgePeriod > 0 && ctx.Time - _lastRise <= 2.0 * _edgePeriod ? 1.0 / _edgePeriod : 0.0;
+            }
+
+            return _duty > 1e-6 && _duty < 1.0 - 1e-6 ? SwitchingFrequency : 0.0;
+        }
+
+        private static double Pwm(DigitalPin? p) => p != null && p.PwmActive && p.PwmDuty > 0.0 && p.PwmDuty < 1.0 ? p.PwmFrequency : 0.0;
+
         // ---------------------------------------------------------------- [esc] servo-pulse throttle
 
         /// <summary>
@@ -165,6 +240,10 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             Thermal.Reset(25.0);
             OutputCurrent = OutputVoltage = Power = 0.0;
+            SwitchingLoss = SwitchingFrequencyNow = InputPower = _switchDraw = 0.0;
+            _edgeHigh = false;
+            _lastRise = -1;
+            _edgePeriod = 0.0;
             _own = _partner = 0.0;
             if (PartnerNode >= 0) Conduction = 0.0;   // [bridge] both inputs low at the start: coasting
             Armed = false;
@@ -206,6 +285,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             ctx.AddRowNode(k, Ground, -(1.0 - d));
             ctx.AddMatrix(k, k, Resistance / share);
             if (SaturationVoltage > 0 && Failure != FailureMode.Short) ctx.AddRhs(k, -d * SaturationVoltage);
+            if (_switchDraw > 0.0) ctx.AddCurrent(Input, Ground, _switchDraw);   // [anahtarlama-kaybi] the supply pays for the switching loss
         }
 
         public override void Accept(AcceptContext ctx)
@@ -235,9 +315,17 @@ namespace RobotTwin.CoreSim.Analog.Devices
             else if (ControlNode < 0) Conduction = 1.0;   // commanded through the API: a plain half bridge
 
             // Conduction loss in the switch (the current flows only while it conducts), a bipolar bridge's saturation, and
-            // a switching-loss term that grows with current.
+            // [anahtarlama-kaybi] the switching loss: twice a period the switch crosses the supply carrying the current it
+            // conducts, ½·V·I·(tr + tf) each period, taken from the supply.
             double conducting = Math.Max(1e-9, Conduction);
-            Power = OutputCurrent * OutputCurrent * Resistance / conducting + Math.Abs(OutputCurrent) * _duty * SaturationVoltage + 0.02 * Math.Abs(OutputCurrent);
+            double vSupply = Math.Max(0.0, ctx.V(Input, Ground));
+            double iSwitched = Math.Abs(OutputCurrent) / conducting;
+            SwitchingFrequencyNow = ctx.IsDc ? 0.0 : SwitchingFrequencyAt(ctx);
+            _switchDraw = 0.5 * iSwitched * TransitionTime * SwitchingFrequencyNow;
+            SwitchingLoss = vSupply * _switchDraw;
+            Power = OutputCurrent * OutputCurrent * Resistance / conducting + Math.Abs(OutputCurrent) * _duty * SaturationVoltage + SwitchingLoss;
+            double d = Failure == FailureMode.Short ? 1.0 : Failure == FailureMode.Open ? 0.0 : _duty;
+            InputPower = vSupply * (d * OutputCurrent + _switchDraw);   // duty·i leaves the supply, and the switching draw
             if (ctx.IsDc) return;
             Thermal.ThermalResistance = ThermalResistance;
             Thermal.Advance(Power, ctx.Dt, ctx.AmbientTempC);
@@ -260,6 +348,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             sink.Write(Id, "I", OutputCurrent);
             sink.Write(Id, "V", OutputVoltage);
             sink.Write(Id, "T", Thermal.TemperatureC);
+            sink.Write(Id, "PSW", SwitchingLoss);
+            sink.Write(Id, "EFF", Efficiency);
             if (PulseNode >= 0)
             {
                 sink.Write(Id, "ARMED", Armed ? 1 : 0);

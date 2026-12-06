@@ -598,6 +598,8 @@ A small dish evaporates faster per square metre than a pool (its boundary layer 
 | <!--v:el.mosfet-vth-->MOSFET turn-on, gate-charge circuit (R_g 10 Ω, C_gs 1.3 nF, C_gd 0.2 nF, 10 A clamped): gate to threshold R_g·C_iss·ln(V/(V − V_th)) | 5.350 ns | 5.350 ns | 0 ns | ≈0 % | ±3 % |
 | <!--v:el.mosfet-plateau-->Same, Miller plateau C_gd·ΔV_ds·R_g/(V − V_p) | 8.625 ns | 8.714 ns | +0.089 ns | +1.0 % | ±7 % |
 | <!--v:el.mosfet-charge-->Same, gate charge to 10 V | 19.965 nC | 19.965 nC | 0 nC | ≈0 % | ±2 % |
+| <!--v:el.mosfet-eon-->Same, energy lost at turn-on: from the threshold to the plateau the current moves from the clamp to the channel (V_clamp·∫½K(v_g − V_th)² dt), on the plateau the drain falls (½·(V_clamp + V_ov)·(I + I_g)·t_p) | 1.553 µJ | 1.576 µJ | +0.022 µJ | +1.4 % | ±7 % |
+| <!--v:el.mosfet-eoff-->Same, energy lost at turn-off: on the plateau the drain rises (I − I_g in the channel), then the current falls with the gate | 1.755 µJ | 1.751 µJ | −0.004 µJ | −0.2 % | ±7 % |
 | <!--v:el.stepper-sudden-->Stepper, pull-out torque of a sudden load (energy method: 0.7245·K·I) | 0.1206 N·m | 0.1227 N·m | +0.0021 N·m | +1.7 % | −6 / +8 % |
 | <!--v:el.l298n-->L298N, 12 V, full duty, 10 Ω / 5 Ω load: the bridge's drop (datasheet typical: 2.55 V at 1 A, 3.7 V at 2 A) | 2.492 / 3.378 V | 2.492 / 3.378 V | 0 / 0 V | — | ±0.1 V |
 | <!--v:el.drv-coast-->DRV8833 and a TT motor (6 V), 1 s at full speed, then 50 ms: both inputs LOW (coast) / both HIGH (brake), the speed left | coasts on / stops | 75 % / 4.5 % | — | — | > 50 % / under half the coast's |

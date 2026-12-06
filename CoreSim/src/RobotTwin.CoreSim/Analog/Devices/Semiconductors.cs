@@ -640,6 +640,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double GateSourceCapacitance { get; set; }
         public double GateDrainCapacitance { get; set; }
 
+        /// <summary>[anahtarlama-kaybi] Drain to source (C_oss − C_rss, F): charged to the supply while off, emptied through the channel at turn-on.</summary>
+        public double DrainSourceCapacitance { get; set; }
+
         public double MaxDrainCurrent { get; set; }
         public double MaxDrainSourceVoltage { get; set; }
         public double MaxGateSourceVoltage { get; set; } = 20.0;
@@ -652,6 +655,22 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double Vgs { get; private set; }
         public double Vds { get; private set; }
         public double Power { get; private set; }
+
+        /// <summary>
+        /// [anahtarlama-kaybi] The energy (J) lost in its last switching transition: between off and fully on the channel is
+        /// in saturation (V_ds above the overdrive), carrying current with the drain high: the current rising under the clamp,
+        /// then the drain falling on the Miller plateau (and mirrored at turn-off). Measured from the solution, as a
+        /// double-pulse test measures it; 0 until a transition has ended.
+        /// </summary>
+        public double LastSwitchingEnergy { get; private set; }
+
+        /// <summary>[anahtarlama-kaybi] Transitions ended so far and the energy all of them lost (J).</summary>
+        public int Transitions { get; private set; }
+
+        public double SwitchingEnergy { get; private set; }
+
+        private double _transitionEnergy;
+        private bool _inTransition;
 
         /// <summary>
         /// Derives K from the datasheet on-resistance measured at a given gate drive and, when given, drain current: at
@@ -698,6 +717,11 @@ namespace RobotTwin.CoreSim.Analog.Devices
             {
                 circuit.Add(new Capacitor(Id + "#cgd", Gate, Drain, GateDrainCapacitance));
             }
+
+            if (DrainSourceCapacitance > 0.0)
+            {
+                circuit.Add(new Capacitor(Id + "#cds", Drain, Source, DrainSourceCapacitance));
+            }
         }
 
         public override void Reset()
@@ -705,6 +729,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _vgsIter = _vdsIter = _vgsAcc = _vdsAcc = 0.0;
             Thermal?.Reset(25.0);
             DrainCurrent = Vgs = Vds = Power = 0.0;
+            LastSwitchingEnergy = SwitchingEnergy = _transitionEnergy = 0.0;
+            Transitions = 0;
+            _inTransition = false;
         }
 
         /// <summary>A replacement part: cold, undamaged.</summary>
@@ -842,6 +869,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
             Power = Math.Abs(Vds * DrainCurrent);
             if (ctx.IsDc) return;
+            CountTransition(ctx.Dt);
             Thermal?.Advance(Power, ctx.Dt, ctx.AmbientTempC);
             CheckRatings(p, ctx);   // [gecerlilik-uyari]
             if (!ctx.EnableDamage || IsFailed) return;
@@ -860,6 +888,27 @@ namespace RobotTwin.CoreSim.Analog.Devices
             {
                 Fail(FailureMode.Short, EventCodes.MosfetAvalanche, $"drain-source çığ kırılması {Vds:F0} V'ta",
                     Invariant($"drain-source avalanche breakdown at {Vds:F0} V"), ctx);
+            }
+        }
+
+        /// <summary>[anahtarlama-kaybi] Adds the step's loss to a transition while the channel is in saturation and conducting.</summary>
+        private void CountTransition(double dt)
+        {
+            bool reverse = _vdsAcc < 0.0;
+            double vov = (reverse ? _vgsAcc - _vdsAcc : _vgsAcc) - Threshold, vd = Math.Abs(_vdsAcc);
+            bool switching = !IsFailed && vov > 0.0 && vd >= vov && Math.Abs(DrainCurrent) > 1e-6;
+            if (switching)
+            {
+                _transitionEnergy += Power * dt;
+                _inTransition = true;
+            }
+            else if (_inTransition)
+            {
+                LastSwitchingEnergy = _transitionEnergy;
+                SwitchingEnergy += _transitionEnergy;
+                Transitions++;
+                _transitionEnergy = 0.0;
+                _inTransition = false;
             }
         }
 
@@ -895,6 +944,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             sink.Write(Id, "VGS", Vgs);
             sink.Write(Id, "VDS", Vds);
             sink.Write(Id, "P", Power);
+            sink.Write(Id, "ESW", LastSwitchingEnergy);
             if (Thermal != null) sink.Write(Id, "T", Thermal.TemperatureC);
         }
     }

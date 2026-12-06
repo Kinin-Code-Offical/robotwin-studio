@@ -5417,7 +5417,7 @@ asamalar:
     alan: Fizik
     oncelik: P2
     durum: yapilacak
-    kim: Fizik oturumu
+    kim: Test ve API oturumu
     dis: 'H B.6, B.7, B.11'
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
   - id: rulman-asinma
@@ -5426,7 +5426,7 @@ asamalar:
     alan: Fizik
     oncelik: P2
     durum: yapilacak
-    kim: Fizik oturumu
+    kim: Test ve API oturumu
     dis: 'H B.7'
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
   - id: disli-temas
@@ -5448,7 +5448,7 @@ asamalar:
     alan: Fizik
     oncelik: P2
     durum: yapilacak
-    kim: Fizik oturumu
+    kim: Test ve API oturumu
     dis: 'H B.7'
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
   - id: tolerans-analiz
@@ -5457,7 +5457,7 @@ asamalar:
     alan: Fizik
     oncelik: P2
     durum: yapilacak
-    kim: Fizik oturumu
+    kim: Test ve API oturumu
     dis: 'H B.7, B.11'
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
   - id: fem-burkulma
@@ -5581,7 +5581,7 @@ asamalar:
     alan: Sıvı ve ısı
     oncelik: P2
     durum: yapilacak
-    kim: Fizik oturumu
+    kim: Test ve API oturumu
     dis: 'H B.11'
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
   - id: faz-degisim-izleme
@@ -5590,7 +5590,7 @@ asamalar:
     alan: Sıvı ve ısı
     oncelik: P2
     durum: yapilacak
-    kim: Fizik oturumu
+    kim: Test ve API oturumu
     dis: 'H B.11'
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
   - id: kumas-muhendislik
@@ -5599,7 +5599,7 @@ asamalar:
     alan: Fizik
     oncelik: P2
     durum: yapilacak
-    kim: Fizik oturumu
+    kim: Test ve API oturumu
     dis: 'H B.12'
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
   - id: adaptif-adim
@@ -5625,10 +5625,12 @@ asamalar:
     ayrinti: 'Anahtarlama anındaki kayıp, sıcaklığa etkisi ve verim.'
     alan: Devre ve PCB
     oncelik: P2
-    durum: yapilacak
-    kim: Fizik oturumu
+    durum: bitti
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Analog/Devices/Drives.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/SwitchingLossTests.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/MosfetSwitchingValidationTests.cs
+    kim: Test ve API oturumu
     dis: 'H C.13'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık: Test ve API oturumuna geçti ve yapıldı. Ortalama PWM katında ½·V·I·(tr+tf)·f, veri sayfası süreleri, kaynaktan çekilir, verim; MOSFET geçiş enerjisi ve C_ds; açılış/kapanış enerjisi kapalı biçimle %1,4/%0,2. Kalan: ortalama katta R_ds(on)(T), diyotun Q_rr.'
   - id: pil-yaslanma
     baslik: 'Pil yaşlanması'
     ayrinti: 'Çevrim ve takvim yaşlanması, iç direncin artışı ve kapasitenin düşüşü.'
@@ -5648,7 +5650,7 @@ asamalar:
     alan: Devre ve PCB
     oncelik: P2
     durum: yapilacak
-    kim: Fizik oturumu
+    kim: Test ve API oturumu
     dis: 'H C.13'
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
   - id: termal-kamera
@@ -6004,7 +6006,7 @@ asamalar:
     alan: Fizik
     oncelik: P2
     durum: yapilacak
-    kim: Fizik oturumu
+    kim: Test ve API oturumu
     not: '6 Aralık''ta sigorta-kutusu''ndan ayrıldı: kapak kütlesi ve yuva iletimi için ölçülmüş değer gerekiyor.'
 - id: s015
   surum: '0.15'

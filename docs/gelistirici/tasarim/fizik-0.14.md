@@ -2,7 +2,7 @@
 
 Yol haritasının 0.14 maddelerinin tasarımları, 0.13'teki usulle: her madde burada kısa bir başlıkla yazılır ve hemen koda geçer. Başlıktaki kimlik yol haritasındaki kimliktir. Bir başlık modeli, denklemleri, doğrulandığı referansı (ölçüm, analitik çözüm ya da yayımlanmış değer), testleri ve enerji defterine etkisini söyler; madde bitince durumu ve commit'i eklenir.
 
-Sahibi: Fizik oturumu. 0.13'ün tasarımları [fizik-0.13.md](fizik-0.13.md) belgesinde.
+Sahibi: Fizik oturumu. 0.13'ün tasarımları [fizik-0.13.md](fizik-0.13.md) belgesinde. Test ve API oturumuna geçen maddelerin (anahtarlama kaybı, gürültü, ısıl temas, faz değişimi, ön yük, rulman, yorulma, tolerans, kumaş, sigorta uç kapağı) tasarımları [fizik-0.14-ek.md](fizik-0.14-ek.md) belgesinde.
 
 ## Menteşe sürtünmesinin kısa adımda yönü {#mentese-surtunme-adim}
 
