@@ -30,6 +30,16 @@ namespace RobotWin.Studio.World
         public const double FirmwareSlice = 50e-6;
         public const double Esp32Slice = 100e-6;
 
+        /// <summary>
+        /// [h13] Fast mode, as the headless runner's (RunnerOptions.Fast, sim.mode): the firmware runs in slices ten times as
+        /// long, so the circuit and the mechanics are stepped a tenth as often while it runs; each input change still reaches
+        /// the program at its own cycle, one slice later. From the next slice on.
+        /// </summary>
+        public bool Fast { get; set; }
+
+        // [h13] the last slice's length: an input edge recorded in it is replayed at least that much later
+        private double _lastChunk;
+
         private readonly PartLibrary _library;
         private readonly List<FirmwareCoSimulation> _avr = new List<FirmwareCoSimulation>();
         private readonly List<IEsp32Board> _esp = new List<IEsp32Board>();   // [esp32hw] fast-mode and emulated boards
@@ -462,8 +472,17 @@ namespace RobotWin.Studio.World
         {
             if (Simulator == null) return 0;
             double chunk = Math.Min(seconds, Math.Max(1e-5, Speed * 1e-3));
-            if (_avr.Count > 0) chunk = Math.Min(chunk, FirmwareSlice);
-            if (_esp.Count > 0) chunk = Math.Min(chunk, Esp32Slice);
+            bool fast = Fast;
+            if (_avr.Count > 0) chunk = Math.Min(chunk, fast ? SimRunner.FastFirmwareSlice : FirmwareSlice);
+            if (_esp.Count > 0) chunk = Math.Min(chunk, fast ? SimRunner.FastEsp32Slice : Esp32Slice);
+            if (_avr.Count > 0)
+            {
+                // [h13] an edge from the last slice is replayed no earlier than the core's present, the mode changed or not
+                double latency = Math.Max(Math.Max(chunk, _lastChunk), FirmwareCoSimulation.InputLatency);
+                for (int i = 0; i < _avr.Count; i++) _avr[i].Latency = latency;
+            }
+
+            _lastChunk = chunk;
             double covered = 0;
             // [perf] On the simulation thread the UI does what only it may (the log, the debugger, pausing) at its next frame.
             bool onThread = SimThread.OnSimThread;

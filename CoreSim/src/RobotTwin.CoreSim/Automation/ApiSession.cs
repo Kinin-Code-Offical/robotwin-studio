@@ -531,6 +531,7 @@ namespace RobotTwin.CoreSim.Automation
             // ---------------------------------------------------------------- stepping
             Add("sim.step", "{dt=0.01, steps=1, duration?, actions?[], observe?[], pace?, stop_on_failure?, events?} → {time, rtf, observation, ...}", Step);
             Add("sim.status", "→ zaman, gerçek-zaman oranı, arızalar", p => R.Status());
+            Add("sim.mode", "{mode?: fast|accurate} → {mode, firmware_slice_s} — [h13] fast: the firmware's slices ten times as long, the circuit and the mechanics stepped less often", SimMode);
             Add("sim.cancel", "→ bool — çalışan adımı (başka bir bağlantıdan) şimdiki diliminden sonra durdurur", p => Cancel());
             Add("events.codes", "→ [{code, description}] — olayların kalıcı kodları", p =>
                 new JsonArray(EventCodes.Descriptions.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => (JsonNode)new JsonObject { ["code"] = kv.Key, ["description"] = kv.Value }).ToArray()));
@@ -939,6 +940,7 @@ namespace RobotTwin.CoreSim.Automation
                 MaxStep = J.Num(p, "max_step", 1e-9, 0.1) ?? 2e-4,
                 RelTol = J.Num(p, "rel_tol", 1e-9, 0.5) ?? 1e-3,
                 EnableDamage = J.Bool(p, "damage", true),
+                Fast = FastMode(p) ?? false,   // [h13]
                 Esp32Builder = _host.Esp32Builder,
                 Rp2040Builder = _host.Rp2040Builder,
                 AvrBuilder = _host.AvrBuilder
@@ -1403,6 +1405,27 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>Methods a sim.step action may call: commands that can be tried without effect first.</summary>
         private static readonly string[] ActionMethods =
             { "actuator.set", "actuator.release", "pin.write", "drive.differential", "drive.stop", "flight.arm", "flight.set", "flight.motors", "serial.write", "object.set_pose" };
+
+        /// <summary>[h13] "mode": fast or accurate; null when not given.</summary>
+        private static bool? FastMode(JsonObject? p) => J.Str(p, "mode") switch
+        {
+            null => null,
+            "fast" => true,
+            "accurate" => false,
+            _ => throw ApiException.BadParam("mode", "one of fast | accurate"),
+        };
+
+        /// <summary>[h13] Fast or accurate mode from the next slice on; without "mode" the mode the run is in.</summary>
+        private JsonNode SimMode(JsonObject? p)
+        {
+            var r = R;
+            if (FastMode(p) is bool fast) r.Fast = fast;
+            return new JsonObject
+            {
+                ["mode"] = r.Fast ? "fast" : "accurate",
+                ["firmware_slice_s"] = r.FirmwareSliceNow > 0 ? J.N(r.FirmwareSliceNow) : null,
+            };
+        }
 
         private JsonNode Step(JsonObject? p)
         {

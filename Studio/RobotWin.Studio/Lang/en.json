@@ -12056,7 +12056,8 @@
   "Derleme önbelleği": "Build cache",
   "İndirilen kurulumlar": "Downloaded setups",
   "Arduino indirmeleri": "Arduino downloads",
-  "Kurulamadı": "Could not install"
+  "Kurulamadı": "Could not install",
+  "Hızlı çalışma": "Fast run"
  },
  "patterns": {
   "Manyetik alan: {…} çizgi, en güçlü {…}": "Magnetic field: {0} lines, strongest {1}",

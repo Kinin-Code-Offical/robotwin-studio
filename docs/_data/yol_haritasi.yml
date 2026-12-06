@@ -5675,10 +5675,11 @@ asamalar:
     alan: Performans
     oncelik: P2
     kim: Ana oturum
-    durum: yapilacak
+    durum: kismen
     kaynak: H13
+    kanit: CoreSim/tests/RobotTwin.CoreSim.Tests/FastModeTests.cs
     dis: '13.11'
-    not: '6 Aralık: 0.13''ten 0.14''e taşındı. Hızlı ve hassas çalışma modu fizik oturumuyla birlikte tasarlanacak.'
+    not: '6 Aralık: 0.13''ten 0.14''e taşındı. Hızlı çalışma (çalıştır düğmesinin oku; sim.mode, world.load mode): yazılım dilimi 10 kat uzun (Uno 0,5 ms, ESP32 1 ms), giriş değişimleri yine kendi çevriminde. Engelden kaçan robot, yazılım açık, aynı makinede: hassas 1,85×, hızlı 2,77× gerçek zaman; yolu hassas moddan %1,5 içinde (FastModeTests). Kalan: devrede PWM''in ortalama sürülmesi ve fizikteki hızlı ayarlar (fizik oturumundan); kalan masraf AVR öykünmesinin kendisi (221 ms/s).'
   - id: d13-3
     baslik: Düşük donanımlı bilgisayarlarda performans ölçümü
     ayrinti: Asgari CPU/RAM/GPU belgelenmemiş; --perf-check CPU puanıyla ölçekliyor ama zayıf makinede ölçüm yok. Aşama 4 (hızlı/hassas mod) ile.

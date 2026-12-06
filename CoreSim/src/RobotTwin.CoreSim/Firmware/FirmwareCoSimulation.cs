@@ -222,6 +222,12 @@ namespace RobotTwin.CoreSim.Firmware
         /// </summary>
         public const double InputLatency = 50e-6;
 
+        /// <summary>
+        /// [h13] This chip's input latency: the runner's firmware slice, which fast mode makes longer (a level change is
+        /// still known one slice later, replayed at its own cycle). <see cref="InputLatency"/> unless the runner sets it.
+        /// </summary>
+        public double Latency { get; set; } = InputLatency;
+
         private bool[]? _inputTimed;
         private bool[]? _queuedLevel;
 
@@ -235,7 +241,7 @@ namespace RobotTwin.CoreSim.Firmware
             _inputTimed ??= new bool[_pins.Length];
             _queuedLevel ??= new bool[_pins.Length];
             ulong Cycle(double t) => (ulong)Math.Max(0, (long)_epochCycles + (long)Math.Round((t - _epochTime) * Mcu.ClockHz));
-            ulong latency = (ulong)Math.Round(InputLatency * Mcu.ClockHz);
+            ulong latency = (ulong)Math.Round(Latency * Mcu.ClockHz);
             for (int i = 0; i < _pins.Length; i++)
             {
                 var pin = _pins[i];

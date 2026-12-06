@@ -1098,6 +1098,7 @@ Ayarlar kaydedilir; her dünya ve montaj onlarla açılır.
 | **10 ms ilerlet** | Tek adım |
 | **Durdur ve başa dön** (Shift+F5) | Durdurur, her şeyi başlangıç konumuna getirir |
 | Hız | 0.01×, 0.1×, 0.5×, Gerçek zaman, 5× |
+| **Hızlı çalışma** (çalıştır düğmesinin oku) | Kartlar kodunu çalıştırırken devre ve mekanik onda bir sıklıkla adımlanır: kod yine her çevrimi çalışır ve her giriş değişimini kendi çevriminde, yarım milisaniye sonra görür. Kapalıyken hassas |
 
 Kartta yazılım yoksa **Olaylar** sekmesine "Yüklü yazılım yok (kart boşta)" yazılır.
 

@@ -175,6 +175,10 @@ namespace RobotWin.Studio.Pages
             menu.Items.Add(Item("Adım adım (10 ms ilerlet)", "", () => OnStep(this, new RoutedEventArgs())));
             menu.Items.Add(Item("Kayıtla çalıştır", "Ctrl+R", () => OnRecord(this, new RoutedEventArgs())));
             menu.Items.Add(Item("Analiz penceresinde çalıştır", "Ctrl+F5", () => OpenAnalysis()));
+            // [h13] fast mode: the firmware's slices ten times as long, the circuit and the mechanics stepped less often
+            var fast = new MenuItem { Header = "Hızlı çalışma", IsCheckable = true, IsChecked = _session.Fast };
+            fast.Click += (_, _) => _session.Fast = fast.IsChecked;
+            menu.Items.Add(fast);
             menu.Items.Add(new Separator());
             menu.Items.Add(Item("Durdur ve başa dön", "Shift+F5", StopSimulation));
             menu.IsOpen = true;

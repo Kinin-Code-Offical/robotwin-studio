@@ -136,6 +136,14 @@ namespace RobotTwin.CoreSim.Automation
         /// </summary>
         public bool Network { get; set; }
 
+        /// <summary>
+        /// [h13] Fast mode: the boards' firmware runs in slices ten times as long (<see cref="SimRunner.FastFirmwareSlice"/>),
+        /// so the circuit and the mechanics are stepped a tenth as often while the firmware runs; the program still runs every
+        /// cycle, its inputs replayed at their own cycles one slice later. Off: accurate mode. <see cref="SimRunner.Fast"/>
+        /// changes it while the run goes on.
+        /// </summary>
+        public bool Fast { get; set; }
+
         /// <summary>[liquid] How finely liquids are solved (the live view's settings by default).</summary>
         public Sandbox.WorldPhysics.LiquidQuality Liquid { get; set; } = Sandbox.WorldPhysics.LiquidQuality.Live;
 
@@ -259,6 +267,24 @@ namespace RobotTwin.CoreSim.Automation
     {
         public const double FirmwareSlice = 50e-6;
         public const double Esp32Slice = 100e-6;
+
+        /// <summary>[h13] Fast mode's firmware slices (<see cref="RunnerOptions.Fast"/>).</summary>
+        public const double FastFirmwareSlice = 500e-6;
+        public const double FastEsp32Slice = 1e-3;
+
+        /// <summary>[h13] Fast or accurate mode from the next slice on (<see cref="RunnerOptions.Fast"/>).</summary>
+        public bool Fast
+        {
+            get => Options.Fast;
+            set => Options.Fast = value;
+        }
+
+        /// <summary>[h13] The firmware slice the run uses now: the AVR boards', else the ESP32 boards', else none (0).</summary>
+        public double FirmwareSliceNow => Avr.Count > 0 ? (Fast ? FastFirmwareSlice : FirmwareSlice) : Esp.Count > 0 ? (Fast ? FastEsp32Slice : Esp32Slice) : 0;
+
+        // [h13] the last slice's length: an input edge the circuit recorded in it is replayed at least that much later
+        private double _lastChunk;
+
         private const int MaxEvents = 5000;
         private const int MaxSerial = 1_000_000;
 
@@ -475,8 +501,17 @@ namespace RobotTwin.CoreSim.Automation
             if (Halted || seconds <= 0 || BreakBoard != null) return 0;
             var watch = Stopwatch.StartNew();
             double chunk = Math.Min(seconds, 1e-3);
-            if (Avr.Count > 0) chunk = Math.Min(chunk, FirmwareSlice);
-            if (Esp.Count > 0) chunk = Math.Min(chunk, Esp32Slice);
+            bool fast = Options.Fast;
+            if (Avr.Count > 0) chunk = Math.Min(chunk, fast ? FastFirmwareSlice : FirmwareSlice);
+            if (Esp.Count > 0) chunk = Math.Min(chunk, fast ? FastEsp32Slice : Esp32Slice);
+            if (Avr.Count > 0)
+            {
+                // [h13] an edge from the last slice is replayed no earlier than the core's present, the mode changed or not
+                double latency = Math.Max(Math.Max(chunk, _lastChunk), FirmwareCoSimulation.InputLatency);
+                for (int i = 0; i < Avr.Count; i++) Avr[i].Latency = latency;
+            }
+
+            _lastChunk = chunk;
             double covered = 0;
             try
             {

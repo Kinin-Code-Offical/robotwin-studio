@@ -1101,6 +1101,7 @@ The **Scene** tab shows everything in the world as a tree of what is attached to
 | **Step 10 ms** | One step |
 | **Stop and rewind** (Shift+F5) | Stops and puts everything back to the start |
 | Speed | 0.01×, 0.1×, 0.5×, real time, 5× |
+| **Fast run** (the run button's arrow) | While boards run their code, the circuit and the mechanics are stepped a tenth as often: the code still runs every cycle and sees each input change at its own cycle, half a millisecond later. Off: accurate |
 
 If a board has no firmware, the **Events** tab says "No firmware loaded (the board is idle)".
 
