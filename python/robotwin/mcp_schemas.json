@@ -341,6 +341,43 @@
    "type": "object"
   }
  },
+ "assembly.contact": {
+  "help": "{material_a, material_b=material_a, pressure_kpa, roughness_um=1 (RMS, each surface), roughness_b_um?, air=true} → {solid_w_m2k, gas_w_m2k, total_w_m2k, resistance_m2k_w, regime: plastic|elastic} — two pressed surfaces' thermal contact conductance: Mikic–Yovanovich through the asperities (plastic for metals, elastic for polymers), Yovanovich's gas gap",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "air": {
+     "default": "true",
+     "description": "air=true",
+     "type": "boolean"
+    },
+    "material_a": {
+     "description": "material_a"
+    },
+    "material_b": {
+     "default": "material_a",
+     "description": "material_b=material_a",
+     "type": "string"
+    },
+    "pressure_kpa": {
+     "description": "pressure_kpa"
+    },
+    "roughness_b_um": {
+     "description": "roughness_b_um?"
+    },
+    "roughness_um": {
+     "default": "1 (RMS, each surface)",
+     "description": "roughness_um=1 (RMS, each surface)",
+     "type": "string"
+    }
+   },
+   "required": [
+    "material_a",
+    "pressure_kpa"
+   ],
+   "type": "object"
+  }
+ },
  "assembly.fit": {
   "help": "{size_mm, fit (hole/shaft: H7/g6, H7/p6, …), hole_material?, shaft_material?, hole_c=20, shaft_c=20} → {hole{class, lower_um, upper_um}, shaft{…}, min_um, max_um, kind: clearance|transition|interference, at_temperature?{min_um, max_um, kind}} — ISO 286's limits (IT5–IT11; shafts d e f g h js k m n p, holes D E F G H JS; to 500 mm), and the clearance once each part is at its temperature",
   "params": {

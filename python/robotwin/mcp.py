@@ -474,6 +474,7 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("assembly_fit", "assembly.fit", "An ISO 286 fit's limits and clearance", True),
     ("assembly_tolerance", "assembly.tolerance", "A dimension chain's tolerance stack-up", True),
     ("assembly_bolt", "assembly.bolt", "A screwed joint's preload, stiffness and limits", True),
+    ("assembly_contact", "assembly.contact", "Two pressed surfaces' thermal contact conductance", True),
     ("world_graph", "world.graph", "How the world's objects are joined", True),
     ("world_life", "world.life", "How much of their life the world's wearing parts used", True),
     ("world_save", "world.save", "Save the world", False),

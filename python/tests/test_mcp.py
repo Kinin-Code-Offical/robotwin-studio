@@ -139,7 +139,7 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(domains, sorted(domains, key=DOMAINS.index), "grouped by domain in the listing")
         self.assertEqual(["project_compare", "project_map", "project_validate", "circuit_build", "circuit_run", "circuit_netlist", "circuit_voltage",
                           "circuit_sweep", "circuit_ac", "circuit_noise", "pcb_layout", "pcb_drc", "pcb_gerber", "model_get", "model_edit", "model_export",
-                          "assembly_open", "assembly_save", "assembly_fit", "assembly_tolerance", "assembly_bolt", "world_load", "world_parts", "world_edit", "world_describe", "world_pose",
+                          "assembly_open", "assembly_save", "assembly_fit", "assembly_tolerance", "assembly_bolt", "assembly_contact", "world_load", "world_parts", "world_edit", "world_describe", "world_pose",
                           "world_graph", "world_life", "world_save", "world_export_fmu", "world_undo", "geometry_distance", "geometry_overlap", "geometry_mass",
                           "geometry_raycast", "firmware_build", "sim_step", "sim_status", "sim_reset", "sim_profile", "sim_actuator",
                           "sim_events", "sim_run_until", "sim_realtime", "sim_task", "sim_task_status", "sim_task_close", "checkpoint_save", "checkpoint_restore", "checkpoint_list",

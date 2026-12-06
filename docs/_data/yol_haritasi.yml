@@ -5460,6 +5460,7 @@ asamalar:
     oncelik: P2
     durum: kismen
     tarih: 2026-12-06
+    commit: 1120372b
     kanit: CoreSim/src/RobotTwin.CoreSim/Sandbox/BoltedJoint.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/BoltedJointTests.cs
     kim: Test ve API oturumu
     dis: 'H B.7'
@@ -5600,10 +5601,12 @@ asamalar:
     ayrinti: 'Temas basıncına ve yüzeye bağlı ısıl temas direnci; soğutucu ve fanın birlikte çözümü; ısı yollarının görünümü.'
     alan: Sıvı ve ısı
     oncelik: P2
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Sandbox/ContactConductance.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/ContactConductanceTests.cs
     kim: Test ve API oturumu
     dis: 'H B.11'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık: Test ve API oturumuna geçti. Yapılan: temas iletkenliği basınca, pürüze, iletkenliğe ve sertliğe bağlı (Mikic–Yovanovich, metallerde plastik, polimerlerde elastik temas; Yovanovich gaz boşluğu; Antonetti eğimi; Tabor sertliği), assembly.contact; Incropera Tablo 3.1 ile 100 kPada alüminyum ve paslanmazda tutuyor. Dünyaya bağlanmadı: 10 MPada model Incroperanın 4–8 katı (düzlük ve dalgalılık modelde yok), vidalı bağlantıların gerçek basınç dağılımı da bilinmiyor; bağlanırsa parçalar gerçekdışı iletken olur. Soğutucu–fan birlikte (fanın akımı önündekini soğutur) ve ısı yolları (baglantilar) zaten vardı; ısı yollarının uygulamada görünümü ana oturumun dosyalarında.'
   - id: faz-degisim-izleme
     baslik: 'Faz değişiminde kütle ve gizli ısı takibi'
     ayrinti: 'Buharlaşan, yoğuşan ve donan kütle ile gizli ısının ayrı defteri; kapalı kapta basınç ve sıcaklık analizi.'

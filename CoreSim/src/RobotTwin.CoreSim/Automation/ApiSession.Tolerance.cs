@@ -68,6 +68,23 @@ namespace RobotTwin.CoreSim.Automation
                     ["separating_n"] = J.N(bolt.SeparatingLoad(preload)), ["slip_n"] = J.N(bolt.SlipLoad(preload))
                 };
             });
+            Add("assembly.contact", "{material_a, material_b=material_a, pressure_kpa, roughness_um=1 (RMS, each surface), roughness_b_um?, air=true} → {solid_w_m2k, gas_w_m2k, total_w_m2k, resistance_m2k_w, regime: plastic|elastic} — two pressed surfaces' thermal contact conductance: Mikic–Yovanovich through the asperities (plastic for metals, elastic for polymers), Yovanovich's gas gap", p =>
+            {
+                var a = StructuralMaterial.For(J.ReqStr(p, "material_a"));
+                var b = StructuralMaterial.For(J.Str(p, "material_b") ?? J.ReqStr(p, "material_a"));
+                double pressure = J.ReqNum(p, "pressure_kpa") * 1e3;
+                if (!(pressure > 0)) throw ApiException.BadParam("pressure_kpa", "must be above zero");
+                double s1 = J.Num(p, "roughness_um", 1) * 1e-6, s2 = (J.Num(p, "roughness_b_um") ?? J.Num(p, "roughness_um", 1)) * 1e-6;
+                if (!(s1 > 0) || !(s2 > 0)) throw ApiException.BadParam("roughness_um", "must be above zero");
+                bool elastic = Math.Min(a.E, b.E) < 20e9;   // polymers touch elastically
+                double hardness = 3 * Math.Min(a.Yield, b.Yield);   // Tabor
+                var h = Sandbox.ContactConductance.Of(a.Conductivity, b.Conductivity, s1, s2, hardness, a.E, a.Nu, b.E, b.Nu, pressure, J.Bool(p, "air", true), elastic);
+                return new JsonObject
+                {
+                    ["solid_w_m2k"] = J.N(h.Solid), ["gas_w_m2k"] = J.N(h.Gas), ["total_w_m2k"] = J.N(h.Solid + h.Gas),
+                    ["resistance_m2k_w"] = J.N(1 / (h.Solid + h.Gas)), ["regime"] = elastic ? "elastic" : "plastic"
+                };
+            });
             Add("assembly.tolerance", "{dims: [{name?, nominal_mm, lower_mm, upper_mm | class (an ISO 286 class at the nominal: g6, H7), direction=1 (−1 takes from the gap), distribution: normal|uniform = normal, material?, temperature_c=20}], limit_mm=0, runs=10000, seed=1} → {nominal_mm, mean_mm, worst{min_mm, max_mm}, rss{sigma_mm, min_mm, max_mm, below_limit}, monte_carlo{runs, mean_mm, sigma_mm, min_mm, max_mm, below_limit}} — a dimension chain's gap: worst case, root sum of squares (±3σ) and Monte Carlo, each dimension grown by its thermal expansion from 20 °C", p =>
             {
                 var stack = new ToleranceStack();

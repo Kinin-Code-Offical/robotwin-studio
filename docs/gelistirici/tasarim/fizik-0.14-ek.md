@@ -244,3 +244,37 @@ Dünyada: `vida-somun` bağlantıları canlı izlenir.
 - Titreşimde ön yük kaybının hızı: Junker eğrisi; kaynaklı veri bulunamadı.
 - Plastik parçanın sünmesiyle ön yük gevşemesi.
 - Eklemde çekme ile kesmenin ayrılması: bugün bütün kuvvet kesme sayılır (güvenli yan); ayrılma olayı yok.
+
+## Isıl temas direnci ve soğutucu–fan birlikte {#isil-temas}
+
+Durum: kısmen (6 Aralık). Basınca ve yüzeye bağlı temas iletkenliği yapıldı; dünyaya bağlanmadı.
+
+**Önce.** Isıl ağda bağlı parçalar arasındaki iletkenlik sabitti: 400 W/m²K × ayak izinin %15'i. Yapıştırıcının kendi değeri vardı. Fanın akımı önündeki parçayı soğutuyordu ([cf-aktuator]). Isı yolları ve akışları API'deydi ([baglantilar]).
+
+**Model** (`Sandbox/ContactConductance.cs`):
+
+- Pürüzlerden geçen ısı (Mikic):
+  - metallerde plastik temas, Yovanovich'in bağıntısıyla: h_c = 1,25·k_s·(m/σ)·(P/H_c)^0,95;
+  - polimerlerde elastik temas: h_c = 1,54·k_s·(m/σ)·(√2·P/(E'·m))^0,94.
+  - Eğim bilinmiyorsa Antonetti'nin m = 0,125·(σ/µm)^0,402 bağıntısı kullanılır.
+  - Mikro sertlik için Tabor'un H ≈ 3·σ_y'si alınır.
+- Aradaki gazdan geçen ısı (Yovanovich): h_g = k_g/(Y + M). Burada Y = 1,185·σ·(−ln(3,132·P/H_c))^0,547; havada M 0,37 µm.
+
+**API.** `assembly.contact`.
+
+**Doğrulama.** Incropera Tablo 3.1, metal arayüzleri, vakumda 100 kN/m². Her yüzey 1 µm RMS:
+
+| Malzeme | Model | Incropera |
+|---|---|---|
+| Alüminyum | 2,0·10⁻⁴ m²K/W | 1,5–5,0·10⁻⁴ |
+| Paslanmaz çelik | 16,6·10⁻⁴ m²K/W | 6–25·10⁻⁴ |
+
+Bağıntılar formülleriyle birebir. 10 µm'lik baskı plastiğinde havanın payı katıdan büyüktür.
+
+**Neden dünyaya bağlanmadı.** 10 MPa'da model Incropera'nın 4–8 katını verir. Gerçek arayüzün düzlük ve dalgalılık hatası modelde yok. Vidalı bağlantının basıncı da yalnız vidaların çevresinde toplanır; dağılımı bilinmiyor. Ön yükün basıncıyla bağlansaydı iki vidalı alüminyum plaka 100 W/K'den fazla geçirirdi. Ölçülen birkaç W/K'dir.
+
+**Kalan.**
+
+- Düzlük ve dalgalılık (makro temas) modeli; ardından vidalı bağlantının iletkenliğinin ön yükten gelmesi.
+- Termal macun ve ped bağlantıları.
+- Isı yollarının uygulamada görünümü (ana oturumun dosyaları).
