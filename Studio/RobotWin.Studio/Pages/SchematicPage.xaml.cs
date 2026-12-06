@@ -519,8 +519,10 @@ namespace RobotWin.Studio.Pages
                 }
 
                 case "ac":
+                case "ac-noise":
                 {
-                    // [ac] An RC low-pass driven by a sine generator, its frequency response computed in the tab.
+                    // [ac] An RC low-pass driven by a sine generator, its frequency response computed in the tab; [gurultu-analizi]
+                    // "ac-noise" with its noise too (the resistor's 4kT/R through the RC)
                     void Pin(SchematicPart part, int index, string net)
                     {
                         var pd = W.Library.Get(part.PartId).Pins[index];
@@ -540,6 +542,7 @@ namespace RobotWin.Studio.Pages
                     RefreshAcChoices();
                     if (_acSource?.Items.Cast<string>().FirstOrDefault(i => i.StartsWith(gen.RefDes, StringComparison.OrdinalIgnoreCase)) is { } src) _acSource.SelectedItem = src;
                     if (_acOut != null) _acOut.SelectedItem = "CIKIS";
+                    if (_acNoise != null) _acNoise.IsChecked = fault == "ac-noise";
                     RunAc();
                     break;
                 }

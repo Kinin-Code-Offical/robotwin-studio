@@ -12085,7 +12085,9 @@
   "başarısızlık": "failure",
   "adım sınırı": "step limit",
   "yarıda": "cut short",
-  "Görev (*.json)": "Task (*.json)"
+  "Görev (*.json)": "Task (*.json)",
+  "Gürültü yoğunluğu (dBV/√Hz)": "Noise density (dBV/√Hz)",
+  "Gürültü (dBV/√Hz)": "Noise (dBV/√Hz)"
  },
  "patterns": {
   "Manyetik alan: {…} çizgi, en güçlü {…}": "Magnetic field: {0} lines, strongest {1}",
@@ -16297,6 +16299,9 @@
   "{…} kaldırılsın mı?": "Remove {0}?",
   "{…} temizlensin mi?": "Clear {0}?",
   "{…} boşalır.": "{0} is freed.",
-  "{…}: FMU'nun süreci çöktü, FMU durdu ({…})": "{0}: the FMU's process crashed and the FMU stopped ({1})"
+  "{…}: FMU'nun süreci çöktü, FMU durdu ({…})": "{0}: the FMU's process crashed and the FMU stopped ({1})",
+  "Gürültü: {…} rms": "Noise: {0} rms",
+  "Girişe göre: {…} rms": "Input-referred: {0} rms",
+  "{…}: %{…}": "{0}: {1} %"
  }
 }

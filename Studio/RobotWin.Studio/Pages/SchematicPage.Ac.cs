@@ -25,6 +25,8 @@ namespace RobotWin.Studio.Pages
         private TextBox? _acFrom, _acTo;
         private TextBlock? _acResult;
         private LinePlot? _acGain, _acPhase;
+        private CheckBox? _acNoise;   // [gurultu-analizi] the noise density as well, at the output and referred to the input
+        private LinePlot? _acNoisePlot;
 
         private void BuildAcDock()
         {
@@ -56,6 +58,8 @@ namespace RobotWin.Studio.Pages
             range.Children.Add(new TextBlock { Text = "–", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 6, 0) });
             range.Children.Add(_acTo);
             left.Children.Add(range);
+            _acNoise = new CheckBox { Content = "Gürültü", Margin = new Thickness(0, 0, 0, 8), ToolTip = "Gürültü yoğunluğu (dBV/√Hz)" };
+            left.Children.Add(_acNoise);
             var run = new Button { Content = "Hesapla", Padding = new Thickness(12, 4, 12, 4), HorizontalAlignment = HorizontalAlignment.Left, Style = (Style)FindResource("Btn.Primary") };
             run.Click += (_, _) => RunAc();
             left.Children.Add(run);
@@ -65,6 +69,8 @@ namespace RobotWin.Studio.Pages
             var plots = new Grid { Margin = new Thickness(4, 8, 10, 8) };
             plots.ColumnDefinitions.Add(new ColumnDefinition());
             plots.ColumnDefinitions.Add(new ColumnDefinition());
+            plots.RowDefinitions.Add(new RowDefinition());
+            plots.RowDefinitions.Add(new RowDefinition { Height = new GridLength(0) });
             string Hz(double logF)
             {
                 double f = Math.Pow(10, logF);
@@ -76,6 +82,10 @@ namespace RobotWin.Studio.Pages
             Grid.SetColumn(_acPhase, 1);
             plots.Children.Add(_acGain);
             plots.Children.Add(_acPhase);
+            _acNoisePlot = new LinePlot { Title = "Gürültü (dBV/√Hz)", XLabel = "frekans", XTickLabel = Hz, Margin = new Thickness(0, 8, 0, 0) };
+            Grid.SetRow(_acNoisePlot, 1);
+            Grid.SetColumnSpan(_acNoisePlot, 2);
+            plots.Children.Add(_acNoisePlot);
             Grid.SetColumn(plots, 1);
             _acPane.Children.Add(plots);
             host.Children.Add(_acPane);
@@ -157,11 +167,46 @@ namespace RobotWin.Studio.Pages
                 _acResult.Text = $"{F(points[0].Frequency)}: {points[0].Decibels:0.00} dB, {phase[0]:0.0}°\n" +
                                  (double.IsNaN(corner) ? "−3 dB köşesi aralıkta yok" : $"−3 dB köşesi: {F(corner)}") + "\n" +
                                  $"En yüksek: {peak.Decibels:0.00} dB, {F(peak.Frequency)}";
+                ShowNoise(sim, source, output, outNode, refNode, from, to);
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
             {
                 _acResult.Text = "Hesaplanamadı: " + ex.Message;
             }
+        }
+
+        /// <summary>
+        /// [gurultu-analizi] With "Gürültü" on: the output's noise density over the sweep (the core's adjoint analysis,
+        /// CoreSim Analog/AnalogSimulator.Noise.cs) and referred to the input source, its RMS over the band and the parts it
+        /// comes from, the largest first; off, the plot folds away.
+        /// </summary>
+        private void ShowNoise(AnalogSimulator sim, string source, string output, int outNode, int refNode, double from, double to)
+        {
+            if (_acNoisePlot?.Parent is not Grid plots || _acResult == null) return;
+            if (_acNoise?.IsChecked != true)
+            {
+                plots.RowDefinitions[1].Height = new GridLength(0);
+                return;
+            }
+
+            var noise = sim.Noise(outNode, refNode, AnalogSimulator.Decades(from, to, 30), source);
+            var points = noise.Points.Where(p => p.Output > 0 && double.IsFinite(p.Output)).ToList();
+            if (points.Count == 0) return;
+            static double Db(double v) => 20 * Math.Log10(v);
+            var x = points.Select(p => Math.Log10(p.Frequency)).ToArray();
+            _acNoisePlot.Series.Clear();
+            _acNoisePlot.Series.Add(new PlotSeries { Name = output, Unit = "dBV/√Hz", X = x, Y = points.Select(p => Db(p.Output)).ToArray(), Color = LinePlot.Palette[0] });
+            var input = points.Where(p => p.Input > 0 && double.IsFinite(p.Input)).ToList();
+            if (input.Count > 1)
+                _acNoisePlot.Series.Add(new PlotSeries { Name = source, Unit = "dBV/√Hz", X = input.Select(p => Math.Log10(p.Frequency)).ToArray(), Y = input.Select(p => Db(p.Input)).ToArray(), Color = LinePlot.Palette[1], Dashed = true });
+            _acNoisePlot.Refresh();
+            plots.RowDefinitions[1].Height = new GridLength(1, GridUnitType.Star);
+            double total = noise.OutputRms;
+            var lines = new List<string> { $"Gürültü: {SiValue.Format(total, "V")} rms" };
+            if (!double.IsNaN(noise.InputRms)) lines.Add($"Girişe göre: {SiValue.Format(noise.InputRms, "V")} rms");
+            foreach (var (part, rms) in noise.PartRms().Take(3))
+                if (total > 0) lines.Add($"{part}: %{100 * rms * rms / (total * total):0}");
+            _acResult.Text += "\n" + string.Join("\n", lines);
         }
     }
 }

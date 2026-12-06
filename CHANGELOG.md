@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Gear teeth tire in the world (yorulma-omur):** each tooth of a meshing gear bends once a revolution to Lewis's root stress F_t/(b·m·Y) and back; the pulsating load's Goodman equivalent on the gear material's S-N line (the same the FEM fatigue uses) gives its cycles to failure, Miner sums them, and `world.life` gives each gear's root stress, damage and life in hours; `gear_tooth_fatigue` tells when a tooth cracks.
+- **Noise on the Frequency response tab:** with Noise on, the AC sweep also draws the output's noise density (dBV/√Hz) and the noise referred to the input source, with the RMS over the band and the three parts that give the most.
 - **Kinematic hardening, load paths and residual stress in FEM plasticity (fem-plastik, part):**
   - The J2 plasticity solver has mixed isotropic and kinematic hardening (Prager's back stress, a material's kinematic share).
   - It takes any load path: loaded, reversed, let go.
