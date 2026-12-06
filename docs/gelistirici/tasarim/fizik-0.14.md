@@ -359,3 +359,25 @@ Yol haritasında: `faz-degisim-izleme` (0.14, P2): buharlaşan, yoğuşan ve don
 - 5 kg kapakla kapalı, kaynayan tencere: 109 055 Pa = 100 160 Pa hava + 8 894 Pa buhar, tam eşit. Buhar doymanın altında; su 101,94 °C'de kaynar, Antoine'ın o basınçtaki değeriyle aynı.
 
 Durum: bitti.
+
+## Büyük yer değiştirme {#fem-buyuk}
+
+Yol haritasında: `fem-buyuk` (0.14, P2): geometrik doğrusal olmama, Newton–Raphson ve yay uzunluğu, burkulma sonrası; esnek gövdelerin büyük dönme modeliyle karşılaştırma.
+
+**Model.** `Analysis/Fem/ElasticModel.Large.cs` (`SolveLarge`), toplam Lagrange formülasyonu:
+
+- F = I + ∇u, Green–Lagrange şekil değiştirmesi E = ½(FᵀF − I).
+- Saint Venant–Kirchhoff gerilmesi S = λ·tr(E)·I + 2μE: büyük dönme, küçük şekil değiştirme.
+- İç kuvvet ∫(F·S)·∇N dV₀.
+- Tutarlı teğet: malzeme parçası λ(F∇Na)(F∇Nb)ᵀ + μ[(FFᵀ)(∇Na·∇Nb) + (F∇Nb)(F∇Na)ᵀ] ile geometrik parçası (∇Na·S·∇Nb)·I. Küçük yerdeki doğrusal rijitliğe iner.
+- Her adım Newton ile çözülür. Yakınsama: artığın yükün 10⁻⁹'una inmesi ya da düzeltmenin yer değiştirmenin 10⁻¹⁰'una inmesi (çok küçük yükte artık yuvarlama tabanındadır).
+- Yay uzunluğu Crisfield'in küresel yöntemidir: ψ² = |K⁻¹f|² ilk adımda, yarıçap yakınsama zorluğuna göre (beş yineleme hedefi) uyarlanır, tam yüke varınca son adım yük kontrolüyle kapanır.
+
+**Doğrulama.** `LargeDeflectionTests`; elastika testin içinde atışla çözülür (θ'' = −k·cos θ ya da −k·sin θ, θ(0) = 0, θ'(1) = 0):
+
+- 200 × 5 × 5 mm çelik konsol, uçta 2·EI/L² ölü yük. Uç inişi 0,4922 L (elastika 0,4935), geri çekilmesi 0,1600 L (0,1606); doğrusal teori 0,667 L derdi. Satır `fem.large-bend`.
+- Aynı çubuk ekseni boyunca Euler yükünün 1,2 katına itilir, binde bir yan yük kusur olarak eklenir. Yay uzunluğuyla 55 adımda tam yüke varır; ucun yana sehimi 0,6408 L (burkulma sonrası elastika 0,6488, −%1,2). Satır `fem.postbuckling`.
+- Küçük yükte doğrusal çözümle aynı.
+- Esnek gövdelerle karşılaştırma: dünyadaki 200 × 10 × 1 mm, 20 parçalı PLA şerit, ağırlıksız, uç parçasında 2·EI/a² ölü yük. Ucun yer değiştirmesi 104,32 mm, elastika 104,39 mm (99,22 mm iniş ve 32,45 mm geri çekilme; −%0,07). Satır `flex.large-bend`. Esnek gövdelerin parçalı büyük dönme modeli bu sehimde FEM kadar doğru.
+
+Durum: bitti (çözücü). Dayanım analizinde bir "büyük yer değiştirme" seçeneği (Cauchy gerilmesinin gösterimiyle) ayrıca açılabilir.

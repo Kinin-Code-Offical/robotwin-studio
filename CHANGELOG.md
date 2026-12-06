@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Large displacements in FEM (fem-buyuk):** a total Lagrangian solver (Green–Lagrange strain, Saint Venant–Kirchhoff stress, Newton on the consistent tangent with its geometric part, Crisfield's arc length past a load's peak).
+  - A steel cantilever under a dead tip load of 2·EI/L² drops to the elastica's tip to 0.2 %.
+  - Pushed to 1.2 × Euler's load, it bows out to the post-buckled elastica to 1.2 %.
+  - Under a small load it is the linear solution.
+  - The world's flexible strip bent as far matches the same elastica to 0.1 %.
+  - Three new validation rows.
 - **K and J from the finite elements (kirilma-mekanigi):** the J-integral of a straight crack front out of a solved elastic body by the equivalent domain integral, and K_I = √(E'·J) from it; an edge crack in a strip under tension meets Tada's handbook factor within 1.1 % at a/b 0.3 and 0.5, the same J on two domains.
 - **A rocket's momentum and mass are booked (enerji-momentum):** the momentum books have a mass-change source. Mass a body gains or loses (a rocket's propellant and gas, a water rocket's water) carries the momentum it had at the body's own speed, while its push relative to the body is the thrust. Each gas vessel also has a mass book: start, out of its nozzle, now. A water rocket's flight was 27 % unbooked; it now closes to 0, and its 657 g → 53 g matches the 604 g that left its nozzle to the milligram.
 - **Phase changes booked by mass and latent heat (faz-degisim-izleme):** `PhaseBooks` keeps, for each species, the mass that boiled, evaporated, formed mist, condensed on parts, came out of the room's air as dew or frost, dried off, sublimed, froze and melted, each with the latent heat it took or gave. `VesselState` reads a closed vessel's gas: its pressure, with the air shut in and the vapour gathered as two parts, the vapour's saturation pressure at the liquid's temperature, the gas temperature, the volume and where the liquid boils at that pressure. Steaming water's book matches its own evaporation at its latent heat to 0.01 %. Frost on a −10 °C block is booked at the heat of sublimation to 0.01 %. A sealed pot's air and vapour add up to its pressure exactly, and it boils where Antoine says at that pressure.
