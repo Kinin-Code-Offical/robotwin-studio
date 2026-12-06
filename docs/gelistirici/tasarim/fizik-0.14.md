@@ -399,7 +399,7 @@ Yol haritasında: `fem-temas` (0.14, P2): sürtünmeli temas, cıvatalı bağlan
 - Katı zemine basan blok basıncını tam geçirir (100,00 N / 100,00 N) ve zemine girmez.
 - Ayrı ağlanmış iki blok (yüz düğümleri eşleşmiyor) kuvvetin hepsini geçirir; alttakinin gerilmesi %7 içinde düzgün. Düğümden yüzeye temas eşleşmeyen ağlarda yama testini tam geçmez; tam geçiş için havan (mortar) yöntemi gerekir.
 
-**Denenen ve çıkarılan: sürtünme.** Coulomb sürtünmesi teğetsel cezayla denendi; normal kuvvete orantılı ceza ve kayan düğüme çapa gibi seçenekler de denendi. Yükün tek adımda konduğu bir çözümde kayma yola bağlı olduğundan durum yinelemesi ya çok yavaş oturdu ya da salındı; bir dayanaklı kayma durumu da statik olarak belirsiz kaldı. Doğrulanamayan kod gönderilmedi. Sürtünme, yükü adım adım koyan yarı-statik bir yolla gelecek.
+**Denenen ve çıkarılan: sürtünme.** Coulomb sürtünmesi teğetsel cezayla denendi; normal kuvvete orantılı ceza ve kayan düğüme çapa gibi seçenekler de denendi. Yükün tek adımda konduğu bir çözümde kayma yola bağlı olduğundan durum yinelemesi ya çok yavaş oturdu ya da salındı; bir dayanaklı kayma durumu da statik olarak belirsiz kaldı. Doğrulanamayan kod gönderilmedi. İkinci deneme (7 Aralık), yükü adım adım koyan yarı-statik bir yolla yapıldı: her adım bir önceki adımın sürtünme kuvveti ve kaymasından başladı, deneme kuvveti t₀ − ε·(s − s₀) Coulomb sınırına göre kısıldı. Basılıp üstünden adım adım kesilen blokta da adım başına 60 turda oturmadı: 0,25·N'de sürtünme toplamı 0,2425·N kaldı, 0,35·N'de bütün düğümler kayarken toplam μ·N yerine 0,2734·N oldu. Normal çarpanlarıyla kayma durumları arasındaki sabit nokta yinelemesi yetmiyor. Kayan düğümlerin tutarlı teğetiyle Newton çözümü gerekiyor; bu da gönderilmedi.
 
 **Kalan.**
 
