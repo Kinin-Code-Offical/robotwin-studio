@@ -5332,10 +5332,11 @@ asamalar:
     alan: Sensörler
     oncelik: P3
     kim: Test ve API oturumu
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Automation/ObjectDetector.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/ObjectDetectorTests.cs, FusionEkfTests, GridSlamTests
     dis: '11.12'
-    kanit: CoreSim/.../Sandbox/Sensing/AttitudeFilters.cs:99-171 (tümleyen, Mahony, Madgwick); FusionExperiment.cs
-    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı. fuzyon-ekf ve fuzyon-slam maddeleriyle ayrıntılandı. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı. fuzyon-ekf ve fuzyon-slam maddeleriyle ayrıntılandı. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık: nesne algılama da geldi (detector sensörü: kaçırma, kutu gürültüsü, sınıf karışıklığı, küçük nesnede daha çok kaçırma); GPS/IMU füzyonu (fuzyon-ekf) ve 2B SLAM (fuzyon-slam) ile madde tamam.'
   - id: fuzyon-ekf
     baslik: 'GPS ve IMU füzyonu'
     ayrinti: 'Hazır bir genişletilmiş Kalman süzgeci bloğu (IMU ön işlemesi, GPS ve odometri güncellemesi, ölçüm gürültüsünün kestirimi); tahmin simülasyonun gerçek konumuyla aynı grafikte, hatası raporda. Bitti: bir aracın tahmini yolu gerçeğine 1 m içinde, GPS kesildiğinde hatanın büyümesi görülüyor.'

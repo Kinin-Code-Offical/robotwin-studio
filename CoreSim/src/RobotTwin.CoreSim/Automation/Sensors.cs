@@ -74,6 +74,7 @@ namespace RobotTwin.CoreSim.Automation
                 ["pointcloud"] = (r, s) => new RayCamera(r, s, CameraOutput.Points),   // [d11-3]
                 ["line"] = (r, s) => new LineSensor(r, s),
                 ["thermal_camera"] = (r, s) => new ThermalCamera(r, s),   // [termal-kamera]
+                ["detector"] = (r, s) => new ObjectDetector(r, s),   // [d11-12]
             };
 
         private static readonly object Gate = new object();
@@ -193,6 +194,10 @@ namespace RobotTwin.CoreSim.Automation
             Opt("origin_lat", -90, 90);
             Opt("origin_lon", -180, 180);
             Opt("netd_k", 0, 10);   // [termal-kamera]
+            Opt("miss", 0, 1);   // [d11-12] a detector's
+            Opt("confusion", 0, 1);
+            Opt("box_noise_px", 0, 1000);
+            Opt("min_px", 0, 1e7);
             Opt("sky_c", -273, 1000);
             Opt("scale_min", -273, 5000);
             Opt("scale_max", -273, 5000);

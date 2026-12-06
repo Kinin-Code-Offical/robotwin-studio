@@ -185,6 +185,8 @@ zayıflatıyor, 30 cm'lik levha güçlü.
 
 ### Sensör füzyonu ve gelişmiş algılama {#d11-12}
 
+Durum: yapıldı (6 Aralık). Nesne algılama `detector` sensörü; GPS/IMU füzyonu `fusion.ekf`, SLAM `fusion.slam`.
+
 Yol haritasında: `d11-12` (P3, kısmen). Alt maddeleri `fuzyon-ekf`, `fuzyon-slam`. Nesne algılama: `detector` sensörü kameranın
 gördüğü nesneleri kutularla verir (instance resminden; kaçırma olasılığı, kutu gürültüsü, sınıf karışıklığı).
 
