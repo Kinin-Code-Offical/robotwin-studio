@@ -5460,11 +5460,10 @@ asamalar:
     oncelik: P2
     durum: kismen
     tarih: 2026-12-06
-    commit: 1120372b
     kanit: CoreSim/src/RobotTwin.CoreSim/Sandbox/BoltedJoint.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/BoltedJointTests.cs
     kim: Test ve API oturumu
     dis: 'H B.7'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık: Test ve API oturumuna geçti. Yapılan: VDI 2230 tork–ön yük, vidanın (ν 0,9) ve somun altında parçanın (akma) sınırı, Shigley rijitlikleri, sıcaklıkla ön yük, ayrılma ve kayma yükleri; dünyada vida-somun bağlantılarında canlı, bolt_loose ve bolt_slipping olayları; assembly.bolt. Kalan: titreşimde ön yük kaybının hızı (Junker eğrisi; kaynaklı veri bulunamadı, yalnız başlama eşiği var), plastik parçanın sünmesiyle ön yük gevşemesi, eklemde çekme ile kesmenin ayrılması (bugün bütün kuvvet kesme sayılıyor: güvenli yan).'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık: Test ve API oturumuna geçti. Yapılan: VDI 2230 tork–ön yük, vidanın (ν 0,9) ve somun altında parçanın (akma) sınırı, Shigley rijitlikleri, sıcaklıkla ön yük, ayrılma ve kayma yükleri; dünyada vida-somun bağlantılarında canlı, bolt_loose ve bolt_slipping olayları; assembly.bolt. Kalan: titreşimde ön yük kaybının hızı (Junker eğrisi; kaynaklı veri bulunamadı, yalnız başlama eşiği var), plastik parçanın sünmesiyle ön yük gevşemesi, eklemde çekme ile kesmenin ayrılması (bugün bütün kuvvet kesme sayılıyor: güvenli yan). Uygulama: denetçide vida-somun için vida başına sıkma torku (0fbf0935, ana oturum).'
   - id: tolerans-analiz
     baslik: 'Mekanik tolerans ve üretim hatası analizi'
     ayrinti: 'Ölçü toleranslarının montaja ve harekete etkisi; ısıl genleşmeyle sıkışma.'
@@ -5472,11 +5471,10 @@ asamalar:
     oncelik: P2
     durum: bitti
     tarih: 2026-12-06
-    commit: 87b0fa07
     kanit: CoreSim/src/RobotTwin.CoreSim/Mechanics/ToleranceStack.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/ToleranceStackTests.cs
     kim: Test ve API oturumu
     dis: 'H B.7, B.11'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık: Test ve API oturumuna geçti ve yapıldı. ISO 286 geçmeleri (IT5–IT11; d e f g h js k m n p milleri, D E F G H JS delikleri, 500 mmye dek), ölçü zinciri (en kötü durum, RSS, Monte Carlo, 20 °Cden ısıl büyüme), sıcaklıkta geçme; dünyada kaymalı yatağın Fiti ısıl sıkışma modelinin boşluğunu verir. Uygulamada Fiti seçecek alan (ana oturumun dosyaları) yok; belgede ve APIde.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık: Test ve API oturumuna geçti ve yapıldı. ISO 286 geçmeleri (IT5–IT11; d e f g h js k m n p milleri, D E F G H JS delikleri, 500 mmye dek), ölçü zinciri (en kötü durum, RSS, Monte Carlo, 20 °Cden ısıl büyüme), sıcaklıkta geçme; dünyada kaymalı yatağın Fiti ısıl sıkışma modelinin boşluğunu verir. Uygulamada Fiti seçecek alan (ana oturumun dosyaları) yok; belgede ve APIde. Uygulama: denetçide kaymalı yatağın ISO 286 geçmesi seçiliyor (0fbf0935, ana oturum).'
   - id: fem-burkulma
     baslik: 'FEM burkulma analizi'
     ayrinti: 'Doğrusal burkulma yükleri ve biçimleri.'
@@ -5526,10 +5524,12 @@ asamalar:
     ayrinti: 'Basınç ve hız sınır koşulları, kullanıcının tanımladığı akış bölgeleri, basınç kaybı ve debi; uyarlanabilir çözünürlük; akış kaynaklı titreşim.'
     alan: Fizik
     oncelik: P2
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Cfd/Lbm2D.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/CfdBoundaryTests.cs
     kim: Fizik oturumu
     dis: 'H B.9'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık (Test ve API oturumu): 2B LBM''''de basınç sınırı (LbmBoundary.Pressure, kenar başına yoğunluk) ve kesit ölçüleri (FlowRate, MeanPressure); hız girişi zaten vardı. Poiseuille ile: basınç sürüşlü kanalda debi G·H³/(12μ) ile %0,02, hız girişi + basınç çıkışında basınç kaybı 12μQ/H³ ile %0,13. Kalan: 3B çözücüde basınç sınırı, kullanıcının tanımladığı akış bölgeleri ve analizde/API''''de sınır koşullarının seçilmesi, uyarlanabilir çözünürlük, akış kaynaklı titreşim.'
   - id: cht
     baslik: 'Akışkan ile katı arasında ısı aktarımı'
     ayrinti: 'Konjuge ısı aktarımı: akışın taşıdığı ısı parçaya, parçanınki akışa.'
@@ -5592,10 +5592,12 @@ asamalar:
     ayrinti: 'Kılcal yükselme, damla açısı ve damla biçiminin ölçümle karşılaştırılması.'
     alan: Sıvı ve ısı
     oncelik: P2
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-06
+    kanit: CoreSim/tests/RobotTwin.CoreSim.Tests/SurfaceTensionValidationTests.cs
     kim: Fizik oturumu
     dis: 'H B.10'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık (Test ve API oturumu): doğrulama testi yazıldı (SurfaceTensionValidationTests): geniş su birikintisinin yüksekliği h = 2·l_c·sin(θ/2) (de Gennes, Capillarity and Wetting Phenomena §2.1). 0,5 mm parçacıkla PTFE''''de 3,29 mm (beklenen 4,47, −%26), PLA''''da 2,24 mm (3,32, −%33): sapma fizik oturumunda düzeltiliyor; test o zamana dek Skip. Kalan: kılcal yükselme (Jurin) ve küçük damlanın temas açısı.'
   - id: isil-temas
     baslik: 'Isıl temas direnci ve soğutucu–fan birlikte'
     ayrinti: 'Temas basıncına ve yüzeye bağlı ısıl temas direnci; soğutucu ve fanın birlikte çözümü; ısı yollarının görünümü.'
@@ -5603,11 +5605,10 @@ asamalar:
     oncelik: P2
     durum: bitti
     tarih: 2026-12-06
-    commit: b44274aa
     kanit: CoreSim/src/RobotTwin.CoreSim/Sandbox/ContactConductance.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/ContactConductanceTests.cs
     kim: Test ve API oturumu
     dis: 'H B.11'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık: Test ve API oturumuna geçti. Yapılan: temas iletkenliği basınca, pürüze, iletkenliğe ve sertliğe bağlı (Mikic–Yovanovich, metallerde plastik, polimerlerde elastik temas; Yovanovich gaz boşluğu; Antonetti eğimi; Tabor sertliği), assembly.contact; Incropera Tablo 3.1 ile 100 kPada alüminyum ve paslanmazda tutuyor. Dünyaya bağlanmadı: 10 MPada model Incroperanın 4–8 katı (düzlük ve dalgalılık modelde yok), vidalı bağlantıların gerçek basınç dağılımı da bilinmiyor; bağlanırsa parçalar gerçekdışı iletken olur. Soğutucu–fan birlikte (fanın akımı önündekini soğutur) ve ısı yolları (baglantilar) zaten vardı; ısı yollarının uygulamada görünümü ana oturumun dosyalarında. Düzlük denemesi (6 Aralık): yüzeyler küresel taç (düzlük sapması δ), makro temas Hertz''le, daralma direnci ψ/(2·k·a) ile; tek bir tipik δ (2–10 µm, Ø25 numune) Incropera''nın iki sütununu birden tutmuyor: alüminyumda 10 MPa tutarken 100 kPa %25 yüksek, paslanmazda 100 kPa 3–10 kat yüksek. Numunelerin ölçülmüş düzlüğü olmadan δ''yı seçmek veriye uydurmak olur; dünyaya bağlamak için ölçülmüş düzlük (ya da Lambert & Fletcher''ın kendi numune verisi) gerekiyor. 6 Aralık, sonra: makroskobik düzlük eklendi ve dünyaya bağlandı. Düzlük parçanın kendi ISO 2768-2 K genel toleransından (tasarım girdisi, uydurma değil), yüzeyler küresel taç, Hertz makro teması, Yovanovich daralması, boşlukta hava; vidalı metal bağlantılarda bastıran kuvvet ön yük (on-yuk). Incropera''''nın laboratuvar düzlüğündeki numunelerinden 5–12 kat dirençli çıkar (K sınıfı Ø25 yüzeyde 0,1 mm); sapma düzlükten. İki M3''''lü 50 mm Al plaka 2,4 W/K (önce 0,15 W/K). Plastik bağlantılar eski sabit değerde.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık: Test ve API oturumuna geçti. Yapılan: temas iletkenliği basınca, pürüze, iletkenliğe ve sertliğe bağlı (Mikic–Yovanovich, metallerde plastik, polimerlerde elastik temas; Yovanovich gaz boşluğu; Antonetti eğimi; Tabor sertliği), assembly.contact; Incropera Tablo 3.1 ile 100 kPada alüminyum ve paslanmazda tutuyor. Dünyaya bağlanmadı: 10 MPada model Incroperanın 4–8 katı (düzlük ve dalgalılık modelde yok), vidalı bağlantıların gerçek basınç dağılımı da bilinmiyor; bağlanırsa parçalar gerçekdışı iletken olur. Soğutucu–fan birlikte (fanın akımı önündekini soğutur) ve ısı yolları (baglantilar) zaten vardı; ısı yollarının uygulamada görünümü ana oturumun dosyalarında. Düzlük denemesi (6 Aralık): yüzeyler küresel taç (düzlük sapması δ), makro temas Hertz''le, daralma direnci ψ/(2·k·a) ile; tek bir tipik δ (2–10 µm, Ø25 numune) Incropera''nın iki sütununu birden tutmuyor: alüminyumda 10 MPa tutarken 100 kPa %25 yüksek, paslanmazda 100 kPa 3–10 kat yüksek. Numunelerin ölçülmüş düzlüğü olmadan δ''yı seçmek veriye uydurmak olur; dünyaya bağlamak için ölçülmüş düzlük (ya da Lambert & Fletcher''ın kendi numune verisi) gerekiyor. 6 Aralık, sonra: makroskobik düzlük eklendi ve dünyaya bağlandı. Düzlük parçanın kendi ISO 2768-2 K genel toleransından (tasarım girdisi, uydurma değil), yüzeyler küresel taç, Hertz makro teması, Yovanovich daralması, boşlukta hava; vidalı metal bağlantılarda bastıran kuvvet ön yük (on-yuk). Incropera''''nın laboratuvar düzlüğündeki numunelerinden 5–12 kat dirençli çıkar (K sınıfı Ø25 yüzeyde 0,1 mm); sapma düzlükten. İki M3''''lü 50 mm Al plaka 2,4 W/K (önce 0,15 W/K). Plastik bağlantılar eski sabit değerde. Isı yollarının görünümü: ısı kamerası altında sıcaktan soğuğa akış çizgileri ve watt (3f4e97e5, ana oturum).'
   - id: faz-degisim-izleme
     baslik: 'Faz değişiminde kütle ve gizli ısı takibi'
     ayrinti: 'Buharlaşan, yoğuşan ve donan kütle ile gizli ısının ayrı defteri; kapalı kapta basınç ve sıcaklık analizi.'
@@ -5624,6 +5625,7 @@ asamalar:
     oncelik: P2
     durum: bitti
     tarih: 2026-12-06
+    commit: 2ec04eee
     kanit: CoreSim/src/RobotTwin.CoreSim/Mechanics/Cloth.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/ClothEngineeringTests.cs
     kim: Test ve API oturumu
     dis: 'H B.12'

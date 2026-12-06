@@ -21,7 +21,13 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
 
         /// <summary>Open far field: ambient pressure (ρ = 1) outside, the velocity the edge already has. Flow displaced by
         /// a body leaves freely instead of being held at the free-stream speed as by <see cref="FreeStream"/>.</summary>
-        Open
+        Open,
+
+        /// <summary>
+        /// [cfd-sinir] A pressure boundary: the density its side is held at (<see cref="Lbm2D.LeftDensity"/> …, p = c_s²·ρ),
+        /// the velocity the edge already has; the flow through it is what the pressures and the duct make it.
+        /// </summary>
+        Pressure
     }
 
     /// <summary>
@@ -92,6 +98,44 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         public LbmBoundary Right { get; set; } = LbmBoundary.Outflow;
         public LbmBoundary Bottom { get; set; } = LbmBoundary.FreeStream;
         public LbmBoundary Top { get; set; } = LbmBoundary.FreeStream;
+
+        /// <summary>[cfd-sinir] The densities its pressure sides are held at (p = c_s²·ρ, lattice units).</summary>
+        public double LeftDensity { get; set; } = 1;
+
+        public double RightDensity { get; set; } = 1;
+
+        public double BottomDensity { get; set; } = 1;
+
+        public double TopDensity { get; set; } = 1;
+
+        /// <summary>[cfd-sinir] The flow through column <paramref name="x"/> (Σ ρ·u_x over its fluid cells: mass per step per unit depth, lattice units).</summary>
+        public double FlowRate(int x)
+        {
+            double q = 0;
+            for (int y = 0; y < Ny; y++)
+            {
+                int i = Index(x, y);
+                if (!Solid[i]) q += Rho[i] * Ux[i];
+            }
+
+            return q;
+        }
+
+        /// <summary>[cfd-sinir] The mean pressure over column <paramref name="x"/>'s fluid cells (c_s²·ρ, lattice units).</summary>
+        public double MeanPressure(int x)
+        {
+            double p = 0;
+            int n = 0;
+            for (int y = 0; y < Ny; y++)
+            {
+                int i = Index(x, y);
+                if (Solid[i]) continue;
+                p += Rho[i] / 3;
+                n++;
+            }
+
+            return n > 0 ? p / n : double.NaN;
+        }
 
         public bool[] Solid { get; }
         public float[] Ux { get; }
@@ -231,6 +275,11 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                                     fq[q] = Equilibrium(q, 1, Ux[i], Uy[i]);
                                     special = true;
                                 }
+                                else if (bc == LbmBoundary.Pressure)
+                                {
+                                    fq[q] = Equilibrium(q, sy < 0 ? BottomDensity : TopDensity, Ux[i], Uy[i]);
+                                    special = true;
+                                }
                                 else
                                 {
                                     fq[q] = Equilibrium(q, 1, Ux0, Uy0);
@@ -251,6 +300,11 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                                 else if (bc == LbmBoundary.Open)
                                 {
                                     fq[q] = Equilibrium(q, 1, Ux[i], Uy[i]);
+                                    special = true;
+                                }
+                                else if (bc == LbmBoundary.Pressure)
+                                {
+                                    fq[q] = Equilibrium(q, sx < 0 ? LeftDensity : RightDensity, Ux[i], Uy[i]);
                                     special = true;
                                 }
                                 else if (sx < 0)

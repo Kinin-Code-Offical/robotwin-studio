@@ -376,3 +376,25 @@ Düzlük δ, parçanın kendi genel toleransından alınır: ISO 2768-2 K sını
 - Dayanımın %20'sini taşıyan bir dikiş (80 N/m), dikişin olduğu sırada ayrılır.
 
 **Dışarıda.** Yırtılan çizgiyi aşan bükülme menteşeleri ve burulma kalır; zar kuvveti taşımazlar.
+
+## CFD sınır koşulları, akış bölgeleri ve basınç kaybı {#cfd-sinir}
+
+Durum: kısmen (6 Aralık). 2B çözücüde basınç sınırı ve kesit ölçüleri yapıldı.
+
+**Model** (`Analysis/Cfd/Lbm2D.cs`):
+
+- `LbmBoundary.Pressure`: kenar, kendi yoğunluğunda tutulur (p = c_s²·ρ; `LeftDensity`, `RightDensity`, `BottomDensity`, `TopDensity`). Hız, kenarın o anki hızıdır.
+- Hız girişi zaten vardı: Ladd'in hareketli duvarı, profil seçilebilir.
+- `FlowRate(x)`: kesitten geçen kütle debisi. `MeanPressure(x)`: kesitteki ortalama basınç. Basınç kaybı iki kesitin farkıdır.
+
+**Doğrulama** (`CfdBoundaryTests`). İki duvar arasında düzlem Poiseuille akışı:
+
+- Basınç girişi, basınç çıkışı: debi G·H³/(12μ) ile %0,02 içinde. Giriş ve çıkış debisi ortadakiyle %0,5 içinde.
+- Parabolik hız girişi, basınç çıkışı: debi korunur; basınç gradyanı 12μQ/H³ ile %0,13 içinde.
+
+**Kalan.**
+
+- 3B çözücüde (`Lbm3D`) basınç sınırı.
+- Kullanıcının tanımladığı akış bölgeleri; sınır koşullarının analizde ve API'de seçilmesi.
+- Uyarlanabilir çözünürlük (`LbmNest` bir başlangıç).
+- Akış kaynaklı titreşim.
