@@ -165,6 +165,64 @@ namespace RobotTwin.CoreSim.Mechanics
         public bool IsLoose => Soil != null;
         public string Note { get; }
 
+        /// <summary>[e-toprak] The layer's own volumetric water content θ at the start of a run.</summary>
+        public double Moisture { get; set; }
+
+        /// <summary>[e-toprak] Its pore space: the most water it holds (θ at saturation).</summary>
+        public double Porosity { get; set; } = 0.4;
+
+        /// <summary>
+        /// [e-toprak] A granular soil's largest capillary cohesion (Pa): water bridges between the grains pull them together,
+        /// most at half saturation, c_cap·4S(1 − S); dry and saturated sand have none.
+        /// </summary>
+        public double Capillary { get; set; }
+
+        /// <summary>
+        /// [e-toprak] A cohesive soil's set when dry (at <see cref="DryShare"/> of saturation): between it and <see cref="Soil"/>
+        /// (saturated) the soil weakens linearly with its saturation. Null: the soil does not change so.
+        /// </summary>
+        public SoilModel? DrySoil { get; set; }
+
+        /// <summary>[e-toprak] The saturation <see cref="DrySoil"/> holds at.</summary>
+        public double DryShare { get; set; } = 0.3;
+
+        /// <summary>[e-toprak] The steepest slope a heap of it stands at when dry (degrees); a granular soil's grows by up to 6° moist.</summary>
+        public double Repose { get; set; } = 35;
+
+        /// <summary>[e-toprak] Its dry bulk density (kg/m³): what a dug or poured volume weighs.</summary>
+        public double BulkDensity { get; set; } = 1600;
+
+        /// <summary>[e-toprak] Its saturation S = θ / porosity, 0 … 1.</summary>
+        public double Saturation(double moisture) => Porosity > 0 ? Math.Max(0, Math.Min(1, moisture / Porosity)) : 0;
+
+        /// <summary>[e-toprak] The soil as it is at a moisture θ: a granular one with its capillary cohesion, a cohesive one weakened toward saturation.</summary>
+        public SoilModel? SoilAt(double moisture)
+        {
+            if (Soil is not { } wet) return null;
+            double s = Saturation(moisture);
+            if (DrySoil is { } dry)
+            {
+                double t = Math.Max(0, Math.Min(1, (s - DryShare) / Math.Max(1e-6, 1 - DryShare)));
+                double L(double a, double b) => a + (b - a) * t;
+                return new SoilModel(L(dry.N, wet.N), L(dry.Kc, wet.Kc), L(dry.Kphi, wet.Kphi), L(dry.MaxSinkFraction, wet.MaxSinkFraction),
+                    L(dry.Cohesion, wet.Cohesion), L(dry.FrictionAngle, wet.FrictionAngle), L(dry.ShearModulus, wet.ShearModulus), L(dry.SlipSinkage, wet.SlipSinkage));
+            }
+
+            if (Capillary <= 0) return wet;
+            // the cohesive modulus grows with the cohesion (Reece's form, p = (c·k'c + γ·b·k'φ)(z/b)ⁿ: k_c = c·k'c)
+            double c = wet.Cohesion + Capillary * 4 * s * (1 - s);
+            double kc = wet.Cohesion > 0 ? wet.Kc * c / wet.Cohesion : wet.Kc;
+            return new SoilModel(wet.N, kc, wet.Kphi, wet.MaxSinkFraction, c, wet.FrictionAngle, wet.ShearModulus, wet.SlipSinkage);
+        }
+
+        /// <summary>[e-toprak] The steepest slope it stands at a moisture θ (degrees).</summary>
+        public double ReposeAt(double moisture)
+        {
+            if (Capillary <= 0) return Repose;
+            double s = Saturation(moisture);
+            return Repose + 6 * 4 * s * (1 - s);   // dry sand 34°, damp 40° (Engineering ToolBox, angles of repose)
+        }
+
         /// <summary>Index in <see cref="TerrainLayers.All"/>.</summary>
         public int Index { get; internal set; }
 
@@ -207,15 +265,33 @@ namespace RobotTwin.CoreSim.Mechanics
             Add(new TerrainLayer("concrete", "Beton", "concrete", 0xFF9C9A94, F(1.00, 0.80, 0.010), F(0.55, 0.45, 0.010), F(0.55, 0.45, 0.003), 0.40, 1e6));
             Add(new TerrainLayer("tile", "Fayans / düz zemin", "tile", 0xFFD8D4CC, F(0.70, 0.55, 0.008), F(0.40, 0.30, 0.006), F(0.40, 0.30, 0.002), 0.50, 1e6));
             Add(new TerrainLayer("grass", "Çim", "grass", 0xFF4E7A32, F(0.55, 0.45, 0.060), F(0.40, 0.32, 0.080), F(0.35, 0.30, 0.090), 0.15, 1e4,
-                new SoilModel(0.7, 2.0e4, 2.5e6, 0.12, 1.0e3, 30, 0.005, 0.3), "Kökler zemini tutar: az batma, yüksek yuvarlanma direnci."));
+                new SoilModel(0.7, 2.0e4, 2.5e6, 0.12, 1.0e3, 30, 0.005, 0.3), "Kökler zemini tutar: az batma, yüksek yuvarlanma direnci.")
+            { Moisture = 0.20, Porosity = 0.45, Repose = 45, BulkDensity = 1300 });
             Add(new TerrainLayer("dirt", "Sıkışmış toprak", "regolith", 0xFF7A5A3C, F(0.75, 0.60, 0.025), F(0.50, 0.40, 0.030), F(0.50, 0.40, 0.020), 0.20, 1e5,
                 null, "Sert, kuru toprak yol: batmaz, asfalttan biraz kaygan."));
             Add(new TerrainLayer("gravel", "Gevşek çakıl", "regolith", 0xFF8E867A, F(0.60, 0.42, 0.050), F(0.50, 0.40, 0.060), F(0.45, 0.38, 0.050), 0.10, 3e4,
-                new SoilModel(0.9, 4.0e3, 1.2e6, 0.25, 0.3e3, 38, 0.015, 0.6), "Taneler kayar: kalkışta patinaj, frende uzun duruş."));
+                new SoilModel(0.9, 4.0e3, 1.2e6, 0.25, 0.3e3, 38, 0.015, 0.6), "Taneler kayar: kalkışta patinaj, frende uzun duruş.")
+            { Moisture = 0, Porosity = 0.35, Capillary = 300, Repose = 38, BulkDensity = 1700 });   // its set is the dry gravel's
             Add(new TerrainLayer("sand", "Kum", "sand", 0xFFD2BC8C, F(0.60, 0.45, 0.100), F(0.50, 0.40, 0.150), F(0.45, 0.40, 0.150), 0.05, 1e4,
-                new SoilModel(1.1, 9.9e2, 1.53e6, 0.35, 1.04e3, 28, 0.010, 0.9), "Kuru kum (Bekker n=1.1, k_c≈1 kN/m^2.1): teker gömülür."));
+                new SoilModel(1.1, 9.9e2, 1.53e6, 0.35, 1.04e3, 28, 0.010, 0.9), "Kuru kum (Bekker n=1.1, k_c≈1 kN/m^2.1): teker gömülür.")
+            { Moisture = 0, Porosity = 0.40, Capillary = 2000, Repose = 34, BulkDensity = 1600 });   // Wong's set is the dry sand's
+            // [e-toprak] the same sand, damp: its capillary cohesion carries a wheel better and its heaps stand steeper
+            Add(new TerrainLayer("wet-sand", "Nemli kum", "sand", 0xFFA48E62, F(0.65, 0.50, 0.080), F(0.50, 0.42, 0.120), F(0.45, 0.40, 0.120), 0.05, 1e4,
+                new SoilModel(1.1, 9.9e2, 1.53e6, 0.35, 1.04e3, 28, 0.010, 0.9), "Nemli kum: kılcal çekim taneleri tutar.")
+            { Moisture = 0.15, Porosity = 0.40, Capillary = 2000, Repose = 34, BulkDensity = 1600 });
             Add(new TerrainLayer("mud", "Çamur", "sand", 0xFF4A3828, F(0.35, 0.22, 0.150), F(0.30, 0.20, 0.180), F(0.25, 0.18, 0.180), 0.02, 5e3,
-                new SoilModel(0.6, 1.0e3, 1.5e5, 0.40, 0.8e3, 8, 0.008, 1.2), "Islak kil: düşük tutunma, derin batma."));
+                new SoilModel(0.6, 1.0e3, 1.5e5, 0.40, 0.8e3, 8, 0.008, 1.2), "Islak kil: düşük tutunma, derin batma.")
+            {
+                // [e-toprak] the same clay drier: stiffer and stronger, weakening linearly to mud as it fills with water
+                Moisture = 0.45, Porosity = 0.45, Repose = 20, BulkDensity = 1400,   // its set is the saturated clay's
+                DrySoil = new SoilModel(0.5, 1.2e4, 1.0e6, 0.20, 1.2e4, 22, 0.006, 0.5)
+            });
+            Add(new TerrainLayer("clay", "Kil toprak", "sand", 0xFF8A6A48, F(0.65, 0.50, 0.040), F(0.50, 0.40, 0.050), F(0.45, 0.38, 0.050), 0.10, 3e4,
+                new SoilModel(0.6, 1.0e3, 1.5e5, 0.40, 0.8e3, 8, 0.008, 1.2), "Kil: kuruyken sağlam, ıslandıkça çamurlaşır.")
+            {
+                Moisture = 0.15, Porosity = 0.45, Repose = 45, BulkDensity = 1400,
+                DrySoil = new SoilModel(0.5, 1.2e4, 1.0e6, 0.20, 1.2e4, 22, 0.006, 0.5)
+            });
             Add(new TerrainLayer("wet", "Islak zemin", "asphalt", 0xFF2C3036, F(0.55, 0.45, 0.012), F(0.30, 0.22, 0.010), F(0.30, 0.25, 0.004), 0.35, 1e6,
                 null, "Islak asfalt / beton: kuru hâlin yaklaşık yarısı tutunma."));
             Add(new TerrainLayer("ice", "Buz", "ice", 0xFFCFE3EE, F(0.15, 0.08, 0.010), F(0.08, 0.05, 0.010), F(0.03, 0.01, 0.001), 0.20, 5e5));

@@ -199,7 +199,7 @@ namespace RobotWin.Studio.World
             {
                 int vc = cols[i], vr = rows[j];
                 double x = Map.VertexX(vc), y = Map.VertexY(vr);
-                pos.Add(new Point3D(x, y, Map.Heights[Map.Index(vc, vr)]));
+                pos.Add(new Point3D(x, y, Map.VertexHeight(vc, vr)));   // [e-toprak] with the run's ruts, pits and heaps
                 var n = Map.VertexNormal(vc, vr);
                 nrm.Add(new Vector3D(n.X, n.Y, n.Z));
                 uv.Add(new Point((x - x0) / w, 1 - (y - y0) / d));

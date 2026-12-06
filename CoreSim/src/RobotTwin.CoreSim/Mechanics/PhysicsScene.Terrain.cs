@@ -10,6 +10,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private sealed class SoilState
         {
             public double Sink, Rolling, Traction, X, Y;
+            public double Load;   // [e-toprak] the ground load, settled as the sinkage is (a landing's blow is no load the soil sinks under)
             public bool Active;
         }
 
@@ -144,13 +145,32 @@ namespace RobotTwin.CoreSim.Mechanics
                     slip = Math.Min(1, vc.Length / travel);
                 }
 
-                if (!ts.BodySoil(at.X, at.Y, kv.Value.N, radius, width, area, slip, out double sink, out double rolling, out double traction)) continue;
+                double carried = kv.Value.N;
+                if (ts.Map.Run != null)
+                {
+                    // [e-toprak] with a run the ground keeps its ruts: they follow the settled load, not each substep's
+                    _soil.TryGetValue(body, out var was);
+                    carried = was != null ? was.Load + (carried - was.Load) * k : carried * k;
+                }
+
+                if (!ts.BodySoil(at.X, at.Y, carried, radius, width, area, slip, out double sink, out double rolling, out double traction)) continue;
+                if (ts.Map.Run is { } run)
+                {
+                    // [e-toprak] the soil stays pressed: the ground under the footprint goes down to the sinkage (a rut), and the
+                    // body sinks only past what is already pressed there (a second pass with the same load does not sink again)
+                    double reach = radius > 0 ? 0.5 * Math.Max(width, SoilModel.ContactLength(radius, sink)) : 0.5 * Math.Sqrt(Math.Max(1e-6, area));
+                    var moved = run.Press(at.X, at.Y, reach, sink, 1);   // soil gives way as the load comes: a rolling wheel leaves its full rut
+                    if (moved.C1 >= moved.C0) ts.Map.NotifyChanged(moved.C0, moved.R0, moved.C1, moved.R1, true, false);
+                    sink = Math.Max(0, sink - ts.PressedAt(at.X, at.Y));
+                }
+
                 if (!_soil.TryGetValue(body, out var st))
                 {
                     st = new SoilState { Traction = traction, Rolling = rolling };
                     _soil[body] = st;
                 }
 
+                st.Load = carried;
                 st.Sink += (sink - st.Sink) * k;
                 st.Rolling += (rolling - st.Rolling) * k;
                 st.Traction += (traction - st.Traction) * k;

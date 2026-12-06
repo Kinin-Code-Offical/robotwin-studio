@@ -296,6 +296,8 @@ namespace RobotTwin.CoreSim.Automation
             base.Teardown();
             Radio = null;
             Sensing = null;
+            Physics?.EndRun();   // [e-toprak] the ground is the document's again
+            if (World.Terrain is { } ground) ground.Run = null;
             Physics = null;
             Circuit = null;
         }

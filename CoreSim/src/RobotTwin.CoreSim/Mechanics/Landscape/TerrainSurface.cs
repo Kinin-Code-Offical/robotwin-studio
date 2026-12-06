@@ -31,6 +31,13 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private static double[] Buffer => _weights ??= new double[TerrainLayers.Count];
 
+        /// <summary>[e-toprak] The soil at a point as it is now: the layer's, at the run's moisture there (its own without a run).</summary>
+        private SoilModel? SoilOf(TerrainLayer layer, double x, double y) =>
+            layer.SoilAt(Map.Run is { } run ? run.MoistureAt(x, y) : layer.Moisture);
+
+        /// <summary>[e-toprak] How deep the run has pressed the soil at a point (m): a load sinks only past it.</summary>
+        public double PressedAt(double x, double y) => Map.Run?.PressedAt(x, y) ?? 0;
+
         /// <summary>Id of the dominant layer at a point ("asphalt", "mud" …).</summary>
         public string MaterialAt(double x, double y) => Map.LayerAt(x, y).Id;
 
@@ -133,7 +140,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 foreach (int l in Map.ActiveLayers)
                 {
                     double f = w[l];
-                    if (f <= 1e-4 || TerrainLayers.Get(l).Soil is not { } soil) continue;
+                    if (f <= 1e-4 || SoilOf(TerrainLayers.Get(l), x, y) is not { } soil) continue;
                     z += f * soil.Sinkage(load, radius, width, slip);
                 }
 
@@ -160,7 +167,7 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (int l in Map.ActiveLayers)
             {
                 double f = w[l];
-                if (f <= 1e-4 || TerrainLayers.Get(l).Soil is not { } soil) continue;
+                if (f <= 1e-4 || SoilOf(TerrainLayers.Get(l), x, y) is not { } soil) continue;
                 traction += f / looseShare * soil.PeakTraction(n, area) * soil.ShearDevelopment(slip, length);
             }
 
@@ -183,7 +190,7 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (int l in Map.ActiveLayers)
             {
                 double f = w[l];
-                if (f <= 1e-4 || TerrainLayers.Get(l).Soil is not { } soil) continue;
+                if (f <= 1e-4 || SoilOf(TerrainLayers.Get(l), x, y) is not { } soil) continue;
                 f /= share;
                 double z, length, area;
                 if (round)

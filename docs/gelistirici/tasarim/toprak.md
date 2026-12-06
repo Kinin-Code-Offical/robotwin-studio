@@ -19,7 +19,7 @@ Arazinin her hücresi iki değer taşır:
 - **nem:** hacimce su payı θ, 0 ile gözenekliliği arasında;
 - **iz:** tekerleğin yüzeyi kalıcı olarak bastırdığı derinlik.
 
-Başlangıç değeri katmandan gelir (kuru kum θ = 0,03, çamur 0,40). Belge değişmez: durum çalışmanın kendi katmanında tutulur,
+Başlangıç değeri katmandan gelir: kuru kum ve çakıl θ = 0 (Bekker takımları kuru ölçülmüş), nemli kum 0,15, kil 0,15, çamur doygun (0,45). Belge değişmez: durum çalışmanın kendi katmanında tutulur,
 çalışma durunca arazi düzenleyicideki hâline döner.
 
 ### Nem toprağı değiştirir

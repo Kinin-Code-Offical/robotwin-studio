@@ -264,6 +264,8 @@ namespace RobotWin.Studio.World
             Simulator?.ClearObservers();
             Simulator = null;
             Circuit = null;
+            Physics?.EndRun();   // [e-toprak] the ruts, pits and heaps go: the ground is the editor's again
+            if (World?.Terrain is { } ground) ground.Run = null;
             Physics = null;
             if (ReferenceEquals(Perf.Solvers, this)) Perf.Solvers = null;
             if (State != SimState.Stopped)

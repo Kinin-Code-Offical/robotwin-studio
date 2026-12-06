@@ -9,7 +9,23 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>The world's terrain becomes the ground (shared with the editor: sculpting acts at once).</summary>
         private void ConfigureTerrain(WorldDocument world)
         {
-            if (world.Terrain is { } map) Scene.Terrain = new TerrainSurface(map);
+            if (world.Terrain is not { } map) return;
+            var surface = new TerrainSurface(map);
+            Scene.Terrain = surface;
+            // [e-toprak] loose ground keeps what the run does to it (ruts, pits, heaps, moisture) beside the map, never in it
+            if (surface.HasLooseGround) map.Run = _terrainRun = new TerrainRun(map);
+        }
+
+        private TerrainRun? _terrainRun;
+
+        /// <summary>[e-toprak] The run's ground (ruts, pits, heaps, moisture); null on rigid ground.</summary>
+        public TerrainRun? TerrainRun => _terrainRun;
+
+        /// <summary>[e-toprak] The run is over: the ground is the editor's again (call when the simulation stops).</summary>
+        public void EndRun()
+        {
+            if (_terrainRun is { } run && ReferenceEquals(run.Map.Run, run)) run.Map.Run = null;
+            _terrainRun = null;
         }
 
         /// <summary>

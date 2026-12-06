@@ -119,8 +119,28 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             c = c < 0 ? 0 : c >= Columns ? Columns - 1 : c;
             r = r < 0 ? 0 : r >= Rows ? Rows - 1 : r;
-            return _h[r * Columns + c];
+            return Hv(r * Columns + c);
         }
+
+        private TerrainRun? _run;
+
+        /// <summary>
+        /// [e-toprak] What the running simulation did to the ground (ruts, pits, heaps, moisture), read with the heights while it is
+        /// set; never saved or cloned. Setting or clearing it redraws the whole ground.
+        /// </summary>
+        public TerrainRun? Run
+        {
+            get => _run;
+            set
+            {
+                if (ReferenceEquals(_run, value)) return;
+                _run = value;
+                NotifyChanged(0, 0, Columns - 1, Rows - 1, true, false);
+            }
+        }
+
+        /// <summary>A vertex's height as the ground stands now: the map's, plus what the run did to it.</summary>
+        private float Hv(int i) => _run == null ? _h[i] : _h[i] + _run.Offset[i];
 
         /// <summary>Vertex range covering a world rectangle (clamped; may be empty).</summary>
         public (int C0, int R0, int C1, int R1) VertexRange(double x0, double y0, double x1, double y1)
@@ -154,7 +174,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             Cell(x, y, out int c, out int r, out double fx, out double fy);
             int i = r * Columns + c;
-            double h00 = _h[i], h10 = _h[i + 1], h01 = _h[i + Columns], h11 = _h[i + Columns + 1];
+            double h00 = Hv(i), h10 = Hv(i + 1), h01 = Hv(i + Columns), h11 = Hv(i + Columns + 1);
             return h00 + (h10 - h00) * fx + (h01 - h00) * fy + (h00 - h10 - h01 + h11) * fx * fy;
         }
 
@@ -165,7 +185,7 @@ namespace RobotTwin.CoreSim.Mechanics
             bool outX = u < 0 || u > Columns - 1, outY = v < 0 || v > Rows - 1;
             Cell(x, y, out int c, out int r, out double fx, out double fy);
             int i = r * Columns + c;
-            double h00 = _h[i], h10 = _h[i + 1], h01 = _h[i + Columns], h11 = _h[i + Columns + 1];
+            double h00 = Hv(i), h10 = Hv(i + 1), h01 = Hv(i + Columns), h11 = Hv(i + Columns + 1);
             double dx = ((h10 - h00) * (1 - fy) + (h11 - h01) * fy) / CellSize;
             double dy = ((h01 - h00) * (1 - fx) + (h11 - h10) * fx) / CellSize;
             return (outX ? 0 : dx, outY ? 0 : dy);
@@ -203,7 +223,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     var h = _h;
                     for (int i = 0; i < h.Length; i++)
                     {
-                        float v = h[i];
+                        float v = _run == null ? h[i] : h[i] + _run.Offset[i];
                         if (v < lo) lo = v;
                         if (v > hi) hi = v;
                     }

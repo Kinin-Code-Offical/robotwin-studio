@@ -5322,10 +5322,10 @@ asamalar:
     ayrinti: 'Dünyada toprak ve kum: granüler malzeme (Mohr–Coulomb ya da ayrık eleman), nem ve sıkışma; tekerleğin batması ve kayması (Bekker–Wong), kazılan ve dökülen kum; nem probu toprağın nemini okur. Bitti: bir tekerleğin batma derinliği ve çekiş kuvveti Bekker–Wong bağıntılarıyla karşılaştırılmış.'
     alan: Dünya
     oncelik: P3
-    kim: Fizik oturumu
-    durum: yapilacak
+    kim: Ana oturum
+    durum: kismen
     eski: 'Dünyada toprak yok:'
-    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+    not: '6 Aralık: üç oturumun bölüşümüyle ana oturuma geçti. Bitenler: toprağın durumu çalışmanın kendi katmanında (TerrainRun; belge değişmez, çalışma durunca arazi düzenleyicideki hâline döner); nem toprağı değiştiriyor (kumda kılcal kohezyon, Reece biçimiyle k_c de; kil doygunluğa doğru çamura); tekerlek iz bırakıyor, aynı yükle ikinci geçiş batmıyor; yeni katmanlar nemli kum ve kil. Durağan tekerleğin batması Bekker''in kapalı biçimine %8 içinde (SoilTests). Kalan: kazma ve dökme (Beverloo, yığılma açısına gevşeme), suyun toprağa geçmesi, nem probunun toprağı okuması, API (terrain.soil), nemin görünüşü. Tasarımı docs/gelistirici/tasarim/toprak.md.'
   - id: ses
     baslik: Motorların ve çarpmaların sesi
     ayrinti: 'Motorların (fırçalı, step, BLDC: devir ve yükle değişen ton), dişlilerin, pervanelerin ve çarpmaların (malzemeye ve hıza göre) sesi bilgisayarın hoparlöründen; dünyanın içinde konumlu (uzaklıkla azalan), mikrofon sensörü de duyar. Bugün ses yalnız buzzer''lardan geliyor. Bitti: bir step motorun tonu adım hızıyla, çarpmanın şiddeti hızla değişiyor; mikrofonun frekans tayfında motorun tonu görülüyor.'
