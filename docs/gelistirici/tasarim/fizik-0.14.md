@@ -105,3 +105,25 @@ Yol haritasında: `dalga-spektrum` (0.14, P2). Açık suda tek düzenli (Airy) d
 - dünyanın suyu denizini parametrelerinden alır, yüzeyin normali yüksekliğin eğiminden.
 
 Durum: bitti. Uygulamanın suyu çizimi (`WorldScene.Water.cs`, ana oturum) aynı denizi `WorldPhysics.ApplySea` ile kurmalı.
+
+## Boru ağları, pompa ve valf karakteristikleri {#boru-agi}
+
+Yol haritasında: `boru-agi` (0.14, P2). Yeni çözücü.
+
+**Model.** Rezervuarlar (sabit yük) ile talepli düğümler arasında borular, pompalar ve valfler; sıvının kararlı debileri ve yükleri. Her bağlantının debisi, üstündeki yük farkı için kendi yük kaybının tam tersi; düğümlerin yükleri süreklilik (her düğüme giren, talebine eşit) üzerinde Newton yöntemiyle, en çok ağın yük açıklığı kadar adımla:
+
+- boru: Darcy–Weisbach, h = (f·L/D + ΣK)·v²/(2g); f Colebrook–White'tan (Re 2000'in altında 64/Re, 4000'e dek ikisi yumuşakça karışır);
+- pompa: yük eğrisi H = H0 − c·Q² kapatma yükü ve serbest debisinden, devir oranıyla benzerlik yasaları (H0·n², serbest debi·n), geri dönmez (çek valf);
+- valf: Q = Kv·√(Δp/SG) (Q m³/h, Δp bar); açıklığa göre Kv: doğrusal x·Kvs, eşit yüzdeli Kvs·R^(x − 1) (R 50), hızlı açılan √x·Kvs.
+
+Kod: `Fluids/PipeNetwork.cs`.
+
+**Doğrulama.** `PipeNetworkTests`:
+
+- 10 mm, 10 m boruda 1 m yük altında yağ (Re ≈ 3): Hagen–Poiseuille milyonda bir içinde;
+- 50 mm, 100 m çelik boruda 10 m yük altında su (Re ≈ 106 000): Swamee–Jain'in açık debi formülü %2 içinde (ölçülen 4,174 L/s);
+- 5 m basan pompa ve valf: Q = √((H0 − Δz)/(c + k)), tam ve %70 devirde milyonda bir içinde; basamayacak kadar yavaş pompada akış yok;
+- valf karakteristikleri ve tanımı (Q = Kv·√(Δp/SG));
+- iki rezervuarlı, dört düğümlü halkalı ağ: her düğüm mikrolitre/saniye içinde dengede, her halkada yük kayıpları toplamı sıfır, özdeş paralel borular eşit paylaşır.
+
+Durum: bitti. Dünyaya ve API'ye bağlanması sonra (borunun dünyadaki gösterimi tasarım ister).
