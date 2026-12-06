@@ -1870,6 +1870,14 @@
    "type": "object"
   }
  },
+ "world.phase": {
+  "help": "{} → {species:[{species, boiled, evaporated, mist_formed, mist_evaporated, condensed_on_parts, dew, frost, dried, sublimated, frozen, melted: {kg, heat_j}, heat_taken_j, heat_given_j, vapour_in_kg, vapour_out_kg}]} — each species' phase changes since the world started, each with the mass that went and the latent heat it took or gave",
+  "params": {
+   "additionalProperties": false,
+   "properties": {},
+   "type": "object"
+  }
+ },
  "world.save": {
   "help": "{path} — yüklü dünyayı .rwworld olarak kaydeder (uygulamada açılır)",
   "params": {
@@ -1890,6 +1898,21 @@
   "params": {
    "additionalProperties": false,
    "properties": {},
+   "type": "object"
+  }
+ },
+ "world.vessel": {
+  "help": "{id} → {id, closed, pressure_pa, air_pa, vapour_pa, saturation_pa, relative_saturation, temperature_c, volume_l, boiling_point_c, vented} — a liquid's closed vessel now: its gas's pressure and its air and vapour parts, the vapour's saturation pressure and how near the headspace is to it, its temperature, volume and the liquid's boiling point at that pressure; closed false when the liquid is open to the room",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "description": "id"
+    }
+   },
+   "required": [
+    "id"
+   ],
    "type": "object"
   }
  }

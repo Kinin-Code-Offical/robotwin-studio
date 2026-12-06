@@ -21,9 +21,10 @@ namespace RobotTwin.CoreSim.Tests.Analysis
 
         /// <summary>
         /// An 8520 motor (Ø8.5 mm) running on a stand in a 4 m/s wind: its h is a cylinder's in cross flow, Hilpert's
-        /// Nu = 0.683·Re^0.466·Pr^⅓ = 22 at Re 2270, 68 W/m²K, within a factor of two on the 1.8 mm cells the render's budget
-        /// gives it (4.8 across; 44 measured, the lattice's own no-slip slowing the air beside it). The battery beside it, which
-        /// feeds it, takes its own h, and its thermal analysis cools by it.
+        /// Nu = 0.683·Re^0.466·Pr^⅓ = 22 at Re 2270, 68 W/m²K. On the 1.8 mm cells the render's budget gives it (4.8 across) the
+        /// wall law gave 44 (the lattice's own no-slip slows the air beside it); a part under eight cells across takes its shape's
+        /// correlation (Churchill–Bernstein here) at the air a diameter and a half ahead of it, within 15 % of Hilpert. The battery
+        /// beside it, which feeds it, takes its own h, and its thermal analysis cools by it.
         /// </summary>
         [Fact]
         public void AMotorInTheWindTakesItsHeatTransferFromTheAir()
@@ -51,7 +52,8 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             Assert.True(r.FlowConvection.TryGetValue(motor.Id, out double h), "the motor has an h from the air");
             double re = 4 * 0.0085 / AnalysisRun.AirViscosity, hilpert = 0.683 * Math.Pow(re, 0.466) * Math.Cbrt(AnalysisRun.AirPrandtl) * 0.026 / 0.0085;
             _out.WriteLine($"motor h {h:0.0} W/m²K (Hilpert {hilpert:0.0} at Re {re:0})");
-            Assert.InRange(h, hilpert / 2, hilpert * 2);
+            Assert.InRange(h, hilpert * 0.85, hilpert * 1.15);
+            Assert.Contains(r.AeroFrames[0].Notes, n => n.Contains("Churchill–Bernstein"));
 
             Assert.True(r.FlowConvection.ContainsKey(bat.Id), "the battery too");
             var heat = r.Thermal.FirstOrDefault(t => t.ObjectId == bat.Id);   // the one with a power channel

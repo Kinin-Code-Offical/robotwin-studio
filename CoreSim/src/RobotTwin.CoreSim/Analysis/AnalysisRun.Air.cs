@@ -916,14 +916,16 @@ namespace RobotTwin.CoreSim.Analysis
 
             // [cht] The air's heat transfer to each part: the last field frozen, the steady temperature around the parts held
             // warm solved implicitly on the same cells (the wall law across their surfaces, the boundary layer being finer than a
-            // cell), and each part's heat out over its wetted faces as h.
+            // cell), and each part's heat out over its wetted faces as h. A part under eight cells across is no shape to the grid:
+            // its h is its shape's correlation at the air coming at it, taken a diameter and a half ahead of it.
             if (s.Thermal && frames.Count > 0 && !cancel.IsCancellationRequested)
             {
-                var bodies = moving.Select(ap => ap.Part).ToList();
+                var bodies = moving.Select(ap => (ap.Part, Placed: ap.Part.Solid.Transformed(ap.Cn, ap.Qn), Turn: ap.Qn, ap.V)).ToList();
                 var label = (int[])owner.Clone();
                 // the parts that stand still, fixed or not, where they are
-                var placedParts = still.Select(sp => (sp.Part, Placed: sp.Part.Solid.Transformed(sp.C[0], sp.Q[0]))).Concat(fixedParts).ToList();
-                foreach (var (part, placed) in placedParts)
+                var placedParts = still.Select(sp => (sp.Part, Placed: sp.Part.Solid.Transformed(sp.C[0], sp.Q[0]), Turn: sp.Q[0]))
+                    .Concat(fixedParts.Select(fp => (fp.Part, fp.Placed, Turn: fp.Part.Orientation))).ToList();
+                foreach (var (part, placed, turn) in placedParts)
                 {
                     var b = placed.Bounds;
                     int bx0 = Math.Max(0, (int)Math.Floor((b.Min.X - origin.X) / dx) - 1), bx1 = Math.Min(nx - 1, (int)Math.Ceiling((b.Max.X - origin.X) / dx) + 1);
@@ -931,7 +933,7 @@ namespace RobotTwin.CoreSim.Analysis
                     int bz0 = Math.Max(0, (int)Math.Floor((b.Min.Z - origin.Z) / dx) - 1), bz1 = Math.Min(nz - 1, (int)Math.Ceiling((b.Max.Z - origin.Z) / dx) + 1);
                     if (bx1 < bx0 || by1 < by0 || bz1 < bz0) continue;   // outside the box
                     int kk = bodies.Count;
-                    bodies.Add(part);
+                    bodies.Add((part, placed, turn, Vec3.Zero));
                     ForBox(bx0, bx1, by0, by1, bz0, bz1, i =>
                     {
                         if (lbm.Solid[i] && label[i] < 0 && placed.Distance(Centre(i)) < 0) label[i] = kk;
@@ -980,18 +982,66 @@ namespace RobotTwin.CoreSim.Analysis
 
                 heat.Solve(1e-7, 4000, cancel);
                 var (q, wet) = heat.HeatOut(label, bodies.Count);
+                // the mean air (m/s, relative to a part moving at v) over the fluid cells in a box
+                (Vec3 Air, int Cells) AirIn(Vec3 lo, Vec3 hi, Vec3 v)
+                {
+                    int x0 = Math.Max(0, (int)Math.Floor((lo.X - origin.X) / dx)), x1 = Math.Min(nx - 1, (int)Math.Floor((hi.X - origin.X) / dx));
+                    int y0 = Math.Max(0, (int)Math.Floor((lo.Y - origin.Y) / dx)), y1 = Math.Min(ny - 1, (int)Math.Floor((hi.Y - origin.Y) / dx));
+                    int z0 = Math.Max(0, (int)Math.Floor((lo.Z - origin.Z) / dx)), z1 = Math.Min(nz - 1, (int)Math.Floor((hi.Z - origin.Z) / dx));
+                    var sum = Vec3.Zero;
+                    int count = 0;
+                    for (int z = z0; z <= z1; z++)
+                        for (int y = y0; y <= y1; y++)
+                            for (int x = x0; x <= x1; x++)
+                            {
+                                int i = lbm.Index(x, y, z);
+                                if (lbm.Solid[i]) continue;
+                                sum += new Vec3(lbm.Ux[i], lbm.Uy[i], lbm.Uz[i]) / toLat - v;
+                                count++;
+                            }
+
+                    return (count > 0 ? sum / count : Vec3.Zero, count);
+                }
+
                 var hs = new List<string>();
                 for (int k = 0; k < bodies.Count; k++)
                 {
+                    var (part, placed, turn, v) = bodies[k];
                     if (wet[k] == 0) continue;
                     double hk = rho * AirSpecificHeat * q[k] * dx / (dtL * wet[k]);   // lattice α·ΔT per face → W/m²K
+                    string law = string.Empty;
+                    var hsz = part.Size;
+                    double a3 = Math.Abs(hsz.X), b3 = Math.Abs(hsz.Y), c3 = Math.Abs(hsz.Z);
+                    double width = 2 * Math.Max(Math.Min(a3, b3), Math.Min(Math.Max(a3, b3), c3));
+                    if (width > 0 && width < 8 * dx)
+                    {
+                        // the air's direction round it, then the air a diameter and a half ahead of it on that line
+                        var bb = placed.Bounds;
+                        var pad = new Vec3(width, width, width);
+                        var (round, cells) = AirIn(bb.Min - pad, bb.Max + pad, v);
+                        if (cells > 0 && round.Length > 1e-6)
+                        {
+                            var centre = (bb.Min + bb.Max) * 0.5;
+                            var ahead = centre - round.Normalized() * ((bb.Max - bb.Min).Length / 2 + 1.5 * width);
+                            var span = new Vec3(dx, dx, dx);
+                            var (approach, n2) = AirIn(ahead - span, ahead + span, v);
+                            if (n2 == 0) approach = round;
+                            var (hc, name) = ForcedConvection.Part(part.Shape, hsz, turn, approach, AirViscosity, AirConductivity, AirPrandtl);
+                            if (hc > 0)
+                            {
+                                hk = hc;
+                                law = $" ({name}, {approach.Length:0.0} m/s)";
+                            }
+                        }
+                    }
+
                     if (!double.IsFinite(hk) || hk <= 0) continue;
-                    r.FlowConvection[bodies[k].ObjectId] = hk;
-                    hs.Add($"{bodies[k].Name} {hk:0.#}");
+                    r.FlowConvection[part.ObjectId] = hk;
+                    hs.Add($"{part.Name} {hk:0.#}{law}");
                 }
 
                 if (hs.Count > 0)
-                    frames[0].Notes.Add($"Akıştan ısı taşınımı (son alan donduruldu, kararlı sıcaklık örtük çözüldü, {heat.Iterations} yineleme; yüzeylerde duvar yasası), h W/m²K: " + string.Join(", ", hs) + ".");
+                    frames[0].Notes.Add($"Akıştan ısı taşınımı (son alan donduruldu, kararlı sıcaklık örtük çözüldü, {heat.Iterations} yineleme; yüzeylerde duvar yasası, sekiz hücreden dar parçalarda biçiminin bağıntısı), h W/m²K: " + string.Join(", ", hs) + ".");
             }
 
             return frames;

@@ -209,6 +209,16 @@ class RobotWinClient:
     def describe(self) -> dict:
         return self.call("world.describe")
 
+    def phase(self) -> List[dict]:
+        """Each species' phase changes since the world started (boiled, evaporated, mist, condensed, dew, frost, dried,
+        sublimated, frozen, melted), each as {kg, heat_j}, with the latent heat taken and given."""
+        return self.call("world.phase")["species"]
+
+    def vessel(self, id: str) -> dict:
+        """A liquid's closed vessel: pressure, the air and vapour in it, the vapour's saturation, volume and boiling point
+        at that pressure (closed False when the liquid is open to the room)."""
+        return self.call("world.vessel", id=id)
+
     def step(self, dt: float = 0.01, steps: int = 1, actions: Optional[List[dict]] = None,
              observe: Optional[Iterable[str]] = None, pace: Optional[float] = None,
              stop_on_failure: bool = False, events: bool = False) -> dict:

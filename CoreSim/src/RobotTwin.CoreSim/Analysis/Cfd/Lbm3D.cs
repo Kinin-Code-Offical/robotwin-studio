@@ -140,6 +140,77 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         public double Ux0 { get; set; }
 
         /// <summary>
+        /// [cfd-sinir] The density the x− face is held at (p = c_s²·ρ, lattice units), or NaN for the velocity inlet
+        /// (<see cref="Ux0"/>). Zou and He's pressure boundary (as Hecht and Harting give it for D3Q19): the five populations that
+        /// enter through the face are set after streaming from those that leave, so that the cell's density is the one given,
+        /// its velocity along the face nothing, and the flow through it whatever the pressures and the duct make it.
+        /// </summary>
+        public double InletDensity { get; set; } = double.NaN;
+
+        /// <summary>[cfd-sinir] The density the x+ face is held at, as <see cref="InletDensity"/>, or NaN for the zero-gradient outflow.</summary>
+        public double OutletDensity { get; set; } = double.NaN;
+
+        /// <summary>[cfd-sinir] The flow through the slice at <paramref name="x"/> (Σ ρ·u_x over its fluid cells: mass per step, lattice units).</summary>
+        public double FlowRate(int x)
+        {
+            double q = 0;
+            for (int z = 0; z < Nz; z++)
+                for (int y = 0; y < Ny; y++)
+                {
+                    int i = Index(x, y, z);
+                    if (!Solid[i]) q += Rho[i] * Ux[i];
+                }
+
+            return q;
+        }
+
+        /// <summary>[cfd-sinir] The mean pressure over the slice at <paramref name="x"/>'s fluid cells (c_s²·ρ, lattice units).</summary>
+        public double MeanPressure(int x)
+        {
+            double p = 0;
+            int n = 0;
+            for (int z = 0; z < Nz; z++)
+                for (int y = 0; y < Ny; y++)
+                {
+                    int i = Index(x, y, z);
+                    if (Solid[i]) continue;
+                    p += Rho[i] / 3.0;
+                    n++;
+                }
+
+            return n > 0 ? p / n : double.NaN;
+        }
+
+        /// <summary>
+        /// [cfd-sinir] Zou and He on an x face: the populations entering through it (side +1: the x− face, entering along +x;
+        /// −1: the x+ face) from the others, for density <paramref name="rho"/> and no velocity along the face.
+        /// </summary>
+        private static void ZouHeX(Span<double> f, double rho, int side)
+        {
+            double s0 = f[0] + f[3] + f[4] + f[5] + f[6] + f[15] + f[16] + f[17] + f[18];
+            double nxy = 0.5 * (f[3] - f[4] + f[15] - f[16] + f[17] - f[18]);
+            double nxz = 0.5 * (f[5] - f[6] + f[15] - f[16] - f[17] + f[18]);
+            if (side > 0)
+            {
+                double ux = 1 - (s0 + 2 * (f[2] + f[8] + f[10] + f[12] + f[14])) / rho, m = rho * ux;
+                f[1] = f[2] + m / 3;
+                f[7] = f[8] + m / 6 - nxy;
+                f[9] = f[10] + m / 6 + nxy;
+                f[11] = f[12] + m / 6 - nxz;
+                f[13] = f[14] + m / 6 + nxz;
+            }
+            else
+            {
+                double ux = -1 + (s0 + 2 * (f[1] + f[7] + f[9] + f[11] + f[13])) / rho, m = rho * ux;
+                f[2] = f[1] - m / 3;
+                f[8] = f[7] - m / 6 + nxy;
+                f[10] = f[9] - m / 6 - nxy;
+                f[12] = f[11] - m / 6 + nxz;
+                f[14] = f[13] - m / 6 - nxz;
+            }
+        }
+
+        /// <summary>
         /// [air] A box in still or moving ambient air instead of a wind tunnel: there is no inlet, and every face is a far
         /// field. A population entering along the ambient air's direction carries the ambient air
         /// (<see cref="AmbientX"/>, …); every other one enters at ambient pressure (ρ = 1) with the velocity the edge
@@ -371,6 +442,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             var src = _f;
             var dst = _g;
             double tau0 = Tau, cs = Smagorinsky, u0 = Ux0;
+            double rhoIn = InletDensity, rhoOut = OutletDensity;   // [cfd-sinir] NaN: the velocity inlet, the outflow
             int sponge = Sponge;
             bool spongeBottom = SpongeBottom;
             double tauSponge = Math.Max(tau0, 3 * SpongeViscosity + 0.5);
@@ -471,6 +543,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
 
                         bool inner = yzInner && x > 0 && x < nxL - 1;
                         int wb = wbL != null ? wbL[i] : -1;
+                        bool zouIn = false, zouOut = false;
                         for (int q = 0; q < 19; q++)
                         {
                             int j;
@@ -508,6 +581,20 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                                     int rx = Math.Max(0, Math.Min(nxL - 1, x - cxL[q])), ry = Math.Max(0, Math.Min(nyL - 1, y - cyL[q]));
                                     int r = (z * nyL + ry) * nxL + rx;
                                     fq[q] = solidL[r] ? srcL[oppL[q] * nL + i] : srcL[MirrorZ[q] * nL + r];
+                                    continue;
+                                }
+
+                                if (sx < 0 && !double.IsNaN(rhoIn))
+                                {
+                                    zouIn = true;   // [cfd-sinir] set below, once the populations leaving are in
+                                    fq[q] = 0;
+                                    continue;
+                                }
+
+                                if (sx >= nxL && !double.IsNaN(rhoOut))
+                                {
+                                    zouOut = true;
+                                    fq[q] = 0;
                                     continue;
                                 }
 
@@ -615,6 +702,9 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                             }
                         }
 
+                        // [cfd-sinir] the pressure faces, after streaming: the entering populations from the leaving ones
+                        if (zouIn) ZouHeX(fq, rhoIn, 1);
+                        if (zouOut) ZouHeX(fq, rhoOut, -1);
                         double rho = 0, mx = 0, my = 0, mz = 0;
                         for (int q = 0; q < 19; q++)
                         {

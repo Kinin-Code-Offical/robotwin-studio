@@ -379,7 +379,7 @@ Düzlük δ, parçanın kendi genel toleransından alınır: ISO 2768-2 K sını
 
 ## CFD sınır koşulları, akış bölgeleri ve basınç kaybı {#cfd-sinir}
 
-Durum: kısmen (6 Aralık). 2B çözücüde basınç sınırı ve kesit ölçüleri yapıldı.
+Durum: kısmen (6 Aralık). 2B çözücüde basınç sınırı ve kesit ölçüleri, 3B çözücüde x yüzlerinde basınç sınırı yapıldı.
 
 **Model** (`Analysis/Cfd/Lbm2D.cs`):
 
@@ -396,6 +396,27 @@ Durum: kısmen (6 Aralık). 2B çözücüde basınç sınırı ve kesit ölçül
 
 - 3B çözücüde (`Lbm3D`) basınç sınırı.
 - Kullanıcının tanımladığı akış bölgeleri; sınır koşullarının analizde ve API'de seçilmesi.
+- Uyarlanabilir çözünürlük (`LbmNest` bir başlangıç).
+- Akış kaynaklı titreşim.
+
+### 3B basınç yüzleri (cfd-sinir, ikinci adım)
+
+**Model** (`Analysis/Cfd/Lbm3D.cs`):
+
+- `InletDensity` ve `OutletDensity`: x− ve x+ yüzü verilen yoğunlukta tutulur (p = c_s²·ρ). NaN olduğunda eski davranış sürer: hız girişi (Ladd) ve sıfır gradyanlı çıkış.
+- Zou ve He'nin basınç sınırı, Hecht ve Harting'in D3Q19 biçimiyle. Akıştan sonra, yüzdeki hücrenin içeri giren beş dağılımı çıkan dağılımlardan kurulur: hücrenin yoğunluğu verilen değer, yüze paralel hızı sıfır; içeri doğru hız kütlenin dengesinden gelir. Enine momentum düzeltmeleri N_xy ve N_xz ile.
+- Geçiş, kenar hücrelerinin skaler yolunda ayrı bir adımdır. SIMD çekirdeği x = 0 ve x = nx − 1'e hiç dokunmaz; eşlik bozulmaz.
+- `FlowRate(x)`: kesitten geçen kütle debisi. `MeanPressure(x)`: kesitteki ortalama basınç.
+
+**Doğrulama** (`Lbm3DPressureTests`):
+
+- İki duvar arasında yalnız basınç farkıyla sürülen kanal: debi düzlem Poiseuille'in H³·Δp/(12·ν·L) değerine %0,04 içinde. Giriş ve çıkış debisi aynı; yüzlerin basıncı verilen değerde (tek duyarlıklı yoğunlukla altı basamak); ortadaki basınç doğrusal düşüşün ortasında.
+- SIMD ve skaler yol basınç yüzleriyle birebir aynı akışı verir.
+
+**Kalan.**
+
+- Kullanıcının tanımladığı akış bölgeleri; sınır koşullarının analizde ve API'de seçilmesi.
+- y ve z yüzlerinde basınç sınırı (bugün x yüzleri).
 - Uyarlanabilir çözünürlük (`LbmNest` bir başlangıç).
 - Akış kaynaklı titreşim.
 
@@ -517,8 +538,18 @@ Açık kafes yerine örtük kararlı hal. Havanın kafesteki yayınırlığı ç
 - Duvar yasasının kapalı biçimleri: alt tabakada α/y; y⁺ = 100'de u_τ/T⁺; alt tabaka sınırı y⁺ 12,17.
 - Düz levhada koşu ön kenardan hücre hücre artar; çözülmemiş laminer tabakanın iletkenliği Pohlhausen'e birebir.
 - Analizde 4 m/s rüzgârda standdaki 8520 motor (Ø8,5 mm): h 44 W/m²K; Hilpert'in silindiri 68. Yanındaki pil kendi h'sini (38,8) alır ve ısı analizi onu kullanır.
+- Bağıntılar (`ForcedConvectionTests`): Churchill–Bernstein Re 2270'te Hilpert'e %10, Churchill–Ozoe levhası havada Pohlhausen'in %1,8 altında (Prandtl düzeltmesi); Whitaker durgun havada Nu 2. Biçim, dönüş ve akış yönü doğru bağıntıyı ve uzunluğu seçer.
 
-**Sınır.** Bütçenin verdiği hücre parçanın dörtte biri kadarsa h düşük kalır (motor 0,65×): kafesin duvar yanındaki hızı ve dondurulmuş izdeki ılık hava. Bu yönde hata sıcaklığı yüksek gösterir. Daha ince ızgara farkı kapatır; çözülmüş tabakada sonuç Pohlhausen'dir.
+**Sınır ve geçiş.** Bütçenin verdiği hücre parçanın dörtte biri kadarsa duvar yasası h'yi düşük verir (motor 44, Hilpert 68): kafesin duvar yanındaki hızı ve dondurulmuş izdeki ılık hava. Bu yüzden:
+
+- Orta boyutu sekiz hücreden dar parça ağa biçim olarak sığmaz. h'si biçiminin bağıntısından gelir (`Analysis/Cfd/ForcedConvection.cs`):
+  - silindir enine akışta Churchill–Bernstein, ekseni boyunca Churchill–Ozoe levhası; ikisinden büyüğü;
+  - küre Whitaker;
+  - en ince kenarı orta kenarın üçte birinden az olan blok levha, akış yönündeki boyuyla Churchill–Ozoe (Re 5·10⁵'ten sonra karışık tabaka);
+  - öteki bloklar, akışa dik orta kenarı çaplı silindir (dünyanın kendi taşınımı gibi).
+- Yaklaşma hızı parçanın yanındaki hücreden değil, önünden alınır: önce çevresindeki havanın yönü, sonra o doğrultuda parçanın yarı köşegeni artı bir buçuk çap ilerideki hücrelerin ortalaması; parçanın kendi hızına göre.
+- Sekiz hücreyi aşan parçalarda duvar yasası kalır. Kayıt notu hangi parçanın bağıntıyla hesaplandığını yazar.
+- Motorun h'si artık Churchill–Bernstein'dan geliyor; Hilpert'e %15 içinde.
 
 ## Ayrıntılı CFD ile yapının çift yönlü bağlanması {#fsi}
 
