@@ -5616,7 +5616,7 @@ asamalar:
     durum: yapilacak
     kim: Test ve API oturumu
     dis: 'H B.11'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık (Test ve API oturumu): başlanmadı. Buharlaşan, yoğuşan ve donan kütlenin ve gizli ısının ayrı defteri sıvı ve buhar çözücüsünün içinde (Side chat''in alanı) tutulmalı; kapalı kapta basınç ve sıcaklık analizi de oradaki buhar modelinin üstüne kurulur. Side chat''e verilmesi önerilir.'
   - id: kumas-muhendislik
     baslik: 'Kumaşın mühendislik verileri'
     ayrinti: 'Gerilme ve şekil değiştirme haritası, bükülme enerjisi, yırtılma ve dikiş bağlantıları, kendisiyle çarpışma, şekil değiştirmiş ağın dışa aktarımı.'
@@ -5625,7 +5625,7 @@ asamalar:
     durum: yapilacak
     kim: Test ve API oturumu
     dis: 'H B.12'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık (Test ve API oturumu): başlanmadı. Gerilme ve şekil değiştirme haritası, bükülme enerjisi, yırtılma, dikiş bağlantıları, kendisiyle çarpışma ve şekil değiştirmiş ağın dışa aktarımı kumaş çözücüsünde (Mechanics/Cloth.cs) birkaç ayrı iş; 0.14''te sığmadı, taşınması önerilir.'
   - id: adaptif-adim
     baslik: 'Uyarlanabilir zaman adımı'
     ayrinti: 'Adım boyu hata tahmininden ayarlanır; doğruluk ile hız arasında kullanıcının seçtiği denge.'
@@ -6035,7 +6035,7 @@ asamalar:
     oncelik: P2
     durum: yapilacak
     kim: Test ve API oturumu
-    not: '6 Aralık''ta sigorta-kutusu''ndan ayrıldı: kapak kütlesi ve yuva iletimi için ölçülmüş değer gerekiyor.'
+    not: '6 Aralık''ta sigorta-kutusu''ndan ayrıldı: kapak kütlesi ve yuva iletimi için ölçülmüş değer gerekiyor. 6 Aralık (Test ve API oturumu): başlanmadı. Model hazır: HeatedWire.EndConductance telin uçlarını bugün ortama bağlıyor; uç kapakları ısı sığası olan bir düğüm olarak bu iletkenliğin öbür ucuna girecek, kapak da yuvaya ve havaya ısı verecek. Gereken ölçülmüş değerler: 5×20 cam sigortanın pirinç kapağının kütlesi ve yuvanın (klips ya da PCB yuvası) kapaktan iletkenliği; doğrulama için üreticinin ortalama erime eğrisinin orta bölgesinden sayısal noktalar (Littelfuse 217 / Schurter FST veri sayfalarında yalnız grafik; IEC 60127-2''nin %275''teki 10 ms–2 s penceresi çok geniş).'
 - id: s015
   surum: '0.15'
   ad: 'Paylaşım ve işbirliği'
