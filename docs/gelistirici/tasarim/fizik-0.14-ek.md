@@ -647,3 +647,27 @@ Durum: kısmen (6 Aralık). Klasik laminat teorisi yapıldı. Katman ayrılması
 - Katman ayrılması: katmanlar arası gerilme, kohezif ara yüz.
 - FEM'de kabuk elemanı olarak kullanılması.
 - Malzeme kütüphanesine kompozit katmanlar; API.
+
+### Biçimi verilmiş kanatla ayırıcı sınama (fsi)
+
+Kanada yapı çözülmeden konsolun uç yükü biçimi verildi; kaldırmanın nasıl düştüğü ölçüldü.
+
+| Ağ | Uç sehimi | Yöntem | Kaldırma (N/m) |
+|---|---|---|---|
+| D 20 hücre | 0 | — | 1,127 |
+| D 20 hücre | 0,82 mm | hücre altı, bağlantı kesirleri | 0,948 |
+| D 20 hücre | 5 mm | yeniden işaretlemeden (kesir doyuyor) | 1,161 |
+| D 20 hücre | 5 mm | yeniden işaretli | −1,081 |
+| D 40 hücre | 0 | — | 1,121 |
+| D 40 hücre | 0,82 mm | yeniden işaretli | 0,921 |
+| D 40 hücre | 5 mm | yeniden işaretli | −1,089 |
+
+Bulgular:
+
+- Hücreyi aşan sehimde kesir doyuyordu. `ElasticFlap2D.Remark` eklendi: kanat hücreleri bükülen yere yeniden işaretlenir, katıdan akışkana dönen hücreler dengede başlar. Bağlama her adımda yeniden işaretler. 5 mm'de kaba ve ince ağ %1 içinde aynı.
+- Hücre altı aktarım, ince ağın tepkisinin %90'ını veriyor.
+- İki ağ aynı şeyi söylüyor: 0,82 mm'de kaldırma 0,92–0,95'e iner, FSI1'in ima ettiği 0,764'e değil. Bükülmeye duyarlılık kıyasın yarısı. Yani fark bağlamanın sayısal aktarımında değil.
+- Kanadın boyu silindirin yüzeyinden ölçülüyor (x 0,2490 → 0,6 m, 0,351 m). Kirişte E' = E/(1 − ν²).
+- Açık: farkın kaynağı. Kıyastaki biçim ya da kanat çevresinde akışın çözümü olabilir.
+
+Sınama `FsiTests.PrescribedShapeDiagnostic`'te. Dakikalar sürdüğü için elle koşulur.

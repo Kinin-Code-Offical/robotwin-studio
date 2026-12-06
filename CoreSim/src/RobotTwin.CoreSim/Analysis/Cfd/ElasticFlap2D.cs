@@ -65,6 +65,41 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                     }
         }
 
+        /// <summary>
+        /// Its cells marked again where the bent flap now lies (a cell is the flap's when its centre is inside it), for a
+        /// deflection of a cell or more: cells it leaves become fluid at rest at the mean density, cells it takes become
+        /// solid. Returns how many cells changed.
+        /// </summary>
+        public int Remark()
+        {
+            int changed = 0;
+            for (int x = (int)Math.Floor(RootX); x <= (int)Math.Ceiling(TipX); x++)
+            {
+                if (x < 0 || x >= _lbm.Nx || x < RootX || x > TipX) continue;
+                double shift = ShiftAt(x);
+                for (int y = 0; y < _lbm.Ny; y++)
+                {
+                    int i = _lbm.Index(x, y);
+                    bool inside = y > BottomY - 0.5 + shift && y < TopY + 0.5 + shift;   // its centre between the bent faces
+                    if (inside == _lbm.Tracked![i] || (_lbm.Solid[i] && !_lbm.Tracked[i])) continue;   // as it was, or another solid
+                    changed++;
+                    if (inside)
+                    {
+                        _lbm.Solid[i] = true;
+                        _lbm.Tracked[i] = true;
+                    }
+                    else
+                    {
+                        _lbm.Solid[i] = false;
+                        _lbm.Tracked[i] = false;
+                        _lbm.SetCell(x, y, 1, 0, 0);
+                    }
+                }
+            }
+
+            return changed;
+        }
+
         /// <summary>The column's deflection in cells at a lattice x (0 at and before the root).</summary>
         public double ShiftAt(double x)
         {

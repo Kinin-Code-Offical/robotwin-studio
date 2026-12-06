@@ -86,6 +86,7 @@ namespace RobotTwin.CoreSim.Tests
             for (int k = 0; k < 30 && change > 1e-7; k++)
             {
                 change = flap.Update();
+                flap.Remark();   // a deflection past a cell moves the flap's cells, not only its links' fractions
                 _out.WriteLine($"  coupling {k}: tip {flap.TipDeflection * 1000:0.0000} mm, lift {lbm.BodyFy * 1000 * dx * dx * dx / (dt * dt):0.0000} N/m");
                 lbm.SetWallFractions(Fraction);
                 lbm.Step(2000 * cells / 20);
@@ -143,6 +144,60 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"rigid bar: drag {drag:0.000} N/m (14.29), lift {lift:0.0000} N/m (1.119)");
             Assert.InRange(drag, 14.29 * 0.98, 14.29 * 1.02);
             Assert.InRange(lift, 1.119 * 0.95, 1.119 * 1.05);
+        }
+
+        /// <summary>The lift (N/m) on Turek and Hron's cylinder and bar with the bar held in a given cantilever shape (tip m).</summary>
+        internal static (double Drag, double Lift) PrescribedShape(int cells, double tip, bool remark)
+        {
+            double dx = 0.1 / cells;
+            int ny = (int)Math.Round(0.41 / dx), nx = (int)Math.Round(2.5 / dx);
+            double umax = 0.05, ubar = 2.0 / 3 * umax, nu = ubar * cells / 20.0, dt = ubar * dx / 0.2;
+            var lbm = new Lbm2D(nx, ny, 3 * nu + 0.5, 0) { Bottom = LbmBoundary.Wall, Top = LbmBoundary.Wall, Right = LbmBoundary.Pressure, Smagorinsky = 0 };
+            lbm.InletProfile = y => { double eta = (y + 0.5) / ny; return 4 * umax * eta * (1 - eta); };
+            double L(double m) => m / dx - 0.5;
+            double ox = L(0.2), oy = L(0.2), r = 0.05 / dx;
+            var flap = new ElasticFlap2D(lbm, L(0.2 + Math.Sqrt(0.05 * 0.05 - 0.01 * 0.01)), L(0.6), L(0.19) + 0.5, L(0.21) - 0.5, dx, dt, 1000, 1);
+            flap.Mark();
+            for (int y = 0; y < ny; y++)
+                for (int x = 0; x < nx; x++)
+                    if ((x - ox) * (x - ox) + (y - oy) * (y - oy) <= r * r) lbm.Solid[lbm.Index(x, y)] = true;
+            int n = flap.Deflection.Length;
+            for (int k = 0; k < n; k++)
+            {
+                double xi = (k + 1.0) / n;
+                flap.Deflection[k] = tip * xi * xi * (3 - xi) / 2;   // a cantilever under a tip load
+            }
+
+            if (remark) flap.Remark();
+            lbm.SetWallFractions((x, y, q) => { double f = flap.Fraction(x, y, q); return double.IsNaN(f) ? Ray(x, y, Lbm2D.Cx[q], Lbm2D.Cy[q], ox, oy, r) : f; });
+            lbm.Initialise(0, 0);
+            lbm.Step(30000 * cells / 20);
+            double drag = 0, lift = 0, force = 1000 * dx * dx * dx / (dt * dt);
+            for (int k = 0; k < 10; k++)
+            {
+                lbm.Step(500 * cells / 20);
+                drag += lbm.BodyFx * force / 10;
+                lift += lbm.BodyFy * force / 10;
+            }
+
+            return (drag, lift);
+        }
+
+        /// <summary>
+        /// [fsi] What the flow does with a bar held bent (a cantilever's tip-load shape), coarse (D 20 cells) against fine (40):
+        /// measured 6 December: at a 0.82 mm tip the lift falls from 1.127 to 0.948 (coarse, the bend below a cell carried by
+        /// the links' fractions) and from 1.121 to 0.921 (fine); at 5 mm, its cells remarked, to −1.081 and −1.089. Coarse and
+        /// fine agree; both fall half as far per millimetre as Turek and Hron's FSI1 implies (1.119 → 0.764 at 0.82 mm).
+        /// Minutes long: run by hand.
+        /// </summary>
+        [Fact(Skip = "diagnostic, minutes long: run by hand")]
+        public void PrescribedShapeDiagnostic()
+        {
+            foreach (var (cells, tip, remark) in new[] { (20, 0.0, false), (20, 0.82e-3, false), (20, 5e-3, false), (20, 5e-3, true), (40, 0.0, false), (40, 0.82e-3, true), (40, 5e-3, true) })
+            {
+                var (d, l) = PrescribedShape(cells, tip, remark);
+                _out.WriteLine($"D {cells} cells, tip {tip * 1000:0.00} mm, remark {remark}: drag {d:0.000}, lift {l:0.0000} N/m");
+            }
         }
     }
 }
