@@ -264,13 +264,22 @@ float Occlusion(float2 px)
                  + AoMap.SampleLevel(LinearClamp, q + float2(-0.5, 1.5) * e, 0) + AoMap.SampleLevel(LinearClamp, q + float2(1.5, 1.5) * e, 0));
 }
 
+// [kurulum-arm64] A face whose picture coordinates do not change across it (one colour of a palette picture) has no
+// gradient: it reads the sharpest level, not whatever a rasterizer makes of 0/0 (ARM64's WARP took the smallest, the
+// picture's average colour)
+float4 Picture(Texture2D map, float2 uv, float2 d1, float2 d2)
+{
+    return any(d1) || any(d2) ? map.SampleGrad(Linear, uv, d1, d2) : map.SampleLevel(Linear, uv, 0);
+}
+
 float4 PS(PSIn i, bool front : SV_IsFrontFace) : SV_TARGET
 {
     ObjectData ob = Objects[i.Object];
     float4 base = ob.BaseColor;
+    float2 duv1 = ddx(i.Uv), duv2 = ddy(i.Uv);
     if (ob.HasTexture > 0.5)
     {
-        float4 t = Albedo.Sample(Linear, i.Uv);
+        float4 t = Picture(Albedo, i.Uv, duv1, duv2);
         base.rgb *= ToLinear(t.rgb);
         base.a *= t.a;
     }
@@ -289,10 +298,9 @@ float4 PS(PSIn i, bool front : SV_IsFrontFace) : SV_TARGET
     // comes from how the picture's coordinates run across the face (the mesh has no tangents: the picture is projected
     // per face), and the roughness follows the height.
     float3 dp1 = ddx(i.WorldPos), dp2 = ddy(i.WorldPos);
-    float2 duv1 = ddx(i.Uv), duv2 = ddy(i.Uv);
     if (ob.Relief.x > 0.5)
     {
-        float4 rm = ReliefMap.SampleGrad(Linear, i.Uv, duv1, duv2);
+        float4 rm = Picture(ReliefMap, i.Uv, duv1, duv2);
         float3 dp2perp = cross(dp2, n), dp1perp = cross(n, dp1);
         float3 T = dp2perp * duv1.x + dp1perp * duv2.x;
         float3 B = dp2perp * duv1.y + dp1perp * duv2.y;
