@@ -249,7 +249,7 @@ namespace RobotTwin.CoreSim.Sandbox
             }
         }
 
-        private static string MaterialOf(WorldObject o) => (o.Material ?? string.Empty).ToUpperInvariant() switch
+        private static string MaterialOf(WorldObject o) => (Analysis.Fem.UserMaterials.BaseOf(o.Material) ?? string.Empty).ToUpperInvariant() switch   // [malzeme-editor] a project material as its base
         {
             "KAUÇUK" or "KAUCUK" => "rubber",
             "AHŞAP" or "AHSAP" or "MDF" or "KONTRPLAK" => "wood",
