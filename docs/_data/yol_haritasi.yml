@@ -5465,8 +5465,12 @@ asamalar:
     ayrinti: 'Doğrusal burkulma yükleri ve biçimleri.'
     alan: FEM
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-06
+    commit: 5c6e5d06
+    kanit: 'BucklingTests: konsol kolon Euler''in π²EI/(4L²) yükünün %0,13 üstünde (10 294 N / 10 281 N), ikinci çift dokuz katın %1,5 altında, biçim 1 − cos(πx/2L)''ye 0,0009 içinde; ankastre–mafsallı Engesser''in %0,9 altında; çekilen çubuk burkulmaz; dayanım analizinde Burkulma türü; doğrulama satırı fem.buckling-1'
     kim: Fizik oturumu
+    baglanti: gelistirici/tasarim/fizik-0.14.md
     dis: 'H B.8'
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
   - id: fem-yorulma
