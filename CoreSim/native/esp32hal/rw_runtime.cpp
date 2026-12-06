@@ -324,9 +324,16 @@ void force_exit(Task* t) {
             ctx.ContextFlags = CONTEXT_CONTROL;
             if (GetThreadContext(t->thread, &ctx)) {
                 // Redirect it to _endthreadex so the CRT and the CLR see a normal thread exit.
+#if defined(_M_ARM64)
+                // [kurulum-arm64] ARM64: the stack stays 16-byte aligned (a call pushes no return address; it is in LR)
+                ctx.Sp = (ctx.Sp - 1024) & ~(DWORD64)15;
+                ctx.Pc = (DWORD64)(void*)&hijacked_exit;
+                ctx.Lr = 0;
+#else
                 DWORD64 sp = ((ctx.Rsp - 1024) & ~(DWORD64)15) - 8;
                 ctx.Rsp = sp;
                 ctx.Rip = (DWORD64)(void*)&hijacked_exit;
+#endif
                 if (SetThreadContext(t->thread, &ctx)) {
                     ResumeThread(t->thread);
                     if (WaitForSingleObject(t->thread, 2000) == WAIT_OBJECT_0) return;
