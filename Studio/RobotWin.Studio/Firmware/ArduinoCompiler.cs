@@ -420,6 +420,10 @@ namespace RobotWin.Studio.Firmware
                 result.Diagnostics.Add(new CodeDiagnostic(1, 0, true, first));
             }
 
+            // [uzun-yol] A toolchain in a folder too deep says "No such file" about its own headers: the cause comes first.
+            if (!result.Success && !cancel.IsCancellationRequested && ToolchainDepth.TooDeep(IsBundled(cli) ? BundledData() : DataFolder) is { } deep)
+                result.Diagnostics.Insert(0, new CodeDiagnostic(1, 0, true, $"Arduino derleyicisinin klasör yolu çok uzun: {deep.Length} karakter, en çok {deep.Max}"));
+
             result.Duration = watch.Elapsed;
             return result;
         }

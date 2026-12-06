@@ -14888,6 +14888,7 @@
   "{…} × Ø{…} mm, −{…} kPa: tutma kuvveti ≈ {…} N ({…} kg, 1.5 güvenlik katsayısıyla). Düz yüzeye dik oturmalı.": "{0} × Ø{1} mm, −{2} kPa: holding force ≈ {3} N ({4} kg with a safety factor of 1.5). Must sit perpendicular on a flat surface.",
   "{…} çakışma": "{0} interferences",
   "{…} kimlik çakışması": "{0} ID conflicts",
+  "Arduino derleyicisinin klasör yolu çok uzun: {…} karakter, en çok {…}": "The Arduino compiler's folder path is too long: {0} characters, at most {1}",
   "{…} çalıştırılıyor…": "Running {0}…",
   "{…} çalışırken {…}": "{0} running    {1}",
   "{…} çalışırken ölçülüyor…": "Measuring {0} while running…",

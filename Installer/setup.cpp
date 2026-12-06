@@ -87,6 +87,7 @@ struct ComponentInfo
     unsigned long long size;        // bytes of the .rwpack
     unsigned long long installed;   // bytes once unpacked
     unsigned files;
+    unsigned longest;               // [uzun-yol] the longest path it needs under the install folder (characters)
     const char* sha256;             // lower-case hex
 };
 
@@ -1091,6 +1092,10 @@ static int Pack(const std::wstring& dir, const std::wstring& out)
     return 0;
 }
 
+// [uzun-yol] No path longer than this opens here: the setup writes without "\\?\", and avr-gcc reaches its own headers
+// as "bin\..\lib\gcc\avr\<version>\..\..\..\..\avr\…" (measured: 258 characters work, 259 do not).
+static const size_t LongestPath = 258;
+
 // Writes a file, waiting out a short lock (an antivirus scan, the app's last moments).
 static bool WriteAll(const fs::path& target, const char* data, uint64_t n)
 {
@@ -1190,7 +1195,9 @@ static std::wstring Unpack(const fs::path& pack, const fs::path& dir, std::vecto
         SetAside(dir, backup, rel);   // [rollback] the previous version's file waits until the new one has started
         if (!WriteAll(target, data, size))
         {
-            err = Tx(L"yazılamadı (dosya kullanımda olabilir): ", L"could not write (the file may be in use): ") + target.wstring();
+            err = target.wstring().size() >= LongestPath
+                ? Tx(L"yazılamadı, yolu çok uzun: ", L"could not write, its path is too long: ") + target.wstring()
+                : Tx(L"yazılamadı (dosya kullanımda olabilir): ", L"could not write (the file may be in use): ") + target.wstring();
             break;
         }
 
@@ -1245,6 +1252,24 @@ static uint64_t FreeBytes(fs::path p)
     ULARGE_INTEGER free{};
     if (!p.empty() && GetDiskFreeSpaceExW(p.c_str(), &free, nullptr, nullptr)) return free.QuadPart;
     return UINT64_MAX;
+}
+
+// [uzun-yol] Each component knows the longest path it needs under the install folder (components.h); an update also sets
+// files aside in ".rollback\".
+static size_t FolderMax(const std::vector<const ComponentInfo*>& parts, bool update)
+{
+    size_t need = 0;
+    for (auto* p : parts) need = std::max<size_t>(need, p->longest);
+    size_t used = 1 + need + (update ? wcslen(L".rollback\\") : 0);
+    return used < LongestPath ? LongestPath - used : 0;
+}
+
+static std::wstring CheckFolderLength(const std::wstring& dir, const std::vector<const ComponentInfo*>& parts, bool update)
+{
+    size_t n = TrimSlashes(dir).size(), max = FolderMax(parts, update);
+    if (n <= max) return L"";
+    return std::wstring(Tx(L"Klasör yolu çok uzun: ", L"The folder's path is too long: ")) + std::to_wstring(n) +
+           Tx(L" karakter, en çok ", L" characters, at most ") + std::to_wstring(max) + L".";
 }
 
 static std::wstring CheckSpace(const Options& o, uint64_t unpacked, uint64_t existing, uint64_t download)
@@ -1474,6 +1499,8 @@ static std::wstring Install(const Options& o)
     for (auto* p : parts) ids += (ids.empty() ? L"" : L",") + std::wstring(p->id);
     Trace(L"RobotWin Studio " + std::wstring(AppVersion) + L" -> " + o.dir + L" [" + KindId(o.kind) + L": " + ids + L"; " + WhereId(o.where) + L"]");
     Previous prev = ReadPrevious(dir);
+    std::wstring tooLong = CheckFolderLength(o.dir, parts, prev.found);   // [uzun-yol] before anything is downloaded
+    if (!tooLong.empty()) return tooLong;
 
     // Where each file comes from: a folder (offline), this setup's folder, the download cache, else the release.
     bool sourceFolder = !o.source.empty() && !IsUrl(o.source);
@@ -2215,6 +2242,13 @@ static void StartInstall(HWND h)
     if (dir.empty() || !fs::path(dir).is_absolute())
     {
         MessageBoxW(h, Tx(L"Tam bir klasör yolu yazın (ör. C:\\RobotWin Studio).", L"Enter a full folder path (e.g. C:\\RobotWin Studio)."), AppName, MB_ICONWARNING);
+        return;
+    }
+
+    std::wstring tooLong = CheckFolderLength(dir, Chosen(g_opt), ReadPrevious(dir).found);   // [uzun-yol] on this page, not halfway
+    if (!tooLong.empty())
+    {
+        MessageBoxW(h, tooLong.c_str(), AppName, MB_ICONWARNING);
         return;
     }
 

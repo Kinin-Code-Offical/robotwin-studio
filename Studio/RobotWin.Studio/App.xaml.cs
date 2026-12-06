@@ -1080,6 +1080,7 @@ namespace RobotWin.Studio
                     if (!ok)
                     {
                         failures++;
+                        foreach (var d in build.Diagnostics.Take(3)) log.AppendLine("  " + d.Message);   // [uzun-yol] the cause before the compiler's log
                         log.AppendLine(build.Log);
                     }
                 }

@@ -126,6 +126,9 @@ if (-not $NoArduino) {
     $dest = Join-Path $parts "arduino\tools\arduino"
     New-Item -ItemType Directory -Force $dest | Out-Null
     Copy-Item -Recurse -Force (Join-Path $ready "*") $dest
+    # [uzun-yol] The AVR core's firmwares\ (the WiFi shield's and the USB chip's firmware sources) is used by neither the
+    # build nor the upload; its paths were the component's longest (175 characters under the install folder).
+    Get-ChildItem -Directory (Join-Path $dest "data\packages\arduino\hardware\avr\*\firmwares") -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
     Copy-Item -Force (Join-Path $root "tools\arduino-OKUBENI.txt") (Join-Path $dest "OKUBENI.txt")
 }
 
@@ -150,8 +153,8 @@ if (-not ($languages | Where-Object { $_.Id -eq 'tr' })) { $languages += [pscust
 
 function Write-Components($entries) {
     $lines = @('#pragma once', "#define RW_REPO L`"$Repo`"", 'static const ComponentInfo Components[] =', '{')
-    foreach ($e in $entries) { $lines += "    { L`"$($e.Id)`", L`"$($e.File)`", $($e.Size)ULL, $($e.Installed)ULL, $($e.Files)u, `"$($e.Sha256)`" }," }
-    $lines += '    { nullptr, nullptr, 0, 0, 0, nullptr }', '};', 'static const LanguageInfo Languages[] =', '{'
+    foreach ($e in $entries) { $lines += "    { L`"$($e.Id)`", L`"$($e.File)`", $($e.Size)ULL, $($e.Installed)ULL, $($e.Files)u, $($e.Longest)u, `"$($e.Sha256)`" }," }
+    $lines += '    { nullptr, nullptr, 0, 0, 0, 0, nullptr }', '};', 'static const LanguageInfo Languages[] =', '{'
     foreach ($l in $languages) { $lines += "    { L`"$($l.Id)`", L`"$($l.Name)`" }," }
     $lines += '    { nullptr, nullptr }', '};'
     [IO.File]::WriteAllLines((Join-Path $obj "components.h"), [string[]]$lines, (New-Object Text.UTF8Encoding $false))
@@ -182,8 +185,19 @@ foreach ($id in "app", "dotnet", "arduino", "occt") {
     $p = Start-Process -FilePath $packer -ArgumentList "--pack", "`"$dir`"", "`"$target`"" -Wait -PassThru -NoNewWindow
     if ($p.ExitCode -ne 0 -or -not (Test-Path $target)) { throw "$id paketlenemedi ($($p.ExitCode))" }
     $files = @(Get-ChildItem $dir -Recurse -File)
+    # [uzun-yol] the longest path the component needs under the install folder: its own files', and avr-gcc's reach to
+    # its headers and libraries ("bin\..\lib\gcc\avr\<version>\..\..\..\..\avr\…"); the setup refuses a folder too deep
+    $base = (Get-Item $dir).FullName.TrimEnd('\').Length + 1
+    $longest = [int]($files | ForEach-Object { $_.FullName.Length - $base } | Measure-Object -Maximum).Maximum
+    foreach ($gcc in @(Get-ChildItem -Directory -ErrorAction SilentlyContinue (Join-Path $dir "tools\arduino\data\packages\arduino\tools\avr-gcc"))) {
+        $ver = @(Get-ChildItem -Directory -ErrorAction SilentlyContinue (Join-Path $gcc.FullName "lib\gcc\avr"))
+        if ($ver.Count -eq 0 -or -not (Test-Path (Join-Path $gcc.FullName "avr"))) { continue }
+        $extra = ("\bin\..\lib\gcc\avr\" + $ver[0].Name + "\..\..\..\..").Length
+        $reach = [int](Get-ChildItem -Recurse -File (Join-Path $gcc.FullName "avr") | ForEach-Object { $_.FullName.Length - $base + $extra } | Measure-Object -Maximum).Maximum
+        if ($reach -gt $longest) { $longest = $reach }
+    }
     $entries += [pscustomobject]@{
-        Id = $id; File = $file; Size = (Get-Item $target).Length; Files = $files.Count
+        Id = $id; File = $file; Size = (Get-Item $target).Length; Files = $files.Count; Longest = $longest
         Installed = [long]($files | Measure-Object -Property Length -Sum).Sum
         Sha256 = (Get-FileHash -Algorithm SHA256 $target).Hash.ToLowerInvariant()
     }
