@@ -1,0 +1,400 @@
+# 0.14 API, başsız ve gerçek donanım tasarımları
+
+Yol haritasının 0.14 maddelerinden Test ve API oturumunun olanları. Her başlık bir madde; başlıktaki kimlik yol haritasındaki
+kimliktir. Bir tasarım şunları söyler: yöntem adları, parametrelerin ve yanıtın JSON şeması, hata yanıtları, davranış ve
+sınırlar, testler. 0.14 için kullanıcının onayı 6 Aralık'ta verildi ("devam et, sürümü bitir bir sonraki"): bölüm yazılır,
+kod hemen gelir. Bir madde bitince başlığın altındaki "Durum" satırı güncellenir.
+
+Aşamanın ölçütü: gerçek bir Arduino seri hattan simüle dünyayı sürüyor; gerçek bir robotun kaydı simülasyonla üst üste
+çiziliyor ve sapması raporlanıyor.
+
+Ortak kurallar (0.13'ten): hatalar `ApiException` biçiminde (`code`, `received`, `expected`, `suggestions`); her yeni yöntem
+`api.schema`'da görünür, iki dilde API belgesine satır olarak girer; MCP'ye `api` önekli araç olarak `mcp_schemas.json`'dan gelir.
+
+## Gerçek donanım ve dijital ikiz
+
+### Gerçek kart döngüde (seri hat) {#hil-seri}
+
+Yol haritasında: `hil-seri` (P1). Masadaki gerçek bir Arduino ya da ESP32, dünyadaki bir kartın yerine geçer: kartın pin
+çıkışları gerçek karttan gelir (motorları, servoları, LED'leri sürer), girişleri (sensörlerin gerilimleri, düğmeler) karta gider.
+
+**Hat protokolü RWHIL/1.** Çerçeve: `0xA5`, tür (1 bayt), uzunluk (1 bayt), yük, CRC-8 (polinom 0x07, tür+uzunluk+yük üstünde).
+Kayıp bayt bir sonraki `0xA5`'e kadar atlanır; bozuk çerçeve `crc_errors`'a sayılır.
+
+| Tür | Yön | Yük | Anlamı |
+|---|---|---|---|
+| `H` 0x48 | iki yön | sürüm, kart adı | merhaba; bağlantıda ilk çerçeve |
+| `D` 0x44 | kart → sim | pin, değer (0/1) | dijital çıkış |
+| `P` 0x50 | kart → sim | pin, görev (0–65535) | PWM |
+| `S` 0x53 | kart → sim | pin, darbe (µs) | servo |
+| `A` 0x41 | sim → kart | pin, değer (0–65535, Vref'e göre) | analog giriş |
+| `I` 0x49 | sim → kart | pin, değer (0/1) | dijital giriş |
+| `T` 0x54 | iki yön | sıra no, gönderenin saati (µs) | gecikme ölçümü (yankı) |
+
+**Kart tarafı.** `tools/hil/RobotWinHil/` Arduino kütüphanesi: `RobotWinHil.begin(Serial, 115200)`; `hil.digitalWrite`,
+`hil.analogWrite`, `hil.servo(pin, us)`, `hil.analogRead(pin)`, `hil.digitalRead(pin)`, `hil.poll()` (döngüde). Kart gerçek
+pinlerini de sürer; HIL yalnız aynısını hatta da yazar. Örnek çizim `examples/Follower`.
+
+**Simülasyon tarafı.** Çekirdekte `Hil/HilLink` (protokol, sayaçlar, gecikme) bir `IHilTransport` üstünde. Taşıyıcılar:
+seri port (`System.IO.Ports`), TCP (ESP32 Wi-Fi ya da köprü), bellek içi çift (testler). Dünyadaki kartın yazılımı koşmaz; pin
+yazmaları kartın pin durumuna kartın kendi yazılımı yazmış gibi girer, bu yüzden dünyadaki bütün kablolama (sürücüler, motorlar)
+olduğu gibi çalışır. Simülasyon her adımda kartın giriş pinlerinin değişenlerini (`A`, `I`) gönderir.
+
+**API.**
+- `hil.connect {board, port | tcp: "host:port", baud=115200, transport?: serial|tcp}` → `{connected, firmware, latency_ms}`.
+  Hatalar: `unknown_board`, `port_unavailable` (öneriler: bulunan portlar), `no_hello` (2 s içinde merhaba gelmedi).
+- `hil.status` → `{board, frames_in, frames_out, crc_errors, lost, latency_ms: {mean, p95, max}, last_frame_age_ms}`.
+- `hil.disconnect`.
+- `hil.ports` → bulunan seri portlar.
+- Olaylar: `hil.connected`, `hil.lost` (500 ms çerçeve gelmedi), `hil.latency` (p95 eşiği aşıldı).
+
+**Sınırlar.** Kart başına bir bağlantı; 115200 baudda saniyede ~2000 çerçeve. Pin dışı çevre birimleri (I²C, SPI) hatta yok.
+
+**Testler.** Bellek içi taşıyıcıda C# ile yazılmış bir "sanal kart" protokolü konuşur: PWM yazması dünyadaki motoru döndürür,
+simüle edilen potansiyometrenin gerilimi karta `A` olarak gider; CRC bozulması ve bayt kaybı sayılır; yankı gecikmesi ölçülür.
+Gerçek kartla doğrulama kullanıcının kartıyla (`d18-7`).
+
+### Donanımla gerçek zaman senkronu {#hil-zaman}
+
+Yol haritasında: `hil-zaman` (P1). Gerçek donanım bağlıyken simülasyon duvar saatine kilitlenir.
+
+- `sim.realtime {lock: bool, max_lag_ms=50}`; HIL bağlanınca kilit kendiliğinden açılır.
+- Koşucu adım başına duvar saatini bekler (simülasyon hızlıysa); geride kalırsa yetişmeye çalışmaz, gecikmeyi tutar.
+- `sim.realtime` yanıtı ve `hil.status`: `{locked, lag_ms, max_lag_ms, behind_s, slowest: {subsystem, ms_per_step}}`;
+  `slowest` `sim.profile`'dan gelir.
+- Olay `realtime.behind` (gecikme `max_lag_ms`'i ilk aştığında; geri dönünce `realtime.caught_up`).
+
+**Testler.** Yapay olarak yavaş bir alt sistemle (adım başına bekleme) gecikme büyür, olay gelir, en yavaş alt sistem doğru adlanır;
+hızlı dünyada simülasyon zamanı duvar saatinden %2'den fazla ayrılmaz.
+
+### Gerçek PLC'ye Modbus istemcisi {#hil-modbus-istemci}
+
+Yol haritasında: `hil-modbus-istemci` (P2). Simülasyon Modbus TCP istemcisi olarak gerçek bir PLC'nin giriş ve çıkışlarını okur
+ve yazar.
+
+- Çekirdekte `ModbusTcpClient`: işlev kodları 1, 2, 3, 4, 5, 6, 15, 16; zaman aşımı, yeniden bağlanma.
+- `modbus.client {host, port=502, unit=1, period_ms=20, map: [{plc: "coil:0" | "di:3" | "hr:10" | "ir:2", world: "<nesne>.<kanal>", dir: read|write, scale?}]}`:
+  `read` PLC'den dünyaya (PLC'nin çıkışı makineyi sürer), `write` dünyadan PLC'ye (sensörler PLC'nin girişine).
+- `modbus.client_status` → `{connected, polls, errors, last_error, round_trip_ms}`; `modbus.client_stop`.
+- Hatalar: `connect_failed`, `modbus_exception` (PLC'nin istisna kodu ve anlamı), `unknown_channel`.
+
+**Testler.** Çekirdeğin kendi `ModbusTcpServer`'ı "gerçek PLC" olur: bobin dünyadaki konveyörü çalıştırır, dünyadaki sensör PLC'nin
+giriş yazmacına yazılır; istisna kodu (geçersiz adres) hata olarak döner.
+
+### Gerçek kaydın simülasyonla karşılaştırılması {#ikiz-kayit}
+
+Yol haritasında: `ikiz-kayit` (P1, kısmen). CSV yapıldı (`analysis.compare`). Kalan: rosbag2 ve seri günlük, HTML'de üst üste grafik.
+
+- **rosbag2.** MCAP depolaması (ROS 2 Iron'dan bu yana varsayılan; sıkıştırmasız, zstd, lz4) ve sqlite3 (`.db3`). İletiler CDR'den
+  çözülür: `sensor_msgs/JointState`, `nav_msgs/Odometry`, `geometry_msgs/PoseStamped`, `geometry_msgs/Twist`,
+  `sensor_msgs/Imu`, `std_msgs/Float64|Float32|Int32|Bool`. Kanallar `/joint_states.position[kol]`, `/odom.pose.x` gibi adlanır.
+- **Seri günlük.** Arduino IDE'nin zaman damgalı satırları (`12:01:02.345 -> a=1 b=2`), Serial Plotter biçimi (`a:1,b:2`),
+  `t=<ms>` alanı olan satırlar. Zaman: satırdaki `t`/`millis` varsa o, yoksa damga.
+- `analysis.compare {path, format?: csv|mcap|db3|serial, topics?[], map?, …}` (var olan parametrelerle).
+- **HTML raporu.** `report.html`: kanal başına SVG grafiği (gerçek, simülasyon, fark), sapma tablosu; çevrimdışı açılır.
+
+**Testler.** Elle yazılmış küçük bir MCAP (sıkıştırmasız ve zstd) ve `.db3` dosyası `JointState` ile; seri günlüğün üç biçimi;
+HTML'nin her kanal için bir grafik içermesi.
+
+### Ölçüme göre parametre kalibrasyonu {#ikiz-kalibrasyon}
+
+Yol haritasında: `ikiz-kalibrasyon` (P2). Gerçek kayda en yakın simülasyonu veren parametreler bulunur.
+
+- `analysis.calibrate {recording, channels[], params: [{path, min, max, start?}], method: least_squares|bayes, budget=40, seconds?}`.
+- Amaç: kanalların RMS farklarının aralıklarına bölünmüş karelerinin toplamı (birimsiz).
+- `least_squares`: Levenberg–Marquardt, Jacobian sonlu farkla; `bayes`: var olan Bayes eniyileyicisi.
+- Yanıt: `{params: [{path, value, sigma}], residual, runs, history[]}`; `sigma` en iyi noktadaki Jacobian'dan
+  (`sqrt(diag((JᵀJ)⁻¹)·s²)`). Rapor `calibration.md`.
+
+**Testler.** Sürtünme katsayısı bilinen bir dünyanın kaydı, katsayı değiştirilmiş dünyada aranır: bulunan değer gerçeğine %3 içinde,
+`sigma` sıfırdan büyük.
+
+### Gerçek robotun canlı gölgesi {#ikiz-ros-canli}
+
+Yol haritasında: `ikiz-ros-canli` (P2).
+
+- `twin.shadow {object, source: ros, joints_topic=/joint_states, pose_topic?, map?}`: ROS 2 köprüsünden gelen eklem durumları ve
+  konum, dünyadaki nesnenin saydam bir kopyasını sürer (fizik dışı, temas etmez).
+- `twin.status` → `{joints: [{name, real, sim, diff}], pose_diff_m, age_ms}`; olay `twin.diverged` (eşik aşıldı).
+- Başsız resimde gölge `render.frame`'in `ghost` görünümüyle çizilir; uygulamadaki çizim ana oturuma bildirilir.
+
+**Testler.** Köprüye kaydedilmiş `JointState` iletileri verilir: gölgenin eklemleri iletiyle aynı, fark doğru, eşik olayı gelir.
+
+### Gerçek donanımla HIL doğrulaması {#d18-7}
+
+Yol haritasında: `d18-7` (P2). `hil-seri`, `hil-modbus-istemci` ve `hil-zaman`ın gerçek kartla denenmesi.
+Yazılımla yapılabilen kısım sanal karşılıklarla test edilir. Kullanıcının kartıyla deneme adımları
+docs/gelistirici/test/hil-dogrulama.md'ye yazılır (bağlantı, çizim, beklenen gecikme, kayıt). Gerçek kartta ölçülen gecikme
+sonuç olarak oraya girer.
+
+### Gerçek deney ve akademik kıyaslamalarla karşılaştırma {#d19-3}
+
+Yol haritasında: `d19-3` (P1, kısmen). Yayımlanmış veriyle karşılaştırmalar var. Kalan: kendi ölçümlerimiz.
+`ikiz-kayit` ile ölçüm dosyasından rapora giden yol hazır olur. Ölçüm düzeneği (motor ısınması, konnektör, kağıt) kullanıcının
+elindeki donanımı ister; adımları `12-dogrulama.md`'ye eklenir.
+
+### Dünyanın FMU olarak dışa aktarılması {#fmu-disa}
+
+Yol haritasında: `fmu-disa` (P2). Devre FMU'su var (`fmu-export`). Dünya için FMI 2.0 co-simulation FMU'su:
+
+- `world.export_fmu {path, inputs: ["motor1.voltage", …], outputs: ["imu.ax", …], step_s}`.
+- FMU'nun ikilisi (`binaries/win64`, `linux64`) dünya koşucusunu çalıştıran küçük bir yerel ara katman: başsız motoru ayrı süreçte
+  başlatır, JSON-RPC ile `fmi2DoStep`'i `sim.step`'e çevirir. Dünya dosyası FMU'nun `resources/` klasöründe.
+- `modelDescription.xml`: giriş ve çıkış değişkenleri birimleriyle.
+
+**Testler.** Dışa aktarılan FMU çekirdeğin kendi FMU yükleyicisiyle açılır, girişi yazılır, çıktısı aynı dünyanın doğrudan koşusuyla
+aynı.
+
+### Deneysel CSV ile ve analitik referansla karşılaştırma {#deney-csv-karsilastirma}
+
+Yol haritasında: `deney-csv-karsilastirma` (P1).
+
+- `analysis.overlay {channel, measured?: {path, time, column}, formula?: "<t'ye bağlı ifade>", runs?: experiment, path?: .svg|.png}`.
+- Grafikte: simülasyon (deney tekrarlarıyla %95 güven bandı), ölçüm, analitik eğri, farklar.
+- Yanıt: `{rms_vs_measured, rms_vs_formula, max_abs, within_band_fraction, figure}`.
+- İfade dili: `+ - * / ^`, `sin cos exp sqrt log abs`, sabitler `pi g`. Hatalı ifade `invalid_formula`.
+
+**Testler.** Sarkacın açısı küçük açı çözümüyle (`a*cos(2*pi*t/T)`), serbest düşme `0.5*g*t^2` ile.
+
+## Algılama
+
+### Radyo engelinde gerçek biçim {#e-radyo-engel}
+
+Yol haritasında: `e-radyo-engel` (P3). Bugün radyo engeli parçanın kutusu ve 3 cm'den küçük parçalar gölge yapmıyor.
+
+- Engel parçanın kendi fizik şekli (silindir, küre, birleşik gövde, dışbükey parçalar).
+- Kenar kırınımı: Fresnel–Kirchhoff bıçak kenarı (ITU-R P.526 yaklaşımı `J(ν) = 6.9 + 20 log(√((ν−0.1)²+1) + ν − 0.1)`).
+- Küçük parça (boyutu dalga boyunun birkaç katından küçük): kayıp boyutun dalga boyuna oranıyla.
+
+**Testler.** Metal levhanın kenarında gölge eğrisi ITU-R P.526 ile 1 dB içinde; 1 cm'lik çubuk 2,4 GHz'te bağlantıyı az
+zayıflatıyor, 30 cm'lik levha güçlü.
+
+### Sensör füzyonu ve gelişmiş algılama {#d11-12}
+
+Yol haritasında: `d11-12` (P3, kısmen). Alt maddeleri `fuzyon-ekf`, `fuzyon-slam`. Nesne algılama: `detector` sensörü kameranın
+gördüğü nesneleri kutularla verir (instance resminden; kaçırma olasılığı, kutu gürültüsü, sınıf karışıklığı).
+
+### GPS ve IMU füzyonu {#fuzyon-ekf}
+
+Yol haritasında: `fuzyon-ekf` (P2).
+
+- Çekirdekte `Ekf2D`: durum `[x, y, θ, v, b_ω, b_a]`. Tahmin IMU (dönüş hızı, ileri ivme) ile; düzeltme GPS (konum), odometri (hız).
+  Ölçüm gürültüsü yenilenme (innovation) dizisinden kestirilir (isteğe bağlı).
+- `fusion.ekf {imu, gps, odom?, duration_s, gps_outage?: [t0, t1], path?.csv}` → `{rms_m, max_m, track: {t[], est[], truth[], sigma[]}}`.
+
+**Testler.** Araç örnek dünyasında tahmin gerçeğe 1 m içinde; GPS kesilince hata ve `sigma` büyüyor, GPS dönünce iniyor.
+
+### 2B SLAM {#fuzyon-slam}
+
+Yol haritasında: `fuzyon-slam` (P3).
+
+- Çekirdekte `GridSlam`: olasılık ızgarası (log-odds), parçacık süzgeci (FastSLAM 1.0 benzeri, tarama eşleştirmeyle öneri).
+- `fusion.slam {lidar, odom, duration_s, resolution_m=0.05, particles=30, path?.png|.pgm}` → `{map_error_m, pose_rms_m, map}`.
+- Harita gerçeğiyle karşılaştırılır: gerçek ızgara dünyanın kesitinden; hata, haritadaki dolu hücrelerin en yakın gerçek
+  duvara ortalama uzaklığı.
+- ROS 2 köprüsü `/scan`, `/odom`, `/tf`'yi zaten yayımlıyor; `slam_toolbox` ile kullanım belgeye girer.
+
+**Testler.** Bir oda dünyasında harita gerçeğine 5 cm içinde.
+
+### Termal kamera sensörü {#termal-kamera}
+
+Yol haritasında: `termal-kamera` (P2).
+
+- Sensör türü `thermal_camera`: ışın kamerasının vurduğu yüzeyin sıcaklığı (parçanın ısıl alanı ya da düğümü),
+  yayıcılık (malzemeden), yansıyan ortam. Gürültü NETD (varsayılan 50 mK), çözünürlük (varsayılan 160 × 120), FOV.
+- Çıktı: sıcaklık matrisi (°C) ve `palette: iron|rainbow|gray` ile PNG; ölçeğin alt ve üst ucu otomatik ya da verilen.
+- `sensor.read` ve `render.frame {camera: <termal kamera>}`.
+
+**Testler.** Isıtılmış bir blok ile soğuk zemin: bloğun pikselleri bloğun sıcaklığında (gürültü sınırı içinde), zemin ortamda.
+
+## Mimari ve başarım
+
+### Gerçek fiziksel checkpoint {#gercek-checkpoint}
+
+Tasarımı 0.13'te (`api-0.13.md#gercek-checkpoint`). Uygulama sırası: katı gövdeler, eklemler, rastgele üreteçler, bekleyen komutlar
+(ilk aşama, bit bit devam testiyle); sonra devre, mikrodenetleyici belleği, ısı, sıvı, kablo, kumaş, plastik.
+Her alt sistem `ICheckpointable {Save(BinaryWriter), Load(BinaryReader)}`.
+
+### ESP32 hızlı modu Linux'ta {#esp32-linux}
+
+- Derleyici: `g++` ya da `clang++` (`-shared -fPIC`); çizim ve HAL kaynakları Windows'takiyle aynı, yalnız dışa aktarma ve
+  çağrı biçimi `#ifdef`'li.
+- Yükleme `dlopen`/`dlsym` (`NativeLibrary`); iki kart aynı çizimi ayrı kopyadan (`/tmp`'de kopya) yükler.
+- Yalıtılmış süreç POSIX paylaşılan bellek (`shm_open`) ve semaforla (`sem_open`).
+- Derleyici yoksa olay: nedeni ve paket adı (`apt install g++`).
+- Test: Linux CI işinde bir ESP32 örnek dünyası; seri çıktı ve pin zamanlaması Windows'taki altın izle aynı.
+
+### Simülasyon motoru ayrı süreçte {#per-surec}
+
+Masaüstü ve başsız aynı koşucuyu (`WorldRunner`) kullanır. İlk adım: uygulamanın `WorldSession`'ı ile `WorldRunner`'ın kurulumu tek
+bir kurucuda birleşir (bugün iki ayrı kod yolu, `basliksiz-esitlik`teki "Fizik" satırı). Ayrı süreç ikinci adım: motor
+`RobotWin.Headless --serve` olarak çalışır, uygulama durumu paylaşılan bellekten okur. `WorldSession*.cs` ana oturumun dosyaları:
+birinci adım onunla birlikte yapılır.
+
+### FMU ikilileri ve C# betikleri ayrı süreçte {#e-ayri-surec}
+
+- `RobotWin.Sandbox.exe`: FMU ikilisini ya da derlenmiş C# betiğini yükleyen küçük süreç; adlandırılmış boru üzerinden
+  `fmi2DoStep`/betik çağrıları. Düşük yetkili belirteç (Windows: kısıtlı belirteç, iş nesnesi, bellek sınırı).
+- Çökme simülasyonu düşürmez: olay `sandbox.crashed`, nesne "durdu" durumuna geçer.
+- Test: kasıtlı çöken bir FMU; uygulama ve koşu ayakta, olay geliyor.
+
+### Hızlı ve hassas çalışma modu {#h13}
+
+`sim.mode {fast|accurate}`: hızlı modda yazılım zaman dilimi büyür, temas alt adımları azalır, ısı ve sıvı seyrek; hassas modda
+tersi. Hangi ayarın ne kadar kazandırdığı `sim.profile`'dan. Fizik oturumuyla birlikte: fizik tarafındaki ayarlar ondan gelir.
+Test: engelden kaçan robot hızlı modda yazılım açıkken en az 3 kat gerçek zaman, sonucu (yol) hassas moddan %5 içinde.
+
+### Düşük donanımlı bilgisayarlarda performans ölçümü {#d13-3}
+
+Zayıf makine öykünmesi: `--perf-check` iş nesnesiyle 2 çekirdeğe ve %30 işlemci oranına sınırlanır (tools/scripts/weak_machine.ps1),
+bellek sınırı 4 GB. Her şablonun gerçek zaman oranı tabloya; asgari gereksinim belgeye (`kurulum`). Gerçek zayıf makinede ölçüm
+kullanıcının makinesiyle.
+
+### Başsız kamera görüntüsünün masaüstüyle eşdeğerliği {#d11-1}
+
+Başsızda GPU: Windows'ta başsız koşu Direct3D 11'i ekransız (WARP yedekli) kullanır; çizici `Render/GpuHost.cs` ana oturumun.
+Bu maddenin API tarafı: `render.frame {renderer: ray|gpu}`. GPU yoksa (Linux) ışın kamerası. Ana oturumla birlikte.
+
+### ESP32 hız iddialarının gerçek firmware ile doğrulanması {#d8-2}
+
+Kalan: hızlı modda hesap süresinin yongadaki karşılığı (çevrim tahmini: derlenmiş çizimin temel bloklarına Xtensa çevrim tablosu)
+ve gerçek bir ESP-IDF projesiyle ölçüm tablosu. İkincisi kullanıcının kartıyla.
+
+## Yapay zekâ ve deneyler
+
+### Projelerin yapay zekâ tarafından eksiksiz oluşturulması {#ai-proje-uretim}
+
+API'yle kurulan bir proje, uygulamada açılıp her özelliğiyle düzenlenebilmeli.
+
+- `project.validate {path}`: dosyaları uygulamanın yükleyicileriyle açar; eksik alan, bilinmeyen kimlik, kopuk bağlantı, uygulamada
+  düzenlenemeyecek (salt okunur kalacak) öğe listesi.
+- Test: API'yle kurulan örnek proje (devre, PCB, parça, montaj, dünya, yazılım) `project.validate`'den temiz geçer; uygulamanın
+  `--selftest` yolunda açılır.
+
+### Başsızda uçtan uca ürün tasarlama {#basliksiz-uretim}
+
+Gereksinimden teslim edilebilir projeye her adım başsızda. Eksik halkalar `basliksiz-esitlik.md`'de; bu sürümde kapanacaklar:
+montaj bağının eksen ve noktasını parçadan bulmak (`join` `kind: auto`), parametrik CAD işlemleri (`model.feature`: delik, cep,
+yuvarlatma, boolean) ve kısıtlar (`model.constrain`). Test: bir motor tutucu gereksinimden (ölçüler) API'yle tasarlanır, devresi ve
+PCB'si kurulur, montajı yapılır, dünyada koşar, `project.validate`'den geçer.
+
+### Yapay zekâ için ek görüntü kanalları {#ai-goruntu-kanallari}
+
+`render.frame {output: normal|material|visibility|motion|flow|field:<büyüklük>|wireframe}`:
+- `normal`: dünya çerçevesinde yüzey normali (RGB = (n+1)/2, ayrıca float dizi).
+- `material`: malzeme kimliği haritası ve sözlük.
+- `visibility`: nesne başına görünen piksel / toplam (kapanma oranı).
+- `motion` ve `flow`: iki kare arasındaki piksel hareketi (gövdelerin hızından), optik akış.
+- `field:temperature|stress|pressure`: piksel başına büyüklük.
+- `wireframe`: üçgen kenarları.
+
+**Testler.** Kürenin normal haritası analitik normalle; dönen diskin hareket alanı `ω × r` ile.
+
+### Büyük sonuç verisi ve bilimsel dosya biçimleri {#buyuk-veri}
+
+`analysis.export {path, format: csv|json|parquet|arrow|hdf5|vtu|xdmf|glb|stl|step, level: summary|stats|reduced|region|raw}`.
+- Parquet, Arrow ve HDF5: kendi yazıcılarımız (sütun başına düz kodlama, sıkıştırmasız); dosyalar testte pyarrow ve h5py
+  kuruluysa onlarla da okunur.
+- VTU/XDMF: ısı ve gerilme alanları düğümlerde; GLB/STL/STEP: geometri anı.
+- Her dosyada üst veri: birimler, koordinat sistemi, örnekleme, `run_id`.
+
+### İki deneyin karşılaştırılması {#deney-karsilastirma}
+
+`experiment_compare` (MCP) 0.13'te geldi. Kalan: aynı anda, aynı olayda ya da aynı çevrimde fark tablosu ve fark resmi.
+`experiment.diff {a, b, at: time|event|cycle, quantity: position|temperature|stress|motion}` → tablo ve `render.frame` biçiminde
+renkli fark resmi (iki koşunun aynı andaki sahneleri, fark ölçeği).
+
+### Paralel deneylerde kaynak yönetimi {#kaynak-yonetimi}
+
+Deney havuzu: `experiment.start` (arka planda) → `experiment_id`; `experiment.pause|resume|cancel|status`; bütçe
+`{cores, memory_mb, seconds}`; koşu sonuçları geldikçe (`partial`); başlamadan yük tahmini (`experiment.estimate`: bir koşunun ilk
+saniyesinden). Checkpointten devam `gercek-checkpoint`le.
+
+### Dünya düzeyinde Monte Carlo ve belirsizlik {#monte-carlo-dunya}
+
+`experiment` faktörlerine dağılım (`normal(μ,σ)`, `uniform`, `tolerance: ±`) ve `runs: N`. Rapor: başarı oranı (Wilson güven
+aralığı), başarısızlığa yol açan parametreler (lojistik regresyon katsayısı ve sıra korelasyonu), dağılım histogramları. Test: tek
+parametreye bağlı bilinen bir eşikte başarı oranı analitik değerine güven aralığı içinde.
+
+### Arızanın nedenini araştırma {#nedensel-ariza}
+
+`experiment.cause {run_id, event}`: olayın önceki olaylarla fiziksel bağ (aynı nesne, bağlı nesne, kablo/eklem komşuluğu) ve zaman
+sırasıyla zinciri; kesin neden (değiştirilince olay kalkıyor, karşılaştırmalı deneyle sınanmış) ile olası neden ayrılır;
+`verify: true` şüpheli parametreyi değiştiren karşılaştırmalı deneyi başlatır.
+
+### Otomatik mühendislik raporu {#otomatik-rapor}
+
+`report.build {path, format: html|pdf|md|json, sections?[]}`: amaç, proje, parçalar, sınır koşulları, modeller, çözücü ayarları,
+resimler, ölçümler, grafikler, arızalar, güvenilirlik raporu, teorik karşılaştırma. PDF kendi yazıcımızla (çekirdekteki PDF yazıcısı).
+
+### Yüksek seviyeli Python SDK {#python-sdk-2}
+
+`robotwin.World`, `robotwin.Experiment`, `robotwin.Run`, `robotwin.Report` sınıfları JSON-RPC'nin üstünde: `World.open()`,
+`w.objects["kol"].mass`, `w.run(seconds)`, `Experiment(...).add_factor(...).run()`, `run.channels["imu.ax"]` (NumPy dizisi),
+`run.render(t)`, `Report(run).save()`. Test: python/tests/test_sdk.py.
+
+### Çok amaçlı, kısıtlı ve sağlam tasarım optimizasyonu {#tasarim-optimizasyon-2}
+
+`experiment.optimize {objectives: [{metric, goal: min|max}], constraints: [{metric, op, value}], variables: [{path, min, max} | {path, choices}], robust?: {tolerances, runs}, fidelity?: [low, high]}`.
+NSGA-II; ayrık seçimler (kütüphane parçası); sağlamlık: her aday toleranslarla N kez, kötü durum ya da ortalama−kσ; çok doğruluklu:
+adaylar önce kısa ya da kaba ayarla elenir. Yanıt: Pareto kümesi, hassasiyet (sıra korelasyonu). Test: bilinen Pareto sınırlı
+analitik amaçlar (ZDT1) ve küçük bir dünya.
+
+### Otomatik regresyon testi üretimi {#regresyon-uret}
+
+`experiment.regression {run_id, out}`: başarısız ya da işaretlenmiş bir koşudan, aynı dünyayı ve tohumu kullanan, gözlenen
+hatayı denetleyen bir deney tanımı (`experiment.json`, `stop_when`, beklenen ölçüt) ve pytest dosyası yazar. Test: üretilen test
+hatalı dünyada düşer, düzeltilmiş dünyada geçer.
+
+### GPU hızlandırmalı toplu deneyler {#gpu-toplu-deney}
+
+Aynı dünyanın değişkenleri toplu koşar. Bu sürümde: koşucu havuzu çekirdeklere yayılır (paylaşılan dünya kurulumu, kopya başına
+durum), GPU yolu (katı gövde adımının hesaplama gölgelendiricisi) ayrı bir tasarım ister; burada ölçüt ve arayüz (`batch: true`)
+kurulur.
+
+### Otomatik malzeme ve model kalibrasyonu {#model-kalibrasyon}
+
+`ikiz-kalibrasyon`un aynısı, deney kaydı yerine laboratuvar verisiyle: çekme eğrisi (gerilme–birim şekil), ısınma eğrisi, sönüm.
+`material.calibrate {test: tensile|heating|damping, data: csv, params[]}` → bulunan değerler ve belirsizlik.
+
+### Sentetik eğitim verisi üretimi {#sentetik-veri}
+
+`dataset.generate {camera, frames, randomize: {light, camera_pose, materials, noise}, outputs: [rgb, depth, instance, boxes, pose6d], format: coco|yolo|numpy|hdf5|parquet, path}`.
+Rastgeleleştirme projeyi değiştirmez (her karede kopya sahne). Test: COCO JSON'un kutuları instance maskelerinin sınırlarıyla aynı;
+YOLO satırları normalize.
+
+### Başsız render: çok çekirdekte çizim ve patlatılmış görünüm {#render-kamera-kalan}
+
+- Işın kamerası satır blokları hâlinde `Parallel.For` ile çizer; sonuç tek çekirdekle bit bit aynı.
+- `render.frame {exploded: 0..1}`: montaj parçaları montaj merkezinden uzaklaştırılmış bir sahne kopyasında; koşunun gövdeleri
+  oynamaz.
+
+### Olay renderı: kayıt ayarı ve düğüm başına renk {#render-olay-kalan}
+
+- `sim.record {heat_hz, liquid_hz, cable_hz, cloth_hz, memory_mb}`; sınır dolunca seyreltme (her ikinci kare), olay `record.thinned`.
+- Gerilme ve sıcaklık düğüm başına (köşe rengi, üçgen içinde ara değer); parçanın tek rengi yalnız düğümsüz parçalar için.
+
+### Analiz katmanları: kalan büyüklükler {#analiz-katmanlari-kalan}
+
+`analysis.frame {layer: strain|heat_flux|pressure|principal_stress|current_density|voltage_drop|mode_shape:<n>|center_of_lift}`; çizgi
+katmanlarında (akım çizgisi, oklar) kapanma: gövdenin arkasında kalan kısım çizilmez (`occlude: true`).
+
+### Belge görüntüsü: kalan belgeler {#belge-goruntu-kalan}
+
+`doc.render {kind: schematic|pcb|pcb3d|drawing|assembly|ladder|fbd|scope|material_curve, format: svg|png|pdf}`; şemada semboller
+kütüphanenin çizimiyle. Çiziciler çekirdekte (SVG), PNG çekirdeğin raster çizicisiyle, PDF çekirdeğin PDF yazıcısıyla.
+
+### Görevi uygulamada seçip izlemek {#ai-gorev-kalan}
+
+Arayüz işi: uygulamanın arayüz tasarımı `arayuz.html#ai-gorev-kalan`'da; ana oturumun sayfalarına dokunduğu için ana oturumla
+birlikte. API tarafı: `task.open {path}` uygulamada açık oturuma görevi yükler, `task.status` bölüm, getiri, başarı.
+
+### Eğitimin videoları {#ai-rl-paralel-kalan}
+
+`rl.train {…, videos: {episodes: [first, best, last] | [n…], format: mp4|gif}}`: seçilen bölümler başsız videoyla kaydedilir,
+rapora bağlanır.
+
+### Başsız resim ile uygulamanın kaydının karşılaştırılması {#basliksiz-render-kumas-kalan}
+
+0.13'teki "Kalan 2" (nesne maskelerinin kesişim/birleşim ölçütü). Uygulamanın `--snapshot` öz denetimi ekransız çizer; fare ve
+ekran istemez. Ekranda gözle karşılaştırma ekran turları açılınca.
