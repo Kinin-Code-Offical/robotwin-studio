@@ -438,8 +438,35 @@ kütüphanenin çizimiyle. Çiziciler çekirdekte (SVG), PNG çekirdeğin raster
 
 ### Görevi uygulamada seçip izlemek {#ai-gorev-kalan}
 
-Arayüz işi: uygulamanın arayüz tasarımı `arayuz.html#ai-gorev-kalan`'da; ana oturumun sayfalarına dokunduğu için ana oturumla
-birlikte. API tarafı: `task.open {path}` uygulamada açık oturuma görevi yükler, `task.status` bölüm, getiri, başarı.
+Ana oturumun (6 Aralık'ta Test ve API oturumundan devralındı). Görev dosyası `python/robotwin/task.py`'nin biçimindedir; ödülü,
+başarısı ve başarısızlığı şimdiye dek yalnız Python'da hesaplanıyordu. Çekirdek de aynı dosyayı okur ve izler; uygulama ve API
+aynı izleyiciyi kullanır.
+
+**Çekirdek.** `Automation/TaskSpec.cs`: dosyayı okur, `load_task` gibi denetler (bilinmeyen anahtar, eksik dünya, gözlemsiz
+görev, bozuk ifade; hepsi birden). `TaskExpression.cs`: task.py'nin küçük dili (sayılar, adlar, `+ - * / ** %`, karşılaştırmalar,
+`and or not`, `a if c else b`, `abs min max sqrt exp log hypot clip sum mean`); başka hiçbir şey çalışmaz. `TaskTracker.cs`: her
+adımdan sonra değerleri okur (`<sensör>.<alan>[i]`, `pose:<nesne>.<alan>[i]`, `pin:`, nesne biçimi ve `reduce`), ödülü getiriye
+ekler, başarıyı ve başarısızlığı yargılar; bölüm başarıda, başarısızlıkta ya da `max_episode_steps`'te biter.
+
+**API.**
+- `task.open {path | task, world?, example?, seed?}`: görevin dünyasını `world.load` gibi yükler (dünya, tohum, yazılım,
+  sensörler, `load_options`), izlemeyi başlatır. Yanıt: `{name, world, dt, max_episode_steps, values[], reward, success, failure}`.
+  Kullanılamayan görev bütün sorunlarıyla `InvalidParams`.
+- Her `sim.step` çağrısı bölümün bir adımıdır; `world.reset` sonrakini başlatır. Bitmiş bölümde adımlar sayılmaz.
+- `task.status` → `{name, episode, step, return, ended: null | success | failure | steps, values {ad: sayı}, episodes [{episode,
+  steps, return, end, time_s}], success_rate, mean_return}`. `task.close` izlemeyi bırakır. Görev açık değilken `NotLoaded`.
+- Python: `Client.task_open`, `task_status`, `task_close`.
+
+**Uygulama.** Dünya sayfasında çalıştır düğmesinin okunda **Görev…**: görev dosyası seçilir, dünyası açılır (örnek ya da dosya).
+Çalışırken araç çubuğunun altında ince bir şerit: görevin adı, bölüm, adım, getiri ve son bölümler küçük işaretlerle (başarı,
+başarısızlık, adım sınırı) ve getirileriyle. Ajan dünyanın kendi denetleyicisidir (kartın kodu, betiği). Bölüm bitince dünya
+başa döner, sonraki bölüm tohum + 1 ile başlar; **Durdur** izlemeyi bitirir, şeridin × düğmesi görevi kapatır. Değerler
+uygulamanın dünya oturumundan okunur: konumlar, pinler ve dünyanın kendi sensörleri (adıyla). Görevin `sensors` listesindeki
+API sensörleri uygulamada eklenmez; onlara dayanan bir değer şeritte "—" görünür.
+
+**Testler.** Aynı görev dosyası ve aynı ifadeler Python'da ve çekirdekte aynı değeri verir (tablo testi); tohumlu iki bölümün
+getirisi ve sonu `task.status`'ta; bozuk görev bütün sorunlarıyla reddedilir; ifade dili dışındaki bir şey (öznitelik, çağrı)
+reddedilir.
 
 ### Eğitimin videoları {#ai-rl-paralel-kalan}
 
