@@ -238,3 +238,37 @@ Yol haritasında: `fem-yorulma` (0.14, P2): FEM sonucundan yüzey başına ömü
   - En kısa ömür, en yüksek gerilmenin S-N ömrüdür.
 
 Durum: bitti.
+
+## FEM plastikliği: karma pekleşme, yük yolu, artık gerilme {#fem-plastik}
+
+Yol haritasında: `fem-plastik` (0.14, P2): J2 plastikliği, izotropik ve kinematik pekleşme, geri dönüş, kalıcı şekil ve artık gerilme. Esnek gövdelerin plastik mafsal modelinin yerini alır.
+
+**Önceden vardı.** J2 plastikliği, izotropik doğrusal ya da ölçülmüş eğriyle pekleşme, radyal geri dönüş, tutarlı teğetle Newton, yükleyip bırakma, kalıcı şekil (`kalici-sekil-olcum`).
+
+**Eklenen.** `Analysis/Fem/ElasticModel.Plastic.cs`:
+
+- Karma pekleşme: `StructuralMaterial.KinematicShare` (0 izotropik … 1 kinematik).
+  - Akma yüzeyinin büyüklüğü pekleşmenin izotropik payıyla büyür: σy(α) = σy0 + (1 − k)(σ(α) − σy0).
+  - Merkezi (geri gerilme b) kinematik payla akışla birlikte kayar: Prager, Δb = Hk·Δγ·ξ/q; ξ = s − b, q onun von Mises'i.
+  - Geri dönüş ξ'yi akma yüzeyine indirir: Δγ = (q − σy)/(3μ + Hi + Hk). Teğet tüm pekleşmeyle kurulur (Simo–Hughes, kutu 3.2).
+  - Plastik iş, adımın ortasında σ:Δεp'dir.
+- Yük yolu: `SolvePlastic(f, tutulan, yol, adım, adımda)`. Yük sırayla yolun her çarpanına götürülür (yükle, ters çevir, bırak); her yakınsamış adım çağırana bildirilir.
+- Yolun tepesindeki gerilme ve sonunda kalan artık gerilme düğümlere aktarılır: her T10 elemanda dört Gauss noktasından geçen doğrusal alan köşelerde değerlendirilir, kenar ortalarında ortalanır.
+
+**Doğrulama.** `SpringbackTests`:
+
+- Bauschinger: 1,5σy'ye çekilip −1,5σy'ye itilen çubuk.
+  - Kinematik pekleşmede tam σmax − 2σy = −125 MPa'da yeniden akar ve −1,5σy/E − 0,5σy/H'de biter (%0 fark).
+  - İzotropik pekleşmede geri akmaz ve −1,5σy/E + 0,5σy/H'de biter.
+- Geri yaylanma: 100 × 10 × 10 mm çelik çubuk, uçlarında kiriş teorisinin kendi gerilmesiyle (dış liflerde σy) 1,4·My momentle bükülür. Kiriş teorisine göre:
+  - Yük altındaki eğrilik −%0,4 farklı.
+  - Bırakınca kalan eğrilik −%0,7 farklı (doğrulama satırı `fem.springback`).
+  - Dış lifteki artık gerilme ∓95,9 MPa (teori ∓100,5).
+
+**Kalan.**
+
+- Uygulamada açılması: dayanım analizinde yükleyip bırakan bir tür; kalıcı şekil ve artık gerilme görünümü.
+- Dünyadaki esnek gövdelerin plastik mafsal modelinin bu çözücüyle karşılaştırılması ya da yerine geçmesi.
+- Çekme deneyi eğrisinin ölçümle karşılaştırılması. Ölçülmüş eğriyle pekleşme `kalici-sekil-olcum`'da var; bükülen sacın ölçülmüş geri yaylanması ise bekliyor.
+
+Durum: kısmen.

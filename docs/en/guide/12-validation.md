@@ -273,6 +273,7 @@ What the step leaves grows as the motion gets quicker for its size: a pendulum's
 | <!--v:fem.cantilever-tip-->Cantilever tip deflection (Timoshenko) | 0.20156 mm | 0.19993 mm | −0.00163 mm | −0.81 % | −3 / +2 % |
 | <!--v:fem.tension-stress-->Tensile bar (steel, 100 × 10 × 10 mm, 1 kN): stress across the middle, F/A | 10.000 MPa | 10.000 MPa | 0 MPa | ≈0 % | ±2 % |
 | <!--v:fem.plastic-set-->The same bar pulled to 1.5 × its yield (250 MPa, hardening H 755 MPa) and let go: its permanent stretch (σ − σy)/H·L | 16562.50 µm | 16562.50 µm | 0 µm | ≈0 % | ±1 % |
+| <!--v:fem.springback-->A 100 × 10 × 10 mm steel bar bent by end moments of 1.4 × its first yield and let go: the curvature it keeps (beam theory, elastic–perfectly plastic: κy·c/ye − M/EI) | 0.214 1/m | 0.213 1/m | −0.002 1/m | −0.7 % | ±4 % |
 | <!--v:fem.measured-curve-->A steel bar with a measured stress–strain curve (250 MPa yield, 410 MPa top) pulled to 360 MPa: its strain against the curve's true strain there; it keeps all but σ/E | 1.3651 % | 1.3651 % | 0 % | ≈0 % | ±2 % |
 | <!--v:fem.tension-stretch-->Same, the end's stretch F·L/(E·A) | 5.0000 µm | 4.9979 µm | −0.0021 µm | −0.04 % | −3 / +1 % |
 | <!--v:fem.cantilever-root-->Cantilever root stress | 60.00 MPa | 60.06 MPa | +0.06 MPa | +0.11 % | ±5 % |

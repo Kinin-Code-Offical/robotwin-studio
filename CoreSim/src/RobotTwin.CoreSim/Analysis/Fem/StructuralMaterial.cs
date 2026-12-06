@@ -88,6 +88,13 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         public double Hardening => Math.Max(0, (Ultimate - Yield) / Math.Max(1e-3, Elongation - Yield / E));
 
         /// <summary>
+        /// [fem-plastik] The kinematic share of its hardening, 0…1: 0 the yield surface only grows (isotropic), 1 it only
+        /// moves with the flow (Prager's linear kinematic hardening: pulled past its yield, it yields again pushed 2σy below
+        /// the stress it reached, the Bauschinger effect); between, both.
+        /// </summary>
+        public double KinematicShare { get; set; }
+
+        /// <summary>
         /// [canli-mentese] Strain-life (Coffin–Manson): the fatigue ductility coefficient ε'f, the plastic strain amplitude
         /// that lasts one reversal; 0: the true strain at break, ln(1 + elongation).
         /// </summary>

@@ -273,6 +273,7 @@ Adımın bıraktığı hata, hareket boyuna göre hızlandıkça büyür: sarkac
 | <!--v:fem.cantilever-tip-->Konsol uç sehimi (Timoshenko) | 0,20156 mm | 0,19993 mm | −0,00163 mm | −0,81 % | −3 / +2 % |
 | <!--v:fem.tension-stress-->Çekme çubuğu (çelik, 100 × 10 × 10 mm, 1 kN): orta kesitte gerilme F/A | 10,000 MPa | 10,000 MPa | 0 MPa | ≈0 % | ±2 % |
 | <!--v:fem.plastic-set-->Aynı çubuk akmasının 1,5 katına çekilip bırakılınca (250 MPa, pekleşme H 755 MPa): kalıcı uzaması (σ − σy)/H·L | 16562,50 µm | 16562,50 µm | 0 µm | ≈0 % | ±%1 |
+| <!--v:fem.springback-->100 × 10 × 10 mm çelik çubuk ilk akmasının 1,4 katı uç momentleriyle bükülüp bırakılınca: kalan eğriliği (kiriş teorisi, elastik–tam plastik: κy·c/ye − M/EI) | 0,214 1/m | 0,213 1/m | −0,002 1/m | −0,7 % | ±%4 |
 | <!--v:fem.measured-curve-->Ölçülmüş gerilme–şekil değiştirme eğrisi olan çelik çubuk (akma 250 MPa, tepe 410 MPa) 360 MPa'ya çekilince: şekil değiştirmesi eğrinin oradaki gerçek şekil değiştirmesine karşı; σ/E dışında hepsini tutar | 1,3651 % | 1,3651 % | 0 % | ≈0 % | ±2 % |
 | <!--v:fem.tension-stretch-->Aynı, uç uzaması F·L/(E·A) | 5,0000 µm | 4,9979 µm | −0,0021 µm | −0,04 % | −3 / +1 % |
 | <!--v:fem.cantilever-root-->Konsol kök gerilmesi | 60,00 MPa | 60,06 MPa | +0,06 MPa | +0,11 % | ±5 % |

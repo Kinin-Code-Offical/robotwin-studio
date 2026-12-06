@@ -21,6 +21,14 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// <summary>The work that went into plastic flow (J): the part's heat.</summary>
         public double PlasticWork { get; set; }
 
+        /// <summary>
+        /// [fem-plastik] The stress (6 a node: xx, yy, zz, xy, yz, zx; Pa) at the path's peak and what is left at its end
+        /// (the residual stress once the load is gone), from the Gauss points' linear field in each element, averaged over a node's elements.
+        /// </summary>
+        public double[] LoadedStress { get; set; } = Array.Empty<double>();
+
+        public double[] ResidualStress { get; set; } = Array.Empty<double>();
+
         /// <summary>Iterations over all its increments, and whether every increment converged.</summary>
         public int Iterations { get; set; }
 
@@ -37,7 +45,19 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// Small strains; the material unloads elastically. Each increment's equilibrium by Newton's method on the radial
         /// return's consistent tangent (Simo and Taylor 1985), the tangent factored each iteration.
         /// </summary>
-        public PlasticSolution SolvePlastic(double[] f, bool[] fixedDof, int steps = 10, CancellationToken cancel = default)
+        public PlasticSolution SolvePlastic(double[] f, bool[] fixedDof, int steps = 10, CancellationToken cancel = default) =>
+            SolvePlastic(f, fixedDof, new[] { 1.0, 0.0 }, steps, null, cancel);
+
+        /// <summary>
+        /// [fem-plastik] Takes the part along a load path: from no load through each factor of <paramref name="path"/> in
+        /// turn (the load times it), <paramref name="steps"/> increments a leg; <paramref name="onStep"/> sees each
+        /// converged increment's factor and displacement. Mixed hardening (<see cref="StructuralMaterial.KinematicShare"/>):
+        /// the yield surface σy(α) grows by the isotropic share of the hardening and its centre, the back stress b, moves by
+        /// the kinematic share Hk along the flow (Prager: Δb = Hk·Δγ·ξ/q, ξ = s − b, q its von Mises); the return maps ξ
+        /// (Simo and Hughes 1998, box 3.2), its consistent tangent with the whole hardening. The loaded result is at the path's
+        /// largest factor, the permanent one at its end.
+        /// </summary>
+        public PlasticSolution SolvePlastic(double[] f, bool[] fixedDof, IReadOnlyList<double> path, int steps, Action<double, double[]>? onStep = null, CancellationToken cancel = default)
         {
             if (Stiffness == null) Assemble(cancel);
             var k = Stiffness!;
@@ -51,6 +71,12 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             var alpha = new double[ne * gp];
             var epTrial = new double[ep.Length];
             var alphaTrial = new double[alpha.Length];
+            // [fem-plastik] each Gauss point's back stress (the yield surface's centre, a deviator) and its trial, the
+            // trial's plastic work and the stress it leaves
+            var back = new double[ep.Length];
+            var backTrial = new double[ep.Length];
+            var workTrial = new double[alpha.Length];
+            var gpStress = new double[ep.Length];
             // each Gauss point's tangent this iteration: β (the deviator's scale) and γ̄ along its flow direction n
             var beta = new double[alpha.Length];
             var gbar = new double[alpha.Length];
@@ -58,6 +84,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             double lam = Material.Lame, mu = Material.ShearModulus, yield = Material.Yield, h = Material.Hardening;
             // [malzeme-editor] a measured curve's hardening (plastic strain against true stress) where the material has one
             var hard = HardeningTable(Material);
+            double kin = Math.Max(0, Math.Min(1, Material.KinematicShare)), iso = 1 - kin;
             double SigmaY(double a)
             {
                 if (hard == null) return yield + h * a;
@@ -77,6 +104,11 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 while (i < ps.Length && ps[i] < a) i++;
                 return i >= ps.Length ? 0 : Math.Max(0, (ss[i] - ss[i - 1]) / (ps[i] - ps[i - 1]));
             }
+
+            // [fem-plastik] the yield surface's size grows by the isotropic share; its centre moves by the kinematic one
+            double SigmaIso(double a) => yield + iso * (SigmaY(a) - yield);
+            double SlopeIso(double a) => iso * Slope(a);
+            double SlopeKin(double a) => kin * Slope(a);
 
             var u = new double[dofs];
             var fint = new double[dofs];
@@ -123,31 +155,41 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                         double tr = lam * (xx + yy + zz);
                         double sxx = tr + 2 * mu * xx, syy = tr + 2 * mu * yy, szz = tr + 2 * mu * zz, sxy = 2 * mu * xy, syz = 2 * mu * yz, szx = 2 * mu * zx;
                         double mean = (sxx + syy + szz) / 3;
-                        double dxx = sxx - mean, dyy = syy - mean, dzz = szz - mean;
-                        double norm = Math.Sqrt(dxx * dxx + dyy * dyy + dzz * dzz + 2 * (sxy * sxy + syz * syz + szx * szx));
-                        double q2 = Math.Sqrt(1.5) * norm;   // von Mises
+                        // [fem-plastik] the deviator relative to the yield surface's centre: ξ = s − b
+                        double dxx = sxx - mean - back[s], dyy = syy - mean - back[s + 1], dzz = szz - mean - back[s + 2];
+                        double rxy = sxy - back[s + 3], ryz = syz - back[s + 4], rzx = szx - back[s + 5];
+                        double norm = Math.Sqrt(dxx * dxx + dyy * dyy + dzz * dzz + 2 * (rxy * rxy + ryz * ryz + rzx * rzx));
+                        double q2 = Math.Sqrt(1.5) * norm;   // von Mises of ξ
                         int a = e * gp + q;
-                        double yieldNow = SigmaY(alpha[a]);
-                        for (int c = 0; c < 6; c++) epTrial[s + c] = ep[s + c];
+                        double yieldNow = SigmaIso(alpha[a]);
+                        for (int c = 0; c < 6; c++)
+                        {
+                            epTrial[s + c] = ep[s + c];
+                            backTrial[s + c] = back[s + c];
+                        }
+
                         alphaTrial[a] = alpha[a];
+                        workTrial[a] = 0;
                         beta[a] = 1;
                         gbar[a] = 0;
                         if (q2 > yieldNow * (1 + 1e-9) && norm > 0)   // past its surface by more than rounding: on it, it unloads elastically
                         {
-                            // radial return: Δγ = (q − σy(α))/(3μ + H), the deviator scaled back to the yield surface
-                            double dg = (q2 - yieldNow) / (3 * mu + Slope(alpha[a]));
-                            // [malzeme-editor] on a measured curve: Newton on q − 3μ·Δγ − σy(α + Δγ) = 0
+                            // radial return: Δγ = (q − σy(α))/(3μ + Hi + Hk), ξ scaled back to the yield surface
+                            double hk = SlopeKin(alpha[a]);
+                            double dg = (q2 - yieldNow) / (3 * mu + SlopeIso(alpha[a]) + hk);
+                            // [malzeme-editor] on a measured curve: Newton on q − (3μ + Hk)·Δγ − σy(α + Δγ) = 0
                             if (hard != null)
                                 for (int it = 0; it < 30; it++)
                                 {
-                                    double res = q2 - 3 * mu * dg - SigmaY(alpha[a] + dg);
+                                    double res = q2 - (3 * mu + hk) * dg - SigmaIso(alpha[a] + dg);
                                     if (Math.Abs(res) <= 1e-12 * q2) break;
-                                    dg = Math.Max(0, dg + res / (3 * mu + Slope(alpha[a] + dg)));
+                                    dg = Math.Max(0, dg + res / (3 * mu + hk + SlopeIso(alpha[a] + dg)));
                                 }
 
-                            double hNow = Slope(alpha[a] + dg);
-                            double scale = 1 - 3 * mu * dg / q2;
-                            double nx = dxx / norm, ny = dyy / norm, nz = dzz / norm, nxy = sxy / norm, nyz = syz / norm, nzx = szx / norm;
+                            double hNow = SlopeIso(alpha[a] + dg) + hk;
+                            double cut = 3 * mu * dg / q2;   // the stress loses 2μ·Δεp = (3μΔγ/q)·ξ
+                            double scale = 1 - cut;
+                            double nx = dxx / norm, ny = dyy / norm, nz = dzz / norm, nxy = rxy / norm, nyz = ryz / norm, nzx = rzx / norm;
                             double flow = Math.Sqrt(1.5) * dg;   // Δεp = √(3/2)·Δγ·n
                             epTrial[s] += flow * nx;
                             epTrial[s + 1] += flow * ny;
@@ -155,22 +197,42 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                             epTrial[s + 3] += flow * nxy;
                             epTrial[s + 4] += flow * nyz;
                             epTrial[s + 5] += flow * nzx;
+                            // the centre moves along the flow: Δb = Hk·Δγ·ξ/q
+                            double move = hk * dg / q2;
+                            backTrial[s] += move * dxx;
+                            backTrial[s + 1] += move * dyy;
+                            backTrial[s + 2] += move * dzz;
+                            backTrial[s + 3] += move * rxy;
+                            backTrial[s + 4] += move * ryz;
+                            backTrial[s + 5] += move * rzx;
                             alphaTrial[a] = alpha[a] + dg;
+                            // the work of the flow, σ:Δεp at the increment's middle: the surface's size over it and its centre
+                            double bm = 0.5 * move;
+                            workTrial[a] = 0.5 * (SigmaIso(alpha[a]) + SigmaIso(alpha[a] + dg)) * dg
+                                + flow * ((back[s] + bm * dxx) * nx + (back[s + 1] + bm * dyy) * ny + (back[s + 2] + bm * dzz) * nz
+                                          + 2 * ((back[s + 3] + bm * rxy) * nxy + (back[s + 4] + bm * ryz) * nyz + (back[s + 5] + bm * rzx) * nzx));
                             beta[a] = scale;
-                            gbar[a] = 3 * mu / (3 * mu + hNow) - (1 - scale);
+                            gbar[a] = 3 * mu / (3 * mu + hNow) - cut;
                             dir[6 * a] = nx;
                             dir[6 * a + 1] = ny;
                             dir[6 * a + 2] = nz;
                             dir[6 * a + 3] = nxy;
                             dir[6 * a + 4] = nyz;
                             dir[6 * a + 5] = nzx;
-                            sxx = mean + dxx * scale;
-                            syy = mean + dyy * scale;
-                            szz = mean + dzz * scale;
-                            sxy *= scale;
-                            syz *= scale;
-                            szx *= scale;
+                            sxx -= cut * dxx;
+                            syy -= cut * dyy;
+                            szz -= cut * dzz;
+                            sxy -= cut * rxy;
+                            syz -= cut * ryz;
+                            szx -= cut * rzx;
                         }
+
+                        gpStress[s] = sxx;
+                        gpStress[s + 1] = syy;
+                        gpStress[s + 2] = szz;
+                        gpStress[s + 3] = sxy;
+                        gpStress[s + 4] = syz;
+                        gpStress[s + 5] = szx;
 
                         for (int b = 0; b < _npe; b++)
                         {
@@ -244,7 +306,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 return kt;
             }
 
-            // the plastic work of an increment: σ̄ (the yield stress over it) times its plastic strain, by volume
+            // the plastic work of an increment: σ:Δεp at its middle (below), by volume
             double IncrementWork()
             {
                 double sum = 0;
@@ -254,20 +316,24 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     for (int q = 0; q < gp; q++)
                     {
                         int a = e * gp + q;
-                        double d = alphaTrial[a] - alpha[a];
-                        if (d <= 0) continue;
+                        if (workTrial[a] == 0) continue;
                         double det = Gradients(el, rules[q], n, dn, g);
-                        sum += weights[q] * Math.Abs(det) * (yield + h * (alpha[a] + d / 2)) * d;
+                        sum += weights[q] * Math.Abs(det) * workTrial[a];
                     }
                 }
 
                 return sum;
             }
 
-            double[] loaded = Array.Empty<double>();
-            for (int step = 1; step <= 2 * steps; step++)
+            double[] loaded = Array.Empty<double>(), loadedStress = Array.Empty<double>();
+            double peak = -1, from = 0;
+            steps = Math.Max(1, steps);
+            int legs = path.Count;
+            for (int step = 1; step <= legs * steps; step++)
             {
-                double lambda = step <= steps ? (double)step / steps : (double)(2 * steps - step) / steps;
+                int leg = (step - 1) / steps;
+                double to = path[leg], lambda = from + (to - from) * ((step - 1) % steps + 1) / steps;
+                if (step % steps == 0) from = to;
                 bool done = false;
                 for (int it = 0; it < 60 && !done; it++)
                 {
@@ -306,7 +372,14 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 work += IncrementWork();
                 Array.Copy(epTrial, ep, ep.Length);
                 Array.Copy(alphaTrial, alpha, alpha.Length);
-                if (step == steps) loaded = (double[])u.Clone();
+                Array.Copy(backTrial, back, back.Length);
+                onStep?.Invoke(lambda, u);
+                if (Math.Abs(lambda) > peak)
+                {
+                    peak = Math.Abs(lambda);
+                    loaded = (double[])u.Clone();
+                    loadedStress = NodalStress(gpStress, gp);
+                }
             }
 
             // each node's equivalent plastic strain: its elements' Gauss points averaged
@@ -334,7 +407,49 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             result.PlasticStrain = nodal;
             result.MaxPlasticStrain = most;
             result.PlasticWork = work;
+            result.LoadedStress = loadedStress;
+            result.ResidualStress = NodalStress(gpStress, gp);
             return result;
+        }
+
+        /// <summary>
+        /// [fem-plastik] Nodal stress from the Gauss points': in each quadratic element the linear field through its four
+        /// points (point j at Lj = a, the others b: σj = (a − b)·cj + b·Σc, so Σc = Σσ and cj = (σj − b·Σσ)/(a − b)), its
+        /// corners cj and its edges' middles their mean; a linear element its one point; averaged over a node's elements.
+        /// </summary>
+        private double[] NodalStress(double[] gpStress, int gp)
+        {
+            int nn = Mesh.Nodes.Count;
+            var s = new double[nn * 6];
+            var count = new int[nn];
+            double ga = Gauss4[0][0], gb = Gauss4[0][1];
+            var c = new double[4];
+            for (int e = 0; e < Mesh.Elements.Count; e++)
+            {
+                var el = Mesh.Elements[e];
+                for (int k = 0; k < 6; k++)
+                {
+                    if (gp == 4)
+                    {
+                        double sum = 0;
+                        for (int j = 0; j < 4; j++) sum += gpStress[(e * 4 + j) * 6 + k];
+                        for (int j = 0; j < 4; j++) c[j] = (gpStress[(e * 4 + j) * 6 + k] - gb * sum) / (ga - gb);
+                    }
+                    else
+                        for (int j = 0; j < 4; j++) c[j] = gpStress[e * gp * 6 + k];
+
+                    for (int a = 0; a < _npe; a++)
+                        s[el[a] * 6 + k] += a < 4 ? c[a] : 0.5 * (c[TetMesh.Edges[a - 4, 0]] + c[TetMesh.Edges[a - 4, 1]]);
+                }
+
+                foreach (int node in el) count[node]++;
+            }
+
+            for (int i = 0; i < nn; i++)
+                if (count[i] > 0)
+                    for (int k = 0; k < 6; k++)
+                        s[i * 6 + k] /= count[i];
+            return s;
         }
 
         /// <summary>

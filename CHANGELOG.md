@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Kinematic hardening, load paths and residual stress in FEM plasticity (fem-plastik, part):**
+  - The J2 plasticity solver has mixed isotropic and kinematic hardening (Prager's back stress, a material's kinematic share).
+  - It takes any load path: loaded, reversed, let go.
+  - It gives the stress at the peak and the residual stress after.
+  - Checks:
+    - A bar pulled to 1.5σy and pushed back yields again at exactly σmax − 2σy (the Bauschinger effect) with kinematic hardening, and does not yield back with isotropic.
+    - A bar bent past its yield by end moments keeps beam theory's curvature to 0.7 % and its residual outer-fibre stress (σy − m·σy) to 2 % of σy. New validation row.
+  - Still to do: the analysis in the app and the world's flexible bodies.
 - **Fatigue life map (fem-yorulma):** the strength analysis's results have a **Life** view. It shows each point's cycles to failure when the loads are repeated, from nothing to their peak or reversed, taken from the S-N curve, with the mean stress taken in by Goodman's line. The view writes the shortest life. A steel's endurance edge comes out at Se reversed and at 2·Se·σu/(Se + σu) from nothing to the peak. In a bent bar the pulled fibre wears faster than the pressed one when the load comes and goes (7·10⁴ cycles against none), and both alike when it reverses.
 - **Circuit noise analysis (gurultu-analizi):** `circuit.noise` gives a draft circuit's noise density at an output and referred to an input, its RMS over a band, and how much each part and each kind of noise makes. It includes resistors' thermal noise at their own temperature, diodes' and transistors' shot noise, MOSFET channels' thermal noise and 1/f noise, and op-amps' input voltage and current noise with their 1/f corners from the data sheets (LM358, LM324, NE5532, TL072, MCP6002). One adjoint solve a frequency gives every source's share. `circuit.ac` gives the frequency response through the API, as the circuit page's AC analysis does. Checked against 4kTR, kT/C, 2qI·r_d, ⁸⁄₃kT·g_m and an NE5532 amplifier's noise-gain formula.
 - **Linear buckling (fem-burkulma):** the strength analysis has a **Buckling** kind. It reports the factors by which the loads buckle the part (the lowest four), and draws the first buckling shape. The geometric stiffness of the loads' stress is ∫∇N·σ·∇N dV, and (K + λKσ)φ = 0 is solved by subspace iteration. A 200 × 10 × 10 mm steel column, held at one end and pushed at the other, buckles 0.13 % above Euler's π²EI/(4L²); its next pair falls at nine times that, less shear, and its shape follows 1 − cos(πx/2L) to 0.1 %. Clamped at one end and pinned at the other, it buckles 0.9 % under Engesser's shear-corrected load. A pulled bar does not buckle. A new validation row.
