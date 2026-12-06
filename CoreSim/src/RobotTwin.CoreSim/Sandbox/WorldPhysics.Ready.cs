@@ -130,7 +130,9 @@ namespace RobotTwin.CoreSim.Sandbox
                     ThrustCoefficient = PropellerAero.ThrustPerOmega2(spec),
                     TorqueCoefficient = PropellerAero.TorquePerOmega2(spec),
                     SpinDirection = spec.Hand,
-                    Pitch = spec.Pitch   // [aero] thrust falls with the advance ratio in forward flight
+                    Pitch = spec.Pitch,   // [aero] thrust falls with the advance ratio in forward flight
+                    AreaRatio = spec.AreaRatio,   // [pervane-kavitasyon] a B-series screw in water
+                    Blades = spec.Blades
                 };
                 Scene.Propellers.Add(prop);
                 var mount = world.Joints.FirstOrDefault(j => string.Equals(j.ObjectA, it.Object.Id, StringComparison.OrdinalIgnoreCase) && j.ObjectB != null);

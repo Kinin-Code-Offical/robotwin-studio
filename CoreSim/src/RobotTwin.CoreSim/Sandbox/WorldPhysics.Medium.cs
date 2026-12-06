@@ -33,6 +33,14 @@ namespace RobotTwin.CoreSim.Sandbox
         private void WireMedium()
         {
             Scene.LiquidDensityAt = (at, reach) => MediumAt(at, reach).Liquid is { } it ? it.Body.RestDensity : WaterAt(at) is { } open ? open.Density : (double?)null;   // [f-acik-su] a lake's too (nothing to push: it has no particles)
+            // [pervane-kavitasyon] depth under an open water's surface (a particle liquid's is not known: none, the safe side for cavitation)
+            Scene.LiquidDepthAt = at =>
+            {
+                foreach (var w in _waters)
+                    if (w.Body.ContainsXY(at.X, at.Y) && at.Z >= w.Body.Min.Z && at.Z <= w.Body.SurfaceAt(at.X, at.Y, Scene.Time))
+                        return w.Body.SurfaceAt(at.X, at.Y, Scene.Time) - at.Z;
+                return null;
+            };
             Scene.PushLiquid = (at, radius, impulse) =>
             {
                 if (MediumAt(at, radius).Liquid is { } it) it.Body.Push(at, Math.Max(radius, 1.5 * it.Body.Spacing), impulse);

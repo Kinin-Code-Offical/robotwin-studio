@@ -405,8 +405,26 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>[rulman-asinma] After the bodies: each bearing's step at its joint's reaction and turn.</summary>
+        private readonly Dictionary<Propeller, int> _cavitating = new Dictionary<Propeller, int>();
+
         private void StepLife(double dt)
         {
+            foreach (var pm in _props)   // [pervane-kavitasyon] a screw's back starts to cavitate, and past Carmichael's range
+            {
+                var p = pm.Prop;
+                int stage = p.CavitationPercent > 25 ? 2 : p.CavitationPercent > 0 ? 1 : 0;
+                _cavitating.TryGetValue(p, out int was);
+                if (stage <= was) continue;
+                _cavitating[p] = stage;
+                var o = pm.It.Object;
+                Scene.Report(new PhysicsEvent(Scene.Time, o.Id, PhysicsEventKind.Information, EventCodes.PropellerCavitating,
+                    stage == 2 ? $"{o.Name}: kanat sırtının %{p.CavitationPercent:0}'i kavitasyonda (σ0.7R {p.CavitationNumber:0.00}): Carmichael'in aralığının ötesi, itki düşmeye başlar"
+                               : $"{o.Name}: kavitasyon başladı, kanat sırtının %{p.CavitationPercent:0.#}'i (σ0.7R {p.CavitationNumber:0.00})",
+                    stage == 2 ? Invariant($"{o.Name}: {p.CavitationPercent:0} % of the blades' back is cavitating (σ0.7R {p.CavitationNumber:0.00}): past Carmichael's range, thrust starts to break down")
+                               : Invariant($"{o.Name}: cavitation began on {p.CavitationPercent:0.#} % of the blades' back (σ0.7R {p.CavitationNumber:0.00})"),
+                    p.CavitationPercent, false));
+            }
+
             foreach (var bl in _boltLives)
             {
                 var j = bl.Scene;

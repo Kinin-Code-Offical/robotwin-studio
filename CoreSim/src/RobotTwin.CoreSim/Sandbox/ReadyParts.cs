@@ -84,6 +84,9 @@ namespace RobotTwin.CoreSim.Sandbox
         // ---- propeller
         public int Blades { get; init; }
 
+        /// <summary>[pervane-kavitasyon] A Wageningen B-series marine screw's expanded area ratio A_E/A_0; 0 for an air propeller.</summary>
+        public double AreaRatio { get; init; }
+
         /// <summary>Geometric pitch (m; 4.5" = 0.1143 m).</summary>
         public double Pitch { get; init; }
 
@@ -238,11 +241,15 @@ namespace RobotTwin.CoreSim.Sandbox
             list.AddRange(Prop("prop-8045", "8045 (8 × 4.5\") 2 kanat", "2212 fırçasız / 1 m motorlu planör için, 5 mm adaptör", 0.2032, 0.1143, 2, 0.010, 0.110, 0.045, 0.018, 0.0090, 0.005, "#1E1E22", "#2A2A2E"));
             list.AddRange(Prop("prop-1047", "1047 (10 × 4.7\") 2 kanat", "2212 1000 Kv eğitim uçağı pervanesi, 5 mm adaptör", 0.254, 0.1194, 2, 0.014, 0.112, 0.042, 0.020, 0.0100, 0.005, "#E8E8E2", "#2A2A2E"));
             list.AddRange(Prop("prop-5040x3", "5040 (5 × 4\") 3 kanat", "Yarış dronu pervanesi, 5 mm mil", 0.127, 0.1016, 3, 0.0042, 0.140, 0.072, 0.013, 0.0075, 0.005, "#2FC2B0", "#E5484D"));
+            // [pervane-kavitasyon] a model boat's marine screw, Wageningen B3-50 of P/D 1.0: its static C_T and C_P are the
+            // series' K_T(0) and 2π·K_Q(0); in water it follows the series
+            double bkt = Aero.WageningenB.ThrustCoefficient(0, 1.0, 0.50, 3), bkq = Aero.WageningenB.TorqueCoefficient(0, 1.0, 0.50, 3);
+            list.AddRange(Prop("prop-b3-40", "B3-50 Ø40 mm 3 kanat (tekne)", "Model tekne ve su altı aracı pervanesi, Wageningen B3-50, P/D 1.0, 4 mm mil", 0.040, 0.040, 3, 0.006, bkt, 2 * Math.PI * bkq, 0.010, 0.010, 0.004, "#C9A54C", "#C9A54C", 0.50));
             return list;
         }
 
         private static IEnumerable<ReadyPartSpec> Prop(string id, string size, string text, double d, double pitch, int blades, double mass,
-            double ct, double cp, double hubD, double hubH, double bore, string colourCcw, string colourCw)
+            double ct, double cp, double hubD, double hubH, double bore, string colourCcw, string colourCw, double areaRatio = 0)
         {
             foreach (int hand in new[] { 1, -1 })
             {
@@ -253,7 +260,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     Kind = ReadyPartKind.Propeller, Style = "prop",
                     Description = text + " · " + (mass * 1000).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + " g · " +
                                   (hand > 0 ? "saat yönünün tersine döner" : "saat yönünde döner"),
-                    Diameter = d, Width = hubH, Pitch = pitch, Blades = blades, MassKg = mass, ThrustCoefficient = ct, PowerCoefficient = cp,
+                    Diameter = d, Width = hubH, Pitch = pitch, Blades = blades, AreaRatio = areaRatio, MassKg = mass, ThrustCoefficient = ct, PowerCoefficient = cp,
                     HubDiameter = hubD, Bore = bore, BoreText = (bore * 1000).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " mm mil",
                     Material = "ABS", Color = hand > 0 ? colourCcw : colourCw, Hand = hand, MountOffset = 0.0005
                 };

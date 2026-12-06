@@ -981,6 +981,33 @@ namespace RobotTwin.CoreSim.Mechanics
                 _torqueRatio = RobotTwin.CoreSim.Aero.PropellerPerformance.PowerRatio(AdvanceRatio, j0);
             }
 
+            OpenWaterEfficiency = CavitationNumber = double.NaN;
+            CavitationPercent = 0;
+            if (InLiquid && AreaRatio > 0 && Blades >= 2 && Pitch > 0)
+            {
+                // [pervane-kavitasyon] a B-series screw in water: K_T(J) and K_Q(J) over the series' own at rest
+                double n = Math.Abs(w) / (2 * Math.PI), pd = Pitch / Diameter, z = Blades;
+                double j = n > 1e-6 ? Math.Max(0, AxialInflow) / (n * Diameter) : 0;
+                AdvanceRatio = j;
+                double kt0 = RobotTwin.CoreSim.Aero.WageningenB.ThrustCoefficient(0, pd, AreaRatio, Blades), kq0 = RobotTwin.CoreSim.Aero.WageningenB.TorqueCoefficient(0, pd, AreaRatio, Blades);
+                if (kt0 > 0 && kq0 > 0)
+                {
+                    thrustRatio = RobotTwin.CoreSim.Aero.WageningenB.ThrustCoefficient(j, pd, AreaRatio, Blades) / kt0;
+                    _torqueRatio = Math.Max(0.05, RobotTwin.CoreSim.Aero.WageningenB.TorqueCoefficient(j, pd, AreaRatio, Blades) / kq0);
+                    OpenWaterEfficiency = RobotTwin.CoreSim.Aero.WageningenB.Efficiency(j, pd, AreaRatio, Blades);
+                }
+
+                if (n > 1e-3)
+                {
+                    double rho = liquid ?? 1000, depth = Math.Max(0, scene.LiquidDepthAt?.Invoke(at) ?? 0);
+                    CavitationNumber = RobotTwin.CoreSim.Aero.WageningenB.CavitationNumber(101325, depth, VapourPressure, rho, AxialInflow, n, Diameter);
+                    double vr2 = AxialInflow * AxialInflow + Math.Pow(0.7 * Math.PI * n * Diameter, 2);
+                    double ap = AreaRatio * Math.PI / 4 * Diameter * Diameter * RobotTwin.CoreSim.Aero.WageningenB.ProjectedShare(pd);
+                    double tau = Math.Abs(ThrustCoefficient * DensityRatio * thrustRatio * w * w) / (ap * 0.5 * rho * vr2);
+                    CavitationPercent = RobotTwin.CoreSim.Aero.WageningenB.CarmichaelPercent(tau, CavitationNumber);
+                }
+            }
+
             Thrust = ThrustCoefficient * DensityRatio * thrustRatio * w * Math.Abs(w);
             // Ground effect: up to 25 % more thrust just above the floor.
             double h = Math.Max(0.0, at.Z - scene.GroundHeight(at.X, at.Y));
@@ -1008,6 +1035,31 @@ namespace RobotTwin.CoreSim.Mechanics
             // [d20-16] in a liquid the disc drives the water behind it back as hard as the water drives it on
             if (InLiquid && force.LengthSquared > 0) scene.PushLiquid?.Invoke(at - up * (Diameter / 2), Diameter / 2, -force * dt);
         }
+
+        /// <summary>
+        /// [pervane-kavitasyon] A marine screw of the Wageningen B-series: its expanded area ratio A_E/A_0 and blade count
+        /// (0 for a hobby air propeller). In water its thrust and torque then follow the series' K_T(J) and K_Q(J) at its
+        /// P/D, scaled from its catalogue coefficients (the series' own at J = 0).
+        /// </summary>
+        public double AreaRatio { get; set; }
+
+        public int Blades { get; set; }
+
+        /// <summary>[pervane-kavitasyon] Open-water efficiency η₀ = J·K_T/(2π·K_Q) in the last step (NaN off the series).</summary>
+        public double OpenWaterEfficiency { get; private set; } = double.NaN;
+
+        /// <summary>[pervane-kavitasyon] The cavitation number at 0.7 R in the last step (NaN out of water).</summary>
+        public double CavitationNumber { get; private set; } = double.NaN;
+
+        /// <summary>
+        /// [pervane-kavitasyon] How much of the blades' back is cavitating (%), Carmichael's correlation between the blade
+        /// loading τ_c = T/(A_P·½ρV_R²) and σ at 0.7 R: C = (τ_c + 0.3064 − 0.523·σ^0.2)/(0.0305·σ^0.2 − 0.0174), A_P the
+        /// projected area A_D·(1.067 − 0.229·P/D) (Taylor); valid to about 25 %. 0 when free of it.
+        /// </summary>
+        public double CavitationPercent { get; private set; }
+
+        /// <summary>Water's vapour pressure at 20 °C (Pa).</summary>
+        public const double VapourPressure = 2339;
 
         /// <summary>[d20-16] Whether the disc turned in a liquid in the last step.</summary>
         public bool InLiquid { get; private set; }

@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using RobotTwin.CoreSim.Aero;
+using RobotTwin.CoreSim.Mechanics;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -61,6 +62,60 @@ namespace RobotTwin.CoreSim.Tests
             double area = WageningenB.KellerAreaRatio(4, 500, 101325, 0.5, 2339, 998, 0.2);
             Assert.Equal(2.5 * 500 / ((101325 + 998 * 9.81 * 0.5 - 2339) * 0.04) + 0.2, area, 12);
             _out.WriteLine($"σ0.7R {sigma:0.000}; Keller's least A_E/A_0 for 500 N {area:0.000}");
+        }
+
+        [Fact]
+        public void CarmichaelsExampleIsTheNotes()
+        {
+            Assert.Equal(8.88, WageningenB.CarmichaelPercent(0.2, 0.4), 2);   // MIT 2.611's worked example: σ 0.4, τ_c 0.2
+            Assert.Equal(0, WageningenB.CarmichaelPercent(0.05, 1.5));
+        }
+
+        /// <summary>
+        /// [pervane-kavitasyon] A B3-50 screw in water turns at 30 rev/s while moving ahead at 0.6 m/s: its thrust and torque are
+        /// the series' K_T(J)·ρn²D⁴ and K_Q(J)·ρn²D⁵ at J = V/(nD), its efficiency η₀(J); near the surface and spun hard its
+        /// blades cavitate as Carmichael's correlation says, and deeper they do not.
+        /// </summary>
+        [Fact]
+        public void AMarineScrewInWaterFollowsTheSeriesAndCavitatesNearTheSurface()
+        {
+            const double d = 0.040, pd = 1.0, ae = 0.50, rho = 998;
+            var spec = Sandbox.ReadyParts.Find("prop-b3-40-ccw")!;
+            Assert.Equal((3, 0.50), (spec.Blades, spec.AreaRatio));
+            Propeller Screw(double n, double v, double depth, out Mechanics.PhysicsScene scene)
+            {
+                scene = new Mechanics.PhysicsScene { GroundEnabled = false };
+                scene.LiquidDensityAt = (_, _) => rho;
+                scene.LiquidDepthAt = _ => depth;
+                var body = new Mechanics.SceneBody { Shape = Mechanics.CollisionShape.Box(new Vec3(0.01, 0.01, 0.01)), Mass = 0.01, Velocity = new Vec3(0, 0, v) };
+                scene.AddBody(body);
+                var p = new Propeller
+                {
+                    Body = body, Diameter = d, Pitch = pd * d, AreaRatio = ae, Blades = 3,
+                    ThrustCoefficient = Sandbox.PropellerAero.ThrustPerOmega2(spec), TorqueCoefficient = Sandbox.PropellerAero.TorquePerOmega2(spec),
+                    AngularVelocity = 2 * Math.PI * n
+                };
+                p.Apply(scene, 1e-3);
+                return p;
+            }
+
+            var screw = Screw(30, 0.6, 1.0, out _);
+            double j = 0.6 / (30 * d), kt = WageningenB.ThrustCoefficient(j, pd, ae, 3), kq = WageningenB.TorqueCoefficient(j, pd, ae, 3);
+            _out.WriteLine($"J {screw.AdvanceRatio:0.000}: thrust {screw.Thrust:0.0000} N (K_T·ρn²D⁴ {kt * rho * 900 * Math.Pow(d, 4):0.0000}), torque {screw.DragTorque * 1000:0.0000} mN·m (K_Q·ρn²D⁵ {kq * rho * 900 * Math.Pow(d, 5) * 1000:0.0000}), η₀ {screw.OpenWaterEfficiency:0.000}, σ0.7R {screw.CavitationNumber:0.00}, cavitating {screw.CavitationPercent:0.0} %");
+            Assert.Equal(j, screw.AdvanceRatio, 9);
+            Assert.Equal(kt * rho * 900 * Math.Pow(d, 4), screw.Thrust, 9);
+            Assert.Equal(kq * rho * 900 * Math.Pow(d, 5), screw.DragTorque, 9);
+            Assert.Equal(WageningenB.Efficiency(j, pd, ae, 3), screw.OpenWaterEfficiency, 12);
+            Assert.Equal(0, screw.CavitationPercent);
+
+            var hard = Screw(120, 0, 0.02, out _);   // 7200 rpm just under the surface
+            var deep = Screw(120, 0, 10, out _);     // the same 10 m down
+            double sigma = WageningenB.CavitationNumber(101325, 0.02, Propeller.VapourPressure, rho, 0, 120, d);
+            double tau = hard.Thrust / (ae * Math.PI / 4 * d * d * WageningenB.ProjectedShare(pd) * 0.5 * rho * Math.Pow(0.7 * Math.PI * 120 * d, 2));
+            _out.WriteLine($"120 rev/s at 2 cm: σ {hard.CavitationNumber:0.000}, τ_c {tau:0.000}, cavitating {hard.CavitationPercent:0.0} %; at 10 m: σ {deep.CavitationNumber:0.000}, {deep.CavitationPercent:0.0} %");
+            Assert.Equal(sigma, hard.CavitationNumber, 9);
+            Assert.Equal(WageningenB.CarmichaelPercent(tau, sigma), hard.CavitationPercent, 9);
+            Assert.True(hard.CavitationPercent > 0 && deep.CavitationPercent < hard.CavitationPercent);
         }
     }
 }

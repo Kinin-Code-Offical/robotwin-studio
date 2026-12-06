@@ -450,3 +450,24 @@ Durum: kısmen (6 Aralık). Wageningen B-serisinin katsayıları, kavitasyon say
 - Dünyadaki su altı pervanesine bağlanması: bugün hava pervanesinin UIUC eğilimini su yoğunluğuyla kullanıyor.
 - Kavitasyonda itki düşüşü.
 - Burrill çizgisi.
+
+### Pervane, dünyada (pervane-kavitasyon, ikinci adım)
+
+Dünyaya bağlandı.
+
+- Yeni parça: B3-50 Ø40 mm tekne pervanesi (`prop-b3-40`). Durağan C_T ve C_P değerleri serinin kendi K_T(0) ve 2π·K_Q(0)'ıdır.
+- `Propeller.AreaRatio` ve `Blades` verilmişse, pervane suda serinin K_T(J) ve K_Q(J) eğrisini izler. J = V_A/(nD); η₀ raporlanır.
+- Kavitasyon sayısı derinlikten hesaplanır: açık suyun yüzeyinden ölçülür (`Scene.LiquidDepthAt`). Parçacıklı sıvının yüzeyi bilinmediği için orada derinlik 0 alınır; kavitasyon için güvenli yan budur.
+- Kanat sırtının kavitasyondaki payı Carmichael bağıntısından gelir (MIT 2.611 ders notu). Kanat yükü τ_c = T/(A_P·½ρV_R²); izdüşüm alanı Taylor'ın A_D·(1,067 − 0,229·P/D) bağıntısıyla.
+- `propeller_cavitating` olayı iki kez çıkar: kavitasyon başlayınca ve pay bağıntının geçerlilik sınırı olan %25'i geçince.
+
+**Doğrulama** (`WageningenTests`):
+
+- Notun örneği tutuyor: σ 0,4 ve τ_c 0,2 için %8,88.
+- 30 dev/s ve 0,6 m/s'de itki, tork ve verim serinin formülüyle 9 basamak aynı.
+- 120 dev/s'de, 2 cm derinlikte %13,6; 10 m derinlikte %6,5.
+
+**Kalan.**
+
+- İtki düşüşünün kendisi: nicel ve yayımlanmış bir yasa bulunamadı. %25'in ötesi yalnız bildirilir.
+- Serinin sayısal açık su tablosuyla noktasal karşılaştırma: tablo bulunamadı. Katsayılar, terim sayıları ve eğrinin fiziksel biçimiyle sınandı.

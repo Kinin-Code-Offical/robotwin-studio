@@ -77,6 +77,20 @@ namespace RobotTwin.CoreSim.Aero
             return (ambientPressure + density * 9.81 * depth - vapourPressure) / (0.5 * density * Math.Max(1e-12, v2));
         }
 
+        /// <summary>
+        /// Carmichael's correlation (as MIT 2.611's notes give it): the share of the blades' back cavitating (%) at blade
+        /// loading τ_c = T/(A_P·½ρV_R²) and cavitation number σ at 0.7 R, (τ_c + 0.3064 − 0.523·σ^0.2)/(0.0305·σ^0.2 − 0.0174);
+        /// valid to about 25 %, 0 when free of cavitation.
+        /// </summary>
+        public static double CarmichaelPercent(double bladeLoading, double sigma)
+        {
+            double s02 = Math.Pow(Math.Max(0, sigma), 0.2), den = 0.0305 * s02 - 0.0174;
+            return den > 0 ? Math.Max(0, (bladeLoading + 0.3064 - 0.523 * s02) / den) : 100;
+        }
+
+        /// <summary>A screw's projected blade area over its developed (≈ expanded) area, Taylor's 1.067 − 0.229·P/D.</summary>
+        public static double ProjectedShare(double pitchRatio) => 1.067 - 0.229 * pitchRatio;
+
         /// <summary>Keller's least expanded area ratio for a propeller of Z blades and diameter D giving thrust T at depth h.</summary>
         public static double KellerAreaRatio(int blades, double thrust, double ambientPressure, double depth, double vapourPressure, double density, double diameter, double k = 0.2) =>
             (1.3 + 0.3 * blades) * thrust / ((ambientPressure + density * 9.81 * depth - vapourPressure) * diameter * diameter) + k;

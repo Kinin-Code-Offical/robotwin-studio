@@ -768,6 +768,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>[d20-16] The density of the liquid round a point within a reach (m) (kg/m³), null where it is air (the world's <c>MediumAt</c>).</summary>
         public Func<Vec3, double, double?>? LiquidDensityAt { get; set; }
 
+        /// <summary>[pervane-kavitasyon] How deep a point lies under a free water surface (m); null where that is not known.</summary>
+        public Func<Vec3, double?>? LiquidDepthAt { get; set; }
+
         /// <summary>[d20-16] Gives the liquid at a point an impulse (N·s) over a radius (m): what a propeller's disc drives back.</summary>
         public Action<Vec3, double, Vec3>? PushLiquid { get; set; }
 
