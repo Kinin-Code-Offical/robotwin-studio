@@ -67,3 +67,14 @@ Uygulama, başsız araç ve kurulum programı `win-arm64` için de derlenir.
 - Yerel motorlar (`NativeEngine`, FMU çalışma ortamı) ARM64 yapısıyla derlenir.
 - Kurulum programı makinenin mimarisine göre `-arm64` bileşenlerini alır.
 - CI'da ARM64 yapısı derlenir. GitHub'ın ARM64 Windows koşucusunda selftest çalışır.
+
+**İlk ölçüm (6 Aralık 2026, `arm64-check.yml`, windows-11-arm).**
+
+- Uygulama yerel ARM64 olarak derlenir (exe'nin PE başlığı 0xAA64). Studio testlerinin hepsi geçer.
+- Çizim testinde 15 denetimin 14'ü geçti. Kalan OIT denetimi testin hatasıydı: doku iki pikselin tam kenarından örnekleniyordu, ARM64'ün WARP'ı orada iki pikseli karıştırıyor. Düzeldi.
+- Öz denetimde pin tablosu eskimiş göründü. Neden: x64 eksi sıfır ("-0") hesaplıyor, ARM64 sıfır; tablo metin olarak karşılaştırılıyor. Tablo artık eksi sıfır yazmaz.
+- Çekirdek testlerinden 328'in 14'ü kaldı, hepsi x64 için derlenmiş yerel bir DLL'in ARM64 süreçte yüklenememesinden (Windows hatası 193):
+  - STEP / IGES köprüsü (OCCT): ARM64 yapısı gerekir.
+  - FMU'lar: üçüncü tarafın `win64` ikilileri. FMI 3'ün `aarch64-windows`'u yoksa ancak ayrı bir x64 süreçte çalışabilirler (`e-ayri-surec`).
+  - ESP32 hızlı kipi: çizim x64'e derleniyor; süreç ARM64 ise ARM64'e (MSVC'nin ARM64 araçlarıyla) derlenmeli.
+- Kalan: bu üçü ve kurulumun ARM64 bileşenleri.

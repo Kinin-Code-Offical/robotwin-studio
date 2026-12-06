@@ -5123,8 +5123,8 @@ asamalar:
     alan: Kurulum
     oncelik: P3
     kim: Ana oturum
-    durum: yapilacak
-    not: '5 Aralık''ta kullanıcının paylaştığı kurulum değerlendirmesinden eklendi.'
+    durum: kismen
+    not: '6 Aralık: ARM64 denetimi (.github/workflows/arm64-check.yml, windows-11-arm): uygulama yerel ARM64 derleniyor, Studio testleri, çizim testi ve öz denetim geçiyor (bulunan iki fark düzeldi: pin tablosunda eksi sıfır, çizim testinde doku kenarı). Kalan: OCCT köprüsünün ARM64 yapısı, x64 FMU ikilileri (ayrı süreçte, e-ayri-surec), ESP32 hızlı kipinin ARM64''e derlenmesi, kurulumun ARM64 bileşenleri. Tasarım ve ölçüm: docs/gelistirici/tasarim/kurulum-0.14.md.'
   - id: d18-7
     baslik: Gerçek donanımla HIL doğrulaması
     ayrinti: HIL planda, gerçek kart testi 'kart olunca'. Modbus TCP ve OPC UA ile dış PLC/SCADA bağlanabiliyor, ama donanımla doğrulanmadı

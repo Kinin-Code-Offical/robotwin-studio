@@ -324,10 +324,12 @@ namespace RobotWin.Studio.Render
                     new Point3D(-0.05, -0.05, 0.2), new Point3D(0.05, -0.05, 0.2), new Point3D(0.05, 0.05, 0.2), new Point3D(-0.05, 0.05, 0.2),
                     new Point3D(-0.05, -0.05, 0), new Point3D(0.05, -0.05, 0), new Point3D(0.05, 0.05, 0), new Point3D(-0.05, 0.05, 0),
                 },
+                // [kurulum-arm64] each sheet at its texel's centre: on the texture's edge (u = 0, 1) a filtering sampler reads half
+                // the other texel on one rasterizer (ARM64's WARP) and none on another, and both sheets came out purple
                 TextureCoordinates = new PointCollection
                 {
-                    new System.Windows.Point(0, 0.5), new System.Windows.Point(0, 0.5), new System.Windows.Point(0, 0.5), new System.Windows.Point(0, 0.5),
-                    new System.Windows.Point(1, 0.5), new System.Windows.Point(1, 0.5), new System.Windows.Point(1, 0.5), new System.Windows.Point(1, 0.5),
+                    new System.Windows.Point(0.25, 0.5), new System.Windows.Point(0.25, 0.5), new System.Windows.Point(0.25, 0.5), new System.Windows.Point(0.25, 0.5),
+                    new System.Windows.Point(0.75, 0.5), new System.Windows.Point(0.75, 0.5), new System.Windows.Point(0.75, 0.5), new System.Windows.Point(0.75, 0.5),
                 },
                 TriangleIndices = new Int32Collection { 0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7 },
             };

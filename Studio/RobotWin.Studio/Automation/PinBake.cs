@@ -78,6 +78,8 @@ namespace RobotWin.Studio.Automation
             return text.ToString();
         }
 
-        private static string Um(double metres) => Math.Round(metres * 1e6).ToString("0", CultureInfo.InvariantCulture);
+        // [kurulum-arm64] + 0.0 makes a negative zero plain zero: x64 and ARM64 reach the same place as -0 and +0, and the
+        // table is compared as text
+        private static string Um(double metres) => (Math.Round(metres * 1e6) + 0.0).ToString("0", CultureInfo.InvariantCulture);
     }
 }
