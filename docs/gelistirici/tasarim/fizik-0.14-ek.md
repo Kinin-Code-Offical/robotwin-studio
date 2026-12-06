@@ -615,3 +615,35 @@ Ayrıca:
 - 3B ve projenin parçalarının kendi FEM ağında optimizasyon.
 - Sonucun parçaya dönüştürülmesi (eşik, yüzey).
 - Uygulamada görünüm.
+
+## Kompozit ve çok katmanlı malzemeler {#kompozit}
+
+Durum: kısmen (6 Aralık). Klasik laminat teorisi yapıldı. Katman ayrılması ve FEM'e bağlanma kaldı.
+
+**Model** (`Analysis/Fem/Laminate.cs`). Katman sayısı ve açılar serbest:
+
+- Her katmanın indirgenmiş rijitliği Q ve laminat eksenlerine döndürülmüş hali Q̄(θ).
+- Laminatın A, B ve D matrisleri.
+- Kuvvet ve moment bileşkeleri altında orta düzlem şekil değiştirmeleri ve eğrilikleri.
+- Her katmanın alt ve üst yüzünde, kendi malzeme eksenlerinde gerilmeleri.
+- Kırılma ölçütleri:
+  - Tsai–Wu, F12 = −½√(F11·F22) ile; yük katsayısı da verilir.
+  - Hashin'in dört biçimi: lif çekme ve basma, matris çekme ve basma.
+- İlk kırılan katman ve onun yük katsayısı.
+
+**Doğrulama** (`LaminateTests`):
+
+- Kaw, Mechanics of Composite Materials (2. baskı), grafit/epoksi katman:
+  - Örnek 2.6: Q11 181,8, Q12 2,897, Q22 10,35, Q66 7,17 GPa.
+  - Örnek 2.7: 60°'de Q̄ 23,65 / 32,46 / 20,05 / 109,4 / 54,19 / 36,74 GPa; dört basamak aynı.
+- Kapalı biçimler:
+  - simetrik laminatta B = 0;
+  - ters simetrik [0/90]'da B11 = (Q22 − Q11)·t²/2 = −B22;
+  - [0/±45/90]s düzlem içinde izotroptur: A11 = A22, A66 = (A11 − A12)/2, A16 = A26 = 0.
+- Kırılma ölçütleri katmanı kendi dayanımlarında kırar. [0/90]s laminat çekildiğinde ilk 90°'lik katmanın matrisi kırılır; bu Y_t'de olur.
+
+**Kalan.**
+
+- Katman ayrılması: katmanlar arası gerilme, kohezif ara yüz.
+- FEM'de kabuk elemanı olarak kullanılması.
+- Malzeme kütüphanesine kompozit katmanlar; API.

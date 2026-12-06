@@ -5406,10 +5406,12 @@ asamalar:
     ayrinti: 'İkiden çok katman, lif yönleri, yönle değişen özellikler ve katman ayrılması.'
     alan: Fizik
     oncelik: P2
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Fem/Laminate.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/LaminateTests.cs
     kim: Fizik oturumu
     dis: 'H B.6, H 4'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık (Test ve API oturumu): klasik laminat teorisi (Analysis/Fem/Laminate.cs): Q, Q̄(θ), ABD, orta düzlem şekil değiştirmeleri ve eğrilikleri, katman gerilmeleri malzeme eksenlerinde, Tsai–Wu (yük katsayısıyla) ve Hashin''''in dört biçimi, ilk kırılan katman. Doğrulama: Kaw, Mechanics of Composite Materials 2. bs. Örnek 2.6 (Q) ve 2.7 (60°''''de Q̄) dört basamak; simetrik laminatta B = 0, ters simetrik çapraz katmanda B11 = (Q22 − Q11)t²/2, [0/±45/90]s düzlem içinde izotrop. Kalan: katman ayrılması (katmanlar arası gerilme, kohezif ara yüz), FEM''''de kabuk elemanı olarak kullanılması, malzeme kütüphanesine kompozit katmanlar, API.'
   - id: sunme
     baslik: 'Sünme ve viskoelastisite'
     ayrinti: 'Sıcaklığa, yük süresine ve şekil değiştirme hızına bağlı davranış; sıcaklığa bağlı yorulma.'
@@ -5514,6 +5516,7 @@ asamalar:
     oncelik: P3
     durum: kismen
     tarih: 2026-12-06
+    commit: 8e101496
     kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Fem/Topology.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/TopologyTests.cs
     kim: Fizik oturumu
     dis: 'H B.8'
