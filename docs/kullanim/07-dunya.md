@@ -893,7 +893,7 @@ Servolar devreden gelen darbe komutunu okur; kolun açısı ve çektiği akım d
 
 ## Isı kamerası
 
-**Görünüm → Isı kamerası (dünya)** modelleri gerçek bir ısı kamerası gibi sıcaklığa göre renklendirir (demir paleti). Fare bir parçanın üstündeyken o noktanın sıcaklığı ve parçanın düğümleri (TT motorun sargısı, gövdesi, dişli kutusu) görünür. Matematiği: [Isı](../fizik/03-isi.md).
+**Görünüm → Isı kamerası (dünya)** modelleri gerçek bir ısı kamerası gibi sıcaklığa göre renklendirir (demir paleti). Fare bir parçanın üstündeyken o noktanın sıcaklığı ve parçanın düğümleri (TT motorun sargısı, gövdesi, dişli kutusu) görünür. Birbirine bağlı ya da vidalı parçaların arasındaki ısı yolları turuncu çizgilerle çizilir: çizgi sıcak parçadan soğuğa gider, ucundaki nokta soğuk parçadadır, ısı akışı arttıkça kalınlaşır (10 mW'tan azı çizilmez). Fare bir parçanın üstündeyken bağlı olduğu parçalara giden ısı da watt olarak yazar. Matematiği: [Isı](../fizik/03-isi.md).
 
 Devredeki parçaların (direnç, regülatör, MOSFET, sürücü, step motor) kendi sıcaklığı dünyanın ısısıyla birdir:
 

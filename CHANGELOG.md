@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Heat paths under the thermal camera:** the heat flowing between joined or screwed parts is drawn as orange lines from the hotter part to the colder, thicker the more heat flows, and the hover text lists each path's watts.
 - **Fit and tightening torque in the inspector:** a plain bearing (bronze or plastic bushing, pin) takes an ISO 286 fit, its clearance at the bore shown for each; a screw-and-nut joint takes its tightening torque per screw, the preload following by VDI 2230.
 - **Cloth tears and seams (kumas-muhendislik):** a cloth or sheet tears where a grid line's force per width passes its strength, and the tear runs on as its neighbours take the load: a fabric at its strip strength (`cloth.strength`, N/m), a film, paper or plastic sheet at its material's tensile strength times its thickness. A seam across a cloth (`cloth.seam`, its place along the warp) holds `cloth.seam_efficiency` (0.8 by default) of the fabric's strength; the event `cloth_torn` says whether it tore at the seam.
 - **A cloth's engineering read-out (kumas-muhendislik):** `cloth.state` with `map` gives each cell's strains along warp and weft, its shear and the force per width through it (a strip carrying a block reads the weight below it over its width to 0.1 %), and the elastic energy the cloth holds in stretch and in bending; `cloth.export` writes its deformed mesh as OBJ.

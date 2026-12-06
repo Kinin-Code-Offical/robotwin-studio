@@ -895,7 +895,7 @@ Servos read the pulse command from the circuit; the horn's angle and the current
 
 ## Thermal camera
 
-**View → Thermal camera (world)** colours the models by temperature like a real thermal camera (iron palette). With the mouse over a part you see the temperature of that point and the part's nodes (a TT motor's winding, can and gearbox). The maths: [Heat](../physics/03-heat.md).
+**View → Thermal camera (world)** colours the models by temperature like a real thermal camera (iron palette). With the mouse over a part you see the temperature of that point and the part's nodes (a TT motor's winding, can and gearbox). The heat paths between joined or screwed parts are drawn as orange lines: each goes from the hotter part to the colder, the dot at its end on the colder part, thicker the more heat flows (less than 10 mW is not drawn). With the mouse over a part, the heat going to the parts it is joined to is listed in watts too. The maths: [Heat](../physics/03-heat.md).
 
 The circuit's parts (a resistor, a regulator, a MOSFET, a driver, a stepper) share their temperature with the world's heat:
 

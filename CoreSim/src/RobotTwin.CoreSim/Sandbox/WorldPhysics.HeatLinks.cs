@@ -30,5 +30,27 @@ namespace RobotTwin.CoreSim.Sandbox
 
             return list.OrderByDescending(x => Math.Abs(x.Item4)).ToList();
         }
+
+        /// <summary>
+        /// [isil-temas] Every path heat takes between two objects now, the paths between the same two summed: the hotter object,
+        /// the colder one and the heat flowing (W, from the first to the second). Radiation and paths inside one object are left out.
+        /// </summary>
+        public IReadOnlyList<(string From, string To, double FlowW)> HeatPaths()
+        {
+            var flows = new Dictionary<(string, string), double>();
+            foreach (var link in _thermalLinks)
+            {
+                if (link.Radiation) continue;
+                string a = link.A.Item.Object.Id, b = link.B.Item.Object.Id;
+                if (string.Equals(a, b, StringComparison.OrdinalIgnoreCase)) continue;
+                double q = link.G * (link.A.T - link.B.T);
+                var key = string.CompareOrdinal(a, b) < 0 ? (a, b) : (b, a);
+                if (!ReferenceEquals(key.Item1, a)) q = -q;
+                flows[key] = (flows.TryGetValue(key, out double f) ? f : 0) + q;
+            }
+
+            return flows.Select(kv => kv.Value >= 0 ? (kv.Key.Item1, kv.Key.Item2, kv.Value) : (kv.Key.Item2, kv.Key.Item1, -kv.Value))
+                .OrderByDescending(x => x.Item3).ToList();
+        }
     }
 }

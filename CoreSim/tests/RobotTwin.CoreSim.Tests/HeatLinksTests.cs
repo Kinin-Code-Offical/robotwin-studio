@@ -29,5 +29,23 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(-link.FlowW, fromB.Single().FlowW, 9);   // one path seen from its two ends
             Assert.Empty(physics.HeatLinksOf(lone.Id));
         }
+
+        [Fact]
+        public void HeatPathsRunFromTheHotterPartToTheColder()
+        {
+            // [isil-temas] what the thermal camera draws: one path, from the 80 °C block to the room-temperature one
+            var w = new WorldDocument();
+            var cold = w.AddBody("box", 0.05, 0.05, 0.01, new WorldPose { Z = 0.005 });
+            var hot = w.AddBody("box", 0.05, 0.05, 0.01, new WorldPose { Z = 0.015 });
+            hot.Parameters["temperature"] = "80";
+            w.Joints.Add(new WorldJoint { Id = "J1", Kind = WorldJointKind.Fixed, ObjectA = hot.Id, ObjectB = cold.Id, AnchorZ = 0.01 });
+            var physics = WorldPhysics.Build(w, new ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null);
+            physics.Advance(0.01, null);
+            var path = Assert.Single(physics.HeatPaths());
+            Assert.Equal(hot.Id, path.From);
+            Assert.Equal(cold.Id, path.To);
+            Assert.Equal(physics.HeatLinksOf(hot.Id).Single().FlowW, path.FlowW, 9);
+            Assert.True(path.FlowW > 0);
+        }
     }
 }
