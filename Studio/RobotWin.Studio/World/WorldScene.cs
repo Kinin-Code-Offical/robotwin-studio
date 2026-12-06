@@ -1543,6 +1543,7 @@ namespace RobotWin.Studio.World
             using (Shell.Perf.Measure("sensörler")) SenseBuild();
             using (Shell.Perf.Measure("kameralar")) DrawDueCameras();
             using (Shell.Perf.Measure("hücre")) BuildCellExtras();
+            using (Shell.Perf.Measure("kumaş")) BuildCloths();
         }
 
         private void FrameScene(double dt)

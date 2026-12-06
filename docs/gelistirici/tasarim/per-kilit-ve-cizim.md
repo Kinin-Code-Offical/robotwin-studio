@@ -100,6 +100,7 @@ komutların uygulanmasını yapar; her iki tarafın altın izleri değişmeden k
   üretim hattı 30 → 15, çizgi izleyici 38 → 11, PS5 araba 35 → 12, fabrika hücresi 24 → 12, servo kol 16 → 10–14, su bardağı
   16–17, kumaş 22. Hedef (%1, saniyede 10 ms) çoğunda yakın; kalan, karenin okuma kısmı (kinematik, sıvı ve kumaş
   yüzeyleri, canlı değerler) ve her karedeki iki el değiştirme.
+- **Kumaş** da okuma–kurma: parçacıkların yeri kilit altında kopyalanır, ağ kilitten sonra kurulur; kumaş şablonunda bekleme saniyede 22 ms'den 11 ms'ye indi.
 - **Radyo katmanı** kendi kilidini almıyor: gösterdiğini karenin kilidi altında (`Update`) kopyalıyor, `OnRender` kopyadan çiziyor. Saniyede el değiştirme 137'den 77'ye indi (servo kol, PS5 araba).
 - **Çizim iş parçacığı (per-render), ölçüm:** GPU çizimi zaten bir kare geride ve asenkron; arayüz iş parçacığında kalan D3D11 komut gönderimi kare başına 0,35–1,3 ms, sahne aynası 0,06–0,24 ms. Ayrı iş parçacığı bütün görünümlerin tek bir çizim kuyruğundan geçmesini ister; kazancı küçük, riski büyük olduğundan sonraya önerildi.
 - **Sıradaki:** kumaş, esnek gövde ve su yüzeyinin okuma–kurma ayrımı; ardından kuyruk ve kancasız kilit (4. ve 5. adım).

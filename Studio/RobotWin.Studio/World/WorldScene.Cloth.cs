@@ -38,11 +38,22 @@ namespace RobotWin.Studio.World
             return _clothIndices[(nx, ny)] = idx;
         }
 
+        // [per-kilit] The sheets as the run has them (their particles' places), taken while the gate is held; their meshes are
+        // built from it after the gate is given back (BuildCloths, from the frame).
+        private readonly List<(Item It, float[] Xyz, int Nx, int Ny)> _clothTake = new List<(Item, float[], int, int)>();
+        private bool _clothTaken;
+
         private void UpdateCloths(WorldPhysics? physics)
         {
+            TakeCloths(physics);
+            if (!_inFrame) BuildCloths();
+        }
+
+        private void TakeCloths(WorldPhysics? physics)
+        {
+            _clothTake.Clear();
+            _clothTaken = World != null;
             if (World == null) return;
-            Model3DGroup? group = null;
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var it in _items.Values)
             {
                 var o = it.Object;
@@ -68,7 +79,19 @@ namespace RobotWin.Studio.World
                 }
 
                 if (xyz == null || nx < 2 || ny < 2 || xyz.Length != 3 * nx * ny) continue;
-                seen.Add(o.Id);
+                _clothTake.Add((it, xyz, nx, ny));
+                it.Current = Hidden;   // its starting box steps aside while the sheet is drawn (placed again when stopped)
+            }
+        }
+
+        /// <summary>[per-kilit] The sheets the frame took, as meshes (no gate held).</summary>
+        private void BuildCloths()
+        {
+            if (!_clothTaken) return;
+            _clothTaken = false;
+            Model3DGroup? group = null;
+            foreach (var (it, xyz, nx, ny) in _clothTake)
+            {
                 var points = new Point3DCollection(nx * ny);
                 for (int k = 0; k < nx * ny; k++) points.Add(new Point3D(xyz[3 * k], xyz[3 * k + 1], xyz[3 * k + 2]));
                 points.Freeze();
@@ -79,9 +102,9 @@ namespace RobotWin.Studio.World
                 var f = front.CloneCurrentValue();
                 var bk = (back ?? front).CloneCurrentValue();
                 (group ??= new Model3DGroup()).Children.Add(new GeometryModel3D(mesh, f) { BackMaterial = bk });
-                it.Current = Hidden;   // its starting box steps aside while the sheet is drawn (placed again when stopped)
             }
 
+            _clothTake.Clear();
             if (group != null)
             {
                 if (group.CanFreeze) group.Freeze();
