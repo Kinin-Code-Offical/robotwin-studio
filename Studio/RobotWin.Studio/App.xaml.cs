@@ -36,6 +36,19 @@ namespace RobotWin.Studio
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
+            // [fmu-ayri] The app is its own FMU host: an FMU runs in a copy of it started with --fmu-sandbox, which serves it over
+            // its standard streams as RobotWin.Headless does, and exits; no window, no profile, nothing else loaded
+            if (e.Args.Contains("--fmu-sandbox"))
+            {
+                RobotTwin.CoreSim.Fmi.FmuInstance.Isolate = false;
+                var input = new System.IO.StreamReader(Console.OpenStandardInput(), new System.Text.UTF8Encoding(false));
+                var output = new System.IO.StreamWriter(Console.OpenStandardOutput(), new System.Text.UTF8Encoding(false));
+                Environment.Exit(RobotTwin.CoreSim.Fmi.FmuSandboxHost.Serve(input, output));
+            }
+
+            // [fmu-ayri] FMUs run in a process of their own: RobotWin.Headless beside the app when it is there, else a copy of the app
+            if (RobotTwin.CoreSim.Fmi.SandboxedFmuInstance.FindHost() == null && Environment.ProcessPath is { } self)
+                RobotTwin.CoreSim.Fmi.SandboxedFmuInstance.HostPath = self;
             CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.GetCultureInfo("tr-TR");
             DispatcherUnhandledException += OnUnhandled;
             Simulation.SimThread.Install(Dispatcher);   // [perf] the UI thread holds the simulation gate while it handles anything

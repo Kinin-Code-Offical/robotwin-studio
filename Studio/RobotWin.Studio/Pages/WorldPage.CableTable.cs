@@ -145,21 +145,8 @@ namespace RobotWin.Studio.Pages
             Edit($"{child.Name}, {parent.Name} {pf.Label.ToLowerInvariant()}ne oturtuldu", () => SeatOnPort(world, child, parent, pf));
         }
 
-        /// <summary>The part's own axis to lay along an output: a round part's turning axis, else a plate's thinnest side; null for a block.</summary>
-        private static Vec3? OwnAxis(WorldObject o, Vec3 half)
-        {
-            if (WorldMates.AxisOf(o) is { } axis) return axis.Direction.Normalized();
-            var sizes = new[] { (Vec3.UnitX, half.X), (Vec3.UnitY, half.Y), (Vec3.UnitZ, half.Z) };
-            for (int k = 0; k < 3; k++)
-            {
-                // round: the other two sides alike (a wheel 65 × 65 × 26 turns about its 26)
-                var (s1, s2) = (sizes[(k + 1) % 3].Item2, sizes[(k + 2) % 3].Item2);
-                if (Math.Abs(s1 - s2) <= 0.05 * Math.Max(s1, s2) && Math.Abs(sizes[k].Item2 - s1) > 0.15 * s1) return sizes[k].Item1;
-            }
-
-            var thin = sizes.OrderBy(x => x.Item2).ToList();
-            return thin[0].Item2 < 0.6 * thin[1].Item2 ? thin[0].Item1 : null;   // a plate lies flat on it
-        }
+        /// <summary>The part's own axis to lay along an output: a round part's turning axis, else a plate's thinnest side; null for a block (the core's rule, Sandbox/JointFrames.cs).</summary>
+        private static Vec3? OwnAxis(WorldObject o, Vec3 half) => JointFrames.OwnAxis(o, half);
 
         private void SeatOnPort(WorldDocument world, WorldObject child, WorldObject parent, PortFrame pf)
         {

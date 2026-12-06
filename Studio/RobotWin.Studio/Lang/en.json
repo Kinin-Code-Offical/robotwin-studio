@@ -16279,6 +16279,7 @@
   "{…} dosya kaydedildi · {…}": "Files saved: {0} · {1}",
   "{…} kaldırılsın mı?": "Remove {0}?",
   "{…} temizlensin mi?": "Clear {0}?",
-  "{…} boşalır.": "{0} is freed."
+  "{…} boşalır.": "{0} is freed.",
+  "{…}: FMU'nun süreci çöktü, FMU durdu ({…})": "{0}: the FMU's process crashed and the FMU stopped ({1})"
  }
 }

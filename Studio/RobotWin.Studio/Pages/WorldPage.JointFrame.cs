@@ -21,38 +21,15 @@ namespace RobotWin.Studio.Pages
     /// </summary>
     public partial class WorldPage
     {
-        /// <summary>The axis and point a new hinge or slider between two parts takes (world, m).</summary>
+        /// <summary>
+        /// The axis and point a new hinge or slider between two parts takes (world, m): the core's rule
+        /// (Sandbox/JointFrames.cs), the one the API's joints take, from the parts' bodies as the app shapes them.
+        /// </summary>
         private (Vec3 Axis, Vec3 Anchor) MovingJointFrame(WorldObject child, WorldObject parent, WorldJointKind kind)
         {
             var gc = Scene.GeometryOf(child);
             var gp = Scene.GeometryOf(parent);
-            var halfC = (gc.Max - gc.Min) * 0.5;
-            var halfP = (gp.Max - gp.Min) * 0.5;
-            var qc = child.Pose.Orientation;
-            var centreC = child.Pose.Position + qc.Rotate((gc.Min + gc.Max) * 0.5);
-            var centreP = parent.Pose.Position + parent.Pose.Orientation.Rotate((gp.Min + gp.Max) * 0.5);
-            var sides = new[] { (Vec3.UnitX, halfC.X), (Vec3.UnitY, halfC.Y), (Vec3.UnitZ, halfC.Z) };
-            var longest = sides.OrderByDescending(s => s.Item2).First();
-            var longDir = qc.Rotate(longest.Item1).Normalized();
-            if (kind == WorldJointKind.Slider) return (longDir, centreC);
-
-            Vec3 axis = OwnAxis(child, halfC) is { } own ? qc.Rotate(own).Normalized()
-                : OwnAxis(parent, halfP) is { } held ? parent.Pose.Orientation.Rotate(held).Normalized()
-                : Vec3.UnitZ;
-            double bigC = Math.Max(halfC.X, Math.Max(halfC.Y, halfC.Z)), bigP = Math.Max(halfP.X, Math.Max(halfP.Y, halfP.Z));
-            Vec3 anchor;
-            if (bigP <= bigC / 3)
-            {
-                anchor = centreP;   // a bearing or a pin: it turns in its middle
-            }
-            else
-            {
-                var e1 = centreC + longDir * longest.Item2;
-                var e2 = centreC - longDir * longest.Item2;
-                anchor = (e1 - centreP).Length <= (e2 - centreP).Length ? e1 : e2;
-            }
-
-            return (axis, anchor);
+            return JointFrames.Moving(child, parent, kind, (gc.Min, gc.Max), (gp.Min, gp.Max));
         }
 
         /// <summary>The inspector's rows of a hinge or a slider of this part: its axis (X, Y, Z) and its point (mm).</summary>
