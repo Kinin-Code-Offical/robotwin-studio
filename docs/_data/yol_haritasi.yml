@@ -5051,11 +5051,11 @@ asamalar:
     oncelik: P1
     durum: kismen
     tarih: 2026-12-06
-    commit: 8f3c98ad
-    kanit: 'MeshRefinementTests: hata tahminiyle 4 turda inceltilen delikli plakada tahmini hata %3,45''ten %0,48''e iner, Kt Peterson''un %0,9 içine gelir; elle seçilen bölge 0,44 mm''ye inceltilir; simetri düzlemli yarı model bütünle %0,01 içinde; esnek destekteki blok p/k + p·H/E ile birebir; 2 kN''a sıkılan cıvata dış çekişten P·Ab/(Ab + Am) payını birebir alır (Doğrulama, Gerilme analizi).'
+    commit: 88164093
+    kanit: 'Çözücü: Zienkiewicz–Zhu hata tahmini, bölgesel ve hata güdümlü inceltme, yüze basınç, esnek destek, simetri, uzak kuvvet, cıvata ön yükü; yerel inceltme ızgaradan bağımsız en uzun kenarı ikiye bölmeyle (TetMesh.FromSolidLocal: uyumlu, yama testi, eğri yüzeye oturan düğümler; Hertz %2 ile doğrulandı). Kalan: bu inceltmenin dayanım analizine bağlanması; arayüzde kalite haritası, sınır koşullarının yüz seçimiyle girilmesi, modal ve dinamik sonuçların ayrıntılı görünümü'
     kim: Fizik oturumu
     dis: 'H B.8'
-    baglanti: gelistirici/tasarim/fizik-0.13.md
+    baglanti: gelistirici/tasarim/fizik-0.14.md
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi. Çözücü tarafı tamam: Zienkiewicz–Zhu hata tahmini, bölgesel ve hata güdümlü iyileştirme, yüze basınç, esnek destek, simetri düzlemi, uzak kuvvet (AddJointLoad), cıvata ön yükü. Kalan: arayüzde kalite haritası, sınır koşullarının yüz seçimiyle girilmesi, modal ve dinamik sonuçların ayrıntılı görünümü (ana oturum). 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla): çözücü tarafı 0.13''te bitti; kalan arayüzde kalite haritası, sınır koşullarının yüz seçimiyle girilmesi, modal ve dinamik sonuçların ayrıntılı görünümü.'
   - id: enerji-momentum
     baslik: 'Çözücüler arası enerji ve momentum ayrı ayrı'
@@ -5281,8 +5281,8 @@ asamalar:
     baglanti: gelistirici/tasarim/fizik-0.14.md
     durum: kismen
     tarih: 2026-12-06
-    commit: 43360fd7
-    kanit: 'FemContactTests: sürtünmesiz düğüm–yüzey temas (artırılmış Lagrange); katı zemine basan blok basıncını tam geçirir, eşleşmeyen ağlı iki blok kuvvetin hepsini geçirir (gerilme %7 düzgün). Kalan: sürtünme (yük adımlarıyla), cıvatalı plakalar, Hertz (fem-ag-iyilestirme''nin yerel inceltmesiyle birlikte)'
+    commit: 88164093
+    kanit: 'FemContactTests: sürtünmesiz düğüm–yüzey temas; katı zemine basan blok basıncını tam geçirir, eşleşmeyen ağlı iki blok kuvvetin hepsini (gerilme %7 düzgün). HertzContactTests: yerel ikiye bölmeyle 0,15 mm''ye inceltilmiş çelik küre temas yarıçapında Hertz''e %1,0, tepe basıncında %2,0 (fem.hertz). Kalan: sürtünme (yük adımlarıyla), ön gerilmeli cıvatanın sıkıştırdığı plakalar'
     not: '0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
   - id: d4-12
     baslik: Çok fazlı akış ve farklı sıvıların karışması
