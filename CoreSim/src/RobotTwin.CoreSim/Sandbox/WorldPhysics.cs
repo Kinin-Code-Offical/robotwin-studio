@@ -557,6 +557,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 {
                     joint.BreakForce = force;
                     _fastened.Add(new Fastened { Joint = joint, Spec = spec, Force = force, A = j.ObjectA, B = j.ObjectB });
+                    if (spec.Id == "vida-somun") KeepBoltLife(j, joint, child.Body, parent);   // [on-yuk] Sandbox/WorldPhysics.Life.cs
                 }
             }
 

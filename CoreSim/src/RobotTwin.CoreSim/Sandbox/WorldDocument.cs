@@ -583,6 +583,10 @@ namespace RobotTwin.CoreSim.Sandbox
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public string? Fit { get; set; }
 
+        /// <summary>[on-yuk] A screwed joint's tightening torque per screw (N·m); 0 = as far as the screw or the parts allow.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public double TighteningTorque { get; set; }
+
         public const string DrivePosition = "position";
         public const string DriveSpeedMode = "speed";
 

@@ -274,9 +274,99 @@ namespace RobotTwin.CoreSim.Sandbox
         }
     }
 
+    /// <summary>[on-yuk] A screwed joint in the world: its screws' preload as tightened and as the joint's temperature moves it.</summary>
+    public sealed class BoltLife
+    {
+        internal BoltLife(string joint, string a, string? b, BoltedJoint bolt, int screws, double torque, double tightenedC, SceneJoint scene)
+        {
+            Joint = joint;
+            A = a;
+            B = b;
+            Bolt = bolt;
+            Screws = screws;
+            Torque = torque;
+            Assembly = bolt.PreloadFor(torque);
+            TightenedC = tightenedC;
+            Preload = Assembly;
+            Scene = scene;
+        }
+
+        internal SceneJoint Scene { get; }
+
+        public string Joint { get; }
+
+        public string A { get; }
+
+        public string? B { get; }
+
+        public BoltedJoint Bolt { get; }
+
+        public int Screws { get; }
+
+        /// <summary>Tightening torque per screw (N·m), the assembly preload it gave (N, per screw), the temperature then.</summary>
+        public double Torque { get; }
+
+        public double Assembly { get; }
+
+        public double TightenedC { get; }
+
+        /// <summary>Each screw's preload now (N) and the joint's temperature (°C).</summary>
+        public double Preload { get; private set; }
+
+        public double TemperatureC { get; private set; }
+
+        /// <summary>The force through the joint now (N) and the largest seen.</summary>
+        public double Load { get; private set; }
+
+        public double PeakLoad { get; private set; }
+
+        /// <summary>The shear the faces hold by friction and the pull that opens the joint, all screws (N).</summary>
+        public double SlipLoad => Screws * Bolt.SlipLoad(Preload);
+
+        public double SeparatingLoad => Screws * Bolt.SeparatingLoad(Preload);
+
+        internal bool ToldSlip, ToldLoose;
+
+        internal void Add(double temperatureC, double load)
+        {
+            TemperatureC = temperatureC;
+            Preload = Math.Max(0, Assembly + Bolt.ThermalChange(temperatureC - TightenedC));
+            Load = load;
+            PeakLoad = Math.Max(PeakLoad, load);
+        }
+    }
+
     public sealed partial class WorldPhysics
     {
         private readonly List<BearingLife> _bearingLives = new List<BearingLife>();
+        private readonly List<BoltLife> _boltLives = new List<BoltLife>();
+
+        /// <summary>[on-yuk] The screwed joints (M3 screw and nut) and their preload.</summary>
+        public IReadOnlyList<BoltLife> BoltLives => _boltLives;
+
+        /// <summary>[on-yuk] The clamped parts are the two bodies' thinnest sides; the softer one bears the nut, both grow with the joint's heat.</summary>
+        private void KeepBoltLife(WorldJoint j, SceneJoint joint, SceneBody a, SceneBody? b)
+        {
+            static double Thin(SceneBody body)
+            {
+                var s = SizeOf(body);
+                return Math.Min(s.X, Math.Min(s.Y, s.Z));
+            }
+
+            Analysis.Fem.StructuralMaterial Of(string? id) =>
+                Analysis.Fem.StructuralMaterial.For(id != null && _items.TryGetValue(id, out var it) ? it.Object.Material : "ÇELİK");
+            var ma = Of(j.ObjectA);
+            var mb = b != null ? Of(j.ObjectB) : ma;
+            var soft = ma.Yield <= mb.Yield ? ma : mb;
+            double grip = Math.Max(1e-3, Thin(a) + (b != null && !b.IsStatic ? Thin(b) : Thin(a)));
+            var bolt = new BoltedJoint
+            {
+                Grip = grip, PartModulus = soft.E, PartYield = soft.Yield,
+                PartAlpha = (ma.Alpha * Thin(a) + mb.Alpha * (b != null && !b.IsStatic ? Thin(b) : Thin(a))) / grip
+            };
+            double torque = j.TighteningTorque > 0 ? j.TighteningTorque : bolt.TorqueFor(Math.Min(bolt.ScrewLimit, bolt.BearingLimit));   // tightened until the screw or the part would give
+            _boltLives.Add(new BoltLife(j.Id, j.ObjectA, j.ObjectB, bolt, Fastening.For(j.Fastening).Pieces, torque, _ambient, joint));
+        }
         private readonly List<BushLife> _bushLives = new List<BushLife>();
 
         /// <summary>[rulman-asinma] The plain bearings (POM and oiled bronze bushes) and their wear and oil film.</summary>
@@ -317,6 +407,29 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[rulman-asinma] After the bodies: each bearing's step at its joint's reaction and turn.</summary>
         private void StepLife(double dt)
         {
+            foreach (var bl in _boltLives)
+            {
+                var j = bl.Scene;
+                if (j.Broken) continue;
+                double t = bl.B != null ? (JointSideTemperature(bl.A, j) + JointSideTemperature(bl.B, j)) / 2 : JointSideTemperature(bl.A, j);
+                bl.Add(double.IsFinite(t) ? t : _ambient, j.ReactionForce.Length);
+                if (!bl.ToldLoose && bl.Preload <= 0)
+                {
+                    bl.ToldLoose = true;
+                    Scene.Report(new PhysicsEvent(Scene.Time, bl.A, PhysicsEventKind.Information, EventCodes.BoltLoose,
+                        $"vidalar gevşedi: {bl.TemperatureC:0} °C'de ön yük kalmadı (sıkılırken {bl.TightenedC:0} °C, vida başına {bl.Assembly:0} N)",
+                        Invariant($"the screws went loose: no preload left at {bl.TemperatureC:0} °C (tightened at {bl.TightenedC:0} °C to {bl.Assembly:0} N a screw)"), bl.TemperatureC, false));
+                }
+
+                if (!bl.ToldSlip && bl.Load > bl.SlipLoad)
+                {
+                    bl.ToldSlip = true;
+                    Scene.Report(new PhysicsEvent(Scene.Time, bl.A, PhysicsEventKind.Information, EventCodes.BoltSlipping,
+                        $"vidalı bağlantı kayıyor: {bl.Load:0.0} N, sürtünmenin tuttuğu {bl.SlipLoad:0.0} N'un üstünde (titreşimde vidalar kendiliğinden gevşer)",
+                        Invariant($"the screwed joint slips: {bl.Load:0.0} N, over the {bl.SlipLoad:0.0} N its faces hold by friction (vibration loosens such screws by themselves)"), bl.Load, false));
+                }
+            }
+
             foreach (var b in _bushLives)
             {
                 var j = b.Scene;

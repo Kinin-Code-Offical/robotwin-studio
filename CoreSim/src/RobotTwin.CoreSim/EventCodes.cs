@@ -29,6 +29,8 @@ namespace RobotTwin.CoreSim
         public const string BearingLifeReached = "bearing_l10_reached";
         public const string BearingOverloaded = "bearing_overloaded";
         public const string GearToothFatigue = "gear_tooth_fatigue";
+        public const string BoltLoose = "bolt_loose";
+        public const string BoltSlipping = "bolt_slipping";
         public const string IgniterFired = "igniter_fired";
         public const string GrainIgnited = "grain_ignited";
         public const string FlameSpread = "flame_spread";
@@ -221,6 +223,8 @@ namespace RobotTwin.CoreSim
             [LivingHingeTorn] = "A living hinge was folded so far that its outer layer stretched past the material's elongation at break; the value is that strain.",
             [LivingHingeCracked] = "A living hinge cracked through by fatigue (its folds' Miner sum reached one); the value is the folds counted.",
             [BearingLifeReached] = "A rolling bearing turned through its L10 life at the loads it carried (ISO 281, Palmgren–Miner): one bearing in ten would have failed by fatigue; the value is the revolutions.",
+            [BoltLoose] = "A screwed joint's preload went to nothing as its temperature moved its parts against its screws; the value is the joint's temperature in °C.",
+            [BoltSlipping] = "The force through a screwed joint passed what its faces hold by friction at the screws' preload (μ·F_V): it slips, and vibration loosens such screws by themselves (Junker); the value is the force in N.",
             [GearToothFatigue] = "A gear's tooth cracked at its root by bending fatigue (Lewis's root stress on the material's S-N line, Miner's sum reached one); the value is the gear's revolutions.",
             [BearingOverloaded] = "A rolling bearing carried a static load over its static rating C0 (ISO 76): its raceways dent; the value is the load in N.",
             [IgniterFired] = "A motor's igniter fired.",

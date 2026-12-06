@@ -299,6 +299,48 @@
    "type": "object"
   }
  },
+ "assembly.bolt": {
+  "help": "{torque_nm?, grip_mm=6, part_material=steel, thread_friction=0.12, head_friction=0.12, face_friction=0.2, delta_t=0} → {preload_n, screw_limit_n, bearing_limit_n, torque_at_limit_nm, screw_stiffness_n_um, part_stiffness_n_um, joint_constant, thermal_change_n, separating_n, slip_n} — an M3 8.8 screw and nut: preload from the torque (VDI 2230), held under the screw's and the part's limits, the joint's stiffnesses (Shigley's frusta), the preload's change with ΔT, the pull that opens it and the shear it slips at",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "delta_t": {
+     "default": "0",
+     "description": "delta_t=0",
+     "type": "number"
+    },
+    "face_friction": {
+     "default": "0.2",
+     "description": "face_friction=0.2",
+     "type": "number"
+    },
+    "grip_mm": {
+     "default": "6",
+     "description": "grip_mm=6",
+     "type": "number"
+    },
+    "head_friction": {
+     "default": "0.12",
+     "description": "head_friction=0.12",
+     "type": "number"
+    },
+    "part_material": {
+     "default": "steel",
+     "description": "part_material=steel",
+     "type": "string"
+    },
+    "thread_friction": {
+     "default": "0.12",
+     "description": "thread_friction=0.12",
+     "type": "number"
+    },
+    "torque_nm": {
+     "description": "torque_nm?"
+    }
+   },
+   "type": "object"
+  }
+ },
  "assembly.fit": {
   "help": "{size_mm, fit (hole/shaft: H7/g6, H7/p6, …), hole_material?, shaft_material?, hole_c=20, shaft_c=20} → {hole{class, lower_um, upper_um}, shaft{…}, min_um, max_um, kind: clearance|transition|interference, at_temperature?{min_um, max_um, kind}} — ISO 286's limits (IT5–IT11; shafts d e f g h js k m n p, holes D E F G H JS; to 500 mm), and the clearance once each part is at its temperature",
   "params": {
@@ -1784,7 +1826,7 @@
   }
  },
  "world.life": {
-  "help": "{} → {bearings:[{joint, part, name, c_n, c0_n, revolutions, load_n, mean_load_n, damage, life_revolutions, life_h, static_safety, peak_static_n}], gears:[{coupling, part, name, teeth, module_mm, material, form_factor, root_stress_mpa, peak_root_stress_mpa, revolutions, damage, life_h}], bushes:[{joint, kind, bore_mm, load_n, sliding_m, worn_mm3, worn_um, temperature_c, oil_cst, hersey, petroff_mu}]} — the life the world's wearing parts used: rolling bearings' L10 (ISO 281, Palmgren–Miner over the loads they carried), gear teeth's bending fatigue (Lewis's root stress on the material's S-N line, Miner), plain bushes' wear (V = k·F·s) and oil film (Petroff, Hersey)",
+  "help": "{} → {bearings:[{joint, part, name, c_n, c0_n, revolutions, load_n, mean_load_n, damage, life_revolutions, life_h, static_safety, peak_static_n}], gears:[{coupling, part, name, teeth, module_mm, material, form_factor, root_stress_mpa, peak_root_stress_mpa, revolutions, damage, life_h}], bushes:[{joint, kind, bore_mm, load_n, sliding_m, worn_mm3, worn_um, temperature_c, oil_cst, hersey, petroff_mu}], bolts:[{joint, screws, torque_nm, assembly_preload_n, preload_n, temperature_c, load_n, slip_n, separating_n, grip_mm}]} — the life the world's wearing parts used: rolling bearings' L10 (ISO 281, Palmgren–Miner over the loads they carried), gear teeth's bending fatigue (Lewis's root stress on the material's S-N line, Miner), plain bushes' wear (V = k·F·s) and oil film (Petroff, Hersey), screwed joints' preload (VDI 2230) as their temperature moves it",
   "params": {
    "additionalProperties": false,
    "properties": {},

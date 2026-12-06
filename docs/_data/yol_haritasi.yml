@@ -5458,10 +5458,12 @@ asamalar:
     ayrinti: 'Cıvatanın ön yükü, titreşimle gevşemesi ve sıcaklıkla değişimi.'
     alan: Fizik
     oncelik: P2
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Sandbox/BoltedJoint.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/BoltedJointTests.cs
     kim: Test ve API oturumu
     dis: 'H B.7'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık: Test ve API oturumuna geçti. Yapılan: VDI 2230 tork–ön yük, vidanın (ν 0,9) ve somun altında parçanın (akma) sınırı, Shigley rijitlikleri, sıcaklıkla ön yük, ayrılma ve kayma yükleri; dünyada vida-somun bağlantılarında canlı, bolt_loose ve bolt_slipping olayları; assembly.bolt. Kalan: titreşimde ön yük kaybının hızı (Junker eğrisi; kaynaklı veri bulunamadı, yalnız başlama eşiği var), plastik parçanın sünmesiyle ön yük gevşemesi, eklemde çekme ile kesmenin ayrılması (bugün bütün kuvvet kesme sayılıyor: güvenli yan).'
   - id: tolerans-analiz
     baslik: 'Mekanik tolerans ve üretim hatası analizi'
     ayrinti: 'Ölçü toleranslarının montaja ve harekete etkisi; ısıl genleşmeyle sıkışma.'
@@ -5469,6 +5471,7 @@ asamalar:
     oncelik: P2
     durum: bitti
     tarih: 2026-12-06
+    commit: 87b0fa07
     kanit: CoreSim/src/RobotTwin.CoreSim/Mechanics/ToleranceStack.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/ToleranceStackTests.cs
     kim: Test ve API oturumu
     dis: 'H B.7, B.11'

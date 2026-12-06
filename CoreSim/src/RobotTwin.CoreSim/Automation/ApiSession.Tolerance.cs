@@ -47,6 +47,27 @@ namespace RobotTwin.CoreSim.Automation
 
                 return o;
             });
+            Add("assembly.bolt", "{torque_nm?, grip_mm=6, part_material=steel, thread_friction=0.12, head_friction=0.12, face_friction=0.2, delta_t=0} → {preload_n, screw_limit_n, bearing_limit_n, torque_at_limit_nm, screw_stiffness_n_um, part_stiffness_n_um, joint_constant, thermal_change_n, separating_n, slip_n} — an M3 8.8 screw and nut: preload from the torque (VDI 2230), held under the screw's and the part's limits, the joint's stiffnesses (Shigley's frusta), the preload's change with ΔT, the pull that opens it and the shear it slips at", p =>
+            {
+                var m = StructuralMaterial.For(J.Str(p, "part_material") ?? "steel");
+                double grip = J.Num(p, "grip_mm", 6) / 1000;
+                if (!(grip > 0)) throw ApiException.BadParam("grip_mm", "must be above zero");
+                var bolt = new Sandbox.BoltedJoint
+                {
+                    Grip = grip, PartModulus = m.E, PartYield = m.Yield, PartAlpha = m.Alpha,
+                    ThreadFriction = J.Num(p, "thread_friction", 0.12), HeadFriction = J.Num(p, "head_friction", 0.12), FaceFriction = J.Num(p, "face_friction", 0.2)
+                };
+                double limit = Math.Min(bolt.ScrewLimit, bolt.BearingLimit);
+                double torque = J.Num(p, "torque_nm") ?? bolt.TorqueFor(limit);
+                double preload = Math.Max(0, bolt.PreloadFor(torque) + bolt.ThermalChange(J.Num(p, "delta_t", 0)));
+                return new JsonObject
+                {
+                    ["preload_n"] = J.N(preload), ["screw_limit_n"] = J.N(bolt.ScrewLimit), ["bearing_limit_n"] = J.N(bolt.BearingLimit),
+                    ["torque_at_limit_nm"] = J.N(bolt.TorqueFor(limit)), ["screw_stiffness_n_um"] = J.N(bolt.ScrewStiffness * 1e-6), ["part_stiffness_n_um"] = J.N(bolt.PartStiffness * 1e-6),
+                    ["joint_constant"] = J.N(bolt.JointConstant), ["thermal_change_n"] = J.N(bolt.ThermalChange(J.Num(p, "delta_t", 0))),
+                    ["separating_n"] = J.N(bolt.SeparatingLoad(preload)), ["slip_n"] = J.N(bolt.SlipLoad(preload))
+                };
+            });
             Add("assembly.tolerance", "{dims: [{name?, nominal_mm, lower_mm, upper_mm | class (an ISO 286 class at the nominal: g6, H7), direction=1 (−1 takes from the gap), distribution: normal|uniform = normal, material?, temperature_c=20}], limit_mm=0, runs=10000, seed=1} → {nominal_mm, mean_mm, worst{min_mm, max_mm}, rss{sigma_mm, min_mm, max_mm, below_limit}, monte_carlo{runs, mean_mm, sigma_mm, min_mm, max_mm, below_limit}} — a dimension chain's gap: worst case, root sum of squares (±3σ) and Monte Carlo, each dimension grown by its thermal expansion from 20 °C", p =>
             {
                 var stack = new ToleranceStack();

@@ -52,7 +52,7 @@ report with its video, `diagnose` reproduces a problem, finds its cause and test
 | Open a ready-made world, a file, or JSON; build and edit one | `world.load`, `world.edit`, `parts.list` | `world_load`, `api_call` |
 | See what is in it | `world.describe`, `object.list`, `machine.list` | `world_describe` |
 | How much of their life the wearing parts used: rolling bearings' L10 | `world.life` | `world_life` |
-| A fit's limits and a dimension chain's gap: worst case, RSS, Monte Carlo, thermal growth | `assembly.fit`, `assembly.tolerance` | `assembly_fit`, `assembly_tolerance` |
+| A fit's limits, a dimension chain's gap (worst case, RSS, Monte Carlo, thermal growth), a screw's preload | `assembly.fit`, `assembly.tolerance`, `assembly.bolt` | `assembly_fit`, `assembly_tolerance`, `assembly_bolt` |
 | Act and observe in one call | `sim.step` with `actions` and `observe` | `sim_step` |
 | Read sensors (a camera as a picture) and drive actuators | `sensor.read`, `actuator.set`, `pin.write` | `sensor_read`, `sim_actuator` |
 | Try another way from the same point | `sim.snapshot`, `sim.restore` (to the bit) | `checkpoint_save`, `checkpoint_restore` |

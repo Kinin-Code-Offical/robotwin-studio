@@ -194,3 +194,53 @@ Durum: yapıldı (6 Aralık).
 - Yatak geçmesi: H7/g6 Ø8'de 17 µm, H7/p6'da −12 µm.
 
 **Dışarıda.** K, M, N ve P deliklerinin Δ kuralı; IT4'ten ince ve IT11'den kaba dereceler. Uygulamada eklemin `Fit`'ini seçecek alan (ana oturumun dosyaları).
+
+## Bağlantı elemanlarında ön yük ve gevşeme {#on-yuk}
+
+Durum: kısmen (6 Aralık). Ön yük, sıcaklıkla değişimi ve gevşemenin başladığı eşik yapıldı. Titreşimde ön yük kaybının hızı ve sünme kaldı.
+
+**Model** (`Sandbox/BoltedJoint.cs`). M3 8.8 vida ve somun.
+
+Varsayılan değerler:
+
+| Ne | Değer | Kaynak |
+|---|---|---|
+| Vida dişi | P 0,5 mm, d2 2,675 mm, d3 2,387 mm, A_s 5,03 mm² | ISO 724 |
+| Vida malzemesi | R_p0.2 640 MPa | 8.8 sınıfı |
+| Somun oturma çapı | d_w 4,6 mm | ISO 4032 |
+| Delik | 3,4 mm | ISO 273, orta |
+| Diş ve oturma sürtünmesi | μ_G = μ_K = 0,12 | VDI 2230, B sınıfı |
+| Yüzey sürtünmesi | μ_T = 0,2 | |
+
+Bağıntılar:
+
+- Sıkma torku: M_A = F_M·(0,16·P + 0,58·d2·μ_G + D_Km/2·μ_K) (VDI 2230, R13/1).
+- Ön yükün iki sınırı vardır:
+  - Vidanın sınırı: R_p0.2'nin ν = 0,9'u, çekme ile diş burulmasının birleşiminde (VDI 2230, R5/1).
+  - Somun altında yumuşak parçanın taşıyabildiği: akma dayanımı × π/4·(d_w² − d_h²). Güvenli yan budur; VDI'nin sınır yüzey basıncı daha yüksektir.
+  - Basılmış parçada ikinci sınır çok daha önce gelir: PLA'da 377 N, vidanın sınırı 2545 N.
+- Rijitlikler: vida k_b = A_s·E/l; parçalar için Shigley'in 30°'lik kesik konileri, k_m = 0,5774·π·E·d / (2·ln(5·(0,5774·l + 0,5·d)/(0,5774·l + 2,5·d))). Dış çekmenin vidaya gelen payı C = k_b/(k_b + k_m).
+- Sıcaklıkla ön yük değişimi: ΔF = (α_parça − α_vida)·ΔT·l·k_b·k_m/(k_b + k_m).
+- Ayrılma yükü F_V/(1 − C). Kayma yükü μ_T·F_V; Junker'in titreşimle kendiliğinden gevşemesi kaymayla başlar.
+
+Dünyada: `vida-somun` bağlantıları canlı izlenir.
+
+- Kavrama boyu iki parçanın en ince yanlarının toplamıdır. Isıl genleşme katsayısı ikisinin kalınlıkla ağırlıklı ortalamasıdır. Somunu yumuşak parça taşır.
+- Ön yük eklemin sıcaklığıyla değişir. Sıfıra inince `bolt_loose` olayı çıkar.
+- Eklemden geçen kuvvet sürtünmenin tuttuğunu aşınca `bolt_slipping` olayı çıkar.
+- Varsayılan tork: vidanın ya da parçanın izin verdiği kadar (`WorldJoint.TighteningTorque` ile değişir).
+
+**API.** `assembly.bolt` hesaplar. `world.life` → `bolts[]`.
+
+**Doğrulama** (`BoltedJointTests`):
+
+- Tork ve sınırlar VDI'nin bağıntılarıyla aynı.
+- M3 8.8 için F_M,zul 2545 N ve 1,288 N·m: VDI tablolarının mertebesinde.
+- Rijitlikler Shigley'inkilerle aynı. Isınınca plastik bağlantı sıkılır, soğuyunca gevşer.
+- Dünyada iki PLA plaka: ön yük somun altındaki PLA'nın 377 N'u, kayma yükü 2·0,2·377 N.
+
+**Kalan.**
+
+- Titreşimde ön yük kaybının hızı: Junker eğrisi; kaynaklı veri bulunamadı.
+- Plastik parçanın sünmesiyle ön yük gevşemesi.
+- Eklemde çekme ile kesmenin ayrılması: bugün bütün kuvvet kesme sayılır (güvenli yan); ayrılma olayı yok.
