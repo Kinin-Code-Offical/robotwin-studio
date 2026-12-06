@@ -116,5 +116,39 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(sol.Converged);
             Assert.InRange(set, 0.95 * theory, 1.05 * theory);
         }
+
+        /// <summary>
+        /// [fem-plastik] A thick bar asked for more pieces than its substep can follow (200 × 10 × 10 mm in 20: each piece would
+        /// swing past the flexible substep's floor, and it blew up under 2 N) is cut in fewer: it stays put and bends as beam
+        /// theory says, F·L³/(3·E·I) at the tip.
+        /// </summary>
+        [Fact]
+        public void AThickBarCutTooFineIsCutAsFineAsItsSubstepFollows()
+        {
+            const double L = 0.2;
+            var steel = StructuralMaterial.For("ÇELİK");
+            var w = new WorldDocument();
+            var bar = w.AddBody("box", L, S, S, new WorldPose { Z = 0.5 }, "ÇELİK");
+            bar.MassKg = steel.Density * L * S * S;
+            bar.IsStatic = true;
+            bar.Parameters[WorldPhysics.FlexKey] = "true";
+            bar.Parameters[WorldPhysics.FlexDampingKey] = "0.05";
+            bar.Parameters[WorldPhysics.FlexSegmentsKey] = "20";
+            int n = WorldPhysics.FlexSegments(bar);
+            var p = WorldPhysics.Build(w, o => new WorldBodyGeometry { Min = new Vec3(-o.SizeX / 2, -o.SizeY / 2, 0), Max = new Vec3(o.SizeX / 2, o.SizeY / 2, o.SizeZ), MassKg = o.MassKg ?? 0.05, Shape = "box" }, null);
+            var tip = p.Scene.Bodies.Where(b => !b.IsStatic).OrderBy(b => b.Position.X).Last();
+            double at = tip.Position.X + L / 2, force = 50;
+            for (int i = 0; i < 2000; i++)
+            {
+                tip.AddForce(new Vec3(0, 0, -force * Math.Min(1, i * 1e-3)));
+                p.Advance(1e-3, null);
+            }
+
+            double ei = steel.E * Math.Pow(S, 4) / 12, theory = force * at * at * (3 * L - at) / (6 * ei);   // the tip, loaded at `at`
+            double tipNow = p.FlexStateOf(bar.Id)!.Value.TipDeflection;
+            _out.WriteLine($"asked 20 pieces, cut in {n}: tip {tipNow * 1e3:0.0000} mm under {force} N (theory {theory * 1e3:0.0000})");
+            Assert.InRange(n, 2, 19);
+            Assert.InRange(tipNow, 0.95 * theory, 1.05 * theory);
+        }
     }
 }

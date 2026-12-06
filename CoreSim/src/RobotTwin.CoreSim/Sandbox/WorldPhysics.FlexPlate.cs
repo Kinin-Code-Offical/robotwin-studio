@@ -50,7 +50,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[flex-plate] An object's lattice, as built (its own "flex.segments", else <see cref="PlateSegments"/>); null when it is a beam.</summary>
         public static FlexPlate? FlexPlateFor(WorldObject o, Vec3 size)
         {
-            var p = FlexPlateLayout(size, o.Parameters.ContainsKey(FlexSegmentsKey) ? FlexSegments(o) : PlateSegments);
+            var p = FlexPlateLayout(size, o.Parameters.ContainsKey(FlexSegmentsKey) ? AskedSegments(o) : PlateSegments);
             if (p == null) return null;
             var drawn = FlexSize(o);
             double wall = p.AxisN == 0 ? drawn.X : p.AxisN == 1 ? drawn.Y : drawn.Z;

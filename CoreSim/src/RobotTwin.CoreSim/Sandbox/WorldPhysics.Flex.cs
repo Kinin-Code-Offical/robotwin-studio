@@ -65,7 +65,46 @@ namespace RobotTwin.CoreSim.Sandbox
             return (ro, wall > 0 ? Math.Max(0, ro - Math.Min(wall, ro)) : 0);
         }
 
-        public static int FlexSegments(WorldObject o) => (int)Math.Max(2, Math.Min(40, Math.Round(Param(o, FlexSegmentsKey, 10))));
+        public static int FlexSegments(WorldObject o)
+        {
+            int asked = AskedSegments(o);
+            // [fem-plastik] a beam's pieces no shorter than its substep can follow: past that a thick bar cut fine (10 × 10 mm,
+            // 20 pieces of 10 mm) swung faster than the flexible substep's floor and blew up
+            var size = FlexSize(o);
+            if (FlexPlateLayout(size, asked) != null) return asked;   // a plate's cells are its own
+            int n = asked;
+            while (n > 2 && FlexPieceOmega(o, size, n) * FlexFloorStep > FlexCoarseStable) n--;
+            return n;
+        }
+
+        /// <summary>The pieces "flex.segments" asks for: 2 to 40, 10 unless it says.</summary>
+        private static int AskedSegments(WorldObject o) => (int)Math.Max(2, Math.Min(40, Math.Round(Param(o, FlexSegmentsKey, 10))));
+
+        /// <summary>[fem-plastik] The flexible substep's floor (s) and the ω·h its springs stay stable within alone.</summary>
+        private const double FlexFloorStep = 2e-5, FlexCoarseStable = 6;
+
+        /// <summary>
+        /// [fem-plastik] The fastest a beam's neighbouring pieces swing against each other cut in <paramref name="n"/> (rad/s):
+        /// 2·√(k/I) about the softer bending axis or in torsion, as <see cref="AddFlexPieces"/> sets its substep by.
+        /// </summary>
+        private static double FlexPieceOmega(WorldObject o, Vec3 size, int n)
+        {
+            var mat = StructuralMaterial.For(o.Material);
+            var (axis, _, _) = FlexLayout(size, n);
+            double length = axis == 0 ? size.X : axis == 1 ? size.Y : size.Z, l = length / n;
+            var (sa, sb) = axis == 0 ? (size.Y, size.Z) : axis == 1 ? (size.Z, size.X) : (size.X, size.Y);
+            bool rod = IsFlexRod(o);
+            var (ro, ri) = rod ? RodRadii(o, size) : (0.0, 0.0);
+            double area = rod ? Math.PI * (ro * ro - ri * ri) : sa * sb;
+            double mass = o.MassKg is > 0 ? o.MassKg.Value : mat.Density * area * length;
+            var (eiA, eiB, gj, _, _, _) = FlexSection(o, size, mass);
+            double pieceMass = mass / n, ring = ro * ro + ri * ri;
+            double iA = rod ? pieceMass * (3 * ring + l * l) / 12 : pieceMass * (l * l + sb * sb) / 12;
+            double iB = rod ? iA : pieceMass * (l * l + sa * sa) / 12;
+            double iT = rod ? pieceMass * ring / 2 : pieceMass * (sa * sa + sb * sb) / 12;
+            double soft = Math.Min(eiA / l / Math.Max(1e-30, iA), eiB / l / Math.Max(1e-30, iB));
+            return 2 * Math.Sqrt(Math.Max(soft, gj / l / Math.Max(1e-30, iT)));
+        }
 
         /// <summary>
         /// [shell] "flex.radius": a curved flexible body's radius (m) along its length: a beam curves across its thin side (an
@@ -193,7 +232,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>The beam's section stiffnesses: E·I about the two cross-section axes, G·J in torsion, and the mass per metre.</summary>
         public static (double EIa, double EIb, double GJ, double MassPerMetre, Vec3 AxisA, Vec3 AxisB) FlexSection(WorldObject o, Vec3 size, double mass)
         {
-            var (axis, _, _) = FlexLayout(size, FlexSegments(o));
+            var (axis, _, _) = FlexLayout(size, 2);   // its axis is its longest side, however it is cut
             var mat = StructuralMaterial.For(o.Material);
             // the two cross-section sides (a after the beam's axis, b after that), each axis the section bends about
             double a = axis == 0 ? size.Y : axis == 1 ? size.Z : size.X, b = axis == 0 ? size.Z : axis == 1 ? size.X : size.Y;
