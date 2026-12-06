@@ -368,6 +368,7 @@ namespace RobotWin.Studio.World
                         }
                     }
 
+                    if (Map.Run is { } run) macro *= WetShade(run, x, y);   // [e-toprak] wet soil is darker
                     px[j * t + i] = 0xFF000000u | (uint)Clamp(rr * macro) << 16 | (uint)Clamp(gg * macro) << 8 | Clamp(bb * macro);
                 }
             }
@@ -378,6 +379,19 @@ namespace RobotWin.Studio.World
         }
 
         private static uint Clamp(double v) => v <= 0 ? 0u : v >= 255 ? 255u : (uint)v;
+
+        /// <summary>
+        /// [e-toprak] Water darkens soil: its reflectance falls with its saturation (1 − 0.45·S), drawn against the layer's own
+        /// moisture, so a layer as painted looks as its texture and only what the run wetted or dried changes.
+        /// </summary>
+        private double WetShade(RobotTwin.CoreSim.Mechanics.TerrainRun run, double x, double y)
+        {
+            int c = (int)Math.Round((x - Map.OriginX) / Map.CellSize), r = (int)Math.Round((y - Map.OriginY) / Map.CellSize);
+            int i = Map.Index(Math.Max(0, Math.Min(Map.Columns - 1, c)), Math.Max(0, Math.Min(Map.Rows - 1, r)));
+            if (run.LayerOf(i) is not { } layer) return 1;
+            double s = layer.Saturation(run.MoistureAt(x, y)), s0 = layer.Saturation(layer.Moisture);
+            return (1 - 0.45 * s) / (1 - 0.45 * s0);
+        }
 
         private static uint Sample(uint[] tex, double x, double y, double tileMeters, int size)
         {

@@ -518,6 +518,7 @@ namespace RobotTwin.CoreSim.Automation
             AddDocMethods();   // [belge-goruntu] doc.render (Automation/ApiSession.Docs.cs)
             AddFieldMethods();   // [em-alan] field.at, field.lines, field.slice, field.cable_force (Automation/ApiSession.Field.cs)
             AddSoundMethods();   // [ses] sound.at, sound.sources (Automation/ApiSession.Sound.cs)
+            AddSoilMethods();   // [e-toprak] terrain.soil, terrain.wet (Automation/ApiSession.Soil.cs)
             AddFirmwareMethods();   // [ai-yazilim-dongusu] firmware.build (Automation/ApiSession.Firmware.cs)
             Add("world.save", "{path} — yüklü dünyayı .rwworld olarak kaydeder (uygulamada açılır)", p =>
             {

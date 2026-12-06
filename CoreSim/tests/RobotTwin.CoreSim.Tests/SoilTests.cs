@@ -121,6 +121,114 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
+        public void SandBearsWhatTerzaghiAndVesicSay()
+        {
+            // φ = 28°: N_q = 14.72, N_c = 25.80, N_γ = 16.72 (Vesić's table)
+            var sand = TerrainLayers.Find("sand")!.SoilAt(0)!.Value;
+            double gamma = 1600 * G, b = 0.005;
+            double expected = 1040 * 25.80 + 0.5 * gamma * b * 16.72;
+            _out.WriteLine($"a 5 mm strip on dry sand bears {sand.Bearing(b, gamma) / 1000:F2} kPa (by hand {expected / 1000:F2} kPa)");
+            Assert.InRange(sand.Bearing(b, gamma), expected * 0.995, expected * 1.005);
+        }
+
+        [Fact]
+        public void APlatePushedOnItsEdgeDigsInAndTheSoilComesOutAsClumps()
+        {
+            var (m, run, s) = Ground("sand", 2);
+            // a steel blade 100 × 5 mm on its edge, pushed down with 40 N: 80 kPa on sand that bears 27.5 kPa
+            var blade = s.AddBody(SceneBody.Box("blade", new Vec3(0.1, 0.005, 0.06), 0.24, new Vec3(0, 0, 0.03), "steel"));
+            Run(s, 0.6, () => blade.AddForce(new Vec3(0, 0, -40)));
+            double sunk = 0.03 - blade.Position.Z;
+            int clumps = s.SoilClumps.Count();
+            double inClumps = clumps * PhysicsScene.ClumpVolume;
+            _out.WriteLine($"blade sank {sunk * 1000:F1} mm; dug {run.Dug * 1e6:F1} cm³, {clumps} clumps hold {inClumps * 1e6:F1} cm³, back in the ground {run.Poured * 1e6:F1} cm³");
+            Assert.True(sunk > 0.005, "the blade cuts into the sand");
+            Assert.True(clumps > 0 || run.Poured > 0, "the soil it moves comes out beside it");
+            // nothing is lost: what was dug is in the clumps, back in the ground, or not yet a whole clump
+            Assert.InRange(run.Dug - inClumps - run.Poured, -1e-9, PhysicsScene.ClumpVolume + 1e-9);
+            Assert.Equal(0f, m.Heights.Max(h => Math.Abs(h)));
+        }
+
+        [Fact]
+        public void AHeapOfDrySandSlidesToItsAngleOfRepose()
+        {
+            var (m, run, s) = Ground("sand", 1);
+            // 200 cm³ poured on one spot, then let slide
+            var changed = run.Deposit(0, 0, 200e-6);
+            s.SlideSoil(changed.C0, changed.R0, changed.C1, changed.R1);
+            Run(s, 1.0);
+            double volume = run.Offset.Sum(h => (double)h) * m.CellSize * m.CellSize;
+            double steepest = 0;
+            for (int r = 1; r < m.Rows - 1; r++)
+                for (int c = 1; c < m.Columns - 1; c++)
+                {
+                    int i = m.Index(c, r);
+                    steepest = Math.Max(steepest, Math.Abs(run.HeightOf(i) - run.HeightOf(i + 1)) / m.CellSize);
+                    steepest = Math.Max(steepest, Math.Abs(run.HeightOf(i) - run.HeightOf(i + m.Columns)) / m.CellSize);
+                }
+
+            double angle = Math.Atan(steepest) * 180 / Math.PI, top = run.Offset.Max();
+            _out.WriteLine($"the heap: {top * 1000:F1} mm high, its steepest slope {angle:F1}° (dry sand's repose 34°), volume {volume * 1e6:F1} cm³");
+            Assert.InRange(angle, 32, 34.5);
+            Assert.InRange(volume, 199.9e-6, 200.1e-6);
+        }
+
+        [Fact]
+        public void WaterSoaksIntoSandFasterThanIntoClay()
+        {
+            // the soil takes K_s·A·t: sand (5·10⁻⁴ m/s) in seconds, clay (10⁻⁷) hardly at all
+            foreach (var (layer, quick) in new[] { ("sand", true), ("clay", false) })
+            {
+                var m = new TerrainMap(1, 1, 0.01, 0, 0, layer);
+                var run = new TerrainRun(m);
+                int v = m.Index(50, 50);
+                double before = run.Moisture[v];
+                double took = 0;
+                for (int k = 0; k < 1000; k++) took += run.Soak(v, Math.Min(TerrainLayers.Find(layer)!.Conductivity * 1e-4 * 0.01, 1e-6));
+                _out.WriteLine($"{layer}: θ {before:F3} → {run.Moisture[v]:F3} after 10 s of standing water (it took {took * 1e6:F2} cm³)");
+                // 10 s at K_s = 5·10⁻⁴ m/s: 5 mm of water into the top 5 cm, Δθ = 0.1
+                if (quick) Assert.InRange(run.Moisture[v] - before, 0.095, 0.105);
+                else Assert.True(run.Moisture[v] - before < 1e-3);
+            }
+        }
+
+        [Fact]
+        public void TheSandsGripUnderASlippingWheelIsWhatJanosiAndHanamotoSay()
+        {
+            // a 100 × 40 mm wheel carrying 1.5 kg, driven at 0.2 m/s with its slip held, in its own rut: the grip the sand gives the
+            // contact against H/W = (A·c + W·tan φ)/W·[1 − K/(s·L)·(1 − e^(−s·L/K))], A = b·L over the sunk arc's chord (Bekker–Wong)
+            const double r = 0.05, b = 0.04, mass = 1.5, v = 0.2;
+            var sand = TerrainLayers.Find("sand")!.SoilAt(0)!.Value;
+            foreach (double slip in new[] { 0.1, 0.3, 0.6 })
+            {
+                var (map, run, s) = Ground("sand");
+                var wheel = Wheel(s, -1.5, r, b, mass);
+                double w = v / (r * (1 - slip)), pull = 0;
+                int n = 0;
+                for (int i = 0; i < 2500; i++)
+                {
+                    wheel.Velocity = new Vec3(v, 0, wheel.Velocity.Z);
+                    wheel.AngularVelocity = new Vec3(0, w, 0);
+                    s.Step(1e-3);
+                    if (i < 1500) continue;
+                    pull += mass * (wheel.Velocity.X - v) / 1e-3;   // what the step's contact did to its held speed
+                    n++;
+                }
+
+                pull /= n;
+                var at = wheel.Position - new Vec3(0, 0, r);
+                double grip = s.SoilTraction(wheel);
+                double load = mass * G, z = s.SoilSinkage(wheel) + run.PressedAt(at.X, at.Y), length = SoilModel.ContactLength(r, z);
+                double expected = sand.PeakTraction(load, b * length) * sand.ShearDevelopment(slip, length);
+                _out.WriteLine($"slip {slip:P0}: the sand's grip {grip:F3} (Janosi–Hanamoto {expected:F3} at the {z * 1000:F1} mm it sank); "
+                    + $"the pull on the wheel {pull:F2} N, {pull / (expected * load):P0} of the grip's");
+                // the soil hands the contact 8–12 % less grip than the closed form at the slip held (its own slip and load are
+                // the step's, after the contact acted); the whole pull, H − R_c, is still to be brought to Bekker–Wong
+                Assert.InRange(grip, expected * 0.85, expected * 1.05);
+            }
+        }
+
+        [Fact]
         public void WithoutARunTheGroundIsTheMapsAgain()
         {
             var (m, run, s) = Ground("sand");

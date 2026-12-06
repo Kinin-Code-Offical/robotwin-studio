@@ -33,7 +33,7 @@ namespace RobotTwin.CoreSim.Automation
             "load", "lock", "locked", "log", "lower_mm", "map", "mass", "mass_g", "mass_kg", "material", "material_a",
             "material_b", "max", "max_frames", "max_lag_ms", "max_lag_s", "max_m", "max_notes", "max_peaks", "max_points",
             "max_s", "max_speed", "max_step", "max_torque", "measured", "memory_mb", "mesh_check", "message", "message_bytes",
-            "method", "min", "min_area_px", "min_depth_m", "min_force_n", "modal", "mode", "modes", "mute", "n", "name",
+            "method", "min", "min_area_px", "min_depth_m", "min_force_n", "modal", "mode", "modes", "moisture", "mute", "n", "name",
             "names", "net", "nets", "network", "new_ref", "node", "nodes", "noise", "nominal_mm", "normal", "nu", "nv",
             "object", "objects", "observe", "obstacles", "occlude", "odom", "odom_noise", "of", "offset", "offset_s",
             "op", "ops", "order_check", "origin", "ortho_height_m", "out", "output", "outputs", "overlay", "overlays",

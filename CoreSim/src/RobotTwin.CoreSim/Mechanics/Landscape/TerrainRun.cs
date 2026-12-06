@@ -68,6 +68,221 @@ namespace RobotTwin.CoreSim.Mechanics
 
         public double MoistureAt(double x, double y) => At(Moisture, x, y);
 
+        /// <summary>The ground's height at a vertex as it stands now (m).</summary>
+        public double HeightOf(int i) => Map.Heights[i] + Offset[i];
+
+        /// <summary>
+        /// Lowers the ground under a rectangular footprint at (x, y) by <paramref name="depth"/>: its sides <paramref name="halfU"/>
+        /// along the horizontal direction <paramref name="u"/> and <paramref name="halfV"/> across it (a round footprint: both its
+        /// radius). Returns the soil taken (m³); only loose ground, or soil the run put down, gives way. A footprint narrower than the
+        /// grid still takes the vertices nearest it.
+        /// </summary>
+        public double Dig(double x, double y, Vec3 u, double halfU, double halfV, double depth, out (int C0, int R0, int C1, int R1) changed)
+        {
+            var m = Map;
+            double ux = u.X, uy = u.Y, un = Math.Sqrt(ux * ux + uy * uy);
+            if (un < 1e-9)
+            {
+                ux = 1;
+                uy = 0;
+            }
+            else
+            {
+                ux /= un;
+                uy /= un;
+            }
+
+            double hu = Math.Max(halfU, 0.5 * m.CellSize), hv = Math.Max(halfV, 0.5 * m.CellSize);
+            double reach = Math.Sqrt(hu * hu + hv * hv), area = m.CellSize * m.CellSize, taken = 0;
+            var (c0, r0, c1, r1) = m.VertexRange(x - reach, y - reach, x + reach, y + reach);
+            int mc0 = int.MaxValue, mr0 = int.MaxValue, mc1 = -1, mr1 = -1;
+            for (int r = r0; r <= r1; r++)
+            {
+                for (int c = c0; c <= c1; c++)
+                {
+                    double dx = m.VertexX(c) - x, dy = m.VertexY(r) - y;
+                    double along = dx * ux + dy * uy, across = -dx * uy + dy * ux;
+                    if (Math.Abs(along) > hu || Math.Abs(across) > hv) continue;
+                    int i = m.Index(c, r);
+                    if (!Loose(i) && Offset[i] <= 0) continue;
+                    double down = depth;
+                    if (!Loose(i)) down = Math.Min(down, Offset[i]);   // soil put on rock goes, the rock stays
+                    if (down <= 0) continue;
+                    Offset[i] -= (float)down;
+                    taken += down * area;
+                    mc0 = Math.Min(mc0, c);
+                    mr0 = Math.Min(mr0, r);
+                    mc1 = Math.Max(mc1, c);
+                    mr1 = Math.Max(mr1, r);
+                }
+            }
+
+            Dug += taken;
+            changed = taken > 0 ? (mc0, mr0, mc1, mr1) : (0, 0, -1, -1);
+            return taken;
+        }
+
+        /// <summary>Puts a volume of soil (m³) on the ground at a point, shared over the four vertices round it as their weights give.</summary>
+        public (int C0, int R0, int C1, int R1) Deposit(double x, double y, double volume)
+        {
+            var m = Map;
+            double u = Math.Max(0, Math.Min(m.Columns - 1, (x - m.OriginX) / m.CellSize));
+            double v = Math.Max(0, Math.Min(m.Rows - 1, (y - m.OriginY) / m.CellSize));
+            int c = Math.Min(m.Columns - 2, (int)u), r = Math.Min(m.Rows - 2, (int)v);
+            double fx = u - c, fy = v - r, h = volume / (m.CellSize * m.CellSize);
+            Offset[m.Index(c, r)] += (float)(h * (1 - fx) * (1 - fy));
+            Offset[m.Index(c + 1, r)] += (float)(h * fx * (1 - fy));
+            Offset[m.Index(c, r + 1)] += (float)(h * (1 - fx) * fy);
+            Offset[m.Index(c + 1, r + 1)] += (float)(h * fx * fy);
+            Poured += volume;
+            return (c, r, c + 1, r + 1);
+        }
+
+        private bool[]? _loose;
+        private float[]? _repose;
+        private TerrainLayer?[]? _layer;
+
+        /// <summary>The depth water soaking in wets (m): the top of the soil a probe's prongs and a wheel feel.</summary>
+        public const double WetDepth = 0.05;
+
+        /// <summary>A vertex's loose layer (the one with the most weight), or null on rock.</summary>
+        public TerrainLayer? LayerOf(int i)
+        {
+            if (_layer == null) Classify();
+            return _layer![i];
+        }
+
+        /// <summary>
+        /// Water (m³) soaks into a vertex's soil: its moisture rises by the water over the wetted layer's volume, up to the soil's
+        /// porosity. Returns the water it took (less when it filled up).
+        /// </summary>
+        public double Soak(int i, double water)
+        {
+            if (LayerOf(i) is not { } layer || water <= 0) return 0;
+            double room = Math.Max(0, layer.Porosity - Moisture[i]) * Map.CellSize * Map.CellSize * WetDepth;
+            double taken = Math.Min(room, water);
+            if (taken <= 0) return 0;
+            Moisture[i] += (float)(taken / (Map.CellSize * Map.CellSize * WetDepth));
+            _repose![i] = (float)Math.Tan(layer.ReposeAt(Moisture[i]) * Math.PI / 180);
+            return taken;
+        }
+
+        /// <summary>Sets the moisture of the loose ground within a radius of a point (θ, held to each soil's porosity).</summary>
+        public (int C0, int R0, int C1, int R1) Wet(double x, double y, double radius, double moisture)
+        {
+            var m = Map;
+            var (c0, r0, c1, r1) = m.VertexRange(x - radius, y - radius, x + radius, y + radius);
+            for (int r = r0; r <= r1; r++)
+                for (int c = c0; c <= c1; c++)
+                {
+                    double dx = m.VertexX(c) - x, dy = m.VertexY(r) - y;
+                    int i = m.Index(c, r);
+                    if (dx * dx + dy * dy > radius * radius || LayerOf(i) is not { } layer) continue;
+                    Moisture[i] = (float)Math.Max(0, Math.Min(layer.Porosity, moisture));
+                    _repose![i] = (float)Math.Tan(layer.ReposeAt(Moisture[i]) * Math.PI / 180);
+                }
+
+            return (c0, r0, c1, r1);
+        }
+
+        /// <summary>Whether a vertex's ground is loose soil (sand, gravel, clay, mud, grass), as painted.</summary>
+        public bool Loose(int i)
+        {
+            if (_loose == null) Classify();
+            return _loose![i];
+        }
+
+        /// <summary>tan of the steepest slope a vertex's soil stands at, at its moisture now (soil put on rock: the soil's own).</summary>
+        public double TanRepose(int i)
+        {
+            if (_repose == null) Classify();
+            return _repose![i];
+        }
+
+        /// <summary>The soil a heap on a vertex is made of: its loosest painted layer, or the run's dug soil when it is rock.</summary>
+        public TerrainLayer? SoilLayer { get; set; }
+
+        private void Classify()
+        {
+            var m = Map;
+            _loose = new bool[m.VertexCount];
+            _repose = new float[m.VertexCount];
+            _layer = new TerrainLayer?[m.VertexCount];
+            var w = new double[TerrainLayers.Count];
+            for (int r = 0; r < m.Rows; r++)
+            {
+                for (int c = 0; c < m.Columns; c++)
+                {
+                    m.SampleLayers(m.VertexX(c), m.VertexY(r), w);
+                    int i = m.Index(c, r);
+                    TerrainLayer? best = null;
+                    double most = 0;
+                    foreach (int l in m.ActiveLayers)
+                    {
+                        var layer = TerrainLayers.Get(l);
+                        if (layer.IsLoose && w[l] > most)
+                        {
+                            most = w[l];
+                            best = layer;
+                        }
+                    }
+
+                    _loose[i] = best != null && most >= 0.5;
+                    _layer[i] = best;
+                    var soil = best ?? SoilLayer ?? TerrainLayers.Find("sand")!;
+                    _repose[i] = (float)Math.Tan(soil.ReposeAt(Moisture[i]) * Math.PI / 180);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Lets the soil in a rectangle slide until no slope between neighbours is steeper than its repose: soil moves from the higher
+        /// vertex to the lower, half the excess each sweep, so the volume stays. Soil cannot slide out of rock (only the soil the run
+        /// put on it moves). Returns whether anything moved.
+        /// </summary>
+        public bool Relax(int c0, int r0, int c1, int r1, int sweeps)
+        {
+            var m = Map;
+            c0 = Math.Max(0, c0);
+            r0 = Math.Max(0, r0);
+            c1 = Math.Min(m.Columns - 1, c1);
+            r1 = Math.Min(m.Rows - 1, r1);
+            bool any = false;
+            for (int s = 0; s < sweeps; s++)
+            {
+                bool moved = false;
+                for (int r = r0; r <= r1; r++)
+                {
+                    for (int c = c0; c <= c1; c++)
+                    {
+                        int i = m.Index(c, r);
+                        if (c < c1) moved |= Slide(i, i + 1);
+                        if (r < r1) moved |= Slide(i, i + m.Columns);
+                    }
+                }
+
+                any |= moved;
+                if (!moved) break;
+            }
+
+            return any;
+        }
+
+        private bool Slide(int a, int b)
+        {
+            double d = HeightOf(a) - HeightOf(b);
+            int hi = d > 0 ? a : b, lo = d > 0 ? b : a;
+            double limit = Math.Min(TanRepose(a), TanRepose(b)) * Map.CellSize;
+            double excess = Math.Abs(d) - limit;
+            if (excess <= 1e-5) return false;
+            double move = 0.25 * excess;   // a quarter: the pair meets the slope in two sweeps without overshooting its other neighbours
+            if (!Loose(hi)) move = Math.Min(move, Math.Max(0, Offset[hi]));
+            if (move <= 1e-7) return false;
+            Offset[hi] -= (float)move;
+            Offset[lo] += (float)move;
+            return true;
+        }
+
         public double PressedAt(double x, double y) => At(Pressed, x, y);
 
         /// <summary>

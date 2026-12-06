@@ -301,6 +301,31 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
+        [Fact]
+        public void SoilProbeReadsTheMoistureOfTheGroundItIsIn()
+        {
+            // [e-toprak] the prongs in sand: dry, damp and wet; the pore water's conductivity through the soil, Archie's σ_w·θ²
+            var levels = new System.Collections.Generic.List<double>();
+            foreach (double theta in new[] { 0.0, 0.10, 0.30 })
+            {
+                var w = new WorldDocument { Terrain = new TerrainMap(1, 1, 0.01, 0, 0, "sand") };
+                var bat = w.AddComponent(Lib, "bat-4aa", new WorldPose { X = -0.3, Z = 0.02 });
+                var probe = w.AddComponent(Lib, "soil-moisture", new WorldPose { Z = 0.03 });
+                probe.IsStatic = true;   // pushed into the sand: its prongs 6 cm down from its board
+                Power(w, bat, probe);
+                var r = Build(w);
+                r.Physics.TerrainRun!.Wet(0, 0, 0.2, theta);
+                r.Run(0.004);
+                double v = r.Volts(probe, "OUT"), vcc = r.Volts(probe, "VCC");
+                _out.WriteLine($"sand at θ {theta:F2}: OUT {v:F3} V of {vcc:F2} V ({v / vcc:F3})");
+                levels.Add(v / vcc);
+                r.Physics.EndRun();
+            }
+
+            Assert.True(levels[0] > 0.98, "dry sand does not conduct");
+            Assert.True(levels[1] < levels[0] && levels[2] < levels[1], "the wetter the sand, the lower the probe reads");
+        }
+
         [Theory]
         [InlineData("YEŞİL", "green")]
         [InlineData("Yeşil", "green")]

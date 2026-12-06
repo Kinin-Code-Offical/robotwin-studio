@@ -248,6 +248,15 @@ class RobotWinClient:
             return self.call("sound.at", x=x, y=y, z=z, tones=tones)
         return self.call("sound.at", id=id, tones=tones)
 
+    def terrain_soil(self, x: float, y: float) -> dict:
+        """The soil at a point as the run left it: its layer, moisture, how deep it is pressed, how much the ground moved, its
+        Bekker set and what it bears, and the soil dug and poured so far."""
+        return self.call("terrain.soil", x=x, y=y)
+
+    def terrain_wet(self, x: float, y: float, moisture: float, radius: float = 0.1) -> bool:
+        """Sets the moisture (volumetric water content θ) of the loose ground within a radius for the rest of the run."""
+        return bool(self.call("terrain.wet", x=x, y=y, radius=radius, moisture=moisture))
+
     def sound_sources(self) -> List[dict]:
         """Every source sounding now (motors, steppers, fans, propellers, gear pairs, buzzers) and the impacts still ringing."""
         return self.call("sound.sources")

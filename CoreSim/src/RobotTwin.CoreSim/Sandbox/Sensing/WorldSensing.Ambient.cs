@@ -650,6 +650,21 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                 conductance += Conductivity(l.Body.Kind.Id) * wet / 6.0 / ProbeCellConstant;
             }
 
+            // [e-toprak] prongs in loose soil read its moisture: the pore water's conductivity through the soil, Archie's law with
+            // m = n = 2 (σ = σ_water·θ², G. E. Archie 1942), each centimetre of prong in the soil a sixth of the cell
+            if (_physics.TerrainRun is { } run)
+            {
+                var m = run.Map;
+                double water = Conductivity("water");
+                for (int k = 0; k < 6; k++)
+                {
+                    var p = start + down * (0.005 + 0.01 * k);
+                    if (!m.Contains(p.X, p.Y) || p.Z > _physics.Scene.GroundHeight(p.X, p.Y) || !m.LayerAt(p.X, p.Y).IsLoose) continue;
+                    double theta = run.MoistureAt(p.X, p.Y);
+                    conductance += water * theta * theta / 6.0 / ProbeCellConstant;
+                }
+            }
+
             double level = conductance <= 0 ? 1 : 1 / (1 + ProbePullUp * conductance);   // R/(10k + R), R = 1/G
             if (Math.Abs(level - u.Source.Level) > 1e-3) u.Source.Level = level;
         }

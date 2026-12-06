@@ -12087,7 +12087,11 @@
   "yarıda": "cut short",
   "Görev (*.json)": "Task (*.json)",
   "Gürültü yoğunluğu (dBV/√Hz)": "Noise density (dBV/√Hz)",
-  "Gürültü (dBV/√Hz)": "Noise (dBV/√Hz)"
+  "Gürültü (dBV/√Hz)": "Noise (dBV/√Hz)",
+  "Nemli kum": "Damp sand",
+  "Kil toprak": "Clay",
+  "Nemli kum: kılcal çekim taneleri tutar.": "Damp sand: capillary pull holds the grains together.",
+  "Kil: kuruyken sağlam, ıslandıkça çamurlaşır.": "Clay: firm when dry, turns to mud as it gets wet."
  },
  "patterns": {
   "Manyetik alan: {…} çizgi, en güçlü {…}": "Magnetic field: {0} lines, strongest {1}",

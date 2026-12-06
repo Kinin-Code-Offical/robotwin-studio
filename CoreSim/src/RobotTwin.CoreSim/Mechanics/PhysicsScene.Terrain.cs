@@ -23,6 +23,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Current sinkage (m) of a body into loose terrain (0 on rigid ground).</summary>
         public double SoilSinkage(SceneBody body) => _soil.TryGetValue(body, out var s) && s.Active ? s.Sink : 0;
 
+        /// <summary>[e-toprak] The grip loose ground gives a body now (the friction coefficient its contacts take there), NaN on rigid ground.</summary>
+        public double SoilTraction(SceneBody body) => _soil.TryGetValue(body, out var s) && s.Active ? s.Traction : double.NaN;
+
         /// <summary>Ground collision of one body with its soil state applied to the contacts.</summary>
         private void CollideGroundSoil(int a, double h)
         {
@@ -88,9 +91,11 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 var body = Bodies[kv.Key];
                 var shape = body.EffectiveShape;
-                if (shape == null) continue;
+                if (shape == null || body.Tag is "soil") continue;   // [e-toprak] a clump of the soil is the soil: it neither sinks nor digs
                 var at = kv.Value.P / kv.Value.N;
                 double radius = 0, width = 0, area = 0;
+                Vec3 along = Vec3.UnitX;   // [e-toprak] the footprint's long side (horizontal), and its half sides
+                double halfU = 0, halfV = 0;
                 var down = -GroundNormal(at.X, at.Y);
                 switch (shape.Kind)
                 {
@@ -106,6 +111,7 @@ namespace RobotTwin.CoreSim.Mechanics
                         {
                             area = Math.PI * shape.Radius * shape.Radius;
                             width = 2 * shape.Radius;
+                            halfU = halfV = shape.Radius;
                         }
 
                         break;
@@ -124,6 +130,11 @@ namespace RobotTwin.CoreSim.Mechanics
                         (double u, double v) = az >= ax && az >= ay ? (e.X, e.Y) : ay >= ax ? (e.X, e.Z) : (e.Y, e.Z);
                         area = u * v;
                         width = Math.Min(u, v);
+                        // [e-toprak] the face's first side in the world, for the rectangle a dig takes
+                        var first = az >= ax && az >= ay ? Vec3.UnitX : ay >= ax ? Vec3.UnitX : Vec3.UnitY;
+                        along = body.Orientation.Rotate(first);
+                        halfU = u / 2;
+                        halfV = v / 2;
                         break;
                     }
 
@@ -132,6 +143,7 @@ namespace RobotTwin.CoreSim.Mechanics
                         double r = shape.BoundingRadius;
                         area = Math.Max(1e-4, 0.8 * r * r);
                         width = Math.Sqrt(area);
+                        halfU = halfV = width / 2;
                         break;
                     }
                 }
@@ -162,6 +174,8 @@ namespace RobotTwin.CoreSim.Mechanics
                     var moved = run.Press(at.X, at.Y, reach, sink, 1);   // soil gives way as the load comes: a rolling wheel leaves its full rut
                     if (moved.C1 >= moved.C0) ts.Map.NotifyChanged(moved.C0, moved.R0, moved.C1, moved.R1, true, false);
                     sink = Math.Max(0, sink - ts.PressedAt(at.X, at.Y));
+                    // a flat footprint pressing past what the soil bears digs in (PhysicsScene.Soil.cs)
+                    if (radius <= 0) DigUnder(body, ts, run, at, carried, area, width, along, halfU, halfV, dt);
                 }
 
                 if (!_soil.TryGetValue(body, out var st))
@@ -178,6 +192,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 st.Y = at.Y;
                 st.Active = true;
             }
+
+            if (ts.Map.Run is { } settling) SettleSoil(ts, settling, dt);   // [e-toprak] clumps rejoin the ground, heaps slide
 
             // Lifted bodies come out of their ruts.
             List<SceneBody>? gone = null;

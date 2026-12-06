@@ -1548,6 +1548,7 @@ namespace RobotWin.Studio.World
             using (Shell.Perf.Measure("su")) BuildWaters();   // [per-kilit] World/WorldScene.Water.cs
             using (Shell.Perf.Measure("jetler")) BuildPlume();   // [per-kilit] World/WorldScene.Plume.cs
             BuildVapour();   // [per-kilit] World/WorldScene.Vapour.cs (measured there as "buhar")
+            BuildClumps();   // [e-toprak] the dug soil's clumps (World/WorldScene.Soil.cs)
             LiquidLanded();   // [per-kilit] the surface the worker finished (World/WorldScene.Liquids.cs)
         }
 
@@ -1589,6 +1590,7 @@ namespace RobotWin.Studio.World
             using (Shell.Perf.Measure("rüzgâr")) SdkFrame();   // [sdk] wind arrows, wind sock, force-field regions
             using (Shell.Perf.Measure("manyetik alan")) FieldFrame();   // [em-alan] field lines and strength map (World/WorldScene.MagneticField.cs)
             using (Shell.Perf.Measure("paraşüt")) ChuteFrame();   // [launch] canopies (World/WorldScene.Parachutes.cs)
+            SoilFrame();   // [e-toprak] the dug soil's clumps, built in FrameBuild (World/WorldScene.Soil.cs)
             using (Shell.Perf.Measure("jet okuma")) PlumeFrame();   // [gas] exhaust flames and smoke in the 3D scene (World/WorldScene.Plume.cs), built in FrameBuild
             if (Playback == null)
             {

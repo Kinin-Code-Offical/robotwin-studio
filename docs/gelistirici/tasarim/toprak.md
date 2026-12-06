@@ -42,6 +42,8 @@ Başlangıç değeri katmandan gelir: kuru kum ve çakıl θ = 0 (Bekker takıml
 
 ### Kazma ve dökme
 
+Uygulamada kap algılanmaz: kazılan toprak küçük kum topakları (8 mm yarıçaplı, toprağın yığın yoğunluğunda, rastgele sıkı istifle %60 dolu) olarak çıkar. Topaklar her gövdeyle çarpıştığından kova onları kendiliğinden taşır, eğilen kova döker. Gövdenin zemine batması Terzaghi–Vesić taşıma gücünü aşınca başlar: q = c·N_c + γ·D·N_q + ½·γ·B·N_γ.
+
 - **Kazma.** Gevşek toprağa yüzeyin altına giren, tekerlek olmayan bir gövde, kapladığı toprağı yerinden çıkarır.
   - Açık üstlü bir kap (kova, kepçe) bu toprağı taşır: kütlesi ve kütle merkezi kabın gövdesine eklenir.
   - Kap olmayan bir gövde (bıçak, pulluk) toprağı önüne yığar.
@@ -67,7 +69,7 @@ Başsız koşucu ve uygulama aynı çekirdek katmanını kullanır.
 
 - Çizim, araziyi çalışmanın katmanıyla birlikte çizer: izler, kazılan çukur, dökülen yığın.
 - Nemli toprak koyu görünür; renk θ ile koyulaşır.
-- Arazi fırçasına **Nem** eklenir: düzenleyicide bir bölgenin başlangıç nemi boyanır.
+- Başlangıç nemi katmanlarla boyanır: yeni **Nemli kum** ve **Kil toprak** katmanları.
 
 ## Kabul
 
@@ -79,7 +81,23 @@ Başsız koşucu ve uygulama aynı çekirdek katmanını kullanır.
 - Nem probunun okuması θ ile artar.
 - Gevşek katmanı olmayan dünyaların altın izleri değişmez.
 
+## Durum (6 Aralık 2026)
+
+- Toprağın durumu, nem, iz, kazma, topaklar, gevşeme, suyun toprağa geçmesi, nem probu, API ve nemin görünüşü tamam.
+- Testler (`SoilTests`):
+  - Durağan tekerleğin batması Bekker'e %8,4 içinde.
+  - Aynı yükle ikinci geçiş %6,9 daha derin.
+  - 5 mm'lik şeridin taşıma gücü elle hesaba %0,5 içinde.
+  - Kenarına 40 N basılan bıçak kuma gömülür; kazılan hacim topaklarda ve zeminde, kayıp yok.
+  - 200 cm³'lük yığın 34,0°'de durur.
+  - Kum 10 s'de 5 mm su alır, kil almaz.
+  - Tutulan kaymada (0,2 m/s) zeminin temasa verdiği tutunma Janosi–Hanamoto'nun %10'da −%8, %30'da −%12, %60'ta −%2 altında.
+- Kalan:
+  - Tekerleğe binen çekişin bütünü (H − R_c) Bekker–Wong'a oturtulacak. Bugün tekerlek izinde, önündeki kum bir rampa gibi geri itiyor; yuvarlanma direnci tork olarak da giriyor. Ölçülen çekiş tutunmanın %30 kaymada %44'ü, %60'ta %57'si.
+  - Uygulamada bir gösterim şablonu.
+
 ## Sınırlar
 
-- Ayrık eleman (DEM) yok: toprak bir yükseklik alanıdır. Kovadaki kum toplu bir kütle olarak taşınır, tane tane akmaz.
+- Ayrık eleman yok: toprak bir yükseklik alanıdır; yalnız kazılan toprak topaklar olarak hareket eder (her biri birçok tane).
+- Buharlaşma yok: kuruma saatler sürer, simülasyonun süresinde fark edilmez.
 - Kılcal kohezyonun büyüklüğü (c_kılcal) ölçülmüş tek bir kumun değeri değil, tipik bir değerdir.
