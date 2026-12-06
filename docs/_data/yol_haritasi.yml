@@ -5352,8 +5352,10 @@ asamalar:
     alan: Sensörler
     oncelik: P3
     kim: Test ve API oturumu
-    durum: yapilacak
-    not: '0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+    durum: bitti
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Sandbox/Sensing/GridSlam.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/GridSlamTests.cs
+    not: '0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık: fusion.slam ve çekirdekte GridSlam (parçacık süzgeci, log-odds ızgara, olabilirlik alanı). Duvarlı odada %3 hatalı odometriyle harita duvarlara ortalama 8,8 mm (p95 25 mm), konum RMS 3,3 cm. slam_toolbox ROS 2 köprüsünün /scan, /odom, /tf yayınlarıyla kullanılır.'
   - id: d15-9
     baslik: Fotogerçekçi algılayıcı görüntüsü için render seçenekleri
     ayrinti: GPU PBR karesine pozlama, gürültü, hareket bulanıklığı, kayan kepenk, vinyet ve JPEG ekleniyor; lens bozulması, alan derinliği yok, başsız kamera basit

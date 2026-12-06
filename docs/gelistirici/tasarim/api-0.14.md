@@ -202,6 +202,8 @@ Yol haritasında: `fuzyon-ekf` (P2).
 
 ### 2B SLAM {#fuzyon-slam}
 
+Durum: yapıldı (6 Aralık). Harita her parçacıkta ayrı değil, en iyi parçacığın konumundan tek harita (FastSLAM yerine sadeleştirilmiş Rao–Blackwell). Hata ölçüsü gerçek ızgarayla değil, her dolu hücrenin en yakın katıya uzaklığıyla.
+
 Yol haritasında: `fuzyon-slam` (P3).
 
 - Çekirdekte `GridSlam`: olasılık ızgarası (log-odds), parçacık süzgeci (FastSLAM 1.0 benzeri, tarama eşleştirmeyle öneri).

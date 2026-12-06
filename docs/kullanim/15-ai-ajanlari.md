@@ -65,6 +65,7 @@ sorunu yeniden üretir, nedenini bulur ve kaydedilen durumdan bir düzeltmeyi de
 | Bir deneyin neden başarısız olduğunu bulmak ya da iki deneyi yan yana koymak | `experiment.diagnose`, `experiment.result` | `diagnosis_experiment`, `experiment_compare` |
 | Sensörleri ortak saatte gerçek değerle kaydetmek | `sensors.record` | `sensor_record` |
 | GPS ve IMU'yu genişletilmiş Kalman süzgeciyle birleştirip hatasını görmek | `fusion.ekf` | `sensor_fusion` |
+| LiDAR'la 2B SLAM yapıp haritanın hatasını görmek | `fusion.slam` | `sensor_slam` |
 | Gerçek bir kartı seri hattan döngüye almak | `hil.connect` | `hardware_connect` |
 | Döngüdeki gerçek kartlar, gidiş-dönüş ve kayıplar | `hil.status` | `hardware_status` |
 | Gerçek kartı döngüden çıkarmak | `hil.disconnect` | `hardware_disconnect` |

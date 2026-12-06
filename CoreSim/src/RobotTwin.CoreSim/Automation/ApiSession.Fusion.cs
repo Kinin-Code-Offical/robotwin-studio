@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json.Nodes;
+using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Sandbox.Sensing;
 
 namespace RobotTwin.CoreSim.Automation
@@ -18,7 +19,142 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddFusionMethods()
         {
+            Add("fusion.slam", "{lidar (a LiDAR on an object), drive?: {path: [[x, y], …], speed=0.3} (the object moved along it; else the world runs duration_s), rate_hz=10, resolution_m=0.05, particles=30, beams=90, odom_noise=0.02, extent_m=12, path? (.pgm)} → {map_error_m, map_error_p95_m, occupied_cells, pose_rms_m, final_pose_error_m, scans, map{width, height, resolution_m, origin}} — 2D SLAM from the LiDAR and the odometry (a particle filter on an occupancy grid), the map against the world's solids", FusionSlam);
             Add("fusion.ekf", "{imu, gps, odom?, duration_s=10, rate_hz=100, gps_hz=5, gps_sigma? (the sensor's noise, else 1 m), heading=true, gps_outage?: [t0, t1], path? (.csv)} → {rms_m, max_m, outage{start, end, error_at_end_m, sigma_at_end_m, error_1s_after_m}?, final_sigma_m, biases{gyro, accel}, track{t[], est[[x,y]], truth[[x,y]], sigma[]}} — runs the world and fuses its GPS and IMU (and odometer) with an extended Kalman filter, against the true place", FusionEkf);
+        }
+
+        private JsonNode FusionSlam(JsonObject? p)
+        {
+            var r = R as WorldRunner ?? throw new ApiException(ApiException.Unsupported, "SLAM needs a world", "unsupported", null);
+            var lidar = r.Sensors.Get(J.ReqStr(p, "lidar")) as MountedSensor ?? throw ApiException.BadParam("lidar", "a LiDAR sensor");
+            if (lidar.Type != "lidar") throw ApiException.BadParam("lidar", "a LiDAR sensor (this one is " + lidar.Type + ")");
+            string carrier = lidar.Spec.Object ?? throw ApiException.BadParam("lidar", "a LiDAR on an object (sensor.add {object})");
+            double rate = J.Num(p, "rate_hz", 0.5, 200) ?? 10, res = J.Num(p, "resolution_m", 0.005, 1) ?? 0.05, noise = J.Num(p, "odom_noise", 0, 1) ?? 0.02;
+            int particles = (int)(J.Num(p, "particles", 1, 2000) ?? 30), beams = (int)(J.Num(p, "beams", 8, 4096) ?? 90);
+            double extent = J.Num(p, "extent_m", 1, 200) ?? 12;
+            string? pgm = J.Str(p, "path") is { } pp ? SafePath(pp, ".pgm") : null;
+
+            // the carrier driven along the waypoints at a speed, facing where it goes; or the world left to run for duration_s
+            var waypoints = new List<Vec3>();
+            double speed = 0.3, duration = J.Num(p, "duration_s", 0.1, 3600) ?? 10;
+            if (J.Get(p, "drive") is JsonObject drive)
+            {
+                speed = J.Num(drive, "speed", 0.01, 50) ?? 0.3;
+                foreach (var w in drive["path"] as JsonArray ?? new JsonArray())
+                    if (w is JsonArray xy && xy.Count >= 2) waypoints.Add(new Vec3((double)xy[0]!, (double)xy[1]!, 0));
+                if (waypoints.Count < 2) throw ApiException.BadParam("drive", "path: two waypoints or more [[x, y], …]");
+            }
+
+            if (!r.TryGetBody(carrier, out var start)) throw ApiException.Missing("object", carrier);
+            double z = start.Position.Z;
+            var route = new List<(Vec3 P, double Yaw)>();
+            if (waypoints.Count >= 2)
+            {
+                double step = speed / rate;
+                for (int k = 0; k + 1 < waypoints.Count; k++)
+                {
+                    var a0 = waypoints[k];
+                    var d = waypoints[k + 1] - a0;
+                    double len = Math.Sqrt(d.X * d.X + d.Y * d.Y), yaw = Math.Atan2(d.Y, d.X);
+                    for (double s0 = 0; s0 < len; s0 += step) route.Add((new Vec3(a0.X + d.X * s0 / len, a0.Y + d.Y * s0 / len, z), yaw));
+                }
+
+                route.Add((new Vec3(waypoints[waypoints.Count - 1].X, waypoints[waypoints.Count - 1].Y, z), route[route.Count - 1].Yaw));
+            }
+
+            double Yaw(Quat q) => q.ToEuler().Yaw;
+            var odomRng = new Random(r.Seed + 17);
+            double Gauss()
+            {
+                double u1 = 1 - odomRng.NextDouble(), u2 = odomRng.NextDouble();
+                return Math.Sqrt(-2 * Math.Log(u1)) * Math.Cos(2 * Math.PI * u2);
+            }
+
+            (Vec3 P, double Yaw) Truth()
+            {
+                r.TryGetBody(carrier, out var b);
+                return (b.Position, Yaw(b.Orientation));
+            }
+
+            if (route.Count > 0) r.SetPose(carrier, route[0].P, Quat.FromAxisAngle(new Vec3(0, 0, 1), route[0].Yaw), true);
+            r.Step(1e-3);
+            var t0 = Truth();
+            var slam = new GridSlam(t0.P.X, t0.P.Y, t0.Yaw, res, extent, particles, r.Seed + 1);
+            double sq = 0, last = 0;
+            int n = 0;
+            var prev = t0;
+            int steps = route.Count > 0 ? route.Count : (int)Math.Round(duration * rate);
+            for (int k = 0; k < steps; k++)
+            {
+                if (route.Count > 0) r.SetPose(carrier, route[k].P, Quat.FromAxisAngle(new Vec3(0, 0, 1), route[k].Yaw), true);
+                r.Step(1 / rate);
+                var now = Truth();
+                // the odometry: the true motion in the old pose's frame, with noise in proportion
+                var dw = now.P - prev.P;
+                double c = Math.Cos(prev.Yaw), sn = Math.Sin(prev.Yaw);
+                double fwd = c * dw.X + sn * dw.Y, side = -sn * dw.X + c * dw.Y, turn = Ekf2D.Wrap(now.Yaw - prev.Yaw);
+                double dist = Math.Sqrt(fwd * fwd + side * side);
+                slam.Move(fwd + Gauss() * noise * dist, side + Gauss() * noise * dist, turn + Gauss() * noise * (Math.Abs(turn) + dist));
+                prev = now;
+                var scan = lidar.Read();
+                if (!(bool)(scan["valid"] ?? false)) continue;
+                double amin = (double)scan["angle_min"]!, inc = (double)scan["angle_increment"]!, rmax = (double)scan["range_max"]!;
+                var ranges = (JsonArray)scan["ranges"]!;
+                int stride = Math.Max(1, ranges.Count / beams);
+                var beamsList = new List<(double, double)>();
+                for (int i = 0; i < ranges.Count; i += stride)
+                    beamsList.Add((amin + i * inc, ranges[i] is JsonValue v && v.TryGetValue(out double rr) && double.IsFinite(rr) ? rr : double.PositiveInfinity));
+                slam.Observe(beamsList, rmax, k > 0);
+                var est = slam.Pose;
+                double e = Math.Sqrt((est.X - now.P.X) * (est.X - now.P.X) + (est.Y - now.P.Y) * (est.Y - now.P.Y));
+                sq += e * e;
+                n++;
+                last = e;
+            }
+
+            // the map against the world: each occupied cell's distance to the nearest solid at the sensor's height (the ground left
+            // out: horizontal rays round the cell; inside a solid, nought)
+            var scene = r.Physics!.Scene;
+            var robot = r.Physics.BodiesOf(carrier).FirstOrDefault();
+            double height = z + (lidar.Spec.Params["offset"] is JsonArray off && off.Count == 3 ? (double)off[2]! : 0);
+            var dists = new List<double>();
+            foreach (var (x, y) in slam.OccupiedCells())
+            {
+                var q = new Vec3(x, y, height);
+                if (scene.IsInsideSolid(q, 0, robot))
+                {
+                    dists.Add(0);
+                    continue;
+                }
+
+                double best = 0.5;
+                for (int k = 0; k < 32; k++)
+                {
+                    double ang = 2 * Math.PI * k / 32;
+                    if (scene.Raycast(q, new Vec3(Math.Cos(ang), Math.Sin(ang), 0), best, out var hit, b => b != robot, ground: false)) best = Math.Min(best, hit.Distance);
+                }
+
+                dists.Add(best);
+            }
+
+            if (pgm != null)
+            {
+                var head = System.Text.Encoding.ASCII.GetBytes("P5\n# RobotWin SLAM map, " + res.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + " m a cell\n" + slam.Size + " " + slam.Size + "\n255\n");
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(pgm))!);
+                File.WriteAllBytes(pgm, head.Concat(slam.Grey()).ToArray());
+            }
+
+            return new JsonObject
+            {
+                ["map_error_m"] = J.N(dists.Count > 0 ? dists.Average() : double.NaN),
+                ["map_error_p95_m"] = J.N(dists.Count > 0 ? ExperimentSampling.Percentile(dists.OrderBy(x => x).ToList(), 0.95) : double.NaN),
+                ["occupied_cells"] = dists.Count,
+                ["pose_rms_m"] = J.N(n > 0 ? Math.Sqrt(sq / n) : double.NaN),
+                ["final_pose_error_m"] = J.N(last),
+                ["scans"] = n,
+                ["map"] = new JsonObject { ["width"] = slam.Size, ["height"] = slam.Size, ["resolution_m"] = res, ["origin"] = new JsonArray(J.N(slam.OriginX), J.N(slam.OriginY)) },
+                ["path"] = pgm
+            };
         }
 
         private JsonNode FusionEkf(JsonObject? p)

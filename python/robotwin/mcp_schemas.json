@@ -841,6 +841,57 @@
    "type": "object"
   }
  },
+ "fusion.slam": {
+  "help": "{lidar (a LiDAR on an object), drive?: {path: [[x, y], …], speed=0.3} (the object moved along it; else the world runs duration_s), rate_hz=10, resolution_m=0.05, particles=30, beams=90, odom_noise=0.02, extent_m=12, path? (.pgm)} → {map_error_m, map_error_p95_m, occupied_cells, pose_rms_m, final_pose_error_m, scans, map{width, height, resolution_m, origin}} — 2D SLAM from the LiDAR and the odometry (a particle filter on an occupancy grid), the map against the world's solids",
+  "params": {
+   "properties": {
+    "beams": {
+     "default": "90",
+     "description": "beams=90",
+     "type": "number"
+    },
+    "drive": {
+     "description": "drive?: {path: [[x, y], …], speed=0.3} (the object moved along it; else the world runs duration_s)",
+     "type": "object"
+    },
+    "extent_m": {
+     "default": "12",
+     "description": "extent_m=12",
+     "type": "number"
+    },
+    "lidar": {
+     "description": "lidar (a LiDAR on an object)"
+    },
+    "odom_noise": {
+     "default": "0.02",
+     "description": "odom_noise=0.02",
+     "type": "number"
+    },
+    "particles": {
+     "default": "30",
+     "description": "particles=30",
+     "type": "number"
+    },
+    "path": {
+     "description": "path? (.pgm)"
+    },
+    "rate_hz": {
+     "default": "10",
+     "description": "rate_hz=10",
+     "type": "number"
+    },
+    "resolution_m": {
+     "default": "0.05",
+     "description": "resolution_m=0.05",
+     "type": "number"
+    }
+   },
+   "required": [
+    "lidar"
+   ],
+   "type": "object"
+  }
+ },
  "geometry.distance": {
   "help": "{a, b} → {distance_m, point_a[x,y,z], point_b[x,y,z], touching} — the gap between two objects' solids and their nearest points (0 and touching when they meet)",
   "params": {

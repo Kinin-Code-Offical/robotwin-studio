@@ -503,6 +503,7 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("experiment_regression", "experiment.regression", "A regression test (world, experiment, pytest) from a failed run", False),
     ("experiment_replay", "experiment.replay", "Run a saved experiment again", False),
     ("experiment_result", "experiment.result", "An experiment's result by its run id", True),
+    ("sensor_slam", "fusion.slam", "2D SLAM from a LiDAR and the odometry, the map against the world", False),
     ("sensor_fusion", "fusion.ekf", "Fuse GPS and IMU with an extended Kalman filter, against the truth", False),
     ("hardware_connect", "hil.connect", "Put a real board in the loop over its serial line", False),
     ("hardware_status", "hil.status", "The real boards in the loop and the wall clock lock", True),
