@@ -1,0 +1,85 @@
+# Dünyada toprak ve kum
+
+6 Aralık 2026. Yol haritası maddesi: **e-toprak** (0.14, Ana oturum). 0.14'ün onayıyla, koddan önceki tasarım.
+
+## Bugün
+
+- **Gevşek katmanlar.** Arazinin gevşek katmanları (kum, çakıl, çamur, çim) Bekker–Wong ile hesaplanıyor
+  (`Mechanics/Landscape/TerrainLayers.cs`, `PhysicsScene.Terrain.cs`). Tekerlek yükü, çapı, genişliği ve kaymasıyla batıyor.
+  Sıkıştırma direnci √(z/D). Çekiş Mohr–Coulomb ile sınırlı ve kaymayla Janosi–Hanamoto'ya göre gelişiyor.
+- **Katman sabit.** Nem ve sıkışma yok. Tekerlek iz bırakmıyor, kum kazılmıyor ve dökülmüyor.
+- **Nem probu** yalnız dişlerinin durduğu sıvıyı okuyor; toprağı okumuyor.
+
+## Hedef
+
+### Toprağın durumu
+
+Arazinin her hücresi iki değer taşır:
+
+- **nem:** hacimce su payı θ, 0 ile gözenekliliği arasında;
+- **iz:** tekerleğin yüzeyi kalıcı olarak bastırdığı derinlik.
+
+Başlangıç değeri katmandan gelir (kuru kum θ = 0,03, çamur 0,40). Belge değişmez: durum çalışmanın kendi katmanında tutulur,
+çalışma durunca arazi düzenleyicideki hâline döner.
+
+### Nem toprağı değiştirir
+
+- **Kum.** Taneler arasındaki su kılcal bir çekim yapar: nemli kum kohezyon kazanır, doygun kum yeniden kaybeder.
+  Görünür kohezyon c(θ) = c_kılcal · 4·S·(1 − S); S = θ/θ_doygun doygunluk derecesidir. Kılcal çekim yarı doygunlukta en
+  büyüktür. Yığılma açısı da nemle artar: kuru kum 34°, nemli kum 40° (Engineering ToolBox, *Angle of repose*).
+- **Killi toprak ve çamur.** Nem arttıkça kohezyon ve iç sürtünme açısı düşer, batma artar. Katmanın kuru ve ıslak iki
+  Bekker takımı arasında θ ile doğrusal geçiş yapılır.
+- **Suyun girişi.** Arazinin üstüne dökülen sıvının parçacıkları gevşek toprağa değince toprağa geçer. Hücrenin θ'sı,
+  hacmi hücrenin üst 5 cm'sine bölünerek artar, gözeneklilikte durur. Buharlaşma ısı ağının adımında, yüzeyin
+  sıcaklığından olur.
+
+### İz ve sıkışma
+
+- Tekerleğin batması kalıcıdır. Yüzey o kadar alçalır, toprak o derinliğe kadar sıkışmış kalır.
+- Aynı yükle ikinci geçiş batmaz; daha ağır bir yük yalnız aradaki farkı batar. Bekker'in yükleme eğrisi geçmişin en
+  büyük basıncından başlar.
+- Plaka gibi düz bir tabanın batması da iz bırakır.
+
+### Kazma ve dökme
+
+- **Kazma.** Gevşek toprağa yüzeyin altına giren, tekerlek olmayan bir gövde, kapladığı toprağı yerinden çıkarır.
+  - Açık üstlü bir kap (kova, kepçe) bu toprağı taşır: kütlesi ve kütle merkezi kabın gövdesine eklenir.
+  - Kap olmayan bir gövde (bıçak, pulluk) toprağı önüne yığar.
+- **Dökme.** Kap, ağzı yığılma açısını aşacak kadar eğilince içindeki toprak dökülür. Akış debisi Beverloo bağıntısına
+  göredir: Q = C·ρ·√g·(D − k·d)^2,5 (C = 0,58, k = 1,5). D ağzın genişliği, d tane çapıdır.
+- **Gevşeme.** Dökülen toprak araziye düşer. Yığılma açısından dik eğimler, yokuş aşağı toprak aktararak gevşer (çığ
+  gevşetmesi). Yığın kendi açısında durur.
+
+### Nem probu
+
+- Dişleri gevşek toprağa gömülü prob toprağın iletkenliğini okur. Archie bağıntısıyla σ = σ_su·θ², m = n = 2
+  (G. E. Archie, 1942). σ_su gözenek suyunun iletkenliğidir; musluk suyu için 0,05 S/m.
+- Bugünkü hücre sabiti ve bölücü direnç aynen kalır.
+
+### API
+
+- `terrain.soil {x, y}`: katman, nem, iz derinliği ve Bekker katsayıları.
+- `terrain.wet {x, y, radius, moisture}`: bir bölgeyi ıslatır.
+
+Başsız koşucu ve uygulama aynı çekirdek katmanını kullanır.
+
+### Uygulama
+
+- Çizim, araziyi çalışmanın katmanıyla birlikte çizer: izler, kazılan çukur, dökülen yığın.
+- Nemli toprak koyu görünür; renk θ ile koyulaşır.
+- Arazi fırçasına **Nem** eklenir: düzenleyicide bir bölgenin başlangıç nemi boyanır.
+
+## Kabul
+
+- Kuru kumda yuvarlanan tekerleğin batması Bekker'in kapalı biçimine %10 içinde.
+- Çekiş–kayma eğrisi Janosi–Hanamoto'ya %10 içinde; ölçüm çalışan dünyada yapılır.
+- Dökülen kum yığınının eğimi yığılma açısına 2° içinde.
+- Aynı yükle ikinci geçişte batma, ilk geçişinkinin %20'sinden az.
+- Nemli kumda batma kuru kumdakinden az; çamurda nem arttıkça daha çok.
+- Nem probunun okuması θ ile artar.
+- Gevşek katmanı olmayan dünyaların altın izleri değişmez.
+
+## Sınırlar
+
+- Ayrık eleman (DEM) yok: toprak bir yükseklik alanıdır. Kovadaki kum toplu bir kütle olarak taşınır, tane tane akmaz.
+- Kılcal kohezyonun büyüklüğü (c_kılcal) ölçülmüş tek bir kumun değeri değil, tipik bir değerdir.
