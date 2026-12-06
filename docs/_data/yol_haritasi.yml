@@ -5262,10 +5262,10 @@ asamalar:
     oncelik: P2
     kim: Fizik oturumu
     baglanti: gelistirici/tasarim/fizik-0.14.md
-    durum: kismen
+    durum: bitti
     tarih: 2026-12-06
-    commit: f1aed264
-    kanit: 'SpringbackTests: Bauschinger (kinematik pekleşmede σmax − 2σy''de tam yeniden akma, izotropikte geri akma yok, uçlar teoriyle aynı); 1,4·My ile bükülüp bırakılan çubuk kalan eğrilikte kiriş teorisine %0,7, dış lif artık gerilmesinde σy''nin %2''sine; fem.springback satırı. Kalan: dayanım analizinde açılması, esnek gövdeler'
+    commit: a57cced3
+    kanit: 'SpringbackTests (Bauschinger tam, geri yaylanma kiriş teorisine %0,7, fem.springback); dayanım analizinde Plastik türü (kalıcı şekil, artık gerilme); esnek gövdeler mafsal yerine kesit lifleriyle akıyor: 1,2·My''ye yüklenen konsol kiriş teorisinin kalıcı şeklini %7 içinde tutuyor (eski mafsal hiç tutmazdı), FEM %2,5 (FlexYieldTests, flex.yield-set)'
     not: '0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
   - id: fem-temas
     baslik: 'FEM içinde temas'
