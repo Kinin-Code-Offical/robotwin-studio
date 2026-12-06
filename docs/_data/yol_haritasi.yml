@@ -5069,7 +5069,7 @@ asamalar:
     kim: Fizik oturumu
     dis: 'H B.5, AI 10'
     baglanti: gelistirici/tasarim/fizik-0.14.md
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi. 0.13''te: gövdelerin momentum defteri (yerçekimi, zemin, hava, tekerlek, pervane, dışarıdan, sönüm; doğrusal ve açısal), Dışarıdan satırı yerlerine bölünmüş. Kalan: çiftlerin öbür yanı (sıvının, kabloların, gazın kendi momentumu) ve kütle defteri (sıvı, buhar, yakıt). 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla): gövdelerin momentum defteri 0.13''te bitti; kalan çiftlerin sıvı, kablo ve gaz yanı ve kütle defteri. 0.14''te kalan: kabloların ve roket gazının kendi yanı, roket yakıtının kütlesi.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi. 0.13''te: gövdelerin momentum defteri (yerçekimi, zemin, hava, tekerlek, pervane, dışarıdan, sönüm; doğrusal ve açısal), Dışarıdan satırı yerlerine bölünmüş. Kalan: çiftlerin öbür yanı (sıvının, kabloların, gazın kendi momentumu) ve kütle defteri (sıvı, buhar, yakıt). 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla): gövdelerin momentum defteri 0.13''te bitti; kalan çiftlerin sıvı, kablo ve gaz yanı ve kütle defteri. 0.14''te kalan: kabloların ve roket gazının kendi yanı, roket yakıtının kütlesi. 6 Aralık (7fa2b213): roketin yanı bitti (kütle değişimi kaynağı, kapların kütle defteri; su roketi %27 yazılmamıştan 0'a). Kalan: kabloların kendi yanı.'
   - id: gecerlilik-uyari
     baslik: 'Model geçerlilik sınırı uyarılarının genişlemesi'
     ayrinti: 'Her fizik modeli geçerlilik aralığından çıkınca (Reynolds, şekil değiştirme, sıcaklık, zaman adımı) uyarı olayı verir.'
