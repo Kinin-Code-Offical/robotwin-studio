@@ -5254,7 +5254,11 @@ asamalar:
     alan: FEM
     oncelik: P2
     kim: Fizik oturumu
-    durum: yapilacak
+    baglanti: gelistirici/tasarim/fizik-0.14.md
+    durum: bitti
+    tarih: 2026-12-06
+    commit: bbcbb56f
+    kanit: 'LargeDeflectionTests: toplam Lagrange + Newton + Crisfield yay uzunluğu; konsol 2·EI/L² altında elastikaya %0,2, Euler yükünün 1,2 katında burkulma sonrası elastikaya %1,2, küçük yükte doğrusal çözüm; dünyadaki esnek şerit aynı elastikaya %0,1 (fem.large-bend, fem.postbuckling, flex.large-bend)'
     not: '0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
   - id: fem-plastik
     baslik: 'Plastiklik ve pekleşme'
