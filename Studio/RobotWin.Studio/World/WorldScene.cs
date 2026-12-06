@@ -1154,6 +1154,13 @@ namespace RobotWin.Studio.World
                 var state = Session?.CableState(c);
                 // [tel-isinma] its insulation as it heats, and its glow at its copper's temperature (25 °C steps, shared looks)
                 var hot = Session?.CableHeat(c);
+                double? recordedAmps = null;
+                if (CableHeatSource?.Invoke(c) is { } rec)   // [render-yeni-fizik] a replay: as the run recorded it
+                {
+                    hot = (rec.TempC, rec.Insulation, rec.Melted, rec.Arcing, rec.Gap);
+                    recordedAmps = rec.Amps;
+                }
+
                 if (hot is { } h) color = InsulationColour(color, h.Insulation);
                 else if (state is { Burned: true }) color = Color.FromRgb(0x2A, 0x20, 0x1A);
                 if (CableColor?.Invoke(c) is Color replay) color = replay;   // [render] current colours in a replay
@@ -1195,7 +1202,7 @@ namespace RobotWin.Studio.World
                 {
                     look.RestModel.Material = look.Tube.Material;
                     children.Add(look.RestModel);
-                    if (hot is { Arcing: true }) arcs.Add((look.BreakA, look.BreakB, state?.Current ?? 0));
+                    if (hot is { Arcing: true }) arcs.Add((look.BreakA, look.BreakB, recordedAmps ?? state?.Current ?? 0));
                 }
                 else if (heat > 0 && path.Count > 0)
                 {

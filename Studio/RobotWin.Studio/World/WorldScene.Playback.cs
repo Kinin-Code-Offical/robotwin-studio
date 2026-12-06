@@ -58,6 +58,12 @@ namespace RobotWin.Studio.World
         /// <summary>Cable colour override during a replay (e.g. by recorded current); null = normal colours.</summary>
         public System.Func<RobotTwin.CoreSim.Sandbox.WorldCable, System.Windows.Media.Color?>? CableColor { get; set; }
 
+        /// <summary>
+        /// [render-yeni-fizik] A cable's heat during a replay, from the run's record (its copper's temperature, its insulation,
+        /// whether it has melted through and arcs, the gap, its current): it glows, smokes, parts and arcs as it did live.
+        /// </summary>
+        public System.Func<RobotTwin.CoreSim.Sandbox.WorldCable, (double TempC, int Insulation, bool Melted, bool Arcing, double Gap, double Amps)?>? CableHeatSource { get; set; }
+
         /// <summary>Recorded poses to show instead of the live simulation (null = normal scene).</summary>
         public IScenePlayback? Playback { get; set; }
 

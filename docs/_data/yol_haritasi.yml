@@ -5072,9 +5072,10 @@ asamalar:
     alan: Render
     oncelik: P1
     kim: Ana oturum
-    durum: yapilacak
+    durum: bitti
+    kanit: 'FieldTrackTests: iki N42 diskin alanı 0,5 s''''de 6 karede (16 çizgi, 32×32 harita, en güçlü 859 mT) kaydedilir, dosyada saklanır, mıknatıssız dünyada kaydedilmez; kızaran tel dünyasının render''''ında ince kablonun bakır sıcaklığı (248 °C) ve yalıtımı (dumanlanıyor) ve üç kabloya etkiyen manyetik kuvvet kayıtta. Uygulama: --fault kizaran-tel --analysis (analiz ağacında kablo sayısı ve en sıcak tel, oynatmada yalıtımı kararmış ince kablo).'
     dis: 'kullanıcı'
-    not: '5 Aralık''ta kullanıcının isteğiyle eklendi (manyetik alan ve diğer yeni fizik render ve analizde de ayrıntılı olsun).'
+    not: '5 Aralık''ta kullanıcının isteğiyle eklendi (manyetik alan ve diğer yeni fizik render ve analizde de ayrıntılı olsun). 6 Aralık''ta bitti: veriler CoreSim''in render koşusunda (başsızda aynı sonuç dosyası); oynatmada teller, alan çizgileri ve şiddet haritası, analiz ağacında düğümler.'
 - id: s014
   surum: '0.14'
   ad: 'Gerçek donanım, dijital ikiz ve fizik genişlemeleri'

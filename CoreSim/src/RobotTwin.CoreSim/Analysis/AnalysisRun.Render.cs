@@ -207,6 +207,31 @@ namespace RobotTwin.CoreSim.Analysis
             return list;
         }
 
+        /// <summary>
+        /// [render-yeni-fizik] The field's work through the run: the magnetic force on each cable carrying a current (N, from
+        /// the other currents and the magnets) and the eddy currents' braking force and heat in each conductor moving near a
+        /// magnet. A cable's channel starts once a force acts on it; a conductor's once its eddy currents are computed.
+        /// </summary>
+        internal static void RecordFieldEffects(WorldPhysics? physics, ChannelStore store, WorldDocument world)
+        {
+            if (physics is not { HasFieldSources: true }) return;
+            foreach (var c in world.Cables)
+            {
+                var f = physics.MagneticForceOnCable(c.Id);
+                string key = "cablef/" + c.Id;
+                if (f.LengthSquared == 0 && store.Find(key) == null) continue;
+                string name = (world.Find(c.A.ObjectId)?.Name ?? c.A.ObjectId) + " → " + (world.Find(c.B.ObjectId)?.Name ?? c.B.ObjectId);
+                store.Set(store.Get(key, name + " · manyetik kuvvet", "N", "Elektrik/Kablolara etkiyen kuvvet"), f.Length);
+            }
+
+            foreach (var o in world.Objects)
+            {
+                if (physics.EddyState(o.Id) is not { } e) continue;
+                store.Set(store.Get("eddy/" + o.Id + "/force", o.Name + " · girdap akımı frenlemesi", "N", "Elektrik/Girdap akımları"), e.Force);
+                store.Set(store.Get("eddy/" + o.Id + "/heat", o.Name + " · girdap akımı ısısı", "W", "Elektrik/Girdap akımları"), e.Heat);
+            }
+        }
+
         internal static void RecordPoses(WorldPhysics? physics, ChannelStore store, List<PoseChannels> list, WorldDocument world)
         {
             var wet = physics?.CondensateByObject();

@@ -665,6 +665,9 @@ namespace RobotWin.Studio.Analysis
             rightSide.Children.Add(IconToggle(_vapour, "I.Vapour"));
             rightSide.Children.Add(IconToggle(_streamlines, "I.Route"));   // [r-akiskan]
             rightSide.Children.Add(IconToggle(_trails, "I.Move"));   // [r-cesit] the motion's trails
+            if (HasField()) rightSide.Children.Add(IconToggle(_magneticOn, "I.Magnet"));   // [render-yeni-fizik] Analysis/RenderWindow.Magnetic.cs
+            _magneticOn.Checked += (_, _) => Seek(_t);
+            _magneticOn.Unchecked += (_, _) => Seek(_t);
             if (HasSensors()) rightSide.Children.Add(IconToggle(_camerasOn, "I.Eye"));   // [r-kamera] [r-sensor] the cameras' pictures, the sensors' readings
             _trails.Checked += (_, _) => Seek(_t);
             _trails.Unchecked += (_, _) => Seek(_t);
@@ -1310,6 +1313,7 @@ namespace RobotWin.Studio.Analysis
             _scene.SetFlexPieceTints(_mode.SelectedIndex == 0 ? FlexStressTints(i, legend) : null);   // [render] Analysis/RenderWindow.Colour.cs
             _scene.SetTints(_mode.SelectedIndex == 4 ? ElectricTints(i, legend) : _mode.SelectedIndex == 5 ? PressureTints(i, legend) : null);
             _scene.CableColor = _mode.SelectedIndex == 4 ? CableCurrentColor(i, legend) : null;
+            _scene.CableHeatSource = CableHeatAt(i);   // [render-yeni-fizik] hot wires glow, smoke, part and arc as they did
             ThermalCamera(_mode.SelectedIndex == 3, i, t, legend);   // [thermal] the models themselves coloured like a thermal camera
             if (_forces.IsChecked == true) ForceOverlay(marks, i, t + t0, legend);
             ContactsOverlay(marks, i, legend);   // [r-cesit-2] where the bodies touch, the hits between frames (Analysis/RenderWindow.Contacts.cs)
@@ -1320,6 +1324,7 @@ namespace RobotWin.Studio.Analysis
             ShowCameras(i);   // [r-kamera] the camera sensors' pictures at this moment
             SensorsOverlay(marks, i, t + t0);   // [r-sensor] LiDAR points, line spots, every reading
             if (_air.IsChecked == true) AirOverlay(marks, t, legend);
+            MagneticOverlay(marks, t + t0, legend);   // [render-yeni-fizik] the field as the run recorded it
             FlowOverlay(marks, i, t, legend);   // [r-akiskan] streamlines, a section, the liquid's pressure on the parts (Analysis/RenderWindow.Flow.cs)
             FieldOverlay(marks, i, t, legend, hidden);   // [r-esdeger] the parts' temperature, stress or the vapour on a section and as an iso-surface
             MeshOverlay(marks, i, t, legend);   // [r-isi-2] the finite elements, the heat cells, the air's lattice
@@ -1588,6 +1593,21 @@ namespace RobotWin.Studio.Analysis
             Color Paint(double x) => LinePlot.Heat(0.08 + 0.92 * x);
             if (now.Count > 0) _colorBar.Show("Kablo akımı", low, high, BarPalette(Paint, low, high, thr), v => SiValue.Format(v, "A"), ScaleNote(fixedRange, thr, v => SiValue.Format(v, "A")), f => ValueAt(f, low, high));
             return c => now.TryGetValue(c.Id, out double a) ? (Frac(a, low, high, thr) is var f && double.IsNaN(f) ? Neutral : Paint(f)) : (Color?)null;
+        }
+
+        /// <summary>
+        /// [render-yeni-fizik] Each cable's heat at frame <paramref name="i"/> from the circuit's record (its wire's T, INS, MELT,
+        /// ARC, GAP and I); null when the run recorded none.
+        /// </summary>
+        private Func<WorldCable, (double TempC, int Insulation, bool Melted, bool Arcing, double Gap, double Amps)?>? CableHeatAt(int i)
+        {
+            var store = _result!.Channels;
+            if (!_world.Cables.Any(c => store.Find("dev/cable:" + c.Id + ":T") != null)) return null;
+            double At(string id, string key, double fallback) =>
+                store.Find("dev/cable:" + id + ":" + key) is { } ch && i < ch.Count && double.IsFinite(ch[i]) ? ch[i] : fallback;
+            return c => store.Find("dev/cable:" + c.Id + ":T") == null
+                ? null
+                : (At(c.Id, "T", 25), (int)Math.Round(At(c.Id, "INS", 0)), At(c.Id, "MELT", 0) >= 1, At(c.Id, "ARC", 0) > 0.5, At(c.Id, "GAP", 0), Math.Abs(At(c.Id, "I", 0)));
         }
 
         private string CableName(WorldCable c) => $"{_world.Find(c.A.ObjectId)?.Name} {c.A.Pin} → {_world.Find(c.B.ObjectId)?.Name} {c.B.Pin}";

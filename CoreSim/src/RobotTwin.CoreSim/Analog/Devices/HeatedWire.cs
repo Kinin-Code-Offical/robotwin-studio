@@ -489,6 +489,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             sink.Write(Id, "ARC", Arcing ? 1.0 : 0.0);
             sink.Write(Id, "GAP", _gap);
             sink.Write(Id, "MELT", _melted);
+            sink.Write(Id, "INS", InsulationState);   // [render-yeni-fizik] its insulation in a replay: 0 sound … 3 burnt off
         }
 
         /// <summary>

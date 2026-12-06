@@ -66,6 +66,9 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Whether the world has a source of its own (a magnet, a coil or a cable).</summary>
         public bool HasFieldSources => _fieldSources != null || _cables.Count > 0;
 
+        /// <summary>[render-yeni-fizik] Whether it has magnets or coils (a field worth recording through a run; a cable's alone is not).</summary>
+        public bool HasMagnetSources => _fieldSources is { Count: > 0 };
+
         private Vec3 SourcesField(Vec3 p, CableLink? except)
         {
             var b = Vec3.Zero;

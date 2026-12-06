@@ -68,6 +68,7 @@ namespace RobotTwin.CoreSim.Analysis
                 replay?.Start(runner);
                 probe.Sample();
                 RecordPoses(runner.Physics, result.Channels, poses, world);
+                RecordFieldEffects(runner.Physics, result.Channels, world);   // [render-yeni-fizik]
                 // [liquid] the particles at up to 60 frames per second for the replay
                 int liquidStride = Math.Max(1, (int)Math.Round(s.OutputRate / 60.0));
                 var liquids = new List<LiquidTrack>();
@@ -84,6 +85,9 @@ namespace RobotTwin.CoreSim.Analysis
                     foreach (var o in world.Objects)
                         if (runner.Physics.HeatFieldFrame(o.Id) is { } frame)
                             fields.Add(new HeatFieldTrack { ObjectId = o.Id, Name = o.Name, Grid = frame.Grid, Offset = frame.Offset, Turn = frame.Turn });
+                // [render-yeni-fizik] the magnetic field, a frame every tenth of a second
+                var field = runner.Physics is { HasMagnetSources: true } ? new FieldTrack() : null;
+                double fieldNext = double.NegativeInfinity;
                 // [render] the cables' ropes as simulated, so the replay draws them where they really were
                 var cables = new List<CableTrack>();
                 if (runner.Physics != null)
@@ -104,6 +108,12 @@ namespace RobotTwin.CoreSim.Analysis
                     pressure?.Add(runner.Time, runner.Physics.LiquidPressures());
                     foreach (var f in fields)
                         if (runner.Physics.HeatFieldOf(f.ObjectId) is { } field) f.Add(runner.Time, field.T);
+                    if (field != null && runner.Time >= fieldNext - 1e-9)
+                    {
+                        field.Add(runner.Time, runner.Physics);
+                        fieldNext = runner.Time + 0.1;
+                    }
+
                     foreach (var c in cables)
                     {
                         if (runner.Physics.CablePoints(c.CableId) is not { } pts) continue;
@@ -130,6 +140,7 @@ namespace RobotTwin.CoreSim.Analysis
                     long t1 = Stopwatch.GetTimestamp();
                     probe.Sample();
                     RecordPoses(runner.Physics, result.Channels, poses, world);
+                    RecordFieldEffects(runner.Physics, result.Channels, world);   // [render-yeni-fizik]
                     if (i % liquidStride == 0) RecordLiquids();
                     long t2 = Stopwatch.GetTimestamp();
                     stepTicks += t1 - t0;
@@ -145,6 +156,7 @@ namespace RobotTwin.CoreSim.Analysis
 
                 probe.Detach();
                 result.Liquids.AddRange(liquids);
+                if (field is { Frames.Count: > 0 }) result.Field = field;   // [render-yeni-fizik]
                 result.HeatFields.AddRange(fields);
                 if (vapour != null && (vapour.Frames.Exists(f => f.Length > 0) || vapour.Drops.Exists(d => d.Length > 0))) result.Vapour = vapour;
                 if (pressure != null && pressure.Frames.Exists(f => f.Length > 0)) result.Pressure = pressure;

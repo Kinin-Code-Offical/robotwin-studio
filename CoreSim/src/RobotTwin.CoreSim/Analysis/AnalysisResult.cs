@@ -847,6 +847,10 @@ namespace RobotTwin.CoreSim.Analysis
 
         /// <summary>[render] Cable ropes as simulated, for the replay.</summary>
         public List<CableTrack> Cables { get; } = new List<CableTrack>();
+
+        /// <summary>[render-yeni-fizik] The magnetic field through the run (null: the world has no magnets, coils or currents in cables).</summary>
+        public FieldTrack? Field { get; set; }
+
         public List<string> Log { get; } = new List<string>();
 
         /// <summary>Device id → part designator (for thermal source placement).</summary>
@@ -999,6 +1003,12 @@ namespace RobotTwin.CoreSim.Analysis
                 {
                     using var s = zip.CreateEntry($"cables/{i}.bin", CompressionLevel.Optimal).Open();
                     WriteCable(s, Cables[i]);
+                }
+
+                if (Field != null)   // [render-yeni-fizik]
+                {
+                    using var s = zip.CreateEntry("field.bin", CompressionLevel.Optimal).Open();
+                    Field.Write(s);
                 }
 
                 for (int i = 0; i < AeroFrames.Count; i++)
@@ -1180,6 +1190,7 @@ namespace RobotTwin.CoreSim.Analysis
             Binary(zip, "contacts.bin", rd => r.Contacts = ReadContacts(rd));
             Binary(zip, "joints.bin", rd => r.Joints = ReadJoints(rd));
             for (int i = 0; zip.GetEntry($"cables/{i}.bin") != null; i++) Binary(zip, $"cables/{i}.bin", rd => r.Cables.Add(ReadCable(rd)));
+            Binary(zip, "field.bin", rd => r.Field = FieldTrack.Read(rd));   // [render-yeni-fizik]
             for (int i = 0; zip.GetEntry($"air/{i}.bin") != null; i++)
                 Binary(zip, $"air/{i}.bin", rd =>
                 {

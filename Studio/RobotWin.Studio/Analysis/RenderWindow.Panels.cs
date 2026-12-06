@@ -5,6 +5,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using RobotTwin.CoreSim;
+using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Sandbox;
 using RobotWin.Studio.Shell;
 
@@ -141,6 +143,10 @@ namespace RobotWin.Studio.Analysis
             int drives = w.Objects.Count(o => o.Kind == WorldObjectKind.Component && (o.PartId ?? string.Empty).ToLowerInvariant() is var p && (p.Contains("servo") || p.Contains("motor") || p.Contains("stepper")));
             if (drives > 0) Row(Lang.T("Motor ve servo"), drives.ToString(CultureInfo.CurrentCulture));
             if (w.Sdk.Fields.Count > 0) Row(Lang.T("Kuvvet alanı"), w.Sdk.Fields.Count.ToString(CultureInfo.CurrentCulture));
+            // [render-yeni-fizik] the magnets and coils, and the cables that carry current
+            int magnets = w.Objects.Count(o => o.Parameters.ContainsKey(WorldPhysics.MagnetKey));
+            if (magnets > 0) Row(Lang.T("Mıknatıs ve bobin"), magnets.ToString(CultureInfo.CurrentCulture));
+            if (w.Cables.Count > 0) Row(Lang.T("Kablo"), w.Cables.Count.ToString(CultureInfo.CurrentCulture));
 
             Head("Çözücü");
             Row(Lang.T("Süre"), _duration.Text + " s");
@@ -155,6 +161,32 @@ namespace RobotWin.Studio.Analysis
             Row(Lang.T("Gerilmesi çözülen parça"), r.Stress.Count.ToString(CultureInfo.CurrentCulture));
             Row(Lang.T("Isıl sonuç"), r.Thermal.Count.ToString(CultureInfo.CurrentCulture));
             Row(Lang.T("Olay"), r.Events.Count.ToString(CultureInfo.CurrentCulture), () => ShowTab("Olaylar"));
+            // [render-yeni-fizik] the field, the hottest wire and the moments wires, fuses and breakers gave way
+            if (r.Field is { Frames.Count: > 0 } field)
+                Row(Lang.T("Manyetik alan"), SiValue.Format(field.Frames.Max(f => f.Peak), "T"), () =>
+                {
+                    _magneticOn.IsChecked = true;
+                    Seek(_t);
+                });
+            double hottest = r.Channels.Channels.Where(c => c.Name.StartsWith("dev/", StringComparison.Ordinal) && c.Name.EndsWith(":T", StringComparison.Ordinal) && c.Unit == "°C")
+                .SelectMany(c => c).Where(double.IsFinite).DefaultIfEmpty(double.NaN).Max();
+            if (r.Channels.Channels.Any(c => c.Name.StartsWith("dev/cable:", StringComparison.Ordinal) && c.Name.EndsWith(":T", StringComparison.Ordinal)) && double.IsFinite(hottest))
+                Row(Lang.T("En sıcak tel"), hottest.ToString("0", CultureInfo.CurrentCulture) + " °C");
+            foreach (var (code, name) in new[]
+                     {
+                         (EventCodes.WireMelted, "Eriyen tel"), (EventCodes.ArcStruck, "Ark"), (EventCodes.FuseBlown, "Atan sigorta"),
+                         (EventCodes.BreakerTripped, "Atan otomatik sigorta"), (EventCodes.ResidualTripped, "Kaçak akım açması"), (EventCodes.LampFilamentBroken, "Kopan flaman"),
+                     })
+            {
+                var hits = r.Events.Where(e => e.Code == code).ToList();
+                if (hits.Count == 0) continue;
+                double first = hits.Min(e => e.Time);
+                Row(Lang.T(name), hits.Count.ToString(CultureInfo.CurrentCulture) + " · " + first.ToString("0.###", CultureInfo.CurrentCulture) + " s", () =>
+                {
+                    Seek(Math.Max(0, first - r.Channels.Time(0)));
+                    ShowTab("Olaylar");
+                });
+            }
             if (r.Cancelled || r.HaltReason.Length > 0) Row(Lang.T("Durdu"), Lang.T(r.HaltReason.Length > 0 ? r.HaltReason : "iptal"));
         }
     }

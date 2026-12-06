@@ -53,6 +53,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public override void Stamp(StampContext ctx) { }
 
+        /// <summary>[render-yeni-fizik] The bimetal's heat as a share of where it trips, for the run's record.</summary>
+        public override void Report(ISignalSink sink) => sink.Write(Id, "HEAT", ThermalShare);
+
         public override void Reset()
         {
             _heat = _square = 0;
@@ -119,6 +122,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
         }
 
         public override void Stamp(StampContext ctx) { }
+
+        /// <summary>[render-yeni-fizik] The residual current now (A), for the run's record.</summary>
+        public override void Report(ISignalSink sink) => sink.Write(Id, "IRES", Residual);
 
         public override void Reset()
         {
