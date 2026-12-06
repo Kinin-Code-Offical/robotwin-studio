@@ -340,6 +340,12 @@ public class LangTests
     [InlineData("çizim kendi sürecinde çalışıyor (korumalı alan kurulamadı: korumalı alanda (AppContainer) süreç başlatılamadı (Win32 hata kodu 5))", "the sketch runs in its own process (the sandbox could not be set up: the process could not start in the sandbox (AppContainer) (Win32 error 5))")]
     [InlineData("OPC UA dinleniyor: opc.tcp://127.0.0.1:4840 (Hat1), Basic256Sha256 imza ve şifre", "OPC UA listening: opc.tcp://127.0.0.1:4840 (Hat1), Basic256Sha256 signed and encrypted")]
     [InlineData("OPC UA: 'SCADA' kullanıcısı reddedildi (adı ya da parolası yanlış)", "OPC UA: user 'SCADA' was refused (wrong name or password)")]
+    // the world's interference check and a library's part-ID conflicts are two things, each with its singular
+    [InlineData("3 çakışma", "3 interferences")]
+    [InlineData("1 çakışma", "1 interference")]
+    [InlineData("2 kimlik çakışması", "2 ID conflicts")]
+    [InlineData("1 kimlik çakışması", "1 ID conflict")]
+    [InlineData("4 kütüphane · 120 parça · 1 kapalı · 1 kimlik çakışması · D:\\Kütüphaneler", "Libraries: 4 · parts: 120 · disabled: 1 · ID conflicts: 1 · D:\\Kütüphaneler")]
     public void TextsRunsLeftTurkishAreEnglish(string turkish, string english)
     {
         Lang.Load("en");

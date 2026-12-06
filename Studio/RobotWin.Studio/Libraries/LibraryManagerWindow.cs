@@ -139,7 +139,7 @@ namespace RobotWin.Studio.Libraries
             var builtIn = new HashSet<string>(PartLibrary.Default.Presets.Where(p => !UserLibrary.PartIds.Contains(p.Id)).Select(p => p.Id), StringComparer.OrdinalIgnoreCase);
             var conflicts = cat.Conflicts(builtIn);
             int parts = cat.Libraries.Where(l => l.Source != LibrarySourceKind.Arduino).Sum(l => l.PartIds.Count);
-            _sub.Text = $"{cat.Libraries.Count} kütüphane · {parts} parça · {cat.Libraries.Count(l => !l.Enabled)} kapalı · {conflicts.Count} çakışma · {cat.Folder}";
+            _sub.Text = $"{cat.Libraries.Count} kütüphane · {parts} parça · {cat.Libraries.Count(l => !l.Enabled)} kapalı · {conflicts.Count} kimlik çakışması · {cat.Folder}";
 
             _list.Children.Clear();
             string q = _search.Text.Trim();
@@ -216,7 +216,7 @@ namespace RobotWin.Studio.Libraries
                 _ => "B.TextSecondary"
             }));
             int conflictCount = conflicts.Count(c => c.LibraryIds.Contains(lib.Id, StringComparer.OrdinalIgnoreCase));
-            if (conflictCount > 0) nameRow.Children.Add(Chip(conflictCount + " çakışma", "B.Danger"));
+            if (conflictCount > 0) nameRow.Children.Add(Chip(conflictCount + " kimlik çakışması", "B.Danger"));
             top.Children.Add(nameRow);
             p.Children.Add(top);
 
