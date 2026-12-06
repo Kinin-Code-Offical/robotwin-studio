@@ -669,6 +669,21 @@
    "type": "object"
   }
  },
+ "experiment.estimate": {
+  "help": "{spec} → {runs, seconds_per_run, cores, estimate_s, memory_mb_per_run} — how long an experiment will take, from one run of it",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "spec": {
+     "description": "spec"
+    }
+   },
+   "required": [
+    "spec"
+   ],
+   "type": "object"
+  }
+ },
  "experiment.regression": {
   "help": "{run_id? (default: the last experiment), run? (the run's number among them, 1-based; default the first failed), out (a folder)} → {files[], run{combination, seed, levels{}, missed?, error?}, reproduces} — a regression test for a failed run: its world with the run's levels, an experiment of that one run with the same metrics, and a pytest that runs it",
   "params": {
@@ -721,6 +736,37 @@
    "properties": {
     "run_id": {
      "description": "run_id? (default: the last experiment)"
+    }
+   },
+   "type": "object"
+  }
+ },
+ "experiment.start": {
+  "help": "{spec (as experiment.run), budget?: {cores, memory_mb, seconds}} → {experiment_id, total, state} — an experiment in the background: experiment.status follows it, pause / resume / cancel steer it",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "budget": {
+     "description": "budget?: {cores, memory_mb, seconds}",
+     "type": "object"
+    },
+    "spec": {
+     "description": "spec (as experiment.run)"
+    }
+   },
+   "required": [
+    "spec"
+   ],
+   "type": "object"
+  }
+ },
+ "experiment.status": {
+  "help": "{experiment_id?} → {experiment_id, state: running|paused|done|cancelled|failed|over_budget, done, total, passed, failed, elapsed_s, eta_s, result?} (no id: every background experiment)",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "experiment_id": {
+     "description": "experiment_id?"
     }
    },
    "type": "object"

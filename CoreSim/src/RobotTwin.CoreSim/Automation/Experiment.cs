@@ -137,6 +137,43 @@ namespace RobotTwin.CoreSim.Automation
     }
 
     /// <summary>
+    /// [kaynak-yonetimi] What an experiment run in the background may use and how it is steered: the cores it runs on, the
+    /// memory past which it waits for a run to end before starting another, a pause between runs, and each finished run handed
+    /// over as it ends (the partial results).
+    /// </summary>
+    public sealed class ExperimentControl
+    {
+        private readonly System.Threading.ManualResetEventSlim _go = new System.Threading.ManualResetEventSlim(true);
+        private int _active;
+
+        public int? Cores { get; set; }
+        public double? MemoryMb { get; set; }
+        public bool Paused => !_go.IsSet;
+        public Action<int, ExperimentResult.Run>? OnRun { get; set; }
+
+        public void Pause() => _go.Reset();
+
+        public void Resume() => _go.Set();
+
+        internal void BeforeRun(CancellationToken cancel)
+        {
+            _go.Wait(cancel);
+            if (MemoryMb is double limit)
+                while (System.Threading.Volatile.Read(ref _active) > 0 && GC.GetTotalMemory(false) / 1e6 > limit)
+                {
+                    cancel.ThrowIfCancellationRequested();
+                    System.Threading.Thread.Sleep(20);
+                }
+
+            System.Threading.Interlocked.Increment(ref _active);
+        }
+
+        internal void AfterRun() => System.Threading.Interlocked.Decrement(ref _active);
+
+        internal void Finished(int index, ExperimentResult.Run run) => OnRun?.Invoke(index, run);
+    }
+
+    /// <summary>
     /// [experiment] One measurement per run: <see cref="Source"/> is "&lt;object&gt;.x|y|z" (m), ".speed" (m/s), ".distance"
     /// (path travelled, m), ".roll|pitch|yaw" (degrees), ".tilt" (degrees its own up leans from the vertical: a sheet's from
     /// lying flat), ".temperature" (°C) of an object, "node:&lt;net or part.pin&gt;" (V),
@@ -564,7 +601,10 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[avr-basliksiz] The same for an Uno's or a Nano's sketch that came as source only ((sketch, FQBN) → HEX).</summary>
         public static Func<string, string, string?>? AvrBuilder { get; set; }
 
-        public static ExperimentResult Run(ExperimentSpec spec, WorldDocument world, IProgress<(int Done, int Total)>? progress = null, CancellationToken cancel = default)
+        public static ExperimentResult Run(ExperimentSpec spec, WorldDocument world, IProgress<(int Done, int Total)>? progress = null, CancellationToken cancel = default) =>
+            Run(spec, world, progress, cancel, null);
+
+        public static ExperimentResult Run(ExperimentSpec spec, WorldDocument world, IProgress<(int Done, int Total)>? progress, CancellationToken cancel, ExperimentControl? control)
         {
             // [experiment] the whole definition checked before the first run: a metric no world has used to fail every run,
             // its reason only in runs.csv (H10 of the 0.8.0 review)
@@ -599,6 +639,8 @@ namespace RobotTwin.CoreSim.Automation
             void One(int index)
             {
                 int c = index / repeats, r = index % repeats;
+                control?.BeforeRun(cancel);   // [kaynak-yonetimi] paused, over its memory: it waits here
+                try
                 {
                     cancel.ThrowIfCancellationRequested();
                     var run = new ExperimentResult.Run { Combination = c, Seed = spec.Seed + r, Levels = combos[c], Values = Enumerable.Repeat(double.NaN, spec.Metrics.Count).ToArray() };
@@ -631,7 +673,12 @@ namespace RobotTwin.CoreSim.Automation
                     }
 
                     runs[index] = run;
+                    control?.Finished(index, run);
                     progress?.Report((System.Threading.Interlocked.Increment(ref done), total));
+                }
+                finally
+                {
+                    control?.AfterRun();
                 }
             }
 
@@ -640,7 +687,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 try
                 {
-                    System.Threading.Tasks.Parallel.For(0, total, new System.Threading.Tasks.ParallelOptions { CancellationToken = cancel, MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 1) }, One);
+                    System.Threading.Tasks.Parallel.For(0, total, new System.Threading.Tasks.ParallelOptions { CancellationToken = cancel, MaxDegreeOfParallelism = control?.Cores is int cores ? Math.Max(1, cores) : Math.Max(1, Environment.ProcessorCount - 1) }, One);
                 }
                 catch (AggregateException ex) when (ex.InnerException is OperationCanceledException oce)
                 {

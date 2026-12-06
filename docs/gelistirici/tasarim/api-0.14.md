@@ -330,6 +330,8 @@ renkli fark resmi (iki koşunun aynı andaki sahneleri, fark ölçeği).
 
 ### Paralel deneylerde kaynak yönetimi {#kaynak-yonetimi}
 
+Durum: kısmen (6 Aralık). Bütçe ve denetim çekirdekte `ExperimentControl` (koşular arasında duraklatma, bellek kısma, çekirdek sınırı); GPU bütçesi yok: GPU'da koşan deney yok. Kalan: checkpointten devam, render kuyruğu, önbellek.
+
 Deney havuzu: `experiment.start` (arka planda) → `experiment_id`; `experiment.pause|resume|cancel|status`; bütçe
 `{cores, memory_mb, seconds}`; koşu sonuçları geldikçe (`partial`); başlamadan yük tahmini (`experiment.estimate`: bir koşunun ilk
 saniyesinden). Checkpointten devam `gercek-checkpoint`le.

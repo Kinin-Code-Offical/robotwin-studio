@@ -150,7 +150,8 @@ class ProtocolTests(unittest.TestCase):
                           "analysis_material", "analysis_investigate", "render_view",
                           "render_replay", "render_video", "render_pick", "render_dataset", "render_document", "validation_recording",
                           "validation_reliability", "validation_accuracy", "validation_energy", "optimization_run",
-                          "diagnosis_experiment", "diagnosis_cause", "experiment_run", "experiment_uncertainty", "experiment_diff", "experiment_regression",
+                          "diagnosis_experiment", "diagnosis_cause", "experiment_run", "experiment_uncertainty", "experiment_start",
+                          "experiment_status", "experiment_estimate", "experiment_diff", "experiment_regression",
                           "experiment_replay", "experiment_result", "experiment_compare",
                           "report_export", "report_analysis", "report_build", "api_call"], names)
         for t in TOOLS:

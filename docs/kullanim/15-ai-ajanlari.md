@@ -83,6 +83,7 @@ sorunu yeniden üretir, nedenini bulur ve kaydedilen durumdan bir düzeltmeyi de
 | Son analizin mühendislik raporunu yazmak (HTML, Markdown, PDF, JSON) | `report.build` | `report_build` |
 | İki deneyin koşularını aynı anda karşılaştırıp farkı çizmek | `experiment.diff` | `experiment_diff` |
 | Sonuçları bir düzeyde veri dosyası olarak yazmak (CSV, JSON, Parquet, VTU, STL, glTF) | `analysis.data` | `analysis_data` |
+| Deneyleri bütçeyle arka planda koşturmak; duraklatmak, sürdürmek, iptal etmek, süre tahmini | `experiment.start`, `experiment.status`, `experiment.estimate` | `experiment_start`, `experiment_status`, `experiment_estimate` |
 | Laboratuvar eğrisinden malzemenin ya da modelin sayıları | `material.calibrate` | `analysis_material` |
 | Bir kartın kodunu değiştirip derlemek, dünyada sınamak | `firmware.build` (satır satır iletiler), sonra `experiment.run` (`junit.xml`) | `firmware_build`, `experiment_run` |
 | JSON olarak yazılmış bir görevde politika eğitmek (dünya, gözlemler, eylemler, ödül, başarı) | Python `robotwin.task.load_task`, `evaluate`; `task_experiment` onu deney olarak yazar | – |
