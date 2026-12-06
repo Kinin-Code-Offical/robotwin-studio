@@ -707,7 +707,7 @@ Ayrıca:
 
 ## Kompozit ve çok katmanlı malzemeler {#kompozit}
 
-Durum: kısmen (6 Aralık). Klasik laminat teorisi yapıldı. Katman ayrılması ve FEM'e bağlanma kaldı.
+Durum: kısmen (6 Aralık). Klasik laminat teorisi ve mod I katman ayrılması (kohezif DCB) yapıldı. Mod II, karma mod ve FEM'e bağlanma kaldı.
 
 **Model** (`Analysis/Fem/Laminate.cs`). Katman sayısı ve açılar serbest:
 
@@ -736,6 +736,28 @@ Durum: kısmen (6 Aralık). Klasik laminat teorisi yapıldı. Katman ayrılması
 - Katman ayrılması: katmanlar arası gerilme, kohezif ara yüz.
 - FEM'de kabuk elemanı olarak kullanılması.
 - Malzeme kütüphanesine kompozit katmanlar; API.
+
+### Katman ayrılması (kompozit, ikinci adım)
+
+**Model** (`Analysis/Fem/Delamination.cs`, `CohesiveDcb`). Kohezif bölgeyle katman ayrılması, mod I çift konsol kirişte (DCB, ASTM D5528):
+
+- Kalınlığı h, genişliği b olan iki kol, a₀ başlangıç çatlağının ötesinde aralarındaki düzlemden yapışık; uçlarından açılır. Simetriden tek kol modellenir: ara yüzün üstünde Hermite elemanlı Euler–Bernoulli kirişi.
+- Ara yüz iki doğrulu çekme–ayrılma yasası taşır (Alfano ve Crisfield 2001; Camanho ve Dávila 2002): σ_max'a kadar K₀ rijitliği, sonra δ_f = 2·G_c/σ_max'ta sıfıra doğrusal yumuşama; birim alan başına G_c yutar.
+- Hasar geri dönmez; kapanmada temas cezası kalır.
+- Uçlar adım adım açılır (yer değiştirme denetimi, ara yüzün sekant rijitliğiyle yineleme). Her açıklıkta kuvvet, çatlak boyu (ara yüzün tamamen koptuğu yer) ve yutulan enerji çıkar.
+
+**Doğrulama** (`DelaminationTests`). Karbon/epoksi: E₁₁ 150 GPa, kollar 1,98 mm, 20 mm genişlik, a₀ 55 mm, G_c 352 J/m², σ_max 30 MPa, 600 eleman.
+
+- Çatlak ilerlerken kuvvet LEFM'in P = √(⅔)·(b·G_c)^¾·(EI)^¼/√δ eğrisine %0,3 içinde (δ 4,5–12 mm, çatlak 56→94 mm).
+- Tepe 63,2 N; kendi açıklığında aynı eğrinin üstünde. a₀ için LEFM yükü 67,2 N; kohezif bölge kökü yumuşattığı için çatlak etkin olarak 3,5 mm uzun (düzeltilmiş kiriş teorisinin dediği gibi).
+- Ara yüzün yuttuğu enerji açılan alanın G_c katının %3,4 üstünde: çatlağın önündeki kısmen harcanmış süreç bölgesi.
+- Kollara yapılan iş, kolların tuttuğu ½·P·δ ile yutulanın toplamına %0,2 içinde eşit.
+
+**Kalan.**
+
+- Mod II (ENF) ve karma mod (Benzeggagh–Kenane ölçütü).
+- Laminat FEM'inde (kabuk ya da katı) katmanlar arasında kohezif ara yüz.
+- FEM'de kabuk elemanı; malzeme kütüphanesine kompozit katmanlar; API.
 
 ### Biçimi verilmiş kanatla ayırıcı sınama (fsi)
 
