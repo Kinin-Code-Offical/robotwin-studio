@@ -12044,7 +12044,15 @@
   "ilk derlemede iner": "downloaded at the first build",
   "yazılabilir": "writable",
   "yazılamıyor": "not writable",
-  "Sistem": "System"
+  "Sistem": "System",
+  "yan yana": "side by side",
+  "Bu bilgisayarda": "On this computer",
+  "bu kopya": "this copy",
+  "Yanına kur": "Install beside",
+  "Kurulum başlatılamadı": "Could not start the setup",
+  "İmzalı değil": "Not signed",
+  "Bu sürümün kurulum dosyası RobotWin Studio'nun imzalı özet listesiyle doğrulanamadı, bu yüzden çalıştırılmaz.": "This release's setup could not be verified against RobotWin Studio's signed list of checksums, so it is not run.",
+  "Bu sürümün kurulum dosyası RobotWin Studio'nun imzalı özet listesiyle doğrulanamadı, bu yüzden çalıştırılmaz. Sürüm sayfasından indirip kendiniz kurabilirsiniz.": "This release's setup could not be verified against RobotWin Studio's signed list of checksums, so it is not run. You can download it from the release page and install it yourself."
  },
  "patterns": {
   "Manyetik alan: {…} çizgi, en güçlü {…}": "Magnetic field: {0} lines, strongest {1}",

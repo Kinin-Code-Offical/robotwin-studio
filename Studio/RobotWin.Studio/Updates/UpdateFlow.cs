@@ -102,6 +102,37 @@ namespace RobotWin.Studio.Updates
             Application.Current.Shutdown();
         }
 
+        /// <summary>
+        /// [kurulum-yan-yana] Installs <paramref name="release"/> beside this copy (its own folder, Apps &amp; features entry and
+        /// Start menu name, the same components): to compare with another version. This copy stays open.
+        /// </summary>
+        public static void InstallBeside(Window? owner, ReleaseInfo release)
+        {
+            owner ??= Application.Current.MainWindow;
+            var info = UpdateManager.Current.Install;
+            var asset = UpdateLogic.SelectAsset(release, info.SelfContained, info.RuntimeAvailable);
+            if (asset == null || release.Version == null) return;
+            var result = DownloadWindow.Run(owner, release, asset, null);
+            if (result == null) return;
+            if (!result.Signed)
+            {
+                // [signed] only a release whose signed list names this file is run (K26)
+                if (Dialog.Show(owner, "İmzalı değil",
+                        "Bu sürümün kurulum dosyası RobotWin Studio'nun imzalı özet listesiyle doğrulanamadı, bu yüzden çalıştırılmaz.",
+                        "Sürüm sayfasını aç", "Kapat") == 0) OpenUrl(release.HtmlUrl);
+                return;
+            }
+
+            try
+            {
+                InstallEnvironment.StartBeside(result.Path, info, release.Version.ToString());
+            }
+            catch (UpdateException ex)
+            {
+                Dialog.Show(owner, "Kurulum başlatılamadı", ex.Message, "Tamam");
+            }
+        }
+
         /// <summary>Downloads an installer into the Downloads folder (verified, not run) and shows it in Explorer.</summary>
         public static void Download(Window? owner, ReleaseInfo release, ReleaseAsset asset)
         {

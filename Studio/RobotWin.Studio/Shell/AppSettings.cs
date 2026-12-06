@@ -151,6 +151,13 @@ namespace RobotWin.Studio.Shell
         /// <summary>[ilk-acilis-kontrol] Home's system check was closed (it is shown until then; Settings → Updates keeps it).</summary>
         public bool SystemCheckDismissed { get; set; }
 
+        /// <summary>
+        /// [kurulum-yan-yana] Settings this version does not know (a newer one's, installed side by side, shares the file):
+        /// written back as they were, so an older copy's save does not take a newer one's settings away.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public Dictionary<string, JsonElement>? Unknown { get; set; }
+
         /// <summary>[quicksetup] The guide was asked for at the first start, and the app opened again in its new language: start it now.</summary>
         public bool StartGuideOnNextStart { get; set; }
 

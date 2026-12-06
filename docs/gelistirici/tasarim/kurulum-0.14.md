@@ -56,6 +56,9 @@ Eski bir çözücü sürümüyle sonuçları karşılaştırmak için ikinci bir
 - Yan yana kurulan kopya güncelleyiciye kendini "yan yana" olarak bildirir ve kendiliğinden güncellenmez.
 - Ana kurulum bugünkü gibi güncellenir.
 - Ayarlar → Güncellemeler bu bilgisayardaki kurulu sürümleri listeler.
+- Uygulamada **Ayarlar → Güncellemeler → Eski sürümler**'de 0.14 ve sonraki her sürüm için **Yanına kur**: o sürümün kurulum programı `/SIDEBYSIDE` ile, bu kopyanın bileşenleri ve kullanıcılarıyla çalışır; açık kopya kapanmaz. 0.13 ve öncesinin kurulum programları `/SIDEBYSIDE`'ı tanımadığından ana kurulumun üstüne kurardı, bu yüzden düğme onlarda yoktur.
+- Ayarlar dosyası ortaktır: bir sürümün bilmediği ayarlar (`JsonExtensionData`) kaydedilirken olduğu gibi yazılır; eski bir kopya yeni bir kopyanın ayarlarını silmez.
+- Denetim: yerelde taşınabilir yan yana kurulum ve onarımı; CI'da kurulum denetimi temiz bir makinede ana kurulumun yanına aynı sürümü kurar, iki kaydı ve kısayolu denetler, yan kopyayı kaldırınca ana kurulumun kaydının, kısayolunun ve dosya türlerinin yerinde kaldığını denetler.
 
 ## Windows ARM64 {#kurulum-arm64}
 

@@ -56,6 +56,22 @@ jobs:
           if (-not (Test-Path "HKCU:\Software\Classes\.rwworld")) { throw "the .rwworld file type is not registered" }
           $p = Start-Process $exe -ArgumentList '--selftest' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "the installed app's self-test failed with $($p.ExitCode)" }
+          # [kurulum-yan-yana] the same release beside it: its own folder, Apps & features entry and Start menu name; the
+          # main installation's entry and file types stay, and removing the copy leaves them as they were
+          $side = Join-Path $env:LOCALAPPDATA "Programs\RobotWin Studio $env:VERSION"
+          $sideKey = "$key-$env:VERSION"
+          $sideMenu = Join-Path ([Environment]::GetFolderPath('Programs')) "RobotWin Studio $env:VERSION.lnk"
+          $p = Start-Process -FilePath $setup -Wait -PassThru -ArgumentList "/S", "/SIDEBYSIDE", "/TYPE=full", "/NOUSERLANG", "`"/SOURCE=$PWD\builds\installer\release`""
+          if ($p.ExitCode -ne 0) { Get-Content "$env:TEMP\RobotWinStudio-Setup.log"; throw "side-by-side setup failed with $($p.ExitCode)" }
+          foreach ($must in @((Join-Path $side "RobotWinStudio.exe"), $sideMenu, $sideKey)) { if (-not (Test-Path $must)) { throw "side by side: not installed: $must" } }
+          if ((Get-ItemProperty $sideKey).DisplayName -ne "RobotWin Studio $env:VERSION") { throw "side by side: Apps & features calls it $((Get-ItemProperty $sideKey).DisplayName)" }
+          if ((Get-ItemProperty $key).InstallLocation -ne $dir) { throw "side by side: the main installation's entry moved to $((Get-ItemProperty $key).InstallLocation)" }
+          $p = Start-Process (Join-Path $side "Uninstall.exe") -ArgumentList "/S" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "side by side: uninstall failed with $($p.ExitCode)" }
+          for ($i = 0; $i -lt 60 -and (Test-Path $side); $i++) { Start-Sleep -Milliseconds 500 }
+          foreach ($gone in @($side, $sideMenu, $sideKey)) { if (Test-Path $gone) { throw "side by side: left behind: $gone" } }
+          foreach ($must in @($exe, $menu, $key, "HKCU:\Software\Classes\.rwworld")) { if (-not (Test-Path $must)) { throw "side by side: removing it took the main installation's $must" } }
+          "side by side: installed beside the main one and removed without touching it"
           $p = Start-Process (Join-Path $dir "Uninstall.exe") -ArgumentList "/S" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "uninstall failed with $($p.ExitCode)" }
           for ($i = 0; $i -lt 60 -and (Test-Path $dir); $i++) { Start-Sleep -Milliseconds 500 }

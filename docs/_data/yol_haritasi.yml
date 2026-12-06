@@ -5097,8 +5097,9 @@ asamalar:
     alan: Kurulum
     oncelik: P2
     kim: Ana oturum
-    durum: yapilacak
-    not: '5 Aralık''ta kullanıcının paylaştığı kurulum değerlendirmesinden eklendi.'
+    durum: bitti
+    tarih: 2026-12-06
+    not: '6 Aralık: setup.exe /SIDEBYSIDE (kendi klasörü, Uygulamalar kaydı RobotWinStudio-<sürüm>, sürümlü Başlat adı, dosya türleri ana kurulumda); uygulamada Ayarlar → Güncellemeler → Eski sürümler → Yanına kur (0.14 ve sonrası), Ayarlar → Güncellemeler''de bilgisayardaki kopyalar; ortak ayarlarda bilinmeyen alanlar korunur. Yan kopya güncellenmez. CI kurulum denetimi temiz makinede yan yana kurup kaldırır. Tasarım: docs/gelistirici/tasarim/kurulum-0.14.md.'
   - id: kurulum-yonetici
     baslik: 'Uygulama içinde güncelleme ve bileşen yöneticisi'
     ayrinti: 'Ayarlar → Güncellemeler: kurulu sürüm ve durumu, kanal (kararlı, ön sürüm), kurulu sürümler, bileşenler (ESP32, STM32, RP2040, ROS 2, headless ve Python SDK, MCP sunucusu, örnekler) eklenip kaldırılır, kurulumu onar (dosyalar doğrulanıp eksik ya da bozuk olan yeniden indirilir), kurulum günlüğünü dışarı aktar, indirme hızı sınırı. Güncellemede projeler, kütüphaneler ve ayarlar korunur; dosya biçimi değişmişse proje dönüştürülmeden önce yedeklenir.'

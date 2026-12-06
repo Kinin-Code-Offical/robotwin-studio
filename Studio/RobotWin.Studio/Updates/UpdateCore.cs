@@ -403,6 +403,9 @@ namespace RobotWin.Studio.Updates
         /// <summary>[setup] The kind the setup recorded: "full", "lite", "custom" ("" for a copy an older setup made).</summary>
         public string Kind { get; set; } = string.Empty;
 
+        /// <summary>[kurulum-yan-yana] Installed beside the main installation: it is not updated, its setup runs as /SIDEBYSIDE.</summary>
+        public bool SideBySide { get; set; }
+
         /// <summary>What the copy has, in a line: "Tam kurulum · .NET dahil · Arduino derleyicisi · STEP / IGES".</summary>
         public string ContentText
         {
@@ -413,6 +416,7 @@ namespace RobotWin.Studio.Updates
                 parts.Add(SelfContained ? ".NET dahil" : ".NET 10 Masaüstü Çalışma Zamanı ile");
                 if (Components.Contains("arduino")) parts.Add("Arduino derleyicisi");
                 if (Components.Contains("occt")) parts.Add("STEP / IGES");
+                if (SideBySide) parts.Add("yan yana");
                 return string.Join(" · ", parts);
             }
         }
@@ -519,10 +523,36 @@ namespace RobotWin.Studio.Updates
                 if (!info.FileTypesRegistered) args.Add("/NOTYPES");
             }
 
+            if (info.SideBySide) args.Add("/SIDEBYSIDE");   // [kurulum-yan-yana] it stays beside the main installation
             args.Add("/LAUNCH");
             if (limitKBps > 0) args.Add("/LIMIT=" + limitKBps.ToString(System.Globalization.CultureInfo.InvariantCulture));
             // setup.cpp reads everything after "/D=" verbatim; quoting keeps paths with spaces intact.
             args.Add("/D=" + info.AppDirectory.TrimEnd('\\'));
+            return string.Join(" ", args.Select(a => a.Contains(' ') ? "\"" + a + "\"" : a));
+        }
+
+        /// <summary>[kurulum-yan-yana] The first release whose setup installs beside the main installation (/SIDEBYSIDE).</summary>
+        public static readonly SemVersion SideBySideSince = SemVersion.Parse("0.14.0")!;
+
+        /// <summary>
+        /// [kurulum-yan-yana] Command line for another release's setup that installs it beside this copy: the same components,
+        /// for the same users; a portable copy's beside this one's folder ("RobotWin Studio &lt;version&gt;"). Started at the end.
+        /// </summary>
+        public static string BesideArguments(InstallInfo info, string version, int limitKBps = 0)
+        {
+            var args = new List<string> { "/S", "/PASSIVE", "/SIDEBYSIDE", "/NOUSERLANG" };
+            if (info.Kind is "full" or "lite") args.Add("/TYPE=" + info.Kind);
+            else args.Add("/COMPONENTS=" + string.Join(",", info.Components));
+            if (info.Mode == InstallMode.AllUsers) args.Add("/ALLUSERS");
+            if (info.Mode == InstallMode.Portable)
+            {
+                args.Add("/PORTABLE");
+                string parent = System.IO.Path.GetDirectoryName(info.AppDirectory.TrimEnd('\\')) ?? info.AppDirectory;
+                args.Add("/D=" + System.IO.Path.Combine(parent, "RobotWin Studio " + version));
+            }
+
+            args.Add("/LAUNCH");
+            if (limitKBps > 0) args.Add("/LIMIT=" + limitKBps.ToString(System.Globalization.CultureInfo.InvariantCulture));
             return string.Join(" ", args.Select(a => a.Contains(' ') ? "\"" + a + "\"" : a));
         }
 

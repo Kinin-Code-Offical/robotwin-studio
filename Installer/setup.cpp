@@ -32,6 +32,9 @@
 //                                              [kurulum-yonetici] each component's files checked against install.files;
 //                                              one with a missing or damaged file is installed again from this release
 //   ... /LIMIT=<KB/s>                          [kurulum-yonetici] downloads kept under that rate
+//   ... /SIDEBYSIDE                           [kurulum-yan-yana] beside the main installation: its own folder
+//                                              ("RobotWin Studio <version>"), Apps & features entry and Start menu name,
+//                                              no file types; settings, libraries and projects are shared
 //
 // An install into an existing folder keeps its kind, components and language unless told otherwise, and removes the
 // files of the previous installation that the new one does not have (install.log). install.files lists every installed
@@ -537,6 +540,7 @@ struct Options
     bool desktop = true, fileTypes = true, launch = true;
     bool silent = false, passive = false, keep = false, modify = false;
     bool repair = false;                 // [kurulum-yonetici] /REPAIR: only what is damaged is installed again
+    bool sideBySide = false;             // [kurulum-yan-yana] /SIDEBYSIDE: beside the main installation
     std::wstring source;                 // folder or URL; "" = this release on GitHub
 };
 
@@ -610,11 +614,15 @@ static std::vector<const ComponentInfo*> Chosen(const Options& o)
     return v;
 }
 
-static std::wstring DefaultDir(Where w)
+// [kurulum-yan-yana] A copy beside the main one carries its version in its folder, Apps & features entry and shortcut.
+static std::wstring Named(bool side) { return side ? std::wstring(L"RobotWin Studio ") + AppVersion : std::wstring(L"RobotWin Studio"); }
+static std::wstring KeyOf(bool side) { return side ? std::wstring(UninstallKey) + L"-" + AppVersion : std::wstring(UninstallKey); }
+
+static std::wstring DefaultDir(Where w, bool side = false)
 {
-    if (w == Where::AllUsers) return KnownFolder(FOLDERID_ProgramFiles) + L"\\RobotWin Studio";
-    if (w == Where::Portable) return (SelfDir() / L"RobotWin Studio").wstring();
-    return KnownFolder(FOLDERID_LocalAppData) + L"\\Programs\\RobotWin Studio";
+    if (w == Where::AllUsers) return KnownFolder(FOLDERID_ProgramFiles) + L"\\" + Named(side);
+    if (w == Where::Portable) return (SelfDir() / Named(side)).wstring();
+    return KnownFolder(FOLDERID_LocalAppData) + L"\\Programs\\" + Named(side);
 }
 
 static fs::path CacheDir()
@@ -693,6 +701,7 @@ struct Previous
     Where where = Where::User;
     std::set<std::wstring> parts;
     std::map<std::wstring, std::string> packs;   // [kurulum-delta] each component's pack (SHA-256) as installed
+    bool sideBySide = false;                     // [kurulum-yan-yana] installed beside the main installation
 };
 
 static std::wstring RegisteredDir(HKEY root)
@@ -722,6 +731,7 @@ static Previous ReadPrevious(const fs::path& dir)
         p.lang = Lower(JsonText(json, "language"));
         std::wstring type = JsonText(json, "type"), where = JsonText(json, "where");
         for (auto& c : JsonStrings(json, "components")) p.parts.insert(Lower(c));
+        p.sideBySide = json.find("\"sideBySide\": true") != std::string::npos;   // [kurulum-yan-yana]
         for (auto& e : JsonStrings(json, "packs"))   // [kurulum-delta] "id:sha256"
         {
             size_t colon = e.find(L':');
@@ -1734,6 +1744,7 @@ static void WriteRecord(const Options& o, const std::vector<const ComponentInfo*
     j += "  \"language\": \"" + JsonEscape(lang) + "\",\n";
     j += "  \"where\": \"" + Utf8(WhereId(o.where)) + "\",\n";
     j += "  \"source\": \"" + JsonEscape(from) + "\",\n";
+    if (o.sideBySide) j += "  \"sideBySide\": true,\n";   // [kurulum-yan-yana]
     j += "  \"packs\": [";   // [kurulum-delta] what each component's files are: its pack of this release
     for (size_t i = 0; i < parts.size(); i++) j += (i ? ", \"" : "\"") + JsonEscape(parts[i]->id) + ":" + std::string(parts[i]->sha256) + "\"";
     j += "],\n";
@@ -2131,17 +2142,17 @@ static std::wstring Install(const Options& o)
         bool all = o.where == Where::AllUsers;
         Report(Tx(L"Kısayollar ve Uygulamalar kaydı…", L"Shortcuts and Apps & features…"), L"", 0.98);
         std::wstring programs = KnownFolder(all ? FOLDERID_CommonPrograms : FOLDERID_Programs);
-        Shortcut(programs + L"\\RobotWin Studio.lnk", exe, o.dir, Tx(L"Devre, PCB, robot ve dünya simülatörü", L"Circuit, PCB, robot and world simulator"));
-        std::wstring desktop = KnownFolder(all ? FOLDERID_PublicDesktop : FOLDERID_Desktop) + L"\\RobotWin Studio.lnk";
+        Shortcut(programs + L"\\" + Named(o.sideBySide) + L".lnk", exe, o.dir, Tx(L"Devre, PCB, robot ve dünya simülatörü", L"Circuit, PCB, robot and world simulator"));
+        std::wstring desktop = KnownFolder(all ? FOLDERID_PublicDesktop : FOLDERID_Desktop) + L"\\" + Named(o.sideBySide) + L".lnk";
         if (o.desktop) Shortcut(desktop, exe, o.dir, L"RobotWin Studio");
         else DeleteFileW(desktop.c_str());
         HKEY key;
-        if (RegCreateKeyExW(all ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER, UninstallKey, 0, nullptr, 0, KEY_WRITE | KEY_WOW64_64KEY, nullptr, &key, nullptr) == ERROR_SUCCESS)
+        if (RegCreateKeyExW(all ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER, KeyOf(o.sideBySide).c_str(), 0, nullptr, 0, KEY_WRITE | KEY_WOW64_64KEY, nullptr, &key, nullptr) == ERROR_SUCCESS)
         {
             auto S = [&](const wchar_t* name, const std::wstring& v) { RegSetValueExW(key, name, 0, REG_SZ, (const BYTE*)v.c_str(), (DWORD)((v.size() + 1) * 2)); };
             auto D = [&](const wchar_t* name, DWORD v) { RegSetValueExW(key, name, 0, REG_DWORD, (const BYTE*)&v, 4); };
             std::wstring quoted = L"\"" + un.wstring() + L"\"";
-            S(L"DisplayName", AppName);
+            S(L"DisplayName", Named(o.sideBySide));
             S(L"DisplayVersion", AppVersion);
             S(L"Publisher", Publisher);
             S(L"DisplayIcon", exe);
@@ -2219,13 +2230,20 @@ static int Uninstall(bool silent)
     CloseRunningCopies(dir.wstring(), 30000);
     std::wstring exe = (dir / ExeName).wstring();
     std::error_code ec;
-    if (fs::exists(exe, ec)) RunAndWait(exe, L"--unregister-file-types");
+    bool side = ReadPrevious(dir).sideBySide;   // [kurulum-yan-yana]
+    if (fs::exists(exe, ec) && !side) RunAndWait(exe, L"--unregister-file-types");
     for (bool all : { false, true })
     {
         std::wstring programs = KnownFolder(all ? FOLDERID_CommonPrograms : FOLDERID_Programs);
         std::wstring desktop = KnownFolder(all ? FOLDERID_PublicDesktop : FOLDERID_Desktop);
-        DeleteFileW((programs + L"\\RobotWin Studio.lnk").c_str());
-        DeleteFileW((desktop + L"\\RobotWin Studio.lnk").c_str());
+        DeleteFileW((programs + L"\\" + Named(side) + L".lnk").c_str());
+        DeleteFileW((desktop + L"\\" + Named(side) + L".lnk").c_str());
+        if (side)
+        {
+            RegDeleteTreeW(all ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER, KeyOf(true).c_str());
+            continue;
+        }
+
         std::wstring registered = RegisteredDir(all ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER);
         if (registered.empty() || SamePath(registered, dir)) RegDeleteTreeW(all ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER, UninstallKey);
     }
@@ -2572,6 +2590,7 @@ static std::wstring HelperArgs(const Options& o)
     if (!o.lang.empty()) a += L" /LANG=" + o.lang;
     if (!o.desktop) a += L" /NODESKTOP";
     if (!o.fileTypes) a += L" /NOTYPES";
+    if (o.sideBySide) a += L" /SIDEBYSIDE";   // [kurulum-yan-yana]
     if (o.launch) a += L" /LAUNCH";
     if (o.keep) a += L" /KEEP";
     if (!o.source.empty()) a += L" \"/SOURCE=" + o.source + L"\"";
@@ -2995,7 +3014,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l)
         case IdAll:
         case IdPortable:
             g_opt.where = id == IdAll ? Where::AllUsers : id == IdPortable ? Where::Portable : Where::User;
-            if (!g_dirTouched) SetDir(DefaultDir(g_opt.where));
+            if (!g_dirTouched) SetDir(DefaultDir(g_opt.where, g_opt.sideBySide));
             UpdateDynamic();
             return 0;
 
@@ -3142,8 +3161,8 @@ static int Help()
     t += Tx(L"Kullanım", L"Usage") + std::wstring(L":\n");
     t += L"  setup.exe [/S | /PASSIVE] [/TYPE=full|lite|custom] [/COMPONENTS=id,id...] [/LANG=en|tr]\n";
     t += L"            [/D=<dir>] [/ALLUSERS | /PORTABLE] [/NODESKTOP] [/NOTYPES] [/LAUNCH] [/SOURCE=<url|dir>] [/KEEP]\n";
-    t += L"            [/REPORT=<file.json>] [/VERSION=<x.y.z> [/DRYRUN]]\n";
-    t += L"  Uninstall.exe [/S] | /MODIFY\n\n";
+    t += L"            [/REPORT=<file.json>] [/VERSION=<x.y.z> [/DRYRUN]] [/SIDEBYSIDE] [/LIMIT=<KB/s>]\n";
+    t += L"  Uninstall.exe [/S] | /MODIFY | /REPAIR\n\n";
     t += Tx(L"Bileşenler", L"Components") + std::wstring(L" (/COMPONENTS=):\n");
     for (const ComponentInfo* c = Components; c->id; c++)
         t += L"  " + std::wstring(c->id) + std::wstring(wcslen(c->id) < 10 ? 10 - wcslen(c->id) : 1, L' ') + PartName(c->id) + L" · " + SizeText((double)c->size) + L"\n";
@@ -3313,8 +3332,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
     if (HasArg(L"/ALLUSERS")) o.where = Where::AllUsers, whereGiven = true;
     if (HasArg(L"/PORTABLE")) o.where = Where::Portable, whereGiven = true;
     o.dir = TrimSlashes(ArgValue(L"/D="));
+    o.sideBySide = HasArg(L"/SIDEBYSIDE");   // [kurulum-yan-yana]
     if ((o.modify || o.repair) && o.dir.empty() && uninstaller) o.dir = SelfDir().wstring();   // the installed copy's own folder
-    if (o.dir.empty() && !whereGiven)
+    if (o.dir.empty() && !whereGiven && !o.sideBySide)
     {
         // An installation recorded in Apps & features is updated where it is.
         std::wstring d = RegisteredDir(HKEY_CURRENT_USER);
@@ -3323,9 +3343,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
         else if (!(d = RegisteredDir(HKEY_LOCAL_MACHINE)).empty() && fs::exists(fs::path(d) / ExeName, ec)) o.dir = d, o.where = Where::AllUsers;
     }
 
-    if (o.dir.empty()) o.dir = DefaultDir(o.where);
+    if (o.dir.empty()) o.dir = DefaultDir(o.where, o.sideBySide);
     g_prev = ReadPrevious(o.dir);
     if (g_prev.found && !whereGiven) o.where = g_prev.where;
+    if (g_prev.sideBySide) o.sideBySide = true;   // [kurulum-yan-yana] a side-by-side copy stays one (repair, components, again)
 
     // What to install: as asked, else what is there (a full installation gets every component of this release).
     std::wstring parts = ArgValue(L"/COMPONENTS="), type = Lower(ArgValue(L"/TYPE="));
@@ -3363,7 +3384,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
     g_tr = ui == L"tr";
 
     o.desktop = !HasArg(L"/NODESKTOP");
-    o.fileTypes = !HasArg(L"/NOTYPES");
+    o.fileTypes = !HasArg(L"/NOTYPES") && !o.sideBySide;   // [kurulum-yan-yana] the file types stay the main installation's
     o.launch = (o.silent || o.passive) ? HasArg(L"/LAUNCH") : true;
     if (!o.silent && !o.passive && g_prev.found && o.where != Where::Portable)
     {

@@ -29,6 +29,9 @@ namespace RobotWin.Studio.Updates
         /// <summary>"user", "allusers" or "portable".</summary>
         public string Where { get; init; } = string.Empty;
 
+        /// <summary>[kurulum-yan-yana] Installed beside the main installation (its own folder and Apps &amp; features entry).</summary>
+        public bool SideBySide { get; init; }
+
         public bool Has(string id) => Components.Contains(id, StringComparer.OrdinalIgnoreCase);
 
         private static readonly Lazy<InstallProfile?> CurrentProfile = new Lazy<InstallProfile?>(() => Read(AppContext.BaseDirectory));
@@ -60,7 +63,8 @@ namespace RobotWin.Studio.Updates
                 var parts = root.TryGetProperty("components", out var c) && c.ValueKind == JsonValueKind.Array
                     ? c.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!.ToLowerInvariant()).ToList()
                     : new List<string>();
-                return new InstallProfile { Version = Text("version"), Type = Text("type").ToLowerInvariant(), Components = parts, Language = Text("language").ToLowerInvariant(), Where = Text("where").ToLowerInvariant() };
+                bool side = root.TryGetProperty("sideBySide", out var sb) && sb.ValueKind == JsonValueKind.True;
+                return new InstallProfile { Version = Text("version"), Type = Text("type").ToLowerInvariant(), Components = parts, Language = Text("language").ToLowerInvariant(), Where = Text("where").ToLowerInvariant(), SideBySide = side };
             }
             catch (JsonException)
             {

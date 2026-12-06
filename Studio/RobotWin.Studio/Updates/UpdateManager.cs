@@ -210,7 +210,8 @@ namespace RobotWin.Studio.Updates
         private void Recompute()
         {
             var s = AppSettings.Current;
-            Available = UpdateLogic.FindUpdate(Releases, CurrentVersion, s.IncludePrereleases, s.SkippedUpdateVersion);
+            // [kurulum-yan-yana] a copy beside the main installation stays the version it is: no update is offered to it
+            Available = Install.SideBySide ? null : UpdateLogic.FindUpdate(Releases, CurrentVersion, s.IncludePrereleases, s.SkippedUpdateVersion);
             News = NewsParser.Merge(_announcements, Releases.Where(r => s.IncludePrereleases || !r.IsPrerelease));
             if (!_state.NewsInitialized && Releases.Count > 0)
             {

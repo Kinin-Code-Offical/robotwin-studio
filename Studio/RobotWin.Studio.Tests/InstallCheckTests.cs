@@ -69,6 +69,29 @@ public class InstallCheckTests
     [Fact]
     public void ACopyWithoutTheListHasNone() => Assert.Null(InstallCheck.Read(Path.Combine(Path.GetTempPath(), "rw-no-such-copy-" + Guid.NewGuid().ToString("N"))));
 
+    // [kurulum-yan-yana]
+    [Fact]
+    public void ACopyBesideTheMainOneSaysSo()
+    {
+        Assert.True(InstallProfile.Parse("{\"version\":\"0.14.0\",\"type\":\"full\",\"where\":\"user\",\"sideBySide\": true}")!.SideBySide);
+        Assert.False(InstallProfile.Parse("{\"version\":\"0.14.0\",\"type\":\"full\",\"where\":\"user\"}")!.SideBySide);
+        // its own update stays beside the main installation
+        var side = new InstallInfo { Mode = InstallMode.PerUser, AppDirectory = @"C:\Users\x\AppData\Local\Programs\RobotWin Studio 0.14.0", SideBySide = true };
+        Assert.Contains("/SIDEBYSIDE", UpdateLogic.InstallerArguments(side));
+    }
+
+    [Fact]
+    public void AnotherReleaseIsInstalledBesideWithTheSameComponents()
+    {
+        var user = new InstallInfo { Mode = InstallMode.PerUser, AppDirectory = @"C:\P\RobotWin Studio", Kind = "full" };
+        Assert.Equal("/S /PASSIVE /SIDEBYSIDE /NOUSERLANG /TYPE=full /LAUNCH", UpdateLogic.BesideArguments(user, "0.15.0"));
+        var custom = new InstallInfo { Mode = InstallMode.AllUsers, AppDirectory = @"C:\Program Files\RobotWin Studio", Kind = "custom", Components = new[] { "app", "arduino" } };
+        Assert.Equal("/S /PASSIVE /SIDEBYSIDE /NOUSERLANG /COMPONENTS=app,arduino /ALLUSERS /LAUNCH /LIMIT=100", UpdateLogic.BesideArguments(custom, "0.15.0", 100));
+        // a portable copy's beside its folder
+        var portable = new InstallInfo { Mode = InstallMode.Portable, AppDirectory = @"E:\Tools\RobotWin Studio\", Kind = "lite" };
+        Assert.Equal("/S /PASSIVE /SIDEBYSIDE /NOUSERLANG /TYPE=lite /PORTABLE \"/D=E:\\Tools\\RobotWin Studio 0.15.0\" /LAUNCH", UpdateLogic.BesideArguments(portable, "0.15.0"));
+    }
+
     [Fact]
     public void TheSpeedLimitGoesToTheSetup()
     {

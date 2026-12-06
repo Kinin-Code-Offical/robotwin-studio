@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
@@ -47,9 +48,16 @@ namespace RobotWin.Studio.Updates
                 RuntimeAvailable = !selfContained || DesktopRuntimeInstalled(),
                 Mode = UpdateLogic.DetectMode(dir, InstallLocation(Registry.CurrentUser), InstallLocation(LocalMachine()), File.Exists(Path.Combine(dir, "Uninstall.exe")))
             };
+            if (profile?.SideBySide == true)
+            {
+                // [kurulum-yan-yana] beside the main installation: where its record says, its own shortcut's name
+                info.SideBySide = true;
+                info.Mode = profile.Where switch { "allusers" => InstallMode.AllUsers, "portable" => InstallMode.Portable, _ => InstallMode.PerUser };
+            }
+
             bool allUsers = info.Mode == InstallMode.AllUsers;
             string desktop = Environment.GetFolderPath(allUsers ? Environment.SpecialFolder.CommonDesktopDirectory : Environment.SpecialFolder.DesktopDirectory);
-            info.DesktopShortcut = File.Exists(Path.Combine(desktop, "RobotWin Studio.lnk"));
+            info.DesktopShortcut = File.Exists(Path.Combine(desktop, info.SideBySide ? "RobotWin Studio " + profile!.Version + ".lnk" : "RobotWin Studio.lnk"));
             try
             {
                 info.FileTypesRegistered = FileAssociations.IsRegistered();
@@ -146,6 +154,44 @@ namespace RobotWin.Studio.Updates
             int limit = Shell.AppSettings.Current.UpdateDownloadLimitKBps;
             if (limit > 0) args += " /LIMIT=" + limit.ToString(System.Globalization.CultureInfo.InvariantCulture);
             Start(Path.Combine(info.AppDirectory, "Uninstall.exe"), args, info.Mode == InstallMode.AllUsers || !CanWrite(info.AppDirectory));
+        }
+
+        /// <summary>[kurulum-yan-yana] Another release's setup installs it beside this copy; this copy stays open.</summary>
+        public static void StartBeside(string installer, InstallInfo info, string version) =>
+            Start(installer, UpdateLogic.BesideArguments(info, version, Shell.AppSettings.Current.UpdateDownloadLimitKBps), info.Mode == InstallMode.AllUsers);
+
+        /// <summary>
+        /// [kurulum-yan-yana] The copies of RobotWin Studio on this computer that Apps &amp; features knows (the main
+        /// installation and those installed beside it, for this user and for all): version, folder, side by side or not.
+        /// </summary>
+        public static List<(string Version, string Folder, bool SideBySide)> InstalledCopies()
+        {
+            var found = new List<(string, string, bool)>();
+            foreach (var root in new[] { Registry.CurrentUser, LocalMachine() })
+            {
+                if (root == null) continue;
+                try
+                {
+                    using var uninstall = root.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall");
+                    if (uninstall == null) continue;
+                    foreach (string name in uninstall.GetSubKeyNames())
+                    {
+                        bool side = name.StartsWith("RobotWinStudio-", StringComparison.OrdinalIgnoreCase);
+                        if (!side && !name.Equals("RobotWinStudio", StringComparison.OrdinalIgnoreCase)) continue;
+                        using var key = uninstall.OpenSubKey(name);
+                        string? folder = key?.GetValue("InstallLocation") as string, version = key?.GetValue("DisplayVersion") as string;
+                        if (string.IsNullOrEmpty(folder) || string.IsNullOrEmpty(version) || !File.Exists(Path.Combine(folder, "RobotWinStudio.exe"))) continue;
+                        if (found.Exists(f => UpdateLogic.SamePath(f.Item2, folder))) continue;
+                        found.Add((version, folder, side));
+                    }
+                }
+                catch (Exception ex) when (ex is UnauthorizedAccessException || ex is System.Security.SecurityException || ex is IOException)
+                {
+                }
+            }
+
+            found.Sort((a, b) => (SemVersion.Parse(b.Item1) ?? SemVersion.Parse("0.0.0")!).CompareTo(SemVersion.Parse(a.Item1) ?? SemVersion.Parse("0.0.0")!));
+            return found;
         }
 
         /// <summary>[kurulum-yonetici] The copy can be checked and repaired: its setup is beside it and wrote install.files.</summary>

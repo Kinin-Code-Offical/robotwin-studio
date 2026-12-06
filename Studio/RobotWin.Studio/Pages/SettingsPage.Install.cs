@@ -132,6 +132,50 @@ namespace RobotWin.Studio.Pages
             }
         }
 
+        /// <summary>
+        /// [kurulum-yan-yana] The copies on this computer (the main installation and those beside it), when there is more
+        /// than this one: each opens with its button.
+        /// </summary>
+        private FrameworkElement? InstalledCopiesRow(Updates.InstallInfo info)
+        {
+            var copies = Updates.InstallEnvironment.InstalledCopies();
+            if (copies.Count < 2) return null;
+            var panel = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
+            panel.Children.Add(new TextBlock { Text = "Bu bilgisayarda", Margin = new Thickness(0, 0, 0, 6), Foreground = (Brush)FindResource("B.TextSecondary") });
+            foreach (var (version, folder, side) in copies)
+            {
+                var row = new DockPanel { Margin = (Thickness)FindResource("Gap.Row") };
+                bool self = Updates.UpdateLogic.SamePath(folder, info.AppDirectory);
+                if (!self)
+                {
+                    string exe = Path.Combine(folder, "RobotWinStudio.exe");
+                    var open = new Button { Content = "Aç", Style = (Style)FindResource("Btn.Ghost"), Padding = new Thickness(10, 2, 10, 2) };
+                    open.Click += (_, _) =>
+                    {
+                        try
+                        {
+                            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = folder });
+                        }
+                        catch (System.ComponentModel.Win32Exception ex)
+                        {
+                            Dialog.Show(Window.GetWindow(this), "Açılamadı", ex.Message, "Tamam");
+                        }
+                    };
+                    DockPanel.SetDock(open, Dock.Right);
+                    row.Children.Add(open);
+                }
+
+                row.Children.Add(new TextBlock
+                {
+                    Text = version + (side ? " · yan yana" : string.Empty) + (self ? " · bu kopya" : string.Empty) + " · " + folder,
+                    Style = (Style)FindResource("Text.Caption"), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis
+                });
+                panel.Children.Add(row);
+            }
+
+            return panel;
+        }
+
         /// <summary>The update's download speed limit (KB/s, 0 none): typed, kept when the box is left or Enter pressed.</summary>
         private FrameworkElement DownloadLimitRow()
         {

@@ -72,6 +72,7 @@ Windows *Uygulamalar* listesine kaydedilmiş bir kurulum yeniden bulunur: yeni b
 | `/NODESKTOP`, `/NOTYPES`, `/LAUNCH` | masaüstü kısayolu yok, dosya türü yok, sonra uygulamayı başlat |
 | `/SOURCE=<klasör ya da adres>` | bileşenleri GitHub yerine bir klasörden (internetsiz, ağ paylaşımı) ya da bir yansıdan al |
 | `/KEEP` | indirilen bileşenleri sakla |
+| `/SIDEBYSIDE` | ana kurulumun yanına kur (0.14'ten): kendi klasörü (`RobotWin Studio <sürüm>`), *Uygulamalar*'daki kendi kaydı (`RobotWinStudio-<sürüm>`) ve Başlat menüsündeki sürümlü adı; dosya türleri ana kurulumda kalır, ayarlar, kütüphane ve projeler ortaktır. Bu kopya kendiliğinden güncellenmez; kaldırılınca ana kuruluma dokunmaz |
 | `/LIMIT=<KB/s>` | indirmeleri bu hızın altında tut (uygulamanın **İndirme hızı sınırı** ayarı güncellemede bunu geçirir) |
 | `Uninstall.exe /REPAIR [/S \| /PASSIVE] [/LAUNCH]` | kurulu kopyayı onar: her bileşenin dosyaları `install.files`'la (boyut, SHA-256) karşılaştırılır, eksik ya da bozuk dosyası olan bileşen aynı sürümden yeniden kurulur, kalanlar olduğu gibi kalır; `install.files`'ı olmayan eski bir kurulumda her bileşen yeniden kurulur |
 | `/REPORT=<dosya.json>` | çalışmanın ne yaptığını yaz: sürüm, tür, yer, dil, her bileşen (dosyası, boyutu, SHA-256'sı ve tutup tutmadığı, nereden geldiği, kaç dosya kurduğu), ne kadar sürdüğü ve varsa hata |

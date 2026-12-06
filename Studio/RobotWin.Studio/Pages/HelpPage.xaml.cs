@@ -881,6 +881,14 @@ namespace RobotWin.Studio.Pages
                 var download = ActionButton("İndir…", () => UpdateFlow.Download(Window.GetWindow(this), r, asset), tip: null);
                 download.Padding = new Thickness(12, 4, 12, 4);
                 actions.Children.Add(download);
+                if (cmp != 0 && r.Version != null && !(r.Version < UpdateLogic.SideBySideSince) && info.CanInstallInPlace && !info.SideBySide)
+                {
+                    // [kurulum-yan-yana] beside this copy, to compare: this copy stays as it is
+                    var beside = ActionButton("Yanına kur", () => UpdateFlow.InstallBeside(Window.GetWindow(this), r), tip: null);
+                    beside.Padding = new Thickness(12, 4, 12, 4);
+                    beside.Style = (Style)FindResource("Btn.Ghost");
+                    actions.Children.Add(beside);
+                }
                 var other = r.Assets.Where(a => a.IsInstaller && a != asset).ToList();
                 foreach (var o in other)
                 {

@@ -62,6 +62,7 @@ An installation recorded in *Apps* (Windows) is found again: a newer setup updat
 | `/NODESKTOP`, `/NOTYPES`, `/LAUNCH` | no desktop shortcut, no file types, start the app afterwards |
 | `/SOURCE=<folder or URL>` | take the components from a folder (offline, a network share) or a mirror instead of GitHub |
 | `/KEEP` | keep the downloaded components |
+| `/SIDEBYSIDE` | install beside the main installation (from 0.14): its own folder (`RobotWin Studio <version>`), its own *Apps* entry (`RobotWinStudio-<version>`) and a Start menu name with its version; the file types stay the main installation's, settings, library and projects are shared. This copy is not updated by itself; removing it leaves the main installation as it is |
 | `/LIMIT=<KB/s>` | keep the downloads under this rate (the app's **Download speed limit** setting passes it on an update) |
 | `Uninstall.exe /REPAIR [/S \| /PASSIVE] [/LAUNCH]` | repair the installed copy: each component's files are compared with `install.files` (size, SHA-256), a component with a missing or damaged file is installed again from the same release and the rest stay as they are; an older installation without `install.files` gets every component again |
 | `/REPORT=<file.json>` | write what the run did: the version, the kind, where, the language, each component (its file, size, SHA-256, whether it matched, where it came from, how many files it installed), how long it took and the error, if any |
