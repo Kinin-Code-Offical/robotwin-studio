@@ -435,3 +435,19 @@ Yol haritasında: `fem-ag-iyilestirme` (çözücü tarafı) ve `fem-temas`'ın H
   - a 1,4849 mm (Hertz 1,5000, −%1,0), p₀ 21,42 GPa (Hertz 20,99, +%2,0). Doğrulama satırı `fem.hertz`.
 
 **Kalan.** Bu inceltme henüz dayanım analizine bağlı değil; analiz delik ve köşelerde ızgara inceltmesini kullanıyor. Ayrıca `fem-ag-iyilestirme`'nin arayüz parçaları duruyor: kalite haritası, sınır koşullarının yüz seçimiyle girilmesi, modal ve dinamik sonuçların ayrıntılı görünümü.
+
+## Duran fiziğin uyuması {#fizik-uyku}
+
+Yol haritasında: `fizik-uyku`.
+
+**Var olan.** Duran gövdeler (sahnenin uykusu, `PhysicsScene.Phys.cs`), durgun su (`LiquidBody.Asleep`) ve duran halatlar (`CableRope.Asleep`) zaten hesaplanmıyor; bir şey dokununca uyanıyorlar.
+
+**Ölçüm.** Dört şablon 3 s boyunca duruşta koşturuldu, `PhysicsTimes` payları okundu. Isının payı Sarkaç, Kaplar ve Kabuk kutuda fizik süresinin %1–5'i. Yüzeyler şablonunda 1,48 s'nin 0,54 s'si. Onun da 0,46 s'si ısı ağının kendisi değil, parçalar arası ışınımın görüş hesabı: her parçanın her yüzünden 6×6 nokta × 32 yön, parça başına yaklaşık 7000 ışın. Bu hesap, parçalar arasında yarım kelvinden büyük fark kaldıkça her yarım saniyede bir yeniden yapılıyordu; hiçbir şey kıpırdamasa da.
+
+**Karar.**
+
+- Görüşler, döküldükleri andaki bütün gövdelerin konumlarıyla birlikte saklanır. Hiçbir gövde 0,1 mm'den çok kaymamış ve 1 mrad'dan çok dönmemişse ve ışıyan parçalar aynıysa yeniden dökülmez. Sıcaklığa bağlı iletkenlik her adımda yine hesaplanır.
+- Bir gövde kımıldayınca, bir parça eklenince ya da sıcaklıklar eşitlenip yeniden ayrılınca görüşler hemen yeniden dökülür.
+- Dengedeki ısı ağı atlanmıyor: 50 ms'lik adımı duran bir dünyada fizik süresinin yaklaşık %2'si. Atlamak, uyanma koşullarının (güç, temas ısısı, ortam) hatasını göze almaya değmiyor.
+
+**Doğrulama.** `RadiationExchangeTests.PlatesAtRestCastTheirViewsOnceAndAMovedOneAgain`: 100 °C'lik plakanın 10 mm üstündeki plaka 10 s boyunca görüşleri bir kez döker, 4,66 W alır; yana kaydırılınca görüşler ikinci kez dökülür ve geçen ışınım 1 mW'a düşer. Var olan ışınım testleri değişmedi. Yüzeyler şablonunda ısının payı 3 s'de 0,53 s'den 0,22 s'ye indi.

@@ -10,7 +10,8 @@ namespace RobotTwin.CoreSim.Tests
     /// [d4-11] Radiation between parts (Sandbox/WorldPhysics.Radiation.cs). The view factor of aligned parallel squares
     /// against Howell's catalogue (0.1998 at side = distance) and its limits; a PLA plate held at 100 °C warms a plate
     /// 10 mm above it by what the two-surface grey exchange gives for their faces (and their edges a little more), and one
-    /// moved aside, out of its faces' view, next to nothing.
+    /// moved aside, out of its faces' view, next to nothing. [fizik-uyku] Plates at rest cast their views once, and one moved
+    /// casts them again at once.
     /// </summary>
     public class RadiationExchangeTests
     {
@@ -50,6 +51,34 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             return (p.TemperatureOf(cold.Id), p.RadiationBetween(hot.Id, cold.Id), p.TemperatureOf(hot.Id), p);
+        }
+
+        [Fact]
+        public void PlatesAtRestCastTheirViewsOnceAndAMovedOneAgain()
+        {
+            const double s = 0.1, t = 0.003, gap = 0.01;
+            var w = new WorldDocument();
+            w.Environment.AmbientC = 20;
+            var hot = w.AddBody("box", s, s, t, new WorldPose { Z = 0.5 }, "PLA");
+            hot.IsStatic = true;
+            hot.MassKg = 1240 * s * s * t;
+            var cold = w.AddBody("box", s, s, t, new WorldPose { Z = 0.5 + t + gap }, "PLA");
+            cold.IsStatic = true;
+            cold.MassKg = 1240 * s * s * t;
+            var p = WorldPhysics.Build(w, Geometry, null);
+            p.SetTemperature(hot.Id, 100);
+            for (int i = 0; i < 200; i++) p.Advance(0.05, null);
+            double facing = p.RadiationBetween(hot.Id, cold.Id);
+            int atRest = p.ViewCasts;
+            var body = System.Linq.Enumerable.First(p.Scene.Bodies, b => ReferenceEquals(b.Tag, cold));
+            body.Position += new Vec3(0.3, 0, 0);
+            for (int i = 0; i < 20; i++) p.Advance(0.05, null);
+            double aside = p.RadiationBetween(hot.Id, cold.Id);
+            _out.WriteLine($"10 s at rest: {atRest} cast, {facing:F3} W across; moved aside: {p.ViewCasts} casts, {aside:F4} W");
+            Assert.Equal(1, atRest);
+            Assert.True(facing > 0.1, $"{facing} W");
+            Assert.Equal(2, p.ViewCasts);
+            Assert.True(Math.Abs(aside) < 5e-3, $"{aside} W");
         }
 
         [Fact]

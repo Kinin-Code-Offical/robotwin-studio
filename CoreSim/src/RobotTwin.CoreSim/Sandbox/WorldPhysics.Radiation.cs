@@ -15,7 +15,9 @@ namespace RobotTwin.CoreSim.Sandbox
     /// conductance (solved with the rest of it, implicitly); what of each part's surface sees the others no longer
     /// radiates to the room (<see cref="ThermalNode.Shaded"/>). A part's own pieces do not see one another; a liquid neither
     /// takes nor gives radiation to the parts. The views are cast again every half second, and only while some part is more
-    /// than half a kelvin from another or the room (with everything at one temperature nothing flows).
+    /// than half a kelvin from another or the room (with everything at one temperature nothing flows). [fizik-uyku] While no
+    /// body has moved more than a tenth of a millimetre or turned more than a milliradian since they were cast, they stand:
+    /// a world at rest casts them once (its rays were a third of a resting world's physics time).
     /// </summary>
     public sealed partial class WorldPhysics
     {
@@ -41,12 +43,43 @@ namespace RobotTwin.CoreSim.Sandbox
         private readonly Dictionary<(ThermalNode A, ThermalNode B), Dictionary<(int A, int B), double>> _viewAF = new Dictionary<(ThermalNode, ThermalNode), Dictionary<(int, int), double>>();
         private double _viewAge = double.PositiveInfinity;
 
+        /// <summary>[fizik-uyku] How far a body may move (m) or turn (rad) before the views are cast again.</summary>
+        private const double ViewStill = 1e-4, ViewTurn = 1e-3;
+
+        // [fizik-uyku] the bodies' poses and the parts the views were last cast from (null: none stand)
+        private readonly Dictionary<SceneBody, (Vec3 P, Quat Q)> _viewPoses = new Dictionary<SceneBody, (Vec3, Quat)>();
+        private List<ThermalNode>? _viewNodes;
+
+        /// <summary>[fizik-uyku] How many times the views between parts have been cast.</summary>
+        public int ViewCasts { get; private set; }
+
         /// <summary>The views are cast as the parts stand once they warm or cool: nothing to set up when the world is built.</summary>
         private void BuildRadiation()
         {
             _radiation.Clear();
             _viewAF.Clear();
             _viewAge = double.PositiveInfinity;
+            _viewNodes = null;
+        }
+
+        /// <summary>[fizik-uyku] Whether the views cast last still stand: the same parts, and no body moved or turned since.</summary>
+        private bool ViewsStand(List<ThermalNode> nodes)
+        {
+            if (_viewNodes == null || _viewNodes.Count != nodes.Count) return false;
+            for (int i = 0; i < nodes.Count; i++)
+                if (!ReferenceEquals(_viewNodes[i], nodes[i])) return false;
+            int count = 0;
+            foreach (var b in Scene.Bodies)
+            {
+                if (!_viewPoses.TryGetValue(b, out var was)) return false;
+                count++;
+                if ((b.Position - was.P).Length > ViewStill) return false;
+                var q = b.Orientation;
+                double dot = Math.Abs(q.W * was.Q.W + q.X * was.Q.X + q.Y * was.Q.Y + q.Z * was.Q.Z);
+                if (2 * Math.Acos(Math.Min(1, dot)) > ViewTurn) return false;
+            }
+
+            return count == _viewPoses.Count;
         }
 
         /// <summary>
@@ -100,9 +133,20 @@ namespace RobotTwin.CoreSim.Sandbox
             if (_viewAge >= ViewRecast)
             {
                 _viewAge = 0;
-                if (Uneven(nodes)) CastViews(nodes);
+                if (Uneven(nodes))
+                {
+                    if (!ViewsStand(nodes))
+                    {
+                        CastViews(nodes);
+                        ViewCasts++;
+                        _viewNodes = nodes;
+                        _viewPoses.Clear();
+                        foreach (var b in Scene.Bodies) _viewPoses[b] = (b.Position, b.Orientation);
+                    }
+                }
                 else
                 {
+                    _viewNodes = null;
                     _viewAF.Clear();
                     _radiation.Clear();
                     foreach (var n in _thermalNodes) n.Shaded = 0;
