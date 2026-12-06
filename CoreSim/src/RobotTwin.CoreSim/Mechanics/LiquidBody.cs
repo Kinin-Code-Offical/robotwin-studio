@@ -1098,6 +1098,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     {
                         int k = 3 * i;
                         double px = _p[k], py = _p[k + 1], pz = _p[k + 2], li = _lam[i];
+                        double xx = _x[k], xy = _x[k + 1], xz = _x[k + 2];
                         double ux = 0, uy = 0, uz = 0;
                         int cnt = _nbCount[i], b0 = i * MaxNeighbours;
                         for (int a = 0; a < cnt; a++)
@@ -1106,9 +1107,27 @@ namespace RobotTwin.CoreSim.Mechanics
                             if (w == 0) continue;
                             int j = _nb[b0 + a], kj = 3 * j;
                             double f = (li + _lam[j]) * w;
-                            ux += f * (px - _p[kj]);
-                            uy += f * (py - _p[kj + 1]);
-                            uz += f * (pz - _p[kj + 2]);
+                            double dx = px - _p[kj], dy = py - _p[kj + 1], dz = pz - _p[kj + 2];
+                            // [yuzey-gerilim-dogrulama] the pair's push along the line between where the two stood at the
+                            // step's start, as long as their separation now: central about those places, so the pushes
+                            // turn the liquid no more than they move it. Along the predicted line (p_i − p_j) the velocity
+                            // from the move, (p − x)/h, gained h·Σ v × Δ of spin each substep: a spinning drop compressed by
+                            // its own cohesion spun faster and faster until it flew apart. Where the pair turned sharply in
+                            // the substep (squeezed out under a landing part) its predicted line is kept: the old one would
+                            // push across the film and let the part bounce.
+                            double ex = xx - _x[kj], ey = xy - _x[kj + 1], ez = xz - _x[kj + 2];
+                            double e2 = ex * ex + ey * ey + ez * ez, d2 = dx * dx + dy * dy + dz * dz, dot = ex * dx + ey * dy + ez * dz;
+                            if (e2 > 1e-24 && dot > 0 && dot * dot > 0.9025 * e2 * d2)   // within 18°
+                            {
+                                double scale = Math.Sqrt(d2 / e2);
+                                dx = ex * scale;
+                                dy = ey * scale;
+                                dz = ez * scale;
+                            }
+
+                            ux += f * dx;
+                            uy += f * dy;
+                            uz += f * dz;
                         }
 
                         for (int s = 0; s < Slots; s++)
