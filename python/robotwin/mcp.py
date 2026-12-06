@@ -495,6 +495,7 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("experiment_uncertainty", "experiment.uncertainty", "A sampled experiment as a Monte Carlo study", True),
     ("diagnosis_cause", "experiment.cause", "Why a failed run's fault happened: its chain of events and the cause, tried", False),
     ("report_build", "report.build", "An engineering report of the last analysis (HTML, Markdown, PDF, JSON)", False),
+    ("experiment_diff", "experiment.diff", "Two experiments' runs compared at the same moment, the difference drawn", True),
     ("experiment_regression", "experiment.regression", "A regression test (world, experiment, pytest) from a failed run", False),
     ("experiment_replay", "experiment.replay", "Run a saved experiment again", False),
     ("experiment_result", "experiment.result", "An experiment's result by its run id", True),

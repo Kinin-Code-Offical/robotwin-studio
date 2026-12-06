@@ -320,6 +320,8 @@ Durum: yapıldı (6 Aralık). Hareket alanı gövdelerin hızından (öteleme ve
 
 ### İki deneyin karşılaştırılması {#deney-karsilastirma}
 
+Durum: kısmen (6 Aralık). Yapılan: zaman ve olayla hizalama, nesne başına fark ve resim. Kalan: çevrimle hizalama, parça içinde gerilme ve geometri farkı.
+
 `experiment_compare` (MCP) 0.13'te geldi. Kalan: aynı anda, aynı olayda ya da aynı çevrimde fark tablosu ve fark resmi.
 `experiment.diff {a, b, at: time|event|cycle, quantity: position|temperature|stress|motion}` → tablo ve `render.frame` biçiminde
 renkli fark resmi (iki koşunun aynı andaki sahneleri, fark ölçeği).

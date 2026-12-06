@@ -539,6 +539,79 @@
    "type": "object"
   }
  },
+ "experiment.diff": {
+  "help": "{a (a run id), b (a run id), run_a=1, run_b=1, at: {time} | {event: code}, quantity: position|speed|temperature = position, width=320, height=240, view?=iso, palette?=heat} → {a{time, run}, b{time, run}, objects[{object, name, position_m, speed_m_s, temperature_c}], largest{object, value}, picture{width, height, data (rgb8), png, scale{min, max, unit}}} — two experiments' runs compared at the same moment, the difference drawn on the first one's scene",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "a": {
+     "description": "a (a run id)"
+    },
+    "at": {
+     "description": "at: {time}",
+     "type": "object"
+    },
+    "b": {
+     "description": "b (a run id)"
+    },
+    "height": {
+     "default": "240",
+     "description": "height=240",
+     "type": "number"
+    },
+    "palette": {
+     "default": "heat",
+     "description": "palette?=heat",
+     "type": "string"
+    },
+    "quantity": {
+     "description": "quantity: position",
+     "enum": [
+      "position",
+      "speed"
+     ],
+     "type": "string",
+     "x-instead-of": [
+      "temperature"
+     ]
+    },
+    "run_a": {
+     "default": "1",
+     "description": "run_a=1",
+     "type": "number"
+    },
+    "run_b": {
+     "default": "1",
+     "description": "run_b=1",
+     "type": "number"
+    },
+    "temperature": {
+     "default": "position",
+     "description": "temperature = position",
+     "type": "string",
+     "x-instead-of": [
+      "quantity"
+     ]
+    },
+    "view": {
+     "default": "iso",
+     "description": "view?=iso",
+     "type": "string"
+    },
+    "width": {
+     "default": "320",
+     "description": "width=320",
+     "type": "number"
+    }
+   },
+   "required": [
+    "a",
+    "b",
+    "at"
+   ],
+   "type": "object"
+  }
+ },
  "experiment.regression": {
   "help": "{run_id? (default: the last experiment), run? (the run's number among them, 1-based; default the first failed), out (a folder)} → {files[], run{combination, seed, levels{}, missed?, error?}, reproduces} — a regression test for a failed run: its world with the run's levels, an experiment of that one run with the same metrics, and a pytest that runs it",
   "params": {
