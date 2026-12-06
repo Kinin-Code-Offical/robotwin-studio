@@ -49,6 +49,8 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                         _buzzers.Add((o, b));
                         break;
                 }
+
+                BindSound(o, p, d);   // [ses] WorldSensing.Sound.cs
             }
 
             if (def != null && WorldLights.IsLight(def))
@@ -82,6 +84,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
 
         private void AdvanceAmbient(double time, double dt)
         {
+            AdvanceSound(time);   // [ses] WorldSensing.Sound.cs
             foreach (var t in _thermos) SampleTemperature(t);
             foreach (var h in _halls) SampleHall(h);
             if (_ldrs.Count > 0)
@@ -104,7 +107,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             if (_mics.Count > 0 && time >= _micNext)
             {
                 _micNext = time + 0.01;
-                foreach (var u in _mics) SampleMic(u);
+                foreach (var u in _mics) SampleMic(u, time);
             }
 
             if (_modules.Count > 0 && time >= _moduleNext)
@@ -505,31 +508,64 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             public WorldObject Object = null!;
             public ControlledSource Source = null!;
             public string RefDes = string.Empty;
+            public readonly Dictionary<string, MicTone> Tones = new Dictionary<string, MicTone>(StringComparer.Ordinal);
+            public readonly List<(double Time, double Amplitude, double Hz, double Decay)> Rings = new List<(double, double, double, double)>();
+            public MicTone[] Wave = Array.Empty<MicTone>();
+
+            /// <summary>[ses] The module's output wave at a time (the level's units): its tones and rings.</summary>
+            public double Pressure(double t)
+            {
+                double v = 0;
+                foreach (var tone in Wave) v += tone.Amplitude * Math.Sin(tone.Phase + 2 * Math.PI * tone.Hz * (t - tone.Since));
+                foreach (var (start, amplitude, hz, decay) in Rings)
+                    if (t >= start) v += amplitude * Math.Exp(-(t - start) / (2 * decay)) * Math.Sin(2 * Math.PI * hz * (t - start));
+                return v;
+            }
         }
 
-        /// <summary>Sound pressure (Pa rms) at a point from the world's buzzers, falling 6 dB per doubling of distance.</summary>
-        public double SoundPressureAt(Vec3 p)
+        /// <summary>[ses] One tone a microphone hears: its phase at <see cref="Since"/>, its frequency and its peak (the level's units).</summary>
+        private sealed class MicTone
         {
-            double sum = 0;
-            foreach (var (o, buzzer) in _buzzers)
+            public double Phase, Since, Hz, Amplitude;
+        }
+
+        /// <summary>
+        /// [ses] The module hears the world's sound as a wave (WorldSensing.Sound.cs): every source's tones, each keeping its
+        /// phase as its frequency changes, and the rings of impacts, each from when it was struck.
+        /// </summary>
+        private void SampleMic(MicUnit u, double time)
+        {
+            var at = CentreOf(u.Object, PoseOf(u.Object).Position);
+            double vcc = Math.Max(1, Supply(u.RefDes, "VCC", "GND"));
+            double volts = Math.Sqrt(2) * MicVoltsPerPascal / (u.Source.Ratiometric ? vcc : 1);   // peak volts per rms pascal
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var s in SoundSources())
             {
-                double loud = buzzer.IsFailed ? 0 : buzzer.Loudness;
-                if (loud <= 0) continue;
-                double d = Math.Max(0.02, (CentreOf(o, PoseOf(o).Position) - p).Length);
-                double pa = 20e-6 * Math.Pow(10, BuzzerSpl10cm / 20) * loud * 0.1 / d;
-                sum += pa * pa;
+                double r = Math.Max(0.02, (s.At - at).Length);
+                for (int k = 0; k < s.Tones.Count; k++)
+                {
+                    string key = s.Key + "#" + k;
+                    seen.Add(key);
+                    if (!u.Tones.TryGetValue(key, out var tone))
+                    {
+                        uint hash = 2166136261;   // its starting phase from its key (FNV-1a): the same in every run
+                        foreach (char ch in key) hash = (hash ^ ch) * 16777619;
+                        u.Tones[key] = tone = new MicTone { Phase = hash / (double)uint.MaxValue * 2 * Math.PI, Since = time };
+                    }
+
+                    tone.Phase += 2 * Math.PI * tone.Hz * (time - tone.Since);
+                    tone.Since = time;
+                    tone.Hz = s.Tones[k].Hz;
+                    tone.Amplitude = s.Tones[k].Pascal / r * volts;
+                }
             }
 
-            return Math.Sqrt(sum);
-        }
-
-        private void SampleMic(MicUnit u)
-        {
-            double pa = SoundPressureAt(CentreOf(u.Object, PoseOf(u.Object).Position));
-            double vcc = Math.Max(1, Supply(u.RefDes, "VCC", "GND"));
-            double amplitude = pa * Math.Sqrt(2) * MicVoltsPerPascal / (u.Source.Ratiometric ? vcc : 1);
-            u.Source.ToneAmplitude = amplitude;
-            u.Source.ToneFrequency = amplitude > 0 ? BuzzerHz : 0;
+            foreach (var key in u.Tones.Keys.Where(k => !seen.Contains(k)).ToList()) u.Tones.Remove(key);
+            u.Rings.Clear();
+            foreach (var ring in ImpactRings)
+                u.Rings.Add((ring.Time, ring.Pascal / Math.Max(0.02, (ring.At - at).Length) * volts, ring.Hz, ring.Decay));
+            u.Wave = u.Tones.Values.ToArray();
+            u.Source.Wave ??= u.Pressure;
         }
 
         // ================================================================ IR obstacle, reflectance and soil modules

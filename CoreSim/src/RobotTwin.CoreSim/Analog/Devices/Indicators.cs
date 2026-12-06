@@ -136,6 +136,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public double ToneFrequency { get; set; }
 
+        /// <summary>
+        /// [ses] A wave riding on the level (the level's units, a function of the simulation time): a microphone module's sound
+        /// as the world makes it, every tone and ring together, evaluated at every solved time point.
+        /// </summary>
+        public Func<double, double>? Wave { get; set; }
+
         public override int BranchCount => 1;
 
         public override void Stamp(StampContext ctx)
@@ -143,6 +149,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             ctx.AddConductance(Supply, Ground, SupplyCurrent / 5.0);
             int k = BranchBase;
             double level = ToneAmplitude != 0 && ToneFrequency > 0 ? _level + ToneAmplitude * Math.Sin(2 * Math.PI * ToneFrequency * ctx.Time) : _level;
+            if (Wave != null) level += Wave(ctx.Time);
 
             // The output only works while the module is powered.
             ctx.AddBranchCurrent(Supply, Output, k);

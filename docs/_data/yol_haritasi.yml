@@ -5327,10 +5327,11 @@ asamalar:
     ayrinti: 'Motorların (fırçalı, step, BLDC: devir ve yükle değişen ton), dişlilerin, pervanelerin ve çarpmaların (malzemeye ve hıza göre) sesi bilgisayarın hoparlöründen; dünyanın içinde konumlu (uzaklıkla azalan), mikrofon sensörü de duyar. Bugün ses yalnız buzzer''lardan geliyor. Bitti: bir step motorun tonu adım hızıyla, çarpmanın şiddeti hızla değişiyor; mikrofonun frekans tayfında motorun tonu görülüyor.'
     alan: Fizik ve gömülü
     oncelik: P3
-    kim: Fizik oturumu
-    durum: yapilacak
+    kim: Ana oturum
+    durum: bitti
+    tarih: 2026-12-06
     eski: Ses yalnız buzzer’lardan
-    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+    not: '6 Aralık: üç oturumun bölüşümüyle ana oturuma geçti ve bitti. Her kaynak kendi gücünün bir payını sese çeviriyor (akustik verim): fırçalı motor komütasyonunda, fırçasız motor elektriksel frekansında, step motor tam adım hızında, pervane ve fan kanat geçişinde, dişli çifti diş geçişinde. Çarpma, kinetik enerjisinin malzemenin kayıp katsayısından gelen payıyla parçanın ilk eğilme modunda çınlıyor. Hoparlör, mikrofon modülü ve API (sound.at, sound.sources) aynı çekirdek modelden (WorldSensing). Ölçüt: z ekseninin step motoru 150 ve 300 adım/s''de 150,0 ve 300,0 Hz; mikrofonun çıkışında adım hızındaki tepe yanındakinin 200 katı; çarpmanın basıncı hızıyla orantılı (WorldSoundTests). Tasarımı docs/gelistirici/tasarim/ses.md.'
   - id: e-radyo-engel
     baslik: Radyo engelinde gerçek biçim
     ayrinti: 'Radyo engeli bir kutu; 3 cm''den küçük parçalar gölge yapmıyor. Parçanın kendi biçimi (silindir, küre, birleşik gövde) ve dalga boyuna göre kırınım: küçük bir parça boyutuyla orantılı zayıflatır. Bitti: metal bir levhanın kenarındaki gölge bıçak kenarı kırınımıyla (ITU-R P.526) karşılaştırılmış, 1 cm''lik bir çubuk bağlantıyı dalga boyuna oranla zayıflatıyor.'

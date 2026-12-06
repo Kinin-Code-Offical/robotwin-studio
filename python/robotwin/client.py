@@ -241,6 +241,17 @@ class RobotWinClient:
     def task_close(self) -> bool:
         return bool(self.call("task.close"))
 
+    def sound_at(self, id: Optional[str] = None, point: Optional[Sequence[float]] = None, tones: int = 8) -> dict:
+        """The sound at an object or a point now: ``{db, pa, tones: [{hz, pa}]}``, what the microphone module hears there."""
+        if point is not None:
+            x, y, z = point
+            return self.call("sound.at", x=x, y=y, z=z, tones=tones)
+        return self.call("sound.at", id=id, tones=tones)
+
+    def sound_sources(self) -> List[dict]:
+        """Every source sounding now (motors, steppers, fans, propellers, gear pairs, buzzers) and the impacts still ringing."""
+        return self.call("sound.sources")
+
     def events(self, max: int = 1000) -> List[dict]:
         return self.call("events.poll", max=max)
 

@@ -415,7 +415,8 @@ namespace RobotWin.Studio.World
                     if (!double.IsNaN(t) && (double.IsNaN(hot) || t > hot)) hot = t;
                 }
 
-                _sounds.Update(Simulator.Circuit.Devices, Speed, hot);
+                _sounds.Update(Simulator.Circuit.Devices, Speed, hot, Sensing != null);
+                _sounds.UpdateWorld(Sensing, Speed);   // [ses] the world's own sound (Sandbox/Sensing/WorldSensing.Sound.cs)
             }
         }
 
@@ -626,7 +627,7 @@ namespace RobotWin.Studio.World
                         or RobotTwin.CoreSim.Mechanics.PhysicsEventKind.Information;
                     bool broke = !trigger && pe.Kind != RobotTwin.CoreSim.Mechanics.PhysicsEventKind.Impact;
                     if (broke) _sounds.OnEvent(AnalogEventKind.Failure, pe.Source, pe.Message);
-                    else if (!trigger) _sounds.Impact(pe.Value, pe.Source);   // [objs] heard where it hit
+                    else if (!trigger && Sensing == null) _sounds.Impact(pe.Value, pe.Source);   // [objs] heard where it hit; [ses] a world rings instead
                     if (!broke && !trigger && _impactLogged++ > 20) continue;
                     if (broke)
                     {

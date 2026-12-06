@@ -59,6 +59,8 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             public GearMesh Mesh = null!;
             public double EA, NuA, EB, NuB, RadiusB;
+            public double TeethB;   // [ses] the driven gear's teeth, for its mesh frequency
+            public string GearA = string.Empty, GearB = string.Empty;   // [ses] the two gear parts, where it is heard
         }
 
         private readonly Dictionary<string, GearPair> _gearPairs = new Dictionary<string, GearPair>(StringComparer.Ordinal);
@@ -91,7 +93,8 @@ namespace RobotTwin.CoreSim.Sandbox
             _gearPairs[c.Id] = new GearPair
             {
                 Mesh = new GearMesh(sa.Module, aFirst ? sa.Teeth : sb.Teeth, aFirst ? sb.Teeth : sa.Teeth, Math.Max(1e-4, Math.Min(sa.Length, sb.Length))),
-                EA = ma.E, NuA = ma.Nu, EB = mb.E, NuB = mb.Nu, RadiusB = sb.Module * sb.Teeth / 2
+                EA = ma.E, NuA = ma.Nu, EB = mb.E, NuB = mb.Nu, RadiusB = sb.Module * sb.Teeth / 2,
+                TeethB = sb.Teeth, GearA = ga.Id, GearB = gb.Id
             };
         }
 
@@ -105,6 +108,20 @@ namespace RobotTwin.CoreSim.Sandbox
             if (!_gearPairs.TryGetValue(couplingId, out var g) || !_couplings.TryGetValue(couplingId, out var c)) return null;
             double ft = Math.Abs(c.Load) / Math.Max(1e-9, g.RadiusB);
             return (g.Mesh.ContactStress(ft, g.EA, g.NuA, g.EB, g.NuB), ft, c.Efficiency, g.Mesh.ContactRatio.Total);
+        }
+
+        /// <summary>The gear couplings between two gear parts (their ids), for the world's sound.</summary>
+        public IEnumerable<string> GearCouplings => _gearPairs.Keys;
+
+        /// <summary>
+        /// [ses] A gear pair's sound now: its tooth-mesh frequency (the driven gear's teeth times its turns a second, Hz), the power
+        /// it passes (W) and its two gear parts; null for a coupling that is not two gear parts.
+        /// </summary>
+        public (double MeshHz, double Power, string GearA, string GearB)? GearNoise(string couplingId)
+        {
+            if (!_gearPairs.TryGetValue(couplingId, out var g) || !_couplings.TryGetValue(couplingId, out var c)) return null;
+            double wb = Math.Abs(c.B.Speed);
+            return (g.TeethB * wb / (2 * Math.PI), Math.Abs(c.Load) * wb, g.GearA, g.GearB);
         }
 
         /// <summary>The bodies fixed to this one, any number of fixed joints away (itself included).</summary>

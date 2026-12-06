@@ -24,7 +24,13 @@ namespace RobotWin.Studio.Audio
         Sine,
 
         /// <summary>[tel-isinma] An electric arc: a hiss that flutters with the column, and sharp cracks.</summary>
-        Arc
+        Arc,
+
+        /// <summary>[ses] A world source's tones: its fundamental and harmonics at the weights the core gives (a stepper, a gear pair, a motor).</summary>
+        Tones,
+
+        /// <summary>[ses] A propeller's or a fan's blades: their tones and the air rushing past, pulsing with each blade.</summary>
+        Blade
     }
 
     public enum OneShot
@@ -34,7 +40,10 @@ namespace RobotWin.Studio.Audio
         Bang,
         Crackle,
         Spark,
-        Hiss
+        Hiss,
+
+        /// <summary>[ses] A struck part ringing at its own frequency, dying away with its decay.</summary>
+        Ring
     }
 
     /// <summary>
@@ -58,6 +67,7 @@ namespace RobotWin.Studio.Audio
             public double Phase, Phase2;
             public double Filter;
             public double Load;
+            public double[] Harmonics = { 1 };   // [ses] the weights of the fundamental and its harmonics (Timbre.Tones, Timbre.Blade)
             public DateTime Touched;
 
             // [objs] stereo placement: ear gains, low-pass coefficients, Doppler (targets glide like the gain).
@@ -74,6 +84,7 @@ namespace RobotWin.Studio.Audio
             public int Pos;
             public int Length;
             public double Seed;
+            public double Hz, Decay;   // [ses] a ring's frequency (Hz) and energy decay (s)
 
             // [objs] fixed stereo placement of the shot.
             public double L = 1, R = 1, CutL = 1, CutR = 1;
@@ -117,6 +128,37 @@ namespace RobotWin.Studio.Audio
                 v.TargetGain = Math.Max(0, Math.Min(1, gain));
                 v.Load = Math.Max(0, Math.Min(1, load));
                 v.Touched = DateTime.UtcNow;
+            }
+        }
+
+        /// <summary>[ses] Sets a voice of tones: the fundamental and its harmonics' weights (relative pressures, the first the fundamental's).</summary>
+        public void SetTones(string key, Timbre timbre, double fundamental, double gain, double[] harmonics)
+        {
+            SetVoice(key, timbre, fundamental, gain);
+            lock (_gate)
+            {
+                if (!_voices.TryGetValue(key, out var v)) return;
+                double sum = 0;
+                foreach (double h in harmonics) sum += Math.Abs(h);
+                v.Harmonics = sum > 0 ? Array.ConvertAll(harmonics, h => h / sum) : new double[] { 1 };
+            }
+        }
+
+        /// <summary>[ses] A struck part's ring heard from a place: its frequency (Hz) and energy decay (s).</summary>
+        public void Ring(double hz, double decay, double gain, SpatialMix mix)
+        {
+            if (!Enabled) return;
+            EnsureStarted();
+            lock (_gate)
+            {
+                if (_shots.Count > 24) _shots.RemoveAt(0);
+                double seconds = Math.Max(0.02, Math.Min(2.0, 10 * decay));
+                _shots.Add(new Shot
+                {
+                    Kind = OneShot.Ring, Gain = Math.Max(0, Math.Min(1.5, gain)), Length = (int)(Rate * seconds), Seed = _rnd.NextDouble(),
+                    Hz = Math.Max(40, Math.Min(Rate * 0.45, hz * mix.Pitch)), Decay = Math.Max(1e-3, decay),
+                    L = mix.Left, R = mix.Right, CutL = Coefficient(mix.CutoffLeft), CutR = Coefficient(mix.CutoffRight)
+                });
             }
         }
 
@@ -286,6 +328,26 @@ namespace RobotWin.Studio.Audio
                         break;
                     }
 
+                    case Timbre.Tones:
+                    {
+                        s = 0;
+                        var h = v.Harmonics;
+                        for (int k = 0; k < h.Length; k++) s += h[k] * Math.Sin(2 * Math.PI * (k + 1) * v.Phase);
+                        s *= 0.6;
+                        break;
+                    }
+
+                    case Timbre.Blade:
+                    {
+                        // the blades' tones and the air: noise low-passed, swelling as each blade passes
+                        s = 0;
+                        var h = v.Harmonics;
+                        for (int k = 0; k < h.Length; k++) s += h[k] * Math.Sin(2 * Math.PI * (k + 1) * v.Phase);
+                        v.Filter += (Noise() - v.Filter) * 0.08;
+                        s = s * 0.45 + v.Filter * 0.5 * (0.6 + 0.4 * Math.Sin(2 * Math.PI * v.Phase));
+                        break;
+                    }
+
                     case Timbre.Arc:
                     {
                         // broadband hiss, its loudness fluttering at the voice's frequency (an AC arc's twice-mains buzz,
@@ -343,6 +405,10 @@ namespace RobotWin.Studio.Audio
                         break;
                     case OneShot.Crackle:
                         s = _rnd.NextDouble() < 0.004 * (1 - k) ? Noise() * 0.9 : Noise() * 0.03 * (1 - k);
+                        break;
+                    case OneShot.Ring:
+                        // [ses] the strike's tick, then the part's own mode ringing down (pressure falls by e in twice the energy's decay)
+                        s = Math.Exp(-t / (2 * sh.Decay)) * Math.Sin(2 * Math.PI * sh.Hz * t) * 0.8 + Math.Exp(-t * 900) * Noise() * 0.4;
                         break;
                     default:
                         s = Noise() * 0.25 * (1 - k) * Math.Min(1, t * 20);

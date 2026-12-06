@@ -2241,6 +2241,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     var other = c.B >= 0 ? Bodies[c.B] : null;
                     Record(Bodies[c.A], force, at, -c.Vn0, c.MassN, tau, other, c.Pn);
                     if (other != null && !other.IsStatic) Record(other, force, at, -c.Vn0, c.MassN, tau, Bodies[c.A], c.Pn);
+                    Hear(Bodies[c.A], other, at, -c.Vn0, c.MassN);   // [ses] PhysicsScene.Sound.cs
                 }
             }
 

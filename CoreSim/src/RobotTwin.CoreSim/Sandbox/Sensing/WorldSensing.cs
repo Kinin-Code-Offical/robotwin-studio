@@ -141,6 +141,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                 s.BindAmbient(o, r, p, devices);   // [ambient]
             }
 
+            s.BindWorldSound();   // [ses] WorldSensing.Sound.cs
             return s;
         }
 

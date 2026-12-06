@@ -47,7 +47,7 @@ namespace RobotTwin.CoreSim.Automation
             "specific_heat", "speed", "speed_m_s", "start", "static", "step", "step_s", "steps", "stop_on_failure",
             "stress_unit", "stribeck_exponent", "stribeck_speed", "supply", "target", "target_altitude", "task", "tcp",
             "template", "test", "text", "thickness_m", "three_d", "threshold_m", "threshold_rad", "throttle", "time",
-            "time_column", "time_step_check", "timeout_ms", "timeout_s", "title", "to", "token", "tolerance", "tools",
+            "time_column", "time_step_check", "timeout_ms", "timeout_s", "title", "to", "token", "tolerance", "tones", "tools",
             "topic", "topics", "track", "track_scale", "truncated", "truth", "tunnel", "type", "u", "uncertainty_runs",
             "unit", "until", "url", "v", "value", "vars", "velocity", "verify", "video", "view", "viscous", "w", "wait_hello",
             "wait_s", "wheel_radius", "width", "with", "world", "world_json", "x", "y", "yaw", "yaw_deg", "z",

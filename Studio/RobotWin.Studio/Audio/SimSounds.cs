@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using RobotTwin.CoreSim.Analog;
 using RobotTwin.CoreSim.Analog.Devices;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Sandbox;
+using RobotTwin.CoreSim.Sandbox.Sensing;
 using RobotWin.Studio.Shell;
 
 namespace RobotWin.Studio.Audio
@@ -65,11 +67,67 @@ namespace RobotWin.Studio.Audio
             }
         }
 
+        /// <summary>
+        /// [ses] The pressure that plays at full scale (Pa rms): 0.2 Pa, 80 dB, a loud room. A world source plays at its
+        /// pressure half a metre away (the spatial mix's reference distance) over this, and falls as 1/r from there.
+        /// </summary>
+        public const double FullScale = 0.2;
+
+        /// <summary>[ses] The most world sources heard at once (the loudest).</summary>
+        public const int MostSources = 12;
+
+        private readonly HashSet<string> _worldActive = new HashSet<string>(StringComparer.Ordinal);
+        private double _ringsHeardTo = double.NegativeInfinity;
+
+        /// <summary>
+        /// [ses] The world's own sound, as the core makes it (Sandbox/Sensing/WorldSensing.Sound.cs): every source's tones at
+        /// their pressure, heard from where they are, and the rings of impacts since the last frame. Called once a frame, after
+        /// <see cref="Update"/> with <c>world: true</c> (the circuit's motors and buzzers are among these sources then).
+        /// </summary>
+        public void UpdateWorld(WorldSensing? sensing, double speed)
+        {
+            if (!On || sensing == null)
+            {
+                Engine.Silence(_prefix + "src:");
+                return;
+            }
+
+            double pitch = Math.Max(0.25, Math.Min(2.0, speed));
+            _worldActive.Clear();
+            foreach (var s in sensing.SoundSources().OrderByDescending(x => x.Pascal).Take(MostSources))
+            {
+                if (s.Tones.Count == 0) continue;
+                string key = _prefix + "src:" + s.Key;
+                double gain = s.Pascal / SpatialAudio.ReferenceDistance / FullScale;
+                var weights = s.Tones.Select(t => t.Pascal).ToArray();
+                var timbre = s.Kind is "propeller" or "fan" ? Timbre.Blade : Timbre.Tones;
+                Engine.SetTones(key, timbre, s.Tones[0].Hz * pitch, gain, weights);
+                if (Listener is { } ear) Engine.SetSpatial(key, SpatialAudio.Compute(ear, s.At, Locate?.Invoke(s.Object.Id)?.Velocity ?? default));
+                _worldActive.Add(key);
+            }
+
+            Engine.Silence(_prefix + "src:", _worldActive);
+
+            double newest = _ringsHeardTo;
+            foreach (var ring in sensing.ImpactRings)
+            {
+                if (ring.Time <= _ringsHeardTo) continue;
+                newest = Math.Max(newest, ring.Time);
+                double gain = ring.Pascal / SpatialAudio.ReferenceDistance / FullScale;
+                if (gain < 1e-3) continue;
+                var mix = Listener is { } ear ? SpatialAudio.Compute(ear, ring.At) : SpatialMix.Centre;
+                Engine.Ring(ring.Hz * pitch, ring.Decay / pitch, gain, mix);
+            }
+
+            _ringsHeardTo = newest;
+        }
+
         /// <summary>Updates continuous voices from the device states (called once per rendered frame).</summary>
         /// <param name="devices">Every device of the running circuit.</param>
         /// <param name="speed">Simulation speed (sound pitch follows sim time).</param>
         /// <param name="hottestC">Hottest part temperature, or NaN.</param>
-        public void Update(IEnumerable<AnalogDevice> devices, double speed, double hottestC = double.NaN)
+        /// <param name="world">[ses] In a world: its motors and buzzers sound from the world's sources (<see cref="UpdateWorld"/>).</param>
+        public void Update(IEnumerable<AnalogDevice> devices, double speed, double hottestC = double.NaN, bool world = false)
         {
             if (!On)
             {
@@ -85,7 +143,7 @@ namespace RobotWin.Studio.Audio
                 string key = _prefix + d.Id;
                 switch (d)
                 {
-                    case DcMotor m when !m.IsFailed && motors < 6:
+                    case DcMotor m when !world && !m.IsFailed && motors < 6:
                     {
                         double rpm = Math.Abs(m.AngularVelocity) * 60 / (2 * Math.PI);
                         if (rpm < 60) break;
@@ -114,7 +172,7 @@ namespace RobotWin.Studio.Audio
                         break;
                     }
 
-                    case Buzzer b when !b.IsFailed && buzzers < 4:
+                    case Buzzer b when !world && !b.IsFailed && buzzers < 4:
                         if (b.Loudness <= 0) break;
                         Engine.SetVoice(key, Timbre.Square, 2400, 0.25 * b.Loudness);
                         Place(key, d.Id);   // [objs]
@@ -202,6 +260,7 @@ namespace RobotWin.Studio.Audio
         {
             Silence();
             _relays.Clear();
+            _ringsHeardTo = double.NegativeInfinity;
         }
 
         private void Shot(OneShot kind, double gain, string? source = null)
