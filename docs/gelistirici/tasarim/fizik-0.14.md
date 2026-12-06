@@ -90,3 +90,18 @@ Yol haritasında: `gemi-kararlilik` (0.14, P2). Metasantr yüksekliği 0.13'te v
 - Suyun yarı yoğunluğundaki kare kesitli kütük dik dururken kararsız (GM = −H/12) ve 45,00°'ye yatar, köşegeni dik (tan φ = √(−2GM/BM) = 1).
 
 Durum: bitti.
+
+## Dalga spektrumları ve düzensiz deniz {#dalga-spektrum}
+
+Yol haritasında: `dalga-spektrum` (0.14, P2). Açık suda tek düzenli (Airy) dalga vardı.
+
+**Model.** Düzensiz deniz bir tayftan dalgalar toplamıdır. Pierson–Moskowitz (gelişmiş deniz) S(ω) = (5/16)·Hs²·ωp⁴·ω⁻⁵·exp(−(5/4)(ωp/ω)⁴); JONSWAP (büyüyen deniz) bunun γ^exp(−(ω − ωp)²/(2σ²ωp²)) katı (σ tepenin altında 0,07, üstünde 0,09), alanı Hs²/16 kalsın diye 1 − 0,287·ln γ ile ölçeklenir (DNV-RP-C205). Tayf 0,5·ωp'den 4·ωp'ye eşit bantlara bölünür; her bantta bir dalga, frekansı bandın içinde rastgele (deniz kendini tekrarlamaz), genliği √(2·S(ω)·Δω), fazı rastgele, ikisi de tohumdan (aynı tohum, aynı deniz); dalga sayısı suyun derinliğinin dağılma bağıntısından, ω² = g·k·tanh(k·d), Newton yöntemiyle. Yüzey, eğimi ve altındaki yörünge hızları dalgaların toplamı; yüzen parçalar onun üstünde iner, kalkar, yalpalar. Parametreler: "water.sea" (jonswap, pm), "water.hs", "water.tp", "water.gamma", "water.seadir", "water.seawaves", "water.seed". Kod: `Fluids/WaveSpectrum.cs`, `WaterBody.SetSea`, `WorldPhysics.ApplySea`.
+
+**Doğrulama.** `WaveSpectrumTests`:
+
+- tayfların altındaki alan Hs²/16: Pierson–Moskowitz binde bir, JONSWAP (γ 3,3) %2 içinde (ölçülen %0,24); JONSWAP'ın tepesi Tp'de;
+- her dalga derinliğinin dağılma bağıntısında (milyarda bir);
+- 1 m derin suda JONSWAP denizi (Hs 100 mm, Tp 1,2 s, 128 dalga): bir noktada on dakikalık kaydın 4σ'sı Hs'nin %3'ü içinde (ölçülen 99,0 mm), en güçlü dalgası Tp'de; aynı tohum aynı deniz;
+- dünyanın suyu denizini parametrelerinden alır, yüzeyin normali yüksekliğin eğiminden.
+
+Durum: bitti. Uygulamanın suyu çizimi (`WorldScene.Water.cs`, ana oturum) aynı denizi `WorldPhysics.ApplySea` ile kurmalı.

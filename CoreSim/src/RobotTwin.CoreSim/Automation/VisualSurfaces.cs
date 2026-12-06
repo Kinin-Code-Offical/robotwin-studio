@@ -111,13 +111,13 @@ namespace RobotTwin.CoreSim.Automation
             var m = new MeshModel();
             double sx = w.Max.X - w.Min.X, sy = w.Max.Y - w.Min.Y;
             if (!(sx > 0 && sy > 0)) return m;
-            double cell = w.WaveAmplitude > 0 ? w.WaveLength / 8 : Math.Max(sx, sy) / 4;
+            double cell = double.IsFinite(w.ShortestWave) ? w.ShortestWave / 8 : Math.Max(sx, sy) / 4;   // [dalga-spektrum] the sea's shortest wave too
             int nx = Math.Max(2, Math.Min(96, (int)Math.Ceiling(sx / cell) + 1)), ny = Math.Max(2, Math.Min(96, (int)Math.Ceiling(sy / cell) + 1));
             for (int i = 0; i < nx; i++)
                 for (int j = 0; j < ny; j++)
                 {
                     double x = w.Min.X + sx * i / (nx - 1), y = w.Min.Y + sy * j / (ny - 1);
-                    m.Vertices.Add(new Vec3(x, y, Math.Min(w.Max.Z + w.WaveAmplitude, w.SurfaceAt(x, y, t))));
+                    m.Vertices.Add(new Vec3(x, y, Math.Min(w.Max.Z + w.MaxElevation, w.SurfaceAt(x, y, t))));
                 }
 
             for (int i = 0; i + 1 < nx; i++)

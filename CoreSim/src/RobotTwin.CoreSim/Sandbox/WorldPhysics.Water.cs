@@ -99,8 +99,24 @@ namespace RobotTwin.CoreSim.Sandbox
                     Current = new Vec3(Param(o, "water.current.x", 0), Param(o, "water.current.y", 0), 0),
                     Gravity = -Scene.Gravity.Z > 0 ? -Scene.Gravity.Z : 9.81
                 };
+                ApplySea(body, k => o.Parameters.TryGetValue(k, out var v) ? v : null);   // [dalga-spektrum]
                 _waters.Add(new OpenWater { Object = o, Body = body });
             }
+        }
+
+        /// <summary>
+        /// [dalga-spektrum] An open water's irregular sea from its parameters: "water.sea" (jonswap, pm), "water.hs" (m),
+        /// "water.tp" (s), "water.gamma" (3.3), "water.seadir" (°, else "water.wavedir"), "water.seawaves" (64),
+        /// "water.seed" (1). The app's drawing of the water calls it too, so both have the same sea.
+        /// </summary>
+        public static void ApplySea(WaterBody body, Func<string, string?> param)
+        {
+            double Num(string key, double fallback) =>
+                param(key) is { } s && double.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double v) && double.IsFinite(v) ? v : fallback;
+            string kind = (param("water.sea") ?? string.Empty).Trim().ToLowerInvariant();
+            if (kind.Length == 0 || kind == "none") return;
+            body.SetSea(kind, Num("water.hs", 0), Num("water.tp", 0), Num("water.gamma", 3.3), Num("water.seadir", Num("water.wavedir", 0)),
+                (int)Math.Round(Num("water.seawaves", 64)), (int)Math.Round(Num("water.seed", 1)));
         }
 
         /// <summary>[f-acik-su] Open water on every part in it, before the bodies step: its push acts in this step.</summary>

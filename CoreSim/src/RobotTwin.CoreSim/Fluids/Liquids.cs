@@ -84,6 +84,59 @@ namespace RobotTwin.CoreSim.Fluids
 
         public double Depth => SurfaceZ - Min.Z;
 
+        /// <summary>
+        /// [dalga-spektrum] An irregular sea on top of the regular wave: each component a linear wave of its own amplitude,
+        /// frequency, wave number, direction and phase, summed (<see cref="SetSea"/>).
+        /// </summary>
+        public List<WaveComponent> Sea { get; } = new List<WaveComponent>();
+
+        /// <summary>The sea's spectrum ("jonswap", "pm"), significant height Hs (m), peak period Tp (s): what <see cref="SetSea"/> was given.</summary>
+        public string SeaSpectrum { get; private set; } = string.Empty;
+        public double SeaHs { get; private set; }
+        public double SeaTp { get; private set; }
+
+        /// <summary>
+        /// [dalga-spektrum] Makes the irregular sea: <paramref name="count"/> waves from a JONSWAP spectrum with peak enhancement
+        /// <paramref name="gamma"/> (1: Pierson–Moskowitz), significant height <paramref name="hs"/> (m), peak period
+        /// <paramref name="tp"/> (s), travelling toward <paramref name="directionDeg"/>, drawn from <paramref name="seed"/>.
+        /// Hs ≤ 0 or Tp ≤ 0 clears it.
+        /// </summary>
+        public void SetSea(string spectrum, double hs, double tp, double gamma = 3.3, double directionDeg = 0, int count = 64, int seed = 1)
+        {
+            Sea.Clear();
+            SeaSpectrum = string.Empty;
+            SeaHs = SeaTp = 0;
+            if (!(hs > 0) || !(tp > 0)) return;
+            bool pm = string.Equals(spectrum, "pm", StringComparison.OrdinalIgnoreCase) || string.Equals(spectrum, "pierson-moskowitz", StringComparison.OrdinalIgnoreCase);
+            Func<double, double> s = pm ? w => WaveSpectrum.PiersonMoskowitz(w, hs, tp) : w => WaveSpectrum.Jonswap(w, hs, tp, gamma);
+            Sea.AddRange(WaveSpectrum.Components(s, tp, Math.Max(1, Math.Min(1024, count)), Math.Max(1e-3, Depth), directionDeg, seed, Gravity));
+            SeaSpectrum = pm ? "pm" : "jonswap";
+            SeaHs = hs;
+            SeaTp = tp;
+        }
+
+        /// <summary>[dalga-spektrum] The highest the surface can stand over its level (m): the regular wave's and every sea wave's amplitude.</summary>
+        public double MaxElevation
+        {
+            get
+            {
+                double a = Math.Max(0, WaveAmplitude);
+                foreach (var c in Sea) a += c.Amplitude;
+                return a;
+            }
+        }
+
+        /// <summary>[dalga-spektrum] The shortest wave on it (m): the regular one's length, the sea's shortest; infinite on a still pool.</summary>
+        public double ShortestWave
+        {
+            get
+            {
+                double l = WaveAmplitude > 0 ? WaveLength : double.PositiveInfinity;
+                foreach (var c in Sea) l = Math.Min(l, 2 * Math.PI / c.K);
+                return l;
+            }
+        }
+
         public double WaveNumber => 2 * Math.PI / Math.Max(1e-3, WaveLength);
 
         public double WaveFrequency
@@ -100,33 +153,58 @@ namespace RobotTwin.CoreSim.Fluids
         /// <summary>Free-surface height at a point and time.</summary>
         public double SurfaceAt(double x, double y, double t)
         {
-            if (WaveAmplitude <= 0) return SurfaceZ;
+            double z = SurfaceZ;
+            foreach (var c in Sea) z += c.Amplitude * Math.Cos(c.K * (x * c.Cos + y * c.Sin) - c.Omega * t + c.Phase);   // [dalga-spektrum]
+            if (WaveAmplitude <= 0) return z;
             double a = WaveDirectionDeg * Math.PI / 180;
             double ph = WaveNumber * (x * Math.Cos(a) + y * Math.Sin(a)) - WaveFrequency * t;
-            return SurfaceZ + WaveAmplitude * Math.Cos(ph);
+            return z + WaveAmplitude * Math.Cos(ph);
         }
 
         /// <summary>Surface normal (up) at a point and time.</summary>
         public Vec3 NormalAt(double x, double y, double t)
         {
-            if (WaveAmplitude <= 0) return Vec3.UnitZ;
-            double a = WaveDirectionDeg * Math.PI / 180;
-            double k = WaveNumber;
-            double ph = k * (x * Math.Cos(a) + y * Math.Sin(a)) - WaveFrequency * t;
-            double g = -WaveAmplitude * k * Math.Sin(ph);
-            return new Vec3(-g * Math.Cos(a), -g * Math.Sin(a), 1).Normalized();
+            // the surface's slope: ∂η/∂x and ∂η/∂y, summed over its waves
+            double gx = 0, gy = 0;
+            foreach (var c in Sea)
+            {
+                double s = -c.Amplitude * c.K * Math.Sin(c.K * (x * c.Cos + y * c.Sin) - c.Omega * t + c.Phase);   // [dalga-spektrum]
+                gx += s * c.Cos;
+                gy += s * c.Sin;
+            }
+
+            if (WaveAmplitude > 0)
+            {
+                double a = WaveDirectionDeg * Math.PI / 180;
+                double k = WaveNumber;
+                double ph = k * (x * Math.Cos(a) + y * Math.Sin(a)) - WaveFrequency * t;
+                double g = -WaveAmplitude * k * Math.Sin(ph);
+                gx += g * Math.Cos(a);
+                gy += g * Math.Sin(a);
+            }
+
+            return gx == 0 && gy == 0 ? Vec3.UnitZ : new Vec3(-gx, -gy, 1).Normalized();
         }
 
         /// <summary>Velocity of the water at a point (current + wave orbital motion).</summary>
         public Vec3 VelocityAt(Vec3 p, double t)
         {
-            if (WaveAmplitude <= 0) return Current;
+            var v = Current;
+            foreach (var c in Sea)
+            {
+                // [dalga-spektrum] each wave's deep-water orbit, decaying with depth below the mean level
+                double ph = c.K * (p.X * c.Cos + p.Y * c.Sin) - c.Omega * t + c.Phase;
+                double u = c.Amplitude * c.Omega * Math.Exp(c.K * Math.Min(0, p.Z - SurfaceZ));
+                v += new Vec3(u * Math.Cos(ph) * c.Cos, u * Math.Cos(ph) * c.Sin, u * Math.Sin(ph));
+            }
+
+            if (WaveAmplitude <= 0) return v;
             double a = WaveDirectionDeg * Math.PI / 180;
             double k = WaveNumber, w = WaveFrequency;
-            double ph = k * (p.X * Math.Cos(a) + p.Y * Math.Sin(a)) - w * t;
+            double ph0 = k * (p.X * Math.Cos(a) + p.Y * Math.Sin(a)) - w * t;
             double decay = Math.Exp(k * Math.Min(0, p.Z - SurfaceZ));
-            double u = WaveAmplitude * w * decay;
-            return Current + new Vec3(u * Math.Cos(ph) * Math.Cos(a), u * Math.Cos(ph) * Math.Sin(a), u * Math.Sin(ph));
+            double u0 = WaveAmplitude * w * decay;
+            return v + new Vec3(u0 * Math.Cos(ph0) * Math.Cos(a), u0 * Math.Cos(ph0) * Math.Sin(a), u0 * Math.Sin(ph0));
         }
 
         /// <summary>Absolute pressure at a point (Pa): the surface pressure, plus ρ·g·depth below the surface.</summary>

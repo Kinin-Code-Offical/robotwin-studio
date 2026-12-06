@@ -515,6 +515,7 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | <!--v:liq.hull-tip-->The same hull tipped 10°, 1.2 s (7 mm particles): load on its floor / on a 60 mm post | rights itself / capsizes | 0.3° / 180° | — | — | < 4° / > 45° |
 | <!--v:water.hull-draft-->The same hull in open water (a lake, no particles): its draft against m/(ρ·L·B) | 24.09 mm | 24.06 mm | −0.03 mm | −0.1 % | ±2 % |
 | <!--v:water.barge-gm-->The same barge upright: its metacentric height about its long axis (KB + B²/(12T) − KG) | 125.00 mm | 125.00 mm | 0 mm | ≈0 % | ±1 % |
+| <!--v:water.sea-hs-->An irregular sea from a JONSWAP spectrum (Hs 100 mm, Tp 1.2 s, γ 3.3, 128 waves) in water 1 m deep: four times the standard deviation of ten minutes of its surface at a point | 100.0 mm | 99.0 mm | −1.0 mm | −1.0 % | ±3 % |
 | <!--v:water.barge-gz-->The same barge heeled 15° about its long axis: its righting arm (a wall-sided hull's sin φ·(GM + ½·BM·tan²φ), its deck edge under past 18.4°) | 33.75 mm | 33.75 mm | 0 mm | ≈0 % | ±0.5 % |
 | <!--v:water.barge-roll-->A 400 × 300 × 100 mm box barge at half the water's density, tipped 5° in open water: its roll period against 2π·√(I/(m·g·GM)) | 0.5180 s | 0.5173 s | −0.0007 s | −0.1 % | ±5 % |
 | <!--v:water.buoy-heave-->A 100 mm sphere at half the water's density in 40 mm Airy waves 3 m long: its heave at their frequency against A/(1 − (m + mₐ)·ω²/(ρ·g·A_wp)) | 44.52 mm | 44.61 mm | +0.09 mm | +0.2 % | ±10 % |
