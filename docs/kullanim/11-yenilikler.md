@@ -34,6 +34,7 @@ Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygula
 - Kütle kutusu parçanın kütlesini gösterir, yazılan kütle malzeme değişince korunur; metal, ahşap ve cam gövde bütün hacmini tartar, dolgu yalnız baskıyı hafifletir.
 - Pencere büyüyünce ya da tam ekranda seçim kutusu ve tutamaklar parçayı hemen izler; tam ekran görev çubuğunu da kapatır.
 - Bir kola ya da rokete sabitlenmiş küre yuvasında serbestti; artık kaynaklı, yalnız parçasının altındaki küre sarhoş tekerdir.
+- Su bardağının tabanına batan blok bazen geri sıçrayıp suyu bardaktan fırlatıyordu; artık tabanda kalır.
 - Kullanıcının verdiği adlar çevrilmez; sayı kutusu ilk tıklamada bütün değeri seçer.
 - Linux başsız paketinde Türkçe raporlar.
 - API: yanlış yazılmış malzeme, sıvı ve parametre adları olası adıyla reddedilir; anlık görüntü alındığı dünyayı korur; yeni dünya bir öncekinin sonuçlarıyla başlamaz.

@@ -34,6 +34,7 @@ What each release brought, changed and fixed. After an update, the first start s
 - The mass box shows a part's mass and a typed mass stays when the material changes; a metal, wood or glass body weighs its whole volume, infill lightens only a print.
 - After the window grows or goes full screen the selection box and handles follow the part at once; full screen also covers the taskbar.
 - A ball fixed to an arm or a rocket was free in a socket; it is welded now, and only a ball under its part is a caster.
+- A block sinking onto the floor of a glass of water sometimes leapt back up and threw the water out; it stays down now.
 - Names the user gave are no longer translated; a number box selects its whole value on the first click.
 - Turkish reports on the Linux headless package.
 - API: misspelt material, liquid and parameter names are refused with the likely one; a snapshot keeps the world it was taken in; a new world does not start with the last one's results.

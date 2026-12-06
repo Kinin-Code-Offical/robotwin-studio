@@ -526,18 +526,19 @@ namespace RobotTwin.CoreSim.Tests
         /// The water squeezed out from under it then surged up the glass's wall and left it (to 151 mm on Linux, 200 mm in one
         /// of eight runs nudged by 10⁻⁷ m) until the sub-particle turbulence spread the jet into the water round it. The film
         /// it lands on, thinner than a particle, now holds it back as water does ([f-sikisma-filmi]): in eight runs nudged by
-        /// 10⁻⁷ m it bounces 0–11 mm and the water squeezed out climbs 74–90 mm, all of it in the glass.
+        /// 10⁻⁷ m it bounces 0–11 mm and the water squeezed out climbs 74–90 mm, all of it in the glass. A particle the face
+        /// swept past and put back in front of it pushed with its whole move too, now only with what stops it: 0.0 mm.
         /// </summary>
         [Fact]
         public void ABlockSinkingOntoTheFloorOfAGlassStaysInIt()
         {
-            // [malzeme-sicaklik] its landing is chaotic (a splash squeezed from a film thinner than a particle): four runs nudged
-            // by 10⁻⁷ m are judged together. In sixteen such runs it bounced 0–2.3 mm but once 20.2 mm (its water to 130 mm up
-            // in that one); on eight before, 0–11.3 mm. The median run is the one recorded.
-            var bounces = new double[4];
-            var highs = new double[4];
+            // [malzeme-sicaklik] Four runs nudged by 10⁻⁷ m, each judged, the median recorded. A particle caught under the
+            // landing block used to push it with its whole move back in front of the face: in 32 such runs it bounced 0–5 mm,
+            // but 20.2 mm once and 43.6 mm once, its water 846 mm up at 9.2 m/s (the block sent back up at 1 m/s after landing
+            // at 0.5). Only what stops the particle is a push now: in the same 32 runs it bounced 0.0 mm, its water at most
+            // 85 mm up, at most 3.6 m/s.
             var runs = new (double Bounce, double Highest, double Fastest)[4];
-            for (int k = 0; k < bounces.Length; k++)
+            for (int k = 0; k < runs.Length; k++)
             {
                 var w = new WorldDocument();
                 const double ro = 0.035, height = 0.10, ri = ro - 0.0025 - 0.0005;
@@ -568,21 +569,17 @@ namespace RobotTwin.CoreSim.Tests
 
                 _out.WriteLine($"nudge {k}: landed at {landed * 1000:F1} mm, bounced {bounce * 1000:F1} mm; water at most {highest * 1000:F0} mm up, fastest {fastest:F2} m/s");
                 Assert.False(double.IsNaN(landed), "the block reaches the floor");
-                Assert.True(fastest < 10, "a splash squeezed out from under it, not a shot");
-                bounces[k] = bounce;
-                highs[k] = highest;
+                Assert.True(fastest < 5, "a splash squeezed out from under it, not a shot");
+                Assert.True(highest < height, "the water stays in the glass");
+                Assert.True(bounce < 0.001, "the water under it takes its landing");
                 runs[k] = (bounce, highest, fastest);
             }
 
             var median = runs.OrderBy(r => r.Bounce + r.Highest).ElementAt(1);
             ValidationRecord.Cells("liq.block-glass", ValidationRecord.Cell.Of("bardakta kalır", "stays in the glass"),   // [d21-1b]
-                ValidationRecord.Text("{0} mm / {1} m/s / {2} mm", "{0} mm / {1} m/s / {2} mm", ValidationRecord.Num(median.Bounce * 1000, "0.0"), ValidationRecord.Num(median.Fastest, "0.0"), ValidationRecord.Num(median.Highest * 1000, "0")),
+                ValidationRecord.Text("{0} mm / {1} m/s / {2} mm (10⁻⁷ m dürtülmüş dört koşunun ortancası)", "{0} mm / {1} m/s / {2} mm (the median of four runs nudged by 10⁻⁷ m)",
+                    ValidationRecord.Num(median.Bounce * 1000, "0.0"), ValidationRecord.Num(median.Fastest, "0.0"), ValidationRecord.Num(median.Highest * 1000, "0")),
                 ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));
-            Array.Sort(highs);
-            Assert.True((highs[1] + highs[2]) / 2 < 0.10, "the water stays in the glass (median)");
-            Array.Sort(bounces);
-            Assert.True((bounces[1] + bounces[2]) / 2 < 0.005, "the film under it takes its landing (median)");
-            Assert.True(bounces[^1] < 0.025, "no run leaps from it");
         }
 
         [Fact]

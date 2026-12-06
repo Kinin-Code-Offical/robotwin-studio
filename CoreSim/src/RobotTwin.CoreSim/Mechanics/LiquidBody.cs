@@ -1309,7 +1309,13 @@ namespace RobotTwin.CoreSim.Mechanics
                             var hit = ls + dir * t;
                             var stopped = le + nl * ((hit - le).Dot(nl) + Radius);
                             var np = body.Position + body.Orientation.Rotate(stopped);
-                            push += np - p;
+                            // [malzeme-sicaklik] Of the move back in front of the face, only what stops the particle against
+                            // it is a push; the rest frees it, as the push-out below. Booked whole, a particle caught under a
+                            // block landing on a glass's floor was put back under the face every substep and its whole
+                            // move pushed the block: 70 N on a 62 g block that came down at 0.5 m/s, sent back up at 1 m/s.
+                            var sn = body.Orientation.Rotate(nl);
+                            var wall = body.IsStatic ? Vec3.Zero : body.PointVelocity(body.Position + body.Orientation.Rotate(hit));
+                            push += np - p - sn * Freed(p, sn, wall, (np - p).Dot(sn));
                             p = np;
                         }
                     }
