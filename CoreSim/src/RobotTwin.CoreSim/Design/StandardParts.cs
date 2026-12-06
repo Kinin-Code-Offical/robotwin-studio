@@ -127,6 +127,10 @@ namespace RobotTwin.CoreSim.Design
             });
             double rint = c.Num("rint", 0);
             if (rint > 0) b.InternalResistance = rint;
+            // [pil-yaslanma] its past: calendar days and full cycles lived, at a mean temperature, charge and cycle depth
+            double ageDays = c.Num("age_days", 0), ageCycles = c.Num("age_cycles", 0);
+            if (ageDays > 0 || ageCycles > 0)
+                b.Ageing.Start(ageDays, ageCycles, c.Num("age_temp", 25), c.Num("age_soc", 0.5), c.Num("age_depth", 1));
             if (protect)
             {
                 var fet = c.Add(new Switch(c.Sub("FET"), cellMinus, minus, true) { OnResistance = 0.025 * cells });

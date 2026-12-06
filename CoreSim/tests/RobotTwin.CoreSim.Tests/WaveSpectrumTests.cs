@@ -82,6 +82,10 @@ namespace RobotTwin.CoreSim.Tests
             var again = new WaterBody { Min = water.Min, Max = water.Max, SurfaceZ = 1 };
             again.SetSea("jonswap", Hs, Tp, 3.3, 30, 128, 7);
             Assert.Equal(water.SurfaceAt(1, 2, 3.4), again.SurfaceAt(1, 2, 3.4));   // the same seed, the same sea
+            var copy = water.Snapshot();
+            water.SetSea("pm", 0.5, 2, 1, 0, 8, 3);   // the original changes; the copy keeps its sea
+            Assert.Equal(again.SurfaceAt(1, 2, 3.4), copy.SurfaceAt(1, 2, 3.4));
+            Assert.Equal(128, copy.Sea.Count);
         }
 
         /// <summary>A world's open water takes its sea from its parameters, and its slope and orbits follow it.</summary>

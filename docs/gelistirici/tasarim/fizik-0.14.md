@@ -127,3 +127,22 @@ Kod: `Fluids/PipeNetwork.cs`.
 - iki rezervuarlı, dört düğümlü halkalı ağ: her düğüm mikrolitre/saniye içinde dengede, her halkada yük kayıpları toplamı sıfır, özdeş paralel borular eşit paylaşır.
 
 Durum: bitti. Dünyaya ve API'ye bağlanması sonra (borunun dünyadaki gösterimi tasarım ister).
+
+## Pil yaşlanması {#pil-yaslanma}
+
+Yol haritasında: `pil-yaslanma` (0.14, P2). Pilin sıcaklığı 0.13'te vardı (soğuk hücre); yaşı yoktu.
+
+**Model.** Literatürdeki yarı deneysel yaşlanma modellerinin biçimi (lityum iyon için Schmalstieg vd., J. Power Sources 257, 2014): takvim kaybı t^0,75 ile büyür, sıcakta hızlanır (Arrhenius, 50 kJ/mol: 10 K'de yaklaşık iki katı), dolu tutulunca da (lityumda 1 + 1,5·(SoC − 0,5)); çevrim kaybı lityum hücrelerde eşdeğer tam çevrimin karekökü (hücrenin fabrikadaki 50 oluşum çevriminden sayılır: √N sıfırda sonsuz diktir), nikel ve kurşunda doğrusal; sığ çevrim payından az aşındırır (DoD^1,5 ölçeğinde: çevrim başına √DoD). Sabitler her kimyanın tipik veri sayfası değerleri; makalenin kendi katsayıları değil (doğrulayamadım): lityum iyon 500 tam çevrimde %80, 25 °C'de yarı dolu rafta yılda %2,5; LiFePO4 2000 çevrim, %1,5; NiMH 500, %3; kurşun asit 300, %4; birincil piller yalnız raf kaybı. Direnç kaybedilen kapasiteyle büyür: %80'de bir buçuk katı. Değişen koşullarda her yasa eşdeğer süresiyle (ya da geçen yükle) taşınır: şimdiye dek kaybedilen, bugünkü hızla o kadar sürede varılacak yerdir.
+
+Pilin geçmişi parametrelerle verilir: "age_days", "age_cycles", "age_temp", "age_soc", "age_depth". Koşu onu yaşadığı süre ve geçen yükle yaşlandırır; yaşın aldığı yükün kimyasal enerjisi enerji defterinde ("pil yaşlanması"). Kod: `Analog/Devices/BatteryAgeing.cs`, `Battery.Ageing`, `Battery.EffectiveCapacityAh`.
+
+**Doğrulama.** `BatteryAgeingTests`:
+
+- her kimya kendi çevrim sayısında tam %80'de, direnci bir buçuk katında; çeyrek çevrimde √N ya da doğrusal yasanın payı; yarı derin çevrimde √½ kadar aşınma;
+- lityum iyon rafta 25 °C'de bir yılda %2,50, 35 °C'de %4,81, dolu tutulunca %4,37; dört yıl bir yılın 4^0,75 katı;
+- bin küçük adım tek adımla aynı (yasalar eşdeğer süreyle taşınır);
+- 500 çevrim yaşlı 0,01 Ah lityum hücre 10 Ω'a yeni hücrenin yükünün %80'ini verir (8,018 / 9,999 mAh), daha düşük gerilimde.
+
+Yan etki: dört pervaneli uçağın paketi öne alınmış uçuşu kaotik; 10⁻⁴ m dürtülmüş sekiz koşuda en büyük yatma 10,3–14,5° (yaşlanmayla 9,9–15,9°); test dört dürtülmüş koşunun ortancasına bakar (15°'nin altı, her biri 20°'nin altı).
+
+Durum: bitti.

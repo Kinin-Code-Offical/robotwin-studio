@@ -90,6 +90,8 @@ namespace RobotTwin.CoreSim.Sandbox
             _markedOnce = true;
         }
 
+        private readonly Dictionary<Battery, double> _cellHealth = new Dictionary<Battery, double>();
+
         /// <summary>The cells in the world's circuit.</summary>
         private IEnumerable<Battery> Cells()
         {
@@ -110,7 +112,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 sum += 0.5 * (Battery.CellVoltage(b.Chemistry, s0) + Battery.CellVoltage(b.Chemistry, s1)) * (s1 - s0);
             }
 
-            return sum * b.Cells * b.CapacityAh * 3600;
+            return sum * b.Cells * b.EffectiveCapacityAh * 3600;   // [pil-yaslanma] what its age has left
         }
 
         /// <summary>[cf-enerji-defteri] The circuit's sources over a physics step: the cells' chemical energy and a supply's from outside.</summary>
@@ -121,7 +123,16 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var kv in _circuit.Compiled.DevicesByPart)
                 foreach (var d in kv.Value)
                 {
-                    if (d is Battery b) Energy.Book(EnergyAccount.Chemical, EnergyAccount.Electrical, b.OpenCircuitVoltage * b.Current * dt, "hücre");
+                    if (d is Battery b)
+                    {
+                        Energy.Book(EnergyAccount.Chemical, EnergyAccount.Electrical, b.OpenCircuitVoltage * b.Current * dt, "hücre");
+                        // [pil-yaslanma] the capacity its age took holds no more charge: what was stored in it is gone
+                        // with it (side reactions), its share of the cell's chemical energy since the last step
+                        double health = b.Ageing.Health;
+                        if (_cellHealth.TryGetValue(b, out double was) && was > health && health > 0)
+                            Energy.Book(EnergyAccount.Chemical, EnergyAccount.Room, ChemicalEnergy(b) * (was / health - 1), "pil yaşlanması");
+                        _cellHealth[b] = health;
+                    }
                     else if (d is VoltageSource v && !(d is Ammeter)) Energy.Book(EnergyAccount.Room, EnergyAccount.Electrical, v.Voltage * v.Current * dt, "besleme");
                     else if (d is CurrentSource i) Energy.Book(EnergyAccount.Room, EnergyAccount.Electrical, i.Voltage * i.Current * dt, "besleme");
                     else if (d is BenchSupply bench) Energy.Book(EnergyAccount.Room, EnergyAccount.Electrical, bench.Power * dt, "besleme");

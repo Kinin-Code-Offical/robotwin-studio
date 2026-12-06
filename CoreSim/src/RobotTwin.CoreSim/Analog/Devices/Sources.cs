@@ -138,7 +138,20 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _baseResistance = DefaultCellResistance(chemistry) * cells;
             SeriesResistance = _baseResistance;
             StateOfCharge = 1.0;
+            Ageing = new BatteryAgeing(chemistry);
         }
+
+        /// <summary>
+        /// [pil-yaslanma] Its age: the capacity it has lost and the resistance it has gained to calendar time and cycling.
+        /// Set its past with <see cref="BatteryAgeing.Start"/>; a run ages it further, by the time and charge it lives through.
+        /// </summary>
+        public BatteryAgeing Ageing { get; }
+
+        /// <summary>[pil-yaslanma] The charge it holds now (Ah): its rated capacity times its state of health.</summary>
+        public double EffectiveCapacityAh => CapacityAh * Ageing.Health;
+
+        // [pil-yaslanma] the depth of the half-cycle under way: where its charge stood when the current last turned
+        private double _turnSoc = 1, _lastSign;
 
         public BatteryChemistry Chemistry { get; }
         public int Cells { get; }
@@ -325,8 +338,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
             // Resistance climbs steeply over the last part of the discharge.
             double depletion = 1.0 - soc;
-            SeriesResistance = _baseResistance * ResistanceFactor(Chemistry, tempC) * (1.0 + 3.0 * depletion * depletion * depletion * depletion) +
-                               (soc <= 0.0 ? 1e6 : 0.0);
+            SeriesResistance = _baseResistance * Ageing.ResistanceGrowth * ResistanceFactor(Chemistry, tempC) * (1.0 + 3.0 * depletion * depletion * depletion * depletion) +
+                               (soc <= 0.0 ? 1e6 : 0.0);   // [pil-yaslanma] grown with its age
         }
 
         /// <summary>Charge fraction below which the open-circuit voltage falls linearly to zero.</summary>
@@ -420,7 +433,19 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double deltaAh = Current * ctx.Dt / 3600.0;
             if (deltaAh < 0.0 && !Rechargeable) deltaAh = 0.0;
             bool wasAlive = StateOfCharge > 0.0, couldDeliver = DeliverableCharge > 0.0;
-            StateOfCharge = AnalogMath.Clamp(StateOfCharge - deltaAh / CapacityAh, 0.0, 1.0);
+            // [pil-yaslanma] the charge it holds is what its age has left of its rating
+            double capacity = Math.Max(1e-9, EffectiveCapacityAh);
+            StateOfCharge = AnalogMath.Clamp(StateOfCharge - deltaAh / capacity, 0.0, 1.0);
+            // it ages by the time and the charge it lives through: an equivalent full cycle is twice its capacity through it
+            double sign = Math.Sign(deltaAh);
+            if (sign != 0 && sign != _lastSign)
+            {
+                _turnSoc = StateOfCharge;
+                _lastSign = sign;
+            }
+
+            Ageing.Advance(ctx.Dt / 86400.0, Thermal.TemperatureC, StateOfCharge, Rechargeable ? Math.Abs(deltaAh) / (2 * CapacityAh) : 0,
+                Math.Max(0.02, Math.Abs(StateOfCharge - _turnSoc)));
             if (wasAlive && StateOfCharge <= 0.0)
             {
                 ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.StateChange, EventCodes.BatteryEmpty, "pil bitti", "battery ran flat"));

@@ -115,6 +115,22 @@ namespace RobotTwin.CoreSim.Fluids
             SeaTp = tp;
         }
 
+        /// <summary>
+        /// [dalga-spektrum] A copy for drawing: its basin, level, liquid, regular wave, current and sea (the components copied),
+        /// which a drawing thread may read while the physics carries on with this one.
+        /// </summary>
+        public WaterBody Snapshot()
+        {
+            var copy = new WaterBody
+            {
+                Id = Id, Liquid = Liquid, Min = Min, Max = Max, SurfaceZ = SurfaceZ, WaveAmplitude = WaveAmplitude, WaveLength = WaveLength,
+                WaveDirectionDeg = WaveDirectionDeg, Current = Current, SurfacePressure = SurfacePressure, Gravity = Gravity,
+                SeaSpectrum = SeaSpectrum, SeaHs = SeaHs, SeaTp = SeaTp
+            };
+            copy.Sea.AddRange(Sea);
+            return copy;
+        }
+
         /// <summary>[dalga-spektrum] The highest the surface can stand over its level (m): the regular wave's and every sea wave's amplitude.</summary>
         public double MaxElevation
         {
