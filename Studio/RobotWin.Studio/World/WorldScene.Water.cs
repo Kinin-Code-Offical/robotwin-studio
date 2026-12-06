@@ -27,12 +27,14 @@ namespace RobotWin.Studio.World
             var c = o.Pose.ToWorld(new Vec3(o.SizeX / 2, o.SizeY / 2, o.SizeZ));
             var lo = new Vec3(Math.Min(a.X, c.X), Math.Min(a.Y, c.Y), Math.Min(a.Z, c.Z));
             var hi = new Vec3(Math.Max(a.X, c.X), Math.Max(a.Y, c.Y), Math.Max(a.Z, c.Z));
-            return new WaterBody
+            var body = new WaterBody
             {
                 Id = o.Id, Liquid = Liquids.Find(o.Parameters[WorldPhysics.WaterKey]), Min = lo, Max = hi, SurfaceZ = hi.Z,
                 WaveAmplitude = Math.Max(0, P("water.wave", 0)), WaveLength = Math.Max(0.01, P("water.wavelength", 2)),
                 WaveDirectionDeg = P("water.wavedir", 0), Current = new Vec3(P("water.current.x", 0), P("water.current.y", 0), 0)
             };
+            WorldPhysics.ApplySea(body, k => o.Parameters.TryGetValue(k, out var v) ? v : null);   // [dalga-spektrum] the same irregular sea as the run
+            return body;
         }
 
         private void UpdateWaters(WorldPhysics? physics)
