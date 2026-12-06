@@ -16,7 +16,7 @@ public class UiTextTests
     private static readonly Regex Shown = new Regex(
         @"(Caption|Note|Status|Text\s*=|ToolTip\s*=|Tag\s*=|Append|DrawText\(T|DrawText\(F)\s*\(?\s*(?:[\w.]*Lang\.T\()?\s*\$?@?""((?:[^""\\]|\\.)*)""");
 
-    private static readonly string[] NotPanels = { "Guide", "Help", "Learning", "Tour", "Snapshot", "Journeys", "Soak", "PerfCheck", "LongRun", "PluginCli", "Gallery" };
+    private static readonly string[] NotPanels = { "Guide", "Help", "Learning", "Tour", "Tutorials", "Snapshot", "Journeys", "Soak", "PerfCheck", "LongRun", "PluginCli", "Gallery" };
 
     /// <summary>Texts that stay: the About section's one line on what the program is made of.</summary>
     private static readonly string[] Kept = { "Kendi analog devre çözücüsü" };
