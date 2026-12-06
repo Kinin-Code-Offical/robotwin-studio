@@ -15,11 +15,9 @@ What each release brought, changed and fixed. After an update, the first start s
 - **Fuses and protection:** fast and time-lag glass, ceramic and blade fuses by their standards' curves; a **Fuse box**; B, C and D **circuit breakers** (thermal and magnetic release, opened and closed with a click); a **residual-current device** (30 mA).
 - **Magnetic field:** current-carrying cables, coils and magnets in one field; a **Magnetic field** overlay in the world view (field lines and a strength map); induction in a coil, eddy-current braking in a conductor.
 - **The new physics in renders:** in the replay wires glow, darken, part and arc as they did; the magnetic field is recorded ten times a second and drawn; the analysis tree lists the hottest wire and the moments a wire melted, an arc struck and a fuse blew (a click goes to the moment). The render window is one workspace on the shared panels, with an analysis tree.
-- **Stress analysis:** mesh refinement by its error estimate, pressure on a face, elastic supports, a symmetry plane, bolt preload, thermal stress from a temperature field, permanent set after unloading.
-- **Mechanisms:** natural frequencies and a resonance warning, a servo's gear play, an object's own turning point.
 - **Tutorials:** the start page lists the learning path's five levels and nine step-by-step tutorials (part modelling, building an assembly, analysis and render; liquids, heat and steam, cloth, air, flexible bodies, a wire heated by its current).
 - **Managing projects:** a recent project's menu (open, rename, show in Explorer, duplicate, pin, remove from the list), **All projects**; a project from an older version is converted to this version's form and what changed is said.
-- **Editors:** an eye, a lock and a ghost on the scene tree's rows; an **Environment** group (light, wind, gravity, cameras); a layer bar and one Fabrication section on the PCB; the part editor's feature history panel with a rollback bar; Add component finds settings too; settings are searched from the command palette.
+- **Editors:** an object's own turning point; an eye, a lock and a ghost on the scene tree's rows; an **Environment** group (light, wind, gravity, cameras); a layer bar and one Fabrication section on the PCB; the part editor's feature history panel with a rollback bar; Add component finds settings too; settings are searched from the command palette.
 - **API and headless:** every method's schema (`api.schema`, `api.openrpc`); undo, redo and dry runs for edits; an id and a record for every run; result queries (`analysis.query`), geometry queries, running until a condition (`sim.run_until`); sensors on one clock with their noise-free value; contact forces; the magnetic field (`field.*`); documents as pictures (schematic SVG, PCB SVG/PDF); a headless camera up to 4096 pixels, sections and see-through drawing; why an experiment failed (`experiment.diagnose`).
 - **Setup:** its progress in full detail, in the app's look; a report of what it did (`/REPORT`), installing another release and a list of its switches.
 
@@ -35,7 +33,7 @@ What each release brought, changed and fixed. After an update, the first start s
 
 - The mass box shows a part's mass and a typed mass stays when the material changes; a metal, wood or glass body weighs its whole volume, infill lightens only a print.
 - After the window grows or goes full screen the selection box and handles follow the part at once; full screen also covers the taskbar.
-- Cables and parts sunk in the floor no longer jump when Run is pressed.
+- A ball fixed to an arm or a rocket was free in a socket; it is welded now, and only a ball under its part is a caster.
 - Names the user gave are no longer translated; a number box selects its whole value on the first click.
 - Turkish reports on the Linux headless package.
 - API: misspelt material, liquid and parameter names are refused with the likely one; a snapshot keeps the world it was taken in; a new world does not start with the last one's results.
@@ -43,11 +41,17 @@ What each release brought, changed and fixed. After an update, the first start s
 ### Physics
 
 <!-- [fizik-0.13] -->
-- **Materials with temperature:** structural steel follows EN 1993-1-2 (E, yield, conductivity, specific heat, expansion), 6061-T6 aluminium its published curves; the world's heat cells follow these tables, and the energy ledger counts stored heat by them.
-- **Friction pairs:** a pair of materials' own static and kinetic friction and Stribeck curve (a viscous term for lubricated pairs); in the inspector and the API.
-- **Momentum books:** the linear and angular impulse to the bodies source by source (gravity, the ground, the air, wheels, propellers, liquids, cables, gas, fields).
-- **Multi-rate steps:** each island of bodies steps with the sub-step its most demanding body needs.
-- **Validity warnings:** a body past Mach 0.3, a part hotter than its tables, a part with a Biot number over 0.1, a liquid compressed more than 3 %, a wing under Reynolds 20 000 and a MOSFET past its ratings warn once.
+- **Magnetic fields:** every current-carrying wire and coil makes its field, a magnet its own, and they add up. Two parallel wires attract or repel, a compass and a magnetometer read the world's field, a Hall sensor reads a magnet.
+- **Natural frequencies and resonance:** a mechanism's modes come from its joints, springs, servos and gravity. A motor or propeller running near one raises `resonance_near`.
+- **Thermal stress in the strength analysis:** temperature node by node (from the world or from the part's own heat conduction), a material per element (a bimetal strip, a layered board), stress layer by layer. A held bar, a plate hot on one face, a bimetal strip and a fin match their closed forms.
+- **Properties change with temperature:** structural steel follows EN 1993-1-2, aluminium 6061-T6 its handbook curves, a plastic softens through its glass transition. Flexible bodies, joints, the strength analysis and the world's heat all use them, and the energy ledger counts heat as ∫c_p dT.
+- **The mesh refines itself where the error is:** an error estimate per element, refinement in a chosen region or round by round, and pressure, elastic supports, symmetry planes and bolt preload on faces. A plate with a hole converges on its textbook stress concentration.
+- **Measured material curves and permanent set:** a material with a measured stress–strain curve hardens along it in the plasticity analysis; a part loaded past its yield keeps its permanent set when the load is taken off.
+- **Friction per pair of materials:** static and kinetic friction and a Stribeck curve per pair, set in the inspector or through the API. Stick–slip on a belt follows the closed form.
+- **Momentum ledger:** beside the energy ledger, the bodies' momentum by source (gravity, the ground, the air, wheels, propellers, damping, and each outside push by its own source). What no source booked is reported.
+- **Validity warnings:** past Mach 0.3, hotter than a material's tables, a Biot number over 0.1, a vibration too fast for the time step, strain over 5 %, a liquid compressed past 3 %, a wing under Reynolds 20 000, a MOSFET past its ratings. Each is reported once going out of range and once coming back.
+- **Gear play and cloth:** a servo's backlash, and cloth colliding by its triangles as well as its points (a tablecloth drapes over a table's edge).
+- **The start of a run:** parts placed into the floor are set on it, and cables settle before the first step. A model's jumper wires no longer swing for seconds after Run.
 - **Parts at their temperature:** an LED's light and forward voltage follow its datasheet's curves with its junction's temperature.
 - **Floating parts and liquids:** in open water the submerged volume, centre of buoyancy and metacentric height; a container's liquid and the flow through a section are measured.
 
