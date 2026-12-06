@@ -1151,9 +1151,9 @@ namespace RobotWin.Studio.World
                 var pb = WorldAnchor(b, c.B.Pin);
                 double r = Math.Max(0.0006, Math.Sqrt(WorldCable.CrossSection(c.Awg) / Math.PI) + 0.0003);
                 var color = CableColour(c.Color);
-                var state = Session?.CableState(c);
+                var state = CableStateNow(c);   // [per-kilit] as the frame took it from the run
                 // [tel-isinma] its insulation as it heats, and its glow at its copper's temperature (25 °C steps, shared looks)
-                var hot = Session?.CableHeat(c);
+                var hot = CableHeatNow(c);
                 double? recordedAmps = null;
                 if (CableHeatSource?.Invoke(c) is { } rec)   // [render-yeni-fizik] a replay: as the run recorded it
                 {
@@ -1484,9 +1484,20 @@ namespace RobotWin.Studio.World
                 using (Simulation.SimThread.Hold())
                 {
                     long built = System.Diagnostics.Stopwatch.GetTimestamp();
-                    FrameScene(dt);
+                    _inFrame = true;
+                    try
+                    {
+                        FrameScene(dt);
+                    }
+                    finally
+                    {
+                        _inFrame = false;
+                    }
+
                     _sceneCost = (System.Diagnostics.Stopwatch.GetTimestamp() - built) / (double)System.Diagnostics.Stopwatch.Frequency;
                 }
+
+                FrameBuild();   // [per-kilit] what was taken from the run is built while the simulation goes on
             }
 
             GpuFrame();   // [render] our GPU renderer draws what the frame built (World/WorldScene.Gpu.cs)
@@ -1497,6 +1508,29 @@ namespace RobotWin.Studio.World
 
         private long _sceneStart;     // [perf] when the last frame began building the scene (Stopwatch ticks)
         private double _sceneCost;    // and how long it took (s)
+        private bool _cablesDue;      // [per-kilit] the frame read the cables: FrameBuild builds them
+        private bool _inFrame;        // [per-kilit] FrameScene is taking what it shows (gate held): the building waits for FrameBuild
+
+        /// <summary>
+        /// [per-kilit] The part of a frame that needs no gate: the cables' tubes and the sensors' overlay, built from what
+        /// <see cref="FrameScene"/> took from the run while it held the gate. The simulation thread goes on meanwhile.
+        /// </summary>
+        private void FrameBuild()
+        {
+            if (_cablesDue)
+            {
+                _cablesDue = false;
+                // nothing taken (a replay, no run): as before, under the gate when a run is on
+                using (Shell.Perf.Measure("kablolar"))
+                using (_cablesTaken ? default : Simulation.SimThread.Hold())
+                    RebuildCables();
+                _cablesTaken = false;
+            }
+
+            using (Shell.Perf.Measure("sensörler")) SenseBuild();
+            using (Shell.Perf.Measure("kameralar")) DrawDueCameras();
+            using (Shell.Perf.Measure("hücre")) BuildCellExtras();
+        }
 
         private void FrameScene(double dt)
         {
@@ -1516,7 +1550,8 @@ namespace RobotWin.Studio.World
                 }
 
                 using (Shell.Perf.Measure("canlı")) UpdateLive(dt);
-                using (Shell.Perf.Measure("kablolar")) RebuildCables();
+                using (Shell.Perf.Measure("kablo okuma")) CaptureCables();   // [per-kilit] the tubes are built in FrameBuild
+                _cablesDue = true;
                 if (Selected != null)
                 {
                     using (Shell.Perf.Measure("seçim")) RebuildOverlay();

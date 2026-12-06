@@ -85,3 +85,19 @@ Her adım kendi denetimiyle ayrı bir değişikliktir.
 
 Ana oturum arayüzü, çizim iş parçacığını ve birleştirmeyi yapar. Fizik oturumu `WorldSession`'ın kopya yayınını ve
 komutların uygulanmasını yapar; her iki tarafın altın izleri değişmeden kalır.
+
+## Durum (6 Aralık 2026)
+
+- **Ölçüm.** Bench kilidin süresini ve sayısını yazıyordu; artık kimin tuttuğunu da yazıyor (`tutan` satırı: işlem, girdi ya da
+  `Hold()`'u çağıran yöntem). Bütün şablonlarda kilidin neredeyse tamamını sahnenin karesi tutuyor; zamanlayıcılar ve girdiler
+  saniyede 1 ms'nin altında.
+- **Kare önce okur, sonra kurar.** Kare kilit altında yalnız gösterdiğini kopyalar: kabloların akımı, ısısı, ipi ve fişleri;
+  sensör okumaları, GPS ve kameraların konumu; radyo halkaları, bağlantılar ve kızılötesi ışınlar; besleyicinin kolileri ve
+  ışık perdesiyle fotoselin ışınları. 3B modeller kilit bırakıldıktan sonra bu kopyadan kurulur (`FrameBuild`). Kamera
+  kareleri de kilitsiz çizilir; simülasyon onları her zamanki gibi bekler ve görüntü kısa bir kilitle teslim edilir. Geç
+  kalmış bir çizim geçişi (girdi önceliğiyle koşan `RenderMessageHandler`) artık kilidi tutmaz.
+- **Sonuç** (Release, 6 s, simülasyonun saniyede beklediği): sensörlü gezgin 137 → 19 ms, kameralı çizgi izleyici 85 → 8,
+  üretim hattı 30 → 15, çizgi izleyici 38 → 11, PS5 araba 35 → 12, fabrika hücresi 24 → 12, servo kol 16 → 10–14, su bardağı
+  16–17, kumaş 22. Hedef (%1, saniyede 10 ms) çoğunda yakın; kalan, karenin okuma kısmı (kinematik, sıvı ve kumaş
+  yüzeyleri, canlı değerler) ve her karedeki iki el değiştirme.
+- **Sıradaki:** kumaş, esnek gövde ve su yüzeyinin okuma–kurma ayrımı; ardından kuyruk ve kancasız kilit (4. ve 5. adım).

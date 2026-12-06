@@ -59,16 +59,39 @@ namespace RobotWin.Studio.World
             return p ?? new Point3D(fallback.X, fallback.Y, fallback.Z);
         }
 
+        // [per-kilit] What the layer shows of the medium, taken with the gate held (the medium advances on the simulation
+        // thread); the rings, lines and labels are drawn from it after the gate is given back.
+        private readonly List<(RadioTech Tech, double Time, double PowerDbm, string NodeId, Vec3 Position)> _rings = new List<(RadioTech, double, double, string, Vec3)>();
+        private readonly List<(string A, Vec3 PosA, string B, Vec3 PosB, double RssiDbm, string Label)> _links = new List<(string, Vec3, string, Vec3, double, string)>();
+        private readonly List<(string E, Vec3 PosE, string R, Vec3 PosR, bool Seen)> _beams = new List<(string, Vec3, string, Vec3, bool)>();
+
         protected override void OnRender(DrawingContext dc)
         {
-            using var gate = Simulation.SimThread.Hold();   // [perf] the radio medium advances on the simulation thread
             var m = _medium;
             if (m == null || Project == null) return;
-            double now = m.Time;
+            double now;
+            _rings.Clear();
+            _links.Clear();
+            _beams.Clear();
+            using (Simulation.SimThread.Hold())   // [perf] the radio medium advances on the simulation thread
+            {
+                now = m.Time;
+                if (ShowRings)
+                    foreach (var e in m.Emissions(now - 2.2)) _rings.Add((e.Tech, e.Time, e.PowerDbm, e.NodeId, e.Position));
+                if (ShowLinks)
+                {
+                    foreach (var link in m.Links()) _links.Add((link.A.Id, link.A.Position(), link.B.Id, link.B.Position(), link.RssiDbm, link.Label));
+                    foreach (var e in m.Ir.Emitters)
+                    {
+                        if (e.LastActivity < now - 0.25) continue;
+                        foreach (var r in m.Ir.Receivers) _beams.Add((e.Id, e.Position(), r.Id, r.Position(), m.Ir.LineOfSight(e, r)));
+                    }
+                }
+            }
 
             if (ShowRings)
             {
-                foreach (var e in m.Emissions(now - 2.2))
+                foreach (var e in _rings)
                 {
                     double age = now - e.Time;
                     if (age < 0) continue;
@@ -86,10 +109,10 @@ namespace RobotWin.Studio.World
 
             if (ShowLinks)
             {
-                foreach (var link in m.Links())
+                foreach (var link in _links)
                 {
-                    var a = Where(link.A.Id, link.A.Position());
-                    var b = Where(link.B.Id, link.B.Position());
+                    var a = Where(link.A, link.PosA);
+                    var b = Where(link.B, link.PosB);
                     if (a == null || b == null) continue;
                     var pa = Project(a.Value);
                     var pb = Project(b.Value);
@@ -107,18 +130,13 @@ namespace RobotWin.Studio.World
                 }
 
                 // IR: a dashed red beam from an active emitter to every receiver in its line of sight.
-                foreach (var e in m.Ir.Emitters)
+                foreach (var (eId, ePos, rId, rPos, seen) in _beams)
                 {
-                    if (e.LastActivity < now - 0.25) continue;
-                    var pe = Project(Where(e.Id, e.Position()) ?? default);
-                    foreach (var r in m.Ir.Receivers)
-                    {
-                        bool seen = m.Ir.LineOfSight(e, r);
-                        var pr = Project(Where(r.Id, r.Position()) ?? default);
-                        if (!pe.Visible || !pr.Visible) continue;
-                        var pen = new Pen(new SolidColorBrush(seen ? Color.FromArgb(0xE0, 0xFF, 0x40, 0x50) : Color.FromArgb(0x50, 0x90, 0x40, 0x40)), seen ? 2.0 : 1.0) { DashStyle = DashStyles.Dot };
-                        dc.DrawLine(pen, pe.Screen, pr.Screen);
-                    }
+                    var pe = Project(Where(eId, ePos) ?? default);
+                    var pr = Project(Where(rId, rPos) ?? default);
+                    if (!pe.Visible || !pr.Visible) continue;
+                    var pen = new Pen(new SolidColorBrush(seen ? Color.FromArgb(0xE0, 0xFF, 0x40, 0x50) : Color.FromArgb(0x50, 0x90, 0x40, 0x40)), seen ? 2.0 : 1.0) { DashStyle = DashStyles.Dot };
+                    dc.DrawLine(pen, pe.Screen, pr.Screen);
                 }
             }
         }

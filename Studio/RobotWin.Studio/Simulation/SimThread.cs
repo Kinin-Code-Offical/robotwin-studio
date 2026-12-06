@@ -90,15 +90,50 @@ namespace RobotWin.Studio.Simulation
             _ui = ui;
             ui.Hooks.OperationStarted += (_, e) =>
             {
-                if (Handles(e.Operation)) Busy(ref _operations, +1);
+                if (!Handles(e.Operation)) return;
+                if (_profiling && _operations + _inputs == 0) _holder = Describe(e.Operation);
+                Busy(ref _operations, +1);
             };
             ui.Hooks.OperationCompleted += (_, e) =>
             {
                 if (Handles(e.Operation)) Busy(ref _operations, -1);
             };
-            InputManager.Current.PreNotifyInput += (_, _) => Busy(ref _inputs, +1);
+            InputManager.Current.PreNotifyInput += (_, _) =>
+            {
+                if (_profiling && _operations + _inputs == 0) _holder = "girdi";
+                Busy(ref _inputs, +1);
+            };
             InputManager.Current.PostNotifyInput += (_, _) => Busy(ref _inputs, -1);
         }
+
+        /// <summary>[per-kilit] What a held operation runs: a timer's handler, or the posted delegate (its priority first).</summary>
+        private static string Describe(DispatcherOperation op)
+        {
+            if (OperationMethod?.GetValue(op) is not Delegate d) return op.Priority.ToString();
+            // a timer posts a lambda of its own, with itself as the argument
+            var timer = d.Target as DispatcherTimer ?? OperationArgs?.GetValue(op) as DispatcherTimer;
+            if (timer != null)
+            {
+                var tick = (TimerTick?.GetValue(timer) as Delegate)?.GetInvocationList()[0].Method;
+                return "zamanlayıcı " + (tick == null ? "?" : Name(tick));
+            }
+
+            return op.Priority + " " + Name(d.Method);
+        }
+
+        // a lambda's method lives in a compiler-made class inside the type that wrote it: name that type
+        private static string Name(System.Reflection.MethodInfo m)
+        {
+            var type = m.DeclaringType;
+            while (type?.DeclaringType != null && type.Name.StartsWith('<')) type = type.DeclaringType;
+            return (type?.Name ?? "?") + "." + m.Name;
+        }
+
+        private static readonly System.Reflection.FieldInfo? OperationArgs =
+            typeof(DispatcherOperation).GetField("_args", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+
+        private static readonly System.Reflection.FieldInfo? TimerTick =
+            typeof(DispatcherTimer).GetField("Tick", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
 
         /// <summary>
         /// WPF draws at render priority (the frame handlers, layout, rendering): that is what may run beside a simulation.
@@ -112,8 +147,10 @@ namespace RobotWin.Studio.Simulation
             if (op.Priority == DispatcherPriority.Render) return false;
             if (op.Priority != DispatcherPriority.Input || OperationMethod?.GetValue(op) is not Delegate d) return true;
             var type = d.Method.DeclaringType;
+            // [per-kilit] a render pass WPF runs at input priority (when it falls behind) is drawing too: its frame handlers
+            // take the gate themselves (one held it 376 ms in the production line while the scene built)
             return !(type == typeof(InputManager) && d.Method.Name == "HitTestInvalidatedAsyncCallback"
-                     || type?.FullName == "System.Windows.Media.MediaContext" && d.Method.Name == "InputMarkerMessageHandler");
+                     || type?.FullName == "System.Windows.Media.MediaContext" && d.Method.Name is "InputMarkerMessageHandler" or "RenderMessageHandler");
         }
 
         // the operation's delegate (WPF keeps it in a private field; without it every operation holds the gate, as before)
@@ -162,6 +199,16 @@ namespace RobotWin.Studio.Simulation
                 Interlocked.Add(ref _uiHeldTicks, held);
                 Interlocked.Increment(ref _uiHolds);
                 if (held > Interlocked.Read(ref _uiLongest)) Interlocked.Exchange(ref _uiLongest, held);
+                if (_profiling)
+                {
+                    lock (Holders)
+                    {
+                        Holders.TryGetValue(_holder ?? "?", out var h);
+                        Holders[_holder ?? "?"] = (h.Count + 1, h.Ticks + held);
+                    }
+
+                    _holder = null;
+                }
             }
 
             Monitor.Exit(Gate);
@@ -171,9 +218,16 @@ namespace RobotWin.Studio.Simulation
         [ThreadStatic] private static long _heldFrom;      // when its outermost hold began
         private static long _uiHeldTicks, _uiHolds, _uiLongest, _simWaitTicks, _simAdvanceTicks, _markedAt;
 
+        // [per-kilit] Who held the gate, counted once the bench marks it: the operation, input or Hold() caller that took it.
+        private static volatile bool _profiling;
+        private static string? _holder;   // UI thread: what its current outermost hold is for
+        private static readonly Dictionary<string, (long Count, long Ticks)> Holders = new Dictionary<string, (long, long)>();
+
         /// <summary>[per-kilit] Starts counting the gate's costs afresh (the bench's running measurement).</summary>
         public static void MarkGate()
         {
+            _profiling = true;
+            lock (Holders) Holders.Clear();
             Interlocked.Exchange(ref _uiHeldTicks, 0);
             Interlocked.Exchange(ref _uiHolds, 0);
             Interlocked.Exchange(ref _uiLongest, 0);
@@ -197,6 +251,24 @@ namespace RobotWin.Studio.Simulation
                 Ms(Interlocked.Read(ref _uiHeldTicks)) / wall, Interlocked.Read(ref _uiHolds) / wall, Ms(Interlocked.Read(ref _uiLongest)));
         }
 
+        /// <summary>[per-kilit] The UI's holds since <see cref="MarkGate"/> by what took them, most time first: per second of wall time.</summary>
+        public static string GateHolders(int top = 8)
+        {
+            double wall = (Stopwatch.GetTimestamp() - Interlocked.Read(ref _markedAt)) / (double)Stopwatch.Frequency;
+            if (wall <= 0) return "—";
+            var c = System.Globalization.CultureInfo.InvariantCulture;
+            lock (Holders)
+            {
+                var rows = new List<KeyValuePair<string, (long Count, long Ticks)>>(Holders);
+                rows.Sort((a, b) => b.Value.Ticks.CompareTo(a.Value.Ticks));
+                var parts = new List<string>();
+                for (int i = 0; i < Math.Min(top, rows.Count); i++)
+                    parts.Add(string.Format(c, "{0} {1:F0} kez/s {2:F1} ms/s", rows[i].Key, rows[i].Value.Count / wall,
+                        rows[i].Value.Ticks * 1000.0 / Stopwatch.Frequency / wall));
+                return parts.Count == 0 ? "—" : string.Join(" · ", parts);
+            }
+        }
+
         /// <summary>
         /// An input handler threw and the app carried on (App.OnUnhandled): the input it was routing never finishes, so its
         /// hold on the gate is given back here.
@@ -213,9 +285,12 @@ namespace RobotWin.Studio.Simulation
         /// Keeps the simulation thread out until disposed: around what drawing code reads from a running simulation (frame
         /// handlers, OnRender), and around starting and stopping one. Re-entrant; free on the simulation thread itself.
         /// </summary>
-        public static Holding Hold()
+        public static Holding Hold([System.Runtime.CompilerServices.CallerFilePath] string file = "",
+            [System.Runtime.CompilerServices.CallerMemberName] string member = "")
         {
             if (_isSimThread) return default;
+            if (_profiling && _depth == 0 && _ui != null && _ui.CheckAccess())
+                _holder = System.IO.Path.GetFileNameWithoutExtension(file) + "." + member;
             Take();
             return new Holding(true);
         }

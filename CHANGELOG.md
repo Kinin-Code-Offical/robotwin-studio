@@ -18,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A deep install folder:** the setup stopped halfway in a folder longer than about 100 characters, saying a file "may be in use" (the Arduino component's paths passed Windows' 260-character limit), and an app in such a folder could not build an Arduino sketch ("device-specs/specs-atmega328p: No such file"). The setup now refuses the folder before downloading anything, on the folder page and in a silent install: "The folder's path is too long: 104 characters, at most 99". Each component carries the longest path it needs, avr-gcc's reach to its own headers included (`bin\..\lib\gcc\avr\7.3.0\..\..\..\..\avr\…`, measured: 258 characters work). A file it still cannot write names its long path. A failed build in a folder too deep says so first ("The Arduino compiler's folder path is too long: 128 characters, at most 119"), also in the selftest. The Arduino component no longer carries the AVR core's unused `firmwares` folder (305 files, 14 MB, its longest paths).
 - **One of a thing in English:** counts of one read as plurals wherever the English pack had no singular ("1 errors", "1 lines", "1 warnings", "1 breakpoints"); 28 more counts have theirs now.
 
+### Changed
+
+- **A running world waits less for the window:** each frame now only copies what it shows from the run while it holds the simulation back (cable currents, heat and ropes, sensor readings, where the cameras look, radio links, the feeder's cartons and the light beams) and builds its 3D models after letting it go, so the simulation goes on meanwhile. Camera frames are drawn outside that hold too, and a render pass the window runs late no longer holds it. Measured with `--bench` on nine templates, the simulation's wait per second fell from 16–137 ms to 8–22 ms (sensor rover 137 → 19, camera line follower 85 → 8, production line 30 → 15, line follower 38 → 11). `--bench` also lists what held it.
+
 ## [0.13.0] - 2026-12-06 (Early access)
 
 ### Added

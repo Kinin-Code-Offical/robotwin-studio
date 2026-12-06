@@ -6,6 +6,7 @@ using System.Windows.Media.Media3D;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Robotics;
 using RobotTwin.CoreSim.Sandbox;
+using Vec3 = RobotTwin.CoreSim.Mechanics.Vec3;
 using M = RobotWin.Studio.Assembly3D.Mesh;
 
 namespace RobotWin.Studio.World
@@ -353,15 +354,50 @@ namespace RobotWin.Studio.World
 
         // ================================================================ feeder cartons, light-curtain beams
 
+        // [per-kilit] The feeder's cartons and the beams as the run has them, taken while the gate is held; the scene's
+        // models are updated from them after it is given back (BuildCellExtras, from the frame). Beams that did not change
+        // keep their models.
+        private readonly List<(string Id, Vec3 Size, Transform3 Pose)> _cartonTake = new List<(string, Vec3, Transform3)>();
+        private readonly List<(Vec3 From, Vec3 To, bool Lit, double Radius, double Dot)> _beamTake = new List<(Vec3, Vec3, bool, double, double)>();
+        private readonly List<(Vec3 From, Vec3 To, bool Lit, double Radius, double Dot)> _beamShown = new List<(Vec3, Vec3, bool, double, double)>();
+        private bool _cellExtrasTaken, _cellExtrasNone;
+
         private void UpdateCellExtras(WorldPhysics? physics)
         {
-            if (physics == null || (physics.SpawnedParts.Count == 0 && physics.Curtains.Count == 0 && physics.PhotoSensors.Count == 0))
+            TakeCellExtras(physics);
+            if (!_inFrame) BuildCellExtras();
+        }
+
+        private void TakeCellExtras(WorldPhysics? physics)
+        {
+            _cellExtrasTaken = true;
+            _cartonTake.Clear();
+            _beamTake.Clear();
+            _cellExtrasNone = physics == null || (physics.SpawnedParts.Count == 0 && physics.Curtains.Count == 0 && physics.PhotoSensors.Count == 0);
+            if (_cellExtrasNone) return;
+            foreach (var sp in physics!.SpawnedParts) _cartonTake.Add((sp.Id, sp.Size, new Transform3(sp.Body.Position, sp.Body.Orientation)));
+            foreach (var lc in physics.Curtains)
+                foreach (var (from, to, cut) in lc.Beams) _beamTake.Add((from, to, cut, cut ? 0.0018 : 0.0008, cut ? 0.006 : 0));
+            foreach (var ph in physics.PhotoSensors)   // [cell] the photoelectric sensors' light
+            {
+                var (from, to, hit) = ph.Beam;
+                _beamTake.Add((from, to, ph.Present, ph.Present ? 0.0015 : 0.0007, hit ? 0.004 : 0));
+            }
+        }
+
+        /// <summary>[per-kilit] The cartons and beams the frame took, into the scene (no gate held).</summary>
+        private void BuildCellExtras()
+        {
+            if (!_cellExtrasTaken) return;
+            _cellExtrasTaken = false;
+            if (_cellExtrasNone)
             {
                 if (_cellExtras.Content != null)
                 {
                     _cellExtras.Content = null;
                     _cellGroup = null;
                     _cartons.Clear();
+                    _beamShown.Clear();
                 }
 
                 return;
@@ -373,23 +409,25 @@ namespace RobotWin.Studio.World
                 _cellGroup = new Model3DGroup();
                 _cellGroup.Children.Add(_beamGroup);
                 _cellExtras.Content = _cellGroup;
+                _beamShown.Clear();
+                _beamGroup.Children.Clear();
             }
 
             var alive = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var s in physics.SpawnedParts)
+            foreach (var (id, size, pose) in _cartonTake)
             {
-                alive.Add(s.Id);
-                if (!_cartons.TryGetValue(s.Id, out var c))
+                alive.Add(id);
+                if (!_cartons.TryGetValue(id, out var c))
                 {
                     var t = new MatrixTransform3D();
-                    var g = Carton(s.Size.X, s.Size.Y, s.Size.Z);
+                    var g = Carton(size.X, size.Y, size.Z);
                     g.Transform = t;
                     _cellGroup.Children.Add(g);
                     c = (g, t);
-                    _cartons[s.Id] = c;
+                    _cartons[id] = c;
                 }
 
-                c.Transform.Matrix = Mat(new Transform3(s.Body.Position, s.Body.Orientation));
+                c.Transform.Matrix = Mat(pose);
             }
 
             foreach (var id in _cartons.Keys.Where(k => !alive.Contains(k)).ToList())
@@ -398,25 +436,16 @@ namespace RobotWin.Studio.World
                 _cartons.Remove(id);
             }
 
+            if (_beamShown.SequenceEqual(_beamTake)) return;   // the same beams: their models stay
+            _beamShown.Clear();
+            _beamShown.AddRange(_beamTake);
             _beamGroup.Children.Clear();
-            foreach (var lc in physics.Curtains)
+            foreach (var (from, to, lit, radius, dot) in _beamTake)
             {
-                foreach (var (from, to, cut) in lc.Beams)
-                {
-                    var color = cut ? Color.FromRgb(0xFF, 0x3B, 0x30) : Color.FromRgb(0x7A, 0x1E, 0x1E);
-                    var pts = new List<Point3D> { new Point3D(from.X, from.Y, from.Z), new Point3D(to.X, to.Y, to.Z) };
-                    _beamGroup.Children.Add(new GeometryModel3D(Tube(pts, cut ? 0.0018 : 0.0008, 5), new EmissiveMaterial(new SolidColorBrush(color))));
-                    if (cut) _beamGroup.Children.Add(new GeometryModel3D(M.Sphere(0.006, to.X, to.Y, to.Z, 8), new EmissiveMaterial(new SolidColorBrush(color))));
-                }
-            }
-
-            foreach (var ph in physics.PhotoSensors)   // [cell] the photoelectric sensors' light
-            {
-                var (from, to, hit) = ph.Beam;
-                var color = ph.Present ? Color.FromRgb(0xFF, 0x3B, 0x30) : Color.FromRgb(0x7A, 0x1E, 0x1E);
+                var color = lit ? Color.FromRgb(0xFF, 0x3B, 0x30) : Color.FromRgb(0x7A, 0x1E, 0x1E);
                 var pts = new List<Point3D> { new Point3D(from.X, from.Y, from.Z), new Point3D(to.X, to.Y, to.Z) };
-                _beamGroup.Children.Add(new GeometryModel3D(Tube(pts, ph.Present ? 0.0015 : 0.0007, 5), new EmissiveMaterial(new SolidColorBrush(color))));
-                if (hit) _beamGroup.Children.Add(new GeometryModel3D(M.Sphere(0.004, to.X, to.Y, to.Z, 8), new EmissiveMaterial(new SolidColorBrush(color))));
+                _beamGroup.Children.Add(new GeometryModel3D(Tube(pts, radius, 5), new EmissiveMaterial(new SolidColorBrush(color))));
+                if (dot > 0) _beamGroup.Children.Add(new GeometryModel3D(M.Sphere(dot, to.X, to.Y, to.Z, 8), new EmissiveMaterial(new SolidColorBrush(color))));
             }
         }
 

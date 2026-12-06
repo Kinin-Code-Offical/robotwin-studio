@@ -245,6 +245,66 @@ namespace RobotWin.Studio.World
         /// Path of a cable for drawing: the simulated rope while running, otherwise the relaxed
         /// rope; ends are where its plugs are (a pulled-out plug hangs at the rope's end).
         /// </summary>
+        // [per-kilit] What a frame reads from the running simulation for its cables: taken while the gate is held
+        // (CaptureCables), the tubes are built from it after the gate is given back, so the simulation goes on meanwhile.
+        private sealed class CableTake
+        {
+            public (double Current, bool Burned, double Power) State;
+            public (double TempC, int Insulation, bool Melted, bool Arcing, double Gap)? Heat;
+            public Vec3[]? Points;
+            public bool PlugA = true, PlugB = true;
+        }
+
+        private readonly Dictionary<string, CableTake> _cableTakes = new Dictionary<string, CableTake>(StringComparer.OrdinalIgnoreCase);
+        private bool _cablesTaken;   // the takes are this frame's: RebuildCables reads them instead of the run
+
+        /// <summary>[per-kilit] Copies what the cables show of the running simulation (gate held): currents, heat, ropes, plugs.</summary>
+        private void CaptureCables()
+        {
+            _cablesTaken = false;
+            var s = Session;
+            if (World == null || s == null || s.State == Simulation.SimState.Stopped || Playback != null) return;
+            if (_cableTakes.Count > 2 * World.Cables.Count + 16) _cableTakes.Clear();
+            foreach (var c in World.Cables)
+            {
+                if (!_cableTakes.TryGetValue(c.Id, out var t)) _cableTakes[c.Id] = t = new CableTake();
+                t.State = s.CableState(c);
+                t.Heat = s.CableHeat(c);
+                var pts = s.CablePoints(c);
+                if (pts == null) t.Points = null;
+                else
+                {
+                    if (t.Points == null || t.Points.Length != pts.Count) t.Points = new Vec3[pts.Count];
+                    for (int i = 0; i < pts.Count; i++) t.Points[i] = pts[i];
+                }
+
+                (t.PlugA, t.PlugB) = pts != null ? s.PlugState(c) : (true, true);
+            }
+
+            _cablesTaken = true;
+        }
+
+        private CableTake? Taken(WorldCable c) => _cablesTaken && _cableTakes.TryGetValue(c.Id, out var t) ? t : null;
+
+        private (double Current, bool Burned, double Power)? CableStateNow(WorldCable c) => Taken(c) is { } t ? t.State : Session?.CableState(c);
+
+        private (double TempC, int Insulation, bool Melted, bool Arcing, double Gap)? CableHeatNow(WorldCable c) =>
+            Taken(c) is { } t ? t.Heat : Session?.CableHeat(c);
+
+        private IReadOnlyList<Vec3>? RopePoints(WorldCable cable, out bool plugA, out bool plugB)
+        {
+            plugA = plugB = true;
+            if (Taken(cable) is { } t)
+            {
+                if (t.Points != null) (plugA, plugB) = (t.PlugA, t.PlugB);
+                return t.Points;
+            }
+
+            var pts = Session?.CablePoints(cable);
+            if (pts != null) (plugA, plugB) = Session!.PlugState(cable);
+            return pts;
+        }
+
         private List<Point3D> RopePath(WorldCable cable, Point3D pa, Point3D pb, out Point3D endA, out Point3D endB, out bool plugA, out bool plugB)
         {
             endA = pa;
@@ -258,11 +318,7 @@ namespace RobotWin.Studio.World
                 pts = rec?.Points;
                 if (rec is { } r) (plugA, plugB) = (r.PlugA, r.PlugB);
             }
-            else if ((pts = Session?.CablePoints(cable)) != null)
-            {
-                (plugA, plugB) = Session!.PlugState(cable);
-            }
-            else
+            else if ((pts = RopePoints(cable, out plugA, out plugB)) == null)   // [per-kilit] as the frame took it
             {
                 EnsureCableLayout();
                 pts = CableSeedOf(cable.Id);
