@@ -1718,6 +1718,14 @@
    "type": "object"
   }
  },
+ "world.life": {
+  "help": "{} → {bearings:[{joint, part, name, c_n, c0_n, revolutions, load_n, mean_load_n, damage, life_revolutions, life_h, static_safety, peak_static_n}]} — the life the world's wearing parts used: rolling bearings' L10 (ISO 281, Palmgren–Miner over the loads they carried)",
+  "params": {
+   "additionalProperties": false,
+   "properties": {},
+   "type": "object"
+  }
+ },
  "world.save": {
   "help": "{path} — yüklü dünyayı .rwworld olarak kaydeder (uygulamada açılır)",
   "params": {

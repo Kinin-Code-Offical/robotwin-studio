@@ -472,6 +472,7 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("assembly_open", "assembly.open", "Open an assembly", False),
     ("assembly_save", "assembly.save", "Save an assembly", False),
     ("world_graph", "world.graph", "How the world's objects are joined", True),
+    ("world_life", "world.life", "How much of their life the world's wearing parts used", True),
     ("world_save", "world.save", "Save the world", False),
     ("world_export_fmu", "world.export_fmu", "Export the world as an FMI 2.0 co-simulation FMU", False),
     ("world_undo", "world.undo", "Undo a world edit", False),

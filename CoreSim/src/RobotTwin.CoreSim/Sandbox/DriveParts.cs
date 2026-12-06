@@ -103,6 +103,11 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Datasheet mass (kg); 0 = from the volume and the material's density.</summary>
         public double DatasheetMass { get; init; }
 
+        /// <summary>[rulman-asinma] A rolling bearing's basic dynamic and static load ratings C and C0 (N), from the maker's catalogue; 0 = none.</summary>
+        public double DynamicLoadRating { get; init; }
+
+        public double StaticLoadRating { get; init; }
+
         public double Radius => Diameter / 2;
 
         /// <summary>A gear's pitch diameter (module × teeth), a GT2 pulley's (teeth × 2 mm / π); else the outer one.</summary>
@@ -237,22 +242,26 @@ namespace RobotTwin.CoreSim.Sandbox
             new DrivePartSpec
             {
                 Id = "bearing-608zz", Name = "608ZZ rulman (8 × 22 × 7)", Description = "Sabit bilyalı rulman, iki metal kapaklı: kaykay, makara, mil yatağı.",
-                Kind = DrivePartKind.Bearing, Bore = 0.008, Diameter = 0.022, Length = 0.007, Bearing = "ball", DatasheetMass = 0.012, Material = "steel"
+                Kind = DrivePartKind.Bearing, Bore = 0.008, Diameter = 0.022, Length = 0.007, Bearing = "ball", DatasheetMass = 0.012, Material = "steel",
+                DynamicLoadRating = 3450, StaticLoadRating = 1370   // SKF 608-2Z
             },
             new DrivePartSpec
             {
                 Id = "bearing-688zz", Name = "688ZZ rulman (8 × 16 × 5)", Description = "İnce kesitli bilyalı rulman.",
-                Kind = DrivePartKind.Bearing, Bore = 0.008, Diameter = 0.016, Length = 0.005, Bearing = "ball", DatasheetMass = 0.0035, Material = "steel"
+                Kind = DrivePartKind.Bearing, Bore = 0.008, Diameter = 0.016, Length = 0.005, Bearing = "ball", DatasheetMass = 0.0035, Material = "steel",
+                DynamicLoadRating = 1330, StaticLoadRating = 570   // SKF 628/8-2Z, the same 8 × 16 × 5
             },
             new DrivePartSpec
             {
                 Id = "bearing-625zz", Name = "625ZZ rulman (5 × 16 × 5)", Description = "Küçük bilyalı rulman: 5 mm miller, avara makaraları.",
-                Kind = DrivePartKind.Bearing, Bore = 0.005, Diameter = 0.016, Length = 0.005, Bearing = "ball", DatasheetMass = 0.005, Material = "steel"
+                Kind = DrivePartKind.Bearing, Bore = 0.005, Diameter = 0.016, Length = 0.005, Bearing = "ball", DatasheetMass = 0.005, Material = "steel",
+                DynamicLoadRating = 1140, StaticLoadRating = 380   // SKF 625-2Z
             },
             new DrivePartSpec
             {
                 Id = "bearing-6000zz", Name = "6000ZZ rulman (10 × 26 × 8)", Description = "Sabit bilyalı rulman, 10 mm mil.",
-                Kind = DrivePartKind.Bearing, Bore = 0.010, Diameter = 0.026, Length = 0.008, Bearing = "ball", DatasheetMass = 0.019, Material = "steel"
+                Kind = DrivePartKind.Bearing, Bore = 0.010, Diameter = 0.026, Length = 0.008, Bearing = "ball", DatasheetMass = 0.019, Material = "steel",
+                DynamicLoadRating = 4750, StaticLoadRating = 1960   // SKF 6000-2Z
             },
             new DrivePartSpec
             {

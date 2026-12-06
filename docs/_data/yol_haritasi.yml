@@ -5430,10 +5430,12 @@ asamalar:
     ayrinti: 'Rulman ve yatak aşınması, yağlama modelleri.'
     alan: Fizik
     oncelik: P2
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Sandbox/WorldPhysics.Life.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/BearingLifeTests.cs
     kim: Test ve API oturumu
     dis: 'H B.7'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık: rulmanların L10 ömrü yapıldı (ISO 281, X/Y tablosu, Palmgren–Miner, statik güvenlik C0/P0, world.life, olaylar; SKF yük sayıları). Kalan: burçların aşınması (Archard, ölçülmüş aşınma katsayısı ister) ve yağlama modelleri (ISO 281 a_ISO için yağın viskozite oranı κ; Stribeck eğrisi).'
   - id: disli-temas
     baslik: 'Dişli temas gerilmesi ve verimi'
     ayrinti: 'Diş temas gerilmesi (Hertz), kayma kayıpları ve verim.'

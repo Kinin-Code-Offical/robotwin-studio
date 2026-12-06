@@ -90,3 +90,30 @@ LM741'in TI veri sayfası gürültü vermiyor; tanımın 40 nV/√Hz'i kalır. P
 - API: bölücünün yoğunluğu √(4kT·R1‖R2), kazancı ½, payları yarı yarıya.
 
 **Kalan / dışarıda.** Transistörlerin baz ve kanal direnci gürültüsü (modellerde direnç yok). Uygulamanın devre sayfasında gürültü eğrisi (`SchematicPage.Ac.cs`, ana oturumun dosyası) yok; çekirdek ve API hazır.
+
+## Rulman aşınması ve yağlama {#rulman-asinma}
+
+Durum: kısmen (6 Aralık). Rulmanların yorulma ömrü yapıldı. Burç aşınması ve yağlama kaldı.
+
+**Model** (`Sandbox/WorldPhysics.Life.cs`, `BearingLife`). Bir mil bir katalog rulmanı parçasında dönüyorsa (608, 688, 625, 6000) o menteşenin rulman ömrü tutulur.
+
+- Katalog değerleri SKF'nin sayfalarından: 608-2Z için C 3,45 kN, C0 1,37 kN; 628/8-2Z için (688'in eşi) 1,33 / 0,57 kN; 625-2Z için 1,14 / 0,38 kN; 6000-2Z için 4,75 / 1,96 kN.
+- Her adımda eklemin tepki kuvveti eksene göre radyal F_r ve eksenel F_a'ya ayrılır.
+- Sabit bilyalı rulmanın eşdeğer yükü ISO 281'e göre: F_a/F_r ≤ e iken P = F_r, öte yanda P = 0,56·F_r + Y·F_a. e ve Y, F_a/C0'dan tablodan aradeğerlenir.
+- Dönülen devrin payı (P/C)³·Δn/10⁶ toplanır (Palmgren–Miner). Toplam bire varınca L10 dolmuştur: on rulmandan biri yorulmuştur. Bu durumda `bearing_l10_reached` olayı çıkar; arıza sayılmaz, istatistiktir.
+- Statik eşdeğer yük ISO 76'ya göre P0 = max(F_r, 0,6·F_r + 0,5·F_a). Bu yük C0'ı aşarsa `bearing_overloaded` olayı çıkar.
+- Uygulama ve başsız koşucu aynı `WorldPhysics`'i kullandığı için ikisinde de çalışır.
+
+**API.** `world.life` → `bearings[]`. MCP aracı `world_life`.
+
+**Doğrulama** (`BearingLifeTests`):
+
+- Eşdeğer yük tablonun aradeğeriyle aynı.
+- 1000 devir 500 N'da ve 3000 devir 1000 N'da: Miner toplamı ISO 281'in küp ortalamasını (921,008 N) ve L10'u verir.
+- 608'de dikey duran, 600 dev/dk dönen mil: rulmanın yükü Y·m·g ile %0,03 içinde, L10 (C/P)³ ile %3 içinde.
+
+**Kalan.**
+
+- Burçların (bronz, POM, pim) aşınması: Archard, V = K·F·s. Malzeme çiftinin ölçülmüş aşınma katsayısını ister.
+- Yağlama: ISO 281'in a_ISO çarpanı için yağın viskozite oranı κ = ν/ν1 gerekir; rulmanın gresi bilinmiyor. Kaymalı yatağın Stribeck eğrisi de kaldı.
+- Doğrusal rulmanlar (LM8UU, ray) için ömür yok.

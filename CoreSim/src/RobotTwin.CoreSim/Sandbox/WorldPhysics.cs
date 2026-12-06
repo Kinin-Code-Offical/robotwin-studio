@@ -545,6 +545,7 @@ namespace RobotTwin.CoreSim.Sandbox
             AddSpring(j, joint);   // [spring] torsion / coil spring and damper (Sandbox/WorldPhysics.Springs.cs)
             if (kind is JointKind.Hinge or JointKind.Slider) joint.LoadFriction = Bearings.LoadFriction(j);   // [bearing] Sandbox/Bearings.cs
             if (kind == JointKind.Hinge && Bearings.Find(j.Bearing) is { Linear: false, Mu: >= 0.01 }) _fitJoints.Add((j, joint));   // [d20-17] a shaft in a bush
+            if (kind == JointKind.Hinge) KeepBearingLife(world, j, joint);   // [rulman-asinma] Sandbox/WorldPhysics.Life.cs
             if (j.BreakForce > 0) joint.BreakForce = j.BreakForce;
             else if (kind == JointKind.Fixed && j.Fastening.Length > 0)
             {
@@ -819,6 +820,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 t1 = Lap(ref Times.Bodies, ref Times.BodiesBytes, t1);
                 StepFlex();   // [flex] stresses, yield, plastic hinges (Sandbox/WorldPhysics.FlexState.cs)
                 StepHinges();   // [canli-mentese] living hinges' bending, set and fatigue (Sandbox/WorldPhysics.LivingHinge.cs)
+                StepLife(Step);   // [rulman-asinma] rolling bearings' L10 used (Sandbox/WorldPhysics.Life.cs)
                 TakeForces("esnek gövdeler", EnergyAccount.Elastic);
                 t1 = Lap(ref Times.Flex, ref Times.FlexBytes, t1);
                 StepTriggers();   // [trigger] who is inside each zone now
