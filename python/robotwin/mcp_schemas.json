@@ -482,6 +482,79 @@
    "type": "object"
   }
  },
+ "hil.connect": {
+  "help": "{board, port? (COM5, /dev/ttyACM0), tcp? (host:port), baud=115200, wait_hello=true, slow_ms=50, realtime=true} → {board, transport, firmware, connected} — a real board with the RobotWinHil sketch stands in for a world board: its pin writes drive the world, the world board's inputs go to it; the run keeps to the wall clock (errors: port_unavailable, no_hello, already_connected)",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "baud": {
+     "default": "115200",
+     "description": "baud=115200",
+     "type": "number"
+    },
+    "board": {
+     "description": "board"
+    },
+    "port": {
+     "description": "port? (COM5, /dev/ttyACM0)"
+    },
+    "realtime": {
+     "default": "true",
+     "description": "realtime=true",
+     "type": "boolean"
+    },
+    "slow_ms": {
+     "default": "50",
+     "description": "slow_ms=50",
+     "type": "number"
+    },
+    "tcp": {
+     "description": "tcp? (host:port)"
+    },
+    "wait_hello": {
+     "default": "true",
+     "description": "wait_hello=true",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "board"
+   ],
+   "type": "object"
+  }
+ },
+ "hil.disconnect": {
+  "help": "{board?} → {disconnected} — the real board leaves; the world board's own firmware runs again",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "board": {
+     "description": "board?"
+    }
+   },
+   "type": "object"
+  }
+ },
+ "hil.ports": {
+  "help": "{} → {ports[]} — the serial ports this computer has",
+  "params": {
+   "additionalProperties": false,
+   "properties": {},
+   "type": "object"
+  }
+ },
+ "hil.status": {
+  "help": "{board?} → {links[{board, transport, firmware, alive, frames_in, frames_out, crc_errors, garbage, lost, round_trip_ms{mean, p95, max, samples}, last_frame_age_ms, outputs[]}], realtime{locked, lag_ms, worst_lag_ms, max_lag_ms, behind, behind_s, slowest{subsystem, ms_per_sim_s}}} — the real boards in the loop and the wall clock lock",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "board": {
+     "description": "board?"
+    }
+   },
+   "type": "object"
+  }
+ },
  "model.edit": {
   "help": "{ops:[{op: add_shape|add_part|move|set|boolean|duplicate|remove, …}], dry_run?} → model — hep ya da hiç",
   "params": {
@@ -690,6 +763,24 @@
    "properties": {
     "reset": {
      "description": "reset?"
+    }
+   },
+   "type": "object"
+  }
+ },
+ "sim.realtime": {
+  "help": "{lock?: bool, max_lag_ms=50} → {locked, lag_ms, worst_lag_ms, max_lag_ms, behind, behind_s, slowest{subsystem, ms_per_sim_s}} — keeps the run to the wall clock (it waits when ahead, and says how far behind it is and which part of the step is slowest when it cannot keep up); without lock it only reports",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "lock": {
+     "description": "lock?: bool",
+     "type": "boolean"
+    },
+    "max_lag_ms": {
+     "default": "50",
+     "description": "max_lag_ms=50",
+     "type": "number"
     }
    },
    "type": "object"

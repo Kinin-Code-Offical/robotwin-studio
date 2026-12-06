@@ -15,6 +15,8 @@ Ortak kurallar (0.13'ten): hatalar `ApiException` biçiminde (`code`, `received`
 
 ### Gerçek kart döngüde (seri hat) {#hil-seri}
 
+Durum: yapıldı (6 Aralık). Tasarımdan farkı: protokol ikili çerçeve yerine sağlama toplamlı metin satırları (seri monitörde okunur, çizimden kolay yazılır); `A` milivolt taşır, kart kendi ADC sayısına çevirir; gecikme yankının gidiş-dönüşü olarak verilir.
+
 Yol haritasında: `hil-seri` (P1). Masadaki gerçek bir Arduino ya da ESP32, dünyadaki bir kartın yerine geçer: kartın pin
 çıkışları gerçek karttan gelir (motorları, servoları, LED'leri sürer), girişleri (sensörlerin gerilimleri, düğmeler) karta gider.
 
@@ -55,6 +57,8 @@ simüle edilen potansiyometrenin gerilimi karta `A` olarak gider; CRC bozulması
 Gerçek kartla doğrulama kullanıcının kartıyla (`d18-7`).
 
 ### Donanımla gerçek zaman senkronu {#hil-zaman}
+
+Durum: yapıldı (6 Aralık). En yavaş alt sistem `sim.profile` yerine koşucunun kendi üç sayacından (yazılım, devre, mekanik) gelir.
 
 Yol haritasında: `hil-zaman` (P1). Gerçek donanım bağlıyken simülasyon duvar saatine kilitlenir.
 
@@ -121,6 +125,8 @@ Yol haritasında: `ikiz-ros-canli` (P2).
 **Testler.** Köprüye kaydedilmiş `JointState` iletileri verilir: gölgenin eklemleri iletiyle aynı, fark doğru, eşik olayı gelir.
 
 ### Gerçek donanımla HIL doğrulaması {#d18-7}
+
+Durum: kısmen (6 Aralık). Yazılım ve emülatörle sınama bitti; kartla ölçüm kullanıcının kartıyla.
 
 Yol haritasında: `d18-7` (P2). `hil-seri`, `hil-modbus-istemci` ve `hil-zaman`ın gerçek kartla denenmesi.
 Yazılımla yapılabilen kısım sanal karşılıklarla test edilir. Kullanıcının kartıyla deneme adımları

@@ -64,6 +64,11 @@ sorunu yeniden üretir, nedenini bulur ve kaydedilen durumdan bir düzeltmeyi de
 | Bir dünya hakkındaki soruyu tek çağrıyla yanıtlamak: kaydedilmiş koşu, ne olduğu, ne kadar güvenilir olduğu, özet | `analysis.run`, `analysis.findings`, `analysis.reliability`, `analysis.summary` | `analysis_investigate` |
 | Bir deneyin neden başarısız olduğunu bulmak ya da iki deneyi yan yana koymak | `experiment.diagnose`, `experiment.result` | `diagnosis_experiment`, `experiment_compare` |
 | Sensörleri ortak saatte gerçek değerle kaydetmek | `sensors.record` | `sensor_record` |
+| Gerçek bir kartı seri hattan döngüye almak | `hil.connect` | `hardware_connect` |
+| Döngüdeki gerçek kartlar, gidiş-dönüş ve kayıplar | `hil.status` | `hardware_status` |
+| Gerçek kartı döngüden çıkarmak | `hil.disconnect` | `hardware_disconnect` |
+| Bilgisayarın seri portları | `hil.ports` | `hardware_ports` |
+| Koşuyu duvar saatine kilitlemek | `sim.realtime` | `sim_realtime` |
 | Gerçek robotun kaydını simülasyonun yanına koymak (sapma, hata, gecikme, karar) | `analysis.compare` | `validation_recording` |
 | Bir kartın kodunu değiştirip derlemek, dünyada sınamak | `firmware.build` (satır satır iletiler), sonra `experiment.run` (`junit.xml`) | `firmware_build`, `experiment_run` |
 | JSON olarak yazılmış bir görevde politika eğitmek (dünya, gözlemler, eylemler, ödül, başarı) | Python `robotwin.task.load_task`, `evaluate`; `task_experiment` onu deney olarak yazar | – |

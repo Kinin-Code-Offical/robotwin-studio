@@ -5128,11 +5128,12 @@ asamalar:
     alan: ROS 2
     oncelik: P2
     kim: Test ve API oturumu
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-06
     dis: '18.7'
     kanit: docs/gelistirici/ESP32_MODLARI.md:56-58 (HIL planı)
     eski: Gerçek kartla donanım içeren test
-    not: '0.12''den 0.14''e (2 Aralık): gerçek bir kart ve donanım düzeneği istiyor; gerçek donanımın döngüde olduğu 0.14''ün işi.'
+    not: '0.12''den 0.14''e (2 Aralık): gerçek bir kart ve donanım düzeneği istiyor; gerçek donanımın döngüde olduğu 0.14''ün işi. 6 Aralık: seri hat ve gerçek zaman kilidi yazılımda bitti ve emüle edilen kartla sınandı; gerçek kartla deneme adımları docs/gelistirici/test/hil-dogrulama.md. Kalan: kullanıcının kartıyla ölçüm (gidiş-dönüş, kayıp, çizgide kalma) ve Modbus istemcisiyle gerçek PLC.'
   - id: d19-3
     baslik: Gerçek deney ve akademik kıyaslamalarla karşılaştırma
     ayrinti: 'Yayımlanmış veriler (DFG, Martin–Moyce, Sheldahl–Klimas, Shah) var; kendi ölçümlerimiz (motor ısınması, konnektör, kâğıt) yok: Aşama 4, düzenek ister.'
@@ -5149,14 +5150,20 @@ asamalar:
     alan: Gerçek donanım
     oncelik: P1
     kim: Test ve API oturumu
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Hil/HilLink.cs, tools/hil/RobotWinHil, CoreSim/tests/RobotTwin.CoreSim.Tests/HilTests.cs
+    not: '6 Aralık: hil.connect/status/disconnect/ports, RobotWinHil kütüphanesi (RWHIL/1, sağlama toplamlı metin satırları), seri port ve TCP; emüle edilen Uno kütüphanenin çizgi izleyen çizimiyle şablonun dünyasını seri hattan sürüyor. Gerçek kartla deneme d18-7 (docs/gelistirici/test/hil-dogrulama.md).'
   - id: hil-zaman
     baslik: 'Donanımla gerçek zaman senkronu'
     ayrinti: 'Gerçek donanım bağlıyken simülasyon duvar saatine kilitlenir; geride kalırsa ne kadar kaldığı ve hangi çözücünün yavaşlattığı (sim.profile) gösterilir, sınır aşılınca uyarır.'
     alan: Gerçek donanım
     oncelik: P1
     kim: Test ve API oturumu
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Automation/SimRunner.cs (KeepRealtime), HilTests.TheWallClockLockKeepsTimeAndSaysWhenItFallsBehind
+    not: '6 Aralık: sim.realtime; HIL bağlanınca kendiliğinden; geride kalınca gecikme, süre ve en yavaş alt sistem (firmware, devre, mekanik), realtime_behind olayı.'
   - id: hil-modbus-istemci
     baslik: 'Gerçek PLC''ye Modbus istemcisi'
     ayrinti: 'Simülasyon bugün Modbus sunucusu (simüle edilen cihaz); istemci olarak da gerçek bir PLC''nin giriş ve çıkışlarını okuyup yazsın: simüle edilen makineyi gerçek PLC programı sürsün.'

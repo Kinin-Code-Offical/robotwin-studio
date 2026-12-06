@@ -492,6 +492,7 @@ namespace RobotTwin.CoreSim.Automation
             AddClothMethods();   // [h-kumas-durum] cloth.list, cloth.state (Automation/ApiSession.Cloth.cs)
             AddRunUntilMethods();
             AddSensorRecordMethods();
+            AddHilMethods();   // [hil-seri] [hil-zaman] hil.*, sim.realtime (Automation/ApiSession.Hil.cs)
             AddProvenanceMethods();
             AddDiagnoseMethods();   // [deney-teshis] experiment.diagnose (Automation/ApiSession.Diagnose.cs)   // [bilimsel-iz] analysis.provenance, experiment.replay (Automation/ApiSession.Provenance.cs)   // [sensor-zaman-esit] sensors.record (Automation/ApiSession.SensorRecord.cs)   // [kosul-durdur] sim.run_until (Automation/ApiSession.RunUntil.cs)
             AddGeometryMethods();   // [geometri-sorgu] geometry.*, world.graph (Automation/ApiSession.Geometry.cs)

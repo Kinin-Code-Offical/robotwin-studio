@@ -483,6 +483,11 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("diagnosis_experiment", "experiment.diagnose", "Why an experiment failed", False),
     ("experiment_replay", "experiment.replay", "Run a saved experiment again", False),
     ("experiment_result", "experiment.result", "An experiment's result by its run id", True),
+    ("hardware_connect", "hil.connect", "Put a real board in the loop over its serial line", False),
+    ("hardware_status", "hil.status", "The real boards in the loop and the wall clock lock", True),
+    ("hardware_disconnect", "hil.disconnect", "Take a real board out of the loop", False),
+    ("hardware_ports", "hil.ports", "The computer's serial ports", True),
+    ("sim_realtime", "sim.realtime", "Keep the run to the wall clock", False),
 ]
 
 
@@ -556,7 +561,7 @@ TOOLS += [
 
 # the listing's order: by domain, as a project is made and examined
 DOMAINS = ("project", "circuit", "pcb", "model", "assembly", "world", "geometry", "firmware", "sim", "checkpoint", "sensor",
-           "analysis", "render", "validation", "optimization", "diagnosis", "experiment", "report", "api")
+           "hardware", "analysis", "render", "validation", "optimization", "diagnosis", "experiment", "report", "api")
 TOOLS.sort(key=lambda x: DOMAINS.index(x.name.split("_")[0]) if x.name.split("_")[0] in DOMAINS else len(DOMAINS))
 
 

@@ -404,6 +404,10 @@ namespace RobotTwin.CoreSim.Automation
             foreach (var e in Esp) e.Dispose();
             Esp.Clear();
             Avr.Clear();
+            foreach (var h in _hil) h.Dispose();   // [hil-seri] a reload lets the real boards go
+            _hil.Clear();
+            _stoodIn.Clear();
+            if (Realtime.Locked) LockRealtime(false, Realtime.MaxLagMs);
             if (Simulator != null)
             {
                 Simulator.SubstepAccepted = null;
@@ -496,6 +500,7 @@ namespace RobotTwin.CoreSim.Automation
                     }
 
                     BeforeCircuit(sim, dt);
+                    for (int i = 0; i < _hil.Count; i++) _hil[i].Pump(sim.Time);   // [hil-seri] a real board's writes, before the overrides take hold
                     ApplyOverrides(sim);
                     sim.Step(dt);
                     long t2 = Stopwatch.GetTimestamp(), b2 = GC.GetAllocatedBytesForCurrentThread();
@@ -518,6 +523,7 @@ namespace RobotTwin.CoreSim.Automation
                     }
 
                     covered += dt;
+                    if (Realtime.Locked) KeepRealtime(sim.Time, t0);   // [hil-zaman]
                     Sliced?.Invoke(dt);
                     DrainSolverEvents(sim);
                     DrainMechanicsEvents();
@@ -537,6 +543,162 @@ namespace RobotTwin.CoreSim.Automation
             TotalWall += LastStepWall;
             TotalSim += covered;
             return covered;
+        }
+
+        // ================================================================ [hil-seri] a real board in the loop
+
+        private readonly List<Hil.HilLink> _hil = new List<Hil.HilLink>();
+        private readonly Dictionary<BoardInfo, (FirmwareCoSimulation? Avr, IEsp32Board? Esp, bool Running, string Firmware)> _stoodIn =
+            new Dictionary<BoardInfo, (FirmwareCoSimulation?, IEsp32Board?, bool, string)>();
+
+        public IReadOnlyList<Hil.HilLink> HilLinks => _hil;
+
+        /// <summary>
+        /// A real board stands in for a world board: the world board's firmware stops, its pins follow the real board's
+        /// writes, its inputs go to the real board. The wall clock lock comes on with it (the real board lives in real time).
+        /// </summary>
+        public Hil.HilLink ConnectHil(string? board, Hil.IHilTransport line, double slowMs = 50, bool lockRealtime = true)
+        {
+            if (Simulator == null || Compiled == null) throw new ApiException(ApiException.NotLoaded, "Nothing is loaded");
+            var b = ResolveBoard(board);
+            if (_hil.Any(h => h.Board == b)) throw new ApiException(ApiException.InvalidParams, b.RefDes + " is already connected to a real board", "already_connected");
+            var link = new Hil.HilLink(this, b, line, slowMs);
+            _stoodIn[b] = (b.Avr, b.Esp32, b.Running, b.Firmware);
+            if (b.Avr != null) Avr.Remove(b.Avr);
+            if (b.Esp32 != null) Esp.Remove(b.Esp32);
+            b.Running = false;
+            b.Firmware = "(HIL " + line.Describe + ")";
+            link.StoodIn = true;
+            _hil.Add(link);
+            if (lockRealtime && !Realtime.Locked) LockRealtime(true, Realtime.MaxLagMs);
+            return link;
+        }
+
+        /// <summary>The real board leaves: the world board's pins are let go and its own firmware runs again.</summary>
+        public bool DisconnectHil(string? board)
+        {
+            var b = ResolveBoard(board);
+            var link = _hil.FirstOrDefault(h => h.Board == b);
+            if (link == null) return false;
+            _hil.Remove(link);
+            link.Dispose();
+            foreach (var name in Compiled!.DevicesOf(b.RefDes).OfType<DigitalPin>().Where(p => _pinOverrides.ContainsKey(p)).ToList())
+            {
+                name.StopPwm();
+                _pinOverrides.Remove(name);
+            }
+
+            if (_stoodIn.TryGetValue(b, out var was))
+            {
+                if (was.Avr != null && !Avr.Contains(was.Avr)) Avr.Add(was.Avr);
+                if (was.Esp != null && !Esp.Contains(was.Esp)) Esp.Add(was.Esp);
+                b.Running = was.Running;
+                b.Firmware = was.Firmware;
+                _stoodIn.Remove(b);
+            }
+
+            if (_hil.Count == 0 && Realtime.Locked) LockRealtime(false, Realtime.MaxLagMs);
+            return true;
+        }
+
+        // ================================================================ [hil-zaman] the wall clock lock
+
+        public sealed class RealtimeState
+        {
+            public bool Locked { get; internal set; }
+            public double MaxLagMs { get; internal set; } = 50;
+            public double LagMs { get; internal set; }
+            public double WorstLagMs { get; internal set; }
+            public bool Behind { get; internal set; }
+            public double BehindSeconds { get; internal set; }
+            internal long StartTicks;
+            internal double StartSim;
+            internal double LastCheck;
+            internal double Firmware0, Circuit0, Mechanics0;
+        }
+
+        public RealtimeState Realtime { get; } = new RealtimeState();
+
+        public void LockRealtime(bool on, double maxLagMs)
+        {
+            Realtime.Locked = on;
+            Realtime.MaxLagMs = maxLagMs > 0 ? maxLagMs : 50;
+            Realtime.StartTicks = Stopwatch.GetTimestamp();
+            Realtime.StartSim = Time;
+            Realtime.LagMs = 0;
+            Realtime.WorstLagMs = 0;
+            Realtime.Behind = false;
+            Realtime.BehindSeconds = 0;
+            Realtime.Firmware0 = FirmwareSeconds;
+            Realtime.Circuit0 = CircuitSeconds;
+            Realtime.Mechanics0 = MechanicsSeconds;
+        }
+
+        /// <summary>Waits while the run is ahead of the wall clock; when it is behind, it keeps going and says by how much.</summary>
+        private void KeepRealtime(double simTime, long sliceStart)
+        {
+            var rt = Realtime;
+            double wall = (Stopwatch.GetTimestamp() - rt.StartTicks) / (double)Stopwatch.Frequency;
+            double ahead = simTime - rt.StartSim - wall;
+            if (ahead > 0)
+            {
+                if (ahead > 0.002) System.Threading.Thread.Sleep((int)(ahead * 1000) - 1);
+                long until = rt.StartTicks + (long)((simTime - rt.StartSim) * Stopwatch.Frequency);
+                while (Stopwatch.GetTimestamp() < until) System.Threading.Thread.SpinWait(50);
+                rt.LagMs = 0;
+            }
+            else rt.LagMs = -ahead * 1000;
+
+            if (rt.LagMs > rt.WorstLagMs) rt.WorstLagMs = rt.LagMs;
+            if (rt.LagMs > rt.MaxLagMs)
+            {
+                if (!rt.Behind)
+                {
+                    rt.Behind = true;
+                    var slow = Slowest();
+                    AddEvent(new RunnerEvent(simTime, "gerçek zaman", RunnerEventKind.Warning,
+                        string.Format(CultureInfo.InvariantCulture, "Simülasyon duvar saatinin {0:0} ms gerisinde (en yavaş: {1})", rt.LagMs, slow.Subsystem), rt.LagMs)
+                        { Code = EventCodes.RealtimeBehind, English = string.Format(CultureInfo.InvariantCulture, "The run is {0:0} ms behind the wall clock (slowest: {1})", rt.LagMs, slow.Subsystem) });
+                }
+            }
+            else if (rt.Behind && rt.LagMs < rt.MaxLagMs / 2)
+            {
+                rt.Behind = false;
+                AddEvent(new RunnerEvent(simTime, "gerçek zaman", RunnerEventKind.Info, "Simülasyon duvar saatine yetişti")
+                    { Code = EventCodes.RealtimeCaughtUp, English = "The run caught up with the wall clock" });
+            }
+
+            if (rt.Behind) rt.BehindSeconds += Math.Max(0, simTime - rt.LastCheck);
+            rt.LastCheck = simTime;
+        }
+
+        /// <summary>Which part of the step took the most wall time since the lock came on, in ms per simulated second.</summary>
+        public (string Subsystem, double MsPerSimSecond) Slowest()
+        {
+            double sim = Math.Max(1e-9, Time - Realtime.StartSim);
+            var parts = new[]
+            {
+                ("firmware", FirmwareSeconds - Realtime.Firmware0),
+                ("circuit", CircuitSeconds - Realtime.Circuit0),
+                ("mechanics", MechanicsSeconds - Realtime.Mechanics0)
+            };
+            var worst = parts.OrderByDescending(p => p.Item2).First();
+            return (worst.Item1, worst.Item2 / sim * 1000);
+        }
+
+        public JsonObject RealtimeJson()
+        {
+            var slow = Slowest();
+            return new JsonObject
+            {
+                ["locked"] = Realtime.Locked,
+                ["lag_ms"] = Math.Round(Realtime.LagMs, 2),
+                ["worst_lag_ms"] = Math.Round(Realtime.WorstLagMs, 2),
+                ["max_lag_ms"] = Realtime.MaxLagMs,
+                ["behind"] = Realtime.Behind,
+                ["behind_s"] = Math.Round(Realtime.BehindSeconds, 4),
+                ["slowest"] = new JsonObject { ["subsystem"] = slow.Subsystem, ["ms_per_sim_s"] = Math.Round(slow.MsPerSimSecond, 2) }
+            };
         }
 
         /// <summary>[d8-7] The board whose sketch stands at a breakpoint (the run waits for it), or null.</summary>

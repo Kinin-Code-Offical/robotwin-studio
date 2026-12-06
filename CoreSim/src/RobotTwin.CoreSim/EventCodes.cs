@@ -187,6 +187,12 @@ namespace RobotTwin.CoreSim
         public const string ArmGripFailed = "arm_grip_failed";
         public const string ArmProgramDone = "arm_program_done";
         public const string ArmPalletFull = "arm_pallet_full";
+        public const string HilConnected = "hil_connected";
+        public const string HilLost = "hil_lost";
+        public const string HilBack = "hil_back";
+        public const string HilSlow = "hil_slow";
+        public const string RealtimeBehind = "realtime_behind";
+        public const string RealtimeCaughtUp = "realtime_caught_up";
 
         /// <summary>Every code with a line in English on what it means.</summary>
         public static IReadOnlyDictionary<string, string> Descriptions { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -359,7 +365,13 @@ namespace RobotTwin.CoreSim
             [ArmIoMissing] = "An arm program uses an input or an output the arm does not have.",
             [ArmGripFailed] = "An arm's gripper did not get hold of its part in time.",
             [ArmProgramDone] = "An arm program came to its end.",
-            [ArmPalletFull] = "An arm filled its pallet pattern; the pallet is changed."
+            [ArmPalletFull] = "An arm filled its pallet pattern; the pallet is changed.",
+            [HilConnected] = "A real board on a serial line or TCP stands in for a world board: its pin writes drive the world, the world's inputs go to it.",
+            [HilLost] = "The real board in the loop sent nothing for half a second (unplugged, reset, or its sketch stopped polling).",
+            [HilBack] = "The real board in the loop is sending again after a silence.",
+            [HilSlow] = "The real board's echo round trip passed its limit; the value is the round trip in ms.",
+            [RealtimeBehind] = "The run locked to the wall clock fell behind it by more than its limit; the value is the lag in ms.",
+            [RealtimeCaughtUp] = "The run locked to the wall clock is back within its lag limit."
         };
 
         /// <summary>

@@ -64,6 +64,11 @@ report with its video, `diagnose` reproduces a problem, finds its cause and test
 | Answer a question about a world in one call: a recorded run, what happened, how far it can be trusted, a summary | `analysis.run`, `analysis.findings`, `analysis.reliability`, `analysis.summary` | `analysis_investigate` |
 | Find out why an experiment failed, or set two side by side | `experiment.diagnose`, `experiment.result` | `diagnosis_experiment`, `experiment_compare` |
 | Record sensors on one clock with the ground truth | `sensors.record` | `sensor_record` |
+| Put a real board in the loop over its serial line | `hil.connect` | `hardware_connect` |
+| The real boards in the loop, round trip and losses | `hil.status` | `hardware_status` |
+| Take a real board out of the loop | `hil.disconnect` | `hardware_disconnect` |
+| The computer's serial ports | `hil.ports` | `hardware_ports` |
+| Keep the run to the wall clock | `sim.realtime` | `sim_realtime` |
 | Set a real robot's recording beside the simulation (offset, error, lag, verdict) | `analysis.compare` | `validation_recording` |
 | Change a board's code, build it, test it in the world | `firmware.build` (messages by line), then `experiment.run` (`junit.xml`) | `firmware_build`, `experiment_run` |
 | Train a policy on a task written as JSON (world, observations, actions, reward, success) | Python `robotwin.task.load_task`, `evaluate`; `task_experiment` writes it as an experiment | – |

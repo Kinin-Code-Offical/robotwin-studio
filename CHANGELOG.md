@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **The run kept to the wall clock** (`sim.realtime`): while a real board is in the loop the run waits when it is ahead. When it falls behind it reports how far, for how long and which part of the step (firmware, circuit, mechanics) is slowest, with the events `realtime_behind` and `realtime_caught_up`. (hil-zaman)
+- **A real board in the loop over its serial line** (`hil.connect`, `hil.status`, `hil.disconnect`, `hil.ports`): an Arduino, ESP32 or Pico running a sketch with the new RobotWinHil library (`tools/hil/RobotWinHil`, a text protocol with checksums) stands in for a world board. Its pin writes drive the simulated motors and drivers, the simulated sensors' voltages go back to it, and an echo measures the line's round trip. Lost and damaged lines are counted and reported as events. An emulated Uno running the library's line-follower sketch drives the line-follower world over its serial port and follows the line. (hil-seri)
+
 ### Fixed
 
 - **"Çakışma" in English:** the world's interference check said "3 conflicts" and "1 conflicts"; it says "3 interferences" and "1 interference" now. A library's part IDs found in another library read "ID conflicts" ("1 ID conflict"), in Turkish "kimlik çakışması". The library manager's subtitle had no English at all ("4 kütüphane · 120 parts · 1 kapalı …"); it reads "Libraries: 4 · parts: 120 · disabled: 1 · ID conflicts: 0".
