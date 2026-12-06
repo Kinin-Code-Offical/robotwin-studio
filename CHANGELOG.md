@@ -121,6 +121,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Net lists in natural order:** the frequency response, DC sweep, Monte Carlo, nets panel and module dialog list U1.D2 before U1.D10 (they sorted letter by letter).
+- **Frequency axes on decades:** Bode, noise, parameter-sweep and part-response plots tick at 10 Hz, 100 Hz, 1 kHz … with 2…9 as fainter lines, instead of 31.62 Hz and 316.23 Hz; levels and angles read −0.5 dB, not −500 mdB.
 - **Circuit wiring by drag:** pressing on a pin and letting go on another draws the wire there; it used to stay half drawn and the next click anywhere threw it away.
 - **Rotate and mirror keep the wires on the pins** (R, Shift+R, X, Y), as a drag does; the wires used to stay behind and the circuit lost those connections without a word. A wire that could only follow over another pin stays put and the status line counts it.
 - **Circuit library drag:** a part dragged from the library onto the sheet is the one the drag started on (the list's selection no longer follows the pointer), and it lands where it was let go.

@@ -79,6 +79,9 @@ namespace RobotTwin.CoreSim.Design
             double abs = Math.Abs(value);
             // Solver residue (e.g. 1e-206 V on an undriven node) reads as zero.
             if (abs < 1e-15) return "0 " + unit;
+            // levels and angles take no prefix: −0.5 dB, not −500 mdB
+            if (unit.StartsWith("dB", StringComparison.Ordinal) || unit == "°" || unit == "%")
+                return Math.Round(value, abs >= 100 ? 0 : abs >= 10 ? 1 : 3).ToString("0.###", CultureInfo.InvariantCulture) + " " + unit;
             (string Prefix, double Scale)[] table =
             {
                 ("G", 1e9), ("M", 1e6), ("k", 1e3), ("", 1.0), ("m", 1e-3), ("µ", 1e-6), ("n", 1e-9), ("p", 1e-12)

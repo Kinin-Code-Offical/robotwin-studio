@@ -75,7 +75,7 @@ namespace RobotWin.Studio.Pages
             string? old = _mcNet.SelectedItem as string;
             _mcNet.Items.Clear();
             var netlist = W.Schematic.BuildNetlist(W.Library);
-            foreach (var n in netlist.Nets.Where(n => !n.IsGround).OrderBy(n => n.IsAutoNamed ? 1 : 0).ThenBy(n => n.Name, StringComparer.OrdinalIgnoreCase)) _mcNet.Items.Add(n.Name);
+            foreach (var n in netlist.Nets.Where(n => !n.IsGround).OrderBy(n => n.IsAutoNamed ? 1 : 0).ThenBy(n => n.Name, NaturalOrder.Comparer)) _mcNet.Items.Add(n.Name);
             int idx = old != null ? _mcNet.Items.IndexOf(old) : -1;
             if (idx < 0 && W.Simulation.ScopeProbes.FirstOrDefault(p => p?.Kind == ProbeKind.Voltage) is { } probe) idx = _mcNet.Items.IndexOf(probe.Name);
             _mcNet.SelectedIndex = idx >= 0 ? idx : (_mcNet.Items.Count > 0 ? 0 : -1);

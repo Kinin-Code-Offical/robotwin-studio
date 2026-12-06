@@ -34,6 +34,7 @@ namespace RobotWin.Studio.Pages
                 plot.Title = Lang.T($"Genlik, {axis} ekseni");
                 plot.XLabel = "f";
                 plot.XTickLabel = x => Hz(Math.Pow(10, x));
+                plot.LogX = true;
                 plot.Series.Add(new PlotSeries
                 {
                     Name = Lang.T("Genlik"), Unit = unit, Color = LinePlot.Palette[0],

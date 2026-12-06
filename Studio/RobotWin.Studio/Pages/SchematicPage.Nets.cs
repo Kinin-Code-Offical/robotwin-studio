@@ -98,7 +98,7 @@ namespace RobotWin.Studio.Pages
                                           || string.Equals(c.RefDes, q, StringComparison.CurrentCultureIgnoreCase));
             var shown = nets.Where(Hit)
                 .OrderBy(n => n.IsGround ? 0 : n.IsAutoNamed ? 2 : 1)
-                .ThenBy(n => n.Name, StringComparer.CurrentCultureIgnoreCase)
+                .ThenBy(n => n.Name, NaturalOrder.Comparer)
                 .ToList();
             _netsSummary.Text = Lang.T(q.Length == 0 ? $"{nets.Count} hat" : $"{shown.Count} / {nets.Count} hat");
             ListBoxItem? again = null;
@@ -128,7 +128,7 @@ namespace RobotWin.Studio.Pages
             if (_netPins == null) return;
             _netPins.Items.Clear();
             if (net == null) return;
-            foreach (var c in net.Connections.OrderBy(c => c.RefDes, StringComparer.OrdinalIgnoreCase).ThenBy(c => c.Pin, StringComparer.OrdinalIgnoreCase))
+            foreach (var c in net.Connections.OrderBy(c => c.RefDes, NaturalOrder.Comparer).ThenBy(c => c.Pin, NaturalOrder.Comparer))
             {
                 var part = W.Schematic.FindPart(c.RefDes);
                 string what = part != null ? W.Library.Find(part.PartId)?.Name ?? part.PartId : string.Empty;

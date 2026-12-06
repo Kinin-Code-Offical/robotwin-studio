@@ -77,12 +77,12 @@ namespace RobotWin.Studio.Pages
                 return f >= 1e6 ? (f / 1e6).ToString("0.##", CultureInfo.InvariantCulture) + " MHz" : f >= 1e3 ? (f / 1e3).ToString("0.##", CultureInfo.InvariantCulture) + " kHz" : f.ToString("0.##", CultureInfo.InvariantCulture) + " Hz";
             }
 
-            _acGain = new LinePlot { Title = "Kazanç (dB)", XLabel = "frekans", XTickLabel = Hz };
-            _acPhase = new LinePlot { Title = "Faz (°)", XLabel = "frekans", XTickLabel = Hz, Margin = new Thickness(8, 0, 0, 0) };
+            _acGain = new LinePlot { Title = "Kazanç (dB)", XLabel = "frekans", XTickLabel = Hz, LogX = true };
+            _acPhase = new LinePlot { Title = "Faz (°)", XLabel = "frekans", XTickLabel = Hz, LogX = true, Margin = new Thickness(8, 0, 0, 0) };
             Grid.SetColumn(_acPhase, 1);
             plots.Children.Add(_acGain);
             plots.Children.Add(_acPhase);
-            _acNoisePlot = new LinePlot { Title = "Gürültü (dBV/√Hz)", XLabel = "frekans", XTickLabel = Hz, Margin = new Thickness(0, 8, 0, 0) };
+            _acNoisePlot = new LinePlot { Title = "Gürültü (dBV/√Hz)", XLabel = "frekans", XTickLabel = Hz, LogX = true, Margin = new Thickness(0, 8, 0, 0) };
             Grid.SetRow(_acNoisePlot, 1);
             Grid.SetColumnSpan(_acNoisePlot, 2);
             plots.Children.Add(_acNoisePlot);
@@ -107,8 +107,8 @@ namespace RobotWin.Studio.Pages
             }
 
             string? keepSource = _acSource.SelectedItem as string, keepOut = _acOut.SelectedItem as string;
-            _acSource.ItemsSource = compiled.Circuit.Devices.OfType<VoltageSource>().Select(d => d.Id).OrderBy(x => x, StringComparer.CurrentCulture).ToList();
-            var nets = compiled.NodeByNet.Keys.OrderBy(x => x, StringComparer.CurrentCulture).ToList();
+            _acSource.ItemsSource = compiled.Circuit.Devices.OfType<VoltageSource>().Select(d => d.Id).OrderBy(x => x, NaturalOrder.Comparer).ToList();
+            var nets = compiled.NodeByNet.Keys.OrderBy(x => x, NaturalOrder.Comparer).ToList();
             _acOut.ItemsSource = nets;
             _acRef.ItemsSource = new[] { "GND" }.Concat(nets.Where(n => !string.Equals(n, "GND", StringComparison.OrdinalIgnoreCase))).ToList();
             _acSource.SelectedItem = keepSource != null && _acSource.Items.Contains(keepSource) ? keepSource : _acSource.Items.Count > 0 ? _acSource.Items[0] : null;

@@ -38,7 +38,7 @@ namespace RobotWin.Studio.Shell
 
             var defaults = new HashSet<string>(ModuleBuilder.Create(design, library).Ports.Select(p => p.Net), StringComparer.OrdinalIgnoreCase);
             var list = new StackPanel();
-            foreach (var net in design.BuildNetlist(library).Nets.OrderBy(n => n.IsAutoNamed).ThenBy(n => n.Name, StringComparer.OrdinalIgnoreCase))
+            foreach (var net in design.BuildNetlist(library).Nets.OrderBy(n => n.IsAutoNamed).ThenBy(n => n.Name, NaturalOrder.Comparer))
             {
                 var cb = new CheckBox
                 {

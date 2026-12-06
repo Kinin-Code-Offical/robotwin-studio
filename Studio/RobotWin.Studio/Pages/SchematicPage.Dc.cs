@@ -116,10 +116,10 @@ namespace RobotWin.Studio.Pages
             string? keepSource = _dcSource.SelectedItem as string;
             var keepNets = _dcNets.SelectedItems.Cast<string>().ToList();
             _dcSource.ItemsSource = DcByPart
-                ? W.Schematic.Parts.Where(p => ParameterSweep.Sweepable(p, W.Library).Any()).Select(p => p.RefDes).OrderBy(x => x, StringComparer.CurrentCulture).ToList()
-                : DcSweep.Sweepable(compiled).Select(d => d.Id).OrderBy(x => x, StringComparer.CurrentCulture).ToList();
+                ? W.Schematic.Parts.Where(p => ParameterSweep.Sweepable(p, W.Library).Any()).Select(p => p.RefDes).OrderBy(x => x, NaturalOrder.Comparer).ToList()
+                : DcSweep.Sweepable(compiled).Select(d => d.Id).OrderBy(x => x, NaturalOrder.Comparer).ToList();
             var nets = compiled.Netlist.Nets.Where(n => !n.IsGround).Select(n => n.Name).Where(compiled.NodeByNet.ContainsKey)
-                .OrderBy(x => x, StringComparer.CurrentCulture).ToList();
+                .OrderBy(x => x, NaturalOrder.Comparer).ToList();
             _dcNets.ItemsSource = nets;
             _dcSource.SelectedItem = keepSource != null && _dcSource.Items.Contains(keepSource) ? keepSource : _dcSource.Items.Count > 0 ? _dcSource.Items[0] : null;
             var pick = keepNets.Where(nets.Contains).ToList();
@@ -231,6 +231,7 @@ namespace RobotWin.Studio.Pages
                 var sweep = DcSweep.Run(compiled, source, from, to, (int)Math.Round(count), nets);
                 _dcPlot.XLabel = Shell.Lang.T("kaynak (V)");
                 _dcPlot.XTickLabel = null;
+                _dcPlot.LogX = false;
                 _dcPlot.Series.Clear();
                 int k = 0;
                 foreach (var n in nets)
@@ -284,6 +285,7 @@ namespace RobotWin.Studio.Pages
                 if (_dcCurrent?.IsChecked == true && sweep.PartCurrent.Any(double.IsFinite))
                     _dcPlot.Series.Add(new PlotSeries { Name = $"{part.RefDes} akımı", Unit = "A", X = x, Y = sweep.PartCurrent.Select(Math.Abs).ToArray(), Color = LinePlot.Palette[k % LinePlot.Palette.Length], Dashed = true });
                 _dcPlot.XLabel = part.RefDes + " " + Shell.Lang.T(def.Label) + (unit.Length > 0 ? " (" + unit + ")" : string.Empty);
+                _dcPlot.LogX = decades;
                 _dcPlot.XTickLabel = decades ? v => SiValue.Format(Math.Pow(10, v), unit) : v => SiValue.Format(v, unit);
                 _dcPlot.View = null;
                 _dcPlot.Refresh();

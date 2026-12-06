@@ -56,6 +56,9 @@ namespace RobotWin.Studio.Analysis
         /// <summary>[ac] How an x tick is written (a Bode plot's x is log₁₀ f, its ticks read as 100 Hz, 1 kHz …); null: the number.</summary>
         public Func<double, string>? XTickLabel { get; set; }
 
+        /// <summary>The x values are log₁₀ of the quantity: ticks fall on decades (1, 10, 100 …) with 2…9 as plain grid lines.</summary>
+        public bool LogX { get; set; }
+
         /// <summary>Time cursor (vertical line), or null.</summary>
         public new double? Cursor { get; set; }   // the time line on the plot (not the mouse pointer)
 
@@ -257,14 +260,18 @@ namespace RobotWin.Studio.Analysis
             if (!double.IsFinite(y0) || !double.IsFinite(r0)) return;
             if (x1 <= x0) x1 = x0 + 1;
 
-            var area = new Rect(64, Title.Length > 0 ? 24 : 10, Math.Max(10, w - 76 - (twin ? 56 : 0)), Math.Max(10, h - (Title.Length > 0 ? 24 : 10) - 46));
+            // the left margin as wide as the widest y label (a noise density's "−198 dBV/√Hz" was cut off at 64 px)
+            string unit = units.Count >= 1 && (units.Count == 1 || twin) ? units[0] : string.Empty;
+            double top = Title.Length > 0 ? 24 : 10, plotH = Math.Max(10, h - top - 46);
+            var yTicks = Ticks(y0, y1, Math.Max(2, (int)(plotH / 40))).ToList();
+            double left = Math.Max(64, yTicks.Select(v => T(SiValue.Format(v, unit), text, 11.5).Width).DefaultIfEmpty(0).Max() + 12);
+            var area = new Rect(left, top, Math.Max(10, w - left - 12 - (twin ? 56 : 0)), plotH);
             double X(double v) => area.Left + (v - x0) / (x1 - x0) * area.Width;
             double Y(double v) => area.Bottom - (v - y0) / (y1 - y0) * area.Height;
             double YR(double v) => area.Bottom - (v - r0) / (r1 - r0) * area.Height;
             Func<double, double> YOf(PlotSeries s) => twin && s.Unit == units[1] ? YR : Y;
 
-            string unit = units.Count >= 1 && (units.Count == 1 || twin) ? units[0] : string.Empty;
-            foreach (double v in Ticks(y0, y1, Math.Max(2, (int)(area.Height / 40))))
+            foreach (double v in yTicks)
             {
                 dc.DrawLine(grid, new Point(area.Left, Y(v)), new Point(area.Right, Y(v)));
                 var ft = T(SiValue.Format(v, unit), text, 11.5);
@@ -280,8 +287,18 @@ namespace RobotWin.Studio.Analysis
                 }
             }
 
-            foreach (double v in Ticks(x0, x1, Math.Max(2, (int)(area.Width / 90))))
+            var minorBrush = grid.Brush.Clone();
+            minorBrush.Opacity = 0.45;
+            var minor = new Pen(minorBrush, 1);
+            int xCount = Math.Max(2, (int)(area.Width / 90));
+            foreach (var (v, major) in LogX ? LogTicks(x0, x1, xCount) : Ticks(x0, x1, xCount).Select(t => (t, true)))
             {
+                if (!major)
+                {
+                    dc.DrawLine(minor, new Point(X(v), area.Top), new Point(X(v), area.Bottom));
+                    continue;
+                }
+
                 dc.DrawLine(grid, new Point(X(v), area.Top), new Point(X(v), area.Bottom));
                 var ft = T(XTickLabel?.Invoke(v) ?? v.ToString("0.###", CultureInfo.InvariantCulture), text, 11.5);
                 dc.DrawText(ft, new Point(X(v) - ft.Width / 2, area.Bottom + 4));
@@ -458,6 +475,28 @@ namespace RobotWin.Studio.Analysis
 
             geo.Freeze();
             dc.DrawGeometry(null, pen, geo);
+        }
+
+        /// <summary>
+        /// Ticks on a log₁₀ axis over [a, b]: decades labelled, 2…9 between them as unlabelled lines; under two decades 2 and 5
+        /// are labelled too; over count decades only every n-th decade, without the lines between.
+        /// </summary>
+        public static IEnumerable<(double X, bool Major)> LogTicks(double a, double b, int count)
+        {
+            double span = b - a;
+            int step = Math.Max(1, (int)Math.Ceiling(span / Math.Max(1, count)));
+            bool fine = span < 2;
+            for (int d = (int)Math.Floor(a); d <= (int)Math.Ceiling(b); d++)
+            {
+                for (int m = 1; m <= 9; m++)
+                {
+                    if (step > 1 && m > 1) break;
+                    double x = d + Math.Log10(m);
+                    if (x < a - 1e-9 || x > b + 1e-9) continue;
+                    bool major = m == 1 ? ((d % step) + step) % step == 0 : fine && (m == 2 || m == 5);
+                    yield return (x, major);
+                }
+            }
         }
 
         /// <summary>Round tick values (1, 2, 5 × 10ⁿ) covering [a, b].</summary>

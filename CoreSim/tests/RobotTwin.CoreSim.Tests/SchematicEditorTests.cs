@@ -193,6 +193,14 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
+        public void NetNamesSortNaturally()
+        {
+            var names = new List<string> { "U1.D10", "U1.D2", "GND", "u1.d1", "U1.A0", "R10", "R9" };
+            names.Sort(NaturalOrder.Comparer);
+            Assert.Equal(new[] { "GND", "R9", "R10", "U1.A0", "u1.d1", "U1.D2", "U1.D10" }, names);
+        }
+
+        [Fact]
         public void MoveWithoutRubberBandLeavesWiresBehind()
         {
             var sch = LedLoop();

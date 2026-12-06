@@ -1233,7 +1233,7 @@ namespace RobotTwin.CoreSim.Formats
 
             // Connector, or nothing electrical fits: a passive N-pin header-like part.
             bool isConnector = candidates.Any(c => c.PartId == "#connector");
-            var numbers = pins.Select(p => p.Number).OrderBy(n => n, NaturalComparer.Instance).ToList();
+            var numbers = pins.Select(p => p.Number).OrderBy(n => n, NaturalOrder.Comparer).ToList();
             int count = numbers.Count;
             bool terminal = words.Any("screw", "terminal", "terminalblock", "klemens");
             string? genericId = terminal && TerminalSizes.Contains(count) ? "terminal-" + count.ToString(CultureInfo.InvariantCulture)
@@ -1734,7 +1734,7 @@ namespace RobotTwin.CoreSim.Formats
             }
 
             // 3. fallbacks
-            var free = pins.Where(p => !used.Contains(p)).OrderBy(p => p.Number, NaturalComparer.Instance).ToList();
+            var free = pins.Where(p => !used.Contains(p)).OrderBy(p => p.Number, NaturalOrder.Comparer).ToList();
             var open = def.Pins.Where(p => !map.ContainsKey(p.Name)).ToList();
             if (open.Count > 0)
             {
@@ -2072,40 +2072,6 @@ namespace RobotTwin.CoreSim.Formats
             }
 
             return file;
-        }
-
-        /// <summary>Orders pin numbers naturally: "2" before "10", "A2" before "A10".</summary>
-        private sealed class NaturalComparer : IComparer<string>
-        {
-            public static readonly NaturalComparer Instance = new NaturalComparer();
-
-            public int Compare(string? x, string? y)
-            {
-                x ??= string.Empty;
-                y ??= string.Empty;
-                int i = 0, j = 0;
-                while (i < x.Length && j < y.Length)
-                {
-                    if (char.IsDigit(x[i]) && char.IsDigit(y[j]))
-                    {
-                        int si = i, sj = j;
-                        while (i < x.Length && char.IsDigit(x[i])) i++;
-                        while (j < y.Length && char.IsDigit(y[j])) j++;
-                        string a = x.Substring(si, i - si).TrimStart('0'), b = y.Substring(sj, j - sj).TrimStart('0');
-                        int c = a.Length != b.Length ? a.Length.CompareTo(b.Length) : string.CompareOrdinal(a, b);
-                        if (c != 0) return c;
-                    }
-                    else
-                    {
-                        int c = char.ToUpperInvariant(x[i]).CompareTo(char.ToUpperInvariant(y[j]));
-                        if (c != 0) return c;
-                        i++;
-                        j++;
-                    }
-                }
-
-                return (x.Length - i).CompareTo(y.Length - j);
-            }
         }
 
         // ================================================================== whole libraries
