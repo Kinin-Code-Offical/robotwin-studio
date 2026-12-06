@@ -63,6 +63,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Radio obstacles shadow by diffraction round their own shape.** A box, cylinder or ball between two radios is a screen in Fresnel–Kirchhoff diffraction: waves bend round its edges (a single metal edge follows ITU-R P.526 within 0.2 dB), a narrow steel door shadows less than its own 20 dB, a part small beside the 12 cm wave takes little, and parts under 3 cm are no longer left out. (e-radyo-engel)
 - **A running world waits less for the window:** each frame now only copies what it shows from the run while it holds the simulation back (cable currents, heat and ropes, sensor readings, where the cameras look, radio links, the feeder's cartons and the light beams) and builds its 3D models after letting it go, so the simulation goes on meanwhile. Camera frames are drawn outside that hold too, and a render pass the window runs late no longer holds it. Measured with `--bench` on nine templates, the simulation's wait per second fell from 16–137 ms to 8–22 ms (sensor rover 137 → 19, camera line follower 85 → 8, production line 30 → 15, line follower 38 → 11). `--bench` also lists what held it.
 
 ## [0.13.0] - 2026-12-06 (Early access)

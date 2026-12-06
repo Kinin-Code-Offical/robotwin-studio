@@ -447,7 +447,7 @@ Her bulgu önce bir testle doğrulandı, sonra düzeltildi (`SharedPhysicsTests`
 Bilinçli olarak kalan sınırlar:
 
 - Isıl genleşme yoktur.
-- Radyo engeli bir kutudur; 3 cm'den küçük parçalar gölgelemez.
+- Radyo engeli kutu, silindir ya da küredir; model dosyasından gelen gövde sınır kutusuyla gölgeler. Yansıma yoktur.
 - Esnek gövdenin çerçevesi (ROS, odometri) kenetli kök ucudur; nesnenin poz noktasıyla aynı. Bu bir seçim.
 - Modbus TCP sunucusu yalnız uygulamada çalışır.
 - Sıvının sıcaklığı akmazlığını ve yoğunluğunu değiştirmez, kaynamaz.

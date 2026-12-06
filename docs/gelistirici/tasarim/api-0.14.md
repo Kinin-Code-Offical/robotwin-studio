@@ -174,6 +174,8 @@ Yol haritasında: `deney-csv-karsilastirma` (P1).
 
 ### Radyo engelinde gerçek biçim {#e-radyo-engel}
 
+Durum: kısmen (6 Aralık). Kutu, silindir, küre ve kenar kırınımı, küçük parça hepsi tek Babinet perdesinden. Kalan: model dosyasından gelen gövde sınır kutusuyla gölgeler (dışbükey parçalarına ayrılmadı); orta yoldaki simetrik küçük engel arkasında Arago parlaklığı kalır (gerçek, nokta anten varsayımı).
+
 Yol haritasında: `e-radyo-engel` (P3). Bugün radyo engeli parçanın kutusu ve 3 cm'den küçük parçalar gölge yapmıyor.
 
 - Engel parçanın kendi fizik şekli (silindir, küre, birleşik gövde, dışbükey parçalar).

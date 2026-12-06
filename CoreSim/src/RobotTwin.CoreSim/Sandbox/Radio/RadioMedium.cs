@@ -182,7 +182,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 var o = Propagation.Obstacles[i];
                 var t = o.Turn;
                 if ((c - o.Center).LengthSquared < 1e-8 && Math.Abs(Math.Abs(t.W * turn.W + t.X * turn.X + t.Y * turn.Y + t.Z * turn.Z) - 1) < 1e-9) continue;
-                Propagation.Obstacles[i] = new RadioObstacle(c, o.HalfSize, turn, o.LossDb, o.OpaqueToInfrared, o.Name);
+                Propagation.Obstacles[i] = o.Moved(c, turn);
             }
         }
 

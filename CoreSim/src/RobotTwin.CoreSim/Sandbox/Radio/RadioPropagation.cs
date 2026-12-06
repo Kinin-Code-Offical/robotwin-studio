@@ -20,20 +20,33 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         Infrared
     }
 
+    /// <summary>[e-radyo-engel] The shape an obstacle shadows the radios with.</summary>
+    public enum RadioObstacleShape
+    {
+        Box,
+
+        /// <summary>A cylinder about its own Z: radius <c>HalfSize.X</c>, half height <c>HalfSize.Z</c>.</summary>
+        Cylinder,
+
+        /// <summary>A ball of radius <c>HalfSize.X</c>.</summary>
+        Sphere
+    }
+
     /// <summary>
-    /// An attenuating box between radios: a world obstacle or a mechanical body. The box
+    /// An attenuating body between radios: a world obstacle or a mechanical body. The box
     /// is axis aligned in its own frame, turned by <see cref="Turn"/> (a yaw about Z for a box
     /// standing on the floor; [shared] any turn for a body the physics has tipped or tumbling).
+    /// [e-radyo-engel] It shadows with its own <see cref="Shape"/>: <see cref="RadioPropagation"/> diffracts the waves round it.
     /// </summary>
     public readonly struct RadioObstacle
     {
-        public RadioObstacle(Vec3 center, Vec3 halfSize, double yawRad, double lossDb, bool opaqueToInfrared = true, string name = "")
-            : this(center, halfSize, Quat.FromYaw(yawRad), lossDb, opaqueToInfrared, name)
+        public RadioObstacle(Vec3 center, Vec3 halfSize, double yawRad, double lossDb, bool opaqueToInfrared = true, string name = "", RadioObstacleShape shape = RadioObstacleShape.Box)
+            : this(center, halfSize, Quat.FromYaw(yawRad), lossDb, opaqueToInfrared, name, shape)
         {
         }
 
         /// <summary>[shared] A box turned every way (a body's orientation).</summary>
-        public RadioObstacle(Vec3 center, Vec3 halfSize, Quat turn, double lossDb, bool opaqueToInfrared = true, string name = "")
+        public RadioObstacle(Vec3 center, Vec3 halfSize, Quat turn, double lossDb, bool opaqueToInfrared = true, string name = "", RadioObstacleShape shape = RadioObstacleShape.Box)
         {
             Center = center;
             HalfSize = halfSize;
@@ -41,6 +54,39 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             LossDb = lossDb;
             OpaqueToInfrared = opaqueToInfrared;
             Name = name;
+            Shape = shape;
+        }
+
+        public RadioObstacleShape Shape { get; }
+
+        /// <summary>The same obstacle moved and turned.</summary>
+        public RadioObstacle Moved(Vec3 center, Quat turn) => new RadioObstacle(center, HalfSize, turn, LossDb, OpaqueToInfrared, Name, Shape);
+
+        /// <summary>[e-radyo-engel] How far the shape reaches from its centre along a unit direction (its support).</summary>
+        public double Support(Vec3 u)
+        {
+            switch (Shape)
+            {
+                case RadioObstacleShape.Sphere:
+                    return HalfSize.X;
+                case RadioObstacleShape.Cylinder:
+                {
+                    double c = Math.Abs(u.Dot(Turn.Rotate(Vec3.UnitZ)));
+                    return c * HalfSize.Z + HalfSize.X * Math.Sqrt(Math.Max(0, 1 - c * c));
+                }
+
+                default:
+                    return Math.Abs(u.Dot(Turn.Rotate(Vec3.UnitX))) * HalfSize.X + Math.Abs(u.Dot(Turn.Rotate(Vec3.UnitY))) * HalfSize.Y
+                        + Math.Abs(u.Dot(Turn.Rotate(Vec3.UnitZ))) * HalfSize.Z;
+            }
+        }
+
+        /// <summary>Distance from a point to the obstacle's box (0 inside).</summary>
+        public double DistanceTo(Vec3 p)
+        {
+            var l = ToLocal(p);
+            double dx = Math.Max(0, Math.Abs(l.X) - HalfSize.X), dy = Math.Max(0, Math.Abs(l.Y) - HalfSize.Y), dz = Math.Max(0, Math.Abs(l.Z) - HalfSize.Z);
+            return Math.Sqrt(dx * dx + dy * dy + dz * dz);
         }
 
         public Vec3 Center { get; }
@@ -52,7 +98,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         /// <summary>Its turn about Z (rad).</summary>
         public double YawRad => Math.Atan2(2 * (Turn.W * Turn.Z + Turn.X * Turn.Y), 1 - 2 * (Turn.Y * Turn.Y + Turn.Z * Turn.Z));
 
-        /// <summary>Extra path loss when the direct ray passes through the box (2.4 GHz).</summary>
+        /// <summary>Loss of the waves that pass through the body itself (2.4 GHz); round its edges they are diffracted.</summary>
         public double LossDb { get; }
 
         public bool OpaqueToInfrared { get; }
@@ -93,9 +139,12 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
 
     /// <summary>
     /// 2.4 GHz propagation: free-space loss up to a reference distance, log-distance beyond
-    /// it (exponent ≈ 2 open space, 2.7 home, 3 office, 3.5 cluttered), plus a fixed loss per
-    /// obstacle on the direct ray and slow log-normal shadow fading that is a deterministic
+    /// it (exponent ≈ 2 open space, 2.7 home, 3 office, 3.5 cluttered), plus the shadow of each
+    /// obstacle near the direct ray and slow log-normal shadow fading that is a deterministic
     /// function of the link, the seed and time (identical runs give identical RSSI traces).
+    /// [e-radyo-engel] An obstacle's shadow is Fresnel–Kirchhoff diffraction by its outline seen from the ray: the part of the
+    /// first Fresnel zones it covers is lost but for what passes through the body itself; the waves bend round its edges
+    /// (a single edge follows ITU-R P.526's knife edge), and a part small beside the wavelength takes little.
     /// </summary>
     public sealed class RadioPropagation
     {
@@ -121,6 +170,11 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
 
         /// <summary>Arena walls: a ray that leaves the arena through them loses this much (dB).</summary>
         public double PerimeterWallLossDb { get; set; } = 10.0;
+
+        /// <summary>[e-radyo-engel] The floor's height: an obstacle standing on it lets no waves under it.</summary>
+        public double GroundZ { get; set; } = 0;
+
+        public bool HasGround { get; set; } = true;
 
         public double ArenaHalfWidth { get; set; } = double.PositiveInfinity;
         public double ArenaHalfDepth { get; set; } = double.PositiveInfinity;
@@ -149,16 +203,16 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             return FreeSpaceLossDb(d0, FrequencyHz) + 10.0 * PathLossExponent * Math.Log10(d / d0);
         }
 
-        /// <summary>Loss of the obstacles crossed by the direct ray a→b (dB).</summary>
+        /// <summary>Loss of the obstacles near the direct ray a→b (dB); <paramref name="crossed"/> counts those it passes through.</summary>
         public double ObstacleLossDb(Vec3 a, Vec3 b, out int crossed)
         {
             crossed = 0;
             double loss = 0;
             foreach (var o in Obstacles)
             {
-                if (!o.Blocks(a, b)) continue;
-                loss += o.LossDb;
-                crossed++;
+                double l = ShadowDb(o, a, b, out bool through);
+                loss += l;
+                if (through) crossed++;
             }
 
             bool insideA = Math.Abs(a.X) <= ArenaHalfWidth && Math.Abs(a.Y) <= ArenaHalfDepth;
@@ -171,6 +225,66 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
 
             return loss;
         }
+
+        /// <summary>
+        /// [e-radyo-engel] One obstacle's shadow on the ray a→b (dB). Its outline seen along the ray, as a rectangle at the point of
+        /// the ray nearest it (to the floor when it stands there), is a screen in Fresnel–Kirchhoff diffraction: by Babinet the
+        /// field is 1 − (1 − τ)·A, A the field the rectangle alone would let through and τ the body's own transmission. Next to an
+        /// end (within half a wavelength) the near field is not diffraction: there the body only counts when the ray passes it.
+        /// </summary>
+        public double ShadowDb(RadioObstacle o, Vec3 a, Vec3 b, out bool through)
+        {
+            through = false;
+            if (o.Contains(a) || o.Contains(b)) return 0;
+            var ray = b - a;
+            double len = ray.Length;
+            if (len < 1e-6) return 0;
+            var dir = ray / len;
+            double lambda = SpeedOfLight / FrequencyHz;
+            double tau = Math.Pow(10, -Math.Max(0, o.LossDb) / 20);
+            if (o.DistanceTo(a) < lambda / 2 || o.DistanceTo(b) < lambda / 2)
+            {
+                through = o.Blocks(a, b);
+                return through ? o.LossDb : 0;
+            }
+
+            double t = Math.Max(1e-3 * len, Math.Min(len * (1 - 1e-3), (o.Center - a).Dot(dir)));
+            double d1 = t, d2 = len - t;
+            var ev = Vec3.UnitZ - dir * dir.Z;
+            if (ev.Length < 1e-6) ev = Vec3.UnitX - dir * dir.X;
+            ev = ev.Normalized();
+            var eh = dir.Cross(ev);
+            var c = o.Center - (a + dir * t);
+            double ch = c.Dot(eh), cv = c.Dot(ev), sh = o.Support(eh), sv = o.Support(ev);
+            if (o.Shape == RadioObstacleShape.Sphere)
+            {
+                sh *= Math.Sqrt(Math.PI) / 2;   // the disc as the square of its area
+                sv *= Math.Sqrt(Math.PI) / 2;
+            }
+
+            double k = Math.Sqrt(2 * (d1 + d2) / (lambda * d1 * d2));
+            double h1 = (ch - sh) * k, h2 = (ch + sh) * k, v1 = (cv - sv) * k, v2 = (cv + sv) * k;
+            bool standing = HasGround && o.Center.Z - o.Support(Vec3.UnitZ) <= GroundZ + 0.005;
+            if (standing) v1 = double.NegativeInfinity;   // nothing passes under it
+            through = h1 < 0 && h2 > 0 && v1 < 0 && v2 > 0;
+            double gh = Math.Max(0, Math.Max(h1, -h2)), gv = Math.Max(0, Math.Max(v1, -v2));
+            double gap = Math.Sqrt(gh * gh + gv * gv);
+            if (gap >= 8) return 0;   // far outside the first Fresnel zones
+            double window = gap <= 6 ? 1 : (8 - gap) / 2;
+            var (ar, ai) = Fresnel.Span(h1, h2);
+            var (br, bi) = Fresnel.Span(v1, v2);
+            // A = (j/2)·(ar − j·ai)·(br − j·bi)
+            double pr = ar * br - ai * bi, pi = -(ar * bi + ai * br);
+            double aRe = -pi / 2, aIm = pr / 2;
+            double s = (1 - tau) * window;
+            double eRe = 1 - s * aRe, eIm = -s * aIm;
+            double mag = Math.Sqrt(eRe * eRe + eIm * eIm);
+            return Math.Max(0, -20 * Math.Log10(Math.Max(1e-12, mag)));
+        }
+
+        /// <summary>ITU-R P.526 knife-edge diffraction loss J(ν) (dB), 0 for ν ≤ −0.78.</summary>
+        public static double KnifeEdgeDb(double nu) =>
+            nu <= -0.78 ? 0 : 6.9 + 20 * Math.Log10(Math.Sqrt((nu - 0.1) * (nu - 0.1) + 1) + nu - 0.1);
 
         /// <summary>Shadow fading of a link at a time (dB): Gaussian, σ = <see cref="ShadowingSigmaDb"/>, smooth in time, symmetric in the two ends.</summary>
         public double FadingDb(string endA, string endB, double time)
@@ -214,6 +328,54 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             double ber = FskBitErrorRate(snr);
             double per = 1.0 - Math.Pow(1.0 - ber, Math.Max(1, bits));
             return Math.Max(0.0, Math.Min(1.0, per));
+        }
+    }
+
+    /// <summary>[e-radyo-engel] Fresnel integrals C(x) = ∫₀ˣ cos(πt²/2) dt and S(x) = ∫₀ˣ sin(πt²/2) dt.</summary>
+    public static class Fresnel
+    {
+        public static (double C, double S) Integrals(double x)
+        {
+            if (double.IsPositiveInfinity(x)) return (0.5, 0.5);
+            if (double.IsNegativeInfinity(x)) return (-0.5, -0.5);
+            double ax = Math.Abs(x), c, s;
+            if (ax <= 3)
+            {
+                // power series in z = πx²/2: C = x·Σ (−1)ⁿ z²ⁿ/((2n)!(4n+1)), S = x·Σ (−1)ⁿ z²ⁿ⁺¹/((2n+1)!(4n+3))
+                double z = Math.PI * ax * ax / 2, p = 1;
+                c = 0;
+                s = 0;
+                for (int i = 0; i < 200; i++)
+                {
+                    double term = p / (2 * i + 1) * ((i & 2) == 0 ? 1 : -1);
+                    if ((i & 1) == 0) c += term;
+                    else s += term;
+                    p *= z / (i + 1);
+                    if (p < 1e-18 && i > z) break;
+                }
+
+                c *= ax;
+                s *= ax;
+            }
+            else
+            {
+                double w = Math.PI * ax * ax, w2 = 1 / (w * w);
+                double f = (1 - 3 * w2 + 105 * w2 * w2 - 10395 * w2 * w2 * w2) / (Math.PI * ax);
+                double g = (1 - 15 * w2 + 945 * w2 * w2 - 135135 * w2 * w2 * w2) / (Math.PI * Math.PI * ax * ax * ax);
+                double z = w / 2, sn = Math.Sin(z), cs = Math.Cos(z);
+                c = 0.5 + f * sn - g * cs;
+                s = 0.5 - f * cs - g * sn;
+            }
+
+            return x < 0 ? (-c, -s) : (c, s);
+        }
+
+        /// <summary>(C(b) − C(a), S(b) − S(a)).</summary>
+        public static (double C, double S) Span(double a, double b)
+        {
+            var (ca, sa) = Integrals(a);
+            var (cb, sb) = Integrals(b);
+            return (cb - ca, sb - sa);
         }
     }
 

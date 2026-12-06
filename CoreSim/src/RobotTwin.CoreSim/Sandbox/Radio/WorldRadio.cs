@@ -89,8 +89,11 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 double loss = RadioLossDb(o);   // [shared] "steel" shadowed as plastic (2 dB) while "çelik" blocked 20
                 double sx = o.SizeX, sy = o.Shape == "wheel" || o.Shape == "cylinder" || o.Shape == "sphere" ? o.SizeX : o.SizeY;
                 double sz = o.Shape == "wheel" || o.Shape == "sphere" ? o.SizeX : o.SizeZ;
-                if (Math.Max(sx, Math.Max(sy, sz)) < 0.03) continue;   // small parts do not shadow 12 cm waves
-                var box = new RadioObstacle(o.Pose.Position + new Vec3(0, 0, sz / 2), new Vec3(sx / 2, sy / 2, sz / 2), o.Pose.Yaw * Math.PI / 180, loss, true, o.Name);
+                // [e-radyo-engel] a small part shadows little, by its own size beside the 12 cm wave (the diffraction gives it);
+                // a speck under 2 mm is left out
+                if (Math.Max(sx, Math.Max(sy, sz)) < 0.002) continue;
+                var shape = o.Shape == "sphere" ? RadioObstacleShape.Sphere : o.Shape == "cylinder" ? RadioObstacleShape.Cylinder : RadioObstacleShape.Box;
+                var box = new RadioObstacle(o.Pose.Position + new Vec3(0, 0, sz / 2), new Vec3(sx / 2, sy / 2, sz / 2), o.Pose.Yaw * Math.PI / 180, loss, true, o.Name, shape);
                 if (position == null || o.IsStatic)
                 {
                     m.Propagation.Obstacles.Add(box);

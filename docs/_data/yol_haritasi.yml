@@ -5323,9 +5323,11 @@ asamalar:
     alan: Sensörler
     oncelik: P3
     kim: Test ve API oturumu
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Sandbox/Radio/RadioPropagation.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/RadioDiffractionTests.cs
     eski: Radyo engeli bir
-    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık: engel kendi biçimiyle (kutu, silindir, küre) Fresnel–Kirchhoff + Babinet perdesi; kenar ITU-R P.526 bıçak kenarına 0,2 dB içinde, 1 cm çubuk 0,2 dB, radyonun 10 cm önündeki 30 cm levha 6,8 dB, 80 cm çelik kapı 14 dB. Model dosyasından gelen gövde (birleşik/dışbükey parçalar) sınır kutusuyla gölgeler.'
   - id: d11-12
     baslik: Sensör füzyonu ve gelişmiş algılama simülasyonları
     ayrinti: Duruş füzyonu deneyi var; GPS/IMU Kalman süzgeci, SLAM ve nesne algılama yok.

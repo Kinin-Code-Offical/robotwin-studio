@@ -578,7 +578,7 @@ namespace RobotTwin.CoreSim.Tests
 
         /// <summary>
         /// [shared] A body shadows the radios where the physics has it now, turned as it is: a steel door moved between two radios
-        /// blocks 20 dB of their ray, knocked over it no longer does, and a steel body named in English shadows as one named in
+        /// shadows their ray (less than its own 20 dB: the waves bend round its edges), knocked over it no longer does, and a steel body named in English shadows as one named in
         /// Turkish.
         /// </summary>
         [Fact]
@@ -594,11 +594,12 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(0, m.Propagation.ObstacleLossDb(a, b, out _), 6);
             at = Vec3.Zero;   // the door swings shut between them
             m.Advance(0.02, 0.01);
-            Assert.Equal(20, m.Propagation.ObstacleLossDb(a, b, out int crossed), 6);
+            Assert.InRange(m.Propagation.ObstacleLossDb(a, b, out int crossed), 8, 20);
             Assert.Equal(1, crossed);
             turn = Quat.FromAxisAngle(Vec3.UnitX, Math.PI / 2);   // knocked over: it lies flat, below the ray
             m.Advance(0.03, 0.01);
-            Assert.Equal(0, m.Propagation.ObstacleLossDb(a, b, out _), 6);
+            Assert.InRange(m.Propagation.ObstacleLossDb(a, b, out crossed), 0, 1);
+            Assert.Equal(0, crossed);
             foreach (var name in new[] { "steel", "çelik", "Aluminium", "alüminyum" })
                 Assert.Equal(20, RobotTwin.CoreSim.Sandbox.Radio.WorldRadio.RadioLossDb(w.AddBody("box", 0.1, 0.1, 0.1, new WorldPose(), name)), 6);
             Assert.Equal(4, RobotTwin.CoreSim.Sandbox.Radio.WorldRadio.RadioLossDb(w.AddBody("box", 0.1, 0.1, 0.1, new WorldPose(), "wood")), 6);

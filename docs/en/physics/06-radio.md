@@ -17,13 +17,21 @@ L(d) = 20\log_{10}\!\left(\frac{4\pi d_0 f}{c}\right) + 10\,n\,\log_{10}\!\left(
 | Office | 3.0 |
 | Cluttered | 3.5 |
 
-| Obstacle (crossed by the direct ray) | Extra loss |
+| Obstacle (waves passing through the body itself) | Loss through it |
 | --- | --- |
 | Wood, MDF | 4 dB |
 | Plastic body | 2 dB |
 | Carbon | 12 dB |
 | Metal (steel, aluminium) | 20 dB |
 | Arena walls, world obstacles | 5 dB |
+
+An obstacle's shadow is diffraction by its own outline (box, cylinder or ball) as seen from the ray, Fresnel–Kirchhoff with Babinet's principle: the outline is a screen at the point of the ray nearest it, and the field behind it is
+
+```math
+\frac{E}{E_0} = 1 - (1 - \tau)\,\frac{j}{2}\,\Big[F(\nu)\Big]_{\nu_1}^{\nu_2}\Big[F(\mu)\Big]_{\mu_1}^{\mu_2},\qquad F = C - jS,\qquad \nu = h\sqrt{\frac{2(d_1+d_2)}{\lambda\, d_1 d_2}}
+```
+
+$`C`$ and $`S`$ are the Fresnel integrals, $`h`$ the outline's edges measured from the ray, and $`\tau`$ the amplitude through the body (from the table above). An obstacle standing on the floor lets nothing under it. A single edge gives ITU-R P.526's knife edge. Waves bend round a narrow door, so it shadows less than its own loss; a part small beside the 12 cm wave takes little; an obstacle just beside the ray still takes a little of the first Fresnel zone. Within half a wavelength of an antenna this is not diffraction any more: there a body only counts when the ray passes through it.
 
 $`X_\sigma(t)`$ is slow log-normal shadowing with standard deviation $`\sigma`$. It is a fixed function of the link's two ends, the seed and time: the same run gives the same RSSI trace.
 
@@ -58,7 +66,7 @@ The model's accuracy has been measured over the range below; the figures come fr
 
 | Subject | Model | Measured | Outside the model |
 | --- | --- | --- | --- |
-| Path loss | Free space up to 1 m, log-distance beyond ($`n`$ from the environment), the loss of obstacles on the direct ray | 40.2 dB at 1 m and 2.44 GHz (the free-space formula), $`10\,n`$ dB per decade; an obstacle beside the ray adds nothing | Reflection and diffraction, fast multipath fading on the scale of a wavelength |
+| Path loss | Free space up to 1 m, log-distance beyond ($`n`$ from the environment), the shadow of obstacles by diffraction round their outline | 40.2 dB at 1 m and 2.44 GHz (the free-space formula), $`10\,n`$ dB per decade; a metal edge within 0.2 dB of ITU-R P.526 for ν from −0.7 to 3; a 1 cm rod across a 2 m link 0.2 dB, a 30 cm plate 10 cm in front of a radio 6.8 dB, a 20 dB steel door 80 cm wide 14 dB | Reflection, fast multipath fading on the scale of a wavelength; several obstacles in a row add their losses |
 | Shadowing | Log-normal, changing slowly with time, a function of the two ends and the seed (repeatable) | At σ = 4 dB the measured spread is 3.4–4.6 dB, the mean within ±0.4 dB; the same both ways | People and objects moving about the room |
 | Packets | FSK bit error rate over the packet | 5–80 % lost at the sensitivity, all of them below it | Interference from other networks and channel overlap; antenna patterns (gain is a fixed dBi, the same in every direction) |
 | IR | Line of sight, $`\cos^m\theta`$ spread (transmitter 25°, receiver 45° to half intensity), inverse square of the distance, 38 kHz carrier, NEC timing | NEC frames decode bit for bit; steady light without the carrier does not trigger the receiver | Noise from sunlight and lamps, reflected IR |

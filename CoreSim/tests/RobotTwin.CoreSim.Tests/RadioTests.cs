@@ -33,7 +33,7 @@ namespace RobotTwin.CoreSim.Tests
             var b = new Vec3(4, 0, 0.1);
             double clear = p.MeanRssiDbm(3, 2, 2, a, b);
             p.Obstacles.Add(new RadioObstacle(new Vec3(2, 0, 0.5), new Vec3(0.1, 1, 0.5), 0, 5.0));
-            Assert.Equal(clear - 5.0, p.MeanRssiDbm(3, 2, 2, a, b), 6);
+            Assert.InRange(clear - p.MeanRssiDbm(3, 2, 2, a, b), 4.5, 5.5);   // [e-radyo-engel] a little bends round the wall's edges
             Assert.Equal(clear, p.MeanRssiDbm(3, 2, 2, a, new Vec3(0, 4, 0.1)), 6);   // ray beside the wall
         }
 
