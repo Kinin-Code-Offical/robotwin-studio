@@ -5690,7 +5690,7 @@ asamalar:
     oncelik: P2
     durum: bitti
     tarih: 2026-12-07
-    commit: 9890ddb9
+    commit: cd5ff007
     kanit: 'Duran gövdeler (PhysicsScene.Phys.cs), durgun su (LiquidBody.Asleep) ve duran halatlar (CableRope.Asleep) zaten uyuyordu. Işınım görüşleri artık hiçbir gövde kımıldamadıkça yeniden dökülmüyor (Sandbox/WorldPhysics.Radiation.cs, RadiationExchangeTests): Yüzeyler şablonunda ısının payı 3 s''de 0,53 s''den 0,22 s''ye indi. Dengedeki ısı ağı ölçüldü, fizik süresinin yaklaşık %2''si; atlanmıyor.'
     kim: Fizik oturumu
     baglanti: gelistirici/tasarim/fizik-0.14.md
