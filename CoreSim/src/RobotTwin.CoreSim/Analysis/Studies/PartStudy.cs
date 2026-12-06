@@ -71,11 +71,12 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         /// <summary>
         /// [d5-6] What is asked: <see cref="Static"/> (the loads held still), <see cref="Frequency"/> (the loads swinging, at
         /// each frequency up past the part's modes: how far it moves) or <see cref="Transient"/> (the loads put on at once or
-        /// as a knock: how it moves over time).
+        /// as a knock: how it moves over time); [fem-burkulma] <see cref="Buckling"/> (the loads grown until the part
+        /// buckles: by what factor, in what shape).
         /// </summary>
         public string Kind { get; set; } = Static;
 
-        public const string Static = "static", Frequency = "frequency", Transient = "transient";
+        public const string Static = "static", Frequency = "frequency", Transient = "transient", Buckling = "buckling";
 
         /// <summary>[d5-6] The damping ratio ζ of every mode (a metal part 0.01–0.02, a plastic one 0.03–0.05).</summary>
         public double Damping { get; set; } = 0.02;
@@ -119,6 +120,12 @@ namespace RobotTwin.CoreSim.Analysis.Studies
     {
         /// <summary>[d5-6] The study's kind (<see cref="PartStudy.Kind"/>).</summary>
         public string Kind { get; set; } = PartStudy.Static;
+
+        /// <summary>[fem-burkulma] A buckling study's load factors, lowest first (the loads times one of them buckle the part).</summary>
+        public double[] BucklingFactors { get; set; } = Array.Empty<double>();
+
+        /// <summary>[fem-burkulma] The lowest factor's buckling shape (3 components a node, the largest node's length 1).</summary>
+        public double[] BucklingShape { get; set; } = Array.Empty<double>();
 
         /// <summary>[d5-6] The part's lowest natural frequencies where it is held (Hz); empty for a static study.</summary>
         public double[] Modes { get; set; } = Array.Empty<double>();
@@ -359,7 +366,30 @@ namespace RobotTwin.CoreSim.Analysis.Studies
 
             result.Kind = study.Kind;
             if (study.Kind == PartStudy.Frequency || study.Kind == PartStudy.Transient) Dynamic(study, model, loadCase, sol, result, cancel, progress);
+            if (study.Kind == PartStudy.Buckling) Buckle(model, loadCase, result, cancel, progress);
             return result;
+        }
+
+        /// <summary>
+        /// [fem-burkulma] The study's loads grown until the part buckles where it is held (Analysis/Fem/ElasticModel.Buckling.cs):
+        /// the four lowest load factors and the first one's shape.
+        /// </summary>
+        private static void Buckle(ElasticModel model, FemLoadCase loadCase, PartStudyResult result, CancellationToken cancel, Action<string>? progress)
+        {
+            progress?.Invoke("burkulma");
+            var force = model.LoadVector(loadCase, out _, out _);
+            var b = model.Buckling(force, model.Fixed, 4, cancel);
+            result.BucklingFactors = b.Factors.ToArray();
+            result.Assumptions.Add("Doğrusal burkulma: kusursuz geometri ve elastik malzeme; gerçek parça kusurları yüzünden daha düşük yükte burkulur.");
+            if (b.Factors.Count == 0)
+            {
+                result.Notes.Add("Burkulma yükü bulunamadı (yükler parçayı sıkıştırmıyor).");
+                return;
+            }
+
+            result.BucklingShape = b.Shapes[0].Select(v => (double)v).ToArray();
+            result.Notes.Add(string.Format(CultureInfo.CurrentCulture, "Burkulma yük çarpanları: {0}.", string.Join(" · ", b.Factors.Select(f => f.ToString(f >= 100 ? "0" : "0.###", CultureInfo.CurrentCulture)))));
+            if (!b.Converged) result.Notes.Add("Burkulma çözümü yakınsamadı: çarpanlar yaklaşık.");
         }
 
         /// <summary>

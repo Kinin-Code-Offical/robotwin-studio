@@ -87,7 +87,8 @@ namespace RobotWin.Studio.Pages
                 bool compare = demo.EndsWith(":compare", StringComparison.Ordinal);
                 string kind = compare ? demo.Substring(0, demo.Length - ":compare".Length) : demo;
                 StudyForSnapshot(kind.EndsWith(":disp", StringComparison.Ordinal) ? "disp" : kind.EndsWith(":sf", StringComparison.Ordinal) ? "sf" : "mises", compare,
-                    kind.EndsWith(":freq", StringComparison.Ordinal) ? PartStudy.Frequency : kind.EndsWith(":transient", StringComparison.Ordinal) ? PartStudy.Transient : PartStudy.Static);
+                    kind.EndsWith(":freq", StringComparison.Ordinal) ? PartStudy.Frequency : kind.EndsWith(":transient", StringComparison.Ordinal) ? PartStudy.Transient
+                    : kind.EndsWith(":buckling", StringComparison.Ordinal) ? PartStudy.Buckling : PartStudy.Static);
                 _vp.FrameAll();
                 return;
             }

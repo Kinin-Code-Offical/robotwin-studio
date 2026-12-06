@@ -178,3 +178,35 @@ Dünyada: iki menteşe arasındaki dişli bağının verimi dişlerinden (20:40 
 - dünyada 0,5 N·m ile frenlenen z40'ı süren z20: dişlerde 25,00 N, verim 1 − μ·HV.
 
 Durum: bitti.
+
+## Doğrusal burkulma {#fem-burkulma}
+
+Yol haritasında: `fem-burkulma` (0.14, P2): doğrusal burkulma yükleri ve biçimleri.
+
+**Model.** `Analysis/Fem/ElasticModel.Buckling.cs`:
+
+- Yüklerin σ₀ gerilmesi parçayı geometrik rijitliğiyle yumuşatır: Kσ_ai,bi = ∫ ∇Na·σ₀·∇Nb dV. Her yer değiştirme bileşeni aynıdır. Tümlev 5. derece kuralladır; bu kural T10'un doğrusal gerilmesinde tamdır.
+- σ₀ elastiktir: mekanik ve ısıl. Cıvata ön yükü dışarıda kalır.
+- Parça (K + λ·Kσ)·φ = 0 olduğunda burkulur. Bu, −Kσ·φ = μ·K·φ (λ = 1/μ) olarak en büyük μ'ler için çözülür:
+  - K⁻¹(−Kσ) üzerinde alt uzay yinelemesi; K bir kez çarpanlarına ayrılır, profili çok genişse eşlenik gradyanla çözülür.
+  - Alt uzayda Rayleigh–Ritz; K tutulan yerde pozitif tanımlıdır.
+- Sıkışma μ > 0 verir. Yalnız çekilen parçada pozitif μ yoktur, burkulma da yoktur. Yuvarlama gürültüsü sayılmaz: μ, en büyük |μ|'nün 10⁻⁹'undan büyük olmalı.
+
+**Uygulamada.** Dayanım analizinin dördüncü türü **Burkulma**'dır (`PartStudy.Buckling`).
+
+- En düşük dört çarpan notlara yazılır. En düşüğü sonuç tablosunda görünür; 1'in altındaysa kırmızı uyarı çıkar.
+- **Şekil değişimi** ilk burkulma biçimini çizer.
+- Varsayımlara kusursuz geometri eklenir.
+
+**Doğrulama.** `BucklingTests`, 200 × 10 × 10 mm çelik çubuk:
+
+- Bir ucu tutulu, öbür ucundan itilen çubuk:
+  - Euler'in π²EI/(4L²) yükünün %0,13 üstünde burkulur (10 294 N, Euler 10 281 N).
+  - İkinci çift dokuz katın %1,5 altındadır (kayma).
+  - Biçim 1 − cos(πx/2L)'ye uçtakinin 0,0009'u içinde uyar.
+  - Doğrulama sayfasında `fem.buckling-1` satırı.
+- Öbür ucu yalnız yandan tutulan (pim) çubuk, Engesser'in kaymayla düzeltilmiş (4,4934/L)²EI yükünün %0,9 altında burkulur.
+- Çarpan yükle ters orantılıdır; çekilen çubuk burkulmaz.
+- Parça çalışması 1 kN'la 5 mm ağda 10,415 çarpanını verir (Euler 10,281).
+
+Durum: bitti.

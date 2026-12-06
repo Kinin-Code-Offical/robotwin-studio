@@ -99,7 +99,7 @@ namespace RobotWin.Studio.Pages
             _study.Children.Clear();
             var o = StudyTarget;
             var s = o == null ? null : StudyOf(o) ?? new PartStudy { ObjectId = o.Id, Material = string.IsNullOrWhiteSpace(o.Material) ? "PLA" : o.Material };
-            string kindName = s?.Kind switch { PartStudy.Frequency => "Frekans yanıtı", PartStudy.Transient => "Geçici yük", _ => "Statik analiz" };
+            string kindName = s?.Kind switch { PartStudy.Frequency => "Frekans yanıtı", PartStudy.Transient => "Geçici yük", PartStudy.Buckling => "Burkulma", _ => "Statik analiz" };
             _study.Children.Add(new TextBlock { Text = Lang.T(kindName), Style = (Style)FindResource("Text.Subtitle"), Margin = new Thickness(0, 0, 0, 2) });
             if (o == null || s == null)
             {
@@ -110,11 +110,11 @@ namespace RobotWin.Studio.Pages
             _study.Children.Add(Pcb.PcbForms.Caption(Lang.T($"Parça: {o.Name}"), 0));
 
             // [d5-6] what is asked: the loads held still, swinging, or put on in time
-            var kinds = new[] { PartStudy.Static, PartStudy.Frequency, PartStudy.Transient };
+            var kinds = new[] { PartStudy.Static, PartStudy.Frequency, PartStudy.Transient, PartStudy.Buckling };
             _study.Children.Add(Overline(Lang.T("Analiz türü")));
             _study.Children.Add(Combo(kinds, s.Kind, k => StudyEdit("analiz türü", st => st.Kind = k),
-                k => Lang.T(k switch { PartStudy.Frequency => "Frekans yanıtı", PartStudy.Transient => "Geçici yük", _ => "Statik" })));
-            if (s.Kind != PartStudy.Static)
+                k => Lang.T(k switch { PartStudy.Frequency => "Frekans yanıtı", PartStudy.Transient => "Geçici yük", PartStudy.Buckling => "Burkulma", _ => "Statik" })));
+            if (s.Kind is PartStudy.Frequency or PartStudy.Transient)
             {
                 _study.Children.Add(Row(Lang.T("Sönüm oranı ζ"), Number(s.Damping, v => StudyEdit("sönüm", st => st.Damping = v), 0.001, 0.5, true), 110));
             }
@@ -405,14 +405,17 @@ namespace RobotWin.Studio.Pages
             var (lo, hi) = Range(r);
             var values = PlotValues(r);
             double size = r.Nodes.Length == 0 ? 1 : Math.Max(1e-9, new[] { r.Nodes.Max(n => n.X) - r.Nodes.Min(n => n.X), r.Nodes.Max(n => n.Y) - r.Nodes.Min(n => n.Y), r.Nodes.Max(n => n.Z) - r.Nodes.Min(n => n.Z) }.Max());
-            double scale = _deformed && r.MaxDisplacement > 0 ? 0.05 * size / r.MaxDisplacement : 0;
+            // [fem-burkulma] a buckling study shows its first buckling shape (its largest node 1) where the others show the loads' displacement
+            var shown = r.Kind == PartStudy.Buckling && r.BucklingShape.Length == r.Displacement.Length ? r.BucklingShape : r.Displacement;
+            double top = ReferenceEquals(shown, r.Displacement) ? r.MaxDisplacement : 1;
+            double scale = _deformed && top > 0 ? 0.05 * size / top : 0;
             var geo = new MeshGeometry3D();
             var index = new Dictionary<int, int>();
             int Vertex(int n)
             {
                 if (index.TryGetValue(n, out int i)) return i;
                 var p = r.Nodes[n];
-                var d = new Vec3(r.Displacement[3 * n], r.Displacement[3 * n + 1], r.Displacement[3 * n + 2]) * scale;
+                var d = new Vec3(shown[3 * n], shown[3 * n + 1], shown[3 * n + 2]) * scale;
                 geo.Positions.Add(new Point3D((p.X + d.X) * 1000, (p.Y + d.Y) * 1000, (p.Z + d.Z) * 1000));
                 double u = (values[n] * f - lo) / (hi - lo);
                 if (_plot == "sf") u = 1 - u;   // a low safety factor is the danger: red
@@ -472,6 +475,13 @@ namespace RobotWin.Studio.Pages
             _study.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(("En yüksek von Mises", Stress(r.MaxVonMises)), ("Von Mises, %98", Stress(r.P98)),
                 ("En büyük yer değiştirme", Disp(r.MaxDisplacement)), ("En düşük emniyet katsayısı", r.MinSafetyFactor.ToString("0.##", CultureInfo.CurrentCulture))));
             if (r.MinSafetyFactor < 1) _study.Children.Add(Colored(Lang.T("Emniyet katsayısı 1'in altında: parça bu yükte akar (kalıcı şekil değiştirir)."), "B.Danger"));
+            if (r.BucklingFactors.Length > 0)
+            {
+                // [fem-burkulma] the lowest load factor the part buckles at (the others in the notes)
+                double b1 = r.BucklingFactors[0];
+                _study.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(("Burkulma çarpanı", b1.ToString(b1 >= 100 ? "0" : "0.###", CultureInfo.CurrentCulture))));
+                if (r.BucklingFactors[0] < 1) _study.Children.Add(Colored(Lang.T("Bu yükte burkulur"), "B.Danger"));
+            }
 
             // the colour scale: unit, range (automatic or fixed), the bands with their values
             var unitRow = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
