@@ -17,6 +17,16 @@ namespace RobotWin.Studio.World
         private double _liquidPlaybackTime = double.NaN;
         private System.Threading.Tasks.Task? _liquidTask;
         private int _liquidGeneration;
+
+        /// <summary>[per-kilit] A surface the worker finished: shown by the next frame's build, with no gate held.</summary>
+        private sealed class LiquidLanding
+        {
+            public int Generation;
+            public List<(LiquidKind Kind, MeshGeometry3D Mesh)> Meshes = null!;
+            public double Ms;
+        }
+
+        private LiquidLanding? _liquidReady;
         private readonly Dictionary<string, System.Windows.Media.Media3D.Material> _liquidLooks = new Dictionary<string, System.Windows.Media.Media3D.Material>(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>The surface material of a liquid kind, made once (its gradient brushes cost more than the frame's other work).</summary>
@@ -34,6 +44,10 @@ namespace RobotWin.Studio.World
             if (World == null) return;
             var sources = new List<(WorldObject Object, LiquidKind Kind, float[] Xyz, double Spacing, float[]? Vel)>();
             var physics = Session != null && Session.State != Simulation.SimState.Stopped ? Session.Physics : null;
+            // [per-kilit] live, the particles are copied (under the frame's gate) only when a new surface is due: 30 a second,
+            // none while the last is still being meshed
+            if (!force && Playback == null && physics != null && physics.Liquids.Count > 0
+                && ((DateTime.Now - _liquidBuilt).TotalMilliseconds < 33 || _liquidTask is { IsCompleted: false })) return;
             if (Playback is { } pb)
             {
                 if (!force && pb.Time == _liquidPlaybackTime) return;
@@ -75,19 +89,10 @@ namespace RobotWin.Studio.World
                 _liquidTask = System.Threading.Tasks.Task.Run(() =>
                 {
                     var clock = System.Diagnostics.Stopwatch.StartNew();
-                    var meshes = jobs.Select(j => (j.Kind, Mesh: LiquidLook.Mesh(LiquidSurface.Build(j.Xyz, j.Spacing, cell, 2_000_000, j.Vel), 0.55 * j.Spacing, eye))).ToList();
-                    double ms = clock.Elapsed.TotalMilliseconds;
-                    Dispatcher.BeginInvoke(new Action(() =>
-                    {
-                        Shell.Perf.Add("sıvı yüzeyi (arka)", ms);
-                        // A stopped run or a newer surface: this one is dropped.
-                        if (generation != _liquidGeneration || Session == null || Session.State == Simulation.SimState.Stopped || Playback != null) return;
-                        var live = new Model3DGroup();
-                        foreach (var (kind, mesh) in meshes) live.Children.Add(new GeometryModel3D(mesh, LiquidLookOf(kind)));
-                        live.Freeze();
-                        _liquidVisual.Content = live;
-                        OrderLiquid();
-                    }));
+                    var meshes = jobs.Select(j => (j.Kind, LiquidLook.Mesh(LiquidSurface.Build(j.Xyz, j.Spacing, cell, 2_000_000, j.Vel), 0.55 * j.Spacing, eye))).ToList();
+                    // [per-kilit] handed to the next frame's build (LiquidLanded), which needs no gate: a dispatched
+                    // operation would run under the gate the dispatcher's hooks take
+                    System.Threading.Volatile.Write(ref _liquidReady, new LiquidLanding { Generation = generation, Meshes = meshes, Ms = clock.Elapsed.TotalMilliseconds });
                 });
                 return;
             }
@@ -109,6 +114,19 @@ namespace RobotWin.Studio.World
 
             group.Freeze();
             _liquidVisual.Content = group;
+            OrderLiquid();
+        }
+
+        /// <summary>[per-kilit] The surface the worker finished, shown (in FrameBuild, no gate held); a stopped run's or an older one is dropped.</summary>
+        private void LiquidLanded()
+        {
+            if (System.Threading.Interlocked.Exchange(ref _liquidReady, null) is not { } ready) return;
+            Shell.Perf.Add("sıvı yüzeyi (arka)", ready.Ms);
+            if (ready.Generation != _liquidGeneration || Session == null || Session.State == Simulation.SimState.Stopped || Playback != null) return;
+            var live = new Model3DGroup();
+            foreach (var (kind, mesh) in ready.Meshes) live.Children.Add(new GeometryModel3D(mesh, LiquidLookOf(kind)));
+            live.Freeze();
+            _liquidVisual.Content = live;
             OrderLiquid();
         }
 

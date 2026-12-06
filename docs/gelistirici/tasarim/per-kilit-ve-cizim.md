@@ -105,4 +105,10 @@ komutların uygulanmasını yapar; her iki tarafın altın izleri değişmeden k
 - **Çizim iş parçacığı (per-render), ölçüm:** GPU çizimi zaten bir kare geride ve asenkron; arayüz iş parçacığında kalan D3D11 komut gönderimi kare başına 0,35–1,3 ms, sahne aynası 0,06–0,24 ms. Ayrı iş parçacığı bütün görünümlerin tek bir çizim kuyruğundan geçmesini ister; kazancı küçük, riski büyük olduğundan sonraya önerildi.
 - **Su yüzeyi** de okuma–kurma: her açık suyun kopyası (`WaterBody.Snapshot`) kilit altında alınır, dalga ağı kilitten sonra kurulur; gölde simülasyonun beklemesi saniyede 6 ms. Bu sırada bulunan hata: uygulamada açık suyun modeli sınırsızdı (erken dönüş), fizik gölü bir nokta kuruyordu; düzeldi.
 - **Jetler** de okuma–kurma: fıskiyelerin durumu kilit altında okunur, gazın parçacıkları ve alevler kilitten sonra ilerletilip kurulur. WPF'nin animasyonlu çizim geçişi (`AnimatedRenderMessageHandler`, girdi önceliğinde) de kilidi tutmaz. Simülasyonun saniyede beklediği: su roketi 22 → 7 ms, şeker motoru 25 → 2, katı yakıtlı roket 7, üretim hattı 10, sensörlü gezgin 9, göl 6, su altı robotu 5.
-- **Sıradaki:** esnek gövde; ardından kuyruk ve kancasız kilit (4. ve 5. adım).
+- **Esnek gövde** zaten hedefin altında: kilidi saniyede 7 ms. Yalnız parçaların dönüşümü değişiyor.
+- **Sıvı, buhar ve ultrasonik ışınlar** da okuma–kurma ayrımında.
+  - Sıvının parçacıkları yalnız yeni bir yüzey gerektiğinde kopyalanıyor (saniyede 30 kez; işçi ağı örerken hiç). Bitmiş yüzey kilit tutan bir dispatcher işiyle değil, bir sonraki karenin kurmasıyla gösteriliyor.
+  - Buhar bulutları ve damlalar kilit altında okunup kilitten sonra kuruluyor; ultrasonik ışınlar da öyle.
+  - Buhar kapağı 47 → 12 ms, ESP-NOW 26 → 7, PS5 araba 33 → 11.
+- **Bütün şablonlar** (6 Aralık, başka iş koşmazken): çoğu saniyede 6–12 ms; mini drone 19, PS5 uçak 14.
+- **Kalan kilit** karenin kendi okumasından geliyor: kinematik, canlı değerler ve oturumun `Updated` olayına bağlı paneller. Bunların kopyadan okuması 2. ve 3. adımın işi; kuyruk ve kancasız kilit (4. ve 5. adım) de sırada.

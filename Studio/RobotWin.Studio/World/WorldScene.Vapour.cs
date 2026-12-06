@@ -139,6 +139,28 @@ namespace RobotWin.Studio.World
                 foreach (var c in physics.Condensate) drops.Add(new RobotTwin.CoreSim.Analysis.VapourTrack.Drop(c.Position, c.Normal, (float)c.Kg, c.Species));
             }
 
+            if (_inFrame)
+            {
+                // [per-kilit] what was read under the frame's gate is built after it (FrameBuild → BuildVapour)
+                _vapourTaken = (puffs, drops);
+                return;
+            }
+
+            DrawVapour(puffs, drops);
+        }
+
+        private (List<DrawnPuff> Puffs, List<RobotTwin.CoreSim.Analysis.VapourTrack.Drop> Drops)? _vapourTaken;
+
+        /// <summary>[per-kilit] The puffs and drops the frame took, built with no gate held.</summary>
+        private void BuildVapour()
+        {
+            if (_vapourTaken is not { } taken) return;
+            _vapourTaken = null;
+            DrawVapour(taken.Puffs, taken.Drops);
+        }
+
+        private void DrawVapour(List<DrawnPuff> puffs, List<RobotTwin.CoreSim.Analysis.VapourTrack.Drop> drops)
+        {
             CondensateDrops(drops);
 
             if (puffs.Count == 0)

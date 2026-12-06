@@ -1541,11 +1541,14 @@ namespace RobotWin.Studio.World
             }
 
             using (Shell.Perf.Measure("sensörler")) SenseBuild();
+            using (Shell.Perf.Measure("ışınlar")) BuildBeams();   // [per-kilit] the ultrasonic beams the frame read
             using (Shell.Perf.Measure("kameralar")) DrawDueCameras();
             using (Shell.Perf.Measure("hücre")) BuildCellExtras();
             using (Shell.Perf.Measure("kumaş")) BuildCloths();
             using (Shell.Perf.Measure("su")) BuildWaters();   // [per-kilit] World/WorldScene.Water.cs
             using (Shell.Perf.Measure("jetler")) BuildPlume();   // [per-kilit] World/WorldScene.Plume.cs
+            BuildVapour();   // [per-kilit] World/WorldScene.Vapour.cs (measured there as "buhar")
+            LiquidLanded();   // [per-kilit] the surface the worker finished (World/WorldScene.Liquids.cs)
         }
 
         private void FrameScene(double dt)
@@ -1587,11 +1590,19 @@ namespace RobotWin.Studio.World
             using (Shell.Perf.Measure("manyetik alan")) FieldFrame();   // [em-alan] field lines and strength map (World/WorldScene.MagneticField.cs)
             using (Shell.Perf.Measure("paraşüt")) ChuteFrame();   // [launch] canopies (World/WorldScene.Parachutes.cs)
             using (Shell.Perf.Measure("jet okuma")) PlumeFrame();   // [gas] exhaust flames and smoke in the 3D scene (World/WorldScene.Plume.cs), built in FrameBuild
-            if (Playback == null) LiquidFrame();   // [liquid] water and other liquids (World/WorldScene.Liquids.cs)
-            if (Playback == null) VapourFrame();   // [vapour] steam and the vapour density view (World/WorldScene.Vapour.cs)
+            if (Playback == null)
+            {
+                using (Shell.Perf.Measure("sıvı okuma")) LiquidFrame();   // [liquid] water and other liquids (World/WorldScene.Liquids.cs)
+            }
+            if (Playback == null)
+            {
+                using (Shell.Perf.Measure("buhar okuma")) VapourFrame();   // [vapour] steam and the vapour density view (World/WorldScene.Vapour.cs), built in FrameBuild
+            }
         }
 
         private readonly ModelVisual3D _beams = new ModelVisual3D();
+
+        private List<(RobotTwin.CoreSim.Mechanics.Vec3 From, RobotTwin.CoreSim.Mechanics.Vec3 To, double Range)>? _beamsTaken;
 
         /// <summary>Ultrasonic beams: a thin line to what the sensor sees, a dot where it hits, coloured by distance.</summary>
         private void UpdateBeams()
@@ -1599,15 +1610,33 @@ namespace RobotWin.Studio.World
             var physics = Session?.Physics;
             if (physics == null || Session!.State == Simulation.SimState.Stopped)
             {
+                _beamsTaken = null;
+                if (_beams.Content != null) _beams.Content = null;
+                return;
+            }
+
+            // [per-kilit] the beams are read under the frame's gate and built after it (FrameBuild → BuildBeams)
+            var taken = new List<(RobotTwin.CoreSim.Mechanics.Vec3 From, RobotTwin.CoreSim.Mechanics.Vec3 To, double Range)>();
+            foreach (var it in _items.Values)
+                if (it.Model.Sensor != null && physics.SonarBeam(it.Object.Id) is { } beam) taken.Add((beam.From, beam.To, beam.Range));
+            _beamsTaken = taken;
+            if (!_inFrame) BuildBeams();
+        }
+
+        private void BuildBeams()
+        {
+            if (_beamsTaken is not { } taken) return;
+            _beamsTaken = null;
+            if (taken.Count == 0)
+            {
                 if (_beams.Content != null) _beams.Content = null;
                 return;
             }
 
             if (!_view.Children.Contains(_beams)) _view.Children.Add(_beams);
             var g = new Model3DGroup();
-            foreach (var it in _items.Values)
+            foreach (var beam in taken)
             {
-                if (it.Model.Sensor == null || physics.SonarBeam(it.Object.Id) is not { } beam) continue;
                 var a = new Point3D(beam.From.X, beam.From.Y, beam.From.Z);
                 var b = new Point3D(beam.To.X, beam.To.Y, beam.To.Z);
                 bool hit = !double.IsInfinity(beam.Range);
