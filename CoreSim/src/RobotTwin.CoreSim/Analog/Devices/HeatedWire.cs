@@ -118,9 +118,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
     /// a zero crossing and stays out). A cable, a bare wire, a fuse's element and a lamp's filament are this one model.
     /// The heat it gives off leaves for the room's air (the world's energy books it there, as a cable's).
     /// </summary>
-    public sealed class HeatedWire : Resistor
+    public class HeatedWire : Resistor
     {
-        private const double Sigma = 5.670374419e-8;
+        protected const double Sigma = 5.670374419e-8;
 
         /// <summary>The arc column's gradient in air (V/m): about 1.5 V a millimetre for a short arc of a few amperes.</summary>
         public const double ArcGradient = ArcColumn.Gradient;
@@ -410,12 +410,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
             double amps = Math.Abs(Current);
             int before = ctx.Events.Count;
-            if (!double.IsNaN(FuseRating))
-                Fail(FailureMode.Open, EventCodes.FuseBlown, $"{amps:F2} A ile attı (anma {FuseRating:G3} A)",
-                    Invariant($"blew at {amps:F2} A (rated {FuseRating:G3} A)"), ctx);
-            else
-                Fail(FailureMode.Open, EventCodes.WireMelted, $"{amps:F2} A ile eriyip koptu ({Material.MeltingPointC:F0} °C)",
-                    Invariant($"melted through at {amps:F2} A ({Material.MeltingPointC:F0} °C)"), ctx);
+            var (code, tr, en) = PartedEvent(amps);
+            Fail(FailureMode.Open, code, tr, en, ctx);
             // the event at the moment it parted, not the step's end
             if (ctx.Events.Count > before && when < ctx.Time && when > ctx.Time - ctx.Dt)
             {
@@ -432,6 +428,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
                     $"kopan uçlar arasında {amps:F1} A'lik ark", Invariant($"an arc of {amps:F1} A across the parted ends")));
             }
         }
+
+        /// <summary>What is said when it melts through at a current: a fuse has blown, a wire has melted (a lamp: its filament broke).</summary>
+        protected virtual (string Code, string Turkish, string English) PartedEvent(double amps) =>
+            !double.IsNaN(FuseRating)
+                ? (EventCodes.FuseBlown, $"{amps:F2} A ile attı (anma {FuseRating:G3} A)", Invariant($"blew at {amps:F2} A (rated {FuseRating:G3} A)"))
+                : (EventCodes.WireMelted, $"{amps:F2} A ile eriyip koptu ({Material.MeltingPointC:F0} °C)", Invariant($"melted through at {amps:F2} A ({Material.MeltingPointC:F0} °C)"));
 
         /// <summary>An arc's step: the falls' heat melts the ends back; out below its least current or once reversed.</summary>
         private void ArcStep(AcceptContext ctx, double ambient)

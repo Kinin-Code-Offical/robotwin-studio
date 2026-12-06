@@ -78,7 +78,7 @@ namespace RobotWin.Studio.Audio
             }
 
             _active.Clear();
-            int motors = 0, servos = 0, buzzers = 0;
+            int motors = 0, servos = 0, buzzers = 0, arcs = 0;
             double pitch = Math.Max(0.25, Math.Min(2.0, speed));
             foreach (var d in devices)
             {
@@ -122,6 +122,16 @@ namespace RobotWin.Studio.Audio
                         buzzers++;
                         break;
 
+                    // [tel-isinma] an arc across a melted wire, a fuse, a filament or opening contacts
+                    case RobotTwin.CoreSim.Analog.Devices.HeatedWire { Arcing: true } w when arcs < 4:
+                        ArcVoice(key, w.Current, d.Id);
+                        arcs++;
+                        break;
+                    case RobotTwin.CoreSim.Analog.Devices.Switch { Arcing: true } sw when arcs < 4:
+                        ArcVoice(key, sw.Current, d.Id);
+                        arcs++;
+                        break;
+
                     case Relay r:
                     {
                         bool on = r.Energized;
@@ -142,6 +152,15 @@ namespace RobotWin.Studio.Audio
 
             // Fade voices whose device went quiet this frame.
             Engine.Silence(_prefix, _active);
+        }
+
+        /// <summary>An arc's voice, louder and harsher with its current.</summary>
+        private void ArcVoice(string key, double amps, string id)
+        {
+            double load = Math.Min(1, Math.Abs(amps) / 20);
+            Engine.SetVoice(key, Timbre.Arc, 100, Math.Min(0.6, 0.25 + 0.35 * load), load);
+            Place(key, id);
+            _active.Add(key);
         }
 
         /// <summary>One-shot for a simulation event (part failure, contact, impact).</summary>

@@ -1140,6 +1140,7 @@ namespace RobotWin.Studio.World
             _cableSeen.Clear();
             var lookup = new WorldLookup(World);   // [perf] once a frame, not two list walks per cable end
             var arcs = new List<(Point3D A, Point3D B, double Amps)>();   // [tel-isinma]
+            double smokeDt = SmokeStep();   // [tel-isinma] smoke off a smoking cable (World/WorldScene.WireHeat.cs)
             foreach (var c in World.Cables)
             {
                 var a = lookup.Find(c.A.ObjectId);
@@ -1201,6 +1202,8 @@ namespace RobotWin.Studio.World
                     var glow = RobotTwin.CoreSim.Analog.Devices.Incandescence.Glow(heat);
                     _hotSpots.Add((path[path.Count / 2], GlowColour(heat), glow.Strength));
                 }
+
+                if (hot is { } sm) CableSmoke(path, sm.Insulation, sm.TempC, smokeDt);
 
                 // Plugs at the ends: one box moved where each plug is.
                 Place(look.PlugA, pa);

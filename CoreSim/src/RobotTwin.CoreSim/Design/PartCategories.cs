@@ -18,7 +18,7 @@ namespace RobotTwin.CoreSim.Design
         {
             // Pasif
             ["resistor"] = "Direnç", ["potentiometer"] = "Potansiyometre & trimpot", ["ntc"] = "Sensör direnci (NTC, LDR)", ["ldr"] = "Sensör direnci (NTC, LDR)",
-            ["fuse"] = "Sigorta", ["capacitor"] = "Kondansatör", ["electrolytic"] = "Kondansatör", ["inductor"] = "Bobin",
+            ["fuse"] = "Sigorta", ["bare-wire"] = "Sigorta", ["capacitor"] = "Kondansatör", ["electrolytic"] = "Kondansatör", ["inductor"] = "Bobin",
             // Yarı iletken
             ["diode"] = "Diyot", ["schottky"] = "Diyot", ["zener"] = "Diyot", ["led"] = "LED", ["led-rgb"] = "LED", ["led-power"] = "LED",
             ["npn"] = "BJT transistör", ["pnp"] = "BJT transistör", ["darlington"] = "BJT transistör", ["nmos"] = "MOSFET", ["pmos"] = "MOSFET",

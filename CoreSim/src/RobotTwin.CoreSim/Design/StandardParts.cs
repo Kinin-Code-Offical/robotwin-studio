@@ -939,6 +939,17 @@ namespace RobotTwin.CoreSim.Design
                 P("voltage", "Nominal gerilim", "12", "V"), P("power", "Güç", "5", "W"))
                 .TwoPin();
 
+            // [tel-isinma] a bare wire of its metal, diameter and length (Analog/Devices/HeatedWire.cs): a hot-wire cutter's
+            // nichrome, a filament out of its bulb; it heats with its current, glows, melts through and arcs as any wire does
+            Def(lib, "bare-wire", "Çıplak tel", Passive, "W", SymbolKind.Resistor, "WIRE-2", "material",
+                c => c.Add(new HeatedWire(c.RefDes, c.Pin("A"), c.Pin("B"), WireMaterial.Find(c.Text("material")) ?? WireMaterial.Nichrome,
+                    Math.Max(1e-6, c.Num("diameter", 0.3e-3)), Math.Max(1e-4, c.Num("length", 0.1)))),
+                P("material", "Metal", "nichrome", "", "nichrome", "tungsten", "copper", "steel", "aluminium"),
+                P("diameter", "Çap", "0.3m", "m"), P("length", "Boy", "100m", "m"))
+                .TwoPin();
+            Preset(lib, "bare-wire-nichrome", "Nikrom tel 0,3 mm", "bare-wire", Passive, "Köpük kesme teli, 100 mm");
+            Preset(lib, "bare-wire-tungsten", "Tungsten tel 0,05 mm", "bare-wire", Passive, "Ampulsüz flaman, 30 mm", "material=tungsten;diameter=50u;length=30m");
+
             Preset(lib, "buzzer-5v", "Aktif Buzzer 5 V", "buzzer", Electromechanical, "Kendi osilatörlü 12 mm buzzer");
             Preset(lib, "buzzer-3v", "Aktif Buzzer 3 V", "buzzer", Electromechanical, "3 V buzzer", "voltage=3;current=25m");
             // [cf-aktuator] a heater: a resistance of V²/P that turns all it takes into heat in its body (the world's heat

@@ -589,6 +589,8 @@ With **Bus** set to `rtu` (or with the **Modbus RTU Remote I/O** ready-made part
 
 - Every cable has a gauge (AWG), a length and a colour. The default is 24 AWG; 22 AWG when connecting a DC motor or a battery.
 - A cable's resistance is real copper resistance. If its current limit is exceeded the cable heats and burns; the **Cables and measurements** tab says **BURNT**.
+- A cable is copper of its gauge in PVC: it heats with its current and cools to the air by convection and radiation. Its insulation softens at 105 °C, smokes at 200 °C (smoke rises off the cable) and burns at 300 °C. Hot copper glows in its temperature's colour. At 1085 °C it melts through; if the current is enough, an arc burns across the parted ends, crackling, and goes out as the gap opens. Template: **A glowing wire and an arc**.
+- An incandescent lamp's filament and a fuse's element are the same wire model: a lamp draws about thirteen times its rated current cold, warms in a few tens of milliseconds and melts its filament when overdriven. The **Bare wire** part (nichrome, tungsten, copper, steel, aluminium; its diameter and length typed) heats and glows by the same model: a foam cutting wire, a filament without its bulb.
 - Boards are electrically separate until a cable connects them. If you carry a signal between two boards, connect GND too.
 - To remove a cable press **Disconnect cable** in the inspector.
 

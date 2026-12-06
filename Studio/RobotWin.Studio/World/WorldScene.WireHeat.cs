@@ -20,6 +20,30 @@ namespace RobotWin.Studio.World
         private readonly Random _arcFlicker = new Random(17);
         private readonly List<(Point3D At, Color Light, double Strength)> _hotSpots = new List<(Point3D, Color, double)>();
 
+        private DateTime _smokeAt;
+
+        /// <summary>Seconds since the cables' last frame (at most a tenth), for the smoke's rate.</summary>
+        private double SmokeStep()
+        {
+            var now = DateTime.UtcNow;
+            double dt = _smokeAt == default ? 0 : Math.Min(0.1, (now - _smokeAt).TotalSeconds);
+            _smokeAt = now;
+            return dt;
+        }
+
+        /// <summary>
+        /// Smoke off a cable whose insulation smokes (from 200 °C: light, along it) or chars on while the copper is still above
+        /// 300 °C once it has burnt off (dark, thinning as it cools).
+        /// </summary>
+        private void CableSmoke(List<Point3D> path, int insulation, double tempC, double dt)
+        {
+            if (dt <= 0 || path.Count < 2 || !Shell.AppSettings.Current.Effects) return;
+            bool smoking = insulation == 2, charring = insulation >= 3 && tempC > 300;
+            if (!smoking && !charring) return;
+            double rate = smoking ? 5 : 3 * Math.Min(1, (tempC - 300) / 300);
+            for (int k = 1; k <= 3; k++) _effects.EmitSmoke(path[k * (path.Count - 1) / 4], rate, dt, dark: charring);
+        }
+
         /// <summary>The cable's own colour as its insulation goes: darker as it smokes, oxidised copper once burnt off.</summary>
         private static Color InsulationColour(Color colour, int insulation) => insulation switch
         {

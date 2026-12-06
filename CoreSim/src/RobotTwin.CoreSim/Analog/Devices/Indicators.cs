@@ -25,56 +25,58 @@ namespace RobotTwin.CoreSim.Analog.Devices
     }
 
     /// <summary>
-    /// Incandescent lamp: tungsten filament whose resistance rises about ten-fold
-    /// from cold to operating temperature, giving the real inrush current.
+    /// [tel-isinma] Incandescent lamp: its filament is a tungsten wire (Analog/Devices/HeatedWire.cs) in the bulb's vacuum,
+    /// sized so that at its rated voltage it takes its rated power at <see cref="RatedFilamentC"/>: its radiation
+    /// εσ·π·d·L·(T⁴ − T∞⁴) is the power less what its leads and supports conduct away (<see cref="LeadShare"/>), and
+    /// ρ(T)·L/(π·d²/4) the resistance V²/P. Cold it has about a fourteenth of that
+    /// resistance (the real inrush), it warms in some tens of milliseconds, glows by its temperature and melts through
+    /// where its radiation can no longer carry the power (near twice its voltage): the filament breaks, with an arc across
+    /// the break if the circuit can keep one.
     /// </summary>
-    public sealed class Lamp : Resistor
+    public sealed class Lamp : HeatedWire
     {
-        private double _heat;
+        /// <summary>The filament's temperature at the rated voltage (°C): a small vacuum lamp's.</summary>
+        public const double RatedFilamentC = 2500;
+
+        /// <summary>The share of its rated power its leads and supports conduct away (the rest it radiates).</summary>
+        public const double LeadShare = 0.05;
+
+        private static readonly double RatedExitance = Incandescence.VisibleExitance(RatedFilamentC);
 
         public Lamp(string id, int a, int b, double ratedVoltage, double ratedPower)
-            : base(id, a, b, ratedVoltage * ratedVoltage / ratedPower)
+            : base(id, a, b, WireMaterial.Tungsten, Filament(ratedVoltage, ratedPower).Diameter, Filament(ratedVoltage, ratedPower).Length)
         {
             RatedVoltage = ratedVoltage;
             RatedPower = ratedPower;
+            InVacuum = true;
+            EndConductance = LeadShare * Math.Max(1e-4, ratedPower) / (RatedFilamentC - 25);
         }
 
         public double RatedVoltage { get; }
         public double RatedPower { get; }
-        public double FilamentTimeConstant { get; set; } = 0.05;
 
-        /// <summary>Light output relative to rated (0..~1.5).</summary>
-        public double Brightness => Math.Pow(Math.Max(0.0, Power) / RatedPower, 1.6);
+        /// <summary>Its visible light relative to the rated voltage's (0 … about 3): the filament's black-body glow.</summary>
+        public double Brightness => IsFailed ? 0 : Incandescence.VisibleExitance(TemperatureC) / RatedExitance;
 
-        protected override double NominalResistance() => Resistance * (0.1 + 0.9 * _heat);
-
-        public override void Reset()
+        /// <summary>The filament's diameter and length for a rated voltage and power (m).</summary>
+        public static (double Diameter, double Length) Filament(double ratedVoltage, double ratedPower)
         {
-            base.Reset();
-            _heat = 0.0;
+            double v = Math.Max(1e-3, ratedVoltage), p = Math.Max(1e-4, ratedPower);
+            var w = WireMaterial.Tungsten;
+            double t = RatedFilamentC + 273.15, ta = 298.15;
+            double dl = (1 - LeadShare) * p / (w.Emissivity * Sigma * Math.PI * (t * t * t * t - ta * ta * ta * ta));   // d·L, from its radiation
+            double ld2 = v * v / p * Math.PI / (4 * w.ResistivityAt(RatedFilamentC));                 // L/d², from its resistance
+            double length = Math.Pow(dl * dl * ld2, 1.0 / 3);
+            return (dl / length, length);
         }
 
-        public override void Accept(AcceptContext ctx)
-        {
-            base.Accept(ctx);
-            if (ctx.IsDc)
-            {
-                return;
-            }
-
-            double target = Math.Min(1.3, Math.Sqrt(Math.Max(0.0, Power) / RatedPower));
-            _heat = target + (_heat - target) * Math.Exp(-ctx.Dt / FilamentTimeConstant);
-            if (ctx.EnableDamage && !IsFailed && Math.Abs(Voltage) > RatedVoltage * 1.6)
-            {
-                Fail(FailureMode.Open, EventCodes.LampFilamentBroken, $"flaman {Math.Abs(Voltage):F1} V'ta koptu",
-                    Invariant($"filament broke at {Math.Abs(Voltage):F1} V"), ctx);
-            }
-        }
+        protected override (string Code, string Turkish, string English) PartedEvent(double amps) =>
+            (EventCodes.LampFilamentBroken, $"flaman {Math.Abs(Voltage):F1} V'ta koptu", Invariant($"filament broke at {Math.Abs(Voltage):F1} V"));
 
         public override void Report(ISignalSink sink)
         {
             base.Report(sink);
-            sink.Write(Id, "L", IsFailed ? 0.0 : Brightness);
+            sink.Write(Id, "L", Brightness);
         }
     }
 

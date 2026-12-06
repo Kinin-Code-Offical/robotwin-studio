@@ -588,6 +588,8 @@ Aynı portu paylaşan modüller birim kimlikleriyle ayrılır (ağ geçidi arkas
 
 - Her kablonun bir kesiti (AWG), uzunluğu ve rengi vardır. Varsayılan 24 AWG'dir; DC motor veya pil bağlarken 22 AWG.
 - Kablonun direnci gerçek bakır direncidir. Akım sınırı aşılırsa kablo ısınır ve yanar; **Kablolar ve ölçümler** sekmesinde **YANDI** yazar.
+- Kablo kendi kesitinde PVC içinde bakırdır: akımla ısınır, havaya taşınım ve ışınımla soğur. Yalıtımı 105 °C'de yumuşar, 200 °C'de dumanlanır (kablodan duman yükselir), 300 °C'de yanar. Kızgın bakır sıcaklığının renginde parlar. 1085 °C'de eriyip kopar; akım yetiyorsa kopan uçlar arasında ark yanar, cızırtısı duyulur, aralık açılınca söner. Şablon: **Kızaran tel ve ark**.
+- Akkor lambanın flamanı ve sigortanın teli aynı tel modelidir: lamba soğukken anma akımının yaklaşık on üç katını çeker, birkaç on milisaniyede ısınır, aşırı gerilimde flamanı erir. **Çıplak tel** parçası (nikrom, tungsten, bakır, çelik, alüminyum; çapı ve boyu yazılır) aynı modelle ısınır ve kızarır: köpük kesme teli, ampulsüz flaman.
 - Kartlar, bir kablo bağlanana kadar elektriksel olarak birbirinden ayrıdır. İki kart arasında sinyal taşıyorsanız GND'yi de bağlayın.
 - Kabloyu kaldırmak için denetçide **Kabloyu sök**'e basın.
 

@@ -54,12 +54,13 @@ namespace RobotTwin.CoreSim.Design
             ["switch"] = new[] { "Kontak sıçraması (bounce) yok: geçiş temizdir." },
             ["relay"] = new[] { "Kontak sıçraması (bounce) ve kontak aşınması yok." },
             ["limit-switch"] = new[] { "Kontak sıçraması (bounce) yok: geçiş temizdir." },
-            ["lamp"] = new[] { "Filamanın ısınması tek bir zaman sabitiyle; ışık rengi sıcaklıkla değişmez." },
+            ["lamp"] = new[] { "Flaman düz bir tel sayılır: sarmalın kendini örtmesi ve dolgu gazının iletimi yok; ömrü (tungstenin buharlaşması) yok." },
             ["hc-sr04"] = new[] { "Ölçüm tek bir ışınla yapılır: ses konisinin genişliği ve yüzeyin açısına göre yankı kaybı sadeleştirilmiş." },
             ["arduino-uno"] = new[] { "ATmega328P komut düzeyinde çalışır; bazı çevre birimlerinin analog ayrıntıları (ADC örnekleme kapasitesi, saat sapması) sadeleştirilmiş." },
             ["arduino-nano"] = new[] { "ATmega328P komut düzeyinde çalışır; bazı çevre birimlerinin analog ayrıntıları (ADC örnekleme kapasitesi, saat sapması) sadeleştirilmiş." },
             ["esp32-devkit-v1"] = new[] { "Hızlı kipte Arduino API'si modellenir; donanım kipinde çekirdek öykünülür. Wi-Fi ve BLE radyosu iki kipte de bir modeldir." },
             ["esp32-devkitc"] = new[] { "Hızlı kipte Arduino API'si modellenir; donanım kipinde çekirdek öykünülür. Wi-Fi ve BLE radyosu iki kipte de bir modeldir." },
+            ["bare-wire"] = new[] { "Düz, yatay bir tel durgun havada: sarılmış telin kendini örtmesi ve tutucularına giden ısı yok." },
             ["fuse"] = new[] { "I²t ısınma modeli: üreticinin erime eğrisinin biçimi ve ark süresi yok." },
         };
 

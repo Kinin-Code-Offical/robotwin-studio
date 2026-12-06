@@ -21,7 +21,10 @@ namespace RobotWin.Studio.Audio
         Sizzle,
 
         /// <summary>Pure tone.</summary>
-        Sine
+        Sine,
+
+        /// <summary>[tel-isinma] An electric arc: a hiss that flutters with the column, and sharp cracks.</summary>
+        Arc
     }
 
     public enum OneShot
@@ -280,6 +283,18 @@ namespace RobotWin.Studio.Audio
                         if (v.Phase2 >= 1) v.Phase2 -= 1;
                         v.Filter += (Noise() - v.Filter) * 0.3;
                         s = (tri * 0.25 + v.Filter * 0.18) * (0.7 + 0.3 * Math.Sin(2 * Math.PI * v.Phase2));
+                        break;
+                    }
+
+                    case Timbre.Arc:
+                    {
+                        // broadband hiss, its loudness fluttering at the voice's frequency (an AC arc's twice-mains buzz,
+                        // a DC column's wander), and cracks more often the more current it carries
+                        double n = Noise();
+                        double hp = n - v.Filter;
+                        v.Filter += (n - v.Filter) * 0.3;
+                        double flutter = 0.55 + 0.45 * Math.Sin(2 * Math.PI * v.Phase);
+                        s = hp * 0.4 * flutter + (_rnd.NextDouble() < 0.002 * (1 + 4 * v.Load) ? Noise() * 0.9 : 0);
                         break;
                     }
 
