@@ -1719,7 +1719,7 @@
   }
  },
  "world.life": {
-  "help": "{} → {bearings:[{joint, part, name, c_n, c0_n, revolutions, load_n, mean_load_n, damage, life_revolutions, life_h, static_safety, peak_static_n}], gears:[{coupling, part, name, teeth, module_mm, material, form_factor, root_stress_mpa, peak_root_stress_mpa, revolutions, damage, life_h}]} — the life the world's wearing parts used: rolling bearings' L10 (ISO 281, Palmgren–Miner over the loads they carried), gear teeth's bending fatigue (Lewis's root stress on the material's S-N line, Miner)",
+  "help": "{} → {bearings:[{joint, part, name, c_n, c0_n, revolutions, load_n, mean_load_n, damage, life_revolutions, life_h, static_safety, peak_static_n}], gears:[{coupling, part, name, teeth, module_mm, material, form_factor, root_stress_mpa, peak_root_stress_mpa, revolutions, damage, life_h}], bushes:[{joint, kind, bore_mm, load_n, sliding_m, worn_mm3, worn_um, temperature_c, oil_cst, hersey, petroff_mu}]} — the life the world's wearing parts used: rolling bearings' L10 (ISO 281, Palmgren–Miner over the loads they carried), gear teeth's bending fatigue (Lewis's root stress on the material's S-N line, Miner), plain bushes' wear (V = k·F·s) and oil film (Petroff, Hersey)",
   "params": {
    "additionalProperties": false,
    "properties": {},

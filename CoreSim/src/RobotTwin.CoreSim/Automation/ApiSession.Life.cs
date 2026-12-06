@@ -9,7 +9,7 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[rulman-asinma] world.life: how much of their life the world's wearing parts used so far (Sandbox/WorldPhysics.Life.cs).</summary>
         private void AddLifeMethods()
         {
-            Add("world.life", "{} → {bearings:[{joint, part, name, c_n, c0_n, revolutions, load_n, mean_load_n, damage, life_revolutions, life_h, static_safety, peak_static_n}], gears:[{coupling, part, name, teeth, module_mm, material, form_factor, root_stress_mpa, peak_root_stress_mpa, revolutions, damage, life_h}]} — the life the world's wearing parts used: rolling bearings' L10 (ISO 281, Palmgren–Miner over the loads they carried), gear teeth's bending fatigue (Lewis's root stress on the material's S-N line, Miner)", _ =>
+            Add("world.life", "{} → {bearings:[{joint, part, name, c_n, c0_n, revolutions, load_n, mean_load_n, damage, life_revolutions, life_h, static_safety, peak_static_n}], gears:[{coupling, part, name, teeth, module_mm, material, form_factor, root_stress_mpa, peak_root_stress_mpa, revolutions, damage, life_h}], bushes:[{joint, kind, bore_mm, load_n, sliding_m, worn_mm3, worn_um, temperature_c, oil_cst, hersey, petroff_mu}]} — the life the world's wearing parts used: rolling bearings' L10 (ISO 281, Palmgren–Miner over the loads they carried), gear teeth's bending fatigue (Lewis's root stress on the material's S-N line, Miner), plain bushes' wear (V = k·F·s) and oil film (Petroff, Hersey)", _ =>
             {
                 var physics = W.Physics;
                 var bearings = new JsonArray();
@@ -47,7 +47,23 @@ namespace RobotTwin.CoreSim.Automation
                         ["damage"] = Raw(g.Damage),
                         ["life_h"] = J.N(g.LifeHours)
                     });
-                return new JsonObject { ["bearings"] = bearings, ["gears"] = gears };
+                var bushes = new JsonArray();
+                foreach (var b in physics?.BushLives ?? Array.Empty<Sandbox.BushLife>())
+                    bushes.Add(new JsonObject
+                    {
+                        ["joint"] = b.Joint,
+                        ["kind"] = b.Kind,
+                        ["bore_mm"] = J.N(b.Bore * 1000),
+                        ["load_n"] = J.N(b.Load),
+                        ["sliding_m"] = J.N(b.SlidingDistance),
+                        ["worn_mm3"] = Raw(b.WornVolume * 1e9),
+                        ["worn_um"] = Raw(b.WornDepth * 1e6),
+                        ["temperature_c"] = J.N(b.TemperatureC),
+                        ["oil_cst"] = J.N(b.OilViscosity * 1e6),
+                        ["hersey"] = Raw(b.Hersey),
+                        ["petroff_mu"] = J.N(b.PetroffFriction)
+                    });
+                return new JsonObject { ["bearings"] = bearings, ["gears"] = gears, ["bushes"] = bushes };
             });
         }
 

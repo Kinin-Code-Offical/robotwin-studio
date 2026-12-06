@@ -112,10 +112,27 @@ Durum: kısmen (6 Aralık). Rulmanların yorulma ömrü yapıldı. Burç aşınm
 - 1000 devir 500 N'da ve 3000 devir 1000 N'da: Miner toplamı ISO 281'in küp ortalamasını (921,008 N) ve L10'u verir.
 - 608'de dikey duran, 600 dev/dk dönen mil: rulmanın yükü Y·m·g ile %0,03 içinde, L10 (C/P)³ ile %3 içinde.
 
+**Burçlar** (`BushLife`):
+
+- Kuru POM burç (`plastic`): Archard'ın özgül biçimi V = k·F·s ile aşınır.
+  - k ≈ 1·10⁻⁵ mm³/(N·m), POM–çelik. Kaynak: Ünal ve diğ., Tribology International 2004; kuru pim–disk deneyi, paslanmaz çeliğe karşı, 0,88 m/s.
+  - Bu k yükle pek değişmez, hızla çok değişir; 1,7 m/s üstünde artar.
+  - Aşınan derinlik, hacmin izdüşüm alanına (d·L, L = d) bölümüdür.
+- Yağ emdirilmiş bronz burç (`bronze`): Oilite. İçindeki yağ ISO VG 68 mineral yağ; kaynak RS PRO veri sayfası, dolgu Shell Tellus S2 MX 68.
+  - Yağın viskozitesi burcun sıcaklığında ASTM D341'den (Walther) bulunur. Dayanak noktaları 40 °C'de 68 cSt ve 100 °C'de 8,6 cSt.
+  - Hersey sayısı μN/P olarak hesaplanır.
+  - Petroff film sürtünmesi f = 2π²·(μN/P)·(r/c). Boşluk, uyum modelinin (d20-17) çap boşluğudur: d'nin %0,25'i.
+- Doğrulama (`ABushWearsOrRunsOnItsOil`): kendi ağırlığıyla burçta asılı yatay mil, 600 dev/dk.
+  - Yük m·g ile %0,03 içinde.
+  - Kayma yolu 10·π·d.
+  - POM'da aşınma k·F·s ile %3 içinde.
+  - Bronzda Petroff formülü 3 basamak tutuyor.
+
 **Kalan.**
 
-- Burçların (bronz, POM, pim) aşınması: Archard, V = K·F·s. Malzeme çiftinin ölçülmüş aşınma katsayısını ister.
-- Yağlama: ISO 281'in a_ISO çarpanı için yağın viskozite oranı κ = ν/ν1 gerekir; rulmanın gresi bilinmiyor. Kaymalı yatağın Stribeck eğrisi de kaldı.
+- Yağlı bronzun sınır yağlamadaki aşınma katsayısı: kaynak bulunamadı.
+- Stribeck rejim geçişi eklemin sürtünmesine bağlı değil. Burç yine Bearings'teki μ ile döner; Petroff yalnız raporlanır.
+- Rulmanın a_ISO çarpanı: yağın viskozite oranı κ = ν/ν1 gerekir, gresi bilinmiyor.
 - Doğrusal rulmanlar (LM8UU, ray) için ömür yok.
 
 ## Dünyada yorulma ve parça ömrü {#yorulma-omur}

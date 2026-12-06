@@ -191,9 +191,96 @@ namespace RobotTwin.CoreSim.Sandbox
         }
     }
 
+    /// <summary>
+    /// [rulman-asinma] A plain bearing (a bush) as the world runs it. A dry polymer bush wears by Archard's law in its
+    /// specific form, V = k·F·s (k the pair's specific wear rate, F the radial load, s the sliding distance at the bore):
+    /// POM on steel k ≈ 1·10⁻⁵ mm³/(N·m) (dry pin-on-disc against stainless steel at 0.88 m/s: Ünal et al., Tribology
+    /// International 2004; it changes little with the load, much with the speed, rising past 1.7 m/s). The depth worn is
+    /// the volume over the projected area d·L (L = d, the bore as long as wide), the clearance it adds. An oil-impregnated
+    /// sintered bronze bush (Oilite: ISO VG 68 mineral oil, RS PRO's data sheet, filled with Shell Tellus S2 MX 68) runs on
+    /// its oil: Petroff's film friction f = 2π²·(μ·N/P)·(r/c) from the oil's viscosity at the bush's temperature (ASTM D341,
+    /// Walther's log log (ν + 0.7) = A − B·log T through VG 68's 68 cSt at 40 °C and 8.6 cSt at 100 °C) and the Hersey
+    /// number μ·N/P that places it on the Stribeck curve. Its wear in boundary lubrication needs a k no source gives.
+    /// </summary>
+    public sealed class BushLife
+    {
+        internal BushLife(string joint, string kind, double bore, SceneJoint scene)
+        {
+            Joint = joint;
+            Kind = kind;
+            Bore = bore;
+            Scene = scene;
+        }
+
+        internal SceneJoint Scene { get; }
+
+        public string Joint { get; }
+
+        /// <summary>The bearing: "plastic" (POM, dry) or "bronze" (oil-impregnated).</summary>
+        public string Kind { get; }
+
+        /// <summary>Bore (m); its length is taken as the same.</summary>
+        public double Bore { get; }
+
+        /// <summary>POM on steel, dry (Ünal et al. 2004): m³/(N·m).</summary>
+        public const double PomWearRate = 1e-5 * 1e-9;
+
+        /// <summary>The running clearance's share of the bore, as the fit model takes it (Sandbox/WorldPhysics.Expansion.cs).</summary>
+        public const double ClearanceRatio = WorldPhysics.BushClearance;
+
+        public double SlidingDistance { get; private set; }
+
+        public double WornVolume { get; private set; }
+
+        /// <summary>Depth worn (m): the volume over the projected area d·L.</summary>
+        public double WornDepth => WornVolume / (Bore * Bore);
+
+        public double Load { get; private set; }
+
+        public double TemperatureC { get; private set; } = 20;
+
+        /// <summary>The oil's kinematic viscosity now (m²/s) and its dynamic viscosity (Pa·s, 870 kg/m³), NaN for a dry bush.</summary>
+        public double OilViscosity { get; private set; } = double.NaN;
+
+        public double OilDynamicViscosity => OilViscosity * 870;
+
+        /// <summary>Hersey's number μ·N/P (N in rev/s, P the projected pressure in Pa) and Petroff's friction coefficient; NaN for a dry bush or none turning.</summary>
+        public double Hersey { get; private set; } = double.NaN;
+
+        public double PetroffFriction { get; private set; } = double.NaN;
+
+        /// <summary>ASTM D341 (Walther) through two points of an oil: ν (cSt) at a temperature (°C).</summary>
+        public static double Walther(double t, double t1 = 40, double nu1 = 68, double t2 = 100, double nu2 = 8.6)
+        {
+            static double Z(double nu) => Math.Log10(Math.Log10(nu + 0.7));
+            double l1 = Math.Log10(t1 + 273.15), l2 = Math.Log10(t2 + 273.15), b = (Z(nu1) - Z(nu2)) / (l2 - l1), a = Z(nu1) + b * l1;
+            return Math.Pow(10, Math.Pow(10, a - b * Math.Log10(t + 273.15))) - 0.7;
+        }
+
+        internal void Add(double radial, double turned, double temperatureC, double dt)
+        {
+            Load = Math.Abs(radial);
+            TemperatureC = temperatureC;
+            double s = Math.Abs(turned) * Bore / 2;
+            SlidingDistance += s;
+            if (Kind == "plastic") WornVolume += PomWearRate * Load * s;
+            else if (Kind == "bronze")
+            {
+                OilViscosity = Walther(temperatureC) * 1e-6;
+                double n = Math.Abs(turned) / dt / (2 * Math.PI), p = Load / (Bore * Bore);
+                Hersey = p > 0 && dt > 0 ? OilDynamicViscosity * n / p : double.NaN;
+                PetroffFriction = double.IsNaN(Hersey) ? double.NaN : 2 * Math.PI * Math.PI * Hersey / ClearanceRatio;
+            }
+        }
+    }
+
     public sealed partial class WorldPhysics
     {
         private readonly List<BearingLife> _bearingLives = new List<BearingLife>();
+        private readonly List<BushLife> _bushLives = new List<BushLife>();
+
+        /// <summary>[rulman-asinma] The plain bearings (POM and oiled bronze bushes) and their wear and oil film.</summary>
+        public IReadOnlyList<BushLife> BushLives => _bushLives;
         private readonly List<GearToothLife> _gearLives = new List<GearToothLife>();
 
         /// <summary>[yorulma-omur] The gears in mesh and their teeth's fatigue so far.</summary>
@@ -210,6 +297,12 @@ namespace RobotTwin.CoreSim.Sandbox
         private void KeepBearingLife(WorldDocument world, WorldJoint j, SceneJoint joint)
         {
             if (j.Kind != WorldJointKind.Hinge) return;
+            if (Bearings.Find(j.Bearing) is { Linear: false } bush && (bush.Id == "plastic" || bush.Id == "bronze"))
+            {
+                _bushLives.Add(new BushLife(j.Id, bush.Id, (j.BearingBore > 0 ? j.BearingBore : bush.Bore) / 1000, joint));
+                return;
+            }
+
             foreach (var id in new[] { j.ObjectA, j.ObjectB })
             {
                 var o = id != null ? world.Find(id) : null;
@@ -224,6 +317,16 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[rulman-asinma] After the bodies: each bearing's step at its joint's reaction and turn.</summary>
         private void StepLife(double dt)
         {
+            foreach (var b in _bushLives)
+            {
+                var j = b.Scene;
+                if (j.Broken) continue;
+                var axis = j.WorldAxis.Normalized();
+                var f = j.ReactionForce;
+                var hub = j.ParentBody != null ? NodeOf(j.ParentBody) : NodeOf(j.ChildBody);
+                b.Add((f - axis * f.Dot(axis)).Length, j.Speed * dt, hub?.T ?? _ambient, dt);
+            }
+
             foreach (var g in _gearLives)
             {
                 if (GearContact(g.Coupling) is not { } contact || !_couplings.TryGetValue(g.Coupling, out var c)) continue;

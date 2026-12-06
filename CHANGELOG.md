@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Plain bushes wear and run on their oil (rulman-asinma):** a dry POM bush wears by Archard's law V = k·F·s with POM on steel's specific wear rate (1·10⁻⁵ mm³/(N·m), Ünal et al. 2004); an oil-impregnated bronze bush (Oilite, ISO VG 68 oil) has its oil's viscosity at the bush's temperature by ASTM D341 (Walther), its Hersey number and Petroff's film friction. `world.life` gives both under `bushes`.
 - **Gear teeth tire in the world (yorulma-omur):** each tooth of a meshing gear bends once a revolution to Lewis's root stress F_t/(b·m·Y) and back; the pulsating load's Goodman equivalent on the gear material's S-N line (the same the FEM fatigue uses) gives its cycles to failure, Miner sums them, and `world.life` gives each gear's root stress, damage and life in hours; `gear_tooth_fatigue` tells when a tooth cracks.
 - **Noise on the Frequency response tab:** with Noise on, the AC sweep also draws the output's noise density (dBV/√Hz) and the noise referred to the input source, with the RMS over the band and the three parts that give the most.
 - **Kinematic hardening, load paths and residual stress in FEM plasticity (fem-plastik, part):**

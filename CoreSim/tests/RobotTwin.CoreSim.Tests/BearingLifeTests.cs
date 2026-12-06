@@ -157,5 +157,56 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(p.Damage > w.Damage);
             Assert.InRange(ft, 24, 26.5);
         }
+
+        [Fact]
+        public void TheOilsViscosityFollowsWalther()
+        {
+            Assert.Equal(68, BushLife.Walther(40), 9);
+            Assert.Equal(8.6, BushLife.Walther(100), 9);
+            double hot = BushLife.Walther(75), cold = BushLife.Walther(-15);
+            _out.WriteLine($"VG 68: {cold:0} cSt at −15 °C, {BushLife.Walther(20):0.0} at 20 °C, {hot:0.0} at 75 °C");
+            Assert.InRange(BushLife.Walther(20), 150, 250);   // a VG 68 at room temperature: about three times its 40 °C value
+            Assert.True(cold > 1000 && hot < 25);
+        }
+
+        /// <summary>
+        /// [rulman-asinma] A horizontal shaft hanging in one bush by its own weight, turning at 600 rpm: in a POM bush it wears
+        /// k·F·s (k 1·10⁻⁵ mm³/(N·m)); in an oiled bronze bush Petroff's film friction is 2π²·(μN/P)·(r/c).
+        /// </summary>
+        [Theory]
+        [InlineData("plastic")]
+        [InlineData("bronze")]
+        public void ABushWearsOrRunsOnItsOil(string kind)
+        {
+            var w = new WorldDocument();
+            var shaft = DriveParts.Add(w, "shaft-8-100", new WorldPose { Z = 0.05, Pitch = 90 });
+            var bearing = DriveParts.Add(w, "bearing-608zz", new WorldPose { X = 0.005, Z = 0.05, Pitch = 90 });
+            bearing.IsStatic = true;
+            DriveAssembly.Assemble(w);
+            var hinge = w.Joints.Single(j => j.Kind == WorldJointKind.Hinge);
+            hinge.Bearing = kind;
+            hinge.BearingBore = 8;
+            hinge.Drive = WorldJoint.DriveSpeedMode;
+            hinge.DriveTarget = 3600;
+            hinge.DriveForce = 1;
+            using var runner = new WorldRunner(WorldDocument.FromJson(w.ToJson()), new RunnerOptions { Firmware = false });
+            while (runner.Time < 1 - 1e-6) runner.Step(0.01);
+            var bush = runner.Physics!.BushLives.Single();
+            double weight = runner.Physics.Scene.Bodies.Single(x => x.Id == shaft.Id).Mass * 9.80665;
+            _out.WriteLine($"{kind}: load {bush.Load:0.0000} N (m·g {weight:0.0000}), slid {bush.SlidingDistance:0.0000} m, worn {bush.WornVolume * 1e9:E3} mm³ ({bush.WornDepth * 1e6:E3} µm), oil {bush.OilViscosity * 1e6:0.0} cSt, Hersey {bush.Hersey:E3}, Petroff μ {bush.PetroffFriction:0.0000}");
+            Assert.InRange(bush.Load / weight, 0.98, 1.02);
+            Assert.InRange(bush.SlidingDistance, 0.98 * 10 * Math.PI * 0.008, 1.001 * 10 * Math.PI * 0.008);   // ten turns at the bore
+            if (kind == "plastic")
+            {
+                Assert.InRange(bush.WornVolume / (BushLife.PomWearRate * weight * bush.SlidingDistance), 0.97, 1.03);
+                Assert.True(double.IsNaN(bush.PetroffFriction));
+            }
+            else
+            {
+                Assert.Equal(0, bush.WornVolume);
+                double mu = BushLife.Walther(bush.TemperatureC) * 1e-6 * 870, p = bush.Load / (0.008 * 0.008);
+                Assert.Equal(2 * Math.PI * Math.PI * mu * 10 / p / BushLife.ClearanceRatio, bush.PetroffFriction, 3);
+            }
+        }
     }
 }
