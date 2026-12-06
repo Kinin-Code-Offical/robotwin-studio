@@ -247,7 +247,7 @@ Dünyada: `vida-somun` bağlantıları canlı izlenir.
 
 ## Isıl temas direnci ve soğutucu–fan birlikte {#isil-temas}
 
-Durum: kısmen (6 Aralık). Basınca ve yüzeye bağlı temas iletkenliği yapıldı; dünyaya bağlanmadı.
+Durum: yapıldı (6 Aralık). Önce yalnız temas iletkenliği vardı. Sonra makroskobik düzlük eklendi ve model dünyaya bağlandı (aşağıda "Düzlük").
 
 **Önce.** Isıl ağda bağlı parçalar arasındaki iletkenlik sabitti: 400 W/m²K × ayak izinin %15'i. Yapıştırıcının kendi değeri vardı. Fanın akımı önündeki parçayı soğutuyordu ([cf-aktuator]). Isı yolları ve akışları API'deydi ([baglantilar]).
 
@@ -332,3 +332,26 @@ Telin uç iletkenliği, kapaktan yuvaya iletkenlikle seri toplamı eski değere 
 **Bulgu.** Cam tüpte tel ısısının çoğunu ışınımla verir; uç yolu yalnız 0,3–1,7 mW/K'dir. Kapaklar 5 s'de ısınır. Orta bölge birkaç yüzde kayar, ama maddenin beklediği gibi erkene değil: soğuk kapaklar başta daha çok çektiği için biraz geçe. Hızlı 1 A sigorta 2,1·In'de kapaklı 399 ms'de, kapaksız 366 ms'de atar.
 
 **Kalan.** Yalnız 0,2 mm'lik et kalınlığı varsayımdır. Kapağın tartılması bu değeri ölçüme bağlar.
+
+### Düzlük (isil-temas, ikinci adım)
+
+Düzlük δ, parçanın kendi genel toleransından alınır: ISO 2768-2 K sınıfı, yüzün boyuna göre. Bu bir tasarım girdisidir; veriye uydurulmuş bir değer değildir.
+
+**Model** (`ContactConductance.Flat`):
+
+- Yüzeyler küresel taç kabul edilir: R = b²/(2δ), iki taç birlikte bunun yarısı.
+- Makro temas yarıçapı Hertz'ten: a = (3F·R/(4E'))^⅓.
+- Lekenin içinde pürüzler, ortalama basınç F/(πa²) ile Mikic–Yovanovich'e göre ısı geçirir.
+- Leke çevresinde ısı her iki parçaya yayılır: daralma direnci ψ/(2k_s·a), ψ = (1 − a/b)^1,5.
+- Lekenin dışında hava δ/2 + M'lik ortalama boşluktan ısı taşır.
+- İşlenmiş yüzey Ra 1,6 µm alınır; σ ≈ 1,25·Ra.
+- Dünyada iki metal parça vida ve somunla bağlıysa bastıran kuvvet vidaların ön yüküdür (on-yuk). Plastik bağlantılar eski sabit değerde kalır.
+
+**Incropera ile karşılaştırma.** K sınıfı Ø25 mm yüzeyin düzlüğü 0,1 mm'dir. Incropera'nın Tablo 3.1'deki numuneleri ise laboratuvar düzlüğündedir. Sapmanın nedeni modeldeki bağıntılar değil, bu düzlük farkıdır:
+
+| | 100 kPa | 10 MPa |
+|---|---|---|
+| Alüminyum | 22,8·10⁻⁴ m²K/W (Incropera en çok 5) | 2,8·10⁻⁴ (en çok 0,4) |
+| Paslanmaz çelik | 314·10⁻⁴ (en çok 25) | 47·10⁻⁴ (en çok 4) |
+
+**Dünyada.** İki M3'lü 50 mm alüminyum plaka 4162 N ön yükle 2,45 W/K geçirir: lekeden 1,81, havadan 0,63. Önceki sabit 400 W/m²K × %15 değeri 0,15 W/K veriyordu. Test: `TwoScrewedAluminiumPlatesPassHeatByTheirPreload`.

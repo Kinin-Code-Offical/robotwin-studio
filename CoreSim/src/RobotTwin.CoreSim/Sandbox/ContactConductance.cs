@@ -47,5 +47,43 @@ namespace RobotTwin.CoreSim.Sandbox
 
             return (solid, gas);
         }
+
+        /// <summary>
+        /// [isil-temas] ISO 2768-2's general flatness tolerance, class K, for a feature's nominal length (m): 0.05 mm to 10 mm,
+        /// 0.1 to 30, 0.2 to 100, 0.4 to 300, 0.6 to 1000, 0.8 to 3000.
+        /// </summary>
+        public static double FlatnessK(double length)
+        {
+            double mm = length * 1000;
+            double t = mm <= 10 ? 0.05 : mm <= 30 ? 0.1 : mm <= 100 ? 0.2 : mm <= 300 ? 0.4 : mm <= 1000 ? 0.6 : 0.8;
+            return t * 1e-3;
+        }
+
+        /// <summary>
+        /// [isil-temas] Two flat parts pressed together by a force (N) over an apparent area (m²), each surface out of flat by
+        /// its flatness δ (taken as a spherical crown over the area's radius b: R = b²/(2δ), the two crowns together half of
+        /// it) and rough by σ: the crowns touch over Hertz's macro-contact radius a = (3F·R/(4E'))^⅓ (at most b); inside it the
+        /// asperities pass h_c at the mean pressure F/(πa²) (Mikic–Yovanovich, plastic); the heat then spreads out of the
+        /// spot through each part, Yovanovich's constriction ψ/(2·k_s·a), ψ = (1 − a/b)^1.5; outside it the air across the
+        /// crowns' mean gap δ/2 (plus its rarefaction length) carries k_air·(A − πa²)/(δ/2 + M). Returns the conductance
+        /// through the contact spot and through the air (W/K) and a/b.
+        /// </summary>
+        public static (double Contact, double Air, double SpotShare) Flat(double k1, double k2, double e1, double nu1, double e2, double nu2, double hardness,
+            double force, double area, double flatness, double sigma, bool air = true)
+        {
+            double b = Math.Sqrt(Math.Max(1e-12, area) / Math.PI), ks = 2 * k1 * k2 / (k1 + k2);
+            double eStar = 1 / ((1 - nu1 * nu1) / e1 + (1 - nu2 * nu2) / e2);
+            double radius = b * b / (2 * Math.Max(1e-9, flatness)) / 2;
+            double a = Math.Min(b, Math.Cbrt(3 * Math.Max(0, force) * radius / (4 * eStar)));
+            if (!(a > 0)) return (0, air ? AirConductivity * area / (flatness / 2 + AirRarefaction) : 0, 0);
+            double spot = Math.PI * a * a;
+            var h = Of(k1, k2, sigma, sigma, hardness, e1, nu1, e2, nu2, force / spot, air: false);
+            double rMicro = 1 / (Math.Max(1e-12, h.Solid) * spot), rMacro = Math.Pow(1 - a / b, 1.5) / (2 * ks * a);
+            double gAir = air ? AirConductivity * Math.Max(0, area - spot) / (flatness / 2 + AirRarefaction) : 0;
+            return (1 / (rMicro + rMacro), gAir, a / b);
+        }
+
+        /// <summary>[isil-temas] A machined surface's RMS roughness: Ra 1.6 µm (N7), σ ≈ 1.25·Ra for a Gaussian surface.</summary>
+        public const double MachinedSigma = 1.25 * 1.6e-6;
     }
 }
