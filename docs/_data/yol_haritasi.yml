@@ -5495,8 +5495,12 @@ asamalar:
     ayrinti: 'Metasentrik yükseklik, doğrultma momenti eğrisi ve devrilme açısı.'
     alan: Sıvı ve ısı
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-06
+    commit: ffb309ab
+    kanit: 'RightingCurve: yüzen parça sabit su çekimiyle yatırılır, her açıda doğrultma kolu GZ, en büyük kol, devrilme ve yatma (loll) açısı. 400 × 300 × 100 mm mavna güverte kenarı suya girene dek düz bordalı teknenin sin φ·(GM + ½·BM·tan²φ)''si %0,5 içinde (ölçülen 0,01 mm içinde); suyun yarı yoğunluğundaki kare kütük 45,00°''ye yatar. StabilityTests'
     kim: Fizik oturumu
+    baglanti: gelistirici/tasarim/fizik-0.14.md
     dis: 'H B.10, H 4'
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
   - id: dalga-spektrum
