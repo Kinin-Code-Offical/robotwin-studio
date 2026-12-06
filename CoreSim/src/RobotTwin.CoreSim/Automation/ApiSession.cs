@@ -480,6 +480,7 @@ namespace RobotTwin.CoreSim.Automation
             AddAnalysisMethods();   // [d12-7] analysis.run, analysis.channels, analysis.channel, analysis.stress (Automation/ApiSession.Analysis.cs)
             AddSnapshotMethods();   // [api-anlik] sim.snapshot, sim.restore, events.subscribe (Automation/ApiSession.Snapshot.cs)
             AddProfileMethods();   // [d6-8] sim.profile (Automation/ApiSession.Profile.cs)
+            AddTaskMethods();   // [ai-gorev-kalan] task.open, task.status, task.close (Automation/ApiSession.Task.cs)
             AddAccuracyMethods();   // [d6-8] sim.accuracy (Automation/ApiSession.Accuracy.cs)
             AddMemoryMethods();   // [d8-9] firmware.registers, firmware.memory (Automation/ApiSession.Memory.cs)
             AddDebugMethods();   // [d8-7] debug.breakpoints, debug.state, debug.continue, debug.step (Automation/ApiSession.Debug.cs)
@@ -1052,6 +1053,7 @@ namespace RobotTwin.CoreSim.Automation
 
             Runner?.Dispose();
             Runner = runner;
+            _task = null;   // [ai-gorev-kalan] another world: the task is closed (task.open sets it after loading)
             _loadParams = (JsonObject)p.DeepClone();
             _loadedFile = read;
         }
@@ -1234,6 +1236,7 @@ namespace RobotTwin.CoreSim.Automation
             var result = new JsonObject { ["time"] = J.N(r.Time), ["seed"] = r.Seed };
             if (drawn != null) result["randomized"] = drawn;
             if (observe.Count > 0) result["observation"] = ObserveAll(observe);
+            _task?.NewEpisode();   // [ai-gorev-kalan]
             return result;
         }
 
@@ -1604,6 +1607,7 @@ namespace RobotTwin.CoreSim.Automation
                 ["cancelled"] = cancelled
             };
             if (observe.Count > 0) result["observation"] = ObserveAll(observe);
+            TrackTask(r, result["observation"] as JsonObject);   // [ai-gorev-kalan] the open task's step
             if (drain) result["events"] = new JsonArray(r.DrainEvents().Select(e => (JsonNode)e.ToJson()).ToArray());
             return result;
         }

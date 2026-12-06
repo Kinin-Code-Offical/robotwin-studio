@@ -5918,9 +5918,10 @@ asamalar:
     ayrinti: 'Bir görev dosyası uygulamada açılır, dünyası yüklenir, bölümler izlenir (getiri, başarı, son).'
     alan: AI ajanları
     oncelik: P2
-    durum: yapilacak
+    durum: kismen
     kim: Ana oturum
-    not: 'ai-gorev''in 0.13''te kalan kısmı (6 Aralık); arayüz işi, önce tasarım.'
+    kanit: CoreSim/tests/RobotTwin.CoreSim.Tests/TaskTests.cs
+    not: 'ai-gorev''in 0.13''te kalan kısmı (6 Aralık); arayüz işi, önce tasarım. 6 Aralık: çekirdek görev dosyasını Python gibi okuyup yargılıyor (TaskSpec, TaskExpression, TaskTracker; ifade dili Python''unkiyle aynı değerleri veriyor); task.open dünyayı yükleyip bölümleri izliyor, task.status bölüm, getiri, başarı oranı; Python''da task_open, task_status. Kalan: dünya sayfasında Görev… ve bölüm şeridi. Tasarım: docs/gelistirici/tasarim/api-0.14.md#ai-gorev-kalan.'
   - id: ai-rl-paralel-kalan
     baslik: 'Eğitimin videoları'
     ayrinti: 'Pekiştirmeli öğrenmenin raporuna seçilen bölümlerin videoları girer.'

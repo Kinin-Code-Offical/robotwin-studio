@@ -225,6 +225,22 @@ class RobotWinClient:
     def status(self) -> dict:
         return self.call("sim.status")
 
+    def mode(self, mode: Optional[str] = None) -> dict:
+        """Fast or accurate mode (``"fast"`` / ``"accurate"``) from the next slice on; without one, the run's mode."""
+        return self.call("sim.mode", mode=mode)
+
+    def task_open(self, path: Optional[str] = None, task: Optional[dict] = None, world: Optional[str] = None,
+                  example: Optional[str] = None, seed: Optional[int] = None) -> dict:
+        """Loads a task file's world and follows its episodes in the server: every step after it is judged as the task says,
+        ``reset`` starts the next episode; ``task_status`` gives the episode, its return and the episodes so far."""
+        return self.call("task.open", path=path, task=task, world=world, example=example, seed=seed)
+
+    def task_status(self) -> dict:
+        return self.call("task.status")
+
+    def task_close(self) -> bool:
+        return bool(self.call("task.close"))
+
     def events(self, max: int = 1000) -> List[dict]:
         return self.call("events.poll", max=max)
 
