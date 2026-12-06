@@ -298,6 +298,8 @@ PCB'si kurulur, montajı yapılır, dünyada koşar, `project.validate`'den geç
 
 ### Yapay zekâ için ek görüntü kanalları {#ai-goruntu-kanallari}
 
+Durum: yapıldı (6 Aralık). Hareket alanı gövdelerin hızından (öteleme ve dönme); alan haritası şimdilik sıcaklık ve hız, nesne başına (parça içi alan `analysis.frame` katmanlarında). Tel kafes üçgen kenarları değil, nesne ve yüzey yönü sınırları.
+
 `render.frame {output: normal|material|visibility|motion|flow|field:<büyüklük>|wireframe}`:
 - `normal`: dünya çerçevesinde yüzey normali (RGB = (n+1)/2, ayrıca float dizi).
 - `material`: malzeme kimliği haritası ve sözlük.

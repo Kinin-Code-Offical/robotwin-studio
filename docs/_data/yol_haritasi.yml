@@ -5714,10 +5714,12 @@ asamalar:
     ayrinti: 'Yüzey normalleri, malzeme haritası, görünürlük oranı, hareket vektörleri, optik akış, fiziksel büyüklük haritaları ve tel kafes.'
     alan: AI ajanları
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Automation/ApiSession.Render.cs (RenderDerived), CoreSim/tests/RobotTwin.CoreSim.Tests/ImageChannelsTests.cs
     kim: Test ve API oturumu
     dis: 'AI 4'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı. 6 Aralık: render.frame output normal, material, motion, flow, visibility, wireframe, field:temperature, field:speed. Kürenin normali analitikle, hareket alanı f·v/d ile, görünürlük yarı gizli kutuyla sınandı.'
   - id: buyuk-veri
     baslik: 'Büyük sonuç verisi ve bilimsel dosya biçimleri'
     ayrinti: 'Sonuç özet, istatistik, azaltılmış, bölgesel ve ham düzeylerde; CSV, JSON, Parquet, Arrow, HDF5, VTK/VTU, XDMF, GLB, STL, STEP; birimler, koordinat sistemi, örnekleme ve deney kimliği dosyada.'

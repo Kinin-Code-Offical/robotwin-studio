@@ -696,7 +696,16 @@ namespace RobotTwin.CoreSim.Automation
         Depth,
         Segmentation,
         Instance,
-        Points
+        Points,
+
+        /// <summary>[ai-goruntu-kanallari] The surface normal in the world frame, float32 x y z.</summary>
+        Normal,
+
+        /// <summary>[ai-goruntu-kanallari] The material's id (mono16), its names in the reading's "materials".</summary>
+        Material,
+
+        /// <summary>[ai-goruntu-kanallari] How fast the seen point moves across the picture, float32 du/dt dv/dt (pixels a second).</summary>
+        Motion
     }
 
     /// <summary>
@@ -879,7 +888,9 @@ namespace RobotTwin.CoreSim.Automation
         public static string Encoding(CameraOutput output) => output switch
         {
             CameraOutput.Depth => "32FC1",
-            CameraOutput.Segmentation or CameraOutput.Instance => "mono16",
+            CameraOutput.Segmentation or CameraOutput.Instance or CameraOutput.Material => "mono16",
+            CameraOutput.Normal => "32FC3",
+            CameraOutput.Motion => "32FC2",
             CameraOutput.Points => "xyz32",
             _ => "rgb8",
         };
@@ -916,7 +927,8 @@ namespace RobotTwin.CoreSim.Automation
             var floor = runner.Floor;
             // [d11-11] the direction to the light and the exposure: varied per picture, a dataset's light is not one light
             var light = lightTo is { } to && to.Length > 1e-9 ? to.Normalized() : new Vec3(-0.35, 0.45, 1).Normalized();
-            int bpp = output switch { CameraOutput.Depth => 4, CameraOutput.Segmentation or CameraOutput.Instance => 2, CameraOutput.Points => 0, _ => 3 };
+            int bpp = output switch { CameraOutput.Depth => 4, CameraOutput.Segmentation or CameraOutput.Instance or CameraOutput.Material => 2, CameraOutput.Points => 0, CameraOutput.Normal => 12, CameraOutput.Motion => 8, _ => 3 };
+            var materialNames = new System.Collections.Concurrent.ConcurrentDictionary<int, string>();
             byte[] data = new byte[w * h * bpp];
             var points = output == CameraOutput.Points ? new List<float>() : null;
             // [d11-9] the objects by a number that stays from frame to frame: the world's own order, then as they are seen
@@ -1023,6 +1035,22 @@ namespace RobotTwin.CoreSim.Automation
                                 pointsRow!.Add((float)surfaceHit.Point.Z);
                                 continue;
 
+                            case CameraOutput.Normal:
+                                PutFloats(data, sk, n.X, n.Y, n.Z);
+                                continue;
+
+                            case CameraOutput.Motion:
+                                PutFloats(data, sk, 0, 0);
+                                continue;
+
+                            case CameraOutput.Material:
+                            {
+                                int mid = MaterialId(seenSurface.Class, materialNames);
+                                data[sk] = (byte)(mid & 0xFF);
+                                data[sk + 1] = (byte)(mid >> 8);
+                                continue;
+                            }
+
                             case CameraOutput.Segmentation:
                             case CameraOutput.Instance:
                             {
@@ -1071,6 +1099,42 @@ namespace RobotTwin.CoreSim.Automation
 
                     switch (output)
                     {
+                        case CameraOutput.Normal:
+                        {
+                            var nn = hit ? (hh.Normal.Dot(ray) > 0 ? -hh.Normal : hh.Normal) : new Vec3(double.NaN, double.NaN, double.NaN);
+                            PutFloats(data, k, nn.X, nn.Y, nn.Z);
+                            continue;
+                        }
+
+                        case CameraOutput.Material:
+                        {
+                            int mid = hit ? MaterialId(string.IsNullOrEmpty(hh.Material) ? (hh.Body == null ? "ground" : "default") : hh.Material, materialNames) : 0;
+                            data[k] = (byte)(mid & 0xFF);
+                            data[k + 1] = (byte)(mid >> 8);
+                            continue;
+                        }
+
+                        case CameraOutput.Motion:
+                        {
+                            double du = 0, dv = 0;
+                            if (hit && hh.Body != null)
+                            {
+                                // the point's velocity (the body's, turning) seen by a still camera: the pinhole's projection, differentiated
+                                var vel = hh.Body.Velocity + hh.Body.AngularVelocity.Cross(hh.Point - hh.Body.Position);
+                                var c = q.InverseRotate(hh.Point - p);
+                                var vc = q.InverseRotate(vel);
+                                if (ortho) (du, dv) = (-vc.Y / metresPerPixel, -vc.Z / metresPerPixel);
+                                else if (c.X > 1e-9)
+                                {
+                                    du = -f * (vc.Y * c.X - c.Y * vc.X) / (c.X * c.X);
+                                    dv = -f * (vc.Z * c.X - c.Z * vc.X) / (c.X * c.X);
+                                }
+                            }
+
+                            PutFloats(data, k, du, dv);
+                            continue;
+                        }
+
                         case CameraOutput.Depth:
                         {
                             float dist = hit ? (float)(hh.Distance + startT) : float.PositiveInfinity;   // from the camera, a section's start included
@@ -1165,7 +1229,8 @@ namespace RobotTwin.CoreSim.Automation
                 }
             }
 
-            if (!SingleCore && w * h >= 4096 && Environment.ProcessorCount > 1)
+            // an instance id is given as an object is first seen when the runner has no world to number them from: one core then
+            if (!SingleCore && w * h >= 4096 && Environment.ProcessorCount > 1 && !(output == CameraOutput.Instance && !(runner is WorldRunner)))
                 System.Threading.Tasks.Parallel.For(0, h, Row);
             else
                 for (int v = 0; v < h; v++) Row(v);
@@ -1211,6 +1276,8 @@ namespace RobotTwin.CoreSim.Automation
             reading["data"] = Convert.ToBase64String(data);
             if (output == CameraOutput.Segmentation)
                 reading["classes"] = new JsonArray(seen.Select(id => (JsonNode)new JsonObject { ["id"] = id, ["name"] = Classes[id] }).ToArray());
+            if (output == CameraOutput.Material)
+                reading["materials"] = new JsonArray(materialNames.OrderBy(kv => kv.Key).Select(kv => (JsonNode)new JsonObject { ["id"] = kv.Key, ["name"] = kv.Value }).ToArray());
             if (output == CameraOutput.Instance)
                 reading["instances"] = new JsonArray(instances.Where(kv => seen.Contains(kv.Value.Id)).OrderBy(kv => kv.Value.Id)
                     .Select(kv => (JsonNode)new JsonObject { ["id"] = kv.Value.Id, ["object"] = kv.Key, ["name"] = kv.Value.Name }).ToArray());
@@ -1218,6 +1285,32 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         private static byte ToByte(double x) => (byte)Math.Max(0, Math.Min(255, Math.Round(x * 255)));
+
+        /// <summary>[ai-goruntu-kanallari] Floats written little-endian at a pixel.</summary>
+        private static void PutFloats(byte[] data, int at, params double[] values)
+        {
+            for (int i = 0; i < values.Length; i++)
+            {
+                var b = BitConverter.GetBytes((float)values[i]);
+                if (!BitConverter.IsLittleEndian) Array.Reverse(b);
+                Buffer.BlockCopy(b, 0, data, at + 4 * i, 4);
+            }
+        }
+
+        /// <summary>[ai-goruntu-kanallari] A material's id from its name: the same name the same id in every picture (FNV-1a, 1 … 65535).</summary>
+        private static int MaterialId(string name, System.Collections.Concurrent.ConcurrentDictionary<int, string> seen)
+        {
+            uint h = 2166136261;
+            foreach (char ch in name)
+            {
+                h ^= ch;
+                h *= 16777619;
+            }
+
+            int id = (int)(h % 65535) + 1;
+            seen.TryAdd(id, name);
+            return id;
+        }
     }
 
     // ==================================================================== part sensors

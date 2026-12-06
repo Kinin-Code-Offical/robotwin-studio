@@ -48,6 +48,133 @@ namespace RobotTwin.CoreSim.Automation
             return copy;
         }
 
+        /// <summary>
+        /// [ai-goruntu-kanallari] Pictures made from the others: optical flow (the motion picture times dt, pixels a frame), each
+        /// object's visibility (its visible pixels over the pixels it covers alone), a wireframe (where the object or the surface's
+        /// direction changes between neighbouring pixels), and a quantity per pixel (field:temperature, field:speed of the object seen).
+        /// </summary>
+        private JsonNode RenderDerived(JsonObject p, string kind)
+        {
+            JsonObject With(string output, params (string Key, JsonNode? Value)[] extra)
+            {
+                var q = (JsonObject)p.DeepClone();
+                q["output"] = output;
+                q.Remove("samples");
+                foreach (var (k, v) in extra) q[k] = v;
+                return q;
+            }
+
+            if (kind == "flow")
+            {
+                double dt = J.Num(p, "dt", 1e-6, 10) ?? 1.0 / 30;
+                var m = (JsonObject)RenderFrame(With("motion"));
+                var bytes = Convert.FromBase64String((string)m["data"]!);
+                var f = new float[bytes.Length / 4];
+                Buffer.BlockCopy(bytes, 0, f, 0, bytes.Length);
+                for (int i = 0; i < f.Length; i++) f[i] = (float)(f[i] * dt);
+                Buffer.BlockCopy(f, 0, bytes, 0, bytes.Length);
+                m["data"] = Convert.ToBase64String(bytes);
+                m["output"] = "flow";
+                m["dt"] = J.N(dt);
+                m["unit"] = "px";
+                return m;
+            }
+
+            var inst = (JsonObject)RenderFrame(With("instance"));
+            int w = (int)inst["width"]!, h = (int)inst["height"]!;
+            var idBytes = Convert.FromBase64String((string)inst["data"]!);
+            int Id(int i) => idBytes[2 * i] | idBytes[2 * i + 1] << 8;
+            var objects = new Dictionary<int, string>();
+            foreach (var n in inst["instances"] as JsonArray ?? new JsonArray()) objects[(int)n!["id"]!] = (string)n["object"]!;
+
+            if (kind == "visibility")
+            {
+                if (!(R is WorldRunner wr)) throw new ApiException(ApiException.Unsupported, "visibility needs a world", "unsupported", "output");
+                var counts = new Dictionary<int, int>();
+                for (int i = 0; i < w * h; i++)
+                {
+                    int id = Id(i);
+                    if (id > 0) counts[id] = counts.TryGetValue(id, out int c) ? c + 1 : 1;
+                }
+
+                var rows = new JsonArray();
+                foreach (var kv in counts.OrderBy(x => x.Key))
+                {
+                    if (!objects.TryGetValue(kv.Key, out var objectId)) continue;
+                    // the object alone: every other object hidden
+                    var others = wr.World.Objects.Where(o => o.Id != objectId).Select(o => (JsonNode)o.Id).ToArray();
+                    var alone = (JsonObject)RenderFrame(With("instance", ("hide", new JsonArray(others))));
+                    var ab = Convert.FromBase64String((string)alone["data"]!);
+                    int total = 0;
+                    for (int i = 0; i < w * h; i++)
+                        if ((ab[2 * i] | ab[2 * i + 1] << 8) != 0) total++;
+                    rows.Add(new JsonObject
+                    {
+                        ["object"] = objectId, ["name"] = wr.World.Find(objectId)?.Name, ["visible_px"] = kv.Value, ["unoccluded_px"] = total,
+                        ["fraction"] = J.N(total == 0 ? double.NaN : Math.Min(1, kv.Value / (double)total))
+                    });
+                }
+
+                inst["output"] = "visibility";
+                inst["visibility"] = rows;
+                return inst;
+            }
+
+            if (kind == "wireframe")
+            {
+                var nm = (JsonObject)RenderFrame(With("normal"));
+                var nb = Convert.FromBase64String((string)nm["data"]!);
+                var n = new float[nb.Length / 4];
+                Buffer.BlockCopy(nb, 0, n, 0, nb.Length);
+                double cosLimit = Math.Cos((J.Num(p, "crease_deg", 1, 179) ?? 30) * Math.PI / 180);
+                bool Edge(int a, int b)
+                {
+                    if (Id(a) != Id(b)) return true;
+                    if (Id(a) == 0) return false;
+                    double d = n[3 * a] * n[3 * b] + n[3 * a + 1] * n[3 * b + 1] + n[3 * a + 2] * n[3 * b + 2];
+                    return double.IsFinite(d) && d < cosLimit;
+                }
+
+                var rgb = new byte[w * h * 3];
+                for (int i = 0; i < rgb.Length; i++) rgb[i] = 255;
+                for (int y = 0; y < h; y++)
+                    for (int x = 0; x < w; x++)
+                    {
+                        int i = y * w + x;
+                        if ((x + 1 < w && Edge(i, i + 1)) || (y + 1 < h && Edge(i, i + w))) rgb[3 * i] = rgb[3 * i + 1] = rgb[3 * i + 2] = 0;
+                    }
+
+                inst["output"] = "wireframe";
+                inst["encoding"] = "rgb8";
+                inst["data"] = Convert.ToBase64String(rgb);
+                inst["png"] = Convert.ToBase64String(Formats.PngImage.Encode(rgb, w, h));
+                return inst;
+            }
+
+            // field:<quantity> — the seen object's value at each pixel (float32, NaN where no object)
+            string quantity = kind.Substring("field:".Length);
+            if (quantity != "temperature" && quantity != "speed") throw ApiException.BadParam("output", "field:temperature or field:speed");
+            var physics = (R as WorldRunner)?.Physics;
+            var valueOf = new Dictionary<int, double>();
+            foreach (var kv in objects)
+            {
+                double v = double.NaN;
+                if (quantity == "temperature") v = physics?.ThermalDetail(kv.Value)?.SurfaceMean ?? physics?.TemperatureOf(kv.Value) ?? double.NaN;
+                else if (R.TryGetBody(kv.Value, out var b)) v = b.Velocity.Length;
+                valueOf[kv.Key] = v;
+            }
+
+            var values = new float[w * h];
+            for (int i = 0; i < w * h; i++) values[i] = valueOf.TryGetValue(Id(i), out double v) ? (float)v : float.NaN;
+            var vb = new byte[values.Length * 4];
+            Buffer.BlockCopy(values, 0, vb, 0, vb.Length);
+            inst["output"] = kind;
+            inst["encoding"] = "32FC1";
+            inst["unit"] = quantity == "temperature" ? "°C" : "m/s";
+            inst["data"] = Convert.ToBase64String(vb);
+            return inst;
+        }
+
         private JsonNode RenderFrame(JsonObject? p)
         {
             SimRunner r = R;
@@ -60,11 +187,13 @@ namespace RobotTwin.CoreSim.Automation
             double fov = FovOf(p) ?? 60;   // [render-kamera] an angle, or a focal length on a sensor
             // [d11-9][d11-3] colour, depth, the class or the object of each pixel, or the points seen ("depth": true as before)
             string kind = J.Str(p, "output") ?? (J.Bool(p, "depth", false) ? "depth" : "rgb");
+            if (kind is "flow" or "visibility" or "wireframe" || kind.StartsWith("field:", StringComparison.Ordinal)) return RenderDerived(p!, kind);
             var output = kind switch
             {
                 "rgb" => CameraOutput.Rgb, "depth" => CameraOutput.Depth, "segmentation" => CameraOutput.Segmentation,
                 "instance" => CameraOutput.Instance, "points" => CameraOutput.Points,
-                _ => throw ApiException.BadParam("output", "one of rgb | depth | segmentation | instance | points")
+                "normal" => CameraOutput.Normal, "material" => CameraOutput.Material, "motion" => CameraOutput.Motion,   // [ai-goruntu-kanallari]
+                _ => throw ApiException.BadParam("output", "one of rgb | depth | segmentation | instance | points | normal | material | motion | flow | visibility | wireframe | field:temperature | field:speed")
             };
             int samples = SamplesOf(p, w, h, output);   // [render-kamera] within 64 MB, 1, 4 or 16 rays a pixel
             string overlay = J.Str(p, "overlay") ?? "none";
@@ -148,6 +277,20 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             if (k > 1) Downsample(reading, w, h, k);
+            if (output == CameraOutput.Normal && reading["data"] is JsonValue nd)
+            {
+                var nb = Convert.FromBase64String(nd.GetValue<string>());
+                int pw = (int)reading["width"]!, ph = (int)reading["height"]!;
+                var rgb = new byte[pw * ph * 3];
+                for (int i = 0; i < pw * ph && 12 * i + 11 < nb.Length; i++)
+                    for (int ch = 0; ch < 3; ch++)
+                    {
+                        float v = BitConverter.ToSingle(nb, 12 * i + 4 * ch);
+                        rgb[3 * i + ch] = float.IsFinite(v) ? (byte)Math.Round(255 * (v + 1) / 2) : (byte)0;
+                    }
+
+                reading["png"] = Convert.ToBase64String(Formats.PngImage.Encode(rgb, pw, ph));   // [ai-goruntu-kanallari] (n + 1) / 2 as RGB
+            }
             if (crop is { } c) Crop(reading, c.X, c.Y, c.W, c.H);
             if (transparent) reading["png"] = Convert.ToBase64String(Formats.PngImage.Encode(Convert.FromBase64String((string)reading["data"]!), (int)reading["width"]!, (int)reading["height"]!, 4));
             if (section is { } cut) reading["section"] = new JsonObject { ["point"] = J.V(cut.Point), ["normal"] = J.V(cut.Normal) };

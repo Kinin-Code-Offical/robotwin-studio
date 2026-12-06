@@ -242,7 +242,7 @@ TOOLS: List[Tool] = [
          "or \"instance\" gives each pixel's class or object (with the legend), \"points\" the point cloud's size, \"depth\" distances. "
          "hide leaves objects out, ghost draws them see-through, section {point, normal} cuts away the normal's side, background "
          "transparent gives a PNG with only the objects, crop [x, y, width, height] a region.",
-         _schema({"object": {"type": "string"}, "output": {"type": "string", "enum": ["rgb", "depth", "segmentation", "instance", "points"]},
+         _schema({"object": {"type": "string"}, "output": {"type": "string", "enum": ["rgb", "depth", "segmentation", "instance", "points", "normal", "material", "motion", "flow", "visibility", "wireframe", "field:temperature", "field:speed"]},
                   "eye": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
                   "target": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
                   "width": {"type": "integer", "minimum": 8, "maximum": 1280}, "height": {"type": "integer", "minimum": 8, "maximum": 960},
