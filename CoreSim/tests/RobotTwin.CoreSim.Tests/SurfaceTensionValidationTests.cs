@@ -18,7 +18,7 @@ namespace RobotTwin.CoreSim.Tests
 
         public SurfaceTensionValidationTests(ITestOutputHelper output) => _out = output;
 
-        [Theory(Skip = "yuzey-gerilim-dogrulama: SPH su birikintisi kapalı biçimin %26–33 altında; fizik oturumu düzeltiyor")]
+        [Theory(Skip = "SPH yüzey gerilimi modeli: etkin σ ≈ 0,39σ, model değişikliği bekliyor")]
         [InlineData("ptfe", 110.0)]
         [InlineData("pla", 75.0)]
         public void APuddleStandsAtTwiceTheCapillaryLengthTimesSinHalfTheAngle(string material, double angle)
