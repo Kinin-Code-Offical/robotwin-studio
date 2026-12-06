@@ -7,7 +7,7 @@ namespace RobotTwin.CoreSim.Sandbox
     /// <summary>
     /// [e-toprak] Liquid lying on loose ground soaks into it (docs/gelistirici/tasarim/toprak.md): over each vertex the soil takes
     /// water at its saturated hydraulic conductivity (Darcy with a unit gradient, K_s·A·dt), and each particle's worth taken leaves
-    /// the liquid (its nearest particle) and wets the soil's top <see cref="TerrainRun.WetDepth"/>, until the soil is saturated.
+    /// the liquid (its nearest particle, booked as soaked) and wets the soil's top <see cref="TerrainRun.WetDepth"/>, until the soil is saturated.
     /// </summary>
     public sealed partial class WorldPhysics
     {
@@ -53,7 +53,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     var at = new Vec3(m.VertexX(v % m.Columns), m.VertexY(v / m.Columns), m.VertexHeight(v % m.Columns, v / m.Columns));
                     while (waiting >= volume)
                     {
-                        if (body.Take(at, Math.Max(m.CellSize, 2 * body.Spacing), 1, g, out _) == 0) break;
+                        if (body.Soak(at, Math.Max(m.CellSize, 2 * body.Spacing), 1, g, out _) == 0) break;   // booked as soaked, apart from a pump's draw
                         waiting -= volume;
                         run.Soak(v, volume);
                         int vc = v % m.Columns, vr = v / m.Columns;
