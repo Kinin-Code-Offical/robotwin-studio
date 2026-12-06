@@ -157,6 +157,8 @@ aynı.
 
 ### Deneysel CSV ile ve analitik referansla karşılaştırma {#deney-csv-karsilastirma}
 
+Durum: yapıldı (6 Aralık). Bant deneyin tekrarlarından değil, aynı analizin başka tohumlarla koşularından (`runs`); formül uygulamanın ifade dilini kullanır (`g` yerine `g0`).
+
 Yol haritasında: `deney-csv-karsilastirma` (P1).
 
 - `analysis.overlay {channel, measured?: {path, time, column}, formula?: "<t'ye bağlı ifade>", runs?: experiment, path?: .svg|.png}`.

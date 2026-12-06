@@ -5210,10 +5210,12 @@ asamalar:
     ayrinti: 'Ölçülmüş CSV verisi ve analitik denklem bir sonucun üstüne çizilir; fark, güven aralığı ve belirsizlik raporlanır.'
     alan: Deneyler
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Automation/ApiSession.Overlay.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/ApiOverlayTests.cs
     kim: Test ve API oturumu
     dis: 'H D.18'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 6 Aralık: analysis.overlay: ölçüm (CSV, torba, seri günlük), formül (t''ye bağlı ifade dili) ve başka tohumlarla koşuların bandı tek grafikte; RMS, sapma, en büyük hata ve bandın içindeki ölçüm payı; SVG ya da PNG.'
   - id: d5-10
     baslik: Geometrik ve malzeme bakımından doğrusal olmayan FEM
     ayrinti: FEM doğrusal; esnek gövdeler büyük dönmeyi ve plastik mafsalı ayrı modelle karşılıyor. Büyük çözücü işi olduğu için sonraya; 5.4 ile örtüşür.

@@ -73,6 +73,7 @@ sorunu yeniden üretir, nedenini bulur ve kaydedilen durumdan bir düzeltmeyi de
 | Gerçek PLC'yi çıkarmak | `modbus.client_stop` | `hardware_plc_stop` |
 | Koşuyu duvar saatine kilitlemek | `sim.realtime` | `sim_realtime` |
 | Gerçek robotun kaydını simülasyonun yanına koymak (sapma, hata, gecikme, karar) | `analysis.compare` | `validation_recording` |
+| Bir kanalı ölçümle, formülle ve koşuların bandıyla çizmek; farkları | `analysis.overlay` | `analysis_overlay` |
 | Bir kartın kodunu değiştirip derlemek, dünyada sınamak | `firmware.build` (satır satır iletiler), sonra `experiment.run` (`junit.xml`) | `firmware_build`, `experiment_run` |
 | JSON olarak yazılmış bir görevde politika eğitmek (dünya, gözlemler, eylemler, ödül, başarı) | Python `robotwin.task.load_task`, `evaluate`; `task_experiment` onu deney olarak yazar | – |
 | Sınırlar ve ölçütler içinde en iyi tasarım değerlerini bulmak | `experiment.optimize` | `optimization_run` |

@@ -55,6 +55,38 @@
    "type": "object"
   }
  },
+ "analysis.overlay": {
+  "help": "{channel, measured?: {path, column, time=time, offset_s=0}, formula? (in t: 0.8 - 0.5*g0*t^2), vars?: {name: value}, runs? (2–50: the band of runs with other seeds), path? (.svg | .png)} → {channel, unit, samples, vs_measured{samples, rms, bias, max_abs, at}, vs_formula{rms, max_abs, at}, band{runs, method, mean_width, measured_inside}, figure} — the last analysis's channel with a measurement, a formula and its runs' spread on one chart (errors: unknown_channel, invalid_formula, invalid_param)",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "channel": {
+     "description": "channel"
+    },
+    "formula": {
+     "description": "formula? (in t: 0.8 - 0.5*g0*t^2)"
+    },
+    "measured": {
+     "description": "measured?: {path, column, time=time, offset_s=0}",
+     "type": "object"
+    },
+    "path": {
+     "description": "path? (.svg | .png)"
+    },
+    "runs": {
+     "description": "runs? (2–50: the band of runs with other seeds)"
+    },
+    "vars": {
+     "description": "vars?: {name: value}",
+     "type": "object"
+    }
+   },
+   "required": [
+    "channel"
+   ],
+   "type": "object"
+  }
+ },
  "analysis.provenance": {
   "help": "{run_id?} → {run_id, kind, made_at, version, commit, platform, runtime, processors, world{title, sha256}, inputs[], seed, settings, took_s, results_sha256} — what a run of this session was (default: the last one)",
   "params": {
