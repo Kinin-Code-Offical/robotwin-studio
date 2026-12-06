@@ -396,6 +396,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var kind = l.Body.Kind;
             double kg = l.BoilPower * h / kind.LatentHeatAt(l.BoilingPoint);
             l.Boiled += kg;
+            Phase(SpeciesOf(l)).Boiled.Add(kg, l.BoilPower * h);   // [faz-degisim-izleme]
             l.BoilPending += kg;
             if (l.Boiling) return;
             l.Boiling = true;
@@ -1046,6 +1047,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 // [shared] what evaporated off its surface leaves it as well
                 double evaporated = l.Evaporation * h;
                 l.Evaporated += evaporated;
+                Phase(SpeciesOf(l)).Evaporated.Add(evaporated, l.EvaporationHeat * h);   // [faz-degisim-izleme]
                 l.BoilPending += evaporated;
                 TakeVapour(l);
                 l.VapourRate = (evaporated + l.Boiled - boiled) / h;

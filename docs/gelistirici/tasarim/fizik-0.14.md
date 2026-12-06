@@ -318,3 +318,37 @@ Yol haritasında: `sivi-yuzey-modeli` (0.14, P1). `yuzey-gerilim-dogrulama`, `si
 - Sonuç: nicel kılcallık için çözücü düzeyinde bir değişiklik gerekiyor. Ya yüzeyde daha ince parçacık (uyarlanabilir çözünürlük) ya da basıncı açık çözen bir yöntem (IISPH/DFSPH); yüzey terimi tek başına yetmiyor. Deneme kodu dalda tutulmadı. Dönme hatasının düzeltmesi (57152ffd) bundan bağımsız ve main'de.
 
 Durum: inceleniyor; çözücü değişikliğinin kapsamı ana oturumla ve kullanıcıyla kararlaştırılacak.
+
+## Faz değişiminde kütle ve gizli ısı {#faz-degisim-izleme}
+
+Yol haritasında: `faz-degisim-izleme` (0.14, P2): buharlaşan, yoğuşan ve donan kütle ile gizli ısının ayrı defteri; kapalı kapta basınç ve sıcaklık analizi.
+
+**Defter.** `WorldPhysics.PhaseBooks` (`Sandbox/WorldPhysics.Phase.cs`) her tür (su, etanol buharı…) için tutulur. Her faz değişiminin kütlesi ve gizli ısısı, değişimin olduğu yerde, aynı sayıyla yazılır:
+
+- Isı alanlar:
+  - kaynama: ısıl adımın buhar gücü;
+  - yüzeyden buharlaşma: L(T);
+  - pusun yeniden buharlaşması: puf dengesi;
+  - parçadan kuruma: L(T_s);
+  - kırağının süblimleşmesi: L + L_f;
+  - erime: L_f.
+- Isı verenler:
+  - pus oluşumu;
+  - parçada yoğuşma: L(T_s);
+  - odanın neminden çiy (L) ya da kırağı (L + L_f);
+  - donma: L_f.
+- `VapourIn` / `VapourOut` buhara giren ve buhardan çıkan kütledir. `HeatTaken` / `HeatGiven` alınan ve verilen gizli ısıdır.
+
+**Kapalı kap.** `VesselState(sıvının kimliği)` kapalı kabın gazını okur:
+
+- basınç ve iki parçası: kapanırken hapsolan hava p₀·(T/T₀)·(V₀/V) ile toplanan buhar ρ_v·R·T/M (`Headspace.AirPressure`, `VapourPressure`);
+- buharın sıvının sıcaklığındaki doyma basıncı (Antoine) ve bağıl doyma;
+- sıcaklık, hacim ve o basınçta kaynama noktası.
+
+**Doğrulama.** `PhaseBookTests`:
+
+- 95 °C açık su: 2 s'de 22,9 mg buharlaşır, defterdeki sıvının kendi sayısıyla aynı. Isısı 2,2728 MJ/kg, o sıcaklıktaki L 2,2731. Buhara giren eksi çıkan kütle 22,4 mg, havadaki ve odaya karışan buharla aynı.
+- 25 °C ve %60 nemli odada −10 °C blok: 7,10 mg kırağı, 2,8994 MJ/kg (L + L_f 2,8993); çiy yok.
+- 5 kg kapakla kapalı, kaynayan tencere: 109 055 Pa = 100 160 Pa hava + 8 894 Pa buhar, tam eşit. Buhar doymanın altında; su 101,94 °C'de kaynar, Antoine'ın o basınçtaki değeriyle aynı.
+
+Durum: bitti.

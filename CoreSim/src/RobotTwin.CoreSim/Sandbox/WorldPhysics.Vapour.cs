@@ -221,6 +221,11 @@ namespace RobotTwin.CoreSim.Sandbox
             /// <summary>[e-buhar-basinc] Its cover is lifted off its seat: its gas goes out round it at the room's pressure.</summary>
             public bool Vented { get; internal set; }
 
+            /// <summary>[faz-degisim-izleme] Its pressure's two parts (Pa): the air shut in, at its temperature and volume now, and the vapour gathered.</summary>
+            public double AirPressure { get; internal set; }
+
+            public double VapourPressure { get; internal set; }
+
             /// <summary>Whether a point is in it.</summary>
             public bool Holds(Vec3 p) =>
                 p.Z >= Bottom && p.Z <= Top && (p.X - Centre.X) * (p.X - Centre.X) + (p.Y - Centre.Y) * (p.Y - Centre.Y) <= Radius * Radius;
@@ -263,7 +268,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 vessel ??= side.Body;
             }
 
-            return new Headspace { Centre = start, Radius = sum / 8, Bottom = top, Top = start.Z + up.Distance, Cover = up.Body, Vessel = vessel, Pressure = _pressure };
+            return new Headspace { Centre = start, Radius = sum / 8, Bottom = top, Top = start.Z + up.Distance, Cover = up.Body, Vessel = vessel, Pressure = _pressure, AirPressure = _pressure };
         }
 
         /// <summary>[e-buhar-basinc] How far its cover may lift off where it came down before the gas goes out round it (m).</summary>
@@ -285,7 +290,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 // a cover over a gap (a lid held over the rim, tilted on it): the gas goes out round it
                 _seals.Remove(l);
                 hs.Vented = true;
-                hs.Pressure = _pressure;
+                hs.Pressure = hs.AirPressure = _pressure;
+                hs.VapourPressure = 0;
                 return;
             }
 
@@ -296,11 +302,14 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 _seals[l] = (seal.Top, seal.T, seal.Air, seal.Volume, true);
                 hs.Vented = true;
-                hs.Pressure = _pressure;
+                hs.Pressure = hs.AirPressure = _pressure;
+                hs.VapourPressure = 0;
                 return;
             }
 
-            hs.Pressure = seal.Air * (tk / seal.T) * (seal.Volume / Math.Max(hs.Volume, 1e-12)) + pv;
+            hs.AirPressure = seal.Air * (tk / seal.T) * (seal.Volume / Math.Max(hs.Volume, 1e-12));
+            hs.VapourPressure = pv;
+            hs.Pressure = hs.AirPressure + pv;
         }
 
         /// <summary>
@@ -563,6 +572,9 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
 
             double c = hi;
+            // [faz-degisim-izleme] the vapour condensing into mist gives its latent heat to the puff, the mist evaporating takes it
+            if (c > mist0) Phase(v.Species).MistFormed.Add(c - mist0, latent * (c - mist0));
+            else Phase(v.Species).MistEvaporated.Add(mist0 - c, latent * (mist0 - c));
             v.Temperature = t0 + latent * (c - mist0) / heat;
             v.Mist = c;
             v.Vapour = water - c - room;
@@ -675,6 +687,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     double hm = hc / (rhoRoom * 1006 * Math.Pow(alpha / pure.VapourDiffusivity, 2.0 / 3));
                     kg = Math.Min(hm * area * (own - saturated) * h, SamePressure(own - saturated, ts, v.Temperature) * vol);
                     v.Vapour -= kg;
+                    Phase(v.Species).CondensedOnParts.Add(kg, pure.LatentHeatAt(ts) * kg);   // [faz-degisim-izleme]
                     if (node != null)
                     {
                         DepositHeat(node, b, surfacePoint, pure.LatentHeatAt(ts) * kg);
@@ -745,6 +758,7 @@ namespace RobotTwin.CoreSim.Sandbox
             if (room > saturated)
             {
                 double kg = DepositDew(n, Hm(water) * area * (room - saturated) * h, ts, icy);
+                (icy ? Phase("water").Frost : Phase("water").Dew).Add(kg, latent * kg);   // [faz-degisim-izleme]
                 return heat + latent * kg / h;
             }
 
@@ -762,6 +776,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 double kg = Math.Min(s.Kg, Hm(pure) * wetted * over * h);
                 s.Kg -= kg;
                 CondensateDried += kg;
+                Phase(s.Species).Dried.Add(kg, pure.LatentHeatAt(ts) * kg);   // [faz-degisim-izleme]
                 heat -= pure.LatentHeatAt(ts) * kg / h;
             }
 
@@ -774,6 +789,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     double kg = Math.Min(s.Ice, Hm(water) * cell * cell * (saturated - room) * h);
                     s.Ice -= kg;
                     CondensateDried += kg;
+                    Phase("water").Sublimated.Add(kg, latent * kg);   // [faz-degisim-izleme]
                     heat -= latent * kg / h;
                 }
 
@@ -810,6 +826,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (n.Solids.Contains(s.Body) && PureOf(s.Species) == LiquidKind.Water) have += ts > 0 ? s.Ice : s.Kg;
             if (!(have > 0)) return 0;
             double turn = Math.Min(have, n.Capacity * Math.Abs(ts) / FusionHeat), share = turn / have;
+            (ts > 0 ? Phase("water").Melted : Phase("water").Frozen).Add(turn, FusionHeat * turn);   // [faz-degisim-izleme]
             foreach (var s in _condensate.Values)
             {
                 if (!n.Solids.Contains(s.Body) || PureOf(s.Species) != LiquidKind.Water) continue;
