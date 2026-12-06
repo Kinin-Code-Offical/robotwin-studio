@@ -155,6 +155,7 @@ namespace RobotTwin.CoreSim.Sandbox
             public double CrossArea;              // m² across the nozzle axis
             public double BurstGauge;             // Pa
             public double DryMass;                // kg (body without contents)
+            public double Expelled;               // [enerji-momentum] kg gone out of it since the books opened
             public Vec3 DryInertia;
             public Vec3 NozzleLocal, AxisLocal;   // object frame: nozzle exit centre, jet direction
             public double Throat, Exit;           // m² areas (0 = closed)
@@ -606,7 +607,9 @@ namespace RobotTwin.CoreSim.Sandbox
                         v.IgniterLeft -= burned;
                     }
 
+                    double waterBefore = v.WaterVolume;
                     v.WaterVolume = Math.Max(0, v.WaterVolume - dVgas);
+                    v.Expelled += (waterBefore - v.WaterVolume) * 998.0 + outGas * h;   // [enerji-momentum] what left: the water that went, the gas out (in, drawn back)
                     if (v.WaterVolume <= 1e-9 && !v.WaterOut && water)
                     {
                         v.WaterOut = true;

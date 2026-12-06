@@ -76,7 +76,14 @@ Sıvının basıncı ve viskozitesi parçacıktan parçacığa eşit ve zıttır
 - dakikada 1 L akan musluk: gelen kütle ve taşıdığı aşağı momentum defterde, kütle defteri tam kapanır;
 - 10 °C kapak altında 60 °C su 3 s buharlaşır: suyun bütünü milyonda bir miligram içinde, momentum defteri binde birin altında.
 
-**Kalan.** Kabloların ve gazın kendi yanı (kablonun momentumu: uçlarındaki fişler, gövdelerle teması, zemin; roket gazının itki = kütle debisi × çıkış hızı satırı) ve roket yakıtının kütlesi. Durum: kısmen.
+**Roket (6 Aralık).** Momentum defterinde yeni kaynak: `MomentumSource.MassChange`.
+
+- Bir gövdenin kütlesi ya da eylemsizliği adımlar arasında değişince (yanan yakıt, çıkan gaz ve su), o kütlenin gövdenin kendi hızında taşıdığı momentum yazılır: m·v ve x × m·v + I·ω'nın yeni ve eski farkı.
+- Göreli itişi zaten itkidir ("gaz" yeri, ṁ·vₑ + (pₑ − pₐ)·Aₑ). Defter bu ikisiyle kapanır.
+- Her gaz kabının kütle defteri (`MomentumBalance.Vessels`): başlangıç, lüleden çıkan ve şimdiki kütle.
+- Su roketinin 1 s'lik uçuşu bunlarsız %27 yazılmamış kalıyordu. Artık yazılmamış 0; şişe 657,0 g'dan 53,3 g'a indi, lüleden çıkan 603,7 g ile miligramına kadar aynı. Sayım sırasında bulunan iki ayrıntı: su biterken son adımın debisi kırpılıyordu, geri emilen hava da sayılmıyordu. Artık gerçekten çıkan su hacmi ve işaretli gaz debisi sayılıyor. (`MomentumLedgerTests`)
+
+**Kalan.** Kabloların kendi yanı. Halat konum tabanlı ve fişleri sabitli; fişlerin ona verdiği itiş örtük, gövdelere giden ise süzülmüş gerilim. Kablo defteri tutulursa önce bu üçüncü yasa farkını ölçer; kapatmak için kuplajın kendisi değişmeli. Durum: kısmen.
 
 ## Yüzen sistemlerin kararlılığı {#gemi-kararlilik}
 

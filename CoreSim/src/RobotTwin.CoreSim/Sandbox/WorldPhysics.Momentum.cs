@@ -32,6 +32,13 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>[enerji-momentum] The other side of the couplings: each liquid's own momentum and mass books.</summary>
         public List<MediumBooks> Media { get; } = new List<MediumBooks>();
+
+        /// <summary>
+        /// [enerji-momentum] Each gas vessel's (a rocket motor, a water rocket, a tank) mass: what it weighed at the start and
+        /// weighs now, what went out of its nozzle (gas, water, burnt propellant's products) and what none explains (kg).
+        /// </summary>
+        public List<(string ObjectId, string Name, double StartMass, double NowMass, double Expelled, double Unaccounted)> Vessels { get; } =
+            new List<(string, string, double, double, double, double)>();
     }
 
     /// <summary>
@@ -93,6 +100,8 @@ namespace RobotTwin.CoreSim.Sandbox
     public sealed partial class WorldPhysics
     {
         private (Vec3 Linear, Vec3 Angular)? _momentumStart;
+        private readonly Dictionary<string, double> _vesselStart = new Dictionary<string, double>(StringComparer.Ordinal);
+
         private readonly Dictionary<string, (Vec3 Linear, double Mass)> _mediaStart = new Dictionary<string, (Vec3, double)>(StringComparer.Ordinal);
         private readonly Dictionary<string, (Vec3 Linear, Vec3 Angular)> _momentumSites = new Dictionary<string, (Vec3, Vec3)>(StringComparer.Ordinal);
 
@@ -160,6 +169,13 @@ namespace RobotTwin.CoreSim.Sandbox
                                      - (m.StartMass + m.Added - m.Dripped - m.Taken - m.Fallen - m.Soaked);
                 r.Media.Add(m);
             }
+            foreach (var v in _vessels)
+            {
+                var o = v.Item.Object;
+                double startMass = _vesselStart.TryGetValue(o.Id, out var m0) ? m0 : v.Item.Body.Mass, nowMass = v.Item.Body.Mass;
+                r.Vessels.Add((o.Id, o.Name, startMass, nowMass, v.Expelled, nowMass - (startMass - v.Expelled)));
+            }
+
             r.UnaccountedLinear = now.Linear - start.Linear - sumL;
             r.UnaccountedAngular = now.Angular - start.Angular - sumA;
             return r;
@@ -173,6 +189,13 @@ namespace RobotTwin.CoreSim.Sandbox
             Scene.ResetMomentum();
             _momentumSites.Clear();
             _mediaStart.Clear();
+            _vesselStart.Clear();
+            foreach (var v in _vessels)
+            {
+                v.Expelled = 0;
+                _vesselStart[v.Item.Object.Id] = v.Item.Body.Mass;
+            }
+
             foreach (var liquid in _liquids)
             {
                 liquid.Body.ResetBooks();

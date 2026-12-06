@@ -811,6 +811,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 var b = Bodies[i];
                 b.Slot = i;
+                BookMassChange(b);   // [enerji-momentum] what it gained or lost since the last step, at its velocity
                 b.ExternalForce = b.Force;
                 b.ExternalTorque = b.Torque;
                 b.Force = Vec3.Zero;

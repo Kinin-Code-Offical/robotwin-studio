@@ -24,7 +24,13 @@ namespace RobotTwin.CoreSim.Mechanics
         Outside,
 
         /// <summary>The bodies' damping (a Rigidbody's drag).</summary>
-        Damping
+        Damping,
+
+        /// <summary>
+        /// [enerji-momentum] Mass a body gains or loses (a rocket's propellant and gas leaving, a vessel's water going out):
+        /// the momentum that mass carries at the body's own velocity, Δm·v (its push relative to the body is the thrust).
+        /// </summary>
+        MassChange
     }
 
     /// <summary>
@@ -34,9 +40,17 @@ namespace RobotTwin.CoreSim.Mechanics
     /// damping takes. Impulses between two moving bodies are equal and opposite and leave the bodies' total alone;
     /// what the bodies hold minus what they started with minus all these is what was not booked.
     /// </summary>
+    public sealed partial class SceneBody
+    {
+        /// <summary>[enerji-momentum] The mass and principal inertia its momentum was last booked at (NaN until the books open).</summary>
+        internal double BookedMass = double.NaN;
+
+        internal Vec3 BookedInertia;
+    }
+
     public sealed partial class PhysicsScene
     {
-        private const int MomentumKinds = 7;
+        private const int MomentumKinds = 8;
         private readonly Vec3[] _momLinear = new Vec3[MomentumKinds], _momAngular = new Vec3[MomentumKinds];
 
         /// <summary>The linear impulse a source has given the bodies since the start (N·s).</summary>
@@ -49,6 +63,45 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             Array.Clear(_momLinear, 0, MomentumKinds);
             Array.Clear(_momAngular, 0, MomentumKinds);
+            foreach (var b in Bodies)
+            {
+                b.BookedMass = b.Mass;
+                b.BookedInertia = b.Inertia;
+            }
+        }
+
+        /// <summary>A body's own momentum at a mass and principal inertia: m·v and x × m·v + I·ω.</summary>
+        private static (Vec3 Linear, Vec3 Angular) Own(SceneBody b, double mass, Vec3 inertia)
+        {
+            var mv = b.Velocity * mass;
+            var frame = b.Orientation * b.PrincipalAxes;
+            var w = frame.InverseRotate(b.AngularVelocity);
+            return (mv, b.Position.Cross(mv) + frame.Rotate(new Vec3(inertia.X * w.X, inertia.Y * w.Y, inertia.Z * w.Z)));
+        }
+
+        /// <summary>
+        /// [enerji-momentum] A body whose mass or inertia changed since the last step (its propellant burning away, its water
+        /// spurting out): what it holds changed by its own momentum at the new mass less the old, with no force; booked as
+        /// <see cref="MomentumSource.MassChange"/>.
+        /// </summary>
+        private void BookMassChange(SceneBody b)
+        {
+            if (b.IsStatic || b.Sheet != null || double.IsNaN(b.BookedMass))
+            {
+                b.BookedMass = b.Mass;
+                b.BookedInertia = b.Inertia;
+                return;
+            }
+
+            var i0 = b.BookedInertia;
+            var i1 = b.Inertia;
+            if (b.BookedMass == b.Mass && i0.X == i1.X && i0.Y == i1.Y && i0.Z == i1.Z) return;
+            var (p0, l0) = Own(b, b.BookedMass, i0);
+            var (p1, l1) = Own(b, b.Mass, i1);
+            _momLinear[(int)MomentumSource.MassChange] += p1 - p0;
+            _momAngular[(int)MomentumSource.MassChange] += l1 - l0;
+            b.BookedMass = b.Mass;
+            b.BookedInertia = i1;
         }
 
         /// <summary>What the moving bodies hold: Σ m·v, and Σ x × m·v + I·ω about the world's origin.</summary>

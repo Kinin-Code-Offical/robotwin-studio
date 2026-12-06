@@ -233,5 +233,28 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(5 * m, water.Book.Soaked, 12);
             Assert.Equal(start - water.Book.Taken - water.Book.Soaked, water.TotalMass, 12);
         }
+
+        /// <summary>
+        /// [enerji-momentum] A water rocket's books: its thrust is the jet's push, its mass leaving carries the momentum it had
+        /// at the bottle's own speed (Δm·v, booked as the mass change), and with both the bottle's momentum is all accounted
+        /// for; the water and air that went out of its nozzle is the mass it lost.
+        /// </summary>
+        [Fact]
+        public void AWaterRocketsMomentumAndMassAreAllAccountedFor()
+        {
+            var w = WorldExamples.WaterRocket(PartLibrary.Default);
+            var bottle = w.Objects.First(o => o.Name.Contains("PET"));
+            var p = WorldPhysics.Build(w, new ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null);
+            for (int i = 0; i < 1000; i++) p.Advance(1e-3, null);
+            var m = p.MomentumBalance();
+            Print("water rocket", m);
+            var massChange = m.Sources.Single(s => s.Source == MomentumSource.MassChange).Linear;
+            var vessel = m.Vessels.Single(v => v.ObjectId == bottle.Id);
+            _out.WriteLine($"mass change {massChange} N·s; bottle {vessel.StartMass * 1000:F1} g → {vessel.NowMass * 1000:F1} g, out of its nozzle {vessel.Expelled * 1000:F1} g, unaccounted {vessel.Unaccounted * 1e6:F3} mg");
+            Assert.True(vessel.Expelled > 0.3, "its water went out");
+            Assert.InRange(vessel.Unaccounted, -1e-6 * vessel.StartMass, 1e-6 * vessel.StartMass);
+            Assert.True(massChange.Length > 0, "the mass it lost carried momentum");
+            Assert.InRange(m.UnaccountedLinear.Length, 0, 0.01 * m.TotalLinear);
+        }
     }
 }
