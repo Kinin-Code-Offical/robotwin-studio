@@ -51,7 +51,33 @@ namespace RobotWin.Studio.Pages
         {
             BuildRecent();
             BuildBackups();
+            ShowSystemCheck();
         }
+
+        /// <summary>
+        /// [ilk-acilis-kontrol] Until it is closed: what this computer has, as chips (Shell/SystemCheck.cs). An automated run
+        /// shows it only when asked (--fault system-check), so the documents' pictures of Home stay as they are.
+        /// </summary>
+        private void ShowSystemCheck(bool asked = false)
+        {
+            if (AppSettings.Current.SystemCheckDismissed || SystemHost.Content != null || (Unattended.Active && !asked)) return;
+            var close = new Button { Style = (Style)FindResource("Btn.Ghost"), Padding = new Thickness(6), VerticalAlignment = VerticalAlignment.Top, ToolTip = "Kapat" };
+            close.Content = new RobotWin.Studio.Theme.Icon { Data = (Geometry)FindResource("I.Close"), Size = 11 };
+            close.Click += (_, _) =>
+            {
+                AppSettings.Current.SystemCheckDismissed = true;
+                AppSettings.Current.Save();
+                SystemHost.Content = null;
+            };
+            var row = new DockPanel { Margin = new Thickness(0, 22, 0, 0) };
+            DockPanel.SetDock(close, Dock.Right);
+            row.Children.Add(close);
+            row.Children.Add(SystemCheck.Chips());
+            SystemHost.Content = row;
+        }
+
+        /// <summary>[ilk-acilis-kontrol] --fault system-check: the row as on a first start (a picture of it).</summary>
+        internal void PrepareSystemCheckSnapshot() => ShowSystemCheck(true);
 
         private void OnNew(object sender, RoutedEventArgs e) => _shell.NewProject();
 

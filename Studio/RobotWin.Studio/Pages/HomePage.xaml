@@ -24,6 +24,8 @@
                     <Button Content="Belge aç…" Padding="16,8" Margin="8,0,0,0" Click="OnOpen"/>
                 </StackPanel>
                 <ContentControl x:Name="UpdateHost" Focusable="False"/>
+                <!-- [ilk-acilis-kontrol] what this computer has, as chips, until closed (Shell/SystemCheck.cs) -->
+                <ContentControl x:Name="SystemHost" Focusable="False"/>
 
                 <!-- [proje-yonetimi] the recent cards, or every project (Pages/HomePage.Projects.cs) -->
                 <DockPanel Margin="0,40,0,10">

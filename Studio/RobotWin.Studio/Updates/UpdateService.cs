@@ -296,6 +296,10 @@ namespace RobotWin.Studio.Updates
                         await output.WriteAsync(buffer.AsMemory(0, n), ct).ConfigureAwait(false);
                         sha.AppendData(buffer, 0, n);
                         received += n;
+                        // [kurulum-yonetici] the download speed limit: what came so far takes at least the time it allows
+                        long limit = Shell.AppSettings.Current.UpdateDownloadLimitKBps * 1024L;
+                        double ahead = limit > 0 ? received / (double)limit - (DateTime.UtcNow - started).TotalSeconds : 0;
+                        if (ahead > 0) await Task.Delay(TimeSpan.FromSeconds(ahead), ct).ConfigureAwait(false);
                         var now = DateTime.UtcNow;
                         if ((now - lastReport).TotalMilliseconds > 120)
                         {

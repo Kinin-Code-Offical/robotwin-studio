@@ -43,6 +43,27 @@ namespace RobotWin.Studio.Render
             }
         }
 
+        /// <summary>
+        /// [ilk-acilis-kontrol] The graphics card our renderer draws on (the pictures' offscreen one, started here when no
+        /// picture has been drawn yet), or null when Direct3D 11 does not start and WPF draws.
+        /// </summary>
+        internal static string? Card
+        {
+            get
+            {
+                lock (Gate)
+                {
+                    if (!_tried)
+                    {
+                        _tried = true;
+                        _gpu = GpuRenderer.CreateOffscreen(out _);
+                    }
+
+                    return _gpu?.CardName is { Length: > 0 } name ? name : _gpu != null ? "WARP" : null;
+                }
+            }
+        }
+
         /// <summary>[d15-1] The view drawn by a given renderer (the compatibility run's cards); throws when the card fails.</summary>
         internal static BitmapSource? DrawWith(GpuRenderer gpu, Viewport3D view, int width, int height, Color background)
         {

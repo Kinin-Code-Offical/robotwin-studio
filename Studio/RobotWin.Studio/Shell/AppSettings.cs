@@ -148,6 +148,9 @@ namespace RobotWin.Studio.Shell
         /// <summary>[guide] The first-robot guide was offered on a first start (it is offered once).</summary>
         public bool FirstRunGuideOffered { get; set; }
 
+        /// <summary>[ilk-acilis-kontrol] Home's system check was closed (it is shown until then; Settings → Updates keeps it).</summary>
+        public bool SystemCheckDismissed { get; set; }
+
         /// <summary>[quicksetup] The guide was asked for at the first start, and the app opened again in its new language: start it now.</summary>
         public bool StartGuideOnNextStart { get; set; }
 
@@ -334,6 +337,9 @@ namespace RobotWin.Studio.Shell
 
         /// <summary>Offer pre-releases (beta, rc) too.</summary>
         public bool IncludePrereleases { get; set; }
+
+        /// <summary>[kurulum-yonetici] The update's downloads at most this many KB/s (the app's and the setup's); 0: no limit.</summary>
+        public int UpdateDownloadLimitKBps { get; set; }
 
         /// <summary>"Bu sürümü bir daha sorma": this version is not offered (a newer one is).</summary>
         public string SkippedUpdateVersion { get; set; } = string.Empty;

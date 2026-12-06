@@ -28,9 +28,14 @@
 //                                              earlier release's list, the whole new list as its first entry
 //   Uninstall.exe [/S]                         removes the installation (the setup copies itself there)
 //   Uninstall.exe /MODIFY                      the wizard on the installed copy: add or remove components
+//   Uninstall.exe /REPAIR [/S | /PASSIVE] [/LAUNCH]
+//                                              [kurulum-yonetici] each component's files checked against install.files;
+//                                              one with a missing or damaged file is installed again from this release
+//   ... /LIMIT=<KB/s>                          [kurulum-yonetici] downloads kept under that rate
 //
 // An install into an existing folder keeps its kind, components and language unless told otherwise, and removes the
-// files of the previous installation that the new one does not have (install.log). install.json records what was
+// files of the previous installation that the new one does not have (install.log). install.files lists every installed
+// file with its SHA-256 and size ([kurulum-yonetici]: the repair and the app's check). install.json records what was
 // installed; the app reads it (its language is the default of users who have no settings yet).
 //
 // .rwpack: "RWPACK01", u32 count, then per file { u16 n, wchar path[n], u64 size, u64 stored, byte data[stored] };
@@ -531,6 +536,7 @@ struct Options
     bool userLang = true;                // also into this user's settings (not in the elevated helper)
     bool desktop = true, fileTypes = true, launch = true;
     bool silent = false, passive = false, keep = false, modify = false;
+    bool repair = false;                 // [kurulum-yonetici] /REPAIR: only what is damaged is installed again
     std::wstring source;                 // folder or URL; "" = this release on GitHub
 };
 
@@ -916,6 +922,8 @@ static std::wstring NetError(DWORD e)
     }
 }
 
+static uint64_t g_limit = 0;   // [kurulum-yonetici] /LIMIT: bytes per second a download may take (0: no limit)
+
 class Http
 {
 public:
@@ -1008,9 +1016,11 @@ public:
                 }
                 else have = 0;
 
-                std::vector<char> buf(1 << 18);
+                std::vector<char> buf(g_limit > 0 ? (size_t)std::clamp<uint64_t>(g_limit / 4, 4096, 1 << 18) : (size_t)1 << 18);
                 DWORD tick = GetTickCount();
                 uint64_t mark = have;
+                ULONGLONG began = GetTickCount64();
+                uint64_t from = have;
                 double rate = 0;
                 bool good = true;
                 for (;;)
@@ -1040,6 +1050,8 @@ public:
                     }
 
                     have += got;
+                    // [kurulum-yonetici] /LIMIT: what came so far takes at least the time the limit gives it
+                    while (g_limit > 0 && !g_cancel && (GetTickCount64() - began) * g_limit < (have - from) * 1000) Sleep(20);
                     DWORD now = GetTickCount();
                     if (now - tick >= 400)
                     {
@@ -1379,7 +1391,7 @@ static std::wstring ForEachEntry(const fs::path& pack, const std::function<bool(
 }
 
 static std::wstring Unpack(const fs::path& pack, const fs::path& dir, std::vector<std::wstring>& installed, const std::function<void(const std::wstring&, uint64_t)>& done,
-                           const fs::path& backup = fs::path())
+                           const fs::path& backup = fs::path(), std::vector<ListedFile>* listed = nullptr)
 {
     std::wstring err;
     std::wstring read = ForEachEntry(pack, [&](const std::wstring& rel, const char* data, uint64_t size)
@@ -1398,10 +1410,52 @@ static std::wstring Unpack(const fs::path& pack, const fs::path& dir, std::vecto
         }
 
         installed.push_back(rel);
+        if (listed) listed->push_back({ rel, Sha256Bytes(data, (size_t)size), size });   // [kurulum-yonetici] install.files
         done(rel, size);
         return true;
     });
     return !read.empty() ? read : err;
+}
+
+// [kurulum-yonetici] install.files: every installed file's SHA-256, size and path, each component's under its "[id]".
+static std::map<std::wstring, std::vector<ListedFile>> ReadFiles(const fs::path& dir)
+{
+    std::map<std::wstring, std::vector<ListedFile>> sections;
+    std::string s;
+    if (!ReadBytes(dir / L"install.files", s)) return sections;
+    std::vector<ListedFile>* now = nullptr;
+    for (size_t i = 0; i < s.size();)
+    {
+        size_t e = s.find('\n', i);
+        if (e == std::string::npos) e = s.size();
+        std::string line = s.substr(i, e - i);
+        i = e + 1;
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.empty() || line[0] == '#') continue;
+        if (line.size() > 2 && line[0] == '[' && line.back() == ']')
+        {
+            now = &sections[Lower(Wide(line.substr(1, line.size() - 2)))];
+            continue;
+        }
+
+        if (now)
+            for (auto& kv : ParseList(line)) now->push_back(kv.second);
+    }
+
+    return sections;
+}
+
+// [kurulum-yonetici] The first of the listed files that is missing or not as listed (size, SHA-256), or "" when all are.
+static std::wstring FirstDamaged(const fs::path& dir, const std::vector<ListedFile>& files)
+{
+    for (auto& f : files)
+    {
+        std::error_code ec;
+        fs::path p = dir / f.rel;
+        if (!fs::is_regular_file(p, ec) || fs::file_size(p, ec) != f.size || Sha256(p) != f.sha) return f.rel;
+    }
+
+    return L"";
 }
 
 // ============================================================================ install
@@ -1706,6 +1760,7 @@ static std::wstring Install(const Options& o)
     fs::path cache = CacheDir();
     std::vector<std::pair<std::wstring, std::vector<std::wstring>>> sections;
     std::vector<std::wstring> previous = ReadLog(dir, &sections);
+    auto listedBefore = ReadFiles(dir);   // [kurulum-yonetici]
     // What stays as it is: changing the components (/MODIFY) of this very version leaves the ones that stay; an update
     // leaves a component whose pack is the very one installed ([kurulum-delta]: the runtime, the Arduino compiler and the
     // CAD bridge seldom change). Any other run installs every chosen component again (an update, or a repair). An
@@ -1731,9 +1786,23 @@ static std::wstring Install(const Options& o)
             auto installedPack = prev.packs.find(c.id);
             bool samePack = prev.version != AppVersion && installedPack != prev.packs.end() && installedPack->second == c.sha256;
             if ((o.modify && prev.version == AppVersion) || samePack) kept[i] = files;
+            else if (o.repair && prev.version == AppVersion && listedBefore.count(c.id))
+            {
+                // [kurulum-yonetici] a repair leaves a component whose every listed file is as it was installed
+                std::wstring bad = FirstDamaged(dir, listedBefore[c.id]);
+                if (bad.empty()) kept[i] = files;
+                else Note(PartName(c.id) + Tx(L": eksik ya da bozuk dosya: ", L": a missing or damaged file: ") + bad);
+            }
             else if (c.delta && prev.version == c.deltaFrom) viaDelta[i] = 1;
         }
     }
+
+    // [kurulum-yonetici] each component's files with their SHA-256 and size, for install.files
+    std::vector<std::vector<ListedFile>> lists(parts.size());
+    for (size_t i = 0; i < parts.size(); i++)
+        if (kept[i] && listedBefore.count(parts[i]->id)) lists[i] = listedBefore[parts[i]->id];
+    if (o.repair && std::all_of(kept.begin(), kept.end(), [](const std::vector<std::wstring>* k) { return k != nullptr; }))
+        Note(Tx(L"Kurulum sağlam: onarılacak bir şey yok", L"The installation is sound: nothing to repair"));
 
     std::vector<fs::path> local(parts.size());
     uint64_t download = 0, unpacked = 0;
@@ -1902,6 +1971,7 @@ static std::wstring Install(const Options& o)
         if (g_cancel) return Cancelled();
         if (why.empty())
         {
+            for (auto& kv : list) lists[i].push_back(kv.second);   // [kurulum-yonetici]
             Note(L"✓ " + name + L": " + std::to_wstring(unchanged[i].size()) + Tx(L" kurulu dosya değişmemiş, ", L" installed files unchanged, ")
                  + std::to_wstring(carried.size()) + Tx(L" dosya yenileniyor", L" files renewed"));
             continue;
@@ -1965,7 +2035,7 @@ static std::wstring Install(const Options& o)
             PartProgress((double)partWritten / (double)partSize, name + L" · " + SizeText((double)partWritten) + L" / " + SizeText((double)partSize));
             written.push_back(rel);
             Report(Tx(L"Kuruluyor", L"Installing") + nth + name, rel, start + (0.96 - start) * (double)bytesWritten / (double)std::max<uint64_t>(1, unpacked));
-        }, backup);
+        }, backup, viaDelta[i] ? nullptr : &lists[i]);
         if (!err.empty())
         {
             // [rollback] half a new version is no version: the previous one comes back
@@ -1991,7 +2061,7 @@ static std::wstring Install(const Options& o)
 
     // 4. The uninstaller (this program), the record of the installation, the list of its files.
     Report(Tx(L"Kayıtlar yazılıyor…", L"Writing the records…"), L"", 0.97);
-    for (const wchar_t* record : { L"install.json", L"install.log", L"Uninstall.exe" })
+    for (const wchar_t* record : { L"install.json", L"install.log", L"install.files", L"Uninstall.exe" })
     {
         if (!backup.empty() && !SamePath(dir / record, SelfPath()))
         {
@@ -2017,6 +2087,15 @@ static std::wstring Install(const Options& o)
     }
 
     WriteBytes(dir / L"install.log", Utf8(log));
+    // [kurulum-yonetici] each file's SHA-256 and size: the repair checks against it, so does the app
+    std::string listed = "# RobotWin Studio " + Utf8(AppVersion) + "\n";
+    for (size_t i = 0; i < parts.size(); i++)
+    {
+        if (lists[i].empty()) continue;   // kept from an installation without the list: unknown
+        listed += "[" + Utf8(parts[i]->id) + "]\n";
+        for (auto& f : lists[i]) listed += ListLine(f.sha, f.size, f.rel);
+    }
+    WriteBytes(dir / L"install.files", listed);
 
     // [rollback] The new version must start (its runtime, assemblies, resources, catalogue and language packs load) before
     // the previous one is let go; if it does not, the previous one comes back and nothing else is changed.
@@ -3211,8 +3290,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
     bool silent = HasArg(L"/S");
     Options& o = g_opt;
     o.modify = HasArg(L"/MODIFY");
+    o.repair = HasArg(L"/REPAIR");   // [kurulum-yonetici]
     bool uninstaller = _wcsicmp(fs::path(SelfPath()).filename().c_str(), L"Uninstall.exe") == 0;
-    if (HasArg(L"/uninstall") || (uninstaller && !o.modify && !HasArg(L"/INSTALL"))) return Uninstall(silent);
+    if (HasArg(L"/uninstall") || (uninstaller && !o.modify && !o.repair && !HasArg(L"/INSTALL"))) return Uninstall(silent);
+    if (std::wstring limit = ArgValue(L"/LIMIT="); !limit.empty()) g_limit = 1024ull * wcstoull(limit.c_str(), nullptr, 10);   // [kurulum-yonetici] KB/s
 
     {
         wchar_t tmp[MAX_PATH + 1];
@@ -3224,6 +3305,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
 
     g_hasDotnet = DotNetDesktopPresent();
     o.passive = HasArg(L"/PASSIVE") || (silent && HasArg(L"/LAUNCH"));   // someone waits for the app (the updater): show the downloads
+    if (o.repair && !silent) o.passive = true;   // [kurulum-yonetici] a repair asks nothing: its progress only
     o.silent = silent && !o.passive;
     o.keep = HasArg(L"/KEEP");
     o.source = TrimSlashes(ArgValue(L"/SOURCE="));
@@ -3231,7 +3313,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
     if (HasArg(L"/ALLUSERS")) o.where = Where::AllUsers, whereGiven = true;
     if (HasArg(L"/PORTABLE")) o.where = Where::Portable, whereGiven = true;
     o.dir = TrimSlashes(ArgValue(L"/D="));
-    if (o.modify && o.dir.empty() && uninstaller) o.dir = SelfDir().wstring();   // the installed copy's own folder
+    if ((o.modify || o.repair) && o.dir.empty() && uninstaller) o.dir = SelfDir().wstring();   // the installed copy's own folder
     if (o.dir.empty() && !whereGiven)
     {
         // An installation recorded in Apps & features is updated where it is.

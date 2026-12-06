@@ -1,0 +1,66 @@
+# 0.14 kurulum tasarımları
+
+Yol haritasının 0.14 kurulum maddelerinin tasarımları, 0.13'teki usulle: her madde burada kısa bir başlıkla yazılır ve hemen koda geçer. Başlıktaki kimlik yol haritasındaki kimliktir.
+
+Sahibi: Ana oturum. Kurulum programı `Installer/setup.cpp`, yapımı `tools/build-installer.ps1`, uygulamadaki güncelleyici `Studio/RobotWin.Studio/Updates/`.
+
+## Artımlı güncelleme {#kurulum-delta}
+
+Bitti (6 Aralık 2026). Paketi kurulu olanla aynı bileşen olduğu gibi kalır (`install.json` → `packs`). Her sürüm, bileşen başına önceki sürümden bu yana değişen dosyaları bir fark paketinde taşır (`RobotWinStudio-<sürüm>-<bileşen>-from-<önceki>.rwpack`); paketin ilk girdisi bileşenin tam listesidir (`sha256<TAB>boyut<TAB>yol`). Kurulum, fark paketinin taşımadığı her kurulu dosyayı listeyle karşılaştırmadan hiçbir şeyi değiştirmez; biri tutmazsa bileşenin tamamını alır. Ayrıntı: [DERLEME.md](../DERLEME.md).
+
+## Uygulama içinde güncelleme ve bileşen yöneticisi {#kurulum-yonetici}
+
+Ayarlar → Güncellemeler bugün: açılışta denetim, ön sürüm kanalı, yüklü sürüm, türü ve bileşenleri, **Güncellemeleri denetle**, **Eski sürümler**, **Bileşenleri değiştir…** (kurulum sihirbazı). Eklenenler:
+
+**Kurulumun dosya listesi.** Kurulum programı `install.log`'un yanına `install.files`'ı yazar: kurulan her dosyanın SHA-256'sı, boyutu ve yolu. Tam paketten kurulan bileşeninki paket açılırken hesaplanır, fark paketiyle gelenin listesi paketin kendisinde, olduğu gibi kalan bileşeninki önceki `install.files`'tan taşınır.
+
+**Denetle ve onar.**
+
+- Uygulama **Denetle** ile `install.files`'taki her dosyayı (boyut, SHA-256) okur, kapanmadan. Sonuç tek satır: "Kurulum sağlam · 1 482 dosya" ya da "Arduino derleyicisi: 3 dosya eksik ya da bozuk".
+- **Onar**, kurulu sürümün kendi kurulum programını çalıştırır: `Uninstall.exe /REPAIR /PASSIVE /LAUNCH`. Uygulama, güncellemede olduğu gibi açık işi kaydedip kapanır.
+- Kurulum programı her bileşenin dosyalarını listeyle karşılaştırır. Eksik ya da bozuk dosyası olan bileşenin paketini aynı sürümden alıp yeniden kurar, kalanlar olduğu gibi kalır. Önce yedek alınır; yeni kopya açılmazsa önceki geri gelir.
+- `install.files`'ı olmayan eski bir kurulumda Onar bugünkü yeniden kurulumdur (aynı sürüm, her bileşen).
+
+**Kurulum günlüğü.** **Günlüğü kaydet…** bir ZIP yazar: `install.json`, `install.log`, `install.files`, son kurulumun günlüğü (`%TEMP%\RobotWinStudio-Setup.log`) ve raporu. Bir sorun bildirirken eklenir.
+
+**İndirme hızı sınırı.**
+
+- Ayar: KB/s; 0 sınırsızdır, kaydırıcı yazılı değer de alır.
+- Güncelleyici kurulum programına `/LIMIT=<KB/s>` olarak geçirir. Kurulum programı her indirmenin ortalama hızını bunun altında tutar; uygulamanın kendi indirmesi (kurulum programının kendisi) de öyle.
+
+**Sınırlar.** Maddenin saydığı ESP32, STM32, RP2040, ROS 2, Python SDK ve MCP kurulumun bileşeni değildir: ESP32 araç zinciri ilk derlemede indirilir, diğerleri uygulamanın içindedir. Onların ayrı bileşen olması bu maddenin dışında kalır.
+
+**Test planı.**
+
+- Yerel, korumalı: iki yapay sürümle `install.files` doğru yazılır (tam, fark ve kalan bileşen).
+- Bozulan ya da silinen bir dosyayı Onar yalnız onun bileşeniyle yeniler; sağlam kurulumda hiçbir şey indirilmez.
+- `/LIMIT` ile indirme süresi beklenene uyar.
+- Uygulama tarafı: `install.files` okuyucusu birim testleri.
+
+## İlk açılışta sistem denetimi {#ilk-acilis-kontrol}
+
+İlk açılışta Giriş'in üstünde bir satır, her biri bir durum yongası: **.NET** (sürümü; kendi kopyasıysa "kendi"), **Ekran kartı** (GPU çizicisinin kartı ya da WPF), **Arduino** (derleyici bulundu mu), **ESP32** (araç zinciri hazır mı, yoksa ilk derlemede iner), **CAD** (STEP / IGES köprüsü), **Klasörler** (proje klasörü yazılabilir mi). Fizik ve API yongası yok: fizik uygulamanın kendi kodudur, her zaman yüklenir; uygulamada sürekli açık bir API sunucusu yoktur (başsız araç ayrı programdır).
+
+- Hazırsa yeşil, eksikse sarı. Eksik bir kurulum bileşeninin yongası **Bileşenleri değiştir…**'i açar.
+- Satır kapatılınca bir daha çıkmaz.
+- Aynı denetim Ayarlar → Güncellemeler'de **Sistem** satırı olarak her zaman durur.
+- Açıklama metni yok: yonga adı ve değeri; ayrıntı ipucunda.
+- Denetim arka planda yapılır (GPU çizicisinin açılması shader derler). Otomatik koşular Giriş'te satırı göstermez (belge resimleri değişmesin), `--fault system-check` gösterir.
+
+## Birden çok sürüm yan yana {#kurulum-yan-yana}
+
+Eski bir çözücü sürümüyle sonuçları karşılaştırmak için ikinci bir sürüm kendi klasörüne kurulur:
+
+- Kurulum programında `/SIDEBYSIDE` (sihirbazda "Yanına kur"). Varsayılan klasör `RobotWin Studio <sürüm>` olur. Uygulamalar listesinde kendi anahtarıyla (`RobotWinStudio-<sürüm>`) ve sürümlü adla yer alır; Başlat menüsünde de "RobotWin Studio <sürüm>" adıyla.
+- Ayarlar, kullanıcı kütüphanesi ve projeler ortaktır (`%APPDATA%\RobotWinStudio`).
+- Yan yana kurulan kopya güncelleyiciye kendini "yan yana" olarak bildirir ve kendiliğinden güncellenmez.
+- Ana kurulum bugünkü gibi güncellenir.
+- Ayarlar → Güncellemeler bu bilgisayardaki kurulu sürümleri listeler.
+
+## Windows ARM64 {#kurulum-arm64}
+
+Uygulama, başsız araç ve kurulum programı `win-arm64` için de derlenir.
+
+- Yerel motorlar (`NativeEngine`, FMU çalışma ortamı) ARM64 yapısıyla derlenir.
+- Kurulum programı makinenin mimarisine göre `-arm64` bileşenlerini alır.
+- CI'da ARM64 yapısı derlenir. GitHub'ın ARM64 Windows koşucusunda selftest çalışır.

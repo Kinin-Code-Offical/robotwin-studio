@@ -12028,7 +12028,23 @@
   "Aşırı gerilim koruması": "Overvoltage protection",
   "Aşırı gerilim koruması (tepe)": "Overvoltage protection (peak)",
   "Isıl direnç": "Thermal resistance",
-  "Mafsal": "Joint"
+  "Mafsal": "Joint",
+  "Onar": "Repair",
+  "Günlüğü kaydet…": "Save the log…",
+  "Kurulumun dosya listesi yok": "The installation has no list of files",
+  "Kurulum onarılsın mı?": "Repair the installation?",
+  "RobotWin Studio kapanıp eksik ya da bozuk bileşenleriyle yeniden kurulacak ve yeniden açılacak.": "RobotWin Studio will close, its missing or damaged components will be installed again and it will start again.",
+  "Onar ve yeniden başlat": "Repair and restart",
+  "Onarım başlatılamadı": "Could not start the repair",
+  "İndirme hızı sınırı": "Download speed limit",
+  "0: sınırsız": "0: no limit",
+  "Klasörler": "Folders",
+  "Ekran kartı": "Graphics card",
+  "kendi": "own",
+  "ilk derlemede iner": "downloaded at the first build",
+  "yazılabilir": "writable",
+  "yazılamıyor": "not writable",
+  "Sistem": "System"
  },
  "patterns": {
   "Manyetik alan: {…} çizgi, en güçlü {…}": "Magnetic field: {0} lines, strongest {1}",
@@ -16231,6 +16247,10 @@
   "{…}. Yuvarlatma {…} mm · {…} kenar": "{0}. Fillet {1} mm · {2} edges",
   "{…}. Pah {…} mm · {…} kenar": "{0}. Chamfer {1} mm · {2} edges",
   "TWAI: TX (IO{…}) bir CAN alıcı-vericisine bağlı değil": "TWAI: TX (IO{0}) is not wired to a CAN transceiver",
-  "TWAI hatası: {…}": "TWAI error: {0}"
+  "TWAI hatası: {…}": "TWAI error: {0}",
+  "Denetleniyor · {…} / {…} dosya": "Checking · {0} / {1} files",
+  "Kurulum sağlam · {…} dosya": "The installation is sound · {0} files",
+  "{…}: eksik ya da bozuk dosya: {…}": "{0}: missing or damaged files: {1}",
+  "{…} dosya kaydedildi · {…}": "Files saved: {0} · {1}"
  }
 }

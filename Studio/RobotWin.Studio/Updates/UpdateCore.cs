@@ -506,9 +506,9 @@ namespace RobotWin.Studio.Updates
         /// <summary>
         /// Command line for Installer/setup.cpp: an install into the current folder with the same components, showing
         /// only its progress (/PASSIVE: the setup downloads them; an older setup reads /S alone), the app started
-        /// afterwards.
+        /// afterwards. [kurulum-yonetici] <paramref name="limitKBps"/> keeps its downloads under that rate (/LIMIT).
         /// </summary>
-        public static string InstallerArguments(InstallInfo info)
+        public static string InstallerArguments(InstallInfo info, int limitKBps = 0)
         {
             var args = new List<string> { "/S", "/PASSIVE" };
             if (info.Mode == InstallMode.Portable) args.Add("/PORTABLE");
@@ -520,6 +520,7 @@ namespace RobotWin.Studio.Updates
             }
 
             args.Add("/LAUNCH");
+            if (limitKBps > 0) args.Add("/LIMIT=" + limitKBps.ToString(System.Globalization.CultureInfo.InvariantCulture));
             // setup.cpp reads everything after "/D=" verbatim; quoting keeps paths with spaces intact.
             args.Add("/D=" + info.AppDirectory.TrimEnd('\\'));
             return string.Join(" ", args.Select(a => a.Contains(' ') ? "\"" + a + "\"" : a));

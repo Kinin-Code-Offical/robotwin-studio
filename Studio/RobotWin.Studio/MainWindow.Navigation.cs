@@ -361,6 +361,8 @@ namespace RobotWin.Studio
                 File.WriteAllText(Path.ChangeExtension(App.SnapshotPath, ".txt"), _home.ProjectManageSnapshot(scratch));
             }
 
+            if (page == "home" && fault == "system-check") _home.PrepareSystemCheckSnapshot();   // [ilk-acilis-kontrol] the first start's chips
+
             if (page == "home" && fault == "examples")   // [examples] the example cards in view
                 Dispatcher.BeginInvoke(new Action(() => _home.ExampleList.BringIntoView(new Rect(0, 0, 10, 700))), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
 

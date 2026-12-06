@@ -132,8 +132,24 @@ namespace RobotWin.Studio.Updates
         public static void StartSilentInstall(string installer, InstallInfo info)
         {
             bool elevate = info.Mode == InstallMode.AllUsers || !CanWrite(info.AppDirectory);
-            Start(installer, UpdateLogic.InstallerArguments(info), elevate);
+            Start(installer, UpdateLogic.InstallerArguments(info, Shell.AppSettings.Current.UpdateDownloadLimitKBps), elevate);
         }
+
+        /// <summary>
+        /// [kurulum-yonetici] The copy's own setup (Uninstall.exe) repairs it: each component's files are checked against
+        /// install.files and a component with a missing or damaged one is installed again from this release; the app is
+        /// started again afterwards. It waits for this process to close.
+        /// </summary>
+        public static void StartRepair(InstallInfo info)
+        {
+            string args = "/REPAIR /PASSIVE /LAUNCH";
+            int limit = Shell.AppSettings.Current.UpdateDownloadLimitKBps;
+            if (limit > 0) args += " /LIMIT=" + limit.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            Start(Path.Combine(info.AppDirectory, "Uninstall.exe"), args, info.Mode == InstallMode.AllUsers || !CanWrite(info.AppDirectory));
+        }
+
+        /// <summary>[kurulum-yonetici] The copy can be checked and repaired: its setup is beside it and wrote install.files.</summary>
+        public static bool CanRepair(InstallInfo info) => CanModify(info) && File.Exists(Path.Combine(info.AppDirectory, "install.files"));
 
         /// <summary>Opens the installer's wizard (development builds, or the user asked for it).</summary>
         public static void StartWizard(string installer) => Start(installer, string.Empty, false);
