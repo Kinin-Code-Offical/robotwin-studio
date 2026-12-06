@@ -355,6 +355,8 @@ resimler, ölçümler, grafikler, arızalar, güvenilirlik raporu, teorik karş�
 
 ### Yüksek seviyeli Python SDK {#python-sdk-2}
 
+Durum: yapıldı (6 Aralık). Deney kurucusu (`robotwin.experiment.Experiment`) zaten vardı; `World.experiment` canlı sunucuda koşar ve sonucu soru sorulabilen bir nesne olarak verir.
+
 `robotwin.World`, `robotwin.Experiment`, `robotwin.Run`, `robotwin.Report` sınıfları JSON-RPC'nin üstünde: `World.open()`,
 `w.objects["kol"].mass`, `w.run(seconds)`, `Experiment(...).add_factor(...).run()`, `run.channels["imu.ax"]` (NumPy dizisi),
 `run.render(t)`, `Report(run).save()`. Test: python/tests/test_sdk.py.

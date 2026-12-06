@@ -5795,10 +5795,12 @@ asamalar:
     ayrinti: 'Deney oluşturma, kayıt, izleme, koşu, sonuç sorgusu, olay renderı ve rapor için yüksek seviyeli Python arayüzü (JSON-RPCnin üstünde).'
     alan: AI ajanları
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-06
+    kanit: python/robotwin/sdk.py, python/tests/test_sdk.py
     kim: Test ve API oturumu
     dis: 'AI 26'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı. 6 Aralık: python/robotwin/sdk.py: World (open, objects, edit, add_box, step, render, run, experiment), Object (pose, mass, set, channel), Run (channels, time, frame, report, compare, overlay, calibrate, reliability), ExperimentRun (uncertainty, diagnose, cause, regression). Test: python/tests/test_sdk.py.'
   - id: tasarim-optimizasyon-2
     baslik: 'Çok amaçlı, kısıtlı ve sağlam tasarım optimizasyonu'
     ayrinti: 'Boyutlar, motorlar, dişli oranları, malzemeler, PID, besleme gerilimi gibi değişkenlerde çok amaçlı arama ve Pareto sınırı, parametre hassasiyeti, kısıtlar, kütüphaneden ayrık parça seçimi, üretim toleranslarına karşı sağlamlık; önce düşük, sonra yüksek doğrulukla eleme.'

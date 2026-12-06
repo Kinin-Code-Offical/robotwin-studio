@@ -77,6 +77,27 @@ Paralel: `VectorEnv(spec, n)` (her ortam ayrı sunucu süreci) ya da gymnasium k
 `imitation.record_episodes(env, uzman_politika, "demos/x.jsonl")` gösterimleri JSON Lines olarak kaydeder;
 `load_demos`, `to_arrays`/`save_npz` (numpy), `fit_linear_policy` (saf Python davranış klonlama).
 
+### Yüksek seviyeli SDK (`robotwin.sdk`)
+
+Dünya, koşular, deneyler ve raporlar Python nesneleri olarak; altında JSON-RPC:
+
+```python
+from robotwin.sdk import World
+
+with World.open(example="empty", workdir="out") as w:
+    kutu = w.add_box("Kutu", size=(0.05, 0.05, 0.05), position=(0, 0, 0.3))
+    kutu.mass = 0.2                          # world.edit
+    run = w.run(seconds=0.5)                 # analysis.run
+    z = run.channels[kutu.channel("pz")]     # NumPy dizisi (NumPy varsa)
+    run.report("out/dusme.pdf", purpose="Kutu ne hızla düşer?")
+    ex = w.experiment(factors=[{"target": "environment.Gravity", "values": [9.81, 1.62]}],
+                      metrics=[{"name": "low", "source": "Kutu.z", "reduce": "min", "accept": "< 0.06"}], duration=0.35)
+    print(ex.passed, ex.uncertainty()["success"], ex.cause(verify=True)["causes"])
+```
+
+`Run`: `channels`, `time`, `frame()`, `report()`, `compare()`, `overlay()`, `calibrate()`, `reliability()`. `ExperimentRun`:
+`uncertainty()`, `diagnose()`, `cause()`, `regression()`. Dosyalar `workdir`'in altına yazılır.
+
 ### Deneyler (parametre taraması)
 
 ```python
@@ -211,6 +232,27 @@ Parallel training: `VectorEnv(spec, n)` (threads on our side, one server process
 The training's record: `log = TrainingLog()`, `env = log.watch(env)` (or `log.callback()` for SB3) records every episode as
 it ends (return, length, success / failure / time); `log.save("runs/ppo-1", title=...)` writes `training.csv`,
 `returns.png` (each return and the moving average) and `report.md`.
+
+### High-level SDK (`robotwin.sdk`)
+
+The world, its runs, experiments and reports as Python objects over the JSON-RPC API:
+
+```python
+from robotwin.sdk import World
+
+with World.open(example="empty", workdir="out") as w:
+    box = w.add_box("Box", size=(0.05, 0.05, 0.05), position=(0, 0, 0.3))
+    box.mass = 0.2                           # world.edit
+    run = w.run(seconds=0.5)                 # analysis.run
+    z = run.channels[box.channel("pz")]      # a NumPy array (with NumPy)
+    run.report("out/fall.pdf", purpose="How fast does a box fall?")
+    ex = w.experiment(factors=[{"target": "environment.Gravity", "values": [9.81, 1.62]}],
+                      metrics=[{"name": "low", "source": "Box.z", "reduce": "min", "accept": "< 0.06"}], duration=0.35)
+    print(ex.passed, ex.uncertainty()["success"], ex.cause(verify=True)["causes"])
+```
+
+`Run`: `channels`, `time`, `frame()`, `report()`, `compare()`, `overlay()`, `calibrate()`, `reliability()`. `ExperimentRun`:
+`uncertainty()`, `diagnose()`, `cause()`, `regression()`. Files are written under `workdir`.
 
 ### Experiments (parameter sweeps)
 
