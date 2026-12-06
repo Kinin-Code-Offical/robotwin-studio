@@ -5394,10 +5394,12 @@ asamalar:
     ayrinti: 'Çatlak başlangıcı ve ilerlemesi, kırılma enerjisi ve hasar dağılımı.'
     alan: Fizik
     oncelik: P2
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Fem/Fracture.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/FractureTests.cs
     kim: Fizik oturumu
     dis: 'H B.6, H 4'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık (Test ve API oturumu): LEFM çekirdekte (Analysis/Fem/Fracture.cs): K_I = Y·σ·√(πa) el kitabı geometrileri (Tada kenar çatlağı: a/b 0,5''''te 2,83, 0,3''''te 1,66; Feddersen ortası çatlak; yüzey çatlağı 1,12; penny çatlağı), G = K²/E'''' (düzlem şekil değiştirme), K_IC''''de kritik çatlak, Paris yasası (değişen Y için Simpson; sabit Y kapalı biçimle 9 basamak). Kalan: FEM''''den J-integrali ve çatlak ucu K''''si, çatlak başlangıcının ve ilerlemesinin parçada (dünyada) gösterimi, hasar dağılımı, malzeme kütüphanesine K_IC ve Paris katsayıları.'
   - id: kompozit
     baslik: 'Kompozit ve çok katmanlı malzemeler'
     ayrinti: 'İkiden çok katman, lif yönleri, yönle değişen özellikler ve katman ayrılması.'
@@ -5414,6 +5416,7 @@ asamalar:
     oncelik: P2
     durum: kismen
     tarih: 2026-12-06
+    commit: 3df26073
     kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Fem/Creep.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/CreepTests.cs
     kim: Fizik oturumu
     dis: 'H B.6, H 4'

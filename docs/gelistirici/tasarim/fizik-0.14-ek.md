@@ -555,3 +555,31 @@ Durum: kısmen (6 Aralık). Yasalar çekirdekte; FEM'e bağlanmadı.
 - FEM çözümüne bağlanma: başlangıç şekil değiştirmesi kancası gerekir; fizik oturumu ekleyecek.
 - Malzeme kütüphanesine ölçülmüş sünme ve Prony katsayıları.
 - Sıcaklığa bağlı yorulma.
+
+## Kırılma mekaniği {#kirilma-mekanigi}
+
+Durum: kısmen (6 Aralık). Doğrusal elastik kırılma mekaniği çekirdekte; FEM'den J ve K yok.
+
+**Model** (`Analysis/Fem/Fracture.cs`):
+
+- Gerilme şiddet çarpanı K_I = Y·σ·√(πa). Geometri çarpanları Tada, Paris ve Irwin'in el kitabından:
+  - kenar çatlaklı şerit, çekmede (Tada'nın polinomu, a/b 0,6'ya dek);
+  - ortası çatlak levha (Feddersen'in sekant düzeltmesi);
+  - yarı düzlemde yüzey çatlağı (1,1215);
+  - penny çatlak: 2σ·√(a/π).
+- Enerji salım hızı G = K²/E'. Düzlem gerilmede E' = E, düzlem şekil değiştirmede E/(1 − ν²). Doğrusal elastik cisimde J = G.
+- Kritik çatlak: K_I = K_IC eşitliğinden ikiye bölmeyle bulunur.
+- Paris yasası, da/dN = C·ΔK^m. Çatlakla değişen Y için ln a üzerinde Simpson integrali; sabit Y için kapalı biçim.
+
+**Doğrulama** (`FractureTests`):
+
+- Tada tablosu: a/b 0,5'te 2,83, 0,3'te 1,66; sığ çatlakta 1,12.
+- Feddersen: 2a/W 0,5'te √sec(π/4).
+- 300 MPa'da, K_IC 50 MPa·√m olan çelikte kritik kenar çatlağı 6,730 mm; o derinlikte K_I = K_IC.
+- Paris: 1 mm'den 10 mm'ye 801 149 çevrim, kapalı biçimle 9 basamak aynı. Sonlu şeritte Y büyüdüğü için çevrim sayısı daha az.
+
+**Kalan.**
+
+- FEM'den J-integrali ve çatlak ucunda K: ortak çözücüye bir kanca gerekir.
+- Çatlak başlangıcının ve ilerlemesinin parçada gösterimi, hasar dağılımı.
+- Malzeme kütüphanesine K_IC ve Paris katsayıları.
