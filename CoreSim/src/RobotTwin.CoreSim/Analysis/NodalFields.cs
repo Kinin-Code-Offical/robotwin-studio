@@ -29,8 +29,15 @@ namespace RobotTwin.CoreSim.Analysis
         {
             int n = s.NodeCount;
             var result = new NodalFields { EquivalentStrain = Fill(n), Principal1 = Fill(n), Principal3 = Fill(n) };
-            if (s.Method == "beam" || f.Displacement.Length < 3 * n || s.Elements.Length == 0) return result;
             var m = StructuralMaterial.For(s.Material);
+            if (s.Method == "beam")
+            {
+                // a beam's stress is along it: its strain is that stress over the modulus (no tetrahedra to differentiate)
+                for (int i = 0; i < n && i < f.VonMises.Length; i++) result.EquivalentStrain[i] = f.VonMises[i] / m.E;
+                return result;
+            }
+
+            if (f.Displacement.Length < 3 * n || s.Elements.Length == 0) return result;
             double E = m.E, nu = Math.Max(0, Math.Min(0.49, m.Nu));
             double lambda = E * nu / ((1 + nu) * (1 - 2 * nu)), mu = E / (2 * (1 + nu));
             int per = s.NodesPerElement;

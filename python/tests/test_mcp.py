@@ -142,7 +142,7 @@ class ProtocolTests(unittest.TestCase):
                           "assembly_open", "assembly_save", "world_load", "world_parts", "world_edit", "world_describe", "world_pose",
                           "world_graph", "world_save", "world_export_fmu", "world_undo", "geometry_distance", "geometry_overlap", "geometry_mass",
                           "geometry_raycast", "firmware_build", "sim_step", "sim_status", "sim_reset", "sim_profile", "sim_actuator",
-                          "sim_events", "sim_run_until", "sim_realtime", "checkpoint_save", "checkpoint_restore", "checkpoint_list",
+                          "sim_events", "sim_run_until", "sim_realtime", "sim_task", "sim_task_status", "sim_task_close", "checkpoint_save", "checkpoint_restore", "checkpoint_list",
                           "sensor_read", "sensor_record", "sensor_slam", "sensor_fusion", "hardware_connect", "hardware_status", "hardware_disconnect",
                           "hardware_ports", "hardware_plc", "hardware_plc_status", "hardware_plc_stop", "hardware_twin", "hardware_twin_status",
                           "analysis_run", "analysis_channels", "analysis_plot", "analysis_summary", "analysis_query",

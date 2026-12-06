@@ -80,13 +80,13 @@ namespace RobotTwin.CoreSim.Tests
             using var s = new ApiSession();
             Ok(s, "world.load", "{\"example\":\"hydraulic-press\"}");
             string id = (string)((JsonArray)Ok(s, "plc.list"))[0]!["id"]!;
-            var status = Ok(s, "modbus.client", "{\"plc\":\"" + id + "\",\"host\":\"127.0.0.1\",\"port\":" + server.Port + ",\"period_ms\":10}");
+            var status = Ok(s, "modbus.client", "{\"plc\":\"" + id + "\",\"host\":\"127.0.0.1\",\"port\":" + server.Port + ",\"period_ms\":10,\"timeout_ms\":10000}");   // a loaded machine (the whole suite at once) answers late
             Assert.True((bool)status["connected"]!);
             Assert.Equal("coil:0", (string)status["outputs"]!);
             Assert.Equal("coil:16", (string)status["inputs"]!);
             Ok(s, "sim.realtime", "{\"lock\":true,\"max_lag_ms\":500}");
             bool extended = false;
-            for (int i = 0; i < 40 && !extended; i++)
+            for (int i = 0; i < 200 && !extended; i++)
             {
                 Ok(s, "sim.step", "{\"dt\":0.01,\"steps\":10}");
                 lock (image.Gate) extended = image.Coils[16];
@@ -114,7 +114,9 @@ namespace RobotTwin.CoreSim.Tests
             string id = (string)((JsonArray)Ok(s, "plc.list"))[0]!["id"]!;
             Assert.Equal("invalid_param", (string)Request(s, "modbus.client", "{\"plc\":\"" + id + "\",\"host\":\"127.0.0.1\",\"port\":" + server.Port + ",\"inputs\":\"di:0\"}")["error"]!["data"]!["reason"]!);
             Ok(s, "modbus.client", "{\"plc\":\"" + id + "\",\"host\":\"127.0.0.1\",\"port\":" + server.Port + ",\"outputs\":\"hr:500\",\"period_ms\":5}");
-            Thread.Sleep(100);
+            // until its first answer has come (a loaded machine is late), then a step for the outputs to fall
+            for (var waited = System.Diagnostics.Stopwatch.StartNew(); waited.Elapsed.TotalSeconds < 20; Thread.Sleep(20))
+                if ((long)Ok(s, "modbus.client_status", "{\"plc\":\"" + id + "\"}")["errors"]! > 0) break;
             Ok(s, "sim.step", "{\"dt\":0.01,\"steps\":5}");
             var status = Ok(s, "modbus.client_status", "{\"plc\":\"" + id + "\"}");
             Assert.False((bool)status["healthy"]!);

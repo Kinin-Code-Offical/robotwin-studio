@@ -173,21 +173,25 @@ namespace RobotTwin.CoreSim.Industrial
         private volatile bool _stop;
         private ModbusTcpClient? _client;
 
-        public RemotePlc(string host, int port, byte unit, string outputs, string inputs, int periodMs)
+        public RemotePlc(string host, int port, byte unit, string outputs, string inputs, int periodMs, int timeoutMs = 1000)
         {
+            TimeoutMs = Math.Max(10, timeoutMs);
             Host = host;
             Port = port;
             Unit = unit;
             OutputsFrom = Address.Parse(outputs, read: true);
             InputsTo = Address.Parse(inputs, read: false);
             PeriodMs = Math.Max(1, periodMs);
-            _client = new ModbusTcpClient(host, port);   // the first connection fails the call; later ones retry
+            _client = new ModbusTcpClient(host, port, TimeoutMs);   // the first connection fails the call; later ones retry
             _thread = new Thread(Run) { IsBackground = true, Name = "RemotePlc " + host + ":" + port };
             _thread.Start();
         }
 
         public string Host { get; }
         public int Port { get; }
+
+        /// <summary>How long one request may wait for its answer before it counts as an error (ms).</summary>
+        public int TimeoutMs { get; }
         public byte Unit { get; }
         public Address OutputsFrom { get; }
         public Address InputsTo { get; }
@@ -232,7 +236,7 @@ namespace RobotTwin.CoreSim.Industrial
                 var t0 = Stopwatch.StartNew();
                 try
                 {
-                    _client ??= new ModbusTcpClient(Host, Port);
+                    _client ??= new ModbusTcpClient(Host, Port, TimeoutMs);
                     bool[] inputs;
                     lock (_gate) inputs = (bool[])_inputs.Clone();
                     if (InputsTo.Table == "coil") _client.WriteCoils(Unit, InputsTo.Offset, inputs);

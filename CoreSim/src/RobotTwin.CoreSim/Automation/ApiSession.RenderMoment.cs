@@ -300,7 +300,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             var values = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
             double lo = double.PositiveInfinity, hi = double.NegativeInfinity;
-            foreach (var s in r.Stress.Where(x => x.Frames.Count > 0 && x.Method != "beam"))
+            foreach (var s in r.Stress.Where(x => x.Frames.Count > 0))   // a beam gives its strain (stress over modulus), not its principal stresses
             {
                 var a = pick(Analysis.NodalFields.Of(s, Nearest(s, time))).Where(double.IsFinite).ToList();
                 if (a.Count == 0) continue;

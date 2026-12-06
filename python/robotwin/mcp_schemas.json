@@ -1485,6 +1485,52 @@
    "type": "object"
   }
  },
+ "task.close": {
+  "help": "→ bool — stops following the task (the world stays loaded)",
+  "params": {
+   "additionalProperties": false,
+   "properties": {},
+   "type": "object"
+  }
+ },
+ "task.open": {
+  "help": "{path | task, world?, example?, seed?} → {name, world, dt, max_episode_steps, values[], reward, success, failure} — loads a task file's world and follows its episodes: each sim.step a step, world.reset the next episode",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "example": {
+     "description": "example?"
+    },
+    "path": {
+     "description": "path",
+     "x-instead-of": [
+      "task"
+     ]
+    },
+    "seed": {
+     "description": "seed?"
+    },
+    "task": {
+     "description": "task",
+     "x-instead-of": [
+      "path"
+     ]
+    },
+    "world": {
+     "description": "world?"
+    }
+   },
+   "type": "object"
+  }
+ },
+ "task.status": {
+  "help": "→ {name, episode, step, return, ended: null|success|failure|steps, values, episodes[{episode, steps, return, end, time_s}], success_rate, mean_return}",
+  "params": {
+   "additionalProperties": false,
+   "properties": {},
+   "type": "object"
+  }
+ },
  "twin.shadow": {
   "help": "{object (the robot, or one of its parts), url? (rosbridge, ws://host:9090; without it the messages come by twin.feed), joints_topic=/joint_states, pose_topic? (PoseStamped, or Odometry when the name has odom), threshold_rad=0.05, threshold_m=0.05} → twin.status — the real robot's joint states and base pose pose a see-through copy of the world's robot (no physics, it touches nothing); render.frame draws it with shadow: true; a parting past the thresholds is the event twin_diverged, twin_back when they meet again (errors: connect_failed, not_found)",
   "params": {

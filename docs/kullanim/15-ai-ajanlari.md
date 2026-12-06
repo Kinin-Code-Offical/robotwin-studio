@@ -76,6 +76,7 @@ sorunu yeniden üretir, nedenini bulur ve kaydedilen durumdan bir düzeltmeyi de
 | Gerçek PLC bağlantısı: okumalar, hatalar, çıkışlar | `modbus.client_status` | `hardware_plc_status` |
 | Gerçek PLC'yi çıkarmak | `modbus.client_stop` | `hardware_plc_stop` |
 | Koşuyu duvar saatine kilitlemek | `sim.realtime` | `sim_realtime` |
+| Görev dosyasının bölümlerini izlemek (ödül, başarı, başarısızlık) | `task.open`, `task.status`, `task.close` | `sim_task`, `sim_task_status`, `sim_task_close` |
 | Gerçek robotun kaydını simülasyonun yanına koymak (sapma, hata, gecikme, karar) | `analysis.compare` | `validation_recording` |
 | Bir kanalı ölçümle, formülle ve koşuların bandıyla çizmek; farkları | `analysis.overlay` | `analysis_overlay` |
 | Gerçek kayda en yakın dünya parametrelerini hatalarıyla bulmak | `analysis.calibrate` | `analysis_calibrate` |

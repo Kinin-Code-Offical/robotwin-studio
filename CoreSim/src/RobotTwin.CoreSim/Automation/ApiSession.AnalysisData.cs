@@ -175,6 +175,10 @@ namespace RobotTwin.CoreSim.Automation
             // [render-olay] the solved parts bent by their displacement, magnified; [analiz-katmanlari] coloured node by node
             double deform = J.Num(p, "deform_scale", 0, 1e7) ?? 0;
             var contour = layers.FirstOrDefault(l => StressFamily(l.Kind));
+            // one solved part is coloured by one of its fields: a second one asked is named, not given a legend of nothing
+            foreach (var other in layers.Where(l => StressFamily(l.Kind) && l.Kind != contour.Kind).Select(l => l.Kind).Distinct())
+                notes.Add(other + ": a solved part takes one colouring a picture; " + contour.Kind + " is drawn (ask " + other + " in a picture of its own)");
+            layers = layers.Where(l => !StressFamily(l.Kind) || l.Kind == contour.Kind).ToList();
             if ((deform > 0 || contour.Kind != null) && replay.Replay != null)
             {
                 var parts = r.Stress.Where(s => s.Frames.Count > 0).ToDictionary(s => s.ObjectId, s =>

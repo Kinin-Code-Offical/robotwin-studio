@@ -517,6 +517,9 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("hardware_twin", "twin.shadow", "Pose a see-through copy of the world's robot from a real robot's ROS 2 joint states", False),
     ("hardware_twin_status", "twin.status", "The real robot's joints beside the simulated ones, and whether they have parted", True),
     ("sim_realtime", "sim.realtime", "Keep the run to the wall clock", False),
+    ("sim_task", "task.open", "Load a task file's world and follow its episodes: reward, success, failure each step", False),
+    ("sim_task_status", "task.status", "The task's episode now and the episodes so far: returns, ends, success rate", True),
+    ("sim_task_close", "task.close", "Stop following the task (the world stays)", False),
 ]
 
 

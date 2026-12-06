@@ -61,7 +61,14 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal("×", (string)sf["legend"]![0]!["unit"]!);
             var d = Ok(s, "analysis.frame", "{" + view + ",\"overlays\":[{\"kind\":\"displacement\"},{\"kind\":\"strain\"}]}");
             Assert.Equal("m", (string)d["legend"]![0]!["unit"]!);
+            _out.WriteLine(d["legend"]!.ToJsonString());
+            // one colouring a picture: the strain asked beside the displacement is named
             Assert.Contains(((JsonArray)d["notes"]!).Select(n => (string)n!), n => n.StartsWith("strain", StringComparison.Ordinal));
+            // [analiz-katmanlari-kalan] asked alone, the strain is drawn node by node from the solved part
+            var e = Ok(s, "analysis.frame", "{" + view + ",\"overlay\":\"strain\"}");
+            _out.WriteLine(e["legend"]!.ToJsonString());
+            Assert.True((bool)e["legend"]![0]!["per_node"]!);   // (the bar only lies on the floor: its strain is some 1e-12)
+            Assert.Null(e["notes"]?.AsArray().FirstOrDefault(n => ((string)n!).StartsWith("strain", StringComparison.Ordinal)));
         }
 
         [Fact]
