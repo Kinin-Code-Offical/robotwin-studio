@@ -5478,8 +5478,12 @@ asamalar:
     ayrinti: 'FEM sonucundan yüzey başına ömür haritası.'
     alan: FEM
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-06
+    commit: dbe9950e
+    kanit: 'LifeMapTests: S235''in dayanım sınırı Goodman diyagramındaki yerinde (± tepede Se 180 MPa, 0 → tepede 2·Se·σu/(Se + σu) 240 MPa); eğilen çubukta 0 → tepede çekilen lif 7·10⁴ çevrim, bastırılan sonsuz, ± tepede ikisi ~5·10³; dayanım analizinde Ömür görünümü'
     kim: Fizik oturumu
+    baglanti: gelistirici/tasarim/fizik-0.14.md
     dis: 'H B.8'
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
   - id: topoloji
