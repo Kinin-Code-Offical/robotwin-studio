@@ -121,6 +121,14 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         /// <summary>[d5-6] The study's kind (<see cref="PartStudy.Kind"/>).</summary>
         public string Kind { get; set; } = PartStudy.Static;
 
+        /// <summary>
+        /// [fem-yorulma] The life map: each node's cycles to failure when the loads are repeated from nothing to their peak
+        /// (Goodman's mean-stress line) or reversed (± peak); ∞ under a steel's endurance limit.
+        /// </summary>
+        public double[] LifePulsating { get; set; } = Array.Empty<double>();
+
+        public double[] LifeReversed { get; set; } = Array.Empty<double>();
+
         /// <summary>[fem-burkulma] A buckling study's load factors, lowest first (the loads times one of them buckle the part).</summary>
         public double[] BucklingFactors { get; set; } = Array.Empty<double>();
 
@@ -322,6 +330,8 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             result.ElementSize = mesh.ElementSize;
             result.VonMises = sol.VonMises;
             result.Displacement = sol.Displacement;
+            result.LifePulsating = Fatigue.LifeMap(mat, sol.Stress, true);   // [fem-yorulma]
+            result.LifeReversed = Fatigue.LifeMap(mat, sol.Stress, false);
             result.MaxVonMises = sol.MaxVonMises;
             result.P98 = StressJob.P98(sol.VonMises.Select(v => (float)v).ToArray());
             result.MaxDisplacement = sol.MaxDisplacement;

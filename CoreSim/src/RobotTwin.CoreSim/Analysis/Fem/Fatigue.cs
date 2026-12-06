@@ -51,6 +51,38 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         }
 
         /// <summary>
+        /// [fem-yorulma] The fully reversed amplitude that wears a node as a load repeated at its peak stress
+        /// <paramref name="peak"/> (von Mises, Pa) does: itself for a load that reverses (± peak); for one that goes from
+        /// nothing to the peak and back (0 → peak) half the peak about a mean of half the peak, by Goodman's line
+        /// σar = σa/(1 − σm/σu) where the mean pulls (<paramref name="trace"/> ≥ 0, the stress's sign by its hydrostatic
+        /// part) and as the amplitude alone where it presses (no credit taken for a compressive mean).
+        /// </summary>
+        public static double EquivalentAmplitude(StructuralMaterial m, double peak, double trace, bool pulsating)
+        {
+            if (!pulsating) return peak;
+            double a = peak / 2;
+            if (trace < 0) return a;
+            return a >= m.Ultimate ? m.Ultimate : a / (1 - a / m.Ultimate);
+        }
+
+        /// <summary>
+        /// [fem-yorulma] The part's life map: each node's cycles to failure (∞ under the endurance limit) when the analysed
+        /// loads are repeated, 0 → peak (<paramref name="pulsating"/>) or ± peak, from its nodal stress (6 components a node).
+        /// </summary>
+        public static double[] LifeMap(StructuralMaterial m, double[] stress, bool pulsating)
+        {
+            int n = stress.Length / 6;
+            var life = new double[n];
+            for (int i = 0; i < n; i++)
+            {
+                double trace = stress[6 * i] + stress[6 * i + 1] + stress[6 * i + 2];
+                life[i] = CyclesToFailure(m, EquivalentAmplitude(m, ElasticModel.VonMises(stress, i), trace, pulsating));
+            }
+
+            return life;
+        }
+
+        /// <summary>
         /// [canli-mentese] Cycles to failure at a fully reversed total strain amplitude (strain-life): the elastic part the
         /// S-N line over E (Basquin, as <see cref="CyclesToFailure"/>), the plastic part Coffin–Manson's ε'f·(2N)^c
         /// (<see cref="StructuralMaterial.FatigueDuctility"/>, <see cref="StructuralMaterial.FatigueDuctilityExponent"/>):

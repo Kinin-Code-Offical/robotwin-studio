@@ -210,3 +210,31 @@ Yol haritasında: `fem-burkulma` (0.14, P2): doğrusal burkulma yükleri ve biç
 - Parça çalışması 1 kN'la 5 mm ağda 10,415 çarpanını verir (Euler 10,281).
 
 Durum: bitti.
+
+## FEM yorulma ömrü haritası {#fem-yorulma}
+
+Yol haritasında: `fem-yorulma` (0.14, P2): FEM sonucundan yüzey başına ömür haritası.
+
+**Model.** `Fatigue.LifeMap`, `Fatigue.EquivalentAmplitude`.
+
+- Her düğümün ömrü, gerilmesinden ve malzemenin S-N eğrisinden çevrim sayısı olarak bulunur (`Fatigue.CyclesToFailure`: Basquin doğrusu ya da ölçülmüş eğri; çelikte dayanım sınırının altı sonsuz).
+- Yük iki biçimde tekrarlanabilir:
+  - **± tepe**: genlik von Mises gerilmesinin kendisidir.
+  - **0 → tepe**: genlik de ortalama da tepenin yarısıdır. Ortalama Goodman doğrusuyla eşdeğer tam ters genliğe çevrilir: σar = σa/(1 − σm/σu). Bu yalnız ortalama çekiyorsa yapılır; işaret gerilmenin hidrostatik kısmından alınır. Basıdaki ortalamadan pay alınmaz.
+
+**Uygulamada.**
+
+- Dayanım analizinin sonuçlarında dördüncü görünüm **Ömür**'dür. Renk log₁₀ N'dir; 10⁹'un üstü tavandır. Kısa ömür kırmızıdır.
+- Gösterge değerleri 2,3·10⁵ biçiminde yazar.
+- Bir seçici **0 → tepe** ile **± tepe** arasında geçer. İki harita da çözümde hesaplanır, seçim yeniden çözdürmez.
+- Tabloda en kısa ömür yazar.
+
+**Doğrulama.** `LifeMapTests`:
+
+- S235 çeliğinin (σu 360 MPa, Se 180 MPa) dayanım sınırı Goodman diyagramındaki yerindedir: ± tepede Se, 0 → tepede 2·Se·σu/(Se + σu) = 240 MPa. Sınırın %0,1 altı sonsuz yaşar, %0,1 üstü 10⁷'den az yaşar. Yalnız bastıran yükün ömrü, genliği tepenin yarısı olan ters yükünkine eşittir.
+- 700 N'la eğilen 100 × 10 × 10 mm çubuk, kökten 30 mm'de yaklaşık 293 MPa taşır:
+  - 0 → tepede çekilen üst lif 7·10⁴ çevrim yaşar, bastırılan alt lif sonsuz.
+  - ± tepede ikisi de yaklaşık 5·10³ çevrim yaşar.
+  - En kısa ömür, en yüksek gerilmenin S-N ömrüdür.
+
+Durum: bitti.

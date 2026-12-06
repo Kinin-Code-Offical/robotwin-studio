@@ -34,7 +34,23 @@ namespace RobotWin.Studio.Pages
         private PartStudyResult? _studyResult, _studyPrevious;
         private string _studyResultFor = string.Empty;
         private CancellationTokenSource? _studyCancel;
-        private string _plot = "mises";   // mises, disp, sf
+        private string _plot = "mises";   // mises, disp, sf, life
+        private string _lifeCycle = "pulsating";   // [fem-yorulma] the loads repeated 0 → peak ("pulsating") or ± peak ("reversed")
+
+        /// <summary>[fem-yorulma] The life map's top: lives past 10⁹ cycles are drawn as 10⁹ (a steel under its endurance limit lives for ever).</summary>
+        private const double LifeTop = 9;
+
+        /// <summary>[fem-yorulma] A count of cycles from its log₁₀, as "2,3·10⁵" (at the top "≥ 10⁹").</summary>
+        private static string Cycles(double log)
+        {
+            if (log >= LifeTop - 1e-9) return "≥ 10⁹";
+            int e = (int)Math.Floor(log);
+            double mant = Math.Pow(10, log - e);
+            if (mant >= 9.95) { mant = 1; e++; }
+            const string sup = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+            string ex = new string(e.ToString(CultureInfo.InvariantCulture).Select(c => c == '-' ? '⁻' : sup[c - '0']).ToArray());
+            return e <= 0 ? Math.Pow(10, log).ToString("0.#", CultureInfo.CurrentCulture) : mant.ToString("0.#", CultureInfo.CurrentCulture) + "·10" + ex;
+        }
         private bool _deformed = true, _fixedScale;
         private double _scaleMin, _scaleMax = 100;
         private string _stressUnit = "MPa", _dispUnit = "mm";
@@ -292,6 +308,7 @@ namespace RobotWin.Studio.Pages
         {
             "disp" => Enumerable.Range(0, r.Nodes.Length).Select(r.DisplacementAt).ToArray(),
             "sf" => r.VonMises.Select(v => v > 1 ? Math.Min(10, r.Yield / v) : 10).ToArray(),
+            "life" => (_lifeCycle == "reversed" ? r.LifeReversed : r.LifePulsating).Select(n => Math.Min(LifeTop, Math.Log10(Math.Max(1, n)))).ToArray(),
             _ => r.VonMises,
         };
 
@@ -299,7 +316,7 @@ namespace RobotWin.Studio.Pages
         private (double Factor, string Unit) PlotUnit() => _plot switch
         {
             "disp" => _dispUnit == "µm" ? (1e6, "µm") : (1e3, "mm"),
-            "sf" => (1.0, string.Empty),
+            "sf" or "life" => (1.0, string.Empty),
             _ => _stressUnit == "kPa" ? (1e-3, "kPa") : _stressUnit == "Pa" ? (1.0, "Pa") : (1e-6, "MPa"),
         };
 
@@ -320,8 +337,8 @@ namespace RobotWin.Studio.Pages
         {
             var (f, _) = PlotUnit();
             var v = PlotValues(r);
-            double hi = v.Length > 0 ? v.Max() * f : 1;
-            double lo = _plot == "sf" ? (v.Length > 0 ? v.Min() * f : 0) : 0;
+            double hi = _plot == "life" ? LifeTop : v.Length > 0 ? v.Max() * f : 1;
+            double lo = _plot is "sf" or "life" ? (v.Length > 0 ? Math.Min(v.Min() * f, hi - 1) : 0) : 0;
             return (lo, Math.Max(lo + 1e-12, hi));
         }
 
@@ -394,7 +411,8 @@ namespace RobotWin.Studio.Pages
             var (f, unit) = PlotUnit();
             var v = PlotValues(r);
             if (v.Length == 0) return string.Empty;
-            double x = _plot == "sf" ? v.Min() : v.Max() * f;
+            double x = _plot is "sf" or "life" ? v.Min() : v.Max() * f;
+            if (_plot == "life") return Lang.T("en kısa ömür") + " " + Cycles(x);
             string name = _plot == "disp" ? "en büyük yer değiştirme" : _plot == "sf" ? "en düşük emniyet katsayısı" : "en yüksek von Mises";
             return Lang.T(name) + " " + x.ToString(x >= 100 ? "0" : "0.###", CultureInfo.CurrentCulture) + (unit.Length > 0 ? " " + unit : string.Empty);
         }
@@ -418,7 +436,7 @@ namespace RobotWin.Studio.Pages
                 var d = new Vec3(shown[3 * n], shown[3 * n + 1], shown[3 * n + 2]) * scale;
                 geo.Positions.Add(new Point3D((p.X + d.X) * 1000, (p.Y + d.Y) * 1000, (p.Z + d.Z) * 1000));
                 double u = (values[n] * f - lo) / (hi - lo);
-                if (_plot == "sf") u = 1 - u;   // a low safety factor is the danger: red
+                if (_plot is "sf" or "life") u = 1 - u;   // a low safety factor, a short life is the danger: red
                 geo.TextureCoordinates.Add(new Point(Math.Max(0.001, Math.Min(0.999, u)), 0.5));
                 i = geo.Positions.Count - 1;
                 index[n] = i;
@@ -456,7 +474,7 @@ namespace RobotWin.Studio.Pages
             if (r.Kind != PartStudy.Static && r.Modes.Length > 0) DynamicResults(r);
             _study.Children.Add(Overline(Lang.T(r.Kind == PartStudy.Static ? "Sonuçlar" : "Yük dururken")));
             var plots = new WrapPanel();
-            foreach (var (key, name) in new[] { ("mises", "von Mises"), ("disp", "Yer değiştirme"), ("sf", "Emniyet katsayısı") })
+            foreach (var (key, name) in new[] { ("mises", "von Mises"), ("disp", "Yer değiştirme"), ("sf", "Emniyet katsayısı"), ("life", "Ömür") })
             {
                 var chip = new System.Windows.Controls.Primitives.ToggleButton { Content = Lang.T(name), IsChecked = _plot == key, Style = (Style)FindResource("Chip"), Margin = new Thickness(0, 0, 4, 4) };
                 chip.Click += (_, _) =>
@@ -487,6 +505,13 @@ namespace RobotWin.Studio.Pages
             var unitRow = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
             if (_plot == "mises") unitRow.Children.Add(Combo(new[] { "MPa", "kPa", "Pa" }, _stressUnit, u => { _stressUnit = u; _fixedScale = false; ShowResult(); BuildStudy(); }));
             if (_plot == "disp") unitRow.Children.Add(Combo(new[] { "mm", "µm" }, _dispUnit, u => { _dispUnit = u; _fixedScale = false; ShowResult(); BuildStudy(); }));
+            if (_plot == "life")
+            {
+                // [fem-yorulma] how the loads repeat: from nothing to their peak, or reversed
+                unitRow.Children.Add(Combo(new[] { "pulsating", "reversed" }, _lifeCycle, c => { _lifeCycle = c; _fixedScale = false; ShowResult(); BuildStudy(); },
+                    c => c == "reversed" ? "± " + Lang.T("tepe") : "0 → " + Lang.T("tepe")));
+                _study.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(("En kısa ömür", Cycles(PlotValues(r).DefaultIfEmpty(LifeTop).Min()))));
+            }
             var deformed = new CheckBox { Style = (Style)FindResource("Switch"), Content = Lang.T("Şekil değişimi (büyütülmüş)"), IsChecked = _deformed, Margin = new Thickness(8, 4, 0, 0) };
             deformed.Click += (_, _) => { _deformed = deformed.IsChecked == true; ShowResult(); };
             unitRow.Children.Add(deformed);
@@ -511,11 +536,12 @@ namespace RobotWin.Studio.Pages
             var legend = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
             for (int i = ResultBands.Colors.Length - 1; i >= 0; i--)
             {
-                int band = _plot == "sf" ? ResultBands.Colors.Length - 1 - i : i;
+                int band = _plot is "sf" or "life" ? ResultBands.Colors.Length - 1 - i : i;
                 double from = lo + (hi - lo) * i / ResultBands.Colors.Length, to = lo + (hi - lo) * (i + 1) / ResultBands.Colors.Length;
                 var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 1) };
                 row.Children.Add(new Border { Width = 14, Height = 12, Background = new SolidColorBrush(ResultBands.Colors[band]), Margin = new Thickness(0, 0, 6, 0) });
-                row.Children.Add(new TextBlock { Text = string.Format(CultureInfo.CurrentCulture, "{0:0.###} … {1:0.###} {2}", from, to, unit), FontSize = TypeScale.Caption, FontFamily = (FontFamily)FindResource("F.Mono") });
+                string text = _plot == "life" ? Cycles(from) + " … " + Cycles(to) : string.Format(CultureInfo.CurrentCulture, "{0:0.###} … {1:0.###} {2}", from, to, unit);
+                row.Children.Add(new TextBlock { Text = text, FontSize = TypeScale.Caption, FontFamily = (FontFamily)FindResource("F.Mono") });
                 legend.Children.Add(row);
             }
 
@@ -615,13 +641,14 @@ namespace RobotWin.Studio.Pages
             int root = Enumerable.Range(0, bar.Faces.Count).First(f => bar.FaceNormal(f).X < -0.9), tip = Enumerable.Range(0, bar.Faces.Count).First(f => bar.FaceNormal(f).X > 0.9);
             var study = new PartStudy { ObjectId = o.Id, Material = "ÇELİK", ElementSize = kind == PartStudy.Static ? 2.5 : 4, MeshCheck = kind == PartStudy.Static, Kind = kind };
             study.Fixtures.Add(new StudyFixture { Faces = { root } });
-            study.Loads.Add(new StudyLoad { Faces = { tip }, Magnitude = 100 });
+            study.Loads.Add(new StudyLoad { Faces = { tip }, Magnitude = plot == "life" ? 360 : 100 });   // [fem-yorulma] the life map: reversed, under the yield, at a load that wears it
             _ed.Doc.Studies = new List<PartStudy> { study };
             if (kind == PartStudy.Static) _studyPrevious = PartStudyRunner.Run(bar, new PartStudy { Material = "ALÜMİNYUM", ElementSize = 2.5, Fixtures = study.Clone().Fixtures, Loads = study.Clone().Loads });
             _studyResult = PartStudyRunner.Run(bar, study);
             PartStudyRunner.Reference();
             _studyResultFor = o.Id;
             _plot = plot;
+            if (plot == "life") _lifeCycle = "reversed";
             StudyToggle.IsChecked = true;
             _dock?.SetVisible("library", false);   // the study's column to itself, results in view
             _dock?.SetVisible("study", true);
