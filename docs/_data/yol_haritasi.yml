@@ -5526,6 +5526,7 @@ asamalar:
     oncelik: P2
     durum: kismen
     tarih: 2026-12-06
+    commit: 0a11c731
     kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Cfd/Lbm2D.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/CfdBoundaryTests.cs
     kim: Fizik oturumu
     dis: 'H B.9'
@@ -5535,10 +5536,12 @@ asamalar:
     ayrinti: 'Konjuge ısı aktarımı: akışın taşıdığı ısı parçaya, parçanınki akışa.'
     alan: Sıvı ve ısı
     oncelik: P2
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Cfd/LbmThermal2D.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/ConjugateHeatTests.cs
     kim: Fizik oturumu
     dis: 'H B.9, B.11'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık (Test ve API oturumu): 2B akış ızgarasında konjuge ısı aktarımı (LbmThermal2D: D2Q5 taşınım–yayınım, hücre başına yayınırlık, katıda iletim; sabit sıcaklık, yalıtım, periyodik, çıkış kenarları). Katı + durgun akışkan katmanında akı seri dirençle birebir, arayüz sıcaklığı 0,9091; sıcak levhalar arasında tam gelişmiş akışta duvar gradyanından Nu 7,70 (Shah & London 7,54, +%2,2). Kalan: ortak ρc varsayımı (kararlı hal yalnız k''''ye bağlı; geçici hal için ρc oranı), 3B, dünyadaki parçalara (ısıl ağ) ve analiz akışına (cfd) bağlanması.'
   - id: gemi-kararlilik
     baslik: 'Yüzen sistemlerin kararlılığı'
     ayrinti: 'Metasentrik yükseklik, doğrultma momenti eğrisi ve devrilme açısı.'

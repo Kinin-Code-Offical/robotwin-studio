@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Conjugate heat transfer on the flow grid (cht):** a temperature field carried by the 2D flow and conducted through both the fluid and the solid cells, with walls held at a temperature, insulated, periodic or open to the outflow. Heat through a solid layer and a still fluid layer meets their series resistance exactly; laminar flow between two hot plates reaches Shah and London's fully developed Nusselt number 7.54 within 2.2 % at the wall.
 - **Heat paths under the thermal camera:** the heat flowing between joined or screwed parts is drawn as orange lines from the hotter part to the colder, thicker the more heat flows, and the hover text lists each path's watts.
 - **Fit and tightening torque in the inspector:** a plain bearing (bronze or plastic bushing, pin) takes an ISO 286 fit, its clearance at the bore shown for each; a screw-and-nut joint takes its tightening torque per screw, the preload following by VDI 2230.
 - **Pressure boundaries in the 2D flow solver (cfd-sinir):** a side can be held at a pressure, and a section's flow and mean pressure are read, so a duct's pressure loss and flow come out of the solution. A channel between two walls carries plane Poiseuille flow to 0.02 % driven by pressure, and loses Poiseuille's pressure to 0.13 % fed by a velocity inlet.

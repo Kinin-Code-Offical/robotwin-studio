@@ -398,3 +398,28 @@ Durum: kısmen (6 Aralık). 2B çözücüde basınç sınırı ve kesit ölçül
 - Kullanıcının tanımladığı akış bölgeleri; sınır koşullarının analizde ve API'de seçilmesi.
 - Uyarlanabilir çözünürlük (`LbmNest` bir başlangıç).
 - Akış kaynaklı titreşim.
+
+## Akışkan ile katı arasında ısı aktarımı {#cht}
+
+Durum: kısmen (6 Aralık). 2B konjuge ısı aktarımı yapıldı.
+
+**Model** (`Analysis/Cfd/LbmThermal2D.cs`). Akış ızgarasında ayrı bir sıcaklık alanı:
+
+- D2Q5 taşınım–yayınım kafes Boltzmann'ı: g_eq = w·T·(1 + 3·c·u), her hücrenin kendi yayınırlığından τ = 3α + ½.
+- Hız akış çözücüsünden gelir. Katı hücrelerde hız sıfırdır ve katının yayınırlığıyla iletim olur.
+- Akışın getirdiği ısı parçaya, parçanınki akışa aynı alan üzerinden geçer.
+- Kenarlar: sabit sıcaklık (karşı-geri-sıçrama), yalıtım (geri sıçrama), çıkış (sıfır gradyan) ve periyodik.
+- Ortak ρc varsayılır. Kararlı hal yalnız iletkenliklere bağlıdır: her bölgenin α'sı, k'sinin ortak ρc'ye bölümü olarak verilir.
+
+**Doğrulama** (`ConjugateHeatTests`):
+
+- Sıcak ve soğuk duvar arasında, yarısı katı (α 10 kat) yarısı durgun akışkan: akı her iki katmanda seri dirençle birebir; arayüz sıcaklığı 0,9091.
+- Sabit sıcaklıktaki iki levha arasında laminer akış (Pe 42):
+  - duvar gradyanından tam gelişmiş Nu 7,70; Shah ve London 7,54, fark +%2,2;
+  - taşınan ısının dengesinden Nu 7,96. Kafesin hafif sıkıştırılabilirliği yüzünden Σu kanal boyunca %6 düşer; denge bunu ısı sayar.
+
+**Kalan.**
+
+- Geçici hal için gerçek ρc oranı.
+- 3B çözücü.
+- Dünyadaki parçalara (ısıl ağ) ve analiz akışına (cfd) bağlanması.
