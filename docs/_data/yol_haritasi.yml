@@ -5426,8 +5426,12 @@ asamalar:
     ayrinti: 'Diş temas gerilmesi (Hertz), kayma kayıpları ve verim.'
     alan: Fizik
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-06
+    commit: 27067e72
+    kanit: 'GearMesh: kavrama oranı, ISO 6336-2 temas gerilmesi (Zε''siz hali hatve noktasında Hertz), Ohlendorf verimi 1 − μ·HV; dünyada dişli çifti dişlerinin verdiğini geçirir (20:40 %99,0), GearContact yükünden kuvveti ve gerilmeyi okur. HV kayma sürtünmesinin integraliyle beş basamak, 0,5 N·m frenli z40''ta dişlerde 25,00 N. GearMeshTests'
     kim: Fizik oturumu
+    baglanti: gelistirici/tasarim/fizik-0.14.md
     dis: 'H B.7'
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
   - id: on-yuk
