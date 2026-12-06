@@ -5530,8 +5530,12 @@ asamalar:
     ayrinti: 'Boru ağında basınç kaybı, pompa eğrisi ve valf karakteristiği.'
     alan: Sıvı ve ısı
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-06
+    commit: 1bc71f1c
+    kanit: 'Fluids.PipeNetwork: rezervuarlar ve talepli düğümler arasında borular (Darcy–Weisbach, Colebrook–White), pompalar (yük eğrisi, benzerlik yasaları, çek valf) ve valfler (Kv, doğrusal / eşit yüzdeli / hızlı açılan); Newton ile kararlı debiler ve yükler. Hagen–Poiseuille ve pompa–valf kesişimi milyonda bir, türbülanslı boru Swamee–Jain''e %2 içinde, halkalı ağ her düğümde ve halkada dengede. PipeNetworkTests'
     kim: Fizik oturumu
+    baglanti: gelistirici/tasarim/fizik-0.14.md
     dis: 'H B.10'
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
   - id: yuzey-gerilim-dogrulama
