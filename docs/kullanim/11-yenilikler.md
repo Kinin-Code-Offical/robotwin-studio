@@ -2,6 +2,55 @@
 
 Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygulama güncellendikten sonraki ilk açılışta başlangıç sayfası bu sürümün yeniliklerini gösterir; bu sayfaya her zaman **Yardım → 11. Yenilikler** ile ulaşabilirsiniz. Tüm teknik ayrıntılar (İngilizce): [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.13.0 — 6 Aralık 2026 (Erken erişim)
+
+**Performans, güvenilirlik ve bütünleşme. Montaj kendi ortamında açılır ve dünyaya eklemleriyle geçer; teller ısınır, sigortalar atar, mıknatıslar alanını çizer; başsız API güvenilir, sorgulanabilir ve geri alınabilir.**
+
+### Yeni
+
+- **Montaj kendi ortamında:** Çalıştır yerine **Dünyada dene** (F5). İkinci yüz ya da eksen seçilince eşleme paneli açılır (uyan ilişkiler, yazılan mesafe ya da açı). Ağaçta her parçanın serbestliği ve **Eşlemeler** klasörü; mil ve delik geçmesi (boşluklu, ara, sıkı) parçaların ağından okunur, çakışma gerçek ağlarla bulunur. Eşlemeler dünyada eklem olur; cetvel (M), eklemler ve çakışmalar görünümde.
+- **Bağlamsal geçiş:** dünyada ya da montajda bir parçanın sağ tık **Git** menüsü devresine, PCB'sine ve koduna götürür; şemada **Montajda göster**. Seçilen nesneye bağlı olanlar kesik çizgili kutuyla görünür.
+- **Malzeme editörü:** gerilme–şekil değiştirme modeli (akma ve çekme noktaları sürüklenir ya da yazılır), log eksenlerde S-N eğrisi, sıcaklıkla E ve akma. **CSV içe al…** ölçülmüş eğriyi okur ve uydurur (E, %0,2 ötelemeli akma, çekme, kopma; Basquin). Kütüphane malzemesi değişmez, kopyası projede saklanır; katı cisim, esnek gövde, FEM, ısı ve yorulma onu kullanır.
+- **Isınan teller:** kablo kendi kesitinde PVC içinde bakırdır: akımla ısınır, kızarır, yalıtımı yumuşar, dumanlanır ve yanar, erir, kopan uçlar arasında ark yanar. Akkor lambanın flamanı ve sigortanın teli aynı modeldir; **Çıplak tel** parçası (nikrom, tungsten, bakır, çelik, alüminyum).
+- **Sigortalar ve koruma:** hızlı ve gecikmeli cam, seramik ve bıçak sigortalar standartlarının eğrileriyle; **Sigorta kutusu**; B, C ve D **otomatik sigorta** (ısıl ve manyetik açtırma, tıklayınca açılıp kapanır); **kaçak akım rölesi** (30 mA).
+- **Manyetik alan:** akım taşıyan kablolar, bobinler ve mıknatıslar tek alanda; dünya görünümünde **Manyetik alan** katmanı (alan çizgileri ve şiddet haritası); bobinde indüksiyon, iletkende girdap akımı frenlemesi.
+- **Render'da yeni fizik:** oynatmada teller kaydedildiği gibi kızarır, kararır, kopar ve ark atar; manyetik alan saniyede on kez kaydedilip çizilir; analiz ağacında en sıcak tel ve eriyen tel, ark, atan sigorta anları (tıklayınca o ana gider). Render penceresi ortak panellerde, analiz ağacıyla tek çalışma alanı.
+- **Gerilme analizi:** hata tahminiyle ağ inceltme, yüze basınç, esnek destek, simetri düzlemi, cıvata ön yükü, sıcaklık alanından ısıl gerilme, yükten sonra kalıcı şekil.
+- **Mekanizmalar:** doğal frekanslar ve rezonans uyarısı, servoda dişli boşluğu, nesnenin kendi dönme noktası.
+- **Eğitimler:** başlangıç sayfasında öğrenme yolunun beş seviyesi ve dokuz adım adım eğitim (parça modelleme, montaj kurma, analiz ve render; sıvı, ısı ve buhar, kumaş, hava, esnek gövdeler, akımla ısınan tel).
+- **Proje yönetimi:** son projenin menüsü (aç, yeniden adlandır, Explorer'da göster, çoğalt, sabitle, listeden kaldır), **Tüm projeler**; eski bir sürümün projesi bu sürümün biçimine dönüştürülür, neyin değiştiği söylenir.
+- **Düzenleyiciler:** sahne ağacında göz, kilit ve hayalet; **Ortam** grubu (ışık, rüzgâr, yerçekimi, kameralar); PCB'de katman çubuğu ve tek Üretim bölümü; parça editöründe özellik geçmişi paneli ve geri alma çubuğu; Bileşen ekle ayarları da bulur; ayarlar komut paletinden aranır.
+- **API ve başsız:** her metodun şeması (`api.schema`, `api.openrpc`); düzenlemelerde geri al, yinele ve deneme kipi; her koşunun kimliği ve kaydı; sonuç sorguları (`analysis.query`), geometri sorguları, koşula kadar koşma (`sim.run_until`); sensörlerin tek saati ve gürültüsüz değeri; temas kuvvetleri; manyetik alan (`field.*`); belgeler resim olarak (şema SVG, PCB SVG/PDF); 4096 piksele kadar başsız kamera, kesit ve saydam çizim; deneyin neden başarısız olduğu (`experiment.diagnose`).
+- **Kurulum:** ilerleme bütün ayrıntısıyla, uygulamanın görünüşünde; ne yaptığının raporu (`/REPORT`), başka bir sürümü kurma ve anahtarlarının listesi.
+
+### Değişenler
+
+- **Simgeli seçimler** ve her temada küçük yazıda en az 4,5:1 karşıtlık (WCAG AA).
+- **Bilgiler küçük tablolar;** görünümlerde açıklama satırı yok, alan etiketleri yalnız ad ve birim.
+- **Her şablon kadrajlı açılır;** şablon şemaları besleme ve toprağı kendi simgeleriyle gösterir.
+- **Deneyin koşuları çekirdeklere yayılır:** servo kolun kartın koduyla sekiz koşusu 12,0 s yerine 1,8 s. Hava ve gerilme çözücüleri vektör komutlarıyla hızlandı.
+- **Mühendislik ortamı olarak adlandırma:** araç örnekleri ve şablonları araç olarak anılır; uygulama montaj belgesine montaj der.
+
+### Düzeltmeler
+
+- Kütle kutusu parçanın kütlesini gösterir, yazılan kütle malzeme değişince korunur; metal, ahşap ve cam gövde bütün hacmini tartar, dolgu yalnız baskıyı hafifletir.
+- Pencere büyüyünce ya da tam ekranda seçim kutusu ve tutamaklar parçayı hemen izler; tam ekran görev çubuğunu da kapatır.
+- Çalıştır'a basınca kablolar ve zemine gömülü parçalar sıçramaz.
+- Kullanıcının verdiği adlar çevrilmez; sayı kutusu ilk tıklamada bütün değeri seçer.
+- Linux başsız paketinde Türkçe raporlar.
+- API: yanlış yazılmış malzeme, sıvı ve parametre adları olası adıyla reddedilir; anlık görüntü alındığı dünyayı korur; yeni dünya bir öncekinin sonuçlarıyla başlamaz.
+
+### Fizik
+
+<!-- [fizik-0.13] -->
+- **Malzemeler sıcaklıkla:** yapı çeliği EN 1993-1-2'ye (E, akma, ısı iletimi, özgül ısı, genleşme), 6061-T6 alüminyum yayımlanmış eğrilerine göre değişir; dünyanın ısı hücreleri bu tabloları izler, enerji defteri depolanan ısıyı onlarla sayar.
+- **Sürtünme çiftleri:** iki malzemenin kendi statik ve kinetik sürtünmesi ve Stribeck eğrisi (yağlı çiftler için viskoz terim); denetçide ve API'de.
+- **Momentum defteri:** gövdelere giden doğrusal ve açısal itme kaynak kaynak (yerçekimi, zemin, hava, tekerlek, pervane, sıvı, kablo, gaz, alanlar).
+- **Çok oranlı adımlar:** her gövde adası en zorlu gövdesinin istediği alt adımla ilerler.
+- **Geçerlilik uyarıları:** Mach 0,3'ü geçen gövde, tablolarından sıcak parça, Biot sayısı 0,1'i aşan parça, %3'ten çok sıkışan sıvı, Reynolds 20 000'in altında kanat, anma değerlerini aşan MOSFET bir kez uyarır.
+- **Sıcaklıktaki parçalar:** LED'in ışığı ve ileri gerilimi eklem sıcaklığıyla veri sayfasının eğrisini izler.
+- **Yüzen parçalar ve sıvılar:** açık suda batan hacim, kaldırma merkezi ve metasantr yüksekliği; bir kabın sıvısı ve bir kesitten geçen debi ölçülür.
+
 ## 0.12.0 — 4 Aralık 2026 (Erken erişim)
 
 **Fizik derinliği ve doğrulama; proje merkezli arayüz. Çözücüler arasında bir enerji defteri, sıvı, ısı ve temas birbirini doğru görür; proje bir klasördür, gezgin tek gezinme, robot ve analiz kendi belgeleridir.**

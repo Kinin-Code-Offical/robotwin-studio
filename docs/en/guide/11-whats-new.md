@@ -2,6 +2,55 @@
 
 What each release brought, changed and fixed. After an update, the first start shows this release's news on the start page; this page is always under **Help → 11. What's new**. Every technical detail: [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.13.0 — 6 December 2026 (Early access)
+
+**Performance, reliability and integration. An assembly opens in its own environment and goes into a world with its joints; wires heat, fuses blow, magnets draw their field; the headless API is reliable, queryable and undoable.**
+
+### New
+
+- **The assembly in its own environment:** **Try in a world** (F5) instead of Run. Picking the second face or axis opens a mate panel (the relations that fit, a distance or angle typed). The tree shows each part's freedom and a **Mates** folder; a shaft and hole's fit (clearance, transition, interference) is read from the parts' meshes, and interference is found with the real meshes. The mates become the world's joints; a ruler (M), the joints and the clashes are in the view.
+- **Going to what a part is elsewhere:** a part's right-click **Go to** menu in a world or an assembly leads to its circuit, its PCB and its code; the schematic has **Show in assembly**. What is tied to the picked object gets a dashed box.
+- **Material editor:** the stress–strain model (its yield and tensile points dragged or typed), the S-N curve on log axes, E and the yield against temperature. **Import CSV…** reads a measured curve and fits it (E, 0.2 % offset yield, tensile strength, break; Basquin). A library material never changes: a copy is kept in the project, and the rigid bodies, flexible bodies, FEM, heat and fatigue use it.
+- **Wires that heat:** a cable is copper of its gauge in PVC: it heats with its current, glows, its insulation softens, smokes and burns, it melts through and an arc burns across the parted ends. An incandescent lamp's filament and a fuse's element are the same model; a **Bare wire** part (nichrome, tungsten, copper, steel, aluminium).
+- **Fuses and protection:** fast and time-lag glass, ceramic and blade fuses by their standards' curves; a **Fuse box**; B, C and D **circuit breakers** (thermal and magnetic release, opened and closed with a click); a **residual-current device** (30 mA).
+- **Magnetic field:** current-carrying cables, coils and magnets in one field; a **Magnetic field** overlay in the world view (field lines and a strength map); induction in a coil, eddy-current braking in a conductor.
+- **The new physics in renders:** in the replay wires glow, darken, part and arc as they did; the magnetic field is recorded ten times a second and drawn; the analysis tree lists the hottest wire and the moments a wire melted, an arc struck and a fuse blew (a click goes to the moment). The render window is one workspace on the shared panels, with an analysis tree.
+- **Stress analysis:** mesh refinement by its error estimate, pressure on a face, elastic supports, a symmetry plane, bolt preload, thermal stress from a temperature field, permanent set after unloading.
+- **Mechanisms:** natural frequencies and a resonance warning, a servo's gear play, an object's own turning point.
+- **Tutorials:** the start page lists the learning path's five levels and nine step-by-step tutorials (part modelling, building an assembly, analysis and render; liquids, heat and steam, cloth, air, flexible bodies, a wire heated by its current).
+- **Managing projects:** a recent project's menu (open, rename, show in Explorer, duplicate, pin, remove from the list), **All projects**; a project from an older version is converted to this version's form and what changed is said.
+- **Editors:** an eye, a lock and a ghost on the scene tree's rows; an **Environment** group (light, wind, gravity, cameras); a layer bar and one Fabrication section on the PCB; the part editor's feature history panel with a rollback bar; Add component finds settings too; settings are searched from the command palette.
+- **API and headless:** every method's schema (`api.schema`, `api.openrpc`); undo, redo and dry runs for edits; an id and a record for every run; result queries (`analysis.query`), geometry queries, running until a condition (`sim.run_until`); sensors on one clock with their noise-free value; contact forces; the magnetic field (`field.*`); documents as pictures (schematic SVG, PCB SVG/PDF); a headless camera up to 4096 pixels, sections and see-through drawing; why an experiment failed (`experiment.diagnose`).
+- **Setup:** its progress in full detail, in the app's look; a report of what it did (`/REPORT`), installing another release and a list of its switches.
+
+### Changed
+
+- **Choices as icons**, and small text at 4.5:1 contrast at least in every theme (WCAG AA).
+- **Facts as small tables;** no explanation lines in the views, field labels only a name and a unit.
+- **Every template opens framed;** template schematics show their supplies and ground as their own symbols.
+- **An experiment's runs go side by side on the cores:** eight runs of the servo arm with its board's code take 1.8 s instead of 12.0 s. The air and stress solvers are faster with vector instructions.
+- **Named as an engineering environment:** the vehicle examples and templates are called vehicles; the app calls the assembly document an assembly.
+
+### Fixed
+
+- The mass box shows a part's mass and a typed mass stays when the material changes; a metal, wood or glass body weighs its whole volume, infill lightens only a print.
+- After the window grows or goes full screen the selection box and handles follow the part at once; full screen also covers the taskbar.
+- Cables and parts sunk in the floor no longer jump when Run is pressed.
+- Names the user gave are no longer translated; a number box selects its whole value on the first click.
+- Turkish reports on the Linux headless package.
+- API: misspelt material, liquid and parameter names are refused with the likely one; a snapshot keeps the world it was taken in; a new world does not start with the last one's results.
+
+### Physics
+
+<!-- [fizik-0.13] -->
+- **Materials with temperature:** structural steel follows EN 1993-1-2 (E, yield, conductivity, specific heat, expansion), 6061-T6 aluminium its published curves; the world's heat cells follow these tables, and the energy ledger counts stored heat by them.
+- **Friction pairs:** a pair of materials' own static and kinetic friction and Stribeck curve (a viscous term for lubricated pairs); in the inspector and the API.
+- **Momentum books:** the linear and angular impulse to the bodies source by source (gravity, the ground, the air, wheels, propellers, liquids, cables, gas, fields).
+- **Multi-rate steps:** each island of bodies steps with the sub-step its most demanding body needs.
+- **Validity warnings:** a body past Mach 0.3, a part hotter than its tables, a part with a Biot number over 0.1, a liquid compressed more than 3 %, a wing under Reynolds 20 000 and a MOSFET past its ratings warn once.
+- **Parts at their temperature:** an LED's light and forward voltage follow its datasheet's curves with its junction's temperature.
+- **Floating parts and liquids:** in open water the submerged volume, centre of buoyancy and metacentric height; a container's liquid and the flow through a section are measured.
+
 ## 0.12.0 — 4 December 2026 (Early access)
 
 **Physics depth and validation; a project-centred interface. An energy ledger across the solvers, liquids, heat and contacts seeing each other right; a project is a folder, the explorer the one way round, and a robot and an analysis are documents of their own.**

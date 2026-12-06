@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-06 (Early access)
+
 ### Added
 
 Renders show the new physics: wires (cables, fuses, lamps, bare wires) glow, smoke, part and arc in the replay as they did live, from the recorded copper temperature, insulation, melting and arc; a breaker's bimetal heat, an RCD's residual current, the magnetic force on current-carrying cables and the eddy-current braking and heat of conductors are recorded; with a magnet or coil the magnetic field is recorded ten times a second and drawn in the replay (field lines and strength map). The analysis tree lists the magnets and cables, the field's strongest value, the hottest wire and the moments wires melted, arcs struck, fuses blew and breakers tripped (a click goes to the moment).

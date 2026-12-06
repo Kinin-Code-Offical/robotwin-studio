@@ -2,6 +2,18 @@
   "version": 1,
   "items": [
     {
+      "id": "2026-12-v0-13-0",
+      "date": "2026-12-06",
+      "title": "0.13: performans, güvenilirlik ve bütünleşme (kendi ortamında montaj, malzeme editörü, ısınan teller ve sigortalar, manyetik alan)",
+      "body": "Montaj, malzeme ve yeni fizik:\n\n- **Montaj kendi ortamında:** eşleme paneli, mil ve delik geçmesi, gerçek ağlarla çakışma; eşlemeler dünyada eklem olur.\n- **Malzeme editörü:** ölçülmüş eğri CSV'den uydurulur, malzeme projede saklanır.\n- **Teller ve sigortalar:** kablolar ısınır, erir ve ark atar; sigortalar, otomatik sigorta ve kaçak akım rölesi atar.\n- **Manyetik alan:** alan çizgileri ve şiddet haritası, canlı ve render'da.\n- **API:** şemalar, geri alma ve deneme kipi, koşu kaydı, sonuç ve geometri sorguları.",
+      "link": "https://kinin-code-offical.github.io/robotwin-studio/kullanim/11-yenilikler",
+      "en": {
+        "title": "0.13: performance, reliability and integration (the assembly in its own environment, a material editor, wires and fuses that heat, the magnetic field)",
+        "body": "Assemblies, materials and new physics:\n\n- **The assembly in its own environment:** a mate panel, shaft and hole fits, interference by the real meshes; mates become the world's joints.\n- **Material editor:** a measured curve fitted from CSV, the material kept in the project.\n- **Wires and fuses:** cables heat, melt and arc; fuses, circuit breakers and a residual-current device trip.\n- **Magnetic field:** field lines and a strength map, live and in the render.\n- **API:** schemas, undo and dry runs, a record of each run, result and geometry queries.",
+        "link": "https://kinin-code-offical.github.io/robotwin-studio/en/guide/11-whats-new"
+      }
+    },
+    {
       "id": "2026-12-v0-12-0",
       "date": "2026-12-04",
       "title": "0.12: fizik derinliği ve proje merkezli arayüz (enerji defteri, proje klasörü, şablon kapakları, kuvvet akışı)",
