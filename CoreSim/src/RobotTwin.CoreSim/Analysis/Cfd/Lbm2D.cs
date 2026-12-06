@@ -137,6 +137,27 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             return n > 0 ? p / n : double.NaN;
         }
 
+        /// <summary>
+        /// [fsi] Solid cells whose load is kept apart (a flexible part beside a rigid one): each fluid cell then holds in
+        /// <see cref="TrackedFx"/>, <see cref="TrackedFy"/> the momentum its links gave them over the last step (lattice units).
+        /// </summary>
+        public bool[]? Tracked
+        {
+            get => _tracked;
+            set
+            {
+                _tracked = value;
+                TrackedFx = value != null ? new float[Nx * Ny] : null;
+                TrackedFy = value != null ? new float[Nx * Ny] : null;
+            }
+        }
+
+        private bool[]? _tracked;
+
+        public float[]? TrackedFx { get; private set; }
+
+        public float[]? TrackedFy { get; private set; }
+
         public bool[] Solid { get; }
         public float[] Ux { get; }
         public float[] Uy { get; }
@@ -235,6 +256,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             bool regularized = Regularized;
             var profile = InletProfile;
             var wallBase = _wallBase;
+            var tracked = _tracked;   // [fsi]
             var wall = _wall;
             const int block = 8;
             int blocks = (ny + block - 1) / block;
@@ -256,6 +278,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                         }
 
                         int wb = wallBase != null ? wallBase[i] : -1;
+                        double tfx = 0, tfy = 0;   // [fsi] what this cell's links give the tracked solid
                         for (int q = 0; q < 9; q++)
                         {
                             int sx = x - Cx[q], sy = y - Cy[q];
@@ -349,11 +372,22 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                                 // momentum given to the body over this link: (f*_o + f_q)·c_o
                                 rowFx += Cx[o] * (fo + fin);
                                 rowFy += Cy[o] * (fo + fin);
+                                if (tracked != null && tracked[j])
+                                {
+                                    tfx += Cx[o] * (fo + fin);
+                                    tfy += Cy[o] * (fo + fin);
+                                }
                             }
                             else
                             {
                                 fq[q] = src[q * n + j];
                             }
+                        }
+
+                        if (tracked != null)
+                        {
+                            TrackedFx![i] = (float)tfx;
+                            TrackedFy![i] = (float)tfy;
                         }
 
                         double rho = 0, mx = 0, my = 0;

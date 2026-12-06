@@ -483,3 +483,38 @@ Korunan nicelik artık entalpidir: H = ρc·T, akışkanın ρc'si birim alını
 **Doğrulama** (`ASealedSolidAndFluidSettleAtTheirHeatCapacitiesMean`). Her yanı yalıtılmış iki katman: katı 1'de, akışkan 0'da başlar. R = 1, 3 ve 10 için ortak sıcaklık R/(R + 1)'e 5 basamakla oturur. Isı başlangıçtakiyle birebir aynı kalır. Kararlı hal sonuçları değişmedi.
 
 **Kalan.** Analizin akış çözümüne ve dünyanın ısıl ağına bağlanma: parçanın akıştan aldığı ısı taşınım katsayısı. Bir de 3B çözücü.
+
+## Ayrıntılı CFD ile yapının çift yönlü bağlanması {#fsi}
+
+Durum: kısmen (6 Aralık). 2B bağlama ve kıyaslar yapıldı. Kanadın uç sehimi kıyasın yaklaşık iki katı; çözülmedi.
+
+**Model** (`Analysis/Cfd/ElasticFlap2D.cs`, `Lbm2D.Tracked`):
+
+- Kanadın hücreleri katıdır ve izlenir: akış, her akışkan hücresinin bağlantılarıyla kanada verdiği momentumu ayrı tutar.
+- Her bağlama adımı üç iş yapar:
+  1. Yükü sütun sütun toplar.
+  2. Konsolu çözer: uçtan köke kesme ve moment, kökten dışa eğim ve sehim; EI·w'' = M, w(0) = w'(0) = 0.
+  3. Bükülen alt ve üst yüzeyi bağlantıların duvar kesirleriyle akışa geri verir. Böylece hücreden küçük sehim de akışı değiştirir.
+- Rijitlik 2B düzlem şekil değiştirmedeki plakanın değeridir: E·h³/(12(1 − ν²)).
+- Bağlama isteğe bağlıdır ve adım adım ilerler; kanat yerine oturana dek tekrarlanır.
+
+**Doğrulama** (`FsiTests`):
+
+- Schäfer–Turek 2D-1 (Re 20), D 20 hücre: C_D 5,630 (kıyas 5,57–5,59), C_L 0,0101 (kıyas 0,0104–0,0110).
+- Turek–Hron FSI1 (E 1,4 MPa, ν 0,4):
+  - sürükleme 14,370 N/m (14,295, +%0,5);
+  - kaldırma 0,808 N/m (0,764, +%6);
+  - bağlama sönümlenerek yakınsar: rijit kanadın yükü 1,87 mm verir, döngü 1,48 mm'de durur.
+
+**Açık sorun.** Uç sehimi 1,48 mm, kıyasta 0,82 mm.
+
+- Kiriş, kanadın aldığı yükle tutarlı: aynı yükten nokta yük formülü 1,45 mm verir. Demek ki kanat, kaldırmanın kıyastakinden büyük payını alıyor (0,47 N/m).
+- İki kat ince ağda (D 40 hücre) sürükleme 14,311'e iyileşiyor, ama kaldırma %49 artıyor ve yakınsamıyor.
+- Silindir ile kanat arasındaki yük paylaşımı ya da kanadın kök bölgesi incelenmeli.
+
+**Kalan.**
+
+- Bu farkın çözülmesi.
+- 3B.
+- Dünyadaki esnek gövdelere ve analize bağlanma.
+- Zamanla değişen kıyaslar (FSI2 ve FSI3).

@@ -5515,10 +5515,12 @@ asamalar:
     ayrinti: 'Akış basıncı yapıyı şekillendirir, şekil değişimi akışı değiştirir; isteğe bağlı ve adım adım.'
     alan: Fizik
     oncelik: P2
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Cfd/ElasticFlap2D.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/FsiTests.cs
     kim: Fizik oturumu
     dis: 'H B.5, B.9'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık (Test ve API oturumu): 2B çift yönlü bağlama (ElasticFlap2D): akışın kanada verdiği yük sütun sütun (Lbm2D.Tracked ile ayrı tutulan momentum değişimi), Euler–Bernoulli konsol (düzlem şekil değiştirme rijitliği), bükülen yüzey bağlantıların duvar kesirleriyle akışa geri verilir (hücreden küçük sehim de); bağlama yakınsar. Doğrulama: Schäfer–Turek 2D-1 silindir C_D 5,630 (5,57–5,59), C_L 0,0101; Turek–Hron FSI1 sürükleme 14,370 N/m (14,295, +%0,5), kaldırma 0,808 N/m (0,764, +%6). Açık: uç sehimi 1,48 mm, kıyas 0,82 mm (yaklaşık iki kat); kiriş, kanadın aldığı yükle tutarlı (nokta yük formülü 1,45 mm), yani kanat kaldırmanın kıyastakinden büyük payını alıyor; iki kat ince ağda kaldırma %49 artıyor ve yakınsamıyor. Kalan: bu farkın çözülmesi, 3B, dünyadaki esnek gövdelere ve analize bağlanma, zamanla değişen (FSI2/3) kıyaslar.'
   - id: cfd-sinir
     baslik: 'CFD sınır koşulları, akış bölgeleri ve basınç kaybı'
     ayrinti: 'Basınç ve hız sınır koşulları, kullanıcının tanımladığı akış bölgeleri, basınç kaybı ve debi; uyarlanabilir çözünürlük; akış kaynaklı titreşim.'
@@ -5538,6 +5540,7 @@ asamalar:
     oncelik: P2
     durum: kismen
     tarih: 2026-12-06
+    commit: 4e75fecd
     kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Cfd/LbmThermal2D.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/ConjugateHeatTests.cs
     kim: Fizik oturumu
     dis: 'H B.9, B.11'
