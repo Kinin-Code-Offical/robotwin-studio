@@ -5671,7 +5671,7 @@ asamalar:
     ayrinti: Firmware açıkken engelden kaçan robot 9,49 kattan 1,22 kata yavaşlıyor; alt sistem profiler'ı ile birlikte.
     alan: Performans
     oncelik: P2
-    kim: Test ve API oturumu
+    kim: Ana oturum
     durum: yapilacak
     kaynak: H13
     dis: '13.11'
@@ -5681,7 +5681,7 @@ asamalar:
     ayrinti: Asgari CPU/RAM/GPU belgelenmemiş; --perf-check CPU puanıyla ölçekliyor ama zayıf makinede ölçüm yok. Aşama 4 (hızlı/hassas mod) ile.
     alan: Performans
     oncelik: P1
-    kim: Test ve API oturumu
+    kim: Ana oturum
     durum: yapilacak
     dis: '13.3'
     kanit: tools/perf/baseline.json:3 (temel ölçüm 24 çekirdekte)
@@ -5905,7 +5905,7 @@ asamalar:
     alan: AI ajanları
     oncelik: P2
     durum: yapilacak
-    kim: Test ve API oturumu
+    kim: Ana oturum
     not: 'ai-gorev''in 0.13''te kalan kısmı (6 Aralık); arayüz işi, önce tasarım.'
   - id: ai-rl-paralel-kalan
     baslik: 'Eğitimin videoları'
