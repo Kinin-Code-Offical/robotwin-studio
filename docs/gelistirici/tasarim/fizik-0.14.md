@@ -158,3 +158,23 @@ Yol haritasında: `h13` (ana oturumun; tasarımı [api-0.14.md#h13](api-0.14.md#
 **Doğrulama.** `FastPhysicsTests`: süzgecin gerilimi iki kipte de 1,5 V'un %1'i ve dalgalanmanın içinde, ortalamada adım dokuzda bir; koşu ortasında ortalamaya geçiş; sarkacın açısı ve kutunun kayması 2 s'de hassas kipin %1'i içinde.
 
 Durum: fizik ve devre tarafı bitti; koşucu ve uygulama bağlantısı ana oturumda.
+
+## Dişli temas gerilmesi ve verimi {#disli-temas}
+
+Yol haritasında: `disli-temas` (0.14, P2). Dişli çifti sabit %98 verimle geçiyordu, temas gerilmesi yoktu.
+
+**Model.** Standart düz dişli çifti (20° kavrama açısı, baş yüksekliği m, standart eksen mesafesinde), `Mechanics/GearMesh.cs`:
+
+- kavrama oranı εα = [√(ra1² − rb1²) + √(ra2² − rb2²) − a·sin α]/(π·m·cos α);
+- temas gerilmesi ISO 6336-2'nin nominal σH0 = ZH·ZE·Zε·√(Ft/(d1·b)·(u + 1)/u): ZH = √(2/(cos²α·tan α)) (20°'de 2,495), ZE = √(1/(π·((1 − ν1²)/E1 + (1 − ν2²)/E2))) (çelikte 189,8 √MPa), Zε = √((4 − εα)/3). Zε'siz hali hatve noktasında yan yüzeylerin yarıçapları (ρ = r·sin α) arasındaki Hertz silindir gerilmesi;
+- verim η = 1 − μ·HV, Ohlendorf'un kayıp çarpanı HV = π·(u + 1)/(z1·u)·(1 − εα + ε1² + ε2²); μ yağlanmış yan yüzeyin ortalama kayma sürtünmesi, 0,06.
+
+Dünyada: iki menteşe arasındaki dişli bağının verimi dişlerinden (20:40 %99,0, 17:17 %98,6); iki dişli parçası arasındaysa (kendi parçası ya da miline cıvatalı) `WorldPhysics.GearContact` yükünden teğetsel kuvveti, temas gerilmesini, verimi ve kavrama oranını verir. Kremayer ve pinyon %95'te kaldı (kızak sürtünmesi de onda).
+
+**Doğrulama.** `GearMeshTests`:
+
+- ISO'nun Zε'siz gerilmesi hatve noktasındaki Hertz silindir gerilmesine 10⁻¹² içinde eşit; ZH 2,495, ZE çelikte 189,8 √MPa; 20:40'ın kavrama oranı 1,635 (ders kitabının 1,6–1,7'si);
+- Ohlendorf'un çarpanı, yan yüzeylerin kayma sürtünmesinin kavrama yolu boyunca integrali (yük iki çift kavradığı yerde paylaşılır) ile 17:17, 20:40 ve 25:90'da beş basamak aynı;
+- dünyada 0,5 N·m ile frenlenen z40'ı süren z20: dişlerde 25,00 N, verim 1 − μ·HV.
+
+Durum: bitti.

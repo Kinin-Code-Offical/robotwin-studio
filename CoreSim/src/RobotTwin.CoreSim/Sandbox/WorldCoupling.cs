@@ -121,8 +121,16 @@ namespace RobotTwin.CoreSim.Sandbox
             if (Efficiency > 0) return Math.Min(1, Efficiency);
             if (Kind == Screw) return ScrewEfficiency(SizeA, SizeB > 0 ? SizeB : 8);
             if (Kind == Cam) return 0.95;   // a roller follower
-            if (Kind == Gear) return Linear(a, b) ? 0.95 : 0.98;
+            // [disli-temas] a gear pair's sliding flanks: 1 − μ·HV (Ohlendorf) from its teeth (20:40 passes 99.0 %, 17:17 98.6 %)
+            if (Kind == Gear) return Linear(a, b) ? 0.95 : GearPairEfficiency(SizeA, SizeB);
             return 0.97;
+        }
+
+        /// <summary>[disli-temas] A spur gear pair's efficiency from its teeth, at a lubricated flank's sliding friction.</summary>
+        public static double GearPairEfficiency(double teethA, double teethB)
+        {
+            int a = (int)Math.Round(Math.Max(1, teethA)), b = (int)Math.Round(Math.Max(1, teethB));
+            return new Mechanics.GearMesh(1, Math.Min(a, b), Math.Max(a, b), 1).Efficiency();
         }
 
         /// <summary>

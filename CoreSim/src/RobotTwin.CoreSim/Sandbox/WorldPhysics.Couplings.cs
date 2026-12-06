@@ -43,6 +43,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     coupling.Stiffness = hingeB && r > 0 ? k * r * r : k;   // at a pulley, N·m/rad
                 }
                 _couplings[c.Id] = coupling;
+                if (c.Kind == WorldCoupling.Gear && wa.Kind == WorldJointKind.Hinge && wb.Kind == WorldJointKind.Hinge) KeepGearMesh(world, c, wa, wb);
                 // The parts in it (a pinion and its rack, which neither joint moves when the rack is fixed) are clear of each other too.
                 if (c.PulleyA != null && c.PulleyB != null && _items.TryGetValue(c.PulleyA, out var pa) && _items.TryGetValue(c.PulleyB, out var pb))
                     Scene.NoCollide.Add((pa.Body, pb.Body));
@@ -52,6 +53,58 @@ namespace RobotTwin.CoreSim.Sandbox
                     foreach (var y in Rigid(b.ChildBody))
                         if (!ReferenceEquals(x, y)) Scene.NoCollide.Add((x, y));
             }
+        }
+
+        private sealed class GearPair
+        {
+            public GearMesh Mesh = null!;
+            public double EA, NuA, EB, NuB, RadiusB;
+        }
+
+        private readonly Dictionary<string, GearPair> _gearPairs = new Dictionary<string, GearPair>(StringComparer.Ordinal);
+
+        /// <summary>[disli-temas] A gear coupling between two gear parts: their module, teeth, face width and materials.</summary>
+        private void KeepGearMesh(WorldDocument world, WorldCoupling c, WorldJoint wa, WorldJoint wb)
+        {
+            // the gear on the joint's own part, or bolted to it (a gear on its shaft), with the coupling's teeth
+            static WorldObject? Gear(WorldDocument w, WorldJoint j, double teeth)
+            {
+                var near = new List<string>();
+                foreach (var id in new[] { j.ObjectA, j.ObjectB })
+                {
+                    if (id == null) continue;
+                    near.Add(id);
+                    foreach (var f in w.Joints)
+                        if (f.Kind == WorldJointKind.Fixed && (f.ObjectA == id || f.ObjectB == id))
+                            near.Add(f.ObjectA == id ? f.ObjectB ?? "" : f.ObjectA);
+                }
+
+                return near.Select(w.Find).FirstOrDefault(o => o != null && DriveParts.Of(o) is { Kind: DrivePartKind.Gear } s && Math.Abs(s.Teeth - teeth) < 0.5);
+            }
+
+            var ga = Gear(world, wa, c.SizeA);
+            var gb = Gear(world, wb, c.SizeB);
+            if (ga == null || gb == null || DriveParts.Of(ga) is not { } sa || DriveParts.Of(gb) is not { } sb || !(sa.Module > 0)) return;
+            var ma = Analysis.Fem.StructuralMaterial.For(ga.Material);
+            var mb = Analysis.Fem.StructuralMaterial.For(gb.Material);
+            bool aFirst = sa.Teeth <= sb.Teeth;
+            _gearPairs[c.Id] = new GearPair
+            {
+                Mesh = new GearMesh(sa.Module, aFirst ? sa.Teeth : sb.Teeth, aFirst ? sb.Teeth : sa.Teeth, Math.Max(1e-4, Math.Min(sa.Length, sb.Length))),
+                EA = ma.E, NuA = ma.Nu, EB = mb.E, NuB = mb.Nu, RadiusB = sb.Module * sb.Teeth / 2
+            };
+        }
+
+        /// <summary>
+        /// [disli-temas] A gear pair in mesh now: its teeth's nominal contact stress (Pa, ISO 6336-2 at the tangential force
+        /// its load gives), that force (N), the share of the power it passes and its contact ratio; null for a coupling that
+        /// is not two gear parts on hinges.
+        /// </summary>
+        public (double ContactStress, double TangentialForce, double Efficiency, double ContactRatio)? GearContact(string couplingId)
+        {
+            if (!_gearPairs.TryGetValue(couplingId, out var g) || !_couplings.TryGetValue(couplingId, out var c)) return null;
+            double ft = Math.Abs(c.Load) / Math.Max(1e-9, g.RadiusB);
+            return (g.Mesh.ContactStress(ft, g.EA, g.NuA, g.EB, g.NuB), ft, c.Efficiency, g.Mesh.ContactRatio.Total);
         }
 
         /// <summary>The bodies fixed to this one, any number of fixed joints away (itself included).</summary>
