@@ -80,7 +80,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
     {
         private const string ResourcePrefix = "esp32hal/";
         /// <summary>[isolation] The sketch host: a plain console program on the static runtime, nothing else to load.</summary>
-        private const string HostFlags = "/nologo /O2 /EHsc /std:c++17 /utf-8 /MT /W3";
+        private const string HostFlags = "/nologo /O2 /EHsc /std:c++17 /utf-8 /MT /W3 /volatile:ms";
 
         // [libs] what the Arduino builder puts on every file's command line, ahead of any header: a library's own .cpp
         // tests ARDUINO >= 100 before it includes Arduino.h (Adafruit's, AccelStepper, OneWire ...), else it reaches for the
@@ -116,7 +116,10 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             : IsNucleoF401 ? CommonFlags + " /DROBOTWIN_STM32=1 /DROBOTWIN_NUCLEO_F401RE=1"   // [stm32] each board's HAL its own build
             : IsStm32 ? CommonFlags + " /DROBOTWIN_STM32=1" : CommonFlags;
 
-        private const string CommonFlags = "/nologo /O2 /EHsc /std:c++17 /Zc:__cplusplus /utf-8 /MT /W3 /wd4996 /wd4244 /wd4267 /wd4305 /wd4018 /wd4838 /wd4309 /wd4068 /diagnostics:column";
+        // [kurulum-arm64] /volatile:ms (here and in HostFlags): volatile reads and writes ordered as on x64, where it is the
+        // default (ARM64's is /volatile:iso): a sketch's variables shared with its interrupts, volatile as on the chip, are
+        // seen across the emulator's threads
+        private const string CommonFlags = "/nologo /O2 /EHsc /std:c++17 /Zc:__cplusplus /utf-8 /MT /W3 /volatile:ms /wd4996 /wd4244 /wd4267 /wd4305 /wd4018 /wd4838 /wd4309 /wd4068 /diagnostics:column";
 
         private static readonly object ShimGate = new object();
 
