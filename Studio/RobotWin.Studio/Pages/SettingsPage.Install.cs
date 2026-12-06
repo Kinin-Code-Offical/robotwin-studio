@@ -176,6 +176,115 @@ namespace RobotWin.Studio.Pages
             return panel;
         }
 
+        /// <summary>
+        /// [kurulum-yonetici] What the app downloaded or keeps in its own local folder, each with its size: the toolchains it
+        /// fetches when first needed (downloaded now, or removed: they come again when needed), the build cache, the
+        /// downloaded setups and arduino-cli's archives (cleared). The user's own data (certificates, scripts) is not listed.
+        /// </summary>
+        private FrameworkElement DownloadsRow()
+        {
+            var panel = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
+            panel.Children.Add(new TextBlock { Text = "İndirilenler", Margin = new Thickness(0, 0, 0, 6), Foreground = (Brush)FindResource("B.TextSecondary") });
+            string local = Path.Combine(UserDirs.Local, "RobotWinStudio");
+            string esp32Ask = $"Espressif'in Arduino-ESP32 {Firmware.ArduinoCompiler.Esp32CoreVersion} çekirdeği (xtensa derleyicisi, ESP-IDF kütüphaneleri, esptool) RobotWin'in kendi klasörüne indirilip kurulsun mu? İndirme yaklaşık 1,3 GB, kurulu hali 4 GB; Arduino IDE'nize dokunulmaz.";
+            string bp32Ask = $"Kablosuz kumanda (PS4, PS5, Xbox, Switch …) kullanan çizimler gerçek ESP32 için Bluepad32'nin kendi Arduino-ESP32 çekirdeğiyle derlenir (Bluepad32 {Firmware.ArduinoCompiler.Esp32Bluepad32Version}, Ricardo Quesada; BTstack içinde). RobotWin'in kendi klasörüne indirilip kurulsun mu? İndirme yaklaşık 800 MB, kurulu hali 2,7 GB; Arduino IDE'nize dokunulmaz. Simülasyonun hızlı modu bunsuz da çalışır.";
+            panel.Children.Add(DownloadRow("ESP32 araç zinciri", Firmware.ArduinoCompiler.Esp32ToolchainRoot, () => Firmware.ArduinoCompiler.Esp32ToolchainInstalled, Firmware.ArduinoCompiler.InstallEsp32ToolchainAsync, esp32Ask));
+            panel.Children.Add(DownloadRow("Bluepad32 çekirdeği", Firmware.ArduinoCompiler.Esp32Bluepad32Root, () => Firmware.ArduinoCompiler.Esp32Bluepad32Installed, Firmware.ArduinoCompiler.InstallEsp32Bluepad32Async, bp32Ask));
+            panel.Children.Add(DownloadRow("Derleme önbelleği", Firmware.ArduinoCompiler.BuildRoot, null, null, null));
+            panel.Children.Add(DownloadRow("İndirilen kurulumlar", Updates.UpdateService.DownloadFolder, null, null, null));
+            panel.Children.Add(DownloadRow("Arduino indirmeleri", Path.Combine(local, "arduino-downloads"), null, null, null));
+            return panel;
+        }
+
+        private FrameworkElement DownloadRow(string name, string folder, Func<bool>? installed, Func<Action<string>, System.Threading.CancellationToken, Task<bool>>? install, string? ask)
+        {
+            var row = new DockPanel { Margin = (Thickness)FindResource("Gap.Row") };
+            var action = new Button { Style = (Style)FindResource("Btn.Ghost"), Padding = new Thickness(10, 2, 10, 2), Visibility = Visibility.Collapsed };
+            DockPanel.SetDock(action, Dock.Right);
+            var text = new TextBlock { Style = (Style)FindResource("Text.Caption"), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+            row.Children.Add(action);
+            row.Children.Add(text);
+            long size = 0;
+            bool busy = false;
+
+            async void Refresh()
+            {
+                text.Text = name + " · …";
+                size = await Task.Run(() => FolderSize(folder));
+                bool there = installed?.Invoke() ?? size > 0;
+                text.Text = name + " · " + (there ? Updates.UpdateLogic.FormatSize(size) : (install != null ? "yok" : "boş"));
+                action.Content = install != null ? (there ? "Kaldır" : "İndir") : "Temizle";
+                action.Visibility = there || install != null ? Visibility.Visible : Visibility.Collapsed;
+            }
+
+            action.Click += async (_, _) =>
+            {
+                if (busy) return;
+                var owner = Window.GetWindow(this);
+                bool there = installed?.Invoke() ?? size > 0;
+                if (install != null && !there)
+                {
+                    if (Dialog.Show(owner, name, ask ?? name, "İndir ve kur", "Vazgeç") != 0) return;
+                    busy = true;
+                    action.IsEnabled = false;
+                    bool ok;
+                    try
+                    {
+                        ok = await install(line => Dispatcher.BeginInvoke(new Action(() => text.Text = name + " · " + line)), default);
+                    }
+                    finally
+                    {
+                        busy = false;
+                        action.IsEnabled = true;
+                    }
+
+                    if (!ok) Dialog.Show(owner, name, "Kurulamadı", "Tamam");
+                    Refresh();
+                    return;
+                }
+
+                string title = string.Format(System.Globalization.CultureInfo.InvariantCulture, install != null ? "{0} kaldırılsın mı?" : "{0} temizlensin mi?", name);
+                if (Dialog.Show(owner, title, string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} boşalır.", Updates.UpdateLogic.FormatSize(size)), install != null ? "Kaldır" : "Temizle", "Vazgeç") != 0) return;
+                busy = true;
+                action.IsEnabled = false;
+                string? error = await Task.Run(() =>
+                {
+                    try
+                    {
+                        if (Directory.Exists(folder)) Directory.Delete(folder, true);
+                        return null;
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        return ex.Message;
+                    }
+                });
+                busy = false;
+                action.IsEnabled = true;
+                if (error != null) Dialog.Show(owner, name, error, "Tamam");
+                Refresh();
+            };
+
+            Refresh();
+            return row;
+        }
+
+        private static long FolderSize(string folder)
+        {
+            long total = 0;
+            try
+            {
+                if (!Directory.Exists(folder)) return 0;
+                foreach (var f in new DirectoryInfo(folder).EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint }))
+                    total += f.Length;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+            }
+
+            return total;
+        }
+
         /// <summary>The update's download speed limit (KB/s, 0 none): typed, kept when the box is left or Enter pressed.</summary>
         private FrameworkElement DownloadLimitRow()
         {

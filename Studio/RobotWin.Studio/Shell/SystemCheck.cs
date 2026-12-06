@@ -36,7 +36,7 @@ namespace RobotWin.Studio.Shell
             {
             }
 
-            items.Add(card != null ? new Item("Ekran kartı", card, true) : new Item("Ekran kartı", "WPF", false));
+            items.Add(card != null ? new Item("GPU", card, true) : new Item("GPU", "WPF", false));
             items.Add(Firmware.ArduinoCompiler.FindCli() != null ? new Item("Arduino", "hazır", true) : new Item("Arduino", "yok", false, "arduino"));
             items.Add(new Item("ESP32", Firmware.ArduinoCompiler.Esp32ToolchainInstalled ? "hazır" : "ilk derlemede iner", true));
             items.Add(RobotTwin.CoreSim.Formats.OcctBridge.Available ? new Item("CAD", "hazır", true) : new Item("CAD", "yok", false, "occt"));

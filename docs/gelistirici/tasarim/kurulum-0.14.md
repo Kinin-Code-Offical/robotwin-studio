@@ -28,7 +28,9 @@ Ayarlar → Güncellemeler bugün: açılışta denetim, ön sürüm kanalı, y�
 - Ayar: KB/s; 0 sınırsızdır, kaydırıcı yazılı değer de alır.
 - Güncelleyici kurulum programına `/LIMIT=<KB/s>` olarak geçirir. Kurulum programı her indirmenin ortalama hızını bunun altında tutar; uygulamanın kendi indirmesi (kurulum programının kendisi) de öyle.
 
-**Sınırlar.** Maddenin saydığı ESP32, STM32, RP2040, ROS 2, Python SDK ve MCP kurulumun bileşeni değildir: ESP32 araç zinciri ilk derlemede indirilir, diğerleri uygulamanın içindedir. Onların ayrı bileşen olması bu maddenin dışında kalır.
+**İndirilenler.** Uygulamanın kendi yerel klasöründe indirdiği ya da biriktirdiği her şey boyutuyla bir satırda: ilk kullanımda inen ESP32 araç zinciri ve Bluepad32 çekirdeği (şimdi indirilir ya da kaldırılır; gerekince yeniden iner), derleme önbelleği, indirilen kurulumlar ve arduino-cli'nin arşivleri (temizlenir). Kullanıcının kendi verisi (sertifikalar, betikler) listede yoktur.
+
+**Sınırlar.** Maddenin saydığı STM32, RP2040, ROS 2 köprüsü, başsız araç ve Python SDK, MCP sunucusu ve örnekler ayrı bir indirme değildir, uygulamanın içindedir; kaldırılacak bir şeyleri yoktur. İndirilen tek bileşen ESP32 araç zinciridir (Bluepad32 çekirdeğiyle), o da İndirilenler'dedir.
 
 **Test planı.**
 
@@ -39,7 +41,7 @@ Ayarlar → Güncellemeler bugün: açılışta denetim, ön sürüm kanalı, y�
 
 ## İlk açılışta sistem denetimi {#ilk-acilis-kontrol}
 
-İlk açılışta Giriş'in üstünde bir satır, her biri bir durum yongası: **.NET** (sürümü; kendi kopyasıysa "kendi"), **Ekran kartı** (GPU çizicisinin kartı ya da WPF), **Arduino** (derleyici bulundu mu), **ESP32** (araç zinciri hazır mı, yoksa ilk derlemede iner), **CAD** (STEP / IGES köprüsü), **Klasörler** (proje klasörü yazılabilir mi). Fizik ve API yongası yok: fizik uygulamanın kendi kodudur, her zaman yüklenir; uygulamada sürekli açık bir API sunucusu yoktur (başsız araç ayrı programdır).
+İlk açılışta Giriş'in üstünde bir satır, her biri bir durum yongası: **.NET** (sürümü; kendi kopyasıysa "kendi"), **GPU** (çizicinin kartı ya da WPF), **Arduino** (derleyici bulundu mu), **ESP32** (araç zinciri hazır mı, yoksa ilk derlemede iner), **CAD** (STEP / IGES köprüsü), **Klasörler** (proje klasörü yazılabilir mi). Fizik ve API yongası yok: fizik uygulamanın kendi kodudur, her zaman yüklenir; uygulamada sürekli açık bir API sunucusu yoktur (başsız araç ayrı programdır).
 
 - Hazırsa yeşil, eksikse sarı. Eksik bir kurulum bileşeninin yongası **Bileşenleri değiştir…**'i açar.
 - Satır kapatılınca bir daha çıkmaz.

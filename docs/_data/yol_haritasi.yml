@@ -5106,8 +5106,9 @@ asamalar:
     alan: Kurulum
     oncelik: P2
     kim: Ana oturum
-    durum: kismen
-    not: '6 Aralık: Ayarlar → Güncellemeler''e Denetle (kurulu her dosya install.files''la, SHA-256), Onar (Uninstall.exe /REPAIR: yalnız eksik ya da bozuk dosyası olan bileşen yeniden kurulur), Günlüğü kaydet (ZIP) ve indirme hızı sınırı (/LIMIT) eklendi; kanal, kurulu sürüm ve bileşen değiştirme zaten vardı. Kalan: ESP32, STM32, RP2040, ROS 2, Python SDK ve MCP''nin kurulumun ayrı bileşenleri olması (bugün uygulamanın içinde ya da ilk kullanımda indirilir). Tasarım: docs/gelistirici/tasarim/kurulum-0.14.md.'
+    durum: bitti
+    tarih: 2026-12-06
+    not: '6 Aralık: Ayarlar → Güncellemeler''e Denetle (kurulu her dosya install.files''la, SHA-256), Onar (Uninstall.exe /REPAIR: yalnız eksik ya da bozuk dosyası olan bileşen yeniden kurulur), Günlüğü kaydet (ZIP), indirme hızı sınırı (/LIMIT), bilgisayardaki kurulu sürümler ve İndirilenler (ESP32 araç zinciri ve Bluepad32 çekirdeği indirilir ya da kaldırılır; önbellekler temizlenir) eklendi; kanal, kurulu sürüm ve bileşen değiştirme zaten vardı. Maddenin saydığı STM32, RP2040, ROS 2, SDK, MCP ve örnekler ayrı bir indirme değil, uygulamanın içinde. Tasarım: docs/gelistirici/tasarim/kurulum-0.14.md.'
   - id: ilk-acilis-kontrol
     baslik: 'İlk açılışta sistem denetimi'
     ayrinti: 'İlk açılışta kısa bir denetim satırı: .NET çalışma ortamı, grafik, fizik, Arduino derleyicisi, CAD dönüştürücü, headless API, proje klasörleri; her biri hazır ya da eksik (eksik olanın bileşeni kurulabilir).'
@@ -5116,7 +5117,7 @@ asamalar:
     kim: Ana oturum
     durum: bitti
     tarih: 2026-12-06
-    not: '6 Aralık: Giriş''te ilk açılışta (kapatılana kadar) ve Ayarlar → Güncellemeler → Sistem''de yongalar: .NET, Ekran kartı (çizicinin kartı ya da WPF), Arduino, ESP32, CAD, Klasörler; eksik kurulum bileşeninin yongası kurulum sihirbazını onunla açar. Fizik ve API yongası yok: fizik uygulamanın kendi kodudur, sürekli açık bir API sunucusu yoktur. Tasarım: docs/gelistirici/tasarim/kurulum-0.14.md.'
+    not: '6 Aralık: Giriş''te ilk açılışta (kapatılana kadar) ve Ayarlar → Güncellemeler → Sistem''de yongalar: .NET, GPU (çizicinin kartı ya da WPF), Arduino, ESP32, CAD, Klasörler; eksik kurulum bileşeninin yongası kurulum sihirbazını onunla açar. Fizik ve API yongası yok: fizik uygulamanın kendi kodudur, sürekli açık bir API sunucusu yoktur. Tasarım: docs/gelistirici/tasarim/kurulum-0.14.md.'
   - id: kurulum-arm64
     baslik: 'Windows ARM64'
     ayrinti: 'Uygulama ve kurulum programı ARM64 için de derlenir; yerel motorlar (NativeEngine) ARM64 yapısıyla.'

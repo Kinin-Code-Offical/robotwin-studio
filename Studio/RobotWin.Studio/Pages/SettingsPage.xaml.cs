@@ -286,6 +286,7 @@ namespace RobotWin.Studio.Pages
                 if (Updates.InstallEnvironment.CanRepair(um.Install)) c.Children.Add(InstallCheckRow(um.Install));   // [kurulum-yonetici] Pages/SettingsPage.Install.cs
                 c.Children.Add(DownloadLimitRow());
                 if (_shadow == null && InstalledCopiesRow(um.Install) is { } copies) c.Children.Add(copies);   // [kurulum-yan-yana]
+                if (_shadow == null) c.Children.Add(DownloadsRow());   // [kurulum-yonetici] the toolchains and caches in the app's local folder
                 if (_shadow == null)   // [ilk-acilis-kontrol] what this computer has (Shell/SystemCheck.cs); not in the unseen search build
                 {
                     c.Children.Add(new TextBlock { Text = "Sistem", Margin = new Thickness(0, 14, 0, 6), Foreground = (Brush)FindResource("B.TextSecondary") });
