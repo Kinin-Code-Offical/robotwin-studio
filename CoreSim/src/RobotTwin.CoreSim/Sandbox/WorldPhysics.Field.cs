@@ -36,6 +36,8 @@ namespace RobotTwin.CoreSim.Sandbox
             public double Weight;    // its whole weight (N)
             public double Core;      // its copper's radius (m)
             public bool FeelsEarth;
+            public bool Kept;        // kept as a source of the wire being sorted out
+            public int Order;        // its place among this step's field wires
             public readonly List<FieldWire> Near = new List<FieldWire>();
             public readonly List<MagnetSource> Magnets = new List<MagnetSource>();
             public readonly FieldKernel Kernel = new FieldKernel();
@@ -135,11 +137,13 @@ namespace RobotTwin.CoreSim.Sandbox
             public int[] Nearest = Array.Empty<int>();       // each piece's nearest kept source (−1: a magnet or coil)
             public Vec3[] Push = Array.Empty<Vec3>();        // each piece's kept push last step (N)
             public readonly List<(int Piece, int Source, int Segment)> Touch = new List<(int, int, int)>();
+            public double[] Reach = Array.Empty<double>();   // [source]: Σ of its near pieces' length / the cores' contact gap (folded in)
             public bool Made;
         }
 
         private readonly Dictionary<CableLink, FieldWire> _wireOf = new Dictionary<CableLink, FieldWire>();
         private readonly List<FieldWire> _rebuild = new List<FieldWire>();
+        private readonly List<(double Bound, FieldWire Wire)> _nearBound = new List<(double, FieldWire)>();
         private readonly Dictionary<MagnetSource, (Vec3 Centre, Vec3 Axis, double Sheet)> _magnetNow = new Dictionary<MagnetSource, (Vec3, Vec3, double)>();
         private double[] _movedOf = new double[8];
 
@@ -149,9 +153,27 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>
         /// A source's piece nearer than this (m) to a wire's piece is taken each step as it lies (a crossing's field changes
         /// fast with the gap): those within twice it when the kernel is made, and the kernel is made again when another could
-        /// have come within it.
+        /// have come within it and push it by its floor.
         /// </summary>
         private const double TouchReach = 0.003;
+
+        /// <summary>
+        /// The most one straight pass of a source carrying <paramref name="amps"/> can push a piece <paramref name="length"/>
+        /// long carrying <paramref name="current"/> at <paramref name="gap"/>: I·ℓ·μ0·I'/(2π·gap), an infinite line's field.
+        /// </summary>
+        private static double PassPush(double current, double length, double amps, double gap) => Math.Abs(current) * length * 2e-7 * amps / gap;
+
+        /// <summary>
+        /// What a kernel's folded near pieces could push its wire, at the currents now: each as one straight pass with the
+        /// cores touching (0 when they are taken each step).
+        /// </summary>
+        private static double FoldedReach(FieldWire w)
+        {
+            var k = w.Kernel;
+            double most = 0;
+            for (int s = 0; s < k.Reach.Length; s++) most += Math.Abs(w.Current) * 2e-7 * Math.Abs(k.Sources[s].Current) * k.Reach[s];
+            return most;
+        }
 
         /// <summary>
         /// [em-alan] The field's push on every cable that carries a current, put on its rope's particles (its plugs' share on
@@ -183,6 +205,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
 
                 w.Current = i;
+                w.Order = _fieldWires.Count;
                 w.Lo = lo;
                 w.Hi = hi;
                 w.Length = rope.Length;
@@ -209,13 +232,29 @@ namespace RobotTwin.CoreSim.Sandbox
                 // the sources that can matter to it: their largest field anywhere along it (every piece of theirs at the
                 // boxes' gap), times its current and length
                 w.Near.Clear();
+                // [em-alan] the most each can push it: its pieces all at the boxes' gap, or one straight pass of it along the
+                // whole wire with their cores touching, whichever is less; those that together could not push it by a
+                // quarter of its floor are left out, the weakest first (a rover's signal wires along each other)
+                _nearBound.Clear();
                 foreach (var o in _fieldWires)
                 {
                     if (ReferenceEquals(o, w)) continue;
                     double d = Math.Max(w.Core + o.Core, Gap(w.Lo, w.Hi, o.Lo, o.Hi));
-                    double bound = 1e-7 * Math.Abs(o.Current) * o.Length / (d * d);
-                    if (Math.Abs(w.Current) * w.Length * bound >= FieldFloor * Math.Min(w.Weight, o.Weight)) w.Near.Add(o);
+                    double bound = Math.Abs(w.Current) * w.Length * Math.Min(1e-7 * Math.Abs(o.Current) * o.Length / (d * d), 2e-7 * Math.Abs(o.Current) / d);
+                    if (bound >= FieldFloor * Math.Min(w.Weight, o.Weight)) _nearBound.Add((bound, o));
                 }
+
+                _nearBound.Sort((x, y) => x.Bound.CompareTo(y.Bound));
+                double left = 0;
+                foreach (var (bound, o) in _nearBound)
+                {
+                    left += bound;
+                    o.Kept = left >= 0.25 * floor;
+                }
+
+                foreach (var (_, o) in _nearBound)
+                    if (o.Kept) w.Near.Add(o);
+                if (w.Near.Count > 1) w.Near.Sort((x, y) => x.Order.CompareTo(y.Order));   // in the wires' order, as the kernel keeps them
 
                 w.Magnets.Clear();
                 foreach (var kv in _magnetNow)
@@ -418,21 +457,39 @@ namespace RobotTwin.CoreSim.Sandbox
             // each piece's kept push goes as the inverse of its clearance: moved by δ (its own ends and its nearest kept
             // source) it can have changed by push × δ / (clearance − δ); summed along the wire, against the floor. A source
             // that is not its nearest is farther: it moved less than its clearance allows, or it came within reach of it.
-            double change = 0;
-            double most = 0;
-            for (int s = 0; s < k.Sources.Count; s++) most = Math.Max(most, _movedOf[s]);
+            // [em-alan] Coming within reach, or past the clearance, a wire's source can push the piece by at most one
+            // straight pass at the gap left: weighed against the floor too, not made again outright. Made again outright,
+            // the 20 wires of a rover standing still, carrying a few tens of milliamperes 6 mm apart and pushed a
+            // ten-thousandth of their floors, were made again twice a step and took 5 s of compute a simulated second.
+            // Near a magnet or a coil the kernel is made again as before.
+            double change = 2 * FoldedReach(w);
+            if (change > floor) return true;
+            double most = 0, amps = 0, core = double.PositiveInfinity;
+            for (int s = 0; s < k.Sources.Count; s++)
+            {
+                most = Math.Max(most, _movedOf[s]);
+                amps += Math.Abs(k.Sources[s].Current);
+                core = Math.Min(core, k.Sources[s].Core);
+            }
+
             for (int piece = 0; piece < k.Clear.Length; piece++)
             {
                 double own = Math.Max((pts[piece] - k.Target[piece]).Length, (pts[piece + 1] - k.Target[piece + 1]).Length);
                 double moved = own + (k.Nearest[piece] >= 0 ? _movedOf[k.Nearest[piece]] : magnets);
-                // any source moving into its reach: the farthest any moved against its clearance less the reach
-                if (own + Math.Max(most, magnets) >= k.Clear[piece] - TouchReach && k.Clear[piece] > TouchReach) return true;
+                double reach = own + Math.Max(most, magnets);
                 double room = k.Clear[piece] - moved;
-                if (room <= 0) return true;
-                change += k.Push[piece].Length * moved / room;
+                // any source moving into its reach: the farthest any moved against its clearance less the reach
+                bool within = reach >= k.Clear[piece] - TouchReach && k.Clear[piece] > TouchReach;
+                if (within || room <= 0)
+                {
+                    if (k.Magnets.Count > 0) return true;
+                    change += PassPush(w.Current, (pts[piece + 1] - pts[piece]).Length, amps, Math.Max(w.Core + core, k.Clear[piece] - reach));
+                }
+                else change += k.Push[piece].Length * moved / room;
+                if (change > floor) return true;
             }
 
-            return change > floor;
+            return false;
         }
 
         private static double Moved(Vec3[] was, IReadOnlyList<Vec3> now)
@@ -444,8 +501,15 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>Makes a wire's kernel where it and its sources lie now (reads the ropes and magnets only: side by side safe).</summary>
+        /// <summary>[em-alan] How many wire kernels the run has made (a measure of the field's cost).</summary>
+        public int FieldKernelsMade => _kernelsMade;
+
+        private int _kernelsMade;
+
         private void MakeKernel(FieldWire w)
         {
+            System.Threading.Interlocked.Increment(ref _kernelsMade);
+            double floor = FieldFloor * w.Weight;
             var k = w.Kernel;
             k.Sources.Clear();
             k.Sources.AddRange(w.Near);
@@ -482,6 +546,30 @@ namespace RobotTwin.CoreSim.Sandbox
                 k.Push = new Vec3[pieces];
             }
 
+            // [em-alan] the sources' pieces within reach: taken each step if, touching, they could push it by a quarter of
+            // its floor; folded into the kernel as they lie if not (the rover's signal and sensor wires, 1 to 300 mA along
+            // each other: 1600 pieces taken each step for pushes under a microgram)
+            if (k.Reach.Length != k.Sources.Count) k.Reach = new double[k.Sources.Count];
+            Array.Clear(k.Reach, 0, k.Reach.Length);
+            for (int piece = 0; piece < pieces; piece++)
+            {
+                var a = k.Target[piece];
+                var b = k.Target[piece + 1];
+                for (int s = 0; s < k.SourcePoints.Count; s++)
+                {
+                    var op = k.SourcePoints[s];
+                    for (int j = 0; j + 1 < op.Length; j++)
+                        if (MagneticField.DistanceBetweenPieces(a, b, op[j], op[j + 1]) < 2 * TouchReach)
+                        {
+                            k.Reach[s] += (b - a).Length / (w.Core + k.Sources[s].Core);
+                            break;
+                        }
+                }
+            }
+
+            bool fold = k.Magnets.Count == 0 && 2 * FoldedReach(w) < 0.25 * floor;
+            if (!fold) Array.Clear(k.Reach, 0, k.Reach.Length);
+
             // each piece: the sources' pieces within reach are taken each step; its clearance from the rest splits it
             // into parts no longer than that, four Gauss points a part
             var touching = new HashSet<(int Piece, int Source, int Segment)>();
@@ -498,6 +586,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     for (int j = 0; j + 1 < op.Length; j++)
                     {
                         double d = MagneticField.DistanceBetweenPieces(a, b, op[j], op[j + 1]);
+                        if (d < 2 * TouchReach && fold) continue;   // folded: neither taken each step nor its clearance
                         if (d < 2 * TouchReach)   // twice the reach: what moves a little stays on its side
                         {
                             k.Touch.Add((piece, s, j));

@@ -279,5 +279,34 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(0.5, WorldSensing.HallRatio(0));
             Assert.Equal(0.842, WorldSensing.HallRatio(5000));   // saturated past ±1000 G as its sheet's 4.21 V of 5 V
         }
+
+        /// <summary>
+        /// [em-alan] The sensor rover's 20 wires carry 1 to 300 mA along each other a few millimetres apart and push each
+        /// other by at most a microgram, under a thousandth of their weight: a neighbour that could not push a wire by a
+        /// quarter of that even lying along it at contact is left out, and one coming within reach is weighed, not made
+        /// again outright. Made again outright, the wires' kernels were made twice a step and the field took 5 s of
+        /// compute a simulated second (the cables' share of the rover's step 85 %, from 30 %).
+        /// </summary>
+        [Fact]
+        public void TheWiresOfARoverCarryingMilliamperesCostTheFieldLittle()
+        {
+            var w = WorldCatalog.Build("sensor-rover", PartLibrary.Default)!;
+            using var r = new WorldRunner(w, new RunnerOptions { Firmware = false, CableRopes = true });
+            var ph = r.Physics!;
+            r.Step(0.2);
+            int made = ph.FieldKernelsMade;
+            for (int i = 0; i < 1000; i++)
+            {
+                foreach (var b in ph.Scene.Bodies.Where(b => !b.IsStatic))   // driven round a circle: the wires move with it
+                    b.Velocity = new Vec3(0.3 * Math.Cos(i * 0.002), 0.3 * Math.Sin(i * 0.002), b.Velocity.Z);
+                r.Step(0.001);
+            }
+
+            made = ph.FieldKernelsMade - made;
+            var pushes = w.Cables.Select(c => ph.MagneticForceOnCable(c.Id).Length).ToList();
+            _out.WriteLine($"1000 adımda {made} çekirdek; en büyük itiş {(pushes.Count > 0 ? pushes.Max() : 0):E2} N");
+            Assert.InRange(made, 0, 300);   // was 3100
+            Assert.All(pushes, p => Assert.True(p < 1e-5, "a microgram or two: under a thousandth of the wires' weight"));
+        }
     }
 }
