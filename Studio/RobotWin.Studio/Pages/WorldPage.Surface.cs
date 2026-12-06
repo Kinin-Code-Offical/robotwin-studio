@@ -88,7 +88,23 @@ namespace RobotWin.Studio.Pages
             }
 
             string soft = double.IsNaN(spec.SoftenC) ? string.Empty : $" {spec.SoftenC:0} °C'den sonra zayıflar, {spec.FailC:0} °C'de bırakır.";
-            if (spec.Id.Length > 0) Inspector.Children.Add(new TextBlock { Text = spec.Note + soft, Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 0, 0, 6) });
+            if (spec.Id == "vida-somun")
+            {
+                // [on-yuk] the preload this torque gives and the most the screw or the softer part takes, as the physics clamps it
+                // (WorldPhysics.KeepBoltLife); the fixed note said about 1 kN whatever the torque and the parts
+                var mats = new[] { j.ObjectA, j.ObjectB }.Select(id => id == null ? null : World?.Find(id)).Where(x => x != null)
+                    .Select(x => StructuralMaterial.For(x!.Material)).ToList();
+                var softer = mats.OrderBy(m => m.Yield).FirstOrDefault();
+                var bolt = softer != null ? new BoltedJoint { PartModulus = softer.E, PartYield = softer.Yield } : new BoltedJoint();
+                double limit = Math.Min(bolt.ScrewLimit, bolt.BearingLimit);
+                double preload = j.TighteningTorque > 0 ? bolt.PreloadFor(j.TighteningTorque) : limit;
+                Inspector.Children.Add(new TextBlock
+                {
+                    Text = RobotWin.Studio.Shell.Lang.T($"Ön yük {RobotTwin.CoreSim.Design.SiValue.Format(preload, "N")} · en çok {RobotTwin.CoreSim.Design.SiValue.Format(limit, "N")}") + RobotWin.Studio.Shell.Lang.T(soft),
+                    ToolTip = spec.Note, Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 0, 0, 6),
+                });
+            }
+            else if (spec.Id.Length > 0) Inspector.Children.Add(new TextBlock { Text = spec.Note + soft, Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 0, 0, 6) });
         }
 
         private void SurfaceSection(WorldObject o)

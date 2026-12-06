@@ -12612,6 +12612,7 @@
   " · {…} ERC hatası": " · {0} ERC errors",
   " · {…} bilinmeyen parça atlandı": " · {0} unknown parts skipped",
   " · {…} kablo ucu yerinde kaldı": " · {0} wire ends stayed put",
+  "Ön yük {…} · en çok {…}": "Preload {0} · at most {1}",
   "Döndürüldü · {…} kablo ucu yerinde kaldı": "Rotated · {0} wire ends stayed put",
   "{…} öğe döndürüldü · {…} kablo ucu yerinde kaldı": "{0} items rotated · {1} wire ends stayed put",
   "Yatay aynalandı · {…} kablo ucu yerinde kaldı": "Mirrored horizontally · {0} wire ends stayed put",

@@ -121,6 +121,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A screwed joint shows its own preload:** under the tightening torque the inspector reads the preload that torque gives and the most the screw or the softer part takes (VDI 2230, as the physics clamps it), e.g. 198 N of 302 N on plywood; it used to say about 1 kN whatever the torque and the parts.
 - **Net lists in natural order:** the frequency response, DC sweep, Monte Carlo, nets panel and module dialog list U1.D2 before U1.D10 (they sorted letter by letter).
 - **Frequency axes on decades:** Bode, noise, parameter-sweep and part-response plots tick at 10 Hz, 100 Hz, 1 kHz … with 2…9 as fainter lines, instead of 31.62 Hz and 316.23 Hz; levels and angles read −0.5 dB, not −500 mdB.
 - **Circuit wiring by drag:** pressing on a pin and letting go on another draws the wire there; it used to stay half drawn and the next click anywhere threw it away.
