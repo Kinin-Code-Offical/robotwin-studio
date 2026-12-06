@@ -345,6 +345,7 @@ public class LangTests
     [InlineData("1 çakışma", "1 interference")]
     [InlineData("2 kimlik çakışması", "2 ID conflicts")]
     [InlineData("1 kimlik çakışması", "1 ID conflict")]
+    [InlineData("1 hata · 2 uyarı · 1 satır", "1 error · 2 warnings · 1 line")]
     [InlineData("4 kütüphane · 120 parça · 1 kapalı · 1 kimlik çakışması · D:\\Kütüphaneler", "Libraries: 4 · parts: 120 · disabled: 1 · ID conflicts: 1 · D:\\Kütüphaneler")]
     public void TextsRunsLeftTurkishAreEnglish(string turkish, string english)
     {

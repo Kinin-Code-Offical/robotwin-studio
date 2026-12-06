@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **"Çakışma" in English:** the world's interference check said "3 conflicts" and "1 conflicts"; it says "3 interferences" and "1 interference" now. A library's part IDs found in another library read "ID conflicts" ("1 ID conflict"), in Turkish "kimlik çakışması". The library manager's subtitle had no English at all ("4 kütüphane · 120 parts · 1 kapalı …"); it reads "Libraries: 4 · parts: 120 · disabled: 1 · ID conflicts: 0".
+- **One of a thing in English:** counts of one read as plurals wherever the English pack had no singular ("1 errors", "1 lines", "1 warnings", "1 breakpoints"); 28 more counts have theirs now.
 
 ## [0.13.0] - 2026-12-06 (Early access)
 
