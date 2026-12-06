@@ -51,7 +51,7 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | <!--v:mech.mode-spring-->Natural frequency of a 0.5 kg mass on a 200 N/m spring (√(k/m)/2π) | 3.1831 Hz | 3.1831 Hz | 0 Hz | ≈0 % | ±0.01 % |
 | <!--v:mech.mode-pendulum2-->Fast mode of a double pendulum, two 1 kg point masses on 1 m rods (√((g/l)(2 + √2))/2π) | 0.9211 Hz | 0.9211 Hz | 0 Hz | ≈0 % | ±0.1 % |
 | <!--v:asm.interference-->Two 20 mm cubes 5 mm into each other, 3 and 2 mm across: the volume their meshes share (5 × 17 × 18 mm) | 1530.0 mm³ | 1530.0 mm³ | 0 mm³ | ≈0 % | ±0.5 % |
-| <!--v:mech.backlash-->An SG90 with 4° of gear play commanded back: its horn's delay (the play over the gear's free speed) | 4.14 ms | 5.00 ms | +0.86 ms | +20.8 % | ±1 ms (the step) |
+| <!--v:mech.backlash-->An SG90 with 4° of gear play commanded back: its horn's delay (the play over the gear's free speed), at 0.1 ms | 4.14 ms | 4.20 ms | +0.06 ms | +1.4 % | ±0.2 ms |
 | <!--v:mech.weld-weight-->Weight carried by a weld (0.5 kg) | 4.905 N | 4.905 N | 0 N | ≈0 % | ±2 % |
 | <!--v:mech.weld-moment-->Bending moment in a weld | 0.1962 N·m | 0.1962 N·m | 0 N·m | ≈0 % | ±5 % |
 | <!--v:mech.weld-group-->Freely spinning welded group, angular momentum | conserved | −0.14 % | — | −0.14 % | ±1.5 % |
@@ -490,7 +490,7 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | <!--v:liq.start-mass-->Mass of the water in the glass when the world starts (ρV, at the room's 25 °C: ρ 997.05 kg/m³) | 192.45 g | 192.45 g | 0 g | ≈0 % | ±0.01 % |
 | <!--v:liquid.section-total-->A tap pours 30 mL into a glass through a measuring section: the mass that crossed it against what the tap gave | 29.90 g | 29.90 g | 0 g | ≈0 % | ±2 % |
 | <!--v:liquid.glass-holds-->The same: the mass the glass holds | 29.90 g | 29.90 g | 0 g | ≈0 % | −3 % … 0 |
-| <!--v:liq.start-rest-->Water in the glass 0.2 s after the start: rms speed / compression | 0 / 0 | 22.8 mm/s / 1.00 % | — | — | < 30 mm/s / < 2 % |
+| <!--v:liq.start-rest-->Water in the glass 0.2 s after the start: rms speed / compression | 0 / 0 | 23.3 mm/s / 1.05 % | — | — | < 30 mm/s / < 2 % |
 | <!--v:liquid.source-2-->A 6 mL source (60 °C water, a tap's face 20 × 20 mm) at 2 mm particles: volume given | 6.000 mL | 6.001 mL | +0.001 mL | +0.01 % | ±½ particle |
 | <!--v:liquid.source-3-->The same at 3 mm particles | 6.000 mL | 5.990 mL | −0.010 mL | −0.17 % | ±½ particle |
 | <!--v:liquid.source-4-->The same at 4 mm particles | 6.000 mL | 5.977 mL | −0.023 mL | −0.39 % | ±½ particle |

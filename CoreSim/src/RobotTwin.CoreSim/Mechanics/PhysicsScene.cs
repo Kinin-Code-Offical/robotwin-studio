@@ -293,6 +293,8 @@ namespace RobotTwin.CoreSim.Mechanics
         internal double PrevWrapped;
         internal readonly double[] Impulse = new double[26];   // [d6] the configurable joint's rows past slot 11
         internal Vec3 PointImpulse;
+        /// <summary>[mentese-surtunme-adim] Of <see cref="PointImpulse"/>, what the hinge's axis rows put in to keep the point where it is.</summary>
+        internal Vec3 PointCoupled;
         internal double ForceFilter, TorqueFilter, StepDriveImpulse, SubDrive;
         internal Vec3 StepForceImpulse, StepTorqueImpulse, SubForce, SubTorque;
 
@@ -2001,6 +2003,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 ref var pr = ref _points[pi == null ? t : pi[t]];
                 var j = Joints[pr.Joint];
                 ApplyJointImpulse(pr.P, pr.C, pr.RP, pr.RC, j.PointImpulse);
+                j.PointCoupled = Vec3.Zero;
             }
 
             var (rf, rt, ri) = IslandRange(k, _rowCount, _islRowStart, _islRowIndex);
@@ -2010,6 +2013,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 double imp = RowImpulse(r);
                 r.Acc = imp;   // [solver] the row carries it through the passes
                 if (imp != 0) ApplyRow(ref r, imp);
+                if (imp != 0 && r.PointPlus1 > 0) Joints[r.Joint].PointCoupled -= _points[r.PointPlus1 - 1].Mass * r.U * imp;
             }
         }
 
@@ -2766,6 +2770,7 @@ namespace RobotTwin.CoreSim.Mechanics
                         ref var pr = ref _points[r.PointPlus1 - 1];
                         var dp = -(pr.Mass * r.U) * delta;
                         Joints[r.Joint].PointImpulse += dp;
+                        Joints[r.Joint].PointCoupled += dp;
                         ApplyJointImpulse(pr.P, pr.C, pr.RP, pr.RC, dp);
                     }
                 }
@@ -2799,7 +2804,11 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 Vec3 imp;
                 if (useBias && j.HardPoint) imp = -(pr.Mass * (cdot + pr.Err * biasRate));   // [flex]
-                else if (useBias) imp = -(pr.Mass * (cdot + pr.Err * biasRate)) * massScale - (j.PointImpulse + pr.Mass * arc) * impulseScale;
+                // [mentese-surtunme-adim] the soft step gives back only what the point pushed itself: the pushes the hinge's axis
+                // rows add to keep it in place (a friction row's, held at its bound by a light part) are theirs. Given back too,
+                // the point let go of what they held and the part turned on its own centre of mass while its velocity read
+                // nought: a 2 g horn on 0.068 N·m of friction that stops at 0.6° went on to −17° in 20 ms at 0.1 ms substeps.
+                else if (useBias) imp = -(pr.Mass * (cdot + pr.Err * biasRate)) * massScale - (j.PointImpulse - j.PointCoupled + pr.Mass * arc) * impulseScale;
                 else imp = -(pr.Mass * cdot);
                 j.PointImpulse += imp;
                 ApplyJointImpulse(pr.P, pr.C, pr.RP, pr.RC, imp);

@@ -51,7 +51,7 @@ Her özellik üç durumdan birindedir. **Doğrulandı:** sonucu bilinen probleml
 | <!--v:mech.mode-spring-->200 N/m yaydaki 0,5 kg kütlenin doğal frekansı (√(k/m)/2π) | 3,1831 Hz | 3,1831 Hz | 0 Hz | ≈0 % | ±%0,01 |
 | <!--v:mech.mode-pendulum2-->Çift sarkacın hızlı modu, 1 m çubuklarda iki 1 kg nokta kütle (√((g/l)(2 + √2))/2π) | 0,9211 Hz | 0,9211 Hz | 0 Hz | ≈0 % | ±%0,1 |
 | <!--v:asm.interference-->5 mm iç içe, 3 ve 2 mm kaykık iki 20 mm küp: ağlarının paylaştığı hacim (5 × 17 × 18 mm) | 1530,0 mm³ | 1530,0 mm³ | 0 mm³ | ≈0 % | ±%0,5 |
-| <!--v:mech.backlash-->4° dişli boşluklu SG90 geri döndürülünce kolunun gecikmesi (boşluk bölü dişlinin boştaki hızı) | 4,14 ms | 5,00 ms | +0,86 ms | +20,8 % | ±1 ms (adım) |
+| <!--v:mech.backlash-->4° dişli boşluklu SG90 geri döndürülünce kolunun gecikmesi (boşluk bölü dişlinin boştaki hızı), 0,1 ms'de | 4,14 ms | 4,20 ms | +0,06 ms | +1,4 % | ±0,2 ms |
 | <!--v:mech.weld-weight-->Kaynağın taşıdığı ağırlık (0,5 kg) | 4,905 N | 4,905 N | 0 N | ≈0 % | ±2 % |
 | <!--v:mech.weld-moment-->Kaynakta eğilme momenti | 0,1962 N·m | 0,1962 N·m | 0 N·m | ≈0 % | ±5 % |
 | <!--v:mech.weld-group-->Serbest dönen kaynaklı grup, açısal momentum | korunur | −0,14 % | — | −0,14 % | ±1,5 % |
@@ -490,7 +490,7 @@ Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede beşte bir için
 | <!--v:liq.start-mass-->Dünya başlarken bardaktaki suyun kütlesi (ρV, odanın 25 °C'sinde ρ 997,05 kg/m³) | 192,45 g | 192,45 g | 0 g | ≈0 % | ±0,01 % |
 | <!--v:liquid.section-total-->Musluk bir ölçüm kesitinden bardağa 30 mL döker: kesitten geçen kütle, musluğun verdiğine karşı | 29,90 g | 29,90 g | 0 g | ≈0 % | ±%2 |
 | <!--v:liquid.glass-holds-->Aynısı: bardağın tuttuğu kütle | 29,90 g | 29,90 g | 0 g | ≈0 % | −%3 … 0 |
-| <!--v:liq.start-rest-->Bardaktaki su, başlangıçtan 0,2 s sonra: ortalama hız / sıkışma | 0 / 0 | 22,8 mm/s / %1,00 | — | — | < 30 mm/s / < %2 |
+| <!--v:liq.start-rest-->Bardaktaki su, başlangıçtan 0,2 s sonra: ortalama hız / sıkışma | 0 / 0 | 23,3 mm/s / %1,05 | — | — | < 30 mm/s / < %2 |
 | <!--v:liquid.source-2-->6 mL'lik kaynak (60 °C su, musluğun yüzü 20 × 20 mm), 2 mm parçacık: verdiği hacim | 6,000 mL | 6,001 mL | +0,001 mL | +0,01 % | ±½ parçacık |
 | <!--v:liquid.source-3-->Aynısı 3 mm parçacıkla | 6,000 mL | 5,990 mL | −0,010 mL | −0,17 % | ±½ parçacık |
 | <!--v:liquid.source-4-->Aynısı 4 mm parçacıkla | 6,000 mL | 5,977 mL | −0,023 mL | −0,39 % | ±½ parçacık |

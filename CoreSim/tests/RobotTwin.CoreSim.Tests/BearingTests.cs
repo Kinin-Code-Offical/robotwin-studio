@@ -62,5 +62,49 @@ namespace RobotTwin.CoreSim.Tests
                 Assert.InRange(rail.Speed, expected - 0.02 * (1 - expected) - 1e-4, expected + 0.02 * (1 - expected) + 1e-4);
             }
         }
+
+        /// <summary>
+        /// [mentese-surtunme-adim] A part on a hinge 15 mm off its centre of mass, spun to 50 rad/s about a still mount,
+        /// braked by the hinge's friction T (no gravity, no air): it slows at T / I about the hinge and stops at
+        /// ω0²·I / (2T), at any substep, light or heavy, and stays there. At 0.1 ms a 2 g horn on 0.068 N·m stopped at 0.6°
+        /// and then went on, its velocity reading nought, to −17° in 20 ms.
+        /// </summary>
+        [Fact]
+        public void AHingesFrictionSlowsAPartTheSameWayAtAnySubstep()
+        {
+            foreach (var mass in new[] { 0.002, 0.2 })
+            foreach (var (friction, label) in new[] { (34.0, "durur"), (0.5, "yavaşlar") })
+            foreach (var dt in new[] { 1e-3, 5e-4, 1e-4 })
+            {
+                var s = new PhysicsScene { GroundEnabled = false, AirDensity = 0, Gravity = Vec3.Zero };
+                var mount = s.AddBody(SceneBody.Box("base", new Vec3(0.05, 0.05, 0.05), 1.0, new Vec3(0, 0, 0.5)));
+                mount.IsStatic = true;
+                var part = s.AddBody(SceneBody.Box("horn", new Vec3(0.03, 0.005, 0.003), mass, new Vec3(0.04, 0, 0.5)));
+                var j = s.AddJoint(JointKind.Hinge, mount, part, new Vec3(0.025, 0, 0.5), Vec3.UnitZ, "hinge");
+                j.Friction = friction * mass;   // the same slowing for both parts
+                part.AngularVelocity = new Vec3(0, 0, 50);
+                part.Velocity = new Vec3(0, 50 * 0.015, 0);
+                double inertia = mass * (0.03 * 0.03 + 0.005 * 0.005) / 12 + mass * 0.015 * 0.015;
+                double slowing = j.Friction / inertia, stop = 50 / slowing;
+                double turned = 0, slowest = double.MaxValue, at10 = double.NaN;
+                int n = (int)Math.Round(0.02 / dt);
+                for (int i = 0; i < n; i++)
+                {
+                    var q0 = part.Orientation;
+                    s.Step(dt);
+                    var dq = part.Orientation * q0.Conjugate;
+                    turned += 2 * Math.Atan2(dq.Z, dq.W);
+                    slowest = Math.Min(slowest, part.AngularVelocity.Z);
+                    if (i == (int)Math.Round(0.01 / dt) - 1) at10 = part.AngularVelocity.Z;
+                }
+
+                double law = stop <= 0.02 ? 50 * 50 / (2 * slowing) : 50 * 0.02 - 0.5 * slowing * 0.02 * 0.02;
+                double speed10 = Math.Max(0, 50 - slowing * 0.01);
+                _out.WriteLine($"{mass * 1000:0} g, {label}, {dt * 1000} ms: {turned * 180 / Math.PI:0.000}° (yasa {law * 180 / Math.PI:0.000}°), 10 ms'de {at10:0.000} rad/s (yasa {speed10:0.000}), en yavaş {slowest:0.0000}");
+                Assert.True(slowest > -1e-3, "the friction never turns it back");
+                Assert.InRange(turned, law * 0.97 - 50 * dt, law * 1.03 + 50 * dt);
+                Assert.InRange(at10, speed10 - 0.01 * 50 - 1e-3, speed10 + 0.01 * 50 + 1e-3);
+            }
+        }
     }
 }
