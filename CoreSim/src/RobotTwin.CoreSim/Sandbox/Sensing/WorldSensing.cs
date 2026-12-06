@@ -773,5 +773,27 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             var (pos, q) = PoseOf(cam.Object);
             return (pos + q.Rotate(cam.Lens), q.Rotate(Vec3.UnitX), q.Rotate(Vec3.UnitZ), q);
         }
+
+        /// <summary>
+        /// [d15-9] What a camera's frame sees and how far along its optical axis (m), at a coarse grid of rays through the
+        /// pinhole (the same rays the sensors cast: bodies, walls, the floor): its lens's depth of field is drawn from it.
+        /// </summary>
+        public DepthGrid CameraDepth(CameraUnit cam, int width, int height, int gridWidth = 32, int gridHeight = 24)
+        {
+            var (pos, fwd, up, _) = CameraFrame(cam);
+            var right = fwd.Cross(up);
+            double f = CameraModels.FocalPixels(width, cam.HorizontalFovDeg);
+            var metres = new float[gridWidth * gridHeight];
+            for (int j = 0; j < gridHeight; j++)
+                for (int i = 0; i < gridWidth; i++)
+                {
+                    double x = (i + 0.5) / gridWidth * width - width / 2.0, y = height / 2.0 - (j + 0.5) / gridHeight * height;
+                    var dir = (fwd * f + right * x + up * y).Normalized();
+                    double t = Cast(cam.Object.Id, pos, dir, 50).Distance;
+                    metres[j * gridWidth + i] = double.IsFinite(t) ? (float)(t * dir.Dot(fwd)) : float.PositiveInfinity;
+                }
+
+            return new DepthGrid(gridWidth, gridHeight, metres);
+        }
     }
 }

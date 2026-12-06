@@ -40,6 +40,11 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             // [d11-8] the lens's distortion: k1, k2 radial (negative barrel, a wide lens), as the part's parameters
             double Num(string key) => p.TryGetValue(key, out var s) && double.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double v) && double.IsFinite(v) ? v : 0;
             Pipeline.Lens = new LensDistortion(Math.Max(-1, Math.Min(1, Num("k1"))), Math.Max(-1, Math.Min(1, Num("k2"))));
+            // [d15-9] where its lens is focused (m; empty: the hyperfocal distance, as such modules are set) and its f-number
+            Pipeline.DepthOfFieldEnabled = realism;
+            Pipeline.FocusDistance = SiValue.TryParse(p.TryGetValue("focus", out var fo) ? fo : "0", out double focus) && focus > 0 ? focus : 0;
+            double aperture = Num("aperture");
+            Pipeline.Aperture = aperture >= 0.7 && aperture <= 64 ? aperture : 0;
         }
 
         public WorldObject Object { get; }
@@ -110,11 +115,12 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         /// Takes a rendered frame (BGRA32 under the reference lighting, processed in place) at
         /// simulated <paramref name="time"/> and publishes the result.
         /// </summary>
-        public CameraReading Submit(byte[] bgra, int width, int height, double time, CameraMotion motion, double lux, WorldSensors? sensors)
+        /// <param name="depth">[d15-9] What the frame sees, how far (a coarse grid, WorldSensing.CameraDepth): its depth of field; null, none.</param>
+        public CameraReading Submit(byte[] bgra, int width, int height, double time, CameraMotion motion, double lux, WorldSensors? sensors, DepthGrid? depth = null)
         {
             double period = 1.0 / Math.Max(0.5, TargetFps);
             _next = Math.Max(_next + period, time + period * 0.5);
-            Pipeline.Process(bgra, width, height, lux, period, motion, HorizontalFovDeg);
+            Pipeline.Process(bgra, width, height, lux, period, motion, HorizontalFovDeg, depth);
             FrameIndex++;
             _frameTimes.Enqueue(time);
             while (_frameTimes.Count > 2 && time - _frameTimes.Peek() > 1.0) _frameTimes.Dequeue();

@@ -540,7 +540,7 @@ namespace RobotWin.Studio.World
             {
                 if (sensing != null)
                     foreach (var (cam, px, motion) in drawn)
-                        cam.Submit(px, cam.Width, cam.Height, _dueTime, motion, sensing.RoomLux, sensing.Sensors);   // [ambient] the room as dimmed
+                        cam.Submit(px, cam.Width, cam.Height, _dueTime, motion, sensing.RoomLux, sensing.Sensors, sensing.CameraDepth(cam, cam.Width, cam.Height));   // [ambient] the room as dimmed; [d15-9] its depth of field
                 CameraRenderMs = sw.Elapsed.TotalMilliseconds;
                 session.CamerasDrawn();
             }

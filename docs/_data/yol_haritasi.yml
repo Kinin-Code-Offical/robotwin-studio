@@ -5359,10 +5359,11 @@ asamalar:
     alan: Render
     oncelik: P3
     kim: Ana oturum
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-06
     dis: '15.9'
     kanit: CoreSim/src/RobotTwin.CoreSim/Sandbox/Sensing/CameraModels.cs:249-254 (CameraPipeline)
-    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+    not: '6 Aralık: alan derinliği eklendi (ince mercek; kameranın görüşünden 32 × 24 ışınla ölçülen derinlik; parçanın focus ve aperture değerleri, yoksa hiperfokal odak). Lens bozulması [d11-8] ile zaten vardı. Başsız kameranın masaüstüyle eşdeğerliği d11-1''de. 2 Aralık''ta Sonra''dan 0.20 sürümüne alındı. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
   - id: kirilma-mekanigi
     baslik: 'Kırılma mekaniği'
     ayrinti: 'Çatlak başlangıcı ve ilerlemesi, kırılma enerjisi ve hasar dağılımı.'

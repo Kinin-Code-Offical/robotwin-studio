@@ -64,6 +64,9 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         /// <summary>Pixel pitch (µm).</summary>
         public double PixelMicrons { get; set; }
 
+        /// <summary>[d15-9] The stock lens's aperture (f-number); the small modules' lenses are f/2 or near it.</summary>
+        public double FNumber { get; set; } = 2.0;
+
         /// <summary>Horizontal field of view of the stock lens (degrees).</summary>
         public double HorizontalFovDeg { get; set; }
 
@@ -294,6 +297,12 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
     }
 
     /// <summary>
+    /// [d15-9] Depth along a camera's optical axis (m) at a coarse grid over its frame, row by row from the top left;
+    /// +∞ where the ray meets nothing. The lens's depth of field is drawn from it.
+    /// </summary>
+    public sealed record DepthGrid(int Width, int Height, float[] Metres);
+
+    /// <summary>
     /// Image pipeline of one camera: auto exposure (shutter then gain) from the scene light, photon
     /// shot noise and read noise scaled by gain, motion blur over the exposure time, rolling-shutter
     /// skew while turning, vignetting, then quantisation. Works on BGRA32 pixels rendered under the
@@ -334,6 +343,41 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         /// <summary>[d11-8] The lens's distortion (none by default): the picture is warped as the lens bends it.</summary>
         public LensDistortion Lens { get; set; }
 
+        /// <summary>[d15-9] The picture is blurred where it is out of focus (when the frame comes with its depth).</summary>
+        public bool DepthOfFieldEnabled { get; set; } = true;
+
+        /// <summary>
+        /// [d15-9] Where the lens is focused (m along the optical axis); 0: its hyperfocal distance, as a fixed-focus module
+        /// is set at the factory (sharp from half of it to the far distance).
+        /// </summary>
+        public double FocusDistance { get; set; }
+
+        /// <summary>[d15-9] The aperture (f-number); 0: the model's.</summary>
+        public double Aperture { get; set; }
+
+        /// <summary>[d15-9] The lens's focal length (m): the sensor's width over the field of view.</summary>
+        public double FocalLength(double hfovDeg) => Spec.NativeWidth * Spec.PixelMicrons * 1e-6 / 2 / Math.Tan(hfovDeg * Math.PI / 360);
+
+        /// <summary>[d15-9] Hyperfocal distance (m): focused there, a blur circle stays under two of the sensor's pixels from half of it to infinity.</summary>
+        public double Hyperfocal(double hfovDeg)
+        {
+            double f = FocalLength(hfovDeg), n = Aperture > 0 ? Aperture : Spec.FNumber;
+            return f * f / (n * 2 * Spec.PixelMicrons * 1e-6) + f;
+        }
+
+        /// <summary>
+        /// [d15-9] The blur circle's diameter, in pixels of a frame <paramref name="width"/> wide, of a point at
+        /// <paramref name="depth"/> m along the optical axis (thin lens: c = f²/(N (s − f)) · |d − s| / d on the sensor).
+        /// </summary>
+        public double BlurPixels(double depth, int width, double hfovDeg)
+        {
+            double f = FocalLength(hfovDeg), n = Aperture > 0 ? Aperture : Spec.FNumber, s = FocusDistance > 0 ? FocusDistance : Hyperfocal(hfovDeg);
+            if (!(f > 0) || s <= f || !(depth > f)) return 0;
+            double away = double.IsPositiveInfinity(depth) ? 1 : Math.Abs(depth - s) / depth;
+            double onSensor = f * f / (n * (s - f)) * away;
+            return onSensor / (Spec.NativeWidth * Spec.PixelMicrons * 1e-6) * width;
+        }
+
         /// <summary>Auto-exposure target mean level (0–1).</summary>
         public double Target { get; set; } = 0.42;
 
@@ -345,8 +389,10 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         /// <paramref name="bgra"/>: rendered pixels (premultiplied BGRA, opaque) at the reference lighting.
         /// <paramref name="lux"/>: scene illuminance. <paramref name="framePeriod"/>: 1/fps.
         /// </summary>
-        public void Process(byte[] bgra, int width, int height, double lux, double framePeriod, CameraMotion motion, double hfovDeg)
+        public void Process(byte[] bgra, int width, int height, double lux, double framePeriod, CameraMotion motion, double hfovDeg, DepthGrid? depth = null)
         {
+            // ---- [d15-9] the lens first: what is out of focus is spread over its blur circle
+            if (depth != null && DepthOfFieldEnabled) DepthOfField(bgra, width, height, depth, hfovDeg);
             int n = width * height;
             if (bgra.Length < n * 4 || n == 0) return;
 
@@ -427,6 +473,70 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             MeanLevel = outSum / (double)n / 255;
             Clipped = clipped / (double)(n * 3);
             Detail = Math.Max(0.25, Math.Min(2.5, grad / (double)(n / 4 + 1) / 9.0));
+        }
+
+        private int[]? _sat;   // [d15-9] the summed-area table, kept between frames
+
+        /// <summary>
+        /// [d15-9] Each pixel averaged over a square as wide as its blur circle; the circle's size comes from the depth grid
+        /// (bilinear between its points, so an edge between near and far is soft by a grid cell). One summed-area table per
+        /// colour makes every size cost the same.
+        /// </summary>
+        internal void DepthOfField(byte[] px, int w, int h, DepthGrid depth, double hfovDeg)
+        {
+            if (depth.Width < 1 || depth.Height < 1 || depth.Metres.Length < depth.Width * depth.Height) return;
+            var radius = new float[depth.Width * depth.Height];
+            float most = 0;
+            for (int i = 0; i < radius.Length; i++)
+            {
+                radius[i] = (float)(BlurPixels(depth.Metres[i], w, hfovDeg) / 2);
+                most = Math.Max(most, radius[i]);
+            }
+
+            if (most < 0.75f) return;   // all of it sharp to a pixel
+            int sw = w + 1, sh = h + 1;
+            if (_sat == null || _sat.Length < sw * sh * 3) _sat = new int[sw * sh * 3];
+            var sat = _sat;
+            for (int c = 0; c < 3; c++)
+            {
+                int plane = c * sw * sh;
+                for (int x = 0; x < sw; x++) sat[plane + x] = 0;
+                for (int y = 0; y < h; y++)
+                {
+                    int rowSum = 0, at = plane + (y + 1) * sw, above = plane + y * sw, src = y * w * 4 + c;
+                    sat[at] = 0;
+                    for (int x = 0; x < w; x++)
+                    {
+                        rowSum += px[src + x * 4];
+                        sat[at + x + 1] = sat[above + x + 1] + rowSum;
+                    }
+                }
+            }
+
+            for (int y = 0; y < h; y++)
+            {
+                double gy = Math.Max(0, Math.Min(depth.Height - 1, (y + 0.5) / h * depth.Height - 0.5));
+                int y0 = (int)gy, y1 = Math.Min(depth.Height - 1, y0 + 1);
+                double fy = gy - y0;
+                for (int x = 0; x < w; x++)
+                {
+                    double gx = Math.Max(0, Math.Min(depth.Width - 1, (x + 0.5) / w * depth.Width - 0.5));
+                    int x0 = (int)gx, x1 = Math.Min(depth.Width - 1, x0 + 1);
+                    double fx = gx - x0;
+                    double r = (radius[y0 * depth.Width + x0] * (1 - fx) + radius[y0 * depth.Width + x1] * fx) * (1 - fy)
+                             + (radius[y1 * depth.Width + x0] * (1 - fx) + radius[y1 * depth.Width + x1] * fx) * fy;
+                    int k = (int)Math.Round(r);
+                    if (k < 1) continue;
+                    int ax = Math.Max(0, x - k), bx = Math.Min(w, x + k + 1), ay = Math.Max(0, y - k), by = Math.Min(h, y + k + 1);
+                    int area = (bx - ax) * (by - ay), p = (y * w + x) * 4;
+                    for (int c = 0; c < 3; c++)
+                    {
+                        int plane = c * sw * sh;
+                        int sum = sat[plane + by * sw + bx] - sat[plane + ay * sw + bx] - sat[plane + by * sw + ax] + sat[plane + ay * sw + ax];
+                        px[p + c] = (byte)((sum + area / 2) / area);
+                    }
+                }
+            }
         }
 
         private double NextGauss()

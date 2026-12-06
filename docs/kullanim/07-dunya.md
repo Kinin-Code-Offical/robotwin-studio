@@ -939,11 +939,12 @@ Sensörler hazır değer üretmez. Gerçek veri sayfası özellikleriyle dünyay
 Kamera (OV7670, OV2640 / ESP32-CAM, 720p USB, Pi kamera v2 / IMX219), sahneyi kendi merceğinden gerçekten görüntüler. Görüntü, sensörün yapacağı işlemlerden sırayla geçer:
 
 1. **Çekim:** Kamera, merceğinin konumundan (nesnenin +X yönüne bakar) ve modelin yatay görüş açısıyla, seçilen çözünürlükte sahneyi çizer. Örneğin OV2640 için 54,5°, IMX219 için 62,2°. Kare tam zamanında çekilir: bir kamera karesinin sırası geldiğinde simülasyon o anda bekler, kare çizilince sürer; kameranın gördüğü (ve kodun onunla yaptığı) bilgisayarın hızına bağlı değildir. Kamera, görünümün 3B kalite ayarından bağımsız olarak hep aynı kaliteyle çizer.
-2. **Pozlama:** Otomatik pozlama önce örtücü süresini, sonra kazancı ayarlar. Sahne ne kadar karanlıksa görüntü o kadar gürültülü olur.
-3. **Gürültü:** Foton atış gürültüsü (piksel kuyusunun doluluğuna göre) ve okuma gürültüsü kazançla birlikte büyür. Değerler modelin piksel boyutundan ve kuyu kapasitesinden gelir.
-4. **Hareket:** Kamera dönerken pozlama süresi boyunca bulanıklık oluşur. Yuvarlanan örtücü satırları sırayla okuduğu için hızlı dönüşte görüntü eğilir.
-5. **Mercek ve çıkış:** parçanın **k1** ve **k2** değerleri yazılıysa merceğin bozulması görüntüyü büker (eksi k1: fıçı, geniş açılı mercek gibi düz çizgileri dışa doğru eğer; artı: yastık), kenarlarda vinyet oluşur, sonra nicemleme yapılır. Sürücü JPEG istediyse görüntü JPEG'e sıkıştırılır.
-6. **Kare hızı:** Sensörün o çözünürlükteki sınırına uyar (OV2640: UXGA'da 15, SVGA'da 30, CIF'te 60 kare/s). Bir ESP32 sürüyorsa DVP bağlantısının sınırı da geçerlidir.
+2. **Netlik:** Mercek, odaklandığı uzaklığın önünde ve ardında kalanı bulanıklaştırır (ince mercek yasası). Bulanıklık çemberi f²/(N·(s − f))·|d − s|/d'dir: f odak uzunluğu (sensörün genişliğinden ve görüş açısından), N diyafram (parçanın **aperture** değeri, yoksa modelinki, f/2), s odak uzaklığı (parçanın **focus** değeri; yazılmamışsa hiperfokal uzaklık: bu modüller fabrikada böyle ayarlanır, yarısından sonsuza kadar sensörün iki pikselinden keskin kalır). OV2640'ta hiperfokal uzaklık yaklaşık 0,8 m'dir: 10 cm'deki zemin sensörün on beş kadar pikseli genişliğinde bulanıklaşır. Uzaklık kameranın görüşünden 32 × 24 ışınla ölçülür. Gerçekçilik kapatılırsa (**noise** = false) netlik de kapanır.
+3. **Pozlama:** Otomatik pozlama önce örtücü süresini, sonra kazancı ayarlar. Sahne ne kadar karanlıksa görüntü o kadar gürültülü olur.
+4. **Gürültü:** Foton atış gürültüsü (piksel kuyusunun doluluğuna göre) ve okuma gürültüsü kazançla birlikte büyür. Değerler modelin piksel boyutundan ve kuyu kapasitesinden gelir.
+5. **Hareket:** Kamera dönerken pozlama süresi boyunca bulanıklık oluşur. Yuvarlanan örtücü satırları sırayla okuduğu için hızlı dönüşte görüntü eğilir.
+6. **Mercek ve çıkış:** parçanın **k1** ve **k2** değerleri yazılıysa merceğin bozulması görüntüyü büker (eksi k1: fıçı, geniş açılı mercek gibi düz çizgileri dışa doğru eğer; artı: yastık), kenarlarda vinyet oluşur, sonra nicemleme yapılır. Sürücü JPEG istediyse görüntü JPEG'e sıkıştırılır.
+7. **Kare hızı:** Sensörün o çözünürlükteki sınırına uyar (OV2640: UXGA'da 15, SVGA'da 30, CIF'te 60 kare/s). Bir ESP32 sürüyorsa DVP bağlantısının sınırı da geçerlidir.
 
 ESP32 taslakları kamerayı gerçek `esp_camera` arayüzüyle kullanır: `esp_camera_init`, `esp_camera_fb_get`, `sensor->set_framesize`. Kamera kart tarafından beslenmiyorsa başlatma hata döndürür. **Sensörler** sekmesi her sensörün son ölçümünü ve kameranın son karesini gösterir.
 
