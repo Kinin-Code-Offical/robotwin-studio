@@ -61,5 +61,22 @@ namespace RobotTwin.CoreSim.Tests
                 for (int x = 0; x < 40; x++) asym = Math.Max(asym, Math.Abs(d[y * 40 + x] - d[(19 - y) * 40 + x]));
             Assert.True(asym < 0.05, asym.ToString());
         }
+
+        /// <summary>[topoloji] The API in 3D: the MBB beam's half through a depth of two elements, its layers alike, at its volume.</summary>
+        [Fact]
+        public void TheApiLaysOutABoxToo()
+        {
+            using var s = new Automation.ApiSession();
+            var r = System.Text.Json.Nodes.JsonNode.Parse(s.Handle("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"analysis.topology\",\"params\":{\"nelx\":30,\"nely\":10,\"nelz\":2,\"volume\":0.5,\"radius\":1.5,\"preset\":\"mbb\"}}")!)!;
+            Assert.True(r["error"] == null, r["error"]?.ToJsonString());
+            var res = r["result"]!;
+            var d = ((System.Text.Json.Nodes.JsonArray)res["densities"]!).Select(x => (double)x!).ToArray();
+            _out.WriteLine($"MBB box: c {(double)res["compliance"]!:0.00} after {(int)res["iterations"]!} iterations, volume {(double)res["volume"]!:0.000}");
+            Assert.Equal(600, d.Length);
+            Assert.InRange((double)res["volume"]!, 0.499, 0.501);
+            double apart = 0;
+            for (int k = 0; k < 300; k++) apart = Math.Max(apart, Math.Abs(d[k] - d[300 + k]));
+            Assert.True(apart < 0.02, apart.ToString());
+        }
     }
 }

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Topology optimisation in 3D (topoloji):** `analysis.topology` takes `nelz` to lay material out in a box of hexahedra (SIMP as Liu and Tovar's top3d), with loads and supports in z; the MBB beam's half as a slab meets the published plane compliance within 1 %.
 - **Large displacements in FEM (fem-buyuk):** a total Lagrangian solver (Green–Lagrange strain, Saint Venant–Kirchhoff stress, Newton on the consistent tangent with its geometric part, Crisfield's arc length past a load's peak).
   - A steel cantilever under a dead tip load of 2·EI/L² drops to the elastica's tip to 0.2 %.
   - Pushed to 1.2 × Euler's load, it bows out to the post-buckled elastica to 1.2 %.

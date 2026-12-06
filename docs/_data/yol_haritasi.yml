@@ -5532,11 +5532,10 @@ asamalar:
     oncelik: P3
     durum: kismen
     tarih: 2026-12-06
-    commit: 8e101496
-    kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Fem/Topology.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/TopologyTests.cs
+    kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Fem/Topology3D.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/Analysis/Topology3DTests.cs
     kim: Fizik oturumu
     dis: 'H B.8'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık (Test ve API oturumu): 2B SIMP (Analysis/Fem/Topology.cs: 88 satırlık kodun eleman rijitliği, duyarlılık ve yoğunluk süzgeci, OC güncellemesi, bant Cholesky), analysis.topology. Doğrulama: Andreassen ve diğ. 2011 Şekil 3, MBB 60×20, hacim 0,5, p 3, r_min 2,4: c 216,81 (duyarlılık) ve 233,71 (yoğunluk), iki ondalığa dek aynı. Kalan: 3B ve projenin parçalarının kendi geometrisinde (FEM ağında) optimizasyon, sonucun parçaya dönüştürülmesi (eşik, yüzey), uygulamada görünümü.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık (Test ve API oturumu): 2B SIMP (Analysis/Fem/Topology.cs: 88 satırlık kodun eleman rijitliği, duyarlılık ve yoğunluk süzgeci, OC güncellemesi, bant Cholesky), analysis.topology. Doğrulama: Andreassen ve diğ. 2011 Şekil 3, MBB 60×20, hacim 0,5, p 3, r_min 2,4: c 216,81 (duyarlılık) ve 233,71 (yoğunluk), iki ondalığa dek aynı. Kalan: 3B ve projenin parçalarının kendi geometrisinde (FEM ağında) optimizasyon, sonucun parçaya dönüştürülmesi (eşik, yüzey), uygulamada görünümü. 6 Aralık, 3B (Test ve API oturumu): Simp3D (top3d gibi: üç doğrulu altıyüzlü, 3B süzgeç konisi, OC), API''de nelz, z, fz. MBB levhası birim kalınlıkta 214,54 (yayımlanmış 2B 216,81, −%1,0); orta düzlemden yüklenen konsol ayna simetrik; düzgün şekil değiştirmede eleman tam. Kalan: projenin parçalarının kendi FEM ağında optimizasyon, sonucun parçaya dönüşmesi, uygulamada görünüm.'
   - id: fsi
     baslik: 'Ayrıntılı CFD ile yapının çift yönlü bağlanması'
     ayrinti: 'Akış basıncı yapıyı şekillendirir, şekil değişimi akışı değiştirir; isteğe bağlı ve adım adım.'

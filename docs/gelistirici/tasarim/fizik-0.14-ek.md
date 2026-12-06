@@ -675,7 +675,7 @@ Durum: kısmen (6 Aralık). Doğrusal elastik kırılma mekaniği çekirdekte; F
 
 ## Topoloji optimizasyonu {#topoloji}
 
-Durum: kısmen (6 Aralık). 2B SIMP yapıldı ve yayımlanmış kıyasla birebir tutuyor.
+Durum: kısmen (6 Aralık). 2B SIMP yayımlanmış kıyasla birebir; 3B SIMP (top3d) yapıldı.
 
 **Model** (`Analysis/Fem/Topology.cs`, `Simp2D`). Andreassen, Clausen, Schevenels, Lazarov ve Sigmund'un 88 satırlık kodu (2011); kökü Sigmund'un 2001'deki 99 satırı:
 
@@ -702,6 +702,29 @@ Ayrıca:
 **Kalan.**
 
 - 3B ve projenin parçalarının kendi FEM ağında optimizasyon.
+- Sonucun parçaya dönüştürülmesi (eşik, yüzey).
+- Uygulamada görünüm.
+
+### 3B (topoloji, ikinci adım)
+
+**Model** (`Analysis/Fem/Topology3D.cs`, `Simp3D`). Liu ve Tovar'ın 169 satırlık kodu (top3d, 2014); `Simp2D`'nin adımları üçüncü eksende:
+
+- Birim, üç doğrusal altıyüzlüler; rijitlik 2 × 2 × 2 Gauss noktasıyla.
+- Süzgeç konisi üç boyutta; duyarlılık ya da yoğunluk süzgeci, optimallik ölçütü, adım 0,2.
+- Düğümler z en hızlı, x en yavaş numaralanır: x uzun kenarsa bant en dardır. Çözücü bant Cholesky.
+
+**API.** `analysis.topology`'ye `nelz`: 2 ve üstü kutu demektir. Yük ve mesnetlerde `z`, `fz`, `fix`'te z. `preset: mbb` kutuda bütün derinlik boyunca.
+
+**Doğrulama** (`Topology3DTests`, `TopologyTests`):
+
+- Eleman rijitliği simetrik; düzgün şekil değiştirmede enerji tam ½(λ + 2μ); katı öteleme enerjisiz.
+- MBB kirişinin yarısı iki eleman kalınlığında levha (orta düzlem simetriyle z'de tutulu, serbest yüzler düzlem gerilmede): birim kalınlıkta uyum 214,54; yayımlanmış 2B değer 216,81 (−%1,0; süzgecin konisi kalınlık boyunca da uzanıyor). Hacim 0,5000.
+- Orta düzleminden yüklenen 24 × 8 × 6 konsol, o düzleme göre ayna simetrik çıkar (fark 1,7·10⁻⁶).
+- API'den kurulan MBB kutusu (30 × 10 × 2): hacim 0,5, katmanlar aynı.
+
+**Kalan.**
+
+- Projenin parçalarının kendi FEM ağında optimizasyon.
 - Sonucun parçaya dönüştürülmesi (eşik, yüzey).
 - Uygulamada görünüm.
 
