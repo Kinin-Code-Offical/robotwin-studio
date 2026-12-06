@@ -26,6 +26,9 @@ namespace RobotTwin.CoreSim.Analysis
         /// <summary>Kinematic viscosity of air at about 20 °C (m²/s).</summary>
         public const double AirViscosity = 1.5e-5;
 
+        /// <summary>[cht] Air's Prandtl number and specific heat (J/kg·K), near 20 °C.</summary>
+        public const double AirPrandtl = 0.71, AirSpecificHeat = 1005;
+
         /// <summary>
         /// Compiles an ESP32 sketch for the run (source → co-simulation DLL), set by the app. Without it an ESP32 board
         /// sits idle in the render: the render must run the same firmware as the live world.

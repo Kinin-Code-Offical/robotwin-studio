@@ -824,6 +824,9 @@ namespace RobotTwin.CoreSim.Analysis
         /// <summary>Flow around the whole assembly at keyframes of the recording (render mode).</summary>
         public List<CfdResult> AeroFrames { get; } = new List<CfdResult>();
 
+        /// <summary>[cht] Each part's heat transfer coefficient from the render's air (W/m²K, by object id), for the thermal analysis.</summary>
+        public Dictionary<string, double> FlowConvection { get; } = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+
         /// <summary>[liquid] Every liquid's particles over the recording, for the replay.</summary>
         public List<LiquidTrack> Liquids { get; } = new List<LiquidTrack>();
 

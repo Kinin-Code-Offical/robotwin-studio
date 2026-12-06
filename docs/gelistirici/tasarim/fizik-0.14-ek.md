@@ -401,7 +401,7 @@ Durum: kısmen (6 Aralık). 2B çözücüde basınç sınırı ve kesit ölçül
 
 ## Akışkan ile katı arasında ısı aktarımı {#cht}
 
-Durum: kısmen (6 Aralık). 2B konjuge ısı aktarımı yapıldı.
+Durum: bitti (6 Aralık). 2B ve 3B konjuge ısı aktarımı, geçici hal ve analize bağlantı yapıldı.
 
 **Model** (`Analysis/Cfd/LbmThermal2D.cs`). Akış ızgarasında ayrı bir sıcaklık alanı:
 
@@ -483,6 +483,42 @@ Korunan nicelik artık entalpidir: H = ρc·T, akışkanın ρc'si birim alını
 **Doğrulama** (`ASealedSolidAndFluidSettleAtTheirHeatCapacitiesMean`). Her yanı yalıtılmış iki katman: katı 1'de, akışkan 0'da başlar. R = 1, 3 ve 10 için ortak sıcaklık R/(R + 1)'e 5 basamakla oturur. Isı başlangıçtakiyle birebir aynı kalır. Kararlı hal sonuçları değişmedi.
 
 **Kalan.** Analizin akış çözümüne ve dünyanın ısıl ağına bağlanma: parçanın akıştan aldığı ısı taşınım katsayısı. Bir de 3B çözücü.
+
+### Analize bağlantı (cht, üçüncü adım)
+
+Açık kafes yerine örtük kararlı hal. Havanın kafesteki yayınırlığı çok küçük; ısıl sınır tabakanın kurulması milyonlarca adım ister. Bu yüzden akış oturunca hız alanı dondurulur ve sıcaklık tek çözümle bulunur.
+
+**Çözücü** (`Analysis/Cfd/SteadyHeat3D.cs`):
+
+- ∇·(u·T) = ∇·(α∇T), akış ızgarasının hücrelerinde sonlu hacim; 7 noktalı yıldız.
+- Taşınım Patankar'ın kuvvet yasası şemasıyla: a_nb = D·max(0, (1 − 0,1|P|)⁵) + max(−F, 0).
+- Katıda kendi yayınırlığıyla iletim (yüzde harmonik ortalama); tutulan hücreler, altı yüz için sabit, yalıtılmış ya da çıkış.
+- BiCGSTAB, Jacobi ön koşullu; çarpım ve kurulum katman katman paralel.
+
+**Duvar yasası, iki ölçekli.** Analizin hücresi sınır tabakadan kalındır. Tutulan hücre ile açık hücre arasındaki her yüzden akış geçmez; iletkenliği şöyledir:
+
+- Tabakanın uzunluğu: yüzey boyunca koşu `RunLength`. Duvar hücrelerinde û·∇s = 1, rüzgâr yönünden; havanın duvardan uzaklaşan bileşeni sayılmaz. Duvar dışından gelen hava 0'dan başlar (durma noktası, ön kenar).
+- Dış hız: bir hücre dışarıdaki hücrenin yüzeye paralel hızı. Duvarın yanındaki hücreyi kafesin kendi kaymazlığı yavaşlatır.
+- Tabaka y'den kalınsa hücreler onu çözer: y boyunca iletim α/y.
+- İnceyse tabakanın kendisi: laminerde (Re_x < 5·10⁵) Pohlhausen h/ρc = 0,332·Re_x^(−½)·Pr^(−⅔)·U; türbülansta Colburn 0,0296·Re_x^(−0,2)·Pr^(−⅔)·U.
+- Türbülanslı tabaka y'den kalınsa Launder–Spalding ısıl duvar fonksiyonu: u_τ log yasasından, T⁺ Jayatilleke'nin P'siyle; iletken alt tabaka y⁺ ≈ 12'ye kadar.
+
+**Analizde** (`AnalysisRun.Air`, `AnalysisRun.Thermal`):
+
+- Isı analizi açıksa, 3B hava akışının son karesi dondurulur. Topluluğu izleyen kutuda hız topluluğun çerçevesine alınır.
+- Parçalar 1'de, zemin ve sabit yapının geri kalanı havanın sıcaklığında tutulur. Kutu yüzleri: havanın çıktığı yerde çıkış, girdiği yerde ortam.
+- Her parçanın ısı çıkışı ıslak yüzlerine bölünür: h = ρc_p·q·dx/(dt·yüz sayısı). Hareketli, duran ve sabit parçaların hepsi alır.
+- Isı analizi o parça için convection_h yerine bunu kullanır; doğal taşınımla Churchill'in karma taşınımıyla birleşir: h = (h_akış³ + h_doğal³)^⅓.
+- Kayıt notu parçaların h değerlerini yazar.
+
+**Doğrulama** (`SteadyHeatTests`, `AirHeatTests`):
+
+- Blasius sınır tabakasında ısıtılmış düz levha, Pr = 1: yerel Nu_x 0,332·Re_x^½'ye %1 içinde. Levha ızgaranın yüzü olarak 19,74, tutulan hücre satırı ve duvar yasasıyla 19,90; Pohlhausen 19,94.
+- Duvar yasasının kapalı biçimleri: alt tabakada α/y; y⁺ = 100'de u_τ/T⁺; alt tabaka sınırı y⁺ 12,17.
+- Düz levhada koşu ön kenardan hücre hücre artar; çözülmemiş laminer tabakanın iletkenliği Pohlhausen'e birebir.
+- Analizde 4 m/s rüzgârda standdaki 8520 motor (Ø8,5 mm): h 44 W/m²K; Hilpert'in silindiri 68. Yanındaki pil kendi h'sini (38,8) alır ve ısı analizi onu kullanır.
+
+**Sınır.** Bütçenin verdiği hücre parçanın dörtte biri kadarsa h düşük kalır (motor 0,65×): kafesin duvar yanındaki hızı ve dondurulmuş izdeki ılık hava. Bu yönde hata sıcaklığı yüksek gösterir. Daha ince ızgara farkı kapatır; çözülmüş tabakada sonuç Pohlhausen'dir.
 
 ## Ayrıntılı CFD ile yapının çift yönlü bağlanması {#fsi}
 

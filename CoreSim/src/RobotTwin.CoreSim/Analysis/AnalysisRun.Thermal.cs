@@ -104,10 +104,14 @@ namespace RobotTwin.CoreSim.Analysis
             double cell = Math.Max(s.ThermalCell, Math.Max(sx, sy) / 120);
             int nx = Math.Max(2, (int)Math.Ceiling(sx / cell)), ny = Math.Max(2, (int)Math.Ceiling(sy / cell));
             int nz = board != null ? 1 : Math.Clamp((int)Math.Round(sz / cell), 1, 12);
+            // [cht] the render's air carries heat off the part as forced convection, on top of the natural convection the setting
+            // gives: Churchill's mixed convection, h = (h_forced³ + h_natural³)^⅓
+            bool fromFlow = r.FlowConvection.TryGetValue(o.Id, out double hFlow);
+            double h = fromFlow ? Math.Cbrt(hFlow * hFlow * hFlow + s.ConvectionH * s.ConvectionH * s.ConvectionH) : s.ConvectionH;
             var grid = new ThermalGrid(nx, ny, nz, sx / nx, sy / ny, sz / nz, Vec3.Zero)
             {
                 AmbientC = world.Environment.AmbientC,
-                H = s.ConvectionH
+                H = h
             };
             bool isBoard = board != null || o.Kind == WorldObjectKind.Board;
             if (isBoard) grid.SetMaterial(BoardK, BoardRhoCp, BoardEmissivity);
@@ -198,7 +202,7 @@ namespace RobotTwin.CoreSim.Analysis
                 if ((k & 15) == 0) progress?.Invoke((double)k / steps);
             }
 
-            tr.Notes.Add($"{nx}×{ny}×{nz} hücre ({grid.Dx * 1000:0.#}×{grid.Dy * 1000:0.#}×{grid.Dz * 1000:0.##} mm), {tr.Material}, h = {s.ConvectionH:0} W/m²K, ortam {world.Environment.AmbientC:0} °C, ışınım dahil.");
+            tr.Notes.Add($"{nx}×{ny}×{nz} hücre ({grid.Dx * 1000:0.#}×{grid.Dy * 1000:0.#}×{grid.Dz * 1000:0.##} mm), {tr.Material}, h = {h:0} W/m²K{(fromFlow ? $" (akıştan {hFlow:0}, doğal {s.ConvectionH:0})" : string.Empty)}, ortam {world.Environment.AmbientC:0} °C, ışınım dahil.");
             if (s.ThermalExtend > 0) tr.Notes.Add($"Kayıttan sonra {s.ThermalExtend:0} s boyunca son 1 s'nin ortalama gücüyle ısıtmaya devam edildi.");
             if (board == null) tr.Notes.Add("Hazır parça: ısı kaynakları parçanın ortasına yayıldı.");
             return tr;

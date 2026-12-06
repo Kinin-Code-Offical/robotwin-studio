@@ -65,6 +65,7 @@ namespace RobotTwin.CoreSim.Analysis
             var moving = new List<AirPart>();
             var still = new List<AirPart>();
             var fixedSolids = new List<Solid>();
+            var fixedParts = new List<(PartGeometry Part, Solid Placed)>();   // [cht] the fixed parts by name, for their heat transfer
             foreach (var o in world.Objects)
             {
                 if (WorldPhysics.IsLiquid(o)) continue;
@@ -72,7 +73,9 @@ namespace RobotTwin.CoreSim.Analysis
                 if (p == null) continue;
                 if (p.IsStatic)
                 {
-                    fixedSolids.Add(p.Solid.Transformed(p.Position, p.Orientation));
+                    var placed = p.Solid.Transformed(p.Position, p.Orientation);
+                    fixedSolids.Add(placed);
+                    fixedParts.Add((p, placed));
                     continue;
                 }
 
@@ -903,11 +906,94 @@ namespace RobotTwin.CoreSim.Analysis
             }
 
             if (frames.Count > 0)
+            {
                 if (disks.Count > 0)
                     frames[0].Notes.Add("Pervaneler havaya itki diski olarak verildi (kayıttaki itkileri diskin hücrelerine momentum olarak eklenir; dönen kanatları çözülmez): " +
                         string.Join(", ", disks.Select(dd => $"{dd.Part.Part.Name} Ø{dd.Diameter * 1000:0} mm")) + $"; en hızlı iz {slip:0.#} m/s.");
                 frames[0].Notes.Add($"Parçalar ızgarada {revoxels} kez yeniden yerleştirildi; geride bıraktıkları {uncovered} hücre duvar hızıyla havaya katıldı. Duman: {nt} parçacık, en hızlı havanın %3'ünden yavaş olanlar çizilmez." +
                     (follow ? $" Kutu topluluğun ardından {shifts} kez kaydı." : string.Empty));
+            }
+
+            // [cht] The air's heat transfer to each part: the last field frozen, the steady temperature around the parts held
+            // warm solved implicitly on the same cells (the wall law across their surfaces, the boundary layer being finer than a
+            // cell), and each part's heat out over its wetted faces as h.
+            if (s.Thermal && frames.Count > 0 && !cancel.IsCancellationRequested)
+            {
+                var bodies = moving.Select(ap => ap.Part).ToList();
+                var label = (int[])owner.Clone();
+                // the parts that stand still, fixed or not, where they are
+                var placedParts = still.Select(sp => (sp.Part, Placed: sp.Part.Solid.Transformed(sp.C[0], sp.Q[0]))).Concat(fixedParts).ToList();
+                foreach (var (part, placed) in placedParts)
+                {
+                    var b = placed.Bounds;
+                    int bx0 = Math.Max(0, (int)Math.Floor((b.Min.X - origin.X) / dx) - 1), bx1 = Math.Min(nx - 1, (int)Math.Ceiling((b.Max.X - origin.X) / dx) + 1);
+                    int by0 = Math.Max(0, (int)Math.Floor((b.Min.Y - origin.Y) / dx) - 1), by1 = Math.Min(ny - 1, (int)Math.Ceiling((b.Max.Y - origin.Y) / dx) + 1);
+                    int bz0 = Math.Max(0, (int)Math.Floor((b.Min.Z - origin.Z) / dx) - 1), bz1 = Math.Min(nz - 1, (int)Math.Ceiling((b.Max.Z - origin.Z) / dx) + 1);
+                    if (bx1 < bx0 || by1 < by0 || bz1 < bz0) continue;   // outside the box
+                    int kk = bodies.Count;
+                    bodies.Add(part);
+                    ForBox(bx0, bx1, by0, by1, bz0, bz1, i =>
+                    {
+                        if (lbm.Solid[i] && label[i] < 0 && placed.Distance(Centre(i)) < 0) label[i] = kk;
+                    });
+                }
+
+                // the parts' frame: a box that goes with the assembly sees the air come at it
+                var frameV = Vec3.Zero;
+                if (follow && moving.Count > 0)
+                {
+                    foreach (var ap in moving) frameV += ap.V;
+                    frameV = frameV / moving.Count * toLat;
+                }
+
+                var heat = new SteadyHeat3D(nx, ny, nz) { WallViscosity = nuLat, Prandtl = AirPrandtl, WallDistance = dist, WallVelocity = wv };
+                double alphaLat = nuLat / AirPrandtl;
+                for (int i = 0; i < n; i++)
+                {
+                    heat.Diffusivity[i] = alphaLat;
+                    if (lbm.Solid[i])
+                    {
+                        heat.Held[i] = true;
+                        heat.Temperature[i] = label[i] >= 0 ? 1 : 0;   // the parts warm, the ground and fixed structure at the air's
+                        continue;
+                    }
+
+                    heat.Ux[i] = (float)(lbm.Ux[i] - frameV.X);
+                    heat.Uy[i] = (float)(lbm.Uy[i] - frameV.Y);
+                    heat.Uz[i] = (float)(lbm.Uz[i] - frameV.Z);
+                }
+
+                // each face of the box: open where the air leaves through it, held at the air's temperature where it comes in
+                for (int f = 0; f < 6; f++)
+                {
+                    double flux = 0;
+                    int axis = f / 2, sign = f % 2 == 0 ? -1 : 1, layer = sign < 0 ? 0 : (axis == 0 ? nx : axis == 1 ? ny : nz) - 1;
+                    for (int a = 0; a < (axis == 0 ? ny : nx); a++)
+                        for (int b = 0; b < (axis == 2 ? ny : nz); b++)
+                        {
+                            int i = axis == 0 ? lbm.Index(layer, a, b) : axis == 1 ? lbm.Index(a, layer, b) : lbm.Index(a, b, layer);
+                            flux += sign * (axis == 0 ? heat.Ux[i] : axis == 1 ? heat.Uy[i] : heat.Uz[i]);
+                        }
+
+                    heat.Sides[f] = flux > 0 ? ThermalSide.Outflow : ThermalSide.Fixed;
+                }
+
+                heat.Solve(1e-7, 4000, cancel);
+                var (q, wet) = heat.HeatOut(label, bodies.Count);
+                var hs = new List<string>();
+                for (int k = 0; k < bodies.Count; k++)
+                {
+                    if (wet[k] == 0) continue;
+                    double hk = rho * AirSpecificHeat * q[k] * dx / (dtL * wet[k]);   // lattice α·ΔT per face → W/m²K
+                    if (!double.IsFinite(hk) || hk <= 0) continue;
+                    r.FlowConvection[bodies[k].ObjectId] = hk;
+                    hs.Add($"{bodies[k].Name} {hk:0.#}");
+                }
+
+                if (hs.Count > 0)
+                    frames[0].Notes.Add($"Akıştan ısı taşınımı (son alan donduruldu, kararlı sıcaklık örtük çözüldü, {heat.Iterations} yineleme; yüzeylerde duvar yasası), h W/m²K: " + string.Join(", ", hs) + ".");
+            }
+
             return frames;
         }
 
