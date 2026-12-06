@@ -455,6 +455,26 @@ Amaç: çalışmaya "ağı hataya göre incelt" anahtarı. Zienkiewicz–Zhu tah
 
 **Kalan.** Çalışmaya bağlama, ya düğüm düzgünleştirmeli ikiye bölmeyi ya da yapısız ağ üreticiyi bekliyor. Bu denemeden giren tek düzeltme ikiye bölmede: bir sınır kenarının yüzeye oturan yeni düğümü, iki yarının her biri bütünün hacminin en az dörtte birini tutmuyorsa düz ortada kalır. Önceden yalnız işaretine bakılıyordu ve yüzey noktası başka bir düğüme yaklaşınca neredeyse yassı elemanlar doğuyordu: üçüncü turda ters dönmüş elemanlar, sıfır uzunluklu kenarlar. Hertz ve yerel inceltme sonuçları değişmedi (a 1,4848 mm, p₀ 21,418 GPa). Denemelerin kodu çalışma klasöründe saklı, gönderilmedi.
 
+## Ağ kalitesi haritası {#fem-ag-kalite-haritasi}
+
+Yol haritasında: `fem-ag-iyilestirme`'nin arayüz parçası. Ana oturum 7 Aralık'ta arayüz parçalarını bu oturuma bıraktı.
+
+**Sorun.** Ağ kalitesi yalnız bir özet satırıydı (en kötü değer ve yeri). Kötü elemanların nerede toplandığı, yani hangi gerilmeye güvenilmeyeceği, parçanın üstünde görünmüyordu.
+
+**Yöntem.**
+
+- `MeshQuality.Element`: her elemanın kalitesi, ölçekli Jacobian ile (eğri elemanda) Jacobian oranının küçüğü. Düzgün eleman 1, 0,1'in altı kötü, 0 ve altı ters dönmüş.
+- `NodeQuality(mesh)`: her düğüm en kötü elemanının değerini alır. `PartStudyResult.NodeQuality` çözümle gelir.
+- Sonuçlarda **Ağ kalitesi** çipi. Ölçek her ağ için 0–1; düşük değer kırmızı, emniyet katsayısındaki gibi. Tabloda en kötü değer yazar.
+
+**Doğrulama.** `MeshQualityTests.TheQualityMapGivesEachNodeItsWorstElement`:
+
+- Delikli plakada her düğüm, elemanlarının en kötüsünden büyük değildir.
+- Haritanın en küçüğü, özetin en kötü değeridir.
+- İğne gibi ince hücrelerin bütün düğümleri 0,1'in altındadır.
+
+Görüntü `--fault study:quality` ile alındı. contrast, layout, frame ve token denetimleri temiz.
+
 ## Duran fiziğin uyuması {#fizik-uyku}
 
 Yol haritasında: `fizik-uyku`.

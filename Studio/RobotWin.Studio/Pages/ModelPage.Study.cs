@@ -319,6 +319,7 @@ namespace RobotWin.Studio.Pages
             "life" => (_lifeCycle == "reversed" ? r.LifeReversed : r.LifePulsating).Select(n => Math.Min(LifeTop, Math.Log10(Math.Max(1, n)))).ToArray(),
             "set" when r.PermanentDisplacement.Length == r.Displacement.Length => Enumerable.Range(0, r.Nodes.Length).Select(r.PermanentAt).ToArray(),   // [fem-plastik]
             "residual" when r.ResidualVonMises.Length == r.VonMises.Length => r.ResidualVonMises,
+            "quality" when r.NodeQuality.Length == r.Nodes.Length => r.NodeQuality,   // [fem-ag-iyilestirme]
             _ => r.VonMises,
         };
 
@@ -326,7 +327,7 @@ namespace RobotWin.Studio.Pages
         private (double Factor, string Unit) PlotUnit() => _plot switch
         {
             "disp" or "set" => _dispUnit == "µm" ? (1e6, "µm") : (1e3, "mm"),
-            "sf" or "life" => (1.0, string.Empty),
+            "sf" or "life" or "quality" => (1.0, string.Empty),
             _ => _stressUnit == "kPa" ? (1e-3, "kPa") : _stressUnit == "Pa" ? (1.0, "Pa") : (1e-6, "MPa"),
         };
 
@@ -345,6 +346,7 @@ namespace RobotWin.Studio.Pages
 
         private (double Lo, double Hi) OwnRange(PartStudyResult r)
         {
+            if (_plot == "quality") return (0, 1);   // [fem-ag-iyilestirme] one scale for every mesh: 1 regular, 0 flat
             var (f, _) = PlotUnit();
             var v = PlotValues(r);
             double hi = _plot == "life" ? LifeTop : v.Length > 0 ? v.Max() * f : 1;
@@ -421,9 +423,9 @@ namespace RobotWin.Studio.Pages
             var (f, unit) = PlotUnit();
             var v = PlotValues(r);
             if (v.Length == 0) return string.Empty;
-            double x = _plot is "sf" or "life" ? v.Min() : v.Max() * f;
+            double x = _plot is "sf" or "life" or "quality" ? v.Min() : v.Max() * f;
             if (_plot == "life") return Lang.T("en kısa ömür") + " " + Cycles(x);
-            string name = _plot switch { "disp" => "en büyük yer değiştirme", "sf" => "en düşük emniyet katsayısı", "set" => "en büyük kalıcı şekil", "residual" => "en yüksek artık gerilme", _ => "en yüksek von Mises" };
+            string name = _plot switch { "disp" => "en büyük yer değiştirme", "sf" => "en düşük emniyet katsayısı", "quality" => "en kötü ağ kalitesi", "set" => "en büyük kalıcı şekil", "residual" => "en yüksek artık gerilme", _ => "en yüksek von Mises" };
             return Lang.T(name) + " " + x.ToString(x >= 100 ? "0" : "0.###", CultureInfo.CurrentCulture) + (unit.Length > 0 ? " " + unit : string.Empty);
         }
 
@@ -452,7 +454,7 @@ namespace RobotWin.Studio.Pages
                 var d = new Vec3(shown[3 * n], shown[3 * n + 1], shown[3 * n + 2]) * scale;
                 geo.Positions.Add(new Point3D((p.X + d.X) * 1000, (p.Y + d.Y) * 1000, (p.Z + d.Z) * 1000));
                 double u = (values[n] * f - lo) / (hi - lo);
-                if (_plot is "sf" or "life") u = 1 - u;   // a low safety factor, a short life is the danger: red
+                if (_plot is "sf" or "life" or "quality") u = 1 - u;   // a low safety factor, a short life, a flat element is the danger: red
                 geo.TextureCoordinates.Add(new Point(Math.Max(0.001, Math.Min(0.999, u)), 0.5));
                 i = geo.Positions.Count - 1;
                 index[n] = i;
@@ -494,6 +496,8 @@ namespace RobotWin.Studio.Pages
             if (!kept && _plot is "set" or "residual") _plot = "mises";
             var chips = new List<(string, string)> { ("mises", "von Mises"), ("disp", "Yer değiştirme"), ("sf", "Emniyet katsayısı"), ("life", "Ömür") };
             if (kept) chips.AddRange(new[] { ("set", "Kalıcı şekil"), ("residual", "Artık gerilme") });
+            if (r.NodeQuality.Length == r.Nodes.Length && r.Nodes.Length > 0) chips.Add(("quality", "Ağ kalitesi"));   // [fem-ag-iyilestirme]
+            else if (_plot == "quality") _plot = "mises";
             foreach (var (key, name) in chips)
             {
                 var chip = new System.Windows.Controls.Primitives.ToggleButton { Content = Lang.T(name), IsChecked = _plot == key, Style = (Style)FindResource("Chip"), Margin = new Thickness(0, 0, 4, 4) };
@@ -559,7 +563,7 @@ namespace RobotWin.Studio.Pages
             var legend = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
             for (int i = ResultBands.Colors.Length - 1; i >= 0; i--)
             {
-                int band = _plot is "sf" or "life" ? ResultBands.Colors.Length - 1 - i : i;
+                int band = _plot is "sf" or "life" or "quality" ? ResultBands.Colors.Length - 1 - i : i;
                 double from = lo + (hi - lo) * i / ResultBands.Colors.Length, to = lo + (hi - lo) * (i + 1) / ResultBands.Colors.Length;
                 var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 1) };
                 row.Children.Add(new Border { Width = 14, Height = 12, Background = new SolidColorBrush(ResultBands.Colors[band]), Margin = new Thickness(0, 0, 6, 0) });

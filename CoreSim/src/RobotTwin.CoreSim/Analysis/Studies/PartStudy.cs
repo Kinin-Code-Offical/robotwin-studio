@@ -210,6 +210,9 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         public int Iterations { get; set; }
         public double Residual { get; set; }
 
+        /// <summary>[fem-ag-iyilestirme] Each node's mesh quality (its worst element's scaled Jacobian or Jacobian ratio; 1 regular, under 0.1 poor).</summary>
+        public double[] NodeQuality { get; set; } = Array.Empty<double>();
+
         /// <summary>The fine mesh's convergence index (fraction); NaN when the mesh was not checked.</summary>
         public double MeshGci { get; set; } = double.NaN;
 
@@ -372,6 +375,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             if (!sol.Solver.Converged) result.Notes.Add("Çözücü istenen artığa inmedi: sonuçlar yaklaşık.");
             if (mesh.UnsnappedNodes > 0) result.Notes.Add($"{mesh.UnsnappedNodes} sınır düğümü eğri yüzeye taşınamadı (basamaklı kaldı).");
             var quality = mesh.Quality();   // [fem] d5-2
+            result.NodeQuality = quality.NodeQuality(mesh);   // [fem-ag-iyilestirme] the quality map
             result.Notes.Add(quality.Summary);
             if (quality.Warning is { } poor) result.Notes.Add(poor);
             foreach (string w in check.Warnings) result.Notes.Add(w);

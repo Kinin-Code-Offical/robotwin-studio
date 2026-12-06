@@ -36,6 +36,23 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// <summary>Elements past one limit or more.</summary>
         public int Poor { get; internal set; }
 
+        /// <summary>
+        /// [fem-ag-iyilestirme] Each element's quality: the lower of its scaled Jacobian and (curved) its Jacobian ratio, 1 for
+        /// a regular element, under <see cref="PoorScaledJacobian"/> poor, at or under 0 turned over (the quality map's values).
+        /// </summary>
+        public double[] Element { get; internal set; } = System.Array.Empty<double>();
+
+        /// <summary>[fem-ag-iyilestirme] Each node's quality: its worst element's (see <see cref="Element"/>).</summary>
+        public double[] NodeQuality(TetMesh mesh)
+        {
+            var q = new double[mesh.Nodes.Count];
+            for (int i = 0; i < q.Length; i++) q[i] = 1;
+            for (int e = 0; e < mesh.Elements.Count && e < Element.Length; e++)
+                foreach (int n in mesh.Elements[e])
+                    q[n] = System.Math.Min(q[n], Element[e]);
+            return q;
+        }
+
         /// <summary>The worst element's centre (mesh frame, m): the one with the lowest scaled Jacobian.</summary>
         public Vec3 WorstAt { get; internal set; }
 
@@ -77,7 +94,8 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// <summary>[fem] Every element's aspect ratio, scaled Jacobian and (T10) Jacobian ratio, summed up (see <see cref="MeshQuality"/>).</summary>
         public MeshQuality Quality()
         {
-            var q = new MeshQuality { Elements = Elements.Count, Curved = Order == 2, WorstAspect = 0 };
+            var q = new MeshQuality { Elements = Elements.Count, Curved = Order == 2, WorstAspect = 0, Element = new double[Elements.Count] };
+            int index = 0;
             double sumAspect = 0, worstSj = double.MaxValue, worstRatio = 1;
             int poor = 0;
             var corner = new Vec3[4];
@@ -121,6 +139,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     ratio = hi > 0 ? lo / hi : -1;
                 }
 
+                q.Element[index++] = Math.Min(sj, ratio);
                 sumAspect += double.IsInfinity(aspect) ? 0 : aspect;
                 q.WorstAspect = Math.Max(q.WorstAspect, aspect);
                 worstRatio = Math.Min(worstRatio, ratio);

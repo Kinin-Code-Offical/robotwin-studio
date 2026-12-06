@@ -11,7 +11,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
     /// [fem] The mesh's quality is measured element by element (YOL_HARITASI d5-2): a regular tetrahedron reads 1 on every
     /// measure, the grid's own Kuhn tetrahedra a little worse, and the meshes of round and holed parts, whose boundary
     /// nodes are moved onto the true surface, are checked for the slivers that move can make. A mesh of needle-thin cells
-    /// is called poor and says where.
+    /// is called poor and says where. [fem-ag-iyilestirme] The quality map gives each node its worst element's measure.
     /// </summary>
     public class MeshQualityTests
     {
@@ -68,6 +68,25 @@ namespace RobotTwin.CoreSim.Tests.Analysis
                 Assert.True(q.WorstScaledJacobian > 0, "no element is inverted");
                 Assert.True(q.WorstJacobianRatio > 0, "no curved element is folded");
             }
+        }
+
+        [Fact]
+        public void TheQualityMapGivesEachNodeItsWorstElement()
+        {
+            var mesh = TetMesh.FromSolid(Solid.Box(Vec3.Zero, new Vec3(0.03, 0.02, 0.01)).Minus(Solid.CylinderAt(new Vec3(0.015, 0.01, 0), 0.004, 1)), 0.002);
+            var q = Show("holed plate", mesh);
+            var map = q.NodeQuality(mesh);
+            Assert.Equal(q.Elements, q.Element.Length);
+            Assert.Equal(mesh.Nodes.Count, map.Length);
+            Assert.Equal(Math.Min(q.WorstScaledJacobian, q.WorstJacobianRatio), System.Linq.Enumerable.Min(q.Element), 12);
+            for (int e = 0; e < mesh.Elements.Count; e++)
+                foreach (int n in mesh.Elements[e]) Assert.True(map[n] <= q.Element[e]);
+            for (int n = 0; n < map.Length; n++) Assert.InRange(map[n], -1, 1);
+            // a node's value is one of its elements' own
+            Assert.Equal(System.Linq.Enumerable.Min(q.Element), System.Linq.Enumerable.Min(map), 12);
+            var slivers = TetMesh.Box(Vec3.Zero, new Vec3(0.02, 0.02, 0.002), 1, 1, 4);
+            var sq = slivers.Quality();
+            Assert.All(sq.NodeQuality(slivers), v => Assert.True(v < MeshQuality.PoorScaledJacobian));
         }
 
         [Fact]
