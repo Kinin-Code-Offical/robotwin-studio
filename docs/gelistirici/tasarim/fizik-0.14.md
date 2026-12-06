@@ -383,3 +383,28 @@ Yol haritasında: `fem-buyuk` (0.14, P2): geometrik doğrusal olmama, Newton–R
 **Uygulamada.** Dayanım analizinin statik türünde **Büyük yer değiştirme** anahtarı vardır (`PartStudy.LargeDisplacement`). Yükler on adımda konur. Yer değiştirme, düğümlerdeki Cauchy gerilmesi (σ = F·S·Fᵀ/det F, `ElasticModel.LargeStress`) ve onlardan çıkan emniyet katsayısı ile ömür, küçük yer değiştirmenin cevabının yerine geçer. Varsayım satırı da buna göre değişir. Test: `LargeDeflectionTests.AStudyWithLargeDisplacementFollowsTheElastica`. 60 × 4 × 1 mm PLA şerit 2·EI/L² ile 29,27 mm iner (elastika 29,61 mm); anahtar kapalıyken 39,28 mm.
 
 Durum: bitti.
+
+## Parçalar arası temas {#fem-temas}
+
+Yol haritasında: `fem-temas` (0.14, P2): sürtünmeli temas, cıvatalı bağlantının ön gerilmesi, geçme bağlantılar; Hertz %5 içinde, ön gerilmeli cıvatanın sıkıştırdığı plakalar.
+
+**Yapılan (7 Aralık).** `Analysis/Fem/ElasticModel.Contact.cs` ve `TetMesh.Combine`:
+
+- Düğümden yüzeye temas. Her bağımlı düğüm, parçanın yapıldığı halde ana yüzün en yakın noktasıyla eşlenir: yüzün kuadratik şekil fonksiyonları ve normali kullanılır (küçük kayma). Ana yüz katı bir düzlem de olabilir.
+- Boşluk g = g₀ + (u_s − Σ N_k u_k)·n ≥ 0, artırılmış Lagrange ile sağlanır. Her turda kapanan boşluklara ε = 10·E·h ceza konur, çarpanlar kuvvet olarak tutulur, ardından λ ← max(0, λ − ε·g). Bitiş: basan boşluklar kapalı ve açık olanların hiçbiri basmıyor. Değen düğüm (g = 0) baştan etkin sayılır.
+- İki ayrı ağ tek modelde birleşir; desen, elemanlara ek olarak her bağlantının düğümlerini kapsar.
+
+**Doğrulama.** `FemContactTests`:
+
+- Katı zemine basan blok basıncını tam geçirir (100,00 N / 100,00 N) ve zemine girmez.
+- Ayrı ağlanmış iki blok (yüz düğümleri eşleşmiyor) kuvvetin hepsini geçirir; alttakinin gerilmesi %7 içinde düzgün. Düğümden yüzeye temas eşleşmeyen ağlarda yama testini tam geçmez; tam geçiş için havan (mortar) yöntemi gerekir.
+
+**Denenen ve çıkarılan: sürtünme.** Coulomb sürtünmesi teğetsel cezayla denendi; normal kuvvete orantılı ceza ve kayan düğüme çapa gibi seçenekler de denendi. Yükün tek adımda konduğu bir çözümde kayma yola bağlı olduğundan durum yinelemesi ya çok yavaş oturdu ya da salındı; bir dayanaklı kayma durumu da statik olarak belirsiz kaldı. Doğrulanamayan kod gönderilmedi. Sürtünme, yükü adım adım koyan yarı-statik bir yolla gelecek.
+
+**Kalan.**
+
+- Sürtünme (yük adımlarıyla).
+- Ön gerilmeli cıvatanın sıkıştırdığı plakalar: cıvata ön yükü `ElasticModel.Bolts`'ta var, iki plakanın temasıyla birleştirilecek.
+- Hertz %5. Ağ üreticisi ızgara çizgileri boyunca incelttiği için temas yamasını yerel inceltmek bütün parçayı inceltiyor. Ana oturumun kararıyla Hertz, `fem-ag-iyilestirme`'nin yerel inceltmesinin doğrulaması olarak onunla birlikte kapanacak.
+
+Durum: kısmen.

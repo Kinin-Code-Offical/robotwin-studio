@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Contact between parts in FEM (fem-temas, part):** a frictionless node-to-surface contact solver (augmented Lagrangian, a quadratic face's own shape functions at the contact point). Two separately meshed parts can be combined into one model and pressed against each other or a rigid plane. A block on a rigid floor passes its pressure into it exactly without sinking into it. Two stacked blocks with unmatched meshes pass all of it across the joint, the stress uniform to 7 %. Still to come: friction, bolted plates, and Hertz with local mesh refinement.
 - **Topology optimisation in 3D (topoloji):** `analysis.topology` takes `nelz` to lay material out in a box of hexahedra (SIMP as Liu and Tovar's top3d), with loads and supports in z; the MBB beam's half as a slab meets the published plane compliance within 1 %.
 - **Large displacements in FEM (fem-buyuk):** a total Lagrangian solver (Green–Lagrange strain, Saint Venant–Kirchhoff stress, Newton on the consistent tangent with its geometric part, Crisfield's arc length past a load's peak).
   - A steel cantilever under a dead tip load of 2·EI/L² drops to the elastica's tip to 0.2 %.
