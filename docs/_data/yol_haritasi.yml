@@ -5610,8 +5610,12 @@ asamalar:
     ayrinti: 'Çevrim ve takvim yaşlanması, iç direncin artışı ve kapasitenin düşüşü.'
     alan: Devre ve PCB
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-06
+    commit: f426da49
+    kanit: 'Takvim kaybı t^0,75 (Arrhenius, dolu tutulunca hızlı), çevrim kaybı lityumda oluşumdan sayılan √(tam çevrim), nikel ve kurşunda doğrusal; direnç kayıpla büyür (%80''de 1,5 katı). Sabitler kimyaların tipik veri sayfası değerleri (lityum iyon 500 çevrimde %80, rafta yılda %2,5). Pilin geçmişi age_* parametreleriyle; koşu onu yaşlandırır, enerji defteri yaşın aldığını tutar. 500 çevrim yaşlı hücre yeninin yükünün %80''ini daha düşük gerilimde verir. BatteryAgeingTests'
     kim: Fizik oturumu
+    baglanti: gelistirici/tasarim/fizik-0.14.md
     dis: 'H C.13'
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
   - id: gurultu-analizi
