@@ -29,7 +29,7 @@ Output in `builds\installer\release\`: the setup and the `.rwpack` files. What t
 
 1. `dotnet publish` of the app for `win-x64`, framework-dependent, ReadyToRun, `-p:Version=<version>`.
 2. Lays out each component's folder in `builds\installer\components\<id>`: the app without `occt\`; the Open CASCADE bridge with its LGPL licence; this machine's .NET 10 runtime (host\fxr and the two shared frameworks of one version, with Microsoft's licence notes); the Arduino compiler, downloaded once into `builds\installer\arduino-ready` and proven by compiling a blink sketch.
-3. Compiles `Installer\setup.cpp` with MSVC (`cl /std:c++20 /O2 /MT`) and packs every component with it (`setup.exe --pack <folder> <file.rwpack>`: each file compressed with the Windows Compression API's LZMS, kept as is when that does not help). It writes the components' sizes and SHA-256 into `components.h` and compiles the setup again with them: a setup only installs its own release's files.
+3. Compiles `Installer\setup.cpp` with MSVC (`cl /std:c++20 /O2 /MT`) and packs every component with it (`setup.exe --pack <folder> <file.rwpack>`: each file compressed with the Windows Compression API's LZMS, kept as is when that does not help). It writes the components' sizes and SHA-256 into `components.h` and compiles the setup again with them: a setup only installs its own release's files. It writes each component's list of files beside it (`setup.exe --manifest`); with `-Previous <version>` (or `latest`) it puts only the files changed since that release's list into a delta pack (`setup.exe --delta`; a release without lists has its pack downloaded and listed, and a delta pack larger than 70% of the whole one is not made). `-CheckUpdate` installs the previous release with its own setup into a portable folder, updates it with this setup and checks that every file is this release's and each component either stayed as it was or came by its delta pack. The release and installer-check workflows run both with `-Previous latest`.
 4. Proves the result: the setup installs every component from the release folder into a portable folder (`/S /PORTABLE /TYPE=full /SOURCE=<release>`), and every file must arrive with its size. `-NoCheck` skips it.
 
 `-Repo owner/name` sets the GitHub repository the setup downloads from (the release workflow passes its own).
@@ -50,7 +50,7 @@ Then it downloads what it needs (WinHTTP: the system's proxy, redirects, a broke
 | `install.json` | the version, kind, components, language and where it went; the app reads it (the language is the default of users who start it for the first time) |
 | `install.log` | every installed file, under its component |
 
-An installation recorded in *Apps* (Windows) is found again: a newer setup updates it in place with the same kind and components (a full one gets every component of the new release), and *Apps → Modify* opens `Uninstall.exe /MODIFY`. So does **Settings → Updates → Change components…** in the app. The downloads are kept in `%TEMP%\RobotWinStudio-Setup-<version>` until the installation succeeds; the log of the last run is `%TEMP%\RobotWinStudio-Setup.log`.
+An installation recorded in *Apps* (Windows) is found again: a newer setup updates it in place with the same kind and components (a full one gets every component of the new release), and *Apps → Modify* opens `Uninstall.exe /MODIFY`. So does **Settings → Updates → Change components…** in the app. An update downloads only what it needs: a component whose pack is the one installed (most often .NET, the Arduino compiler and STEP / IGES support) stays as it is; a component with a delta pack from the installed release takes only its changed files. Before a delta pack is applied, every installed file it does not carry is compared with the pack's list (size, SHA-256); if one differs, the whole component is taken. All of it happens before the installation changes. The downloads are kept in `%TEMP%\RobotWinStudio-Setup-<version>` until the installation succeeds; the log of the last run is `%TEMP%\RobotWinStudio-Setup.log`.
 
 | Command line | |
 | --- | --- |
@@ -83,13 +83,15 @@ Offline installation: put the `.rwpack` files next to the setup (or anywhere, wi
 | --- | --- |
 | `RobotWinStudio-Setup-<version>.exe` | The Windows x64 installer: full, lite or custom; this user, all users or portable |
 | `RobotWinStudio-<version>-app.rwpack`, `-dotnet.rwpack`, `-arduino.rwpack`, `-occt.rwpack` | The components the setup downloads (or takes from its folder) |
+| `RobotWinStudio-<version>-<component>-from-<previous>.rwpack` | The files changed since the previous release and the component's whole list: the setup takes it when it updates that release |
+| `RobotWinStudio-<version>-<component>.files` | The component's files, each `sha256<TAB>size<TAB>path`; the next release's delta packs are made against it |
 | `RobotWinStudio-<version>-win-x64-portable.zip` | The full app as a folder: unzip and run |
 | `RobotWin-Headless-<version>-win-x64.zip` | Headless simulator and automation server, Windows |
 | `RobotWin-Headless-<version>-linux-x64.tar.gz` | Headless simulator and automation server, Linux (ESP32 boards run without firmware there: sketches compile to Windows DLLs) |
 | `RobotWinStudio-<version>-source.zip`, `.tar.gz` | The source at the tag |
 | `SHA256SUMS.txt` | SHA-256 of every file |
 
-The in-app updater downloads the setup and runs it on the installed copy (`/S /PASSIVE`, the same folder, kind and choices); the setup then downloads the components that copy has. For a release with components it shows the setup plus those components as the update's size. Releases up to 1.6 had two installers (the full one, plain or `-tam.exe`, and `-lite.exe`); the updater still recognises them.
+The in-app updater downloads the setup and runs it on the installed copy (`/S /PASSIVE`, the same folder, kind and choices); the setup then downloads the components that copy has. For a release with components it shows the setup plus those components as the update's size, a component with a delta pack from the installed version at that pack's size. Releases up to 1.6 had two installers (the full one, plain or `-tam.exe`, and `-lite.exe`); the updater still recognises them.
 
 ## Release checklist
 

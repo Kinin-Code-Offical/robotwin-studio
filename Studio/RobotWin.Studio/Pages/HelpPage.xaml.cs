@@ -867,7 +867,7 @@ namespace RobotWin.Studio.Pages
 
             var asset = UpdateLogic.SelectAsset(r, info.SelfContained, info.RuntimeAvailable);
             string date = r.PublishedAt?.ToLocalTime().ToString("d MMMM yyyy", RobotWin.Studio.Shell.Lang.Culture) ?? string.Empty;
-            string assetText = asset != null ? asset.Name + " · " + UpdateLogic.FormatSize(UpdateLogic.DownloadSize(r, asset, info)) : "Bu kopya için kurulum dosyası yok";
+            string assetText = asset != null ? asset.Name + " · " + UpdateLogic.FormatSize(UpdateLogic.DownloadSize(r, asset, info, um.CurrentVersion)) : "Bu kopya için kurulum dosyası yok";
             sp.Children.Add(new TextBlock { Text = r.DisplayVersion + (date.Length > 0 ? " · " + date : string.Empty) + " · " + assetText, Style = (Style)FindResource("Text.Caption"), Margin = new Thickness(0, 4, 0, 10), TextWrapping = TextWrapping.Wrap });
 
             var actions = new WrapPanel();

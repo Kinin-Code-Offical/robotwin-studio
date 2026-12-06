@@ -5088,8 +5088,9 @@ asamalar:
     alan: Kurulum
     oncelik: P2
     kim: Ana oturum
-    durum: yapilacak
-    not: '5 Aralık''ta kullanıcının paylaştığı kurulum değerlendirmesinden eklendi.'
+    durum: bitti
+    tarih: 2026-12-06
+    not: '6 Aralık: paketi kurulu olanla aynı bileşen olduğu gibi kalır (install.json "packs"); her sürüm önceki sürümden bu yana değişen dosyaları bileşen başına bir fark paketinde taşır (tam listesiyle), kurulum taşınmayan her kurulu dosyayı listeyle (boyut, SHA-256) karşılaştırmadan değiştirmez, biri tutmazsa bileşenin tamamını alır; yarım kalan güncelleme önceki sürüme döner. Yerel denetim: iki yapay sürümle 15 durum; CI''da kurulum denetimi son sürümü kurup fark paketleriyle günceller. 5 Aralık''ta kullanıcının paylaştığı kurulum değerlendirmesinden eklendi.'
   - id: kurulum-yan-yana
     baslik: 'Birden çok sürüm yan yana'
     ayrinti: 'Eski bir çözücü sürümüyle sonuçları karşılaştırmak için iki sürüm aynı bilgisayarda kurulu durabilir; ayarlar ve kullanıcı kütüphanesi ortak, her sürüm kendi klasöründe; Başlat menüsünde sürümüyle.'

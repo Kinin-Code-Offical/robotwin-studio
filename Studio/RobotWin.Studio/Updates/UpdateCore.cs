@@ -183,7 +183,34 @@ namespace RobotWin.Studio.Updates
         public bool IsInstaller => Name.StartsWith("RobotWinStudio-Setup-", StringComparison.OrdinalIgnoreCase) && Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>[setup] A component the one setup installs ("RobotWinStudio-1.7.0-dotnet.rwpack"; releases from 1.7 on).</summary>
-        public bool IsComponent => Name.StartsWith("RobotWinStudio-", StringComparison.OrdinalIgnoreCase) && Name.EndsWith(".rwpack", StringComparison.OrdinalIgnoreCase);
+        public bool IsComponent => IsPack && DeltaFrom == null;
+
+        private bool IsPack => Name.StartsWith("RobotWinStudio-", StringComparison.OrdinalIgnoreCase) && Name.EndsWith(".rwpack", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// [kurulum-delta] A component's files that changed since an earlier release, which the setup takes when it updates
+        /// that release ("RobotWinStudio-0.14.0-app-from-0.13.0.rwpack"): that release's version, else null.
+        /// </summary>
+        public string? DeltaFrom
+        {
+            get
+            {
+                int at = IsPack ? Name.LastIndexOf("-from-", StringComparison.OrdinalIgnoreCase) : -1;
+                return at > 0 ? Name.Substring(at + 6, Name.Length - ".rwpack".Length - at - 6) : null;
+            }
+        }
+
+        /// <summary>[kurulum-delta] The component a delta pack updates ("app").</summary>
+        public string? DeltaComponent
+        {
+            get
+            {
+                if (DeltaFrom == null) return null;
+                string stem = Name.Substring(0, Name.LastIndexOf("-from-", StringComparison.OrdinalIgnoreCase));
+                int dash = stem.LastIndexOf('-');
+                return dash > 0 && dash < stem.Length - 1 ? stem.Substring(dash + 1).ToLowerInvariant() : null;
+            }
+        }
 
         /// <summary>The component's id: what follows the version in its name ("app", "dotnet", "arduino", "occt").</summary>
         public string? ComponentId
@@ -459,13 +486,21 @@ namespace RobotWin.Studio.Updates
 
         /// <summary>
         /// [setup] What updating this copy downloads: the setup and, from a release with components, the components the
-        /// copy has (a full one all of them).
+        /// copy has (a full one all of them); [kurulum-delta] a component that has a delta pack from the installed version
+        /// (<paramref name="installed"/>) comes as that.
         /// </summary>
-        public static long DownloadSize(ReleaseInfo release, ReleaseAsset setup, InstallInfo info)
+        public static long DownloadSize(ReleaseInfo release, ReleaseAsset setup, InstallInfo info, SemVersion? installed = null)
         {
             if (!release.HasComponents) return setup.Size;
             bool all = info.Kind == "full" || (info.Kind.Length == 0 && info.SelfContained);
-            return setup.Size + release.Assets.Where(a => a.IsComponent && (all || info.Components.Contains(a.ComponentId ?? string.Empty))).Sum(a => a.Size);
+            long size = setup.Size;
+            foreach (var a in release.Assets.Where(a => a.IsComponent && (all || info.Components.Contains(a.ComponentId ?? string.Empty))))
+            {
+                var delta = installed == null ? null : release.Assets.FirstOrDefault(d => d.DeltaComponent == a.ComponentId && installed.Equals(SemVersion.Parse(d.DeltaFrom)));
+                size += delta?.Size ?? a.Size;
+            }
+
+            return size;
         }
 
         /// <summary>

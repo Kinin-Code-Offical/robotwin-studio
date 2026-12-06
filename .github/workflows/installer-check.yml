@@ -29,12 +29,15 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Setup and its components
+      - name: Setup and its components, and an update of the latest release by them
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $version = "0.0.$env:GITHUB_RUN_NUMBER"
           "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append
-          powershell -ExecutionPolicy Bypass -File ./tools/build-installer.ps1 -Version $version -Repo $env:GITHUB_REPOSITORY
+          # [kurulum-delta] delta packs against the latest release; its setup installs it, this one updates it
+          powershell -ExecutionPolicy Bypass -File ./tools/build-installer.ps1 -Version $version -Repo $env:GITHUB_REPOSITORY -Previous latest -CheckUpdate
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - name: Install as a user, self-test, uninstall

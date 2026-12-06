@@ -45,12 +45,15 @@ jobs:
 
       - name: Installer, its components and the portable app
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $version = "$env:TAG".TrimStart('v')
           "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append
           # One setup and the components it downloads from this release; the script ends by installing them all from
-          # its folder into a portable copy and checking every file.
-          powershell -ExecutionPolicy Bypass -File ./tools/build-installer.ps1 -Version $version -Repo $env:GITHUB_REPOSITORY
+          # its folder into a portable copy and checking every file. [kurulum-delta] With delta packs from the previous
+          # release, proven by updating that release's installation with them.
+          powershell -ExecutionPolicy Bypass -File ./tools/build-installer.ps1 -Version $version -Repo $env:GITHUB_REPOSITORY -Previous latest -CheckUpdate
           if ($LASTEXITCODE -ne 0) { exit 1 }
           New-Item -ItemType Directory -Force out | Out-Null
           Copy-Item builds/installer/release/* out/

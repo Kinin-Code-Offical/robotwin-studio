@@ -16,12 +16,20 @@
 #      Compression API), writes their sizes and SHA-256 into components.h and compiles the setup again with them
 #   4. proves the result: the setup installs every component from the release folder into a portable folder, and each
 #      file must arrive as it was (-NoCheck skips it)
+# [kurulum-delta] Every component's list of files is published beside its pack (RobotWinStudio-<version>-<id>.files:
+# "sha256<TAB>size<TAB>path" lines). With -Previous <version> (or "latest", the newest published release) each component
+# also gets a pack of the files that changed since that release (RobotWinStudio-<version>-<id>-from-<previous>.rwpack):
+# an update from it takes that instead of the whole component. -CheckUpdate proves it: the previous release's setup
+# installs it into a portable folder, this setup updates it from the release folder, and every file must be this one's.
 # Usage:  powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 [-Version 0.13.0] [-Repo owner/name] [-NoArduino]
+#                     [-Previous 0.13.0|latest [-CheckUpdate]]
 param(
     [string]$Version = "0.13.0",
     [string]$Repo = "Kinin-Code-Offical/robotwin-studio",
     [switch]$NoArduino,
     [switch]$NoCheck,
+    [string]$Previous = "",
+    [switch]$CheckUpdate,
     [string]$ArduinoCliUrl = "https://downloads.arduino.cc/arduino-cli/arduino-cli_latest_Windows_64bit.zip",
     [string]$AvrCore = "1.8.6"
 )
@@ -153,8 +161,12 @@ if (-not ($languages | Where-Object { $_.Id -eq 'tr' })) { $languages += [pscust
 
 function Write-Components($entries) {
     $lines = @('#pragma once', "#define RW_REPO L`"$Repo`"", 'static const ComponentInfo Components[] =', '{')
-    foreach ($e in $entries) { $lines += "    { L`"$($e.Id)`", L`"$($e.File)`", $($e.Size)ULL, $($e.Installed)ULL, $($e.Files)u, $($e.Longest)u, `"$($e.Sha256)`" }," }
-    $lines += '    { nullptr, nullptr, 0, 0, 0, 0, nullptr }', '};', 'static const LanguageInfo Languages[] =', '{'
+    foreach ($e in $entries) {
+        # [kurulum-delta] the delta pack against the previous release, when there is one
+        $d = if ($e.PSObject.Properties['Delta']) { "L`"$($e.Delta)`", L`"$($e.DeltaFrom)`", $($e.DeltaSize)ULL, `"$($e.DeltaSha256)`"" } else { "nullptr, nullptr, 0, nullptr" }
+        $lines += "    { L`"$($e.Id)`", L`"$($e.File)`", $($e.Size)ULL, $($e.Installed)ULL, $($e.Files)u, $($e.Longest)u, `"$($e.Sha256)`", $d },"
+    }
+    $lines += '    { nullptr, nullptr, 0, 0, 0, 0, nullptr, nullptr, nullptr, 0, nullptr }', '};', 'static const LanguageInfo Languages[] =', '{'
     foreach ($l in $languages) { $lines += "    { L`"$($l.Id)`", L`"$($l.Name)`" }," }
     $lines += '    { nullptr, nullptr }', '};'
     [IO.File]::WriteAllLines((Join-Path $obj "components.h"), [string[]]$lines, (New-Object Text.UTF8Encoding $false))
@@ -202,10 +214,66 @@ foreach ($id in "app", "dotnet", "arduino", "occt") {
         Sha256 = (Get-FileHash -Algorithm SHA256 $target).Hash.ToLowerInvariant()
     }
 }
+# [kurulum-delta] Each component's list, and against the previous release a pack of only what changed since it.
+foreach ($e in $entries) {
+    $p = Start-Process -FilePath $packer -ArgumentList "--manifest", "`"$(Join-Path $release $e.File)`"", "`"$(Join-Path $release "RobotWinStudio-$Version-$($e.Id).files")`"" -Wait -PassThru -NoNewWindow
+    if ($p.ExitCode -ne 0) { throw "$($e.Id) listesi yazılamadı ($($p.ExitCode))" }
+}
+$prev = ""
+if ($Previous -eq "latest") {
+    # the newest published release other than this one (a release run again for its own tag finds the one before)
+    try {
+        $headers = if ($env:GH_TOKEN) { @{ Authorization = "Bearer $env:GH_TOKEN" } } else { @{} }
+        $rels = Invoke-RestMethod -UseBasicParsing -Headers $headers "https://api.github.com/repos/$Repo/releases?per_page=20"
+        $found = @($rels | Where-Object { -not $_.draft -and -not $_.prerelease -and $_.tag_name.TrimStart('v') -ne $Version })
+        if ($found.Count -gt 0) { $prev = $found[0].tag_name.TrimStart('v') }
+    }
+    catch { Write-Host "  son sürüm bulunamadı: fark paketi yok ($($_.Exception.Message))" }
+}
+elseif ($Previous) { $prev = $Previous.TrimStart('v') }
+if ($prev -eq $Version) { $prev = "" }
+if ($prev) {
+    $prevDir = Join-Path $obj "previous-$prev"
+    New-Item -ItemType Directory -Force $prevDir | Out-Null
+    $from = "https://github.com/$Repo/releases/download/v$prev"
+    foreach ($e in $entries) {
+        $list = Join-Path $prevDir "RobotWinStudio-$prev-$($e.Id).files"
+        if (-not (Test-Path $list)) {
+            try { Invoke-WebRequest -UseBasicParsing "$from/RobotWinStudio-$prev-$($e.Id).files" -OutFile $list }
+            catch {
+                # a release before the lists: its pack, listed here
+                $pack = Join-Path $prevDir "RobotWinStudio-$prev-$($e.Id).rwpack"
+                try { Invoke-WebRequest -UseBasicParsing "$from/RobotWinStudio-$prev-$($e.Id).rwpack" -OutFile $pack }
+                catch { Write-Host "  $($e.Id): $prev sürümünde yok, fark paketi yok"; continue }
+                $p = Start-Process -FilePath $packer -ArgumentList "--manifest", "`"$pack`"", "`"$list`"" -Wait -PassThru -NoNewWindow
+                Remove-Item -Force $pack
+                if ($p.ExitCode -ne 0) { throw "$prev $($e.Id) listesi yazılamadı ($($p.ExitCode))" }
+            }
+        }
+        $delta = "RobotWinStudio-$Version-$($e.Id)-from-$prev.rwpack"
+        $target = Join-Path $release $delta
+        $p = Start-Process -FilePath $packer -ArgumentList "--delta", "`"$(Join-Path $parts $e.Id)`"", "`"$list`"", "`"$target`"" -Wait -PassThru -NoNewWindow
+        if ($p.ExitCode -ne 0) { throw "$($e.Id) fark paketi yapılamadı ($($p.ExitCode))" }
+        $size = (Get-Item $target).Length
+        if ($size -gt 0.7 * $e.Size) {
+            # most of it changed: the whole pack is the update
+            Remove-Item -Force $target
+            Write-Host "  $($e.Id): $prev sürümünden bu yana çoğu değişmiş, fark paketi yok"
+            continue
+        }
+        $e | Add-Member -NotePropertyName Delta -NotePropertyValue $delta
+        $e | Add-Member -NotePropertyName DeltaFrom -NotePropertyValue $prev
+        $e | Add-Member -NotePropertyName DeltaSize -NotePropertyValue $size
+        $e | Add-Member -NotePropertyName DeltaSha256 -NotePropertyValue (Get-FileHash -Algorithm SHA256 $target).Hash.ToLowerInvariant()
+    }
+}
 Write-Components $entries
 $setup = Join-Path $release "RobotWinStudio-Setup-$Version.exe"
 Build-Setup $setup
-foreach ($e in $entries) { "  {0,-44} {1,8:N1} MB  ({2} dosya, kurulunca {3:N0} MB)" -f $e.File, ($e.Size / 1MB), $e.Files, ($e.Installed / 1MB) | Write-Host }
+foreach ($e in $entries) {
+    "  {0,-44} {1,8:N1} MB  ({2} dosya, kurulunca {3:N0} MB)" -f $e.File, ($e.Size / 1MB), $e.Files, ($e.Installed / 1MB) | Write-Host
+    if ($e.PSObject.Properties['Delta']) { "  {0,-44} {1,8:N1} MB  ({2} sürümünden güncelleme)" -f $e.Delta, ($e.DeltaSize / 1MB), $e.DeltaFrom | Write-Host }
+}
 "  {0,-44} {1,8:N2} MB" -f (Split-Path -Leaf $setup), ((Get-Item $setup).Length / 1MB) | Write-Host
 
 if (-not $NoCheck) {
@@ -227,4 +295,39 @@ if (-not $NoCheck) {
     foreach ($f in "Uninstall.exe", "install.json", "install.log") { if (-not (Test-Path (Join-Path $check $f))) { throw "Denetim: $f yazılmadı" } }
     "  $count dosya doğru kuruldu ({0:N0} MB)" -f (((Get-ChildItem $check -Recurse -File | Measure-Object -Property Length -Sum).Sum) / 1MB) | Write-Host
     Remove-Item -Recurse -Force $check
+}
+
+if ($CheckUpdate -and $prev) {
+    # [kurulum-delta] The previous release as a user has it (its own setup, from GitHub), updated by this setup from the
+    # release folder: every file must be this release's, each component kept or brought by its delta pack.
+    Write-Host "Denetim: $prev sürümü kuruluyor, bu sürüme güncelleniyor…"
+    $upd = Join-Path $obj "update-check"
+    if (Test-Path $upd) { Remove-Item -Recurse -Force $upd }
+    $old = Join-Path $obj "RobotWinStudio-Setup-$prev.exe"
+    Invoke-WebRequest -UseBasicParsing "https://github.com/$Repo/releases/download/v$prev/RobotWinStudio-Setup-$prev.exe" -OutFile $old
+    $p = Start-Process -FilePath $old -ArgumentList "/S", "/PORTABLE", "/TYPE=full", "/NOUSERLANG", "`"/D=$upd`"" -Wait -PassThru
+    if ($p.ExitCode -ne 0) { throw "$prev kurulamadı ($($p.ExitCode)); günlük: $env:TEMP\RobotWinStudio-Setup.log" }
+    $report = Join-Path $obj "update-report.json"
+    $p = Start-Process -FilePath $setup -ArgumentList "/S", "/PORTABLE", "/TYPE=full", "/NOUSERLANG", "`"/SOURCE=$release`"", "`"/D=$upd`"", "`"/REPORT=$report`"" -Wait -PassThru
+    if ($p.ExitCode -ne 0) { throw "Güncelleme denetimi başarısız ($($p.ExitCode)); günlük: $env:TEMP\RobotWinStudio-Setup.log" }
+    $count = 0
+    foreach ($e in $entries) {
+        $src = Join-Path $parts $e.Id
+        foreach ($f in Get-ChildItem $src -Recurse -File) {
+            $rel = $f.FullName.Substring($src.Length + 1)
+            $t = Join-Path $upd $rel
+            if (-not (Test-Path -LiteralPath $t) -or (Get-FileHash -LiteralPath $t).Hash -ne (Get-FileHash -LiteralPath $f.FullName).Hash) { throw "Güncelleme denetimi: $rel bu sürümün değil" }
+            $count++
+        }
+    }
+    $parts2 = (Get-Content -Raw $report | ConvertFrom-Json).components
+    foreach ($e in $entries) {
+        $r = $parts2 | Where-Object { $_.id -eq $e.Id }
+        $how = if ($r.source -eq "kept") { "olduğu gibi kaldı" } elseif ($r.delta) { "fark paketiyle" } else { "tam paketle" }
+        "  {0,-8} {1}" -f $e.Id, $how | Write-Host
+        if ($e.PSObject.Properties['Delta'] -and $r.source -ne "kept" -and -not $r.delta) { throw "Güncelleme denetimi: $($e.Id) fark paketini kullanmadı" }
+    }
+    "  $count dosya bu sürümün" | Write-Host
+    Remove-Item -Recurse -Force $upd
+    Remove-Item -Force $old
 }

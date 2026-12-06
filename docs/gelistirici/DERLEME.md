@@ -39,7 +39,7 @@ powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 -Version 0.13
 
 1. Uygulamayı `win-x64` için çerçeveye bağımlı, ReadyToRun olarak `dotnet publish` eder (`-p:Version=<sürüm>`).
 2. Her bileşenin klasörünü `builds\installer\components\<id>` içinde dizer: `occt\` olmadan uygulama; LGPL lisansıyla Open CASCADE köprüsü; bu makinenin .NET 10 çalışma zamanı (host\fxr ve aynı sürümden iki paylaşılan çatı, Microsoft'un lisans notlarıyla); bir kez `builds\installer\arduino-ready` içine indirilip bir blink çizimi derlenerek denenen Arduino derleyicisi.
-3. `Installer\setup.cpp`'yi MSVC ile derler (`cl /std:c++20 /O2 /MT`) ve her bileşeni onunla paketler (`setup.exe --pack <klasör> <dosya.rwpack>`: her dosya Windows Sıkıştırma API'sinin LZMS'iyle sıkıştırılır, işe yaramazsa olduğu gibi kalır). Bileşenlerin boyutlarını ve SHA-256 özetlerini `components.h`'ye yazar ve kurulum programını onlarla yeniden derler: bir kurulum programı yalnız kendi sürümünün dosyalarını kurar.
+3. `Installer\setup.cpp`'yi MSVC ile derler (`cl /std:c++20 /O2 /MT`) ve her bileşeni onunla paketler (`setup.exe --pack <klasör> <dosya.rwpack>`: her dosya Windows Sıkıştırma API'sinin LZMS'iyle sıkıştırılır, işe yaramazsa olduğu gibi kalır). Bileşenlerin boyutlarını ve SHA-256 özetlerini `components.h`'ye yazar ve kurulum programını onlarla yeniden derler: bir kurulum programı yalnız kendi sürümünün dosyalarını kurar. Her bileşenin dosya listesini (`setup.exe --manifest`) yanına yazar; `-Previous <sürüm>` (ya da `latest`) ile o sürümün listesine göre yalnız değişen dosyaları bir fark paketine koyar (`setup.exe --delta`; önceki sürümün listesi yoksa paketi indirilip listelenir, fark paketi tam paketin %70'inden büyükse yapılmaz). `-CheckUpdate` önceki sürümü kendi kurulum programıyla taşınabilir bir klasöre kurar, bu kurulum programıyla günceller ve her dosyanın bu sürümün olduğunu, her bileşenin ya olduğu gibi kaldığını ya da fark paketiyle geldiğini denetler. Sürüm ve kurulum denetimi iş akışları ikisini de `-Previous latest` ile çalıştırır.
 4. Sonucu kanıtlar: kurulum programı her bileşeni sürüm klasöründen taşınabilir bir klasöre kurar (`/S /PORTABLE /TYPE=full /SOURCE=<sürüm klasörü>`) ve her dosya boyutuyla gelmelidir. `-NoCheck` bunu atlar.
 
 `-Repo sahip/ad`, kurulum programının indirdiği GitHub deposunu belirler (sürüm iş akışı kendi deposunu verir).
@@ -60,7 +60,7 @@ Sonra gerekeni indirir (WinHTTP: sistemin vekil sunucusu, yönlendirmeler, kopan
 | `install.json` | sürüm, tür, bileşenler, dil ve nereye kurulduğu; uygulama onu okur (dil, uygulamayı ilk kez açan kullanıcıların varsayılanıdır) |
 | `install.log` | kurulan her dosya, bileşeninin altında |
 
-Windows *Uygulamalar* listesine kaydedilmiş bir kurulum yeniden bulunur: yeni bir kurulum programı onu aynı tür ve bileşenlerle yerinde günceller (tam kurulum yeni sürümün bütün bileşenlerini alır), *Uygulamalar → Değiştir* de `Uninstall.exe /MODIFY`'ı açar. Uygulamadaki **Ayarlar → Güncellemeler → Bileşenleri değiştir…** de öyle. İndirilenler kurulum başarıyla bitene kadar `%TEMP%\RobotWinStudio-Setup-<sürüm>` içinde tutulur; son çalışmanın günlüğü `%TEMP%\RobotWinStudio-Setup.log`'dur.
+Windows *Uygulamalar* listesine kaydedilmiş bir kurulum yeniden bulunur: yeni bir kurulum programı onu aynı tür ve bileşenlerle yerinde günceller (tam kurulum yeni sürümün bütün bileşenlerini alır), *Uygulamalar → Değiştir* de `Uninstall.exe /MODIFY`'ı açar. Uygulamadaki **Ayarlar → Güncellemeler → Bileşenleri değiştir…** de öyle. Güncelleme yalnız gerekeni indirir: paketi kurulu olanla aynı bileşen (çoğu zaman .NET, Arduino derleyicisi ve STEP / IGES desteği) olduğu gibi kalır; önceki sürümden yapılmış fark paketi olan bileşen yalnız değişen dosyalarını alır. Fark paketi uygulanmadan önce, taşımadığı her kurulu dosya paketin listesiyle (boyut, SHA-256) karşılaştırılır; biri tutmazsa bileşenin tamamı alınır. Hepsi kurulum değişmeden önce olur. İndirilenler kurulum başarıyla bitene kadar `%TEMP%\RobotWinStudio-Setup-<sürüm>` içinde tutulur; son çalışmanın günlüğü `%TEMP%\RobotWinStudio-Setup.log`'dur.
 
 | Komut satırı | |
 | --- | --- |
@@ -93,6 +93,8 @@ Pencere Windows'un uygulamalar için açık ya da koyu ayarını (başlık çubu
 | --- | --- |
 | `RobotWinStudio-Setup-<sürüm>.exe` | Windows x64 kurulum programı: tam, hafif ya da özel; bu kullanıcı, tüm kullanıcılar ya da taşınabilir |
 | `RobotWinStudio-<sürüm>-app.rwpack`, `-dotnet.rwpack`, `-arduino.rwpack`, `-occt.rwpack` | Kurulum programının indirdiği (ya da klasöründen aldığı) bileşenler |
+| `RobotWinStudio-<sürüm>-<bileşen>-from-<önceki>.rwpack` | Önceki sürümden bu yana değişen dosyalar ve bileşenin tam listesi: o sürümü güncelleyen kurulum bunu alır |
+| `RobotWinStudio-<sürüm>-<bileşen>.files` | Bileşenin dosyaları, her biri `sha256<TAB>boyut<TAB>yol`; sonraki sürümün fark paketi buna göre yapılır |
 | `RobotWinStudio-<sürüm>-win-x64-portable.zip` | Kurulumsuz tam uygulama klasörü: açın ve çalıştırın |
 | `RobotWin-Headless-<sürüm>-win-x64.zip` | Ekransız simülatör ve otomasyon sunucusu, Windows |
 | `RobotWin-Headless-<sürüm>-linux-x64.tar.gz` | Ekransız simülatör ve otomasyon sunucusu, Linux (ESP32 kartları orada yazılımsız çalışır: çizimler Windows DLL'ine derlenir) |

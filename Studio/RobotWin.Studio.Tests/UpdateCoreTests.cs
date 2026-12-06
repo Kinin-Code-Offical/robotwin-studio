@@ -334,6 +334,41 @@ public class UpdateSelectionTests
         Assert.Equal(120, UpdateLogic.DownloadSize(Both, legacy, new InstallInfo()));
     }
 
+    // [kurulum-delta] a release with delta packs from 1.6.0: the changed files of app, and of dotnet nothing but the list
+    private static readonly ReleaseInfo WithDeltas = SizedDeltas(Release("v1.7.0", assets: new[]
+    {
+        "RobotWinStudio-Setup-1.7.0.exe", "RobotWinStudio-1.7.0-app.rwpack", "RobotWinStudio-1.7.0-dotnet.rwpack",
+        "RobotWinStudio-1.7.0-app-from-1.6.0.rwpack", "RobotWinStudio-1.7.0-dotnet-from-1.6.0.rwpack", "RobotWinStudio-1.7.0-app.files", "SHA256SUMS.txt"
+    }));
+
+    private static ReleaseInfo SizedDeltas(ReleaseInfo r)
+    {
+        foreach (var a in r.Assets)
+            a.Size = a.Name.EndsWith("-app-from-1.6.0.rwpack") ? 7 : a.Name.EndsWith("-dotnet-from-1.6.0.rwpack") ? 1 : a.Name.EndsWith("-app.rwpack") ? 50 : a.Name.EndsWith("-dotnet.rwpack") ? 60 : a.Name.EndsWith(".exe") ? 1 : 30;
+        return r;
+    }
+
+    [Fact]
+    public void DeltaPacksAreNotComponents()
+    {
+        Assert.Equal(new[] { "app", "dotnet" }, WithDeltas.Assets.Where(a => a.IsComponent).Select(a => a.ComponentId).ToArray());
+        var app = WithDeltas.Assets.Single(a => a.Name == "RobotWinStudio-1.7.0-app-from-1.6.0.rwpack");
+        Assert.Equal("1.6.0", app.DeltaFrom);
+        Assert.Equal("app", app.DeltaComponent);
+        Assert.Null(WithDeltas.Assets.Single(a => a.Name == "RobotWinStudio-1.7.0-app.rwpack").DeltaFrom);
+    }
+
+    [Fact]
+    public void AnUpdateFromTheDeltasReleaseDownloadsTheChangedFiles()
+    {
+        var setup = UpdateLogic.SelectAsset(WithDeltas, false, true)!;
+        var full = new InstallInfo { Kind = "full", Components = new[] { "app", "dotnet" } };
+        Assert.Equal(1 + 7 + 1, UpdateLogic.DownloadSize(WithDeltas, setup, full, SemVersion.Parse("1.6.0")));
+        // from another release (or not known): the whole components
+        Assert.Equal(1 + 50 + 60, UpdateLogic.DownloadSize(WithDeltas, setup, full, SemVersion.Parse("1.5.0")));
+        Assert.Equal(1 + 50 + 60, UpdateLogic.DownloadSize(WithDeltas, setup, full));
+    }
+
     [Fact]
     public void TheCopysContentsInALine()
     {

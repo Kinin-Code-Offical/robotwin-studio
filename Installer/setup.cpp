@@ -22,6 +22,10 @@
 //                                              (/DRYRUN: fetched and checked only)
 //   setup.exe --help | /?                      these switches and this release's components
 //   setup.exe --pack <dir> <out.rwpack>        build time: packs a component's folder
+//   setup.exe --manifest <pack> <out.files>   build time: a pack's files, one "sha256<TAB>size<TAB>path" line each
+//   setup.exe --delta <dir> <earlier.files> <out.rwpack>
+//                                              build time: [kurulum-delta] the files of <dir> that differ from an
+//                                              earlier release's list, the whole new list as its first entry
 //   Uninstall.exe [/S]                         removes the installation (the setup copies itself there)
 //   Uninstall.exe /MODIFY                      the wizard on the installed copy: add or remove components
 //
@@ -31,6 +35,11 @@
 //
 // .rwpack: "RWPACK01", u32 count, then per file { u16 n, wchar path[n], u64 size, u64 stored, byte data[stored] };
 // stored < size: LZMS (Windows Compression API), stored == size: as is.
+//
+// [kurulum-delta] An update leaves a component whose pack is the very one installed (install.json "packs") as it is.
+// An update from the release a component's delta pack was made against takes that pack instead of the whole one: the
+// installed files it does not carry are checked against its list first (size, SHA-256), and one that differs takes
+// the whole pack, all before the installation changes.
 
 #define UNICODE
 #define _UNICODE
@@ -57,6 +66,7 @@
 #include <fstream>
 #include <functional>
 #include <iterator>
+#include <map>
 #include <mutex>
 #include <set>
 #include <string>
@@ -89,6 +99,11 @@ struct ComponentInfo
     unsigned files;
     unsigned longest;               // [uzun-yol] the longest path it needs under the install folder (characters)
     const char* sha256;             // lower-case hex
+    // [kurulum-delta] the files that changed since one earlier release, packed alone (null when there is none)
+    const wchar_t* delta;           // its release asset
+    const wchar_t* deltaFrom;       // the release it updates (its version)
+    unsigned long long deltaSize;   // bytes of the delta .rwpack
+    const char* deltaSha256;
 };
 
 struct LanguageInfo
@@ -527,6 +542,7 @@ struct PartReport
     std::wstring id, source;
     std::string sha256;
     bool verified = false;
+    bool delta = false;   // [kurulum-delta] only its changed files came
     size_t files = 0;
 };
 
@@ -610,7 +626,7 @@ static std::wstring SourceUrl(const Options& o)
 
 // A copy of the component's file at hand (right size; its SHA-256 is checked before use): the /SOURCE folder, else
 // this setup's folder (an offline install) or the download cache.
-static fs::path FindLocal(const ComponentInfo& c, const Options& o)
+static fs::path FindLocalFile(const wchar_t* file, uint64_t size, const Options& o)
 {
     std::vector<fs::path> dirs;
     if (!o.source.empty() && !IsUrl(o.source)) dirs.push_back(o.source);
@@ -623,12 +639,14 @@ static fs::path FindLocal(const ComponentInfo& c, const Options& o)
     for (auto& d : dirs)
     {
         std::error_code ec;
-        fs::path p = d / c.file;
-        if (fs::is_regular_file(p, ec) && fs::file_size(p, ec) == c.size) return p;
+        fs::path p = d / file;
+        if (fs::is_regular_file(p, ec) && fs::file_size(p, ec) == size) return p;
     }
 
     return {};
 }
+
+static fs::path FindLocal(const ComponentInfo& c, const Options& o) { return FindLocalFile(c.file, c.size, o); }
 
 static std::wstring DotNetRegistered()
 {
@@ -668,6 +686,7 @@ struct Previous
     Kind kind = Kind::Full;
     Where where = Where::User;
     std::set<std::wstring> parts;
+    std::map<std::wstring, std::string> packs;   // [kurulum-delta] each component's pack (SHA-256) as installed
 };
 
 static std::wstring RegisteredDir(HKEY root)
@@ -697,6 +716,11 @@ static Previous ReadPrevious(const fs::path& dir)
         p.lang = Lower(JsonText(json, "language"));
         std::wstring type = JsonText(json, "type"), where = JsonText(json, "where");
         for (auto& c : JsonStrings(json, "components")) p.parts.insert(Lower(c));
+        for (auto& e : JsonStrings(json, "packs"))   // [kurulum-delta] "id:sha256"
+        {
+            size_t colon = e.find(L':');
+            if (colon != std::wstring::npos) p.packs[Lower(e.substr(0, colon))] = Utf8(e.substr(colon + 1));
+        }
         p.kind = type == L"lite" ? Kind::Lite : type == L"custom" ? Kind::Custom : Kind::Full;
         p.where = where == L"allusers" ? Where::AllUsers : where == L"portable" ? Where::Portable : Where::User;
         return p;
@@ -806,6 +830,74 @@ static std::string Sha256(const fs::path& p)
 
     BCryptCloseAlgorithmProvider(alg, 0);
     return hex;
+}
+
+// [kurulum-delta] SHA-256 of bytes in memory, lower-case hex.
+static std::string Sha256Bytes(const char* data, size_t n)
+{
+    BCRYPT_ALG_HANDLE alg = nullptr;
+    BCRYPT_HASH_HANDLE h = nullptr;
+    std::string hex;
+    if (!BCRYPT_SUCCESS(BCryptOpenAlgorithmProvider(&alg, BCRYPT_SHA256_ALGORITHM, nullptr, 0))) return hex;
+    if (BCRYPT_SUCCESS(BCryptCreateHash(alg, &h, nullptr, 0, nullptr, 0, 0)))
+    {
+        bool ok = true;
+        for (size_t at = 0; ok && at < n;)
+        {
+            ULONG part = (ULONG)std::min<size_t>(n - at, (size_t)1 << 30);
+            ok = BCRYPT_SUCCESS(BCryptHashData(h, (PUCHAR)(data + at), part, 0));
+            at += part;
+        }
+
+        UCHAR out[32];
+        if (ok && BCRYPT_SUCCESS(BCryptFinishHash(h, out, 32, 0)))
+        {
+            static const char* digits = "0123456789abcdef";
+            for (UCHAR b : out)
+            {
+                hex += digits[b >> 4];
+                hex += digits[b & 15];
+            }
+        }
+
+        BCryptDestroyHash(h);
+    }
+
+    BCryptCloseAlgorithmProvider(alg, 0);
+    return hex;
+}
+
+// [kurulum-delta] A component's files, one "sha256<TAB>size<TAB>path" line each (UTF-8): published beside its pack, and
+// a delta pack's first entry (under this name, which no file of a component has).
+static const wchar_t* ListEntry = L"!rwmanifest";
+
+struct ListedFile
+{
+    std::wstring rel;
+    std::string sha;
+    uint64_t size = 0;
+};
+
+static std::string ListLine(const std::string& sha, uint64_t size, const std::wstring& rel) { return sha + "\t" + std::to_string(size) + "\t" + Utf8(rel) + "\n"; }
+
+// The list by the lower-case path.
+static std::map<std::wstring, ListedFile> ParseList(const std::string& text)
+{
+    std::map<std::wstring, ListedFile> list;
+    for (size_t i = 0; i < text.size();)
+    {
+        size_t e = text.find('\n', i);
+        if (e == std::string::npos) e = text.size();
+        std::string line = text.substr(i, e - i);
+        i = e + 1;
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        size_t a = line.find('\t'), b = a == std::string::npos ? a : line.find('\t', a + 1);
+        if (b == std::string::npos) continue;
+        ListedFile f{ Wide(line.substr(b + 1)), line.substr(0, a), std::strtoull(line.c_str() + a + 1, nullptr, 10) };
+        if (f.sha.size() == 64 && SafeRelative(f.rel)) list[Lower(f.rel)] = f;
+    }
+
+    return list;
 }
 
 // ============================================================================ download (WinHTTP: proxies, redirects, resume)
@@ -1003,28 +1095,36 @@ private:
 
 // ============================================================================ pack (build time) and unpack
 
-static int Pack(const std::wstring& dir, const std::wstring& out)
+struct PackEntry
 {
-    struct Entry
-    {
-        std::wstring rel;
-        fs::path full;
-        uint64_t size = 0;
-        std::vector<char> data;
-        bool ok = true;
-    };
+    std::wstring rel;
+    fs::path full;
+    uint64_t size = 0;
+    std::vector<char> data;
+    bool ok = true;
+    bool preset = false;   // [kurulum-delta] its bytes are given (a delta pack's list), not read from a file
+    std::string bytes;
+};
 
-    std::vector<Entry> files;
+// The files of a folder, by their paths.
+static std::vector<PackEntry> FilesOf(const std::wstring& dir)
+{
+    std::vector<PackEntry> files;
     std::error_code ec;
     for (auto& e : fs::recursive_directory_iterator(dir, ec))
         if (e.is_regular_file()) files.push_back({ fs::relative(e.path(), dir).wstring(), e.path() });
-    if (ec || files.empty())
-    {
-        fwprintf(stderr, L"nothing to pack in %ls\n", dir.c_str());
-        return 2;
-    }
+    if (ec) files.clear();
+    std::sort(files.begin(), files.end(), [](const PackEntry& a, const PackEntry& b) { return Lower(a.rel) < Lower(b.rel); });
+    return files;
+}
 
-    std::sort(files.begin(), files.end(), [](const Entry& a, const Entry& b) { return Lower(a.rel) < Lower(b.rel); });
+static int WritePack(std::vector<PackEntry>& files, const std::wstring& out)
+{
+    std::stable_sort(files.begin(), files.end(), [](const PackEntry& a, const PackEntry& b)
+    {
+        if (a.rel == ListEntry || b.rel == ListEntry) return a.rel == ListEntry && b.rel != ListEntry;   // the list first
+        return Lower(a.rel) < Lower(b.rel);
+    });
     std::atomic<size_t> next{ 0 };
     unsigned threads = std::max(1u, std::min(16u, std::thread::hardware_concurrency()));
     std::vector<std::thread> pool;
@@ -1036,9 +1136,10 @@ static int Pack(const std::wstring& dir, const std::wstring& out)
             if (!CreateCompressor(COMPRESS_ALGORITHM_LZMS, nullptr, &c)) c = nullptr;
             for (size_t i; (i = next++) < files.size();)
             {
-                Entry& f = files[i];
+                PackEntry& f = files[i];
                 std::string raw;
-                if (!ReadBytes(f.full, raw))
+                if (f.preset) raw = f.bytes;
+                else if (!ReadBytes(f.full, raw))
                 {
                     f.ok = false;
                     continue;
@@ -1092,6 +1193,87 @@ static int Pack(const std::wstring& dir, const std::wstring& out)
     return 0;
 }
 
+static int Pack(const std::wstring& dir, const std::wstring& out)
+{
+    auto files = FilesOf(dir);
+    if (files.empty())
+    {
+        fwprintf(stderr, L"nothing to pack in %ls\n", dir.c_str());
+        return 2;
+    }
+
+    return WritePack(files, out);
+}
+
+static std::wstring ForEachEntry(const fs::path& pack, const std::function<bool(const std::wstring&, const char*, uint64_t)>& each);
+
+// [kurulum-delta] --manifest: a pack's files with their SHA-256 and size (a release's list, or an earlier one's).
+static int List(const std::wstring& pack, const std::wstring& out)
+{
+    std::string text;
+    std::wstring err = ForEachEntry(pack, [&](const std::wstring& rel, const char* data, uint64_t size)
+    {
+        if (rel != ListEntry) text += ListLine(Sha256Bytes(data, (size_t)size), size, rel);
+        return true;
+    });
+    if (!err.empty())
+    {
+        fwprintf(stderr, L"%ls\n", err.c_str());
+        return 3;
+    }
+
+    if (!WriteBytes(out, text)) return 5;
+    wprintf(L"list: %ls\n", out.c_str());
+    return 0;
+}
+
+// [kurulum-delta] --delta: the files of a component's folder that are not in an earlier release's list as they are
+// (new, or changed), with the folder's whole list first. Its files that the earlier release had and this one has not
+// are the ones the list leaves out; the setup removes them as it removes any previous installation's leftover.
+static int Delta(const std::wstring& dir, const std::wstring& earlier, const std::wstring& out)
+{
+    std::string text;
+    if (!ReadBytes(earlier, text))
+    {
+        fwprintf(stderr, L"cannot read %ls\n", earlier.c_str());
+        return 2;
+    }
+
+    auto before = ParseList(text);
+    auto files = FilesOf(dir);
+    if (files.empty())
+    {
+        fwprintf(stderr, L"nothing to pack in %ls\n", dir.c_str());
+        return 2;
+    }
+
+    std::string list;
+    std::vector<PackEntry> changed;
+    for (auto& f : files)
+    {
+        std::string raw;
+        if (!ReadBytes(f.full, raw))
+        {
+            fwprintf(stderr, L"cannot read %ls\n", f.full.c_str());
+            return 4;
+        }
+
+        std::string sha = Sha256Bytes(raw.data(), raw.size());
+        list += ListLine(sha, raw.size(), f.rel);
+        auto it = before.find(Lower(f.rel));
+        if (it == before.end() || it->second.sha != sha || it->second.size != raw.size()) changed.push_back(f);
+    }
+
+    size_t n = changed.size();
+    PackEntry head;
+    head.rel = ListEntry;
+    head.preset = true;
+    head.bytes = list;
+    changed.push_back(head);
+    wprintf(L"%zu of %zu files new or changed since the earlier list\n", n, files.size());
+    return WritePack(changed, out);
+}
+
 // [uzun-yol] No path longer than this opens here: the setup writes without "\\?\", and avr-gcc reaches its own headers
 // as "bin\..\lib\gcc\avr\<version>\..\..\..\..\avr\…" (measured: 258 characters work, 259 do not).
 static const size_t LongestPath = 258;
@@ -1138,8 +1320,8 @@ static bool SetAside(const fs::path& dir, const fs::path& backup, const std::wst
     return MoveFileExW(from.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
 }
 
-static std::wstring Unpack(const fs::path& pack, const fs::path& dir, std::vector<std::wstring>& installed, const std::function<void(const std::wstring&, uint64_t)>& done,
-                           const fs::path& backup = fs::path())
+// Each entry of a pack in order, unpacked: each(path, bytes, size) returns false to stop. "" or what went wrong.
+static std::wstring ForEachEntry(const fs::path& pack, const std::function<bool(const std::wstring&, const char*, uint64_t)>& each)
 {
     std::wstring corrupt = Tx(L"bileşen dosyası bozuk: ", L"the component file is damaged: ") + pack.wstring();
     std::ifstream f(pack, std::ios::binary);
@@ -1189,6 +1371,20 @@ static std::wstring Unpack(const fs::path& pack, const fs::path& dir, std::vecto
             data = raw.data();
         }
 
+        if (!each(rel, data, size)) break;
+    }
+
+    CloseDecompressor(d);
+    return err;
+}
+
+static std::wstring Unpack(const fs::path& pack, const fs::path& dir, std::vector<std::wstring>& installed, const std::function<void(const std::wstring&, uint64_t)>& done,
+                           const fs::path& backup = fs::path())
+{
+    std::wstring err;
+    std::wstring read = ForEachEntry(pack, [&](const std::wstring& rel, const char* data, uint64_t size)
+    {
+        if (rel == ListEntry) return true;   // [kurulum-delta] a delta pack's list: read, not installed
         fs::path target = dir / rel;
         std::error_code ec;
         fs::create_directories(target.parent_path(), ec);
@@ -1198,15 +1394,14 @@ static std::wstring Unpack(const fs::path& pack, const fs::path& dir, std::vecto
             err = target.wstring().size() >= LongestPath
                 ? Tx(L"yazılamadı, yolu çok uzun: ", L"could not write, its path is too long: ") + target.wstring()
                 : Tx(L"yazılamadı (dosya kullanımda olabilir): ", L"could not write (the file may be in use): ") + target.wstring();
-            break;
+            return false;
         }
 
         installed.push_back(rel);
         done(rel, size);
-    }
-
-    CloseDecompressor(d);
-    return err;
+        return true;
+    });
+    return !read.empty() ? read : err;
 }
 
 // ============================================================================ install
@@ -1485,6 +1680,9 @@ static void WriteRecord(const Options& o, const std::vector<const ComponentInfo*
     j += "  \"language\": \"" + JsonEscape(lang) + "\",\n";
     j += "  \"where\": \"" + Utf8(WhereId(o.where)) + "\",\n";
     j += "  \"source\": \"" + JsonEscape(from) + "\",\n";
+    j += "  \"packs\": [";   // [kurulum-delta] what each component's files are: its pack of this release
+    for (size_t i = 0; i < parts.size(); i++) j += (i ? ", \"" : "\"") + JsonEscape(parts[i]->id) + ":" + std::string(parts[i]->sha256) + "\"";
+    j += "],\n";
     j += "  \"installed\": \"" + NowIso() + "\"\n}\n";
     WriteBytes(fs::path(o.dir) / L"install.json", j);
 }
@@ -1506,41 +1704,57 @@ static std::wstring Install(const Options& o)
     bool sourceFolder = !o.source.empty() && !IsUrl(o.source);
     std::wstring base = SourceUrl(o);
     fs::path cache = CacheDir();
+    std::vector<std::pair<std::wstring, std::vector<std::wstring>>> sections;
+    std::vector<std::wstring> previous = ReadLog(dir, &sections);
+    // What stays as it is: changing the components (/MODIFY) of this very version leaves the ones that stay; an update
+    // leaves a component whose pack is the very one installed ([kurulum-delta]: the runtime, the Arduino compiler and the
+    // CAD bridge seldom change). Any other run installs every chosen component again (an update, or a repair). An
+    // update from the release a component's delta pack was made against takes that pack: only the changed files come.
+    std::vector<const std::vector<std::wstring>*> kept(parts.size(), nullptr);
+    std::vector<char> viaDelta(parts.size(), 0);
+    if (prev.recorded)
+    {
+        for (size_t i = 0; i < parts.size(); i++)
+        {
+            const ComponentInfo& c = *parts[i];
+            if (!prev.parts.count(c.id)) continue;
+            const std::vector<std::wstring>* files = nullptr;
+            for (auto& sec : sections)
+            {
+                if (sec.first != c.id || sec.second.empty()) continue;
+                std::error_code ec;
+                bool whole = std::all_of(sec.second.begin(), sec.second.end(), [&](const std::wstring& r) { return SafeRelative(r) && fs::exists(dir / r, ec); });
+                if (whole) files = &sec.second;
+            }
+
+            if (!files) continue;
+            auto installedPack = prev.packs.find(c.id);
+            bool samePack = prev.version != AppVersion && installedPack != prev.packs.end() && installedPack->second == c.sha256;
+            if ((o.modify && prev.version == AppVersion) || samePack) kept[i] = files;
+            else if (c.delta && prev.version == c.deltaFrom) viaDelta[i] = 1;
+        }
+    }
+
     std::vector<fs::path> local(parts.size());
     uint64_t download = 0, unpacked = 0;
     for (size_t i = 0; i < parts.size(); i++)
     {
-        local[i] = FindLocal(*parts[i], o);
+        if (kept[i]) continue;
+        const ComponentInfo& c = *parts[i];
+        if (viaDelta[i])
+        {
+            local[i] = FindLocalFile(c.delta, c.deltaSize, o);
+            if (local[i].empty() && sourceFolder) viaDelta[i] = 0;   // a folder without it: the whole pack from the folder
+        }
+
+        if (!viaDelta[i]) local[i] = FindLocal(c, o);
         if (local[i].empty())
         {
-            if (sourceFolder) return PartName(parts[i]->id) + Tx(L": dosya klasörde yok: ", L": the file is not in the folder: ") + (fs::path(o.source) / parts[i]->file).wstring();
-            download += parts[i]->size;
+            if (sourceFolder) return PartName(c.id) + Tx(L": dosya klasörde yok: ", L": the file is not in the folder: ") + (fs::path(o.source) / c.file).wstring();
+            download += viaDelta[i] ? c.deltaSize : c.size;
         }
 
-        unpacked += parts[i]->installed;
-    }
-
-    std::vector<std::pair<std::wstring, std::vector<std::wstring>>> sections;
-    std::vector<std::wstring> previous = ReadLog(dir, &sections);
-    // Changing the components (/MODIFY) of this very version leaves the ones that stay as they are: only what is
-    // added is fetched. Any other run installs every chosen component again (an update, or a repair).
-    std::vector<const std::vector<std::wstring>*> kept(parts.size(), nullptr);
-    if (o.modify && prev.recorded && prev.version == AppVersion)
-    {
-        for (size_t i = 0; i < parts.size(); i++)
-        {
-            if (!prev.parts.count(parts[i]->id)) continue;
-            for (auto& sec : sections)
-            {
-                if (sec.first != parts[i]->id || sec.second.empty()) continue;
-                std::error_code ec;
-                bool whole = std::all_of(sec.second.begin(), sec.second.end(), [&](const std::wstring& r) { return SafeRelative(r) && fs::exists(dir / r, ec); });
-                if (whole) kept[i] = &sec.second;
-            }
-
-            if (kept[i] && local[i].empty()) download -= parts[i]->size;
-            if (kept[i]) unpacked -= parts[i]->installed;
-        }
+        unpacked += c.installed;
     }
 
     uint64_t existing = 0;
@@ -1567,17 +1781,20 @@ static std::wstring Install(const Options& o)
     auto dlFraction = [&](uint64_t bytes) { return 0.02 + (download > 0 ? dlShare * (double)bytes / (double)download : 0.0); };
     Http http;
     std::vector<fs::path> packs(parts.size());
-    for (size_t i = 0; i < parts.size(); i++)
+    // One component's file (its whole pack, or its delta pack), from where it is at hand or downloaded, checked.
+    auto fetch = [&](size_t i) -> std::wstring
     {
         const ComponentInfo& c = *parts[i];
-        std::wstring name = PartName(c.id), nth = L" " + std::to_wstring(i + 1) + L"/" + std::to_wstring(parts.size()) + L": ";
-        if (kept[i]) continue;
+        const wchar_t* file = viaDelta[i] ? c.delta : c.file;
+        uint64_t fileSize = viaDelta[i] ? c.deltaSize : c.size;
+        std::string fileSha = viaDelta[i] ? c.deltaSha256 : c.sha256;
+        std::wstring name = PartName(c.id) + (viaDelta[i] ? Tx(L" (değişen dosyaları)", L" (its changed files)") : L""), nth = L" " + std::to_wstring(i + 1) + L"/" + std::to_wstring(parts.size()) + L": ";
         if (!local[i].empty())
         {
             Report(Tx(L"Doğrulanıyor", L"Verifying") + nth + name, local[i].wstring(), dlFraction(fetched));
             PartState(indexOf(&c), Tx(L"Doğrulanıyor (SHA-256)…", L"Verifying (SHA-256)…"));
             std::string have = Sha256(local[i]);
-            if (have == c.sha256)
+            if (have == fileSha)
             {
                 PartState(indexOf(&c), Tx(L"Eldeki dosya · ", L"File at hand · ") + shaText(have));
                 packs[i] = local[i];
@@ -1585,26 +1802,27 @@ static std::wstring Install(const Options& o)
                 r.source = local[i].wstring();
                 r.sha256 = have;
                 r.verified = true;
+                r.delta = viaDelta[i] != 0;
                 Note(L"✓ " + name + Tx(L" (eldeki dosya: ", L" (file at hand: ") + local[i].parent_path().wstring() + L")");
-                continue;
+                return std::wstring();
             }
 
             if (sourceFolder) return name + Tx(L": klasördeki dosya bu sürümün değil (SHA-256 tutmuyor): ", L": the file in the folder is not this release's (SHA-256 mismatch): ") + local[i].wstring();
             Note(name + Tx(L": eldeki dosya bu sürümün değil; indiriliyor", L": the file at hand is not this release's; downloading"));
             if (SamePath(local[i].parent_path(), cache)) DeleteFileW(local[i].c_str());
-            download += c.size;
+            download += fileSize;
         }
 
         if (g_cancel) return Cancelled();
         std::error_code ec;
         fs::create_directories(cache, ec);
-        fs::path target = cache / c.file;
-        std::wstring url = base + c.file;
+        fs::path target = cache / file;
+        std::wstring url = base + file;
         Trace(L"GET " + url);
         for (int pass = 0;; pass++)
         {
             PartState(indexOf(&c), Tx(L"İniyor", L"Downloading"));
-            std::wstring err = http.Get(url, target, c.size, [&](uint64_t have, double rate)
+            std::wstring err = http.Get(url, target, fileSize, [&](uint64_t have, double rate)
             {
                 // [kurulum-ilerleme] the whole run's bytes, share and time left; the component's own beneath
                 uint64_t all = fetched + have;
@@ -1613,21 +1831,22 @@ static std::wstring Install(const Options& o)
                 if (rate > 0) detail += L" · " + SizeText(rate) + Tx(L"/sn", L"/s") + L" · " + TimeLeft((double)(download > all ? download - all : 0) / rate);
                 if (g_paused) detail += Tx(L" · duraklatıldı", L" · paused");
                 Report(Tx(L"İndiriliyor", L"Downloading") + nth + name, detail, dlFraction(all));
-                std::wstring line = name + L" · " + SizeText((double)have) + L" / " + SizeText((double)c.size);
-                if (rate > 0) line += L" · " + TimeLeft((double)(c.size > have ? c.size - have : 0) / rate);
-                PartProgress(c.size > 0 ? (double)have / (double)c.size : 1.0, line);
+                std::wstring line = name + L" · " + SizeText((double)have) + L" / " + SizeText((double)fileSize);
+                if (rate > 0) line += L" · " + TimeLeft((double)(fileSize > have ? fileSize - have : 0) / rate);
+                PartProgress(fileSize > 0 ? (double)have / (double)fileSize : 1.0, line);
             });
             if (!err.empty()) return g_cancel ? Cancelled() : name + L": " + err;
-            Report(Tx(L"Doğrulanıyor", L"Verifying") + nth + name, L"SHA-256", dlFraction(fetched + c.size));
+            Report(Tx(L"Doğrulanıyor", L"Verifying") + nth + name, L"SHA-256", dlFraction(fetched + fileSize));
             PartState(indexOf(&c), Tx(L"Doğrulanıyor (SHA-256)…", L"Verifying (SHA-256)…"));
             std::string got = Sha256(target);
-            if (got == c.sha256)
+            if (got == fileSha)
             {
                 PartState(indexOf(&c), Tx(L"İndirildi · ", L"Downloaded · ") + shaText(got));
                 auto& r = ReportOf(c.id);   // [kurulum-rapor]
                 r.source = url;
                 r.sha256 = got;
                 r.verified = true;
+                r.delta = viaDelta[i] != 0;
                 break;
             }
             DeleteFileW(target.c_str());
@@ -1635,9 +1854,71 @@ static std::wstring Install(const Options& o)
             Note(name + Tx(L": indirilen dosya bozuk; yeniden indiriliyor", L": the download was damaged; downloading it again"));
         }
 
-        fetched += c.size;
+        fetched += fileSize;
         packs[i] = target;
-        Note(L"✓ " + name + Tx(L" indirildi (", L" downloaded (") + SizeText((double)c.size) + L")");
+        Note(L"✓ " + name + Tx(L" indirildi (", L" downloaded (") + SizeText((double)fileSize) + L")");
+        return std::wstring();
+    };
+
+    for (size_t i = 0; i < parts.size(); i++)
+    {
+        if (kept[i]) continue;
+        std::wstring err = fetch(i);
+        if (!err.empty()) return err;
+    }
+
+    // 1b. [kurulum-delta] A delta pack carries only what changed: every installed file it does not carry must be the one
+    // of the release it was made against, as its list says (size, SHA-256). One that is not (changed, damaged, missing)
+    // takes the whole pack instead. All before the installation changes.
+    std::vector<std::vector<std::wstring>> unchanged(parts.size());
+    for (size_t i = 0; i < parts.size(); i++)
+    {
+        if (!viaDelta[i]) continue;
+        const ComponentInfo& c = *parts[i];
+        std::wstring name = PartName(c.id);
+        PartState(indexOf(&c), Tx(L"Kurulu dosyalar denetleniyor (SHA-256)…", L"Checking the installed files (SHA-256)…"));
+        Report(Tx(L"Kurulu dosyalar denetleniyor: ", L"Checking the installed files: ") + name, L"SHA-256", dlFraction(fetched));
+        std::map<std::wstring, ListedFile> list;
+        std::set<std::wstring> carried;
+        std::wstring why = ForEachEntry(packs[i], [&](const std::wstring& rel, const char* data, uint64_t size)
+        {
+            if (rel == ListEntry) list = ParseList(std::string(data, (size_t)size));
+            else carried.insert(Lower(rel));
+            return true;
+        });
+        if (why.empty() && list.empty()) why = Tx(L"değişen dosyaların listesi yok", L"its list of files is missing");
+        for (auto& k : carried)
+            if (why.empty() && !list.count(k)) why = Tx(L"listede olmayan bir dosya taşıyor", L"it carries a file its list does not name");
+        for (auto& [key, f] : list)
+        {
+            if (!why.empty() || g_cancel) break;
+            if (carried.count(key)) continue;
+            std::error_code ec;
+            fs::path p = dir / f.rel;
+            if (!fs::is_regular_file(p, ec) || fs::file_size(p, ec) != f.size || Sha256(p) != f.sha) why = Tx(L"kurulu dosya beklenen sürümün değil: ", L"an installed file is not the expected release's: ") + f.rel;
+            else unchanged[i].push_back(f.rel);
+        }
+
+        if (g_cancel) return Cancelled();
+        if (why.empty())
+        {
+            Note(L"✓ " + name + L": " + std::to_wstring(unchanged[i].size()) + Tx(L" kurulu dosya değişmemiş, ", L" installed files unchanged, ")
+                 + std::to_wstring(carried.size()) + Tx(L" dosya yenileniyor", L" files renewed"));
+            continue;
+        }
+
+        Note(name + L": " + why + Tx(L"; bileşenin tamamı alınıyor", L"; taking the whole component"));
+        viaDelta[i] = 0;
+        unchanged[i].clear();
+        local[i] = FindLocal(c, o);
+        if (local[i].empty())
+        {
+            if (sourceFolder) return name + Tx(L": dosya klasörde yok: ", L": the file is not in the folder: ") + (fs::path(o.source) / c.file).wstring();
+            download += c.size;
+        }
+
+        std::wstring err = fetch(i);
+        if (!err.empty()) return err;
     }
 
     if (g_cancel) return Cancelled();
@@ -1696,6 +1977,7 @@ static std::wstring Install(const Options& o)
 
             return name + L": " + err;
         }
+        installed.insert(installed.end(), unchanged[i].begin(), unchanged[i].end());   // [kurulum-delta] the files that did not change
         Note(L"✓ " + name + Tx(L" kuruldu", L" installed"));
         PartState(indexOf(parts[i]), Tx(L"Kuruldu · ", L"Installed · ") + std::to_wstring(installed.size() - firstOf[i]) + Tx(L" dosya", L" files"));
     }
@@ -2764,7 +3046,7 @@ static void WriteReport(const Options& o, bool ok, const std::wstring& error)
         first = false;
         j += "    { \"id\": \"" + JsonEscape(c->id) + "\", \"file\": \"" + JsonEscape(c->file) + "\", \"size\": " + std::to_string(c->size)
            + ", \"sha256\": \"" + std::string(c->sha256) + "\", \"verified\": " + (r.verified ? "true" : "false")
-           + ", \"source\": \"" + JsonEscape(r.source) + "\", \"files\": " + std::to_string(r.files) + " }";
+           + ", \"source\": \"" + JsonEscape(r.source) + "\", \"delta\": " + (r.delta ? "true" : "false") + ", \"files\": " + std::to_string(r.files) + " }";
     }
 
     j += first ? "]\n}\n" : "\n  ]\n}\n";
@@ -2899,13 +3181,15 @@ static bool SaveWindowBitmap(HWND h, const std::wstring& path)
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
 {
     g_argv = CommandLineToArgvW(GetCommandLineW(), &g_argc);
-    if (g_argc >= 4 && _wcsicmp(g_argv[1], L"--pack") == 0)
+    bool pack = g_argc >= 4 && _wcsicmp(g_argv[1], L"--pack") == 0, list = g_argc >= 4 && _wcsicmp(g_argv[1], L"--manifest") == 0,
+         delta = g_argc >= 5 && _wcsicmp(g_argv[1], L"--delta") == 0;
+    if (pack || list || delta)
     {
         AttachConsole(ATTACH_PARENT_PROCESS);
         FILE* f;
         _wfreopen_s(&f, L"CONOUT$", L"w", stdout);
         _wfreopen_s(&f, L"CONOUT$", L"w", stderr);
-        return Pack(g_argv[2], g_argv[3]);
+        return pack ? Pack(g_argv[2], g_argv[3]) : list ? List(g_argv[2], g_argv[3]) : Delta(g_argv[2], g_argv[3], g_argv[4]);   // [kurulum-delta]
     }
 
     g_started = NowIso();   // [kurulum-rapor]
