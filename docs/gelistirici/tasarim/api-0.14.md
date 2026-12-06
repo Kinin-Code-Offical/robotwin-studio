@@ -439,6 +439,8 @@ katmanlarında (akım çizgisi, oklar) kapanma: gövdenin arkasında kalan kıs�
 
 ### Belge görüntüsü: kalan belgeler {#belge-goruntu-kalan}
 
+Durum: kısmen (6 Aralık). scope ve material_curve geldi. Kalan: ladder, fbd, drawing, assembly, pcb3d: çizicileri uygulamada, çekirdekte SVG çizicileri yazılmalı.
+
 `doc.render {kind: schematic|pcb|pcb3d|drawing|assembly|ladder|fbd|scope|material_curve, format: svg|png|pdf}`; şemada semboller
 kütüphanenin çizimiyle. Çiziciler çekirdekte (SVG), PNG çekirdeğin raster çizicisiyle, PDF çekirdeğin PDF yazıcısıyla.
 

@@ -5918,9 +5918,11 @@ asamalar:
     ayrinti: 'Şemanın PNG ve PDF''i, sembollerin kütüphane çizimiyle, PCB''nin PNG''si ve 3B görünümü, teknik resim, montaj, PLC (merdiven, FBD), osiloskop ve malzeme eğrisi.'
     alan: API ve Headless
     oncelik: P1
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Automation/ApiSession.Docs.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/DocRenderChartsTests.cs
     kim: Test ve API oturumu
-    not: 'belge-goruntu''nun 0.13''te kalan kısmı (6 Aralık).'
+    not: 'belge-goruntu''nun 0.13''te kalan kısmı (6 Aralık). 6 Aralık: doc.render scope (son analizin kanalları) ve material_curve (fiziğin aldığı gerilme–şekil değiştirme eğrisi), SVG ve PNG. Kalan: ladder, FBD, teknik resim, montaj resmi ve pcb3d; bunların çizicileri uygulamada (WPF), çekirdeğe SVG çizici olarak taşınmaları gerekiyor.'
   - id: ai-gorev-kalan
     baslik: 'Görevi uygulamada seçip izlemek'
     ayrinti: 'Bir görev dosyası uygulamada açılır, dünyası yüklenir, bölümler izlenir (getiri, başarı, son).'

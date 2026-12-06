@@ -19,11 +19,66 @@ namespace RobotTwin.CoreSim.Automation
     /// </summary>
     public sealed partial class ApiSession
     {
-        private static readonly string[] DocKinds = { "schematic", "pcb", "model" };
+        private static readonly string[] DocKinds = { "schematic", "pcb", "model", "scope", "material_curve" };
 
         private void AddDocMethods()
         {
-            Add("doc.render", "{kind: schematic|pcb|model, format?: svg|pdf|png, path?, page?, net?, part?, layers?[], side?: top|bottom, object?, view?: front|back|left|right|top|iso, width?, height?} → {kind, format, bytes, digest, path? | data, pages?, layers?}", DocRender);
+            Add("doc.render", "{kind: schematic|pcb|model|scope|material_curve, format?: svg|pdf|png, channels?[] (scope: the last analysis's), material? (material_curve), path?, page?, net?, part?, layers?[], side?: top|bottom, object?, view?: front|back|left|right|top|iso, width?, height?} → {kind, format, bytes, digest, path? | data, pages?, layers?}", DocRender);
+        }
+
+        private static readonly uint[] ScopeColours = { 0xBC4C00, 0x0969DA, 0x1A7F37, 0x8250DF, 0xBF3989, 0x57606A };
+
+        /// <summary>[belge-goruntu-kalan] The last analysis's channels on one chart (the first four when none are named).</summary>
+        private Analysis.Reports.OverlayChart ScopeChart(JsonObject? p, JsonObject extra)
+        {
+            var r = AnalysisOrThrow();
+            var names = J.StrList(p, "channels");
+            if (names.Count == 0) names = r.Channels.Channels.Take(4).Select(c => c.Name).ToList();
+            var t = r.Channels.TimeArray();
+            var chart = new Analysis.Reports.OverlayChart();
+            var units = new List<string>();
+            for (int i = 0; i < names.Count; i++)
+            {
+                var ch = r.Channels.Find(names[i]) ?? throw ApiException.Missing("channel", names[i], r.Channels.Channels.Select(c => c.Name));
+                chart.Lines.Add(new Analysis.Reports.OverlayChart.Series { Name = ch.Name, Time = t, Values = ch.ToArray(), Colour = ScopeColours[i % ScopeColours.Length] });
+                units.Add(ch.Unit);
+            }
+
+            chart.Title = string.Join(", ", names);
+            chart.Unit = units.Distinct().Count() == 1 ? units[0] : string.Empty;
+            extra["channels"] = new JsonArray(names.Select((n, i) => (JsonNode)new JsonObject { ["name"] = n, ["unit"] = units[i], ["colour"] = "#" + ScopeColours[i % ScopeColours.Length].ToString("X6") }).ToArray());
+            extra["samples"] = t.Length;
+            return chart;
+        }
+
+        /// <summary>
+        /// [belge-goruntu-kalan] A material's engineering stress–strain curve as the physics takes it: its measured points when
+        /// it has them, else elastic to the yield and hardening in a line to the ultimate at the elongation at break.
+        /// </summary>
+        private static Analysis.Reports.OverlayChart MaterialChart(JsonObject? p, JsonObject extra)
+        {
+            string name = J.ReqStr(p, "material");
+            if (!Mechanics.Materials.IsKnown(name) && Analysis.Fem.UserMaterials.Structural(name) == null)
+                throw ApiException.Missing("material", name, Mechanics.Materials.Names);
+            var m = Analysis.Fem.StructuralMaterial.For(name);
+            var points = m.StressStrain is { Count: > 1 } measured ? measured.ToList()
+                : new List<(double Strain, double Stress)> { (0, 0), (m.Yield / m.E, m.Yield), (m.Elongation, m.Ultimate) };
+            var chart = new Analysis.Reports.OverlayChart
+            {
+                Title = m.Name + " — stress–strain", Unit = "MPa", XUnit = "%"
+            };
+            chart.Lines.Add(new Analysis.Reports.OverlayChart.Series
+            {
+                Name = m.Name, Time = points.Select(x => x.Strain * 100).ToArray(), Values = points.Select(x => x.Stress / 1e6).ToArray(),
+                Colour = Analysis.Reports.OverlayChart.Simulated, Dots = m.StressStrain is { Count: > 1 }
+            });
+            extra["material"] = m.Name;
+            extra["measured"] = m.StressStrain is { Count: > 1 };
+            extra["e_gpa"] = J.N(m.E / 1e9);
+            extra["yield_mpa"] = J.N(m.Yield / 1e6);
+            extra["ultimate_mpa"] = J.N(m.Ultimate / 1e6);
+            extra["elongation"] = J.N(m.Elongation);
+            return chart;
         }
 
         private JsonNode DocRender(JsonObject? p)
@@ -77,6 +132,19 @@ namespace RobotTwin.CoreSim.Automation
                     bytes = format == "pdf" ? BoardPlot.Pdf(board, layers, options) : Encoding.UTF8.GetBytes(BoardPlot.Svg(board, layers, options));
                     extra["layers"] = new JsonArray(layers.Select(l => (JsonNode)l.Id).ToArray());
                     extra["available"] = new JsonArray(all.Select(l => (JsonNode)l.Id).ToArray());
+                    break;
+                }
+
+                case "scope":
+                case "material_curve":
+                {
+                    // [belge-goruntu-kalan] a chart: the last analysis's channels as a scope shows them, or a material's
+                    // stress–strain curve as the physics uses it
+                    if (format != "svg" && format != "png") Unsupported("svg or png");
+                    var chart = kind == "scope" ? ScopeChart(p, extra) : MaterialChart(p, extra);
+                    int cw = J.Int(p, "width") ?? 960, chh = J.Int(p, "height") ?? 400;
+                    if (cw < 200 || chh < 120 || cw > 4096 || chh > 4096) throw ApiException.BadParam("width", "200 … 4096 × 120 … 4096");
+                    bytes = format == "png" ? PngImage.Encode(chart.Pixels(cw, chh), cw, chh) : Encoding.UTF8.GetBytes(chart.Svg(cw, chh));
                     break;
                 }
 

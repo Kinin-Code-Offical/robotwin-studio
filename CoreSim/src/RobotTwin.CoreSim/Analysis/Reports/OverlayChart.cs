@@ -23,6 +23,9 @@ namespace RobotTwin.CoreSim.Analysis.Reports
 
         public string Title { get; set; } = string.Empty;
         public string Unit { get; set; } = string.Empty;
+
+        /// <summary>[belge-goruntu-kalan] The horizontal axis's unit ("s" for time; "%" for a strain).</summary>
+        public string XUnit { get; set; } = "s";
         public List<Series> Lines { get; } = new List<Series>();
 
         /// <summary>The simulation's spread: lower and upper values on <see cref="BandTime"/>.</summary>
@@ -90,8 +93,8 @@ namespace RobotTwin.CoreSim.Analysis.Reports
             void Label(double x, double y, string text, string anchor) =>
                 s.Append("<text x=\"").Append(F(x)).Append("\" y=\"").Append(F(y)).Append("\" font-family=\"sans-serif\" font-size=\"11\" fill=\"").Append(C(Text))
                  .Append("\" text-anchor=\"").Append(anchor).Append("\">").Append(System.Security.SecurityElement.Escape(text)).Append("</text>");
-            Label(left, height - 10, t0.ToString("G4", inv) + " s", "start");
-            Label(width - right, height - 10, t1.ToString("G4", inv) + " s", "end");
+            Label(left, height - 10, t0.ToString("G4", inv) + " " + XUnit, "start");
+            Label(width - right, height - 10, t1.ToString("G4", inv) + " " + XUnit, "end");
             Label(left - 4, top + 10, hi.ToString("G4", inv), "end");
             Label(left - 4, height - bottom, lo.ToString("G4", inv), "end");
             double kx = left;
