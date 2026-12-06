@@ -139,6 +139,26 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [enerji-momentum] The momentum books' mass side carries the same water: 60 °C water under a 10 °C lid for 3 s, what
+        /// it boiled and evaporated is in the air, the mist, the film, dripped back, mixed into the room or waiting, and the
+        /// books close to a millionth of a milligram; its momentum books close too.
+        /// </summary>
+        [Fact]
+        public void TheBooksCarryTheWaterThatSteamsOff()
+        {
+            var (w, _, _) = Glass("water", 60, true);
+            var p = Build(w);
+            for (int i = 0; i < 3000; i++) p.Advance(1e-3, null);
+            var m = p.MomentumBalance().Media.Single();
+            _out.WriteLine($"{m.StartMass * 1e3:F4} → {m.NowMass * 1e3:F4} g; made {m.VapourMade * 1e6:F3} mg (pending {m.VapourPending * 1e6:F3}, waiting {m.VapourWaiting * 1e6:F3}), air {m.VapourInAir * 1e6:F3}, mist {m.Mist * 1e6:F3}, film {m.Film * 1e6:F3}, dripped {m.Dripped * 1e6:F3}, mixed {m.MixedIntoRoom * 1e6:F3}, dried {m.Dried * 1e6:F3} mg; " +
+                           $"unbooked water {m.UnaccountedWater * 1e9:F4} µg, mass {m.UnaccountedMass * 1e9:F4} µg; momentum unbooked {m.Unaccounted.Length * 1e6:F3} of {m.Total * 1e6:F1} µN·s");
+            Assert.True(m.VapourMade > 1e-6, "it steams");
+            Assert.InRange(Math.Abs(m.UnaccountedWater), 0, 1e-12);
+            Assert.InRange(Math.Abs(m.UnaccountedMass), 0, 1e-12);
+            Assert.InRange(m.Unaccounted.Length, 0, 1e-3 * m.Total);
+        }
+
+        /// <summary>
         /// [vapour] Through the API the steam's balance adds up (from an outside review: the air alone, 2048 of 2277 mg after
         /// 5 s of the steam template, left a tenth out): what the water gave off is in the air, in the mist, mixed into the
         /// room, condensed (on the lid now, dripped back or dried off it) or waiting to become a puff.

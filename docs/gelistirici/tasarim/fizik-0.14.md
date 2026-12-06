@@ -49,3 +49,31 @@ Kod: `Sandbox/WorldPhysics.Validity.cs`, `WorldPhysics.SelfPush` (`Field.cs`), `
 - Şablonlar (sarkaç, esnek gövdeler, motor-tekerlek, planör, su bardağı) yine aralıklarının içinde.
 
 Durum: bitti.
+
+## Çözücüler arası enerji ve momentum ayrı ayrı: sıvının yanı ve kütle {#enerji-momentum}
+
+Yol haritasında: `enerji-momentum` (0.14, P1, 0.13'ten kalan). 0.13'te gövdelerin momentum defteri geldi (tasarım [fizik-0.13.md](fizik-0.13.md#enerji-momentum)); kalan çiftlerin öbür yanı ve kütle defteri.
+
+**Sıvının defteri.** Her sıvı kendi momentumunu (Σ m·v) ve ona ne verdiğini tutar (`LiquidBody.Book`):
+
+- yerçekimi (alt adım başına g·M·h);
+- hareketli gövdelerin duvarları, sabit gövdelerinkiler ve zemin: her yuvanın itişinin parçacığı durduran kısmı, kütlesi bölü alt adım (yalnız örtüşmeden kurtaran kısmı momentum değildir);
+- hava (püskürtünün sürüklenmesi), dışarıdan itişler (pervane diski), gelen ve giden parçacıkların taşıdığı momentum.
+
+Sıvının basıncı ve viskozitesi parçacıktan parçacığa eşit ve zıttır, deftere girmez; defterin açıklamadığı çözücünün kendi hatasıdır. Hareketli duvarların satırı gövdelerin "sıvı itişi" sitesinin işaretçe tersidir.
+
+**Bulunan iki hata.**
+
+- Duvarların kaymasız viskozitesi sıvıyı duvarın hızına doğru sürüklüyordu ama karşılığı duvara yazılmıyordu: sıvının içinde hareket eden bir parça sıvının viskoz direncini hissetmiyordu. Örtük adımda v − v* = h·Σ c (v_j − v) + h·Σ c_w (v_w − v); her duvarın payı (m·h·c_w·(v_w − v)) artık o duvarın yuvasına, itişleri gibi yazılır. Uzayda sarsılan su dolu kutuda itişlerin %1,9'u iki yanda da yoktu, şimdi %0,3.
+- Defterler ilk adımda sıvılar adımlandıktan sonra açılıyordu: sıvının ilk itişi ikisinin defterinde de yoktu. Artık adımın en başında açılır.
+
+**Kütle.** Sıvının kütlesi: başta, şimdi, gelen (kaynaklar, pompanın çıkışı, damlayan yoğuşma), pompanın aldığı, kaynayıp giden (parçacık olarak), dünyadan düşen. Suyun bütünü de: yapılan buhar, henüz parçacık olarak alınmamış kısmı, duman olmayı bekleyen, havadaki, sis, parçalardaki film, geri damlayan, odanın havasına karışan, parçalardan kuruyan. Kod: `WorldPhysics.MomentumBalance().Media` (`MediumBooks`).
+
+**Doğrulama.** `MomentumLedgerTests`, `VapourTests`:
+
+- uzayda süzülen, yarısı su dolu, altı plakalı kutu sarsılır: suyun kazandığı, duvarlarının ona ittiği; ikisi eşit ve zıt; açıklanmayan itişlerin binde beşinden az;
+- su bardağında duran su yarım saniyede yerçekiminden 0,94 N·s alır, bardak ve zemin geri verir; açıklanmayan on binde birin altında;
+- dakikada 1 L akan musluk: gelen kütle ve taşıdığı aşağı momentum defterde, kütle defteri tam kapanır;
+- 10 °C kapak altında 60 °C su 3 s buharlaşır: suyun bütünü milyonda bir miligram içinde, momentum defteri binde birin altında.
+
+**Kalan.** Kabloların ve gazın kendi yanı (kablonun momentumu: uçlarındaki fişler, gövdelerle teması, zemin; roket gazının itki = kütle debisi × çıkış hızı satırı) ve roket yakıtının kütlesi. Durum: kısmen.

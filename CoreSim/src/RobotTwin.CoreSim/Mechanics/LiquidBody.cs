@@ -49,6 +49,7 @@ namespace RobotTwin.CoreSim.Mechanics
         // [liquid] the part of this substep's wall push-outs that only freed a particle from an overlap (m): it moves the particle
         // but gives it no speed and its wall no push back (see Walls)
         private double[] _corr = Array.Empty<double>();
+        private double[] _gstop = Array.Empty<double>();   // [enerji-momentum] what stopped each particle against the ground this substep (m)
         private int[] _cell = Array.Empty<int>(), _cellStart = Array.Empty<int>(), _sorted = Array.Empty<int>();
         private readonly List<SceneBody> _near = new List<SceneBody>(), _nearBefore = new List<SceneBody>();
         private Vec3[] _pushForce = Array.Empty<Vec3>(), _pushMoment = Array.Empty<Vec3>();
@@ -169,6 +170,45 @@ namespace RobotTwin.CoreSim.Mechanics
         public double MeanInteriorDensity { get; private set; }
 
         public double TotalMass => Count * Mass;
+
+        /// <summary>[enerji-momentum] What the liquid holds now: Σ m·v (N·s).</summary>
+        public Vec3 Momentum()
+        {
+            double x = 0, y = 0, z = 0;
+            for (int i = 0; i < Count; i++)
+            {
+                x += _v[3 * i];
+                y += _v[3 * i + 1];
+                z += _v[3 * i + 2];
+            }
+
+            return new Vec3(x, y, z) * Mass;
+        }
+
+        /// <summary>
+        /// [enerji-momentum] The liquid's own momentum books since <see cref="ResetBooks"/>: each impulse it took (N·s) and
+        /// the mass that came and went (kg). Its pressure and viscosity push particle on particle, equal and opposite, and
+        /// are not in them: what the books do not explain is the solver's own error.
+        /// </summary>
+        public sealed class Books
+        {
+            /// <summary>Gravity on its particles.</summary>
+            public Vec3 Gravity;
+            /// <summary>The walls of moving bodies (equal and opposite to its push on them), of fixed ones, the ground.</summary>
+            public Vec3 Moving, Fixed, Ground;
+            /// <summary>The air's drag on its spray, pushes from outside (a propeller's disc), the momentum of the particles that came minus that of those that went.</summary>
+            public Vec3 Air, Pushed, Carried;
+            /// <summary>Mass come in (sources, pumps' outlets), taken (pumps' inlets), boiled away, fallen off the world (kg).</summary>
+            public double Added, Taken, Evaporated, Fallen;
+        }
+
+        /// <summary>[enerji-momentum] The books since they were last opened.</summary>
+        public Books Book { get; private set; } = new Books();
+
+        /// <summary>[enerji-momentum] Opens new books.</summary>
+        public void ResetBooks() => Book = new Books();
+
+        private string _dropReason = "";
 
         /// <summary>Volume at rest density (m³): at its temperature's (see <see cref="DensityFactor"/>).</summary>
         public double Volume => TotalMass / RestDensity;
@@ -494,6 +534,8 @@ namespace RobotTwin.CoreSim.Mechanics
         public void Add(IReadOnlyList<Vec3> points, Vec3 velocity = default)
         {
             int n0 = Count, n = n0 + points.Count;
+            Book.Carried += velocity * (points.Count * Mass);   // [enerji-momentum]
+            Book.Added += points.Count * Mass;
             Grow(n);
             for (int i = 0; i < points.Count; i++)
             {
@@ -538,6 +580,7 @@ namespace RobotTwin.CoreSim.Mechanics
             _wangle = new double[cap * Slots];
             _imp = new double[3 * cap * Slots];
             _corr = new double[3 * cap];
+            _gstop = new double[3 * cap];
             _cell = new int[cap];
             _sorted = new int[cap];
         }
@@ -896,6 +939,7 @@ namespace RobotTwin.CoreSim.Mechanics
             _clock.Restart();
             int n = Count;
             var g = scene.Gravity;
+            Book.Gravity += g * (n * Mass * h);   // [enerji-momentum]
             if (++_substeps % 16 == 1) Reorder(scene);
             int gridMask = GridSize(n) - 1;
             double cellInv = 1 / _h;
@@ -916,6 +960,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     _p[k + 2] = _x[k + 2] + _v[k + 2] * h;
                     Array.Clear(_imp, 3 * Slots * i, 3 * Slots);
                     _corr[k] = _corr[k + 1] = _corr[k + 2] = 0;
+                    _gstop[k] = _gstop[k + 1] = _gstop[k + 2] = 0;
                     Walls(scene, i, h, true);
                     // the particle's grid cell for the neighbour search, here where its place is final ([perf] one pass less)
                     _cell[i] = Hash((int)Math.Floor(_p[k] * cellInv), (int)Math.Floor(_p[k + 1] * cellInv), (int)Math.Floor(_p[k + 2] * cellInv)) & gridMask;
@@ -968,7 +1013,10 @@ namespace RobotTwin.CoreSim.Mechanics
             MeanInteriorDensity = interior > 0 ? sumRho / interior : rho0;
             Array.Copy(_p, _x, 3 * n);
             Couple(h, stepDt);
+            BookWalls(h);
+            _dropReason = "fallen";
             Cull(scene);
+            _dropReason = "";
             Lap(5);
         }
 
@@ -1255,7 +1303,10 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (d < Radius)
                 {
                     double push = Radius - d;
-                    Freed(p, gn, Vec3.Zero, push);
+                    double stop = push - Freed(p, gn, Vec3.Zero, push);
+                    _gstop[k] += gn.X * stop;   // [enerji-momentum] what stops it is the ground's push
+                    _gstop[k + 1] += gn.Y * stop;
+                    _gstop[k + 2] += gn.Z * stop;
                     p += gn * push;
                     d = Radius;
                 }
@@ -1586,6 +1637,34 @@ namespace RobotTwin.CoreSim.Mechanics
                 _torques.TryGetValue(body, out var t0);
                 _torques[body] = t0 + moment[b];
             }
+        }
+
+        /// <summary>
+        /// [enerji-momentum] The walls' and the ground's pushes this substep into the books: each slot's push (the part that
+        /// stopped its particle; what only freed it from an overlap is not momentum) times the particle's mass over the
+        /// substep, by its wall, and the ground's stopping push.
+        /// </summary>
+        private void BookWalls(double h)
+        {
+            double k = Mass / h;
+            Vec3 moving = Vec3.Zero, fixedWalls = Vec3.Zero, ground = Vec3.Zero;
+            for (int i = 0; i < Count; i++)
+            {
+                ground += new Vec3(_gstop[3 * i], _gstop[3 * i + 1], _gstop[3 * i + 2]);
+                for (int s = 0; s < Slots; s++)
+                {
+                    int ws = i * Slots + s, b = _wb[ws];
+                    if (b == -1) continue;
+                    var imp = new Vec3(_imp[3 * ws], _imp[3 * ws + 1], _imp[3 * ws + 2]);
+                    if (b == -2) ground += imp;
+                    else if (b >= 0 && b < _near.Count && _near[b].IsStatic) fixedWalls += imp;
+                    else if (b >= 0) moving += imp;
+                }
+            }
+
+            Book.Moving += moving * k;
+            Book.Fixed += fixedWalls * k;
+            Book.Ground += ground * k;
         }
 
         /// <summary>[render] Books a particle's push on a body at the cell of the body's surface under it.</summary>
@@ -1940,6 +2019,19 @@ namespace RobotTwin.CoreSim.Mechanics
                 _v[k] = (src[k] + h * sx) * inv;
                 _v[k + 1] = (src[k + 1] + h * sy) * inv;
                 _v[k + 2] = (src[k + 2] + h * sz) * inv;
+                // [enerji-momentum] Newton's third law for the no-slip walls: of v − v* = h·Σ c (v_j − v) + h·Σ c_w (v_w − v),
+                // each wall's share drags the liquid and the liquid the wall as much (booked like its pushes). Unbooked, a
+                // part moving through the liquid felt no viscous drag from it: 2 % of a jolted box of water's pushes.
+                for (int s = 0; s < Slots; s++)
+                {
+                    int ws = i * Slots + s;
+                    if (_wb[ws] == -1) continue;
+                    double c = 2 * (nu + _nut[i]) * WallViscous(_wd[ws]) / (LatticeSum * _s3) * (RestDensity / rhoi);
+                    double hh = h * h * c;
+                    _imp[3 * ws] += hh * (_wv[3 * ws] - _v[k]);
+                    _imp[3 * ws + 1] += hh * (_wv[3 * ws + 1] - _v[k + 1]);
+                    _imp[3 * ws + 2] += hh * (_wv[3 * ws + 2] - _v[k + 2]);
+                }
             }
 
             _v[k] += h * ax;
@@ -2021,6 +2113,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 double re = 2 * r * u / nuAir;
                 double cd = re < 1000 ? 24 / re * (1 + 0.15 * Math.Pow(re, 0.687)) : 0.44;
                 double f = 1 / (1 + ratio * cd * u * h);
+                Book.Air -= new Vec3(ux, uy, uz) * ((1 - f) * Mass);   // [enerji-momentum]
                 _v[k] = wind.X + ux * f;
                 _v[k + 1] = wind.Y + uy * f;
                 _v[k + 2] = wind.Z + uz * f;
@@ -2051,7 +2144,9 @@ namespace RobotTwin.CoreSim.Mechanics
             Array.Sort(depth, order);   // highest first
             var gone = new bool[Count];
             for (int r = 0; r < n; r++) gone[order[r]] = true;
+            _dropReason = "evaporated";
             Compact(i => gone[i]);
+            _dropReason = "";
             Asleep = false;
             return n;
         }
@@ -2131,6 +2226,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             if (n == 0) return 0;
+            Book.Pushed += impulse;   // [enerji-momentum]
             double k = 1.0 / (n * Mass);
             for (int i = 0; i < Count; i++)
             {
@@ -2175,7 +2271,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 energy += 0.5 * (vx * vx + vy * vy + vz * vz) + g * _x[3 * i + 2];
             }
 
+            _dropReason = "taken";
             Compact(i => gone[i]);
+            _dropReason = "";
             Asleep = false;
             return n;
         }
@@ -2186,7 +2284,16 @@ namespace RobotTwin.CoreSim.Mechanics
             int n = Count, w = 0;
             for (int i = 0; i < n; i++)
             {
-                if (drop(i)) continue;
+                if (drop(i))
+                {
+                    // [enerji-momentum] what it carried leaves the books with it
+                    Book.Carried -= new Vec3(_v[3 * i], _v[3 * i + 1], _v[3 * i + 2]) * Mass;
+                    if (_dropReason == "evaporated") Book.Evaporated += Mass;
+                    else if (_dropReason == "taken") Book.Taken += Mass;
+                    else Book.Fallen += Mass;
+                    continue;
+                }
+
                 if (w != i)
                 {
                     for (int c = 0; c < 3; c++)

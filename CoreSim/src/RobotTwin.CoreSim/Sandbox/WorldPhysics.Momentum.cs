@@ -29,11 +29,69 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>The scale an unbooked change is read against: Σ |each source's impulse| (N·s).</summary>
         public double TotalLinear { get; set; }
         public double TotalAngular { get; set; }
+
+        /// <summary>[enerji-momentum] The other side of the couplings: each liquid's own momentum and mass books.</summary>
+        public List<MediumBooks> Media { get; } = new List<MediumBooks>();
+    }
+
+    /// <summary>
+    /// [enerji-momentum] A liquid's own books since the world's first step: what it held and holds (N·s, kg), what each
+    /// source gave it, and what none explains. Its push on the moving parts is the bodies' "sıvı itişi" with the sign turned.
+    /// </summary>
+    public sealed class MediumBooks
+    {
+        public string Name { get; set; } = string.Empty;
+        public string ObjectId { get; set; } = string.Empty;
+        public Vec3 StartLinear { get; set; }
+        public Vec3 NowLinear { get; set; }
+        /// <summary>Gravity; the walls of moving parts, of fixed ones, the ground; the air; pushes from outside; the momentum the particles that came and went carried.</summary>
+        public Vec3 Gravity { get; set; }
+        public Vec3 Moving { get; set; }
+        public Vec3 Fixed { get; set; }
+        public Vec3 Ground { get; set; }
+        public Vec3 Air { get; set; }
+        public Vec3 Pushed { get; set; }
+        public Vec3 Carried { get; set; }
+        /// <summary>Δ(what it holds) − Σ the above: the solver's own error.</summary>
+        public Vec3 Unaccounted { get; set; }
+        /// <summary>The scale it is read against: Σ |each source's impulse| (N·s).</summary>
+        public double Total { get; set; }
+        /// <summary>Mass at the start and now, come in, taken by pumps, boiled away, fallen off the world (kg).</summary>
+        public double StartMass { get; set; }
+        public double NowMass { get; set; }
+        public double Added { get; set; }
+        public double Taken { get; set; }
+        public double Evaporated { get; set; }
+        public double Fallen { get; set; }
+        /// <summary>Now − (start + come − taken − boiled − fallen) (kg).</summary>
+        public double UnaccountedMass { get; set; }
+
+        /// <summary>
+        /// [enerji-momentum] Its vapour (kg): made (boiled and evaporated off its surface), of that not yet taken off it as
+        /// whole particles, waiting to become a puff, and where it is now: in the air, as mist, a film on parts, dripped back
+        /// into it (among its <see cref="Added"/>), mixed into the room's air, dried off parts into it.
+        /// </summary>
+        public double VapourMade { get; set; }
+        public double VapourPending { get; set; }
+        public double VapourWaiting { get; set; }
+        public double VapourInAir { get; set; }
+        public double Mist { get; set; }
+        public double Film { get; set; }
+        public double Dripped { get; set; }
+        public double MixedIntoRoom { get; set; }
+        public double Dried { get; set; }
+
+        /// <summary>
+        /// The whole of its water now less what it had and what came from outside and left: (now − pending) + air + mist +
+        /// film + mixed + dried + waiting − (start + added − dripped − taken − fallen) (kg).
+        /// </summary>
+        public double UnaccountedWater { get; set; }
     }
 
     public sealed partial class WorldPhysics
     {
         private (Vec3 Linear, Vec3 Angular)? _momentumStart;
+        private readonly Dictionary<string, (Vec3 Linear, double Mass)> _mediaStart = new Dictionary<string, (Vec3, double)>(StringComparer.Ordinal);
         private readonly Dictionary<string, (Vec3 Linear, Vec3 Angular)> _momentumSites = new Dictionary<string, (Vec3, Vec3)>(StringComparer.Ordinal);
 
         /// <summary>A site's push on a body over the step it acted in (its force and torque held through the step).</summary>
@@ -71,6 +129,35 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             foreach (var (site, (l, a)) in _momentumSites) r.OutsideSites.Add((site, l, a));
+            foreach (var liquid in _liquids)
+            {
+                var body = liquid.Body;
+                var b = body.Book;
+                var p = body.Momentum();
+                _mediaStart.TryGetValue(liquid.Object.Id, out var s0);
+                var m = new MediumBooks
+                {
+                    Name = liquid.Object.Name, ObjectId = liquid.Object.Id, StartLinear = s0.Linear, NowLinear = p,
+                    Gravity = b.Gravity, Moving = b.Moving, Fixed = b.Fixed, Ground = b.Ground, Air = b.Air, Pushed = b.Pushed, Carried = b.Carried,
+                    StartMass = s0.Mass, NowMass = body.TotalMass, Added = b.Added, Taken = b.Taken, Evaporated = b.Evaporated, Fallen = b.Fallen
+                };
+                m.Unaccounted = p - s0.Linear - (b.Gravity + b.Moving + b.Fixed + b.Ground + b.Air + b.Pushed + b.Carried);
+                m.Total = b.Gravity.Length + b.Moving.Length + b.Fixed.Length + b.Ground.Length + b.Air.Length + b.Pushed.Length + b.Carried.Length;
+                m.UnaccountedMass = m.NowMass - (m.StartMass + m.Added - m.Taken - m.Evaporated - m.Fallen);
+                var (air, mist, condensed) = VapourFrom(liquid);
+                m.VapourMade = liquid.Boiled + liquid.Evaporated;
+                m.VapourPending = liquid.BoilPending;
+                m.VapourWaiting = VapourPendingOf(liquid);
+                m.VapourInAir = air;
+                m.Mist = mist;
+                m.Dripped = liquid.Condensed;
+                m.Film = condensed - liquid.Condensed;
+                m.MixedIntoRoom = liquid.Body.Kind.Vapour is { } species ? VapourOf(species).Mixed : 0;
+                m.Dried = CondensateDried;
+                m.UnaccountedWater = m.NowMass - m.VapourPending + m.VapourInAir + m.Mist + m.Film + m.MixedIntoRoom + m.Dried + m.VapourWaiting
+                                     - (m.StartMass + m.Added - m.Dripped - m.Taken - m.Fallen);
+                r.Media.Add(m);
+            }
             r.UnaccountedLinear = now.Linear - start.Linear - sumL;
             r.UnaccountedAngular = now.Angular - start.Angular - sumA;
             return r;
@@ -83,6 +170,12 @@ namespace RobotTwin.CoreSim.Sandbox
             _momentumStart = Scene.BodiesMomentum();
             Scene.ResetMomentum();
             _momentumSites.Clear();
+            _mediaStart.Clear();
+            foreach (var liquid in _liquids)
+            {
+                liquid.Body.ResetBooks();
+                _mediaStart[liquid.Object.Id] = (liquid.Body.Momentum(), liquid.Body.TotalMass);
+            }
         }
     }
 }

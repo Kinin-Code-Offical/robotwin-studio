@@ -106,5 +106,111 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange((outside - push).Length, 0, 1e-3 * outside.Length);
             Assert.InRange(m.UnaccountedLinear.Length, 0, 1e-6 * m.TotalLinear);
         }
+
+        private void Print(MediumBooks l)
+        {
+            string V(Vec3 v) => $"({v.X * 1000:F3}, {v.Y * 1000:F3}, {v.Z * 1000:F3})";
+            _out.WriteLine($"{l.Name}: Δp {V(l.NowLinear - l.StartLinear)} mN·s; gravity {V(l.Gravity)}, moving {V(l.Moving)}, fixed {V(l.Fixed)}, ground {V(l.Ground)}, air {V(l.Air)}, pushed {V(l.Pushed)}, carried {V(l.Carried)}; " +
+                           $"unbooked {V(l.Unaccounted)} of {l.Total * 1000:F3}; mass {l.StartMass * 1000:F2} → {l.NowMass * 1000:F2} g (in {l.Added * 1000:F2}, taken {l.Taken * 1000:F2}, boiled {l.Evaporated * 1000:F2}, fallen {l.Fallen * 1000:F2}; unbooked {l.UnaccountedMass * 1000:F4})");
+        }
+
+        /// <summary>A closed box of six plates half full of water, drifting in space and jolted from outside.</summary>
+        private static (WorldPhysics P, System.Collections.Generic.List<SceneBody> Box) FreeBox()
+        {
+            var w = new WorldDocument();
+            w.Environment.Gravity = 0;
+            const double S = 0.06, T = 0.005;
+            var parts = new[]
+            {
+                w.AddBody("box", S + 2 * T, S + 2 * T, T, new WorldPose { Z = 0.5 - S / 2 - T / 2 }, "PLA"),
+                w.AddBody("box", S + 2 * T, S + 2 * T, T, new WorldPose { Z = 0.5 + S / 2 + T / 2 }, "PLA"),
+                w.AddBody("box", T, S + 2 * T, S, new WorldPose { X = -S / 2 - T / 2, Z = 0.5 }, "PLA"),
+                w.AddBody("box", T, S + 2 * T, S, new WorldPose { X = S / 2 + T / 2, Z = 0.5 }, "PLA"),
+                w.AddBody("box", S, T, S, new WorldPose { Y = -S / 2 - T / 2, Z = 0.5 }, "PLA"),
+                w.AddBody("box", S, T, S, new WorldPose { Y = S / 2 + T / 2, Z = 0.5 }, "PLA"),
+            };
+            for (int k = 1; k < parts.Length; k++) w.Joints.Add(new WorldJoint { Id = "W" + k, Kind = WorldJointKind.Fixed, ObjectA = parts[k].Id, ObjectB = parts[0].Id });
+            var water = w.AddBody("box", S * 0.98, S * 0.98, S * 0.5, new WorldPose { Z = 0.5 - S / 4 }, "PLA");
+            water.Name = "Su";
+            water.Parameters["liquid"] = "water";
+            water.MassKg = 998.2 * S * S * 0.5 * 0.98 * 0.98;
+            var p = WorldPhysics.Build(w, new ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null);
+            p.Scene.GroundEnabled = false;
+            p.Scene.AirDensity = 0;
+            return (p, parts.Select(x => p.Scene.FindBody(x.Id)!).ToList());
+        }
+
+        /// <summary>
+        /// [enerji-momentum] The other side of the liquid's coupling: a box of water drifting in space, jolted, sloshes; what
+        /// the water gains is what its walls pushed it (the bodies' liquid push with its sign turned), within a few tenths of
+        /// a per cent. The walls' viscous drag is among those pushes: unbooked, 1.9 % of them went to neither side.
+        /// </summary>
+        [Fact]
+        public void AJoltedBoxOfWaterInSpaceKeepsItsBooks()
+        {
+            var (p, box) = FreeBox();
+            foreach (var b in box) b.Velocity = new Vec3(0.3, 0, 0.1);
+            for (int i = 0; i < 400; i++)
+            {
+                p.Advance(1e-3, null);
+                if (i == 50) foreach (var b in box) b.Velocity = new Vec3(-0.3, 0.2, 0);   // a jolt from outside
+            }
+
+            var m = p.MomentumBalance();
+            var l = m.Media.Single();
+            Print(l);
+            var push = m.OutsideSites.Single(s => s.Site == "sıvı itişi").Linear;
+            _out.WriteLine($"the water's push on the box {push.X * 1000:F3}, {push.Y * 1000:F3}, {push.Z * 1000:F3} mN·s");
+            Assert.True(l.Moving.Length > 5e-3, "the walls pushed the water");
+            Assert.InRange(l.Unaccounted.Length, 0, 0.005 * l.Total);
+            Assert.InRange((l.Moving + push).Length, 0, 0.005 * l.Moving.Length);   // equal and opposite
+            Assert.Equal(0, l.Gravity.Length);
+        }
+
+        /// <summary>
+        /// [enerji-momentum] Water standing in the glass of the "su-bardagi" template for half a second: gravity's 0.94 N·s
+        /// down, what the glass (on its servo) and the floor gave back up, and nothing else: unbooked under 0.01 %.
+        /// </summary>
+        [Fact]
+        public void WaterStandingInAGlassTakesFromItsWallsWhatGravityGives()
+        {
+            var w = WorldExamples.GlassPour(PartLibrary.Default);
+            var p = WorldPhysics.Build(w, new ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null);
+            for (int i = 0; i < 500; i++) p.Advance(1e-3, null);
+            var l = p.MomentumBalance().Media.Single();
+            Print(l);
+            double weight = l.NowMass * 9.81 * 0.499;   // the books open after the first step
+            Assert.InRange(-l.Gravity.Z, 0.99 * weight, 1.01 * weight);
+            Assert.InRange((l.Moving + l.Fixed + l.Ground + l.Gravity).Length, 0, 0.01 * weight);
+            Assert.InRange(l.Unaccounted.Length, 0, 1e-4 * l.Total);
+            Assert.InRange(Math.Abs(l.UnaccountedMass), 0, 1e-12);
+        }
+
+        /// <summary>
+        /// [enerji-momentum] A tap pouring 1 L/min into a tray for half a second: the mass books carry what came, its momentum
+        /// books what it brought with it (Q·ρ·v down), and they close.
+        /// </summary>
+        [Fact]
+        public void ATapsLiquidComesIntoTheBooksWithItsMassAndMomentum()
+        {
+            var w = new WorldDocument();
+            var tray = w.AddBody("box", 0.2, 0.2, 0.01, new WorldPose(), "PLA");
+            tray.IsStatic = true;
+            var tap = w.AddBody("box", 0.02, 0.02, 0.01, new WorldPose { Z = 0.15 }, "PLA");
+            tap.Name = "Musluk";
+            tap.Parameters["liquid"] = "water";
+            tap.Parameters["liquid.flow"] = "1";
+            tap.Parameters["liquid.flow.dir"] = "-z";
+            tap.Parameters["liquid.empty"] = "true";
+            tap.Parameters["liquid.spacing"] = "0.003";
+            var p = WorldPhysics.Build(w, new ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null);
+            for (int i = 0; i < 500; i++) p.Advance(1e-3, null);
+            var l = p.MomentumBalance().Media.Single();
+            Print(l);
+            Assert.True(l.Added > 0.005, "the tap poured");
+            Assert.InRange(Math.Abs(l.UnaccountedMass), 0, 1e-12);
+            Assert.True(l.Carried.Z < 0, "it came moving down");
+            Assert.InRange(l.Unaccounted.Length, 0, 0.005 * l.Total);
+        }
     }
 }
