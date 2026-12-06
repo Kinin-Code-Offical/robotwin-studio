@@ -193,6 +193,8 @@ namespace RobotTwin.CoreSim
         public const string HilSlow = "hil_slow";
         public const string RealtimeBehind = "realtime_behind";
         public const string RealtimeCaughtUp = "realtime_caught_up";
+        public const string RemotePlcLost = "remote_plc_lost";
+        public const string RemotePlcBack = "remote_plc_back";
 
         /// <summary>Every code with a line in English on what it means.</summary>
         public static IReadOnlyDictionary<string, string> Descriptions { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -371,7 +373,9 @@ namespace RobotTwin.CoreSim
             [HilBack] = "The real board in the loop is sending again after a silence.",
             [HilSlow] = "The real board's echo round trip passed its limit; the value is the round trip in ms.",
             [RealtimeBehind] = "The run locked to the wall clock fell behind it by more than its limit; the value is the lag in ms.",
-            [RealtimeCaughtUp] = "The run locked to the wall clock is back within its lag limit."
+            [RealtimeCaughtUp] = "The run locked to the wall clock is back within its lag limit.",
+            [RemotePlcLost] = "The real PLC standing in for a world PLC over Modbus TCP stopped answering; the world PLC's outputs are off.",
+            [RemotePlcBack] = "The real PLC standing in for a world PLC over Modbus TCP answers again."
         };
 
         /// <summary>

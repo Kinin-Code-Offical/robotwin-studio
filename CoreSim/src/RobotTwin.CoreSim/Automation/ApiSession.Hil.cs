@@ -21,6 +21,9 @@ namespace RobotTwin.CoreSim.Automation
             Add("hil.status", "{board?} → {links[{board, transport, firmware, alive, frames_in, frames_out, crc_errors, garbage, lost, round_trip_ms{mean, p95, max, samples}, last_frame_age_ms, outputs[]}], realtime{locked, lag_ms, worst_lag_ms, max_lag_ms, behind, behind_s, slowest{subsystem, ms_per_sim_s}}} — the real boards in the loop and the wall clock lock", HilStatus);
             Add("hil.disconnect", "{board?} → {disconnected} — the real board leaves; the world board's own firmware runs again", p => new JsonObject { ["disconnected"] = R.DisconnectHil(J.Str(p, "board")) });
             Add("hil.ports", "{} → {ports[]} — the serial ports this computer has", _ => new JsonObject { ["ports"] = new JsonArray(SerialHilTransport.Ports().Select(x => (JsonNode)x).ToArray()) });
+            Add("modbus.client", "{plc, host, port=502, unit=1, outputs=coil:0 (coil|di|hr|ir:offset), inputs=coil:16 (coil|hr:offset), period_ms=20} → modbus.client_status — a real PLC stands in for a world PLC over Modbus TCP: the world PLC's input levels I0–I7 are written to it and its outputs Q0–Q7 read back every period; the world PLC's program stops (errors: connect_failed, invalid_param)", ModbusClient);
+            Add("modbus.client_status", "{plc} → {plc, host, port, unit, outputs, inputs, period_ms, connected, healthy, polls, errors, last_error, round_trip_ms, outputs_now[], inputs_now[]} — the real PLC's link", p => RemoteStatus(PlcFor(J.ReqStr(p, "plc"))));
+            Add("modbus.client_stop", "{plc} → {stopped} — the real PLC leaves; the world PLC's program runs again", ModbusClientStop);
             Add("sim.realtime", "{lock?: bool, max_lag_ms=50} → {locked, lag_ms, worst_lag_ms, max_lag_ms, behind, behind_s, slowest{subsystem, ms_per_sim_s}} — keeps the run to the wall clock (it waits when ahead, and says how far behind it is and which part of the step is slowest when it cannot keep up); without lock it only reports", SimRealtime);
         }
 
@@ -82,6 +85,79 @@ namespace RobotTwin.CoreSim.Automation
             string? board = J.Str(p, "board");
             var links = r.HilLinks.Where(h => board == null || h.Board == r.ResolveBoard(board)).Select(h => (JsonNode)h.Status()).ToArray();
             return new JsonObject { ["links"] = new JsonArray(links), ["realtime"] = r.RealtimeJson() };
+        }
+
+        private JsonNode ModbusClient(JsonObject? p)
+        {
+            var plc = PlcFor(J.ReqStr(p, "plc"));
+            var physics = ((WorldRunner)R).Physics!;
+            string host = J.ReqStr(p, "host");
+            int port = (int)(J.Num(p, "port", 1, 65535) ?? 502);
+            byte unit = (byte)(J.Num(p, "unit", 0, 255) ?? 1);
+            int period = (int)(J.Num(p, "period_ms", 1, 10_000) ?? 20);
+            string outputs = J.Str(p, "outputs") ?? "coil:0", inputs = J.Str(p, "inputs") ?? "coil:16";
+            try
+            {
+                Industrial.RemotePlc.Address.Parse(outputs, read: true);
+            }
+            catch (FormatException ex)
+            {
+                throw ApiException.BadParam("outputs", ex.Message);
+            }
+
+            try
+            {
+                Industrial.RemotePlc.Address.Parse(inputs, read: false);
+            }
+            catch (FormatException ex)
+            {
+                throw ApiException.BadParam("inputs", ex.Message);
+            }
+
+            Industrial.RemotePlc remote;
+            try
+            {
+                remote = new Industrial.RemotePlc(host, port, unit, outputs, inputs, period);
+            }
+            catch (Exception ex) when (ex is TimeoutException or System.Net.Sockets.SocketException or AggregateException)
+            {
+                throw new ApiException(ApiException.NotFound, host + ":" + port + " did not answer: " + ex.Message, "connect_failed", "host");
+            }
+
+            physics.AttachRemotePlc(plc.Object.Id, remote);
+            remote.WaitPoll(1000);
+            return RemoteStatus(plc);
+        }
+
+        private JsonNode ModbusClientStop(JsonObject? p)
+        {
+            var plc = PlcFor(J.ReqStr(p, "plc"));
+            bool had = plc.Remote != null;
+            ((WorldRunner)R).Physics!.AttachRemotePlc(plc.Object.Id, null);
+            return new JsonObject { ["stopped"] = had };
+        }
+
+        private static JsonNode RemoteStatus(Sandbox.MachinePlc plc)
+        {
+            var r = plc.Remote ?? throw new ApiException(ApiException.NotFound, "PLC '" + plc.Object.Id + "' has no real PLC in its place: modbus.client first", "no_client", "plc");
+            return new JsonObject
+            {
+                ["plc"] = plc.Object.Id,
+                ["host"] = r.Host,
+                ["port"] = r.Port,
+                ["unit"] = r.Unit,
+                ["outputs"] = r.OutputsFrom.ToString(),
+                ["inputs"] = r.InputsTo.ToString(),
+                ["period_ms"] = r.PeriodMs,
+                ["connected"] = r.Connected,
+                ["healthy"] = r.Healthy,
+                ["polls"] = r.Polls,
+                ["errors"] = r.Errors,
+                ["last_error"] = r.LastError,
+                ["round_trip_ms"] = Math.Round(r.RoundTripMs, 3),
+                ["outputs_now"] = new JsonArray(r.Outputs().Select(b => (JsonNode)b).ToArray()),
+                ["inputs_now"] = plc.Program == null ? null : new JsonArray(plc.Program.Inputs.Take(8).Select(b => (JsonNode)b).ToArray())
+            };
         }
 
         private JsonNode SimRealtime(JsonObject? p)

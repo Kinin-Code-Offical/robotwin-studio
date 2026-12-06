@@ -29,6 +29,12 @@ namespace RobotTwin.CoreSim.Sandbox
         public Industrial.OpcUa.UaTagImage? OpcUa { get; internal set; }
         internal bool FaultReported;
 
+        /// <summary>[hil-modbus-istemci] A real PLC standing in for this one over Modbus TCP: its program does not run.</summary>
+        public Industrial.RemotePlc? Remote { get; internal set; }
+
+        internal readonly bool[] RemoteOutputs = new bool[8];
+        internal bool RemoteHealthy = true;
+
         /// <summary>RUN (scanning) or STOP (no program, or a fault: the outputs are off).</summary>
         public bool Running => Program != null && Program.Fault == null;
 
@@ -160,6 +166,12 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private void StepPlc(MachinePlc plc, AnalogSimulator? sim, double dt)
         {
+            if (plc.Remote != null)
+            {
+                StepRemotePlc(plc, plc.Remote, sim, dt);
+                return;
+            }
+
             var program = plc.Program;
             if (program == null || program.Fault != null)
             {
@@ -197,6 +209,49 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             for (int i = 0; i < 8; i++) Drive(plc.OutputPins[i], program.Outputs[i]);
+        }
+
+        /// <summary>
+        /// [hil-modbus-istemci] A real PLC in the world PLC's place: every cycle the input pins' levels go to it and its latest
+        /// outputs come back (the program's image shows both, for plc.get and the HMI); a bus that failed turns the outputs off.
+        /// </summary>
+        private void StepRemotePlc(MachinePlc plc, Industrial.RemotePlc remote, AnalogSimulator? sim, double dt)
+        {
+            plc.Pending += dt * 1000;
+            while (plc.Pending >= plc.CycleMs - 1e-9)
+            {
+                plc.Pending -= plc.CycleMs;
+                var levels = new bool[8];
+                for (int i = 0; i < 8; i++) levels[i] = PinHigh(plc.InputPins[i], sim);
+                remote.SetInputs(levels);
+                Array.Copy(remote.Outputs(), plc.RemoteOutputs, 8);
+                if (plc.Program != null)
+                {
+                    Array.Copy(levels, plc.Program.Inputs, Math.Min(8, plc.Program.Inputs.Length));
+                    Array.Copy(plc.RemoteOutputs, plc.Program.Outputs, Math.Min(8, plc.Program.Outputs.Length));
+                }
+
+                bool healthy = remote.Healthy;
+                if (healthy != plc.RemoteHealthy)
+                {
+                    plc.RemoteHealthy = healthy;
+                    if (healthy) MachineSay(plc.Object.Id, "Gerçek PLC yeniden yanıt veriyor (" + remote.Host + ")", false, EventCodes.RemotePlcBack, "The real PLC answers again (" + remote.Host + ")");
+                    else MachineSay(plc.Object.Id, "Gerçek PLC'ye ulaşılamıyor: " + remote.LastError + "; çıkışlar kapalı", true, EventCodes.RemotePlcLost, "The real PLC cannot be reached: " + remote.LastError + "; the outputs are off");
+                }
+            }
+
+            for (int i = 0; i < 8; i++) Drive(plc.OutputPins[i], plc.RemoteOutputs[i]);
+        }
+
+        /// <summary>[hil-modbus-istemci] A real PLC takes the world PLC's place (null gives the place back to its program).</summary>
+        public void AttachRemotePlc(string objectId, Industrial.RemotePlc? remote)
+        {
+            var plc = PlcOf(objectId) ?? throw new ArgumentException("no PLC " + objectId);
+            plc.Remote?.Dispose();
+            plc.Remote = remote;
+            plc.RemoteHealthy = true;
+            plc.Pending = 0;
+            Array.Clear(plc.RemoteOutputs, 0, 8);
         }
 
         /// <summary>
