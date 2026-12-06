@@ -1102,6 +1102,7 @@ The **Scene** tab shows everything in the world as a tree of what is attached to
 | **Stop and rewind** (Shift+F5) | Stops and puts everything back to the start |
 | Speed | 0.01×, 0.1×, 0.5×, real time, 5× |
 | **Fast run** (the run button's arrow) | While boards run their code, the circuit and the mechanics are stepped a tenth as often: the code still runs every cycle and sees each input change at its own cycle, half a millisecond later. Off: accurate |
+| **Task…** (the run button's arrow) | A task file (a reinforcement-learning task, in `robotwin.task`'s format) is followed on the open world: the strip over the view shows the episode, its step, its return, the last episodes (green success, red failure, grey step limit) and the success rate. The agent is the world's own code; at an episode's end the world rewinds and runs again. The strip's × closes the task |
 
 If a board has no firmware, the **Events** tab says "No firmware loaded (the board is idle)".
 

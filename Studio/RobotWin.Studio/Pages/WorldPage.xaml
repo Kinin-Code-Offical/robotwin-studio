@@ -209,6 +209,20 @@
                 <Border Grid.Column="1" Background="{DynamicResource B.Border}"/>
 
                 <w:WorldScene x:Name="Scene" Grid.Column="2"/>
+                <!-- [ai-gorev-kalan] the task followed on this world (Pages/WorldPage.Task.cs) -->
+                <Border x:Name="TaskStrip" Grid.Column="2" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,12" Padding="8,4" Panel.ZIndex="3"
+                        CornerRadius="6" Background="{DynamicResource B.Surface}" BorderBrush="{DynamicResource B.Border}" BorderThickness="1" Visibility="Collapsed">
+                    <StackPanel Orientation="Horizontal">
+                        <t:Icon Data="{StaticResource I.Checklist}" Size="14" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="TaskName" Margin="6,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="TaskEpisode" Style="{StaticResource Text.Caption}" Margin="12,0,0,0" VerticalAlignment="Center" ToolTip="Görev bölümü" Typography.NumeralAlignment="Tabular"/>
+                        <TextBlock x:Name="TaskStep" Style="{StaticResource Text.Caption}" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="Adım" Typography.NumeralAlignment="Tabular"/>
+                        <TextBlock x:Name="TaskReturn" Style="{StaticResource Text.Caption}" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="Getiri" Typography.NumeralAlignment="Tabular"/>
+                        <StackPanel x:Name="TaskEpisodes" Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="TaskRate" Style="{StaticResource Text.Caption}" Margin="4,0,0,0" VerticalAlignment="Center" ToolTip="Başarı oranı" Typography.NumeralAlignment="Tabular"/>
+                        <Button Style="{StaticResource Btn.Icon}" Margin="6,0,0,0" ToolTip="Görevi kapat" Click="OnTaskClose"><t:Icon Data="{StaticResource I.Close}" Size="11"/></Button>
+                    </StackPanel>
+                </Border>
 
                 <Border Grid.Column="3" Background="{DynamicResource B.Border}"/>
                 <ScrollViewer x:Name="InspectorPane" Grid.Column="4" VerticalScrollBarVisibility="Auto">

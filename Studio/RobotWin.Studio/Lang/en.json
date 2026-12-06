@@ -12057,7 +12057,19 @@
   "İndirilen kurulumlar": "Downloaded setups",
   "Arduino indirmeleri": "Arduino downloads",
   "Kurulamadı": "Could not install",
-  "Hızlı çalışma": "Fast run"
+  "Hızlı çalışma": "Fast run",
+  "Görev": "Task",
+  "Görev…": "Task…",
+  "Görev açılamadı": "The task could not be opened",
+  "Görev bölümü": "Episode",
+  "Getiri": "Return",
+  "Başarı oranı": "Success rate",
+  "Görevi kapat": "Close the task",
+  "başarı": "success",
+  "başarısızlık": "failure",
+  "adım sınırı": "step limit",
+  "yarıda": "cut short",
+  "Görev (*.json)": "Task (*.json)"
  },
  "patterns": {
   "Manyetik alan: {…} çizgi, en güçlü {…}": "Magnetic field: {0} lines, strongest {1}",

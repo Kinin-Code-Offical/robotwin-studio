@@ -4,6 +4,8 @@ In this chapter you install RobotWin Studio, learn the parts of the screen and o
 
 ## Installing
 
+**Requirements.** Windows 10 or 11, x64 (on Windows on ARM the app runs; the STEP / IGES and FMU components are not there yet). Minimum: 2 cores, 4 GB of memory, a graphics card with Direct3D 10.1 (without one the view is drawn in software). At this level most templates run at real time or faster; liquids, steam and flexible bodies slow down. Recommended: 4 or more cores, 8 GB, Direct3D 11. The measurement: [Performance from release to release](../../PERFORMANCE.md).
+
 1. From the [GitHub Releases page](https://github.com/Kinin-Code-Offical/robotwin-studio/releases/latest) download the installer, `RobotWinStudio-Setup-<version>.exe`. It is small: it downloads the parts you choose from the same release and checks each one.
 2. Run it. On the first page choose the **language** (the installer's and the app's) and the **kind of installation**:
    - **Full** (recommended): the app, its own .NET 10, the Arduino compiler and STEP / IGES support. Everything works offline right away.

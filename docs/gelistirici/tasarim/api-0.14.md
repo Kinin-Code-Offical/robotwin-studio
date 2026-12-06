@@ -461,12 +461,9 @@ ekler, başarıyı ve başarısızlığı yargılar; bölüm başarıda, başar�
   steps, return, end, time_s}], success_rate, mean_return}`. `task.close` izlemeyi bırakır. Görev açık değilken `NotLoaded`.
 - Python: `Client.task_open`, `task_status`, `task_close`.
 
-**Uygulama.** Dünya sayfasında çalıştır düğmesinin okunda **Görev…**: görev dosyası seçilir, dünyası açılır (örnek ya da dosya).
-Çalışırken araç çubuğunun altında ince bir şerit: görevin adı, bölüm, adım, getiri ve son bölümler küçük işaretlerle (başarı,
-başarısızlık, adım sınırı) ve getirileriyle. Ajan dünyanın kendi denetleyicisidir (kartın kodu, betiği). Bölüm bitince dünya
-başa döner, sonraki bölüm tohum + 1 ile başlar; **Durdur** izlemeyi bitirir, şeridin × düğmesi görevi kapatır. Değerler
-uygulamanın dünya oturumundan okunur: konumlar, pinler ve dünyanın kendi sensörleri (adıyla). Görevin `sensors` listesindeki
-API sensörleri uygulamada eklenmez; onlara dayanan bir değer şeritte "—" görünür.
+**Uygulama.** Dünya sayfasında çalıştır düğmesinin okunda **Görev…**: görev dosyası seçilir ve açık dünyada izlenir (API'nin `world` / `example` ile görevi başka bir dünyada çalıştırması gibi; projeye bağlı gezinme bozulmasın diye uygulama görevin dünyasını kendisi açmaz). Görünümün üstünde ince bir şerit: görevin adı, bölüm, adım / sınır, getiri, son sekiz bölüm renkli noktalarla (başarı, başarısızlık, adım sınırı; üstüne gelince getirisi) ve başarı oranı. Ajan dünyanın kendi denetleyicisidir (kartın kodu, betiği). Her dt × frame_skip benzetim süresi bir adımdır. Bölüm bitince dünya başa döner ve yeniden çalışır; **Durdur** koşuyu bitirir, şeridin × düğmesi görevi kapatır. Değerler API'nin okumalarıyla (çekirdekteki `Observations`) okunur: konumlar, pinler ve dünyanın kendi sensörleri (adıyla, alanları snake_case). Görevin `sensors` listesindeki API sensörleri uygulamada eklenmez; onlara dayanan değer NaN'dır.
+
+Durum: yapıldı (6 Aralık). Çekirdek, API ve uygulama; `--snapshot --page world --fault task` şeridi örnek bölümlerle gösterir.
 
 **Testler.** Aynı görev dosyası ve aynı ifadeler Python'da ve çekirdekte aynı değeri verir (tablo testi); tohumlu iki bölümün
 getirisi ve sonu `task.status`'ta; bozuk görev bütün sorunlarıyla reddedilir; ifade dili dışındaki bir şey (öznitelik, çağrı)

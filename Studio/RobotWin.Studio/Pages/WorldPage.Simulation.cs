@@ -179,6 +179,7 @@ namespace RobotWin.Studio.Pages
             var fast = new MenuItem { Header = "Hızlı çalışma", IsCheckable = true, IsChecked = _session.Fast };
             fast.Click += (_, _) => _session.Fast = fast.IsChecked;
             menu.Items.Add(fast);
+            menu.Items.Add(Item("Görev…", "", OpenTask));   // [ai-gorev-kalan] Pages/WorldPage.Task.cs
             menu.Items.Add(new Separator());
             menu.Items.Add(Item("Durdur ve başa dön", "Shift+F5", StopSimulation));
             menu.IsOpen = true;

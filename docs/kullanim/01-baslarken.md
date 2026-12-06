@@ -4,6 +4,8 @@ Bu bölümde RobotWin Studio'yu kurar, ekranın bölümlerini tanır ve ilk proj
 
 ## Kurulum
 
+**Gereksinimler.** Windows 10 ya da 11, x64 (Windows on ARM'da uygulama çalışır; STEP / IGES ve FMU bileşenleri orada henüz yok). Asgari: 2 çekirdek, 4 GB bellek, Direct3D 10.1 destekli ekran kartı (yoksa görünüm yazılımla çizilir). Bu düzeyde şablonların çoğu gerçek zamanda ya da daha hızlı koşar; sıvılar, buhar ve esnek gövdeler yavaşlar. Önerilen: 4 ve üstü çekirdek, 8 GB bellek, Direct3D 11. Ölçüm: [Sürümden sürüme performans](../gelistirici/PERFORMANS.md).
+
 1. [GitHub Sürümler sayfasından](https://github.com/Kinin-Code-Offical/robotwin-studio/releases/latest) kurulum dosyasını, `RobotWinStudio-Setup-<sürüm>.exe`'yi indirin. Küçüktür: seçtiğiniz parçaları aynı sürümden kendisi indirir ve her birini doğrular.
 2. Çalıştırın. İlk sayfada **dili** (kurulumun ve uygulamanın dili) ve **kurulum türünü** seçin:
    - **Tam** (önerilen): uygulama, kendi .NET 10'u, Arduino derleyicisi ve STEP / IGES desteği. Kurulur kurulmaz her şey internetsiz çalışır.

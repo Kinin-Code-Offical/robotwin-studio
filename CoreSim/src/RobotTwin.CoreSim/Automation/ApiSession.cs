@@ -1910,16 +1910,7 @@ namespace RobotTwin.CoreSim.Automation
         private JsonObject Pose(string id)
         {
             if (!R.TryGetBody(id, out var s)) throw ApiException.Missing("body", id);
-            var (roll, pitch, yaw) = s.Orientation.ToEuler();
-            return new JsonObject
-            {
-                ["id"] = id,
-                ["position"] = J.V(s.Position),
-                ["orientation"] = J.Q(s.Orientation),
-                ["rpy"] = J.Arr(new[] { roll, pitch, yaw }),
-                ["linear_velocity"] = J.V(s.Velocity),
-                ["angular_velocity"] = J.V(s.AngularVelocity)
-            };
+            return Observations.Pose(id, s);   // [ai-gorev-kalan] the app's task strip reads the same
         }
     }
 }

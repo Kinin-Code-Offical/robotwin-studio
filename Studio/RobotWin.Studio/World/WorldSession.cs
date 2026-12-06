@@ -35,7 +35,19 @@ namespace RobotWin.Studio.World
         /// long, so the circuit and the mechanics are stepped a tenth as often while it runs; each input change still reaches
         /// the program at its own cycle, one slice later. From the next slice on.
         /// </summary>
-        public bool Fast { get; set; }
+        public bool Fast
+        {
+            get => _fast;
+            set
+            {
+                _fast = value;
+                // [h13] the circuit's PWM by its average and the rigid bodies' fewer passes, from the next step on
+                if (Simulator != null) Simulator.Options.AveragePwm = value;
+                if (Physics != null) Physics.Fast = value;
+            }
+        }
+
+        private bool _fast;
 
         // [h13] the last slice's length: an input edge recorded in it is replayed at least that much later
         private double _lastChunk;
@@ -130,7 +142,8 @@ namespace RobotWin.Studio.World
                 RelTol = settings.RelTol,
                 AmbientTempC = world.Environment.AmbientC,
                 EnableDamage = settings.EnableDamage,
-                SplitIndependentParts = true   // [split] robots that share only the reference are solved apart, each at its own step
+                SplitIndependentParts = true,   // [split] robots that share only the reference are solved apart, each at its own step
+                AveragePwm = _fast   // [h13]
             });
             try
             {
@@ -151,6 +164,7 @@ namespace RobotWin.Studio.World
                 try
                 {
                     Physics = WorldPhysics.Build(world, geometry, Circuit);
+                    Physics.Fast = _fast;   // [h13]
                     Mark("fizik");
                     // Parts that start inside each other would be pushed apart violently: say which ones.
                     foreach (var (oa, ob, depth) in Physics.FindInterpenetrations(0.001))

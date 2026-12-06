@@ -442,6 +442,7 @@ namespace RobotWin.Studio.Pages
             Scene.ClearEffects();
             UpdateRunButton();
             RefreshCollisionView();   // [hull] back to the bodies a run would build
+            TaskRewound();   // [ai-gorev-kalan] the task's next episode
         }
 
         private void OnNewWorld(object sender, RoutedEventArgs e) => _main.NewWorld();
@@ -631,6 +632,12 @@ namespace RobotWin.Studio.Pages
             if (template == "constraints")
             {
                 ConstraintSnapshot();   // [constraints]
+                return;
+            }
+
+            if (template == "task")
+            {
+                TaskSnapshot();   // [ai-gorev-kalan] Pages/WorldPage.Task.cs
                 return;
             }
 

@@ -5684,21 +5684,23 @@ asamalar:
     alan: Performans
     oncelik: P2
     kim: Ana oturum
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-06
     kaynak: H13
     kanit: CoreSim/tests/RobotTwin.CoreSim.Tests/FastModeTests.cs
     dis: '13.11'
-    not: '6 Aralık: 0.13''ten 0.14''e taşındı. Hızlı çalışma (çalıştır düğmesinin oku; sim.mode, world.load mode): yazılım dilimi 10 kat uzun (Uno 0,5 ms, ESP32 1 ms), giriş değişimleri yine kendi çevriminde. Engelden kaçan robot, yazılım açık, aynı makinede: hassas 1,85×, hızlı 2,77× gerçek zaman; yolu hassas moddan %1,5 içinde (FastModeTests). Kalan: devrede PWM''in ortalama sürülmesi ve fizikteki hızlı ayarlar (fizik oturumundan); kalan masraf AVR öykünmesinin kendisi (221 ms/s).'
+    not: '6 Aralık: 0.13''ten 0.14''e taşındı. Hızlı çalışma (çalıştır düğmesinin oku; sim.mode, world.load mode): yazılım dilimi 10 kat uzun (Uno 0,5 ms, ESP32 1 ms), giriş değişimleri yine kendi çevriminde; devrede PWM ortalamasıyla (AnalogOptions.AveragePwm), katı gövdeler yarı geçişle (WorldPhysics.Fast; ikisi fizik oturumundan). Engelden kaçan robot, yazılım açık: hassas 2,67×, hızlı 5,04× gerçek zaman, yolu hassas moddan %1,6 içinde (FastModeTests). Koşucu ve uygulama aynı ayarları açar.'
   - id: d13-3
     baslik: Düşük donanımlı bilgisayarlarda performans ölçümü
     ayrinti: Asgari CPU/RAM/GPU belgelenmemiş; --perf-check CPU puanıyla ölçekliyor ama zayıf makinede ölçüm yok. Aşama 4 (hızlı/hassas mod) ile.
     alan: Performans
     oncelik: P1
     kim: Ana oturum
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-06
     dis: '13.3'
-    kanit: tools/perf/baseline.json:3 (temel ölçüm 24 çekirdekte)
-    not: '6 Aralık: 0.13''ten 0.14''e taşındı. Zayıf bir makinede ölçüm istiyor.'
+    kanit: tools/scripts/weak_machine.ps1, docs/gelistirici/PERFORMANS.md
+    not: '6 Aralık: 0.13''ten 0.14''e taşındı. tools/scripts/weak_machine.ps1: --perf-check bir iş nesnesinde (2 çekirdek × %30, 4 GB; uygulamanın başlattığı her süreçle). 48 şablonun gerçek zaman oranı sınırsız koşunun yanında docs/gelistirici/PERFORMANS.md''de: zayıf makinede 30''u gerçek zamanda ya da hızlı; en yavaşları su-bardagi, z-axis, buhar-kapak (0,1×). Asgari ve önerilen gereksinimler Başlarken''de (iki dilde). Gerçek zayıf bir makinede ölçüm kullanıcının makinesiyle.'
   - id: d11-1
     baslik: Başsız kamera görüntüsünün masaüstüyle eşdeğerliği
     ayrinti: Masaüstünde kamera parçası GPU çizimi ve görüntü hattıyla; başsız ışın kamerası düz renkli, en çok 640×480. Ekransız render ile (YOL_HARITASI.md:68).
@@ -5921,10 +5923,11 @@ asamalar:
     ayrinti: 'Bir görev dosyası uygulamada açılır, dünyası yüklenir, bölümler izlenir (getiri, başarı, son).'
     alan: AI ajanları
     oncelik: P2
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-06
     kim: Ana oturum
     kanit: CoreSim/tests/RobotTwin.CoreSim.Tests/TaskTests.cs
-    not: 'ai-gorev''in 0.13''te kalan kısmı (6 Aralık); arayüz işi, önce tasarım. 6 Aralık: çekirdek görev dosyasını Python gibi okuyup yargılıyor (TaskSpec, TaskExpression, TaskTracker; ifade dili Python''unkiyle aynı değerleri veriyor); task.open dünyayı yükleyip bölümleri izliyor, task.status bölüm, getiri, başarı oranı; Python''da task_open, task_status. Kalan: dünya sayfasında Görev… ve bölüm şeridi. Tasarım: docs/gelistirici/tasarim/api-0.14.md#ai-gorev-kalan.'
+    not: 'ai-gorev''in 0.13''te kalan kısmı (6 Aralık). Çekirdek görev dosyasını Python gibi okuyup yargılıyor (TaskSpec, TaskExpression, TaskTracker; ifade dili Python''unkiyle aynı değerleri veriyor). API: task.open dünyayı yükleyip bölümleri izliyor, task.status bölüm, getiri, başarı oranı; Python''da task_open, task_status. Uygulama: dünya sayfasında Görev… açık dünyada izler, görünümün altındaki şerit bölümü, adımı, getiriyi, son bölümleri ve başarı oranını gösterir; bölüm bitince dünya başa dönüp yeniden çalışır. Okumalar API ile ortak (Observations). Tasarım: docs/gelistirici/tasarim/api-0.14.md#ai-gorev-kalan.'
   - id: ai-rl-paralel-kalan
     baslik: 'Eğitimin videoları'
     ayrinti: 'Pekiştirmeli öğrenmenin raporuna seçilen bölümlerin videoları girer.'

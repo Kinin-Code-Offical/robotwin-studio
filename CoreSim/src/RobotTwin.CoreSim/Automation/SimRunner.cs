@@ -272,11 +272,24 @@ namespace RobotTwin.CoreSim.Automation
         public const double FastFirmwareSlice = 500e-6;
         public const double FastEsp32Slice = 1e-3;
 
-        /// <summary>[h13] Fast or accurate mode from the next slice on (<see cref="RunnerOptions.Fast"/>).</summary>
+        /// <summary>
+        /// [h13] Fast or accurate mode from the next slice on (<see cref="RunnerOptions.Fast"/>): the firmware's slices, the
+        /// circuit's PWM by its average (<see cref="AnalogOptions.AveragePwm"/>) and the world's physics (<see cref="ApplyFast"/>).
+        /// </summary>
         public bool Fast
         {
             get => Options.Fast;
-            set => Options.Fast = value;
+            set
+            {
+                Options.Fast = value;
+                if (Simulator != null) Simulator.Options.AveragePwm = value;
+                ApplyFast();
+            }
+        }
+
+        /// <summary>[h13] The mode's own settings of what a runner adds to the circuit (the world's physics).</summary>
+        protected virtual void ApplyFast()
+        {
         }
 
         /// <summary>[h13] The firmware slice the run uses now: the AVR boards', else the ESP32 boards', else none (0).</summary>
@@ -460,7 +473,8 @@ namespace RobotTwin.CoreSim.Automation
                 RelTol = Options.RelTol,
                 AmbientTempC = ambientC,
                 EnableDamage = Options.EnableDamage,
-                SplitIndependentParts = split
+                SplitIndependentParts = split,
+                AveragePwm = Options.Fast   // [h13]
             });
             if (Options.StartAtRest) sim.Initialize(InitialState.Zero);   // [rest-start] powered up at t = 0
             else
@@ -1553,16 +1567,7 @@ namespace RobotTwin.CoreSim.Automation
         public JsonObject ReadPin(string? board, string pin)
         {
             var dev = PinDevice(board, pin);
-            return new JsonObject
-            {
-                ["voltage"] = J.N(dev.Voltage),
-                ["level"] = dev.DigitalValue,
-                ["mode"] = dev.Mode.ToString().ToLowerInvariant(),
-                ["current"] = J.N(dev.Current),
-                ["pwm_frequency"] = J.N(dev.PwmFrequency),
-                ["pwm_duty"] = J.N(dev.PwmActive ? dev.PwmDuty : double.NaN),
-                ["overridden"] = _pinOverrides.ContainsKey(dev)
-            };
+            return Observations.Pin(dev, _pinOverrides.ContainsKey(dev));   // [ai-gorev-kalan] shared with the app
         }
 
         /// <summary>Holds a PWM switch (motor driver channel, ESC, FC MOSFET) at a duty, ignoring its logic input.</summary>

@@ -132,6 +132,7 @@ namespace RobotTwin.CoreSim.Automation
             try
             {
                 Physics = WorldPhysics.Build(World, Geometry.GeometryOf, Circuit, Options.Liquid);
+                Physics.Fast = Options.Fast;   // [h13]
                 // [route] With the app's pin positions (a baked geometry file) the cables are the same physical ropes as in
                 // the app: routed, laid, settled, colliding and pulling on their plugs.
                 if (World.Cables.Any(c => Geometry.PinsOf(c) != null)) Physics.AttachCables(World, Geometry.PinsOf, WorldPhysics.StartRelaxSteps);
@@ -541,28 +542,16 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[d19-11] How much older the bodies' state is than <see cref="SimRunner.Time"/> (the physics' unstepped rest).</summary>
         public override double StateLag => Physics?.Lag ?? 0;
 
+        /// <summary>[h13] The world's physics in the run's mode.</summary>
+        protected override void ApplyFast()
+        {
+            if (Physics != null) Physics.Fast = Options.Fast;
+        }
+
         public override bool TryGetBody(string objectId, out BodyState state)
         {
             state = default;
-            if (Physics == null) return false;
-            var pose = Physics.PoseOf(objectId);
-            if (pose == null) return false;
-            var (pos, q) = pose.Value;
-            var body = Physics.Scene.FindBody(objectId);
-            Vec3 v = Vec3.Zero, w = Vec3.Zero;
-            if (body?.Sheet != null && Physics.SheetFrameOf(objectId) is { } sheet)
-            {
-                v = sheet.Velocity;   // [d20-1] a bending sheet moves as its mean frame
-                w = sheet.AngularVelocity;
-            }
-            else if (body != null && !body.IsStatic)
-            {
-                w = body.AngularVelocity;
-                v = body.Velocity + w.Cross(pos - body.Position);
-            }
-
-            state = new BodyState(pos, q, v, w);
-            return true;
+            return Physics != null && Observations.TryGetBody(Physics, objectId, out state);   // [ai-gorev-kalan] shared with the app
         }
 
         /// <summary>Bodies rigidly or jointly connected to an object's body (its assembly).</summary>
