@@ -5180,10 +5180,10 @@ asamalar:
     alan: Gerçek donanım
     oncelik: P1
     kim: Test ve API oturumu
-    durum: kismen
-    tarih: 2026-12-02
-    kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Reports/RecordingComparison.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/RecordingComparisonTests.cs
-    not: 'Erken geldi: analysis.compare gerçek bir kaydı (CSV) son analizin kanallarıyla kaydın kendi zamanlarında karşılaştırır: sapma, RMS ve en büyük hata (ne zaman), RMS/aralık, korelasyon, çapraz korelasyonla gecikme; sütun başına toleransla karar, comparison CSV''leri, report.md ve junit.xml. Python compare_recording(), MCP compare_recording. 20 ms geç gelen bir sensörün gecikmesi 19,95 ms, 3 mm''lik kayması 3 mm çıkıyor. Kalan: rosbag2 ve seri günlükten okumak, HTML raporda üst üste grafik.'
+    durum: bitti
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Reports/RecordingFormats.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/RecordingFormatsTests.cs
+    not: 'Erken geldi: analysis.compare gerçek bir kaydı (CSV) son analizin kanallarıyla kaydın kendi zamanlarında karşılaştırır: sapma, RMS ve en büyük hata (ne zaman), RMS/aralık, korelasyon, çapraz korelasyonla gecikme; sütun başına toleransla karar, comparison CSV''leri, report.md ve junit.xml. Python compare_recording(), MCP compare_recording. 20 ms geç gelen bir sensörün gecikmesi 19,95 ms, 3 mm''lik kayması 3 mm çıkıyor. Kalan: rosbag2 ve seri günlükten okumak, HTML raporda üst üste grafik. 6 Aralık: kalan da bitti: rosbag2 (MCAP sıkıştırmasız, zstd, lz4; sqlite3 .db3; ROS 2 CDR iletileri), seri günlük (seri monitörün zaman damgalı satırları, anahtar=değer, plotter), HTML raporunda her kanal için üst üste grafik ve fark.'
   - id: ikiz-kalibrasyon
     baslik: 'Ölçüme göre parametre kalibrasyonu'
     ayrinti: 'Gerçek kayda en yakın simülasyonu veren parametreler (sürtünme, kütle, motor sabitleri, sensör gecikmesi) deney altyapısıyla en küçük kareler ya da Bayes araması ile bulunur; bulunan değerler ve belirsizlikleri rapora yazılır.'

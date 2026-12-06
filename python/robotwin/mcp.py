@@ -375,13 +375,20 @@ TOOLS: List[Tool] = [
                   "experiment": {"type": "boolean"}}, ["path"]),
          lambda sim, a: sim.call("analysis.export", **_pick(a, "path", "language", "video", "experiment"))),
     Tool("compare_recording", "Compare a real recording with the simulation",
-         "Sets a real robot's recording (path: a CSV with a header; time_column, default time) beside the last run_analysis: "
+         "Sets a real robot's recording beside the last run_analysis. path: a CSV with a header (time_column, default time), a "
+         "rosbag2 (.mcap, .db3: JointState, Odometry, PoseStamped, Twist, Imu, Float64 … as columns topic.field, '/odom.pose.x', "
+         "'/joint_states.position[elbow]'; topics limits them) or a board's serial log (.log: the serial monitor's time stamps, "
+         "key=value or key:value). "
          "channels maps each column to its channel (list_channels names them). For each: the bias (simulation − real), RMS and "
          "largest error and when, correlation and the lag (positive: the simulation is late), judged by tolerance {column: "
-         "RMS}. offset_s shifts the recording's clock; out writes the tables, report.md and junit.xml.",
+         "RMS}. offset_s shifts the recording's clock (a bag's starts at 0); out writes the tables, report.md, report.html (the "
+         "two runs drawn over each other) and junit.xml.",
          _schema({"path": {"type": "string"}, "channels": {"type": "object"}, "tolerance": {"type": "object"}, "time_column": {"type": "string"},
-                  "offset_s": {"type": "number"}, "max_lag_s": {"type": "number"}, "out": {"type": "string"}}, ["path", "channels"]),
-         lambda sim, a: sim.call("analysis.compare", **_pick(a, "path", "channels", "tolerance", "time_column", "offset_s", "max_lag_s", "out")), read_only=True),
+                  "offset_s": {"type": "number"}, "max_lag_s": {"type": "number"}, "out": {"type": "string"},
+                  "format": {"type": "string", "enum": ["csv", "mcap", "db3", "serial"]}, "topics": {"type": "array", "items": {"type": "string"}}},
+                 ["path", "channels"]),
+         lambda sim, a: sim.call("analysis.compare", **_pick(a, "path", "channels", "tolerance", "time_column", "offset_s", "max_lag_s", "out", "format", "topics")),
+         read_only=True),
     Tool("run_summary", "Summarise a recorded run",
          "The last run_analysis told in a few lines by rules, the first thing to read: what failed and when, what came just "
          "before each failure (its likeliest cause), the warnings, a part's stress against its yield or a thin safety factor, "

@@ -29,7 +29,7 @@ BUILD_ONLY = [
 ]
 
 # Licences a dependency may have without a word from the maintainers (SPDX ids).
-ALLOWED = {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "MS-PL", "Zlib", "ISC", "Unlicense", "0BSD"}
+ALLOWED = {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "MS-PL", "Zlib", "ISC", "Unlicense", "0BSD", "blessing"}
 
 # Older packages name a URL instead of an expression.
 LICENCE_URLS = {
@@ -38,6 +38,15 @@ LICENCE_URLS = {
     "https://github.com/dotnet/runtime/blob/main/LICENSE.TXT": "MIT",
     "https://licenses.nuget.org/Apache-2.0": "Apache-2.0",
     "https://raw.githubusercontent.com/xunit/xunit/master/license.txt": "Apache-2.0",
+    # [ikiz-kayit] rosbag2's lz4 chunks
+    "https://github.com/MiloszKrajewski/K4os.Compression.LZ4/blob/master/LICENSE?raw=true": "MIT",
+    "https://raw.githubusercontent.com/MiloszKrajewski/K4os.Hash.xxHash/master/LICENSE": "MIT",
+}
+
+# Packages whose licence is a file in the package rather than an expression or a URL: what that file says.
+# SQLite is in the public domain (SPDX "blessing", the SQLite blessing in place of a licence).
+LICENCE_FILES = {
+    "SQLite": "blessing",
 }
 
 # Carried by the installer or the app beside the NuGet packages (see THIRD_PARTY_NOTICES.md for the texts).
@@ -64,7 +73,7 @@ def licence(package, version):
     if m:
         return m.group(1).strip()
     if re.search(r'<license\s+type="file"', text):
-        return "file in the package"
+        return LICENCE_FILES.get(package, "file in the package")
     m = re.search(r"<licenseUrl>([^<]+)</licenseUrl>", text)
     if m:
         url = m.group(1).strip()

@@ -25,7 +25,7 @@ namespace RobotTwin.CoreSim.Automation
         private void AddAnalysisMethods()
         {
             Add("analysis.run", "{seconds=2, accuracy: fast|standard|fine|reference = standard, rate=200, stress?: bool | [id], thermal?: bool | [id], firmware?, fem?{method: auto|tet|beam, element_mm, cells, instants, mesh_check, modal}, heat?{cell_mm, convection_h, extend_s, frames}, cfd?: bool | {object, speed_m_s, axis, three_d, tunnel, direction_deg, elevation_deg, resolution, passes, smagorinsky, follow}, record?{bodies, joints, circuit, nodes}, uncertainty_runs?, time_step_check?, order_check?} → özet", RunAnalysis);
-            Add("analysis.compare", "{path (.csv), time_column=time, channels: {column: channel}, tolerance?: {column: rms}, offset_s?, max_lag_s=0.5, out?} → {passed, channels:[{column, channel, samples, bias, rms, max_error, max_error_time, nrms, correlation, lag_s, tolerance, passed}], files}", CompareRecording);
+            Add("analysis.compare", "{path (.csv, .mcap, .db3, .log), format?: csv|mcap|db3|serial, topics?[], time_column=time, channels: {column: channel}, tolerance?: {column: rms}, offset_s?, max_lag_s=0.5, out?} → {passed, channels:[{column, channel, samples, bias, rms, max_error, max_error_time, nrms, correlation, lag_s, tolerance, passed}], files}", CompareRecording);
             Add("analysis.channels", "{prefix?, group?, max=2000} → [{name, label, unit, group, count}]", p =>
             {
                 var r = AnalysisOrThrow();
@@ -271,7 +271,7 @@ namespace RobotTwin.CoreSim.Automation
         private JsonNode CompareRecording(JsonObject? p)
         {
             var r = AnalysisOrThrow();
-            string path = SafePath(J.ReqStr(p, "path"), ".csv", ".tsv", ".txt");
+            string path = SafePath(J.ReqStr(p, "path"), RecordingFormats.Extensions);   // [ikiz-kayit] rosbag2 and serial logs too
             if (!File.Exists(path)) throw ApiException.Missing("file", path);
             if (!(J.Get(p, "channels") is JsonObject map) || map.Count == 0)
                 throw ApiException.BadParam("channels", "the recording's columns and the channels to set them beside: {\"z\": \"body/O1/pz\"}");
@@ -285,7 +285,10 @@ namespace RobotTwin.CoreSim.Automation
             List<ChannelComparison> rows;
             try
             {
-                var recording = RecordingComparison.ReadCsv(File.ReadAllText(path));
+                string? format = J.Str(p, "format");
+                if (format != null && format != "csv" && format != "mcap" && format != "db3" && format != "serial") throw ApiException.BadParam("format", "one of csv | mcap | db3 | serial");
+                var topics = J.StrList(p, "topics");
+                var recording = RecordingFormats.Read(path, format, topics.Count > 0 ? topics : null);
                 rows = RecordingComparison.Compare(r.Channels, recording, J.Str(p, "time_column") ?? "time", channels, tolerances,
                     J.Num(p, "offset_s", -1e6, 1e6) ?? 0, J.Num(p, "max_lag_s", 0, 600) ?? 0.5);
             }

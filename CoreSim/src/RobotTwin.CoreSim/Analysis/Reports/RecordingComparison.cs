@@ -283,7 +283,83 @@ namespace RobotTwin.CoreSim.Analysis.Reports
             string junitPath = Path.Combine(folder, "junit.xml");
             File.WriteAllText(junitPath, junit.ToString());
             files.Add(junitPath);
+            string html = Path.Combine(folder, "report.html");   // [ikiz-kayit] the two runs drawn over each other
+            File.WriteAllText(html, Html(rows, title));
+            files.Add(html);
             return files;
+        }
+
+        /// <summary>
+        /// [ikiz-kayit] A page that opens offline: for each channel the real and the simulated values over each other and their
+        /// difference below, on the recording's times, with the table of the report. Flat lines, no scripts.
+        /// </summary>
+        public static string Html(IReadOnlyList<ChannelComparison> rows, string title)
+        {
+            var inv = CultureInfo.InvariantCulture;
+            string G(double v) => double.IsNaN(v) ? "—" : v.ToString("G4", inv);
+            var h = new StringBuilder();
+            h.Append("<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><title>").Append(Xml(title)).Append("</title>\n<style>")
+             .Append("body{font-family:system-ui,sans-serif;margin:24px;color:#1f2328;background:#fff}table{border-collapse:collapse;margin:12px 0}")
+             .Append("td,th{border:1px solid #d0d7de;padding:4px 8px;text-align:right}th{background:#f6f8fa}td:first-child,td:nth-child(2){text-align:left}")
+             .Append(".fail{color:#cf222e;font-weight:600}.pass{color:#1a7f37}svg{display:block;margin:4px 0 20px}.key span{display:inline-block;margin-right:16px}")
+             .Append(".real{color:#0969da}.sim{color:#bc4c00}.err{color:#6e7781}</style></head><body>\n");
+            h.Append("<h1>").Append(Xml(title)).Append("</h1>\n<p class=\"key\"><span class=\"real\">■ real</span><span class=\"sim\">■ simulated</span><span class=\"err\">■ simulated − real</span></p>\n");
+            h.Append("<table><tr><th>Column</th><th>Channel</th><th>Samples</th><th>Bias</th><th>RMS</th><th>Largest error (at s)</th><th>RMS / range</th><th>Correlation</th><th>Lag (s)</th><th>Tolerance</th><th></th></tr>\n");
+            foreach (var r in rows)
+                h.Append("<tr><td>").Append(Xml(r.Column)).Append("</td><td>").Append(Xml(r.Channel)).Append("</td><td>").Append(r.Samples).Append("</td><td>").Append(G(r.Bias))
+                 .Append("</td><td>").Append(G(r.Rms)).Append("</td><td>").Append(G(r.MaxError)).Append(" (").Append(G(r.MaxErrorTime)).Append(")</td><td>").Append(G(r.NormalisedRms))
+                 .Append("</td><td>").Append(G(r.Correlation)).Append("</td><td>").Append(G(r.Lag)).Append("</td><td>").Append(G(r.Tolerance)).Append("</td><td")
+                 .Append(r.Passed == null ? "></td>" : r.Passed.Value ? " class=\"pass\">pass</td>" : " class=\"fail\">FAIL</td>").Append("</tr>\n");
+            h.Append("</table>\n");
+            foreach (var r in rows)
+            {
+                h.Append("<h2>").Append(Xml(r.Column)).Append(" · ").Append(Xml(r.Channel)).Append(r.Unit.Length > 0 ? " (" + Xml(r.Unit) + ")" : "").Append("</h2>\n");
+                var err = r.Time.Select((_, i) => r.Simulated[i] - r.Real[i]).ToArray();
+                h.Append(Plot(r.Time, new[] { (r.Real, "#0969da"), (r.Simulated, "#bc4c00") }, 760, 220));
+                h.Append(Plot(r.Time, new[] { (err, "#6e7781") }, 760, 110));
+            }
+
+            h.Append("</body></html>\n");
+            return h.ToString();
+        }
+
+        /// <summary>One SVG chart: the series as polylines on shared axes, the axis ends written at the corners.</summary>
+        private static string Plot(double[] t, (double[] Values, string Colour)[] series, int width, int height)
+        {
+            var inv = CultureInfo.InvariantCulture;
+            var s = new StringBuilder();
+            s.Append("<svg width=\"").Append(width).Append("\" height=\"").Append(height).Append("\" viewBox=\"0 0 ").Append(width).Append(' ').Append(height).Append("\" xmlns=\"http://www.w3.org/2000/svg\">");
+            s.Append("<rect x=\"0.5\" y=\"0.5\" width=\"").Append(width - 1).Append("\" height=\"").Append(height - 1).Append("\" fill=\"none\" stroke=\"#d0d7de\"/>");
+            var all = series.SelectMany(x => x.Values).Where(v => !double.IsNaN(v)).ToList();
+            if (t.Length < 2 || all.Count == 0) return s.Append("</svg>\n").ToString();
+            double t0 = t.First(), t1 = t.Last(), lo = all.Min(), hi = all.Max();
+            if (hi - lo < 1e-12)
+            {
+                hi += 0.5;
+                lo -= 0.5;
+            }
+
+            const int pad = 30;
+            double X(double x) => pad + (x - t0) / Math.Max(1e-12, t1 - t0) * (width - 2 * pad);
+            double Y(double y) => height - pad / 2.0 - (y - lo) / (hi - lo) * (height - pad);
+            if (lo < 0 && hi > 0)
+                s.Append("<line x1=\"").Append(pad).Append("\" x2=\"").Append(width - pad).Append("\" y1=\"").Append(Y(0).ToString("0.#", inv)).Append("\" y2=\"").Append(Y(0).ToString("0.#", inv)).Append("\" stroke=\"#eaeef2\"/>");
+            int step = Math.Max(1, t.Length / 2000);
+            foreach (var (values, colour) in series)
+            {
+                s.Append("<polyline fill=\"none\" stroke-width=\"1.4\" stroke=\"").Append(colour).Append("\" points=\"");
+                for (int i = 0; i < t.Length; i += step)
+                    if (!double.IsNaN(values[i])) s.Append(X(t[i]).ToString("0.#", inv)).Append(',').Append(Y(values[i]).ToString("0.#", inv)).Append(' ');
+                s.Append("\"/>");
+            }
+
+            void Text(double x, double y, string text, string anchor) =>
+                s.Append("<text x=\"").Append(x.ToString("0.#", inv)).Append("\" y=\"").Append(y.ToString("0.#", inv)).Append("\" font-size=\"11\" fill=\"#57606a\" text-anchor=\"").Append(anchor).Append("\">").Append(Xml(text)).Append("</text>");
+            Text(pad, height - 3, t0.ToString("G4", inv) + " s", "start");
+            Text(width - pad, height - 3, t1.ToString("G4", inv) + " s", "end");
+            Text(4, 12, hi.ToString("G4", inv), "start");
+            Text(4, height - pad / 2.0 - 2, lo.ToString("G4", inv), "start");
+            return s.Append("</svg>\n").ToString();
         }
 
         private static string Safe(string s) => new string(s.Select(c => char.IsLetterOrDigit(c) || c == '-' || c == '_' ? c : '_').ToArray());

@@ -19,6 +19,11 @@
   <!-- [hil-seri] a real board on a serial port -->
   <ItemGroup>
     <PackageReference Include="System.IO.Ports" Version="10.0.8" />
+    <!-- [ikiz-kayit] rosbag2: MCAP chunks (zstd, lz4) and the sqlite3 store -->
+    <PackageReference Include="ZstdSharp.Port" Version="0.8.6" />
+    <PackageReference Include="K4os.Compression.LZ4.Streams" Version="1.3.8" />
+    <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.0" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
   </ItemGroup>
 
   <PropertyGroup Condition="'$(TargetFramework)' == 'netstandard2.1'">

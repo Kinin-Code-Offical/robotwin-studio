@@ -89,6 +89,8 @@ giriş yazmacına yazılır; istisna kodu (geçersiz adres) hata olarak döner.
 
 ### Gerçek kaydın simülasyonla karşılaştırılması {#ikiz-kayit}
 
+Durum: yapıldı (6 Aralık). Bir torbanın zamanı ilk iletiden 0 başlar; simülasyonla hizalamak için `offset_s`.
+
 Yol haritasında: `ikiz-kayit` (P1, kısmen). CSV yapıldı (`analysis.compare`). Kalan: rosbag2 ve seri günlük, HTML'de üst üste grafik.
 
 - **rosbag2.** MCAP depolaması (ROS 2 Iron'dan bu yana varsayılan; sıkıştırmasız, zstd, lz4) ve sqlite3 (`.db3`). İletiler CDR'den

@@ -97,7 +97,8 @@ https://github.com/dotnet/winforms.
 Every package the app, the simulation core and the headless server use, with its version and licence, is listed in
 `docs/DEPENDENCIES.md`, generated from what the projects resolve; CI fails when it is out of date or a licence is not
 on the allowed list. The shipped ones are under MIT (Vortice, SharpGen.Runtime, System.Text.Json and its dependencies
-for the netstandard build).
+for the netstandard build, System.IO.Ports, ZstdSharp.Port, K4os.Compression.LZ4 and K4os.Hash.xxHash,
+Microsoft.Data.Sqlite.Core), under Apache-2.0 (SQLitePCLRaw), and SQLite itself is in the public domain.
 
 ## Splash photo
 
