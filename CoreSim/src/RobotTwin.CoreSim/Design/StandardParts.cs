@@ -576,25 +576,32 @@ namespace RobotTwin.CoreSim.Design
                     SwingHigh = c.Num("swinghigh", 1.5),
                     OutputCurrentLimit = c.Num("ilim", 0.04),
                     QuiescentCurrent = c.Num("iq", 0.35e-3),
-                    OffsetVoltage = c.Num("vos", 0)
+                    OffsetVoltage = c.Num("vos", 0),
+                    // [gurultu-analizi] input noise from the data sheet: white density and its 1/f corner
+                    VoltageNoise = c.Num("en", 40) * 1e-9,
+                    VoltageNoiseCorner = c.Num("enfc", 0),
+                    CurrentNoise = c.Num("in", 0) * 1e-15,
+                    CurrentNoiseCorner = c.Num("infc", 0)
                 }),
                 P("model", "Model", "LM358"), P("gbw", "Kazanç-bant genişliği", "1M", "Hz"), P("slew", "Yükselme hızı", "0.3", "V/µs"),
                 P("swinglow", "Alt ray payı", "0.02", "V"), P("swinghigh", "Üst ray payı", "1.5", "V"), P("ilim", "Çıkış akım sınırı", "40m", "A"),
                 P("iq", "Boşta akım", "0.35m", "A"), P("vos", "Ofset", "0", "V"), P("vosmax", "Ofset dağılımı (en çok)", "3m", "V"),
+                P("en", "Giriş gerilim gürültüsü", "40", "nV/√Hz"), P("enfc", "Gerilim gürültüsü 1/f köşesi", "0", "Hz"),
+                P("in", "Giriş akım gürültüsü", "0", "fA/√Hz"), P("infc", "Akım gürültüsü 1/f köşesi", "0", "Hz"),
                 P("pinmap", "Pin eşleme", "OUT:1,IN-:2,IN+:3,V-:4,V+:8"))
                 .Pin("IN-", "2", -4, -1).Pin("IN+", "3", -4, 1).Pin("OUT", "1", 4, 0).Pin("V+", "8", 0, -3).Pin("V-", "4", 0, 3).Size(3, 2.5);
 
             Preset(lib, "lm358", "LM358 (1/2)", "opamp", Analog, "Tek beslemeli çift op-amp, 3-32 V");
             Preset(lib, "lm324", "LM324 (1/4)", "opamp", Analog, "Tek beslemeli dörtlü op-amp",
-                "model=LM324;pinmap=OUT:1,IN-:2,IN+:3,V+:4,V-:11;footprint=DIP-14");
+                "model=LM324;en=35;pinmap=OUT:1,IN-:2,IN+:3,V+:4,V-:11;footprint=DIP-14");
             Preset(lib, "lm741", "LM741", "opamp", Analog, "Klasik genel amaçlı op-amp, ±15 V",
                 "model=LM741;slew=0.5;swinglow=1.5;swinghigh=1.5;ilim=25m;iq=1.7m;pinmap=IN-:2,IN+:3,V-:4,OUT:6,V+:7");
             Preset(lib, "tl072", "TL072 (1/2)", "opamp", Analog, "JFET girişli düşük gürültülü op-amp",
-                "model=TL072;gbw=3M;slew=13;swinglow=1.5;swinghigh=1.5;ilim=30m;iq=1.4m");
+                "model=TL072;gbw=3M;slew=13;swinglow=1.5;swinghigh=1.5;ilim=30m;iq=1.4m;en=18.38;enfc=3052;in=80");
             Preset(lib, "ne5532", "NE5532 (1/2)", "opamp", Analog, "Ses için düşük gürültülü op-amp",
-                "model=NE5532;gbw=10M;slew=9;swinglow=1.8;swinghigh=1.8;ilim=38m;iq=4m");
+                "model=NE5532;gbw=10M;slew=9;swinglow=1.8;swinghigh=1.8;ilim=38m;iq=4m;en=4.878;enfc=50.69;in=528.9;infc=751.9");
             Preset(lib, "mcp6002", "MCP6002 (1/2)", "opamp", Analog, "Raydan raya 1.8-6 V op-amp",
-                "model=MCP6002;gbw=1M;slew=0.6;swinglow=0.025;swinghigh=0.025;ilim=23m;iq=0.1m");
+                "model=MCP6002;gbw=1M;slew=0.6;swinglow=0.025;swinghigh=0.025;ilim=23m;iq=0.1m;en=28;in=0.6");
 
             Def(lib, "gate2", "Lojik Kapı (2 giriş)", Logic, "U", SymbolKind.Gate, "DIP-14", "model",
                 c =>

@@ -112,6 +112,9 @@ namespace RobotTwin.CoreSim.Analog
         /// <summary>Publish measurements (voltage, current, power, temperature...).</summary>
         public virtual void Report(ISignalSink sink) { }
 
+        /// <summary>[gurultu-analizi] Its noise sources at the operating point, as noise currents between nodes (see <see cref="NoiseContext"/>).</summary>
+        public virtual void Noise(NoiseContext ctx) { }
+
         /// <summary>Return to the power-on state (history cleared, damage kept).</summary>
         public virtual void Reset() { }
 

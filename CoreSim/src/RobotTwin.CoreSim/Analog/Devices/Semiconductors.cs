@@ -280,6 +280,31 @@ namespace RobotTwin.CoreSim.Analog.Devices
             sink.Write(Id, "P", Power);
             if (Thermal != null) sink.Write(Id, "T", Thermal.TemperatureC);
         }
+
+        /// <summary>[gurultu-analizi] SPICE's flicker coefficient K_F (A^(2−A_F)) and exponent A_F: K_F·I^A_F/f; 0 for none.</summary>
+        public double FlickerCoefficient { get; set; }
+
+        public double FlickerExponent { get; set; } = 1.0;
+
+        /// <summary>
+        /// [gurultu-analizi] Shot noise 2qI of the junction's current and its flicker noise, across the junction's small-signal
+        /// resistance r_d = nV_T/I; with a series resistance (inside the junction's own equation, no node between) both reach
+        /// the terminals scaled by r_d/(r_d + R_s), and the resistance adds 4kT·R_s/(r_d + R_s)².
+        /// </summary>
+        public override void Noise(NoiseContext ctx)
+        {
+            double i = Math.Abs(Current), scale = 1.0;
+            if (SeriesResistance > 0 && i > 0)
+            {
+                double rd = Ideality * AnalogMath.ThermalVoltage(ctx.KelvinOf(this) - AnalogMath.ZeroCelsius) / i, total = rd + SeriesResistance;
+                scale = rd / total;
+                ctx.Current(Anode, Cathode, 4.0 * AnalogMath.Boltzmann * ctx.KelvinOf(this) * SeriesResistance / (total * total), "thermal");
+            }
+
+            ctx.Current(Anode, Cathode, NoiseContext.Shot(i) * scale * scale, "shot");
+            if (FlickerCoefficient > 0 && ctx.Frequency > 0)
+                ctx.Current(Anode, Cathode, FlickerCoefficient * Math.Pow(i, FlickerExponent) / ctx.Frequency * scale * scale, "flicker");
+        }
     }
 
     /// <summary>Light-emitting diode: a diode that also reports relative brightness.</summary>
@@ -603,6 +628,20 @@ namespace RobotTwin.CoreSim.Analog.Devices
             sink.Write(Id, "VCE", Vce);
             sink.Write(Id, "P", Power);
             if (Thermal != null) sink.Write(Id, "T", Thermal.TemperatureC);
+        }
+
+        /// <summary>[gurultu-analizi] SPICE's flicker coefficient K_F and exponent A_F of the base current: K_F·I_B^A_F/f; 0 for none.</summary>
+        public double FlickerCoefficient { get; set; }
+
+        public double FlickerExponent { get; set; } = 1.0;
+
+        /// <summary>[gurultu-analizi] Shot noise of the collector (2qI_C, collector to emitter) and of the base (2qI_B, base to emitter), the base's flicker noise.</summary>
+        public override void Noise(NoiseContext ctx)
+        {
+            ctx.Current(Collector, Emitter, NoiseContext.Shot(CollectorCurrent), "shot");
+            ctx.Current(Base, Emitter, NoiseContext.Shot(BaseCurrent), "shot");
+            if (FlickerCoefficient > 0 && ctx.Frequency > 0)
+                ctx.Current(Base, Emitter, FlickerCoefficient * Math.Pow(Math.Abs(BaseCurrent), FlickerExponent) / ctx.Frequency, "flicker");
         }
     }
 
@@ -946,6 +985,30 @@ namespace RobotTwin.CoreSim.Analog.Devices
             sink.Write(Id, "P", Power);
             sink.Write(Id, "ESW", LastSwitchingEnergy);
             if (Thermal != null) sink.Write(Id, "T", Thermal.TemperatureC);
+        }
+
+        /// <summary>[gurultu-analizi] SPICE's flicker coefficient K_F and exponent A_F of the drain current: K_F·I_D^A_F/f; 0 for none.</summary>
+        public double FlickerCoefficient { get; set; }
+
+        public double FlickerExponent { get; set; } = 1.0;
+
+        /// <summary>
+        /// [gurultu-analizi] The channel's thermal noise, the long-channel ⁸⁄₃kT·K·V_ov·(1 + η + η²)/(1 + η), η = 1 − V_ds/V_ov in
+        /// the triode region and 0 in saturation: ⁸⁄₃kT·g_m saturated, 4kT·g_ds0 at V_ds = 0 (a resistor's). Its flicker noise.
+        /// </summary>
+        public override void Noise(NoiseContext ctx)
+        {
+            if (IsFailed) return;
+            bool reverse = _vdsAcc < 0.0;
+            double vov = (reverse ? _vgsAcc - _vdsAcc : _vgsAcc) - Threshold, vd = Math.Abs(_vdsAcc);
+            if (vov <= 0.0) return;
+            double k = Transconductance;
+            if (Thermal != null) k *= Math.Pow((Thermal.TemperatureC + AnalogMath.ZeroCelsius) / (25.0 + AnalogMath.ZeroCelsius), -1.5);
+            double eta = vd < vov ? 1.0 - vd / vov : 0.0;
+            double g = k * vov * (1.0 + eta + eta * eta) / (1.0 + eta);
+            ctx.Current(Drain, Source, 8.0 / 3.0 * AnalogMath.Boltzmann * ctx.KelvinOf(this) * g, "thermal");
+            if (FlickerCoefficient > 0 && ctx.Frequency > 0)
+                ctx.Current(Drain, Source, FlickerCoefficient * Math.Pow(Math.Abs(DrainCurrent), FlickerExponent) / ctx.Frequency, "flicker");
         }
     }
 }

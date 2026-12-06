@@ -95,6 +95,7 @@ report with its video, `diagnose` reproduces a problem, finds its cause and test
 | See which solver is slow | `sim.profile` | `sim_profile` |
 | Know the shape of every reading, action and event (versioned JSON Schema) | `api.schema`, `hello {schema_version}` | resource `robotwin://api/schema` |
 | Build a circuit pin to pin, check it, run and save it | `circuit.new`, `circuit.edit`, `circuit.netlist`, `circuit.run`, `circuit.save` | `circuit_build`, `circuit_run` |
+| A circuit's frequency response and noise: density at the output and at the input, RMS, which part makes it | `circuit.ac`, `circuit.noise` | `circuit_ac`, `circuit_noise` |
 
 ## Good habits for an agent
 

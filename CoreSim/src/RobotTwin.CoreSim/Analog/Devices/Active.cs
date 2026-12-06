@@ -318,6 +318,39 @@ namespace RobotTwin.CoreSim.Analog.Devices
             sink.Write(Id, "VOUT", OutputVoltage);
             sink.Write(Id, "IOUT", OutputCurrent);
         }
+
+        /// <summary>[gurultu-analizi] Input voltage noise density (V/√Hz) in its white region, from the data sheet.</summary>
+        public double VoltageNoise { get; set; }
+
+        /// <summary>[gurultu-analizi] Its 1/f corner (Hz): the density squared is e_n²·(1 + f_c/f).</summary>
+        public double VoltageNoiseCorner { get; set; }
+
+        /// <summary>[gurultu-analizi] Input current noise density (A/√Hz), the same at each input, and its 1/f corner (Hz).</summary>
+        public double CurrentNoise { get; set; }
+
+        public double CurrentNoiseCorner { get; set; }
+
+        /// <summary>
+        /// [gurultu-analizi] The input voltage noise as the input stage's current into its pole (g_m·e_n, g_m at the operating
+        /// point: a saturated stage passes none), the input current noise into each input.
+        /// </summary>
+        public override void Noise(NoiseContext ctx)
+        {
+            double f = Math.Max(1e-12, ctx.Frequency);
+            if (VoltageNoise > 0)
+            {
+                Smooth.Tanh(_gm * (ctx.V(NonInverting, Inverting) + OffsetVoltage) / _iMax, out double dt);
+                double g = _gm * dt;
+                ctx.Current(AnalogCircuit.Ground, _pole, g * g * VoltageNoise * VoltageNoise * (1 + VoltageNoiseCorner / f), "voltage");
+            }
+
+            if (CurrentNoise > 0)
+            {
+                double i2 = CurrentNoise * CurrentNoise * (1 + CurrentNoiseCorner / f);
+                ctx.Current(NonInverting, AnalogCircuit.Ground, i2, "current");
+                ctx.Current(Inverting, AnalogCircuit.Ground, i2, "current");
+            }
+        }
     }
 
     /// <summary>

@@ -95,6 +95,7 @@ sorunu yeniden üretir, nedenini bulur ve kaydedilen durumdan bir düzeltmeyi de
 | Hangi çözücünün yavaş olduğunu görmek | `sim.profile` | `sim_profile` |
 | Her okumanın, eylemin ve olayın biçimini bilmek (sürümlü JSON Şeması) | `api.schema`, `hello {schema_version}` | `robotwin://api/schema` kaynağı |
 | Devreyi pinden pine kurmak, denetlemek, çalıştırıp kaydetmek | `circuit.new`, `circuit.edit`, `circuit.netlist`, `circuit.run`, `circuit.save` | `circuit_build`, `circuit_run` |
+| Devrenin frekans yanıtı ve gürültüsü: çıkışta ve girişte yoğunluk, RMS, hangi parçadan geldiği | `circuit.ac`, `circuit.noise` | `circuit_ac`, `circuit_noise` |
 
 ## Bir ajan için iyi alışkanlıklar
 

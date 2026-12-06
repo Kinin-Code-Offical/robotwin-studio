@@ -315,11 +315,94 @@
    "type": "object"
   }
  },
+ "circuit.ac": {
+  "help": "{source, output, reference=GND, from=1, to=1e6, per_decade=20, ambient?} → {source, output, frequencies[], db[], phase_deg[], corner_hz}",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "ambient": {
+     "description": "ambient?"
+    },
+    "from": {
+     "default": "1",
+     "description": "from=1",
+     "type": "number"
+    },
+    "output": {
+     "description": "output"
+    },
+    "per_decade": {
+     "default": "20",
+     "description": "per_decade=20",
+     "type": "number"
+    },
+    "reference": {
+     "default": "GND",
+     "description": "reference=GND",
+     "type": "string"
+    },
+    "source": {
+     "description": "source"
+    },
+    "to": {
+     "default": "1e6",
+     "description": "to=1e6",
+     "type": "number"
+    }
+   },
+   "required": [
+    "source",
+    "output"
+   ],
+   "type": "object"
+  }
+ },
  "circuit.netlist": {
   "help": "→ {title, parts[{ref, part, params, pins{pin: net}}], nets[{name, ground, pins[]}], unconnected[], warnings[], erc[], firmware[]}",
   "params": {
    "additionalProperties": false,
    "properties": {},
+   "type": "object"
+  }
+ },
+ "circuit.noise": {
+  "help": "{output, reference=GND, source?, from=1, to=1e6, per_decade=20, ambient?} → {output, frequencies[], output_nv[] nV/√Hz, input_nv?[], gain?[], rms_uv, input_rms_uv?, parts:[{part, rms_uv, share}], kinds:[{kind, rms_uv}]} — resistors' thermal, junctions' shot, channels' thermal, flicker and op-amps' input noise",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "ambient": {
+     "description": "ambient?"
+    },
+    "from": {
+     "default": "1",
+     "description": "from=1",
+     "type": "number"
+    },
+    "output": {
+     "description": "output"
+    },
+    "per_decade": {
+     "default": "20",
+     "description": "per_decade=20",
+     "type": "number"
+    },
+    "reference": {
+     "default": "GND",
+     "description": "reference=GND",
+     "type": "string"
+    },
+    "source": {
+     "description": "source?"
+    },
+    "to": {
+     "default": "1e6",
+     "description": "to=1e6",
+     "type": "number"
+    }
+   },
+   "required": [
+    "output"
+   ],
    "type": "object"
   }
  },
@@ -1101,7 +1184,7 @@
   }
  },
  "modbus.client": {
-  "help": "{plc, host, port=502, unit=1, outputs=coil:0 (coil|di|hr|ir:offset), inputs=coil:16 (coil|hr:offset), period_ms=20} → modbus.client_status — a real PLC stands in for a world PLC over Modbus TCP: the world PLC's input levels I0–I7 are written to it and its outputs Q0–Q7 read back every period; the world PLC's program stops (errors: connect_failed, invalid_param)",
+  "help": "{plc, host, port=502, unit=1, outputs=coil:0 (coil|di|hr|ir:offset), inputs=coil:16 (coil|hr:offset), period_ms=20, timeout_ms=1000} → modbus.client_status — a real PLC stands in for a world PLC over Modbus TCP: the world PLC's input levels I0–I7 are written to it and its outputs Q0–Q7 read back every period; the world PLC's program stops (errors: connect_failed, invalid_param)",
   "params": {
    "additionalProperties": false,
    "properties": {
@@ -1129,6 +1212,11 @@
     "port": {
      "default": "502",
      "description": "port=502",
+     "type": "number"
+    },
+    "timeout_ms": {
+     "default": "1000",
+     "description": "timeout_ms=1000",
      "type": "number"
     },
     "unit": {

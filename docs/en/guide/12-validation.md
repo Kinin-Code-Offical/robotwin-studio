@@ -600,6 +600,11 @@ A small dish evaporates faster per square metre than a pool (its boundary layer 
 | <!--v:el.mosfet-charge-->Same, gate charge to 10 V | 19.965 nC | 19.965 nC | 0 nC | ≈0 % | ±2 % |
 | <!--v:el.mosfet-eon-->Same, energy lost at turn-on: from the threshold to the plateau the current moves from the clamp to the channel (V_clamp·∫½K(v_g − V_th)² dt), on the plateau the drain falls (½·(V_clamp + V_ov)·(I + I_g)·t_p) | 1.553 µJ | 1.576 µJ | +0.022 µJ | +1.4 % | ±7 % |
 | <!--v:el.mosfet-eoff-->Same, energy lost at turn-off: on the plateau the drain rises (I − I_g in the channel), then the current falls with the gate | 1.755 µJ | 1.751 µJ | −0.004 µJ | −0.2 % | ±7 % |
+| <!--v:el.noise-resistor-->Noise analysis, a 1 kΩ resistor at 25 °C: √(4kTR) | 4.0578 nV/√Hz | 4.0578 nV/√Hz | 0 nV/√Hz | ≈0 % | ±0.01 % |
+| <!--v:el.noise-ktc-->Same, a 1 kΩ and 1 nF RC's noise over all frequencies: √(kT/C), whatever R | 2.029 µV | 2.029 µV | 0 µV | −0.01 % | −0.2 / +0.05 % |
+| <!--v:el.noise-shot-->Same, a diode at 1 mA: shot noise √(2qI)·r_d, r_d = nV_T/I | 0.805 nV/√Hz | 0.805 nV/√Hz | 0 nV/√Hz | ≈0 % | ±1 % |
+| <!--v:el.noise-mosfet-->Same, a common-source MOSFET (g_m 2 mS, R_D 1 kΩ): √(⁸⁄₃kT·g_m·R_D² + 4kT·R_D) | 6.198 nV/√Hz | 6.198 nV/√Hz | 0 nV/√Hz | ≈0 % | ±0.5 % |
+| <!--v:el.noise-opamp-->Same, an NE5532 non-inverting ×11 (1 kΩ / 10 kΩ) at 1 kHz: the noise-gain formula with the data sheet's 5 nV/√Hz and 0.7 pA/√Hz | 69.89 nV/√Hz | 69.89 nV/√Hz | −0.01 nV/√Hz | −0.01 % | ±1 % |
 | <!--v:el.stepper-sudden-->Stepper, pull-out torque of a sudden load (energy method: 0.7245·K·I) | 0.1206 N·m | 0.1227 N·m | +0.0021 N·m | +1.7 % | −6 / +8 % |
 | <!--v:el.l298n-->L298N, 12 V, full duty, 10 Ω / 5 Ω load: the bridge's drop (datasheet typical: 2.55 V at 1 A, 3.7 V at 2 A) | 2.492 / 3.378 V | 2.492 / 3.378 V | 0 / 0 V | — | ±0.1 V |
 | <!--v:el.drv-coast-->DRV8833 and a TT motor (6 V), 1 s at full speed, then 50 ms: both inputs LOW (coast) / both HIGH (brake), the speed left | coasts on / stops | 75 % / 4.5 % | — | — | > 50 % / under half the coast's |

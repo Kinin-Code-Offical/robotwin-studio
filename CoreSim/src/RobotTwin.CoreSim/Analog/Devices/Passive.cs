@@ -124,6 +124,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
             sink.Write(Id, "R", _effective);
             if (Thermal != null) sink.Write(Id, "T", Thermal.TemperatureC);
         }
+
+        /// <summary>[gurultu-analizi] Johnson–Nyquist: 4kT/R at its own temperature.</summary>
+        public override void Noise(NoiseContext ctx) => ctx.Current(A, B, NoiseContext.Thermal(ctx.KelvinOf(this), Math.Max(MinResistance, _effective)), "thermal");
     }
 
     /// <summary>

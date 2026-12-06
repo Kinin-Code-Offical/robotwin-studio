@@ -49,3 +49,44 @@ Durum: yapıldı (6 Aralık).
 **Enerji defteri.** Ortalama katın anahtarlama kaybı artık kaynaktan çekilir ve ısıya gider: kaynağın verdiği, yükün aldığıyla katın ısısının toplamına eşittir.
 
 **Kalan / dışarıda.** R_ds(on)'un sıcaklıkla artışı ortalama katta yok (ayrıntılı MOSFET'te var: K ∝ T^−1,5). Eklenirse ESC'nin 25 K/W'lık ısıl direnciyle 20 A'de ısıl kaçak olur; o direnç ölçülmüş değil. Diyotun ters toparlanma yükü (Q_rr) yok.
+
+## Devre gürültü analizi {#gurultu-analizi}
+
+Durum: yapıldı (6 Aralık).
+
+**Model.** SPICE'ın .NOISE'u gibi, çalışma noktasındaki küçük işaret devresi üstünde çalışır (`AnalogSimulator.Noise`, AC analiziyle aynı G + jωC ayrıştırması). Her cihaz gürültü kaynaklarını iki düğüm arasındaki ilintisiz gürültü akımları olarak verir (`AnalogDevice.Noise`):
+
+| Cihaz | Kaynak |
+|---|---|
+| Direnç | Isıl gürültü 4kT/R, kendi sıcaklığında. Direncin bütün alt türleri dahil: bobin, termistör, ısıtıcı tel… |
+| Diyot | Atış gürültüsü 2qI ve 1/f gürültüsü K_F·I^A_F/f. Seri direnç varsa ikisi uçlara r_d/(r_d + R_s) ile ölçeklenerek ulaşır, direnç de 4kT·R_s/(r_d + R_s)² ekler. |
+| BJT | Kolektörün 2qI_C'si, bazın 2qI_B'si, bazın 1/f gürültüsü. |
+| MOSFET | Uzun kanal ısıl gürültüsü ⁸⁄₃kT·K·V_ov·(1 + η + η²)/(1 + η). Doyumda ⁸⁄₃kT·g_m, V_ds = 0'da 4kT·g_ds0. Bir de 1/f gürültüsü. |
+| Op-amp | Giriş gerilim gürültüsü, giriş katının kutup düğümüne g_m·e_n akımı olarak; e_n²·(1 + f_c/f). Giriş akım gürültüsü her girişe. |
+
+Çıkıştaki yoğunluk, her kaynağın yoğunluğunun çıkışa transempedansının karesiyle çarpımlarının toplamıdır. Bütün transempedanslar her frekansta tek bir devrik çözümle (Aᵀ·y = e, eşlenik ağ) bulunur. Bir giriş kaynağı verilirse oradan kazanç hesaplanır ve gürültü girişe göre de verilir. Bant boyunca RMS hesaplanırken iki nokta arası yoğunluk f'nin kuvveti olarak integrallenir.
+
+Op-amp değerleri veri sayfalarından alındı; 1/f köşeleri iki noktadan yerleştirildi:
+
+| Op-amp | Gerilim gürültüsü | Akım gürültüsü |
+|---|---|---|
+| LM358 | 40 nV/√Hz | |
+| LM324 | 35 nV/√Hz | |
+| NE5532 | 1 kHz'de 5 nV/√Hz, 30 Hz'de 8 nV/√Hz → beyaz 4,878 nV/√Hz, köşe 50,7 Hz | 1 kHz'de 0,7 pA/√Hz, 30 Hz'de 2,7 pA/√Hz → beyaz 0,529 pA/√Hz, köşe 752 Hz |
+| TL072 | 1 kHz'de 37 nV/√Hz, 10 kHz'de 21 nV/√Hz → beyaz 18,38 nV/√Hz, köşe 3052 Hz | 80 fA/√Hz |
+| MCP6002 | 28 nV/√Hz | 0,6 fA/√Hz |
+
+LM741'in TI veri sayfası gürültü vermiyor; tanımın 40 nV/√Hz'i kalır. Parametreler: `en`, `enfc`, `in`, `infc`.
+
+**API.** `circuit.ac`: uygulamanın AC analiziyle eşlik; API'de yoktu. `circuit.noise`: çıkış ve girişe göre yoğunluk (nV/√Hz), RMS (µV), parça ve tür başına pay. MCP araçları `circuit_ac` ve `circuit_noise`.
+
+**Doğrulama** (`NoiseAnalysisTests`, doğrulama sayfasında `el.noise-*`):
+
+- 1 kΩ: √(4kTR), 15 basamak.
+- RC'nin bütün frekanslardaki gürültüsü √(kT/C): 1 kΩ'da ve 1 MΩ'da aynı, %0,02 içinde.
+- 1 mA'lik diyot: √(2qI)·r_d.
+- Ortak kaynaklı MOSFET: √(⁸⁄₃kT·g_m·R_D² + 4kT·R_D).
+- NE5532 ×11, 30 Hz ve 1 kHz'de gürültü kazancı formülüyle %1 içinde; veri sayfasının iki noktası da tutuyor.
+- API: bölücünün yoğunluğu √(4kT·R1‖R2), kazancı ½, payları yarı yarıya.
+
+**Kalan / dışarıda.** Transistörlerin baz ve kanal direnci gürültüsü (modellerde direnç yok). Uygulamanın devre sayfasında gürültü eğrisi (`SchematicPage.Ac.cs`, ana oturumun dosyası) yok; çekirdek ve API hazır.

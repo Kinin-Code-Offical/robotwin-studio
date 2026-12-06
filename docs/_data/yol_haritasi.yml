@@ -5631,6 +5631,7 @@ asamalar:
     oncelik: P2
     durum: bitti
     tarih: 2026-12-06
+    commit: 31242a63
     kanit: CoreSim/src/RobotTwin.CoreSim/Analog/Devices/Drives.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/SwitchingLossTests.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/MosfetSwitchingValidationTests.cs
     kim: Test ve API oturumu
     dis: 'H C.13'
@@ -5653,10 +5654,12 @@ asamalar:
     ayrinti: 'Isıl, atış ve 1/f gürültüsü; çıkıştaki gürültü yoğunluğu.'
     alan: Devre ve PCB
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Analog/AnalogSimulator.Noise.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/NoiseAnalysisTests.cs
     kim: Test ve API oturumu
     dis: 'H C.13'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık: Test ve API oturumuna geçti ve yapıldı. Isıl, atış, 1/f ve op-amp giriş gürültüsü; çıkış ve girişe göre yoğunluk, RMS, parça payları; circuit.noise ve circuit.ac. Kalan: uygulamanın devre sayfasında gürültü eğrisi (ana oturumun SchematicPage.Ac.cs dosyası), transistörlerin iç direnç gürültüsü.'
   - id: termal-kamera
     baslik: 'Termal kamera sensörü'
     ayrinti: 'Dünyanın sıcaklık alanını gören kamera; renk ölçeği ve gürültüsüyle.'

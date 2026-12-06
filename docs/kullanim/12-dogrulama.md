@@ -600,6 +600,11 @@ Buharlaşmada küçük kap metrekare başına havuzdan hızlıdır (sınır taba
 | <!--v:el.mosfet-charge-->Aynı, 10 V'a kadar kapı yükü | 19,965 nC | 19,965 nC | 0 nC | ≈0 % | ±2 % |
 | <!--v:el.mosfet-eon-->Aynı, açılışta kaybedilen enerji: eşikten platoya akım kenetten kanala geçer (V_kenet·∫½K(v_g − V_th)² dt), platoda drain düşer (½·(V_kenet + V_ov)·(I + I_g)·t_p) | 1,553 µJ | 1,576 µJ | +0,022 µJ | +1,4 % | ±7 % |
 | <!--v:el.mosfet-eoff-->Aynı, kapanışta kaybedilen enerji: platoda drain yükselir (kanalda I − I_g), sonra akım kapıyla düşer | 1,755 µJ | 1,751 µJ | −0,004 µJ | −0,2 % | ±7 % |
+| <!--v:el.noise-resistor-->Gürültü analizi, 1 kΩ direnç 25 °C'de: √(4kTR) | 4,0578 nV/√Hz | 4,0578 nV/√Hz | 0 nV/√Hz | ≈0 % | ±0,01 % |
+| <!--v:el.noise-ktc-->Aynı, 1 kΩ ve 1 nF RC'nin bütün frekanslardaki gürültüsü: √(kT/C), R'den bağımsız | 2,029 µV | 2,029 µV | 0 µV | −0,01 % | −0,2 / +0,05 % |
+| <!--v:el.noise-shot-->Aynı, 1 mA'lik diyot: atış gürültüsü √(2qI)·r_d, r_d = nV_T/I | 0,805 nV/√Hz | 0,805 nV/√Hz | 0 nV/√Hz | ≈0 % | ±1 % |
+| <!--v:el.noise-mosfet-->Aynı, ortak kaynaklı MOSFET (g_m 2 mS, R_D 1 kΩ): √(⁸⁄₃kT·g_m·R_D² + 4kT·R_D) | 6,198 nV/√Hz | 6,198 nV/√Hz | 0 nV/√Hz | ≈0 % | ±0,5 % |
+| <!--v:el.noise-opamp-->Aynı, NE5532 eviremeyen ×11 (1 kΩ / 10 kΩ), 1 kHz: gürültü kazancı formülü, veri sayfasının 5 nV/√Hz ve 0,7 pA/√Hz'i | 69,89 nV/√Hz | 69,89 nV/√Hz | −0,01 nV/√Hz | −0,01 % | ±1 % |
 | <!--v:el.stepper-sudden-->Step motor, ani yükte adım kaçırma torku (enerji yöntemi: 0,7245·K·I) | 0,1206 N·m | 0,1227 N·m | +0,0021 N·m | +1,7 % | −6 / +8 % |
 | <!--v:el.l298n-->L298N, 12 V, tam görev, 10 Ω / 5 Ω yük: köprünün düşümü (veri sayfası tipik: 1 A'de 2,55 V, 2 A'de 3,7 V) | 2,492 / 3,378 V | 2,492 / 3,378 V | 0 / 0 V | — | ±0,1 V |
 | <!--v:el.drv-coast-->DRV8833 ve TT motor (6 V), 1 s tam hızda, sonra 50 ms: iki giriş LOW (boşta) / iki giriş HIGH (fren), kalan hız | boşta döner / durur | %75 / %4,5 | — | — | > %50 / boştakinin yarısından az |

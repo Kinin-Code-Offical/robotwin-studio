@@ -86,6 +86,56 @@ namespace RobotTwin.CoreSim.Automation
                     ["failed"] = sweep.Failed
                 };
             });
+            // [gurultu-analizi] the draft's frequency response and noise about its operating point (SPICE's .AC and .NOISE), as
+            // the circuit page's AC analysis takes it: the running simulation is not touched
+            Add("circuit.ac", "{source, output, reference=GND, from=1, to=1e6, per_decade=20, ambient?} → {source, output, frequencies[], db[], phase_deg[], corner_hz}", p =>
+            {
+                var (sim, outNode, refNode, source, f) = SmallSignalDraft(p, true);
+                var points = sim.AcResponse(source!, outNode, refNode, f).Where(x => !double.IsNaN(x.Gain.Real)).ToList();
+                if (points.Count == 0) throw ApiException.BadParam("output", "the circuit has no solution there (it is singular)");
+                return new JsonObject
+                {
+                    ["source"] = source,
+                    ["output"] = J.ReqStr(p, "output"),
+                    ["frequencies"] = J.Arr(points.Select(x => x.Frequency)),
+                    ["db"] = J.Arr(points.Select(x => x.Decibels)),
+                    ["phase_deg"] = J.Arr(points.Select(x => x.PhaseDegrees)),
+                    ["corner_hz"] = J.N(Analog.AnalogSimulator.Corner(points))
+                };
+            });
+            Add("circuit.noise", "{output, reference=GND, source?, from=1, to=1e6, per_decade=20, ambient?} → {output, frequencies[], output_nv[] nV/√Hz, input_nv?[], gain?[], rms_uv, input_rms_uv?, parts:[{part, rms_uv, share}], kinds:[{kind, rms_uv}]} — resistors' thermal, junctions' shot, channels' thermal, flicker and op-amps' input noise", p =>
+            {
+                var (sim, outNode, refNode, source, f) = SmallSignalDraft(p, false);
+                var noise = sim.Noise(outNode, refNode, f, source);
+                if (noise.Points.Count == 0) throw ApiException.BadParam("output", "the circuit has no solution there (it is singular)");
+                double total = noise.Integrate(x => x.Output * x.Output);
+                var o = new JsonObject
+                {
+                    ["output"] = J.ReqStr(p, "output"),
+                    ["frequencies"] = J.Arr(noise.Points.Select(x => x.Frequency)),
+                    ["output_nv"] = J.Arr(noise.Points.Select(x => x.Output * 1e9)),
+                    ["rms_uv"] = J.N(noise.OutputRms * 1e6)
+                };
+                if (source != null)
+                {
+                    o["source"] = source;
+                    o["gain"] = J.Arr(noise.Points.Select(x => x.Gain));
+                    o["input_nv"] = J.Arr(noise.Points.Select(x => x.Input * 1e9));
+                    o["input_rms_uv"] = J.N(noise.InputRms * 1e6);
+                }
+
+                o["parts"] = new JsonArray(noise.PartRms().Select(x => (JsonNode)new JsonObject
+                {
+                    ["part"] = x.Part, ["rms_uv"] = J.N(x.Rms * 1e6), ["share"] = J.N(total > 0 ? x.Rms * x.Rms / total : 0)
+                }).ToArray());
+                o["kinds"] = new JsonArray(noise.Points.SelectMany(x => x.Contributions.Keys.Select(k => k.Kind)).Distinct().OrderBy(k => k, StringComparer.Ordinal)
+                    .Select(kind => (JsonNode)new JsonObject
+                    {
+                        ["kind"] = kind,
+                        ["rms_uv"] = J.N(Math.Sqrt(noise.Integrate(x => x.Contributions.Where(kv => kv.Key.Kind == kind).Sum(kv => kv.Value))) * 1e6)
+                    }).ToArray());
+                return o;
+            });
             // [d7-8] a part-value sweep of the draft (SPICE's .STEP over the operating point): a resistor, a pot's position, any number
             Add("circuit.param_sweep", "{ref, param, from, to, points=21, log?, nets?[], ambient?} → {ref, param, values[], nets{name: []}, current[], failed}", p =>
             {
@@ -464,6 +514,31 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         // ------------------------------------------------------------------ the draft as JSON
+
+        /// <summary>[gurultu-analizi] The draft compiled and at its operating point, the output and reference nodes, the source, the frequencies.</summary>
+        private (Analog.AnalogSimulator Sim, int Output, int Reference, string? Source, List<double> Frequencies) SmallSignalDraft(JsonObject p, bool needSource)
+        {
+            var compiled = CircuitCompiler.Compile(Draft.Schematic, _host.Library);
+            string output = J.ReqStr(p, "output"), reference = J.Str(p, "reference") ?? "GND";
+            if (!compiled.NodeByNet.TryGetValue(output, out int outNode)) throw ApiException.Missing("output", output, compiled.NodeByNet.Keys);
+            int refNode = 0;
+            if (!string.Equals(reference, "GND", StringComparison.OrdinalIgnoreCase) && !compiled.NodeByNet.TryGetValue(reference, out refNode))
+                throw ApiException.Missing("reference", reference, compiled.NodeByNet.Keys);
+            var sources = compiled.Circuit.Devices.OfType<Analog.Devices.VoltageSource>().Select(d => d.Id).ToList();
+            string? source = J.Str(p, "source");
+            if (source == null && needSource) throw ApiException.BadParam("source", "a voltage source of the circuit: " + string.Join(", ", sources));
+            if (source != null)
+                source = sources.FirstOrDefault(x => string.Equals(x, source, StringComparison.OrdinalIgnoreCase)) ?? throw ApiException.Missing("source", source, sources);
+            double from = J.Num(p, "from", 1), to = J.Num(p, "to", 1e6);
+            if (!(from > 0) || !(to > from)) throw ApiException.BadParam("to", "0 < from < to");
+            int perDecade = J.Int(p, "per_decade") ?? 20;
+            if (perDecade < 1 || perDecade > 1000) throw ApiException.BadParam("per_decade", "must be within 1 … 1000");
+            var f = Analog.AnalogSimulator.Decades(from, to, perDecade).ToList();
+            if (f.Count > 20001) throw ApiException.BadParam("per_decade", "at most 20001 frequencies");
+            var sim = new Analog.AnalogSimulator(compiled.Circuit, new Analog.AnalogOptions { AmbientTempC = J.Num(p, "ambient", 25) });
+            sim.Initialize(Analog.InitialState.OperatingPoint);
+            return (sim, outNode, refNode, source, f);
+        }
 
         private JsonObject DraftJson(ProjectPackage pkg)
         {

@@ -461,6 +461,8 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("circuit_netlist", "circuit.netlist", "The circuit's netlist", True),
     ("circuit_voltage", "circuit.voltage", "A net's voltage", True),
     ("circuit_sweep", "circuit.param_sweep", "Sweep a circuit part's value", False),
+    ("circuit_ac", "circuit.ac", "A circuit's frequency response", True),
+    ("circuit_noise", "circuit.noise", "A circuit's noise and where it comes from", True),
     ("pcb_layout", "pcb.layout", "Lay out the board", False),
     ("pcb_drc", "pcb.drc", "Check the board's design rules", True),
     ("pcb_gerber", "pcb.gerber", "Write the board's Gerber files", False),
