@@ -5603,6 +5603,7 @@ asamalar:
     oncelik: P2
     durum: kismen
     tarih: 2026-12-06
+    commit: bf3f21a9
     kanit: CoreSim/src/RobotTwin.CoreSim/Sandbox/ContactConductance.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/ContactConductanceTests.cs
     kim: Test ve API oturumu
     dis: 'H B.11'
