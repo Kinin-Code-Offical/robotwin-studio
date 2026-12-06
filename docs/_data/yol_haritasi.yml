@@ -5412,10 +5412,12 @@ asamalar:
     ayrinti: 'Sıcaklığa, yük süresine ve şekil değiştirme hızına bağlı davranış; sıcaklığa bağlı yorulma.'
     alan: Fizik
     oncelik: P2
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Fem/Creep.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/CreepTests.cs
     kim: Fizik oturumu
     dis: 'H B.6, H 4'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık (Test ve API oturumu): yasalar çekirdekte (Analysis/Fem/Creep.cs): Norton–Bailey (zaman ve şekil değiştirme pekleşmesi, Arrhenius), Prony serisi (genelleştirilmiş Maxwell; Simo''''nun özyinelemeli adımı, şekil değiştirme hızına bağlılık bununla), Kelvin–Voigt ve Maxwell sünmesi; kapalı biçimlerle 12 basamak. Kalan: FEM çözümüne bağlanması (başlangıç şekil değiştirmesi kancası, fizik oturumu ekleyecek), malzeme kütüphanesine ölçülmüş sünme ve Prony katsayıları, sıcaklığa bağlı yorulma.'
   - id: yorulma-omur
     baslik: 'Dünyada yorulma ve parça ömrü'
     ayrinti: 'Tekrarlı yüklemelerde S-N eğrisi, hasar birikimi ve tahmini ömür; titreşim kaynaklı ve ısıl çevrim yorulması.'
@@ -5517,7 +5519,7 @@ asamalar:
     oncelik: P2
     durum: kismen
     tarih: 2026-12-06
-    commit: 50b283a5
+    commit: 2eda0bfd
     kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Cfd/ElasticFlap2D.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/FsiTests.cs
     kim: Fizik oturumu
     dis: 'H B.5, B.9'

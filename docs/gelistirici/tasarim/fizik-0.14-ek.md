@@ -526,3 +526,32 @@ Akış tarafı, 4 hücre kalınlıktaki kanatla da doğru. Fark bağlamada:
 - 3B.
 - Dünyadaki esnek gövdelere ve analize bağlanma.
 - Zamanla değişen kıyaslar (FSI2 ve FSI3).
+
+## Sünme ve viskoelastisite {#sunme}
+
+Durum: kısmen (6 Aralık). Yasalar çekirdekte; FEM'e bağlanmadı.
+
+**Model** (`Analysis/Fem/Creep.cs`):
+
+- Norton–Bailey sünmesi: ε̇ = A·e^(−Q/RT)·σⁿ·tᵐ.
+  - Sabit gerilmede kapalı biçim: ε = A·e^(−Q/RT)·σⁿ·t^(m+1)/(m+1).
+  - Değişen gerilmede şekil değiştirme pekleşmesiyle adımlanır: hız, ulaşılan şekil değiştirmeye o gerilmenin varacağı andan alınır.
+  - Sıcaklık bağımlılığı Arrhenius'la.
+- Prony serisi: E(t) = E∞ + Σ Eᵢ·e^(−t/τᵢ). Simo'nun özyinelemeli adımı, adım içinde doğrusal giden şekil değiştirmeyi tam çözer.
+  - Tek kollu hali Maxwell, bir yayın yanındaki tek kollu hali standart doğrusal katıdır.
+  - Şekil değiştirme hızına bağlılık bu yolla gelir.
+- Kelvin–Voigt ve Maxwell sünmesi kapalı biçimleriyle.
+
+**Doğrulama** (`CreepTests`):
+
+- 120 MPa'da 10 saat, 36 s'lik adımlarla: kapalı biçimle 12 basamak aynı.
+- 80 MPa'ya düşüşten sonraki pekleşme elle hesapla aynı.
+- Arrhenius oranı tanımıyla aynı.
+- Maxwell gevşemesi 50 s'de σ₀·e^(−5) ile 10⁻⁶ içinde.
+- Üç kollu seride sabit hızda gerilme kapalı biçimle 12 basamak aynı.
+
+**Kalan.**
+
+- FEM çözümüne bağlanma: başlangıç şekil değiştirmesi kancası gerekir; fizik oturumu ekleyecek.
+- Malzeme kütüphanesine ölçülmüş sünme ve Prony katsayıları.
+- Sıcaklığa bağlı yorulma.
