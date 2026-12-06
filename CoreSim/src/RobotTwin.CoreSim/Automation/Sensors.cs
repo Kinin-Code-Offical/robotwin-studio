@@ -73,6 +73,7 @@ namespace RobotTwin.CoreSim.Automation
                 ["instance"] = (r, s) => new RayCamera(r, s, CameraOutput.Instance),
                 ["pointcloud"] = (r, s) => new RayCamera(r, s, CameraOutput.Points),   // [d11-3]
                 ["line"] = (r, s) => new LineSensor(r, s),
+                ["thermal_camera"] = (r, s) => new ThermalCamera(r, s),   // [termal-kamera]
             };
 
         private static readonly object Gate = new object();
@@ -191,6 +192,12 @@ namespace RobotTwin.CoreSim.Automation
             Opt("vfov_deg", 0, 180);
             Opt("origin_lat", -90, 90);
             Opt("origin_lon", -180, 180);
+            Opt("netd_k", 0, 10);   // [termal-kamera]
+            Opt("sky_c", -273, 1000);
+            Opt("scale_min", -273, 5000);
+            Opt("scale_max", -273, 5000);
+            if (J.Str(p, "palette") is { } pal && pal != "iron" && pal != "rainbow" && pal != "gray" && pal != "grey")
+                throw ApiException.BadParam("palette", "one of iron | rainbow | gray");
             bool lidar = string.Equals(spec.Type, "lidar", StringComparison.OrdinalIgnoreCase);
             bool ranged = lidar || string.Equals(spec.Type, "range", StringComparison.OrdinalIgnoreCase);
             if (ranged || p.ContainsKey("range_min") || p.ContainsKey("range_max"))

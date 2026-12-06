@@ -5608,10 +5608,12 @@ asamalar:
     ayrinti: 'Dünyanın sıcaklık alanını gören kamera; renk ölçeği ve gürültüsüyle.'
     alan: Sensörler
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Automation/ThermalCamera.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/ThermalCameraTests.cs
     kim: Test ve API oturumu
     dis: 'AI 20'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık: thermal_camera sensörü: nesnenin yüzey sıcaklığı yayıcılıkla, zemin oda, gökyüzü soğuk; NETD gürültüsü; °C dizisi ve renk ölçekli PNG (iron, rainbow, gray).'
   - id: gercek-checkpoint
     baslik: 'Gerçek fiziksel checkpoint'
     ayrinti: 'Anlık görüntü komutları baştan oynatmak yerine durumun kendisini tutar: gövdeler ve hızlar, eklemler, kondansatör gerilimleri ve bobin akımları, mikrodenetleyici belleği, sıcaklık alanları, sıvı parçacıkları, plastik şekil değiştirme, kablolar, rastgele sayı üreteçleri, bekleyen komutlar. Durum özeti (hash) ve iki durumun sayısal karşılaştırması; aynı andan dallanan deneyler. Bitti: geri yüklenen durumdan devam, baştan oynatmayla bit bit aynı.'

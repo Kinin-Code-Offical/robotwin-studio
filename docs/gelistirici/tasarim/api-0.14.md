@@ -214,6 +214,8 @@ Yol haritasında: `fuzyon-slam` (P3).
 
 ### Termal kamera sensörü {#termal-kamera}
 
+Durum: yapıldı (6 Aralık). Piksel nesnenin yüzey ortalamasını okur; parça içindeki sıcaklık dağılımı (düğüm başına) `render-olay-kalan` ile gelir. `render.frame` ile değil, `sensor.read` ile.
+
 Yol haritasında: `termal-kamera` (P2).
 
 - Sensör türü `thermal_camera`: ışın kamerasının vurduğu yüzeyin sıcaklığı (parçanın ısıl alanı ya da düğümü),
