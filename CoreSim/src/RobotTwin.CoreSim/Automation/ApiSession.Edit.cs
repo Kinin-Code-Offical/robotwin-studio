@@ -307,10 +307,22 @@ namespace RobotTwin.CoreSim.Automation
                     var anchor = J.Vec(op, "anchor", 1e5);
                     if (jointKind != WorldJointKind.Fixed)
                     {
-                        if (axis == null) throw ApiException.BadParam("axis", "a " + kindName + " needs its axis [x, y, z] (world frame): it turns about or slides along it");
-                        if (axis.Value.Length < 1e-9) throw ApiException.BadParam("axis", "a direction, not [0, 0, 0]");
-                        if (anchor == null) throw ApiException.BadParam("anchor", "a " + kindName + " needs its anchor [x, y, z] (m, world frame): the point its axis goes through");
+                        if (axis is { } given && given.Length < 1e-9) throw ApiException.BadParam("axis", "a direction, not [0, 0, 0]");
                         if (fastening.Length > 0) throw ApiException.BadParam("fastening", "a fastening (screw, glue, solder) holds a fixed joint, not a " + kindName);
+                        if (axis == null || anchor == null)
+                        {
+                            // [basliksiz-uretim] what is not given is found from the parts, as the app's joint tool finds it
+                            var geometry = new ApproximateGeometry(doc, _host.Library);
+                            (Vec3, Vec3) Bounds(WorldObject o)
+                            {
+                                var g = geometry.GeometryOf(o);
+                                return g.Max.X > g.Min.X ? (g.Min, g.Max) : (new Vec3(-0.01, -0.01, 0), new Vec3(0.01, 0.01, 0.02));
+                            }
+
+                            var found = JointFrames.Moving(a, b, jointKind, Bounds(a), Bounds(b));
+                            axis ??= found.Axis;
+                            anchor ??= found.Anchor;
+                        }
                     }
                     else if (axis != null || anchor != null) throw ApiException.BadParam(axis != null ? "axis" : "anchor", "a fixed joint has no axis: give kind hinge or slider");
                     var unit = axis?.Normalized() ?? new Vec3(0, 0, 1);

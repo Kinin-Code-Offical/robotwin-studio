@@ -10,13 +10,11 @@ sınar. Bir fark kapanınca satırı "Kapananlar" bölümüne taşıyın.
 
 | Alan | Masaüstünde | Başsızda | Madde |
 |---|---|---|---|
-| Montaj bağı | Bağ aracı menteşenin ve kızağın eksenini ve noktasını parçanın kendisinden bulur (yuvarlak ekseni ya da en ince kenarı, küçük bir tutucunun ortası). | `world.edit` `join` `kind: hinge \| slider` ile eksen ve nokta açıkça verilir; kendiliğinden bulunmaz. | `basliksiz-uretim` |
 | Kamera | Kamera parçası GPU ile, ışıklı ve dokulu çizilir. | Işın kamerası düz renkli çizer (sensör 640 × 480'e, `render.frame` 4096 piksele kadar). | `d11-1` |
-| Belgeler | Şema, PCB (3B dahil), teknik resim, PLC merdiven ve FBD, osiloskop ve malzeme eğrisi ekranda. | `doc.render`: şema SVG, PCB SVG ve PDF, parça PNG. Şemanın PNG ve PDF'i, kütüphane sembolleri, PCB'nin PNG ve 3B'si, teknik resim, PLC, osiloskop ve malzeme eğrisi yok. | `belge-goruntu-kalan` |
+| Belgeler | Şema, PCB (3B dahil), teknik resim, PLC merdiven ve FBD, osiloskop ve malzeme eğrisi ekranda. | `doc.render`: şema SVG, PCB SVG ve PDF, parça PNG, son analizin kanalları (`scope`) ve malzeme eğrisi (`material_curve`) SVG ve PNG. PCB'nin 3B'si, teknik resim, montaj resmi, PLC merdiven ve FBD yok. | `belge-goruntu-kalan` |
 | Analiz katmanları | — | `analysis.frame`'de akım yoğunluğu, gerilim düşümü ve kaldırma merkezi katmanları yok. | `analiz-katmanlari-kalan` |
 | Fizik | Uygulama dünyayı kendi oturumunda kurar. | Başsız koşucu alt sistemleri ayrı kurar: iki yol aynı sonucu vermeli; bir alt sistem birinde unutulursa sonuçlar ayrılır. | `per-surec` |
 | Uygulama tarafı | — (tersi yön) | Görev dosyası (`robotwin.task`) başsızda var; uygulamada görev seçilip izlenemiyor. | `ai-gorev-kalan` |
-| Eğitim | — | Pekiştirmeli öğrenmenin raporunda bölümlerin videoları yok. | `ai-rl-paralel-kalan` |
 
 ## Linux ve Windows başsız paketleri
 
@@ -29,6 +27,8 @@ sınar. Bir fark kapanınca satırı "Kapananlar" bölümüne taşıyın.
 
 | Alan | Kapanış |
 |---|---|
+| Montaj bağı | 6 Aralık: `join` ekseni ve noktası verilmezse uygulamanın bağ aracının kuralıyla parçalardan bulur (`JointFrames`, çekirdekte; `ApiJoinKindTests`: sarkacın menteşesi şablonunkiyle aynı çıkar). |
+| Eğitim | 6 Aralık: `TrainingLog(videos=…)` seçilen bölümleri `render.record` ile filme alır, rapora bağlar. |
 | Menteşe ve kızak bağı | 6 Aralık: `world.edit` `join` `kind`, `axis`, `anchor` (`ApiJoinKindTests`: yeniden kurulan sarkaç menteşesi şablonun periyodunu %0,2 içinde verir). |
 | ESP32, Pico ve STM32 derleme iletileri | 6 Aralık: `firmware.build` iletileri dosya, satır ve sütunla verir (`Esp32BuildMessagesTests`). |
 | Ölçü ve çakışma | Montajın ölçü aracı ve çakışma denetimi: `geometry.distance`, `geometry.overlap`. |

@@ -305,6 +305,8 @@ API'yle kurulan bir proje, uygulamada açılıp her özelliğiyle düzenlenebilm
 
 ### Başsızda uçtan uca ürün tasarlama {#basliksiz-uretim}
 
+Durum: kısmen (6 Aralık). join'in ekseni ve noktası parçalardan bulunuyor. Kalan: model.feature, model.constrain ve uçtan uca motor tutucu testi.
+
 Gereksinimden teslim edilebilir projeye her adım başsızda. Eksik halkalar `basliksiz-esitlik.md`'de; bu sürümde kapanacaklar:
 montaj bağının eksen ve noktasını parçadan bulmak (`join` `kind: auto`), parametrik CAD işlemleri (`model.feature`: delik, cep,
 yuvarlatma, boolean) ve kısıtlar (`model.constrain`). Test: bir motor tutucu gereksinimden (ölçüler) API'yle tasarlanır, devresi ve

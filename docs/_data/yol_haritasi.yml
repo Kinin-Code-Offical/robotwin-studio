@@ -5742,10 +5742,12 @@ asamalar:
     ayrinti: 'Gereksinimden şemaya, PCBye, mekaniğe, yazılıma, montaja, simülasyona ve teslim edilebilir projeye kadar her adım başsızda: geometrik kısıtlar, parametrik CAD, Boolean, yol ve delik, montaj bağlantıları; proje uygulamada bütün özellikleriyle düzenlenebilir.'
     alan: AI ajanları
     oncelik: P2
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-06
+    kanit: CoreSim/src/RobotTwin.CoreSim/Sandbox/JointFrames.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/ApiJoinKindTests.cs
     kim: Test ve API oturumu
     dis: 'AI 18, H D.17'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı. 6 Aralık: montaj bağının ekseni ve noktası parçalardan (join, axis/anchor verilmezse; kural çekirdekte JointFrames, uygulamanın WorldPage.JointFramedaki kuralıyla aynı: ana oturum uygulamayı buna bağlayabilir). Kalan: parametrik CAD işlemleri (model.feature: delik, cep, yuvarlatma, boolean) ve kısıtlar (model.constrain), motor tutucunun gereksinimden teslime uçtan uca testi.'
   - id: ai-goruntu-kanallari
     baslik: 'Yapay zekâ için ek görüntü kanalları'
     ayrinti: 'Yüzey normalleri, malzeme haritası, görünürlük oranı, hareket vektörleri, optik akış, fiziksel büyüklük haritaları ve tel kafes.'

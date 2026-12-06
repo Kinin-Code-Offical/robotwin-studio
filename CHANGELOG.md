@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A hinge or slider finds its own axis and point** in `world.edit` `join` when they are not given, by the app's joint-tool rule: about the moving part's round axis or thinnest side, at a small holder's middle or the part's end nearest it; a slider along its longest side. The pendulum's hinge made this way is the template's own. (basliksiz-uretim)
 - **FMUs in a process of their own**: in the headless engine an FMU's binary runs in a separate process, so a crash in someone else's binary stops only that FMU (the event `fmu_crashed`), and the simulation goes on. (e-ayri-surec)
 - **Experiments as a batch** (`batch: true` in an experiment's spec): the runs go over every core, and every experiment now says its throughput: runs a second, the cores, and the speed-up over one core. Eight runs on eight cores came 5.5 times faster, with the same values as run one after another. (gpu-toplu-deney)
 - **Project validation** (`project.validate`): a project's documents are opened with the app's own loaders, and what would not open whole and editable is listed: unreadable files, parts the library does not know, joints, cables and sensors on no object, missing linked files, duplicate references and the circuit's electrical-rule errors. (ai-proje-uretim)
