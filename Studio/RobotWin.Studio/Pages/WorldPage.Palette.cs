@@ -103,7 +103,13 @@ namespace RobotWin.Studio.Pages
             border.Child = sp;
             border.MouseEnter += (_, _) => border.Background = (Brush)FindResource("B.Hover");
             border.MouseLeave += (_, _) => border.Background = Brushes.Transparent;
-            border.MouseLeftButtonUp += (_, _) => click();
+            // a row puts its thing in once per click: the second click of a double-click (opening it, as elsewhere) adds no copy
+            int clicks = 1;
+            border.MouseLeftButtonDown += (_, e) => clicks = e.ClickCount;
+            border.MouseLeftButtonUp += (_, _) =>
+            {
+                if (clicks == 1) click();
+            };
             return border;
         }
 

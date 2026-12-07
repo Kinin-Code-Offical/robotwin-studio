@@ -20,7 +20,7 @@ namespace RobotWin.Studio.Pages
             }
 
             Inspector.Children.Add(FeatureHeader("Arıza: " + f.Fault.Name, "Arıza senaryosu kaldırıldı", () => MachineFaults.Clear(o), toggle: MachineFaults.Key));
-            Inspector.Children.Add(Note(f.Fault.Description));
+            Inspector.Children.Add(Tip(f.Fault.Description));
             Inspector.Children.Add(NumberField("Başlama zamanı (s)", f.At, v =>
                 Edit("Arıza zamanı değişti", () => o.Parameters[MachineFaults.AtKey] = v.ToString(CultureInfo.InvariantCulture)), 0, 1e6, "0.##"));
             if (f.Fault.DefaultValue != null)

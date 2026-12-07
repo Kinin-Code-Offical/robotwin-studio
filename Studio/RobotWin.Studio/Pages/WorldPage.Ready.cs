@@ -182,7 +182,7 @@ namespace RobotWin.Studio.Pages
         private void ReadyPartInfo(WorldDocument world, WorldObject o, ReadyPartSpec s)
         {
             Inspector.Children.Add(Caption("Hazır parça"));
-            Inspector.Children.Add(Note(s.Description));
+            Inspector.Children.Add(Tip(s.Description));
             string size = s.Kind switch
             {
                 ReadyPartKind.Propeller => $"Ø{s.Diameter * 1000:0} mm ({s.Diameter / 0.0254:0.#}\") · adım {s.Pitch * 1000:0} mm ({s.Pitch / 0.0254:0.#}\") · {s.Blades} kanat · {s.MassKg * 1000:0.##} g",

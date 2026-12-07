@@ -123,7 +123,7 @@ namespace RobotWin.Studio.Pages
         {
             if (DriveParts.Of(o) is not { } s) return;
             Inspector.Children.Add(Caption("Güç aktarımı"));
-            Inspector.Children.Add(Note(s.Description));
+            Inspector.Children.Add(Tip(s.Description));
             Inspector.Children.Add(Note(s.Sizes));
             if (s.Bearing != null && Bearings.Find(s.Bearing) is { } b) Inspector.Children.Add(Note("Yatak: " + b.Name));
             Inspector.Children.Add(Action("Mekanizmayı kur", AssembleDrive, "Parçaların yerinden milleri rulmanlara, dişlileri millere bağlar; kavrayan dişlileri ve vidalı mil ile somunu eşler."));

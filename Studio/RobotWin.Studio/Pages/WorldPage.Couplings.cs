@@ -241,7 +241,7 @@ namespace RobotWin.Studio.Pages
             if (hinge && spec.Id is "bronze" or "plastic" or "pin") FitRow(joint, j.BearingBore > 0 ? j.BearingBore : spec.Bore);
             double perNewton = Bearings.LoadFriction(j);
             string drag = hinge ? (perNewton * 100 * 1000).ToString("0.##", CultureInfo.InvariantCulture) + " N·mm" : (perNewton * 100).ToString("0.##", CultureInfo.InvariantCulture) + " N";
-            Inspector.Children.Add(Note(spec.Note));
+            Inspector.Children.Add(Tip(spec.Note));
             Inspector.Children.Add(Note("μ = " + spec.Mu.ToString("0.####", CultureInfo.InvariantCulture) + " · 100 N yükte " + drag + " sürtünme"));
         }
 
