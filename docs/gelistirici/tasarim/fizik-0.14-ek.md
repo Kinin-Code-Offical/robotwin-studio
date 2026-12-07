@@ -137,7 +137,7 @@ Durum: kısmen (6 Aralık). Rulmanların yorulma ömrü yapıldı. Burç aşınm
 
 ## Dünyada yorulma ve parça ömrü {#yorulma-omur}
 
-Durum: kısmen (6 Aralık). Dişli dişlerinin canlı yorulması yapıldı. Lehimin ısıl çevrimi, esnek gövdeler ve spektral titreşim kaldı.
+Durum: kısmen (7 Aralık). Dişli dişlerinin canlı yorulması; çekirdekte spektral yorulma (Dirlik) ve lehimin ısıl çevrim ömrü (Engelmaier). Dünyaya bağlanmaları ve esnek gövdeler kaldı.
 
 **Önce.** Analizlerde FEM yorulması vardı (`Analysis/Fem/Fatigue.cs`: düğüm başına yağmur akışı sayımı, Basquin S-N, Goodman, Miner, ömür haritası). Canlı menteşede şekil değiştirme–ömür hesabı vardı. Dünyanın çalışan parçalarında yorulma yoktu.
 
@@ -158,6 +158,39 @@ Durum: kısmen (6 Aralık). Dişli dişlerinin canlı yorulması yapıldı. Lehi
 - Lehim bağlantılarının ısıl çevrim yorulması: Coffin–Manson ya da Norris–Landzberg yalnız oran verir. Mutlak ömür için paket başına bir başvuru testi gerekir (IPC-9701).
 - Esnek gövdelerin canlı yorulması: kesitte işaretli gerilme gerekir; şimdiki okuma işaretsiz.
 - Kare aralığından hızlı titreşimin spektral yorulması (Dirlik).
+
+### Spektral yorulma ve lehim ömrü (yorulma-omur, ikinci adım)
+
+**Model** (`Analysis/Fem/SpectralFatigue.cs`).
+
+- `SpectralFatigue`: rastgele titreşimin güç spektral yoğunluğundan yorulma. Karelerin örnekleyemeyeceği kadar hızlı titreşim için (bir motorun dengesizliği, pervane kanat geçişi).
+  - Spektral momentler m0, m1, m2, m4 (yamuk kuralı).
+  - Dirlik (1985) yağmur akışı genlik yoğunluğu. S-N doğrusu N = C·Sa^(−k) ile saniye başına hasar kapalı biçimde:
+    ν_p/C·m0^(k/2)·[D1·Q^k·Γ(1+k) + √2^k·Γ(1+k/2)·(D2·|R|^k + D3)].
+  - Dar bant (Rayleigh) formülü karşılaştırma için.
+  - Malzemenin S-N doğrusu (`SnLine`): analizlerin 10³–10⁷ doğrusu ya da ölçülmüş Basquin uyumu.
+  - Kayıttan spektrum: Welch (Hann pencereli, yarı örtüşen parçalar).
+  - Γ: Lanczos (g = 7).
+- `SolderLife`: bacaksız lehim bağlantısının ısıl çevrim ömrü, Engelmaier modeli (IPC-SM-785, IPC-D-279).
+  - Δγ = F·L_D·Δα·ΔT/h.
+  - N_f = ½·(Δγ/(2ε'_f))^(1/c); ε'_f = 0,325; c = −0,442 − 6·10⁻⁴·T_sj + 1,74·10⁻²·ln(1 + f).
+  - Mutlak ömür (popülasyonun yarısı), paket başına test gerektirmez. Notta istenen IPC-9701 başvuru testi bunun yerini almadı: Engelmaier'in kendisi yayımlanmış mutlak modeldir.
+
+**Doğrulama** (`SpectralFatigueTests`).
+
+- Γ tablolardan (Γ(5) = 24, Γ(½) = √π, Γ(4,5), Γ(11)).
+- Dar bantta (50 Hz'te 1 Hz) Dirlik Rayleigh'in 0,9998'i.
+- İki tepeli geniş spektrum (10 ve 80 Hz) için 2²⁰ örneklik (44 dakika) Gauss sinyali, tek ters FFT ile:
+  - sinyalin varyansı m0 ile %0,1 içinde;
+  - yağmur akışı sayımının hasarı 1,108·10⁻³/s; Dirlik 0,946'sı, Rayleigh 1,93 katı (dar bant geniş bandı abartır);
+  - Welch spektrumundan Dirlik 0,966.
+- Engelmaier: üssün formülü; 2512 direnç, alümina/FR-4, 0–100 °C, 0,1 mm bağlantıda Δγ 0,0315 ve N_f 400 çevrim; iki kat Δγ'de ömür 2^(1/c) ile bölünür.
+
+**Kalan.**
+
+- Dirlik'in dünyaya bağlanması: bir parçanın titreşim kaynağından (motor, pervane) gerilme spektrumu ve `world.life`'ta ömrü. Yeni bir yüzey; tasarım notu gerekiyor.
+- Engelmaier'in dünyadaki lehimlere bağlanması: devre kartındaki parçaların konumu ve sıcaklık çevrimi.
+- Esnek gövdelerin canlı yorulması: kesitte işaretli gerilme gerekiyor (fizik oturumu).
 
 ## Mekanik tolerans ve üretim hatası analizi {#tolerans-analiz}
 
