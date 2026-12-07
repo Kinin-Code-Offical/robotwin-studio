@@ -22,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Open CASCADE V8_0_2 source (short path: its file names pass 260 characters from deep folders)
+      - name: "Open CASCADE V8_0_2 source, at a short path (its file names pass 260 characters from deep folders)"
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force C:\o | Out-Null
