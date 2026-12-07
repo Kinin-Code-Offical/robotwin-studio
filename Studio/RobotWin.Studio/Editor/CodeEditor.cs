@@ -277,11 +277,28 @@ namespace RobotWin.Studio.Editor
                 return;
             }
 
-            if (e.Key == Key.OemQuestion && Keyboard.Modifiers == ModifierKeys.Control || e.Key == Key.Divide && Keyboard.Modifiers == ModifierKeys.Control)
+            if (e.Key == Key.OemQuestion && Keyboard.Modifiers == ModifierKeys.Control || e.Key == Key.Divide && Keyboard.Modifiers == ModifierKeys.Control
+                || CtrlWithChar(e, '/'))   // the layout's own '/': Ctrl+Shift+7 on a Turkish keyboard (its '/' key place is 'ö')
             {
                 ToggleComment();
                 e.Handled = true;
             }
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern short VkKeyScanW(char ch);
+
+        /// <summary>Ctrl with the keys that type <paramref name="ch"/> on the keyboard layout in use (Shift+7 for '/' in Turkish Q).</summary>
+        private static bool CtrlWithChar(KeyEventArgs e, char ch)
+        {
+            short scan = VkKeyScanW(ch);
+            if (scan == -1) return false;
+            var key = e.Key == Key.System ? e.SystemKey : e.Key;
+            if (KeyInterop.VirtualKeyFromKey(key) != (scan & 0xff)) return false;
+            int shifts = (scan >> 8) & 0xff;
+            if ((shifts & 6) != 0) return false;   // a character behind Ctrl or AltGr has no Ctrl chord of its own
+            var want = ModifierKeys.Control | ((shifts & 1) != 0 ? ModifierKeys.Shift : ModifierKeys.None);
+            return Keyboard.Modifiers == want;
         }
 
         /// <summary>
