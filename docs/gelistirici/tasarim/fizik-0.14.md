@@ -597,7 +597,7 @@ Yol haritasında: `sivi-yuzey-modeli` (kısmen), `yuzey-gerilim-dogrulama`, `e-s
 **Üçüncü ölçümler.**
 
 - **Durağan ayar.** Süperhidrofob kaplamada (160°, malzeme tablosuna eklendi) birikinti yalnız σ'ya bağlıdır: h = 2·l_c·sin 80° = 5,37 mm. DFSPH + Akinci ile γ = 64σ'da sıvı tek katman olup tabladan akar, 128σ'da 2,5 s'de hâlâ yayılır (2,9 mm), 256σ'da 4,71 mm (−%12) ve 0,5 s'den sonra hiç kıpırdamaz (yüksek γ'da jel gibi kilitlenme şüphesi). Durağan ayar ~γ = 300σ diyor; damla frekansı ise ~130σ'da Rayleigh'i aşıyor: tek bir γ ikisini birden tutmuyor.
-- **Kılcal yükselme yok.** Aralarında 3 mm olan iki cam levha (θ = 25°) havuzda: Jurin +4,49 mm. Ölçülen, levhaların arası havuzdan alçak: konum tabanlı −0,43, DFSPH + çift kohezyonu −1,26, DFSPH + Akinci 256σ −0,33 mm (`CapillaryRiseTests`, atlanıyor). Duvarların Young–Dupré çekimi birikintiyi temas açısında tutuyor ama altı parçacık aralıklı levhalar arasında sütunu yukarı çekmiyor.
+- **Kılcal yükselme yok.** Aralarında 3 mm olan iki cam levha (θ = 25°) havuzda: Jurin +4,49 mm. Ölçülen, levhaların arası havuzdan alçak: konum tabanlı −0,43, DFSPH + çift kohezyonu −1,26, DFSPH + Akinci 256σ −0,33 mm (`CapillaryRiseTests`, atlanıyor). Duvarların Young–Dupré çekimi birikintiyi temas açısında tutuyor ama altı parçacık aralıklı levhalar arasında sütunu yukarı çekmiyor. Çözünürlük değil: 6 mm aralıkta (12 parçacık, Jurin +2,25 mm) konum tabanlı −0,18, DFSPH + Akinci 256σ +0,10 mm.
 - **0.15'e.** Duvar ıslatmasının sütun ölçeğinde doğrulanması (yoğunluk haritasının duvar dibinde sıvıyı itip itmediği, yapışma çekiminin menisküsün eğriliğine katkısı), yüksek γ kilidi, sonra γ'nın tek ayarı; DFSPH varsayılan değil.
 
 ## Birden çok sıvı: karışmayan, karışan ve kabarcık {#sivi-cok-faz}
