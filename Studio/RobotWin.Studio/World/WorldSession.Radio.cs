@@ -38,7 +38,7 @@ namespace RobotWin.Studio.World
             {
                 // [shared] the radios and the bodies that shadow them where the physics has them (the run's poses, as the headless
                 // runner gives them): without these a robot driving away kept the signal it started with
-                Radio = WorldRadio.Build(World, Circuit, _library, o => Physics?.PoseOf(o.Id)?.Position ?? o.Pose.Position, o => Physics?.PoseOf(o.Id)?.Orientation ?? o.Pose.Orientation);
+                Radio = WorldRadio.Build(World, Circuit, _library, o => Physics?.PoseOf(o.Id)?.Position ?? o.Pose.Position, o => Physics?.PoseOf(o.Id)?.Orientation ?? o.Pose.Orientation, Physics);   // [e-radyo-engel] a model shadows by its convex pieces, as headless
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
             {
