@@ -35,6 +35,16 @@ namespace RobotTwin.CoreSim.Fmi
         /// <summary>The time a call may take before the FMU is taken for hung (ms).</summary>
         public static int TimeoutMs { get; set; } = 30_000;
 
+        /// <summary>[e-ayri-surec] The most memory the FMU's process may commit (MB); past it its allocations fail.</summary>
+        public static double MemoryLimitMb { get; set; } = 1024;
+
+        private IntPtr _job;
+
+        /// <summary>[e-ayri-surec] The memory limit its process is held to (MB; 0 where none) and its integrity level (0x1000 low; −1 where unknown).</summary>
+        public double JobMemoryLimitMb => SandboxSecurity.MemoryLimitMb(_job);
+
+        public int IntegrityLevel => _dead ? -1 : SandboxSecurity.IntegrityLevel(_process);
+
         public static string? FindHost()
         {
             foreach (var c in new[] { HostPath, Environment.GetEnvironmentVariable("ROBOTWIN_HEADLESS"), Path.Combine(AppContext.BaseDirectory, "RobotWin.Headless.exe"),
@@ -49,12 +59,21 @@ namespace RobotTwin.CoreSim.Fmi
             string host = FindHost() ?? throw new FileNotFoundException("the FMU host (RobotWin.Headless) is not here");
             _copy = Path.Combine(Path.GetTempPath(), "robotwin-fmu-" + Guid.NewGuid().ToString("N") + ".fmu");
             File.WriteAllBytes(_copy, packed);
-            var start = new ProcessStartInfo(host, "--fmu-sandbox")
+            // [e-ayri-surec] where low integrity is to be had, the host lowers itself and unpacks the FMU where low processes write
+            string? low = SandboxSecurity.LowTemp;
+            var start = new ProcessStartInfo(host, low != null ? "--fmu-sandbox --low" : "--fmu-sandbox")
             {
                 UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true,
                 StandardOutputEncoding = new System.Text.UTF8Encoding(false)
             };
+            if (low != null)
+            {
+                start.Environment["TMP"] = low;
+                start.Environment["TEMP"] = low;
+            }
+
             _process = Process.Start(start) ?? throw new InvalidOperationException("the FMU host did not start");
+            _job = SandboxSecurity.Confine(_process, MemoryLimitMb);   // its memory held, and killed with this process
             _process.ErrorDataReceived += (_, e) =>
             {
                 if (e.Data is { Length: > 0 } line) lock (Messages) Messages.Add("[süreç] " + line);
@@ -167,6 +186,8 @@ namespace RobotTwin.CoreSim.Fmi
             }
 
             Kill();
+            SandboxSecurity.Release(_job);
+            _job = IntPtr.Zero;
             _process.Dispose();
             try
             {

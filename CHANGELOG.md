@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A confined FMU process (e-ayri-surec):** on Windows an FMU from another project now runs in a job object (a memory limit, killed with the simulation) and at low integrity, so its binary cannot write the user's files.
 - **The render window shows the new electric and lift layers (analiz-katmanlari-kalan):** colour modes for the cables' voltage drop and current density, from the channels the analysis now records (cable/<id>/drop, /current over its gauge's cross-section), on the same scale controls as the current; and the wings' centre of lift with an arrow as long as the lift.
 - **Pressure faces across y and z (cfd-sinir):** the 3D flow solver's Zou–He pressure boundary now holds any of its six faces; a rectangular duct driven across y or z by its faces' pressures carries Boussinesq's flow within 0.43 %.
 - **Mode III stress intensity (kirilma-mekanigi):** the interaction integral also gives K_III with Williams' antiplane field; a cracked square torn as that field gives K_III back within 0.3 % and no K_I or K_II.

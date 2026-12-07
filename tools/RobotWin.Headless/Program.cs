@@ -57,6 +57,8 @@ The API reads and writes files only inside --workdir (default: the current folde
             if (Flag("--fmu-sandbox"))
             {
                 RobotTwin.CoreSim.Fmi.FmuInstance.Isolate = false;
+                // [e-ayri-surec] someone else's binary runs at low integrity: it cannot write the user's files
+                if (Flag("--low") && !RobotTwin.CoreSim.Fmi.SandboxSecurity.LowerSelf()) Console.Error.WriteLine("could not lower the process's integrity");
                 return RobotTwin.CoreSim.Fmi.FmuSandboxHost.Serve(Console.In, Console.Out);
             }
 

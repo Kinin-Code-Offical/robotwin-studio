@@ -261,7 +261,7 @@ birinci adım onunla birlikte yapılır.
 
 ### FMU ikilileri ve C# betikleri ayrı süreçte {#e-ayri-surec}
 
-Durum: kısmen (6 Aralık). FMU ayrı süreçte; ayrı bir Sandbox.exe yerine RobotWin.Headless --fmu-sandbox (zaten kurulumda), adlandırılmış boru yerine standart giriş/çıkış. Kalan: C# betikleri, kısıtlı belirteç, iş nesnesi ve bellek sınırı.
+Durum: kısmen (7 Aralık). FMU ayrı süreçte; ayrı bir Sandbox.exe yerine RobotWin.Headless --fmu-sandbox (zaten kurulumda), adlandırılmış boru yerine standart giriş/çıkış. Windows'ta süreç bir iş nesnesinde (bellek sınırı `SandboxedFmuInstance.MemoryLimitMb` = 1024 MB, sahibi kapanınca ölür, işlenmeyen istisnada pencere açmadan biter) ve kendi belirtecini düşük bütünlüğe indirir (`--low`): kullanıcının dosyalarına yazamaz, FMU'yu %LOCALAPPDATA%\Temp\Low'a açar (`Fmi/SandboxSecurity.cs`). Doğrulama (`FmuSandboxTests`): sürecin bütünlüğü 0x1000, iş nesnesinin sınırı 1024 MB, bu süreç orta düzeyde kalır; aynı çıktılar ve çöken FMU testleri geçer. Kalan: C# betiklerinin ayrı süreçte koşması (betik API'si her adımda anlık durumla ve komutlarla taşınmalı; betiği yükleyen uygulama tarafı Ana oturumun); Linux'ta bellek sınırı (setrlimit).
 
 - `RobotWin.Sandbox.exe`: FMU ikilisini ya da derlenmiş C# betiğini yükleyen küçük süreç; adlandırılmış boru üzerinden
   `fmi2DoStep`/betik çağrıları. Düşük yetkili belirteç (Windows: kısıtlı belirteç, iş nesnesi, bellek sınırı).

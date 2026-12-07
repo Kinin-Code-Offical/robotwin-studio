@@ -43,6 +43,10 @@ namespace RobotTwin.CoreSim.Tests
             using var here = new Fmu2Instance(fmu, "here");
             using var apart = new SandboxedFmuInstance(fmu, bytes, "apart");
             Assert.NotEqual(Process.GetCurrentProcess().Id, apart.ProcessId);
+            // [e-ayri-surec] its process at low integrity and in a job holding its memory
+            Assert.Equal(0x1000, apart.IntegrityLevel);
+            Assert.Equal(SandboxedFmuInstance.MemoryLimitMb, apart.JobMemoryLimitMb, 6);
+            Assert.Equal(0x2000, SandboxSecurity.IntegrityLevel(Process.GetCurrentProcess()));   // this one stays as it was
             here.Initialise(0);
             apart.Initialise(0);
             for (int k = 0; k < 50; k++)
