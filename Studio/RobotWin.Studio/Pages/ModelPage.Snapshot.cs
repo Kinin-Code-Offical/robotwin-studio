@@ -79,6 +79,25 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
+            if (demo == "laminate")
+            {
+                // [kompozit] Pages/ModelPage.Laminate.cs: a 200 x 50 x 1 mm plate made as the cross-ply the panel starts with
+                _ed.Load(ModelEditor.NewDocument(), null);
+                var plate = new ModelObject { Name = Shell.Lang.T("Plaka"), Material = "KARBON" };
+                plate.SetMesh(PrimitiveBuilder.Box(200, 50, 1));
+                plate.Laminate = new RobotTwin.CoreSim.Analysis.Studies.PartLaminate
+                {
+                    Plies = { new() { AngleDeg = 0 }, new() { AngleDeg = 90 }, new() { AngleDeg = 90 }, new() { AngleDeg = 0 } },
+                    N = new[] { 100.0, 0, 0 },
+                };
+                _ed.Doc.Add(plate);
+                _ed.Select(plate.Id);
+                _vp.Rebuild();
+                _vp.FrameAll();
+                Dispatcher.BeginInvoke(new Action(() => ScrollPropsTo(Environment.GetEnvironmentVariable("ROBOTWIN_SCROLL_TO") ?? "Laminat")), System.Windows.Threading.DispatcherPriority.Loaded);
+                return;
+            }
+
             if (demo.StartsWith("study", StringComparison.Ordinal))
             {
                 // [part-study] "study[:disp|:sf][:compare]": a steel bar held at one end and pushed at the other, solved

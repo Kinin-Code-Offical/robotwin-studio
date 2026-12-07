@@ -286,6 +286,7 @@ namespace RobotWin.Studio.Pages
             HeatBrushPalette();   // [fir-isi] Pages/WorldPage.PaintBrushes.cs
             SenseEnvironmentPalette(world);   // [sense] light, floor, tapes, GPS origin
             SdkEnvironmentPalette(world);   // [sdk] atmosphere, wind, aerodynamics, force fields
+            CfdPalette(world);   // [cfd-sinir] Pages/WorldPage.Cfd.cs
             RosPalette();   // [ros] Pages/WorldPage.Ros.cs
         }
 

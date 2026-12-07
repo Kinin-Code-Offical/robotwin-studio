@@ -29,7 +29,7 @@ namespace RobotWin.Studio.World
         private static readonly Color Pole = Color.FromRgb(0x9A, 0x9A, 0xA2);
 
         /// <summary>Show wind arrows and field outlines (the world's "Rüzgârı göster" switch).</summary>
-        private bool SdkVisible => World?.Sdk.ShowWind ?? false;
+        private bool SdkVisible => World is { } w && (w.Sdk.ShowWind || w.Cfd != null);   // [cfd-sinir] a flow box is drawn whatever the wind's display
 
         private void InitSdk()
         {
@@ -72,7 +72,7 @@ namespace RobotWin.Studio.World
             else
             {
                 _sdkNext = now.AddMilliseconds(400);
-                string sig = JsonSerializer.Serialize(world.Sdk.Wind) + JsonSerializer.Serialize(world.Sdk.Fields) +
+                string sig = JsonSerializer.Serialize(world.Sdk.Wind) + JsonSerializer.Serialize(world.Sdk.Fields) + JsonSerializer.Serialize(world.Cfd) + world.Sdk.ShowWind +
                              world.Environment.Width + "|" + world.Environment.Depth + "|" + world.Environment.WindX + "|" + world.Environment.WindY;
                 if (sig == _sdkSignature && _sdkLayer.Content != null) return;
                 _sdkSignature = sig;
@@ -124,6 +124,8 @@ namespace RobotWin.Studio.World
         {
             var g = new Model3DGroup();
             var grid = WindGrid.Of(world);
+            if (world.Cfd is { } cfd) AddCfdBox(g, cfd, grid.Cell);   // [cfd-sinir]
+            if (!world.Sdk.ShowWind) return g;
             var arrowMat = M.Matte(WindArrow);
             bool any = false;
             for (int i = 0; i < grid.Nx; i++)
@@ -141,6 +143,54 @@ namespace RobotWin.Studio.World
         }
 
         private const int FanArrows = 4;
+
+        /// <summary>
+        /// [cfd-sinir] A world's flow box as its edges, the boxes inside it (solid grey, porous amber) as theirs, and an arrow
+        /// into each face that blows in.
+        /// </summary>
+        private static void AddCfdBox(Model3DGroup g, RobotTwin.CoreSim.Analysis.Cfd.WorldCfd c, double cell)
+        {
+            double r = Math.Max(0.0006, cell * 0.004);
+            void Box(double[] lo, double[] hi, Material mat)
+            {
+                if (lo.Length != 3 || hi.Length != 3) return;
+                var corners = new Point3D[8];
+                int n = 0;
+                foreach (var x in new[] { lo[0], hi[0] })
+                foreach (var y in new[] { lo[1], hi[1] })
+                foreach (var z in new[] { lo[2], hi[2] })
+                    corners[n++] = new Point3D(x, y, z);
+                foreach (var (a, b) in new[] { (0, 1), (2, 3), (4, 5), (6, 7), (0, 2), (1, 3), (4, 6), (5, 7), (0, 4), (1, 5), (2, 6), (3, 7) })
+                    g.Children.Add(new GeometryModel3D(Edge(corners[a], corners[b], r), mat));
+            }
+
+            var edge = M.Matte(Color.FromRgb(0x4C, 0xC9, 0xF0));
+            Box(c.Min, c.Max, edge);
+            foreach (var region in c.Regions)
+                Box(region.Min, region.Max, M.Matte(region.Kind == RobotTwin.CoreSim.Analysis.Cfd.FlowRegion.Porous ? Color.FromRgb(0xE0, 0xA0, 0x30) : Color.FromRgb(0x8E, 0x98, 0xA8)));
+            if (c.Min.Length != 3 || c.Max.Length != 3) return;
+            var lo3 = new Vec3(Math.Min(c.Min[0], c.Max[0]), Math.Min(c.Min[1], c.Max[1]), Math.Min(c.Min[2], c.Max[2]));
+            var hi3 = new Vec3(Math.Max(c.Min[0], c.Max[0]), Math.Max(c.Min[1], c.Max[1]), Math.Max(c.Min[2], c.Max[2]));
+            var mid = (lo3 + hi3) * 0.5;
+            var size = hi3 - lo3;
+            foreach (var f in c.Faces.Where(f => f.Kind == RobotTwin.CoreSim.Analysis.Cfd.FlowFace.Velocity && f.VelocityMs is { Length: 3 }))
+            {
+                int axis = Array.IndexOf(RobotTwin.CoreSim.Analysis.Cfd.WorldCfd.FaceNames, f.Face);
+                if (axis < 0) continue;
+                bool high = axis % 2 == 1;
+                var at = (axis / 2) switch
+                {
+                    0 => new Vec3(high ? hi3.X : lo3.X, mid.Y, mid.Z),
+                    1 => new Vec3(mid.X, high ? hi3.Y : lo3.Y, mid.Z),
+                    _ => new Vec3(mid.X, mid.Y, high ? hi3.Z : lo3.Z),
+                };
+                double reach = Math.Max(1e-4, Math.Min(size.X, Math.Min(size.Y, size.Z)) * 0.6);
+                var v = new Vec3(f.VelocityMs[0], f.VelocityMs[1], f.VelocityMs[2]);
+                if (!(v.Length > 1e-12)) continue;
+                var dir = v.Normalized();
+                AddArrow(g, at + dir * (reach * 0.45), dir * 10, reach, edge);   // its full length: reach, just inside the face
+            }
+        }
 
         /// <summary>The k-th of a fan's arrows along its stream's centre line (half: the stream's half length).</summary>
         private static Vec3 FanPoint(ForceFieldSpec f, int k, out double half)

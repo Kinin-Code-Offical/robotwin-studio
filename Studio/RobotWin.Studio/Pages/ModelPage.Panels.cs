@@ -289,7 +289,7 @@ namespace RobotWin.Studio.Pages
         /// single fields' labels are), each committed and undone on its own.
         /// </summary>
         private void Triple(Panel host, string label, string unit, string undo, double step, int decimals,
-            (double Value, Action<double> Set) x, (double Value, Action<double> Set) y, (double Value, Action<double> Set) z)
+            (double Value, Action<double> Set) x, (double Value, Action<double> Set) y, (double Value, Action<double> Set) z, string[]? letters = null)
         {
             var g = new Grid { Margin = new Thickness(0, 0, 0, 4) };
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(64) });
@@ -299,7 +299,8 @@ namespace RobotWin.Studio.Pages
                 Text = Shell.Lang.T(label), FontSize = 12, Foreground = Res("B.TextSecondary"), VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = Shell.Lang.T(label) + (unit.Length > 0 ? " (" + unit + ")" : string.Empty)
             });
-            var parts = new[] { ("X", x), ("Y", y), ("Z", z) };
+            // [kompozit] the letters are the axes' unless named (a laminate's x, y and the shear xy)
+            var parts = new[] { (letters?[0] ?? "X", x), (letters?[1] ?? "Y", y), (letters?[2] ?? "Z", z) };
             for (int i = 0; i < 3; i++)
             {
                 var cell = new StackPanel { Margin = new Thickness(i == 0 ? 0 : 4, 0, 0, 0) };
@@ -361,6 +362,7 @@ namespace RobotWin.Studio.Pages
                     break;
                 case "material":
                     MaterialSection(o);
+                    LaminateSection(o);   // [kompozit] Pages/ModelPage.Laminate.cs
                     ShadingSection(o);
                     break;
                 case "analysis":
@@ -382,7 +384,7 @@ namespace RobotWin.Studio.Pages
         internal static string TabOf(string section) => section switch
         {
             "Özellik geçmişi" or "Kes, kırp, birleştir" => "history",
-            "Malzeme ve baskı" or "Gölgelendirme" => "material",
+            "Malzeme ve baskı" or "Gölgelendirme" or "Laminat" => "material",
             "Ölçüm" or "Seçim toplamı" or "3B baskı" => "analysis",
             _ => "object"
         };

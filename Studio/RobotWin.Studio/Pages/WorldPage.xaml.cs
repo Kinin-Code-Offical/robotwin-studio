@@ -735,6 +735,42 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
+            if (template == "cfd")
+            {
+                // [cfd-sinir] Pages/WorldPage.Cfd.cs: a 200 x 40 x 40 mm air duct at 0.5 m/s with a 20 mm block in its middle, solved
+                var empty = WorldTemplates.Find("empty") ?? WorldTemplates.All[0];
+                _main.NewWorld(empty.Build());
+                OnShown();
+                if (World is { } cfdWorld)
+                {
+                    var cfd = DefaultCfd();
+                    double mx = (cfd.Min[0] + cfd.Max[0]) / 2, my = (cfd.Min[1] + cfd.Max[1]) / 2;
+                    cfd.Regions.Add(new RobotTwin.CoreSim.Analysis.Cfd.WorldCfdRegion { Kind = RobotTwin.CoreSim.Analysis.Cfd.FlowRegion.Solid, Min = new[] { mx - 0.01, my - 0.01, 0 }, Max = new[] { mx + 0.01, my + 0.01, 0.02 } });
+                    cfdWorld.Cfd = cfd;
+                    _cfdAnswer = cfd.Clone().Run();
+                    _cfdAnswerFor = cfdWorld;
+                    var ca = _cfdAnswer;
+                    string cfdReport = string.Join("\n", ca.Faces.Select(f => $"{f.Face} {f.Kind} Q {f.FlowM3s:G4} p {f.PressurePa:G4}"))
+                        + $"\ndrop {ca.PressureDropPa:G4} steps {ca.Steps} converged {ca.Converged} vmax {ca.MaxSpeedMs:G4} Re {ca.Reynolds:G4} cell {ca.CellMm} dt {ca.TimeStepS:G4}\n"
+                        + string.Join("\n", ca.Notes) + "\nslices p " + string.Join(" ", ca.SlicePressureX.Select(v => v.ToString("G3", CultureInfo.InvariantCulture)));
+                    if (App.SnapshotPath != null) System.IO.File.WriteAllText(System.IO.Path.ChangeExtension(App.SnapshotPath, ".txt"), cfdReport);
+                    _cfdStatus = Lang.T(_cfdAnswer.Converged ? $"Yakınsadı: {_cfdAnswer.Steps} adım, 0,0 s." : $"Yakınsamadı: {_cfdAnswer.Steps} adım, 0,0 s.");
+                    TabEnv.IsChecked = true;
+                    BuildPalette();
+                    Scene.FrameAll();
+                    // the flow box's section at the top of the palette
+                    if (Palette.Parent is ScrollViewer sv)
+                        Dispatcher.BeginInvoke(new Action(() =>
+                        {
+                            string head = Lang.T("Akış kutusu (CFD)");
+                            if (Palette.Children.OfType<TextBlock>().FirstOrDefault(t => t.Text == head) is { } caption && caption.IsDescendantOf(Palette))
+                                sv.ScrollToVerticalOffset(Math.Max(0, caption.TransformToAncestor(Palette).Transform(new Point(0, 0)).Y - 6));
+                        }), System.Windows.Threading.DispatcherPriority.ContextIdle);   // after the world's own rebuild of the palette
+                }
+
+                return;
+            }
+
             if (template == "tree-step")
             {
                 // [adaptif-adim] Pages/WorldPage.EnvironmentTree.cs: the physics step row picked, adaptive at 2 mm/s
