@@ -77,5 +77,51 @@ namespace RobotTwin.CoreSim.Tests.Analysis
                 Lbm3D.UseSimd = was;
             }
         }
+
+        /// <summary>
+        /// [cfd-sinir] The volume flow of a rectangular duct w × h (w ≤ h) under a pressure gradient (Boussinesq's series):
+        /// Q = w³·h·Δp/(12·μ·L)·[1 − 192·w/(π⁵·h)·Σ_{n odd} tanh(nπh/2w)/n⁵].
+        /// </summary>
+        private static double Duct(double w, double h, double dp, double mu, double l)
+        {
+            if (w > h) (w, h) = (h, w);
+            double sum = 0;
+            for (int n = 1; n < 200; n += 2) sum += Math.Tanh(n * Math.PI * h / (2 * w)) / Math.Pow(n, 5);
+            return w * w * w * h * dp / (12 * mu * l) * (1 - 192 * w / (Math.Pow(Math.PI, 5) * h) * sum);
+        }
+
+        /// <summary>
+        /// [cfd-sinir] The pressure faces across y and across z: a rectangular duct along either, walled round its sides, driven
+        /// by nothing but the two faces' pressures, carries Boussinesq's flow, keeps its mass along its length and holds each
+        /// face at its pressure.
+        /// </summary>
+        [Theory]
+        [InlineData(1)]
+        [InlineData(2)]
+        public void ADuctDrivenAcrossYOrZCarriesBoussinesqsFlow(int axis)
+        {
+            const int across = 12, deep = 18, length = 40;
+            int nx = across, ny = axis == 1 ? length : deep, nz = axis == 1 ? deep : length;
+            var lbm = new Lbm3D(nx, ny, nz, Tau, 0) { Smagorinsky = 0 };
+            if (axis == 1) (lbm.YMinDensity, lbm.YMaxDensity) = (RhoIn, RhoOut);
+            else (lbm.ZMinDensity, lbm.ZMaxDensity) = (RhoIn, RhoOut);
+            for (int z = 0; z < nz; z++)
+                for (int y = 0; y < ny; y++)
+                    for (int x = 0; x < nx; x++)
+                    {
+                        int other = axis == 1 ? z : y, otherN = axis == 1 ? nz : ny;
+                        if (x == 0 || x == nx - 1 || other == 0 || other == otherN - 1) lbm.Solid[lbm.Index(x, y, z)] = true;
+                    }
+
+            lbm.Step(6000);
+            double nu = (Tau - 0.5) / 3, dp = (RhoIn - RhoOut) / 3;
+            double exact = Duct(across - 2, deep - 2, dp, nu, length - 1);
+            double q0 = lbm.FlowRate(axis, 0), qm = lbm.FlowRate(axis, length / 2), q1 = lbm.FlowRate(axis, length - 1);
+            _out.WriteLine($"axis {"xyz"[axis]}: flow inlet {q0:E5}, middle {qm:E5}, outlet {q1:E5}; Boussinesq {exact:E5} ({qm / exact - 1:P2}); pressure {lbm.MeanPressure(axis, 0):F6} / {lbm.MeanPressure(axis, length - 1):F6}");
+            Assert.InRange(qm / exact, 0.97, 1.03);
+            Assert.Equal(q0, q1, 4);
+            Assert.Equal(RhoIn / 3, lbm.MeanPressure(axis, 0), 6);
+            Assert.Equal(RhoOut / 3, lbm.MeanPressure(axis, length - 1), 6);
+        }
     }
 }

@@ -150,6 +150,50 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         /// <summary>[cfd-sinir] The density the x+ face is held at, as <see cref="InletDensity"/>, or NaN for the zero-gradient outflow.</summary>
         public double OutletDensity { get; set; } = double.NaN;
 
+        /// <summary>
+        /// [cfd-sinir] The densities the y− and y+, z− and z+ faces are held at by the same pressure boundary, or NaN for what
+        /// those faces otherwise are (the far field; z wraps when <see cref="PeriodicZ"/>, which takes precedence).
+        /// </summary>
+        public double YMinDensity { get; set; } = double.NaN;
+
+        public double YMaxDensity { get; set; } = double.NaN;
+
+        public double ZMinDensity { get; set; } = double.NaN;
+
+        public double ZMaxDensity { get; set; } = double.NaN;
+
+        /// <summary>[cfd-sinir] The flow through a slice across an axis (0 x, 1 y, 2 z) at <paramref name="index"/>: Σ ρ·u along it over its fluid cells.</summary>
+        public double FlowRate(int axis, int index)
+        {
+            double q = 0;
+            ForSlice(axis, index, i => q += Rho[i] * (axis == 0 ? Ux[i] : axis == 1 ? Uy[i] : Uz[i]));
+            return q;
+        }
+
+        /// <summary>[cfd-sinir] The mean pressure over a slice across an axis (c_s²·ρ, lattice units).</summary>
+        public double MeanPressure(int axis, int index)
+        {
+            double p = 0;
+            int n = 0;
+            ForSlice(axis, index, i =>
+            {
+                p += Rho[i] / 3.0;
+                n++;
+            });
+            return n > 0 ? p / n : double.NaN;
+        }
+
+        private void ForSlice(int axis, int index, Action<int> fluid)
+        {
+            int na = axis == 0 ? Ny : Nx, nb = axis == 2 ? Ny : Nz;
+            for (int b = 0; b < nb; b++)
+                for (int a = 0; a < na; a++)
+                {
+                    int i = axis == 0 ? Index(index, a, b) : axis == 1 ? Index(a, index, b) : Index(a, b, index);
+                    if (!Solid[i]) fluid(i);
+                }
+        }
+
         /// <summary>[cfd-sinir] The flow through the slice at <paramref name="x"/> (Σ ρ·u_x over its fluid cells: mass per step, lattice units).</summary>
         public double FlowRate(int x)
         {
@@ -185,6 +229,53 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         /// [cfd-sinir] Zou and He on an x face: the populations entering through it (side +1: the x− face, entering along +x;
         /// −1: the x+ face) from the others, for density <paramref name="rho"/> and no velocity along the face.
         /// </summary>
+        private static readonly int[][] Axes = { Cx, Cy, Cz };
+
+        private static readonly int[] Opposite = BuildOpposite();
+
+        private static int[] BuildOpposite()
+        {
+            var o = new int[19];
+            for (int q = 0; q < 19; q++)
+                for (int p = 0; p < 19; p++)
+                    if (Cx[p] == -Cx[q] && Cy[p] == -Cy[q] && Cz[p] == -Cz[q]) o[q] = p;
+            return o;
+        }
+
+        /// <summary>
+        /// [cfd-sinir] Zou and He on any face (Hecht and Harting's D3Q19 form): <paramref name="axis"/> 0, 1, 2 for x, y, z;
+        /// <paramref name="side"/> +1 the face at 0 (entering along +axis), −1 the far one. The normal velocity from the known
+        /// populations, u_n = side·(1 − (Σ_{c_n=0} f + 2·Σ_{c_n=−side} f)/ρ); each entering population its opposite plus
+        /// c_n·ρu_n/3 (along the axis) or /6 (diagonal), less the half of the face's own tangential momentum along its tangent.
+        /// </summary>
+        private static void ZouHe(Span<double> f, double rho, int axis, int side)
+        {
+            var cn = Axes[axis];
+            double s0 = 0, sOut = 0;
+            Span<double> nt = stackalloc double[3];
+            for (int q = 0; q < 19; q++)
+            {
+                if (cn[q] == 0)
+                {
+                    s0 += f[q];
+                    for (int t = 0; t < 3; t++)
+                        if (t != axis) nt[t] += 0.5 * Axes[t][q] * f[q];
+                }
+                else if (cn[q] == -side) sOut += f[q];
+            }
+
+            double m = rho * side * (1 - (s0 + 2 * sOut) / rho);
+            for (int q = 0; q < 19; q++)
+            {
+                if (cn[q] != side) continue;
+                bool along = Axes[0][q] * Axes[0][q] + Axes[1][q] * Axes[1][q] + Axes[2][q] * Axes[2][q] == 1;
+                double v = f[Opposite[q]] + cn[q] * m / (along ? 3 : 6);
+                for (int t = 0; t < 3; t++)
+                    if (t != axis) v -= Axes[t][q] * nt[t];
+                f[q] = v;
+            }
+        }
+
         private static void ZouHeX(Span<double> f, double rho, int side)
         {
             double s0 = f[0] + f[3] + f[4] + f[5] + f[6] + f[15] + f[16] + f[17] + f[18];
@@ -443,6 +534,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             var dst = _g;
             double tau0 = Tau, cs = Smagorinsky, u0 = Ux0;
             double rhoIn = InletDensity, rhoOut = OutletDensity;   // [cfd-sinir] NaN: the velocity inlet, the outflow
+            double rhoY0 = YMinDensity, rhoY1 = YMaxDensity, rhoZ0 = ZMinDensity, rhoZ1 = ZMaxDensity;
             int sponge = Sponge;
             bool spongeBottom = SpongeBottom;
             double tauSponge = Math.Max(tau0, 3 * SpongeViscosity + 0.5);
@@ -543,7 +635,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
 
                         bool inner = yzInner && x > 0 && x < nxL - 1;
                         int wb = wbL != null ? wbL[i] : -1;
-                        bool zouIn = false, zouOut = false;
+                        bool zouIn = false, zouOut = false, zouY0 = false, zouY1 = false, zouZ0 = false, zouZ1 = false;
                         for (int q = 0; q < 19; q++)
                         {
                             int j;
@@ -594,6 +686,35 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                                 if (sx >= nxL && !double.IsNaN(rhoOut))
                                 {
                                     zouOut = true;
+                                    fq[q] = 0;
+                                    continue;
+                                }
+
+                                // [cfd-sinir] the pressure faces across y and z
+                                if (sy < 0 && !double.IsNaN(rhoY0))
+                                {
+                                    zouY0 = true;
+                                    fq[q] = 0;
+                                    continue;
+                                }
+
+                                if (sy >= nyL && !double.IsNaN(rhoY1))
+                                {
+                                    zouY1 = true;
+                                    fq[q] = 0;
+                                    continue;
+                                }
+
+                                if (sz < 0 && !double.IsNaN(rhoZ0))
+                                {
+                                    zouZ0 = true;
+                                    fq[q] = 0;
+                                    continue;
+                                }
+
+                                if (sz >= nzL && !double.IsNaN(rhoZ1))
+                                {
+                                    zouZ1 = true;
                                     fq[q] = 0;
                                     continue;
                                 }
@@ -705,6 +826,10 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                         // [cfd-sinir] the pressure faces, after streaming: the entering populations from the leaving ones
                         if (zouIn) ZouHeX(fq, rhoIn, 1);
                         if (zouOut) ZouHeX(fq, rhoOut, -1);
+                        if (zouY0) ZouHe(fq, rhoY0, 1, 1);
+                        if (zouY1) ZouHe(fq, rhoY1, 1, -1);
+                        if (zouZ0) ZouHe(fq, rhoZ0, 2, 1);
+                        if (zouZ1) ZouHe(fq, rhoZ1, 2, -1);
                         double rho = 0, mx = 0, my = 0, mz = 0;
                         for (int q = 0; q < 19; q++)
                         {

@@ -449,7 +449,7 @@ Durum: kısmen (6 Aralık). 2B çözücüde basınç sınırı ve kesit ölçül
 **Kalan.**
 
 - Kullanıcının tanımladığı akış bölgeleri; sınır koşullarının analizde ve API'de seçilmesi.
-- y ve z yüzlerinde basınç sınırı (bugün x yüzleri).
+- y ve z yüzlerinde basınç sınırı: 7 Aralık'ta yapıldı. Zou–He her eksende tek bir genel biçimle (`ZouHe(f, ρ, eksen, yön)`: normal hız bilinen popülasyonlardan, giren her popülasyon karşıtı artı c_n·ρu_n/3 ya da /6, eksi yüzün teğet momentumunun yarısı). `YMinDensity`, `YMaxDensity`, `ZMinDensity`, `ZMaxDensity`; `FlowRate(eksen, dilim)`, `MeanPressure(eksen, dilim)`. Doğrulama (`ADuctDrivenAcrossYOrZCarriesBoussinesqsFlow`): 10 × 16 hücrelik dikdörtgen kanal y ve z boyunca yalnız iki yüzün basınç farkıyla sürülür; debi Boussinesq'in seri çözümüne %0,43 içinde, kütle boyunca korunur, yüzler kendi basıncında.
 - Uyarlanabilir çözünürlük (`LbmNest` bir başlangıç).
 - Akış kaynaklı titreşim.
 
