@@ -149,7 +149,7 @@ elindeki donanımı ister; adımları `12-dogrulama.md`'ye eklenir.
 
 ### Dünyanın FMU olarak dışa aktarılması {#fmu-disa}
 
-Durum: kısmen (6 Aralık). Tasarımdan ayrılış: motor ayrı süreçte değil, devre FMU'sunun NativeAOT ikilisinde (aynı DLL; resources'ta world.json varsa dünya). Daha hızlı, kurulum istemiyor. Kalan: linux64 ikilisi (NativeAOT çapraz derlenemiyor, Linux makinede derlenmeli), FMI 3.0 dünya FMU'su.
+Durum: kısmen (6 Aralık). Tasarımdan ayrılış: motor ayrı süreçte değil, devre FMU'sunun NativeAOT ikilisinde (aynı DLL; resources'ta world.json varsa dünya). Daha hızlı, kurulum istemiyor. FMI 3.0 dünya FMU'su 7 Aralık'ta yapıldı: `world.export_fmu {fmi_version: 3}`, aynı NativeAOT ikilisi (binaries/x86_64-windows), Float64 portlar birimleriyle, zaman bağımsız değişken (istenen `time` çıkışı varsa o). Doğrulama (`AnExportedWorldRunsAsAnFmi3Fmu`): çekirdeğin FMI 3 yükleyicisiyle her adım motorun doğrudan koşusuyla bit bit aynı; FMPy iki sürümü de şemaya göre sorunsuz buldu ve kendisi koşturup aynı sonucu (0,0805 m, 200,0 dev/dk) verdi. Kalan: linux64 ikilisi (NativeAOT çapraz derlenemiyor; Linux CI işi gerekiyor).
 
 Yol haritasında: `fmu-disa` (P2). Devre FMU'su var (`fmu-export`). Dünya için FMI 2.0 co-simulation FMU'su:
 

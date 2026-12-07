@@ -309,9 +309,57 @@ namespace RobotTwin.CoreSim.Fmi
             return sb.ToString();
         }
 
-        /// <summary>The FMU: description, the world and its interface in resources, the runtime as binaries/win64/&lt;id&gt;.dll.</summary>
-        public static byte[] Export(string worldJson, WorldFmuInterface iface, string runtimeDll, string title)
+        /// <summary>[fmu-disa] FMI 3.0's independent variable: the "time" output when one was asked, else a reference past the ports.</summary>
+        public static uint TimeReference(WorldFmuInterface iface) =>
+            iface.Ports.FirstOrDefault(p => !p.Input && p.Name == "time") is { } t ? t.ValueReference : iface.Ports.Count == 0 ? 0u : iface.Ports.Max(p => p.ValueReference) + 1;
+
+        /// <summary>[fmu-disa] The FMI 3.0 description: Float64 ports with their units, time the independent variable.</summary>
+        public static string ModelDescription3(WorldFmuInterface iface, string identifier, string description)
         {
+            var c = CultureInfo.InvariantCulture;
+            string E(string s) => SecurityElement.Escape(s) ?? string.Empty;
+            var sb = new StringBuilder();
+            sb.AppendLine("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
+            sb.AppendLine($"<fmiModelDescription fmiVersion=\"3.0\" modelName=\"{E(iface.ModelName)}\" instantiationToken=\"{E(iface.Guid)}\" description=\"{E(description)}\"");
+            sb.AppendLine($"                     generationTool=\"RobotWin Studio\" generationDateAndTime=\"{DateTime.UtcNow:yyyy-MM-ddTHH:mm:ssZ}\" variableNamingConvention=\"structured\">");
+            sb.AppendLine($"  <CoSimulation modelIdentifier=\"{E(identifier)}\" canHandleVariableCommunicationStepSize=\"true\" canGetAndSetFMUState=\"false\" canSerializeFMUState=\"false\" hasEventMode=\"false\" providesIntermediateUpdate=\"false\"/>");
+            var units = iface.Ports.Select(p => p.Unit).Append("s").Where(u => u.Length > 0 && BaseUnits.ContainsKey(u)).Distinct().OrderBy(u => u, StringComparer.Ordinal).ToList();
+            if (units.Count > 0)
+            {
+                sb.AppendLine("  <UnitDefinitions>");
+                foreach (var u in units) sb.AppendLine($"    <Unit name=\"{E(u)}\"><BaseUnit {BaseUnits[u]}/></Unit>");
+                sb.AppendLine("  </UnitDefinitions>");
+            }
+
+            sb.AppendLine(string.Format(c, "  <DefaultExperiment startTime=\"0\" stepSize=\"{0}\"/>", iface.Step));
+            sb.AppendLine("  <ModelVariables>");
+            uint time = TimeReference(iface);
+            if (!iface.Ports.Any(p => p.ValueReference == time))
+                sb.AppendLine($"    <Float64 name=\"time\" valueReference=\"{time}\" causality=\"independent\" variability=\"continuous\" unit=\"s\" description=\"simulated time\"/>");
+            foreach (var p in iface.Ports)
+            {
+                string unit = p.Unit.Length > 0 ? $" unit=\"{E(p.Unit)}\"" : string.Empty;
+                string attributes = p.ValueReference == time ? "causality=\"independent\" variability=\"continuous\""
+                    : p.Input ? "causality=\"input\" variability=\"continuous\" start=\"0\"" : "causality=\"output\" variability=\"continuous\" initial=\"calculated\"";
+                sb.AppendLine($"    <Float64 name=\"{E(p.Name)}\" valueReference=\"{p.ValueReference}\" {attributes}{unit} description=\"{E(p.Description)}\"/>");
+            }
+
+            sb.AppendLine("  </ModelVariables>");
+            sb.AppendLine("  <ModelStructure>");
+            foreach (var p in iface.Ports.Where(p => !p.Input && p.ValueReference != time)) sb.AppendLine($"    <Output valueReference=\"{p.ValueReference}\"/>");
+            foreach (var p in iface.Ports.Where(p => !p.Input && p.ValueReference != time)) sb.AppendLine($"    <InitialUnknown valueReference=\"{p.ValueReference}\"/>");
+            sb.AppendLine("  </ModelStructure>");
+            sb.AppendLine("</fmiModelDescription>");
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// The FMU: description, the world and its interface in resources, the runtime (it answers FMI 2.0 and 3.0 alike) as
+        /// binaries/win64/&lt;id&gt;.dll for 2.0, binaries/x86_64-windows/&lt;id&gt;.dll for 3.0.
+        /// </summary>
+        public static byte[] Export(string worldJson, WorldFmuInterface iface, string runtimeDll, string title, int fmiVersion = 2)
+        {
+            if (fmiVersion != 2 && fmiVersion != 3) throw new ArgumentOutOfRangeException(nameof(fmiVersion), "FMI 2.0 or 3.0");
             string id = CircuitFmuExporter.Identifier(iface.ModelName);
             using var ms = new MemoryStream();
             using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, true))
@@ -322,10 +370,10 @@ namespace RobotTwin.CoreSim.Fmi
                     w.Write(text);
                 }
 
-                Text("modelDescription.xml", ModelDescription(iface, id, "RobotWin dünyası: " + title));
+                Text("modelDescription.xml", fmiVersion == 3 ? ModelDescription3(iface, id, "RobotWin dünyası: " + title) : ModelDescription(iface, id, "RobotWin dünyası: " + title));
                 Text("resources/world.json", worldJson);
                 Text("resources/interface.json", JsonSerializer.Serialize(iface, new JsonSerializerOptions { WriteIndented = true }));
-                zip.CreateEntryFromFile(runtimeDll, $"binaries/win64/{id}.dll");
+                zip.CreateEntryFromFile(runtimeDll, fmiVersion == 3 ? $"binaries/x86_64-windows/{id}.dll" : $"binaries/win64/{id}.dll");
             }
 
             return ms.ToArray();

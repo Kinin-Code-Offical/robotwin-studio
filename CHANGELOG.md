@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Worlds as FMI 3.0 FMUs (fmu-disa):** world.export_fmu {fmi_version: 3} exports a world as an FMI 3.0 co-simulation FMU from the same runtime; run through the core's FMI 3.0 importer it gives the engine's own values step by step, and FMPy validates and runs both versions with the same result.
 - **A confined FMU process (e-ayri-surec):** on Windows an FMU from another project now runs in a job object (a memory limit, killed with the simulation) and at low integrity, so its binary cannot write the user's files.
 - **A flexible body's sections read with their sign (yorulma-omur):** each section's torque and bending moments about both sides, signed, with its distance from the root and the section's moduli (`FlexReading.SectionMoments`, `SectionAt`, `RootMoments`, `ModulusA`, `ModulusB`), so the stress at one fixed fibre can be followed step by step for a fatigue count; a clamped ruler's clamp gives its bending stress exactly and every section sags the same way, as beam theory's q·(L − x)²/2
 - **The render window shows the new electric and lift layers (analiz-katmanlari-kalan):** colour modes for the cables' voltage drop and current density, from the channels the analysis now records (cable/<id>/drop, /current over its gauge's cross-section), on the same scale controls as the current; and the wings' centre of lift with an arrow as long as the lift.

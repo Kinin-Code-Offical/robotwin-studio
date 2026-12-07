@@ -11,7 +11,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddFmuExportMethods()
         {
-            Add("world.export_fmu", "{path (.fmu), inputs[] (actuator.mode: voltage|duty|speed|torque|angle, pin.PIN), outputs[] (sensor.field, object.x|y|z|vx|vy|vz|wx|wy|wz|roll|pitch|yaw, pin.PIN.voltage, time), step_s=0.01, firmware=false, name?, runtime? (robotwin_fmu.dll)} → {path, bytes, identifier, inputs[], outputs[]} — the loaded world as an FMI 2.0 co-simulation FMU: each communication step sets the inputs and runs the world; the names are checked by running the world once (errors: runtime_missing, invalid_param)", ExportWorldFmu);
+            Add("world.export_fmu", "{path (.fmu), inputs[] (actuator.mode: voltage|duty|speed|torque|angle, pin.PIN), outputs[] (sensor.field, object.x|y|z|vx|vy|vz|wx|wy|wz|roll|pitch|yaw, pin.PIN.voltage, time), fmi_version=2|3, step_s=0.01, firmware=false, name?, runtime? (robotwin_fmu.dll)} → {path, bytes, identifier, inputs[], outputs[]} — the loaded world as an FMI 2.0 or 3.0 co-simulation FMU: each communication step sets the inputs and runs the world; the names are checked by running the world once (errors: runtime_missing, invalid_param)", ExportWorldFmu);
         }
 
         /// <summary>The FMU runtime: given, beside the engine (FmuRuntime\), or where the build publishes it.</summary>
@@ -62,11 +62,13 @@ namespace RobotTwin.CoreSim.Automation
                 }
             }
 
-            var bytes = WorldFmuExporter.Export(json, iface, runtime, w.World.Title);
+            int version = J.Int(p, "fmi_version") ?? 2;   // [fmu-disa] 2.0 or 3.0, the same runtime
+            if (version != 2 && version != 3) throw ApiException.BadParam("fmi_version", "2 or 3");
+            var bytes = WorldFmuExporter.Export(json, iface, runtime, w.World.Title, version);
             File.WriteAllBytes(path, bytes);
             return new JsonObject
             {
-                ["path"] = path, ["bytes"] = bytes.Length, ["identifier"] = CircuitFmuExporter.Identifier(name), ["guid"] = iface.Guid, ["step_s"] = J.N(step),
+                ["path"] = path, ["bytes"] = bytes.Length, ["identifier"] = CircuitFmuExporter.Identifier(name), ["guid"] = iface.Guid, ["step_s"] = J.N(step), ["fmi_version"] = version,
                 ["inputs"] = new JsonArray(iface.Ports.Where(x => x.Input).Select(x => (JsonNode)new JsonObject { ["name"] = x.Name, ["vr"] = x.ValueReference, ["unit"] = x.Unit }).ToArray()),
                 ["outputs"] = new JsonArray(iface.Ports.Where(x => !x.Input).Select(x => (JsonNode)new JsonObject { ["name"] = x.Name, ["vr"] = x.ValueReference, ["unit"] = x.Unit }).ToArray())
             };

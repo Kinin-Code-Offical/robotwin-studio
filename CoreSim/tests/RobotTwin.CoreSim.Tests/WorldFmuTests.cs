@@ -168,5 +168,49 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(z, 0.0, 0.1);
             Assert.InRange(rpm, 150, 210);
         }
+
+        /// <summary>
+        /// [fmu-disa] The same world as an FMI 3.0 co-simulation FMU (the same runtime answers both), run through the FMI 3.0
+        /// importer: its ports Float64, time its independent variable, every step the engine's own.
+        /// </summary>
+        [FmuRuntimeFact]
+        public void AnExportedWorldRunsAsAnFmi3Fmu()
+        {
+            using var s = new ApiSession(new ApiHostOptions { Workspace = _dir });
+            string motor = Bench(s);
+            var res = Ok(s, "world.export_fmu", "{\"path\":\"bench3.fmu\",\"fmi_version\":3,\"inputs\":[\"" + motor + ".voltage\"],\"outputs\":[\"Kutu.z\",\"" + motor + ".speed_rpm\"],\"step_s\":0.01,\"runtime\":\""
+                + CircuitFmuTests.RuntimeDll.Replace("\\", "/") + "\"}");
+            Assert.Equal(3, (int)res["fmi_version"]!);
+            if (Environment.GetEnvironmentVariable("RW_FMU_SAVE3") is { Length: > 0 } save) File.Copy((string)res["path"]!, save, true);   // for an outside importer's check
+            var fmu = FmuArchive.Open(File.ReadAllBytes((string)res["path"]!));
+            Assert.Equal("3.0", fmu.Description.FmiVersion);
+            string json;
+            using (var zip = System.IO.Compression.ZipFile.OpenRead((string)res["path"]!))
+            {
+                Assert.NotNull(zip.GetEntry("binaries/x86_64-windows/" + (string)res["identifier"]! + ".dll"));
+                using var reader = new StreamReader(zip.GetEntry("resources/world.json")!.Open());
+                json = reader.ReadToEnd();
+            }
+
+            using var inst = FmuInstance.Open(fmu, "bench3");
+            Assert.IsType<Fmu3Instance>(inst);
+            inst.Initialise(0);
+            inst.Set(fmu.Description.Find(motor + ".voltage")!, 6.0);
+            var zv = fmu.Description.Find("Kutu.z")!;
+            var rv = fmu.Description.Find(motor + ".speed_rpm")!;
+            var time = fmu.Description.Find("time")!;
+            using var direct = new ApiSession();
+            Ok(direct, "world.load", "{\"world_json\":" + System.Text.Json.JsonSerializer.Serialize(json) + ",\"firmware\":false,\"seed\":3}");
+            var (dz, drpm) = Direct(direct, motor, 6.0, 40, 0.01);
+            for (int k = 0; k < 40; k++)
+            {
+                inst.Step(0.01);
+                Assert.Equal(dz[k], inst.Get(zv));
+                Assert.Equal(drpm[k], inst.Get(rv));
+            }
+
+            Assert.Equal(0.4, inst.Get(time), 9);
+            _out.WriteLine($"FMI 3.0: z {inst.Get(zv):F4} m, {inst.Get(rv):F1} rpm at {inst.Get(time):F2} s");
+        }
     }
 }

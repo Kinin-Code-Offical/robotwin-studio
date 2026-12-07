@@ -21,7 +21,7 @@ namespace RobotWin.FmuRuntime
         private sealed class Instance
         {
             public string Resources = string.Empty;
-            public CircuitFmuModel Model = null!;
+            public IFmuModel Model = null!;   // [fmu-disa] a circuit or a world
             public IntPtr Logger, Environment;
             public double Start;
             public bool Initialised;
@@ -74,10 +74,10 @@ namespace RobotWin.FmuRuntime
             {
                 // FMI 3.0 gives the resources as a path (with its trailing separator), not a URI
                 inst.Resources = Utf8(resourcePath);
-                inst.Model = CircuitFmuModel.Load(inst.Resources, InterfaceJson.Default.CircuitFmuInterface, SchematicJson.Default.Schematic);
-                if (!string.Equals(inst.Model.Interface.Guid, Utf8(instantiationToken), StringComparison.OrdinalIgnoreCase))
+                inst.Model = Fmi2Exports.LoadModel(inst.Resources);
+                if (!string.Equals(inst.Model.Guid, Utf8(instantiationToken), StringComparison.OrdinalIgnoreCase))
                     throw new InvalidOperationException("instantiationToken modelDescription ile uyuşmuyor");
-                inst.TimeReference = CircuitFmuExporter.TimeReference(inst.Model.Interface);
+                inst.TimeReference = inst.Model is WorldFmuModel world ? WorldFmuExporter.TimeReference(world.Interface) : CircuitFmuExporter.TimeReference(((CircuitFmuModel)inst.Model).Interface);
                 return GCHandle.ToIntPtr(GCHandle.Alloc(inst));
             }
             catch (Exception ex)
@@ -127,7 +127,7 @@ namespace RobotWin.FmuRuntime
         [UnmanagedCallersOnly(EntryPoint = "fmi3Reset", CallConvs = new[] { typeof(CallConvCdecl) })]
         public static int Reset(IntPtr c) => Guard(c, "fmi3Reset", i =>
         {
-            i.Model = CircuitFmuModel.Load(i.Resources, InterfaceJson.Default.CircuitFmuInterface, SchematicJson.Default.Schematic);
+            i.Model = Fmi2Exports.LoadModel(i.Resources);
             i.Initialised = false;
             return Ok;
         });
