@@ -402,7 +402,7 @@ hatalı dünyada düşer, düzeltilmiş dünyada geçer.
 
 ### GPU hızlandırmalı toplu deneyler {#gpu-toplu-deney}
 
-Durum: kısmen (6 Aralık). Arayüz (batch: true) ve ölçüt (throughput) geldi. Kalan: GPU yolu ve paylaşılan dünya kurulumu.
+Durum: kısmen (7 Aralık). Arayüz (batch: true) ve ölçüt (throughput) geldi. Paylaşılan dünya kurulumu: koşu başına kurulumun en pahalı kısmı modellerin çarpışma zarflarıydı (delikli bir plakada 5,9 ms); zarflar yalnız ağa bağlı olduğu için ağın anahtarıyla bir kez kurulup aynı ağdan her gövdeye paylaşılır (değişmez şekiller), koşu kendi kütlesini ve durumunu tutar: FromMesh 2,2 ms, modelli bir dünyanın kurulumu 7,3 → 5,4 ms (`SharedSetupTests`, altın izler aynı). Kalan: GPU yolu (tasarım notu test-api-0.14-kalan.md, 6. bölüm; onay ve GpuHost bekliyor).
 
 Aynı dünyanın değişkenleri toplu koşar. Bu sürümde: koşucu havuzu çekirdeklere yayılır (paylaşılan dünya kurulumu, kopya başına
 durum), GPU yolu (katı gövde adımının hesaplama gölgelendiricisi) ayrı bir tasarım ister; burada ölçüt ve arayüz (`batch: true`)

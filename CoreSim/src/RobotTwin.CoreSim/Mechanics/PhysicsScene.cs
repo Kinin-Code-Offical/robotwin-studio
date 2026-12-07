@@ -234,22 +234,44 @@ namespace RobotTwin.CoreSim.Mechanics
                 ? MassProperties.FromMeshWithMass(mesh, m)
                 : MassProperties.FromMesh(mesh, densityKgPerM3 ?? Materials.Get(mat).Density);
             var com = mp.CenterOfMass;
-            var pts = new List<Vec3>(mesh.Vertices.Count);
-            foreach (var v in mesh.Vertices) pts.Add(v - com);
-            var b = Make(id, mp, CollisionShape.ConvexHull(pts, maxHullVertices), mat, modelOrigin + com);
-            b.ModelOffset = com;
-            if (concave)
+            // [gpu-toplu-deney] the hulls follow from the mesh alone (its centre of mass is the same for any uniform density or
+            // mass): built once and shared by every body of the same mesh, run after run of an experiment (immutable shapes)
+            long key = ConvexDecomposition.KeyOf(mesh);
+            (CollisionShape Hull, CollisionShape[]? Pieces) shapes;
+            lock (HullCacheLock)
             {
-                // a hollow part (tray, cup, tube, bracket) collides as the union of convex pieces, not as its filled hull
-                var pieces = ConvexDecomposition.Decompose(mesh);
-                if (pieces.Count > 1)
+                if (!HullCache.TryGetValue((key, maxHullVertices, concave), out shapes)) shapes = default;
+            }
+
+            if (shapes.Hull == null)
+            {
+                var pts = new List<Vec3>(mesh.Vertices.Count);
+                foreach (var v in mesh.Vertices) pts.Add(v - com);
+                shapes.Hull = CollisionShape.ConvexHull(pts, maxHullVertices);
+                if (concave)
                 {
-                    b.Pieces = pieces.Select(p => CollisionShape.ConvexHull(p.Select(v => v - com).ToList(), maxHullVertices)).ToArray();
+                    // a hollow part (tray, cup, tube, bracket) collides as the union of convex pieces, not as its filled hull
+                    var pieces = ConvexDecomposition.Decompose(mesh);
+                    if (pieces.Count > 1) shapes.Pieces = pieces.Select(p => CollisionShape.ConvexHull(p.Select(v => v - com).ToList(), maxHullVertices)).ToArray();
+                }
+
+                lock (HullCacheLock)
+                {
+                    if (HullCache.Count > 256) HullCache.Clear();
+                    HullCache[(key, maxHullVertices, concave)] = shapes;
                 }
             }
 
+            var b = Make(id, mp, shapes.Hull, mat, modelOrigin + com);
+            b.ModelOffset = com;
+            if (shapes.Pieces != null) b.Pieces = (CollisionShape[])shapes.Pieces.Clone();
             return b;
         }
+
+        private static readonly Dictionary<(long Mesh, int MaxVertices, bool Concave), (CollisionShape Hull, CollisionShape[]? Pieces)> HullCache =
+            new Dictionary<(long, int, bool), (CollisionShape, CollisionShape[]?)>();
+
+        private static readonly object HullCacheLock = new object();
 
         /// <summary>Static box; <paramref name="center"/> is the box centre.</summary>
         public static SceneBody StaticBox(string id, Vec3 size, Vec3 center, Quat orientation, string material = "wood")

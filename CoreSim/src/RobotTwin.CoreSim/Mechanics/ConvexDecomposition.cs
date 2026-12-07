@@ -378,6 +378,9 @@ namespace RobotTwin.CoreSim.Mechanics
             return true;
         }
 
+        /// <summary>[gpu-toplu-deney] A mesh's key for caches of what follows from it alone (its vertices and triangles).</summary>
+        internal static long KeyOf(MeshModel mesh) => Hash(mesh, DefaultTolerance, DefaultMaxPieces);
+
         private static long Hash(MeshModel mesh, double tolerance, int maxPieces)
         {
             unchecked
