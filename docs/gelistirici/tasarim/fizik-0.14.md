@@ -684,7 +684,7 @@ Yol haritasında: `topoloji` (kısmen: 2B ve 3B SIMP kıyaslarla yapıldı; [fiz
 **Yapılan.** Çekirdek: `PartStudy.Kind = "topology"`, `VolumeFraction`, `KeepFaces`; sonuçta `Density` (düğüm), `ElementDensity`, `Compliance` (yineleme yineleme), `TopologyVolume`, `TopologyPart` (mm, "Parça olarak ekle" için). Yöntem ve ölçümler: [fizik-0.14-ek.md](fizik-0.14-ek.md#topoloji). İki karar:
 
 - Eşik yüzeyi yerine elemanların kendisi. Düğüm ortalamasının yüzeyi bir eleman kalınlığındaki bağları kesti.
-- Heaviside izdüşümü eklendi: tasarım 0 ile 1'e iner, parça yoğunlukların dediği kadar taşır (2,46 kat; yoğunluklar 2,36 diyordu).
+- Heaviside izdüşümü eklendi: tasarım 0 ile 1'e iner, parça yoğunlukların dediği kadar taşır (2,46 kat; yoğunluklar 2,27 diyordu).
 
 Durum: çekirdek bitti; dayanım analizinde tür seçimi, hacim oranı, korunan yüzler, yoğunluk haritası ve "Parça olarak ekle" arayüzün işi.
 

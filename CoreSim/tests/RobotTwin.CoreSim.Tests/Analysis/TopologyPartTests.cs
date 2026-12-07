@@ -90,6 +90,11 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             double kept = part.Volume() / box.Volume();
             _out.WriteLine($"densities {r.TopologyVolume:P1}, the part {kept:P1} of the box, {part.Faces.Count} faces");
             Assert.True(r.Compliance[^1] < r.Compliance[0], "the compliance fell");
+            // it settles: over its last ten iterations it swings by under 1 % (a 0.2 move at β 16 chattered ±3 %)
+            var last = r.Compliance.Skip(r.Compliance.Length - 10).ToArray();
+            double swing = (last.Max() - last.Min()) / last.Average();
+            _out.WriteLine($"{r.Compliance.Length} iterations; the last ten swing {swing:P2}");
+            Assert.True(swing < 0.01, "the compliance settles");
             Assert.Equal(r.Nodes.Length, r.Density.Length);
             Assert.InRange(kept, r.TopologyVolume - 0.03, r.TopologyVolume + 0.03);   // the part's volume within 3 points of what the densities fill
             Assert.True(Closed(part), "the part is closed and faces out");

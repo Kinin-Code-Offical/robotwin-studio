@@ -814,7 +814,7 @@ Ayrıca:
 - Her elemanın rijitliği E_min + x̄ᵖ·(E₀ − E_min); E_min malzemeninkinin binde biri, p 3.
 - Yoğunluk süzgeci, elemanların ortalarının r yarıçaplı konisi üzerinde, komşuların hacimleriyle ağırlıklı (eşit olmayan elemanlar oldukları gibi sayılır). r varsayılan olarak 1,5 eleman boyu.
 - Yumuşatılmış Heaviside izdüşümü (Wang, Lazarov ve Sigmund 2011), 0,5'te; dikliği β 1'den 16'ya, tasarım her oturduğunda (en geç 25 yinelemede bir) iki katına çıkar. Süzgeç tek başına bir süzgeç yarıçapı genişliğinde gri bir kuşak bırakır.
-- Duyarlılık izdüşümden ve süzgeçten geri geçer; optimallik ölçütü güncellemesi, adım 0,2, hacim ikiye bölmeyle tutulur.
+- Duyarlılık izdüşümden ve süzgeçten geri geçer; optimallik ölçütü güncellemesi, adım 0,2 (β 4'ün üstünde 0,2·4/β), hacim ikiye bölmeyle tutulur. β 16'da 0,2'lik adım elemanları basamağın iki yanına atıyor, uyum her iki yinelemede bir ±%3 sallanıyordu; küçülen adımla son on yinelemede %0,3.
 - Sabitlenen ve yüklenen yüzlerin elemanları ve korunan yüzler katı kalır.
 - Sonuç parçası: en yoğun elemanlar, yoğunlukların doldurduğu hacim kadar; yüzeyleri, katı bir elemanla boş biri ya da dış arasındaki yüzlerdir. Yüzey Taubin düzgünleştirmesinden geçer (hacmini korur); parçanın kendi yüzeyindeki noktalar yerinde kalır, dış yüzler düz kalır.
 
@@ -823,8 +823,8 @@ Ayrıca:
 **Doğrulama** (`TopologyPartTests`). 60 × 7,5 × 20 mm çelik konsol, bir ucu sabit, öbür ucu aşağı itiliyor, hacim %40:
 
 - Izgara SIMP (top3d) aynı kutuda iki ağda: tüm kutunun uyumunun 3,670 ve 3,541 katı. Kaba altıyüzlüler eğilmede serttir (üç eleman kalınlığında), bu yüzden değer ağ inceldikçe düşer; birinci dereceden ötedeğerlemesi 3,411. Parçanın kendi ağında (3456 T10, izdüşümsüz) 3,301: ötedeğerlemenin %3,2 altında.
-- Dayanım analizi olarak: yoğunluklar hacmin %40,0'ını doldurur; parça kutunun %38,9'u, kapalı ve dışa bakar.
-- Parça aynı yükle yeniden çözülür: ucu tüm kutunun 2,46 katı gider; yoğunlukların uyumu 2,36 kat diyordu.
+- Dayanım analizi olarak: yoğunluklar hacmin %40,0'ını doldurur; parça kutunun %39,1'i, kapalı ve dışa bakar.
+- Parça aynı yükle yeniden çözülür: ucu tüm kutunun 2,46 katı gider; yoğunlukların uyumu 2,27 kat diyordu.
 
 ## Kompozit ve çok katmanlı malzemeler {#kompozit}
 

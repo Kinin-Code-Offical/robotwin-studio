@@ -178,7 +178,9 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     }
 
                     // optimality criteria: the multiplier that keeps the volume, by bisection
-                    double l1 = 0, l2 = 1e9, move = o.Move;
+                    // the move shrinks as the projection steepens: at β 16 a 0.2 step flipped elements across the step and
+                    // the compliance chattered every other iteration (±3 %, a 100 mm bar's last fifty iterations)
+                    double l1 = 0, l2 = 1e9, move = beta > 4 ? o.Move * 4 / beta : o.Move;
                     double scaleC = 0;
                     for (int e = 0; e < ne; e++) scaleC = Math.Max(scaleC, -dc[e] / Math.Max(1e-30, dv[e]));
                     if (scaleC > 0) l2 = scaleC * 1e3;
