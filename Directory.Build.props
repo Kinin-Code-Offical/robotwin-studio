@@ -10,5 +10,8 @@
          The .NET SDK adds the commit after a "+" in the informational version; the API's hello and every experiment
          report give both (CoreSim Automation/BuildInfo.cs). -->
     <RobotWinVersion>0.13.0</RobotWinVersion>
+    <!-- [kurulum-arm64] An ARM64 build (win-arm64, or no runtime given on a Windows on ARM machine): the native parts it
+         ships (the Open CASCADE bridge) are taken in their ARM64 build. -->
+    <RobotWinArm64 Condition="'$(RobotWinArm64)' == '' and ('$(RuntimeIdentifier)' == 'win-arm64' or ('$(RuntimeIdentifier)' == '' and '$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)' == 'Arm64'))">true</RobotWinArm64>
   </PropertyGroup>
 </Project>

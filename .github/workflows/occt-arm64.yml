@@ -1,0 +1,53 @@
+name: OCCT bridge for ARM64
+
+# [kurulum-arm64] The Open CASCADE bridge for STEP / IGES (RobotWin.Occt.dll and the OCCT toolkits it loads) built natively
+# on Windows on ARM, by the same script as the x64 one (tools/scripts/build_occt.bat, arch arm64). The result is uploaded as
+# an artifact; it goes into third_party/occt/win-arm64 by a commit, as the x64 build went into win-x64.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/occt-arm64.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  occt:
+    name: OCCT bridge (native ARM64)
+    runs-on: windows-11-arm
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Open CASCADE V8_0_2 source (short path: its file names pass 260 characters from deep folders)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force C:\o | Out-Null
+          Invoke-WebRequest https://github.com/Open-Cascade-SAS/OCCT/archive/refs/tags/V8_0_2.zip -OutFile C:\o\occt.zip
+          Expand-Archive C:\o\occt.zip C:\o
+          Move-Item (Get-ChildItem C:\o -Directory | Where-Object Name -like 'OCCT-*' | Select-Object -First 1).FullName C:\o\s
+          Remove-Item C:\o\occt.zip
+
+      - name: Build the bridge for ARM64
+        shell: cmd
+        env:
+          OCCT_BUILD: C:\o\b
+        run: tools\scripts\build_occt.bat C:\o\s arm64
+
+      - name: The bridge is an ARM64 library
+        shell: pwsh
+        run: |
+          $b = [IO.File]::ReadAllBytes("third_party/occt/win-arm64/RobotWin.Occt.dll")
+          $pe = [BitConverter]::ToInt32($b, 0x3C)
+          $machine = [BitConverter]::ToUInt16($b, $pe + 4)
+          "machine 0x{0:X4}" -f $machine
+          if ($machine -ne 0xAA64) { exit 1 }
+          Get-ChildItem third_party/occt/win-arm64 | Format-Table Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: occt-win-arm64
+          path: third_party/occt/win-arm64

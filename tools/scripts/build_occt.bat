@@ -1,7 +1,10 @@
 @echo off
 rem [occt] Builds RobotWin's Open CASCADE bridge into third_party\occt\win-x64 (what the app ships in its occt folder).
 rem
-rem   tools\scripts\build_occt.bat [path\to\OCCT-8_0_2 source]
+rem   tools\scripts\build_occt.bat [path\to\OCCT-8_0_2 source] [x64 | arm64]
+rem
+rem [kurulum-arm64] arm64 builds third_party\occt\win-arm64 with Visual Studio's ARM64 tools: natively on Windows on ARM
+rem (.github/workflows/occt-arm64.yml on GitHub's windows-11-arm runner), or cross from x64 where they are installed.
 rem
 rem Needs Visual Studio 2022 Build Tools (C++, CMake, Ninja). The source is Open CASCADE Technology V8_0_2 from
 rem https://github.com/Open-Cascade-SAS/OCCT (tag V8_0_2), unpacked at a short path (default .o\s: OCCT's file names
@@ -13,11 +16,18 @@ set ROOT=%~dp0..\..
 for %%i in ("%ROOT%") do set ROOT=%%~fi
 set S=%~1
 if "%S%"=="" set S=%ROOT%\.o\s
-set B=%ROOT%\.o\b
-set OUT=%ROOT%\third_party\occt\win-x64
+set ARCH=%~2
+if "%ARCH%"=="" set ARCH=x64
+set B=%ROOT%\.o\b-%ARCH%
+if defined OCCT_BUILD set B=%OCCT_BUILD%
+set OUT=%ROOT%\third_party\occt\win-%ARCH%
 set VS=C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools
 if not exist "%VS%\VC\Auxiliary\Build\vcvars64.bat" set VS=C:\Program Files\Microsoft Visual Studio\2022\Community
-call "%VS%\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
+if not exist "%VS%\VC\Auxiliary\Build\vcvars64.bat" set VS=C:\Program Files\Microsoft Visual Studio\2022\Enterprise
+set VCVARS=vcvars64.bat
+if /i "%ARCH%"=="arm64" if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" set VCVARS=vcvarsarm64.bat
+if /i "%ARCH%"=="arm64" if /i not "%PROCESSOR_ARCHITECTURE%"=="ARM64" set VCVARS=vcvarsamd64_arm64.bat
+call "%VS%\VC\Auxiliary\Build\%VCVARS%" >nul || exit /b 1
 set CMAKE=%VS%\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe
 set NINJA=%VS%\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe
 if not exist "%S%\CMakeLists.txt" (echo OCCT source not found at %S% & exit /b 1)
@@ -39,7 +49,7 @@ if not exist "%OUT%" mkdir "%OUT%"
 copy /y "%B%\shim\RobotWin.Occt.dll" "%OUT%" >nul
 rem The toolkits the bridge loads (its dependency closure) and the Visual C++ runtime beside them.
 for %%t in (TKernel TKMath TKG2d TKG3d TKGeomBase TKBRep TKGeomAlgo TKTopAlgo TKPrim TKBO TKBool TKShHealing TKMesh TKHLR TKService TKV3d TKCDF TKLCAF TKCAF TKVCAF TKXCAF TKXSBase TKDE TKDESTEP TKDEIGES TKRWMesh) do copy /y "%B%\win64\vc14\bin\%%t.dll" "%OUT%" >nul
-for /d %%r in ("%VS%\VC\Redist\MSVC\*") do if exist "%%r\x64\Microsoft.VC143.CRT\msvcp140.dll" set CRT=%%r\x64\Microsoft.VC143.CRT
+for /d %%r in ("%VS%\VC\Redist\MSVC\*") do if exist "%%r\%ARCH%\Microsoft.VC143.CRT\msvcp140.dll" set CRT=%%r\%ARCH%\Microsoft.VC143.CRT
 for %%f in (msvcp140.dll msvcp140_2.dll vcruntime140.dll vcruntime140_1.dll) do copy /y "%CRT%\%%f" "%OUT%" >nul
 copy /y "%S%\LICENSE_LGPL_21.txt" "%ROOT%\third_party\occt\" >nul
 copy /y "%S%\OCCT_LGPL_EXCEPTION.txt" "%ROOT%\third_party\occt\" >nul
