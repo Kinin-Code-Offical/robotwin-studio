@@ -85,6 +85,20 @@ docker run --rm -v "$PWD:/work" robotwin-headless --experiment /work/sweep.json 
 API kapsayıcının içinde her adresi dinler ve belirtecini ister; dosyaları yalnız `/work` altında okur ve yazar. CI imajı her
 push'ta kurup çalıştırır.
 
+## Güvenlik
+
+- **Öntanımlı olarak bir anahtar.** Sunucu, `--token T` bir anahtar vermedikçe koşusu için kendisi bir anahtar üretir ve
+  hazır satırında yazar (`ROBOTWIN_API_READY port=5555 ... token=…`); istemci her şeyden önce `hello {"token": "…"}` gönderir
+  (Python'un `Server`'ı bunu kendisi yapar). `--no-token` anahtarı kapatır, yalnız geri döngü adresinde.
+- **Dosyalar bir çalışma alanında kalır.** `world.load`, `geometry`, `world.save`, `world.export_geometry` ve `firmware.set`
+  `--workdir` içindeki yolları alır (öntanımlı: sunucunun başlatıldığı klasör), göreli yolları ondan, her biri kendi uzantısıyla.
+- **Sınırlı istekler.** Bir satır en çok 32 M karakter, bir toplu istek en çok 256 istek, tek bir `sim.step` duvar saatinde en
+  çok 300 s (sonra `"truncated": true` ile döner); aynı anda en çok 16 istemci. İlk satırı JSON nesnesi ya da dizisi olmayan
+  bağlantı (örneğin bir web sayfasının HTTP isteği) okunmadan kapatılır. Bir yöntemin hatası her zaman bir yanıttır, sunucunun
+  sonu değildir.
+- **Dünyaların ağ sunucuları yerel kalır.** API'den yüklenen bir dünya Modbus TCP'yi ve OPC UA'yı yalnız 127.0.0.1'de sunar;
+  sunucu `--allow-remote` ile başlatıldıysa dışarıya da.
+
 ## Kablo protokolü
 
 TCP üzerinden JSON-RPC 2.0, **satır başına bir JSON değeri** (UTF-8, `\n`). İstekler toplu gönderilebilir (bir JSON dizisi). `id` taşımayan bildirimlere yanıt verilmez. Sonlu olmayan sayılar `null` olarak gönderilir (ör. dönüşü olmayan bir LiDAR ışını). Bütün bağlantılardan gelen istekler geliş sırasıyla birer birer yürütülür; yalnız üç hafif istek, bir adım sürerken başka bir bağlantıya hemen yanıtlanır: `ping`, `sim.status` (çalışan adımın 50 ms'de bir bıraktığı durum, `stepping: {done, of}` ile) ve `sim.cancel` (çalışan adımı şimdiki diliminden sonra durdurur; adımın sonucu `"cancelled": true` taşır).
@@ -183,6 +197,7 @@ Mekanik tam 1 ms'lik adımlarla ilerler: bir çağrının `dt`'sinden artan sür
 | `remove_robot` | `robot` — nesneleri, eklemleri ve kabloları çıkarılır |
 | `revert` | `id`, `field?` (`name`, `material`, `mass`, `static`, `color`, `param:<anahtar>`) — robotun bir parçası robotunun getirdiği hâline döner: tek alan ya da dünyada değişen hepsi |
 | `scatter` | `shape` (box, sphere, cylinder), `count`=20 (≤2000), `center` [x, y, z], `radius`=1 m, `size_min`=0.05, `size_max`=0.15 m, `seed`=1, `material?`, `fixed`=true — rastgele boy ve yönde engeller dairenin içine birbirine değmeden serpilir; kimliği yapılanların listesidir (daire ayrı tutamazsa daha az) |
+| `friction_pair` | `a`, `b` (malzemeler), `static?`, `kinetic?` (≤ static), `stribeck_speed?` m/s, `stribeck_exponent?` (2), `viscous?` s/m, `remove`=false — iki malzemenin tablonun yerine kendi sürtünmesi: μ(v) = μk + (μs − μk)·e^(−(v/v_s)^δ) + σv·v; verilmeyen değer tablonunkidir (v_s sahnenin); kimliği "a\|b" |
 | `refresh_board` | `board` (kart nesnesinin kimliği ya da adı, ya da tasarımının kimliği) — kartın her kopyası yerinde durarak projesinin devresini, PCB'sini ve kodunu alır; kartta artık olmayan bir parçaya giden kablo kaldırılır (robotun kartı robotunu izler) |
 
 Bir düzenlemenin almadığı alan (`positon`) olası olanıyla reddedilir; bilinmeyen parça kimliği (`cap-100ue`, `18650`) olası parçayla (`ecap-100u`, `bat-18650`) ve benzerleriyle. Hiçten bir dünya kurmak için boş atölyeden başlayın (`world.load {"example": "empty"}`). Python'da: `sim.parts("motor")`,
@@ -196,6 +211,7 @@ Bir düzenlemenin almadığı alan (`positon`) olası olanıyla reddedilir; bili
 | `sim.run_until` | `until`: {`expr`} \| {`event`: {`code`, `source?`}} \| {`any`: […]} \| {`all`: […]}, `timeout_s`=10, `check_every_s`=0.01 | koşul gerçekleşene dek koşar `{met, reason: condition \| event \| timeout \| halted, time, took_s, values{}, event?}`: nesnelerin `x`, `y`, `z`, `vx`, `vy`, `vz`, `speed`, `w`, `temperature`'ı (kimlik ya da adla, `Kutu.z < 0.05 && t > 0.2`) ve `t` üzerine ifade dilinde bir ifade, kodlu bir olay (bir kaynaktan) ya da birkaçının herhangi biri ya da hepsi; her `check_every_s`'de denetlenir; süre dolması hata değil yanıttır; olaylar `events.poll`'da kalır. Deneyin `stop_when`'i aynısını alır ve her koşuyu orada bitirir |
 | `sim.status` | – | zaman, tohum, rtf, rtf_average, wall_time, halted, failed, `faults` (koşunun sıfırlanana dek bütün arızaları: `{time, object, source, area, message}`), boards, `cable_physics`, `geometry` (dünya kipinde; bir adım sürerken başka bir bağlantıdan sorulursa `stepping: {done, of}` da) |
 | `sim.profile` | `reset?` | koşuyu hangi çözücünün yavaşlattığı, dünya yüklendiğinden beri (ya da `reset: true` ile son `sim.profile`'dan beri): `simulated_s`, `wall_s`, `rtf`, en pahalısı önde `solvers` `[{name, seconds, ms_per_sim_s, share, allocated_bytes, allocated_mb_per_sim_s}]` (her birinin o sürede yönetilen yığında ayırdığı bayt: çöp toplayıcıya çıkardığı iş) (`firmware`, `circuit` ve dünyanın fiziği kendi sayaçlarının böldüğü gibi: `rigid_bodies`, `cables`, `liquids`, `heat`, `drives`, `air_and_gas`, `scripts`, `ranging_sensors`, `mechanics_other`; `flexible_bodies` esnek gövdelerin gerilmesi, akması ve bantları, parçalarının eklemleri `rigid_bodies`'tedir), `circuit_substeps`, `newton_iterations`, `physics_steps`, `memory` (sürecin şimdiki belleği: `managed_bytes`, `working_set_bytes`, `peak_working_set_bytes`, `collections` [0, 1, 2. kuşak]; `gpu` null: çözücüler CPU'da çalışır, GPU yalnız çizer) ve katı cisim çözücüsünün içinde en pahalısı önde `rigid_body_phases` `[{name, seconds, ms_per_sim_s, share}]` (`collision_bounds`: sınır kutuları ve sıralaması; `collision_contacts`: tarama ve dar evre; `constraint_setup`: eklemlerin, tellerin ve kuplajların satırları, adalar, eklem zincirleri; `solve`: çözücünün geçişleri; `integrate`; `relax`: gevşetme ve geri sekme; `joint_loads`; `other`), `rigid_body_substeps`, `bodies`, `joints`. Simülasyon saniyesi başına milisaniyelerin toplamı 1000'in altındayken koşu gerçek zamanda kalır |
+| `sim.accuracy` | `reset?` | dünya yüklendiğinden beri (ya da `reset: true` ile son `sim.accuracy`'den beri) her çözücünün kendi hatası, maliyetinin yanında: `circuit` {`max_error_ratio` (kabul edilen adımların en kötü yerel kesme hatasının toleransına oranı, adım denetiminin tuttuğu yerde ≤ 1; hiç adım denetlenmediyse 0), `max_local_error_v`, `error_rel_tol`, `error_abs_tol_v`, `rejected_steps`, `forced_steps` (yakınsamadan en küçük adımda kabul edilen)}, `rigid_bodies` {`deepest_penetration_m` (bir alt adım başlarken bir temasın en derin girişi; temaslar dokunmadan önce çözülür, bu yüzden zemine bırakılan gövdede 0, bir kilonun altındaki bir gramda milimetreler), `between`, `worst_joint_drift_m` (bir eklemin iki bağlantı noktasının en çok ayrılışı; kızağın kayması dışarıda), `joint`, `joint_drift_now_m`}, `cables` {`count`, `max_stretch` (yol bölü uzunluk − 1), `cable`, `max_penetration_m`}, `liquids` [{`id`, `max_compression` (ρ/ρ₀ − 1, son alt adım), `mean_density_error`, `compression_tolerance`}], `energy` {`unaccounted_share` (`energy.balance` gibi), `worst_account`, `unaccounted_j`} |
 | `sim.cancel` | – | bir adım çalışıyorsa `true` (adım şimdiki diliminden sonra durur ve `"cancelled": true` ile yanıtlanır), yoksa `false` |
 | `sim.mode` | `mode?`: `fast` ya da `accurate` | `{mode, firmware_slice_s}`. Hızlı: kartların yazılımı on kat uzun dilimlerde çalışır (Uno'nun 50 µs yerine 0,5 ms'si, ESP32'nin 100 µs yerine 1 ms'si); yazılım çalışırken devre ve mekanik onda bir sıklıkla adımlanır; program yine her çevrimi çalışır ve her giriş değişimini kendi çevriminde, bir dilim sonra görür. Sonraki dilimden geçerlidir; `mode` verilmezse koşunun kipini söyler |
 | `events.codes` | – | `[{code, description}]`: her olayın kalıcı kodu ve ne anlama geldiği |
@@ -229,6 +245,8 @@ Bir render'ın dünyanın makineleri için kaydettiği büyüklükler (*Makinele
 | `plc.list` | – | `[{id, name, running, fault}]` |
 | `plc.get` | `id` (kimlik ya da ad) | `running`, `fault` (çalışma arızası, derleme hataları ya da "no program"), `scans`, `scan_us`, `clock_ms`, `inputs` ve `outputs` (%IX0.0–0.7 ve %QX0.0–0.7, true ya da false), `variables` (programın her değişkeni büyük harfli adıyla: BOOL true ya da false, STRING metin, dizinin öğeleri tek tek), `step` (sıralı programın adımı) |
 | `plc.set` | `id`, `name`, `value` | bir değişkeni operatör paneli gibi yazar: program değiştirene dek tutar; girişler (pini her taramada belirler) ve türünün almadığı değer reddedilir. `plc.get` döndürür |
+| `switch.set` | `id` (kimlik ya da ad), `closed` | `{id, closed}`: dünyadaki bir düğmeyi, anahtarı ya da acil durdurmayı üstüne tıklamak gibi elle çalıştırır ve öyle tutar (basılı acil durdurma `closed: false`'tur: NC kontakları açılır) |
+| `switch.get` | `id` | `{id, closed}` |
 
 Python'da: `sim.machines()`, `sim.machine("Silindir")`, `sim.plcs()`, `sim.plc("PLC")`, `sim.plc_set("PLC", "Hedef", 40)`; adımda `observe=["machine:Silindir"]`.
 
@@ -458,9 +476,15 @@ Sürme düzeyleri:
 | `firmware.set` | `board`, `hex` ya da `path` (Intel HEX; ikisi de yoksa silinir) | kart; bir sonraki `world.reset`'te uygulanır |
 | `firmware.build` | `board?`, `source` (çizimin metni) ya da `path` (.ino), `fqbn?` (karttan: `arduino:avr:uno`, `arduino:avr:nano`), `apply`=true, `timeout_s`=300 | çizimi derler, derlenirse karta yükler ve koşuyu baştan başlatır (dünyadaki bir kart onu tutar: sıfırlama, geri dönme ve deneyin koşuları onu alır): `{ok, board, fqbn, diagnostics: [{file, line, column, severity, message}], flash_bytes, ram_bytes, applied, took_s, log?}`. Derlenmeyen çizim bir hata değil, iletileriyle bir yanıttır. AVR kart arduino-cli ile derlenir (başsız aracın `--arduino-cli`'ı, `ROBOTWIN_ARDUINO_CLI`, programın yanındaki, sonra PATH'teki; hiçbiri yoksa `no_toolchain`); dünyaya konmuş bir ESP32, Pico ya da STM32 uygulamadaki gibi koşu başlarken derlenir ve derlenmeyen çizim derleyicinin kendi iletilerini çizimin dosyası, satırı ve sütunuyla verir (önbellekteki başarısız derlemeden de); derleyici yoksa koşunun nedenini söyleyen cümlesi |
 | `firmware.enable` | `enabled` | durum; koşu sıfırlanır |
+| `firmware.registers` | `board?` (ilk ATmega328P) | bir Uno'nun ya da Nano'nun yazmaçları, program şimdi okusa göreceği gibi: `pc`, `sp`, `sreg`, `flags`, `cycles`, `r` [32], `io` {ad: değer} (okumak UART'tan bayt almaz, zamanlayıcı mandallamaz); donanım uyumlu kipte bir ESP32: `chip`: `esp32`, `cores` [{`core` pro / app, `pc`, `a` [16] (pencerenin a0–a15'i), `sar`, `ps`, `windowbase`, `cycles`}]. ESP32'nin hızlı kipi, Pico ve STM32 kartları çizimi bu bilgisayar için derlenmiş çalıştırır; içine bakılacak bir yonga yoktur |
+| `debug.breakpoints` | `board?`, `lines` (satır numaraları ya da `{file?, line}`: `file` bir sekmenin adı ya da sırası, ana .ino 0; `[]` temizler) | hızlı kipte bir ESP32, bir Pico ya da bir STM32 kartı: kesme noktaları, yeniden başlatmalarda korunur; durum `debug.state` gibi |
+| `debug.state` | `board?` | `halted`, dururken `file`, `line`, `time`; `breakpoints`; `supported` (satır kancalarından önce derlenmiş çizimde false) |
+| `debug.continue` | `board?`, `run_s`=0 | duran çizim devam eder; `run_s` ile koşu yeniden durana ya da o kadar süre geçene dek ilerler |
+| `debug.step` | `board?`, `max_s`=1 | çizimin herhangi bir görevinin vardığı sonraki satıra gider, koşuyu o ana dek ilerletir |
+| `firmware.memory` | `board?`, `space`=`data` \| `flash` \| `eeprom`, `from` (data için 0x100, yoksa 0), `length`=256 (≤ 4096) | belleğin şimdiki hâli: `hex` (satırda on altı bayt), `bytes`, `size`, `sp`, `stack_bytes`, `program_bytes`, `eeprom_used`; donanım uyumlu kipte bir ESP32: `from` bir adrestir (öntanımlı veri RAM'i 0x3FFAE000), RAM'i dışında `bytes` null'dır (flash ve çevre birimleri okunmaz) |
 | `circuit.voltage` | `node`: hat adı, ya da dünyada `nesne:pin` | volt; bilinmeyen hat (ya da hiçbir yere bağlanmamış pin) `unknown_node` hatası: en yakın ad ve var olan hatlarla |
 | `circuit.part` | `ref`: bileşen nesne kimliği, `nesne/R2` (karttaki parça) ya da bir refdes | `devices` (id, tür, arıza, `signals`: I, V, P, T …), `temperature`, `failed` |
-| `circuit.signals` | `prefix`, `max`=500 | `circuit.signals` | `prefix`, `max`=500 | çözücünün ham sinyalleri |
+| `circuit.signals` | `prefix`, `max`=500 | çözücünün ham sinyalleri |
 
 ### Devre kurmak
 
@@ -477,6 +501,7 @@ bir proje olarak kaydedilir.
 | `circuit.dc_sweep` | `source` (bir gerilim kaynağının ref'i, pil değil), `from`, `to` (V), `points`=51 (2 … 10001), `nets?` (öntanımlı bütün ağlar), `ambient?` | `source`, `values` [V], `nets` {ad: [V]}, `current` [kaynağın + ucundan çıkan A], `failed` (çalışma noktası bulunmayan adımlar; değerleri null). Taslakta SPICE'ın .DC'si; çalışan simülasyona dokunulmaz, hiçbir şey hasar görmez |
 | `circuit.ac` | `source` (bir gerilim kaynağının ref'i), `output` (bir ağ), `reference`=GND, `from`=1, `to`=1e6 (Hz), `per_decade`=20, `ambient?` | `frequencies` [Hz], `db`, `phase_deg`, `corner_hz` (−3 dB; yoksa NaN): taslağın çalışma noktasında, devre sayfasının AC analizi gibi |
 | `circuit.noise` | `output`, `reference`=GND, `source?` (kazanç ve girişe göre gürültü için), `from`=1, `to`=1e6 (Hz), `per_decade`=20, `ambient?` (°C) | `frequencies`, `output_nv` [nV/√Hz], `rms_uv` [bant boyunca µV]; `source` ile: `gain`, `input_nv`, `input_rms_uv`; `parts` [{part, rms_uv, share}], `kinds` [{kind: thermal \| shot \| flicker \| voltage \| current, rms_uv}]. Dirençlerin kendi sıcaklıklarındaki ısıl gürültüsü 4kT/R, eklemlerin atış gürültüsü 2qI, MOSFET kanalının ⁸⁄₃kT·g'si, 1/f gürültüsü K_F·I^A_F/f, op-amp'ların veri sayfasındaki giriş gürültüsü |
+| `circuit.param_sweep` | `ref` (bir parça), `param` (anahtarı, Özellikler panelindeki gibi: `resistance`, `position`, …; yanlış yazılan, olası anahtarıyla reddedilir), `from`, `to`, `points`=21 (2 … 2001), `log?` (onluklarla; iki uç da sıfırın üstünde), `nets?` (öntanımlı her ağ), `ambient?` | `ref`, `param`, `values`, `nets` {ad: [V]}, `current` [A, parçanın kendi akımı], `failed`. Taslağın kopyasında çalışma noktası üzerinden SPICE'ın .STEP'i: parçanın taslaktaki değeri değişmez, hiçbir şey hasar görmez |
 | `circuit.run` | `world.load` gibi: `seed`, `firmware`, `start` (rest | steady), `ambient`, `max_step`, `rel_tol`, `damage`, `sensors` | `world.describe` gibi — taslak simülasyon olarak yüklenir; ondan sonra alınan anlık görüntü bu devreye döner |
 | `circuit.save` | `path` (.rwproj) | tam yol |
 | `project.diff` | `a`, `b` (iki .rwproj ya da iki .rwworld) | `{same, changes: [{kind, subject, detail}]}`: projenin kendi sözleriyle ne değişti — `part_added`, `part_removed`, `part_changed` (adı değişti, başka parça, değerler, taşındı), `net_added`, `net_removed`, `net_changed` (kazandığı ve kaybettiği pinler), `firmware_added`, `firmware_removed`, `firmware_changed` (çizimin satırları, yeniden derlendi), `entry_changed` (PCB, montaj, kütüphane, Montaj); bir dünyada `object_added`, `object_removed`, `object_changed` (taşındı, döndü, boyut, malzeme, kütle, değerler, çizim), `cable_added`, `cable_removed`. Başsız araç bunu `--diff ESKI YENI` ile, dosyayı git için metin olarak `--textconv DOSYA` ile verir |
@@ -495,6 +520,67 @@ Adı konmuş iki ağ hiç birleştirilmez (`net_conflict`: 5V ile GND'yi birleş
 başka bir parçanın pinine, bir etikete ya da bir tele konan parça reddedilir (onunla kendiliğinden birleşirdi). `world.load`
 bir projenin .rwproj baytlarını base64 olarak da alır (`project_data`). Python'da: `sim.new_circuit()`,
 `sim.circuit_edit([...])`, `sim.run_circuit()`, `sim.save_circuit("led.rwproj")`.
+
+### Kartı, parçayı ve montajı kurmak
+
+Devre taslağının kartı, Parça sayfası için bir parça ve projenin montajı aynı yoldan kurulur: bir taslak, hepsi ya da hiçbiri
+uygulanan düzenlemeler, geri okuma ve uygulamanın açtığı bir dosya. Parçanın özellikleri (`model.feature`, `model.constrain`)
+ve montajın hesapları (`assembly.fit`, `assembly.tolerance`, `assembly.bolt`, `assembly.contact`) yukarıdaki Dünya tablosundadır.
+
+| Yöntem | Parametreler | Sonuç |
+| --- | --- | --- |
+| `pcb.layout` | `width?`, `height?` (mm), `layers?` (2, 4, 6), `place`=true | taslağa göre güncellenmiş kart (`pcb.get` gibi): her parçanın ayak izi, ağları; yeri olmayan yerleştirilir (yeni kart parçalarına göre boyutlanır) |
+| `pcb.edit` | `ops` (en çok 500) | kart ve `results`: `place` {`ref`, `x`, `y`, `rotation?` (90° adımlar), `side?` top/bottom, `locked?`}, `track` {`net`, `points` [[x, y], …], `layer?`, `width?`}, `via` {`net`, `x`, `y`, `diameter?`, `drill?`}, `board` {`width?`, `height?`, `layers?`, `corner_radius?`}, `route` {`nets?`}: PCB sayfasının yönlendiricisi ({`connections`, `routed`, `vias`, `length_mm`, `failed`}), `clear` {`net?`}: izleri ve viaları kaldırılır |
+| `pcb.get` | – | `width`, `height`, `layers`, `components` [{`ref`, `footprint`, `x`, `y`, `rotation`, `side`}], `nets` [{`name`, `pads`, `routed`}], `tracks`, `vias`, `unrouted` |
+| `pcb.drc` | – | `errors`, `warnings`, `violations` [{`severity`, `rule`, `message`, `x`, `y`, `net`}], PCB sayfasının denetlediği gibi |
+| `pcb.gerber` | `path` (.zip) | `{path, files}`: Gerber katmanları, delik dosyası, malzeme listesi ve dizgi dosyası |
+| `model.new` / `model.open` | `title?` / `path` (.rwmodel) | parça taslağı (`model.get` gibi) |
+| `model.edit` | `ops` (en çok 500) | parça ve `results`: `add_shape` {`kind` (box, cylinder, cone, sphere, torus, tube, wedge, plate, helix, extrude, revolve, loft, sweep, wrap, boundary), `params?` (anahtarları Özellikler panelindeki gibi; yanlış yazılan, olası anahtarıyla reddedilir), `at?` [x, y, z] mm, `name?`}, `add_part` {`template` (chassis-2wd, sg90-bracket, l-bracket, wheel-hub, enclosure), `params?`, `at?`, `name?`}, `move` {`id`, `position?`, `rotation?` (°), `scale?`}, `set` {`id`, `params?`, `name?`}, `boolean` {`target`, `tools` [], `mode`: union / cut / intersect, `keep_tools?`}, `duplicate` {`id`}, `remove` {`id`}; nesne kimliğiyle ya da adıyla |
+| `model.get` | – | `title`, `objects` [{`id`, `name`, `kind`, `template?`, `params`, `position`, `rotation`, `scale`, `size` (mm)}], `size` |
+| `model.save` | `path` (.rwmodel) | yol: Parça sayfası açar |
+| `model.export` | `path` (.stl, .obj, .ply), `objects?` [] | `{path, triangles}`: yazıcı ya da dünya için mm cinsinden ağ (`add_body` ağ dosyası alır) |
+| `assembly.open` | – | taslağın montajı (Montaj'ı ya da boş bir montaj) oturumun dünyası olarak (`world.describe` gibi): `world.edit` ile kurulur |
+| `assembly.save` | – | `{objects, joints}`: dünyanın şimdiki hâli taslağa Montaj'ı olarak geri konur; `circuit.save` onu .rwproj'a yazar |
+
+### Parçanın dinamik analizi
+
+Parça taslağında (`model.new` / `model.open`) parça, Parça sayfasının çalışması gibi kurulur: `object?` (kimliği ya da adı;
+öntanımlı ilk parça), `fixed` ve `load` (tutulan ve yüklenen yüzler: `model.get`'in saydığı sıralar ya da parçanın bir yanı,
+`"-x"`, `"+x"`, `"-y"`, `"+y"`, `"-z"`, `"+z"`: o kenarda o yöne bakan yüzleri), `force` [x, y, z] N (yüklenen yüzlere
+yayılır), `material?` (öntanımlı parçanın kendi malzemesi), `element_size?` mm, `modes?`=8, `damping?`=0.02 (ζ, her mod için
+aynı), `probe?` [x, y, z] mm (okunan nokta: ona en yakın ağ düğümü; öntanımlı yüklenen yüzlerin ortası). Hareket en düşük
+modlarındır (modal süperpozisyon); dışarıda kalan modlar yüke olduğu gibi karşılık verir, böylece yavaş bir yük statik sehimi
+tam olarak verir.
+
+| Yöntem | Parametreler | Sonuç |
+| --- | --- | --- |
+| `part.frequency_response` | kurulum, `from?`, `to?` (Hz; öntanımlı ilk modun onda birinden son modun 1,5 katına), `points?`=120, `log?`=true | `natural_frequencies` [Hz], `frequencies`, `amplitude` {x, y, z} [mm], `magnitude` [mm], yükün ana ekseni boyunca `phase` [°] (`phase_axis`), `static` [x, y, z] mm, `peak` {frequency, amplitude}, `probe`: her frekansta gidip gelen yükün altındaki sürekli salınım |
+| `part.transient` | kurulum, `history?`: `step` (öntanımlı), `impulse:<s>`, `sine:<Hz>`, `ramp:<s>` ya da [[t, ölçek], …] (aralarında doğrusal), `duration?` s (ilk modun 5 periyodu), `step?` s (en yüksek modun periyodunun yirmide biri) | `natural_frequencies`, `time` [s], `displacement` {x, y, z} [mm], `magnitude` [mm], `static`, `peak` {değer mm, zaman s}, `dynamic_factor` (tepenin statik sehime oranı), `probe`: durgun hâlden hareket |
+
+Doğrulandı (`ApiPartDynamicsTests`): bir ucundan tutulan, öbür ucuna 100 N aşağı yüklenen 100 × 10 × 10 mm çelik konsol: ilk
+mod 813 Hz (Euler–Bernoulli 815 Hz), 50 Hz'de statik sehim (0,1996 / 0,1989 mm), 812 Hz'deki tepe 24,2 kat büyür (1/2ζ = 25),
+bir anda konan yük statik sehiminin 1,89 katı (1 + e^(−πζ) = 1,94), 50 ms'lik rampa 1,00.
+
+### Parçanın sünmesi ve öteki çalışmaları
+
+Aynı kurulum (`object?`, `fixed`, `load`, `force`, `material?`, `element_size?`, `probe?`); yük, çağrıda verilen bir
+Norton–Bailey yasasıyla, ε̇_c = A·exp(−Q/(R·T))·σⁿ·tᵐ, `hours` boyunca tutulur. Parça her yerde `celsius` sıcaklığındadır,
+sertliği ve dayanımı o sıcaklıkta alınır. Yanıt t = 0'da ve sürenin binde birinden başlayıp logaritmik zamanda eşit aralıklı
+`frames` anında tutulur.
+
+| Yöntem | Parametreler | Sonuç |
+| --- | --- | --- |
+| `part.creep` | kurulum, `A`, `n` (≥ 1), `m?`=0 (−1 < m ≤ 0), `units?`=`MPa-h` (kaynakların verdiği gibi MPa ve saat için A) \| `SI` (Pa ve saniye), `q?` kJ/mol (0: sıcaklık yasası yok), `reference_c?` (°C, A'nın sıcaklığı; `q` ile gerekir), `celsius?`=20, `hours`, `load_history?` [[h, çarpan]…] (yükün her saatten sonraki çarpanı, bir sonrakine dek tutulur; ilkinden önce 1), `temperatures?` [{`faces`, `celsius`}] (sıcaklıkta tutulan yüzler: her nokta yasanın Arrhenius katsayısıyla kendi sıcaklığında süner), `creep_fatigue?` {`lmp` [[gerilme MPa, LMP]…] (Larson–Miller kopma eğrisi), `lmp_c`=20, `cycles`, `at?` [x, y, z] mm} (bir noktada ya da en kötü yerde sünme Σ Δt/t_r ve yorulma n/N_f; yanıtta `creep_fatigue` {`creep`, `fatigue`, `total`, `holds`, `point`}), `frames?`=20 (1 … 200), `field?`=`displacement` \| `stress` \| `creep_strain`, `at?` h (en yakın an; öntanımlı son) | `times` [h], `probe` [mm], okunan noktada her anda `displacement` [mm], `stress` [MPa, von Mises], `creep_strain`, her anda parçanın `max` {displacement, stress, creep_strain} değeri, `material`, `notes`; `field` ile: `field` {name, at, nodes [mm], values} |
+| `part.viscoelastic` | kurulum (`part.creep` gibi; Poisson oranını malzeme verir), `prony` {`e_inf_mpa`, `arms` [[`e_mpa`, `tau_s`]…]}, `seconds` ya da `hours`, `frames`=20, `probe?` | doğrusal viskoelastik bir parçada t = 0'dan tutulan yük: `times` s, `probe`, `displacement` mm, `compliance` J(t) 1/MPa, `relaxation` E(t) MPa, `instant_mpa`, `long_term_mpa` (tek malzeme, tek yük: karşılık ilkesi, kesin) |
+| `cfd.solve` | `box` [[x, y, z], [x, y, z]] m, `cell_mm?` (en dar kenarın on altıda biri), `fluid`=air (water ya da {`density`, `viscosity` Pa·s}), `faces` {x_min … z_max: `wall` \| {`pressure_pa`} \| {`velocity_m_s`: [x, y, z]}} (verilmeyen yerde duvar), `regions?` [{`box`, `kind`: solid \| porous, `resistance` μ/K Pa·s/m²}], `world_solids`=true (yüklü dünyanın parçaları katıdır), `max_steps?` | kutudaki sürekli akış, kafes Boltzmann çözücüsüyle: `faces` {ad: {`kind`, `flow_m3_s` (kutuya doğru), `pressure_pa` (içerideki ilk dilimde ortalama)}}, `pressure_drop_pa` (açık yüzler arasında), `steps`, `converged`, `max_speed_m_s`, `reynolds`, `time_step_s`, `cell_mm`, `notes`. Hız yüzü u·A taşır; gözenekli bölge duvarlarda Brinkman katmanıyla Darcy düşüşünü alır |
+| `part.crack` | kurulum (`part.creep` gibi), `crack` {`point` [x, y, z] mm (yüzeyde açıldığı yer), `normal`, `front`, `length_mm`}, `k_ic?` MPa√m (verilmezse malzemeninki), `cycles?` {`delta_force` N (kuvvetin salınımı; kuvvet tepesidir), `paris_c?` MPa√m'deki ΔK için m/çevrim, `paris_m?`, `threshold?` MPa√m (verilmezse malzemeninki)} | `k_i`, `k_ii`, `k_iii`, `k_eq` (√(K_I² + K_II² + K_III²/(1 − ν))), `k_ic`, `safety` (K_IC/K_eq) MPa√m, `j` J/m², `front_mm`, `element_mm`, `curve` [{`length_mm`, `k`}]; çevrimlerle `growth` [{`cycles`, `length_mm`}], `cycles_to_failure` (null: ΔK_th'nin altında), `critical_length_mm`. Parçayı boydan boya geçen düz cepheli bir kenar çatlağı |
+| `part.laminate` | aşağıdan yukarı `plies` [{`material`: T300/5208, AS/3501, Scotchply 1002 ya da {`e1`, `e2`, `g12` GPa, `nu12`, `xt`, `xc`, `yt`, `yc`, `s` MPa}, `angle_deg`, `thickness_mm?` (0,125)}], `n?` [Nx, Ny, Nxy] N/mm, `m?` [Mx, My, Mxy] N·mm/mm | `thickness_mm`, `abd` {`a` N/mm, `b` N, `d` N·mm}, `strains`, `curvatures` 1/mm, `plies` [{`ply`, `angle_deg`, `material`, `z_mm`, `s1`, `s2`, `t12` MPa, `tsai_wu`, `hashin`, `mode`}], `first_ply` {`ply`, `factor`, `n`, `m`} (Tsai–Wu'ya göre ilk katman hasarındaki yük çarpanı ve o andaki bileşkeler), `materials` |
+| `part.random_vibration` | `object?`, `fixed`, `psd` [[Hz, g²/Hz]…] (noktalar arasında log–log), `axis` x, y, z ya da [x, y, z], `material?`, `modes`=20, `damping`=0.02, `element_size?`, `field?`: rms ya da life | `grms`, `frequencies`, `mass_shares` (her modun eksen boyunca hareket eden kütledeki payı), `rms_mpa` ve `sigma3_mpa` (en yüksek RMS von Mises), `life_h` (malzemenin S-N doğrusunda Dirlik, en kısası), `worst` {`point` mm, `life_h`, `rms_mpa`}, `highest` {`point`, `rms_mpa`}, `notes`, `field?` {`name`, `nodes`, `values`} |
+| `board.solder_life` | `delta_t_c`, `mean_c`, `cycles_per_day`, `joint_mm`=0.1, `board_alpha_ppm`=16 | taslak kartın bacaksız seramik yonga parçaları (R, C; bütün pedleri yüzey montaj): `parts` [{`ref`, `footprint`, `l_d_mm`, `delta_alpha_ppm`, `strain`, `cycles`, `years`}], `worst`, `skipped`; ötektik kalay–kurşun için Engelmaier (IPC-SM-785), alümina 6,5 ppm/K |
+
+Doğrulandı (`ApiPartCreepTests`): bir ucundan tutulup 500 N ile 100 saat çekilen 100 × 10 × 10 mm PLA çubuğun ortası her anda
+5 MPa'da A·σⁿ·t^(m+1)/(m + 1) kapalı biçimi kadar süner (100 saatte 4,0000·10⁻⁴), gerilmesi 5 MPa'da kalır; aynı yasa SI'da
+aynı koşuyu verir.
 
 ## MCP sunucusu (AI asistanları)
 

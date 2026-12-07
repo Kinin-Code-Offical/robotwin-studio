@@ -74,4 +74,4 @@
 
 ## Legacy folders
 
-`FirmwareEngine/` (C++ AVR emulator with named-pipe IPC), `NativeEngine/` (C++ physics) and most of `tools/` and `tests/` belong to the earlier Unity-based design. The current app does not build or load them. See [archive/](archive/README.md).
+`FirmwareEngine/` (C++ AVR emulator with named-pipe IPC), `NativeEngine/` (C++ physics) and most of `tools/` and `tests/` belong to the earlier Unity-based design. The current app does not build or load them. See [archive/](https://github.com/Kinin-Code-Offical/robotwin-studio/tree/main/docs/archive).

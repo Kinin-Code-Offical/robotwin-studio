@@ -94,6 +94,13 @@ tr:
   rm_ui_dir: Arayüzün yönü
   rm_review_link: 0.8.0 incelemesi
   rm_old_link: Eski yol haritası
+  rm_loading: Liste GitHub'dan okunuyor…
+  rm_failed: Liste okunamadı.
+  rm_live: GitHub'daki listeden, canlı
+  rm_copy: sitenin son kopyasından
+  on_this_page: Bu sayfada
+  top: Başa dön
+  only_tr: Yalnız Türkçe
 en:
   home: Home
   guide: Guide
@@ -189,3 +196,10 @@ en:
   rm_ui_dir: UI direction
   rm_review_link: 0.8.0 review
   rm_old_link: Old roadmap
+  rm_loading: Reading the list from GitHub…
+  rm_failed: The list could not be read.
+  rm_live: live from the list on GitHub
+  rm_copy: from the site's last copy
+  on_this_page: On this page
+  top: Back to top
+  only_tr: In Turkish only

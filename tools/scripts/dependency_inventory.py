@@ -1,7 +1,7 @@
 """What RobotWin Studio ships and builds on, with each licence: the NuGet packages of every project (their licence read
 from the package's own .nuspec in the NuGet cache), and the native components and runtimes the installer carries.
 
-Writes docs/DEPENDENCIES.md. With --check (CI) nothing is written: it fails when a package's licence is not on the
+Writes docs/DEPENDENCIES.md and its Turkish twin docs/gelistirici/BAGIMLILIKLAR.md. With --check (CI) nothing is written: it fails when a package's licence is not on the
 allowed list, or when docs/DEPENDENCIES.md is not what the projects resolve to now (a package was added or updated
 without the inventory). Run after `dotnet restore`.
 
@@ -16,6 +16,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / "docs" / "DEPENDENCIES.md"
+OUT_TR = ROOT / "docs" / "gelistirici" / "BAGIMLILIKLAR.md"   # the same tables for the Turkish docs
 
 # What goes into the installer / the headless server, and what only builds and tests it.
 SHIPPED = [
@@ -118,6 +119,50 @@ def inventory():
     return rows
 
 
+# The Turkish page's words for the free text of the tables (a cell not here stays as it is: names and licences).
+TR = {
+    "the build machine's 10.0.x": "derleme makinesinin 10.0.x'i",
+    "the build machine's": "derleme makinesininki",
+    "latest at build time": "derleme anındaki son sürüm",
+    "converted STEP files": "dönüştürülmüş STEP dosyaları",
+    "embedded in the app": "uygulamanın içinde",
+    "installer component `dotnet`": "kurulum bileşeni `dotnet`",
+    "installer component `occt` (`occt\\`)": "kurulum bileşeni `occt` (`occt\\`)",
+    "`occt\\`, beside the bridge": "`occt\\`, köprünün yanında",
+    "installer component `arduino`": "kurulum bileşeni `arduino`",
+    "LGPL-2.1 with the Open CASCADE exception": "Open CASCADE istisnalı LGPL-2.1",
+    "Visual Studio redistribution terms": "Visual Studio yeniden dağıtım koşulları",
+    "GPL-3.0 (a separate program, not linked)": "GPL-3.0 (ayrı bir program, bağlanmaz)",
+    "LGPL-2.1 / GPL-3.0 with the GCC runtime exception / BSD / GPL-2.0": "LGPL-2.1 / GCC çalışma zamanı istisnalı GPL-3.0 / BSD / GPL-2.0",
+    "Microsoft Visual C++ runtime (msvcp140, vcruntime140 …)": "Microsoft Visual C++ çalışma zamanı (msvcp140, vcruntime140 …)",
+    "Adafruit CAD Parts (3D models)": "Adafruit CAD Parts (3B modeller)",
+}
+
+
+def render_tr(rows):
+    lines = [
+        "# Bağımlılıklar",
+        "",
+        "RobotWin Studio'nun dağıttığı ve derlemede kullandığı bileşenler, her birinin lisansıyla. `tools/scripts/dependency_inventory.py` "
+        "projelerin çözdüğü paketlerden (`dotnet list package --include-transitive`) ve paketlerin kendi `.nuspec`'lerinden üretir; "
+        "sayfa eskiyse ya da bir lisans izin verilenler listesinde değilse CI başarısız olur "
+        f"({', '.join(sorted(ALLOWED))}). Birlikte dağıtılan bileşenlerin lisans metinleri `THIRD_PARTY_NOTICES.md`'dedir.",
+        "",
+    ]
+    titles = {"shipped": "NuGet paketleri: dağıtılanlar", "build and test only": "NuGet paketleri: yalnız derleme ve test"}
+    for group in ("shipped", "build and test only"):
+        part = sorted((k, v) for k, v in rows.items() if v["group"] == group)
+        lines += [f"## {titles[group]}", "", "| Paket | Sürüm | Lisans | Kullanan |", "| --- | --- | --- | --- |"]
+        for (pid, ver), v in part:
+            lines.append(f"| {pid} | {ver} | {v['licence']} | {', '.join(sorted(v['projects']))} |")
+        lines.append("")
+    lines += ["## Birlikte dağıtılan bileşenler ve çalışma zamanları", "", "| Bileşen | Sürüm | Lisans | Yeri |", "| --- | --- | --- | --- |"]
+    for c, ver, lic, where in BUNDLED:
+        lines.append(f"| {TR.get(c, c)} | {TR.get(ver, ver)} | {TR.get(lic, lic)} | {TR.get(where, where)} |")
+    lines.append("")
+    return "\n".join(lines)
+
+
 def render(rows):
     lines = [
         "# Dependencies",
@@ -126,8 +171,6 @@ def render(rows):
         "from what the projects resolve (`dotnet list package --include-transitive`) and the packages' own `.nuspec`; "
         "CI fails when it is out of date or a licence is not on the allowed list "
         f"({', '.join(sorted(ALLOWED))}). The licence texts of the bundled components are in `THIRD_PARTY_NOTICES.md`.",
-        "",
-        "Türkçe: uygulamanın dağıttığı ve derlemede kullandığı bileşenler ve lisansları; CI denetler.",
         "",
     ]
     for group in ("shipped", "build and test only"):
@@ -148,6 +191,7 @@ def main():
     rows = inventory()
     bad = [(pid, ver, v["licence"]) for (pid, ver), v in rows.items() if not allowed(v["licence"])]
     text = render(rows)
+    text_tr = render_tr(rows)
     if check:
         failed = False
         for pid, ver, lic in sorted(bad):
@@ -157,9 +201,14 @@ def main():
         if current != text:
             print("::error::docs/DEPENDENCIES.md is out of date: run python tools/scripts/dependency_inventory.py and commit it")
             failed = True
+        current_tr = OUT_TR.read_text(encoding="utf-8").replace("\r\n", "\n") if OUT_TR.exists() else ""
+        if current_tr != text_tr:
+            print("::error::docs/gelistirici/BAGIMLILIKLAR.md is out of date: run python tools/scripts/dependency_inventory.py and commit it")
+            failed = True
         print(f"{len(rows)} packages, {len(bad)} with a licence off the list")
         sys.exit(1 if failed else 0)
     OUT.write_text(text, encoding="utf-8", newline="\n")
+    OUT_TR.write_text(text_tr, encoding="utf-8", newline="\n")
     print(f"{OUT.relative_to(ROOT)}: {len(rows)} packages")
     for pid, ver, lic in sorted(bad):
         print(f"  not on the allowed list: {pid} {ver} ({lic})")

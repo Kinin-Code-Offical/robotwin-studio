@@ -116,6 +116,8 @@
 .rm-item.is-suruyor .rm-mark::after { content: ""; position: absolute; top: 2.5px; bottom: 2.5px; left: 2.5px; width: 5px; background: var(--done); border-radius: 1px; }
 
 .rm-none { margin: 0; padding: 28px 0; color: var(--muted); }
+.rm-loading { margin: 0; padding: 36px 0; color: var(--muted); }
+.rm-live.is-live::before { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 6px 1px 4px; border-radius: 50%; background: var(--success); }
 .rm-foot { margin-top: 28px; color: var(--muted); font-size: 14px; }
 .rm-foot p { margin: 0; }
 

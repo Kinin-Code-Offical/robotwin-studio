@@ -25,7 +25,7 @@ Also in the repository root: [README](https://github.com/Kinin-Code-Offical/robo
 
 ## Archive
 
-[archive/](archive/README.md) keeps the documents of the 1.x Unity-based design (Unity front end, C++ NativeEngine/FirmwareEngine), old plans and one-off reports for history. They do not describe the current app.
+[archive/](https://github.com/Kinin-Code-Offical/robotwin-studio/tree/main/docs/archive) keeps the documents of the 1.x Unity-based design (Unity front end, C++ NativeEngine/FirmwareEngine), old plans and one-off reports for history. They do not describe the current app.
 
 ## Rules for these docs
 

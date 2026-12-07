@@ -548,7 +548,7 @@ Arming in altitude mode centres the throttle (0.5) and holds the current height 
 | `firmware.memory` | `board?`, `space`=`data` \| `flash` \| `eeprom`, `from` (0x100 for data, else 0), `length`=256 (≤ 4096) | the memory now: `hex` (sixteen bytes a line), `bytes`, `size`, `sp`, `stack_bytes`, `program_bytes`, `eeprom_used`; an ESP32 in the hardware-compatible mode: `from` is an address (its data RAM 0x3FFAE000 by default) and `bytes` are null outside its RAM (the flash and the peripherals are not read) |
 | `circuit.voltage` | `node`: net name, or `object:pin` in a world | volts; an unknown net (or a pin left unconnected) is `unknown_node` with the nearest name and the nets there are |
 | `circuit.part` | `ref`: component object id, `object/R2` (part on a board), or a refdes | `devices` (id, type, failed, failure, `signals`: I, V, P, T …), `temperature`, `failed` |
-| `circuit.signals` | `prefix`, `max`=500 | `circuit.signals` | `prefix`, `max`=500 | raw solver signals |
+| `circuit.signals` | `prefix`, `max`=500 | raw solver signals |
 
 ### Building a circuit
 

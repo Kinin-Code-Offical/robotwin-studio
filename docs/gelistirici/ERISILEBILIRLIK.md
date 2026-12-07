@@ -38,19 +38,27 @@ Araç çubuğu düğmelerinin, anahtarların ve denetçi alanlarının çoğunda
 
 Bunlar bugünkü gerçek sınırlamalardır; çevrelerinden dolaşabilmeniz için listelenmiştir.
 
-- **Ekran okuyucular.** Menüler, düğmeler, metin kutuları ve listeler gibi standart denetimler yazılarını WPF üzerinden Ekran Okuyucu'ya ve NVDA'ya verir. Çizim yüzeyleri vermez: şema, PCB, 3B dünya ve grafikler özel çizildiği için ekran okuyucular onları göremez. Onlar için henüz UI Automation adları eklenmedi.
-- **Windows Yüksek Karşıtlık temaları** izlenmez. Uygulama her zaman kendi koyu temasını kullanır.
-- **Renk haritaları.** Render penceresindeki gerilme ve hız renklendirmesi maviden kırmızıya bir "jet" ölçeği kullanır. Bazı renk körlüğü türlerinde okunması zordur ve algısal olarak düzgün değildir. Sayılar göstergede, grafiklerde ve denetçide vardır. Dünyanın ısı kamerası tekdüze "demir" paletini kullanır ve farenin altındaki noktanın tam sıcaklığını gösterir.
-- **Dil.** Arayüz yalnız Türkçedir. İngilizce (ve başka diller) planlanmıştır. Belgeler Türkçe ve İngilizce eksiksiz ayrı ayrıdır.
+- **Ekran okuyucular.** Menüler, düğmeler, metin kutuları ve listeler gibi standart denetimler yazılarını WPF üzerinden Ekran Okuyucu'ya ve NVDA'ya verir; yalnız simgeli araç düğmeleri de adlarını taşır. Çizim yüzeyleri vermez: şema, PCB, 3B dünya ve grafikler özel çizildiği için ekran okuyucular onları göremez.
+- **Windows Yüksek Karşıtlık** kendiliğinden izlenmez: onun yerine uygulamanın kendi **Yüksek karşıtlık** temasını seçin (Ayarlar → Görünüm ve tema).
+- **Renk haritaları.** Render penceresindeki gerilme ve hız renklendirmesi maviden kırmızıya bir ölçek kullanır; bazı renk körlüğü türlerinde okunması zordur ve algısal olarak düzgün değildir. Sayılar renk çubuğunda (doğrusal ya da logaritmik, altındakini grileştiren bir eşikle), grafiklerde, denetçide ve tıklanan noktanın tam değerini gösteren render iğnelerinde vardır. Dünyanın ısı kamerası tekdüze "demir" paletini kullanır ve farenin altındaki noktanın tam sıcaklığını gösterir.
 - **Hareket.** Renderlar ve yeniden oynatmalar sürekli canlandırılır. Henüz "hareketi azalt" ayarı yoktur, ama oynatma her zaman duraklatılabilir.
 - **Fareye dayalı düzenleme.** Parça yerleştirmek ve kablolamak, yol çizmek ve 3B görünümü döndürmek fare ya da dokunmatik yüzey ister. Birçok komutun klavye karşılığı vardır, ama her sürükleme işleminin yoktur.
+
+## Bugün ayrıca
+
+- **Temalar.** On yedi renk teması: koyular (grafit, OLED siyah, gece mavisi, okyanus, orman, mürdüm, gül kurusu gece,
+  kahve, yüksek karşıtlık), açıklar (beyaz, kâğıt, pembe, şeftali, lavanta, nane, gökyüzü) ve bir özel tema. Her sayfanın
+  yazısı her temada arka planına karşı (en az 3:1) sürümden önce denetlenir.
+- **Dil.** Arayüz İngilizce açılır; Türkçe içinde gelir, başka diller dil paketi olarak eklenebilir (kullanıcının dil
+  klasöründe bir çeviri dosyası).
+- **Sözle anlatılan hatalar.** Alınamayan bir sayı kutusunun altında nedeniyle reddedilir; bir koşudaki arıza olay listesine
+  (bir nokta, kalın yazı, alanı) ve Sorunlar'a yazılır, yalnız bir renkle gösterilmez.
 
 ## Planlananlar
 
 - Tuvaller ve denetçi için UI Automation adları ve açıklamaları.
-- Windows Yüksek Karşıtlık temasını izlemek ve açık bir tema.
-- Varsayılan olarak renk körlüğüne uygun sıralı bir renk haritası (viridis türü) ve 3B modelde fareyle tam değerler.
-- İngilizce arayüz.
+- Windows Yüksek Karşıtlık ayarını kendiliğinden izlemek.
+- Varsayılan olarak renk körlüğüne uygun sıralı bir renk haritası (viridis türü).
 - Yeniden oynatmalar ve 3B görünüm için "hareketi azalt" seçeneği.
 
 ## Bir sorunu bildirmek

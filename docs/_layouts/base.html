@@ -4,7 +4,7 @@
 <head>
 {% include head.html %}
 </head>
-<body class="layout-{{ page.layout | default: 'base' }}">
+<body class="layout-{{ page.layout | default: 'base' }}{% if page.sidebar %} with-side{% endif %}">
 <a class="skip" href="#main">{{ t.skip }}</a>
 {% include header.html %}
 {{ content }}

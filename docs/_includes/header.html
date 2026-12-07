@@ -10,7 +10,7 @@
     <nav class="top-nav" aria-label="{{ t.menu }}">
       <a href="{{ guide_url }}"{% if section == nav[0].title %} aria-current="page"{% endif %}>{{ t.guide }}</a>
       <a href="{{ physics_url }}"{% if section == nav[1].title %} aria-current="page"{% endif %}>{{ t.physics }}</a>
-      <a href="{{ docs_url }}"{% if section == nav[2].title %} aria-current="page"{% endif %}>{{ t.docs }}</a>
+      <a href="{{ docs_url }}"{% if section != "" and section == nav[2].title or section == nav[3].title or section == nav[4].title or section == nav[5].title %} aria-current="page"{% endif %}>{{ t.docs }}</a>
       <a href="{{ roadmap_url }}"{% if page.roadmap %} aria-current="page"{% endif %}>{{ t.roadmap }}</a>
       <a href="{{ site.github_url }}">GitHub</a>
     </nav>

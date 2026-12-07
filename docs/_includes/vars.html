@@ -28,5 +28,9 @@
 {%- capture other_url -%}{% include url.html path=item.alt %}{%- endcapture -%}
 {%- endif -%}{%- endfor -%}{%- endfor -%}
 {%- endif -%}
+{%- comment -%} A working document kept in Turkish only: the switch leads to the English developer docs, not the home page. {%- endcomment -%}
+{%- assign wd = page.path | slice: 0, 12 -%}
+{%- if lang == "tr" and wd == "gelistirici/" and other_url == other_home -%}{%- capture other_url -%}{% include url.html path="README.md" %}{%- endcapture -%}{%- endif -%}
 {%- assign section = "" -%}
 {%- for group in nav -%}{%- for item in group.items -%}{%- if item.path == page.path -%}{%- assign section = group.title -%}{%- endif -%}{%- endfor -%}{%- endfor -%}
+{%- for group in nav -%}{%- if group.dir -%}{%- assign gd = group.dir | size -%}{%- assign head = page.path | slice: 0, gd -%}{%- if head == group.dir -%}{%- assign section = group.title -%}{%- endif -%}{%- endif -%}{%- endfor -%}

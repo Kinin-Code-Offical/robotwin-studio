@@ -132,7 +132,7 @@ Başsız sürüm (`RobotWin.Headless`, Python paketi) ve masaüstü uygulama ayn
 - **ESP32:** çizim derlenemeyen bir makinede başsız sürüm ESP32 kartlarını boşta bırakır.
 - **Eklem komutları ve sanal algılayıcılar** API'nin idealleştirilmiş eklentileridir; pin ve sürücü komutları gerçek devreden geçer.
 
-Bunların tam listesi [API belgesindeki](../API.md#fidelity-notes-what-is-not-identical-to-the-app) aslına uygunluk notlarındadır. Aynı geometriyle aynı dünya iki tarafta da aynı sonucu verir.
+Bunların tam listesi [API belgesindeki](../gelistirici/API.md#uygulamayla-tam-olarak-aynı-olmayanlar) aslına uygunluk notlarındadır. Aynı geometriyle aynı dünya iki tarafta da aynı sonucu verir.
 
 ## Doğrulama
 

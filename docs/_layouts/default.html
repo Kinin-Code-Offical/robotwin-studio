@@ -2,12 +2,24 @@
 layout: base
 ---
 {% include vars.html %}
-{%- assign list = nil -%}
-{%- for group in nav -%}{%- for item in group.items -%}{%- if item.path == page.path -%}{%- assign list = group.items -%}{%- endif -%}{%- endfor -%}{%- endfor -%}
+{%- comment -%} The page's group in the navigation: its list for the pager, its title and first page for the trail. {%- endcomment -%}
+{%- assign list = nil -%}{%- assign group_first = nil -%}
+{%- for group in nav -%}
+  {%- if group.dir -%}{%- assign gd = group.dir -%}{%- assign gitems = site.pages | where_exp: "p", "p.path contains gd" | sort: "path" -%}{%- else -%}{%- assign gitems = group.items -%}{%- endif -%}
+  {%- for item in gitems -%}{%- if item.path == page.path -%}{%- assign list = gitems -%}{%- assign group_first = gitems[0] -%}{%- endif -%}{%- endfor -%}
+{%- endfor -%}
 {%- assign idx = nil -%}
 {%- if list -%}{%- for item in list -%}{%- if item.path == page.path -%}{%- assign idx = forloop.index0 -%}{%- endif -%}{%- endfor -%}{%- endif -%}
 <div class="shell">
   <main class="page" id="main">
+    <nav class="crumbs" aria-label="{{ t.menu }}">
+      <a href="{{ home_url }}">{{ t.home }}</a>
+      {%- if section != "" and group_first %}
+      {%- capture first_of -%}{% include url.html path=group_first.path %}{%- endcapture %}
+      <span aria-hidden="true">/</span>{% if group_first.path == page.path %}<span>{{ section }}</span>{% else %}<a href="{{ first_of }}">{{ section }}</a>{% endif %}
+      {%- endif %}
+      {%- for group in nav %}{% if group.title == section and group.only %}<span class="only-note" lang="en">Turkish only</span>{% endif %}{% endfor %}
+    </nav>
     <article class="prose">
 {{ content }}
     </article>
@@ -30,4 +42,9 @@ layout: base
     {%- endif %}
     <p class="edit"><a href="{{ site.github_url }}/edit/main/docs/{{ page.path }}">{{ t.edit }}</a></p>
   </main>
+  <aside class="toc" aria-label="{{ t.on_this_page }}" data-toc hidden>
+    <p class="toc-title">{{ t.on_this_page }}</p>
+    <nav data-toc-list></nav>
+    <a class="toc-top" href="#main">{{ t.top }} ↑</a>
+  </aside>
 </div>

@@ -116,12 +116,12 @@ ROADMAP_PRIORITIES = {"P0", "P1", "P2", "P3"}   # the page's priority filter (P0
 def roadmap_problems():
     """6. The roadmap (docs/_data/yol_haritasi.yml): every item's status is one the site counts (an item marked "tamam" was
     shown as neither done nor open), its priority P0–P3, its id used once (a link to it finds one item), every item has a
-    title. Read line by line: the file is the site's data, kept to one shape."""
+    title, no key twice in an item. Read line by line: the file is the site's data, kept to one shape."""
     path = ROOT / "docs" / "_data" / "yol_haritasi.yml"
     if not path.exists():
         return []
     out, seen = [], {}
-    item_id, has_title = None, False
+    item_id, has_title, keys = None, False, {}
     lines = path.read_text(encoding="utf-8").splitlines()
 
     def close(no):
@@ -136,7 +136,7 @@ def roadmap_problems():
         m = re.match(r"^  - id: (\S+)\s*$", line)
         if m:
             close(no)
-            item_id, has_title = m.group(1), False
+            item_id, has_title, keys = m.group(1), False, {}
             if item_id in seen:
                 out.append(f"docs/_data/yol_haritasi.yml:{no}: item id `{item_id}` again (first at line {seen[item_id]})")
             else:
@@ -148,6 +148,13 @@ def roadmap_problems():
             continue
         if item_id is None:
             continue
+        # a key twice in one item: the site keeps the last one and drops the first without a word
+        m = re.match(r"^    (\w+):", line)
+        if m:
+            if m.group(1) in keys:
+                out.append(f"docs/_data/yol_haritasi.yml:{no}: item `{item_id}` has `{m.group(1)}` twice (first at line {keys[m.group(1)]})")
+            else:
+                keys[m.group(1)] = no
         if re.match(r"^    baslik: \S", line):
             has_title = True
         m = re.match(r"^    durum: (\S+)\s*$", line)

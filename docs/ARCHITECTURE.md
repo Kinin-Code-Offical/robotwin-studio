@@ -2,7 +2,7 @@
 
 RobotWin Studio is a single Windows desktop process: a C# .NET 10 WPF application (`Studio/RobotWin.Studio`) on top of a C# simulation core (`CoreSim/src/RobotTwin.CoreSim`). There is no separate engine process, no IPC and no game engine. The only native code that runs inside the app is the user's own ESP32 sketch, compiled with MSVC into a DLL (see [Firmware co-simulation](#firmware-co-simulation)).
 
-> The 1.x design (Unity front end + C++ `NativeEngine`/`FirmwareEngine` over named pipes) is described in [archive/](archive/README.md). Those engines are still in the repository but are not used by the app.
+> The 1.x design (Unity front end + C++ `NativeEngine`/`FirmwareEngine` over named pipes) is described in [archive/](https://github.com/Kinin-Code-Offical/robotwin-studio/tree/main/docs/archive). Those engines are still in the repository but are not used by the app.
 
 ## Layers
 

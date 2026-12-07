@@ -3,7 +3,9 @@ name: Docs site
 on:
   push:
     branches: ["main"]
-    paths: ["docs/**", "README.md", ".github/workflows/pages.yml"]
+    # The roadmap page reads its list live from GitHub (docs/assets/js/roadmap.js), so a change to the list alone
+    # needs no new build.
+    paths: ["docs/**", "!docs/_data/yol_haritasi.yml", "!docs/_data/roadmap_en.yml", "README.md", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:

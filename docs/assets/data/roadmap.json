@@ -1,0 +1,6 @@
+---
+layout: null
+permalink: /assets/data/roadmap.json
+sitemap: false
+---
+{"tr": {{ site.data.yol_haritasi | jsonify }}, "en": {{ site.data.roadmap_en | jsonify }}}

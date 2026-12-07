@@ -12,12 +12,13 @@
     <li><a href="{{ other_url }}" lang="{% if lang == 'tr' %}en{% else %}tr{% endif %}" hreflang="{% if lang == 'tr' %}en{% else %}tr{% endif %}">{{ t.other_lang }}</a></li>
   </ul>
   {%- for group in nav %}
+  {%- if group.dir -%}{%- assign gd = group.dir -%}{%- assign gitems = site.pages | where_exp: "p", "p.path contains gd" | sort: "path" -%}{%- else -%}{%- assign gitems = group.items -%}{%- endif -%}
   <details class="side-group"{% if group.title == section %} open{% endif %}>
-    <summary>{{ group.title }}</summary>
+    <summary>{{ group.title }}{% if group.only and group.only != lang %} <span class="only" title="{{ t.only_tr }}">TR</span>{% endif %}</summary>
     <ul>
-      {%- for item in group.items %}
+      {%- for item in gitems %}
       {%- capture item_url -%}{% include url.html path=item.path %}{%- endcapture %}
-      <li><a href="{{ item_url }}"{% if item.path == page.path %} aria-current="page"{% endif %}>{{ item.title }}</a></li>
+      <li><a href="{{ item_url }}"{% if group.only and group.only != lang %} hreflang="{{ group.only }}"{% endif %}{% if item.path == page.path %} aria-current="page"{% endif %}>{{ item.title }}</a></li>
       {%- endfor %}
     </ul>
   </details>

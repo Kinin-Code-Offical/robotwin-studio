@@ -1,6 +1,6 @@
 # The two ESP32 run modes
 
-The same ESP32 sketch runs two ways: today's **fast simulation** and a **hardware-compatible build** that can be flashed to a real board. For the second to run in the simulation too, we need our own emulator that executes real Xtensa instructions; changing the toolchain alone does not bring hardware emulation. This page sets out the plan, how it ties into today's code and the stages. Progress is tracked in the [roadmap](gelistirici/YOL_HARITASI.md).
+The same ESP32 sketch runs two ways: today's **fast simulation** and a **hardware-compatible build** that can be flashed to a real board. For the second to run in the simulation too, we need our own emulator that executes real Xtensa instructions; changing the toolchain alone does not bring hardware emulation. This page sets out the plan, how it ties into today's code and the stages. Progress is tracked in the [roadmap](en/roadmap/index.html).
 
 ## How it works today
 

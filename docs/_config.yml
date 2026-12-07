@@ -1,6 +1,6 @@
 title: RobotWin Studio
-tagline: Design, code and simulate robots with real physics
-description: RobotWin Studio is a Windows app for robot and electronics projects — circuit simulation, PCB layout, Arduino and ESP32 firmware in emulation, 3D modelling and an open world with real physics, all running together.
+tagline: Design, code and simulate engineering projects with real physics
+description: RobotWin Studio is a Windows engineering environment — circuit simulation, PCB layout, Arduino and ESP32 firmware in emulation, 3D modelling and an open world with real physics, all running together.
 lang: tr
 locale: tr_TR
 
@@ -49,7 +49,8 @@ kramdown:
   syntax_highlighter: rouge
 
 exclude:
-  - archive/U1
+  # 1.x (Unity) documents, kept in the repository for history; they do not describe the app, so the site leaves them out
+  - archive
 
 # Layout and language per folder. Pages without front matter (the Markdown
 # guide and docs) pick these up, so the Markdown files stay untouched.

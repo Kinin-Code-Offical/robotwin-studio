@@ -48,10 +48,25 @@ tr:
       - { path: gelistirici/DERLEME.md, title: Derleme ve sürüm, alt: BUILD_RELEASE.md }
       - { path: gelistirici/ARACLAR.md, title: Araçlar, alt: TOOLS.md }
       - { path: gelistirici/ESP32_MODLARI.md, title: ESP32 modları, alt: ESP32_MODES.md }
-      - { path: gelistirici/YOL_HARITASI.md, title: Yol haritası, alt: README.md }
-      - { path: gelistirici/INCELEME_0.8.0.md, title: 0.8.0 incelemesi, alt: README.md }
       - { path: gelistirici/SORUN_GIDERME.md, title: Sorun giderme, alt: TROUBLESHOOTING.md }
       - { path: gelistirici/ERISILEBILIRLIK.md, title: Erişilebilirlik, alt: ACCESSIBILITY.md }
+      - { path: gelistirici/BAGIMLILIKLAR.md, title: Bağımlılıklar, alt: DEPENDENCIES.md }
+      - { path: gelistirici/basliksiz-esitlik.md, title: Başsız ve masaüstü eşitliği, alt: HEADLESS_PARITY.md }
+  # Working documents: written and kept in Turkish only (designs, test reports, reviews). The English menu lists the same
+  # ones under the same groups, marked as Turkish. A group with dir: lists every page in that folder by itself, so a new
+  # design or test document needs no entry here.
+  - title: Tasarım belgeleri
+    dir: gelistirici/tasarim/
+    only: tr
+  - title: Test ve ölçüm
+    dir: gelistirici/test/
+    only: tr
+  - title: İncelemeler ve kayıtlar
+    only: tr
+    items:
+      - { path: gelistirici/INCELEME_0.8.0.md, title: 0.8.0 incelemesi }
+      - { path: gelistirici/YOL_HARITASI.md, title: Eski yol haritası }
+      - { path: gelistirici/ARAC_ENVANTERI.md, title: Araç envanteri }
 
 en:
   - title: User guide
@@ -98,6 +113,20 @@ en:
       - { path: BUILD_RELEASE.md, title: Build and release, alt: gelistirici/DERLEME.md }
       - { path: TOOLS.md, title: Tools, alt: gelistirici/ARACLAR.md }
       - { path: ESP32_MODES.md, title: ESP32 modes, alt: gelistirici/ESP32_MODLARI.md }
-      - { path: DEPENDENCIES.md, title: Dependencies, alt: gelistirici/README.md }
+      - { path: DEPENDENCIES.md, title: Dependencies, alt: gelistirici/BAGIMLILIKLAR.md }
+      - { path: HEADLESS_PARITY.md, title: Headless and desktop parity, alt: gelistirici/basliksiz-esitlik.md }
       - { path: TROUBLESHOOTING.md, title: Troubleshooting, alt: gelistirici/SORUN_GIDERME.md }
       - { path: ACCESSIBILITY.md, title: Accessibility, alt: gelistirici/ERISILEBILIRLIK.md }
+  # The Turkish-only working documents, the same groups as in the Turkish menu.
+  - title: Design documents
+    dir: gelistirici/tasarim/
+    only: tr
+  - title: Tests and measurements
+    dir: gelistirici/test/
+    only: tr
+  - title: Reviews and records
+    only: tr
+    items:
+      - { path: gelistirici/INCELEME_0.8.0.md, title: 0.8.0 review }
+      - { path: gelistirici/YOL_HARITASI.md, title: Old roadmap }
+      - { path: gelistirici/ARAC_ENVANTERI.md, title: Tool inventory }

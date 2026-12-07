@@ -35,6 +35,91 @@
     try { localStorage.setItem('rw-theme', next); } catch (e) { /* private mode: this page only */ }
   });
 
+  // ---------- on this page: the page's headings, anchors and where the reader is ----------
+  var prose = document.querySelector('.prose');
+  if (prose) {
+    var heads = Array.prototype.slice.call(prose.querySelectorAll('h2, h3'));
+    var used = {};
+    Array.prototype.slice.call(prose.querySelectorAll('[id]')).forEach(function (el) { used[el.id] = true; });
+    function slug(s) {
+      var b = s.toLocaleLowerCase(RW.lang === 'tr' ? 'tr' : 'en').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '') || 'bolum';
+      var id = b, n = 2;
+      while (used[id]) id = b + '-' + n++;
+      used[id] = true;
+      return id;
+    }
+    var entries = heads.map(function (h) {
+      if (!h.id) h.id = slug(h.textContent);
+      return { id: h.id, text: h.textContent.trim(), level: h.tagName === 'H2' ? 2 : 3, el: h };
+    });
+    // a link sign on every heading, to copy or share the place
+    prose.querySelectorAll('h2[id], h3[id], h4[id]').forEach(function (h) {
+      var a = document.createElement('a');
+      a.className = 'anchor';
+      a.href = '#' + h.id;
+      a.setAttribute('aria-label', '#');
+      a.textContent = '#';
+      h.appendChild(a);
+    });
+    if (entries.length >= 2) {
+      var make = function () {
+        var ul = document.createElement('ul');
+        entries.forEach(function (e) {
+          var li = document.createElement('li'), a = document.createElement('a');
+          li.className = 'lv' + e.level;
+          a.href = '#' + e.id;
+          a.textContent = e.text;
+          a.setAttribute('data-for', e.id);
+          li.appendChild(a);
+          ul.appendChild(li);
+        });
+        return ul;
+      };
+      var aside = document.querySelector('[data-toc]');
+      if (aside) { aside.querySelector('[data-toc-list]').appendChild(make()); aside.hidden = false; }
+      // narrow screens: a folded list under the title
+      var fold = document.createElement('details');
+      fold.className = 'toc-inline';
+      var sum = document.createElement('summary');
+      sum.textContent = t.on_this_page || 'On this page';
+      fold.appendChild(sum);
+      fold.appendChild(make());
+      var h1 = prose.querySelector('h1');
+      if (h1) h1.insertAdjacentElement('afterend', fold); else prose.insertBefore(fold, prose.firstChild);
+      fold.addEventListener('click', function (e) { if (e.target.closest('a')) fold.open = false; });
+      // the menu drawer: the current page's sections under its link
+      var cur = document.querySelector('.drawer [aria-current="page"]');
+      if (cur && cur.closest('.side-group')) {
+        var sub = document.createElement('ul');
+        sub.className = 'side-sub';
+        entries.filter(function (e) { return e.level === 2; }).forEach(function (e) {
+          var li = document.createElement('li'), a = document.createElement('a');
+          a.href = '#' + e.id;
+          a.textContent = e.text;
+          a.setAttribute('data-for', e.id);
+          li.appendChild(a);
+          sub.appendChild(li);
+        });
+        if (sub.children.length) cur.insertAdjacentElement('afterend', sub);
+      }
+      // where the reader is: the last heading above the top fifth of the screen
+      var links = Array.prototype.slice.call(document.querySelectorAll('a[data-for]'));
+      var ticking = false;
+      var spy = function () {
+        ticking = false;
+        var line = window.innerHeight * 0.2 + 56, at = entries[0].id;
+        for (var i = 0; i < entries.length; i++) {
+          if (entries[i].el.getBoundingClientRect().top <= line) at = entries[i].id; else break;
+        }
+        links.forEach(function (a) {
+          if (a.getAttribute('data-for') === at) a.setAttribute('aria-current', 'location'); else a.removeAttribute('aria-current');
+        });
+      };
+      window.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(spy); } }, { passive: true });
+      spy();
+    }
+  }
+
   // ---------- copy buttons on code blocks ----------
   document.querySelectorAll('.prose pre').forEach(function (pre) {
     var b = document.createElement('button');
