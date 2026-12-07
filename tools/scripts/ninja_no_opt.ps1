@@ -12,7 +12,7 @@ for ($i = 0; $i -lt $lines.Length; $i++) {
     $l = $lines[$i]
     if ($l.StartsWith('build ')) {
         $obj = $l.Substring(6, $l.IndexOf(':') - 6)
-        $base = [IO.Path]::GetFileNameWithoutExtension([IO.Path]::GetFileNameWithoutExtension($obj.Replace('$:', ':')))
+        $base = ($obj -replace '^.*[\\/]', '') -replace '\.[A-Za-z]+\.obj$', ''   # plain text: a ninja path may hold '$', '|' or ':'
         $inEdge = $names -contains $base
         continue
     }
