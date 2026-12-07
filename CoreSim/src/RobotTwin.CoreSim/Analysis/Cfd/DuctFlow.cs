@@ -11,6 +11,9 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
     {
         public const string Wall = "wall", Pressure = "pressure", Velocity = "velocity";
 
+        /// <summary>[cfd-sinir] The two z faces wrap onto each other (both must be): a thin slice stands for a long body.</summary>
+        public const string Periodic = "periodic";
+
         public string Kind { get; set; } = Wall;
         public double PressurePa { get; set; }
         public Vec3 VelocityMs { get; set; }
@@ -49,6 +52,18 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
 
         public int MaxSteps { get; set; } = 200000;
         public double Tolerance { get; set; } = 1e-5;
+
+        /// <summary>
+        /// [cfd-sinir] 0: the steady flow. Above 0: the flow followed in time for this long (s) after it has developed, the
+        /// cross-flow velocity sampled at <see cref="Probe"/>: the vortices a body sheds, their frequency and Strouhal number.
+        /// </summary>
+        public double Seconds { get; set; }
+
+        /// <summary>[cfd-sinir] Where the shedding is read (m); null: behind the solids, two of their widths downstream.</summary>
+        public Vec3? Probe { get; set; }
+
+        /// <summary>[cfd-sinir] The body's size across the flow for the Strouhal number (m); 0: the solids' width across it.</summary>
+        public double Length { get; set; }
     }
 
     public sealed class DuctFlowResult
@@ -69,6 +84,22 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         public double MaxSpeed { get; set; }
         public double Reynolds { get; set; }
         public List<string> Notes { get; } = new List<string>();
+
+        /// <summary>
+        /// [cfd-sinir] An unsteady run's answer: the cross-flow velocity at the probe over time (s, m/s), its strongest frequency
+        /// (Hz; NaN when it does not swing), f·L/U with U the inflow's speed (a velocity face's own) and L the body's width, the body
+        /// width and speed used, the probe, and the pressure drop's mean and half swing (Pa).
+        /// </summary>
+        public double[] ProbeTimes { get; set; } = Array.Empty<double>();
+
+        public double[] ProbeCross { get; set; } = Array.Empty<double>();
+        public double SheddingHz { get; set; } = double.NaN;
+        public double Strouhal { get; set; } = double.NaN;
+        public double StrouhalLength { get; set; } = double.NaN;
+        public double StrouhalSpeed { get; set; } = double.NaN;
+        public Vec3 ProbeAt { get; set; }
+        public double DropMean { get; set; } = double.NaN;
+        public double DropSwing { get; set; } = double.NaN;
     }
 
     /// <summary>
@@ -84,12 +115,15 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         {
             double dx = s.Cell, nu = s.Viscosity / s.Density;
             var size = s.Max - s.Min;
-            if (!(dx > 0) || size.X <= 2 * dx || size.Y <= 2 * dx || size.Z <= 2 * dx) throw new ArgumentException("the box needs at least three cells along each side");
+            if (!(dx > 0) || size.X <= 2 * dx || size.Y <= 2 * dx || size.Z <= 2 * dx) throw new ArgumentException("Kutunun her kenarında en az üç hücre olmalı.");
             bool Walled(int f) => s.Faces[f] == null || s.Faces[f]!.Kind == FlowFace.Wall;
+            bool Wraps(int f) => s.Faces[f]?.Kind == FlowFace.Periodic;
+            bool Open(int f) => !Walled(f) && !Wraps(f);
+            if (Wraps(4) != Wraps(5) || Enumerable.Range(0, 4).Any(Wraps)) throw new ArgumentException("Periyodik yüzler yalnız iki z yüzü birlikte olabilir.");
             // one more cell outside each wall face, solid
             int Add(int f) => Walled(f) ? 1 : 0;
             int nx = (int)Math.Round(size.X / dx) + Add(0) + Add(1), ny = (int)Math.Round(size.Y / dx) + Add(2) + Add(3), nz = (int)Math.Round(size.Z / dx) + Add(4) + Add(5);
-            if ((long)nx * ny * nz > 4_000_000) throw new ArgumentException($"{nx} × {ny} × {nz} cells is too many: make the cells larger");
+            if ((long)nx * ny * nz > 4_000_000) throw new ArgumentException($"{nx} × {ny} × {nz} hücre çok fazla: hücreleri büyütün.");
             var origin = s.Min - new Vec3(Add(0) * dx, Add(2) * dx, Add(4) * dx);
             Vec3 Centre(int x, int y, int z) => origin + new Vec3((x + 0.5) * dx, (y + 0.5) * dx, (z + 0.5) * dx);
 
@@ -97,7 +131,8 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             double vmax = s.Faces.Where(f => f?.Kind == FlowFace.Velocity).Select(f => f!.VelocityMs.Length).DefaultIfEmpty(0).Max();
             var pressures = s.Faces.Where(f => f?.Kind == FlowFace.Pressure).Select(f => f!.PressurePa).ToList();
             double dp = pressures.Count > 1 ? pressures.Max() - pressures.Min() : 0;
-            double narrow = Math.Min(size.X, Math.Min(size.Y, size.Z)), longest = Math.Max(size.X, Math.Max(size.Y, size.Z));
+            // a wrapped z is no wall: the narrowest side the flow rubs against is of x and y then
+            double narrow = Wraps(4) ? Math.Min(size.X, size.Y) : Math.Min(size.X, Math.Min(size.Y, size.Z)), longest = Math.Max(size.X, Math.Max(size.Y, size.Z));
             double driven = dp > 0 ? Math.Min(Math.Sqrt(2 * dp / s.Density), dp * narrow * narrow / (8 * s.Viscosity * longest)) : 0;
             double expect = Math.Max(vmax, driven);
             var result = new DuctFlowResult();
@@ -105,7 +140,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             if (expect > 0 && expect * dt / dx > 0.08)
             {
                 dt = 0.08 * dx / expect;
-                result.Notes.Add("The flow is fast for this cell: the lattice's viscosity is lowered to keep it below Mach 0.1 (finer cells would be steadier).");
+                result.Notes.Add("Akış bu hücre için hızlı: kafesin viskozitesi Mach 0,1'in altında kalmak için düşürüldü (daha ince hücreler daha kararlı olur).");
             }
 
             // the lattice is slightly compressible: the pressures to expect (those given, or what the speed drives through the
@@ -117,18 +152,20 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             if (tau < 0.505)
             {
                 tau = 0.505;
-                result.Notes.Add("The flow's cell Reynolds number is high: the lattice cannot hold its viscosity; the result is coarse.");
+                result.Notes.Add("Akışın hücre Reynolds sayısı yüksek: kafes viskozitesini tutamıyor; sonuç kaba.");
             }
 
             result.TimeStep = dt;
             result.LatticeViscosity = (tau - 0.5) / 3;
             double scaleP = s.Density * (dx / dt) * (dx / dt);   // Pa per unit of lattice pressure (ρ_lat − 1)/3·3 …
 
-            var lbm = new Lbm3D(nx, ny, nz, tau, 0) { Smagorinsky = 0, FarField = LbmFarField.Open };
+            var lbm = new Lbm3D(nx, ny, nz, tau, 0) { Smagorinsky = 0, FarField = LbmFarField.Open, PeriodicZ = Wraps(4) };
+            // [cfd-sinir] an unsteady run's eddies die out in a thin absorbing layer before the faces instead of reflecting off them
+            if (s.Seconds > 0) lbm.Sponge = Math.Max(4, Math.Min(nx, ny) / 16);
             for (int f = 0; f < 6; f++)
             {
                 var face = s.Faces[f];
-                if (face == null || face.Kind == FlowFace.Wall) continue;
+                if (face == null || face.Kind == FlowFace.Wall || face.Kind == FlowFace.Periodic) continue;
                 if (face.Kind == FlowFace.Pressure)
                 {
                     double rho = 1 + 3 * face.PressurePa / scaleP;
@@ -169,10 +206,12 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             }
 
             lbm.Resistance = drag;
+            bool unsteady = s.Seconds > 0;
+            double stir = unsteady ? 0.01 * expect * dt / dx : 0;
             for (int z = 0; z < nz; z++)
             for (int y = 0; y < ny; y++)
             for (int x = 0; x < nx; x++)
-                lbm.SetCell(x, y, z, 0, 0, 0);
+                lbm.SetCell(x, y, z, 0, stir * Math.Sin(2 * Math.PI * x / nx) * Math.Sin(Math.PI * y / ny), 0);
 
             // stepped until every open face's flow settles
             int[] axis = { 0, 0, 1, 1, 2, 2 };
@@ -201,6 +240,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             var trim = new double[] { 1, 1, 1, 1, 1, 1 };
             // at least twice the time the viscosity takes across the narrowest side
             int least = (int)Math.Min(s.MaxSteps, Math.Max(5 * chunk, 2 * narrow * narrow / nu / dt));
+            if (unsteady && expect > 0) least = (int)Math.Min(s.MaxSteps, Math.Max(5 * chunk, 2 * longest / expect / dt));   // [cfd-sinir] developed: the flow through the box twice (not the viscous time across it, which a shedding wake never reaches)
             while (steps < s.MaxSteps && !cancel.IsCancellationRequested)
             {
                 lbm.Step(chunk, cancel);
@@ -208,7 +248,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                 double change = 0, size0 = 0, balance = 0;
                 for (int f = 0; f < 6; f++)
                 {
-                    if (Walled(f)) continue;
+                    if (!Open(f)) continue;
                     double q = lbm.FlowRate(axis[f], Inside(f));
                     change = Math.Max(change, Math.Abs(q - last[f]));
                     size0 = Math.Max(size0, Math.Abs(q));
@@ -221,7 +261,8 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                     }
                 }
 
-                // settled: the flows hardly change and what comes in goes out
+                // settled: the flows hardly change and what comes in goes out (an unsteady run only develops here: see below)
+                if (unsteady && steps >= least) break;
                 if (steps >= least && change <= s.Tolerance * Math.Max(size0, 1e-30) && Math.Abs(balance) <= 5e-3 * Math.Max(size0, 1e-30))
                 {
                     result.Converged = true;
@@ -229,11 +270,12 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                 }
             }
 
+            if (unsteady && !cancel.IsCancellationRequested) Follow(s, lbm, result, origin, dx, dt, scaleP, Open, axis, Inside, ref steps, cancel);
             result.Steps = steps;
-            if (!result.Converged) result.Notes.Add("The flow had not settled when the steps ran out.");
+            if (!result.Converged && !unsteady) result.Notes.Add("Adımlar bittiğinde akış henüz oturmamıştı.");
             for (int f = 0; f < 6; f++)
             {
-                if (Walled(f))
+                if (!Open(f))
                 {
                     result.Inflow[f] = double.NaN;
                     result.MeanPressure[f] = double.NaN;
@@ -252,7 +294,142 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                 if (!lbm.Solid[i]) umax = Math.Max(umax, Math.Sqrt(lbm.Ux[i] * lbm.Ux[i] + lbm.Uy[i] * lbm.Uy[i] + lbm.Uz[i] * lbm.Uz[i]));
             result.MaxSpeed = umax * dx / dt;
             result.Reynolds = result.MaxSpeed * narrow / nu;
+            if (unsteady && double.IsFinite(result.StrouhalLength)) result.Reynolds = result.StrouhalSpeed * result.StrouhalLength / nu;   // the body's
             return result;
+        }
+
+        /// <summary>
+        /// [cfd-sinir] An unsteady run after it has developed: the flow followed for the spec's seconds, the cross-flow velocity at
+        /// the probe sampled 40 times a shedding period at least, the pressure drop between the open faces with it. The main flow
+        /// runs along the axis of the open faces; the cross-flow is the other axis of the two that are not wrapped (y for flow
+        /// along x in a slice). The frequency is the strongest of the sampled swing's spectrum (a fine scan, not an FFT's bins).
+        /// </summary>
+        private static void Follow(DuctFlowSpec s, Lbm3D lbm, DuctFlowResult result, Vec3 origin, double dx, double dt, double scaleP, Func<int, bool> open,
+            int[] axis, Func<int, int> inside, ref int steps, CancellationToken cancel)
+        {
+            int nx = lbm.Nx, ny = lbm.Ny, nz = lbm.Nz;
+            // the main axis: the open faces'; the cross axis: of the other two, not z when it wraps, else y
+            int main = Enumerable.Range(0, 6).Where(open).Select(f => axis[f]).DefaultIfEmpty(0).First();
+            int cross = main == 0 ? 1 : main == 1 ? 0 : 0;
+            if (main == 2) cross = 0;
+            int[] n = { nx, ny, nz };
+
+            // the solids inside the box (not the wall layers): their extent across the flow and their downstream end
+            int lo = int.MaxValue, hi = int.MinValue, back = int.MinValue, mid = 0, count = 0;
+            for (int z = 0; z < nz; z++)
+            for (int y = 0; y < ny; y++)
+            for (int x = 0; x < nx; x++)
+            {
+                int i = lbm.Index(x, y, z);
+                if (!lbm.Solid[i]) continue;
+                int[] c = { x, y, z };
+                bool edge = false;
+                for (int a = 0; a < 3; a++)
+                    if (c[a] == 0 || c[a] == n[a] - 1) edge = true;
+                if (edge) continue;
+                lo = Math.Min(lo, c[cross]);
+                hi = Math.Max(hi, c[cross]);
+                back = Math.Max(back, c[main]);
+                mid += c[cross];
+                count++;
+            }
+
+            double width = s.Length > 0 ? s.Length : count > 0 ? (hi - lo + 1) * dx : double.NaN;
+            Vec3 probe;
+            if (s.Probe is { } p) probe = p;
+            else if (count > 0)
+            {
+                // two widths behind the body, on its middle line (half a cell off it, where the swing is not zero by symmetry)
+                double[] at = new double[3];
+                at[main] = (back + 0.5) * dx + 2 * width;
+                at[cross] = ((double)mid / count + 0.5) * dx + 0.5 * dx;
+                int third = 3 - main - cross;
+                at[third] = n[third] * dx / 2;
+                probe = origin + new Vec3(at[0], at[1], at[2]);
+            }
+            else probe = origin + new Vec3(nx * dx / 2, ny * dx / 2, nz * dx / 2);
+
+            int px = Math.Clamp((int)Math.Floor((probe.X - origin.X) / dx), 0, nx - 1), py = Math.Clamp((int)Math.Floor((probe.Y - origin.Y) / dx), 0, ny - 1),
+                pz = Math.Clamp((int)Math.Floor((probe.Z - origin.Z) / dx), 0, nz - 1);
+            result.ProbeAt = origin + new Vec3((px + 0.5) * dx, (py + 0.5) * dx, (pz + 0.5) * dx);
+            int pi = lbm.Index(px, py, pz);
+
+            // the speed: the mean through the inflow face
+            int inflow = Enumerable.Range(0, 6).Where(open).FirstOrDefault(f => (f % 2 == 0 ? 1 : -1) * lbm.FlowRate(axis[f], inside(f)) > 0);
+            double area = 0;
+            int at0 = inside(inflow);
+            for (int b = 0; b < (axis[inflow] == 2 ? ny : nz); b++)
+            for (int a = 0; a < (axis[inflow] == 0 ? ny : nx); a++)
+            {
+                int i = axis[inflow] == 0 ? lbm.Index(at0, a, b) : axis[inflow] == 1 ? lbm.Index(a, at0, b) : lbm.Index(a, b, at0);
+                if (!lbm.Solid[i]) area += 1;
+            }
+
+            // a velocity face's own speed (the free stream given); else the mean through the inflow face
+            double speed = s.Faces[inflow]?.Kind == FlowFace.Velocity ? s.Faces[inflow]!.VelocityMs.Length
+                : area > 0 ? Math.Abs(lbm.FlowRate(axis[inflow], inside(inflow))) / area * dx / dt : double.NaN;
+            result.StrouhalLength = width;
+            result.StrouhalSpeed = speed;
+
+            // sampled 40 times a period at St 0.5 at least, every step at most
+            double fastest = double.IsFinite(width) && width > 0 && speed > 0 ? 0.5 * speed / width : 1 / (200 * dt);
+            int every = Math.Max(1, (int)Math.Floor(1 / (40 * fastest * dt)));
+            int total = (int)Math.Ceiling(s.Seconds / dt);
+            var times = new List<double>();
+            var cross1 = new List<double>();
+            var drops = new List<double>();
+            var opens = Enumerable.Range(0, 6).Where(open).ToList();
+            for (int k = 0; k < total && !cancel.IsCancellationRequested; k += every)
+            {
+                lbm.Step(every, cancel);
+                steps += every;
+                double u = cross == 0 ? lbm.Ux[pi] : cross == 1 ? lbm.Uy[pi] : lbm.Uz[pi];
+                times.Add(k * dt);
+                cross1.Add(u * dx / dt);
+                if (opens.Count >= 2)
+                {
+                    var ps = opens.Select(f => (lbm.MeanPressure(axis[f], inside(f)) * 3 - 1) / 3 * scaleP).ToList();
+                    drops.Add(ps.Max() - ps.Min());
+                }
+            }
+
+            result.ProbeTimes = times.ToArray();
+            result.ProbeCross = cross1.ToArray();
+            if (drops.Count > 0)
+            {
+                result.DropMean = drops.Average();
+                result.DropSwing = (drops.Max() - drops.Min()) / 2;
+            }
+
+            // the strongest frequency of the swing: a fine scan of its spectrum between two periods in the record and 40 samples a period
+            int m = cross1.Count;
+            if (m < 16) return;
+            double mean = cross1.Average(), rms = Math.Sqrt(cross1.Average(v => (v - mean) * (v - mean)));
+            if (!(rms > 1e-3 * Math.Max(speed, 1e-12))) return;   // it does not swing
+            double span = times[m - 1] - times[0] + every * dt, fLo = 2 / span, fHi = 1 / (4 * every * dt);
+            double best = 0, bestF = double.NaN;
+            int scan = 2000;
+            for (int q = 0; q <= scan; q++)
+            {
+                double f = fLo * Math.Pow(fHi / fLo, q / (double)scan), re = 0, im = 0;
+                for (int k = 0; k < m; k++)
+                {
+                    double ph = 2 * Math.PI * f * times[k], v = cross1[k] - mean;
+                    re += v * Math.Cos(ph);
+                    im += v * Math.Sin(ph);
+                }
+
+                double power = re * re + im * im;
+                if (power > best)
+                {
+                    best = power;
+                    bestF = f;
+                }
+            }
+
+            result.SheddingHz = bestF;
+            if (double.IsFinite(width) && speed > 0) result.Strouhal = bestF * width / speed;
+            if (span * bestF < 6) result.Notes.Add("Altı kopma periyodundan azı izlendi: daha uzun bir koşu frekansı daha yakından verir.");
         }
     }
 }

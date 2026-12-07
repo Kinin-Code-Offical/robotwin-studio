@@ -82,5 +82,56 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange((double)res["faces"]!["x_max"]!["flow_m3_s"]! / (double)res["faces"]!["x_min"]!["flow_m3_s"]!, -1.001, -0.999);
             Assert.True((double)res["pressure_drop_pa"]! > 0 && (double)res["pressure_drop_pa"]! < 0.002);
         }
+
+        [Fact]
+        public void ACylinderShedsVorticesAtRoshkosStrouhal()
+        {
+            // a 10 mm cylinder across a 3 mm periodic slice of a 80 mm channel, 150 mm long, 0.15 m/s in a fluid of ν 1e-5 m²/s: Re 150.
+            // Roshko (1954): St = 0.212·(1 − 21.2/Re) = 0.182 behind a free cylinder. The channel's walls (1/8 blocked) speed the flow
+            // past it: with the usual correction U_eff = U/(1 − D/H) the free cylinder's number is St·(1 − D/H).
+            const double d = 0.01, u = 0.15;
+            var s = new DuctFlowSpec { Min = new Vec3(0, 0, 0), Max = new Vec3(0.15, 0.08, 0.003), Cell = 0.001, Density = 1, Viscosity = 1e-5, Seconds = 2.5 };
+            s.Faces[0] = new FlowFace { Kind = FlowFace.Velocity, VelocityMs = new Vec3(u, 0, 0) };
+            s.Faces[1] = new FlowFace { Kind = FlowFace.Pressure, PressurePa = 0 };
+            s.Faces[4] = new FlowFace { Kind = FlowFace.Periodic };
+            s.Faces[5] = new FlowFace { Kind = FlowFace.Periodic };
+            var centre = new Vec3(0.05, 0.04, 0);
+            s.Solid = p => (p.X - centre.X) * (p.X - centre.X) + (p.Y - centre.Y) * (p.Y - centre.Y) <= d * d / 4;
+            var r = DuctFlow.Solve(s);
+            double roshko = 0.212 * (1 - 21.2 / 150);
+            double free = r.Strouhal * (1 - 0.01 / 0.08);
+            _out.WriteLine($"f {r.SheddingHz:F3} Hz, St {r.Strouhal:F4}, blockage-corrected {free:F4} (Roshko {roshko:F4}, {free / roshko - 1:P1}); L {r.StrouhalLength * 1000:F1} mm, U {r.StrouhalSpeed:F4} m/s, Re {r.Reynolds:F0}; probe {r.ProbeAt}; drop {r.DropMean:F5} ± {r.DropSwing:F5} Pa; {r.Steps} steps, {r.ProbeTimes.Length} samples");
+            foreach (var n in r.Notes) _out.WriteLine(n);
+            Assert.InRange(r.Strouhal, 0.18, 0.22);   // the design's 0.2 ± 0.02
+            Assert.InRange(free / roshko, 0.95, 1.05);
+            Assert.Equal(u, r.StrouhalSpeed, 9);
+            Assert.InRange(r.StrouhalLength, 0.0095, 0.0115);
+            Assert.True(r.DropSwing > 0);
+
+            // the same body in a steady run: no swing is followed
+            s.Seconds = 0;
+            s.MaxSteps = 2000;
+            Assert.True(double.IsNaN(DuctFlow.Solve(s).Strouhal));
+        }
+
+        [Fact]
+        public void CfdSolveFollowsTheFlowInTimeThroughPeriodicFaces()
+        {
+            // a short unsteady run through the API: the answer's unsteady block, its probe behind the solid and its record
+            using var s = new ApiSession();
+            var r = JsonNode.Parse(s.Handle("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"cfd.solve\",\"params\":{\"box\":[[0,0,0],[0.06,0.03,0.003]],\"cell_mm\":1,\"fluid\":{\"density\":1,\"viscosity\":1e-5},\"faces\":{\"x_min\":{\"velocity_m_s\":[0.1,0,0]},\"x_max\":{\"pressure_pa\":0},\"z_min\":\"periodic\",\"z_max\":\"periodic\"},\"regions\":[{\"box\":[[0.012,0.012,-1],[0.018,0.018,1]],\"kind\":\"solid\"}],\"seconds\":0.3}}")!)!;
+            Assert.True(r["error"] == null, r["error"]?.ToJsonString());
+            var u = r["result"]!["unsteady"]!;
+            _out.WriteLine(u.ToJsonString().Substring(0, 300));
+            Assert.Equal(0.006, (double)u["length_m"]!, 6);   // the solid's 6 mm across the flow
+            Assert.Equal(0.1, (double)u["speed_m_s"]!, 9);
+            Assert.True((double)u["probe"]![0]! > 0.018);   // behind it
+            Assert.True(u["times"]!.AsArray().Count > 16);
+            Assert.Equal("periodic", (string)r["result"]!["faces"]!["z_min"]!["kind"]!);
+
+            // one periodic z face alone is refused
+            var bad = JsonNode.Parse(s.Handle("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"cfd.solve\",\"params\":{\"box\":[[0,0,0],[0.06,0.03,0.01]],\"cell_mm\":2,\"faces\":{\"x_min\":{\"pressure_pa\":0.01},\"x_max\":{\"pressure_pa\":0},\"z_min\":\"periodic\"}}}")!)!;
+            Assert.NotNull(bad["error"]);
+        }
     }
 }

@@ -18,7 +18,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddCfdSolveMethods()
         {
-            Add("cfd.solve", "{box: [[x,y,z],[x,y,z]] m, cell_mm?, fluid?: air|water|{density, viscosity}, faces: {x_min|x_max|y_min|y_max|z_min|z_max: wall | {pressure_pa} | {velocity_m_s: [x,y,z]}} (wall where not given), regions?: [{box, kind: solid|porous, resistance? Pa·s/m² (μ/K)}], world_solids?=true, max_steps?} → {faces{name: {kind, flow_m3_s (into the box), pressure_pa}}, pressure_drop_pa?, steps, converged, max_speed_m_s, reynolds, time_step_s, notes}", CfdSolve);
+            Add("cfd.solve", "{box: [[x,y,z],[x,y,z]] m, cell_mm?, fluid?: air|water|{density, viscosity}, faces: {x_min|x_max|y_min|y_max|z_min|z_max: wall | {pressure_pa} | {velocity_m_s: [x,y,z]}} (wall where not given), regions?: [{box, kind: solid|porous, resistance? Pa·s/m² (μ/K)}], world_solids?=true, max_steps?, seconds? (followed in time: the shedding), probe?[x,y,z] m, length_m?; z faces may both be periodic} → {faces{name: {kind, flow_m3_s (into the box), pressure_pa}}, pressure_drop_pa?, steps, converged, max_speed_m_s, reynolds, time_step_s, notes, unsteady?{shedding_hz, strouhal, length_m, speed_m_s, reynolds, probe, drop_mean_pa, drop_swing_pa, times, cross_m_s}}", CfdSolve);
         }
 
         private static (Vec3 Min, Vec3 Max) BoxOf(JsonNode? node, string at)
@@ -71,6 +71,7 @@ namespace RobotTwin.CoreSim.Automation
                             JsonObject o when J.Get(o, "pressure_pa") != null => new WorldCfdFace { Kind = FlowFace.Pressure, PressurePa = J.Num(o, "pressure_pa", -1e9, 1e9) ?? 0 },
                             JsonObject o when J.Get(o, "velocity_m_s") != null => new WorldCfdFace { Kind = FlowFace.Velocity, VelocityMs = Point(o, "velocity_m_s") is { } u ? new[] { u.X, u.Y, u.Z } : new double[3] },
                             JsonObject o when J.Bool(o, "wall", false) => new WorldCfdFace { Kind = FlowFace.Wall },
+                            JsonValue x when x.TryGetValue(out string? t) && t == "periodic" => new WorldCfdFace { Kind = FlowFace.Periodic },
                             _ => throw ApiException.BadParam(at, "wall, {pressure_pa} or {velocity_m_s: [x, y, z]}")
                         };
                         face.Face = kv.Key;
@@ -92,6 +93,10 @@ namespace RobotTwin.CoreSim.Automation
                     }
 
                 cfd.WorldSolids = J.Bool(p, "world_solids", true);
+                // [cfd-sinir] followed in time: the shedding, its frequency and Strouhal number
+                cfd.Seconds = J.Num(p, "seconds", 0, 3600) ?? 0;
+                if (Point(p!, "probe") is { } pr) cfd.Probe = new[] { pr.X, pr.Y, pr.Z };
+                cfd.Length = J.Num(p, "length_m", 0, 1e4) ?? 0;
                 if (J.Int(p, "max_steps") is { } ms) cfd.MaxSteps = ms;
             }
 
@@ -128,6 +133,16 @@ namespace RobotTwin.CoreSim.Automation
                 ["notes"] = new JsonArray(result.Notes.Select(n => (JsonNode?)JsonValue.Create(n)).ToArray())
             };
             if (!double.IsNaN(result.PressureDropPa)) o2["pressure_drop_pa"] = J.N(result.PressureDropPa);
+            if (result.ProbeAt != null)
+            {
+                static JsonNode? F(double v) => double.IsFinite(v) ? JsonValue.Create(v) : null;
+                o2["unsteady"] = new JsonObject
+                {
+                    ["shedding_hz"] = F(result.SheddingHz), ["strouhal"] = F(result.Strouhal), ["length_m"] = F(result.StrouhalLength), ["speed_m_s"] = F(result.StrouhalSpeed),
+                    ["reynolds"] = J.N(result.Reynolds), ["probe"] = J.Arr(result.ProbeAt), ["drop_mean_pa"] = F(result.DropMean), ["drop_swing_pa"] = F(result.DropSwing),
+                    ["times"] = J.Arr(result.ProbeTimes), ["cross_m_s"] = J.Arr(result.ProbeCross)
+                };
+            }
             return o2;
         }
     }

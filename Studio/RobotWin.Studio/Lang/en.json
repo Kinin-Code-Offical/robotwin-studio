@@ -3,6 +3,12 @@
  "culture": "en-US",
  "note": "RobotWin Studio English language pack. Keys are the interface's source texts (Turkish), values their English. Patterns: {…} in a key is any text (a number, a name), {0} {1} … in the value take them in order. To make another language, copy this file to xx.json, set \"language\" and \"culture\", and translate the values; what it does not translate falls back to English.",
  "strings": {
+  "Kutunun her kenarında en az üç hücre olmalı.": "The box needs at least three cells along each side.",
+  "Periyodik yüzler yalnız iki z yüzü birlikte olabilir.": "Periodic faces come only as the two z faces together.",
+  "Akış bu hücre için hızlı: kafesin viskozitesi Mach 0,1'in altında kalmak için düşürüldü (daha ince hücreler daha kararlı olur).": "The flow is fast for this cell: the lattice's viscosity is lowered to keep it below Mach 0.1 (finer cells would be steadier).",
+  "Akışın hücre Reynolds sayısı yüksek: kafes viskozitesini tutamıyor; sonuç kaba.": "The flow's cell Reynolds number is high: the lattice cannot hold its viscosity; the result is coarse.",
+  "Adımlar bittiğinde akış henüz oturmamıştı.": "The flow had not settled when the steps ran out.",
+  "Altı kopma periyodundan azı izlendi: daha uzun bir koşu frekansı daha yakından verir.": "Fewer than six shedding periods were followed: a longer run gives the frequency more closely.",
   "Çatlak": "Crack",
   "Yer (mm)": "Position (mm)",
   "Düzlemin normali": "Plane normal",
@@ -12289,6 +12295,7 @@
   "Çalışma değişti: sonuç artık ona uymuyor, yeniden çözün.": "The study changed: the result no longer answers it, solve again."
  },
  "patterns": {
+  "{…} × {…} × {…} hücre çok fazla: hücreleri büyütün.": "{0} × {1} × {2} cells is too many: make the cells larger.",
   "Çatlak ({…} mm) parçanın oradaki kalınlığına ({…} mm) ulaşıyor.": "The crack ({0} mm) reaches through the part ({1} mm there).",
   "{…} ikinci derece dörtyüzlü (T10), {…} düğüm; çatlak cephesinde eleman {…} mm, cephe {…} mm.": "{0} quadratic tetrahedra (T10), {1} nodes; elements of {2} mm at the crack's front, the front {3} mm.",
   "Ağ: {…} eleman (T10), eleman boyu {…} mm": "Mesh: {0} elements (T10), element size {1} mm",

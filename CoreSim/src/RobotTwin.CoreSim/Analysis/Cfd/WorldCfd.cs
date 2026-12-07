@@ -63,6 +63,22 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         public double[] SliceFlowX { get; set; } = Array.Empty<double>();
 
         public double[] SlicePressureX { get; set; } = Array.Empty<double>();
+
+        /// <summary>
+        /// An unsteady run's (<see cref="WorldCfd.Seconds"/>): the cross-flow velocity at the probe over time (s, m/s), its
+        /// strongest frequency (Hz; NaN: no swing), the Strouhal number f·L/U with the length and speed used, the probe (m), the
+        /// pressure drop's mean and half swing (Pa). NaN and empty in a steady run.
+        /// </summary>
+        public double SheddingHz { get; set; } = double.NaN;
+
+        public double Strouhal { get; set; } = double.NaN;
+        public double StrouhalLength { get; set; } = double.NaN;
+        public double StrouhalSpeed { get; set; } = double.NaN;
+        public double[]? ProbeAt { get; set; }
+        public double[] ProbeTimes { get; set; } = Array.Empty<double>();
+        public double[] ProbeCross { get; set; } = Array.Empty<double>();
+        public double DropMean { get; set; } = double.NaN;
+        public double DropSwing { get; set; } = double.NaN;
     }
 
     /// <summary>
@@ -96,6 +112,16 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
 
         public int MaxSteps { get; set; } = 200000;
 
+        /// <summary>
+        /// 0: the steady flow. Above 0: the flow followed in time for this long (s) after it has developed: the vortices the
+        /// solids shed, read at <see cref="Probe"/> (null: two widths behind them), their frequency and Strouhal number over
+        /// <see cref="Length"/> (0: the solids' width across the flow).
+        /// </summary>
+        public double Seconds { get; set; }
+
+        public double[]? Probe { get; set; }
+        public double Length { get; set; }
+
         private static Vec3 V(double[]? a) => a != null && a.Length == 3 ? new Vec3(a[0], a[1], a[2]) : Vec3.Zero;
 
         /// <summary>The fluid's density and viscosity.</summary>
@@ -126,11 +152,15 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             foreach (var f in c.Faces)
             {
                 if (Array.IndexOf(FaceNames, f.Face) < 0) { list.Add("Bilinmeyen bir yüz: " + f.Face); break; }
-                if (f.Kind != FlowFace.Wall && f.Kind != FlowFace.Pressure && f.Kind != FlowFace.Velocity) { list.Add("Bir yüzün türü geçersiz."); break; }
+                if (f.Kind != FlowFace.Wall && f.Kind != FlowFace.Pressure && f.Kind != FlowFace.Velocity && f.Kind != FlowFace.Periodic) { list.Add("Bir yüzün türü geçersiz."); break; }
                 if (f.Kind == FlowFace.Velocity && (f.VelocityMs?.Length ?? 0) != 3) { list.Add("Hız yüzünün hızı üç sayı olmalı."); break; }
             }
 
             if (c.Faces.GroupBy(f => f.Face).Any(g => g.Count() > 1)) list.Add("Bir yüz iki kez tanımlı.");
+            var wrapped = c.Faces.Where(f => f.Kind == FlowFace.Periodic).Select(f => f.Face).OrderBy(x => x).ToList();
+            if (wrapped.Count > 0 && !(wrapped.Count == 2 && wrapped[0] == "z_max" && wrapped[1] == "z_min")) list.Add("Periyodik yüzler yalnız iki z yüzü birlikte olabilir.");
+            if (!(c.Seconds >= 0) || !double.IsFinite(c.Seconds)) list.Add("Akışın izleneceği süre geçersiz.");
+            if (c.Probe != null && c.Probe.Length != 3) list.Add("Ölçüm noktası üç sayı olmalı.");
             if (!c.Faces.Any(f => f.Kind == FlowFace.Pressure || f.Kind == FlowFace.Velocity)) list.Add("Akış yok: en az bir yüze basınç ya da hız verin.");
             foreach (var r in c.Regions)
             {
@@ -159,6 +189,9 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             foreach (var r in Regions)
                 spec.Regions.Add(new FlowRegion { Min = Vec3.Min(V(r.Min), V(r.Max)), Max = Vec3.Max(V(r.Min), V(r.Max)), Kind = r.Kind, Resistance = r.Resistance });
             if (WorldSolids && solid != null) spec.Solid = solid;
+            spec.Seconds = Seconds;
+            spec.Probe = Probe != null && Probe.Length == 3 ? V(Probe) : (Vec3?)null;
+            spec.Length = Length;
             return spec;
         }
 
@@ -177,6 +210,9 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             {
                 Steps = r.Steps, Converged = r.Converged, MaxSpeedMs = r.MaxSpeed, Reynolds = r.Reynolds, TimeStepS = r.TimeStep, CellMm = spec.Cell * 1000,
                 Notes = r.Notes.ToList(), SliceFlowX = r.SliceFlowX, SlicePressureX = r.SlicePressureX,
+                SheddingHz = r.SheddingHz, Strouhal = r.Strouhal, StrouhalLength = r.StrouhalLength, StrouhalSpeed = r.StrouhalSpeed,
+                ProbeAt = Seconds > 0 ? new[] { r.ProbeAt.X, r.ProbeAt.Y, r.ProbeAt.Z } : null, ProbeTimes = r.ProbeTimes, ProbeCross = r.ProbeCross,
+                DropMean = r.DropMean, DropSwing = r.DropSwing,
             };
             for (int f = 0; f < 6; f++)
                 answer.Faces.Add(new CfdFaceAnswer { Face = FaceNames[f], Kind = spec.Faces[f]?.Kind ?? FlowFace.Wall, FlowM3s = r.Inflow[f], PressurePa = r.MeanPressure[f] });
@@ -189,6 +225,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         {
             Min = (double[])Min.Clone(), Max = (double[])Max.Clone(), CellMm = CellMm, Fluid = Fluid, Density = Density, Viscosity = Viscosity,
             Faces = Faces.Select(f => f.Clone()).ToList(), Regions = Regions.Select(r => r.Clone()).ToList(), WorldSolids = WorldSolids, MaxSteps = MaxSteps,
+            Seconds = Seconds, Probe = (double[]?)Probe?.Clone(), Length = Length,
         };
     }
 }
