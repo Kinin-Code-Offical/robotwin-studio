@@ -12,8 +12,10 @@ permissions:
 # On a pull request a newer push replaces the run still going for the older one. On main the run going is left to
 # finish and only the newest push waits behind it: main is pushed to every few minutes and the full run takes over an
 # hour, so cancelling there left main with no finished run at all (none from 6 to 7 December, 30 cancelled in a row).
+# The group's name moved on ("-2") on 7 December: GitHub left one run queued in the old group with no jobs (816255ce),
+# not cancellable, and every later push to main waited behind it.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-2-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
