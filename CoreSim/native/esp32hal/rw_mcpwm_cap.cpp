@@ -271,13 +271,17 @@ bool mcpwm_legacy_capture(int unit, int channel, int gpio, bool pos, bool neg, u
     c.timer = &t;
     c.id = channel;
     c.gpio = gpio;
+    cap_trace("TRACE A gpio=%d mem=%d", c.gpio, *(volatile int*)&c.gpio);
     c.pos = pos;
     c.neg = neg;
     c.prescale = prescale;
+    cap_trace("TRACE B gpio=%d mem=%d", c.gpio, *(volatile int*)&c.gpio);
     c.level = gpio >= 0 ? hal_pin_level(gpio) : -1;
+    cap_trace("TRACE C gpio=%d mem=%d level=%d", c.gpio, *(volatile int*)&c.gpio, c.level);
     c.legacy = fn;
     c.legacy_user = user;
     c.enabled = true;
+    cap_trace("TRACE D gpio=%d mem=%d", c.gpio, *(volatile int*)&c.gpio);
     adopt_pin_pwm(c);
     cap_trace("TRACE legacy set index=%d used=%d gpio=%d enabled=%d pwm=%g size=%d", (int)(&c - &g_cap_chans[0][0]), (int)c.used, c.gpio, (int)c.enabled, c.pwm_freq, (int)sizeof(mcpwm_cap_channel_t));
     return true;
