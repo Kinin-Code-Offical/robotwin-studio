@@ -28,7 +28,7 @@ namespace RobotTwin.CoreSim.Automation
             "fixed", "flexible", "flight", "fmi_version", "focal_mm", "folder", "follow", "format", "formula", "fov_deg",
             "fps", "fqbn", "frames", "frequency", "friction", "from", "fx", "fy", "fz", "geometry", "ghost", "ghost_alpha",
             "gps", "gps_hz", "gps_outage", "gps_sigma", "grasp_max_m", "gravity", "grip_mm", "group", "head_friction",
-            "heading", "heat_hz", "height", "hex", "hide", "history", "hole_c", "hole_material", "host", "hours",
+            "heading", "heat_hz", "height", "hex", "hidden", "hide", "history", "hole_c", "hole_material", "host", "hours",
             "humidity", "id", "ignore", "imu", "index", "inputs", "instants", "jobs", "joint", "joints", "joints_topic",
             "keep_tools", "keep_velocity", "kind", "kinds", "kinetic", "language", "latency_s", "layer", "layers", "left",
             "length", "level", "lidar", "light", "limit_mm", "line", "liquid_hz", "load", "lock", "locked", "log",

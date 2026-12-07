@@ -21,11 +21,11 @@ namespace RobotTwin.CoreSim.Automation
     /// </summary>
     public sealed partial class ApiSession
     {
-        private static readonly string[] DocKinds = { "schematic", "pcb", "model", "scope", "material_curve", "ladder", "fbd" };
+        private static readonly string[] DocKinds = { "schematic", "pcb", "model", "scope", "material_curve", "ladder", "fbd", "drawing", "assembly" };
 
         private void AddDocMethods()
         {
-            Add("doc.render", "{kind: schematic|pcb|model|scope|material_curve|ladder|fbd, format?: svg|pdf|png, channels?[] (scope: the last analysis's), material? (material_curve), path?, page?, net?, part?, layers?[], side?: top|bottom, object? (model; ladder|fbd: the PLC), network? (fbd), view?: front|back|left|right|top|iso, width?, height?} → {kind, format, bytes, digest, path? | data, pages?, layers?, rungs?, networks?}", DocRender);
+            Add("doc.render", "{kind: schematic|pcb|model|scope|material_curve|ladder|fbd|drawing|assembly, format?: svg|pdf|png, channels?[] (scope: the last analysis's), material? (material_curve), path?, page?, net?, part?, layers?[], side?: top|bottom, object? (model, drawing; ladder|fbd: the PLC), network? (fbd), hidden? (drawing, assembly), objects?[] (assembly), exploded? 0…1 (assembly), view?: front|back|left|right|top|iso, width?, height?} → {kind, format, bytes, digest, path? | data, pages?, layers?, rungs?, networks?, scale?, sizes_mm?, items?}", DocRender);
         }
 
         private static readonly uint[] ScopeColours = { 0xBC4C00, 0x0969DA, 0x1A7F37, 0x8250DF, 0xBF3989, 0x57606A };
@@ -194,6 +194,48 @@ namespace RobotTwin.CoreSim.Automation
                     plc.Parameters.TryGetValue("language", out var language);
                     extra["object"] = plc.Name;
                     extra["language"] = language ?? CellParts.PlcStructuredText;
+                    bytes = format == "pdf" ? plot.Pdf() : Encoding.UTF8.GetBytes(plot.Svg());
+                    break;
+                }
+
+                case "drawing":
+                case "assembly":
+                {
+                    // [belge-goruntu-kalan] a part in three views and an isometric one, or the parts as an exploded view with their list
+                    if (format != "svg" && format != "pdf") Unsupported("svg or pdf");
+                    if (!(R is WorldRunner wr)) throw new ApiException(ApiException.Unsupported, "a drawing is made of a world: world.load one", "unsupported", "kind");
+                    VectorPlot plot;
+                    if (kind == "drawing")
+                    {
+                        var o = wr.ResolveObject(J.ReqStr(p, "object"));
+                        if (WorldDrawing.SurfaceOf(o, wr.Geometry) == null) throw new ApiException(ApiException.Unsupported, "'" + o.Name + "' has no surface to draw", "no_solid", "object") { Received = o.Name };
+                        var d = WorldDrawing.Part(o, wr.Geometry, J.Bool(p, "hidden", true));
+                        plot = d.Plot;
+                        extra["object"] = o.Name;
+                        extra["scale"] = WorldDrawing.ScaleText(d.Scale);
+                        extra["sizes_mm"] = new JsonObject { ["x"] = J.N(d.WidthMm), ["y"] = J.N(d.DepthMm), ["z"] = J.N(d.HeightMm) };
+                        extra["lines"] = d.Lines;
+                    }
+                    else
+                    {
+                        var names = J.StrList(p, "objects");
+                        var objects = names.Count > 0 ? names.Select(wr.ResolveObject).ToList()
+                            : wr.World.Objects.Where(o => o.Kind != WorldObjectKind.Empty && WorldDrawing.SurfaceOf(o, wr.Geometry) is { } m && (m.Bounds.Max - m.Bounds.Min).Length < 20).ToList();
+                        if (objects.Count == 0) throw new ApiException(ApiException.Unsupported, "the world has no parts to draw", "no_solid", "objects");
+                        double amount = J.Num(p, "exploded", 0, 1) ?? 1;
+                        var offsets = amount > 0
+                            ? ExplodedView.Offsets(wr.World, ExplodedView.Auto(wr.World, wr.Geometry, ExplodeLayout.Radial, new Mechanics.Vec3(0, 0, 1), only: objects.Select(o => o.Id).ToList()), amount, wr.Geometry)
+                            : new Dictionary<string, Mechanics.Vec3>();
+                        var a = WorldDrawing.Assembly(J.Str(p, "title") ?? "Assembly", objects, wr.Geometry, offsets, J.Bool(p, "hidden", false));
+                        plot = a.Plot;
+                        extra["items"] = new JsonArray(a.Items.Select(x => (JsonNode)new JsonObject
+                        {
+                            ["item"] = x.Item, ["name"] = x.Name, ["quantity"] = x.Quantity, ["material"] = x.Material, ["mass_g"] = J.N(x.MassKg * 1000),
+                            ["objects"] = new JsonArray(x.Objects.Select(id => (JsonNode)id).ToArray())
+                        }).ToArray());
+                        extra["lines"] = a.Lines;
+                    }
+
                     bytes = format == "pdf" ? plot.Pdf() : Encoding.UTF8.GetBytes(plot.Svg());
                     break;
                 }
