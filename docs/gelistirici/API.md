@@ -62,7 +62,7 @@ flowchart LR
 | `RobotWinStudio.exe --api 5555 [--world f.rwworld]` | Uygulamanın kendisi, pencere açmadan: dünya gövdeleri uygulamanın 3B modellerinden gelir (arayüzle birebir aynı fizik), ESP32 çizimleri uygulamanın MSVC ayarlarıyla derlenir. |
 | `RobotWinStudio.exe --bake-geometry f.rwworld [--out g.json]` | Uygulamanın gövde geometrisini dünyanın yanına yazar (`f.rwworld.geometry.json`); başsız araç onu kendiliğinden kullanır. |
 
-Ortak seçenekler: `--seed N`, `--no-firmware`, `--firmware-dir KLASÖR` (`builtin:` hex dosyaları için), `--host ADRES --allow-remote` (geri döngü dışı), `--token T`, `--workdir KLASÖR`. Aracı derlemek: `dotnet build tools/RobotWin.Headless -c Release` (çıktı `builds/RobotWin.Headless/Release/net10.0/`).
+Ortak seçenekler: `--seed N`, `--no-firmware`, `--firmware-dir KLASÖR` (`builtin:` hex dosyaları için), `--host ADRES --allow-remote` (geri döngü dışı), `--token T`, `--workdir KLASÖR`, `--compute auto|cpu|gpu` (analizin hava akışı ve ışınları nerede hesaplanır: Windows'ta uygulamadaki gibi Direct3D 11 ile GPU'da, başka yerde işlemcide; `--compute-info` aygıtı yazar). Aracı derlemek: `dotnet build tools/RobotWin.Headless -c Release` (çıktı `builds/RobotWin.Headless/Release/net10.0/`).
 
 Sunucu varsayılan olarak yalnızca `127.0.0.1` üzerinde dinler. Başka bir makineden erişim için `--host 0.0.0.0 --allow-remote --token GIZLI` kullanın; istemci ilk çağrıda `hello {"token": "GIZLI"}` göndermelidir.
 

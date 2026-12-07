@@ -28,6 +28,8 @@ Kullanım / usage:
                     (deney / experiment: runs.csv, summary.csv, report.md, experiment.json; 'progress n/total' on stdout)
   RobotWin.Headless --textconv FILE      (bir .rwproj/.rwworld/.rwanalysis metin olarak / a file as text, for git's textconv)
   RobotWin.Headless --diff OLD NEW [--json]   (iki sürüm arasında ne değişti / what changed; exit 1 when something did)
+  --compute auto|cpu|gpu   (analizlerin hava akışı ve ışınları / the analyses' airflow and rays; GPU: Direct3D 11 on Windows)
+  RobotWin.Headless --compute-info   (hangi aygıt / which device computes)
 
 --api 0 picks a free port; the line 'ROBOTWIN_API_READY port=<n> ... token=<t>' on stdout tells launchers it is listening.
 A client sends hello {""token"": t} first. Without --token a token is made for the run (--no-token: none, loopback only).
@@ -51,6 +53,22 @@ The API reads and writes files only inside --workdir (default: the current folde
             {
                 Console.WriteLine(Usage);
                 return args.Length == 0 ? 1 : 0;
+            }
+
+            // [per-gpu] the GPU as the app has it: Direct3D 11 compute on Windows (an analysis's airflow, its LiDAR and camera
+            // rays), the CPU elsewhere or without a card; --compute picks, an API call's device overrides it
+            if (OperatingSystem.IsWindows()) RobotTwin.CoreSim.Compute.GpuCompute.Provider = () => RobotWin.Studio.Render.GpuComputeDevice.TryCreate();
+            RobotTwin.CoreSim.Compute.GpuCompute.Preference = (Arg("--compute") ?? "auto") switch
+            {
+                "cpu" => RobotTwin.CoreSim.Compute.ComputeDevice.Cpu,
+                "gpu" => RobotTwin.CoreSim.Compute.ComputeDevice.Gpu,
+                _ => RobotTwin.CoreSim.Compute.ComputeDevice.Auto,
+            };
+            if (Flag("--compute-info"))
+            {
+                using var device = RobotTwin.CoreSim.Compute.GpuCompute.Open();
+                Console.WriteLine(device != null ? "gpu: " + device.Name : "cpu: " + (RobotTwin.CoreSim.Compute.GpuCompute.LastProblem.Length > 0 ? RobotTwin.CoreSim.Compute.GpuCompute.LastProblem : "chosen"));
+                return 0;
             }
 
             // [e-ayri-surec] an FMU in a process of its own: its calls on standard input, answers on standard output

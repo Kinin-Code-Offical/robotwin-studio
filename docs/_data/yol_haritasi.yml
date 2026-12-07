@@ -5015,7 +5015,7 @@ asamalar:
     durum: kismen
     kaynak: '16'
     dis: '13.14'
-    not: '7 Aralık: ortak altyapı (GpuCompute, Direct3D 11 hesap aygıtı) ve 3B hava akışı GPU''da. Analizin hava akışı Ayarlar → Hesap aygıtı ya da API''nin device''ıyla GPU''da; künyede aygıtın adı. 1 M hücrede adım CPU''da 12,8 ms, GPU''da tek tek 3,4 ms, toplu 1,2 ms (RTX 5070 Laptop); altı senaryoda CPU ile %0,1 içinde (CI''da WARP). Sahnenin ışınları da GPU''da (SceneRaysGpu): render.frame, analiz kareleri, ikiz, fark ve veri kümesinin derinlik, renk ve nokta bulutu kareleri; 1280 × 720 fabrika hücresinde derinlik 108 ms → 26 ms. Kalan: DFSPH''den sonra sıvı ve buhar. 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla).'
+    not: '7 Aralık: ortak altyapı (GpuCompute, Direct3D 11 hesap aygıtı) ve 3B hava akışı GPU''da. Analizin hava akışı Ayarlar → Hesap aygıtı ya da API''nin device''ıyla GPU''da; künyede aygıtın adı. 1 M hücrede adım CPU''da 12,8 ms, GPU''da tek tek 3,4 ms, toplu 1,2 ms (RTX 5070 Laptop); altı senaryoda CPU ile %0,1 içinde (CI''da WARP). Sahnenin ışınları da GPU''da (SceneRaysGpu): render.frame, analiz kareleri, ikiz, fark ve veri kümesinin derinlik, renk ve nokta bulutu kareleri; 1280 × 720 fabrika hücresinde derinlik 108 ms → 26 ms. Kalan: DFSPH''den sonra sıvı ve buhar. 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla). 7 Aralık (Ana oturum): başsız araç da GPU''da hesaplıyor: Windows''ta uygulamanın Direct3D 11 hesap aygıtı (analizin hava akışı, LiDAR ve kamera ışınları), başka yerde ya da kart yoksa işlemci; --compute auto|cpu|gpu, --compute-info. Kalan: DFSPH''den sonra sıvı ve buhar.'
   - id: per-render
     baslik: 3B çizim simülasyonun kopyasından
     ayrinti: GPU çizici bugün her karede WPF sahnesini okuyor (SceneMirror), bu iş arayüz iş parçacığında. Çizim kendi iş parçacığında, simülasyonun yayımladığı durumdan.
@@ -5536,14 +5536,14 @@ asamalar:
     ayrinti: 'Yük ve sınır koşullarına göre malzeme dağılımının optimizasyonu.'
     alan: FEM
     oncelik: P3
-    durum: kismen
+    durum: bitti
     tarih: 2026-12-07
     commit: 6a2e8298
     kanit: 'Parçanın kendi T10 ağında SIMP (yoğunluk süzgeci, Heaviside izdüşümü), dayanım analizinin topology türü; sonuç parçası en yoğun elemanlar. TopologyPartTests: konsol ızgara SIMP''in iki ağdan ötedeğerlemesine %3,2; parça kapalı, %38,9, aynı yükte yoğunlukların dediğinin %4 içinde. Kalan: arayüz.'
     kim: Fizik oturumu
     baglanti: gelistirici/tasarim/fizik-0.14.md
     dis: 'H B.8'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık (Test ve API oturumu): 2B SIMP (Analysis/Fem/Topology.cs: 88 satırlık kodun eleman rijitliği, duyarlılık ve yoğunluk süzgeci, OC güncellemesi, bant Cholesky), analysis.topology. Doğrulama: Andreassen ve diğ. 2011 Şekil 3, MBB 60×20, hacim 0,5, p 3, r_min 2,4: c 216,81 (duyarlılık) ve 233,71 (yoğunluk), iki ondalığa dek aynı. Kalan: 3B ve projenin parçalarının kendi geometrisinde (FEM ağında) optimizasyon, sonucun parçaya dönüştürülmesi (eşik, yüzey), uygulamada görünümü. 6 Aralık, 3B (Test ve API oturumu): Simp3D (top3d gibi: üç doğrulu altıyüzlü, 3B süzgeç konisi, OC), API''de nelz, z, fz. MBB levhası birim kalınlıkta 214,54 (yayımlanmış 2B 216,81, −%1,0); orta düzlemden yüklenen konsol ayna simetrik; düzgün şekil değiştirmede eleman tam. Kalan: projenin parçalarının kendi FEM ağında optimizasyon, sonucun parçaya dönüşmesi, uygulamada görünüm.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık (Test ve API oturumu): 2B SIMP (Analysis/Fem/Topology.cs: 88 satırlık kodun eleman rijitliği, duyarlılık ve yoğunluk süzgeci, OC güncellemesi, bant Cholesky), analysis.topology. Doğrulama: Andreassen ve diğ. 2011 Şekil 3, MBB 60×20, hacim 0,5, p 3, r_min 2,4: c 216,81 (duyarlılık) ve 233,71 (yoğunluk), iki ondalığa dek aynı. Kalan: 3B ve projenin parçalarının kendi geometrisinde (FEM ağında) optimizasyon, sonucun parçaya dönüştürülmesi (eşik, yüzey), uygulamada görünümü. 6 Aralık, 3B (Test ve API oturumu): Simp3D (top3d gibi: üç doğrulu altıyüzlü, 3B süzgeç konisi, OC), API''de nelz, z, fz. MBB levhası birim kalınlıkta 214,54 (yayımlanmış 2B 216,81, −%1,0); orta düzlemden yüklenen konsol ayna simetrik; düzgün şekil değiştirmede eleman tam. Kalan: projenin parçalarının kendi FEM ağında optimizasyon, sonucun parçaya dönüşmesi, uygulamada görünüm. 7 Aralık: parçanın kendi ağında optimizasyon ve sonuç parçası (Fizik oturumu, 6a2e8298); arayüz (Ana oturum): dayanım analizinde Topoloji türü, hacim oranı (kaydırıcı ve yazılır), korunan yüzler, ilerleme yüzdesi ve Durdur, Yoğunluk katmanı, uyumun yineleme grafiği, Parça olarak ekle.'
   - id: fsi
     baslik: 'Ayrıntılı CFD ile yapının çift yönlü bağlanması'
     ayrinti: 'Akış basıncı yapıyı şekillendirir, şekil değişimi akışı değiştirir; isteğe bağlı ve adım adım.'

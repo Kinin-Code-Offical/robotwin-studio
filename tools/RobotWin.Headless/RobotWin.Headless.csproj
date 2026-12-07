@@ -14,10 +14,18 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <TieredPGO>true</TieredPGO>
     <ServerGarbageCollection>false</ServerGarbageCollection>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\CoreSim\src\RobotTwin.CoreSim\RobotTwin.CoreSim.csproj" />
+  </ItemGroup>
+
+  <!-- [per-gpu] The app's Direct3D 11 compute device: the analyses' airflow and rays on the GPU here too (Windows; the CPU elsewhere). -->
+  <ItemGroup>
+    <PackageReference Include="Vortice.D3DCompiler" Version="3.8.3" />
+    <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
+    <Compile Include="..\..\Studio\RobotWin.Studio\Render\GpuComputeDevice.cs" Link="Linked\GpuComputeDevice.cs" />
   </ItemGroup>
 
   <!-- The app's built-in firmware ("builtin:xxx.hex") travels with the headless tool. -->

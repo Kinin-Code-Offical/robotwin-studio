@@ -68,7 +68,8 @@ flowchart LR
 | `RobotWinStudio.exe --bake-geometry f.rwworld [--out g.json]` | Writes the app's body geometry beside the world (`f.rwworld.geometry.json`); the headless tool picks it up automatically. |
 
 Common options: `--seed N`, `--no-firmware`, `--firmware-dir DIR` (for `builtin:` hex files),
-`--host ADDR --allow-remote` (non-loopback), `--token T`, `--workdir DIR`. Build the tool with
+`--host ADDR --allow-remote` (non-loopback), `--token T`, `--workdir DIR`, `--compute auto|cpu|gpu` (where an analysis's airflow and
+rays run: the GPU through Direct3D 11 on Windows, as in the app; the CPU elsewhere; `--compute-info` names the device). Build the tool with
 `dotnet build tools/RobotWin.Headless -c Release` (output in `builds/RobotWin.Headless/Release/net10.0/`).
 
 **In a container.** The repository's `Dockerfile` builds the headless tool for Linux x64 on its own .NET:
