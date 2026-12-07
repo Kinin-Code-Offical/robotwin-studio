@@ -363,10 +363,25 @@ namespace RobotWin.Studio.Simulation
             while (true)
             {
                 // The lock is not fair: a UI thread asking for it goes first.
+                // [per-kilit] The UI holds it a fraction of a millisecond a frame; the simulation thread spins for it rather
+                // than sleeping in the kernel, whose wake-up cost more than the hold itself. Measured side by side under the
+                // same load (another session's tests on the machine): the servo arm ran ×0.78–0.79 real time against ×0.69.
                 long asked = Stopwatch.GetTimestamp();
-                while (_uiWaiting) Thread.Yield();
+                var spin = new SpinWait();
+                while (_uiWaiting) spin.SpinOnce(-1);
                 bool behind = false, any;
-                Monitor.Enter(Gate);
+                while (!Monitor.TryEnter(Gate))
+                {
+                    // past a frame's worth of spinning, the UI is doing something long (a rebuild): sleep in the lock instead
+                    if (Stopwatch.GetTimestamp() - asked > Stopwatch.Frequency / 250)
+                    {
+                        Monitor.Enter(Gate);
+                        break;
+                    }
+
+                    spin.SpinOnce(-1);
+                }
+
                 long got = Stopwatch.GetTimestamp();
                 Interlocked.Add(ref _simWaitTicks, got - asked);
                 try
