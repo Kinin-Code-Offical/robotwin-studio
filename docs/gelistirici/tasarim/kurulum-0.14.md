@@ -87,3 +87,17 @@ Uygulama, başsız araç ve kurulum programı `win-arm64` için de derlenir.
 - Kurulum programı (x64; ARM64'te öykünmeyle) bileşenleri düz kimlikleriyle sunar. `IsWow64Process2` makinenin ARM64 olduğunu söylerse `-arm64` yapısını alır. `install.json`, onarım, fark paketleri ve uygulamadaki bileşen listesi düz kimliği görür.
 - `/ARCH=x64|arm64` başka bir mimarinin bileşenlerini kurar. Yapım betiği bununla iki kez denetler: ARM64 kurulumunda her dosya ARM64 yapısından gelir, `RobotWinStudio.exe` ARM64 programıdır.
 - ARM64 .NET'i, x64'teki gibi makinenin değil, aynı sürümün Microsoft'tan indirilen iki zip'idir: çalışma zamanı (host ve NETCore.App) ve Windows Desktop çatısı.
+
+**Son farklar (7 Aralık 2026).**
+
+- ESP32'nin eski MCPWM yakalaması ARM64'te kenar görmüyordu. Neden MSVC'nin ARM64 eniyileyicisi (19.44 ve 19.52, /O2): `x = T{};`
+  sıfırlamasından sonraki alan yazmalarını sıfırlamanın 32 baytlık `stp q, q` yazmasının önüne alıyordu, sıfırlama onları
+  siliyordu. HAL'daki 23 kayıt sıfırlaması satır içine alınmayan `rw::renew`'dan geçiyor; bütün HAL ARM64 için derlenip
+  makine kodu bu kalıp için tarandı.
+- ARM64 denetiminin tamamı geçiyor: Studio testleri 293/293, çekirdek testleri 306 (38'i atlanır), çizim testi, öz denetim.
+- **x64 FMU'lar.** ARM64 bir süreç x64 DLL yükleyemez. FMU'nun ikilisi artık PE başlığındaki makine koduna göre seçilir:
+  FMI 3.0'ın `aarch64-windows`'u ya da `x86_64-windows`'u, FMI 2.0'ın `win64`'ü. ARM64'te yalnız x64 ikilisi olan bir FMU
+  x64 FMU sunucusunda çalışır (`RobotWin.Headless --fmu-sandbox`, win-x64 için kendi .NET'iyle yayımlanmış, Windows
+  öykünmeyle çalıştırır). ARM64 kurulumu onu `x64host\` klasöründe taşır; yapım betiği programın x64 olduğunu denetler.
+  ARM64 denetimi sunucuyu yayımlayıp x64'e derlenmiş bir FMU'yu çalıştırır, aynı FMU'nun ARM64 yapısıyla adım adım
+  karşılaştırır (`FmuSandboxTests.AnX64FmuRunsInTheX64HostOnArm64`).

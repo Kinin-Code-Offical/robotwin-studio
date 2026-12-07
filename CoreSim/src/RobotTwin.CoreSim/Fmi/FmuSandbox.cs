@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 
 namespace RobotTwin.CoreSim.Fmi
@@ -45,6 +46,23 @@ namespace RobotTwin.CoreSim.Fmi
 
         public int IntegrityLevel => _dead ? -1 : SandboxSecurity.IntegrityLevel(_process);
 
+        /// <summary>[kurulum-arm64] The x64 FMU host on Windows on ARM; null: x64host\ beside this program, or ROBOTWIN_HEADLESS_X64.</summary>
+        public static string? X64HostPath { get; set; }
+
+        /// <summary>
+        /// [kurulum-arm64] The host for an FMU built for <paramref name="processor"/>: on an ARM64 PC an x64 binary needs the
+        /// x64 host (RobotWin.Headless published for win-x64, which the ARM64 install carries in x64host\); otherwise this
+        /// process's own (<see cref="FindHost()"/>).
+        /// </summary>
+        public static string? FindHost(Architecture processor)
+        {
+            if (processor == RuntimeInformation.ProcessArchitecture) return FindHost();
+            if (processor != Architecture.X64) return null;
+            foreach (var c in new[] { X64HostPath, Environment.GetEnvironmentVariable("ROBOTWIN_HEADLESS_X64"), Path.Combine(AppContext.BaseDirectory, "x64host", "RobotWin.Headless.exe") })
+                if (!string.IsNullOrEmpty(c) && File.Exists(c)) return c;
+            return null;
+        }
+
         public static string? FindHost()
         {
             foreach (var c in new[] { HostPath, Environment.GetEnvironmentVariable("ROBOTWIN_HEADLESS"), Path.Combine(AppContext.BaseDirectory, "RobotWin.Headless.exe"),
@@ -53,10 +71,15 @@ namespace RobotTwin.CoreSim.Fmi
             return null;
         }
 
-        public SandboxedFmuInstance(FmuArchive fmu, byte[] packed, string instanceName)
+        public SandboxedFmuInstance(FmuArchive fmu, byte[] packed, string instanceName) : this(fmu, packed, instanceName, null)
+        {
+        }
+
+        /// <param name="host">[kurulum-arm64] The host program to start (the x64 one for an x64 FMU on ARM64); null: <see cref="FindHost()"/>.</param>
+        public SandboxedFmuInstance(FmuArchive fmu, byte[] packed, string instanceName, string? host)
         {
             Description = fmu.Description;
-            string host = FindHost() ?? throw new FileNotFoundException("the FMU host (RobotWin.Headless) is not here");
+            host ??= FindHost() ?? throw new FileNotFoundException("the FMU host (RobotWin.Headless) is not here");
             _copy = Path.Combine(Path.GetTempPath(), "robotwin-fmu-" + Guid.NewGuid().ToString("N") + ".fmu");
             File.WriteAllBytes(_copy, packed);
             // [e-ayri-surec] where low integrity is to be had, the host lowers itself and unpacks the FMU where low processes write

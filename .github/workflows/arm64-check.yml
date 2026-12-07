@@ -86,11 +86,16 @@ jobs:
           Get-Content selftest.txt
           if ($p.ExitCode -ne 0) { exit 1 }
 
+      - name: The x64 FMU host (an FMU with only an x64 binary runs in it, emulated)
+        continue-on-error: true
+        run: dotnet publish tools/RobotWin.Headless/RobotWin.Headless.csproj -c Release -r win-x64 --self-contained true -p:DebugType=None -o builds/x64host
+
       - name: Core tests (sensing, mechanics, circuits, firmware; the heavy physics stays on x64)
         id: core
         continue-on-error: true
         env:
           RW_CAP_TRACE: ${{ inputs.core_filter != '' && '1' || '0' }}   # the MCPWM capture's steps on the serial output of a test asked for
+          ROBOTWIN_HEADLESS_X64: ${{ github.workspace }}\builds\x64host\RobotWin.Headless.exe   # [kurulum-arm64] FmuSandboxTests
         run: dotnet test CoreSim/tests/RobotTwin.CoreSim.Tests/RobotTwin.CoreSim.Tests.csproj -c Release --logger "console;verbosity=normal" --filter "${{ inputs.core_filter != '' && inputs.core_filter || 'FullyQualifiedName~Sensing|FullyQualifiedName~Camera|FullyQualifiedName~Analog|FullyQualifiedName~Avr|FullyQualifiedName~Esp32|FullyQualifiedName~Occt|FullyQualifiedName~Step|FullyQualifiedName~Fmu' }}"
 
       - name: Result

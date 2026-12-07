@@ -36,13 +36,13 @@ namespace RobotTwin.CoreSim.Tests
         private static readonly Lazy<byte[]> Ball3 = new Lazy<byte[]>(() => Build("ball3", "x86_64-windows"));   // [fmi3] [fmi-me]
 
         /// <summary>A test FMU: its C source compiled with MSVC and packed with its description, as an FMU is shipped.</summary>
-        internal static byte[] Build(string name, string platform = "win64")
+        internal static byte[] Build(string name, string platform = "win64", string? vcvars = null)
         {
             string fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures", "fmu");
             string dir = Path.Combine(Path.GetTempPath(), "robotwin-fmu-build-" + Guid.NewGuid().ToString("N").Substring(0, 8));
             Directory.CreateDirectory(dir);
             File.Copy(Path.Combine(fixtures, name + ".c"), Path.Combine(dir, name + ".c"));
-            var env = Esp32Toolchain.GetEnvironment(Esp32Toolchain.FindVcVars(null)!, new StringBuilder());
+            var env = Esp32Toolchain.GetEnvironment(vcvars ?? Esp32Toolchain.FindVcVars(null)!, new StringBuilder());   // [kurulum-arm64] vcvars: another target
             int exit = Esp32Toolchain.Run(env, "cl.exe", $"/nologo /O2 /LD {name}.c /Fe:{name}.dll", dir, out string output);
             Assert.True(exit == 0, output);
             using var ms = new MemoryStream();

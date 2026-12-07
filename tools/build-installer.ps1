@@ -80,6 +80,11 @@ if (-not $NoArm64) {
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish (win-arm64) başarısız" }
     $appArm = Join-Path $parts "app-arm64"
     Move-Item $publishArm $appArm
+    # [kurulum-arm64] an FMU whose only binary is x64 cannot be loaded by the ARM64 app: it runs in this x64 host, which
+    # Windows runs emulated (Fmi/FmuSandbox.cs FindHost(X64)); self-contained, as the install's .NET is ARM64's
+    dotnet publish "$root\tools\RobotWin.Headless\RobotWin.Headless.csproj" -c Release -r win-x64 --self-contained true `
+        -p:Version=$Version -p:DebugType=None -o (Join-Path $appArm "x64host") | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw "dotnet publish (x64 FMU sunucusu) başarısız" }
     $occtArmIn = Join-Path $appArm "occt"
     if (Test-Path $occtArmIn) {
         $occtArm = Join-Path $parts "occt-arm64"
@@ -349,6 +354,14 @@ if (-not $NoCheck) {
         $exeBytes = [IO.File]::ReadAllBytes((Join-Path $check "RobotWinStudio.exe"))
         $machine = [BitConverter]::ToUInt16($exeBytes, [BitConverter]::ToInt32($exeBytes, 0x3C) + 4)
         if (($arch -eq "arm64") -ne ($machine -eq 0xAA64)) { throw ("Denetim ({0}): RobotWinStudio.exe 0x{1:X4}" -f $arch, $machine) }
+        if ($arch -eq "arm64") {
+            # [kurulum-arm64] the x64 FMU host beside it, an x64 program
+            $hostExe = Join-Path $check "x64host\RobotWin.Headless.exe"
+            if (-not (Test-Path $hostExe)) { throw "Denetim (arm64): x64host\RobotWin.Headless.exe kurulmadı" }
+            $hb = [IO.File]::ReadAllBytes($hostExe)
+            $hm = [BitConverter]::ToUInt16($hb, [BitConverter]::ToInt32($hb, 0x3C) + 4)
+            if ($hm -ne 0x8664) { throw ("Denetim (arm64): x64host\RobotWin.Headless.exe 0x{0:X4}" -f $hm) }
+        }
         "  {0}: {1} dosya doğru kuruldu ({2:N0} MB)" -f $arch, $count, (((Get-ChildItem $check -Recurse -File | Measure-Object -Property Length -Sum).Sum) / 1MB) | Write-Host
         Remove-Item -Recurse -Force $check
     }

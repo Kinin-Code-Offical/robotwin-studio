@@ -21,6 +21,20 @@ namespace RobotTwin.CoreSim.Tests
     }
 
     /// <summary>
+    /// [kurulum-arm64] Runs on Windows on ARM where MSVC's x64 cross compiler and the x64 FMU host (ROBOTWIN_HEADLESS_X64,
+    /// the ARM64 check publishes it) are there.
+    /// </summary>
+    public sealed class X64HostFactAttribute : FactAttribute
+    {
+        public X64HostFactAttribute()
+        {
+            if (System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture != System.Runtime.InteropServices.Architecture.Arm64) Skip = "Yalnız ARM64'te.";
+            else if (FmuSandboxTests.X64VcVars == null) Skip = "MSVC'nin x64 derleyicisi yok.";
+            else if (SandboxedFmuInstance.FindHost(System.Runtime.InteropServices.Architecture.X64) == null) Skip = "x64 FMU sunucusu yok (ROBOTWIN_HEADLESS_X64).";
+        }
+    }
+
+    /// <summary>
     /// [e-ayri-surec] An FMU in a process of its own: it gives what it gives in this process, and when its binary crashes
     /// that FMU stops — its outputs let go, the event fmu_crashed — while the circuit and this process go on.
     /// </summary>
@@ -29,6 +43,43 @@ namespace RobotTwin.CoreSim.Tests
         private readonly ITestOutputHelper _out;
 
         public FmuSandboxTests(ITestOutputHelper output) => _out = output;
+
+        /// <summary>[kurulum-arm64] MSVC's environment for x64 code beside this machine's own (the ARM64 host's cross compiler).</summary>
+        internal static string? X64VcVars =>
+            RobotTwin.CoreSim.Firmware.Esp32.Esp32Toolchain.FindVcVars(null) is { } own && Path.Combine(Path.GetDirectoryName(own)!, "vcvarsarm64_amd64.bat") is var x64 && File.Exists(x64) ? x64 : null;
+
+        /// <summary>
+        /// [kurulum-arm64] On Windows on ARM an FMU with only an x64 binary cannot be loaded here: it runs in the x64 FMU host,
+        /// emulated, and gives what the same FMU built for ARM64 gives in this process.
+        /// </summary>
+        [X64HostFact]
+        public void AnX64FmuRunsInTheX64HostOnArm64()
+        {
+            var native = FmuArchive.Open(FmuTests.Build("lowpass"));
+            var emulated = FmuArchive.Open(FmuTests.Build("lowpass", vcvars: X64VcVars));
+            Assert.Equal(System.Runtime.InteropServices.Architecture.Arm64, FmuArchive.MachineOf(native.BinaryPath!));
+            Assert.Null(emulated.BinaryPath);
+            Assert.Equal(System.Runtime.InteropServices.Architecture.X64, FmuArchive.MachineOf(emulated.BinaryFor(System.Runtime.InteropServices.Architecture.X64)!));
+            Assert.True(FmuInstance.NeedsX64Host(emulated));
+            var u = native.Description.Find("u")!;
+            var y = native.Description.Find("y")!;
+            using var here = FmuInstance.Open(native, "here");
+            using var apart = FmuInstance.OpenForCircuit(emulated, "apart");
+            var sandboxed = Assert.IsType<SandboxedFmuInstance>(apart);
+            Assert.NotEqual(Process.GetCurrentProcess().Id, sandboxed.ProcessId);
+            here.Initialise(0);
+            apart.Initialise(0);
+            for (int k = 0; k < 50; k++)
+            {
+                here.Set(u, 1.0);
+                apart.Set(u, 1.0);
+                here.Step(0.001);
+                apart.Step(0.001);
+                Assert.Equal(here.Get(y), apart.Get(y), 12);
+            }
+
+            _out.WriteLine($"x64 host {SandboxedFmuInstance.FindHost(System.Runtime.InteropServices.Architecture.X64)}: y = {apart.Get(y):R}");
+        }
 
         internal static string Host => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "RobotWin.Headless", "Release", "net10.0", "RobotWin.Headless.exe"));
 

@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 
 namespace RobotTwin.CoreSim.Fmi
@@ -27,15 +28,61 @@ namespace RobotTwin.CoreSim.Fmi
 
         public FmuDescription Description { get; }
 
-        /// <summary>The binary for 64-bit Windows (co-simulation, else [fmi-me] model exchange), or null when the FMU has none.</summary>
-        public string? BinaryPath
+        /// <summary>
+        /// The binary this process can load (co-simulation, else [fmi-me] model exchange), or null when the FMU has none for
+        /// its processor.
+        /// </summary>
+        public string? BinaryPath => BinaryFor(RuntimeInformation.ProcessArchitecture);
+
+        /// <summary>
+        /// [kurulum-arm64] The FMU's 64-bit Windows binary for a processor: FMI 3.0's aarch64-windows or x86_64-windows, FMI
+        /// 2.0's win64, each taken only when its machine code is that processor's (its PE header says): an x64 binary cannot
+        /// be loaded by an ARM64 process, which runs it in the x64 FMU host instead (Fmi/Fmu3Instance.cs, FmuInstance).
+        /// </summary>
+        public string? BinaryFor(Architecture processor)
         {
-            get
+            if (Description.BinaryId.Length == 0) return null;
+            foreach (string platform in Description.IsFmi3 ? new[] { "aarch64-windows", "x86_64-windows" } : new[] { "win64" })
             {
-                if (Description.BinaryId.Length == 0) return null;
-                // [fmi3] FMI 3.0 names the platform x86_64-windows; 2.0 win64
-                string path = Path.Combine(Folder, "binaries", Description.IsFmi3 ? "x86_64-windows" : "win64", Description.BinaryId + ".dll");
-                return File.Exists(path) ? path : null;
+                string path = Path.Combine(Folder, "binaries", platform, Description.BinaryId + ".dll");
+                if (File.Exists(path) && MachineOf(path) == processor) return path;
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// [kurulum-arm64] The processor a Windows DLL is built for, from its PE header (x64, ARM64, x86; ARM64EC counts as
+        /// x64, which loads it), or null when it is none of them or not a DLL.
+        /// </summary>
+        public static Architecture? MachineOf(string dll)
+        {
+            try
+            {
+                using var file = File.OpenRead(dll);
+                using var r = new BinaryReader(file);
+                if (file.Length < 0x40 || r.ReadUInt16() != 0x5A4D) return null;   // MZ
+                file.Position = 0x3C;
+                int pe = r.ReadInt32();
+                if (pe <= 0 || pe + 6 > file.Length) return null;
+                file.Position = pe;
+                if (r.ReadUInt32() != 0x00004550) return null;   // PE\0\0
+                return r.ReadUInt16() switch
+                {
+                    0x8664 => Architecture.X64,
+                    0xA641 => Architecture.X64,
+                    0xAA64 => Architecture.Arm64,
+                    0x014C => Architecture.X86,
+                    _ => (Architecture?)null,
+                };
+            }
+            catch (IOException)
+            {
+                return null;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return null;
             }
         }
 
