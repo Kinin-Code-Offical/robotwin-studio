@@ -73,6 +73,11 @@ namespace RobotWin.Studio.Editor
 
             _box.PreviewTextInput += (_, e) => _typed = e.Text;
             _box.TextChanged += (_, _) => AfterTyping();
+            // an undo or a redo moves the text under the list: it closes rather than follow to another name
+            _box.PreviewKeyDown += (_, e) =>
+            {
+                if (Keyboard.Modifiers == ModifierKeys.Control && (e.Key == Key.Z || e.Key == Key.Y)) CloseAll();
+            };
             // Focus moving to another control closes the list; so does the window going to the background (a popup would
             // otherwise float over other programs).
             _box.LostKeyboardFocus += (_, e) =>

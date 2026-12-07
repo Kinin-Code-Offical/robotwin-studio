@@ -129,6 +129,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The code editor's right-click menu was the system's, light in a dark theme with only cut, copy and paste:** it is the editor's own now (undo, redo, cut, copy, paste, select all, find, find and replace, toggle line comment), its keys as set. Find from the menu leaves the keys in the find box; Esc closes an open completion list before the find bar; an undo closes the list instead of moving it to another name.
+- **File › Recent listed four alike "Dünya.rwworld":** a name met more than once shows its project folder before it.
 - **An assembly's row in a world's tree had no right-click menu:** it gives its own now (show or hide its parts, open it, update it from its project, fit it to the view, unlink, remove), the whole assembly picked as a left click does.
 - **After a menu command that rebuilt its row (remove, delete, fold) the keyboard went nowhere:** Ctrl+Z and the other keys did nothing until a click; the page takes the keys again when a menu closes.
 - **The startup splash could stay over the studio as a see-through ghost taking its clicks** when its fade did not finish (its window moved or resized while it showed): it closes anyway.

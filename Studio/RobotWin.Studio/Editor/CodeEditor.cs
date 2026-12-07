@@ -109,6 +109,47 @@ namespace RobotWin.Studio.Editor
             _box.PreviewTextInput += OnCloseBrace;
             _box.SizeChanged += (_, _) => Redraw();
             InitCompletion();   // [code] Editor/CodeEditor.Completion.cs
+            // the TextBox's own menu was the system's (light in a dark theme, only cut, copy and paste): the editor's own,
+            // its keys as the user set them
+            _box.ContextMenu = new ContextMenu();
+            _box.ContextMenuOpening += (_, _) => FillMenu(_box.ContextMenu);
+        }
+
+        private void FillMenu(ContextMenu menu)
+        {
+            menu.Items.Clear();
+            string Keys(string id, string fallback) => Shell.Shortcuts.All.FirstOrDefault(c => c.Id == id)?.Keys ?? fallback;
+            void Add(string header, string keys, Action click, bool enabled = true, bool ownFocus = false)
+            {
+                var m = new MenuItem { Header = header, InputGestureText = keys, IsEnabled = enabled };
+                m.Click += (_, _) =>
+                {
+                    if (!ownFocus)
+                    {
+                        click();
+                        _box.Focus();
+                        return;
+                    }
+
+                    // the find bar takes the keys: after the menu has given them back to the code, not before
+                    Dispatcher.BeginInvoke(click, System.Windows.Threading.DispatcherPriority.Input);
+                };
+                menu.Items.Add(m);
+            }
+
+            bool selected = _box.SelectionLength > 0;
+            Add("Geri al", "Ctrl+Z", () => _box.Undo(), _box.CanUndo);
+            Add("Yinele", "Ctrl+Y", () => _box.Redo(), _box.CanRedo);
+            menu.Items.Add(new Separator());
+            Add("Kes", "Ctrl+X", () => _box.Cut(), selected && !_box.IsReadOnly);
+            Add("Kopyala", "Ctrl+C", () => _box.Copy(), selected);
+            Add("Yapıştır", "Ctrl+V", () => _box.Paste(), !_box.IsReadOnly && Clipboard.ContainsText());
+            Add("Tümünü seç", "Ctrl+A", () => _box.SelectAll());
+            menu.Items.Add(new Separator());
+            Add("Bul", Keys("kod.bul", "Ctrl+F"), () => OpenFind(false), ownFocus: true);
+            Add("Bul ve değiştir", Keys("kod.degistir", "Ctrl+H"), () => OpenFind(true), !_box.IsReadOnly, ownFocus: true);
+            menu.Items.Add(new Separator());
+            Add("Yorum satırı yap / kaldır", "Ctrl+/", ToggleComment, !_box.IsReadOnly);
         }
 
         public event EventHandler? TextChanged;

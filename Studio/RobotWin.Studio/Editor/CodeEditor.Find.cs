@@ -48,7 +48,7 @@ namespace RobotWin.Studio.Editor
                 return true;
             }
 
-            if (key == Key.Escape && FindOpen && mods == ModifierKeys.None)
+            if (key == Key.Escape && FindOpen && mods == ModifierKeys.None && !_listPopup.IsOpen && !_sigPopup.IsOpen)   // an open list closes first
             {
                 CloseFind();
                 return true;

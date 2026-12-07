@@ -123,10 +123,15 @@ namespace RobotWin.Studio
             m.Items.Add(Item("_Aç…", "Ctrl+O", () => OnOpen(this, new RoutedEventArgs())));
             var recent = Sub("Son açılanlar");
             var files = RecentFiles.Load().ToList();
+            // four "Dünya.rwworld" told nothing apart: a name met twice goes with its folder (the project's)
+            var twice = new System.Collections.Generic.HashSet<string>(files.GroupBy(f => Path.GetFileName(f), StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key), StringComparer.OrdinalIgnoreCase);
             foreach (var path in files)
             {
                 var p = path;
-                var it = Item(Path.GetFileName(path), null, () => OpenFile(p));
+                string name = Path.GetFileName(path);
+                string? folder = Path.GetFileName(Path.GetDirectoryName(path) ?? string.Empty);
+                if (twice.Contains(name) && !string.IsNullOrEmpty(folder)) name = folder + " › " + name;
+                var it = Item(name.Replace("_", "__"), null, () => OpenFile(p));
                 it.ToolTip = path;
                 recent.Items.Add(it);
             }
