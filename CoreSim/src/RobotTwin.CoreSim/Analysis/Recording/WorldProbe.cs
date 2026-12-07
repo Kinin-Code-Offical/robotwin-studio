@@ -47,14 +47,28 @@ namespace RobotTwin.CoreSim.Analysis.Recording
         // between frames kept by the physics, Sandbox/WorldPhysics.Impacts.cs)
         private const int MostTouches = 64;
         private double _contactEvery, _nextContactAt = double.NegativeInfinity;
+
+        /// <summary>[r-simulasyon] When the next contact frame is due, kept in a checkpoint so a resumed record takes them at the same times.</summary>
+        public (double Every, double Next) ContactClock
+        {
+            get => (_contactEvery, _nextContactAt);
+            set => _nextContactAt = value.Next;   // the period is found again on the first frame (and the impacts kept from then)
+        }
         private readonly List<(string BodyId, double Force, Vec3 Point)> _impacts = new List<(string, double, Vec3)>();
         private readonly Dictionary<string, List<ContactTrack.Touch>> _restingTouches = new Dictionary<string, List<ContactTrack.Touch>>();
         private readonly HashSet<string> _loadBodies;
         private Channel? _ke, _pe, _et, _nc, _pc, _pen, _drift;
         private readonly Dictionary<string, Channel> _signals = new Dictionary<string, Channel>(StringComparer.Ordinal);
 
-        public WorldProbe(IProbeSource runner, AnalysisSettings settings, AnalysisResult result, IEnumerable<string> loadBodies)
+        /// <summary>
+        /// [r-simulasyon] A probe that writes only its channels (the dense record of an event's window): the serial lines,
+        /// the events, the loads, the contacts, the machines' and sensors' records and the firmware taps stay the main probe's.
+        /// </summary>
+        private readonly bool _channelsOnly;
+
+        public WorldProbe(IProbeSource runner, AnalysisSettings settings, AnalysisResult result, IEnumerable<string> loadBodies, bool channelsOnly = false)
         {
+            _channelsOnly = channelsOnly;
             _runner = runner;
             _settings = settings;
             _result = result;
@@ -348,13 +362,19 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                 _store.Set(_pc!, scene.PeakContactForce);
                 _store.Set(_pen!, scene.CurrentPenetration);
                 _store.Set(_drift!, scene.CurrentJointDrift);
-                RecordLoads(scene, t);
-                RecordContacts(t);
+                if (!_channelsOnly)
+                {
+                    RecordLoads(scene, t);
+                    RecordContacts(t);
+                }
             }
 
-            SampleMachines();   // [analysis]
-            SampleLinks();   // [r-eksikler]
-            SampleSensors();   // [r-sensor] Analysis/Recording/WorldProbe.Sensors.cs
+            if (!_channelsOnly)
+            {
+                SampleMachines();   // [analysis]
+                SampleLinks();   // [r-eksikler]
+                SampleSensors();   // [r-sensor] Analysis/Recording/WorldProbe.Sensors.cs
+            }
 
             var sim = _runner.Simulator;
             if (sim != null)
@@ -383,6 +403,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                 foreach (var (node, ch) in _nodes) _store.Set(ch, sim.NodeVoltage(node));
             }
 
+            if (_channelsOnly) return;
             foreach (var kv in _runner.TakeSerial())
             {
                 if (kv.Value.Length > 0) _result.Serial.Add(new SerialLine { Time = t, Board = kv.Key, Text = kv.Value });

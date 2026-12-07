@@ -711,6 +711,31 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             return fixedDof;
         }
 
+        /// <summary>[r-simulasyon] The next solve starts from zero, not from the last solution (a block of instants on its own).</summary>
+        public void ColdStart() => _lastU = null;
+
+        /// <summary>
+        /// [r-simulasyon] The stiffness factored now for the held components a load case with (or without) inertia relief uses,
+        /// so every solve after is direct — the same answer whatever was solved before it. False when it does not factor (then
+        /// the solves go by conjugate gradients, from where the last one ended).
+        /// </summary>
+        public bool PrepareDirect(bool inertiaRelief, CancellationToken cancel = default)
+        {
+            if (Stiffness == null) Assemble(cancel);
+            var k = Stiffness!;
+            var fixedDof = inertiaRelief && !HasUserSupports ? ThreeTwoOne() : Fixed;
+            if (!(ReferenceEquals(_factorOf, k) && Same(_factorFixed, fixedDof)))
+            {
+                _factor = SkylineCholesky.TryFactor(k, fixedDof, cancel);
+                _factorOf = k;
+                _factorFixed = (bool[])fixedDof.Clone();
+                _seenOf = k;
+                _seenFixed = (bool[])fixedDof.Clone();
+            }
+
+            return _factor != null;
+        }
+
         public FemSolution Solve(FemLoadCase lc, CancellationToken cancel = default)
         {
             if (Stiffness == null) Assemble(cancel);

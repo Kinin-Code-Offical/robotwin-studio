@@ -49,6 +49,34 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
+        public void ARenderCarriedOnFromItsCheckpointIsTheSameRecord()
+        {
+            // [r-simulasyon] analysis.run writes its checkpoint as it goes; analysis.resume carries it on to the same record
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{\"example\":\"empty\"}");
+            Ok(s, "world.edit", "{\"ops\":[{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.05,0.05,0.05],\"position\":[0,0,0.3],\"name\":\"Kutu\"}]}");
+            string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "rw-api-ck-" + Guid.NewGuid().ToString("N") + ".rwanalysis");
+            try
+            {
+                string json = "{\"seconds\":0.3,\"accuracy\":\"fast\",\"rate\":100,\"cores\":2,\"record\":{\"dense_window_s\":0.02,\"dense_factor\":5},\"checkpoint\":{\"path\":\"" + path.Replace("\\", "\\\\") + "\",\"every_s\":0.1}}";
+                var run = Ok(s, "analysis.run", json);
+                Assert.True(System.IO.File.Exists(path), "the checkpoint written");
+                var resumed = Ok(s, "analysis.resume", "{\"path\":\"" + path.Replace("\\", "\\\\") + "\"}");
+                Assert.Equal((int)run["samples"]!, (int)resumed["samples"]!);
+                Assert.Equal((string)run["provenance"]!["results_sha256"]!, (string)resumed["provenance"]!["results_sha256"]!);
+
+                // another world does not take it
+                Ok(s, "world.edit", "{\"ops\":[{\"op\":\"add_body\",\"shape\":\"sphere\",\"size\":[0.02,0.02,0.02],\"position\":[0.2,0,0.2]}]}");
+                Assert.Equal("invalid_param", Reason(s, "analysis.resume", "{\"path\":\"" + path.Replace("\\", "\\\\") + "\"}"));
+                Assert.Equal("invalid_param", Reason(s, "analysis.run", "{\"record\":{\"dense_windw_s\":0.1}}"));
+            }
+            finally
+            {
+                System.IO.File.Delete(path);
+            }
+        }
+
+        [Fact]
         public void TheRendersReportsComeThroughTheApi()
         {
             using var s = new ApiSession();

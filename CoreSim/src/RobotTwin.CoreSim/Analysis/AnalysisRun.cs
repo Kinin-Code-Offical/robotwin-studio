@@ -41,11 +41,55 @@ namespace RobotTwin.CoreSim.Analysis
         /// <summary>[avr-basliksiz] The same for an Uno's or a Nano's sketch that came as source only ((sketch, FQBN) → HEX).</summary>
         public static Func<string, string, string?>? AvrBuilder { get; set; }
 
+        /// <summary>
+        /// [r-simulasyon] The world and the settings as a digest: a checkpoint carries it and is refused for another world or
+        /// other settings (the cores and the checkpoint's own period left out: they change nothing in the result).
+        /// </summary>
+        public static string Digest(WorldDocument world, AnalysisSettings s)
+        {
+            var settings = s.ToJson();
+            settings.Remove("cores");
+            settings.Remove("checkpoint_every");
+            string text = System.Text.Json.JsonSerializer.Serialize(world, RobotTwin.CoreSim.Formats.RobotWinFormats.Json) + "\n" + settings.ToJsonString()
+                          + "\n" + (s.Inputs?.Count ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            using var sha = System.Security.Cryptography.SHA256.Create();
+            return BitConverter.ToString(sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(text))).Replace("-", string.Empty);
+        }
+
+        /// <summary>
+        /// [r-simulasyon] A render carried on from its checkpoint: the world run again with the same seed, unrecorded, to the
+        /// checkpoint's sample (deterministic: the same steps), then recorded on into the checkpoint's record; written again as
+        /// it goes. A checkpoint of another world or other settings is refused. <paramref name="inputs"/>: the live run's inputs
+        /// when the render replayed them (they are not in the settings' file).
+        /// </summary>
+        public static AnalysisResult Resume(WorldDocument world, string checkpoint, IWorldGeometry? geometry = null, CancellationToken cancel = default,
+            Action<string, double>? progress = null, RobotTwin.CoreSim.Automation.InputJournal? inputs = null)
+        {
+            var part = AnalysisResult.Load(checkpoint);
+            if (part.Checkpoint is not { } ck) throw new InvalidOperationException("Bu dosya bir ara kayıt değil.");
+            part.Settings.Inputs = inputs;
+            if ((string?)ck["digest"] != Digest(world, part.Settings))
+                throw new InvalidOperationException("Ara kayıt bu dünyaya ya da bu ayarlara ait değil.");
+            return Run(world, part.Settings, geometry, cancel, progress, checkpoint, part);
+        }
+
         public static AnalysisResult Run(WorldDocument world, AnalysisSettings settings, IWorldGeometry? geometry = null,
-            CancellationToken cancel = default, Action<string, double>? progress = null)
+            CancellationToken cancel = default, Action<string, double>? progress = null, string? checkpoint = null, AnalysisResult? resume = null)
         {
             var s = settings.Clone();
-            var result = new AnalysisResult { Settings = s, WorldTitle = world.Title };
+            // [r-simulasyon] carried on from a checkpoint: its record is this one's, the counters where it stopped
+            var ck = resume?.Checkpoint;
+            var resumeDense = resume?.Dense;
+            var result = resume ?? new AnalysisResult { Settings = s, WorldTitle = world.Title };
+            if (resume != null)
+            {
+                result.Settings = s;
+                result.Checkpoint = null;
+                result.Dense = null;
+            }
+
+            int resumeAt = ck != null ? (int?)ck["sample"] ?? 0 : 0;
+            double CkNum(string key, double fallback) => ck?[key] is System.Text.Json.Nodes.JsonValue v && v.TryGetValue(out double x) ? x : fallback;
             var watch = Stopwatch.StartNew();
             var timing = new RunTiming();
             var acc = s.AccuracyValues;
@@ -63,20 +107,56 @@ namespace RobotTwin.CoreSim.Analysis
                 }
 
                 var probe = new WorldProbe(runner, s, result, stressIds);
+                // [r-simulasyon] the windows after impacts and failures, at every sub-step, in a store of their own
+                int denseK = Math.Max(1, s.DenseFactor);
+                bool denseOn = s.DenseWindow > 0 && denseK > 1;
+                var denseResult = denseOn ? new AnalysisResult { Settings = s, Channels = resumeDense ?? new ChannelStore() } : null;
+                var denseProbe = denseResult != null ? new WorldProbe(runner, s, denseResult, stressIds, channelsOnly: true) : null;
+                var densePoses = denseResult != null ? PoseRecorder(world, denseResult.Channels) : null;   // the replay's poses in the windows too
+                double denseUntil = CkNum("dense_until", double.NegativeInfinity);
+                int eventsSeen = resume != null ? result.Events.Count : 0;
+                bool denseFull = false;
+                int denseCounted = 0;   // the dense samples taken (carried on: counted again as the steps are)
+
+                // an impact or a failure: the next window is dense, while the dense record has room (at most twice the main
+                // record's samples: a world that knocks all the time, a liquid sloshing, would be stepped finely and recorded
+                // k times over from start to end)
+                void OpenWindow(bool record)
+                {
+                    if (denseCounted >= Math.Max(1000, 2 * s.SampleCount))
+                    {
+                        if (denseFull) return;
+                        denseFull = true;
+                        if (record)
+                            result.Events.Add(new EventLine
+                            {
+                                Time = runner.Time, Source = "kayıt", Kind = "warning", Code = EventCodes.RecordThinned,
+                                Message = "Yoğun kayıt sınırına geldi: bundan sonraki çarpmalar sabit hızda kaydedildi",
+                                English = "The dense record reached its limit: the impacts from here on are recorded at the fixed rate"
+                            });
+                        return;
+                    }
+
+                    denseUntil = Math.Max(denseUntil, runner.Time + s.DenseWindow);
+                }
                 var poses = PoseRecorder(world, result.Channels);
                 int n = s.SampleCount;
                 double dt = 1.0 / s.OutputRate;
                 // [replay] the live run's controller reports and interventions, at the times they were made
                 var replay = s.Inputs is { Count: > 0 } journal ? new RobotTwin.CoreSim.Automation.InputReplay(journal) : null;
                 replay?.Start(runner);
-                probe.Sample();
-                RecordPoses(runner.Physics, result.Channels, poses, world);
-                RecordFieldEffects(runner.Physics, result.Channels, world);   // [render-yeni-fizik]
+                if (resume == null)
+                {
+                    probe.Sample();
+                    RecordPoses(runner.Physics, result.Channels, poses, world);
+                    RecordFieldEffects(runner.Physics, result.Channels, world);   // [render-yeni-fizik]
+                }
+                else probe.ContactClock = (0, CkNum("contact_next", double.NegativeInfinity));
                 // [liquid] the particles at up to 60 frames per second for the replay
                 // [render-olay-kalan] each history at its own rate (record.liquid_hz, heat_hz, cable_hz), thinned to fit memory_mb
                 int Stride(double hz) => Math.Max(1, (int)Math.Round(s.OutputRate / Math.Max(0.1, hz)));
-                int liquidStride = Stride(s.LiquidHz), fieldStride = Stride(s.HeatHz), cableStride = Stride(s.CableHz);
-                int thinned = 0;
+                int liquidStride = (int)CkNum("liquid_stride", Stride(s.LiquidHz)), fieldStride = (int)CkNum("field_stride", Stride(s.HeatHz)), cableStride = (int)CkNum("cable_stride", Stride(s.CableHz));
+                int thinned = (int)CkNum("thinned", 0);
                 var liquids = new List<LiquidTrack>();
                 if (runner.Physics != null)
                     foreach (var l in runner.Physics.Liquids)
@@ -93,12 +173,67 @@ namespace RobotTwin.CoreSim.Analysis
                             fields.Add(new HeatFieldTrack { ObjectId = o.Id, Name = o.Name, Grid = frame.Grid, Offset = frame.Offset, Turn = frame.Turn, Conductivity = runner.Physics.MaterialOf(o.Id)?.Conductivity ?? 0 });
                 // [render-yeni-fizik] the magnetic field, a frame every tenth of a second
                 var field = runner.Physics is { HasMagnetSources: true } ? new FieldTrack() : null;
-                double fieldNext = double.NegativeInfinity;
+                double fieldNext = CkNum("field_next", double.NegativeInfinity);
                 // [render] the cables' ropes as simulated, so the replay draws them where they really were
                 var cables = new List<CableTrack>();
                 if (runner.Physics != null)
                     foreach (var c in world.Cables)
                         if (runner.Physics.CablePoints(c.Id) != null) cables.Add(new CableTrack { CableId = c.Id });
+                if (resume != null)
+                {
+                    // [r-simulasyon] the histories go on from the checkpoint's (the run's end puts them back in the record)
+                    liquids = new List<LiquidTrack>(result.Liquids);
+                    fields = new List<HeatFieldTrack>(result.HeatFields);
+                    cables = new List<CableTrack>(result.Cables);
+                    vapour = result.Vapour ?? vapour;
+                    pressure = result.Pressure ?? pressure;
+                    field = result.Field ?? field;
+                    result.Liquids.Clear();
+                    result.HeatFields.Clear();
+                    result.Cables.Clear();
+                    result.Vapour = null;
+                    result.Pressure = null;
+                    result.Field = null;
+                }
+
+                double nextCheckpoint = (resume != null ? CkNum("time", 0) : 0) + s.CheckpointEvery;
+
+                // [r-simulasyon] the record so far written to the checkpoint file, with what carrying it on needs
+                void WriteCheckpoint(int sample)
+                {
+                    result.Liquids.AddRange(liquids);
+                    result.HeatFields.AddRange(fields);
+                    result.Cables.AddRange(cables);
+                    result.Vapour = vapour;
+                    result.Pressure = pressure;
+                    result.Field = field;
+                    result.Dense = denseResult is { Channels.Count: > 0 } ? denseResult.Channels : null;
+                    result.SimulatedSeconds = runner.Time;
+                    var facts = new System.Text.Json.Nodes.JsonObject
+                    {
+                        ["digest"] = Digest(world, s), ["sample"] = sample, ["time"] = runner.Time,
+                        ["liquid_stride"] = liquidStride, ["field_stride"] = fieldStride, ["cable_stride"] = cableStride, ["thinned"] = thinned
+                    };
+                    if (double.IsFinite(denseUntil)) facts["dense_until"] = denseUntil;
+                    if (double.IsFinite(fieldNext)) facts["field_next"] = fieldNext;
+                    if (double.IsFinite(probe.ContactClock.Next)) facts["contact_next"] = probe.ContactClock.Next;
+                    result.Checkpoint = facts;
+                    try
+                    {
+                        result.Save(checkpoint!);
+                    }
+                    finally
+                    {
+                        result.Liquids.Clear();
+                        result.HeatFields.Clear();
+                        result.Cables.Clear();
+                        result.Vapour = null;
+                        result.Pressure = null;
+                        result.Field = null;
+                        result.Dense = null;
+                        result.Checkpoint = null;
+                    }
+                }
                 void RecordLiquids(bool liquid = true, bool heat = true, bool cable = true)
                 {
                     if (runner.Physics == null) return;
@@ -133,7 +268,7 @@ namespace RobotTwin.CoreSim.Analysis
                     }
                 }
 
-                RecordLiquids();
+                if (resume == null) RecordLiquids();
                 // [perf] where the render's time goes (e-render-hiz): the steps, what is recorded of them, each analysis after
                 long stepTicks = 0, recordTicks = 0;
                 timing.Setup = watch.Elapsed.TotalSeconds;   // the world built, a liquid settled into its container
@@ -146,10 +281,52 @@ namespace RobotTwin.CoreSim.Analysis
                     }
 
                     long t0 = Stopwatch.GetTimestamp();
-                    if (replay != null) replay.Step(runner, dt);
+                    if (denseProbe != null && runner.Time < denseUntil - 1e-12)
+                    {
+                        // [r-simulasyon] inside an event's window: k sub-steps, each recorded with its own time
+                        for (int k = 0; k < denseK; k++)
+                        {
+                            if (replay != null) replay.Step(runner, dt / denseK);
+                            else runner.Step(dt / denseK);
+                            denseCounted++;
+                            if (i > resumeAt)   // carried on: the window before the checkpoint is in its record already
+                            {
+                                denseProbe.Sample();
+                                RecordPoses(runner.Physics, denseResult!.Channels, densePoses!, world);
+                            }
+                            if (runner.Halted) break;
+                        }
+                    }
+                    else if (replay != null) replay.Step(runner, dt);
                     else runner.Step(dt);
                     long t1 = Stopwatch.GetTimestamp();
+                    if (i <= resumeAt)
+                    {
+                        // [r-simulasyon] carried on: the steps again, unrecorded, to the checkpoint's sample; only the events are
+                        // looked at (an impact opens a dense window there as it did) and the board output let go (it is recorded)
+                        var source = (IProbeSource)runner;
+                        source.TakeSerial();
+                        foreach (var e in source.TakeEvents())
+                            if (denseProbe != null && (e.Kind is RobotTwin.CoreSim.Automation.RunnerEventKind.Impact or RobotTwin.CoreSim.Automation.RunnerEventKind.Failure || e.Code == EventCodes.Impact))
+                                OpenWindow(false);
+                        if (runner.Halted) break;
+                        if ((i & 15) == 0) progress?.Invoke("Sürdürme", (double)i / Math.Max(1, resumeAt));
+                        continue;
+                    }
+
                     probe.Sample();
+                    if (denseProbe != null)
+                    {
+                        // an impact or a failure among the events this step: the next window is dense
+                        int seen = result.Events.Count;   // the limit's own warning is not an impact
+                        for (; eventsSeen < seen; eventsSeen++)
+                        {
+                            var ev = result.Events[eventsSeen];
+                            if (ev.Kind is "impact" or "failure" || ev.Code == EventCodes.Impact) OpenWindow(true);
+                        }
+
+                        eventsSeen = result.Events.Count;
+                    }
                     RecordPoses(runner.Physics, result.Channels, poses, world);
                     RecordFieldEffects(runner.Physics, result.Channels, world);   // [render-yeni-fizik]
                     bool lq = i % liquidStride == 0, ht = i % fieldStride == 0, cb = i % cableStride == 0;
@@ -182,9 +359,16 @@ namespace RobotTwin.CoreSim.Analysis
                     }
 
                     if ((i & 15) == 0) progress?.Invoke("Kayıt", (double)i / n);
+                    if (checkpoint != null && s.CheckpointEvery > 0 && i < n && runner.Time >= nextCheckpoint - 1e-9)
+                    {
+                        WriteCheckpoint(i);
+                        nextCheckpoint += s.CheckpointEvery;
+                    }
                 }
 
                 probe.Detach();
+                denseProbe?.Detach();
+                if (denseResult is { Channels.Count: > 0 }) result.Dense = denseResult.Channels;   // [r-simulasyon]
                 result.Liquids.AddRange(liquids);
                 if (field is { Frames.Count: > 0 }) result.Field = field;   // [render-yeni-fizik]
                 result.HeatFields.AddRange(fields);

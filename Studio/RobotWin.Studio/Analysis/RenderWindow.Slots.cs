@@ -88,6 +88,32 @@ namespace RobotWin.Studio.Analysis
         }
 
         /// <summary>The other slots' same channels, dashed in the shown channel's colour, for the chart.</summary>
+        /// <summary>
+        /// [r-simulasyon] The channel's dense record (the windows after impacts and failures, every sub-step) over it, at its own
+        /// times, a window apart from the next.
+        /// </summary>
+        private PlotSeries? DenseSeries(string name, string label, string unit, System.Windows.Media.Color color)
+        {
+            if (_result?.Dense is not { Count: > 1 } dense || dense.Find(name) is not { } d) return null;
+            double step = double.PositiveInfinity;
+            for (int i = 1; i < dense.Count; i++) step = Math.Min(step, dense.Time(i) - dense.Time(i - 1));
+            var x = new List<double>(dense.Count + 8);
+            var y = new List<double>(dense.Count + 8);
+            for (int i = 0; i < dense.Count && i < d.Count; i++)
+            {
+                if (i > 0 && dense.Time(i) - dense.Time(i - 1) > 1.5 * step)
+                {
+                    x.Add(dense.Time(i));
+                    y.Add(double.NaN);
+                }
+
+                x.Add(dense.Time(i));
+                y.Add(d[i]);
+            }
+
+            return new PlotSeries { Name = label + " · " + Shell.Lang.T("yoğun kayıt"), Unit = unit, X = x.ToArray(), Y = y.ToArray(), Color = color, BreakAtNaN = true };
+        }
+
         private IEnumerable<PlotSeries> SlotSeries(string channel, string label, string unit, System.Windows.Media.Color color)
         {
             if (_compareSlots.IsChecked != true || _slots.Count < 2) yield break;

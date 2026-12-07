@@ -20,6 +20,9 @@ namespace RobotWin.Studio.Analysis
         /// <summary>[r-yuvalar] Drawn dashed: the same channel of another result, over the shown one.</summary>
         public bool Dashed { get; set; }
 
+        /// <summary>[r-simulasyon] A NaN ends the line there (the dense record's windows are not joined across their gaps).</summary>
+        public bool BreakAtNaN { get; set; }
+
         /// <summary>Optional uncertainty band (same length as <see cref="X"/>), drawn as a translucent fill.</summary>
         public double[]? Lo { get; set; }
 
@@ -454,7 +457,17 @@ namespace RobotWin.Studio.Analysis
                 for (int i = 0; i < n; i++)
                 {
                     double v = s.Y[i];
-                    if (!double.IsFinite(v)) continue;
+                    if (!double.IsFinite(v))
+                    {
+                        if (s.BreakAtNaN)
+                        {
+                            Flush();
+                            started = false;
+                            px = -1;
+                        }
+
+                        continue;
+                    }
                     int c = (int)(X(s.X[i]) - area.Left);
                     if (c != px)
                     {

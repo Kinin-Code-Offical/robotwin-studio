@@ -115,17 +115,13 @@ namespace RobotWin.Studio.Analysis
         }
 
         /// <summary>
-        /// One kind of result: its box with the title and a line on what it shows (the whole label switches it), its icon, what
+        /// One kind of result: its box with the title (what it shows is the box's help text, for screen readers), its icon, what
         /// it costs, and its own settings folded below while it is on. The tile takes the accent while it is on.
         /// </summary>
         private FrameworkElement Tile(CheckBox box, string title, string description, string icon, string cost, FrameworkElement? details = null)
         {
-            var texts = new StackPanel();
-            texts.Children.Add(new TextBlock { Text = Lang.T(title), FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
-            var line = new TextBlock { Text = Lang.T(description), TextWrapping = TextWrapping.Wrap, FontSize = 11.5, Margin = new Thickness(0, 1, 0, 0) };
-            line.SetResourceReference(TextBlock.ForegroundProperty, "B.TextSecondary");
-            texts.Children.Add(line);
-            box.Content = texts;
+            box.Content = new TextBlock { Text = Lang.T(title), FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
+            System.Windows.Automation.AutomationProperties.SetHelpText(box, Lang.T(description));
             box.Foreground = Res("B.Text");
             box.VerticalContentAlignment = VerticalAlignment.Top;
 
@@ -187,16 +183,16 @@ namespace RobotWin.Studio.Analysis
 
             foreach (var (key, name, tip, apply) in new (string, string, string, Action)[]
             {
-                ("quick", "Hızlı bakış", "Hareket, eklemler, temas ve enerji: yalnız kayıt, saniyeler sürer", () => Set(false, false, false, false, RenderReportKind.Motion, RenderReportKind.Joints, RenderReportKind.Contacts, RenderReportKind.Energy)),
-                ("structure", "Yapı", "Gerilme, doğal frekanslar, yorulma, titreşim ve temas", () => Set(true, true, false, false, RenderReportKind.Fatigue, RenderReportKind.Spectrum, RenderReportKind.Contacts)),
-                ("heat", "Isı", "Isınma ve parçaların gücü", () => Set(false, false, true, false, RenderReportKind.Power)),
-                ("electric", "Elektrik ve enerji", "Güç, pil ve enerji bilançosu", () => Set(false, false, false, false, RenderReportKind.Power, RenderReportKind.Energy)),
-                ("all", "Hepsi", "Her analiz ve her rapor (hava yalnız havayı iten bir şey varsa)", () => Set(true, true, true, true, all)),
+                ("quick", "Hızlı bakış", "Hareket, eklemler, temas, enerji", () => Set(false, false, false, false, RenderReportKind.Motion, RenderReportKind.Joints, RenderReportKind.Contacts, RenderReportKind.Energy)),
+                ("structure", "Yapı", "Gerilme, doğal frekanslar, yorulma, titreşim, temas", () => Set(true, true, false, false, RenderReportKind.Fatigue, RenderReportKind.Spectrum, RenderReportKind.Contacts)),
+                ("heat", "Isı", "Isınma, güç", () => Set(false, false, true, false, RenderReportKind.Power)),
+                ("electric", "Elektrik ve enerji", "Güç, pil, enerji", () => Set(false, false, false, false, RenderReportKind.Power, RenderReportKind.Energy)),
+                ("all", "Hepsi", "Her analiz, her rapor", () => Set(true, true, true, true, all)),
             })
             {
                 _presetActions[key] = apply;
                 _presetInfo.Add((key, name, tip));   // [r-yukleme] the first render's choice offers the same
-                var b = new Button { Content = Lang.T(name), ToolTip = Lang.T(tip), FontSize = 12, Padding = new Thickness(10, 3, 10, 4), Margin = new Thickness(0, 0, 6, 6) };
+                var b = new Button { Content = Lang.T(name), FontSize = 12, Padding = new Thickness(10, 3, 10, 4), Margin = new Thickness(0, 0, 6, 6) };
                 b.Click += (_, _) => apply();
                 wrap.Children.Add(b);
             }

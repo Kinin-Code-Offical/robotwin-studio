@@ -211,7 +211,7 @@ namespace RobotWin.Studio.Analysis
                     if (_presetActions.TryGetValue(key, out var apply)) apply();
                     _ = Render();
                 }));
-            grid.Children.Add(ChoiceButton(Lang.T("Seçtiklerimle"), Lang.T("Soldaki katalogda işaretli olanlar"), () => _ = Render()));
+            grid.Children.Add(ChoiceButton(Lang.T("Seçtiklerimle"), string.Empty, () => _ = Render()));
             card.Children.Add(grid);
             var later = new Button { Content = Lang.T("Şimdi değil"), HorizontalAlignment = HorizontalAlignment.Right, Padding = new Thickness(12, 4, 12, 6), Margin = new Thickness(0, 10, 0, 0) };
             later.Click += (_, _) => _choice.Visibility = Visibility.Collapsed;
@@ -228,7 +228,7 @@ namespace RobotWin.Studio.Analysis
         {
             var text = new StackPanel();
             text.Children.Add(new TextBlock { Text = name, FontSize = 14, FontWeight = FontWeights.SemiBold });
-            text.Children.Add(new TextBlock { Text = tip, FontSize = 12, TextWrapping = TextWrapping.Wrap, Opacity = 0.85, Margin = new Thickness(0, 2, 0, 0) });
+            if (tip.Length > 0) text.Children.Add(new TextBlock { Text = tip, FontSize = 12, TextWrapping = TextWrapping.Wrap, Opacity = 0.85, Margin = new Thickness(0, 2, 0, 0) });
             var b = new Button { Content = text, HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(12, 8, 12, 10), Margin = new Thickness(0, 0, 8, 8) };
             b.Click += (_, _) => click();
             return b;

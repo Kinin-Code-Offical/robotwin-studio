@@ -52,6 +52,22 @@ namespace RobotTwin.CoreSim.Analysis
         public RobotTwin.CoreSim.Automation.InputJournal? Inputs { get; set; }
 
         public bool RecordBodies { get; set; } = true;
+
+        /// <summary>
+        /// [r-simulasyon] After an impact or a failure the next window (s) is stepped at the output step / <see cref="DenseFactor"/>
+        /// and recorded at every sub-step in <see cref="AnalysisResult.Dense"/>, beside the channels' fixed rate; 0 = none.
+        /// </summary>
+        public double DenseWindow { get; set; } = 0.05;
+
+        /// <summary>[r-simulasyon] How many sub-steps an output step has inside an event's window (1 = none).</summary>
+        public int DenseFactor { get; set; } = 10;
+
+        /// <summary>[r-simulasyon] How many cores the stress instants share (0 = all); the result is the same bit for bit whatever the count.</summary>
+        public int Cores { get; set; }
+
+        /// <summary>[r-simulasyon] Every so many simulated seconds the record so far is written to the checkpoint file (0 = never).</summary>
+        public double CheckpointEvery { get; set; }
+
         public bool RecordJoints { get; set; } = true;
         public bool RecordCircuit { get; set; } = true;
         public bool RecordNodes { get; set; } = true;
@@ -277,6 +293,10 @@ namespace RobotTwin.CoreSim.Analysis
                 ["seed"] = Seed,
                 ["firmware"] = Firmware,
                 ["record_bodies"] = RecordBodies,
+                ["dense_window"] = DenseWindow,
+                ["dense_factor"] = DenseFactor,
+                ["cores"] = Cores,
+                ["checkpoint_every"] = CheckpointEvery,
                 ["record_joints"] = RecordJoints,
                 ["record_circuit"] = RecordCircuit,
                 ["record_nodes"] = RecordNodes,
@@ -333,6 +353,10 @@ namespace RobotTwin.CoreSim.Analysis
                 Seed = I("seed", 0),
                 Firmware = B("firmware", true),
                 RecordBodies = B("record_bodies", true),
+                DenseWindow = D("dense_window", 0.05),
+                DenseFactor = I("dense_factor", 10),
+                Cores = I("cores", 0),
+                CheckpointEvery = D("checkpoint_every", 0),
                 RecordJoints = B("record_joints", true),
                 RecordCircuit = B("record_circuit", true),
                 RecordNodes = B("record_nodes", true),

@@ -781,6 +781,12 @@ namespace RobotTwin.CoreSim.Analysis
 
         /// <summary>[r-arayuz] What each part of this render cost, measured (kept in memory only: not in the saved file).</summary>
         public RenderCosts? Costs { get; set; }
+
+        /// <summary>
+        /// [r-simulasyon] Set on a checkpoint (a record cut short to be carried on): the world's and the settings' digest, the
+        /// sample it reached and the run's counters there. Null on a finished record.
+        /// </summary>
+        public System.Text.Json.Nodes.JsonObject? Checkpoint { get; set; }
         public string HaltReason { get; set; } = string.Empty;
 
         /// <summary>
@@ -792,6 +798,12 @@ namespace RobotTwin.CoreSim.Analysis
 
         public List<(string Site, string From, string To, double Joules)> EnergySites { get; } = new List<(string, string, string, double)>();
         public ChannelStore Channels { get; set; } = new ChannelStore();
+
+        /// <summary>
+        /// [r-simulasyon] The windows after impacts and failures recorded at every sub-step, each sample with its own time and
+        /// the channels' own names; drawn over <see cref="Channels"/>. The FFT and the uncertainty bands read Channels only.
+        /// </summary>
+        public ChannelStore? Dense { get; set; }
         public List<SerialLine> Serial { get; } = new List<SerialLine>();
         public List<EventLine> Events { get; } = new List<EventLine>();
 
@@ -880,6 +892,7 @@ namespace RobotTwin.CoreSim.Analysis
                     ["simulated_seconds"] = SimulatedSeconds,
                     ["cancelled"] = Cancelled,
                     ["halt_reason"] = HaltReason,
+                    ["checkpoint"] = Checkpoint?.DeepClone(),
                     ["energy_accounts"] = new JsonArray(EnergyAccounts.Select(a => (JsonNode)new JsonObject
                     {
                         ["account"] = a.Account, ["store"] = a.Store, ["in"] = a.In, ["out"] = a.Out, ["unaccounted"] = a.Unaccounted
@@ -911,6 +924,8 @@ namespace RobotTwin.CoreSim.Analysis
                 };
                 Text(zip, "manifest.json", manifest.ToJsonString());
                 using (var s = zip.CreateEntry("channels.bin", CompressionLevel.Optimal).Open()) Channels.Write(s);
+                if (Dense is { Count: > 0 } dense)
+                    using (var s = zip.CreateEntry("dense.bin", CompressionLevel.Optimal).Open()) dense.Write(s);   // [r-simulasyon]
                 var serial = new JsonArray(Serial.Select(x => (JsonNode)new JsonObject { ["t"] = x.Time, ["b"] = x.Board, ["s"] = x.Text }).ToArray());
                 Text(zip, "serial.json", serial.ToJsonString());
                 var events = new JsonArray(Events.Select(x =>
@@ -1118,6 +1133,7 @@ namespace RobotTwin.CoreSim.Analysis
                 SimulatedSeconds = (double?)manifest["simulated_seconds"] ?? 0,
                 Cancelled = (bool?)manifest["cancelled"] ?? false,
                 HaltReason = (string?)manifest["halt_reason"] ?? string.Empty,
+                Checkpoint = manifest["checkpoint"]?.DeepClone() as JsonObject,
                 Settings = manifest["settings"] is JsonObject so ? AnalysisSettings.FromJson(so) : new AnalysisSettings()
             };
             if (manifest["log"] is JsonArray log) r.Log.AddRange(log.Select(x => (string?)x ?? string.Empty));
@@ -1160,6 +1176,15 @@ namespace RobotTwin.CoreSim.Analysis
                 s.CopyTo(ms);
                 ms.Position = 0;
                 r.Channels = ChannelStore.Read(ms);
+            }
+
+            if (zip.GetEntry("dense.bin") is { } dn)   // [r-simulasyon]
+            {
+                using var s = dn.Open();
+                using var ms = new MemoryStream();
+                s.CopyTo(ms);
+                ms.Position = 0;
+                r.Dense = ChannelStore.Read(ms);
             }
 
             if (JsonNode.Parse(ReadText(zip, "serial.json") ?? "[]") is JsonArray serial)

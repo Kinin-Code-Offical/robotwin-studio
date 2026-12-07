@@ -82,7 +82,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             var dims = new[] { b.X, b.Y, b.Z }.OrderByDescending(x => x).ToArray();
             bool slender = dims[1] > 0 && dims[0] / dims[1] >= 6 && (part.Shape == "box" || part.Shape == "cylinder");
             bool beam = s.StressMethod == "beam" ? part.Shape == "box" || part.Shape == "cylinder" : s.StressMethod == "auto" && slender;
-            if (beam) return RunBeam(part, mat, result, loads, instants, cancel, progress);
+            if (beam) return RunBeam(part, mat, s, result, loads, instants, cancel, progress);
             return RunTet(part, mat, s, result, loads, instants, cancel, progress);
         }
 
@@ -112,6 +112,29 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             }
 
             return lc;
+        }
+
+        /// <summary>[r-simulasyon] How many instants a block has (the same on any number of cores).</summary>
+        private const int InstantBlock = 4;
+
+        /// <summary>
+        /// [r-simulasyon] The bodies 0 … count−1 on the cores the settings give; a failure inside comes out as itself (as the
+        /// loop on one core threw it), not wrapped.
+        /// </summary>
+        private static void Shared(int count, AnalysisSettings s, CancellationToken cancel, Action<int> body)
+        {
+            try
+            {
+                System.Threading.Tasks.Parallel.For(0, count, new System.Threading.Tasks.ParallelOptions
+                {
+                    CancellationToken = cancel,
+                    MaxDegreeOfParallelism = s.Cores > 0 ? s.Cores : Environment.ProcessorCount
+                }, body);
+            }
+            catch (AggregateException ae) when (ae.InnerExceptions.Count >= 1)
+            {
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ae.InnerExceptions[0]).Throw();
+            }
         }
 
         private static StressResult RunTet(PartGeometry part, StructuralMaterial mat, AnalysisSettings s, StressResult result, IReadOnlyList<LoadSample> loads, List<int> instants,
@@ -166,16 +189,57 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
 
             if (relief) result.Notes.Add("Serbest parça: atalet dengesi (inertia relief) ile çözüldü — yükleri dengeleyen rijit ivme gövde kuvveti olarak uygulandı.");
             model.Assemble(cancel);
-            for (int k = 0; k < instants.Count; k++)
+            // [r-simulasyon] the instants in blocks of a fixed size shared by the cores: a block starts its solver from zero and
+            // each instant in it from the one before, so the frames are the same bit for bit on one core or many
+            ElasticModel NewModel()
+            {
+                var m = new ElasticModel(mesh, mat.Clone()) { Tolerance = tol };
+                if (part.IsStatic)
+                {
+                    double low = mesh.Nodes.Min(n => (part.Position + part.Orientation.Rotate(n)).Z);
+                    m.FixNodes(n => (part.Position + part.Orientation.Rotate(n)).Z < low + 0.5 * mesh.ElementSize);
+                }
+
+                m.Assemble(cancel);
+                m.PrepareDirect(relief, cancel);
+                return m;
+            }
+
+            model.PrepareDirect(relief, cancel);   // every instant solved directly: the frames do not hang on the order
+            var frames = new StressFrame[instants.Count];
+            var spare = new System.Collections.Concurrent.ConcurrentBag<ElasticModel> { model };
+            int done = 0, blocks = (instants.Count + InstantBlock - 1) / InstantBlock;
+            var gate = new object();
+            Shared(blocks, s, cancel, block =>
+            {
+                var own = spare.TryTake(out var m) ? m : NewModel();
+                try
+                {
+                    own.ColdStart();
+                    for (int k = block * InstantBlock; k < Math.Min(instants.Count, (block + 1) * InstantBlock); k++)
+                    {
+                        frames[k] = SolveInstant(own, k);
+                        int n = System.Threading.Interlocked.Increment(ref done);
+                        lock (gate) progress?.Invoke((double)n / instants.Count);
+                    }
+                }
+                finally
+                {
+                    spare.Add(own);
+                }
+            });
+            result.Frames.AddRange(frames);
+
+            StressFrame SolveInstant(ElasticModel em, int k)
             {
                 cancel.ThrowIfCancellationRequested();
                 var ls = loads[instants[k]];
                 // [thermal] strength at this instant's temperature, and the free thermal strain
                 // (stress only where the part is held; scaled with the softened modulus).
                 double temp = part.TemperatureAt?.Invoke(ls.Time) ?? part.ReferenceTemperature;
-                model.Material.Yield = baseYield * mat.YieldFactor(temp);
-                model.ThermalStrain = mat.Alpha * (temp - part.ReferenceTemperature) * mat.ModulusFactor(temp);
-                var sol = model.Solve(CaseOf(ls, relief, joints: true), cancel);
+                em.Material.Yield = baseYield * mat.YieldFactor(temp);
+                em.ThermalStrain = mat.Alpha * (temp - part.ReferenceTemperature) * mat.ModulusFactor(temp);
+                var sol = em.Solve(CaseOf(ls, relief, joints: true), cancel);
                 var frame = new StressFrame
                 {
                     Time = ls.Time,
@@ -190,8 +254,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                     VonMises = sol.VonMises.Select(v => (float)v).ToArray(),
                     Displacement = sol.Displacement.Select(v => (float)v).ToArray()
                 };
-                result.Frames.Add(frame);
-                progress?.Invoke((k + 1.0) / instants.Count);
+                return frame;
             }
 
             // The critical instant as the exact discrete problem, so another solver (CalculiX, ANSYS,
@@ -327,7 +390,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             }
         }
 
-        private static StressResult RunBeam(PartGeometry part, StructuralMaterial mat, StressResult result, IReadOnlyList<LoadSample> loads, List<int> instants,
+        private static StressResult RunBeam(PartGeometry part, StructuralMaterial mat, AnalysisSettings s, StressResult result, IReadOnlyList<LoadSample> loads, List<int> instants,
             CancellationToken cancel, Action<double>? progress)
         {
             var bb = part.Solid.Bounds;
@@ -381,7 +444,10 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             result.Elements = Enumerable.Range(0, elements).SelectMany(i => new[] { i, i + 1 }).ToArray();
             result.Notes.Add($"İnce uzun parça: {elements} elemanlı 3B Euler–Bernoulli kiriş ({(section.Circular ? "Ø" + (section.Diameter * 1000).ToString("0.#") + " mm daire" : (section.Width * 1000).ToString("0.#") + " × " + (section.Height * 1000).ToString("0.#") + " mm dikdörtgen")} kesit).");
             result.Notes.Add("Gerilme: eksenel + iki eksende eğilme + burulma, dış liflerde von Mises; kesme gerilmesi ihmal edildi.");
-            for (int k = 0; k < instants.Count; k++)
+            var beamFrames = new StressFrame[instants.Count];
+            int beamDone = 0;
+            var beamGate = new object();
+            Shared(instants.Count, s, cancel, k =>   // [r-simulasyon] each instant its own beam: shared by the cores
             {
                 cancel.ThrowIfCancellationRequested();
                 var ls = loads[instants[k]];
@@ -396,7 +462,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                     disp[3 * i + 2] = (float)u.Z;
                 }
 
-                result.Frames.Add(new StressFrame
+                beamFrames[k] = new StressFrame
                 {
                     Time = ls.Time,
                     MaxVonMises = sol.MaxVonMises,
@@ -406,9 +472,11 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                     LoadCount = ls.Loads.Count,
                     VonMises = sol.VonMises.Select(v => (float)v).ToArray(),
                     Displacement = disp
-                });
-                progress?.Invoke((k + 1.0) / instants.Count);
-            }
+                };
+                int n = System.Threading.Interlocked.Increment(ref beamDone);
+                lock (beamGate) progress?.Invoke((double)n / instants.Count);
+            });
+            result.Frames.AddRange(beamFrames);
 
             AddFatigue(mat, result);
             return result;

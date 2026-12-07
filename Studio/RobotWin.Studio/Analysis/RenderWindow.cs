@@ -567,9 +567,42 @@ namespace RobotWin.Studio.Analysis
                 report.Report((phase, v));
             }
 
+            // [r-simulasyon] a long render writes its record to a checkpoint as it goes (named by the world's and the settings'
+            // digest); the same render started again after it was cut short carries on from there, and a finished one drops it
+            if (s.CheckpointEvery <= 0 && s.Duration >= 5) s.CheckpointEvery = Math.Max(1, s.Duration / 20);
+            string? checkpoint = null;
             try
             {
-                var result = await Task.Run(() => AnalysisRun.Run(_world, s, _geometry, token, OnProgress), token);
+                string dir = Path.Combine(Shell.UserDirs.Local, "RobotWinStudio", "render-checkpoints");
+                Directory.CreateDirectory(dir);
+                checkpoint = Path.Combine(dir, AnalysisRun.Digest(_world, s).Substring(0, 24) + ".rwanalysis");
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                checkpoint = null;
+            }
+
+            try
+            {
+                bool resume = checkpoint != null && File.Exists(checkpoint);
+                if (resume) _status.Text = Shell.Lang.T("Ara kayıttan sürdürülüyor…");
+                var result = await Task.Run(() =>
+                {
+                    if (resume)
+                    {
+                        try
+                        {
+                            return AnalysisRun.Resume(_world, checkpoint!, _geometry, token, OnProgress, s.Inputs);
+                        }
+                        catch (Exception ex) when (ex is InvalidOperationException || ex is InvalidDataException || ex is IOException)
+                        {
+                            File.Delete(checkpoint!);   // not this render's, or broken: a fresh one
+                        }
+                    }
+
+                    return AnalysisRun.Run(_world, s, _geometry, token, OnProgress, s.CheckpointEvery > 0 ? checkpoint : null);
+                }, token);
+                if (!result.Cancelled && checkpoint != null && File.Exists(checkpoint)) File.Delete(checkpoint);
                 EndLoading(null, result);
                 Show(result);
                 NoteCosts(result);   // [r-arayuz]
@@ -1095,6 +1128,7 @@ namespace RobotWin.Studio.Analysis
                 var color = LinePlot.Palette[k++ % LinePlot.Palette.Length];
                 _plot.Series.Add(new PlotSeries { Name = c.Label + (band.Item1 != null ? $" (gölge: {_result.BandRuns} tolerans koşusu)" : string.Empty), Unit = c.Unit, X = t, Y = c.ToArray(), Lo = band.Item1, Hi = band.Item2, Color = color });
                 foreach (var other in SlotSeries(c.Name, c.Label, c.Unit, color)) _plot.Series.Add(other);   // [r-yuvalar]
+                if (DenseSeries(c.Name, c.Label, c.Unit, color) is { } dense) _plot.Series.Add(dense);   // [r-simulasyon]
                 if (k >= 6) break;
             }
 
@@ -1283,6 +1317,25 @@ namespace RobotWin.Studio.Analysis
 
         // ================================================================ seek + overlays
 
+        /// <summary>[r-simulasyon] The dense sample at an absolute time when the time is inside one of its windows, else -1.</summary>
+        private static int DenseIndexAt(RobotTwin.CoreSim.Analysis.Recording.ChannelStore? dense, double t)
+        {
+            if (dense is not { Count: > 1 }) return -1;
+            double step = double.PositiveInfinity;
+            for (int k = 1; k < dense.Count; k++) step = Math.Min(step, dense.Time(k) - dense.Time(k - 1));
+            int lo = 0, hi = dense.Count - 1;
+            while (lo < hi)
+            {
+                int mid = (lo + hi) / 2;
+                if (dense.Time(mid) < t) lo = mid + 1;
+                else hi = mid;
+            }
+
+            int best = lo;
+            if (lo > 0 && Math.Abs(dense.Time(lo - 1) - t) < Math.Abs(dense.Time(lo) - t)) best = lo - 1;
+            return Math.Abs(dense.Time(best) - t) <= 0.6 * step ? best : -1;
+        }
+
         private void Seek(double t)
         {
             if (_result == null || _result.Channels.Count == 0) return;
@@ -1291,6 +1344,8 @@ namespace RobotWin.Studio.Analysis
             _t = t;
             int i = AnalysisRun.SampleAt(store, t);
             _playback.Index = i;
+            _playback.Dense = _result.Dense;
+            _playback.DenseIndex = DenseIndexAt(_result.Dense, t + store.Time(0));   // [r-simulasyon] a moment inside an event's window
             _seeking = true;
             _timeline.Value = t;
             _seeking = false;
@@ -2099,8 +2154,14 @@ namespace RobotWin.Studio.Analysis
 
             public int Index { get; set; }
 
+            /// <summary>[r-simulasyon] The dense record, and its sample at the shown moment when the moment is in one of its windows (else -1).</summary>
+            public RobotTwin.CoreSim.Analysis.Recording.ChannelStore? Dense { get; set; }
+
+            public int DenseIndex { get; set; } = -1;
+
             public (Vec3 Position, Quat Orientation)? PoseOf(string objectId) =>
-                Store != null && AnalysisRun.RecordedPose(Store, objectId, Index) is { } p ? (p.Position, p.Orientation) : null;
+                Dense != null && DenseIndex >= 0 && AnalysisRun.RecordedPose(Dense, objectId, DenseIndex) is { } d ? (d.Position, d.Orientation)
+                : Store != null && AnalysisRun.RecordedPose(Store, objectId, Index) is { } p ? (p.Position, p.Orientation) : null;
 
             public double PortAngle(string objectId) =>
                 Store != null && AnalysisRun.RecordedPose(Store, objectId, Index) is { } p ? p.Port : 0;
