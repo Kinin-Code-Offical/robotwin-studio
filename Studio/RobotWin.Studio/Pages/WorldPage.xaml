@@ -222,6 +222,7 @@
                         <TextBlock x:Name="TaskReturn" Style="{StaticResource Text.Caption}" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="Getiri" Typography.NumeralAlignment="Tabular"/>
                         <StackPanel x:Name="TaskEpisodes" Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center"/>
                         <TextBlock x:Name="TaskRate" Style="{StaticResource Text.Caption}" Margin="4,0,0,0" VerticalAlignment="Center" ToolTip="Başarı oranı" Typography.NumeralAlignment="Tabular"/>
+                        <TextBlock x:Name="TaskUnread" Style="{StaticResource Text.Caption}" Foreground="{DynamicResource B.Warning}" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
                         <Button Style="{StaticResource Btn.Icon}" Margin="6,0,0,0" ToolTip="Görevi kapat" Click="OnTaskClose"><t:Icon Data="{StaticResource I.Close}" Size="11"/></Button>
                     </StackPanel>
                 </Border>

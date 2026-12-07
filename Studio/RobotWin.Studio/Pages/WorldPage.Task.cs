@@ -32,6 +32,7 @@ namespace RobotWin.Studio.Pages
                 Filter = Shell.Lang.Filter("Görev (*.json)|*.json"),
                 Title = Shell.Lang.T("Görev"),
             };
+            if (_main.ProjectFolder is { } folder && System.IO.Directory.Exists(folder)) dlg.InitialDirectory = folder;   // not the bare Documents
             if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
             TaskSpec spec;
             try
@@ -107,6 +108,9 @@ namespace RobotWin.Studio.Pages
 
             double rate = t.SuccessRate;
             TaskRate.Text = double.IsNaN(rate) ? string.Empty : rate.ToString("P0", culture);
+            // a source that reads nothing here (the task file's own sensor, an id not in this world): its reward counts 0
+            TaskUnread.Visibility = task.Unread.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            TaskUnread.Text = task.Unread.Count > 0 ? Shell.Lang.T($"Okunamadı: {string.Join(", ", task.Unread)}") : string.Empty;
         }
 
         /// <summary>

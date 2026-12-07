@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
 using RobotTwin.CoreSim.Analog.Devices;
@@ -26,6 +27,12 @@ namespace RobotWin.Studio.World
 
         public TaskTracker Tracker { get; }
         public string Path { get; }
+
+        /// <summary>
+        /// The task's sources that read nothing in this world (a sensor of the task file the world has not got, an object
+        /// id that is not in it): their values are missing, so the reward and the ends that use them never count.
+        /// </summary>
+        public SortedSet<string> Unread { get; } = new SortedSet<string>(StringComparer.Ordinal);
         public TaskSpec Spec => Tracker.Spec;
         private double StepLength => Math.Max(1e-4, Spec.Dt * Math.Max(1, Spec.FrameSkip));
 
@@ -40,7 +47,12 @@ namespace RobotWin.Studio.World
             double now = s.Time;
             while (_next <= now + 1e-9 && Tracker.End == null)
             {
-                Tracker.AfterStep(name => Read(s, name), now, s.Faults.Count > 0, false);
+                Tracker.AfterStep(name =>
+                {
+                    var reading = Read(s, name);
+                    if (reading == null) Unread.Add(name);
+                    return reading;
+                }, now, s.Faults.Count > 0, false);
                 _next += StepLength;
                 changed = true;
             }
