@@ -31,6 +31,24 @@ jobs:
           Move-Item (Get-ChildItem C:\o -Directory | Where-Object Name -like 'OCCT-*' | Select-Object -First 1).FullName C:\o\s
           Remove-Item C:\o\occt.zip
 
+      - name: The runner's Visual Studio, CMake and Ninja
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -all -products * -format text | Select-String "installationPath|displayName|catalog_productLineVersion"
+          Get-Command cmake, ninja -ErrorAction SilentlyContinue | Format-Table Name, Source
+          $env:PROCESSOR_ARCHITECTURE
+
+      - name: Ninja (if the image has none)
+        shell: pwsh
+        run: |
+          if (-not (Get-Command ninja -ErrorAction SilentlyContinue)) {
+            try { Invoke-WebRequest https://github.com/ninja-build/ninja/releases/download/v1.12.1/ninja-winarm64.zip -OutFile C:\o\ninja.zip }
+            catch { Invoke-WebRequest https://github.com/ninja-build/ninja/releases/download/v1.12.1/ninja-win.zip -OutFile C:\o\ninja.zip }
+            Expand-Archive C:\o\ninja.zip C:\o\ninja
+            "C:\o\ninja" | Out-File -Append $env:GITHUB_PATH
+          }
+
       - name: Build the bridge for ARM64
         shell: cmd
         env:

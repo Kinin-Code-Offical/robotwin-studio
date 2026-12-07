@@ -24,12 +24,18 @@ set OUT=%ROOT%\third_party\occt\win-%ARCH%
 set VS=C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools
 if not exist "%VS%\VC\Auxiliary\Build\vcvars64.bat" set VS=C:\Program Files\Microsoft Visual Studio\2022\Community
 if not exist "%VS%\VC\Auxiliary\Build\vcvars64.bat" set VS=C:\Program Files\Microsoft Visual Studio\2022\Enterprise
+rem wherever Visual Studio is (a CI runner's image, another edition): vswhere says
+set VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe
+if not exist "%VS%\VC\Auxiliary\Build" if exist "%VSWHERE%" for /f "usebackq delims=" %%i in (`"%VSWHERE%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.ARM64 Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -requiresAny -property installationPath`) do set VS=%%i
+echo Visual Studio: %VS%
 set VCVARS=vcvars64.bat
 if /i "%ARCH%"=="arm64" if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" set VCVARS=vcvarsarm64.bat
 if /i "%ARCH%"=="arm64" if /i not "%PROCESSOR_ARCHITECTURE%"=="ARM64" set VCVARS=vcvarsamd64_arm64.bat
 call "%VS%\VC\Auxiliary\Build\%VCVARS%" >nul || exit /b 1
 set CMAKE=%VS%\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe
 set NINJA=%VS%\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe
+if not exist "%CMAKE%" set CMAKE=cmake
+if not exist "%NINJA%" set NINJA=ninja
 if not exist "%S%\CMakeLists.txt" (echo OCCT source not found at %S% & exit /b 1)
 if not exist "%B%" mkdir "%B%"
 pushd "%B%"
