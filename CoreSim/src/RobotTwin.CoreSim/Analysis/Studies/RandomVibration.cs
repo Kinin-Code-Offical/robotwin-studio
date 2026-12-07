@@ -237,44 +237,12 @@ namespace RobotTwin.CoreSim.Analysis.Studies
                    + 3 * (si[o + 3] * sj[o + 3] + si[o + 4] * sj[o + 4] + si[o + 5] * sj[o + 5]);
         }
 
-        /// <summary>A displacement field's stress at each node (6 a node: xx, yy, zz, xy, yz, zx), the elements' values at it averaged.</summary>
+        /// <summary>A displacement field's stress at each node (6 a node: xx, yy, zz, xy, yz, zx), as a solution recovers it (<see cref="ElasticModel.StressOf"/>).</summary>
         public static double[] NodeStress(ElasticModel model, TetMesh mesh, IReadOnlyList<float> shape)
         {
-            int nodes = mesh.Nodes.Count;
-            var u = new double[3 * nodes];
+            var u = new double[model.DofCount];
             for (int i = 0; i < u.Length && i < shape.Count; i++) u[i] = shape[i];
-            var s = new double[6 * nodes];
-            var count = new int[nodes];
-            var l = new double[4];
-            var grad = new double[9];
-            var strain = new double[6];
-            var stress = new double[6];
-            int npe = mesh.NodesPerElement;
-            for (int e = 0; e < mesh.Elements.Count; e++)
-            {
-                var el = mesh.Elements[e];
-                for (int k = 0; k < npe; k++)
-                {
-                    Array.Clear(l, 0, 4);
-                    if (k < 4) l[k] = 1;
-                    else
-                    {
-                        l[TetMesh.Edges[k - 4, 0]] = 0.5;
-                        l[TetMesh.Edges[k - 4, 1]] = 0.5;
-                    }
-
-                    model.ElementFields(e, l, u, grad, strain, stress);
-                    int o = 6 * el[k];
-                    for (int c = 0; c < 6; c++) s[o + c] += stress[c];
-                    count[el[k]]++;
-                }
-            }
-
-            for (int i = 0; i < nodes; i++)
-                if (count[i] > 0)
-                    for (int c = 0; c < 6; c++)
-                        s[6 * i + c] /= count[i];
-            return s;
+            return model.StressOf(u).Stress;
         }
     }
 }
