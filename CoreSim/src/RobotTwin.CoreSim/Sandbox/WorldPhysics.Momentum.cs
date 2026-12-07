@@ -39,6 +39,25 @@ namespace RobotTwin.CoreSim.Sandbox
         /// </summary>
         public List<(string ObjectId, string Name, double StartMass, double NowMass, double Expelled, double Unaccounted)> Vessels { get; } =
             new List<(string, string, double, double, double, double)>();
+
+        /// <summary>[enerji-momentum] The other side of the cables: each wire's own momentum books.</summary>
+        public List<CableBooks> Cables { get; } = new List<CableBooks>();
+    }
+
+    /// <summary>
+    /// [enerji-momentum] A cable's wire's own books since the world's first step (N·s): what its free particles held and hold,
+    /// what each source gave them, what none explains (the solver's own error), and the third law at each plug: what the
+    /// wire took from the plug plus what the plug's part took from the wire.
+    /// </summary>
+    public sealed class CableBooks
+    {
+        public string CableId { get; set; } = string.Empty;
+        public Vec3 StartLinear { get; set; }
+        public Vec3 NowLinear { get; set; }
+        public CableRope.Books Book { get; set; } = new CableRope.Books();
+        public Vec3 Unaccounted { get; set; }
+        /// <summary>The scale it is read against: Σ |each source's impulse| (N·s).</summary>
+        public double Total { get; set; }
     }
 
     /// <summary>
@@ -103,6 +122,7 @@ namespace RobotTwin.CoreSim.Sandbox
         private readonly Dictionary<string, double> _vesselStart = new Dictionary<string, double>(StringComparer.Ordinal);
 
         private readonly Dictionary<string, (Vec3 Linear, double Mass)> _mediaStart = new Dictionary<string, (Vec3, double)>(StringComparer.Ordinal);
+        private readonly Dictionary<string, Vec3> _cableStart = new Dictionary<string, Vec3>(StringComparer.Ordinal);
         private readonly Dictionary<string, (Vec3 Linear, Vec3 Angular)> _momentumSites = new Dictionary<string, (Vec3, Vec3)>(StringComparer.Ordinal);
 
         /// <summary>A site's push on a body over the step it acted in (its force and torque held through the step).</summary>
@@ -169,6 +189,20 @@ namespace RobotTwin.CoreSim.Sandbox
                                      - (m.StartMass + m.Added - m.Dripped - m.Taken - m.Fallen - m.Soaked);
                 r.Media.Add(m);
             }
+            foreach (var c in _cables)
+            {
+                var b = c.Rope.Book;
+                var p = c.Rope.Momentum;
+                _cableStart.TryGetValue(c.Cable.Id, out var p0);
+                var sum = b.Gravity + b.Damping + b.Air + b.Load + b.Ground + b.Bodies + b.Fixed + b.Held + b.PlugA + b.PlugB + b.Carried;
+                r.Cables.Add(new CableBooks
+                {
+                    CableId = c.Cable.Id, StartLinear = p0, NowLinear = p, Book = b, Unaccounted = p - p0 - sum,
+                    Total = b.Gravity.Length + b.Damping.Length + b.Air.Length + b.Load.Length + b.Ground.Length + b.Bodies.Length + b.Fixed.Length
+                            + b.Held.Length + b.PlugA.Length + b.PlugB.Length + b.Carried.Length
+                });
+            }
+
             foreach (var v in _vessels)
             {
                 var o = v.Item.Object;
@@ -200,6 +234,13 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 liquid.Body.ResetBooks();
                 _mediaStart[liquid.Object.Id] = (liquid.Body.Momentum(), liquid.Body.TotalMass);
+            }
+
+            _cableStart.Clear();
+            foreach (var c in _cables)
+            {
+                c.Rope.ResetBooks();
+                _cableStart[c.Cable.Id] = c.Rope.Momentum;
             }
         }
     }

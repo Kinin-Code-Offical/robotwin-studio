@@ -424,11 +424,41 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 // A cable at rest keeps pulling with the force it had (its weight on the plugs); its copper keeps count
                 // of its stretch (a weight let down slowly onto it moves its plug less than the rope's sleep notices).
+                var pullA = Book.PullA;
+                var pullB = Book.PullB;
                 Ends(scene);
+                // [enerji-momentum] held at rest: its plugs push it as it pulls them, the ground holds the rest of its weight
+                var gravity = scene.Gravity * (FreeMass() * dt);
+                var plugA = -(Book.PullA - pullA);
+                var plugB = -(Book.PullB - pullB);
+                Book.Gravity += gravity;
+                Book.PlugA += plugA;
+                Book.PlugB += plugB;
+                Book.Ground -= gravity + plugA + plugB;
                 return;
             }
 
-            if (couple && Carried(scene, dt)) return;   // [phys] at rest inside a moving rigid body
+            var carriedFrom = Momentum;
+            if (couple && Carried(scene, dt))
+            {
+                // [phys] at rest inside a moving rigid body: it moves with it. [enerji-momentum] What moved it beyond its weight
+                // is the frame's push; the frame takes it back (the wire weighs on the part it lies in and pulls on it as it
+                // turns)
+                var weight = scene.Gravity * (FreeMass() * dt);
+                var push = Momentum - carriedFrom - weight;
+                Book.Gravity += weight;
+                Book.Carried += push;
+                if (A.Body != null && !A.Body.IsStatic)
+                {
+                    Push(A.Body, push * (-1.0 / dt), A.World);
+                    Book.PullA -= push;
+                }
+
+                return;
+            }
+
+            var pinA0 = Book.PlugA;
+            var pinB0 = Book.PlugB;
 
             Gather(scene, dt);
             int subs = Math.Max(1, Substeps);
@@ -453,14 +483,26 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (IsPinned(i)) continue;
                     double t = i / (double)Segments;
                     var u = vA * (1 - t) + vB * t;
-                    var v = _v[i] + (_load == null ? g : g + _load[i] * _w[i]) * h;
+                    var v0 = _v[i];
+                    var v = v0 + (_load == null ? g : g + _load[i] * _w[i]) * h;
+                    var v1 = v;
                     v = u + (v - u) * keep;
+                    var v2 = v;
                     var air = frame != null ? frame.PointVelocity(_x[i]) : scene.Wind;
                     var rel = v - air;
                     double rl = rel.Length;
                     if (rl > 1e-9 && kAir > 0) v = air + rel / (1 + kAir * rl * h);
                     _v[i] = v;
                     _x[i] += _v[i] * h;
+                    if (_w[i] > 0)
+                    {
+                        // [enerji-momentum] the free motion's parts: gravity, a load, the jacket's damping, the air
+                        double m = 1.0 / _w[i];
+                        Book.Gravity += g * (m * h);
+                        if (_load != null) Book.Load += _load[i] * h;
+                        Book.Damping += (v2 - v1) * m;
+                        Book.Air += (v - v2) * m;
+                    }
                 }
 
                 Pin();
@@ -486,6 +528,15 @@ namespace RobotTwin.CoreSim.Mechanics
                     else _v[i] = (_x[i] - _p[i]) / h;
                 }
 
+                // [enerji-momentum] the substep's corrections, as impulses
+                Book.PlugA += _mxPinA / h;
+                Book.PlugB += _mxPinB / h;
+                Book.Ground += _mxGround / h;
+                Book.Bodies += _mxBodies / h;
+                Book.Fixed += _mxFixed / h;
+                Book.Held += _mxHeld / h;
+                _mxPinA = _mxPinB = _mxGround = _mxBodies = _mxFixed = _mxHeld = Vec3.Zero;
+
                 // Axial force next to each plug: −λ/h² of the first free segments.
                 tensionA += SegmentTension(_pinned - 1, h);
                 tensionB += SegmentTension(Segments - _pinned, h);
@@ -493,6 +544,21 @@ namespace RobotTwin.CoreSim.Mechanics
 
             tensionA /= subs;
             tensionB /= subs;
+            // [enerji-momentum] the plugs' push on the wire this step, to go back to their parts; a plug in a fixed part or the
+            // world is held by it (the fixed row)
+            _plugForceA = (Book.PlugA - pinA0) * (-1.0 / dt);
+            _plugForceB = (Book.PlugB - pinB0) * (-1.0 / dt);
+            if (!A.Attached || A.Body == null || A.Body.IsStatic)
+            {
+                Book.Fixed += Book.PlugA - pinA0;
+                Book.PlugA = pinA0;
+            }
+
+            if (!B.Attached || B.Body == null || B.Body.IsStatic)
+            {
+                Book.Fixed += Book.PlugB - pinB0;
+                Book.PlugB = pinB0;
+            }
             if (couple) NoteRest(dt);
             double a = Math.Min(1, dt / 0.004);
             _pullA += ((A.Attached ? tensionA : 0) - _pullA) * a;
@@ -1011,16 +1077,37 @@ namespace RobotTwin.CoreSim.Mechanics
             return n > 0 ? sum / n : 0;
         }
 
-        /// <summary>The wire's own pull on a plug (its weight, its curl; the copper's is the tether's), applied explicitly.</summary>
+        /// <summary>
+        /// The wire's own push on a plug's part. [enerji-momentum] The plug pushed the wire through the particles it holds (along
+        /// the wire and across it: its housing holds the wire's end straight), and its part takes back exactly that, so the
+        /// two are equal and opposite: an axial pull alone left a hanging wire's weight off the parts it hangs from, and a
+        /// wire inside a welded assembly gave its frame nothing. Pulled straight, the copper's pull is the tether's between
+        /// the parts and the wire's own stays its curl's along it, as before; a sleeping wire keeps its last push.
+        /// </summary>
         private void Couple(RopeEnd end, int pin, int next, double pull)
         {
-            if (!end.Attached || end.Body == null || end.Body.IsStatic || pull <= 0) return;
-            if (InternalTo != null && InternalTo.Contains(end.Body)) return;   // [weld] internal to one rigid body
-            var d = _x[next] - _x[pin];
-            double len = d.Length;
-            if (len < 1e-9) return;
-            double f = Math.Min(pull, PullOutForce * 1.2);
-            Push(end.Body, d / len * f, end.World);
+            if (!end.Attached || end.Body == null || end.Body.IsStatic) return;
+            bool a = ReferenceEquals(end, A);
+            Vec3 force;
+            if (Tether != null && Pull > 0)
+            {
+                if (pull <= 0) return;
+                var d = _x[next] - _x[pin];
+                double len = d.Length;
+                if (len < 1e-9) return;
+                force = d / len * Math.Min(pull, PullOutForce * 1.2);
+            }
+            else
+            {
+                force = a ? _plugForceA : _plugForceB;
+                double cap = PullOutForce * 1.2, fl = force.Length;
+                if (fl > cap) force *= cap / fl;   // a blow on the plug past what it holds: it lets go (Ends), not the part
+            }
+
+            if (force.LengthSquared == 0) return;
+            Push(end.Body, force, end.World);
+            if (a) Book.PullA += force * _coupleDt;
+            else Book.PullB += force * _coupleDt;
         }
 
         private void Release(RopeEnd end, double force)
@@ -1057,6 +1144,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 var n = d / len;
                 _x[i] -= n * (dl * wi);
                 _x[j] += n * (dl * wj);
+                if (wi == 0 && wj > 0) BookPin(i, n * dl);   // [enerji-momentum] m_j·Δx_j
+                else if (wj == 0 && wi > 0) BookPin(j, -n * dl);
             }
         }
 
@@ -1076,6 +1165,12 @@ namespace RobotTwin.CoreSim.Mechanics
                 _x[i - 1] += dl * w0;
                 _x[i] -= dl * (2 * w1);
                 _x[i + 1] += dl * w2;
+                if (w0 == 0 || w1 == 0 || w2 == 0)
+                {
+                    // [enerji-momentum] the free particles' share, m·Δx: dl each end, −2dl the middle, nothing on a pinned one
+                    var mx = (w0 > 0 ? dl : Vec3.Zero) - (w1 > 0 ? dl * 2 : Vec3.Zero) + (w2 > 0 ? dl : Vec3.Zero);
+                    BookPin(w0 == 0 ? i - 1 : w2 == 0 ? i + 1 : i, mx);
+                }
             }
         }
 
@@ -1196,8 +1291,12 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (pen > 0)
                     {
                         var n = scene.GroundNormal(x.X, x.Y);
+                        var before = x;
                         x += n * pen;
+                        _x[i] = x;
                         ApplyFriction(i, n, pen, Vec3.Zero, h);
+                        x = _x[i];
+                        if (_w[i] > 0) _mxGround += (x - before) * (1.0 / _w[i]);   // [enerji-momentum]
                     }
                 }
 
@@ -1209,7 +1308,11 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (!Beyond(k, x, r)) PushOut(b, ref x, i, h, 1.0);
                 }
 
-                if (KeepOut != null && KeepOut(x, r) is { } push) x += push;
+                if (KeepOut != null && KeepOut(x, r) is { } push)
+                {
+                    x += push;
+                    if (_w[i] > 0) _mxHeld += push * (1.0 / _w[i]);   // [enerji-momentum]
+                }
             }
 
             CollideSegments(h);
@@ -1373,8 +1476,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 moved += dj * (1.0 / _w[j]);
             }
 
-            if (_coupleDt > 0 && !b.IsStatic && (InternalTo == null || !InternalTo.Contains(b)))
-                Push(b, moved * (-1.0 / (h * h) * (h / _coupleDt)), (_x[i] + _x[j]) * 0.5);   // [phys] reaction on the body
+            BookContact(b, moved);   // [enerji-momentum]
+            if (_coupleDt > 0 && !b.IsStatic)
+                Push(b, moved * (-1.0 / (h * h) * (h / _coupleDt)), (_x[i] + _x[j]) * 0.5);   // [phys] reaction on the body (its frame's too)
         }
 
         /// <summary>[phys] Continuous collision again after the last length pass, which also moves particles.</summary>
@@ -1438,7 +1542,8 @@ namespace RobotTwin.CoreSim.Mechanics
             var before = x;
             x = b.Position + b.Orientation.Rotate(stopped);
             _x[i] = x;
-            if (_coupleDt > 0 && !b.IsStatic && _w[i] > 0 && (InternalTo == null || !InternalTo.Contains(b)))
+            if (_w[i] > 0) BookContact(b, (x - before) * (1.0 / _w[i]));   // [enerji-momentum]
+            if (_coupleDt > 0 && !b.IsStatic && _w[i] > 0)
                 Push(b, (before - x) * (1.0 / _w[i] / (h * h) * (h / _coupleDt)), x);
         }
 
@@ -1456,9 +1561,10 @@ namespace RobotTwin.CoreSim.Mechanics
             _x[i] = x;
             ApplyFriction(i, n, pen, b.IsStatic ? Vec3.Zero : b.PointVelocity(x) * h, h);
             x = _x[i];
+            if (_w[i] > 0) BookContact(b, (x - before) * (1.0 / _w[i]));   // [enerji-momentum]
             // [phys] Newton's third law: the push that kept this bit of wire out of the body (and the friction that
             // dragged it along) pushes the body back, as an average force over the outer step.
-            if (_coupleDt > 0 && !b.IsStatic && _w[i] > 0 && (InternalTo == null || !InternalTo.Contains(b)))
+            if (_coupleDt > 0 && !b.IsStatic && _w[i] > 0)
                 Push(b, (before - x) * (1.0 / _w[i] / (h * h) * (h / _coupleDt)), x);
         }
 
@@ -1492,6 +1598,67 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             return worst;
+        }
+
+        /// <summary>
+        /// [enerji-momentum] The wire's own momentum books since <see cref="ResetBooks"/> (N·s): each impulse its free particles
+        /// took, by source, and the pulls its plugs gave their parts. Its stretch and bending push particle on particle, equal
+        /// and opposite, and are not in them; a correction against a plugged (pinned) particle is the plug's push on the wire.
+        /// The third law at a plug: what the wire took from it plus what its part took from the wire (<see cref="Books.GapA"/>).
+        /// </summary>
+        public sealed class Books
+        {
+            /// <summary>Gravity; the jacket's own damping; the air; loads from outside (a field's pull).</summary>
+            public Vec3 Gravity, Damping, Air, Load;
+            /// <summary>The ground; moving parts it touches (their reactions are pushed to them, equal and opposite); fixed ones; a keep-out.</summary>
+            public Vec3 Ground, Bodies, Fixed, Held;
+            /// <summary>The plugs' push on the wire.</summary>
+            public Vec3 PlugA, PlugB;
+            /// <summary>The wire's pull on its plugs' parts.</summary>
+            public Vec3 PullA, PullB;
+            /// <summary>Carried by the part it lies in, at rest inside it.</summary>
+            public Vec3 Carried;
+
+            /// <summary>
+            /// The third law at each plug: what the wire took plus what the part took (zero when they are equal and opposite);
+            /// a wire carried at rest inside a part takes its push through plug A's part.
+            /// </summary>
+            public Vec3 GapA => PlugA + Carried + PullA;
+            public Vec3 GapB => PlugB + PullB;
+        }
+
+        /// <summary>[enerji-momentum] The books since they were last opened.</summary>
+        public Books Book { get; private set; } = new Books();
+
+        /// <summary>[enerji-momentum] Opens new books.</summary>
+        public void ResetBooks() => Book = new Books();
+
+        // a substep's mass-weighted moves (kg·m) by source, booked as impulses (÷ h) at its end
+        private Vec3 _mxPinA, _mxPinB, _mxGround, _mxBodies, _mxFixed, _mxHeld;
+
+        // [enerji-momentum] the plugs' push on the wire over the last step, as a force: given back to their parts
+        private Vec3 _plugForceA, _plugForceB;
+
+        private void BookContact(SceneBody b, Vec3 massMove)
+        {
+            if (_coupleDt > 0 && !b.IsStatic) _mxBodies += massMove;
+            else _mxFixed += massMove;
+        }
+
+        /// <summary>A pinned particle's constraint moved a free one by <paramref name="massMove"/> (kg·m): that end's plug pushed it.</summary>
+        private void BookPin(int pinned, Vec3 massMove)
+        {
+            if (pinned < Segments / 2) _mxPinA += massMove;
+            else _mxPinB += massMove;
+        }
+
+        /// <summary>The free particles' mass (kg).</summary>
+        private double FreeMass()
+        {
+            double m = 0;
+            for (int i = 0; i < _w.Length; i++)
+                if (!IsPinned(i) && _w[i] > 0) m += 1.0 / _w[i];
+            return m;
         }
 
         /// <summary>Momentum of the wire's free particles (kg·m/s), for checking that its contacts act and react.</summary>

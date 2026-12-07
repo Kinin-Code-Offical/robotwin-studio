@@ -87,6 +87,36 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(m.UnaccountedLinear.Length, 0, 1e-3 * m.TotalLinear);
         }
 
+        /// <summary>
+        /// [enerji-momentum] The cables' own books: each wire's momentum change is what its sources gave it (the solver's
+        /// stretch and bending push particle on particle and leave none), and at each plug the wire and the part take equal
+        /// and opposite pushes, a hanging wire's weight included and a wire inside a welded car pushing its frame.
+        /// </summary>
+        [Theory]
+        [InlineData("servo-arm")]
+        [InlineData("car")]
+        public void TheCablesBooksCloseAndTheirPlugsActAndReact(string which)
+        {
+            var w = which == "car" ? WorldExamples.CarDetailed(PartLibrary.Default) : WorldCatalog.Build(which, PartLibrary.Default)!;
+            using var r = new WorldRunner(w, new RunnerOptions { Firmware = false, CableRopes = true });
+            for (int i = 0; i < 2000; i++) r.Step(1e-3);
+            var m = r.Physics!.MomentumBalance();
+            Assert.NotEmpty(m.Cables);
+            Vec3 weight = Vec3.Zero, onParts = Vec3.Zero;
+            foreach (var c in m.Cables)
+            {
+                var b = c.Book;
+                _out.WriteLine($"{which} {c.CableId}: unbooked {c.Unaccounted.Length * 1e6:F3} µN·s of {c.Total * 1000:F2} mN·s; gap at A {b.GapA.Length * 1e6:F3}, at B {b.GapB.Length * 1e6:F3} µN·s; the parts took {(b.PullA + b.PullB) * 1000} mN·s, its weight {b.Gravity * 1000} mN·s");
+                Assert.True(c.Unaccounted.Length <= 1e-4 * c.Total + 1e-9, $"{c.CableId}: {c.Unaccounted.Length} N·s unbooked");
+                Assert.True(b.GapA.Length <= 1e-4 * c.Total + 1e-9 && b.GapB.Length <= 1e-4 * c.Total + 1e-9, $"{c.CableId}: the plugs' pushes are not equal and opposite");
+                weight += b.Gravity;
+                onParts += b.PullA + b.PullB;
+            }
+
+            Assert.True(m.UnaccountedLinear.Length <= 1e-3 * m.TotalLinear);
+            Assert.True(onParts.Z < -0.05 * -weight.Z, "the parts hold some of the wires' weight");
+        }
+
         [Fact]
         public void TheOutsideRowSplitsByItsSites()
         {

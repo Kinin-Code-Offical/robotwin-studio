@@ -83,7 +83,20 @@ Sıvının basıncı ve viskozitesi parçacıktan parçacığa eşit ve zıttır
 - Her gaz kabının kütle defteri (`MomentumBalance.Vessels`): başlangıç, lüleden çıkan ve şimdiki kütle.
 - Su roketinin 1 s'lik uçuşu bunlarsız %27 yazılmamış kalıyordu. Artık yazılmamış 0; şişe 657,0 g'dan 53,3 g'a indi, lüleden çıkan 603,7 g ile miligramına kadar aynı. Sayım sırasında bulunan iki ayrıntı: su biterken son adımın debisi kırpılıyordu, geri emilen hava da sayılmıyordu. Artık gerçekten çıkan su hacmi ve işaretli gaz debisi sayılıyor. (`MomentumLedgerTests`)
 
-**Kalan.** Kabloların kendi yanı. Halat konum tabanlı ve fişleri sabitli; fişlerin ona verdiği itiş örtük, gövdelere giden ise süzülmüş gerilim. Kablo defteri tutulursa önce bu üçüncü yasa farkını ölçer; kapatmak için kuplajın kendisi değişmeli. Durum: kısmen.
+**Kabloların kendi yanı (8 Aralık).** `CableRope.Books`, `MomentumBalance.Cables`.
+
+- **Defter.** Telin serbest parçacıklarının her alt adımdaki momentum değişimi kaynaklarına bölünür: yerçekimi, kendi sönümü, hava, yük, zemin, değdiği hareketli parçalar (tepkileri onlara itilir), sabit parçalar, dışarıda tutma, iki fiş. Uzama ve bükülme kısıtları serbest iki parçacık arasında eşit ve zıttır; fişin tuttuğu (sabitli) bir parçacığa karşı düzeltme, fişin tele verdiği itiştir (m·Δx/h). Uyuyan tel durur: fişler çektiği kadar iter, ağırlığın kalanını zemin tutar. Bir gövdenin içinde duran tel onunla taşınır.
+- **Ölçülen üçüncü yasa farkı.** Fişler tele yalnız eksenel değil yanlamasına da iter (yuvası telin ucunu düz tutar), parçaya ise süzülmüş eksenel gerilim gidiyordu. Asılı bir telin ağırlığı parçalara binmiyordu (kol şablonunda her fişte 3–5 mN·s / 2 s, telin ağırlığının yarısı kadar). Kaynaklı bir gövdenin içindeki tel çerçeveye hiçbir şey vermiyordu: ne fişlerden ne değdiği yerden.
+- **Kapatma.** Her fişin parçası, fişin o adımda tele verdiği itişin tam tersini alır (vektör olarak). Bakır gergin olduğunda bakırın çekişi parçalar arasındaki bağın (tether) işi olarak kalır, telinki önceki gibi eksenel. Uyuyan tel son itişini sürdürür. Bir gövdenin içinde taşınan tel ağırlığını ve ivmesini o gövdeye verir; değdiği çerçeve parçaları da tepkisini alır.
+
+**Doğrulama.** `MomentumLedgerTests.TheCablesBooksCloseAndTheirPlugsActAndReact`: kol şablonunun altı kablosu ve arabanın dört kablosu, 2 s.
+
+- Her telin defteri kapanır: yazılmamış, kaynakların toplamının 10⁻⁵'i (yuvarlama).
+- Her fişte tel ile parçanın itişleri eşit ve zıt (fark 0).
+- Parçalar tellerin ağırlığını taşır (kolda telin 7,28 mN·s'lik ağırlığının 7,27'si).
+- Gövdelerin defteri değişmeden kapanır. Altın izler değişmedi.
+
+Durum: bitti.
 
 ## Yüzen sistemlerin kararlılığı {#gemi-kararlilik}
 
