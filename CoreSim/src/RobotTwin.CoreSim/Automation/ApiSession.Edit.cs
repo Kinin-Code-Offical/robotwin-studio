@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Formats;
 using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Modeling;
 using RobotTwin.CoreSim.Sandbox;
 
 namespace RobotTwin.CoreSim.Automation
@@ -41,7 +42,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["pins"] = J.Strs(lib.Find(x.Part)?.Pins.Select(pin => pin.Name) ?? Enumerable.Empty<string>()),
                 }).ToArray());
             });
-            Add("world.edit", "{ops:[{op: add_part|add_body|move|set|remove|connect|disconnect|join|unjoin|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter|friction_pair, …}], dry_run?} → {ids[], world, warnings?} | dry_run: {ids[], would{added[], removed[], changed[], joints, cables}} — hep ya da hiç; dünya baştan kurulur; world.undo geri alır", Edit);
+            Add("world.edit", "{ops:[{op: add_part|add_body|add_model|move|set|remove|connect|disconnect|join|unjoin|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter|friction_pair, …}], dry_run?} → {ids[], world, warnings?} | dry_run: {ids[], would{added[], removed[], changed[], joints, cables}} — hep ya da hiç; dünya baştan kurulur; world.undo geri alır", Edit);
             Add("edit.undo", "→ {undone: world.edit | circuit.edit | model.edit, left, world?} — the last edit (world, circuit or board, part model) taken back; as many as 50", p => UndoRedo(true));
             Add("edit.redo", "→ {redone, left, world?} — the edit edit.undo took back, again", p => UndoRedo(false));
             Add("world.undo", "→ edit.undo", p => UndoRedo(true));
@@ -240,6 +241,26 @@ namespace RobotTwin.CoreSim.Automation
                     var size = J.Vec(op, "size", 100) ?? new Vec3(0.1, 0.1, 0.1);
                     if (size.X <= 0 || size.Y <= 0 || size.Z <= 0) throw ApiException.BadParam("size", "every side must be above 0 (m)");
                     var o = doc.AddBody(shape, size.X, size.Y, size.Z, Pose(op, new WorldPose()), MaterialOf(op) ?? "PLA");
+                    Common(doc, o, op);
+                    return o.Id;
+                }
+
+                case "add_model":
+                {
+                    // [basliksiz-uretim] a part designed through model.* (the draft, or a .rwmodel) put into the world as a model
+                    ModelDocument part;
+                    if (J.Str(op, "path") is { } file)
+                    {
+                        string full = SafePath(file, ModelDocument.Extension);
+                        if (!System.IO.File.Exists(full)) throw ApiException.Missing("file", full);
+                        part = ModelDocument.Load(full);
+                    }
+                    else part = _model ?? throw new ApiException(ApiException.NotLoaded, "No part draft: give a .rwmodel path, or make one with model.new", "no_model", "path");
+                    var ids = J.StrList(op, "objects");
+                    var parts = ids.Count == 0 ? part.Objects.Where(x => x.Visible && !x.IsReference).ToList() : ids.Select(id => FindModelObject(part, id)).ToList();
+                    var mesh = ModelOps.ToMeshModel(part, parts, part.Title);
+                    if (mesh.TriangleCount == 0) throw ApiException.BadParam("objects", "the part has no shape to put into the world");
+                    var o = doc.AddModel(mesh, string.IsNullOrWhiteSpace(part.Title) ? "Parça" : part.Title, Pose(op, new WorldPose()), MaterialOf(op) ?? "PLA");
                     Common(doc, o, op);
                     return o.Id;
                 }
@@ -544,6 +565,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             ["add_part"] = new[] { "op", "part", "name", "fixed", "mass_g", "material", "position", "rpy_deg", "params" },
             ["add_body"] = new[] { "op", "shape", "size", "name", "fixed", "mass_g", "material", "position", "rpy_deg", "params" },
+            ["add_model"] = new[] { "op", "path", "objects", "name", "fixed", "mass_g", "material", "position", "rpy_deg", "params" },
             ["scatter"] = new[] { "op", "shape", "count", "center", "radius", "size_min", "size_max", "seed", "material", "fixed" },
             ["move"] = new[] { "op", "id", "position", "rpy_deg" },
             ["set"] = new[] { "op", "id", "name", "fixed", "mass_g", "material", "position", "rpy_deg", "params" },

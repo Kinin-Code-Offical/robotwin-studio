@@ -71,6 +71,13 @@ namespace RobotTwin.CoreSim.Modeling
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public double[]? Edges { get; set; }
 
+        /// <summary>
+        /// [basliksiz-uretim] A bevel's edges as a rule instead ("vertical": the part's sharp edges along its z; "all": all of
+        /// its sharp edges), found again on the part as it is every time it is rebuilt, so a part made larger keeps its fillets.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? EdgeRule { get; set; }
+
         /// <summary>[d10-6] A bevel's set-back from each edge on both faces (mm) and its segments (1: a chamfer, more: a fillet).</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public double Width { get; set; }
@@ -101,6 +108,7 @@ namespace RobotTwin.CoreSim.Modeling
             Rib = (double[]?)Rib?.Clone(),
             Thickness = Thickness,
             Edges = (double[]?)Edges?.Clone(),
+            EdgeRule = EdgeRule,
             Width = Width,
             Segments = Segments
         };
@@ -145,12 +153,21 @@ namespace RobotTwin.CoreSim.Modeling
                     }
                     else if (f.Kind == FeatureKind.Bevel)
                     {
-                        var edges = FindEdges(mesh, f.Edges);
+                        // [basliksiz-uretim] a cut before it leaves the part's corners as separate vertices and the faces by
+                        // the edges in triangles: one vertex for each corner and the faces whole again, so the bevel reaches
+                        // every face at its ends and follows the faces' own edges, not a triangle's diagonal
+                        var cut = mesh.Clone();
+                        var wb = cut.Bounds;
+                        cut.Weld(Math.Max(1e-9, 1e-9 * (wb.Max - wb.Min).Length));
+                        var edges = f.EdgeRule != null ? SharpEdges(cut, f.EdgeRule) : FindEdges(cut, f.Edges);
                         if (edges.Count == 0) note = "Kenar bulunamadı: önceki bir adım onu değiştirmiş.";
                         else
                         {
-                            var cut = mesh.Clone();
+                            JoinFlatFaces(cut, edges.SelectMany(e => new[] { e.A, e.B }), 1.5 * f.Width);
+                            MoveBridges(cut, edges.SelectMany(e => new[] { e.A, e.B }));
+                            DropStraightVertices(cut, edges.SelectMany(e => new[] { e.A, e.B }));
                             MeshCut.Bevel(cut, edges, f.Width, Math.Max(1, f.Segments));
+                            SplitKeyholes(cut);
                             mesh = cut;
                         }
                     }
@@ -180,6 +197,237 @@ namespace RobotTwin.CoreSim.Modeling
             }
 
             return mesh;
+        }
+
+        /// <summary>
+        /// [basliksiz-uretim] A part's sharp edges (its faces either side meeting at more than 30°, or an open border): all
+        /// of them, or ("vertical") those along its z.
+        /// </summary>
+        public static List<(int A, int B)> SharpEdges(PolyMesh mesh, string rule = "all")
+        {
+            var list = new List<(int A, int B)>();
+            foreach (var kv in mesh.EdgeFaces())
+            {
+                if (kv.Value.Count == 2 && mesh.FaceNormal(kv.Value[0]).Dot(mesh.FaceNormal(kv.Value[1])) > Math.Cos(30 * Math.PI / 180)) continue;
+                var e = PolyMesh.EdgeOf(kv.Key);
+                if (rule == "vertical" && Math.Abs((mesh.Vertices[e.B] - mesh.Vertices[e.A]).Normalized().Z) < 0.9998) continue;
+                list.Add(e);
+            }
+
+            return list;
+        }
+
+        /// <summary>
+        /// [basliksiz-uretim] The edges lying in a face's plane that meet the given vertices taken away, the faces either side
+        /// joined: the triangles a boolean leaves by an edge become the face they were, so a bevel's ends follow the faces' own
+        /// edges, not a triangle's diagonal. Where the joined face goes round a hole it keeps a bridge to it (a keyhole);
+        /// <see cref="SplitKeyholes"/> makes such faces triangles again. The vertices stay as they are.
+        /// </summary>
+        public static int JoinFlatFaces(PolyMesh m, IEnumerable<int> around, double radius = 0)
+        {
+            var near = new HashSet<int>(around);
+            if (near.Count == 0 || m.Faces.Count < 2) return 0;
+            // the edges to take away: those meeting the vertices, or a vertex within the radius of one (where a bevel reaches)
+            var close = new HashSet<int>(near);
+            if (radius > 0)
+                for (int i = 0; i < m.Vertices.Count; i++)
+                    if (near.Any(x => (m.Vertices[x] - m.Vertices[i]).Length <= radius)) close.Add(i);
+            var b = m.Bounds;
+            double tol = Math.Max(1e-9, 1e-9 * (b.Max - b.Min).Length);
+            int joined = 0;
+            for (int guard = 0; guard < 100000; guard++)
+            {
+                bool any = false;
+                foreach (var kv in m.EdgeFaces())
+                {
+                    var (u, v) = PolyMesh.EdgeOf(kv.Key);
+                    if (kv.Value.Count != 2 || (!close.Contains(u) && !close.Contains(v))) continue;
+                    int fa = kv.Value[0], fb = kv.Value[1];
+                    if (fa == fb) continue;
+                    var na = m.FaceNormal(fa);
+                    if (na.Dot(m.FaceNormal(fb)) < 1 - 1e-9) continue;
+                    var p0 = m.Vertices[m.Faces[fa][0]];
+                    if (m.Faces[fb].Any(x => Math.Abs((m.Vertices[x] - p0).Dot(na)) > tol)) continue;
+                    var merged = Union(m.Faces[fa], m.Faces[fb], (u, v));
+                    if (merged == null || merged.Where(near.Contains).GroupBy(x => x).Any(g => g.Count() > 1)) continue;
+                    m.Faces[fa] = merged;
+                    m.Faces.RemoveAt(fb);
+                    joined++;
+                    any = true;
+                    break;
+                }
+
+                if (!any) break;
+            }
+
+            return joined;
+        }
+
+        /// <summary>
+        /// [basliksiz-uretim] A keyhole face's bridge to its hole moved to the outline's vertex farthest from the given
+        /// vertices that sees a vertex of the hole, so the bridge's old end is left on a straight edge (and a bevel's set-back
+        /// there meets nothing). Only faces with one hole; the face covers the same ground.
+        /// </summary>
+        public static int MoveBridges(PolyMesh m, IEnumerable<int> around)
+        {
+            var near = new HashSet<int>(around);
+            int moved = 0;
+            for (int fi = 0; fi < m.Faces.Count; fi++)
+            {
+                var f = m.Faces[fi];
+                if (f.Distinct().Count() != f.Length - 2) continue;   // one bridge: two vertices twice
+                int p = -1, q = -1, L = f.Length;
+                for (int i = 0; i < L && p < 0; i++)
+                    for (int j = 0; j < L; j++)
+                        if (j != i && f[i] == f[j] && f[(i + 1) % L] == f[(j - 1 + L) % L])
+                        {
+                            p = i;
+                            q = j;
+                            break;
+                        }
+
+                if (p < 0) continue;
+                // turned to start at the bridge's near end: a, b, the hole, b, a, the outline
+                var turned = new int[L];
+                for (int k = 0; k < L; k++) turned[k] = f[(p + k) % L];
+                q = (q - p + L) % L;
+                p = 0;
+                f = turned;
+                // the hole: from the bridge's far end round to it; the outline: from its near end round to it
+                var hole = new List<int>();
+                for (int k = p + 1; k < q - 1; k++) hole.Add(f[k]);
+                var outer = new List<int>();
+                for (int k = q; k != p; k = (k + 1) % f.Length) outer.Add(f[k]);
+                if (hole.Count < 3 || outer.Count < 3) continue;
+                var n = m.FaceNormal(fi);
+                var (ux, uy) = (n.AnyPerpendicular().Normalized(), Vec3.Zero);
+                uy = n.Cross(ux);
+                (double X, double Y) P(int v) => (m.Vertices[v].Dot(ux), m.Vertices[v].Dot(uy));
+                bool Crosses((double X, double Y) a, (double X, double Y) b, (double X, double Y) c, (double X, double Y) d)
+                {
+                    double Cr((double X, double Y) o, (double X, double Y) s, (double X, double Y) t) => (s.X - o.X) * (t.Y - o.Y) - (s.Y - o.Y) * (t.X - o.X);
+                    double d1 = Cr(c, d, a), d2 = Cr(c, d, b), d3 = Cr(a, b, c), d4 = Cr(a, b, d);
+                    return d1 * d2 < 0 && d3 * d4 < 0;
+                }
+
+                double Far(int v) => near.Count == 0 ? 0 : near.Min(x => (m.Vertices[x] - m.Vertices[v]).Length);
+                var loops = new[] { outer, hole };
+                (int A, int B)? best = null;
+                foreach (int a in outer.Where(v => !near.Contains(v)).OrderByDescending(Far))
+                {
+                    foreach (int bv in hole.OrderBy(h => (m.Vertices[h] - m.Vertices[a]).Length))
+                    {
+                        var pa = P(a);
+                        var pb = P(bv);
+                        bool clear = loops.All(loop => Enumerable.Range(0, loop.Count).All(k =>
+                        {
+                            int s = loop[k], t = loop[(k + 1) % loop.Count];
+                            return s == a || t == a || s == bv || t == bv || !Crosses(pa, pb, P(s), P(t));
+                        }));
+                        if (clear)
+                        {
+                            best = (a, bv);
+                            break;
+                        }
+                    }
+
+                    if (best != null) break;
+                }
+
+                if (best is not { } br || (br.A == f[p] && br.B == f[p + 1])) continue;
+                int ia = outer.IndexOf(br.A), ib = hole.IndexOf(br.B);
+                var loopNew = new List<int>();
+                for (int k = 0; k <= outer.Count; k++) loopNew.Add(outer[(ia + k) % outer.Count]);   // a … a
+                for (int k = 0; k <= hole.Count; k++) loopNew.Add(hole[(ib + k) % hole.Count]);   // b … b
+                m.Faces[fi] = loopNew.ToArray();
+                moved++;
+            }
+
+            return moved;
+        }
+
+        /// <summary>
+        /// [basliksiz-uretim] The vertices that only lie along straight edges (in every face that has them, in line with
+        /// their neighbours) taken out of the faces round the given vertices: a boolean's split points on an edge, which a
+        /// bevel's set-back would run past. The part's shape does not change.
+        /// </summary>
+        public static int DropStraightVertices(PolyMesh m, IEnumerable<int> around)
+        {
+            var near = new HashSet<int>(around);
+            var faces = Enumerable.Range(0, m.Faces.Count).Where(fi => m.Faces[fi].Any(near.Contains)).ToList();
+            var candidates = new HashSet<int>(faces.SelectMany(fi => m.Faces[fi]).Where(v => !near.Contains(v)));
+            if (candidates.Count == 0) return 0;
+            var b = m.Bounds;
+            double tol = Math.Max(1e-9, 1e-9 * (b.Max - b.Min).Length);
+            var users = new Dictionary<int, List<int>>();
+            for (int fi = 0; fi < m.Faces.Count; fi++)
+                foreach (int v in m.Faces[fi].Distinct())
+                    if (candidates.Contains(v))
+                    {
+                        if (!users.TryGetValue(v, out var l)) users[v] = l = new List<int>();
+                        l.Add(fi);
+                    }
+
+            bool Straight(int[] f, int k)
+            {
+                Vec3 a = m.Vertices[f[(k - 1 + f.Length) % f.Length]], x = m.Vertices[f[k]], c = m.Vertices[f[(k + 1) % f.Length]];
+                var ac = c - a;
+                double l2 = ac.LengthSquared;
+                if (l2 <= 0) return false;
+                double t = (x - a).Dot(ac) / l2;
+                return t > 0 && t < 1 && (a + ac * t - x).Length < tol;
+            }
+
+            int dropped = 0;
+            foreach (var kv in users)
+            {
+                int v = kv.Key;
+                bool all = kv.Value.All(fi =>
+                {
+                    var f = m.Faces[fi];
+                    int count = f.Count(x => x == v);
+                    return count == 1 && f.Length > 3 && Straight(f, Array.IndexOf(f, v));
+                });
+                if (!all) continue;
+                foreach (int fi in kv.Value) m.Faces[fi] = m.Faces[fi].Where(x => x != v).ToArray();
+                dropped++;
+            }
+
+            return dropped;
+        }
+
+        /// <summary>Two faces joined across their edge (u, v) as one loop (a keyhole where they share another edge too); null if the edge is not theirs.</summary>
+        private static int[]? Union(int[] f, int[] g, (int A, int B) edge)
+        {
+            int iu = -1;
+            for (int i = 0; i < f.Length; i++)
+                if ((f[i] == edge.A && f[(i + 1) % f.Length] == edge.B) || (f[i] == edge.B && f[(i + 1) % f.Length] == edge.A)) iu = i;
+            if (iu < 0) return null;
+            int u = f[iu], v = f[(iu + 1) % f.Length];   // f runs u → v; g runs v → u
+            int ju = Array.IndexOf(g, u);
+            if (ju < 0 || g[(ju - 1 + g.Length) % g.Length] != v) return null;
+            var loop = new List<int>();
+            for (int k = 0; k < f.Length; k++) loop.Add(f[(iu + 1 + k) % f.Length]);   // v … u
+            for (int k = 1; k < g.Length - 1; k++) loop.Add(g[(ju + k) % g.Length]);   // after u, before v
+            return loop.ToArray();
+        }
+
+        /// <summary>[basliksiz-uretim] Faces that pass a vertex twice (a keyhole) made triangles of their outline.</summary>
+        public static void SplitKeyholes(PolyMesh m)
+        {
+            for (int fi = m.Faces.Count - 1; fi >= 0; fi--)
+            {
+                var f = m.Faces[fi];
+                if (f.Distinct().Count() == f.Length) continue;
+                var tris = Triangulator.TriangulatePolygon(f.Select(i => m.Vertices[i]).ToList(), m.FaceNormal(fi));
+                if (tris.Count < 3) continue;
+                m.Faces.RemoveAt(fi);
+                for (int k = 0; k + 2 < tris.Count; k += 3)
+                {
+                    int a = f[tris[k]], c = f[tris[k + 1]], d = f[tris[k + 2]];
+                    if (a != c && c != d && a != d) m.Faces.Add(new[] { a, c, d });
+                }
+            }
         }
 
         /// <summary>

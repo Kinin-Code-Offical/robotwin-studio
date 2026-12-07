@@ -489,6 +489,7 @@ namespace RobotTwin.CoreSim.Automation
             AddPartDynamicsMethods();   // [d5-6] part.frequency_response, part.transient (Automation/ApiSession.PartDynamics.cs)
             AddPartCreepMethods();   // [sunme] part.creep (Automation/ApiSession.PartCreep.cs)
             AddRenderQueueMethods();   // [kaynak-yonetimi] render.queue (Automation/ApiSession.RenderQueue.cs)
+            AddModelFeatureMethods();   // [basliksiz-uretim] model.feature, model.constrain (Automation/ApiSession.ModelFeature.cs)
             AddModelMethods();   // [d12-6] model.new, model.open, model.edit, model.get, model.save, model.export (Automation/ApiSession.Model.cs)
             AddAssemblyMethods();   // [d12-6] assembly.open, assembly.save: the draft's Montaj built as a world
             AddRegionMethods();   // [mesh-bolge] region.list, region.set (Automation/ApiSession.Regions.cs)

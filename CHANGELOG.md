@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Parametric parts and products without the app (basliksiz-uretim):** model.feature adds hole-wizard holes, pockets, fillets, chamfers and booleans to a part's editable history (fillet edges kept as a rule follow the part as it changes); model.constrain sets the model's parameters, binds a part's dimensions to formulas and places parts face to face; world.edit's add_model puts the part into a world or an assembly. A NEMA 17 motor holder is designed from the motor's sizes, rebuilt for a NEMA 23, assembled with its board and checked clean end to end.
 - **A board in 3D without the app (belge-goruntu-kalan):** doc.render's pcb3d draws the draft's board as a PNG from above, below, the front or at an angle: the laminate cut to its outline, solder mask, tracks, the pads' gold and holes, vias, silkscreen and each part's body as tall as its footprint, clear of its pins.
 - **Technical drawings (belge-goruntu-kalan):** doc.render draws a part on an A4 sheet in three first-angle views and an isometric one with hidden lines dashed, its overall sizes, a standard scale and a title block, and an assembly as an exploded isometric view with item balloons and its parts list, as SVG or PDF; the hidden lines are measured exact on boxes, a plate hiding a block and a cylinder.
 - **PLC programs as drawings (belge-goruntu-kalan):** doc.render draws a PLC's ladder (rungs between the rails, each contact, coil, timer, counter and comparison with its operand, parallel branches) and function block diagram (blocks where the editor put them, pins and square links) as SVG or a vector PDF.
@@ -154,6 +155,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A fillet after a hole or a pocket:** filleting a part's edges after a boolean cut short at the corners (the boolean's triangles put the fillet's ends on a diagonal); the faces by the corners are made whole first, so the fillet removes what it should.
 - **FBD with one-line declarations:** a function block diagram whose variables were declared on one line (VAR a : BOOL; b : INT; END_VAR) did not find their types and failed to compile.
 - **Imported models shadow the radios (e-radyo-engel):** a model from a file never shadowed a radio link at all; it now shadows with each of the convex pieces the physics split it into (a U-shaped steel part lets the wave through its gap, 1.5 dB, and blocks it through a plate, 19 dB), or with the box round its surface without the physics.
 - **A driven wheel on sand lost ground at low slip (e-toprak):** its compaction resistance was counted twice, as the ramp at the front of its rut and again as a rolling torque 2.3 times Bekker's R_c. Only the rut's ramp counts now where the ground keeps the rut, and Bekker's own R_c elsewhere: at 10 % slip a 100 × 40 mm wheel pulls 0.29 N forward against Bekker–Wong's 0.28 N (it pulled −0.27 N).
