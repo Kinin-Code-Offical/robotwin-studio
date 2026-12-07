@@ -45,6 +45,10 @@ namespace RobotWin.Studio.Pages
             picture.Items.Add(Item("4K (3840 × 2160)", () => SavePicture(3840, 2160)));
             picture.Items.Add(Item(string.Format(CultureInfo.InvariantCulture, Lang.T("Görünümün iki katı ({0} × {1})"), vw * 2, vh * 2), () => SavePicture(vw * 2, vh * 2)));
             menu.Items.Add(picture);
+            // [belge-goruntu-kalan] the selected part's technical drawing and the whole as an exploded view with its parts list
+            var selected = Scene.Selected is { } sel ? World?.Find(sel) : null;
+            menu.Items.Add(Item("Teknik resim (PDF)…", () => SaveDrawing(selected!), selected != null && selected.Kind != WorldObjectKind.Empty));
+            menu.Items.Add(Item("Montaj resmi (PDF)…", SaveAssemblyDrawing, World?.Objects.Any(o => o.Kind != WorldObjectKind.Empty) == true));
             menu.Items.Add(_videoRecording == null
                 ? Item("Videoya kaydet (MP4)…", StartRecording)
                 : Item(string.Format(CultureInfo.CurrentCulture, Lang.T("Kaydı durdur ({0:0} s)"), _recordClock?.Elapsed.TotalSeconds ?? 0), StopRecording));
@@ -74,6 +78,66 @@ namespace RobotWin.Studio.Pages
             }
 
             menu.IsOpen = true;
+        }
+
+        /// <summary>
+        /// [belge-goruntu-kalan] A part on an A4 sheet as doc.render's drawing gives it: three first-angle views and an isometric
+        /// one, hidden lines dashed, its sizes, title block and an ISO scale.
+        /// </summary>
+        private async void SaveDrawing(WorldObject o)
+        {
+            if (World is not { } world) return;
+            string name = string.Concat(o.Name.Split(Path.GetInvalidFileNameChars())).Replace(' ', '-');
+            var dlg = new SaveFileDialog { Filter = Lang.Filter("PDF belgesi (*.pdf)|*.pdf"), FileName = name + ".pdf", DefaultExt = ".pdf" };
+            if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
+            var geometry = new CapturedGeometry(world, Scene.GeometryOf, Scene.CableLength, Scene.CablePinsOf);
+            if (RobotTwin.CoreSim.Automation.WorldDrawing.SurfaceOf(o, geometry) == null)
+            {
+                W.Status = Lang.T("Çizilecek yüzeyi yok: ") + o.Name;
+                return;
+            }
+
+            W.Status = Lang.T("Teknik resim çiziliyor…");
+            await WriteDrawing(dlg.FileName, () => RobotTwin.CoreSim.Automation.WorldDrawing.Part(o, geometry).Plot.Pdf(), "Teknik resim kaydedildi: {0}");
+        }
+
+        /// <summary>[belge-goruntu-kalan] The world's parts as an exploded isometric view with balloons and a parts list (doc.render's assembly).</summary>
+        private async void SaveAssemblyDrawing()
+        {
+            if (World is not { } world) return;
+            var dlg = new SaveFileDialog { Filter = Lang.Filter("PDF belgesi (*.pdf)|*.pdf"), FileName = PictureName(".pdf"), DefaultExt = ".pdf" };
+            if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
+            var geometry = new CapturedGeometry(world, Scene.GeometryOf, Scene.CableLength, Scene.CablePinsOf);
+            var objects = world.Objects.Where(o => o.Kind != WorldObjectKind.Empty && RobotTwin.CoreSim.Automation.WorldDrawing.SurfaceOf(o, geometry) is { } m && (m.Bounds.Max - m.Bounds.Min).Length < 20).ToList();
+            if (objects.Count == 0)
+            {
+                W.Status = Lang.T("Çizilecek parça yok");
+                return;
+            }
+
+            string title = world.Title is { Length: > 0 } t ? t : Lang.T("Montaj");
+            W.Status = Lang.T("Montaj resmi çiziliyor…");
+            await WriteDrawing(dlg.FileName, () =>
+            {
+                var offsets = RobotTwin.CoreSim.Sandbox.ExplodedView.Offsets(world, RobotTwin.CoreSim.Sandbox.ExplodedView.Auto(world, geometry, RobotTwin.CoreSim.Sandbox.ExplodeLayout.Radial,
+                    new RobotTwin.CoreSim.Mechanics.Vec3(0, 0, 1), only: objects.Select(o => o.Id).ToList()), 1, geometry);
+                return RobotTwin.CoreSim.Automation.WorldDrawing.Assembly(title, objects, geometry, offsets).Plot.Pdf();
+            }, "Montaj resmi kaydedildi: {0}");
+        }
+
+        /// <summary>Draws away from the UI thread and writes the PDF; the status line says where it went or why it did not.</summary>
+        private async System.Threading.Tasks.Task WriteDrawing(string path, Func<byte[]> draw, string done)
+        {
+            try
+            {
+                var bytes = await System.Threading.Tasks.Task.Run(draw);
+                await File.WriteAllBytesAsync(path, bytes);
+                W.Status = string.Format(CultureInfo.CurrentCulture, Lang.T(done), Path.GetFileName(path));
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException || ex is ArgumentException)
+            {
+                Dialog.Show(Window.GetWindow(this), Lang.T("Kaydedilemedi"), ex.Message, Lang.T("Tamam"));
+            }
         }
 
         private void SaveCameraView()

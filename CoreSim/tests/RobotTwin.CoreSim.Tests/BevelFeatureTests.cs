@@ -116,5 +116,34 @@ namespace RobotTwin.CoreSim.Tests
             block.Invalidate();
             Assert.Contains("Kenar bulunamadı", block.FeatureNotes[1]);
         }
+
+        /// <summary>
+        /// [basliksiz-uretim] Edges picked by hand that are all of the box's sharp vertical edges (or all of its sharp edges) are
+        /// that rule, and a fillet kept as the rule follows the box when it grows; any other set is no rule.
+        /// </summary>
+        [Fact]
+        public void PickedEdgesThatAreARuleAreKeptAsTheRule()
+        {
+            var (_, block) = Block();
+            var m = block.LocalMesh();
+            var vertical = ModelFeatures.SharpEdges(m, "vertical");
+            Assert.Equal(4, vertical.Count);
+            Assert.Equal("vertical", ModelFeatures.RuleOf(m, vertical.Select(e => (e.B, e.A)).Reverse().ToList()));   // either way round, any order
+            Assert.Equal("all", ModelFeatures.RuleOf(m, ModelFeatures.SharpEdges(m, "all")));
+            Assert.Null(ModelFeatures.RuleOf(m, vertical.Take(3).ToList()));
+            Assert.Null(ModelFeatures.RuleOf(m, TopFront(m)));
+
+            var f = ModelFeatures.AddBevel(block, m, vertical, 4, 8);
+            f.EdgeRule = ModelFeatures.RuleOf(m, vertical);
+            f.Edges = null;
+            block.Invalidate();
+            double off = 40 * 40 * 20 - block.LocalMesh().Volume();
+            block.Primitive!.Set("x", 60);   // the part grows: the rule finds its four corners again
+            block.Invalidate();
+            double offLarger = 60 * 40 * 20 - block.LocalMesh().Volume();
+            _out.WriteLine($"rounded corners: {off:0.0} mm³ off at 40 mm, {offLarger:0.0} at 60 mm (theory (4 − π)·4²·20 = {(4 - Math.PI) * 16 * 20:0.0})");
+            Assert.InRange(off, 250, 300);
+            Assert.InRange(offLarger, 0.98 * off, 1.02 * off);
+        }
     }
 }

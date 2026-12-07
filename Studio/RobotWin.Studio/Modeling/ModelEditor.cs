@@ -519,7 +519,16 @@ namespace RobotWin.Studio.Modeling
             var o = Active;
             if (Mode != EditorMode.Edit || o == null || _editTouched || width <= 0 || edges.Count == 0) return false;
             if (o.Primitive == null && o.Features is not { Count: > 0 }) return false;
-            ModelFeatures.AddBevel(o, evaluated, edges, width, segments);
+            var f = ModelFeatures.AddBevel(o, evaluated, edges, width, segments);
+            // [basliksiz-uretim] edges that are all of the part's sharp vertical ones (or all of its sharp ones) are kept as that
+            // rule: found again as the part changes (a parameter made it larger), where kept by place they would be lost
+            if (ModelFeatures.RuleOf(evaluated, edges) is { } rule)
+            {
+                f.EdgeRule = rule;
+                f.Edges = null;
+                o.Invalidate();
+            }
+
             EditMesh = o.LocalMesh().Clone();
             SelVerts.Clear();
             SelFaces.Clear();

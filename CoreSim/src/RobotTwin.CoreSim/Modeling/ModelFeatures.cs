@@ -218,6 +218,24 @@ namespace RobotTwin.CoreSim.Modeling
         }
 
         /// <summary>
+        /// [basliksiz-uretim] The rule <paramref name="edges"/> are, when they are exactly one: all of the part's sharp edges along
+        /// its z ("vertical") or all of its sharp edges ("all"); null for any other set. A bevel on them is kept as the rule
+        /// (<see cref="ModelFeature.EdgeRule"/>), so it is found again when the part changes.
+        /// </summary>
+        public static string? RuleOf(PolyMesh evaluated, IReadOnlyCollection<(int A, int B)> edges)
+        {
+            static (int, int) Key((int A, int B) e) => e.A < e.B ? (e.A, e.B) : (e.B, e.A);
+            var mine = new HashSet<(int, int)>(edges.Select(Key));
+            foreach (var rule in new[] { "vertical", "all" })
+            {
+                var sharp = SharpEdges(evaluated, rule);
+                if (sharp.Count == mine.Count && sharp.All(e => mine.Contains(Key(e)))) return rule;
+            }
+
+            return null;
+        }
+
+        /// <summary>
         /// [basliksiz-uretim] The edges lying in a face's plane that meet the given vertices taken away, the faces either side
         /// joined: the triangles a boolean leaves by an edge become the face they were, so a bevel's ends follow the faces' own
         /// edges, not a triangle's diagonal. Where the joined face goes round a hole it keeps a bridge to it (a keyhole);
