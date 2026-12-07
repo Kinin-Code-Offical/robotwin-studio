@@ -338,7 +338,7 @@ Durum: yapıldı (7 Aralık). `analysis.export` yerine ayrı `analysis.data` (ra
 
 ### İki deneyin karşılaştırılması {#deney-karsilastirma}
 
-Durum: kısmen (6 Aralık). Yapılan: zaman ve olayla hizalama, nesne başına fark ve resim. Kalan: çevrimle hizalama, parça içinde gerilme ve geometri farkı.
+Durum: yapıldı (7 Aralık). Zaman, olay ve çevrimle hizalama (bir nesnenin n. turu, açısal hızı toplanarak; ya da bir PLC'nin n. taraması); nesne başına fark ve resim; parça içinde gerilme ve geometri farkı (iki koşu kendi anına kadar analiz edilir, ilk koşunun ağında düğüm düğüm). Tasarımdan farklar: `quantity` adları `stress` ve `geometry` (hareket farkı `position` ve `speed`te), parça `object` ile seçilir. Doğrulama: iki kat yerçekiminde yerde duran blokta gerilme oranı 2,000, fark A'nın kendi gerilmesi ve şekil değiştirmesi; rampadan yuvarlanan silindirin 2. turu √2 erken (1,4385, %1,7); koşu kendisiyle sıfır fark.
 
 `experiment_compare` (MCP) 0.13'te geldi. Kalan: aynı anda, aynı olayda ya da aynı çevrimde fark tablosu ve fark resmi.
 `experiment.diff {a, b, at: time|event|cycle, quantity: position|temperature|stress|motion}` → tablo ve `render.frame` biçiminde
