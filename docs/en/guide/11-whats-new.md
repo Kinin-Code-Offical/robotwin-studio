@@ -2,6 +2,59 @@
 
 What each release brought, changed and fixed. After an update, the first start shows this release's news on the start page; this page is always under **Help → 11. What's new**. Every technical detail: [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.14.0 — 7 December 2026 (Early access)
+
+**Real hardware, digital twins and new physics. A real board, PLC or robot runs in the loop with the simulation and a measurement calibrates the result; the strength analysis grows to creep, topology, random vibration, cracks and laminates; a world holds a flow box, sand that keeps its tracks and sound; the physics step adapts to each body and the 3D views draw on a thread of their own.**
+
+### New
+
+- **Real hardware in the loop:** a real board drives a world over its serial line; a real PLC drives the simulated machine over Modbus TCP; a real robot's live shadow shows in the world; a robot's ROS 2 bag and its board's serial log play beside the simulation; a run can be held to the wall clock.
+- **Calibration against a measurement:** a result with its measurement and its formula on one chart; parameters fitted to the measurement.
+- **New kinds in the strength analysis:** **Creep** (Norton–Bailey, with temperature and a changing load), **Topology** (a volume fraction, kept faces, the result added as a part), **Random vibration** (a PSD table, the RMS stress, safety against 3σ, the life in hours), **Crack** (K_I, K_II, K_III, J, growth under load cycles); also buckling, a fatigue life map, large displacements, plasticity, contact between parts, a mode table and mode shapes, a mesh quality map.
+- **Laminates:** plies, forces and moments in a part's Material tab; the first ply failure and the plies' stresses by classical lamination theory.
+- **Flow box (CFD):** in the world's Environment tab; pressure, velocity and periodic faces, solid and porous regions, pressure loss and flow rate, vortex shedding and the Strouhal number; the box is drawn in the view.
+- **Soil:** a Sand and soil template; wheels leave tracks and sink, dug soil is carried and poured, moisture changes the soil.
+- **Sound:** motors, gears, propellers and impacts sound in the world from where they are.
+- **Documents without the app:** technical and assembly drawings, a board in 3D, PLC programs drawn, and charts (doc.render).
+- **Experiments and data:** experiments in the background with a budget, Monte Carlo, multi-objective and constrained design optimisation, two experiments compared at the same moment, synthetic training data (pose, grasp and physics labels), results as Arrow, HDF5, Parquet, XDMF and STEP.
+- **Sensing:** a thermal camera, GPS and IMU fusion, 2D SLAM, an object detector sensor, a camera's depth of field.
+- **Windows on ARM:** the setup brings ARM64 components; the ESP32 capture and the Open CASCADE bridge run on ARM64; x64 FMUs run in an x64 helper.
+- **Setup and updates:** updates download only what changed; check and repair the installation; a download speed limit; versions side by side.
+- **Code editor:** find and replace, a themed right-click menu.
+
+### Changed
+
+- **The 3D views draw on a thread of their own:** the window does not wait for the GPU, and a running world waits less for the window.
+- **Adaptive physics steps** in the scene tree's Environment group (Physics step: Fixed or Adaptive).
+- **The docs site is rebuilt in both languages;** the site reads the roadmap live.
+- A thin part's stress solves twice as fast the first time; radiation views sleep while the world stands still; radio obstacles shadow by diffraction round their own shape.
+
+### Fixed
+
+- A part sized in its Size fields is analysed at that size; the strength analysis's Stop takes the first click; percentages are written as the language writes them.
+- A fault or a hard landing no longer stalls the running world for up to 60 ms; a wire inside an assembly no longer shakes it.
+- A driven wheel on sand no longer loses ground at low slip; a wheel standing on sand sinks the same from any start.
+- The code editor's right-click menu is themed; File › Recent tells worlds of the same name apart; the startup splash no longer stays over the studio.
+- No sentences under the controls in Settings and the inspector.
+
+### Physics
+
+<!-- [fizik-0.14] -->
+- **Adaptive physics steps:** each body takes the substep its own error estimate allows, finer after an impact, longer in free flight.
+- **Topology optimisation on a part's own mesh:** the strength analysis's Topology kind, at a volume share; the result is added as a new part.
+- **Frictional contact in the finite element solver (Coulomb),** checked against the theory's block cases.
+- **Momentum books for cables:** plugs push their parts as they push the wire, and a hanging wire's weight rests on its parts.
+- **A much cheaper magnetic field between cables:** wires moving together no longer rebuild their field every step.
+- **An experimental divergence-free liquid solver (DFSPH) and Akinci surface tension.**
+
+### API, analysis and embedded
+
+- **Flow box (cfd.solve):** pressure, velocity and periodic faces, porous regions, pressure loss and flow rate; in a flow followed in time, the vortex shedding frequency and Strouhal number; a diverging flow stops at once.
+- **Fracture mechanics:** cracks in parts (part.crack) with K_I, K_II, K_III, J and Paris growth; delamination in composites and laminate analysis (part.laminate: ABD, Tsai–Wu, Hashin, first-ply failure).
+- **Random vibration (PSD) and multi-step load studies;** linear bearing life and the tension and shear split in bolted joints (world.life).
+- **FMI 2.0 and 3.0 world FMU export (world.export_fmu);** C# scripts can run in an isolated, limited process.
+- **GPU rigid-body batches:** thousands of variations of one scene in one go (experiment.gpu_batch), 16–22 times faster than all the processor's cores.
+
 ## 0.13.0 — 6 December 2026 (Early access)
 
 **Performance, reliability and integration. An assembly opens in its own environment and goes into a world with its joints; wires heat, fuses blow, magnets draw their field; the headless API is reliable, queryable and undoable.**

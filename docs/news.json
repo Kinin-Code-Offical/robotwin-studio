@@ -2,6 +2,18 @@
   "version": 1,
   "items": [
     {
+      "id": "2026-12-v0-14-0",
+      "date": "2026-12-07",
+      "title": "0.14: gerçek donanım, dijital ikiz ve yeni fizik (döngüde kart ve PLC, sünme, topoloji, çatlak, laminat, akış kutusu, toprak)",
+      "body": "Gerçek donanım ve yeni analizler:\n\n- **Gerçek donanım döngüde:** seri hattan kart, Modbus TCP ile PLC, canlı robot gölgesi; ölçüm sonucu kalibre eder.\n- **Dayanım analizi:** sünme, topoloji optimizasyonu, rastgele titreşim, çatlak; parçanın Malzeme sekmesinde laminat.\n- **Dünya:** akış kutusu (CFD), izini tutan kum, ses; uyarlanabilir fizik adımı.\n- **API:** GPU'da binlerce koşu tek seferde, dünya FMU'su (FMI 2.0 ve 3.0), uygulamasız teknik resim; Windows on ARM.",
+      "link": "https://kinin-code-offical.github.io/robotwin-studio/kullanim/11-yenilikler",
+      "en": {
+        "title": "0.14: real hardware, digital twins and new physics (boards and PLCs in the loop, creep, topology, cracks, laminates, a flow box, soil)",
+        "body": "Real hardware and new analyses:\n\n- **Real hardware in the loop:** a board over its serial line, a PLC over Modbus TCP, a robot's live shadow; a measurement calibrates the result.\n- **Strength analysis:** creep, topology optimisation, random vibration, cracks; laminates in a part's Material tab.\n- **World:** a flow box (CFD), sand that keeps its tracks, sound; adaptive physics steps.\n- **API:** thousands of runs on the GPU in one go, world FMUs (FMI 2.0 and 3.0), technical drawings without the app; Windows on ARM.",
+        "link": "https://kinin-code-offical.github.io/robotwin-studio/en/guide/11-whats-new"
+      }
+    },
+    {
       "id": "2026-12-v0-13-0",
       "date": "2026-12-06",
       "title": "0.13: performans, güvenilirlik ve bütünleşme (kendi ortamında montaj, malzeme editörü, ısınan teller ve sigortalar, manyetik alan)",

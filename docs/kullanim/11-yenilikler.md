@@ -2,6 +2,59 @@
 
 Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygulama güncellendikten sonraki ilk açılışta başlangıç sayfası bu sürümün yeniliklerini gösterir; bu sayfaya her zaman **Yardım → 11. Yenilikler** ile ulaşabilirsiniz. Tüm teknik ayrıntılar (İngilizce): [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.14.0 — 7 Aralık 2026 (Erken erişim)
+
+**Gerçek donanım, dijital ikiz ve yeni fizik. Gerçek bir kart, PLC ya da robot simülasyonla aynı döngüde çalışır ve ölçüm sonucu kalibre eder; dayanım analizi sünme, topoloji, rastgele titreşim, çatlak ve laminata genişler; dünyada akış kutusu, izini tutan kum ve ses var; fizik adımı her gövdeye uyar ve 3B görünümler kendi iş parçacığında çizer.**
+
+### Yeni
+
+- **Gerçek donanım döngüde:** gerçek bir kart seri hattan dünyayı sürer; gerçek bir PLC Modbus TCP ile simüle edilen makineyi sürer; gerçek bir robotun canlı gölgesi dünyada görünür; robotun ROS 2 kaydı ve kartın seri günlüğü simülasyonun yanında oynar; koşu duvar saatine bağlı tutulabilir.
+- **Ölçümle kalibrasyon:** bir sonuç, ölçümü ve formülüyle aynı grafikte; parametreler ölçüme göre ayarlanır.
+- **Dayanım analizinde yeni türler:** **Sünme** (Norton–Bailey, sıcaklıkla ve değişen yükle), **Topoloji** (hacim oranı, korunan yüzler, sonucun parça olarak eklenmesi), **Rastgele titreşim** (PSD tablosu, RMS gerilme, 3σ emniyet, saatle ömür), **Çatlak** (K_I, K_II, K_III, J, yük çevrimleriyle büyüme); ayrıca burkulma, yorulma haritası, büyük yer değiştirme, plastisite, parçalar arası temas, mod tablosu ve mod biçimleri, ağ kalite haritası.
+- **Laminat:** parçanın Malzeme sekmesinde katmanlar, kuvvet ve momentler; klasik laminasyon kuramıyla ilk katman hasarı ve katman gerilmeleri.
+- **Akış kutusu (CFD):** dünyanın Ortam sekmesinde; basınç, hız ve periyodik yüzler, katı ve gözenekli bölgeler, basınç kaybı ve debi, girdap kopması ve Strouhal sayısı; kutu görünümde çizilir.
+- **Toprak:** Kum ve toprak şablonu; tekerlek iz bırakır ve batar, kazılan toprak taşınır ve dökülür, nem toprağı değiştirir.
+- **Ses:** motorların, dişlilerin, pervanelerin ve çarpmaların sesi dünyada konumlu.
+- **Uygulamasız belgeler:** teknik resim ve montaj resmi, kartın 3B resmi, PLC programlarının çizimi ve grafikler (doc.render).
+- **Deneyler ve veri:** arka planda bütçeli deneyler, Monte Carlo, çok amaçlı ve kısıtlı tasarım optimizasyonu, iki deneyin aynı anda karşılaştırılması, sentetik eğitim verisi (poz, kavrama ve fizik etiketleri), sonuçlar Arrow, HDF5, Parquet, XDMF ve STEP olarak.
+- **Algılama:** ısı kamerası, GPS ve IMU füzyonu, 2B SLAM, nesne algılayıcı sensör, kameranın alan derinliği.
+- **Windows on ARM:** kurulum ARM64 bileşenleriyle gelir; ESP32 yakalama ve Open CASCADE köprüsü ARM64'te; x64 FMU'lar x64 yardımcısında çalışır.
+- **Kurulum ve güncelleme:** güncellemeler yalnız değişeni indirir; kurulumu denetle ve onar; indirme hız sınırı; sürümler yan yana.
+- **Kod editörü:** bul ve değiştir, temalı sağ tık menüsü.
+
+### Değişenler
+
+- **3B görünümler kendi iş parçacığında çizer:** pencere GPU'yu beklemez; çalışan dünya pencereyi daha az bekler.
+- **Uyarlanabilir fizik adımı** sahne ağacının Ortam bölümünde (Fizik adımı: Sabit ya da Uyarlanabilir).
+- **Belge sitesi iki dilde yeniden kuruldu;** yol haritası sitede canlı okunur.
+- İnce bir parçanın gerilmesi ilk seferde iki kat hızlı çözülür; ışınım görünümleri dünya dururken uyur; radyo engelleri kendi biçimleri çevresinde kırınımla gölgeler.
+
+### Düzeltmeler
+
+- Boyut alanlarıyla ölçeklenen parça kendi boyunda analiz edilir; dayanım analizinin Durdur'u ilk tıklamada durur; yüzdeler dilin yazdığı gibi.
+- Bir hata ya da sert iniş çalışan dünyayı 60 ms'ye dek durdurmaz; montajın içindeki tel montajı sallamaz.
+- Kumdaki sürülen tekerlek düşük kaymada geri kaymaz; kumda duran tekerlek her başlangıçta aynı derinliğe batar.
+- Kod editörünün sağ tık menüsü temalı; Dosya › Son dosyalar aynı adlı dünyaları ayırt eder; açılış ekranı stüdyonun üstünde kalmaz.
+- Ayarlarda ve denetçide cümle açıklamaları yok.
+
+### Fizik
+
+<!-- [fizik-0.14] -->
+- **Uyarlanabilir fizik adımı:** her cisim kendi hata tahmininin izin verdiği alt adımı alır; çarpmadan sonra incelir, serbest uçuşta uzar.
+- **Topoloji optimizasyonu parçanın kendi ağında:** dayanım analizinin Topoloji türü, hacim oranıyla; sonuç yeni bir parça olarak eklenir.
+- **Sürtünmeli temas sonlu elemanda (Coulomb),** teorinin blok kıyaslarıyla.
+- **Kabloların momentum defteri:** fişler parçalarını teli ittikleri kadar iter, asılı telin ağırlığı parçalara biner.
+- **Kablolar arasındaki manyetik alan çok daha ucuz:** birlikte hareket eden teller alanlarını her adımda yeniden kurmaz.
+- **Sıvılar için deneme amaçlı diverjanssız çözücü (DFSPH) ve Akinci yüzey gerilimi.**
+
+### API, analiz ve gömülü
+
+- **Akış kutusu (cfd.solve):** basınç, hız ve periyodik yüzler, gözenekli bölgeler, basınç kaybı ve debi; zamanda izlenen akışta girdap kopma frekansı ve Strouhal sayısı; ıraksayan akış hemen durur.
+- **Kırılma mekaniği:** parçada çatlak (part.crack) için K_I, K_II, K_III, J ve Paris'le çatlak büyümesi; kompozitte katman ayrılması ve laminat çözümü (part.laminate: ABD, Tsai–Wu, Hashin, ilk katman kırılması).
+- **Rastgele titreşim (PSD) ve çok adımlı yük çalışmaları;** doğrusal rulman ömrü ve cıvatalı eklemde çekme ve kesme ayrımı (world.life).
+- **FMI 2.0 ve 3.0 dünya FMU'su dışa aktarma (world.export_fmu);** C# betikleri isteğe bağlı olarak yalıtılmış, sınırlı bir süreçte çalışır.
+- **GPU toplu katı koşusu:** aynı sahnenin binlerce varyasyonu tek seferde (experiment.gpu_batch), işlemcinin bütün çekirdeklerinden 16–22 kat hızlı.
+
 ## 0.13.0 — 6 Aralık 2026 (Erken erişim)
 
 **Performans, güvenilirlik ve bütünleşme. Montaj kendi ortamında açılır ve dünyaya eklemleriyle geçer; teller ısınır, sigortalar atar, mıknatıslar alanını çizer; başsız API güvenilir, sorgulanabilir ve geri alınabilir.**

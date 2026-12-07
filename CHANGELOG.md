@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-07 (Early access)
+
 ### Added
 
 - **A divergence-free liquid solver and Akinci surface tension, to try (sivi-yuzey-modeli):** `LiquidBody.DivergenceFree` (in a world, `LiquidQuality.DivergenceFree`) solves the pressure at the velocity level, as DFSPH does: the velocity field's divergence, then the density the step would leave. `TensionModel.Akinci` is a cohesion that pushes apart up close and pulls further out, with a curvature term. Water stands in a box as it does under the position-based solver, and its momentum books close. A weightless drop given its second mode rings and keeps its energy (7.5 Hz at γ = 64σ against Rayleigh's 10.9 Hz), where the position-based solver holds it still. Both are off by default; the calibration is still open. `LiquidBody.SetVelocity` sets a particle's velocity

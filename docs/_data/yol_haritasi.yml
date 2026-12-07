@@ -4953,27 +4953,19 @@ asamalar:
   surum: '0.14'
   ad: 'Gerçek donanım, dijital ikiz ve fizik genişlemeleri'
   hedef: 'Simülasyon gerçek kartlara, PLC''lere ve robotlara bağlanır; gerçekten ölçülen ile simülasyonun verdiği aynı zaman çizelgesinde karşılaştırılır. Yeni fizik alanları da burada: doğrusal olmayan katı mekaniği, kırılma, kompozit, sünme, çok fazlı sıvılar, akış ile yapının bağlanması, granüler zemin ve ses, 3B yazıcının basılan parçası, algılamada füzyon. (0.20 5 Aralık''ta bu aşamaya alındı.)'
-  bitti_olcutu: 'Gerçek bir Arduino''nun seri hattan simüle edilen bir dünyayı sürmesi, gerçek bir PLC''nin Modbus''la bağlanması ve gerçek bir kaydın simülasyonla üst üste çizilip sapmasının raporlanması için yazılım hazır ve emüle edilen kartla sınanmış; kartla, PLC''yle ve düzenekle yapılacak ölçümlerin komutları, yönergeleri ve rapor şablonları hazır (ölçümler kullanıcı yaptığında eklenir, 7 Aralık kullanıcı kararı); büyük şekil değiştirmede bükülen çubuk, karışmayan iki sıvı, tekerleğin battığı kum ve çarpılan bir FDM baskı doğrulama sayfalarında ölçümle karşılaştırılmış.'
+  bitti_olcutu: 'Gerçek bir Arduino''nun seri hattan simüle edilen bir dünyayı sürmesi, gerçek bir PLC''nin Modbus''la bağlanması ve gerçek bir kaydın simülasyonla üst üste çizilip sapmasının raporlanması için yazılım hazır ve emüle edilen kartla sınanmış; kartla, PLC''yle ve düzenekle yapılacak ölçümlerin komutları, yönergeleri ve rapor şablonları hazır (ölçümler kullanıcı yaptığında eklenir, 7 Aralık kullanıcı kararı); büyük şekil değiştirmede bükülen çubuk ve tekerleğin battığı kum doğrulama sayfalarında ölçümle karşılaştırılmış (karışmayan iki sıvı ve çarpılan FDM baskı 7 Aralık''ta 0.15''e taşındı).'
   maddeler:
-  - id: fdm-1
-    baslik: 'FDM 3B yazıcı 1: nozuldan eriyik ve katmanlar'
-    ayrinti: 'Akışkan bugün SPH sıvı parçacıkları (sıcaklık, viskozite, kaynama). Bir yazıcı için gerekenler: sıcaklıkla değişen viskoziteli eriyik (PLA, PETG, ABS), G-code''la hareket eden ısıtılmış nozul ve ekstruder (adım motorları kartın firmware''i sürer), tablaya boncuk yığma ve katmanların sıcaklıkla kaynaşması. Parçacık sayısı yüzünden bu sürümün sıvı adımı hızlanmasına dayanır.'
-    alan: Sıvı ve ısı
-    oncelik: P2
-    kim: Fizik oturumu
-    durum: yapilacak
-    not: '0.14''e taşınması önerildi: eriyik, nozul, G-code ve katman kaynaşması sürümlük bir iş; sıvı adımının hızlanmasına dayanır. 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla): başlanmadı.'
   - id: f-render-hiz-2
     baslik: Render hesabının ikinci hızlanması
     ayrinti: 'e-render-hiz''in ölçümünden kalanlar. (1) Gerilme: ince parçalarda her an için ~2600 CG yinelemesi yapılıyor (24 bin serbestlik derecesi, blok Jacobi). Ya parça başına bir kez seyrek Cholesky ile çarpanlara ayrılmalı (sertlik matrisi anlar boyunca aynı) ya da cebirsel çok ızgaralı bir önkoşullayıcı kullanılmalı. (2) Hava kafesi bellek bant genişliğine dayanıyor: açık hücreler için yazılmış özel yol hızlandırmadı. Tek dizide yerinde akış (AA düzeni) okuma ve yazmayı yarıya indirir. (3) Sıvı adımı: 41 bin parçacık 0,1 ms''de, 0,1 s başına 18 s sürüyor.'
     alan: Performans
     oncelik: P2
     kim: Ana oturum
-    durum: kismen
+    durum: bitti
     tarih: 2026-12-06
     commit: 8ca4af53
     kanit: '(1) Gerilme: sertlik matrisi parça başına bir kez SkylineCholesky ile çarpanlara ayrılır (ters Cuthill–McKee, satır zarfı); ikinci ve sonraki anlar iki üçgen taramayla, modal alt uzay K + aM''yi bir kez ayrıştırır (8ca4af53; FEM ve modal doğrulama sayıları değişmedi).'
-    not: '0.14''e kalan: (2) hava kafesinde tek dizide yerinde akış (AA düzeni), (3) sıvı adımının hızlanması (e-sivi-dokme ile birlikte). 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla): 0.13''te hava kafesi 1,55 kat hızlandı; kalan yerinde akış (AA düzeni) ve sıvı adımı. 7 Aralık (Ana oturum): (1) gerilmede ilk çözüm de, çarpanlara ayırmanın maliyeti CG''ninkinden azsa (ince parçalar: dar zarf, uzun CG), doğrudan Cholesky ile (SkylineCholesky.Cost, ElasticModel.FactorPays); 200 × 20 × 20 mm çubukta (61 bin serbestlik) ilk çözüm 4,2 s''den 2,1 s''ye; küp ve orta parçalar zarfı bellek sınırını aştığından CG''de kalıyor. Kalan: (2) hava kafesinde AA düzeni, (3) sıvı adımı (DFSPH ile). 7 Aralık (Ana oturum): (2) GPU ile karşılandı: hava kafesi GPU''da (per-gpu), 1 M hücrede adım 12,8 ms''den 1,2 ms''ye; AA düzeni işlemcide en çok ~1,5 kat verirdi ve kafesin on sınır türünü (hız ve basınç yüzleri, sünger, yuva, kayan zemin, dünya kutusu, gözenekli bölgeler) iki fazlı akışa yeniden yazmayı isterdi, GPU yolu ise aynı sonuçları %0,1 içinde veriyor. Kalan: (3) sıvı adımı (DFSPH ile).'
+    not: '0.14''e kalan: (2) hava kafesinde tek dizide yerinde akış (AA düzeni), (3) sıvı adımının hızlanması (e-sivi-dokme ile birlikte). 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla): 0.13''te hava kafesi 1,55 kat hızlandı; kalan yerinde akış (AA düzeni) ve sıvı adımı. 7 Aralık (Ana oturum): (1) gerilmede ilk çözüm de, çarpanlara ayırmanın maliyeti CG''ninkinden azsa (ince parçalar: dar zarf, uzun CG), doğrudan Cholesky ile (SkylineCholesky.Cost, ElasticModel.FactorPays); 200 × 20 × 20 mm çubukta (61 bin serbestlik) ilk çözüm 4,2 s''den 2,1 s''ye; küp ve orta parçalar zarfı bellek sınırını aştığından CG''de kalıyor. Kalan: (2) hava kafesinde AA düzeni, (3) sıvı adımı (DFSPH ile). 7 Aralık (Ana oturum): (2) GPU ile karşılandı: hava kafesi GPU''da (per-gpu), 1 M hücrede adım 12,8 ms''den 1,2 ms''ye; AA düzeni işlemcide en çok ~1,5 kat verirdi ve kafesin on sınır türünü (hız ve basınç yüzleri, sünger, yuva, kayan zemin, dünya kutusu, gözenekli bölgeler) iki fazlı akışa yeniden yazmayı isterdi, GPU yolu ise aynı sonuçları %0,1 içinde veriyor. Kalan: (3) sıvı adımı (DFSPH ile). 0.14''te kapandı (7 Aralık, kullanıcının kararıyla): 0.14''te: gerilmede ilk çözüm uygun parçalarda doğrudan Cholesky ile (200 × 20 × 20 mm çubukta 4,2 s → 2,1 s); hava kafesi GPU''da (1 M hücrede 12,8 ms → 1,2 ms). Kalan: sıvı adımı 0.15''te e-sivi-dokme''de.'
   - id: per-kilit
     baslik: Arayüz ile simülasyon arasındaki genel kilit kalksın
     ayrinti: 'Bugün tek bir kilit: arayüz bir girdiyi ya da zamanlayıcıyı işlerken simülasyon bekliyor. Simülasyon her adımda durumun bir kopyasını yayımlasın, arayüz onu okusun, komutlar bir kuyrukla gitsin.'
@@ -4984,38 +4976,29 @@ asamalar:
     kaynak: '16'
     dis: '13.4'
     not: '6 Aralık: kare simülasyondan gösterdiğini kilit altında kopyalıyor, 3B modelleri kilitten sonra kuruyor (kablolar, sensörler, kameralar, radyo, hücre, kumaş, açık su, jetler, sıvı, buhar, ultrasonik ışınlar); radyo katmanı kendi kilidini almıyor; WPF''nin girdi önceliğindeki çizim geçişleri kilidi tutmuyor. Simülasyonun beklemesi şablonlarda saniyede 16–137 ms''den çoğunda 6–12 ms''ye indi (buhar kapağı 47 → 12, sensörlü gezgin 137 → 9); mini drone 19, PS5 uçak 14. Bu sırada bulunan hata: uygulamada açık su sınırsızdı, göl bir noktaydı (düzeldi). Kalan: karenin kendi okuması ve Updated''a bağlı panellerin kopyadan okuması (tasarımın 2. ve 3. adımı), girdilerin kuyruğu ve kancasız kilit (4. ve 5. adım). Tasarımı docs/gelistirici/tasarim/per-kilit-ve-cizim.md; 0.14 ile onaylandı. 7 Aralık (Ana oturum): olayların arayüzdeki karşılığı (arıza listesi ve bildirimi, kararan parça, ses, günlük satırları) kilit bırakılınca yapılıyor (03858a1d); mini dronun inişinde tek kare 62 ms kilit tutuyordu, en uzun 0,7 ms. Simülasyonun saniyede beklediği: servo kol 9, üretim hattı 10, mini drone 8, PS5 uçak 12, buhar kapağı 11, sensörlü gezgin 10, kumaş 21 ms. Kalan: kopya, kuyruk ve kancasız kilit (tasarımın 2–5. adımları). 7 Aralık (Ana oturum): simülasyon iş parçacığı karenin istediği konumları, port açılarını ve kanat sapmalarını kopyada yayımlıyor; kare kinematiği oradan okuyup dönüşümleri kilitten sonra kuruyor; rüzgâr okları da kilitten sonra. Simülasyonun saniyede beklediği: servo kol 8, üretim hattı 8, mini drone 6, kumaş 21 → 5, PS5 uçak 8–11, buhar kapağı 9, sensörlü gezgin 5 ms; hedef bütün şablonlarda tutuyor. Kapandı: kabul ölçütü (bekleme toplam sürenin %1''i dolayında) tutuyor; 3–5. adımlar ölçüldü, kazançları saniyede 3 ms''nin altında olduğundan yapılmadı, kanca güvenlik ağı olarak kaldı (tasarım belgesinde Kapanış).'
-  - id: per-alt
-    baslik: Alt sistemler ayrı çekirdeklerde
-    ayrinti: Katı cisim, devre ve firmware ağırlıklı dünyalar 4 çekirdekte ortalama 1,2–1,3 çekirdek kullanıyor. Devre, her mikrodenetleyici, fizik adaları ve ısı her adımda paralel, belirlenimci bir birleştirmeyle.
-    alan: Performans
-    oncelik: P1
-    kim: Ana oturum
-    durum: yapilacak
-    kaynak: '16'
-    dis: '13.10'
-    not: '0.14''e taşınması önerildi: devre bölümleri (şeritler), fizik adaları ve kablolar zaten paralel; kartlar ise dilimleri içinde UART yollarını başka kartlara ve radyo ortamına yazıyor, bunlar sabit bir birleştirme noktasına ertelenmeden paralel koşu belirlenimci olmaz. Isı adımının Gauss–Seidel taramaları da sıralı. 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla): başlanmadı; kartların ortak yolları için sabit bir birleştirme noktası gerekiyor. 7 Aralık (Ana oturum), ölçüm: bir dilimde Arduino ile devre 50 µs''lik bir zincir (kart k+1 devre k''yi, devre k+1 kart k+1''i bekliyor), mekanik 1 ms''de bir adım; kartın sonraki dilimini mekaniğin adımıyla aynı anda koşmak bit bit aynı sonuç verir ama ancak ~%1,5 kazandırır (dilim başına ~15 µs). Asıl kazanç mekaniğin adımını devre ile yazılım zincirinin sonraki 1 ms''siyle aynı anda koşmak: servo kolda zaman 871 ms/s''den ~440 ms/s''ye inerdi. Bu, mekanikle devre arasındaki bağı bir adım geciktirir (sonuçlar değişir) ve mekaniğin devreye dokunduğu yerlerin (sürücüler, makineler, gaz, bobinler, indüksiyon, alan, ısı, betikler, geri besleme) girdilerini adımın başında kopyalayıp yazdıklarını adımın sonunda uygulamasını ister. Hızlı modun (h13) bir seçeneği olarak, Fizik oturumuyla altın izler korunarak yapılması önerildi. Bulunan asıl darboğaz kablolar: mini dronda saniyede 1438 ms (%71), PS5 uçakta 1047 ms (%56); ip çarpışma taraması (Sweep, Collide) Fizik oturumuna ölçümüyle iletildi.'
   - id: per-simd
     baslik: Vektör komutları (SIMD)
     ayrinti: Kodda hiç SIMD yok. Sıvı çekirdekleri, seyrek matris çarpımı, FEM ve esnek gövdeler .NET'in Vector256/Vector512 desteğiyle hızlanabilir.
     alan: Performans
     oncelik: P2
     kim: Ana oturum
-    durum: kismen
+    durum: bitti
     tarih: 2026-12-06
     commit: 8ca4af53
     kanit: 'Lbm3D''nin iç hücreleri Vector256<double> ile dörder dörder çarpışır, sıradan yolun işlem sırasıyla (bit bit aynı, Lbm3DSimdTests; Re 1e5 küresi 243 s''den 81 s''ye); SkylineCholesky''nin çarpımları vektörlü (8ca4af53).'
     kaynak: '16'
-    not: '0.14''e kalan: sıvı (SPH) çekirdekleri, FEM birleştirmesi ve esnek gövdeler; bunlar sonuçların son bitlerini değiştirir, altın izler ve kaotik sıvı sınırlarıyla birlikte yapılmalı. 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla): 0.13''te sıcak döngülerin bir kısmı vektörlendi; kalan sıvı (SPH), FEM birleştirmesi ve esnek gövdeler.'
+    not: '0.14''e kalan: sıvı (SPH) çekirdekleri, FEM birleştirmesi ve esnek gövdeler; bunlar sonuçların son bitlerini değiştirir, altın izler ve kaotik sıvı sınırlarıyla birlikte yapılmalı. 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla): 0.13''te sıcak döngülerin bir kısmı vektörlendi; kalan sıvı (SPH), FEM birleştirmesi ve esnek gövdeler. 0.14''te kapandı (7 Aralık, kullanıcının kararıyla): 0.14''te: 0.13''te sıcak döngüler vektörlendi. Kalan: SPH çekirdekleri 0.15''te e-sivi-dokme''de; FEM birleştirmesi ve esnek gövdeler 0.15''te per-simd-2''de.'
   - id: per-gpu
     baslik: GPU hesaplaması
     ayrinti: GPU yalnız çizimde. Sıvı ve buhar parçacıkları, 3B hava akışı, LiDAR ve derinlik ışınları GPU'da; başsız sürüm için platformlar arası bir yol ya da CPU yedeği.
     alan: Performans
     oncelik: P2
     kim: Ana oturum
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-07
     kaynak: '16'
     dis: '13.14'
-    not: '7 Aralık: ortak altyapı (GpuCompute, Direct3D 11 hesap aygıtı) ve 3B hava akışı GPU''da. Analizin hava akışı Ayarlar → Hesap aygıtı ya da API''nin device''ıyla GPU''da; künyede aygıtın adı. 1 M hücrede adım CPU''da 12,8 ms, GPU''da tek tek 3,4 ms, toplu 1,2 ms (RTX 5070 Laptop); altı senaryoda CPU ile %0,1 içinde (CI''da WARP). Sahnenin ışınları da GPU''da (SceneRaysGpu): render.frame, analiz kareleri, ikiz, fark ve veri kümesinin derinlik, renk ve nokta bulutu kareleri; 1280 × 720 fabrika hücresinde derinlik 108 ms → 26 ms. Kalan: DFSPH''den sonra sıvı ve buhar. 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla). 7 Aralık (Ana oturum): başsız araç da GPU''da hesaplıyor: Windows''ta uygulamanın Direct3D 11 hesap aygıtı (analizin hava akışı, LiDAR ve kamera ışınları), başka yerde ya da kart yoksa işlemci; --compute auto|cpu|gpu, --compute-info. Kalan: DFSPH''den sonra sıvı ve buhar.'
+    not: '7 Aralık: ortak altyapı (GpuCompute, Direct3D 11 hesap aygıtı) ve 3B hava akışı GPU''da. Analizin hava akışı Ayarlar → Hesap aygıtı ya da API''nin device''ıyla GPU''da; künyede aygıtın adı. 1 M hücrede adım CPU''da 12,8 ms, GPU''da tek tek 3,4 ms, toplu 1,2 ms (RTX 5070 Laptop); altı senaryoda CPU ile %0,1 içinde (CI''da WARP). Sahnenin ışınları da GPU''da (SceneRaysGpu): render.frame, analiz kareleri, ikiz, fark ve veri kümesinin derinlik, renk ve nokta bulutu kareleri; 1280 × 720 fabrika hücresinde derinlik 108 ms → 26 ms. Kalan: DFSPH''den sonra sıvı ve buhar. 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla). 7 Aralık (Ana oturum): başsız araç da GPU''da hesaplıyor: Windows''ta uygulamanın Direct3D 11 hesap aygıtı (analizin hava akışı, LiDAR ve kamera ışınları), başka yerde ya da kart yoksa işlemci; --compute auto|cpu|gpu, --compute-info. Kalan: DFSPH''den sonra sıvı ve buhar. 0.14''te kapandı (7 Aralık, kullanıcının kararıyla): 0.14''te: ortak GPU altyapısı (Direct3D 11 hesap aygıtı), 3B hava akışı, sahnenin ışınları, başsız araçta GPU (--compute). Kalan: sıvı ve buhar 0.15''te e-sivi-dokme''de.'
   - id: per-render
     baslik: 3B çizim simülasyonun kopyasından
     ayrinti: GPU çizici bugün her karede WPF sahnesini okuyor (SceneMirror), bu iş arayüz iş parçacığında. Çizim kendi iş parçacığında, simülasyonun yayımladığı durumdan.
@@ -5025,15 +5008,6 @@ asamalar:
     durum: bitti
     kaynak: '16'
     not: '6 Aralık, ölçüm: GPU çizimi zaten kareyi bir sonraki karede gösteriyor (asenkron), arayüz GPU''yu beklemiyor; arayüz iş parçacığında kalan, D3D11 komutlarının gönderimi (şablonlarda kare başına 0,35–1,3 ms) ve sahne aynasının okunması (0,06–0,24 ms). Bunu ayrı bir iş parçacığına taşımak aynı aygıtı paylaşan bütün görünümlerin tek bir çizim kuyruğundan geçmesini ister; kazancı küçük, sürüm öncesi riski büyük. Tasarımı docs/gelistirici/tasarim/per-kilit-ve-cizim.md (6. adım). 7 Aralık (Ana oturum): pencerenin çizicisi karelerini kendi iş parçacığında kaydediyor ve GPU''yu orada bekliyor; arayüz yalnız sahne aynasını, yeni ve değişmiş ağları ve resimleri okuyor, bitmiş kareyi bir sonraki karede gösteriyor. Arayüzün kare başına çizim süresi servo kolda 0,45 → 0,12 ms, üretim hattında 0,47 → 0,06, PS5 uçakta 0,48 → 0,15; kare hızı aynı. Öz test iki yolun resmini bayt bayt karşılaştırıyor; hata olursa bugünkü yola dönülüyor (ROBOTWIN_RENDER_THREAD=0 de).'
-  - id: e-sivi-dokme
-    baslik: Sıvı dökmede adım maliyeti
-    ayrinti: Dökme sırasında 1 ms'lik adım ~2 ms sürüyor; gerçek zamana inmek için duvar ve basınç yinelemelerinin maliyeti yarıya inmeli.
-    alan: Performans
-    oncelik: P3
-    kim: Fizik oturumu
-    durum: yapilacak
-    eski: dökmede 1 ms’ye inmek
-    not: '0.14''e taşınması önerildi: duvar ve basınç yinelemelerinin maliyeti f-render-hiz-2''nin sıvı kısmıyla birlikte ele alınmalı. 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla): başlanmadı; f-render-hiz-2''nin sıvı kısmıyla birlikte.'
   - id: r-simulasyon
     baslik: Render simülasyonunun gelişimi
     ayrinti: Olay anlarında sıklaşan kayıt, uzun render'da ara kayıt ve kaldığı yerden sürdürme, gerilme ve akış çözümlerinin çekirdeklere dağılması.
@@ -5049,14 +5023,14 @@ asamalar:
     ayrinti: 'Otomatik ve bölgesel ağ iyileştirme, ağ kalite haritası, kullanıcının tanımladığı sınır koşulları (yer değiştirme, basınç, yay, sıcaklık); modal ve dinamik sonuçların ayrıntılı görünümü.'
     alan: FEM
     oncelik: P1
-    durum: kismen
+    durum: bitti
     tarih: 2026-12-07
     commit: 307ffb78
     kanit: 'Çözücü: Zienkiewicz–Zhu hata tahmini, bölgesel ve hata güdümlü inceltme, yüze basınç, esnek destek, simetri, uzak kuvvet, cıvata ön yükü; yerel inceltme ızgaradan bağımsız en uzun kenarı ikiye bölmeyle (TetMesh.FromSolidLocal: uyumlu, yama testi, eğri yüzeye oturan düğümler, ezik eleman yok; Hertz %2 ile doğrulandı). Arayüz: ağ kalitesi haritası (MeshQualityTests); yüz seçimiyle sınır koşulları: eksen eksen tutan (kayar) sabitleme, esnek mesnet (N/mm³), yüz sıcaklığı ve ısıl gerilme, sıcaklık haritası (StudyBoundaryTests: 10 MPa çekmede 10,000 MPa, takozda F/(k·A) 1,0000 mm, E·α·ΔT tam); dinamik analizde mod tablosu, etkin kütle payları ve mod biçimi (konsolun ilk eğilme çifti %61,2, kiriş teorisi %61,3). Kalan: inceltmenin dayanım analizine bağlanması (iki yolla denendi, gönderilmedi: düğüm düzgünleştirme ya da yapısız ağ üretici gerekiyor) ve sıfırdan farklı zorla yer değiştirme (her analiz türünde yükü sol tarafa taşımak gerekiyor); fizik-0.14.md'
     kim: Fizik oturumu
     dis: 'H B.8'
     baglanti: gelistirici/tasarim/fizik-0.14.md
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi. Çözücü tarafı tamam: Zienkiewicz–Zhu hata tahmini, bölgesel ve hata güdümlü iyileştirme, yüze basınç, esnek destek, simetri düzlemi, uzak kuvvet (AddJointLoad), cıvata ön yükü. Kalan: arayüzde kalite haritası, sınır koşullarının yüz seçimiyle girilmesi, modal ve dinamik sonuçların ayrıntılı görünümü (ana oturum). 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla): çözücü tarafı 0.13''te bitti; kalan arayüzde kalite haritası, sınır koşullarının yüz seçimiyle girilmesi, modal ve dinamik sonuçların ayrıntılı görünümü.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi. Çözücü tarafı tamam: Zienkiewicz–Zhu hata tahmini, bölgesel ve hata güdümlü iyileştirme, yüze basınç, esnek destek, simetri düzlemi, uzak kuvvet (AddJointLoad), cıvata ön yükü. Kalan: arayüzde kalite haritası, sınır koşullarının yüz seçimiyle girilmesi, modal ve dinamik sonuçların ayrıntılı görünümü (ana oturum). 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla): çözücü tarafı 0.13''te bitti; kalan arayüzde kalite haritası, sınır koşullarının yüz seçimiyle girilmesi, modal ve dinamik sonuçların ayrıntılı görünümü. 0.14''te kapandı (7 Aralık, kullanıcının kararıyla): 0.14''te: ağ kalite haritası; delik, çentik ve iç köşe çevresinde 3 kata dek inceltme. Kalan: incelmenin gerilmeye göre uyarlamalı yapılması ve zorlanmış yer değiştirme 0.15''te fem-ag-iyilestirme-2''de.'
   - id: enerji-momentum
     baslik: 'Çözücüler arası enerji ve momentum ayrı ayrı'
     ayrinti: 'Enerji defterine ek olarak momentum ve kütle defteri; her çözücü çiftinin aktardığı ayrı satırda.'
@@ -5225,10 +5199,10 @@ asamalar:
     alan: Gerçek donanım
     oncelik: P2
     kim: Test ve API oturumu
-    durum: kismen
+    durum: bitti
     tarih: 2026-12-07
     kanit: CoreSim/src/RobotTwin.CoreSim/Fmi/WorldFmu.cs, tools/RobotWin.FmuRuntime/Fmi2Exports.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/WorldFmuTests.cs
-    not: '6 Aralık: world.export_fmu; FMI 2.0 ortak benzetim, girişler actuator.mode ve pin.PIN, çıkışlar sensör alanı, actuator alanı, gövde durumu, pin gerilimi, zaman. Motor ayrı süreç değil, FMU ikilisinin (NativeAOT robotwin_fmu.dll) içinde; dünya kaynak üreteçli JSON ile okunuyor. Kendi FMI 2.0 yükleyicimizle açılan FMU aynı dünyanın doğrudan koşusuyla bit bit aynı. Kalan: linux64 ikilisi (Linux makinede NativeAOT derlemesi), FMI 3.0. 7 Aralık (Test ve API oturumu): FMI 3.0 dünya FMU''su (world.export_fmu fmi_version 3, aynı ikili); FMI 3 yükleyicisiyle motorla bit bit aynı, FMPy doğruladı ve aynı sonucu verdi (WorldFmuTests). Kalan: linux64 ikilisi (Linux CI işi).'
+    not: '6 Aralık: world.export_fmu; FMI 2.0 ortak benzetim, girişler actuator.mode ve pin.PIN, çıkışlar sensör alanı, actuator alanı, gövde durumu, pin gerilimi, zaman. Motor ayrı süreç değil, FMU ikilisinin (NativeAOT robotwin_fmu.dll) içinde; dünya kaynak üreteçli JSON ile okunuyor. Kendi FMI 2.0 yükleyicimizle açılan FMU aynı dünyanın doğrudan koşusuyla bit bit aynı. Kalan: linux64 ikilisi (Linux makinede NativeAOT derlemesi), FMI 3.0. 7 Aralık (Test ve API oturumu): FMI 3.0 dünya FMU''su (world.export_fmu fmi_version 3, aynı ikili); FMI 3 yükleyicisiyle motorla bit bit aynı, FMPy doğruladı ve aynı sonucu verdi (WorldFmuTests). Kalan: linux64 ikilisi (Linux CI işi). 0.14''te kapandı (7 Aralık, kullanıcının kararıyla): 0.14''te: FMI 2.0 ve 3.0 dünya FMU''su (world.export_fmu, NativeAOT win64), kendi yükleyicimizle ve FMPy''yle bit bit aynı. Kalan: linux64 ikilisi 0.15''te esp32-linux''ta (Linux işleri bir arada).'
   - id: deney-csv-karsilastirma
     baslik: 'Deneysel CSV ile ve analitik referansla karşılaştırma'
     ayrinti: 'Ölçülmüş CSV verisi ve analitik denklem bir sonucun üstüne çizilir; fark, güven aralığı ve belirsizlik raporlanır.'
@@ -5247,12 +5221,12 @@ asamalar:
     oncelik: P3
     kim: Fizik oturumu
     baglanti: gelistirici/tasarim/fizik-0.14.md
-    durum: kismen
+    durum: bitti
     tarih: 2026-12-06
     commit: 767acef4
     dis: '5.10'
     kanit: 'Ayrıntıları üç maddede: fem-buyuk bitti (toplam Lagrange, yay uzunluğu, elastikaya %0,2–1,2, dayanım analizinde büyük yer değiştirme), fem-plastik bitti (karma pekleşme, yük yolu, artık gerilme; esnek gövdeler kesit lifleriyle), fem-temas kısmen (sürtünmesiz temas, Hertz %2, cıvatalı plakalar VDI''ye %2,4; kalan: sürtünme)'
-    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı. fem-buyuk, fem-plastik ve fem-temas maddeleriyle ayrıntılandı. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı. fem-buyuk, fem-plastik ve fem-temas maddeleriyle ayrıntılandı. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 0.14''te kapandı (7 Aralık, kullanıcının kararıyla): 0.14''te: fem-temas''ın 0.14''te bitenleri, büyük yer değiştirme ve plastik. Kalan: fem-temas-2 ile kapanır (0.15).'
   - id: fem-buyuk
     baslik: 'Büyük yer değiştirme'
     ayrinti: 'Geometrik doğrusal olmama: corotational ya da toplam Lagrange formülasyonu, Newton–Raphson ve yay uzunluğu (arc-length) yöntemi, burkulma sonrası davranış; esnek gövdelerin bugünkü büyük dönme modeliyle karşılaştırma. Bitti: Euler burkulması sonrası ve büyük eğilmede analitik çözümlerle %2 içinde.'
@@ -5284,37 +5258,11 @@ asamalar:
     oncelik: P3
     kim: Fizik oturumu
     baglanti: gelistirici/tasarim/fizik-0.14.md
-    durum: kismen
+    durum: bitti
     tarih: 2026-12-07
     commit: d30f41ee
     kanit: 'FemContactTests (sürtünmesiz düğüm–yüzey temas: zemine basan blok tam, eşleşmeyen ağlı bloklar %7); HertzContactTests (yerel inceltmeli küre: a %1,0, p₀ %2,0; fem.hertz); BoltedPlateTests (ön yüklü plakalarda basılı bölge VDI 2230 konisine %2,4, ön yükün hepsi bağlantıda, kenarlar açılıyor); FrictionContactTests (Coulomb sürtünmesi, yük yolu ve kayan düğümlerin tutarlı teğetiyle yarı düzgün Newton: μN''nin altında blok tutar, üstünde zemin μN''yi %0,01 içinde taşır, yay kalanı %0,1 içinde alır). Kalan: Cattaneo''nun kısmi kayması (yapışma yarı genişliği −%30; T10''da düğümden yüzeye temasın yapay salınımı, yüz integralli havan temas gerekiyor; fizik-0.14.md)'
-    not: '0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
-  - id: d4-12
-    baslik: Çok fazlı akış ve farklı sıvıların karışması
-    ayrinti: 'Her sıvı yalnız katılara karşı adımlanıyor, iki sıvı birbirini görmüyor; hava kabarcığı yok. Yeni alan, büyük genişleme: sonra.'
-    alan: Sıvı ve ısı
-    oncelik: P3
-    kim: Fizik oturumu
-    durum: yapilacak
-    dis: '4.12'
-    kanit: WorldPhysics.Liquids.cs:185-196; 07-sivilar.md:124, :165
-    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı. sivi-karismaz, sivi-kabarcik ve sivi-karisim maddeleriyle ayrıntılandı. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
-  - id: sivi-karismaz
-    baslik: 'Karışmayan iki sıvı'
-    ayrinti: 'Yoğunluk ve yüzey gerilimiyle ayrışan sıvılar (yağ ve su), aralarında arayüz ve arayüz gerilimi; dökülürken birbirini taşıyan akış. Bitti: yağ suyun üstüne çıkıyor, iki hacim ayrı ayrı korunuyor.'
-    alan: Sıvı ve ısı
-    oncelik: P3
-    kim: Fizik oturumu
-    durum: yapilacak
-    not: '0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
-  - id: sivi-kabarcik
-    baslik: 'Hava kabarcıkları ve gaz cepleri'
-    ayrinti: 'Sıvının içinde kaldırma kuvvetiyle yükselen kabarcıklar, pompanın emdiği hava, çalkalanan şişede köpürme; kabarcığın sıvıyla ısı alışverişi. Bitti: bir kabarcığın yükselme hızı ölçümle (ve Stokes/Clift bağıntılarıyla) karşılaştırılmış.'
-    alan: Sıvı ve ısı
-    oncelik: P3
-    kim: Fizik oturumu
-    durum: yapilacak
-    not: '0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+    not: '0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 0.14''te kapandı (7 Aralık, kullanıcının kararıyla): 0.14''te: sürtünmeli temas (Coulomb, yarı düzgün Newton, tutarlı teğet), blok kıyasları teoriyle. Kalan: Cattaneo kısmi kayması 0.15''te fem-temas-2''de.'
   - id: sivi-yuzey-modeli
     baslik: 'Sıvının yüzey gerilimi modeli'
     ayrinti: 'Parçacıklar arası çekim, bu çözünürlükte sıvıyı kafese kilitliyor: serbest bir damla yuvarlanmıyor, etkin σ suyunkinin 0,39 katı. Kohezyonun yanına yüzeyde eğriliği azaltan bir kuvvet (Akinci, Akinci ve Teschner 2013) ve yüzeydeki eksik komşuların düzeltmesi gelir; kuvvetin büyüklüğü yöntemin kendi kanonik sınamalarından (serbest damlanın Rayleigh frekansı ve yuvarlanması) çıkar. Bitti: serbest damla yuvarlanıyor, l = 2 frekansı Rayleigh''in √(8σ/(ρR³))/(2π) değerine %10 içinde; su birikintisi bağımsız doğrulama olarak kapalı biçime %15 içinde.'
@@ -5322,36 +5270,21 @@ asamalar:
     oncelik: P1
     kim: Fizik oturumu
     baglanti: gelistirici/tasarim/fizik-0.14.md
-    durum: kismen
+    durum: bitti
     tarih: 2026-12-07
     commit: 0e86e1fe
     kanit: 'DFSPH (hız düzeyinde basınç) ve Akinci yüzey gerilimi, açılabilir: ağırlıksız damla salınır ve enerjisini korur (γ = 64σ''da 7,5 Hz, Rayleigh 10,9), kutudaki su konum tabanlıdaki gibi durur, defter kapanır. Kalan: γ''nın σ''ya ayarı, kipin gürültüye karışması, birikinti ve Jurin DFSPH ile.'
-    not: '6 Aralık''ta yuzey-gerilim-dogrulama''dan çıktı: Test oturumunun ölçtüğü su birikintisi kapalı biçimin %26–33 altında kaldı; inceleme sıvının kendini döndürdüğü hatayı da buldu (57152ffd). sivi-karismaz ve sivi-kabarcik bu modele dayanır.'
-  - id: sivi-karisim
-    baslik: 'Karışan sıvılar ve derişim'
-    ayrinti: 'Tuzlu suyla tatlı su gibi karışan sıvılarda derişimin yayılması (difüzyon ve akışla taşınma), yoğunluk farkıyla katmanlaşma; iletkenlik ve pH sensörleri onu okur. Bitti: tuz derişiminin yayılması analitik difüzyon çözümüyle karşılaştırılmış.'
-    alan: Sıvı ve ısı
-    oncelik: P3
-    kim: Fizik oturumu
-    durum: yapilacak
-    not: '0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
-  - id: fdm-2
-    baslik: 'FDM 3B yazıcı 2: soğuma, çarpılma ve basılan parça'
-    ayrinti: 'Boncukların soğuması (fan, tabla ısısı), ısıl gerilmeden çarpılma ve tabladan kalkma; basılan şeklin katı bir gövdeye dönmesi (katman yönünde zayıf malzeme) ve dünyada kullanılması. Bitti: ince uzun bir ABS ve PLA parçanın köşe kalkması yayımlanmış ölçümlerle, katman yönündeki çekme dayanımının düzlem içine oranı test verisiyle karşılaştırılmış; basılan parça dünyada bir gövde olarak çarpışıyor.'
-    alan: Sıvı ve ısı
-    oncelik: P3
-    kim: Fizik oturumu
-    durum: yapilacak
-    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
+    not: '6 Aralık''ta yuzey-gerilim-dogrulama''dan çıktı: Test oturumunun ölçtüğü su birikintisi kapalı biçimin %26–33 altında kaldı; inceleme sıvının kendini döndürdüğü hatayı da buldu (57152ffd). sivi-karismaz ve sivi-kabarcik bu modele dayanır. 0.14''te kapandı (7 Aralık, kullanıcının kararıyla): 0.14''te: DFSPH çözücüsü ve Akinci yüzey gerilimi açılabilir seçenek olarak (damla salınır ve enerjisini korur, kutudaki su durur, defter kapanır). Kalan: γ''nın σ''ya ayarı, kipin gürültüye karışması ve varsayılan yapılması 0.15''te sivi-yuzey-2''de.'
   - id: e-toprak
     baslik: Dünyada toprak
     ayrinti: 'Dünyada toprak ve kum: granüler malzeme (Mohr–Coulomb ya da ayrık eleman), nem ve sıkışma; tekerleğin batması ve kayması (Bekker–Wong), kazılan ve dökülen kum; nem probu toprağın nemini okur. Bitti: bir tekerleğin batma derinliği ve çekiş kuvveti Bekker–Wong bağıntılarıyla karşılaştırılmış.'
     alan: Dünya
     oncelik: P3
     kim: Ana oturum
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-07
     eski: 'Dünyada toprak yok:'
-    not: '6 Aralık: üç oturumun bölüşümüyle ana oturuma geçti. Bitenler: toprağın durumu çalışmanın kendi katmanında (TerrainRun; belge değişmez); nem toprağı değiştiriyor (kumda kılcal kohezyon, kil doygunluğa doğru çamura); tekerlek iz bırakıyor, aynı yükle ikinci geçiş %7 daha derin; Terzaghi–Vesić taşıma gücünü aşan gövde kazıyor, toprak kum topakları olarak çıkıp taşınıyor, dökülüyor ve yeniden zemine katılıyor; yığın yığılma açısında duruyor (34,0°); su toprağa K_s ile geçiyor; nem probu toprağı okuyor (Archie); terrain.soil, terrain.wet; nemli toprak koyu görünüyor. Durağan tekerleğin batması Bekker''e %8 içinde; zeminin kayan tekerleğe verdiği tutunma Janosi–Hanamoto''ya %2–12 içinde (SoilTests). Kalan: tekerleğe binen çekişin bütünü (H − R_c) Bekker–Wong''a oturmuyor (izin önündeki rampa ve tork olarak yuvarlanma direnci; çekiş tutunmanın %44–57''si); gösterim şablonu. Tasarımı docs/gelistirici/tasarim/toprak.md. 7 Aralık (Ana oturum): sıkıştırma direnci iki kez sayılıyordu (izin rampası ve √(z/D)·W torku); artık iz basılırken yalnız rampa, iz yoksa Bekker''in R_c''si (bfd6953c). %10 kaymada çekiş 0,29 N (Bekker–Wong 0,28 N; önce −0,27 N), %60''ta 3,34 N (2,88 N); %20–45''te rampa R_c''nin ~%58''i, ölçülen çekiş üstte. Gösterim şablonu: Kum ve toprak (toprak-alani; uygulama, başsız araç ve API). Kalan: öndeki yayın Bekker basıncıyla kurulması (%20–45 kaymada çekiş Bekker–Wong''un üstünde).'
+    not: '6 Aralık: üç oturumun bölüşümüyle ana oturuma geçti. Bitenler: toprağın durumu çalışmanın kendi katmanında (TerrainRun; belge değişmez); nem toprağı değiştiriyor (kumda kılcal kohezyon, kil doygunluğa doğru çamura); tekerlek iz bırakıyor, aynı yükle ikinci geçiş %7 daha derin; Terzaghi–Vesić taşıma gücünü aşan gövde kazıyor, toprak kum topakları olarak çıkıp taşınıyor, dökülüyor ve yeniden zemine katılıyor; yığın yığılma açısında duruyor (34,0°); su toprağa K_s ile geçiyor; nem probu toprağı okuyor (Archie); terrain.soil, terrain.wet; nemli toprak koyu görünüyor. Durağan tekerleğin batması Bekker''e %8 içinde; zeminin kayan tekerleğe verdiği tutunma Janosi–Hanamoto''ya %2–12 içinde (SoilTests). Kalan: tekerleğe binen çekişin bütünü (H − R_c) Bekker–Wong''a oturmuyor (izin önündeki rampa ve tork olarak yuvarlanma direnci; çekiş tutunmanın %44–57''si); gösterim şablonu. Tasarımı docs/gelistirici/tasarim/toprak.md. 7 Aralık (Ana oturum): sıkıştırma direnci iki kez sayılıyordu (izin rampası ve √(z/D)·W torku); artık iz basılırken yalnız rampa, iz yoksa Bekker''in R_c''si (bfd6953c). %10 kaymada çekiş 0,29 N (Bekker–Wong 0,28 N; önce −0,27 N), %60''ta 3,34 N (2,88 N); %20–45''te rampa R_c''nin ~%58''i, ölçülen çekiş üstte. Gösterim şablonu: Kum ve toprak (toprak-alani; uygulama, başsız araç ve API). Kalan: öndeki yayın Bekker basıncıyla kurulması (%20–45 kaymada çekiş Bekker–Wong''un üstünde). 0.14''te kapandı (7 Aralık, kullanıcının kararıyla): 0.14''te: toprağın durumu, nem, iz, kazma, yığın, sızma, nem probu, Bekker batması (%8), Janosi–Hanamoto tutunması (%2–12), sıkıştırma direncinin tek sayılması, Kum ve toprak şablonu. Kalan: öndeki yayın Bekker basıncıyla kurulması 0.15''te e-toprak-2''de.'
   - id: ses
     baslik: Motorların ve çarpmaların sesi
     ayrinti: 'Motorların (fırçalı, step, BLDC: devir ve yükle değişen ton), dişlilerin, pervanelerin ve çarpmaların (malzemeye ve hıza göre) sesi bilgisayarın hoparlöründen; dünyanın içinde konumlu (uzaklıkla azalan), mikrofon sensörü de duyar. Bugün ses yalnız buzzer''lardan geliyor. Bitti: bir step motorun tonu adım hızıyla, çarpmanın şiddeti hızla değişiyor; mikrofonun frekans tayfında motorun tonu görülüyor.'
@@ -5420,23 +5353,23 @@ asamalar:
     ayrinti: 'Çatlak başlangıcı ve ilerlemesi, kırılma enerjisi ve hasar dağılımı.'
     alan: Fizik
     oncelik: P2
-    durum: kismen
+    durum: bitti
     tarih: 2026-12-07
     kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Fem/CrackIntegral.cs, CoreSim/src/RobotTwin.CoreSim/Analysis/Studies/PartCrack.cs, CoreSim/src/RobotTwin.CoreSim/Automation/ApiSession.PartCrack.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/CrackIntegralTests.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/PartCrackTests.cs
     kim: Test ve API oturumu
     dis: 'H B.6, H 4'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık (Test ve API oturumu): LEFM çekirdekte (Analysis/Fem/Fracture.cs): K_I = Y·σ·√(πa) el kitabı geometrileri (Tada kenar çatlağı: a/b 0,5''te 2,83, 0,3''te 1,66; Feddersen ortası çatlak; yüzey çatlağı 1,12; penny çatlağı), G = K²/E'' (düzlem şekil değiştirme), K_IC''de kritik çatlak, Paris yasası (değişen Y için Simpson; sabit Y kapalı biçimle 9 basamak). Kalan: FEM''den J-integrali ve çatlak ucu K''si, çatlak başlangıcının ve ilerlemesinin parçada (dünyada) gösterimi, hasar dağılımı, malzeme kütüphanesine K_IC ve Paris katsayıları. 6 Aralık, FEM (Test ve API oturumu; alan okuma yolu Fizik oturumunun ElasticModel.ElementFields''i): CrackIntegral.J eşdeğer alan integrali (de Lorenzi; Shih, Moran, Nakamura), q düğümlerden aradeğerli, simetrik yarım model; K_I = √(E''J). Kenar çatlaklı şerit, düzlem şekil değiştirme, T10: a/b 0,3''te K Tada''ya −%0,98, 0,5''te −%1,12; iki alan aynı J (%0,01). Kalan: karma mod (etkileşim integrali), eğri cephe, analizde çatlak tanımı ve ağın açılması, API, ilerleme gösterimi, malzeme kütüphanesine K_IC ve Paris katsayıları. 7 Aralık, karma mod (Test ve API oturumu): CrackIntegral.StressIntensities, etkileşim integrali (Williams yardımcı alanları, cephenin kendi eksenlerinde). Williams alanına göre yer değiştirilmiş çatlaklı karede K_I, K_II %0,5 içinde geri gelir (1/0, 0/1, 1/0,5); kenar çatlaklı şeridin tamamında K_I Tada''dan −%1,3, J''den %0,2, K_II binde bir. Kalan: K_III, eğri cephe, analizde ve API''de çatlak, çatlak ilerlemesinin gösterimi, malzeme kütüphanesine K_IC ve Paris. 7 Aralık, K_III (Test ve API oturumu): StressIntensitiesAll üç modu verir; Williams düzlem dışı alanıyla yırtılan karede K_III 1,0024 ve −0,6014 (verilen 1 ve −0,6), K_I ve K_II sıfır (CrackIntegralTests). Kalan: eğri cephe (cepheye uyan ağ), analizde ve API''de çatlak, malzeme kütüphanesine K_IC ve Paris (tasarım notu). 7 Aralık (Test ve API oturumu): parçada çatlak (PartCrack, part.crack): ağ çatlak düzleminden ve cepheden geçen ızgarayla kurulup düzlemde açılır; K_I, K_II, K_III, J, K_IC''ye karşı emniyet, Paris''le büyüme; malzemede K_IC, Paris ve ΔK_th yalnız kaynağıyla (6061-T6, PMMA, cam, S235). Kenar çatlaklı şeritte K_I Tada''ya +%1,7/+%2,2, döndürülünce aynı, Paris ömrü kapalı integrale −%9,5 (PartCrackTests). Kalan: eğri cephe (yüzey çatlağı). 7 Aralık: parça panelinde Çatlak türü (yer, düzlem, cephe, derinlik, seçili yüzden; K_IC, yük çevrimleri ve Paris; cephede K ve J, K-boy ve büyüme eğrileri; Pages/ModelPage.Crack.cs).'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık (Test ve API oturumu): LEFM çekirdekte (Analysis/Fem/Fracture.cs): K_I = Y·σ·√(πa) el kitabı geometrileri (Tada kenar çatlağı: a/b 0,5''te 2,83, 0,3''te 1,66; Feddersen ortası çatlak; yüzey çatlağı 1,12; penny çatlağı), G = K²/E'' (düzlem şekil değiştirme), K_IC''de kritik çatlak, Paris yasası (değişen Y için Simpson; sabit Y kapalı biçimle 9 basamak). Kalan: FEM''den J-integrali ve çatlak ucu K''si, çatlak başlangıcının ve ilerlemesinin parçada (dünyada) gösterimi, hasar dağılımı, malzeme kütüphanesine K_IC ve Paris katsayıları. 6 Aralık, FEM (Test ve API oturumu; alan okuma yolu Fizik oturumunun ElasticModel.ElementFields''i): CrackIntegral.J eşdeğer alan integrali (de Lorenzi; Shih, Moran, Nakamura), q düğümlerden aradeğerli, simetrik yarım model; K_I = √(E''J). Kenar çatlaklı şerit, düzlem şekil değiştirme, T10: a/b 0,3''te K Tada''ya −%0,98, 0,5''te −%1,12; iki alan aynı J (%0,01). Kalan: karma mod (etkileşim integrali), eğri cephe, analizde çatlak tanımı ve ağın açılması, API, ilerleme gösterimi, malzeme kütüphanesine K_IC ve Paris katsayıları. 7 Aralık, karma mod (Test ve API oturumu): CrackIntegral.StressIntensities, etkileşim integrali (Williams yardımcı alanları, cephenin kendi eksenlerinde). Williams alanına göre yer değiştirilmiş çatlaklı karede K_I, K_II %0,5 içinde geri gelir (1/0, 0/1, 1/0,5); kenar çatlaklı şeridin tamamında K_I Tada''dan −%1,3, J''den %0,2, K_II binde bir. Kalan: K_III, eğri cephe, analizde ve API''de çatlak, çatlak ilerlemesinin gösterimi, malzeme kütüphanesine K_IC ve Paris. 7 Aralık, K_III (Test ve API oturumu): StressIntensitiesAll üç modu verir; Williams düzlem dışı alanıyla yırtılan karede K_III 1,0024 ve −0,6014 (verilen 1 ve −0,6), K_I ve K_II sıfır (CrackIntegralTests). Kalan: eğri cephe (cepheye uyan ağ), analizde ve API''de çatlak, malzeme kütüphanesine K_IC ve Paris (tasarım notu). 7 Aralık (Test ve API oturumu): parçada çatlak (PartCrack, part.crack): ağ çatlak düzleminden ve cepheden geçen ızgarayla kurulup düzlemde açılır; K_I, K_II, K_III, J, K_IC''ye karşı emniyet, Paris''le büyüme; malzemede K_IC, Paris ve ΔK_th yalnız kaynağıyla (6061-T6, PMMA, cam, S235). Kenar çatlaklı şeritte K_I Tada''ya +%1,7/+%2,2, döndürülünce aynı, Paris ömrü kapalı integrale −%9,5 (PartCrackTests). Kalan: eğri cephe (yüzey çatlağı). 7 Aralık: parça panelinde Çatlak türü (yer, düzlem, cephe, derinlik, seçili yüzden; K_IC, yük çevrimleri ve Paris; cephede K ve J, K-boy ve büyüme eğrileri; Pages/ModelPage.Crack.cs). 0.14''te kapandı (7 Aralık, kullanıcının kararıyla): 0.14''te: part.crack (K_I, K_II, K_III, J, K_IC emniyeti, Paris büyümesi, kaynaklı malzeme verisi) ve parça panelinde Çatlak türü. Kalan: eğri cephe (yüzey çatlağı) 0.15''te kirilma-mekanigi-2''de.'
   - id: kompozit
     baslik: 'Kompozit ve çok katmanlı malzemeler'
     ayrinti: 'İkiden çok katman, lif yönleri, yönle değişen özellikler ve katman ayrılması.'
     alan: Fizik
     oncelik: P2
-    durum: kismen
+    durum: bitti
     tarih: 2026-12-07
     kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Fem/Laminate.cs, CoreSim/src/RobotTwin.CoreSim/Automation/ApiSession.PartLaminate.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/PartLaminateTests.cs
     kim: Test ve API oturumu
     dis: 'H B.6, H 4'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık (Test ve API oturumu): klasik laminat teorisi (Analysis/Fem/Laminate.cs): Q, Q̄(θ), ABD, orta düzlem şekil değiştirmeleri ve eğrilikleri, katman gerilmeleri malzeme eksenlerinde, Tsai–Wu (yük katsayısıyla) ve Hashin''in dört biçimi, ilk kırılan katman. Doğrulama: Kaw, Mechanics of Composite Materials 2. bs. Örnek 2.6 (Q) ve 2.7 (60°''de Q̄) dört basamak; simetrik laminatta B = 0, ters simetrik çapraz katmanda B11 = (Q22 − Q11)t²/2, [0/±45/90]s düzlem içinde izotrop. Kalan: katman ayrılması (katmanlar arası gerilme, kohezif ara yüz), FEM''de kabuk elemanı olarak kullanılması, malzeme kütüphanesine kompozit katmanlar, API. 6 Aralık, katman ayrılması (Test ve API oturumu): CohesiveDcb, mod I DCB, iki doğrulu kohezif yasa (Alfano–Crisfield, Camanho–Dávila), Hermite kiriş, yer değiştirme denetimi. İlerlemede kuvvet LEFM P(δ)''ya %0,3; tepe a₀ LEFM yükünün 0,94''ü (kohezif bölgenin yumuşak kökü, etkin +3,5 mm); yutulan enerji G_c·b·Δa''nın %3,4 üstü (süreç bölgesi); iş dengesi %0,2. Kalan: mod II ve karma mod, laminat FEM''inde kohezif ara yüz, kabuk elemanı, malzeme kütüphanesi, API. 7 Aralık, mod II (Test ve API oturumu): CohesiveEnf (ENF, ASTM D7905), iki kol u, w, w'' ile, ara yüzde kaymada iki doğrulu yasa; başlangıç çatlağında yalnız temas. Rijitlik kiriş teorisinden −%0,3; tepe kendi sehiminde LEFM eğrisinde (a₀ yükünün 0,95''i, kohezif kök); çatlak 82→93 mm ilerlerken kuvvet LEFM''e %0,4 içinde, yutulan enerji G_IIc·b·Δa''ya %0,9, iş dengesi %0,1. Kalan: karma mod (Benzeggagh–Kenane), laminat FEM''inde kohezif ara yüz, kabuk elemanı, malzeme kütüphanesi ve API. 7 Aralık, karma mod (Test ve API oturumu): CohesiveMmb (MMB, ASTM D6671), rijit kaldıraç tam tutulan uç yer değiştirmesiyle; ara yüzde Camanho–Dávila karma yasası, Benzeggagh–Kenane tokluğu, kayma dayanımı Turon kuralıyla (bağımsız 30/60 MPa''da yük %6,5 yüksek çıkıyordu). B 0,2, 0,5, 0,8''de büyürken yük LEFM eğrisine %1,4 içinde, yutulan enerji G_c(B)·b·Δa''ya %1,7 içinde, kaymanın işteki payı B''ye 0,002 içinde, iş dengesi %0,13. Kalan: laminat FEM''inde kohezif ara yüz, kabuk elemanı, malzeme kütüphanesi ve API. 7 Aralık (Test ve API oturumu): part.laminate (ABD, katman gerilmeleri, Tsai-Wu, Hashin, ilk katman kırılması) ve katman kütüphanesi (Tsai ve Hahn: T300/5208, AS/3501, Scotchply 1002); [0/90]s''in ABD''si ve tek yönlüde X_t''de kırılma elle hesapla aynı (PartLaminateTests). Kalan: kabuk elemanı ve laminatlı parça çalışması, FEM''de kohezif ara yüz. 7 Aralık: parçanın Malzeme sekmesinde Laminat bölümü (katmanlar, N ve M, anında CLT: ilk katman hasarı, şekil değiştirmeler, katman gerilmeleri ve Tsai–Wu; Pages/ModelPage.Laminate.cs).'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık (Test ve API oturumu): klasik laminat teorisi (Analysis/Fem/Laminate.cs): Q, Q̄(θ), ABD, orta düzlem şekil değiştirmeleri ve eğrilikleri, katman gerilmeleri malzeme eksenlerinde, Tsai–Wu (yük katsayısıyla) ve Hashin''in dört biçimi, ilk kırılan katman. Doğrulama: Kaw, Mechanics of Composite Materials 2. bs. Örnek 2.6 (Q) ve 2.7 (60°''de Q̄) dört basamak; simetrik laminatta B = 0, ters simetrik çapraz katmanda B11 = (Q22 − Q11)t²/2, [0/±45/90]s düzlem içinde izotrop. Kalan: katman ayrılması (katmanlar arası gerilme, kohezif ara yüz), FEM''de kabuk elemanı olarak kullanılması, malzeme kütüphanesine kompozit katmanlar, API. 6 Aralık, katman ayrılması (Test ve API oturumu): CohesiveDcb, mod I DCB, iki doğrulu kohezif yasa (Alfano–Crisfield, Camanho–Dávila), Hermite kiriş, yer değiştirme denetimi. İlerlemede kuvvet LEFM P(δ)''ya %0,3; tepe a₀ LEFM yükünün 0,94''ü (kohezif bölgenin yumuşak kökü, etkin +3,5 mm); yutulan enerji G_c·b·Δa''nın %3,4 üstü (süreç bölgesi); iş dengesi %0,2. Kalan: mod II ve karma mod, laminat FEM''inde kohezif ara yüz, kabuk elemanı, malzeme kütüphanesi, API. 7 Aralık, mod II (Test ve API oturumu): CohesiveEnf (ENF, ASTM D7905), iki kol u, w, w'' ile, ara yüzde kaymada iki doğrulu yasa; başlangıç çatlağında yalnız temas. Rijitlik kiriş teorisinden −%0,3; tepe kendi sehiminde LEFM eğrisinde (a₀ yükünün 0,95''i, kohezif kök); çatlak 82→93 mm ilerlerken kuvvet LEFM''e %0,4 içinde, yutulan enerji G_IIc·b·Δa''ya %0,9, iş dengesi %0,1. Kalan: karma mod (Benzeggagh–Kenane), laminat FEM''inde kohezif ara yüz, kabuk elemanı, malzeme kütüphanesi ve API. 7 Aralık, karma mod (Test ve API oturumu): CohesiveMmb (MMB, ASTM D6671), rijit kaldıraç tam tutulan uç yer değiştirmesiyle; ara yüzde Camanho–Dávila karma yasası, Benzeggagh–Kenane tokluğu, kayma dayanımı Turon kuralıyla (bağımsız 30/60 MPa''da yük %6,5 yüksek çıkıyordu). B 0,2, 0,5, 0,8''de büyürken yük LEFM eğrisine %1,4 içinde, yutulan enerji G_c(B)·b·Δa''ya %1,7 içinde, kaymanın işteki payı B''ye 0,002 içinde, iş dengesi %0,13. Kalan: laminat FEM''inde kohezif ara yüz, kabuk elemanı, malzeme kütüphanesi ve API. 7 Aralık (Test ve API oturumu): part.laminate (ABD, katman gerilmeleri, Tsai-Wu, Hashin, ilk katman kırılması) ve katman kütüphanesi (Tsai ve Hahn: T300/5208, AS/3501, Scotchply 1002); [0/90]s''in ABD''si ve tek yönlüde X_t''de kırılma elle hesapla aynı (PartLaminateTests). Kalan: kabuk elemanı ve laminatlı parça çalışması, FEM''de kohezif ara yüz. 7 Aralık: parçanın Malzeme sekmesinde Laminat bölümü (katmanlar, N ve M, anında CLT: ilk katman hasarı, şekil değiştirmeler, katman gerilmeleri ve Tsai–Wu; Pages/ModelPage.Laminate.cs). 0.14''te kapandı (7 Aralık, kullanıcının kararıyla): 0.14''te: katman ayrılması (kohezif, LEFM''e %1,4), part.laminate (ABD, Tsai–Wu, Hashin, ilk katman kırılması, katman kütüphanesi) ve parçanın Malzeme sekmesinde Laminat. Kalan: kabuk elemanı ve FEM''de kohezif ara yüz 0.15''te kompozit-2''de.'
   - id: sunme
     baslik: 'Sünme ve viskoelastisite'
     ayrinti: 'Sıcaklığa, yük süresine ve şekil değiştirme hızına bağlı davranış; sıcaklığa bağlı yorulma.'
@@ -5464,12 +5397,12 @@ asamalar:
     ayrinti: 'Rulman ve yatak aşınması, yağlama modelleri.'
     alan: Fizik
     oncelik: P2
-    durum: kismen
+    durum: bitti
     tarih: 2026-12-07
     kanit: CoreSim/src/RobotTwin.CoreSim/Sandbox/WorldPhysics.Life.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/BearingLifeTests.cs
     kim: Test ve API oturumu
     dis: 'H B.7'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık: rulmanların L10 ömrü yapıldı (ISO 281, X/Y tablosu, Palmgren–Miner, statik güvenlik C0/P0, world.life, olaylar; SKF yük sayıları). Sonra burçlar: kuru POM burcun aşınması V = k·F·s (POM–çelik k ≈ 1·10⁻⁵ mm³/N·m, kuru pim–disk, paslanmaz çeliğe karşı 0,88 m/s: Ünal ve diğ., Tribology International 2004), yağlı bronz burcun (Oilite, ISO VG 68 mineral yağ: RS PRO veri sayfası, Shell Tellus S2 MX 68) yağ viskozitesi ASTM D341 (Walther) ile, Hersey sayısı ve Petroff sürtünmesi. Kalan: yağlı bronzun sınır yağlamadaki aşınma katsayısı (kaynak bulunamadı), Stribeck rejim geçişinin eklemin sürtünmesine bağlanması, rulmanın a_ISO çarpanı (gresi bilinmiyor), doğrusal rulmanların ömrü. 7 Aralık (Test ve API oturumu): doğrusal rulman ömrü (ISO 14728-1, LM8UU için Misumi C 265 N, C0 380 N), world.life → linear_bearings; yük kendi ağırlığı, ömür 50 km·(C/P)³ (BearingLifeTests). Kalan: yağlı bronzun sınır yağlamadaki aşınma katsayısı (kaynak yok), Stribeck geçişinin eklemin sürtünmesine bağlanması (fizik oturumu), rulmanın a_ISO çarpanı (gresin baz yağ viskozitesi).'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık: rulmanların L10 ömrü yapıldı (ISO 281, X/Y tablosu, Palmgren–Miner, statik güvenlik C0/P0, world.life, olaylar; SKF yük sayıları). Sonra burçlar: kuru POM burcun aşınması V = k·F·s (POM–çelik k ≈ 1·10⁻⁵ mm³/N·m, kuru pim–disk, paslanmaz çeliğe karşı 0,88 m/s: Ünal ve diğ., Tribology International 2004), yağlı bronz burcun (Oilite, ISO VG 68 mineral yağ: RS PRO veri sayfası, Shell Tellus S2 MX 68) yağ viskozitesi ASTM D341 (Walther) ile, Hersey sayısı ve Petroff sürtünmesi. Kalan: yağlı bronzun sınır yağlamadaki aşınma katsayısı (kaynak bulunamadı), Stribeck rejim geçişinin eklemin sürtünmesine bağlanması, rulmanın a_ISO çarpanı (gresi bilinmiyor), doğrusal rulmanların ömrü. 7 Aralık (Test ve API oturumu): doğrusal rulman ömrü (ISO 14728-1, LM8UU için Misumi C 265 N, C0 380 N), world.life → linear_bearings; yük kendi ağırlığı, ömür 50 km·(C/P)³ (BearingLifeTests). Kalan: yağlı bronzun sınır yağlamadaki aşınma katsayısı (kaynak yok), Stribeck geçişinin eklemin sürtünmesine bağlanması (fizik oturumu), rulmanın a_ISO çarpanı (gresin baz yağ viskozitesi). 0.14''te kapandı (7 Aralık, kullanıcının kararıyla): 0.14''te: rulman ömrü, doğrusal rulman ömrü (ISO 14728-1), aşınma. Kalan: Stribeck geçişinin eklem sürtünmesine bağlanması 0.15''te rulman-asinma-2''de; yağlı bronz katsayısı ve a_ISO için kaynak yok, bulunursa açılır.'
   - id: disli-temas
     baslik: 'Dişli temas gerilmesi ve verimi'
     ayrinti: 'Diş temas gerilmesi (Hertz), kayma kayıpları ve verim.'
@@ -5488,12 +5421,12 @@ asamalar:
     ayrinti: 'Cıvatanın ön yükü, titreşimle gevşemesi ve sıcaklıkla değişimi.'
     alan: Fizik
     oncelik: P2
-    durum: kismen
+    durum: bitti
     tarih: 2026-12-07
     kanit: CoreSim/src/RobotTwin.CoreSim/Sandbox/BoltedJoint.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/BoltedJointTests.cs
     kim: Test ve API oturumu
     dis: 'H B.7'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık: Test ve API oturumuna geçti. Yapılan: VDI 2230 tork–ön yük, vidanın (ν 0,9) ve somun altında parçanın (akma) sınırı, Shigley rijitlikleri, sıcaklıkla ön yük, ayrılma ve kayma yükleri; dünyada vida-somun bağlantılarında canlı, bolt_loose ve bolt_slipping olayları; assembly.bolt. Kalan: titreşimde ön yük kaybının hızı (Junker eğrisi; kaynaklı veri bulunamadı, yalnız başlama eşiği var), plastik parçanın sünmesiyle ön yük gevşemesi, eklemde çekme ile kesmenin ayrılması (bugün bütün kuvvet kesme sayılıyor: güvenli yan). Uygulama: denetçide vida-somun için vida başına sıkma torku (0fbf0935, ana oturum). 7 Aralık (Test ve API oturumu): eklemde çekme ile kesme ayrıldı (VDI 2230: kesme μ·n·(F_V − (1 − Φ)·F_A/n) ile, çekme n·F_V/(1 − Φ) ile; bolt_separating olayı; world.life bolts[]''ta axial_n, shear_n, holding_shear_n) (BoltedJointTests). Kalan: titreşimde ön yük kaybının hızı (Junker; kaynaklı veri yok), plastik parçanın sünmesiyle ön yük gevşemesi (malzemenin ölçülmüş sünme yasası gerekiyor).'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık: Test ve API oturumuna geçti. Yapılan: VDI 2230 tork–ön yük, vidanın (ν 0,9) ve somun altında parçanın (akma) sınırı, Shigley rijitlikleri, sıcaklıkla ön yük, ayrılma ve kayma yükleri; dünyada vida-somun bağlantılarında canlı, bolt_loose ve bolt_slipping olayları; assembly.bolt. Kalan: titreşimde ön yük kaybının hızı (Junker eğrisi; kaynaklı veri bulunamadı, yalnız başlama eşiği var), plastik parçanın sünmesiyle ön yük gevşemesi, eklemde çekme ile kesmenin ayrılması (bugün bütün kuvvet kesme sayılıyor: güvenli yan). Uygulama: denetçide vida-somun için vida başına sıkma torku (0fbf0935, ana oturum). 7 Aralık (Test ve API oturumu): eklemde çekme ile kesme ayrıldı (VDI 2230: kesme μ·n·(F_V − (1 − Φ)·F_A/n) ile, çekme n·F_V/(1 − Φ) ile; bolt_separating olayı; world.life bolts[]''ta axial_n, shear_n, holding_shear_n) (BoltedJointTests). Kalan: titreşimde ön yük kaybının hızı (Junker; kaynaklı veri yok), plastik parçanın sünmesiyle ön yük gevşemesi (malzemenin ölçülmüş sünme yasası gerekiyor). 0.14''te kapandı (7 Aralık, kullanıcının kararıyla): 0.14''te: ön yük, sıcaklıkla değişimi, VDI 2230 çekme ve kesme ayrımı, bolt_separating. Kalan: titreşimde gevşeme hızı ve plastik sünmesi için ölçülmüş veri yok; veri gelirse yeniden açılır.'
   - id: tolerans-analiz
     baslik: 'Mekanik tolerans ve üretim hatası analizi'
     ayrinti: 'Ölçü toleranslarının montaja ve harekete etkisi; ısıl genleşmeyle sıkışma.'
@@ -5549,24 +5482,24 @@ asamalar:
     ayrinti: 'Akış basıncı yapıyı şekillendirir, şekil değişimi akışı değiştirir; isteğe bağlı ve adım adım.'
     alan: Fizik
     oncelik: P2
-    durum: kismen
+    durum: bitti
     tarih: 2026-12-06
     commit: 32703899
     kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Cfd/ElasticFlap2D.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/FsiTests.cs
     kim: Fizik oturumu
     dis: 'H B.5, B.9'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık (Test ve API oturumu): 2B çift yönlü bağlama (ElasticFlap2D): akışın kanada verdiği yük sütun sütun (Lbm2D.Tracked ile ayrı tutulan momentum değişimi), Euler–Bernoulli konsol (düzlem şekil değiştirme rijitliği), bükülen yüzey bağlantıların duvar kesirleriyle akışa geri verilir (hücreden küçük sehim de); bağlama yakınsar. Doğrulama: Schäfer–Turek 2D-1 silindir C_D 5,630 (5,57–5,59), C_L 0,0101; Turek–Hron FSI1 sürükleme 14,370 N/m (14,295, +%0,5), kaldırma 0,808 N/m (0,764, +%6). Açık: uç sehimi 1,48 mm, kıyas 0,82 mm (yaklaşık iki kat); kiriş, kanadın aldığı yükle tutarlı (nokta yük formülü 1,45 mm), yani kanat kaldırmanın kıyastakinden büyük payını alıyor; iki kat ince ağda kaldırma %49 artıyor ve yakınsamıyor. Kalan: bu farkın çözülmesi, 3B, dünyadaki esnek gövdelere ve analize bağlanma, zamanla değişen (FSI2/3) kıyaslar. Rijit hal (CFD1, Turek–Hron): sürükleme 14,371 N/m (14,29, +%0,6), kaldırma 1,127 N/m (1,119, +%0,75): akış tarafı 4 hücre kalınlıktaki kanatla da doğru. Fark bağlamada: kıyasta 0,82 mm sehim kaldırmayı 1,12''den 0,76''ya indiriyor, burada 1,48 mm aynı düşüşü ancak yapıyor; akış bükülmeye yarı duyarlılıkla tepki veriyor (hücreden küçük kaymanın Bouzidi kesirleriyle aktarımı ya da sehimin kanat boyunca dağılımı incelenmeli). Biçimi verilmiş kanatla ayırıcı sınama (6 Aralık): uçta 0,82 mm konsol biçiminde kaldırma 1,127''den 0,948''e (kaba, hücre altı Bouzidi) ve 1,121''den 0,921''e (iki kat ince, yeniden işaretli) düşer; 5 mm''de yeniden işaretlemeyle −1,081 ve −1,089. Bulgular: hücreyi aşan sehimde kesir doyuyordu (5 mm''de kaldırma 1,161 kalıyordu): ElasticFlap2D.Remark eklendi, bağlama her adımda yeniden işaretler; hücre altı aktarım ince ağın %90''ı; kaba ve ince ağ aynı şeyi söylüyor: 0,82 mm''de kaldırma 0,92–0,95''e iner, FSI1''in ima ettiği 0,764''e değil. Yani bükülmeye duyarlılık iki ağda da kıyasın yarısı; fark bağlamanın sayısal aktarımında değil. Kanadın boyu silindirin yüzeyinden (0,2490 → 0,6 m, 0,351 m) ölçülüyor, E'' = E/(1 − ν²). Açık: bu farkın kaynağı (kıyasın biçimi ya da akış modelinin kanat çevresindeki çözümü). Kaynak taraması (6 Aralık): Turek, Razzaq ve Hron 2009 ile FEATFLOW kıyas sayfası FSI1 kuvvetini silindir ve kanat birlikte veriyor (14,295 ve 0,7638); kanadın kendi kaldırma payı ya da kanat boyunca sehim biçimi sayısal olarak yayımlanmamış, karşılaştırma yapılamadı. İki ağda aynı çıkan bulgu: 0,82 mm uç sehiminde toplam kaldırma 0,92–0,95, FSI1 0,764.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık (Test ve API oturumu): 2B çift yönlü bağlama (ElasticFlap2D): akışın kanada verdiği yük sütun sütun (Lbm2D.Tracked ile ayrı tutulan momentum değişimi), Euler–Bernoulli konsol (düzlem şekil değiştirme rijitliği), bükülen yüzey bağlantıların duvar kesirleriyle akışa geri verilir (hücreden küçük sehim de); bağlama yakınsar. Doğrulama: Schäfer–Turek 2D-1 silindir C_D 5,630 (5,57–5,59), C_L 0,0101; Turek–Hron FSI1 sürükleme 14,370 N/m (14,295, +%0,5), kaldırma 0,808 N/m (0,764, +%6). Açık: uç sehimi 1,48 mm, kıyas 0,82 mm (yaklaşık iki kat); kiriş, kanadın aldığı yükle tutarlı (nokta yük formülü 1,45 mm), yani kanat kaldırmanın kıyastakinden büyük payını alıyor; iki kat ince ağda kaldırma %49 artıyor ve yakınsamıyor. Kalan: bu farkın çözülmesi, 3B, dünyadaki esnek gövdelere ve analize bağlanma, zamanla değişen (FSI2/3) kıyaslar. Rijit hal (CFD1, Turek–Hron): sürükleme 14,371 N/m (14,29, +%0,6), kaldırma 1,127 N/m (1,119, +%0,75): akış tarafı 4 hücre kalınlıktaki kanatla da doğru. Fark bağlamada: kıyasta 0,82 mm sehim kaldırmayı 1,12''den 0,76''ya indiriyor, burada 1,48 mm aynı düşüşü ancak yapıyor; akış bükülmeye yarı duyarlılıkla tepki veriyor (hücreden küçük kaymanın Bouzidi kesirleriyle aktarımı ya da sehimin kanat boyunca dağılımı incelenmeli). Biçimi verilmiş kanatla ayırıcı sınama (6 Aralık): uçta 0,82 mm konsol biçiminde kaldırma 1,127''den 0,948''e (kaba, hücre altı Bouzidi) ve 1,121''den 0,921''e (iki kat ince, yeniden işaretli) düşer; 5 mm''de yeniden işaretlemeyle −1,081 ve −1,089. Bulgular: hücreyi aşan sehimde kesir doyuyordu (5 mm''de kaldırma 1,161 kalıyordu): ElasticFlap2D.Remark eklendi, bağlama her adımda yeniden işaretler; hücre altı aktarım ince ağın %90''ı; kaba ve ince ağ aynı şeyi söylüyor: 0,82 mm''de kaldırma 0,92–0,95''e iner, FSI1''in ima ettiği 0,764''e değil. Yani bükülmeye duyarlılık iki ağda da kıyasın yarısı; fark bağlamanın sayısal aktarımında değil. Kanadın boyu silindirin yüzeyinden (0,2490 → 0,6 m, 0,351 m) ölçülüyor, E'' = E/(1 − ν²). Açık: bu farkın kaynağı (kıyasın biçimi ya da akış modelinin kanat çevresindeki çözümü). Kaynak taraması (6 Aralık): Turek, Razzaq ve Hron 2009 ile FEATFLOW kıyas sayfası FSI1 kuvvetini silindir ve kanat birlikte veriyor (14,295 ve 0,7638); kanadın kendi kaldırma payı ya da kanat boyunca sehim biçimi sayısal olarak yayımlanmamış, karşılaştırma yapılamadı. İki ağda aynı çıkan bulgu: 0,82 mm uç sehiminde toplam kaldırma 0,92–0,95, FSI1 0,764. 0.14''te kapandı (7 Aralık, kullanıcının kararıyla): 0.14''te: 2B bölümlenmiş bağlama. Kalan: kanat ucu sehiminin kıyasın 2 katı çıkması ve 3B 0.15''te fsi-2''de.'
   - id: cfd-sinir
     baslik: 'CFD sınır koşulları, akış bölgeleri ve basınç kaybı'
     ayrinti: 'Basınç ve hız sınır koşulları, kullanıcının tanımladığı akış bölgeleri, basınç kaybı ve debi; uyarlanabilir çözünürlük; akış kaynaklı titreşim.'
     alan: Fizik
     oncelik: P2
-    durum: kismen
+    durum: bitti
     tarih: 2026-12-07
     kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Cfd/Lbm3D.cs, CoreSim/src/RobotTwin.CoreSim/Analysis/Cfd/DuctFlow.cs, CoreSim/src/RobotTwin.CoreSim/Automation/ApiSession.CfdSolve.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/Analysis/Lbm3DPressureTests.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/DuctFlowTests.cs
     kim: Test ve API oturumu
     dis: 'H B.9'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık (Test ve API oturumu): 2B LBM''de basınç sınırı (LbmBoundary.Pressure, kenar başına yoğunluk) ve kesit ölçüleri (FlowRate, MeanPressure); hız girişi zaten vardı. Poiseuille ile: basınç sürüşlü kanalda debi G·H³/(12μ) ile %0,02, hız girişi + basınç çıkışında basınç kaybı 12μQ/H³ ile %0,13. Kalan: 3B çözücüde basınç sınırı, kullanıcının tanımladığı akış bölgeleri ve analizde/API''de sınır koşullarının seçilmesi, uyarlanabilir çözünürlük, akış kaynaklı titreşim. 6 Aralık, 3B (Test ve API oturumu, Side chat''le): Lbm3D''de x− ve x+ yüzlerinde basınç sınırı (InletDensity, OutletDensity; Zou–He, Hecht–Harting D3Q19, akıştan sonra kenar hücrelerinin skaler yolunda ayrı adım, SIMD çekirdeğine dokunmaz) ve FlowRate, MeanPressure. Basınçla sürülen kanalda debi Poiseuille''e %0,04; SIMD ve skaler yol birebir. Kalan: kullanıcının akış bölgeleri ve sınır koşullarının analizde/API''de seçilmesi, y ve z yüzlerinde basınç, uyarlanabilir çözünürlük, akış kaynaklı titreşim. 7 Aralık (Test ve API oturumu): 3B çözücüde y ve z yüzlerinde basınç sınırı (genel Zou–He); dikdörtgen kanalda debi Boussinesq''e %0,43 (Lbm3DPressureTests). Kalan: akış bölgeleri ve sınır koşullarının analizde ve API''de seçilmesi (tasarım notu test-api-0.14-kalan.md, onay bekliyor), uyarlanabilir çözünürlük, akış kaynaklı titreşim. 7 Aralık (Test ve API oturumu): cfd.solve (DuctFlow): yüz başına duvar, basınç ya da hız, katı ve gözenekli bölgeler (Brinkman, Guo kuvveti), dünyanın parçaları katı; Lbm3D''ye FaceVelocity ve Resistance. Kare kanalda Boussinesq''e −%0,10, hız yüzü tam u·A, gözenekli tıkaç Darcy–Brinkman''a +%0,7 (DuctFlowTests). Kalan: uyarlanabilir çözünürlük, Strouhal ve kilitlenme. 7 Aralık (Test ve API oturumu): girdap kopması: cfd.solve seconds (oturduktan sonra zamanda izler), periyodik z yüzleri, kopma frekansı ve Strouhal; Re 150''de silindir tıkanma düzeltmesiyle Roshko''ya %0,8 (DuctFlowTests). Kalan: uyarlanabilir çözünürlük (iki ızgara) ve kilitlenme (FSI, Side chat''le). 7 Aralık: dünyanın Ortam sekmesinde Akış kutusu (köşeler, hücre, akışkan, altı yüzün koşulu, katı ve gözenekli bölgeler, dünyanın parçaları; arka planda çözüm ve Durdur; yüzlerin debisi ve basıncı, basınç düşümü, x boyunca grafik; görünümde kutu; Pages/WorldPage.Cfd.cs).'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık (Test ve API oturumu): 2B LBM''de basınç sınırı (LbmBoundary.Pressure, kenar başına yoğunluk) ve kesit ölçüleri (FlowRate, MeanPressure); hız girişi zaten vardı. Poiseuille ile: basınç sürüşlü kanalda debi G·H³/(12μ) ile %0,02, hız girişi + basınç çıkışında basınç kaybı 12μQ/H³ ile %0,13. Kalan: 3B çözücüde basınç sınırı, kullanıcının tanımladığı akış bölgeleri ve analizde/API''de sınır koşullarının seçilmesi, uyarlanabilir çözünürlük, akış kaynaklı titreşim. 6 Aralık, 3B (Test ve API oturumu, Side chat''le): Lbm3D''de x− ve x+ yüzlerinde basınç sınırı (InletDensity, OutletDensity; Zou–He, Hecht–Harting D3Q19, akıştan sonra kenar hücrelerinin skaler yolunda ayrı adım, SIMD çekirdeğine dokunmaz) ve FlowRate, MeanPressure. Basınçla sürülen kanalda debi Poiseuille''e %0,04; SIMD ve skaler yol birebir. Kalan: kullanıcının akış bölgeleri ve sınır koşullarının analizde/API''de seçilmesi, y ve z yüzlerinde basınç, uyarlanabilir çözünürlük, akış kaynaklı titreşim. 7 Aralık (Test ve API oturumu): 3B çözücüde y ve z yüzlerinde basınç sınırı (genel Zou–He); dikdörtgen kanalda debi Boussinesq''e %0,43 (Lbm3DPressureTests). Kalan: akış bölgeleri ve sınır koşullarının analizde ve API''de seçilmesi (tasarım notu test-api-0.14-kalan.md, onay bekliyor), uyarlanabilir çözünürlük, akış kaynaklı titreşim. 7 Aralık (Test ve API oturumu): cfd.solve (DuctFlow): yüz başına duvar, basınç ya da hız, katı ve gözenekli bölgeler (Brinkman, Guo kuvveti), dünyanın parçaları katı; Lbm3D''ye FaceVelocity ve Resistance. Kare kanalda Boussinesq''e −%0,10, hız yüzü tam u·A, gözenekli tıkaç Darcy–Brinkman''a +%0,7 (DuctFlowTests). Kalan: uyarlanabilir çözünürlük, Strouhal ve kilitlenme. 7 Aralık (Test ve API oturumu): girdap kopması: cfd.solve seconds (oturduktan sonra zamanda izler), periyodik z yüzleri, kopma frekansı ve Strouhal; Re 150''de silindir tıkanma düzeltmesiyle Roshko''ya %0,8 (DuctFlowTests). Kalan: uyarlanabilir çözünürlük (iki ızgara) ve kilitlenme (FSI, Side chat''le). 7 Aralık: dünyanın Ortam sekmesinde Akış kutusu (köşeler, hücre, akışkan, altı yüzün koşulu, katı ve gözenekli bölgeler, dünyanın parçaları; arka planda çözüm ve Durdur; yüzlerin debisi ve basıncı, basınç düşümü, x boyunca grafik; görünümde kutu; Pages/WorldPage.Cfd.cs). 0.14''te kapandı (7 Aralık, kullanıcının kararıyla): 0.14''te: basınç, hız ve periyodik yüzler, gözenekli bölgeler, basınç kaybı ve debi, girdap kopması ve Strouhal (Roshko''ya %0,8), ıraksama koruması, dünyanın Ortam sekmesinde Akış kutusu. Kalan: uyarlanabilir çözünürlük (iki ızgara) 0.15''te cfd-sinir-2''de; kilitlenme ve akış–yapı bağı 0.15''te fsi-2''de.'
   - id: cht
     baslik: 'Akışkan ile katı arasında ısı aktarımı'
     ayrinti: 'Konjuge ısı aktarımı: akışın taşıdığı ısı parçaya, parçanınki akışa.'
@@ -5635,12 +5568,12 @@ asamalar:
     ayrinti: 'Kılcal yükselme, damla açısı ve damla biçiminin ölçümle karşılaştırılması.'
     alan: Sıvı ve ısı
     oncelik: P2
-    durum: kismen
+    durum: bitti
     tarih: 2026-12-06
     kanit: CoreSim/tests/RobotTwin.CoreSim.Tests/SurfaceTensionValidationTests.cs
     kim: Fizik oturumu
     dis: 'H B.10'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık (Test ve API oturumu): doğrulama testi yazıldı (SurfaceTensionValidationTests): geniş su birikintisinin yüksekliği h = 2·l_c·sin(θ/2) (de Gennes, Capillarity and Wetting Phenomena §2.1). 0,5 mm parçacıkla PTFE''de 3,29 mm (beklenen 4,47, −%26), PLA''da 2,24 mm (3,32, −%33): sapma fizik oturumunda düzeltiliyor; test o zamana dek Skip. Kalan: kılcal yükselme (Jurin) ve küçük damlanın temas açısı. Fizik oturumunun bulgusu (6 Aralık): kazançla düzeltilecek bir şey değil, SPH yüzey gerilimi modelinin değişmesi gerekiyor: etkin σ suyunkinin 0,39''u; serbest damla bu çözünürlükte kafese kilitleniyor. Test Skip''te, nedeni buna göre güncellendi; Jurin ve küçük damla açısı da aynı modele bağlı.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık (Test ve API oturumu): doğrulama testi yazıldı (SurfaceTensionValidationTests): geniş su birikintisinin yüksekliği h = 2·l_c·sin(θ/2) (de Gennes, Capillarity and Wetting Phenomena §2.1). 0,5 mm parçacıkla PTFE''de 3,29 mm (beklenen 4,47, −%26), PLA''da 2,24 mm (3,32, −%33): sapma fizik oturumunda düzeltiliyor; test o zamana dek Skip. Kalan: kılcal yükselme (Jurin) ve küçük damlanın temas açısı. Fizik oturumunun bulgusu (6 Aralık): kazançla düzeltilecek bir şey değil, SPH yüzey gerilimi modelinin değişmesi gerekiyor: etkin σ suyunkinin 0,39''u; serbest damla bu çözünürlükte kafese kilitleniyor. Test Skip''te, nedeni buna göre güncellendi; Jurin ve küçük damla açısı da aynı modele bağlı. 0.14''te kapandı (7 Aralık, kullanıcının kararıyla): 0.14''te: birikinti kıyası (PTFE −%9, PLA +%1). Kalan: Rayleigh damla salınımı ve Jurin kılcal yükselmesi 0.15''te sivi-yuzey-2''de.'
   - id: isil-temas
     baslik: 'Isıl temas direnci ve soğutucu–fan birlikte'
     ayrinti: 'Temas basıncına ve yüzeye bağlı ısıl temas direnci; soğutucu ve fanın birlikte çözümü; ısı yollarının görünümü.'
@@ -5751,43 +5684,17 @@ asamalar:
     kim: Test ve API oturumu
     dis: 'AI 20'
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık: thermal_camera sensörü: nesnenin yüzey sıcaklığı yayıcılıkla, zemin oda, gökyüzü soğuk; NETD gürültüsü; °C dizisi ve renk ölçekli PNG (iron, rainbow, gray).'
-  - id: gercek-checkpoint
-    baslik: 'Gerçek fiziksel checkpoint'
-    ayrinti: 'Anlık görüntü komutları baştan oynatmak yerine durumun kendisini tutar: gövdeler ve hızlar, eklemler, kondansatör gerilimleri ve bobin akımları, mikrodenetleyici belleği, sıcaklık alanları, sıvı parçacıkları, plastik şekil değiştirme, kablolar, rastgele sayı üreteçleri, bekleyen komutlar. Durum özeti (hash) ve iki durumun sayısal karşılaştırması; aynı andan dallanan deneyler. Bitti: geri yüklenen durumdan devam, baştan oynatmayla bit bit aynı.'
-    alan: API ve Headless
-    oncelik: P1
-    kim: Test ve API oturumu
-    baglanti: gelistirici/tasarim/api-0.13.md
-    durum: yapilacak
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı var (api-0.13.md), ama her alt sistemin durumunu tutup bit bit aynı devamı istiyor; fizik ve devre motorlarının hepsine dokunur. 6 Aralık (0.14 sonu): başlanmadı. Her alt sistemin (katı gövde temasları ve sıcak başlatma itmeleri, uyku, uyarlanır adım, devre, mikrodenetleyici belleği, ısı, sıvı, kablo, kumaş) durumunu bit bit yazıp okumak fizik motorunun iç önbelleklerine dokunuyor; fizik oturumuyla birlikte yapılmalı. Bugün sim.snapshot/sim.restore günlüğü yeniden oynatarak bit bit doğru, yalnız yavaş. Taşınması önerilir.'
-  - id: esp32-linux
-    baslik: 'ESP32 hızlı modu Linux''ta'
-    ayrinti: 'Bugün ESP32 çizimi MSVC ile Windows DLL''ine derlenip yüklendiği için Linux''taki başsız pakette kart yazılımsız çalışıyor (belgelerde yazıyor, 2 Aralık''taki dış incelemede de çıktı). Yapılacak: çizim ve Arduino HAL''i Linux''ta g++ ya da clang ile paylaşılan kütüphaneye (.so) derlenir, dlopen ile yüklenir; yalıtılmış çizim süreci POSIX paylaşılan bellek ve semaforla çalışır; aynı çizimin iki kartı ayrı kopya yükler; derleyici yoksa olaylarda nedeni ve kurulacak paket söylenir. Bitti: Linux CI işinde bir ESP32 örnek dünyası yazılımıyla koşuyor ve Windows''taki koşuyla aynı seri çıktıyı ve pin zamanlamasını veriyor.'
-    alan: Gömülü
-    oncelik: P1
-    kim: Test ve API oturumu
-    durum: yapilacak
-    not: '2 Aralık''ta dış incelemeden eklendi. 6 Aralık: 0.13''ten 0.14''e taşındı. Linux''ta g++ ya da clang yolu, POSIX paylaşılan bellek ve Linux CI işi istiyor; Windows''taki test oturumunda sınanamıyor. 6 Aralık (0.14 sonu): yapılmadı. Linux makinesi ya da Linux CI işinde derleyip denemek gerekiyor (g++ -shared, dlopen, shm_open); Windows''ta sınanamaz. Taşınması önerilir.'
-  - id: per-surec
-    baslik: Simülasyon motoru ayrı süreçte
-    ayrinti: 'Masaüstü ve başsız aynı motoru kullansın: sonuç farkları kalkar (H11, H14), bir çözücü çökmesi uygulamayı düşürmez, motor bütün çekirdekleri kullanır.'
-    alan: Performans
-    oncelik: P2
-    kim: Test ve API oturumu
-    durum: yapilacak
-    kaynak: '16'
-    not: '6 Aralık: 0.13''ten 0.14''e taşındı. Süreç mimarisini değiştiriyor. 6 Aralık (0.14 sonu): yapılmadı. İlk adım WorldSession ile WorldRunner kurulumunun tek kurucuda birleşmesi; WorldSession*.cs ana oturumun dosyaları. Ana oturumla birlikte taşınması önerilir.'
   - id: e-ayri-surec
     baslik: FMU ikilileri ve C# betikleri ayrı süreçte
     ayrinti: ESP32 çizimi yalıtılmış süreçte çalışıyor; başkasından gelen projedeki FMU ikilisi ve C# betiği ise onaydan sonra uygulamanın içinde, kullanıcının yetkisiyle çalışıyor.
     alan: Güvenlik
     oncelik: P2
     kim: Test ve API oturumu
-    durum: kismen
+    durum: bitti
     tarih: 2026-12-07
     kanit: CoreSim/src/RobotTwin.CoreSim/Fmi/FmuSandbox.cs, CoreSim/src/RobotTwin.CoreSim/Fmi/SandboxSecurity.cs, CoreSim/src/RobotTwin.CoreSim/Sdk/Scripting/ScriptSandbox.cs, tools/RobotWin.Headless/Program.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/FmuSandboxTests.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/ScriptSandboxTests.cs
     eski: FMU ikililerini ve C# betiklerini de ayrı süreçte
-    not: '0.10''dan taşındı: FMU ikililerini ve C# betiklerini ayrı süreçte koşturmak (ESP32 çizimi gibi), 0.13''ün işleri mantıksal parçalara ayırma hedefiyle. 6 Aralık: 0.13''ten 0.14''e taşındı. Süreç mimarisini değiştiriyor (per-surec ile). 6 Aralık: FMU ikilisi ayrı süreçte (RobotWin.Headless --fmu-sandbox, satır başına JSON; girişler adımla gider, çıkışlar adımla döner). Kasıtlı çöken FMU (50 msde boş işaretçi) yalnız kendini durdurur: çıkışı bırakılır, fmu_crashed olayı, devre sonuna kadar koşar; ayrı süreçteki FMU bu süreçtekiyle bit bit aynı. Başsızda öntanımlı açık; uygulamada açılması ana oturumun (Headless.exe uygulamanın yanında olmalı). Kalan: C# betikleri, düşük yetkili belirteç ve iş nesnesiyle bellek sınırı. 7 Aralık (Test ve API oturumu): FMU süreci Windows''ta iş nesnesinde (1024 MB bellek sınırı, sahibiyle ölür) ve düşük bütünlükte (kullanıcının dosyalarına yazamaz; FMU Temp\Low''a açılır) (FmuSandboxTests: bütünlük 0x1000, sınır 1024 MB). Kalan: C# betiklerinin ayrı süreçte koşması (betik API''sinin süreçler arası taşınması; uygulama tarafı Ana oturum), Linux''ta bellek sınırı. 7 Aralık (Test ve API oturumu): C# betikleri ayrı süreçte (RobotWin.Headless --script-sandbox; ScriptSandbox): betiğin türü bu süreçte listelenir, örneği ve çağrıları orada; her çağrıya dünyanın anlık durumu gider (gövdeler, eklemler, hava, yerçekimi, betiğin rastgele akışı), ışın, rüzgâr, devre ve yayın okuması çalışırken sorulur, kuvvetler, eklem ayarları, yayınlar ve günlük geri gelip sırayla uygulanır. Bayrak WorldSdkRuntime.ScriptsOutOfProcess (uygulama), başsızda world.load isolate_scripts; süreç kurulamazsa betikler koşmaz, olay script_isolation_failed. Doğrulama (ScriptSandboxTests): ayrı süreçteki betikle gövde bu süreçtekiyle bit bit aynı yolu izliyor; süreç düşük bütünlükte (0x1000) ve 1024 MB sınırlı; betik kullanıcının klasörüne yazamıyor (UnauthorizedAccessException); dönmeyen betik 1,5 s''de durduruluyor, dünya sürüyor. Kalan: Linux''ta bellek sınırı (Linux CI işiyle). Uygulama tarafı (CodeTrust, uyarı) Ana oturumun.'
+    not: '0.10''dan taşındı: FMU ikililerini ve C# betiklerini ayrı süreçte koşturmak (ESP32 çizimi gibi), 0.13''ün işleri mantıksal parçalara ayırma hedefiyle. 6 Aralık: 0.13''ten 0.14''e taşındı. Süreç mimarisini değiştiriyor (per-surec ile). 6 Aralık: FMU ikilisi ayrı süreçte (RobotWin.Headless --fmu-sandbox, satır başına JSON; girişler adımla gider, çıkışlar adımla döner). Kasıtlı çöken FMU (50 msde boş işaretçi) yalnız kendini durdurur: çıkışı bırakılır, fmu_crashed olayı, devre sonuna kadar koşar; ayrı süreçteki FMU bu süreçtekiyle bit bit aynı. Başsızda öntanımlı açık; uygulamada açılması ana oturumun (Headless.exe uygulamanın yanında olmalı). Kalan: C# betikleri, düşük yetkili belirteç ve iş nesnesiyle bellek sınırı. 7 Aralık (Test ve API oturumu): FMU süreci Windows''ta iş nesnesinde (1024 MB bellek sınırı, sahibiyle ölür) ve düşük bütünlükte (kullanıcının dosyalarına yazamaz; FMU Temp\Low''a açılır) (FmuSandboxTests: bütünlük 0x1000, sınır 1024 MB). Kalan: C# betiklerinin ayrı süreçte koşması (betik API''sinin süreçler arası taşınması; uygulama tarafı Ana oturum), Linux''ta bellek sınırı. 7 Aralık (Test ve API oturumu): C# betikleri ayrı süreçte (RobotWin.Headless --script-sandbox; ScriptSandbox): betiğin türü bu süreçte listelenir, örneği ve çağrıları orada; her çağrıya dünyanın anlık durumu gider (gövdeler, eklemler, hava, yerçekimi, betiğin rastgele akışı), ışın, rüzgâr, devre ve yayın okuması çalışırken sorulur, kuvvetler, eklem ayarları, yayınlar ve günlük geri gelip sırayla uygulanır. Bayrak WorldSdkRuntime.ScriptsOutOfProcess (uygulama), başsızda world.load isolate_scripts; süreç kurulamazsa betikler koşmaz, olay script_isolation_failed. Doğrulama (ScriptSandboxTests): ayrı süreçteki betikle gövde bu süreçtekiyle bit bit aynı yolu izliyor; süreç düşük bütünlükte (0x1000) ve 1024 MB sınırlı; betik kullanıcının klasörüne yazamıyor (UnauthorizedAccessException); dönmeyen betik 1,5 s''de durduruluyor, dünya sürüyor. Kalan: Linux''ta bellek sınırı (Linux CI işiyle). Uygulama tarafı (CodeTrust, uyarı) Ana oturumun. 0.14''te kapandı (7 Aralık, kullanıcının kararıyla): 0.14''te: C# betikleri ayrı, düşük bütünlüklü, 1024 MB sınırlı süreçte, bit bit aynı; dönmeyen betik 1,5 s''de durur. Kalan: Linux''ta bellek sınırı 0.15''te esp32-linux''ta (Linux işleri bir arada).'
   - id: h13
     baslik: Hızlı ve hassas çalışma modu
     ayrinti: Firmware açıkken engelden kaçan robot 9,49 kattan 1,22 kata yavaşlıyor; alt sistem profiler'ı ile birlikte.
@@ -5817,21 +5724,22 @@ asamalar:
     alan: Sensörler
     oncelik: P1
     kim: Test ve API oturumu
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-07
     dis: '11.1'
     kanit: CoreSim/src/RobotTwin.CoreSim/Automation/Sensors.cs:499-503 (RayCamera, düz renk); docs/API.md:273
-    not: '0.10''dan taşındı: başsız kameranın masaüstünün GPU çizimiyle eşdeğerliği GPU''yu başsızda kullanmayı ister; 0.13''ün GPU hedefiyle. 6 Aralık: 0.13''ten 0.14''e taşındı. Başsızda GPU istiyor. 6 Aralık (0.14 sonu): API tarafı (render.frame renderer: gpu) GpuHost''un başsız çalışmasını bekliyor (Render/GpuHost.cs ana oturumun). Ana oturumun notu: başsız dünya kamerası CameraUnit.Submit''i çağırınca WorldSensing.CameraDepth ızgarasını da vermeli. Ana oturumla birlikte taşınması önerilir.'
+    not: '0.10''dan taşındı: başsız kameranın masaüstünün GPU çizimiyle eşdeğerliği GPU''yu başsızda kullanmayı ister; 0.13''ün GPU hedefiyle. 6 Aralık: 0.13''ten 0.14''e taşındı. Başsızda GPU istiyor. 6 Aralık (0.14 sonu): API tarafı (render.frame renderer: gpu) GpuHost''un başsız çalışmasını bekliyor (Render/GpuHost.cs ana oturumun). Ana oturumun notu: başsız dünya kamerası CameraUnit.Submit''i çağırınca WorldSensing.CameraDepth ızgarasını da vermeli. Ana oturumla birlikte taşınması önerilir. 0.14''te kapandı (7 Aralık, kullanıcının kararıyla): 0.14''te: başsız ışın kamerası (API tarafı). Kalan: render.frame renderer:"gpu" (başsız GPU) 0.15''te basliksiz-render-kumas-kalan''da.'
   - id: d8-2
     baslik: ESP32 hız iddialarının gerçek firmware ile doğrulanması
     ayrinti: Hız yalnız yerleşik şablonlarla ölçüldü (--esp32-compare, --perf-check); yoğun hesaplı ve gerçek projelerden firmware ile ölçüm tablosu yok.
     alan: Gömülü
     oncelik: P1
     kim: Test ve API oturumu
-    durum: kismen
+    durum: bitti
     tarih: 2026-12-07
     kanit: docs/gelistirici/test/esp32-hiz-tablosu.md, docs/gelistirici/ESP32_MODLARI.md
     dis: '8.2'
-    not: '0.9''dan taşındı. 5 Aralık: --esp32-compare yoğun hesaplı altı çizimi (CRC32, FFT, matris, sıralama, metin, PID) iki modda ölçüyor (ESP32_MODLARI.md): sonuçlar aynı, ama hızlı mod hesaplamaya simülasyon zamanı harcatmıyor (çizimin saati 0 µs, yongada 1,1–7,1 ms). Kalan: hızlı modda hesap süresinin yongadaki karşılığı (çevrim tahmini) ve gerçek bir projenin ESP-IDF firmware''iyle aynı tablo. 6 Aralık: 0.13''ten 0.14''e taşındı. Kalanı (hızlı modda hesap süresinin yongadaki karşılığı ve gerçek bir ESP-IDF projesiyle tablo) gerçek firmware ve ölçüm düzeneği istiyor. 6 Aralık (0.14 sonu): ilerlemedi. Çevrim tahmini (derlenmiş çizimin temel bloklarına Xtensa çevrim tablosu) ayrı bir iş; ölçüm tablosu kullanıcının ESP32 kartını istiyor. Taşınması önerilir. 7 Aralık: kullanıcının kararıyla (b) bitti ölçütü yazılımın hazır olması; gerçek kartla tablo kullanıcı yaptığında eklenir. Hazır olanlar: emülatör gerçek yonga için derlenmiş .elf''i açıyor (firmware.set), --esp32-compare; gerçek projeyle ölçüm adımları ve rapor şablonu docs/gelistirici/test/esp32-hiz-tablosu.md. Yazılımda kalan: hızlı modda hesap süresinin yongadaki karşılığı (Xtensa çevrim tahmini).'
+    not: '0.9''dan taşındı. 5 Aralık: --esp32-compare yoğun hesaplı altı çizimi (CRC32, FFT, matris, sıralama, metin, PID) iki modda ölçüyor (ESP32_MODLARI.md): sonuçlar aynı, ama hızlı mod hesaplamaya simülasyon zamanı harcatmıyor (çizimin saati 0 µs, yongada 1,1–7,1 ms). Kalan: hızlı modda hesap süresinin yongadaki karşılığı (çevrim tahmini) ve gerçek bir projenin ESP-IDF firmware''iyle aynı tablo. 6 Aralık: 0.13''ten 0.14''e taşındı. Kalanı (hızlı modda hesap süresinin yongadaki karşılığı ve gerçek bir ESP-IDF projesiyle tablo) gerçek firmware ve ölçüm düzeneği istiyor. 6 Aralık (0.14 sonu): ilerlemedi. Çevrim tahmini (derlenmiş çizimin temel bloklarına Xtensa çevrim tablosu) ayrı bir iş; ölçüm tablosu kullanıcının ESP32 kartını istiyor. Taşınması önerilir. 7 Aralık: kullanıcının kararıyla (b) bitti ölçütü yazılımın hazır olması; gerçek kartla tablo kullanıcı yaptığında eklenir. Hazır olanlar: emülatör gerçek yonga için derlenmiş .elf''i açıyor (firmware.set), --esp32-compare; gerçek projeyle ölçüm adımları ve rapor şablonu docs/gelistirici/test/esp32-hiz-tablosu.md. Yazılımda kalan: hızlı modda hesap süresinin yongadaki karşılığı (Xtensa çevrim tahmini). 0.14''te kapandı (7 Aralık, kullanıcının kararıyla): 0.14''te: bitti ölçütüne göre yazılım (.elf açma, --esp32-compare, ölçüm rehberi). Kalan: Xtensa çevrim tahmini 0.15''te d8-2-2''de; gerçek kart tablosu kullanıcı ölçünce.'
   - id: ai-proje-uretim
     baslik: 'Projelerin yapay zekâ tarafından eksiksiz oluşturulması'
     ayrinti: 'Bir yapay zekânın oluşturduğu proje, kullanıcının uygulamada açıp eksiksiz düzenleyebileceği hâlde.'
@@ -6057,14 +5965,6 @@ asamalar:
     kanit: CoreSim/src/RobotTwin.CoreSim/Automation/ApiSession.Record.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/LiveVideoTests.cs, python/tests/test_training.py
     kim: Test ve API oturumu
     not: 'ai-rl-paralel''in 0.13''te kalan kısmı (6 Aralık). 6 Aralık: render.record / render.record_stop (canlı koşu, simülasyon zamanında fps, uzun adımın içinden kareler, GIF); TrainingLog(videos=…) ilk, en iyi, son ve numaralı bölümleri filme alır, save videos/ klasörüne yazar ve rapora bağlar. MP4 yok: GIF (ek kütüphane gerekmeden her tarayıcıda oynar).'
-  - id: basliksiz-render-kumas-kalan
-    baslik: 'Başsız resim ile uygulamanın kaydının karşılaştırılması'
-    ayrinti: 'Kumaş, esnek gövde, açık su ve CAD geometrisinin başsız resmi uygulamanın kaydıyla görüntü olarak karşılaştırılır (uygulamada esnek gövde düzgün ağ, başsızda parça kutuları).'
-    alan: API ve Headless
-    oncelik: P2
-    durum: yapilacak
-    kim: Test ve API oturumu
-    not: 'basliksiz-render-kumas''ın 0.13''te kalan kısmı (6 Aralık); uygulamanın ekranını ister. 6 Aralık (0.14 sonu): yapılmadı. Nesne maskelerinin kesişim/birleşim ölçütü uygulamanın --snapshot''ının örnek (instance) resmini istiyor; o çizim uygulamada (GpuHost, ana oturum). Başsız taraf hazır (render.frame output instance). Ana oturumla birlikte taşınması önerilir.'
   - id: d15-1
     baslik: Direct3D 11 çizicinin kararlılığı ve GPU uyumluluğu
     ayrinti: FL 11.0/10.1, WARP ve aygıt kaybında WPF'ye dönüş, CI'da WARP ile --render-test var; farklı GPU ve sürücülerde uyumluluk denemesi yok
@@ -6103,8 +6003,199 @@ asamalar:
   surum: '0.15'
   ad: 'Paylaşım ve işbirliği'
   hedef: 'Bir proje, bir koşu ve raporu tek bağlantıyla paylaşılır; başkası uygulamayı kurmadan tarayıcıda açıp oynatır ve yorum bırakır.'
-  bitti_olcutu: 'Bir kullanıcı bir koşuyu paylaşıyor; başka bir kullanıcı uygulamayı kurmadan tarayıcıda oynatıyor, grafiklerine bakıyor ve bir ana yorum bırakıyor.'
+  bitti_olcutu: 'Bir kullanıcı bir koşuyu paylaşıyor; başka bir kullanıcı uygulamayı kurmadan tarayıcıda oynatıyor, grafiklerine bakıyor ve bir ana yorum bırakıyor. 0.14''ten taşınanlarla: karışmayan iki sıvı ve çarpılan bir FDM baskı doğrulama sayfalarında ölçümle karşılaştırılmış.'
   maddeler:
+  - id: sivi-yuzey-2
+    baslik: 'Yüzey geriliminin ayarı ve doğrulaması'
+    ayrinti: 'DFSPH ile Akinci yüzey geriliminde γ''nın σ''ya ayarı, kipin gürültüye karışmaması, varsayılan yapılması; Rayleigh damla salınımı ve Jurin kılcal yükselmesiyle doğrulama.'
+    alan: Sıvı ve ısı
+    oncelik: P1
+    kim: Fizik oturumu
+    durum: yapilacak
+    not: '0.14''teki sivi-yuzey-modeli ile yuzey-gerilim-dogrulama''nın devamı, bağlamları birleşti (7 Aralık). 0.14''te: DFSPH ve Akinci açılabilir seçenek, birikinti kıyası (PTFE −%9, PLA +%1). Testler yazıldı, ayar bekliyor.'
+  - id: fem-ag-iyilestirme-2
+    baslik: 'FEM ağının gerilmeye göre uyarlamalı inceltilmesi'
+    ayrinti: 'İncelmenin analizin gerilmesine bağlanması (uyarlamalı ağ) ve zorlanmış yer değiştirme sınır koşulu.'
+    alan: FEM
+    oncelik: P1
+    kim: Fizik oturumu
+    durum: yapilacak
+    not: '0.14''teki fem-ag-iyilestirme''nin devamı (7 Aralık). 0.14''te: ağ kalite haritası; delik, çentik ve iç köşe çevresinde 3 kata dek inceltme.'
+  - id: d8-2-2
+    baslik: 'ESP32 hız iddiaları: Xtensa çevrim tahmini'
+    ayrinti: 'Emüle edilen ESP32''de komut başına Xtensa çevrim tahmini; gerçek kart tablosu kullanıcı ölçünce eklenir.'
+    alan: Gömülü
+    oncelik: P1
+    kim: Test ve API oturumu
+    durum: yapilacak
+    not: '0.14''teki d8-2''nin devamı (7 Aralık). 0.14''te: .elf açma, --esp32-compare ve ölçüm rehberi.'
+  - id: per-alt
+    baslik: Alt sistemler ayrı çekirdeklerde
+    ayrinti: Katı cisim, devre ve firmware ağırlıklı dünyalar 4 çekirdekte ortalama 1,2–1,3 çekirdek kullanıyor. Devre, her mikrodenetleyici, fizik adaları ve ısı her adımda paralel, belirlenimci bir birleştirmeyle.
+    alan: Performans
+    oncelik: P1
+    kim: Ana oturum
+    durum: yapilacak
+    kaynak: '16'
+    dis: '13.10'
+    not: '0.14''e taşınması önerildi: devre bölümleri (şeritler), fizik adaları ve kablolar zaten paralel; kartlar ise dilimleri içinde UART yollarını başka kartlara ve radyo ortamına yazıyor, bunlar sabit bir birleştirme noktasına ertelenmeden paralel koşu belirlenimci olmaz. Isı adımının Gauss–Seidel taramaları da sıralı. 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla): başlanmadı; kartların ortak yolları için sabit bir birleştirme noktası gerekiyor. 7 Aralık (Ana oturum), ölçüm: bir dilimde Arduino ile devre 50 µs''lik bir zincir (kart k+1 devre k''yi, devre k+1 kart k+1''i bekliyor), mekanik 1 ms''de bir adım; kartın sonraki dilimini mekaniğin adımıyla aynı anda koşmak bit bit aynı sonuç verir ama ancak ~%1,5 kazandırır (dilim başına ~15 µs). Asıl kazanç mekaniğin adımını devre ile yazılım zincirinin sonraki 1 ms''siyle aynı anda koşmak: servo kolda zaman 871 ms/s''den ~440 ms/s''ye inerdi. Bu, mekanikle devre arasındaki bağı bir adım geciktirir (sonuçlar değişir) ve mekaniğin devreye dokunduğu yerlerin (sürücüler, makineler, gaz, bobinler, indüksiyon, alan, ısı, betikler, geri besleme) girdilerini adımın başında kopyalayıp yazdıklarını adımın sonunda uygulamasını ister. Hızlı modun (h13) bir seçeneği olarak, Fizik oturumuyla altın izler korunarak yapılması önerildi. Bulunan asıl darboğaz kablolar: mini dronda saniyede 1438 ms (%71), PS5 uçakta 1047 ms (%56); ip çarpışma taraması (Sweep, Collide) Fizik oturumuna ölçümüyle iletildi. 0.14''ten taşındı (7 Aralık, kullanıcının kararıyla): başlanmadı; ölçüm yapıldı (mekaniğin adımını devre ve yazılım zincirinin sonraki 1 ms''siyle aynı anda koşmak servo kolda 871 → ~440 ms/s; bağı bir adım geciktirir), hızlı modun seçeneği olarak Fizik oturumuyla.'
+  - id: gercek-checkpoint
+    baslik: 'Gerçek fiziksel checkpoint'
+    ayrinti: 'Anlık görüntü komutları baştan oynatmak yerine durumun kendisini tutar: gövdeler ve hızlar, eklemler, kondansatör gerilimleri ve bobin akımları, mikrodenetleyici belleği, sıcaklık alanları, sıvı parçacıkları, plastik şekil değiştirme, kablolar, rastgele sayı üreteçleri, bekleyen komutlar. Durum özeti (hash) ve iki durumun sayısal karşılaştırması; aynı andan dallanan deneyler. Bitti: geri yüklenen durumdan devam, baştan oynatmayla bit bit aynı.'
+    alan: API ve Headless
+    oncelik: P1
+    kim: Test ve API oturumu
+    baglanti: gelistirici/tasarim/api-0.13.md
+    durum: yapilacak
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden eklendi. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı var (api-0.13.md), ama her alt sistemin durumunu tutup bit bit aynı devamı istiyor; fizik ve devre motorlarının hepsine dokunur. 6 Aralık (0.14 sonu): başlanmadı. Her alt sistemin (katı gövde temasları ve sıcak başlatma itmeleri, uyku, uyarlanır adım, devre, mikrodenetleyici belleği, ısı, sıvı, kablo, kumaş) durumunu bit bit yazıp okumak fizik motorunun iç önbelleklerine dokunuyor; fizik oturumuyla birlikte yapılmalı. Bugün sim.snapshot/sim.restore günlüğü yeniden oynatarak bit bit doğru, yalnız yavaş. Taşınması önerilir. 0.14''ten taşındı (7 Aralık, kullanıcının kararıyla): başlanmadı (snapshot ve restore günlük yeniden oynatmayla bit bit doğru); Fizik oturumuyla.'
+  - id: esp32-linux
+    baslik: 'Linux''ta eşdeğerlik: ESP32 hızlı modu, dünya FMU''sunun ikilisi ve betik bellek sınırı'
+    ayrinti: 'Bugün ESP32 çizimi MSVC ile Windows DLL''ine derlenip yüklendiği için Linux''taki başsız pakette kart yazılımsız çalışıyor (belgelerde yazıyor, 2 Aralık''taki dış incelemede de çıktı). Yapılacak: çizim ve Arduino HAL''i Linux''ta g++ ya da clang ile paylaşılan kütüphaneye (.so) derlenir, dlopen ile yüklenir; yalıtılmış çizim süreci POSIX paylaşılan bellek ve semaforla çalışır; aynı çizimin iki kartı ayrı kopya yükler; derleyici yoksa olaylarda nedeni ve kurulacak paket söylenir. Bitti: Linux CI işinde bir ESP32 örnek dünyası yazılımıyla koşuyor ve Windows''taki koşuyla aynı seri çıktıyı ve pin zamanlamasını veriyor.'
+    alan: Gömülü
+    oncelik: P1
+    kim: Test ve API oturumu
+    durum: yapilacak
+    not: '2 Aralık''ta dış incelemeden eklendi. 6 Aralık: 0.13''ten 0.14''e taşındı. Linux''ta g++ ya da clang yolu, POSIX paylaşılan bellek ve Linux CI işi istiyor; Windows''taki test oturumunda sınanamıyor. 6 Aralık (0.14 sonu): yapılmadı. Linux makinesi ya da Linux CI işinde derleyip denemek gerekiyor (g++ -shared, dlopen, shm_open); Windows''ta sınanamaz. Taşınması önerilir. 0.14''ten taşındı (7 Aralık, kullanıcının kararıyla): başlanmadı (Linux CI işi: g++ -shared, dlopen, shm_open). Bağlamlar birleşti: fmu-disa''nın linux64 ikilisi ve e-ayri-surec''in Linux''taki bellek sınırı da bu maddede.'
+  - id: per-simd-2
+    baslik: 'Vektör komutları: FEM birleştirmesi ve esnek gövdeler'
+    ayrinti: 'FEM birleştirmesinin ve esnek gövdelerin sıcak döngülerinin vektörlenmesi; altın izler korunarak.'
+    alan: Performans
+    oncelik: P2
+    kim: Ana oturum
+    durum: yapilacak
+    not: '0.14''teki per-simd''in devamı (7 Aralık); SPH çekirdekleri e-sivi-dokme''de.'
+  - id: fsi-2
+    baslik: 'Akış ile yapının bağı: kanat ucu sehimi ve 3B'
+    ayrinti: 'Kanat ucu sehiminin kıyasın 2 katı çıkmasının giderilmesi, 3B bölümlenmiş bağlama; CFD''deki kilitlenme ve akış–yapı bağı.'
+    alan: Fizik
+    oncelik: P2
+    kim: Fizik oturumu
+    durum: yapilacak
+    not: '0.14''teki fsi ile cfd-sinir''in akış–yapı kalanı, bağlamları birleşti (7 Aralık). 0.14''te: 2B bölümlenmiş bağlama.'
+  - id: cfd-sinir-2
+    baslik: 'CFD''de uyarlanabilir çözünürlük'
+    ayrinti: 'Akış kutusunda iki ızgaralı uyarlanabilir çözünürlük.'
+    alan: Fizik
+    oncelik: P2
+    kim: Test ve API oturumu
+    durum: yapilacak
+    not: '0.14''teki cfd-sinir''in devamı (7 Aralık). 0.14''te: yüz koşulları, gözenekli bölgeler, basınç kaybı, girdap kopması, ıraksama koruması ve Akış kutusu paneli.'
+  - id: kirilma-mekanigi-2
+    baslik: 'Eğri cepheli yüzey çatlağı'
+    ayrinti: 'Kırılma mekaniğinde eğri cepheli (yarı eliptik) yüzey çatlağı.'
+    alan: Fizik
+    oncelik: P2
+    kim: Test ve API oturumu
+    durum: yapilacak
+    not: '0.14''teki kirilma-mekanigi''nin devamı (7 Aralık). 0.14''te: part.crack ve parça panelinde Çatlak türü.'
+  - id: kompozit-2
+    baslik: 'Kompozitte kabuk elemanı ve kohezif ara yüz'
+    ayrinti: 'Laminat için kabuk elemanı ve FEM''de kohezif ara yüz (katman ayrılması parçanın ağında).'
+    alan: Fizik
+    oncelik: P2
+    kim: Test ve API oturumu
+    durum: yapilacak
+    not: '0.14''teki kompozit''in devamı (7 Aralık). 0.14''te: katman ayrılması, part.laminate ve Laminat paneli.'
+  - id: rulman-asinma-2
+    baslik: 'Stribeck geçişi eklem sürtünmesinde'
+    ayrinti: 'Yağlamanın Stribeck geçişinin eklemlerin sürtünmesine bağlanması.'
+    alan: Fizik
+    oncelik: P2
+    kim: Fizik oturumu
+    durum: yapilacak
+    not: '0.14''teki rulman-asinma''nın devamı (7 Aralık). 0.14''te: rulman ömrü, doğrusal rulman ömrü, aşınma.'
+  - id: fdm-1
+    baslik: 'FDM 3B yazıcı 1: nozuldan eriyik ve katmanlar'
+    ayrinti: 'Akışkan bugün SPH sıvı parçacıkları (sıcaklık, viskozite, kaynama). Bir yazıcı için gerekenler: sıcaklıkla değişen viskoziteli eriyik (PLA, PETG, ABS), G-code''la hareket eden ısıtılmış nozul ve ekstruder (adım motorları kartın firmware''i sürer), tablaya boncuk yığma ve katmanların sıcaklıkla kaynaşması. Parçacık sayısı yüzünden bu sürümün sıvı adımı hızlanmasına dayanır.'
+    alan: Sıvı ve ısı
+    oncelik: P2
+    kim: Fizik oturumu
+    durum: yapilacak
+    not: '0.14''e taşınması önerildi: eriyik, nozul, G-code ve katman kaynaşması sürümlük bir iş; sıvı adımının hızlanmasına dayanır. 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla): başlanmadı. 0.14''ten taşındı (7 Aralık, kullanıcının kararıyla): yalnız tasarım notu (fizik-0.14.md#fdm); kalan yazıcı çekirdeği (katman katman ekstrüzyon, ısı ve büzülme).'
+  - id: per-surec
+    baslik: Simülasyon motoru ayrı süreçte
+    ayrinti: 'Masaüstü ve başsız aynı motoru kullansın: sonuç farkları kalkar (H11, H14), bir çözücü çökmesi uygulamayı düşürmez, motor bütün çekirdekleri kullanır.'
+    alan: Performans
+    oncelik: P2
+    kim: Test ve API oturumu
+    durum: yapilacak
+    kaynak: '16'
+    not: '6 Aralık: 0.13''ten 0.14''e taşındı. Süreç mimarisini değiştiriyor. 6 Aralık (0.14 sonu): yapılmadı. İlk adım WorldSession ile WorldRunner kurulumunun tek kurucuda birleşmesi; WorldSession*.cs ana oturumun dosyaları. Ana oturumla birlikte taşınması önerilir. 0.14''ten taşındı (7 Aralık, kullanıcının kararıyla): başlanmadı; ilk adım WorldSession ile WorldRunner''ın tek kurucusu (Ana oturumla).'
+  - id: basliksiz-render-kumas-kalan
+    baslik: 'Başsız resmin uygulamanınkiyle eşdeğerliği (GPU kamera ve kayıt karşılaştırması)'
+    ayrinti: 'Kumaş, esnek gövde, açık su ve CAD geometrisinin başsız resmi uygulamanın kaydıyla görüntü olarak karşılaştırılır (uygulamada esnek gövde düzgün ağ, başsızda parça kutuları).'
+    alan: API ve Headless
+    oncelik: P2
+    durum: yapilacak
+    kim: Test ve API oturumu
+    not: 'basliksiz-render-kumas''ın 0.13''te kalan kısmı (6 Aralık); uygulamanın ekranını ister. 6 Aralık (0.14 sonu): yapılmadı. Nesne maskelerinin kesişim/birleşim ölçütü uygulamanın --snapshot''ının örnek (instance) resmini istiyor; o çizim uygulamada (GpuHost, ana oturum). Başsız taraf hazır (render.frame output instance). Ana oturumla birlikte taşınması önerilir. 0.14''ten taşındı (7 Aralık, kullanıcının kararıyla): başlanmadı (başsız taraf hazır: render.frame output instance). Bağlamlar birleşti: d11-1''in render.frame renderer:"gpu"si (başsız GPU) da bu maddede.'
+  - id: e-toprak-2
+    baslik: 'Toprakta tekerleğin önündeki yayın basıncı'
+    ayrinti: 'İz basma modelinde tekerleğin önündeki yayın Bekker''in p = k·zⁿ dağılımıyla kurulması (%20–45 kaymada çekiş Bekker–Wong''a otursun).'
+    alan: Dünya
+    oncelik: P3
+    kim: Ana oturum
+    durum: yapilacak
+    not: '0.14''teki e-toprak''ın devamı (7 Aralık). 0.14''te: toprağın bütün davranışları, Bekker ve Janosi–Hanamoto kıyasları, Kum ve toprak şablonu.'
+  - id: fem-temas-2
+    baslik: 'FEM temasında kısmi kayma (Cattaneo)'
+    ayrinti: 'Yüz integralli temasla Cattaneo kısmi kayması; d5-10''u kapatır.'
+    alan: FEM
+    oncelik: P3
+    kim: Fizik oturumu
+    durum: yapilacak
+    not: '0.14''teki fem-temas ile d5-10''un devamı (7 Aralık). 0.14''te: Coulomb sürtünmeli temas, blok kıyasları.'
+  - id: fdm-2
+    baslik: 'FDM 3B yazıcı 2: soğuma, çarpılma ve basılan parça'
+    ayrinti: 'Boncukların soğuması (fan, tabla ısısı), ısıl gerilmeden çarpılma ve tabladan kalkma; basılan şeklin katı bir gövdeye dönmesi (katman yönünde zayıf malzeme) ve dünyada kullanılması. Bitti: ince uzun bir ABS ve PLA parçanın köşe kalkması yayımlanmış ölçümlerle, katman yönündeki çekme dayanımının düzlem içine oranı test verisiyle karşılaştırılmış; basılan parça dünyada bir gövde olarak çarpışıyor.'
+    alan: Sıvı ve ısı
+    oncelik: P3
+    kim: Fizik oturumu
+    durum: yapilacak
+    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 0.14''ten taşındı (7 Aralık, kullanıcının kararıyla): yalnız tasarım notu; kalan tamamı.'
+  - id: e-sivi-dokme
+    baslik: 'Sıvı adımının hızlanması: dökme maliyeti, SIMD ve GPU'
+    ayrinti: Dökme sırasında 1 ms'lik adım ~2 ms sürüyor; gerçek zamana inmek için duvar ve basınç yinelemelerinin maliyeti yarıya inmeli.
+    alan: Performans
+    oncelik: P3
+    kim: Fizik oturumu
+    durum: yapilacak
+    eski: dökmede 1 ms’ye inmek
+    not: '0.14''e taşınması önerildi: duvar ve basınç yinelemelerinin maliyeti f-render-hiz-2''nin sıvı kısmıyla birlikte ele alınmalı. 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla): başlanmadı; f-render-hiz-2''nin sıvı kısmıyla birlikte. 0.14''ten taşındı (7 Aralık, kullanıcının kararıyla): dökme maliyeti ölçüldü (~2 ms / 1 ms adım). Bağlamlar birleşti: f-render-hiz-2''nin sıvı adımı, per-simd''in SPH çekirdekleri ve per-gpu''nun sıvı ve buharı da bu maddede (DFSPH''den sonra).'
+  - id: d4-12
+    baslik: Çok fazlı akış ve farklı sıvıların karışması
+    ayrinti: 'Her sıvı yalnız katılara karşı adımlanıyor, iki sıvı birbirini görmüyor; hava kabarcığı yok. Yeni alan, büyük genişleme: sonra.'
+    alan: Sıvı ve ısı
+    oncelik: P3
+    kim: Fizik oturumu
+    durum: yapilacak
+    dis: '4.12'
+    kanit: WorldPhysics.Liquids.cs:185-196; 07-sivilar.md:124, :165
+    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı. sivi-karismaz, sivi-kabarcik ve sivi-karisim maddeleriyle ayrıntılandı. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 0.14''ten taşındı (7 Aralık, kullanıcının kararıyla): yalnız tasarım notu (fizik-0.14.md#sivi-cok-faz); kalan çok sıvı şemsiyesi (sivi-karismaz, sivi-kabarcik, sivi-karisim).'
+  - id: sivi-karismaz
+    baslik: 'Karışmayan iki sıvı'
+    ayrinti: 'Yoğunluk ve yüzey gerilimiyle ayrışan sıvılar (yağ ve su), aralarında arayüz ve arayüz gerilimi; dökülürken birbirini taşıyan akış. Bitti: yağ suyun üstüne çıkıyor, iki hacim ayrı ayrı korunuyor.'
+    alan: Sıvı ve ısı
+    oncelik: P3
+    kim: Fizik oturumu
+    durum: yapilacak
+    not: '0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 0.14''ten taşındı (7 Aralık, kullanıcının kararıyla): başlanmadı.'
+  - id: sivi-kabarcik
+    baslik: 'Hava kabarcıkları ve gaz cepleri'
+    ayrinti: 'Sıvının içinde kaldırma kuvvetiyle yükselen kabarcıklar, pompanın emdiği hava, çalkalanan şişede köpürme; kabarcığın sıvıyla ısı alışverişi. Bitti: bir kabarcığın yükselme hızı ölçümle (ve Stokes/Clift bağıntılarıyla) karşılaştırılmış.'
+    alan: Sıvı ve ısı
+    oncelik: P3
+    kim: Fizik oturumu
+    durum: yapilacak
+    not: '0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 0.14''ten taşındı (7 Aralık, kullanıcının kararıyla): başlanmadı.'
+  - id: sivi-karisim
+    baslik: 'Karışan sıvılar ve derişim'
+    ayrinti: 'Tuzlu suyla tatlı su gibi karışan sıvılarda derişimin yayılması (difüzyon ve akışla taşınma), yoğunluk farkıyla katmanlaşma; iletkenlik ve pH sensörleri onu okur. Bitti: tuz derişiminin yayılması analitik difüzyon çözümüyle karşılaştırılmış.'
+    alan: Sıvı ve ısı
+    oncelik: P3
+    kim: Fizik oturumu
+    durum: yapilacak
+    not: '0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 0.14''ten taşındı (7 Aralık, kullanıcının kararıyla): başlanmadı.'
   - id: web-oynatici
     baslik: 'Kaydın tarayıcıda oynatılması'
     ayrinti: 'Bir koşunun kaydı tarayıcıda 3B oynatılır (glTF sahne ve kanallar): zaman çubuğu, grafikler, olaylar ve rapor aynı sayfada; uygulama ya da sunucu gerekmez.'
