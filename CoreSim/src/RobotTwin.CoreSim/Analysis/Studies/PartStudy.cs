@@ -505,7 +505,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             if (study.Fixtures.Any(f => f.Faces.Count > 0 && !f.HoldsAll && (f.X || f.Y || f.Z))) result.Assumptions.Add("Kayar yüzeyler tutulan eksende hiç kıpırdamaz, öteki yönlerde sürtünmesiz kayar.");
             if (study.Supports.Count > 0) result.Assumptions.Add("Esnek mesnet doğrusal yaydır: çekmede de tutar, ayrılmaz.");
             if (study.Temperatures.Count > 0) result.Assumptions.Add("Sıcaklık kararlı iletimle dağılır; sıcaklığı verilmeyen yüzeyler yalıtılmıştır.");
-            result.Assumptions.Add("Kuvvetler yüzeydeki düğümlere eşit paylaştırılır; keskin köşe ve sabitlemenin kenarı tekil tepe verir, bu yüzden %98'lik değer de yazılır.");
+            result.Assumptions.Add("Kuvvet ve basınç yüzeye düzgün yayılır; keskin köşe ve sabitlemenin kenarı tekil tepe verir, bu yüzden %98'lik değer de yazılır.");
 
             if (study.MeshCheck && mesh.Nodes.Count <= 20000)
             {
@@ -923,6 +923,33 @@ namespace RobotTwin.CoreSim.Analysis.Studies
                 return list;
             }
 
+            // [part-study] a load spread evenly over faces, as a uniform traction loads the nodes: each mesh triangle lying on them
+            // (its middle within a tenth of an element of their polygons) gives its area to its nodes, a third to each edge's
+            // middle of a quadratic one and none to its corners, a third to each corner of a linear one; the shares sum to 1. No
+            // triangle on them: equal shares among the nodes on them, as before.
+            Dictionary<int, double> Shares(IEnumerable<int> faces)
+            {
+                var tris = Triangles(faces);
+                double near = 0.1 * tm.ElementSize;
+                var w = new Dictionary<int, double>();
+                void Give(int n, double a) => w[n] = (w.TryGetValue(n, out double v) ? v : 0) + a;
+                foreach (var s in tm.Surface)
+                {
+                    Vec3 p0 = tm.Nodes[s[0]], p1 = tm.Nodes[s[1]], p2 = tm.Nodes[s[2]];
+                    var middle = (p0 + p1 + p2) * (1.0 / 3);
+                    if (!tris.Any(t => TriangleDistance(middle, t.A, t.B, t.C) <= near)) continue;
+                    double area = 0.5 * (p1 - p0).Cross(p2 - p0).Length;
+                    for (int k = 0; k < 3; k++) Give(s[3 + k] >= 0 ? s[3 + k] : s[k], area / 3);
+                }
+
+                if (w.Count == 0)
+                    foreach (int n in NodesOn(faces))
+                        w[n] = 1;
+                double sum = w.Values.Sum();
+                foreach (int n in w.Keys.ToList()) w[n] /= sum;
+                return w;
+            }
+
             // [fem-sinir-kosullari] each fixture holds its axes (all three a fixed geometry, fewer a roller)
             model.FixNodes(p => false);
             var held = new HashSet<int>();
@@ -947,28 +974,27 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             {
                 if (l.Kind == StudyLoad.Pressure)
                 {
-                    // each face: its area × pressure, pushing along its inward normal, shared by the nodes on it
+                    // each face: its area × pressure, pushing along its inward normal, spread evenly over it
                     foreach (int f in l.Faces.Distinct())
                     {
-                        var nodes = NodesOn(new[] { f });
-                        if (nodes.Count == 0) continue;
+                        var shares = Shares(new[] { f });
                         var force = part.FaceNormal(f) * (-l.Magnitude * part.FaceArea(f) * 1e-6);
-                        foreach (int n in nodes)
+                        foreach (var (n, share) in shares.Select(kv => (kv.Key, kv.Value)))
                         {
-                            lc.Loads.Add(new PointLoad(tm.Nodes[n], force * (1.0 / nodes.Count), "basınç"));
+                            if (share <= 0) continue;
+                            lc.NodeLoads.Add((n, force * share));
                             loaded.Add(n);
                         }
                     }
                 }
                 else
                 {
-                    var nodes = NodesOn(l.Faces);
-                    if (nodes.Count == 0) continue;
+                    var shares = Shares(l.Faces);
                     var dir = new Vec3(l.X, l.Y, l.Z).Normalized();
-                    var share = dir * (l.Magnitude / nodes.Count);
-                    foreach (int n in nodes)
+                    foreach (var (n, share) in shares.Select(kv => (kv.Key, kv.Value)))
                     {
-                        lc.Loads.Add(new PointLoad(tm.Nodes[n], share, "kuvvet"));
+                        if (share <= 0) continue;
+                        lc.NodeLoads.Add((n, dir * (l.Magnitude * share)));
                         loaded.Add(n);
                     }
                 }

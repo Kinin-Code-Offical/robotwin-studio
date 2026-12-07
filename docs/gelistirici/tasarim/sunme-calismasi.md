@@ -2,7 +2,7 @@
 
 7 Aralık 2026. Test ve API oturumu (çekirdek), Ana oturum (panel). Kullanıcı 7 Aralık'ta onayladı.
 
-Durum: çekirdek ve API yapıldı (veri modeli dab45999, koşu 08711951, API bu commit). Panel Ana oturumda.
+Durum: çekirdek ve API yapıldı (veri modeli dab45999, koşu 08711951, API 5fe53a11). Panel Ana oturumda.
 
 ## Bugün
 
@@ -143,11 +143,14 @@ Sonuçlar (`StudyCreepTests`, `ApiPartCreepTests`):
      - Yasa A = 1,6·10⁻⁷ (MPa, saat), n = 3, m = −0,5; 1000 saat, 6 an.
    - Orta düzlemin uzaması her anda (σ/E + A·σⁿ·t^(m+1)/(m + 1))·L/2 ile beş basamak aynı: 1000 saatte 648,84 µm.
    - Ortadaki sünme gerinimi her anda kapalı biçimle 10⁻⁴ içinde aynı. Gerilme 9,9997 MPa'da kalıyor.
-   - Uç yüzün ortalama uzaması 1000 saatte %1,0 geride; sınır %2. Nedeni yükün girişi:
-     - Kuvvet uç yüzdeki düğümlere eşit paylaştırılıyor.
-     - T10'da bu, düzgün çekmeye karşılık gelen dağılım değil; yükün girdiği yerde, yaklaşık bir genişlik boyunca, gerilme
-       düzgün olmuyor.
-     - Bütün çalışma türlerini ilgilendiren ayrı bir hata olarak düzeltilecek.
+   - Uç yüzün ortalama uzaması da her anda kapalı biçimle aynı (1000 saatte 1297,67 µm); sınır %1.
+   - Bu doğrulama çalışmanın yük dağıtmasındaki bir hatayı ortaya çıkardı. Hata bütün çalışma türlerini etkiliyordu ve
+     ayrı bir düzeltmeyle giderildi:
+     - Kuvvet yüzeydeki düğümlere eşit paylaştırılıyordu.
+     - Ayrıca her pay, 1,5 eleman boyu içindeki bütün yüzey düğümlerine yeniden yayılıyordu; yükün bir kısmı yan yüzlere
+       geçiyordu.
+     - Bu yüzden uç yüzün uzaması 1000 saatte %1,0 (40 °C'de %1,3) geride kalıyordu.
+     - Artık yük, yüzeydeki ağ üçgenlerinin alanına göre tutarlı paylarla doğrudan düğümlere veriliyor.
 2. **Birim dönüşümü:**
    - MPa ve saatle verilen yasa elle hesaplanan değerle 10⁻¹² içinde aynı.
    - SI ile verilen aynı yasa, hem çalışmada hem API'de aynı koşuyu veriyor.

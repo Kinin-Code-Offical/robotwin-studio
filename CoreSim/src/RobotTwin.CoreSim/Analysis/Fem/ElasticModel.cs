@@ -43,6 +43,12 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         public List<PointLoad> Loads { get; } = new List<PointLoad>();
 
         /// <summary>
+        /// [part-study] Forces put straight on mesh nodes (N), as they are: a load spread evenly over faces in its consistent
+        /// shares (a <see cref="PointLoad"/> is spread again over the surface around its point).
+        /// </summary>
+        public List<(int Node, Vec3 Force)> NodeLoads { get; } = new List<(int Node, Vec3 Force)>();
+
+        /// <summary>
         /// [analysis] What a joint passes to the part: its force at the anchor and its moment, spread over the part's surface
         /// around the anchor (<see cref="ElasticModel.AddJointLoad"/>), as a weld or a bolted flange spreads it.
         /// </summary>
@@ -607,6 +613,16 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 sumF += l.Force;
                 sumM += (l.Point - CenterOfMass).Cross(l.Force);
                 totalLoad += l.Force.Length;
+            }
+
+            foreach (var (n, force) in lc.NodeLoads)
+            {
+                f[3 * n] += force.X;
+                f[3 * n + 1] += force.Y;
+                f[3 * n + 2] += force.Z;
+                sumF += force;
+                sumM += (Mesh.Nodes[n] - CenterOfMass).Cross(force);
+                totalLoad += force.Length;
             }
 
             foreach (var j in lc.Joints)

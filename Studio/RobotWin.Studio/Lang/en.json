@@ -9605,7 +9605,7 @@
   "Malzeme tanınmadı: PLA kullanılır.": "Material not recognised: PLA is used.",
   "Doğrusal elastik malzeme, küçük yer değiştirme (gerilme akma sınırının altında geçerli).": "Linear elastic material, small displacement (valid below the yield stress).",
   "Sabit yüzeyler tamamen tutulur (gerçek bağlantıdan daha rijit).": "Fixed faces are held completely (stiffer than a real joint).",
-  "Kuvvetler yüzeydeki düğümlere eşit paylaştırılır; keskin köşe ve sabitlemenin kenarı tekil tepe verir, bu yüzden %98'lik değer de yazılır.": "Forces are shared equally by the nodes on the faces; sharp corners and a fixture's edge give singular peaks, so the 98th percentile is given too.",
+  "Kuvvet ve basınç yüzeye düzgün yayılır; keskin köşe ve sabitlemenin kenarı tekil tepe verir, bu yüzden %98'lik değer de yazılır.": "Forces and pressures spread evenly over their faces; sharp corners and a fixture's edge give singular peaks, so the 98th percentile is given too.",
   "Çözücü istenen artığa inmedi: sonuçlar yaklaşık.": "The solver did not reach the residual asked for: results are approximate.",
   "Ağ oluşturulamadı: eleman boyu parçaya göre büyük.": "The mesh could not be made: the element size is large for the part.",
   "Sabit yüzeylerde ağ düğümü bulunamadı: eleman boyunu küçültün.": "No mesh node found on the fixed faces: make the elements smaller.",

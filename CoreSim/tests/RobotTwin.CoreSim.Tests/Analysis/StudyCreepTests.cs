@@ -182,8 +182,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             Assert.InRange(r.CreepTimes[1] / 3600.0, 0.999, 1.001);   // the first moment a thousandth of the time
             Assert.True(seen.Count > 0 && seen.Zip(seen.Skip(1), (a, b) => b >= a).All(x => x) && Math.Abs(seen[^1] - 1) < 1e-9);
 
-            // the middle plane's stretch and the middle's point (away from the end, where the pull shared equally among the face's
-            // nodes is not yet a uniform stress), and the end face's mean stretch
+            // the middle plane's stretch, the middle's point and the end face's mean stretch
             double x0 = r.Nodes.Min(p => p.X), x1 = r.Nodes.Max(p => p.X);
             var centre = new Vec3((x0 + x1) / 2, (r.Nodes.Min(p => p.Y) + r.Nodes.Max(p => p.Y)) / 2, (r.Nodes.Min(p => p.Z) + r.Nodes.Max(p => p.Z)) / 2);
             var end = Enumerable.Range(0, r.Nodes.Length).Where(i => r.Nodes[i].X > x1 - 1e-9).ToArray();
@@ -198,7 +197,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
                 double t = r.CreepTimes[k], eps = core.StrainAt(sigma, t, law.Kelvin), expected = (sigma / e + eps) * l;
                 _out.WriteLine($"{t / 3600,9:0.###} h: middle {stretch[k] * 1e6:F2} µm (closed form {expected / 2 * 1e6:F2}), end {endStretch[k] * 1e6:F2} µm ({expected * 1e6:F2}), creep strain {creepAt[k]:E4} ({eps:E4}), σ {stress[k] / 1e6:F4} MPa");
                 Assert.InRange(stretch[k] / (expected / 2), 0.99, 1.01);
-                Assert.InRange(endStretch[k] / expected, 0.98, 1.02);
+                Assert.InRange(endStretch[k] / expected, 0.99, 1.01);
                 Assert.InRange(stress[k] / sigma, 0.99, 1.01);
                 if (k > 0) Assert.InRange(creepAt[k] / eps, 0.99, 1.01);
             }
