@@ -21,6 +21,12 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         /// <summary>The mesh's nodes (m) and, at each, the RMS von Mises stress (Pa, Preumont's equivalent), its rate of zero up-crossings (Hz) and its fatigue life by Dirlik (h; ∞ where none).</summary>
         public Vec3[] Nodes { get; set; } = Array.Empty<Vec3>();
 
+        /// <summary>The mesh's boundary triangles (6 nodes each, as <see cref="TetMesh.Surface"/>), its element count and size (m).</summary>
+        public int[] Surface { get; set; } = Array.Empty<int>();
+
+        public int Elements { get; set; }
+        public double ElementSize { get; set; }
+
         public double[] RmsStress { get; set; } = Array.Empty<double>();
         public double[] CrossingRate { get; set; } = Array.Empty<double>();
         public double[] LifeHours { get; set; } = Array.Empty<double>();
@@ -111,7 +117,8 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             var result = new RandomVibrationResult
             {
                 Frequencies = modes.Frequencies.ToArray(), MassShares = new double[m], Material = model.Material.Name,
-                Grms = Math.Sqrt(MeanSquare(psd)), Nodes = mesh.Nodes.ToArray()
+                Grms = Math.Sqrt(MeanSquare(psd)), Nodes = mesh.Nodes.ToArray(), Surface = mesh.Surface.SelectMany(f => f).ToArray(),
+                Elements = mesh.Elements.Count, ElementSize = mesh.ElementSize
             };
             for (int i = 0; i < m; i++)
             {

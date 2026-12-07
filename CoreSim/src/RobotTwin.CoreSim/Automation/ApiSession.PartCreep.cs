@@ -44,12 +44,12 @@ namespace RobotTwin.CoreSim.Automation
                 if (J.Get(p, "load_history") is { } hist)
                 {
                     if (!(hist is JsonArray rows)) throw ApiException.BadParam("load_history", "[[hours, factor]…]");
-                    law.LoadHistory = new System.Collections.Generic.List<(double, double)>();
+                    law.LoadHistory = new System.Collections.Generic.List<StudyLoadStep>();
                     for (int i = 0; i < rows.Count; i++)
                     {
                         if (!(rows[i] is JsonArray row) || row.Count != 2 || !(row[0] is JsonValue hv && hv.TryGetValue(out double h)) || !(row[1] is JsonValue kv && kv.TryGetValue(out double k)) || !(h >= 0) || !double.IsFinite(k))
                             throw ApiException.BadParam("load_history[" + i + "]", "[hours ≥ 0, factor]");
-                        law.LoadHistory.Add((h, k));
+                        law.LoadHistory.Add(new StudyLoadStep(h, k));
                     }
                 }
 

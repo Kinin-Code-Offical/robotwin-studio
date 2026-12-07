@@ -55,7 +55,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         /// [sunme] The load over time: its factor from each hour on (h, factor), held until the next; 1 before the first. Null:
         /// the load held as it is.
         /// </summary>
-        public System.Collections.Generic.List<(double Hours, double Factor)>? LoadHistory { get; set; }
+        public System.Collections.Generic.List<StudyLoadStep>? LoadHistory { get; set; }
 
         /// <summary>A study's law from a material's measured one (<see cref="StructuralMaterial.Creep"/>); null when it has none.</summary>
         public static StudyCreep? From(StructuralMaterial material) => material.Creep is { } law
@@ -80,7 +80,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         public StudyCreep Clone()
         {
             var c = (StudyCreep)MemberwiseClone();
-            c.LoadHistory = LoadHistory?.ToList();
+            c.LoadHistory = LoadHistory?.Select(h => new StudyLoadStep(h.Hours, h.Factor)).ToList();
             return c;
         }
     }

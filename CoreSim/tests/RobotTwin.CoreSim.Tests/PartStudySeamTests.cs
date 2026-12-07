@@ -1,0 +1,91 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RobotTwin.CoreSim.Analysis.Studies;
+using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Modeling;
+using Xunit;
+
+namespace RobotTwin.CoreSim.Tests
+{
+    /// <summary>
+    /// The Part page's study kinds added for the panels (docs/gelistirici/tasarim/test-api-0.14-kalan.md): each runs through
+    /// <see cref="PartStudyRunner"/> as the other kinds do, gives what its solver gives, and is kept in the part's file.
+    /// </summary>
+    public sealed class PartStudySeamTests
+    {
+        private static (PolyMesh Part, int Root, int Tip) Bar(double len = 200, double b = 20, double t = 4)
+        {
+            var spec = new PrimitiveSpec { Kind = PrimitiveKind.Box };
+            spec.Set("x", len);
+            spec.Set("y", b);
+            spec.Set("z", t);
+            var part = PrimitiveBuilder.Build(spec).Translate(new Vec3(len / 2, b / 2, t / 2));
+            int root = Enumerable.Range(0, part.Faces.Count).Single(f => part.FaceNormal(f).X < -0.99);
+            int tip = Enumerable.Range(0, part.Faces.Count).Single(f => part.FaceNormal(f).X > 0.99);
+            return (part, root, tip);
+        }
+
+        [Fact]
+        public void ARandomVibrationStudyIsTheSolversAnswer()
+        {
+            var (part, root, _) = Bar();
+            var study = new PartStudy
+            {
+                Kind = PartStudy.RandomVibration, Material = "ALÜMİNYUM", ElementSize = 4, Damping = 0.03,
+                Random = new StudyRandom { Psd = { new StudyPsdPoint(20, 0.04), new StudyPsdPoint(200, 0.04) }, Axis = "z", Modes = 3 },
+            };
+            study.Fixtures.Add(new StudyFixture { Faces = { root } });
+            Assert.True(PartStudyRunner.Check(part, study).Ready);   // no loads: the shaking is the load
+            var r = PartStudyRunner.Run(part, study);
+            var direct = RandomVibration.Run(part, study, study.Random.Points(), Vec3.UnitZ, 3, 0.03);
+
+            Assert.Equal(PartStudy.RandomVibration, r.Kind);
+            Assert.Equal(direct.Frequencies, r.Modes);
+            Assert.Equal(direct.RmsStress, r.RmsStress);
+            Assert.Equal(direct.LifeHours, r.LifeHours);
+            Assert.Equal(r.RmsStress, r.VonMises);
+            Assert.Equal(direct.WorstNode, r.WorstNode);
+            Assert.Equal(direct.HighestNode, r.HighestNode);
+            Assert.Equal(Math.Sqrt(0.04 * 180), r.Grms, 9);
+            Assert.Equal(r.Nodes.Length, r.Displacement.Length);
+            Assert.True(r.Surface.Length > 0 && r.Surface.Length % 6 == 0);
+            Assert.Equal(r.RmsStress.Max(), r.MaxVonMises);
+        }
+
+        [Fact]
+        public void ARandomVibrationStudyWithoutAPsdIsRefused()
+        {
+            var (part, root, _) = Bar();
+            var study = new PartStudy { Kind = PartStudy.RandomVibration, Random = new StudyRandom() };
+            study.Fixtures.Add(new StudyFixture { Faces = { root } });
+            Assert.Contains(PartStudyRunner.Check(part, study).Errors, e => e.Contains("PSD"));
+            study.Random = StudyRandom.Default();
+            Assert.True(PartStudyRunner.Check(part, study).Ready);
+            Assert.Equal(14.1, Math.Sqrt(RandomVibration.MeanSquare(study.Random.Points())), 1);   // GEVS's 14.1 g rms
+        }
+
+        [Fact]
+        public void TheNewStudiesAndACreepLoadTableAreKeptInThePartsFile()
+        {
+            var doc = new ModelDocument();
+            var o = new ModelObject { Id = "a", Name = "Çubuk" };
+            var shaken = new PartStudy { Kind = PartStudy.RandomVibration, Random = new StudyRandom { Psd = { new StudyPsdPoint(20, 0.01), new StudyPsdPoint(500, 0.02) }, Axis = "custom", X = 1, Y = 1, Z = 0, Modes = 7 } };
+            var creep = new PartStudy { Kind = PartStudy.Creep, CreepLaw = new StudyCreep { A = 1e-20, N = 3, Hours = 100, LoadHistory = new List<StudyLoadStep> { new StudyLoadStep(0, 1), new StudyLoadStep(50, 0) } } };
+            doc.Studies = new List<PartStudy> { shaken, creep };
+            doc.Objects.Add(o);
+
+            var back = ModelDocument.FromJson(doc.ToJson()).Studies!;
+            var r = back[0].Random!;
+            Assert.Equal(new[] { 20.0, 500 }, r.Psd.Select(p => p.Hz));
+            Assert.Equal(new[] { 0.01, 0.02 }, r.Psd.Select(p => p.G2));
+            Assert.Equal(7, r.Modes);
+            Assert.Equal(1 / Math.Sqrt(2), r.Direction().X, 12);
+            var h = back[1].CreepLaw!.LoadHistory!;   // a table of tuples was written as {} and lost
+            Assert.Equal(new[] { 0.0, 50 }, h.Select(x => x.Hours));
+            Assert.Equal(new[] { 1.0, 0 }, h.Select(x => x.Factor));
+            Assert.Equal(new[] { 0.0, 50 }, creep.Clone().CreepLaw!.LoadHistory!.Select(x => x.Hours));
+            Assert.Equal(7, shaken.Clone().Random!.Modes);
+        }
+    }
+}

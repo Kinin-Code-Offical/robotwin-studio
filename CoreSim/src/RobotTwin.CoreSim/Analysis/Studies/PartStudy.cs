@@ -127,6 +127,12 @@ namespace RobotTwin.CoreSim.Analysis.Studies
 
         public const string Static = "static", Frequency = "frequency", Transient = "transient", Buckling = "buckling", Plastic = "plastic", Creep = "creep";
 
+        /// <summary>
+        /// [yorulma-omur] The part shaken at its held faces by a random base acceleration (<see cref="Random"/>): the RMS stress
+        /// and the fatigue life at every node (<see cref="RandomVibration"/>). The study's loads are not used.
+        /// </summary>
+        public const string RandomVibration = "random_vibration";
+
         /// <summary>[topoloji] The part's own mesh optimised for the least compliance under the loads, at <see cref="VolumeFraction"/>.</summary>
         public const string Topology = "topology";
 
@@ -138,6 +144,9 @@ namespace RobotTwin.CoreSim.Analysis.Studies
 
         /// <summary>[sunme] A creep study's law, temperature and time; null: none given, and a creep study does not run.</summary>
         public StudyCreep? CreepLaw { get; set; }
+
+        /// <summary>[yorulma-omur] A random vibration study's shaking: its PSD, axis and modes (<see cref="RandomVibration"/>).</summary>
+        public StudyRandom? Random { get; set; }
 
         /// <summary>[d5-6] The damping ratio ζ of every mode (a metal part 0.01–0.02, a plastic one 0.03–0.05).</summary>
         public double Damping { get; set; } = 0.02;
@@ -151,7 +160,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         public PartStudy Clone() => new PartStudy
         {
             Name = Name, ObjectId = ObjectId, Material = Material, Gravity = Gravity, ElementSize = ElementSize, MeshCheck = MeshCheck, LargeDisplacement = LargeDisplacement,
-            Kind = Kind, Damping = Damping, Pulse = Pulse, PulseMs = PulseMs, StressFreeTemperature = StressFreeTemperature, CreepLaw = CreepLaw?.Clone(),
+            Kind = Kind, Damping = Damping, Pulse = Pulse, PulseMs = PulseMs, StressFreeTemperature = StressFreeTemperature, CreepLaw = CreepLaw?.Clone(), Random = Random?.Clone(),
             VolumeFraction = VolumeFraction, KeepFaces = KeepFaces.ToList(),
             Fixtures = Fixtures.Select(f => new StudyFixture { Faces = f.Faces.ToList(), X = f.X, Y = f.Y, Z = f.Z }).ToList(),
             Loads = Loads.Select(l => new StudyLoad { Faces = l.Faces.ToList(), Kind = l.Kind, Magnitude = l.Magnitude, X = l.X, Y = l.Y, Z = l.Z }).ToList(),
@@ -272,6 +281,25 @@ namespace RobotTwin.CoreSim.Analysis.Studies
 
         /// <summary>[sunme] The largest equivalent creep strain at the end.</summary>
         public double MaxCreepStrain { get; set; }
+
+        /// <summary>
+        /// [yorulma-omur] A random vibration study's answer at every node: the RMS von Mises stress (Pa, 1σ; Preumont's
+        /// equivalent) and the fatigue life by Dirlik on the material's S-N line (h; ∞ where the stress does no damage). The
+        /// modes used are <see cref="Modes"/>, each one's share of the mass moving along the axis <see cref="MassShares"/>.
+        /// </summary>
+        public double[] RmsStress { get; set; } = Array.Empty<double>();
+
+        public double[] LifeHours { get; set; } = Array.Empty<double>();
+
+        public double[] MassShares { get; set; } = Array.Empty<double>();
+
+        /// <summary>[yorulma-omur] The input's RMS acceleration (g).</summary>
+        public double Grms { get; set; }
+
+        /// <summary>[yorulma-omur] The node with the shortest life and the one with the highest RMS stress.</summary>
+        public int WorstNode { get; set; } = -1;
+
+        public int HighestNode { get; set; } = -1;
 
         /// <summary>[sunme] How far a node has moved at a moment (index into <see cref="CreepTimes"/>, m).</summary>
         public double CreepDisplacementAt(int frame, int node)
@@ -456,7 +484,10 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             bool linear = study.Kind is PartStudy.Static or PartStudy.Frequency or PartStudy.Transient && !(study.Kind == PartStudy.Static && study.LargeDisplacement);
             if (study.Supports.Count > 0 && !linear) c.Errors.Add("Esnek mesnet yalnız statik (küçük yer değiştirme), frekans ve geçici analizde.");
             if (study.Temperatures.Count > 0 && !(study.Kind == PartStudy.Static && !study.LargeDisplacement) && study.Kind != PartStudy.Creep) c.Errors.Add("Sıcaklık yalnız statik (küçük yer değiştirme) analizde ve sünmede.");
-            if (study.Loads.Count == 0 && !study.Gravity && study.Temperatures.Count == 0) c.Errors.Add("Yük yok: bir kuvvet, basınç ya da yerçekimi ekleyin.");
+            bool shaken = study.Kind == PartStudy.RandomVibration;   // [yorulma-omur] the shaking is the load
+            if (!shaken && study.Loads.Count == 0 && !study.Gravity && study.Temperatures.Count == 0) c.Errors.Add("Yük yok: bir kuvvet, basınç ya da yerçekimi ekleyin.");
+            if (shaken) c.Errors.AddRange(StudyRandom.Faults(study.Random));
+            if (shaken && !(study.Damping > 0 && study.Damping < 1)) c.Errors.Add("Sönüm oranı 0 ile 1 arasında olmalı.");
             if (study.Kind == PartStudy.Topology)
             {
                 // [topoloji] the loads must not hang on the density (its own weight would), and a share to keep
@@ -493,6 +524,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             if (!check.Ready) throw new InvalidOperationException(check.Errors[0]);
             var mat = StructuralMaterial.For(study.Material);
             if (study.Kind == PartStudy.Creep) mat = mat.AtTemperature(study.CreepLaw!.Celsius);   // [sunme] stiffness and strength where it creeps
+            if (study.Kind == PartStudy.RandomVibration) return Shaken(part, study, mat, check, cancel, progress);
             var result = new PartStudyResult { Material = mat.Name, Yield = mat.Yield };
             var tri = part.ToMeshModel(0.001);   // mm → m
             var solid = new MeshSolid(tri, Vec3.Zero);
@@ -565,6 +597,34 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             if (study.Kind == PartStudy.Plastic) PastYield(model, loadCase, result, cancel, progress);
             if (study.Kind == PartStudy.Creep) Creeping(study, model, loadCase, result, cancel, progress, fraction);
             if (study.Kind == PartStudy.Topology) Optimise(part, study, mesh, model, loadCase, result, cancel, progress, fraction);
+            return result;
+        }
+
+        /// <summary>
+        /// [yorulma-omur] A random vibration study (<see cref="RandomVibration.Run"/>) answered as a study: the mesh, the RMS
+        /// stress as the stress map (<see cref="PartStudyResult.VonMises"/>, 1σ), the life, the modes and the worst points.
+        /// </summary>
+        private static PartStudyResult Shaken(PolyMesh part, PartStudy study, StructuralMaterial mat, StudyCheck check, CancellationToken cancel, Action<string>? progress)
+        {
+            progress?.Invoke("modlar");
+            var spec = study.Random!;
+            var r = RandomVibration.Run(part, study, spec.Points(), spec.Direction(), spec.Modes, study.Damping, cancel);
+            var result = new PartStudyResult
+            {
+                Kind = PartStudy.RandomVibration, Material = r.Material, Yield = mat.Yield, Nodes = r.Nodes, Surface = r.Surface, Elements = r.Elements,
+                ElementSize = r.ElementSize, RmsStress = r.RmsStress, LifeHours = r.LifeHours, VonMises = r.RmsStress,
+                Displacement = new double[r.Nodes.Length], Modes = r.Frequencies, MassShares = r.MassShares, Grms = r.Grms,
+                WorstNode = r.WorstNode, HighestNode = r.HighestNode,
+            };
+            result.MaxVonMises = r.RmsStress.Length > 0 ? r.RmsStress.Max() : 0;
+            result.P98 = StressJob.P98(r.RmsStress.Select(v => (float)v).ToArray());
+            result.MinSafetyFactor = result.MaxVonMises > 0 ? mat.Yield / (3 * result.MaxVonMises) : double.PositiveInfinity;   // against the 3σ peak
+            result.Notes.Add(string.Format(CultureInfo.CurrentCulture, "{0} ikinci derece dörtyüzlü (T10), {1} düğüm, eleman boyu {2:0.##} mm; giriş {3:0.##} g rms, {4} mod.",
+                r.Elements, r.Nodes.Length, r.ElementSize * 1000, r.Grms, r.Frequencies.Length));
+            result.Notes.AddRange(r.Notes);
+            foreach (string w in check.Warnings) result.Notes.Add(w);
+            result.Assumptions.Add("Doğrusal elastik malzeme, küçük yer değiştirme; parça tutulan yüzeylerinden aynı ivmeyle sarsılır (taban uyarımı), ivme durağan ve Gauss dağılımlıdır.");
+            result.Assumptions.Add("Modal süperpozisyon: en düşük modlar, her biri aynı sönüm oranıyla; gerilmenin RMS'i Preumont'un eşdeğer von Mises PSD'sinden, ömür Dirlik'in yöntemiyle malzemenin S-N doğrusundan.");
             return result;
         }
 

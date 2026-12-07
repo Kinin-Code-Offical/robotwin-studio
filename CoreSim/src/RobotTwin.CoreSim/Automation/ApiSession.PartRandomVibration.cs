@@ -50,29 +50,30 @@ namespace RobotTwin.CoreSim.Automation
                 if (modes < 1 || modes > 100) throw ApiException.BadParam("modes", "1 … 100");
                 double damping = J.Num(p, "damping", 1e-4, 0.5) ?? 0.02;
 
-                var study = new PartStudy { Material = MaterialOf(p) ?? (string.IsNullOrWhiteSpace(o.Material) ? "PLA" : o.Material), ElementSize = J.Num(p, "element_size") ?? 0 };
+                // the same study the Part page runs (PartStudy.RandomVibration)
+                var dir = axis.Normalized();
+                var study = new PartStudy
+                {
+                    Kind = PartStudy.RandomVibration, Material = MaterialOf(p) ?? (string.IsNullOrWhiteSpace(o.Material) ? "PLA" : o.Material),
+                    ElementSize = J.Num(p, "element_size") ?? 0, Damping = damping,
+                    Random = new StudyRandom { Psd = psd.Select(x => new StudyPsdPoint(x.Item1, x.Item2)).ToList(), Axis = "custom", X = dir.X, Y = dir.Y, Z = dir.Z, Modes = modes },
+                };
                 study.Fixtures.Add(new StudyFixture { Faces = fixedFaces });
-                RandomVibrationResult r;
-                try
-                {
-                    r = RandomVibration.Run(mesh, study, psd, axis, modes, damping);
-                }
-                catch (InvalidOperationException ex)
-                {
-                    throw ApiException.BadParam("fixed", ex.Message);
-                }
+                var check = PartStudyRunner.Check(mesh, study);
+                if (!check.Ready) throw ApiException.BadParam("fixed", check.Errors[0]);
+                var r = PartStudyRunner.Run(mesh, study);
 
                 JsonArray Mm(Vec3 v) => J.Arr(new[] { v.X * 1000, v.Y * 1000, v.Z * 1000 });
                 double worst = r.LifeHours[r.WorstNode];
                 var result = new JsonObject
                 {
-                    ["grms"] = J.N(r.Grms), ["frequencies"] = J.Arr(r.Frequencies), ["mass_shares"] = J.Arr(r.MassShares),
+                    ["grms"] = J.N(r.Grms), ["frequencies"] = J.Arr(r.Modes), ["mass_shares"] = J.Arr(r.MassShares),
                     ["rms_mpa"] = J.N(r.RmsStress[r.HighestNode] / 1e6), ["sigma3_mpa"] = J.N(3 * r.RmsStress[r.HighestNode] / 1e6),
                     ["life_h"] = double.IsFinite(worst) ? J.N(worst) : null,
                     ["worst"] = new JsonObject { ["point"] = Mm(r.Nodes[r.WorstNode]), ["life_h"] = double.IsFinite(worst) ? J.N(worst) : null, ["rms_mpa"] = J.N(r.RmsStress[r.WorstNode] / 1e6) },
                     ["highest"] = new JsonObject { ["point"] = Mm(r.Nodes[r.HighestNode]), ["rms_mpa"] = J.N(r.RmsStress[r.HighestNode] / 1e6) },
                     ["material"] = r.Material,
-                    ["notes"] = new JsonArray(r.Notes.Select(n => (JsonNode?)JsonValue.Create(n)).ToArray())
+                    ["notes"] = new JsonArray(r.Notes.Skip(1).Select(n => (JsonNode?)JsonValue.Create(n)).ToArray())
                 };
                 if (J.Str(p, "field") is { } field)
                 {
