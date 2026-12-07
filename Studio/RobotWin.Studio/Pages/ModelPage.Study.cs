@@ -101,6 +101,7 @@ namespace RobotWin.Studio.Pages
 
                 change(s);
             }, ModelChange.View);
+            StudyOutdated(Lang.T("Çalışma değişti: sonuç artık ona uymuyor, yeniden çözün."));
             BuildStudy();
         }
 
@@ -283,7 +284,7 @@ namespace RobotWin.Studio.Pages
             _study.Children.Add(Buttons(solve));
             if (_studyStatus.Length > 0) _study.Children.Add(Pcb.PcbForms.Caption(_studyStatus, 2));
 
-            if (_studyResult != null && _studyResultFor == o.Id) Results(_studyResult);
+            if (_studyResult != null && _studyResultFor == o.Id && !_studyStale) Results(_studyResult);
         }
 
         private UIElement ItemRow(string text, Action remove, Action show)
@@ -395,7 +396,13 @@ namespace RobotWin.Studio.Pages
         private (double Lo, double Hi) OwnRange(PartStudyResult r)
         {
             if (_plot is "quality" or "mode") return (0, 1);   // [fem-ag-iyilestirme] one scale for every mesh: 1 regular, 0 flat
-            if (_plot == "temp" && PlotValues(r) is { Length: > 0 } tv) return (tv.Min(), Math.Max(tv.Min() + 1e-9, tv.Max()));   // [fem-sinir-kosullari] its own span, below zero too
+            if (_plot == "temp" && PlotValues(r) is { Length: > 0 } tv)
+            {
+                // [fem-sinir-kosullari] its own span, below zero too; an even field (one held temperature) a kelvin round it,
+                // so it is one colour, not its rounding's speckle across bands that all read the same
+                double tlo = tv.Min(), thi = tv.Max();
+                return thi - tlo < 0.01 ? (tlo - 0.5, tlo + 0.5) : (tlo, thi);
+            }
             var (f, _) = PlotUnit();
             var v = PlotValues(r);
             double hi = _plot == "life" ? LifeTop : v.Length > 0 ? v.Max() * f : 1;
@@ -457,13 +464,23 @@ namespace RobotWin.Studio.Pages
         /// </summary>
         private void StudyGeometryChanged()
         {
-            if (_studyResult == null || _studyStale || _vp.ResultModel == null) return;
+            if (_vp.ResultModel == null) return;
+            if (StudyOutdated(Lang.T("Parça değişti: sonuç artık ona uymuyor, yeniden çözün.")) && StudyToggle.IsChecked == true) BuildStudy();
+        }
+
+        /// <summary>
+        /// [part-study] The result no longer answers the part or its study (a fixture, a load, the kind changed): its colours
+        /// come off the part and its numbers out of the panel, which says why; false when there was nothing to put out.
+        /// </summary>
+        private bool StudyOutdated(string why)
+        {
+            if (_studyResult == null || _studyStale || StudyTarget is not { } o || _studyResultFor != o.Id) return false;
             _studyStale = true;
             _vp.ResultModel = null;
             _vp.Rebuild();
             ShowCompare(false);
-            _studyStatus = Lang.T("Parça değişti: sonuç artık ona uymuyor, yeniden çözün.");
-            if (StudyToggle.IsChecked == true) BuildStudy();
+            _studyStatus = why;
+            return true;
         }
 
         /// <summary>The peak of the plotted quantity, in its unit (the lowest for the safety factor).</summary>

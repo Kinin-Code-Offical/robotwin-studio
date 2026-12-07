@@ -124,6 +124,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A strength study's result goes stale when the study changes:** adding or removing a fixture or load, or switching the analysis kind, used to leave the last solve's colours and numbers up unmarked (static von Mises under a buckling study); they now come off and the panel asks for a new solve, as after a change of shape. An even temperature field (one held temperature) shows in one colour instead of speckled bands that all read the same, and clicking the mode shown again goes back to the stress
 - **A probe clipped on brings the scope into view:** a wire's "→ oscilloscope CH1" (or a click while running) put the probe on but left the scope panel folded, so nothing showed what it measured.
 - **Settings without sentences under the controls:** some 40 settings carried a line explaining them under the switch or the box; it is gone from the page and kept as the control's help text, which screen readers read and the settings search still finds ("json" finds the language).
 - **A library card has a right-click menu:** add to the circuit, a new part from it, open it in the part creator (a user part's edit and export) — what its detail panel's buttons do; a right click on a card did nothing.

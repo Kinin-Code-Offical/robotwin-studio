@@ -12141,7 +12141,8 @@
   "Sıcaklık kararlı iletimle dağılır; sıcaklığı verilmeyen yüzeyler yalıtılmıştır.": "The temperature spreads by steady conduction; faces without a temperature are insulated.",
   "Sıcaklık verilen yüzeylerde ağ düğümü bulunamadı: eleman boyunu küçültün.": "No mesh nodes on the faces given a temperature: make the element size smaller.",
   "Modlar": "Modes",
-  "Mod biçimi": "Mode shape"
+  "Mod biçimi": "Mode shape",
+  "Çalışma değişti: sonuç artık ona uymuyor, yeniden çözün.": "The study changed: the result no longer answers it, solve again."
  },
  "patterns": {
   "Manyetik alan: {…} çizgi, en güçlü {…}": "Magnetic field: {0} lines, strongest {1}",

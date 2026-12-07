@@ -76,7 +76,8 @@ namespace RobotWin.Studio.Pages
                 };
                 pick.Click += (_, _) =>
                 {
-                    _plot = "mode";
+                    bool again = _plot == "mode" && _mode == k;   // the mode shown, clicked again: back to the stress
+                    _plot = again ? "mises" : "mode";
                     _mode = k;
                     ShowResult();
                     BuildStudy();
