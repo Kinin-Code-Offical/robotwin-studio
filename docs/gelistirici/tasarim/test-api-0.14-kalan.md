@@ -11,6 +11,8 @@ buyuk-veri, sentetik-veri, analiz-katmanlari-kalan, deney-karsilastirma, kaynak-
 
 ## 1. Parçada çatlak (kirilma-mekanigi) {#k-catlak}
 
+**Durum (7 Aralık): çekirdek ve API yapıldı.** `PartCrack` (Analysis/Studies): parça, çatlak düzlemi z = 0 ve cephe x olacak biçimde döndürülür; ağın ızgarası çatlak düzleminden ve cepheden geçer (`TetMesh.FromSolid`'in yeni aşırı yüklemesi), cephenin çevresinde y ve z'de incelir; ağ düzlemde cephenin arkasında açılır (`TetMesh.SplitAlong`). K_I, K_II, K_III etkileşim integralinden, J alan integralinden, cephe boyunca ortalama. Paris için parça altı çatlak boyunda daha çözülür, K(a) log–log aradeğerlenir, da/dN = C·ΔK^m K_max = K_IC olana dek integrallenir; ΔK_th altında büyüme yok. Malzemede `FractureToughness`, `ParisC`, `ParisM`, `ThresholdDeltaK`; değerler yalnız kaynağıyla: 6061-T6 K_IC 29 MPa·√m (ASM Vol. 2), PMMA 1,0 ve cam 0,75 (Ashby ve Jones, Tablo 13.1), ferrit–perlit çelik Paris C 6,89·10⁻¹², m 3,0, ΔK_th 6 MPa·√m (Barsom ve Rolfe). Tasarımdan fark: çatlak bir kenar (yüzeyden açılan, boydan boya düz cepheli) çatlak; yüzey çatlağı (eğri cephe) kirilma-mekanigi'nin eğri cephe işiyle gelecek. Doğrulama (`PartCrackTests`): kenetli tabanlı, çekilen 6 × 40 × 200 mm şeritte a 8 ve 12 mm'de K_I Tada'ya +%1,7 ve +%2,2, K_II ve K_III K_I'in binde biri, J'den K %2,7 içinde; şerit döndürülünce K aynı (22,0972 MPa·√m); 4 mm'den 0–100 MPa çevrimde Paris ömrü Tada'nın K'sıyla kapalı integrale −%9,5, kritik boy −%1,5.
+
 **Bugün.** Çekirdekte J, K_I, K_II, K_III (etkileşim integrali) ve kohezif katman ayrılması var; yalnız kutu ağında,
 testlerde kesilen çatlakla. Parça çalışmasında çatlak yok; malzemede kırılma tokluğu yok.
 
@@ -46,6 +48,8 @@ testlerde kesilen çatlakla. Parça çalışmasında çatlak yok; malzemede kır
 
 ## 2. Laminat ve kompozit (kompozit) {#k-laminat}
 
+**Durum (7 Aralık): klasik laminat API'si ve katman kütüphanesi yapıldı.** `part.laminate`: katmanlar alttan üste (kütüphane katmanı ya da değerleriyle verilen), ABD, orta düzlem şekil değiştirmesi ve eğrilikleri, her katmanın malzeme eksenlerinde gerilmesi, Tsai-Wu ve Hashin göstergeleri, ilk katman kırılması ve o andaki bileşke kuvvetler. Kütüphane: Tsai ve Hahn Tablo 1.4'ten T300/5208, AS/3501, Scotchply 1002. Doğrulama (`PartLaminateTests`): [0/90]s T300/5208'in A11, A12, A66, D11, D22'si Q'lardan elle hesapla aynı (48039,3 N/mm, 1448,46, 3585,00; 1670,6 N·mm, 331,0), B sıfır; tek yönlü Scotchply'de ilk katman X_t'de (5,3100 kat, Tsai-Wu'nun kökü X_c ne olursa olsun X_t), Hashin lif çekmesi 1. Kalan: kabuk elemanı (MITC4) ve laminatlı parça çalışması, kohezif ara yüz (Side chat'in FEM dosyalarıyla).
+
 **Bugün.** Çekirdekte klasik laminat teorisi (ABD) ve kohezif katman ayrılması (DCB, ENF, MMB); FEM'de kabuk elemanı yok.
 
 **Malzeme.** Katman malzemeleri, kaynağıyla:
@@ -69,6 +73,8 @@ testlerde kesilen çatlakla. Parça çalışmasında çatlak yok; malzemede kır
 - Kabuk elemanı: basit mesnetli ortotrop levhanın Navier çözümü.
 
 ## 3. Rastgele titreşim ve lehim ömrü (yorulma-omur) {#k-titresim}
+
+**Durum (7 Aralık): çekirdek ve API yapıldı.** `RandomVibration` (Analysis/Studies): modal üst üste binme; modların çapraz spektral momentleri bir kez integrallenir, her düğümde von Mises'in momentleri Σ (SᵢᵀQSⱼ)·Mᵢⱼ (Preumont ve Piéfort'un eşdeğer gerilme PSD'si), RMS √m₀, ömür Dirlik'le. `part.random_vibration` ve `board.solder_life` (Engelmaier; bacaksız seramik çip dirençler ve kondansatörler, L_D pedlerin ortasından en uzak bağlantıya, Δα alümina 6,5 ile FR-4 16 ppm/K). Doğrulama: (RandomVibrationTests) kökünden 0,04 g²/Hz (20–200 Hz) ile sarsılan 200 × 20 × 4 mm alüminyum ankastre kirişte birinci frekans 82,22 Hz (Euler–Bernoulli 81,66), modun kütle payı %61,2 (kuram %61,3), ortadaki yüzey lifinde σ_rms birinci modun kapalı biçimine +%1,3; altı modla aynı (bandın dışındaki modlar katkı vermiyor), ömür en kısa kökte. (board.solder_life) 0805 dirençte L_D 0,950 mm, Δγ ve N_f elle hesapla aynı (100 °C salınım, 25 °C ortalama, günde iki: 8727 çevrim, 11,9 yıl).
 
 **Bugün.** Çekirdekte Dirlik spektral yorulması ve Engelmaier lehim ömrü var; dünyaya ve çalışmalara bağlı değiller.
 

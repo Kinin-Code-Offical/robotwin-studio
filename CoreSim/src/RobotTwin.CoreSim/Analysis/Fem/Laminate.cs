@@ -6,6 +6,22 @@ namespace RobotTwin.CoreSim.Analysis.Fem
     /// <summary>[kompozit] One unidirectional ply's material: moduli along and across its fibres, in-plane shear, and its strengths.</summary>
     public sealed class Lamina
     {
+        /// <summary>[kompozit] The ply's name and its usual cured thickness (m).</summary>
+        public string Name { get; init; } = "";
+
+        public double PlyThickness { get; init; } = 0.125e-3;
+
+        /// <summary>
+        /// [kompozit] Ply materials with their published values (Tsai and Hahn, Introduction to Composite Materials, Table 1.4:
+        /// T300/5208 carbon/epoxy, AS/3501 carbon/epoxy, Scotchply 1002 E-glass/epoxy), keyed by their names.
+        /// </summary>
+        public static readonly IReadOnlyDictionary<string, Lamina> Library = new Dictionary<string, Lamina>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["T300/5208"] = new Lamina { Name = "T300/5208", E1 = 181e9, E2 = 10.3e9, Nu12 = 0.28, G12 = 7.17e9, Xt = 1500e6, Xc = 1500e6, Yt = 40e6, Yc = 246e6, S = 68e6 },
+            ["AS/3501"] = new Lamina { Name = "AS/3501", E1 = 138e9, E2 = 8.96e9, Nu12 = 0.30, G12 = 7.1e9, Xt = 1447e6, Xc = 1447e6, Yt = 51.7e6, Yc = 206e6, S = 93e6 },
+            ["Scotchply 1002"] = new Lamina { Name = "Scotchply 1002", E1 = 38.6e9, E2 = 8.27e9, Nu12 = 0.26, G12 = 4.14e9, Xt = 1062e6, Xc = 610e6, Yt = 31e6, Yc = 118e6, S = 72e6 },
+        };
+
         public double E1 { get; init; }
         public double E2 { get; init; }
         public double Nu12 { get; init; }

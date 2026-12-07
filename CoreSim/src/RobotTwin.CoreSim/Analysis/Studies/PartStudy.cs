@@ -869,10 +869,26 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             return new PartDynamics(model, mesh, force, stat, modes, loadedNodes);
         }
 
-        private static (ElasticModel Model, FemLoadCase Loads) Prepare(PolyMesh part, PartStudy study, Solid solid, StructuralMaterial mat, double h, CancellationToken cancel,
-            out TetMesh mesh, out int fixedNodes, out int loadedNodes)
+        /// <summary>
+        /// [kirilma-mekanigi] A study's model made ready (the faces held, the loads on their faces, assembled) on a mesh of the
+        /// caller's (a crack cut into it): its model, its loads and its mesh. <paramref name="elementSize"/> in metres (0: the
+        /// study's automatic size).
+        /// </summary>
+        internal static (ElasticModel Model, FemLoadCase Loads, TetMesh Mesh) PrepareWith(PolyMesh part, PartStudy study, Func<Solid, double, TetMesh> mesher, double elementSize, CancellationToken cancel = default)
         {
-            var tm = TetMesh.FromSolid(solid, h, 2);
+            var check = Check(part, study);
+            if (!check.Ready) throw new InvalidOperationException(check.Errors[0]);
+            var mat = StructuralMaterial.For(study.Material);
+            var solid = new MeshSolid(part.ToMeshModel(0.001), Vec3.Zero);
+            double h = elementSize > 0 ? elementSize : AutoSize(solid.Bounds.Size);
+            var (model, lc) = Prepare(part, study, solid, mat, h, cancel, out var mesh, out _, out _, mesher);
+            return (model, lc, mesh);
+        }
+
+        private static (ElasticModel Model, FemLoadCase Loads) Prepare(PolyMesh part, PartStudy study, Solid solid, StructuralMaterial mat, double h, CancellationToken cancel,
+            out TetMesh mesh, out int fixedNodes, out int loadedNodes, Func<Solid, double, TetMesh>? mesher = null)
+        {
+            var tm = mesher != null ? mesher(solid, h) : TetMesh.FromSolid(solid, h, 2);
             mesh = tm;
             if (tm.Elements.Count == 0) throw new InvalidOperationException("Ağ oluşturulamadı: eleman boyu parçaya göre büyük.");
             var model = new ElasticModel(tm, mat.Clone()) { Tolerance = 1e-8 };

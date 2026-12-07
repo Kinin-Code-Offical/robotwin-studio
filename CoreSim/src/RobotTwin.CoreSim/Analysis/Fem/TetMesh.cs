@@ -77,7 +77,16 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// the cut runs through the part along those lines). The regions are what the user chose (a box round a fillet) or
         /// what the error estimate asked for (<see cref="AdaptiveFem"/>).
         /// </summary>
-        public static TetMesh FromSolid(Solid solid, double h, int order, int maxCells, IReadOnlyList<RefineRegion>? regions)
+        public static TetMesh FromSolid(Solid solid, double h, int order, int maxCells, IReadOnlyList<RefineRegion>? regions) =>
+            FromSolid(solid, h, order, maxCells, regions, null, null, null);
+
+        /// <summary>
+        /// [kirilma-mekanigi] The same with grid lines at given coordinates along each axis (a line near one moved onto it, else
+        /// one put in): the tetrahedra's faces lie on those planes, so a crack on one can be cut along its faces
+        /// (<see cref="SplitAlong"/>) and its front can run along a line of nodes.
+        /// </summary>
+        public static TetMesh FromSolid(Solid solid, double h, int order, int maxCells, IReadOnlyList<RefineRegion>? regions,
+            IReadOnlyList<double>? atX, IReadOnlyList<double>? atY, IReadOnlyList<double>? atZ)
         {
             var b = solid.Bounds;
             var size = b.Size;
@@ -126,6 +135,26 @@ namespace RobotTwin.CoreSim.Analysis.Fem
 
             if (regions != null && regions.Count > 0 && RefineLines(regions, ref xs, ref ys, ref zs, maxCells))
             {
+                nx = xs.Length - 1;
+                ny = ys.Length - 1;
+                nz = zs.Length - 1;
+                keep = new bool[nx * ny * nz];
+                for (int k = 0; k < nz; k++)
+                for (int j = 0; j < ny; j++)
+                for (int i = 0; i < nx; i++)
+                {
+                    var c = new Vec3((xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2, (zs[k] + zs[k + 1]) / 2);
+                    keep[(k * ny + j) * nx + i] = solid.Distance(c) < 0;
+                }
+
+                dropped = KeepLargestPiece(keep, nx, ny, nz);
+            }
+
+            if (atX != null || atY != null || atZ != null)
+            {
+                xs = Through(xs, atX);
+                ys = Through(ys, atY);
+                zs = Through(zs, atZ);
                 nx = xs.Length - 1;
                 ny = ys.Length - 1;
                 nz = zs.Length - 1;
@@ -215,6 +244,57 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             if (order == 2) mesh.MakeQuadratic(null);
             mesh.FindSurface();
             return mesh;
+        }
+
+        /// <summary>[kirilma-mekanigi] An axis's lines through the given coordinates: the nearest line moved onto each when it is within a third of its cell, else one put in.</summary>
+        private static double[] Through(double[] lines, IReadOnlyList<double>? at)
+        {
+            if (at == null || at.Count == 0) return lines;
+            var l = new List<double>(lines);
+            foreach (double c in at)
+            {
+                if (!(c > l[0]) || !(c < l[l.Count - 1])) continue;
+                int i = l.FindIndex(x => x > c);   // l[i - 1] <= c < l[i]
+                double cell = l[i] - l[i - 1];
+                if (c - l[i - 1] < cell / 3 && i - 1 > 0) l[i - 1] = c;
+                else if (l[i] - c < cell / 3 && i < l.Count - 1) l[i] = c;
+                else if (c - l[i - 1] > 1e-12 && l[i] - c > 1e-12) l.Insert(i, c);
+            }
+
+            return l.ToArray();
+        }
+
+        /// <summary>
+        /// [kirilma-mekanigi] Cuts the mesh open along a surface of its element faces: every node <paramref name="onCut"/> says
+        /// lies on it gets a copy, and the elements <paramref name="belowCut"/> says lie on its far side (by their corners) take
+        /// the copies, so the two sides are joined only where the cut ends (its front). The surface is found again. Returns
+        /// how many nodes were doubled.
+        /// </summary>
+        public int SplitAlong(Func<Vec3, bool> onCut, Func<Vec3, bool> belowCut)
+        {
+            var copy = new int[Nodes.Count];
+            int doubled = 0;
+            for (int i = 0; i < copy.Length; i++)
+            {
+                copy[i] = -1;
+                if (!onCut(Nodes[i])) continue;
+                copy[i] = Nodes.Count;
+                Nodes.Add(Nodes[i]);
+                doubled++;
+            }
+
+            if (doubled == 0) return 0;
+            foreach (var el in Elements)
+            {
+                var c = Vec3.Zero;
+                for (int k = 0; k < 4; k++) c += Nodes[el[k]];
+                if (!belowCut(c * 0.25)) continue;
+                for (int k = 0; k < el.Length; k++)
+                    if (el[k] < copy.Length && copy[el[k]] >= 0) el[k] = copy[el[k]];
+            }
+
+            FindSurface();
+            return doubled;
         }
 
         /// <summary>A uniform axis: n cells of size h from o, as its n + 1 lines.</summary>

@@ -1,0 +1,96 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RobotTwin.CoreSim.Analysis.Fem;
+using RobotTwin.CoreSim.Analysis.Studies;
+using RobotTwin.CoreSim.Automation;
+using RobotTwin.CoreSim.Pcb;
+using System.Text.Json.Nodes;
+using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Modeling;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace RobotTwin.CoreSim.Tests
+{
+    /// <summary>
+    /// [yorulma-omur] A part shaken randomly at its held face: a cantilever's stress at its middle under a flat base PSD is its
+    /// first mode's closed form, σ_rms = E·c·φ''·Γ·√(G_a/(8ζω³)) (Euler–Bernoulli's mass-normalised mode: Γ = 0.7830·√(ρAL),
+    /// φ'' from its shape), and its life is finite and shortest where its stress is highest.
+    /// </summary>
+    public sealed class RandomVibrationTests
+    {
+        private readonly ITestOutputHelper _out;
+
+        public RandomVibrationTests(ITestOutputHelper output) => _out = output;
+
+        [Fact]
+        public void ACantileverShakenAtItsRootHasItsFirstModesStress()
+        {
+            const double len = 200, b = 20, t = 4, zeta = 0.02, g2 = 0.04;   // mm; flat 0.04 g²/Hz from 20 to 200 Hz
+            var spec = new PrimitiveSpec { Kind = PrimitiveKind.Box };
+            spec.Set("x", len);
+            spec.Set("y", b);
+            spec.Set("z", t);
+            var part = PrimitiveBuilder.Build(spec).Translate(new Vec3(len / 2, b / 2, t / 2));
+            int root = Enumerable.Range(0, part.Faces.Count).Single(f => part.FaceNormal(f).X < -0.99);
+            var study = new PartStudy { Material = "ALÜMİNYUM", ElementSize = 2 };
+            study.Fixtures.Add(new StudyFixture { Faces = { root } });
+            var psd = new List<(double, double)> { (20, g2), (200, g2) };
+            var one = RandomVibration.Run(part, study, psd, Vec3.UnitZ, 1, zeta);
+
+            // the closed form at the middle's top fibre, with the mesh's own first frequency
+            var mat = StructuralMaterial.For("ALÜMİNYUM");
+            double beta = 1.8751040687, sigma = 0.7340955137, l = len / 1000, c = t / 2000, x = l / 2;
+            double bx = beta * x / l;
+            double y2 = (beta / l) * (beta / l) * (Math.Cosh(bx) + Math.Cos(bx) - sigma * (Math.Sinh(bx) + Math.Sin(bx)));
+            double w = 2 * Math.PI * one.Frequencies[0], ga = g2 * RandomVibration.G0 * RandomVibration.G0;
+            double closed = mat.E * c * y2 * 0.7830 * Math.Sqrt(ga / (8 * zeta * w * w * w));
+            int node = Enumerable.Range(0, one.Nodes.Length).OrderBy(i => (one.Nodes[i] - new Vec3(x, b / 2000, t / 1000)).Length).First();
+            double fe = one.RmsStress[node];
+            double eb = beta * beta / (2 * Math.PI) * (t / 1000) / (l * l) * Math.Sqrt(mat.E / (12 * mat.Density));
+            _out.WriteLine($"f1 {one.Frequencies[0]:F2} Hz (Euler–Bernoulli {eb:F2}); mass share {one.MassShares[0]:P1} (0.613); g_rms {one.Grms:F3}; σ_rms at the middle {fe / 1e6:F3} MPa, closed form {closed / 1e6:F3} ({fe / closed - 1:P1})");
+            Assert.InRange(fe / closed, 0.96, 1.04);
+            Assert.InRange(one.MassShares[0], 0.60, 0.625);   // a cantilever's first mode moves 61.3 % of its mass
+            Assert.Equal(Math.Sqrt(g2 * 180), one.Grms, 9);
+
+            // with more modes: the second is out of the band, so the middle's stress hardly changes; the life is finite and
+            // shortest where the stress is highest, at the root
+            var six = RandomVibration.Run(part, study, psd, Vec3.UnitZ, 6, zeta);
+            _out.WriteLine($"six modes: σ_rms at the middle {six.RmsStress[node] / 1e6:F3} MPa; highest {six.RmsStress[six.HighestNode] / 1e6:F2} MPa at x = {six.Nodes[six.HighestNode].X * 1000:F0} mm; life {six.LifeHours[six.WorstNode]:E3} h at x = {six.Nodes[six.WorstNode].X * 1000:F0} mm");
+            Assert.InRange(six.RmsStress[node] / fe, 0.99, 1.05);
+            Assert.True(double.IsFinite(six.LifeHours[six.WorstNode]) && six.LifeHours[six.WorstNode] > 0);
+            Assert.True(six.Nodes[six.WorstNode].X < 0.03, "the root wears first");
+        }
+
+        private static JsonNode Ok(ApiSession s, string method, string args = "{}")
+        {
+            var r = JsonNode.Parse(s.Handle("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + method + "\",\"params\":" + args + "}")!)!.AsObject();
+            Assert.True(r["error"] == null, method + ": " + r["error"]?.ToJsonString());
+            return r["result"]!;
+        }
+
+        [Fact]
+        public void AChipResistorsJointsLastAsEngelmaierSays()
+        {
+            using var s = new ApiSession();
+            Ok(s, "circuit.new", "{\"title\":\"Lehim\"}");
+            Ok(s, "circuit.edit", "{\"ops\":[{\"op\":\"add_part\",\"part\":\"bat-9v\"},{\"op\":\"add_part\",\"part\":\"res-220-0805\"},{\"op\":\"add_part\",\"part\":\"led5-red\"},"
+                + "{\"op\":\"connect\",\"a\":\"BT1.+\",\"b\":\"R1.A\",\"net\":\"VBAT\"},{\"op\":\"connect\",\"a\":\"R1.B\",\"b\":\"D1.A\",\"net\":\"LED\"},{\"op\":\"net\",\"pins\":[\"D1.K\",\"BT1.-\"],\"name\":\"GND\"}]}");
+            Ok(s, "pcb.layout");
+            var r = Ok(s, "board.solder_life", "{\"delta_t_c\":100,\"mean_c\":25,\"cycles_per_day\":2}");
+            var part = Assert.Single((JsonArray)r["parts"]!)!;
+            Assert.Equal("R1", (string)part["ref"]!);
+            var fp = FootprintLibrary.Get("R0805")!;
+            double half = Math.Abs(fp.Pads[0].X - fp.Pads[1].X) / 2 + Math.Abs(fp.Pads[0].Y - fp.Pads[1].Y) / 2;
+            double strain = half * 1e-3 * 9.5e-6 * 100 / 0.1e-3;
+            double c = -0.442 - 6e-4 * 25 + 1.74e-2 * Math.Log(3);
+            double cycles = 0.5 * Math.Pow(strain / (2 * 0.325), 1 / c);
+            _out.WriteLine($"R1: L_D {(double)part["l_d_mm"]!:F3} mm, Δγ {(double)part["strain"]!:F5} (hand {strain:F5}), N_f {(double)part["cycles"]!:F0} (hand {cycles:F0}), {(double)part["years"]!:F1} years at 2 a day");
+            Assert.Equal(half, (double)part["l_d_mm"]!, 9);
+            Assert.Equal(9.5, (double)part["delta_alpha_ppm"]!, 9);
+            Assert.Equal(cycles, (double)part["cycles"]!, 6);
+            Assert.Contains(((JsonArray)r["skipped"]!).Select(x => (string)x!), x => x == "D1" || x == "BT1");
+        }
+    }
+}

@@ -34,6 +34,12 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         public static double DirlikDamageRate(IReadOnlyList<double> f, IReadOnlyList<double> g, double k, double c)
         {
             var (m0, m1, m2, m4) = Moments(f, g);
+            return DirlikFromMoments(m0, m1, m2, m4, k, c);
+        }
+
+        /// <summary>[yorulma-omur] Dirlik's damage per second from the density's moments m₀, m₁, m₂, m₄.</summary>
+        public static double DirlikFromMoments(double m0, double m1, double m2, double m4, double k, double c)
+        {
             if (!(m0 > 0) || !(m2 > 0) || !(m4 > 0)) return 0;
             double xm = m1 / m0 * Math.Sqrt(m2 / m4), gamma = m2 / Math.Sqrt(m0 * m4);
             double d1 = 2 * (xm - gamma * gamma) / (1 + gamma * gamma);

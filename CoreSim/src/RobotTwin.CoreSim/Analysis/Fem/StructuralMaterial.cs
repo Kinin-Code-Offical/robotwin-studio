@@ -132,6 +132,29 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// </summary>
         public NortonBailey? Creep { get; set; }
 
+        /// <summary>
+        /// [kirilma-mekanigi] Plane-strain fracture toughness K_IC (Pa·√m), only with its source; NaN: none. Library values:
+        /// 6061-T6 aluminium 29 MPa·√m (ASM Handbook Vol. 2, 6061-T651); PMMA 1.0 (Ashby and Jones, Engineering Materials 1,
+        /// Table 13.1: 0.9–1.4); soda-lime glass 0.75 (the same table: 0.7–0.8). Structural steel at room temperature is on its
+        /// upper shelf, where K_IC is not a property: none.
+        /// </summary>
+        public double FractureToughness { get; set; } = double.NaN;
+
+        /// <summary>
+        /// [kirilma-mekanigi] Paris's law da/dN = C·ΔK^m: C in m/cycle for ΔK in MPa·√m (0: none) and m. Library values:
+        /// ferrite–pearlite steel C 6.89·10⁻¹², m 3.0 (Barsom and Rolfe, Fracture and Fatigue Control in Structures, R ≈ 0; as
+        /// tabulated in Dowling, Mechanical Behavior of Materials, Table 11.2).
+        /// </summary>
+        public double ParisC { get; set; }
+
+        public double ParisM { get; set; }
+
+        /// <summary>
+        /// [kirilma-mekanigi] The threshold ΔK_th (Pa·√m) below which a crack does not grow; NaN: none. Library value:
+        /// ferrite–pearlite steel 6.0 MPa·√m at R ≈ 0 (Barsom and Rolfe: 5.5 ksi·√in).
+        /// </summary>
+        public double ThresholdDeltaK { get; set; } = double.NaN;
+
         /// <summary>Melting / decomposition temperature (°C): the part flows or chars and no longer holds.</summary>
         public double MeltingPoint { get; set; } = double.NaN;
 
@@ -229,9 +252,9 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             ["PLA"] = new StructuralMaterial { Name = "PLA", E = 3.5e9, Nu = 0.36, Yield = 50e6, Density = 1240, Conductivity = 0.13, SpecificHeat = 1800, Emissivity = 0.92, Alpha = 68e-6, GlassTransition = 60, MeltingPoint = 160, RubberyRatio = 0.02, Ultimate = 55e6, FatigueStrength = 17e6, Elongation = 0.06 },
             ["ABS"] = new StructuralMaterial { Name = "ABS", E = 2.2e9, Nu = 0.35, Yield = 40e6, Density = 1050, Conductivity = 0.17, SpecificHeat = 1400, Emissivity = 0.92, Alpha = 90e-6, GlassTransition = 105, MeltingPoint = 230, RubberyRatio = 0.01, Ultimate = 42e6, FatigueStrength = 12e6, Elongation = 0.2 },
             ["PETG"] = new StructuralMaterial { Name = "PETG", E = 2.1e9, Nu = 0.38, Yield = 50e6, Density = 1270, Conductivity = 0.2, SpecificHeat = 1200, Emissivity = 0.9, Alpha = 68e-6, GlassTransition = 80, MeltingPoint = 230, RubberyRatio = 0.01, Ultimate = 53e6, FatigueStrength = 15e6, Elongation = 0.25 },
-            ["ALÜMİNYUM"] = new StructuralMaterial { Name = "Alüminyum 6061-T6", E = 69e9, Nu = 0.33, Yield = 276e6, Density = 2700, Conductivity = 167, SpecificHeat = 896, Emissivity = 0.1, Alpha = 23e-6, SofteningPerK = 0.0004, MeltingPoint = 582, Ultimate = 310e6, FatigueStrength = 97e6, Elongation = 0.12,
+            ["ALÜMİNYUM"] = new StructuralMaterial { FractureToughness = 29e6, Name = "Alüminyum 6061-T6", E = 69e9, Nu = 0.33, Yield = 276e6, Density = 2700, Conductivity = 167, SpecificHeat = 896, Emissivity = 0.1, Alpha = 23e-6, SofteningPerK = 0.0004, MeltingPoint = 582, Ultimate = 310e6, FatigueStrength = 97e6, Elongation = 0.12,
                 ECurve = TemperatureCurves.AluminiumE, YieldCurve = TemperatureCurves.AluminiumYield, UltimateCurve = TemperatureCurves.AluminiumUltimate, SpecificHeatCurve = TemperatureCurves.AluminiumSpecificHeat },
-            ["ÇELİK"] = new StructuralMaterial { Name = "Yapı çeliği S235", E = 200e9, Nu = 0.29, Yield = 235e6, Density = 7850, Conductivity = 50, SpecificHeat = 490, Emissivity = 0.3, Alpha = 12e-6, SofteningPerK = 0.0003, MeltingPoint = 1450, Ultimate = 360e6, FatigueStrength = 180e6, EnduranceLimit = true, Elongation = 0.26,
+            ["ÇELİK"] = new StructuralMaterial { ParisC = 6.89e-12, ParisM = 3.0, ThresholdDeltaK = 6.0e6, Name = "Yapı çeliği S235", E = 200e9, Nu = 0.29, Yield = 235e6, Density = 7850, Conductivity = 50, SpecificHeat = 490, Emissivity = 0.3, Alpha = 12e-6, SofteningPerK = 0.0003, MeltingPoint = 1450, Ultimate = 360e6, FatigueStrength = 180e6, EnduranceLimit = true, Elongation = 0.26,
                 ECurve = TemperatureCurves.SteelE, YieldCurve = TemperatureCurves.SteelYield, ConductivityCurve = TemperatureCurves.SteelConductivity, SpecificHeatCurve = TemperatureCurves.SteelSpecificHeat, AlphaCurve = TemperatureCurves.SteelExpansion },
             ["AHŞAP"] = new StructuralMaterial { Name = "Ahşap (çam, lif yönü)", E = 9e9, Nu = 0.3, Yield = 40e6, Density = 500, Conductivity = 0.12, SpecificHeat = 1700, Emissivity = 0.9, Alpha = 5e-6, SofteningPerK = 0.002, MeltingPoint = 270, Ultimate = 80e6, FatigueStrength = 24e6, Elongation = 0.01 },
             ["MDF"] = new StructuralMaterial { Name = "MDF", E = 3.5e9, Nu = 0.25, Yield = 18e6, Density = 750, Conductivity = 0.1, SpecificHeat = 1700, Emissivity = 0.9, Alpha = 10e-6, SofteningPerK = 0.002, MeltingPoint = 250, Ultimate = 20e6, FatigueStrength = 6e6, Elongation = 0.01 },
@@ -244,8 +267,8 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             // [gas] bottle PET is biaxially stretched (much stronger than moulded PET); kraft paper tube for airframes.
             ["PET"] = new StructuralMaterial { Name = "PET şişe (çift yönlü gerilmiş)", E = 4e9, Nu = 0.38, Yield = 160e6, Density = 1380, Conductivity = 0.15, SpecificHeat = 1100, Emissivity = 0.9, Alpha = 60e-6, GlassTransition = 75, MeltingPoint = 250, RubberyRatio = 0.02, Ultimate = 180e6, FatigueStrength = 54e6, Elongation = 0.8 },
             ["KARTON"] = new StructuralMaterial { Name = "Karton boru (kraft)", E = 3e9, Nu = 0.3, Yield = 25e6, Density = 700, Conductivity = 0.07, SpecificHeat = 1400, Emissivity = 0.9, Alpha = 10e-6, SofteningPerK = 0.002, MeltingPoint = 230, Ultimate = 30e6, FatigueStrength = 9e6, Elongation = 0.02 },
-            ["AKRİLİK"] = new StructuralMaterial { Name = "Akrilik (PMMA)", E = 3.2e9, Nu = 0.37, Yield = 70e6, Density = 1180, Conductivity = 0.19, SpecificHeat = 1470, Emissivity = 0.9, Alpha = 70e-6, GlassTransition = 105, MeltingPoint = 160, RubberyRatio = 0.01, Ultimate = 72e6, FatigueStrength = 18e6, Elongation = 0.04 },
-            ["CAM"] = new StructuralMaterial { Name = "Cam (soda-kireç)", E = 70e9, Nu = 0.22, Yield = 40e6, Density = 2500, Conductivity = 1.0, SpecificHeat = 840, Emissivity = 0.92, Alpha = 9e-6, GlassTransition = 560, MeltingPoint = 1000, RubberyRatio = 0.01, Ultimate = 45e6, FatigueStrength = 14e6, Elongation = 0.0007 },
+            ["AKRİLİK"] = new StructuralMaterial { FractureToughness = 1.0e6, Name = "Akrilik (PMMA)", E = 3.2e9, Nu = 0.37, Yield = 70e6, Density = 1180, Conductivity = 0.19, SpecificHeat = 1470, Emissivity = 0.9, Alpha = 70e-6, GlassTransition = 105, MeltingPoint = 160, RubberyRatio = 0.01, Ultimate = 72e6, FatigueStrength = 18e6, Elongation = 0.04 },
+            ["CAM"] = new StructuralMaterial { FractureToughness = 0.75e6, Name = "Cam (soda-kireç)", E = 70e9, Nu = 0.22, Yield = 40e6, Density = 2500, Conductivity = 1.0, SpecificHeat = 840, Emissivity = 0.92, Alpha = 9e-6, GlassTransition = 560, MeltingPoint = 1000, RubberyRatio = 0.01, Ultimate = 45e6, FatigueStrength = 14e6, Elongation = 0.0007 },
             ["BAKIR"] = new StructuralMaterial { Name = "Bakır", E = 117e9, Nu = 0.34, Yield = 70e6, Density = 8960, Conductivity = 400, SpecificHeat = 385, Emissivity = 0.05, Alpha = 17e-6, SofteningPerK = 0.0004, MeltingPoint = 1085, Ultimate = 220e6, FatigueStrength = 76e6, Elongation = 0.45 },
             // [drive] acetal gears, brass nuts and pinions, die-cast (Zamak) bearing housings.
             ["POM"] = new StructuralMaterial { Name = "Asetal (POM)", E = 2.8e9, Nu = 0.35, Yield = 65e6, Density = 1410, Conductivity = 0.31, SpecificHeat = 1470, Emissivity = 0.9, Alpha = 110e-6, SofteningPerK = 0.004, MeltingPoint = 175, Ultimate = 70e6, FatigueStrength = 32e6, Elongation = 0.3 },
