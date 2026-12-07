@@ -224,7 +224,8 @@ namespace RobotTwin.CoreSim.Tests
             string part = world.Find(world.Joints.First(j => j.Axial).ObjectA)!.Name;
             var status = Ok(s, "twin.shadow", new JsonObject { ["object"] = part, ["url"] = $"ws://localhost:{server.Port}/", ["threshold_rad"] = 0.1, ["timeout_s"] = 60 }.ToJsonString());
             Assert.Equal(4, ((JsonArray)status["joints"]!).Count);
-            for (int i = 0; i < 200 && !server.Got.Any(o => (string?)o["op"] == "subscribe"); i++) Thread.Sleep(10);
+            // up to 10 s: on CI's loaded Linux runner the socket's subscribe had not come in 2 s (the list was empty)
+            for (int i = 0; i < 1000 && !server.Got.Any(o => (string?)o["op"] == "subscribe"); i++) Thread.Sleep(10);
             Assert.Contains(server.Got, o => (string?)o["op"] == "subscribe" && (string?)o["topic"] == "/joint_states" && (string?)o["type"] == "sensor_msgs/msg/JointState");
 
             JsonObject Joints(double elbow) => new JsonObject
@@ -236,7 +237,7 @@ namespace RobotTwin.CoreSim.Tests
             JsonNode StepUntil(Func<JsonNode, bool> done)
             {
                 JsonNode st = null!;
-                for (int i = 0; i < 400; i++)
+                for (int i = 0; i < 2000; i++)   // breaks as soon as it is there; room for a loaded runner
                 {
                     Ok(s, "sim.step", "{\"dt\":0.002,\"steps\":5}");
                     st = Ok(s, "twin.status");

@@ -61,7 +61,8 @@ namespace RobotTwin.CoreSim.Tests
             Ok(s, "experiment.cancel", "{\"experiment_id\":\"" + stopped + "\"}");
             Assert.Equal("cancelled", (string)Ok(s, "experiment.status", "{\"experiment_id\":\"" + stopped + "\",\"wait_s\":30}")["state"]!);
 
-            string over = (string)Ok(s, "experiment.start", "{\"spec\":" + Spec.Replace("\"duration\":0.2", "\"duration\":30") + ",\"budget\":{\"seconds\":0.3}}")["experiment_id"]!;
+            // far more than 0.3 s however fast the machine: a resting box sleeps, so one 30 s run alone could end in time (CI said "done")
+            string over = (string)Ok(s, "experiment.start", "{\"spec\":" + Spec.Replace("\"duration\":0.2", "\"duration\":30").Replace("\"repeats\":1", "\"repeats\":100") + ",\"budget\":{\"seconds\":0.3}}")["experiment_id"]!;
             Assert.Equal("over_budget", (string)Ok(s, "experiment.status", "{\"experiment_id\":\"" + over + "\",\"wait_s\":30}")["state"]!);
             Assert.Equal(4, ((JsonArray)Ok(s, "experiment.status")).Count);
         }

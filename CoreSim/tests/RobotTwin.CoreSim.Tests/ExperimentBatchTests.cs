@@ -9,8 +9,10 @@ namespace RobotTwin.CoreSim.Tests
 {
     /// <summary>
     /// [gpu-toplu-deney] An experiment as a batch: the same values as run one after another, the runs spread over every
-    /// core, and the throughput said — runs a second and the speed-up over one core, which the cores bring.
+    /// core, and the throughput said — runs a second and the speed-up over one core, which the cores bring. Run alone: beside
+    /// the other tests' threads the cores bring nothing to measure (CI's runner gave 0.997).
     /// </summary>
+    [Collection("Alone")]
     public sealed class ExperimentBatchTests
     {
         private readonly ITestOutputHelper _out;
