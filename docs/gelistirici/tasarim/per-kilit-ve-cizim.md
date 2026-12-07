@@ -116,4 +116,11 @@ komutların uygulanmasını yapar; her iki tarafın altın izleri değişmeden k
   dronun inişinde tek bir kare 62 ms kilit tutuyordu; en uzun tutuş 0,7 ms'ye, simülasyonun beklemesi saniyede 22 ms'den 8 ms'ye
   indi. Release, 6 s: servo kol 9, üretim hattı 10, mini drone 8, PS5 uçak 12, buhar kapağı 11, sensörlü gezgin 10, kumaş 21 ms
   (kumaşta kare başına 0,2 ms; kalan, kilidin el değiştirmesi).
-- **Kalan kilit** karenin kendi okumasından geliyor: kinematik, canlı değerler ve oturumun `Updated` olayına bağlı paneller. Bunların kopyadan okuması 2. ve 3. adımın işi; kuyruk ve kancasız kilit (4. ve 5. adım) de sırada.
+- **Dünyanın kopyası (2. adım, 7 Aralık).** Simülasyon iş parçacığı, bir kare istediğinde parçasının sonunda nesnelerin
+  çizim konumlarını, port açılarını ve kanat sapmalarını değişmez bir kopyada yayımlıyor (`WorldPhysics.PublishRender`,
+  `WorldSession.RenderState`). Kare kinematiği bu kopyadan okuyor; dönüşümler, portlar, kanatlar ve kayışlar kilitten sonra
+  kuruluyor (`ReadKinematics` / `ApplyKinematics`). Rüzgâr katmanı da okuma–kurma: rüzgâr yalnız okların, fanların ve
+  çorabın noktalarında kilit altında örnekleniyor, oklar kilitten sonra kuruluyor; kumaşta en uzun tutuş 13,6 ms'den 5,6 ms'ye
+  indi. Release, 6 s, simülasyonun saniyede beklediği: servo kol 8, üretim hattı 8, mini drone 6, kumaş 21 → 5, PS5 uçak 8–11,
+  buhar kapağı 9, sensörlü gezgin 5 ms. Hedef (saniyede 10 ms) bütün şablonlarda tutuyor.
+- **Kalan:** canlı değerler ve oturumun `Updated` olayına bağlı paneller (3. adım), kuyruk ve kancasız kilit (4. ve 5. adım).

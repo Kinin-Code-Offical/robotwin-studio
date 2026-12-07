@@ -1016,6 +1016,39 @@ namespace RobotTwin.CoreSim.Sandbox
         /// carries it on along its velocity and spin to the frame's time, never late but a step ahead of a collision; none
         /// draws the last step as it is. Sensors, scripts and the circuit read <see cref="PoseOf"/>, never this.
         /// </summary>
+        /// <summary>
+        /// [per-kilit] What a frame draws the world's objects with, taken all at once (<see cref="PublishRender"/>): each object's
+        /// pose as <see cref="RenderPoseOf"/> gives it, its port's angle and its wing's deflection. Immutable once published.
+        /// </summary>
+        public sealed class RenderState
+        {
+            public Dictionary<string, (Vec3 Position, Quat Orientation)> Poses { get; } = new Dictionary<string, (Vec3, Quat)>(StringComparer.OrdinalIgnoreCase);
+            public Dictionary<string, double> PortAngles { get; } = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            public Dictionary<string, double> Wings { get; } = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        private volatile RenderState? _render;
+
+        /// <summary>[per-kilit] The last state published for drawing (null before the first): read without the simulation's lock.</summary>
+        public RenderState? LastRender => _render;
+
+        /// <summary>
+        /// [per-kilit] Publishes the objects' poses, ports and wings as a frame draws them (the thread that advances the world,
+        /// at the end of a piece a frame asked for): the frame reads them without holding the simulation back.
+        /// </summary>
+        public void PublishRender()
+        {
+            var r = new RenderState();
+            foreach (var id in _items.Keys)
+            {
+                if (RenderPoseOf(id) is { } pose) r.Poses[id] = pose;
+                r.PortAngles[id] = PortAngle(id);
+                r.Wings[id] = WingDeflection(id);
+            }
+
+            _render = r;
+        }
+
         public (Vec3 Position, Quat Orientation)? RenderPoseOf(string objectId)
         {
             if (!_items.TryGetValue(objectId, out var it)) return null;

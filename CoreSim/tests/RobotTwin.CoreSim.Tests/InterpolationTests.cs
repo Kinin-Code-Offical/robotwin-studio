@@ -37,5 +37,25 @@ namespace RobotTwin.CoreSim.Tests
             var (ahead, o3) = Lift("extrapolate");
             Assert.InRange(ahead.RenderPoseOf(o3.Id)!.Value.Position.Z, 0.2 + 0.00105 - 1e-9, 0.2 + 0.00105 + 1e-9);   // the frame's own time
         }
+
+        [Fact]
+        public void PublishedStateIsWhatTheFrameWouldRead()
+        {
+            // [per-kilit] the simulation thread publishes the drawn poses; the frame reads them without the lock
+            var (p, o) = Lift(null);
+            Assert.Null(p.LastRender);
+            p.PublishRender();
+            var first = p.LastRender!;
+            Assert.Equal(p.RenderPoseOf(o.Id)!.Value.Position.Z, first.Poses[o.Id].Position.Z, 15);
+            Assert.Equal(p.PortAngle(o.Id), first.PortAngles[o.Id]);
+            Assert.Equal(p.WingDeflection(o.Id), first.Wings[o.Id]);
+
+            p.Advance(0.002, null);   // the published state stays as it was until the next publish
+            Assert.Same(first, p.LastRender);
+            Assert.InRange(first.Poses[o.Id].Position.Z, 0.2 + 0.00095 - 1e-9, 0.2 + 0.00095 + 1e-9);
+            p.PublishRender();
+            Assert.NotSame(first, p.LastRender);
+            Assert.Equal(p.RenderPoseOf(o.Id)!.Value.Position.Z, p.LastRender!.Poses[o.Id].Position.Z, 15);
+        }
     }
 }

@@ -39,6 +39,7 @@ namespace RobotWin.Studio.World
             public Matrix3D Current;
             public RotateTransform3D? PortRotation;
             public double PortAngle;
+            public double FlapAngle;   // [per-kilit] the wing's deflection read, drawn in ApplyKinematics
 
             // [flex] a flexible body drawn as its pieces while it runs (World/WorldScene.Flex.cs)
             public Model3DGroup? FlexHolder;
@@ -1365,24 +1366,43 @@ namespace RobotWin.Studio.World
 
         // ================================================================ kinematics (servo horns, motor shafts and what is fixed to them)
 
+        private bool _kinematicsDue;   // [per-kilit] FrameScene read the kinematics: FrameBuild sets the transforms
+
         private void UpdateKinematics()
         {
-            if (World == null) return;
+            ReadKinematics();
+            ApplyKinematics();
+        }
+
+        /// <summary>
+        /// [per-kilit] Where each object is and how its port and wing stand, from the playback, the published run or the physics
+        /// (and the flexible bodies, cloths, open water and the cell, which read the run themselves). True when it came from
+        /// the poses the simulation thread published: the transforms can then be set without the simulation's gate.
+        /// </summary>
+        private bool ReadKinematics()
+        {
+            if (World == null) return false;
+            // [per-kilit] a running world on the simulation thread publishes what the frame draws: read here, not computed
+            var published = Playback == null ? Session?.RenderState() : null;
             foreach (var it in _items.Values)
             {
                 bool live = Session != null && Session.State != Simulation.SimState.Stopped;
-                double angle = Playback != null ? Playback.PortAngle(it.Object.Id) : !live ? PreviewAngle(it.Object.Id) : Session!.Physics != null ? Session.Physics.PortAngle(it.Object.Id) : Session.PortAngle(it.Object);
+                double angle = Playback != null ? Playback.PortAngle(it.Object.Id)
+                    : !live ? PreviewAngle(it.Object.Id)
+                    : published != null && published.PortAngles.TryGetValue(it.Object.Id, out double pa) ? pa
+                    : Session!.Physics != null ? Session.Physics.PortAngle(it.Object.Id) : Session.PortAngle(it.Object);
                 it.PortAngle = angle;
-                if (it.PortRotation != null) ((AxisAngleRotation3D)it.PortRotation.Rotation).Angle = angle * 180 / Math.PI;
-                if (it.Model.PortSpin != null) it.Model.PortSpin.Angle = it.Model.PortSign * angle * 180 / Math.PI;
-                if (it.Model.FlapRotation != null)   // [aero] elevator / rudder / ailerons follow the live deflection
-                    it.Model.FlapRotation.Angle = -it.Model.FlapSign * (live && Session!.Physics != null ? Session.Physics.WingDeflection(it.Object.Id) : 0);
+                // [aero] elevator / rudder / ailerons follow the live deflection
+                it.FlapAngle = it.Model.FlapRotation == null ? 0 : published != null && published.Wings.TryGetValue(it.Object.Id, out double wd) ? wd
+                    : live && Session!.Physics != null ? Session.Physics.WingDeflection(it.Object.Id) : 0;
             }
 
             var done = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var physics = Session != null && Session.State != Simulation.SimState.Stopped ? Session.Physics : null;
             Func<string, (RobotTwin.CoreSim.Mechanics.Vec3 Position, RobotTwin.CoreSim.Mechanics.Quat Orientation)?>? poseOf =
-                Playback != null ? Playback.PoseOf : physics != null ? physics.RenderPoseOf : null;   // [interpolate] drawn between steps
+                Playback != null ? Playback.PoseOf
+                : published != null ? id => published.Poses.TryGetValue(id, out var p) ? p : physics!.RenderPoseOf(id)
+                : physics != null ? physics.RenderPoseOf : null;   // [interpolate] drawn between steps
             if (poseOf != null)
             {
                 foreach (var it in _items.Values)
@@ -1405,7 +1425,21 @@ namespace RobotWin.Studio.World
             UpdateCloths(physics);   // [kumas-zar] cloths and sheets as their particles stand (World/WorldScene.Cloth.cs)
             UpdateWaters(physics);   // [f-acik-su] open water's waves (World/WorldScene.Water.cs)
             UpdateCell();   // [arm] arm links, tools on flanges, belts, feeder cartons (World/WorldScene.Cell.cs)
-            foreach (var it in _items.Values) ((MatrixTransform3D)it.Visual.Transform).Matrix = ExplodedMatrix(it.Object.Id, it.Current);   // [shell] World/WorldScene.Shells.cs
+            return published != null;
+        }
+
+        /// <summary>[per-kilit] The objects' transforms, ports and wings as <see cref="ReadKinematics"/> found them (WPF only: no gate needed).</summary>
+        private void ApplyKinematics()
+        {
+            if (World == null) return;
+            foreach (var it in _items.Values)
+            {
+                if (it.PortRotation != null) ((AxisAngleRotation3D)it.PortRotation.Rotation).Angle = it.PortAngle * 180 / Math.PI;
+                if (it.Model.PortSpin != null) it.Model.PortSpin.Angle = it.Model.PortSign * it.PortAngle * 180 / Math.PI;
+                if (it.Model.FlapRotation != null) it.Model.FlapRotation.Angle = -it.Model.FlapSign * it.FlapAngle;
+                ((MatrixTransform3D)it.Visual.Transform).Matrix = ExplodedMatrix(it.Object.Id, it.Current);   // [shell] World/WorldScene.Shells.cs
+            }
+
             UpdateBelts();   // [drive] GT2 belts round their pulleys (World/WorldScene.Belts.cs)
         }
 
@@ -1532,6 +1566,12 @@ namespace RobotWin.Studio.World
         /// </summary>
         private void FrameBuild()
         {
+            if (_kinematicsDue)
+            {
+                _kinematicsDue = false;
+                using (Shell.Perf.Measure("kinematik (çizim)")) ApplyKinematics();   // [per-kilit] the transforms of what FrameScene read
+            }
+
             if (_cablesDue)
             {
                 _cablesDue = false;
@@ -1542,6 +1582,7 @@ namespace RobotWin.Studio.World
                 _cablesTaken = false;
             }
 
+            using (Shell.Perf.Measure("rüzgâr (çizim)")) BuildWind();   // [per-kilit] World/WorldScene.Sdk.cs
             using (Shell.Perf.Measure("sensörler")) SenseBuild();
             using (Shell.Perf.Measure("ışınlar")) BuildBeams();   // [per-kilit] the ultrasonic beams the frame read
             using (Shell.Perf.Measure("kameralar")) DrawDueCameras();
@@ -1568,7 +1609,9 @@ namespace RobotWin.Studio.World
             {
                 using (Shell.Perf.Measure("kinematik"))
                 {
-                    UpdateKinematics();
+                    // [per-kilit] with the poses published by the simulation thread, the transforms are set after the gate
+                    _kinematicsDue = ReadKinematics();
+                    if (!_kinematicsDue) ApplyKinematics();
                     if (Follow) FollowTarget();
                 }
 

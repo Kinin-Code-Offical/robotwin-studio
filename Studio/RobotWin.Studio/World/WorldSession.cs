@@ -278,6 +278,18 @@ namespace RobotWin.Studio.World
         // ================================================================ [perf] the simulation thread (Simulation/SimThread.cs)
 
         private bool _threaded;                          // this run advances on the simulation thread
+        private volatile bool _renderAsked;              // [per-kilit] a frame wants the poses published (World/WorldScene.cs)
+
+        /// <summary>
+        /// [per-kilit] The poses, ports and wings a frame of a running threaded world draws with, published by the simulation
+        /// thread (null otherwise: the frame reads the physics, under the lock); asking again has the next piece publish anew.
+        /// </summary>
+        public RobotTwin.CoreSim.Sandbox.WorldPhysics.RenderState? RenderState()
+        {
+            if (!_threaded || State != SimState.Running || Physics == null) return null;
+            _renderAsked = true;
+            return Physics.LastRender;
+        }
         private double _owed;                            // simulated seconds it is behind the wall clock (simulation thread)
         private double _threadWall;                      // wall clock at its last turn
         private double _frameWall, _frameSim;            // wall clock and simulated time at the last frame (UI)
@@ -349,6 +361,13 @@ namespace RobotWin.Studio.World
             _threadWall = now;
             if (_owed < 1e-4 * Speed) return false;
             _owed -= Advance(_owed, Stopwatch.StartNew(), maxWall);
+            if (_renderAsked)
+            {
+                // [per-kilit] a frame asked: the poses it draws with, taken here while the world is ours anyway
+                _renderAsked = false;
+                Physics?.PublishRender();
+            }
+
             return _owed >= 1e-4 * Speed && State == SimState.Running && _haltedOnThread == null && !_stopOnThread;
         }
 

@@ -60,9 +60,14 @@ namespace RobotWin.Studio.World
             Func<Vec3, Vec3> wind;
             if (runtime != null)
             {
-                wind = runtime.WindAt;
                 _sdkNext = now.AddMilliseconds(100);
                 _sdkSignature = string.Empty;
+                // [per-kilit] the live wind read at the points the model shows it, the model built after the frame's gate
+                var taken = new Dictionary<(double, double, double), Vec3>();
+                foreach (var p in WindPoints(world)) taken[(p.X, p.Y, p.Z)] = runtime.WindAt(p);
+                _windTaken = (world, taken);
+                if (!_inFrame) BuildWind();
+                return;
             }
             else
             {
@@ -77,29 +82,81 @@ namespace RobotWin.Studio.World
             _sdkLayer.Content = BuildWindModel(world, wind);
         }
 
+        private (RobotTwin.CoreSim.Sandbox.WorldDocument World, Dictionary<(double, double, double), Vec3> Wind)? _windTaken;
+
+        /// <summary>[per-kilit] The wind model of what <see cref="SdkFrame"/> read from the run, built without the gate.</summary>
+        private void BuildWind()
+        {
+            if (_windTaken is not { } t) return;
+            _windTaken = null;
+            _sdkLayer.Content = BuildWindModel(t.World, p => t.Wind.TryGetValue((p.X, p.Y, p.Z), out var v) ? v : default);
+        }
+
+        /// <summary>The arrow grid over the floor: its cells and the height the arrows stand at.</summary>
+        private readonly record struct WindGrid(double W, double D, int Nx, int Ny, double Cell, double Height, double Size)
+        {
+            public static WindGrid Of(RobotTwin.CoreSim.Sandbox.WorldDocument world)
+            {
+                var env = world.Environment;
+                double w = Math.Max(0.5, env.Width), d = Math.Max(0.5, env.Depth);
+                double size = Math.Max(w, d);
+                int nx = Math.Max(3, Math.Min(9, (int)Math.Round(w / size * 8))), ny = Math.Max(3, Math.Min(9, (int)Math.Round(d / size * 8)));
+                return new WindGrid(w, d, nx, ny, Math.Min(w / nx, d / ny), Math.Min(0.6, Math.Max(0.08, size * 0.04)), size);
+            }
+
+            public Vec3 At(int i, int j) => new Vec3(-W / 2 + (i + 0.5) * W / Nx, -D / 2 + (j + 0.5) * D / Ny, Height);
+        }
+
+        /// <summary>[per-kilit] Every point <see cref="BuildWindModel"/> asks the wind at: the grid, the fans' centre lines, the sock's top.</summary>
+        private static List<Vec3> WindPoints(RobotTwin.CoreSim.Sandbox.WorldDocument world)
+        {
+            var grid = WindGrid.Of(world);
+            var points = new List<Vec3>(grid.Nx * grid.Ny + 8);
+            for (int i = 0; i < grid.Nx; i++)
+                for (int j = 0; j < grid.Ny; j++) points.Add(grid.At(i, j));
+            foreach (var f in world.Sdk.Fields.Where(f => f.Enabled && (f.Kind ?? string.Empty).ToLowerInvariant() == "fan"))
+                for (int k = 0; k < FanArrows; k++) points.Add(FanPoint(f, k, out _));
+            points.Add(SockTop(world, grid.Size));
+            return points;
+        }
+
         private Model3DGroup BuildWindModel(RobotTwin.CoreSim.Sandbox.WorldDocument world, Func<Vec3, Vec3> wind)
         {
             var g = new Model3DGroup();
-            var env = world.Environment;
-            double w = Math.Max(0.5, env.Width), d = Math.Max(0.5, env.Depth);
-            double size = Math.Max(w, d);
-            int nx = Math.Max(3, Math.Min(9, (int)Math.Round(w / size * 8))), ny = Math.Max(3, Math.Min(9, (int)Math.Round(d / size * 8)));
-            double cell = Math.Min(w / nx, d / ny);
-            double height = Math.Min(0.6, Math.Max(0.08, size * 0.04));
+            var grid = WindGrid.Of(world);
             var arrowMat = M.Matte(WindArrow);
             bool any = false;
-            for (int i = 0; i < nx; i++)
+            for (int i = 0; i < grid.Nx; i++)
             {
-                for (int j = 0; j < ny; j++)
+                for (int j = 0; j < grid.Ny; j++)
                 {
-                    var p = new Vec3(-w / 2 + (i + 0.5) * w / nx, -d / 2 + (j + 0.5) * d / ny, height);
-                    any |= AddArrow(g, p, wind(p), cell, arrowMat);
+                    var p = grid.At(i, j);
+                    any |= AddArrow(g, p, wind(p), grid.Cell, arrowMat);
                 }
             }
 
-            foreach (var f in world.Sdk.Fields.Where(f => f.Enabled)) AddField(g, f, wind, cell);
-            if (any || world.Sdk.Fields.Count > 0 || world.Sdk.Wind.Speed > 0) AddSock(g, world, wind, size);
+            foreach (var f in world.Sdk.Fields.Where(f => f.Enabled)) AddField(g, f, wind, grid.Cell);
+            if (any || world.Sdk.Fields.Count > 0 || world.Sdk.Wind.Speed > 0) AddSock(g, world, wind, grid.Size);
             return g;
+        }
+
+        private const int FanArrows = 4;
+
+        /// <summary>The k-th of a fan's arrows along its stream's centre line (half: the stream's half length).</summary>
+        private static Vec3 FanPoint(ForceFieldSpec f, int k, out double half)
+        {
+            var dir = f.Direction;
+            var dl = f.Orientation.InverseRotate(dir);
+            half = Math.Abs(dl.X) * f.SizeX / 2 + Math.Abs(dl.Y) * f.SizeY / 2 + Math.Abs(dl.Z) * f.SizeZ / 2;
+            return f.Center + dir * (-half + (k + 0.5) * 2 * half / FanArrows);
+        }
+
+        private static double SockHeight(double size) => Math.Min(1.2, Math.Max(0.25, size * 0.12));
+
+        private static Vec3 SockTop(RobotTwin.CoreSim.Sandbox.WorldDocument world, double size)
+        {
+            double h = SockHeight(size);
+            return new Vec3(world.Environment.Width / 2 - h * 0.4, world.Environment.Depth / 2 - h * 0.4, h);
         }
 
         /// <summary>An arrow at p along the wind; length grows with speed up to one cell at 10 m/s.</summary>
@@ -151,12 +208,12 @@ namespace RobotWin.Studio.World
         /// <summary>Wind sock on a pole in the far corner: points downwind, rises with speed (full at ~7 m/s).</summary>
         private static void AddSock(Model3DGroup g, RobotTwin.CoreSim.Sandbox.WorldDocument world, Func<Vec3, Vec3> wind, double size)
         {
-            var env = world.Environment;
-            double h = Math.Min(1.2, Math.Max(0.25, size * 0.12));
-            var foot = new Point3D(env.Width / 2 - h * 0.4, env.Depth / 2 - h * 0.4, 0);
-            var top = new Point3D(foot.X, foot.Y, h);
+            double h = SockHeight(size);
+            var at = SockTop(world, size);
+            var foot = new Point3D(at.X, at.Y, 0);
+            var top = new Point3D(at.X, at.Y, at.Z);
             g.Children.Add(new GeometryModel3D(Edge(foot, top, h * 0.012), M.Matte(Pole)));
-            var v = wind(new Vec3(top.X, top.Y, top.Z));
+            var v = wind(at);
             var horiz = new Vector3D(v.X, v.Y, 0);
             double speed = horiz.Length;
             if (speed < 1e-6) horiz = new Vector3D(1, 0, 0);
@@ -212,12 +269,9 @@ namespace RobotWin.Studio.World
                 case "fan":
                 {
                     // Arrows along the stream's centre line show its speed decaying downstream.
-                    var dir = f.Direction;
-                    var dl = f.Orientation.InverseRotate(dir);
-                    double half = Math.Abs(dl.X) * f.SizeX / 2 + Math.Abs(dl.Y) * f.SizeY / 2 + Math.Abs(dl.Z) * f.SizeZ / 2;
-                    for (int k = 0; k < 4; k++)
+                    for (int k = 0; k < FanArrows; k++)
                     {
-                        var p = f.Center + dir * (-half + (k + 0.5) * 2 * half / 4);
+                        var p = FanPoint(f, k, out double half);
                         AddArrow(g, p, wind(p), Math.Max(cell * 0.5, half / 2.2), mat);
                     }
 
