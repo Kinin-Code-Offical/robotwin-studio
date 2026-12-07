@@ -131,7 +131,7 @@ extern "C" bool rmtInit(int pin, rmt_ch_dir_t dir, rmt_reserve_memsize_t memsize
 
 extern "C" bool rmtDeinit(int pin) {
     if (pin < 0 || pin >= 40 || !g_rmt[pin].used) return false;
-    g_rmt[pin] = RmtPin{};
+    rw::renew(g_rmt[pin]);
     return true;
 }
 

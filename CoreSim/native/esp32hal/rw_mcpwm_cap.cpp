@@ -251,7 +251,7 @@ bool mcpwm_legacy_capture(int unit, int channel, int gpio, bool pos, bool neg, u
     if (prescale > 1 && prescale % 2 != 0) return false;
     mcpwm_cap_timer_t& t = g_cap_timers[unit];
     if (!t.used) {
-        t = mcpwm_cap_timer_t{};
+        rw::renew(t);
         t.used = true;
         t.group = unit;
         t.resolution = kApbHz;
@@ -266,22 +266,18 @@ bool mcpwm_legacy_capture(int unit, int channel, int gpio, bool pos, bool neg, u
     mcpwm_cap_channel_t& c = g_cap_chans[unit][channel];
     if (c.pwm_event) cancel_event(c.pwm_event);
     cap_trace("TRACE legacy unit=%d ch=%d gpio=%d pos=%d neg=%d prescale=%u", unit, channel, gpio, (int)pos, (int)neg, (unsigned)prescale);
-    c = mcpwm_cap_channel_t{};
+    rw::renew(c);
     c.used = true;
     c.timer = &t;
     c.id = channel;
     c.gpio = gpio;
-    cap_trace("TRACE A gpio=%d mem=%d", c.gpio, *(volatile int*)&c.gpio);
     c.pos = pos;
     c.neg = neg;
     c.prescale = prescale;
-    cap_trace("TRACE B gpio=%d mem=%d", c.gpio, *(volatile int*)&c.gpio);
     c.level = gpio >= 0 ? hal_pin_level(gpio) : -1;
-    cap_trace("TRACE C gpio=%d mem=%d level=%d", c.gpio, *(volatile int*)&c.gpio, c.level);
     c.legacy = fn;
     c.legacy_user = user;
     c.enabled = true;
-    cap_trace("TRACE D gpio=%d mem=%d", c.gpio, *(volatile int*)&c.gpio);
     adopt_pin_pwm(c);
     cap_trace("TRACE legacy set index=%d used=%d gpio=%d enabled=%d pwm=%g size=%d", (int)(&c - &g_cap_chans[0][0]), (int)c.used, c.gpio, (int)c.enabled, c.pwm_freq, (int)sizeof(mcpwm_cap_channel_t));
     return true;
@@ -327,7 +323,7 @@ extern "C" esp_err_t mcpwm_new_capture_timer(const mcpwm_capture_timer_config_t*
         return ESP_ERR_NOT_FOUND;
     }
 
-    t = mcpwm_cap_timer_t{};
+    rw::renew(t);
     t.used = true;
     t.group = config->group_id;
     t.resolution = kApbHz;   // the classic ESP32's capture timer runs on the APB clock itself
@@ -454,7 +450,7 @@ extern "C" esp_err_t mcpwm_new_capture_channel(mcpwm_cap_timer_handle_t cap_time
         return ESP_ERR_NOT_FOUND;
     }
 
-    *chan = mcpwm_cap_channel_t{};
+    rw::renew(*chan);
     chan->used = true;
     chan->timer = cap_timer;
     chan->id = id;

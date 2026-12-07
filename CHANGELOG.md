@@ -165,6 +165,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **ESP32 capture on Windows on ARM:** the legacy MCPWM driver's capture channel saw no edge on an ARM64 machine. MSVC's ARM64 optimiser moved the stores that set a record's fields after `x = T{};` ahead of the zeroing, which then wiped them (the channel lost its GPIO). The fast mode's HAL now resets its records through a call the optimiser cannot reorder; the whole HAL, built for ARM64, was scanned for the pattern.
 - **A ray of light through glass kept its place:** past a clear pane the next segment started where the ray's own direction took it; a direction a little longer than one put it up to 10 µm behind the surface. A direction is now made unit first (unit ones unchanged).
 - **A fillet after a hole or a pocket:** filleting a part's edges after a boolean cut short at the corners (the boolean's triangles put the fillet's ends on a diagonal); the faces by the corners are made whole first, so the fillet removes what it should.
 - **FBD with one-line declarations:** a function block diagram whose variables were declared on one line (VAR a : BOOL; b : INT; END_VAR) did not find their types and failed to compile.

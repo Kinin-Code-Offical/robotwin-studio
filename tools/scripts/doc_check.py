@@ -129,6 +129,10 @@ def roadmap_problems():
             out.append(f"docs/_data/yol_haritasi.yml:{no}: item `{item_id}` has no baslik")
 
     for no, line in enumerate(lines, 1):
+        # a value in single quotes writes its own apostrophe twice: a lone one ends the value and the site loses the file
+        m = re.match(r"^\s*(?:- )?\w+: '(.*)'\s*$", line)
+        if m and re.search(r"(?<!')'(?!')", m.group(1).replace("''", "")):
+            out.append(f"docs/_data/yol_haritasi.yml:{no}: a lone ' inside a single-quoted value (write it '')")
         m = re.match(r"^  - id: (\S+)\s*$", line)
         if m:
             close(no)

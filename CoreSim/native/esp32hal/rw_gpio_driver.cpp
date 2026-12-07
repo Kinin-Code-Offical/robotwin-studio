@@ -99,7 +99,7 @@ extern "C" esp_err_t gpio_config(const gpio_config_t* config) {
 extern "C" esp_err_t gpio_reset_pin(gpio_num_t gpio_num) {
     if (!valid(gpio_num, "gpio_reset_pin", 830)) return ESP_ERR_INVALID_ARG;
     detachInterrupt((uint8_t)gpio_num);
-    g_conf[gpio_num] = GpioConf{};
+    rw::renew(g_conf[gpio_num]);
     g_conf[gpio_num].pull_up = true;   // the reset state: input disabled, output disabled, pull-up on
     apply(gpio_num);
     return ESP_OK;

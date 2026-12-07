@@ -145,7 +145,7 @@ namespace rw {
 
 void hal_pcnt_reset() {
     memset(g_units, 0, sizeof g_units);
-    for (auto& p : g_pwm) p = PwmOut{};
+    for (auto& p : g_pwm) rw::renew(p);
     g_head = g_tail = 0;
 }
 
@@ -263,7 +263,7 @@ extern "C" esp_err_t pcnt_new_unit(const pcnt_unit_config_t* config, pcnt_unit_h
 
     for (auto& u : g_units) {
         if (u.used) continue;
-        u = pcnt_unit_t{};
+        rw::renew(u);
         u.used = true;
         u.low = config->low_limit;
         u.high = config->high_limit;
@@ -289,7 +289,7 @@ extern "C" esp_err_t pcnt_del_unit(pcnt_unit_handle_t unit) {
             return ESP_ERR_INVALID_STATE;
         }
 
-    *unit = pcnt_unit_t{};
+    rw::renew(*unit);
     return ESP_OK;
 }
 
@@ -441,7 +441,7 @@ extern "C" esp_err_t pcnt_new_channel(pcnt_unit_handle_t unit, const pcnt_chan_c
     for (int c = 0; c < 2; c++) {
         if (unit->chan_used[c]) continue;
         pcnt_chan_t& ch = unit->chans[c];
-        ch = pcnt_chan_t{};
+        rw::renew(ch);
         ch.unit = unit;
         ch.edge_gpio = config->edge_gpio_num;
         ch.level_gpio = config->level_gpio_num;
@@ -471,7 +471,7 @@ extern "C" esp_err_t pcnt_del_channel(pcnt_channel_handle_t chan) {
     }
 
     unit->chan_used[chan - unit->chans] = false;
-    *chan = pcnt_chan_t{};
+    rw::renew(*chan);
     return ESP_OK;
 }
 

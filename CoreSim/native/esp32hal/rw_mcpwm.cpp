@@ -447,7 +447,7 @@ namespace rw {
 static mcpwm_oper_t& legacy_oper(int unit, int timer) {
     mcpwm_oper_t& op = g_opers[unit][timer];
     if (!op.used) {
-        op = mcpwm_oper_t{};
+        rw::renew(op);
         op.used = true;
         op.group = unit;
         for (int i = 0; i < 2; i++) {
@@ -468,7 +468,7 @@ static mcpwm_oper_t& legacy_oper(int unit, int timer) {
 void mcpwm_legacy_config(int unit, int timer, uint32_t resolution, int count_mode, uint32_t period_ticks) {
     mcpwm_timer_t& t = g_timers[unit][timer];
     if (!t.used) {
-        t = mcpwm_timer_t{};
+        rw::renew(t);
         t.used = true;
         t.group = unit;
     }
@@ -571,7 +571,7 @@ extern "C" esp_err_t mcpwm_new_timer(const mcpwm_timer_config_t* config, mcpwm_t
 
     for (auto& t : g_timers[config->group_id]) {
         if (t.used) continue;
-        t = mcpwm_timer_t{};
+        rw::renew(t);
         t.used = true;
         t.group = config->group_id;
         t.resolution = config->resolution_hz;
@@ -594,7 +594,7 @@ extern "C" esp_err_t mcpwm_del_timer(mcpwm_timer_handle_t timer) {
     }
 
     int group = timer->group;
-    *timer = mcpwm_timer_t{};
+    rw::renew(*timer);
     update(group);
     return ESP_OK;
 }
@@ -683,7 +683,7 @@ extern "C" esp_err_t mcpwm_new_operator(const mcpwm_operator_config_t* config, m
     if (!config || !ret_oper || config->group_id < 0 || config->group_id > 1) return ESP_ERR_INVALID_ARG;
     for (auto& op : g_opers[config->group_id]) {
         if (op.used) continue;
-        op = mcpwm_oper_t{};
+        rw::renew(op);
         op.used = true;
         op.group = config->group_id;
         *ret_oper = &op;
@@ -706,7 +706,7 @@ extern "C" esp_err_t mcpwm_del_operator(mcpwm_oper_handle_t oper) {
             mcpwm_log("mcpwm_del_operator", 173, "generator still in working");
             return ESP_ERR_INVALID_STATE;
         }
-    *oper = mcpwm_oper_t{};
+    rw::renew(*oper);
     return ESP_OK;
 }
 
@@ -727,7 +727,7 @@ extern "C" esp_err_t mcpwm_new_comparator(mcpwm_oper_handle_t oper, const mcpwm_
     if (!oper || !oper->used || !ret_cmpr) return ESP_ERR_INVALID_ARG;
     for (auto& c : oper->cmprs) {
         if (c.used) continue;
-        c = mcpwm_cmpr_t{};
+        rw::renew(c);
         c.oper = oper;
         c.used = true;
         *ret_cmpr = &c;
@@ -787,7 +787,7 @@ extern "C" esp_err_t mcpwm_new_generator(mcpwm_oper_handle_t oper, const mcpwm_g
     for (int i = 0; i < 2; i++) {
         mcpwm_gen_t& g = oper->gens[i];
         if (g.used) continue;
-        g = mcpwm_gen_t{};
+        rw::renew(g);
         g.oper = oper;
         g.used = true;
         g.id = i;
@@ -998,7 +998,7 @@ extern "C" esp_err_t mcpwm_new_gpio_fault(const mcpwm_gpio_fault_config_t* confi
     for (int i = 0; i < 3; i++) {
         mcpwm_fault_t& f = g_faults[config->group_id][i];
         if (f.used) continue;
-        f = mcpwm_fault_t{};
+        rw::renew(f);
         f.used = true;
         f.group = config->group_id;
         f.gpio = config->gpio_num;
@@ -1023,7 +1023,7 @@ extern "C" esp_err_t mcpwm_new_soft_fault(const mcpwm_soft_fault_config_t* confi
     if (!config || !ret_fault) return ESP_ERR_INVALID_ARG;
     for (auto& f : g_soft_faults) {
         if (f.used) continue;
-        f = mcpwm_fault_t{};
+        rw::renew(f);
         f.used = true;
         f.group = -1;
         f.soft = true;
@@ -1193,7 +1193,7 @@ void sync_fire(mcpwm_sync_t* s, double at_ns, int depth) {
 mcpwm_sync_t* new_sync() {
     for (auto& s : g_syncs)
         if (!s.used) {
-            s = mcpwm_sync_t{};
+            rw::renew(s);
             s.used = true;
             s.gpio = -1;
             s.event = MCPWM_TIMER_EVENT_INVALID;
@@ -1311,7 +1311,7 @@ extern "C" esp_err_t mcpwm_del_sync_src(mcpwm_sync_handle_t sync) {
             if (t.sync_in == sync) t.sync_in = nullptr;
         }
 
-    *sync = mcpwm_sync_t{};
+    rw::renew(*sync);
     return ESP_OK;
 }
 

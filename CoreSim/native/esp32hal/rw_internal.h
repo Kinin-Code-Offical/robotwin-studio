@@ -7,7 +7,20 @@
 #include <time.h>
 #include "rw_host_api.h"
 
+#if defined(_MSC_VER)
+#define RW_NOINLINE __declspec(noinline)
+#else
+#define RW_NOINLINE __attribute__((noinline))
+#endif
+
 namespace rw {
+
+/* [kurulum-arm64] Sets a record back to its defaults before its fields are set again. MSVC's ARM64 optimiser (19.44 and
+   19.52, /O2) schedules the field stores that follow `x = T{};` ahead of the zeroing's 32-byte `stp q, q`, which then
+   wipes them: a capture channel lost its GPIO and saw no edge. A compiler fence does not stop it; a call does. */
+template <class T> RW_NOINLINE void renew(T& x) {
+    x = T{};
+}
 
 extern rw_host_api api;
 extern rw_config config;
