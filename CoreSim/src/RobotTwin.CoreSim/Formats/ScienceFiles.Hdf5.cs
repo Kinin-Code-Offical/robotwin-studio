@@ -15,11 +15,18 @@ namespace RobotTwin.CoreSim.Formats
         /// string attributes on the root, a "unit:name" entry as the dataset's own "unit". Version 2 superblock, version 2
         /// object headers with compact links (HDF5 1.8 and later read it), each with its Jenkins lookup3 checksum.
         /// </summary>
-        public static byte[] Hdf5(IReadOnlyList<(string Name, double[] Values)> columns, IReadOnlyDictionary<string, string> metadata)
+        public static byte[] Hdf5(IReadOnlyList<(string Name, double[] Values)> columns, IReadOnlyDictionary<string, string> metadata) =>
+            Hdf5Arrays(columns.Select(c => (c.Name, (Array)c.Values, new[] { c.Values.Length })).ToList(), metadata);
+
+        /// <summary>
+        /// [sentetik-veri] An HDF5 file of named arrays of any shape (C order): bytes as uint8, ushorts as uint16, floats as
+        /// float32, doubles as float64; names and metadata as <see cref="Hdf5(IReadOnlyList{ValueTuple{string, double[]}}, IReadOnlyDictionary{string, string})"/>.
+        /// </summary>
+        public static byte[] Hdf5Arrays(IReadOnlyList<(string Name, Array Data, int[] Shape)> arrays, IReadOnlyDictionary<string, string> metadata)
         {
             var root = new H5Group();
             foreach (var kv in metadata.Where(kv => !kv.Key.StartsWith("unit:", StringComparison.Ordinal))) root.Attributes.Add((kv.Key, kv.Value));
-            foreach (var (name, values) in columns)
+            foreach (var (name, values, shape) in arrays)
             {
                 var parts = name.Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries);
                 if (parts.Length == 0) parts = new[] { "_" };
@@ -35,7 +42,7 @@ namespace RobotTwin.CoreSim.Formats
                     g = next;
                 }
 
-                var ds = new H5Dataset(values);
+                var ds = new H5Dataset(values, shape);
                 if (metadata.TryGetValue("unit:" + name, out var unit)) ds.Attributes.Add(("unit", unit));
                 string leaf = parts[parts.Length - 1];
                 while (g.Children.Any(c => c.Name == leaf)) leaf += "_";
@@ -64,7 +71,7 @@ namespace RobotTwin.CoreSim.Formats
             {
                 at = (at + 7) / 8 * 8;
                 d.DataAddress = at;
-                at += (ulong)d.Values.Length * 8;
+                at += (ulong)d.Raw.Length;
             }
 
             var file = new byte[at];
@@ -77,9 +84,7 @@ namespace RobotTwin.CoreSim.Formats
             sb.AddRange(BitConverter.GetBytes(Lookup3(sb.ToArray())));
             sb.CopyTo(file);
             foreach (var n in order) n.Header(n.Address).CopyTo(file, (int)n.Address);
-            foreach (var d in order.OfType<H5Dataset>())
-                for (int i = 0; i < d.Values.Length; i++)
-                    BitConverter.GetBytes(d.Values[i]).CopyTo(file, (int)d.DataAddress + 8 * i);
+            foreach (var d in order.OfType<H5Dataset>()) d.Raw.CopyTo(file, (int)d.DataAddress);
             return file;
         }
 
@@ -141,33 +146,60 @@ namespace RobotTwin.CoreSim.Formats
 
         private sealed class H5Dataset : H5Node
         {
-            public H5Dataset(double[] values) => Values = values;
-            public double[] Values { get; }
+            public H5Dataset(Array values, int[] shape)
+            {
+                Shape = shape;
+                Raw = new byte[Buffer.ByteLength(values)];
+                Buffer.BlockCopy(values, 0, Raw, 0, Raw.Length);
+                Type = values switch
+                {
+                    double[] => FloatType(8),
+                    float[] => FloatType(4),
+                    ushort[] => IntegerType(2),
+                    byte[] => IntegerType(1),
+                    _ => throw new ArgumentException("bytes, ushorts, floats or doubles")
+                };
+            }
+
+            public int[] Shape { get; }
+            public byte[] Raw { get; }
+            public byte[] Type { get; }
             public ulong DataAddress { get; set; }
 
             protected override IEnumerable<(int Type, byte[] Data)> Messages()
             {
-                var space = new List<byte> { 2, 1, 0, 1 };   // version 2, one dimension, no maxima, simple
-                space.AddRange(BitConverter.GetBytes((ulong)Values.Length));
+                var space = new List<byte> { 2, (byte)Shape.Length, 0, 1 };   // version 2, its rank, no maxima, simple
+                foreach (int n in Shape) space.AddRange(BitConverter.GetBytes((ulong)n));
                 yield return (1, space.ToArray());
-                yield return (3, DoubleType());
+                yield return (3, Type);
                 yield return (5, new byte[] { 3, 0x05 });   // fill value: version 3, allocated early, never written
                 var layout = new List<byte> { 3, 1 };   // version 3, contiguous
                 layout.AddRange(BitConverter.GetBytes(DataAddress));
-                layout.AddRange(BitConverter.GetBytes((ulong)Values.Length * 8));
+                layout.AddRange(BitConverter.GetBytes((ulong)Raw.Length));
                 yield return (8, layout.ToArray());
             }
         }
 
-        /// <summary>IEEE 754 double, little-endian: class 1 version 1, sign at bit 63, exponent 52 + 11 bits biased 1023, mantissa 52 bits.</summary>
-        private static byte[] DoubleType()
+        /// <summary>IEEE 754 little-endian, double or single: class 1 version 1, the sign at the top bit, the exponent biased.</summary>
+        private static byte[] FloatType(int size)
         {
-            var t = new List<byte> { 0x11, 0x20, 63, 0 };
-            t.AddRange(BitConverter.GetBytes(8u));
+            bool d = size == 8;
+            var t = new List<byte> { 0x11, 0x20, (byte)(d ? 63 : 31), 0 };
+            t.AddRange(BitConverter.GetBytes((uint)size));
             t.AddRange(BitConverter.GetBytes((ushort)0));
-            t.AddRange(BitConverter.GetBytes((ushort)64));
-            t.AddRange(new byte[] { 52, 11, 0, 52 });
-            t.AddRange(BitConverter.GetBytes(1023u));
+            t.AddRange(BitConverter.GetBytes((ushort)(8 * size)));
+            t.AddRange(d ? new byte[] { 52, 11, 0, 52 } : new byte[] { 23, 8, 0, 23 });
+            t.AddRange(BitConverter.GetBytes(d ? 1023u : 127u));
+            return t.ToArray();
+        }
+
+        /// <summary>An unsigned little-endian integer: class 0 version 1.</summary>
+        private static byte[] IntegerType(int size)
+        {
+            var t = new List<byte> { 0x10, 0, 0, 0 };
+            t.AddRange(BitConverter.GetBytes((uint)size));
+            t.AddRange(BitConverter.GetBytes((ushort)0));
+            t.AddRange(BitConverter.GetBytes((ushort)(8 * size)));
             return t.ToArray();
         }
 

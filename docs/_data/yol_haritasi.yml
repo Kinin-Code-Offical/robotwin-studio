@@ -5986,12 +5986,12 @@ asamalar:
     ayrinti: 'Nesne tespiti, bölütleme, 6B poz, derinlik, robot kontrolü, arıza tespiti, görsel gezinme, kavrama ve fizik tahmini için veri; COCO, YOLO, NumPy, HDF5, Parquet, ROS bag; ışık, kamera, malzeme ve gürültü projeyi değiştirmeden rastgeleleşir.'
     alan: AI ajanları
     oncelik: P3
-    durum: kismen
-    tarih: 2026-12-06
-    kanit: CoreSim/src/RobotTwin.CoreSim/Automation/ApiSession.Dataset.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/DatasetTests.cs
+    durum: bitti
+    tarih: 2026-12-07
+    kanit: CoreSim/src/RobotTwin.CoreSim/Automation/ApiSession.Dataset.cs, CoreSim/src/RobotTwin.CoreSim/Automation/ApiSession.DatasetLabels.cs, CoreSim/src/RobotTwin.CoreSim/Formats/RosBag2.cs, CoreSim/src/RobotTwin.CoreSim/Formats/ScienceFiles.Hdf5.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/DatasetTests.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/DatasetLabelsTests.cs
     kim: Test ve API oturumu
     dis: 'AI 21'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı. 6 Aralık: dataset.generate: COCO, YOLO, NumPy; kamera, ışık, renk ve gürültü rastgeleleştirmesi, dünya değişmeden; kutular örnek maskelerinin sınırları. Kalan: 6B poz, kavrama ve fizik tahmini etiketleri; HDF5, Parquet ve ROS bag çıktıları (buyuk-veri yazıcılarıyla).'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı. 6 Aralık: dataset.generate: COCO, YOLO, NumPy; kamera, ışık, renk ve gürültü rastgeleleştirmesi, dünya değişmeden; kutular örnek maskelerinin sınırları. Kalan: 6B poz, kavrama ve fizik tahmini etiketleri; HDF5, Parquet ve ROS bag çıktıları (buyuk-veri yazıcılarıyla). 7 Aralık (Test ve API oturumu): 6B poz (OpenCV kamera eksenleri, K, nesnenin çerçevesi ve katının o çerçevedeki yeri), paralel tutucu kavramaları, fizik tahmini (dünyanın kopyası ileri koşturulur); HDF5 (N boyutlu diziler), Parquet (kutu başına satır), ROS 2 bag (MCAP, CDR Image ve CameraInfo). Köşeler pozdan maskeye 1 piksel, kavrama genişlikleri kutunun ölçüleri, düşüş ½gt²''ye %1,1; h5py, pyarrow, rosbags okudu (DatasetLabelsTests). Bitti.'
   - id: render-kamera-kalan
     baslik: 'Başsız render: çok çekirdekte çizim ve patlatılmış görünüm'
     ayrinti: 'Işın kamerası resmi çekirdeklerde parça parça çizer; render.frame montajı patlatılmış gösterir (koşunun gövdelerini oynatmadan bir sahne kopyasıyla).'

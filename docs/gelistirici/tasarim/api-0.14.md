@@ -417,7 +417,7 @@ Durum: yapıldı (6 Aralık). Çekme yapısal çözücünün kendi iki doğrulu 
 
 ### Sentetik eğitim verisi üretimi {#sentetik-veri}
 
-Durum: kısmen (6 Aralık). Yapılan: rgb, derinlik, örnek maskesi ve kutular; COCO, YOLO, NumPy. Kalan: 6B poz, kavrama, fizik tahmini etiketleri; HDF5, Parquet, ROS bag.
+Durum: yapıldı (7 Aralık). rgb, derinlik, örnek maskesi, kutular, 6B poz, kavrama ve fizik tahmini; COCO, YOLO, NumPy, HDF5, Parquet, ROS 2 bag. Poz nesnenin kendi çerçevesinde (world.describe'ınki); katının o çerçevedeki yeri `objects[].shape`. Kavrama paralel tutucu için katının yüz çiftlerinden; fizik tahmini dünyanın kopyası `predict_s` ileri koşturularak. ROS bag ROS 2 biçiminde (MCAP + metadata.yaml), ROS 1 değil. Doğrulama: kutunun köşeleri poz ve K'dan maskenin sınırlarına 1 piksel; kavrama genişlikleri kutunun ölçüleri; havadaki kutu ½gt²'ye %1,1; h5py, pyarrow ve rosbags dosyaları okudu, torbadaki örnek resmi HDF5'tekiyle aynı.
 
 `dataset.generate {camera, frames, randomize: {light, camera_pose, materials, noise}, outputs: [rgb, depth, instance, boxes, pose6d], format: coco|yolo|numpy|hdf5|parquet, path}`.
 Rastgeleleştirme projeyi değiştirmez (her karede kopya sahne). Test: COCO JSON'un kutuları instance maskelerinin sınırlarıyla aynı;
