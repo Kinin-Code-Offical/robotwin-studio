@@ -163,7 +163,8 @@ namespace RobotWin.Studio.World
             {
                 try
                 {
-                    Physics = WorldPhysics.Build(world, geometry, Circuit);
+                    using (RobotTwin.CoreSim.Sdk.WorldSdkRuntime.IsolationScope(CodeTrust.IsolateScripts(Workspace.Current.FilePath)))   // [e-ayri-surec]
+                        Physics = WorldPhysics.Build(world, geometry, Circuit);
                     Physics.Fast = _fast;   // [h13]
                     Mark("fizik");
                     // Parts that start inside each other would be pushed apart violently: say which ones.

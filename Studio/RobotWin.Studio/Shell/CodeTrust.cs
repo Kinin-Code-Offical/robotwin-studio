@@ -31,9 +31,21 @@ namespace RobotWin.Studio.Shell
             return found;
         }
 
-        /// <summary>The code a world would run on this PC: its enabled C# scripts.</summary>
+        /// <summary>
+        /// The code a world would run on this PC: its enabled C# scripts. [e-ayri-surec] None when they can run in a process of
+        /// their own (the app's script host is here): a file from elsewhere then runs its scripts apart, without asking.
+        /// </summary>
         public static List<string> CodeIn(WorldDocument world) =>
-            world.Sdk.Scripts.Where(s => s.Enabled).Select(s => Lang.T("C# betiği: ") + s.Name).ToList();
+            RobotTwin.CoreSim.Fmi.SandboxedFmuInstance.FindHost() != null
+                ? new List<string>()
+                : world.Sdk.Scripts.Where(s => s.Enabled).Select(s => Lang.T("C# betiği: ") + s.Name).ToList();
+
+        /// <summary>
+        /// [e-ayri-surec] Whether a world's C# scripts run in a process of their own: always when the setting says so, else for a
+        /// file from elsewhere that was not trusted.
+        /// </summary>
+        public static bool IsolateScripts(string? path) =>
+            AppSettings.Current.ScriptsIsolated || path != null && !Trusted.Contains(path) && ZoneMark.FromElsewhere(path);
 
         /// <summary>
         /// [isolation] Before a run: whether this file's ESP32 sketches may fall back to less than their sandbox (its own

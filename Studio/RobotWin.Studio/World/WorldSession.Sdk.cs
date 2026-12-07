@@ -56,6 +56,13 @@ namespace RobotWin.Studio.World
             foreach (var e in sdk.DrainEvents())
             {
                 var kind = e.Level == SdkEventLevel.Error ? AnalogEventKind.Failure : e.Level == SdkEventLevel.Warning ? AnalogEventKind.Warning : AnalogEventKind.StateChange;
+                if (e.Code == RobotTwin.CoreSim.EventCodes.ScriptIsolationFailed)
+                {
+                    // [e-ayri-surec] the scripts could not have their own process and do not run: the run's fault list says so
+                    RaiseFault(e.Time, string.Empty, "betikler", RobotTwin.CoreSim.Automation.FaultArea.Solver, e.Message, false);
+                    continue;
+                }
+
                 AddLog(new SimLogEntry(e.Time, e.Source, e.Message, kind));
             }
         }

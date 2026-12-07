@@ -69,6 +69,9 @@ namespace RobotWin.Studio.Shell
         /// <summary>[perf] Live simulations advance on their own thread (Simulation/SimThread.cs); off: inside the UI's frames.</summary>
         public bool SimulationThread { get; set; } = true;
 
+        /// <summary>[e-ayri-surec] Every world's C# scripts in a process of their own; off: only those of a file from elsewhere.</summary>
+        public bool ScriptsIsolated { get; set; }
+
         /// <summary>Gravity of new worlds (m/s²).</summary>
         public double WorldGravity { get; set; } = 9.81;
 

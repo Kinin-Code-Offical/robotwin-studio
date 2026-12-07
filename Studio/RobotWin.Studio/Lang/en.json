@@ -3421,6 +3421,7 @@
   "Hava akışı (3B, zamanla)": "Airflow (3D, over time)",
   "Hava akışı kararsız oldu ve durduruldu (sayısal taşma); daha düşük doğrulukla ya da daha kısa sürede deneyin.": "The airflow became unstable and was stopped (numerical overflow); try a lower accuracy or a shorter duration.",
   "Hesap aygıtı": "Compute device",
+  "C# betikleri ayrı süreçte": "C# scripts in a process of their own",
   "Hava akışı yok: dünyada rüzgâr yok ve kayıt boyunca hiçbir parça hareket etmiyor.": "No airflow: there is no wind in the world and no part moves during the recording.",
   "Hava ayarı kaldırıldı": "Air setting removed",
   "Hava hızı (m/s)": "Air speed (m/s)",

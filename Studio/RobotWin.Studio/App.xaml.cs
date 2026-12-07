@@ -38,11 +38,14 @@ namespace RobotWin.Studio
             base.OnStartup(e);
             // [fmu-ayri] The app is its own FMU host: an FMU runs in a copy of it started with --fmu-sandbox, which serves it over
             // its standard streams as RobotWin.Headless does, and exits; no window, no profile, nothing else loaded
-            if (e.Args.Contains("--fmu-sandbox"))
+            if (e.Args.Contains("--fmu-sandbox") || e.Args.Contains("--script-sandbox"))
             {
-                RobotTwin.CoreSim.Fmi.FmuInstance.Isolate = false;
+                // [e-ayri-surec] someone else's code runs at low integrity when asked: it cannot write the user's files
+                if (e.Args.Contains("--low") && !RobotTwin.CoreSim.Fmi.SandboxSecurity.LowerSelf()) Console.Error.WriteLine("could not lower the process's integrity");
                 var input = new System.IO.StreamReader(Console.OpenStandardInput(), new System.Text.UTF8Encoding(false));
                 var output = new System.IO.StreamWriter(Console.OpenStandardOutput(), new System.Text.UTF8Encoding(false));
+                if (e.Args.Contains("--script-sandbox")) Environment.Exit(RobotTwin.CoreSim.Sdk.Scripting.ScriptSandboxHost.Serve(input, output));   // [e-ayri-surec] a world's C# scripts
+                RobotTwin.CoreSim.Fmi.FmuInstance.Isolate = false;
                 Environment.Exit(RobotTwin.CoreSim.Fmi.FmuSandboxHost.Serve(input, output));
             }
 

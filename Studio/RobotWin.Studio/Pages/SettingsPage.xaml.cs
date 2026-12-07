@@ -204,6 +204,7 @@ namespace RobotWin.Studio.Pages
                     S.ComputeDevice = v;
                     if (_defaults == null) RobotTwin.CoreSim.Compute.GpuCompute.Preference = Render.GpuComputeDevice.PreferenceOf(v);
                 }));
+                c.Children.Add(Toggle("C# betikleri ayrı süreçte", S.ScriptsIsolated, v => S.ScriptsIsolated = v));   // [e-ayri-surec]
                 c.Children.Add(Toggle("Simülasyonu ayrı iş parçacığında çalıştır", S.SimulationThread, v => S.SimulationThread = v,
                     "Açıkken simülasyon kendi işlemci çekirdeğinde ilerler: ağır dünyalar daha hızlı koşar, pencere akıcı kalır. Kapalıyken arayüzün karelerinin içinde ilerler. Bir sonraki başlatmada geçerli olur."));
             });
