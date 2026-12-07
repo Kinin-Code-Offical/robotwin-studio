@@ -127,6 +127,53 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             Assert.InRange(k2b / scale, kii - 0.015, kii + 0.015);
         }
 
+        /// <summary>
+        /// [kirilma-mekanigi] Mode III: a cracked square whose edges are moved along the front as Williams' antiplane field
+        /// (u3 = 2K_III/μ·√(r/2π)·sin(θ/2), nothing in the plane), the inside found (Laplace's equation for u3, the faces' shear
+        /// taken by the held in-plane components), gives K_III back and no K_I or K_II.
+        /// </summary>
+        [Theory]
+        [InlineData(1.0)]
+        [InlineData(-0.6)]
+        public void ACrackedSquareTornAsWilliamsFieldGivesItsKIIIBack(double kiii)
+        {
+            const double l = 1, t = 0.05, e = 200e9, nu = 0.3, scale = 1e6;
+            const int cells = 40;
+            double cell = 2 * l / cells, mu = e / (2 * (1 + nu));
+            var mesh = TetMesh.Box(new Vec3(-l, -l, 0), new Vec3(l, l, t), cells, cells, 1, 2);
+            int grid = mesh.Nodes.Count;
+            CutCrack(mesh, -l, 0);
+            var model = new ElasticModel(mesh, new StructuralMaterial { E = e, Nu = nu });
+            model.Assemble();
+            var edge = new double[model.DofCount];
+            var held = new bool[model.DofCount];
+            for (int i = 0; i < mesh.Nodes.Count; i++)
+            {
+                var p = mesh.Nodes[i];
+                held[3 * i] = held[3 * i + 1] = true;   // antiplane: nothing moves in the plane
+                bool onEdge = Math.Abs(Math.Abs(p.X) - l) < 1e-9 || Math.Abs(Math.Abs(p.Y) - l) < 1e-9;
+                if (!onEdge) continue;
+                double y = Math.Abs(p.Y) < 1e-9 && p.X < 0 ? (i >= grid ? -1e-12 : 1e-12) : p.Y;
+                edge[3 * i + 2] = CrackIntegral.WilliamsAntiplane(kiii * scale, p.X, y, mu);
+                held[3 * i + 2] = true;
+            }
+
+            var ku = new double[model.DofCount];
+            model.Stiffness!.Multiply(edge, ku);
+            var f = new double[model.DofCount];
+            for (int i = 0; i < f.Length; i++) f[i] = held[i] ? 0 : -ku[i];
+            var sol = model.Solve(f, held);
+            var u = new double[model.DofCount];
+            for (int i = 0; i < u.Length; i++) u[i] = held[i] ? edge[i] : sol.Displacement[i];
+            var (k1, k2, k3) = CrackIntegral.StressIntensitiesAll(model, u, Vec3.Zero, new Vec3(0, 0, 1), new Vec3(1, 0, 0), 2 * cell, 6 * cell, t);
+            var (_, _, k3b) = CrackIntegral.StressIntensitiesAll(model, u, Vec3.Zero, new Vec3(0, 0, 1), new Vec3(1, 0, 0), 3 * cell, 9 * cell, t);
+            _out.WriteLine($"K_III {k3 / scale:F4} ({k3b / scale:F4}), K_I {k1 / scale:F4}, K_II {k2 / scale:F4}; given {kiii} MPa√m");
+            Assert.InRange(k3 / scale, kiii - 0.015, kiii + 0.015);
+            Assert.InRange(k3b / scale, kiii - 0.015, kiii + 0.015);
+            Assert.InRange(Math.Abs(k1 / scale), 0, 0.005);
+            Assert.InRange(Math.Abs(k2 / scale), 0, 0.005);
+        }
+
         [Fact]
         public void TheWholeStripCutOpenHasTadasKAndNoSliding()
         {

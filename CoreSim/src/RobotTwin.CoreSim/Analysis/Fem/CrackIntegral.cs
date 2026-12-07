@@ -92,6 +92,17 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// </summary>
         public static (double KI, double KII) StressIntensities(ElasticModel model, double[] u, Vec3 tip, Vec3 front, Vec3 growth, double inner, double outer, double length, bool planeStrain = true)
         {
+            var (ki, kii, _) = StressIntensitiesAll(model, u, tip, front, growth, inner, outer, length, planeStrain);
+            return (ki, kii);
+        }
+
+        /// <summary>
+        /// [kirilma-mekanigi] All three modes: K_I and K_II as <see cref="StressIntensities"/>, and K_III (tearing, the faces
+        /// sliding along the front) by the interaction integral with Williams' antiplane field of unit K_III,
+        /// u3 = (2/μ)·√(r/2π)·sin(θ/2), σ13 = −sin(θ/2)/√(2πr), σ23 = cos(θ/2)/√(2πr): K_III = μ·I.
+        /// </summary>
+        public static (double KI, double KII, double KIII) StressIntensitiesAll(ElasticModel model, double[] u, Vec3 tip, Vec3 front, Vec3 growth, double inner, double outer, double length, bool planeStrain = true)
+        {
             var mesh = model.Mesh;
             var e3 = front.Normalized();
             var e1 = (growth - e3 * growth.Dot(e3)).Normalized();
@@ -119,7 +130,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             var el3 = new double[3, 3];
             var sa = new double[3, 3];
             var dua = new double[3];
-            double sumI = 0, sumII = 0;
+            double sumI = 0, sumII = 0, sumIII = 0;
             for (int e = 0; e < mesh.Elements.Count; e++)
             {
                 var el = mesh.Elements[e];
@@ -161,7 +172,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     var rel = x - tip;
                     double x1 = rel.Dot(e1), x2 = rel.Dot(e2);
                     var gqL = new[] { gq.Dot(e1), gq.Dot(e2), gq.Dot(e3) };
-                    for (int mode = 1; mode <= 2; mode++)
+                    for (int mode = 1; mode <= 3; mode++)
                     {
                         Auxiliary(mode, x1, x2, mu, kappa, nu, planeStrain, sa, dua);
                         double w12 = 0;
@@ -176,12 +187,13 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                         }
 
                         if (mode == 1) sumI += integrand * w * Math.Abs(det);
-                        else sumII += integrand * w * Math.Abs(det);
+                        else if (mode == 2) sumII += integrand * w * Math.Abs(det);
+                        else sumIII += integrand * w * Math.Abs(det);
                     }
                 }
             }
 
-            return (prime / 2 * sumI / length, prime / 2 * sumII / length);
+            return (prime / 2 * sumI / length, prime / 2 * sumII / length, mu * sumIII / length);
         }
 
         private static double Component(Vec3 v, int i) => i == 0 ? v.X : i == 1 ? v.Y : v.Z;
@@ -195,6 +207,17 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             double r = Math.Sqrt(x1 * x1 + x2 * x2), th = Math.Atan2(x2, x1);
             double c = Math.Cos(th / 2), sn = Math.Sin(th / 2), c3 = Math.Cos(1.5 * th), s3 = Math.Sin(1.5 * th);
             double f = 1 / Math.Sqrt(2 * Math.PI * r);
+            if (mode == 3)
+            {
+                // antiplane: σ13 = μ·∂u3/∂x1, σ23 = μ·∂u3/∂x2; ∂u3/∂x1 = cos θ·∂u3/∂r − sin θ/r·∂u3/∂θ = −sin(θ/2)/(μ√(2πr))
+                Array.Clear(s, 0, 9);
+                s[0, 2] = s[2, 0] = -f * sn;
+                s[1, 2] = s[2, 1] = f * c;
+                du[0] = du[1] = 0;
+                du[2] = -f * sn / mu;
+                return;
+            }
+
             double s11, s22, s12;
             // the displacement u = √(r/2π)/(2μ)·(g1(θ), g2(θ)); ∂u/∂x1 = cos θ·∂u/∂r − sin θ/r·∂u/∂θ
             double g1, g2, d1, d2;
@@ -240,6 +263,13 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             double amp = Math.Sqrt(r / (2 * Math.PI)) / (2 * mu);
             return (amp * (ki * c * (kappa - ct) + kii * sn * (kappa + 2 + ct)),
                     amp * (ki * sn * (kappa - ct) - kii * c * (kappa - 2 + ct)));
+        }
+
+        /// <summary>[kirilma-mekanigi] Williams' antiplane displacement of a mode III field: u3 = (2·K_III/μ)·√(r/2π)·sin(θ/2).</summary>
+        public static double WilliamsAntiplane(double kiii, double x1, double x2, double mu)
+        {
+            double r = Math.Sqrt(x1 * x1 + x2 * x2), th = Math.Atan2(x2, x1);
+            return 2 * kiii / mu * Math.Sqrt(r / (2 * Math.PI)) * Math.Sin(th / 2);
         }
 
         /// <summary>K_I from J in a linear elastic body: √(E'·J), E' = E/(1 − ν²) in plane strain.</summary>

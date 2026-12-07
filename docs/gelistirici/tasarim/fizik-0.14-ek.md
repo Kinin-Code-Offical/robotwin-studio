@@ -675,7 +675,7 @@ Durum: kısmen (7 Aralık). Yasalar çekirdekte; FEM'de sünme yapıldı. Analiz
 
 ## Kırılma mekaniği {#kirilma-mekanigi}
 
-Durum: kısmen (7 Aralık). Doğrusal elastik kırılma mekaniği çekirdekte; FEM'den J ve K, düz cephede; karma modda K_I ve K_II ayrı.
+Durum: kısmen (7 Aralık). Doğrusal elastik kırılma mekaniği çekirdekte; FEM'den J ve K, düz cephede; karma modda K_I, K_II ve K_III ayrı.
 
 **Model** (`Analysis/Fem/Fracture.cs`):
 
@@ -748,7 +748,7 @@ Durum: kısmen (7 Aralık). Doğrusal elastik kırılma mekaniği çekirdekte; F
 
 **Kalan.**
 
-- K_III (yırtılma modu): yardımcı alanı kolay; doğrulaması cephe boyunca sınır koşulu ister.
+- K_III (yırtılma modu): 7 Aralık'ta yapıldı. `CrackIntegral.StressIntensitiesAll` üç modu birden verir; mod III'ün yardımcı alanı Williams'ın düzlem dışı alanı (u3 = 2/μ·√(r/2π)·sin(θ/2)), K_III = μ·I. Doğrulama (`ACrackedSquareTornAsWilliamsFieldGivesItsKIIIBack`): kenarları bu alana göre çatlak boyunca kaydırılan karede düzlem içi her yerde tutulur, içte u3 Laplace'tan bulunur (yüzlerin kesmesini tutulan düzlem içi bileşenler alır); K_III 1,0024 ve −0,6014 (verilen 1 ve −0,6), iki alan aynı, K_I ve K_II sıfır.
 - Eğri cephe boyunca yerel J ve K.
 - Analizde bir parçanın çatlağının tanımlanması, ağın çatlağa göre açılması ve API'de sunulması.
 - Çatlak başlangıcının ve ilerlemesinin parçada gösterimi, hasar dağılımı.

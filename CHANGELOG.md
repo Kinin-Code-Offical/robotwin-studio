@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Mode III stress intensity (kirilma-mekanigi):** the interaction integral also gives K_III with Williams' antiplane field; a cracked square torn as that field gives K_III back within 0.3 % and no K_I or K_II.
 - **Linear bearing life (rulman-asinma):** a slider running in an LM8UU (Misumi: C 265 N for 50 km) or on a linear ball bearing joint keeps its ISO 14728-1 life, (C/P)³ × 50 km of travel under the load across its rod; world.life lists it under linear_bearings.
 - **Spectral fatigue and solder life (yorulma-omur):** Dirlik's damage from a vibration's power spectral density (with a Welch estimate from a recording) comes within 5 % of a rainflow count of a 44-minute Gaussian signal of the same spectrum, where the narrow-band formula gives twice; Engelmaier's model gives a leadless solder joint's thermal cycling life.
 - **Sand and soil template (e-toprak):** a 7 × 3 m field with strips of dry sand, damp sand and clay side by side and a heap of dry sand at the edge; the remote-control car drives across them and sinks, slips and leaves its rut as each soil says. In the app and in the headless tool and API (toprak-alani).
