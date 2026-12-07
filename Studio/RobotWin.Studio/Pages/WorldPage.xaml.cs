@@ -735,6 +735,22 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
+            if (template == "tree-step")
+            {
+                // [adaptif-adim] Pages/WorldPage.EnvironmentTree.cs: the physics step row picked, adaptive at 2 mm/s
+                var ts = WorldTemplates.Find("servo-arm") ?? WorldTemplates.All[1];
+                var stepWorld = ts.Build();
+                stepWorld.Environment.StepMode = "adaptive";
+                stepWorld.Environment.StepTolerance = 0.002;
+                _main.NewWorld(stepWorld);
+                OnShown();
+                Scene.FrameAll();
+                PickEnvironment("step");
+                string stepReport = $"inspector {Inspector.Children.Count}, picked {_envPick}";
+                if (App.SnapshotPath != null) System.IO.File.WriteAllText(System.IO.Path.ChangeExtension(App.SnapshotPath, ".txt"), stepReport);
+                return;
+            }
+
             if (template == "tree-view-state")
             {
                 // [ui-agac-gorunurluk] Pages/WorldPage.ViewState.cs

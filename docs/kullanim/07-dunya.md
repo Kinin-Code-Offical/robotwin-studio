@@ -885,6 +885,7 @@ Her nesnenin denetçisinde **Fizik** bölümü:
 **Ortam** sekmesi:
 
 - **Yerçekimi:** Dünya 9.81, Ay 1.62, Mars 3.71, Jüpiter 24.8, Sıfır yerçekimi.
+- **Fizik adımı** (sahne ağacının **Ortam** bölümünde): **Sabit** her gövdeyi aynı alt adımla yürütür (öntanımlı, sonuçlar her zamanki gibi). **Uyarlanabilir** her gövdeye kendi hata tahmininin izin verdiği alt adımı verir: çarpmadan sonra adım incelir (20 µs'ye kadar), serbest uçan bir gövde daha uzun adım atar; değen ve bağlı gövdeler en çok 0,5 ms'de kalır. **Tolerans** (mm/s) bir gövdenin bir saniyede biriktirebileceği hızdır; küçüldükçe adımlar incelir. Çalışırken performans figürleri son adımın en ince ve en kaba alt adımını ve kalan en büyük hatayı gösterir. Ayrıntı: [Mekanik](../fizik/02-mekanik.md).
 - **Ortam sıcaklığı**, **zemin genişliği / derinliği**, **zemin sürtünmesi (μ)**, **çevre duvarları**.
 - **Engel ekle** / **Engelleri temizle**.
 - Hava, rüzgâr, türbülans ve kuvvet alanları: bkz. [Fizik betikleri (SDK)](../gelistirici/SDK.md).

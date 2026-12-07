@@ -35,6 +35,10 @@ namespace RobotWin.Studio.Pages
             if (wind.Speed > 0 || Math.Abs(wind.Vertical) > 0)
                 rows.Add(("wind", Kind.Wind, Lang.T("Rüzgâr"), string.Format(CultureInfo.CurrentCulture, "{0:0.##} m/s · {1:0}°", wind.Speed, wind.DirectionDeg)));
             rows.Add(("gravity", Kind.Gravity, Lang.T("Yerçekimi"), string.Format(CultureInfo.CurrentCulture, "{0:0.##} m/s²", world.Environment.Gravity)));
+            // [adaptif-adim] the mechanics' substeps: fixed, or each body at what its own error estimate allows
+            rows.Add(("step", Kind.Step, Lang.T("Fizik adımı"), world.Environment.AdaptiveStep
+                ? Lang.T("uyarlanabilir") + string.Format(CultureInfo.CurrentCulture, " · {0:0.##} mm/s", world.Environment.RunStepTolerance * 1000)
+                : Lang.T("sabit")));
             var views = world.CameraViews ?? new List<WorldCameraView>();
             for (int i = 0; i < views.Count; i++) rows.Add(("camera:" + i.ToString(Inv), Kind.Camera, Lang.Name(views[i].Name), Lang.T("kamera")));
             if (!Section("§env", "Ortam", rows.Count)) return;
@@ -144,6 +148,39 @@ namespace RobotWin.Studio.Pages
                     Add(Caption("Yerçekimi", 0));
                     Add(NumberField("Yerçekimi (m/s²)", env.Gravity, v => Edit("Yerçekimi değişti", () => env.Gravity = v), 0, 100, "0.##"));
                     return true;
+
+                case "step":
+                {
+                    // [adaptif-adim] Sandbox: WorldSpec.StepMode / StepTolerance, read when the run is built
+                    Add(Caption("Fizik adımı", 0));
+                    var mode = new ComboBox();
+                    mode.Items.Add(new ComboBoxItem { Content = Lang.T("Sabit") });
+                    mode.Items.Add(new ComboBoxItem { Content = Lang.T("Uyarlanabilir") });
+                    mode.SelectedIndex = env.AdaptiveStep ? 1 : 0;
+                    mode.SelectionChanged += (_, _) =>
+                    {
+                        bool adaptive = mode.SelectedIndex == 1;
+                        if (adaptive != env.AdaptiveStep) Edit("Fizik adımı değişti", () => env.StepMode = adaptive ? "adaptive" : null);
+                    };
+                    Add(Labeled(Lang.T("Adım"), mode));
+                    if (!env.AdaptiveStep) return true;
+                    // the tolerance on a logarithmic slider (0.1–30 mm/s), typed in mm/s
+                    var tolerance = new Slider { Minimum = -1, Maximum = Math.Log10(30), Value = Math.Log10(Math.Clamp(env.RunStepTolerance * 1000, 0.1, 30)), VerticalAlignment = VerticalAlignment.Center };
+                    void Commit()
+                    {
+                        double mmps = Math.Pow(10, tolerance.Value);
+                        if (Math.Abs(mmps - env.RunStepTolerance * 1000) > 1e-9) Edit("Tolerans değişti", () => env.StepTolerance = mmps / 1000);
+                    }
+
+                    tolerance.PreviewMouseUp += (_, _) => Commit();
+                    var box = RobotWin.Studio.Theme.SliderInput.Create(tolerance, "0.##", " mm/s", v => Math.Pow(10, v), x => Math.Log10(Math.Max(1e-6, x)), committed: Commit, width: 86);   // [slider-input]
+                    var toleranceRow = new DockPanel();
+                    DockPanel.SetDock(box, Dock.Right);
+                    toleranceRow.Children.Add(box);
+                    toleranceRow.Children.Add(tolerance);
+                    Add(Labeled(Lang.T("Tolerans"), toleranceRow));
+                    return true;
+                }
             }
 
             if (CameraOf(_envPick) is not { } view) return false;

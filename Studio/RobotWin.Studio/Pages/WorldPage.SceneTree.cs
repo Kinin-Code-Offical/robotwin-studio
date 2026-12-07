@@ -283,6 +283,7 @@ namespace RobotWin.Studio.Pages
             if (kind == Kind.Light) return ("I.Bulb", (Brush)FindResource("B.Warning"));   // [ui-agac-ortam]
             if (kind == Kind.Wind) return ("I.Wind", (Brush)FindResource("B.Info"));
             if (kind == Kind.Gravity) return ("I.Force", (Brush)FindResource("B.TextMuted"));
+            if (kind == Kind.Step) return ("I.Step", (Brush)FindResource("B.TextMuted"));   // [adaptif-adim]
             if (kind == Kind.Camera) return ("I.Focus", (Brush)FindResource("B.TextMuted"));
             if (kind == Kind.Joint) return ("I.Joint", (Brush)FindResource("B.Warning"));
             if (kind is Kind.Mate or Kind.Assembly) return ("I.Assembly", Stage(Shell.StageColors.Assembly));   // [montaj-ortami]
@@ -312,6 +313,7 @@ namespace RobotWin.Studio.Pages
             Light,   // [ui-agac-ortam] the environment's rows
             Wind,
             Gravity,
+            Step,   // [adaptif-adim]
             Camera,
             Board,
             Part,

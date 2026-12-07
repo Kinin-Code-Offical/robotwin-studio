@@ -887,6 +887,7 @@ The **Appearance and surface** section, for bodies and imported models:
 The **Environment** tab:
 
 - **Gravity**: Earth 9.81, Moon 1.62, Mars 3.71, Jupiter 24.8, zero gravity.
+- **Physics step** (in the scene tree's **Environment** section): **Fixed** steps every body with the same substep (the default, results as always). **Adaptive** gives each body the substep its own error estimate allows: after an impact the steps get finer (down to 20 µs), a body in free flight takes longer ones; touching and joined bodies stay at 0.5 ms at most. The **Tolerance** (mm/s) is the speed error a body may gather in a second; smaller makes the steps finer. While running, the performance figures show the last step's finest and coarsest substep and the largest error left. Details: [Mechanics](../physics/02-mechanics.md).
 - **Ambient temperature**, floor width / depth, floor friction (μ), surrounding walls.
 - **Add obstacle** / **Clear obstacles**.
 - Air, wind, turbulence and force fields: see [Physics scripts (SDK)](../../SDK.md).
