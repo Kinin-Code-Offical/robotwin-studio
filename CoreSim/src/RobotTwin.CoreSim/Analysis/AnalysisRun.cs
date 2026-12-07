@@ -150,6 +150,7 @@ namespace RobotTwin.CoreSim.Analysis
                     probe.Sample();
                     RecordPoses(runner.Physics, result.Channels, poses, world);
                     RecordFieldEffects(runner.Physics, result.Channels, world);   // [render-yeni-fizik]
+                    RecordCables(runner, result.Channels, world);   // [analiz-katmanlari-kalan]
                 }
                 else probe.ContactClock = (0, CkNum("contact_next", double.NegativeInfinity));
                 // [liquid] the particles at up to 60 frames per second for the replay
@@ -329,6 +330,7 @@ namespace RobotTwin.CoreSim.Analysis
                     }
                     RecordPoses(runner.Physics, result.Channels, poses, world);
                     RecordFieldEffects(runner.Physics, result.Channels, world);   // [render-yeni-fizik]
+                    RecordCables(runner, result.Channels, world);   // [analiz-katmanlari-kalan]
                     bool lq = i % liquidStride == 0, ht = i % fieldStride == 0, cb = i % cableStride == 0;
                     if (lq || ht || cb) RecordLiquids(lq, ht, cb);
                     // [render-olay-kalan] past the memory limit, every second frame goes and the rates halve

@@ -232,7 +232,7 @@ namespace RobotTwin.CoreSim.Automation
             float[]? depthOfPicture = null;
             foreach (var a in asked.Where(a => LineKinds.Contains(a.Kind)))
             {
-                var segments = LinesOf(r, a.Kind, time, radius, p, notes, out double lo, out double hi, out string u);
+                var segments = LinesOf(r, a.Kind, time, radius, p, notes, out double lo, out double hi, out string u, replay);
                 var sc = ScaleOf(p, lo, hi);
                 if (output == CameraOutput.Rgb && segments.Count > 0 && depthOfPicture == null && J.Bool(p, "occlude", true))
                 {

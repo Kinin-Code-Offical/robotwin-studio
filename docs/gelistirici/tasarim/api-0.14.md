@@ -440,7 +440,7 @@ Durum: yapıldı (6 Aralık). Ayarlar `sim.record` yöntemi yerine `analysis.run
 
 ### Analiz katmanları: kalan büyüklükler {#analiz-katmanlari-kalan}
 
-Durum: kısmen (6 Aralık). Yapılanlar: `strain`, `principal_stress`, `mode_shape`, `heat_flux`, `pressure`, çizgilerin kapanması. Kalan: `current_density`, `voltage_drop`, `center_of_lift`.
+Durum: yapıldı (7 Aralık). `strain`, `principal_stress`, `mode_shape`, `heat_flux`, `pressure`, `current_density`, `voltage_drop`, `center_of_lift`, çizgilerin kapanması. Kablo akımı ve gerilim düşümü analizde kanal olarak kaydedilir (`cable/<id>/current`, `/drop`), kaldırma merkezi kanadın kendi ekseninde (`aero/<id>/col-x|y|z`); üçü de çizgi katmanı: kablolar kayıtlı halatları boyunca (yoksa uçları arasında), kaldırma merkezi artı ve ok. Doğrulama: kızaran telin seri üç kablosunda akım bir, en büyük yoğunluk ince kablonun I/A'sı; düz simetrik kanatta merkez çeyrek veterde, açıklığın ortasında.
 
 `analysis.frame {layer: strain|heat_flux|pressure|principal_stress|current_density|voltage_drop|mode_shape:<n>|center_of_lift}`; çizgi
 katmanlarında (akım çizgisi, oklar) kapanma: gövdenin arkasında kalan kısım çizilmez (`occlude: true`).

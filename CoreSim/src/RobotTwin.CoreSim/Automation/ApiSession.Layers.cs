@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.Json.Nodes;
 using RobotTwin.CoreSim.Analysis;
 using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Sandbox;
 
 namespace RobotTwin.CoreSim.Automation
 {
@@ -21,7 +22,7 @@ namespace RobotTwin.CoreSim.Automation
         [ThreadStatic] private static int _mode;
 
         /// <summary>The overlays drawn as lines over the picture.</summary>
-        private static readonly string[] LineKinds = { "contact_forces", "streamlines" };
+        private static readonly string[] LineKinds = { "contact_forces", "streamlines", "current_density", "voltage_drop", "center_of_lift" };
 
         /// <summary>Kinds the recording does not keep per part yet: asked for, they are named in the notes.</summary>
         private static readonly string[] UnrecordedKinds = Array.Empty<string>();
@@ -98,12 +99,14 @@ namespace RobotTwin.CoreSim.Automation
         /// A line overlay's segments at a moment and the value each carries: the contact forces as arrows from their points
         /// (arrow_scale m a newton, a third of the scene's size for the run's largest by default), the air's streamlines.
         /// </summary>
-        private static List<(Vec3 A, Vec3 B, double Value)> LinesOf(AnalysisResult r, string kind, double time, double radius, JsonObject? p, List<string> notes, out double low, out double high, out string unit)
+        private static List<(Vec3 A, Vec3 B, double Value)> LinesOf(AnalysisResult r, string kind, double time, double radius, JsonObject? p, List<string> notes, out double low, out double high, out string unit,
+            WorldRunner? replay = null)
         {
             var list = new List<(Vec3, Vec3, double)>();
             low = 0;
             high = 1;
             unit = kind == "contact_forces" ? "N" : "m/s";
+            if (kind is "current_density" or "voltage_drop" or "center_of_lift") return ElectricAndLiftLines(r, kind, time, radius, p, notes, replay, out high, out unit);
             if (kind == "contact_forces")
             {
                 var track = r.Contacts;
@@ -153,6 +156,83 @@ namespace RobotTwin.CoreSim.Automation
                 }
             }
 
+            return list;
+        }
+
+        /// <summary>
+        /// [analiz-katmanlari-kalan] The cables coloured by their current density (|I| over the conductor's cross-section of
+        /// its gauge, A/mm²) or the voltage they drop (|V|), along the rope as recorded (else straight between their ends);
+        /// each wing's centre of lift (its strips' points weighted by their lift, from the recording) as a cross with an arrow
+        /// along the wing's normal, as long as its lift (arrow_scale m a newton, a third of the scene's size for the run's
+        /// largest by default).
+        /// </summary>
+        private static List<(Vec3 A, Vec3 B, double Value)> ElectricAndLiftLines(AnalysisResult r, string kind, double time, double radius, JsonObject? p, List<string> notes, WorldRunner? replay,
+            out double high, out string unit)
+        {
+            var list = new List<(Vec3, Vec3, double)>();
+            high = 1e-9;
+            unit = kind == "current_density" ? "A/mm²" : kind == "voltage_drop" ? "V" : "N";
+            var world = replay?.World;
+            if (world == null || r.Channels.Count == 0)
+            {
+                notes.Add(kind + ": no recording to read");
+                return list;
+            }
+
+            int i = AnalysisRun.SampleAt(r.Channels, time);
+            if (kind == "center_of_lift")
+            {
+                var wings = world.Objects.Where(WorldPhysics.IsWing).ToList();
+                double peak = 1e-9;
+                foreach (var o in wings)
+                    if (r.Channels.Find("aero/" + o.Id + "/lift") is { } lc)
+                        for (int k = 0; k < lc.Count; k++)
+                            if (double.IsFinite(lc[k])) peak = Math.Max(peak, Math.Abs(lc[k]));
+                high = peak;
+                double scale = J.Num(p, "arrow_scale", 1e-9, 1e3) ?? 0.33 * radius / peak;
+                foreach (var o in wings)
+                {
+                    var cx = r.Channels.Find("aero/" + o.Id + "/col-x");
+                    var lift = r.Channels.Find("aero/" + o.Id + "/lift");
+                    if (cx == null || lift == null || i >= cx.Count || !double.IsFinite(cx[i]) || replay?.Physics?.PoseOf(o.Id) is not { } pose) continue;
+                    var local = new Vec3(cx[i], r.Channels.Find("aero/" + o.Id + "/col-y")![i], r.Channels.Find("aero/" + o.Id + "/col-z")![i]);
+                    var at = pose.Position + pose.Orientation.Rotate(local);
+                    var up = pose.Orientation.Rotate(Vec3.UnitZ);
+                    double f = lift[i];
+                    var tip = at + up * (f * scale);
+                    list.Add((at, tip, Math.Abs(f)));
+                    double head = 0.2 * Math.Abs(f * scale), mark = 0.04 * radius;
+                    var side = pose.Orientation.Rotate(Vec3.UnitX);
+                    var along = up * Math.Sign(f == 0 ? 1 : f);
+                    list.Add((tip, tip - along * head + side * (0.5 * head), Math.Abs(f)));
+                    list.Add((tip, tip - along * head - side * (0.5 * head), Math.Abs(f)));
+                    var span = pose.Orientation.Rotate(Vec3.UnitY);
+                    list.Add((at - side * mark, at + side * mark, Math.Abs(f)));   // the cross at the centre
+                    list.Add((at - span * mark, at + span * mark, Math.Abs(f)));
+                }
+
+                if (wings.Count == 0) notes.Add("center_of_lift: the world has no wings");
+                return list;
+            }
+
+            string channel = kind == "current_density" ? "current" : "drop";
+            double Value(WorldCable c, double v) => kind == "current_density" ? Math.Abs(v) / (WorldCable.CrossSection(c.Awg) * 1e6) : Math.Abs(v);
+            foreach (var c in world.Cables)
+                if (r.Channels.Find("cable/" + c.Id + "/" + channel) is { } ch)
+                    for (int k = 0; k < ch.Count; k++)
+                        if (double.IsFinite(ch[k])) high = Math.Max(high, Value(c, ch[k]));
+            foreach (var c in world.Cables)
+            {
+                var ch = r.Channels.Find("cable/" + c.Id + "/" + channel);
+                if (ch == null || i >= ch.Count || !double.IsFinite(ch[i])) continue;
+                double v = Value(c, ch[i]);
+                if (r.Cables.FirstOrDefault(t => t.CableId == c.Id)?.At(time) is { } rope && rope.Points.Length > 1)
+                    for (int k = 1; k < rope.Points.Length; k++) list.Add((rope.Points[k - 1], rope.Points[k], v));
+                else if (replay?.Physics?.PoseOf(c.A.ObjectId) is { } a && replay.Physics.PoseOf(c.B.ObjectId) is { } b)
+                    list.Add((a.Position, b.Position, v));
+            }
+
+            if (list.Count == 0) notes.Add(kind + ": the recording has no cable in a circuit");
             return list;
         }
 

@@ -6017,11 +6017,11 @@ asamalar:
     ayrinti: 'Birim şekil değiştirme, ısı akısı, basınç, asal gerilmeler, akım yoğunluğu ve gerilim düşümü, titreşim biçimleri, kaldırma merkezi; çizgilerin örtülmesi.'
     alan: API ve Headless
     oncelik: P1
-    durum: kismen
-    tarih: 2026-12-06
-    kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/NodalFields.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/AnalysisLayersRemainingTests.cs
+    durum: bitti
+    tarih: 2026-12-07
+    kanit: CoreSim/src/RobotTwin.CoreSim/Automation/ApiSession.Layers.cs, CoreSim/src/RobotTwin.CoreSim/Analysis/AnalysisRun.Render.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/AnalysisLayersRemainingTests.cs
     kim: Test ve API oturumu
-    not: 'analiz-katmanlari''nın 0.13''te kalan kısmı (6 Aralık). 6 Aralık: strain, principal_stress (düğümlerde, yer değiştirmeden; gerilmiş dört yüzlüyle doğrulandı), mode_shape (mode, deform_scale), heat_flux (nokta nokta), pressure (ıslak yüzey); çizgi katmanları gövde arkasında gizli (occlude). Kalan: akım yoğunluğu, gerilim düşümü ve kaldırma merkezi katmanları (kabloların ve kanatların kayıtlı değerleri resme taşınacak).'
+    not: 'analiz-katmanlari''nın 0.13''te kalan kısmı (6 Aralık). 6 Aralık: strain, principal_stress (düğümlerde, yer değiştirmeden; gerilmiş dört yüzlüyle doğrulandı), mode_shape (mode, deform_scale), heat_flux (nokta nokta), pressure (ıslak yüzey); çizgi katmanları gövde arkasında gizli (occlude). Kalan: akım yoğunluğu, gerilim düşümü ve kaldırma merkezi katmanları (kabloların ve kanatların kayıtlı değerleri resme taşınacak). 7 Aralık (Test ve API oturumu): current_density, voltage_drop, center_of_lift çizgi katmanları; analiz kablo akımını, gerilim düşümünü ve kanadın kaldırma merkezini kanal olarak kaydediyor. Kızaran telde seri üç kabloda akım %1 içinde bir, en büyük yoğunluk ince kablonun I/A''sı; düz simetrik kanatta merkez çeyrek veterde, açıklığın ortasında (AnalysisLayersRemainingTests). Bitti.'
   - id: belge-goruntu-kalan
     baslik: 'Belge görüntüsü: kalan belgeler'
     ayrinti: 'Şemanın PNG ve PDF''i, sembollerin kütüphane çizimiyle, PCB''nin PNG''si ve 3B görünümü, teknik resim, montaj, PLC (merdiven, FBD), osiloskop ve malzeme eğrisi.'

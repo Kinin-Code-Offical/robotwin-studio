@@ -105,5 +105,70 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(Lit(all, false), Lit(seen, false));   // in front of nothing: drawn
             Assert.Equal(0, Lit(seen, true));   // behind the wall: hidden
         }
+
+        /// <summary>
+        /// The glowing wire's three cables in series (two of 14 AWG, one of 36 AWG) carry one current; its density in each is
+        /// that current over the gauge's cross-section, so the thin one's is the layer's largest; each cable drops its share of
+        /// the voltage, and both layers draw the cables.
+        /// </summary>
+        [Fact]
+        public void TheCablesCarryTheirCurrentDensityAndDropTheirVoltage()
+        {
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{\"example\":\"kizaran-tel\",\"world\":true,\"firmware\":false}");
+            Ok(s, "analysis.run", "{\"seconds\":0.2,\"accuracy\":\"fast\",\"rate\":50}");
+            var data = Ok(s, "analysis.data", "{\"path\":" + JsonValue.Create(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "rw-cables-" + Guid.NewGuid().ToString("N") + ".json"))!.ToJsonString() + ",\"level\":\"summary\",\"channels\":[\"cable/\"]}");
+            var file = JsonNode.Parse(System.IO.File.ReadAllText((string)data["path"]!))!;
+            System.IO.File.Delete((string)data["path"]!);
+            var columns = file["columns"]!.AsObject();
+            var currents = columns.Where(c => c.Key.EndsWith("/current")).Select(c => Math.Abs((double)c.Value![2]!)).ToList();   // the final values
+            Assert.Equal(3, currents.Count);
+            double current = currents.Average();
+            foreach (double i in currents) Assert.InRange(i / current, 0.99, 1.01);   // in series: one current
+
+            var frame = Ok(s, "analysis.frame", "{\"time\":0.2,\"width\":96,\"height\":72,\"overlay\":\"current_density\"}");
+            var layer = ((JsonArray)frame["legend"]!).First(x => (string)x!["kind"]! == "current_density")!;
+            double thin = current / (RobotTwin.CoreSim.Sandbox.WorldCable.CrossSection(36) * 1e6);
+            Assert.Equal("A/mm²", (string)layer["unit"]!);
+            Assert.True((int)layer["lines"]! >= 3, layer.ToJsonString());
+            Assert.InRange((double)layer["max"]! / thin, 0.98, 1.1);   // the thin cable's, at most a little more while it warmed up
+
+            var drop = Ok(s, "analysis.frame", "{\"time\":0.2,\"width\":96,\"height\":72,\"overlay\":\"voltage_drop\"}");
+            var dl = ((JsonArray)drop["legend"]!).First(x => (string)x!["kind"]! == "voltage_drop")!;
+            Assert.Equal("V", (string)dl["unit"]!);
+            var drops = columns.Where(c => c.Key.EndsWith("/drop")).Select(c => Math.Abs((double)c.Value![2]!)).OrderBy(x => x).ToList();
+            Assert.InRange(drops[2] / drops[1], 50, 1e6);   // the 36 AWG cable drops far more than the 14 AWG ones (its resistance is 300 times theirs)
+        }
+
+        /// <summary>
+        /// A straight, untwisted, symmetric wing thrown forward: its centre of lift is on its quarter chord, halfway along its span
+        /// (every strip lifts alike), and the layer draws it as a cross with its lift's arrow.
+        /// </summary>
+        [Fact]
+        public void AStraightWingLiftsAtItsQuarterChordMidSpan()
+        {
+            using var s = new ApiSession();
+            var doc = new RobotTwin.CoreSim.Sandbox.WorldDocument();
+            var w = doc.AddBody("wing", 0.12, 0.8, 0.01, new RobotTwin.CoreSim.Sandbox.WorldPose { Z = 3, Pitch = -4 });   // chord, span, thickness; nose up
+            w.Name = "Kanat";
+            w.Parameters["launch"] = "12";   // thrown forward along its +x
+            string wing = w.Id;
+            Ok(s, "world.load", new JsonObject { ["world_json"] = doc.ToJson(), ["firmware"] = false }.ToJsonString());
+            Ok(s, "analysis.run", "{\"seconds\":0.2,\"accuracy\":\"fast\",\"rate\":50}");
+            var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "rw-wing-" + Guid.NewGuid().ToString("N") + ".json");
+            Ok(s, "analysis.data", "{\"path\":" + JsonValue.Create(path)!.ToJsonString() + ",\"level\":\"summary\",\"channels\":[\"aero/" + wing + "/col-\",\"aero/" + wing + "/lift\"]}");
+            var columns = JsonNode.Parse(System.IO.File.ReadAllText(path))!["columns"]!.AsObject();
+            System.IO.File.Delete(path);
+            double Final(string key) => (double)columns["aero/" + wing + "/" + key]![2]!;
+            Assert.Equal(0.12 / 4, Final("col-x"), 9);
+            Assert.Equal(0, Final("col-y"), 9);
+            Assert.Equal(0.01 / 2, Final("col-z"), 9);
+            Assert.True(Final("lift") > 0, "thrown forward nose up, it lifts");
+
+            var frame = Ok(s, "analysis.frame", "{\"time\":0.2,\"width\":96,\"height\":72,\"overlay\":\"center_of_lift\"}");
+            var layer = ((JsonArray)frame["legend"]!).First(x => (string)x!["kind"]! == "center_of_lift")!;
+            Assert.Equal("N", (string)layer["unit"]!);
+            Assert.Equal(5, (int)layer["lines"]!);   // the arrow, its head and the cross
+        }
     }
 }

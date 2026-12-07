@@ -24,6 +24,9 @@ namespace RobotTwin.CoreSim.Analysis
             public string Id = string.Empty;
             public Channel Px = null!, Py = null!, Pz = null!, Qw = null!, Qx = null!, Qy = null!, Qz = null!, Port = null!, Temp = null!;
             public Channel? Lift, Drag, Deflection, Horn, ServoLoad, RodForce;
+
+            /// <summary>[analiz-katmanlari-kalan] A wing's centre of lift in its own frame: its strips' points weighted by their lift (Cl × area).</summary>
+            public Channel? LiftX, LiftY, LiftZ;
             public Channel? PlateLift, PlateDrag, PlateTorque, PlateAlpha, PlateCirculation, PlateCushion;   // [d20-1] a free plate's air
             public Channel? PropThrust;   // [air-disk] a propeller's thrust, which the render's air takes as a disc
             public Channel? GasP, GasT, Thrust, MassFlow, ExitV, Lit, Surface, Grain, Smoke, Hot, Water;   // [gas]
@@ -67,7 +70,10 @@ namespace RobotTwin.CoreSim.Analysis
                     // [linkage] the pushrod: where the servo horn really is, what the air puts on it
                     Horn = WorldPhysics.HasLinkage(o) ? store.Get("aero/" + id + "/horn", o.Name + " · servo kolu açısı (yük altında)", "°", "Uçuş/İtme çubuğu") : null,
                     ServoLoad = WorldPhysics.HasLinkage(o) ? store.Get("aero/" + id + "/servo-load", o.Name + " · servoya binen menteşe yükü", "N·m", "Uçuş/İtme çubuğu") : null,
-                    RodForce = WorldPhysics.HasLinkage(o) ? store.Get("aero/" + id + "/rod", o.Name + " · itme çubuğu kuvveti (+ çekme)", "N", "Uçuş/İtme çubuğu") : null
+                    RodForce = WorldPhysics.HasLinkage(o) ? store.Get("aero/" + id + "/rod", o.Name + " · itme çubuğu kuvveti (+ çekme)", "N", "Uçuş/İtme çubuğu") : null,
+                    LiftX = WorldPhysics.IsWing(o) ? store.Get("aero/" + id + "/col-x", o.Name + " · kaldırma merkezi x (kendi ekseninde)", "m", "Uçuş/Kanat kuvvetleri") : null,
+                    LiftY = WorldPhysics.IsWing(o) ? store.Get("aero/" + id + "/col-y", o.Name + " · kaldırma merkezi y (kendi ekseninde)", "m", "Uçuş/Kanat kuvvetleri") : null,
+                    LiftZ = WorldPhysics.IsWing(o) ? store.Get("aero/" + id + "/col-z", o.Name + " · kaldırma merkezi z (kendi ekseninde)", "m", "Uçuş/Kanat kuvvetleri") : null
                 });
                 var pc = list[list.Count - 1];
                 if (damp && !WorldPhysics.IsLiquid(o)) pc.Wet = store.Get("wet/" + id, o.Name + " · üstündeki yoğuşma", "g", "Sıvılar/Yoğuşma");
@@ -229,6 +235,24 @@ namespace RobotTwin.CoreSim.Analysis
                 if (physics.EddyState(o.Id) is not { } e) continue;
                 store.Set(store.Get("eddy/" + o.Id + "/force", o.Name + " · girdap akımı frenlemesi", "N", "Elektrik/Girdap akımları"), e.Force);
                 store.Set(store.Get("eddy/" + o.Id + "/heat", o.Name + " · girdap akımı ısısı", "W", "Elektrik/Girdap akımları"), e.Heat);
+            }
+        }
+
+        /// <summary>
+        /// [analiz-katmanlari-kalan] Each cable in a circuit: the current the circuit solved through it (A, from end A to end B)
+        /// and the voltage it drops (V), for the current density and voltage drop layers. A cable's channels start once the
+        /// circuit has it.
+        /// </summary>
+        internal static void RecordCables(RobotTwin.CoreSim.Automation.SimRunner runner, ChannelStore store, WorldDocument world)
+        {
+            if (!(runner is RobotTwin.CoreSim.Automation.WorldRunner wr) || wr.Circuit == null) return;
+            foreach (var c in world.Cables)
+            {
+                var st = wr.CableState(c);
+                if (st["current_a"] is not { } current) continue;
+                string name = (world.Find(c.A.ObjectId)?.Name ?? c.A.ObjectId) + " → " + (world.Find(c.B.ObjectId)?.Name ?? c.B.ObjectId);
+                store.Set(store.Get("cable/" + c.Id + "/current", name + " · akım", "A", "Elektrik/Kablolar"), (double)current);
+                store.Set(store.Get("cable/" + c.Id + "/drop", name + " · gerilim düşümü", "V", "Elektrik/Kablolar"), (double?)st["drop_v"] ?? 0);
             }
         }
 
@@ -410,6 +434,22 @@ namespace RobotTwin.CoreSim.Analysis
                     store.Set(p.Lift, (wl.Force - flow * drag).Length * Math.Sign(wl.Force.Z));
                     store.Set(p.Drag!, drag);
                     store.Set(p.Deflection!, physics.WingDeflection(p.Id));
+                    // [analiz-katmanlari-kalan] the centre of lift: the strips' quarter-chord points weighted by their lift
+                    double sum = 0;
+                    var at = Vec3.Zero;
+                    foreach (var (point, cl, _, area) in physics.WingStrips(p.Id))
+                    {
+                        sum += cl * area;
+                        at += point * (cl * area);
+                    }
+
+                    if (Math.Abs(sum) > 1e-12 && p.LiftX != null)
+                    {
+                        at = at * (1 / sum);
+                        store.Set(p.LiftX, at.X);
+                        store.Set(p.LiftY!, at.Y);
+                        store.Set(p.LiftZ!, at.Z);
+                    }
                     if (p.Horn != null && physics.LinkageOf(p.Id) is { } lk)
                     {
                         store.Set(p.Horn, lk.Horn * 180 / Math.PI);

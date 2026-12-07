@@ -21,7 +21,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         public static readonly string[] Palettes = { "heat", "viridis", "inferno", "coolwarm", "grey" };
 
-        private static readonly string[] OverlayKinds = { "stress", "safety_factor", "displacement", "fatigue", "temperature", "speed", "velocity", "contact_forces", "streamlines", "strain", "heat_flux", "pressure", "principal_stress", "mode_shape" };
+        private static readonly string[] OverlayKinds = { "stress", "safety_factor", "displacement", "fatigue", "temperature", "speed", "velocity", "contact_forces", "streamlines", "strain", "heat_flux", "pressure", "principal_stress", "mode_shape", "current_density", "voltage_drop", "center_of_lift" };
 
         private static ApiException UnknownOverlay(string kind, string param)
         {
