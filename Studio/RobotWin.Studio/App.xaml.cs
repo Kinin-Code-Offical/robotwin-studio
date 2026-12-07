@@ -46,6 +46,9 @@ namespace RobotWin.Studio
                 Environment.Exit(RobotTwin.CoreSim.Fmi.FmuSandboxHost.Serve(input, output));
             }
 
+            // [per-gpu] the core's computations that may run on the GPU (an analysis's airflow) get the app's Direct3D 11
+            RobotTwin.CoreSim.Compute.GpuCompute.Provider = () => Render.GpuComputeDevice.TryCreate();
+
             // [fmu-ayri] FMUs run in a process of their own: RobotWin.Headless beside the app when it is there, else a copy of the app
             if (RobotTwin.CoreSim.Fmi.SandboxedFmuInstance.FindHost() == null && Environment.ProcessPath is { } self)
                 RobotTwin.CoreSim.Fmi.SandboxedFmuInstance.HostPath = self;

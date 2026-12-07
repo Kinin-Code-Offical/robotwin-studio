@@ -33,8 +33,9 @@ sonradan eklenebilir: çekirdeklerin girdi ve çıktı biçimi aynı tutulur.
 
 ## Hedef
 
-1. **Ortak altyapı.** Yeni bir GpuCompute sınıfı (Compute klasöründe): çizicinin aygıtını paylaşır, tampon ve gölgelendirici yönetimi, GPU'dan
-   okuma. Aygıt yoksa (başsız, WARP, eski sürücü) `Available` yanlıştır ve çağıran CPU yoluna gider.
+1. **Ortak altyapı.** Çekirdekte `IGpuDevice` (tampon, HLSL çekirdeği, gönderim, yükleme ve okuma) ve `GpuCompute.Open`; uygulamada
+   bunun Direct3D 11 karşılığı. Hesap kendi iş parçacığında koştuğu için çizicinin değil kendi aygıtı vardır (aynı kart). Aygıt
+   yoksa (başsız, düzey 11'in altı) `Open` null verir ve çağıran CPU yoluna gider.
 2. **3B hava akışı** (ilk iş, en büyük kazanç). D3Q19 adımının çarpışma ve akışı tek gölgelendiricide, iki tamponla;
    sınır koşulları (duvar, giriş–çıkış, sünger, kayan taban, iç içe ızgara) CPU'dakiyle aynı. Hücre başına 19 float32.
 3. **LiDAR ve derinlik kamerası.** Sahnenin üçgenleri ve BVH'si GPU'ya bir kez yüklenir, yalnız dönüşümler her adımda;
@@ -63,3 +64,9 @@ sonradan eklenebilir: çekirdeklerin girdi ve çıktı biçimi aynı tutulur.
 
 - Başsız Linux'ta GPU (ILGPU ya da Vulkan ile).
 - FEM çözümü GPU'da (seyrek Cholesky ve CG).
+
+## Durum
+
+- 7 Aralık: kullanıcı onayladı, (a) seçildi. Ortak altyapı yapıldı: `GpuCompute` (CoreSim/src/RobotTwin.CoreSim/Compute/GpuCompute.cs) ve
+  Direct3D 11 karşılığı (Studio/RobotWin.Studio/Render/GpuComputeDevice.cs). Çizim öz testi (`--render-test`) bir çekirdeği GPU'da, yoksa WARP'ta
+  koşup CPU ile karşılaştırıyor: RTX 5070 Laptop'ta 10 000 sayıda en büyük fark 2,4·10⁻⁷.

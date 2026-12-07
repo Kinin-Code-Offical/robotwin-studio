@@ -17,6 +17,53 @@ namespace RobotWin.Studio.Render
     /// </summary>
     internal static class RenderSelfTest
     {
+        /// <summary>
+        /// [per-gpu] The core's GPU (Render/GpuComputeDevice.cs): a kernel computing y = a·x + y over 10 000 floats gives what the
+        /// CPU gives, to the float's last bits (one fused or unfused multiply–add each), on the GPU or, without one, on WARP.
+        /// </summary>
+        private static void ComputeChecks(Action<string, bool, string> check)
+        {
+            var device = GpuComputeDevice.TryCreate() ?? GpuComputeDevice.TryCreate(warp: true);
+            if (device == null)
+            {
+                check("GPU hesabı", false, "Direct3D 11 hesap aygıtı ne ekran kartında ne WARP'ta açıldı");
+                return;
+            }
+
+            using (device)
+            {
+                const string source = @"
+cbuffer P : register(b0) { float A; uint N; float2 Pad; };
+RWStructuredBuffer<float> X : register(u0);
+RWStructuredBuffer<float> Y : register(u1);
+[numthreads(64, 1, 1)]
+void Saxpy(uint3 id : SV_DispatchThreadID) { if (id.x < N) Y[id.x] = A * X[id.x] + Y[id.x]; }";
+                const int n = 10000;
+                var x = new float[n];
+                var y = new float[n];
+                for (int i = 0; i < n; i++)
+                {
+                    x[i] = (float)Math.Sin(i * 0.01);
+                    y[i] = (float)Math.Cos(i * 0.013);
+                }
+
+                using var kernel = device.CreateKernel(source, "Saxpy");
+                using var bx = device.CreateBuffer(n, 4);
+                using var by = device.CreateBuffer(n, 4);
+                device.Upload<float>(bx, x);
+                device.Upload<float>(by, y);
+                var constants = new byte[16];
+                BitConverter.GetBytes(2.5f).CopyTo(constants, 0);
+                BitConverter.GetBytes((uint)n).CopyTo(constants, 4);
+                device.Dispatch(kernel, (n + 63) / 64, 1, 1, constants, bx, by);
+                var back = new float[n];
+                device.Download<float>(by, back);
+                double worst = 0;
+                for (int i = 0; i < n; i++) worst = Math.Max(worst, Math.Abs(back[i] - (2.5f * x[i] + y[i])));
+                check("GPU hesabı", worst < 1e-6, $"{device.Name}: y = a·x + y, 10 000 sayı, en büyük fark {worst:G3}");
+            }
+        }
+
         public static int Run(string outPath)
         {
             var log = new StringBuilder();
@@ -28,6 +75,7 @@ namespace RobotWin.Studio.Render
             }
 
             MirrorChecks(Check);
+            ComputeChecks(Check);   // [per-gpu]
             var renderer = GpuRenderer.CreateOffscreen(out string driver);
             log.AppendLine("sürücü: " + driver);
             if (renderer == null)
