@@ -81,8 +81,9 @@ namespace RobotWin.Studio.Pages
         public ModelEditor Editor => _ed;
 
         /// <summary>[egitim-projeleri] A primitive added as the Add panel adds it (the tutorial's button).</summary>
+        // the editor's own way: its name in the language in use ("Box", not "Kutu"), edit mode left, selected
         internal void AddPrimitiveForGuide(RobotTwin.CoreSim.Modeling.PrimitiveKind kind) =>
-            _ed.Do(Shell.Lang.T("Eklendi"), () => _ed.Select(RobotTwin.CoreSim.Modeling.ModelOps.AddPrimitive(_ed.Doc, kind).Id), RobotWin.Studio.Modeling.ModelChange.All);
+            _ed.AddPrimitive(kind, RobotTwin.CoreSim.Mechanics.Vec3.Zero);
 
         private Window? Owner => Window.GetWindow(this);
 

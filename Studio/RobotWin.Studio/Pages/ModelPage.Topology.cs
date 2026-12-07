@@ -60,7 +60,7 @@ namespace RobotWin.Studio.Pages
             _study.Children.Add(Overline(Lang.T("Topoloji")));
             double first = r.Compliance[0], last = r.Compliance[^1];
             _study.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(
-                ("Hacim oranı", "%" + (r.TopologyVolume * 100).ToString("0.#", CultureInfo.CurrentCulture)),
+                ("Hacim oranı", Lang.Percent(r.TopologyVolume * 100)),
                 ("Yineleme", r.Compliance.Length.ToString(CultureInfo.CurrentCulture)),
                 ("Uyum, ilk", SiValue.Format(first, "J")),
                 ("Uyum, son", SiValue.Format(last, "J"))));
@@ -75,20 +75,30 @@ namespace RobotWin.Studio.Pages
                 _study.Children.Add(Buttons(Button(Lang.T("Parça olarak ekle"), (_, _) => AddTopologyPart(o, part))));
         }
 
-        /// <summary>The part the densities leave, as a part of its own: beside the one it came from, turned and scaled as it is, of its material.</summary>
+        /// <summary>
+        /// The part the densities leave, as a part of its own: beside the one it came from, turned as it is, of its material. It
+        /// was solved at the part's scale, so it is already its true size (scale 1).
+        /// </summary>
         private void AddTopologyPart(ModelObject source, PolyMesh part)
         {
             ModelObject? added = null;
+            bool shown = !_studyStale && _studyResultFor == source.Id;
             _ed.Do(Lang.T("Topoloji parçası eklendi"), () =>
             {
                 added = ModelOps.AddMesh(_ed.Doc, part.Clone(), Lang.T($"{source.Name} (topoloji)"));
                 added.Material = source.Material;
                 var t = source.Transform;
-                var b = source.LocalMesh().Bounds;
-                double width = (b.Max.X - b.Min.X) * Math.Abs(t.SX);
-                added.Transform = new ModelTransform { X = t.X + width + 10, Y = t.Y, Z = t.Z, RX = t.RX, RY = t.RY, RZ = t.RZ, SX = t.SX, SY = t.SY, SZ = t.SZ };
+                var b = part.Bounds;
+                double width = b.Max.X - b.Min.X;
+                added.Transform = new ModelTransform { X = t.X + width + 10, Y = t.Y, Z = t.Z, RX = t.RX, RY = t.RY, RZ = t.RZ };
             }, RobotWin.Studio.Modeling.ModelChange.All);
-            if (added != null) _ed.Select(added.Id);
+            if (added == null || !shown) return;
+            // the source part did not change: its result stays on it, beside the part it left (the document's change had put it out)
+            _ed.Select(source.Id);
+            _studyStale = false;
+            _studyStatus = Lang.T("Topoloji parçası eklendi");
+            ShowResult();
+            BuildStudy();
         }
     }
 }

@@ -34,6 +34,9 @@ namespace RobotWin.Studio.Pages
         private PartStudyResult? _studyResult, _studyPrevious;
         private string _studyResultFor = string.Empty;
         private CancellationTokenSource? _studyCancel;
+
+        /// <summary>[topoloji] The status line shown: a solve's progress changes its text alone (rebuilt at each percent, the panel's Stop lost clicks).</summary>
+        private TextBlock? _studyStatusText;
         private string _plot = "mises";   // mises, disp, sf, life
         private int _mode;   // [fem-mod-gorunumu] the mode shown when the plot is "mode"
         private string _lifeCycle = "pulsating";   // [fem-yorulma] the loads repeated 0 → peak ("pulsating") or ± peak ("reversed")
@@ -64,6 +67,31 @@ namespace RobotWin.Studio.Pages
         private ScrollViewer StudyPane() => _studyPane ??= new ScrollViewer { Content = _study, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
 
         private ModelObject? StudyTarget => _ed.Active ?? _ed.Doc.Objects.FirstOrDefault(o => o.Visible && !o.LocalMesh().IsEmpty);
+
+        /// <summary>
+        /// [part-study] The part as a study solves it: its own mesh at its own scale. A box sized in the Size fields is scaled
+        /// by its transform, not rebuilt: the study solved the unscaled 20 mm cube while its colours lay on the 100 × 20 × 10 mm
+        /// bar. Its place and turn do not matter to the study (the loads and gravity are in the part's own axes).
+        /// </summary>
+        private static PolyMesh StudyMesh(ModelObject o)
+        {
+            var mesh = o.LocalMesh();
+            var t = o.Transform;
+            if (Math.Abs(t.SX - 1) < 1e-12 && Math.Abs(t.SY - 1) < 1e-12 && Math.Abs(t.SZ - 1) < 1e-12) return mesh;
+            var scaled = mesh.Clone();
+            for (int i = 0; i < scaled.Vertices.Count; i++)
+            {
+                var v = scaled.Vertices[i];
+                scaled.Vertices[i] = new RobotTwin.CoreSim.Mechanics.Vec3(v.X * t.SX, v.Y * t.SY, v.Z * t.SZ);
+            }
+
+            if (t.SX * t.SY * t.SZ < 0)
+                for (int f = 0; f < scaled.Faces.Count; f++) Array.Reverse(scaled.Faces[f]);   // a mirror turns the faces inside out: back
+            return scaled;
+        }
+
+        /// <summary>[part-study] The scale the shown result was solved at: its nodes are drawn back in the part's unscaled frame, which the view scales.</summary>
+        private (double X, double Y, double Z) _studyResultScale = (1, 1, 1);
 
         private PartStudy? StudyOf(ModelObject? o) => o == null ? null : _ed.Doc.Studies?.FirstOrDefault(s => s.ObjectId == o.Id);
 
@@ -283,7 +311,7 @@ namespace RobotWin.Studio.Pages
             _study.Children.Add(check);
 
             // pre-check and solve
-            var pre = PartStudyRunner.Check(o.LocalMesh(), s);
+            var pre = PartStudyRunner.Check(StudyMesh(o), s);
             _study.Children.Add(Overline(Lang.T("Ön denetim")));
             if (pre.Ready && pre.Warnings.Count == 0) _study.Children.Add(Pcb.PcbForms.Caption(Lang.T("Çözmeye hazır."), 0));
             foreach (string e in pre.Errors) _study.Children.Add(Colored(Lang.T(e), "B.Danger"));
@@ -297,7 +325,8 @@ namespace RobotWin.Studio.Pages
                 _study.Children.Add(Buttons(solve, stop));
             }
             else _study.Children.Add(Buttons(solve));
-            if (_studyStatus.Length > 0) _study.Children.Add(Pcb.PcbForms.Caption(_studyStatus, 2));
+            _studyStatusText = _studyStatus.Length > 0 ? Pcb.PcbForms.Caption(_studyStatus, 2) : null;
+            if (_studyStatusText != null) _study.Children.Add(_studyStatusText);
 
             if (_studyResult != null && _studyResultFor == o.Id && !_studyStale) Results(_studyResult);
         }
@@ -337,7 +366,8 @@ namespace RobotWin.Studio.Pages
 
         private void Solve(ModelObject o, PartStudy study)
         {
-            var mesh = o.LocalMesh().Clone();
+            var mesh = StudyMesh(o).Clone();
+            var solvedScale = (o.Transform.SX, o.Transform.SY, o.Transform.SZ);
             var s = study.Clone();
             _studyCancel = new CancellationTokenSource();
             var token = _studyCancel.Token;
@@ -357,8 +387,9 @@ namespace RobotWin.Studio.Pages
                     dispatcher.BeginInvoke(new Action(() =>
                     {
                         if (_studyCancel == null) return;
-                        _studyStatus = Lang.T("Çözülüyor…") + " %" + pct.ToString(CultureInfo.CurrentCulture);
-                        BuildStudy();
+                        _studyStatus = Lang.T("Çözülüyor…") + " " + Lang.Percent(pct, "0");
+                        if (_studyStatusText != null) _studyStatusText.Text = _studyStatus;
+                        else BuildStudy();
                     }));
                 });
                 PartStudyRunner.Reference();   // the known case the reliability summary quotes, solved once
@@ -378,6 +409,7 @@ namespace RobotWin.Studio.Pages
                 {
                     if (_studyResult != null && _studyResultFor == o.Id) _studyPrevious = _studyResult;
                     _studyResult = t.Result;
+                    _studyResultScale = solvedScale;
                     _studyResultFor = o.Id;
                     _studyStale = false;
                     if (t.Result.Density.Length > 0) _plot = "density";   // [topoloji] the densities first
@@ -529,7 +561,7 @@ namespace RobotWin.Studio.Pages
             if (v.Length == 0) return string.Empty;
             double x = _plot is "sf" or "life" or "quality" ? v.Min() : v.Max() * f;
             if (_plot == "life") return Lang.T("en kısa ömür") + " " + Cycles(x);
-            if (_plot == "density") return Lang.T("hacim oranı") + " %" + (r.TopologyVolume * 100).ToString("0.#", CultureInfo.CurrentCulture);   // [topoloji]
+            if (_plot == "density") return Lang.T("hacim oranı") + " " + Lang.Percent(r.TopologyVolume * 100);   // [topoloji]
             if (_plot == "mode" && _mode < r.Modes.Length) return Lang.T($"Mod {_mode + 1}") + " · " + ModeHz(r.Modes[_mode]);   // [fem-mod-gorunumu]
             string name = _plot switch { "creep" => "en büyük sünme gerinimi", "disp" => "en büyük yer değiştirme", "sf" => "en düşük emniyet katsayısı", "quality" => "en kötü ağ kalitesi", "temp" => "en yüksek sıcaklık", "set" => "en büyük kalıcı şekil", "residual" => "en yüksek artık gerilme", _ => "en yüksek von Mises" };
             return Lang.T(name) + " " + x.ToString(x >= 100 ? "0" : "0.###", CultureInfo.CurrentCulture) + (unit.Length > 0 ? " " + unit : string.Empty);
@@ -566,7 +598,9 @@ namespace RobotWin.Studio.Pages
                 if (index.TryGetValue(n, out int i)) return i;
                 var p = r.Nodes[n];
                 var d = new Vec3(shown[3 * n], shown[3 * n + 1], shown[3 * n + 2]) * scale;
-                geo.Positions.Add(new Point3D((p.X + d.X) * 1000, (p.Y + d.Y) * 1000, (p.Z + d.Z) * 1000));
+                // the view draws the part under its transform, scale and all: the solved (scaled) nodes go back to its own frame
+                var (sx, sy, sz) = _studyResultScale;
+                geo.Positions.Add(new Point3D((p.X + d.X) * 1000 / sx, (p.Y + d.Y) * 1000 / sy, (p.Z + d.Z) * 1000 / sz));
                 double u = (values[n] * f - lo) / (hi - lo);
                 if (_plot is "sf" or "life" or "quality") u = 1 - u;   // a low safety factor, a short life, a flat element is the danger: red
                 geo.TextureCoordinates.Add(new Point(Math.Max(0.001, Math.Min(0.999, u)), 0.5));
@@ -642,7 +676,7 @@ namespace RobotWin.Studio.Pages
             if (r.MinSafetyFactor < 1) _study.Children.Add(Colored(Lang.T("Emniyet katsayısı 1'in altında: parça bu yükte akar (kalıcı şekil değiştirir)."), "B.Danger"));
             if (kept)
                 _study.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(("En büyük kalıcı şekil", Disp(r.MaxPermanentDisplacement)), ("En yüksek artık gerilme", Stress(r.MaxResidualVonMises)),
-                    ("En büyük plastik şekil değiştirme", "%" + (r.MaxPlasticStrain * 100).ToString("0.###", CultureInfo.CurrentCulture))));
+                    ("En büyük plastik şekil değiştirme", Lang.Percent(r.MaxPlasticStrain * 100, "0.###"))));
             if (r.BucklingFactors.Length > 0)
             {
                 // [fem-burkulma] the lowest load factor the part buckles at (the others in the notes)
@@ -711,7 +745,7 @@ namespace RobotWin.Studio.Pages
             if (PartStudyRunner.ReferenceSolved)
             {
                 var rf = PartStudyRunner.Reference();
-                _study.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(("Referans konsol", Disp(rf.Fem)), ("Teori", Disp(rf.Theory)), ("Sapma", $"%{rf.Deviation * 100:0.0}")));
+                _study.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(("Referans konsol", Disp(rf.Fem)), ("Teori", Disp(rf.Theory)), ("Sapma", Lang.Percent(rf.Deviation * 100, "0.0"))));
             }
 
             foreach (string a in r.Assumptions) _study.Children.Add(Pcb.PcbForms.Caption("• " + Lang.T(a), 2));
@@ -807,6 +841,7 @@ namespace RobotWin.Studio.Pages
             if (kind == PartStudy.Static) _studyPrevious = PartStudyRunner.Run(bar, new PartStudy { Material = "ALÜMİNYUM", ElementSize = 2.5, Fixtures = study.Clone().Fixtures, Loads = study.Clone().Loads });
             _studyResult = PartStudyRunner.Run(bar, study);
             PartStudyRunner.Reference();
+            _studyResultScale = (1, 1, 1);
             _studyResultFor = o.Id;
             _plot = plot;
             if (plot == "life") _lifeCycle = "reversed";
