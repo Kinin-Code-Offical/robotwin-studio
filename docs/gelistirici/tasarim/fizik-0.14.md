@@ -532,6 +532,131 @@ Yol haritasında: `fem-ag-iyilestirme`'nin son arayüz parçası, "modal ve dina
 
 **Doğrulama.** `PartStudyTests.TheCantileversFirstBendingModesCarryWhatBeamTheorySays`: kök ucu sabit 100×10×10 mm çelik konsolun iki eş ilk eğilme modu (814 Hz) Y'de ve Z'de toplam %61,2 taşır (Euler–Bernoulli %61,3); ikinci eğilme çifti %19,2 (%18,8), eksenel mod %80,8 (%81,1). Eş frekanslı iki mod kesitin köşegenleri boyunca çıkabilir; tablo bu yüzden ikisine de Y ve Z payı yazar.
 
+## Sıvı çözücüsü: yoğunluk ve diverjans ayrı çözülen SPH {#sivi-cozucu}
+
+Yol haritasında: `sivi-yuzey-modeli` (kısmen), `yuzey-gerilim-dogrulama`, `e-sivi-dokme`. 6 Aralık'taki ilk denemenin bıraktığı karar (yukarıda, [Sıvının yüzey gerilimi modeli](#sivi-yuzey-modeli)): kılcallık için çözücü düzeyinde değişiklik.
+
+**Sorun.** Konum tabanlı çözücü (PBF) yoğunluğu her alt adımda bir kısıt olarak sıfıra çeker. Bu çözünürlükte sıvıya kendi sertliğini ve sönümünü verir: damla 6,2 Hz yerine 20 Hz salınır, birikinti 2 s'de 5,46 mm yerine 10,6 mm'de kalır, sıvı akma gerilmesi varmış gibi davranır. Yüzey kuvveti ne olursa olsun kılcal ölçüler bu yüzden tutmaz. Dökmede 1 ms'lik adım ~2 ms sürüyor; çoğu, duvar ve yoğunluk yinelemeleri.
+
+**Karar önerisi: DFSPH** (Bender ve Koschier, "Divergence-Free SPH", 2015; 2017 genişletmesi). İki ayrı basınç çözümü:
+
+- **Diverjans çözümü:** hız alanı sıkışmasız olsun (Dρ/Dt = 0). Sıvıya PBF'nin kısıt sertliğini değil gerçek sıkışmazlığı verir. Serbest yüzeyde basınç yalnız iter.
+- **Yoğunluk çözümü:** biriken yoğunluk hatası düzeltilir (ρ/ρ₀ − 1 < %0,1).
+- Her ikisi parçacık başına α katsayısıyla, Jacobi benzeri birkaç yinelemede, önceki adımın sonucundan başlayarak. Basınç açık bir alan olur; duvarlara giden kuvvet ondan okunur.
+- **Duvarlar:** bugünkü yoğunluk haritaları (Koschier ve Bender 2017) değişmeden kalır; DFSPH ile birlikte yayımlanmış yöntemdir.
+- **Viskozite:** gerçek ν, örtük (Weiler ve diğerleri 2018); kaymaz duvar bugünkü gibi.
+- **Yüzey gerilimi:** Akinci, Akinci ve Teschner (2013) kohezyon + eğrilik + yüzey düzeltmesi; duvar yapışması (1 + cos θ)/2 ile. Kuvvetin σ'ya bağlanması Rayleigh salınımından (artık çözücünün sertliği karışmadığı için kanonik sınama olabilir).
+- **Adım:** CFL (Δt ≤ 0,4·h/v_max) ile; bugünkü "alt adımda 0,3 aralık" kuralının yerine.
+- PBF bir süre ayar olarak kalır (iki çözücü yan yana karşılaştırılsın); bütün testler geçince DFSPH varsayılan olur, PBF kaldırılır.
+
+**Altın izler.** Sıvılı şablonların izleri değişir. Hangisinin, neden ve ne kadar değiştiği commit mesajına yazılır.
+
+**Doğrulama.**
+
+- Hidrostatik: kaptaki suyun tabana basıncı ρgh, %1.
+- Baraj yıkılması: cephenin ilerleyişi Martin ve Moyce (1952) ölçümleriyle (boyutsuz zamana göre), %5–10.
+- Rayleigh l = 2 damla salınımı ω² = 8σ/(ρR³), %10; viskoz sönüm süresi R²/(5ν) ile.
+- 180°'lik birikinti h = 2·l_c, %5; PTFE ve PLA birikintileri (`SurfaceTensionValidationTests`) %15.
+- Jurin kılcal yükselmesi h = 2σ·cos θ/(ρ·g·r), %15 (`yuzey-gerilim-dogrulama`).
+- Bütün sıvı testleri (Liquid, Vapour, LiquidCoupling, LiquidSpin, MomentumLedger, Golden, şablonlar).
+- `e-sivi-dokme`: dökme şablonunda 1 ms'lik adımın süresi 1 ms'nin altına; ölçülerek, `PhysicsTimes` payıyla.
+
+## Birden çok sıvı: karışmayan, karışan ve kabarcık {#sivi-cok-faz}
+
+Yol haritasında: `d4-12` (şemsiye), `sivi-karismaz`, `sivi-karisim`, `sivi-kabarcik`. [Sıvı çözücüsüne](#sivi-cozucu) dayanır.
+
+**Bugün.** Her sıvı yalnız katılara karşı adımlanıyor; iki sıvı birbirini görmüyor, hava kabarcığı yok (`WorldPhysics.Liquids.cs`).
+
+**Ortak komşu araması.** Bütün sıvıların parçacıkları tek ızgarada aranır; her parçacık kendi sıvısının kimliğini, kütlesini ve özelliklerini taşır.
+
+**Karışmayan sıvılar** (`sivi-karismaz`; yağ ve su):
+
+- Yoğunluk farkı için sayı yoğunluğu biçimi (Solenthaler ve Pajarola 2008): her parçacığın yoğunluğu kendi kütlesi çarpı komşu sayı yoğunluğu. Böylece ağır ve hafif sıvının arayüzünde yapay bir itiş doğmaz.
+- Arayüz gerilimi σ_ab: aynı sıvının parçacıkları kohezyonla çekişir, farklı sıvınınkiler arasında Akinci kuvveti σ_ab ile. Bir çiftin değerleri malzeme tablosunda (su–yağ ≈ 0,03–0,05 N/m).
+- Her sıvının hacmi ayrı ayrı korunur; ölçümleri (seviye, hacim) ayrı.
+- Bitti: yağ suyun üstüne çıkar ve arayüz düzleşir; iki hacim %1 içinde korunur; dökülürken biri öbürünü taşır.
+
+**Karışan sıvılar** (`sivi-karisim`; tuzlu su ve tatlı su):
+
+- Tek sıvı, parçacık başına bir derişim (tuzun kütle kesri). Akışla taşınır (parçacıkla birlikte); yayılması SPH Laplasyeniyle (Brookshaw 1985 / Monaghan 2005), gerçek difüzyon katsayısıyla (tuz için ≈ 1,5·10⁻⁹ m²/s).
+- Yoğunluk derişimle değişir: ρ = ρ_w·(1 + β·c). Böylece tuzlu su dibe çöker ve katmanlaşır.
+- İletkenlik sensörü derişimden okur (deniz suyu ölçümlerine göre); pH sensörü için asit–baz derişimi aynı yoldan.
+- Bitti: 1B difüzyon erf çözümüyle %5; kilit değişimi deneyinde (lock exchange) cephe hızı Shin, Dalziel ve Linden (2004) ölçümleriyle %10.
+
+**Kabarcıklar** (`sivi-kabarcik`): havayı ayrı parçacıklarla çözmek (yoğunluk oranı 1/800) bu çözünürlükte kararsız ve pahalı. Bunun yerine kabarcıklar ayrık küreler:
+
+- Her kabarcığın yarıçapı, kütlesi ve sıcaklığı vardır. Kaldırma, sürükleme (Clift, Grace ve Weber 1978 bağıntıları, küresel ve basık rejim), eklenmiş kütle; aynı kuvvetin tersi çevresindeki sıvı parçacıklarına (iki yönlü).
+- Birleşme (iki kabarcık örtüşünce hacimleri toplanır), Weber sayısıyla bölünme, serbest yüzeyde patlama.
+- Doğuş: pompa emişi yüzeye yakınsa hava alır (emme ağzının üstündeki sıvı derinliği ve debiye göre); çalkalanan sıvıda yüzeyin sıkışıp hava hapsettiği yerlerde (Ihmsen ve diğerleri 2012'nin hapsolmuş hava ölçütü); kaynamada buhar kabarcığı (bugünkü buharlaşmayla birlikte).
+- Isı: kabarcık sıvıyla Ranz–Marshall Nusselt bağıntısıyla ısı alışverişi yapar.
+- Bitti: 1–5 mm hava kabarcığının suda yükselme hızı Clift bağıntısına ve ölçümlere %15 içinde; gliserinde küçük kabarcık Hadamard–Rybczynski hızına %10.
+
+**Arayüz.** Sıvı kaynağının ve kabın malzeme listesinde yağlar ve tuzlu su; kabarcık için ayrı bir nesne yok. Ölçüm panelinde her sıvının hacmi ve derişim.
+
+## FDM 3B yazıcı {#fdm}
+
+Yol haritasında: `fdm-1` (eriyik ve katmanlar), `fdm-2` (soğuma, çarpılma, basılan parça).
+
+**Ölçek kararı.** Boncuğu SPH parçacıklarıyla çözmek (0,4 mm boncukta parça başına milyonlarca parçacık) olmaz. Yazıcı, gerçekte olduğu gibi üç katmanda modellenir:
+
+- **Nozul ve eriyik akışı:** ısıtıcı blok ve nozul bir ısıl düğüm zinciri (ısıtıcı gücü, termistör, PID'i kullanıcının firmware'i sürer). Eriyiğin viskozitesi sıcaklık ve kayma hızıyla (Carreau, sıcaklığa WLF ya da Arrhenius kaydırması; PLA, PETG, ABS için yayımlanmış değerler). Nozuldaki basınç düşümü debiye göre; ekstruder adım motorunun torku o basıncı yenemezse eksik akış ve adım kaçırma.
+- **Boncuk:** nozul hareket ettikçe yığılan boncuk dilimleri. Kesit, debi ve hızdan (genişlik = Q/(v·h)); tablada ya da alttaki katmanda bir yükseklik alanı (voksel). Her dilimin sıcaklığı ve kaynaşma geçmişi.
+- **Kaynaşma:** komşu boncuklar arasında bağ, Tg'nin üstünde geçirilen süreyle büyür (reptasyon; Yang ve Pitchumani 2002, Bellehumeur ve diğerleri 2004). Bağ derecesi katman yönündeki dayanımı belirler.
+
+**Soğuma ve çarpılma** (`fdm-2`): her dilim taşınımla (fan hızı, ortam) ve tablaya iletimle soğur. Tg'den oda sıcaklığına inerken ısıl büzülme; katman katman ısıl-elastik FEM (var olan `ElasticModel` ısıl yükü) ve tablaya yapışmanın sınırı (yapışma gerilmesi aşılınca köşe kalkar).
+
+**Basılan parça:** baskı bitince yükseklik alanı bir ağa dönüşür ve dünyada katı bir gövde olur. Malzemesi dik yönde zayıf (bağ derecesine göre ortotropik), dayanım analizi bunu kullanır.
+
+**Dünyada.** Yazıcı şablonu: çerçeve, üç eksen adım motoru ve kayışları, ekstruder motoru, ısıtıcı blok, termistör, ısıtmalı tabla, fan, kart. Kartın firmware'i G-code'u kendisi okur; şablonla birlikte basit bir G-code yorumlayıcı örnek sketch gelir. Basılacak model projedeki bir parça; dilimleme (katmanlar ve yollar) çekirdekte, yazıcının "dosyası" olarak.
+
+**Doğrulama.**
+
+- `fdm-1`: boncuk genişliği Q/(v·h), %2; nozul basıncı Hagen–Poiseuille'ün kayma incelmesiyle düzeltilmiş biçimine %10; ısıtıcı bloğun ısınma eğrisi bir nozul bloğunun ısıl kütlesi ve gücüyle (zaman sabiti %10).
+- `fdm-2`: ince uzun ABS ve PLA çubuğun köşe kalkması yayımlanmış ölçümlerle (ör. Armillotta, Bellotti ve Cavallaro 2018); katman yönü çekme dayanımının düzlem içine oranı test verisiyle (PLA için yaklaşık 0,5–0,8).
+
+**Arayüz.** Yazıcı bir şablon ve bir hazır parça; dilimlemenin ayarları (katman, doluluk, hız, sıcaklıklar) yazıcının denetçisinde. Baskı sırasında boncuklar sahnede yükselir; renk sıcaklık ya da bağ derecesi.
+
+## Uyarlanabilir zaman adımı {#adaptif-adim}
+
+Yol haritasında: `adaptif-adim`.
+
+**Bugün.** Sahne sabit alt adımlarla ilerliyor; ince ve hızlı gövdeler için CCD fazladan alt adım ekliyor (`CcdSubsteps`), sert yaylar ve menteşeler kendi saatlerinde (çok oranlı, `MultiRate`).
+
+**Yöntem.** Adım boyu hata tahmininden:
+
+- Her alt adım iki yarım adımla da çözülür (adım ikileme, Richardson); gövdelerin konum ve hızlarındaki fark yerel hatanın tahminidir.
+- Hata kullanıcının toleransının üstündeyse adım küçülür ve yeniden çözülür; çok altındaysa sonraki adım büyür (en çok iki katı). Çarpışma ve temas olayları adımı kendiliğinden kısaltır.
+- Belirlenimcilik korunur: adım dizisi yalnız durumdan hesaplanır, saat zamanından değil.
+- Varsayılan bugünkü sabit adım ("Sabit"); "Uyarlanabilir" ayarı açılınca tolerans girilir. Varsayılan değişmediği için altın izler değişmez.
+
+**Arayüz.** Dünya ayarlarında adım kipi (Sabit / Uyarlanabilir) ve tolerans (kaydırıcı ve yazılabilir değer). Performans katmanında o anki adım boyu.
+
+**Doğrulama.** Sarkacın enerji kayması ve periyot hatası toleransa göre; düşen kürenin çarpma anı; şablonlarda aynı doğrulukta hızlanma ölçülerek yazılır.
+
+## Topoloji optimizasyonu: parçanın kendi ağında {#topoloji-parca}
+
+Yol haritasında: `topoloji` (kısmen: 2B ve 3B SIMP kıyaslarla yapıldı; [fizik-0.14-ek.md](fizik-0.14-ek.md#topoloji)).
+
+**Kalan iş.** Projenin parçasında, dayanım analizindeki sabitleme ve yüklerle optimizasyon; sonucun parçaya dönüşmesi.
+
+- Ağ: dayanım analizinin dörtyüzlü ağı (yoğunluk eleman başına); SIMP, OC güncellemesi ve yoğunluk süzgeci 3B'deki gibi.
+- Kısıtlar: hedef hacim oranı; korunacak yüzler (sabitleme ve yük yüzleri ile kullanıcının seçtikleri katı kalır).
+- Sonuç: yoğunluğun 0,5 eş yüzeyi (marching tetrahedra), düzgünleştirilir ve yeni bir parça olarak eklenir; aynı yükle dayanım analizi yeniden çözülür.
+
+**Arayüz.** Dayanım analizinin türlerine "Topoloji": hacim oranı (kaydırıcı ve yazılabilir değer), korunacak yüzler (yüz seçimiyle), Çöz; sonuçta yoğunluk haritası ve "Parça olarak ekle".
+
+**Doğrulama.** 3B konsol kıyası (top3d) parçanın kendi ağında %5; dönüştürülen parçanın hacmi hedef orana %3; sonucun dayanım analizinde gerilmesi tam parçanınkiyle karşılaştırılır.
+
+## FSI kalan, pervane dünyada, temasın kalanı, kabloların defteri
+
+Bunlar çekirdekte; tasarımları var olan notlarda. Burada yalnız yöntemleri:
+
+- **`fsi`:** kanadın uç sehiminin kıyasın iki katı çıkması önce çözülür (kıyasın sınır koşulları ve kanadın kök tutulması yeniden okunur; 2B çözücüde ağ yakınsaması). Ardından 3B: var olan 3B akış çözücüsüyle aynı bölümlenmiş bağlama, örtük olmayan alt yineleme ve Aitken gevşetmesiyle.
+- **`pervane-kavitasyon`:** dünyadaki su altı pervanesi, hava pervanesinin eğrileri yerine Wageningen B katsayılarını kullanır (ilerleme oranından K_T, K_Q); kavitasyon sayısı Keller ölçütünü aşınca uyarı ve itki düşüşü bildirilir (nicel yasa yok).
+- **`fem-temas`, Cattaneo:** düğümden yüzeye yerine yüz integralli (havan) temas. Bağımlı yüzlerin Gauss noktalarında boşluk ve kayma ölçülür, ceza ve sürtünme kuvvetleri şekil fonksiyonlarıyla düğümlere dağıtılır (Puso ve Laursen 2004). Bitti: silindirin yapışma yarı genişliği Cattaneo'ya %10; var olan temas testleri.
+- **`enerji-momentum`, kablolar:** kablonun kendi momentum defteri. Önce fişlerin halata verdiği ile gövdelere giden süzülmüş gerilim arasındaki üçüncü yasa farkı ölçülür; kapatmak için fiş kuplajı aynı itişi iki yana yazacak biçimde değişir. Bitti: kablolu şablonlarda yazılmamış momentum binde birin altında.
+- **`d5-10`:** şemsiye madde; `fem-temas` bitince biter.
+
 ## Duran fiziğin uyuması {#fizik-uyku}
 
 Yol haritasında: `fizik-uyku`.
