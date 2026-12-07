@@ -80,3 +80,10 @@ Uygulama, başsız araç ve kurulum programı `win-arm64` için de derlenir.
   - FMU'lar: üçüncü tarafın `win64` ikilileri. FMI 3'ün `aarch64-windows`'u yoksa ancak ayrı bir x64 süreçte çalışabilirler (`e-ayri-surec`).
   - ESP32 hızlı kipi: çizim x64'e derleniyor; süreç ARM64 ise ARM64'e (MSVC'nin ARM64 araçlarıyla) derlenmeli.
 - Kalan: bu üçü ve kurulumun ARM64 bileşenleri.
+
+**Kurulumun ARM64 bileşenleri (7 Aralık 2026).**
+
+- Sürüm her mimarinin yapısını kendi kimliğiyle taşır: `app` ve `app-arm64`, `dotnet` ve `dotnet-arm64`, `occt` ve `occt-arm64`. Arduino derleyicisinin ARM64 yapısı yok; x64 olanı ARM64'te öykünmeyle çalışır.
+- Kurulum programı (x64; ARM64'te öykünmeyle) bileşenleri düz kimlikleriyle sunar. `IsWow64Process2` makinenin ARM64 olduğunu söylerse `-arm64` yapısını alır. `install.json`, onarım, fark paketleri ve uygulamadaki bileşen listesi düz kimliği görür.
+- `/ARCH=x64|arm64` başka bir mimarinin bileşenlerini kurar. Yapım betiği bununla iki kez denetler: ARM64 kurulumunda her dosya ARM64 yapısından gelir, `RobotWinStudio.exe` ARM64 programıdır.
+- ARM64 .NET'i, x64'teki gibi makinenin değil, aynı sürümün Microsoft'tan indirilen iki zip'idir: çalışma zamanı (host ve NETCore.App) ve Windows Desktop çatısı.

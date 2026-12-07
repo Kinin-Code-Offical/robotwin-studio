@@ -11,6 +11,7 @@
 #include "driver/mcpwm_prelude.h"
 #include "rw_internal.h"
 #include <stdarg.h>
+#include <stdlib.h>
 #include <math.h>
 
 using namespace rw;
@@ -75,6 +76,27 @@ void cap_log(const char* func, int line, const char* format, ...) {
     rw::log(RW_LOG_ERROR, "E (%lu) mcpwm: %s(%d): %s", (unsigned long)(uptime_ns() / 1000000ull), func, line, msg);
 }
 
+/* [kurulum-arm64] RW_CAP_TRACE=1: the capture path's steps on UART0, the first 40 (a diagnosis on a machine we cannot sit at) */
+void cap_trace(const char* format, ...) {
+    static int on = -1, left = 40;
+    if (on < 0) {
+        const char* v = getenv("RW_CAP_TRACE");
+        on = v && *v == '1';
+    }
+
+    if (!on || left <= 0 || !rw::has_api || !rw::api.serial_write) return;
+    left--;
+    char msg[200];
+    va_list ap;
+    va_start(ap, format);
+    int n = vsnprintf(msg, sizeof msg - 1, format, ap);
+    va_end(ap);
+    if (n < 0) return;
+    if (n > (int)sizeof msg - 2) n = (int)sizeof msg - 2;
+    msg[n++] = '\n';
+    rw::api.serial_write(rw::api.user, 0, reinterpret_cast<const uint8_t*>(msg), n);
+}
+
 uint32_t count_at(const mcpwm_cap_timer_t& t, double at_ns) {
     if (!t.running) return t.frozen;
     double ticks = (at_ns - t.origin_ns) * t.resolution / 1e9;
@@ -99,6 +121,7 @@ void deliver(void*) {
 }
 
 void catch_at(mcpwm_cap_channel_t& ch, mcpwm_capture_edge_t edge, double at_ns) {
+    cap_trace("TRACE catch timer=%d enabled=%d running=%d at=%.0f", ch.timer ? 1 : 0, ch.timer ? (int)ch.timer->enabled : -1, ch.timer ? (int)ch.timer->running : -1, at_ns);
     if (!ch.timer || !ch.timer->enabled) return;
     uint32_t value = count_at(*ch.timer, at_ns);
     ch.last_value = value;
@@ -111,6 +134,7 @@ void catch_at(mcpwm_cap_channel_t& ch, mcpwm_capture_edge_t edge, double at_ns) 
 
 /* One edge of the input, after the inversion: through the prescaler, captured when its edge is selected. */
 void input_edge(mcpwm_cap_channel_t& ch, int level, double at_ns) {
+    cap_trace("TRACE input enabled=%d level=%d invert=%d prescale=%u pos=%d neg=%d", (int)ch.enabled, level, (int)ch.invert, (unsigned)ch.prescale, (int)ch.pos, (int)ch.neg);
     if (!ch.enabled) return;
     bool rising = (level != 0) != ch.invert;
     int edge;   // the captured signal's edge: 1 rising, 0 falling, -1 none
@@ -187,6 +211,7 @@ void hal_mcpwm_cap_sync(const void* sync, double at_ns) {
 void hal_mcpwm_cap_edge(int gpio, int level, uint64_t time_ns) {
     for (auto& row : g_cap_chans)
         for (auto& c : row) {
+            if (c.used) cap_trace("TRACE edge gpio=%d level=%d chan.gpio=%d pwm=%g", gpio, level, c.gpio, c.pwm_freq);
             if (!c.used || c.gpio != gpio) continue;
             c.level = level;
             if (c.pwm_freq > 0) continue;   // the chip's own PWM: its edges come from its timing
@@ -240,6 +265,7 @@ bool mcpwm_legacy_capture(int unit, int channel, int gpio, bool pos, bool neg, u
 
     mcpwm_cap_channel_t& c = g_cap_chans[unit][channel];
     if (c.pwm_event) cancel_event(c.pwm_event);
+    cap_trace("TRACE legacy unit=%d ch=%d gpio=%d pos=%d neg=%d prescale=%u", unit, channel, gpio, (int)pos, (int)neg, (unsigned)prescale);
     c = mcpwm_cap_channel_t{};
     c.used = true;
     c.timer = &t;

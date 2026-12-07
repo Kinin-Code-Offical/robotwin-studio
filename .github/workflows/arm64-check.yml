@@ -89,6 +89,8 @@ jobs:
       - name: Core tests (sensing, mechanics, circuits, firmware; the heavy physics stays on x64)
         id: core
         continue-on-error: true
+        env:
+          RW_CAP_TRACE: ${{ inputs.core_filter != '' && '1' || '0' }}   # the MCPWM capture's steps on the serial output of a test asked for
         run: dotnet test CoreSim/tests/RobotTwin.CoreSim.Tests/RobotTwin.CoreSim.Tests.csproj -c Release --logger "console;verbosity=normal" --filter "${{ inputs.core_filter != '' && inputs.core_filter || 'FullyQualifiedName~Sensing|FullyQualifiedName~Camera|FullyQualifiedName~Analog|FullyQualifiedName~Avr|FullyQualifiedName~Esp32|FullyQualifiedName~Occt|FullyQualifiedName~Step|FullyQualifiedName~Fmu' }}"
 
       - name: Result

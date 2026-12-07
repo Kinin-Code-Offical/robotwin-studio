@@ -7,6 +7,10 @@
 #   RobotWinStudio-<version>-dotnet.rwpack    the .NET 10 Desktop Runtime, laid out for the app's dotnet\ folder
 #   RobotWinStudio-<version>-arduino.rwpack   arduino-cli + the AVR core + the library list (tools\arduino)
 #   RobotWinStudio-<version>-occt.rwpack      the Open CASCADE bridge for STEP / IGES (occt\)
+#   RobotWinStudio-<version>-app-arm64.rwpack, -dotnet-arm64.rwpack, -occt-arm64.rwpack
+#                                             [kurulum-arm64] the same for Windows on ARM: the setup takes them on an
+#                                             ARM64 PC (the Arduino compiler is x64 there too, emulated); -NoArm64 leaves
+#                                             them out
 # Steps:
 #   1. publishes the app (win-x64, framework-dependent, ReadyToRun)
 #   2. lays out each component's folder (builds\installer\components\<id>); the Arduino compiler is downloaded once
@@ -27,6 +31,7 @@ param(
     [string]$Version = "0.13.0",
     [string]$Repo = "Kinin-Code-Offical/robotwin-studio",
     [switch]$NoArduino,
+    [switch]$NoArm64,
     [switch]$NoCheck,
     [string]$Previous = "",
     [switch]$CheckUpdate,
@@ -66,6 +71,24 @@ if (Test-Path $occtIn) {
     Copy-Item (Join-Path $root "third_party\occt\LICENSE_LGPL_21.txt"), (Join-Path $root "third_party\occt\OCCT_LGPL_EXCEPTION.txt") (Join-Path $occt "occt")
 }
 
+# [kurulum-arm64] the app for Windows on ARM: the same publish for win-arm64 (its Open CASCADE bridge the ARM64 build)
+if (-not $NoArm64) {
+    $publishArm = Join-Path $out "publish-arm64"
+    if (Test-Path $publishArm) { Remove-Item -Recurse -Force $publishArm }
+    dotnet publish "$root\Studio\RobotWin.Studio\RobotWin.Studio.csproj" -c Release -r win-arm64 --self-contained false `
+        -p:Version=$Version -p:DebugType=None -p:PublishReadyToRun=true -o $publishArm | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw "dotnet publish (win-arm64) başarısız" }
+    $appArm = Join-Path $parts "app-arm64"
+    Move-Item $publishArm $appArm
+    $occtArmIn = Join-Path $appArm "occt"
+    if (Test-Path $occtArmIn) {
+        $occtArm = Join-Path $parts "occt-arm64"
+        New-Item -ItemType Directory -Force $occtArm | Out-Null
+        Move-Item $occtArmIn (Join-Path $occtArm "occt")
+        Copy-Item (Join-Path $root "third_party\occt\LICENSE_LGPL_21.txt"), (Join-Path $root "third_party\occt\OCCT_LGPL_EXCEPTION.txt") (Join-Path $occtArm "occt")
+    }
+}
+
 # dotnet: this machine's .NET 10 Desktop Runtime (host\fxr and the two shared frameworks of one version) laid out as a
 # .NET installation; RobotWinStudio.exe looks for it in its dotnet\ folder before the PC's (AppHostDotNetSearch).
 $dotnetRoot = if ($env:DOTNET_ROOT -and (Test-Path (Join-Path $env:DOTNET_ROOT "shared"))) { $env:DOTNET_ROOT } else { Split-Path -Parent (Get-Command dotnet).Source }
@@ -88,6 +111,30 @@ Copy-Item -Recurse (Join-Path $dotnetRoot "shared\Microsoft.NETCore.App\$rt") (J
 Copy-Item -Recurse (Join-Path $dotnetRoot "shared\Microsoft.WindowsDesktop.App\$rt") (Join-Path $dn "shared\Microsoft.WindowsDesktop.App\")
 foreach ($f in "LICENSE.txt", "ThirdPartyNotices.txt") { if (Test-Path (Join-Path $dotnetRoot $f)) { Copy-Item (Join-Path $dotnetRoot $f) $dn } }
 "  .NET $rt (hostfxr $(Split-Path -Leaf $fxr)) <- $dotnetRoot" | Write-Host
+
+# [kurulum-arm64] the same .NET for ARM64: Microsoft's zips of this version (the runtime with its host, and the Windows
+# Desktop framework), laid out the same way
+if (-not $NoArm64) {
+    $rtArm = Join-Path $obj "dotnet-arm64"
+    if (Test-Path $rtArm) { Remove-Item -Recurse -Force $rtArm }
+    foreach ($z in @(("Runtime", "dotnet-runtime-$rt-win-arm64.zip"), ("WindowsDesktop", "windowsdesktop-runtime-$rt-win-arm64.zip"))) {
+        $zipArm = Join-Path $out $z[1]
+        if (-not (Test-Path $zipArm)) {
+            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+            $ProgressPreference = "SilentlyContinue"
+            Invoke-WebRequest -UseBasicParsing -Uri "https://builds.dotnet.microsoft.com/dotnet/$($z[0])/$rt/$($z[1])" -OutFile $zipArm
+        }
+        Expand-Archive -Force $zipArm -DestinationPath $rtArm
+    }
+    $dnArm = Join-Path $parts "dotnet-arm64\dotnet"
+    foreach ($d in "host\fxr", "shared\Microsoft.NETCore.App", "shared\Microsoft.WindowsDesktop.App") {
+        if (-not (Test-Path (Join-Path $rtArm $d))) { throw "ARM64 çalışma zamanında $d yok" }
+        New-Item -ItemType Directory -Force (Split-Path -Parent (Join-Path $dnArm $d)) | Out-Null
+        Copy-Item -Recurse (Join-Path $rtArm $d) (Join-Path $dnArm $d)
+    }
+    foreach ($f in "LICENSE.txt", "ThirdPartyNotices.txt") { if (Test-Path (Join-Path $rtArm $f)) { Copy-Item (Join-Path $rtArm $f) $dnArm } }
+    "  .NET $rt ARM64 <- dotnet-runtime-$rt-win-arm64.zip, windowsdesktop-runtime-$rt-win-arm64.zip" | Write-Host
+}
 
 if (-not $NoArduino) {
     Write-Host "  Arduino derleyicisi (arduino-cli + AVR çekirdeği $AvrCore)…"
@@ -160,7 +207,7 @@ foreach ($f in Get-ChildItem "$root\Studio\RobotWin.Studio\Lang\*.json" | Sort-O
 if (-not ($languages | Where-Object { $_.Id -eq 'tr' })) { $languages += [pscustomobject]@{ Id = 'tr'; Name = 'Türkçe' } }
 
 function Write-Components($entries) {
-    $lines = @('#pragma once', "#define RW_REPO L`"$Repo`"", 'static const ComponentInfo Components[] =', '{')
+    $lines = @('#pragma once', "#define RW_REPO L`"$Repo`"", 'static const ComponentInfo ReleaseComponents[] =', '{')
     foreach ($e in $entries) {
         # [kurulum-delta] the delta pack against the previous release, when there is one
         $d = if ($e.PSObject.Properties['Delta']) { "L`"$($e.Delta)`", L`"$($e.DeltaFrom)`", $($e.DeltaSize)ULL, `"$($e.DeltaSha256)`"" } else { "nullptr, nullptr, 0, nullptr" }
@@ -189,7 +236,7 @@ Write-Components @()
 $packer = Join-Path $obj "setup-packer.exe"
 Build-Setup $packer
 $entries = @()
-foreach ($id in "app", "dotnet", "arduino", "occt") {
+foreach ($id in "app", "dotnet", "arduino", "occt", "app-arm64", "dotnet-arm64", "occt-arm64") {
     $dir = Join-Path $parts $id
     if (-not (Test-Path $dir)) { continue }
     $file = "RobotWinStudio-$Version-$id.rwpack"
@@ -278,23 +325,33 @@ foreach ($e in $entries) {
 
 if (-not $NoCheck) {
     Write-Host "4/4 Denetim: kurulum programı her bileşeni bu klasörden taşınabilir bir klasöre kuruyor…"
-    $check = Join-Path $obj "install-check"
-    if (Test-Path $check) { Remove-Item -Recurse -Force $check }
-    $p = Start-Process -FilePath $setup -ArgumentList "/S", "/PORTABLE", "/TYPE=full", "`"/SOURCE=$release`"", "`"/D=$check`"" -Wait -PassThru
-    if ($p.ExitCode -ne 0) { throw "Kurulum denetimi başarısız ($($p.ExitCode)); günlük: $env:TEMP\RobotWinStudio-Setup.log" }
-    $count = 0
-    foreach ($e in $entries) {
-        $src = Join-Path $parts $e.Id
-        foreach ($f in Get-ChildItem $src -Recurse -File) {
-            $rel = $f.FullName.Substring($src.Length + 1)
-            $t = Get-Item -LiteralPath (Join-Path $check $rel) -ErrorAction SilentlyContinue
-            if (-not $t -or $t.Length -ne $f.Length) { throw "Denetim: $rel kurulmadı" }
-            $count++
+    # [kurulum-arm64] once as this PC (x64), once as a Windows on ARM PC (/ARCH=arm64): each must get its own builds
+    foreach ($arch in @("x64") + $(if (-not $NoArm64) { @("arm64") } else { @() })) {
+        $check = Join-Path $obj "install-check-$arch"
+        if (Test-Path $check) { Remove-Item -Recurse -Force $check }
+        $p = Start-Process -FilePath $setup -ArgumentList "/S", "/PORTABLE", "/TYPE=full", "/NOUSERLANG", "/ARCH=$arch", "`"/SOURCE=$release`"", "`"/D=$check`"" -Wait -PassThru
+        if ($p.ExitCode -ne 0) { throw "Kurulum denetimi ($arch) başarısız ($($p.ExitCode)); günlük: $env:TEMP\RobotWinStudio-Setup.log" }
+        $count = 0
+        foreach ($e in $entries) {
+            if ($e.Id -like "*-arm64") { continue }
+            $id = if ($arch -eq "arm64" -and ($entries | Where-Object { $_.Id -eq "$($e.Id)-arm64" })) { "$($e.Id)-arm64" } else { $e.Id }
+            $src = Join-Path $parts $id
+            foreach ($f in Get-ChildItem $src -Recurse -File) {
+                $rel = $f.FullName.Substring($src.Length + 1)
+                $t = Get-Item -LiteralPath (Join-Path $check $rel) -ErrorAction SilentlyContinue
+                if (-not $t -or $t.Length -ne $f.Length) { throw "Denetim ($arch): $rel kurulmadı" }
+                $count++
+            }
         }
+
+        foreach ($f in "Uninstall.exe", "install.json", "install.log") { if (-not (Test-Path (Join-Path $check $f))) { throw "Denetim ($arch): $f yazılmadı" } }
+        # the program the user starts is the architecture's own
+        $exeBytes = [IO.File]::ReadAllBytes((Join-Path $check "RobotWinStudio.exe"))
+        $machine = [BitConverter]::ToUInt16($exeBytes, [BitConverter]::ToInt32($exeBytes, 0x3C) + 4)
+        if (($arch -eq "arm64") -ne ($machine -eq 0xAA64)) { throw ("Denetim ({0}): RobotWinStudio.exe 0x{1:X4}" -f $arch, $machine) }
+        "  {0}: {1} dosya doğru kuruldu ({2:N0} MB)" -f $arch, $count, (((Get-ChildItem $check -Recurse -File | Measure-Object -Property Length -Sum).Sum) / 1MB) | Write-Host
+        Remove-Item -Recurse -Force $check
     }
-    foreach ($f in "Uninstall.exe", "install.json", "install.log") { if (-not (Test-Path (Join-Path $check $f))) { throw "Denetim: $f yazılmadı" } }
-    "  $count dosya doğru kuruldu ({0:N0} MB)" -f (((Get-ChildItem $check -Recurse -File | Measure-Object -Property Length -Sum).Sum) / 1MB) | Write-Host
-    Remove-Item -Recurse -Force $check
 }
 
 if ($CheckUpdate -and $prev) {
@@ -312,6 +369,7 @@ if ($CheckUpdate -and $prev) {
     if ($p.ExitCode -ne 0) { throw "Güncelleme denetimi başarısız ($($p.ExitCode)); günlük: $env:TEMP\RobotWinStudio-Setup.log" }
     $count = 0
     foreach ($e in $entries) {
+        if ($e.Id -like "*-arm64") { continue }   # [kurulum-arm64] this PC's builds
         $src = Join-Path $parts $e.Id
         foreach ($f in Get-ChildItem $src -Recurse -File) {
             $rel = $f.FullName.Substring($src.Length + 1)
@@ -322,6 +380,7 @@ if ($CheckUpdate -and $prev) {
     }
     $parts2 = (Get-Content -Raw $report | ConvertFrom-Json).components
     foreach ($e in $entries) {
+        if ($e.Id -like "*-arm64") { continue }
         $r = $parts2 | Where-Object { $_.id -eq $e.Id }
         $how = if ($r.source -eq "kept") { "olduğu gibi kaldı" } elseif ($r.delta) { "fark paketiyle" } else { "tam paketle" }
         "  {0,-8} {1}" -f $e.Id, $how | Write-Host
