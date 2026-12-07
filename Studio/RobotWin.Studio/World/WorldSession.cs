@@ -302,7 +302,40 @@ namespace RobotWin.Studio.World
             {
                 lock (_boardOutput) _logFromThread.Add(entry);   // [bigscene] a board on a worker thread too
             }
+            else if (_deferLog) _logPending.Add(entry);
             else Log.Add(entry);
+        }
+
+        // [per-kilit] The frame reads the run with the simulation held off; a line added to the log there updated the log's
+        // list on screen with it held (62 ms at a drone's landing). Lines the frame takes wait in _logPending and go into the
+        // log once the simulation runs again (FlushLog, from the scene after its gate).
+        private bool _deferLog;
+        private readonly List<SimLogEntry> _logPending = new List<SimLogEntry>();
+
+        // [per-kilit] A sound the frame's events start (an impact, a part burning) opened the audio device with the
+        // simulation held: 64 ms at a drone's landing. They start after the gate too.
+        private readonly List<Action> _afterGate = new List<Action>();
+
+        private void AfterGate(Action act)
+        {
+            if (_deferLog) _afterGate.Add(act);
+            else act();
+        }
+
+        /// <summary>[per-kilit] What the frame took for the log and the sounds it starts, now that the simulation is not held.</summary>
+        public void FlushLog()
+        {
+            if (_afterGate.Count > 0)
+            {
+                var acts = _afterGate.ToArray();
+                _afterGate.Clear();
+                foreach (var act in acts) act();
+            }
+
+            if (_logPending.Count == 0) return;
+            var lines = _logPending.ToArray();
+            _logPending.Clear();
+            foreach (var entry in lines) Log.Add(entry);
         }
 
         bool ISimThreadWork.AdvanceOnSimThread(double maxWall)
@@ -342,8 +375,12 @@ namespace RobotWin.Studio.World
         /// <summary>A frame of a run on the simulation thread (UI): what it left — log lines, events, a stop — and the clock.</summary>
         private void ThreadedFrame()
         {
-            foreach (var entry in _logFromThread) Log.Add(entry);
-            _logFromThread.Clear();
+            lock (_boardOutput)
+            {
+                _logPending.AddRange(_logFromThread);   // [per-kilit] into the log after the frame's gate (FlushLog)
+                _logFromThread.Clear();
+            }
+
             RadioFrame();   // [radio] controller input / feedback, radio events
             NetworkNotices();   // [opcua-sec]
             DrainEvents();
@@ -381,7 +418,16 @@ namespace RobotWin.Studio.World
             if (State != SimState.Running || Simulator == null) return;
             if (_threaded)
             {
-                ThreadedFrame();
+                _deferLog = true;
+                try
+                {
+                    using (Shell.Perf.Measure("oturum olayları")) ThreadedFrame();   // [per-kilit] where the frame's read goes
+                }
+                finally
+                {
+                    _deferLog = false;
+                }
+
                 FrameEnd();
                 return;
             }
@@ -406,9 +452,10 @@ namespace RobotWin.Studio.World
 
         private void FrameEnd()
         {
-            Updated?.Invoke(this, EventArgs.Empty);
+            using (Shell.Perf.Measure("oturum panelleri")) Updated?.Invoke(this, EventArgs.Empty);
             if (State == SimState.Running && Simulator != null && World != null)
             {
+                using var sound = Shell.Perf.Measure("oturum sesi");
                 double hot = double.NaN;
                 foreach (var o in World.Objects)
                 {
@@ -627,8 +674,9 @@ namespace RobotWin.Studio.World
                     bool trigger = pe.Kind is RobotTwin.CoreSim.Mechanics.PhysicsEventKind.TriggerEnter or RobotTwin.CoreSim.Mechanics.PhysicsEventKind.TriggerExit
                         or RobotTwin.CoreSim.Mechanics.PhysicsEventKind.Information;
                     bool broke = !trigger && pe.Kind != RobotTwin.CoreSim.Mechanics.PhysicsEventKind.Impact;
-                    if (broke) _sounds.OnEvent(AnalogEventKind.Failure, pe.Source, pe.Message);
-                    else if (!trigger && Sensing == null) _sounds.Impact(pe.Value, pe.Source);   // [objs] heard where it hit; [ses] a world rings instead
+                    var hit = pe;
+                    if (broke) AfterGate(() => _sounds.OnEvent(AnalogEventKind.Failure, hit.Source, hit.Message));
+                    else if (!trigger && Sensing == null) AfterGate(() => _sounds.Impact(hit.Value, hit.Source));   // [objs] heard where it hit; [ses] a world rings instead
                     if (!broke && !trigger && _impactLogged++ > 20) continue;
                     if (broke)
                     {
@@ -653,7 +701,9 @@ namespace RobotWin.Studio.World
                     : name + " · " + e.DeviceId.Substring(Math.Min(e.DeviceId.Length, obj.Length + 1));
                 if (e.Kind == AnalogEventKind.Failure)
                 {
-                    _sounds.OnEvent(e.Kind, e.DeviceId, e.Message, Simulator.Circuit.Devices.FirstOrDefault(d => d.Id == e.DeviceId));
+                    var burnt = e;
+                    var part = Simulator.Circuit.Devices.FirstOrDefault(d => d.Id == e.DeviceId);
+                    AfterGate(() => _sounds.OnEvent(burnt.Kind, burnt.DeviceId, burnt.Message, part));
                     RaiseFault(e.Time, obj, device, FaultAreas.OfDevice(e.DeviceId), e.Message, true);   // [u8] burnt: drawn charred
                 }
                 else AddLog(new SimLogEntry(e.Time, device, e.Message, e.Kind));

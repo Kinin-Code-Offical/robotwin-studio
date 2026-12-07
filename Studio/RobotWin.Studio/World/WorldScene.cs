@@ -197,6 +197,7 @@ namespace RobotWin.Studio.World
 
             using (Simulation.SimThread.Hold())   // [perf] drawing runs beside the simulation thread: hold it off while reading
             using (Shell.Perf.Measure("simülasyon")) s.Frame();
+            s.FlushLog();   // [per-kilit] the log's lines once the simulation runs again
         }
 
         private WorldTool _tool;
@@ -1510,6 +1511,7 @@ namespace RobotWin.Studio.World
                     _sceneCost = (System.Diagnostics.Stopwatch.GetTimestamp() - built) / (double)System.Diagnostics.Stopwatch.Frequency;
                 }
 
+                Session?.FlushLog();   // [per-kilit] the log's lines the frame took, now that the simulation runs again
                 FrameBuild();   // [per-kilit] what was taken from the run is built while the simulation goes on
             }
 

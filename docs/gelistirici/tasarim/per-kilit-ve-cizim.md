@@ -111,4 +111,9 @@ komutların uygulanmasını yapar; her iki tarafın altın izleri değişmeden k
   - Buhar bulutları ve damlalar kilit altında okunup kilitten sonra kuruluyor; ultrasonik ışınlar da öyle.
   - Buhar kapağı 47 → 12 ms, ESP-NOW 26 → 7, PS5 araba 33 → 11.
 - **Bütün şablonlar** (6 Aralık, başka iş koşmazken): çoğu saniyede 6–12 ms; mini drone 19, PS5 uçak 14.
+- **Olaylar kilitten sonra** (7 Aralık): karenin okuduğu olayların arayüze dokunan karşılığı kilit bırakılınca yapılıyor: arıza
+  listesi ve bildirimi (`Failure`, `FaultsChanged`), olayların sesi ve günlüğün satırları (`WorldSession.FlushLog`). Mini
+  dronun inişinde tek bir kare 62 ms kilit tutuyordu; en uzun tutuş 0,7 ms'ye, simülasyonun beklemesi saniyede 22 ms'den 8 ms'ye
+  indi. Release, 6 s: servo kol 9, üretim hattı 10, mini drone 8, PS5 uçak 12, buhar kapağı 11, sensörlü gezgin 10, kumaş 21 ms
+  (kumaşta kare başına 0,2 ms; kalan, kilidin el değiştirmesi).
 - **Kalan kilit** karenin kendi okumasından geliyor: kinematik, canlı değerler ve oturumun `Updated` olayına bağlı paneller. Bunların kopyadan okuması 2. ve 3. adımın işi; kuyruk ve kancasız kilit (4. ve 5. adım) de sırada.

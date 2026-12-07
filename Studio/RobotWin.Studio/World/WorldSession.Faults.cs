@@ -77,8 +77,9 @@ namespace RobotWin.Studio.World
             }
 
             AddLog(new SimLogEntry(time, name, message, AnalogEventKind.Failure) { ObjectId = objectId });
-            if (objectId.Length > 0) Failure?.Invoke(objectId, message);
-            FaultsChanged?.Invoke();
+            // [per-kilit] the pages' answer (the fault list, a notice, the part drawn charred) after the frame's gate
+            if (objectId.Length > 0) AfterGate(() => Failure?.Invoke(objectId, message));
+            AfterGate(() => FaultsChanged?.Invoke());
             if (AppSettings.Current.PauseOnFailure && State == SimState.Running) Pause();
         }
     }
