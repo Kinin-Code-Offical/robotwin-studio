@@ -177,6 +177,53 @@ namespace RobotTwin.CoreSim.Automation
         internal void AfterRun() => System.Threading.Interlocked.Decrement(ref _active);
 
         internal void Finished(int index, ExperimentResult.Run run) => OnRun?.Invoke(index, run);
+
+        /// <summary>
+        /// [kaynak-yonetimi] Runs already done (a checkpoint read back), by their index: not run again. A run is taken only when
+        /// its combination's levels and its seed are the ones this experiment gives that index.
+        /// </summary>
+        public Dictionary<int, ExperimentResult.Run> Done { get; } = new Dictionary<int, ExperimentResult.Run>();
+
+        /// <summary>[kaynak-yonetimi] Results of runs done before, by what makes a run the same (null: none kept).</summary>
+        public ExperimentRunCache? Cache { get; set; }
+
+        /// <summary>How many runs came from <see cref="Done"/> and from <see cref="Cache"/> in the last experiment.</summary>
+        public int Resumed { get; internal set; }
+
+        public int Cached { get; internal set; }
+    }
+
+    /// <summary>
+    /// [kaynak-yonetimi] Results of runs kept to be given again: a run is the same when its world, its experiment's definition
+    /// (duration, sampling, metrics, tolerances, firmware), its factors' levels and its seed are (a SHA-256 of all of them).
+    /// The simulation is deterministic from its seed, so a kept run is the run.
+    /// </summary>
+    public sealed class ExperimentRunCache
+    {
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<string, ExperimentResult.Run> _runs = new System.Collections.Concurrent.ConcurrentDictionary<string, ExperimentResult.Run>();
+
+        public int Count => _runs.Count;
+
+        /// <summary>The most runs kept; past it the cache is emptied before the next is kept.</summary>
+        public int Capacity { get; set; } = 100_000;
+
+        public static string Key(string worldJson, string specJson, string[] levels, int seed)
+        {
+            using var sha = System.Security.Cryptography.SHA256.Create();
+            var bytes = System.Text.Encoding.UTF8.GetBytes(worldJson + "\u0001" + specJson + "\u0001" + string.Join("\u0002", levels) + "\u0001" + seed.ToString(CultureInfo.InvariantCulture));
+            return BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", "");
+        }
+
+        public bool TryGet(string key, out ExperimentResult.Run run) => _runs.TryGetValue(key, out run!);
+
+        public void Keep(string key, ExperimentResult.Run run)
+        {
+            if (run.Error.Length > 0) return;   // a failure is not kept: it may not fail again
+            if (_runs.Count >= Capacity) _runs.Clear();
+            _runs[key] = run;
+        }
+
+        public void Clear() => _runs.Clear();
     }
 
     /// <summary>
@@ -648,6 +695,9 @@ namespace RobotTwin.CoreSim.Automation
             string json = world.ToJson();
             int repeats = Math.Max(1, spec.Repeats), total = combos.Count * repeats, done = 0;
             var runs = new ExperimentResult.Run[total];
+            // [kaynak-yonetimi] what makes a run the same, for the cache: the definition without its name and provenance
+            string specKey = control?.Cache != null ? SpecKey(spec) : "";
+            int resumed = 0, cached = 0;
             void One(int index)
             {
                 int c = index / repeats, r = index % repeats;
@@ -655,6 +705,26 @@ namespace RobotTwin.CoreSim.Automation
                 try
                 {
                     cancel.ThrowIfCancellationRequested();
+                    // [kaynak-yonetimi] done before: from the checkpoint, or the same run from the cache
+                    if (control != null && control.Done.TryGetValue(index, out var before) && before.Seed == spec.Seed + r && before.Levels.SequenceEqual(combos[c]))
+                    {
+                        runs[index] = before;
+                        System.Threading.Interlocked.Increment(ref resumed);
+                        control.Finished(index, before);
+                        progress?.Report((System.Threading.Interlocked.Increment(ref done), total));
+                        return;
+                    }
+
+                    string cacheKey = control?.Cache != null ? ExperimentRunCache.Key(json, specKey, combos[c], spec.Seed + r) : "";
+                    if (control?.Cache != null && control.Cache.TryGet(cacheKey, out var kept))
+                    {
+                        runs[index] = kept;
+                        System.Threading.Interlocked.Increment(ref cached);
+                        control.Finished(index, kept);
+                        progress?.Report((System.Threading.Interlocked.Increment(ref done), total));
+                        return;
+                    }
+
                     var run = new ExperimentResult.Run { Combination = c, Seed = spec.Seed + r, Levels = combos[c], Values = Enumerable.Repeat(double.NaN, spec.Metrics.Count).ToArray() };
                     var runWatch = System.Diagnostics.Stopwatch.StartNew();
                     try
@@ -687,6 +757,7 @@ namespace RobotTwin.CoreSim.Automation
 
                     run.Seconds = runWatch.Elapsed.TotalSeconds;
                     runs[index] = run;
+                    if (control?.Cache != null) control.Cache.Keep(cacheKey, run);
                     control?.Finished(index, run);
                     progress?.Report((System.Threading.Interlocked.Increment(ref done), total));
                 }
@@ -717,7 +788,23 @@ namespace RobotTwin.CoreSim.Automation
 
             result.Runs.AddRange(runs);
             result.Elapsed = watch.Elapsed;
+            if (control != null)
+            {
+                control.Resumed = resumed;
+                control.Cached = cached;
+            }
+
             return result;
+        }
+
+        /// <summary>[kaynak-yonetimi] The definition as the cache compares it: everything but its name, provenance and results folder.</summary>
+        private static string SpecKey(ExperimentSpec spec)
+        {
+            var copy = ExperimentSpec.FromJson(spec.ToJson());
+            copy.Name = "";
+            copy.Provenance = null;
+            copy.MadeWith = "";
+            return copy.ToJson();
         }
 
         private static readonly string[] Reductions = { "final", "mean", "min", "max", "rms", "range", "period", "ortalama", "en az", "en çok", "aralık", "periyot" };

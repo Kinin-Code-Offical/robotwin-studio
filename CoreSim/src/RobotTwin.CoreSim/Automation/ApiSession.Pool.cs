@@ -34,9 +34,12 @@ namespace RobotTwin.CoreSim.Automation
         private readonly Dictionary<string, PoolEntry> _pool = new Dictionary<string, PoolEntry>(StringComparer.OrdinalIgnoreCase);
         private readonly object _poolGate = new object();
 
+        /// <summary>[kaynak-yonetimi] The session's runs kept for experiments started with cache: true.</summary>
+        private readonly ExperimentRunCache _runCache = new ExperimentRunCache();
+
         private void AddPoolMethods()
         {
-            Add("experiment.start", "{spec (as experiment.run), budget?: {cores, memory_mb, seconds}} → {experiment_id, total, state} — an experiment in the background: experiment.status follows it, pause / resume / cancel steer it", ExperimentStart);
+            Add("experiment.start", "{spec (as experiment.run), budget?: {cores, memory_mb, seconds}, cache?=false, checkpoint?: path, resume?: path} → {experiment_id, total, state, resumed} — an experiment in the background: experiment.status follows it, pause / resume / cancel steer it; cache gives a run done before with the same world, definition, levels and seed again; checkpoint writes each run as it ends, resume skips the runs a checkpoint has", ExperimentStart);
             Add("experiment.status", "{experiment_id?} → {experiment_id, state: running|paused|done|cancelled|failed|over_budget, done, total, passed, failed, elapsed_s, eta_s, result?} (no id: every background experiment)", ExperimentStatus);
             Add("experiment.pause", "{experiment_id} → status — no new run starts until resumed", p => Steer(p, e => e.Control.Pause(), "paused"));
             Add("experiment.resume", "{experiment_id} → status", p => Steer(p, e => e.Control.Resume(), "running"));
@@ -68,6 +71,24 @@ namespace RobotTwin.CoreSim.Automation
                 }
             };
             if (e.Seconds is double s) e.Cancel.CancelAfter(TimeSpan.FromSeconds(s));
+            if (J.Bool(p, "cache", false)) e.Control.Cache = _runCache;
+            // [kaynak-yonetimi] a checkpoint: a line naming the experiment and its world, then each run as it ends
+            string header = Checkpoint.Header(spec, world);
+            if (J.Str(p, "resume") is { } resume)
+                foreach (var (index, run) in Checkpoint.Read(SafePath(resume), header)) e.Control.Done[index] = run;
+            if (J.Str(p, "checkpoint") is { } checkpoint)
+            {
+                string file = SafePath(checkpoint);
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
+                if (!File.Exists(file) || !string.Equals(File.ReadLines(file).FirstOrDefault(), header, StringComparison.Ordinal)) File.WriteAllText(file, header + "\n");
+                var before = e.Control.OnRun;
+                e.Control.OnRun = (index, run) =>
+                {
+                    before?.Invoke(index, run);
+                    lock (_poolGate) File.AppendAllText(file, Checkpoint.Line(index, run) + "\n");
+                };
+            }
+
             var specCopy = ExperimentSpec.FromJson(spec.ToJson());
             e.Work = Task.Run(() =>
             {
@@ -80,6 +101,8 @@ namespace RobotTwin.CoreSim.Automation
                     specCopy.Provenance = provenance;
                     var json = ExperimentJson(result, world.Title, null);
                     json["provenance"] = provenance.DeepClone();
+                    json["resumed"] = e.Control.Resumed;   // [kaynak-yonetimi] runs taken from the checkpoint
+                    json["cached"] = e.Control.Cached;   // and from the cache
                     lock (_poolGate)
                     {
                         KeepExperiment((string)provenance["run_id"]!, result, world);
@@ -102,7 +125,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
             });
             lock (_poolGate) _pool[e.Id] = e;
-            return new JsonObject { ["experiment_id"] = e.Id, ["total"] = e.Total, ["state"] = "running" };
+            return new JsonObject { ["experiment_id"] = e.Id, ["total"] = e.Total, ["state"] = "running", ["resumed"] = e.Control.Done.Count };
         }
 
         private JsonObject PoolStatus(PoolEntry e)

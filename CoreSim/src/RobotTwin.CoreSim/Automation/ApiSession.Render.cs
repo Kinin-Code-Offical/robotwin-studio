@@ -177,7 +177,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private JsonNode RenderFrame(JsonObject? p)
         {
-            SimRunner r = R;
+            SimRunner r = _renderOn ?? R;   // [kaynak-yonetimi] the render queue draws its frozen scene
             // [render-kamera-kalan] an exploded picture: a copy of the scene with the parts moved apart, the run's bodies untouched
             using var exploded = ExplodedScene(r, J.Num(p, "exploded", 0, 1) ?? 0);
             if (exploded != null) r = exploded;

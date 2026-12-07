@@ -66,5 +66,108 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal("over_budget", (string)Ok(s, "experiment.status", "{\"experiment_id\":\"" + over + "\",\"wait_s\":30}")["state"]!);
             Assert.Equal(4, ((JsonArray)Ok(s, "experiment.status")).Count);
         }
+            private static double[] Values(JsonNode result) => ((JsonArray)result["runs"]!).Select(r => (double)r!["values"]![0]!).ToArray();
+
+        /// <summary>
+        /// [kaynak-yonetimi] The same experiment again with the cache on takes every run from it, with the same values and far
+        /// sooner; a world changed since is run anew.
+        /// </summary>
+        [Fact]
+        public void TheSameRunsComeFromTheCache()
+        {
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{\"example\":\"empty\",\"world\":true}");
+            Ok(s, "world.edit", "{\"ops\":[{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.05,0.05,0.05],\"name\":\"Kutu\",\"position\":[0,0,0.2]}]}");
+            JsonNode Done(string id) => Ok(s, "experiment.status", "{\"experiment_id\":\"" + id + "\",\"wait_s\":60}")["result"]!;
+            var first = Done((string)Ok(s, "experiment.start", "{\"spec\":" + Spec + ",\"cache\":true}")["experiment_id"]!);
+            var again = Done((string)Ok(s, "experiment.start", "{\"spec\":" + Spec + ",\"cache\":true}")["experiment_id"]!);
+            Assert.Equal(0, (int)first["cached"]!);
+            Assert.Equal(4, (int)again["cached"]!);
+            Assert.Equal(Values(first), Values(again));
+
+            Ok(s, "world.edit", "{\"ops\":[{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.05,0.05,0.05],\"name\":\"Öteki\",\"position\":[0.3,0,0.2]}]}");
+            var changed = Done((string)Ok(s, "experiment.start", "{\"spec\":" + Spec + ",\"cache\":true}")["experiment_id"]!);
+            Assert.Equal(0, (int)changed["cached"]!);   // another world: run again
+        }
+
+        /// <summary>
+        /// [kaynak-yonetimi] An experiment cancelled half way and started again from its checkpoint runs only what was left, and
+        /// ends with the values a run straight through gives; a checkpoint of another experiment is refused.
+        /// </summary>
+        [Fact]
+        public void ACheckpointResumesWhereItStopped()
+        {
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{\"example\":\"empty\",\"world\":true}");
+            Ok(s, "world.edit", "{\"ops\":[{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.05,0.05,0.05],\"name\":\"Kutu\",\"position\":[0,0,0.2]}]}");
+            string spec = Spec.Replace("\"duration\":0.2", "\"duration\":1.5");
+            string file = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "rw-checkpoint-" + Guid.NewGuid().ToString("N") + ".jsonl");
+            try
+            {
+                string path = JsonValue.Create(file)!.ToJsonString();
+                string id = (string)Ok(s, "experiment.start", "{\"spec\":" + spec + ",\"checkpoint\":" + path + "}")["experiment_id"]!;
+                for (int k = 0; k < 600 && (int)Ok(s, "experiment.status", "{\"experiment_id\":\"" + id + "\"}")["done"]! < 2; k++) Thread.Sleep(50);
+                Ok(s, "experiment.cancel", "{\"experiment_id\":\"" + id + "\"}");
+                Ok(s, "experiment.status", "{\"experiment_id\":\"" + id + "\",\"wait_s\":30}");
+                int kept = System.IO.File.ReadAllLines(file).Length - 1;
+                Assert.InRange(kept, 2, 3);
+
+                var start = Ok(s, "experiment.start", "{\"spec\":" + spec + ",\"resume\":" + path + ",\"checkpoint\":" + path + "}");
+                Assert.Equal(kept, (int)start["resumed"]!);
+                var resumed = Ok(s, "experiment.status", "{\"experiment_id\":\"" + (string)start["experiment_id"]! + "\",\"wait_s\":60}")["result"]!;
+                Assert.Equal(kept, (int)resumed["resumed"]!);
+                var straight = Ok(s, "experiment.status", "{\"experiment_id\":\"" + (string)Ok(s, "experiment.start", "{\"spec\":" + spec + "}")["experiment_id"]! + "\",\"wait_s\":60}")["result"]!;
+                Assert.Equal(Values(straight), Values(resumed));
+
+                string other = spec.Replace("\"duration\":1.5", "\"duration\":1.25");
+                var refused = Request(s, "experiment.start", "{\"spec\":" + other + ",\"resume\":" + path + "}");
+                Assert.Equal("resume", (string)refused["error"]!["data"]!["param"]!);
+            }
+            finally
+            {
+                System.IO.File.Delete(file);
+            }
+        }
+
+        /// <summary>
+        /// [kaynak-yonetimi] The render queue draws the scene as it was when queued, on the cores given, while the session steps
+        /// on: its pictures are the ones render.frame drew at that moment, bit for bit.
+        /// </summary>
+        [Fact]
+        public void TheRenderQueueDrawsTheMomentItWasGiven()
+        {
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{\"example\":\"empty\",\"world\":true}");
+            Ok(s, "world.edit", "{\"ops\":[{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.05,0.05,0.05],\"name\":\"Kutu\",\"position\":[0,0,0.4]}]}");
+            Ok(s, "sim.step", "{\"dt\":0.001,\"steps\":50}");
+            string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "rw-queue-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                string[] views = { "front", "top", "left", "iso" };
+                var now = views.Select(v => Convert.FromBase64String((string)Ok(s, "render.frame", "{\"view\":\"" + v + "\",\"width\":80,\"height\":60}")["data"]!)).ToArray();
+                var jobs = string.Join(",", views.Select(v => "{\"path\":" + JsonValue.Create(System.IO.Path.Combine(dir, v + ".png"))!.ToJsonString() + ",\"view\":\"" + v + "\",\"width\":80,\"height\":60}"));
+                string id = (string)Ok(s, "render.queue", "{\"jobs\":[" + jobs + "],\"cores\":2}")["queue_id"]!;
+                Ok(s, "sim.step", "{\"dt\":0.001,\"steps\":200}");   // the box falls on meanwhile
+                JsonNode status = Ok(s, "render.queue_status", "{\"queue_id\":\"" + id + "\"}");
+                for (int k = 0; k < 600 && (string)status["state"]! == "running"; k++)
+                {
+                    Thread.Sleep(50);
+                    status = Ok(s, "render.queue_status", "{\"queue_id\":\"" + id + "\"}");
+                }
+
+                Assert.Equal("done", (string)status["state"]!);
+                Assert.Equal(4, ((JsonArray)status["files"]!).Count);
+                Assert.Empty((JsonArray)status["errors"]!);
+                for (int k = 0; k < views.Length; k++)
+                {
+                    var png = System.IO.File.ReadAllBytes(System.IO.Path.Combine(dir, views[k] + ".png"));
+                    Assert.Equal(RobotTwin.CoreSim.Formats.PngImage.Encode(now[k], 80, 60), png);
+                }
+            }
+            finally
+            {
+                if (System.IO.Directory.Exists(dir)) System.IO.Directory.Delete(dir, true);
+            }
+        }
     }
 }
