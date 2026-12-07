@@ -227,6 +227,8 @@ namespace RobotTwin.CoreSim.Sandbox
             p.BuildGas(world);   // [gas] pressure vessels, propellant grains, nozzles, water (Sandbox/WorldPhysics.Gas.cs)
             p.BuildChutes();   // [launch] recovery parachutes (Sandbox/WorldPhysics.Launch.cs)
             p.Scene.MultiRate = MultiRateDefault;   // [cok-oranli] islands at their own substeps (Mechanics/PhysicsScene.MultiRate.cs)
+            p.Scene.StepMode = env.AdaptiveStep ? StepMode.Adaptive : StepMode.Fixed;   // [adaptif-adim] Mechanics/PhysicsScene.Adaptive.cs
+            p.Scene.Tolerance = env.RunStepTolerance;
             p.BuildMagnets(world);   // [cf-manyetik] magnets and coils pull steel (Sandbox/WorldPhysics.Magnets.cs)
             p.BuildInduction();   // [em-induksiyon] coils' induced voltages and couplings, eddy currents in tubes (Sandbox/WorldPhysics.Induction.cs)
             p.BuildConstantForces();   // [cforce] Unity's Constant Force (Sandbox/WorldPhysics.ConstantForce.cs)

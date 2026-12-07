@@ -46,7 +46,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             double h = dt / n, least = h;
             foreach (var b in Bodies)
-                if (!b.IsStatic && b.SubstepLimit < least) least = b.SubstepLimit;
+                if (!b.IsStatic && LimitOf(b) < least) least = LimitOf(b);   // [adaptif-adim] its error's limit too
             return least < h ? n * (int)Math.Ceiling(h / Math.Max(1e-9, least) - 1e-9) : n;
         }
 
@@ -127,7 +127,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int i = 0; i < count; i++)
             {
                 if (!Moving(i)) continue;
-                double limit = Bodies[i].SubstepLimit;
+                double limit = LimitOf(Bodies[i]);   // [adaptif-adim]
                 int need = limit < coarse ? (int)Math.Ceiling(coarse / Math.Max(1e-9, limit) - 1e-9) : 1;
                 int root = Root(i);
                 islandRate[root] = islandRate.TryGetValue(root, out var had) ? Math.Max(had, need) : need;

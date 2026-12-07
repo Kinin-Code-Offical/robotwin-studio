@@ -178,6 +178,23 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>[sense] Light, floor optics, taped tracks, GPS origin and magnetic field for the world's sensors (null = defaults).</summary>
         public RobotTwin.CoreSim.Sandbox.Sensing.SensingEnvironment? Sensing { get; set; }   // [sense]
 
+        /// <summary>
+        /// [adaptif-adim] The rigid bodies' substeps: null or "fixed" (0.5 ms, as always), "adaptive" (each body at what its
+        /// own error estimate allows, <see cref="PhysicsScene.StepMode"/>).
+        /// </summary>
+        public string? StepMode { get; set; }
+
+        /// <summary>[adaptif-adim] An adaptive step's tolerance (m/s: the position error a body may gather in a second); null: 3 mm/s.</summary>
+        public double? StepTolerance { get; set; }
+
+        /// <summary>[adaptif-adim] Whether the substeps are adaptive.</summary>
+        [System.Text.Json.Serialization.JsonIgnore]
+        public bool AdaptiveStep => string.Equals(StepMode, "adaptive", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>[adaptif-adim] The tolerance a run uses (m/s): <see cref="StepTolerance"/> held within 1 µm/s … 1 m/s, the default when it is not a number.</summary>
+        [System.Text.Json.Serialization.JsonIgnore]
+        public double RunStepTolerance => StepTolerance is double t && double.IsFinite(t) && t > 0 ? Math.Max(1e-6, Math.Min(1, t)) : PhysicsScene.DefaultTolerance;
+
         public Arena ToArena()
         {
             var a = new Arena

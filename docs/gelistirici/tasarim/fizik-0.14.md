@@ -658,6 +658,15 @@ Yol haritasında: `adaptif-adim`.
 
 **Doğrulama.** Sarkacın enerji kayması ve periyot hatası toleransa göre; düşen kürenin çarpma anı; şablonlarda aynı doğrulukta hızlanma ölçülerek yazılır.
 
+**Yapılan.** `PhysicsScene.StepMode`, `Tolerance`; dünyada `WorldSpec.StepMode` ("adaptive") ve `StepTolerance` (m/s). Uygulamanın ve başsız koşucunun dünyası ikisini de `WorldPhysics.Build`'den okur.
+
+- **Adım ikileme yerine sonradan ölçülen tahmin.** Sahnenin tam durumunu (sıcak başlangıçlar, defterler, toprak, uyku) kaydedip geri yüklemek her alt sistemi saracaktı. Onun yerine birinci dereceden yöntemin hatası cismin hareketinden ölçülür: saniyede ½·h·|a| (konum, adım sonundaki hızla yürüdüğü için) ve ¼·h·|ȧ| (hız, ivme alt adımda sabit alındığı için). Adım ikileme bu farkın yarısını görürdü. Hiçbir adım iki kez çözülmez; tolerans aşılınca sonraki adım küçülür.
+- **Tahmin adım üzerinden.** Alt adımdan alt adıma ölçülen ȧ, çözücünün dalgalanmasıyla 1/h büyüdü ve servo kolu 20 µs'ye kadar indirdi (2 s'de 100 750 alt adım). Adımın ortalama ivmesiyle dalgalanma ortalanır: 6656 alt adım.
+- **Temas ve eklem sabit adımı aşmaz.** Yumuşak adımın sertliği alt adıma bağlıdır (çeyrek alt adım hızı); bunu kesme hatası tahmini görmez. Bu yüzden hızlanma yalnız serbest uçan cisimlerde olur: yerçekimsiz bir kutu 10 ms adımda saniyede 135 alt adım alır. Eklemli şablonlar varsayılan toleransta daha çok alt adım alır, çünkü 0,5 ms'deki hataları 3 mm/s'nin üstündedir.
+- **Doğrulama** (`AdaptiveStepTests`): düşüşte hata toleransın izin verdiğinin altında (3, 1 ve 0,3 mm/s); varsayılan kip sabit adımın aynısı (bit bit); çarpmadan sonra alt adım küçülür ve sıçrama sabit adımınkiyle aynıdır (421,8 mm); 30°'lik sarkacın periyodu %0,01 içinde, iki koşu bit bit aynı; sarkaç ve servo kol şablonları sabit adımın 0,16 ve 0,05 mm içinde.
+
+Durum: çekirdek bitti; dünya ayarlarındaki seçim ve performans katmanındaki adım boyu arayüzün işi.
+
 ## Topoloji optimizasyonu: parçanın kendi ağında {#topoloji-parca}
 
 Yol haritasında: `topoloji` (kısmen: 2B ve 3B SIMP kıyaslarla yapıldı; [fizik-0.14-ek.md](fizik-0.14-ek.md#topoloji)).

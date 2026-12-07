@@ -25,6 +25,18 @@ q_{n+1} = \operatorname{normalize}\!\left(q_n + \tfrac{h}{2}\,\boldsymbol{\omega
 
 **Çok oranlı adım.** Cisimler adım içinde karşılaşamayacak adalara ayrılır: eklem, kaynak, ip ya da kuplajla, ya da birbirine değebilecek sınırlarla bağlı olanlar bir adadır (her cismin sınırı adımda gidebileceği kadar büyütülür). Her ada en çok isteyen cisminin alt adımını alır: esnek gövdenin parçaları kendi salınımlarınınkini (çelik cetvel yaklaşık 30 µs), dünyanın geri kalanı sahnenin 0,5 ms'sini. Aynı orandaki adalar birlikte ilerler, ötekiler uyuyan cisimler gibi durur, çünkü birbirini itecek hiçbir şeyleri yoktur. Her oran kendi temaslarının sıcak başlangıcını tutar, en yavaş oran önce gider. Sıra sabittir, aynı dünya her çalıştırmada ve her makinede aynı sonucu verir. Kinematik bir cisim hareket ederken bütün cisimler en ince alt adımı alır. Esnek gövdeler şablonu 2 s'yi 13,6 s yerine 6,0 s'de koşar; cisimleri tek oranın bıraktığı yerin 0,9 mm içinde.
 
+**Uyarlanabilir adım.** Dünya ayarlarında adım "Uyarlanabilir" seçilince her cisim kendi hata tahmininin izin verdiği alt adımı alır. Tahmin cismin hareketinden ölçülür: adımdaki ivmesi a ve ivmesinin önceki adımdan değişimi ȧ. Yarı örtük Euler cismi alt adımın sonundaki hızıyla yürüttüğü için konumu saniyede ½·h·|a| öne geçer. İvmeyi alt adım boyunca sabit aldığı için hızı her alt adımda ½·h²·|ȧ| kaçırır, bu da bir saniyede ¼·h·|ȧ| konum eder. İkisinin toplamı (dönmesininki yarıçapında eklenir) toleransın sınırladığı hatadır: cismin bir saniyede topladığı konum hatası (mm/s). Hata toleransın üstündeyse sonraki adımın alt adımı oranla hemen küçülür (en kısa 20 µs); yarısının altındaysa oranla büyür (en çok iki katı); arada aynı kalır. Tahmin atılan adımdan sonra ölçülür, hiçbir adım iki kez çözülmez: bir çarpma cismin o anki alt adımıyla karşılanır, ardından gelen adımlar daha incedir. Tahmin bütün adım üzerinden alınır: çözücünün alt adımlar arasındaki küçük dalgalanması orada ortalanır, alt adımdan alt adıma ölçülse 1/h ile büyür ve adımı boşuna küçültürdü.
+
+Dokunan, yere ya da sabit bir cisme yakın, ya da eklem, kaynak, tel veya kuplajla bağlı bir cisim en çok sabit 0,5 ms'yi alır. Temaslar ve eklemler o adıma göre ayarlı yaylardır, daha uzun adım onları yumuşatır (1 ms'de 20°'lik çelik rampadaki kutu beşte biri kadar kayıyordu). Yalnız serbest uçan cisimler daha uzun alt adım alır. Cisimlerin alt adımları çok oranlı adımın adalarıdır. Varsayılan tolerans 3 mm/s'dir: 1 g altında serbest düşen bir cisim 0,5 ms'de 2,45 mm/s toplar ve sabit adımda kalır. Aynı dünya her çalıştırmada aynı sonucu verir. Varsayılan adım "Sabit"tir.
+
+Ölçülenler:
+
+- Serbest düşen cisim 0,5 s'de 3 mm/s toleransta 1,23 mm, 0,3 mm/s'de (53 µs) 0,13 mm hata yapar (izin verilen 1,5 ve 0,15 mm).
+- Yerçekimsiz, serbest bir kutu 10 ms'lik adımlarla bir saniyede 2000 yerine 135 alt adım alır ve tam yerinde biter.
+- 0,5 m'den düşen çelik bilye sabit adımdakiyle aynı 421,8 mm sıçrar; çarpmadan sonra alt adımı 20 µs'ye iner, sonra 0,5 ms'ye döner.
+- 30°'lik sarkacın periyodu kuramın %0,01 içindedir.
+- Sarkaç ve servo kol şablonları 2 s sonunda sabit adımın bıraktığı yerin 0,16 ve 0,05 mm içinde biter. Varsayılan toleransta 4000 yerine 7619 ve 6656 alt adım alırlar: eklemli cisimlerin 0,5 ms'de topladığı hata 3 mm/s'nin üstündedir.
+
 ## Temas ve eklemler: yumuşak ardışık itme
 
 Temaslar ve eklemler hız düzeyinde kısıt olarak çözülür (Catto'nun "soft step" yöntemi). Her kısıt için itme:

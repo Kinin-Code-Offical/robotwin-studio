@@ -25,6 +25,18 @@ Thin, fast bodies (a propeller blade, a falling bullet-like part) get more sub-s
 
 **Multi-rate steps.** The bodies are grouped into islands that cannot meet within the step: joined by a joint, a weld, a tether or a coupling, or by bounds that could touch (each body's grown by how far it can go in the step). Each island takes the sub-step its most demanding body needs: a flexible body's pieces their own swing's (a steel ruler about 30 µs), the rest of the world the scene's 0.5 ms. The islands of one rate step together while the others are held still, as sleeping bodies are, since they share nothing to push. Each rate keeps its own contacts' warm start, and the slowest rate goes first. The order is fixed, so the same world gives the same result on every run and every machine. While a kinematic body moves, every body takes the finest sub-step. The flexible bodies' template runs 2 s in 6.0 s instead of 13.6 s, its bodies within 0.9 mm of where one rate leaves them.
 
+**Adaptive steps.** With the step set to "Adaptive" in the world's settings, each body takes the substep its own error estimate allows. The estimate is measured from the body's motion: its acceleration over the step, a, and how much that changed from the step before, ȧ. Semi-implicit Euler moves a body by its velocity at the substep's end, so its position runs ahead by ½·h·|a| a second. It takes the acceleration as constant over the substep, so its velocity misses ½·h²·|ȧ| each substep, which comes to ¼·h·|ȧ| of position in a second. Their sum (its turning's added at its radius) is the error the tolerance bounds: the position error the body gathers in a second (mm/s). Above the tolerance, the next step's substep shrinks at once by the ratio (down to 20 µs); under half of it, it grows by the ratio (at most twice); between, it stays. The estimate is measured after the step is taken, and no step is solved twice: an impact is met at the substep the body had, and the steps after it are finer. It is taken over the whole step, where the solver's small scatter between substeps averages out; measured from one substep to the next it grows as 1/h and would shrink the step for nothing.
+
+A body that touches something, is near the ground or a fixed body, or is joined by a joint, a weld, a wire or a coupling takes at most the fixed 0.5 ms. Contacts and joints are springs tuned to that step, and a longer one makes them softer (at 1 ms a box on a 20° steel ramp slid a fifth as far). Only bodies in free flight take longer substeps. The bodies' substeps are the multi-rate islands'. The default tolerance is 3 mm/s: a body falling freely under 1 g gathers 2.45 mm/s at 0.5 ms, so it keeps the fixed step. The same world gives the same result on every run. The default step is "Fixed".
+
+Measured:
+
+- A body falling freely for 0.5 s is off by 1.23 mm at 3 mm/s and by 0.13 mm at 0.3 mm/s (53 µs), where 1.5 and 0.15 mm are allowed.
+- A free box without gravity takes 135 substeps a second at 10 ms steps instead of 2000, and ends exactly where it should.
+- A steel ball dropped from 0.5 m bounces the same 421.8 mm as at the fixed step; after the impact its substep falls to 20 µs, then returns to 0.5 ms.
+- A 30° pendulum's period is within 0.01 % of theory.
+- The pendulum and servo arm templates end 2 s within 0.16 and 0.05 mm of where the fixed step leaves them. At the default tolerance they take 7619 and 6656 substeps instead of 4000: the error their jointed bodies gather at 0.5 ms is above 3 mm/s.
+
 ## Contacts and joints: soft sequential impulses
 
 Contacts and joints are velocity-level constraints solved with Catto's "soft step". The impulse of a constraint:

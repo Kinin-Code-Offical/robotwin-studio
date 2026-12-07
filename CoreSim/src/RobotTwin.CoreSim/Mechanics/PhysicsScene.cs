@@ -824,6 +824,8 @@ namespace RobotTwin.CoreSim.Mechanics
             if (Joints.Count > 0) NoteJointDrift();   // [d6-8] where the last step left the joints
             _clock = GravityClock;
             int n = Math.Max(1, (int)Math.Ceiling(dt * _clock / MaxSubstep - 1e-9));   // [phys] shorter under strong gravity
+            bool adaptive = StepMode == StepMode.Adaptive;
+            if (adaptive) n = AdaptiveCoarse(dt, n);   // [adaptif-adim] Mechanics/PhysicsScene.Adaptive.cs
             n = CcdSubsteps(dt, n); // [phys] more substeps for fast thin bodies
             double h = dt / n;
             _h = h;
@@ -869,10 +871,11 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var b in Bodies) ClearWeldAccumulators(b);
             BuildWelds(count);   // [weld] welded parts move as one rigid body (Mechanics/PhysicsScene.Welds.cs)
             PhaseTimes.Other += Lap();
+            if (adaptive) AdaptiveBegin();   // [adaptif-adim]
             if (MultiRate && TryMultiRateStep(dt, n, count)) { }   // [cok-oranli] the islands at their own rates (Mechanics/PhysicsScene.MultiRate.cs)
             else
             {
-                if (MultiRate)
+                if (MultiRate || adaptive)
                 {
                     // one rate: every body at the finest substep any of them needs
                     n = FinestSubsteps(dt, n);
@@ -919,6 +922,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 PeakContactForce = Math.Max(PeakContactForce, b.PeakContactForce);
             }
 
+            if (adaptive) AdaptiveEnd(dt);   // [adaptif-adim] each body's substep for the next step
             EndSleep(dt); // [phys]
             UpdateSoil(dt); // [terrain] sinkage / traction of bodies on loose ground
             PhaseTimes.Other += Lap();
@@ -1191,6 +1195,7 @@ namespace RobotTwin.CoreSim.Mechanics
             FinishCouplings(h);
             PhaseTimes.Finish += Lap();
             AccumulateSoilLoad();   // [e-toprak] Mechanics/PhysicsScene.Terrain.cs
+            if (StepMode == StepMode.Adaptive) AdaptiveSample(h);   // [adaptif-adim]
             Time += h;
         }
 
