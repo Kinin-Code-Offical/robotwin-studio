@@ -162,6 +162,20 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
 
         public double ZMaxDensity { get; set; } = double.NaN;
 
+        /// <summary>
+        /// [cfd-sinir] Faces held at a velocity (lattice units), in the order x−, x+, y−, y+, z−, z+; null where a face is not.
+        /// Each of its cells takes, after streaming, the equilibrium at that velocity and the density of the cell just inside
+        /// it at the last step: a velocity inlet, or an outlet that draws a given flow.
+        /// </summary>
+        public (double X, double Y, double Z)?[] FaceVelocity { get; } = new (double, double, double)?[6];
+
+        /// <summary>
+        /// [cfd-sinir] Each cell's drag (lattice units, per step; null or 0: none): Brinkman's force −σ·ρ·u, by Guo's forcing
+        /// (the velocity taken half a step on, the populations given the force's moments). A porous region's resistance:
+        /// σ = μ·Δt/(K·ρ) for a permeability K.
+        /// </summary>
+        public float[]? Resistance { get; set; }
+
         /// <summary>[cfd-sinir] The flow through a slice across an axis (0 x, 1 y, 2 z) at <paramref name="index"/>: Σ ρ·u along it over its fluid cells.</summary>
         public double FlowRate(int axis, int index)
         {
@@ -585,6 +599,9 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             var mask = ForceMask;
             var solid = Solid;
             float[] uxA = Ux, uyA = Uy, uzA = Uz, rhoA = Rho;
+            var resA = Resistance;   // [cfd-sinir]
+            var fvA = FaceVelocity;
+            bool fvAny = Array.Exists(fvA, v => v != null);
             var sliceF = _sliceF;
             var owner = Owner;
             int pieces = owner != null ? Math.Max(0, Pieces) : 0;
@@ -612,13 +629,16 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                 var wallL = wall;
                 var wvL = wv;
                 var wdL = wd;
+                var resL = resA;
+                var fvL = fvA;
+                bool fvOn = fvAny;
                 var maskL = mask;
                 int nxL = nx, nyL = ny, nzL = nz, nL = n, spongeL = sponge;
                 bool boxL = box, openL = open, regL = regularized;
                 double t0L = tau0, csL = cs, u0L = u0, tauSpongeL = tauSponge;
                 double smagL = 18 * Math.Sqrt(2) * csL * csL;   // [per-simd] the eddy viscosity's factor, as the scalar path forms it
 #if NET7_0_OR_GREATER
-                bool simdL = SimdReady;
+                bool simdL = SimdReady && resA == null;   // [cfd-sinir] cells with drag go the scalar way
 #endif
                 Span<double> fq = stackalloc double[19];
                 Span<double> fe = stackalloc double[19];
@@ -869,6 +889,28 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                         if (zouY1) ZouHe(fq, rhoY1, 1, -1);
                         if (zouZ0) ZouHe(fq, rhoZ0, 2, 1);
                         if (zouZ1) ZouHe(fq, rhoZ1, 2, -1);
+                        if (fvOn)
+                        {
+                            // [cfd-sinir] a face held at a velocity: the equilibrium there at the cell's last density
+                            int face = -1;
+                            if (x == 0 && fvL[0] != null) face = 0;
+                            else if (x == nxL - 1 && fvL[1] != null) face = 1;
+                            else if (y == 0 && fvL[2] != null) face = 2;
+                            else if (y == nyL - 1 && fvL[3] != null) face = 3;
+                            else if (z == 0 && fvL[4] != null) face = 4;
+                            else if (z == nzL - 1 && fvL[5] != null) face = 5;
+                            if (face >= 0)
+                            {
+                                // the density the flow has just inside, from that cell's populations of the last step
+                                var v = fvL[face]!.Value;
+                                int j = i + (face == 0 ? 1 : face == 1 ? -1 : face == 2 ? nxL : face == 3 ? -nxL : face == 4 ? nxL * nyL : -nxL * nyL);
+                                double rb = 0;
+                                for (int q = 0; q < 19; q++) rb += srcL[q * nL + j];
+                                if (!(rb > 0)) rb = 1;
+                                for (int q = 0; q < 19; q++) fq[q] = Equilibrium(q, rb, v.X, v.Y, v.Z);
+                            }
+                        }
+
                         double rho = 0, mx = 0, my = 0, mz = 0;
                         for (int q = 0; q < 19; q++)
                         {
@@ -880,6 +922,19 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                         }
 
                         double ux = mx / rho, uy = my / rho, uz = mz / rho;
+                        // [cfd-sinir] a drag −σρu: the velocity half a step on, u = (m/ρ)/(1 + σ/2) (Guo)
+                        double sigma = resL != null ? resL[i] : 0, gfx = 0, gfy = 0, gfz = 0;
+                        if (sigma > 0)
+                        {
+                            double k = 1 / (1 + 0.5 * sigma);
+                            ux *= k;
+                            uy *= k;
+                            uz *= k;
+                            gfx = -sigma * rho * ux;
+                            gfy = -sigma * rho * uy;
+                            gfz = -sigma * rho * uz;
+                        }
+
                         double uu = ux * ux + uy * uy + uz * uz;
                         double pxx = 0, pyy = 0, pzz = 0, pxy = 0, pyz = 0, pzx = 0;
                         for (int q = 0; q < 19; q++)
@@ -919,7 +974,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                         {
                             double feq = fe[q];
                             double neq;
-                            if (regL)
+                            if (regL && sigma <= 0)   // [cfd-sinir] a cell with drag keeps its whole non-equilibrium: Guo's half-force is in its first moment
                             {
                                 // Q_q : Π_neq with Q = c c − I/3; f_neq = w/(2 c_s⁴) Q:Π = 4.5 w Q:Π.
                                 double cx = cxL[q], cy = cyL[q], cz = czL[q];
@@ -932,7 +987,15 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                                 neq = fq[q] - feq;
                             }
 
-                            dstL[q * nL + i] = (float)(feq + keep * neq);
+                            double source = 0;
+                            if (sigma > 0)
+                            {
+                                // Guo's source: (1 − 1/(2τ))·w·[3(c − u) + 9(c·u)c]·F
+                                double cx = cxL[q], cy = cyL[q], cz = czL[q], cu = cx * ux + cy * uy + cz * uz;
+                                source = (1 - 0.5 / tau) * wL[q] * (3 * ((cx - ux) * gfx + (cy - uy) * gfy + (cz - uz) * gfz) + 9 * cu * (cx * gfx + cy * gfy + cz * gfz));
+                            }
+
+                            dstL[q * nL + i] = (float)(feq + keep * neq + source);
                         }
 
                         rhoL[i] = (float)rho;

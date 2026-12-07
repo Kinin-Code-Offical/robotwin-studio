@@ -98,6 +98,8 @@ testlerde kesilen çatlakla. Parça çalışmasında çatlak yok; malzemede kır
 
 ## 4. CFD sınırları ve akış bölgeleri (cfd-sinir) {#k-cfd}
 
+**Durum (7 Aralık): yüzler ve bölgeler yapıldı.** Tasarımdan fark: yüz ve bölge koşulları zamana bağlı `analysis.run`'a değil, ayrı bir kararlı akış çözümüne (`cfd.solve`, çekirdekte `DuctFlow`) girdi; analizdeki 3B hava akışı hareket eden parçaların çevresindeki açık hava için, kanal ve iç akış ise oturmuş bir çözüm ister. Her yüz duvar (kutunun hemen dışında bir katman katı hücre), basınç (Zou–He) ya da hız (`Lbm3D.FaceVelocity`: hücre içerideki komşunun yoğunluğuyla dengeye alınır; hız, ilk iç kesitin debisi u·A olana dek düzeltilir); bölgeler katı ya da gözenekli (`Lbm3D.Resistance`: Brinkman sürüklemesi −(μ/K)·u, Guo kuvvet terimiyle; sürüklemeli hücrelerde düzenlenmiş çarpışma kapalı, yoksa kuvvetin yarısı kaybolur); dünyanın parçaları katı. Kafesin zaman adımı τ = 1'den, Mach 0,1 ve yoğunluğun binde birden fazla değişmemesi sınırlarıyla. Doğrulama (`DuctFlowTests`): 10 mm kare kanalda suyun debisi okunan basınç gradyanının Boussinesq debisine −%0,10, giren ile çıkan %0,45 içinde (kafesin sıkıştırılabilirliği); hız yüzü tam u·A taşır; kanalı kesen gözenekli tıkacın düşüşü Darcy'nin duvarlardaki Brinkman katmanıyla düzeltilmiş değerine +%0,7. Kalan: uyarlanabilir çözünürlük (iki ızgara), girdap kopması (Strouhal) ve kilitlenme (FSI, Side chat'le).
+
 **Bugün.**
 
 - 2B çözücüde dört kenarda basınç sınırı ve kesit ölçüleri.

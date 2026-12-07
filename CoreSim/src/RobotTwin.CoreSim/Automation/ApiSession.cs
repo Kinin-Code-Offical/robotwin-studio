@@ -492,6 +492,7 @@ namespace RobotTwin.CoreSim.Automation
             AddPartLaminateMethods();   // [kompozit] part.laminate (Automation/ApiSession.PartLaminate.cs)
             AddPartRandomVibrationMethods();   // [yorulma-omur] part.random_vibration (Automation/ApiSession.PartRandomVibration.cs)
             AddSolderLifeMethods();   // [yorulma-omur] board.solder_life (Automation/ApiSession.SolderLife.cs)
+            AddCfdSolveMethods();   // [cfd-sinir] cfd.solve (Automation/ApiSession.CfdSolve.cs)
             AddRenderQueueMethods();   // [kaynak-yonetimi] render.queue (Automation/ApiSession.RenderQueue.cs)
             AddModelFeatureMethods();   // [basliksiz-uretim] model.feature, model.constrain (Automation/ApiSession.ModelFeature.cs)
             AddModelMethods();   // [d12-6] model.new, model.open, model.edit, model.get, model.save, model.export (Automation/ApiSession.Model.cs)
