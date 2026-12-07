@@ -10,7 +10,8 @@ namespace RobotTwin.CoreSim.Tests
     /// [yuzey-gerilim-dogrulama] The liquid's surface tension and wetting against the closed forms: a puddle much wider
     /// than the capillary length l_c = √(γ/(ρg)) (2.7 mm for water) stands at h = 2·l_c·sin(θ/2) on a surface it meets at
     /// θ (Young–Laplace for a flat puddle; de Gennes, Brochard-Wyart and Quéré, Capillarity and Wetting Phenomena, §2.1).
-    /// Measured 6 December at 0.5 mm particles: PTFE 3.29 mm (4.47 expected, −26 %), PLA 2.24 mm (3.32, −33 %).
+    /// Measured 6 December at 0.5 mm particles: PTFE 3.29 mm (4.47 expected, −26 %), PLA 2.24 mm (3.32, −33 %); 8 December,
+    /// after the pressure push was made central (its spin no longer grows), PTFE 4.08 mm (−9 %), PLA 3.36 mm (+1 %).
     /// </summary>
     public class SurfaceTensionValidationTests
     {
@@ -18,7 +19,7 @@ namespace RobotTwin.CoreSim.Tests
 
         public SurfaceTensionValidationTests(ITestOutputHelper output) => _out = output;
 
-        [Theory(Skip = "SPH yüzey gerilimi modeli: etkin σ ≈ 0,39σ, model değişikliği bekliyor")]
+        [Theory]
         [InlineData("ptfe", 110.0)]
         [InlineData("pla", 75.0)]
         public void APuddleStandsAtTwiceTheCapillaryLengthTimesSinHalfTheAngle(string material, double angle)

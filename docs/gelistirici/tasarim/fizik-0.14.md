@@ -579,6 +579,13 @@ Yol haritasında: `sivi-yuzey-modeli` (kısmen), `yuzey-gerilim-dogrulama`, `e-s
 - Bütün sıvı testleri (Liquid, Vapour, LiquidCoupling, LiquidSpin, MomentumLedger, Golden, şablonlar).
 - `e-sivi-dokme`: dökme şablonunda 1 ms'lik adımın süresi 1 ms'nin altına; ölçülerek, `PhysicsTimes` payıyla.
 
+**İlk ölçümler (8 Aralık).**
+
+- Birikinti doğrulaması bugünkü çözücüyle geçiyor: PTFE 4,08 mm (beklenen 4,47, −%9), PLA 3,36 mm (3,32, +%1). 6 Aralık'taki −%26 ve −%33, basınç itişinin merkezi yapılmasından (57152ffd, damla kendi kendine dönmüyor) önceydi. `SurfaceTensionValidationTests` atlanmadan koşuyor.
+- Serbest damla hâlâ kilitli: ağırlıksız, %15 uzatılmış 5 mm'lik damla 0,5 s'de yalnız %10'a iniyor, salınmıyor (Rayleigh l = 2: 10,9 Hz). Birikintide yerçekimi kilidi aşıyor; serbest yüzeyde aşamıyor. Kılcal yükselme ve damla salınımı bu yüzden henüz doğrulanamaz.
+- Yalnız diverjans çözümü (DFSPH'nin yarısı, konum izdüşümünün ardından hız alanının sıkışması sıfırlanır) denendi, gönderilmedi: damla gevşiyor (%15'ten %5,7'ye) ama aşırı sönümlü, salınmıyor; birikintiyi yayıp 2,66 mm'ye indiriyor (yüzeyde ρ₀'ın altındaki parçacıkların içe toplanmasını sınırlamak da yetmedi).
+- Sıradaki: yoğunluk çözümünün de κ ile hız düzeyinde yapılması (tam DFSPH) ve Akinci kohezyonu ile eğrilik teriminin birlikte gelmesi. Kilidi eğrilik terimi çözüyor (6 Aralık), salınımın σ'yı izlemesi için de çözücünün kendi sertliğinin karışmaması gerekiyor.
+
 ## Birden çok sıvı: karışmayan, karışan ve kabarcık {#sivi-cok-faz}
 
 Yol haritasında: `d4-12` (şemsiye), `sivi-karismaz`, `sivi-karisim`, `sivi-kabarcik`. [Sıvı çözücüsüne](#sivi-cozucu) dayanır.
