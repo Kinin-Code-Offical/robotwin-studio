@@ -44,7 +44,7 @@ namespace RobotTwin.CoreSim.Tests
             // The bridge as the repository keeps it (the app has it in its occt folder).
             for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
             {
-                string candidate = Path.Combine(dir.FullName, "third_party", "occt", "win-x64");
+                string candidate = Path.Combine(dir.FullName, "third_party", "occt", System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.Arm64 ? "win-arm64" : "win-x64");
                 if (!Directory.Exists(candidate)) continue;
                 OcctBridge.AddSearchFolder(candidate);
                 break;

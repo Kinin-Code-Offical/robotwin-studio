@@ -60,7 +60,10 @@ rem The toolkits the bridge loads (its dependency closure) and the Visual C++ ru
 for %%t in (TKernel TKMath TKG2d TKG3d TKGeomBase TKBRep TKGeomAlgo TKTopAlgo TKPrim TKBO TKBool TKShHealing TKMesh TKHLR TKService TKV3d TKCDF TKLCAF TKCAF TKVCAF TKXCAF TKXSBase TKDE TKDESTEP TKDEIGES TKRWMesh) do copy /y "%B%\win64\vc14\bin\%%t.dll" "%OUT%" >nul
 rem the Visual C++ runtime's folder is named by its toolset (VC143 in Visual Studio 2022, a later number after it)
 for /d %%r in ("%VS%\VC\Redist\MSVC\*") do for /d %%c in ("%%r\%ARCH%\Microsoft.VC14*.CRT") do if exist "%%c\msvcp140.dll" set CRT=%%c
-for %%f in (msvcp140.dll msvcp140_2.dll vcruntime140.dll vcruntime140_1.dll) do copy /y "%CRT%\%%f" "%OUT%" >nul
+rem vcruntime140_1 is x64's exception helper: the ARM64 runtime's copy of it is for ARM64EC, which no native ARM64 module imports
+set CRTFILES=msvcp140.dll msvcp140_2.dll vcruntime140.dll vcruntime140_1.dll
+if /i "%ARCH%"=="arm64" set CRTFILES=msvcp140.dll msvcp140_2.dll vcruntime140.dll
+for %%f in (%CRTFILES%) do copy /y "%CRT%\%%f" "%OUT%" >nul
 copy /y "%S%\LICENSE_LGPL_21.txt" "%ROOT%\third_party\occt\" >nul
 copy /y "%S%\OCCT_LGPL_EXCEPTION.txt" "%ROOT%\third_party\occt\" >nul
 echo Open CASCADE bridge in %OUT%
