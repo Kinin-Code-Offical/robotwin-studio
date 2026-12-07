@@ -120,6 +120,9 @@ Bu sayfadaki tuşlar varsayılanlardır. Pencerenin kısayollarını ve Devre, P
 | F10 | (Kart durmuşken) bir sonraki satır |
 | F11 | (Kart durmuşken) çağrılan fonksiyonun içine |
 | Shift+F11 | (Kart durmuşken) fonksiyondan dışarı |
+| Ctrl+F / Ctrl+H | Bul / bul ve değiştir |
+| F3 / Shift+F3 | Sonraki / önceki eşleşme |
+| Esc | Bulma çubuğunu kapat |
 
 ## Parça
 

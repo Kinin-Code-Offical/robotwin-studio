@@ -514,6 +514,9 @@ namespace RobotWin.Studio.World
             double typical = Median(standing.Select(r => (Mid(r) - centre).Length));
             var kept = standing.Where(r => standing.Count < 3 || (Mid(r) - centre).Length <= 3 * typical + 1e-6).ToList();
             if (kept.Count == 0) kept.Add(standing[0]);
+            // a ground painted in its own layers (sand, clay, mats) is what a terrain template is about: the "Kum ve toprak"
+            // cover showed the car on grass, its strips outside the frame
+            if (World?.Terrain is { } ground && PaintedGround(ground) is { } painted) kept.Add(painted);
             var core = Rect3D.Empty;
             foreach (var r in kept) core.Union(r);
 
@@ -567,6 +570,36 @@ namespace RobotWin.Studio.World
             }
 
             UpdateCamera();
+        }
+
+        /// <summary>
+        /// [kapak] Where a ground is painted in another layer than its own (the layer its corner is in), with its highest
+        /// height above it; null when it is one layer.
+        /// </summary>
+        private static Rect3D? PaintedGround(RobotTwin.CoreSim.Mechanics.TerrainMap map)
+        {
+            int ground = -1, most = -1;
+            foreach (int layer in map.ActiveLayers)
+                if (map.LayerWeights(layer) is { } w && w[0] > most)
+                    (ground, most) = (layer, w[0]);
+            double x0 = double.MaxValue, y0 = double.MaxValue, x1 = double.MinValue, y1 = double.MinValue;
+            foreach (int layer in map.ActiveLayers)
+            {
+                if (layer == ground || map.LayerWeights(layer) is not { } w) continue;
+                for (int r = 0; r < map.Rows; r++)
+                    for (int c = 0; c < map.Columns; c++)
+                    {
+                        if (w[map.Index(c, r)] < 128) continue;
+                        double x = map.VertexX(c), y = map.VertexY(r);
+                        x0 = Math.Min(x0, x);
+                        x1 = Math.Max(x1, x);
+                        y0 = Math.Min(y0, y);
+                        y1 = Math.Max(y1, y);
+                    }
+            }
+
+            if (x1 < x0) return null;
+            return new Rect3D(x0, y0, 0, x1 - x0, y1 - y0, Math.Max(0.01, map.HeightRange.Max));
         }
 
         /// <summary>

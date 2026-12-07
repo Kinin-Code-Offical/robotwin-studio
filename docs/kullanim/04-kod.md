@@ -70,6 +70,10 @@ Araç çubuğundaki diğer düğmeler simülasyonu durdurur ve kartı resetler.
 
 Her derleme, kartın kodunda neyle derlendiğini projeye yazar: derleyici ve kart çekirdeğinin sürümü, örneğin `arduino-cli 1.6.0 · arduino:avr 1.8.8` (derleme durumunun üstüne gelince görünür). Proje başka bir bilgisayarda ya da güncellenmiş bir derleyiciyle derlenirse **Derleyici** sekmesi önce bunu söyler: aynı kod başka bir avr-gcc ile farklı bir ikili verebilir.
 
+## Bul ve değiştir
+
+**Ctrl+F** editörün sağ üstünde bir bulma çubuğu açar (tek satırlık bir seçim aranacak metin olur), **Ctrl+H** değiştirme satırını ekler. **F3** ve **Shift+F3** eşleşmeler arasında gezer, **Esc** çubuğu kapatır. Büyük-küçük harf, tam sözcük ve düzenli ifade seçilebilir (değiştirmede `$1` grupları). Her eşleşme kodun altında boyanır ve sağ kenarda işaretlenir; sayaç 3 / 12 gibi okunur. **Tümünü değiştir** tek geri alma adımıdır. Tuşlar Ayarlar › Kısayollar'dan değiştirilebilir.
+
 ## Kod tamamlama ve imza yardımı
 
 Editör, kartın gerçek başlık dosyalarını okur:

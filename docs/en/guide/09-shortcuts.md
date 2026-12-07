@@ -120,6 +120,9 @@ The keys on this page are the defaults. In **Settings → Keyboard shortcuts** y
 | F10 | (Board stopped) next line |
 | F11 | (Board stopped) into the called function |
 | Shift+F11 | (Board stopped) out of the function |
+| Ctrl+F / Ctrl+H | Find / find and replace |
+| F3 / Shift+F3 | Next / previous match |
+| Esc | Close the find bar |
 
 ## Part
 

@@ -70,6 +70,10 @@ The other toolbar buttons stop the simulation and reset the board.
 
 Every build writes what it was made with into the board's code in the project: the compiler's and the board core's versions, e.g. `arduino-cli 1.6.0 · arduino:avr 1.8.8` (hover over the build status to see it). When the project is built on another computer or with an updated compiler, the **Compiler** tab says so first: the same code can give a different binary with another avr-gcc.
 
+## Find and replace
+
+**Ctrl+F** opens a find bar at the editor's top right (a one-line selection is what it looks for), and **Ctrl+H** adds the replace row. **F3** and **Shift+F3** step through the matches, and **Esc** closes the bar. Match case, whole word and regular expressions can be picked (`$1` groups in the replacement). Every match is filled under the code and marked along the right edge; the counter reads 3 / 12. **Replace all** is one undo step. The keys can be moved in Settings › Shortcuts.
+
 ## Code completion and signature help
 
 The editor reads the board's real header files:
