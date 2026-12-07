@@ -170,6 +170,7 @@ namespace RobotWin.Studio
             StartupTrace.Mark("Ana pencere", 0.3);
             InitializeComponent();
             LogoImage.Data = Logo.Shape;   // [logo] bare, in the text colour of the theme
+            System.Windows.Automation.AutomationProperties.SetName(LogoHost, Lang.T("Başlangıç"));   // the logo has no word beside it to be read
             Icon = Logo.Render(64);
             InitNotices();   // [ui-bildirim] MainWindow.Notices.cs
 
@@ -237,8 +238,8 @@ namespace RobotWin.Studio
             SourceInitialized += (_, _) => ApplyWindowsCorners();
             ContentRendered += (_, _) => Dispatcher.BeginInvoke(new Action(OfferGuideOnFirstStart), System.Windows.Threading.DispatcherPriority.ApplicationIdle);   // [guide]
             _behavior = new WindowBehavior(this, MaxButton);
-            Activated += (_, _) => AppTitle.Opacity = 1;
-            Deactivated += (_, _) => AppTitle.Opacity = 0.55;
+            Activated += (_, _) => LogoImage.Opacity = 1;   // the logo stands for the window: dimmed while another has the focus
+            Deactivated += (_, _) => LogoImage.Opacity = 0.55;
             BuildMenuBar();
             Perf.Start();
             Grid.SetRowSpan(_perf, 3);
@@ -527,8 +528,8 @@ namespace RobotWin.Studio
         /// <summary>
         /// [layout] The title bar at large display scales (D2 "Erişilebilirlik ve DPI"; Shell/LayoutAudit.cs found the window
         /// buttons pushed out at 200 %): under 1280 device-independent pixels the workspace button keeps its icon and the
-        /// split, detach and focus buttons step aside (the Pencere menu and their keys keep them); under 1100 the wordmark and
-        /// the new / open / save buttons do too (the Dosya menu, Ctrl+N / O / S).
+        /// split, detach and focus buttons step aside (the Pencere menu and their keys keep them); under 1100 the new / open /
+        /// save buttons do too (the Dosya menu, Ctrl+N / O / S). The logo stays.
         /// </summary>
         private void FitTitleBar()
         {
@@ -539,7 +540,6 @@ namespace RobotWin.Studio
             SplitButton.Visibility = narrow;
             DetachButton.Visibility = narrow;
             FocusButton.Visibility = narrow;
-            AppTitle.Visibility = narrower;
             QuickFile.Visibility = narrower;
         }
 
