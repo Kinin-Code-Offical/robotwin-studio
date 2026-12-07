@@ -776,7 +776,7 @@ Ayrıca:
 
 ## Kompozit ve çok katmanlı malzemeler {#kompozit}
 
-Durum: kısmen (7 Aralık). Klasik laminat teorisi, mod I (kohezif DCB) ve mod II (kohezif ENF) katman ayrılması yapıldı. Karma mod ve FEM'e bağlanma kaldı.
+Durum: kısmen (7 Aralık). Klasik laminat teorisi; mod I (kohezif DCB), mod II (kohezif ENF) ve karma mod (kohezif MMB, Benzeggagh–Kenane) katman ayrılması yapıldı. FEM'e bağlanma kaldı.
 
 **Model** (`Analysis/Fem/Laminate.cs`). Katman sayısı ve açılar serbest:
 
@@ -852,9 +852,61 @@ Durum: kısmen (7 Aralık). Klasik laminat teorisi, mod I (kohezif DCB) ve mod I
 
 **Kalan.**
 
-- Karma mod (Benzeggagh–Kenane ölçütü) ve mod I ile mod II'nin aynı ara yüzde birleşmesi.
+- Karma mod: aşağıdaki dördüncü adımda yapıldı.
 - Laminat FEM'inde (kabuk ya da katı) katmanlar arasında kohezif ara yüz.
 - FEM'de kabuk elemanı; malzeme kütüphanesine kompozit katmanlar; API.
+
+### Karma mod katman ayrılması (kompozit, dördüncü adım)
+
+**Model** (`Analysis/Fem/DelaminationMmb.cs`, `CohesiveMmb`). Karma modlu eğilme deneyi (MMB, ASTM D6671; Reeder ve Crews 1990):
+
+- ENF'nin iki kollu kirişi. Çatlak bir uçtan içeri uzanır; alt kol 2L açıklıklı mesnetlere oturur.
+- Yük rijit bir kaldıraçla gelir:
+  - menteşe üst kolu çatlak ucunda P·c/L ile yukarı çeker;
+  - kaldıracın semeri ortadan P·(c + L)/L ile aşağı iter;
+  - c, semerden yükün uygulandığı uca olan uzunluk.
+- Kaldıracın boyu mod karışımını belirler ve bu karışım çatlak boyundan da yükten de bağımsızdır:
+  G_II/G = 3(c + L)²/(4(3c − L)² + 3(c + L)²), c ≥ L/3. c = L/3'te karışım saf mod II'dir: ENF, semerde 4P/3.
+- Kaldıracın ucu adım adım aşağı indirilir. Uç yer değiştirmesi δ = (c + L)/L·(−w_semer) + c/L·w_menteşe tam tutulur:
+  sekant sistemi K·x = g çözülür, P = δ/(gᵀx).
+- Ara yüzde Camanho ve Dávila'nın (2002) karma mod iki doğrulu yasası:
+  - iki yönde aynı ceza katsayısı K;
+  - açılma ile kayma birlikte δ_m = √(⟨δ_n⟩² + δ_s²); mod II payı B = δ_s²/δ_m²;
+  - başlangıç δ₀ = √(δ₀,I² + (δ₀,II² − δ₀,I²)·B^η);
+  - tokluk Benzeggagh ve Kenane'nin (1996) ölçütü: G_c = G_Ic + (G_IIc − G_Ic)·B^η;
+  - hasar geri dönmez; bastırmada ceza kalır.
+- Kayma dayanımı varsayılan olarak τ₀ = σ₀·√(G_IIc/G_Ic) (Turon, Camanho, Costa ve Renart 2010). Tek ceza katsayısıyla
+  yasanın tutarlı kaldığı dayanım budur: ara yüz, kırılma mekaniğinin verdiği mod payında kopar.
+  - Bağımsız seçilmiş 30/60 MPa ile yük %6,5 yüksek çıktı; kopan bölgedeki mod payı 0,61 idi, olması gereken 0,5.
+- Bir noktanın mod payı tam koptuğu anda dondurulur. Sonrasında kolları serbestçe açılır, nokta yeniden tutmaz.
+- Yutulan enerji, ara yüz çekmelerinin açılmada ve kaymada yaptığı işten, sekantta geri verilecek kısım çıkarılarak
+  hesaplanır. G_c(B) kayıt hesabı ancak mod payı sabitken geçerli; işten giden hesap her yolda doğru.
+- LEFM kapalı biçimleri (kiriş teorisi):
+  - G = P²·a²·k/(b²·h³·E), k = 3(3c − L)²/(4L²) + 9(c + L)²/(16L²);
+  - esneklik C = ((c + L)²·L/4 + 2a³·k/3)/(E·b·h³);
+  - kritik yük P_c = b/a·√(E·h³·G_c(B)/k);
+  - yer değiştirme denetiminde a > ∛(3(c + L)²L/(16k)) iken kararlı.
+
+**Doğrulama** (`DelaminationMmbTests`).
+
+Kurulum: ENF'nin karbon/epoksi kolları (E₁₁ 150 GPa, 1,98 mm, 20 mm); açıklık 200 mm, a₀ 70 mm; G_Ic 352, G_IIc 800 J/m², η 2;
+σ₀ 30 MPa; 400 eleman.
+
+| B (kaldıraç) | c (mm) | Başlangıç rijitliği / kiriş teorisi | Büyürken P / LEFM | Yutulan / G_c·b·Δa | Kaymanın işteki payı |
+|---|---|---|---|---|---|
+| 0,2 | 215,47 | 0,983 | 1,013–1,014 | 1,017 | 0,1994 |
+| 0,5 | 87,44 | 0,991 | 0,999–1,002 | 1,001 | 0,4998 |
+| 0,8 | 55,82 | 0,995 | 0,992–0,999 | 0,986 | 0,8010 |
+
+- Büyüme aralığı çatlağın 75→95 mm ilerlediği bölüm.
+- Yapılan iş, kirişin tuttuğu ile yutulanın toplamına üç durumda da %0,13 içinde eşit.
+- Tepe, a₀ için LEFM yükünün 0,94–0,96'sı. Mod I'de ve mod II'de olduğu gibi bunu kohezif bölgenin yumuşak kökü veriyor.
+- c = L/3'te esneklik ve kritik yük ENF'ninkiyle 10⁻¹² içinde aynı.
+
+**Kalan.**
+
+- Laminat FEM'inde (kabuk ya da katı) katmanlar arasında kohezif ara yüz.
+- Kabuk elemanı; malzeme kütüphanesine kompozit katmanlar ve ara yüz toklukları; API.
 
 ### Biçimi verilmiş kanatla ayırıcı sınama (fsi)
 

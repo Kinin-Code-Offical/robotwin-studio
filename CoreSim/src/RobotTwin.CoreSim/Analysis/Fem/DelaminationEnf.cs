@@ -201,7 +201,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             return ke;
         }
 
-        private static double Dot(double[] row, double[] u, int at)
+        internal static double Dot(double[] row, double[] u, int at)
         {
             double s = 0;
             for (int i = 0; i < 12; i++) s += row[i] * u[at + i];
@@ -211,7 +211,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         private static double Slip(double[] u, int at, double xi, double le, double h) => Dot(SlipRow(xi, le, h), u, at);
 
         /// <summary>s = u_top − u_bottom + h/2·(w'_top + w'_bottom) at ξ, as a row over the element's 12 dofs.</summary>
-        private static double[] SlipRow(double xi, double le, double h)
+        internal static double[] SlipRow(double xi, double le, double h)
         {
             var row = new double[12];
             double n1 = 0.5 * (1 - xi), n2 = 0.5 * (1 + xi);
@@ -238,7 +238,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         }
 
         /// <summary>g = w_top − w_bottom at ξ, as a row over the element's 12 dofs.</summary>
-        private static double[] GapRow(double xi, double le)
+        internal static double[] GapRow(double xi, double le)
         {
             var row = new double[12];
             double[] hm =
@@ -259,7 +259,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         }
 
         /// <summary>A banded symmetric system with the dofs in <paramref name="held"/> fixed at their values (Gaussian elimination in the band).</summary>
-        private static double[] SolveBand(double[,] kIn, double[] rhs, int band, Dictionary<int, double> held)
+        internal static double[] SolveBand(double[,] kIn, double[] rhs, int band, Dictionary<int, double> held)
         {
             int n = rhs.Length, w = 2 * band + 1;
             var k = kIn;   // eliminated in place: the caller builds it anew
