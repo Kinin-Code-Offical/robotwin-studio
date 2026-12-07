@@ -53,6 +53,8 @@ jobs:
         shell: cmd
         env:
           OCCT_BUILD: C:\o\b
+          # Visual Studio 2026's ARM64 compiler crashes (C1001) optimising this one file
+          OCCT_NO_OPT: BRepGraph_LayerTopoSupplement
         run: tools\scripts\build_occt.bat C:\o\s arm64
 
       - name: The bridge is an ARM64 library

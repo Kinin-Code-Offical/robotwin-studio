@@ -43,6 +43,9 @@ pushd "%B%"
   -DUSE_FREETYPE=OFF -DUSE_TK=OFF -DUSE_TCL=OFF -DUSE_OPENGL=OFF -DUSE_GLES2=OFF -DUSE_D3D=OFF -DUSE_TBB=OFF ^
   -DUSE_VTK=OFF -DUSE_FREEIMAGE=OFF -DUSE_FFMPEG=OFF -DUSE_OPENVR=OFF -DUSE_RAPIDJSON=OFF -DUSE_DRACO=OFF ^
   -DUSE_MMGR_TYPE=NATIVE -DBUILD_DOC_Overview=OFF -DBUILD_USE_PCH=OFF || exit /b 1
+rem [kurulum-arm64] source files the compiler crashes on when optimising (OCCT_NO_OPT=name;name, the files' base names) are
+rem built without optimisation: Visual Studio 2026's ARM64 compiler fails inside BRepGraph_LayerTopoSupplement.cxx (C1001)
+if defined OCCT_NO_OPT powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\tools\scripts\ninja_no_opt.ps1" "%B%\build.ninja" "%OCCT_NO_OPT%" || exit /b 1
 "%NINJA%" TKDESTEP TKDEIGES TKMesh TKRWMesh || exit /b 1
 popd
 if not exist "%B%\shim" mkdir "%B%\shim"
@@ -55,7 +58,8 @@ if not exist "%OUT%" mkdir "%OUT%"
 copy /y "%B%\shim\RobotWin.Occt.dll" "%OUT%" >nul
 rem The toolkits the bridge loads (its dependency closure) and the Visual C++ runtime beside them.
 for %%t in (TKernel TKMath TKG2d TKG3d TKGeomBase TKBRep TKGeomAlgo TKTopAlgo TKPrim TKBO TKBool TKShHealing TKMesh TKHLR TKService TKV3d TKCDF TKLCAF TKCAF TKVCAF TKXCAF TKXSBase TKDE TKDESTEP TKDEIGES TKRWMesh) do copy /y "%B%\win64\vc14\bin\%%t.dll" "%OUT%" >nul
-for /d %%r in ("%VS%\VC\Redist\MSVC\*") do if exist "%%r\%ARCH%\Microsoft.VC143.CRT\msvcp140.dll" set CRT=%%r\%ARCH%\Microsoft.VC143.CRT
+rem the Visual C++ runtime's folder is named by its toolset (VC143 in Visual Studio 2022, a later number after it)
+for /d %%r in ("%VS%\VC\Redist\MSVC\*") do for /d %%c in ("%%r\%ARCH%\Microsoft.VC14*.CRT") do if exist "%%c\msvcp140.dll" set CRT=%%c
 for %%f in (msvcp140.dll msvcp140_2.dll vcruntime140.dll vcruntime140_1.dll) do copy /y "%CRT%\%%f" "%OUT%" >nul
 copy /y "%S%\LICENSE_LGPL_21.txt" "%ROOT%\third_party\occt\" >nul
 copy /y "%S%\OCCT_LGPL_EXCEPTION.txt" "%ROOT%\third_party\occt\" >nul
