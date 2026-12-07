@@ -142,6 +142,8 @@
                             <ComboBoxItem Content="0.5×" Tag="0.5"/>
                             <ComboBoxItem Content="1×" Tag="1" IsSelected="True" ToolTip="Gerçek zaman"/>
                             <ComboBoxItem Content="5×" Tag="5"/>
+                            <ComboBoxItem Content="20×" Tag="20"/>
+                            <ComboBoxItem Content="100×" Tag="100"/>
                         </ComboBox>
                     </StackPanel>
 

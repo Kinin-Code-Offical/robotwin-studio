@@ -89,6 +89,10 @@ namespace RobotWin.Studio.Pages
             _main = main;
             InitializeComponent();
             Scene.Session = _session;
+            // the speed box starts at the settings' starting speed and keeps what is picked in it across runs (a start used to
+            // put the session back to the starting speed while the box still showed the picked one)
+            foreach (var item in SpeedBox.Items.OfType<ComboBoxItem>())
+                if (Math.Abs(double.Parse((string)item.Tag, CultureInfo.InvariantCulture) - AppSettings.Current.DefaultSpeed) < 1e-9) SpeedBox.SelectedItem = item;
             _session.CablePins = Scene.CablePinsOf;   // [phys] cables become ropes in the running world
             _session.CableSeed = Scene.CableSeedOf;   // [phys]
             Scene.MassOf = o => W.ActiveWorld is { } w ? EstimateMass(w, o) / 1000.0 : 0.01;
@@ -283,6 +287,8 @@ namespace RobotWin.Studio.Pages
             if (world == _shown) return;
             StopSimulation();
             _shown = world;
+            // another world: nothing picked in it yet (the ids picked in the last one, O1 …, name other things here)
+            if (Scene.Selected != null || Scene.SelectedAll.Count > 0) Scene.Select(null);
             Scene.Load(world);
             BuildPalette();
             CheckRobotLinks(world);   // [l1-l2] robots whose projects changed since (Pages/WorldPage.Robots.cs)

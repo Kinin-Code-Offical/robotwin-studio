@@ -122,6 +122,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Another world opens with nothing picked:** the ids picked in the last world (a car's eight parts, O1 … O8) were picked in the new one too, so a fresh template opened with eight unrelated things selected.
+- **The world's speed stays as picked:** every start put the run back to the settings' starting speed while the box still showed the picked one (5× read, 1× ran); the box now starts at the starting speed and keeps its pick. 20× and 100× join the speeds for slow processes (a block cooling for minutes); a run the machine cannot keep up with shows its real pace beside the time as before.
 - **F5 runs the world from a value box too:** with the caret still in an inspector box (position, mass …) F5, Shift+F5 and Ctrl+F5 did nothing; now the box takes its value and the run starts or stops.
 - **A thing moved by its X / Y boxes on a terrain stays on the ground:** with Z left as it was, it keeps its height over the ground at the new place; a car typed onto a hill used to stay at its old height inside the hill and could not move.
 - **A propeller and balsa no longer shadow radio like solid plastic (e-radyo-engel):** a propeller shadows by its blades' share of its disc (an 8" two-blade prop 0.2 dB, it took 1–3 dB as a solid disc), balsa as lightly as a foam (1 dB). The PS5 plane's controller reconnects after its link is lost again; its own gear strap, boom and wing still shadow its board by 3–5 dB, as they should.

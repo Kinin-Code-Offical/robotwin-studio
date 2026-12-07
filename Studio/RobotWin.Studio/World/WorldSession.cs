@@ -208,7 +208,6 @@ namespace RobotWin.Studio.World
             LastStartProfile = string.Join(" · ", steps) + " ms";
             int parts = Circuit.Compiled.DevicesByPart.Count;
             AddLog(new SimLogEntry(0, "dünya", $"{world.Objects.Count} nesne, {world.Cables.Count} kablo, {parts} parça tek devrede çözülüyor", AnalogEventKind.StateChange));
-            Speed = settings.DefaultSpeed;
             State = SimState.Running;
             _wall.Restart();
             _lastWall = 0;
