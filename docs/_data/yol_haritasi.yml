@@ -5681,8 +5681,12 @@ asamalar:
     ayrinti: 'Adım boyu hata tahmininden ayarlanır; doğruluk ile hız arasında kullanıcının seçtiği denge.'
     alan: Fizik
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-07
+    commit: a0a6518d
+    kanit: 'Uyarlanabilir alt adım: her cisim kendi hata tahmininin (saniyede toplanan konum hatası) izin verdiğini alır; temas ve eklem sabit 0,5 ms''yi aşmaz. AdaptiveStepTests: düşüşte hata toleransın altında, çarpmadan sonra adım incelir, sıçrama ve şablonlar sabit adımın 0,16 mm içinde, iki koşu bit bit aynı.'
     kim: Fizik oturumu
+    baglanti: gelistirici/tasarim/fizik-0.14.md
     dis: 'H B.5'
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı.'
   - id: fizik-uyku
