@@ -35,99 +35,99 @@ namespace RobotTwin.CoreSim.Automation
 
         private JsonNode CfdSolve(JsonObject? p)
         {
-            var (min, max) = BoxOf(J.Get(p, "box"), "box");
-            var spec = new DuctFlowSpec { Min = min, Max = max };
-            var size = max - min;
-            double cell = J.Num(p, "cell_mm", 0.01, 1e4) is { } mm ? mm / 1000 : Math.Min(size.X, Math.Min(size.Y, size.Z)) / 16;
-            spec.Cell = cell;
-            switch (J.Get(p, "fluid"))
+            // the same set-up a world keeps (WorldDocument.Cfd): without a box, the loaded world's own
+            WorldCfd cfd;
+            if (J.Get(p, "box") == null && Runner is WorldRunner w0 && w0.World.Cfd is { } saved)
+                cfd = saved.Clone();
+            else
             {
-                case null:
-                    break;
-                case JsonValue v when v.TryGetValue(out string? name):
-                    (spec.Density, spec.Viscosity) = (name ?? "").ToLowerInvariant() switch
-                    {
-                        "air" => (1.204, 1.825e-5),
-                        "water" => (998.2, 1.0016e-3),
-                        _ => throw ApiException.Missing("fluid", name ?? "", new[] { "air", "water" })
-                    };
-                    break;
-                case JsonObject fo:
-                    spec.Density = J.Num(fo, "density", 1e-6, 1e5) ?? throw ApiException.BadParam("fluid.density", "kg/m³");
-                    spec.Viscosity = J.Num(fo, "viscosity", 1e-9, 1e6) ?? throw ApiException.BadParam("fluid.viscosity", "dynamic viscosity, Pa·s");
-                    break;
-                default:
-                    throw ApiException.BadParam("fluid", "air, water or {density, viscosity}");
-            }
-
-            if (J.Get(p, "faces") is JsonObject faces)
-            {
-                foreach (var kv in faces)
+                var (min, max) = BoxOf(J.Get(p, "box"), "box");
+                cfd = new WorldCfd { Min = new[] { min.X, min.Y, min.Z }, Max = new[] { max.X, max.Y, max.Z }, CellMm = J.Num(p, "cell_mm", 0.01, 1e4) ?? 0 };
+                switch (J.Get(p, "fluid"))
                 {
-                    int f = Array.IndexOf(FlowFaceNames, kv.Key);
-                    if (f < 0) throw ApiException.Missing("face", kv.Key, FlowFaceNames);
-                    string at = "faces." + kv.Key;
-                    spec.Faces[f] = kv.Value switch
-                    {
-                        JsonValue w when w.TryGetValue(out string? s) && s == "wall" => new FlowFace { Kind = FlowFace.Wall },
-                        JsonObject o when J.Get(o, "pressure_pa") != null => new FlowFace { Kind = FlowFace.Pressure, PressurePa = J.Num(o, "pressure_pa", -1e9, 1e9) ?? 0 },
-                        JsonObject o when J.Get(o, "velocity_m_s") != null => new FlowFace { Kind = FlowFace.Velocity, VelocityMs = Point(o, "velocity_m_s") ?? Vec3.Zero },
-                        JsonObject o when J.Bool(o, "wall", false) => new FlowFace { Kind = FlowFace.Wall },
-                        _ => throw ApiException.BadParam(at, "wall, {pressure_pa} or {velocity_m_s: [x, y, z]}")
-                    };
-                }
-            }
-            else if (J.Get(p, "faces") != null) throw ApiException.BadParam("faces", "{x_min: …, x_max: …}");
-
-            if (J.Get(p, "regions") is JsonArray regions)
-                for (int i = 0; i < regions.Count; i++)
-                {
-                    if (!(regions[i] is JsonObject r)) throw ApiException.BadParam("regions[" + i + "]", "{box, kind, resistance?}");
-                    var (lo, hi) = BoxOf(J.Get(r, "box"), "regions[" + i + "].box");
-                    string kind = J.Str(r, "kind") ?? FlowRegion.Solid;
-                    if (kind != FlowRegion.Solid && kind != FlowRegion.Porous) throw ApiException.Missing("kind", kind, new[] { FlowRegion.Solid, FlowRegion.Porous });
-                    double res = J.Num(r, "resistance", 0, 1e15) ?? 0;
-                    if (kind == FlowRegion.Porous && !(res > 0)) throw ApiException.BadParam("regions[" + i + "].resistance", "a porous region's resistance μ/K (Pa·s/m²) above 0");
-                    spec.Regions.Add(new FlowRegion { Min = lo, Max = hi, Kind = kind, Resistance = res });
+                    case null:
+                        break;
+                    case JsonValue v when v.TryGetValue(out string? name):
+                        cfd.Fluid = (name ?? "").ToLowerInvariant() is "air" or "water" ? name!.ToLowerInvariant() : throw ApiException.Missing("fluid", name ?? "", new[] { "air", "water" });
+                        break;
+                    case JsonObject fo:
+                        cfd.Fluid = "custom";
+                        cfd.Density = J.Num(fo, "density", 1e-6, 1e5) ?? throw ApiException.BadParam("fluid.density", "kg/m³");
+                        cfd.Viscosity = J.Num(fo, "viscosity", 1e-9, 1e6) ?? throw ApiException.BadParam("fluid.viscosity", "dynamic viscosity, Pa·s");
+                        break;
+                    default:
+                        throw ApiException.BadParam("fluid", "air, water or {density, viscosity}");
                 }
 
-            if (J.Bool(p, "world_solids", true) && Runner is WorldRunner wr && wr.Physics != null)
+                if (J.Get(p, "faces") is JsonObject faces)
+                {
+                    foreach (var kv in faces)
+                    {
+                        if (Array.IndexOf(FlowFaceNames, kv.Key) < 0) throw ApiException.Missing("face", kv.Key, FlowFaceNames);
+                        string at = "faces." + kv.Key;
+                        var face = kv.Value switch
+                        {
+                            JsonValue x when x.TryGetValue(out string? t) && t == "wall" => new WorldCfdFace { Kind = FlowFace.Wall },
+                            JsonObject o when J.Get(o, "pressure_pa") != null => new WorldCfdFace { Kind = FlowFace.Pressure, PressurePa = J.Num(o, "pressure_pa", -1e9, 1e9) ?? 0 },
+                            JsonObject o when J.Get(o, "velocity_m_s") != null => new WorldCfdFace { Kind = FlowFace.Velocity, VelocityMs = Point(o, "velocity_m_s") is { } u ? new[] { u.X, u.Y, u.Z } : new double[3] },
+                            JsonObject o when J.Bool(o, "wall", false) => new WorldCfdFace { Kind = FlowFace.Wall },
+                            _ => throw ApiException.BadParam(at, "wall, {pressure_pa} or {velocity_m_s: [x, y, z]}")
+                        };
+                        face.Face = kv.Key;
+                        cfd.Faces.Add(face);
+                    }
+                }
+                else if (J.Get(p, "faces") != null) throw ApiException.BadParam("faces", "{x_min: …, x_max: …}");
+
+                if (J.Get(p, "regions") is JsonArray regions)
+                    for (int i = 0; i < regions.Count; i++)
+                    {
+                        if (!(regions[i] is JsonObject r)) throw ApiException.BadParam("regions[" + i + "]", "{box, kind, resistance?}");
+                        var (lo, hi) = BoxOf(J.Get(r, "box"), "regions[" + i + "].box");
+                        string kind = J.Str(r, "kind") ?? FlowRegion.Solid;
+                        if (kind != FlowRegion.Solid && kind != FlowRegion.Porous) throw ApiException.Missing("kind", kind, new[] { FlowRegion.Solid, FlowRegion.Porous });
+                        double res = J.Num(r, "resistance", 0, 1e15) ?? 0;
+                        if (kind == FlowRegion.Porous && !(res > 0)) throw ApiException.BadParam("regions[" + i + "].resistance", "a porous region's resistance μ/K (Pa·s/m²) above 0");
+                        cfd.Regions.Add(new WorldCfdRegion { Min = new[] { lo.X, lo.Y, lo.Z }, Max = new[] { hi.X, hi.Y, hi.Z }, Kind = kind, Resistance = res });
+                    }
+
+                cfd.WorldSolids = J.Bool(p, "world_solids", true);
+                if (J.Int(p, "max_steps") is { } ms) cfd.MaxSteps = ms;
+            }
+
+            Func<Vec3, bool>? solid = null;
+            if (Runner is WorldRunner wr && wr.Physics != null)
             {
                 var scene = wr.Physics.Scene;
-                spec.Solid = c => scene.IsInsideSolid(c);
+                solid = c => scene.IsInsideSolid(c);
             }
 
-            if (J.Int(p, "max_steps") is { } ms) spec.MaxSteps = Math.Max(1000, Math.Min(2_000_000, ms));
-            DuctFlowResult result;
+            CfdAnswer result;
             try
             {
-                result = DuctFlow.Solve(spec);
+                result = cfd.Run(solid);
             }
             catch (ArgumentException ex)
             {
-                throw ApiException.BadParam("cell_mm", ex.Message);
+                throw ApiException.BadParam(J.Get(p, "box") == null && cfd.Faces.Count > 0 ? "box" : "cell_mm", ex.Message);
             }
 
             var faceJson = new JsonObject();
-            for (int f = 0; f < 6; f++)
-            {
-                var face = spec.Faces[f];
-                faceJson[FlowFaceNames[f]] = new JsonObject
+            foreach (var f in result.Faces)
+                faceJson[f.Face] = new JsonObject
                 {
-                    ["kind"] = face?.Kind ?? FlowFace.Wall,
-                    ["flow_m3_s"] = double.IsNaN(result.Inflow[f]) ? null : J.N(result.Inflow[f]),
-                    ["pressure_pa"] = double.IsNaN(result.MeanPressure[f]) ? null : J.N(result.MeanPressure[f])
+                    ["kind"] = f.Kind,
+                    ["flow_m3_s"] = double.IsNaN(f.FlowM3s) ? null : J.N(f.FlowM3s),
+                    ["pressure_pa"] = double.IsNaN(f.PressurePa) ? null : J.N(f.PressurePa)
                 };
-            }
 
-            var open = Enumerable.Range(0, 6).Where(f => !double.IsNaN(result.MeanPressure[f])).ToList();
             var o2 = new JsonObject
             {
-                ["faces"] = faceJson, ["steps"] = result.Steps, ["converged"] = result.Converged, ["max_speed_m_s"] = J.N(result.MaxSpeed),
-                ["reynolds"] = J.N(result.Reynolds), ["time_step_s"] = J.N(result.TimeStep), ["cell_mm"] = J.N(cell * 1000),
+                ["faces"] = faceJson, ["steps"] = result.Steps, ["converged"] = result.Converged, ["max_speed_m_s"] = J.N(result.MaxSpeedMs),
+                ["reynolds"] = J.N(result.Reynolds), ["time_step_s"] = J.N(result.TimeStepS), ["cell_mm"] = J.N(result.CellMm),
                 ["notes"] = new JsonArray(result.Notes.Select(n => (JsonNode?)JsonValue.Create(n)).ToArray())
             };
-            if (open.Count >= 2) o2["pressure_drop_pa"] = J.N(open.Max(f => result.MeanPressure[f]) - open.Min(f => result.MeanPressure[f]));
+            if (!double.IsNaN(result.PressureDropPa)) o2["pressure_drop_pa"] = J.N(result.PressureDropPa);
             return o2;
         }
     }

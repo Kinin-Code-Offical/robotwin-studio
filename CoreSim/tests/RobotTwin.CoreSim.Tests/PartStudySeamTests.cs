@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using RobotTwin.CoreSim.Analysis.Fem;
 using RobotTwin.CoreSim.Analysis.Studies;
+using RobotTwin.CoreSim.Sandbox;
+using RobotTwin.CoreSim.Analysis.Cfd;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Modeling;
 using Xunit;
@@ -144,6 +146,40 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Empty(PartLaminate.Faults(back));
             back.Plies[0].Material = "yok";
             Assert.NotEmpty(PartLaminate.Faults(back));
+        }
+
+        [Fact]
+        public void AWorldsSteadyFlowIsKeptAndRunsAsTheDuctSolver()
+        {
+            // a 40 × 10 × 10 mm water duct, 2 mPa across it (DuctFlowTests' case), coarser for speed
+            var cfd = new WorldCfd
+            {
+                Min = new[] { 0, 0, 0.01 }, Max = new[] { 0.04, 0.01, 0.02 }, CellMm = 1, Fluid = "water", MaxSteps = 30000,
+                Faces = { new WorldCfdFace { Face = "x_min", Kind = FlowFace.Pressure, PressurePa = 0.002 }, new WorldCfdFace { Face = "x_max", Kind = FlowFace.Pressure } },
+            };
+            Assert.Empty(WorldCfd.Faults(cfd));
+            var a = cfd.Run();
+            var direct = DuctFlow.Solve(cfd.Spec());
+            Assert.Equal(direct.Inflow[0], a.Faces[0].FlowM3s);
+            Assert.Equal(direct.MeanPressure[0] - direct.MeanPressure[1], a.PressureDropPa, 12);
+            Assert.Equal("wall", a.Faces[2].Kind);
+            Assert.True(double.IsNaN(a.Faces[2].FlowM3s));
+            Assert.Equal(1, a.CellMm, 9);
+
+            // kept in the world's file; cfd.solve without a box runs the world's own
+            var world = new WorldDocument { Cfd = cfd };
+            var back = WorldDocument.FromJson(world.ToJson()).Cfd!;
+            Assert.Equal("water", back.Fluid);
+            Assert.Equal(0.002, back.Faces.Single(f => f.Face == "x_min").PressurePa);
+            Assert.Equal(cfd.Spec().Cell, back.Spec().Cell);
+            Assert.Null(WorldDocument.FromJson(new WorldDocument().ToJson()).Cfd);
+            Assert.Equal(2, cfd.Clone().Faces.Count);
+
+            // faults: no open face, a face twice
+            Assert.Contains(WorldCfd.Faults(new WorldCfd()), e => e.Contains("Akış yok"));
+            var twice = cfd.Clone();
+            twice.Faces.Add(new WorldCfdFace { Face = "x_min", Kind = FlowFace.Wall });
+            Assert.Contains(WorldCfd.Faults(twice), e => e.Contains("iki kez"));
         }
 
         [Fact]

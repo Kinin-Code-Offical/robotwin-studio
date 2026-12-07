@@ -708,6 +708,13 @@ namespace RobotTwin.CoreSim.Sandbox
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         public WorldTwinSettings? Twin { get; set; }
 
+        /// <summary>
+        /// [cfd-sinir] The world's steady flow set-up: the box, its cell, the fluid, the faces and regions
+        /// (Analysis/Cfd/WorldCfd.cs; <see cref="RobotTwin.CoreSim.Analysis.Cfd.WorldCfd.Run"/> solves it); null when none.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public RobotTwin.CoreSim.Analysis.Cfd.WorldCfd? Cfd { get; set; }
+
         [JsonIgnore]
         public List<WorldDesign> Designs { get; set; } = new List<WorldDesign>();
 
