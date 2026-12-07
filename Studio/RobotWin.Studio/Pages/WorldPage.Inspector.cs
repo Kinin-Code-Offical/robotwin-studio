@@ -37,7 +37,12 @@ namespace RobotWin.Studio.Pages
             BuildInspectorSections();
             CardifyInspector();   // [components]
             _inspectorFor = shownFor;
-            if (!same) return;
+            if (!same)
+            {
+                InspectorPane.ScrollToTop();   // another object starts at its name, not at the last one's scroll (its cables, say)
+                return;
+            }
+
             InspectorPane.ScrollToVerticalOffset(offset);
             if (field >= 0)
                 Dispatcher.BeginInvoke(new Action(() =>

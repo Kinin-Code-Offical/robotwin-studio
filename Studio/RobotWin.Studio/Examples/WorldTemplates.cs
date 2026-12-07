@@ -54,6 +54,19 @@ namespace RobotWin.Studio.Examples
     {
         private static PartLibrary Lib => PartLibrary.Default;
 
+        /// <summary>
+        /// The groups of the File menu's template list, in their order, each with its templates' ids (a template not named here
+        /// goes under "Diğer"; "empty" stands alone at the top).
+        /// </summary>
+        public static readonly (string Name, string[] Ids)[] Groups =
+        {
+            ("Kartlar ve bağlantı", new[] { "two-boards", "displays", "lights", "trafik-isigi", "esp32-neopixel", "camera-line", "esp32-espnow", "esp32-mdns", "esp32-internet" }),
+            ("Araçlar ve gezginler", new[] { "car", "motor-wheel", "sonar", "line-follower", "mecanum", "ps5-car", "kapali-gezgin", "sensor-rover", "su-alti-robotu", "arazi-parkuru", "kapali-atolye" }),
+            ("Kol, makine ve fabrika", new[] { "servo-arm", "z-axis", "scara-cell", "factory-cell", "production-line", "hydraulic-press", "su-bardagi", "wind-lab" }),
+            ("Uçan araçlar ve roketler", new[] { "prop-stand", "mini-drone", "esp32-quad", "glider", "motor-glider", "ps5-plane", "water-rocket", "sugar-motor", "solid-rocket" }),
+            ("Fizik deneyleri", new[] { "surfaces", "containers", "shell-box", "esnek-govdeler", "sarkac", "kagit-dusurme", "cloth", "lake", "buhar-kapak", "kizaran-tel" }),
+        };
+
         public static IReadOnlyList<WorldTemplate> All { get; } = new List<WorldTemplate>
         {
             new WorldTemplate("empty", "Boş atölye", "4 × 3 m zemin, 25 °C. Kartlarınızı ve parçalarınızı ekleyin.", () => new WorldDocument { Title = "Atölye" }),
@@ -106,8 +119,8 @@ namespace RobotWin.Studio.Examples
             new WorldTemplate("camera-line", "ESP32 + OV2640 kamera ile bant bulma", "Direkteki kamera pisti yukarıdan görür; ESP32 çizimi esp_camera.h ile 160×120 gri kare alır, en koyu sütunu bant sayar. Işığı azaltınca pozlama, kazanç ve gürültü değişir.", () => RobotTwin.CoreSim.Sandbox.WorldExamples.CameraLine(Lib)),
             new WorldTemplate("wind-lab", "Rüzgâr, fan, konveyör ve ifadeler", "Türbülanslı rüzgâr, bir masa fanının üflediği pinpon topu, konveyör bölgesi, ifadeyle havada tutulan plaka ve mıknatısa çekilen bilye. Ortam ve Betikler sekmelerine bakın.", RobotTwin.CoreSim.Sandbox.WorldExamples.WindLab),   // [sdk]
             // [terrain] sculpted terrain worlds (Examples/TerrainTemplates.cs)
-            new WorldTemplate("arazi-parkuru", "Arazi parkuru", "10 × 6 m engebeli dış mekân: tepeler, asfalt yol, hız kesiciler, bordür, çakıl, çamur ve kum (gerçek batma ve kayma), rampa, merdiven, koniler, kayalar, ağaçlar. Araba yolun başında.", () => RobotTwin.CoreSim.Sandbox.WorldExamples.Parkour(Car)),
-            new WorldTemplate("kapali-atolye", "Kapalı atölye", "6 × 4 m fayans zemin; kauçuk paspas, halı, beton ve ıslak zemin bölgeleri, duvarlar, rampa ve basamaklar. Araba fayansın üstünde.", () => RobotTwin.CoreSim.Sandbox.WorldExamples.Workshop(Car))
+            new WorldTemplate("arazi-parkuru", "Arazi parkuru", "10 × 6 m engebeli dış mekân: tepeler, asfalt yol, hız kesiciler, bordür, çakıl, çamur ve kum (gerçek batma ve kayma), rampa, merdiven, koniler, kayalar, ağaçlar. Kumandalı araba yolun başında: R2 / W gaz, L2 / S geri, sol çubuk / A-D direksiyon.", () => RobotTwin.CoreSim.Sandbox.WorldExamples.Parkour(Ps5Car)),
+            new WorldTemplate("kapali-atolye", "Kapalı atölye", "6 × 4 m fayans zemin; kauçuk paspas, halı, beton ve ıslak zemin bölgeleri, duvarlar, rampa ve basamaklar. Kumandalı araba fayansın üstünde: R2 / W gaz, L2 / S geri, sol çubuk / A-D direksiyon.", () => RobotTwin.CoreSim.Sandbox.WorldExamples.Workshop(Ps5Car))
         };
 
         public static WorldTemplate? Find(string id)

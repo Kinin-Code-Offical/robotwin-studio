@@ -122,6 +122,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The terrain course and the indoor workshop have a car one drives:** their car's motors ran straight off its battery, so it left the course in 13 s; it is now the remote-controlled car (ESP32, DRV8833) driven with a DualSense or the on-screen pad (R2 / F throttle, sticks / WASD).
+- **File › World from template is grouped:** its 48 templates in one list are under boards and connections, vehicles and rovers, arms, machines and factory, aircraft and rockets, and physics experiments; the empty workshop stays first.
+- **Another object's inspector starts at its name:** picking another object kept the last one's scroll, so its card opened in the middle (at its cables, say).
 - **The task strip names what it cannot read:** a task value whose source is not in the open world (the task file's own sensor, an id the world has not got) made every reward 0 and the success never come, without a word; the strip now says "Could not be read: odom". The task picker opens in the project's folder, not the bare Documents.
 - **A part's study result survives a look into edit mode:** Tab in and out of edit mode (to pick the faces for the next load, say) threw the solved result away as "the part changed" though nothing had; only an edit made there does now.
 - **Ctrl+/ comments a line on any keyboard:** the code editor took only the US '/' key's place, which is 'ö' on a Turkish keyboard; Ctrl with the keys that type '/' on the layout in use (Ctrl+Shift+7 in Turkish Q) works now too.

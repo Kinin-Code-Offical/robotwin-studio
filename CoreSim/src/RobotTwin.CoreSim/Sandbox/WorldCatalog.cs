@@ -66,8 +66,10 @@ namespace RobotTwin.CoreSim.Sandbox
             ("sensor-rover", WorldExamples.SensorRover),
             ("camera-line", WorldExamples.CameraLine),
             ("wind-lab", _ => WorldExamples.WindLab()),
-            ("arazi-parkuru", lib => WorldExamples.Parkour(() => WorldExamples.CarDetailed(lib))),
-            ("kapali-atolye", lib => WorldExamples.Workshop(() => WorldExamples.CarDetailed(lib))),
+            // the courses with the car one drives (its controller, the on-screen pad's W/S and A/D): the plain car's motors on
+            // its battery only went straight and left the course in 13 s
+            ("arazi-parkuru", lib => WorldExamples.Parkour(() => WorldExamples.GamepadCar(lib, TtHeight, TtShaftX, TtShaftZ, TtShaftTip))),
+            ("kapali-atolye", lib => WorldExamples.Workshop(() => WorldExamples.GamepadCar(lib, TtHeight, TtShaftX, TtShaftZ, TtShaftTip))),
         };
 
         /// <summary>The app's templates the core cannot build yet: none since 0.12 (api-sablon); kept for the API's message.</summary>

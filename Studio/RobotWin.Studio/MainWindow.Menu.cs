@@ -82,13 +82,29 @@ namespace RobotWin.Studio
             m.Items.Add(Item("Projeye içe aktar…", null, () => ImportIntoProject()));
             m.Items.Add(Item("Yeni 3D model", null, () => W.AddPart(null)));   // [parca-sekme] a new part in a tab of its own
             var templates = Sub("Dünya şablonundan");
-            foreach (var t in Examples.WorldTemplates.All)
+            MenuItem TemplateItem(Examples.WorldTemplate t)
             {
-                var tpl = t;
-                var it = Item(t.Title, null, () => NewWorld(tpl.Build()));
+                var it = Item(t.Title, null, () => NewWorld(t.Build()));
                 it.ToolTip = t.Description;
-                templates.Items.Add(it);
+                return it;
             }
+
+            // grouped by what they are about (48 in one list was too long to read); the empty workshop first, alone
+            var all = Examples.WorldTemplates.All;
+            var placed = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal) { "empty" };
+            if (Examples.WorldTemplates.Find("empty") is { } empty) templates.Items.Add(TemplateItem(empty));
+            foreach (var (name, ids) in Examples.WorldTemplates.Groups)
+            {
+                var group = Sub(name);
+                foreach (var id in ids)
+                    if (Examples.WorldTemplates.Find(id) is { } t && placed.Add(id)) group.Items.Add(TemplateItem(t));
+                if (group.Items.Count > 0) templates.Items.Add(group);
+            }
+
+            var rest = Sub("Diğer");
+            foreach (var t in all)
+                if (placed.Add(t.Id)) rest.Items.Add(TemplateItem(t));
+            if (rest.Items.Count > 0) templates.Items.Add(rest);
 
             m.Items.Add(templates);
             var examples = Sub("Devre örneğinden");
