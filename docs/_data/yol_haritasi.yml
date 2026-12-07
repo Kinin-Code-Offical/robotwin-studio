@@ -5023,9 +5023,9 @@ asamalar:
     alan: Performans
     oncelik: P2
     kim: Ana oturum
-    durum: yapilacak
+    durum: bitti
     kaynak: '16'
-    not: '6 Aralık, ölçüm: GPU çizimi zaten kareyi bir sonraki karede gösteriyor (asenkron), arayüz GPU''yu beklemiyor; arayüz iş parçacığında kalan, D3D11 komutlarının gönderimi (şablonlarda kare başına 0,35–1,3 ms) ve sahne aynasının okunması (0,06–0,24 ms). Bunu ayrı bir iş parçacığına taşımak aynı aygıtı paylaşan bütün görünümlerin tek bir çizim kuyruğundan geçmesini ister; kazancı küçük, sürüm öncesi riski büyük. Tasarımı docs/gelistirici/tasarim/per-kilit-ve-cizim.md (6. adım).'
+    not: '6 Aralık, ölçüm: GPU çizimi zaten kareyi bir sonraki karede gösteriyor (asenkron), arayüz GPU''yu beklemiyor; arayüz iş parçacığında kalan, D3D11 komutlarının gönderimi (şablonlarda kare başına 0,35–1,3 ms) ve sahne aynasının okunması (0,06–0,24 ms). Bunu ayrı bir iş parçacığına taşımak aynı aygıtı paylaşan bütün görünümlerin tek bir çizim kuyruğundan geçmesini ister; kazancı küçük, sürüm öncesi riski büyük. Tasarımı docs/gelistirici/tasarim/per-kilit-ve-cizim.md (6. adım). 7 Aralık (Ana oturum): pencerenin çizicisi karelerini kendi iş parçacığında kaydediyor ve GPU''yu orada bekliyor; arayüz yalnız sahne aynasını, yeni ve değişmiş ağları ve resimleri okuyor, bitmiş kareyi bir sonraki karede gösteriyor. Arayüzün kare başına çizim süresi servo kolda 0,45 → 0,12 ms, üretim hattında 0,47 → 0,06, PS5 uçakta 0,48 → 0,15; kare hızı aynı. Öz test iki yolun resmini bayt bayt karşılaştırıyor; hata olursa bugünkü yola dönülüyor (ROBOTWIN_RENDER_THREAD=0 de).'
   - id: e-sivi-dokme
     baslik: Sıvı dökmede adım maliyeti
     ayrinti: Dökme sırasında 1 ms'lik adım ~2 ms sürüyor; gerçek zamana inmek için duvar ve basınç yinelemelerinin maliyeti yarıya inmeli.

@@ -34,6 +34,9 @@ namespace RobotWin.Studio.Render
         private int _lastFrame;
         private bool _lastFrameValid;
 
+        /// <summary>[per-render] The frame the render thread is drawing for this view (null: none); the mirror is its until done.</summary>
+        private GpuRenderer.FrameJob? _job;
+
         /// <summary>[perf] Frames left as they were because nothing in them changed (for the performance overlay).</summary>
         public long SkippedFrames { get; private set; }
 
@@ -91,6 +94,28 @@ namespace RobotWin.Studio.Render
                 _renderer = renderer;
             }
 
+            if (_job != null)
+            {
+                // [per-render] the render thread is still on the last frame: the one before stays on screen, nothing is read
+                if (!_job.Done) return true;
+                var job = _job;
+                _job = null;
+                renderer.Finish(job);
+                if (job.Error != null)
+                {
+                    // the render thread failed: the views draw on the UI thread from now on, as before (a failure there
+                    // goes back to WPF's own drawing)
+                    GpuRenderer.RenderThreadAllowed = false;
+                    _lastFrameValid = false;
+                    foreach (var t in _targets) t?.Dispose();
+                    Array.Clear(_targets, 0, 2);
+                    _waiting = -1;
+                    return false;
+                }
+
+                _waiting = job.Slot;   // finished: it goes on screen below
+            }
+
             var target = _targets[_drawInto] ??= renderer.CreateTarget();
             using (Shell.Perf.Measure("3B sahne okuma")) _mirror.Read(_source);
             LastItems = _mirror.Items.Count;
@@ -112,8 +137,17 @@ namespace RobotWin.Studio.Render
                 target.Resize(w, h);
                 var cam = Camera(camera);
                 if (FocusDistance?.Invoke() is double focus && focus > 0) cam = cam with { Focus = (float)focus };
-                renderer.Render(target, _mirror, cam, Clear, wait: false);
-                _waiting = _drawInto;
+                if (renderer.Threaded)
+                {
+                    // [per-render] recorded and finished on the render thread; shown at the next frame once done
+                    _job = renderer.Queue(target, _mirror, cam, Clear, _drawInto);
+                }
+                else
+                {
+                    renderer.Render(target, _mirror, cam, Clear, wait: false);
+                    _waiting = _drawInto;
+                }
+
                 _drawInto = 1 - _drawInto;   // the next frame goes into the other surface while this one is shown
                 _lastFrame = frame;
                 _lastFrameValid = true;
@@ -137,7 +171,7 @@ namespace RobotWin.Studio.Render
             _waiting = -1;
             var frame = _targets[slot]!;
             var image = _images[slot];
-            renderer.WaitFinished();
+            if (!renderer.Threaded) renderer.WaitFinished();   // [per-render] a threaded frame was waited for on its thread
             image.Lock();
             try
             {

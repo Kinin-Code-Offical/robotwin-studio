@@ -335,6 +335,156 @@ namespace RobotWin.Studio.Render
         /// <summary>A new place for a view to draw into.</summary>
         public Target CreateTarget() => new Target(this);
 
+        // ================================================================ [per-render] the render thread
+
+        /// <summary>
+        /// [per-render] A frame handed to the render thread: the view's target, what it shows and how it is seen. Done once
+        /// the GPU has finished it (its picture may go on screen); an error ends it too.
+        /// </summary>
+        internal sealed class FrameJob
+        {
+            internal Target Target = null!;
+            internal SceneMirror Scene = null!;
+            internal Camera Camera;
+            internal System.Windows.Media.Color Background;
+
+            /// <summary>Which of the view's two surfaces it was drawn into.</summary>
+            internal int Slot;
+
+            internal volatile bool Done;
+            internal Exception? Error;
+
+            /// <summary>The render thread's time on it (ms): the commands and the wait for the GPU.</summary>
+            internal double ThreadMs;
+        }
+
+        /// <summary>
+        /// [per-render] Kept by whichever thread uses the device's context (Direct3D 11's immediate context is one thread's
+        /// at a time), the caches of meshes and pictures, the shadow map and the samplers: the render thread while it records
+        /// a frame, the UI thread while it reads the scene's meshes and pictures into the caches (<see cref="Queue"/>), sweeps
+        /// them (<see cref="Finish"/>) or takes a new quality profile.
+        /// </summary>
+        private readonly object _gate = new object();
+
+        private System.Threading.Thread? _thread;
+        private readonly Queue<FrameJob> _jobs = new Queue<FrameJob>();
+        private readonly System.Threading.AutoResetEvent _wake = new System.Threading.AutoResetEvent(false);
+        private volatile bool _stop;
+
+        /// <summary>[per-render] Recording a frame on the render thread: meshes and pictures come from the caches only (no WPF).</summary>
+        private bool _cacheOnly;
+
+        /// <summary>[per-render] The GPU time the render thread read, reported on the UI thread (the figures are the UI's); negative: none.</summary>
+        private double _gpuMsUnreported = -1;
+
+        /// <summary>[per-render] On the render thread (it reports nothing to the UI's figures itself).</summary>
+        [ThreadStatic] private static bool _onRenderThread;
+
+        /// <summary>[per-render] ROBOTWIN_RENDER_THREAD=0: every frame drawn on the UI thread, as before (for comparing).</summary>
+        internal static bool RenderThreadAllowed { get; set; } = Environment.GetEnvironmentVariable("ROBOTWIN_RENDER_THREAD") != "0";
+
+        /// <summary>[per-render] Views of this renderer draw on its render thread (the window's renderer; an offscreen one draws inline).</summary>
+        internal bool Threaded => _d9 != null && RenderThreadAllowed;
+
+        /// <summary>
+        /// [per-render] The UI thread's part of a frame: the meshes and pictures the scene shows, read from WPF (whose objects
+        /// only it may read) and uploaded where new or changed; then the frame goes to the render thread, which records it
+        /// and waits for the GPU. The view keeps <paramref name="scene"/> as it is until the job is done.
+        /// </summary>
+        internal FrameJob Queue(Target target, SceneMirror scene, Camera camera, System.Windows.Media.Color background, int slot)
+        {
+            lock (_gate)
+            {
+                foreach (var it in scene.Items)
+                {
+                    Mesh(it.Mesh);
+                    if (it.Material.Albedo is { } a) Texture(a.Image);
+                    if (it.Material.Glow is { } g) Texture(g.Image);
+                    if (it.Material.Relief is { } r) Texture(r.Image);
+                }
+            }
+
+            var job = new FrameJob { Target = target, Scene = scene, Camera = camera, Background = background, Slot = slot };
+            if (_thread == null)
+            {
+                _thread = new System.Threading.Thread(Loop) { IsBackground = true, Name = "RobotWin render", Priority = System.Threading.ThreadPriority.AboveNormal };
+                _thread.Start();
+            }
+
+            lock (_jobs) _jobs.Enqueue(job);
+            _wake.Set();
+            return job;
+        }
+
+        /// <summary>[per-render] The UI thread's end of a done frame: meshes and pictures no longer drawn go, the timings are reported.</summary>
+        internal void Finish(FrameJob job)
+        {
+            lock (_gate) Sweep();
+            if (!_reportsTime) return;
+            if (_gpuMsUnreported >= 0)
+            {
+                Shell.Perf.Add("GPU süresi", _gpuMsUnreported);
+                _gpuMsUnreported = -1;
+            }
+
+            Shell.Perf.Add("çizim iş parçacığı", job.ThreadMs);
+        }
+
+        private void Loop()
+        {
+            _onRenderThread = true;
+            while (!_stop)
+            {
+                _wake.WaitOne();
+                while (!_stop)
+                {
+                    FrameJob? job;
+                    lock (_jobs) job = _jobs.Count > 0 ? _jobs.Dequeue() : null;
+                    if (job == null) break;
+                    long start = System.Diagnostics.Stopwatch.GetTimestamp();
+                    try
+                    {
+                        lock (_gate)
+                        {
+                            _cacheOnly = true;
+                            try
+                            {
+                                Render(job.Target, job.Scene, job.Camera, job.Background, false);
+                            }
+                            finally
+                            {
+                                _cacheOnly = false;
+                            }
+                        }
+
+                        // the GPU's end of the frame, waited for here rather than on the UI thread; the gate is let go
+                        // between looks, so the UI can read the next frame's meshes meanwhile
+                        var spin = new System.Threading.SpinWait();
+                        while (true)
+                        {
+                            lock (_gate)
+                            {
+                                if (!_pending || _ctx.IsDataAvailable(_done))
+                                {
+                                    _pending = false;
+                                    break;
+                                }
+                            }
+
+                            spin.SpinOnce(20);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        job.Error = ex;
+                    }
+
+                    job.ThreadMs = (System.Diagnostics.Stopwatch.GetTimestamp() - start) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                    job.Done = true;
+                }
+            }
+        }
+
         /// <summary>Why the GPU renderer could not start, or null when it runs.</summary>
         public static string? Failure { get; private set; }
 
@@ -491,6 +641,11 @@ namespace RobotWin.Studio.Render
         /// </summary>
         public void ApplyQuality(string quality)
         {
+            lock (_gate) ApplyQualityNow(quality);   // [per-render] not while the render thread draws with the old shadow map
+        }
+
+        private void ApplyQualityNow(string quality)
+        {
             if (quality == _quality) return;
             int oldShadow = ShadowSize;
             uint oldAniso = _anisotropy;
@@ -607,6 +762,11 @@ namespace RobotWin.Studio.Render
 
         /// <summary>The target's last picture as BGRA bytes, rows top to bottom (tests, and pictures of a view).</summary>
         internal byte[] ReadPixels(Target target)
+        {
+            lock (_gate) return ReadPixelsNow(target);   // [per-render] not while the render thread uses the context
+        }
+
+        private byte[] ReadPixelsNow(Target target)
         {
             int w = target.Width, h = target.Height;
             var data = new byte[w * h * 4];
@@ -985,9 +1145,20 @@ namespace RobotWin.Studio.Render
             _depths.Clear();
             foreach (var it in items)
             {
-                var b = it.Mesh.Bounds;
-                if (b.IsEmpty) continue;
-                var c = Vector3.Transform(new Vector3((float)(b.X + b.SizeX / 2), (float)(b.Y + b.SizeY / 2), (float)(b.Z + b.SizeZ / 2)), it.World);
+                Vector3 c;
+                if (_cacheOnly)
+                {
+                    // [per-render] the render thread: the mesh's bounds as it was uploaded (WPF's are the UI thread's)
+                    if (Mesh(it.Mesh) is not { } gm) continue;
+                    c = Vector3.Transform((gm.Min + gm.Max) / 2, it.World);
+                }
+                else
+                {
+                    var b = it.Mesh.Bounds;
+                    if (b.IsEmpty) continue;
+                    c = Vector3.Transform(new Vector3((float)(b.X + b.SizeX / 2), (float)(b.Y + b.SizeY / 2), (float)(b.Z + b.SizeZ / 2)), it.World);
+                }
+
                 float d = Vector3.Dot(c - camera.Position, dir);
                 if (d > camera.Near) _depths.Add(d);
             }
@@ -1016,7 +1187,8 @@ namespace RobotWin.Studio.Render
                 _timerOldest = (k + 1) % TimerSlots;
                 if (disjoint || frequency <= 0 || end < start) continue;
                 LastGpuMs = (end - start) * 1000.0 / frequency;
-                if (_reportsTime) Shell.Perf.Add("GPU süresi", LastGpuMs);
+                if (_reportsTime && _onRenderThread) _gpuMsUnreported = LastGpuMs;   // [per-render] the UI reports it (Finish)
+                else if (_reportsTime) Shell.Perf.Add("GPU süresi", LastGpuMs);
             }
 
             int slot = _timerNext;
@@ -1653,11 +1825,14 @@ namespace RobotWin.Studio.Render
 
         private GpuMesh? Mesh(MeshGeometry3D mesh)
         {
-            if (_meshes.TryGetValue(mesh, out var gm) && !gm.Dirty)
+            if (_meshes.TryGetValue(mesh, out var gm) && (!gm.Dirty || _cacheOnly))
             {
+                // [per-render] on the render thread a mesh WPF changed since Queue read it is drawn as read (the next frame has it)
                 gm.LastUsed = _frame;
-                return gm;
+                return gm.Vertices != null ? gm : null;
             }
+
+            if (_cacheOnly) return null;   // [per-render] not read by Queue: empty (as the UI thread found it)
 
             var positions = mesh.Positions;
             int n = positions.Count;
@@ -1907,11 +2082,13 @@ namespace RobotWin.Studio.Render
 
         private GpuTexture? Texture(ImageSource image)
         {
-            if (_textures.TryGetValue(image, out var cached) && !cached.Dirty)
+            if (_textures.TryGetValue(image, out var cached) && (!cached.Dirty || _cacheOnly))
             {
                 cached.LastUsed = _frame;
-                return cached;
+                return cached.Texture != null ? cached : null;
             }
+
+            if (_cacheOnly) return null;   // [per-render] a picture Queue could not read
 
             if (image is not BitmapSource bmp) return null;
             try
@@ -1979,6 +2156,14 @@ namespace RobotWin.Studio.Render
 
         public void Dispose()
         {
+            if (_thread != null)
+            {
+                // [per-render] the render thread finishes its frame and ends
+                _stop = true;
+                _wake.Set();
+                _thread.Join(2000);
+            }
+
             foreach (var gm in _meshes.Values)
             {
                 gm.Vertices?.Dispose();

@@ -121,6 +121,8 @@ void Saxpy(uint3 id : SV_DispatchThreadID) { if (id.x < N) Y[id.x] = A * X[id.x]
                     DrawChecks(renderer, Check);
             }
 
+            ThreadChecks(Check);   // [per-render]
+
             // [sense] The camera sensors' offscreen world draws on the GPU too: a red box under a sun, seen from above, fills
             // the middle of a 160 × 120 frame in its colour.
             var world = new RobotWin.Studio.World.OffscreenWorld();
@@ -236,6 +238,70 @@ void Saxpy(uint3 id : SV_DispatchThreadID) { if (id.x < N) Y[id.x] = A * X[id.x]
         // ================================================================ drawn and read back
 
         private const int Size = 256;
+
+        /// <summary>
+        /// [per-render] A window's renderer draws its views' frames on its render thread: the same scene drawn there
+        /// (<see cref="GpuRenderer.Queue"/>, cache-only on the thread) and inline gives the same picture, byte for byte.
+        /// </summary>
+        private static void ThreadChecks(Action<string, bool, string> check)
+        {
+            var window = new System.Windows.Window { Width = 1, Height = 1, ShowInTaskbar = false, WindowStyle = System.Windows.WindowStyle.None, ShowActivated = false };
+            IntPtr hwnd = new System.Windows.Interop.WindowInteropHelper(window).EnsureHandle();
+            GpuRenderer? r = null;
+            foreach (var kind in new[] { Vortice.Direct3D.DriverType.Hardware, Vortice.Direct3D.DriverType.Warp })
+            {
+                try
+                {
+                    r = GpuRenderer.CreateOn(null, kind, new[] { Vortice.Direct3D.FeatureLevel.Level_11_0, Vortice.Direct3D.FeatureLevel.Level_10_1 }, hwnd);
+                    break;
+                }
+                catch (Exception ex) when (ex is SharpGen.Runtime.SharpGenException || ex is System.Runtime.InteropServices.COMException)
+                {
+                }
+            }
+
+            if (r == null)
+            {
+                check("çizim iş parçacığı", true, "pencereli Direct3D yok: atlandı");
+                window.Close();
+                return;
+            }
+
+            using (r)
+            {
+                var scene = new Model3DGroup();
+                scene.Children.Add(Sun(new Vector3D(-0.3, 0.4, -0.85)));
+                scene.Children.Add(new AmbientLight(Color.FromRgb(0x50, 0x50, 0x50)));
+                scene.Children.Add(Model(Box(0, 0, 0, 0.1, 0.1, 0.1), Plastic(Color.FromRgb(0xD0, 0x20, 0x20))));
+                scene.Children.Add(Model(Box(0.08, 0, 0, 0.04, 0.04, 0.2), Plastic(Color.FromArgb(0x80, 0x20, 0x60, 0xD0))));   // see-through
+                var mirror = new SceneMirror();
+                mirror.Read(View(scene));
+                var camera = new GpuRenderer.Camera(new Point3D(0.4, -0.4, 0.3), new Vector3D(-0.4, 0.4, -0.3), new Vector3D(0, 0, 1), 40, 0.01, 10);
+                var background = Color.FromRgb(0x0B, 0x0B, 0x0D);
+                using var target = r.CreateTarget();
+                target.Resize(Size, Size);
+                r.Render(target, mirror, camera, background);
+                var inline = r.ReadPixels(target);
+                var job = r.Queue(target, mirror, camera, background, 0);
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                while (!job.Done && clock.ElapsedMilliseconds < 10000) System.Threading.Thread.Sleep(1);
+                r.Finish(job);
+                int differ = -1;
+                if (job.Done && job.Error == null)
+                {
+                    var threaded = r.ReadPixels(target);
+                    differ = 0;
+                    for (int i = 0; i < inline.Length; i += 4)
+                        if (inline[i] != threaded[i] || inline[i + 1] != threaded[i + 1] || inline[i + 2] != threaded[i + 2] || inline[i + 3] != threaded[i + 3])
+                            differ++;
+                }
+
+                check("çizim iş parçacığı", differ == 0,
+                    job.Error?.Message ?? (job.Done ? $"{r.CardName}: {differ} piksel farklı, iş parçacığında {job.ThreadMs:0.0} ms" : "10 s'de bitmedi"));
+            }
+
+            window.Close();
+        }
 
         internal static void DrawChecks(GpuRenderer renderer, Action<string, bool, string> check)
         {

@@ -133,3 +133,21 @@ komutların uygulanmasını yapar; her iki tarafın altın izleri değişmeden k
   - Kilidin kalanı karenin el değiştirmesi (saniyede 60 kez, her biri ~0,1 ms).
   - Sensörlü gezginde kameralar arayüzde saniyede 150 ms kilit tutuyor; bu sırada simülasyon kameranın karesini zaten
     bekliyor (`WorldSession.Sense.cs`), kilidin bekletmesi yok (simülasyonun beklemesi 5 ms).
+- **Çizim iş parçacığı (6. adım, per-render, 7 Aralık).** Pencerenin çizicisi karelerini kendi iş parçacığında kaydediyor:
+  - Arayüz iş parçacığı yalnız WPF'den okunması gerekeni yapıyor (`GpuRenderer.Queue`): sahne aynası, yeni ya da değişmiş
+    ağlar ve resimler (önbelleğe yüklenir). Durağan ağlar zaten önbellekte; dönüşümler WPF'ye simülasyonun yayımladığı
+    kopyadan geliyor (2. adım).
+  - Çizim iş parçacığı Direct3D 11 komutlarını önbellekten kaydediyor (WPF'ye dokunmadan) ve GPU'nun bitirmesini bekliyor.
+  - Bitmiş kare bir sonraki karede `D3DImage`'a veriliyor, bugünkü gibi bir kare geriden. Paylaşılan yüzey ancak GPU onu
+    bitirince gösterildiği için anahtarlı mutekse gerek kalmadı. Çizim sürerken görünüm bir kare atlar ve eskisi ekranda
+    kalır.
+  - Bağlam, önbellekler ve gölge haritası tek bir kapıyla korunuyor: kaydı çizim iş parçacığı, okumayı ve süpürmeyi arayüz
+    tutuyor.
+  - Geri dönüş: iş parçacığında bir hata olursa görünümler bugünkü yola (arayüzde çizim) döner, orada da olursa WPF'nin
+    çizimine. `ROBOTWIN_RENDER_THREAD=0` hep bugünkü yolu kullanır. Ekran dışı çiziciler (öz test, kamera algılayıcıları,
+    resimler) satır içinde kalır.
+  - Ölçüm (Release, 6 s, arayüzün kare başına çizim süresi, ortalama): servo kol 0,45 → 0,12 ms, üretim hattı 0,47 → 0,06,
+    PS5 uçak 0,48 → 0,15, sensörlü gezgin 0,91 → 0,67 (kameraların yenilenen resimleri). Kare hızı aynı (60 ve 120 FPS).
+    Çizim iş parçacığı kare başına 1,9–2,4 ms çalışıyor (GPU'yu beklemesi içinde).
+  - Öz test (`--render-test`): pencereli bir çizici aynı sahneyi iş parçacığında ve satır içinde çiziyor, iki resim bayt
+    bayt aynı.
