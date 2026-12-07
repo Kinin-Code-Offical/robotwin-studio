@@ -52,6 +52,37 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(j0 * WageningenB.ThrustCoefficient(j0, 1, 0.7, 4) / (2 * Math.PI * WageningenB.TorqueCoefficient(j0, 1, 0.7, 4)), WageningenB.Efficiency(j0, 1, 0.7, 4), 12);
         }
 
+        /// <summary>
+        /// [pervane-kavitasyon] The B4-70 of P/D 1.0 against the series' published open-water curve, as Heliciel's validation
+        /// page quotes it from Bernitsas, Ray and Kinley: K_T 0.455 at rest, the efficiency's peak 0.695 at J 0.842, no thrust at
+        /// J 1.062. Read off a printed curve, so to about 1 % in K_T and η, 0.01 in J.
+        /// </summary>
+        [Fact]
+        public void TheB4_70MatchesThePublishedCurvesPoints()
+        {
+            double kt0 = WageningenB.ThrustCoefficient(0, 1.0, 0.70, 4);
+            double bestJ = 0, bestEta = 0;
+            for (double j = 0.5; j <= 1.0; j += 0.0005)
+            {
+                double eta = WageningenB.Efficiency(j, 1.0, 0.70, 4);
+                if (eta > bestEta) (bestEta, bestJ) = (eta, j);
+            }
+
+            double lo = 0.8, hi = 1.3;
+            for (int k = 0; k < 60; k++)
+            {
+                double mid = (lo + hi) / 2;
+                if (WageningenB.ThrustCoefficient(mid, 1.0, 0.70, 4) > 0) lo = mid;
+                else hi = mid;
+            }
+
+            _out.WriteLine($"B4-70, P/D 1.0: K_T(0) {kt0:F4} (0.455), η max {bestEta:F4} at J {bestJ:F3} (0.695 at 0.842), K_T = 0 at J {lo:F4} (1.062)");
+            Assert.InRange(kt0, 0.455 * 0.99, 0.455 * 1.01);
+            Assert.InRange(bestEta, 0.695 * 0.99, 0.695 * 1.01);
+            Assert.InRange(bestJ, 0.832, 0.852);
+            Assert.InRange(lo, 1.052, 1.072);
+        }
+
         [Fact]
         public void TheCavitationNumberAndKellersAreaAreTheirDefinitions()
         {

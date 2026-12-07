@@ -491,7 +491,9 @@ Dünyaya bağlandı.
 **Kalan.**
 
 - İtki düşüşünün kendisi: nicel ve yayımlanmış bir yasa bulunamadı. %25'in ötesi yalnız bildirilir.
-- Serinin sayısal açık su tablosuyla noktasal karşılaştırma: tablo bulunamadı. Katsayılar, terim sayıları ve eğrinin fiziksel biçimiyle sınandı.
+- ~~Serinin sayısal açık su tablosuyla noktasal karşılaştırma~~ yapıldı (8 Aralık): B4-70, P/D 1,0, yayımlanmış eğrinin noktalarıyla (Heliciel'in doğrulama sayfası, Bernitsas, Ray ve Kinley'den): K_T(0) 0,4547 (0,455), en yüksek verim 0,6946, J 0,842'de (0,695, 0,842), itki J 1,0618'de sıfır (1,062). `WageningenTests.TheB4_70MatchesThePublishedCurvesPoints`.
+
+Durum: bitti. İtki düşüşü için yayımlanmış nicel bir yasa yine bulunamadı (Burrill ölçütü yalnız sınır verir; Gawn–Burrill serisinin ΔK_T bağıntıları erişilebilir değil). Madde katsayıları, verimi ve kavitasyon başlangıcını istiyor; hepsi yapıldı. %25'in ötesi bildirilir.
 
 ### Geçici hal (cht, ikinci adım)
 
