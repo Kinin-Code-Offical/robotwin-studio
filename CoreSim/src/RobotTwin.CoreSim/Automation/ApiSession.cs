@@ -491,6 +491,7 @@ namespace RobotTwin.CoreSim.Automation
             AddPartViscoelasticMethods();   // [sunme] part.viscoelastic (Automation/ApiSession.PartViscoelastic.cs)
             AddPartCrackMethods();   // [kirilma-mekanigi] part.crack (Automation/ApiSession.PartCrack.cs)
             AddPartLaminateMethods();   // [kompozit] part.laminate (Automation/ApiSession.PartLaminate.cs)
+            AddGpuBatchMethods();   // [gpu-toplu-deney] experiment.gpu_batch (Automation/ApiSession.GpuBatch.cs)
             AddPartRandomVibrationMethods();   // [yorulma-omur] part.random_vibration (Automation/ApiSession.PartRandomVibration.cs)
             AddSolderLifeMethods();   // [yorulma-omur] board.solder_life (Automation/ApiSession.SolderLife.cs)
             AddCfdSolveMethods();   // [cfd-sinir] cfd.solve (Automation/ApiSession.CfdSolve.cs)
