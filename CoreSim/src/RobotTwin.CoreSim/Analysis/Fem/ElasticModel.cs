@@ -306,6 +306,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     }
                 }
 
+                double share = _elementScale != null ? _elementScale[e] : 1;   // [topoloji] Analysis/Fem/ElasticModel.Topology.cs
                 for (int a = 0; a < _npe; a++)
                 {
                     for (int i = 0; i < 3; i++)
@@ -315,9 +316,9 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                         {
                             int pos = k.Find(row, 3 * el[b]);
                             int src = (3 * a + i) * m3 + 3 * b;
-                            k.Values[pos] += ke[src];
-                            k.Values[pos + 1] += ke[src + 1];
-                            k.Values[pos + 2] += ke[src + 2];
+                            k.Values[pos] += share * ke[src];
+                            k.Values[pos + 1] += share * ke[src + 1];
+                            k.Values[pos + 2] += share * ke[src + 2];
                         }
                     }
                 }

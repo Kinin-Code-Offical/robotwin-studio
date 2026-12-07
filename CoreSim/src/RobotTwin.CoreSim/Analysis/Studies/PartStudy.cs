@@ -127,6 +127,15 @@ namespace RobotTwin.CoreSim.Analysis.Studies
 
         public const string Static = "static", Frequency = "frequency", Transient = "transient", Buckling = "buckling", Plastic = "plastic", Creep = "creep";
 
+        /// <summary>[topoloji] The part's own mesh optimised for the least compliance under the loads, at <see cref="VolumeFraction"/>.</summary>
+        public const string Topology = "topology";
+
+        /// <summary>[topoloji] The share of the part's volume a topology study keeps (0.05–0.95).</summary>
+        public double VolumeFraction { get; set; } = 0.4;
+
+        /// <summary>[topoloji] Faces a topology study keeps solid (besides the fixed and loaded ones).</summary>
+        public List<int> KeepFaces { get; set; } = new List<int>();
+
         /// <summary>[sunme] A creep study's law, temperature and time; null: none given, and a creep study does not run.</summary>
         public StudyCreep? CreepLaw { get; set; }
 
@@ -143,6 +152,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         {
             Name = Name, ObjectId = ObjectId, Material = Material, Gravity = Gravity, ElementSize = ElementSize, MeshCheck = MeshCheck, LargeDisplacement = LargeDisplacement,
             Kind = Kind, Damping = Damping, Pulse = Pulse, PulseMs = PulseMs, StressFreeTemperature = StressFreeTemperature, CreepLaw = CreepLaw?.Clone(),
+            VolumeFraction = VolumeFraction, KeepFaces = KeepFaces.ToList(),
             Fixtures = Fixtures.Select(f => new StudyFixture { Faces = f.Faces.ToList(), X = f.X, Y = f.Y, Z = f.Z }).ToList(),
             Loads = Loads.Select(l => new StudyLoad { Faces = l.Faces.ToList(), Kind = l.Kind, Magnitude = l.Magnitude, X = l.X, Y = l.Y, Z = l.Z }).ToList(),
             Supports = Supports.Select(u => new StudySupport { Faces = u.Faces.ToList(), Stiffness = u.Stiffness, Axis = u.Axis }).ToList(),
@@ -309,6 +319,21 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         /// <summary>[fem-ag-iyilestirme] Each node's mesh quality (its worst element's scaled Jacobian or Jacobian ratio; 1 regular, under 0.1 poor).</summary>
         public double[] NodeQuality { get; set; } = Array.Empty<double>();
 
+        /// <summary>[topoloji] A topology study's density at each node (0 empty – 1 solid) and at each element; empty otherwise.</summary>
+        public double[] Density { get; set; } = Array.Empty<double>();
+
+        public double[] ElementDensity { get; set; } = Array.Empty<double>();
+
+        /// <summary>[topoloji] The compliance at each iteration (J).</summary>
+        public double[] Compliance { get; set; } = Array.Empty<double>();
+
+        /// <summary>[topoloji] The share of the volume the densities fill.</summary>
+        public double TopologyVolume { get; set; }
+
+        /// <summary>[topoloji] The part the densities leave (mm): to add as a part of its own; null for other studies.</summary>
+        [System.Text.Json.Serialization.JsonIgnore]
+        public PolyMesh? TopologyPart { get; set; }
+
         /// <summary>[fem-sinir-kosullari] Each node's temperature (°C) when faces are held at temperatures; empty otherwise.</summary>
         public double[] Temperature { get; set; } = Array.Empty<double>();
 
@@ -432,6 +457,14 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             if (study.Supports.Count > 0 && !linear) c.Errors.Add("Esnek mesnet yalnız statik (küçük yer değiştirme), frekans ve geçici analizde.");
             if (study.Temperatures.Count > 0 && !(study.Kind == PartStudy.Static && !study.LargeDisplacement) && study.Kind != PartStudy.Creep) c.Errors.Add("Sıcaklık yalnız statik (küçük yer değiştirme) analizde ve sünmede.");
             if (study.Loads.Count == 0 && !study.Gravity && study.Temperatures.Count == 0) c.Errors.Add("Yük yok: bir kuvvet, basınç ya da yerçekimi ekleyin.");
+            if (study.Kind == PartStudy.Topology)
+            {
+                // [topoloji] the loads must not hang on the density (its own weight would), and a share to keep
+                if (study.Gravity) c.Errors.Add("Topolojide parçanın kendi ağırlığı yük olamaz.");
+                if (study.Loads.Count == 0) c.Errors.Add("Topolojinin bir kuvveti ya da basıncı olmalı.");
+                if (!(study.VolumeFraction >= 0.05 && study.VolumeFraction <= 0.95)) c.Errors.Add("Hacim oranı %5 ile %95 arasında olmalı.");
+                if (study.KeepFaces.Count > 0 && !Valid(study.KeepFaces)) c.Errors.Add("Korunan yüzeyler artık parçada yok (parça değişti): yeniden seçin.");
+            }
             if (study.Kind == PartStudy.Creep)
             {
                 // [sunme] the law given in the study; above the glass transition the law is likely outside where it was measured
@@ -531,7 +564,67 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             if (study.Kind == PartStudy.Buckling) Buckle(model, loadCase, result, cancel, progress);
             if (study.Kind == PartStudy.Plastic) PastYield(model, loadCase, result, cancel, progress);
             if (study.Kind == PartStudy.Creep) Creeping(study, model, loadCase, result, cancel, progress, fraction);
+            if (study.Kind == PartStudy.Topology) Optimise(part, study, mesh, model, loadCase, result, cancel, progress, fraction);
             return result;
+        }
+
+        /// <summary>
+        /// [topoloji] The part's own mesh optimised under the study's loads (Analysis/Fem/ElasticModel.Topology.cs): the
+        /// elements where it is held and loaded, and on the faces kept, stay solid; the densities, the compliance as it fell
+        /// and the part the densities leave (their 0.5 surface, Analysis/Fem/TopologySurface.cs).
+        /// </summary>
+        private static void Optimise(PolyMesh part, PartStudy study, TetMesh mesh, ElasticModel model, FemLoadCase loads, PartStudyResult result, CancellationToken cancel, Action<string>? progress, Action<double>? fraction)
+        {
+            progress?.Invoke("topoloji");
+            var keep = new HashSet<int>();
+            for (int i = 0; i < mesh.Nodes.Count; i++)
+                if (model.Fixed[3 * i] || model.Fixed[3 * i + 1] || model.Fixed[3 * i + 2]) keep.Add(i);
+            foreach (var (n, _) in loads.NodeLoads) keep.Add(n);
+            if (study.KeepFaces.Count > 0) keep.UnionWith(FaceNodes(part, mesh, study.KeepFaces));
+            var solid = new bool[mesh.Elements.Count];
+            for (int e = 0; e < solid.Length; e++)
+                foreach (int n in mesh.Elements[e])
+                    if (n >= 0 && keep.Contains(n))
+                    {
+                        solid[e] = true;
+                        break;
+                    }
+
+            var options = new TopologyOptions { VolumeFraction = study.VolumeFraction, Solid = solid };
+            var top = model.OptimiseTopology(loads, options, cancel, (it, c) => fraction?.Invoke(Math.Min(1, it / (double)options.MaxIterations)));
+            result.Density = top.NodeDensity;
+            result.ElementDensity = top.Density;
+            result.Compliance = top.Compliance.ToArray();
+            result.TopologyVolume = top.VolumeFraction;
+            result.TopologyPart = TopologySurface.Extract(mesh, TopologySurface.Kept(mesh, top.Density, top.VolumeFraction));
+            result.Notes.Add(string.Format(CultureInfo.CurrentCulture, "Topoloji: {0} yinelemede {1}; hacmin %{2:0.#}'i, uyum {3:0.###} J'den {4:0.###} J'ye.",
+                top.Iterations, top.Converged ? "yakınsadı" : "yineleme sınırında durdu", top.VolumeFraction * 100, top.Compliance[0], top.Compliance[top.Compliance.Count - 1]));
+            result.Assumptions.Add("Topoloji: en az uyum (SIMP, p = 3, yoğunluk süzgeci); yükler yoğunluğa bağlı değildir; sonuç parçası en yoğun elemanlardır, yoğunlukların doldurduğu hacim kadar.");
+        }
+
+        /// <summary>The mesh's boundary nodes on given faces of the part: within a third of an element of their polygons.</summary>
+        private static List<int> FaceNodes(PolyMesh part, TetMesh tm, IEnumerable<int> faces)
+        {
+            double tol = 0.35 * tm.ElementSize;
+            var tris = new List<(Vec3 A, Vec3 B, Vec3 C)>();
+            foreach (int f in faces.Distinct())
+            {
+                if (f < 0 || f >= part.Faces.Count) continue;
+                var loop = part.Faces[f];
+                for (int k = 1; k + 1 < loop.Length; k++)
+                    tris.Add((part.Vertices[loop[0]] * 0.001, part.Vertices[loop[k]] * 0.001, part.Vertices[loop[k + 1]] * 0.001));
+            }
+
+            var list = new List<int>();
+            foreach (int n in tm.SurfaceNodes)
+                foreach (var (a, b, c) in tris)
+                    if (TriangleDistance(tm.Nodes[n], a, b, c) <= tol)
+                    {
+                        list.Add(n);
+                        break;
+                    }
+
+            return list;
         }
 
         /// <summary>
