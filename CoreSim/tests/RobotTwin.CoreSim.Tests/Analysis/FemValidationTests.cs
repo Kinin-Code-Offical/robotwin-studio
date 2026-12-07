@@ -90,6 +90,10 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             _out.WriteLine($"tip deflection FEM {w * 1e3:F5} mm, Euler–Bernoulli {eb * 1e3:F5} mm, Timoshenko {(eb + shear) * 1e3:F5} mm, error vs Timoshenko {(w / (eb + shear) - 1) * 100:F2} %");
             ValidationRecord.Row("fem.cantilever-tip", (eb + shear) * 1e3, w * 1e3, "mm", 5);   // [d21-1b]
             Assert.InRange(w / (eb + shear), 0.97, 1.02);
+            // the stresses of the same displacement recovered on their own (StressOf) are the solve's own, bit for bit
+            var again = model.StressOf(sol.Displacement);
+            Assert.Equal(sol.MaxVonMises, again.MaxVonMises);
+            Assert.Equal(sol.VonMises, again.VonMises);
 
             // Bending stress at the top fibre along the span, extrapolated to the root: σ = P·L·c / I.
             double SigmaTop(double x)

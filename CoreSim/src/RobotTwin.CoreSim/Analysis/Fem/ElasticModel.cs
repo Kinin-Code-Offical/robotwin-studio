@@ -870,6 +870,19 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             return r.Length;
         }
 
+        /// <summary>
+        /// The nodal stresses of any displacement field (3 a node, m): averaged from the elements round each node as a solve
+        /// recovers them, with von Mises, its peak and the safety factor (a mode's shape, a superposed response, a field read
+        /// back). The model's thermal strain and temperatures count as they do in a solve.
+        /// </summary>
+        public FemSolution StressOf(double[] displacement)
+        {
+            if (displacement.Length != DofCount) throw new ArgumentException($"{DofCount} components expected, {displacement.Length} given", nameof(displacement));
+            var sol = new FemSolution { Displacement = (double[])displacement.Clone() };
+            RecoverStress(sol);
+            return sol;
+        }
+
         private void RecoverStress(FemSolution sol)
         {
             int nn = Mesh.Nodes.Count;
