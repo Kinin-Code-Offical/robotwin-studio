@@ -715,6 +715,40 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>
+        /// [e-toprak] "toprak-alani": a 7 × 3 m flat field across which the car (<paramref name="car"/>) drives through dry sand,
+        /// damp sand and clay, side by side in strips: it sinks, slips and leaves a rut in each as the soil says (dry sand the
+        /// deepest, damp sand firmer, clay between); a heap of dry sand beside the strips stands at its angle of repose and
+        /// gives way under a wheel.
+        /// </summary>
+        public static WorldDocument SoilField(Func<WorldDocument> car)
+        {
+            var w = car();
+            w.Title = "Kum ve toprak";
+            w.Description = "Kuru kum, nemli kum ve kil şeritleri; kum yığını.";
+            w.Environment.Name = "Kum ve toprak";
+            w.Environment.Width = 7;
+            w.Environment.Depth = 3;
+            w.Environment.Walls = false;
+            Shift(w, -2.9, 0);
+
+            var m = new TerrainMap(7, 3, 0.02, 0, 0, "grass");
+            PaintRect(m, Layer("sand"), -1.6, -1.0, -0.4, 1.0);
+            PaintRect(m, Layer("wet-sand"), -0.2, -1.0, 1.0, 1.0);
+            PaintRect(m, Layer("clay"), 1.2, -1.0, 2.4, 1.0);
+            // a heap of dry sand beside the strips, at its repose (34°): 0.25 m high over a 0.37 m radius
+            var b = new TerrainBrush { Radius = 0.37, Hardness = 0.15, Layer = Layer("sand") };
+            TerrainSculpt.Stamp(m, TerrainStamp.Bump, -1.0, 1.3, 0, 0.25, 0.74, 0.74);
+            TerrainSculpt.Paint(m, b, -1.0, 1.3, 1);
+            w.Terrain = m;
+
+            Prop(w, "cone", -1.7, -1.15);
+            Prop(w, "cone", 2.5, -1.15);
+            Prop(w, "cone", -1.7, 1.15);
+            Prop(w, "cone", 2.5, 1.15);
+            return w;
+        }
+
+        /// <summary>
         /// "kapali-atolye": a 6 × 4 m indoor floor of tiles with two rubber mats, a carpet, a concrete strip at the door and a
         /// wet spill; walls, a ramp, a step, stairs and boxes. The car (<paramref name="car"/>) stands on the tiles facing the
         /// first mat.

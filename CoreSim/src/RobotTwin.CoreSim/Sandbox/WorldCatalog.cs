@@ -70,6 +70,7 @@ namespace RobotTwin.CoreSim.Sandbox
             // its battery only went straight and left the course in 13 s
             ("arazi-parkuru", lib => WorldExamples.Parkour(() => WorldExamples.GamepadCar(lib, TtHeight, TtShaftX, TtShaftZ, TtShaftTip))),
             ("kapali-atolye", lib => WorldExamples.Workshop(() => WorldExamples.GamepadCar(lib, TtHeight, TtShaftX, TtShaftZ, TtShaftTip))),
+            ("toprak-alani", lib => WorldExamples.SoilField(() => WorldExamples.GamepadCar(lib, TtHeight, TtShaftX, TtShaftZ, TtShaftTip))),   // [e-toprak]
         };
 
         /// <summary>The app's templates the core cannot build yet: none since 0.12 (api-sablon); kept for the API's message.</summary>
