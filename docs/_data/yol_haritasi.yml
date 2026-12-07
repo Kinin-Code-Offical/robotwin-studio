@@ -5836,12 +5836,12 @@ asamalar:
     ayrinti: 'Bir yapay zekânın oluşturduğu proje, kullanıcının uygulamada açıp eksiksiz düzenleyebileceği hâlde.'
     alan: AI ajanları
     oncelik: P1
-    durum: kismen
+    durum: bitti
     tarih: 2026-12-06
     kanit: CoreSim/src/RobotTwin.CoreSim/Sandbox/ProjectValidator.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/ProjectValidateTests.cs
     kim: Test ve API oturumu
     dis: 'H D.17'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı. 6 Aralık: project.validate (dosya ya da klasör; uygulamanın yükleyicileri; unreadable, unknown_part, broken_link, missing_file, missing_field, duplicate, erc; uyarılar out_of_date, no_firmware). API ile kurulan devre, model ve dünya temiz geçiyor; bozuk örnekler adıyla bulunuyor. Kalan: uygulamanın --selftest yolunda açılması (ana oturum).'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.16''dan 5 Aralık''ta kullanıcının isteğiyle 0.13''e alındı. 6 Aralık: 0.13''ten 0.14''e taşındı. Tasarımı yok: önce tasarım ve kullanıcının onayı. 6 Aralık: project.validate (dosya ya da klasör; uygulamanın yükleyicileri; unreadable, unknown_part, broken_link, missing_file, missing_field, duplicate, erc; uyarılar out_of_date, no_firmware). API ile kurulan devre, model ve dünya temiz geçiyor; bozuk örnekler adıyla bulunuyor. Kalan: uygulamanın --selftest yolunda açılması (ana oturum). 7 Aralık (Ana oturum): --selftest API ile bir proje kuruyor (devre, model, IMU''lu dünya), project.validate temiz; sonra uygulamanın yükleyicileriyle açıyor ve kullanıyor: devre derlenip koşuyor, model okunuyor, dünyanın 3B sahnesi ekran dışında kurulup fiziği koşuyor (kutu zeminde duruyor).'
   - id: basliksiz-uretim
     baslik: 'Başsızda uçtan uca ürün tasarlama'
     ayrinti: 'Gereksinimden şemaya, PCBye, mekaniğe, yazılıma, montaja, simülasyona ve teslim edilebilir projeye kadar her adım başsızda: geometrik kısıtlar, parametrik CAD, Boolean, yol ve delik, montaj bağlantıları; proje uygulamada bütün özellikleriyle düzenlenebilir.'

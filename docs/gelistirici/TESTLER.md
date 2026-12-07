@@ -5,7 +5,7 @@ Hepsi geliştirici makinesinde ve CI'da çalıştırılabilen üç denetim katma
 | Katman | Komut | Neyi kanıtlar |
 | --- | --- | --- |
 | Birim testleri | `dotnet test RobotWinStudio.sln` | CoreSim doğru davranır (çözücü, yazılım, PCB, fizik, dünya, biçimler). |
-| Öz test | `RobotWinStudio.exe --selftest` | Her hazır örnek baştan sona derlenir, simüle edilir, yerleşir, yollanır ve DRC'den geçer. |
+| Öz test | `RobotWinStudio.exe --selftest` | Her hazır örnek baştan sona derlenir, simüle edilir, yerleşir, yollanır ve DRC'den geçer. API ile kurulan bir proje (devre, model, dünya) `project.validate`'ten temiz geçer, uygulamanın yükleyicileriyle açılır ve kullanılır. |
 | Ekran görüntüsü | `RobotWinStudio.exe --snapshot …` | Bir sayfa olması gerektiği gibi çizilir (görsel denetim, belge ekran görüntüleri). |
 | Çizim testi | `RobotWinStudio.exe --render-test dosya` | Kendi 3B çizicimiz WPF sahnelerini doğru okur ve ekran kartında doğru çizer (piksel piksel geri okunur). |
 

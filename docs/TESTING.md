@@ -5,7 +5,7 @@ Three layers of checks, all runnable on a developer machine and in CI:
 | Layer | Command | What it proves |
 | --- | --- | --- |
 | Unit tests | `dotnet test RobotWinStudio.sln` | CoreSim behaves correctly (solver, firmware, PCB, physics, world, formats). |
-| Self-test | `RobotWinStudio.exe --selftest` | Every bundled example builds, simulates, places, routes and passes DRC end to end. |
+| Self-test | `RobotWinStudio.exe --selftest` | Every bundled example builds, simulates, places, routes and passes DRC end to end. A project built through the API (a circuit, a model, a world) passes `project.validate` clean, opens with the app's loaders and is used. |
 | Snapshot rendering | `RobotWinStudio.exe --snapshot …` | A page renders the way it should (visual check, documentation screenshots). |
 | Render test | `RobotWinStudio.exe --render-test file` | Our own 3D renderer reads WPF scenes right and draws them right on the GPU (read back pixel by pixel). |
 

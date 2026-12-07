@@ -1134,6 +1134,68 @@ namespace RobotWin.Studio
                 if (stale.Count > 0) failures++;
             }
 
+            // [ai-proje-uretim] A project an AI agent builds through the API opens whole and editable here: built by the API in
+            // this process (a circuit, a part model, a world with a sensor), project.validate clean, then each document read by
+            // the app's own loaders and used as the app uses it (the circuit compiled and run, the model read, the world's 3D
+            // scene built off screen and its physics run).
+            {
+                string dir = Path.Combine(Path.GetTempPath(), "robotwin-selftest-ai-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+                try
+                {
+                    Directory.CreateDirectory(dir);
+                    using var api = new RobotTwin.CoreSim.Automation.ApiSession(new RobotTwin.CoreSim.Automation.ApiHostOptions { Backend = "studio", Library = lib });
+                    System.Text.Json.Nodes.JsonNode? Call(string method, string json) => api.Call(method, System.Text.Json.Nodes.JsonNode.Parse(json)!.AsObject());
+                    string Q(string file) => System.Text.Json.Nodes.JsonValue.Create(Path.Combine(dir, file))!.ToJsonString();
+                    Call("circuit.new", "{\"title\":\"LED\"}");
+                    Call("circuit.edit", "{\"ops\":[{\"op\":\"add_part\",\"part\":\"bat-9v\"},{\"op\":\"add_part\",\"part\":\"resistor\",\"params\":{\"resistance\":\"470\"}},"
+                        + "{\"op\":\"add_part\",\"part\":\"led5-red\"},{\"op\":\"connect\",\"a\":\"BT1.+\",\"b\":\"R1.A\"},{\"op\":\"connect\",\"a\":\"R1.B\",\"b\":\"D1.A\"},"
+                        + "{\"op\":\"net\",\"pins\":[\"D1.K\",\"BT1.-\"],\"name\":\"GND\"}]}");
+                    Call("circuit.save", "{\"path\":" + Q("led.rwproj") + "}");
+                    Call("model.new", "{\"title\":\"Blok\"}");
+                    Call("model.save", "{\"path\":" + Q("blok.rwmodel") + "}");
+                    Call("world.load", "{\"example\":\"empty\",\"firmware\":false}");
+                    Call("world.edit", "{\"ops\":[{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.1,0.1,0.1],\"position\":[0,0,0],\"name\":\"Kutu\"}]}");
+                    Call("sensor.add", "{\"name\":\"imu\",\"type\":\"imu\",\"object\":\"Kutu\"}");
+                    Call("world.save", "{\"path\":" + Q("dunya.rwworld") + "}");
+                    var check = Call("project.validate", "{\"path\":" + System.Text.Json.Nodes.JsonValue.Create(dir)!.ToJsonString() + "}")!;
+                    bool clean = (bool)check["clean"]!;
+
+                    var package = RobotTwin.CoreSim.Formats.ProjectPackage.Load(Path.Combine(dir, "led.rwproj"));
+                    var compiled = CircuitCompiler.Compile(package.Schematic, lib);
+                    var sim = new AnalogSimulator(compiled.Circuit);
+                    sim.Initialize();
+                    for (int i = 0; i < 20; i++) sim.Step(1e-3);
+                    var model = RobotTwin.CoreSim.Modeling.ModelDocument.Load(Path.Combine(dir, "blok.rwmodel"));
+                    var world = RobotTwin.CoreSim.Sandbox.WorldDocument.Load(Path.Combine(dir, "dunya.rwworld"));
+                    var geometry = Automation.StudioApiHost.SceneGeometry.For(world);
+                    var physics = RobotTwin.CoreSim.Sandbox.WorldPhysics.Build(world, geometry.GeometryOf, null);
+                    var box = world.Objects.FirstOrDefault(o => o.Name == "Kutu");
+                    double ZOf() => box != null && physics.PoseOf(box.Id) is { } pose ? pose.Position.Z : double.NaN;
+                    double z0 = ZOf();
+                    physics.Advance(0.1, null);
+                    double z = ZOf();   // the box (its frame on its base) rests on the floor: it neither sinks through nor jumps
+                    bool ok = clean && package.Schematic.Parts.Count == 3 && sim.Time > 0.019 && model.Title == "Blok" && box != null && double.IsFinite(z) && Math.Abs(z - z0) < 0.002;
+                    log.AppendLine($"ai-project      validate={(clean ? "clean" : "issues " + check["issues"]?.ToJsonString())} circuit parts={package.Schematic.Parts.Count} sim t={sim.Time:0.000}s " +
+                                   $"model={model.Title} world objects={world.Objects.Count} box z {z0 * 1000:0.0} -> {z * 1000:0.0} mm {(ok ? "OK" : "FAIL")}");
+                    if (!ok) failures++;
+                }
+                catch (Exception exn) when (exn is not OutOfMemoryException)
+                {
+                    failures++;
+                    log.AppendLine("ai-project      EXCEPTION " + exn.GetType().Name + ": " + exn.Message);
+                }
+                finally
+                {
+                    try
+                    {
+                        Directory.Delete(dir, true);
+                    }
+                    catch (IOException)
+                    {
+                    }
+                }
+            }
+
             log.AppendLine(failures == 0 ? "SELFTEST PASS" : $"SELFTEST FAIL ({failures})");
             if (outPath != null) File.WriteAllText(outPath, log.ToString());
             return failures == 0 ? 0 : 1;
