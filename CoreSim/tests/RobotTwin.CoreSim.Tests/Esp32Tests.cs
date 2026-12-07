@@ -540,8 +540,9 @@ void setup() {
   delay(20);
   uint32_t high = 0;
   for (int i = 0; i < nf; i++) if ((int32_t)(fall[i] - rise[1]) > 0) { high = fall[i] - rise[1]; break; }
-  Serial.printf(""CAP res=%u period=%u high=%u edge=%u\n"", (unsigned)mcpwm_capture_get_resolution(MCPWM_UNIT_1), (unsigned)(rise[2] - rise[1]),
-                (unsigned)high, (unsigned)mcpwm_capture_signal_get_edge(MCPWM_UNIT_1, MCPWM_SELECT_CAP0));
+  Serial.printf(""CAP res=%u period=%u high=%u edge=%u caught=%d/%d last=%u\n"", (unsigned)mcpwm_capture_get_resolution(MCPWM_UNIT_1), (unsigned)(rise[2] - rise[1]),
+                (unsigned)high, (unsigned)mcpwm_capture_signal_get_edge(MCPWM_UNIT_1, MCPWM_SELECT_CAP0), nr, nf,
+                (unsigned)mcpwm_capture_signal_get_value(MCPWM_UNIT_1, MCPWM_SELECT_CAP0));
   Serial.printf(""SONUC f=%u a=%.1f b=%.1f us=%u"", (unsigned)mcpwm_get_frequency(MCPWM_UNIT_0, MCPWM_TIMER_0),
                 mcpwm_get_duty(MCPWM_UNIT_0, MCPWM_TIMER_0, MCPWM_OPR_A), mcpwm_get_duty(MCPWM_UNIT_0, MCPWM_TIMER_0, MCPWM_OPR_B),
                 (unsigned)mcpwm_get_duty_in_us(MCPWM_UNIT_0, MCPWM_TIMER_0, MCPWM_OPR_B));

@@ -6,6 +6,11 @@ name: ARM64 check
 
 on:
   workflow_dispatch:
+    inputs:
+      core_filter:
+        description: "Only these core tests (dotnet test --filter), their output shown; empty: the whole check"
+        required: false
+        default: ""
   push:
     branches: [main]
     paths:
@@ -31,6 +36,7 @@ jobs:
         run: dotnet build Studio/RobotWin.Studio/RobotWin.Studio.csproj -c Release
 
       - name: The app is an ARM64 program
+        if: inputs.core_filter == ''
         id: arch
         continue-on-error: true
         shell: pwsh
@@ -43,11 +49,13 @@ jobs:
           if ($machine -ne 0xAA64) { exit 1 }
 
       - name: Studio tests
+        if: inputs.core_filter == ''
         id: studio
         continue-on-error: true
         run: dotnet test Studio/RobotWin.Studio.Tests/RobotWin.Studio.Tests.csproj -c Release
 
       - name: Render test (Direct3D 11 on the ARM GPU, or WARP)
+        if: inputs.core_filter == ''
         id: render
         continue-on-error: true
         shell: pwsh
@@ -58,6 +66,7 @@ jobs:
           if ($p.ExitCode -ne 0) { exit 1 }
 
       - name: Graphics cards (render compatibility)
+        if: inputs.core_filter == ''
         continue-on-error: true
         shell: pwsh
         run: |
@@ -67,6 +76,7 @@ jobs:
           Get-Content compat/report.md
 
       - name: Self-test (examples, simulation, PCB, DRC, Arduino build)
+        if: inputs.core_filter == ''
         id: selftest
         continue-on-error: true
         shell: pwsh
@@ -79,7 +89,7 @@ jobs:
       - name: Core tests (sensing, mechanics, circuits, firmware; the heavy physics stays on x64)
         id: core
         continue-on-error: true
-        run: dotnet test CoreSim/tests/RobotTwin.CoreSim.Tests/RobotTwin.CoreSim.Tests.csproj -c Release --filter "FullyQualifiedName~Sensing|FullyQualifiedName~Camera|FullyQualifiedName~Analog|FullyQualifiedName~Avr|FullyQualifiedName~Esp32|FullyQualifiedName~Occt|FullyQualifiedName~Step|FullyQualifiedName~Fmu"
+        run: dotnet test CoreSim/tests/RobotTwin.CoreSim.Tests/RobotTwin.CoreSim.Tests.csproj -c Release --logger "console;verbosity=normal" --filter "${{ inputs.core_filter != '' && inputs.core_filter || 'FullyQualifiedName~Sensing|FullyQualifiedName~Camera|FullyQualifiedName~Analog|FullyQualifiedName~Avr|FullyQualifiedName~Esp32|FullyQualifiedName~Occt|FullyQualifiedName~Step|FullyQualifiedName~Fmu' }}"
 
       - name: Result
         shell: pwsh
