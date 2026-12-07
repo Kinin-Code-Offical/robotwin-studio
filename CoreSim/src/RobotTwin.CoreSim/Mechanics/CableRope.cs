@@ -468,6 +468,7 @@ namespace RobotTwin.CoreSim.Mechanics
             var pinA0 = Book.PlugA;
             var pinB0 = Book.PlugB;
             var inside0 = Book.Inside;
+            var held0 = Book.Held;
 
             Gather(scene, dt);
             int subs = Math.Max(1, Substeps);
@@ -558,7 +559,7 @@ namespace RobotTwin.CoreSim.Mechanics
             // world is held by it (the fixed row)
             _plugForceA = (Book.PlugA - pinA0) * (-1.0 / dt);
             _plugForceB = (Book.PlugB - pinB0) * (-1.0 / dt);
-            if (couple) NetToFrame(Book.PlugA - pinA0 + Book.PlugB - pinB0 + Book.Inside - inside0, Momentum - carriedFrom, dt);
+            if (couple) NetToFrame(Book.PlugA - pinA0 + Book.PlugB - pinB0 + Book.Inside - inside0, Momentum - carriedFrom - (Book.Held - held0), dt);
             if (!A.Attached || A.Body == null || A.Body.IsStatic)
             {
                 Book.Fixed += Book.PlugA - pinA0;
@@ -1136,8 +1137,10 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>
         /// [enerji-momentum] The frame's push on the wire over the step, <paramref name="given"/>, back on the frame (plug A's
-        /// part) at <paramref name="at"/>, less the wire's own momentum change <paramref name="moved"/>: the frame takes the
-        /// wire's weight and what pushes the wire from outside, the wire keeps its inertia (<see cref="Books.Kept"/>). Its
+        /// part) at <paramref name="at"/>, less <paramref name="moved"/>, the wire's own momentum change and the keep-out's
+        /// push: the frame takes the wire's weight and what pushes the wire from outside, the wire keeps its inertia
+        /// (<see cref="Books.Kept"/>). Given to the frame, the keep-out's push (the prop discs', which hold no body) rolled
+        /// the uncontrolled mini drone four times as fast as its wires' weight did (6.6 against 1.65 rad/s at 0.5 s). Its
         /// inertia, the wire's mass times the frame's acceleration, came back a step late against a frame that answers within
         /// it: on the mini drone, whose props spin past what its joints' soft step holds steady, it shook the motors (0.13 →
         /// 0.51 m/s, its bodies' cost up by half and more; smoothed over 20 ms, later still and worse, 1.43 m/s). A wire is a
@@ -1736,8 +1739,9 @@ namespace RobotTwin.CoreSim.Mechanics
             public bool Internal;
 
             /// <summary>
-            /// The wire's own momentum change while it rode its frame (N·s, negative): its inertia stays the wire's, the frame
-            /// takes its weight and what pushes it from outside (<see cref="HandOver"/>). Bounded: the wire's momentum since.
+            /// What the frame a wire rides did not take (N·s, negative): the wire's own momentum change, its inertia staying the
+            /// wire's, and the keep-out's push (nothing solid is there: the wire is moved, nothing is pushed). The frame takes
+            /// the wire's weight and what pushes it from outside (<see cref="HandOver"/>).
             /// </summary>
             public Vec3 Kept;
 
