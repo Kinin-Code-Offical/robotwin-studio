@@ -12132,7 +12132,9 @@
   "Kayar yüzeyler tutulan eksende hiç kıpırdamaz, öteki yönlerde sürtünmesiz kayar.": "Roller faces do not move at all along their held axes and slide without friction the other ways.",
   "Esnek mesnet doğrusal yaydır: çekmede de tutar, ayrılmaz.": "An elastic support is a linear spring: it holds in tension too and never lets go.",
   "Sıcaklık kararlı iletimle dağılır; sıcaklığı verilmeyen yüzeyler yalıtılmıştır.": "The temperature spreads by steady conduction; faces without a temperature are insulated.",
-  "Sıcaklık verilen yüzeylerde ağ düğümü bulunamadı: eleman boyunu küçültün.": "No mesh nodes on the faces given a temperature: make the element size smaller."
+  "Sıcaklık verilen yüzeylerde ağ düğümü bulunamadı: eleman boyunu küçültün.": "No mesh nodes on the faces given a temperature: make the element size smaller.",
+  "Modlar": "Modes",
+  "Mod biçimi": "Mode shape"
  },
  "patterns": {
   "Manyetik alan: {…} çizgi, en güçlü {…}": "Magnetic field: {0} lines, strongest {1}",
@@ -16356,6 +16358,7 @@
   "{…}: %{…}": "{0}: {1} %",
   "Kayar · {…} yüz": "Roller · {0} faces",
   "Esnek mesnet · {…} yüz": "Elastic support · {0} faces",
-  "Sıcaklık · {…} yüz": "Temperature · {0} faces"
+  "Sıcaklık · {…} yüz": "Temperature · {0} faces",
+  "Mod {…}": "Mode {0}"
  }
 }

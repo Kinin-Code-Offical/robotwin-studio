@@ -501,6 +501,20 @@ Yol haritasında: `fem-ag-iyilestirme`'nin arayüz parçası; yol haritasının 
 - Sıcaklık: iki ucu 20 ve 120 °C'de tutulan bakır çubukta sıcaklık doğrudan 1 mK'den az sapar. Silindir mesnetlerde eşit ısıtılan çubuk α·ΔT·L kadar uzar, gerilmez. İki ucu boyuna tutulup 20 K ısıtılan çubukta gerilme −E·α·ΔT'dir (çelik 48,32 MPa, bakır 39,54 MPa).
 - Doğrusal sıcaklık alanı yüz boyu tutulan bir çubuğu gerer: serbest şeklinde uç yüzler eğrilir. Uçları her yönde sabit 10:1 çubukta eksenel gerilme uçların daralmayı tutmasıyla %3 artar. İkisi de fizik, hata değil.
 
+## Modların ayrıntılı görünümü {#fem-mod-gorunumu}
+
+Yol haritasında: `fem-ag-iyilestirme`'nin son arayüz parçası, "modal ve dinamik sonuçların ayrıntılı görünümü".
+
+**Var olan.** Frekans yanıtı ve geçici yük analizi parçanın en düşük sekiz modunu bulur (kütleye göre birimlenmiş biçimleriyle), ama sonuçta yalnız frekansları bir satırda yazıyordu. Hangi modun parçayı nasıl oynattığı ve sekiz modun yükü ne kadar karşıladığı görünmüyordu.
+
+**Karar.**
+
+- Mod biçimleri sonuçla gelir (`PartStudyResult.ModeShapes`).
+- Her modun **etkin kütle payı** X, Y ve Z'de: Γ = φᵀ·M·r (r o yöndeki birim öteleme), m_etkin = Γ² (φᵀMφ = 1), parçanın kütlesine bölünür. Payların toplamı modların yükü ne kadar karşıladığını söyler; mühendislikte yaygın ölçüt her yönde %90.
+- Panelde **Modlar** tablosu: numara, frekans, X/Y/Z yüzdeleri ve toplam satırı. Bir moda tıklayınca parça o modun biçimiyle (büyütülmüş) ve biçimin büyüklüğüyle (0–1) boyanır; sonuç çiplerinden biri seçilince olağan görünüme dönülür.
+
+**Doğrulama.** `PartStudyTests.TheCantileversFirstBendingModesCarryWhatBeamTheorySays`: kök ucu sabit 100×10×10 mm çelik konsolun iki eş ilk eğilme modu (814 Hz) Y'de ve Z'de toplam %61,2 taşır (Euler–Bernoulli %61,3); ikinci eğilme çifti %19,2 (%18,8), eksenel mod %80,8 (%81,1). Eş frekanslı iki mod kesitin köşegenleri boyunca çıkabilir; tablo bu yüzden ikisine de Y ve Z payı yazar.
+
 ## Duran fiziğin uyuması {#fizik-uyku}
 
 Yol haritasında: `fizik-uyku`.

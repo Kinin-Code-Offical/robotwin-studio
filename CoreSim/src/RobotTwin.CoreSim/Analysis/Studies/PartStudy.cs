@@ -206,6 +206,18 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         /// <summary>[d5-6] The part's lowest natural frequencies where it is held (Hz); empty for a static study.</summary>
         public double[] Modes { get; set; } = Array.Empty<double>();
 
+        /// <summary>[fem-mod-gorunumu] Each mode's shape (3 components a node, mass-normalised), as <see cref="Modes"/>.</summary>
+        public List<float[]> ModeShapes { get; set; } = new List<float[]>();
+
+        /// <summary>
+        /// [fem-mod-gorunumu] Each mode's effective mass along X, Y and Z as a share of the part's mass (3 a mode): Γ² with
+        /// Γ = φᵀ·M·r, r a unit shift that way. Their sums say how much of the loads' response the modes found carry.
+        /// </summary>
+        public double[] ModeMass { get; set; } = Array.Empty<double>();
+
+        /// <summary>[fem-mod-gorunumu] A mode's effective-mass share along an axis (0 X, 1 Y, 2 Z).</summary>
+        public double ModeMassShare(int mode, int axis) => 3 * mode + axis < ModeMass.Length ? ModeMass[3 * mode + axis] : 0;
+
         /// <summary>[d5-6] The point a dynamic study follows: the node the loads held still move most, and along which axis (0 x, 1 y, 2 z).</summary>
         public int WatchNode { get; set; } = -1;
 
@@ -557,6 +569,37 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         /// part's lowest eight modes where it is held (Analysis/Fem/ElasticModel.Dynamic.cs), the modes left out answering as
         /// the load stands. It follows the point the loads held still move most, along the way it moves most there.
         /// </summary>
+        /// <summary>
+        /// [fem-mod-gorunumu] Each mode's effective mass along X, Y, Z over the part's: (φᵀ·M·r)² / (rᵀ·M·r), the modes
+        /// mass-normalised (φᵀ·M·φ = 1).
+        /// </summary>
+        private static double[] ModeMass(ElasticModel model, ModalResult modes, CancellationToken cancel)
+        {
+            var mass = model.AssembleMass(cancel);
+            int n = model.DofCount, count = Math.Min(modes.Frequencies.Count, modes.Shapes.Count);
+            var shares = new double[3 * count];
+            var r = new double[n];
+            var mr = new double[n];
+            for (int axis = 0; axis < 3; axis++)
+            {
+                Array.Clear(r, 0, n);
+                for (int i = axis; i < n; i += 3) r[i] = 1;
+                mass.Multiply(r, mr);
+                double total = 0;
+                for (int i = axis; i < n; i += 3) total += mr[i];
+                if (total <= 0) continue;
+                for (int m = 0; m < count; m++)
+                {
+                    var phi = modes.Shapes[m];
+                    double g = 0;
+                    for (int i = 0; i < n && i < phi.Length; i++) g += phi[i] * mr[i];
+                    shares[3 * m + axis] = g * g / total;
+                }
+            }
+
+            return shares;
+        }
+
         private static void Dynamic(PartStudy study, ElasticModel model, FemLoadCase loadCase, FemSolution sol, PartStudyResult result, CancellationToken cancel, Action<string>? progress)
         {
             progress?.Invoke("doğal frekanslar");
@@ -568,6 +611,8 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             }
 
             result.Modes = modes.Frequencies.ToArray();
+            result.ModeShapes = modes.Shapes.Take(result.Modes.Length).ToList();
+            result.ModeMass = ModeMass(model, modes, cancel);
             int node = 0;
             for (int i = 1; i < result.Nodes.Length; i++)
                 if (result.DisplacementAt(i) > result.DisplacementAt(node)) node = i;

@@ -96,6 +96,28 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             Assert.True(knock.Amplification < 0.6, $"a 0.1 ms knock: {knock.Amplification:0.###} of the held load's deflection");
         }
 
+        /// <summary>
+        /// [fem-mod-gorunumu] The cantilever's modes come with their shapes and effective masses: its first bending mode
+        /// carries 61.3 % of the bar's mass (Euler–Bernoulli); the square bar has two, one along Y and one along Z.
+        /// </summary>
+        [Fact]
+        public void TheCantileversFirstBendingModesCarryWhatBeamTheorySays()
+        {
+            var (bar, root, tip) = Bar();
+            var study = new PartStudy { Material = "ÇELİK", ElementSize = 4, Kind = PartStudy.Frequency };
+            study.Fixtures.Add(new StudyFixture { Faces = { root } });
+            study.Loads.Add(new StudyLoad { Faces = { tip }, Kind = StudyLoad.Force, Magnitude = 100, X = 0, Y = 0, Z = -1 });
+            var r = PartStudyRunner.Run(bar, study);
+            Assert.Equal(r.Modes.Length, r.ModeShapes.Count);
+            Assert.All(r.ModeShapes, s => Assert.Equal(r.Displacement.Length, s.Length));
+            for (int m = 0; m < r.Modes.Length; m++)
+                _out.WriteLine($"mode {m + 1}: {r.Modes[m]:0} Hz, X {r.ModeMassShare(m, 0):P1} Y {r.ModeMassShare(m, 1):P1} Z {r.ModeMassShare(m, 2):P1}");
+            double y = r.ModeMassShare(0, 1) + r.ModeMassShare(1, 1), z = r.ModeMassShare(0, 2) + r.ModeMassShare(1, 2);
+            Assert.InRange(y, 0.613 * 0.97, 0.613 * 1.03);
+            Assert.InRange(z, 0.613 * 0.97, 0.613 * 1.03);
+            for (int a = 0; a < 3; a++) Assert.True(Enumerable.Range(0, r.Modes.Length).Sum(m => r.ModeMassShare(m, a)) <= 1 + 1e-9);
+        }
+
         [Fact]
         public void TheReferenceSolutionTheSummaryQuotesMatchesBeamTheory()
         {

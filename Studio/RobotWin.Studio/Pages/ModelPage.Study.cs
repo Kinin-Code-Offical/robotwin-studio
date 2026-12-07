@@ -35,6 +35,7 @@ namespace RobotWin.Studio.Pages
         private string _studyResultFor = string.Empty;
         private CancellationTokenSource? _studyCancel;
         private string _plot = "mises";   // mises, disp, sf, life
+        private int _mode;   // [fem-mod-gorunumu] the mode shown when the plot is "mode"
         private string _lifeCycle = "pulsating";   // [fem-yorulma] the loads repeated 0 → peak ("pulsating") or ± peak ("reversed")
 
         /// <summary>[fem-yorulma] The life map's top: lives past 10⁹ cycles are drawn as 10⁹ (a steel under its endurance limit lives for ever).</summary>
@@ -364,6 +365,7 @@ namespace RobotWin.Studio.Pages
             "residual" when r.ResidualVonMises.Length == r.VonMises.Length => r.ResidualVonMises,
             "quality" when r.NodeQuality.Length == r.Nodes.Length => r.NodeQuality,   // [fem-ag-iyilestirme]
             "temp" when r.Temperature.Length == r.Nodes.Length => r.Temperature,   // [fem-sinir-kosullari]
+            "mode" when _mode < r.ModeShapes.Count => ModeSize(r.ModeShapes[_mode]),   // [fem-mod-gorunumu]
             _ => r.VonMises,
         };
 
@@ -373,6 +375,7 @@ namespace RobotWin.Studio.Pages
             "disp" or "set" => _dispUnit == "µm" ? (1e6, "µm") : (1e3, "mm"),
             "sf" or "life" or "quality" => (1.0, string.Empty),
             "temp" => (1.0, "°C"),
+            "mode" => (1.0, string.Empty),
             _ => _stressUnit == "kPa" ? (1e-3, "kPa") : _stressUnit == "Pa" ? (1.0, "Pa") : (1e-6, "MPa"),
         };
 
@@ -391,7 +394,7 @@ namespace RobotWin.Studio.Pages
 
         private (double Lo, double Hi) OwnRange(PartStudyResult r)
         {
-            if (_plot == "quality") return (0, 1);   // [fem-ag-iyilestirme] one scale for every mesh: 1 regular, 0 flat
+            if (_plot is "quality" or "mode") return (0, 1);   // [fem-ag-iyilestirme] one scale for every mesh: 1 regular, 0 flat
             if (_plot == "temp" && PlotValues(r) is { Length: > 0 } tv) return (tv.Min(), Math.Max(tv.Min() + 1e-9, tv.Max()));   // [fem-sinir-kosullari] its own span, below zero too
             var (f, _) = PlotUnit();
             var v = PlotValues(r);
@@ -471,6 +474,7 @@ namespace RobotWin.Studio.Pages
             if (v.Length == 0) return string.Empty;
             double x = _plot is "sf" or "life" or "quality" ? v.Min() : v.Max() * f;
             if (_plot == "life") return Lang.T("en kısa ömür") + " " + Cycles(x);
+            if (_plot == "mode" && _mode < r.Modes.Length) return Lang.T($"Mod {_mode + 1}") + " · " + ModeHz(r.Modes[_mode]);   // [fem-mod-gorunumu]
             string name = _plot switch { "disp" => "en büyük yer değiştirme", "sf" => "en düşük emniyet katsayısı", "quality" => "en kötü ağ kalitesi", "temp" => "en yüksek sıcaklık", "set" => "en büyük kalıcı şekil", "residual" => "en yüksek artık gerilme", _ => "en yüksek von Mises" };
             return Lang.T(name) + " " + x.ToString(x >= 100 ? "0" : "0.###", CultureInfo.CurrentCulture) + (unit.Length > 0 ? " " + unit : string.Empty);
         }
@@ -484,6 +488,13 @@ namespace RobotWin.Studio.Pages
             // [fem-burkulma] a buckling study shows its first buckling shape (its largest node 1) where the others show the loads' displacement
             var shown = r.Kind == PartStudy.Buckling && r.BucklingShape.Length == r.Displacement.Length ? r.BucklingShape : r.Displacement;
             double top = ReferenceEquals(shown, r.Displacement) ? r.MaxDisplacement : 1;
+            if (_plot == "mode" && _mode < r.ModeShapes.Count && r.ModeShapes[_mode].Length == r.Displacement.Length)
+            {
+                // [fem-mod-gorunumu] the mode's shape, its largest node to the same exaggeration as a displacement
+                shown = r.ModeShapes[_mode].Select(v => (double)v).ToArray();
+                top = 0;
+                for (int n = 0; 3 * n + 2 < shown.Length; n++) top = Math.Max(top, Math.Sqrt(shown[3 * n] * shown[3 * n] + shown[3 * n + 1] * shown[3 * n + 1] + shown[3 * n + 2] * shown[3 * n + 2]));
+            }
             // [fem-plastik] the shape it keeps, drawn as itself is: with the residual stress and the kept shape
             if (_plot is "set" or "residual" && r.PermanentDisplacement.Length == r.Displacement.Length)
             {
@@ -546,6 +557,7 @@ namespace RobotWin.Studio.Pages
             else if (_plot == "quality") _plot = "mises";
             if (r.Temperature.Length == r.Nodes.Length && r.Nodes.Length > 0) chips.Add(("temp", "Sıcaklık"));   // [fem-sinir-kosullari]
             else if (_plot == "temp") _plot = "mises";
+            if (_plot == "mode" && _mode >= r.ModeShapes.Count) _plot = "mises";
             foreach (var (key, name) in chips)
             {
                 var chip = new System.Windows.Controls.Primitives.ToggleButton { Content = Lang.T(name), IsChecked = _plot == key, Style = (Style)FindResource("Chip"), Margin = new Thickness(0, 0, 4, 4) };

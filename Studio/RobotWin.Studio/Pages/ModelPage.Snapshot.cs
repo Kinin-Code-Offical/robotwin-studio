@@ -86,8 +86,8 @@ namespace RobotWin.Studio.Pages
                 _ed.Load(ModelEditor.NewDocument(), null);
                 bool compare = demo.EndsWith(":compare", StringComparison.Ordinal);
                 string kind = compare ? demo.Substring(0, demo.Length - ":compare".Length) : demo;
-                StudyForSnapshot(kind.EndsWith(":disp", StringComparison.Ordinal) ? "disp" : kind.EndsWith(":sf", StringComparison.Ordinal) ? "sf" : kind.EndsWith(":life", StringComparison.Ordinal) ? "life" : kind.EndsWith(":set", StringComparison.Ordinal) ? "set" : kind.EndsWith(":residual", StringComparison.Ordinal) ? "residual" : kind.EndsWith(":quality", StringComparison.Ordinal) ? "quality" : kind.EndsWith(":temp", StringComparison.Ordinal) ? "temp" : "mises", compare,
-                    kind.EndsWith(":freq", StringComparison.Ordinal) ? PartStudy.Frequency : kind.EndsWith(":transient", StringComparison.Ordinal) ? PartStudy.Transient
+                StudyForSnapshot(kind.EndsWith(":disp", StringComparison.Ordinal) ? "disp" : kind.EndsWith(":sf", StringComparison.Ordinal) ? "sf" : kind.EndsWith(":life", StringComparison.Ordinal) ? "life" : kind.EndsWith(":set", StringComparison.Ordinal) ? "set" : kind.EndsWith(":residual", StringComparison.Ordinal) ? "residual" : kind.EndsWith(":quality", StringComparison.Ordinal) ? "quality" : kind.EndsWith(":temp", StringComparison.Ordinal) ? "temp" : kind.EndsWith(":mode", StringComparison.Ordinal) ? "mode" : "mises", compare,
+                    kind.Contains(":freq") ? PartStudy.Frequency : kind.EndsWith(":transient", StringComparison.Ordinal) ? PartStudy.Transient
                     : kind.EndsWith(":buckling", StringComparison.Ordinal) ? PartStudy.Buckling : kind.Contains(":plastic") ? PartStudy.Plastic : PartStudy.Static,
                     kind.Contains(":large"));
                 _vp.FrameAll();
