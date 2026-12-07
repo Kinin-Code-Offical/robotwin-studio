@@ -657,9 +657,8 @@ namespace RobotWin.Studio.Pages
             // [validation] the solver's other reference cases, in the guide's validation chapter at its stress section
             var report = new Button
             {
-                Content = Lang.T("Doğrulama raporu: gerilme analizinin teoriden sapması"),
+                Content = Lang.T("Doğrulama raporu"),   // the accent as text was 3.6:1 on the light themes
                 Style = (Style)FindResource("Btn.Ghost"),
-                Foreground = (Brush)FindResource("B.Accent"),
                 HorizontalAlignment = HorizontalAlignment.Left,
                 Padding = new Thickness(0, 2, 0, 2),
                 Margin = new Thickness(0, 4, 0, 0),
