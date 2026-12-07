@@ -11,6 +11,8 @@ Sıkıştırılamazlık, her parçacık için bir yoğunluk kısıtıdır (Mackl
 - **Kısıt:** $`C_i = \max(\rho_i/\rho_0 - 1,\ 0)`$. Basınç yalnızca iter; serbest yüzey serbesttir.
 - **Düzeltme:** $`\lambda_i = -C_i / (\sum_k \lvert\nabla_k C_i\rvert^2 + \varepsilon)`$ ve $`\Delta x_i = \tfrac{m}{\rho_0}\sum_j (\lambda_i + \lambda_j)\nabla W_{ij}`$. Bu her alt adımda birkaç kez yinelenir (canlı görüntüde 4, render'da 5–12).
 
+**Diverjanssız çözücü (deneme, kapalı).** `LiquidBody.DivergenceFree` (dünyada `LiquidQuality.DivergenceFree`) basıncı hız düzeyinde çözer (DFSPH; Bender ve Koschier 2015). Her alt adımda iki çözüm yapılır: önce hız alanının sıkıştıran diverjansı sıfırlanır; yerçekimi, viskozite ve yüzey gerilimi uygulanır; ardından hızların alt adım sonunda bırakacağı yoğunluk dinlenme yoğunluğuna çekilir. İkisi de α katsayısıyla Jacobi yinelemesidir, duvarlar yoğunluk haritalarıyla aynıdır. Konum tabanlı çözücü hızları düzelttiği hareketten aldığı için adım uzadıkça daha çok enerji söndürür. Ağırlıksız, %15 uzatılmış bir damla 1 ms'lik alt adımlarda salınmıyor; 0,1 ms'de yavaşça geri dönüyor. Akinci yüzey gerilimiyle (`TensionModel.Akinci`: yakında iten, uzakta çeken kohezyon ve komşuların yüzey normallerinden eğrilik terimi) damla salınır ve enerjisini korur. γ = 64σ'da 7,5 Hz çıkıyor (Rayleigh 10,9 Hz). Kipin enerjisi parçacıkların kendi hareketine geçer: kip birkaç salınımda söner, toplam kinetik enerji kalır. γ'nın σ'ya göre ayarı ve bu karışma henüz çözülmedi. Varsayılan konum tabanlı çözücüdür.
+
 ## Duvarlar: yoğunluk haritası
 
 Her katı parça ve zemin, duvarın gerisinde "sıvı varmış gibi" yoğunluk katkısı verir (Koschier ve Bender 2017). Katkı, parçacığın duvara uzaklığı $`d`$'nin bir fonksiyonudur ve yerelde düz bir duvar varsayılır:

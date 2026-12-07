@@ -38,6 +38,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private int[] _id = Array.Empty<int>();   // each particle's lasting number (memory order changes, this does not)
         private double[] _rho = Array.Empty<double>(), _lam = Array.Empty<double>(), _q = Array.Empty<double>(), _vsrc = Array.Empty<double>();
         private double[] _nut = Array.Empty<double>();   // [liquid] each particle's eddy viscosity (m²/s): the flow finer than its spacing
+        private double[] _nrm = Array.Empty<double>();   // [sivi-yuzey-modeli] each particle's surface normal, h·Σ m/ρ_j ∇W (Akinci)
         private int[] _nb = Array.Empty<int>(), _nbCount = Array.Empty<int>();
         private double[] _nbw = Array.Empty<double>();   // per neighbour pair: W'(r)/r · m/ρ0 at this iteration (0 = out of reach)
         private int[] _wb = Array.Empty<int>();   // body slot (index into _near), -2 = ground, -1 = none
@@ -320,6 +321,15 @@ namespace RobotTwin.CoreSim.Mechanics
         public Vec3 Position(int i) => new Vec3(_x[3 * i], _x[3 * i + 1], _x[3 * i + 2]);
         public Vec3 Velocity(int i) => new Vec3(_v[3 * i], _v[3 * i + 1], _v[3 * i + 2]);
 
+        /// <summary>Sets a particle's velocity (m/s): a flow given to the liquid as it stands (a mode to ring, a stirred start).</summary>
+        public void SetVelocity(int i, Vec3 v)
+        {
+            _v[3 * i] = v.X;
+            _v[3 * i + 1] = v.Y;
+            _v[3 * i + 2] = v.Z;
+            Asleep = false;
+        }
+
         /// <summary>[sivi-olcum] A particle's density as the solver found it last (kg/m³) and how many neighbours it had.</summary>
         public double DensityOf(int i) => i < _rho.Length ? _rho[i] : double.NaN;
 
@@ -568,6 +578,7 @@ namespace RobotTwin.CoreSim.Mechanics
             _q = new double[3 * cap];
             _vsrc = new double[3 * cap];
             _nut = new double[cap];
+            _nrm = new double[3 * cap];
             _rho = new double[cap];
             _lam = new double[cap];
             _nb = new int[cap * MaxNeighbours];
@@ -942,6 +953,13 @@ namespace RobotTwin.CoreSim.Mechanics
             _clock.Restart();
             int n = Count;
             var g = scene.Gravity;
+            if (DivergenceFree)
+            {
+                if (++_substeps % 16 == 1) Reorder(scene);
+                SubstepDfsph(scene, h, stepDt);   // [sivi-yuzey-modeli] Mechanics/LiquidBody.Dfsph.cs
+                return;
+            }
+
             Book.Gravity += g * (n * Mass * h);   // [enerji-momentum]
             if (++_substeps % 16 == 1) Reorder(scene);
             int gridMask = GridSize(n) - 1;
@@ -1923,9 +1941,15 @@ namespace RobotTwin.CoreSim.Mechanics
             double eps = sigma > 0 ? 8 * sigma / (Math.PI * nd * nd * Math.Pow(_h, 5) * CohesionMoment) : 0;
             double a0 = eps / Mass;
             double wallA = nd * a0;   // the half-space pull per unit of its tabulated profile
+            double gamma = Tension == TensionModel.Akinci && sigma > 0 ? AkinciScale * sigma : 0;
+            if (gamma > 0)
+                For(n, (from, to) =>
+                {
+                    for (int i = from; i < to; i++) Normal(i);
+                });
             For(n, (from, to) =>
             {
-                for (int i = from; i < to; i++) ViscosityAndTension(i, h, nu, a0, wallA);
+                for (int i = from; i < to; i++) ViscosityAndTension(i, h, nu, gamma > 0 ? 0 : a0, wallA, gamma);
             });
         }
 
@@ -1971,7 +1995,55 @@ namespace RobotTwin.CoreSim.Mechanics
             return Math.Sqrt(2 * (gxx * gxx + gyy * gyy + gzz * gzz + 2 * (sxy * sxy + sxz * sxz + syz * syz)));
         }
 
-        private void ViscosityAndTension(int i, double h, double nu, double a0, double wallA)
+        /// <summary>[sivi-yuzey-modeli] How a liquid's surface tension acts between its particles.</summary>
+        public enum TensionModel
+        {
+            /// <summary>A pure pair attraction ε·sin(πr/h), ε from σ by Kirkwood–Buff.</summary>
+            Pair,
+
+            /// <summary>Akinci, Akinci and Teschner (2013): a cohesion that pushes apart closer than h/2 and pulls beyond, and a curvature term from the neighbours' surface normals.</summary>
+            Akinci,
+        }
+
+        /// <summary>[sivi-yuzey-modeli] The surface tension model.</summary>
+        public TensionModel Tension { get; set; } = TensionModel.Pair;
+
+        /// <summary>[sivi-yuzey-modeli] Akinci's γ per unit of σ (the model's γ is proportional to σ, not equal to it).</summary>
+        public double AkinciScale { get; set; } = 1;
+
+        /// <summary>Akinci's cohesion kernel C(r) (32/(πh⁹)·…): negative (apart) under h/2, positive (together) to h.</summary>
+        private double Cohesion(double r)
+        {
+            double hh = _h;
+            if (r >= hh || r <= 0) return 0;
+            double k = 32 / (Math.PI * Math.Pow(hh, 9)), a = (hh - r) * (hh - r) * (hh - r) * r * r * r;
+            return 2 * r > hh ? k * a : k * (2 * a - Math.Pow(hh, 6) / 64);
+        }
+
+        /// <summary>A particle's surface normal for Akinci's curvature term: h·Σ m/ρ_j ∇W_ij (zero inside, outward-pointing at a surface... its length the surface's).</summary>
+        private void Normal(int i)
+        {
+            int k = 3 * i;
+            double px = _p[k], py = _p[k + 1], pz = _p[k + 2], nx = 0, ny = 0, nz = 0;
+            int cnt = _nbCount[i], b0 = i * MaxNeighbours;
+            for (int a = 0; a < cnt; a++)
+            {
+                int j = _nb[b0 + a], kj = 3 * j;
+                double dx = px - _p[kj], dy = py - _p[kj + 1], dz = pz - _p[kj + 2];
+                double r = Math.Sqrt(dx * dx + dy * dy + dz * dz);
+                if (r >= _h || r < 1e-12) continue;
+                double w = Mass / Math.Max(_rho[j], 1e-9) * Wd(r) / r;
+                nx += w * dx;
+                ny += w * dy;
+                nz += w * dz;
+            }
+
+            _nrm[k] = _h * nx;
+            _nrm[k + 1] = _h * ny;
+            _nrm[k + 2] = _h * nz;
+        }
+
+        private void ViscosityAndTension(int i, double h, double nu, double a0, double wallA, double gamma = 0)
         {
             double m = Mass, eta2 = 0.01 * _l * _l;
             var src = _vsrc;
@@ -2004,6 +2076,16 @@ namespace RobotTwin.CoreSim.Mechanics
                     ay -= f * dy;
                     az -= f * dz;
                 }
+
+                if (gamma > 0)
+                {
+                    // [sivi-yuzey-modeli] Akinci: K_ij (−γ m_j C(r) d/r − γ (n_i − n_j)), as accelerations (÷ m_i)
+                    double kij = 2 * RestDensity / (rhoi + Math.Max(_rho[j], 1e-9));
+                    double c = gamma * m * Cohesion(r) / r;
+                    ax -= kij * (c * dx + gamma * (_nrm[k] - _nrm[kj]));
+                    ay -= kij * (c * dy + gamma * (_nrm[k + 1] - _nrm[kj + 1]));
+                    az -= kij * (c * dz + gamma * (_nrm[k + 2] - _nrm[kj + 2]));
+                }
             }
 
             for (int s = 0; s < Slots; s++)
@@ -2021,7 +2103,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     sz += c * _wv[3 * ws + 2];
                 }
 
-                if (a0 > 0 && _wd[ws] < _h)
+                if ((a0 > 0 || gamma > 0) && _wd[ws] < _h)
                 {
                     double wet = (1 + Math.Cos(_wangle[ws] * Math.PI / 180)) / 2;
                     double pull = wallA * wet * WallAdhesion(_wd[ws]);   // towards the wall: −n

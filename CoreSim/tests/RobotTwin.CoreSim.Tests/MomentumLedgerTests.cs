@@ -145,7 +145,7 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>A closed box of six plates half full of water, drifting in space and jolted from outside.</summary>
-        private static (WorldPhysics P, System.Collections.Generic.List<SceneBody> Box) FreeBox()
+        private static (WorldPhysics P, System.Collections.Generic.List<SceneBody> Box) FreeBox(bool divergenceFree = false)
         {
             var w = new WorldDocument();
             w.Environment.Gravity = 0;
@@ -164,7 +164,7 @@ namespace RobotTwin.CoreSim.Tests
             water.Name = "Su";
             water.Parameters["liquid"] = "water";
             water.MassKg = 998.2 * S * S * 0.5 * 0.98 * 0.98;
-            var p = WorldPhysics.Build(w, new ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null);
+            var p = WorldPhysics.Build(w, new ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null, new WorldPhysics.LiquidQuality { DivergenceFree = divergenceFree });
             p.Scene.GroundEnabled = false;
             p.Scene.AirDensity = 0;
             return (p, parts.Select(x => p.Scene.FindBody(x.Id)!).ToList());
@@ -175,10 +175,12 @@ namespace RobotTwin.CoreSim.Tests
         /// the water gains is what its walls pushed it (the bodies' liquid push with its sign turned), within a few tenths of
         /// a per cent. The walls' viscous drag is among those pushes: unbooked, 1.9 % of them went to neither side.
         /// </summary>
-        [Fact]
-        public void AJoltedBoxOfWaterInSpaceKeepsItsBooks()
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AJoltedBoxOfWaterInSpaceKeepsItsBooks(bool divergenceFree)
         {
-            var (p, box) = FreeBox();
+            var (p, box) = FreeBox(divergenceFree);
             foreach (var b in box) b.Velocity = new Vec3(0.3, 0, 0.1);
             for (int i = 0; i < 400; i++)
             {

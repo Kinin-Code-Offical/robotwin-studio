@@ -1003,7 +1003,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 Iterations = Liquid.Iterations,
                 MaxStep = Liquid.MaxStep,
                 SleepEnabled = Liquid.Sleep,
-                CompressionTolerance = Liquid.CompressionTolerance
+                CompressionTolerance = Liquid.CompressionTolerance,
+                DivergenceFree = Liquid.DivergenceFree   // [sivi-yuzey-modeli]
             };
             var item = new LiquidItem(o, body) { T = tempC };
             _liquids.Add(item);

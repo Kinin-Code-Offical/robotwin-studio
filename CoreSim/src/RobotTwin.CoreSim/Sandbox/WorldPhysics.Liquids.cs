@@ -107,6 +107,9 @@ namespace RobotTwin.CoreSim.Sandbox
             /// <summary>Iterate the pressure until no particle is compressed by more than this (0 = a fixed number of iterations).</summary>
             public double CompressionTolerance { get; set; }
 
+            /// <summary>[sivi-yuzey-modeli] The pressure solved at the velocity level (DFSPH, <see cref="LiquidBody.DivergenceFree"/>); off: the position-based solver.</summary>
+            public bool DivergenceFree { get; set; }
+
             /// <summary>The live view: interactive.</summary>
             public static LiquidQuality Live => new LiquidQuality();
         }
@@ -202,6 +205,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 liquid.MaxStep = Liquid.MaxStep;
                 liquid.SleepEnabled = Liquid.Sleep;
                 liquid.CompressionTolerance = Liquid.CompressionTolerance;
+                liquid.DivergenceFree = Liquid.DivergenceFree;   // [sivi-yuzey-modeli]
                 if (o.Parameters.TryGetValue("liquid.iterations", out var its) && int.TryParse(its, out int iv)) liquid.Iterations = Math.Max(1, Math.Min(20, iv));
                 // [shared] the volume placed is the liquid at its starting temperature: the mass that fills it at that density,
                 // held to it (built at 20 °C's and warmed at the first thermal step, 99.5 °C water swelled 4 % at once and threw

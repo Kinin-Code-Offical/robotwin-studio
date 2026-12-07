@@ -586,6 +586,14 @@ Yol haritasında: `sivi-yuzey-modeli` (kısmen), `yuzey-gerilim-dogrulama`, `e-s
 - Yalnız diverjans çözümü (DFSPH'nin yarısı, konum izdüşümünün ardından hız alanının sıkışması sıfırlanır) denendi, gönderilmedi: damla gevşiyor (%15'ten %5,7'ye) ama aşırı sönümlü, salınmıyor; birikintiyi yayıp 2,66 mm'ye indiriyor (yüzeyde ρ₀'ın altındaki parçacıkların içe toplanmasını sınırlamak da yetmedi).
 - Sıradaki: yoğunluk çözümünün de κ ile hız düzeyinde yapılması (tam DFSPH) ve Akinci kohezyonu ile eğrilik teriminin birlikte gelmesi. Kilidi eğrilik terimi çözüyor (6 Aralık), salınımın σ'yı izlemesi için de çözücünün kendi sertliğinin karışmaması gerekiyor.
 
+**İkinci ölçümler.** Tam DFSPH (`LiquidBody.Dfsph.cs`, `DivergenceFree`, kapalı) ve Akinci yüzey gerilimi (`TensionModel.Akinci`, `AkinciScale` = γ/σ) yapıldı. `DropOscillationTests`.
+
+- **Kilidin kaynağı.** Konum tabanlı çözücüde %15 uzatılmış damla 1 ms'de %9–11'de kalıyor (Akinci ile de). 0,1 ms'lik alt adımda %2'ye iniyor ve geri dönüyor. Sönüm adımla büyüyor: izdüşümün hızı düzelttiği hareketten alması. Viskozite, uyku ve yineleme sayısı fark etmiyor.
+- **DFSPH.** Kutudaki su konum tabanlıdakiyle aynı yükseklikte durur (16,65 / 16,61 mm), daha sakin (0,07 / 0,36 µJ), en çok %6,7 sıkışma (konum tabanlı %4,3), yoğunluk çözümü alt adımda ~25 yineleme. Sarsılan su kutusunun defteri kapanır (yazılmamış %0,2).
+- **Damla.** Yuvarlak durdurulup l = 2 kipi hız alanı olarak verilen damla, Akinci γ = 64σ ile 7,5 Hz'de salınır (Rayleigh 10,9 Hz); kinetik enerji korunur (786 → 782 nJ), ama kip birkaç salınımda parçacıkların kendi hareketine geçer. Sıkıştırılmış kafesten bırakılan damlanın ilk yarım salınımda %90 sönmesi de bu karışmadır.
+- **Kohezyon.** Kirkwood–Buff çift çekimi DFSPH ile damlayı diske çevirip dağıtıyor (−%65): yalnız çeken bir çift kuvveti, sıkıştırmaya karşı koyan konum kısıtı olmadan kümeleniyor. DFSPH ile Akinci gerekli.
+- **Kalan.** γ'nın σ'ya ayarı (Rayleigh'den; frekans √γ ile: ~γ = 130σ), kipten gürültüye geçişin (çözünürlük, yarıçapta 10 parçacık) azaltılması, sonra birikinti ve Jurin kıyasları DFSPH ile; geçerse varsayılan yapılır ve altın izler yeniden yazılır.
+
 ## Birden çok sıvı: karışmayan, karışan ve kabarcık {#sivi-cok-faz}
 
 Yol haritasında: `d4-12` (şemsiye), `sivi-karismaz`, `sivi-karisim`, `sivi-kabarcik`. [Sıvı çözücüsüne](#sivi-cozucu) dayanır.
