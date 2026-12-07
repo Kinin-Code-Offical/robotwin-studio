@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Mode II delamination (kompozit):** an end-notched flexure beam (ASTM D7905) of two arms sliding on a bilinear shear interface starts on beam theory's compliance within 0.3 %, its crack running stably along fracture mechanics' curve within 0.4 % and the interface absorbing G_IIc for every square metre it opens.
 - **Find and replace in the code editor:** Ctrl+F opens a bar at the editor's top right (a one-line selection is what it looks for), Ctrl+H adds the replace row, F3 / Shift+F3 step through the matches, Esc closes it; match case, whole word and regular expressions ($1 groups in the replacement); every match is filled under the code and marked along the right edge, the counter reads 3 / 12; replace all is one undo step. The keys can be moved in Settings › Shortcuts.
 - **Mixed-mode stress intensity (kirilma-mekanigi):** the interaction integral takes K_I and K_II apart at a crack front in a solved body; a cracked square moved as Williams' field gives both back within 0.5 %, and a whole edge-cracked strip in tension gives Tada's K_I within 1.3 % with no K_II.
 - **Mode table and mode shapes in the dynamic studies (fem-ag-iyilestirme):** a frequency-response or transient study lists its modes with each one's effective mass along X, Y and Z (% of the part's mass) and their sums; a click on a mode shows its shape on the part. A cantilever's first bending pair carries 61.2 % of its mass (beam theory 61.3 %), its axial mode 80.8 % (81.1 %)

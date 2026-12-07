@@ -776,7 +776,7 @@ Ayrıca:
 
 ## Kompozit ve çok katmanlı malzemeler {#kompozit}
 
-Durum: kısmen (6 Aralık). Klasik laminat teorisi ve mod I katman ayrılması (kohezif DCB) yapıldı. Mod II, karma mod ve FEM'e bağlanma kaldı.
+Durum: kısmen (7 Aralık). Klasik laminat teorisi, mod I (kohezif DCB) ve mod II (kohezif ENF) katman ayrılması yapıldı. Karma mod ve FEM'e bağlanma kaldı.
 
 **Model** (`Analysis/Fem/Laminate.cs`). Katman sayısı ve açılar serbest:
 
@@ -825,6 +825,34 @@ Durum: kısmen (6 Aralık). Klasik laminat teorisi ve mod I katman ayrılması (
 **Kalan.**
 
 - Mod II (ENF) ve karma mod (Benzeggagh–Kenane ölçütü).
+- Laminat FEM'inde (kabuk ya da katı) katmanlar arasında kohezif ara yüz.
+- FEM'de kabuk elemanı; malzeme kütüphanesine kompozit katmanlar; API.
+
+### Mod II katman ayrılması (kompozit, üçüncü adım)
+
+**Model** (`Analysis/Fem/DelaminationEnf.cs`, `CohesiveEnf`). Uçtan çentikli eğilme deneyi (ENF, ASTM D7905):
+
+- İki kollu kiriş; a₀ başlangıç çatlağı bir mesnetten içeri uzanır. 2L açıklıklı mesnetlere oturur, ortadan aşağı itilir.
+- İki kol da modellenir: Euler–Bernoulli kirişi, düğümde u, w, w'. Ara yüz s = u_üst − u_alt + h/2·(w'_üst + w'_alt) kadar kayar.
+- Kaymada iki doğrulu yasa (τ_max, G_IIc; DCB'deki mod I yasasının aynısı), geri dönmez.
+- Ara yüzün dik yönünde ceza kolları birlikte tutar. Başlangıç çatlağında yalnız bastırmaya karşı: orada kollar serbestçe kayar.
+- Ortası adım adım itilir (yer değiştirme denetimi, sekant yinelemesi). Her adımda kuvvet, çatlak boyu ve yutulan enerji çıkar.
+- LEFM kapalı biçimleri (ASTM D7905, kiriş teorisi):
+  - esneklik C = (2L³ + 3a³)/(8·E·b·h³);
+  - G_II = 9a²P²/(16·E·b²·h³), dolayısıyla P_c = 4b/(3a)·√(E·h³·G_IIc).
+- Yer değiştirme denetiminde ilerleme a > L/∛3 ≈ 0,69·L'de kararlı; deney bu yüzden a₀ = 0,75·L ile kuruldu.
+
+**Doğrulama** (`DelaminationEnfTests`). Karbon/epoksi kollar: E₁₁ 150 GPa, 1,98 mm, 20 mm genişlik; açıklık 200 mm, a₀ 75 mm; G_IIc 800 J/m², τ_max 60 MPa; 400 eleman.
+
+- Başlangıç rijitliği 56 886 N/m, kiriş teorisi 57 048 (−%0,3).
+- Tepe 325,06 N; kendi sehiminde LEFM eğrisinde 324,19. a₀ için LEFM yükü 343,16 N; mod I'deki gibi kohezif bölge kökü yumuşatıyor (0,95).
+- Çatlak 82→93 mm ilerlerken kuvvet LEFM eğrisine %0,4 içinde.
+- Bu aralıkta ara yüzün yuttuğu 172,59 mJ; G_IIc·b·Δa 171,10 mJ (%0,9).
+- Yapılan iş 1226,13 mJ, kirişin tuttuğu ile yutulanın toplamı 1224,52 mJ.
+
+**Kalan.**
+
+- Karma mod (Benzeggagh–Kenane ölçütü) ve mod I ile mod II'nin aynı ara yüzde birleşmesi.
 - Laminat FEM'inde (kabuk ya da katı) katmanlar arasında kohezif ara yüz.
 - FEM'de kabuk elemanı; malzeme kütüphanesine kompozit katmanlar; API.
 
