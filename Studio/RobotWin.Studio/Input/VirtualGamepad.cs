@@ -401,15 +401,8 @@ namespace RobotWin.Studio.Input
             Topmost = true;
             var panel = new StackPanel { Margin = new Thickness(12) };
             panel.Children.Add(_pad);
-            panel.Children.Add(new TextBlock
-            {
-                Text = "Klavye: WASD sol çubuk · IJKL sağ çubuk · oklar D-pad · Boşluk ✕ · E ○ · Q □ · R △ · Z L1 · C R1 · Shift L2 · F R2 · Tab Create · Enter Options · P PS · T dokunmatik",
-                Foreground = new SolidColorBrush(Color.FromRgb(0x9A, 0x9A, 0xA4)),
-                TextWrapping = TextWrapping.Wrap,
-                MaxWidth = 520,
-                FontSize = 12,
-                Margin = new Thickness(0, 8, 0, 0)
-            });
+            // the keys on hover, not a paragraph under the pad
+            _pad.ToolTip = "Klavye: WASD sol çubuk · IJKL sağ çubuk · oklar D-pad · Boşluk ✕ · E ○ · Q □ · R △ · Z L1 · C R1 · Shift L2 · F R2 · Tab Create · Enter Options · P PS · T dokunmatik";
             Content = panel;
             PreviewKeyDown += (_, e) =>
             {

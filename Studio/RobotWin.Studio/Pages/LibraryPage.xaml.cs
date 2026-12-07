@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using RobotTwin.CoreSim.Formats;
 using System.Collections.Generic;
 using System.Globalization;
@@ -25,6 +25,7 @@ namespace RobotWin.Studio.Pages
         {
             _shell = shell;
             InitializeComponent();
+            PartGrid.MouseRightButtonUp += OnPartMenu;   // a card's right-click menu (Pages/LibraryPage.Menu.cs)
             // [align] the cards share the row's width: as many 168 px columns as fit, then stretched so no strip is left empty
             Resources["Lib.CardWidth"] = 168.0;
             PartGrid.SizeChanged += (_, _) =>
@@ -120,9 +121,11 @@ namespace RobotWin.Studio.Pages
             {
                 string value = values.TryGetValue(p.Key, out var v) && v.Length > 0 ? v : p.DefaultValue;
                 if (value.Length == 0 && p.Choices == null) continue;
-                string word = value switch { "on" => "açık", "off" => "kapalı", "dc" => "DC", "ac" => "AC", "acdc" => "AC + DC", "true" => "evet", "false" => "hayır", _ => value };
-                string shown = word == value ? WithUnit(value, p.Unit) : word;
-                Row(p.Label, shown, value != p.DefaultValue, p.Choices != null ? "Seçenekler: " + string.Join(", ", p.Choices) : "Model varsayılanı: " + WithUnit(p.DefaultValue, p.Unit));
+                // a choice or a word of the code reads in the language in use (absolute → Mutlak, temperature → Sıcaklık), a pin map
+                // as pins, a number with the language's decimal mark
+                string word = p.Key == "pinmap" ? PinMapText(value) : p.Choices != null || p.Key == "quantity" ? Lang.ChoiceText(value) : value;
+                string shown = word == value ? DecimalMark(WithUnit(value, p.Unit)) : word;
+                Row(p.Label, shown, value != p.DefaultValue, p.Choices != null ? "Seçenekler: " + string.Join(", ", p.Choices.Select(Lang.ChoiceText)) : "Model varsayılanı: " + DecimalMark(WithUnit(p.DefaultValue, p.Unit)));
             }
 
             if (def.Pins.Count > 0) Row("Bacaklar", string.Join(", ", def.Pins.Select(pin => pin.Name)));
@@ -143,6 +146,14 @@ namespace RobotWin.Studio.Pages
         /// A parameter's value with its unit: an SI prefix written on the number goes onto the unit ("5m" A → "5 mA",
         /// "4.7k" Ω → "4.7 kΩ"); a value that already ends with its unit is shown as it is.
         /// </summary>
+        /// <summary>"VCC:1,OUT:2,GND:3" as "VCC 1 · OUT 2 · GND 3".</summary>
+        private static string PinMapText(string map) =>
+            string.Join(" · ", map.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => x.Replace(':', ' ')));
+
+        /// <summary>A number's decimal point as the language writes it ("0.25 V" is "0,25 V" in Turkish).</summary>
+        private static string DecimalMark(string text) =>
+            Lang.Current == "tr" ? System.Text.RegularExpressions.Regex.Replace(text, @"(?<=\d)\.(?=\d)", ",") : text;
+
         public static string WithUnit(string value, string? unit)
         {
             if (string.IsNullOrEmpty(unit) || value.Length == 0 || value.EndsWith(unit, StringComparison.Ordinal)) return value;
@@ -254,17 +265,7 @@ namespace RobotWin.Studio.Pages
                 Detail.Children.Add(modelRow);
             }
 
-            Detail.Children.Add(new TextBlock { Text = "Model parametreleri", Style = (Style)FindResource("Text.Overline"), Margin = new Thickness(0, 18, 0, 8) });
-            foreach (var p in def.Parameters.Where(p => p.Key != "pinmap" && p.Key != "footprint"))
-            {
-                var row = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
-                string value = parameters.TryGetValue(p.Key, out var v) ? v : p.DefaultValue;
-                var val = new TextBlock { Text = WithUnit(value, p.Unit), Style = (Style)FindResource("Text.Mono"), HorizontalAlignment = HorizontalAlignment.Right };
-                DockPanel.SetDock(val, Dock.Right);
-                row.Children.Add(val);
-                row.Children.Add(new TextBlock { Text = p.Label, Style = (Style)FindResource("Text.Body") });
-                Detail.Children.Add(row);
-            }
+            // the parameters are in Özellikler above (AddSpecTable), once, in words
         }
 
         // ================================================================ user parts

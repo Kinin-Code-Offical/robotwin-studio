@@ -124,6 +124,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A library card has a right-click menu:** add to the circuit, a new part from it, open it in the part creator (a user part's edit and export) — what its detail panel's buttons do; a right click on a card did nothing.
+- **A part's properties read in words, once:** the library's detail showed a sensor's mode and quantity as the code's words ("absolute", "temperature"), a pin map as "VCC:1,OUT:2" and decimals with a point in Turkish, and listed the same parameters a second time below the 3D model; they read "Mutlak", "Sıcaklık", "VCC 1 · OUT 2", "0,25 V" now, in one table.
+- **The on-screen gamepad's key list went into its tooltip:** it stood as a paragraph under the pad.
 - **The terrain course and the indoor workshop have a car one drives:** their car's motors ran straight off its battery, so it left the course in 13 s; it is now the remote-controlled car (ESP32, DRV8833) driven with a DualSense or the on-screen pad (R2 / F throttle, sticks / WASD).
 - **File › World from template is grouped:** its 48 templates in one list are under boards and connections, vehicles and rovers, arms, machines and factory, aircraft and rockets, and physics experiments; the empty workshop stays first.
 - **Another object's inspector starts at its name:** picking another object kept the last one's scroll, so its card opened in the middle (at its cables, say).

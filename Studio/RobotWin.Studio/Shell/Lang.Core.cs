@@ -404,6 +404,10 @@ namespace RobotWin.Studio.Shell
                 // a battery's chemistry (the enum's names)
                 ["Alkaline"] = "Alkalin", ["NiMH"] = "NiMH", ["LithiumIon"] = "Li-ion", ["LiFePO4"] = "LiFePO4", ["LeadAcid"] = "Kurşun-asit",
                 ["LithiumCoin"] = "Lityum düğme pil", ["ZincCarbon"] = "Çinko-karbon",
+                // a meter's and a sensor module's modes, a sensor's quantity
+                ["dc"] = "DC", ["ac"] = "AC", ["acdc"] = "AC + DC", ["ratio"] = "Beslemeye oranlı", ["absolute"] = "Mutlak",
+                ["temperature"] = "Sıcaklık", ["magnetic"] = "Manyetik alan", ["moisture"] = "Nem", ["motion"] = "Hareket",
+                ["obstacle"] = "Engel", ["position"] = "Konum", ["reflectance"] = "Yansıma", ["sound"] = "Ses",
             };
 
         /// <summary>
