@@ -686,23 +686,32 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                                     continue;
                                 }
 
+                                if (slipFloor && sz < 0)
+                                {
+                                    // [d3-1] free-slip ground: what left the neighbour beside it downward comes back up, mirrored (before a
+                                    // world box's far field: a box asked for a slip floor has its floor as the ground)
+                                    int rx = Math.Max(0, Math.Min(nxL - 1, x - cxL[q])), ry = Math.Max(0, Math.Min(nyL - 1, y - cyL[q]));
+                                    int r = (z * nyL + ry) * nxL + rx;
+                                    fq[q] = solidL[r] ? srcL[oppL[q] * nL + i] : srcL[MirrorZ[q] * nL + r];
+                                    continue;
+                                }
+
                                 if (boxL && (sx < 0 || sx >= nxL || sy < 0 || sy >= nyL || sz < 0 || sz >= nzL))
                                 {
                                     // [air] Ambient air flows in along its own direction; elsewhere the face is open at ambient pressure, the air
                                     // leaving with the velocity it has. [air-disk] Where the edge's air flows in, it comes from the ambient air
                                     // at rest (or the wind): fed the edge's own inflow back, a propeller's slipstream drawing air in through a
-                                    // face ran away to 0.3 of the lattice's speed there.
+                                    // face ran away to 0.3 of the lattice's speed there. The two blend over ±10⁻³ of the inflow (lattice
+                                    // units), so an edge whose air is all but still does not hang on the rounding of its sign (float and
+                                    // double took different sides and two runs of a box starting still parted by up to 4 %)
                                     double inflow = (sx < 0 ? uxL[i] : sx >= nxL ? -uxL[i] : 0) + (sy < 0 ? uyL[i] : sy >= nyL ? -uyL[i] : 0) + (sz < 0 ? uzL[i] : sz >= nzL ? -uzL[i] : 0);
-                                    fq[q] = cxL[q] * ax0 + cyL[q] * ay0 + czL[q] * az0 > 0 || inflow > 0 ? feqAmb[q] : Equilibrium(q, 1, uxL[i], uyL[i], uzL[i]);
-                                    continue;
-                                }
+                                    if (cxL[q] * ax0 + cyL[q] * ay0 + czL[q] * az0 > 0) fq[q] = feqAmb[q];
+                                    else
+                                    {
+                                        double wIn = Math.Max(0, Math.Min(1, 0.5 + inflow * 500));
+                                        fq[q] = wIn == 1 ? feqAmb[q] : wIn == 0 ? Equilibrium(q, 1, uxL[i], uyL[i], uzL[i]) : wIn * feqAmb[q] + (1 - wIn) * Equilibrium(q, 1, uxL[i], uyL[i], uzL[i]);
+                                    }
 
-                                if (slipFloor && sz < 0)
-                                {
-                                    // [d3-1] free-slip ground: what left the neighbour beside it downward comes back up, mirrored
-                                    int rx = Math.Max(0, Math.Min(nxL - 1, x - cxL[q])), ry = Math.Max(0, Math.Min(nyL - 1, y - cyL[q]));
-                                    int r = (z * nyL + ry) * nxL + rx;
-                                    fq[q] = solidL[r] ? srcL[oppL[q] * nL + i] : srcL[MirrorZ[q] * nL + r];
                                     continue;
                                 }
 
