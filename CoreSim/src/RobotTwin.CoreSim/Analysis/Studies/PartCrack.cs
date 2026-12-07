@@ -85,7 +85,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         {
             var ez = c.Normal.Normalized();
             var ex = (c.Front - ez * c.Front.Dot(ez)).Normalized();
-            if (ex.Length < 1e-9) throw new ArgumentException("the crack's front lies along its normal");
+            if (ex.Length < 1e-9) throw new ArgumentException("Çatlağın cephesi düzlemin normaliyle aynı yönde olamaz.");
             return (ex, ez.Cross(ex), ez);
         }
 
@@ -93,7 +93,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
 
         public static PartCrackResult Run(PolyMesh part, PartStudy study, CrackSpec crack, double toughness = double.NaN, CrackCycles? cycles = null, CancellationToken cancel = default)
         {
-            if (!(crack.LengthMm > 0)) throw new ArgumentException("the crack needs a length");
+            if (!(crack.LengthMm > 0)) throw new ArgumentException("Çatlağın boyu sıfırdan büyük olmalı.");
             var frame = Frame(crack);
             var solid0 = new MeshSolid(part.ToMeshModel(0.001), Vec3.Zero);
             // which way along the plane is into the part
@@ -115,7 +115,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             var result = new PartCrackResult { ElementSizeMm = h * 1000, Toughness = toughness };
 
             double a0 = crack.LengthMm * 0.001;
-            if (a0 >= 0.95 * reach) throw new ArgumentException($"the crack ({crack.LengthMm:0.##} mm) reaches through the part ({reach * 1000:0.##} mm there)");
+            if (a0 >= 0.95 * reach) throw new ArgumentException($"Çatlak ({crack.LengthMm:0.##} mm) parçanın oradaki kalınlığına ({reach * 1000:0.##} mm) ulaşıyor.");
             var first = Solve(turned, st, solid, m0, a0, h, cancel, out double front, out double nu, out var mesh, out var sol);
             // the field back in the part's frame: p = Ex·x + Ey·y + Ez·z
             Vec3 Back(Vec3 p) => frame.Ex * p.X + frame.Ey * p.Y + frame.Ez * p.Z;
@@ -197,19 +197,19 @@ namespace RobotTwin.CoreSim.Analysis.Studies
                 if (ac <= a0)
                 {
                     r.CyclesToFailure = 0;
-                    r.Notes.Add("K_max at the start is K_IC already: it breaks at the first cycle.");
+                    r.Notes.Add("Başlangıçta K_max zaten K_IC'ye ulaşıyor: parça ilk çevrimde kırılır.");
                     r.Growth.Add((0, a0));
                     return;
                 }
 
                 aEnd = ac;
             }
-            else r.Notes.Add("No K_IC: the growth is followed to the last solved length.");
+            else r.Notes.Add("K_IC yok: büyüme çözülen son boya kadar izlendi.");
 
             if (c.Threshold > 0 && KAt(a0) * c.DeltaForce < c.Threshold)
             {
                 r.CyclesToFailure = double.PositiveInfinity;
-                r.Notes.Add("ΔK at the start is below the threshold ΔK_th: the crack does not grow.");
+                r.Notes.Add("Başlangıçta ΔK, ΔK_th eşiğinin altında: çatlak büyümez.");
                 r.Growth.Add((0, a0));
                 return;
             }
@@ -285,7 +285,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             sol = model.Solve(lc, cancel);
             var u = sol.Displacement;
             var front = mesh.Nodes.Where(p => Math.Abs(p.Z - zc) < tol && Math.Abs(p.Y - yTip) < tol).ToList();
-            if (front.Count < 2) throw new InvalidOperationException("the crack's front has no nodes: make the element size smaller");
+            if (front.Count < 2) throw new InvalidOperationException("Çatlağın cephesinde düğüm yok: eleman boyunu küçültün.");
             double x0 = front.Min(p => p.X), x1 = front.Max(p => p.X);
             frontLength = x1 - x0;
             nu = model.Material.Nu;

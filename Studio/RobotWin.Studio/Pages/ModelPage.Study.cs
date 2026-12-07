@@ -145,7 +145,7 @@ namespace RobotWin.Studio.Pages
             _study.Children.Clear();
             var o = StudyTarget;
             var s = o == null ? null : StudyOf(o) ?? new PartStudy { ObjectId = o.Id, Material = string.IsNullOrWhiteSpace(o.Material) ? "PLA" : o.Material };
-            string kindName = s?.Kind switch { PartStudy.Frequency => "Frekans yanıtı", PartStudy.Transient => "Geçici yük", PartStudy.Buckling => "Burkulma", PartStudy.Plastic => "Plastik", PartStudy.Creep => "Sünme", PartStudy.Topology => "Topoloji", PartStudy.RandomVibration => "Rastgele titreşim", _ => "Statik analiz" };
+            string kindName = s?.Kind switch { PartStudy.Frequency => "Frekans yanıtı", PartStudy.Transient => "Geçici yük", PartStudy.Buckling => "Burkulma", PartStudy.Plastic => "Plastik", PartStudy.Creep => "Sünme", PartStudy.Topology => "Topoloji", PartStudy.RandomVibration => "Rastgele titreşim", PartStudy.Crack => "Çatlak", _ => "Statik analiz" };
             _study.Children.Add(new TextBlock { Text = Lang.T(kindName), Style = (Style)FindResource("Text.Subtitle"), Margin = new Thickness(0, 0, 0, 2) });
             if (o == null || s == null)
             {
@@ -156,7 +156,7 @@ namespace RobotWin.Studio.Pages
             _study.Children.Add(Pcb.PcbForms.Caption(Lang.T($"Parça: {o.Name}"), 0));
 
             // [d5-6] what is asked: the loads held still, swinging, or put on in time
-            var kinds = new[] { PartStudy.Static, PartStudy.Frequency, PartStudy.Transient, PartStudy.RandomVibration, PartStudy.Buckling, PartStudy.Plastic, PartStudy.Creep, PartStudy.Topology };
+            var kinds = new[] { PartStudy.Static, PartStudy.Frequency, PartStudy.Transient, PartStudy.RandomVibration, PartStudy.Buckling, PartStudy.Plastic, PartStudy.Creep, PartStudy.Topology, PartStudy.Crack };
             _study.Children.Add(Overline(Lang.T("Analiz türü")));
             _study.Children.Add(Combo(kinds, s.Kind, k => StudyEdit("analiz türü", st =>
                 {
@@ -165,8 +165,14 @@ namespace RobotWin.Studio.Pages
                     if (k == PartStudy.Creep && st.CreepLaw == null) st.CreepLaw = StudyCreep.From(StructuralMaterial.For(st.Material)) ?? new StudyCreep();
                     if (k == PartStudy.Topology) st.Gravity = false;   // [topoloji] the loads alone shape it
                     if (k == PartStudy.RandomVibration) st.Random ??= StudyRandom.Default();   // [yorulma-omur] a first PSD to start from
+                    if (k == PartStudy.Crack)
+                    {
+                        // [kirilma-mekanigi] a first crack on the part's top; its loads are forces and pressures alone
+                        st.CrackSetup ??= DefaultCrack(o!);
+                        st.Gravity = false;
+                    }
                 }),
-                k => Lang.T(k switch { PartStudy.Frequency => "Frekans yanıtı", PartStudy.Transient => "Geçici yük", PartStudy.Buckling => "Burkulma", PartStudy.Plastic => "Plastik", PartStudy.Creep => "Sünme", PartStudy.Topology => "Topoloji", PartStudy.RandomVibration => "Rastgele titreşim", _ => "Statik" })));
+                k => Lang.T(k switch { PartStudy.Frequency => "Frekans yanıtı", PartStudy.Transient => "Geçici yük", PartStudy.Buckling => "Burkulma", PartStudy.Plastic => "Plastik", PartStudy.Creep => "Sünme", PartStudy.Topology => "Topoloji", PartStudy.RandomVibration => "Rastgele titreşim", PartStudy.Crack => "Çatlak", _ => "Statik" })));
             if (s.Kind == PartStudy.Static)
             {
                 // [fem-buyuk] its rotations followed, its stress the deformed part's
@@ -190,6 +196,7 @@ namespace RobotWin.Studio.Pages
             if (s.Kind == PartStudy.Creep) CreepFields(s);   // [sunme] Pages/ModelPage.Creep.cs
             if (s.Kind == PartStudy.Topology) TopologyFields(s);   // [topoloji] Pages/ModelPage.Topology.cs
             if (s.Kind == PartStudy.RandomVibration) RandomFields(s);   // [yorulma-omur] Pages/ModelPage.RandomVibration.cs
+            if (s.Kind == PartStudy.Crack) CrackFields(o, s);   // [kirilma-mekanigi] Pages/ModelPage.Crack.cs
 
             // material
             _study.Children.Add(Overline(Lang.T("Malzeme")));
@@ -300,13 +307,16 @@ namespace RobotWin.Studio.Pages
                     else StudyEdit(kind == StudyLoad.Pressure ? "basınç" : "kuvvet", st => st.Loads.Add(new StudyLoad { Faces = faces, Kind = kind, Magnitude = kind == StudyLoad.Pressure ? 100_000 : 10 }));
                 }
 
-                _study.Children.Add(Buttons(
-                    Button(Lang.T("+ Kuvvet"), (_, _) => AddLoad(StudyLoad.Force)),
-                    Button(Lang.T("+ Basınç"), (_, _) => AddLoad(StudyLoad.Pressure)),
-                    Button(Lang.T("+ Sıcaklık"), (_, _) => AddLoad("sıcaklık"))));
-                var gravity = new CheckBox { Style = (Style)FindResource("Switch"), Content = Lang.T("Yerçekimi (parçanın kendi ağırlığı)"), IsChecked = s.Gravity, Margin = new Thickness(0, 4, 0, 0) };
-                gravity.Click += (_, _) => StudyEdit("yerçekimi", st => st.Gravity = gravity.IsChecked == true);
-                _study.Children.Add(gravity);
+                bool cracked = s.Kind == PartStudy.Crack;   // [kirilma-mekanigi] forces and pressures alone
+                var add = new List<UIElement> { Button(Lang.T("+ Kuvvet"), (_, _) => AddLoad(StudyLoad.Force)), Button(Lang.T("+ Basınç"), (_, _) => AddLoad(StudyLoad.Pressure)) };
+                if (!cracked) add.Add(Button(Lang.T("+ Sıcaklık"), (_, _) => AddLoad("sıcaklık")));
+                _study.Children.Add(Buttons(add.ToArray()));
+                if (!cracked || s.Gravity)
+                {
+                    var gravity = new CheckBox { Style = (Style)FindResource("Switch"), Content = Lang.T("Yerçekimi (parçanın kendi ağırlığı)"), IsChecked = s.Gravity, Margin = new Thickness(0, 4, 0, 0) };
+                    gravity.Click += (_, _) => StudyEdit("yerçekimi", st => st.Gravity = gravity.IsChecked == true);
+                    _study.Children.Add(gravity);
+                }
             }
 
             // mesh
@@ -651,7 +661,8 @@ namespace RobotWin.Studio.Pages
             if (r.Kind != PartStudy.Static && r.Modes.Length > 0 && !shaken) DynamicResults(r);
             if (r.Kind == PartStudy.Creep) CreepResults(r);   // [sunme] Pages/ModelPage.Creep.cs
             if (r.Kind == PartStudy.Topology) TopologyResults(r);   // [topoloji] Pages/ModelPage.Topology.cs
-            _study.Children.Add(Overline(Lang.T(r.Kind is PartStudy.Static or PartStudy.Plastic or PartStudy.Creep or PartStudy.Topology or PartStudy.RandomVibration ? "Sonuçlar" : "Yük dururken")));
+            if (r.Kind == PartStudy.Crack) CrackResults(r);   // [kirilma-mekanigi] Pages/ModelPage.Crack.cs
+            _study.Children.Add(Overline(Lang.T(r.Kind is PartStudy.Static or PartStudy.Plastic or PartStudy.Creep or PartStudy.Topology or PartStudy.RandomVibration or PartStudy.Crack ? "Sonuçlar" : "Yük dururken")));
             var plots = new WrapPanel();
             bool kept = r.PermanentDisplacement.Length == r.Displacement.Length && r.Displacement.Length > 0;   // [fem-plastik]
             if (!kept && _plot is "set" or "residual") _plot = "mises";
@@ -666,6 +677,13 @@ namespace RobotWin.Studio.Pages
             if (r.Density.Length == r.Nodes.Length && r.Nodes.Length > 0) chips.Insert(0, ("density", "Yoğunluk"));   // [topoloji]
             else if (_plot == "density") _plot = "mises";
             if (_plot == "mode" && _mode >= r.ModeShapes.Count) _plot = "mises";
+            if (r.Kind == PartStudy.Crack)
+            {
+                // [kirilma-mekanigi] the cracked part's field under the loads: no life map (the crack's growth is its life)
+                chips.RemoveAll(x => x.Item1 == "life");
+                if (_plot == "life") _plot = "mises";
+            }
+
             if (shaken)
             {
                 // [yorulma-omur] the RMS stress, the safety against its 3σ peak and the life in hours (no displacement: it shakes)
@@ -693,7 +711,8 @@ namespace RobotWin.Studio.Pages
             else
                 _study.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(("En yüksek von Mises", Stress(r.MaxVonMises)), ("Von Mises, %98", Stress(r.P98)),
                     ("En büyük yer değiştirme", Disp(r.MaxDisplacement)), ("En düşük emniyet katsayısı", r.MinSafetyFactor.ToString("0.##", CultureInfo.CurrentCulture))));
-            if (r.MinSafetyFactor < 1) _study.Children.Add(Colored(Lang.T("Emniyet katsayısı 1'in altında: parça bu yükte akar (kalıcı şekil değiştirir)."), "B.Danger"));
+            // [kirilma-mekanigi] at a crack's tip the stress is singular and past the yield by its nature: the crack's K is its verdict
+            if (r.MinSafetyFactor < 1 && r.Kind != PartStudy.Crack) _study.Children.Add(Colored(Lang.T("Emniyet katsayısı 1'in altında: parça bu yükte akar (kalıcı şekil değiştirir)."), "B.Danger"));
             if (kept)
                 _study.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(("En büyük kalıcı şekil", Disp(r.MaxPermanentDisplacement)), ("En yüksek artık gerilme", Stress(r.MaxResidualVonMises)),
                     ("En büyük plastik şekil değiştirme", Lang.Percent(r.MaxPlasticStrain * 100, "0.###"))));
@@ -754,13 +773,15 @@ namespace RobotWin.Studio.Pages
 
             // reliability: how far to trust it
             _study.Children.Add(Overline(Lang.T("Güvenilirlik")));
-            // [yorulma-omur] a shaken part has no loaded nodes: its held faces are where it is shaken
-            _study.Children.Add(Pcb.PcbForms.Caption(shaken ? Lang.T($"Ağ: {r.Elements} eleman (T10), eleman boyu {r.ElementSize * 1000:0.##} mm")
+            // [yorulma-omur] a shaken part has no loaded nodes (its held faces are where it is shaken); [kirilma-mekanigi] a cracked
+            // part is meshed and solved by the crack's own run, which counts neither
+            bool ownSolve = shaken || r.Kind == PartStudy.Crack;
+            _study.Children.Add(Pcb.PcbForms.Caption(ownSolve ? Lang.T($"Ağ: {r.Elements} eleman (T10), eleman boyu {r.ElementSize * 1000:0.##} mm")
                 : Lang.T($"Ağ: {r.Elements} eleman (T10), eleman boyu {r.ElementSize * 1000:0.##} mm · {r.FixedNodes} düğüm sabit, {r.LoadedNodes} düğüm yüklü"), 0));
-            if (!shaken) _study.Children.Add(Pcb.PcbForms.Caption(Lang.T($"Çözücü: {r.Iterations} yineleme, bağıl artık {r.Residual:0.#e0} · toplam yük {r.TotalLoad:0.###} N"), 2));
+            if (!ownSolve) _study.Children.Add(Pcb.PcbForms.Caption(Lang.T($"Çözücü: {r.Iterations} yineleme, bağıl artık {r.Residual:0.#e0} · toplam yük {r.TotalLoad:0.###} N"), 2));
             if (double.IsNaN(r.MeshGci))
             {
-                if (!shaken) _study.Children.Add(Pcb.PcbForms.Caption(Lang.T("Ağ yakınsaması denetlenmedi (Ağ altındaki kutu)."), 2));
+                if (!ownSolve) _study.Children.Add(Pcb.PcbForms.Caption(Lang.T("Ağ yakınsaması denetlenmedi (Ağ altındaki kutu)."), 2));
             }
             else
             {
@@ -851,6 +872,19 @@ namespace RobotWin.Studio.Pages
             var study = new PartStudy { ObjectId = o.Id, Material = "ÇELİK", ElementSize = kind == PartStudy.Static ? 2.5 : 4, MeshCheck = kind == PartStudy.Static, Kind = kind };
             study.Fixtures.Add(new StudyFixture { Faces = { root } });
             study.Loads.Add(new StudyLoad { Faces = { tip }, Magnitude = plot == "life" ? 360 : kind == PartStudy.Plastic ? 500 : large ? 600 : 100 });
+            if (kind == PartStudy.Crack)
+            {
+                // [kirilma-mekanigi] a 2 mm crack on the top 10 mm from the root, K_IC 50 MPa√m, 300 N swung from nothing (it grows)
+                var bb = bar.Bounds;
+                study.Loads[0].Magnitude = 300;
+                study.CrackSetup = new StudyCrack
+                {
+                    Point = new[] { bb.Min.X + 10, (bb.Min.Y + bb.Max.Y) / 2, bb.Max.Z }, Normal = new[] { 1.0, 0, 0 }, Front = new[] { 0, 1.0, 0 },
+                    LengthMm = 2, ToughnessMpa = 50, DeltaForce = 300,
+                };
+                study.ElementSize = 2;
+            }
+
             if (kind == PartStudy.RandomVibration)
             {
                 // [yorulma-omur] the GEVS level along Z, twenty times its density (63 g rms): a life map with lives on it
