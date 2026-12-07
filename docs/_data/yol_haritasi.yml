@@ -5323,9 +5323,9 @@ asamalar:
     kim: Fizik oturumu
     baglanti: gelistirici/tasarim/fizik-0.14.md
     durum: kismen
-    tarih: 2026-12-06
-    commit: e050838c
-    kanit: 'İnceleme: kafes kilidi (etkin σ 0,39σ, damla yuvarlanmıyor); Akinci eğrilik terimi kilidi çözüyor ama 14 parçacık yarıçapta yüzey dinamiği çözücünün sertliğini izliyor (Rayleigh 6,2 Hz''e karşı 20 Hz, ıslatmayan birikinti 10,6 mm''de, 5,46 beklenen); nicel kılcallık için çözücü değişikliği gerekiyor, karar kullanıcıda. Yol üstünde sıvının kendini döndürmesi düzeltildi (57152ffd)'
+    tarih: 2026-12-07
+    commit: 0e86e1fe
+    kanit: 'DFSPH (hız düzeyinde basınç) ve Akinci yüzey gerilimi, açılabilir: ağırlıksız damla salınır ve enerjisini korur (γ = 64σ''da 7,5 Hz, Rayleigh 10,9), kutudaki su konum tabanlıdaki gibi durur, defter kapanır. Kalan: γ''nın σ''ya ayarı, kipin gürültüye karışması, birikinti ve Jurin DFSPH ile.'
     not: '6 Aralık''ta yuzey-gerilim-dogrulama''dan çıktı: Test oturumunun ölçtüğü su birikintisi kapalı biçimin %26–33 altında kaldı; inceleme sıvının kendini döndürdüğü hatayı da buldu (57152ffd). sivi-karismaz ve sivi-kabarcik bu modele dayanır.'
   - id: sivi-karisim
     baslik: 'Karışan sıvılar ve derişim'
