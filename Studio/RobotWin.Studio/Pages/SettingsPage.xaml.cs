@@ -525,6 +525,8 @@ namespace RobotWin.Studio.Pages
 
                 if (o is DependencyObject d)
                 {
+                    // a setting's explanation, kept as its help text, is found by the search too
+                    if (System.Windows.Automation.AutomationProperties.GetHelpText(d) is { Length: > 0 } help) sb.Append(RobotWin.Studio.Shell.Lang.Searchable(help));
                     foreach (var child in LogicalTreeHelper.GetChildren(d)) Walk(child);
                 }
             }
@@ -540,13 +542,14 @@ namespace RobotWin.Studio.Pages
             Workspace.Current.Status = "Ayarlar kaydedildi";
         }
 
-        private FrameworkElement Help(FrameworkElement control, string? help)
+        /// <summary>
+        /// A setting's explanation is not on the page (no sentence under the control, none in a tooltip): it is the control's
+        /// help text for screen readers and the settings search, and the guide's.
+        /// </summary>
+        private static FrameworkElement Help(FrameworkElement control, string? help)
         {
-            if (help == null) return control;
-            var sp = new StackPanel();
-            sp.Children.Add(control);
-            sp.Children.Add(new TextBlock { Text = help, Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, -6, 0, 12) });
-            return sp;
+            if (help != null) System.Windows.Automation.AutomationProperties.SetHelpText(control, help);
+            return control;
         }
 
         private FrameworkElement Row(string label, FrameworkElement control)
@@ -562,17 +565,13 @@ namespace RobotWin.Studio.Pages
 
         private FrameworkElement Toggle(string label, bool value, Action<bool> set, string? help = null)
         {
-            var cb = new CheckBox { Content = label, IsChecked = value, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 0, 0, help == null ? 12 : 10) };
+            var cb = new CheckBox { Content = label, IsChecked = value, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 0, 0, 12) };
             cb.Click += (_, _) =>
             {
                 set(cb.IsChecked == true);
                 Saved();
             };
-            if (help == null) return cb;
-            var sp = new StackPanel();
-            sp.Children.Add(cb);
-            sp.Children.Add(new TextBlock { Text = help, Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(42, -6, 0, 12) });
-            return sp;
+            return Help(cb, help);
         }
 
         private FrameworkElement Choice<T>(string label, (string Text, T Value)[] options, T current, Action<T> set, string? help = null)
