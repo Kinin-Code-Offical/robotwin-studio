@@ -957,6 +957,9 @@ namespace RobotTwin.CoreSim.Sandbox
 
             foreach (var j in Joints.Where(j => j.ObjectA == root.Id || MountedOn(root.Id).Any(m => m.Id == j.ObjectA)))
             {
+                // (0, 0, 0): no anchor of its own (the joint sits at its child's place, which moved): moved, it would become one
+                // left behind at the offset, and a ball caster would turn about a point beside it
+                if (j.AnchorX == 0 && j.AnchorY == 0 && j.AnchorZ == 0) continue;
                 j.AnchorX += dx;
                 j.AnchorY += dy;
                 j.AnchorZ += dz;

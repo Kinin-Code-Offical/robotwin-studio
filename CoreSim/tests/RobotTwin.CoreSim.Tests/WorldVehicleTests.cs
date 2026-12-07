@@ -205,5 +205,44 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(wz, turn - 0.02 * Math.Abs(turn), turn + 0.02 * Math.Abs(turn));
             Assert.InRange(vx, speed - 0.003, speed + 0.003);
         }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ACarMovedOntoAGrassSlopeClimbsItOnItsBallCaster(bool strayAnchor)
+        {
+            // the car moved to the slope as an assembly (the move tool, a template's placing): its caster's joint stays at the
+            // ball, the ball carries the nose, and on short grass the motors climb 3° near their speed on asphalt (Tester, 7 Dec:
+            // the moved joint turned the ball about a point 60 mm behind it, the post dragged the turf and the car stood still)
+            var w = WorldExamples.CarDetailed(Lib);
+            var m = new TerrainMap(6, 3, 0.04, 0, 0, "grass");
+            double slope = Math.Tan(3 * Math.PI / 180);
+            m.Fill((x, y) => slope * (x + 3));
+            w.Terrain = m;
+            w.Environment.Width = 6;
+            w.Environment.Depth = 3;
+            w.Environment.Walls = false;
+            var plate = Plate(w);
+            w.MoveAssembly(plate, -2 - plate.Pose.X, 0, m.Height(-2, 0));
+            if (strayAnchor)
+            {
+                // a world saved after such a move: the caster's joint still says the old offset; its socket holds the ball by its middle
+                var j = w.Joints.First(x => w.Objects.First(o => o.Id == x.ObjectA).Shape == "sphere");
+                j.AnchorX = -2;
+            }
+
+            using var r = new WorldRunner(w, new RunnerOptions { Firmware = false });
+            var s = r.Physics!.Scene;
+            var chassis = s.Bodies.First(b => b.Id == plate.Id);
+            var ball = s.Bodies.First(b => b.EffectiveShape?.Kind == ShapeKind.Sphere && b.Id.StartsWith("O", StringComparison.Ordinal));
+            var held = chassis.Orientation.InverseRotate(ball.Position - chassis.Position);
+            r.Step(3.0);
+            Assert.True(r.TryGetBody(plate.Id, out var b3));
+            var now = chassis.Orientation.InverseRotate(ball.Position - chassis.Position);
+            _out.WriteLine($"after 3 s: {b3.Position.X + 2:F2} m up the slope at {b3.Velocity.Length:F2} m/s; the ball {(now - held).Length * 1000:F2} mm from where its joint holds it");
+            Assert.True((now - held).Length < 1e-3, $"the ball moved {(now - held).Length * 1000:F1} mm in the chassis");
+            Assert.True(b3.Velocity.Length > 0.5, $"{b3.Velocity.Length:F2} m/s");
+            Assert.True(b3.Position.X + 2 > 1.5, $"{b3.Position.X + 2:F2} m");
+        }
     }
 }
