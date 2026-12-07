@@ -1,4 +1,7 @@
 using System;
+using System.Linq;
+using RobotTwin.CoreSim.Modeling;
+using RobotTwin.CoreSim.Sandbox;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Sandbox.Radio;
 using Xunit;
@@ -120,6 +123,58 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(expected, air, 9);
             Assert.InRange(marine, air, 2);   // half its disc is blade
             Assert.Equal(1.0, wing, 9);
+        }
+
+        /// <summary>The model's own surface for its object, the box round it as its size (as the app's geometry gives a model).</summary>
+        private sealed class ModelGeometry : RobotTwin.CoreSim.Automation.IWorldGeometry
+        {
+            private readonly MeshModel _mesh;
+
+            public ModelGeometry(MeshModel mesh) => _mesh = mesh;
+
+            public WorldBodyGeometry GeometryOf(WorldObject o)
+            {
+                var b = _mesh.Bounds;
+                return new WorldBodyGeometry { Min = b.Min, Max = b.Max, Mesh = _mesh, Shape = "mesh", MassKg = 2 };
+            }
+
+            public double CableLength(WorldCable cable) => 0;
+        }
+
+        /// <summary>
+        /// [e-radyo-engel] A steel U from a model file, two plates 40 cm wide and 60 cm apart on a base: as its convex pieces it lets
+        /// a 2.4 GHz link through the gap between them (the waves bend in a little from their edges) and shadows one through a plate,
+        /// where the box round it (the shadow an imported model gets without the physics) blocks both.
+        /// </summary>
+        [Fact]
+        public void AModelShadowsWithItsPiecesNotItsBox()
+        {
+            // plates 400 mm wide, 20 mm thick, 600 mm tall, 600 mm apart (inside), on a 20 mm base; the model's frame at its base's middle
+            var u = Csg.Union(Csg.Union(
+                PrimitiveBuilder.Box(1400, 20, 20).Translate(new Vec3(0, 0, 10)),
+                PrimitiveBuilder.Box(400, 20, 600).Translate(new Vec3(-500, 0, 320))),
+                PrimitiveBuilder.Box(400, 20, 600).Translate(new Vec3(500, 0, 320))).ToMeshModel(0.001);
+            var mesh = u;
+            var world = new WorldDocument();
+            var steel = world.AddModel(mesh, "u.stl", new WorldPose(), "steel");
+            steel.IsStatic = true;
+            using var runner = new RobotTwin.CoreSim.Automation.WorldRunner(world, new RobotTwin.CoreSim.Automation.RunnerOptions { Firmware = false }, new ModelGeometry(mesh));
+            var pieces = runner.Physics!.ConvexPieces(steel.Id);
+            _out.WriteLine($"{pieces.Count} convex pieces: " + string.Join("; ", pieces.Select(x => $"centre {x.Centre.X * 1000:F0} {x.Centre.Y * 1000:F0} {x.Centre.Z * 1000:F0} mm, half {x.Half.X * 1000:F0} {x.Half.Y * 1000:F0} {x.Half.Z * 1000:F0} mm")));
+            Assert.True(pieces.Count >= 3, "the base and two posts at least");
+
+            var radio = WorldRadio.Build(world, null, runner.Library, o => runner.Physics.PoseOf(o.Id)?.Position ?? o.Pose.Position, o => runner.Physics.PoseOf(o.Id)?.Orientation ?? o.Pose.Orientation, runner.Physics);
+            var boxed = WorldRadio.Build(world, null, runner.Library);   // without the physics: the box round it
+            Assert.Equal(pieces.Count, radio.Propagation.Obstacles.Count);
+            Assert.Single(boxed.Propagation.Obstacles);
+            Vec3 a = new Vec3(0, -1, 0.35), b = new Vec3(0, 1, 0.35);   // across the gap, at the plates' middle height
+            Vec3 pa = new Vec3(-0.5, -1, 0.35), pb = new Vec3(-0.5, 1, 0.35);   // across a plate
+            double gap = radio.Propagation.ObstacleLossDb(a, b, out _), post = radio.Propagation.ObstacleLossDb(pa, pb, out _);
+            double boxGap = boxed.Propagation.ObstacleLossDb(a, b, out _);
+            _out.WriteLine($"through the gap {gap:F2} dB (its box {boxGap:F2} dB), through a plate {post:F2} dB");
+            Assert.InRange(gap, 0, 3);
+            Assert.True(boxGap > 10, "the box round the U blocks the gap: " + boxGap);
+            Assert.True(post > 10, "a plate shadows its path: " + post);
         }
     }
 }

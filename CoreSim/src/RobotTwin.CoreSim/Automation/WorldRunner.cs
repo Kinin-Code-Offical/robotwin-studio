@@ -191,7 +191,7 @@ namespace RobotTwin.CoreSim.Automation
             Radio = null;
             try
             {
-                Radio = WorldRadio.Build(World, Circuit, Library, o => Physics?.PoseOf(o.Id)?.Position ?? o.Pose.Position, o => Physics?.PoseOf(o.Id)?.Orientation ?? o.Pose.Orientation);
+                Radio = WorldRadio.Build(World, Circuit, Library, o => Physics?.PoseOf(o.Id)?.Position ?? o.Pose.Position, o => Physics?.PoseOf(o.Id)?.Orientation ?? o.Pose.Orientation, Physics);
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
             {

@@ -178,7 +178,7 @@ Yol haritasında: `deney-csv-karsilastirma` (P1).
 
 ### Radyo engelinde gerçek biçim {#e-radyo-engel}
 
-Durum: kısmen (6 Aralık). Kutu, silindir, küre ve kenar kırınımı, küçük parça hepsi tek Babinet perdesinden. Kalan: model dosyasından gelen gövde sınır kutusuyla gölgeler (dışbükey parçalarına ayrılmadı); orta yoldaki simetrik küçük engel arkasında Arago parlaklığı kalır (gerçek, nokta anten varsayımı).
+Durum: yapıldı (7 Aralık). Kutu, silindir, küre ve kenar kırınımı, küçük parça hepsi tek Babinet perdesinden; model dosyasından gelen gövde fiziğin ayırdığı dışbükey parçalarının her biriyle ayrı engel (WorldPhysics.ConvexPieces), fizik yoksa kendi yüzeyinin kutusuyla. Bulunan hata: içe aktarılan modeller (WorldObjectKind.Model) radyoda hiç gölge yapmıyordu. Doğrulama: 40 cm genişliğinde iki çelik levhalı U modelinde levhalar arasındaki boşluktan 1,46 dB, levhadan 19,20 dB; modelin tek kutusu boşluğu da 17,07 dB ile kapatıyordu. Orta yoldaki simetrik küçük engel arkasındaki Arago parlaklığı gerçek bir olgu, kalan iş değil.
 
 Yol haritasında: `e-radyo-engel` (P3). Bugün radyo engeli parçanın kutusu ve 3 cm'den küçük parçalar gölge yapmıyor.
 

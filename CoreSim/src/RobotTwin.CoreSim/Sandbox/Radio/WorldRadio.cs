@@ -75,9 +75,11 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         /// <summary>
         /// Builds the medium. <paramref name="simulator"/> (optional) lets IR LEDs sample their
         /// drive; <paramref name="position"/> overrides object positions (live 3D poses), <paramref name="orientation"/> their
-        /// turn: a moving body then shadows the radios where it is now.
+        /// turn: a moving body then shadows the radios where it is now. [e-radyo-engel] With <paramref name="physics"/> a model's
+        /// body shadows with each of its convex pieces (a hollow or L-shaped part lets the wave through its gaps), not its box.
         /// </summary>
-        public static RadioMedium Build(WorldDocument world, WorldCircuit? circuit, PartLibrary library, Func<WorldObject, Vec3>? position = null, Func<WorldObject, Quat>? orientation = null)
+        public static RadioMedium Build(WorldDocument world, WorldCircuit? circuit, PartLibrary library, Func<WorldObject, Vec3>? position = null, Func<WorldObject, Quat>? orientation = null,
+            WorldPhysics? physics = null)
         {
             var m = new RadioMedium();
             m.Propagation.Seed = RadioRandom.Hash("world:" + world.Title) ^ 0x5EED;
@@ -96,9 +98,43 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 m.Propagation.Obstacles.Add(new RadioObstacle(new Vec3(ob.X, ob.Y, ob.Height / 2), new Vec3(ob.SizeX / 2, ob.SizeY / 2, ob.Height / 2), 0, 5.0, true, "engel"));
             }
 
-            foreach (var o in world.Objects.Where(o => o.Kind == WorldObjectKind.Body))
+            foreach (var o in world.Objects.Where(o => o.Kind == WorldObjectKind.Body || o.Kind == WorldObjectKind.Model))   // [e-radyo-engel] an imported model shadows too (before, not at all)
             {
                 double loss = RadioLossDb(o);   // [shared] "steel" shadowed as plastic (2 dB) while "çelik" blocked 20
+                // [e-radyo-engel] a model split into convex pieces: each piece its own box, where the body is now; an imported
+                // model the physics has not split, the box round its own surface
+                void Piece(Vec3 centre, Vec3 half, Quat turn)
+                {
+                    var piece = new RadioObstacle(o.Pose.Position + o.Pose.Orientation.Rotate(centre), half, o.Pose.Orientation * turn, loss, true, o.Name);
+                    if (position == null || o.IsStatic)
+                    {
+                        m.Propagation.Obstacles.Add(piece);
+                        return;
+                    }
+
+                    var owner = o;
+                    m.AddMovingObstacle(piece, () =>
+                    {
+                        var q = orientation?.Invoke(owner) ?? owner.Pose.Orientation;
+                        return (position(owner) + q.Rotate(centre), q * turn);
+                    });
+                }
+
+                if (physics?.ConvexPieces(o.Id) is { Count: > 0 } pieces)
+                {
+                    foreach (var (centre, half, turn) in pieces) Piece(centre, half, turn);
+                    continue;
+                }
+
+                if (o.Kind == WorldObjectKind.Model)
+                {
+                    if (o.Mesh == null) continue;
+                    var bounds = MeshModel.FromEmbedded(o.Mesh).Bounds;
+                    if ((bounds.Max - bounds.Min).Length < 0.002) continue;
+                    Piece((bounds.Min + bounds.Max) * 0.5, (bounds.Max - bounds.Min) * 0.5, Quat.Identity);
+                    continue;
+                }
+
                 double sx = o.SizeX, sy = o.Shape == "wheel" || o.Shape == "cylinder" || o.Shape == "sphere" ? o.SizeX : o.SizeY;
                 double sz = o.Shape == "wheel" || o.Shape == "sphere" ? o.SizeX : o.SizeZ;
                 // [e-radyo-engel] a small part shadows little, by its own size beside the 12 cm wave (the diffraction gives it);
