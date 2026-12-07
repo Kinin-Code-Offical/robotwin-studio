@@ -12,11 +12,46 @@ using RobotTwin.CoreSim.Modeling;
 
 namespace RobotTwin.CoreSim.Analysis.Studies
 {
-    /// <summary>[part-study] Faces of the part that are held: every node on them stays where it is (a fixed geometry).</summary>
+    /// <summary>
+    /// [part-study] Faces of the part that are held: every node on them stays where it is along the axes held (all three a
+    /// fixed geometry; [fem-sinir-kosullari] one or two a roller, the faces sliding the other ways).
+    /// </summary>
     public sealed class StudyFixture
     {
         /// <summary>The part mesh's face indices.</summary>
         public List<int> Faces { get; set; } = new List<int>();
+
+        public bool X { get; set; } = true;
+
+        public bool Y { get; set; } = true;
+
+        public bool Z { get; set; } = true;
+
+        /// <summary>Holds every way (a fixed geometry).</summary>
+        public bool HoldsAll => X && Y && Z;
+    }
+
+    /// <summary>
+    /// [fem-sinir-kosullari] Faces resting on an elastic support: a spring under each square millimetre (a rubber pad, the
+    /// ground, a soft joint), every way or along one axis.
+    /// </summary>
+    public sealed class StudySupport
+    {
+        public List<int> Faces { get; set; } = new List<int>();
+
+        /// <summary>The support's modulus (N/mm³: newtons per millimetre of give, per square millimetre).</summary>
+        public double Stiffness { get; set; } = 1;
+
+        /// <summary>"" every way, or "x", "y", "z": along that axis only.</summary>
+        public string Axis { get; set; } = string.Empty;
+    }
+
+    /// <summary>[fem-sinir-kosullari] Faces held at a temperature (°C); the part conducts between them, its other faces insulated.</summary>
+    public sealed class StudyTemperature
+    {
+        public List<int> Faces { get; set; } = new List<int>();
+
+        public double Celsius { get; set; } = 60;
     }
 
     /// <summary>[part-study] A load on faces of the part.</summary>
@@ -59,6 +94,15 @@ namespace RobotTwin.CoreSim.Analysis.Studies
 
         public List<StudyLoad> Loads { get; set; } = new List<StudyLoad>();
 
+        /// <summary>[fem-sinir-kosullari] Faces on elastic supports.</summary>
+        public List<StudySupport> Supports { get; set; } = new List<StudySupport>();
+
+        /// <summary>[fem-sinir-kosullari] Faces held at temperatures: the part's steady temperature field and its thermal stress.</summary>
+        public List<StudyTemperature> Temperatures { get; set; } = new List<StudyTemperature>();
+
+        /// <summary>[fem-sinir-kosullari] The temperature the part is free of stress at (°C).</summary>
+        public double StressFreeTemperature { get; set; } = 20;
+
         /// <summary>The part's own weight (9.81 m/s² along −Z).</summary>
         public bool Gravity { get; set; }
 
@@ -94,9 +138,11 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         public PartStudy Clone() => new PartStudy
         {
             Name = Name, ObjectId = ObjectId, Material = Material, Gravity = Gravity, ElementSize = ElementSize, MeshCheck = MeshCheck, LargeDisplacement = LargeDisplacement,
-            Kind = Kind, Damping = Damping, Pulse = Pulse, PulseMs = PulseMs,
-            Fixtures = Fixtures.Select(f => new StudyFixture { Faces = f.Faces.ToList() }).ToList(),
+            Kind = Kind, Damping = Damping, Pulse = Pulse, PulseMs = PulseMs, StressFreeTemperature = StressFreeTemperature,
+            Fixtures = Fixtures.Select(f => new StudyFixture { Faces = f.Faces.ToList(), X = f.X, Y = f.Y, Z = f.Z }).ToList(),
             Loads = Loads.Select(l => new StudyLoad { Faces = l.Faces.ToList(), Kind = l.Kind, Magnitude = l.Magnitude, X = l.X, Y = l.Y, Z = l.Z }).ToList(),
+            Supports = Supports.Select(u => new StudySupport { Faces = u.Faces.ToList(), Stiffness = u.Stiffness, Axis = u.Axis }).ToList(),
+            Temperatures = Temperatures.Select(t => new StudyTemperature { Faces = t.Faces.ToList(), Celsius = t.Celsius }).ToList(),
         };
     }
 
@@ -213,6 +259,9 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         /// <summary>[fem-ag-iyilestirme] Each node's mesh quality (its worst element's scaled Jacobian or Jacobian ratio; 1 regular, under 0.1 poor).</summary>
         public double[] NodeQuality { get; set; } = Array.Empty<double>();
 
+        /// <summary>[fem-sinir-kosullari] Each node's temperature (°C) when faces are held at temperatures; empty otherwise.</summary>
+        public double[] Temperature { get; set; } = Array.Empty<double>();
+
         /// <summary>The fine mesh's convergence index (fraction); NaN when the mesh was not checked.</summary>
         public double MeshGci { get; set; } = double.NaN;
 
@@ -318,11 +367,21 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             var c = new StudyCheck();
             if (part.IsEmpty) c.Errors.Add("Parçanın gövdesi yok.");
             bool Valid(IEnumerable<int> faces) => faces.Any() && faces.All(f => f >= 0 && f < part.Faces.Count);
-            if (study.Fixtures.Count == 0 || study.Fixtures.All(f => f.Faces.Count == 0))
+            // [fem-sinir-kosullari] what holds it: a fixed face, a support every way, or rollers holding each axis somewhere
+            bool Holds(string axis) => study.Fixtures.Any(f => f.Faces.Count > 0 && (axis == "x" ? f.X : axis == "y" ? f.Y : f.Z)) || study.Supports.Any(u => u.Faces.Count > 0 && u.Axis == axis);
+            bool anyWay = study.Supports.Any(u => u.Faces.Count > 0 && string.IsNullOrEmpty(u.Axis) && u.Stiffness > 0);
+            var holding = study.Fixtures.Where(f => f.Faces.Count > 0 && (f.X || f.Y || f.Z)).ToList();
+            if (holding.Count == 0 && !anyWay)
                 c.Errors.Add("Sabit yüzey yok: parça yük altında serbestçe hareket eder (en az bir yüzeyi sabitleyin).");
-            else if (study.Fixtures.Any(f => !Valid(f.Faces)))
+            else if (!anyWay && !holding.Any(f => f.HoldsAll) && !(Holds("x") && Holds("y") && Holds("z")))
+                c.Errors.Add("Parça bir eksende serbest: kayar sabitlemeler her ekseni bir yerde tutmalı.");
+            if (study.Fixtures.Any(f => f.Faces.Count > 0 && !Valid(f.Faces)) || study.Supports.Any(u => !Valid(u.Faces)) || study.Temperatures.Any(t => !Valid(t.Faces)))
                 c.Errors.Add("Bir sabitlemenin yüzeyleri artık parçada yok (parça değişti): yeniden seçin.");
-            if (study.Loads.Count == 0 && !study.Gravity) c.Errors.Add("Yük yok: bir kuvvet, basınç ya da yerçekimi ekleyin.");
+            if (study.Supports.Any(u => u.Stiffness <= 0)) c.Errors.Add("Bir esnek mesnedin yatak katsayısı sıfır.");
+            bool linear = study.Kind is PartStudy.Static or PartStudy.Frequency or PartStudy.Transient && !(study.Kind == PartStudy.Static && study.LargeDisplacement);
+            if (study.Supports.Count > 0 && !linear) c.Errors.Add("Esnek mesnet yalnız statik (küçük yer değiştirme), frekans ve geçici analizde.");
+            if (study.Temperatures.Count > 0 && !(study.Kind == PartStudy.Static && !study.LargeDisplacement)) c.Errors.Add("Sıcaklık yalnız statik (küçük yer değiştirme) analizde.");
+            if (study.Loads.Count == 0 && !study.Gravity && study.Temperatures.Count == 0) c.Errors.Add("Yük yok: bir kuvvet, basınç ya da yerçekimi ekleyin.");
             foreach (var l in study.Loads)
             {
                 if (!Valid(l.Faces)) c.Errors.Add("Bir yükün yüzeyleri artık parçada yok (parça değişti): yeniden seçin.");
@@ -376,13 +435,17 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             if (mesh.UnsnappedNodes > 0) result.Notes.Add($"{mesh.UnsnappedNodes} sınır düğümü eğri yüzeye taşınamadı (basamaklı kaldı).");
             var quality = mesh.Quality();   // [fem] d5-2
             result.NodeQuality = quality.NodeQuality(mesh);   // [fem-ag-iyilestirme] the quality map
+            if (model.NodeTemperature is { } temps) result.Temperature = (double[])temps.Clone();   // [fem-sinir-kosullari]
             result.Notes.Add(quality.Summary);
             if (quality.Warning is { } poor) result.Notes.Add(poor);
             foreach (string w in check.Warnings) result.Notes.Add(w);
             result.Assumptions.Add(large
                 ? "Doğrusal elastik malzeme, büyük dönme ve küçük şekil değiştirme (Saint Venant–Kirchhoff); yükler yönlerini korur; gerilme Cauchy gerilmesidir (akma sınırının altında geçerli)."
                 : "Doğrusal elastik malzeme, küçük yer değiştirme (gerilme akma sınırının altında geçerli).");
-            result.Assumptions.Add("Sabit yüzeyler tamamen tutulur (gerçek bağlantıdan daha rijit).");
+            if (study.Fixtures.Any(f => f.Faces.Count > 0 && f.HoldsAll)) result.Assumptions.Add("Sabit yüzeyler tamamen tutulur (gerçek bağlantıdan daha rijit).");
+            if (study.Fixtures.Any(f => f.Faces.Count > 0 && !f.HoldsAll && (f.X || f.Y || f.Z))) result.Assumptions.Add("Kayar yüzeyler tutulan eksende hiç kıpırdamaz, öteki yönlerde sürtünmesiz kayar.");
+            if (study.Supports.Count > 0) result.Assumptions.Add("Esnek mesnet doğrusal yaydır: çekmede de tutar, ayrılmaz.");
+            if (study.Temperatures.Count > 0) result.Assumptions.Add("Sıcaklık kararlı iletimle dağılır; sıcaklığı verilmeyen yüzeyler yalıtılmıştır.");
             result.Assumptions.Add("Kuvvetler yüzeydeki düğümlere eşit paylaştırılır; keskin köşe ve sabitlemenin kenarı tekil tepe verir, bu yüzden %98'lik değer de yazılır.");
 
             if (study.MeshCheck && mesh.Nodes.Count <= 20000)
@@ -635,8 +698,8 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             double tol = 0.35 * tm.ElementSize;
             var boundary = tm.SurfaceNodes;
 
-            // nodes on given faces: boundary nodes within a third of an element of the faces' polygons
-            List<int> NodesOn(IEnumerable<int> faces)
+            // the faces' polygons as triangles (m)
+            List<(Vec3 A, Vec3 B, Vec3 C)> Triangles(IEnumerable<int> faces)
             {
                 var tris = new List<(Vec3 A, Vec3 B, Vec3 C)>();
                 foreach (int f in faces.Distinct())
@@ -645,6 +708,14 @@ namespace RobotTwin.CoreSim.Analysis.Studies
                     for (int k = 1; k + 1 < loop.Length; k++)
                         tris.Add((part.Vertices[loop[0]] * 0.001, part.Vertices[loop[k]] * 0.001, part.Vertices[loop[k + 1]] * 0.001));
                 }
+
+                return tris;
+            }
+
+            // nodes on given faces: boundary nodes within a third of an element of the faces' polygons
+            List<int> NodesOn(IEnumerable<int> faces)
+            {
+                var tris = Triangles(faces);
 
                 var lo = new Vec3(double.MaxValue, double.MaxValue, double.MaxValue);
                 var hi = new Vec3(double.MinValue, double.MinValue, double.MinValue);
@@ -671,12 +742,22 @@ namespace RobotTwin.CoreSim.Analysis.Studies
                 return list;
             }
 
-            var held = new HashSet<int>(study.Fixtures.SelectMany(f => NodesOn(f.Faces)));
-            if (held.Count == 0) throw new InvalidOperationException("Sabit yüzeylerde ağ düğümü bulunamadı: eleman boyunu küçültün.");
+            // [fem-sinir-kosullari] each fixture holds its axes (all three a fixed geometry, fewer a roller)
             model.FixNodes(p => false);
-            for (int i = 0; i < tm.Nodes.Count; i++)
-                if (held.Contains(i))
-                    model.Fixed[3 * i] = model.Fixed[3 * i + 1] = model.Fixed[3 * i + 2] = true;
+            var held = new HashSet<int>();
+            foreach (var fx in study.Fixtures)
+            {
+                if (fx.Faces.Count == 0 || !(fx.X || fx.Y || fx.Z)) continue;
+                foreach (int i in NodesOn(fx.Faces))
+                {
+                    held.Add(i);
+                    if (fx.X) model.Fixed[3 * i] = true;
+                    if (fx.Y) model.Fixed[3 * i + 1] = true;
+                    if (fx.Z) model.Fixed[3 * i + 2] = true;
+                }
+            }
+
+            if (held.Count == 0 && study.Supports.Count == 0) throw new InvalidOperationException("Sabit yüzeylerde ağ düğümü bulunamadı: eleman boyunu küçültün.");
             fixedNodes = held.Count;
 
             var lc = new FemLoadCase { InertiaRelief = false, Gravity = study.Gravity ? new Vec3(0, 0, -9.81) : Vec3.Zero };
@@ -713,7 +794,31 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             }
 
             loadedNodes = loaded.Count;
+            // [fem-sinir-kosullari] faces held at temperatures: the steady conduction through the part, before the
+            // stiffness is assembled (each element stiff as at its own temperature, as its thermal load is)
+            if (study.Temperatures.Count > 0)
+            {
+                var at = new Dictionary<Vec3, double>();
+                foreach (var t in study.Temperatures)
+                    foreach (int n in NodesOn(t.Faces))
+                        at[tm.Nodes[n]] = t.Celsius;
+                if (at.Count == 0) throw new InvalidOperationException("Sıcaklık verilen yüzeylerde ağ düğümü bulunamadı: eleman boyunu küçültün.");
+                model.ReferenceTemperature = study.StressFreeTemperature;
+                model.SolveTemperature(new ThermalBoundary { Held = p => at.TryGetValue(p, out double c) ? c : (double?)null });
+            }
+
             model.Assemble(cancel);
+
+            // [fem-sinir-kosullari] elastic supports: k (N/mm³ → N/m³) over the mesh's surface faces lying on the chosen ones
+            foreach (var u in study.Supports)
+            {
+                if (u.Faces.Count == 0 || u.Stiffness <= 0) continue;
+                var tris = Triangles(u.Faces);
+                Vec3? axis = u.Axis switch { "x" => Vec3.UnitX, "y" => Vec3.UnitY, "z" => Vec3.UnitZ, _ => (Vec3?)null };
+                // a mesh face lies on them when its middle does (a tenth of an element: a side face along their edge has its middle a third in)
+                model.AddSupport(m => tris.Any(t => TriangleDistance(m, t.A, t.B, t.C) <= 0.1 * tm.ElementSize), u.Stiffness * 1e9, axis);
+            }
+
             return (model, lc);
         }
     }

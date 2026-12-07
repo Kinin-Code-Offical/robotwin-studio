@@ -475,6 +475,32 @@ Yol haritasında: `fem-ag-iyilestirme`'nin arayüz parçası. Ana oturum 7 Aral�
 
 Görüntü `--fault study:quality` ile alındı. contrast, layout, frame ve token denetimleri temiz.
 
+## Yüz seçimiyle sınır koşulları {#fem-sinir-kosullari}
+
+Yol haritasında: `fem-ag-iyilestirme`'nin arayüz parçası; yol haritasının sözü "kullanıcının tanımladığı sınır koşulları (yer değiştirme, basınç, yay, sıcaklık)".
+
+**Var olan.** Dayanım analizinde seçili yüzler tamamen sabitlenebiliyor, kuvvet ve basınç yüklenebiliyor. Çözücüde esnek mesnet (`ElasticModel.AddSupport`, yüzey başına yay), eksen eksen tutma (`FixNodes(x, y, z)`) ve sıcaklık alanından ısıl gerilme (`SolveTemperature`, `NodeTemperature`) zaten var; analiz bunları kullanamıyordu.
+
+**Karar.**
+
+- **Kayar sabitleme:** bir sabitlemenin tuttuğu eksenler seçilir (X, Y, Z ya da ikisi). Hepsi tutulursa sabit, biri ya da ikisi tutulursa yüz diğer yönlerde kayar (silindir mesnet, simetri düzlemi). Tutulan yönde yer değiştirme sıfırdır.
+- **Esnek mesnet:** seçili yüzler yatak katsayısı k (N/mm³, birim alan başına yay) ile tutulur: her yöne ya da yalnız X, Y ya da Z boyunca. Kauçuk takoz, zemin, yumuşak bağlantı. Statik (küçük yer değiştirme), frekans ve geçici analizde; burkulma, plastik ve büyük yer değiştirme kendi teğet rijitliğini kurduğu için orada kullanılmaz (ön denetim hatası).
+- **Sıcaklık:** seçili yüzler verilen sıcaklıkta tutulur; parçanın içi kararlı iletimle ısınır, öteki yüzler yalıtılmıştır. Isıl gerilme bu alandan ve malzemenin genleşme katsayısından gelir; gerilmesiz sıcaklık çalışmayla birlikte saklanır (20 °C). Yalnız statik (küçük yer değiştirme) analizde. Sonuçlarda **Sıcaklık** çipi alanı gösterir.
+- Yalnız kayar sabitlemeler varsa her eksen bir yerde tutulmalı, yoksa ön denetim parçanın serbest kaldığını söyler. Her yöne esnek mesnet tek başına da parçayı tutar.
+- **Bırakılan:** sıfırdan farklı zorla yer değiştirme. Tutulan serbestlik derecesine değer vermek, her analiz türünde yükün sol tarafa taşınmasını (K·u_p) ve sonuçlara geri eklenmesini ister; ayrı bir iş.
+
+**Uygulama notları.**
+
+- Sıcaklık alanı rijitlik kurulmadan önce çözülür: her eleman kendi sıcaklığındaki E ile kurulur, ısıl yükü de o sıcaklıkta hesaplanır.
+- Esnek mesnet, ortası seçili yüzün üstünde (eleman boyunun onda biri içinde) kalan ağ yüzlerine uygulanır. Düğüm toleransı (eleman boyunun 0,35'i) kullanılınca kenar boyundaki yan yüzler de giriyordu; 20×20 mm'lik blok %25 sert çıktı.
+
+**Doğrulama.** `StudyBoundaryTests`:
+
+- Kayar: 100×10×10 mm çubuğun bir ucu yalnız X'te, iki yan yüzü Y ve Z'de tutulur, öteki uç 10 MPa ile çekilir. Ortada gerilme 10,000 MPa'dır.
+- Esnek mesnet: 1 N/mm³'lük takoz üstünde 20×20 mm'lik çelik bloğa 400 N; blok 1,0000 mm çöker (F/(k·A)).
+- Sıcaklık: iki ucu 20 ve 120 °C'de tutulan bakır çubukta sıcaklık doğrudan 1 mK'den az sapar. Silindir mesnetlerde eşit ısıtılan çubuk α·ΔT·L kadar uzar, gerilmez. İki ucu boyuna tutulup 20 K ısıtılan çubukta gerilme −E·α·ΔT'dir (çelik 48,32 MPa, bakır 39,54 MPa).
+- Doğrusal sıcaklık alanı yüz boyu tutulan bir çubuğu gerer: serbest şeklinde uç yüzler eğrilir. Uçları her yönde sabit 10:1 çubukta eksenel gerilme uçların daralmayı tutmasıyla %3 artar. İkisi de fizik, hata değil.
+
 ## Duran fiziğin uyuması {#fizik-uyku}
 
 Yol haritasında: `fizik-uyku`.

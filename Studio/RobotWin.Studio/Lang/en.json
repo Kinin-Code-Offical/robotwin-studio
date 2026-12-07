@@ -12116,7 +12116,23 @@
   "Geçme değişti": "Fit changed",
   "Sıkma torku (N·m)": "Tightening torque (N·m)",
   "Sıkma torku": "Tightening torque",
-  "0: vidanın ya da parçanın izin verdiği en yüksek": "0: as high as the screw or the part allows"
+  "0: vidanın ya da parçanın izin verdiği en yüksek": "0: as high as the screw or the part allows",
+  "Tutulan eksenler": "Held axes",
+  "Sertlik (N/mm³)": "Stiffness (N/mm³)",
+  "Her yön": "Every way",
+  "+ Esnek mesnet": "+ Elastic support",
+  "+ Sıcaklık": "+ Temperature",
+  "Sıcaklık (°C)": "Temperature (°C)",
+  "Gerilmesiz T (°C)": "Stress-free T (°C)",
+  "en yüksek sıcaklık": "highest temperature",
+  "Parça bir eksende serbest: kayar sabitlemeler her ekseni bir yerde tutmalı.": "The part is free along an axis: the roller fixtures must hold each axis somewhere.",
+  "Bir esnek mesnedin yatak katsayısı sıfır.": "An elastic support's modulus is zero.",
+  "Esnek mesnet yalnız statik (küçük yer değiştirme), frekans ve geçici analizde.": "Elastic supports work only in static (small displacement), frequency and transient studies.",
+  "Sıcaklık yalnız statik (küçük yer değiştirme) analizde.": "Temperatures work only in static (small displacement) studies.",
+  "Kayar yüzeyler tutulan eksende hiç kıpırdamaz, öteki yönlerde sürtünmesiz kayar.": "Roller faces do not move at all along their held axes and slide without friction the other ways.",
+  "Esnek mesnet doğrusal yaydır: çekmede de tutar, ayrılmaz.": "An elastic support is a linear spring: it holds in tension too and never lets go.",
+  "Sıcaklık kararlı iletimle dağılır; sıcaklığı verilmeyen yüzeyler yalıtılmıştır.": "The temperature spreads by steady conduction; faces without a temperature are insulated.",
+  "Sıcaklık verilen yüzeylerde ağ düğümü bulunamadı: eleman boyunu küçültün.": "No mesh nodes on the faces given a temperature: make the element size smaller."
  },
  "patterns": {
   "Manyetik alan: {…} çizgi, en güçlü {…}": "Magnetic field: {0} lines, strongest {1}",
@@ -16337,6 +16353,9 @@
   "{…}: FMU'nun süreci çöktü, FMU durdu ({…})": "{0}: the FMU's process crashed and the FMU stopped ({1})",
   "Gürültü: {…} rms": "Noise: {0} rms",
   "Girişe göre: {…} rms": "Input-referred: {0} rms",
-  "{…}: %{…}": "{0}: {1} %"
+  "{…}: %{…}": "{0}: {1} %",
+  "Kayar · {…} yüz": "Roller · {0} faces",
+  "Esnek mesnet · {…} yüz": "Elastic support · {0} faces",
+  "Sıcaklık · {…} yüz": "Temperature · {0} faces"
  }
 }
