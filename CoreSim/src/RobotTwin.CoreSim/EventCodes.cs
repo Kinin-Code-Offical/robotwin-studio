@@ -237,6 +237,7 @@ namespace RobotTwin.CoreSim
             [BoltSeparating] = "The pull along a screwed joint's screws passed what their preload holds closed, n·F_V/(1 − Φ): the joint opens and the screws carry the whole load; the value is the pull in N.",
             [FlexFatigue] = "A flexible body's fibre reached its fatigue life: its stress counted by rainflow as the body moved, each cycle on the material's S-N line (Goodman for a pulling mean), Miner's sum one; the value is the sum.",
             [GearToothFatigue] = "A gear's tooth cracked at its root by bending fatigue (Lewis's root stress on the material's S-N line, Miner's sum reached one); the value is the gear's revolutions.",
+            [ScriptIsolationFailed] = "A world's C# scripts were to run in a protected process of their own, which could not be started, so they do not run; the message says why.",
             [BearingOverloaded] = "A rolling bearing carried a static load over its static rating C0 (ISO 76): its raceways dent; the value is the load in N.",
             [IgniterFired] = "A motor's igniter fired.",
             [GrainIgnited] = "A motor's propellant grain caught fire.",
