@@ -65,26 +65,35 @@ namespace RobotTwin.CoreSim.Mechanics
         /// its sinkage, rolling resistance and traction on the loose layers under it; they settle with
         /// <see cref="SoilSettleTime"/> so contact and soil do not chase each other.
         /// </summary>
+        /// <summary>
+        /// [e-toprak] After each substep: its ground contacts' impulses added to each body's (and their points, weighted). The
+        /// soil reads the step's whole impulse over the step, the load the body put on it on average: the last substep's
+        /// alone read a body bouncing on its rut at its blows (40–50 N on a 15 N wheel) and sank it to the sinkage's cap.
+        /// </summary>
+        private void AccumulateSoilLoad()
+        {
+            if (Terrain is not TerrainSurface ts || !ts.HasLooseGround) return;
+            var load = _soilLoad;
+            for (int i = 0; i < _contactCount; i++)
+            {
+                ref var c = ref _contacts[i];
+                if (c.B >= 0 || c.Pn <= 0) continue;
+                var p = _state[c.SA].X + c.RA;   // [weld] RA is from the solver body's centre
+                load[c.A] = load.TryGetValue(c.A, out var prev) ? (prev.N + c.Pn, prev.P + p * c.Pn) : (c.Pn, p * c.Pn);
+            }
+        }
+
         private void UpdateSoil(double dt)
         {
             if (Terrain is not TerrainSurface ts || !ts.HasLooseGround)
             {
                 if (_soil.Count > 0) _soil.Clear();
+                _soilLoad.Clear();
                 return;
             }
 
             foreach (var st in _soil.Values) st.Active = false;
-            var load = _soilLoad;
-            load.Clear();
-            double h = _h > 0 ? _h : dt;
-            for (int i = 0; i < _contactCount; i++)
-            {
-                ref var c = ref _contacts[i];
-                if (c.B >= 0 || c.Pn <= 0) continue;
-                double n = c.Pn / h;
-                var p = _state[c.SA].X + c.RA;   // [weld] RA is from the solver body's centre
-                load[c.A] = load.TryGetValue(c.A, out var prev) ? (prev.N + n, prev.P + p * n) : (n, p * n);
-            }
+            var load = _soilLoad;   // the step's impulses (AccumulateSoilLoad): over the step, the mean force
 
             double k = Math.Min(1, dt / Math.Max(1e-4, SoilSettleTime));
             foreach (var kv in load)
@@ -92,7 +101,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 var body = Bodies[kv.Key];
                 var shape = body.EffectiveShape;
                 if (shape == null || body.Tag is "soil") continue;   // [e-toprak] a clump of the soil is the soil: it neither sinks nor digs
-                var at = kv.Value.P / kv.Value.N;
+                var at = kv.Value.P / kv.Value.N;   // the impulses' middle
                 double radius = 0, width = 0, area = 0;
                 Vec3 along = Vec3.UnitX;   // [e-toprak] the footprint's long side (horizontal), and its half sides
                 double halfU = 0, halfV = 0;
@@ -148,16 +157,18 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
                 }
 
-                // Slip of a round body: speed of its contact point relative to its travel.
+                // Slip of a round body: speed of its contact point along the ground relative to its travel (its sinking into the
+                // ground is not slip: counted, a wheel settling on sand at 0.1 m/s sank as one spinning, 13 % past Bekker)
                 double slip = 0;
                 if (radius > 0)
                 {
                     var vc = body.PointVelocity(at);
+                    vc -= down * vc.Dot(down);
                     double travel = Math.Max(0.05, Math.Max(body.Velocity.Length, body.AngularVelocity.Length * radius));
                     slip = Math.Min(1, vc.Length / travel);
                 }
 
-                double carried = kv.Value.N;
+                double carried = kv.Value.N / dt;
                 if (ts.Map.Run != null)
                 {
                     // [e-toprak] with a run the ground keeps its ruts: they follow the settled load, not each substep's
@@ -166,14 +177,28 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 if (!ts.BodySoil(at.X, at.Y, carried, radius, width, area, slip, out double sink, out double rolling, out double traction)) continue;
+                double gained = 0;   // how much deeper the rut went under the body this step
                 if (ts.Map.Run is { } run)
                 {
                     // [e-toprak] the soil stays pressed: the ground under the footprint goes down to the sinkage (a rut), and the
                     // body sinks only past what is already pressed there (a second pass with the same load does not sink again)
                     double reach = radius > 0 ? 0.5 * Math.Max(width, SoilModel.ContactLength(radius, sink)) : 0.5 * Math.Sqrt(Math.Max(1e-6, area));
-                    var moved = run.Press(at.X, at.Y, reach, sink, 1);   // soil gives way as the load comes: a rolling wheel leaves its full rut
+                    // the soil gives way under the body as the body comes down, not ahead of it: pressed straight to the load's
+                    // whole sinkage the ground dropped from under a wheel set on it (9.5 mm in 17 ms on damp sand), which fell
+                    // into its rut, was thrown up off its floor, and stopped wherever the bouncing left it (13 or 33 mm from
+                    // starts 0.1 µm apart); pressed down to the body's lowest point it took the contact's own give from under
+                    // it each step. The rut takes only the sinking the body has been let into (its contact's soil allowance,
+                    // which settles over SoilSettleTime), and the allowance gives it up (below): the floor the body stands on
+                    // goes down only as the soil gives way. A rolling wheel still leaves its rut
+                    // a round body presses its footprint under its middle, not where its load leans: centred on the load's
+                    // point, the side a wheel leant on went deeper, it tipped further onto that edge and rocked from tread edge
+                    // to tread edge, each swing pressing the rut on (14.8 mm of Bekker's became 13–17 by where it started)
+                    var centre = radius > 0 ? body.Position + down * radius : at;
+                    double was = ts.PressedAt(centre.X, centre.Y), allowed = _soil.TryGetValue(body, out var before) ? before.Sink : 0;
+                    var moved = run.Press(centre.X, centre.Y, reach, Math.Min(sink, was + allowed), 1);
                     if (moved.C1 >= moved.C0) ts.Map.NotifyChanged(moved.C0, moved.R0, moved.C1, moved.R1, true, false);
-                    sink = Math.Max(0, sink - ts.PressedAt(at.X, at.Y));
+                    gained = Math.Max(0, ts.PressedAt(centre.X, centre.Y) - was);
+                    sink = Math.Max(0, sink - ts.PressedAt(centre.X, centre.Y));
                     // a flat footprint pressing past what the soil bears digs in (PhysicsScene.Soil.cs)
                     if (radius <= 0) DigUnder(body, ts, run, at, carried, area, width, along, halfU, halfV, dt);
                 }
@@ -185,6 +210,10 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 st.Load = carried;
+                // what the rut took is no longer to sink past it: the floor the body stands on stays where it was (else it
+                // dropped by the rut's step each step, the body fell onto it, and the blows, 100–400 N on a 15 N wheel,
+                // pressed the rut to the sinkage's cap)
+                st.Sink = Math.Max(0, st.Sink - gained);
                 st.Sink += (sink - st.Sink) * k;
                 st.Rolling += (rolling - st.Rolling) * k;
                 st.Traction += (traction - st.Traction) * k;
@@ -192,6 +221,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 st.Y = at.Y;
                 st.Active = true;
             }
+
+            load.Clear();   // the next step gathers its own
 
             if (ts.Map.Run is { } settling) SettleSoil(ts, settling, dt);   // [e-toprak] clumps rejoin the ground, heaps slide
 

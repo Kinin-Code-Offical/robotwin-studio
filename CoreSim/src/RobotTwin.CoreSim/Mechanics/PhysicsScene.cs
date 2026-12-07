@@ -1168,6 +1168,7 @@ namespace RobotTwin.CoreSim.Mechanics
             FinishJoints(h);
             FinishCouplings(h);
             PhaseTimes.Finish += Lap();
+            AccumulateSoilLoad();   // [e-toprak] Mechanics/PhysicsScene.Terrain.cs
             Time += h;
         }
 

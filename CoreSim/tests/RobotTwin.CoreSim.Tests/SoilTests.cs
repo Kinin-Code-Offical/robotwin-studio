@@ -26,9 +26,10 @@ namespace RobotTwin.CoreSim.Tests
             return (m, run, new PhysicsScene { Terrain = new TerrainSurface(m), AirDensity = 0 });
         }
 
-        private static SceneBody Wheel(PhysicsScene s, double x, double r, double width, double mass)
+        private static SceneBody Wheel(PhysicsScene s, double x, double r, double width, double mass, int nudge = 0)
         {
-            var wheel = SceneBody.Cylinder("w", r, width, mass, new Vec3(x, 0, r), "rubber");
+            // [e-toprak] nudged k·0.1 µm along x and 0.3·k·0.1 µm up: a result that hangs on where it starts is chaos, not physics
+            var wheel = SceneBody.Cylinder("w", r, width, mass, new Vec3(x + nudge * 1e-7, 0, r + 0.3 * nudge * 1e-7), "rubber");
             wheel.Orientation = Quat.FromAxisAngle(Vec3.UnitX, Math.PI / 2);
             return s.AddBody(wheel);
         }
@@ -42,21 +43,31 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
+        /// <summary>The sinkage (m) of a 1.5 kg, 100 × 40 mm wheel set on a layer, after 1.5 s, from a start nudged by <paramref name="nudge"/>.</summary>
+        private static (double Total, double Rut, TerrainMap Map) Settle(string layer, int nudge)
+        {
+            const double r = 0.05, b = 0.04, mass = 1.5;
+            var (m, run, s) = Ground(layer);
+            var wheel = Wheel(s, 0, r, b, mass, nudge);
+            Run(s, 1.5);
+            // from the sand's first surface (z = 0) to the wheel's bottom: the rut the ground took and what the wheel sank past it
+            return (r - wheel.Position.Z, -run.At(run.Offset, wheel.Position.X, 0), m);
+        }
+
         [Fact]
         public void AWheelStandingOnDrySandSinksAsBekkerSays()
         {
-            const double r = 0.05, b = 0.04, mass = 1.5;
-            var (m, run, s) = Ground("sand");
-            var wheel = Wheel(s, 0, r, b, mass);
-            Run(s, 1.5);
-            // from the sand's first surface (z = 0) to the wheel's bottom: the rut the ground took and what the wheel sank past it
-            double total = r - wheel.Position.Z;
-            double rut = -run.At(run.Offset, 0, 0);
-            double expected = TerrainLayers.Find("sand")!.SoilAt(0.03)!.Value.Sinkage(mass * G, r, b);
-            _out.WriteLine($"1.5 kg on a 100 × 40 mm wheel: sinks {total * 1000:F2} mm (rut {rut * 1000:F2} mm), Bekker {expected * 1000:F2} mm");
-            Assert.InRange(total, expected * 0.9, expected * 1.1);
-            Assert.True(rut > 0.6 * expected, "most of the sinkage is in the ground: a rut the wheel stands in");
-            Assert.Equal(0f, m.Heights.Max(h => Math.Abs(h)));   // the map itself is untouched
+            // eight starts 0.1 µm apart, each within Bekker's 10 % (Linux CI, 7 Dec: the soil pressed ahead of the wheel and under
+            // whichever tread edge it leant on, and the same wheel sank anywhere from 0.91 to 1.17 of Bekker's, on damp sand to 2.7×)
+            double expected = TerrainLayers.Find("sand")!.SoilAt(0)!.Value.Sinkage(1.5 * G, 0.05, 0.04);
+            for (int k = 0; k < 8; k++)
+            {
+                var (total, rut, m) = Settle("sand", k);
+                _out.WriteLine($"start {k}: 1.5 kg on a 100 × 40 mm wheel sinks {total * 1000:F2} mm (rut {rut * 1000:F2} mm), Bekker {expected * 1000:F2} mm");
+                Assert.InRange(total, expected * 0.9, expected * 1.1);
+                Assert.True(rut > 0.6 * expected, "most of the sinkage is in the ground: a rut the wheel stands in");
+                Assert.Equal(0f, m.Heights.Max(h => Math.Abs(h)));   // the map itself is untouched
+            }
         }
 
         [Fact]
@@ -107,17 +118,12 @@ namespace RobotTwin.CoreSim.Tests
         [Fact]
         public void DampSandUnderTheWheelSinksLessThanDry()
         {
-            double Sink(string layer)
-            {
-                var (_, _, s) = Ground(layer);
-                var wheel = Wheel(s, 0, 0.05, 0.04, 1.5);
-                Run(s, 1.5);
-                return 0.05 - wheel.Position.Z;
-            }
-
-            double dry = Sink("sand"), damp = Sink("wet-sand");
-            _out.WriteLine($"the same wheel: dry sand {dry * 1000:F2} mm, damp sand {damp * 1000:F2} mm");
-            Assert.True(damp < dry);
+            // Bekker puts damp sand 1.8 % under dry for this wheel, less than a start's scatter (±3 %): the means of eight starts
+            var dry = Enumerable.Range(0, 8).Select(k => Settle("sand", k).Total).ToArray();
+            var damp = Enumerable.Range(0, 8).Select(k => Settle("wet-sand", k).Total).ToArray();
+            _out.WriteLine($"the same wheel: dry sand {dry.Average() * 1000:F2} mm ({dry.Min() * 1000:F2}–{dry.Max() * 1000:F2}), damp sand {damp.Average() * 1000:F2} mm ({damp.Min() * 1000:F2}–{damp.Max() * 1000:F2})");
+            Assert.True(damp.Average() < dry.Average());
+            Assert.True(damp.Max() < 1.1 * TerrainLayers.Find("wet-sand")!.SoilAt(0.15)!.Value.Sinkage(1.5 * G, 0.05, 0.04), "no second, deeper state");
         }
 
         [Fact]
