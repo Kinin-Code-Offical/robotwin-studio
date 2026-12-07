@@ -50,6 +50,9 @@ namespace RobotTwin.CoreSim.Analysis.Fem
 
         public double[] Displacement { get; private set; } = Array.Empty<double>();
 
+        /// <summary>The last solve: its nodal stress less what the creep strain carries, its von Mises and extremes.</summary>
+        public FemSolution? Solution { get; private set; }
+
         public double Time { get; private set; }
 
         public int Steps { get; private set; }
@@ -67,7 +70,8 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         {
             var f = (double[])_force.Clone();
             _model.AddInitialStrainLoad(f);
-            Displacement = _model.Solve(f, _fixed).Displacement;
+            Solution = _model.Solve(f, _fixed);
+            Displacement = Solution.Displacement;
             var rule = _model.StiffnessRule;
             var strain = new double[6];
             var stress = new double[6];

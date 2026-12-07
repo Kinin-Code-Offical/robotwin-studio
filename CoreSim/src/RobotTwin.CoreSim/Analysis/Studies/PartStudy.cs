@@ -245,6 +245,40 @@ namespace RobotTwin.CoreSim.Analysis.Studies
 
         public double PeakAt { get; set; } = double.NaN;
 
+        /// <summary>
+        /// [sunme] A creep study's moments (s), t = 0 (the elastic answer) first, then spaced evenly in log time up to the
+        /// study's duration (or where it stopped); empty for the other kinds.
+        /// </summary>
+        public double[] CreepTimes { get; set; } = Array.Empty<double>();
+
+        /// <summary>[sunme] At each of <see cref="CreepTimes"/>: the displacement (3 a node, m).</summary>
+        public List<double[]> CreepDisplacement { get; set; } = new List<double[]>();
+
+        /// <summary>[sunme] At each of <see cref="CreepTimes"/>: the von Mises stress as it relaxed (a node, Pa).</summary>
+        public List<double[]> CreepVonMises { get; set; } = new List<double[]>();
+
+        /// <summary>[sunme] At each of <see cref="CreepTimes"/>: the equivalent creep strain (a node, the mean of its elements').</summary>
+        public List<double[]> CreepStrain { get; set; } = new List<double[]>();
+
+        /// <summary>[sunme] The largest equivalent creep strain at the end.</summary>
+        public double MaxCreepStrain { get; set; }
+
+        /// <summary>[sunme] How far a node has moved at a moment (index into <see cref="CreepTimes"/>, m).</summary>
+        public double CreepDisplacementAt(int frame, int node)
+        {
+            var u = CreepDisplacement[frame];
+            return Math.Sqrt(u[3 * node] * u[3 * node] + u[3 * node + 1] * u[3 * node + 1] + u[3 * node + 2] * u[3 * node + 2]);
+        }
+
+        /// <summary>[sunme] A node's displacement (m) at each of <see cref="CreepTimes"/>: the node–time curve.</summary>
+        public double[] DisplacementHistory(int node) => Enumerable.Range(0, CreepDisplacement.Count).Select(k => CreepDisplacementAt(k, node)).ToArray();
+
+        /// <summary>[sunme] A node's von Mises stress (Pa) at each of <see cref="CreepTimes"/>.</summary>
+        public double[] StressHistory(int node) => CreepVonMises.Select(v => v[node]).ToArray();
+
+        /// <summary>[sunme] A node's equivalent creep strain at each of <see cref="CreepTimes"/>.</summary>
+        public double[] CreepStrainHistory(int node) => CreepStrain.Select(v => v[node]).ToArray();
+
         public string Material { get; set; } = string.Empty;
         public double Yield { get; set; }
 
@@ -419,11 +453,13 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             return c;
         }
 
-        public static PartStudyResult Run(PolyMesh part, PartStudy study, CancellationToken cancel = default, Action<string>? progress = null)
+        /// <param name="fraction">[sunme] How far a creep study has gone in its time (0–1).</param>
+        public static PartStudyResult Run(PolyMesh part, PartStudy study, CancellationToken cancel = default, Action<string>? progress = null, Action<double>? fraction = null)
         {
             var check = Check(part, study);
             if (!check.Ready) throw new InvalidOperationException(check.Errors[0]);
             var mat = StructuralMaterial.For(study.Material);
+            if (study.Kind == PartStudy.Creep) mat = mat.AtTemperature(study.CreepLaw!.Celsius);   // [sunme] stiffness and strength where it creeps
             var result = new PartStudyResult { Material = mat.Name, Yield = mat.Yield };
             var tri = part.ToMeshModel(0.001);   // mm → m
             var solid = new MeshSolid(tri, Vec3.Zero);
@@ -494,6 +530,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             if (study.Kind == PartStudy.Frequency || study.Kind == PartStudy.Transient) Dynamic(study, model, loadCase, sol, result, cancel, progress);
             if (study.Kind == PartStudy.Buckling) Buckle(model, loadCase, result, cancel, progress);
             if (study.Kind == PartStudy.Plastic) PastYield(model, loadCase, result, cancel, progress);
+            if (study.Kind == PartStudy.Creep) Creeping(study, model, loadCase, result, cancel, progress, fraction);
             return result;
         }
 
@@ -524,6 +561,94 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             result.LifeReversed = Fatigue.LifeMap(mat, stress, false);
             if (!sol.Converged) result.Notes.Add("Büyük yer değiştirme çözümü yakınsamadı: sonuçlar yaklaşık.");
         }
+
+        /// <summary>
+        /// [sunme] The study's loads held for its hours (docs/gelistirici/tasarim/sunme-calismasi.md): the part creeps by the
+        /// study's Norton–Bailey law at its temperature (Analysis/Fem/CreepFem.cs), its stresses relaxing; the answer kept at
+        /// t = 0 and at <see cref="StudyCreep.Frames"/> moments spaced evenly in log time from a thousandth of the duration
+        /// (primary creep is fast at first). The last moment's fields become the result's own.
+        /// </summary>
+        private static void Creeping(PartStudy study, ElasticModel model, FemLoadCase loadCase, PartStudyResult result, CancellationToken cancel, Action<string>? progress, Action<double>? fraction)
+        {
+            progress?.Invoke("sünme");
+            var c = study.CreepLaw!;
+            var force = model.LoadVector(loadCase, out _, out _);   // before the creep strain is set, which it would add
+            var mesh = model.Mesh;
+            int nn = mesh.Nodes.Count, ne = mesh.Elements.Count;
+            var touching = new int[nn];
+            foreach (var el in mesh.Elements)
+                foreach (int n in el)
+                    touching[n]++;
+
+            var creep = new CreepFem(model, c.Law(), force, model.Fixed, c.Kelvin);
+            try
+            {
+                var times = new List<double>();
+                void Keep()
+                {
+                    var sol = creep.Solution!;
+                    int q = creep.Equivalent.Length / Math.Max(1, ne);
+                    var strain = new double[nn];
+                    for (int e = 0; e < ne; e++)
+                    {
+                        double mean = 0;
+                        for (int k = 0; k < q; k++) mean += creep.Equivalent[q * e + k];
+                        mean /= q;
+                        foreach (int n in mesh.Elements[e]) strain[n] += mean / touching[n];
+                    }
+
+                    times.Add(creep.Time);
+                    result.CreepDisplacement.Add((double[])sol.Displacement.Clone());
+                    result.CreepVonMises.Add((double[])sol.VonMises.Clone());
+                    result.CreepStrain.Add(strain);
+                }
+
+                Keep();
+                int frames = Math.Max(1, Math.Min(200, c.Frames));
+                double total = c.Seconds, first = total / 1000;
+                bool stopped = false;
+                for (int k = 1; k <= frames && !stopped; k++)
+                {
+                    double target = frames == 1 || k == frames ? total : first * Math.Pow(1000, (k - 1) / (double)(frames - 1));
+                    double span = target - creep.Time;
+                    // in tenths, so that a cancel or the step limit is heard within a moment
+                    for (int part = 0; part < 10 && span > 0; part++)
+                    {
+                        cancel.ThrowIfCancellationRequested();
+                        creep.Advance(span / 10);
+                        fraction?.Invoke(Math.Min(1, creep.Time / total));
+                        if (creep.Steps > MaxCreepSteps)
+                        {
+                            stopped = true;
+                            break;
+                        }
+                    }
+
+                    Keep();
+                }
+
+                result.CreepTimes = times.ToArray();
+                var last = creep.Solution!;
+                result.Displacement = last.Displacement;
+                result.VonMises = last.VonMises;
+                result.MaxVonMises = last.MaxVonMises;
+                result.P98 = StressJob.P98(last.VonMises.Select(v => (float)v).ToArray());
+                result.MaxDisplacement = last.MaxDisplacement;
+                result.MinSafetyFactor = result.MaxVonMises > 0 ? result.Yield / result.MaxVonMises : double.PositiveInfinity;
+                result.MaxCreepStrain = result.CreepStrain[result.CreepStrain.Count - 1].Max();
+                result.WatchNode = Enumerable.Range(0, nn).OrderByDescending(n => result.DisplacementAt(n)).First();
+                result.Assumptions.Add("Norton–Bailey sünmesi (şekil değiştirme pekleşmesi, von Mises gerilmesiyle, Prandtl–Reuss yönünde); yükler t = 0'da konur ve sabit kalır; parça her yerde aynı sıcaklıkta ve o sıcaklıkta gerilmesizdir.");
+                if (stopped)
+                    result.Notes.Add(string.Format(CultureInfo.CurrentCulture, "Sünme {0} adımda durdu: {1:0.##} saate gelindi.", creep.Steps, creep.Time / 3600));
+            }
+            finally
+            {
+                model.InitialStrain = null;
+            }
+        }
+
+        /// <summary>[sunme] The most steps a creep study takes before it stops and says so.</summary>
+        public const int MaxCreepSteps = 200000;
 
         private static void PastYield(ElasticModel model, FemLoadCase loadCase, PartStudyResult result, CancellationToken cancel, Action<string>? progress)
         {
