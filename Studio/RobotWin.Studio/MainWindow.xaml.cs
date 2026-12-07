@@ -272,6 +272,10 @@ namespace RobotWin.Studio
                     e.Handled = true;
                 }
             };
+            // a menu's command that builds its row again (delete, remove, fold) left the keyboard nowhere: Ctrl+Z did nothing
+            // until a click; the page takes the keys again
+            EventManager.RegisterClassHandler(typeof(ContextMenu), ContextMenu.ClosedEvent, new RoutedEventHandler((_, _) =>
+                Dispatcher.BeginInvoke(new Action(RefocusPage), System.Windows.Threading.DispatcherPriority.Input)));
             Grid.SetRowSpan(_palette, 3);
             Panel.SetZIndex(_palette, 1000);
             Root.Children.Add(_palette);
@@ -288,6 +292,20 @@ namespace RobotWin.Studio
             AppSettings.Changed += (_, _) => ApplyUiScale(AppSettings.Current.UiScale);
             _autosave.Tick += (_, _) => Autosave();
             _autosave.Start();
+        }
+
+        /// <summary>The page takes the keyboard when it went nowhere (its element gone, or only the window holding it).</summary>
+        private void RefocusPage()
+        {
+            if (!IsActive || PageHost.Content is not FrameworkElement page) return;
+            if (Keyboard.FocusedElement is UIElement now && now != this && now.IsVisible && PresentationSource.FromVisual(now) != null) return;
+            if (!page.Focusable)
+            {
+                page.Focusable = true;
+                page.FocusVisualStyle = null;
+            }
+
+            Keyboard.Focus(page);
         }
 
         // ================================================================ tab menu

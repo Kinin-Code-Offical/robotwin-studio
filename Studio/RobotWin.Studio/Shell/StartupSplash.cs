@@ -267,14 +267,28 @@ namespace RobotWin.Studio.Shell
                         return;
                     }
 
-                    var fade = new DoubleAnimation(0, TimeSpan.FromMilliseconds(220)) { EasingFunction = new QuadraticEase() };
-                    fade.Completed += (_, _) =>
+                    bool closed = false;
+                    void Close()
                     {
+                        if (closed) return;
+                        closed = true;
                         w.Close();
                         mainDispatcher.BeginInvoke(new Action(() => main.Activate()));
                         Dispatcher.CurrentDispatcher.InvokeShutdown();
-                    };
+                    }
+
+                    var fade = new DoubleAnimation(0, TimeSpan.FromMilliseconds(220)) { EasingFunction = new QuadraticEase() };
+                    fade.Completed += (_, _) => Close();
                     w.BeginAnimation(UIElement.OpacityProperty, fade);
+                    // a fade that never ends (its window resized or not drawn) left a topmost ghost over the studio taking its
+                    // clicks: it closes anyway
+                    var late = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) };
+                    late.Tick += (_, _) =>
+                    {
+                        late.Stop();
+                        Close();
+                    };
+                    late.Start();
                 };
                 timer.Start();
             }));

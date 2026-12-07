@@ -104,14 +104,62 @@ namespace RobotWin.Studio.Pages
                 _ => (Lang.T("projesi bulunamadı"), "fault")
             };
             bool picked = SelectedAssembly()?.Id == robot.Id;
-            TreePanel.Children.Add(TreeRow(0, Kind.Assembly, Lang.Name(robot.Name), Lang.T("Montaj") + " · " + Lang.T($"{parts.Count} parça"), true, open, null, chip,
+            var row = TreeRow(0, Kind.Assembly, Lang.Name(robot.Name), Lang.T("Montaj") + " · " + Lang.T($"{parts.Count} parça"), true, open, null, chip,
                 () => ClickTreeRow(lead.Id), () =>
                 {
                     if (!_openAssemblies.Remove(robot.Id)) _openAssemblies.Add(robot.Id);
                     BuildPalette();
-                }, picked, parts));
+                }, picked, parts);
+            row.ContextMenu = AssemblyMenu(world, robot, state, open);
+            _treeRows[key] = row;
+            row.MouseRightButtonDown += (_, e) =>
+            {
+                if (SelectedAssembly()?.Id == robot.Id) return;
+                // the whole picked, as a left click does; that builds the tree again, so the new row's menu is opened
+                ClickTreeRow(lead.Id);
+                e.Handled = true;
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (_treeRows.TryGetValue(key, out var now) && now.ContextMenu is { } m && now.IsVisible)
+                    {
+                        m.PlacementTarget = now;
+                        m.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
+                        m.IsOpen = true;
+                    }
+                }), System.Windows.Threading.DispatcherPriority.Loaded);
+            };
+            TreePanel.Children.Add(row);
             if (!open) return;
             foreach (var r in roots.OrderBy(x => Rank(x.Kind)).ThenBy(x => x.Name, StringComparer.CurrentCulture)) AddNode(r, 1, children, parent);
+        }
+
+        /// <summary>The right-click menu of a world's assembly row: its file, its link to it, the view, and taking it out.</summary>
+        private ContextMenu AssemblyMenu(WorldDocument world, WorldRobot robot, RobotLinkState state, bool open)
+        {
+            var menu = new ContextMenu();
+            menu.Items.Add(MenuEntry(open ? "Alt nesneleri gizle" : "Alt nesneleri göster", null, () =>
+            {
+                if (!_openAssemblies.Remove(robot.Id)) _openAssemblies.Add(robot.Id);
+                BuildPalette();
+            }));
+            menu.Items.Add(new Separator());
+            string? path = robot.SourcePath;
+            menu.Items.Add(MenuEntry("Montajı aç", null, () => _main.OpenFile(path!), !string.IsNullOrEmpty(path) && System.IO.File.Exists(path)));
+            menu.Items.Add(MenuEntry("Projesinden güncelle", null, () => RefreshRobots(new[] { robot }), state == RobotLinkState.SourceChanged));
+            menu.Items.Add(MenuEntry("Ekrana sığdır", "F", () => Scene.FrameCurrent()));
+            menu.Items.Add(new Separator());
+            menu.Items.Add(MenuEntry("Bağı kopar", null, () =>
+            {
+                Edit("Montajın bağı koparıldı", () => WorldRobots.Unlink(world, robot.Id));
+                Notices.Show(Lang.T($"'{robot.Name}' artık projesini izlemiyor; parçaları dünyanın kendi nesneleri"), NoticeKind.Info);
+            }));
+            menu.Items.Add(MenuEntry("Montajı kaldır", null, () =>
+            {
+                int n = 0;
+                Edit("Montaj kaldırıldı", () => n = WorldRobots.Remove(world, robot.Id));
+                if (W.ActiveDocument is { } doc) W.OfferWorldUndo(doc, Lang.T($"'{robot.Name}' kaldırıldı ({n} nesne)"));
+            }));
+            return menu;
         }
 
         /// <summary>Whether two objects are parts of one assembly put into a (non-assembly) world: what joins them is the assembly's.</summary>

@@ -129,6 +129,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **An assembly's row in a world's tree had no right-click menu:** it gives its own now (show or hide its parts, open it, update it from its project, fit it to the view, unlink, remove), the whole assembly picked as a left click does.
+- **After a menu command that rebuilt its row (remove, delete, fold) the keyboard went nowhere:** Ctrl+Z and the other keys did nothing until a click; the page takes the keys again when a menu closes.
+- **The startup splash could stay over the studio as a see-through ghost taking its clicks** when its fade did not finish (its window moved or resized while it showed): it closes anyway.
+- **The world inspector's buttons showed sentence tooltips and the render's title an icon that did nothing:** the buttons' meaning is their help text for screen readers; the icon is gone.
 - **A strength study's result goes stale when the study changes:** adding or removing a fixture or load, or switching the analysis kind, used to leave the last solve's colours and numbers up unmarked (static von Mises under a buckling study); they now come off and the panel asks for a new solve, as after a change of shape. An even temperature field (one held temperature) shows in one colour instead of speckled bands that all read the same, and clicking the mode shown again goes back to the stress
 - **A probe clipped on brings the scope into view:** a wire's "→ oscilloscope CH1" (or a click while running) put the probe on but left the scope panel folded, so nothing showed what it measured.
 - **Settings without sentences under the controls:** some 40 settings carried a line explaining them under the switch or the box; it is gone from the page and kept as the control's help text, which screen readers read and the settings search still finds ("json" finds the language).

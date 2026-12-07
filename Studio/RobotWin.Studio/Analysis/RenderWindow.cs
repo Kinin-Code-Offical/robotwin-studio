@@ -336,14 +336,7 @@ namespace RobotWin.Studio.Analysis
 
         private void BuildSettings(StackPanel left, double duration)
         {
-            var title = new StackPanel { Orientation = Orientation.Horizontal };
-            title.Children.Add(new TextBlock { Text = "Render", FontSize = 18, VerticalAlignment = VerticalAlignment.Center });
-            title.Children.Add(new RobotWin.Studio.Theme.Icon
-            {
-                Data = (Geometry)Application.Current.FindResource("I.Info"), Size = 14, Margin = new Thickness(8, 2, 0, 0), VerticalAlignment = VerticalAlignment.Center, Opacity = 0.7,
-                ToolTip = null
-            });
-            left.Children.Add(title);
+            left.Children.Add(new TextBlock { Text = "Render", FontSize = 18 });
             _duration.Text = duration.ToString("0.###", CultureInfo.InvariantCulture);
             var record = new StackPanel();
             record.Children.Add(Row("Süre (s)", _duration));

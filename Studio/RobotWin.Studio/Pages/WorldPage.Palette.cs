@@ -88,7 +88,9 @@ namespace RobotWin.Studio.Pages
 
         private Button Action(string text, Action click, string? tip = null, bool primary = false)
         {
-            var b = new Button { Content = text, Margin = new Thickness(0, 0, 0, 6), HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(10, 6, 10, 6), ToolTip = tip };
+            // the button says what it does; what more there is to say goes to screen readers, not a sentence in a tooltip
+            var b = new Button { Content = text, Margin = new Thickness(0, 0, 0, 6), HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(10, 6, 10, 6) };
+            if (!string.IsNullOrEmpty(tip)) System.Windows.Automation.AutomationProperties.SetHelpText(b, tip);
             if (primary) b.Style = (Style)FindResource("Btn.Primary");
             b.Click += (_, _) => click();
             return b;
