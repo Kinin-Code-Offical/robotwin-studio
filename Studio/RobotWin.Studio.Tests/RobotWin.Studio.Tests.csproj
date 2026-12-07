@@ -7,6 +7,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
@@ -14,6 +15,9 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.5.1" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
+    <!-- [per-gpu] the app's GPU device, to run the core's kernels against its CPU path (Direct3D 11 on Windows, WARP without a card) -->
+    <PackageReference Include="Vortice.D3DCompiler" Version="3.8.3" />
+    <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
   </ItemGroup>
 
   <!-- [ui-geri-al] the code page's folders (Pages/CodeWorkspace.cs) hold the core's firmware sources: the core, WPF-free too -->
@@ -54,6 +58,7 @@
     <Compile Include="..\RobotWin.Studio\Shell\BackupKeys.cs" Link="Linked\BackupKeys.cs" />
     <Compile Include="..\RobotWin.Studio\Shell\DestructiveLabels.cs" Link="Linked\DestructiveLabels.cs" />
     <Compile Include="..\RobotWin.Studio\Pages\CodeWorkspace.cs" Link="Linked\CodeWorkspace.cs" />
+    <Compile Include="..\RobotWin.Studio\Render\GpuComputeDevice.cs" Link="Linked\GpuComputeDevice.cs" />
     <EmbeddedResource Include="..\RobotWin.Studio\Lang\*.json" LogicalName="RobotWin.Studio.Lang.%(Filename)%(Extension)" />
   </ItemGroup>
 

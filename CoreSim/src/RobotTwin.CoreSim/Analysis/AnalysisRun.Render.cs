@@ -626,6 +626,8 @@ namespace RobotTwin.CoreSim.Analysis
             double share = gridStudy ? 0.7 : 1;
             var flow = SolveAssembly(solids, thickness, dir, gy, gz, lo, hi, d, res, re, s, cancel, p => progress?.Invoke(p * share));
             if (flow == null) return null;
+            r.ComputeDevice = flow.Device;
+            if (flow.GpuProblem.Length > 0) r.Note($"Hava akışı CPU'da hesaplandı ({flow.GpuProblem}).");
             double gci = double.NaN;
             Numerics.ConvergenceStudy? study = null;
             if (gridStudy)
@@ -733,6 +735,7 @@ namespace RobotTwin.CoreSim.Analysis
         private sealed class AssemblyFlow
         {
             public Lbm3D Lbm = null!;
+            public string Device = "CPU", GpuProblem = string.Empty;   // [per-gpu]
             public Vec3 Origin, Force;
             public double Dx, U, Tau, ReLattice, Area, Cd, Cl;
             public bool Converged, CappedRe;
@@ -825,6 +828,9 @@ namespace RobotTwin.CoreSim.Analysis
                     Sponge = Math.Max(4, (int)Math.Round(0.2 * d / dx))
                 };
                 Array.Copy(solid, lbm.Solid, n);
+                // [per-gpu] on the GPU when there is one; the fields stay with the CPU's copy when this attempt ends
+                using var onGpu = lbm.OnGpu(s.Device, out string gpuProblem);
+                string device = lbm.Device;
                 lbm.SetWallFractions((x, y, z, q) =>
                 {
                     double d0 = dist[(z * ny + y) * nx + x];
@@ -880,6 +886,8 @@ namespace RobotTwin.CoreSim.Analysis
                 return new AssemblyFlow
                 {
                     Lbm = lbm,
+                    Device = device,
+                    GpuProblem = gpuProblem,
                     Origin = origin,
                     Force = f,
                     Dx = dx,

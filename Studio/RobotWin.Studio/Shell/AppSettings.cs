@@ -173,6 +173,9 @@ namespace RobotWin.Studio.Shell
         /// <summary>[render] Who draws the 3D views: "gpu" (our own renderer on Direct3D 11) or "wpf" (WPF's own 3D).</summary>
         public string Renderer3D { get; set; } = "gpu";
 
+        /// <summary>[per-gpu] Where an analysis's airflow runs: "auto" (the GPU when there is one), "cpu" or "gpu".</summary>
+        public string ComputeDevice { get; set; } = "auto";
+
         /// <summary>Length unit in editors: "mm" or "mil".</summary>
         public string Units { get; set; } = "mm";
 

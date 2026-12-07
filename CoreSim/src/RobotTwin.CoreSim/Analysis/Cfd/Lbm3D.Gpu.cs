@@ -1,0 +1,1036 @@
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Threading;
+using RobotTwin.CoreSim.Compute;
+
+namespace RobotTwin.CoreSim.Analysis.Cfd
+{
+    public sealed partial class Lbm3D
+    {
+        private Lbm3DGpu? _gpu;
+
+        /// <summary>[per-gpu] Where the steps run: the GPU's name once <see cref="UseGpu"/> took one, else "CPU".</summary>
+        public string Device => _gpu?.Name ?? "CPU";
+
+        /// <summary>[per-gpu] Why the last <see cref="UseGpu"/> kept the CPU (empty when it took the GPU).</summary>
+        public string GpuProblem { get; private set; } = string.Empty;
+
+        /// <summary>
+        /// [per-gpu] Runs the steps on <paramref name="device"/> from now on (docs/gelistirici/tasarim/per-gpu.md): the populations
+        /// move there and stay; the fields (<see cref="Ux"/>, <see cref="Rho"/>, …), the force and the parts' forces come back after
+        /// each <see cref="Step"/>, and what the caller changes between steps (<see cref="Solid"/>, the walls, the nested box's air,
+        /// <see cref="SetCell"/>, <see cref="Uncover"/>, <see cref="AddMomentum"/>, <see cref="Shift"/>) goes there before the next.
+        /// The fields themselves change only through those calls: written into directly, they would not reach the GPU.
+        /// The same arithmetic as the CPU's in single precision: a result agrees with the CPU's, not bit for bit. False (and the CPU
+        /// keeps the steps) when the device cannot hold the box or compile the kernels. The caller keeps the device and disposes it
+        /// after <see cref="LeaveGpu"/>.
+        /// </summary>
+        public bool UseGpu(IGpuDevice? device)
+        {
+            if (_gpu != null) return true;
+            if (device == null) return false;
+            Lbm3DGpu? gpu = null;
+            try
+            {
+                gpu = new Lbm3DGpu(this, device);
+                gpu.SetPopulations(_f);
+                _gpu = gpu;
+                GpuProblem = string.Empty;
+                return true;
+            }
+            catch (GpuException ex)
+            {
+                gpu?.Dispose();
+                GpuProblem = ex.Message;
+                return false;
+            }
+        }
+
+        /// <summary>[per-gpu] Back to the CPU: the populations come back from the GPU and its buffers are freed.</summary>
+        public void LeaveGpu()
+        {
+            if (_gpu == null) return;
+            try
+            {
+                _gpu.GetPopulations(_f);
+            }
+            finally
+            {
+                _gpu.Dispose();
+                _gpu = null;
+            }
+        }
+
+        /// <summary>
+        /// [per-gpu] One computation's way onto the GPU: the device the preference (null: the app's setting, Settings → Hesap)
+        /// and the host allow, the steps there until the returned handle is disposed (the populations then come back and the
+        /// device is freed). <paramref name="problem"/> says why the CPU kept the steps when a GPU was there or was asked for and
+        /// none took them; empty on the GPU, and when the CPU was chosen or the host has none (a headless run).
+        /// </summary>
+        public IDisposable OnGpu(ComputeDevice? preference, out string problem)
+        {
+            problem = string.Empty;
+            var want = preference ?? GpuCompute.Preference;
+            var device = GpuCompute.Open(want);
+            if (device == null)
+            {
+                if (want == ComputeDevice.Gpu) problem = GpuCompute.LastProblem;
+                return new GpuHold(null, null);
+            }
+
+            if (!UseGpu(device))
+            {
+                problem = device.Name + ": " + GpuProblem;
+                device.Dispose();
+                return new GpuHold(null, null);
+            }
+
+            return new GpuHold(this, device);
+        }
+
+        private sealed class GpuHold : IDisposable
+        {
+            private Lbm3D? _lbm;
+            private IGpuDevice? _device;
+
+            public GpuHold(Lbm3D? lbm, IGpuDevice? device)
+            {
+                _lbm = lbm;
+                _device = device;
+            }
+
+            public void Dispose()
+            {
+                try
+                {
+                    _lbm?.LeaveGpu();
+                }
+                finally
+                {
+                    _device?.Dispose();
+                    _lbm = null;
+                    _device = null;
+                }
+            }
+        }
+
+        internal int[]? WallBaseArray => _wallBase;
+
+        internal float[] WallArray => _wall;
+
+        internal void SetForces(double fx, double fy, double fz, double[]? pieces)
+        {
+            BodyFx = fx;
+            BodyFy = fy;
+            BodyFz = fz;
+            if (pieces != null) PieceForce = pieces;
+        }
+    }
+
+    /// <summary>
+    /// [per-gpu] <see cref="Lbm3D"/>'s step as compute kernels: one thread a cell, the scalar path's every rule in its order (the
+    /// nested box's air, the world box's far field, the free-slip floor, the pressure faces of Zou and He, the velocity inlet, the
+    /// far field, curved and moving walls, the regularised collision with the Smagorinsky eddy viscosity and the sponge). Each
+    /// fluid cell beside a solid keeps the force of its 18 links and the part each belongs to; the forces are then summed slice by
+    /// slice, piece by piece, in the CPU's order: the same input gives the same answer on the same GPU. Only what changed between
+    /// steps crosses to the GPU, in blocks of cells.
+    /// </summary>
+    internal sealed class Lbm3DGpu : IDisposable
+    {
+        private const int Chunk = 4096;
+
+        private readonly Lbm3D _lbm;
+        private readonly IGpuDevice _device;
+        private readonly int _n, _chunks;
+        private readonly IGpuKernel _step, _slices, _pieces, _edit, _shift;
+        private IGpuBuffer _src, _dst;
+        private readonly IGpuBuffer _cells, _macro, _linkOf, _sliceStart;
+        private IGpuBuffer _wall, _links, _linkCell, _sums, _ops;
+        private readonly Cell[] _cellData;
+        private readonly bool[] _dirty;
+        private readonly List<Op> _pending = new List<Op>();
+
+        // what the GPU holds now, to send only the blocks that changed
+        private bool[]? _solidSent, _maskSent;
+        private int[]? _wallBaseSent, _ownerSent;
+        private float[]? _wdSent, _wvSent, _nestSent, _wallSent;
+        private readonly bool[] _fieldsDirty;   // blocks of Rho/Ux/Uy/Uz the CPU changed (a cell uncovered, the box shifted)
+        private readonly int[] _linkOfData;
+        private bool _perZSent;
+
+        public string Name => _device.Name;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct Cell
+        {
+            public uint SolidMask;   // bit 0 solid, bit 1 the force on it counted
+            public int WallBase;
+            public int Owner;
+            public float Wd;
+            public float Wx, Wy, Wz, Pad;
+            public float NestRho, NestUx, NestUy, NestUz;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct Op
+        {
+            public int Cell;
+            public int Kind;   // 0 the cell at equilibrium at (Rho; U); 1 momentum U added at density Rho
+            public float Rho, Ux, Uy, Uz;
+            public float Pad0, Pad1;
+        }
+
+        public Lbm3DGpu(Lbm3D lbm, IGpuDevice device)
+        {
+            _lbm = lbm;
+            _device = device;
+            _n = lbm.Nx * lbm.Ny * lbm.Nz;
+            _chunks = (_n + Chunk - 1) / Chunk;
+            var made = new List<IDisposable>();
+            try
+            {
+                T Keep<T>(T d) where T : IDisposable
+                {
+                    made.Add(d);
+                    return d;
+                }
+
+                _step = Keep(device.CreateKernel(Common + StepSource, "Step"));
+                _slices = Keep(device.CreateKernel(Common + ReduceSource, "SliceSums"));
+                _pieces = Keep(device.CreateKernel(Common + ReduceSource, "PieceSums"));
+                _edit = Keep(device.CreateKernel(Common + EditSource, "Edit"));
+                _shift = Keep(device.CreateKernel(Common + ShiftSource, "Shift"));
+                _src = Keep(device.CreateBuffer(19 * _n, 4));
+                _dst = Keep(device.CreateBuffer(19 * _n, 4));
+                _cells = Keep(device.CreateBuffer(_n, Marshal.SizeOf<Cell>()));
+                _macro = Keep(device.CreateBuffer(4 * _n, 4));
+                _linkOf = Keep(device.CreateBuffer(_n, 4));
+                _sliceStart = Keep(device.CreateBuffer(lbm.Nz + 1, 4));
+                _wall = Keep(device.CreateBuffer(19, 4));
+                _links = Keep(device.CreateBuffer(18 * 64, 16));
+                _linkCell = Keep(device.CreateBuffer(64, 4));
+                _sums = Keep(device.CreateBuffer(3 * lbm.Nz, 4));
+                _ops = Keep(device.CreateBuffer(64, Marshal.SizeOf<Op>()));
+            }
+            catch
+            {
+                foreach (var d in made) d.Dispose();
+                throw;
+            }
+
+            _cellData = new Cell[_n];
+            _dirty = new bool[_chunks];
+            _linkOfData = new int[_n];
+            _fieldsDirty = new bool[_chunks];
+            FieldsChanged();
+        }
+
+        /// <summary>The CPU changed cell <paramref name="i"/>'s density or velocity: it goes up before the next step.</summary>
+        public void FieldChanged(int i) => _fieldsDirty[i / Chunk] = true;
+
+        /// <summary>The CPU changed the fields everywhere (the box shifted).</summary>
+        public void FieldsChanged()
+        {
+            for (int c = 0; c < _chunks; c++) _fieldsDirty[c] = true;
+        }
+
+        public void SetPopulations(float[] f) => _device.Upload<float>(_src, f);
+
+        public void GetPopulations(float[] f)
+        {
+            Flush();
+            _device.Download<float>(_src, f);
+        }
+
+        public void SetEquilibrium(int cell, double rho, double ux, double uy, double uz) =>
+            _pending.Add(new Op { Cell = cell, Kind = 0, Rho = (float)rho, Ux = (float)ux, Uy = (float)uy, Uz = (float)uz });
+
+        public void AddMomentum(int cell, double rho, double dux, double duy, double duz) =>
+            _pending.Add(new Op { Cell = cell, Kind = 1, Rho = (float)rho, Ux = (float)dux, Uy = (float)duy, Uz = (float)duz });
+
+        /// <summary>Lbm3D.Shift's move of the populations (the CPU moves the box's other fields).</summary>
+        public void Shift(int sx, int sy, int sz)
+        {
+            Flush();
+            var c = Constants();
+            WriteInt(c, 96, sx);
+            WriteInt(c, 100, sy);
+            WriteInt(c, 104, sz);
+            Run(_shift, _n, c, _src, _dst);
+            (_src, _dst) = (_dst, _src);
+        }
+
+        /// <summary><paramref name="count"/> steps: what changed goes up, the steps run, the fields and forces come back.</summary>
+        public void Step(int count, CancellationToken cancel)
+        {
+            SyncCells();
+            SyncMacro();
+            Flush();
+            var c = Constants();
+            for (int s = 0; s < count; s++)
+            {
+                if ((s & 7) == 0) cancel.ThrowIfCancellationRequested();
+                Run(_step, _n, c, _src, _dst, _cells, _wall, _macro, _linkOf, _links);
+                (_src, _dst) = (_dst, _src);
+            }
+
+            Fetch(c);
+        }
+
+        /// <summary>Compares a field the cells are made of with what was sent, block by block, and marks the blocks that changed.</summary>
+        private bool Mark<T>(T[]? now, ref T[]? sent, int per) where T : struct
+        {
+            if (now == null)
+            {
+                if (sent == null) return false;
+                sent = null;
+                for (int c = 0; c < _chunks; c++) _dirty[c] = true;
+                return true;
+            }
+
+            if (sent == null || sent.Length != now.Length)
+            {
+                sent = (T[])now.Clone();
+                for (int c = 0; c < _chunks; c++) _dirty[c] = true;
+                return true;
+            }
+
+            bool any = false;
+            for (int c = 0; c < _chunks; c++)
+            {
+                int at = c * Chunk * per, length = Math.Min(Chunk * per, now.Length - at);
+                if (length <= 0) break;
+                var a = new ReadOnlySpan<T>(now, at, length);
+                var b = new Span<T>(sent, at, length);
+                if (MemoryMarshal.AsBytes(a).SequenceEqual(MemoryMarshal.AsBytes((ReadOnlySpan<T>)b))) continue;
+                a.CopyTo(b);
+                _dirty[c] = true;
+                any = true;
+            }
+
+            return any;
+        }
+
+        private void SyncCells()
+        {
+            var l = _lbm;
+            bool solid = Mark(l.Solid, ref _solidSent, 1);
+            Mark(l.ForceMask, ref _maskSent, 1);
+            var wallBase = l.WallBaseArray;
+            if (!ReferenceEquals(wallBase, _wallBaseSent))
+            {
+                // the walls' layout is replaced whole (SetWallFractions, Shift), never changed in place
+                _wallBaseSent = wallBase;
+                for (int c = 0; c < _chunks; c++) _dirty[c] = true;
+            }
+
+            Mark(l.Owner, ref _ownerSent, 1);
+            Mark(l.WallBaseArray == null ? l.WallDistance : null, ref _wdSent, 1);
+            Mark(l.WallVelocity, ref _wvSent, 3);
+            Mark(l.Nest, ref _nestSent, 4);
+            for (int c = 0; c < _chunks; c++)
+            {
+                if (!_dirty[c]) continue;
+                int end = Math.Min(_n, (c + 1) * Chunk);
+                for (int i = c * Chunk; i < end; i++) _cellData[i] = Build(i);
+            }
+
+            for (int c = 0; c < _chunks;)
+            {
+                if (!_dirty[c])
+                {
+                    c++;
+                    continue;
+                }
+
+                int first = c;
+                while (c < _chunks && _dirty[c]) _dirty[c++] = false;
+                int at = first * Chunk, length = Math.Min(_n, c * Chunk) - at;
+                _device.Upload<Cell>(_cells, new ReadOnlySpan<Cell>(_cellData, at, length), at);
+            }
+
+            var wall = l.WallArray;
+            if (!ReferenceEquals(wall, _wallSent))
+            {
+                _wallSent = wall;
+                if (wall.Length > 0)
+                {
+                    if (_wall.Count < wall.Length)
+                    {
+                        _wall.Dispose();
+                        _wall = _device.CreateBuffer(wall.Length, 4);
+                    }
+
+                    // NaN (a link without a known surface) as −1: a kernel's NaN test does not survive the compiler's optimisation
+                    var copy = new float[wall.Length];
+                    for (int k = 0; k < copy.Length; k++) copy[k] = float.IsNaN(wall[k]) ? -1f : wall[k];
+                    _device.Upload<float>(_wall, copy);
+                }
+            }
+
+            if (solid || l.PeriodicZ != _perZSent) Links();
+        }
+
+        private Cell Build(int i)
+        {
+            var cell = new Cell
+            {
+                SolidMask = (_solidSent![i] ? 1u : 0u) | (_maskSent == null || _maskSent[i] ? 2u : 0u),
+                WallBase = _wallBaseSent != null ? _wallBaseSent[i] : -1,
+                Owner = _ownerSent != null ? _ownerSent[i] : -1,
+                Wd = _wdSent != null ? _wdSent[i] : 0
+            };
+            if (_wvSent != null)
+            {
+                cell.Wx = _wvSent[3 * i];
+                cell.Wy = _wvSent[3 * i + 1];
+                cell.Wz = _wvSent[3 * i + 2];
+            }
+
+            if (_nestSent != null)
+            {
+                cell.NestRho = _nestSent[4 * i];
+                cell.NestUx = _nestSent[4 * i + 1];
+                cell.NestUy = _nestSent[4 * i + 2];
+                cell.NestUz = _nestSent[4 * i + 3];
+            }
+
+            return cell;
+        }
+
+        /// <summary>
+        /// The fluid cells a link may join to a solid one (every fluid cell within one cell of a solid, across a periodic z),
+        /// in the cells' order, and where each slice's begin: the order the CPU sums their forces in.
+        /// </summary>
+        private void Links()
+        {
+            var l = _lbm;
+            var solid = _solidSent!;
+            int nx = l.Nx, ny = l.Ny, nz = l.Nz;
+            bool perZ = l.PeriodicZ;
+            _perZSent = perZ;
+            var near = new bool[_n];
+            for (int j = 0; j < _n; j++)
+            {
+                if (!solid[j]) continue;
+                int x = j % nx, y = j / nx % ny, z = j / (nx * ny);
+                for (int dz = -1; dz <= 1; dz++)
+                {
+                    int az = z + dz;
+                    if (perZ) az = (az + nz) % nz;
+                    else if (az < 0 || az >= nz) continue;
+                    for (int dy = -1; dy <= 1; dy++)
+                    {
+                        int ay = y + dy;
+                        if (ay < 0 || ay >= ny) continue;
+                        for (int dx = -1; dx <= 1; dx++)
+                        {
+                            int ax = x + dx;
+                            if (ax < 0 || ax >= nx) continue;
+                            int a = (az * ny + ay) * nx + ax;
+                            if (!solid[a]) near[a] = true;
+                        }
+                    }
+                }
+            }
+
+            var cells = new List<int>();
+            var starts = new int[nz + 1];
+            for (int i = 0; i < _n; i++)
+            {
+                if (i % (nx * ny) == 0) starts[i / (nx * ny)] = cells.Count;
+                if (near[i])
+                {
+                    _linkOfData[i] = cells.Count;
+                    cells.Add(i);
+                }
+                else _linkOfData[i] = -1;
+            }
+
+            starts[nz] = cells.Count;
+            int count = Math.Max(1, cells.Count);
+            if (_linkCell.Count < count)
+            {
+                int size = Math.Max(count, _linkCell.Count + _linkCell.Count / 2);
+                _linkCell.Dispose();
+                _links.Dispose();
+                _linkCell = _device.CreateBuffer(size, 4);
+                _links = _device.CreateBuffer(18 * size, 16);
+            }
+
+            _device.Upload<int>(_linkOf, _linkOfData);
+            if (cells.Count > 0) _device.Upload<int>(_linkCell, cells.ToArray());
+            _device.Upload<int>(_sliceStart, starts);
+        }
+
+        /// <summary>The fields the CPU changed since they came back (a cell uncovered, the box shifted), block by block.</summary>
+        private void SyncMacro()
+        {
+            var l = _lbm;
+            for (int c = 0; c < _chunks;)
+            {
+                if (!_fieldsDirty[c])
+                {
+                    c++;
+                    continue;
+                }
+
+                int first = c;
+                while (c < _chunks && _fieldsDirty[c]) _fieldsDirty[c++] = false;
+                int from = first * Chunk, count = Math.Min(_n, c * Chunk) - from;
+                _device.Upload<float>(_macro, new ReadOnlySpan<float>(l.Rho, from, count), from);
+                _device.Upload<float>(_macro, new ReadOnlySpan<float>(l.Ux, from, count), _n + from);
+                _device.Upload<float>(_macro, new ReadOnlySpan<float>(l.Uy, from, count), 2 * _n + from);
+                _device.Upload<float>(_macro, new ReadOnlySpan<float>(l.Uz, from, count), 3 * _n + from);
+            }
+        }
+
+        /// <summary>The queued edits, in order; a cell edited twice waits for the next batch (one batch's threads touch distinct cells).</summary>
+        private void Flush()
+        {
+            int at = 0;
+            while (at < _pending.Count)
+            {
+                var seen = new HashSet<int>();
+                int end = at;
+                while (end < _pending.Count && seen.Add(_pending[end].Cell)) end++;
+                int count = end - at;
+                if (_ops.Count < count)
+                {
+                    _ops.Dispose();
+                    _ops = _device.CreateBuffer(Math.Max(count, 2 * _ops.Count), Marshal.SizeOf<Op>());
+                }
+
+                _device.Upload<Op>(_ops, _pending.GetRange(at, count).ToArray());
+                var c = Constants();
+                WriteInt(c, 96, count);
+                Run(_edit, count, c, _src, _ops);
+                at = end;
+            }
+
+            _pending.Clear();
+        }
+
+        /// <summary>The fields back into the <see cref="Lbm3D"/>, the forces summed and back.</summary>
+        private void Fetch(byte[] constants)
+        {
+            var l = _lbm;
+            _device.Download<float>(_macro, l.Rho, 0);
+            _device.Download<float>(_macro, l.Ux, _n);
+            _device.Download<float>(_macro, l.Uy, 2 * _n);
+            _device.Download<float>(_macro, l.Uz, 3 * _n);
+            int nz = l.Nz, pieces = l.Owner != null ? Math.Max(0, l.Pieces) : 0;
+            int size = 3 * nz + nz * pieces * 6;
+            if (_sums.Count < size)
+            {
+                _sums.Dispose();
+                _sums = _device.CreateBuffer(size, 4);
+            }
+
+            Run(_slices, nz, constants, _links, _linkCell, _sliceStart, _sums);
+            if (pieces > 0) Run(_pieces, nz * pieces, constants, _links, _linkCell, _sliceStart, _sums);
+            var sums = new float[size];
+            _device.Download<float>(_sums, sums);
+            double fx = 0, fy = 0, fz = 0;
+            for (int z = 0; z < nz; z++)
+            {
+                fx += sums[3 * z];
+                fy += sums[3 * z + 1];
+                fz += sums[3 * z + 2];
+            }
+
+            double[]? pf = null;
+            if (pieces > 0)
+            {
+                pf = new double[pieces * 6];
+                for (int z = 0; z < nz; z++)
+                    for (int k = 0; k < pieces * 6; k++)
+                        pf[k] += sums[3 * nz + z * pieces * 6 + k];
+            }
+
+            l.SetForces(fx, fy, fz, pf);
+        }
+
+        /// <summary>The kernels' constants (112 bytes): the box, its rules and its rates.</summary>
+        private byte[] Constants()
+        {
+            var l = _lbm;
+            var c = new byte[112];
+            uint flags = 0;
+            if (l.WorldBox) flags |= 1;
+            if (l.FarField == LbmFarField.Open) flags |= 2;
+            if (l.Regularized) flags |= 4;
+            if (l.PeriodicZ) flags |= 8;
+            if (l.FloorSlip && !l.PeriodicZ) flags |= 16;
+            if (l.SpongeBottom) flags |= 32;
+            if (l.WallBaseArray != null) flags |= 64;
+            if (l.WallBaseArray == null && l.WallDistance != null) flags |= 128;
+            if (l.WallVelocity != null) flags |= 256;
+            if (l.Nest != null) flags |= 512;
+            if (!double.IsNaN(l.InletDensity)) flags |= 2048;
+            if (!double.IsNaN(l.OutletDensity)) flags |= 4096;
+            if (!double.IsNaN(l.YMinDensity)) flags |= 8192;
+            if (!double.IsNaN(l.YMaxDensity)) flags |= 16384;
+            if (!double.IsNaN(l.ZMinDensity)) flags |= 32768;
+            if (!double.IsNaN(l.ZMaxDensity)) flags |= 65536;
+            int pieces = l.Owner != null ? Math.Max(0, l.Pieces) : 0;
+            WriteInt(c, 0, l.Nx);
+            WriteInt(c, 4, l.Ny);
+            WriteInt(c, 8, l.Nz);
+            WriteInt(c, 12, _n);
+            BitConverter.GetBytes(flags).CopyTo(c, 16);
+            WriteInt(c, 20, l.Sponge);
+            WriteInt(c, 24, pieces);
+            double tau0 = l.Tau, cs = l.Smagorinsky;
+            WriteFloat(c, 32, tau0);
+            WriteFloat(c, 36, cs);
+            WriteFloat(c, 40, l.Ux0);
+            WriteFloat(c, 44, Math.Max(tau0, 3 * l.SpongeViscosity + 0.5));
+            WriteFloat(c, 48, Value(l.InletDensity));
+            WriteFloat(c, 52, Value(l.OutletDensity));
+            WriteFloat(c, 56, Value(l.YMinDensity));
+            WriteFloat(c, 60, Value(l.YMaxDensity));
+            WriteFloat(c, 64, Value(l.ZMinDensity));
+            WriteFloat(c, 68, Value(l.ZMaxDensity));
+            WriteFloat(c, 72, l.AmbientX);
+            WriteFloat(c, 76, l.AmbientY);
+            WriteFloat(c, 80, l.AmbientZ);
+            WriteFloat(c, 84, 18 * Math.Sqrt(2) * cs * cs);
+            return c;
+        }
+
+        private static double Value(double v) => double.IsNaN(v) ? 1 : v;
+
+        private static void WriteInt(byte[] c, int at, int v) => BitConverter.GetBytes(v).CopyTo(c, at);
+
+        private static void WriteFloat(byte[] c, int at, double v) => BitConverter.GetBytes((float)v).CopyTo(c, at);
+
+        /// <summary>A kernel over <paramref name="threads"/> threads, 64 a group; past 65 535 groups the groups go in rows.</summary>
+        private void Run(IGpuKernel kernel, int threads, byte[] constants, params IGpuBuffer[] buffers)
+        {
+            if (threads <= 0) return;
+            int groups = (threads + 63) / 64;
+            int gx = Math.Min(groups, 65535), gy = (groups + gx - 1) / gx;
+            WriteInt(constants, 28, gx * 64);   // a row's threads
+            _device.Dispatch(kernel, gx, gy, 1, constants, buffers);
+        }
+
+        public void Dispose()
+        {
+            foreach (var d in new IDisposable[] { _step, _slices, _pieces, _edit, _shift, _src, _dst, _cells, _macro, _linkOf, _sliceStart, _wall, _links, _linkCell, _sums, _ops })
+                d.Dispose();
+        }
+
+        // Constants: NX NY NZ N | Flags Sponge Pieces RowThreads | Tau0 Cs U0 TauSponge | RhoIn RhoOut RhoY0 RhoY1 |
+        // RhoZ0 RhoZ1 Ax Ay | Az Smag – – | Extra0..3 (Edit: the count; Shift: the move)
+        private const string Common = @"
+cbuffer P : register(b0)
+{
+    uint NX, NY, NZ, N;
+    uint Flags; int Sponge; uint Pieces; uint RowThreads;
+    float Tau0, Cs, U0, TauSponge;
+    float RhoIn, RhoOut, RhoY0, RhoY1;
+    float RhoZ0, RhoZ1, Ax, Ay;
+    float Az, Smag, Pad0, Pad1;
+    int Extra0, Extra1, Extra2, Extra3;
+};
+
+static const int CX[19] = { 0, 1, -1, 0, 0, 0, 0, 1, -1, 1, -1, 1, -1, 1, -1, 0, 0, 0, 0 };
+static const int CY[19] = { 0, 0, 0, 1, -1, 0, 0, 1, -1, -1, 1, 0, 0, 0, 0, 1, -1, 1, -1 };
+static const int CZ[19] = { 0, 0, 0, 0, 0, 1, -1, 0, 0, 0, 0, 1, -1, -1, 1, 1, -1, -1, 1 };
+static const float WQ[19] = { 1.0 / 3, 1.0 / 18, 1.0 / 18, 1.0 / 18, 1.0 / 18, 1.0 / 18, 1.0 / 18, 1.0 / 36, 1.0 / 36, 1.0 / 36, 1.0 / 36, 1.0 / 36, 1.0 / 36, 1.0 / 36, 1.0 / 36, 1.0 / 36, 1.0 / 36, 1.0 / 36, 1.0 / 36 };
+static const int OPP[19] = { 0, 2, 1, 4, 3, 6, 5, 8, 7, 10, 9, 12, 11, 14, 13, 16, 15, 18, 17 };
+static const int MZ[19] = { 0, 1, 2, 3, 4, 6, 5, 7, 8, 9, 10, 13, 14, 11, 12, 17, 18, 15, 16 };
+
+float Eq(int q, float rho, float ux, float uy, float uz)
+{
+    float cu = CX[q] * ux + CY[q] * uy + CZ[q] * uz;
+    float uu = ux * ux + uy * uy + uz * uz;
+    return WQ[q] * rho * (1 + 3 * cu + 4.5 * cu * cu - 1.5 * uu);
+}
+
+uint CellOf(uint3 id) { return id.y * RowThreads + id.x; }
+";
+
+        private const string StepSource = @"
+#define F_BOX 1u
+#define F_OPEN 2u
+#define F_REG 4u
+#define F_PERZ 8u
+#define F_SLIP 16u
+#define F_SPONGEBOTTOM 32u
+#define F_WALLBASE 64u
+#define F_WD 128u
+#define F_WV 256u
+#define F_NEST 512u
+#define F_ZIN 2048u
+#define F_ZOUT 4096u
+#define F_ZY0 8192u
+#define F_ZY1 16384u
+#define F_ZZ0 32768u
+#define F_ZZ1 65536u
+
+struct Cell { uint SolidMask; int WallBase; int Owner; float Wd; float Wx; float Wy; float Wz; float Pad; float NestRho; float NestUx; float NestUy; float NestUz; };
+
+int Axis(int axis, int q) { return axis == 0 ? CX[q] : axis == 1 ? CY[q] : CZ[q]; }
+
+void ZouHe(inout float f[19], float rho, int axis, int side)
+{
+    float s0 = 0, sOut = 0;
+    float nt[3] = { 0, 0, 0 };
+    [unroll] for (int q = 0; q < 19; q++)
+    {
+        int cn = Axis(axis, q);
+        if (cn == 0)
+        {
+            s0 += f[q];
+            [unroll] for (int t = 0; t < 3; t++) if (t != axis) nt[t] += 0.5 * Axis(t, q) * f[q];
+        }
+        else if (cn == -side) sOut += f[q];
+    }
+
+    float m = rho * side * (1 - (s0 + 2 * sOut) / rho);
+    [unroll] for (int q2 = 0; q2 < 19; q2++)
+    {
+        int cn2 = Axis(axis, q2);
+        if (cn2 != side) continue;
+        bool along = CX[q2] * CX[q2] + CY[q2] * CY[q2] + CZ[q2] * CZ[q2] == 1;
+        float v = f[OPP[q2]] + cn2 * m / (along ? 3.0 : 6.0);
+        [unroll] for (int t2 = 0; t2 < 3; t2++) if (t2 != axis) v -= Axis(t2, q2) * nt[t2];
+        f[q2] = v;
+    }
+}
+
+void ZouHeX(inout float f[19], float rho, int side)
+{
+    float s0 = f[0] + f[3] + f[4] + f[5] + f[6] + f[15] + f[16] + f[17] + f[18];
+    float nxy = 0.5 * (f[3] - f[4] + f[15] - f[16] + f[17] - f[18]);
+    float nxz = 0.5 * (f[5] - f[6] + f[15] - f[16] - f[17] + f[18]);
+    if (side > 0)
+    {
+        float ux = 1 - (s0 + 2 * (f[2] + f[8] + f[10] + f[12] + f[14])) / rho, m = rho * ux;
+        f[1] = f[2] + m / 3;
+        f[7] = f[8] + m / 6 - nxy;
+        f[9] = f[10] + m / 6 + nxy;
+        f[11] = f[12] + m / 6 - nxz;
+        f[13] = f[14] + m / 6 + nxz;
+    }
+    else
+    {
+        float ux = -1 + (s0 + 2 * (f[1] + f[7] + f[9] + f[11] + f[13])) / rho, m = rho * ux;
+        f[2] = f[1] - m / 3;
+        f[8] = f[7] - m / 6 + nxy;
+        f[10] = f[9] - m / 6 - nxy;
+        f[12] = f[11] - m / 6 + nxz;
+        f[14] = f[13] - m / 6 - nxz;
+    }
+}
+
+RWStructuredBuffer<float> Src : register(u0);
+RWStructuredBuffer<float> Dst : register(u1);
+RWStructuredBuffer<Cell> Cells : register(u2);
+RWStructuredBuffer<float> Wall : register(u3);
+RWStructuredBuffer<float> Macro : register(u4);
+RWStructuredBuffer<int> LinkOf : register(u5);
+RWStructuredBuffer<float4> Links : register(u6);
+
+// The population arriving at cell i along q: streamed from its neighbour, or what the boundary it comes through gives
+// (zou gathers the pressure faces met: x−, x+, y−, y+, z−, z+). A link into a solid also leaves its force in Links. One
+// value returned and written once by the caller: the compiler's loop lost writes to a local array made behind continue.
+float Pull(int q, uint i, int x, int y, int z, bool inner, Cell me, int wb, int link, float rhoI, float uxI, float uyI, float uzI, inout uint zou)
+{
+    int nx = (int)NX, ny = (int)NY, nz = (int)NZ;
+    int j;
+    if (inner) j = (int)i - (CX[q] + CY[q] * nx + CZ[q] * nx * ny);
+    else
+    {
+        int sx = x - CX[q], sy = y - CY[q], sz = z - CZ[q];
+        if ((Flags & F_PERZ) != 0) { if (sz < 0) sz += nz; else if (sz >= nz) sz -= nz; }
+        bool outside = sx < 0 || sx >= nx || sy < 0 || sy >= ny || sz < 0 || sz >= nz;
+        if ((Flags & F_NEST) != 0 && outside) return Eq(q, me.NestRho, me.NestUx, me.NestUy, me.NestUz);
+        if ((Flags & F_BOX) != 0 && outside)
+        {
+            float inflow = (sx < 0 ? uxI : sx >= nx ? -uxI : 0) + (sy < 0 ? uyI : sy >= ny ? -uyI : 0) + (sz < 0 ? uzI : sz >= nz ? -uzI : 0);
+            return (CX[q] * Ax + CY[q] * Ay + CZ[q] * Az > 0 || inflow > 0) ? Eq(q, 1, Ax, Ay, Az) : Eq(q, 1, uxI, uyI, uzI);
+        }
+
+        if ((Flags & F_SLIP) != 0 && sz < 0)
+        {
+            int rx = max(0, min(nx - 1, x - CX[q])), ry = max(0, min(ny - 1, y - CY[q]));
+            int r = (z * ny + ry) * nx + rx;
+            return (Cells[r].SolidMask & 1u) != 0 ? Src[OPP[q] * N + i] : Src[MZ[q] * N + r];
+        }
+
+        if (sx < 0 && (Flags & F_ZIN) != 0) { zou |= 1u; return 0; }
+        if (sx >= nx && (Flags & F_ZOUT) != 0) { zou |= 2u; return 0; }
+        if (sy < 0 && (Flags & F_ZY0) != 0) { zou |= 4u; return 0; }
+        if (sy >= ny && (Flags & F_ZY1) != 0) { zou |= 8u; return 0; }
+        if (sz < 0 && (Flags & F_ZZ0) != 0) { zou |= 16u; return 0; }
+        if (sz >= nz && (Flags & F_ZZ1) != 0) { zou |= 32u; return 0; }
+        if (sx < 0) return Src[OPP[q] * N + i] + 6 * WQ[q] * CX[q] * U0;   // the velocity inlet as a moving wall half a cell out (Ladd)
+        if (sy < 0 || sy >= ny || sz < 0 || sz >= nz) return (Flags & F_OPEN) == 0 ? Eq(q, 1, U0, 0, 0) : Eq(q, 1, uxI, uyI, uzI);
+        if (sx >= nx) sx = x;   // outflow: zero gradient
+        j = (sz * ny + sy) * nx + sx;
+    }
+
+    Cell other = Cells[j];
+    if ((other.SolidMask & 1u) == 0) return Src[q * N + j];
+
+    // the population arriving from the wall; o points from this node into the solid
+    int o = OPP[q];
+    float fo = Src[o * N + i];
+    float fin = fo;
+    bool known = false;
+    float delta = 0;
+    if (wb >= 0) { float d = Wall[wb + o]; if (d >= 0) { known = true; delta = d; } }
+    if ((Flags & F_WD) != 0)
+    {
+        float d0 = me.Wd, d1 = other.Wd;
+        if (d0 > 0 && d1 < 0) { known = true; delta = max(1e-3, min(1.0, d0 / (d0 - d1))); }
+    }
+
+    if (known)
+    {
+        if (delta < 0.5)
+        {
+            int ax = x + CX[q], ay = y + CY[q], az = z + CZ[q];
+            if (ax >= 0 && ay >= 0 && az >= 0 && ax < nx && ay < ny && az < nz)
+            {
+                int a = (az * ny + ay) * nx + ax;
+                if ((Cells[a].SolidMask & 1u) == 0) fin = 2 * delta * fo + (1 - 2 * delta) * Src[o * N + a];
+            }
+        }
+        else fin = fo / (2 * delta) + (2 * delta - 1) / (2 * delta) * Src[q * N + i];
+    }
+
+    float uwx = 0, uwy = 0, uwz = 0;
+    if ((Flags & F_WV) != 0)
+    {
+        uwx = other.Wx;
+        uwy = other.Wy;
+        uwz = other.Wz;
+        float cu = CX[q] * uwx + CY[q] * uwy + CZ[q] * uwz;
+        if (cu != 0)
+        {
+            float add = 6 * WQ[q] * rhoI * cu;
+            if (known && delta >= 0.5) add /= 2 * delta;
+            fin += add;
+        }
+    }
+
+    if ((other.SolidMask & 2u) != 0 && link >= 0)
+    {
+        // the momentum the link gives the body (Mei; on a moving wall Wen's Galilean-invariant form), less the ambient pressure's in a world box
+        float mom = fo + fin, slip = fo - fin;
+        if ((Flags & F_BOX) != 0) mom -= 2 * WQ[o];
+        float3 lf = float3(CX[o] * mom - uwx * slip, CY[o] * mom - uwy * slip, CZ[o] * mom - uwz * slip);
+        int pc = other.Owner;
+        Links[link * 18 + q - 1] = float4(lf, asfloat(Pieces > 0 && pc >= 0 && pc < (int)Pieces ? pc : -1));
+    }
+
+    return fin;
+}
+
+[numthreads(64, 1, 1)]
+void Step(uint3 id : SV_DispatchThreadID)
+{
+    uint i = CellOf(id);
+    if (i >= N) return;
+    Cell me = Cells[i];
+    if ((me.SolidMask & 1u) != 0)
+    {
+        [unroll] for (int q0 = 0; q0 < 19; q0++) Dst[q0 * N + i] = 0;
+        return;
+    }
+
+    int x = (int)(i % NX), y = (int)((i / NX) % NY), z = (int)(i / (NX * NY));
+    int nx = (int)NX, ny = (int)NY, nz = (int)NZ;
+    bool perZ = (Flags & F_PERZ) != 0;
+    bool inner = z > 0 && z < nz - 1 && y > 0 && y < ny - 1 && x > 0 && x < nx - 1;
+    int wb = (Flags & F_WALLBASE) != 0 ? me.WallBase : -1;
+    int link = LinkOf[i];
+    if (link >= 0)
+    {
+        [unroll] for (int k = 0; k < 18; k++) Links[link * 18 + k] = float4(0, 0, 0, asfloat(-1));
+    }
+
+    float rhoI = Macro[i], uxI = Macro[N + i], uyI = Macro[2 * N + i], uzI = Macro[3 * N + i];
+    uint zou = 0;
+    float f[19];
+    [loop] for (int q = 0; q < 19; q++) f[q] = Pull(q, i, x, y, z, inner, me, wb, link, rhoI, uxI, uyI, uzI, zou);
+
+    // the pressure faces, after streaming: the entering populations from the leaving ones
+    if ((zou & 1u) != 0) ZouHeX(f, RhoIn, 1);
+    if ((zou & 2u) != 0) ZouHeX(f, RhoOut, -1);
+    if ((zou & 4u) != 0) ZouHe(f, RhoY0, 1, 1);
+    if ((zou & 8u) != 0) ZouHe(f, RhoY1, 1, -1);
+    if ((zou & 16u) != 0) ZouHe(f, RhoZ0, 2, 1);
+    if ((zou & 32u) != 0) ZouHe(f, RhoZ1, 2, -1);
+
+    float rho = 0, mx = 0, my = 0, mz = 0;
+    [unroll] for (int q1 = 0; q1 < 19; q1++) { float v = f[q1]; rho += v; mx += CX[q1] * v; my += CY[q1] * v; mz += CZ[q1] * v; }
+    float ux = mx / rho, uy = my / rho, uz = mz / rho;
+    float uu = ux * ux + uy * uy + uz * uz;
+    float fe[19];
+    float pxx = 0, pyy = 0, pzz = 0, pxy = 0, pyz = 0, pzx = 0;
+    [unroll] for (int q2 = 0; q2 < 19; q2++)
+    {
+        float cq = CX[q2] * ux + CY[q2] * uy + CZ[q2] * uz;
+        fe[q2] = WQ[q2] * rho * (1 + 3 * cq + 4.5 * cq * cq - 1.5 * uu);
+        float neq = f[q2] - fe[q2];
+        pxx += CX[q2] * CX[q2] * neq;
+        pyy += CY[q2] * CY[q2] * neq;
+        pzz += CZ[q2] * CZ[q2] * neq;
+        pxy += CX[q2] * CY[q2] * neq;
+        pyz += CY[q2] * CZ[q2] * neq;
+        pzx += CZ[q2] * CX[q2] * neq;
+    }
+
+    float t0 = Tau0;
+    if (Sponge > 0)
+    {
+        int big = 0x3fffffff;
+        int edge = min(min(min(y, ny - 1 - y), perZ ? big : min((Flags & F_SPONGEBOTTOM) != 0 ? z : big, nz - 1 - z)), min(x, nx - 1 - x));
+        if (edge < Sponge)
+        {
+            float r = (Sponge - edge) / (float)Sponge;
+            t0 = Tau0 + (TauSponge - Tau0) * r * r;
+        }
+    }
+
+    float tau = t0;
+    if (Cs > 0)
+    {
+        float qn = sqrt(pxx * pxx + pyy * pyy + pzz * pzz + 2 * (pxy * pxy + pyz * pyz + pzx * pzx));
+        tau = 0.5 * (t0 + sqrt(t0 * t0 + Smag * qn / rho));
+    }
+
+    float keep = 1 - 1 / tau;
+    bool reg = (Flags & F_REG) != 0;
+    [unroll] for (int q3 = 0; q3 < 19; q3++)
+    {
+        float neq;
+        if (reg)
+        {
+            float cx = CX[q3], cy = CY[q3], cz = CZ[q3];
+            float qp = (cx * cx - 1.0 / 3) * pxx + (cy * cy - 1.0 / 3) * pyy + (cz * cz - 1.0 / 3) * pzz + 2 * (cx * cy * pxy + cy * cz * pyz + cz * cx * pzx);
+            neq = 4.5 * WQ[q3] * qp;
+        }
+        else neq = f[q3] - fe[q3];
+        Dst[q3 * N + i] = fe[q3] + keep * neq;
+    }
+
+    Macro[i] = rho;
+    Macro[N + i] = ux;
+    Macro[2 * N + i] = uy;
+    Macro[3 * N + i] = uz;
+}
+";
+
+        // Sums of the links' forces, a thread a slice (SliceSums) or a slice and part (PieceSums), over the cells in their order.
+        private const string ReduceSource = @"
+RWStructuredBuffer<float4> Links : register(u0);
+RWStructuredBuffer<int> LinkCell : register(u1);
+RWStructuredBuffer<int> SliceStart : register(u2);
+RWStructuredBuffer<float> Sums : register(u3);
+
+[numthreads(64, 1, 1)]
+void SliceSums(uint3 id : SV_DispatchThreadID)
+{
+    uint z = CellOf(id);
+    if (z >= NZ) return;
+    float3 s = 0;
+    int last = SliceStart[z + 1];
+    for (int b = SliceStart[z]; b < last; b++)
+    {
+        [unroll] for (int k = 0; k < 18; k++) s += Links[b * 18 + k].xyz;
+    }
+
+    Sums[3 * z] = s.x;
+    Sums[3 * z + 1] = s.y;
+    Sums[3 * z + 2] = s.z;
+}
+
+[numthreads(64, 1, 1)]
+void PieceSums(uint3 id : SV_DispatchThreadID)
+{
+    uint t = CellOf(id);
+    if (t >= NZ * Pieces) return;
+    uint z = t / Pieces;
+    int pc = (int)(t % Pieces);
+    float3 fs = 0, ms = 0;
+    int last = SliceStart[z + 1];
+    for (int b = SliceStart[z]; b < last; b++)
+    {
+        uint i = (uint)LinkCell[b];
+        float x = (float)(i % NX), y = (float)((i / NX) % NY), zc = (float)(i / (NX * NY));
+        [unroll] for (int k = 0; k < 18; k++)
+        {
+            float4 l = Links[b * 18 + k];
+            if (asint(l.w) != pc) continue;
+            int o = OPP[k + 1];
+            float3 p = float3(x + 0.5 + 0.5 * CX[o], y + 0.5 + 0.5 * CY[o], zc + 0.5 + 0.5 * CZ[o]);
+            fs += l.xyz;
+            ms += float3(p.y * l.z - p.z * l.y, p.z * l.x - p.x * l.z, p.x * l.y - p.y * l.x);
+        }
+    }
+
+    uint at = 3 * NZ + t * 6;
+    Sums[at] = fs.x;
+    Sums[at + 1] = fs.y;
+    Sums[at + 2] = fs.z;
+    Sums[at + 3] = ms.x;
+    Sums[at + 4] = ms.y;
+    Sums[at + 5] = ms.z;
+}
+";
+
+        // Queued edits, one a thread, each on its own cell: Lbm3D.SetCell and Uncover (kind 0), AddMomentum (kind 1).
+        private const string EditSource = @"
+struct Op { int Cell; int Kind; float Rho; float Ux; float Uy; float Uz; float P0; float P1; };
+
+RWStructuredBuffer<float> Src : register(u0);
+RWStructuredBuffer<Op> Ops : register(u1);
+
+[numthreads(64, 1, 1)]
+void Edit(uint3 id : SV_DispatchThreadID)
+{
+    uint t = CellOf(id);
+    if (t >= (uint)Extra0) return;
+    Op op = Ops[t];
+    uint i = (uint)op.Cell;
+    if (op.Kind == 0)
+    {
+        [unroll] for (int q = 0; q < 19; q++) Src[q * N + i] = Eq(q, op.Rho, op.Ux, op.Uy, op.Uz);
+    }
+    else
+    {
+        [unroll] for (int q2 = 1; q2 < 19; q2++)
+        {
+            float cu = CX[q2] * op.Ux + CY[q2] * op.Uy + CZ[q2] * op.Uz;
+            if (cu != 0) Src[q2 * N + i] += 3 * WQ[q2] * op.Rho * cu;
+        }
+    }
+}
+";
+
+        // Lbm3D.Shift: cell (x, y, z) takes the populations at (x + sx, y + sy, z + sz), the ambient air's where it enters.
+        private const string ShiftSource = @"
+RWStructuredBuffer<float> Src : register(u0);
+RWStructuredBuffer<float> Dst : register(u1);
+
+[numthreads(64, 1, 1)]
+void Shift(uint3 id : SV_DispatchThreadID)
+{
+    uint i = CellOf(id);
+    if (i >= N) return;
+    int x = (int)(i % NX), y = (int)((i / NX) % NY), z = (int)(i / (NX * NY));
+    int ox = x + Extra0, oy = y + Extra1, oz = z + Extra2;
+    bool inside = ox >= 0 && oy >= 0 && oz >= 0 && ox < (int)NX && oy < (int)NY && oz < (int)NZ;
+    uint o = inside ? (uint)((oz * (int)NY + oy) * (int)NX + ox) : 0;
+    [unroll] for (int q = 0; q < 19; q++) Dst[q * N + i] = inside ? Src[q * N + o] : Eq(q, 1, Ax, Ay, Az);
+}
+";
+    }
+}

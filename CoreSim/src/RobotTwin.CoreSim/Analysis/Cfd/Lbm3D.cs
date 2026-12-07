@@ -377,6 +377,12 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         public void SetCell(int x, int y, int z, double ux, double uy, double uz)
         {
             int n = Nx * Ny * Nz, i = Index(x, y, z);
+            if (_gpu != null)
+            {
+                _gpu.SetEquilibrium(i, 1, ux, uy, uz);   // [per-gpu]
+                return;
+            }
+
             for (int q = 0; q < 19; q++) _f[q * n + i] = (float)Equilibrium(q, 1, ux, uy, uz);
         }
 
@@ -401,11 +407,14 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             }
 
             rho = count > 0 ? rho / count : 1;
-            for (int q = 0; q < 19; q++) _f[q * n + i] = (float)Equilibrium(q, rho, ux, uy, uz);
+            if (_gpu != null) _gpu.SetEquilibrium(i, rho, ux, uy, uz);   // [per-gpu]
+            else
+                for (int q = 0; q < 19; q++) _f[q * n + i] = (float)Equilibrium(q, rho, ux, uy, uz);
             Rho[i] = (float)rho;
             Ux[i] = (float)ux;
             Uy[i] = (float)uy;
             Uz[i] = (float)uz;
+            _gpu?.FieldChanged(i);
         }
 
         /// <summary>
@@ -463,26 +472,32 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             if (sx == 0 && sy == 0 && sz == 0) return;
             int nx = Nx, ny = Ny, nz = Nz, n = nx * ny * nz;
             double ax = AmbientX, ay = AmbientY, az = AmbientZ;
-            var feq = new float[19];
-            for (int q = 0; q < 19; q++) feq[q] = (float)Equilibrium(q, 1, ax, ay, az);
-            var dst = _g;
-            Parallel.For(0, nz, z =>
+            if (_gpu != null) _gpu.Shift(sx, sy, sz);   // [per-gpu]
+            else
             {
-                for (int y = 0; y < ny; y++)
-                for (int x = 0; x < nx; x++)
+                var feq = new float[19];
+                for (int q = 0; q < 19; q++) feq[q] = (float)Equilibrium(q, 1, ax, ay, az);
+                var dst = _g;
+                Parallel.For(0, nz, z =>
                 {
-                    int i = (z * ny + y) * nx + x, ox = x + sx, oy = y + sy, oz = z + sz;
-                    bool inside = ox >= 0 && oy >= 0 && oz >= 0 && ox < nx && oy < ny && oz < nz;
-                    int o = inside ? (oz * ny + oy) * nx + ox : -1;
-                    for (int q = 0; q < 19; q++) dst[q * n + i] = inside ? _f[q * n + o] : feq[q];
-                }
-            });
-            (_f, _g) = (_g, _f);
+                    for (int y = 0; y < ny; y++)
+                    for (int x = 0; x < nx; x++)
+                    {
+                        int i = (z * ny + y) * nx + x, ox = x + sx, oy = y + sy, oz = z + sz;
+                        bool inside = ox >= 0 && oy >= 0 && oz >= 0 && ox < nx && oy < ny && oz < nz;
+                        int o = inside ? (oz * ny + oy) * nx + ox : -1;
+                        for (int q = 0; q < 19; q++) dst[q * n + i] = inside ? _f[q * n + o] : feq[q];
+                    }
+                });
+                (_f, _g) = (_g, _f);
+            }
+
             Shifted(Solid, sx, sy, sz, false);
             Shifted(Rho, sx, sy, sz, 1f);
             Shifted(Ux, sx, sy, sz, (float)ax);
             Shifted(Uy, sx, sy, sz, (float)ay);
             Shifted(Uz, sx, sy, sz, (float)az);
+            _gpu?.FieldsChanged();
             _wallBase = null;   // the walls are laid out again
             _wall = Array.Empty<float>();
         }
@@ -495,6 +510,12 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         {
             int n = Nx * Ny * Nz;
             double rho = Rho[i];
+            if (_gpu != null)
+            {
+                _gpu.AddMomentum(i, rho, dux, duy, duz);   // [per-gpu]
+                return;
+            }
+
             for (int q = 1; q < 19; q++)
             {
                 double cu = Cx[q] * dux + Cy[q] * duy + Cz[q] * duz;
@@ -520,6 +541,15 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
 
         public void Step(int count = 1, CancellationToken cancel = default)
         {
+            if (_gpu != null)
+            {
+                // [per-gpu] the steps on the GPU, the fields and forces back after the last
+                if (count <= 0) return;
+                _gpu.Step(count, cancel);
+                Steps += count;
+                return;
+            }
+
             for (int s = 0; s < count; s++)
             {
                 if ((s & 7) == 0) cancel.ThrowIfCancellationRequested();

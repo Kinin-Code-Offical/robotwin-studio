@@ -5,6 +5,8 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
+    <!-- [per-gpu] Render/GpuComputeDevice.cs copies a field between the GPU's mapped memory and its array once, not through a byte array -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ImplicitUsings>disable</ImplicitUsings>
     <LangVersion>14</LangVersion>
     <AssemblyName>RobotWinStudio</AssemblyName>

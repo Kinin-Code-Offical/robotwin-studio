@@ -349,6 +349,10 @@ namespace RobotTwin.CoreSim.Analysis
                 Smagorinsky = s.AeroSmagorinsky,
                 Sponge = sponge
             };
+            // [per-gpu] on the GPU when there is one (Settings → Hesap, the API's device), freed when this returns
+            using var onGpu = lbm.OnGpu(s.Device, out string gpuProblem);
+            r.ComputeDevice = lbm.Device;
+            if (gpuProblem.Length > 0) r.Note($"Hava akışı CPU'da hesaplandı ({gpuProblem}).");
             var wv = new float[3 * n];
             var dist = new float[n];
             var mask = new bool[n];

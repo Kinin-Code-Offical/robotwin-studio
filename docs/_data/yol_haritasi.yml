@@ -5013,10 +5013,10 @@ asamalar:
     alan: Performans
     oncelik: P2
     kim: Ana oturum
-    durum: yapilacak
+    durum: kismen
     kaynak: '16'
     dis: '13.14'
-    not: '0.14''e taşınması önerildi: platformlar arası bir GPU yolu ve CPU yedeğiyle sürümlük bir iş. 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla): başlanmadı.'
+    not: '7 Aralık: ortak altyapı (GpuCompute, Direct3D 11 hesap aygıtı) ve 3B hava akışı GPU''da. Analizin hava akışı Ayarlar → Hesap aygıtı ya da API''nin device''ıyla GPU''da; künyede aygıtın adı. 1 M hücrede adım CPU''da 12,8 ms, GPU''da tek tek 3,4 ms, toplu 1,2 ms (RTX 5070 Laptop); altı senaryoda CPU ile %0,1 içinde (CI''da WARP). Kalan: LiDAR ve derinlik ışınları, DFSPH''den sonra sıvı ve buhar. 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla).'
   - id: per-render
     baslik: 3B çizim simülasyonun kopyasından
     ayrinti: GPU çizici bugün her karede WPF sahnesini okuyor (SceneMirror), bu iş arayüz iş parçacığında. Çizim kendi iş parçacığında, simülasyonun yayımladığı durumdan.

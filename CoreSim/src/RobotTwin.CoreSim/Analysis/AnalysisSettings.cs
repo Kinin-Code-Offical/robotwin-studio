@@ -186,6 +186,9 @@ namespace RobotTwin.CoreSim.Analysis
 
         public double AeroSmagorinsky { get; set; } = 0.17;
 
+        /// <summary>[per-gpu] Where the airflow runs: the GPU, the CPU, or (null) as the app's setting says.</summary>
+        public Compute.ComputeDevice? Device { get; set; }
+
         /// <summary>
         /// [air-follow] The render's real air follows an assembly that travels far for its size and stays together (a box around
         /// it, moving with it by whole cells) instead of one fixed box over its whole path.
@@ -328,6 +331,7 @@ namespace RobotTwin.CoreSim.Analysis
                 ["aero_passes"] = AeroPasses,
                 ["aero_smagorinsky"] = AeroSmagorinsky,
                 ["aero_follow"] = AeroFollow,
+                ["device"] = Device?.ToString().ToLowerInvariant(),
                 ["uncertainty_runs"] = UncertaintyRuns,
                 ["stress_mesh_check"] = StressMeshCheck,
                 ["stress_modal"] = StressModal,
@@ -388,6 +392,7 @@ namespace RobotTwin.CoreSim.Analysis
                 AeroPasses = D("aero_passes", 30),
                 AeroSmagorinsky = D("aero_smagorinsky", 0.17),
                 AeroFollow = B("aero_follow", true),
+                Device = Enum.TryParse<Compute.ComputeDevice>(S("device"), true, out var device) ? device : null,
                 UncertaintyRuns = I("uncertainty_runs", 0),
                 StressMeshCheck = B("stress_mesh_check", false),
                 StressModal = B("stress_modal", false),

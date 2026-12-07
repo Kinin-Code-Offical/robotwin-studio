@@ -776,6 +776,9 @@ namespace RobotTwin.CoreSim.Analysis
         }
         public DateTime Created { get; set; } = DateTime.UtcNow;
         public double WallSeconds { get; set; }
+
+        /// <summary>[per-gpu] Where the airflow ran: "CPU" or the GPU's name.</summary>
+        public string ComputeDevice { get; set; } = "CPU";
         public double SimulatedSeconds { get; set; }
         public bool Cancelled { get; set; }
 
@@ -889,6 +892,7 @@ namespace RobotTwin.CoreSim.Analysis
                     ["worldPath"] = WorldPath,
                     ["created"] = Created.ToString("o", CultureInfo.InvariantCulture),
                     ["wall_seconds"] = WallSeconds,
+                    ["compute_device"] = ComputeDevice,
                     ["simulated_seconds"] = SimulatedSeconds,
                     ["cancelled"] = Cancelled,
                     ["halt_reason"] = HaltReason,
@@ -1130,6 +1134,7 @@ namespace RobotTwin.CoreSim.Analysis
                 WorldPath = (string?)manifest["worldPath"] ?? string.Empty,
                 Created = DateTime.TryParse((string?)manifest["created"], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var c) ? c : DateTime.UtcNow,
                 WallSeconds = (double?)manifest["wall_seconds"] ?? 0,
+                ComputeDevice = (string?)manifest["compute_device"] ?? "CPU",
                 SimulatedSeconds = (double?)manifest["simulated_seconds"] ?? 0,
                 Cancelled = (bool?)manifest["cancelled"] ?? false,
                 HaltReason = (string?)manifest["halt_reason"] ?? string.Empty,

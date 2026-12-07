@@ -61,6 +61,39 @@ void Saxpy(uint3 id : SV_DispatchThreadID) { if (id.x < N) Y[id.x] = A * X[id.x]
                 double worst = 0;
                 for (int i = 0; i < n; i++) worst = Math.Max(worst, Math.Abs(back[i] - (2.5f * x[i] + y[i])));
                 check("GPU hesabı", worst < 1e-6, $"{device.Name}: y = a·x + y, 10 000 sayı, en büyük fark {worst:G3}");
+
+                // [per-gpu] the airflow: a sphere in a wind tunnel, 120 steps on the CPU and on the GPU
+                RobotTwin.CoreSim.Analysis.Cfd.Lbm3D Tunnel()
+                {
+                    var l = new RobotTwin.CoreSim.Analysis.Cfd.Lbm3D(40, 20, 20, 0.6, 0.05) { Sponge = 3, SpongeViscosity = 0.05 };
+                    for (int z = 0; z < l.Nz; z++)
+                    for (int yy = 0; yy < l.Ny; yy++)
+                    for (int xx = 0; xx < l.Nx; xx++)
+                        l.Solid[l.Index(xx, yy, z)] = (xx - 12) * (xx - 12) + (yy - 10) * (yy - 10) + (z - 10) * (z - 10) < 16;
+                    return l;
+                }
+
+                var cpu = Tunnel();
+                var gpu = Tunnel();
+                if (!gpu.UseGpu(device))
+                {
+                    check("GPU hava akışı", false, gpu.GpuProblem);
+                    return;
+                }
+
+                cpu.Step(120);
+                gpu.Step(120);
+                gpu.LeaveGpu();
+                double top = 0, field = 0;
+                for (int i = 0; i < cpu.Ux.Length; i++)
+                {
+                    top = Math.Max(top, Math.Abs(cpu.Ux[i]));
+                    field = Math.Max(field, Math.Max(Math.Abs(cpu.Ux[i] - gpu.Ux[i]), Math.Max(Math.Abs(cpu.Uy[i] - gpu.Uy[i]), Math.Abs(cpu.Uz[i] - gpu.Uz[i]))));
+                }
+
+                double drag = Math.Abs(gpu.BodyFx - cpu.BodyFx) / Math.Max(1e-12, Math.Abs(cpu.BodyFx));
+                check("GPU hava akışı", field / top < 1e-3 && drag < 5e-3,
+                    $"{device.Name}: 40×20×20 tünelde küre, 120 adım; hız farkı en hızlı havanın %{100 * field / top:0.####}'i, sürükleme farkı %{100 * drag:0.####}");
             }
         }
 

@@ -210,6 +210,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["world"] = r.WorldTitle,
                     ["simulated_s"] = J.N(r.SimulatedSeconds),
                     ["took_s"] = J.N(r.WallSeconds),
+                    ["compute_device"] = r.ComputeDevice,
                     ["cancelled"] = r.Cancelled,
                     ["halted"] = r.HaltReason.Length > 0 ? r.HaltReason : null,
                     ["samples"] = r.Channels.Count,
@@ -403,6 +404,7 @@ namespace RobotTwin.CoreSim.Automation
 
             var r = _analysis;
             provenance["took_s"] = J.N(r.WallSeconds);
+            provenance["compute_device"] = r.ComputeDevice;   // [per-gpu]
             provenance["results_sha256"] = ChannelsHash(r.Channels);
             _analysisProvenance = Remember(provenance);
             return new JsonObject
@@ -491,6 +493,14 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             if (J.Num(p, "cores", 0, 1024) is { } cores) s.Cores = (int)cores;   // [r-simulasyon]
+            if (J.Str(p, "device") is { } device)   // [per-gpu] where the airflow runs
+                s.Device = device switch
+                {
+                    "auto" => null,
+                    "cpu" => Compute.ComputeDevice.Cpu,
+                    "gpu" => Compute.ComputeDevice.Gpu,
+                    _ => throw ApiException.BadParam("device", "one of auto | cpu | gpu")
+                };
 
             if (J.Num(p, "uncertainty_runs", 0, 1000) is { } runs) s.UncertaintyRuns = (int)runs;
             s.TimeStepCheck = J.Bool(p, "time_step_check", s.TimeStepCheck);

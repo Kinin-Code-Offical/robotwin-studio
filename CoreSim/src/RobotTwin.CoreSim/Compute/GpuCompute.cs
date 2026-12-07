@@ -33,11 +33,11 @@ namespace RobotTwin.CoreSim.Compute
         /// </summary>
         void Dispatch(IGpuKernel kernel, int groupsX, int groupsY, int groupsZ, ReadOnlySpan<byte> constants, params IGpuBuffer[] buffers);
 
-        /// <summary>Writes elements into a buffer from its start.</summary>
-        void Upload<T>(IGpuBuffer buffer, ReadOnlySpan<T> data) where T : unmanaged;
+        /// <summary>Writes elements into a buffer from element <paramref name="start"/> on (elements of <typeparamref name="T"/>).</summary>
+        void Upload<T>(IGpuBuffer buffer, ReadOnlySpan<T> data, int start = 0) where T : unmanaged;
 
-        /// <summary>Reads a buffer's first elements back (waits for the kernels writing it).</summary>
-        void Download<T>(IGpuBuffer buffer, Span<T> data) where T : unmanaged;
+        /// <summary>Reads a buffer's elements from <paramref name="start"/> on back (waits for the kernels writing it).</summary>
+        void Download<T>(IGpuBuffer buffer, Span<T> data, int start = 0) where T : unmanaged;
     }
 
     /// <summary>[per-gpu] A device's buffer; disposing it frees its memory.</summary>

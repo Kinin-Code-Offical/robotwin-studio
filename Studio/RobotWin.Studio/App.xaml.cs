@@ -240,6 +240,8 @@ namespace RobotWin.Studio
             if (Arg("--renderer") is { } rendererArg) Shell.AppSettings.Current.Renderer3D = rendererArg;
             if (Arg("--quality") is { } qualityArg) Shell.AppSettings.Current.Quality3D = qualityArg;   // [quality] low|medium|high, this run only
             if (Arg("--sim-thread") is { } simThreadArg) Shell.AppSettings.Current.SimulationThread = simThreadArg != "off";   // [perf] A/B with --bench
+            if (Arg("--compute") is { } computeArg) Shell.AppSettings.Current.ComputeDevice = computeArg;   // [per-gpu] auto|cpu|gpu, this run only
+            RobotTwin.CoreSim.Compute.GpuCompute.Preference = Render.GpuComputeDevice.PreferenceOf(Shell.AppSettings.Current.ComputeDevice);
             RobotTwin.CoreSim.Localization.Translate = Shell.Lang.T;   // [lang] what the simulator writes into files (BOM …)
             Shell.Lang.Install();
             Shell.StartupSplash.Open();   // [startup] the first window, on its own thread

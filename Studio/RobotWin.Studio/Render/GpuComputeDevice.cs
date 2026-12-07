@@ -19,6 +19,10 @@ namespace RobotWin.Studio.Render
         private readonly ID3D11Device _device;
         private readonly ID3D11DeviceContext _ctx;
         private readonly Dictionary<int, ID3D11Buffer> _constants = new Dictionary<int, ID3D11Buffer>();
+        // compiled kernels by source and entry, for the process: a second airflow (or the nested box's second) compiles nothing
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string Source, string Entry), byte[]> Compiled = new();
+        private ID3D11Buffer? _staging;   // the read-back buffer, kept and grown: a field read back every step makes no new one
+        private int _stagingSize;
         private bool _disposed;
 
         public string Name { get; }
@@ -29,6 +33,14 @@ namespace RobotWin.Studio.Render
             _ctx = ctx;
             Name = name;
         }
+
+        /// <summary>[per-gpu] The setting's text ("auto", "cpu", "gpu") as the core's preference.</summary>
+        public static ComputeDevice PreferenceOf(string? setting) => setting switch
+        {
+            "cpu" => ComputeDevice.Cpu,
+            "gpu" => ComputeDevice.Gpu,
+            _ => ComputeDevice.Auto
+        };
 
         /// <summary>A device on the GPU Windows picks, or null when there is none at feature level 11 (<paramref name="warp"/>: Windows' software rasterizer instead, for tests).</summary>
         public static GpuComputeDevice? TryCreate(bool warp = false)
@@ -70,8 +82,8 @@ namespace RobotWin.Studio.Render
         {
             try
             {
-                var code = Compiler.Compile(source, entry, "kernel", "cs_5_0", ShaderFlags.OptimizationLevel3, EffectFlags.None);
-                return new Kernel(_device.CreateComputeShader(code.Span), entry);
+                var code = Compiled.GetOrAdd((source, entry), k => Compiler.Compile(k.Source, k.Entry, "kernel", "cs_5_0", ShaderFlags.OptimizationLevel3, EffectFlags.None).ToArray());
+                return new Kernel(_device.CreateComputeShader(code), entry);
             }
             catch (Exception ex)
             {
@@ -105,44 +117,58 @@ namespace RobotWin.Studio.Render
             _ctx.CSSetUnorderedAccessViews(0, new ID3D11UnorderedAccessView[views.Length]);
         }
 
-        public void Upload<T>(IGpuBuffer buffer, ReadOnlySpan<T> data) where T : unmanaged
+        public void Upload<T>(IGpuBuffer buffer, ReadOnlySpan<T> data, int start = 0) where T : unmanaged
         {
             var b = (Buffer)buffer;
             var bytes = MemoryMarshal.AsBytes(data);
-            if (bytes.Length > (long)b.Count * b.Stride) throw new GpuException("more data than the buffer holds");
+            long at = (long)start * System.Runtime.CompilerServices.Unsafe.SizeOf<T>();
+            if (start < 0 || at + bytes.Length > (long)b.Count * b.Stride) throw new GpuException("more data than the buffer holds");
             if (bytes.Length == 0) return;
-            var copy = bytes.ToArray();
-            var pin = GCHandle.Alloc(copy, GCHandleType.Pinned);
-            try
+            unsafe
             {
-                var box = new Vortice.Mathematics.Box(0, 0, 0, copy.Length, 1, 1);
-                _ctx.UpdateSubresource(b.Resource, 0, box, pin.AddrOfPinnedObject(), 0, 0);
-            }
-            finally
-            {
-                pin.Free();
+                fixed (byte* p = bytes)
+                {
+                    var box = new Vortice.Mathematics.Box((int)at, 0, 0, (int)at + bytes.Length, 1, 1);
+                    _ctx.UpdateSubresource(b.Resource, 0, box, (IntPtr)p, 0, 0);
+                }
             }
         }
 
-        public void Download<T>(IGpuBuffer buffer, Span<T> data) where T : unmanaged
+        public void Download<T>(IGpuBuffer buffer, Span<T> data, int start = 0) where T : unmanaged
         {
             var b = (Buffer)buffer;
             var bytes = MemoryMarshal.AsBytes(data);
-            if (bytes.Length > (long)b.Count * b.Stride) throw new GpuException("more data asked than the buffer holds");
+            long at = (long)start * System.Runtime.CompilerServices.Unsafe.SizeOf<T>();
+            if (start < 0 || at + bytes.Length > (long)b.Count * b.Stride) throw new GpuException("more data asked than the buffer holds");
             if (bytes.Length == 0) return;
-            using var staging = _device.CreateBuffer((uint)bytes.Length, BindFlags.None, ResourceUsage.Staging, CpuAccessFlags.Read, ResourceOptionFlags.None, 0);
-            var region = new Vortice.Mathematics.Box(0, 0, 0, bytes.Length, 1, 1);
-            _ctx.CopySubresourceRegion(staging, 0, 0, 0, 0, b.Resource, 0, region);
-            var map = _ctx.Map(staging, 0, MapMode.Read, Vortice.Direct3D11.MapFlags.None);
             try
             {
-                var copy = new byte[bytes.Length];
-                Marshal.Copy(map.DataPointer, copy, 0, copy.Length);
-                copy.CopyTo(bytes);
+                if (_staging == null || _stagingSize < bytes.Length)
+                {
+                    _staging?.Dispose();
+                    _stagingSize = Math.Max(bytes.Length, _stagingSize + _stagingSize / 2);
+                    _staging = _device.CreateBuffer((uint)_stagingSize, BindFlags.None, ResourceUsage.Staging, CpuAccessFlags.Read, ResourceOptionFlags.None, 0);
+                }
+
+                var region = new Vortice.Mathematics.Box((int)at, 0, 0, (int)at + bytes.Length, 1, 1);
+                _ctx.CopySubresourceRegion(_staging, 0, 0, 0, 0, b.Resource, 0, region);
+                var map = _ctx.Map(_staging, 0, MapMode.Read, Vortice.Direct3D11.MapFlags.None);
+                try
+                {
+                    unsafe
+                    {
+                        new ReadOnlySpan<byte>((void*)map.DataPointer, bytes.Length).CopyTo(bytes);
+                    }
+                }
+                finally
+                {
+                    _ctx.Unmap(_staging, 0);
+                }
             }
-            finally
+            catch (Exception ex) when (ex is not GpuException)
             {
-                _ctx.Unmap(staging, 0);
+                // the device was lost (a driver reset, the card removed): what it held is gone
+                throw new GpuException("the GPU stopped: " + ex.Message, ex);
             }
         }
 
@@ -152,6 +178,8 @@ namespace RobotWin.Studio.Render
             _disposed = true;
             foreach (var cb in _constants.Values) cb.Dispose();
             _constants.Clear();
+            _staging?.Dispose();
+            _staging = null;
             _ctx.ClearState();
             _ctx.Dispose();
             _device.Dispose();
