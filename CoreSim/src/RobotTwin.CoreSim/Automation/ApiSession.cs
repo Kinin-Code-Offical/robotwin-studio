@@ -488,6 +488,7 @@ namespace RobotTwin.CoreSim.Automation
             AddPcbMethods();   // [d12-6] pcb.layout, pcb.edit, pcb.get, pcb.drc, pcb.gerber (Automation/ApiSession.Pcb.cs)
             AddPartDynamicsMethods();   // [d5-6] part.frequency_response, part.transient (Automation/ApiSession.PartDynamics.cs)
             AddPartCreepMethods();   // [sunme] part.creep (Automation/ApiSession.PartCreep.cs)
+            AddPartViscoelasticMethods();   // [sunme] part.viscoelastic (Automation/ApiSession.PartViscoelastic.cs)
             AddPartCrackMethods();   // [kirilma-mekanigi] part.crack (Automation/ApiSession.PartCrack.cs)
             AddPartLaminateMethods();   // [kompozit] part.laminate (Automation/ApiSession.PartLaminate.cs)
             AddPartRandomVibrationMethods();   // [yorulma-omur] part.random_vibration (Automation/ApiSession.PartRandomVibration.cs)

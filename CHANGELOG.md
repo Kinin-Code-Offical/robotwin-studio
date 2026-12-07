@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Viscoelastic parts and creep–fatigue (sunme):** part.viscoelastic gives a part's displacement under a held load for a Prony series (exact by the correspondence principle; a standard linear solid's compliance within 10⁻⁶); part.creep's creep_fatigue adds the creep damage from a Larson–Miller rupture curve to the fatigue damage of the load's cycles (ASME III-NH's linear sum).
 - **Creep under a changing load and in a temperature field (sunme):** a creep study takes a table of load factors over time and faces held at temperatures, each point creeping at its own temperature (part.creep's load_history and temperatures); a bar let go keeps its creep strain and gives back its elastic stretch, a bar held at 60 °C creeps exactly at the law's Arrhenius rate.
 - **Technical and assembly drawings from the world (belge-goruntu-kalan):** the view's camera menu saves the selected part's technical drawing (three first-angle views and an isometric one on A4, hidden lines dashed, sizes, title block, ISO scale) and the whole as an exploded assembly drawing with balloons and a parts list, as PDF.
 - **A fillet on a part's corners follows the part (basliksiz-uretim):** a chamfer or fillet on edges that are all of a part's sharp vertical edges, or all of its sharp edges, is kept as that rule; made larger by a parameter, the part keeps it on its new corners.

@@ -121,6 +121,54 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             return stress;
         }
 
+        /// <summary>
+        /// [sunme] The creep compliance J(t) (1/Pa) at the given moments (s, rising): the strain under a unit stress held from
+        /// t = 0, 1/E₀ at once and then as the arms relax: each small step solves the stress's update (linear in the step's
+        /// strain) for the strain that keeps the stress at one. Steps a fortieth of the shortest relaxation time at most.
+        /// </summary>
+        public double[] CreepCompliance(IReadOnlyList<double> times)
+        {
+            int n = _arms.Count;
+            var h = new double[n];
+            double e0 = Instant, strain = 1 / e0, t = 0;
+            for (int i = 0; i < n; i++) h[i] = _arms[i].E * strain;
+            double shortest = double.PositiveInfinity;
+            foreach (var a in _arms) shortest = Math.Min(shortest, a.Tau);
+            var j = new double[times.Count];
+            for (int k = 0; k < times.Count; k++)
+            {
+                double span = times[k] - t;
+                int steps = span <= 0 ? 0 : (int)Math.Min(200000, Math.Max(20, Math.Ceiling(span / (shortest / 40))));
+                for (int s = 0; s < steps; s++)
+                {
+                    double dt = span / steps, held = 0, stiff = LongTerm;
+                    for (int i = 0; i < n; i++)
+                    {
+                        var (e, tau) = _arms[i];
+                        double decay = Math.Exp(-dt / tau), x = dt / tau, share = x < 1e-4 ? 1 - x / 2 + x * x / 6 : (1 - decay) / x;
+                        held += decay * h[i] - e * share * strain;
+                        stiff += e * share;
+                    }
+
+                    // 1 = E∞·ε' + Σ (decayᵢ·hᵢ + Eᵢ·shareᵢ·(ε' − ε))
+                    double next = (1 - held) / stiff;
+                    for (int i = 0; i < n; i++)
+                    {
+                        var (e, tau) = _arms[i];
+                        double decay = Math.Exp(-dt / tau), x = dt / tau, share = x < 1e-4 ? 1 - x / 2 + x * x / 6 : (1 - decay) / x;
+                        h[i] = decay * h[i] + e * share * (next - strain);
+                    }
+
+                    strain = next;
+                }
+
+                t = Math.Max(t, times[k]);
+                j[k] = strain;
+            }
+
+            return j;
+        }
+
         /// <summary>Kelvin–Voigt creep strain under a stress σ held from t = 0: σ/E·(1 − e^(−t·E/η)).</summary>
         public static double KelvinVoigtCreep(double stress, double modulus, double viscosity, double t) => stress / modulus * (1 - Math.Exp(-t * modulus / viscosity));
 

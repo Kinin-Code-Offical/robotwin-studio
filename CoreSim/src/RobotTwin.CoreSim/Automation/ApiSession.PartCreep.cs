@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Text.Json.Nodes;
+using RobotTwin.CoreSim.Analysis.Fem;
 using RobotTwin.CoreSim.Analysis.Studies;
 using RobotTwin.CoreSim.Mechanics;
 
@@ -16,7 +17,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddPartCreepMethods()
         {
-            Add("part.creep", "{object?, fixed, load, force[x,y,z] N, material?, element_size?, A, n, m?=0, units?=MPa-h|SI, q? kJ/mol, reference_c?, celsius?=20, hours, frames?=20, load_history?: [[h, factor]…], temperatures?: [{faces, celsius}], probe?[x,y,z] mm, field?=displacement|stress|creep_strain, at? h} → {times h, probe mm, displacement mm, stress MPa, creep_strain, max{displacement, stress, creep_strain}, notes, field?{name, at, nodes mm, values}}", p =>
+            Add("part.creep", "{object?, fixed, load, force[x,y,z] N, material?, element_size?, A, n, m?=0, units?=MPa-h|SI, q? kJ/mol, reference_c?, celsius?=20, hours, frames?=20, load_history?: [[h, factor]…], temperatures?: [{faces, celsius}], creep_fatigue?: {lmp: [[stress_mpa, lmp]…], lmp_c?=20, cycles, at?[x,y,z] mm (else the worst point)}, probe?[x,y,z] mm, field?=displacement|stress|creep_strain, at? h} → {times h, probe mm, displacement mm, stress MPa, creep_strain, max{displacement, stress, creep_strain}, notes, field?{name, at, nodes mm, values}}", p =>
             {
                 var doc = ModelDraft;
                 var o = J.Str(p, "object") is { } key ? FindModelObject(doc, key)
@@ -92,6 +93,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["material"] = r.Material,
                     ["notes"] = new JsonArray(r.Notes.Select(n => (JsonNode?)JsonValue.Create(n)).ToArray())
                 };
+                if (J.Get(p, "creep_fatigue") is { } cf) result["creep_fatigue"] = CreepFatigue(cf, r, law, study.Material);
 
                 if (J.Str(p, "field") is { } field)
                 {
@@ -115,6 +117,74 @@ namespace RobotTwin.CoreSim.Automation
 
                 return result;
             });
+        }
+
+        /// <summary>
+        /// [sunme] Creep–fatigue damage by the linear sum (ASME III-NH): at every node the creep share Σ Δt/t_r over the
+        /// study's moments, t_r from a Larson–Miller rupture curve given in the call (LMP = T·(C + log₁₀ t_r), T in K, t_r in
+        /// hours; LMP against log σ between its points), and the fatigue share n/N_f for load cycles from nothing to the
+        /// study's load (amplitude and mean σ/2, Goodman's line, the material's S-N line); the node where their sum is largest.
+        /// </summary>
+        private static JsonNode CreepFatigue(JsonNode node, PartStudyResult r, StudyCreep law, string material)
+        {
+            if (!(node is JsonObject cf)) throw ApiException.BadParam("creep_fatigue", "{lmp: [[stress_mpa, lmp]…], lmp_c?, cycles}");
+            if (!(J.Get(cf, "lmp") is JsonArray rows) || rows.Count < 2) throw ApiException.BadParam("creep_fatigue.lmp", "at least two points [stress_mpa, lmp]");
+            var curve = new System.Collections.Generic.List<(double LogS, double Lmp)>();
+            for (int i = 0; i < rows.Count; i++)
+            {
+                if (!(rows[i] is JsonArray row) || row.Count != 2 || !(row[0] is JsonValue sv && sv.TryGetValue(out double s)) || !(row[1] is JsonValue lv && lv.TryGetValue(out double lmp)) || !(s > 0) || !(lmp > 0))
+                    throw ApiException.BadParam("creep_fatigue.lmp[" + i + "]", "[stress_mpa > 0, lmp > 0]");
+                curve.Add((Math.Log10(s), lmp));
+            }
+
+            curve.Sort((a, b) => a.LogS.CompareTo(b.LogS));
+            double c = J.Num(cf, "lmp_c", 1, 100) ?? 20;
+            double cycles = J.Num(cf, "cycles", 0, 1e15) ?? throw ApiException.BadParam("creep_fatigue.cycles", "the load cycles in the time");
+            double kelvin = law.Celsius + StudyCreep.ZeroCelsius;
+            double Lmp(double mpa)
+            {
+                double x = Math.Log10(mpa);
+                if (x <= curve[0].LogS) return curve[0].Lmp + (x - curve[0].LogS) * (curve[1].Lmp - curve[0].Lmp) / (curve[1].LogS - curve[0].LogS);
+                for (int i = 1; i < curve.Count; i++)
+                    if (x <= curve[i].LogS) return curve[i - 1].Lmp + (x - curve[i - 1].LogS) * (curve[i].Lmp - curve[i - 1].Lmp) / (curve[i].LogS - curve[i - 1].LogS);
+                int n = curve.Count;
+                return curve[n - 1].Lmp + (x - curve[n - 1].LogS) * (curve[n - 1].Lmp - curve[n - 2].Lmp) / (curve[n - 1].LogS - curve[n - 2].LogS);
+            }
+
+            double Rupture(double mpa) => mpa <= 0 ? double.PositiveInfinity : Math.Pow(10, Lmp(mpa) / kelvin - c);   // hours
+            var mat = StructuralMaterial.For(material);
+            int best = 0;
+            double bestTotal = -1, bestCreep = 0, bestFatigue = 0;
+            var times = r.CreepTimes;
+            int only = Point(cf, "at") is { } at ? Enumerable.Range(0, r.Nodes.Length).OrderBy(i => (r.Nodes[i] - at * 0.001).Length).First() : -1;
+            for (int nd = 0; nd < r.Nodes.Length; nd++)
+            {
+                if (only >= 0 && nd != only) continue;
+                double dc = 0, peak = 0;
+                for (int k = 1; k < times.Length; k++)
+                {
+                    double s = 0.5 * (r.CreepVonMises[k - 1][nd] + r.CreepVonMises[k][nd]) / 1e6;
+                    dc += (times[k] - times[k - 1]) / 3600 / Rupture(s);
+                    peak = Math.Max(peak, Math.Max(r.CreepVonMises[k - 1][nd], r.CreepVonMises[k][nd]));
+                }
+
+                double amp = peak / 2, reversed = amp / Math.Max(1e-9, 1 - amp / mat.Ultimate);
+                double nf = Fatigue.CyclesToFailure(mat, reversed);
+                double df = double.IsInfinity(nf) ? 0 : cycles / nf;
+                if (dc + df > bestTotal)
+                {
+                    bestTotal = dc + df;
+                    best = nd;
+                    bestCreep = dc;
+                    bestFatigue = df;
+                }
+            }
+
+            return new JsonObject
+            {
+                ["creep"] = J.N(bestCreep), ["fatigue"] = J.N(bestFatigue), ["total"] = J.N(bestTotal), ["holds"] = bestTotal <= 1,
+                ["point"] = J.Arr(new[] { r.Nodes[best].X * 1000, r.Nodes[best].Y * 1000, r.Nodes[best].Z * 1000 })
+            };
         }
 
         /// <summary>The call's creep law and time, each value checked with what it should be.</summary>
