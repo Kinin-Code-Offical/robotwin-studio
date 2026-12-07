@@ -83,5 +83,74 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal("glTF", Encoding.ASCII.GetString(glb, 0, 4));
             Assert.Equal(glb.Length, BitConverter.ToInt32(glb, 8));
         }
+
+        /// <summary>
+        /// The same fall as Arrow (its magic at both ends, its footer inside), HDF5 (its signature, the superblock's and every
+        /// object header's lookup3 checksum), XDMF (a grid of tetrahedra with the fields) and STEP (a faceted solid that the
+        /// Open CASCADE bridge reads back as the box it was). With ROBOTWIN_DATA_OUT set, pyarrow, h5py and meshio read them too.
+        /// </summary>
+        [Fact]
+        public void TheResultsGoOutAsArrowHdf5XdmfAndStep()
+        {
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{\"example\":\"empty\",\"world\":true,\"firmware\":false}");
+            string box = (string)Ok(s, "world.edit", "{\"ops\":[{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.05,0.04,0.03],\"position\":[0,0,0.2],\"name\":\"Kutu\"}]}")["ids"]![0]!;
+            Ok(s, "analysis.run", "{\"seconds\":0.3,\"accuracy\":\"fast\",\"rate\":100,\"stress\":[\"" + box + "\"],\"fem\":{\"instants\":2}}");
+
+            var arrow = Ok(s, "analysis.data", "{\"path\":" + P("fall.arrow") + ",\"channels\":[\"body/\"]}");
+            Assert.Equal("arrow", (string)arrow["format"]!);
+            var ab = File.ReadAllBytes(Path.Combine(_dir, "fall.arrow"));
+            Assert.Equal("ARROW1", Encoding.ASCII.GetString(ab, 0, 6));
+            Assert.Equal("ARROW1", Encoding.ASCII.GetString(ab, ab.Length - 6, 6));
+            Assert.InRange(BitConverter.ToInt32(ab, ab.Length - 10), 16, ab.Length - 24);
+            Ok(s, "analysis.data", "{\"path\":" + P("stats.feather") + ",\"level\":\"stats\",\"channels\":[\"body/\"]}");
+
+            var h5 = Ok(s, "analysis.data", "{\"path\":" + P("fall.h5") + ",\"channels\":[\"body/\"]}");
+            Assert.Equal("hdf5", (string)h5["format"]!);
+            var hb = File.ReadAllBytes(Path.Combine(_dir, "fall.h5"));
+            Assert.Equal(new byte[] { 0x89, (byte)'H', (byte)'D', (byte)'F', 0x0D, 0x0A, 0x1A, 0x0A }, hb.Take(8).ToArray());
+            Assert.Equal(BitConverter.ToUInt32(hb, 44), RobotTwin.CoreSim.Formats.ScienceFiles.Lookup3(hb.Take(44).ToArray()));
+            Assert.Equal((ulong)hb.Length, BitConverter.ToUInt64(hb, 28));
+            int headers = 0;
+            for (int at = 48; at + 10 < hb.Length && Encoding.ASCII.GetString(hb, at, 4) == "OHDR"; headers++)
+            {
+                int size = 10 + (int)BitConverter.ToUInt32(hb, at + 6);
+                Assert.Equal(BitConverter.ToUInt32(hb, at + size), RobotTwin.CoreSim.Formats.ScienceFiles.Lookup3(hb.Skip(at).Take(size).ToArray()));
+                at += size + 4;
+            }
+
+            Assert.True(headers >= 3, headers.ToString());   // the root, a group, a dataset at least
+
+            var xdmf = Ok(s, "analysis.data", "{\"path\":" + P("stress.xdmf") + ",\"time\":0.3}");
+            string x = File.ReadAllText(Path.Combine(_dir, "stress.xdmf"));
+            Assert.Contains("TopologyType=\"Tetrahedron\"", x);
+            Assert.Contains("Name=\"von_mises_pa\"", x);
+            Assert.Contains("AttributeType=\"Vector\"", x);
+            Assert.Equal((int)xdmf["rows"]!, int.Parse(System.Text.RegularExpressions.Regex.Match(x, "<DataItem Dimensions=\"(\\d+) 3\"").Groups[1].Value));
+
+            var step = Ok(s, "analysis.data", "{\"path\":" + P("moment.step") + ",\"time\":0.1}");
+            string text = File.ReadAllText(Path.Combine(_dir, "moment.step"));
+            Assert.StartsWith("ISO-10303-21;", text);
+            Assert.Contains("FACETED_BREP('Kutu'", text);
+            Assert.Equal((int)step["rows"]!, System.Text.RegularExpressions.Regex.Matches(text, "FACE_SURFACE\\(").Count);
+            if (OperatingSystem.IsWindows())
+            {
+                for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null; d = d.Parent)
+                {
+                    string candidate = Path.Combine(d.FullName, "third_party", "occt", "win-x64");
+                    if (!Directory.Exists(candidate)) continue;
+                    RobotTwin.CoreSim.Formats.OcctBridge.AddSearchFolder(candidate);
+                    break;
+                }
+
+                Assert.True(RobotTwin.CoreSim.Formats.OcctBridge.Available, RobotTwin.CoreSim.Formats.OcctBridge.LoadError);
+                var back = RobotTwin.CoreSim.Formats.OcctBridge.Read(Path.Combine(_dir, "moment.step"));
+                var size = back.Bounds.Size;
+                var sizes = new[] { size.X, size.Y, size.Z }.OrderBy(v => v).ToArray();
+                Assert.Equal(0.03, sizes[0], 4);   // the box, turned as it fell, read back in metres
+                Assert.Equal(0.04, sizes[1], 4);
+                Assert.Equal(0.05, sizes[2], 4);
+            }
+        }
     }
 }

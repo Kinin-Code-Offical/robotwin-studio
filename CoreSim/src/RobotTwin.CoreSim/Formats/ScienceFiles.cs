@@ -13,7 +13,7 @@ namespace RobotTwin.CoreSim.Formats
     /// the metadata as key–value pairs), VTK's XML unstructured grid (.vtu: points, cells, point data), and a moment's geometry
     /// as binary STL or glTF binary (.glb).
     /// </summary>
-    public static class ScienceFiles
+    public static partial class ScienceFiles
     {
         // ================================================================ Parquet
 

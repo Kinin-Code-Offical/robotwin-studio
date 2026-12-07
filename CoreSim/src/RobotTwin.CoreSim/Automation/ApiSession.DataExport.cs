@@ -21,14 +21,20 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddDataExportMethods()
         {
-            Add("analysis.data", "{path (.csv | .json | .parquet | .vtu | .stl | .glb), level: summary|stats|reduced|region|raw = raw, channels?[] (names or prefixes), from?, to?, points=2000, time? (.vtu .stl .glb: the moment), object? (.vtu: the solved part)} → {path, format, level, rows, columns, bytes, metadata{}} — the last analysis's results as a data file", AnalysisData);
+            Add("analysis.data", "{path (.csv | .json | .parquet | .arrow | .h5 | .vtu | .xdmf | .stl | .glb | .step), level: summary|stats|reduced|region|raw = raw, channels?[] (names or prefixes), from?, to?, points=2000, time? (.vtu .xdmf .stl .glb .step: the moment), object? (.vtu .xdmf: the solved part)} → {path, format, level, rows, columns, bytes, metadata{}} — the last analysis's results as a data file", AnalysisData);
         }
 
         private JsonNode AnalysisData(JsonObject? p)
         {
             var r = AnalysisOrThrow();
-            string path = SafePath(J.ReqStr(p, "path"), ".csv", ".json", ".parquet", ".vtu", ".stl", ".glb");
-            string format = Path.GetExtension(path).TrimStart('.').ToLowerInvariant();
+            string path = SafePath(J.ReqStr(p, "path"), ".csv", ".json", ".parquet", ".arrow", ".feather", ".h5", ".hdf5", ".vtu", ".xdmf", ".stl", ".glb", ".step", ".stp");
+            string format = Path.GetExtension(path).TrimStart('.').ToLowerInvariant() switch
+            {
+                "feather" => "arrow",
+                "h5" => "hdf5",
+                "stp" => "step",
+                var e => e
+            };
             string level = (J.Str(p, "level") ?? "raw").ToLowerInvariant();
             if (!new[] { "summary", "stats", "reduced", "region", "raw" }.Contains(level)) throw ApiException.BadParam("level", "one of summary | stats | reduced | region | raw");
             var inv = CultureInfo.InvariantCulture;
@@ -46,11 +52,11 @@ namespace RobotTwin.CoreSim.Automation
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
             var result = new JsonObject { ["path"] = path, ["format"] = format, ["level"] = level };
 
-            if (format is "vtu" or "stl" or "glb")
+            if (format is "vtu" or "xdmf" or "stl" or "glb" or "step")
             {
                 double at = J.Num(p, "time", 0, 1e9) ?? (t.Length > 0 ? t[t.Length - 1] - t0 : 0);
                 metadata["time_s"] = at.ToString("R", inv);
-                if (format == "vtu") WriteVtu(r, path, at + t0, J.Str(p, "object"), metadata, result);
+                if (format is "vtu" or "xdmf") WriteVtu(r, path, at + t0, J.Str(p, "object"), metadata, result, format == "xdmf");
                 else WriteGeometry(r, path, format, at + t0, metadata, result);
                 result["bytes"] = new FileInfo(path).Length;
                 result["metadata"] = Meta(metadata);
@@ -97,7 +103,7 @@ namespace RobotTwin.CoreSim.Automation
                     };
                     return (c.Name, stats.Select(Stat).ToArray());
                 }).ToList();
-                if (format != "parquet") columns.Insert(0, ("stat", stats.Select((_, k) => (double)k).ToArray()));
+                if (format is not ("parquet" or "arrow" or "hdf5")) columns.Insert(0, ("stat", stats.Select((_, k) => (double)k).ToArray()));
             }
             else
             {
@@ -109,6 +115,12 @@ namespace RobotTwin.CoreSim.Automation
             {
                 case "parquet":
                     File.WriteAllBytes(path, ScienceFiles.Parquet(columns, metadata));
+                    break;
+                case "arrow":
+                    File.WriteAllBytes(path, ScienceFiles.Arrow(columns, metadata));
+                    break;
+                case "hdf5":
+                    File.WriteAllBytes(path, ScienceFiles.Hdf5(columns, metadata));
                     break;
                 case "json":
                 {
@@ -147,8 +159,8 @@ namespace RobotTwin.CoreSim.Automation
             return o;
         }
 
-        /// <summary>A solved part's stress field at a moment (or a part's temperature field) as a VTK grid.</summary>
-        private void WriteVtu(AnalysisResult r, string path, double time, string? objectKey, Dictionary<string, string> metadata, JsonObject result)
+        /// <summary>A solved part's stress field at a moment (or a part's temperature field) as a VTK grid, or as XDMF.</summary>
+        private void WriteVtu(AnalysisResult r, string path, double time, string? objectKey, Dictionary<string, string> metadata, JsonObject result, bool xdmf = false)
         {
             string? id = objectKey != null ? ObjectId(objectKey) : null;
             var s = r.Stress.FirstOrDefault(x => x.Frames.Count > 0 && x.Method != "beam" && (id == null || x.ObjectId == id));
@@ -162,13 +174,14 @@ namespace RobotTwin.CoreSim.Automation
                 var fields = NodalFields.Of(s, f);
                 metadata["object"] = s.ObjectId;
                 metadata["frame_time_s"] = f.Time.ToString("R", CultureInfo.InvariantCulture);
-                File.WriteAllText(path, ScienceFiles.Vtu(points, cells, new List<(string, int, double[])>
+                var data = new List<(string, int, double[])>
                 {
                     ("von_mises_pa", 1, f.VonMises.Select(x => (double)x).Take(s.NodeCount).ToArray()),
                     ("displacement_m", 3, f.Displacement.Select(x => (double)x).Take(3 * s.NodeCount).ToArray()),
                     ("equivalent_strain", 1, fields.EquivalentStrain),
                     ("principal_stress_1_pa", 1, fields.Principal1)
-                }, metadata));
+                };
+                File.WriteAllText(path, xdmf ? ScienceFiles.Xdmf(points, cells, data, metadata, s.ObjectId) : ScienceFiles.Vtu(points, cells, data, metadata));
                 result["rows"] = points.Count;
                 result["columns"] = 4;
                 return;
@@ -178,8 +191,9 @@ namespace RobotTwin.CoreSim.Automation
             if (h == null) throw new ApiException(ApiException.NotFound, "no solved part with a field: analysis.run {stress: [...]} or {thermal: true}", "no_field", "object");
             var centres = Enumerable.Range(0, h.Grid.Count).Select(c => h.Grid.Centre(c)).ToList();
             metadata["object"] = h.ObjectId;
-            File.WriteAllText(path, ScienceFiles.Vtu(centres, centres.Select((_, i) => (1, new[] { i })).ToList(),   // VTK_VERTEX: a cell's centre
-                new List<(string, int, double[])> { ("temperature_c", 1, Enumerable.Range(0, h.Grid.Count).Select(c => h.Cell(c, time)).ToArray()) }, metadata));
+            var vertices = centres.Select((_, i) => (1, new[] { i })).ToList();   // VTK_VERTEX: a cell's centre
+            var temperature = new List<(string, int, double[])> { ("temperature_c", 1, Enumerable.Range(0, h.Grid.Count).Select(c => h.Cell(c, time)).ToArray()) };
+            File.WriteAllText(path, xdmf ? ScienceFiles.Xdmf(centres, vertices, temperature, metadata, h.ObjectId) : ScienceFiles.Vtu(centres, vertices, temperature, metadata));
             result["rows"] = centres.Count;
             result["columns"] = 1;
         }
@@ -209,7 +223,12 @@ namespace RobotTwin.CoreSim.Automation
                 if (verts.Count > 0) meshes.Add((o.Name.Length > 0 ? o.Name : o.Id, verts, idx));
             }
 
-            if (format == "stl")
+            if (format == "step")
+            {
+                File.WriteAllText(path, ScienceFiles.Step(meshes, "RobotWin " + r.WorldTitle + " t=" + metadata["time_s"]));
+                result["rows"] = meshes.Sum(m => m.Item3.Count / 3);
+            }
+            else if (format == "stl")
             {
                 var allV = new List<Vec3>();
                 var allI = new List<int>();
