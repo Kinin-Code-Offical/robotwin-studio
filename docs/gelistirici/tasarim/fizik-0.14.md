@@ -399,11 +399,28 @@ Yol haritasında: `fem-temas` (0.14, P2): sürtünmeli temas, cıvatalı bağlan
 - Katı zemine basan blok basıncını tam geçirir (100,00 N / 100,00 N) ve zemine girmez.
 - Ayrı ağlanmış iki blok (yüz düğümleri eşleşmiyor) kuvvetin hepsini geçirir; alttakinin gerilmesi %7 içinde düzgün. Düğümden yüzeye temas eşleşmeyen ağlarda yama testini tam geçmez; tam geçiş için havan (mortar) yöntemi gerekir.
 
-**Denenen ve çıkarılan: sürtünme.** Coulomb sürtünmesi teğetsel cezayla denendi; normal kuvvete orantılı ceza ve kayan düğüme çapa gibi seçenekler de denendi. Yükün tek adımda konduğu bir çözümde kayma yola bağlı olduğundan durum yinelemesi ya çok yavaş oturdu ya da salındı; bir dayanaklı kayma durumu da statik olarak belirsiz kaldı. Doğrulanamayan kod gönderilmedi. İkinci deneme (7 Aralık), yükü adım adım koyan yarı-statik bir yolla yapıldı: her adım bir önceki adımın sürtünme kuvveti ve kaymasından başladı, deneme kuvveti t₀ − ε·(s − s₀) Coulomb sınırına göre kısıldı. Basılıp üstünden adım adım kesilen blokta da adım başına 60 turda oturmadı: 0,25·N'de sürtünme toplamı 0,2425·N kaldı, 0,35·N'de bütün düğümler kayarken toplam μ·N yerine 0,2734·N oldu. Normal çarpanlarıyla kayma durumları arasındaki sabit nokta yinelemesi yetmiyor. Kayan düğümlerin tutarlı teğetiyle Newton çözümü gerekiyor; bu da gönderilmedi. Üçüncü deneme (7 Aralık): Newton, saf ceza normali (λ = ε·⟨−g⟩), geri eşlemeli sürtünme. Sürtünmesiz hali iki yinelemede oturdu. Sürtünmeyle, yalnız basınç altındayken bile kenar düğümleri Poisson yayılmasıyla kaydı (fiziksel olarak doğru), ama yineleme oturmadı; kesmede ıraksadı. Simetrik kalsın diye atılan bağ (kayan kuvvetin normal kuvvete bağlılığı, μ·ε·ênᵀ) bu ceza sertliğinde belirleyici. Simetrik olmayan bir doğrusal çözücü (ya da havan ile yarı düzgün Newton) gerekiyor; gönderilmedi.
+**Sürtünme (8 Aralık).** `Analysis/Fem/ElasticModel.Friction.cs`. Daha önceki üç deneme (aşağıda) sistemleri simetrik tutmaya çalıştığı için oturmadı. Bu kez:
+
+- **Yük yolu.** Yükler adım adım konur (`FrictionSteps`, 8). `SolveContactPath` birden çok yük bacağı alır: önce bastır, sonra it. Sürtünmenin cevabı sıraya bağlıdır: Cattaneo'nun kısmi kayması önce basılıp sonra itilen yüzeyindir, aynı oranda birlikte büyüyen yükte yüzey kaymaz. İlk bacak 1/64 ve 1/16'lık iki küçük adımla başlar: bir çizgi ya da noktadan değen parça, temas yaması oluşmadan öbürüne bastırılmasın.
+- **Her adımda yarı düzgün Newton.** Normal p = ⟨λ − ε·g⟩. Teğette deneme kuvveti λ_T − ε_T·(s − s₀); μ·p içindeyse yapışır, dışındaysa μ·p ile deneme yönünde kayar (geri eşleme). Kayan düğümün tutarlı teğeti μ·p·ε_T/|t*|·(P − ŝŝᵀ) ve normal kuvvete bağ olan −μ·ε·ŝnᵀ'dir. Bu bağ simetrik değildir: doğrusal sistemler BiCGSTAB ile çözülür. Ön koşullayıcı simetrik kısmın Cholesky çarpanıdır; tam teğetten kayan düğüm başına bir ranklık farkla ayrıldığı için birkaç çarpımda oturur. Çarpan BiCGSTAB 25 çarpımda oturdukça turdan tura tutulur. Adım oturunca normal ve teğet çarpanları artırılır: yapışan düğüm çapasına göre kuvvetini tutar, cezanın esnekliğiyle sürünmez.
+- **Değen ama basmayan düğüm** teğette baştan yapışık sayılır (normal ve teğet ceza). Böyle sayılmazsa ilk Newton adımı parçayı fırlatıyordu (artık 10⁵).
+
+**Doğrulama.** `FrictionContactTests`: 10 mm'lik çelik blok, 1 MPa'yla katı zemine basılı, μ 0,3, arka yüzü yumuşak bir yayla (10⁵ N/m) bağlı, üstünden itiliyor:
+
+- μN'nin yarısıyla (15 N): zemin 14,998 N taşır, blok kımıldamaz (kenar düğümleri basıncın Poisson yayılmasıyla kayar, ortası yapışır).
+- μN'nin 1,5 katıyla (45 N): hiçbir düğüm yapışmaz, zemin tam μN taşır (30,003 N), yay kalanı alır: 149,88 µm (beklenen 150,00).
+
+**Denenen, gönderilmeyen: Cattaneo'nun kısmi kayması.** Düzlem şekil değiştirmede silindir dilimi (R 10 mm, 0,3 mm kalınlık; yüzleri düz tutulmuş, kutu ağı sektöre bükülerek temasta inceltilmiş, 32 301 bilinmeyen), Hertz yarı genişliği 1,5 mm olacak kadar bastırılıp μP'nin yarısıyla itildi. İtmenin temas üzerindeki momenti üst yaya konan doğrusal bir normal yükle sıfırlandı.
+
+- Hertz tutuyor: a 1,4545 mm (Hertz 1,5000; aynı ağ sürtünmesiz 1,4502).
+- Yapışma bölgesi tutmuyor: kuvvetlerin ikinci momentinden yarı genişlik 0,718 mm, Cattaneo 1,028 mm (−%30). ν 0,3 ile −%12 idi; ν 0,49'da (Dundurs β ≈ 0) fark büyüdü, yani sebep normal–teğet bağı değil.
+- Teğet artırılmış Lagrange sonucu değiştirmedi (0,714 → 0,718 mm).
+- Düğüm düğüm döküm: itilen yöndeki kenarda kayma bölgesi temiz (x > 0,49 mm, her düğüm tam μp). Arkadaki kenarda sürtünme kuvveti düğümden düğüme işaret değiştiriyor. Bu, ikinci derece (T10) elemanlarda düğümden yüzeye temasın bilinen yapay davranışı: düzgün bir yüzey kuvvetinin köşe ve kenar ortası düğümlerine düşen payları çok farklıdır, düğüm başına tek ceza onları birbirine karşı salındırıyor.
+- Gereken: ceza ve kuvvetleri yüz üzerinde integralle dağıtan (havan/segment) temas. Ayrı bir iş.
 
 **Kalan.**
 
-- Sürtünme (yük adımlarıyla).
+- ~~Sürtünme (yük adımlarıyla)~~ yapıldı (yukarıda). Kalan: Cattaneo'nun kısmi kaymasını geçirecek yüz integralli (havan) temas.
 - ~~Ön gerilmeli cıvatanın sıkıştırdığı plakalar~~ bitti (`BoltedPlateTests`). Ayrı ağlanmış, temas eden 40 × 40 × 5 mm iki çelik plaka; 20 kN ön yük 16 mm pulun alanına üstten ve alttan basar.
   - Ön yükün hepsi bağlantıdan geçer (19 894 N; pulun dairesi yüzlerin merkezleriyle seçildiği için 20 000 N değil).
   - Plakalar cıvatanın çevresinde basılı kalır ve kenarlarına doğru açılır (3,64 µm).

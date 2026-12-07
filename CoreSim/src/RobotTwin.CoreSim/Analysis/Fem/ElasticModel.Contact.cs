@@ -22,6 +22,9 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         public Vec3 PlanePoint { get; set; }
 
         public Vec3 PlaneNormal { get; set; } = Vec3.UnitZ;
+
+        /// <summary>[fem-temas] Coulomb's friction coefficient μ between the slaves and the master; 0: frictionless.</summary>
+        public double Friction { get; set; }
     }
 
     /// <summary>[fem-temas] A contact solution: the displacement, each slave node's normal force (N), the total pressed.</summary>
@@ -34,6 +37,19 @@ namespace RobotTwin.CoreSim.Analysis.Fem
 
         public double TotalNormal { get; set; }
 
+        /// <summary>[fem-temas] Each slave node's friction force (N, along the surface, on the slave), with friction.</summary>
+        public List<(int Node, Vec3 Force)> Tangential { get; } = new List<(int, Vec3)>();
+
+        public Vec3 TotalTangential { get; set; }
+
+        /// <summary>[fem-temas] The pressed slave nodes sliding (at μ·p) and sticking.</summary>
+        public int Sliding { get; set; }
+
+        public int Sticking { get; set; }
+
+        /// <summary>[fem-temas] With friction: the largest residual a load step ended at (its last round), over its loads (|r| / |f|).</summary>
+        public double Residual { get; set; }
+
         public int Iterations { get; set; }
 
         public bool Converged { get; set; }
@@ -44,8 +60,8 @@ namespace RobotTwin.CoreSim.Analysis.Fem
     /// with the nearest point of its master (a face's quadratic shape functions there, the face's normal), and its gap
     /// g = g₀ + (u_s − Σ N_k u_k)·n must stay ≥ 0. The constraints are met by the augmented Lagrangian: each round solves
     /// the part with a penalty ε on the gaps that are closed and the multipliers λ held as forces, then λ ← max(0, λ − ε·g),
-    /// until the gaps that press are closed and none that is open presses. Frictionless: Coulomb friction wants the load
-    /// taken in steps (its slip depends on the path), still to come.
+    /// until the gaps that press are closed and none that is open presses. With friction (a pair's μ) the loads go on in
+    /// steps by a Newton iteration instead (Analysis/Fem/ElasticModel.Friction.cs).
     /// </summary>
     public sealed partial class ElasticModel
     {
@@ -62,6 +78,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// <summary>[fem-temas] Solves the part under <paramref name="f"/> held at <paramref name="fixedDof"/> with its <paramref name="pairs"/> in contact.</summary>
         public ContactSolution SolveContact(double[] f, bool[] fixedDof, IReadOnlyList<ContactPair> pairs, int rounds = 40, CancellationToken cancel = default)
         {
+            if (pairs.Any(p => p.Friction > 0)) return SolveFriction(new[] { f }, fixedDof, pairs, cancel);   // Analysis/Fem/ElasticModel.Friction.cs
             if (Stiffness == null) Assemble(cancel);
             var links = Pair(pairs);
             int dofs = DofCount;
