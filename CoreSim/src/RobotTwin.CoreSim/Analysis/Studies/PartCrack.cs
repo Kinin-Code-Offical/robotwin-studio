@@ -55,6 +55,17 @@ namespace RobotTwin.CoreSim.Analysis.Studies
 
         public double CyclesToFailure { get; set; } = double.NaN;
         public double CriticalLengthMm { get; set; } = double.NaN;
+
+        /// <summary>
+        /// The cracked part at the crack's first length, in the part's frame: the mesh's nodes (m; the crack's faces doubled),
+        /// its boundary triangles (6 nodes each), the displacement (3 a node, m) and the von Mises stress (Pa) under the loads.
+        /// </summary>
+        public Vec3[] Nodes { get; set; } = Array.Empty<Vec3>();
+
+        public int[] Surface { get; set; } = Array.Empty<int>();
+        public int Elements { get; set; }
+        public double[] Displacement { get; set; } = Array.Empty<double>();
+        public double[] VonMises { get; set; } = Array.Empty<double>();
         public List<string> Notes { get; } = new List<string>();
     }
 
@@ -105,7 +116,21 @@ namespace RobotTwin.CoreSim.Analysis.Studies
 
             double a0 = crack.LengthMm * 0.001;
             if (a0 >= 0.95 * reach) throw new ArgumentException($"the crack ({crack.LengthMm:0.##} mm) reaches through the part ({reach * 1000:0.##} mm there)");
-            var first = Solve(turned, st, solid, m0, a0, h, cancel, out double front, out double nu);
+            var first = Solve(turned, st, solid, m0, a0, h, cancel, out double front, out double nu, out var mesh, out var sol);
+            // the field back in the part's frame: p = Ex·x + Ey·y + Ez·z
+            Vec3 Back(Vec3 p) => frame.Ex * p.X + frame.Ey * p.Y + frame.Ez * p.Z;
+            result.Nodes = mesh.Nodes.Select(Back).ToArray();
+            result.Surface = mesh.Surface.SelectMany(t => t).ToArray();
+            result.Elements = mesh.Elements.Count;
+            result.VonMises = sol.VonMises;
+            result.Displacement = new double[sol.Displacement.Length];
+            for (int i = 0; i + 2 < sol.Displacement.Length; i += 3)
+            {
+                var d = Back(new Vec3(sol.Displacement[i], sol.Displacement[i + 1], sol.Displacement[i + 2]));
+                result.Displacement[i] = d.X;
+                result.Displacement[i + 1] = d.Y;
+                result.Displacement[i + 2] = d.Z;
+            }
             result.KI = first.KI;
             result.KII = first.KII;
             result.KIII = first.KIII;
@@ -123,7 +148,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             for (int k = 1; k <= count; k++)
             {
                 double a = a0 + (end - a0) * k / count;
-                var s = Solve(turned, st, solid, m0, a, h, cancel, out _, out _);
+                var s = Solve(turned, st, solid, m0, a, h, cancel, out _, out _, out _, out _);
                 result.Curve.Add((a * 1000, Equivalent(s.KI, s.KII, s.KIII, nu) / force));
             }
 
@@ -206,7 +231,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
 
         private static PartStudy Turn(PartStudy study, (Vec3 Ex, Vec3 Ey, Vec3 Ez) f)
         {
-            var st = new PartStudy { Kind = study.Kind, Material = study.Material, ElementSize = study.ElementSize, Gravity = false };
+            var st = new PartStudy { Kind = PartStudy.Static, Material = study.Material, ElementSize = study.ElementSize, Gravity = false };   // each length a static solve
             foreach (var x in study.Fixtures) st.Fixtures.Add(x);
             foreach (var l in study.Loads)
             {
@@ -237,7 +262,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         }
 
         private static (double KI, double KII, double KIII, double J) Solve(PolyMesh turned, PartStudy study, Solid solid, Vec3 mouth, double a, double h, CancellationToken cancel,
-            out double frontLength, out double nu)
+            out double frontLength, out double nu, out TetMesh mesh, out FemSolution sol)
         {
             double zc = mouth.Z, yTip = mouth.Y + a;
             double hf = Math.Min(h / 3, a / 6);
@@ -255,8 +280,10 @@ namespace RobotTwin.CoreSim.Analysis.Studies
                 return tm;
             }
 
-            var (model, lc, mesh) = PartStudyRunner.PrepareWith(turned, study, Mesher, h, cancel);
-            var u = model.Solve(lc, cancel).Displacement;
+            var (model, lc, tm) = PartStudyRunner.PrepareWith(turned, study, Mesher, h, cancel);
+            mesh = tm;
+            sol = model.Solve(lc, cancel);
+            var u = sol.Displacement;
             var front = mesh.Nodes.Where(p => Math.Abs(p.Z - zc) < tol && Math.Abs(p.Y - yTip) < tol).ToList();
             if (front.Count < 2) throw new InvalidOperationException("the crack's front has no nodes: make the element size smaller");
             double x0 = front.Min(p => p.X), x1 = front.Max(p => p.X);

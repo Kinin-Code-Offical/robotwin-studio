@@ -133,6 +133,12 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         /// </summary>
         public const string RandomVibration = "random_vibration";
 
+        /// <summary>
+        /// [kirilma-mekanigi] A crack in the part under the study's loads (<see cref="CrackSetup"/>): K_I, K_II, K_III and J at
+        /// its front, the safety against K_IC, and with cycles its growth to failure (<see cref="PartCrack"/>).
+        /// </summary>
+        public const string Crack = "crack";
+
         /// <summary>[topoloji] The part's own mesh optimised for the least compliance under the loads, at <see cref="VolumeFraction"/>.</summary>
         public const string Topology = "topology";
 
@@ -148,6 +154,9 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         /// <summary>[yorulma-omur] A random vibration study's shaking: its PSD, axis and modes (<see cref="RandomVibration"/>).</summary>
         public StudyRandom? Random { get; set; }
 
+        /// <summary>[kirilma-mekanigi] A crack study's crack, toughness and cycles (<see cref="Crack"/>).</summary>
+        public StudyCrack? CrackSetup { get; set; }
+
         /// <summary>[d5-6] The damping ratio ζ of every mode (a metal part 0.01–0.02, a plastic one 0.03–0.05).</summary>
         public double Damping { get; set; } = 0.02;
 
@@ -160,7 +169,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         public PartStudy Clone() => new PartStudy
         {
             Name = Name, ObjectId = ObjectId, Material = Material, Gravity = Gravity, ElementSize = ElementSize, MeshCheck = MeshCheck, LargeDisplacement = LargeDisplacement,
-            Kind = Kind, Damping = Damping, Pulse = Pulse, PulseMs = PulseMs, StressFreeTemperature = StressFreeTemperature, CreepLaw = CreepLaw?.Clone(), Random = Random?.Clone(),
+            Kind = Kind, Damping = Damping, Pulse = Pulse, PulseMs = PulseMs, StressFreeTemperature = StressFreeTemperature, CreepLaw = CreepLaw?.Clone(), Random = Random?.Clone(), CrackSetup = CrackSetup?.Clone(),
             VolumeFraction = VolumeFraction, KeepFaces = KeepFaces.ToList(),
             Fixtures = Fixtures.Select(f => new StudyFixture { Faces = f.Faces.ToList(), X = f.X, Y = f.Y, Z = f.Z }).ToList(),
             Loads = Loads.Select(l => new StudyLoad { Faces = l.Faces.ToList(), Kind = l.Kind, Magnitude = l.Magnitude, X = l.X, Y = l.Y, Z = l.Z }).ToList(),
@@ -300,6 +309,33 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         public int WorstNode { get; set; } = -1;
 
         public int HighestNode { get; set; } = -1;
+
+        /// <summary>
+        /// [kirilma-mekanigi] A crack study's answer at the front (Pa√m; J in J/m²), K_eq = √(K_I² + K_II² + K_III²/(1 − ν)),
+        /// the toughness used (NaN: none) and its safety K_IC/K_eq. The mesh, <see cref="VonMises"/> and
+        /// <see cref="Displacement"/> are the cracked part's.
+        /// </summary>
+        public double KI { get; set; } = double.NaN;
+
+        public double KII { get; set; } = double.NaN;
+        public double KIII { get; set; } = double.NaN;
+        public double KEquivalent { get; set; } = double.NaN;
+        public double J { get; set; } = double.NaN;
+        public double Toughness { get; set; } = double.NaN;
+        public double CrackSafety { get; set; } = double.NaN;
+        public double CrackFrontMm { get; set; }
+
+        /// <summary>[kirilma-mekanigi] K_eq (Pa√m, at the loads) against the crack's length (mm): its first length, then deeper.</summary>
+        public double[] CrackCurveMm { get; set; } = Array.Empty<double>();
+
+        public double[] CrackCurveK { get; set; } = Array.Empty<double>();
+
+        /// <summary>[kirilma-mekanigi] With cycles: the length (mm) after each number of cycles, the cycles to failure (∞ under the threshold) and the critical length (mm).</summary>
+        public double[] GrowthCycles { get; set; } = Array.Empty<double>();
+
+        public double[] GrowthMm { get; set; } = Array.Empty<double>();
+        public double CyclesToFailure { get; set; } = double.NaN;
+        public double CriticalLengthMm { get; set; } = double.NaN;
 
         /// <summary>[sunme] How far a node has moved at a moment (index into <see cref="CreepTimes"/>, m).</summary>
         public double CreepDisplacementAt(int frame, int node)
@@ -488,6 +524,14 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             if (!shaken && study.Loads.Count == 0 && !study.Gravity && study.Temperatures.Count == 0) c.Errors.Add("Yük yok: bir kuvvet, basınç ya da yerçekimi ekleyin.");
             if (shaken) c.Errors.AddRange(StudyRandom.Faults(study.Random));
             if (shaken && !(study.Damping > 0 && study.Damping < 1)) c.Errors.Add("Sönüm oranı 0 ile 1 arasında olmalı.");
+            if (study.Kind == PartStudy.Crack)
+            {
+                // [kirilma-mekanigi] the crack, and its cycles against the loads it swings
+                c.Errors.AddRange(StudyCrack.Faults(study.CrackSetup, study.Loads.Sum(l => Math.Abs(l.Magnitude)), StructuralMaterial.For(study.Material)));
+                if (study.Gravity || study.Temperatures.Count > 0) c.Errors.Add("Çatlak çalışmasında yalnız kuvvet ve basınç yükleri.");
+                if (study.CrackSetup is { } cs && cs.ToughnessMpa == null && double.IsNaN(StructuralMaterial.For(study.Material).FractureToughness))
+                    c.Warnings.Add("Malzemenin kırılma tokluğu yok: güvenlik hesaplanmaz.");
+            }
             if (study.Kind == PartStudy.Topology)
             {
                 // [topoloji] the loads must not hang on the density (its own weight would), and a share to keep
@@ -525,6 +569,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             var mat = StructuralMaterial.For(study.Material);
             if (study.Kind == PartStudy.Creep) mat = mat.AtTemperature(study.CreepLaw!.Celsius);   // [sunme] stiffness and strength where it creeps
             if (study.Kind == PartStudy.RandomVibration) return Shaken(part, study, mat, check, cancel, progress);
+            if (study.Kind == PartStudy.Crack) return Cracked(part, study, mat, check, cancel, progress);
             var result = new PartStudyResult { Material = mat.Name, Yield = mat.Yield };
             var tri = part.ToMeshModel(0.001);   // mm → m
             var solid = new MeshSolid(tri, Vec3.Zero);
@@ -601,6 +646,42 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         }
 
         /// <summary>
+        /// [kirilma-mekanigi] A crack study (<see cref="PartCrack.Run"/>) answered as a study: K at the front, its safety, the
+        /// K curve and the growth, and the cracked part's mesh, stress and displacement.
+        /// </summary>
+        private static PartStudyResult Cracked(PolyMesh part, PartStudy study, StructuralMaterial mat, StudyCheck check, CancellationToken cancel, Action<string>? progress)
+        {
+            progress?.Invoke("çatlak");
+            var spec = study.CrackSetup!;
+            var r = PartCrack.Run(part, study, spec.Spec(), spec.Toughness(mat), spec.Cycles(mat), cancel);
+            double force = study.Loads.Sum(l => l.Magnitude);
+            if (force <= 0) force = 1;
+            int n = r.Nodes.Length;
+            var result = new PartStudyResult
+            {
+                Kind = PartStudy.Crack, Material = mat.Name, Yield = mat.Yield, Nodes = r.Nodes, Surface = r.Surface, Elements = r.Elements,
+                ElementSize = r.ElementSizeMm * 0.001, VonMises = r.VonMises, Displacement = r.Displacement,
+                KI = r.KI, KII = r.KII, KIII = r.KIII, KEquivalent = r.KEquivalent, J = r.J, Toughness = r.Toughness, CrackSafety = r.Safety,
+                CrackFrontMm = r.FrontLengthMm, CrackCurveMm = r.Curve.Select(x => x.LengthMm).ToArray(), CrackCurveK = r.Curve.Select(x => x.KPerNewton * force).ToArray(),
+                GrowthCycles = r.Growth.Select(x => x.Cycles).ToArray(), GrowthMm = r.Growth.Select(x => x.LengthMm).ToArray(),
+                CyclesToFailure = r.CyclesToFailure, CriticalLengthMm = r.CriticalLengthMm,
+            };
+            result.MaxVonMises = n > 0 ? r.VonMises.Max() : 0;
+            result.P98 = StressJob.P98(r.VonMises.Select(v => (float)v).ToArray());
+            for (int i = 0; i < n; i++) result.MaxDisplacement = Math.Max(result.MaxDisplacement, result.DisplacementAt(i));
+            result.MinSafetyFactor = result.MaxVonMises > 0 ? mat.Yield / result.MaxVonMises : double.PositiveInfinity;
+            result.TotalLoad = force;
+            result.Notes.Add(string.Format(CultureInfo.CurrentCulture, "{0} ikinci derece dörtyüzlü (T10), {1} düğüm; çatlak cephesinde eleman {2:0.##} mm, cephe {3:0.##} mm.",
+                r.Elements, n, r.ElementSizeMm, r.FrontLengthMm));
+            result.Notes.AddRange(r.Notes);
+            foreach (string w in check.Warnings) result.Notes.Add(w);
+            result.Assumptions.Add("Doğrusal elastik kırılma mekaniği: çatlağın ucundaki plastik bölge küçük; K etkileşim integraliyle, cephe boyunca ortalama.");
+            result.Assumptions.Add("Düz cepheli kenar çatlağı; yüzleri birbirine değmez ve sürtünmez.");
+            if (spec.DeltaForce != null) result.Assumptions.Add("Çatlak Paris yasasıyla, düzlemi içinde ve cephesi düz kalarak büyür; yükler sıfırdan tepeye tekrar eder.");
+            return result;
+        }
+
+        /// <summary>
         /// [yorulma-omur] A random vibration study (<see cref="RandomVibration.Run"/>) answered as a study: the mesh, the RMS
         /// stress as the stress map (<see cref="PartStudyResult.VonMises"/>, 1σ), the life, the modes and the worst points.
         /// </summary>
@@ -613,7 +694,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             {
                 Kind = PartStudy.RandomVibration, Material = r.Material, Yield = mat.Yield, Nodes = r.Nodes, Surface = r.Surface, Elements = r.Elements,
                 ElementSize = r.ElementSize, RmsStress = r.RmsStress, LifeHours = r.LifeHours, VonMises = r.RmsStress,
-                Displacement = new double[r.Nodes.Length], Modes = r.Frequencies, MassShares = r.MassShares, Grms = r.Grms,
+                Displacement = new double[3 * r.Nodes.Length], Modes = r.Frequencies, MassShares = r.MassShares, Grms = r.Grms,
                 WorstNode = r.WorstNode, HighestNode = r.HighestNode,
             };
             result.MaxVonMises = r.RmsStress.Length > 0 ? r.RmsStress.Max() : 0;

@@ -41,31 +41,36 @@ namespace RobotTwin.CoreSim.Automation
 
                 string material = MaterialOf(p) ?? (string.IsNullOrWhiteSpace(o.Material) ? "PLA" : o.Material);
                 var mat = StructuralMaterial.For(material);
-                var study = new PartStudy { Material = material, ElementSize = J.Num(p, "element_size") ?? 0 };
+                // the same study the Part page runs (PartStudy.Crack)
+                var setup = new StudyCrack
+                {
+                    Point = new[] { crack.Point.X, crack.Point.Y, crack.Point.Z }, Normal = new[] { crack.Normal.X, crack.Normal.Y, crack.Normal.Z },
+                    Front = new[] { crack.Front.X, crack.Front.Y, crack.Front.Z }, LengthMm = crack.LengthMm, ToughnessMpa = J.Num(p, "k_ic", 1e-3, 1e4),
+                };
+                if (J.Get(p, "cycles") is { } cyc)
+                {
+                    if (!(cyc is JsonObject co)) throw ApiException.BadParam("cycles", "{delta_force N, paris_c?, paris_m?, threshold?}");
+                    double df = J.Num(co, "delta_force", 1e-9, 1e12) ?? throw ApiException.BadParam("cycles.delta_force", "the force's swing in a cycle (N)");
+                    if (df > force.Length * (1 + 1e-9)) throw ApiException.BadParam("cycles.delta_force", "a swing no larger than the force (its top)");
+                    setup.DeltaForce = df;
+                    setup.ParisC = J.Num(co, "paris_c", 1e-30, 1);
+                    setup.ParisM = J.Num(co, "paris_m", 0.5, 20);
+                    setup.ThresholdMpa = J.Num(co, "threshold", 0, 1e4);
+                    if (!((setup.ParisC ?? mat.ParisC) > 0) || !((setup.ParisM ?? mat.ParisM) > 0))
+                        throw ApiException.BadParam("cycles.paris_c", "the material has no Paris law: give paris_c (m/cycle for ΔK in MPa√m) and paris_m");
+                }
+
+                var study = new PartStudy { Kind = PartStudy.Crack, Material = material, ElementSize = J.Num(p, "element_size") ?? 0, CrackSetup = setup };
                 study.Fixtures.Add(new StudyFixture { Faces = fixedFaces });
                 var dir = force.Normalized();
                 study.Loads.Add(new StudyLoad { Faces = loadFaces, Kind = StudyLoad.Force, Magnitude = force.Length, X = dir.X, Y = dir.Y, Z = dir.Z });
                 var check = PartStudyRunner.Check(mesh, study);
                 if (!check.Ready) throw ApiException.BadParam("fixed", check.Errors[0]);
 
-                double toughness = J.Num(p, "k_ic", 1e-3, 1e4) is { } k ? k * 1e6 : mat.FractureToughness;
-                CrackCycles? cycles = null;
-                if (J.Get(p, "cycles") is { } cyc)
-                {
-                    if (!(cyc is JsonObject co)) throw ApiException.BadParam("cycles", "{delta_force N, paris_c?, paris_m?, threshold?}");
-                    double df = J.Num(co, "delta_force", 1e-9, 1e12) ?? throw ApiException.BadParam("cycles.delta_force", "the force's swing in a cycle (N)");
-                    if (df > force.Length * (1 + 1e-9)) throw ApiException.BadParam("cycles.delta_force", "a swing no larger than the force (its top)");
-                    double cParis = J.Num(co, "paris_c", 1e-30, 1) ?? mat.ParisC;
-                    double mParis = J.Num(co, "paris_m", 0.5, 20) ?? mat.ParisM;
-                    if (!(cParis > 0) || !(mParis > 0)) throw ApiException.BadParam("cycles.paris_c", "the material has no Paris law: give paris_c (m/cycle for ΔK in MPa√m) and paris_m");
-                    double th = J.Num(co, "threshold", 0, 1e4) is { } t ? t * 1e6 : double.IsNaN(mat.ThresholdDeltaK) ? 0 : mat.ThresholdDeltaK;
-                    cycles = new CrackCycles { DeltaForce = df, ParisC = cParis, ParisM = mParis, Threshold = th };
-                }
-
-                PartCrackResult r;
+                PartStudyResult r;
                 try
                 {
-                    r = PartCrack.Run(mesh, study, crack, toughness, cycles);
+                    r = PartStudyRunner.Run(mesh, study);
                 }
                 catch (ArgumentException ex)
                 {
@@ -80,14 +85,14 @@ namespace RobotTwin.CoreSim.Automation
                 var result = new JsonObject
                 {
                     ["k_i"] = M(r.KI), ["k_ii"] = M(r.KII), ["k_iii"] = M(r.KIII), ["k_eq"] = M(r.KEquivalent),
-                    ["k_ic"] = M(r.Toughness), ["safety"] = double.IsFinite(r.Safety) ? J.N(r.Safety) : null, ["j"] = J.N(r.J),
-                    ["front_mm"] = J.N(r.FrontLengthMm), ["element_mm"] = J.N(r.ElementSizeMm), ["material"] = mat.Name,
-                    ["curve"] = new JsonArray(r.Curve.Select(x => (JsonNode)new JsonObject { ["length_mm"] = J.N(x.LengthMm), ["k"] = J.N(x.KPerNewton * force.Length / 1e6) }).ToArray()),
-                    ["notes"] = new JsonArray(r.Notes.Select(n => (JsonNode?)JsonValue.Create(n)).ToArray())
+                    ["k_ic"] = M(r.Toughness), ["safety"] = double.IsFinite(r.CrackSafety) ? J.N(r.CrackSafety) : null, ["j"] = J.N(r.J),
+                    ["front_mm"] = J.N(r.CrackFrontMm), ["element_mm"] = J.N(r.ElementSize * 1000), ["material"] = mat.Name,
+                    ["curve"] = new JsonArray(r.CrackCurveMm.Select((x, k) => (JsonNode)new JsonObject { ["length_mm"] = J.N(x), ["k"] = J.N(r.CrackCurveK[k] / 1e6) }).ToArray()),
+                    ["notes"] = new JsonArray(r.Notes.Skip(1).Select(n => (JsonNode?)JsonValue.Create(n)).ToArray())
                 };
-                if (cycles != null)
+                if (setup.DeltaForce != null)
                 {
-                    result["growth"] = new JsonArray(r.Growth.Select(x => (JsonNode)new JsonObject { ["cycles"] = J.N(x.Cycles), ["length_mm"] = J.N(x.LengthMm) }).ToArray());
+                    result["growth"] = new JsonArray(r.GrowthCycles.Select((x, k) => (JsonNode)new JsonObject { ["cycles"] = J.N(x), ["length_mm"] = J.N(r.GrowthMm[k]) }).ToArray());
                     result["cycles_to_failure"] = double.IsFinite(r.CyclesToFailure) ? J.N(r.CyclesToFailure) : null;
                     result["critical_length_mm"] = double.IsFinite(r.CriticalLengthMm) ? J.N(r.CriticalLengthMm) : null;
                 }

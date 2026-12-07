@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RobotTwin.CoreSim.Analysis.Fem;
 using RobotTwin.CoreSim.Analysis.Studies;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Modeling;
@@ -48,7 +49,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(direct.WorstNode, r.WorstNode);
             Assert.Equal(direct.HighestNode, r.HighestNode);
             Assert.Equal(Math.Sqrt(0.04 * 180), r.Grms, 9);
-            Assert.Equal(r.Nodes.Length, r.Displacement.Length);
+            Assert.Equal(3 * r.Nodes.Length, r.Displacement.Length);   // three components a node, as a static study's
             Assert.True(r.Surface.Length > 0 && r.Surface.Length % 6 == 0);
             Assert.Equal(r.RmsStress.Max(), r.MaxVonMises);
         }
@@ -66,13 +67,60 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
+        public void ACrackStudyIsTheSolversAnswerWithTheCrackedPartsField()
+        {
+            // a 6 × 40 × 200 mm steel strip held at its bottom, its top pulled with 24 kN; a 4 mm edge crack across its middle
+            var spec = new PrimitiveSpec { Kind = PrimitiveKind.Box };
+            spec.Set("x", 6);
+            spec.Set("y", 40);
+            spec.Set("z", 200);
+            var part = PrimitiveBuilder.Build(spec).Translate(new Vec3(3, 20, 100));
+            int bottom = Enumerable.Range(0, part.Faces.Count).Single(f => part.FaceNormal(f).Z < -0.99);
+            int top = Enumerable.Range(0, part.Faces.Count).Single(f => part.FaceNormal(f).Z > 0.99);
+            var study = new PartStudy
+            {
+                Kind = PartStudy.Crack, Material = "ÇELİK", ElementSize = 2.5,
+                CrackSetup = new StudyCrack { Point = new[] { 3.0, 0, 100 }, Normal = new[] { 0.0, 0, 1 }, Front = new[] { 1.0, 0, 0 }, LengthMm = 4, ToughnessMpa = 60, DeltaForce = 24000 },
+            };
+            study.Fixtures.Add(new StudyFixture { Faces = { bottom } });
+            study.Loads.Add(new StudyLoad { Faces = { top }, Kind = StudyLoad.Force, Magnitude = 24000, X = 0, Y = 0, Z = 1 });
+            Assert.True(PartStudyRunner.Check(part, study).Ready);
+            var r = PartStudyRunner.Run(part, study);
+            var steel = StructuralMaterial.For("ÇELİK");
+            var direct = PartCrack.Run(part, study, study.CrackSetup.Spec(), 60e6, study.CrackSetup.Cycles(steel));
+
+            Assert.Equal(PartStudy.Crack, r.Kind);
+            Assert.Equal(direct.KI, r.KI);
+            Assert.Equal(direct.KEquivalent, r.KEquivalent);
+            Assert.Equal(60e6, r.Toughness);
+            Assert.Equal(60e6 / direct.KEquivalent, r.CrackSafety, 12);
+            Assert.Equal(direct.CyclesToFailure, r.CyclesToFailure);
+            Assert.Equal(direct.Growth.Select(g => g.LengthMm), r.GrowthMm);
+            Assert.Equal(direct.Curve[0].KPerNewton * 24000, r.CrackCurveK[0], 6);
+            // the cracked part: its nodes in the part's frame, its stress highest at the front
+            Assert.Equal(3 * r.Nodes.Length, r.Displacement.Length);
+            Assert.All(r.Nodes, n => Assert.InRange(n.Z, -1e-9, 0.2 + 1e-9));
+            int peak = Array.IndexOf(r.VonMises, r.VonMises.Max());
+            Assert.InRange(r.Nodes[peak].Y, 0.002, 0.006);   // near the front, 4 mm in
+            Assert.InRange(Math.Abs(r.Nodes[peak].Z - 0.1), 0, 0.003);
+
+            // a swing over the force, or a front along the plane's normal, is refused
+            study.CrackSetup.DeltaForce = 30000;
+            Assert.Contains(PartStudyRunner.Check(part, study).Errors, e => e.Contains("salınım"));
+            study.CrackSetup.DeltaForce = null;
+            study.CrackSetup.Front = new[] { 0.0, 0, 1 };
+            Assert.Contains(PartStudyRunner.Check(part, study).Errors, e => e.Contains("cephe"));
+        }
+
+        [Fact]
         public void TheNewStudiesAndACreepLoadTableAreKeptInThePartsFile()
         {
             var doc = new ModelDocument();
             var o = new ModelObject { Id = "a", Name = "Çubuk" };
             var shaken = new PartStudy { Kind = PartStudy.RandomVibration, Random = new StudyRandom { Psd = { new StudyPsdPoint(20, 0.01), new StudyPsdPoint(500, 0.02) }, Axis = "custom", X = 1, Y = 1, Z = 0, Modes = 7 } };
             var creep = new PartStudy { Kind = PartStudy.Creep, CreepLaw = new StudyCreep { A = 1e-20, N = 3, Hours = 100, LoadHistory = new List<StudyLoadStep> { new StudyLoadStep(0, 1), new StudyLoadStep(50, 0) } } };
-            doc.Studies = new List<PartStudy> { shaken, creep };
+            var cracked = new PartStudy { Kind = PartStudy.Crack, CrackSetup = new StudyCrack { Point = new[] { 1.0, 2, 3 }, LengthMm = 4, DeltaForce = 100, ParisM = 3 } };
+            doc.Studies = new List<PartStudy> { shaken, creep, cracked };
             doc.Objects.Add(o);
 
             var back = ModelDocument.FromJson(doc.ToJson()).Studies!;
@@ -86,6 +134,13 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(new[] { 1.0, 0 }, h.Select(x => x.Factor));
             Assert.Equal(new[] { 0.0, 50 }, creep.Clone().CreepLaw!.LoadHistory!.Select(x => x.Hours));
             Assert.Equal(7, shaken.Clone().Random!.Modes);
+            var c = back[2].CrackSetup!;
+            Assert.Equal(new[] { 1.0, 2, 3 }, c.Point);
+            Assert.Equal(4, c.LengthMm);
+            Assert.Equal(100, c.DeltaForce);
+            Assert.Equal(3, c.ParisM);
+            Assert.Null(c.ParisC);
+            Assert.Equal(new[] { 1.0, 2, 3 }, cracked.Clone().CrackSetup!.Point);
         }
     }
 }
