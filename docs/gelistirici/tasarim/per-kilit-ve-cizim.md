@@ -123,4 +123,13 @@ komutların uygulanmasını yapar; her iki tarafın altın izleri değişmeden k
   çorabın noktalarında kilit altında örnekleniyor, oklar kilitten sonra kuruluyor; kumaşta en uzun tutuş 13,6 ms'den 5,6 ms'ye
   indi. Release, 6 s, simülasyonun saniyede beklediği: servo kol 8, üretim hattı 8, mini drone 6, kumaş 21 → 5, PS5 uçak 8–11,
   buhar kapağı 9, sensörlü gezgin 5 ms. Hedef (saniyede 10 ms) bütün şablonlarda tutuyor.
-- **Kalan:** canlı değerler ve oturumun `Updated` olayına bağlı paneller (3. adım), kuyruk ve kancasız kilit (4. ve 5. adım).
+- **Kapanış (7 Aralık).** Kabul ölçütü tutuyor: simülasyonun beklemesi bütün şablonlarda saniyede 5–11 ms (toplam sürenin
+  %0,5–1,1'i), kare 16,7 ms'de. Kalan adımlar ölçüldü ve gerekmedi:
+  - **3. adım (ölçü araçları):** canlı değerler, oturumun panelleri ve olayları karenin kilidinde birlikte kare başına
+    0,05–0,1 ms; kopyadan okumak beklemeyi saniyede 3 ms'den fazla azaltamaz.
+  - **4. ve 5. adım (kuyruk, kancasız kilit):** girdiler ve zamanlayıcılar kilidi bütün şablonlarda saniyede 0,5 ms'den az
+    tutuyor (`tutan` satırı). Kancayı kaldırmak bu kazanç için arayüzün simülasyona dokunan her yolunu kuyruğa taşımayı
+    ister; gizli okuma yolları riski (Riskler) kazançtan büyük. Kanca güvenlik ağı olarak kalıyor.
+  - Kilidin kalanı karenin el değiştirmesi (saniyede 60 kez, her biri ~0,1 ms).
+  - Sensörlü gezginde kameralar arayüzde saniyede 150 ms kilit tutuyor; bu sırada simülasyon kameranın karesini zaten
+    bekliyor (`WorldSession.Sense.cs`), kilidin bekletmesi yok (simülasyonun beklemesi 5 ms).
