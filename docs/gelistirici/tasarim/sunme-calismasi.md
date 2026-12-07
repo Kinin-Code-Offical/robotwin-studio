@@ -1,6 +1,8 @@
 # Parça çalışmasında sünme
 
-7 Aralık 2026. Test ve API oturumu (çekirdek), Ana oturum (panel). Tasarım; kod kullanıcının onayından sonra.
+7 Aralık 2026. Test ve API oturumu (çekirdek), Ana oturum (panel). Kullanıcı 7 Aralık'ta onayladı.
+
+Durum: çekirdek ve API yapıldı (veri modeli dab45999, koşu 08711951, API bu commit). Panel Ana oturumda.
 
 ## Bugün
 
@@ -111,14 +113,18 @@ Uyarı:
 
 ### API
 
-- `analysis.creep`: `analysis.stress` ile aynı parça, yük ve sabitleme parametreleri.
-- Sünme parametreleri:
-  - `{ "A": …, "n": …, "m": …, "units": "MPa-h" | "SI", "Q": …, "reference_c": …, "celsius": …, "hours": …, "frames": … }`.
+- `part.creep` (`Automation/ApiSession.PartCreep.cs`): `part.transient` ile aynı parça, yük ve sabitleme parametreleri
+  (`object?`, `fixed`, `load`, `force`, `material?`, `element_size?`, `probe?`). Parçanın öteki API'leri `part.` ile
+  başladığı için tasarımdaki `analysis.creep` adı yerine bu ad kullanıldı.
+- Sünme parametreleri: `A`, `n`, `m?`, `units?` (`MPa-h` varsayılan ya da `SI`), `q?` (kJ/mol), `reference_c?`,
+  `celsius?`, `hours`, `frames?`.
 - Dönüş:
-  - anlar;
-  - her anda en büyük yer değiştirme, gerilme ve sünme gerinimi;
+  - anlar (saat);
+  - okuma noktasında her anda yer değiştirme, gerilme ve sünme gerinimi;
+  - her anda parçanın en büyük yer değiştirmesi, gerilmesi ve sünme gerinimi;
   - istenirse bir anın alanı (`field: "displacement" | "stress" | "creep_strain"`, `at`: saat).
-- Hata iletileri ön denetiminkilerle aynı.
+- Her yanlış değer kendi parametresinin adıyla döner (`A`, `n`, `m`, `q`, `reference_c`, `celsius`, `hours`, `frames`,
+  `units`, `field`).
 
 ### Dosya
 
@@ -128,17 +134,35 @@ Uyarı:
 
 ## Doğrulama
 
-1. **Sabit yükte tek eksenli çubuk** (çalışma yoluyla, parça ağından):
-   - 100 × 10 × 10 mm çubuk, bir ucu sabit, öbür ucunda çekme. Yasa bilinen bir değerle verilir (A, n = 4,5,
-     m = −0,4).
-   - Ucun uzaması her anda (σ/E + A·σⁿ·t^(m+1)/(m + 1))·L, %1 içinde.
-   - Sünme gerinimi parçanın ortasında aynı kapalı biçim, %1 içinde. Gerilme zaman boyunca σ'da kalır, %1 içinde.
-2. **Birim dönüşümü:** aynı yasa MPa ve saatle, bir de SI ile verilince iki koşu aynı sonucu verir (1e−12 göreli).
-3. **Sıcaklık:** Q ile T ≠ T_ref'te uç uzaması, katsayı A·exp(−Q/R·(1/T − 1/T_ref)) alınmış kapalı biçime %1
-   içinde.
-4. **Gevşeme:** sabit momentte kiriş (dörtlü eğilme). Yüzey gerilmesi zamanla elastik değerin (2n + 1)/(3n)'ine
-   iner, %3 içinde.
-5. **Ön denetim:** her hata iletisi kendi eksik ya da yanlış parametresinde çıkar.
+Sonuçlar (`StudyCreepTests`, `ApiPartCreepTests`):
+
+1. **Sabit yükte tek eksenli çubuk**, çalışma yoluyla:
+   - Kurulum:
+     - 100 × 10 × 10 mm PLA çubuk, 10 MPa çekme.
+     - Üç yüzü simetri düzlemi gibi tutuldu: kök X'te, bir yan Y'de, alt Z'de.
+     - Yasa A = 1,6·10⁻⁷ (MPa, saat), n = 3, m = −0,5; 1000 saat, 6 an.
+   - Orta düzlemin uzaması her anda (σ/E + A·σⁿ·t^(m+1)/(m + 1))·L/2 ile beş basamak aynı: 1000 saatte 648,84 µm.
+   - Ortadaki sünme gerinimi her anda kapalı biçimle 10⁻⁴ içinde aynı. Gerilme 9,9997 MPa'da kalıyor.
+   - Uç yüzün ortalama uzaması 1000 saatte %1,0 geride; sınır %2. Nedeni yükün girişi:
+     - Kuvvet uç yüzdeki düğümlere eşit paylaştırılıyor.
+     - T10'da bu, düzgün çekmeye karşılık gelen dağılım değil; yükün girdiği yerde, yaklaşık bir genişlik boyunca, gerilme
+       düzgün olmuyor.
+     - Bütün çalışma türlerini ilgilendiren ayrı bir hata olarak düzeltilecek.
+2. **Birim dönüşümü:**
+   - MPa ve saatle verilen yasa elle hesaplanan değerle 10⁻¹² içinde aynı.
+   - SI ile verilen aynı yasa, hem çalışmada hem API'de aynı koşuyu veriyor.
+3. **Sıcaklık:** Q = 90 kJ/mol, referans 23 °C, çalışma 40 °C.
+   - Malzeme 40 °C'deki rijitliğiyle alındı.
+   - Orta düzlem, katsayısı A·exp(−Q/R·(1/T − 1/T_ref)) olan kapalı biçimle beş basamak aynı: 1000 saatte
+     3833,10 µm.
+4. **Gevşeme:** sabit momentteki kirişin kararlı sünme profiline gevşemesi çekirdekte doğrulandı (`CreepFemTests`).
+   Çalışma yoluyla tekrarlanmadı: dörtlü eğilme için çalışmada çizgi mesnet yok.
+5. **Ön denetim:** her hata iletisi kendi eksik ya da yanlış değerinde, tek başına çıkıyor.
+6. **İptal ve ilerleme:**
+   - İptal bir anın onda biri içinde duruyor.
+   - İlerleme hiç azalmıyor ve 1'de bitiyor.
+7. **API** (`part.creep`): kökünden tutulup 500 N ile çekilen aynı çubukta ortadaki sünme gerinimi her anda kapalı
+   biçimle aynı (100 saatte 4,0000·10⁻⁴); gerilme 5 MPa.
 
 ## Kalan (bu tasarımın dışında)
 

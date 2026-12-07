@@ -625,6 +625,21 @@ Checked (`ApiPartDynamicsTests`): a 100 × 10 × 10 mm steel cantilever held at 
 813 Hz against Euler–Bernoulli's 815 Hz, at 50 Hz the static deflection (0.1996 / 0.1989 mm), the peak at 812 Hz magnified
 24.2 times (1/2ζ = 25), a load put on at once 1.89 times its static deflection (1 + e^(−πζ) = 1.94), a 50 ms ramp 1.00.
 
+### A part's creep
+
+The same setup (`object?`, `fixed`, `load`, `force`, `material?`, `element_size?`, `probe?`); the load is held for `hours`
+under a Norton–Bailey law, ε̇_c = A·exp(−Q/(R·T))·σⁿ·tᵐ, given in the call. The part is at `celsius` everywhere, its
+stiffness and strength taken there. The answer is kept at t = 0 and at `frames` moments spaced evenly in log time from a
+thousandth of the duration.
+
+| Method | Params | Result |
+|---|---|---|
+| `part.creep` | the setup, `A`, `n` (≥ 1), `m?`=0 (−1 < m ≤ 0), `units?`=`MPa-h` (A for MPa and hours, as sources give it) \| `SI` (Pa and seconds), `q?` kJ/mol (0: no temperature law), `reference_c?` (°C, A's temperature; needed with `q`), `celsius?`=20, `hours`, `frames?`=20 (1 … 200), `field?`=`displacement` \| `stress` \| `creep_strain`, `at?` h (the nearest moment; the end by default) | `times` [h], `probe` [mm], at the read point `displacement` [mm], `stress` [MPa, von Mises], `creep_strain` at each moment, `max` {displacement, stress, creep_strain} of the part at each moment, `material`, `notes`; with `field`: `field` {name, at, nodes [mm], values} |
+
+Checked (`ApiPartCreepTests`): a 100 × 10 × 10 mm PLA bar held at one end and pulled with 500 N for 100 h creeps in its
+middle the closed form A·σⁿ·t^(m+1)/(m + 1) at 5 MPa at every moment (4.0000·10⁻⁴ at 100 h), its stress staying 5 MPa; the
+same law in SI gives the same run.
+
 ## MCP server (AI assistants)
 
 `python -m robotwin.mcp` serves RobotWin Studio to an AI assistant over the Model Context Protocol (stdio, the Python
