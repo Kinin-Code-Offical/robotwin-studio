@@ -45,6 +45,7 @@ namespace RobotWin.Studio.Pages
             InitializeComponent();
             BuildCategories();
             FilterLibrary();
+            W.Simulation.ProbeOnScope += () => ShowDock(0);   // a probe clipped on: the scope comes into view
 
             InitEditor();
             _scopePanel = new ScopePanel(Scope);

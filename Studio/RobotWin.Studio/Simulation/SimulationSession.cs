@@ -1260,6 +1260,9 @@ namespace RobotWin.Studio.Simulation
         /// Clips the scope probe of a channel onto a net (the next free channel, or <paramref name="channel"/>).
         /// <paramref name="at"/> is where on the sheet the probe tip was placed.
         /// </summary>
+        /// <summary>A probe went onto a scope channel: the page brings its scope into view (a folded panel showed nothing).</summary>
+        public event Action? ProbeOnScope;
+
         public ProbeChannel AddVoltageProbe(string netName, int? channel = null, GridPoint? at = null)
         {
             var probe = Probes.FirstOrDefault(p => p.Kind == ProbeKind.Voltage && p.Name == netName);
@@ -1271,6 +1274,7 @@ namespace RobotWin.Studio.Simulation
 
             AssignToScope(probe, channel, at);
             RebindProbes();
+            ProbeOnScope?.Invoke();
             return probe;
         }
 
@@ -1286,6 +1290,7 @@ namespace RobotWin.Studio.Simulation
 
             AssignToScope(probe, channel, at);
             RebindProbes();
+            ProbeOnScope?.Invoke();
             return probe;
         }
 
