@@ -972,6 +972,14 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         {
             if (env.TryGetValue("VCToolsInstallDir", out var tools))
             {
+                // [kurulum-arm64] the environment's own host and target first (vcvarsarm64_amd64: the ARM64-hosted tools that
+                // build x64); then this process's kits
+                if (env.TryGetValue("VSCMD_ARG_HOST_ARCH", out var hostArch) && env.TryGetValue("VSCMD_ARG_TGT_ARCH", out var targetArch))
+                {
+                    string own = Path.Combine(tools, "bin", "Host" + hostArch, targetArch, exe);
+                    if (File.Exists(own)) return own;
+                }
+
                 foreach (var (_, bin) in Kits)
                 {
                     string direct = Path.Combine(tools, bin, exe);
