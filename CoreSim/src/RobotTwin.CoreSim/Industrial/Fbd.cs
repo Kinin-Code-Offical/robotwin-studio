@@ -178,9 +178,14 @@ namespace RobotTwin.CoreSim.Industrial
             string n = name.Trim();
             if (n.StartsWith("%IX", StringComparison.OrdinalIgnoreCase) || n.StartsWith("%QX", StringComparison.OrdinalIgnoreCase)) return FbdType.Bool;
             if (n.StartsWith("%MW", StringComparison.OrdinalIgnoreCase) || n.StartsWith("%IW", StringComparison.OrdinalIgnoreCase) || n.StartsWith("%QW", StringComparison.OrdinalIgnoreCase)) return FbdType.Num;
-            var v = StDeclarations.Read(Declarations).FirstOrDefault(x => string.Equals(x.Name, n, StringComparison.OrdinalIgnoreCase));
+            // the declarations as written; then, for blocks written on one line (VAR a : BOOL; b : INT; END_VAR, which the
+            // compiler takes), each declaration on its own line as the table reader wants them
+            var v = StDeclarations.Read(Declarations).FirstOrDefault(x => string.Equals(x.Name, n, StringComparison.OrdinalIgnoreCase))
+                    ?? StDeclarations.Read(OneEach.Replace(Declarations, "$1\n")).FirstOrDefault(x => string.Equals(x.Name, n, StringComparison.OrdinalIgnoreCase));
             return v == null ? FbdType.Any : OfStType(v.Type);
         }
+
+        private static readonly System.Text.RegularExpressions.Regex OneEach = new System.Text.RegularExpressions.Regex(@"(;|\bVAR(?:_\w+)?\b)", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
         private static FbdType OfStType(string type)
         {

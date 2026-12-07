@@ -7,7 +7,9 @@ using System.Text;
 using System.Text.Json.Nodes;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Formats;
+using RobotTwin.CoreSim.Industrial;
 using RobotTwin.CoreSim.Pcb;
+using RobotTwin.CoreSim.Sandbox;
 
 namespace RobotTwin.CoreSim.Automation
 {
@@ -19,11 +21,11 @@ namespace RobotTwin.CoreSim.Automation
     /// </summary>
     public sealed partial class ApiSession
     {
-        private static readonly string[] DocKinds = { "schematic", "pcb", "model", "scope", "material_curve" };
+        private static readonly string[] DocKinds = { "schematic", "pcb", "model", "scope", "material_curve", "ladder", "fbd" };
 
         private void AddDocMethods()
         {
-            Add("doc.render", "{kind: schematic|pcb|model|scope|material_curve, format?: svg|pdf|png, channels?[] (scope: the last analysis's), material? (material_curve), path?, page?, net?, part?, layers?[], side?: top|bottom, object?, view?: front|back|left|right|top|iso, width?, height?} → {kind, format, bytes, digest, path? | data, pages?, layers?}", DocRender);
+            Add("doc.render", "{kind: schematic|pcb|model|scope|material_curve|ladder|fbd, format?: svg|pdf|png, channels?[] (scope: the last analysis's), material? (material_curve), path?, page?, net?, part?, layers?[], side?: top|bottom, object? (model; ladder|fbd: the PLC), network? (fbd), view?: front|back|left|right|top|iso, width?, height?} → {kind, format, bytes, digest, path? | data, pages?, layers?, rungs?, networks?}", DocRender);
         }
 
         private static readonly uint[] ScopeColours = { 0xBC4C00, 0x0969DA, 0x1A7F37, 0x8250DF, 0xBF3989, 0x57606A };
@@ -79,6 +81,24 @@ namespace RobotTwin.CoreSim.Automation
             extra["ultimate_mpa"] = J.N(m.Ultimate / 1e6);
             extra["elongation"] = J.N(m.Elongation);
             return chart;
+        }
+
+        /// <summary>[belge-goruntu-kalan] The world's PLC (the one named, or its only one) and its parameters.</summary>
+        private WorldObject PlcOf(JsonObject? p)
+        {
+            var world = WorldOrThrow();
+            var plcs = world.Objects.Where(o => o.PartId == CellParts.PlcId).ToList();
+            if (J.Str(p, "object") is { } key)
+            {
+                var o = world.Find(key) ?? world.Objects.FirstOrDefault(x => string.Equals(x.Name, key, StringComparison.OrdinalIgnoreCase))
+                        ?? throw ApiException.Missing("object", key, plcs.Select(x => x.Name));
+                if (o.PartId != CellParts.PlcId) throw ApiException.BadParam("object", "'" + o.Name + "' is not a PLC");
+                return o;
+            }
+
+            if (plcs.Count == 1) return plcs[0];
+            if (plcs.Count == 0) throw new ApiException(ApiException.NotFound, "the world has no PLC", "not_found", "object");
+            throw ApiException.BadParam("object", "the world has " + plcs.Count + " PLCs: name one (" + string.Join(", ", plcs.Select(x => x.Name)) + ")");
         }
 
         private JsonNode DocRender(JsonObject? p)
@@ -145,6 +165,36 @@ namespace RobotTwin.CoreSim.Automation
                     int cw = J.Int(p, "width") ?? 960, chh = J.Int(p, "height") ?? 400;
                     if (cw < 200 || chh < 120 || cw > 4096 || chh > 4096) throw ApiException.BadParam("width", "200 … 4096 × 120 … 4096");
                     bytes = format == "png" ? PngImage.Encode(chart.Pixels(cw, chh), cw, chh) : Encoding.UTF8.GetBytes(chart.Svg(cw, chh));
+                    break;
+                }
+
+                case "ladder":
+                case "fbd":
+                {
+                    // [belge-goruntu-kalan] a PLC's program as its graphical language draws it
+                    if (format != "svg" && format != "pdf") Unsupported("svg or pdf");
+                    var plc = PlcOf(p);
+                    plc.Parameters.TryGetValue(kind, out var text);
+                    VectorPlot plot;
+                    if (kind == "ladder")
+                    {
+                        var program = LdProgram.Load(text ?? string.Empty);
+                        plot = PlcPlot.Ladder(program);
+                        extra["rungs"] = program.Rungs.Count;
+                    }
+                    else
+                    {
+                        var program = FbdProgram.Load(text ?? string.Empty);
+                        int? network = J.Int(p, "network");
+                        if (network is int n && (n < 0 || n >= program.Networks.Count)) throw ApiException.BadParam("network", "0 … " + (program.Networks.Count - 1));
+                        plot = PlcPlot.Fbd(program, network);
+                        extra["networks"] = program.Networks.Count;
+                    }
+
+                    plc.Parameters.TryGetValue("language", out var language);
+                    extra["object"] = plc.Name;
+                    extra["language"] = language ?? CellParts.PlcStructuredText;
+                    bytes = format == "pdf" ? plot.Pdf() : Encoding.UTF8.GetBytes(plot.Svg());
                     break;
                 }
 

@@ -447,7 +447,7 @@ katmanlarında (akım çizgisi, oklar) kapanma: gövdenin arkasında kalan kıs�
 
 ### Belge görüntüsü: kalan belgeler {#belge-goruntu-kalan}
 
-Durum: kısmen (6 Aralık). scope ve material_curve geldi. Kalan: ladder, fbd, drawing, assembly, pcb3d: çizicileri uygulamada, çekirdekte SVG çizicileri yazılmalı.
+Durum: kısmen (7 Aralık). scope ve material_curve (6 Aralık); ladder ve fbd (7 Aralık): PLC'nin programı IEC 61131-3'ün grafik simgeleriyle (`PlcPlot`), basamaklar güç rayları arasında, her hücre simgesi ve operandıyla (kontaklar, bobinler, zamanlayıcı, sayıcı, karşılaştırma, paralel dalın dikey bağı); FBD ağları bloklar editördeki yerinde, girişler solda çıkışlar sağda, bağlar dik açılı. Ortak vektör çizim katmanı `VectorPlot` aynı çizimden SVG ve tek sayfalık vektör PDF üretir. `object` dünyanın PLC'si (tek PLC varsa verilmeyebilir), fbd `network?`. Doğrulama (`PlcPlotTests`): SVG geçerli XML, her simge ve operand yerinde; pypdf PDF'i sıkı kipte okudu, metni doğru; PyMuPDF iki biçimi de aynı resme çizdi. Yan bulgu: FBD tek satırda yazılmış bildirimlerde (`VAR a : BOOL; … END_VAR`, derleyicinin kabul ettiği) değişkenin türünü bulamıyor, program derlenmiyordu; düzeltildi. Kalan: drawing, assembly, pcb3d.
 
 `doc.render {kind: schematic|pcb|pcb3d|drawing|assembly|ladder|fbd|scope|material_curve, format: svg|png|pdf}`; şemada semboller
 kütüphanenin çizimiyle. Çiziciler çekirdekte (SVG), PNG çekirdeğin raster çizicisiyle, PDF çekirdeğin PDF yazıcısıyla.

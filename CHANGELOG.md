@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **PLC programs as drawings (belge-goruntu-kalan):** doc.render draws a PLC's ladder (rungs between the rails, each contact, coil, timer, counter and comparison with its operand, parallel branches) and function block diagram (blocks where the editor put them, pins and square links) as SVG or a vector PDF.
 - **Live fatigue of flexible bodies (yorulma-omur):** a flexible body's corner fibres at every section are counted by rainflow as it moves, each cycle on the material's S-N line with Goodman's mean-stress line (flex_fatigue at Miner's one; world.life's flex); a swinging aluminium ruler's clamp fibre wears exactly as an offline count of its recorded stress says.
 - **Worlds as FMI 3.0 FMUs (fmu-disa):** world.export_fmu {fmi_version: 3} exports a world as an FMI 3.0 co-simulation FMU from the same runtime; run through the core's FMI 3.0 importer it gives the engine's own values step by step, and FMPy validates and runs both versions with the same result.
 - **A confined FMU process (e-ayri-surec):** on Windows an FMU from another project now runs in a job object (a memory limit, killed with the simulation) and at low integrity, so its binary cannot write the user's files.
@@ -150,6 +151,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **FBD with one-line declarations:** a function block diagram whose variables were declared on one line (VAR a : BOOL; b : INT; END_VAR) did not find their types and failed to compile.
 - **Imported models shadow the radios (e-radyo-engel):** a model from a file never shadowed a radio link at all; it now shadows with each of the convex pieces the physics split it into (a U-shaped steel part lets the wave through its gap, 1.5 dB, and blocks it through a plate, 19 dB), or with the box round its surface without the physics.
 - **A driven wheel on sand lost ground at low slip (e-toprak):** its compaction resistance was counted twice, as the ramp at the front of its rut and again as a rolling torque 2.3 times Bekker's R_c. Only the rut's ramp counts now where the ground keeps the rut, and Bekker's own R_c elsewhere: at 10 % slip a 100 × 40 mm wheel pulls 0.29 N forward against Bekker–Wong's 0.28 N (it pulled −0.27 N).
 - **A fault or a hard landing stalled the running world for up to 60 ms (per-kilit):** the fault list, its notice, the part drawn charred, the event's sound and the log's lines were all made with the simulation held off. They now follow once it runs again; in the drone template the longest hold went from 62 ms to 0.7 ms and the simulation's wait from 22 to 8 ms a second.
