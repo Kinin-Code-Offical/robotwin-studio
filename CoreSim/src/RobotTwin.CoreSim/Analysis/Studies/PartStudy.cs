@@ -120,11 +120,15 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         /// each frequency up past the part's modes: how far it moves) or <see cref="Transient"/> (the loads put on at once or
         /// as a knock: how it moves over time); [fem-burkulma] <see cref="Buckling"/> (the loads grown until the part
         /// buckles: by what factor, in what shape); [fem-plastik] <see cref="Plastic"/> (the loads put on past the yield and
-        /// taken off: the stress under them, the shape and the stress it keeps).
+        /// taken off: the stress under them, the shape and the stress it keeps); [sunme] <see cref="Creep"/> (the loads held for
+        /// hours: how the part creeps and its stresses relax, by <see cref="CreepLaw"/>).
         /// </summary>
         public string Kind { get; set; } = Static;
 
-        public const string Static = "static", Frequency = "frequency", Transient = "transient", Buckling = "buckling", Plastic = "plastic";
+        public const string Static = "static", Frequency = "frequency", Transient = "transient", Buckling = "buckling", Plastic = "plastic", Creep = "creep";
+
+        /// <summary>[sunme] A creep study's law, temperature and time; null: none given, and a creep study does not run.</summary>
+        public StudyCreep? CreepLaw { get; set; }
 
         /// <summary>[d5-6] The damping ratio ζ of every mode (a metal part 0.01–0.02, a plastic one 0.03–0.05).</summary>
         public double Damping { get; set; } = 0.02;
@@ -138,7 +142,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         public PartStudy Clone() => new PartStudy
         {
             Name = Name, ObjectId = ObjectId, Material = Material, Gravity = Gravity, ElementSize = ElementSize, MeshCheck = MeshCheck, LargeDisplacement = LargeDisplacement,
-            Kind = Kind, Damping = Damping, Pulse = Pulse, PulseMs = PulseMs, StressFreeTemperature = StressFreeTemperature,
+            Kind = Kind, Damping = Damping, Pulse = Pulse, PulseMs = PulseMs, StressFreeTemperature = StressFreeTemperature, CreepLaw = CreepLaw?.Clone(),
             Fixtures = Fixtures.Select(f => new StudyFixture { Faces = f.Faces.ToList(), X = f.X, Y = f.Y, Z = f.Z }).ToList(),
             Loads = Loads.Select(l => new StudyLoad { Faces = l.Faces.ToList(), Kind = l.Kind, Magnitude = l.Magnitude, X = l.X, Y = l.Y, Z = l.Z }).ToList(),
             Supports = Supports.Select(u => new StudySupport { Faces = u.Faces.ToList(), Stiffness = u.Stiffness, Axis = u.Axis }).ToList(),
@@ -394,6 +398,13 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             if (study.Supports.Count > 0 && !linear) c.Errors.Add("Esnek mesnet yalnız statik (küçük yer değiştirme), frekans ve geçici analizde.");
             if (study.Temperatures.Count > 0 && !(study.Kind == PartStudy.Static && !study.LargeDisplacement)) c.Errors.Add("Sıcaklık yalnız statik (küçük yer değiştirme) analizde.");
             if (study.Loads.Count == 0 && !study.Gravity && study.Temperatures.Count == 0) c.Errors.Add("Yük yok: bir kuvvet, basınç ya da yerçekimi ekleyin.");
+            if (study.Kind == PartStudy.Creep)
+            {
+                // [sunme] the law given in the study; above the glass transition the law is likely outside where it was measured
+                c.Errors.AddRange(StudyCreep.Faults(study.CreepLaw));
+                double tg = StructuralMaterial.For(study.Material).GlassTransition;
+                if (study.CreepLaw is { } cl && double.IsFinite(tg) && cl.Celsius > tg) c.Warnings.Add("Sünme sıcaklığı camsı geçişin üstünde.");
+            }
             foreach (var l in study.Loads)
             {
                 if (!Valid(l.Faces)) c.Errors.Add("Bir yükün yüzeyleri artık parçada yok (parça değişti): yeniden seçin.");

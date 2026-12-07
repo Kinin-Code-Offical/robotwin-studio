@@ -22,13 +22,15 @@
 
 ### Çalışma türü
 
-- `PartStudy.Kind` için yeni değer: `creep`. Sıradaki tür adı **Sünme**.
-- Yükler, sabitlemeler ve yaylı mesnetler statikteki gibi. Yükler t = 0'da konur ve süre boyunca sabit kalır.
-- Küçük yer değiştirme. Sıcaklık alanı ve yerçekimi bu adımda yok.
+- `PartStudy.Kind` için yeni değer: `creep` (`PartStudy.Creep`). Sıradaki tür adı **Sünme**.
+- Kuvvet, basınç, yerçekimi ve sabitlemeler statikteki gibi. Yükler t = 0'da konur ve süre boyunca sabit kalır.
+- Küçük yer değiştirme. Sıcaklık alanı ve esnek mesnet bu adımda yok; mevcut ön denetim iletileri bunları zaten
+  yalnız kendi türlerine bırakır.
 
 ### Parametreler
 
-`PartStudy`'de yeni bir `Creep` nesnesi (`StudyCreep`). Boşken (null) çalışma koşmaz.
+`PartStudy`'de yeni bir `CreepLaw` nesnesi (`StudyCreep`, `Analysis/Studies/StudyCreep.cs`). Boşken (null) çalışma
+koşmaz.
 
 | Alan | Birim (dosyada) | Panelde | Not |
 |---|---|---|---|
@@ -60,12 +62,15 @@ Birimler:
 
 Hata:
 
-- `Sünme yasası yok.` Creep boş ya da A ≤ 0.
+- `Sünme yasası yok.` CreepLaw boş ya da A ≤ 0.
 - `Sünme üssü n geçersiz.` n < 1.
 - `Sünme zaman üssü m geçersiz.` m ≤ −1 ya da m > 0.
 - `Sünme süresi yok.` Hours ≤ 0.
+- `Sünme etkinleşme enerjisi geçersiz.` Q < 0.
 - `Sünmede referans sıcaklığı yok.` Q > 0 iken referans sıcaklığı verilmemiş.
-- `Sıcaklık alanı sünmede yok.` Temperatures dolu. Büyük yer değiştirme açıksa da aynı biçimde bir hata.
+- `Sünme sıcaklığı geçersiz.` Çalışma sıcaklığı −273,15 °C ya da altı.
+- Sıcaklık alanı ve esnek mesnet için mevcut iletiler (`Sıcaklık yalnız statik…`, `Esnek mesnet yalnız…`).
+- İletilerin hepsi `StudyCreep.Faults` içinde; panel aynı listeyi kullanabilir.
 
 Uyarı:
 
@@ -117,7 +122,7 @@ Uyarı:
 
 ### Dosya
 
-- `PartStudy.Creep` boş olabilen bir nesne. Eski dosyalar olduğu gibi açılır; yeni alanlar yalnız sünme
+- `PartStudy.CreepLaw` boş olabilen bir nesne. Eski dosyalar olduğu gibi açılır; yeni alanlar yalnız sünme
   çalışmasında yazılır.
 - `Clone` yeni nesneyi de kopyalar.
 

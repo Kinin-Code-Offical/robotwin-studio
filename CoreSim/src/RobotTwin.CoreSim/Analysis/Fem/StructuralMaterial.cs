@@ -126,6 +126,12 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// <summary>Glass transition (°C): polymers lose most of their stiffness and strength above it. NaN for metals.</summary>
         public double GlassTransition { get; set; } = double.NaN;
 
+        /// <summary>
+        /// [sunme] A measured Norton–Bailey creep law, only with its source named in the material library's documents; null:
+        /// none (no library material has one yet). A creep study fills itself from it (<see cref="Studies.StudyCreep.From"/>).
+        /// </summary>
+        public NortonBailey? Creep { get; set; }
+
         /// <summary>Melting / decomposition temperature (°C): the part flows or chars and no longer holds.</summary>
         public double MeltingPoint { get; set; } = double.NaN;
 
