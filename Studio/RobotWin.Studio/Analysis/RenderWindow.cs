@@ -49,12 +49,12 @@ namespace RobotWin.Studio.Analysis
         private readonly TextBox _aeroSpeed = new TextBox { Width = 70, Text = "2" };
         private readonly TextBox _aeroDir = new TextBox { Width = 70, Text = "0" };
         private readonly TextBox _aeroElev = new TextBox { Width = 70, Text = "0" };
-        private readonly CheckBox _thermal = new CheckBox { Content = "Isınma (kartlar, motorlar)", IsChecked = true };
+        private readonly CheckBox _thermal = new CheckBox { Content = "Isınma", IsChecked = true };
         private readonly CheckBox _stepCheck = new CheckBox { Content = "Zaman adımı denetimi", IsChecked = false, ToolTip = null };
         private readonly CheckBox _meshCheck = new CheckBox { Content = "Ağ yakınsaması denetimi", IsChecked = false, ToolTip = null };
         private readonly CheckBox _orderCheck = new CheckBox { Content = "Adım sırası denetimi", IsChecked = false, ToolTip = null };   // [order]
-        private readonly CheckBox _modal = new CheckBox { Content = "Doğal frekanslar (modal analiz)", IsChecked = false, ToolTip = null };   // [modal]
-        private readonly CheckBox _bands = new CheckBox { Content = "Belirsizlik bandı (4 tolerans koşusu)", IsChecked = false, ToolTip = null };
+        private readonly CheckBox _modal = new CheckBox { Content = "Doğal frekanslar", IsChecked = false, ToolTip = null };   // [modal]
+        private readonly CheckBox _bands = new CheckBox { Content = "Belirsizlik bandı", IsChecked = false, ToolTip = null };
         private readonly Button _render = new Button { Content = "Render al", Padding = new Thickness(14, 6, 14, 6) };
         private readonly ProgressBar _progress = new ProgressBar { Height = 4, Maximum = 1, Margin = new Thickness(0, 0, 0, 6) };
         private readonly TextBlock _status = new TextBlock { TextWrapping = TextWrapping.Wrap };
@@ -1264,7 +1264,7 @@ namespace RobotWin.Studio.Analysis
                 _partList.Children.Add(b);
                 if (RobotTwin.CoreSim.Analysis.Export.InpExport.CanExport(st))
                 {
-                    var export = new Button { Content = "Bu durumu dışa aktar (.inp: CalculiX / ANSYS / Abaqus)", Margin = new Thickness(12, 0, 0, 8), HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(8, 2, 8, 2),
+                    var export = new Button { Content = "Dışa aktar (.inp)", Margin = new Thickness(12, 0, 0, 8), HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(8, 2, 8, 2),
                         ToolTip = null };
                     var part = st;
                     export.Click += (_, _) =>

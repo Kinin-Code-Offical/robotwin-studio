@@ -814,6 +814,8 @@ namespace RobotWin.Studio
                         if (copies > 1) log.AppendLine($"{templates[index].Id,-14} sahne      {built.Objects.Count} nesne · {built.Cables.Count} kablo · {built.Joints.Count} bağlantı");
                         window.NewWorld(built);
                         window.Navigate("world");
+                        if (Environment.GetEnvironmentVariable("ROBOTWIN_BENCH_STUDIO") == "1") window.StudioForBench(true);
+                        if (Environment.GetEnvironmentVariable("ROBOTWIN_BENCH_TERRAIN") == "1") window.TerrainForBench();
                         Write($"{templates[index].Id,-14} durgun ölçülüyor…");
                         phase = 1;
                         phaseStart = DateTime.Now;

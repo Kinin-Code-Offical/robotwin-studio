@@ -64,7 +64,7 @@ namespace RobotWin.Studio.Pages
             Inspector.Children.Add(paths);
 
             // Inverse kinematics: the wheel speeds a motion needs.
-            Inspector.Children.Add(Note("İstenen hareket için tekerlek hızları (ters kinematik):"));
+            Inspector.Children.Add(Caption("Ters kinematik"));
             Inspector.Children.Add(NumberField("İleri hız (m/s)", _vehicleWant.Vx, x =>
             {
                 _vehicleWant = new PlanarTwist(x, _vehicleWant.Vy, _vehicleWant.W);

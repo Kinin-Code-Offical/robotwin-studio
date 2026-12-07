@@ -233,7 +233,7 @@ namespace RobotWin.Studio.Pages
             }
 
             Inspector.Children.Add(Caption("Fizik"));
-            var st = new CheckBox { Content = "Sabit (zemine/masaya sabitlenmiş)", IsChecked = o.IsStatic, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 0, 0, 6) };
+            var st = new CheckBox { Content = "Yerinde sabit", IsChecked = o.IsStatic, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 0, 0, 6) };
             st.Click += (_, _) => Edit("Sabitlik değişti", () => o.IsStatic = st.IsChecked == true);
             Inspector.Children.Add(st);
             if (o.Kind == WorldObjectKind.Body || o.Kind == WorldObjectKind.Model)

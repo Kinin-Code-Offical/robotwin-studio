@@ -37,7 +37,7 @@ namespace RobotWin.Studio.Pages
             foreach (var p in Lib.Presets.Where(x => x.Category == CellParts.Category))
             {
                 var id = p.Id;
-                Palette.Children.Add(Row(p.Name, p.Description, () => AddCellPart(id)));
+                Palette.Children.Add(Row(p.Name, null, () => AddCellPart(id)));
             }
 
             Palette.Children.Add(Action("Hazır şablon: Fabrika hücresi", () => _main.NewWorld(FactoryCell.Build()),
@@ -224,7 +224,7 @@ namespace RobotWin.Studio.Pages
             run.Children.Add(Small("Sıfırla", () => LiveArm(o.Id)?.Controller.Reset(), "Arızayı temizler"));
             Inspector.Children.Add(run);
 
-            var loop = new CheckBox { Content = "Döngü (program bitince baştan)", IsChecked = CellParts.Flag(ParamsOf(o), "loop", true), Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 2, 0, 6) };
+            var loop = new CheckBox { Content = "Döngü", IsChecked = CellParts.Flag(ParamsOf(o), "loop", true), Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 2, 0, 6) };
             loop.Click += (_, _) =>
             {
                 bool v = loop.IsChecked == true;

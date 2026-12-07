@@ -78,7 +78,7 @@ namespace RobotWin.Studio.Analysis
             root.Children.Add(scroll);
 
             _loop.Items.Add(new ComboBoxItem { Content = "Hız döngüsü (dev/dk)" });
-            _loop.Items.Add(new ComboBoxItem { Content = "Konum döngüsü (derece, enkoderli motor)" });
+            _loop.Items.Add(new ComboBoxItem { Content = "Konum döngüsü (°)" });
             _loop.SelectedIndex = 0;
             left.Children.Add(_loop);
             left.Children.Add(Caption("1. Adım testi"));

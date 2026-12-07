@@ -312,7 +312,7 @@ namespace RobotWin.Studio.Pcb
             // [textbox] several lines (Enter), as KiCad's text box
             var box = new TextBox { Text = value, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 52, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
             panel.Children.Add(Row("Metin", box, 200));
-            var border = new CheckBox { Content = "Çerçeve (yazı kutusu)", IsChecked = text.Border, Margin = new Thickness(0, 4, 0, 4) };
+            var border = new CheckBox { Content = "Çerçeve", IsChecked = text.Border, Margin = new Thickness(0, 4, 0, 4) };
             panel.Children.Add(border);
             panel.Children.Add(Row("Kutu genişliği (mm)", Number(boxWidth, v => boxWidth = v, 0, 500)));
             panel.Children.Add(Row("Katman", Combo(new[] { GraphicLayer.SilkTop, GraphicLayer.SilkBottom, GraphicLayer.FabTop, GraphicLayer.FabBottom, GraphicLayer.Drawings }, layer, v => layer = v, GraphicLayerName), 200));

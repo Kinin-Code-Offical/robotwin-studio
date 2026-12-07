@@ -86,7 +86,7 @@ namespace RobotWin.Studio.Pages
             bool kinematic = Param(o, WorldPhysics.KinematicKey) > 0;
             var box = new CheckBox
             {
-                Content = "Kinematik (yalnız kendi hızıyla gider)", IsChecked = kinematic, Margin = new Thickness(0, 0, 0, 6),
+                Content = "Kinematik", IsChecked = kinematic, Margin = new Thickness(0, 0, 0, 6),
                 ToolTip = "Yerçekimi"
             };
             box.Click += (_, _) => Edit("Kinematik değişti", () =>

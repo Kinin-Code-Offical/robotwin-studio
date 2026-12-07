@@ -106,7 +106,7 @@ The **Libraries** tab below searches the Arduino library index. The index holds 
 - Type a name or a header in the search box, e.g. `servo`, `lcd i2c`, `dht`, `Servo.h`.
 - **Install and add** downloads and installs the library with `arduino-cli lib install` and adds its `#include` line to the code.
 - An installed library's header buttons (e.g. `Servo.h`) add the `#include` line; **Remove library** removes the library.
-- If the index was never downloaded, **Download the library list (arduino-cli lib update-index)** runs `arduino-cli lib update-index`.
+- If the index was never downloaded, **Download the library list** runs `arduino-cli lib update-index`.
 - A header in the code that no installed library provides (e.g. `#include <Servo.h>`) is flagged, and the tab shows the library that provides it.
 
 ESP32 boards use installed Arduino libraries too:

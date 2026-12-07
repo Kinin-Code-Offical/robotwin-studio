@@ -125,7 +125,7 @@ namespace RobotWin.Studio.Pages
                 case TerrainTool.SetHeight:
                 case TerrainTool.Flatten:
                     Palette.Children.Add(NumberField("Hedef yükseklik (mm)", brush.TargetHeight * 1000, v => brush.TargetHeight = v / 1000, -10000, 10000, "0.#"));
-                    Palette.Children.Add(Note(tool0 == TerrainTool.Flatten
+                    Palette.Children.Add(Tip(tool0 == TerrainTool.Flatten
                         ? "Düzleştir: fırçanın ilk değdiği yüksekliğe çeker. Ctrl+tık hedef yüksekliği zeminden alır."
                         : "Fırça altını hedef yüksekliğe çeker. Ctrl+tık hedefi zeminden alır."));
                     break;
@@ -155,7 +155,7 @@ namespace RobotWin.Studio.Pages
                 case TerrainTool.Road:
                     Palette.Children.Add(Caption("Yol"));
                     Palette.Children.Add(NumberField("Genişlik (cm)", brush.RoadWidth * 100, v => brush.RoadWidth = v / 100, 5, 2000, "0.#"));
-                    var flat = new CheckBox { Content = "Enine düzleştir (yol yatay, boyuna eğimi izler)", IsChecked = brush.RoadFlatten, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 4, 0, 6) };
+                    var flat = new CheckBox { Content = "Enine düzleştir", IsChecked = brush.RoadFlatten, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 4, 0, 6) };
                     flat.Click += (_, _) => brush.RoadFlatten = flat.IsChecked == true;
                     Palette.Children.Add(flat);
                     Palette.Children.Add(Action($"Yolu döşe (Enter) · {Scene.RoadPoints} nokta", () => Scene.FinishRoad(), primary: true));
@@ -179,10 +179,10 @@ namespace RobotWin.Studio.Pages
             foreach (var def in TerrainProps.All)
             {
                 var id = def.Id;
-                Palette.Children.Add(Row(def.Name, $"{def.Description} · {def.SizeX * 1000:0} × {def.SizeY * 1000:0} × {def.SizeZ * 1000:0} mm{(def.Dynamic ? " · hareketli" : " · sabit")}", () => Scene.PendingProp = id));
+                Palette.Children.Add(Row(def.Name, $"{def.SizeX * 1000:0} × {def.SizeY * 1000:0} × {def.SizeZ * 1000:0} mm{(def.Dynamic ? " · hareketli" : " · sabit")}", () => Scene.PendingProp = id));
             }
 
-            var snap = new CheckBox { Content = "Yüzeye yapıştır (sürüklerken araziyi izle)", IsChecked = Scene.SurfaceSnap, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 6, 0, 4) };
+            var snap = new CheckBox { Content = "Yüzeye yapıştır", IsChecked = Scene.SurfaceSnap, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 6, 0, 4) };
             snap.Click += (_, _) => Scene.SurfaceSnap = snap.IsChecked == true;
             Palette.Children.Add(snap);
             var align = new CheckBox { Content = "Eğime hizala", IsChecked = Scene.AlignToNormal, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 0, 0, 8) };
@@ -333,6 +333,17 @@ namespace RobotWin.Studio.Pages
                 };
                 Palette.Children.Add(row);
             }
+        }
+
+        /// <summary>[perf] The bench's terrain edit (ROBOTWIN_BENCH_TERRAIN=1): a Yükselt stroke dragged across the ground, as by mouse.</summary>
+        internal void TerrainStrokeForBench()
+        {
+            if (World?.Terrain is not { } map) return;
+            var b = Scene.Brush;
+            map.History.BeginStroke("Yükselt");
+            for (int i = 0; i < 120; i++)
+                TerrainSculpt.Raise(map, b, map.CenterX - map.Width * 0.3 + i * map.Width * 0.6 / 120, map.CenterY + Math.Sin(i * 0.1) * 2, TerrainSculpt.RaiseRate(b) / 60);
+            if (map.History.EndStroke(map)) Scene_TerrainCommitted("Yükselt");
         }
 
         private void Scene_TerrainCommitted(string name)

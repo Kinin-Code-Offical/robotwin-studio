@@ -190,7 +190,7 @@ namespace RobotWin.Studio.Pages
             sizes.Children.Add(JumperLengthBox(c));
             Inspector.Children.Add(sizes);
             // [route] cut to its way and held along it with cable ties: little slack, laid along its route
-            var tied = new CheckBox { Content = "Kelepçeli (yolu boyunca, az paylı)", IsChecked = c.Tied, Margin = new Thickness(0, 0, 0, 8), ToolTip = null };
+            var tied = new CheckBox { Content = "Kelepçeli", IsChecked = c.Tied, Margin = new Thickness(0, 0, 0, 8), ToolTip = null };
             tied.Style = (Style)Application.Current.FindResource("Switch");
             tied.Click += (_, _) => Edit(tied.IsChecked == true ? "Kablo kelepçelendi" : "Kablo kelepçesi söküldü", () => c.Tied = tied.IsChecked == true);
             Inspector.Children.Add(tied);

@@ -338,7 +338,7 @@ namespace RobotWin.Studio.Pages
                     });
                 }
 
-                var repair = new Button { Content = "Onar (yenisiyle değiştir)", Margin = new Thickness(0, 10, 0, 0) };
+                var repair = new Button { Content = "Onar", Margin = new Thickness(0, 10, 0, 0) };
                 repair.Click += (_, _) =>
                 {
                     W.Simulation.RepairPart(part.RefDes);

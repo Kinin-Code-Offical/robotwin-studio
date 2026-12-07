@@ -49,7 +49,7 @@ namespace RobotWin.Studio.Pages
             foreach (var p in Lib.Presets.Where(p => p.Category == WirelessParts.Category))
             {
                 var id = p.Id;
-                Palette.Children.Add(Row(p.Name, p.Description, () => AddComponent(id)));
+                Palette.Children.Add(Row(p.Name, null, () => AddComponent(id)));
             }
         }
 
@@ -84,7 +84,7 @@ namespace RobotWin.Studio.Pages
 
             if (WorldUsb.HostFor(world, o.Id) is { } host)
             {
-                Inspector.Children.Add(Note($"USB: {host.Name} {(WorldUsb.IsPlugged(host) ? "takılı — 5 V VBUS ve seri monitör bağlı" : "çıkarılmış — USB'den güç ve seri bağlantı yok")}"));
+                Inspector.Children.Add(Note($"USB: {host.Name} · {Shell.Lang.T(WorldUsb.IsPlugged(host) ? "takılı" : "çıkarılmış")}"));
             }
         }
 

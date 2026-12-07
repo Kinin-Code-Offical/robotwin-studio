@@ -35,7 +35,7 @@ namespace RobotWin.Studio.World
         private readonly TextBox _samples = new TextBox { Text = "100" };
         private readonly CheckBox _parallel = new CheckBox { Content = "Çekirdeklerde yan yana", IsChecked = true };
         private static readonly string[] SamplingKeys = { "grid", "random", "latin" };
-        private readonly CheckBox _tolerances = new CheckBox { Content = "Parça toleransları (her koşuda yeniden çekilir)" };
+        private readonly CheckBox _tolerances = new CheckBox { Content = "Parça toleransları" };
         private readonly CheckBox _firmware = new CheckBox { Content = "Kart yazılımları çalışsın", IsChecked = true };
         private readonly StackPanel _factors = new StackPanel();
         private readonly StackPanel _metrics = new StackPanel();

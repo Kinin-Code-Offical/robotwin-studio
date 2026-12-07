@@ -140,9 +140,17 @@ namespace RobotWin.Studio.Shell
             // a right click on the list's empty part: what can be added to the project
             scroll.ContextMenuOpening += (_, e) =>
             {
-                if (_folder == null || IsOnRow(e.OriginalSource as DependencyObject))
+                // a row with a menu of its own opens that; a row without one (a start row) opens nothing: the list's menu,
+                // empty until the list's own empty part was right-clicked, opened under it as a blank strip
+                if (_folder == null)
                 {
-                    if (_folder == null) e.Handled = true;
+                    e.Handled = true;
+                    return;
+                }
+
+                if (RowAt(e.OriginalSource as DependencyObject) is { } row)
+                {
+                    if (row.ContextMenu == null) e.Handled = true;
                     return;
                 }
 
@@ -210,11 +218,24 @@ namespace RobotWin.Studio.Shell
                 ? files.Where(f => ProjectMap.KindOf(f) is "project" or "model" or "world").ToArray()
                 : null;
 
-        private bool IsOnRow(DependencyObject? d)
+        private ActivatableGrid? RowAt(DependencyObject? d)
         {
             for (var x = d; x != null && x != _list; x = x is Visual || x is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(x) : LogicalTreeHelper.GetParent(x))
-                if (x is ActivatableGrid) return true;
-            return false;
+                if (x is ActivatableGrid row) return row;
+            return null;
+        }
+
+        /// <summary>[proje-gezinme] A view row's menu (a circuit's or a world board's view): what its click does, and more.</summary>
+        private ContextMenu ViewMenu(params (string Name, Action Run)[] items)
+        {
+            var menu = new ContextMenu();
+            foreach (var (name, run) in items)
+            {
+                if (name.Length == 0) menu.Items.Add(new Separator());
+                else menu.Items.Add(Item(name, run));
+            }
+
+            return menu;
         }
 
         /// <summary>[proje] What can be added to the project: a new document of each kind, or documents from another project.</summary>
@@ -487,6 +508,8 @@ namespace RobotWin.Studio.Shell
             {
                 var p = page;
                 var row = Start(icon, name, () => _main.OpenCircuitView(e.Path, p), 26);
+                row.ContextMenu = ViewMenu(("Aç", () => _main.OpenCircuitView(e.Path, p)), (string.Empty, () => { }),
+                    ("Klasörde göster", () => MainWindow.RevealInExplorer(e.Path, false)));
                 _pageRows[p] = row;
                 _viewRows.Add((row, p, null));
                 _list.Children.Add(row);
@@ -504,11 +527,15 @@ namespace RobotWin.Studio.Shell
             foreach (var (id, name) in _main.ActiveWorldBoards())
             {
                 string boardId = id;
-                _list.Children.Add(Start("I.Chip", name, () => _main.OpenWorldBoard(boardId, "schematic"), 26));
+                var board = Start("I.Chip", name, () => _main.OpenWorldBoard(boardId, "schematic"), 26);
+                board.ContextMenu = ViewMenu(("Şema", () => _main.OpenWorldBoard(boardId, "schematic")), ("PCB", () => _main.OpenWorldBoard(boardId, "pcb")),
+                    ("Kod", () => _main.OpenWorldBoard(boardId, "code")));
+                _list.Children.Add(board);
                 foreach (var (page, label, icon) in new[] { ("schematic", "Şema", "I.Schematic"), ("pcb", "PCB", "I.Pcb"), ("code", "Kod", "I.Chip") })
                 {
                     var p = page;
                     var row = Start(icon, label, () => _main.OpenWorldBoard(boardId, p), 44);
+                    row.ContextMenu = ViewMenu(("Aç", () => _main.OpenWorldBoard(boardId, p)));
                     _viewRows.Add((row, p, boardId));
                     _list.Children.Add(row);
                 }

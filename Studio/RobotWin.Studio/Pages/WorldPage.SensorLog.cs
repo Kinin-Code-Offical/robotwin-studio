@@ -30,7 +30,7 @@ namespace RobotWin.Studio.Pages
             var bar = new DockPanel { Margin = new Thickness(4, 2, 4, 6) };
             _logSwitch = new CheckBox
             {
-                Content = "Sensör verisini kaydet (CSV, etiketli)", Style = (Style)FindResource("Switch"), VerticalAlignment = VerticalAlignment.Center,
+                Content = "Sensör verisini kaydet (CSV)", Style = (Style)FindResource("Switch"), VerticalAlignment = VerticalAlignment.Center,
                 ToolTip = null
             };
             _logSwitch.Click += (_, _) =>

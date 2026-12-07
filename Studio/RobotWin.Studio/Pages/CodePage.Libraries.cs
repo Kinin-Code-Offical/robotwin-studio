@@ -144,7 +144,7 @@ namespace RobotWin.Studio.Pages
             if (index == null)
             {
                 _libStatus.Text = "Arduino kütüphane listesi yok";
-                var b = new Button { Content = "Kütüphane listesini indir (arduino-cli lib update-index)", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 0) };
+                var b = new Button { Content = "Kütüphane listesini indir", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 0) };
                 b.Click += async (_, _) => await RunCli("Kütüphane listesi indiriliyor …", "lib", "update-index");
                 _libList.Children.Add(b);
                 return;

@@ -959,8 +959,8 @@ namespace RobotWin.Studio.Pages
             }
 
             var body = new StackPanel();
-            var rows = new RadioButton { Content = "Satır satır (yukarıdan aşağı, soldan sağa)", IsChecked = true, GroupName = "order", Foreground = Res<Brush>("B.Text"), Margin = new Thickness(0, 4, 0, 4) };
-            var cols = new RadioButton { Content = "Sütun sütun (soldan sağa, yukarıdan aşağı)", GroupName = "order", Foreground = Res<Brush>("B.Text"), Margin = new Thickness(0, 0, 0, 10) };
+            var rows = new RadioButton { Content = "Satır satır", IsChecked = true, GroupName = "order", Foreground = Res<Brush>("B.Text"), Margin = new Thickness(0, 4, 0, 4) };
+            var cols = new RadioButton { Content = "Sütun sütun", GroupName = "order", Foreground = Res<Brush>("B.Text"), Margin = new Thickness(0, 0, 0, 10) };
             var onlyNew = new RadioButton { Content = "Yalnızca numarasız (R?) ve çakışanlar", IsChecked = true, GroupName = "scope", Foreground = Res<Brush>("B.Text"), Margin = new Thickness(0, 0, 0, 4) };
             var all = new RadioButton { Content = "Tümünü baştan numaralandır", GroupName = "scope", Foreground = Res<Brush>("B.Text"), Margin = new Thickness(0, 0, 0, 10) };
             var power = new CheckBox { Content = "Güç sembollerini de numaralandır (#PWR, #GND)", IsChecked = true, Foreground = Res<Brush>("B.Text") };

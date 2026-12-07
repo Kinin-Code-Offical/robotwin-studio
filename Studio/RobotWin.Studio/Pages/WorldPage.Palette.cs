@@ -157,7 +157,7 @@ namespace RobotWin.Studio.Pages
                 foreach (var doc in open.Where(d => d.FilePath != null))
                 {
                     var d = doc;
-                    Palette.Children.Add(Row("Açık sekmeden montaj: " + d.BaseTitle, "Montajı projesine bağlı olarak konur", () => AddRobotFrom(d.FilePath!)));
+                    Palette.Children.Add(Row("Açık sekmeden montaj: " + d.BaseTitle, "Montaj", () => AddRobotFrom(d.FilePath!)));
                 }
 
                 Palette.Children.Add(Action("Proje dosyasından montaj ekle (.rwproj)…", AddRobotFromFile,
@@ -170,7 +170,7 @@ namespace RobotWin.Studio.Pages
             {
                 var preset = Lib.FindPreset(id);
                 if (preset == null) continue;
-                Palette.Children.Add(Row(preset.Name, preset.Description, () => AddComponent(id)));
+                Palette.Children.Add(Row(preset.Name, null, () => AddComponent(id)));
             }
 
             RadioPalette();   // [radio]
@@ -202,7 +202,7 @@ namespace RobotWin.Studio.Pages
                 foreach (var p in g.Take(q.Length == 0 ? 40 : 200))
                 {
                     var id = p.Id;
-                    Palette.Children.Add(Row(p.Name, p.Description, () => AddComponent(id)));
+                    Palette.Children.Add(Row(p.Name, null, () => AddComponent(id)));
                     shown++;
                 }
             }

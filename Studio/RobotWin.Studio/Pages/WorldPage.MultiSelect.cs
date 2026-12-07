@@ -114,7 +114,7 @@ namespace RobotWin.Studio.Pages
 
             // fixed: on, off, or mixed (the switch half way; a click sets it for all)
             bool? fixedAll = all.All(o => o.IsStatic) ? true : all.All(o => !o.IsStatic) ? false : (bool?)null;
-            var st = new CheckBox { Content = "Sabit (zemine/masaya sabitlenmiş)", IsThreeState = false, IsChecked = fixedAll, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 0, 0, 6) };
+            var st = new CheckBox { Content = "Yerinde sabit", IsThreeState = false, IsChecked = fixedAll, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 0, 0, 6) };
             st.Click += (_, _) =>
             {
                 bool on = st.IsChecked == true;

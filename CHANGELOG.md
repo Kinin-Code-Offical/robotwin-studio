@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **The project explorer's right click on a view:** Schematic, PCB and Code under a circuit or a world's board, and the board itself, opened an empty strip; they now have their own menus (Open, Show in folder; the board: Schematic, PCB, Code), and a row without a menu opens nothing.
+- **The ground seen from below:** the terrain's surface is one-sided, and under it the short skirts between its chunks stood as a grid of green walls. The ground is now a closed body: an earth-coloured bottom and sides, the skirts kept inside it.
+- **No explanation text in the world's catalogues and options:** the Terrain, Cell, Drive, Wireless, ready parts and components rows show the name (props their size and whether they move), and about twenty labels lost their explanations in brackets (Fixed in place, Kinematic, Stick to surface, Lid screwed on, Sensor output …).
+
+
 ## [0.14.0] - 2026-12-07 (Early access)
 
 ### Added

@@ -114,6 +114,12 @@ namespace RobotWin.Studio
         /// <summary>[h-pan] The World's camera panned sideways by so many screen pixels, as a right-button drag does.</summary>
         public void PanWorldForBench(double dx) => _world.Scene.PanBy(dx, 0);
 
+        /// <summary>[perf] The bench measures the Scene + Game layout (ROBOTWIN_BENCH_STUDIO=1).</summary>
+        public void StudioForBench(bool on) => _world.SetStudio(on);
+
+        /// <summary>[perf] The bench edits the ground before the run (ROBOTWIN_BENCH_TERRAIN=1).</summary>
+        public void TerrainForBench() => _world.TerrainStrokeForBench();
+
         /// <summary>[k16] What one edit of the world costs: the World page's refresh after a change (ms), and where the scene's went.</summary>
         public (double Ms, string Profile) EditWorldForBench() => _world.RefreshForBench();
 

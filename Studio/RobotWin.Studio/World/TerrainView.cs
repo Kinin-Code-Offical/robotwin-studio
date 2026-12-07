@@ -26,6 +26,9 @@ namespace RobotWin.Studio.World
         {
             public int C0, R0, C1, R1;
             public GeometryModel3D Model = null!;
+
+            /// <summary>The ground's body under the surface: the outer sides and the bottom, earth-coloured.</summary>
+            public GeometryModel3D Soil = null!;
             public int Lod = -1;
             public bool GeometryDirty = true, TextureDirty = true;
             public double Cx, Cy;
@@ -58,8 +61,10 @@ namespace RobotWin.Studio.World
                 c.Cx = map.VertexX((c.C0 + c.C1) / 2);
                 c.Cy = map.VertexY((c.R0 + c.R1) / 2);
                 c.Model = new GeometryModel3D();
+                c.Soil = new GeometryModel3D { Material = SoilMaterial };
                 _chunks[j * _nx + i] = c;
                 _group.Children.Add(c.Model);
+                _group.Children.Add(c.Soil);
             }
 
             Visual = new ModelVisual3D { Content = _group };
@@ -75,6 +80,33 @@ namespace RobotWin.Studio.World
         public int Triangles { get; private set; }
 
         public void Detach() => Map.Changed -= OnChanged;
+
+        /// <summary>The ground's body is earth: the compacted-soil layer's colour, flat.</summary>
+        private static readonly Material SoilMaterial = MakeSoil();
+
+        private static Material MakeSoil()
+        {
+            uint argb = TerrainLayers.All[TerrainLayers.IndexOf("dirt")].ColorArgb;
+            var m = new DiffuseMaterial(new SolidColorBrush(Color.FromRgb((byte)(argb >> 16), (byte)(argb >> 8), (byte)argb)));
+            m.Freeze();
+            return m;
+        }
+
+        /// <summary>
+        /// The depth of the ground's bottom: under the lowest point by two cells. It only goes down (a pit dug to within a
+        /// cell of it takes every chunk's bottom down with it, once, with room for more); a bottom per chunk at its own
+        /// depth left steps under it.
+        /// </summary>
+        private double _bottom = double.NaN;
+
+        private bool LowerBottom()
+        {
+            var (lo, _) = Map.HeightRange;
+            double margin = Math.Max(0.025, Map.CellSize);
+            if (!double.IsNaN(_bottom) && lo - margin >= _bottom) return false;
+            _bottom = lo - 2 * margin;
+            return true;
+        }
 
         private void OnChanged(TerrainChange ch)
         {
@@ -116,6 +148,9 @@ namespace RobotWin.Studio.World
             }
 
             if (!_anyDirty) return false;
+            if (LowerBottom())
+                foreach (var c in _chunks)
+                    c.GeometryDirty = true;
             var order = new List<Chunk>();
             foreach (var c in _chunks)
                 if (c.GeometryDirty || c.TextureDirty)
@@ -129,7 +164,7 @@ namespace RobotWin.Studio.World
                 if (c.Lod < 0) c.Lod = LodFor(c, camera);
                 if (c.GeometryDirty)
                 {
-                    c.Model.Geometry = BuildMesh(c);
+                    (c.Model.Geometry, c.Soil.Geometry) = BuildMesh(c);
                     c.GeometryDirty = false;
                 }
 
@@ -178,7 +213,7 @@ namespace RobotWin.Studio.World
 
         // ================================================================== geometry
 
-        private MeshGeometry3D BuildMesh(Chunk c)
+        private (MeshGeometry3D Surface, MeshGeometry3D Soil) BuildMesh(Chunk c)
         {
             int step = 1 << c.Lod;
             var cols = new List<int>();
@@ -223,43 +258,59 @@ namespace RobotWin.Studio.World
                 }
             }
 
-            // Skirts: deep at the terrain's outer edge (a solid-looking block), short between chunks.
-            var (lo, _) = Map.HeightRange;
+            // Skirts: short between chunks (they hide the cracks between levels of detail), kept inside the ground's body;
+            // at the terrain's outer edge the body's earth-coloured side down to its bottom. Seen from under the ground the
+            // surface (one-sided) showed nothing and the skirts stood as a grid of green walls; the bottom closes it.
+            double bottom = double.IsNaN(_bottom) ? Map.HeightRange.Min - 2 * Math.Max(0.025, Map.CellSize) : _bottom;
             double inner = 0.01 + step * Map.CellSize * 0.6;
-            void Skirt(int[] ring, bool outer, bool flip)
+            var soilPos = new Point3DCollection();
+            var soilNrm = new Vector3DCollection();
+            var soilIdx = new Int32Collection();
+            void Skirt(int[] ring, bool outer, bool flip, Vector3D outward)
             {
-                int start = pos.Count;
+                var (sp, sn, si) = outer ? (soilPos, soilNrm, soilIdx) : (pos, nrm, idx);
+                int start = sp.Count, top0 = start;
+                if (outer)
+                {
+                    foreach (int k in ring)
+                    {
+                        sp.Add(pos[k]);
+                        sn.Add(outward);
+                    }
+
+                    start = sp.Count;
+                }
+
                 foreach (int k in ring)
                 {
                     var p = pos[k];
-                    double z = outer ? lo - Math.Max(0.05, Map.CellSize * 2) : p.Z - inner;
-                    pos.Add(new Point3D(p.X, p.Y, z));
-                    nrm.Add(outer ? new Vector3D(0, 0, -1) : nrm[k]);
-                    uv.Add(uv[k]);
+                    sp.Add(new Point3D(p.X, p.Y, outer ? bottom : Math.Max(p.Z - inner, bottom + 0.001)));
+                    sn.Add(outer ? outward : nrm[k]);
+                    if (!outer) uv.Add(uv[k]);
                 }
 
                 for (int s = 0; s + 1 < ring.Length; s++)
                 {
-                    int a = ring[s], b = ring[s + 1], a2 = start + s, b2 = start + s + 1;
+                    int a = outer ? top0 + s : ring[s], b = outer ? top0 + s + 1 : ring[s + 1], a2 = start + s, b2 = start + s + 1;
                     if (!flip)
                     {
-                        idx.Add(a); idx.Add(a2); idx.Add(b);
-                        idx.Add(b); idx.Add(a2); idx.Add(b2);
+                        si.Add(a); si.Add(a2); si.Add(b);
+                        si.Add(b); si.Add(a2); si.Add(b2);
                     }
                     else
                     {
-                        idx.Add(a); idx.Add(b); idx.Add(a2);
-                        idx.Add(b); idx.Add(b2); idx.Add(a2);
+                        si.Add(a); si.Add(b); si.Add(a2);
+                        si.Add(b); si.Add(b2); si.Add(a2);
                     }
                 }
             }
 
-            var bottom = new int[nc];
-            var top = new int[nc];
+            var near = new int[nc];
+            var far = new int[nc];
             for (int i = 0; i < nc; i++)
             {
-                bottom[i] = i;
-                top[i] = (nr - 1) * nc + i;
+                near[i] = i;
+                far[i] = (nr - 1) * nc + i;
             }
 
             var left = new int[nr];
@@ -271,14 +322,28 @@ namespace RobotWin.Studio.World
             }
 
             // Winding so every skirt faces outwards of its chunk.
-            Skirt(bottom, c.R0 == 0, false);
-            Skirt(top, c.R1 == Map.Rows - 1, true);
-            Skirt(left, c.C0 == 0, true);
-            Skirt(right, c.C1 == Map.Columns - 1, false);
+            Skirt(near, c.R0 == 0, false, new Vector3D(0, -1, 0));
+            Skirt(far, c.R1 == Map.Rows - 1, true, new Vector3D(0, 1, 0));
+            Skirt(left, c.C0 == 0, true, new Vector3D(-1, 0, 0));
+            Skirt(right, c.C1 == Map.Columns - 1, false, new Vector3D(1, 0, 0));
+
+            // the chunk's share of the bottom, facing down
+            int q = soilPos.Count;
+            double xa = Map.VertexX(c.C0), xb = Map.VertexX(c.C1), ya = Map.VertexY(c.R0), yb = Map.VertexY(c.R1);
+            foreach (var (x, y) in new[] { (xa, ya), (xb, ya), (xb, yb), (xa, yb) })
+            {
+                soilPos.Add(new Point3D(x, y, bottom));
+                soilNrm.Add(new Vector3D(0, 0, -1));
+            }
+
+            soilIdx.Add(q); soilIdx.Add(q + 2); soilIdx.Add(q + 1);
+            soilIdx.Add(q); soilIdx.Add(q + 3); soilIdx.Add(q + 2);
 
             var mesh = new MeshGeometry3D { Positions = pos, Normals = nrm, TextureCoordinates = uv, TriangleIndices = idx };
             mesh.Freeze();
-            return mesh;
+            var soil = new MeshGeometry3D { Positions = soilPos, Normals = soilNrm, TriangleIndices = soilIdx };
+            soil.Freeze();
+            return (mesh, soil);
         }
 
         // ================================================================== texture baking

@@ -105,7 +105,7 @@ namespace RobotWin.Studio.Pages
             if (lid != null)
             {
                 bool screwed = lid.Parameters.TryGetValue("screwed", out var sc) && sc == "true";
-                var sw = new CheckBox { Content = "Kapak vidalı (kenara oturmuşsa gövdeye kaynaşır)", IsChecked = screwed, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 0, 0, 6) };
+                var sw = new CheckBox { Content = "Kapak vidalı", IsChecked = screwed, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 0, 0, 6) };
                 sw.Click += (_, _) => Edit("Kapak vidası", () => lid.Parameters["screwed"] = sw.IsChecked == true ? "true" : "false");
                 Inspector.Children.Add(sw);
                 var buttons = new WrapPanel();
