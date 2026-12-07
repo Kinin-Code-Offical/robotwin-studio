@@ -33,7 +33,7 @@ sonradan eklenebilir: çekirdeklerin girdi ve çıktı biçimi aynı tutulur.
 
 ## Hedef
 
-1. **Ortak altyapı.** `Compute/GpuCompute.cs`: çizicinin aygıtını paylaşır, tampon ve gölgelendirici yönetimi, GPU'dan
+1. **Ortak altyapı.** Yeni bir GpuCompute sınıfı (Compute klasöründe): çizicinin aygıtını paylaşır, tampon ve gölgelendirici yönetimi, GPU'dan
    okuma. Aygıt yoksa (başsız, WARP, eski sürücü) `Available` yanlıştır ve çağıran CPU yoluna gider.
 2. **3B hava akışı** (ilk iş, en büyük kazanç). D3Q19 adımının çarpışma ve akışı tek gölgelendiricide, iki tamponla;
    sınır koşulları (duvar, giriş–çıkış, sünger, kayan taban, iç içe ızgara) CPU'dakiyle aynı. Hücre başına 19 float32.
