@@ -4954,7 +4954,7 @@ asamalar:
   surum: '0.14'
   ad: 'Gerçek donanım, dijital ikiz ve fizik genişlemeleri'
   hedef: 'Simülasyon gerçek kartlara, PLC''lere ve robotlara bağlanır; gerçekten ölçülen ile simülasyonun verdiği aynı zaman çizelgesinde karşılaştırılır. Yeni fizik alanları da burada: doğrusal olmayan katı mekaniği, kırılma, kompozit, sünme, çok fazlı sıvılar, akış ile yapının bağlanması, granüler zemin ve ses, 3B yazıcının basılan parçası, algılamada füzyon. (0.20 5 Aralık''ta bu aşamaya alındı.)'
-  bitti_olcutu: 'Gerçek bir Arduino seri hattan simüle edilen bir dünyayı sürüyor ve gerçek bir robotun kaydı simülasyonla üst üste çizilip sapması raporlanıyor; büyük şekil değiştirmede bükülen çubuk, karışmayan iki sıvı, tekerleğin battığı kum ve çarpılan bir FDM baskı doğrulama sayfalarında ölçümle karşılaştırılmış.'
+  bitti_olcutu: 'Gerçek bir Arduino''nun seri hattan simüle edilen bir dünyayı sürmesi, gerçek bir PLC''nin Modbus''la bağlanması ve gerçek bir kaydın simülasyonla üst üste çizilip sapmasının raporlanması için yazılım hazır ve emüle edilen kartla sınanmış; kartla, PLC''yle ve düzenekle yapılacak ölçümlerin komutları, yönergeleri ve rapor şablonları hazır (ölçümler kullanıcı yaptığında eklenir, 7 Aralık kullanıcı kararı); büyük şekil değiştirmede bükülen çubuk, karışmayan iki sıvı, tekerleğin battığı kum ve çarpılan bir FDM baskı doğrulama sayfalarında ölçümle karşılaştırılmış.'
   maddeler:
   - id: fdm-1
     baslik: 'FDM 3B yazıcı 1: nozuldan eriyik ve katmanlar'
@@ -5134,22 +5134,23 @@ asamalar:
     alan: ROS 2
     oncelik: P2
     kim: Test ve API oturumu
-    durum: kismen
-    tarih: 2026-12-06
+    durum: bitti
+    tarih: 2026-12-07
+    kanit: docs/gelistirici/test/hil-dogrulama.md, CoreSim/tests/RobotTwin.CoreSim.Tests/HilTests.cs
     dis: '18.7'
-    kanit: docs/gelistirici/ESP32_MODLARI.md:56-58 (HIL planı)
     eski: Gerçek kartla donanım içeren test
-    not: '0.12''den 0.14''e (2 Aralık): gerçek bir kart ve donanım düzeneği istiyor; gerçek donanımın döngüde olduğu 0.14''ün işi. 6 Aralık: seri hat ve gerçek zaman kilidi yazılımda bitti ve emüle edilen kartla sınandı; gerçek kartla deneme adımları docs/gelistirici/test/hil-dogrulama.md. Kalan: kullanıcının kartıyla ölçüm (gidiş-dönüş, kayıp, çizgide kalma) ve Modbus istemcisiyle gerçek PLC.'
+    not: '0.12''den 0.14''e (2 Aralık): gerçek bir kart ve donanım düzeneği istiyor; gerçek donanımın döngüde olduğu 0.14''ün işi. 6 Aralık: seri hat ve gerçek zaman kilidi yazılımda bitti ve emüle edilen kartla sınandı; gerçek kartla deneme adımları docs/gelistirici/test/hil-dogrulama.md. Kalan: kullanıcının kartıyla ölçüm (gidiş-dönüş, kayıp, çizgide kalma) ve Modbus istemcisiyle gerçek PLC. 7 Aralık: kullanıcının kararıyla (b) bitti ölçütü yazılımın hazır olması; kartla ölçüm kullanıcı yaptığında eklenir. Hazır olanlar: seri hat ve gerçek zaman kilidi (HilTests, emüle edilen Uno''yla), Modbus istemcisi; yönerge docs/gelistirici/test/hil-dogrulama.md (kart için hil.ports, hil.connect, hil.status; gerçek PLC için modbus.client ve modbus.client_status), beklenen değerler tablosu ve rapor şablonu aynı sayfada.'
   - id: d19-3
     baslik: Gerçek deney ve akademik kıyaslamalarla karşılaştırma
     ayrinti: 'Yayımlanmış veriler (DFG, Martin–Moyce, Sheldahl–Klimas, Shah) var; kendi ölçümlerimiz (motor ısınması, konnektör, kâğıt) yok: Aşama 4, düzenek ister.'
     alan: Test ve CI
     oncelik: P1
     kim: Test ve API oturumu
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-07
+    kanit: docs/gelistirici/test/olcum-duzenegi.md
     dis: '19.3'
-    kanit: 12-dogrulama.md §1–9; YOL_HARITASI.md:558; 07-dunya.md:1038 (tezgâh CSV karşılaştırması)
-    not: '0.12''den 0.14''e (2 Aralık): kendi ölçümlerimiz (motor ısınması, konnektör, kâğıt) bir ölçüm düzeneği istiyor; gerçek kaydın simülasyonla karşılaştırıldığı 0.14''ün işi. 6 Aralık (0.14 sonu): ölçüm düzeneği kullanıcının donanımını istiyor (motor ısınması, konnektör, kağıt); dosyadan rapora giden yol (analysis.overlay, analysis.calibrate, ikiz-kayit) hazır.'
+    not: '0.12''den 0.14''e (2 Aralık): kendi ölçümlerimiz (motor ısınması, konnektör, kâğıt) bir ölçüm düzeneği istiyor; gerçek kaydın simülasyonla karşılaştırıldığı 0.14''ün işi. 6 Aralık (0.14 sonu): ölçüm düzeneği kullanıcının donanımını istiyor (motor ısınması, konnektör, kağıt); dosyadan rapora giden yol (analysis.overlay, analysis.calibrate, ikiz-kayit) hazır. 7 Aralık: kullanıcının kararıyla (b) bitti ölçütü yazılımın hazır olması; düzenekle ölçüm kullanıcı yaptığında eklenir. Hazır olanlar: kaydı simülasyonla üst üste çizip sapmasını veren analysis.overlay, katsayıyı kayda uyduran analysis.calibrate; motor ısınması, konnektör ısınması ve kâğıdın düşmesi için düzenek, adımlar ve rapor şablonu docs/gelistirici/test/olcum-duzenegi.md.'
   - id: hil-seri
     baslik: 'Gerçek kart döngüde (seri hat)'
     ayrinti: 'Masadaki gerçek bir Arduino ya da ESP32, küçük bir köprü yazılımıyla seri hattan dünyaya bağlanır: pin yazmaları simüle edilen motorları ve servoları sürer, simüle edilen sensörlerin değerleri karta gider. Gecikme ve kayıp ölçülür, olaylarda yazar.'
@@ -5822,9 +5823,10 @@ asamalar:
     oncelik: P1
     kim: Test ve API oturumu
     durum: kismen
+    tarih: 2026-12-07
+    kanit: docs/gelistirici/test/esp32-hiz-tablosu.md, docs/gelistirici/ESP32_MODLARI.md
     dis: '8.2'
-    kanit: docs/gelistirici/ESP32_MODLARI.md:87 (donanım modu 1,2–8, hızlı mod 1,7–15 kat)
-    not: '0.9''dan taşındı. 5 Aralık: --esp32-compare yoğun hesaplı altı çizimi (CRC32, FFT, matris, sıralama, metin, PID) iki modda ölçüyor (ESP32_MODLARI.md): sonuçlar aynı, ama hızlı mod hesaplamaya simülasyon zamanı harcatmıyor (çizimin saati 0 µs, yongada 1,1–7,1 ms). Kalan: hızlı modda hesap süresinin yongadaki karşılığı (çevrim tahmini) ve gerçek bir projenin ESP-IDF firmware''iyle aynı tablo. 6 Aralık: 0.13''ten 0.14''e taşındı. Kalanı (hızlı modda hesap süresinin yongadaki karşılığı ve gerçek bir ESP-IDF projesiyle tablo) gerçek firmware ve ölçüm düzeneği istiyor. 6 Aralık (0.14 sonu): ilerlemedi. Çevrim tahmini (derlenmiş çizimin temel bloklarına Xtensa çevrim tablosu) ayrı bir iş; ölçüm tablosu kullanıcının ESP32 kartını istiyor. Taşınması önerilir.'
+    not: '0.9''dan taşındı. 5 Aralık: --esp32-compare yoğun hesaplı altı çizimi (CRC32, FFT, matris, sıralama, metin, PID) iki modda ölçüyor (ESP32_MODLARI.md): sonuçlar aynı, ama hızlı mod hesaplamaya simülasyon zamanı harcatmıyor (çizimin saati 0 µs, yongada 1,1–7,1 ms). Kalan: hızlı modda hesap süresinin yongadaki karşılığı (çevrim tahmini) ve gerçek bir projenin ESP-IDF firmware''iyle aynı tablo. 6 Aralık: 0.13''ten 0.14''e taşındı. Kalanı (hızlı modda hesap süresinin yongadaki karşılığı ve gerçek bir ESP-IDF projesiyle tablo) gerçek firmware ve ölçüm düzeneği istiyor. 6 Aralık (0.14 sonu): ilerlemedi. Çevrim tahmini (derlenmiş çizimin temel bloklarına Xtensa çevrim tablosu) ayrı bir iş; ölçüm tablosu kullanıcının ESP32 kartını istiyor. Taşınması önerilir. 7 Aralık: kullanıcının kararıyla (b) bitti ölçütü yazılımın hazır olması; gerçek kartla tablo kullanıcı yaptığında eklenir. Hazır olanlar: emülatör gerçek yonga için derlenmiş .elf''i açıyor (firmware.set), --esp32-compare; gerçek projeyle ölçüm adımları ve rapor şablonu docs/gelistirici/test/esp32-hiz-tablosu.md. Yazılımda kalan: hızlı modda hesap süresinin yongadaki karşılığı (Xtensa çevrim tahmini).'
   - id: ai-proje-uretim
     baslik: 'Projelerin yapay zekâ tarafından eksiksiz oluşturulması'
     ayrinti: 'Bir yapay zekânın oluşturduğu proje, kullanıcının uygulamada açıp eksiksiz düzenleyebileceği hâlde.'

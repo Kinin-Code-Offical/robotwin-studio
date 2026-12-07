@@ -39,3 +39,40 @@ sürdüğünü masadaki donanımla denemek için adımlar. Yazılımla yapılabi
 (`LineFollowerHil.uno.hex`) emüle edilen bir Uno'da koşar ve onun seri portu hat olur. Robot, şablonun kendi yazılımıyla
 gittiği yolun %60–140'ı kadar yol alır. Uzunluklar arasındaki fark hattın gecikmesinden gelir: sensör değerleri satır satır
 115200 baudla gelir.
+
+## Gerçek PLC (Modbus TCP)
+
+Yol haritasında: `hil-modbus-istemci`. Dünyadaki bir PLC'nin yerine Modbus TCP sunucusu olan gerçek bir PLC geçer: dünyanın
+PLC girişleri (I0–I7) ona yazılır, çıkışları (Q0–Q7) ondan okunur.
+
+1. PLC'ye dünyadaki PLC'nin programının aynısını yükleyin (ör. hidrolik pres şablonunun Yapısal Metin programı); girişleri
+   bobin 16–23'ten, çıkışları bobin 0–7'ye yazacak biçimde eşleyin.
+2. `world.load {example: "hydraulic-press"}`, sonra
+   `modbus.client {plc: "<dünyadaki PLC>", host: "<PLC'nin IP'si>", port: 502, unit: 1, period_ms: 20}`.
+3. `sim.step {seconds: 30}`; pres çevrimlerini tamamlamalı.
+4. `modbus.client_status`: istek sayısı, zaman aşımları, son gidiş-dönüş; `plc.get` ile adım değişkeni.
+5. Ağ kablosu çekilip takılınca olaylarda bağlantı kaybı ve dönüşü görünmeli.
+
+| Ölçüm | Beklenen | PLC'de ölçülen |
+|---|---|---|
+| Gidiş-dönüş (yerel ağ) | 1–10 ms | ölçülecek |
+| Zaman aşımı 5 dakikada | 0 | ölçülecek |
+| 30 s'deki pres çevrimi | dünyadaki PLC'nin kendi programıyla aynı | ölçülecek |
+
+## Rapor şablonu
+
+```
+### <Kart ya da PLC> — <tarih>
+
+Donanım: <kart/PLC, firmware ya da program sürümü, bağlantı (USB, ağ)>
+Dünya: <şablon ya da dosya, commit>
+
+| Ölçüm | Beklenen | Ölçülen | Uyuyor mu |
+|---|---|---|---|
+| Gidiş-dönüş | <…> | <…> | <…> |
+| Hata/kayıp | <…> | <…> | <…> |
+| Davranış (çizgide kalma, pres çevrimi) | <…> | <…> | <…> |
+
+hil.status / modbus.client_status çıktısı: <yapıştırın>
+Not: <gözlem>
+```
