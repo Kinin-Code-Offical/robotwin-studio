@@ -142,7 +142,13 @@ namespace RobotWin.Studio.Pages
 
         private void OnKeys(object sender, KeyEventArgs e)
         {
-            if (e.OriginalSource is TextBox) return;
+            if (e.OriginalSource is TextBox box)
+            {
+                // F5 / Shift+F5 / Ctrl+F5 mean nothing to a text box: the field commits (it loses focus) and the run starts.
+                if ((e.Key == Key.System ? e.SystemKey : e.Key) != Key.F5) return;
+                if (!Scene.Focus()) box.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
+            }
+
             if (TerrainKeys(e)) // [terrain] Arazi tab keys
             {
                 e.Handled = true;

@@ -122,6 +122,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **F5 runs the world from a value box too:** with the caret still in an inspector box (position, mass …) F5, Shift+F5 and Ctrl+F5 did nothing; now the box takes its value and the run starts or stops.
+- **A thing moved by its X / Y boxes on a terrain stays on the ground:** with Z left as it was, it keeps its height over the ground at the new place; a car typed onto a hill used to stay at its old height inside the hill and could not move.
 - **A propeller and balsa no longer shadow radio like solid plastic (e-radyo-engel):** a propeller shadows by its blades' share of its disc (an 8" two-blade prop 0.2 dB, it took 1–3 dB as a solid disc), balsa as lightly as a foam (1 dB). The PS5 plane's controller reconnects after its link is lost again; its own gear strap, boom and wing still shadow its board by 3–5 dB, as they should.
 - **A screwed joint shows its own preload:** under the tightening torque the inspector reads the preload that torque gives and the most the screw or the softer part takes (VDI 2230, as the physics clamps it), e.g. 198 N of 302 N on plywood; it used to say about 1 kN whatever the torque and the parts.
 - **Net lists in natural order:** the frequency response, DC sweep, Monte Carlo, nets panel and module dialog list U1.D2 before U1.D10 (they sorted letter by letter).

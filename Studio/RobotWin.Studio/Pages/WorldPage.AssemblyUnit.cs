@@ -53,7 +53,7 @@ namespace RobotWin.Studio.Pages
             Inspector.Children.Add(Note(Lang.T("Montaj") + " · " + Lang.T($"{parts.Count} parça")));
             Inspector.Children.Add(Caption("Konum ve yön"));
             Inspector.Children.Add(Vector3Row("Konum (mm) X · Y · Z", lead.Pose.X * 1000, lead.Pose.Y * 1000, lead.Pose.Z * 1000, (x, y, z) =>
-                Edit(Lang.T("Montaj taşındı"), () => MoveWhole(world, parts, lead, x / 1000 - lead.Pose.X, y / 1000 - lead.Pose.Y, z / 1000 - lead.Pose.Z))));
+                Edit(Lang.T("Montaj taşındı"), () => MoveWhole(world, parts, lead, x / 1000 - lead.Pose.X, y / 1000 - lead.Pose.Y, OverGround(world, lead.Pose, x, y, z) - lead.Pose.Z))));
             if (!string.IsNullOrEmpty(robot.SourcePath) && System.IO.File.Exists(robot.SourcePath))
             {
                 string path = robot.SourcePath!;
@@ -61,6 +61,17 @@ namespace RobotWin.Studio.Pages
             }
 
             RobotSection(world, lead);   // its state against its file: update, unlink, remove (Pages/WorldPage.Robots.cs)
+        }
+
+        /// <summary>
+        /// The height (m) a move typed in mm lands at: a Z left as it was keeps the clearance over the ground, so on a terrain
+        /// the thing rides over the hills to the new X / Y instead of staying at its old height inside a hill or above a hollow.
+        /// </summary>
+        private static double OverGround(WorldDocument world, WorldPose from, double xMm, double yMm, double zMm)
+        {
+            double z = zMm / 1000;
+            if (world.Terrain == null || Math.Abs(z - from.Z) > 1e-9) return z;
+            return z + WorldBuilding.GroundZ(world, xMm / 1000, yMm / 1000) - WorldBuilding.GroundZ(world, from.X, from.Y);
         }
 
         /// <summary>Moves an assembly's parts by as much, each once (a part riding on another of them goes with it).</summary>
