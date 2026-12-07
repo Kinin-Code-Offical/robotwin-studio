@@ -652,7 +652,7 @@ namespace RobotWin.Studio.Analysis
             bar.Children.Add(leftSide);
 
             var rightSide = new StackPanel { Orientation = Orientation.Horizontal };
-            foreach (var m in new[] { "Renk: gerilme (von Mises)", "Renk: yok", "Renk: hız oku", "Renk: sıcaklık", "Renk: elektrik (akım, güç)", "Renk: basınç (pnömatik, hidrolik, gaz)" }) _mode.Items.Add(m);
+            foreach (var m in new[] { "Renk: gerilme (von Mises)", "Renk: yok", "Renk: hız oku", "Renk: sıcaklık", "Renk: elektrik (akım, güç)", "Renk: basınç (pnömatik, hidrolik, gaz)", "Renk: kablo gerilim düşümü", "Renk: akım yoğunluğu", "Kaldırma merkezi" }) _mode.Items.Add(m);
             _mode.SelectedIndex = 0;
             _mode.SelectionChanged += (_, _) => Seek(_t);
             _forces.Checked += (_, _) => Seek(_t);
@@ -1358,9 +1358,17 @@ namespace RobotWin.Studio.Analysis
 
             if (_mode.SelectedIndex == 0) StressOverlay(overlay, i, t + t0, hidden, legend);
             else if (_mode.SelectedIndex == 2) SpeedOverlay(overlay, i, legend);
+            else if (_mode.SelectedIndex == 8) LiftOverlay(overlay, i, legend);   // [analiz-katmanlari-kalan] each wing's centre of lift
             _scene.SetFlexPieceTints(_mode.SelectedIndex == 0 ? FlexStressTints(i, legend) : null);   // [render] Analysis/RenderWindow.Colour.cs
             _scene.SetTints(_mode.SelectedIndex == 4 ? ElectricTints(i, legend) : _mode.SelectedIndex == 5 ? PressureTints(i, legend) : null);
-            _scene.CableColor = _mode.SelectedIndex == 4 ? CableCurrentColor(i, legend) : null;
+            // [analiz-katmanlari-kalan] the cables by their recorded voltage drop or current density (cable/<id>/drop, /current)
+            _scene.CableColor = _mode.SelectedIndex switch
+            {
+                4 => CableCurrentColor(i, legend),
+                6 => CableChannelColor(i, "drop", "Kablo gerilim düşümü", "V", (_, v) => Math.Abs(v)),
+                7 => CableChannelColor(i, "current", "Akım yoğunluğu", "A/mm²", (c, v) => Math.Abs(v) / (WorldCable.CrossSection(c.Awg) * 1e6)),
+                _ => null,
+            };
             _scene.CableHeatSource = CableHeatAt(i);   // [render-yeni-fizik] hot wires glow, smoke, part and arc as they did
             ThermalCamera(_mode.SelectedIndex == 3, i, t, legend);   // [thermal] the models themselves coloured like a thermal camera
             if (_forces.IsChecked == true) ForceOverlay(marks, i, t + t0, legend);
@@ -1401,7 +1409,7 @@ namespace RobotWin.Studio.Analysis
             _scalePanel.Visibility = _colorBar.Visibility;
             // [r-alanlar] the scale's boxes for every field with one: stress, temperature, cable current
             bool stressMode = _mode.SelectedIndex == 0;
-            _scaleControls.Visibility = _mode.SelectedIndex is 0 or 3 or 4 ? Visibility.Visible : Visibility.Collapsed;
+            _scaleControls.Visibility = _mode.SelectedIndex is 0 or 3 or 4 or 6 or 7 ? Visibility.Visible : Visibility.Collapsed;
             _fixedRange.Visibility = _scale.SelectedIndex == 2 && (!stressMode || _vibration.SelectedIndex == 0) ? Visibility.Visible : Visibility.Collapsed;
             _vibration.Visibility = stressMode && _result?.Stress.Any(st => st.Frames.Count > 1 || st.Modal != null && st.Modal.Shapes.Count > 0) == true ? Visibility.Visible : Visibility.Collapsed;   // [modal] [r-cesit-2]
             _unit.Visibility = stressMode ? Visibility.Visible : Visibility.Collapsed;
@@ -1409,7 +1417,7 @@ namespace RobotWin.Studio.Analysis
             bool damage = stressMode && _vibration.SelectedIndex == 1;
             _scale.Visibility = _logScale.Visibility = _thresholdRow.Visibility = damage ? Visibility.Collapsed : Visibility.Visible;
             if (damage) _unit.Visibility = _fixedRange.Visibility = Visibility.Collapsed;
-            _scaleUnit.Text = _thresholdUnit.Text = stressMode ? StressUnit().Unit : _mode.SelectedIndex == 3 ? "°C" : "A";
+            _scaleUnit.Text = _thresholdUnit.Text = stressMode ? StressUnit().Unit : _mode.SelectedIndex switch { 3 => "°C", 6 => "V", 7 => "A/mm²", _ => "A" };
 
             _plot.Cursor = t;
             _plot.Refresh();
@@ -1641,6 +1649,63 @@ namespace RobotWin.Studio.Analysis
             Color Paint(double x) => LinePlot.Heat(0.08 + 0.92 * x);
             if (now.Count > 0) _colorBar.Show("Kablo akımı", low, high, BarPalette(Paint, low, high, thr), v => SiValue.Format(v, "A"), ScaleNote(fixedRange, thr, v => SiValue.Format(v, "A")), f => ValueAt(f, low, high));
             return c => now.TryGetValue(c.Id, out double a) ? (Frac(a, low, high, thr) is var f && double.IsNaN(f) ? Neutral : Paint(f)) : (Color?)null;
+        }
+
+        /// <summary>
+        /// [analiz-katmanlari-kalan] Cable colours by one of the analysis's cable channels at frame <paramref name="i"/>
+        /// (cable/&lt;id&gt;/<paramref name="channel"/>), its value through <paramref name="value"/>: dark blue the least, red the run's peak.
+        /// </summary>
+        private Func<WorldCable, Color?> CableChannelColor(int i, string channel, string title, string unit, Func<WorldCable, double, double> value)
+        {
+            var store = _result!.Channels;
+            double peak = 1e-12;
+            var now = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            foreach (var c in _world.Cables)
+            {
+                if (store.Find("cable/" + c.Id + "/" + channel) is not { } ch) continue;
+                for (int k = 0; k < ch.Count; k++)
+                    if (double.IsFinite(ch[k])) peak = Math.Max(peak, value(c, ch[k]));
+                if (i < ch.Count && double.IsFinite(ch[i])) now[c.Id] = value(c, ch[i]);
+            }
+
+            var (low, high, fixedRange) = FieldRange(0, peak, 0, now.Values.DefaultIfEmpty(0).Max(), 1);
+            double thr = Threshold(1);
+            _fieldShown = (low, high, 1);
+            string Text(double v) => unit == "V" ? SiValue.Format(v, "V") : v.ToString(v >= 10 ? "0.#" : "0.###", CultureInfo.CurrentCulture) + " " + unit;
+            Color Paint(double x) => LinePlot.Heat(0.08 + 0.92 * x);
+            if (now.Count > 0) _colorBar.Show(title, low, high, BarPalette(Paint, low, high, thr), Text, ScaleNote(fixedRange, thr, Text), f => ValueAt(f, low, high));
+            return c => now.TryGetValue(c.Id, out double a) ? (Frac(a, low, high, thr) is var f && double.IsNaN(f) ? Neutral : Paint(f)) : (Color?)null;
+        }
+
+        /// <summary>
+        /// [analiz-katmanlari-kalan] Each wing's centre of lift at frame <paramref name="i"/> (aero/&lt;id&gt;/col-x, -y, -z in the wing's
+        /// own frame) with an arrow along its normal as long as its lift, the run's largest a tenth of a metre.
+        /// </summary>
+        private void LiftOverlay(Model3DGroup g, int i, StringBuilder legend)
+        {
+            if (_result == null) return;
+            var store = _result.Channels;
+            var wings = _world.Objects.Where(WorldPhysics.IsWing).ToList();
+            double peak = 0;
+            foreach (var o in wings)
+                if (store.Find("aero/" + o.Id + "/lift") is { } lc)
+                    for (int k = 0; k < lc.Count; k++)
+                        if (double.IsFinite(lc[k])) peak = Math.Max(peak, Math.Abs(lc[k]));
+            if (peak <= 0) return;
+            foreach (var o in wings)
+            {
+                var cx = store.Find("aero/" + o.Id + "/col-x");
+                var cy = store.Find("aero/" + o.Id + "/col-y");
+                var cz = store.Find("aero/" + o.Id + "/col-z");
+                var lift = store.Find("aero/" + o.Id + "/lift");
+                if (cx == null || cy == null || cz == null || lift == null || i >= cx.Count || i >= lift.Count || !double.IsFinite(cx[i])) continue;
+                if (AnalysisRun.RecordedPose(store, o.Id, i) is not { } pose) continue;
+                var at = pose.Position + pose.Orientation.Rotate(new Vec3(cx[i], cy[i], cz[i]));
+                var up = pose.Orientation.Rotate(Vec3.UnitZ);
+                g.Children.Add(Arrow(at, at + up * (lift[i] / peak * 0.1), Color.FromRgb(0x3B, 0x82, 0xF6), 0.0018));
+            }
+
+            legend.AppendLine(Shell.Lang.T($"Oklar: kanatların kaldırması, kaldırma merkezinde (en uzun = {peak:0.##} N)"));
         }
 
         /// <summary>
