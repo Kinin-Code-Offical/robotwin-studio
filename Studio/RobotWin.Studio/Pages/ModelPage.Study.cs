@@ -145,7 +145,7 @@ namespace RobotWin.Studio.Pages
             _study.Children.Clear();
             var o = StudyTarget;
             var s = o == null ? null : StudyOf(o) ?? new PartStudy { ObjectId = o.Id, Material = string.IsNullOrWhiteSpace(o.Material) ? "PLA" : o.Material };
-            string kindName = s?.Kind switch { PartStudy.Frequency => "Frekans yanıtı", PartStudy.Transient => "Geçici yük", PartStudy.Buckling => "Burkulma", PartStudy.Plastic => "Plastik", PartStudy.Creep => "Sünme", PartStudy.Topology => "Topoloji", _ => "Statik analiz" };
+            string kindName = s?.Kind switch { PartStudy.Frequency => "Frekans yanıtı", PartStudy.Transient => "Geçici yük", PartStudy.Buckling => "Burkulma", PartStudy.Plastic => "Plastik", PartStudy.Creep => "Sünme", PartStudy.Topology => "Topoloji", PartStudy.RandomVibration => "Rastgele titreşim", _ => "Statik analiz" };
             _study.Children.Add(new TextBlock { Text = Lang.T(kindName), Style = (Style)FindResource("Text.Subtitle"), Margin = new Thickness(0, 0, 0, 2) });
             if (o == null || s == null)
             {
@@ -156,7 +156,7 @@ namespace RobotWin.Studio.Pages
             _study.Children.Add(Pcb.PcbForms.Caption(Lang.T($"Parça: {o.Name}"), 0));
 
             // [d5-6] what is asked: the loads held still, swinging, or put on in time
-            var kinds = new[] { PartStudy.Static, PartStudy.Frequency, PartStudy.Transient, PartStudy.Buckling, PartStudy.Plastic, PartStudy.Creep, PartStudy.Topology };
+            var kinds = new[] { PartStudy.Static, PartStudy.Frequency, PartStudy.Transient, PartStudy.RandomVibration, PartStudy.Buckling, PartStudy.Plastic, PartStudy.Creep, PartStudy.Topology };
             _study.Children.Add(Overline(Lang.T("Analiz türü")));
             _study.Children.Add(Combo(kinds, s.Kind, k => StudyEdit("analiz türü", st =>
                 {
@@ -164,8 +164,9 @@ namespace RobotWin.Studio.Pages
                     // [sunme] a new creep study takes the material's measured law when it has one, else waits for one
                     if (k == PartStudy.Creep && st.CreepLaw == null) st.CreepLaw = StudyCreep.From(StructuralMaterial.For(st.Material)) ?? new StudyCreep();
                     if (k == PartStudy.Topology) st.Gravity = false;   // [topoloji] the loads alone shape it
+                    if (k == PartStudy.RandomVibration) st.Random ??= StudyRandom.Default();   // [yorulma-omur] a first PSD to start from
                 }),
-                k => Lang.T(k switch { PartStudy.Frequency => "Frekans yanıtı", PartStudy.Transient => "Geçici yük", PartStudy.Buckling => "Burkulma", PartStudy.Plastic => "Plastik", PartStudy.Creep => "Sünme", PartStudy.Topology => "Topoloji", _ => "Statik" })));
+                k => Lang.T(k switch { PartStudy.Frequency => "Frekans yanıtı", PartStudy.Transient => "Geçici yük", PartStudy.Buckling => "Burkulma", PartStudy.Plastic => "Plastik", PartStudy.Creep => "Sünme", PartStudy.Topology => "Topoloji", PartStudy.RandomVibration => "Rastgele titreşim", _ => "Statik" })));
             if (s.Kind == PartStudy.Static)
             {
                 // [fem-buyuk] its rotations followed, its stress the deformed part's
@@ -174,7 +175,7 @@ namespace RobotWin.Studio.Pages
                 _study.Children.Add(large);
             }
 
-            if (s.Kind is PartStudy.Frequency or PartStudy.Transient)
+            if (s.Kind is PartStudy.Frequency or PartStudy.Transient or PartStudy.RandomVibration)
             {
                 _study.Children.Add(Row(Lang.T("Sönüm oranı ζ"), Number(s.Damping, v => StudyEdit("sönüm", st => st.Damping = v), 0.001, 0.5, true), 110));
             }
@@ -188,6 +189,7 @@ namespace RobotWin.Studio.Pages
 
             if (s.Kind == PartStudy.Creep) CreepFields(s);   // [sunme] Pages/ModelPage.Creep.cs
             if (s.Kind == PartStudy.Topology) TopologyFields(s);   // [topoloji] Pages/ModelPage.Topology.cs
+            if (s.Kind == PartStudy.RandomVibration) RandomFields(s);   // [yorulma-omur] Pages/ModelPage.RandomVibration.cs
 
             // material
             _study.Children.Add(Overline(Lang.T("Malzeme")));
@@ -244,71 +246,79 @@ namespace RobotWin.Studio.Pages
                 Button(Lang.T("+ Seçili yüzleri sabitle"), (_, _) => AddHold(false)),
                 Button(Lang.T("+ Esnek mesnet"), (_, _) => AddHold(true))));
 
-            // loads
-            _study.Children.Add(Overline(Lang.T("Yükler")));
-            for (int i = 0; i < s.Loads.Count; i++)
+            // [yorulma-omur] a random vibration's load is its shaking: no loads, temperatures or gravity
+            if (s.Kind != PartStudy.RandomVibration)
             {
-                int k = i;
-                var l = s.Loads[i];
-                bool pressure = l.Kind == StudyLoad.Pressure;
-                var row = new StackPanel { Margin = new Thickness(0, 0, 0, 6) };
-                row.Children.Add(ItemRow(Lang.T(pressure ? $"Basınç · {l.Faces.Count} yüz" : $"Kuvvet · {l.Faces.Count} yüz"), () => StudyEdit("yük kaldırıldı", st => st.Loads.RemoveAt(k)), () => ShowFaces(l.Faces)));
-                row.Children.Add(Row(Lang.T(pressure ? "Basınç (kPa)" : "Kuvvet (N)"), Number(pressure ? l.Magnitude / 1000 : l.Magnitude, v => StudyEdit("yük", st => st.Loads[k].Magnitude = pressure ? v * 1000 : v), 0, 1e9), 110));
-                if (!pressure)
+                // loads
+                _study.Children.Add(Overline(Lang.T("Yükler")));
+                for (int i = 0; i < s.Loads.Count; i++)
                 {
-                    var dirs = new[] { "−Z", "+Z", "−X", "+X", "−Y", "+Y" };
-                    string now = l.Z < -0.5 ? "−Z" : l.Z > 0.5 ? "+Z" : l.X < -0.5 ? "−X" : l.X > 0.5 ? "+X" : l.Y < -0.5 ? "−Y" : "+Y";
-                    row.Children.Add(Row(Lang.T("Yön"), Combo(dirs, now, d => StudyEdit("yük yönü", st =>
+                    int k = i;
+                    var l = s.Loads[i];
+                    bool pressure = l.Kind == StudyLoad.Pressure;
+                    var row = new StackPanel { Margin = new Thickness(0, 0, 0, 6) };
+                    row.Children.Add(ItemRow(Lang.T(pressure ? $"Basınç · {l.Faces.Count} yüz" : $"Kuvvet · {l.Faces.Count} yüz"), () => StudyEdit("yük kaldırıldı", st => st.Loads.RemoveAt(k)), () => ShowFaces(l.Faces)));
+                    row.Children.Add(Row(Lang.T(pressure ? "Basınç (kPa)" : "Kuvvet (N)"), Number(pressure ? l.Magnitude / 1000 : l.Magnitude, v => StudyEdit("yük", st => st.Loads[k].Magnitude = pressure ? v * 1000 : v), 0, 1e9), 110));
+                    if (!pressure)
                     {
-                        var ld = st.Loads[k];
-                        (ld.X, ld.Y, ld.Z) = d switch { "+Z" => (0.0, 0.0, 1.0), "−X" => (-1.0, 0.0, 0.0), "+X" => (1.0, 0.0, 0.0), "−Y" => (0.0, -1.0, 0.0), "+Y" => (0.0, 1.0, 0.0), _ => (0.0, 0.0, -1.0) };
-                    })), 110));
+                        var dirs = new[] { "−Z", "+Z", "−X", "+X", "−Y", "+Y" };
+                        string now = l.Z < -0.5 ? "−Z" : l.Z > 0.5 ? "+Z" : l.X < -0.5 ? "−X" : l.X > 0.5 ? "+X" : l.Y < -0.5 ? "−Y" : "+Y";
+                        row.Children.Add(Row(Lang.T("Yön"), Combo(dirs, now, d => StudyEdit("yük yönü", st =>
+                        {
+                            var ld = st.Loads[k];
+                            (ld.X, ld.Y, ld.Z) = d switch { "+Z" => (0.0, 0.0, 1.0), "−X" => (-1.0, 0.0, 0.0), "+X" => (1.0, 0.0, 0.0), "−Y" => (0.0, -1.0, 0.0), "+Y" => (0.0, 1.0, 0.0), _ => (0.0, 0.0, -1.0) };
+                        })), 110));
+                    }
+
+                    _study.Children.Add(row);
                 }
 
-                _study.Children.Add(row);
-            }
-
-            // [fem-sinir-kosullari] faces held at temperatures
-            for (int i = 0; i < s.Temperatures.Count; i++)
-            {
-                int k = i;
-                var t = s.Temperatures[i];
-                var row = new StackPanel { Margin = new Thickness(0, 0, 0, 6) };
-                row.Children.Add(ItemRow(Lang.T($"Sıcaklık · {t.Faces.Count} yüz"), () => StudyEdit("sıcaklık kaldırıldı", st => st.Temperatures.RemoveAt(k)), () => ShowFaces(t.Faces)));
-                row.Children.Add(Row(Lang.T("Sıcaklık (°C)"), Number(t.Celsius, v => StudyEdit("sıcaklık", st => st.Temperatures[k].Celsius = v), -273.15, 5000, true), 110));
-                _study.Children.Add(row);
-            }
-
-            if (s.Temperatures.Count > 0)
-                _study.Children.Add(Row(Lang.T("Gerilmesiz T (°C)"), Number(s.StressFreeTemperature, v => StudyEdit("gerilmesiz sıcaklık", st => st.StressFreeTemperature = v), -273.15, 5000, true), 110));
-
-            void AddLoad(string kind)
-            {
-                var faces = PickedFaces();
-                if (faces.Count == 0)
+                // [fem-sinir-kosullari] faces held at temperatures
+                for (int i = 0; i < s.Temperatures.Count; i++)
                 {
-                    _ed.Status(Lang.T("Yüz seçilmedi"));
-                    return;
+                    int k = i;
+                    var t = s.Temperatures[i];
+                    var row = new StackPanel { Margin = new Thickness(0, 0, 0, 6) };
+                    row.Children.Add(ItemRow(Lang.T($"Sıcaklık · {t.Faces.Count} yüz"), () => StudyEdit("sıcaklık kaldırıldı", st => st.Temperatures.RemoveAt(k)), () => ShowFaces(t.Faces)));
+                    row.Children.Add(Row(Lang.T("Sıcaklık (°C)"), Number(t.Celsius, v => StudyEdit("sıcaklık", st => st.Temperatures[k].Celsius = v), -273.15, 5000, true), 110));
+                    _study.Children.Add(row);
                 }
 
-                if (kind == "sıcaklık") StudyEdit("sıcaklık", st => st.Temperatures.Add(new StudyTemperature { Faces = faces }));
-                else StudyEdit(kind == StudyLoad.Pressure ? "basınç" : "kuvvet", st => st.Loads.Add(new StudyLoad { Faces = faces, Kind = kind, Magnitude = kind == StudyLoad.Pressure ? 100_000 : 10 }));
-            }
+                if (s.Temperatures.Count > 0)
+                    _study.Children.Add(Row(Lang.T("Gerilmesiz T (°C)"), Number(s.StressFreeTemperature, v => StudyEdit("gerilmesiz sıcaklık", st => st.StressFreeTemperature = v), -273.15, 5000, true), 110));
 
-            _study.Children.Add(Buttons(
-                Button(Lang.T("+ Kuvvet"), (_, _) => AddLoad(StudyLoad.Force)),
-                Button(Lang.T("+ Basınç"), (_, _) => AddLoad(StudyLoad.Pressure)),
-                Button(Lang.T("+ Sıcaklık"), (_, _) => AddLoad("sıcaklık"))));
-            var gravity = new CheckBox { Style = (Style)FindResource("Switch"), Content = Lang.T("Yerçekimi (parçanın kendi ağırlığı)"), IsChecked = s.Gravity, Margin = new Thickness(0, 4, 0, 0) };
-            gravity.Click += (_, _) => StudyEdit("yerçekimi", st => st.Gravity = gravity.IsChecked == true);
-            _study.Children.Add(gravity);
+                void AddLoad(string kind)
+                {
+                    var faces = PickedFaces();
+                    if (faces.Count == 0)
+                    {
+                        _ed.Status(Lang.T("Yüz seçilmedi"));
+                        return;
+                    }
+
+                    if (kind == "sıcaklık") StudyEdit("sıcaklık", st => st.Temperatures.Add(new StudyTemperature { Faces = faces }));
+                    else StudyEdit(kind == StudyLoad.Pressure ? "basınç" : "kuvvet", st => st.Loads.Add(new StudyLoad { Faces = faces, Kind = kind, Magnitude = kind == StudyLoad.Pressure ? 100_000 : 10 }));
+                }
+
+                _study.Children.Add(Buttons(
+                    Button(Lang.T("+ Kuvvet"), (_, _) => AddLoad(StudyLoad.Force)),
+                    Button(Lang.T("+ Basınç"), (_, _) => AddLoad(StudyLoad.Pressure)),
+                    Button(Lang.T("+ Sıcaklık"), (_, _) => AddLoad("sıcaklık"))));
+                var gravity = new CheckBox { Style = (Style)FindResource("Switch"), Content = Lang.T("Yerçekimi (parçanın kendi ağırlığı)"), IsChecked = s.Gravity, Margin = new Thickness(0, 4, 0, 0) };
+                gravity.Click += (_, _) => StudyEdit("yerçekimi", st => st.Gravity = gravity.IsChecked == true);
+                _study.Children.Add(gravity);
+            }
 
             // mesh
             _study.Children.Add(Overline(Lang.T("Ağ")));
             _study.Children.Add(Row(Lang.T("Eleman boyu (mm)"), Number(s.ElementSize, v => StudyEdit("eleman boyu", st => st.ElementSize = v), 0, 1000, true), 80));
-            var check = new CheckBox { Style = (Style)FindResource("Switch"), Content = Lang.T("Ağ yakınsaması denetimi (iki kaba ağla daha)"), IsChecked = s.MeshCheck };
-            check.Click += (_, _) => StudyEdit("ağ denetimi", st => st.MeshCheck = check.IsChecked == true);
-            _study.Children.Add(check);
+            if (s.Kind is not (PartStudy.RandomVibration or PartStudy.Crack))
+            {
+                // the convergence check's two coarser meshes: the solves that answer a stress field from one load (the others do not use it)
+                var check = new CheckBox { Style = (Style)FindResource("Switch"), Content = Lang.T("Ağ yakınsaması denetimi (iki kaba ağla daha)"), IsChecked = s.MeshCheck };
+                check.Click += (_, _) => StudyEdit("ağ denetimi", st => st.MeshCheck = check.IsChecked == true);
+                _study.Children.Add(check);
+            }
 
             // pre-check and solve
             var pre = PartStudyRunner.Check(StudyMesh(o), s);
@@ -426,9 +436,9 @@ namespace RobotWin.Studio.Pages
         private double[] PlotValues(PartStudyResult r) => _plot switch
         {
             "disp" => FrameDisplacementSize(r),   // [sunme] a creep study's at the moment shown
-            "sf" => FrameVonMises(r).Select(v => v > 1 ? Math.Min(10, r.Yield / v) : 10).ToArray(),
+            "sf" => FrameVonMises(r).Select(v => v > 1 ? Math.Min(10, r.Yield / (r.Kind == PartStudy.RandomVibration ? 3 * v : v)) : 10).ToArray(),   // [yorulma-omur] against the 3σ peak
             "creep" when CreepFrame(r) >= 0 && CreepFrame(r) < r.CreepStrain.Count => r.CreepStrain[CreepFrame(r)],   // [sunme]
-            "life" => (_lifeCycle == "reversed" ? r.LifeReversed : r.LifePulsating).Select(n => Math.Min(LifeTop, Math.Log10(Math.Max(1, n)))).ToArray(),
+            "life" => LifeValues(r),
             "set" when r.PermanentDisplacement.Length == r.Displacement.Length => Enumerable.Range(0, r.Nodes.Length).Select(r.PermanentAt).ToArray(),   // [fem-plastik]
             "residual" when r.ResidualVonMises.Length == r.VonMises.Length => r.ResidualVonMises,
             "quality" when r.NodeQuality.Length == r.Nodes.Length => r.NodeQuality,   // [fem-ag-iyilestirme]
@@ -560,10 +570,10 @@ namespace RobotWin.Studio.Pages
             var v = PlotValues(r);
             if (v.Length == 0) return string.Empty;
             double x = _plot is "sf" or "life" or "quality" ? v.Min() : v.Max() * f;
-            if (_plot == "life") return Lang.T("en kısa ömür") + " " + Cycles(x);
+            if (_plot == "life") return Lang.T("en kısa ömür") + " " + LifeText(r, x);
             if (_plot == "density") return Lang.T("hacim oranı") + " " + Lang.Percent(r.TopologyVolume * 100);   // [topoloji]
             if (_plot == "mode" && _mode < r.Modes.Length) return Lang.T($"Mod {_mode + 1}") + " · " + ModeHz(r.Modes[_mode]);   // [fem-mod-gorunumu]
-            string name = _plot switch { "creep" => "en büyük sünme gerinimi", "disp" => "en büyük yer değiştirme", "sf" => "en düşük emniyet katsayısı", "quality" => "en kötü ağ kalitesi", "temp" => "en yüksek sıcaklık", "set" => "en büyük kalıcı şekil", "residual" => "en yüksek artık gerilme", _ => "en yüksek von Mises" };
+            string name = _plot switch { "creep" => "en büyük sünme gerinimi", "disp" => "en büyük yer değiştirme", "sf" => "en düşük emniyet katsayısı", "quality" => "en kötü ağ kalitesi", "temp" => "en yüksek sıcaklık", "set" => "en büyük kalıcı şekil", "residual" => "en yüksek artık gerilme", _ => r.Kind == PartStudy.RandomVibration ? "en yüksek RMS von Mises" : "en yüksek von Mises" };
             return Lang.T(name) + " " + x.ToString(x >= 100 ? "0" : "0.###", CultureInfo.CurrentCulture) + (unit.Length > 0 ? " " + unit : string.Empty);
         }
 
@@ -637,10 +647,11 @@ namespace RobotWin.Studio.Pages
 
         private void Results(PartStudyResult r)
         {
-            if (r.Kind != PartStudy.Static && r.Modes.Length > 0) DynamicResults(r);
+            bool shaken = r.Kind == PartStudy.RandomVibration;   // [yorulma-omur] Pages/ModelPage.RandomVibration.cs
+            if (r.Kind != PartStudy.Static && r.Modes.Length > 0 && !shaken) DynamicResults(r);
             if (r.Kind == PartStudy.Creep) CreepResults(r);   // [sunme] Pages/ModelPage.Creep.cs
             if (r.Kind == PartStudy.Topology) TopologyResults(r);   // [topoloji] Pages/ModelPage.Topology.cs
-            _study.Children.Add(Overline(Lang.T(r.Kind is PartStudy.Static or PartStudy.Plastic or PartStudy.Creep or PartStudy.Topology ? "Sonuçlar" : "Yük dururken")));
+            _study.Children.Add(Overline(Lang.T(r.Kind is PartStudy.Static or PartStudy.Plastic or PartStudy.Creep or PartStudy.Topology or PartStudy.RandomVibration ? "Sonuçlar" : "Yük dururken")));
             var plots = new WrapPanel();
             bool kept = r.PermanentDisplacement.Length == r.Displacement.Length && r.Displacement.Length > 0;   // [fem-plastik]
             if (!kept && _plot is "set" or "residual") _plot = "mises";
@@ -655,6 +666,13 @@ namespace RobotWin.Studio.Pages
             if (r.Density.Length == r.Nodes.Length && r.Nodes.Length > 0) chips.Insert(0, ("density", "Yoğunluk"));   // [topoloji]
             else if (_plot == "density") _plot = "mises";
             if (_plot == "mode" && _mode >= r.ModeShapes.Count) _plot = "mises";
+            if (shaken)
+            {
+                // [yorulma-omur] the RMS stress, the safety against its 3σ peak and the life in hours (no displacement: it shakes)
+                chips = new List<(string, string)> { ("mises", "RMS von Mises"), ("sf", "Emniyet katsayısı"), ("life", "Ömür") };
+                if (_plot is not ("mises" or "sf" or "life")) _plot = "mises";
+            }
+
             foreach (var (key, name) in chips)
             {
                 var chip = new System.Windows.Controls.Primitives.ToggleButton { Content = Lang.T(name), IsChecked = _plot == key, Style = (Style)FindResource("Chip"), Margin = new Thickness(0, 0, 4, 4) };
@@ -671,8 +689,10 @@ namespace RobotWin.Studio.Pages
             _study.Children.Add(plots);
             string Stress(double pa) => (pa / 1e6).ToString(pa < 1e6 ? "0.###" : "0.#", CultureInfo.CurrentCulture) + " MPa";
             string Disp(double m) => m < 1e-3 ? (m * 1e6).ToString("0.##", CultureInfo.CurrentCulture) + " µm" : (m * 1e3).ToString("0.###", CultureInfo.CurrentCulture) + " mm";
-            _study.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(("En yüksek von Mises", Stress(r.MaxVonMises)), ("Von Mises, %98", Stress(r.P98)),
-                ("En büyük yer değiştirme", Disp(r.MaxDisplacement)), ("En düşük emniyet katsayısı", r.MinSafetyFactor.ToString("0.##", CultureInfo.CurrentCulture))));
+            if (shaken) RandomTable(r);
+            else
+                _study.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(("En yüksek von Mises", Stress(r.MaxVonMises)), ("Von Mises, %98", Stress(r.P98)),
+                    ("En büyük yer değiştirme", Disp(r.MaxDisplacement)), ("En düşük emniyet katsayısı", r.MinSafetyFactor.ToString("0.##", CultureInfo.CurrentCulture))));
             if (r.MinSafetyFactor < 1) _study.Children.Add(Colored(Lang.T("Emniyet katsayısı 1'in altında: parça bu yükte akar (kalıcı şekil değiştirir)."), "B.Danger"));
             if (kept)
                 _study.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(("En büyük kalıcı şekil", Disp(r.MaxPermanentDisplacement)), ("En yüksek artık gerilme", Stress(r.MaxResidualVonMises)),
@@ -689,12 +709,12 @@ namespace RobotWin.Studio.Pages
             var unitRow = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
             if (_plot is "mises" or "residual") unitRow.Children.Add(Combo(new[] { "MPa", "kPa", "Pa" }, _stressUnit, u => { _stressUnit = u; _fixedScale = false; ShowResult(); BuildStudy(); }));
             if (_plot is "disp" or "set") unitRow.Children.Add(Combo(new[] { "mm", "µm" }, _dispUnit, u => { _dispUnit = u; _fixedScale = false; ShowResult(); BuildStudy(); }));
-            if (_plot == "life")
+            if (_plot == "life" && !shaken)
             {
                 // [fem-yorulma] how the loads repeat: from nothing to their peak, or reversed
                 unitRow.Children.Add(Combo(new[] { "pulsating", "reversed" }, _lifeCycle, c => { _lifeCycle = c; _fixedScale = false; ShowResult(); BuildStudy(); },
                     c => c == "reversed" ? "± " + Lang.T("tepe") : "0 → " + Lang.T("tepe")));
-                _study.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(("En kısa ömür", Cycles(PlotValues(r).DefaultIfEmpty(LifeTop).Min()))));
+                _study.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(("En kısa ömür", LifeText(r, PlotValues(r).DefaultIfEmpty(LifeTop).Min()))));
             }
             var deformed = new CheckBox { Style = (Style)FindResource("Switch"), Content = Lang.T("Şekil değişimi (büyütülmüş)"), IsChecked = _deformed, Margin = new Thickness(8, 4, 0, 0) };
             deformed.Click += (_, _) => { _deformed = deformed.IsChecked == true; ShowResult(); };
@@ -724,18 +744,24 @@ namespace RobotWin.Studio.Pages
                 double from = lo + (hi - lo) * i / ResultBands.Colors.Length, to = lo + (hi - lo) * (i + 1) / ResultBands.Colors.Length;
                 var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 1) };
                 row.Children.Add(new Border { Width = 14, Height = 12, Background = new SolidColorBrush(ResultBands.Colors[band]), Margin = new Thickness(0, 0, 6, 0) });
-                string text = _plot == "life" ? Cycles(from) + " … " + Cycles(to) : string.Format(CultureInfo.CurrentCulture, "{0:0.###} … {1:0.###} {2}", from, to, unit);
+                string text = _plot == "life" ? LifeText(r, from) + " … " + LifeText(r, to) : string.Format(CultureInfo.CurrentCulture, "{0:0.###} … {1:0.###} {2}", from, to, unit);
                 row.Children.Add(new TextBlock { Text = text, FontSize = TypeScale.Caption, FontFamily = (FontFamily)FindResource("F.Mono") });
                 legend.Children.Add(row);
             }
 
             _study.Children.Add(legend);
+            if (shaken) RandomModes(r);   // [yorulma-omur] the modes after the answer: the stress and life first
 
             // reliability: how far to trust it
             _study.Children.Add(Overline(Lang.T("Güvenilirlik")));
-            _study.Children.Add(Pcb.PcbForms.Caption(Lang.T($"Ağ: {r.Elements} eleman (T10), eleman boyu {r.ElementSize * 1000:0.##} mm · {r.FixedNodes} düğüm sabit, {r.LoadedNodes} düğüm yüklü"), 0));
-            _study.Children.Add(Pcb.PcbForms.Caption(Lang.T($"Çözücü: {r.Iterations} yineleme, bağıl artık {r.Residual:0.#e0} · toplam yük {r.TotalLoad:0.###} N"), 2));
-            if (double.IsNaN(r.MeshGci)) _study.Children.Add(Pcb.PcbForms.Caption(Lang.T("Ağ yakınsaması denetlenmedi (Ağ altındaki kutu)."), 2));
+            // [yorulma-omur] a shaken part has no loaded nodes: its held faces are where it is shaken
+            _study.Children.Add(Pcb.PcbForms.Caption(shaken ? Lang.T($"Ağ: {r.Elements} eleman (T10), eleman boyu {r.ElementSize * 1000:0.##} mm")
+                : Lang.T($"Ağ: {r.Elements} eleman (T10), eleman boyu {r.ElementSize * 1000:0.##} mm · {r.FixedNodes} düğüm sabit, {r.LoadedNodes} düğüm yüklü"), 0));
+            if (!shaken) _study.Children.Add(Pcb.PcbForms.Caption(Lang.T($"Çözücü: {r.Iterations} yineleme, bağıl artık {r.Residual:0.#e0} · toplam yük {r.TotalLoad:0.###} N"), 2));
+            if (double.IsNaN(r.MeshGci))
+            {
+                if (!shaken) _study.Children.Add(Pcb.PcbForms.Caption(Lang.T("Ağ yakınsaması denetlenmedi (Ağ altındaki kutu)."), 2));
+            }
             else
             {
                 string extra = double.IsNaN(r.MeshExtrapolated) ? string.Empty : Lang.T($"; ağdan bağımsız değer ≈ {Stress(r.MeshExtrapolated)}");
@@ -825,6 +851,12 @@ namespace RobotWin.Studio.Pages
             var study = new PartStudy { ObjectId = o.Id, Material = "ÇELİK", ElementSize = kind == PartStudy.Static ? 2.5 : 4, MeshCheck = kind == PartStudy.Static, Kind = kind };
             study.Fixtures.Add(new StudyFixture { Faces = { root } });
             study.Loads.Add(new StudyLoad { Faces = { tip }, Magnitude = plot == "life" ? 360 : kind == PartStudy.Plastic ? 500 : large ? 600 : 100 });
+            if (kind == PartStudy.RandomVibration)
+            {
+                // [yorulma-omur] the GEVS level along Z, twenty times its density (63 g rms): a life map with lives on it
+                study.Random = StudyRandom.Default();
+                foreach (var p in study.Random.Psd) p.G2 *= 20;
+            }
             study.LargeDisplacement = large;   // [fem-buyuk] a far bent bar (snapshot "study:large"), of PLA
             if (large) study.Material = "PLA";   // [fem-yorulma] the life map: reversed, under the yield, at a load that wears it
             if (plot == "temp")

@@ -571,12 +571,22 @@ namespace RobotWin.Studio.Shell
             return result;
         }
 
-        /// <summary>A percentage the way the language writes it: "%15" in Turkish, "15%" in English.</summary>
+        /// <summary>
+        /// A percentage the way the language writes it: "%15" in Turkish, "15%" in English; below zero its sign where the
+        /// language puts it ("-%0,5" in Turkish, not "%-0,5"), and a value that rounds to zero without one.
+        /// </summary>
         public static string Percent(double value, string format = "0.#", IFormatProvider? numbers = null)
         {
             var c = Current == "tr" ? Turkish : Culture;
-            string n = value.ToString(format, numbers ?? c);
-            return c.NumberFormat.PercentPositivePattern switch { 0 => n + " %", 1 => n + "%", 2 => "%" + n, _ => "% " + n };
+            var provider = numbers ?? c;
+            string n = Math.Abs(value).ToString(format, provider);
+            bool negative = value < 0 && n != 0.0.ToString(format, provider);
+            if (!negative) return c.NumberFormat.PercentPositivePattern switch { 0 => n + " %", 1 => n + "%", 2 => "%" + n, _ => "% " + n };
+            string minus = c.NumberFormat.NegativeSign;
+            return c.NumberFormat.PercentNegativePattern switch
+            {
+                1 => minus + n + "%", 2 => minus + "%" + n, 3 => "%" + minus + n, 7 => minus + "% " + n, 10 => "% " + minus + n, _ => minus + n + " %",
+            };
         }
 
         /// <summary>

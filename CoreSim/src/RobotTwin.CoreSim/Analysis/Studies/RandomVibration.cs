@@ -131,9 +131,9 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             }
 
             if (result.MassShares.Sum() < 0.8)
-                result.Notes.Add($"The modes used move {result.MassShares.Sum():P0} of the part's mass along the axis: more modes would follow the shaking better.");
+                result.Notes.Add($"Kullanılan modlar eksen boyunca kütlenin yalnız %{100 * result.MassShares.Sum():0} kadarını taşıyor: daha çok mod sarsıntıyı daha iyi izler.");
             if (modes.Frequencies.Count > 0 && modes.Frequencies[m - 1] < psd[psd.Count - 1].Hz)
-                result.Notes.Add($"The highest mode used ({modes.Frequencies[m - 1]:0} Hz) is below the PSD's top ({psd[psd.Count - 1].Hz:0} Hz).");
+                result.Notes.Add($"Kullanılan en yüksek mod ({modes.Frequencies[m - 1]:0} Hz) PSD'nin üst ucunun ({psd[psd.Count - 1].Hz:0} Hz) altında.");
 
             // the frequencies: a log grid over the band, and close round each mode within the band
             var fs = new SortedSet<double>();
