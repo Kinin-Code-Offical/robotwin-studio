@@ -1,0 +1,202 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RobotTwin.CoreSim.Analysis.Fem;
+using RobotTwin.CoreSim.Mechanics;
+
+namespace RobotTwin.CoreSim.Sandbox
+{
+    /// <summary>
+    /// [yorulma-omur] Rainflow counting as the values come (ASTM E1049-85, 5.4.4, as <see cref="Fatigue.Rainflow"/> counts a
+    /// whole series): a turning point is kept once the next one has turned; each kept point goes on the stack and closes the
+    /// cycles it closes there and then; what is left (and the point not yet turned) counts half cycles when asked. Over a
+    /// series it gives the cycles the whole-series count gives.
+    /// </summary>
+    public sealed class StreamingRainflow
+    {
+        private readonly List<double> _stack = new List<double>();
+        private double _last, _prev;
+        private int _points;
+
+        /// <summary>The next value; each cycle it closes to <paramref name="cycle"/> (range, mean, count).</summary>
+        public void Add(double v, Action<double, double, double> cycle)
+        {
+            if (_points >= 1 && v == _last) return;
+            if (_points >= 2 && (_last - _prev) * (v - _last) > 0)
+            {
+                _last = v;   // the same way on: the turning point moves along
+                return;
+            }
+
+            if (_points >= 1)
+            {
+                Push(_stack, _last, cycle);
+                _prev = _last;
+            }
+
+            _last = v;
+            _points++;
+        }
+
+        /// <summary>The cycles still open (the stack and the point not yet turned): their half cycles, without changing the count.</summary>
+        public void Residue(Action<double, double, double> cycle)
+        {
+            if (_points == 0) return;
+            var copy = new List<double>(_stack);
+            Push(copy, _last, cycle);
+            for (int i = 0; i + 1 < copy.Count; i++) cycle(Math.Abs(copy[i + 1] - copy[i]), (copy[i + 1] + copy[i]) / 2, 0.5);
+        }
+
+        private static void Push(List<double> stack, double p, Action<double, double, double> cycle)
+        {
+            stack.Add(p);
+            while (stack.Count >= 3)
+            {
+                double x = Math.Abs(stack[stack.Count - 1] - stack[stack.Count - 2]);
+                double y = Math.Abs(stack[stack.Count - 2] - stack[stack.Count - 3]);
+                if (x < y) break;
+                if (stack.Count == 3)
+                {
+                    cycle(y, (stack[0] + stack[1]) / 2, 0.5);
+                    stack.RemoveAt(0);
+                }
+                else
+                {
+                    cycle(y, (stack[stack.Count - 2] + stack[stack.Count - 3]) / 2, 1.0);
+                    stack.RemoveAt(stack.Count - 2);
+                    stack.RemoveAt(stack.Count - 2);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// [yorulma-omur] A flexible body's fatigue as it moves: at each of its sections (the clamp's first) the four corner
+    /// fibres, each's stress with its sign every step, σ = σ_thermal ± M_A/W_A ± M_B/W_B (the sections' moments), counted by
+    /// rainflow; each cycle's amplitude made fully reversed by Goodman's line (a pulling mean) and taken off the material's
+    /// S-N line, Miner's sum. The part's damage is its worst fibre's.
+    /// </summary>
+    public sealed class FlexFatigueLife
+    {
+        private readonly StreamingRainflow[] _fibres;
+        private readonly double[] _closed;
+        private readonly double[] _cycles;
+
+        internal FlexFatigueLife(string part, string name, StructuralMaterial material, int sections)
+        {
+            Part = part;
+            Name = name;
+            Material = material;
+            _fibres = Enumerable.Range(0, 4 * (sections + 1)).Select(_ => new StreamingRainflow()).ToArray();
+            _closed = new double[_fibres.Length];
+            _cycles = new double[_fibres.Length];
+        }
+
+        public string Part { get; }
+
+        public string Name { get; }
+
+        public StructuralMaterial Material { get; }
+
+        public double Seconds { get; private set; }
+
+        /// <summary>The fibres' stress now (Pa): section k's (0 the clamp) four corners at 4k … 4k + 3 (+A+B, −A+B, +A−B, −A−B).</summary>
+        public double[] Stress { get; private set; } = Array.Empty<double>();
+
+        internal bool Told;
+
+        /// <summary>A cycle's damage: Goodman's fully reversed amplitude on the S-N line.</summary>
+        public double CycleDamage(double range, double mean, double count)
+        {
+            double amplitude = range / 2, ultimate = Material.Ultimate;
+            if (mean >= ultimate) return count;
+            double reversed = mean > 0 ? amplitude / (1 - mean / ultimate) : amplitude;
+            double n = Fatigue.CyclesToFailure(Material, reversed);
+            return double.IsInfinity(n) ? 0 : count / n;
+        }
+
+        /// <summary>Each fibre's Miner sum, its closed cycles and its open half cycles.</summary>
+        public double[] FibreDamage()
+        {
+            var d = (double[])_closed.Clone();
+            for (int k = 0; k < _fibres.Length; k++)
+            {
+                int f = k;
+                _fibres[k].Residue((r, m, c) => d[f] += CycleDamage(r, m, c));
+            }
+
+            return d;
+        }
+
+        /// <summary>The worst fibre's damage now and where it is (section index, 0 the clamp; corner 0–3).</summary>
+        public (double Damage, int Section, int Corner) Worst
+        {
+            get
+            {
+                var d = FibreDamage();
+                int k = Enumerable.Range(0, d.Length).OrderByDescending(i => d[i]).First();
+                return (d[k], k / 4, k % 4);
+            }
+        }
+
+        public double Damage => Worst.Damage;
+
+        /// <summary>The closed cycles at the worst fibre.</summary>
+        public double Cycles => _cycles[Worst.Section * 4 + Worst.Corner];
+
+        /// <summary>The life at this rate of damage (h); ∞ while it has none.</summary>
+        public double LifeHours => Damage > 0 && Seconds > 0 ? Seconds / Damage / 3600 : double.PositiveInfinity;
+
+        internal void Add(FlexReading r, double dt)
+        {
+            Seconds += dt;
+            int sections = _fibres.Length / 4 - 1;
+            if (Stress.Length != _fibres.Length) Stress = new double[_fibres.Length];
+            for (int s = 0; s <= sections; s++)
+            {
+                var m = s == 0 ? r.RootMoments : s - 1 < r.SectionMoments.Length ? r.SectionMoments[s - 1] : Vec3.Zero;
+                double a = r.ModulusA > 0 ? m.Y / r.ModulusA : 0, b = r.ModulusB > 0 ? m.Z / r.ModulusB : 0;
+                for (int c = 0; c < 4; c++)
+                {
+                    double sa = (c & 1) == 0 ? 1 : -1, sb = (c & 2) == 0 ? 1 : -1;
+                    int k = 4 * s + c;
+                    double v = r.ThermalStress + sb * a + sa * b;
+                    Stress[k] = v;
+                    _fibres[k].Add(v, (range, mean, count) =>
+                    {
+                        _closed[k] += CycleDamage(range, mean, count);
+                        _cycles[k] += count;
+                    });
+                }
+            }
+        }
+    }
+
+    public sealed partial class WorldPhysics
+    {
+        private readonly Dictionary<string, FlexFatigueLife> _flexLives = new Dictionary<string, FlexFatigueLife>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>[yorulma-omur] The flexible bodies' fatigue so far.</summary>
+        public IReadOnlyCollection<FlexFatigueLife> FlexLives => _flexLives.Values;
+
+        /// <summary>[yorulma-omur] Each flexible body's fibres counted this step; the event when one's Miner sum reaches one.</summary>
+        private void StepFlexLife(double dt)
+        {
+            foreach (var it in _items.Values)
+            {
+                if (it.FlexInfo?.Last is not { } r || r.SectionMoments == null) continue;
+                if (!_flexLives.TryGetValue(it.Object.Id, out var life))
+                    _flexLives[it.Object.Id] = life = new FlexFatigueLife(it.Object.Id, it.Object.Name, it.FlexInfo.Material, r.SectionMoments.Length);
+                life.Add(r, dt);
+                if (life.Told) continue;
+                var worst = life.Worst;
+                if (worst.Damage < 1) continue;
+                life.Told = true;
+                Scene.Report(new PhysicsEvent(Scene.Time, it.Object.Id, PhysicsEventKind.Information, EventCodes.FlexFatigue,
+                    $"{it.Object.Name}: yorulma ömrü doldu ({(worst.Section == 0 ? "kenette" : worst.Section + ". kesitte")}, köşe {worst.Corner + 1}; Miner toplamı bire vardı)",
+                    FormattableString.Invariant($"{it.Object.Name}: its fatigue life is used up ({(worst.Section == 0 ? "at the clamp" : "at section " + worst.Section)}, corner {worst.Corner + 1}; Miner's sum reached one)"),
+                    worst.Damage, false));
+            }
+        }
+    }
+}

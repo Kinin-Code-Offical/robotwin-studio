@@ -531,6 +531,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private void StepLife(double dt)
         {
+            StepFlexLife(dt);   // [yorulma-omur] Sandbox/WorldPhysics.FlexLife.cs
             foreach (var pm in _props)   // [pervane-kavitasyon] a screw's back starts to cavitate, and past Carmichael's range
             {
                 var p = pm.Prop;

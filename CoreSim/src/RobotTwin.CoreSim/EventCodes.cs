@@ -29,6 +29,7 @@ namespace RobotTwin.CoreSim
         public const string BearingLifeReached = "bearing_l10_reached";
         public const string BearingOverloaded = "bearing_overloaded";
         public const string GearToothFatigue = "gear_tooth_fatigue";
+        public const string FlexFatigue = "flex_fatigue";
         public const string BoltLoose = "bolt_loose";
         public const string ClothTorn = "cloth_torn";
         public const string PropellerCavitating = "propeller_cavitating";
@@ -231,6 +232,7 @@ namespace RobotTwin.CoreSim
             [BoltLoose] = "A screwed joint's preload went to nothing as its temperature moved its parts against its screws; the value is the joint's temperature in °C.",
             [BoltSlipping] = "The shear through a screwed joint passed what its faces hold by friction at the screws' preload, less what a pull along them takes off their clamp (μ·n·(F_V − (1 − Φ)·F_A/n)): it slips, and vibration loosens such screws by themselves (Junker); the value is the shear in N.",
             [BoltSeparating] = "The pull along a screwed joint's screws passed what their preload holds closed, n·F_V/(1 − Φ): the joint opens and the screws carry the whole load; the value is the pull in N.",
+            [FlexFatigue] = "A flexible body's fibre reached its fatigue life: its stress counted by rainflow as the body moved, each cycle on the material's S-N line (Goodman for a pulling mean), Miner's sum one; the value is the sum.",
             [GearToothFatigue] = "A gear's tooth cracked at its root by bending fatigue (Lewis's root stress on the material's S-N line, Miner's sum reached one); the value is the gear's revolutions.",
             [BearingOverloaded] = "A rolling bearing carried a static load over its static rating C0 (ISO 76): its raceways dent; the value is the load in N.",
             [IgniterFired] = "A motor's igniter fired.",

@@ -137,7 +137,7 @@ Durum: kısmen (6 Aralık). Rulmanların yorulma ömrü yapıldı. Burç aşınm
 
 ## Dünyada yorulma ve parça ömrü {#yorulma-omur}
 
-Durum: kısmen (7 Aralık). Dişli dişlerinin canlı yorulması; çekirdekte spektral yorulma (Dirlik) ve lehimin ısıl çevrim ömrü (Engelmaier). Dünyaya bağlanmaları ve esnek gövdeler kaldı.
+Durum: kısmen (7 Aralık). Dişli dişlerinin ve esnek gövdelerin canlı yorulması; çekirdekte spektral yorulma (Dirlik) ve lehimin ısıl çevrim ömrü (Engelmaier). Dirlik'in ve Engelmaier'in dünyaya bağlanması kaldı (tasarım notu).
 
 **Önce.** Analizlerde FEM yorulması vardı (`Analysis/Fem/Fatigue.cs`: düğüm başına yağmur akışı sayımı, Basquin S-N, Goodman, Miner, ömür haritası). Canlı menteşede şekil değiştirme–ömür hesabı vardı. Dünyanın çalışan parçalarında yorulma yoktu.
 
@@ -156,7 +156,7 @@ Durum: kısmen (7 Aralık). Dişli dişlerinin canlı yorulması; çekirdekte sp
 **Kalan.**
 
 - Lehim bağlantılarının ısıl çevrim yorulması: Coffin–Manson ya da Norris–Landzberg yalnız oran verir. Mutlak ömür için paket başına bir başvuru testi gerekir (IPC-9701).
-- Esnek gövdelerin canlı yorulması: kesitte işaretli gerilme gerekir; şimdiki okuma işaretsiz.
+- Esnek gövdelerin canlı yorulması: 7 Aralık'ta yapıldı. Fizik oturumu kesitlerin işaretli momentlerini açtı (`FlexReading.SectionMoments`, `RootMoments`, `ModulusA`, `ModulusB`); `FlexFatigueLife` her kesitin (önce kenetin) dört köşe lifinde σ = σ_ısıl ± M_A/W_A ± M_B/W_B'yi her adımda akış içinde yağmur akışıyla sayar (`StreamingRainflow`, ASTM E1049), çevrim genliği Goodman'la tam tersinire çevrilip malzemenin S-N doğrusundan alınır, Miner toplamı; bire varınca `flex_fatigue`; `world.life` → `flex[]`. Doğrulama (`FlexFatigueTests`): akış sayımı bütün serinin çevrimlerini verir (5000 noktada 1075 çevrim); salınan alüminyum cetvelin kenet lifinde canlı hasar, lifin kaydedilen geriliminin çevrimdışı sayımıyla aynı (4,80·10⁻¹⁸); durunca lifin gerilmesi ağırlığın M/W'si (7,142 / 7,151 MPa).
 - Kare aralığından hızlı titreşimin spektral yorulması (Dirlik).
 
 ### Spektral yorulma ve lehim ömrü (yorulma-omur, ikinci adım)
@@ -190,7 +190,7 @@ Durum: kısmen (7 Aralık). Dişli dişlerinin canlı yorulması; çekirdekte sp
 
 - Dirlik'in dünyaya bağlanması: bir parçanın titreşim kaynağından (motor, pervane) gerilme spektrumu ve `world.life`'ta ömrü. Yeni bir yüzey; tasarım notu gerekiyor.
 - Engelmaier'in dünyadaki lehimlere bağlanması: devre kartındaki parçaların konumu ve sıcaklık çevrimi.
-- Esnek gövdelerin canlı yorulması: kesitte işaretli gerilme gerekiyor (fizik oturumu).
+- Esnek gövdelerin canlı yorulması: 7 Aralık'ta yapıldı (aşağıda).
 
 ## Mekanik tolerans ve üretim hatası analizi {#tolerans-analiz}
 
