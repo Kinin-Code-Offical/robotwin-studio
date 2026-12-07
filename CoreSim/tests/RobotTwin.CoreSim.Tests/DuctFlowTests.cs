@@ -133,5 +133,33 @@ namespace RobotTwin.CoreSim.Tests
             var bad = JsonNode.Parse(s.Handle("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"cfd.solve\",\"params\":{\"box\":[[0,0,0],[0.06,0.03,0.01]],\"cell_mm\":2,\"faces\":{\"x_min\":{\"pressure_pa\":0.01},\"x_max\":{\"pressure_pa\":0},\"z_min\":\"periodic\"}}}")!)!;
             Assert.NotNull(bad["error"]);
         }
+
+        [Fact]
+        public void AFastFlowPastABlockStaysAFlowOrStopsAtOnce()
+        {
+            // the Main session's case: air at 0.5 m/s through a 200 × 40 × 40 mm box on 2.5 mm cells past a 20 mm cube. The cell
+            // Reynolds number is past what the lattice holds: Smagorinsky's model damps what a cell cannot carry, and a field that
+            // goes to NaN anyway stops the run at once with why, not after every step
+            var cfd = new WorldCfd
+            {
+                Min = new[] { 0.0, 0, 0 }, Max = new[] { 0.2, 0.04, 0.04 }, Fluid = "air",
+                Faces = { new WorldCfdFace { Face = "x_min", Kind = FlowFace.Velocity, VelocityMs = new[] { 0.5, 0, 0 } }, new WorldCfdFace { Face = "x_max", Kind = FlowFace.Pressure } },
+                Regions = { new WorldCfdRegion { Min = new[] { 0.09, 0.01, 0.01 }, Max = new[] { 0.11, 0.03, 0.03 }, Kind = FlowRegion.Solid } },
+            };
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            try
+            {
+                var a = cfd.Run();
+                _out.WriteLine($"{watch.Elapsed.TotalSeconds:F1} s, {a.Steps} steps, converged {a.Converged}; in {a.Faces[0].FlowM3s:E3} m³/s, drop {a.PressureDropPa:F4} Pa, vmax {a.MaxSpeedMs:F3} m/s; " + string.Join(" / ", a.Notes));
+                Assert.True(double.IsFinite(a.Faces[0].FlowM3s) && double.IsFinite(a.PressureDropPa) && double.IsFinite(a.MaxSpeedMs));
+                Assert.InRange(a.Faces[0].FlowM3s / (0.5 * 0.04 * 0.04), 0.97, 1.03);
+            }
+            catch (ArgumentException ex)
+            {
+                _out.WriteLine($"stopped after {watch.Elapsed.TotalSeconds:F1} s: {ex.Message}");
+                Assert.Equal(DuctFlow.Diverged, ex.Message);
+                Assert.True(watch.Elapsed.TotalSeconds < 30);
+            }
+        }
     }
 }

@@ -111,6 +111,25 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
     /// </summary>
     public static class DuctFlow
     {
+        /// <summary>[cfd-sinir] The refusal when the field blows up (Turkish source, as the core's other texts; en.json translates it).</summary>
+        public const string Diverged = "Akış ıraksadı: hücreleri küçültün ya da hızı düşürün.";
+
+        /// <summary>
+        /// [cfd-sinir] The field still a flow: no cell's velocity not a number or past 0.4 of the lattice's speed (Mach 0.7, far
+        /// beyond the 0.1 the step is set for: a field going there is diverging). Throws at once rather than stepping NaN on.
+        /// </summary>
+        private static void Finite(Lbm3D lbm)
+        {
+            var ux = lbm.Ux;
+            var uy = lbm.Uy;
+            var uz = lbm.Uz;
+            for (int i = 0; i < ux.Length; i++)
+            {
+                float a = ux[i], b = uy[i], c = uz[i];
+                if (!(a * a + b * b + c * c <= 0.16f)) throw new ArgumentException(Diverged);   // a NaN fails the test too
+            }
+        }
+
         public static DuctFlowResult Solve(DuctFlowSpec s, CancellationToken cancel = default)
         {
             double dx = s.Cell, nu = s.Viscosity / s.Density;
@@ -149,19 +168,24 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             if (drop > 0) dt = Math.Min(dt, dx / Math.Sqrt(3000 * drop / s.Density));
 
             double nuLat = nu * dt / dx / dx, tau = 0.5 + 3 * nuLat;
+            bool les = false;
             if (tau < 0.505)
             {
+                // the lattice cannot hold so little viscosity: the eddies smaller than a cell are damped by Smagorinsky's
+                // sub-grid model (LES) instead of piling up until the populations go negative and the field to NaN
                 tau = 0.505;
-                result.Notes.Add("Akışın hücre Reynolds sayısı yüksek: kafes viskozitesini tutamıyor; sonuç kaba.");
+                les = true;
+                result.Notes.Add("Akışın hücre Reynolds sayısı yüksek: kafes viskozitesini tutamıyor; hücreden küçük girdaplar Smagorinsky modeliyle (LES) sönümlenir, sonuç kaba.");
             }
 
             result.TimeStep = dt;
             result.LatticeViscosity = (tau - 0.5) / 3;
             double scaleP = s.Density * (dx / dt) * (dx / dt);   // Pa per unit of lattice pressure (ρ_lat − 1)/3·3 …
 
-            var lbm = new Lbm3D(nx, ny, nz, tau, 0) { Smagorinsky = 0, FarField = LbmFarField.Open, PeriodicZ = Wraps(4) };
-            // [cfd-sinir] an unsteady run's eddies die out in a thin absorbing layer before the faces instead of reflecting off them
-            if (s.Seconds > 0) lbm.Sponge = Math.Max(4, Math.Min(nx, ny) / 16);
+            var lbm = new Lbm3D(nx, ny, nz, tau, 0) { Smagorinsky = les ? 0.17 : 0, FarField = LbmFarField.Open, PeriodicZ = Wraps(4) };
+            // [cfd-sinir] a fast flow's eddies (an unsteady run's, a wake's) die out in a thin absorbing layer before the faces instead of
+            // reflecting off them and blowing the lattice up; a slow duct flow has none and keeps its faces exact
+            if (s.Seconds > 0 || expect * narrow / nu > 100) lbm.Sponge = Math.Max(4, Math.Min(nx, ny) / 16);
             for (int f = 0; f < 6; f++)
             {
                 var face = s.Faces[f];
@@ -238,13 +262,24 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             }
 
             var trim = new double[] { 1, 1, 1, 1, 1, 1 };
-            // at least twice the time the viscosity takes across the narrowest side
-            int least = (int)Math.Min(s.MaxSteps, Math.Max(5 * chunk, 2 * narrow * narrow / nu / dt));
+            // at least twice the time the viscosity takes across the narrowest side, or ten passes of the flow through the box when
+            // that is sooner (a fast flow is developed long before its viscosity has crossed the duct)
+            double viscous = 2 * narrow * narrow / nu, through = expect > 0 ? 10 * longest / expect : double.PositiveInfinity;
+            int least = (int)Math.Min(s.MaxSteps, Math.Max(5 * chunk, Math.Min(viscous, through) / dt));
             if (unsteady && expect > 0) least = (int)Math.Min(s.MaxSteps, Math.Max(5 * chunk, 2 * longest / expect / dt));   // [cfd-sinir] developed: the flow through the box twice (not the viscous time across it, which a shedding wake never reaches)
+            // a flow that keeps swinging (a wake at high Reynolds number) never settles step to step: it is taken as settled in the
+            // mean when two windows of 25 checks in a row give the same mean flows, and the answer is the last window's mean
+            const int window = 25;
+            var winQ = new double[6];
+            var winP = new double[6];
+            double[]? lastMeanQ = null;
+            int inWindow = 0;
+            bool inMean = false;
             while (steps < s.MaxSteps && !cancel.IsCancellationRequested)
             {
                 lbm.Step(chunk, cancel);
                 steps += chunk;
+                if ((steps / chunk) % 10 == 0) Finite(lbm);
                 double change = 0, size0 = 0, balance = 0;
                 for (int f = 0; f < 6; f++)
                 {
@@ -261,6 +296,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                     }
                 }
 
+                if (!double.IsFinite(size0) || !double.IsFinite(balance)) throw new ArgumentException(Diverged);
                 // settled: the flows hardly change and what comes in goes out (an unsteady run only develops here: see below)
                 if (unsteady && steps >= least) break;
                 if (steps >= least && change <= s.Tolerance * Math.Max(size0, 1e-30) && Math.Abs(balance) <= 5e-3 * Math.Max(size0, 1e-30))
@@ -268,11 +304,46 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                     result.Converged = true;
                     break;
                 }
+
+                if (!unsteady && steps >= least)
+                {
+                    for (int f = 0; f < 6; f++)
+                    {
+                        if (!Open(f)) continue;
+                        winQ[f] += last[f];
+                        winP[f] += lbm.MeanPressure(axis[f], Inside(f));
+                    }
+
+                    if (++inWindow == window)
+                    {
+                        var meanQ = winQ.Select(q => q / window).ToArray();
+                        double scale = meanQ.Select(Math.Abs).Max(), meanBalance = Enumerable.Range(0, 6).Where(Open).Sum(f => f % 2 == 0 ? meanQ[f] : -meanQ[f]);
+                        if (lastMeanQ != null && Enumerable.Range(0, 6).All(f => Math.Abs(meanQ[f] - lastMeanQ[f]) <= 1e-2 * Math.Max(scale, 1e-30))
+                            && Math.Abs(meanBalance) <= 1e-2 * Math.Max(scale, 1e-30))
+                        {
+                            inMean = true;
+                            result.Converged = true;
+                            for (int f = 0; f < 6; f++)
+                            {
+                                last[f] = meanQ[f];
+                                winP[f] /= window;
+                            }
+
+                            break;
+                        }
+
+                        lastMeanQ = meanQ;
+                        Array.Clear(winQ, 0, 6);
+                        Array.Clear(winP, 0, 6);
+                        inWindow = 0;
+                    }
+                }
             }
 
             if (unsteady && !cancel.IsCancellationRequested) Follow(s, lbm, result, origin, dx, dt, scaleP, Open, axis, Inside, ref steps, cancel);
             result.Steps = steps;
             if (!result.Converged && !unsteady) result.Notes.Add("Adımlar bittiğinde akış henüz oturmamıştı.");
+            if (inMean) result.Notes.Add($"Akış oturmuyor, dalgalanıyor: debiler ve basınçlar son {window * chunk} adımın ortalaması; dalgalanmayı izlemek için süre (seconds) verin.");
             for (int f = 0; f < 6; f++)
             {
                 if (!Open(f))
@@ -282,9 +353,9 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                     continue;
                 }
 
-                double q = lbm.FlowRate(axis[f], Inside(f)) * flowScale;
+                double q = (inMean ? last[f] : lbm.FlowRate(axis[f], Inside(f))) * flowScale;
                 result.Inflow[f] = f % 2 == 0 ? q : -q;
-                result.MeanPressure[f] = (lbm.MeanPressure(axis[f], Inside(f)) * 3 - 1) / 3 * scaleP;
+                result.MeanPressure[f] = ((inMean ? winP[f] : lbm.MeanPressure(axis[f], Inside(f))) * 3 - 1) / 3 * scaleP;
             }
 
             result.SliceFlowX = Enumerable.Range(0, nx).Select(x => lbm.FlowRate(0, x) * flowScale).ToArray();
@@ -384,6 +455,8 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                 lbm.Step(every, cancel);
                 steps += every;
                 double u = cross == 0 ? lbm.Ux[pi] : cross == 1 ? lbm.Uy[pi] : lbm.Uz[pi];
+                if (!double.IsFinite(u)) throw new ArgumentException(Diverged);
+                if ((k / every) % 200 == 199) Finite(lbm);
                 times.Add(k * dt);
                 cross1.Add(u * dx / dt);
                 if (opens.Count >= 2)
