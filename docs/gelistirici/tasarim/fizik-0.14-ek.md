@@ -640,7 +640,7 @@ Durum: kısmen (7 Aralık). Yasalar çekirdekte; FEM'de sünme yapıldı. Analiz
 
 ## Kırılma mekaniği {#kirilma-mekanigi}
 
-Durum: kısmen (6 Aralık). Doğrusal elastik kırılma mekaniği çekirdekte; FEM'den J ve K, düz cephede yapıldı.
+Durum: kısmen (7 Aralık). Doğrusal elastik kırılma mekaniği çekirdekte; FEM'den J ve K, düz cephede; karma modda K_I ve K_II ayrı.
 
 **Model** (`Analysis/Fem/Fracture.cs`):
 
@@ -684,6 +684,37 @@ Durum: kısmen (6 Aralık). Doğrusal elastik kırılma mekaniği çekirdekte; F
 **Kalan.**
 
 - Karma mod (K_II, K_III) için etkileşim integrali; eğri cephe boyunca yerel J.
+- Analizde bir parçanın çatlağının tanımlanması, ağın çatlağa göre açılması ve API'de sunulması.
+- Çatlak başlangıcının ve ilerlemesinin parçada gösterimi, hasar dağılımı.
+- Malzeme kütüphanesine K_IC ve Paris katsayıları.
+
+### Karma mod (kirilma-mekanigi, üçüncü adım)
+
+**Model** (`CrackIntegral.StressIntensities`). J iki modu ayırmaz: J = (K_I² + K_II²)/E'. Ayırmak için etkileşim integrali (Yau, Wang ve Corten 1980; Shih ve Asaro 1988):
+
+- Cismin alanına birim K'lı bir yardımcı uç alanı eklenir: Williams'ın mod I, sonra mod II alanı. Gerilme ve ∂u/∂x₁ kapalı biçimde.
+- I = ∫_V (σ_ij·u^yrd_i,1 + σ^yrd_ij·u_i,1 − σ^yrd_ik·ε_ik·δ_1j)·q,j dV. J ile aynı alan ve aynı q ağırlığı.
+- Cephenin kendi eksenlerinde: 1 ilerleme yönü, 2 çatlak düzleminden dışarı, 3 cephe boyunca. Cismin gerilmesi ve yer değiştirme gradyanı bu eksenlere döndürülür.
+- K = E'/2·I. E' düzlem şekil değiştirmede E/(1 − ν²).
+- K_II'nin işareti: front × growth yönündeki yüz, öbürüne göre ilerleme yönünde kayıyorsa artı.
+
+**Doğrulama** (`CrackIntegralTests`). Testlerde çatlak, kutu ağında y = 0 düzleminde uçun gerisindeki düğümler ikilenerek açılır; düzlemin altındaki elemanlar kopyaları alır.
+
+- Kenarları Williams alanına göre yer değiştirilmiş çatlaklı kare (2 × 2 m, 40 × 40 hücre, T10, düzlem şekil değiştirme). İç kısım çözülür, K'lar geri okunur:
+
+| Verilen K_I, K_II (MPa·√m) | Okunan K_I | Okunan K_II |
+|---|---|---|
+| 1, 0 | 1,0044 | −0,0007 |
+| 0, 1 | −0,0010 | 1,0044 |
+| 1, 0,5 | 1,0039 | 0,5015 |
+
+  İki ayrı alan (2–6 ve 3–9 hücre) dört basamak aynı.
+- Çekmede kenar çatlaklı şeridin tamamı (a/b 0,5, simetri kullanılmadan): K_I 3,4960 MPa·√m, Tada 3,5423 (−%1,3). J'den 3,5035 (fark %0,2). K_II 0,002, K_I'in binde biri.
+
+**Kalan.**
+
+- K_III (yırtılma modu): yardımcı alanı kolay; doğrulaması cephe boyunca sınır koşulu ister.
+- Eğri cephe boyunca yerel J ve K.
 - Analizde bir parçanın çatlağının tanımlanması, ağın çatlağa göre açılması ve API'de sunulması.
 - Çatlak başlangıcının ve ilerlemesinin parçada gösterimi, hasar dağılımı.
 - Malzeme kütüphanesine K_IC ve Paris katsayıları.
