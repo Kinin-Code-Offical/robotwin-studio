@@ -430,6 +430,11 @@ Yol haritasında: `fem-temas` (0.14, P2): sürtünmeli temas, cıvatalı bağlan
 - Teğet artırılmış Lagrange sonucu değiştirmedi (0,714 → 0,718 mm).
 - Düğüm düğüm döküm: itilen yöndeki kenarda kayma bölgesi temiz (x > 0,49 mm, her düğüm tam μp). Arkadaki kenarda sürtünme kuvveti düğümden düğüme işaret değiştiriyor. Bu, ikinci derece (T10) elemanlarda düğümden yüzeye temasın bilinen yapay davranışı: düzgün bir yüzey kuvvetinin köşe ve kenar ortası düğümlerine düşen payları çok farklıdır, düğüm başına tek ceza onları birbirine karşı salındırıyor.
 - Gereken: ceza ve kuvvetleri yüz üzerinde integralle dağıtan (havan/segment) temas. Ayrı bir iş.
+- **İkinci tur (8 Aralık), gönderilmedi.**
+  - Yüz integralli temas: bağımlı yüzlerin yedi Gauss noktasında boşluk ve kayma, kuvvet şekil fonksiyonlarıyla düğümlere. Blok testi aynı sonuçları verdi (30,003 N, 149,88 µm). Silindirde ilk yük adımı oturmadı: temas bir çizgide başlıyor, Gauss noktaları en alt çizgide olmadığı için başta hiçbiri değmiyor (sistem tekil); en yakın noktalar değmiş sayılınca da Newton ilerlemedi (artık 0,94'te kaldı).
+  - Düğüm cezası düğümün temsil ettiği alanla (kuadratik yüz dört alt üçgene bölünür; köşe alanın 1/12'si, kenar ortası 1/4'ü): yapışma yarı genişliği 0,616 mm, Cattaneo 1,029 (−%40). Daha kötü.
+  - Dökümün gösterdiği: basınç simetrik, kayma değil. İtilen yan geniş bir bantta kayıyor, arka yan çoğunlukla yapışık. Cattaneo yarı uzayı varsayar: uzaktaki itiş temas bölgesini rijitçe öteler. Bu sektör ise temas yarı genişliğinin yalnız dört katı derin ve yanları serbest; üstten itilince kesilip eğiliyor, temasın iki yanı farklı yer değiştiriyor. Sınamanın kendisi yarı uzayı temsil etmiyor olabilir. Temas küçültülünce (a 0,6 mm) çözüm temas kuvveti bulmadı; incelenmedi.
+  - Sonraki deneme: yarım disk (yük merkezden), ya da iki eş silindir. İkisi de yarı uzaya daha yakın.
 
 **Kalan.**
 
