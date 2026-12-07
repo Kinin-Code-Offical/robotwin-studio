@@ -452,11 +452,14 @@ namespace RobotWin.Studio.Modeling
         /// <summary>Tab: toggles edit mode of the active object (primitives are converted to meshes).</summary>
         public void ToggleEditMode()
         {
+            // going in or out of edit mode changes no geometry: only an edit made in it does (a study's result stays valid)
+            const ModelChange modeOnly = ModelChange.Selection | ModelChange.Mode | ModelChange.View;
             if (Mode == EditorMode.Edit)
             {
+                bool touched = _editTouched;
                 ExitEditInternal(true);
                 Status("Nesne modu");
-                Changed?.Invoke(ModelChange.All);
+                Changed?.Invoke(touched ? ModelChange.All : modeOnly);
                 return;
             }
 
@@ -478,7 +481,7 @@ namespace RobotWin.Studio.Modeling
             Selected.Clear();
             Selected.Add(o.Id);
             Status($"Düzenleme modu · {o.Name}");   // a state, not how-to: the keys are in the tooltips and the guide
-            Changed?.Invoke(ModelChange.All);
+            Changed?.Invoke(modeOnly);
         }
 
         private void ExitEditInternal(bool flush)

@@ -122,6 +122,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A part's study result survives a look into edit mode:** Tab in and out of edit mode (to pick the faces for the next load, say) threw the solved result away as "the part changed" though nothing had; only an edit made there does now.
 - **Ctrl+/ comments a line on any keyboard:** the code editor took only the US '/' key's place, which is 'ö' on a Turkish keyboard; Ctrl with the keys that type '/' on the layout in use (Ctrl+Shift+7 in Turkish Q) works now too.
 - **A double-click in the world's palette puts one in:** a double-click on a project's assembly (or any palette row) put two copies into the world; the second click of a double-click now adds nothing.
 - **The inspector's descriptions of a bearing, a drive part, a ready part and a fault scenario went under the panel's "?":** they stood as paragraphs between the values.
