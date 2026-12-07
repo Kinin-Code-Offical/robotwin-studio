@@ -427,10 +427,22 @@ namespace RobotTwin.CoreSim.Mechanics
                 var pullA = Book.PullA;
                 var pullB = Book.PullB;
                 Ends(scene);
-                // [enerji-momentum] held at rest: its plugs push it as it pulls them, the ground holds the rest of its weight
+                // [enerji-momentum] held at rest: its plugs push it as it pulls them, the ground holds the rest of its weight;
+                // inside an assembly, the assembly holds its weight
                 var gravity = scene.Gravity * (FreeMass() * dt);
-                var plugA = -(Book.PullA - pullA);
-                var plugB = -(Book.PullB - pullB);
+                Vec3 plugA, plugB;
+                if (Internal)
+                {
+                    plugA = gravity * -1.0;
+                    plugB = Vec3.Zero;
+                    NetToFrame(plugA, Vec3.Zero, dt);
+                }
+                else
+                {
+                    plugA = -(Book.PullA - pullA);
+                    plugB = -(Book.PullB - pullB);
+                }
+
                 Book.Gravity += gravity;
                 Book.PlugA += plugA;
                 Book.PlugB += plugB;
@@ -448,17 +460,14 @@ namespace RobotTwin.CoreSim.Mechanics
                 var push = Momentum - carriedFrom - weight;
                 Book.Gravity += weight;
                 Book.Carried += push;
-                if (A.Body != null && !A.Body.IsStatic)
-                {
-                    Push(A.Body, push * (-1.0 / dt), A.World);
-                    Book.PullA -= push;
-                }
+                if (A.Body != null && !A.Body.IsStatic) HandOver(push, Momentum - carriedFrom, dt, A.World);
 
                 return;
             }
 
             var pinA0 = Book.PlugA;
             var pinB0 = Book.PlugB;
+            var inside0 = Book.Inside;
 
             Gather(scene, dt);
             int subs = Math.Max(1, Substeps);
@@ -535,7 +544,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 Book.Bodies += _mxBodies / h;
                 Book.Fixed += _mxFixed / h;
                 Book.Held += _mxHeld / h;
-                _mxPinA = _mxPinB = _mxGround = _mxBodies = _mxFixed = _mxHeld = Vec3.Zero;
+                Book.Inside += _mxInside / h;
+                _mxPinA = _mxPinB = _mxGround = _mxBodies = _mxFixed = _mxHeld = _mxInside = Vec3.Zero;
 
                 // Axial force next to each plug: −λ/h² of the first free segments.
                 tensionA += SegmentTension(_pinned - 1, h);
@@ -548,6 +558,7 @@ namespace RobotTwin.CoreSim.Mechanics
             // world is held by it (the fixed row)
             _plugForceA = (Book.PlugA - pinA0) * (-1.0 / dt);
             _plugForceB = (Book.PlugB - pinB0) * (-1.0 / dt);
+            if (couple) NetToFrame(Book.PlugA - pinA0 + Book.PlugB - pinB0 + Book.Inside - inside0, Momentum - carriedFrom, dt);
             if (!A.Attached || A.Body == null || A.Body.IsStatic)
             {
                 Book.Fixed += Book.PlugA - pinA0;
@@ -1087,6 +1098,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private void Couple(RopeEnd end, int pin, int next, double pull)
         {
             if (!end.Attached || end.Body == null || end.Body.IsStatic) return;
+            if (Internal) return;   // [enerji-momentum] its assembly takes the sum (NetToFrame)
             bool a = ReferenceEquals(end, A);
             Vec3 force;
             if (Tether != null && Pull > 0)
@@ -1108,6 +1120,36 @@ namespace RobotTwin.CoreSim.Mechanics
             Push(end.Body, force, end.World);
             if (a) Book.PullA += force * _coupleDt;
             else Book.PullB += force * _coupleDt;
+        }
+
+        /// <summary>
+        /// [enerji-momentum] What the assembly a wire lies inside gave the wire over the step (its plugs and its parts),
+        /// given back to it whole, at the wire's centre of mass, as a force over the step (on plug A's part: the assembly's
+        /// joints carry it to the rest).
+        /// </summary>
+        private void NetToFrame(Vec3 given, Vec3 moved, double dt)
+        {
+            Book.Internal = Internal;
+            if (!Internal || dt <= 0) return;
+            HandOver(given, moved, dt, FreeCentre());
+        }
+
+        /// <summary>
+        /// [enerji-momentum] The frame's push on the wire over the step, <paramref name="given"/>, back on the frame (plug A's
+        /// part) at <paramref name="at"/>, less the wire's own momentum change <paramref name="moved"/>: the frame takes the
+        /// wire's weight and what pushes the wire from outside, the wire keeps its inertia (<see cref="Books.Kept"/>). Its
+        /// inertia, the wire's mass times the frame's acceleration, came back a step late against a frame that answers within
+        /// it: on the mini drone, whose props spin past what its joints' soft step holds steady, it shook the motors (0.13 →
+        /// 0.51 m/s, its bodies' cost up by half and more; smoothed over 20 ms, later still and worse, 1.43 m/s). A wire is a
+        /// gram or two of a frame of tens.
+        /// </summary>
+        private void HandOver(Vec3 given, Vec3 moved, double dt, Vec3 at)
+        {
+            var take = moved - given;
+            Book.Kept -= moved;
+            if (take.LengthSquared == 0) return;
+            Push(A.Body!, take / dt, at);
+            Book.PullA += take;
         }
 
         private void Release(RopeEnd end, double force)
@@ -1485,8 +1527,8 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             BookContact(b, moved);   // [enerji-momentum]
-            if (_coupleDt > 0 && !b.IsStatic)
-                Push(b, moved * (-1.0 / (h * h) * (h / _coupleDt)), (_x[i] + _x[j]) * 0.5);   // [phys] reaction on the body (its frame's too)
+            if (_coupleDt > 0 && !b.IsStatic && !Inside(b))
+                Push(b, moved * (-1.0 / (h * h) * (h / _coupleDt)), (_x[i] + _x[j]) * 0.5);   // [phys] reaction on the body (its frame's: whole, NetToFrame)
             return true;
         }
 
@@ -1608,7 +1650,7 @@ namespace RobotTwin.CoreSim.Mechanics
             x = b.Position + b.Orientation.Rotate(stopped);
             _x[i] = x;
             if (_w[i] > 0) BookContact(b, (x - before) * (1.0 / _w[i]));   // [enerji-momentum]
-            if (_coupleDt > 0 && !b.IsStatic && _w[i] > 0)
+            if (_coupleDt > 0 && !b.IsStatic && _w[i] > 0 && !Inside(b))
                 Push(b, (before - x) * (1.0 / _w[i] / (h * h) * (h / _coupleDt)), x);
         }
 
@@ -1629,7 +1671,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (_w[i] > 0) BookContact(b, (x - before) * (1.0 / _w[i]));   // [enerji-momentum]
             // [phys] Newton's third law: the push that kept this bit of wire out of the body (and the friction that
             // dragged it along) pushes the body back, as an average force over the outer step.
-            if (_coupleDt > 0 && !b.IsStatic && _w[i] > 0)
+            if (_coupleDt > 0 && !b.IsStatic && _w[i] > 0 && !Inside(b))
                 Push(b, (before - x) * (1.0 / _w[i] / (h * h) * (h / _coupleDt)), x);
         }
 
@@ -1685,11 +1727,26 @@ namespace RobotTwin.CoreSim.Mechanics
             public Vec3 Carried;
 
             /// <summary>
+            /// [enerji-momentum] Of <see cref="Bodies"/>, the pushes of the parts of the assembly both plugs sit on (a wire
+            /// inside a welded or jointed frame): with its plugs' they come back to the assembly whole, not part by part.
+            /// </summary>
+            public Vec3 Inside;
+
+            /// <summary>Whether the wire lies inside one assembly (both plugs on it): its plugs' and its parts' pushes are its frame's, whole.</summary>
+            public bool Internal;
+
+            /// <summary>
+            /// The wire's own momentum change while it rode its frame (N·s, negative): its inertia stays the wire's, the frame
+            /// takes its weight and what pushes it from outside (<see cref="HandOver"/>). Bounded: the wire's momentum since.
+            /// </summary>
+            public Vec3 Kept;
+
+            /// <summary>
             /// The third law at each plug: what the wire took plus what the part took (zero when they are equal and opposite);
             /// a wire carried at rest inside a part takes its push through plug A's part.
             /// </summary>
-            public Vec3 GapA => PlugA + Carried + PullA;
-            public Vec3 GapB => PlugB + PullB;
+            public Vec3 GapA => Internal ? PlugA + PlugB + Inside + Carried + PullA + Kept : PlugA + Carried + PullA + Kept;
+            public Vec3 GapB => Internal ? Vec3.Zero : PlugB + PullB;
         }
 
         /// <summary>[enerji-momentum] The books since they were last opened.</summary>
@@ -1699,15 +1756,46 @@ namespace RobotTwin.CoreSim.Mechanics
         public void ResetBooks() => Book = new Books();
 
         // a substep's mass-weighted moves (kg·m) by source, booked as impulses (÷ h) at its end
-        private Vec3 _mxPinA, _mxPinB, _mxGround, _mxBodies, _mxFixed, _mxHeld;
+        private Vec3 _mxPinA, _mxPinB, _mxGround, _mxBodies, _mxFixed, _mxHeld, _mxInside;
 
         // [enerji-momentum] the plugs' push on the wire over the last step, as a force: given back to their parts
         private Vec3 _plugForceA, _plugForceB;
 
         private void BookContact(SceneBody b, Vec3 massMove)
         {
-            if (_coupleDt > 0 && !b.IsStatic) _mxBodies += massMove;
+            if (_coupleDt > 0 && !b.IsStatic)
+            {
+                _mxBodies += massMove;
+                if (Inside(b)) _mxInside += massMove;
+            }
             else _mxFixed += massMove;
+        }
+
+        /// <summary>[enerji-momentum] A part of the assembly the wire lies inside: its push on the wire goes back to the assembly whole.</summary>
+        private bool Inside(SceneBody b) => InternalTo != null && InternalTo.Contains(b);
+
+        /// <summary>
+        /// [enerji-momentum] Whether both plugs sit on the assembly the wire lies inside. Its plugs and the parts it lies on
+        /// push it part by part; given back part by part, each a step late against a wire that answers within the step, they
+        /// shook the parts on their joints (the mini drone's motors, 0.27 → 0.47 m/s, its bodies' cost doubled). The assembly
+        /// takes their sum instead, at the wire's centre of mass: its weight and what moved it, as one, the third law kept.
+        /// </summary>
+        private bool Internal => InternalTo != null && A.Attached && B.Attached && A.Body != null && B.Body != null
+                                 && !A.Body.IsStatic && InternalTo.Contains(A.Body) && InternalTo.Contains(B.Body);
+
+        /// <summary>The free particles' centre of mass (world).</summary>
+        private Vec3 FreeCentre()
+        {
+            var sum = Vec3.Zero;
+            double m = 0;
+            for (int i = 0; i < _w.Length; i++)
+            {
+                if (IsPinned(i) || _w[i] <= 0) continue;
+                sum += _x[i] * (1.0 / _w[i]);
+                m += 1.0 / _w[i];
+            }
+
+            return m > 0 ? sum / m : (A.World + B.World) * 0.5;
         }
 
         /// <summary>A pinned particle's constraint moved a free one by <paramref name="massMove"/> (kg·m): that end's plug pushed it.</summary>
