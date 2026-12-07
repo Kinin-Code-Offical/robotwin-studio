@@ -308,5 +308,37 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(made, 0, 300);   // was 3100
             Assert.All(pushes, p => Assert.True(p < 1e-5, "a microgram or two: under a thousandth of the wires' weight"));
         }
+
+        /// <summary>
+        /// [perf] The pushes between wires go with where they lie against each other: the mini drone carried along at 2 m/s, its
+        /// wires with it, keeps its kernels and its touching pieces' pushes (both were taken again at every step: the field
+        /// was most of the drone's step).
+        /// </summary>
+        [Fact]
+        public void WiresCarriedTogetherKeepTheirKernels()
+        {
+            var w = WorldCatalog.Build("mini-drone", PartLibrary.Default)!;
+            using var r = new WorldRunner(w, new RunnerOptions { Firmware = false, CableRopes = true });
+            var ph = r.Physics!;
+            ph.Scene.Gravity = Vec3.Zero;
+            ph.Scene.GroundEnabled = false;
+            r.Step(0.2);
+            int made = ph.FieldKernelsMade;
+            for (int i = 0; i < 500; i++)
+            {
+                foreach (var b in ph.Scene.Bodies.Where(b => !b.IsStatic))
+                {
+                    b.Velocity = new Vec3(2, 0, 0);
+                    b.AngularVelocity = Vec3.Zero;
+                }
+
+                r.Step(0.001);
+            }
+
+            made = ph.FieldKernelsMade - made;
+            var pushes = w.Cables.Select(c => ph.MagneticForceOnCable(c.Id).Length).ToList();
+            _out.WriteLine($"500 steps carried at 2 m/s: {made} kernels for {w.Cables.Count} wires; largest push {(pushes.Count > 0 ? pushes.Max() : 0):E2} N");
+            Assert.InRange(made, 0, 1200);   // 3993 before: every wire at every step
+        }
     }
 }

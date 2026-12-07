@@ -137,6 +137,13 @@ namespace RobotTwin.CoreSim.Sandbox
             public int[] Nearest = Array.Empty<int>();       // each piece's nearest kept source (−1: a magnet or coil)
             public Vec3[] Push = Array.Empty<Vec3>();        // each piece's kept push last step (N)
             public readonly List<(int Piece, int Source, int Segment)> Touch = new List<(int, int, int)>();
+
+            // [perf] each touching piece's push as it was last taken (its first entry in Touch, the push, the points it was
+            // taken at: the piece's ends, then each touching segment's, and its gap and length then)
+            public readonly List<int> TouchStart = new List<int>();
+            public readonly List<Vec3> TouchForce = new List<Vec3>();
+            public readonly List<Vec3[]> TouchAt = new List<Vec3[]>();
+            public readonly List<double> TouchScale = new List<double>();
             public double[] Reach = Array.Empty<double>();   // [source]: Σ of its near pieces' length / the cores' contact gap (folded in)
             public bool Made;
         }
@@ -357,7 +364,7 @@ namespace RobotTwin.CoreSim.Sandbox
                         body.AddTorque(-(moment - body.Position.Cross(force)));
                     }
 
-                    total += TouchPush(w, load);
+                    total += TouchPush(w, load, FieldFloor * w.Weight);
                 }
 
                 if (w.FeelsEarth)
@@ -382,61 +389,146 @@ namespace RobotTwin.CoreSim.Sandbox
         /// The push of the sources' pieces within <see cref="TouchReach"/> of a wire's pieces, as they lie now: each of its
         /// pieces split until its parts are as short as its gap from them, four Gauss points a part. Into
         /// <paramref name="load"/>; returns the total.
+        /// <para>
+        /// [perf] A piece's push is taken again only when it could have changed: it depends on where the piece and its
+        /// touching segments lie against each other, not on where they are (a drone's wires flying with it), and a move of
+        /// δ against each other changes it by at most about push × δ / gap (a turn of them all, push × δ / length). The
+        /// pieces are kept while those changes sum under a quarter of the wire's floor, the most changed taken first: the
+        /// rule the wire's kernel is kept by. Taken every step, the mini drone's eight wires spent 60 % of its time on it.
+        /// </para>
         /// </summary>
-        private static Vec3 TouchPush(FieldWire w, Vec3[] load)
+        private static Vec3 TouchPush(FieldWire w, Vec3[] load, double floor)
         {
             var k = w.Kernel;
             var pts = w.Link.Rope.Points;
+            if (k.TouchStart.Count == 0 && k.Touch.Count > 0)
+            {
+                for (int at = 0; at < k.Touch.Count;)
+                {
+                    int piece = k.Touch[at].Piece, end = at;
+                    while (end < k.Touch.Count && k.Touch[end].Piece == piece) end++;
+                    k.TouchStart.Add(at);
+                    k.TouchForce.Add(Vec3.Zero);
+                    k.TouchAt.Add(new Vec3[2 + 2 * (end - at)]);
+                    k.TouchScale.Add(double.NaN);   // not taken yet
+                    at = end;
+                }
+            }
+
+            int groups = k.TouchStart.Count;
+            var change = new double[groups];
+            double sum = 0;
+            bool fresh = false;
+            for (int g = 0; g < groups; g++)
+            {
+                if (double.IsNaN(k.TouchScale[g]))
+                {
+                    change[g] = double.PositiveInfinity;   // not taken yet: taken now
+                    fresh = true;
+                    continue;
+                }
+
+                int at = k.TouchStart[g], end = g + 1 < groups ? k.TouchStart[g + 1] : k.Touch.Count;
+                int piece = k.Touch[at].Piece;
+                var was = k.TouchAt[g];
+                var shift = pts[piece] - was[0];
+                double moved = (pts[piece + 1] - was[1] - shift).LengthSquared;
+                for (int x = at; x < end; x++)
+                {
+                    var src = k.Sources[k.Touch[x].Source].Link.Rope.Points;
+                    int j = k.Touch[x].Segment, slot = 2 + 2 * (x - at);
+                    moved = Math.Max(moved, Math.Max((src[j] - was[slot] - shift).LengthSquared, (src[j + 1] - was[slot + 1] - shift).LengthSquared));
+                }
+
+                // no more than it could push at all (each touching segment one straight pass with the cores touching) and
+                // what it pushed: the push cannot change by more than that, however its gap went
+                double most = k.TouchForce[g].Length;
+                double len = (pts[piece + 1] - pts[piece]).Length;
+                for (int x = at; x < end; x++)
+                {
+                    var o = k.Sources[k.Touch[x].Source];
+                    most += PassPush(w.Current, len, Math.Abs(o.Current), w.Core + o.Core);
+                }
+
+                change[g] = Math.Min(most, 2 * k.TouchForce[g].Length * Math.Sqrt(moved) / k.TouchScale[g]);
+                sum += change[g];
+            }
+
+            if (fresh || sum > 0.25 * floor)
+            {
+                // the most changed first, until what is kept could not have changed by more than a quarter of the floor
+                var order = new int[groups];
+                for (int g = 0; g < groups; g++) order[g] = g;
+                Array.Sort(order, (x, y) => change[y].CompareTo(change[x]) != 0 ? change[y].CompareTo(change[x]) : x.CompareTo(y));
+                foreach (int g in order)
+                {
+                    bool due = double.IsInfinity(change[g]);
+                    if (!due && sum <= 0.25 * floor) break;   // the rest stay as they were taken
+                    if (!due) sum -= change[g];
+                    TakeTouch(w, g);
+                }
+            }
+
             var total = Vec3.Zero;
-            int at = 0;
-            while (at < k.Touch.Count)
+            for (int g = 0; g < groups; g++)
+            {
+                int piece = k.Touch[k.TouchStart[g]].Piece;
+                var f = k.TouchForce[g];
+                load[piece] += f * 0.5;
+                load[piece + 1] += f * 0.5;
+                total += f;
+            }
+
+            return total;
+        }
+
+        /// <summary>A touching piece's push taken where it and its touching segments lie now (<see cref="TouchPush"/>).</summary>
+        private static void TakeTouch(FieldWire w, int group)
+        {
+            var k = w.Kernel;
+            var pts = w.Link.Rope.Points;
+            int at = k.TouchStart[group], end = group + 1 < k.TouchStart.Count ? k.TouchStart[group + 1] : k.Touch.Count;
             {
                 int piece = k.Touch[at].Piece;
-                int end = at;
-                while (end < k.Touch.Count && k.Touch[end].Piece == piece) end++;
                 var a = pts[piece];
                 var b = pts[piece + 1];
                 double len = (b - a).Length;
                 double gap = double.PositiveInfinity;
+                var was = k.TouchAt[group];
+                was[0] = a;
+                was[1] = b;
                 for (int x = at; x < end; x++)
                 {
                     var src = k.Sources[k.Touch[x].Source].Link.Rope.Points;
                     int j = k.Touch[x].Segment;
                     gap = Math.Min(gap, MagneticField.DistanceBetweenPieces(a, b, src[j], src[j + 1]));
+                    was[2 + 2 * (x - at)] = src[j];
+                    was[3 + 2 * (x - at)] = src[j + 1];
                 }
 
-                int parts = Parts(len, Math.Max(gap, w.Core));
-                var step = (b - a) / parts;
+                k.TouchScale[group] = Math.Max(w.Core, Math.Min(Math.Max(gap, w.Core), Math.Max(len, 1e-9)));
+                // [perf] each touching segment's field integrated along the piece in parts as short as its own gap from it
+                // (the fields add): one crossing segment split every one of up to seventeen others as finely as itself
                 var f = Vec3.Zero;
-                for (int p = 0; p < parts; p++)
+                for (int x = at; x < end; x++)
                 {
-                    var c = a + step * (p + 0.5);
-                    var sum = Vec3.Zero;
-                    for (int g = 0; g < 4; g++)
+                    var o = k.Sources[k.Touch[x].Source];
+                    var src = o.Link.Rope.Points;
+                    int j = k.Touch[x].Segment;
+                    int parts = Parts(len, Math.Max(MagneticField.DistanceBetweenPieces(a, b, src[j], src[j + 1]), w.Core));
+                    var step = (b - a) / parts;
+                    for (int p = 0; p < parts; p++)
                     {
-                        var q = c + step * (0.5 * MagneticField.GaussX[g]);
-                        var bq = Vec3.Zero;
-                        for (int x = at; x < end; x++)
-                        {
-                            var o = k.Sources[k.Touch[x].Source];
-                            var src = o.Link.Rope.Points;
-                            int j = k.Touch[x].Segment;
-                            bq += MagneticField.Segment(src[j], src[j + 1], o.Current, q, o.Core);
-                        }
-
-                        sum += bq * (0.5 * MagneticField.GaussW[g]);
+                        var c = a + step * (p + 0.5);
+                        var sum = Vec3.Zero;
+                        for (int g = 0; g < 4; g++)
+                            sum += MagneticField.Segment(src[j], src[j + 1], o.Current, c + step * (0.5 * MagneticField.GaussX[g]), o.Core) * (0.5 * MagneticField.GaussW[g]);
+                        f += step.Cross(sum) * w.Current;
                     }
-
-                    f += step.Cross(sum) * w.Current;
                 }
 
-                load[piece] += f * 0.5;
-                load[piece + 1] += f * 0.5;
-                total += f;
-                at = end;
+                k.TouchForce[group] = f;
             }
-
-            return total;
         }
 
         /// <summary>How many parts a piece <paramref name="len"/> long is split into for a source <paramref name="gap"/> away: none past its length, at most 64.</summary>
@@ -468,7 +560,18 @@ namespace RobotTwin.CoreSim.Sandbox
             if (pts.Count != k.Target.Length) return true;
             if (_movedOf.Length < k.Sources.Count) _movedOf = new double[k.Sources.Count * 2];
             double magnets = 0;
-            for (int s = 0; s < k.Sources.Count; s++) _movedOf[s] = Moved(k.SourcePoints[s], k.Sources[s].Link.Rope.Points);
+            // [perf] the pushes between wires go with where they lie against each other: a shift they all share (a drone's
+            // wires flying with it) changes none, so the moves are weighed less the wire's own mean shift. Made again at
+            // every step otherwise, the mini drone's eight wires spent a third of its time making kernels. With a magnet or a
+            // coil the moves are taken as they are (its twist is kept about where it stood).
+            var shift = Vec3.Zero;
+            if (k.Magnets.Count == 0)
+            {
+                for (int i = 0; i < pts.Count; i++) shift += pts[i] - k.Target[i];
+                shift /= pts.Count;
+            }
+
+            for (int s = 0; s < k.Sources.Count; s++) _movedOf[s] = Moved(k.SourcePoints[s], k.Sources[s].Link.Rope.Points, shift);
             for (int s = 0; s < k.Magnets.Count; s++)
             {
                 var m = k.Magnets[s];
@@ -498,7 +601,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
             for (int piece = 0; piece < k.Clear.Length; piece++)
             {
-                double own = Math.Max((pts[piece] - k.Target[piece]).Length, (pts[piece + 1] - k.Target[piece + 1]).Length);
+                double own = Math.Max((pts[piece] - k.Target[piece] - shift).Length, (pts[piece + 1] - k.Target[piece + 1] - shift).Length);
                 double moved = own + (k.Nearest[piece] >= 0 ? _movedOf[k.Nearest[piece]] : magnets);
                 double reach = own + Math.Max(most, magnets);
                 double room = k.Clear[piece] - moved;
@@ -516,11 +619,11 @@ namespace RobotTwin.CoreSim.Sandbox
             return false;
         }
 
-        private static double Moved(Vec3[] was, IReadOnlyList<Vec3> now)
+        private static double Moved(Vec3[] was, IReadOnlyList<Vec3> now, Vec3 shift)
         {
             if (was.Length != now.Count) return double.PositiveInfinity;
             double most = 0;
-            for (int i = 0; i < was.Length; i++) most = Math.Max(most, (now[i] - was[i]).LengthSquared);
+            for (int i = 0; i < was.Length; i++) most = Math.Max(most, (now[i] - was[i] - shift).LengthSquared);
             return Math.Sqrt(most);
         }
 
@@ -535,6 +638,7 @@ namespace RobotTwin.CoreSim.Sandbox
             System.Threading.Interlocked.Increment(ref _kernelsMade);
             double floor = FieldFloor * w.Weight;
             var k = w.Kernel;
+            var keptSources = new List<FieldWire>(k.Sources);
             k.Sources.Clear();
             k.Sources.AddRange(w.Near);
             k.Magnets.Clear();
@@ -544,6 +648,9 @@ namespace RobotTwin.CoreSim.Sandbox
             k.Point.Clear();
             k.SourcePoints.Clear();
             k.MagnetPoses.Clear();
+            // [perf] the touching pieces as they were: their pushes are kept if the same pieces touch the same segments of
+            // the same sources (the rest of the kernel moved on, they did not)
+            var touchWas = new List<(int Piece, int Source, int Segment)>(k.Touch);
             k.Touch.Clear();
             var pts = w.Link.Rope.Points;
             k.Target = new Vec3[pts.Count];
@@ -689,6 +796,17 @@ namespace RobotTwin.CoreSim.Sandbox
 
                 k.PerSheet.Add(per);
                 k.Moment.Add(moment);
+            }
+
+            bool same = touchWas.Count == k.Touch.Count && keptSources.Count == k.Sources.Count;
+            for (int i = 0; same && i < keptSources.Count; i++) same = ReferenceEquals(keptSources[i], k.Sources[i]);
+            for (int i = 0; same && i < touchWas.Count; i++) same = touchWas[i] == k.Touch[i];
+            if (!same)
+            {
+                k.TouchStart.Clear();
+                k.TouchForce.Clear();
+                k.TouchAt.Clear();
+                k.TouchScale.Clear();
             }
 
             k.Made = true;

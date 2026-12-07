@@ -1279,6 +1279,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             int count = Segments + 1;
             double r = Radius;
+            SweepBounds();
             for (int i = 0; i < count; i++)
             {
                 if (IsPinned(i)) continue;
@@ -1304,7 +1305,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     var b = _near[k];
                     if (Ignored(b, i)) continue;
-                    Sweep(b, ref x, i, h);
+                    Sweep(k, b, ref x, i, h);
                     if (!Beyond(k, x, r)) PushOut(b, ref x, i, h, 1.0);
                 }
 
@@ -1339,13 +1340,21 @@ namespace RobotTwin.CoreSim.Mechanics
                     var mid = (_x[i] + _x[j]) * 0.5;
                     double half = 0.5 * (_x[j] - _x[i]).Length;
                     if (Beyond(k, mid, r + half)) continue;
+                    // [perf] the segment's ends in the body's frame, once for all its pieces (again after one pushed them)
+                    var la = b.Orientation.InverseRotate(_x[i] - b.Position);
+                    var lb = b.Orientation.InverseRotate(_x[j] - b.Position);
                     if (b.Pieces is { Length: > 0 } pieces)
                     {
-                        foreach (var piece in pieces) SegmentContact(b, piece, i, j, pi, pj, h);
+                        foreach (var piece in pieces)
+                            if (SegmentContact(b, piece, i, j, pi, pj, h, la, lb))
+                            {
+                                la = b.Orientation.InverseRotate(_x[i] - b.Position);
+                                lb = b.Orientation.InverseRotate(_x[j] - b.Position);
+                            }
                     }
                     else
                     {
-                        SegmentContact(b, shape, i, j, pi, pj, h);
+                        SegmentContact(b, shape, i, j, pi, pj, h, la, lb);
                     }
                 }
             }
@@ -1356,22 +1365,21 @@ namespace RobotTwin.CoreSim.Mechanics
         /// separating axes of the solid's faces and of the segment crossed with its edges for polyhedra; the deepest point
         /// along the segment for round shapes. Applied to the segment's free particles; the body gets the reaction.
         /// </summary>
-        private void SegmentContact(SceneBody b, CollisionShape shape, int i, int j, bool pi, bool pj, double h)
+        /// <returns>Whether it pushed the segment.</returns>
+        private bool SegmentContact(SceneBody b, CollisionShape shape, int i, int j, bool pi, bool pj, double h, Vec3 la, Vec3 lb)
         {
             double r = Radius;
-            var la = b.Orientation.InverseRotate(_x[i] - b.Position);
-            var lb = b.Orientation.InverseRotate(_x[j] - b.Position);
             // Every point of the segment is within half its length of its middle: a solid farther than that (plus the
             // wire's radius) from the middle cannot touch it, which settles most pairs before the separating axes.
             double reach = 0.5 * (lb - la).Length + r;
-            if (shape.Kind != ShapeKind.Mesh && !shape.SignedDistance((la + lb) * 0.5, reach, out _, out _)) return;
+            if (shape.Kind != ShapeKind.Mesh && !shape.SignedDistance((la + lb) * 0.5, reach, out _, out _)) return false;
             Vec3 pushLocal;
             if (shape.Kind == ShapeKind.Box || shape.Kind == ShapeKind.ConvexHull || shape.Kind == ShapeKind.Points)
             {
-                if (shape.Planes.Length == 0 && shape.Kind != ShapeKind.Box) return;
+                if (shape.Planes.Length == 0 && shape.Kind != ShapeKind.Box) return false;
                 var d = lb - la;
                 double len = d.Length;
-                if (len < 1e-12) return;
+                if (len < 1e-12) return false;
                 var u = d / len;
                 double best = double.MaxValue;
                 var bestN = Vec3.Zero;
@@ -1425,22 +1433,22 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 if (shape.Kind == ShapeKind.Box)
                 {
-                    if (!Overlaps(Vec3.UnitX) || !Overlaps(Vec3.UnitY) || !Overlaps(Vec3.UnitZ)) return;
+                    if (!Overlaps(Vec3.UnitX) || !Overlaps(Vec3.UnitY) || !Overlaps(Vec3.UnitZ)) return false;
                 }
                 else
                 {
                     var planes = shape.Planes;
                     for (int k = 0; k < planes.Length; k++)
-                        if (!Overlaps(planes[k].Normal, k)) return;
+                        if (!Overlaps(planes[k].Normal, k)) return false;
                 }
 
-                if (!Overlaps(u.Cross(Vec3.UnitX)) || !Overlaps(u.Cross(Vec3.UnitY)) || !Overlaps(u.Cross(Vec3.UnitZ))) return;
+                if (!Overlaps(u.Cross(Vec3.UnitX)) || !Overlaps(u.Cross(Vec3.UnitY)) || !Overlaps(u.Cross(Vec3.UnitZ))) return false;
                 pushLocal = bestN * best;
             }
             else if (shape.Kind == ShapeKind.Mesh)
             {
                 var mid = (la + lb) * 0.5;
-                if (!shape.SignedDistance(mid, r, out double dm, out var nm) || dm >= r) return;
+                if (!shape.SignedDistance(mid, r, out double dm, out var nm) || dm >= r) return false;
                 pushLocal = nm * (r - dm);
             }
             else
@@ -1456,7 +1464,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 double tm = 0.5 * (a0 + a1);
-                if (!shape.SignedDistance(la + (lb - la) * tm, r, out double dr, out var nr) || dr >= r) return;
+                if (!shape.SignedDistance(la + (lb - la) * tm, r, out double dr, out var nr) || dr >= r) return false;
                 pushLocal = nr * (r - dr);
             }
 
@@ -1479,17 +1487,65 @@ namespace RobotTwin.CoreSim.Mechanics
             BookContact(b, moved);   // [enerji-momentum]
             if (_coupleDt > 0 && !b.IsStatic)
                 Push(b, moved * (-1.0 / (h * h) * (h / _coupleDt)), (_x[i] + _x[j]) * 0.5);   // [phys] reaction on the body (its frame's too)
+            return true;
         }
 
         /// <summary>[phys] Continuous collision again after the last length pass, which also moves particles.</summary>
         private void SweepAll(double h)
         {
+            SweepBounds();
             for (int i = 0; i < _x.Length; i++)
             {
                 if (IsPinned(i)) continue;
                 var x = _x[i];
-                foreach (var b in _near)
-                    if (!Ignored(b, i)) Sweep(b, ref x, i, h);
+                for (int k = 0; k < _near.Count; k++)
+                    if (!Ignored(_near[k], i)) Sweep(k, _near[k], ref x, i, h);
+            }
+        }
+
+        // [perf] each near body's pose at the substep's start (where it stood at the last pass, or where it stands), its
+        // sphere's middle then and now, how far its origin went and the most it turned (2·sin(θ/2))
+        private Vec3[] _swX0 = new Vec3[8], _swC0 = new Vec3[8], _swC1 = new Vec3[8];
+        private Quat[] _swQ0 = new Quat[8];
+        private double[] _swShift = new double[8], _swTurn = new double[8];
+
+        /// <summary>[perf] The near bodies' poses for <see cref="Sweep"/>, taken once a pass instead of at every node.</summary>
+        private void SweepBounds()
+        {
+            int n = _near.Count;
+            if (_swX0.Length < n)
+            {
+                int cap = 2 * n;
+                _swX0 = new Vec3[cap];
+                _swC0 = new Vec3[cap];
+                _swC1 = new Vec3[cap];
+                _swQ0 = new Quat[cap];
+                _swShift = new double[cap];
+                _swTurn = new double[cap];
+            }
+
+            for (int k = 0; k < n; k++)
+            {
+                var b = _near[k];
+                var mid = b.EffectiveShape!.LocalCentre;
+                Vec3 x1 = b.Position, x0 = x1;
+                Quat q1 = b.Orientation, q0 = q1;
+                if (_poses.TryGetValue(b, out var pose) && pose.Pass == _pass)
+                {
+                    x0 = pose.X;
+                    q0 = pose.Q;
+                }
+
+                _swX0[k] = x0;
+                _swQ0[k] = q0;
+                _swC0[k] = x0 + q0.Rotate(mid);
+                _swC1[k] = x1 + q1.Rotate(mid);
+                _swShift[k] = (x1 - x0).Length;
+                double dot = Math.Abs(q0.W * q1.W + q0.X * q1.X + q0.Y * q1.Y + q0.Z * q1.Z);
+                double n0 = q0.W * q0.W + q0.X * q0.X + q0.Y * q0.Y + q0.Z * q0.Z, n1 = q1.W * q1.W + q1.X * q1.X + q1.Y * q1.Y + q1.Z * q1.Z;
+                // |(I − R)·v| = 2·sin(θ/2)·|v|, sin(θ/2) = √(1 − cos²) for unit quaternions; a little over, never under
+                double c = dot / Math.Sqrt(n0 * n1);
+                _swTurn[k] = 2 * Math.Sqrt(Math.Max(0, 1 - c * c)) * 1.000001 + 1e-12;
             }
         }
 
@@ -1506,13 +1562,23 @@ namespace RobotTwin.CoreSim.Mechanics
         /// would then put the wire out on the far side. The move stops on the face it reached and keeps its slide along it;
         /// the push that stopped it acts back on the body.
         /// </summary>
-        private void Sweep(SceneBody b, ref Vec3 x, int i, double h)
+        private void Sweep(int k, SceneBody b, ref Vec3 x, int i, double h)
         {
             var shape = b.EffectiveShape!;
             var start = _p[i];
-            var ls = _poses.TryGetValue(b, out var pose) && pose.Pass == _pass
-                ? pose.Q.InverseRotate(start - pose.X)
-                : b.Orientation.InverseRotate(start - b.Position);
+            double reach = shape.LocalRadius + Radius;
+            {
+                // [perf] Settled in the world before the body's frame: the move seen from the body (ls → le below) is no
+                // longer than the wire's own move, the body's shift and its turn at the start's lever; every point of it
+                // is within half that of one end, and the ends lie |start − C₀| and |x − C₁| from the sphere's middle (a
+                // rotation keeps lengths). Both farther than the sphere and half the move: the test below would find the
+                // same, so it is not made (the drone's wires spent a third of their time turning points into its frame).
+                double move = (x - start).Length + _swShift[k] + _swTurn[k] * (start - _swX0[k]).Length;
+                double clear = reach * (1 + 1e-9) + 1e-12 + 0.5 * move;
+                if ((start - _swC0[k]).LengthSquared > clear * clear && (x - _swC1[k]).LengthSquared > clear * clear) return;
+            }
+
+            var ls = _swQ0[k].InverseRotate(start - _swX0[k]);
             var le = b.Orientation.InverseRotate(x - b.Position);
             var d = le - ls;
             double len = d.Length;
@@ -1520,7 +1586,6 @@ namespace RobotTwin.CoreSim.Mechanics
             // [perf] The sphere about the shape's own middle holds all of it (a mesh's too): a move that stays outside
             // that sphere cannot reach it.
             var mid = shape.LocalCentre;
-            double reach = shape.LocalRadius + Radius;
             double f = Math.Max(0, Math.Min(1, -(ls - mid).Dot(d) / (len * len)));
             if ((ls - mid + d * f).LengthSquared > reach * reach) return;
 
