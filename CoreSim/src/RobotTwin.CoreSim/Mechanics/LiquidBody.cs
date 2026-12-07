@@ -2175,6 +2175,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 "concrete" or "tile" => 40,
                 "rubber" => 100,
                 "ptfe" => 110,
+                "superhydrophobic" => 160,   // [sivi-yuzey-modeli] a lotus-like coating (silica nanoparticles in a fluoropolymer)
                 "carbon" or "fr4" => 75,
                 _ => 70
             };
