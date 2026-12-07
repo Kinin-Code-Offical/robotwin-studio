@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace RobotTwin.CoreSim.Analysis.Fem
 {
@@ -21,9 +23,18 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         private readonly double _kelvin;
         private readonly int _q;
         private readonly double[] _pointStress;
+        private readonly double[] _pointKelvin;
+        private readonly IReadOnlyList<(double Seconds, double Factor)>? _history;
 
-        public CreepFem(ElasticModel model, NortonBailey law, double[] force, bool[] fixedDof, double kelvin = double.NaN)
+        /// <summary>
+        /// [sunme] <paramref name="history"/>: the load's factor from each moment on (s, factor; 1 before the first), held until
+        /// the next. Where the model has a temperature field (<see cref="ElasticModel.NodeTemperature"/>, °C) each integration
+        /// point creeps at its element's temperature, else at <paramref name="kelvin"/>.
+        /// </summary>
+        public CreepFem(ElasticModel model, NortonBailey law, double[] force, bool[] fixedDof, double kelvin = double.NaN,
+            IReadOnlyList<(double Seconds, double Factor)>? history = null)
         {
+            _history = history?.OrderBy(h => h.Seconds).ToList();
             _model = model;
             _law = law;
             _force = force;
@@ -35,6 +46,20 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             Equivalent = new double[_q * ne];
             _pointStress = new double[6 * _q * ne];
             Stress = new double[6 * ne];
+            _pointKelvin = new double[_q * ne];
+            var temps = model.NodeTemperature;
+            for (int e = 0; e < ne; e++)
+            {
+                double k = kelvin;
+                if (temps != null)
+                {
+                    var el = model.Mesh.Elements[e];
+                    k = (temps[el[0]] + temps[el[1]] + temps[el[2]] + temps[el[3]]) / 4 + 273.15;
+                }
+
+                for (int q = 0; q < _q; q++) _pointKelvin[_q * e + q] = k;
+            }
+
             model.InitialStrain = CreepStrain;
             SolveNow();
         }
@@ -66,9 +91,35 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             return Math.Sqrt(0.5 * (a * a + b * b + c * c) + 3 * (s[o + 3] * s[o + 3] + s[o + 4] * s[o + 4] + s[o + 5] * s[o + 5]));
         }
 
+        /// <summary>[sunme] The load's factor at a moment (s).</summary>
+        public double FactorAt(double seconds)
+        {
+            double factor = 1;
+            if (_history == null) return factor;
+            foreach (var (s, k) in _history)
+            {
+                if (s > seconds + 1e-9) break;
+                factor = k;
+            }
+
+            return factor;
+        }
+
+        /// <summary>The next moment the load changes after <paramref name="seconds"/>, or ∞.</summary>
+        private double NextChange(double seconds)
+        {
+            if (_history == null) return double.PositiveInfinity;
+            foreach (var (s, _) in _history)
+                if (s > seconds + 1e-9) return s;
+            return double.PositiveInfinity;
+        }
+
         private void SolveNow()
         {
             var f = (double[])_force.Clone();
+            double factor = FactorAt(Time);
+            if (factor != 1)
+                for (int i = 0; i < f.Length; i++) f[i] *= factor;
             _model.AddInitialStrainLoad(f);
             Solution = _model.Solve(f, _fixed);
             Displacement = Solution.Displacement;
@@ -105,14 +156,14 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             var next = new double[np];
             while (left > 1e-12 * duration)
             {
-                double dt = left;
+                double dt = Math.Min(left, Math.Max(1e-9, NextChange(Time) - Time));   // [sunme] not past a change of the load
                 for (int tries = 0; tries < 60; tries++)
                 {
                     double worst = 0;
                     for (int p = 0; p < np; p++)
                     {
                         double vm = VonMises(_pointStress, 6 * p);
-                        next[p] = vm > 0 ? _law.Step(Equivalent[p], vm, dt, _kelvin) : Equivalent[p];
+                        next[p] = vm > 0 ? _law.Step(Equivalent[p], vm, dt, _pointKelvin[p]) : Equivalent[p];
                         if (vm > 0) worst = Math.Max(worst, (next[p] - Equivalent[p]) / (vm / modulus));
                     }
 
@@ -132,8 +183,8 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     Equivalent[p] = next[p];
                 }
 
+                Time += dt;   // [sunme] the load of the moment reached, then solved
                 SolveNow();
-                Time += dt;
                 left -= dt;
                 Steps++;
             }

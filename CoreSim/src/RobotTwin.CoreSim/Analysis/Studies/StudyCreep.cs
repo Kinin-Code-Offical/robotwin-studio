@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using RobotTwin.CoreSim.Analysis.Fem;
 
 namespace RobotTwin.CoreSim.Analysis.Studies
@@ -50,6 +51,12 @@ namespace RobotTwin.CoreSim.Analysis.Studies
 
         public double Seconds => Hours * 3600;
 
+        /// <summary>
+        /// [sunme] The load over time: its factor from each hour on (h, factor), held until the next; 1 before the first. Null:
+        /// the load held as it is.
+        /// </summary>
+        public System.Collections.Generic.List<(double Hours, double Factor)>? LoadHistory { get; set; }
+
         /// <summary>A study's law from a material's measured one (<see cref="StructuralMaterial.Creep"/>); null when it has none.</summary>
         public static StudyCreep? From(StructuralMaterial material) => material.Creep is { } law
             ? new StudyCreep { A = law.A, N = law.N, M = law.M, ActivationEnergy = law.ActivationEnergy, ReferenceCelsius = double.IsFinite(law.ReferenceK) ? law.ReferenceK - ZeroCelsius : (double?)null }
@@ -66,9 +73,15 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             else if (c.ActivationEnergy > 0 && c.ReferenceCelsius == null) list.Add("Sünmede referans sıcaklığı yok.");
             if (!(c.Hours > 0) || !double.IsFinite(c.Hours)) list.Add("Sünme süresi yok.");
             if (!(c.Celsius > -ZeroCelsius) || !double.IsFinite(c.Celsius)) list.Add("Sünme sıcaklığı geçersiz.");
+            if (c.LoadHistory != null && c.LoadHistory.Any(h => !(h.Hours >= 0) || !double.IsFinite(h.Hours) || !double.IsFinite(h.Factor))) list.Add("Sünme yük tablosunda geçersiz bir satır var.");
             return list.ToArray();
         }
 
-        public StudyCreep Clone() => (StudyCreep)MemberwiseClone();
+        public StudyCreep Clone()
+        {
+            var c = (StudyCreep)MemberwiseClone();
+            c.LoadHistory = LoadHistory?.ToList();
+            return c;
+        }
     }
 }

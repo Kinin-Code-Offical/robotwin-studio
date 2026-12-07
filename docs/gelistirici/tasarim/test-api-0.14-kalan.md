@@ -127,6 +127,8 @@ testlerde kesilen çatlakla. Parça çalışmasında çatlak yok; malzemede kır
 
 ## 5. Sünmenin kalanı (sunme) {#k-sunme}
 
+**Durum (7 Aralık): sıcaklık alanı ve zamanla değişen yük yapıldı.** Parça çalışmasında sıcaklık yüzleri sünmede de olur: her integrasyon noktası elemanının sıcaklığında sünme yasasının Arrhenius katsayısıyla süner (`CreepFem`, `ElasticModel.NodeTemperature`). Yük çarpanı tablosu (saat, çarpan; her çarpan bir sonrakine dek kalır, ilkinden önce 1): adımlar tablonun değişim anlarını aşmaz, çözüm değişimden sonraki yükle yapılır (`StudyCreep.LoadHistory`). API: `part.creep`'e `load_history` ve `temperatures`. Doğrulama (`ApiCreepHistoryTests`): 50 saat çekilip bırakılan PLA çubuğun sünme gerinimi 100. saatte 50. saatteki kapalı biçimde (2,8284·10⁻⁴), gerilmesi sıfır, elastik uzaması geri döner (%5 içinde; kenet ucunun daralmasını tutar); iki ucu 60 °C'de tutulan çubuk Arrhenius katsayısıyla (×4,383) kapalı biçimin ve düzgün 60 °C koşusunun aynısı (1,7533·10⁻³). Kalan: sünmeyle yorulma, viskoelastik çalışma, ölçülmüş PLA/ABS/PETG verisi.
+
 - **Sıcaklık alanıyla sünme.** Parça çalışmasında sıcaklık yüzleri sünmede de olur; her nokta kendi sıcaklığında sünme
   yasasını kullanır (Arrhenius). Panelde mevcut sıcaklık bileşeni sünmede de açılır.
 - **Zamanla değişen yük.** Sünme çalışmasında yük çarpanı tablosu (saat, çarpan), yazılabilir.

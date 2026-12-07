@@ -16,7 +16,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddPartCreepMethods()
         {
-            Add("part.creep", "{object?, fixed, load, force[x,y,z] N, material?, element_size?, A, n, m?=0, units?=MPa-h|SI, q? kJ/mol, reference_c?, celsius?=20, hours, frames?=20, probe?[x,y,z] mm, field?=displacement|stress|creep_strain, at? h} → {times h, probe mm, displacement mm, stress MPa, creep_strain, max{displacement, stress, creep_strain}, notes, field?{name, at, nodes mm, values}}", p =>
+            Add("part.creep", "{object?, fixed, load, force[x,y,z] N, material?, element_size?, A, n, m?=0, units?=MPa-h|SI, q? kJ/mol, reference_c?, celsius?=20, hours, frames?=20, load_history?: [[h, factor]…], temperatures?: [{faces, celsius}], probe?[x,y,z] mm, field?=displacement|stress|creep_strain, at? h} → {times h, probe mm, displacement mm, stress MPa, creep_strain, max{displacement, stress, creep_strain}, notes, field?{name, at, nodes mm, values}}", p =>
             {
                 var doc = ModelDraft;
                 var o = J.Str(p, "object") is { } key ? FindModelObject(doc, key)
@@ -39,6 +39,35 @@ namespace RobotTwin.CoreSim.Automation
                 study.Fixtures.Add(new StudyFixture { Faces = fixedFaces });
                 var dir = force.Normalized();
                 study.Loads.Add(new StudyLoad { Faces = loadFaces, Kind = StudyLoad.Force, Magnitude = force.Length, X = dir.X, Y = dir.Y, Z = dir.Z });
+                // [sunme] the load over time, and a temperature field from faces held at temperatures
+                if (J.Get(p, "load_history") is { } hist)
+                {
+                    if (!(hist is JsonArray rows)) throw ApiException.BadParam("load_history", "[[hours, factor]…]");
+                    law.LoadHistory = new System.Collections.Generic.List<(double, double)>();
+                    for (int i = 0; i < rows.Count; i++)
+                    {
+                        if (!(rows[i] is JsonArray row) || row.Count != 2 || !(row[0] is JsonValue hv && hv.TryGetValue(out double h)) || !(row[1] is JsonValue kv && kv.TryGetValue(out double k)) || !(h >= 0) || !double.IsFinite(k))
+                            throw ApiException.BadParam("load_history[" + i + "]", "[hours ≥ 0, factor]");
+                        law.LoadHistory.Add((h, k));
+                    }
+                }
+
+                if (J.Get(p, "temperatures") is { } temps)
+                {
+                    if (!(temps is JsonArray list)) throw ApiException.BadParam("temperatures", "[{faces, celsius}]");
+                    for (int i = 0; i < list.Count; i++)
+                    {
+                        if (!(list[i] is JsonObject t)) throw ApiException.BadParam("temperatures[" + i + "]", "{faces, celsius}");
+                        study.Temperatures.Add(new StudyTemperature
+                        {
+                            Faces = Faces(mesh, J.Get(t, "faces"), "temperatures[" + i + "].faces"),
+                            Celsius = J.Num(t, "celsius", -StudyCreep.ZeroCelsius + 1e-6, 5000) ?? throw ApiException.BadParam("temperatures[" + i + "].celsius", "°C")
+                        });
+                    }
+
+                    study.StressFreeTemperature = law.Celsius;
+                }
+
                 var check = PartStudyRunner.Check(mesh, study);
                 if (!check.Ready) throw ApiException.BadParam("fixed", check.Errors[0]);
                 var r = PartStudyRunner.Run(mesh, study);

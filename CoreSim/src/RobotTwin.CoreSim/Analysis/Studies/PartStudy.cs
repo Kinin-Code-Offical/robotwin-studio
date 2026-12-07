@@ -430,7 +430,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             if (study.Supports.Any(u => u.Stiffness <= 0)) c.Errors.Add("Bir esnek mesnedin yatak katsayısı sıfır.");
             bool linear = study.Kind is PartStudy.Static or PartStudy.Frequency or PartStudy.Transient && !(study.Kind == PartStudy.Static && study.LargeDisplacement);
             if (study.Supports.Count > 0 && !linear) c.Errors.Add("Esnek mesnet yalnız statik (küçük yer değiştirme), frekans ve geçici analizde.");
-            if (study.Temperatures.Count > 0 && !(study.Kind == PartStudy.Static && !study.LargeDisplacement)) c.Errors.Add("Sıcaklık yalnız statik (küçük yer değiştirme) analizde.");
+            if (study.Temperatures.Count > 0 && !(study.Kind == PartStudy.Static && !study.LargeDisplacement) && study.Kind != PartStudy.Creep) c.Errors.Add("Sıcaklık yalnız statik (küçük yer değiştirme) analizde ve sünmede.");
             if (study.Loads.Count == 0 && !study.Gravity && study.Temperatures.Count == 0) c.Errors.Add("Yük yok: bir kuvvet, basınç ya da yerçekimi ekleyin.");
             if (study.Kind == PartStudy.Creep)
             {
@@ -580,7 +580,8 @@ namespace RobotTwin.CoreSim.Analysis.Studies
                 foreach (int n in el)
                     touching[n]++;
 
-            var creep = new CreepFem(model, c.Law(), force, model.Fixed, c.Kelvin);
+            // [sunme] the load over time (h → s), each point at its own temperature where the study has a temperature field
+            var creep = new CreepFem(model, c.Law(), force, model.Fixed, c.Kelvin, c.LoadHistory?.Select(h => (h.Hours * 3600, h.Factor)).ToList());
             try
             {
                 var times = new List<double>();
@@ -637,7 +638,9 @@ namespace RobotTwin.CoreSim.Analysis.Studies
                 result.MinSafetyFactor = result.MaxVonMises > 0 ? result.Yield / result.MaxVonMises : double.PositiveInfinity;
                 result.MaxCreepStrain = result.CreepStrain[result.CreepStrain.Count - 1].Max();
                 result.WatchNode = Enumerable.Range(0, nn).OrderByDescending(n => result.DisplacementAt(n)).First();
-                result.Assumptions.Add("Norton–Bailey sünmesi (şekil değiştirme pekleşmesi, von Mises gerilmesiyle, Prandtl–Reuss yönünde); yükler t = 0'da konur ve sabit kalır; parça her yerde aynı sıcaklıkta ve o sıcaklıkta gerilmesizdir.");
+                result.Assumptions.Add("Norton–Bailey sünmesi (şekil değiştirme pekleşmesi, von Mises gerilmesiyle, Prandtl–Reuss yönünde); "
+                    + (c.LoadHistory is { Count: > 0 } ? "yükler tablodaki çarpanlarla değişir, her çarpan bir sonrakine dek kalır; " : "yükler t = 0'da konur ve sabit kalır; ")
+                    + (study.Temperatures.Count > 0 ? "her nokta sıcaklık alanındaki kendi sıcaklığında sünmeye girer (Arrhenius)." : "parça her yerde aynı sıcaklıkta ve o sıcaklıkta gerilmesizdir."));
                 if (stopped)
                     result.Notes.Add(string.Format(CultureInfo.CurrentCulture, "Sünme {0} adımda durdu: {1:0.##} saate gelindi.", creep.Steps, creep.Time / 3600));
             }
