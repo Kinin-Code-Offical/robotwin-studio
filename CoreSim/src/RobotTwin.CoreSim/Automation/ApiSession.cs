@@ -463,7 +463,7 @@ namespace RobotTwin.CoreSim.Automation
             });
 
             // ---------------------------------------------------------------- loading
-            Add("world.load", "{path | example | world_json | project_data, world?, seed?, firmware?, start?: rest|steady, max_step?, rel_tol?, damage?, geometry?, environment?, arena?, sensors?[], cable_ropes?, network?} → describe", p =>
+            Add("world.load", "{path | example | world_json | project_data, world?, seed?, firmware?, start?: rest|steady, max_step?, rel_tol?, damage?, geometry?, environment?, arena?, sensors?[], cable_ropes?, network?, isolate_scripts?} → describe", p =>
             {
                 Load(p ?? new JsonObject());
                 Fresh();
@@ -954,6 +954,7 @@ namespace RobotTwin.CoreSim.Automation
                 RelTol = J.Num(p, "rel_tol", 1e-9, 0.5) ?? 1e-3,
                 EnableDamage = J.Bool(p, "damage", true),
                 Fast = FastMode(p) ?? false,   // [h13]
+                IsolateScripts = J.Get(p, "isolate_scripts") != null ? J.Bool(p, "isolate_scripts", false) : (bool?)null,   // [e-ayri-surec]
                 Esp32Builder = _host.Esp32Builder,
                 Rp2040Builder = _host.Rp2040Builder,
                 AvrBuilder = _host.AvrBuilder

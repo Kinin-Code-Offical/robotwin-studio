@@ -21,6 +21,13 @@ namespace RobotTwin.CoreSim.Sdk
 
         public long Seed { get; }
 
+        /// <summary>[e-ayri-surec] The stream's place, carried to and from the scripts' process so a script draws there what it would here.</summary>
+        internal (ulong State, double Spare, bool HasSpare) State
+        {
+            get => (_state, _spare, _hasSpare);
+            set => (_state, _spare, _hasSpare) = value;
+        }
+
         /// <summary>A new generator whose stream depends on this seed and a label (one stream per behaviour/axis).</summary>
         public static SdkRandom Derive(long seed, string label)
         {

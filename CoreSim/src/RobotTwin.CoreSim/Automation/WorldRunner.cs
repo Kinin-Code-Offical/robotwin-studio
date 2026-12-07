@@ -131,7 +131,8 @@ namespace RobotTwin.CoreSim.Automation
             AttachFirmware();
             try
             {
-                Physics = WorldPhysics.Build(World, Geometry.GeometryOf, Circuit, Options.Liquid);
+                using (RobotTwin.CoreSim.Sdk.WorldSdkRuntime.IsolationScope(Options.IsolateScripts))   // [e-ayri-surec]
+                    Physics = WorldPhysics.Build(World, Geometry.GeometryOf, Circuit, Options.Liquid);
                 Physics.Fast = Options.Fast;   // [h13]
                 // [route] With the app's pin positions (a baked geometry file) the cables are the same physical ropes as in
                 // the app: routed, laid, settled, colliding and pulling on their plugs.
@@ -297,6 +298,7 @@ namespace RobotTwin.CoreSim.Automation
             Radio = null;
             Sensing = null;
             Physics?.EndRun();   // [e-toprak] the ground is the document's again
+            Physics?.Sdk?.ReleaseScripts();   // [e-ayri-surec] the scripts' process ends with the run
             if (World.Terrain is { } ground) ground.Run = null;
             Physics = null;
             Circuit = null;
@@ -498,6 +500,11 @@ namespace RobotTwin.CoreSim.Automation
                 if (m.Fault) AddFault(new RunnerEvent(m.Time, m.ObjectId, RunnerEventKind.Failure, m.Text) { Area = FaultArea.Machine, Code = m.Code, English = m.English }, World.Find(m.ObjectId) != null ? m.ObjectId : string.Empty);
                 else AddEvent(new RunnerEvent(m.Time, m.ObjectId, RunnerEventKind.Info, m.Text) { Code = m.Code, English = m.English });
             }
+
+            // [e-ayri-surec] the behaviours' events that carry a code (the scripts' process that could not be had)
+            if (Physics.Sdk is { } sdk && sdk.HasCodedEvents)
+                foreach (var se in sdk.DrainCodedEvents())
+                    AddEvent(new RunnerEvent(se.Time, se.Source, se.Level == RobotTwin.CoreSim.Sdk.SdkEventLevel.Error ? RunnerEventKind.Warning : RunnerEventKind.Info, se.Message) { Code = se.Code, English = se.English });
 
             foreach (var pe in Physics.DrainEvents())
             {

@@ -30,6 +30,9 @@ namespace RobotTwin.CoreSim
         public const string BearingOverloaded = "bearing_overloaded";
         public const string GearToothFatigue = "gear_tooth_fatigue";
         public const string FlexFatigue = "flex_fatigue";
+
+        /// <summary>[e-ayri-surec] A world's C# scripts were to run in their own process, which could not be had: they do not run.</summary>
+        public const string ScriptIsolationFailed = "script_isolation_failed";
         public const string BoltLoose = "bolt_loose";
         public const string ClothTorn = "cloth_torn";
         public const string PropellerCavitating = "propeller_cavitating";

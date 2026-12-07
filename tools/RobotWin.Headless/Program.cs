@@ -62,6 +62,13 @@ The API reads and writes files only inside --workdir (default: the current folde
                 return RobotTwin.CoreSim.Fmi.FmuSandboxHost.Serve(Console.In, Console.Out);
             }
 
+            // [e-ayri-surec] the world's C# scripts in a process of their own: their calls on standard input, what they do on standard output
+            if (Flag("--script-sandbox"))
+            {
+                if (Flag("--low") && !RobotTwin.CoreSim.Fmi.SandboxSecurity.LowerSelf()) Console.Error.WriteLine("could not lower the process's integrity");
+                return RobotTwin.CoreSim.Sdk.Scripting.ScriptSandboxHost.Serve(Console.In, Console.Out);
+            }
+
             // [d16-9] git: a project, world or render as stable text (textconv), and what changed between two versions
             if (Arg("--textconv") is { } converted)
             {

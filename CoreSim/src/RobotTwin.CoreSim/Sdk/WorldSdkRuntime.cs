@@ -26,7 +26,19 @@ namespace RobotTwin.CoreSim.Sdk
             Source = source;
             Message = message;
             Level = level;
+            Code = null;
+            English = null;
         }
+
+        /// <summary>[e-ayri-surec] An event with its lasting code and its English text (for the API and the app's log).</summary>
+        public SdkEvent(double time, string source, string message, SdkEventLevel level, string code, string english) : this(time, source, message, level)
+        {
+            Code = code;
+            English = english;
+        }
+
+        public string? Code { get; }
+        public string? English { get; }
 
         public double Time { get; }
         public string Source { get; }
@@ -86,6 +98,72 @@ namespace RobotTwin.CoreSim.Sdk
     {
         /// <summary>Errors after which a behaviour or field is switched off for the rest of the run.</summary>
         public const int MaxErrors = 3;
+
+        /// <summary>
+        /// [e-ayri-surec] C# scripts run in a process of their own (<see cref="Scripting.ScriptSandbox"/>): the app sets it for a
+        /// world whose scripts are not trusted. Where that process cannot be had, the scripts do not run and the runtime says why
+        /// (<see cref="EventCodes.ScriptIsolationFailed"/>). Plugins and built-in behaviours run here as before.
+        /// </summary>
+        public static volatile bool ScriptsOutOfProcess;
+
+        [ThreadStatic]
+        private static bool? _isolateHere;
+
+        /// <summary>[e-ayri-surec] The worlds built on this thread until the scope ends run their scripts apart (true) or here (false), whatever <see cref="ScriptsOutOfProcess"/> says.</summary>
+        public static IDisposable IsolationScope(bool? isolate)
+        {
+            var before = _isolateHere;
+            _isolateHere = isolate ?? before;
+            return new Restore(() => _isolateHere = before);
+        }
+
+        private sealed class Restore : IDisposable
+        {
+            private Action? _undo;
+
+            public Restore(Action undo) => _undo = undo;
+
+            public void Dispose()
+            {
+                _undo?.Invoke();
+                _undo = null;
+            }
+        }
+
+        /// <summary>[e-ayri-surec] Whether this world's scripts run in their own process.</summary>
+        public bool IsolateScripts { get; } = _isolateHere ?? ScriptsOutOfProcess;
+
+        private Scripting.ScriptSandbox? _sandbox;
+        private bool _sandboxFailed;
+
+        /// <summary>[e-ayri-surec] The scripts' process (made at the first script); null when it could not be had.</summary>
+        public Scripting.ScriptSandbox? Sandbox => _sandbox;
+
+        private Scripting.ScriptSandbox? ScriptBox(string label)
+        {
+            if (_sandbox != null && _sandbox.Alive) return _sandbox;
+            if (_sandboxFailed) return null;
+            try
+            {
+                _sandbox = new Scripting.ScriptSandbox();
+                return _sandbox;
+            }
+            catch (Exception ex) when (ex is System.IO.FileNotFoundException || ex is InvalidOperationException || ex is System.ComponentModel.Win32Exception || ex is Scripting.ScriptSandboxException || ex is System.IO.IOException)
+            {
+                _sandboxFailed = true;
+                if (_events.Count < 500)
+                    _events.Add(new SdkEvent(Time, label, "Betikler korumalı süreçte çalıştırılamadı, bu yüzden çalışmıyor: " + ex.Message, SdkEventLevel.Error,
+                        EventCodes.ScriptIsolationFailed, "The scripts could not be run in their protected process, so they do not run: " + ex.Message));
+                return null;
+            }
+        }
+
+        /// <summary>[e-ayri-surec] The scripts' process stopped (when the run ends; the behaviours' OnStop is not called).</summary>
+        public void ReleaseScripts()
+        {
+            _sandbox?.Dispose();
+            _sandbox = null;
+        }
 
         /// <summary>Registry used when <see cref="Attach"/> is not given one (hosts may replace it).</summary>
         public static Func<BehaviorRegistry> DefaultRegistry { get; set; } = () => BehaviorRegistry.Shared;
@@ -156,6 +234,17 @@ namespace RobotTwin.CoreSim.Sdk
         public bool HasWind => !Wind.IsCalm || _windSources.Count > 0;
 
         public IReadOnlyList<SdkRunnerStatus> Status => _runners.Select(r => r.Snapshot()).Concat(_windSources.Select(w => w.Snapshot())).ToList();
+
+        /// <summary>[e-ayri-surec] Whether an event with a code waits (the headless runner passes those on, and leaves the rest to the app).</summary>
+        public bool HasCodedEvents => _events.Any(e => e.Code != null);
+
+        /// <summary>[e-ayri-surec] The events with a code, taken out; the others stay for <see cref="DrainEvents"/>.</summary>
+        public List<SdkEvent> DrainCodedEvents()
+        {
+            var coded = _events.Where(e => e.Code != null).ToList();
+            _events.RemoveAll(e => e.Code != null);
+            return coded;
+        }
 
         public List<SdkEvent> DrainEvents()
         {
@@ -404,7 +493,15 @@ namespace RobotTwin.CoreSim.Sdk
                 if (!PluginEnabled(info.Key, label)) continue;
                 try
                 {
-                    var instance = (IWorldBehavior)BehaviorRegistry.Create(info, a.Parameters, w => Report(label, w, SdkEventLevel.Warning));
+                    IWorldBehavior instance;
+                    if (IsolateScripts && info.PluginId == BehaviorRegistry.ScriptId)
+                    {
+                        // [e-ayri-surec] made and run in the scripts' process; none at all when that cannot be had
+                        if (ScriptBox(label) is not { } box) continue;
+                        var (id, after) = box.Create(info.Type, a.Parameters);
+                        instance = new Scripting.RemoteBehavior(box, id, after);
+                    }
+                    else instance = (IWorldBehavior)BehaviorRegistry.Create(info, a.Parameters, w => Report(label, w, SdkEventLevel.Warning));
                     _runners.Add(new BehaviorRunner(this, a, label, info.PluginId == BehaviorRegistry.ScriptId ? "Betik" : info.PluginId == BehaviorRegistry.BuiltinId ? "Hazır" : "Eklenti", self, instance));
                 }
                 catch (Exception ex)
@@ -519,6 +616,7 @@ namespace RobotTwin.CoreSim.Sdk
             _stopped = true;
             if (_started) foreach (var r in _runners) r.Stop();
             Scene.WindProvider = null;
+            ReleaseScripts();
         }
 
         // ================================================================ wind

@@ -144,6 +144,9 @@ namespace RobotTwin.CoreSim.Automation
         /// </summary>
         public bool Fast { get; set; }
 
+        /// <summary>[e-ayri-surec] The world's C# scripts run in a process of their own (null: as WorldSdkRuntime.ScriptsOutOfProcess says).</summary>
+        public bool? IsolateScripts { get; set; }
+
         /// <summary>[liquid] How finely liquids are solved (the live view's settings by default).</summary>
         public Sandbox.WorldPhysics.LiquidQuality Liquid { get; set; } = Sandbox.WorldPhysics.LiquidQuality.Live;
 
