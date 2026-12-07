@@ -784,7 +784,9 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             if (!(ReferenceEquals(_factorOf, k) && Same(_factorFixed, fixedDof)))
             {
                 _factor = null;
-                if (ReferenceEquals(_seenOf, k) && Same(_seenFixed, fixedDof))
+                // a second solve with these factors them; so does a first whose factoring costs less than the conjugate
+                // gradients would (a slender part: 61 000 unknowns factored and solved in 1.9 s against 4.3 s of CG)
+                if (ReferenceEquals(_seenOf, k) && Same(_seenFixed, fixedDof) || FactorPays(k, fixedDof))
                 {
                     _factor = SkylineCholesky.TryFactor(k, fixedDof, cancel);
                     _factorOf = k;
@@ -808,6 +810,25 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             RecoverStress(sol);
             return sol;
         }
+
+        /// <summary>
+        /// [f-render-hiz-2] Whether factoring K costs less than the conjugate gradients it saves: its multiply–adds against
+        /// <see cref="CgIterationsWeighed"/> iterations of about two per nonzero each, its envelope within the memory allowed.
+        /// A part a few elements thick factors (its envelope narrow); a block does not (its envelope fills in).
+        /// </summary>
+        private static bool FactorPays(SparseMatrix k, bool[] fixedDof)
+        {
+            if (SkylineCholesky.Cost(k, fixedDof) is not { } cost || cost.Entries > SkylineCholesky.MaxEntries) return false;
+            return cost.MultiplyAdds < CgIterationsWeighed * 2.0 * k.NonZeros;
+        }
+
+        /// <summary>
+        /// [f-render-hiz-2] The conjugate-gradient iterations a factorization is weighed against. Measured on a 200 × 20 × 20 mm
+        /// bar (61 000 unknowns): CG took 2467 iterations, 1.7 ms each; the factorization 1.35·10¹⁰ multiply–adds (1413 such
+        /// iterations' worth, vectorised and in order) took 1.9 s. Thin parts, whose envelope is narrow, are the ones CG
+        /// iterates long on.
+        /// </summary>
+        public const double CgIterationsWeighed = 2000;
 
         private static bool Same(bool[]? a, bool[] b)
         {

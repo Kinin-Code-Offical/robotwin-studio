@@ -50,6 +50,36 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
         /// </summary>
         public static SkylineCholesky? TryFactor(SparseMatrix a, bool[]? fixedDof = null, CancellationToken cancel = default)
         {
+            if (Plan(a, fixedDof) is not { } plan) return null;
+            var (order, first, start, position) = plan;
+            int n = order.Count;
+            if (start[n] > MaxEntries) return null;
+            return Factor(a, order, first, start, position, cancel);
+        }
+
+        /// <summary>
+        /// [f-render-hiz-2] The factorization's cost before doing it: its envelope's entries and its multiply–adds (each row's
+        /// inner products over the rows it overlaps, about Σ hᵢ²/2 for a row hᵢ wide), from the same ordering; null for a
+        /// matrix it cannot plan. A caller weighs it against an iterative solve's (an iteration about 2·nonzeros).
+        /// </summary>
+        public static (long Entries, double MultiplyAdds)? Cost(SparseMatrix a, bool[]? fixedDof = null)
+        {
+            if (Plan(a, fixedDof) is not { } plan) return null;
+            var (order, first, _, _) = plan;
+            double flops = 0;
+            long entries = 0;
+            for (int i = 0; i < order.Count; i++)
+            {
+                double h = i - first[i];
+                entries += (long)h + 1;
+                flops += 0.5 * h * h;
+            }
+
+            return (entries, flops);
+        }
+
+        private static (List<int> Order, int[] First, long[] Start, int[] Position)? Plan(SparseMatrix a, bool[]? fixedDof)
+        {
             int size = a.Size, bs = Math.Max(1, a.BlockSize);
             if (size == 0 || size % bs != 0) return null;
             int nodes = size / bs;
@@ -99,7 +129,12 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
 
             var start = new long[n + 1];
             for (int i = 0; i < n; i++) start[i + 1] = start[i] + (i - first[i] + 1);
-            if (start[n] > MaxEntries) return null;
+            return (order, first, start, position);
+        }
+
+        private static SkylineCholesky? Factor(SparseMatrix a, List<int> order, int[] first, long[] start, int[] position, CancellationToken cancel)
+        {
+            int n = order.Count, size = a.Size;
             var l = new double[start[n]];
             for (int i = 0; i < n; i++)
             {
