@@ -5063,10 +5063,10 @@ asamalar:
     ayrinti: 'Enerji defterine ek olarak momentum ve kütle defteri; her çözücü çiftinin aktardığı ayrı satırda.'
     alan: Fizik
     oncelik: P1
-    durum: kismen
-    tarih: 2026-12-06
-    commit: fbeb3584
-    kanit: 'MomentumLedgerTests: çarpışan serbest gövdelerde toplam momentum tam korunur (açısal %0,1 içinde); zemine düşen kutuda yerçekimi ve zemin satırları birbirini tutar; sarkaç ve motor-tekerlek şablonları yazılmamış bir şey bırakmaz; 6 N''la 1 s itilen kutu Dışarıdan satırında ve kendi yerinde (sabit kuvvet) tam 6 N·s yazar (Doğrulama, Mekanik).; 0.14''te sıvının yanı: her sıvının kendi momentum defteri (yerçekimi, hareketli ve sabit duvarlar, zemin, hava, dış itiş, gelen ve giden parçacıklar) ve kütle defteri, suyun bütünü (buhar, hava, sis, film, damlayan, odaya karışan). Uzayda sarsılan su dolu kutuda suyun itişi ile kutunun defteri eşit ve zıt, açıklanmayan %0,3; buharlaşan bardakta su milyonda bir miligram içinde. Bulunan hata: duvarların viskoz sürüklemesinin karşılığı duvara gitmiyordu. MomentumLedgerTests, VapourTests'
+    durum: bitti
+    tarih: 2026-12-07
+    commit: 7e9edb2e
+    kanit: 'MomentumLedgerTests: gövdelerin, sıvıların (kütle ve buhar dahil), gaz kaplarının ve kabloların kendi defterleri kapanıyor; çarpışan gövdeler, su bardağı, musluk, su roketi; kablolarda (kol şablonunun altı, arabanın dört kablosu, 2 s) her tel kaynaklarının 10⁻⁵''i içinde, her fişte tel ile parça eşit ve zıt itiş alıyor, asılı telin ağırlığı parçalara biniyor'
     kim: Fizik oturumu
     dis: 'H B.5, AI 10'
     baglanti: gelistirici/tasarim/fizik-0.14.md
