@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A board in 3D without the app (belge-goruntu-kalan):** doc.render's pcb3d draws the draft's board as a PNG from above, below, the front or at an angle: the laminate cut to its outline, solder mask, tracks, the pads' gold and holes, vias, silkscreen and each part's body as tall as its footprint, clear of its pins.
 - **Technical drawings (belge-goruntu-kalan):** doc.render draws a part on an A4 sheet in three first-angle views and an isometric one with hidden lines dashed, its overall sizes, a standard scale and a title block, and an assembly as an exploded isometric view with item balloons and its parts list, as SVG or PDF; the hidden lines are measured exact on boxes, a plate hiding a block and a cylinder.
 - **PLC programs as drawings (belge-goruntu-kalan):** doc.render draws a PLC's ladder (rungs between the rails, each contact, coil, timer, counter and comparison with its operand, parallel branches) and function block diagram (blocks where the editor put them, pins and square links) as SVG or a vector PDF.
 - **Live fatigue of flexible bodies (yorulma-omur):** a flexible body's corner fibres at every section are counted by rainflow as it moves, each cycle on the material's S-N line with Goodman's mean-stress line (flex_fatigue at Miner's one; world.life's flex); a swinging aluminium ruler's clamp fibre wears exactly as an offline count of its recorded stress says.

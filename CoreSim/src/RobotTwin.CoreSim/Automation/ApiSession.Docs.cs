@@ -21,11 +21,11 @@ namespace RobotTwin.CoreSim.Automation
     /// </summary>
     public sealed partial class ApiSession
     {
-        private static readonly string[] DocKinds = { "schematic", "pcb", "model", "scope", "material_curve", "ladder", "fbd", "drawing", "assembly" };
+        private static readonly string[] DocKinds = { "schematic", "pcb", "model", "scope", "material_curve", "ladder", "fbd", "drawing", "assembly", "pcb3d" };
 
         private void AddDocMethods()
         {
-            Add("doc.render", "{kind: schematic|pcb|model|scope|material_curve|ladder|fbd|drawing|assembly, format?: svg|pdf|png, channels?[] (scope: the last analysis's), material? (material_curve), path?, page?, net?, part?, layers?[], side?: top|bottom, object? (model, drawing; ladder|fbd: the PLC), network? (fbd), hidden? (drawing, assembly), objects?[] (assembly), exploded? 0…1 (assembly), view?: front|back|left|right|top|iso, width?, height?} → {kind, format, bytes, digest, path? | data, pages?, layers?, rungs?, networks?, scale?, sizes_mm?, items?}", DocRender);
+            Add("doc.render", "{kind: schematic|pcb|pcb3d|model|scope|material_curve|ladder|fbd|drawing|assembly, format?: svg|pdf|png, channels?[] (scope: the last analysis's), material? (material_curve), path?, page?, net?, part?, layers?[], side?: top|bottom, object? (model, drawing; ladder|fbd: the PLC), network? (fbd), hidden? (drawing, assembly), objects?[] (assembly), exploded? 0…1 (assembly), view?: front|back|left|right|top|iso, width?, height?} → {kind, format, bytes, digest, path? | data, pages?, layers?, rungs?, networks?, scale?, sizes_mm?, items?}", DocRender);
         }
 
         private static readonly uint[] ScopeColours = { 0xBC4C00, 0x0969DA, 0x1A7F37, 0x8250DF, 0xBF3989, 0x57606A };
@@ -105,7 +105,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             string kind = J.ReqStr(p, "kind");
             if (!DocKinds.Contains(kind)) throw ApiException.UnknownName("document kind", kind, DocKinds, "kind", "invalid_param");
-            string format = J.Str(p, "format") ?? (kind == "model" ? "png" : "svg");
+            string format = J.Str(p, "format") ?? (kind is "model" or "pcb3d" ? "png" : "svg");
             var extra = new JsonObject();
             byte[] bytes;
             string Unsupported(string allowed) => throw new ApiException(ApiException.Unsupported, "'" + kind + "' is drawn as " + allowed + ", not " + format, "unsupported", "format") { Received = format };
@@ -165,6 +165,33 @@ namespace RobotTwin.CoreSim.Automation
                     int cw = J.Int(p, "width") ?? 960, chh = J.Int(p, "height") ?? 400;
                     if (cw < 200 || chh < 120 || cw > 4096 || chh > 4096) throw ApiException.BadParam("width", "200 … 4096 × 120 … 4096");
                     bytes = format == "png" ? PngImage.Encode(chart.Pixels(cw, chh), cw, chh) : Encoding.UTF8.GetBytes(chart.Svg(cw, chh));
+                    break;
+                }
+
+                case "pcb3d":
+                {
+                    // [belge-goruntu-kalan] the draft's board in 3D: laminate, mask, copper, holes, silkscreen and the parts' bodies
+                    if (format != "png") Unsupported("png");
+                    var board = DraftBoard();
+                    int bw = J.Int(p, "width") ?? 960, bh = J.Int(p, "height") ?? 640;
+                    if (bw < 64 || bh < 64 || bw > 4096 || bh > 4096) throw ApiException.BadParam("width", "64 … 4096 × 64 … 4096");
+                    string v = J.Str(p, "view") ?? "iso";
+                    var (dir, up) = v switch
+                    {
+                        "top" => (new Mechanics.Vec3(0, 0, -1), Mechanics.Vec3.UnitY),
+                        "bottom" => (new Mechanics.Vec3(0, 0, 1), Mechanics.Vec3.UnitY),
+                        "front" => (new Mechanics.Vec3(0, 1, 0), Mechanics.Vec3.UnitZ),
+                        "iso" => (new Mechanics.Vec3(-1, 1.2, -1.1).Normalized(), Mechanics.Vec3.UnitZ),
+                        _ => throw ApiException.BadParam("view", "top, bottom, front or iso")
+                    };
+                    var mesh = BoardMesh.Build(board);
+                    var picture = MeshPicture.Render(mesh.Mesh, mesh.Colours, dir, up, bw, bh);
+                    bytes = PngImage.Encode(picture.Rgb, bw, bh);
+                    extra["view"] = v;
+                    extra["width"] = bw;
+                    extra["height"] = bh;
+                    extra["triangles"] = mesh.Mesh.TriangleCount;
+                    extra["bodies"] = mesh.Bodies.Count;
                     break;
                 }
 
