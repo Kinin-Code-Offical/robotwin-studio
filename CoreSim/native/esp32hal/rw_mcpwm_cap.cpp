@@ -211,7 +211,7 @@ void hal_mcpwm_cap_sync(const void* sync, double at_ns) {
 void hal_mcpwm_cap_edge(int gpio, int level, uint64_t time_ns) {
     for (auto& row : g_cap_chans)
         for (auto& c : row) {
-            if (c.used) cap_trace("TRACE edge gpio=%d level=%d chan.gpio=%d pwm=%g", gpio, level, c.gpio, c.pwm_freq);
+            if (c.used) cap_trace("TRACE edge gpio=%d level=%d index=%d id=%d chan.gpio=%d enabled=%d pwm=%g", gpio, level, (int)(&c - &g_cap_chans[0][0]), c.id, c.gpio, (int)c.enabled, c.pwm_freq);
             if (!c.used || c.gpio != gpio) continue;
             c.level = level;
             if (c.pwm_freq > 0) continue;   // the chip's own PWM: its edges come from its timing
@@ -279,6 +279,7 @@ bool mcpwm_legacy_capture(int unit, int channel, int gpio, bool pos, bool neg, u
     c.legacy_user = user;
     c.enabled = true;
     adopt_pin_pwm(c);
+    cap_trace("TRACE legacy set index=%d used=%d gpio=%d enabled=%d pwm=%g size=%d", (int)(&c - &g_cap_chans[0][0]), (int)c.used, c.gpio, (int)c.enabled, c.pwm_freq, (int)sizeof(mcpwm_cap_channel_t));
     return true;
 }
 
