@@ -2,7 +2,11 @@
 
 7 Aralık 2026. Test ve API oturumu (çekirdek), Ana oturum (panel). Kullanıcı 7 Aralık'ta onayladı.
 
-Durum: çekirdek ve API yapıldı (veri modeli dab45999, koşu 08711951, API 5fe53a11). Panel Ana oturumda.
+Durum: yapıldı. Çekirdek ve API: veri modeli dab45999, koşu 08711951, API 5fe53a11. Panel: Analiz türünde Sünme; A (MPa, saat ile
+yazılır, n ya da m değişince yazıldığı gibi kalır), n, m, Q, Q verilince referans sıcaklığı, sıcaklık, süre, an sayısı; sonuçta
+zaman çubuğu (saat yazılır, en yakın ana gider), t = 0 ile sonun karşılaştırması, en çok yer değiştiren noktanın log zamanda
+eğrisi, "Sünme gerinimi" katmanı; renk ölçeği bütün anların en büyüğüne göre sabit (Pages/ModelPage.Creep.cs). Seçili düğüm
+yerine en çok yer değiştiren nokta çizilir: panelde düğüm seçimi yok.
 
 ## Bugün
 

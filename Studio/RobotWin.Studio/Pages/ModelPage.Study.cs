@@ -117,7 +117,7 @@ namespace RobotWin.Studio.Pages
             _study.Children.Clear();
             var o = StudyTarget;
             var s = o == null ? null : StudyOf(o) ?? new PartStudy { ObjectId = o.Id, Material = string.IsNullOrWhiteSpace(o.Material) ? "PLA" : o.Material };
-            string kindName = s?.Kind switch { PartStudy.Frequency => "Frekans yanıtı", PartStudy.Transient => "Geçici yük", PartStudy.Buckling => "Burkulma", PartStudy.Plastic => "Plastik", _ => "Statik analiz" };
+            string kindName = s?.Kind switch { PartStudy.Frequency => "Frekans yanıtı", PartStudy.Transient => "Geçici yük", PartStudy.Buckling => "Burkulma", PartStudy.Plastic => "Plastik", PartStudy.Creep => "Sünme", _ => "Statik analiz" };
             _study.Children.Add(new TextBlock { Text = Lang.T(kindName), Style = (Style)FindResource("Text.Subtitle"), Margin = new Thickness(0, 0, 0, 2) });
             if (o == null || s == null)
             {
@@ -128,10 +128,15 @@ namespace RobotWin.Studio.Pages
             _study.Children.Add(Pcb.PcbForms.Caption(Lang.T($"Parça: {o.Name}"), 0));
 
             // [d5-6] what is asked: the loads held still, swinging, or put on in time
-            var kinds = new[] { PartStudy.Static, PartStudy.Frequency, PartStudy.Transient, PartStudy.Buckling, PartStudy.Plastic };
+            var kinds = new[] { PartStudy.Static, PartStudy.Frequency, PartStudy.Transient, PartStudy.Buckling, PartStudy.Plastic, PartStudy.Creep };
             _study.Children.Add(Overline(Lang.T("Analiz türü")));
-            _study.Children.Add(Combo(kinds, s.Kind, k => StudyEdit("analiz türü", st => st.Kind = k),
-                k => Lang.T(k switch { PartStudy.Frequency => "Frekans yanıtı", PartStudy.Transient => "Geçici yük", PartStudy.Buckling => "Burkulma", PartStudy.Plastic => "Plastik", _ => "Statik" })));
+            _study.Children.Add(Combo(kinds, s.Kind, k => StudyEdit("analiz türü", st =>
+                {
+                    st.Kind = k;
+                    // [sunme] a new creep study takes the material's measured law when it has one, else waits for one
+                    if (k == PartStudy.Creep && st.CreepLaw == null) st.CreepLaw = StudyCreep.From(StructuralMaterial.For(st.Material)) ?? new StudyCreep();
+                }),
+                k => Lang.T(k switch { PartStudy.Frequency => "Frekans yanıtı", PartStudy.Transient => "Geçici yük", PartStudy.Buckling => "Burkulma", PartStudy.Plastic => "Plastik", PartStudy.Creep => "Sünme", _ => "Statik" })));
             if (s.Kind == PartStudy.Static)
             {
                 // [fem-buyuk] its rotations followed, its stress the deformed part's
@@ -151,6 +156,8 @@ namespace RobotWin.Studio.Pages
                     p => Lang.T(p == "pulse" ? "Darbe" : "Ani yük")), 110));
                 if (s.Pulse == "pulse") _study.Children.Add(Row(Lang.T("Darbenin süresi (ms)"), Number(s.PulseMs, v => StudyEdit("darbe süresi", st => st.PulseMs = v), 0.01, 1000, true), 110));
             }
+
+            if (s.Kind == PartStudy.Creep) CreepFields(s);   // [sunme] Pages/ModelPage.Creep.cs
 
             // material
             _study.Children.Add(Overline(Lang.T("Malzeme")));
@@ -359,15 +366,16 @@ namespace RobotWin.Studio.Pages
 
         private double[] PlotValues(PartStudyResult r) => _plot switch
         {
-            "disp" => Enumerable.Range(0, r.Nodes.Length).Select(r.DisplacementAt).ToArray(),
-            "sf" => r.VonMises.Select(v => v > 1 ? Math.Min(10, r.Yield / v) : 10).ToArray(),
+            "disp" => FrameDisplacementSize(r),   // [sunme] a creep study's at the moment shown
+            "sf" => FrameVonMises(r).Select(v => v > 1 ? Math.Min(10, r.Yield / v) : 10).ToArray(),
+            "creep" when CreepFrame(r) >= 0 && CreepFrame(r) < r.CreepStrain.Count => r.CreepStrain[CreepFrame(r)],   // [sunme]
             "life" => (_lifeCycle == "reversed" ? r.LifeReversed : r.LifePulsating).Select(n => Math.Min(LifeTop, Math.Log10(Math.Max(1, n)))).ToArray(),
             "set" when r.PermanentDisplacement.Length == r.Displacement.Length => Enumerable.Range(0, r.Nodes.Length).Select(r.PermanentAt).ToArray(),   // [fem-plastik]
             "residual" when r.ResidualVonMises.Length == r.VonMises.Length => r.ResidualVonMises,
             "quality" when r.NodeQuality.Length == r.Nodes.Length => r.NodeQuality,   // [fem-ag-iyilestirme]
             "temp" when r.Temperature.Length == r.Nodes.Length => r.Temperature,   // [fem-sinir-kosullari]
             "mode" when _mode < r.ModeShapes.Count => ModeSize(r.ModeShapes[_mode]),   // [fem-mod-gorunumu]
-            _ => r.VonMises,
+            _ => FrameVonMises(r),
         };
 
         /// <summary>The unit's factor from SI (Pa, m) and its name.</summary>
@@ -377,6 +385,7 @@ namespace RobotWin.Studio.Pages
             "sf" or "life" or "quality" => (1.0, string.Empty),
             "temp" => (1.0, "°C"),
             "mode" => (1.0, string.Empty),
+            "creep" => (100.0, "%"),   // [sunme] creep strain as a percentage
             _ => _stressUnit == "kPa" ? (1e-3, "kPa") : _stressUnit == "Pa" ? (1.0, "Pa") : (1e-6, "MPa"),
         };
 
@@ -406,6 +415,7 @@ namespace RobotWin.Studio.Pages
             var (f, _) = PlotUnit();
             var v = PlotValues(r);
             double hi = _plot == "life" ? LifeTop : v.Length > 0 ? v.Max() * f : 1;
+            if (CreepPeak(r) is double peak) hi = peak * f;   // [sunme] one scale over every moment: a colour is the same value at each
             double lo = _plot is "sf" or "life" ? (v.Length > 0 ? Math.Min(v.Min() * f, hi - 1) : 0) : 0;
             return (lo, Math.Max(lo + 1e-12, hi));
         }
@@ -492,7 +502,7 @@ namespace RobotWin.Studio.Pages
             double x = _plot is "sf" or "life" or "quality" ? v.Min() : v.Max() * f;
             if (_plot == "life") return Lang.T("en kısa ömür") + " " + Cycles(x);
             if (_plot == "mode" && _mode < r.Modes.Length) return Lang.T($"Mod {_mode + 1}") + " · " + ModeHz(r.Modes[_mode]);   // [fem-mod-gorunumu]
-            string name = _plot switch { "disp" => "en büyük yer değiştirme", "sf" => "en düşük emniyet katsayısı", "quality" => "en kötü ağ kalitesi", "temp" => "en yüksek sıcaklık", "set" => "en büyük kalıcı şekil", "residual" => "en yüksek artık gerilme", _ => "en yüksek von Mises" };
+            string name = _plot switch { "creep" => "en büyük sünme gerinimi", "disp" => "en büyük yer değiştirme", "sf" => "en düşük emniyet katsayısı", "quality" => "en kötü ağ kalitesi", "temp" => "en yüksek sıcaklık", "set" => "en büyük kalıcı şekil", "residual" => "en yüksek artık gerilme", _ => "en yüksek von Mises" };
             return Lang.T(name) + " " + x.ToString(x >= 100 ? "0" : "0.###", CultureInfo.CurrentCulture) + (unit.Length > 0 ? " " + unit : string.Empty);
         }
 
@@ -503,8 +513,9 @@ namespace RobotWin.Studio.Pages
             var values = PlotValues(r);
             double size = r.Nodes.Length == 0 ? 1 : Math.Max(1e-9, new[] { r.Nodes.Max(n => n.X) - r.Nodes.Min(n => n.X), r.Nodes.Max(n => n.Y) - r.Nodes.Min(n => n.Y), r.Nodes.Max(n => n.Z) - r.Nodes.Min(n => n.Z) }.Max());
             // [fem-burkulma] a buckling study shows its first buckling shape (its largest node 1) where the others show the loads' displacement
-            var shown = r.Kind == PartStudy.Buckling && r.BucklingShape.Length == r.Displacement.Length ? r.BucklingShape : r.Displacement;
-            double top = ReferenceEquals(shown, r.Displacement) ? r.MaxDisplacement : 1;
+            var frameShape = FrameDisplacement(r);   // [sunme] a creep study's at the moment shown, to the end's scale: it is seen growing
+            var shown = r.Kind == PartStudy.Buckling && r.BucklingShape.Length == r.Displacement.Length ? r.BucklingShape : frameShape;
+            double top = ReferenceEquals(shown, frameShape) ? r.MaxDisplacement : 1;
             if (_plot == "mode" && _mode < r.ModeShapes.Count && r.ModeShapes[_mode].Length == r.Displacement.Length)
             {
                 // [fem-mod-gorunumu] the mode's shape, its largest node to the same exaggeration as a displacement
@@ -564,7 +575,8 @@ namespace RobotWin.Studio.Pages
         private void Results(PartStudyResult r)
         {
             if (r.Kind != PartStudy.Static && r.Modes.Length > 0) DynamicResults(r);
-            _study.Children.Add(Overline(Lang.T(r.Kind is PartStudy.Static or PartStudy.Plastic ? "Sonuçlar" : "Yük dururken")));
+            if (r.Kind == PartStudy.Creep) CreepResults(r);   // [sunme] Pages/ModelPage.Creep.cs
+            _study.Children.Add(Overline(Lang.T(r.Kind is PartStudy.Static or PartStudy.Plastic or PartStudy.Creep ? "Sonuçlar" : "Yük dururken")));
             var plots = new WrapPanel();
             bool kept = r.PermanentDisplacement.Length == r.Displacement.Length && r.Displacement.Length > 0;   // [fem-plastik]
             if (!kept && _plot is "set" or "residual") _plot = "mises";
@@ -572,6 +584,8 @@ namespace RobotWin.Studio.Pages
             if (kept) chips.AddRange(new[] { ("set", "Kalıcı şekil"), ("residual", "Artık gerilme") });
             if (r.NodeQuality.Length == r.Nodes.Length && r.Nodes.Length > 0) chips.Add(("quality", "Ağ kalitesi"));   // [fem-ag-iyilestirme]
             else if (_plot == "quality") _plot = "mises";
+            if (r.CreepStrain.Count > 0) chips.Insert(2, ("creep", "Sünme gerinimi"));   // [sunme]
+            else if (_plot == "creep") _plot = "mises";
             if (r.Temperature.Length == r.Nodes.Length && r.Nodes.Length > 0) chips.Add(("temp", "Sıcaklık"));   // [fem-sinir-kosullari]
             else if (_plot == "temp") _plot = "mises";
             if (_plot == "mode" && _mode >= r.ModeShapes.Count) _plot = "mises";
