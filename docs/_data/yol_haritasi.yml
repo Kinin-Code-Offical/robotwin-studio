@@ -5051,8 +5051,8 @@ asamalar:
     oncelik: P1
     durum: kismen
     tarih: 2026-12-07
-    commit: 9b46d2f6
-    kanit: 'Çözücü: Zienkiewicz–Zhu hata tahmini, bölgesel ve hata güdümlü inceltme, yüze basınç, esnek destek, simetri, uzak kuvvet, cıvata ön yükü; yerel inceltme ızgaradan bağımsız en uzun kenarı ikiye bölmeyle (TetMesh.FromSolidLocal: uyumlu, yama testi, eğri yüzeye oturan düğümler, ezik eleman yok; Hertz %2 ile doğrulandı). Arayüz: dayanım analizinde ağ kalitesi haritası (MeshQuality.Element, NodeQuality; MeshQualityTests). Kalan: inceltmenin dayanım analizine bağlanması (iki yolla denendi, gönderilmedi: taban ağın biçimini düzeltecek düğüm düzgünleştirme ya da yapısız ağ üretici gerekiyor; fizik-0.14.md), sınır koşullarının yüz seçimiyle girilmesi, modal ve dinamik sonuçların ayrıntılı görünümü'
+    commit: 307ffb78
+    kanit: 'Çözücü: Zienkiewicz–Zhu hata tahmini, bölgesel ve hata güdümlü inceltme, yüze basınç, esnek destek, simetri, uzak kuvvet, cıvata ön yükü; yerel inceltme ızgaradan bağımsız en uzun kenarı ikiye bölmeyle (TetMesh.FromSolidLocal: uyumlu, yama testi, eğri yüzeye oturan düğümler, ezik eleman yok; Hertz %2 ile doğrulandı). Arayüz: ağ kalitesi haritası (MeshQualityTests); yüz seçimiyle sınır koşulları: eksen eksen tutan (kayar) sabitleme, esnek mesnet (N/mm³), yüz sıcaklığı ve ısıl gerilme, sıcaklık haritası (StudyBoundaryTests: 10 MPa çekmede 10,000 MPa, takozda F/(k·A) 1,0000 mm, E·α·ΔT tam); dinamik analizde mod tablosu, etkin kütle payları ve mod biçimi (konsolun ilk eğilme çifti %61,2, kiriş teorisi %61,3). Kalan: inceltmenin dayanım analizine bağlanması (iki yolla denendi, gönderilmedi: düğüm düzgünleştirme ya da yapısız ağ üretici gerekiyor) ve sıfırdan farklı zorla yer değiştirme (her analiz türünde yükü sol tarafa taşımak gerekiyor); fizik-0.14.md'
     kim: Fizik oturumu
     dis: 'H B.8'
     baglanti: gelistirici/tasarim/fizik-0.14.md
