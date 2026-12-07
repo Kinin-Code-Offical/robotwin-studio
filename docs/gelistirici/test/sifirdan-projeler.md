@@ -271,5 +271,5 @@ f768cdca'dan sonraki derleme, ayrı test profili, İngilizce arayüz, RobotWin p
      oturumun notunda yazılan kütle kalmalıydı). *Açık.*
    - Bilgi ipucunda malzeme hâlâ iç adla: "Material STEEL". *Açık.*
    - Denemeler geri alındı (top yine çelik, 263 g); dosya kaydedilmedi.
-   - Denenmeyenler (tur kullanıcı isteğiyle durdu): araç çubuğundaki kütle düğmesi, yeni proje akışı.
+   - Denenmeyenler (tur durduruldu): araç çubuğundaki kütle düğmesi, yeni proje akışı.
 

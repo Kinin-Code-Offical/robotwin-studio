@@ -1,6 +1,6 @@
 # Gerçek robotun gölgesi uygulamada
 
-6 Aralık 2026. Yol haritası maddesi: **ikiz-golge-uygulama** (0.14, Ana oturum). Arayüz tasarımı; kod kullanıcının onayından
+6 Aralık 2026. Yol haritası maddesi: **ikiz-golge-uygulama** (0.14, Ana oturum). Arayüz tasarımı; kod onaydan
 sonra.
 
 ## Bugün

@@ -1,6 +1,6 @@
 # Kod sayfasında bul ve değiştir
 
-7 Aralık 2026. El ile test turu 4'ün bulgusu (Ana oturum). Arayüz tasarımı; kod kullanıcının onayından sonra.
+7 Aralık 2026. El ile test turu 4'ün bulgusu (Ana oturum). Arayüz tasarımı; kod onaydan sonra.
 
 ## Bugün
 

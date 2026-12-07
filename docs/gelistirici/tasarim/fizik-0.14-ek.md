@@ -986,7 +986,7 @@ Sınama `FsiTests.PrescribedShapeDiagnostic`'te. Dakikalar sürdüğü için ell
 
 ## Render simülasyonunun gelişimi {#r-simulasyon}
 
-Durum: kullanıcı onayladı (7 Aralık), yapıldı. Doğrulama: `DenseRecordTests` (pencere, 1 ms adımlı tam koşuyla bit bit aynı), `CheckpointTests` (sürdürülen render kesintisizle bit bit aynı; başka dünyanın ara kaydı reddedilir), `SharedStressTests` (FEM anları tek çekirdek ve çok çekirdekte bit bit aynı). Akış kareleri ayrıca dağıtılmadı: rüzgâr tünelinin her karesi `Lbm3D`'de zaten bütün çekirdekleri kullanıyor (z dilimleri), zamanla ilerleyen havada da her kare bir öncekinden başlıyor. FEM'de anlar, ayrıştırılmış rijitlikle doğrudan çözülüyor (önceden ilk an eşlenik gradyanla çözülüyordu).
+Durum: onaylandı (7 Aralık), yapıldı. Doğrulama: `DenseRecordTests` (pencere, 1 ms adımlı tam koşuyla bit bit aynı), `CheckpointTests` (sürdürülen render kesintisizle bit bit aynı; başka dünyanın ara kaydı reddedilir), `SharedStressTests` (FEM anları tek çekirdek ve çok çekirdekte bit bit aynı). Akış kareleri ayrıca dağıtılmadı: rüzgâr tünelinin her karesi `Lbm3D`'de zaten bütün çekirdekleri kullanıyor (z dilimleri), zamanla ilerleyen havada da her kare bir öncekinden başlıyor. FEM'de anlar, ayrıştırılmış rijitlikle doğrudan çözülüyor (önceden ilk an eşlenik gradyanla çözülüyordu).
 
 **Neden düz değil.** Analizin kanalları sabit hızda kaydedilir (`OutputRate`); zaman örnek sırasından çıkar. FFT, belirsizlik bandı (Monte Carlo zarfı) ve adım denetimi buna dayanır. Kanalların hızı olay anında değişirse üçü de bozulur.
 

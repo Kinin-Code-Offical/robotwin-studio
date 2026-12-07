@@ -2,7 +2,7 @@
 
 Yol haritasının 0.14 maddelerinden Test ve API oturumunun olanları. Her başlık bir madde; başlıktaki kimlik yol haritasındaki
 kimliktir. Bir tasarım şunları söyler: yöntem adları, parametrelerin ve yanıtın JSON şeması, hata yanıtları, davranış ve
-sınırlar, testler. 0.14 için kullanıcının onayı 6 Aralık'ta verildi ("devam et, sürümü bitir bir sonraki"): bölüm yazılır,
+sınırlar, testler. 0.14 için 6 Aralık'ta onaylandı: bölüm yazılır,
 kod hemen gelir. Bir madde bitince başlığın altındaki "Durum" satırı güncellenir.
 
 Aşamanın ölçütü: gerçek bir Arduino seri hattan simüle dünyayı sürüyor; gerçek bir robotun kaydı simülasyonla üst üste

@@ -9,11 +9,10 @@ iç içe geçen parça varsa hata göstermeli; boşluk varsa sorun yok." Ve: "Am
 
 ## Amaç
 
-- **Program bir mühendislik ortamıdır** (kullanıcı: "Bu programın amacı artık robot değil; istenilenin yapılabildiği bir
-  ortam, mühendislik ortamı olması"). Robot odaklı değildir.
+- **Program bir mühendislik ortamıdır:** amacı robot değil, istenenin yapılabildiği bir mühendislik ortamı olmaktır. Robot
+  odaklı değildir.
 - Bir proje her şey olabilir: bir 3B yazıcı, su ya da sıvı fiziği denemesi, tek bir parçanın dayanım analizi, iplerle
-  bağlanan nesnelerle bir fizik deneyi ve daha fazlası (kullanıcı: "adam isterse 3D printer yapar, isterse su fiziğini
-  test eder, isterse sadece bir parçayı analiz eder, isterse iplerle bağlayabilir"). Hiçbir belge zorunlu bir adım
+  bağlanan nesnelerle bir fizik deneyi ve daha fazlası. Hiçbir belge zorunlu bir adım
   değildir: montajsız proje olur, devresiz proje olur. Parça ya da devre bir dünyaya montajdan geçmeden de konur.
 - **Montaj**, bir projenin parçalarının (3B modeller) ve devrelerinin (kartlar, motorlar, sensörler, piller, kablolar)
   nasıl bir araya geldiğini tutan belgedir. Ne olduğu fark etmez: bir makine, mekanizma, cihaz, araç ya da kol.
@@ -189,19 +188,19 @@ bağ seçimi, bağ listesi, girişim ve ölçme pencereleri.
   yüzlerin ve eksenlerin aralığı, eksenin yüze yüksekliği. Çizgi ve değeri görünümde, değerler köşedeki kartta.
   Çap, yüz alanı ve montajla kaydedilen ölçü sonra.
 - Parça belgeleri kendi sekmelerinde açılır; her sekme parçasını geri alma geçmişiyle tutar.
-- Şerit gruplandı (kullanıcının isteği, 5 Aralık): ortadaki Dünyada dene düğmesi kalktı; montajın araçları dört
+- Şerit gruplandı (5 Aralık): ortadaki Dünyada dene düğmesi kalktı; montajın araçları dört
   ikon grubunda: bağla (bağ, eklem, kablo), tut ve düzenle (sabitle, desen, patlat), denetle ve ölç (çakışma,
   boşluk, delik hizası, cetvel, kütle ve ağırlık merkezi), Dünyada dene.
 - Parçanın sağ tık menüsü: üstte ikonlu kısayollar, altında yalnız o parçanın bağlantıları, sonra öbür komutlar;
   görünümde de açılır. Ağaçtaki bağ satırı kendi başına seçilir; Delete bağı siler.
-- Dünyada montaj tek parça (kullanıcının isteği, 5 Aralık): ağaçta tek satır, bir parçasına tıklamak bütününü
+- Dünyada montaj tek parça (5 Aralık): ağaçta tek satır, bir parçasına tıklamak bütününü
   seçer, bütün taşınır ve döner, denetçide montaj kartı (konum, Montajı aç, güncelle, kaldır); iç bağlantıları
   dünyanın ağacında yok. Dünyanın paletinde Kartlar yerine Montajlar, Parçalar yok; Oluştur ve Ekle araması da
   montaj sunar. Montaj sekmesinin simgesi montajın.
 - Sırada: bağ paneli (seçim kutusu, ikonlu türler, öneri, hizalama), serbest eksende sürükleme; hazır dünya
   şablonlarının parçaları montaj olarak yeniden kurulması.
 
-## Şablonlar yeni sisteme göre (kullanıcının isteği, 5 Aralık)
+## Şablonlar yeni sisteme göre (5 Aralık)
 
 Kullanıcı: bütün şablonlar baştan, olması gereken sisteme göre kurulacak. Bugün bir dünya şablonu tek bir dünya
 dosyası; cihazın parçaları dünyada tek tek duruyor. Yeni sistemde bir şablon bir projedir:

@@ -1,7 +1,7 @@
 # 0.14'ün kalanı: yeni yüzeyli işler (Test ve API oturumu)
 
 7 Aralık 2026. Kullanıcının kararıyla 0.14'te hiçbir madde 0.15'e taşınmıyor. Bu belge, Test ve API oturumunun
-maddelerinden arayüz ya da yeni bir API yüzeyi açanları topluyor; her biri için kod, kullanıcının onayından sonra yazılır.
+maddelerinden arayüz ya da yeni bir API yüzeyi açanları topluyor; her biri için kod, onaydan sonra yazılır.
 Panel tarafı Ana oturumun; çekirdek ve API bu oturumun. Her bölümde doğrulama kapalı biçime ya da yayımlanmış değere
 karşı.
 

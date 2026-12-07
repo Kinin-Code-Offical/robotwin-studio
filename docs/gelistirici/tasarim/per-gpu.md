@@ -1,6 +1,6 @@
 # GPU'da hesap
 
-7 Aralık 2026. Ana oturum. Tasarım; kod kullanıcının onayından sonra.
+7 Aralık 2026. Ana oturum. Tasarım; kod onaydan sonra.
 
 Yol haritası maddesi: **per-gpu** (0.14, Performans). Bugün GPU yalnız çizimde kullanılıyor. Madde sıvı ve buhar
 parçacıklarını, 3B hava akışını, LiDAR ve derinlik ışınlarını GPU'da istiyor; başsız sürüm için platformlar arası bir yol
@@ -67,7 +67,7 @@ sonradan eklenebilir: çekirdeklerin girdi ve çıktı biçimi aynı tutulur.
 
 ## Durum
 
-- 7 Aralık: kullanıcı onayladı, (a) seçildi. Ortak altyapı yapıldı: `GpuCompute` (CoreSim/src/RobotTwin.CoreSim/Compute/GpuCompute.cs) ve
+- 7 Aralık: (a) seçildi. Ortak altyapı yapıldı: `GpuCompute` (CoreSim/src/RobotTwin.CoreSim/Compute/GpuCompute.cs) ve
   Direct3D 11 karşılığı (Studio/RobotWin.Studio/Render/GpuComputeDevice.cs). Çizim öz testi (`--render-test`) bir çekirdeği GPU'da, yoksa WARP'ta
   koşup CPU ile karşılaştırıyor: RTX 5070 Laptop'ta 10 000 sayıda en büyük fark 2,4·10⁻⁷.
 - 7 Aralık: **3B hava akışı GPU'da** (CoreSim/src/RobotTwin.CoreSim/Analysis/Cfd/Lbm3D.Gpu.cs).
