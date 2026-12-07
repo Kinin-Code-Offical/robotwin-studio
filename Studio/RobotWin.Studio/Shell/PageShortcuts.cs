@@ -88,6 +88,10 @@ namespace RobotWin.Studio.Shell
             C("adim", "Hata ayıklama: satırı geç", "F10");
             C("icine", "Hata ayıklama: işlevin içine gir", "F11");
             C("disina", "Hata ayıklama: işlevden çık", "Shift+F11");
+            C("bul", "Bul", "Ctrl+F");   // [kod-bul-degistir] Editor/CodeEditor.Find.cs
+            C("degistir", "Bul ve değiştir", "Ctrl+H");
+            C("sonraki", "Sonraki eşleşme", "F3");
+            C("onceki", "Önceki eşleşme", "Shift+F3");
 
             void M(string id, string title, string keys) => Shortcuts.RegisterPage(Model, "parca." + id, "Parça sayfası", title, keys);
             M("kip", "Nesne / düzenleme kipi", "Tab");

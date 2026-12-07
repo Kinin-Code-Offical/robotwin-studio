@@ -94,8 +94,14 @@ namespace RobotWin.Studio.Editor
 
             _box.TextChanged += (_, _) =>
             {
+                FindTextChanged();   // [kod-bul-degistir] the open search counts again
                 Redraw();
                 TextChanged?.Invoke(this, EventArgs.Empty);
+            };
+            // [kod-bul-degistir] Ctrl+F, Ctrl+H, F3, Shift+F3, Esc: on the editor, so the find bar's boxes take them too
+            PreviewKeyDown += (_, e) =>
+            {
+                if (!e.Handled && FindKey(e)) e.Handled = true;
             };
             _box.SelectionChanged += (_, _) => Redraw();
             _box.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler((_, _) => Redraw()));
@@ -455,6 +461,8 @@ namespace RobotWin.Studio.Editor
                     var color = d.IsError ? Color.FromArgb(0x30, 0xE5, 0x48, 0x4D) : Color.FromArgb(0x26, 0xD4, 0xA8, 0x4B);
                     dc.DrawRectangle(new SolidColorBrush(color), null, new Rect(0, origin.Y + li * lh, ActualWidth, lh));
                 }
+
+                _owner.DrawMatches(dc, origin, lh, cw, first, last, ActualWidth, ActualHeight);   // [kod-bul-degistir]
 
                 var typeface = new Typeface(box.FontFamily, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
                 double dip = VisualTreeHelper.GetDpi(this).PixelsPerDip;

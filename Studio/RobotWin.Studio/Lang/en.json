@@ -3,6 +3,16 @@
  "culture": "en-US",
  "note": "RobotWin Studio English language pack. Keys are the interface's source texts (Turkish), values their English. Patterns: {…} in a key is any text (a number, a name), {0} {1} … in the value take them in order. To make another language, copy this file to xx.json, set \"language\" and \"culture\", and translate the values; what it does not translate falls back to English.",
  "strings": {
+  "Değiştir (Ctrl+H)": "Replace (Ctrl+H)",
+  "Büyük/küçük harf": "Match case",
+  "Tam sözcük": "Whole word",
+  "Düzenli ifade": "Regular expression",
+  "Önceki (Shift+F3)": "Previous (Shift+F3)",
+  "Sonraki (F3)": "Next (F3)",
+  "Kapat (Esc)": "Close (Esc)",
+  "Geçersiz düzenli ifade": "Invalid regular expression",
+  "Sonraki eşleşme": "Next match",
+  "Önceki eşleşme": "Previous match",
   "AC": "AC",
   "AC + DC": "AC + DC",
   "Beslemeye oranlı": "Ratiometric",
@@ -12145,6 +12155,7 @@
   "Çalışma değişti: sonuç artık ona uymuyor, yeniden çözün.": "The study changed: the result no longer answers it, solve again."
  },
  "patterns": {
+  "{…} değiştirildi": "{0} replaced",
   "Manyetik alan: {…} çizgi, en güçlü {…}": "Magnetic field: {0} lines, strongest {1}",
   "{…} · manyetik kuvvet": "{0} · magnetic force",
   "{…} · girdap akımı frenlemesi": "{0} · eddy-current braking",
