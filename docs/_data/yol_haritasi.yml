@@ -5609,11 +5609,12 @@ asamalar:
     ayrinti: 'Pervanenin itki ve tork katsayıları, verimi ve kavitasyon başlangıcı.'
     alan: Sıvı ve ısı
     oncelik: P2
-    durum: kismen
-    tarih: 2026-12-06
-    commit: c6931899
-    kanit: CoreSim/src/RobotTwin.CoreSim/Aero/WageningenB.cs, CoreSim/src/RobotTwin.CoreSim/Mechanics/World3D.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/WageningenTests.cs
+    durum: bitti
+    tarih: 2026-12-07
+    commit: cca0ac39
+    kanit: 'WageningenB (Oosterveld ve van Oossanen''in 39+47 terimi), dünyada su altı pervanesi K_T(J), K_Q(J), η₀; kavitasyon sayısı derinlikten, Carmichael ile kanat sırtı payı, propeller_cavitating olayı; WageningenTests: yayımlanmış B4-70 P/D 1,0 eğrisine K_T(0) 0,4547 (0,455), η 0,6946 J 0,842''de (0,695), itkisiz J 1,0618 (1,062). İtki düşüşü için yayımlanmış nicel yasa yok: %25''in ötesi bildirilir (fizik-0.14-ek.md)'
     kim: Fizik oturumu
+    baglanti: gelistirici/tasarim/fizik-0.14.md
     dis: 'H B.10'
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık (Test ve API oturumu): Wageningen B-serisi K_T (39 terim) ve K_Q (47 terim), η₀; katsayılar Bernitsas, Ray & Kinley 1981 (Michigan Üniv. rapor 237, Tablo 1, Oosterveld & van Oossanen 1975''ten) metninden alındı; 0,7R''de kavitasyon sayısı ve Keller''in en küçük açılım alanı oranı (Aero/WageningenB.cs). B4-70 P/D 1,0: K_T(0) 0,455, 10K_Q(0) 0,675, K_T=0 J 1,06''da, η₀ tepesi 0,694 (J 0,84). Kalan: raporun açık su eğrileri yalnız şekil olduğundan noktasal karşılaştırma yapılmadı (PDF''in 47. sayfası, B4-70); dünyadaki su altı pervanesine bağlanması (bugün hava pervanesinin UIUC eğilimini su yoğunluğuyla kullanıyor) ve kavitasyonda itki düşüşü; Burrill çizgisi. 6 Aralık, sonra: dünyaya bağlandı. Yeni parça B3-50 Ø40 mm tekne pervanesi (prop-b3-40): suda itki ve tork K_T(J)·ρn²D⁴, K_Q(J)·ρn²D⁵, η₀; açık suyun yüzeyinden derinlik (parçacıklı sıvıda bilinmiyor: 0, kavitasyon için güvenli yan); kavitasyon yüzdesi Carmichael bağıntısıyla (MIT 2.611 Marine Power and Propulsion ders notu; notun örneği σ 0,4, τ_c 0,2 → %8,88 tutuyor), Taylor''ın izdüşüm alanı 1,067 − 0,229·P/D; propeller_cavitating olayı başlangıçta ve %25''i (bağıntının sınırı) geçince. Kalan: itki düşüşünün kendisi (nicel, yayımlanmış bir yasa bulunamadı; %25 ötesi yalnız bildiriliyor), B-serisinin sayısal açık su tablosuyla noktasal karşılaştırma (tablo bulunamadı; katsayıların yayımlanmışlarla birebir olduğu, terim sayıları ve eğrinin fiziksel biçimiyle sınandı), Burrill çizgisi.'
   - id: boru-agi
