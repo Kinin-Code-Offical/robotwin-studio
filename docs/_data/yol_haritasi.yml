@@ -5041,9 +5041,10 @@ asamalar:
     alan: Render
     oncelik: P2
     kim: Fizik oturumu
-    durum: yapilacak
+    durum: bitti
     tarih: 2026-12-06
-    not: '0.14''e taşınması önerildi: olay anlarında sıklaşan kayıt FFT, belirsizlik bandı ve adım denetimini değiştirir; kaldığı yerden sürdürme kaydın durumunu tümüyle saklamayı ister. 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla): başlanmadı. 6 Aralık: fizik oturumundan Test ve API oturumuna geçti; tasarım yazıldı (fizik-0.14-ek.md#r-simulasyon): ana kanallar sabit hızda kalır, olay penceresinde zaman damgalı yoğun kayıt yanına eklenir; sürdürme önce belirlenimli yeniden koşuyla (kayıt diske, sürdürmede aynı tohumla kayıtsız koşup ekleme), tam durum kaydı gercek-checkpoint''e bağlı; FEM anları ve akış kareleri çekirdeklere dağıtılır.'
+    not: '0.14''e taşınması önerildi: olay anlarında sıklaşan kayıt FFT, belirsizlik bandı ve adım denetimini değiştirir; kaldığı yerden sürdürme kaydın durumunu tümüyle saklamayı ister. 0.13''ten taşındı (6 Aralık, kullanıcının onayıyla): başlanmadı. 6 Aralık: fizik oturumundan Test ve API oturumuna geçti; tasarım yazıldı (fizik-0.14-ek.md#r-simulasyon): ana kanallar sabit hızda kalır, olay penceresinde zaman damgalı yoğun kayıt yanına eklenir; sürdürme önce belirlenimli yeniden koşuyla (kayıt diske, sürdürmede aynı tohumla kayıtsız koşup ekleme), tam durum kaydı gercek-checkpoint''e bağlı; FEM anları ve akış kareleri çekirdeklere dağıtılır. 7 Aralık (Ana oturum, kullanıcının onayıyla): yapıldı. Bir çarpma ya da kırılmadan sonra 50 ms her alt adımda ayrı bir kayda yazılıyor (1 ms adımla koşulmuşla bit bit aynı); 5 s ve üstü render ara kayda yazıyor, kesilince oraya kadar kayıtsız yeniden koşup sürüyor (kesilmemişle bit bit aynı, başka dünyanın ara kaydı reddediliyor); gerilme anları çekirdeklere dağılıyor (1 ve 6 çekirdekte aynı kareler); API: dense_window_s, dense_factor, cores, checkpoint, analysis.resume. Akış kareleri dağıtılmadı: Lbm3D zaten z dilimlerinde paralel. DenseRecordTests, CheckpointTests, SharedStressTests, ApiAnalysisTests.'
+    commit: 623a9751
   - id: fem-ag-iyilestirme
     baslik: 'FEM ağ iyileştirme, kalite haritası ve sınır koşulları'
     ayrinti: 'Otomatik ve bölgesel ağ iyileştirme, ağ kalite haritası, kullanıcının tanımladığı sınır koşulları (yer değiştirme, basınç, yay, sıcaklık); modal ve dinamik sonuçların ayrıntılı görünümü.'
@@ -5215,8 +5216,9 @@ asamalar:
     alan: Gerçek donanım
     oncelik: P2
     kim: Ana oturum
-    durum: yapilacak
-    not: '6 Aralık: ikiz-ros-canli''nın API tarafı bitti (render.frame shadow: true); uygulamada çizimi ve bağlantının nereden kurulacağı için önce arayüz tasarımı ve kullanıcının onayı. Gölge çekirdekte koşucuya bağlı (Ros/TwinShadow.cs); uygulamanın dünya oturumuna bağlanması da bu maddenin işi.'
+    durum: bitti
+    not: '6 Aralık: ikiz-ros-canli''nın API tarafı bitti (render.frame shadow: true); uygulamada çizimi ve bağlantının nereden kurulacağı için önce arayüz tasarımı ve kullanıcının onayı. Gölge çekirdekte koşucuya bağlı (Ros/TwinShadow.cs); uygulamanın dünya oturumuna bağlanması da bu maddenin işi. 7 Aralık (Ana oturum, kullanıcının onayıyla): yapıldı. Dünya sayfasında İkiz gölge penceresi (rosbridge adresi, konu, eşik ya da kayıt dosyası); gölge saydam çiziliyor, koşu dururken de; eşik aşılınca şerit ve twin_diverged / twin_back olayları; kayıtlar (JSON satırları, 20 Hz) gölgeye oynatılıyor. World/WorldTwin.cs, Pages/WorldPage.Twin.cs, Robotics/TwinRecording.cs; TwinShadowTests.'
+    commit: d77e2824
   - id: fmu-disa
     baslik: 'Dünyanın FMU olarak dışa aktarılması'
     ayrinti: 'Bir dünya ya da devre FMI 2/3 co-simulation FMU''su olarak dışa aktarılır: girişleri (eyleyiciler) ve çıkışları (sensörler) başka bir araçta kullanılır.'
