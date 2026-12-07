@@ -492,6 +492,12 @@ namespace RobotTwin.CoreSim.Modeling
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         public List<MeshRegion>? Regions { get; set; }
 
+        /// <summary>
+        /// [kompozit] The object made as a laminate: its plies from the bottom up and the in-plane forces and moments it carries
+        /// (Analysis/Studies/PartLaminate.cs); null when it is one material.
+        /// </summary>
+        public Analysis.Studies.PartLaminate? Laminate { get; set; }
+
         /// <summary>[history] The features after the base, applied in order (Modeling/ModelFeatures.cs); null when none.</summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         public List<ModelFeature>? Features { get; set; }
@@ -577,6 +583,7 @@ namespace RobotTwin.CoreSim.Modeling
             c.Reference = Reference?.Clone();
             c.Features = Features?.Select(f => f.Clone()).ToList();
             c.Regions = Regions?.Select(r => r.Clone()).ToList();   // [mesh-bolge]
+            c.Laminate = Laminate?.Clone();   // [kompozit]
             c.Mesh = Mesh == null ? null : new MeshData { VertexCount = Mesh.VertexCount, FaceCount = Mesh.FaceCount, Positions = Mesh.Positions, Faces = Mesh.Faces };
             // the cache is immutable by convention, sharing it is safe
             return c;

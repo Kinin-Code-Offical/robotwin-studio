@@ -113,6 +113,40 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
+        public void APartsLaminateIsKeptAndGivesClassicalLaminationTheory()
+        {
+            // a [0/90]s T300/5208 cross-ply pulled with 100 N/mm along x
+            var lam = new PartLaminate { N = new[] { 100.0, 0, 0 } };
+            foreach (double a in new[] { 0.0, 90, 90, 0 }) lam.Plies.Add(new LaminatePly { Material = "T300/5208", AngleDeg = a });
+            var r = lam.Analyze();
+            var t = Lamina.Library["T300/5208"];
+            var (q11, q12, q22, _) = t.Reduced;
+            double h = 0.125;   // mm a ply
+            double a11 = 2 * h * (q11 + q22) * 1e-6, a12 = 4 * h * q12 * 1e-6;   // Σ Q·t: Pa × mm = 1e-6 N/mm² × mm → N/mm
+            Assert.Equal(0.5, r.ThicknessMm, 12);
+            Assert.Equal(a11, r.A[0], 6);
+            Assert.Equal(a12, r.A[1], 6);
+            Assert.All(r.B, b => Assert.Equal(0, b, 6));   // symmetric: no coupling
+            Assert.Equal(8, r.Plies.Count);   // each ply at its bottom and top
+            Assert.True(r.FirstPly >= 0 && r.FirstPlyFactor > 1);
+            Assert.Equal(100 * r.FirstPlyFactor, r.FirstN[0], 9);
+
+            // kept on the part, in its file, and with a ply written out
+            lam.Plies.Add(new LaminatePly { Material = "mine", AngleDeg = 45, ThicknessMm = 0.2, Custom = new LaminaData { E1Gpa = 140, E2Gpa = 9, G12Gpa = 5, XtMpa = 1500, XcMpa = 1200, YtMpa = 50, YcMpa = 200, SMpa = 70 } });
+            var doc = new ModelDocument();
+            doc.Objects.Add(new ModelObject { Id = "p", Name = "Plaka", Laminate = lam });
+            var back = ModelDocument.FromJson(doc.ToJson()).Objects.Single().Laminate!;
+            Assert.Equal(new[] { 0.0, 90, 90, 0, 45 }, back.Plies.Select(x => x.AngleDeg));
+            Assert.Equal(140, back.Plies[4].Custom!.E1Gpa);
+            Assert.Equal(new[] { 100.0, 0, 0 }, back.N);
+            Assert.Equal(lam.Analyze().A, back.Analyze().A);
+            Assert.Equal(5, doc.Objects[0].Clone().Laminate!.Plies.Count);
+            Assert.Empty(PartLaminate.Faults(back));
+            back.Plies[0].Material = "yok";
+            Assert.NotEmpty(PartLaminate.Faults(back));
+        }
+
+        [Fact]
         public void TheNewStudiesAndACreepLoadTableAreKeptInThePartsFile()
         {
             var doc = new ModelDocument();
