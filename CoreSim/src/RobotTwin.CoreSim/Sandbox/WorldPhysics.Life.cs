@@ -108,6 +108,78 @@ namespace RobotTwin.CoreSim.Sandbox
     /// σ/2; its cycles to failure are the material's S-N line (Analysis/Fem/Fatigue.cs, the same the analyses use) and
     /// Miner sums them: at one a tooth cracks at its root.
     /// </summary>
+    /// <summary>
+    /// [rulman-asinma] A linear ball bearing's life (ISO 14728-1): L10 = (C/P)³ × 50 km of travel, C its basic dynamic load
+    /// rating for 50 km; P the load across its rod (the joint's reaction off the slide axis; the push along it is the drive's).
+    /// A varying load adds as Miner's sum Σ (P/C)³·Δs/50 km, its mean the cube mean. Misumi's 8 mm bushing (LM8UU): C 265 N,
+    /// C0 380 N. Like the rolling bearing's, a life for one bearing in ten to have failed by fatigue; a stroke under twice
+    /// the bushing's length is outside the formula (the manufacturers' note).
+    /// </summary>
+    public sealed class LinearBearingLife
+    {
+        public const double RatedTravel = 50_000;
+
+        internal LinearBearingLife(string joint, string part, string name, double c, double c0, SceneJoint scene)
+        {
+            Joint = joint;
+            Part = part;
+            Name = name;
+            DynamicRating = c;
+            StaticRating = c0;
+            Scene = scene;
+        }
+
+        internal SceneJoint Scene { get; }
+
+        public string Joint { get; }
+
+        public string Part { get; }
+
+        public string Name { get; }
+
+        /// <summary>C (for 50 km) and C0 (N).</summary>
+        public double DynamicRating { get; }
+
+        public double StaticRating { get; }
+
+        /// <summary>How far it has run (m) and for how long (s).</summary>
+        public double Travel { get; private set; }
+
+        public double Seconds { get; private set; }
+
+        /// <summary>The share of L10 used: Σ (P/C)³·Δs/50 km.</summary>
+        public double Damage { get; private set; }
+
+        /// <summary>The load across its rod now and the largest (N).</summary>
+        public double Load { get; private set; }
+
+        public double PeakLoad { get; private set; }
+
+        /// <summary>The cube-mean load of the run (N).</summary>
+        public double MeanLoad => Travel > 0 ? DynamicRating * Math.Cbrt(Damage * RatedTravel / Travel) : 0;
+
+        /// <summary>L10 at the run's mean load (m of travel); ∞ while it carries nothing.</summary>
+        public double LifeTravel => MeanLoad > 0 ? Math.Pow(DynamicRating / MeanLoad, 3) * RatedTravel : double.PositiveInfinity;
+
+        /// <summary>L10 in hours of running as the run ran; ∞ while it stands or carries nothing.</summary>
+        public double LifeHours => Travel > 0 && Seconds > 0 && Damage > 0 ? Seconds / Damage / 3600 : double.PositiveInfinity;
+
+        /// <summary>C0 over the largest load: under one its balls dent the rod.</summary>
+        public double StaticSafety => PeakLoad > 0 ? StaticRating / PeakLoad : double.PositiveInfinity;
+
+        internal bool Told, ToldStatic;
+
+        /// <summary>One step: <paramref name="moved"/> metres along the rod under a load across it (N).</summary>
+        internal void Add(double across, double moved, double dt)
+        {
+            Load = Math.Abs(across);
+            PeakLoad = Math.Max(PeakLoad, Load);
+            Travel += Math.Abs(moved);
+            Seconds += dt;
+            if (Load > 0 && DynamicRating > 0) Damage += Math.Pow(Load / DynamicRating, 3) * Math.Abs(moved) / RatedTravel;
+        }
+    }
+
     public sealed class GearToothLife
     {
         internal GearToothLife(string coupling, string part, string name, int teeth, double module, double faceWidth, Analysis.Fem.StructuralMaterial material, bool sideA)
@@ -383,6 +455,29 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[rulman-asinma] The rolling bearings with catalogue ratings that the world's shafts turn in, and how much of their life they used.</summary>
         public IReadOnlyList<BearingLife> BearingLives => _bearingLives;
 
+        private readonly List<LinearBearingLife> _linearLives = new List<LinearBearingLife>();
+
+        /// <summary>[rulman-asinma] The linear ball bearings (an LM8UU on its rod, a joint with a linear ball bearing) and how much of their life they used.</summary>
+        public IReadOnlyList<LinearBearingLife> LinearBearingLives => _linearLives;
+
+        /// <summary>[rulman-asinma] A slider that runs in a linear ball bearing part, or on a joint set to one, keeps its life.</summary>
+        private void KeepLinearBearingLife(WorldDocument world, WorldJoint j, SceneJoint joint)
+        {
+            if (j.Kind != WorldJointKind.Slider) return;
+            foreach (var id in new[] { j.ObjectA, j.ObjectB })
+            {
+                var o = id != null ? world.Find(id) : null;
+                if (DriveParts.Of(o) is { Kind: DrivePartKind.LinearBearing, DynamicLoadRating: > 0 } spec)
+                {
+                    _linearLives.Add(new LinearBearingLife(j.Id, o!.Id, o.Name, spec.DynamicLoadRating, spec.StaticLoadRating, joint));
+                    return;
+                }
+            }
+
+            if (Bearings.Find(j.Bearing)?.Id == "linear-ball" && DriveParts.Find("lm8uu") is { } lm)
+                _linearLives.Add(new LinearBearingLife(j.Id, j.ObjectA ?? j.Id, lm.Name, lm.DynamicLoadRating, lm.StaticLoadRating, joint));
+        }
+
         /// <summary>[rulman-asinma] A hinge that turns in a catalogue bearing part (a 608, a 6000…) keeps its life.</summary>
         private void KeepBearingLife(WorldDocument world, WorldJoint j, SceneJoint joint)
         {
@@ -469,6 +564,32 @@ namespace RobotTwin.CoreSim.Sandbox
                         $"{g.Name}: diş dibi yorulup çatladı ({g.Revolutions:0} devirde, diş dibi gerilmesi {g.PeakRootStress / 1e6:0.0} MPa'ya dek)",
                         Invariant($"{g.Name}: a tooth cracked at its root by fatigue ({g.Revolutions:0} revolutions, root stress up to {g.PeakRootStress / 1e6:0.0} MPa)"),
                         g.Revolutions, false));
+                }
+            }
+
+            foreach (var lb in _linearLives)
+            {
+                var j = lb.Scene;
+                if (j.Broken) continue;
+                var axis = j.WorldAxis.Normalized();
+                var f = j.ReactionForce;
+                lb.Add((f - axis * f.Dot(axis)).Length, j.Speed * dt, dt);
+                if (!lb.ToldStatic && lb.StaticSafety < 1)
+                {
+                    lb.ToldStatic = true;
+                    Scene.Report(new PhysicsEvent(Scene.Time, lb.Part, PhysicsEventKind.Information, EventCodes.BearingOverloaded,
+                        $"{lb.Name}: çubuğa dik yük {lb.PeakLoad:0} N, doğrusal rulmanın statik yük sayısının ({lb.StaticRating:0} N) üstünde: bilyalar çubuğu ezer",
+                        Invariant($"{lb.Name}: a load of {lb.PeakLoad:0} N across its rod, over the linear bearing's static rating ({lb.StaticRating:0} N): its balls dent the rod"),
+                        lb.PeakLoad, false));
+                }
+
+                if (!lb.Told && lb.Damage >= 1)
+                {
+                    lb.Told = true;
+                    Scene.Report(new PhysicsEvent(Scene.Time, lb.Part, PhysicsEventKind.Information, EventCodes.BearingLifeReached,
+                        $"{lb.Name}: L10 ömrü doldu ({lb.Travel / 1000:0.##} km yol, ortalama yük {lb.MeanLoad:0} N): on rulmandan biri yorulmuştur",
+                        Invariant($"{lb.Name}: its L10 life is used up ({lb.Travel / 1000:0.##} km of travel at a mean load of {lb.MeanLoad:0} N): one bearing in ten has failed by fatigue"),
+                        lb.Travel, false));
                 }
             }
 

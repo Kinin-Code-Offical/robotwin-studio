@@ -547,6 +547,7 @@ namespace RobotTwin.CoreSim.Sandbox
             if (kind is JointKind.Hinge or JointKind.Slider) joint.LoadFriction = Bearings.LoadFriction(j);   // [bearing] Sandbox/Bearings.cs
             if (kind == JointKind.Hinge && Bearings.Find(j.Bearing) is { Linear: false, Mu: >= 0.01 }) _fitJoints.Add((j, joint));   // [d20-17] a shaft in a bush
             if (kind == JointKind.Hinge) KeepBearingLife(world, j, joint);   // [rulman-asinma] Sandbox/WorldPhysics.Life.cs
+            if (kind == JointKind.Slider) KeepLinearBearingLife(world, j, joint);
             if (j.BreakForce > 0) joint.BreakForce = j.BreakForce;
             else if (kind == JointKind.Fixed && j.Fastening.Length > 0)
             {

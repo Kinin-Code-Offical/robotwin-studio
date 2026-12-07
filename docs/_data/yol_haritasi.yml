@@ -5465,12 +5465,11 @@ asamalar:
     alan: Fizik
     oncelik: P2
     durum: kismen
-    tarih: 2026-12-06
-    commit: 1b9f0a75
+    tarih: 2026-12-07
     kanit: CoreSim/src/RobotTwin.CoreSim/Sandbox/WorldPhysics.Life.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/BearingLifeTests.cs
     kim: Test ve API oturumu
     dis: 'H B.7'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık: rulmanların L10 ömrü yapıldı (ISO 281, X/Y tablosu, Palmgren–Miner, statik güvenlik C0/P0, world.life, olaylar; SKF yük sayıları). Sonra burçlar: kuru POM burcun aşınması V = k·F·s (POM–çelik k ≈ 1·10⁻⁵ mm³/N·m, kuru pim–disk, paslanmaz çeliğe karşı 0,88 m/s: Ünal ve diğ., Tribology International 2004), yağlı bronz burcun (Oilite, ISO VG 68 mineral yağ: RS PRO veri sayfası, Shell Tellus S2 MX 68) yağ viskozitesi ASTM D341 (Walther) ile, Hersey sayısı ve Petroff sürtünmesi. Kalan: yağlı bronzun sınır yağlamadaki aşınma katsayısı (kaynak bulunamadı), Stribeck rejim geçişinin eklemin sürtünmesine bağlanması, rulmanın a_ISO çarpanı (gresi bilinmiyor), doğrusal rulmanların ömrü.'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık: rulmanların L10 ömrü yapıldı (ISO 281, X/Y tablosu, Palmgren–Miner, statik güvenlik C0/P0, world.life, olaylar; SKF yük sayıları). Sonra burçlar: kuru POM burcun aşınması V = k·F·s (POM–çelik k ≈ 1·10⁻⁵ mm³/N·m, kuru pim–disk, paslanmaz çeliğe karşı 0,88 m/s: Ünal ve diğ., Tribology International 2004), yağlı bronz burcun (Oilite, ISO VG 68 mineral yağ: RS PRO veri sayfası, Shell Tellus S2 MX 68) yağ viskozitesi ASTM D341 (Walther) ile, Hersey sayısı ve Petroff sürtünmesi. Kalan: yağlı bronzun sınır yağlamadaki aşınma katsayısı (kaynak bulunamadı), Stribeck rejim geçişinin eklemin sürtünmesine bağlanması, rulmanın a_ISO çarpanı (gresi bilinmiyor), doğrusal rulmanların ömrü. 7 Aralık (Test ve API oturumu): doğrusal rulman ömrü (ISO 14728-1, LM8UU için Misumi C 265 N, C0 380 N), world.life → linear_bearings; yük kendi ağırlığı, ömür 50 km·(C/P)³ (BearingLifeTests). Kalan: yağlı bronzun sınır yağlamadaki aşınma katsayısı (kaynak yok), Stribeck geçişinin eklemin sürtünmesine bağlanması (fizik oturumu), rulmanın a_ISO çarpanı (gresin baz yağ viskozitesi).'
   - id: disli-temas
     baslik: 'Dişli temas gerilmesi ve verimi'
     ayrinti: 'Diş temas gerilmesi (Hertz), kayma kayıpları ve verim.'

@@ -9,7 +9,7 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[rulman-asinma] world.life: how much of their life the world's wearing parts used so far (Sandbox/WorldPhysics.Life.cs).</summary>
         private void AddLifeMethods()
         {
-            Add("world.life", "{} → {bearings:[{joint, part, name, c_n, c0_n, revolutions, load_n, mean_load_n, damage, life_revolutions, life_h, static_safety, peak_static_n}], gears:[{coupling, part, name, teeth, module_mm, material, form_factor, root_stress_mpa, peak_root_stress_mpa, revolutions, damage, life_h}], bushes:[{joint, kind, bore_mm, load_n, sliding_m, worn_mm3, worn_um, temperature_c, oil_cst, hersey, petroff_mu}], bolts:[{joint, screws, torque_nm, assembly_preload_n, preload_n, temperature_c, load_n, slip_n, separating_n, grip_mm}]} — the life the world's wearing parts used: rolling bearings' L10 (ISO 281, Palmgren–Miner over the loads they carried), gear teeth's bending fatigue (Lewis's root stress on the material's S-N line, Miner), plain bushes' wear (V = k·F·s) and oil film (Petroff, Hersey), screwed joints' preload (VDI 2230) as their temperature moves it", _ =>
+            Add("world.life", "{} → {linear_bearings:[{joint, part, name, c_n, c0_n, travel_m, load_n, mean_load_n, damage, life_km, life_h, static_safety}], bearings:[{joint, part, name, c_n, c0_n, revolutions, load_n, mean_load_n, damage, life_revolutions, life_h, static_safety, peak_static_n}], gears:[{coupling, part, name, teeth, module_mm, material, form_factor, root_stress_mpa, peak_root_stress_mpa, revolutions, damage, life_h}], bushes:[{joint, kind, bore_mm, load_n, sliding_m, worn_mm3, worn_um, temperature_c, oil_cst, hersey, petroff_mu}], bolts:[{joint, screws, torque_nm, assembly_preload_n, preload_n, temperature_c, load_n, slip_n, separating_n, grip_mm}]} — the life the world's wearing parts used: rolling bearings' L10 (ISO 281, Palmgren–Miner over the loads they carried), gear teeth's bending fatigue (Lewis's root stress on the material's S-N line, Miner), plain bushes' wear (V = k·F·s) and oil film (Petroff, Hersey), screwed joints' preload (VDI 2230) as their temperature moves it", _ =>
             {
                 var physics = W.Physics;
                 var bearings = new JsonArray();
@@ -29,6 +29,14 @@ namespace RobotTwin.CoreSim.Automation
                         ["life_h"] = J.N(b.LifeHours),
                         ["static_safety"] = J.N(b.StaticSafety),
                         ["peak_static_n"] = J.N(b.PeakStaticLoad)
+                    });
+                var linear = new JsonArray();   // [rulman-asinma] ISO 14728-1
+                foreach (var b in physics?.LinearBearingLives ?? Array.Empty<Sandbox.LinearBearingLife>())
+                    linear.Add(new JsonObject
+                    {
+                        ["joint"] = b.Joint, ["part"] = b.Part, ["name"] = b.Name, ["c_n"] = b.DynamicRating, ["c0_n"] = b.StaticRating,
+                        ["travel_m"] = J.N(b.Travel), ["load_n"] = J.N(b.Load), ["mean_load_n"] = J.N(b.MeanLoad), ["damage"] = Raw(b.Damage),
+                        ["life_km"] = J.N(b.LifeTravel / 1000), ["life_h"] = J.N(b.LifeHours), ["static_safety"] = J.N(b.StaticSafety)
                     });
                 var gears = new JsonArray();
                 foreach (var g in physics?.GearLives ?? Array.Empty<Sandbox.GearToothLife>())
@@ -78,7 +86,7 @@ namespace RobotTwin.CoreSim.Automation
                         ["separating_n"] = J.N(b.SeparatingLoad),
                         ["grip_mm"] = J.N(b.Bolt.Grip * 1000)
                     });
-                return new JsonObject { ["bearings"] = bearings, ["gears"] = gears, ["bushes"] = bushes, ["bolts"] = bolts };
+                return new JsonObject { ["bearings"] = bearings, ["linear_bearings"] = linear, ["gears"] = gears, ["bushes"] = bushes, ["bolts"] = bolts };
             });
         }
 

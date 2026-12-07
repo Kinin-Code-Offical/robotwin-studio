@@ -296,7 +296,8 @@ namespace RobotTwin.CoreSim.Sandbox
             new DrivePartSpec
             {
                 Id = "lm8uu", Name = "LM8UU doğrusal rulman", Description = "Bilyalı doğrusal yatak (8 × 15 × 24): Ø8 çubuk üzerinde kayar, taşıyıcıya bağlanır.",
-                Kind = DrivePartKind.LinearBearing, Bore = 0.008, Diameter = 0.015, Length = 0.024, Bearing = "linear-ball", DatasheetMass = 0.016, Material = "steel"
+                Kind = DrivePartKind.LinearBearing, Bore = 0.008, Diameter = 0.015, Length = 0.024, Bearing = "linear-ball", DatasheetMass = 0.016, Material = "steel",
+                DynamicLoadRating = 265, StaticLoadRating = 380   // Misumi LMU8 (C for 50 km, ISO 14728-1)
             },
             new DrivePartSpec
             {

@@ -47,6 +47,35 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(4000 / (Math.Pow(C / mean, 3) * 1e6), b.Damage, 15);
         }
 
+        /// <summary>
+        /// [rulman-asinma] An LM8UU driven along a level rod (ISO 14728-1, Misumi's C 265 N for 50 km): the load across the rod is
+        /// its own weight, its travel the drive's, and its life 50 km·(C/P)³.
+        /// </summary>
+        [Fact]
+        public void ALinearBearingRunsItsLifeAlongItsRod()
+        {
+            var w = new WorldDocument();
+            var rod = DriveParts.Add(w, "shaft-8-300", new WorldPose { Z = 0.05, Pitch = 90 });
+            rod.IsStatic = true;
+            var lm = DriveParts.Add(w, "lm8uu", new WorldPose { Z = 0.05, Pitch = 90 });
+            DriveAssembly.Assemble(w);
+            _out.WriteLine(string.Join("; ", w.Joints.Select(j => j.Kind + " " + j.ObjectA + "–" + j.ObjectB)));
+            var slider = w.Joints.Single(j => j.Kind == WorldJointKind.Slider);
+            slider.Drive = WorldJoint.DriveSpeedMode;
+            slider.DriveTarget = 0.05;   // m/s
+            slider.DriveForce = 5;
+            using var runner = new WorldRunner(WorldDocument.FromJson(w.ToJson()), new RunnerOptions { Firmware = false });
+            while (runner.Time < 1 - 1e-6) runner.Step(0.01);
+
+            var life = runner.Physics!.LinearBearingLives.Single();
+            double weight = runner.Physics.Scene.Bodies.Single(x => x.Id == lm.Id).Mass * 9.80665;
+            _out.WriteLine($"load {life.Load:0.0000} N (m·g {weight:0.0000} N), travel {life.Travel * 1000:0.0} mm, damage {life.Damage:E4}, L10 {life.LifeTravel / 1000:E4} km");
+            Assert.Equal((265.0, 380.0), (life.DynamicRating, life.StaticRating));
+            Assert.InRange(life.Load / weight, 0.99, 1.01);
+            Assert.InRange(life.Travel, 0.045, 0.0501);   // 50 mm/s for a second, from rest
+            Assert.InRange(life.LifeTravel / (Math.Pow(265 / weight, 3) * 50_000), 0.97, 1.03);
+        }
+
         [Fact]
         public void AShaftStandingInA608UsesItsLifeUnderItsWeight()
         {

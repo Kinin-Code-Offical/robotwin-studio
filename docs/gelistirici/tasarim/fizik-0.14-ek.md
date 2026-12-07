@@ -133,7 +133,7 @@ Durum: kısmen (6 Aralık). Rulmanların yorulma ömrü yapıldı. Burç aşınm
 - Yağlı bronzun sınır yağlamadaki aşınma katsayısı: kaynak bulunamadı.
 - Stribeck rejim geçişi eklemin sürtünmesine bağlı değil. Burç yine Bearings'teki μ ile döner; Petroff yalnız raporlanır.
 - Rulmanın a_ISO çarpanı: yağın viskozite oranı κ = ν/ν1 gerekir, gresi bilinmiyor.
-- Doğrusal rulmanlar (LM8UU, ray) için ömür yok.
+- Doğrusal rulmanlar: 7 Aralık'ta yapıldı. `LinearBearingLife` (ISO 14728-1): L10 = (C/P)³ × 50 km, P çubuğa dik yük (eklemin tepkisinin eksene dik kısmı), değişen yük Miner toplamıyla. LM8UU için Misumi LMU8 değerleri: C 265 N, C0 380 N. Kayar eklem bir LM8UU'dan ya da `linear-ball` yataklı eklemden ömrünü tutar; `world.life` → `linear_bearings[]`. Doğrulama (`ALinearBearingRunsItsLifeAlongItsRod`): yatay çubukta sürülen LM8UU'da yük kendi ağırlığı (0,1570 / 0,1569 N), yol 50,0 mm, ömür 50 km·(C/P)³ ile %3 içinde. Ray (MGN) için katalog değeri girilmedi.
 
 ## Dünyada yorulma ve parça ömrü {#yorulma-omur}
 
