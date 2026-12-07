@@ -9,6 +9,7 @@
 {%- capture physics_url -%}{% include url.html path="fizik/README.md" %}{%- endcapture -%}
 {%- capture docs_url -%}{% include url.html path="gelistirici/README.md" %}{%- endcapture -%}
 {%- capture first_url -%}{% include url.html path="kullanim/01-baslarken.md" %}{%- endcapture -%}
+{%- assign roadmap_url = "/yol-haritasi/" | relative_url -%}
 {%- else -%}
 {%- assign home_url = "/en/" | relative_url -%}
 {%- assign other_home = "/" | relative_url -%}
@@ -16,6 +17,7 @@
 {%- capture physics_url -%}{% include url.html path="en/physics/README.md" %}{%- endcapture -%}
 {%- capture docs_url -%}{% include url.html path="README.md" %}{%- endcapture -%}
 {%- capture first_url -%}{% include url.html path="en/guide/01-getting-started.md" %}{%- endcapture -%}
+{%- assign roadmap_url = "/en/roadmap/" | relative_url -%}
 {%- endif -%}
 {%- comment -%} The same page in the other language: front matter alt_url, else the nav pairing, else the other home. {%- endcomment -%}
 {%- assign other_url = other_home -%}

@@ -50,6 +50,50 @@ tr:
   start_physics_text: Her çözücünün denklemleri, varsayımları ve doğrulaması.
   start_dev: Geliştiriciler
   start_dev_text: Otomasyon API'si, fizik betikleri (SDK), mimari, derleme ve testler.
+  start_roadmap_text: Hangi işin bittiği ve sırada ne olduğu, sürüm sürüm.
+  theme: Açık ya da koyu tema
+  close: Kapat
+  rm_title: Yol haritası
+  rm_lead: Hangi işin bittiği, hangisinin kısmen var olduğu ve sırada ne olduğu, sürüm sürüm.
+  rm_done_of: madde bitti
+  rm_phases: Aşamalar
+  rm_filters: Maddeleri süz
+  rm_state: Durum
+  rm_all: Tümü
+  rm_todo: Yapılacak
+  rm_part: Kısmen
+  rm_running: Sürüyor
+  rm_done: Bitti
+  rm_now: Şu an
+  rm_planned: Planlandı
+  rm_later: Ertelendi
+  rm_later_ver: Sonra
+  rm_search: Maddelerde ara
+  rm_prio: Öncelik
+  rm_prio_all: Bütün öncelikler
+  rm_p0: emniyet, güvenlik, veri kaybı
+  rm_p1: yanlış sonuç, ciddi sorun
+  rm_p2: belirgin sorun
+  rm_p3: iyileştirme
+  rm_area: Alan
+  rm_area_all: Bütün alanlar
+  rm_items: madde
+  rm_clear: Süzgeci temizle
+  rm_none: Bu süzgeçle eşleşen madde yok.
+  rm_exit: 'Bitti sayılır:'
+  rm_evidence: Kanıt
+  rm_review: İncelemede
+  rm_old: Eski listede
+  rm_link: Bağlantı
+  rm_design: Tasarım
+  rm_ui: Arayüz yönünde
+  rm_ext: Dış liste
+  rm_tr_details: Türkçe ayrıntı
+  rm_updated: Güncelleme
+  rm_source: Listenin kaynağı
+  rm_ui_dir: Arayüzün yönü
+  rm_review_link: 0.8.0 incelemesi
+  rm_old_link: Eski yol haritası
 en:
   home: Home
   guide: Guide
@@ -101,3 +145,47 @@ en:
   start_physics_text: The equations, assumptions and validation of every solver.
   start_dev: Developers
   start_dev_text: The automation API, physics scripts (SDK), architecture, building and tests.
+  start_roadmap_text: What is done and what comes next, release by release.
+  theme: Light or dark theme
+  close: Close
+  rm_title: Roadmap
+  rm_lead: What is done, what is partly there and what comes next, release by release.
+  rm_done_of: items done
+  rm_phases: Phases
+  rm_filters: Filter the items
+  rm_state: State
+  rm_all: All
+  rm_todo: To do
+  rm_part: Partly
+  rm_running: Under way
+  rm_done: Done
+  rm_now: Now
+  rm_planned: Planned
+  rm_later: Deferred
+  rm_later_ver: Later
+  rm_search: Search the items
+  rm_prio: Priority
+  rm_prio_all: All priorities
+  rm_p0: safety, security, data loss
+  rm_p1: wrong result, serious problem
+  rm_p2: noticeable problem
+  rm_p3: improvement
+  rm_area: Area
+  rm_area_all: All areas
+  rm_items: items
+  rm_clear: Clear the filter
+  rm_none: No item matches this filter.
+  rm_exit: 'Done when:'
+  rm_evidence: Evidence
+  rm_review: In the review
+  rm_old: In the old list
+  rm_link: Link
+  rm_design: Design
+  rm_ui: In the UI direction
+  rm_ext: External list
+  rm_tr_details: Details (Turkish)
+  rm_updated: Updated
+  rm_source: The list's source
+  rm_ui_dir: UI direction
+  rm_review_link: 0.8.0 review
+  rm_old_link: Old roadmap

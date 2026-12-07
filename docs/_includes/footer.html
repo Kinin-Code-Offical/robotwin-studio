@@ -1,10 +1,18 @@
 <footer class="foot">
   <div class="foot-inner">
-    <span>RobotWin Studio · {{ t.license }}</span>
-    <span class="foot-links">
-      <a href="{{ site.releases_url }}">{{ t.releases }}</a>
-      <a href="{{ site.github_url }}/issues">{{ t.issues }}</a>
-      <a href="{{ site.github_url }}">{{ t.source }}</a>
-    </span>
+    <div class="foot-brand">
+      <img src="{{ '/assets/img/robotwin-logo-64.png' | relative_url }}" alt="" width="22" height="22">
+      <span>RobotWin Studio</span>
+      <small>{{ t.license }}</small>
+    </div>
+    <ul class="foot-links">
+      <li><a href="{{ guide_url }}">{{ t.guide }}</a></li>
+      <li><a href="{{ physics_url }}">{{ t.physics }}</a></li>
+      <li><a href="{{ docs_url }}">{{ t.docs }}</a></li>
+      <li><a href="{{ roadmap_url }}">{{ t.roadmap }}</a></li>
+      <li><a href="{{ site.releases_url }}">{{ t.releases }}</a></li>
+      <li><a href="{{ site.github_url }}/issues">{{ t.issues }}</a></li>
+      <li><a href="{{ site.github_url }}">{{ t.source }}</a></li>
+    </ul>
   </div>
 </footer>

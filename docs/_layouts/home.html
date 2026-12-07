@@ -3,7 +3,8 @@ layout: base
 ---
 {% include vars.html %}
 <main class="home" id="main">
-  <section class="intro">
+  <section class="hero">
+    <p class="badge" data-release><i></i><span>{{ t.early_access }}</span></p>
     <h1>{{ t.home_title }}</h1>
     <p class="lead">{{ t.home_lead }}</p>
     <div class="downloads" id="download" data-downloads>
@@ -16,12 +17,12 @@ layout: base
         <span class="btn-note">{{ t.dl_lite_note }}</span>
       </a>
     </div>
-    <p class="meta" data-release><strong>{{ t.early_access }}</strong> · {{ t.requirements }} · <a href="{{ site.releases_url }}">{{ t.releases }}</a></p>
+    <p class="meta">{{ t.requirements }} · <a href="{{ site.releases_url }}">{{ t.releases }}</a> · <a href="{{ roadmap_url }}">{{ t.roadmap }}</a></p>
   </section>
 
   <figure class="shot">
     {% if page.lang == 'en' %}{% assign hero = '/images/en/world-ps5-car.png' %}{% else %}{% assign hero = '/images/world-ps5-car.png' %}{% endif %}
-    <img src="{{ hero | relative_url }}" alt="RobotWin Studio" width="1600" height="960" loading="eager">
+    <img src="{{ hero | relative_url }}" alt="RobotWin Studio" width="1600" height="960" loading="eager" fetchpriority="high">
   </figure>
 
   <section class="runs">
@@ -35,7 +36,7 @@ layout: base
 
   <section class="templates">
     <h2>{{ t.tpl_title }}</h2>
-    <p class="lead small">{{ t.tpl_text }}</p>
+    <p class="sub">{{ t.tpl_text }}</p>
     {% if page.lang == 'en' %}{% assign tpl_url = '/en/guide/16-templates.html' %}{% else %}{% assign tpl_url = '/kullanim/16-sablonlar.html' %}{% endif %}
     <div class="tpl-grid">
       {% assign picks = site.data.templates | where_exp: "x", "x.kind_en != 'Circuit'" %}
@@ -43,7 +44,7 @@ layout: base
       <a class="tpl" href="{{ tpl_url | relative_url }}"><img src="{{ x.cover | relative_url }}" alt="{{ xt }}" width="480" height="270" loading="lazy"><strong>{{ xt }}</strong></a>
       {% endfor %}
     </div>
-    <p><a href="{{ tpl_url | relative_url }}">{{ t.tpl_all }} →</a></p>
+    <p><a class="more" href="{{ tpl_url | relative_url }}">{{ t.tpl_all }} →</a></p>
   </section>
 
   <section class="start">
@@ -53,6 +54,7 @@ layout: base
       <a class="card" href="{{ guide_url }}"><strong>{{ t.start_guide }}</strong><span>{{ t.start_guide_text }}</span></a>
       <a class="card" href="{{ physics_url }}"><strong>{{ t.start_physics }}</strong><span>{{ t.start_physics_text }}</span></a>
       <a class="card" href="{{ docs_url }}"><strong>{{ t.start_dev }}</strong><span>{{ t.start_dev_text }}</span></a>
+      <a class="card" href="{{ roadmap_url }}"><strong>{{ t.roadmap }}</strong><span>{{ t.start_roadmap_text }}</span></a>
     </div>
   </section>
 </main>

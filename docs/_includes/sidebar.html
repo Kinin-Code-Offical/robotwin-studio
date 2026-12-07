@@ -1,11 +1,25 @@
-<nav class="side" aria-label="{{ t.docs }}" data-side>
-  {%- for group in nav %}
-  <p class="side-title">{{ group.title }}</p>
-  <ul>
-    {%- for item in group.items %}
-    {%- capture item_url -%}{% include url.html path=item.path %}{%- endcapture %}
-    <li><a href="{{ item_url }}"{% if item.path == page.path %} aria-current="page"{% endif %}>{{ item.title }}</a></li>
-    {%- endfor %}
+{%- comment -%}
+  One navigation for every page: on narrow screens it is the menu drawer (the site's sections, then the docs);
+  on wide screens the docs layout shows it as the sidebar and the header carries the sections.
+{%- endcomment -%}
+<div class="scrim" data-scrim hidden></div>
+<nav class="drawer" id="drawer" aria-label="{{ t.docs }}" data-side>
+  <ul class="drawer-main">
+    <li><a href="{{ home_url }}"{% if page.layout == 'home' %} aria-current="page"{% endif %}>{{ t.home }}</a></li>
+    <li><a href="{{ roadmap_url }}"{% if page.roadmap %} aria-current="page"{% endif %}>{{ t.roadmap }}</a></li>
+    <li><a href="{{ home_url }}#download">{{ t.download }}</a></li>
+    <li><a href="{{ site.github_url }}">GitHub</a></li>
+    <li><a href="{{ other_url }}" lang="{% if lang == 'tr' %}en{% else %}tr{% endif %}" hreflang="{% if lang == 'tr' %}en{% else %}tr{% endif %}">{{ t.other_lang }}</a></li>
   </ul>
+  {%- for group in nav %}
+  <details class="side-group"{% if group.title == section %} open{% endif %}>
+    <summary>{{ group.title }}</summary>
+    <ul>
+      {%- for item in group.items %}
+      {%- capture item_url -%}{% include url.html path=item.path %}{%- endcapture %}
+      <li><a href="{{ item_url }}"{% if item.path == page.path %} aria-current="page"{% endif %}>{{ item.title }}</a></li>
+      {%- endfor %}
+    </ul>
+  </details>
   {%- endfor %}
 </nav>

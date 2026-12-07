@@ -1,26 +1,37 @@
 <header class="top">
   <div class="top-inner">
-    <button class="menu-btn" type="button" aria-label="{{ t.menu }}" aria-expanded="false" data-menu>
-      <span></span><span></span><span></span>
+    <button class="icon-btn menu-btn" type="button" aria-label="{{ t.menu }}" aria-controls="drawer" aria-expanded="false" data-menu>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
     </button>
     <a class="brand" href="{{ home_url }}">
-      <img src="{{ '/assets/img/robotwin-logo-64.png' | relative_url }}" alt="" width="24" height="24">
+      <img src="{{ '/assets/img/robotwin-logo-64.png' | relative_url }}" alt="" width="28" height="28">
       <span>RobotWin Studio</span>
     </a>
     <nav class="top-nav" aria-label="{{ t.menu }}">
       <a href="{{ guide_url }}"{% if section == nav[0].title %} aria-current="page"{% endif %}>{{ t.guide }}</a>
       <a href="{{ physics_url }}"{% if section == nav[1].title %} aria-current="page"{% endif %}>{{ t.physics }}</a>
       <a href="{{ docs_url }}"{% if section == nav[2].title %} aria-current="page"{% endif %}>{{ t.docs }}</a>
-      <a href="{{ '/yol-haritasi/' | relative_url }}"{% if page.url contains '/yol-haritasi/' %} aria-current="page"{% endif %}>{{ t.roadmap }}</a>
-      <a href="{{ home_url }}#download">{{ t.download }}</a>
+      <a href="{{ roadmap_url }}"{% if page.roadmap %} aria-current="page"{% endif %}>{{ t.roadmap }}</a>
       <a href="{{ site.github_url }}">GitHub</a>
     </nav>
     <div class="top-tools">
-      <div class="search">
-        <input type="search" placeholder="{{ t.search_placeholder }}" aria-label="{{ t.search }}" data-search autocomplete="off">
+      <div class="search" data-search-box>
+        <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+        <input type="search" placeholder="{{ t.search_placeholder }}" aria-label="{{ t.search }}" data-search autocomplete="off" enterkeyhint="search">
+        <button class="icon-btn search-close" type="button" aria-label="{{ t.close }}" data-search-close>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
         <ul class="search-results" data-results hidden></ul>
       </div>
-      <a class="lang" href="{{ other_url }}" lang="{% if lang == 'tr' %}en{% else %}tr{% endif %}" hreflang="{% if lang == 'tr' %}en{% else %}tr{% endif %}">{{ t.other_lang }}</a>
+      <button class="icon-btn search-open" type="button" aria-label="{{ t.search }}" data-search-open>
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+      </button>
+      <button class="icon-btn" type="button" aria-label="{{ t.theme }}" title="{{ t.theme }}" data-theme-toggle>
+        <svg class="i-sun" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>
+        <svg class="i-moon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></svg>
+      </button>
+      <a class="lang" href="{{ other_url }}" lang="{% if lang == 'tr' %}en{% else %}tr{% endif %}" hreflang="{% if lang == 'tr' %}en{% else %}tr{% endif %}" title="{{ t.other_lang }}" aria-label="{{ t.other_lang }}">{% if lang == 'tr' %}EN{% else %}TR{% endif %}</a>
     </div>
   </div>
 </header>
+{% include sidebar.html %}

@@ -1,0 +1,150 @@
+{%- comment -%}
+  The roadmap page, one body for both languages (docs/yol-haritasi/index.html, docs/en/roadmap/index.html).
+  Source: docs/_data/yol_haritasi.yml; English names: docs/_data/roadmap_en.yml (an item without one keeps its Turkish title).
+{%- endcomment -%}
+{%- assign y = site.data.yol_haritasi -%}
+{%- assign en = site.data.roadmap_en -%}
+{%- capture review_url -%}{% include url.html path="gelistirici/INCELEME_0.8.0.md" %}{%- endcapture -%}
+{%- capture old_url -%}{% include url.html path="gelistirici/YOL_HARITASI.md" %}{%- endcapture -%}
+{%- assign total = 0 -%}{%- assign done = 0 -%}{%- assign part = 0 -%}{%- assign current = nil -%}
+{%- for a in y.asamalar -%}
+  {%- assign n = a.maddeler | size -%}
+  {%- assign d = a.maddeler | where: "durum", "bitti" | size -%}
+  {%- assign k = a.maddeler | where: "durum", "kismen" | size -%}
+  {%- assign r = a.maddeler | where: "durum", "suruyor" | size -%}
+  {%- assign total = total | plus: n -%}{%- assign done = done | plus: d -%}{%- assign part = part | plus: k | plus: r -%}
+  {%- if current == nil and d < n -%}{%- assign current = a -%}{%- endif -%}
+{%- endfor -%}
+{%- assign todo = total | minus: done | minus: part -%}
+{%- assign tpd = done | times: 1000 | divided_by: total -%}
+{%- assign tpk = part | times: 1000 | divided_by: total -%}
+{%- assign states = "yapilacak,suruyor,kismen,bitti" | split: "," -%}
+<link rel="stylesheet" href="{{ '/assets/css/roadmap.css' | relative_url }}?v={{ site.time | date: '%Y%m%d%H%M' }}">
+<main class="rm" id="main" data-word="{{ t.rm_items }}">
+  <header class="rm-head">
+    <h1>{{ t.rm_title }}</h1>
+    <p class="rm-lead">{{ t.rm_lead }}</p>
+    <div class="rm-total">
+      <p class="rm-total-num"><b>{{ done }}</b> / {{ total }} <span>{{ t.rm_done_of }}</span></p>
+      <span class="rm-bar rm-bar-big" aria-hidden="true">
+        <span class="b-done" style="width:{{ tpd | divided_by: 10.0 }}%"></span>
+        {%- if part > 0 %}<span class="b-part" style="width:{{ tpk | divided_by: 10.0 }}%"></span>{% endif %}
+        <span class="b-todo"></span>
+      </span>
+      <p class="rm-legend"><span><i class="k-done"></i>{{ t.rm_done }} {{ done }}</span><span><i class="k-part"></i>{{ t.rm_part }} {{ part }}</span><span><i class="k-todo"></i>{{ t.rm_todo }} {{ todo }}</span></p>
+    </div>
+  </header>
+
+  <section class="rm-overview" aria-labelledby="rm-overview-h">
+    <h2 id="rm-overview-h">{{ t.rm_phases }}</h2>
+    <ol class="rm-phases">
+      {%- for a in y.asamalar %}
+      {%- assign n = a.maddeler | size -%}
+      {%- assign d = a.maddeler | where: "durum", "bitti" | size -%}
+      {%- assign k = a.maddeler | where: "durum", "kismen" | size -%}
+      {%- assign r = a.maddeler | where: "durum", "suruyor" | size -%}
+      {%- assign k = k | plus: r -%}
+      {%- assign pd = d | times: 1000 | divided_by: n -%}
+      {%- assign pk = k | times: 1000 | divided_by: n -%}
+      {%- assign name = a.ad -%}{%- if lang == "en" and en.phases[a.id].name -%}{%- assign name = en.phases[a.id].name -%}{%- endif -%}
+      {%- assign ver = a.surum -%}{%- if lang == "en" and a.id == "sonra" -%}{%- assign ver = t.rm_later_ver -%}{%- endif %}
+      <li class="{% if d == n %}is-done{% elsif current and a.id == current.id %}is-current{% endif %}">
+        <a href="#{{ a.id }}" data-open="{{ a.id }}">
+          <span class="ph-ver">{{ ver }}</span>
+          <span class="ph-name">{{ name }}</span>
+          <span class="ph-state">{% if d == n %}{{ t.rm_done }}{% elsif current and a.id == current.id %}{{ t.rm_now }}{% elsif a.id == "sonra" %}{{ t.rm_later }}{% else %}{{ t.rm_planned }}{% endif %}</span>
+          <span class="rm-bar" aria-hidden="true">
+            {%- if d > 0 %}<span class="b-done" style="width:{{ pd | divided_by: 10.0 }}%"></span>{% endif -%}
+            {%- if k > 0 %}<span class="b-part" style="width:{{ pk | divided_by: 10.0 }}%"></span>{% endif -%}
+            <span class="b-todo"></span>
+          </span>
+          <span class="ph-count">{{ d }}/{{ n }}</span>
+        </a>
+      </li>
+      {%- endfor %}
+    </ol>
+  </section>
+
+  <div class="rm-filters" role="search" aria-label="{{ t.rm_filters }}">
+    <div class="rm-seg" data-filter="durum" role="group" aria-label="{{ t.rm_state }}">
+      <button type="button" data-v="" aria-pressed="true">{{ t.rm_all }} <span>{{ total }}</span></button>
+      <button type="button" data-v="yapilacak" aria-pressed="false">{{ t.rm_todo }} <span>{{ todo }}</span></button>
+      <button type="button" data-v="kismen" aria-pressed="false">{{ t.rm_part }} <span>{{ part }}</span></button>
+      <button type="button" data-v="bitti" aria-pressed="false">{{ t.rm_done }} <span>{{ done }}</span></button>
+    </div>
+    <div class="rm-row">
+      <input type="search" data-filter="q" placeholder="{{ t.rm_search }}" aria-label="{{ t.rm_search }}" enterkeyhint="search">
+      <select data-filter="oncelik" aria-label="{{ t.rm_prio }}">
+        <option value="">{{ t.rm_prio_all }}</option>
+        <option value="P0">P0 · {{ t.rm_p0 }}</option>
+        <option value="P1">P1 · {{ t.rm_p1 }}</option>
+        <option value="P2">P2 · {{ t.rm_p2 }}</option>
+        <option value="P3">P3 · {{ t.rm_p3 }}</option>
+      </select>
+      <select data-filter="alan" aria-label="{{ t.rm_area }}">
+        <option value="">{{ t.rm_area_all }}</option>
+        {%- assign areas = "" | split: "" -%}
+        {%- for a in y.asamalar -%}{%- for m in a.maddeler -%}{%- assign areas = areas | push: m.alan -%}{%- endfor -%}{%- endfor -%}
+        {%- assign areas = areas | uniq | sort -%}
+        {%- for x in areas %}
+        <option value="{{ x }}">{% if lang == "en" %}{{ en.areas[x] | default: x }}{% else %}{{ x }}{% endif %}</option>
+        {%- endfor %}
+      </select>
+    </div>
+    <p class="rm-result" aria-live="polite" hidden><span data-count></span> <button type="button" data-clear>{{ t.rm_clear }}</button></p>
+  </div>
+
+  {%- for a in y.asamalar %}
+  {%- assign n = a.maddeler | size -%}
+  {%- assign d = a.maddeler | where: "durum", "bitti" | size -%}
+  {%- assign k = a.maddeler | where: "durum", "kismen" | size -%}
+  {%- assign r = a.maddeler | where: "durum", "suruyor" | size -%}
+  {%- assign k = k | plus: r -%}
+  {%- assign pd = d | times: 1000 | divided_by: n -%}
+  {%- assign pk = k | times: 1000 | divided_by: n -%}
+  {%- assign name = a.ad -%}{%- assign goal = a.hedef -%}{%- assign exit = a.bitti_olcutu -%}
+  {%- if lang == "en" -%}
+    {%- assign ph = en.phases[a.id] -%}
+    {%- if ph.name -%}{%- assign name = ph.name -%}{%- endif -%}
+    {%- if ph.goal -%}{%- assign goal = ph.goal -%}{%- endif -%}
+    {%- if ph.exit -%}{%- assign exit = ph.exit -%}{%- endif -%}
+  {%- endif -%}
+  {%- assign ver = a.surum -%}{%- if lang == "en" and a.id == "sonra" -%}{%- assign ver = t.rm_later_ver -%}{%- endif %}
+  <details class="rm-phase{% if d == n %} is-done{% endif %}{% if current and a.id == current.id %} is-current{% endif %}" id="{{ a.id }}" data-phase{% if current and a.id == current.id %} open{% endif %}>
+    <summary class="rm-phase-head">
+      <span class="ph-ver">{{ ver }}</span>
+      <h2>{{ name }}</h2>
+      <span class="ph-count">{{ d }}/{{ n }} {{ t.rm_done | downcase }}{% if k > 0 %} · {{ k }} {{ t.rm_part | downcase }}{% endif %}</span>
+      <span class="rm-bar" aria-hidden="true">
+        {%- if d > 0 %}<span class="b-done" style="width:{{ pd | divided_by: 10.0 }}%"></span>{% endif -%}
+        {%- if k > 0 %}<span class="b-part" style="width:{{ pk | divided_by: 10.0 }}%"></span>{% endif -%}
+        <span class="b-todo"></span>
+      </span>
+    </summary>
+    <div class="rm-phase-body">
+      {%- if goal %}
+      <p class="rm-goal">{{ goal }}</p>
+      {%- endif %}
+      {%- if exit %}
+      <p class="rm-exit"><b>{{ t.rm_exit }}</b> {{ exit }}</p>
+      {%- endif %}
+      {%- assign groups = a.maddeler | group_by: "alan" | sort: "size" | reverse %}
+      {%- for g in groups %}
+      {%- assign gname = g.name -%}{%- if lang == "en" -%}{%- assign gname = en.areas[g.name] | default: g.name -%}{%- endif %}
+      <section class="rm-group" data-group>
+        <h3>{{ gname }} <span>{{ g.size }}</span></h3>
+        <ul class="rm-items">
+          {%- for s in states %}{%- for m in g.items %}{%- if m.durum == s %}{% include roadmap-item.html m=m review_url=review_url old_url=old_url %}{% endif %}{%- endfor %}{%- endfor %}
+        </ul>
+      </section>
+      {%- endfor %}
+    </div>
+  </details>
+  {%- endfor %}
+  <p class="rm-none" hidden>{{ t.rm_none }}</p>
+
+  <footer class="rm-foot">
+    <p>{{ t.rm_updated }} {{ y.guncelleme | date: "%d.%m.%Y" }} · <a href="{{ site.github_url }}/blob/main/docs/_data/yol_haritasi.yml">{{ t.rm_source }}</a> · <a href="{{ '/yol-haritasi/arayuz/' | relative_url }}">{{ t.rm_ui_dir }}</a> · <a href="{{ review_url }}">{{ t.rm_review_link }}</a> · <a href="{{ old_url }}">{{ t.rm_old_link }}</a></p>
+  </footer>
+</main>
+<script src="{{ '/assets/js/roadmap.js' | relative_url }}?v={{ site.time | date: '%Y%m%d%H%M' }}" defer></script>

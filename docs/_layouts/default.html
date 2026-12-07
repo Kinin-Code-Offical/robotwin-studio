@@ -7,7 +7,6 @@ layout: base
 {%- assign idx = nil -%}
 {%- if list -%}{%- for item in list -%}{%- if item.path == page.path -%}{%- assign idx = forloop.index0 -%}{%- endif -%}{%- endfor -%}{%- endif -%}
 <div class="shell">
-  {% include sidebar.html %}
   <main class="page" id="main">
     <article class="prose">
 {{ content }}

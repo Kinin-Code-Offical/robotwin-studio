@@ -1,18 +1,39 @@
-/* RobotWin Studio docs: menu, search, copy buttons and the download links of the latest release. */
+/* RobotWin Studio site: menu drawer, theme, search, copy buttons and the download links of the latest release. */
 (function () {
   'use strict';
   var RW = window.RW || { t: {} };
   var t = RW.t || {};
 
-  // ---------- menu (narrow screens) ----------
+  // ---------- menu drawer (narrow screens) ----------
   var menu = document.querySelector('[data-menu]');
-  if (menu) {
-    if (!document.querySelector('[data-side]')) menu.style.visibility = 'hidden';
-    menu.addEventListener('click', function () {
-      var open = document.body.classList.toggle('menu-open');
-      menu.setAttribute('aria-expanded', open ? 'true' : 'false');
-    });
+  var drawer = document.querySelector('[data-side]');
+  var scrim = document.querySelector('[data-scrim]');
+  function setMenu(open) {
+    document.body.classList.toggle('menu-open', open);
+    if (menu) menu.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (scrim) scrim.hidden = !open;
+    if (open && drawer) {
+      var cur = drawer.querySelector('[aria-current]') || drawer.querySelector('a');
+      if (cur) cur.focus({ preventScroll: false });
+    }
   }
+  if (menu && drawer) {
+    menu.addEventListener('click', function () { setMenu(!document.body.classList.contains('menu-open')); });
+    if (scrim) scrim.addEventListener('click', function () { setMenu(false); });
+    drawer.addEventListener('click', function (e) { if (e.target.closest('a')) setMenu(false); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && document.body.classList.contains('menu-open')) { setMenu(false); menu.focus(); }
+    });
+    window.matchMedia('(min-width: 961px)').addEventListener('change', function (m) { if (m.matches) setMenu(false); });
+  }
+
+  // ---------- theme: the app's graphite (dark) or white (light), remembered ----------
+  var themeBtn = document.querySelector('[data-theme-toggle]');
+  if (themeBtn) themeBtn.addEventListener('click', function () {
+    var next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('rw-theme', next); } catch (e) { /* private mode: this page only */ }
+  });
 
   // ---------- copy buttons on code blocks ----------
   document.querySelectorAll('.prose pre').forEach(function (pre) {
@@ -100,10 +121,17 @@
       if (e.key === 'Escape') { input.value = ''; list.hidden = true; input.blur(); }
       if (e.key === 'Enter') { var a = list.querySelector('a'); if (a) location.href = a.href; }
     });
-    document.addEventListener('click', function (e) { if (!e.target.closest('.search')) list.hidden = true; });
+    document.addEventListener('click', function (e) { if (!e.target.closest('.search') && !e.target.closest('[data-search-open]')) list.hidden = true; });
     document.addEventListener('keydown', function (e) {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); input.focus(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSearch(); }
     });
+    // narrow screens: the search icon opens the field over the header
+    var opener = document.querySelector('[data-search-open]'), closer = document.querySelector('[data-search-close]');
+    function openSearch() { document.body.classList.add('searching'); input.focus(); }
+    function closeSearch() { document.body.classList.remove('searching'); list.hidden = true; input.value = ''; }
+    if (opener) opener.addEventListener('click', openSearch);
+    if (closer) closer.addEventListener('click', closeSearch);
+    input.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSearch(); });
   }
 
   // ---------- maths and diagrams ----------
@@ -167,7 +195,7 @@
       div.textContent = b.text;
       b.outer.replaceWith(div);
     });
-    var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    var dark = document.documentElement.getAttribute('data-theme') !== 'light';
     loadScript('https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js').then(function () {
       window.mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'strict', fontFamily: 'inherit' });
       window.mermaid.run({ querySelector: '.prose .mermaid' });
@@ -200,8 +228,7 @@
         var a = document.createElement('a');
         a.href = rel.html_url;
         a.textContent = rel.tag_name;
-        meta.insertBefore(document.createTextNode(' · '), meta.firstChild);
-        meta.insertBefore(a, meta.firstChild);
+        meta.appendChild(a);
       }
     }).catch(function () { /* the buttons already point at the releases page */ });
   }
