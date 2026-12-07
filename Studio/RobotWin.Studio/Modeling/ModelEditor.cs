@@ -326,6 +326,11 @@ namespace RobotWin.Studio.Modeling
             Doc.Description = doc.Description;
             Doc.GridMm = doc.GridMm;
             Doc.Objects = doc.Objects;
+            // the snapshot holds the whole document: its units, parameters and studies come back too (an undone study
+            // change stayed as it was, and so did a parameter's)
+            Doc.Units = doc.Units;
+            Doc.Parameters = doc.Parameters;
+            Doc.Studies = doc.Studies;
             Selected.Clear();
             Selected.AddRange(s.Selected.Where(id => Doc.Find(id) != null));
             ActiveId = Doc.Find(s.Active) != null ? s.Active : Selected.LastOrDefault();

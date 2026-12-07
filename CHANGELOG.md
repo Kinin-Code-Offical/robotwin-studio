@@ -131,6 +131,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Undo in the part editor left a study, a parameter and the units as they were:** the undo step held the whole model but put back only its objects; a study's change (its kind, load, material, a value) and a parameter's are undone and redone now, and the study panel shows what came back.
 - **CI on main never finished:** every push cancelled the run before it, and main is pushed to every few minutes while a full run takes over an hour, so from 6 December main had no finished run. A run on main now finishes and only the newest push waits behind it. Three tests that failed on the shared runners for their timing are steady: the batch's speed-up runs alone, the budget test's experiment cannot end before its 0.3 s, and the ROS twin test waits up to 10 s for the subscription.
 - **The code editor's right-click menu was the system's, light in a dark theme with only cut, copy and paste:** it is the editor's own now (undo, redo, cut, copy, paste, select all, find, find and replace, toggle line comment), its keys as set. Find from the menu leaves the keys in the find box; Esc closes an open completion list before the find bar; an undo closes the list instead of moving it to another name.
 - **File › Recent listed four alike "Dünya.rwworld":** a name met more than once shows its project folder before it.
