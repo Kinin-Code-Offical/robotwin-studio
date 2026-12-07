@@ -92,6 +92,22 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(0, s.Where, 6);   // at the clamp
             Assert.False(s.Plastic);
             Assert.DoesNotContain(p.DrainEvents(), e => e.Kind == RobotTwin.CoreSim.Mechanics.PhysicsEventKind.Yielded);
+
+            // [yorulma-omur] the same with its sign: the clamp's bending about one side carries it all, M/W its stress, and every
+            // section the ruler sags under bends the same way, less towards the tip (q·(L − x)²/2)
+            var m0 = s.RootMoments;
+            double along = Math.Abs(m0.Y) > Math.Abs(m0.Z) ? m0.Y : m0.Z, across = Math.Abs(m0.Y) > Math.Abs(m0.Z) ? m0.Z : m0.Y;
+            double w0 = Math.Abs(m0.Y) > Math.Abs(m0.Z) ? s.ModulusA : s.ModulusB;
+            _out.WriteLine($"signed: clamp ({m0.X:F4}, {m0.Y:F4}, {m0.Z:F4}) N·m, M/W {along / w0 / 1e6:F2} MPa; sections {string.Join(" ", s.SectionMoments.Take(5).Select(v => (Math.Abs(m0.Y) > Math.Abs(m0.Z) ? v.Y : v.Z).ToString("F4")))} …");
+            Assert.InRange(Math.Abs(along) / w0, s.BendingStress * 0.999, s.BendingStress * 1.001);
+            Assert.True(Math.Abs(across) < 1e-3 * Math.Abs(along) + 1e-9);
+            int n = s.SectionMoments.Length;
+            for (int i = 0; i < n; i++)
+            {
+                double mi = Math.Abs(m0.Y) > Math.Abs(m0.Z) ? s.SectionMoments[i].Y : s.SectionMoments[i].Z, x = s.SectionAt[i];
+                Assert.True(Math.Sign(mi) == Math.Sign(along) || Math.Abs(mi) < 1e-3 * Math.Abs(along), $"section {i} bends the other way");
+                Assert.InRange(Math.Abs(mi), 0.9 * q * Math.Pow(L - x, 2) / 2 - 0.02 * moment, 1.1 * q * Math.Pow(L - x, 2) / 2 + 0.02 * moment);
+            }
         }
 
         /// <summary>

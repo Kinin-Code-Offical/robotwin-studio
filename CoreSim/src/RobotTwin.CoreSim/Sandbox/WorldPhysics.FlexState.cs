@@ -11,8 +11,14 @@ namespace RobotTwin.CoreSim.Sandbox
     public readonly struct FlexReading
     {
         public FlexReading(double tip, double moment, double bending, double shear, double equivalent, double yield, double where, bool plastic, double residual,
-            double ovalization = 0, bool buckled = false, double thermalStress = 0, bool thermalBuckled = false)
+            double ovalization = 0, bool buckled = false, double thermalStress = 0, bool thermalBuckled = false,
+            Vec3[]? sectionMoments = null, Vec3 rootMoments = default, double modulusA = 0, double modulusB = 0, double[]? sectionAt = null)
         {
+            SectionMoments = sectionMoments ?? Array.Empty<Vec3>();
+            RootMoments = rootMoments;
+            ModulusA = modulusA;
+            ModulusB = modulusB;
+            SectionAt = sectionAt ?? Array.Empty<double>();
             ThermalStress = thermalStress;
             ThermalBuckled = thermalBuckled;
             Ovalization = ovalization;
@@ -30,6 +36,29 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>How far the tip is from where it would be were the body rigid (m).</summary>
         public double TipDeflection { get; }
+
+        /// <summary>
+        /// [yorulma-omur] Each section's moments now, signed (N·m): X the torque about the body's axis, Y the bending about
+        /// its side A, Z about its side B; section i lies <see cref="SectionAt"/>[i] from the root. With
+        /// <see cref="ModulusA"/> and <see cref="ModulusB"/> they give the stress at any fixed fibre, with its sign, at every
+        /// step: σ = ThermalStress·sign + Y/W_A·(±1 by the fibre's side across B) + Z/W_B·(±1 across A), the history a
+        /// fatigue count (rainflow, the mean stress's sign) wants at one point of the part.
+        /// </summary>
+        public Vec3[] SectionMoments { get; }
+
+        /// <summary>[yorulma-omur] The root's section (held by a fixed part), signed as <see cref="SectionMoments"/>.</summary>
+        public Vec3 RootMoments { get; }
+
+        /// <summary>
+        /// [yorulma-omur] The section's moduli W = I/c (m³) for bending about side A and about side B: the extreme fibre's
+        /// stress is M/W. A round section's are the same, about any axis.
+        /// </summary>
+        public double ModulusA { get; }
+
+        public double ModulusB { get; }
+
+        /// <summary>[yorulma-omur] Each section's distance from the root along the body (m).</summary>
+        public double[] SectionAt { get; }
 
         /// <summary>The largest bending moment in a section (N·m).</summary>
         public double Moment { get; }
@@ -104,6 +133,9 @@ namespace RobotTwin.CoreSim.Sandbox
             /// </summary>
             public double[]? Sections;
             public double RootSection;
+            public Vec3[]? Moments;               // [yorulma-omur] each section's signed (torque, about A, about B), N·m
+            public double[]? MomentsAt;           // and its distance from the root (m)
+            public Vec3 RootMoments;
 
             // [shared] its material at its temperature: E and the yield stress follow StructuralMaterial's curves (a warm PLA
             // arm sags, past its glass transition it droops), from the build's values at 25 °C
@@ -208,6 +240,19 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             return pieces;
+        }
+
+        /// <summary>[yorulma-omur] The section's moduli I/c (m³) for bending about A and about B, as <see cref="SectionStress"/> takes them.</summary>
+        private static (double A, double B) SectionModuli(FlexInfo f)
+        {
+            if (f.Rod)
+            {
+                double w = Math.PI * (Math.Pow(f.RodOuter, 4) - Math.Pow(f.RodInner, 4)) / 4 / Math.Max(1e-12, f.RodOuter);
+                return (w, w);
+            }
+
+            // about A the section bends across B (I = a·b³/12, fibre b/2): W = a·b²/6; about B, b·a²/6
+            return (f.SideA * f.SideB * f.SideB / 6, f.SideB * f.SideA * f.SideA / 6);
         }
 
         /// <summary>Stresses of a section carrying moments about A and B and a torque T (N·m): (σ bending, τ, von Mises).</summary>
@@ -602,8 +647,19 @@ namespace RobotTwin.CoreSim.Sandbox
                 double best = -1, bestM = 0, bestSigma = 0, bestTau = 0, where = 0;
 
                 if (f.Sections == null || f.Sections.Length != f.Joints.Count) f.Sections = new double[f.Joints.Count];
+                if (f.Moments == null || f.Moments.Length != f.Joints.Count)
+                {
+                    f.Moments = new Vec3[f.Joints.Count];
+                    f.MomentsAt = new double[f.Joints.Count];
+                }
                 void Section(double ma, double mb, double t, double at, int index)
                 {
+                    if (index >= 0)
+                    {
+                        f.Moments![index] = new Vec3(t, ma, mb);   // [yorulma-omur] signed, for a fatigue count
+                        f.MomentsAt![index] = at;
+                    }
+                    else f.RootMoments = new Vec3(-t, -ma, -mb);   // the wall's reaction on the body: the section's own moment is its opposite
                     var (sigma, tau, eq) = SectionStress(f, ma, mb, t);
                     if (f.ThermalStress != 0)
                     {
@@ -828,8 +884,9 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
 
                 f.WorstOval = worstOval;
+                var (wa, wb) = SectionModuli(f);
                 f.Last = new FlexReading((tip - rigidTip).Length, bestM, bestSigma, bestTau, Math.Max(0, best), f.Yield, where, f.Plastic, residual, worstOval, f.Buckled,
-                    f.ThermalStress, f.ThermalBuckled);
+                    f.ThermalStress, f.ThermalBuckled, (Vec3[])f.Moments!.Clone(), f.RootMoments, wa, wb, (double[])f.MomentsAt!.Clone());
                 if (!f.Yielded && best >= f.Yield && f.Yield > 0)
                 {
                     f.Yielded = true;
