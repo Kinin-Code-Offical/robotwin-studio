@@ -119,8 +119,8 @@ namespace RobotTwin.CoreSim.Automation
                     kv.Key.Orientation = kv.Value.Orientation;
                 }
 
-                colour = RayCamera.Render(r, eye, look, w, h, fov, max, CameraOutput.Rgb, null, "render", null, false, light, exposure, default, orthoHeight, others, section);
-                ids = RayCamera.Render(r, eye, look, w, h, fov, max, CameraOutput.Instance, null, "render", null, false, null, 1, default, orthoHeight, others, section);
+                colour = RayCamera.Render(r, eye, look, w, h, fov, max, CameraOutput.Rgb, null, "render", null, false, light, exposure, default, orthoHeight, others, section, gpu: true);
+                ids = RayCamera.Render(r, eye, look, w, h, fov, max, CameraOutput.Instance, null, "render", null, false, null, 1, default, orthoHeight, others, section, gpu: true);
             }
             finally
             {

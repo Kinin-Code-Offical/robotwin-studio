@@ -222,7 +222,7 @@ namespace RobotTwin.CoreSim.Automation
                 };
             }
 
-            var reading = RayCamera.Render(replay, eye, LookAt(eye, target), w, h, fov, max, output, null, "analysis", tint, J.Bool(p, "shadows", true), tintAt: tintAt);
+            var reading = RayCamera.Render(replay, eye, LookAt(eye, target), w, h, fov, max, output, null, "analysis", tint, J.Bool(p, "shadows", true), tintAt: tintAt, gpu: true);
             // [analiz-katmanlari] the contact forces as arrows, the streamlines as lines, over the colour picture
             var legend = new JsonArray(layers.Select(l => (JsonNode)new JsonObject
             {
@@ -236,7 +236,7 @@ namespace RobotTwin.CoreSim.Automation
                 var sc = ScaleOf(p, lo, hi);
                 if (output == CameraOutput.Rgb && segments.Count > 0 && depthOfPicture == null && J.Bool(p, "occlude", true))
                 {
-                    var d = RayCamera.Render(replay, eye, LookAt(eye, target), w, h, fov, max, CameraOutput.Depth, null, "analysis");
+                    var d = RayCamera.Render(replay, eye, LookAt(eye, target), w, h, fov, max, CameraOutput.Depth, null, "analysis", gpu: true);
                     var bytes = Convert.FromBase64String((string)d["data"]!);
                     depthOfPicture = new float[w * h];
                     Buffer.BlockCopy(bytes, 0, depthOfPicture, 0, Math.Min(bytes.Length, depthOfPicture.Length * 4));

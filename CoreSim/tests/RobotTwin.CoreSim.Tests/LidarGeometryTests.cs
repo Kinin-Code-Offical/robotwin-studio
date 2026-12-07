@@ -63,5 +63,37 @@ namespace RobotTwin.CoreSim.Tests
             Assert.NotEmpty(front);
             Assert.InRange(front.Average(k => (double)under.Ranges[k]), 0.67, 0.71);
         }
+
+        /// <summary>
+        /// [per-gpu] A 3D scanner's step cast all at once (a GPU's batch, here the CPU's own answers in a batch) takes the same
+        /// samples in the same order: the same ranges, intensities and noise as one ray after another.
+        /// </summary>
+        [Fact]
+        public void AStepsRaysCastAtOnceGiveTheSameScan()
+        {
+            var w = new WorldDocument();
+            w.AddBody("box", 0.4, 0.4, 0.6, new WorldPose { X = 1.5, Y = 0.3 }, "PLA");
+            w.AddBody("box", 0.3, 0.8, 0.3, new WorldPose { X = -1.0, Y = -0.5 }, "PLA");
+            using var r = new WorldRunner(w, new RunnerOptions { Firmware = false });
+            var scene = r.Physics!.Scene;
+            (double, double) Cast(Vec3 o, Vec3 d, double max) =>
+                scene.Raycast(o, d, max, out var hit, null, false) ? (hit.Distance, 0.6) : (double.PositiveInfinity, 0);
+            LidarScan Run(bool batch)
+            {
+                var sc = new LidarScanner(LidarSpec.Vlp16, 10, 0.5, 11);
+                int batches = 0;
+                for (double t = 0; sc.Latest == null && t < 1; t += 1e-3)
+                    sc.Advance(t, 1e-3, new Vec3(0, 0, 0.5), Quat.FromYaw(0.2), Cast,
+                        batch ? rays => { batches++; return rays.Select(x => Cast(x.Origin, x.Direction, x.MaxDistance)).ToArray(); } : null);
+                if (batch) Assert.True(batches > 0);
+                return sc.Latest!;
+            }
+
+            var one = Run(false);
+            var many = Run(true);
+            Assert.Equal(one.Ranges, many.Ranges);
+            Assert.Equal(one.Intensities, many.Intensities);
+            Assert.Equal(one.AnglesDeg, many.AnglesDeg);
+        }
     }
 }

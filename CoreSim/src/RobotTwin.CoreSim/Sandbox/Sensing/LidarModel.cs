@@ -192,11 +192,37 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             _index = 0;
         }
 
+        /// <summary>[per-gpu] The fewest rays a step takes on <see cref="Advance"/>'s batch caster: fewer cost less one by one.</summary>
+        public const int BatchRays = 64;
+
+        /// <summary>The beam of column <paramref name="index"/>, channel <paramref name="ch"/>: its bearing, its emitter (off the axis) and its ray.</summary>
+        private (double Az, bool OffAxis, double Sign, Vec3 Emitter, Vec3 Local, Vec3 From, Vec3 Dir) Beam(int index, int ch, Vec3 origin, Quat orientation)
+        {
+            int channels = Spec.ChannelElevationsDeg.Length;
+            double az = index * 360.0 / SamplesPerRevolution;
+            // [triangulation] the beam: off the axis and behind the turret on a triangulation scanner
+            bool offAxis = Spec.EmitterOffset > 0 && channels == 1;
+            double beamAz = offAxis ? az - Spec.BeamAngleDeg : az;
+            double sign = Spec.Clockwise ? -1 : 1;
+            double math = sign * beamAz * Math.PI / 180;
+            var emitter = offAxis
+                ? new Vec3(Math.Cos(math + sign * Math.PI / 2), Math.Sin(math + sign * Math.PI / 2), 0) * Spec.EmitterOffset
+                : Vec3.Zero;
+            double el = Spec.ChannelElevationsDeg[ch] * Math.PI / 180;
+            var local = new Vec3(Math.Cos(el) * Math.Cos(math), Math.Cos(el) * Math.Sin(math), Math.Sin(el));
+            var dir = orientation.Rotate(local);
+            var from = offAxis ? origin + orientation.Rotate(emitter) : origin;
+            return (az, offAxis, sign, emitter, local, from, dir);
+        }
+
         /// <summary>
         /// Takes the samples due over <paramref name="dt"/>.
         /// <paramref name="cast"/>: world ray (origin, unit direction, max distance) → (distance or +∞, target reflectance 0–1).
+        /// [per-gpu] <paramref name="castMany"/>: the same for all the step's rays at once (a GPU's), when there are
+        /// <see cref="BatchRays"/> or more; the samples are the same, taken in the same order.
         /// </summary>
-        public void Advance(double time, double dt, Vec3 origin, Quat orientation, Func<Vec3, Vec3, double, (double Distance, double Reflectance)> cast)
+        public void Advance(double time, double dt, Vec3 origin, Quat orientation, Func<Vec3, Vec3, double, (double Distance, double Reflectance)> cast,
+            Func<IReadOnlyList<SceneRay>, (double Distance, double Reflectance)[]>? castMany = null)
         {
             if (!Running || dt <= 0) return;
             int channels = Spec.ChannelElevationsDeg.Length;
@@ -206,24 +232,27 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             int columns = (int)_pending;
             _pending -= columns;
             columns = Math.Min(columns, SamplesPerRevolution);
+            (double Distance, double Reflectance)[]? cast0 = null;
+            if (castMany != null && columns * channels >= BatchRays)
+            {
+                var rays = new SceneRay[columns * channels];
+                for (int c = 0; c < columns; c++)
+                    for (int ch = 0; ch < channels; ch++)
+                    {
+                        var beam = Beam((_index + c) % SamplesPerRevolution, ch, origin, orientation);
+                        rays[c * channels + ch] = new SceneRay(beam.From, beam.Dir, Spec.MaxRange * 1.05);
+                    }
+
+                cast0 = castMany(rays);
+            }
+
             for (int c = 0; c < columns; c++)
             {
                 double az = _index * 360.0 / SamplesPerRevolution;
-                // [triangulation] the beam: off the axis and behind the turret on a triangulation scanner
-                bool offAxis = Spec.EmitterOffset > 0 && channels == 1;
-                double beamAz = offAxis ? az - Spec.BeamAngleDeg : az;
-                double sign = Spec.Clockwise ? -1 : 1;
-                double math = sign * beamAz * Math.PI / 180;
-                var emitter = offAxis
-                    ? new Vec3(Math.Cos(math + sign * Math.PI / 2), Math.Sin(math + sign * Math.PI / 2), 0) * Spec.EmitterOffset
-                    : Vec3.Zero;
                 for (int ch = 0; ch < channels; ch++)
                 {
-                    double el = Spec.ChannelElevationsDeg[ch] * Math.PI / 180;
-                    var local = new Vec3(Math.Cos(el) * Math.Cos(math), Math.Cos(el) * Math.Sin(math), Math.Sin(el));
-                    var dir = orientation.Rotate(local);
-                    var from = offAxis ? origin + orientation.Rotate(emitter) : origin;
-                    var (d, refl) = cast(from, dir, Spec.MaxRange * 1.05);
+                    var (_, offAxis, sign, emitter, local, from, dir) = Beam(_index, ch, origin, orientation);
+                    var (d, refl) = cast0 != null ? cast0[c * channels + ch] : cast(from, dir, Spec.MaxRange * 1.05);
                     double reach = Spec.MaxRange * Math.Max(0.3, Math.Min(1.0, Math.Sqrt(Math.Max(0.01, refl) / 0.8)));
                     int k = _index * channels + ch;
                     _angles[k] = (float)az;

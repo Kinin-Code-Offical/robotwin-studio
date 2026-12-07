@@ -87,6 +87,9 @@ namespace RobotTwin.CoreSim.Mechanics
         public int NodeCount => _nodes;
         public int Depth => _depth;
 
+        /// <summary>[per-gpu] The nodes' bounds (6 a node), children or leaf ranges, and the triangles in BVH order (v0 and two edges), for the GPU's copy.</summary>
+        internal (double[] Box, int[] Left, int[] Right, int[] Start, int[] Count, int Nodes, double[] Tri) Arrays => (_box, _left, _right, _start, _count, _nodes, _tri);
+
         private int NewNode()
         {
             if (_nodes == _left.Length)

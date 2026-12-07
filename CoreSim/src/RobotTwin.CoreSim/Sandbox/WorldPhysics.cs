@@ -121,6 +121,12 @@ namespace RobotTwin.CoreSim.Sandbox
 
         public PhysicsScene Scene { get; } = new PhysicsScene();
 
+        /// <summary>
+        /// [per-gpu] The GPU an analysis's run casts its sensors' many rays on (a 3D LiDAR's step), or null: the live world
+        /// stays on the CPU, so its runs and recordings are the same on every machine.
+        /// </summary>
+        public SceneRaysGpu? Rays { get; set; }
+
         /// <summary>Wind, drag, force fields and user behaviours of the world (Sdk/WorldSdkRuntime.cs).</summary>
         public RobotTwin.CoreSim.Sdk.WorldSdkRuntime? Sdk { get; private set; }   // [sdk]
 

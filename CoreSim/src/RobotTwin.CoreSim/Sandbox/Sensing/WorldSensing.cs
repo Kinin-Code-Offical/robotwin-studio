@@ -344,6 +344,42 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                 refl = LightBack(hit, through);
             }
 
+            return RoomAndFloor(origin, dir, max, best, refl);
+        }
+
+        /// <summary>
+        /// [per-gpu] <see cref="Cast"/> for many rays at once: the bodies on the GPU (<paramref name="rays"/> as light, as RaycastOptical
+        /// takes them), the room's walls and the floor after, each ray as Cast answers it.
+        /// </summary>
+        public (double Distance, double Reflectance)[] CastMany(SceneRaysGpu gpu, string ownerId, IReadOnlyList<SceneRay> rays)
+        {
+            var result = new (double Distance, double Reflectance)[rays.Count];
+            if (_physics == null)
+            {
+                for (int i = 0; i < rays.Count; i++) result[i] = Cast(ownerId, rays[i].Origin, rays[i].Direction, rays[i].MaxDistance);
+                return result;
+            }
+
+            using var batch = gpu.CastOptical(_physics.Scene, rays, b => !SameAssembly(ownerId, b), Optics.ReturnAngle);
+            for (int i = 0; i < rays.Count; i++)
+            {
+                var r = rays[i];
+                double best = double.PositiveInfinity, refl = 0;
+                if (batch.HitOptical(i, r.Origin, r.Direction, r.MaxDistance, out var hit, out double through))
+                {
+                    best = hit.Distance;
+                    refl = LightBack(hit, through);
+                }
+
+                result[i] = RoomAndFloor(r.Origin, r.Direction, r.MaxDistance, best, refl);
+            }
+
+            return result;
+        }
+
+        /// <summary>A ray's nearer answer from the room's walls and the floor than <paramref name="best"/> (a body's), with its reflectance.</summary>
+        private (double Distance, double Reflectance) RoomAndFloor(Vec3 origin, Vec3 dir, double max, double best, double refl)
+        {
             var env = _world.Environment;
             if (env.Walls)
             {
@@ -518,6 +554,13 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         /// [d20-9] What of a light beam comes back from where it stopped: a clear pane square on sends it straight back, as a
         /// mirror (0.9); anything else its reflectance, dimmed by the glass the beam went through, there and back.
         /// </summary>
+        private static SceneRay[] Reach(IReadOnlyList<SceneRay> rays, double reach)
+        {
+            var scaled = new SceneRay[rays.Count];
+            for (int i = 0; i < scaled.Length; i++) scaled[i] = new SceneRay(rays[i].Origin, rays[i].Direction, rays[i].MaxDistance * reach);
+            return scaled;
+        }
+
         private static double LightBack(SceneRayHit hit, double through) =>
             hit.Body != null && Optics.Of(hit.Body) > 0 ? 0.9 : MechatronicSystem.Reflectance(hit.Material ?? string.Empty) * through * through;
 
@@ -586,7 +629,10 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             var origin = pos + q.Rotate(u.Centre);
             var before = u.Scanner.Latest;
             string id = u.Object.Id;
-            u.Scanner.Advance(time, dt, origin, q, (o, d, max) => Cast(id, o, d, max * reach));
+            // [per-gpu] an analysis's run (not the live world) casts a step's rays on the GPU when it has one and they are many
+            var gpu = _physics?.Rays;
+            u.Scanner.Advance(time, dt, origin, q, (o, d, max) => Cast(id, o, d, max * reach),
+                gpu == null ? null : rays => CastMany(gpu, id, Reach(rays, reach)));
             if (u.Scanner.Latest != null && !ReferenceEquals(before, u.Scanner.Latest))
             {
                 Sensors.Publish(new LidarReading

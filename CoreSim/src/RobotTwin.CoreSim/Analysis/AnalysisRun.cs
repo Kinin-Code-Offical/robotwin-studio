@@ -106,6 +106,9 @@ namespace RobotTwin.CoreSim.Analysis
                     scene.SleepEnabled = acc.Sleep;
                 }
 
+                // [per-gpu] the sensors' many rays (a 3D LiDAR's step) on the GPU when the settings allow and the host has one
+                if (runner.Physics != null) runner.Physics.Rays = SceneRaysGpu.Shared(s.Device);
+
                 var probe = new WorldProbe(runner, s, result, stressIds);
                 // [r-simulasyon] the windows after impacts and failures, at every sub-step, in a store of their own
                 int denseK = Math.Max(1, s.DenseFactor);

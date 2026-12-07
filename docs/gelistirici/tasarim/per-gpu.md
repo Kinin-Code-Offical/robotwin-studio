@@ -89,11 +89,40 @@ sonradan eklenebilir: çekirdeklerin girdi ve çıktı biçimi aynı tutulur.
     - yan basınç yüzleri;
     - iç içe kutu;
     - GPU'dan CPU'ya dönüş.
-  - Dünya kutusunun yüz kuralı içeri akışın işaretine göre seçer. Durgun havanın çıkış yüzünde hız sıfıra çok yakın
-    olduğunda tek ve çift duyarlık farklı tarafı seçebilir; ikisi de doğrudur. Sınama bu yüzden rüzgârla başlayan kutuda
-    yapılır.
+  - Dünya kutusunun yüz kuralı önce içeri akışın işaretine göre seçiyordu; durgun havanın çıkış yüzünde tek ve çift
+    duyarlık farklı tarafı seçip %4'e kadar ayrıştı. Side chat kuralı ±10⁻³'lük yumuşak geçişe çevirdi (5de33d76); GPU
+    aynısını yapar ve durgun havadan başlayan kutu da %0,1 içinde.
   - Analizlerin iki hava akışı (zamanla gerçek hava ve montaj tüneli) `OnGpu` ile GPU'ya geçer. Ayarlar → Simülasyon ve fizik
     → Hesap aygıtı (Otomatik / CPU / GPU), API'de `analysis.run` `device`. Sonucun `compute_device`'ı ve künyesi aygıtı
     söyler. Canlı dünyanın havası CPU'da kalır.
   - Çizim öz testi küreli tüneli CPU'da ve GPU'da 120 adım koşup karşılaştırır.
-- Kalan: LiDAR ve derinlik ışınları; DFSPH bitince sıvı ve buhar.
+- 7 Aralık: **sahnenin ışınları GPU'da** (CoreSim/src/RobotTwin.CoreSim/Mechanics/SceneRaysGpu.cs).
+  - Her ışının cevabı `PhysicsScene.Raycast`'inkidir: gövdeler sahnenin sırasıyla, aynı sınır küresi elemesiyle. Şekiller:
+    küre, kutu ve dışbükey zarf düzlemleriyle, silindir, üçgen ağı BVH'siyle; çatlamış gövdenin parçaları. Zemin ve arazi
+    CPU'da, ışın okunurken.
+  - Şekiller bir kez yüklenir ve kullanıldıkça kalır; gövdelerin konumu her toplu atışta gider. Işın önce gövdenin sınır
+    küresine kadar ilerletilir: tek duyarlıkta metrelerce uzaktaki bir başlangıç, teğete yakın ışının mikrometrelerini
+    kaybediyordu. Küre ve silindirde diskriminant en yakın geçişten hesaplanır.
+  - BVH yığını 48 düğüm. Daha derin bir ağda o ışın CPU'ya düşer.
+  - Derleyici notu: BVH döngüsünün içinden `return` derleyiciyi çökertti (erişim ihlali, kartta da WARP'ta da); döngü
+    bayrakla bitiriliyor.
+  - Kamera: `render.frame`, analiz kareleri, ikiz, fark ve veri kümesi görüntülerinin ilk ışınları GPU'da (iğne deliği
+    kamerada ışınlar da GPU'da üretilir; mercek bozulması, kesit ya da dik izdüşümde CPU'da hesaplanıp yüklenir). Cam,
+    ağ olarak çizilen parçalar, kumaş ve sıvı, gölgelendirme CPU'da kalır. Canlı algılayıcılar (kamera, nesne bulucu,
+    ısıl kamera, LiDAR) CPU'da.
+  - Doğrulama (Studio/RobotWin.Studio.Tests/GpuRayTests.cs):
+    - her şekil türünde 19 200 ışın: hiçbir ışın başka gövdeye çarpmıyor, binde 999'u CPU'nun uzaklığına 10 µm içinde,
+      her isabet noktası CPU'nun yüzeyine 1 µm içinde (teğete yakın ışında uzaklık kötü koşullu, yüzey değil);
+    - süzgeç CPU'daki gibi gövde dışarıda bırakıyor;
+    - üç örnek dünyada iki yönden derinlik ve renk kareleri: pikselleri en çok %0,5 farklı (kenarlar).
+  - Ölçüm (1280 × 720, RTX 5070 Laptop, dört denemenin en iyisi): fabrika hücresinde derinlik CPU 108 ms, GPU 26 ms;
+    renk 35 / 22 ms. Basit sahnede (35 parçalı kâğıt) CPU'nun döşemeli yolu daha hızlı: 9–11 ms, GPU 17 ms.
+  - **LiDAR:** çekirdeğin optik kipi `RaycastOptical`'ın kuralıdır: camdan geçen ışın payını kaybeder, ayna ışığı geldiği
+    açıyla çevirir, dik gelene 3° içinde çarpan cam ışını geri yollar; 16 geçişe kadar. Tarayıcı bir adımın ışınlarını önce
+    toplar, 64 ve üstündeyse hepsini birden atar (`LidarScanner.Advance`'in toplu yolu). Gürültü aynı sırayla çekilir: tarama
+    tek tek atılanla bit bit aynı (LidarGeometryTests). Analizin koşusu (canlı dünya değil) GPU'yu `WorldPhysics.Rays` ile alır.
+    16 kanallı tarayıcıda bu, gerçek açı adımında (0,1–0,4°) adım başına yüzlerce ışındır.
+  - Bu sırada bulunan hata: `RaycastOptical` camdan sonraki parçaya ışının yönüyle ilerliyordu; yön birim değilse başlangıç
+    yüzeyden kayıyordu (uzunluğu 1,00001 olan ışında camın arkasında 10 µm). Artık birim olmayan yön önce birime çevriliyor;
+    birim yönler son bitine kadar aynı.
+- Kalan: DFSPH bitince sıvı ve buhar.

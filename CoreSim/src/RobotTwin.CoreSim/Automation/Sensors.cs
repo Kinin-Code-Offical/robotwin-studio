@@ -921,7 +921,7 @@ namespace RobotTwin.CoreSim.Automation
         public static JsonObject Render(SimRunner runner, Vec3 p, Quat q, int w, int h, double fovDeg, double max, CameraOutput output, string? ignore, string frame,
             Func<SceneBody?, (double R, double G, double B)?>? tint = null, bool shadows = false, Vec3? lightTo = null, double exposure = 1, LensDistortion lens = default,
             double orthoHeight = 0, ISet<string>? hidden = null, (Vec3 Point, Vec3 Normal)? section = null,
-            Func<SceneBody?, Vec3, (double R, double G, double B)?>? tintAt = null)
+            Func<SceneBody?, Vec3, (double R, double G, double B)?>? tintAt = null, bool gpu = false)
         {
             double fov = fovDeg * Math.PI / 180;
             // [render-kamera] an orthographic camera: parallel rays from a plane orthoHeight high, the pixels that many metres apart
@@ -951,41 +951,71 @@ namespace RobotTwin.CoreSim.Automation
             // a single core draws, bit for bit; the classes seen and the points come back row by row, in order
             var rowSeen = new List<int>[h];
             var rowPoints = points != null ? new List<float>[h] : null;
+            // The pixel's ray: its start, direction and reach, and where a section makes it start (its distance from the camera).
+            (Vec3 From, Vec3 Ray, double RayMax, double StartT) PixelRay(int u, int v)
+            {
+                // [d11-8] through the lens: the pixel's pinhole direction is where the lens takes its light from
+                double nx = (u + 0.5 - w / 2.0) / f, ny = (v + 0.5 - h / 2.0) / f;
+                if (!lens.IsNone) (nx, ny) = lens.Undistort(nx, ny);
+                var ray = q.Rotate(new Vec3(1, -nx, -ny).Normalized());
+                var from = p;
+                if (ortho)
+                {
+                    from = p + q.Rotate(new Vec3(0, -(u + 0.5 - w / 2.0) * metresPerPixel, -(v + 0.5 - h / 2.0) * metresPerPixel));
+                    ray = q.Rotate(new Vec3(1, 0, 0));
+                }
+
+                // [render-kamera] a section: what is on the normal's side of the plane is cut away, the ray starts where it
+                // enters the kept side and ends where it would leave it (its distance still from the camera)
+                double startT = 0, rayMax = max;
+                if (section is { } cut)
+                {
+                    double s0 = cut.Normal.Dot(from - cut.Point), dn = cut.Normal.Dot(ray);
+                    if (s0 > 0)
+                    {
+                        if (dn >= -1e-12) startT = double.PositiveInfinity;   // it never comes back to the kept side
+                        else startT = s0 / -dn;
+                    }
+                    else if (dn > 1e-12) rayMax = Math.Min(rayMax, -s0 / dn);
+                    if (startT > 0 && double.IsFinite(startT)) from += ray * startT;
+                    rayMax -= double.IsFinite(startT) ? startT : rayMax;
+                }
+
+                return (from, ray, rayMax, startT);
+            }
+
+            // [per-gpu] a render's first rays, every pixel's at once, on the GPU (the app's: Settings → Hesap aygıtı); the rest of
+            // each pixel (glass, meshes drawn in place of hulls, cloths and liquids, shading) as below
+            using var first = gpu && runner is WorldRunner gw && gw.Physics?.Scene is { } gscene && SceneRaysGpu.Shared() is { } rays
+                ? !ortho && lens.IsNone && section == null
+                    ? rays.CastCamera(gscene, p, q, w, h, f, max, hidden != null ? shown : gw.RayFilter(ignore))   // the rays made on the GPU
+                    : rays.Cast(gscene, PixelRays(), hidden != null ? shown : gw.RayFilter(ignore))
+                : null;
+
+            SceneRay[] PixelRays()
+            {
+                var batch = new SceneRay[w * h];
+                Parallel.For(0, h, v =>
+                {
+                    for (int u = 0; u < w; u++)
+                    {
+                        var (from, ray, rayMax, _) = PixelRay(u, v);
+                        batch[v * w + u] = new SceneRay(from, ray, Math.Max(0, rayMax));
+                    }
+                });
+                return batch;
+            }
+
             void Row(int v)
             {
                 var seenRow = rowSeen[v] = new List<int>();
                 var pointsRow = rowPoints != null ? rowPoints[v] = new List<float>() : null;
                 for (int u = 0; u < w; u++)
                 {
-                    // [d11-8] through the lens: the pixel's pinhole direction is where the lens takes its light from
-                    double nx = (u + 0.5 - w / 2.0) / f, ny = (v + 0.5 - h / 2.0) / f;
-                    if (!lens.IsNone) (nx, ny) = lens.Undistort(nx, ny);
-                    var ray = q.Rotate(new Vec3(1, -nx, -ny).Normalized());
-                    var from = p;
-                    if (ortho)
-                    {
-                        from = p + q.Rotate(new Vec3(0, -(u + 0.5 - w / 2.0) * metresPerPixel, -(v + 0.5 - h / 2.0) * metresPerPixel));
-                        ray = q.Rotate(new Vec3(1, 0, 0));
-                    }
-
-                    // [render-kamera] a section: what is on the normal's side of the plane is cut away, the ray starts where it
-                    // enters the kept side and ends where it would leave it (its distance still from the camera)
-                    double startT = 0, rayMax = max;
-                    if (section is { } cut)
-                    {
-                        double s0 = cut.Normal.Dot(from - cut.Point), dn = cut.Normal.Dot(ray);
-                        if (s0 > 0)
-                        {
-                            if (dn >= -1e-12) startT = double.PositiveInfinity;   // it never comes back to the kept side
-                            else startT = s0 / -dn;
-                        }
-                        else if (dn > 1e-12) rayMax = Math.Min(rayMax, -s0 / dn);
-                        if (startT > 0 && double.IsFinite(startT)) from += ray * startT;
-                        rayMax -= double.IsFinite(startT) ? startT : rayMax;
-                    }
-
+                    var (from, ray, rayMax, startT) = PixelRay(u, v);
                     SceneRayHit hh = default;
-                    bool hit = rayMax > 0 && (tiles != null ? tiles.Scene.RaycastAmong(from, ray, rayMax, out hh, tiles.At(u, v))
+                    bool hit = rayMax > 0 && (first != null ? first.Hit(v * w + u, from, ray, rayMax, out hh)
+                        : tiles != null ? tiles.Scene.RaycastAmong(from, ray, rayMax, out hh, tiles.At(u, v))
                         : hidden != null ? runner.RaycastWhere(from, ray, rayMax, shown, out hh) : runner.Raycast(from, ray, rayMax, ignore, out hh));
                     // [basliksiz-render-kumas] a CAD part's hull: past it, to its own mesh (a surface) and what is behind
                     if (hit && hh.Body != null && drawnAsMesh.Count > 0 && !notDrawnAsMesh(hh.Body))

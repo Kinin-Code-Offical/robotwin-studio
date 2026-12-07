@@ -172,7 +172,7 @@ namespace RobotTwin.CoreSim.Automation
                 };
             }
 
-            var picture = RayCamera.Render(wa, eye, LookAt(eye, centre), w, h, 50, Math.Max(20, radius * 8), CameraOutput.Rgb, null, "diff", tint, true, tintAt: tintAt);
+            var picture = RayCamera.Render(wa, eye, LookAt(eye, centre), w, h, 50, Math.Max(20, radius * 8), CameraOutput.Rgb, null, "diff", tint, true, tintAt: tintAt, gpu: true);
             picture["png"] = Convert.ToBase64String(Formats.PngImage.Encode(Convert.FromBase64String((string)picture["data"]!), w, h));
             picture["scale"] = new JsonObject { ["min"] = 0, ["max"] = J.N(hi), ["unit"] = unit, ["palette"] = palette };
             var largest = diff.Where(kv => double.IsFinite(kv.Value)).OrderByDescending(kv => kv.Value).FirstOrDefault();

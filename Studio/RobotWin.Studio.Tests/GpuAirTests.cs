@@ -112,13 +112,13 @@ namespace RobotWin.Studio.Tests
         [Fact]
         public void TheWorldBoxInWindWithAMovingBlockADiscAndAShiftMatchesTheCpu()
         {
-            // The box starts in the wind: a face's rule switches on the sign of the air crossing it, and air at rest at the outflow
-            // face early on sits on that switch, where single and double precision may take different sides (both right).
+            // The box starts in still air: a face blends ambient and edge air through a still edge, so single and double precision
+            // take no different sides there (with a switch on the sign they parted by up to 4 %).
             const int nx = 32, ny = 24, nz = 20;
             bool Block(int x, int y, int z, int at) => x >= at && x <= at + 4 && y >= 8 && y <= 14 && z >= 7 && z <= 12;
             Run(() =>
             {
-                var l = new Lbm3D(nx, ny, nz, 0.58, 0.03)
+                var l = new Lbm3D(nx, ny, nz, 0.58, 0)
                 {
                     WorldBox = true, AmbientX = 0.03, Sponge = 3,
                     WallVelocity = new float[3 * nx * ny * nz], WallDistance = new float[nx * ny * nz], ForceMask = new bool[nx * ny * nz],
@@ -166,7 +166,11 @@ namespace RobotWin.Studio.Tests
                     l.SetCell(25, 4, 12, 0.01, 0.005, 0);
                 }
 
-                if (s == 80) l.Shift(1, 0, 0);
+                if (s == 80)
+                {
+                    l.AmbientY = 0.01;
+                    l.Shift(1, 0, 0);
+                }
             });
         }
 

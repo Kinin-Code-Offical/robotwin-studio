@@ -749,17 +749,21 @@ float Pull(int q, uint i, int x, int y, int z, bool inner, Cell me, int wb, int 
         if ((Flags & F_PERZ) != 0) { if (sz < 0) sz += nz; else if (sz >= nz) sz -= nz; }
         bool outside = sx < 0 || sx >= nx || sy < 0 || sy >= ny || sz < 0 || sz >= nz;
         if ((Flags & F_NEST) != 0 && outside) return Eq(q, me.NestRho, me.NestUx, me.NestUy, me.NestUz);
-        if ((Flags & F_BOX) != 0 && outside)
-        {
-            float inflow = (sx < 0 ? uxI : sx >= nx ? -uxI : 0) + (sy < 0 ? uyI : sy >= ny ? -uyI : 0) + (sz < 0 ? uzI : sz >= nz ? -uzI : 0);
-            return (CX[q] * Ax + CY[q] * Ay + CZ[q] * Az > 0 || inflow > 0) ? Eq(q, 1, Ax, Ay, Az) : Eq(q, 1, uxI, uyI, uzI);
-        }
-
         if ((Flags & F_SLIP) != 0 && sz < 0)
         {
+            // the free-slip ground, before a world box's far field: a box asked for a slip floor has it as its ground
             int rx = max(0, min(nx - 1, x - CX[q])), ry = max(0, min(ny - 1, y - CY[q]));
             int r = (z * ny + ry) * nx + rx;
             return (Cells[r].SolidMask & 1u) != 0 ? Src[OPP[q] * N + i] : Src[MZ[q] * N + r];
+        }
+
+        if ((Flags & F_BOX) != 0 && outside)
+        {
+            // the ambient air along its own direction; elsewhere ambient and edge air blended over ±10⁻³ of the inflow
+            if (CX[q] * Ax + CY[q] * Ay + CZ[q] * Az > 0) return Eq(q, 1, Ax, Ay, Az);
+            float inflow = (sx < 0 ? uxI : sx >= nx ? -uxI : 0) + (sy < 0 ? uyI : sy >= ny ? -uyI : 0) + (sz < 0 ? uzI : sz >= nz ? -uzI : 0);
+            float wIn = saturate(0.5 + inflow * 500);
+            return wIn * Eq(q, 1, Ax, Ay, Az) + (1 - wIn) * Eq(q, 1, uxI, uyI, uzI);
         }
 
         if (sx < 0 && (Flags & F_ZIN) != 0) { zou |= 1u; return 0; }

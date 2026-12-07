@@ -47,6 +47,11 @@ namespace RobotTwin.CoreSim.Mechanics
             Func<SceneBody, bool>? filter = null, bool ground = true, double returnAngle = 0)
         {
             transmitted = 1;
+            // the path is walked in metres: a direction not of unit length (the caller's) is made one first, or the next
+            // segment started off the surface by its excess (1e-5 m behind a pane for a ray 1.00001 long); a unit one is
+            // left as it is, to the last bit
+            double l2 = direction.LengthSquared;
+            if (l2 > 0 && Math.Abs(l2 - 1) > 1e-12) direction /= Math.Sqrt(l2);
             double travelled = 0, cosReturn = returnAngle > 0 ? Math.Cos(returnAngle) : 2;
             var from = origin;
             var passed = new System.Collections.Generic.HashSet<SceneBody>();

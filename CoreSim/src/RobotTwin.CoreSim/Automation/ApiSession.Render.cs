@@ -256,14 +256,14 @@ namespace RobotTwin.CoreSim.Automation
             var hidden = HiddenOf(p);
             var look = LookAt(eye, target);
             var reading = RayCamera.Render(r, eye, look, w * k, h * k, fov, max, output, null, "render", tint, J.Bool(p, "shadows", false), light, exposure,
-                default, cam.OrthoHeight, hidden, section);
+                default, cam.OrthoHeight, hidden, section, gpu: true);
             if (ghosts != null)
             {
                 // [render-kamera] the see-through objects: the picture without them, the picture with them laid over it
                 var without = new HashSet<string>(hidden ?? (IEnumerable<string>)Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
                 without.UnionWith(ghosts);
                 var behind = RayCamera.Render(r, eye, look, w * k, h * k, fov, max, output, null, "render", tint, J.Bool(p, "shadows", false), light, exposure,
-                    default, cam.OrthoHeight, without, section);
+                    default, cam.OrthoHeight, without, section, gpu: true);
                 Blend(reading, behind, ghostAlpha);
                 reading["ghost"] = J.Strs(ghosts);
             }
@@ -279,7 +279,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 // [render-kamera] what is no object (the sky, the floor) clear: the objects' picture by its own id
                 var ids = RayCamera.Render(r, eye, look, w * k, h * k, fov, max, CameraOutput.Instance, null, "render", null, false, null, 1,
-                    default, cam.OrthoHeight, hidden, section);
+                    default, cam.OrthoHeight, hidden, section, gpu: true);
                 WithAlpha(reading, Convert.FromBase64String((string)ids["data"]!));
             }
 

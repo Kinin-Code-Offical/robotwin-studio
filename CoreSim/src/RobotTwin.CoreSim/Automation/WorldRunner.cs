@@ -590,8 +590,14 @@ namespace RobotTwin.CoreSim.Automation
         {
             hit = default;
             if (Physics == null) return false;
+            return Physics.Scene.Raycast(origin, direction, maxDistance, out hit, RayFilter(ignoreObject));
+        }
+
+        /// <summary>The bodies a ray that ignores <paramref name="ignoreObject"/> (and what is fastened to it) still meets; null: all.</summary>
+        public Func<SceneBody, bool>? RayFilter(string? ignoreObject)
+        {
             var ignore = ignoreObject != null ? AssemblyOf(ignoreObject) : null;
-            return Physics.Scene.Raycast(origin, direction, maxDistance, out hit, ignore == null || ignore.Count == 0 ? null : b => !ignore.Contains(b));
+            return ignore == null || ignore.Count == 0 ? null : b => !ignore.Contains(b);
         }
 
         public override bool RaycastOptical(Vec3 origin, Vec3 direction, double maxDistance, string? ignoreObject, double returnAngle, out SceneRayHit hit, out double transmitted)
