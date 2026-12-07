@@ -349,8 +349,10 @@ namespace RobotTwin.CoreSim.Sandbox
     /// <summary>[on-yuk] A screwed joint in the world: its screws' preload as tightened and as the joint's temperature moves it.</summary>
     public sealed class BoltLife
     {
-        internal BoltLife(string joint, string a, string? b, BoltedJoint bolt, int screws, double torque, double tightenedC, SceneJoint scene)
+        internal BoltLife(string joint, string a, string? b, BoltedJoint bolt, int screws, double torque, double tightenedC, SceneJoint scene, SceneBody? clamped = null, Vec3 screwAxis = default)
         {
+            Clamped = clamped;
+            ScrewAxis = screwAxis.Length > 0 ? screwAxis.Normalized() : Vec3.UnitZ;
             Joint = joint;
             A = a;
             B = b;
@@ -364,6 +366,11 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         internal SceneJoint Scene { get; }
+
+        /// <summary>[on-yuk] The clamped part the screws go through and their axis in its frame (its thinnest side): the pull along it opens the joint, the rest shears it.</summary>
+        internal SceneBody? Clamped { get; }
+
+        internal Vec3 ScrewAxis { get; }
 
         public string Joint { get; }
 
@@ -392,19 +399,36 @@ namespace RobotTwin.CoreSim.Sandbox
 
         public double PeakLoad { get; private set; }
 
+        /// <summary>[on-yuk] The force now along the screws (it opens the joint) and across them (it shears it), N.</summary>
+        public double Axial { get; private set; }
+
+        public double Shear { get; private set; }
+
         /// <summary>The shear the faces hold by friction and the pull that opens the joint, all screws (N).</summary>
         public double SlipLoad => Screws * Bolt.SlipLoad(Preload);
 
         public double SeparatingLoad => Screws * Bolt.SeparatingLoad(Preload);
 
-        internal bool ToldSlip, ToldLoose;
+        /// <summary>
+        /// [on-yuk] The shear the faces hold now: the pull along the screws takes (1 − Φ) of itself off their clamp (VDI 2230:
+        /// F_K = F_V − (1 − Φ)·F_A), so they hold μ·n·(F_V − (1 − Φ)·F_A/n).
+        /// </summary>
+        public double HoldingShear => Screws * Bolt.SlipLoad(Preload - (1 - Bolt.JointConstant) * Axial / Math.Max(1, Screws));
 
-        internal void Add(double temperatureC, double load)
+        internal bool ToldSlip, ToldLoose, ToldOpen;
+
+        internal void Add(double temperatureC, double load) => Add(temperatureC, new Vec3(0, load, 0), Vec3.UnitZ);
+
+        /// <summary>One step: the joint's temperature, the force through it and the screws' axis in the world.</summary>
+        internal void Add(double temperatureC, Vec3 force, Vec3 axis)
         {
             TemperatureC = temperatureC;
             Preload = Math.Max(0, Assembly + Bolt.ThermalChange(temperatureC - TightenedC));
-            Load = load;
-            PeakLoad = Math.Max(PeakLoad, load);
+            Load = force.Length;
+            PeakLoad = Math.Max(PeakLoad, Load);
+            double along = force.Dot(axis);
+            Axial = Math.Abs(along);   // a push along the screws helps the clamp, but which side pushes is not known here: taken as a pull (the safe side)
+            Shear = (force - axis * along).Length;
         }
     }
 
@@ -437,7 +461,10 @@ namespace RobotTwin.CoreSim.Sandbox
                 PartAlpha = (ma.Alpha * Thin(a) + mb.Alpha * (b != null && !b.IsStatic ? Thin(b) : Thin(a))) / grip
             };
             double torque = j.TighteningTorque > 0 ? j.TighteningTorque : bolt.TorqueFor(Math.Min(bolt.ScrewLimit, bolt.BearingLimit));   // tightened until the screw or the part would give
-            _boltLives.Add(new BoltLife(j.Id, j.ObjectA, j.ObjectB, bolt, Fastening.For(j.Fastening).Pieces, torque, _ambient, joint));
+            // [on-yuk] the screws go through the clamped part's thinnest side
+            var size = SizeOf(a);
+            var axis = size.X <= size.Y && size.X <= size.Z ? Vec3.UnitX : size.Y <= size.Z ? Vec3.UnitY : Vec3.UnitZ;
+            _boltLives.Add(new BoltLife(j.Id, j.ObjectA, j.ObjectB, bolt, Fastening.For(j.Fastening).Pieces, torque, _ambient, joint, a, axis));
         }
         private readonly List<BushLife> _bushLives = new List<BushLife>();
 
@@ -525,7 +552,16 @@ namespace RobotTwin.CoreSim.Sandbox
                 var j = bl.Scene;
                 if (j.Broken) continue;
                 double t = bl.B != null ? (JointSideTemperature(bl.A, j) + JointSideTemperature(bl.B, j)) / 2 : JointSideTemperature(bl.A, j);
-                bl.Add(double.IsFinite(t) ? t : _ambient, j.ReactionForce.Length);
+                var screwAxis = bl.Clamped != null ? bl.Clamped.Orientation.Rotate(bl.ScrewAxis) : j.WorldAxis.Normalized();
+                bl.Add(double.IsFinite(t) ? t : _ambient, j.ReactionForce, screwAxis);
+                if (!bl.ToldOpen && bl.Axial > bl.SeparatingLoad && bl.SeparatingLoad > 0)
+                {
+                    bl.ToldOpen = true;
+                    Scene.Report(new PhysicsEvent(Scene.Time, bl.A, PhysicsEventKind.Information, EventCodes.BoltSeparating,
+                        $"vidalı bağlantı açılıyor: vidalar boyunca {bl.Axial:0.0} N, ön yükün tuttuğu {bl.SeparatingLoad:0.0} N'un (F_V/(1 − Φ)) üstünde",
+                        Invariant($"the screwed joint opens: {bl.Axial:0.0} N along its screws, over the {bl.SeparatingLoad:0.0} N its preload holds (F_V/(1 − Φ))"), bl.Axial, false));
+                }
+
                 if (!bl.ToldLoose && bl.Preload <= 0)
                 {
                     bl.ToldLoose = true;
@@ -534,12 +570,12 @@ namespace RobotTwin.CoreSim.Sandbox
                         Invariant($"the screws went loose: no preload left at {bl.TemperatureC:0} °C (tightened at {bl.TightenedC:0} °C to {bl.Assembly:0} N a screw)"), bl.TemperatureC, false));
                 }
 
-                if (!bl.ToldSlip && bl.Load > bl.SlipLoad)
+                if (!bl.ToldSlip && bl.Shear > bl.HoldingShear)
                 {
                     bl.ToldSlip = true;
                     Scene.Report(new PhysicsEvent(Scene.Time, bl.A, PhysicsEventKind.Information, EventCodes.BoltSlipping,
-                        $"vidalı bağlantı kayıyor: {bl.Load:0.0} N, sürtünmenin tuttuğu {bl.SlipLoad:0.0} N'un üstünde (titreşimde vidalar kendiliğinden gevşer)",
-                        Invariant($"the screwed joint slips: {bl.Load:0.0} N, over the {bl.SlipLoad:0.0} N its faces hold by friction (vibration loosens such screws by themselves)"), bl.Load, false));
+                        $"vidalı bağlantı kayıyor: {bl.Shear:0.0} N kesme, sürtünmenin tuttuğu {bl.HoldingShear:0.0} N'un üstünde (titreşimde vidalar kendiliğinden gevşer)",
+                        Invariant($"the screwed joint slips: {bl.Shear:0.0} N of shear, over the {bl.HoldingShear:0.0} N its faces hold by friction (vibration loosens such screws by themselves)"), bl.Shear, false));
                 }
             }
 

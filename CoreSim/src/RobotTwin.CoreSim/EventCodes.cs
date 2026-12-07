@@ -33,6 +33,7 @@ namespace RobotTwin.CoreSim
         public const string ClothTorn = "cloth_torn";
         public const string PropellerCavitating = "propeller_cavitating";
         public const string BoltSlipping = "bolt_slipping";
+        public const string BoltSeparating = "bolt_separating";
         public const string IgniterFired = "igniter_fired";
         public const string GrainIgnited = "grain_ignited";
         public const string FlameSpread = "flame_spread";
@@ -228,7 +229,8 @@ namespace RobotTwin.CoreSim
             [PropellerCavitating] = "A marine screw's blades began to cavitate (Carmichael's correlation of the blade loading and the cavitation number at 0.7 R), and again once past 25 %, where its thrust starts to break down; the value is the share of the blades' back in cavitation, %.",
             [ClothTorn] = "A cloth or sheet tore: a grid line's force per width passed its strength (a seam's share of it at a seam); the tear runs on as its neighbours take the load. The value is the springs torn.",
             [BoltLoose] = "A screwed joint's preload went to nothing as its temperature moved its parts against its screws; the value is the joint's temperature in °C.",
-            [BoltSlipping] = "The force through a screwed joint passed what its faces hold by friction at the screws' preload (μ·F_V): it slips, and vibration loosens such screws by themselves (Junker); the value is the force in N.",
+            [BoltSlipping] = "The shear through a screwed joint passed what its faces hold by friction at the screws' preload, less what a pull along them takes off their clamp (μ·n·(F_V − (1 − Φ)·F_A/n)): it slips, and vibration loosens such screws by themselves (Junker); the value is the shear in N.",
+            [BoltSeparating] = "The pull along a screwed joint's screws passed what their preload holds closed, n·F_V/(1 − Φ): the joint opens and the screws carry the whole load; the value is the pull in N.",
             [GearToothFatigue] = "A gear's tooth cracked at its root by bending fatigue (Lewis's root stress on the material's S-N line, Miner's sum reached one); the value is the gear's revolutions.",
             [BearingOverloaded] = "A rolling bearing carried a static load over its static rating C0 (ISO 76): its raceways dent; the value is the load in N.",
             [IgniterFired] = "A motor's igniter fired.",

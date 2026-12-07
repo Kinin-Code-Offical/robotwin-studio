@@ -5489,11 +5489,11 @@ asamalar:
     alan: Fizik
     oncelik: P2
     durum: kismen
-    tarih: 2026-12-06
+    tarih: 2026-12-07
     kanit: CoreSim/src/RobotTwin.CoreSim/Sandbox/BoltedJoint.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/BoltedJointTests.cs
     kim: Test ve API oturumu
     dis: 'H B.7'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık: Test ve API oturumuna geçti. Yapılan: VDI 2230 tork–ön yük, vidanın (ν 0,9) ve somun altında parçanın (akma) sınırı, Shigley rijitlikleri, sıcaklıkla ön yük, ayrılma ve kayma yükleri; dünyada vida-somun bağlantılarında canlı, bolt_loose ve bolt_slipping olayları; assembly.bolt. Kalan: titreşimde ön yük kaybının hızı (Junker eğrisi; kaynaklı veri bulunamadı, yalnız başlama eşiği var), plastik parçanın sünmesiyle ön yük gevşemesi, eklemde çekme ile kesmenin ayrılması (bugün bütün kuvvet kesme sayılıyor: güvenli yan). Uygulama: denetçide vida-somun için vida başına sıkma torku (0fbf0935, ana oturum).'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi. 0.20''den 5 Aralık''ta kullanıcının isteğiyle 0.14''e alındı. 6 Aralık: Test ve API oturumuna geçti. Yapılan: VDI 2230 tork–ön yük, vidanın (ν 0,9) ve somun altında parçanın (akma) sınırı, Shigley rijitlikleri, sıcaklıkla ön yük, ayrılma ve kayma yükleri; dünyada vida-somun bağlantılarında canlı, bolt_loose ve bolt_slipping olayları; assembly.bolt. Kalan: titreşimde ön yük kaybının hızı (Junker eğrisi; kaynaklı veri bulunamadı, yalnız başlama eşiği var), plastik parçanın sünmesiyle ön yük gevşemesi, eklemde çekme ile kesmenin ayrılması (bugün bütün kuvvet kesme sayılıyor: güvenli yan). Uygulama: denetçide vida-somun için vida başına sıkma torku (0fbf0935, ana oturum). 7 Aralık (Test ve API oturumu): eklemde çekme ile kesme ayrıldı (VDI 2230: kesme μ·n·(F_V − (1 − Φ)·F_A/n) ile, çekme n·F_V/(1 − Φ) ile; bolt_separating olayı; world.life bolts[]''ta axial_n, shear_n, holding_shear_n) (BoltedJointTests). Kalan: titreşimde ön yük kaybının hızı (Junker; kaynaklı veri yok), plastik parçanın sünmesiyle ön yük gevşemesi (malzemenin ölçülmüş sünme yasası gerekiyor).'
   - id: tolerans-analiz
     baslik: 'Mekanik tolerans ve üretim hatası analizi'
     ayrinti: 'Ölçü toleranslarının montaja ve harekete etkisi; ısıl genleşmeyle sıkışma.'

@@ -202,6 +202,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Screwed joints split pull and shear (on-yuk):** the force through a screwed joint is split along and across its screws (VDI 2230): a pull along them no longer counts as slipping shear but takes (1 − Φ) of itself off their clamp, and past n·F_V/(1 − Φ) the joint opens (bolt_separating); world.life gives each joint's axial, shear and holding shear.
 - **A thin part's stress is solved twice as fast the first time (f-render-hiz-2):** its first solve factors the stiffness when that costs less than the conjugate gradients would (a narrow envelope, which is where CG iterates long): a 200 × 20 × 20 mm bar of 61 000 unknowns from 4.2 s to 2.1 s. Blocks and stocky parts, whose envelope fills in, keep the iterative solver.
 - **The render's catalogue shows each result by its title alone:** the line under each tile and the sentences on the ready-made choices are gone (the tiles' meaning stays in their help text for screen readers); the choices list what they tick.
 - **Radiation views sleep while the world stands still (fizik-uyku):** the view factors between parts are cast once and kept while no body has moved more than 0.1 mm or turned more than 1 mrad; a moved body, a new part or temperatures that part again cast them at once. In the Surfaces template heat took a third of the physics time, almost all of it in these rays; it now takes under a fifth. Resting bodies, still water and resting ropes already slept.

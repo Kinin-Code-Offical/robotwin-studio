@@ -260,7 +260,7 @@ Dünyada: `vida-somun` bağlantıları canlı izlenir.
 
 - Kavrama boyu iki parçanın en ince yanlarının toplamıdır. Isıl genleşme katsayısı ikisinin kalınlıkla ağırlıklı ortalamasıdır. Somunu yumuşak parça taşır.
 - Ön yük eklemin sıcaklığıyla değişir. Sıfıra inince `bolt_loose` olayı çıkar.
-- Eklemden geçen kuvvet sürtünmenin tuttuğunu aşınca `bolt_slipping` olayı çıkar.
+- Eklemden geçen kesme, çekmenin azalttığı sıkmada sürtünmenin tuttuğunu aşınca `bolt_slipping` olayı çıkar; çekme ayrılma yükünü aşınca `bolt_separating`.
 - Varsayılan tork: vidanın ya da parçanın izin verdiği kadar (`WorldJoint.TighteningTorque` ile değişir).
 
 **API.** `assembly.bolt` hesaplar. `world.life` → `bolts[]`.
@@ -276,7 +276,7 @@ Dünyada: `vida-somun` bağlantıları canlı izlenir.
 
 - Titreşimde ön yük kaybının hızı: Junker eğrisi; kaynaklı veri bulunamadı.
 - Plastik parçanın sünmesiyle ön yük gevşemesi.
-- Eklemde çekme ile kesmenin ayrılması: bugün bütün kuvvet kesme sayılır (güvenli yan); ayrılma olayı yok.
+- Eklemde çekme ile kesmenin ayrılması: 7 Aralık'ta yapıldı. Vidaların ekseni sıkılan parçanın en ince yanı. Eklemin kuvveti vidalar boyunca (çekme; yön bilinmediği için hep çekme sayılır, güvenli yan) ve onlara dik (kesme) ayrılır. Çekme sıkmadan (1 − Φ) kadarını alır: yüzeyler μ·n·(F_V − (1 − Φ)·F_A/n) kesme tutar (VDI 2230). Çekme n·F_V/(1 − Φ)'yi aşınca `bolt_separating` olayı. `world.life` → `bolts[]`'a `axial_n`, `shear_n`, `holding_shear_n`. Doğrulama (`APullAlongTheScrewsOpensTheJointAndAShearAcrossThemSlipsIt`): saf kesmede sınır eskisi gibi μ·n·F_V; kayma yükünün 1,5 katı çekme artık kaydırmaz; ayrılma yükünde yüzeyler hiçbir şey tutmaz.
 
 ## Isıl temas direnci ve soğutucu–fan birlikte {#isil-temas}
 
