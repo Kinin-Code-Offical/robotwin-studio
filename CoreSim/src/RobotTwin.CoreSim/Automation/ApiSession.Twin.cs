@@ -91,7 +91,7 @@ namespace RobotTwin.CoreSim.Automation
         private bool StopTwin()
         {
             if (_twin == null) return false;
-            if (_twinPump != null) _twin.Runner.RemovePump(_twinPump);
+            if (_twinPump != null) _twin.Runner?.RemovePump(_twinPump);
             _twin.Dispose();
             _twin = null;
             _twinPump = null;

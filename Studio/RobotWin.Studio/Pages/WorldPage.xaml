@@ -212,7 +212,9 @@
 
                 <w:WorldScene x:Name="Scene" Grid.Column="2"/>
                 <!-- [ai-gorev-kalan] the task followed on this world (Pages/WorldPage.Task.cs) -->
-                <Border x:Name="TaskStrip" Grid.Column="2" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,12" Padding="8,4" Panel.ZIndex="3"
+                <!-- [ikiz-golge] the task strip and the real twin's strip, side by side when both are open -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,12" Panel.ZIndex="3">
+                <Border x:Name="TaskStrip" Margin="4,0" Padding="8,4"
                         CornerRadius="6" Background="{DynamicResource B.Surface}" BorderBrush="{DynamicResource B.Border}" BorderThickness="1" Visibility="Collapsed">
                     <StackPanel Orientation="Horizontal">
                         <t:Icon Data="{StaticResource I.Checklist}" Size="14" VerticalAlignment="Center"/>
@@ -226,6 +228,18 @@
                         <Button Style="{StaticResource Btn.Icon}" Margin="6,0,0,0" ToolTip="Görevi kapat" Click="OnTaskClose"><t:Icon Data="{StaticResource I.Close}" Size="11"/></Button>
                     </StackPanel>
                 </Border>
+                <Border x:Name="TwinStrip" Margin="4,0" Padding="8,4"
+                        CornerRadius="6" Background="{DynamicResource B.Surface}" BorderBrush="{DynamicResource B.Border}" BorderThickness="1" Visibility="Collapsed">
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse x:Name="TwinDot" Width="8" Height="8" VerticalAlignment="Center" Fill="{DynamicResource B.TextMuted}"/>
+                        <TextBlock x:Name="TwinName" Margin="6,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="TwinLink" Style="{StaticResource Text.Caption}" Margin="12,0,0,0" VerticalAlignment="Center" ToolTip="Bağlantı"/>
+                        <TextBlock x:Name="TwinAge" Style="{StaticResource Text.Caption}" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="Son mesajın yaşı" Typography.NumeralAlignment="Tabular"/>
+                        <TextBlock x:Name="TwinDiff" Style="{StaticResource Text.Caption}" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="En büyük fark" Typography.NumeralAlignment="Tabular"/>
+                        <Button Style="{StaticResource Btn.Icon}" Margin="6,0,0,0" ToolTip="Gerçek ikizi kapat" Click="OnTwinClose"><t:Icon Data="{StaticResource I.Close}" Size="11"/></Button>
+                    </StackPanel>
+                </Border>
+                </StackPanel>
 
                 <Border Grid.Column="3" Background="{DynamicResource B.Border}"/>
                 <ScrollViewer x:Name="InspectorPane" Grid.Column="4" VerticalScrollBarVisibility="Auto">

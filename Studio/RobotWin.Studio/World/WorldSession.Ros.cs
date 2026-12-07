@@ -19,6 +19,11 @@ namespace RobotWin.Studio.World
 
         public RosWorldLink? RosLink => _rosLink;
 
+        /// <summary>[ikiz-golge] A core event (the real twin's twin_diverged, twin_back) in the run's events.</summary>
+        public void AddRunnerEvent(RobotTwin.CoreSim.Automation.RunnerEvent e) =>
+            AddLog(new SimLogEntry(e.Time, e.Source, e.Message, e.Kind == RobotTwin.CoreSim.Automation.RunnerEventKind.Warning
+                ? RobotTwin.CoreSim.Analog.AnalogEventKind.Warning : RobotTwin.CoreSim.Analog.AnalogEventKind.StateChange));
+
         /// <summary>Connects to rosbridge at <paramref name="address"/> (ws://host:9090); null on success, else why not.</summary>
         public async Task<string?> ConnectRos(Uri address)
         {

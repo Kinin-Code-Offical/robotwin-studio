@@ -32,7 +32,7 @@ namespace RobotTwin.CoreSim.Automation
     /// stepped deterministically. Radio links (IR/RF/Wi-Fi between boards), sounds and the USB-cable
     /// serial gating of the app are not part of the headless run.
     /// </summary>
-    public sealed class WorldRunner : SimRunner, RobotTwin.CoreSim.Analysis.Recording.IProbeSource
+    public sealed class WorldRunner : SimRunner, RobotTwin.CoreSim.Analysis.Recording.IProbeSource, RobotTwin.CoreSim.Ros.ITwinHost   // [ikiz-golge]
     {
         // [unified-timeline] the probe's view of the run's boards: one ProbeBoard for each, kept
         private readonly Dictionary<BoardInfo, RobotTwin.CoreSim.Analysis.Recording.ProbeBoard> _probeBoards =

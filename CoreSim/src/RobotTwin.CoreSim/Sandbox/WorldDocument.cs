@@ -704,6 +704,10 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Atmosphere, wind, force fields, behaviours, scripts and plugins of the world (Sdk/WorldSdkSettings.cs).</summary>
         public RobotTwin.CoreSim.Sdk.WorldSdkSettings Sdk { get; set; } = new RobotTwin.CoreSim.Sdk.WorldSdkSettings();   // [sdk]
 
+        /// <summary>[ikiz-golge] The real twin's settings as last used (the window opens with them; nothing connects by itself).</summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public WorldTwinSettings? Twin { get; set; }
+
         [JsonIgnore]
         public List<WorldDesign> Designs { get; set; } = new List<WorldDesign>();
 

@@ -287,6 +287,7 @@ namespace RobotWin.Studio.Pages
             if (world == _shown) return;
             StopSimulation();
             _shown = world;
+            StopTwin();   // [ikiz-golge] another world: the shadow was the last one's
             // another world: nothing picked in it yet (the ids picked in the last one, O1 …, name other things here)
             if (Scene.Selected != null || Scene.SelectedAll.Count > 0) Scene.Select(null);
             Scene.Load(world);
@@ -305,6 +306,7 @@ namespace RobotWin.Studio.Pages
         private void Refresh()
         {
             var clock = System.Diagnostics.Stopwatch.StartNew();
+            TwinWorldChanged();   // [ikiz-golge] an edit: the stopped shadow's still copy is built again
             double Lap()
             {
                 double ms = clock.Elapsed.TotalMilliseconds;
@@ -450,6 +452,7 @@ namespace RobotWin.Studio.Pages
             UpdateRunButton();
             RefreshCollisionView();   // [hull] back to the bodies a run would build
             TaskRewound();   // [ai-gorev-kalan] the task's next episode
+            TwinWorldChanged();   // [ikiz-golge] the stopped shadow stands on the document again
         }
 
         private void OnNewWorld(object sender, RoutedEventArgs e) => _main.NewWorld();

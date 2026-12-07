@@ -74,6 +74,71 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(twin.Poses().Count >= 4);
         }
 
+        /// <summary>[ikiz-golge] A host that is not the headless runner (as the studio's world session is): its events go to it.</summary>
+        private sealed class OtherHost : ITwinHost
+        {
+            private readonly WorldRunner _runner;
+
+            public OtherHost(WorldRunner runner) => _runner = runner;
+
+            public WorldDocument World => _runner.World;
+
+            public WorldPhysics? Physics => _runner.Physics;
+
+            public System.Collections.Generic.List<RunnerEvent> Events { get; } = new System.Collections.Generic.List<RunnerEvent>();
+
+            public void AddEvent(RunnerEvent e) => Events.Add(e);
+        }
+
+        [Fact]
+        public void ARecordingPlaysTheSamePosesAsTheMessagesFedDirectly()
+        {
+            var world = Arm();
+            using var runner = new WorldRunner(world, new RunnerOptions { Firmware = false });
+            string robot = world.Find(world.Joints.First(j => j.Axial).ObjectA)!.Name!;
+            var names = world.Joints.Where(j => j.Axial).Select(j => j.RosName).ToArray();
+            JsonObject State(double a) => new JsonObject
+            {
+                ["name"] = new JsonArray(names.Select(n => (JsonNode)n).ToArray()),
+                ["position"] = new JsonArray(names.Select((_, i) => (JsonNode)(a * (i + 1))).ToArray())
+            };
+
+            var direct = new TwinShadow(runner, robot, null);
+            direct.Feed("/joint_states", State(0.1));
+            direct.Feed("/joint_states", State(0.35));
+
+            // a line with its topic and time, a bare message, a broken line
+            var lines = new[]
+            {
+                new JsonObject { ["t"] = 12.0, ["topic"] = "/joint_states", ["message"] = State(0.1) }.ToJsonString(),
+                "not json",
+                State(0.35).ToJsonString(),
+            };
+            var rec = TwinRecording.Parse(lines, out int skipped);
+            Assert.Equal(1, skipped);
+            Assert.Equal(2, rec.Count);
+            var host = new OtherHost(runner);
+            var played = new TwinShadow(host, robot, null);
+            Assert.Null(played.Runner);
+            Assert.Equal(1, rec.Play(played, 0));   // the first at once
+            Assert.False(rec.Done);
+            Assert.Equal(1, rec.Play(played, 0.06));   // the bare line 1/20 s after the first
+            Assert.True(rec.Done);
+
+            var a = direct.Poses();
+            var b = played.Poses();
+            Assert.Equal(a.Count, b.Count);
+            foreach (var kv in a) Assert.True((kv.Value.Position - b[kv.Key].Position).Length < 1e-12);
+
+            // far apart: the host's own event list takes twin_diverged
+            played.Feed("/joint_states", State(1.5));
+            played.Pump(runner.Time);
+            Assert.Contains(host.Events, e => e.Code == EventCodes.TwinDiverged);
+            Assert.True(played.Diverged);
+            Assert.NotEmpty(played.Apart());
+            Assert.True(played.WorstNow.Rad > played.ThresholdRad);
+        }
+
         /// <summary>A stand-in for rosbridge_server: takes one client, sends what it is given.</summary>
         private sealed class FakeRosbridge : IDisposable
         {

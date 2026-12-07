@@ -10,6 +10,20 @@ using RobotTwin.CoreSim.Sandbox;
 namespace RobotTwin.CoreSim.Ros
 {
     /// <summary>
+    /// [ikiz-golge] What a live shadow reads its robot from: the world, its running (or resting) physics, and where its events
+    /// go. The headless runner is one (WorldRunner); the studio's world session is another, its physics the run's while it
+    /// runs and a still copy of the document while it is stopped.
+    /// </summary>
+    public interface ITwinHost
+    {
+        WorldDocument World { get; }
+
+        WorldPhysics? Physics { get; }
+
+        void AddEvent(RunnerEvent e);
+    }
+
+    /// <summary>
     /// [ikiz-ros-canli] A real robot's live shadow: the joint states (sensor_msgs/JointState) and the base pose
     /// (geometry_msgs/PoseStamped or nav_msgs/Odometry) a real robot publishes on ROS 2 pose a see-through copy of the world's
     /// robot. The copy is no physics and touches nothing: its bodies are the world's, moved by forward kinematics from where
@@ -19,8 +33,9 @@ namespace RobotTwin.CoreSim.Ros
     /// </summary>
     public sealed class TwinShadow : IDisposable
     {
-        private readonly WorldRunner _runner;
+        private readonly ITwinHost _host;
         private readonly RosBridgeClient? _ros;
+        private readonly bool _ownsRos;
         private readonly List<WorldJoint> _joints;
         private readonly Dictionary<string, double> _real = new Dictionary<string, double>(StringComparer.Ordinal);
         private readonly string _root;
@@ -28,16 +43,17 @@ namespace RobotTwin.CoreSim.Ros
         private long _lastMessage = -1;
         private bool _diverged;
 
-        public TwinShadow(WorldRunner runner, string robot, RosBridgeClient? ros, string jointsTopic = "/joint_states", string? poseTopic = null,
-            double thresholdRad = 0.05, double thresholdM = 0.05)
+        public TwinShadow(ITwinHost host, string robot, RosBridgeClient? ros, string jointsTopic = "/joint_states", string? poseTopic = null,
+            double thresholdRad = 0.05, double thresholdM = 0.05, bool ownsRos = true)
         {
-            _runner = runner;
+            _host = host;
             _ros = ros;
+            _ownsRos = ownsRos;   // [ikiz-golge] the studio keeps its link across runs: the shadow then leaves it open
             JointsTopic = jointsTopic;
             PoseTopic = poseTopic;
             ThresholdRad = thresholdRad;
             ThresholdM = thresholdM;
-            var world = runner.World;
+            var world = host.World;
             var named = world.Find(robot) ?? world.Objects.FirstOrDefault(o => string.Equals(o.Name, robot, StringComparison.OrdinalIgnoreCase));
             string? robotId = named?.Robot ?? world.Robots?.FirstOrDefault(r => r.Id == robot || string.Equals(r.Name, robot, StringComparison.OrdinalIgnoreCase))?.Id;
             if (robotId != null) ObjectIds = new HashSet<string>(world.Objects.Where(o => o.Robot == robotId).Select(o => o.Id), StringComparer.Ordinal);
@@ -46,7 +62,7 @@ namespace RobotTwin.CoreSim.Ros
             _joints = world.Joints.Where(j => j.Axial && ObjectIds.Contains(j.ObjectA) && (j.ObjectB == null || ObjectIds.Contains(j.ObjectB))).ToList();
             // the base: the object no joint of the robot hangs from another of its objects
             var children = new HashSet<SceneBody>(Scene.Joints.Where(j => j.ParentBody != null && InRobot(j.ParentBody) && InRobot(j.ChildBody)).Select(j => j.ChildBody));
-            _root = ObjectIds.FirstOrDefault(id => _runner.Physics!.BodiesOf(id).Any(b => !children.Contains(b))) ?? ObjectIds.First();
+            _root = ObjectIds.FirstOrDefault(id => _host.Physics!.BodiesOf(id).Any(b => !children.Contains(b))) ?? ObjectIds.First();
             if (ros != null)
             {
                 ros.Subscribe(jointsTopic, "sensor_msgs/msg/JointState");
@@ -59,14 +75,52 @@ namespace RobotTwin.CoreSim.Ros
         public double ThresholdRad { get; }
         public double ThresholdM { get; }
         public HashSet<string> ObjectIds { get; }
-        public WorldRunner Runner => _runner;
+        public ITwinHost Host => _host;
+
+        /// <summary>The headless runner it follows (null in the studio).</summary>
+        public WorldRunner? Runner => _host as WorldRunner;
+
         public RosBridgeClient? Ros => _ros;
+
+        /// <summary>The robot's joints the shadow turns (their ROS names are what the messages carry).</summary>
+        public IReadOnlyList<WorldJoint> Joints => _joints;
+
+        /// <summary>The object the robot stands on (its base), whose pose the real base pose sets.</summary>
+        public string Root => _root;
+
+        /// <summary>The time since the last message from the real robot (ms), null before any.</summary>
+        public double? AgeMs => _lastMessage < 0 ? null : (Stopwatch.GetTimestamp() - _lastMessage) * 1000.0 / Stopwatch.Frequency;
+
+        /// <summary>The largest difference now: a joint's (rad) and a slide's or the base's (m), and the joint it is at.</summary>
+        public (double Rad, double M, string? Name) WorstNow => Messages == 0 ? (0, 0, null) : Worst();
+
+        /// <summary>The ROS names of the joints past their threshold now.</summary>
+        public IReadOnlyCollection<string> Apart()
+        {
+            var list = new List<string>();
+            foreach (var j in _joints)
+            {
+                if (!_real.TryGetValue(j.RosName, out double real)) continue;
+                double d = Math.Abs(real - SimValue(j));
+                if (d > (j.Kind == WorldJointKind.Hinge ? ThresholdRad : ThresholdM)) list.Add(j.RosName);
+            }
+
+            return list;
+        }
         public long Messages { get; private set; }
         public HashSet<string> UnknownNames { get; } = new HashSet<string>(StringComparer.Ordinal);
 
-        private PhysicsScene Scene => _runner.Physics!.Scene;
+        private PhysicsScene Scene => _host.Physics!.Scene;
 
-        private bool InRobot(SceneBody b) => _runner.ObjectOf(b) is { } o && ObjectIds.Contains(o.Id);
+        private WorldObject? ObjectOf(SceneBody? body) => body == null ? null : body.Tag as WorldObject ?? _host.World.Find(body.Id.Split(':')[0]);
+
+        private bool TryGetBody(string objectId, out BodyState state)
+        {
+            state = default;
+            return _host.Physics != null && Observations.TryGetBody(_host.Physics, objectId, out state);
+        }
+
+        private bool InRobot(SceneBody b) => ObjectOf(b) is { } o && ObjectIds.Contains(o.Id);
 
         private static HashSet<string> Articulation(WorldDocument world, string start)
         {
@@ -123,7 +177,7 @@ namespace RobotTwin.CoreSim.Ros
             if (over == _diverged) return;
             _diverged = over;
             string what = worst ?? "taban";
-            _runner.AddEvent(over
+            _host.AddEvent(over
                 ? new RunnerEvent(simTime, "ikiz", RunnerEventKind.Warning, $"gerçek robot simülasyondan ayrıldı: {what}", Math.Max(worstRad, worstM))
                     { Code = EventCodes.TwinDiverged, English = $"the real robot has left the simulation: {what}" }
                 : new RunnerEvent(simTime, "ikiz", RunnerEventKind.Info, "gerçek robot simülasyonla yeniden örtüşüyor")
@@ -157,7 +211,7 @@ namespace RobotTwin.CoreSim.Ros
             return (rad, m, name);
         }
 
-        private double? PoseDiff() => _realPose is { } real && _runner.TryGetBody(_root, out var sim) ? (real.Position - sim.Position).Length : (double?)null;
+        private double? PoseDiff() => _realPose is { } real && TryGetBody(_root, out var sim) ? (real.Position - sim.Position).Length : (double?)null;
 
         public JsonObject Status()
         {
@@ -173,10 +227,10 @@ namespace RobotTwin.CoreSim.Ros
                 });
             }
 
-            double? age = _lastMessage < 0 ? null : (Stopwatch.GetTimestamp() - _lastMessage) * 1000.0 / Stopwatch.Frequency;
+            double? age = AgeMs;
             return new JsonObject
             {
-                ["robot"] = _runner.World.Find(_root)?.Name, ["source"] = _ros != null ? _ros.Address.ToString() : "feed", ["connected"] = _ros?.Connected,
+                ["robot"] = _host.World.Find(_root)?.Name, ["source"] = _ros != null ? _ros.Address.ToString() : "feed", ["connected"] = _ros?.Connected,
                 ["joints_topic"] = JointsTopic, ["pose_topic"] = PoseTopic, ["messages"] = Messages, ["joints"] = joints,
                 ["pose_diff_m"] = PoseDiff() is double pd ? J.N(pd) : null, ["age_ms"] = age is double a ? J.N(a) : null,
                 ["diverged"] = _diverged, ["threshold_rad"] = J.N(ThresholdRad), ["threshold_m"] = J.N(ThresholdM),
@@ -192,7 +246,7 @@ namespace RobotTwin.CoreSim.Ros
         {
             var bodies = Scene.Bodies.Where(InRobot).ToList();
             var start = (R: Quat.Identity, T: Vec3.Zero);
-            if (_realPose is { } real && _runner.TryGetBody(_root, out var sim))
+            if (_realPose is { } real && TryGetBody(_root, out var sim))
             {
                 var r = (real.Orientation * sim.Orientation.Conjugate).Normalized();
                 start = (r, real.Position - r.Rotate(sim.Position));
@@ -253,6 +307,9 @@ namespace RobotTwin.CoreSim.Ros
         private static (Quat R, Vec3 T) Compose((Quat R, Vec3 T) outer, (Quat R, Vec3 T) inner) =>
             ((outer.R * inner.R).Normalized(), outer.R.Rotate(inner.T) + outer.T);
 
-        public void Dispose() => _ros?.Dispose();
+        public void Dispose()
+        {
+            if (_ownsRos) _ros?.Dispose();
+        }
     }
 }

@@ -180,6 +180,7 @@ namespace RobotWin.Studio.Pages
             fast.Click += (_, _) => _session.Fast = fast.IsChecked;
             menu.Items.Add(fast);
             menu.Items.Add(Item("Görev…", "", OpenTask));   // [ai-gorev-kalan] Pages/WorldPage.Task.cs
+            menu.Items.Add(Item("Gerçek ikiz…", "", OpenTwin));   // [ikiz-golge] Pages/WorldPage.Twin.cs
             menu.Items.Add(new Separator());
             menu.Items.Add(Item("Durdur ve başa dön", "Shift+F5", StopSimulation));
             menu.IsOpen = true;
