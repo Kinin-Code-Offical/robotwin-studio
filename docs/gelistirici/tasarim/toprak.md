@@ -93,7 +93,13 @@ Başsız koşucu ve uygulama aynı çekirdek katmanını kullanır.
   - Kum 10 s'de 5 mm su alır, kil almaz.
   - Tutulan kaymada (0,2 m/s) zeminin temasa verdiği tutunma Janosi–Hanamoto'nun %10'da −%8, %30'da −%12, %60'ta −%2 altında.
 - Kalan:
-  - Tekerleğe binen çekişin bütünü (H − R_c) Bekker–Wong'a oturtulacak. Bugün tekerlek izinde, önündeki kum bir rampa gibi geri itiyor; yuvarlanma direnci tork olarak da giriyor. Ölçülen çekiş tutunmanın %30 kaymada %44'ü, %60'ta %57'si.
+  - Tekerleğe binen çekişin bütünü (H − R_c). 7 Aralık: sıkıştırma direnci iki kez sayılıyordu: izin önündeki sıkışmamış kum
+    tekerleğin tırmandığı bir rampa (R_c'nin kendisi) ve ayrıca √(z/D)·W'lik bir yuvarlanma torku (Bekker'in R_c'sinin 2,3 katı).
+    Artık iz basılırken yalnız rampa sayılıyor; iz basılmayan zeminde tork Bekker'in R_c = b·(k_c/b + k_φ)·z^(n+1)/(n+1)'i.
+    Sekiz dürtmeli başlangıcın ortancası: %10 kaymada 0,29 N (Bekker–Wong 0,28 N; önce −0,27 N), %60'ta 3,34 N (2,88 N, +%16)
+    (`ADrivenWheelPullsForwardAsBekkerAndWongSay`). %20–45 arasında ölçülen çekiş Bekker–Wong'un üstünde: rampanın direnci orada
+    R_c'nin yaklaşık %58'i (öndeki yayın basıncı iz basma modelinde Bekker'in p = k·zⁿ dağılımıyla kurulmuyor); kapalı biçim de
+    düşük kaymada Janosi–Hanamoto'nun 0,3 tabanıyla sınırlı.
   - Uygulamada bir gösterim şablonu.
 
 ## Sınırlar

@@ -162,14 +162,17 @@ namespace RobotTwin.CoreSim.Mechanics
             double n = springStiffness > 0 ? 0.5 * (a + b) : n0;
             sink = Z(n);
             normalForce = n;
-            rolling = SoilModel.RollingFromSinkage(sink, radius) * looseShare;
+            rolling = 0;
             double length = SoilModel.ContactLength(radius, sink), area = Math.Max(1e-3, width) * length;
             foreach (int l in Map.ActiveLayers)
             {
                 double f = w[l];
                 if (f <= 1e-4 || SoilOf(TerrainLayers.Get(l), x, y) is not { } soil) continue;
                 traction += f / looseShare * soil.PeakTraction(n, area) * soil.ShearDevelopment(slip, length);
+                if (n > 1e-9 && Map.Run == null) rolling += f / looseShare * soil.CompactionResistance(sink, width) / n;   // [e-toprak] Bekker's R_c / W (see BodySoil)
             }
+
+            rolling *= looseShare;
 
             sink *= looseShare;
             return true;
@@ -208,7 +211,11 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 sink += f * z;
                 traction += f * soil.PeakTraction(load, area) * (round ? soil.ShearDevelopment(slip, length) : 1);
-                if (round) rolling += f * SoilModel.RollingFromSinkage(z, radius);
+                // [e-toprak] Bekker's compaction resistance R_c / W, as a rolling torque only where the wheel presses no rut:
+                // a run's ground keeps the rut (TerrainRun) and the uncompacted soil at its front is a ramp the wheel climbs,
+                // which is R_c itself. Both together counted it twice: a driven wheel at 10 % slip lost ground (−0.27 N against
+                // Bekker–Wong's +0.57 N); the ramp alone gives 0.30 N against 0.36 N.
+                if (round && Map.Run == null) rolling += f * soil.CompactionResistance(z, width) / load;
             }
 
             sink *= share;

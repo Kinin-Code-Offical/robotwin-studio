@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using RobotTwin.CoreSim.Mechanics;
 using Xunit;
@@ -232,6 +233,55 @@ namespace RobotTwin.CoreSim.Tests
                 // the step's, after the contact acted); the whole pull, H − R_c, is still to be brought to Bekker–Wong
                 Assert.InRange(grip, expected * 0.85, expected * 1.05);
             }
+        }
+
+        /// <summary>
+        /// [e-toprak] The whole pull on a driven wheel, H − R_c: the rut's front is the compaction resistance, counted once. At 10 %
+        /// slip the median of eight nudged starts is forward and near Bekker–Wong's drawbar pull (the rolling torque that also
+        /// counted R_c made it −0.27 N against +0.57 N); it grows with slip.
+        /// </summary>
+        [Fact]
+        public void ADrivenWheelPullsForwardAsBekkerAndWongSay()
+        {
+            const double r = 0.05, b = 0.04, mass = 1.5, v = 0.2;
+            var sand = TerrainLayers.Find("sand")!.SoilAt(0)!.Value;
+            double Median(double slip, out double drawbar)
+            {
+                var pulls = new List<double>();
+                var bars = new List<double>();
+                for (int k = 0; k < 8; k++)
+                {
+                    var (_, run, s) = Ground("sand");
+                    var wheel = Wheel(s, -1.5, r, b, mass, k);
+                    double w = v / (r * (1 - slip)), pull = 0;
+                    int n = 0;
+                    for (int i = 0; i < 2500; i++)
+                    {
+                        wheel.Velocity = new Vec3(v, 0, wheel.Velocity.Z);
+                        wheel.AngularVelocity = new Vec3(0, w, 0);
+                        s.Step(1e-3);
+                        if (i < 1500) continue;
+                        pull += mass * (wheel.Velocity.X - v) / 1e-3;
+                        n++;
+                    }
+
+                    pulls.Add(pull / n);
+                    var at = wheel.Position - new Vec3(0, 0, r);
+                    double load = mass * G, z = s.SoilSinkage(wheel) + run.PressedAt(at.X, at.Y), length = SoilModel.ContactLength(r, z);
+                    bars.Add(sand.PeakTraction(load, b * length) * sand.ShearDevelopment(slip, length) * load - sand.CompactionResistance(z, b));
+                }
+
+                pulls.Sort();
+                bars.Sort();
+                drawbar = 0.5 * (bars[3] + bars[4]);
+                return 0.5 * (pulls[3] + pulls[4]);
+            }
+
+            double low = Median(0.1, out double lowBar), high = Median(0.6, out double highBar);
+            _out.WriteLine($"10 % slip: pull {low:F2} N (Bekker–Wong {lowBar:F2} N); 60 %: {high:F2} N ({highBar:F2} N)");
+            Assert.InRange(low, 0.5 * lowBar, 1.5 * lowBar);
+            Assert.True(high > 2 * low, "the pull grows with slip");
+            Assert.InRange(high, 0.8 * highBar, 1.4 * highBar);
         }
 
         [Fact]

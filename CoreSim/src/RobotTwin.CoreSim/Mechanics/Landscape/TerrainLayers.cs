@@ -130,6 +130,18 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>Compaction (bulldozing) rolling resistance of that sinkage: C_rr ≈ √(z/D).</summary>
         public static double RollingFromSinkage(double sink, double radius) => sink <= 0 || radius <= 0 ? 0 : Math.Sqrt(sink / (2 * radius));
+
+        /// <summary>
+        /// [e-toprak] Bekker's compaction resistance (N) of a wheel of width <paramref name="width"/> sunk by z: the work of pressing a
+        /// rut of that depth per metre rolled, R_c = b·(k_c/b + k_φ)·z^(n+1)/(n+1). The √(z/D) rule above gave a 100 × 40 mm wheel on
+        /// dry sand 2.3 times this, and a driven wheel at 10 % slip lost ground it should gain.
+        /// </summary>
+        public double CompactionResistance(double sink, double width)
+        {
+            if (sink <= 0) return 0;
+            double b = Math.Max(1e-3, width);
+            return b * (Kc / b + Kphi) * Math.Pow(sink, N + 1) / (N + 1);
+        }
     }
 
     /// <summary>
