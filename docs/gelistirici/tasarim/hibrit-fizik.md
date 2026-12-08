@@ -109,13 +109,31 @@ model yalnız doğrulukta, performansta ya da genellemede ölçülmüş fayda ve
   hedefi olmaz (hatalı durumları tanımayı öğretmek için ayrı tutulabilir). Eğitim, doğrulama ve bağımsız test verisi ayrıdır.
 - Modeller motora ancak 1–6. adımlar tamamlandıktan sonra girer; eğitim hattı o sırada depo dışında hazırlanır.
 
-## Yerel çalışma ve ölçüm
+## Yerel çalışma, donanım ve ölçüm
 
-Tamamen yerel: ONNX Runtime ile CPU ve GPU, uygun yerde düşük hassasiyetli çıkarım, hassas hesapta gereken sayısal
-hassasiyet; modeller gerektiğinde yüklenir, değişmeyen bölgeler önbelleğe alınır, bağımsız bölgeler paralel hesaplanır,
-yük donanıma göre yönetilir. Model yoksa her şey bugünkü gibi klasik çözücülerle çalışır. Bir modelin kendi maliyeti
-sağladığı kazancı geçemez. FPS, simülasyon hızı, gecikme, bellek ve sayısal doğruluk ayrı ayrı ölçülür; yalnız daha çok
-kare çizmek fizik motorunun hızlandığı anlamına gelmez.
+Tamamen yerel: ONNX Runtime ile ayrı bir derlemede, alan başına küçük modeller. Modeller kurulumun varsayılan bileşenidir
+(seçim yok) ve uygulamanın kendi güncelleyicisiyle, yalnız değişen paket olarak güncellenir; çalışırken internet gerekmez.
+
+- **Her zaman açık, ayarsız.** Hibrit motorun açma/kapama ayarı ya da modu yoktur. Motor her makinede öğrenilmiş modelleri
+  klasik ikizleriyle ölçerek seçer, denetimden geçmeyen çıktıyı kendiliğinden klasik hesapla değiştirir; hassas render'ın
+  sayıları zaten klasik çözücülerden gelir. Tek davranış, tek test ve destek yolu demektir. Bugünkü hesap aygıtı seçimi
+  hibrit motor için kullanıcıya bırakılmaz.
+- **Donanımı tanır.** Açılışta ekran kartı (DirectML, belleği), çekirdekler ve kullanılabilir bellek; ekran kartında FP16,
+  yoksa işlemcide FP32; başsız Linux'ta işlemci. Hassas hesapta gereken sayısal hassasiyet korunur.
+- **Her makinede ölçerek karar verir.** İlk açılışta ve her güncellemeden sonra birkaç saniyelik bir ölçüm: her model o
+  makinede klasik ikiziyle yarışır, aynı doğrulukta daha hızlı değilse orada kullanılmaz. Zayıf bir bilgisayarda
+  öğrenilmiş modeller kendiliğinden devreden çıkar, motor yine doğru çalışır. Donanım değişince ölçüm yenilenir. Bir
+  modelin kendi maliyeti sağladığı kazancı geçemez.
+- **Kaynakları paylaştırır.** Modeller yalnız gerekince yüklenir, gerek kalmayınca bellekten çıkar; değişmeyen bölgeler
+  önbellekte, bağımsız bölgeler çekirdeklere dağılır; model çalıştırma simülasyon ve çizim iş parçacıklarıyla yarışmayan
+  ayrı bir kuyruktadır.
+- **Tekrarlanabilir.** Aynı makinede aynı girdi aynı sonucu verir (modeller belirlenimci bir sırayla çalışır); farklı
+  donanımlar arasındaki küçük farklar bağımsız denetimin toleransı içinde kalır.
+- **Görünmez ama şeffaf.** Normal kullanıcı hiçbir ayar ya da etiket görmez. Hangi makinede hangi modelin kullanıldığı,
+  ölçüm sonuçları ve bölge başına yöntem teşhis, profil ve API çıktılarındadır. Klasikle eşit doğrulukta kıyas için API ve
+  test araçlarında yalnız klasik hesap koşturan teknik bir parametre bulunur; arayüzde yoktur.
+- **Ölçüm.** FPS, simülasyon hızı, gecikme, bellek ve sayısal doğruluk ayrı ayrı ölçülür; yalnız daha çok kare çizmek fizik
+  motorunun hızlandığı anlamına gelmez. Model yoksa ya da hiçbiri kazanç vermiyorsa her şey klasik çözücülerle çalışır.
 
 ## Başarı ölçütleri
 
@@ -128,8 +146,14 @@ karşılaştırılır; gerçek hızlanma ya da genelleme kazancı yoksa o hesapt
 ## İlk prototip: mekanik ve ısıl
 
 Sürtünme, hareket, temas ve ısı aktarımının birlikte hesaplandığı rastgele düzenekler; hızlı simülasyon ile hassas
-matematiksel çözüm karşılaştırılır. Öğrenilmiş modellerin ilk görevleri ara durum (7) ve düzeltme (8), sonra bağlantı modeli (10);
-ölçütler yukarıdaki başarı ölçütleri.
+matematiksel çözüm karşılaştırılır. İlk modeller ortak dünya kodlayıcısı, fizik anlama modeli (hangi etkileşimlerin ve
+bağlaşımların etkin ve önemli olduğu) ve mekanik düzeltme (büyük adımla hassas çözüm arasındaki fark); ısıda klasik hesap
+ölçümde zaten ucuz ve doğru olduğu için model yoktur, rijit cisim ve sıcaklıkta ara durumlar matematikle verilir.
+
+İlk prototip ayrı bir deneme sürümü değildir: başarı ölçütleri (aynı doğrulukta gerçek hızlanma, uzun koşuda kararlılık,
+bozulan tahminde klasiğe dönüş, hassas kipte bağımsız referanslarla uyum) ekran kartlı ve kartsız Windows, ARM64 ve başsız
+Linux makinelerinde ölçülür; geçince bir 0.15.x erken erişim sürümünde, yukarıdaki donanım otomatiğiyle herkese açık
+çıkar.
 
 ## Doğruluk tabanı (dış rapor, P0–P1)
 

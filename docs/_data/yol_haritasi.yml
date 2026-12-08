@@ -6193,7 +6193,7 @@ asamalar:
     durum: yapilacak
   - id: hf-calisma
     baslik: 'Çalışma zamanı ve karma hesap yöneticisi'
-    ayrinti: 'Ayrı bir derlemede ONNX Runtime, alan başına küçük modeller, yalnız gereken bellekte. Her olay ve bölge için yöntem seçilir: matematik, interpolasyon, öğrenilmiş model ya da klasik çözücü; ölçülmüş fayda yoksa model kullanılmaz. FPS, simülasyon hızı, gecikme, bellek ve doğruluk ayrı ayrı ölçülür.'
+    ayrinti: 'Ayrı bir derlemede ONNX Runtime, alan başına küçük modeller; kurulumun varsayılan bileşeni, uygulamanın güncelleyicisiyle gelir. Her zaman açık, ayarı ve modu yok. Açılışta donanımı tanır (ekran kartı ve belleği, çekirdekler, bellek; ekran kartında FP16, işlemcide FP32, başsız Linux''ta işlemci); ilk açılışta ve her güncellemeden sonra her modeli o makinede klasik ikiziyle ölçer, aynı doğrulukta daha hızlı değilse kullanmaz. Modeller gerekince yüklenip çıkar, ayrı bir kuyrukta çalışır; aynı makinede sonuç belirlenimci. Her olay ve bölge için yöntem seçilir (matematik, interpolasyon, öğrenilmiş model, klasik çözücü); makine başına kararlar ve bölge başına yöntem teşhis ve API''de, klasikle kıyas için yalnız API''de bir parametre. FPS, simülasyon hızı, gecikme, bellek ve doğruluk ayrı ayrı ölçülür.'
     alan: Hibrit fizik
     oncelik: P1
     kim: Ana oturum
@@ -6207,7 +6207,7 @@ asamalar:
     durum: yapilacak
   - id: hf-prototip
     baslik: 'İlk prototip: mekanik ve ısıl'
-    ayrinti: 'Sürtünme, hareket, temas ve ısı aktarımının birlikte hesaplandığı rastgele düzenekler; hızlı simülasyon ile hassas matematiksel çözüm karşılaştırılır. İlk modeller ara durum ve düzeltme, sonra bağlantı modeli; ölçütler şartnamenin başarı ölçütleri.'
+    ayrinti: 'Sürtünme, hareket, temas ve ısı aktarımının birlikte hesaplandığı rastgele düzenekler; hızlı simülasyon ile hassas matematiksel çözüm karşılaştırılır. İlk modeller dünya kodlayıcısı, fizik anlama modeli ve mekanik düzeltme; ısıda model yok (klasik hesap ucuz ve doğru). Başarı ölçütleri ekran kartlı ve kartsız Windows, ARM64 ve başsız Linux''ta ölçülür; geçince bir 0.15.x erken erişim sürümünde herkese açık çıkar.'
     alan: Hibrit fizik
     oncelik: P1
     kim: Ana oturum
