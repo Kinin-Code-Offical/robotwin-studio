@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The maximised window's status bar is whole again:** Windows placed the maximised window 7 px past the work area on every side whatever the app asked (measured on a 125 % monitor: −7, −7 to 2055 × 1239 against 2048 × 1232), so the status bar's lower half stood under the taskbar. The window now measures how far it reaches past and keeps its content inside, again when it moves to another monitor.
 - **Simulation › Virtual gamepad:** the on-screen gamepad opens from the menu too, not only from the gamepad object's panel.
 - **The gamepad's distance to its ESP32 can be dragged while the world runs:** the slider and the "Simulation stopped" line were set when the panel was built with the world stopped and stayed so through the run; they now follow it.
 - **The render's results pane can be resized:** its top edge drags its height, as the pages' bottom panes do (it had only a line).

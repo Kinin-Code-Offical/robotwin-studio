@@ -240,6 +240,7 @@ namespace RobotWin.Studio
             {
                 if (AppSettings.Current.UiScaleAuto) ApplyUiScale(AppSettings.Current.UiScale);   // [uiscale] proportional to the window
                 FitTitleBar();   // [layout] the title bar at large display scales
+                if (WindowState == WindowState.Maximized) FitMaximized();   // moved to another monitor, maximised there
             };
             SourceInitialized += (_, _) => ApplyWindowsCorners();
             ContentRendered += (_, _) => Dispatcher.BeginInvoke(new Action(OfferGuideOnFirstStart), System.Windows.Threading.DispatcherPriority.ApplicationIdle);   // [guide]
@@ -613,10 +614,24 @@ namespace RobotWin.Studio
 
         private void OnStateChanged()
         {
-            // WindowBehavior sizes the maximised window to the monitor's work area, so nothing overhangs.
-            Root.Margin = new Thickness(0);
-            MaxButton.ToolTip = WindowState == WindowState.Maximized ? "Önceki boyuta getir" : "Ekranı kapla (üzerine gelince Windows yerleşim düzenleri)";
+            // WindowBehavior asks for the work area; whatever Windows gave, the content is kept inside what can be seen
+            FitMaximized();
+            MaxButton.ToolTip = WindowState == WindowState.Maximized ? "Önceki boyuta getir" : "Ekranı kapla";
             MaxIcon.Data = (Geometry)FindResource(WindowState == WindowState.Maximized ? "I.Restore" : "I.Maximize");
+        }
+
+        /// <summary>
+        /// Maximised, the content stays inside the work area by however much the window reaches past it (measured, after
+        /// Windows placed it; again when it moves to another monitor); otherwise it fills the window.
+        /// </summary>
+        private void FitMaximized()
+        {
+            Root.Margin = new Thickness(0);
+            if (WindowState != WindowState.Maximized) return;
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (WindowState == WindowState.Maximized && _behavior != null) Root.Margin = _behavior.Overhang();
+            }), System.Windows.Threading.DispatcherPriority.Loaded);
         }
 
         [DllImport("dwmapi.dll")]

@@ -207,6 +207,29 @@ namespace RobotWin.Studio.Shell
         }
 
         [DllImport("user32.dll")]
+        private static extern bool GetWindowRect(IntPtr hwnd, out RectI rect);
+
+        /// <summary>
+        /// How far the maximised window reaches past what it may cover (the monitor's work area, or the whole monitor in full
+        /// screen), each side in device-independent units: the content is kept inside by that much. Windows can place a
+        /// maximised window past the work area whatever WM_GETMINMAXINFO asked (two monitors at different scales): its
+        /// bottom stood under the taskbar and the status bar was cut in half.
+        /// </summary>
+        public Thickness Overhang()
+        {
+            var hwnd = new WindowInteropHelper(_window).Handle;
+            if (hwnd == IntPtr.Zero || !GetWindowRect(hwnd, out var r)) return new Thickness(0);
+            var monitor = MonitorFromWindow(hwnd, 2);
+            var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+            if (monitor == IntPtr.Zero || !GetMonitorInfo(monitor, ref info)) return new Thickness(0);
+            var area = FullScreen ? info.Monitor : info.Work;
+            var dpi = VisualTreeHelper.GetDpi(_window);
+            double Side(int px, double scale) => Math.Max(0, px) / scale;
+            return new Thickness(Side(area.Left - r.Left, dpi.DpiScaleX), Side(area.Top - r.Top, dpi.DpiScaleY),
+                Side(r.Right - area.Right, dpi.DpiScaleX), Side(r.Bottom - area.Bottom, dpi.DpiScaleY));
+        }
+
+        [DllImport("user32.dll")]
         private static extern IntPtr MonitorFromWindow(IntPtr hwnd, int flags);
 
         [DllImport("user32.dll")]
