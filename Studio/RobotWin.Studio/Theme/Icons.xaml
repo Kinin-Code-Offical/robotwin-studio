@@ -166,6 +166,7 @@
     <Geometry x:Key="I.Script">M8,7 L3,12 L8,17 M16,7 L21,12 L16,17 M14,5 L10,19</Geometry>
     <Geometry x:Key="I.TRaise">M3,19 C7,19 8,13 12,13 C16,13 17,19 21,19 M12,10 V3 M9.5,5.5 L12,3 L14.5,5.5</Geometry>
     <Geometry x:Key="I.TLower">M3,13 C7,13 8,19 12,19 C16,19 17,13 21,13 M12,3 V10 M9.5,7.5 L12,10 L14.5,7.5</Geometry>
+    <Geometry x:Key="I.Rope">M12,4 A5,5 0 1 1 11.99,4 Z M7,9 L7,20 M17,9 L17,15 M15,15 H19 V20 H15 Z</Geometry>
     <Geometry x:Key="I.BCircle">M12,4 A8,8 0 1 1 11.99,4 Z</Geometry>
     <Geometry x:Key="I.BSquare">M5,5 H19 V19 H5 Z</Geometry>
     <Geometry x:Key="I.BRock">M10,3 L19,6 L21,13 L15,20 L6,19 L3,10 Z M10,3 L12,10 L21,13 M12,10 L6,19</Geometry>

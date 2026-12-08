@@ -24,7 +24,10 @@ namespace RobotWin.Studio.World
         Mate,
 
         /// <summary>[montaj-ortami] Ölç: two faces, axes or spots, then their distance and angle (World/WorldScene.Measure.cs).</summary>
-        Measure
+        Measure,
+
+        /// <summary>[ip-cizim] İp çek: a mechanical rope from one end round the parts clicked to the other (World/WorldScene.Ropes.cs).</summary>
+        Rope
     }
 
     /// <summary>3D editor and live view of a <see cref="WorldDocument"/>.</summary>
@@ -80,6 +83,7 @@ namespace RobotWin.Studio.World
             _view.Camera = _camera;
             _view.Children.Add(_environment);
             _view.Children.Add(_cables);
+            _view.Children.Add(_ropesVisual);   // [ip-cizim] World/WorldScene.Ropes.cs
             _view.Children.Add(_belts);   // [drive] World/WorldScene.Belts.cs
             _view.Children.Add(_overlay);
             _view.Children.Add(_replay);   // [render] replay overlays (World/WorldScene.Playback.cs)
@@ -217,6 +221,12 @@ namespace RobotWin.Studio.World
             {
                 _tool = value;
                 _pendingPin = null;
+                if (value != WorldTool.Rope && _ropeDraft != null)
+                {
+                    _ropeDraft = null;   // [ip-cizim] a half-drawn rope is dropped
+                    RebuildRopes();
+                }
+
                 _pinTip.IsOpen = false;
                 RebuildOverlay();
                 UpdateHint();
@@ -325,7 +335,7 @@ namespace RobotWin.Studio.World
             for (int i = _view.Children.Count - 1; i >= 0; i--)
             {
                 var c = _view.Children[i];
-                if (c != _environment && c != _cables && c != _belts && c != _overlay && c != _replay) _view.Children.RemoveAt(i);
+                if (c != _environment && c != _cables && c != _ropesVisual && c != _belts && c != _overlay && c != _replay) _view.Children.RemoveAt(i);   // [ip-cizim] the ropes stay
             }
 
             BuildEnvironment();
@@ -1229,6 +1239,7 @@ namespace RobotWin.Studio.World
 
         public void RebuildCables()
         {
+            RebuildRopes();   // [ip-cizim] the ropes go where the cables go: a rebuild, a drag, a frame of the run
             if (World == null)
             {
                 _cables.Content = null;
@@ -1706,6 +1717,7 @@ namespace RobotWin.Studio.World
 
                 using (Shell.Perf.Measure("canlı")) UpdateLive(dt);
                 using (Shell.Perf.Measure("kablo okuma")) CaptureCables();   // [per-kilit] the tubes are built in FrameBuild
+                CaptureRopes();   // [ip-cizim] the ropes' ways, under the gate
                 _cablesDue = true;
                 if (Selected != null)
                 {
@@ -2023,6 +2035,7 @@ namespace RobotWin.Studio.World
             if (SelectBrushDown(e, p)) return;   // [fir-secim] World/WorldScene.SelectBrush.cs
             if (!ReadOnly && PaintBrushDown(e, p)) return;   // [fir-sivi] [fir-isi] World/WorldScene.PaintBrushes.cs
             if (!ReadOnly && e.ChangedButton == MouseButton.Left && ShowsRotate && SurfaceSnapHeld && TurnSelectedToward(p)) return;   // [look-at] Unity's rotate towards a surface
+            if (!ReadOnly && RopeMouseDown(e, p)) return;   // [ip-cizim] World/WorldScene.Ropes.cs
             if (!ReadOnly && EditorMouseDown(e, p)) return; // [terrain] terrain brush, prop placement, gizmo
             if (e.ChangedButton == MouseButton.Left && !Keyboard.Modifiers.HasFlag(ModifierKeys.Alt) && JointClick()) return;   // [ui-montaj-baglanti] a joint's mark
             bool altLeft = e.ChangedButton == MouseButton.Left && Keyboard.Modifiers.HasFlag(ModifierKeys.Alt);
@@ -2159,6 +2172,7 @@ namespace RobotWin.Studio.World
             TakePressure(e);   // [fir-ortak] a pen paints as hard as it is pressed
             if (SelectBrushMove(p)) return;   // [fir-secim] painting the selection
             if (PaintBrushMove(p)) return;   // [fir-sivi] [fir-isi]
+            if (RopeMouseMove(p)) return;   // [ip-cizim]
             if (EditorMouseMove(e, p)) return; // [terrain]
             if (_drag == null && _orbit == null && e.LeftButton != MouseButtonState.Pressed && JointHover(p)) return;   // [ui-montaj-baglanti]
             if (_drag != null && World?.Find(_drag) is { } o && _items.TryGetValue(_drag, out var it))
@@ -2373,6 +2387,7 @@ namespace RobotWin.Studio.World
                 WorldTool.Joint => "Bağla",
                 WorldTool.Mate => "Hizala",
                 WorldTool.Measure => "Ölç",
+                WorldTool.Rope => RopeHint(),   // [ip-cizim]
                 _ when _selectBrush => $"Seçim fırçası · {SelectBrushRadius:0} px",   // [fir-secim]
                 _ when _liquidBrush && LiquidBrushText.Length > 0 => $"Sıvı fırçası · {LiquidBrushText}",   // [fir-sivi]
                 _ when _liquidBrush => $"Sıvı fırçası · %{FillLevel * 100:0} · {PourDepth * 1000:0} mm",   // [fir-sivi]

@@ -55,6 +55,7 @@ namespace RobotWin.Studio.Pages
         {
             if (Scene.Selected != null) Scene.Select(null);   // the selection's handler lets the pick go: picked after it
             _treeLink = null;
+            ForgetRopePick();   // [ip-cizim]
             _envPick = key;
             if (CameraOf(key) is { } view) GoToCameraView(view);
             ShowEnvironmentArrow();

@@ -120,6 +120,7 @@ namespace RobotWin.Studio.Pages
             {
                 _treeLink = null;   // [montaj-ortami] a picked mate or joint row lets go (its own click picks it again after)
                 ForgetEnvironmentPick();   // [ui-agac-ortam] so does an environment row
+                if (Scene.Selected != null) ForgetRopePick();   // [ip-cizim] and a rope row
                 BuildInspector();
                 BuildTree();   // [montaj-ortami] the tree is always in sight
                 // [crossprobe] a circuit part picked in the Montaj is picked in its circuit and on its PCB too
@@ -151,6 +152,7 @@ namespace RobotWin.Studio.Pages
             };
             Scene.EditCommitted += msg => Commit(msg, rebuild: ResolveMates());   // [mate] a dragged part takes its mated parts along
             Scene.CableRequested += AddCable;
+            Scene.RopeRequested += AddRope;   // [ip-cizim] Pages/WorldPage.Ropes.cs
             Scene.JointTargetPicked += OnJointTarget;
             Scene.MateFacePicked += OnMateFace;   // [mate] Pages/WorldPage.Mates.cs
             Scene.MeasurePicked += OnMeasurePick;   // [montaj-ortami] the ruler (Pages/WorldPage.Measure.cs)

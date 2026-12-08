@@ -176,6 +176,7 @@ namespace RobotWin.Studio.Pages
             var o = world.Find(Scene.Selected);
             if (o == null)
             {
+                if (RopeCard(world)) return;   // [ip-cizim] a picked rope row (Pages/WorldPage.Ropes.cs)
                 if (EnvironmentCard(world)) return;   // [ui-agac-ortam] a picked light, wind, gravity or camera row
                 BuildWorldSummary(world);
                 return;

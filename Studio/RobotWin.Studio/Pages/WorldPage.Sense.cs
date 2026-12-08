@@ -806,6 +806,27 @@ namespace RobotWin.Studio.Pages
                 BuildPalette();
             }
 
+            // [ip-cizim] "…:ip": an Atwood machine of the world's own rope over a pulley on a bearing, the rope picked
+            if (_snapshotModes.Contains("ip") && World is { } roped)
+            {
+                var at = Scene.DropPoint();
+                var pulley = roped.AddBody("cylinder", 0.1, 0.1, 0.02, new WorldPose { X = at.X, Y = at.Y, Z = 0.6, Roll = 90 }, "ÇELİK");
+                pulley.Name = "Makara";
+                roped.Joints.Add(new WorldJoint { Id = roped.NextId("J"), ObjectA = pulley.Id, Kind = WorldJointKind.Hinge, AxisY = 1, AxisZ = 0 });
+                var left = roped.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { X = at.X - 0.05, Y = at.Y, Z = 0.25 }, "ÇELİK");
+                left.Name = "Yük 1";
+                var right = roped.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { X = at.X + 0.05, Y = at.Y, Z = 0.2 }, "ÇELİK");
+                right.Name = "Yük 2";
+                var rope = new WorldRope
+                {
+                    A = new WorldRopeEnd { ObjectId = left.Id, Z = 0.02 }, B = new WorldRopeEnd { ObjectId = right.Id, Z = 0.02 },
+                    Wraps = { new WorldRopeWrap { ObjectId = pulley.Id, Z = 0.01 } }
+                };
+                Scene.Rebuild();
+                AddRope(rope);
+                Scene.LookAt(new System.Windows.Media.Media3D.Point3D(at.X, at.Y, 0.4), 1.1, 0.25, -1.57);
+            }
+
             // [isik] "…:isik": a dim room, a spot and a point light put in, the spot selected (its card and its pool of light)
             if (_snapshotModes.Contains("isik") && World is { } lit)
             {

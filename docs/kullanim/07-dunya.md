@@ -612,6 +612,24 @@ Bir nesne seçiliyken **Bağla** (B) aracıyla başka bir nesneye tıklayın. De
 
 En çok iki eklemle birbirine bağlı parçalar birbiriyle çarpışmaz; pimde birbirine değen parçalar böylece takılmaz. Bir bağlantının **Bağlı parçalar çarpışsın** kutusu (Kırılma bölümünde) bunu o bağlantı için kaldırır: kasasına çarpan bir kapak orada durur, kolun parçaları birbirine değer. Bunun için parçaların pimde boşluğu olmalıdır. Bir nesneyi sürüklediğinizde ona takılı her şey de gelir. Bağlantıyı kaldırmak için denetçide **Bağlantıyı çöz**.
 
+### İp ve makara
+
+**Bağla** grubundaki **İp çek** aracı (araç çubuğunda Bağla düğmesini basılı tutun ya da sağ tıklayın) mekanik bir ip,
+sicim ya da tel kurar. İlk tık ipin bir ucunu bağlar: bir parçanın üstüne ya da zemine. Sonra tıklanan her parça, ipin
+etrafından geçtiği makara, tambur ya da çividir. Bir parçaya çift tık ya da zemine tık öbür ucu bağlar. Çizerken ipin
+yolu görünür. Geri silme tuşu son parçayı geri alır, Enter öbür ucu imlecin olduğu yere bağlar, Esc ipi bırakır.
+
+İp yalnız çeker ve boyunu korur. Sarıldığı parçaları yükler, onları sürtünmesiyle döndürür ve sürtünme sınırını
+(e^(μθ)) aşınca üstlerinde kayar. Sahne ağacının **İpler** bölümünde bir ipe tıklayınca kartı açılır:
+
+- **Uzunluk:** ip başlangıçta gergindir; elle uzatılınca gevşek başlar, **Gergin başlasın** geri alır.
+- **Çap**, **Malzeme** (naylon, polyester, aramid, çelik tel) ve **Esneklik modülü**.
+- Sarıldığı her parçanın sürtünmesi (μ).
+- **İpi kaldır.**
+
+Makara bir menteşeyle zemine bağlanıp iki yük ipin uçlarına asılınca Atwood makinesi, iki makarayla palanga kurulur.
+Simülasyon çalışırken ip, simülasyonun yoluyla çizilir. API'de aynı ip `world.edit` → `add_rope` ile kurulur.
+
 ### Sınırlar ve kırılma
 
 Denetçide her bağlantının altında katlanmış bir **Kırılma** bölümü vardır (menteşe ve kızakta **Sınırlar ve kırılma**). **Hareket sınırlı** işaretlenince menteşe **Alt sınır** ile **Üst sınır** arasında döner (°), kızak o aralıkta kayar (mm). **Kırılma kuvveti** (N) ve **Kırılma torku** (N·m) aşılınca bağlantı kopar, olaylara yazılır ve parçalar serbest kalır; örneğin bir konsolun ucuna asılan yük köşebendi eğip koparır. 0 kopmaz demektir; vidalanmış ya da yapıştırılmış bir bağlantıda kuvvet verilmedikçe bağlantı türünün kendi dayanımı geçerlidir.

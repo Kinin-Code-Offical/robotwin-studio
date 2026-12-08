@@ -613,6 +613,26 @@ With an object selected, click another object with the **Attach** (B) tool. A cl
 
 Parts joined by at most two joints do not collide with each other, so parts that touch at a pin do not jam. A joint's **Connected parts collide** box (in its Break section) lifts that for the joint: a flap swung into its frame stops there, an arm's links strike each other. The parts then need their clearance at the pin. Dragging an object brings everything attached to it. Remove a joint with **Detach** in the inspector.
 
+### Rope and pulley
+
+The **Draw a rope** tool in the **Attach** group (hold or right-click the Attach button on the toolbar) lays a mechanical
+rope, string or wire. The first click ties one end: on a part or on the ground. Every part clicked after it is a pulley,
+drum or peg the rope goes round. A double click on a part, or a click on the ground, ties the other end. While you draw,
+the rope's way shows. Backspace takes back the last part, Enter ties the other end where the pointer is, Esc drops the
+rope.
+
+The rope only pulls and keeps its length. It loads the parts it goes round, turns them by its friction and slips over
+them past the friction limit (e^(μθ)). A click on a rope in the scene tree's **Ropes** section opens its card:
+
+- **Length:** the rope starts taut; made longer by hand it starts slack, **Start taut** puts it back.
+- **Diameter**, **Material** (nylon, polyester, aramid, steel wire) and **Young's modulus**.
+- The friction (μ) of each part it goes round.
+- **Remove the rope.**
+
+A pulley hinged to the ground with two loads hanging from the rope's ends is Atwood's machine; two pulleys make a block
+and tackle. While the world runs the rope is drawn along the simulation's way. The API lays the same rope with
+`world.edit` → `add_rope`.
+
 ### Limits and breaking
 
 In the inspector every joint has a folded **Break** section under it (**Limits and break** on a hinge or slider). With **Limited travel** ticked a hinge turns between its **Lower limit** and **Upper limit** (°) and a slider slides within them (mm). Past the **Break force** (N) or the **Break torque** (N·m) the joint breaks, the event is logged and the parts come free; a load hung on the end of a cantilever bends its bracket off, for instance. 0 means it never breaks; on a screwed or glued joint the fastening's own strength stands while no force is given.

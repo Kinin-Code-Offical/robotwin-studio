@@ -27,7 +27,7 @@ namespace RobotWin.Studio.Pages
 
         private void OnTool(object sender, RoutedEventArgs e)
         {
-            var tool = (string)((FrameworkElement)sender).Tag switch { "Cable" => WorldTool.Cable, "Joint" => WorldTool.Joint, "Mate" => WorldTool.Mate, "Measure" => WorldTool.Measure, _ => WorldTool.Select };
+            var tool = (string)((FrameworkElement)sender).Tag switch { "Cable" => WorldTool.Cable, "Joint" => WorldTool.Joint, "Mate" => WorldTool.Mate, "Measure" => WorldTool.Measure, "Rope" => WorldTool.Rope, _ => WorldTool.Select };
             SetTool(tool);
         }
 
@@ -42,8 +42,8 @@ namespace RobotWin.Studio.Pages
 
             Scene.Tool = tool;
             ToolSelect.IsChecked = tool == WorldTool.Select;
-            ToolCable.IsChecked = tool is WorldTool.Cable or WorldTool.Joint or WorldTool.Mate;   // [toolbar] the connect group
-            if (tool is WorldTool.Cable or WorldTool.Joint or WorldTool.Mate) Theme.ToolFlyout.Select(ToolCable, tool.ToString());
+            ToolCable.IsChecked = tool is WorldTool.Cable or WorldTool.Joint or WorldTool.Mate or WorldTool.Rope;   // [toolbar] the connect group
+            if (tool is WorldTool.Cable or WorldTool.Joint or WorldTool.Mate or WorldTool.Rope) Theme.ToolFlyout.Select(ToolCable, tool.ToString());
             ToolMeasure.IsChecked = BarMeasure.IsChecked = tool == WorldTool.Measure;   // [montaj-ortami] the ruler
             BarMate.IsChecked = tool == WorldTool.Mate;   // the assembly's bar
             BarJoint.IsChecked = tool == WorldTool.Joint;
@@ -150,6 +150,12 @@ namespace RobotWin.Studio.Pages
             }
 
             if (TerrainKeys(e)) // [terrain] Arazi tab keys
+            {
+                e.Handled = true;
+                return;
+            }
+
+            if (Scene.RopeKey(e.Key == Key.System ? e.SystemKey : e.Key))   // [ip-cizim] Enter, Backspace, Esc while a rope is drawn
             {
                 e.Handled = true;
                 return;

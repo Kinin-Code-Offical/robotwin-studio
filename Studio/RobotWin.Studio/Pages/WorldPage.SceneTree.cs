@@ -201,6 +201,8 @@ namespace RobotWin.Studio.Pages
                         (ids ? string.Empty : ends + " · ") + $"{c.Awg:0} AWG", false, false, null, () => Scene.Select(c.A.ObjectId), null));
                 }
             }
+
+            RopesSection(world);   // [ip-cizim] Pages/WorldPage.Ropes.cs
         }
 
         private static bool Creates(Dictionary<string, (string Parent, string Port)> parent, string child, string newParent)
@@ -280,6 +282,7 @@ namespace RobotWin.Studio.Pages
         {
             Brush Stage(Color c) => new SolidColorBrush(c);
             if (kind == Kind.Cable) return ("I.Cable", (Brush)FindResource("B.TextMuted"));
+            if (kind == Kind.Rope) return ("I.Rope", (Brush)FindResource("B.TextMuted"));   // [ip-cizim]
             if (kind == Kind.Light) return ("I.Bulb", (Brush)FindResource("B.Warning"));   // [ui-agac-ortam]
             if (kind == Kind.Wind) return ("I.Wind", (Brush)FindResource("B.Info"));
             if (kind == Kind.Gravity) return ("I.Force", (Brush)FindResource("B.TextMuted"));
@@ -322,7 +325,8 @@ namespace RobotWin.Studio.Pages
             Cable,
             Joint,
             Mate,
-            Assembly
+            Assembly,
+            Rope   // [ip-cizim]
         }
 
         /// <summary>[tree-search] Whether an object matches the scene search: its name, part, kind or tag; "t:" only tags, "l:" only layers.</summary>
