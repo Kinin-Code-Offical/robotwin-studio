@@ -6090,6 +6090,7 @@ asamalar:
     oncelik: P2
     kim: Ana oturum
     durum: yapilacak
+    not: '8 Aralık: zinciri katı çözmek (yumuşak adımın gevşemesi olmadan, yalnız konum düzeltmesiyle) denendi: makara üstünde duran zincirde açılma 73 µm''den 0,1 µm''ye iniyor, ama ince alt adımda zincir enerji kazanıyor (0,1 ms''de Atwood ivmesi %14 yüksek); bırakıldı. Çözüm eklemlerin ve onları tutan temasların (normal, sürtünme) tek sistemde çözülmesi: temas yığınının sistemine eklem satırları.'
   - id: dr-evolvent
     baslik: 'Kendi çizilen dişlilerde gerçek diş teması'
     ayrinti: 'Evolvent dişlilerde yapay giriş ve sıkışma: içbükey ayrıştırma diş boşluklarını kapatıyor olabilir. Ayarlanabilir çarpışma geometrisi hassasiyeti, özel çarpışma ağı, fiziksel geometrinin görünmesi; aktarım oranı temastan.'
