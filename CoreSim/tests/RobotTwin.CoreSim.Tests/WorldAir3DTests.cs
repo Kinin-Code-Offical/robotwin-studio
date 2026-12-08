@@ -81,6 +81,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(fz / (m * 9.81), 0.8, 1.2);   // at terminal speed the air holds its weight
         }
 
+        [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
         [Fact]
         public void AnUpdraftLiftsAClampedRubberStripAsBeamTheorySays()
         {

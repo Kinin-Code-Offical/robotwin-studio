@@ -26,6 +26,7 @@ namespace RobotTwin.CoreSim.Tests
             return t > 0 && t <= 1 ? t : double.NaN;
         }
 
+        [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
         [Fact]
         public void TheCylinderBenchmarksDragIsSchaeferAndTureks()
         {
@@ -59,6 +60,7 @@ namespace RobotTwin.CoreSim.Tests
         /// the tip A at (0.6, 0.2) lifts 0.8209 mm, and the cylinder and bar together feel 14.295 N/m drag and 0.7638 N/m lift.
         /// The drag and the lift come within 1 and 2 %; the tip lifts about twice as far, not yet understood.
         /// </summary>
+        [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
         [Fact]
         public void TurekAndHronsFlapBendsAsTheirBenchmarkSays()
         {
@@ -115,6 +117,7 @@ namespace RobotTwin.CoreSim.Tests
         /// [fsi] Turek and Hron's CFD1: the same cylinder and bar held rigid, mean inflow 0.2 m/s (Re 20): drag 14.29 N/m and
         /// lift 1.119 N/m. The flow side of FSI1 on its own, without the bar bending.
         /// </summary>
+        [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
         [Fact]
         public void TheRigidBarsForcesAreTurekAndHronsCfd1()
         {

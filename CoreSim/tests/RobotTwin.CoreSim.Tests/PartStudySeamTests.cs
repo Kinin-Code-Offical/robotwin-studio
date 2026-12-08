@@ -68,6 +68,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(14.1, Math.Sqrt(RandomVibration.MeanSquare(study.Random.Points())), 1);   // GEVS's 14.1 g rms
         }
 
+        [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
         [Fact]
         public void ACrackStudyIsTheSolversAnswerWithTheCrackedPartsField()
         {

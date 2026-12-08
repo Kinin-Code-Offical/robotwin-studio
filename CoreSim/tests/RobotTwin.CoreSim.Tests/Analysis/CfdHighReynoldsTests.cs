@@ -51,6 +51,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             return (fx / n, fy, lbm.Steps, watch.Elapsed.TotalSeconds);
         }
 
+        [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
         [Fact]
         public void ASphereAtRe100000DragsAsInTheWindTunnelWithinItsCoarseGridsError()
         {
@@ -73,6 +74,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             Assert.InRange(cd / tunnel, 0.95, 1.25);
         }
 
+        [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
         [Fact]
         public void ACylinderAtRe10000DragsAsInTheWindTunnel()
         {
@@ -124,6 +126,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
         /// lift is 2.49 and the mean drag 1.11. The absorbing layer keeps the circulation's sideways flow from reflecting
         /// off the far field (without it the run blew up after 3600 steps).
         /// </summary>
+        [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
         [Fact]
         public void ASpinningCylinderLiftsAsTheMagnusReferenceSays()
         {

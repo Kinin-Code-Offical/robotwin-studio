@@ -51,6 +51,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(2 - Math.Sqrt(1.25), c, 9);
         }
 
+        [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
         [Fact]
         public void TheRemainingLayersColourAReplay()
         {

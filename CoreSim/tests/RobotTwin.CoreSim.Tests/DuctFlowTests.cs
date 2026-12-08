@@ -27,6 +27,7 @@ namespace RobotTwin.CoreSim.Tests
             Min = new Vec3(0, 0, 0.01), Max = new Vec3(L, A, 0.01 + A), Cell = Dx, Density = Rho, Viscosity = Mu, MaxSteps = 60000
         };
 
+        [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
         [Fact]
         public void APressureDrivesBoussinesqsFlowThroughASquareDuct()
         {
@@ -45,6 +46,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(double.IsNaN(r.Inflow[2]) && double.IsNaN(r.MeanPressure[4]));   // walls
         }
 
+        [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
         [Fact]
         public void AVelocityFaceLetsInItsFlowAndAPorousPlugAddsDarcysDrop()
         {
@@ -69,6 +71,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(plugged.Inflow[0] / (u * A * A), 0.98, 1.02);
         }
 
+        [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
         [Fact]
         public void CfdSolveGivesTheFacesFlowsAndTheDrop()
         {

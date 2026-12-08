@@ -38,6 +38,7 @@ namespace RobotTwin.CoreSim.Tests
             return (part, study);
         }
 
+        [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
         [Fact]
         public void AnEdgeCrackInAPulledStripHasTadasK()
         {
@@ -101,6 +102,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(turned.KI / upright.KI, 0.995, 1.005);
         }
 
+        [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
         [Fact]
         public void ACracksGrowthIsParissLawOverTheKThePartGives()
         {

@@ -289,6 +289,7 @@ namespace RobotTwin.CoreSim.Tests
         /// the time, and through it every particle stays in the tank, its interior at its rest density; stopped, it settles
         /// as high as its volume over the floor.
         /// </summary>
+        [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
         [Fact]
         public void AMinuteOfRockingKeepsTheWatersMassAndVolume()
         {
@@ -529,6 +530,7 @@ namespace RobotTwin.CoreSim.Tests
         /// 10⁻⁷ m it bounces 0–11 mm and the water squeezed out climbs 74–90 mm, all of it in the glass. A particle the face
         /// swept past and put back in front of it pushed with its whole move too, now only with what stops it: 0.0 mm.
         /// </summary>
+        [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
         [Fact]
         public void ABlockSinkingOntoTheFloorOfAGlassStaysInIt()
         {

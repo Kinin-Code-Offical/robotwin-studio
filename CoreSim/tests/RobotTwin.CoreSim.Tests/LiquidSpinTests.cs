@@ -18,6 +18,7 @@ namespace RobotTwin.CoreSim.Tests
 
         public LiquidSpinTests(ITestOutputHelper output) => _out = output;
 
+        [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
         [Fact]
         public void AWeightlessDropKeepsItsAngularMomentumAndStaysWhole()
         {

@@ -27,6 +27,7 @@ namespace RobotTwin.CoreSim.Tests
 
         private static PartLibrary Lib => PartLibrary.Default;
 
+        [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
         [Fact]
         public void WaterPumpedRoundTwoTanksKeepsItsMassAndItsBooks()
         {

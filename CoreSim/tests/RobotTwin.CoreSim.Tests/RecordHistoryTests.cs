@@ -29,6 +29,7 @@ namespace RobotTwin.CoreSim.Tests
 
         private static int LiquidFrames(ApiSession s) => s.LastAnalysis!.Liquids.Sum(l => l.Times.Count);
 
+        [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
         [Fact]
         public void TheHistoriesKeepTheirRateAndTheirLimit()
         {

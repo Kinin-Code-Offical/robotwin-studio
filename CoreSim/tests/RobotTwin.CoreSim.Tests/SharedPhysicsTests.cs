@@ -404,6 +404,7 @@ namespace RobotTwin.CoreSim.Tests
         /// measured pool evaporation gives, E = 35·ρ_w·(ρ_r − ρ_w)^⅓·(W_w − W_r) kg/m²h (±15 %, his own scatter), lukewarm to
         /// 80 °C. A glass of 80 °C water in a 20 °C room loses most of its heat by evaporating, and what evaporates leaves it.
         /// </summary>
+        [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
         [Fact]
         public void ALiquidEvaporatesAsAPoolDoes()
         {
@@ -541,6 +542,7 @@ namespace RobotTwin.CoreSim.Tests
         /// into 99.5 °C water in a 100 °C room. The heat the block loses is what warms the water to 100 °C and the glass, plus the
         /// latent heat (2.257 MJ/kg) of what boiled away, which left the water's surface as particles.
         /// </summary>
+        [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
         [Fact]
         public void BoilingWaterStaysAtItsBoilingPointAndWhatBoilsAwayTakesItsLatentHeat()
         {

@@ -244,6 +244,7 @@ namespace RobotTwin.CoreSim.Tests
         /// back into the glass as the water's own particles (the first after about 8 s). The water is boiling (a 900 °C
         /// steel block in it).
         /// </summary>
+        [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
         [Fact]
         public void SteamCondensesOnAColdLidAndDripsBack()
         {
@@ -314,6 +315,7 @@ namespace RobotTwin.CoreSim.Tests
         /// the heaviest drop was at a sample is no measure: a merged drop sliding past is caught anywhere along the lid, and a
         /// billionth of a kelvin moves it from 60 to 22 mm; Linux's last bits did.)
         /// </summary>
+        [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
         [Fact]
         public void CondensateRunsDownASlopingLidAndDripsOffItsLowEdge()
         {
@@ -532,6 +534,7 @@ namespace RobotTwin.CoreSim.Tests
         /// [vapour] The steam template: the hot stone boils the water, the steam shows as mist over the glass, condenses under the
         /// lid (which warms) and drips back; the water stays at its boiling point while the stone is hot.
         /// </summary>
+        [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
         [Fact]
         public void TheSteamTemplateBoilsSteamsAndDrips()
         {

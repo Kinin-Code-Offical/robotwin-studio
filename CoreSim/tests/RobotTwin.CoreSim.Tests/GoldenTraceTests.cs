@@ -162,6 +162,7 @@ namespace RobotTwin.CoreSim.Tests
         /// </summary>
         private static double Heat(WorldPhysics p, string id) => p.HeatFieldOf(id)?.Mean() ?? p.TemperatureOf(id);
 
+        [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
         [Fact]
         public void EveryPlatformTracesTheTemplatesAsWindowsDid()
         {
@@ -182,6 +183,7 @@ namespace RobotTwin.CoreSim.Tests
         /// Before H14's fix a nudge like it decided whether the steam's lid dripped (a splash under the lid's rim taken for the
         /// water's surface sent every puff over the lid): 0.04 or 0.18 g condensed in 3 s, as Linux's last bits did.
         /// </summary>
+        [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
         [Fact]
         public void ABillionthOfAKelvinKeepsTheWorldsOnTheirTraces() => Compare(Scenes(1e-9), "a billionth of a kelvin moved a world off its trace");
 
