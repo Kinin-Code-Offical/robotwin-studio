@@ -449,6 +449,27 @@ public class LangTests
     }
 
     [Fact]
+    public void ATurkishPercentReadsTheLanguagesWay()
+    {
+        // the render's "Gerilme: Üst plaka · %100" read "%100" in English: a name in the text, so no pattern took it
+        Lang.Load("en");
+        try
+        {
+            Assert.EndsWith("· 100%", Lang.T("Gerilme: Kol (arka sol) · %100"));
+            Assert.Contains("±5%", Lang.T("Akım 2 A ±%5"));
+            Assert.Equal("100%", Lang.Percent(100, "0"));
+            Assert.Equal("printf(\"%d\")", Lang.LocalPercents("printf(\"%d\")"));   // not a number after it: left alone
+            Assert.Equal("a%5", Lang.LocalPercents("a%5"));   // inside a word: left alone
+        }
+        finally
+        {
+            Lang.Load("tr");
+        }
+
+        Assert.Equal("%100", Lang.T("%100"));
+    }
+
+    [Fact]
     public void ThePackHasEveryKeyOnce()
     {
         // [lang] a key written twice reads as the last one only: the pack must say each text once

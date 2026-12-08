@@ -1027,6 +1027,9 @@ namespace RobotTwin.CoreSim.Sandbox
             public Dictionary<string, (Vec3 Position, Quat Orientation)> Poses { get; } = new Dictionary<string, (Vec3, Quat)>(StringComparer.OrdinalIgnoreCase);
             public Dictionary<string, double> PortAngles { get; } = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
             public Dictionary<string, double> Wings { get; } = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+
+            /// <summary>[suzul] The simulated time it was taken at (NaN: not given): a frame draws between two of them by it.</summary>
+            public double Time { get; set; } = double.NaN;
         }
 
         private volatile RenderState? _render;
@@ -1038,9 +1041,9 @@ namespace RobotTwin.CoreSim.Sandbox
         /// [per-kilit] Publishes the objects' poses, ports and wings as a frame draws them (the thread that advances the world,
         /// at the end of a piece a frame asked for): the frame reads them without holding the simulation back.
         /// </summary>
-        public void PublishRender()
+        public void PublishRender(double time = double.NaN)
         {
-            var r = new RenderState();
+            var r = new RenderState { Time = time };
             foreach (var id in _items.Keys)
             {
                 if (RenderPoseOf(id) is { } pose) r.Poses[id] = pose;

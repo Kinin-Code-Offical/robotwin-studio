@@ -57,6 +57,7 @@ namespace RobotWin.Studio
                 RobotTwin.CoreSim.Fmi.SandboxedFmuInstance.HostPath = self;
             CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.GetCultureInfo("tr-TR");
             DispatcherUnhandledException += OnUnhandled;
+            Shell.WindowTitle.Install();   // every window's title bar in the theme's lightness (the render window's stood white)
             Simulation.SimThread.Install(Dispatcher);   // [perf] the UI thread holds the simulation gate while it handles anything
 
             var args = e.Args;
@@ -846,6 +847,7 @@ namespace RobotWin.Studio
                         break;
                     case 3 when window.WorldSimTime - runStart >= warmup || elapsed > 15:
                         Write($"{templates[index].Id,-14} çalışırken ölçülüyor…");
+                        if (Environment.GetEnvironmentVariable("ROBOTWIN_BENCH_TERRAIN") == "run") window.TerrainForBench();   // [perf] the ground edited while it runs
                         phase = 2;
                         phaseStart = DateTime.Now;
                         simStart = window.WorldSimTime;

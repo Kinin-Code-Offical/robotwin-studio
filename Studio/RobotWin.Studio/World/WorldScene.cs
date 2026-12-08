@@ -1416,7 +1416,7 @@ namespace RobotWin.Studio.World
         {
             if (World == null) return false;
             // [per-kilit] a running world on the simulation thread publishes what the frame draws: read here, not computed
-            var published = Playback == null ? Session?.RenderState() : null;
+            var published = Playback == null ? Session?.DrawState() : null;   // [suzul] between the published states, by the frame's clock
             foreach (var it in _items.Values)
             {
                 bool live = Session != null && Session.State != Simulation.SimState.Stopped;

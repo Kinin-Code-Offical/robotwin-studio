@@ -548,7 +548,14 @@ static std::wstring TimeLeft(double seconds)
     std::wstring t = L"~";
     if (s >= 60) t += std::to_wstring(s / 60) + Tx(L" dk ", L" min ");
     t += std::to_wstring(s % 60) + Tx(L" sn", L" s");
-    return Tx(L"kalan ", L"left ") + t;
+    return g_tr ? L"kalan " + t : t + L" left";   // English puts it after ("~40 s left"), Turkish before
+}
+
+// "%41" in Turkish, "41%" in English.
+static std::wstring PercentText(int percent)
+{
+    std::wstring n = std::to_wstring(percent);
+    return g_tr ? L"%" + n : n + L"%";
 }
 
 static void Note(const std::wstring& line)
@@ -1948,7 +1955,7 @@ static std::wstring Install(const Options& o)
                 // [kurulum-ilerleme] the whole run's bytes, share and time left; the component's own beneath
                 uint64_t all = fetched + have;
                 std::wstring detail = Tx(L"Toplam ", L"Total ") + SizeText((double)all) + L" / " + SizeText((double)download)
-                                    + L" · %" + std::to_wstring(download > 0 ? (int)(100.0 * (double)all / (double)download) : 100);
+                                    + L" · " + PercentText(download > 0 ? (int)(100.0 * (double)all / (double)download) : 100);
                 if (rate > 0) detail += L" · " + SizeText(rate) + Tx(L"/sn", L"/s") + L" · " + TimeLeft((double)(download > all ? download - all : 0) / rate);
                 if (g_paused) detail += Tx(L" · duraklatıldı", L" · paused");
                 Report(Tx(L"İndiriliyor", L"Downloading") + nth + name, detail, dlFraction(all));

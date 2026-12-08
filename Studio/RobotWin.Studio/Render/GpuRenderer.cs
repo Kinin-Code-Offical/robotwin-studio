@@ -380,8 +380,12 @@ namespace RobotWin.Studio.Render
         /// <summary>[per-render] On the render thread (it reports nothing to the UI's figures itself).</summary>
         [ThreadStatic] private static bool _onRenderThread;
 
-        /// <summary>[per-render] ROBOTWIN_RENDER_THREAD=0: every frame drawn on the UI thread, as before (for comparing).</summary>
-        internal static bool RenderThreadAllowed { get; set; } = Environment.GetEnvironmentVariable("ROBOTWIN_RENDER_THREAD") != "0";
+        /// <summary>
+        /// [per-render] ROBOTWIN_RENDER_THREAD=1: frames recorded on a render thread. Off by default: its picture came a frame
+        /// after the WPF overlays drawn over it, so a selected plane's outline slid off the plane while it flew or the view
+        /// was panned, and it gained ~5 % only while panning (122 against 116 FPS, mini-drone; none while running).
+        /// </summary>
+        internal static bool RenderThreadAllowed { get; set; } = Environment.GetEnvironmentVariable("ROBOTWIN_RENDER_THREAD") == "1";
 
         /// <summary>[per-render] Views of this renderer draw on its render thread (the window's renderer; an offscreen one draws inline).</summary>
         internal bool Threaded => _d9 != null && RenderThreadAllowed;

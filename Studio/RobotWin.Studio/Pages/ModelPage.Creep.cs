@@ -142,7 +142,7 @@ namespace RobotWin.Studio.Pages
             _study.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(
                 ("Yer değiştirme, t = 0", Disp(MaxDisp(0))), ("Yer değiştirme, " + Hours(times[end]), Disp(MaxDisp(end))),
                 ("von Mises, t = 0", Stress(r.CreepVonMises[0].DefaultIfEmpty().Max())), ("von Mises, " + Hours(times[end]), Stress(r.CreepVonMises[end].DefaultIfEmpty().Max())),
-                ("Sünme gerinimi", "%" + (pct > 0 && pct < 0.001 ? pct.ToString("0.##E0", CultureInfo.CurrentCulture) : pct.ToString("0.####", CultureInfo.CurrentCulture)))));
+                ("Sünme gerinimi", Shell.Lang.Percent(pct, pct > 0 && pct < 0.001 ? "0.##E0" : "0.####", CultureInfo.CurrentCulture))));
 
             // the most displaced point against time, on log hours (the moments are spaced so); t = 0 as the dashed elastic line
             if (r.WatchNode >= 0 && r.WatchNode < r.Nodes.Length && times.Length > 2)

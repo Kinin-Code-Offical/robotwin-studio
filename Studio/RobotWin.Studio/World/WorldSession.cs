@@ -290,6 +290,89 @@ namespace RobotWin.Studio.World
             _renderAsked = true;
             return Physics.LastRender;
         }
+
+        // [suzul] What a frame draws, between the last published states by a clock of its own
+        private readonly List<RobotTwin.CoreSim.Sandbox.WorldPhysics.RenderState> _drawn = new List<RobotTwin.CoreSim.Sandbox.WorldPhysics.RenderState>();
+        private double _drawTime = double.NaN;     // the simulated time the last frame drew
+        private double _drawWall;                  // the wall clock at that frame
+        private double _publishGap = 1.0 / 60;     // simulated time between published states, smoothed
+        private double _pace = double.NaN;         // simulated seconds a wall second the run keeps up with, smoothed
+        private double _arrivedWall;               // the wall clock when the newest state came
+
+        /// <summary>
+        /// [suzul] The poses a frame draws while the world runs on the simulation thread (null otherwise). The thread
+        /// publishes when it ends a piece, at uneven moments: drawn as they came, a frame without a new one stood still and
+        /// the next jumped, and a follow camera easing onto the part made it go back and forth on the screen (a flying
+        /// plane). As a game engine draws a networked world: a clock of the frame's own runs at the run's speed a little
+        /// behind the newest state, never backwards, and each object is drawn between the two states either side of it.
+        /// </summary>
+        public RobotTwin.CoreSim.Sandbox.WorldPhysics.RenderState? DrawState()
+        {
+            var latest = RenderState();
+            if (latest == null || double.IsNaN(latest.Time))
+            {
+                _drawn.Clear();
+                _drawTime = double.NaN;
+                _pace = double.NaN;
+                return latest;
+            }
+
+            double now = _wall.Elapsed.TotalSeconds;
+            if (_drawn.Count == 0 || !ReferenceEquals(_drawn[_drawn.Count - 1], latest))
+            {
+                if (_drawn.Count > 0 && latest.Time <= _drawn[_drawn.Count - 1].Time)
+                {
+                    _drawn.Clear();   // a run started again: its clock with it
+                    _drawTime = double.NaN;
+                }
+                else if (_drawn.Count > 0)
+                {
+                    double gained = latest.Time - _drawn[_drawn.Count - 1].Time;
+                    _publishGap += (Math.Min(0.1, gained) - _publishGap) * 0.2;
+                    // the pace the run keeps up with (a heavy world runs slower than real time: the clock goes with it)
+                    if (now > _arrivedWall) _pace = double.IsNaN(_pace) ? Speed : _pace + (Math.Min(4 * Speed, gained / (now - _arrivedWall)) - _pace) * 0.1;
+                }
+
+                _arrivedWall = now;
+
+                _drawn.Add(latest);
+                if (_drawn.Count > 6) _drawn.RemoveAt(0);
+            }
+
+            double target = latest.Time - _publishGap;   // a gap behind the newest: a later state to draw toward
+            double t = double.IsNaN(_drawTime) ? target : _drawTime + Math.Max(0, now - _drawWall) * (double.IsNaN(_pace) ? Speed : _pace) + (target - _drawTime) * 0.1;
+            if (!double.IsNaN(_drawTime)) t = Math.Max(_drawTime, t);   // never backwards
+            t = Math.Min(latest.Time, Math.Max(_drawn[0].Time, t));
+            _drawTime = t;
+            _drawWall = now;
+            int i = _drawn.Count - 1;
+            while (i > 0 && _drawn[i - 1].Time > t) i--;
+            if (i == 0 || t >= latest.Time) return i == 0 ? _drawn[0] : latest;
+            var a = _drawn[i - 1];
+            var b = _drawn[i];
+            double f = b.Time > a.Time ? (t - a.Time) / (b.Time - a.Time) : 1;
+            var r = new RobotTwin.CoreSim.Sandbox.WorldPhysics.RenderState { Time = t };
+            foreach (var kv in b.Poses)
+            {
+                if (!a.Poses.TryGetValue(kv.Key, out var p0))
+                {
+                    r.Poses[kv.Key] = kv.Value;
+                    continue;
+                }
+
+                var p1 = kv.Value;
+                var q0 = p0.Orientation;
+                var q1 = p1.Orientation;
+                if (q0.W * q1.W + q0.X * q1.X + q0.Y * q1.Y + q0.Z * q1.Z < 0) q1 = new RobotTwin.CoreSim.Mechanics.Quat(-q1.W, -q1.X, -q1.Y, -q1.Z);
+                var q = new RobotTwin.CoreSim.Mechanics.Quat(q0.W + (q1.W - q0.W) * f, q0.X + (q1.X - q0.X) * f, q0.Y + (q1.Y - q0.Y) * f, q0.Z + (q1.Z - q0.Z) * f).Normalized();
+                r.Poses[kv.Key] = (p0.Position + (p1.Position - p0.Position) * f, q);
+            }
+
+            // a port's angle and a wing's deflection as the newer state has them: a spinning shaft's angle wraps round
+            foreach (var kv in b.PortAngles) r.PortAngles[kv.Key] = kv.Value;
+            foreach (var kv in b.Wings) r.Wings[kv.Key] = kv.Value;
+            return r;
+        }
         private double _owed;                            // simulated seconds it is behind the wall clock (simulation thread)
         private double _threadWall;                      // wall clock at its last turn
         private double _frameWall, _frameSim;            // wall clock and simulated time at the last frame (UI)
@@ -365,7 +448,7 @@ namespace RobotWin.Studio.World
             {
                 // [per-kilit] a frame asked: the poses it draws with, taken here while the world is ours anyway
                 _renderAsked = false;
-                Physics?.PublishRender();
+                Physics?.PublishRender(Time);
             }
 
             return _owed >= 1e-4 * Speed && State == SimState.Running && _haltedOnThread == null && !_stopOnThread;

@@ -561,6 +561,10 @@ namespace RobotWin.Studio.Shell
                 if (ReferenceEquals(result, text)) result = Joined(text);
             }
 
+            // A percentage written the Turkish way inside a text ("Gerilme: Üst plaka · %100", "±%5"): the language's way
+            // ("100%"), whether or not the rest found a translation; English showed "%100" wherever a name stood in it.
+            if (result.IndexOf('%') >= 0) result = LocalPercents(result);
+
             lock (Gate)
             {
                 Remember(text, result);
@@ -569,6 +573,21 @@ namespace RobotWin.Studio.Shell
             }
 
             return result;
+        }
+
+        /// <summary>A Turkish "%15" (after a space, a bracket, a sign or the start, never inside a word) and the number after it.</summary>
+        private static readonly Regex TurkishPercent = new Regex(@"(?<![\p{L}\p{N}%_])%(?<n>\d+(?:[.,]\d+)*)(?![\p{L}\p{N}])", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+        /// <summary>Every Turkish-written percentage in a text the way the language in use writes it ("%15" → "15%").</summary>
+        public static string LocalPercents(string text)
+        {
+            if (Current == "tr") return text;
+            var c = Culture.NumberFormat;
+            return TurkishPercent.Replace(text, m =>
+            {
+                string n = m.Groups["n"].Value;
+                return c.PercentPositivePattern switch { 0 => n + " %", 1 => n + "%", 2 => "%" + n, _ => "% " + n };
+            });
         }
 
         /// <summary>

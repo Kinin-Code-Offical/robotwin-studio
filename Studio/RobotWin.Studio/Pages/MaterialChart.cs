@@ -201,7 +201,7 @@ namespace RobotWin.Studio.Pages
             foreach (var v in Ticks(s.X * 100))
             {
                 var x = Ss(v / 100, 0, s).X;
-                Label(dc, "%" + Num(v, "0.##"), new Point(x, p.Bottom + 12), B("B.TextMuted"), centre: true);
+                Label(dc, Shell.Lang.Percent(v, "0.##", Shell.Lang.Culture), new Point(x, p.Bottom + 12), B("B.TextMuted"), centre: true);
             }
 
             Label(dc, "MPa", new Point(p.Left - 6, p.Top - 12), B("B.TextMuted"), right: true);
@@ -257,7 +257,7 @@ namespace RobotWin.Studio.Pages
             {
                 var yy = Tp(x.Lo, v, x).Y;
                 dc.DrawLine(grid, new Point(p.Left, yy), new Point(p.Right, yy));
-                Label(dc, "%" + Num(v * 100, "0"), new Point(p.Left - 6, yy), B("B.TextMuted"), right: true);
+                Label(dc, Shell.Lang.Percent(v * 100, "0", Shell.Lang.Culture), new Point(p.Left - 6, yy), B("B.TextMuted"), right: true);
             }
 
             foreach (var v in Ticks(x.Hi - x.Lo))

@@ -56,6 +56,9 @@ namespace RobotTwin.CoreSim.Tests
             p.PublishRender();
             Assert.NotSame(first, p.LastRender);
             Assert.Equal(p.RenderPoseOf(o.Id)!.Value.Position.Z, p.LastRender!.Poses[o.Id].Position.Z, 15);
+            Assert.True(double.IsNaN(p.LastRender.Time));   // [suzul] no time given
+            p.PublishRender(1.25);
+            Assert.Equal(1.25, p.LastRender!.Time);   // [suzul] the frame draws between states by it
         }
     }
 }
