@@ -6063,7 +6063,9 @@ asamalar:
     alan: Çoklu fizik
     oncelik: P1
     kim: Ana oturum
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-08
+    not: 'Sargı (hava çekirdekli) parçalarında karşılıklı endüktans vardı ve doğru çıktı (Maxwell formülü ve alan akısıyla her yönelimde, Faraday ve Lenz ile; CoilCouplingTests); sıfır kalan, dünyaya konan devre bobiniydi: artık o da gövdesinde bir sargı.'
   - id: dr-kutle-orani
     baslik: 'Aşırı kütle oranında temas'
     ayrinti: '10 g blok üstüne 1000 kat ağır yükte 19 mm giriş. Kütle oranına dayanıklı temas çözümü, uyarlanabilir yineleme ve giriş düzeltmesi.'
@@ -6094,7 +6096,9 @@ asamalar:
     alan: Fizik
     oncelik: P1
     kim: Ana oturum
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-08
+    not: 'Çekirdek: uzatılmış dış hatlar tam dışbükey prizmalara ayrılıyor, diş boşlukları açık; aktarım oranı temastan (EvolventGearTests); hassasiyet collision.tolerance ve collision.pieces ile, fiziksel geometri API''nin dışa aktarımında. Uygulamada fiziksel geometrinin görünmesi arayüz oturumunun.'
   - id: dr-ip-makara
     baslik: 'Fiziksel ip ve makara'
     ayrinti: 'Hazır makara bağıntısı olmadan Atwood makinesi beklenen ivmeyi vermiyor. İpin istenen güzergâha döşenmesi, cisimlerin etrafından dolanması, uzunluğun korunması, makara ataleti, ip–makara sürtünmesi, palanga.'

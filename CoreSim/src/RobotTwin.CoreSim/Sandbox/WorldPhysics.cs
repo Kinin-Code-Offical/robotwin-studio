@@ -318,7 +318,11 @@ namespace RobotTwin.CoreSim.Sandbox
                     body = RegionRoot(o, regions, mass, material, it);
                     break;
                 case "mesh" when g.Mesh != null:
-                    body = SceneBody.FromMesh(o.Id, g.Mesh, null, mass, material, concave: true);   // hollow models hold things
+                    // hollow models hold things; [dr-evolvent] "collision.tolerance" (the hull volume a piece may add, % of the
+                    // solid) and "collision.pieces" (most pieces) set how finely: an extruded outline is cut exactly anyway
+                    body = SceneBody.FromMesh(o.Id, g.Mesh, null, mass, material, concave: true,
+                        tolerance: Math.Max(1e-4, Math.Min(1, Param(o, "collision.tolerance", 100 * ConvexDecomposition.DefaultTolerance) / 100)),
+                        maxPieces: (int)Math.Max(1, Math.Min(256, Param(o, "collision.pieces", ConvexDecomposition.DefaultMaxPieces))));
                     it.Centre = body.ModelOffset;
                     break;
                 case "hull" when HullBody(o.Id, g.Hull, mass, material) is { } hull:

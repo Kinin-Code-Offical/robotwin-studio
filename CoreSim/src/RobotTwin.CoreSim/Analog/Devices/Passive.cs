@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using static System.FormattableString;
 
 namespace RobotTwin.CoreSim.Analog.Devices
@@ -282,12 +283,14 @@ namespace RobotTwin.CoreSim.Analog.Devices
     }
 
     /// <summary>Inductor with series (winding) resistance and optional saturation current check.</summary>
-    public sealed class Inductor : AnalogDevice
+    public sealed class Inductor : AnalogDevice, IWinding
     {
         private double _iPrev;
         private double _vPrev;
         private double _req;
         private double _veq;
+        private double _factor;   // [dr-bobin-induksiyon] 2/dt (trapezoidal), 1/dt (backward Euler), 0 (DC)
+        private readonly List<(IWinding Other, double M)> _couplings = new List<(IWinding, double)>();
 
         public Inductor(string id, int a, int b, double inductance) : base(id)
         {
@@ -310,6 +313,22 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double Voltage { get; private set; }
         public double Energy => 0.5 * Inductance * _iPrev * _iPrev;
 
+        /// <summary>
+        /// [dr-bobin-induksiyon] The voltage the world induces in it from outside (V), driving current from A to B: a magnet
+        /// passing, a cable's current changing near it.
+        /// </summary>
+        public double Emf { get; set; }
+
+        /// <summary>[dr-bobin-induksiyon] The mutual inductances (H) to the windings near it (the world sets them from where they are).</summary>
+        public IReadOnlyList<(IWinding Other, double M)> Couplings => _couplings;
+
+        public double PreviousCurrent => _iPrev;
+
+        public void SetMutual(IWinding other, double m)
+        {
+            if (Winding.Set(_couplings, other, m)) PendingDiscontinuity = true;
+        }
+
         public override int BranchCount => 1;
 
         public override void Reset()
@@ -324,19 +343,26 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             if (step.IsDc)
             {
+                _factor = 0.0;
                 _req = 0.0;
                 _veq = 0.0;
+                return;
             }
-            else if (step.Trapezoidal)
+
+            if (step.Trapezoidal)
             {
-                _req = 2.0 * Inductance / step.Dt;
+                _factor = 2.0 / step.Dt;
+                _req = _factor * Inductance;
                 _veq = -_req * _iPrev - _vPrev;
             }
             else
             {
-                _req = Inductance / step.Dt;
+                _factor = 1.0 / step.Dt;
+                _req = _factor * Inductance;
                 _veq = -_req * _iPrev;
             }
+
+            foreach (var (other, m) in _couplings) _veq -= _factor * m * other.PreviousCurrent;   // [dr-bobin-induksiyon]
         }
 
         public override void Stamp(StampContext ctx)
@@ -344,18 +370,20 @@ namespace RobotTwin.CoreSim.Analog.Devices
             int k = BranchBase;
             ctx.AddBranchCurrent(A, B, k);
 
-            // V(A) - V(B) - (Rs + Req) * i = Veq
+            // V(A) - V(B) - (Rs + Req) * i - Σ Mreq * i_other = Veq - e
             ctx.AddRowNode(k, A, 1.0);
             ctx.AddRowNode(k, B, -1.0);
             ctx.AddMatrix(k, k, -(SeriesResistance + _req));
-            ctx.AddRhs(k, _veq);
+            foreach (var (other, m) in _couplings)
+                if (other.BranchBase >= 0) ctx.AddMatrix(k, other.BranchBase, -_factor * m);
+            ctx.AddRhs(k, _veq - (ctx.IsDc ? 0 : Emf));
         }
 
         public override void Accept(AcceptContext ctx)
         {
             double i = ctx.Unknown(BranchBase);
             double terminal = ctx.V(A, B);
-            double vInductance = terminal - SeriesResistance * i;
+            double vInductance = terminal - SeriesResistance * i + Emf;   // the inductive part, its own and the mutual
             _iPrev = i;
             _vPrev = ctx.IsDc ? 0.0 : vInductance;
             Current = i;

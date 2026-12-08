@@ -61,6 +61,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             var whole = new List<List<Vec3>> { new List<Vec3>(mesh.Vertices) };
             if (maxPieces < 2 || mesh.Vertices.Count < 8) return whole;
+            if (Prism(mesh) is { Count: > 1 } prism) return prism;   // [dr-evolvent] an extruded outline: exactly
             PolyMesh poly;
             try
             {
@@ -100,6 +101,196 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             return pieces.Count < 2 ? whole : pieces.Select(p => new List<Vec3>(p.Mesh.Vertices)).ToList();
+        }
+
+        /// <summary>[dr-evolvent] Most convex pieces of an extruded outline (a gear of a hundred teeth and its spaces).</summary>
+        public const int MaxPrismPieces = 512;
+
+        /// <summary>
+        /// [dr-evolvent] A solid that is an outline extruded straight (a gear, a sprocket, a cam, a bracket cut from a
+        /// plate: every face along one axis or across it, its points on two planes) is cut into convex prisms exactly: its
+        /// top face's triangles in the plane are merged two by two while the union stays convex (Hertel and Mehlhorn), and
+        /// each convex polygon stands between the two planes. Nothing of the hollow is filled: a gear's tooth spaces stay
+        /// open, where planes cut greedily to a volume tolerance (and 24 pieces) closed them and the teeth met as discs.
+        /// Null when the solid is not such a prism.
+        /// </summary>
+        internal static List<List<Vec3>>? Prism(MeshModel mesh)
+        {
+            var v = mesh.Vertices;
+            var ix = mesh.Indices;
+            int tris = ix.Count / 3;
+            if (tris < 4) return null;
+            double size = Math.Max(1e-12, mesh.Bounds.Size.Length);
+
+            // the axis: of the directions the faces' area gathers in most (a top and a bottom share one, however finely they are
+            // cut into triangles; a gear's flank faces each have their own), the one every face lies along or across
+            var normals = new Vec3[tris];
+            var areas = new double[tris];
+            for (int t = 0; t < tris; t++)
+            {
+                var n = (v[ix[3 * t + 1]] - v[ix[3 * t]]).Cross(v[ix[3 * t + 2]] - v[ix[3 * t]]);
+                double a = n.Length;
+                areas[t] = a / 2;
+                normals[t] = a > 0 ? n / a : default;
+            }
+
+            var gathered = new Dictionary<(long, long, long), (double Area, int Face)>();
+            for (int t = 0; t < tris; t++)
+            {
+                if (!(areas[t] > 0)) continue;
+                var n = normals[t];
+                // one key for both senses: the first component that is not nought made positive
+                if (n.X < -1e-9 || Math.Abs(n.X) <= 1e-9 && (n.Y < -1e-9 || Math.Abs(n.Y) <= 1e-9 && n.Z < 0)) n = -n;
+                var key = ((long)Math.Round(n.X * 1e5), (long)Math.Round(n.Y * 1e5), (long)Math.Round(n.Z * 1e5));
+                gathered[key] = gathered.TryGetValue(key, out var g) ? (g.Area + areas[t], g.Face) : (areas[t], t);
+            }
+
+            Vec3 axis = default;
+            bool found = false;
+            foreach (var group in gathered.Values.OrderByDescending(g => g.Area).Take(6))
+            {
+                var candidate = normals[group.Face];
+                bool straight = true;
+                for (int t = 0; t < tris && straight; t++)
+                {
+                    if (areas[t] < 1e-14 * size * size) continue;
+                    double d = Math.Abs(normals[t].Dot(candidate));
+                    if (d < 1 - 1e-6 && d > 1e-6) straight = false;   // a face neither across nor along
+                }
+
+                if (!straight) continue;
+                // along it the solid must have faces (its top and bottom), not only sides
+                bool capped = false;
+                for (int t = 0; t < tris && !capped; t++)
+                    if (areas[t] >= 1e-14 * size * size && Math.Abs(normals[t].Dot(candidate)) > 1 - 1e-6 && normals[t].Dot(candidate) > 0) capped = true;
+                if (!capped) continue;
+                axis = candidate;
+                found = true;
+                break;
+            }
+
+            if (!found) return null;
+
+            // its points on two planes
+            double lo = double.MaxValue, hi = double.MinValue, eps = 1e-7 * size;
+            foreach (var q in v)
+            {
+                double z = q.Dot(axis);
+                lo = Math.Min(lo, z);
+                hi = Math.Max(hi, z);
+            }
+
+            if (hi - lo < 1e-6 * size) return null;
+            foreach (var q in v)
+            {
+                double z = q.Dot(axis);
+                if (Math.Abs(z - lo) > eps && Math.Abs(z - hi) > eps) return null;
+            }
+
+            // the top face's triangles in its plane, their corners shared by position
+            var u = (Math.Abs(axis.X) < 0.9 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0)).Cross(axis).Normalized();
+            var w = axis.Cross(u);
+            var points = new List<(double X, double Y)>();
+            var index = new Dictionary<(long, long), int>();
+            int Corner(Vec3 q)
+            {
+                double x = q.Dot(u), y = q.Dot(w);
+                var key = ((long)Math.Round(x / eps), (long)Math.Round(y / eps));
+                if (index.TryGetValue(key, out int at)) return at;
+                index[key] = points.Count;
+                points.Add((x, y));
+                return points.Count - 1;
+            }
+
+            var polys = new List<List<int>?>();
+            for (int t = 0; t < tris; t++)
+            {
+                if (areas[t] < 1e-14 * size * size) continue;
+                var a = v[ix[3 * t]];
+                var b = v[ix[3 * t + 1]];
+                var c = v[ix[3 * t + 2]];
+                if (Math.Abs(a.Dot(axis) - hi) > eps || Math.Abs(b.Dot(axis) - hi) > eps || Math.Abs(c.Dot(axis) - hi) > eps) continue;
+                var tri = new List<int> { Corner(a), Corner(b), Corner(c) };
+                if (tri[0] == tri[1] || tri[1] == tri[2] || tri[0] == tri[2]) continue;
+                if (Cross(points, tri[0], tri[1], tri[2]) < 0) tri.Reverse();   // counter-clockwise about the axis
+                polys.Add(tri);
+            }
+
+            if (polys.Count < 2) return null;
+
+            // Hertel–Mehlhorn: across each inner edge, the two polygons become one while the union stays convex
+            var edges = new Dictionary<(int, int), int>();   // directed edge → its polygon
+            for (int k = 0; k < polys.Count; k++)
+            {
+                var poly = polys[k]!;
+                for (int e = 0; e < poly.Count; e++) edges[(poly[e], poly[(e + 1) % poly.Count])] = k;
+            }
+
+            var inner = edges.Keys.Where(e => e.Item1 < e.Item2 && edges.ContainsKey((e.Item2, e.Item1)))
+                .OrderByDescending(e => Length(points, e.Item1, e.Item2)).ToList();
+            var owner = Enumerable.Range(0, polys.Count).ToArray();
+            int Owner(int k)
+            {
+                while (owner[k] != k) k = owner[k] = owner[owner[k]];
+                return k;
+            }
+
+            foreach (var (a, b) in inner)
+            {
+                int pa = Owner(edges[(a, b)]), pb = Owner(edges[(b, a)]);
+                if (pa == pb) continue;
+                var merged = Merge(polys[pa]!, polys[pb]!, a, b);
+                if (merged == null || !Convex(points, merged)) continue;
+                polys[pa] = merged;
+                polys[pb] = null;
+                owner[pb] = pa;
+            }
+
+            var pieces = new List<List<Vec3>>();
+            foreach (var poly in polys)
+            {
+                if (poly == null) continue;
+                var piece = new List<Vec3>(2 * poly.Count);
+                foreach (int k in poly)
+                {
+                    var flat = u * points[k].X + w * points[k].Y;
+                    piece.Add(flat + axis * lo);
+                    piece.Add(flat + axis * hi);
+                }
+
+                pieces.Add(piece);
+            }
+
+            return pieces.Count <= MaxPrismPieces ? pieces : null;
+        }
+
+        private static double Cross(List<(double X, double Y)> p, int a, int b, int c) =>
+            (p[b].X - p[a].X) * (p[c].Y - p[a].Y) - (p[b].Y - p[a].Y) * (p[c].X - p[a].X);
+
+        private static double Length(List<(double X, double Y)> p, int a, int b) =>
+            Math.Sqrt((p[b].X - p[a].X) * (p[b].X - p[a].X) + (p[b].Y - p[a].Y) * (p[b].Y - p[a].Y));
+
+        /// <summary>Two counter-clockwise polygons sharing the edge a→b (in the first) and b→a (in the second) as one.</summary>
+        private static List<int>? Merge(List<int> first, List<int> second, int a, int b)
+        {
+            int i = first.IndexOf(b), j = second.IndexOf(a);
+            if (i < 0 || j < 0) return null;
+            var merged = new List<int>(first.Count + second.Count - 2);
+            // the first from b round to a, then the second from a's next round to the vertex before b
+            for (int k = 0; k < first.Count; k++) merged.Add(first[(i + k) % first.Count]);
+            for (int k = 1; k < second.Count - 1; k++) merged.Add(second[(j + k) % second.Count]);
+            return merged;
+        }
+
+        /// <summary>Whether a counter-clockwise polygon turns left (or goes straight) at every corner.</summary>
+        private static bool Convex(List<(double X, double Y)> p, List<int> poly)
+        {
+            int n = poly.Count;
+            double scale = 0;
+            for (int k = 0; k < n; k++) scale = Math.Max(scale, Length(p, poly[k], poly[(k + 1) % n]));
+            for (int k = 0; k < n; k++)
+                if (Cross(p, poly[k], poly[(k + 1) % n], poly[(k + 2) % n]) < -1e-12 * scale * scale) return false;
+            return true;
         }
 
         /// <summary>

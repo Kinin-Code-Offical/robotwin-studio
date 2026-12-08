@@ -30,8 +30,14 @@ namespace RobotTwin.CoreSim.Sandbox
         private sealed class InductionCoil
         {
             public Item Item = null!;
-            public Coil Device = null!;
+            public IWinding Device = null!;
             public double Turns, Radius, Half;
+
+            /// <summary>[dr-bobin-induksiyon] Its axis in its part's frame: Z, or an inductor body's longest side.</summary>
+            public Vec3 LocalAxis = Vec3.UnitZ;
+
+            /// <summary>Where it was when its mutual inductances were last worked out.</summary>
+            public Vec3 MutualCentre, MutualAxis;
             public Magnetics.CoilCircuit? Circuit;
             public MagnetSource? Source;
             public double Linkage = double.NaN, Gap = double.NaN;
@@ -108,6 +114,48 @@ namespace RobotTwin.CoreSim.Sandbox
                     (_coils ??= new List<InductionCoil>()).Add(c);
                 }
 
+            // [dr-bobin-induksiyon] an inductor in the world is a winding too: as many turns, in its body, as give its own
+            // inductance in air (its core taken as air), its axis along its body's longest side. Two of them side by side,
+            // or one by a coil, are a transformer; a magnet passing one induces in it.
+            if (_circuit != null)
+                foreach (var it in _items.Values)
+                {
+                    if (it.Body == null || _circuit.ComponentRef(it.Object.Id) is not { } ir) continue;
+                    foreach (var ind in _circuit.Compiled.DevicesOf(ir).OfType<Inductor>())
+                    {
+                        if (!(ind.Inductance > 0)) continue;
+                        var (hx, hy, hz) = LocalHalfSizes(it);
+                        Vec3 local;
+                        double half, across;
+                        if (it.Body.Shape.Kind == ShapeKind.Cylinder || hz >= hx && hz >= hy)
+                        {
+                            local = Vec3.UnitZ;
+                            half = hz;
+                            across = it.Body.Shape.Kind == ShapeKind.Cylinder ? it.Body.Shape.Radius : Math.Sqrt(4 * hx * hy / Math.PI);
+                        }
+                        else if (hx >= hy)
+                        {
+                            local = Vec3.UnitX;
+                            half = hx;
+                            across = Math.Sqrt(4 * hy * hz / Math.PI);
+                        }
+                        else
+                        {
+                            local = Vec3.UnitY;
+                            half = hy;
+                            across = Math.Sqrt(4 * hx * hz / Math.PI);
+                        }
+
+                        double radius = Math.Max(1e-4, across), length = 2 * Math.Max(1e-4, half);
+                        double turns = Math.Sqrt(ind.Inductance / Induction.SolenoidSelf(1, radius, length));
+                        if (!(turns > 0) || !double.IsFinite(turns)) continue;
+                        (_coils ??= new List<InductionCoil>()).Add(new InductionCoil
+                        {
+                            Item = it, Device = ind, Turns = turns, Radius = radius, Half = length / 2, LocalAxis = local, AirInductance = ind.Inductance
+                        });
+                    }
+                }
+
             foreach (var it in _items.Values)
             {
                 var o = it.Object;
@@ -180,7 +228,7 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 if (PoseOf(c.Item.Object.Id) is not { } pose) continue;
                 var centre = c.Item.Body.Position;
-                var axis = pose.Orientation.Rotate(new Vec3(0, 0, 1));
+                var axis = pose.Orientation.Rotate(c.LocalAxis);
                 c.Centre = centre;
                 c.Axis = axis;
                 // the flux of what is outside it, through its turns: magnets circle to circle (a magnet passing through it has
@@ -215,12 +263,21 @@ namespace RobotTwin.CoreSim.Sandbox
                 c.Device.Emf = emf;
             }
 
-            // the coils near each other: their mutual inductances in the circuit
-            for (int a = 0; a < _coils!.Count; a++)
+            // the coils near each other: their mutual inductances in the circuit ([dr-bobin-induksiyon] worked out again only
+            // for a pair of which one has moved: two inductors on a board keep theirs)
+            var moved = new bool[_coils!.Count];
+            for (int a = 0; a < _coils.Count; a++)
+            {
+                var c = _coils[a];
+                moved[a] = (c.Centre - c.MutualCentre).Length > 1e-7 || (c.Axis - c.MutualAxis).Length > 1e-7;
+            }
+
+            for (int a = 0; a < _coils.Count; a++)
                 for (int b = a + 1; b < _coils.Count; b++)
                 {
                     var ca = _coils[a];
                     var cb = _coils[b];
+                    if (!moved[a] && !moved[b]) continue;
                     double reach = 10 * Math.Max(ca.Radius + ca.Half, cb.Radius + cb.Half);
                     double m = 0;
                     if ((ca.Centre - cb.Centre).Length < reach)
@@ -231,7 +288,14 @@ namespace RobotTwin.CoreSim.Sandbox
                         m = Math.Max(-most, Math.Min(most, m));
                     }
 
-                    Coil.Couple(ca.Device, cb.Device, m);
+                    Winding.Couple(ca.Device, cb.Device, m);
+                }
+
+            for (int a = 0; a < _coils.Count; a++)
+                if (moved[a])
+                {
+                    _coils[a].MutualCentre = _coils[a].Centre;
+                    _coils[a].MutualAxis = _coils[a].Axis;
                 }
 
             // a coil's current pushes the magnets near it (their side's sheet current in its field), and takes it back

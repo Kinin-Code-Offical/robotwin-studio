@@ -227,7 +227,8 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <paramref name="modelOrigin"/>.
         /// </summary>
         public static SceneBody FromMesh(string id, MeshModel mesh, double? densityKgPerM3 = null, double? massKg = null, string material = Materials.Default,
-            Vec3 modelOrigin = default, int maxHullVertices = 32, bool concave = false)
+            Vec3 modelOrigin = default, int maxHullVertices = 32, bool concave = false,
+            double tolerance = ConvexDecomposition.DefaultTolerance, int maxPieces = ConvexDecomposition.DefaultMaxPieces)
         {
             string mat = Materials.Canonical(material);
             var mp = massKg is double m && m > 0
@@ -240,7 +241,7 @@ namespace RobotTwin.CoreSim.Mechanics
             (CollisionShape Hull, CollisionShape[]? Pieces) shapes;
             lock (HullCacheLock)
             {
-                if (!HullCache.TryGetValue((key, maxHullVertices, concave), out shapes)) shapes = default;
+                if (!HullCache.TryGetValue((key, maxHullVertices, concave, tolerance, maxPieces), out shapes)) shapes = default;
             }
 
             if (shapes.Hull == null)
@@ -251,14 +252,15 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (concave)
                 {
                     // a hollow part (tray, cup, tube, bracket) collides as the union of convex pieces, not as its filled hull
-                    var pieces = ConvexDecomposition.Decompose(mesh);
-                    if (pieces.Count > 1) shapes.Pieces = pieces.Select(p => CollisionShape.ConvexHull(p.Select(v => v - com).ToList(), maxHullVertices)).ToArray();
+                    var pieces = ConvexDecomposition.Decompose(mesh, tolerance, maxPieces);   // [dr-evolvent] its precision the part's own
+                    // [dr-evolvent] each piece with all its corners (up to 128): a tooth's involute flanks kept as drawn
+                    if (pieces.Count > 1) shapes.Pieces = pieces.Select(p => CollisionShape.ConvexHull(p.Select(v => v - com).ToList(), Math.Max(maxHullVertices, Math.Min(p.Count, 128)))).ToArray();
                 }
 
                 lock (HullCacheLock)
                 {
                     if (HullCache.Count > 256) HullCache.Clear();
-                    HullCache[(key, maxHullVertices, concave)] = shapes;
+                    HullCache[(key, maxHullVertices, concave, tolerance, maxPieces)] = shapes;
                 }
             }
 
@@ -268,8 +270,8 @@ namespace RobotTwin.CoreSim.Mechanics
             return b;
         }
 
-        private static readonly Dictionary<(long Mesh, int MaxVertices, bool Concave), (CollisionShape Hull, CollisionShape[]? Pieces)> HullCache =
-            new Dictionary<(long, int, bool), (CollisionShape, CollisionShape[]?)>();
+        private static readonly Dictionary<(long Mesh, int MaxVertices, bool Concave, double Tolerance, int MaxPieces), (CollisionShape Hull, CollisionShape[]? Pieces)> HullCache =
+            new Dictionary<(long, int, bool, double, int), (CollisionShape, CollisionShape[]?)>();
 
         private static readonly object HullCacheLock = new object();
 

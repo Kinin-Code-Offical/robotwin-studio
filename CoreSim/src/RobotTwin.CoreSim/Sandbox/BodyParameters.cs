@@ -18,7 +18,7 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             "model", "name", "part", "position", "size", "electrical.conductivity",
             "address", "aim", "aim.axis", "air3d", "airfoil", "autostart", "backlash", "bore", "burst", "capacity", "cforce", "cforce.local",
-            "close.at", "closed", "cloth", "cloth.bend", "cloth.cells", "cloth.pin", "cloth.seam", "cloth.seam_efficiency", "cloth.shear", "cloth.strength", "cloth.stretch",
+            "close.at", "closed", "cloth", "cloth.bend", "cloth.cells", "cloth.pin", "cloth.seam", "cloth.seam_efficiency", "cloth.shear", "cloth.strength", "cloth.stretch", "collision.pieces", "collision.tolerance",
             "color", "control", "control.arm", "control.chord", "control.deflection", "control.gain", "control.horn",
             "control.linkage", "control.offset", "control.rod", "control.servo", "control.torque", "ctorque", "ctorque.local",
             "dihedral", "downwash", "fault_at", "fault_value", "feed_period", "firmware", "flex", "flex.damping", "flex.layer",
@@ -61,6 +61,8 @@ namespace RobotTwin.CoreSim.Sandbox
             ["heat.w"] = (-1e7, 1e7),
             ["volume"] = (0, 1e6),
             ["burst"] = (0, 1e5),
+            ["collision.tolerance"] = (0.01, 100),   // [dr-evolvent] % of the solid's volume
+            ["collision.pieces"] = (1, 256),
         };
 
         /// <summary>The names a liquid body's "liquid" may hold.</summary>

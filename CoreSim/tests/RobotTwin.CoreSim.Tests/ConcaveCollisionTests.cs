@@ -50,8 +50,10 @@ namespace RobotTwin.CoreSim.Tests
             var tube = Tube();
             double solid = Math.PI * (0.02 * 0.02 - 0.015 * 0.015) * 0.05;
             double hulls = PieceHulls(tube, out int count);
-            Assert.InRange(count, 4, ConvexDecomposition.DefaultMaxPieces);
-            Assert.True(hulls < solid * 1.15, $"{count} pieces, hulls {hulls * 1e9:0} mm³ for {solid * 1e9:0} mm³");
+            // [dr-evolvent] a tube is an extruded ring: split exactly, a prism between each two of its 32 sides (cut with planes
+            // it was 14 slices whose hulls were up to 15 % over)
+            Assert.InRange(count, 4, ConvexDecomposition.MaxPrismPieces);
+            Assert.True(hulls < solid * 1.001, $"{count} pieces, hulls {hulls * 1e9:0} mm³ for {solid * 1e9:0} mm³");
         }
 
         [Fact]

@@ -12,10 +12,10 @@ namespace RobotTwin.CoreSim.Analog.Devices
     /// inductances to the coils whose field passes through it: a transformer), all solved together with the circuit,
     /// trapezoidal like an inductor.
     /// </summary>
-    public class Coil : Resistor
+    public class Coil : Resistor, IWinding
     {
         private double _iPrev, _vPrev, _req, _veq;
-        private readonly List<(Coil Other, double M)> _couplings = new List<(Coil, double)>();
+        private readonly List<(IWinding Other, double M)> _couplings = new List<(IWinding, double)>();
 
         public Coil(string id, int a, int b, double resistance, double inductance) : base(id, a, b, resistance)
         {
@@ -28,31 +28,19 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// <summary>The voltage induced in it from outside now (V), driving current from A to B through it.</summary>
         public double Emf { get; set; }
 
-        /// <summary>The mutual inductances (H) to the coils it is coupled with, each held on both sides.</summary>
-        public IReadOnlyList<(Coil Other, double M)> Couplings => _couplings;
+        /// <summary>The mutual inductances (H) to the windings it is coupled with, each held on both sides.</summary>
+        public IReadOnlyList<(IWinding Other, double M)> Couplings => _couplings;
 
-        /// <summary>Sets the mutual inductance between two coils (both sides; 0 removes it).</summary>
-        public static void Couple(Coil a, Coil b, double m)
+        /// <summary>Its current at the last accepted step (A).</summary>
+        public double PreviousCurrent => _iPrev;
+
+        /// <summary>Sets the mutual inductance between two windings (both sides; 0 removes it).</summary>
+        public static void Couple(IWinding a, IWinding b, double m) => Winding.Couple(a, b, m);
+
+        public void SetMutual(IWinding other, double m)
         {
-            if (ReferenceEquals(a, b)) return;
-            a.SetCoupling(b, m);
-            b.SetCoupling(a, m);
-        }
-
-        private void SetCoupling(Coil other, double m)
-        {
-            int at = _couplings.FindIndex(c => ReferenceEquals(c.Other, other));
-            double was = at >= 0 ? _couplings[at].M : 0;
-            if (Math.Abs(was - m) <= 1e-12 * Math.Max(1e-9, Math.Abs(m))) return;
-            if (at >= 0)
-            {
-                if (m == 0) _couplings.RemoveAt(at);
-                else _couplings[at] = (other, m);
-            }
-            else if (m != 0) _couplings.Add((other, m));
-
             // a new coupling reaches into the other winding's branch: the circuit's parts are joined again if need be
-            if ((was == 0) != (m == 0)) PendingDiscontinuity = true;
+            if (Winding.Set(_couplings, other, m)) PendingDiscontinuity = true;
         }
 
         /// <summary>The magnetic energy in its own inductance (J).</summary>
@@ -76,7 +64,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _factor = step.Trapezoidal ? 2.0 / step.Dt : 1.0 / step.Dt;
             _req = _factor * Inductance;
             _veq = -_req * _iPrev - (step.Trapezoidal ? _vPrev : 0);
-            foreach (var (other, m) in _couplings) _veq -= _factor * m * other._iPrev;
+            foreach (var (other, m) in _couplings) _veq -= _factor * m * other.PreviousCurrent;
         }
 
         public override void Stamp(StampContext ctx)
