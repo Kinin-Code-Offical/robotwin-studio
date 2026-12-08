@@ -6115,7 +6115,9 @@ asamalar:
     alan: Hibrit fizik
     oncelik: P1
     kim: Ana oturum
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-08
+    not: 'İlk dilim: her dünya nesnesi bir PhysicalObject kaydı (kimlik, gövde, malzeme, sıcaklık; WorldPhysics.ObjectOf), sıcaklığın tek yazanı ısı ağı; pilin ve motor sargısının devre tarafındaki sıcaklığı her ısı adımında kopyalanmak yerine kaydı izliyor (ThermalState.Follow). Davranış aynı (PhysicalObjectTests, ısı/pil/motor/altın iz testleri). Sıradaki: öbür sıcaklık kopyaları (ısınan cihazlar, rulman, faz, sensörler), sonra malzeme.'
   - id: hf-operator
     baslik: 'Operatör kütüphanesi'
     ayrinti: 'Her alt sistem adımı kendini tanımlayan bir operatör: okuduğu ve yazdığı durum, uygulandığı nesneler, birimleri, koruduğu büyüklükler, geçerlilik aralığı, zaman ölçeği, maliyeti. İlk geçişte fizik değişmez, yalnız tanımlanır.'

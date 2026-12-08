@@ -222,6 +222,7 @@ namespace RobotTwin.CoreSim.Sandbox
             p.BuildPlates();   // [d20-1] a free thin plate falls as a plate does (Sandbox/WorldPhysics.Plates.cs)
             p.ApplyLaunches(world);   // [aero] hand-launched aircraft
             p.BuildThermal(world);   // [thermal] part temperatures, softening, melting (Sandbox/WorldPhysics.Thermal.cs)
+            p.BuildObjects();   // [hf-ortak-nesne] each object one shared record: identity, body, material, temperature (Sandbox/WorldPhysics.Objects.cs)
             p.ExpandSolids();   // [d5-5] parts at their starting temperatures' sizes, from the first step
             p.SeizeFits();   // [d20-17] and a shaft already grown into its bush held from it
             p.BuildHeatSources();   // [fir-isi] a body's own heater or thermostat (Sandbox/WorldPhysics.Sources.cs)

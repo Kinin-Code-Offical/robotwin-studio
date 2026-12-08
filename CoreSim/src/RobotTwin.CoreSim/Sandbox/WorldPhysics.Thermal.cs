@@ -207,7 +207,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     // A cell stack: ~1 J/gK whatever the wrapping is.
                     node.Capacity = Math.Max(0.05, mass * 1000);
                     battery.Thermal.Driven = true;
-                    battery.Thermal.Set(node.T);
+                    battery.Thermal.Follow(() => node.T);   // [hf-ortak-nesne] the cell reads its part's temperature, no copy
                     _batteryThermal.Add((battery, node));
                 }
 
@@ -386,7 +386,7 @@ namespace RobotTwin.CoreSim.Sandbox
             if (mt.Can != mount) _thermalNodes.Add(mt.Can);
             _thermalNodes.Add(mt.Winding);
             motor.Thermal.Driven = true;
-            motor.Thermal.Set(mt.Winding.T);
+            motor.Thermal.Follow(() => mt.Winding.T);   // [hf-ortak-nesne] the copper reads its winding's temperature, no copy
             motor.DriveCaseTemperature(mt.Can.T);   // [motor-thermal] the magnets sit in the can
             _motorThermal.Add(mt);
         }
@@ -1030,12 +1030,7 @@ namespace RobotTwin.CoreSim.Sandbox
             Energy.Book(EnergyAccount.Thermal, EnergyAccount.Room, toRoom * h, "havaya");
             Energy.Book(EnergyAccount.Thermal, EnergyAccount.Vapour, vapour * h, "buharlaşma ve kaynama");
 
-            foreach (var mt in _motorThermal)
-            {
-                mt.Motor.Thermal.Set(mt.Winding.T);   // the copper resistance follows the winding
-                mt.Motor.DriveCaseTemperature(mt.Can.T);   // [motor-thermal] the magnets' flux the can
-            }
-            foreach (var (b, n) in _batteryThermal) b.Thermal.Set(n.T);
+            foreach (var mt in _motorThermal) mt.Motor.DriveCaseTemperature(mt.Can.T);   // [motor-thermal] the magnets' flux the can
             foreach (var (tec, hot, cold) in _peltierThermal)
             {
                 tec.HotC = hot.T;   // [cf-aktuator] its Seebeck EMF and its pumping from its faces' temperatures

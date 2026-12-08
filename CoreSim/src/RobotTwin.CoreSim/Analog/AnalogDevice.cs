@@ -342,9 +342,27 @@ namespace RobotTwin.CoreSim.Analog
         /// <summary>Joule per kelvin.</summary>
         public double ThermalCapacitance { get; set; }
 
-        public double TemperatureC { get; private set; } = 25.0;
+        private double _temperatureC = 25.0;
+        private Func<double>? _follows;
+
+        /// <summary>Its temperature (°C): its own, or the one it follows (<see cref="Follow"/>).</summary>
+        public double TemperatureC
+        {
+            get => _follows != null ? _follows() : _temperatureC;
+            private set => _temperatureC = value;
+        }
 
         public bool Initialized { get; private set; }
+
+        /// <summary>
+        /// [hf-ortak-nesne] Reads its temperature from where it is kept (a world object's record, its node in the heat network)
+        /// instead of holding a copy set each thermal step; null lets it keep its own again.
+        /// </summary>
+        public void Follow(Func<double>? temperature)
+        {
+            _follows = temperature;
+            if (temperature != null) Initialized = true;
+        }
 
         public void Reset(double ambientC)
         {
