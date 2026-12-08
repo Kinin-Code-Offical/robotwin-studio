@@ -2,6 +2,21 @@
 
 Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygulama güncellendikten sonraki ilk açılışta başlangıç sayfası bu sürümün yeniliklerini gösterir; bu sayfaya her zaman **Yardım → 11. Yenilikler** ile ulaşabilirsiniz. Tüm teknik ayrıntılar (İngilizce): [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.14.3 — 8 Aralık 2026 (Erken erişim)
+
+**Işıklar tamamlandı: seçili ışığın menzili ve konisi görünümde sürüklenerek ayarlanıyor, güneş ortamın kendi ışığı oldu (gökte sürükleniyor, kendi aydınlığı sensörlere giriyor) ve dünya tek bir kameranın pozlamasıyla çizilebiliyor.**
+
+### Yenilikler
+
+- **Işık tutamakları:** seçili ışığın menzili (nokta ışıkta çemberi, spotta havada biten ekseni), konisi ve tam şiddetli iç konisi görünümde küçük karelerle sürükleniyor; değer sürüklerken görünümün satırında yazıyor, bırakınca tek bir geri alınabilir düzenleme oluyor.
+- **Güneş:** Ortam'daki ışık satırı artık **Güneş**. Seçilince güneşin durduğu yerde turuncu bir kare çıkıyor; sürüklemek güneşi gökte dolaştırıyor (yükseklik ve yön), görünüm de sürüklerken oradan aydınlanıyor. Güneşin kendi aydınlığı var (**Güneş (lx)**; varsayılanı 0, önceki gibi): ışık sensörleri onu, önünde bir şey yoksa geliş açısının kosinüsüyle ve aydınlattığı yüzeylerden yansıyarak alıyor (60°'den 50 000 lx, yukarı bakan sensörde 43 301 lx; üstüne bir tahta konunca 0). `world.describe` güneşi, oda ışığını ve pozlamayı veriyor (`environment.light`).
+- **Pozlama (EV100):** dünya tek bir kameranın pozlamasıyla çizilebiliyor: oda ışığı, güneş, sahne ışıkları ve LED'ler lüksleriyle, 1,2·π·2^EV lx'te tam beyaz (EV 7 bir ofis, EV 15 güneş). Kapalıyken (varsayılan) her ışık önceki gibi kendi ölçeğinde. Yalnız görüntüyü değiştiriyor, fiziği değil.
+
+### Düzeltmeler
+
+- **Görünüm güneşin ayarlandığı yerden aydınlanıyor:** görünüm dünyanın ışık yönü ne olursa olsun 53° · 307°'den sabit bir ışıkla çiziliyordu, sensörler (yansıma sensörlerinin güneş ışığı) ise ayarı kullanıyordu. Artık görünüm de ayarı kullanıyor; ayarın varsayılanı o yön olduğu için ayarı hiç değiştirilmemiş bir dünya eskisi gibi görünüyor.
+- **Arazi araçları kısa görünüme sığıyor:** 1080p ekranda %200 ölçekte Arazi modunun on dört aracı görünümün altından taşıyordu (Boya ve Yol'a ulaşılamıyordu); görünümün yüksekliğini aşınca ikinci sütuna akıyorlar.
+
 ## 0.14.2 — 8 Aralık 2026 (Erken erişim)
 
 **Dünya düzenleme baştan: arazi görünümün araç çubuğunda bir mod, fırça nereye ne kadar etki ettiğini gösteriyor, dokular keskin, arazi bir kilometreye kadar büyüyor; sahneyi ayarlanabilir ışıklar aydınlatıyor. API ile düzenlenen dünya zeminini artık kaybetmiyor.**

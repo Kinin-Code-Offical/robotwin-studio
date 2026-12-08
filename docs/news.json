@@ -2,6 +2,18 @@
   "version": 1,
   "items": [
     {
+      "id": "2026-12-v0-14-3",
+      "date": "2026-12-08",
+      "title": "0.14.3: ışık tutamakları, güneş ve pozlama",
+      "body": "Işıklar tamamlandı:\n\n- **Tutamaklar:** seçili ışığın menzili, konisi ve iç konisi görünümde sürükleniyor.\n- **Güneş:** gökte sürükleniyor; kendi aydınlığı (lx) ışık sensörlerine giriyor; görünüm onu ayarlandığı yönden çiziyor.\n- **Pozlama (EV100):** oda, güneş, sahne ışıkları ve LED'ler tek kameranın pozlamasıyla.\n- **%200 ölçek:** arazi araçları ikinci sütuna akıyor.",
+      "link": "https://kinin-code-offical.github.io/robotwin-studio/kullanim/11-yenilikler",
+      "en": {
+        "title": "0.14.3: light handles, the sun and the exposure",
+        "body": "The lights finished:\n\n- **Handles:** a selected light's reach, cone and core are dragged in the view.\n- **The sun:** dragged round the sky; its own lux reaches the light sensors; the view draws it from where it is set.\n- **Exposure (EV100):** the room, the sun, scene lights and LEDs through one camera's exposure.\n- **200 % scale:** the terrain tools flow into a second column.",
+        "link": "https://kinin-code-offical.github.io/robotwin-studio/en/guide/11-whats-new"
+      }
+    },
+    {
       "id": "2026-12-v0-14-2",
       "date": "2026-12-08",
       "title": "0.14.2: dünya düzenleme (arazi modu, fırçalar, dokular, büyük arazi) ve sahne ışıkları",

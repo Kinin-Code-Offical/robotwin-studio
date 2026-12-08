@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.3] - 2026-12-08 (Early access)
+
 ### Added
 
 - **Light handles:** a selected light's reach (a point light's circle, a spot's axis where it ends in the air), its cone and its full-strength core are dragged by small squares in the view; the value shows in the view's line as it moves and letting go is one undoable edit.

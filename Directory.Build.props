@@ -9,7 +9,7 @@
     <!-- [d12-9] The product's version, one for the app, the headless tool and the core (a release passes -p:Version too).
          The .NET SDK adds the commit after a "+" in the informational version; the API's hello and every experiment
          report give both (CoreSim Automation/BuildInfo.cs). -->
-    <RobotWinVersion>0.14.2</RobotWinVersion>
+    <RobotWinVersion>0.14.3</RobotWinVersion>
     <!-- [kurulum-arm64] An ARM64 build (win-arm64, or no runtime given on a Windows on ARM machine): the native parts it
          ships (the Open CASCADE bridge) are taken in their ARM64 build. -->
     <RobotWinArm64 Condition="'$(RobotWinArm64)' == '' and ('$(RuntimeIdentifier)' == 'win-arm64' or ('$(RuntimeIdentifier)' == '' and '$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)' == 'Arm64'))">true</RobotWinArm64>

@@ -2,6 +2,21 @@
 
 What each release brought, changed and fixed. After an update, the first start shows this release's news on the start page; this page is always under **Help → 11. What's new**. Every technical detail: [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.14.3 — 8 December 2026 (Early access)
+
+**The lights finished: a selected light's reach and cone are dragged in the view, the sun is the environment's own light (dragged round the sky, its own lux reaching the sensors), and a world can be drawn through one camera's exposure.**
+
+### Added
+
+- **Light handles:** a selected light's reach (a point light's circle, a spot's axis where it ends in the air), its cone and its full-strength core are dragged by small squares in the view; the value shows in the view's line as it moves and letting go is one undoable edit.
+- **The sun:** the Environment's light row is the **Sun**. Picked, an orange square stands where the sun is and is dragged round the sky (elevation and direction), the view lit from there as it moves. The sun has its own illuminance (**Sun (lx)**, 0 by default, as before): light sensors receive it by its cosine where nothing shades them and off what it lights (50 000 lx from 60° gives an upturned sensor 43 301 lx, a board over it 0). `world.describe` gives the sun, the room's light and the exposure (`environment.light`).
+- **Exposure (EV100):** a world can be drawn through one camera's exposure: the room's light, the sun, the scene lights and the LEDs by their lux against full white at 1.2·π·2^EV lx (EV 7 an office, EV 15 the sun). Off (the default) each light keeps its own scale, as before. It changes the picture, not the physics.
+
+### Fixed
+
+- **The view is lit from where the sun is set:** the view drew a fixed light from 53° · 307° whatever the world's light direction said, while the sensors (reflectance sensors' sunlight) took the setting; the view now takes it too, and the setting's default is that direction, so a world that never set it looks as before.
+- **The terrain tools fit a short view:** at 200 % display scale on a 1080p screen the Terrain mode's fourteen tools ran past the view's bottom (Paint and Road out of reach); past the view's height they now flow into a second column.
+
 ## 0.14.2 — 8 December 2026 (Early access)
 
 **World editing reworked: the terrain is a mode on the view's tools rail, the brush shows where and how much it works, the textures are sharp and a ground grows to a kilometre; adjustable lights light the scene. A world edited through the API no longer loses its ground.**
