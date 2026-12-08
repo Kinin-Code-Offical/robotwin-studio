@@ -3,17 +3,20 @@
 8 Aralık 2026. Kaynaklar: hibrit fizik motoru önerisi ve 0.14.1'in dış test raporu (11 test turu, Linux başsız paketiyle).
 Koddan önceki tasarım; 0.15 aşamasının ilk hedefi.
 
-Sahibi: Ana oturum. Çekirdek: `CoreSim/src/RobotTwin.CoreSim/` (Mechanics, Sandbox, Automation). Eğitim araçları:
-`tools/ml/` (yeni). Çalışma zamanı: ayrı bir derleme, `RobotTwin.CoreSim.Learned` (yeni).
+Sahibi: Ana oturum. Çekirdek: `CoreSim/src/RobotTwin.CoreSim/` (Mechanics, Sandbox, Automation). Çalışma zamanı: ayrı
+bir derleme, `RobotTwin.CoreSim.Learned` (yeni). Veri üretimi ve eğitim hattı bu deponun dışındadır; depoya yalnız
+modelleri çalıştıran kod ve model kartının biçimi girer.
 
 ## Değerlendirme
 
 Yön doğru: hedef, her mekanizmaya ayrı davranış yazmak değil, mekanizmaları ortaya çıkaran genel fizik kurallarını
 çözmek. Öneriden şunlar değişti:
 
-- **Sıra.** Öğrenen bir model, eğitildiği çözücünün hatalarını da öğrenir. Dış raporun doğruladığı hatalar (aşağıda
-  "Doğruluk tabanı") ve genel fizik eksikleri (gerçek diş teması, ip ve makara, kutuplu mıknatıs, geometriden indüksiyon)
-  önce klasik çözücülerde giderilir; veri ancak yakınsadığı ve korunum denetiminden geçtiği kanıtlanan koşulardan alınır.
+- **Öğretmenler bağımsız motorlar.** Öğrenen bir model, eğitildiği çözücünün hatalarını da öğrenir. Bu yüzden modeller
+  RobotWin'in kendi sonuçlarıyla değil, bağımsız açık kaynak motorların ve analitik çözümlerin sonuçlarıyla eğitilir;
+  RobotWin'in bir sonucu ancak bağımsız bir kaynakla uyuştuğu yerde veriye girer. Böylece yapay zekâ hattı, dış raporun
+  doğruladığı hataların ve genel fizik eksiklerinin (gerçek diş teması, ip ve makara, kutuplu mıknatıs, geometriden
+  indüksiyon) klasik çözücülerde giderilmesini beklemeden, onunla paralel başlar.
 - **Yapay zekânın yeri.** Rijit cisim, temas, eklem ve devre adımları zaten ucuzdur ve kısıtları kesin tutmak zorundadır:
   orada model sonuç üretmez, yalnız çözücüye ilk tahmin verir (çözücü yine kendi toleransına kadar çözer). Kazanç pahalı alan
   çözümlerindedir: akış (CFD), gerilme ve şekil değiştirme (FEM), ısı alanı, manyetik alan.
@@ -90,11 +93,22 @@ olarak çalışıyor, geçerlilik sınırı dışında, desteklenmeyen fenomen, 
 
 ## Veri
 
-- **Kaynaklar.** (1) RobotWin'in doğru kipi, yalnız zaman adımı ve ağ yarıya indirildiğinde değişmeyen (yakınsamış) ve
-  korunum denetiminden geçen koşular. (2) Bağımsız referans çözücüler, yalnız veri üretmek için ayrı süreçte: OpenFOAM
-  (akış), CalculiX ve Elmer (yapı, ısı, manyetik). (3) Analitik çözümler: bağımsız kıyas kataloğu (aşağıda). (4) Açık veri
-  kümeleri, lisansı uygun olanlar: ağ tabanlı akış ve yapı kümeleri (silindir arkasında akış, kanat profili, şekil değiştiren
-  levha), PDE kıyas kümeleri. (5) Gerçek ölçümler: laboratuvar ve kullanıcı ölçümleri (sonra).
+- **Öğretmen motorlar.** Yalnız veri üretmek için ayrı süreçte çalışırlar; uygulamaya girmezler, eğitilen model bizimdir:
+
+  | Alan | Motorlar |
+  | --- | --- |
+  | Akış | OpenFOAM, SU2 |
+  | Yapı, ısı, manyetik alan | CalculiX, Elmer |
+  | Rijit cisim, temas, eklem, ip | MuJoCo, Drake, Project Chrono |
+  | Toprak, tanecikli ortam, araç–zemin | Project Chrono |
+  | Mıknatıs ve bobin alanı | Magpylib (analitik) |
+
+- **Çapraz denetim.** Bir örnek, iki bağımsız kaynak (iki motor ya da motor ve analitik çözüm) toleransı içinde uyuşursa ve
+  zaman adımı ile ağ yarıya indirildiğinde değişmiyorsa "güvenilir" etiketiyle eğitime girer; uyuşmayan örnek dışarıda
+  kalır ve hangi motorun neden saptığı ayrıca incelenir. Böylece bir motorun kendi yaklaşıklığı da modele geçmez.
+- **Öbür kaynaklar.** Analitik çözümler (bağımsız kıyas kataloğu, aşağıda); lisansı uygun açık veri kümeleri (silindir
+  arkasında akış, kanat profili, şekil değiştiren levha, PDE kıyas kümeleri); RobotWin'in doğru kipi, yalnız bağımsız bir
+  kaynakla uyuştuğu yerde; gerçek ölçümler (laboratuvar ve kullanıcı ölçümleri, sonra).
 - **Rastgele fizik laboratuvarı** hem doğrulama aracı hem veri üreticisidir: seed'li rastgele geometri, malzeme, kütle
   dağılımı, eklem, ip, mıknatıs, bobin, akış bölgesi ve başlangıç koşulu; geometrik geçerlilik denetimi; koşu; ölçüm;
   korunum ve zaman adımı yakınsaması denetimi. Denetimi geçmeyen örnek veri kümesine girmez, hata kaydı olur ve
@@ -102,17 +116,13 @@ olarak çalışıyor, geçerlilik sınırı dışında, desteklenmeyen fenomen, 
 - **Kayıt.** Ham fiziksel durumlar (float64), alanlar, çözücü kalıntıları, kuvvetler, enerji aktarımları; görüntü değil.
   Biçim: Parquet ve NPZ. API'nin sayıları tam hassasiyetle yazması önkoşuldur (Json.cs düzeltmesi).
 
-## Eğitim (Google Cloud)
+## Eğitim
 
-- **Veri üretimi:** Linux başsız paket (`RobotWin-Headless-<sürüm>-linux-x64`) ve referans çözücü kapsayıcıları Compute
-  Engine'in kesintiye uğrayabilen (spot) CPU makinelerinde, Cloud Batch işleri olarak; çıktılar Cloud Storage'a.
-- **Eğitim:** PyTorch ve PyTorch Geometric, spot GPU (L4) ya da Vertex AI özel eğitim işi; her deney yapılandırması ve
-  veri sürümüyle kayıtlı.
+- **Yer:** veri üretimi ve eğitim bu deponun dışında, geçici bulut kaynaklarında yapılır; iş bitince kaynaklar silinir.
 - **Doğrulama:** eğitimde hiç görülmemiş geometrilerden ayrılmış test kümesi; ölçütler hata, korunum ihlali ve aynı
   makinede klasik çözücüye göre hız.
-- **Teslim:** ONNX (FP16 ve FP32) ve bir model kartı (veri sürümü, kapsam aralığı, doğrulama sonuçları, SHA-256); kurulumun
-  isteğe bağlı bir bileşeni olarak `packs` sürümünden iner. Kimlik bilgileri depoya girmez.
-- **Gerekenler:** bir Google Cloud projesi, faturalandırma, bir Cloud Storage kovası ve eğitim işlerine ait bir hizmet hesabı.
+- **Teslim:** ONNX (FP16 ve FP32) ve bir model kartı (öğretmen motorlar, veri sürümü, kapsam aralığı, doğrulama sonuçları,
+  SHA-256); kurulumun isteğe bağlı bir bileşeni olarak `packs` sürümünden iner.
 
 ## Çalışma zamanı
 
@@ -132,15 +142,23 @@ yük düşer, mıknatıs ters çevrilince kuvvet yön değiştirir, akım sabitl
 
 ## Sıra
 
+İki hat aynı anda yürür.
+
+**Motor hattı:**
 1. Doğruluk tabanı: doğrulanan dört hata (hassasiyet, sıfır sürtünme, tek başına tork, geçersiz durum kapısı), sonra
    araştırılacaklar (kutuplu mıknatıs, bobinler arası indüksiyon, sigorta enerjisi, kütle oranı, zincir, dişli, ip).
 2. Bağımsız kıyas kataloğu ve rastgele fizik laboratuvarı; güvenilirlik sınıfları.
 3. Fizik çizgesi ve bağlaşım derleyicisi.
-4. Veri hattı (`tools/ml/`, Google Cloud) ve ilk vekil: kullanıcı geometrisinde akış kuvvetleri (bugün yalnız parça türüne
-   özgü analitik modeller var; doğru kipte CFD ile, bağımsız olarak OpenFOAM ve küre/silindir sürüklemesiyle doğrulanır).
-   Ölçüt: hızlı kipte bir adım 1 ms altında, klasik CFD'ye göre kuvvette %5 içinde, kapsam dışında klasiğe dönüş.
-5. Çözücü hızlandırıcı: CFD basınç çözümü ve FEM için öğrenilmiş ilk tahmin. Ölçüt: aynı toleransta yineleme %40 az.
-6. Manyetik alan vekili ve hata/inceltme tahmincisi.
+
+**Yapay zekâ hattı:**
+1. Veri hattı (depo dışında): rastgele geometri, öğretmen motor vakaları, toplu koşular, çapraz denetim, veri kümesi;
+   eğitim ve ONNX'e çıkış.
+2. İlk vekil: kullanıcı geometrisinde akış kuvvetleri (bugün yalnız parça türüne özgü analitik modeller var), OpenFOAM ve
+   SU2 öğretmen, küre ve silindir sürüklemesiyle doğrulama. Ölçüt: hızlı kipte bir adım 1 ms altında, öğretmenlere göre
+   kuvvette %5 içinde, kapsam dışında klasiğe dönüş.
+3. Çalışma zamanı (`RobotTwin.CoreSim.Learned`, ONNX Runtime) ve dünyaya bağlanması.
+4. Çözücü hızlandırıcı: CFD basınç çözümü ve FEM için öğrenilmiş ilk tahmin. Ölçüt: aynı toleransta yineleme %40 az.
+5. Manyetik alan vekili (Magpylib ve Elmer öğretmen) ve hata/inceltme tahmincisi.
 
 Önerinin ilk prototipi (rijit cisim ve ısı) dördüncü sıraya alınmadı: o çözücüler zaten gerçek zamanın çok altında çalışıyor;
 bir modelin onlardan ucuz olması ve aynı doğruluğu vermesi zor, kazancı ölçülemeyecek kadar küçük.

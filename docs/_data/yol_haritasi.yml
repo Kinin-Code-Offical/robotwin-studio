@@ -6119,7 +6119,7 @@ asamalar:
     durum: yapilacak
   - id: hf-veri
     baslik: 'Eğitim verisi hattı'
-    ayrinti: 'Linux başsız paket ve referans çözücüler (OpenFOAM, CalculiX, Elmer) Google Cloud''da toplu işler olarak; yalnız yakınsamış ve korunum denetiminden geçmiş koşular; Parquet ve NPZ; tools/ml.'
+    ayrinti: 'Öğretmen motorlar (OpenFOAM, SU2, CalculiX, Elmer, MuJoCo, Drake, Project Chrono, Magpylib) ve analitik çözümlerle veri; iki bağımsız kaynağın uyuştuğu ve yakınsamış örnekler; Parquet ve NPZ. Hat deponun dışında.'
     alan: Hibrit fizik
     oncelik: P1
     kim: Ana oturum
