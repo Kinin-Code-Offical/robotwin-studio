@@ -65,5 +65,46 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Contains(((System.Text.Json.Nodes.JsonArray)r["two_way"]!).Select(x => ((string)x!["a"]!, (string)x["b"]!)), x => x == ("circuit", "thermal"));
             Assert.Contains(((System.Text.Json.Nodes.JsonArray)r["links"]!).Select(x => x!.AsObject()), l => (string)l["to"]! == "circuit" && (bool)l["lagged"]!);
         }
+
+        /// <summary>
+        /// [hf-derleyici] An operator with nothing to apply to is skipped at its turn, each one's condition its step's own
+        /// emptiness: two plain blocks have no gas vessel, flexible part, bearing, fan or magnet, so those operators are skipped
+        /// every step while the bodies and the heat run; a clamped flexible ruler brings the flexible operators back.
+        /// </summary>
+        [Fact]
+        public void AnOperatorWithNothingToApplyToIsSkipped()
+        {
+            var w = new WorldDocument();
+            w.AddBody("box", 0.05, 0.05, 0.05, new WorldPose { Z = 0.2 }, "PLA");
+            w.AddBody("cylinder", 0.03, 0.03, 0.06, new WorldPose { X = 0.1, Z = 0.1 }, "ÇELİK");
+            var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, Design.PartLibrary.Default).GeometryOf, null);
+            const int steps = 400;
+            for (int i = 0; i < steps; i++) p.Advance(p.Step, null);
+            var idle = p.IdleOperators.Select(o => o.Id).ToList();
+            _out.WriteLine("idle: " + string.Join(", ", idle));
+            double skipped = WorldPhysics.Operators.Where(o => p.SkippedOf(o) > 0).Sum(o => p.CostOf(o).Seconds) / steps;
+            _out.WriteLine($"the skipped operators' turns: {skipped * 1e6:F2} µs a step (measured before skipping: gas 4.8, flex 3.1, life 2.7 µs)");
+            foreach (var id in new[] { "gas", "flex", "hinges", "life", "cloths", "fans", "magnets", "coils", "induction", "valves", "pumps", "waters" })
+            {
+                var op = WorldPhysics.Operators.Single(o => o.Id == id);
+                Assert.Equal(steps, p.SkippedOf(op));
+                Assert.Equal(steps, p.CostOf(op).Calls);
+            }
+
+            Assert.Equal(0, p.SkippedOf(WorldPhysics.Operators.Single(o => o.Id == "bodies")));
+            Assert.Equal(0, p.SkippedOf(WorldPhysics.Operators.Single(o => o.Id == "thermal")));
+            Assert.True(p.OperatorOrderKept);
+
+            var w2 = new WorldDocument();
+            var ruler = w2.AddBody("box", 0.30, 0.025, 0.001, new WorldPose { Z = 0.5 }, "steel");
+            ruler.MassKg = 7850 * 0.30 * 0.025 * 0.001;
+            ruler.IsStatic = true;
+            ruler.Parameters[WorldPhysics.FlexKey] = "true";
+            var q = WorldPhysics.Build(w2, new Automation.ApproximateGeometry(w2, Design.PartLibrary.Default).GeometryOf, null);
+            for (int i = 0; i < 20; i++) q.Advance(q.Step, null);
+            foreach (var id in new[] { "flex", "flex-substep", "life" })
+                Assert.Equal(0, q.SkippedOf(WorldPhysics.Operators.Single(o => o.Id == id)));
+            Assert.Equal(20, q.SkippedOf(WorldPhysics.Operators.Single(o => o.Id == "gas")));
+        }
     }
 }

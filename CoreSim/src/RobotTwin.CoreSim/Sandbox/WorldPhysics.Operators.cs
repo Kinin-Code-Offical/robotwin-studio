@@ -23,7 +23,7 @@ namespace RobotTwin.CoreSim.Sandbox
         public bool OperatorOrderKept { get; private set; } = true;
 
         /// <summary>[hf-operator] What an operator cost in this world since it was built.</summary>
-        public OperatorCost CostOf(PhysicsOperator op) => new OperatorCost(op, _opCalls[op.Index], _opSeconds[op.Index], _opBytes[op.Index]);
+        public OperatorCost CostOf(PhysicsOperator op) => new OperatorCost(op, _opCalls[op.Index], _opSeconds[op.Index], _opBytes[op.Index], _opSkipped[op.Index]);
 
         /// <summary>[hf-operator] Every operator's cost in this world, in the step's order.</summary>
         public IReadOnlyList<OperatorCost> OperatorCosts
@@ -57,6 +57,21 @@ namespace RobotTwin.CoreSim.Sandbox
             double sum = 0;
             foreach (var s in LedgerOf(op)) sum += s.Joules;
             return sum;
+        }
+
+        /// <summary>
+        /// The energy ledger's work between two operators (each stage's forces taken under its name): booked to the ledger's
+        /// operator, and left out of the next operator's lap, which it used to swell (a world's every stage costing the
+        /// ledger's look at every body's energy).
+        /// </summary>
+        private void LedgerLap(long since, long bytesSince)
+        {
+            long now = Stopwatch.GetTimestamp(), allocated = GC.GetAllocatedBytesForCurrentThread();
+            int i = PhysicsOperator.PushBooks.Index;
+            _opSeconds[i] += (now - since) / (double)Stopwatch.Frequency;
+            _opBytes[i] += allocated - bytesSince;
+            _opStamp += now - since;
+            _opAllocated += allocated - bytesSince;
         }
 
         /// <summary>A step's operators start: the first one's cost from here.</summary>

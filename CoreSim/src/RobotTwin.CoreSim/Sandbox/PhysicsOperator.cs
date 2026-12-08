@@ -372,13 +372,17 @@ namespace RobotTwin.CoreSim.Sandbox
     /// <summary>[hf-operator] What an operator cost in a world since it was built: its calls, wall-clock seconds and managed bytes.</summary>
     public readonly struct OperatorCost
     {
-        public OperatorCost(PhysicsOperator op, long calls, double seconds, long bytes)
+        public OperatorCost(PhysicsOperator op, long calls, double seconds, long bytes, long skipped = 0)
         {
             Operator = op;
             Calls = calls;
             Seconds = seconds;
             Bytes = bytes;
+            Skipped = skipped;
         }
+
+        /// <summary>[hf-derleyici] Of its turns, how many it was skipped with nothing to apply to.</summary>
+        public long Skipped { get; }
 
         public PhysicsOperator Operator { get; }
 

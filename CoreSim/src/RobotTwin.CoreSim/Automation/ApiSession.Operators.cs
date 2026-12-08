@@ -15,8 +15,8 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddOperatorMethods()
         {
-            Add("sim.plan", "{} → {order, links:[{from, to, field, lagged}], loops, two_way:[{a, b}], errors, warnings} — [hf-derleyici] the world's step compiled from its operators: who gives which field to whom, in the same step or the next (lagged), the loops beyond the bodies' mechanical one and the pairs that feed each other, what is read but given by nothing or written twice", Plan);
-            Add("sim.operators", "{} → {simulated_s, operators:[{id, name, kind, time_scale, every, reads, writes, adds, ports, property_ports, calls, seconds, ms_per_sim_s, allocated_bytes, energy_j, mean_power_w, ledger:[{site, from, to, joules}]}], shared_writes:[{field, writers, why}], shared_sites:[{site, operators}], external, external_sites} — the world's step as its operators in the order it runs them, since the world was loaded", Operators);
+            Add("sim.plan", "{} → {idle?, order, links:[{from, to, field, lagged}], loops, two_way:[{a, b}], errors, warnings} — [hf-derleyici] the world's step compiled from its operators: who gives which field to whom, in the same step or the next (lagged), the loops beyond the bodies' mechanical one and the pairs that feed each other, what is read but given by nothing or written twice, and in a loaded world the operators with nothing to apply to (skipped)", Plan);
+            Add("sim.operators", "{} → {simulated_s, operators:[{id, name, kind, time_scale, every, reads, writes, adds, ports, property_ports, calls, skipped, seconds, ms_per_sim_s, allocated_bytes, energy_j, mean_power_w, ledger:[{site, from, to, joules}]}], shared_writes:[{field, writers, why}], shared_sites:[{site, operators}], external, external_sites} — the world's step as its operators in the order it runs them, since the world was loaded", Operators);
         }
 
         private JsonNode Operators(JsonObject? p)
@@ -42,6 +42,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["ports"] = Names(op.Ports),
                     ["property_ports"] = Names(op.PropertyPorts),
                     ["calls"] = cost?.Calls ?? 0,
+                    ["skipped"] = cost?.Skipped ?? 0,   // [hf-derleyici] its turns with nothing to apply to
                     ["seconds"] = J.N(cost?.Seconds ?? 0),
                     ["ms_per_sim_s"] = sim > 0 && cost != null ? J.N(cost.Value.Seconds * 1000 / sim) : null,
                     ["allocated_bytes"] = cost?.Bytes ?? 0,
@@ -71,12 +72,14 @@ namespace RobotTwin.CoreSim.Automation
             };
         }
 
-        private static JsonNode Plan(JsonObject? p)
+        private JsonNode Plan(JsonObject? p)
         {
             _ = p;
             var plan = PhysicsPlan.Compile();
+            var ph = (Runner as WorldRunner)?.Physics;
             return new JsonObject
             {
+                ["idle"] = ph == null ? null : new JsonArray(ph.IdleOperators.Select(o => (JsonNode)o.Id!).ToArray()),
                 ["order"] = new JsonArray(plan.Order.Select(o => (JsonNode)o.Id!).ToArray()),
                 ["links"] = new JsonArray(plan.Links.Select(l => (JsonNode)new JsonObject
                 {

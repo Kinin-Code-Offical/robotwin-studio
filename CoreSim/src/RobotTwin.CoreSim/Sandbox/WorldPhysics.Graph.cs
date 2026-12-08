@@ -105,10 +105,12 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (j.Enabled) Live(IdOfBody(j.A), IdOfBody(j.B), InteractionKind.Joint, PhysicsOperator.Bodies);
             foreach (var t in _ropes.Values) Live(IdOfBody(t.A), IdOfBody(t.B), InteractionKind.Rope, PhysicsOperator.Bodies);
             foreach (var (id, a, b) in _cableEnds)
-                if (!(_cables.Find(c => string.Equals(c.Cable.Id, id, StringComparison.OrdinalIgnoreCase)) is { } link && link.Rope.Broken)) Live(a, b, InteractionKind.Cable, PhysicsOperator.Cables);
+                if (!CableBroken(id)) Live(a, b, InteractionKind.Cable, PhysicsOperator.Cables);
             foreach (var e in _acts) Live(e.A, e.B, e.Kind, e.Operator);
-            foreach (var (a, b, _, _) in LiquidPushes()) Live(a, b, InteractionKind.Liquid, PhysicsOperator.Liquids);
-            foreach (var (a, b, _) in Couplings()) Live(a, b, InteractionKind.Induction, PhysicsOperator.Induction);
+            if (_liquids.Count > 0)
+                foreach (var (a, b, _, _) in LiquidPushes()) Live(a, b, InteractionKind.Liquid, PhysicsOperator.Liquids);
+            if (_coils is { Count: > 1 })
+                foreach (var (a, b, _) in Couplings()) Live(a, b, InteractionKind.Induction, PhysicsOperator.Induction);
 
             if (record)
             {
@@ -163,7 +165,7 @@ namespace RobotTwin.CoreSim.Sandbox
             // the cables: their current, the wire's in the circuit (its rope, simulated, can break)
             foreach (var (id, a, b) in _cableEnds)
             {
-                if (_cables.Find(c => string.Equals(c.Cable.Id, id, StringComparison.OrdinalIgnoreCase)) is { } link && link.Rope.Broken) continue;
+                if (CableBroken(id)) continue;
                 double amps = _circuit != null && _circuit.CableDevices.TryGetValue(id, out var wire) ? Math.Abs(wire.Current) : 0;
                 Add(a, b, InteractionKind.Cable, PhysicsOperator.Cables, amps, id);
             }

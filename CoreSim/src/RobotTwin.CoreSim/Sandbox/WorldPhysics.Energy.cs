@@ -187,6 +187,13 @@ namespace RobotTwin.CoreSim.Sandbox
         /// </summary>
         private void TakeForces(string site, EnergyAccount from)
         {
+            long since = System.Diagnostics.Stopwatch.GetTimestamp(), bytes = GC.GetAllocatedBytesForCurrentThread();
+            TakeForcesOf(site, from);
+            LedgerLap(since, bytes);   // [hf-operator] the books' own time, not the next operator's
+        }
+
+        private void TakeForcesOf(string site, EnergyAccount from)
+        {
             // what the stage did to the bodies directly (a velocity set, a launch, a rocket's mass gone, a body added or
             // moved) changed their energy with no force: booked as it is
             double store = MechanicalEnergy();

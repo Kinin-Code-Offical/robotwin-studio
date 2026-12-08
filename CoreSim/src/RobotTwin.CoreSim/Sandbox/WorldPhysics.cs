@@ -225,6 +225,8 @@ namespace RobotTwin.CoreSim.Sandbox
             p.BuildObjects();   // [hf-ortak-nesne] each object one shared record: identity, body, material, temperature (Sandbox/WorldPhysics.Objects.cs)
             p.KeepCableEnds(world);   // [hf-cizge] the cables' ends for the interaction graph (Sandbox/WorldPhysics.Graph.cs)
             p.UpdateInteractions(false);   // [hf-cizge] the graph as built: its first changes are the run's own
+            p.BuildWork();   // [hf-derleyici] each operator's condition: one with nothing to apply to is skipped (Sandbox/WorldPhysics.Plan.cs)
+            p.BuildEntries();   // [hf-derleyici] each operator's work and what follows it, run in the plan's order (Sandbox/WorldPhysics.Run.cs)
             p.ExpandSolids();   // [d5-5] parts at their starting temperatures' sizes, from the first step
             p.SeizeFits();   // [d20-17] and a shaft already grown into its bush held from it
             p.BuildHeatSources();   // [fir-isi] a body's own heater or thermostat (Sandbox/WorldPhysics.Sources.cs)
@@ -757,175 +759,18 @@ namespace RobotTwin.CoreSim.Sandbox
             while (_pending >= Step * (1 - 1e-9))
             {
                 _pending -= Step;
+                _stepSim = sim;
                 StartOperators();   // [hf-operator] each operator's cost from here to its mark (Sandbox/WorldPhysics.Operators.cs)
-                GuardState();   // [dr-gecersiz-durum] what the last step left: kept as the good state, or the run stops (Sandbox/WorldPhysics.Guard.cs)
-                Mark(PhysicsOperator.Guard);
-                ApplyFast();   // [h13] the fast mode's solver, or back to the accurate one
-                Mark(PhysicsOperator.Fast);
-                CheckModelLimits();   // [gecerlilik] where the last step left the contacts and joints (Sandbox/WorldPhysics.Limits.cs)
-                Mark(PhysicsOperator.ModelLimits);
-                CheckValidity();   // [gecerlilik-uyari] each model's own range (Sandbox/WorldPhysics.Validity.cs)
-                Mark(PhysicsOperator.Validity);
-                foreach (var it in _items.Values)
+                // [hf-derleyici] the compiled plan's order (Sandbox/WorldPhysics.Run.cs): each operator in turn, skipped with nothing
+                // to apply to; what follows it whether it ran or not (its stage's forces taken, the solvers' timers) after it
+                foreach (var op in PlanOrder)
                 {
-                    // [interpolate] where each body stood before this step
-                    it.PrevPosition = it.Body.Position;
-                    it.PrevOrientation = it.Body.Orientation;
-                    it.HasPrev = true;
+                    var (run, after) = _entries[op.Index];
+                    bool ran = Due(op) && run();
+                    if (ran || op.TimeScale == OperatorTimeScale.EveryStep) Mark(op);
+                    after?.Invoke();
                 }
 
-                Mark(PhysicsOperator.PreviousPose);
-
-                // [enerji-momentum] the books open on what the bodies and the liquids hold before anything of the first step
-                // (opened after the liquids had stepped, their first push on a jolted box was in neither's books)
-                StartMomentum();
-                Mark(PhysicsOperator.MomentumBooks);
-                long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-                _lapBytes = GC.GetAllocatedBytesForCurrentThread();   // [d13-1]
-                BookSources(Step);   // [cf-enerji-defteri] the cells' and supplies' energy into the circuit over the step
-                Mark(PhysicsOperator.Sources);
-                // [cf-enerji-defteri] each stage's forces on the bodies under its name (Sandbox/WorldPhysics.Energy.cs); what
-                // is on them now came between two steps: a script's or the API's push
-                TakeForces("adımlar arası itiş", EnergyAccount.Room);
-                StepSwitches();   // [launch] timed and clicked switches (Sandbox/WorldPhysics.Launch.cs)
-                Mark(PhysicsOperator.Switches);
-                DriveJoints();   // [drive] motors on hinges and sliders (imported robots' axes)
-                Mark(PhysicsOperator.JointDrives);
-                DriveActuators(sim);
-                Mark(PhysicsOperator.Actuators);
-                DriveReady();   // [objs] propeller speeds, omni/mecanum roller traction
-                Mark(PhysicsOperator.ReadyParts);
-                DriveFans();   // [cf-aktuator] cased fans' discs at their rotors' speed
-                Mark(PhysicsOperator.Fans);
-                TakeForces("makara çekişi", EnergyAccount.Room);
-                StepMachines(sim);   // [arm]
-                Mark(PhysicsOperator.Machines);
-                TakeForces("makineler", EnergyAccount.Fluid);
-                long t1 = Lap(ref Times.Drives, ref Times.DrivesBytes, t0);
-                if (Sdk != null)
-                {
-                    Sdk.BeforeStep(Step, sim);   // [sdk]
-                    Mark(PhysicsOperator.ScriptsBefore);
-                }
-
-                TakeForces("ortam", EnergyAccount.Room);   // the room's wind, buoyancy and spin drag, fields, behaviours
-                t1 = Lap(ref Times.Scripts, ref Times.ScriptsBytes, t1);
-                ReleaseLaunches();   // [uav] hand launch after a hold
-                Mark(PhysicsOperator.Launches);
-                TakeForces("fırlatma", EnergyAccount.Room);
-                StepWings(Step);   // [aero] wings, tails, fins (Sandbox/WorldPhysics.Wings.cs)
-                Mark(PhysicsOperator.Wings);
-                TakeForces("kanatlar", EnergyAccount.Room);
-                StepAir3D();   // [d3-8] the 3D air around the parts that fly in it, its force back on their pieces
-                Mark(PhysicsOperator.Air3D);
-                TakeForces("3B hava", EnergyAccount.Room);
-                StepGas(Step, sim);   // [gas] vessels: burn, flow, thrust (Sandbox/WorldPhysics.Gas.cs)
-                Mark(PhysicsOperator.Gas);
-                TakeForces("gaz", EnergyAccount.Fluid);
-                PressLids();   // [e-buhar-basinc] a closed vessel's gas on its lid (Sandbox/WorldPhysics.Vapour.cs)
-                Mark(PhysicsOperator.Lids);
-                TakeForces("buhar basıncı", EnergyAccount.Vapour);
-                StepChutes();   // [launch] recovery parachutes
-                Mark(PhysicsOperator.Chutes);
-                TakeForces("paraşüt", EnergyAccount.Room);
-                StepConstantForces();   // [cforce] constant pushes and twists
-                Mark(PhysicsOperator.ConstantForces);
-                TakeForces("sabit kuvvet", EnergyAccount.Room);
-                StepMagnets(false);   // [cf-manyetik] the magnets pull the steel in front of their faces (their field's energy)
-                Mark(PhysicsOperator.Magnets);
-                StepMagnetPairs();   // [dr-miknatis-kutup] and push and pull each other by their poles
-                Mark(PhysicsOperator.MagnetPairs);
-                TakeForces("mıknatıs", EnergyAccount.Elastic);
-                StepMagnets(true);   // [cf-manyetik] the coils pull with their current (the circuit's energy)
-                Mark(PhysicsOperator.Coils);
-                TakeForces("bobin", EnergyAccount.Electrical);
-                StepInduction(Step);   // [em-induksiyon] induced voltages in the coils, the coils' and the eddy rings' push on the magnets
-                Mark(PhysicsOperator.Induction);
-                TakeForces("indüksiyon", EnergyAccount.Electrical);
-                t1 = Lap(ref Times.Air, ref Times.AirBytes, t1);
-                FlexSubstep();   // [shared] the flexible bodies' substep: finer while they touch something
-                Mark(PhysicsOperator.FlexSubstep);
-                TakeForces("esnek gövdeler", EnergyAccount.Elastic);
-                t1 = Lap(ref Times.Flex, ref Times.FlexBytes, t1);
-                StepValves();   // [cf-aktuator] the solenoid valves' coils pull in or let go
-                Mark(PhysicsOperator.Valves);
-                StepPumps(Step);   // [cf-aktuator] the pumps lift their liquid to their hoses' ends
-                Mark(PhysicsOperator.Pumps);
-                StepLiquids(Step);   // [liquid] before the bodies, against where they are going: its push acts in this step
-                Mark(PhysicsOperator.Liquids);
-                SoakLiquids(Step);   // [e-toprak] liquid lying on loose ground soaks into it (Sandbox/WorldPhysics.Soil.cs)
-                Mark(PhysicsOperator.Soak);
-                MeasureLiquidSections(Step);   // [sivi-olcum] the liquid crossing the measuring sections (Sandbox/WorldPhysics.LiquidMeasure.cs)
-                Mark(PhysicsOperator.LiquidSections);
-                StepWaters(Step);   // [f-acik-su] open water's buoyancy, drag and waves, in this step too
-                Mark(PhysicsOperator.Waters);
-                TakeForces("sıvı itişi", EnergyAccount.Fluid);
-                t1 = Lap(ref Times.Liquids, ref Times.LiquidsBytes, t1);
-                Scene.Step(Step);
-                KeepRestingContacts();   // [hf-cizge] a body falling asleep keeps its contacts in the graph (Sandbox/WorldPhysics.Graph.cs)
-                Mark(PhysicsOperator.Bodies);
-                // [r-cesit-2] a render's impacts between its samples (Sandbox/WorldPhysics.Impacts.cs)
-                if (KeepImpacts)
-                {
-                    KeepImpactPeaks();
-                    Mark(PhysicsOperator.Impacts);
-                }
-
-                BookPushes();   // [cf-enerji-defteri] what those forces, the air and the drives did on the bodies over the step
-                MarkForces();
-                Mark(PhysicsOperator.PushBooks);
-                t1 = Lap(ref Times.Bodies, ref Times.BodiesBytes, t1);
-                StepFlex();   // [flex] stresses, yield, plastic hinges (Sandbox/WorldPhysics.FlexState.cs)
-                Mark(PhysicsOperator.Flex);
-                StepHinges();   // [canli-mentese] living hinges' bending, set and fatigue (Sandbox/WorldPhysics.LivingHinge.cs)
-                Mark(PhysicsOperator.Hinges);
-                StepLife(Step);   // [rulman-asinma] rolling bearings' L10 used (Sandbox/WorldPhysics.Life.cs)
-                Mark(PhysicsOperator.Life);
-                TakeForces("esnek gövdeler", EnergyAccount.Elastic);
-                t1 = Lap(ref Times.Flex, ref Times.FlexBytes, t1);
-                StepTriggers();   // [trigger] who is inside each zone now
-                Mark(PhysicsOperator.Triggers);
-                StepResonance();   // [rezonans-uyari] motors and propellers near a natural frequency (Sandbox/WorldPhysics.Resonance.cs)
-                Mark(PhysicsOperator.Resonance);
-                t1 = Lap(ref Times.Bodies, ref Times.BodiesBytes, t1);
-                // [phys] The ropes after the bodies: their contacts are solved against where the parts are now (stepped
-                // first, a wire inside a plane at 12 m/s trailed its fuselage by 12 mm), and their pull on the plugs is
-                // applied in the next step.
-                StepField();   // [em-alan] the field's push on the currents in the cables, and back on the magnets (Sandbox/WorldPhysics.Field.cs)
-                Mark(PhysicsOperator.Field);
-                TakeForces("manyetik alan", EnergyAccount.Electrical);
-                StepCables(Step);
-                Mark(PhysicsOperator.Cables);
-                TakeForces("kablo çekişi", EnergyAccount.Elastic);   // applied in the next step
-                StepCloths(Step);   // [kumas-zar] the cloths after the bodies, as the ropes: their push acts in the next step
-                Mark(PhysicsOperator.Cloths);
-                TakeForces("kumaş", EnergyAccount.Elastic);
-                t1 = Lap(ref Times.Cables, ref Times.CablesBytes, t1);
-                t1 = Lap(ref Times.Liquids, ref Times.LiquidsBytes, t1);
-                FeedBack();
-                FeedBackReady();   // [objs] propeller load without the hub's inertia
-                Mark(PhysicsOperator.FeedBack);
-                t1 = Lap(ref Times.Drives, ref Times.DrivesBytes, t1);
-                if (Sdk != null)
-                {
-                    Sdk.AfterStep(Step, sim);   // [sdk]
-                    Mark(PhysicsOperator.ScriptsAfter);
-                }
-
-                TakeForces("betik", EnergyAccount.Room);
-                t1 = Lap(ref Times.Scripts, ref Times.ScriptsBytes, t1);
-                StepThermal(Step, sim);   // [thermal]
-                Mark(PhysicsOperator.Thermal);
-                UpdateInteractions();   // [hf-cizge] the graph's edges made and gone in this step (Sandbox/WorldPhysics.Graph.cs)
-                Mark(PhysicsOperator.Interactions);
-                t1 = Lap(ref Times.Thermal, ref Times.ThermalBytes, t1);
-                if (++_sonarTick % 5 == 0)
-                {
-                    Ranging();
-                    Mark(PhysicsOperator.Ranging);
-                }
-
-                Lap(ref Times.Sensors, ref Times.SensorsBytes, t1);
                 Times.Steps++;
             }
         }

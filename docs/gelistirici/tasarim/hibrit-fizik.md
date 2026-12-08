@@ -144,8 +144,8 @@ kaba gruplar halinde (sürücüler, hava, esnek gövdeler, sıvılar, gövdeler,
   `sim.operators`. Bugün iki yazanı olan alanlar adlarıyla listelendi (`SharedWrites`): konum ve hız (durum denetimi ve
   fırlatma), sürücü, şekil değişimi, aşınma ve çözücü ayarı (her biri kendi eklemleri, parçaları ya da ayarı). Üç defter
   yeri birden çok operatörün ortak yeri (`SharedSites`). Tek-yazan denetimi bir hata buldu: hızlı kip kapanınca açıldığı
-  andaki alt adımı geri yazıyordu; düzeltildi. Ölçüm, işi olmayan operatörlerin de her adım süre harcadığını gösterdi
-  (boş dünyada geçerlilik 6,9 µs); derleyici bunları atlayabilir.
+  andaki alt adımı geri yazıyordu; düzeltildi. İlk ölçümde iki operatör arasındaki defter işi (her aşamanın kuvvetlerinin
+  adıyla alınması) sonraki operatörün süresine yazılıyordu; adım 6'nın ikinci diliminde defterin kendi süresi oldu.
 
 ## Adım 5: dinamik etkileşim grafiği
 
@@ -184,12 +184,17 @@ kurar.
 - **Eksik ve çelişkili bağlaşım.** Okunan ama kimsenin vermediği alan ya da adı konmamış ikinci yazan bir derleme
   hatasıdır. Birimler alanlardan ve portlardan gelir; portlar arasında birim uyuşmazlığı raporlanır.
 - **İşi olmayanı atlamak.** Her operatör uygulandığı bir şey olup olmadığını söyler (gaz kabı, rulman, sıvı, mıknatıs
-  yoksa atlanır). Ölçüm boş bir dünyada bile her adım bunlara süre gittiğini gösterdi. Atlanan operatör zaten bir şey
+  yoksa atlanır). Atlanan operatör zaten bir şey
   yapmayacağı için sonuç aynıdır.
 - **Plan `Advance`'in yerini alır.** Plan, sırası ve her operatörün adım aralığıyla `Advance`'te koşar. İlk geçişte
   sıra bugünküyle aynıdır, altın izler ve benchmark dünyaları aynen geçer. Operatör başına farklı adım aralığı
   (ısı her n adımda bir gibi) davranışı değiştirir; doğruluğu ölçülerek ayrı dilimde girer.
 - **Görünürlük.** API'de `sim.plan`: sıra, döngüler ve çözülüşleri, atlananlar, uyarılar. Kullanıcı arayüzünde görünmez.
+- **Durum.** (1), (2) ve (3) girdi. `Advance` artık elle yazılmış çağrı dizisi değil: planın sırasıyla dönen tek bir
+  döngü, her operatörün işi ve ardından gelen defter ve zaman işi bir tabloda (`WorldPhysics.Run.cs`). Plan döngüleri kendiliğinden buluyor (devre ile ısı, esneme ile ısı, eyleyici ile
+  gövdeler); port denetimi indüksiyonun girdap ısısında eksik ısıl portu buldu. Atlama 24 operatörde, her birinin koşulu
+  kendi adımının boşluğu. Ölçüm düzeltildi: iki operatör arasındaki defter işi artık defterin süresi. İki blokluk bir
+  dünyada defter adım başına 17 µs (adımın %11'i), atlanan 24 operatörün payı 2,7 µs; kazanç asıl defterde aranmalı.
 - **Sıra.** (1) Bağımlılık çizgesi, döngüler, eksik ve çelişkili bağlaşım raporu, bugünkü sıranın geçerliliği,
   `sim.plan`. (2) İşi olmayan operatörü atlamak, ölçülen kazanç. (3) `Advance` planı koşar. (4) Operatör başına adım
   aralığı ve güçlü bağlaşımda yineleme. Her dilimde altın izler ve benchmark dünyaları yeşil kalır.
