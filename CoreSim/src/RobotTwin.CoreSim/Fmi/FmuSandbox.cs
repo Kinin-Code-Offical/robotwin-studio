@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
+using RobotTwin.CoreSim.IPC;
 
 namespace RobotTwin.CoreSim.Fmi
 {
@@ -25,6 +26,7 @@ namespace RobotTwin.CoreSim.Fmi
     public sealed class SandboxedFmuInstance : IFmuInstance
     {
         private readonly Process _process;
+        private readonly LineReader _answers;
         private readonly Dictionary<string, double> _pending = new Dictionary<string, double>(StringComparer.Ordinal);
         private readonly Dictionary<string, double> _values = new Dictionary<string, double>(StringComparer.Ordinal);
         private readonly string _copy;
@@ -97,6 +99,7 @@ namespace RobotTwin.CoreSim.Fmi
 
             _process = Process.Start(start) ?? throw new InvalidOperationException("the FMU host did not start");
             _job = SandboxSecurity.Confine(_process, MemoryLimitMb);   // its memory held, and killed with this process
+            _answers = new LineReader(_process.StandardOutput, "FMU sandbox " + _process.Id);   // read off the thread pool
             _process.ErrorDataReceived += (_, e) =>
             {
                 if (e.Data is { Length: > 0 } line) lock (Messages) Messages.Add("[süreç] " + line);
@@ -118,9 +121,7 @@ namespace RobotTwin.CoreSim.Fmi
             {
                 _process.StandardInput.WriteLine(request.ToJsonString());
                 _process.StandardInput.Flush();
-                var read = _process.StandardOutput.ReadLineAsync();
-                if (read.Wait(TimeoutMs)) line = read.Result;
-                else
+                if (!_answers.TryRead(TimeoutMs, out line))
                 {
                     Kill();
                     throw new FmuSandboxCrashedException($"the FMU did not answer {request["op"]} in {TimeoutMs / 1000.0:0.#} s and was stopped");

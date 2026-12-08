@@ -211,7 +211,7 @@ namespace RobotTwin.CoreSim.Tests
                 var (map, run, s) = Ground("sand");
                 var wheel = Wheel(s, -1.5, r, b, mass);
                 double w = v / (r * (1 - slip)), pull = 0, grip = 0, expected = 0, z = 0, load = mass * G;
-                int n = 0;
+                int n = 0, on = 0;
                 for (int i = 0; i < 2500; i++)
                 {
                     wheel.Velocity = new Vec3(v, 0, wheel.Velocity.Z);
@@ -219,22 +219,27 @@ namespace RobotTwin.CoreSim.Tests
                     s.Step(1e-3);
                     if (i < 1500) continue;
                     pull += mass * (wheel.Velocity.X - v) / 1e-3;   // what the step's contact did to its held speed
+                    n++;
                     // the grip and the closed form at the sinkage of the same step, over the last second: read at one step, the
-                    // wheel's bounce in its rut (8–12 mm sunk from starts 0.1 µm apart) put 60 % slip's anywhere from 0.98 to 1.28
+                    // wheel's bounce in its rut (8–12 mm sunk from starts 0.1 µm apart) put 60 % slip's anywhere from 0.98 to 1.28;
+                    // a step it is off the sand has no grip (NaN) and is left out
+                    double traction = s.SoilTraction(wheel);
+                    if (double.IsNaN(traction)) continue;
                     var at = wheel.Position - new Vec3(0, 0, r);
                     double sunk = s.SoilSinkage(wheel) + run.PressedAt(at.X, at.Y), length = SoilModel.ContactLength(r, sunk);
-                    grip += s.SoilTraction(wheel);
+                    grip += traction;
                     expected += sand.PeakTraction(load, b * length) * sand.ShearDevelopment(slip, length);
                     z += sunk;
-                    n++;
+                    on++;
                 }
 
                 pull /= n;
-                grip /= n;
-                expected /= n;
-                z /= n;
-                _out.WriteLine($"slip {slip:P0}: the sand's grip {grip:F3} (Janosi–Hanamoto {expected:F3} at the {z * 1000:F1} mm it sank); "
-                    + $"the pull on the wheel {pull:F2} N, {pull / (expected * load):P0} of the grip's");
+                grip /= on;
+                expected /= on;
+                z /= on;
+                _out.WriteLine($"slip {slip:P0}: the sand's grip {grip:F3} (Janosi–Hanamoto {expected:F3} at the {z * 1000:F1} mm it sank, "
+                    + $"{on} of {n} steps on the sand); the pull on the wheel {pull:F2} N, {pull / (expected * load):P0} of the grip's");
+                Assert.True(on > n / 2, $"the wheel was on the sand {on} of {n} steps");
                 // the soil hands the contact 8–12 % less grip than the closed form at the slip held (its own slip and load are
                 // the step's, after the contact acted); the whole pull, H − R_c, is still to be brought to Bekker–Wong
                 Assert.InRange(grip, expected * 0.85, expected * 1.05);

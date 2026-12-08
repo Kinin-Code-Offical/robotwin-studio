@@ -13,6 +13,7 @@ namespace RobotWin.Studio.Tests
     /// a moving block, a propeller disc and a shifted box, the pressure faces, and a nested fine box. Single precision against
     /// the CPU's double sums: the fields within 0.1 % of the fastest air, the forces within 0.5 %.
     /// </summary>
+    [Collection("Gpu")]   // the core's GPU provider is one for the whole process: the tests that set it run one after another
     public class GpuAirTests
     {
         private static GpuComputeDevice? Device() =>

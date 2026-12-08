@@ -8,6 +8,7 @@ using System.Reflection;
 using System.Text.Json.Nodes;
 using RobotTwin.CoreSim.Analog;
 using RobotTwin.CoreSim.Fmi;
+using RobotTwin.CoreSim.IPC;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Sandbox;
 using RobotTwin.CoreSim.Sdk;
@@ -38,6 +39,7 @@ namespace RobotTwin.CoreSim.Sdk.Scripting
         public static double MemoryLimitMb { get; set; } = 1024;
 
         private readonly Process _process;
+        private readonly LineReader _answers;
         private IntPtr _job;
         private bool _dead;
         private int _next;
@@ -60,6 +62,7 @@ namespace RobotTwin.CoreSim.Sdk.Scripting
 
             _process = Process.Start(start) ?? throw new InvalidOperationException("the script host did not start");
             _job = SandboxSecurity.Confine(_process, MemoryLimitMb);
+            _answers = new LineReader(_process.StandardOutput, "Script sandbox " + _process.Id);
             _process.ErrorDataReceived += (_, e) =>
             {
                 if (e.Data is { Length: > 0 } line) lock (Messages) Messages.Add(line);
@@ -123,14 +126,14 @@ namespace RobotTwin.CoreSim.Sdk.Scripting
                 int limit = _warm ? TimeoutMs : Math.Max(TimeoutMs, StartTimeoutMs);
                 while (true)
                 {
-                    var read = _process.StandardOutput.ReadLineAsync();
-                    if (!read.Wait(Math.Max(1, limit - (int)watch.ElapsedMilliseconds)))
+                    // read on a thread of its own: a read finishing on the thread pool waited out the limit while the world's
+                    // physics kept the pool busy, and the script was stopped with its answer already in the pipe
+                    if (!_answers.TryRead(Math.Max(1, limit - (int)watch.ElapsedMilliseconds), out string? line))
                     {
                         Kill();
                         throw new ScriptSandboxException($"the script did not finish {request["hook"] ?? request["op"]} in {limit / 1000.0:0.#} s and its process was stopped");
                     }
 
-                    string? line = read.Result;
                     if (line == null)
                     {
                         _dead = true;

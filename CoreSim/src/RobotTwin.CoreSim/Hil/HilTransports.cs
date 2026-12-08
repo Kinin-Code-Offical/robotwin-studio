@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Net.Sockets;
+using RobotTwin.CoreSim.IPC;
 
 namespace RobotTwin.CoreSim.Hil
 {
@@ -80,14 +81,7 @@ namespace RobotTwin.CoreSim.Hil
 
         public TcpHilTransport(string host, int port, int timeoutMs = 2000)
         {
-            _client = new TcpClient { NoDelay = true };
-            var connect = _client.ConnectAsync(host, port);
-            if (!connect.Wait(timeoutMs) || !_client.Connected)
-            {
-                _client.Dispose();
-                throw new TimeoutException(host + ":" + port + " did not answer in " + timeoutMs + " ms");
-            }
-
+            _client = PoolFree.Connect(host, port, timeoutMs);   // off the thread pool, which a running world can keep busy
             _stream = _client.GetStream();
             Describe = host + ":" + port;
         }

@@ -14,6 +14,7 @@ namespace RobotWin.Studio.Tests
     /// CPU's distance, and every hit point within 1 µm of the CPU's surface (a ray nearly tangent to a sphere moves its hit far
     /// along itself for a tiny change across it: there the distance itself is ill-conditioned, the surface is not).
     /// </summary>
+    [Collection("Gpu")]   // the core's GPU provider is one for the whole process: the tests that set it run one after another
     public class GpuRayTests
     {
         private static GpuComputeDevice? Device() =>
