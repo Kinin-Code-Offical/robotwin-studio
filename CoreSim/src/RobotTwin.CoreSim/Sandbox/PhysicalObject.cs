@@ -33,8 +33,13 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Its solid in the rigid solver; null for one that has none (an empty, a light).</summary>
         public SceneBody? Body { get; }
 
-        /// <summary>Its material's name as the world gives it (a project material by its own name).</summary>
-        public string Material => Source.Material ?? string.Empty;
+        /// <summary>
+        /// Its one material: the name the world gives it and every table's reading of it (contact surface, structure and heat,
+        /// conductivity, loss), read here rather than by each subsystem from the name.
+        /// </summary>
+        public ObjectMaterial Material => _material != null && _material.Name == (Source.Material ?? string.Empty) ? _material : _material = new ObjectMaterial(Source.Material);
+
+        private ObjectMaterial? _material;
 
         /// <summary>Its material's structural and thermal properties at its temperature; null for one without a heat node.</summary>
         public StructuralMaterial? Structure => _structure();

@@ -44,7 +44,7 @@ namespace RobotTwin.CoreSim.Sandbox
     {
         /// <summary>The material table's contact between two world materials (what an unset pair value falls back to).</summary>
         public static ContactProperties TablePair(string a, string b) =>
-            Mechanics.Materials.Pair(MaterialOf(new WorldObject { Material = a }), MaterialOf(new WorldObject { Material = b }));
+            Mechanics.Materials.Pair(ObjectMaterial.SurfaceOf(a), ObjectMaterial.SurfaceOf(b));
 
         /// <summary>[surtunme-ayrinti] The world's own contact pairs into the scene.</summary>
         private void ApplyFrictionPairs(WorldDocument world)
@@ -54,7 +54,7 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var fp in world.FrictionPairs)
             {
                 if (string.IsNullOrWhiteSpace(fp.A) || string.IsNullOrWhiteSpace(fp.B)) continue;
-                string a = MaterialOf(new WorldObject { Material = fp.A }), b = MaterialOf(new WorldObject { Material = fp.B });   // the world's names as its bodies take them
+                string a = ObjectMaterial.SurfaceOf(fp.A), b = ObjectMaterial.SurfaceOf(fp.B);   // the world's names as its bodies take them
                 Scene.SetPair(a, b, fp.Over(Mechanics.Materials.Pair(a, b)));
             }
         }

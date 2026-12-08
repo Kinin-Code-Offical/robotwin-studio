@@ -383,7 +383,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 var joint = Scene.AddJoint(JointKind.Hinge, a, b, anchor, axis, o.Id + ":bölge" + (k + 1));
                 joint.HardPoint = true;   // the band's material: it bends, it does not open
                 joint.CollideConnected = true;   // the pieces meet when it folds far enough
-                var mat = StructuralMaterial.For(string.IsNullOrWhiteSpace(band.Region.Material) ? PhysicsMaterialOf(o) : band.Region.Material);
+                var mat = string.IsNullOrWhiteSpace(band.Region.Material) ? MaterialOf(o).Structure() : StructuralMaterial.For(band.Region.Material);
                 var hinge = new LivingHinge(joint, double.NaN, band.Thickness, band.Length, band.Width, mat);   // not at a cut along an axis: at_m null
                 joint.SpringStiffness = hinge.Stiffness;
 

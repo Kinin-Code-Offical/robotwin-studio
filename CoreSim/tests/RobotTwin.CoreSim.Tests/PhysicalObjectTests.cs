@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using RobotTwin.CoreSim.Analog;
 using RobotTwin.CoreSim.Analog.Devices;
+using RobotTwin.CoreSim.Analysis.Fem;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Sandbox;
 using Xunit;
@@ -55,6 +56,39 @@ namespace RobotTwin.CoreSim.Tests
             Assert.NotNull(model);
             Assert.Equal(p.ObjectOf(res.Id)!.Temperature, model!.AmbientOverride);
             Assert.Equal(p.PhysicalObjects.Count, p.PhysicalObjects.Select(o => o.Id).Distinct().Count());
+        }
+
+        /// <summary>
+        /// [hf-ortak-nesne] An object's material is one record every table reads: its contact surface the material table's
+        /// (Turkish and English names alike, MDF as wood, a name the table does not know as PLA), its structure the structural
+        /// table's, its conductivity the eddy-current table's (annealed copper 5.8e7 S/m, 100 % IACS; steel and rubber none
+        /// there), and the body the solver moves touches with that surface.
+        /// </summary>
+        [Fact]
+        public void AnObjectsMaterialIsOneRecordEveryTableReads()
+        {
+            var w = new WorldDocument();
+            var cases = new (string Name, string Surface, double Sigma)[]
+            {
+                ("ÇELİK", "steel", 0), ("BAKIR", "copper", 5.8e7), ("KAUÇUK", "rubber", 0), ("MDF", "wood", 0),
+                ("steel", "steel", 0), ("unobtainium", "pla", 0),
+            };
+            var ids = cases.Select((c, i) => w.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { X = i * 0.1, Z = 0.02 }, c.Name).Id).ToArray();
+            var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null);
+            for (int i = 0; i < cases.Length; i++)
+            {
+                var (name, surface, sigma) = cases[i];
+                var m = p.ObjectOf(ids[i])!.Material;
+                _out.WriteLine($"{name}: surface {m.Surface}, E {m.Structure().E:E3} Pa, ρ {m.Structure().Density} kg/m³, σ {m.Conductivity:E2} S/m, η {m.LossFactor}");
+                Assert.Equal(name, m.Name);
+                Assert.Equal(surface, m.Surface);
+                Assert.Equal(surface, p.ObjectOf(ids[i])!.Body!.Material);
+                Assert.Equal(StructuralMaterial.For(name).E, m.Structure().E);
+                Assert.Equal(StructuralMaterial.For(name).Density, m.Structure().Density);
+                Assert.Equal(StructuralMaterial.LossFactorOf(name), m.LossFactor);
+                Assert.Equal(sigma, m.Conductivity);
+                Assert.False(ReferenceEquals(m.Structure(), m.Structure()));   // each reader its own copy, as before
+            }
         }
     }
 }

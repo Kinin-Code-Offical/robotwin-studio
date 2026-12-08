@@ -158,7 +158,7 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 if (it.Body == null) continue;
                 var o = it.Object;
-                var mat = StructuralMaterial.For(o.Kind == WorldObjectKind.Board ? "FR4" : o.Material);
+                var mat = o.Kind == WorldObjectKind.Board ? StructuralMaterial.For("FR4") : MaterialOf(o).Structure();
                 mat.Emissivity = SurfaceFinish.EmissivityOf(o, mat.Emissivity);   // [surface] polished, anodised, painted…
                 // [shared] the whole part: a flexible body's pieces and a shell's walls hold heat and lose it with its body (a
                 // flexible bar used to be only its first piece here, and cooled 11 % faster than the same rigid bar)

@@ -34,8 +34,6 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>The world's cloths.</summary>
         public IEnumerable<ClothSheet> Cloths => _cloths.Values;
 
-        private static bool IsFabric(string? material) => Materials.Canonical(material) == "fabric";
-
         private void BuildCloths()
         {
             foreach (var (o, g) in _clothPending)
@@ -58,11 +56,11 @@ namespace RobotTwin.CoreSim.Sandbox
                     return origin + q.Rotate(local);
                 }
 
-                var cloth = new ClothSheet(o.Id, nu, nv, lu, lv, t, sheet, At, IsFabric(o.Material) ? "fabric" : Materials.Canonical(o.Material), yieldMoment, hardening,
+                var cloth = new ClothSheet(o.Id, nu, nv, lu, lv, t, sheet, At, MaterialOf(o).IsFabric ? "fabric" : Materials.Canonical(o.Material), yieldMoment, hardening,
                     o.Parameters.TryGetValue("cloth.seam", out var seam) && double.TryParse(seam, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double sv) ? (int)Math.Round(sv * (nu - 1)) : -1)
                 {
                     // [kumas-muhendislik] a fabric tears at its strip strength when given one; a film, paper or plastic sheet at its material's
-                    Strength = IsFabric(o.Material) ? Param(o, "cloth.strength", 0) : Param(o, "cloth.strength", StructuralMaterial.For(o.Material).Ultimate * t),
+                    Strength = MaterialOf(o).IsFabric ? Param(o, "cloth.strength", 0) : Param(o, "cloth.strength", MaterialOf(o).Structure().Ultimate * t),
                     SeamEfficiency = Param(o, "cloth.seam_efficiency", 0.8)
                 };
                 if (o.IsStatic)
@@ -78,14 +76,14 @@ namespace RobotTwin.CoreSim.Sandbox
         private static (SheetStiffness Sheet, double Yield, double Hardening) SheetOf(WorldObject o, double t, double area)
         {
             double mass = o.MassKg is double m && m > 0 ? m : double.NaN;
-            if (IsFabric(o.Material))
+            if (MaterialOf(o).IsFabric)
             {
                 double areal = double.IsNaN(mass) ? 0.15 : mass / area;
                 double stretch = Param(o, "cloth.stretch", 5000), bend = Param(o, "cloth.bend", 1e-4);
                 return (new SheetStiffness(stretch, stretch, Param(o, "cloth.shear", 50), bend, bend, areal), 0, 0);
             }
 
-            var mat = StructuralMaterial.For(o.Material);
+            var mat = MaterialOf(o).Structure();
             double nu = Math.Max(0, Math.Min(0.49, mat.Nu));
             double e = mat.E, sheetAreal = double.IsNaN(mass) ? mat.Density * t : mass / area;
             double st = Param(o, "cloth.stretch", e * t), sh = Param(o, "cloth.shear", e / (2 * (1 + nu)) * t), bd = Param(o, "cloth.bend", e * t * t * t / (12 * (1 - nu * nu)));

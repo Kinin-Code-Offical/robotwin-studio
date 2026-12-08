@@ -122,14 +122,14 @@ namespace RobotTwin.CoreSim.Sandbox
         private void AddFlexPlate(Item it, double mass, string material, FlexPlate p)
         {
             var o = it.Object;
-            var mat = StructuralMaterial.For(o.Material);
+            var mat = MaterialOf(o).Structure();
             double e = mat.E, nu = Math.Max(0, Math.Min(0.49, mat.Nu)), h = p.Wall, cu = p.CellU, cv = p.CellV;
             double d = e * h * h * h / (12 * (1 - nu * nu));
             double c2 = cu * cu / (cu * cu + cv * cv), s2 = 1 - c2;
             double kd = nu * d / (4 * c2 * s2);                     // each diagonal family's energy coefficient
             double kU = d / 2 - 2 * c2 * c2 * kd, kV = d / 2 - 2 * s2 * s2 * kd;
             double tw = Math.Max(0, d * (1 - 3 * nu) / 2);          // each side's twist
-            double zeta = Math.Max(0, Math.Min(1, Param(o, FlexDampingKey, StructuralMaterial.LossFactorOf(o.Material) / 2)));   // [d2-9] its material's
+            double zeta = Math.Max(0, Math.Min(1, Param(o, FlexDampingKey, MaterialOf(o).LossFactor / 2)));   // [d2-9] its material's
             double rhoH = mass / (p.Lu * p.Lv);
             // stiffness-proportional damping tuned at the cantilever plate's first mode (λ² ≈ 3.5 on the long side)
             double w1 = 3.5 / (p.Lu * p.Lu) * Math.Sqrt(d / Math.Max(1e-12, rhoH));

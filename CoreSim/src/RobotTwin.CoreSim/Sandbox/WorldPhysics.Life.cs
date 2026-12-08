@@ -450,7 +450,7 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             Analysis.Fem.StructuralMaterial Of(string? id) =>
-                Analysis.Fem.StructuralMaterial.For(id != null && _items.TryGetValue(id, out var it) ? it.Object.Material : "ÇELİK");
+                id != null && _items.TryGetValue(id, out var it) ? MaterialOf(it.Object).Structure() : Analysis.Fem.StructuralMaterial.For("ÇELİK");
             var ma = Of(j.ObjectA);
             var mb = b != null ? Of(j.ObjectB) : ma;
             var soft = ma.Yield <= mb.Yield ? ma : mb;
@@ -477,7 +477,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private void KeepGearLife(string coupling, WorldObject gear, DrivePartSpec spec, bool sideA) =>
             _gearLives.Add(new GearToothLife(coupling, gear.Id, gear.Name, spec.Teeth, spec.Module, Math.Max(1e-4, spec.Length),
-                Analysis.Fem.StructuralMaterial.For(gear.Material), sideA));
+                MaterialOf(gear).Structure(), sideA));
 
         /// <summary>[rulman-asinma] The rolling bearings with catalogue ratings that the world's shafts turn in, and how much of their life they used.</summary>
         public IReadOnlyList<BearingLife> BearingLives => _bearingLives;

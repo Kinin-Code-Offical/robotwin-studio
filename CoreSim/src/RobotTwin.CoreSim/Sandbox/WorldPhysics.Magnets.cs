@@ -49,7 +49,7 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 var o = it.Object;
                 if (it.Body == null) continue;
-                if (string.Equals(MaterialOf(o), "steel", StringComparison.Ordinal) || o.Parameters.ContainsKey(MagnetKey)) (_steel ??= new List<Item>()).Add(it);
+                if (string.Equals(MaterialOf(o).Surface, "steel", StringComparison.Ordinal) || o.Parameters.ContainsKey(MagnetKey)) (_steel ??= new List<Item>()).Add(it);
                 var (hx, hy, hz) = LocalHalfSizes(it);
                 // a round part's own radius; a block's face as a disc of its area
                 double faceRadius = it.Body.Shape.Kind == ShapeKind.Cylinder ? it.Body.Shape.Radius : Math.Sqrt(4 * hx * hy / Math.PI);

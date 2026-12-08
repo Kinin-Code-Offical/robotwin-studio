@@ -280,7 +280,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 var face = new Vec3(axis.X * o.SizeX / 2, axis.Y * (o.Shape == "cylinder" ? o.SizeX : o.SizeY) / 2, hz / 2 + axis.Z * hz / 2);
 
                 // Thin-wall hoop stress σ = p·r/t (σ = p·r/2t for a sphere) at the wall material's strength.
-                var mat = StructuralMaterial.For(o.Material);
+                var mat = MaterialOf(o).Structure();
                 double burst = Num(o, "burst", 0) > 0 ? Num(o, "burst", 0) * 1e5 : mat.Yield * wall / rIn * (o.Shape == "sphere" ? 2 : 1);
 
                 double throat = Num(o, "nozzle", 0) / 1000, exit = Math.Max(throat, Num(o, "nozzle.exit", 0) / 1000);

@@ -87,8 +87,8 @@ namespace RobotTwin.CoreSim.Sandbox
             var ga = Gear(world, wa, c.SizeA);
             var gb = Gear(world, wb, c.SizeB);
             if (ga == null || gb == null || DriveParts.Of(ga) is not { } sa || DriveParts.Of(gb) is not { } sb || !(sa.Module > 0)) return;
-            var ma = Analysis.Fem.StructuralMaterial.For(ga.Material);
-            var mb = Analysis.Fem.StructuralMaterial.For(gb.Material);
+            var ma = MaterialOf(ga).Structure();
+            var mb = MaterialOf(gb).Structure();
             bool aFirst = sa.Teeth <= sb.Teeth;
             _gearPairs[c.Id] = new GearPair
             {

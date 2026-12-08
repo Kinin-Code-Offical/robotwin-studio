@@ -136,7 +136,7 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var it in _items.Values)
             {
                 if (FlexStateOf(it.Object.Id) is not { } f || !(f.EquivalentStress > 0)) continue;
-                var mat = Analysis.Fem.StructuralMaterial.For(it.Object.Material);
+                var mat = MaterialOf(it.Object).Structure();
                 double strain = f.EquivalentStress / Math.Max(1, mat.E);
                 Range("strain:" + it.Object.Id, strain, SmallStrain, true,
                     $"{it.Object.Name} %{(strain * 100).ToString("0.0", tr)} şekil değiştiriyor: esnek gövde küçük şekil değiştirme (%5'e kadar) varsayar",

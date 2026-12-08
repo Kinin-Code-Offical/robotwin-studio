@@ -141,7 +141,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var size = FlexSize(o);
             int axis = LongestAxis(size);
             double t = HingeThickness(o, size), l = HingeLength(o, size), w = Get(size, HingeSides(size, axis).Wide);
-            var m = StructuralMaterial.For(PhysicsMaterialOf(o));
+            var m = MaterialOf(o).Structure();
             return (t, l, w, m.E * w * t * t * t / (12 * l), 2 * l * (m.Yield / m.E) / t, 2 * l * m.Elongation / t);
         }
 
@@ -228,7 +228,7 @@ namespace RobotTwin.CoreSim.Sandbox
             double t = HingeThickness(o, size), band = HingeLength(o, size), full = Get(size, thin), width = Get(size, wide);
             int face = HingeFace(o);
             double zeta = Math.Max(0, Math.Min(1, Param(o, HingeDampingKey, 0.02)));
-            var mat = StructuralMaterial.For(PhysicsMaterialOf(o));
+            var mat = MaterialOf(o).Structure();
             var centre = it.Centre - Along(axis, (solidStart[0] + solidEnd[0]) / 2);
             var q = SaneTurn(o);
             var place = SanePlace(o);

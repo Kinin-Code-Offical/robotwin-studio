@@ -39,7 +39,7 @@ namespace RobotTwin.CoreSim.Sandbox
             if (def == null) return false;
             var size = TerrainProps.SizeOf(o.Parameters, def);
             var q = o.Pose.Orientation;
-            string material = MaterialOf(o);
+            string material = MaterialOf(o).Surface;
             int k = 0;
             foreach (var c in TerrainProps.Colliders(def.Id, size, WorldBuilding.SeedOf(o)))
             {

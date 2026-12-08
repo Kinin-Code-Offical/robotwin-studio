@@ -259,21 +259,8 @@ namespace RobotTwin.CoreSim.Sandbox
             }
         }
 
-        private static string MaterialOf(WorldObject o) => (Analysis.Fem.UserMaterials.BaseOf(o.Material) ?? string.Empty).ToUpperInvariant() switch   // [malzeme-editor] a project material as its base
-        {
-            "KAUÇUK" or "KAUCUK" => "rubber",
-            "AHŞAP" or "AHSAP" or "MDF" or "KONTRPLAK" => "wood",
-            "ALÜMİNYUM" or "ALUMINYUM" => "aluminium",
-            "ÇELİK" or "CELIK" => "steel",
-            "ABS" => "abs",
-            "PETG" => "petg",
-            "FR4" => "fr4",
-            "CAM" or "GLASS" => "glass",
-            "AKRİLİK" or "AKRILIK" => "acrylic",
-            // Any other name the material table knows ("rubber", "kağıt", "steel" from the API or an import) is that
-            // material; it used to become PLA, with PLA's friction, density and reflectance.
-            _ => Materials.IsKnown(o.Material) ? Materials.Canonical(o.Material) : "pla"
-        };
+        /// <summary>[hf-ortak-nesne] An object's one material, every table's reading of it in one place (Sandbox/ObjectMaterial.cs).</summary>
+        private static ObjectMaterial MaterialOf(WorldObject o) => new ObjectMaterial(o.Material);
 
         private void AddObject(WorldObject o, WorldBodyGeometry g)
         {
@@ -283,7 +270,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var centre = (g.Min + g.Max) * 0.5;
             if (!Finite(centre)) centre = Vec3.Zero;
             double mass = SaneMass(o, size, g.MassKg);
-            string material = MaterialOf(o);
+            string material = MaterialOf(o).Surface;
             var it = new Item { Object = o, Centre = centre, StandIn = g.Assumed, SpecificHeat = g.SpecificHeat };
             var regions = RegionsFor(o, g);   // [mesh-bolge]
             SceneBody body;
