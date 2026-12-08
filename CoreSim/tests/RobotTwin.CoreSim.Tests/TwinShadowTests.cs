@@ -267,10 +267,15 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True((int)shadowed["shadow"]!["pixels"]! > 50);
             Assert.NotEqual((string)plain["data"]!, (string)shadowed["data"]!);
 
-            // the real robot comes back to the world's pose
-            double simElbow = (double)elbow["sim"]!;
-            server.Send(Joints(simElbow));
-            st = StepUntil(x => !(bool)x["diverged"]!);
+            // the real robot comes back to the world's pose: the world's elbow as it is now, sent again while the world steps on
+            // (on a loaded runner the message came late and the elbow had moved past the threshold from where it was first read)
+            st = StepUntil(x =>
+            {
+                if (!(bool)x["diverged"]!) return true;
+                var now = ((JsonArray)x["joints"]!).First(j => (string)j!["name"]! == "j3_elbow")!;
+                server.Send(Joints((double)now["sim"]!));
+                return false;
+            });
             Assert.False((bool)st["diverged"]!);
             events = (JsonArray)Ok(s, "events.poll", "{}");
             Assert.Contains(events, e => (string?)e!["code"] == EventCodes.TwinBack);

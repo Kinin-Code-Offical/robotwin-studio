@@ -148,6 +148,28 @@ namespace RobotTwin.CoreSim.Analysis
                 // [replay] the live run's controller reports and interventions, at the times they were made
                 var replay = s.Inputs is { Count: > 0 } journal ? new RobotTwin.CoreSim.Automation.InputReplay(journal) : null;
                 replay?.Start(runner);
+                if (resume == null && s.StartAt > 0)
+                {
+                    // [kayit-buradan] the run before the record's start: stepped with its inputs, not recorded; what happened
+                    // there (its serial output, its events) is let go, the world arrives where the live one was
+                    var source = (IProbeSource)runner;
+                    int lead = (int)Math.Round(s.StartAt / dt);
+                    for (int k = 0; k < lead && !runner.Halted; k++)
+                    {
+                        if (cancel.IsCancellationRequested)
+                        {
+                            result.Cancelled = true;
+                            break;
+                        }
+
+                        if (replay != null) replay.Step(runner, dt);
+                        else runner.Step(dt);
+                        source.TakeSerial();
+                        source.TakeEvents();
+                        if ((k & 15) == 0) progress?.Invoke("Kayda kadar", (double)k / Math.Max(1, lead));
+                    }
+                }
+
                 if (resume == null)
                 {
                     probe.Sample();
@@ -582,6 +604,21 @@ namespace RobotTwin.CoreSim.Analysis
                 ShapeKind.Sphere => new Vec3(shape.Radius, shape.Radius, shape.Radius),
                 _ => solid.Bounds.Size * 0.5
             };
+            // A propeller is a spinning disc to the physics; as a structure it is its blades. Solved as the disc it stood in
+            // the render as a solid blue disc (and a disc is far stiffer than two blades): a slender bar across the hub, a
+            // blade's length either side, its mean chord from the blade area ratio (a small fixed-pitch prop's 0.10 where its
+            // spec gives none), a plastic blade's thickness (12 %).
+            if (shape.Kind == ShapeKind.Cylinder && ReadyParts.Of(o) is { Kind: ReadyPartKind.Propeller } prop && prop.Diameter > 0)
+            {
+                double r = prop.Diameter / 2;
+                double area = prop.AreaRatio > 0 ? prop.AreaRatio : 0.10;
+                double chord = Math.Max(0.004, area * Math.PI * r / Math.Max(2, prop.Blades));
+                var half = new Vec3(r, chord / 2, Math.Max(0.0012, 0.12 * chord) / 2);
+                solid = Solid.Box(half * -1, half);
+                kind = "box";
+                size = half;
+            }
+
             return new PartGeometry
             {
                 ObjectId = o.Id,

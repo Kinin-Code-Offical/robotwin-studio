@@ -45,12 +45,13 @@ namespace RobotWin.Studio.Pages
         {
             if (!_recording)
             {
-                // A render recomputes the run from its start, so a recording always starts the world fresh.
-                if (_session.State != SimState.Stopped) StopSimulation();
-                Run();
+                // [kayit-buradan] a running world is recorded from where it is: it goes on, and the render later steps from its
+                // start to here unrecorded, with the inputs journalled since the run began; a stopped world starts now
+                if (_session.State == SimState.Stopped) Run();
+                else if (_session.State == SimState.Paused) _session.Resume();
                 _recording = _session.State != SimState.Stopped;
                 _recordStart = _session.Time;
-                if (_recording) _session.BeginJournal();   // [replay] controller reports and interventions, time-stamped
+                if (_recording && _session.Journal == null) _session.BeginJournal();   // [replay] controller reports and interventions, time-stamped
                 if (_recording) _liveRecording = new RobotTwin.CoreSim.Analysis.Recording.LiveRecorder(_session);   // [unified-timeline] no render needed for it
                 if (_recording) Shell.Workspace.Current.Status = "Kayıt alınıyor";
             }
@@ -63,18 +64,18 @@ namespace RobotWin.Studio.Pages
                 var live = _liveRecording?.Finish();
                 _liveRecording = null;
                 StopSimulation();
-                OpenRender(Math.Max(0.05, end - _recordStart), autoStart: true, inputs, live);
+                OpenRender(Math.Max(0.05, end - _recordStart), autoStart: true, inputs, live, _recordStart);
             }
 
             RecordButton.IsChecked = _recording;
             RecordText.Text = _recording ? "Kaydı bitir" : "Kayıt";
-            RecordButton.ToolTip = RobotWin.Studio.Shell.Lang.T(_recording ? "Kaydı bitir (Ctrl+R)" : "Kayıt al: dünyayı baştan çalıştırır; durdurunca bu süre render modunda tam fizikle yeniden hesaplanır ve video gibi oynatılır (Ctrl+R)");
+            RecordButton.ToolTip = RobotWin.Studio.Shell.Lang.T(_recording ? "Kaydı bitir (Ctrl+R)" : "Kayıt al (Ctrl+R)");
         }
 
         /// <summary>Opens the render window on a private copy of the world (later edits do not affect it).</summary>
         /// <param name="live">[unified-timeline] The run's own recording: shown at once, while the render recomputes it.</param>
         public RenderWindow? OpenRender(double duration = 2, bool autoStart = false, RobotTwin.CoreSim.Automation.InputJournal? inputs = null,
-            RobotTwin.CoreSim.Analysis.AnalysisResult? live = null)
+            RobotTwin.CoreSim.Analysis.AnalysisResult? live = null, double startAt = 0)
         {
             var world = World;
             if (world == null)
@@ -104,7 +105,7 @@ namespace RobotWin.Studio.Pages
             // The cables' pin positions go along too: the render lays, settles and pulls the same physical ropes as the live world.
             var geometry = new CapturedGeometry(copy, o => Scene.GeometryOf(world.Find(o.Id) ?? o), c => Scene.CableLength(world.Cables.FirstOrDefault(x => x.Id == c.Id) ?? c),
                 c => Scene.CablePinsOf(world.Cables.FirstOrDefault(x => x.Id == c.Id) ?? c));
-            var w = new RenderWindow(copy, geometry, duration, Scene.Library, Scene.MassOf) { Owner = Window.GetWindow(this), Inputs = inputs, WorldPath = Shell.Workspace.Current.FilePath };
+            var w = new RenderWindow(copy, geometry, duration, Scene.Library, Scene.MassOf) { Owner = Window.GetWindow(this), Inputs = inputs, StartAt = startAt, WorldPath = Shell.Workspace.Current.FilePath };
             w.Show();
             if (live != null) w.ShowLive(live);
             if (autoStart) w.ShowChoice();   // [r-yukleme] what to render is asked first, the recorded run playing behind

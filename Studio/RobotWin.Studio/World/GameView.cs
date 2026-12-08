@@ -45,8 +45,10 @@ namespace RobotWin.Studio.World
         private long _shownFrame = -1;
         private int _generation = -1;
         private Point3D _chasePos = new Point3D(-1, -1, 0.6);
+        private bool _chaseSet;   // the chase camera is behind its part (else the next frame puts it there at once)
         private Point3D _chaseLook;
         private DateTime _lastTick = DateTime.Now;
+        private double _lastSimTime = double.NaN;   // [gif] the run's time at the last frame: the chase eases by the world's time
         private double _fps;
         private int _frames;
         private DateTime _fpsStart = DateTime.Now;
@@ -88,6 +90,7 @@ namespace RobotWin.Studio.World
             _source.SelectionChanged += (_, _) =>
             {
                 _shownFrame = -1;
+                _chaseSet = false;
                 Layout();
             };
             _sensorMode.Click += (_, _) =>
@@ -258,6 +261,14 @@ namespace RobotWin.Studio.World
             var now = DateTime.Now;
             double dt = Math.Min(0.1, (now - _lastTick).TotalSeconds);
             _lastTick = now;
+            // [gif] the chase camera eases by the world's own time while it runs: a recorded picture steps the world a tenth of
+            // a second at once and then waits, and eased by the wall clock the camera was caught at another point of its
+            // catch-up in every picture (the plane jumped back and forth); stopped or paused by the user, it settles by the wall
+            // clock (a recording's world is paused and stepped picture by picture: the world's time there too)
+            bool stepped = Session != null && (Session.State == Simulation.SimState.Running || (Session.State == Simulation.SimState.Paused && Shell.Unattended.Active));
+            double runT = stepped ? Session!.Time : double.NaN;
+            double chaseDt = double.IsNaN(runT) ? dt : double.IsNaN(_lastSimTime) || runT < _lastSimTime ? 0 : Math.Min(0.1, runT - _lastSimTime);
+            _lastSimTime = runT;
             _frames++;
             if ((now - _fpsStart).TotalSeconds >= 0.5)
             {
@@ -325,7 +336,7 @@ namespace RobotWin.Studio.World
             }
             else
             {
-                Chase(items, world, src?.Top == true, dt);
+                Chase(items, world, src?.Top == true, chaseDt);
             }
 
             double t = Session?.Time ?? 0;
@@ -416,7 +427,8 @@ namespace RobotWin.Studio.World
             if (fwd.Length < 1e-6) fwd = new Vector3D(1, 0, 0);
             fwd.Normalize();
             var desired = top ? pos + new Vector3D(-0.001, 0, 1.2 * scale) : pos - fwd * (0.45 * scale) + new Vector3D(0, 0, 0.22 * scale);
-            double k = 1 - Math.Exp(-dt * 4);
+            double k = _chaseSet ? 1 - Math.Exp(-dt * 4) : 1;   // first: straight behind it, not swooping in from a corner
+            _chaseSet = true;
             _chasePos = new Point3D(_chasePos.X + (desired.X - _chasePos.X) * k, _chasePos.Y + (desired.Y - _chasePos.Y) * k, _chasePos.Z + (desired.Z - _chasePos.Z) * k);
             var look = top ? pos : pos + fwd * (0.15 * scale);
             _chaseLook = new Point3D(_chaseLook.X + (look.X - _chaseLook.X) * k, _chaseLook.Y + (look.Y - _chaseLook.Y) * k, _chaseLook.Z + (look.Z - _chaseLook.Z) * k);

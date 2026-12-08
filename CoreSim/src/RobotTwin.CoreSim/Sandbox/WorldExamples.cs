@@ -409,7 +409,7 @@ void loop() {
         public static WorldDocument MotorGlider(PartLibrary lib, double batteryX = 0.073, double height = 1.6)
         {
             var w = new WorldDocument { Title = "Motorlu planör (İHA)" };
-            double z0 = height, podTop = z0 + 0.050, boomZ = z0 + 0.025;
+            double z0 = height, podTop = z0 + 0.052, boomZ = z0 + 0.025;   // the wing sits on the 2 mm hatch
             const double tailX = -0.50;
 
             // Long enough aft to hold the servos' own 8 cm leads and plugs; the boom and both pushrods pass a 16 mm hole
@@ -427,6 +427,13 @@ void loop() {
             pod.Parameters["hole.+x.size"] = "0.007";
             pod.Parameters["hole.+x.z"] = "0.0035";
             pod.Parameters["hole.+x.u"] = "0.0185";
+            // The hatch closing the pod under the wing, screwed onto the rim, as the PS5 plane's: the wiring stays inside
+            // (the pod stood open on top, its board and battery in the air stream)
+            var hatch = w.AddBody("box", 0.337, 0.045, 0.002, new WorldPose { X = 0.0315, Z = z0 + 0.050 }, "BALSA");
+            hatch.Name = "Kabin kapağı (balsa)";
+            hatch.MassKg = 0.0065;
+            hatch.Parameters["lid.of"] = pod.Id;
+            hatch.Parameters["screwed"] = "true";
             var boom = w.AddBody("cylinder", 0.008, 0.008, 0.50, new WorldPose { X = tailX - 0.04, Z = boomZ, Pitch = 90 }, "KARBON");
             boom.Name = "Kuyruk borusu (karbon Ø8)";
             boom.MassKg = 0.012;

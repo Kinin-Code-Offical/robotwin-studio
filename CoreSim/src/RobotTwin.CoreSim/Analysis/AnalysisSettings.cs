@@ -41,6 +41,12 @@ namespace RobotTwin.CoreSim.Analysis
         /// <summary>Simulated duration (s).</summary>
         public double Duration { get; set; } = 2.0;
 
+        /// <summary>
+        /// [kayit-buradan] The simulated time the record starts at (s): the run before it is stepped and not recorded, as a
+        /// live run recorded from where it was when Record was pressed. The record covers [StartAt, StartAt + Duration].
+        /// </summary>
+        public double StartAt { get; set; }
+
         /// <summary>Recorded samples per second.</summary>
         public double OutputRate { get; set; } = 500;
 
@@ -291,6 +297,7 @@ namespace RobotTwin.CoreSim.Analysis
             {
                 ["preset"] = Preset.ToString(),
                 ["duration"] = Duration,
+                ["start_at"] = StartAt,
                 ["output_rate"] = OutputRate,
                 ["accuracy"] = Accuracy.ToString(),
                 ["seed"] = Seed,
@@ -352,6 +359,7 @@ namespace RobotTwin.CoreSim.Analysis
             {
                 Preset = Enum.TryParse<AnalysisPreset>(S("preset"), out var p) ? p : AnalysisPreset.Custom,
                 Duration = D("duration", 2),
+                StartAt = Math.Max(0, D("start_at", 0)),
                 OutputRate = D("output_rate", 500),
                 Accuracy = Enum.TryParse<AccuracyPreset>(S("accuracy"), out var a) ? a : AccuracyPreset.Fine,
                 Seed = I("seed", 0),

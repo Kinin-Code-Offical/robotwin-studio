@@ -478,14 +478,19 @@ namespace RobotWin.Studio.Analysis
         /// <summary>[replay] Inputs of the recorded live run; the render feeds them back at their times.</summary>
         public RobotTwin.CoreSim.Automation.InputJournal? Inputs { get; set; }
 
+        /// <summary>[kayit-buradan] Where the recorded run's record starts (s): the render steps to it unrecorded.</summary>
+        public double StartAt { get; set; }
+
         private AnalysisSettings? ReadSettings()
         {
             if (!ReadNumbers(out double duration, out double stressFps, out double aeroSpeed, out double aeroDir, out double aeroElev)) return null;
-            var stress = _parts.Children.OfType<CheckBox>().Where(c => c.IsChecked == true).Select(c => (string)c.Tag).Take(12).ToList();
+            // every part ticked: the first 12 alone were taken, without a word (a drone's fourth propeller stood unsolved)
+            var stress = _parts.Children.OfType<CheckBox>().Where(c => c.IsChecked == true).Select(c => (string)c.Tag).ToList();
             return new AnalysisSettings
             {
                 Preset = AnalysisPreset.Custom,
                 Duration = duration,
+                StartAt = StartAt,
                 OutputRate = 200,
                 Accuracy = _accuracy.SelectedItem is ComboBoxItem { Tag: AccuracyPreset a } ? a : AccuracyPreset.Fine,
                 Firmware = true,

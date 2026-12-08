@@ -135,6 +135,7 @@ namespace RobotWin.Studio.Pages
                         return;
                     }
 
+                    _session.BeginJournal();   // [kayit-buradan] the inputs from the run's start: a recording begun later replays them
                     LogDriveReport();
                     NoteRunInputs();   // [d19-9] the values the run had to replace, in the problems list
 

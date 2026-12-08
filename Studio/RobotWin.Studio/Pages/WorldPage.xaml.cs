@@ -602,6 +602,8 @@ namespace RobotWin.Studio.Pages
                 Scene.PlumeTick();   // [gas]
             }
 
+            Scene.SnapFollow();   // [gif] the follow camera on its part in every recorded frame, not caught mid-way
+
             OnSimUpdated();
         }
 

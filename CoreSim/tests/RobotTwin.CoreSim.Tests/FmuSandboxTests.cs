@@ -84,6 +84,25 @@ namespace RobotTwin.CoreSim.Tests
         internal static string Host => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "RobotWin.Headless", "Release", "net10.0", "RobotWin.Headless.exe"));
 
         [SandboxFact]
+        public void AProfileWithoutALowFolderGetsOneLabelledLow()
+        {
+            // a CI runner's profile has no %LOCALAPPDATA%\Temp\Low: without one the sandboxes ran at the caller's level
+            if (!SandboxSecurity.Supported) return;
+            string dir = Path.Combine(Path.GetTempPath(), "rw-low-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                Assert.True(SandboxSecurity.MakeLowFolder(dir));
+                Assert.Equal(0x1000, SandboxSecurity.LabelLevel(dir));
+                Assert.True(SandboxSecurity.MakeLowFolder(dir));   // again on one that is there
+                Assert.NotNull(SandboxSecurity.LowTemp);
+            }
+            finally
+            {
+                if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            }
+        }
+
+        [SandboxFact]
         public void AnFmuInItsOwnProcessGivesWhatItGivesHere()
         {
             SandboxedFmuInstance.HostPath = Host;
@@ -97,7 +116,7 @@ namespace RobotTwin.CoreSim.Tests
             // [e-ayri-surec] its process at low integrity and in a job holding its memory
             Assert.Equal(0x1000, apart.IntegrityLevel);
             Assert.Equal(SandboxedFmuInstance.MemoryLimitMb, apart.JobMemoryLimitMb, 6);
-            Assert.Equal(0x2000, SandboxSecurity.IntegrityLevel(Process.GetCurrentProcess()));   // this one stays as it was
+            Assert.True(SandboxSecurity.IntegrityLevel(Process.GetCurrentProcess()) >= 0x2000);   // this one stays as it was (medium, high when elevated)
             here.Initialise(0);
             apart.Initialise(0);
             for (int k = 0; k < 50; k++)

@@ -100,17 +100,18 @@ namespace RobotTwin.CoreSim.Tests
             using var s = new ApiSession();
             Ok(s, "world.load", "{\"example\":\"empty\",\"world\":true}");
             Ok(s, "world.edit", "{\"ops\":[{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.05,0.05,0.05],\"name\":\"Kutu\",\"position\":[0,0,0.2]}]}");
-            string spec = Spec.Replace("\"duration\":0.2", "\"duration\":1.5");
+            // eight runs one after another, cancelled once two are done: at least two kept, never all of them, however fast the machine
+            string spec = Spec.Replace("\"duration\":0.2", "\"duration\":1.5").Replace("[9.81,5,3,1.62]", "[9.81,8,7,6,5,4,3,1.62]");
             string file = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "rw-checkpoint-" + Guid.NewGuid().ToString("N") + ".jsonl");
             try
             {
                 string path = JsonValue.Create(file)!.ToJsonString();
                 string id = (string)Ok(s, "experiment.start", "{\"spec\":" + spec + ",\"checkpoint\":" + path + "}")["experiment_id"]!;
-                for (int k = 0; k < 600 && (int)Ok(s, "experiment.status", "{\"experiment_id\":\"" + id + "\"}")["done"]! < 2; k++) Thread.Sleep(50);
+                for (int k = 0; k < 3000 && (int)Ok(s, "experiment.status", "{\"experiment_id\":\"" + id + "\"}")["done"]! < 2; k++) Thread.Sleep(10);
                 Ok(s, "experiment.cancel", "{\"experiment_id\":\"" + id + "\"}");
                 Ok(s, "experiment.status", "{\"experiment_id\":\"" + id + "\",\"wait_s\":30}");
                 int kept = System.IO.File.ReadAllLines(file).Length - 1;
-                Assert.InRange(kept, 2, 3);
+                Assert.InRange(kept, 2, 7);
 
                 var start = Ok(s, "experiment.start", "{\"spec\":" + spec + ",\"resume\":" + path + ",\"checkpoint\":" + path + "}");
                 Assert.Equal(kept, (int)start["resumed"]!);

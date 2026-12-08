@@ -19,14 +19,68 @@ namespace RobotTwin.CoreSim.Fmi
     {
         public static bool Supported => RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
 
-        /// <summary>The folder a low-integrity process may write to (its TEMP), or null where there is none.</summary>
+        /// <summary>
+        /// The folder a low-integrity process may write to (its TEMP), or null where there is none. A profile that has never
+        /// had one (a service account, a CI runner) gets it made and labelled low here: without it the sandboxes would run at
+        /// the caller's own level.
+        /// </summary>
         public static string? LowTemp
         {
             get
             {
                 if (!Supported) return null;
                 string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Temp", "Low");
-                return Directory.Exists(dir) ? dir : null;
+                return Directory.Exists(dir) || MakeLowFolder(dir) ? dir : null;
+            }
+        }
+
+        /// <summary>Makes a folder (if it is not there) that low-integrity processes may write to: its mandatory label set to low, inherited by what is made in it.</summary>
+        public static bool MakeLowFolder(string dir)
+        {
+            if (!Supported) return false;
+            bool made = !Directory.Exists(dir);
+            try
+            {
+                Directory.CreateDirectory(dir);
+                if (!ConvertStringSecurityDescriptorToSecurityDescriptorW("S:(ML;OICI;NW;;;LW)", 1, out var sd, IntPtr.Zero)) throw new IOException("the low label could not be made");
+                try
+                {
+                    if (!GetSecurityDescriptorSacl(sd, out bool present, out var sacl, out _) || !present) throw new IOException("the low label has no list");
+                    if (SetNamedSecurityInfoW(dir, SeFileObject, LabelSecurityInformation, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, sacl) != 0) throw new IOException("the folder could not be labelled low");
+                }
+                finally
+                {
+                    LocalFree(sd);
+                }
+
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                if (made)
+                    try { Directory.Delete(dir); }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+
+                return false;
+            }
+        }
+
+        /// <summary>A file or folder's mandatory label level (0x1000 low, 0x2000 medium …; 0x2000 when it has none, as Windows takes it); −1 where unknown.</summary>
+        public static int LabelLevel(string path)
+        {
+            if (!Supported || GetNamedSecurityInfoW(path, SeFileObject, LabelSecurityInformation, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, out var sacl, out var sd) != 0) return -1;
+            try
+            {
+                if (sacl == IntPtr.Zero || !GetAce(sacl, 0, out var ace)) return 0x2000;
+                // SYSTEM_MANDATORY_LABEL_ACE: header (4 bytes), mask (4), then the SID
+                var sid = ace + 8;
+                byte count = Marshal.ReadByte(GetSidSubAuthorityCount(sid));
+                return Marshal.ReadInt32(GetSidSubAuthority(sid, (uint)(count - 1)));
+            }
+            finally
+            {
+                LocalFree(sd);
             }
         }
 
@@ -141,6 +195,23 @@ namespace RobotTwin.CoreSim.Fmi
         private const int JobObjectExtendedLimitInformation = 9, TokenIntegrityLevel = 25;
         private const uint LimitProcessMemory = 0x100, LimitDieOnUnhandledException = 0x400, LimitKillOnJobClose = 0x2000;
         private const uint TokenQuery = 0x0008, TokenAdjustDefault = 0x0080, SeGroupIntegrity = 0x20;
+        private const int SeFileObject = 1;
+        private const uint LabelSecurityInformation = 0x10;
+
+        [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern bool ConvertStringSecurityDescriptorToSecurityDescriptorW(string sddl, uint revision, out IntPtr sd, IntPtr size);
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        private static extern bool GetSecurityDescriptorSacl(IntPtr sd, out bool present, out IntPtr sacl, out bool defaulted);
+
+        [DllImport("advapi32.dll", CharSet = CharSet.Unicode)]
+        private static extern uint SetNamedSecurityInfoW(string name, int type, uint info, IntPtr owner, IntPtr group, IntPtr dacl, IntPtr sacl);
+
+        [DllImport("advapi32.dll", CharSet = CharSet.Unicode)]
+        private static extern uint GetNamedSecurityInfoW(string name, int type, uint info, IntPtr owner, IntPtr group, IntPtr dacl, out IntPtr sacl, out IntPtr sd);
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        private static extern bool GetAce(IntPtr acl, uint index, out IntPtr ace);
 
         [StructLayout(LayoutKind.Sequential)]
         private struct JOBOBJECT_BASIC_LIMIT_INFORMATION

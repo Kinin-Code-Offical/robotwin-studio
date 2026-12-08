@@ -29,12 +29,19 @@ namespace RobotTwin.CoreSim.Sdk.Scripting
         /// <summary>How long one call may run before the process is stopped (an endless loop).</summary>
         public static int TimeoutMs { get; set; } = 5000;
 
+        /// <summary>
+        /// How long the calls may take until the process has answered its first script call: starting a .NET process, loading
+        /// the scripts' assembly and compiling their code takes seconds on a busy or slow machine, and that is no endless loop.
+        /// </summary>
+        public static int StartTimeoutMs { get; set; } = 60000;
+
         public static double MemoryLimitMb { get; set; } = 1024;
 
         private readonly Process _process;
         private IntPtr _job;
         private bool _dead;
         private int _next;
+        private bool _warm;
 
         public ScriptSandbox()
         {
@@ -113,13 +120,14 @@ namespace RobotTwin.CoreSim.Sdk.Scripting
                 _process.StandardInput.WriteLine(request.ToJsonString());
                 _process.StandardInput.Flush();
                 var watch = Stopwatch.StartNew();
+                int limit = _warm ? TimeoutMs : Math.Max(TimeoutMs, StartTimeoutMs);
                 while (true)
                 {
                     var read = _process.StandardOutput.ReadLineAsync();
-                    if (!read.Wait(Math.Max(1, TimeoutMs - (int)watch.ElapsedMilliseconds)))
+                    if (!read.Wait(Math.Max(1, limit - (int)watch.ElapsedMilliseconds)))
                     {
                         Kill();
-                        throw new ScriptSandboxException($"the script did not finish {request["hook"] ?? request["op"]} in {TimeoutMs / 1000.0:0.#} s and its process was stopped");
+                        throw new ScriptSandboxException($"the script did not finish {request["hook"] ?? request["op"]} in {limit / 1000.0:0.#} s and its process was stopped");
                     }
 
                     string? line = read.Result;
@@ -142,6 +150,7 @@ namespace RobotTwin.CoreSim.Sdk.Scripting
                     }
 
                     if ((bool?)msg["ok"] != true && msg["fatal"] is JsonValue f) throw new ScriptSandboxException((string)f!);
+                    if ((string?)request["op"] == "run") _warm = true;
                     return msg;
                 }
             }

@@ -825,6 +825,22 @@ namespace RobotWin.Studio.World
             UpdateCamera();
         }
 
+        /// <summary>
+        /// [gif] The follow camera put on its part at once (a recorded frame): eased frame by frame, it was caught at a
+        /// different point of its catch-up in each picture taken a tenth of a second apart, and a flying plane jumped back
+        /// and forth between the guide's frames.
+        /// </summary>
+        public void SnapFollow()
+        {
+            if (!Follow) return;
+            UpdateKinematics();
+            var id = Selected ?? World?.Objects.FirstOrDefault(o => !o.IsStatic)?.Id;
+            if (id == null || !_items.TryGetValue(id, out var it)) return;
+            var c = it.Current.Transform(new Point3D(0, 0, 0));
+            _target = new Point3D(c.X, c.Y, c.Z + 0.02);
+            UpdateCamera();
+        }
+
         /// <summary>[hierarchy] Where the view looks (Unity's Move To View puts a part here).</summary>
         public Point3D ViewTarget => _target;
 

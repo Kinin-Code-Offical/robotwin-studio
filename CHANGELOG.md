@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The guide's flight pictures no longer shake:** a recorded picture steps the world a tenth of a second and then waits, and the follow and chase cameras eased by the wall clock were caught at a different point of their catch-up in each picture. The follow camera is put on its part for each recorded picture, the chase camera eases by the world's own time, and it starts behind its part instead of swooping in from a corner.
+- **Every part ticked for stress is solved:** the render took the first 12 alone without a word, so a drone's fourth propeller stood unsolved beside the other three.
+- **A propeller's stress is its blades':** the strength analysis took a part's physics shape as its solid, and a propeller's is the disc it sweeps, so a solved propeller stood in the render as a solid blue disc beside unsolved ones drawn as blades. It is now a slender bar across the hub: a blade's length either side, its mean chord from the blade area ratio, 12 % thick.
+- **The motor glider's pod has its hatch:** the balsa pod stood open on top with its board and battery in the air; a 2 mm balsa hatch screwed onto its rim closes it as the PS5 plane's does, and the wing sits on it.
+- **Record starts where the world is:** pressing Record in a running world no longer stops it and starts it again; the recording starts from that moment. The inputs are journalled from every run's start, and the render steps from the start to that moment unrecorded with them (`start_at` in the analysis settings), then records from there.
 - **The maximised window's status bar is whole again:** Windows placed the maximised window 7 px past the work area on every side whatever the app asked (measured on a 125 % monitor: −7, −7 to 2055 × 1239 against 2048 × 1232), so the status bar's lower half stood under the taskbar. The window now measures how far it reaches past and keeps its content inside, again when it moves to another monitor.
 - **Simulation › Virtual gamepad:** the on-screen gamepad opens from the menu too, not only from the gamepad object's panel.
 - **The gamepad's distance to its ESP32 can be dragged while the world runs:** the slider and the "Simulation stopped" line were set when the panel was built with the world stopped and stayed so through the run; they now follow it.
@@ -21,7 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The project explorer's right click on a view:** Schematic, PCB and Code under a circuit or a world's board, and the board itself, opened an empty strip; they now have their own menus (Open, Show in folder; the board: Schematic, PCB, Code), and a row without a menu opens nothing.
 - **The ground seen from below:** the terrain's surface is one-sided, and under it the short skirts between its chunks stood as a grid of green walls. The ground is now a closed body: an earth-coloured bottom and sides, the skirts kept inside it.
 - **No explanation text in the world's catalogues and options:** the Terrain, Cell, Drive, Wireless, ready parts and components rows show the name (props their size and whether they move), and about twenty labels lost their explanations in brackets (Fixed in place, Kinematic, Stick to surface, Lid screwed on, Sensor output …).
-
+- **Sandboxed FMUs and C# scripts run at low integrity on every profile:** a profile without %LOCALAPPDATA%\Temp\Low (a service account, a CI runner) gets the folder made and labelled low, where the sandboxes used to run at the caller's own level; the scripts' process also gets a minute to start and load its scripts before the per-call limit applies, so a slow machine no longer stops it.
 
 ## [0.14.0] - 2026-12-07 (Early access)
 
