@@ -139,6 +139,25 @@ A cable runs only where a real wire can:
 - **Damping and air:** The wire's own (material) damping acts on its motion relative to its plugged ends, not relative to the world, which would push a wire inside a plane at 12 m/s back with about 4 g. Air drag is separate and real: a cylinder across the flow (Cd ≈ 1.2), against the wind for an exposed wire, and against the air carried inside a closed fuselage when both plugs sit in it.
 - **Wiring carried with its body:** A wire with both plugs on one rigid body, and nothing else within 5 mm of it, is carried rigidly with that body once it has lain still relative to it for 0.2 s. This holds while the effective gravity the body feels (g − a, in its frame) stays within 15 % of g. Beyond that (a take-off run, a turn, a landing) the wire is stepped again. An aircraft's wiring in steady flight costs nothing, as a still cable on a bench already does.
 
+### Rope and pulley
+
+In the core a tether (a rope, a wire) can wrap round parts on its way: a pulley, a drum, a peg, a bollard. The part a rope wraps round carries it on a circle (its radius, axis, and which way the rope goes round). The way is laid in the plane of the first wrap: straight from end A to the first circle's tangent point, round each circle on its arc, along the common tangent between two circles, to end B. The tangent points come each substep from where the parts are, so the arcs move with them. There are two kinds of rows:
+
+- **Length:** one-sided (a rope only pulls), the rope's spring past its length. Its impulse is the pull all along the rope; it acts on the ends and on the centre of each part it wraps, so a pulley carries its load.
+- **No slip:** one at each wrap. The rope's flow onto the part equals the part's rim speed at the tangent point. Its impulse is the difference between the pulls on the two sides and turns the part. It is held to the capstan's limit: the tight side at most e^(μθ) times the slack one (μ the rope's friction on the part, θ the angle the rope lies on it); past it the rope slips.
+
+The pulley's inertia, the rope's friction and slip on it, and a block and tackle's mechanical advantage thus come from the same equations, with no relation written for them (`RopePulleyTests`):
+
+| Set-up | Analytic | Measured |
+| --- | --- | --- |
+| Atwood, 1 and 1.5 kg, a 1 kg pulley on a bearing | a = (m₂ − m₁)·g / (m₁ + m₂ + I/r²) = 1.635 m/s² | 1.638 m/s²; the rim at the rope's speed |
+| A fixed pulley without friction | (m₂ − m₁)·g / (m₁ + m₂) = 1.962 m/s² | 1.965 m/s² |
+| Capstan, μ 0.3, wrapped π (e^μθ = 2.566), 2 : 1 | holds | 0.0002 m/s² |
+| The same, 3 : 1 | g·(m₂ − e^μθ·m₁) / (m₂ + e^μθ·m₁) = 0.764 m/s² | 0.780 m/s²; the pulls exactly e^μθ apart |
+| 2 : 1 block and tackle, a 2 kg moving pulley, a 1.5 kg weight | g·(m_b − m_p/2) / (m_b + m_p/4) = 2.453 m/s² | 2.457 m/s²; the load travels half the weight's way |
+
+Since the rows span several bodies, a scene with a wrapped rope is solved as one island. A mechanical rope in the world that uses this (its ends tied to points on parts, laid along a chosen route) does not exist yet; cables still pass through the points where they bend, as before ([design](../../gelistirici/tasarim/ip-makara.md)).
+
 ### Consistency audit
 
 Parts joined to each other do not collide, because they touch at their mounting faces, so a motor sunk halfway into the firewall it is screwed to would never be noticed by the physics. The audit reports what the collision filter hides:

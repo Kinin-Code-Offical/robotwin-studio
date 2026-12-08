@@ -139,6 +139,25 @@ Bir kablo yalnızca gerçek bir telin gidebileceği yerden gider:
 - **Sönüm ve hava:** Telin kendi (malzeme) sönümü uçlarına göre bağıl hareketine etki eder, dünyaya göre değil; dünyaya göre sönüm 12 m/s'deki bir uçağın içindeki teli yaklaşık 4 g ile geriye iterdi. Hava sürüklemesi ayrıdır ve gerçektir: akışa dik bir silindir (Cd ≈ 1,2), açıktaki tel için rüzgâra göre, iki fişi de kapalı bir gövdede olan tel için o gövdeyle taşınan havaya göre.
 - **Gövdeyle taşınan teller:** İki fişi aynı rijit gövdede olan ve çevresinde o gövdeden başka bir şey (5 mm içinde) bulunmayan bir tel, gövdeye göre 0,2 s durduktan sonra gövdeyle birlikte taşınır. Bu, gövdenin hissettiği etkin yerçekimi (g − a) gövde çerçevesinde g'nin %15'i içinde kaldıkça sürer. Bunun dışında tel yeniden adımlanır (kalkış, dönüş, iniş). Düz uçuşta bir uçağın kablolaması, tezgâhta duran bir kablo gibi hesap tutmaz.
 
+### İp ve makara
+
+Çekirdekte bir bağ (ip, tel) yolu üstündeki parçalara sarılabilir: makara, tambur, çivi, baba. Sarıldığı parça ipi bir çember boyunca taşır (yarıçapı, ekseni ve ipin hangi yönden döndüğü). Yol ilk sarılmanın düzleminde kurulur: A ucundan ilk çemberin teğet noktasına düz, her çemberin yayı üstünde, iki çember arasında ortak teğetleri boyunca, B ucuna. Teğet noktaları her alt adımda parçaların o anki yerinden çıkar; yaylar parçayla birlikte hareket eder. İki tür satır vardır:
+
+- **Boy:** tek yönlü (ip yalnız çeker), ipin yayı boyunun ötesinde. İtmesi ipin her yerindeki gerilmedir; uçlara ve sarıldığı her parçanın merkezine etki eder, yani makara yükünü taşır.
+- **Kaymasızlık:** her sarılmada bir tane. İpin parçaya akışı, parçanın teğet noktasındaki jant hızına eşittir. İtmesi iki yandaki gerilmelerin farkıdır ve parçayı döndürür. Kapstan bağıntısıyla sınırlıdır: gergin yan gevşek yanın en çok e^(μθ) katıdır (μ ip–parça sürtünmesi, θ ipin yattığı açı); sınır aşılınca ip kayar.
+
+Böylece makaranın ataleti, ip–makara sürtünmesi ve kayması, palanganın mekanik avantajı ayrı bir bağıntı yazılmadan aynı denklemlerden çıkar (`RopePulleyTests`):
+
+| Düzenek | Analitik | Ölçülen |
+| --- | --- | --- |
+| Atwood, 1 ve 1,5 kg, yatakta 1 kg makara | a = (m₂ − m₁)·g / (m₁ + m₂ + I/r²) = 1,635 m/s² | 1,638 m/s²; jant ipin hızında |
+| Sürtünmesiz sabit makara | (m₂ − m₁)·g / (m₁ + m₂) = 1,962 m/s² | 1,965 m/s² |
+| Kapstan, μ 0,3, π sarılma (e^μθ = 2,566), 2 : 1 | tutar | 0,0002 m/s² |
+| Aynısı, 3 : 1 | g·(m₂ − e^μθ·m₁) / (m₂ + e^μθ·m₁) = 0,764 m/s² | 0,780 m/s²; gerilmeler tam e^μθ oranında |
+| 2 : 1 palanga, 2 kg hareketli makara, 1,5 kg ağırlık | g·(m_b − m_p/2) / (m_b + m_p/4) = 2,453 m/s² | 2,457 m/s²; yük ağırlığın yolunun yarısını alır |
+
+Satırlar birden çok cismi kapsadığı için sarılmış bir ip olan sahne tek ada olarak çözülür. Dünyada bunu kullanan mekanik bir ip nesnesi (uçları parçaların üstündeki noktalara bağlanan, istenen güzergâhtan döşenen) henüz yok; kablolar bugün eskisi gibi büküldükleri noktalardan geçer ([tasarım](../gelistirici/tasarim/ip-makara.md)).
+
 ### Tutarlılık denetimi
 
 Birbirine bağlı parçalar birbirleriyle çarpışmaz, çünkü bağlantı yüzeylerinde değerler. Bu yüzden bağlandığı güvenlik duvarına yarısı gömülü bir motor fizikte hiç fark edilmezdi. Denetim çarpışma süzgecinin gizlediğini raporlar:

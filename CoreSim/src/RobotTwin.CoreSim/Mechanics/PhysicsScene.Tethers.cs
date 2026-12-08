@@ -63,6 +63,16 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Whether it was taut at the last substep (its path past <see cref="Length"/>).</summary>
         public bool Taut => Enabled && Length > 0 && Path > Length;
 
+        /// <summary>
+        /// [dr-ip-makara] The parts it wraps round on its way from A to B, in order (pulleys, drums, pegs): it pulls on each
+        /// as a rope does, turns them by its friction on them and slips on them past the capstan's limit. Empty: straight, or
+        /// through <see cref="GuideA"/> and <see cref="GuideB"/> as before.
+        /// </summary>
+        public List<TetherWrap> Wraps { get; } = new List<TetherWrap>();
+
+        /// <summary>[dr-ip-makara] Its rows' impulses at the end of the last substep (length, then each wrap's no slip).</summary>
+        internal double[] RopeImpulse = Array.Empty<double>();
+
         public Vec3 WorldA => A != null ? A.ToWorld(LocalA) : LocalA;
 
         public Vec3 WorldB => B != null ? B.ToWorld(LocalB) : LocalB;
@@ -97,6 +107,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         private void PrepareTethers(double h)
         {
+            _ropeCount = 0;
             for (int k = 0; k < Tethers.Count; k++)
             {
                 var t = Tethers[k];
@@ -117,6 +128,14 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (a >= 0 && b >= 0 && SameWeldGroup(a, b))
                 {
                     t.Impulse = 0;   // [weld] inside one rigid body: its pull is internal
+                    continue;
+                }
+
+                if (t.Wraps.Count > 0)
+                {
+                    // [dr-ip-makara] wrapped round parts: rows of their own (Mechanics/PhysicsScene.Ropes.cs)
+                    t.Impulse = 0;
+                    if (!PrepareRope(t, a, b, h)) t.RopeImpulse = Array.Empty<double>();
                     continue;
                 }
 

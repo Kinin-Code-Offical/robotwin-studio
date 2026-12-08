@@ -84,7 +84,8 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>After the contacts, joints and couplings of the substep are prepared: the islands and their constraints.</summary>
         private void BuildIslands()
         {
-            if (_contactCount + _rowCount + _pointCount + _couplingCount < IslandsFrom || WorkTeam.Shared.Workers == 0)
+            // [dr-ip-makara] a wrapped tether's rows span its ends and every part it wraps: one island
+            if (_contactCount + _rowCount + _pointCount + _couplingCount < IslandsFrom || WorkTeam.Shared.Workers == 0 || _ropeCount > 0)
             {
                 _islandCount = 1;   // all at once (ForIslands runs island −1)
                 OrderRowsByPass(false);
@@ -225,10 +226,12 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             var p = _pass;
             WarmStart(k);
+            if (k < 0 && _ropeCount > 0) WarmRopes();   // [dr-ip-makara]
             for (int it = 0; it < Iterations; it++)
             {
                 SolveJoints(true, p.JBias, p.JMass, p.JImp, p.H, k);
                 SolveCouplings(true, p.JBias, p.JMass, p.JImp, k);
+                if (k < 0 && _ropeCount > 0) SolveRopes();
                 SolveContacts(true, p.CBias, p.CMass, p.CImp, p.H, false, k);
             }
         }
@@ -241,6 +244,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 SolveJoints(false, p.JBias, p.JMass, p.JImp, p.H, k);
                 SolveCouplings(false, p.JBias, p.JMass, p.JImp, k);
+                if (k < 0 && _ropeCount > 0) SolveRopes();   // [dr-ip-makara]
                 SolveContacts(false, p.CBias, p.CMass, p.CImp, p.H, true, k);
             }
         }

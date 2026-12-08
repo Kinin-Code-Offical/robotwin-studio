@@ -1179,6 +1179,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (_islandCount < 2) RelaxIsland(-1);
             else ForIslands(_relax ??= RelaxIsland);
             for (int i = 0; i < _rowCount; i++) KeepRowImpulse(i);   // [solver] the rows' impulses back to their joints (and tethers)
+            if (_ropeCount > 0) KeepRopes();   // [dr-ip-makara] and the wrapped tethers'
 
             ApplyRestitution(h);
 

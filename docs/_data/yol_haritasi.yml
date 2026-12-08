@@ -6105,8 +6105,9 @@ asamalar:
     alan: Fizik
     oncelik: P1
     kim: Ana oturum
-    durum: yapilacak
-    not: 'Tasarım: docs/gelistirici/tasarim/ip-makara.md (sarılma yayları cisimle birlikte, kaymasızlık ve kapstan satırı, mekanik ip nesnesi, palanga).'
+    durum: kismen
+    tarih: 2026-12-08
+    not: 'Çekirdek bitti: bağ parçalara sarılıyor, boy satırı sarılan parçanın merkezine, her sarılmada kapstanla sınırlı kaymasızlık satırı (makara yük taşıyor, dönüyor, ataleti ve ip sürtünmesi hareketin içinde); Atwood, sürtünmesiz makara, kapstan ve 2:1 palanga analitik değerlerinde (RopePulleyTests). Kalan: dünyada mekanik ip nesnesi, istenen güzergâha döşeme ve API. Tasarım: docs/gelistirici/tasarim/ip-makara.md.'
   - id: hf-ortak-nesne
     baslik: 'Ortak fiziksel nesne ve alan'
     ayrinti: 'Her nesne için tek kayıt: kimlik, görsel ve fiziksel geometri, tek malzeme (mekanik, elektrik, ısı, manyetik, optik özellikleriyle) ve tek durum (konum, hız, sıcaklık, akım, mıknatıslanma, şekil değişimi); alt sistemler bu kaydı okur ve yazar, kopyalarını tutmaz. Kademeli: önce sıcaklık ve malzeme; davranış değişmez, altın izler aynen geçer.'
