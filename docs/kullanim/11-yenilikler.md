@@ -2,6 +2,31 @@
 
 Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygulama güncellendikten sonraki ilk açılışta başlangıç sayfası bu sürümün yeniliklerini gösterir; bu sayfaya her zaman **Yardım → 11. Yenilikler** ile ulaşabilirsiniz. Tüm teknik ayrıntılar (İngilizce): [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.14.1 — 8 Aralık 2026 (Erken erişim)
+
+**Düzeltmeler: 0.14.0'ın ilk kullanımında görülen hatalar. Uçan bir uçak artık ileri geri sıçramıyor, Kayıt dünyanın bulunduğu andan başlıyor, gerilme render'ı işaretlenen her parçayı çözüyor ve belleği geri veriyor.**
+
+### Düzeltmeler
+
+- **Uçan uçak ileri geri sıçramıyor:** simülasyon konumları düzensiz aralıklarla yayımlıyor, her kare de en yenisini çiziyordu; bazı kareler duruyor, sonraki sıçrıyordu. Artık kare, yayımlanan son durumlar arasında koşunun hızını izleyen ve geri gitmeyen kendi saatiyle çiziliyor. Motorlu planörde çizilen hızın düzensizliği 1,18'den 0,33'e indi.
+- **Seçili parçanın çerçevesi üstünde kalıyor:** görünüm kayarken mavi çerçeve parçadan bir kare önde gidiyordu. Kareler varsayılan olarak ayrı bir render iş parçacığında kaydedilmiyor.
+- **Kayıt dünyanın bulunduğu yerden başlıyor:** çalışan bir dünyada Kayıt artık dünyayı durdurup baştan başlatmıyor; kayıt basılan andan başlıyor. Girdiler her çalıştırmanın başından günlüğe yazılıyor, render başlangıçtan o ana kadar onlarla kaydetmeden ilerliyor.
+- **İşaretlenen her parça çözülüyor:** gerilme render'ı yalnız ilk 12 parçayı çözüyordu. Pervanenin gerilmesi artık kanatlarınınki: süpürdüğü disk yerine kanat boyunda ince bir çubuk.
+- **Render belleği:** bir mini drone gerilme render'ı 5,5 GB'a çıkıyor ve sonra da bırakmıyordu. Artık aynı sürede en fazla 1,7 GB kullanıyor; dünyanın kare hızı değişmedi.
+- **Render penceresi:** başlık çubuğu temaya uyuyor; sonuç bölmesinin yüksekliği sürüklenerek ayarlanıyor; Sonuçlar › Zaman çizelgesinde sol tuşla sürüklemek zamanda ileri geri gidiyor, orta tuş görünümü kaydırıyor.
+- **Her pencerenin başlık çubuğu temaya uyuyor:** koyu temada açılan pencerelerin beyaz başlık çubuğu kalmadı.
+- **Ekranı kaplayan pencerenin durum çubuğu:** Windows pencereyi her kenardan 7 piksel taşırıyordu, durum çubuğunun alt yarısı görev çubuğunun altında kalıyordu. İçerik artık görünür alanda.
+- **Proje gezgininde sağ tık:** Şema, PCB ve Kod satırlarıyla kart satırı boş bir şerit açıyordu; artık kendi menüleri var.
+- **Zeminin altı:** alttan bakınca parçalar arasındaki yeşil eteklerin ızgarası görünüyordu. Zemin artık toprak renginde kapalı bir gövde.
+- **Açıklama yazıları kalktı:** Arazi, Hücre, Sürüş, Kablosuz, hazır parçalar ve bileşen kataloglarındaki satırlar ile yirmi kadar seçenek yalnız adını gösteriyor; on bir düğmenin cümle hâlindeki ipucu da kalktı.
+- **Simülasyon › Sanal kumanda:** ekrandaki kumanda menüden de açılıyor. Kumandanın ESP32'ye uzaklığı dünya çalışırken de değiştirilebiliyor.
+- **Motorlu planörün gövdesi kapalı:** açık gövdenin üstüne vidalı 2 mm balsa kapak geldi.
+- **İngilizcede yüzdeler:** "%41" yerine "41%" yazılıyor; kurulumun indirme satırı da öyle.
+- **Gevşek zeminde yavaşlama:** çim, kum gibi gevşek bir zeminde yuvarlanan tekerlek her adımda iz bastığında arazinin bütün köşeleri yeniden taranıyordu; ince hücreli bir arazide adım üç kat uzuyordu. Artık yalnız değişen hücrelere bakılıyor: 5 cm hücreli çimde adım 0,38 ms'den 0,11 ms'ye indi.
+- **Kurulumun indirme sayfası:** inen bileşenin adı üç yerde yazıyordu, satırların altında boş bir günlük kutusu duruyordu. Başlık artık adımı ve sırasını gösteriyor (İndiriliyor 2/4); her bileşenin baytları ve kalan süresi kendi satırında; günlük son sayfada; çubuk iki temada da düz mavi.
+- **Yoğun bir dünyada ayrı süreçteki betik ve FMU, PLC ve kart bağlantısı:** cevapları .NET'in iş parçacığı havuzunda bekleniyordu, dünyanın fiziği havuzu meşgul tutunca ayrı süreçteki bir betik cevabı gelmişken "adımını 5 saniyede bitirmedi" diye durduruluyor (FMU da öyle), aynı bilgisayardaki bir PLC ya da TCP üzerinden bir kart "1 saniyede cevap vermedi" sayılıyordu. Cevaplar artık kendi iş parçacıklarında okunuyor, bağlantılar kendi iş parçacıklarında kuruluyor.
+- **Korumalı FMU'lar ve C# betikleri her profilde düşük bütünlükte çalışıyor:** düşük bütünlüklü geçici klasörü olmayan bir profilde de klasör oluşturuluyor.
+
 ## 0.14.0 — 7 Aralık 2026 (Erken erişim)
 
 **Gerçek donanım, dijital ikiz ve yeni fizik. Gerçek bir kart, PLC ya da robot simülasyonla aynı döngüde çalışır ve ölçüm sonucu kalibre eder; dayanım analizi sünme, topoloji, rastgele titreşim, çatlak ve laminata genişler; dünyada akış kutusu, izini tutan kum ve ses var; fizik adımı her gövdeye uyar ve 3B görünümler kendi iş parçacığında çizer.**

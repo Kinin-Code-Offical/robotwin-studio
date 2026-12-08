@@ -2,6 +2,18 @@
   "version": 1,
   "items": [
     {
+      "id": "2026-12-v0-14-1",
+      "date": "2026-12-08",
+      "title": "0.14.1: düzeltmeler (uçuşta sıçrama, buradan kayıt, gerilme render'ı ve belleği, pencereler, kurulum)",
+      "body": "0.14.0'ın ilk kullanımında görülen hataların düzeltmeleri:\n\n- **Uçuş:** uçan uçak ileri geri sıçramıyor; seçili parçanın çerçevesi üstünde kalıyor.\n- **Kayıt:** çalışan dünyada bulunulan andan başlıyor.\n- **Render:** işaretlenen her parça çözülüyor, pervaneler kanat olarak; bellek 5,5 GB'tan 1,7 GB'a indi; zaman çizelgesinde sürükleyerek gezinme.\n- **Pencereler:** başlık çubukları temaya uyuyor, ekranı kaplayınca durum çubuğu görünür, gezginde sağ tık menüleri; kurulumun indirme sayfası sadeleşti.\n- **Dünya:** zeminin altı kapalı, kataloglarda açıklama yazısı yok, Simülasyon › Sanal kumanda.",
+      "link": "https://kinin-code-offical.github.io/robotwin-studio/kullanim/11-yenilikler",
+      "en": {
+        "title": "0.14.1: fixes (jumps in flight, record from here, the stress render and its memory, windows, setup)",
+        "body": "Fixes for what the first use of 0.14.0 showed:\n\n- **Flight:** a flying plane no longer jumps back and forth; a selected part's outline stays on it.\n- **Record:** in a running world it starts from that moment.\n- **Render:** every ticked part is solved, propellers as blades; memory down from 5.5 GB to 1.7 GB; scrubbing the timeline by dragging.\n- **Windows:** title bars follow the theme, the maximised status bar is in view, right-click menus in the explorer; a plainer setup download page.\n- **World:** the ground is closed underneath, no explanation text in the catalogues, Simulation › Virtual gamepad.",
+        "link": "https://kinin-code-offical.github.io/robotwin-studio/en/guide/11-whats-new"
+      }
+    },
+    {
       "id": "2026-12-v0-14-0",
       "date": "2026-12-07",
       "title": "0.14: gerçek donanım, dijital ikiz ve yeni fizik (döngüde kart ve PLC, sünme, topoloji, çatlak, laminat, akış kutusu, toprak)",

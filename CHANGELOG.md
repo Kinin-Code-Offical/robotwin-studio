@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-12-08 (Early access)
+
 ### Fixed
 
 - **A stress render no longer takes the computer's memory:** the solves' large arrays were garbage at once, but .NET kept their room in its large-object heap (a mini-drone stress render: 4.9 GB with 67 MB of it alive, 10 GB on a longer one). The app and the headless tool now have the GC compact that heap when it fragments (System.GC.ConserveMemory 9) and compact it once a render ends: the same render peaks at 1.7 GB, in the same time, and a running world's frames are unchanged (59 FPS).

@@ -2,6 +2,31 @@
 
 What each release brought, changed and fixed. After an update, the first start shows this release's news on the start page; this page is always under **Help → 11. What's new**. Every technical detail: [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.14.1 — 8 December 2026 (Early access)
+
+**Fixes for what the first use of 0.14.0 showed. A flying plane no longer jumps back and forth, Record starts where the world is, and a stress render solves every part ticked and gives its memory back.**
+
+### Fixed
+
+- **A flying plane no longer jumps back and forth:** the simulation publishes poses at uneven moments and each frame drew the newest, so some frames stood still and the next jumped. A frame now draws between the last published states by a clock of its own that keeps the run's pace and never goes back. Flying the motor glider, the drawn speed's unevenness fell from 1.18 to 0.33.
+- **A selected part's outline stays on it:** while the view panned, the blue outline ran a frame ahead of its part. Frames are no longer recorded on a separate render thread by default.
+- **Record starts where the world is:** in a running world Record no longer stops it and starts it again; the recording starts from that moment. The inputs are journalled from every run's start, and the render steps to that moment with them unrecorded.
+- **Every ticked part is solved:** the stress render solved only the first 12. A propeller's stress is now its blades', a slender bar a blade long, not the disc it sweeps.
+- **Render memory:** a mini-drone stress render went up to 5.5 GB and kept it afterwards. It now peaks at 1.7 GB in the same time; a running world's frame rate is unchanged.
+- **The render window:** its title bar follows the theme; the results pane's height drags; in Results › Timeline the left button dragged scrubs back and forth, the middle button pans.
+- **Every window's title bar follows the theme:** no white title bars on a dark theme.
+- **The maximised window's status bar:** Windows put the window 7 px past the work area on every side, and the status bar's lower half sat under the taskbar. The content now stays in view.
+- **Right click in the project explorer:** the Schematic, PCB and Code rows and a board's row opened an empty strip; they now have their own menus.
+- **The ground seen from below:** a grid of green skirts between its chunks showed. The ground is now a closed, earth-coloured body.
+- **No explanation text:** the Terrain, Cell, Drive, Wireless, ready parts and components catalogues and about twenty options show their names only; eleven buttons lost their sentence tooltips too.
+- **Simulation › Virtual gamepad:** the on-screen gamepad opens from the menu too. The gamepad's distance to its ESP32 can be changed while the world runs.
+- **The motor glider's pod is closed:** a 2 mm balsa hatch is screwed onto its open top.
+- **Percentages in English:** "41%", not "%41", the setup's download line too.
+- **Slowing down on loose ground:** a wheel rolling on grass, sand or other loose ground pressed its rut every step, and the whole terrain's vertices were scanned again; on a fine terrain a step took three times as long. Only the changed cells are looked at now: on grass at 5 cm cells a step went from 0.38 ms to 0.11 ms.
+- **The setup's download page:** the component in hand was named three times, with an empty log box under the rows. The heading now shows the step and its place (Downloading 2/4); each component's bytes and time left stand in its own row; the log is on the last page; the bar is flat blue in both themes.
+- **A script or FMU in its own process, a PLC or a board over TCP, in a busy world:** their answers were waited for on the .NET thread pool, and with the world's physics keeping it busy a sandboxed script was stopped as "did not finish its step in 5 s" with its answer already there (an FMU likewise), and a PLC on the same machine or a board over TCP "did not answer in 1 s". The answers are now read, and the connections made, on threads of their own.
+- **Sandboxed FMUs and C# scripts run at low integrity on every profile:** a profile without the low-integrity temp folder gets it made.
+
 ## 0.14.0 — 7 December 2026 (Early access)
 
 **Real hardware, digital twins and new physics. A real board, PLC or robot runs in the loop with the simulation and a measurement calibrates the result; the strength analysis grows to creep, topology, random vibration, cracks and laminates; a world holds a flow box, sand that keeps its tracks and sound; the physics step adapts to each body and the 3D views draw on a thread of their own.**
