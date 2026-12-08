@@ -88,6 +88,27 @@ korunarak yapı değişir (altın izler ve bugünkü testler değişmeden geçer
 12. **Bağımsız doğrulama.** Kıyas kataloğu, rastgele fizik laboratuvarı, bağımsız motorlar, analitik çözümler, ölçümler.
 13. **Yeni alanlar.** Başarı sağlandıkça elektromanyetik, yapı, akış, optik.
 
+## Adım 3: ortak fiziksel nesne (ilk dilimler)
+
+Bugün bir parçanın durumu alt sistemlere dağılmış durumda. Sıcaklığı ısı ağının düğümünde duruyor. Pilin ve motorun devre
+tarafındaki ısıl durumu bu düğümden her ısı adımında kopyalanıyor. Rulman ömrü, faz değişimi ve sensörler kendi sıcaklık
+alanlarını tutuyor. Malzemesi de birkaç tabloda ayrı ayrı okunuyor: sürtünme, ısı, yapı, iletkenlik. Kopyalar elle tutarlı
+tutuluyor; biri unutulunca etki sessizce kayboluyor.
+
+- **Tek kayıt.** Her dünya nesnesi için bir `PhysicalObject`: kimliği, gövdesi (fiziksel geometri), tek malzemesi ve
+  durumu. Alt sistemler kayda bakar, kendi kopyalarını tutmaz.
+- **Her durum alanının bir sahibi var.** Sıcaklığı ısı ağı yazar; öbürleri okur. Konumu ve hızı katı çözücü, akımı devre
+  yazar. Bir alanı iki operatör yazmaz; adım 4'te bu, operatörlerin okuma ve yazma listelerinden denetlenir.
+- **Kopya yerine bağ.** Devre tarafındaki bir cihaz (pil, motor sargısı, ısınan direnç) sıcaklığını kaydın kendisinden
+  okur. Kaydın değeri yalnız ısı adımında değiştiği için okunan değer bugünkü kopyayla aynıdır; davranış değişmez.
+- **Malzeme tek kayıt.** Nesnenin malzeme adı, yapı malzemesi (esneklik, akma, ısıl özellikler) ve öbür tablolar aynı
+  kayıttan okunur. Proje malzemeleri bu kaydın içine girer.
+- **Sıra.** (1) Kayıt ve sıcaklık: pilin ve motorun kopyaları bağa döner. (2) Öbür sıcaklık kopyaları: ısınan cihazlar,
+  rulman, faz, sensörler. (3) Malzeme. (4) Akım, mıknatıslanma ve şekil değişimi. Her dilimde altın izler ve bugünkü
+  testler aynen geçer.
+- **Bağlaşımla ilişkisi.** [Bağlaşım tasarımındaki](hibrit-baglasim.md) güç ve özellik portları bu kaydın alanlarını okur ve
+  yazar. Örneğin ısıl genleşme bağlayıcısı sıcaklığı kayıttan okur ve geometriyi kayda yazar.
+
 ## Karma hesap yöneticisi
 
 Her olay ve bölge için yöntemi motor seçer: serbest düşme matematikle, sabit hızlı hareket interpolasyonla, karmaşık şekil
