@@ -57,9 +57,10 @@ Kampanyanın raporu koşuları tek tek değil birlikte okur: her ölçütün ort
 
 | Kaynak | Ne okunur |
 | --- | --- |
-| `<nesne>.x`, `.y`, `.z` | Konumu (m) |
-| `<nesne>.speed` | Hızı (m/s) |
-| `<nesne>.distance` | Koşu boyunca aldığı yol (m) |
+| `<nesne>.x`, `.y`, `.z` | Orijininin konumu (m): yerleştirildiği taban noktası, nesneyle birlikte döner |
+| `<nesne>.cx`, `.cy`, `.cz` | Kütle merkezinin konumu (m) |
+| `<nesne>.speed` | Kütle merkezinin hızı (m/s) |
+| `<nesne>.distance` | Kütle merkezinin koşu boyunca aldığı yol (m) |
 | `<nesne>.roll`, `.pitch`, `.yaw` | Duruşu (°) |
 | `<nesne>.tilt` | Kendi yukarısının düşeyden ne kadar eğildiği (°): bir kâğıdın düz yatmaktan eğimi, hangi yöne olursa |
 | `<nesne>.temperature` | Sıcaklığı (°C) |

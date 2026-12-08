@@ -57,9 +57,10 @@ A campaign's report reads its runs together rather than one by one: each metric'
 
 | Source | What is read |
 | --- | --- |
-| `<object>.x`, `.y`, `.z` | Its position (m) |
-| `<object>.speed` | Its speed (m/s) |
-| `<object>.distance` | The path it travelled through the run (m) |
+| `<object>.x`, `.y`, `.z` | Its origin's position (m): the base point it was placed by, turning with it |
+| `<object>.cx`, `.cy`, `.cz` | Its centre of mass's position (m) |
+| `<object>.speed` | Its centre of mass's speed (m/s) |
+| `<object>.distance` | The path its centre of mass travelled through the run (m) |
 | `<object>.roll`, `.pitch`, `.yaw` | Its attitude (°) |
 | `<object>.tilt` | How far its own up leans from the vertical (°): a sheet's tilt from lying flat, whichever way |
 | `<object>.temperature` | Its temperature (°C) |

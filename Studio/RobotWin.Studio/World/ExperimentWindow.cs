@@ -217,7 +217,7 @@ namespace RobotWin.Studio.World
             foreach (var o in w.Objects.Where(o => !o.IsStatic))
             {
                 string n = string.IsNullOrWhiteSpace(o.Name) ? o.Id : o.Name;
-                list.AddRange(new[] { "distance", "x", "y", "z", "speed", "roll", "pitch", "yaw", "temperature" }.Select(k => n + "." + k));
+                list.AddRange(new[] { "distance", "x", "y", "z", "cx", "cy", "cz", "speed", "roll", "pitch", "yaw", "tilt", "temperature" }.Select(k => n + "." + k));
             }
 
             return list;

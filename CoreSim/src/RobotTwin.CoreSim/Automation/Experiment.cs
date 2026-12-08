@@ -227,8 +227,9 @@ namespace RobotTwin.CoreSim.Automation
     }
 
     /// <summary>
-    /// [experiment] One measurement per run: <see cref="Source"/> is "&lt;object&gt;.x|y|z" (m), ".speed" (m/s), ".distance"
-    /// (path travelled, m), ".roll|pitch|yaw" (degrees), ".tilt" (degrees its own up leans from the vertical: a sheet's from
+    /// [experiment] One measurement per run: <see cref="Source"/> is "&lt;object&gt;.x|y|z" (its origin, m: the base point it was placed by, turning
+    /// with it), ".cx|cy|cz" (its centre of mass, m), ".speed" (its centre of mass's, m/s), ".distance" (the path its centre of
+    /// mass travelled, m), ".roll|pitch|yaw" (degrees), ".tilt" (degrees its own up leans from the vertical: a sheet's from
     /// lying flat), ".temperature" (°C) of an object, "node:&lt;net or part.pin&gt;" (V),
     /// or one of the API's observation names: "machine:&lt;object&gt;.&lt;quantity&gt;" (machine.get's keys: a cylinder's x,
     /// a unit's p …), "pin:&lt;board&gt;.&lt;pin&gt;" (V), "pose:&lt;object&gt;.x" (as "&lt;object&gt;.x"), or a delay between two of
@@ -1256,6 +1257,28 @@ namespace RobotTwin.CoreSim.Automation
             var o = Find(w, src.Substring(0, dot));
             string key = src.Substring(dot + 1).ToLowerInvariant();
             BodyState? State() => runner.TryGetBody(o.Id, out var s) ? s : (BodyState?)null;
+            // [hf-kiyas] the object's centre of mass, every solid of it by its mass (a bending sheet: its mean frame). Its origin
+            // (x, y, z) is the base point it was placed by and turns with it: a rolling ball's traced a cycloid, so its speed
+            // read 0 … 2v and its path ran long. Speed and path are the centre of mass's; without a world, the origin's.
+            (Vec3 Position, Vec3 Velocity)? Centre()
+            {
+                if (runner.Physics is not { } ph) return State() is { } s ? (s.Position, s.Velocity) : null;
+                if (ph.SheetFrameOf(o.Id) is { } sheet) return (sheet.Position, sheet.Velocity);
+                var bodies = ph.BodiesOf(o.Id);
+                if (bodies.Count == 0) return State() is { } s0 ? (s0.Position, s0.Velocity) : null;
+                double mass = 0;
+                Vec3 at = Vec3.Zero, v = Vec3.Zero;
+                foreach (var b in bodies)
+                {
+                    double m = b.IsStatic ? 0 : Math.Max(0, b.Mass);
+                    mass += m;
+                    at += b.Position * m;
+                    v += b.Velocity * m;
+                }
+
+                return mass > 0 ? (at * (1 / mass), v * (1 / mass)) : (bodies[0].Position, Vec3.Zero);
+            }
+
             p.Physical = true;
             const double deg = 180 / Math.PI;
             switch (key)
@@ -1269,8 +1292,17 @@ namespace RobotTwin.CoreSim.Automation
                 case "z":
                     p.Read = () => State()?.Position.Z ?? double.NaN;
                     break;
+                case "cx":
+                    p.Read = () => Centre()?.Position.X ?? double.NaN;
+                    break;
+                case "cy":
+                    p.Read = () => Centre()?.Position.Y ?? double.NaN;
+                    break;
+                case "cz":
+                    p.Read = () => Centre()?.Position.Z ?? double.NaN;
+                    break;
                 case "speed":
-                    p.Read = () => State()?.Velocity.Length ?? double.NaN;
+                    p.Read = () => Centre()?.Velocity.Length ?? double.NaN;
                     break;
                 case "roll":
                     p.Read = () => State() is { } s ? s.Orientation.ToEuler().Roll * deg : double.NaN;
@@ -1292,14 +1324,14 @@ namespace RobotTwin.CoreSim.Automation
                     p.IsDistance = true;
                     p.Read = () =>
                     {
-                        if (State() is not { } s) return double.NaN;
-                        if (p.LastPos is { } last) p.Distance += (s.Position - last).Length;
-                        p.LastPos = s.Position;
+                        if (Centre() is not { } c) return double.NaN;
+                        if (p.LastPos is { } last) p.Distance += (c.Position - last).Length;
+                        p.LastPos = c.Position;
                         return p.Distance;
                     };
                     break;
                 default:
-                    throw new ArgumentException($"'{key}' ölçülemiyor: x, y, z, speed, distance, roll, pitch, yaw, tilt, temperature ya da node:… kullanın.");
+                    throw new ArgumentException($"'{key}' ölçülemiyor: x, y, z, cx, cy, cz, speed, distance, roll, pitch, yaw, tilt, temperature ya da node:… kullanın.");
             }
 
             return p;
