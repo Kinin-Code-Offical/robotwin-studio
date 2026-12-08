@@ -47,6 +47,22 @@ namespace RobotTwin.CoreSim.Mechanics
         Step
     }
 
+    /// <summary>[dunya-duzenleme] The outline the brush works inside.</summary>
+    public enum TerrainBrushShape
+    {
+        /// <summary>A disc (its edge by the hardness).</summary>
+        Circle,
+
+        /// <summary>A square, turned by the brush's rotation.</summary>
+        Square,
+
+        /// <summary>An uneven, rock-like outline.</summary>
+        Rock,
+
+        /// <summary>A disc broken into blotches by noise.</summary>
+        Blotch
+    }
+
     /// <summary>Brush settings of the terrain editor.</summary>
     public sealed class TerrainBrush
     {
@@ -88,8 +104,53 @@ namespace RobotTwin.CoreSim.Mechanics
         public double RoadWidth { get; set; } = 0.6;
         public bool RoadFlatten { get; set; } = true;
 
+        /// <summary>[dunya-duzenleme] The brush's outline.</summary>
+        public TerrainBrushShape Shape { get; set; } = TerrainBrushShape.Circle;
+
+        /// <summary>[dunya-duzenleme] The outline's turn (degrees, anticlockwise from +x).</summary>
+        public double Rotation { get; set; }
+
         /// <summary>Falloff weight (0…1) at a distance from the brush centre.</summary>
         public double Falloff(double d) => TerrainSculpt.Falloff(d, Radius, Hardness);
+
+        /// <summary>[dunya-duzenleme] How far from its centre the brush can work (m): a square's corners lie past its radius.</summary>
+        public double Reach => Shape == TerrainBrushShape.Square ? Radius * Math.Sqrt(2) : Radius;
+
+        /// <summary>[dunya-duzenleme] The brush's weight (0…1) at (<paramref name="dx"/>, <paramref name="dy"/>) from its centre, by its shape.</summary>
+        public double Weight(double dx, double dy)
+        {
+            if (Shape == TerrainBrushShape.Circle) return Falloff(Math.Sqrt(dx * dx + dy * dy));
+            double a = -Rotation * Math.PI / 180, ca = Math.Cos(a), sa = Math.Sin(a);
+            double u = dx * ca - dy * sa, v = dx * sa + dy * ca;
+            switch (Shape)
+            {
+                case TerrainBrushShape.Square:
+                    return Falloff(Math.Max(Math.Abs(u), Math.Abs(v)));
+                case TerrainBrushShape.Rock:
+                    return Falloff(Math.Sqrt(u * u + v * v) / RockOutline(Math.Atan2(v, u)));
+                default:
+                    double w = Falloff(Math.Sqrt(u * u + v * v));
+                    if (w <= 0) return 0;
+                    double s = Math.Max(1e-6, Radius * 0.3);
+                    return w * Math.Max(0, Math.Min(1, 0.55 + 0.9 * TerrainSculpt.Fbm(u / s + 31.7, v / s - 12.3, 2)));
+            }
+        }
+
+        /// <summary>[dunya-duzenleme] The outline's distance from the centre (m) towards <paramref name="angle"/> (radians, world).</summary>
+        public double Extent(double angle)
+        {
+            double a = angle - Rotation * Math.PI / 180;
+            return Shape switch
+            {
+                TerrainBrushShape.Square => Radius / Math.Max(Math.Abs(Math.Cos(a)), Math.Abs(Math.Sin(a))),
+                TerrainBrushShape.Rock => Radius * RockOutline(a),
+                _ => Radius
+            };
+        }
+
+        /// <summary>A rock's outline as a share of the radius (0.6…1) at an angle of its own.</summary>
+        private static double RockOutline(double a) =>
+            0.8 + 0.12 * Math.Sin(3 * a + 0.7) + 0.06 * Math.Sin(5 * a + 2.1) + 0.02 * Math.Sin(8 * a + 4.0);
 
         public TerrainBrush Clone() => (TerrainBrush)MemberwiseClone();
     }
@@ -124,7 +185,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Adds <paramref name="amount"/> metres (negative lowers) times the falloff.</summary>
         public static TerrainChange Raise(TerrainMap map, TerrainBrush b, double x, double y, double amount)
         {
-            var (c0, r0, c1, r1) = Range(map, x, y, b.Radius);
+            var (c0, r0, c1, r1) = Range(map, x, y, b.Reach);
             if (c1 < c0 || r1 < r0 || amount == 0) return default;
             map.BeginModify(c0, r0, c1, r1);
             var h = map.Heights;
@@ -134,7 +195,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 for (int c = c0; c <= c1; c++)
                 {
                     double dx = map.VertexX(c) - x;
-                    double w = b.Falloff(Math.Sqrt(dx * dx + dy * dy));
+                    double w = b.Weight(dx, dy);
                     if (w <= 0) continue;
                     h[r * map.Columns + c] += (float)(amount * w);
                 }
@@ -146,7 +207,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Pulls heights towards the 3×3 average; <paramref name="rate"/> 0…1 per call.</summary>
         public static TerrainChange Smooth(TerrainMap map, TerrainBrush b, double x, double y, double rate)
         {
-            var (c0, r0, c1, r1) = Range(map, x, y, b.Radius);
+            var (c0, r0, c1, r1) = Range(map, x, y, b.Reach);
             if (c1 < c0 || r1 < r0) return default;
             map.BeginModify(c0, r0, c1, r1);
             int ec0 = Math.Max(0, c0 - 1), er0 = Math.Max(0, r0 - 1), ec1 = Math.Min(map.Columns - 1, c1 + 1), er1 = Math.Min(map.Rows - 1, r1 + 1);
@@ -160,7 +221,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 for (int c = c0; c <= c1; c++)
                 {
                     double dx = map.VertexX(c) - x;
-                    double w = b.Falloff(Math.Sqrt(dx * dx + dy * dy)) * rate;
+                    double w = b.Weight(dx, dy) * rate;
                     if (w <= 0) continue;
                     double sum = 0, wsum = 0;
                     for (int j = -1; j <= 1; j++)
@@ -192,7 +253,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         public static TerrainChange Terrace(TerrainMap map, TerrainBrush b, double x, double y, double step, double rate)
         {
-            var (c0, r0, c1, r1) = Range(map, x, y, b.Radius);
+            var (c0, r0, c1, r1) = Range(map, x, y, b.Reach);
             if (c1 < c0 || r1 < r0 || !(step > 0)) return default;
             map.BeginModify(c0, r0, c1, r1);
             var h = map.Heights;
@@ -203,7 +264,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 for (int c = c0; c <= c1; c++)
                 {
                     double dx = map.VertexX(c) - x;
-                    double w = b.Falloff(Math.Sqrt(dx * dx + dy * dy)) * rate;
+                    double w = b.Weight(dx, dy) * rate;
                     if (w <= 0) continue;
                     int idx = r * map.Columns + c;
                     double cur = h[idx], level = Math.Floor(cur / step) * step, f = (cur - level) / step;
@@ -223,7 +284,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         public static TerrainChange Pinch(TerrainMap map, TerrainBrush b, double x, double y, double amount)
         {
-            var (c0, r0, c1, r1) = Range(map, x, y, b.Radius);
+            var (c0, r0, c1, r1) = Range(map, x, y, b.Reach);
             if (c1 < c0 || r1 < r0) return default;
             amount = Math.Max(-1, Math.Min(1, amount));
             int w0 = c1 - c0 + 1;
@@ -234,7 +295,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 for (int c = c0; c <= c1; c++)
                 {
                     double dx = map.VertexX(c) - x;
-                    double w = b.Falloff(Math.Sqrt(dx * dx + dy * dy)) * amount * 0.25;
+                    double w = b.Weight(dx, dy) * amount * 0.25;
                     next[(r - r0) * w0 + (c - c0)] = (float)map.Height(x + dx * (1 + w), y + dy * (1 + w));
                 }
             }
@@ -253,7 +314,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         public static TerrainChange Smudge(TerrainMap map, TerrainBrush b, double x, double y, double mx, double my, double rate)
         {
-            var (c0, r0, c1, r1) = Range(map, x, y, b.Radius);
+            var (c0, r0, c1, r1) = Range(map, x, y, b.Reach);
             if (c1 < c0 || r1 < r0 || mx * mx + my * my < 1e-12) return default;
             rate = Math.Max(0, Math.Min(1, rate));
             int w0 = c1 - c0 + 1;
@@ -264,7 +325,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 for (int c = c0; c <= c1; c++)
                 {
                     double px = map.VertexX(c), dx = px - x;
-                    double w = b.Falloff(Math.Sqrt(dx * dx + dy * dy)) * rate;
+                    double w = b.Weight(dx, dy) * rate;
                     double cur = map.VertexHeight(c, r);
                     next[(r - r0) * w0 + (c - c0)] = (float)(cur + (map.Height(px - mx, py - my) - cur) * w);
                 }
@@ -281,7 +342,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Pulls heights towards <paramref name="target"/>; <paramref name="rate"/> 0…1 per call (1 = exactly flat inside the hard core).</summary>
         public static TerrainChange Flatten(TerrainMap map, TerrainBrush b, double x, double y, double target, double rate)
         {
-            var (c0, r0, c1, r1) = Range(map, x, y, b.Radius);
+            var (c0, r0, c1, r1) = Range(map, x, y, b.Reach);
             if (c1 < c0 || r1 < r0) return default;
             map.BeginModify(c0, r0, c1, r1);
             var h = map.Heights;
@@ -292,7 +353,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 for (int c = c0; c <= c1; c++)
                 {
                     double dx = map.VertexX(c) - x;
-                    double w = b.Falloff(Math.Sqrt(dx * dx + dy * dy)) * rate;
+                    double w = b.Weight(dx, dy) * rate;
                     if (w <= 0) continue;
                     int idx = r * map.Columns + c;
                     h[idx] = (float)(h[idx] + (target - h[idx]) * w);
@@ -305,7 +366,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Adds fractal noise (feature size <see cref="TerrainBrush.NoiseScale"/>) of amplitude <paramref name="amount"/> m.</summary>
         public static TerrainChange Noise(TerrainMap map, TerrainBrush b, double x, double y, double amount)
         {
-            var (c0, r0, c1, r1) = Range(map, x, y, b.Radius);
+            var (c0, r0, c1, r1) = Range(map, x, y, b.Reach);
             if (c1 < c0 || r1 < r0) return default;
             map.BeginModify(c0, r0, c1, r1);
             var h = map.Heights;
@@ -316,7 +377,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 for (int c = c0; c <= c1; c++)
                 {
                     double vx = map.VertexX(c), dx = vx - x;
-                    double w = b.Falloff(Math.Sqrt(dx * dx + dy * dy));
+                    double w = b.Weight(dx, dy);
                     if (w <= 0) continue;
                     h[r * map.Columns + c] += (float)(amount * w * Fbm(vx * f, vy * f, 4));
                 }
@@ -326,24 +387,43 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>
-        /// Thermal erosion: wherever the slope to a neighbour exceeds the talus angle, material
+        /// Thermal erosion: wherever the slope to a neighbour exceeds the talus angle (<paramref name="talusDeg"/>, else each point's layers' angle of repose), material
         /// slides down; <paramref name="iterations"/> passes with transfer <paramref name="rate"/> 0…1.
         /// </summary>
-        public static TerrainChange Erode(TerrainMap map, TerrainBrush b, double x, double y, int iterations, double rate, double talusDeg = 30)
+        public static TerrainChange Erode(TerrainMap map, TerrainBrush b, double x, double y, int iterations, double rate, double? talusDeg = null)
         {
-            var (c0, r0, c1, r1) = Range(map, x, y, b.Radius);
+            var (c0, r0, c1, r1) = Range(map, x, y, b.Reach);
             if (c1 < c0 || r1 < r0) return default;
             map.BeginModify(c0, r0, c1, r1);
             var h = map.Heights;
             int cols = map.Columns;
-            double talus = Math.Tan(talusDeg * Math.PI / 180) * map.CellSize;
             int w0 = c1 - c0 + 1, h0 = r1 - r0 + 1;
             var weight = new double[w0 * h0];
+            // [dunya-duzenleme] the steepest drop a point keeps (m per cell): the angle given, else its layers' angle of repose
+            var talusAt = new double[w0 * h0];
+            var layers = TerrainLayers.All;
             for (int r = r0; r <= r1; r++)
             for (int c = c0; c <= c1; c++)
             {
                 double dx = map.VertexX(c) - x, dy = map.VertexY(r) - y;
-                weight[(r - r0) * w0 + (c - c0)] = b.Falloff(Math.Sqrt(dx * dx + dy * dy));
+                int li = (r - r0) * w0 + (c - c0), idx = r * cols + c;
+                weight[li] = b.Weight(dx, dy);
+                double deg = 30;
+                if (talusDeg is { } given) deg = given;
+                else
+                {
+                    double sum = 0, wsum = 0;
+                    for (int l = 0; l < layers.Count; l++)
+                    {
+                        if (map.LayerWeights(l) is not { } lw || lw[idx] == 0) continue;
+                        sum += lw[idx] * layers[l].Repose;
+                        wsum += lw[idx];
+                    }
+
+                    if (wsum > 0) deg = sum / wsum;
+                }
+
+                talusAt[li] = Math.Tan(deg * Math.PI / 180) * map.CellSize;
             }
 
             var delta = new double[w0 * h0];
@@ -357,7 +437,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     int li = (r - r0) * w0 + (c - c0);
                     double w = weight[li];
                     if (w <= 0) continue;
-                    double hc = h[r * cols + c];
+                    double hc = h[r * cols + c], talus = talusAt[li];
                     // Steepest lower neighbour inside the brush.
                     int best = -1;
                     double drop = talus;
@@ -390,7 +470,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Blends <paramref name="amount"/> (0…1 at full weight) of the brush layer into the surface.</summary>
         public static TerrainChange Paint(TerrainMap map, TerrainBrush b, double x, double y, double amount)
         {
-            var (c0, r0, c1, r1) = Range(map, x, y, b.Radius);
+            var (c0, r0, c1, r1) = Range(map, x, y, b.Reach);
             if (c1 < c0 || r1 < r0 || amount <= 0) return default;
             map.BeginModify(c0, r0, c1, r1);
             int layer = Math.Max(0, Math.Min(TerrainLayers.Count - 1, b.Layer));
@@ -400,7 +480,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 for (int c = c0; c <= c1; c++)
                 {
                     double dx = map.VertexX(c) - x;
-                    double w = b.Falloff(Math.Sqrt(dx * dx + dy * dy));
+                    double w = b.Weight(dx, dy);
                     if (w <= 0) continue;
                     map.PaintVertex(r * map.Columns + c, layer, Math.Min(1, amount * w));
                 }

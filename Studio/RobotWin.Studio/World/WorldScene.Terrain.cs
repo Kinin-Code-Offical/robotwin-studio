@@ -578,7 +578,7 @@ namespace RobotWin.Studio.World
         /// </summary>
         private void AddFootprint(Model3DGroup g, TerrainMap map, double cx, double cy, double lift)
         {
-            double radius = Brush.Radius;
+            double radius = Brush.Reach;
             int c0 = Math.Max(0, (int)Math.Floor((cx - radius - map.OriginX) / map.CellSize)), c1 = Math.Min(map.Columns - 1, (int)Math.Ceiling((cx + radius - map.OriginX) / map.CellSize));
             int r0 = Math.Max(0, (int)Math.Floor((cy - radius - map.OriginY) / map.CellSize)), r1 = Math.Min(map.Rows - 1, (int)Math.Ceiling((cy + radius - map.OriginY) / map.CellSize));
             if (c1 < c0 || r1 < r0) return;
@@ -593,7 +593,7 @@ namespace RobotWin.Studio.World
                 for (int c = c0 - c0 % step; c <= c1; c += step)
                 {
                     double x = map.VertexX(c), y = map.VertexY(r);
-                    double w = TerrainSculpt.Falloff(Math.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)), radius, Brush.Hardness);
+                    double w = Brush.Weight(x - cx, y - cy);
                     if (w < 0.03) continue;
                     double h = map.VertexHeight(c, r) + lift, s = full * (0.35 + 0.65 * w);
                     int i = mesh.Positions.Count;
@@ -667,6 +667,20 @@ namespace RobotWin.Studio.World
                 g.Children.Add(new GeometryModel3D(Tube(pts, r, 5), mat));
             }
 
+            // [dunya-duzenleme] the brush's own outline (its shape and turn), scaled (1: its edge, the hardness: its full core)
+            void Outline(double cx, double cy, double scale, Material mat)
+            {
+                var pts = new List<Point3D>();
+                int n = 96;
+                for (int i = 0; i <= n; i++)
+                {
+                    double a = 2 * Math.PI * i / n, e = Brush.Extent(a) * scale;
+                    pts.Add(OnGround(cx + e * Math.Cos(a), cy + e * Math.Sin(a)));
+                }
+
+                g.Children.Add(new GeometryModel3D(Tube(pts, r, 5), mat));
+            }
+
             if (_hover is { } c)
             {
                 if (_pendingProp != null && TerrainProps.Find(_pendingProp) is { } def)
@@ -705,8 +719,8 @@ namespace RobotWin.Studio.World
                 }
                 else if (_terrainEditing)
                 {
-                    Ring(c.X, c.Y, Brush.Radius, BrushOuter);
-                    if (Brush.Hardness > 0.02 && Brush.Hardness < 0.98) Ring(c.X, c.Y, Brush.Radius * Brush.Hardness, BrushInner);
+                    Outline(c.X, c.Y, 1, BrushOuter);
+                    if (Brush.Hardness > 0.02 && Brush.Hardness < 0.98) Outline(c.X, c.Y, Brush.Hardness, BrushInner);
                     if (map != null && TerrainTool != TerrainTool.Ramp) AddFootprint(g, map, c.X, c.Y, lift);   // [dunya-duzenleme]
                     if (TerrainTool is TerrainTool.Flatten or TerrainTool.SetHeight) AddTargetDisc(g, c.X, c.Y);
                 }

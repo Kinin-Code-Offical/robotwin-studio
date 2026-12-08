@@ -63,6 +63,39 @@ namespace RobotWin.Studio.Pages
             else BuildTerrainPalette();
         }
 
+        /// <summary>[dunya-duzenleme] The largest brush radius (m): a kilometre ground is worked in strokes of tens of metres.</summary>
+        private const double MaxBrush = 100;
+
+        /// <summary>[dunya-duzenleme] The brush's outline as icons, and its turn when the outline has one.</summary>
+        private void BrushShapeRow(TerrainBrush brush)
+        {
+            var row = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
+            foreach (var (shape, icon, tip) in new[]
+                     {
+                         (TerrainBrushShape.Circle, "I.BCircle", "Daire"), (TerrainBrushShape.Square, "I.BSquare", "Kare"),
+                         (TerrainBrushShape.Rock, "I.BRock", "Kaya"), (TerrainBrushShape.Blotch, "I.BBlotch", "Leke")
+                     })
+            {
+                var s = shape;
+                var b = new ToggleButton
+                {
+                    Content = new Theme.Icon { Data = (Geometry)FindResource(icon), Size = 16 }, Margin = new Thickness(0, 0, 2, 0),
+                    ToolTip = Lang.T(tip), IsChecked = brush.Shape == s
+                };
+                b.SetResourceReference(StyleProperty, "Toggle.Tool");
+                b.Click += (_, _) =>
+                {
+                    brush.Shape = s;
+                    RefreshTerrainPanel();
+                };
+                row.Children.Add(b);
+            }
+
+            Inspector.Children.Add(Labeled("Şekil", row));
+            if (brush.Shape != TerrainBrushShape.Circle)
+                Inspector.Children.Add(BrushSlider("Dönüş (°)  Q / E", brush.Rotation, 0, 360, " °", "0", v => brush.Rotation = v));
+        }
+
         /// <summary>A brush value as a slider and its typed box on one line, its name above (as the other panels' sliders).</summary>
         private FrameworkElement BrushSlider(string label, double value, double min, double max, string unit, string format, Action<double> set)
         {

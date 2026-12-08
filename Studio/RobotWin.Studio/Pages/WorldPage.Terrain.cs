@@ -94,9 +94,10 @@ namespace RobotWin.Studio.Pages
             Inspector.Children.Add(Caption(WorldScene.ToolName(tool0)));
             if (tool0 != TerrainTool.Stamp && tool0 != TerrainTool.Road)
             {
-                Inspector.Children.Add(BrushSlider("Boyut (yarıçap)  [ ]", brush.Radius * 100, 1, Math.Max(50, Math.Min(2500, Math.Max(map.Width, map.Depth) * 50)), " cm", "0.#", v => brush.Radius = v / 100));
+                Inspector.Children.Add(BrushSlider("Boyut (yarıçap)  [ ]", brush.Radius * 100, 1, Math.Max(50, Math.Min(MaxBrush * 100, Math.Max(map.Width, map.Depth) * 50)), " cm", "0.#", v => brush.Radius = v / 100));
                 if (tool0 != TerrainTool.Ramp) Inspector.Children.Add(BrushSlider("Güç", brush.Strength * 100, 1, 100, " %", "0", v => brush.Strength = v / 100));
                 Inspector.Children.Add(BrushSlider("Sertlik", brush.Hardness * 100, 0, 100, " %", "0", v => brush.Hardness = v / 100));
+                if (tool0 != TerrainTool.Ramp) BrushShapeRow(brush);   // [dunya-duzenleme]
             }
 
             switch (tool0)
@@ -104,16 +105,9 @@ namespace RobotWin.Studio.Pages
                 case TerrainTool.SetHeight:
                 case TerrainTool.Flatten:
                     Inspector.Children.Add(NumberField("Hedef yükseklik (mm)", brush.TargetHeight * 1000, v => brush.TargetHeight = v / 1000, -10000, 10000, "0.#"));
-                    Inspector.Children.Add(Tip(tool0 == TerrainTool.Flatten
-                        ? "Düzleştir: fırçanın ilk değdiği yüksekliğe çeker. Ctrl+tık hedef yüksekliği zeminden alır."
-                        : "Fırça altını hedef yüksekliğe çeker. Ctrl+tık hedefi zeminden alır."));
                     break;
                 case TerrainTool.Noise:
                     Inspector.Children.Add(NumberField("Pürüz boyu (cm)", brush.NoiseScale * 100, v => brush.NoiseScale = v / 100, 1, 500, "0.#"));
-                    Inspector.Children.Add(Tip("Engebe ekler (fraktal gürültü); Shift ile ters yönde. Küçük pürüz boyu: taşlı/bozuk zemin, büyük: dalgalı arazi."));
-                    break;
-                case TerrainTool.Erode:
-                    Inspector.Children.Add(Tip("Termal erozyon: 30°'den dik yamaçlardan malzeme aşağı kayar; sırtlar yuvarlanır, eteklerde birikir."));
                     break;
                 case TerrainTool.Ramp:
                     Inspector.Children.Add(NumberField("Bitiş yüksekliği (Ctrl, mm)", brush.TargetHeight * 1000, v => brush.TargetHeight = v / 1000, -10000, 10000, "0.#"));
@@ -229,7 +223,6 @@ namespace RobotWin.Studio.Pages
         {
             var env = world.Environment;
             Inspector.Children.Add(Caption("Arazi oluştur", 0));
-            Inspector.Children.Add(Tip("Yükseklik haritası tabanlı, şekillendirilebilir ve boyanabilir zemin. Fiziği gerçektir: tekerler eğimde, tümseklerde ve gevşek zeminde (kum, çakıl, çamur) batarak ve kayarak hareket eder."));
             double w = Math.Max(2, env.Width), d = Math.Max(2, env.Depth);
             // [dunya-duzenleme] a cell the size calls for: about 300 points a side, never finer than 0.5 cm
             double cell = Math.Max(2, Math.Round(Math.Max(w, d) / 300 * 100));
@@ -253,7 +246,6 @@ namespace RobotWin.Studio.Pages
                 Edit("Arazi geri getirildi", () => world.Terrain = back);
                 RefreshTerrainPanel();
             }));
-            Inspector.Children.Add(Tip("Hazır şablonlar: Dosya → Yeni dünya → 'Arazi parkuru' veya 'Kapalı atölye'."));
         }
 
         private void CreateTerrain(WorldDocument world, double w, double d, double cell, int layer, bool bumpy)
@@ -387,12 +379,13 @@ namespace RobotWin.Studio.Pages
                     RefreshTerrainPanel();
                     return true;
                 case Key.OemCloseBrackets:
-                    b.Radius = Math.Min(25, b.Radius * 1.25);
+                    b.Radius = Math.Min(MaxBrush, b.Radius * 1.25);
                     RefreshTerrainPanel();
                     return true;
                 case Key.Q when !ctrl:
                 case Key.E when !ctrl:
-                    b.Angle = (b.Angle + (e.Key == Key.Q ? -15 : 15) + 360) % 360;
+                    if (Scene.TerrainTool == TerrainTool.Stamp) b.Angle = (b.Angle + (e.Key == Key.Q ? -15 : 15) + 360) % 360;
+                    else b.Rotation = (b.Rotation + (e.Key == Key.Q ? -15 : 15) + 360) % 360;   // [dunya-duzenleme] the brush's outline
                     RefreshTerrainPanel();
                     return true;
             }
@@ -489,9 +482,10 @@ namespace RobotWin.Studio.Pages
             var world = World;
             if (world?.Terrain is not { } map) return;
             string mode = _snapshotTerrainMode ?? string.Empty;
-            if (mode == "arazi" || mode == "boya")
+            if (mode == "arazi" || mode == "boya" || mode == "kaya")
             {
                 Scene.TerrainTool = mode == "boya" ? TerrainTool.Paint : TerrainTool.Raise;
+                if (mode == "kaya") (Scene.Brush.Shape, Scene.Brush.Rotation) = (TerrainBrushShape.Rock, 30);   // [dunya-duzenleme]
                 Scene.Brush.Layer = TerrainLayers.IndexOf("mud");
                 Scene.Brush.Radius = 0.45;
                 SetTerrainMode(true);

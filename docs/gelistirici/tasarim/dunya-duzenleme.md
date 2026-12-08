@@ -91,7 +91,7 @@ Arazi parkuru, Arazi sekmesi açık (`--snapshot … --fault arazi-parkuru+arazi
 4. Boyut ayarları, tek zemin, Genişlet; bölmelerle büyük arazi.
 5. Kenar eteği, ufuk ve gök.
 6. Işık nesneleri, ayarları, görünümdeki tutamaklar, güneşin ışık nesnesi olması, pozlama.
-7. Yeni şekillendirme araçları, fırça rastgeleliği ve aralığı.
+7. Yeni şekillendirme araçları (Teras, Sıkıştır, Sürükle), fırça şekilleri ve dönüşü; Aşındır katmanın kendi durma açısıyla. Fırçanın aralığı ve rastgeleliği yok: araçlar sürekli etki eder (saniye başına), damga basmaz.
 
 Her adım kendi testleriyle (çekirdekte araç ve boyut; uygulamada çekim modlarıyla görsel denetim) ve uygulama ile ekransız
 koşucuda aynı.

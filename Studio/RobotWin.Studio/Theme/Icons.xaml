@@ -166,6 +166,10 @@
     <Geometry x:Key="I.Script">M8,7 L3,12 L8,17 M16,7 L21,12 L16,17 M14,5 L10,19</Geometry>
     <Geometry x:Key="I.TRaise">M3,19 C7,19 8,13 12,13 C16,13 17,19 21,19 M12,10 V3 M9.5,5.5 L12,3 L14.5,5.5</Geometry>
     <Geometry x:Key="I.TLower">M3,13 C7,13 8,19 12,19 C16,19 17,13 21,13 M12,3 V10 M9.5,7.5 L12,10 L14.5,7.5</Geometry>
+    <Geometry x:Key="I.BCircle">M12,4 A8,8 0 1 1 11.99,4 Z</Geometry>
+    <Geometry x:Key="I.BSquare">M5,5 H19 V19 H5 Z</Geometry>
+    <Geometry x:Key="I.BRock">M10,3 L19,6 L21,13 L15,20 L6,19 L3,10 Z M10,3 L12,10 L21,13 M12,10 L6,19</Geometry>
+    <Geometry x:Key="I.BBlotch">M8.5,6 A3.5,3.5 0 1 1 8.49,6 Z M16,5.5 A2.5,2.5 0 1 1 15.99,5.5 Z M15,12.5 A3.5,3.5 0 1 1 14.99,12.5 Z M7,15 A2,2 0 1 1 6.99,15 Z</Geometry>
     <Geometry x:Key="I.TSmooth">M3,10 C6,5 9,15 12,10 C15,5 18,15 21,10 M3,17 C9,15.5 15,15.5 21,17</Geometry>
     <Geometry x:Key="I.TFlatten">M3,19 H21 M4,15 H20 M6,15 L9,9 L12,15 M13,15 L16,10 L19,15</Geometry>
     <Geometry x:Key="I.TSetHeight">M3,12 H21 M12,3 V9 M10,7 L12,9 L14,7 M12,21 V15 M10,17 L12,15 L14,17</Geometry>
