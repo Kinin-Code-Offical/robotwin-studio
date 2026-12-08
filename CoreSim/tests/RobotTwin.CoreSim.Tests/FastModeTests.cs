@@ -93,5 +93,37 @@ namespace RobotTwin.CoreSim.Tests
             var ex = Assert.Throws<ApiException>(() => session.Call("sim.mode", new System.Text.Json.Nodes.JsonObject { ["mode"] = "quick" }));
             Assert.Contains("fast", ex.Message + ex.Reason);
         }
+
+        /// <summary>
+        /// [hf-operator] The fast mode halves the solver's iterations and gives them back; it does not set the substep, the
+        /// flexible bodies' choice. It kept the substep of the moment it was turned on and put it back when turned off, so a
+        /// flexible body whose substep had grown since took that old, finer one as its ceiling for the rest of the run.
+        /// </summary>
+        [Fact]
+        public void TurningTheFastModeOffLeavesTheFlexibleBodiesSubstepTheirs()
+        {
+            var w = new RobotTwin.CoreSim.Sandbox.WorldDocument();
+            var ruler = w.AddBody("box", 0.30, 0.025, 0.001, new RobotTwin.CoreSim.Sandbox.WorldPose { Z = 0.5 }, "steel");
+            ruler.MassKg = 7850 * 0.30 * 0.025 * 0.001;
+            ruler.IsStatic = true;
+            ruler.Parameters[RobotTwin.CoreSim.Sandbox.WorldPhysics.FlexKey] = "true";
+            var p = RobotTwin.CoreSim.Sandbox.WorldPhysics.Build(w, new ApproximateGeometry(w, Lib).GeometryOf, null);
+            p.Scene.MultiRate = false;   // one substep for the whole world: the flexible bodies' own
+            void Run(int n) { for (int i = 0; i < n; i++) p.Advance(p.Step, null); }
+            Run(20);
+            double own = p.Scene.MaxSubstep;
+            p.SubstepScale = 0.5;   // an analysis's finer check
+            Run(5);
+            double fine = p.Scene.MaxSubstep;
+            p.Fast = true;
+            Run(5);
+            p.SubstepScale = 1;
+            Run(5);
+            p.Fast = false;
+            Run(20);
+            _out.WriteLine($"substep: its own {own * 1e6:F2} µs, halved {fine * 1e6:F2} µs, after the fast mode {p.Scene.MaxSubstep * 1e6:F2} µs");
+            Assert.True(fine < 0.75 * own, "the check halved it");
+            Assert.Equal(own, p.Scene.MaxSubstep, 12);
+        }
     }
 }

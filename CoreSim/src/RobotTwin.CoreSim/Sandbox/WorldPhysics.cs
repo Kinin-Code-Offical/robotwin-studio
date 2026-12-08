@@ -721,24 +721,24 @@ namespace RobotTwin.CoreSim.Sandbox
         /// </summary>
         public bool Fast { get; set; }
 
-        private bool _fastApplied;
-        private double _accurateSubstep = double.NaN;
+        private bool _fastApplied, _accurateKept;
         private int _accurateIterations, _accurateRelax;
 
         private void ApplyFast()
         {
             if (Fast == _fastApplied) return;
+            // [hf-operator] its own settings only: the substep is the flexible bodies' (FlexSubstep); kept and put back here, an
+            // old finer one became their ceiling for the rest of the run
             if (Fast)
             {
-                _accurateSubstep = Scene.MaxSubstep;
+                _accurateKept = true;
                 _accurateIterations = Scene.Iterations;
                 _accurateRelax = Scene.RelaxIterations;
                 Scene.Iterations = Math.Max(4, Scene.Iterations / 2);
                 Scene.RelaxIterations = Math.Max(1, Scene.RelaxIterations / 2);
             }
-            else if (!double.IsNaN(_accurateSubstep))
+            else if (_accurateKept)
             {
-                Scene.MaxSubstep = _accurateSubstep;
                 Scene.Iterations = _accurateIterations;
                 Scene.RelaxIterations = _accurateRelax;
             }

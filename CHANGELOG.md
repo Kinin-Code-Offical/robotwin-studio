@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Turning the fast mode off keeps the flexible bodies' substep:** the fast mode kept the solver's substep of the moment it was turned on and put it back when turned off, so in a world whose flexible parts set one substep for all (a part with soft mesh regions, or islands at one rate) a finer substep from that moment stayed for the rest of the run: 181 µs for the ruler's own 363 µs, twice the work; it now gives back only its own iteration counts (`FastModeTests`).
 - **An MDF part touches as MDF:** a part of MDF took wood's friction, restitution and contact heat while an MDF floor already took MDF's own, so an MDF block slid 113 mm from 1 m/s on a steel floor instead of 91 mm; a part of it now touches as a floor of it does (`PhysicalObjectTests`).
 
 ## [0.15.0] - 2026-12-08 (Early access)
