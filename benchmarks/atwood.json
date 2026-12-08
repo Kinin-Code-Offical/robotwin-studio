@@ -1,0 +1,145 @@
+{
+  "name": "Atwood's machine",
+  "about": {
+    "en": "1 kg and 1.5 kg hanging from a world rope over a 1 kg, Ø100 mm steel pulley on a hinge (the rope's side, wrap and length found by itself): a = (m₂ − m₁)·g / (m₁ + m₂ + I/r²) with I/r² = m_p/2, 1.6350 m/s²; the heavy one falls 0.2 m in 0.4946 s.",
+    "tr": "1 kg ve 1,5 kg, 1 kg'lık Ø100 mm çelik makaranın (menteşeli) üzerinden geçen dünya ipine asılı (ipin tarafı, sarımı ve boyu kendiliğinden bulunur): a = (m₂ − m₁)·g / (m₁ + m₂ + I/r²), I/r² = m_p/2, 1,6350 m/s²; ağır olan 0,2 m'yi 0,4946 s'de düşer."
+  },
+  "example": "empty",
+  "edit": [
+    {
+      "op": "add_body",
+      "shape": "cylinder",
+      "size": [
+        0.1,
+        0.1,
+        0.02
+      ],
+      "position": [
+        0,
+        0,
+        1
+      ],
+      "rpy_deg": [
+        90,
+        0,
+        0
+      ],
+      "mass_g": 1000,
+      "material": "steel",
+      "name": "Pulley"
+    },
+    {
+      "op": "add_body",
+      "shape": "box",
+      "size": [
+        0.02,
+        0.02,
+        0.02
+      ],
+      "position": [
+        0,
+        0.05,
+        1
+      ],
+      "fixed": true,
+      "material": "steel",
+      "name": "Hanger"
+    },
+    {
+      "op": "join",
+      "a": "Pulley",
+      "b": "Hanger",
+      "kind": "hinge",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "anchor": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "op": "add_body",
+      "shape": "box",
+      "size": [
+        0.04,
+        0.04,
+        0.04
+      ],
+      "position": [
+        -0.05,
+        0,
+        0.4
+      ],
+      "mass_g": 1000,
+      "material": "steel",
+      "name": "Light"
+    },
+    {
+      "op": "add_body",
+      "shape": "box",
+      "size": [
+        0.04,
+        0.04,
+        0.04
+      ],
+      "position": [
+        0.05,
+        0,
+        0.4
+      ],
+      "mass_g": 1500,
+      "material": "steel",
+      "name": "Heavy"
+    },
+    {
+      "op": "add_rope",
+      "a": {
+        "object": "Light",
+        "at": [
+          0,
+          0,
+          0.02
+        ]
+      },
+      "b": {
+        "object": "Heavy",
+        "at": [
+          0,
+          0,
+          0.02
+        ]
+      },
+      "wraps": [
+        {
+          "object": "Pulley",
+          "at": [
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "modulus": 200000000000.0
+    }
+  ],
+  "experiment": {
+    "name": "Atwood's machine",
+    "duration": 0.6,
+    "sample_interval": 0.0005,
+    "repeats": 1,
+    "firmware": false,
+    "metrics": [
+      {
+        "name": "0.2 m fallen (s)",
+        "source": "Heavy.z",
+        "reduce": "time <= 0.2",
+        "theory": 0.49462,
+        "accept": "0.4872 .. 0.5020"
+      }
+    ]
+  }
+}

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **The benchmark catalogue's first worlds:** five open benchmark worlds with analytic results run through the API in every test round: a block pushed against friction (a = F/m − μg), a block on a frictionless and on a rough 30° ramp, a ball pushed into rolling (a = F/1.4m), Atwood's machine on a world rope over a hinged pulley, and a 10 kg block on a 10 g shim; each within 0.05 % of its theory (`benchmarks/`, the validation page).
+- **An object's centre of mass in experiments:** the sources `.cx`, `.cy` and `.cz` read where an object's centre of mass is, every solid of it by its mass.
+
 ### Fixed
 
 - **Turning the fast mode off keeps the flexible bodies' substep:** the fast mode kept the solver's substep of the moment it was turned on and put it back when turned off, so in a world whose flexible parts set one substep for all (a part with soft mesh regions, or islands at one rate) a finer substep from that moment stayed for the rest of the run: 181 µs for the ruler's own 363 µs, twice the work; it now gives back only its own iteration counts (`FastModeTests`).

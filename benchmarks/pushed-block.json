@@ -1,0 +1,70 @@
+{
+  "name": "Pushed block",
+  "about": {
+    "en": "A 1 kg steel block on a steel plate pushed with a constant 5 N (cforce) through the friction pair's μ = 0.3 (static and kinetic set equal): a = F/m − μ·g = 2.0570 m/s², so 0.2 m takes √(2d/a) = 0.4410 s. Air drag on the 50 mm block is under 0.1 % of the net push.",
+    "tr": "Çelik levha üzerindeki 1 kg'lık çelik blok sabit 5 N'la (cforce) itilir, sürtünme çiftinin μ'sü 0,3 (statik ve kinetik eşit): a = F/m − μ·g = 2,0570 m/s², 0,2 m'yi √(2d/a) = 0,4410 s'de alır. 50 mm'lik bloğa havanın sürüklemesi net itişin %0,1'inden azdır."
+  },
+  "example": "empty",
+  "edit": [
+    {
+      "op": "friction_pair",
+      "a": "steel",
+      "b": "steel",
+      "static": 0.3,
+      "kinetic": 0.3
+    },
+    {
+      "op": "add_body",
+      "shape": "box",
+      "size": [
+        1.0,
+        0.3,
+        0.02
+      ],
+      "position": [
+        0.5,
+        0,
+        0
+      ],
+      "fixed": true,
+      "material": "steel",
+      "name": "Plate"
+    },
+    {
+      "op": "add_body",
+      "shape": "box",
+      "size": [
+        0.05,
+        0.05,
+        0.05
+      ],
+      "position": [
+        0.2,
+        0,
+        0.02
+      ],
+      "mass_g": 1000,
+      "material": "steel",
+      "name": "Block",
+      "params": {
+        "cforce": "5,0,0"
+      }
+    }
+  ],
+  "experiment": {
+    "name": "Pushed block",
+    "duration": 0.6,
+    "sample_interval": 0.0005,
+    "repeats": 1,
+    "firmware": false,
+    "metrics": [
+      {
+        "name": "0.2 m pushed (s)",
+        "source": "Block.x",
+        "reduce": "time >= 0.4",
+        "theory": 0.44097,
+        "accept": "0.4344 .. 0.4476"
+      }
+    ]
+  }
+}

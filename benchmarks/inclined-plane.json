@@ -1,0 +1,135 @@
+{
+  "name": "Inclined plane",
+  "about": {
+    "en": "Two 1 kg blocks let go on two 30° ramps: on the first the friction pair is set to nought, a = g·sin θ = 4.9050 m/s²; on the second to μ = 0.2, a = g·(sin θ − μ·cos θ) = 3.2059 m/s². 0.4 m down the slope (0.2 m lower) takes √(2d/a): 0.4039 s and 0.4995 s.",
+    "tr": "İki 1 kg'lık blok iki 30°'lik rampada bırakılır: birincisinde sürtünme çifti sıfır, a = g·sin θ = 4,9050 m/s²; ikincisinde μ = 0,2, a = g·(sin θ − μ·cos θ) = 3,2059 m/s². Eğim boyunca 0,4 m (0,2 m aşağı) √(2d/a)'da alınır: 0,4039 s ve 0,4995 s."
+  },
+  "example": "empty",
+  "edit": [
+    {
+      "op": "friction_pair",
+      "a": "ice",
+      "b": "glass",
+      "static": 0,
+      "kinetic": 0
+    },
+    {
+      "op": "friction_pair",
+      "a": "brass",
+      "b": "wood",
+      "static": 0.2,
+      "kinetic": 0.2
+    },
+    {
+      "op": "add_body",
+      "shape": "box",
+      "size": [
+        1.0,
+        0.25,
+        0.02
+      ],
+      "position": [
+        0.5,
+        -0.25,
+        0.4
+      ],
+      "rpy_deg": [
+        0,
+        30,
+        0
+      ],
+      "fixed": true,
+      "material": "glass",
+      "name": "Smooth ramp"
+    },
+    {
+      "op": "add_body",
+      "shape": "box",
+      "size": [
+        1.0,
+        0.25,
+        0.02
+      ],
+      "position": [
+        0.5,
+        0.25,
+        0.4
+      ],
+      "rpy_deg": [
+        0,
+        30,
+        0
+      ],
+      "fixed": true,
+      "material": "wood",
+      "name": "Rough ramp"
+    },
+    {
+      "op": "add_body",
+      "shape": "box",
+      "size": [
+        0.05,
+        0.05,
+        0.05
+      ],
+      "position": [
+        0.25019,
+        -0.25,
+        0.56732
+      ],
+      "rpy_deg": [
+        0,
+        30,
+        0
+      ],
+      "mass_g": 1000,
+      "material": "ice",
+      "name": "Smooth block"
+    },
+    {
+      "op": "add_body",
+      "shape": "box",
+      "size": [
+        0.05,
+        0.05,
+        0.05
+      ],
+      "position": [
+        0.25019,
+        0.25,
+        0.56732
+      ],
+      "rpy_deg": [
+        0,
+        30,
+        0
+      ],
+      "mass_g": 1000,
+      "material": "brass",
+      "name": "Rough block"
+    }
+  ],
+  "experiment": {
+    "name": "Inclined plane",
+    "duration": 0.6,
+    "sample_interval": 0.0005,
+    "repeats": 1,
+    "firmware": false,
+    "metrics": [
+      {
+        "name": "0.4 m down, no friction (s)",
+        "source": "Smooth block.z",
+        "reduce": "time <= 0.36732",
+        "theory": 0.40386,
+        "accept": "0.3978 .. 0.4099"
+      },
+      {
+        "name": "0.4 m down, mu 0.2 (s)",
+        "source": "Rough block.z",
+        "reduce": "time <= 0.36732",
+        "theory": 0.49954,
+        "accept": "0.4920 .. 0.5070"
+      }
+    ]
+  }
+}

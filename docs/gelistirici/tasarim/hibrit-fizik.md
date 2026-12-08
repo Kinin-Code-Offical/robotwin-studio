@@ -235,6 +235,12 @@ eş eksenli bobinin karşılıklı endüktansı (Neumann), bakır borudan düşe
 boşalması, küre ve silindir sürüklemesi. Nedensellik denetimleri: dişliler ayrılınca aktarım kesilir, ip kesilince yük
 düşer, mıknatıs ters çevrilince kuvvet yön değiştirir, akım sabitlenince indüksiyon söner.
 
+**Durum.** Mekanik dilim girdi: `benchmarks/` altında API üzerinden koşan dünyalar (itilen blok, sürtünmesiz ve sürtünmeli
+eğik düzlem, yuvarlanan bilye, Atwood, 1000:1 yığın), her test turunda teoriyle karşılaştırılıyor ve doğrulama sayfasına
+yazılıyor; hepsi %0,05 içinde. Serbest düşme ve sarkaç zaten oradaydı. Kurarken bir ölçme hatası bulundu: deneyler hızı ve
+yolu nesneyle dönen taban noktasından okuyordu; artık kütle merkezinden. Sırada ısı, elektromanyetik, akış, dişli ve
+nedensellik dilimleri.
+
 ## Nasıl ilerlenir
 
 Her adımın önce tasarımı, sonra kodu ve testleri; davranışı değiştirmeyen yapısal adımlarda altın izler ve bugünkü testler

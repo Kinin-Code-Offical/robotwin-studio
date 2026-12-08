@@ -1,0 +1,78 @@
+{
+  "name": "1000:1 stack",
+  "about": {
+    "en": "A 10 kg steel block set on a 10 g steel shim on the floor: the shim carries a thousand times its weight. Nothing should sink, jitter or creep: the block's base rests on the shim's top at 5 mm and stays still.",
+    "tr": "Zemindeki 10 g'lık çelik pulun üstüne 10 kg'lık çelik blok konur: pul ağırlığının bin katını taşır. Hiçbir şey batmamalı, titrememeli, kaymamalı: bloğun tabanı pulun 5 mm'deki üst yüzünde durur ve kıpırdamaz."
+  },
+  "example": "empty",
+  "edit": [
+    {
+      "op": "add_body",
+      "shape": "box",
+      "size": [
+        0.1,
+        0.1,
+        0.005
+      ],
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "mass_g": 10,
+      "material": "steel",
+      "name": "Shim"
+    },
+    {
+      "op": "add_body",
+      "shape": "box",
+      "size": [
+        0.08,
+        0.08,
+        0.08
+      ],
+      "position": [
+        0,
+        0,
+        0.005
+      ],
+      "mass_g": 10000,
+      "material": "steel",
+      "name": "Block"
+    }
+  ],
+  "experiment": {
+    "name": "1000:1 stack",
+    "duration": 2.0,
+    "sample_interval": 0.001,
+    "repeats": 1,
+    "firmware": false,
+    "metrics": [
+      {
+        "name": "block's base at the end (m)",
+        "source": "Block.z",
+        "reduce": "final",
+        "theory": 0.005,
+        "accept": "0.0045 .. 0.0055"
+      },
+      {
+        "name": "shim's base at the end (m)",
+        "source": "Shim.z",
+        "reduce": "final",
+        "accept": "-0.0005 .. 0.0005"
+      },
+      {
+        "name": "block's speed at the end (m/s)",
+        "source": "Block.speed",
+        "reduce": "final",
+        "accept": "<= 0.001"
+      },
+      {
+        "name": "shim's path (m)",
+        "source": "Shim.distance",
+        "reduce": "final",
+        "accept": "<= 0.001"
+      }
+    ]
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "name": "Rolling sphere",
+  "about": {
+    "en": "A 1 kg, Ø50 mm steel ball on a steel plate pushed through its centre with a constant 5 N: rolling without slipping (it needs 0.29·F of grip, the pair holds 0.74·m·g), a = F/(m + I/r²) = F/(1.4·m) = 3.5714 m/s², so 0.3 m takes 0.4099 s. Steel's rolling resistance (0.002) slows it by about 0.2 %.",
+    "tr": "Çelik levhadaki 1 kg'lık Ø50 mm çelik bilye merkezinden sabit 5 N'la itilir: kaymadan yuvarlanır (0,29·F tutunma gerekir, çift 0,74·m·g tutar), a = F/(m + I/r²) = F/(1,4·m) = 3,5714 m/s², 0,3 m 0,4099 s sürer. Çeliğin yuvarlanma direnci (0,002) onu yaklaşık %0,2 yavaşlatır."
+  },
+  "example": "empty",
+  "edit": [
+    {
+      "op": "add_body",
+      "shape": "box",
+      "size": [
+        1.0,
+        0.3,
+        0.02
+      ],
+      "position": [
+        0.5,
+        0,
+        0
+      ],
+      "fixed": true,
+      "material": "steel",
+      "name": "Plate"
+    },
+    {
+      "op": "add_body",
+      "shape": "sphere",
+      "size": [
+        0.05,
+        0.05,
+        0.05
+      ],
+      "position": [
+        0.2,
+        0,
+        0.02
+      ],
+      "mass_g": 1000,
+      "material": "steel",
+      "name": "Ball",
+      "params": {
+        "cforce": "5,0,0"
+      }
+    }
+  ],
+  "experiment": {
+    "name": "Rolling sphere",
+    "duration": 0.6,
+    "sample_interval": 0.0005,
+    "repeats": 1,
+    "firmware": false,
+    "metrics": [
+      {
+        "name": "0.3 m rolled (s)",
+        "source": "Ball.cx",
+        "reduce": "time >= 0.5",
+        "theory": 0.40988,
+        "accept": "0.4037 .. 0.4160"
+      }
+    ]
+  }
+}

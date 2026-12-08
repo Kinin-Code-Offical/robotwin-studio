@@ -39,6 +39,11 @@ namespace RobotTwin.CoreSim.Tests
         [InlineData("pendulum")]
         [InlineData("hydraulic-stroke")]
         [InlineData("paper-drop")]
+        [InlineData("pushed-block")]
+        [InlineData("inclined-plane")]
+        [InlineData("rolling-sphere")]
+        [InlineData("atwood")]
+        [InlineData("mass-ratio-stack")]
         public void ABenchmarkWorldMeetsItsExpectedResults(string stem)
         {
             var bench = JsonNode.Parse(File.ReadAllText(Path.Combine(Root(), "benchmarks", stem + ".json")))!;
@@ -54,6 +59,8 @@ namespace RobotTwin.CoreSim.Tests
                 double Mean(string name, int k = 0) => (double)metrics.Where(m => (string)m["name"]! == name).ElementAt(k)["mean"]!;
                 double Diff(string name) => (double)metrics.First(m => (string)m["name"]! == name)["difference"]!;
                 Assert.True((bool)r["passed"]!, (string)bench["name"]! + ": " + r["runs"]?.ToJsonString());
+                ValidationRecord.Cell Timed(string name) =>
+                    ValidationRecord.Text("{0} s ({1})", "{0} s ({1})", ValidationRecord.Num(Mean(name), "0.0000"), ValidationRecord.Pct(Diff(name) * 100, "+0.00"));
 
                 switch (stem)
                 {
@@ -71,6 +78,25 @@ namespace RobotTwin.CoreSim.Tests
                         var land = Enumerable.Range(0, 3).Select(k => ValidationRecord.Num(Mean("landing (s)", k), "0.00")).ToArray();
                         var tilt = Enumerable.Range(0, 3).Select(k => ValidationRecord.Num(Mean("largest tilt (°)", k), "0")).ToArray();
                         ValidationRecord.At("bench.paper-drop", 3, ValidationRecord.Text("{0}, {1}, {2} s; {3}°, {4}°, {5}°", "{0}, {1}, {2} s; {3}°, {4}°, {5}°", land.Concat(tilt).ToArray()));
+                        break;
+                    // [hf-kiyas] the benchmark catalogue's first slice: mechanics with analytic results
+                    case "pushed-block":
+                        ValidationRecord.At("bench.pushed-block", 3, Timed("0.2 m pushed (s)"));
+                        break;
+                    case "inclined-plane":
+                        ValidationRecord.At("bench.incline", 3, ValidationRecord.Text("{0} s ({1}); {2} s ({3})", "{0} s ({1}); {2} s ({3})",
+                            ValidationRecord.Num(Mean("0.4 m down, no friction (s)"), "0.0000"), ValidationRecord.Pct(Diff("0.4 m down, no friction (s)") * 100, "+0.00"),
+                            ValidationRecord.Num(Mean("0.4 m down, mu 0.2 (s)"), "0.0000"), ValidationRecord.Pct(Diff("0.4 m down, mu 0.2 (s)") * 100, "+0.00")));
+                        break;
+                    case "rolling-sphere":
+                        ValidationRecord.At("bench.rolling-sphere", 3, Timed("0.3 m rolled (s)"));
+                        break;
+                    case "atwood":
+                        ValidationRecord.At("bench.atwood", 3, Timed("0.2 m fallen (s)"));
+                        break;
+                    case "mass-ratio-stack":
+                        ValidationRecord.At("bench.stack", 3, ValidationRecord.Text("tabanı {0} mm, pulun yolu {1} mm", "its base at {0} mm, the shim's path {1} mm",
+                            ValidationRecord.Num(Mean("block's base at the end (m)") * 1000, "0.000"), ValidationRecord.Num(Math.Abs(Mean("shim's path (m)")) * 1000, "0.000")));
                         break;
                 }
             }
