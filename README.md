@@ -647,8 +647,8 @@ Ayrıntılar: [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md), mimari: [d
 - **0.12, fizik derinliği ve doğrulama:** yayımlandı (4 Aralık): çözücüler arasında enerji defteri, dünyada iş gören pompalar, valfler ve ısıtıcılar, klasör olarak projeler, belge olarak robot ve analiz, şablon kapakları, kuvvet akışı ve frekans yanıtı.
 - **0.13, performans, güvenilirlik ve bütünleşme:** yayımlandı (6 Aralık): kendi ortamında montaj, malzeme editörü, ısınan teller ve atan sigortalar, manyetik alan, güvenilir ve sorgulanabilir başsız API; kalanlar 0.14'e taşındı.
 - **0.14, gerçek donanım, dijital ikiz ve yeni fizik:** yayımlandı (7 Aralık): gerçek kart, PLC ya da robot döngüde, kayıt simülasyonun üstünde ve onu kalibre ediyor; dayanım analizinde sünme, topoloji, rastgele titreşim, çatlak ve laminat; dünyada akış kutusu, kum ve ses; uyarlanabilir fizik adımı; kalanlar 0.15'e taşındı.
-- **0.15, paylaşım:** bir koşu ve raporu tek bağlantıyla paylaşılır, uygulama kurulmadan tarayıcıda oynatılır, yorumlanır.
-- **0.16, öğrenen ve tasarlayan AI ajanları:** parametre optimizasyonu, paralel pekiştirmeli öğrenme, döngüde sınanan yazılım.
+- **0.15, genel fizik ve hibrit motor:** mekanizmalar kendilerine özel kod olmadan genel fizik kurallarından çalışır (kendi çizilen dişliler, fiziksel ip ve makara, kutuplu mıknatıslar, ayrı bobinler arasında indüksiyon), doğruluk bağımsız kıyaslarla ölçülür; öğrenen modeller akış, gerilme ve manyetik alan gibi pahalı çözümleri hızlandırır, sonucu klasik çözücüler verir.
+- **0.16, paylaşım:** bir koşu ve raporu tek bağlantıyla paylaşılır, uygulama kurulmadan tarayıcıda oynatılır, yorumlanır.
 - **0.17, RP2040 yonga emülatörü:** Pico ve Pico W yazılımı komut komut çalışır: Cortex-M0+ çekirdeği, iki çekirdek, PIO, DMA, USB ve Pico W'nin radyosu, gerçek kartla karşılaştırılmış.
 - **0.18, STM32 yonga emülatörü:** Blue Pill ve Nucleo-F401RE, Cortex-M3 ve M4F ile; STM32duino ve HAL derlemeleri değiştirilmeden, zamanlayıcılar, ADC ve DMA çevrim doğruluğunda.
 - **0.19, endüstriyel veriyolları:** CAN ve CANopen (CiA 402 sürücüler), EtherNet/IP, PROFINET ve EtherCAT; BLE kumandalar; emülatörleri hızlandıran blok önbelleği.

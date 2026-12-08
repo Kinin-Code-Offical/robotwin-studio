@@ -35,9 +35,13 @@ phases:
     goal: "The simulation connects to real boards, PLCs and robots; what is really measured is compared with what the simulation gives on the same timeline. New physics areas too: nonlinear solid mechanics, fracture, composites, creep, multiphase liquids, flow coupled with structure, granular ground and sound, the printed part of a 3D printer, fusion in perception."
     exit: "The software for a real Arduino driving a simulated world over serial, a real PLC connecting over Modbus and a real recording drawn over the simulation with its deviation reported is ready and tested with an emulated board; the commands, instructions and report templates for measurements with the board, the PLC and the rig are ready (the measurements are added when they are made); a bar bending under large deformation and a wheel sinking in sand are compared with measurements on the validation pages (two immiscible liquids and a warped FDM print moved to 0.15 on 7 December)."
   s015:
+    name: "General physics and a hybrid engine"
+    goal: "Mechanisms work from general physical rules, without code written for each of them; their accuracy is measured against independent benchmarks; learned models speed up the costly field solutions while classical solvers give the results (docs/gelistirici/tasarim/hibrit-fizik.md)."
+    exit: "The external review's confirmed bugs are closed; hand-drawn involute gears, an Atwood machine on a physical rope, magnets that attract and repel by their poles and induction between separate coils are in the benchmark catalogue with their analytic results; the first flow surrogate runs in the fast mode at a measured speed and within 5 % of CFD. With what moved from 0.14: two immiscible liquids and a warped FDM print are compared with measurements on the validation pages."
+  s016:
     name: "Sharing and collaboration"
     goal: "A project, a run and its report are shared with one link; someone else opens and plays it in a browser without installing the app and leaves comments."
-    exit: "A user shares a run; another plays it in a browser without installing the app, looks at its plots and leaves a comment on a moment. With what moved from 0.14: two immiscible liquids and a warped FDM print are compared with measurements on the validation pages."
+    exit: "A user shares a run; another plays it in a browser without installing the app, looks at its plots and leaves a comment on a moment."
   s017:
     name: "RP2040 chip emulator"
     goal: "Raspberry Pi Pico and Pico W simulated at instruction level with their compiled firmware: Arduino-Pico and Pico SDK sketches unchanged, with two cores, PIO, DMA and USB. Today's fast model stays; the board's setting picks which one runs, as on the ESP32."

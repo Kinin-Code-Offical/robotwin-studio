@@ -14,7 +14,7 @@
 # dis: dış listedeki madde numarası.
 # baglanti: isteğe bağlı başka bir bağlantı (tam adres ya da sitenin içinden bir yol).
 
-guncelleme: 2026-12-06
+guncelleme: 2026-12-08
 asamalar:
 - id: s080
   surum: 0.8.0
@@ -6001,10 +6001,157 @@ asamalar:
     not: '6 Aralık''ta sigorta-kutusu''ndan ayrıldı: kapak kütlesi ve yuva iletimi için ölçülmüş değer gerekiyor. 6 Aralık (Test ve API oturumu): başlanmadı. Model hazır: HeatedWire.EndConductance telin uçlarını bugün ortama bağlıyor; uç kapakları ısı sığası olan bir düğüm olarak bu iletkenliğin öbür ucuna girecek, kapak da yuvaya ve havaya ısı verecek. Gereken ölçülmüş değerler: 5×20 cam sigortanın pirinç kapağının kütlesi ve yuvanın (klips ya da PCB yuvası) kapaktan iletkenliği; doğrulama için üreticinin ortalama erime eğrisinin orta bölgesinden sayısal noktalar (Littelfuse 217 / Schurter FST veri sayfalarında yalnız grafik; IEC 60127-2''nin %275''teki 10 ms–2 s penceresi çok geniş). 6 Aralık (Test ve API oturumu): yapıldı. Kapaklar IEC 60127-2 ölçüleriyle (Ø5,2 × 6 mm, pirinç 8,5 g/cm³, et 0,2 mm varsayım: 0,15 J/K), fosfor bronz klips geometriden (k 70, 0,4 × 4 mm, 8 mm: kapak başına 14 mW/K); telin uç iletkenliği seri toplamı eskisine eşit kalacak biçimde, uzun süre erime akımı ve kısa arıza I²tsi değişmedi. Bulgu: cam tüpte tel ısısının çoğunu ışınımla verir (uç yolu 0,3–1,7 mW/K), kapaklar 5 sde ısınır; orta bölge birkaç yüzde kayar ve maddenin beklediği gibi erken değil, soğuk kapakların ilk çektiğiyle biraz geç (hızlı 1 A, 2,1·In: 399 ms, kapaksız 366 ms); IEC 60127-2 kapıları tutuyor.'
 - id: s015
   surum: '0.15'
-  ad: 'Paylaşım ve işbirliği'
-  hedef: 'Bir proje, bir koşu ve raporu tek bağlantıyla paylaşılır; başkası uygulamayı kurmadan tarayıcıda açıp oynatır ve yorum bırakır.'
-  bitti_olcutu: 'Bir kullanıcı bir koşuyu paylaşıyor; başka bir kullanıcı uygulamayı kurmadan tarayıcıda oynatıyor, grafiklerine bakıyor ve bir ana yorum bırakıyor. 0.14''ten taşınanlarla: karışmayan iki sıvı ve çarpılan bir FDM baskı doğrulama sayfalarında ölçümle karşılaştırılmış.'
+  ad: 'Genel fizik ve hibrit motor'
+  hedef: 'Mekanizmalar kendilerine özel davranış kodu olmadan genel fizik kurallarından çalışır; doğruluğu bağımsız kıyaslarla ölçülür; öğrenen modeller pahalı alan çözümlerini hızlandırır, sonucu klasik çözücüler verir (docs/gelistirici/tasarim/hibrit-fizik.md).'
+  bitti_olcutu: 'Dış raporun doğrulanan hataları kapandı; kendi çizilen evolvent dişliler, fiziksel ipli Atwood makinesi, kutuplu mıknatıslar ve ayrı bobinler arasında indüksiyon analitik sonuçlarıyla kıyas kataloğunda; ilk akış vekili hızlı kipte ölçülmüş hızla ve CFD''ye göre %5 içinde. 0.14''ten taşınanlarla: karışmayan iki sıvı ve çarpılan bir FDM baskı doğrulama sayfalarında ölçümle karşılaştırılmış.'
   maddeler:
+  - id: dr-hassasiyet
+    baslik: 'API sayılarının tam hassasiyeti'
+    ayrinti: 'Ham API çıktısı sayıları 9 ondalığa yuvarlıyordu (0,04 µL/s → 0); tam double, gerekirse bilimsel gösterim. Yuvarlama yalnız arayüzde.'
+    alan: API ve Headless
+    oncelik: P0
+    kim: Ana oturum
+    durum: yapilacak
+  - id: dr-sifir-surtunme
+    baslik: 'Açıkça sıfır girilen sürtünme'
+    ayrinti: 'Sürtünme çiftinde 0, ayarsız sayılıp malzeme tablosuna dönüyordu (sürtünmesiz eğik düzlemde 3,354 yerine 0,590 m/s²). Sıfır ile ayarsız ayrı; sıfırın fiziksel olarak geçerli olduğu öbür parametreler de taranır.'
+    alan: Fizik
+    oncelik: P0
+    kim: Ana oturum
+    durum: yapilacak
+  - id: dr-tork
+    baslik: 'Kuvvetsiz sabit tork'
+    ayrinti: 'Sabit tork, sabit kuvvet anahtarı yoksa uygulanmıyordu. Kuvvet, tork, darbe ve açısal darbe ayrı ayrı regresyon testinde.'
+    alan: Fizik
+    oncelik: P0
+    kim: Ana oturum
+    durum: yapilacak
+  - id: dr-gecersiz-durum
+    baslik: 'Geçersiz durum kapısı'
+    ayrinti: 'NaN ya da sonsuz bir durum yayılmadan yakalanır: son geçerli durum korunur, koşu durur, sorumlu cisim, eklem ya da temas raporlanır, yeniden üretilebilir deney dosyası yazılır.'
+    alan: Fizik
+    oncelik: P0
+    kim: Ana oturum
+    durum: yapilacak
+  - id: dr-sigorta-enerji
+    baslik: 'Sigorta erimesinde enerji bilançosu'
+    ayrinti: '500 mA sigortada açıklanamayan enerji 1 Ω yükte %85, 3 Ω yükte %11; ısı adımında anlık güç yerine adım boyunca biriken enerji. Ani kesilme ve anahtarlama senaryoları.'
+    alan: Çoklu fizik
+    oncelik: P1
+    kim: Ana oturum
+    durum: yapilacak
+  - id: dr-miknatis-kutup
+    baslik: 'Mıknatıslar arasında kutuplu kuvvet ve tork'
+    ayrinti: 'İki mıknatıs mıknatıs ve çelik gibi buluşuyor (hep çekiyor). Mıknatıs–mıknatıs etkileşimi kutuplara göre çeker ya da iter, tork verir, karşılıklıdır ve potansiyel enerjisi deftere girer.'
+    alan: Fizik
+    oncelik: P1
+    kim: Ana oturum
+    durum: yapilacak
+  - id: dr-bobin-induksiyon
+    baslik: 'Ayrı bobinler arasında geometriden indüksiyon'
+    ayrinti: 'Hazır transformatör olmadan iki hava çekirdekli bobinde ikincil gerilim sıfır kalıyor. Karşılıklı endüktans konum ve yönelimden (Neumann); Faraday ve Lenz denetimleri.'
+    alan: Çoklu fizik
+    oncelik: P1
+    kim: Ana oturum
+    durum: yapilacak
+  - id: dr-kutle-orani
+    baslik: 'Aşırı kütle oranında temas'
+    ayrinti: '10 g blok üstüne 1000 kat ağır yükte 19 mm giriş. Kütle oranına dayanıklı temas çözümü, uyarlanabilir yineleme ve giriş düzeltmesi.'
+    alan: Fizik
+    oncelik: P1
+    kim: Ana oturum
+    durum: yapilacak
+  - id: dr-zincir
+    baslik: 'Çok eklemli zincirin kararlılığı'
+    ayrinti: 'Makaradan geçen 34 parçalı zincirde 30–40 ms içinde geçersiz durum. Uzun eklem zincirleri kararlı.'
+    alan: Fizik
+    oncelik: P1
+    kim: Ana oturum
+    durum: yapilacak
+  - id: dr-evolvent
+    baslik: 'Kendi çizilen dişlilerde gerçek diş teması'
+    ayrinti: 'Evolvent dişlilerde yapay giriş ve sıkışma: içbükey ayrıştırma diş boşluklarını kapatıyor olabilir. Ayarlanabilir çarpışma geometrisi hassasiyeti, özel çarpışma ağı, fiziksel geometrinin görünmesi; aktarım oranı temastan.'
+    alan: Fizik
+    oncelik: P1
+    kim: Ana oturum
+    durum: yapilacak
+  - id: dr-ip-makara
+    baslik: 'Fiziksel ip ve makara'
+    ayrinti: 'Hazır makara bağıntısı olmadan Atwood makinesi beklenen ivmeyi vermiyor. İpin istenen güzergâha döşenmesi, cisimlerin etrafından dolanması, uzunluğun korunması, makara ataleti, ip–makara sürtünmesi, palanga.'
+    alan: Fizik
+    oncelik: P1
+    kim: Ana oturum
+    durum: yapilacak
+  - id: hf-kiyas
+    baslik: 'Bağımsız kıyas kataloğu ve nedensellik denetimleri'
+    ayrinti: 'Analitik sonuçlu kıyaslar (Atwood, eğik düzlem, mıknatıs kuvveti, karşılıklı endüktans, Poiseuille, sürükleme) ve nedensellik denetimleri (dişli ayrılınca aktarım kesilir, mıknatıs ters dönünce kuvvet yön değiştirir).'
+    alan: Test ve CI
+    oncelik: P1
+    kim: Ana oturum
+    durum: yapilacak
+  - id: hf-lab
+    baslik: 'Rastgele fizik laboratuvarı'
+    ayrinti: 'Seed''li rastgele geçerli düzenekler, korunum ve zaman adımı yakınsaması denetimi, başarısız düzeneğin sadeleştirilip regresyon testine dönüşmesi. Aynı araç eğitim verisini üretir.'
+    alan: Test ve CI
+    oncelik: P1
+    kim: Ana oturum
+    durum: yapilacak
+  - id: hf-guvenilirlik
+    baslik: 'Güvenilirlik sınıfları'
+    ayrinti: 'Sonuç yalnız geçti ya da kaldı değil: analitik olarak doğrulandı, sayısal olarak yakınsadı, geçerlilik sınırı dışında, desteklenmeyen fenomen, sayısal olarak kararsız. Model tahmini olan sayılar işaretli.'
+    alan: API ve Headless
+    oncelik: P1
+    kim: Ana oturum
+    durum: yapilacak
+  - id: hf-cizge
+    baslik: 'Fizik çizgesi'
+    ayrinti: 'Dünyanın türdeş olmayan çizgesi: cisimler, yüzeyler, eklemler, elektrik düğümleri, alanlar; temas, kısıt, elektrik, manyetik, ısı, akış ve enerji kenarları. Güvenilirlik raporu, bağlaşım derleyicisi ve öğrenen modeller aynı çizgeyi kullanır.'
+    alan: Hibrit fizik
+    oncelik: P1
+    kim: Ana oturum
+    durum: yapilacak
+  - id: hf-derleyici
+    baslik: 'Bağlaşım derleyicisi'
+    ayrinti: 'Hangi çözücünün hangi nesneye ve alana uygulanacağı kurallarla; birim denetimi, eksik ve çelişkili bağlaşım raporu, çözücüler arası enerji aktarımı defterde, analitik ve geometrik modelin ayrı gösterilmesi.'
+    alan: Hibrit fizik
+    oncelik: P1
+    kim: Ana oturum
+    durum: yapilacak
+  - id: hf-veri
+    baslik: 'Eğitim verisi hattı'
+    ayrinti: 'Linux başsız paket ve referans çözücüler (OpenFOAM, CalculiX, Elmer) Google Cloud''da toplu işler olarak; yalnız yakınsamış ve korunum denetiminden geçmiş koşular; Parquet ve NPZ; tools/ml.'
+    alan: Hibrit fizik
+    oncelik: P1
+    kim: Ana oturum
+    durum: yapilacak
+  - id: hf-calisma
+    baslik: 'Öğrenen modellerin çalışma zamanı'
+    ayrinti: 'Ayrı bir derlemede ONNX Runtime (Windows GPU, Linux CPU), belirsizlik için topluluk, kapsam dışında ve denetim bozulunca klasik çözücüye dönüş. Model yoksa her şey klasik.'
+    alan: Hibrit fizik
+    oncelik: P1
+    kim: Ana oturum
+    durum: yapilacak
+  - id: hf-akis-vekil
+    baslik: 'İlk vekil: kullanıcı geometrisinde akış kuvvetleri'
+    ayrinti: 'Kullanıcının çizdiği gövde, kanat, pervane, su çarkı ve teknede hızlı kipte akış kuvvetleri; doğru kipte CFD. Ölçüt: adım 1 ms altında, CFD''ye göre kuvvette %5 içinde.'
+    alan: Hibrit fizik
+    oncelik: P1
+    kim: Ana oturum
+    durum: yapilacak
+  - id: hf-hizlandirici
+    baslik: 'Çözücü hızlandırıcı'
+    ayrinti: 'CFD basınç çözümüne ve FEM yinelemelerine öğrenilmiş ilk tahmin; sonuç çözücünün toleransında. Ölçüt: aynı toleransta yineleme %40 az.'
+    alan: Hibrit fizik
+    oncelik: P2
+    kim: Ana oturum
+    durum: yapilacak
+  - id: hf-manyetik-vekil
+    baslik: 'Manyetik alan vekili ve inceltme tahmincisi'
+    ayrinti: 'Mıknatıs ve bobin geometrisinden alan, kuvvet ve karşılıklı endüktans vekili; hangi bölgenin hassas çözüleceğini öneren hata tahmincisi.'
+    alan: Hibrit fizik
+    oncelik: P2
+    kim: Ana oturum
+    durum: yapilacak
   - id: sivi-yuzey-2
     baslik: 'Yüzey geriliminin ayarı ve doğrulaması'
     ayrinti: 'DFSPH ile Akinci yüzey geriliminde γ''nın σ''ya ayarı, kipin gürültüye karışmaması, varsayılan yapılması; Rayleigh damla salınımı ve Jurin kılcal yükselmesiyle doğrulama.'
@@ -6196,6 +6343,12 @@ asamalar:
     kim: Fizik oturumu
     durum: yapilacak
     not: '0.20''den 5 Aralık''ta 0.14''e alındı. 0.14''ten taşındı (7 Aralık): başlanmadı.'
+- id: s016
+  surum: '0.16'
+  ad: 'Paylaşım ve işbirliği'
+  hedef: 'Bir proje, bir koşu ve raporu tek bağlantıyla paylaşılır; başkası uygulamayı kurmadan tarayıcıda açıp oynatır ve yorum bırakır.'
+  bitti_olcutu: 'Bir kullanıcı bir koşuyu paylaşıyor; başka bir kullanıcı uygulamayı kurmadan tarayıcıda oynatıyor, grafiklerine bakıyor ve bir ana yorum bırakıyor.'
+  maddeler:
   - id: web-oynatici
     baslik: 'Kaydın tarayıcıda oynatılması'
     ayrinti: 'Bir koşunun kaydı tarayıcıda 3B oynatılır (glTF sahne ve kanallar): zaman çubuğu, grafikler, olaylar ve rapor aynı sayfada; uygulama ya da sunucu gerekmez.'
