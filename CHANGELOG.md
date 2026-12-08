@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **The world palette shows its parts:** every row that puts a part, a shape, a wheel, a propeller, a gear, a vessel or a cell part into the world has a small picture of it, drawn from the model the view draws it with (as the Part page library's rows: the picture and the name on one line); held under the pointer, the picture large and its sizes.
+
 ### Changed
 
 - **A release's page lists what people download:** the setup, the portable app, the headless packages, the source and the checksums. The setup's components (the `.rwpack` files, their lists and delta packs, x64 and ARM64: 22 of 0.14.1's 32 files) live in one release of their own, `packs`, every version's side by side; the setup downloads them from there, and a version's from its own release when they are not there (up to 0.14.1). A release is published only after its setup, alone in a folder, has installed a copy over the internet from there and the copy has tested itself. The linker's side file `RobotWinStudio-Setup-<version>.exe.manifest`, which nothing read, is no longer made, and the source is GitHub's own *Source code* archives (ours, `RobotWinStudio-<version>-source.zip` and `.tar.gz`, were the same `git archive` of the tag).
