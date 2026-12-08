@@ -1,0 +1,157 @@
+{
+  "name": "Magnet poles",
+  "about": {
+    "en": "Two pairs of N42 discs (10 × 5 mm, Br 1.3 T, m = Br·V/μ0 = 0.4063 A·m²) lie coaxial 100 mm apart on a frictionless glass plate, one disc of each pair held. In the first pair unlike poles face each other, in the second alike: far apart they act nearly as two dipoles, 3·μ0·m²/(2π·d⁴) = 0.9902 mN; the discs' own size makes it 0.9820 mN (each face a sheet of magnetic charge Br/μ0, integrated over both discs), the first pair pulling the free disc (2.95 g) in, the second pushing it away. Integrating that force, each free disc moves 1 mm in 0.0773 s (pulled) and 0.0778 s (pushed). Flipping one disc turns the pull into a push.",
+    "tr": "İki çift N42 disk (10 × 5 mm, Br 1,3 T, m = Br·V/μ0 = 0,4063 A·m²) sürtünmesiz cam levhada 100 mm arayla eş eksenli yatar, her çiftin bir diski tutulur. Birinci çiftte zıt kutuplar, ikincide aynı kutuplar karşı karşıyadır: uzakta neredeyse iki dipol gibidirler, 3·μ0·m²/(2π·d⁴) = 0,9902 mN; disklerin kendi boyu bunu 0,9820 mN yapar (her yüz Br/μ0 yoğunluklu bir manyetik yük tabakası, iki disk üzerinden integre edilir); birinci çift serbest diski (2,95 g) çeker, ikinci iter. Bu kuvvet integre edilince her serbest disk 1 mm'yi 0,0773 s'de (çekilen) ve 0,0778 s'de (itilen) alır. Bir diski ters çevirmek çekmeyi itmeye çevirir."
+  },
+  "example": "empty",
+  "edit": [
+    {
+      "op": "friction_pair",
+      "a": "steel",
+      "b": "glass",
+      "static": 0,
+      "kinetic": 0
+    },
+    {
+      "op": "add_body",
+      "shape": "box",
+      "size": [
+        0.4,
+        1.0,
+        0.02
+      ],
+      "position": [
+        0.05,
+        0.25,
+        0
+      ],
+      "fixed": true,
+      "material": "glass",
+      "name": "Plate"
+    },
+    {
+      "op": "add_body",
+      "shape": "cylinder",
+      "size": [
+        0.01,
+        0.01,
+        0.005
+      ],
+      "position": [
+        0.0,
+        0.0,
+        0.025
+      ],
+      "rpy_deg": [
+        0,
+        90,
+        0
+      ],
+      "material": "steel",
+      "name": "Held A",
+      "params": {
+        "magnet": "N42"
+      },
+      "fixed": true
+    },
+    {
+      "op": "add_body",
+      "shape": "cylinder",
+      "size": [
+        0.01,
+        0.01,
+        0.005
+      ],
+      "position": [
+        0.1,
+        0.0,
+        0.025
+      ],
+      "rpy_deg": [
+        0,
+        90,
+        0
+      ],
+      "material": "steel",
+      "name": "Free A",
+      "params": {
+        "magnet": "N42"
+      },
+      "mass_g": 2.9499999999999997
+    },
+    {
+      "op": "add_body",
+      "shape": "cylinder",
+      "size": [
+        0.01,
+        0.01,
+        0.005
+      ],
+      "position": [
+        0.0,
+        0.5,
+        0.025
+      ],
+      "rpy_deg": [
+        0,
+        90,
+        0
+      ],
+      "material": "steel",
+      "name": "Held B",
+      "params": {
+        "magnet": "N42"
+      },
+      "fixed": true
+    },
+    {
+      "op": "add_body",
+      "shape": "cylinder",
+      "size": [
+        0.01,
+        0.01,
+        0.005
+      ],
+      "position": [
+        0.105,
+        0.5,
+        0.025
+      ],
+      "rpy_deg": [
+        0,
+        -90,
+        0
+      ],
+      "material": "steel",
+      "name": "Free B",
+      "params": {
+        "magnet": "N42"
+      },
+      "mass_g": 2.9499999999999997
+    }
+  ],
+  "experiment": {
+    "name": "Magnet poles",
+    "duration": 0.25,
+    "sample_interval": 0.0005,
+    "repeats": 1,
+    "firmware": false,
+    "metrics": [
+      {
+        "name": "unlike poles, 1 mm closer (s)",
+        "source": "Free A.cx",
+        "reduce": "time <= 0.101500",
+        "theory": 0.07725,
+        "accept": "0.0757 .. 0.0788"
+      },
+      {
+        "name": "alike poles, 1 mm away (s)",
+        "source": "Free B.cx",
+        "reduce": "time >= 0.103500",
+        "theory": 0.07777,
+        "accept": "0.0762 .. 0.0793"
+      }
+    ]
+  }
+}

@@ -24,6 +24,7 @@ The exit code is 0 when every run passed. The Python tests run the whole suite (
 | `atwood.json` | 1 and 1.5 kg on a world rope over a hinged 1 kg pulley | a = (m₂ − m₁)·g/(m₁ + m₂ + m_p/2): 0.2 m in 0.49462 s | 0.4944 s (−0.05 %) |
 | `mass-ratio-stack.json` | A 10 kg block on a 10 g steel shim (1000:1) | rests on the shim at 5 mm, nothing moves | 5.000 mm, the shim's path 0.000 mm |
 | `heated-block.json` | A 100 g aluminium block in the air taking 20 W for 10 s | ΔT = P·t/(m·c) = 2.2297 K | 2.2281 K (−0.07 %) |
+| `magnet-poles.json` | Coaxial N42 discs 100 mm apart, unlike and alike poles | the exact force of two discs (0.83 % under the dipoles'): 1 mm in 0.07725 s pulled, 0.07777 s pushed | 0.0776 s (+0.46 %); 0.0781 s (+0.45 %) |
 
 A benchmark file:
 
@@ -51,4 +52,5 @@ geçtiyse çıkış kodu 0'dır. Python testleri bütün paketi çalıştırır 
 serbest düşme (√(2h/g), havanın sürüklemesi), sarkacın periyodu (2π√(I/(m·g·h)) ve 30° düzeltmesi), PLC'li hidrolik
 silindirin hızı (Q/A) ve emniyet basıncı, A4 kâğıdın üç eğimle düşüşü (sınırlar: çırpınma kaotiktir), sürtünmeye karşı itilen
 blok (a = F/m − μ·g), sürtünmesiz ve sürtünmeli 30°'lik rampa, itilerek yuvarlanan bilye (a = F/1,4m), menteşeli makaradan
-geçen dünya ipinde Atwood makinesi, 10 g'lık pulun üstünde 10 kg'lık blok ve 20 W'la ısıtılan alüminyum blok (ΔT = P·t/(m·c)).
+geçen dünya ipinde Atwood makinesi, 10 g'lık pulun üstünde 10 kg'lık blok, 20 W'la ısıtılan alüminyum blok (ΔT = P·t/(m·c)) ve zıt ya da aynı kutupları
+karşılıklı N42 diskler (iki diskin kesin kuvveti; ters çevrilen disk çekmeyi itmeye çevirir).

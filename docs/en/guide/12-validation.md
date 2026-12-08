@@ -779,6 +779,7 @@ one `junit.xml` and a table of every metric beside its theory.
 | <!--v:bench.atwood-->1 and 1.5 kg on a world rope over a hinged 1 kg pulley | a = (m₂ − m₁)·g/(m₁ + m₂ + m_p/2): 0.2 m in 0.49462 s | 0.4944 s (−0.05 %) |
 | <!--v:bench.stack-->A 10 kg block on a 10 g steel shim (1000:1) | the block rests on the shim's top at 5 mm, the shim stays still | its base at 5.000 mm, the shim's path 0.000 mm |
 | <!--v:bench.heated-block-->A 100 g aluminium block in the air taking 20 W for 10 s | ΔT = P·t/(m·c) = 2.2297 K | 2.2281 K (−0.07 %) |
+| <!--v:bench.magnet-poles-->Coaxial N42 discs 100 mm apart: unlike and alike poles | the exact force from both discs' sheets of magnetic charge (0.83 % under the dipoles'): 1 mm in 0.07725 s pulled, 0.07777 s pushed | pulled 0.0776 s (+0.46 %), pushed 0.0781 s (+0.45 %) |
 
 ## For your own model
 

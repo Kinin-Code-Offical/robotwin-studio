@@ -45,6 +45,7 @@ namespace RobotTwin.CoreSim.Tests
         [InlineData("atwood")]
         [InlineData("mass-ratio-stack")]
         [InlineData("heated-block")]
+        [InlineData("magnet-poles")]
         public void ABenchmarkWorldMeetsItsExpectedResults(string stem)
         {
             var bench = JsonNode.Parse(File.ReadAllText(Path.Combine(Root(), "benchmarks", stem + ".json")))!;
@@ -98,6 +99,12 @@ namespace RobotTwin.CoreSim.Tests
                     case "mass-ratio-stack":
                         ValidationRecord.At("bench.stack", 3, ValidationRecord.Text("tabanı {0} mm, pulun yolu {1} mm", "its base at {0} mm, the shim's path {1} mm",
                             ValidationRecord.Num(Mean("block's base at the end (m)") * 1000, "0.000"), ValidationRecord.Num(Math.Abs(Mean("shim's path (m)")) * 1000, "0.000")));
+                        break;
+                    case "magnet-poles":
+                        // [hf-kiyas] cause and effect: the same pair turned round pushes instead of pulling, as hard
+                        ValidationRecord.At("bench.magnet-poles", 3, ValidationRecord.Text("çekilen {0} s ({1}), itilen {2} s ({3})", "pulled {0} s ({1}), pushed {2} s ({3})",
+                            ValidationRecord.Num(Mean("unlike poles, 1 mm closer (s)"), "0.0000"), ValidationRecord.Pct(Diff("unlike poles, 1 mm closer (s)") * 100, "+0.00"),
+                            ValidationRecord.Num(Mean("alike poles, 1 mm away (s)"), "0.0000"), ValidationRecord.Pct(Diff("alike poles, 1 mm away (s)") * 100, "+0.00")));
                         break;
                     case "heated-block":
                         ValidationRecord.At("bench.heated-block", 3, ValidationRecord.Text("{0} K ({1})", "{0} K ({1})",
