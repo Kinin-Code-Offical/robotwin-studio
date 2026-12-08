@@ -212,7 +212,7 @@ namespace RobotTwin.CoreSim.Mechanics
             return new Vec3(-(hr - hl) / sx, -(hu - hd) / sy, 1).Normalized();
         }
 
-        /// <summary>Lowest and highest vertex (cached until the next change).</summary>
+        /// <summary>Lowest and highest vertex (cached; a change of part of the map only widens it, see <see cref="WidenRange"/>).</summary>
         public (double Min, double Max) HeightRange
         {
             get
@@ -496,12 +496,41 @@ namespace RobotTwin.CoreSim.Mechanics
             c1 = Math.Min(Columns - 1, c1);
             r1 = Math.Min(Rows - 1, r1);
             if (c1 < c0 || r1 < r0) return;
-            if (heights) _rangeDirty = true;
+            if (heights) WidenRange(c0, r0, c1, r1);
             Revision++;
             Changed?.Invoke(new TerrainChange(c0, r0, c1, r1, heights, paint));
         }
 
         public void NotifyAll() => NotifyChanged(0, 0, Columns - 1, Rows - 1, true, true);
+
+        /// <summary>
+        /// [e-toprak] A change of part of the map widens the cached height range over its own rectangle. Marked stale instead,
+        /// the next ground contact rescanned every vertex: a rolling wheel's rut changes a few cells every step, and at the
+        /// finest cells (887 000 vertices) its step took 0.38 ms on grass against 0.13 ms on asphalt. After a cut the range can
+        /// stay wider than the ground (the contacts' and rays' early outs only need it to hold the ground); a change of the
+        /// whole map rescans it.
+        /// </summary>
+        private void WidenRange(int c0, int r0, int c1, int r1)
+        {
+            if (_rangeDirty) return;
+            if (c0 == 0 && r0 == 0 && c1 == Columns - 1 && r1 == Rows - 1)
+            {
+                _rangeDirty = true;
+                return;
+            }
+
+            double lo = _min, hi = _max;
+            for (int r = r0; r <= r1; r++)
+                for (int i = r * Columns + c0, end = r * Columns + c1; i <= end; i++)
+                {
+                    float v = Hv(i);
+                    if (v < lo) lo = v;
+                    if (v > hi) hi = v;
+                }
+
+            _min = lo;
+            _max = hi;
+        }
 
         // ================================================================== whole-map helpers
 
