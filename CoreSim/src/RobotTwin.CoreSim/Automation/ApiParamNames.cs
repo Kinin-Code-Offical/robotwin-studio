@@ -13,6 +13,7 @@ namespace RobotTwin.CoreSim.Automation
         public static readonly HashSet<string> All = new HashSet<string>(StringComparer.Ordinal)
         {
             "inner_pct", "kelvin", "lumens", "lux", "range_m",   // [isik] add_light
+            "modulus", "rope", "wraps",   // [dr-ip-makara] add_rope, remove_rope
             "a", "accuracy", "action_latency_ms", "actions", "actuator", "after_s", "air", "align", "all", "alpha",
             "ambient", "ambient_c", "anchor", "angle", "angle_deg", "angle_max", "angle_min", "angular_velocity", "any", "apply",
             "area_m2", "arena", "armed", "arms", "around", "arrow_scale", "at", "awg", "axis", "b", "background", "band", "base",
