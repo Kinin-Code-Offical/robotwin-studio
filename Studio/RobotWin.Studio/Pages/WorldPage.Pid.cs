@@ -19,7 +19,7 @@ namespace RobotWin.Studio.Pages
         {
             if (!IsShaftMotor(o)) return;
             Inspector.Children.Add(Caption("Hız kontrolü"));
-            Inspector.Children.Add(Action("PID ayarlayıcı…", () => OpenPidTuner(o.Id), "Adım testiyle motorun hız döngüsünü ölçer, PID kazançlarını hesaplar, gerçek fizikte dener ve kodu verir"));
+            Inspector.Children.Add(Action("PID ayarlayıcı…", () => OpenPidTuner(o.Id)));
         }
 
         private bool IsShaftMotor(WorldObject o) =>

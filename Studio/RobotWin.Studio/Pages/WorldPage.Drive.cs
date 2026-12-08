@@ -20,7 +20,7 @@ namespace RobotWin.Studio.Pages
         {
             Palette.Children.Add(Caption(DriveParts.Group));
             Palette.Children.Add(Tip("Gerçek ölçülü dişli, kasnak, rulman, mil ve vidalı mil. Gerçekteki gibi yerleştirin: mili rulmanların deliğinden geçirin, dişliyi mile oturtun, iki dişliyi eksen mesafesine koyun. Mekanizma parçaların yerinden kurulur."));
-            Palette.Children.Add(Action("Mekanizmayı kur", AssembleDrive, "Parçaların yerinden milleri rulmanlara, dişlileri millere bağlar; kavrayan dişlileri ve vidalı mil ile somunu eşler; tutulmayan parçaları söyler."));
+            Palette.Children.Add(Action("Mekanizmayı kur", AssembleDrive));
             foreach (var s in DriveParts.All)
             {
                 var id = s.Id;
@@ -126,7 +126,7 @@ namespace RobotWin.Studio.Pages
             Inspector.Children.Add(Tip(s.Description));
             Inspector.Children.Add(Note(s.Sizes));
             if (s.Bearing != null && Bearings.Find(s.Bearing) is { } b) Inspector.Children.Add(Note("Yatak: " + b.Name));
-            Inspector.Children.Add(Action("Mekanizmayı kur", AssembleDrive, "Parçaların yerinden milleri rulmanlara, dişlileri millere bağlar; kavrayan dişlileri ve vidalı mil ile somunu eşler."));
+            Inspector.Children.Add(Action("Mekanizmayı kur", AssembleDrive));
             if (s.Kind == DrivePartKind.Pulley) BeltRows(world, o);
             if (_driveReport == null) return;
             var mine = _driveReport.Links.Concat(_driveReport.Problems).Where(l => l.Contains(o.Name, StringComparison.Ordinal)).ToList();

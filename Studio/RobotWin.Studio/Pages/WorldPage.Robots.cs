@@ -218,7 +218,7 @@ namespace RobotWin.Studio.Pages
                     Style = (Style)FindResource("Text.Body"), TextWrapping = TextWrapping.Wrap, ToolTip = design.SourcePath,
                 });
                 if (boardState == RobotLinkState.SourceChanged)
-                    Inspector.Children.Add(Action("Projesinden güncelle", () => RefreshBoards(new[] { design }), "Kartın devresini, PCB'sini ve kodunu projesindekiyle değiştirir; dünyadaki yeri korunur", primary: true));
+                    Inspector.Children.Add(Action("Projesinden güncelle", () => RefreshBoards(new[] { design }), primary: true));
                 return;
             }
 
@@ -242,7 +242,7 @@ namespace RobotWin.Studio.Pages
                 row.Children.Add(Action("Kaynağa döndür", () => Edit("Montajın değerlerine döndürüldü", () => WorldRobots.Revert(o)),
                     "Bu parçanın dünyada değişen değerlerini montajındakilere döndürür"));
             if (state == RobotLinkState.SourceChanged)
-                row.Children.Add(Action("Projesinden güncelle", () => RefreshRobots(new[] { robot }), "Montajı projesindeki şimdiki hâliyle değiştirir; dünyadaki yeri ve dünyaya bağlı kabloları korunur", primary: true));
+                row.Children.Add(Action("Projesinden güncelle", () => RefreshRobots(new[] { robot }), primary: true));
             row.Children.Add(Action("Bağı kopar", () =>
             {
                 Edit("Montajın bağı koparıldı", () => WorldRobots.Unlink(world, robot.Id));

@@ -164,7 +164,7 @@ namespace RobotWin.Studio.Pages
                     "Projenin montajını (kart, parçalar, şasi, eklemler, kablolar) tek parça olarak koyar; proje değişince güncellenebilir"));
             }
 
-            Palette.Children.Add(Action("Yeni boş kart tasarla", NewEmptyBoard, "Boş bir kart oluşturur ve devre sekmesinde açar; çizdikçe dünyadaki kart güncellenir."));
+            Palette.Children.Add(Action("Yeni boş kart tasarla", NewEmptyBoard));
             Palette.Children.Add(Caption("Hazır modül kartları"));
             foreach (var id in new[] { "arduino-uno", "arduino-nano", "esp32-devkit-v1", "esp32-devkitc", "fc-brushed" })
             {

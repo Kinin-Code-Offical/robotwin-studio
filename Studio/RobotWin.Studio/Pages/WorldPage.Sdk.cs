@@ -603,7 +603,7 @@ namespace RobotWin.Studio.Pages
                 }));
                 if (s.Scripts.Count > 0)
                 {
-                    Palette.Children.Add(Action("Derle ve yükle", () => CompileScriptsNow(world), "Betikleri .NET SDK ile derler; türleri 'Davranış ekle' menüsünde görünür.", primary: info2.Available));
+                    Palette.Children.Add(Action("Derle ve yükle", () => CompileScriptsNow(world), primary: info2.Available));
                 }
 
                 var lastBuild = SdkServices.LastScriptBuild;

@@ -384,8 +384,8 @@ namespace RobotWin.Studio.Pages
                 });
                 more.Children.Add(add);
             }
-            else more.Children.Add(Action("+ Proje ekle", () => mw.AddProjectsToMontaj(tab), "Başka bir projenin devresini bu montaja ekler (açık sekmeden ya da dosyadan)"));
-            more.Children.Add(Action("Projeden güncelle", () => mw.SyncMontaj(tab, quiet: false), "Devre, PCB ve koddaki değişiklikleri getirir (montaj açılınca kendiliğinden de yapılır)"));
+            else more.Children.Add(Action("+ Proje ekle", () => mw.AddProjectsToMontaj(tab)));
+            more.Children.Add(Action("Projeden güncelle", () => mw.SyncMontaj(tab, quiet: false)));
             Inspector.Children.Add(more);
 
             // [montaj-ortami] no environment to try it in here: an assembly is tried in a world (Dünyada dene)
@@ -519,7 +519,7 @@ namespace RobotWin.Studio.Pages
         {
             var d = world.FindDesign(o.DesignId);
             if (d == null) return;
-            Inspector.Children.Add(Action("Kartı düzenle (devre · PCB · kod)", () => EditBoard(o), "Kart kendi sekmesinde açılır; yaptığınız her değişiklik bu dünyadaki tüm kopyalarına işlenir.", primary: true));
+            Inspector.Children.Add(Action("Kartı düzenle (devre · PCB · kod)", () => EditBoard(o), primary: true));
             Inspector.Children.Add(Action("Kartın kodunu yaz", () => _main.OpenWorldBoard(o.Id, "code")));
             var fw = d.Package.Firmware;
             if (fw.Count > 0) Inspector.Children.Add(Note("Yazılım: " + string.Join(", ", fw.Select(f => f.BoardRefDes + " · " + f.FileName + (f.IsBuildCurrent ? " (derli)" : " (derlenmemiş)")))));

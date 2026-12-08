@@ -233,7 +233,7 @@ namespace RobotWin.Studio.Pages
             };
             Palette.Children.Add(Labeled("Zemin", combo));
             Palette.Children.Add(Action("Düz arazi oluştur", () => CreateTerrain(world, w, d, cell / 100, layer, false), primary: true));
-            Palette.Children.Add(Action("Engebeli arazi oluştur", () => CreateTerrain(world, w, d, cell / 100, layer, true), "Tepeler ve küçük tümseklerle hazır engebe; sonra fırçalarla düzenleyin."));
+            Palette.Children.Add(Action("Engebeli arazi oluştur", () => CreateTerrain(world, w, d, cell / 100, layer, true)));
             if (_removedTerrain != null) Palette.Children.Add(Action("Kaldırılan araziyi geri getir", () =>
             {
                 var back = _removedTerrain;
