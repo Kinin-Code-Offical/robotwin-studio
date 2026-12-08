@@ -1,6 +1,6 @@
-# Genel fizik motoru ve görünmez hibrit yapay zekâ
+# Genel fizik motoru: klasik çözücüler ve öğrenilmiş modeller
 
-8 Aralık 2026. Kaynaklar: genel fizik motoru ve görünmez hibrit yapay zekâ mimarisi (şartname) ve 0.14.1'in dış test
+8 Aralık 2026. Kaynaklar: klasik çözücülerle öğrenilmiş modellerin birlikte çalıştığı genel fizik motoru mimarisi (şartname) ve 0.14.1'in dış test
 raporu (11 test turu, Linux başsız paketiyle). Koddan önceki tasarım; 0.15 aşamasının hedefi.
 
 Sahibi: Ana oturum. Çekirdek: `CoreSim/src/RobotTwin.CoreSim/` (Mechanics, Sandbox, Analog, Analysis, Automation).
@@ -16,7 +16,7 @@ makaradan geçen ip kuvvet aktarır, mıknatıslar kutuplarına göre çeker ya 
 doğurur, su çarkı akışla, piston gaz basıncıyla döner, kanat aerodinamik kuvvet, mercek kırılma verir. Hazır analitik
 modeller hız için kalır ama fiziksel etkileşimin yerine zorunlu olarak kullanılmaz.
 
-Yapay zekâ ayrı bir kip, asistan ya da ayar değildir; motorun hesaplama mimarisinin bir parçasıdır. Normal kullanıcı onu
+Öğrenilmiş modeller ayrı bir kip, asistan ya da ayar değildir; motorun hesaplama mimarisinin bir parçasıdır. Normal kullanıcı onları
 açmaz, model seçmez, ayarlamaz, hangi hesabın sinir ağıyla yapıldığını bilmek zorunda değildir; internet ya da dış hizmet
 gerekmez. Simülasyon ve render bugünkü gibi başlatılır. Uzman kullanıcı ve API ise hangi sonucun hangi yöntemle
 (matematik, interpolasyon, öğrenilmiş model, klasik çözücü) üretildiğini, kullanılan operatörleri, çözücü bağlantılarını,
@@ -34,7 +34,7 @@ etkileşiyor; mekanizmaya özel kod buradan doğuyor.
 Motor baştan yazılmaz. Klasik çözücüler (rijit cisim ve temas, MNA devre, ısı ağı, FEM, CFD, sıvı, toprak, ip ve kumaş,
 manyetik ve indüksiyon) kalır ve operatör kütüphanesi olur. Değişen, çözücülerin etrafındaki iskelettir: ortak fiziksel
 nesne, operatör olarak tanımlanan çözücüler, elle yazılmış sıranın yerine etkileşim grafiği ve derleyicinin kurduğu
-çalışma planı, ve yapay zekânın bu iskeletteki belirli yerlere takılması. Her adım arkadan uyumludur: önce davranış aynen
+çalışma planı, ve öğrenilmiş modellerin bu iskeletteki belirli yerlere takılması. Her adım arkadan uyumludur: önce davranış aynen
 korunarak yapı değişir (altın izler ve bugünkü testler değişmeden geçer), sonra genelleştirilir.
 
 ## Adımlar
@@ -62,7 +62,7 @@ korunarak yapı değişir (altın izler ve bugünkü testler değişmeden geçer
    Bugünkü elle yazılmış sıranın yerini alır. Alanlar arası zincirler (akım → Joule ısısı → sıcaklık → genleşme → gerilme;
    sıcaklık → direnç → akım; alan → kuvvet → hareket → alan; basınç → şekil değiştirme → geometri → akış; sürtünme → ısı →
    malzeme özelliği → sürtünme; ışık → sensör → devre; gaz basıncı → hareket → hacim → basınç ve sıcaklık) operatörler
-   birbirine bağlanabildiği için kendiliğinden kurulur. Yapay zekâ geçerli operatörlerden yeni bağlantılar önerebilir,
+   birbirine bağlanabildiği için kendiliğinden kurulur. Öğrenilmiş modeller geçerli operatörlerden yeni bağlantılar önerebilir,
    doğrulanmamış fizik yasası üretemez. Hassas render da derleyiciden geçer.
 7. **Ara durum modeli.** Simülasyonun yayımladığı iki durumun arası bugün kare saatiyle çiziliyor. Basit harekette
    doğrusal ya da Hermite interpolasyonu yeterliyse model kullanılmaz; kumaş, kablo, esnek gövde, akış, titreşim, sıcaklık
@@ -92,8 +92,8 @@ korunarak yapı değişir (altın izler ve bugünkü testler değişmeden geçer
 Her olay ve bölge için yöntemi motor seçer: serbest düşme matematikle, sabit hızlı hareket interpolasyonla, karmaşık şekil
 değiştirme öğrenilmiş yaklaşık modelle, büyük akış alanı düşük çözünürlüklü hesap ve öğrenilmiş düzeltmeyle, hassas
 çarpışma klasik temas çözücüsüyle, ani kırılma yüksek hassasiyetli sayısal çözümle; kararsız durum yeniden hesaplanır,
-yüksek belirsizlikte klasik çözücüye dönülür. Bir klasik algoritma daha hızlı ve güvenilirse o kullanılır; yapay zekâ
-yalnız doğrulukta, performansta ya da genellemede ölçülmüş fayda verdiği yerde devreye girer.
+yüksek belirsizlikte klasik çözücüye dönülür. Bir klasik algoritma daha hızlı ve güvenilirse o kullanılır; öğrenilmiş
+model yalnız doğrulukta, performansta ya da genellemede ölçülmüş fayda verdiği yerde devreye girer.
 
 ## Modeller ve eğitim
 
@@ -112,7 +112,7 @@ yalnız doğrulukta, performansta ya da genellemede ölçülmüş fayda verdiği
 
 Tamamen yerel: ONNX Runtime ile CPU ve GPU, uygun yerde düşük hassasiyetli çıkarım, hassas hesapta gereken sayısal
 hassasiyet; modeller gerektiğinde yüklenir, değişmeyen bölgeler önbelleğe alınır, bağımsız bölgeler paralel hesaplanır,
-yük donanıma göre yönetilir. Model yoksa her şey bugünkü gibi klasik çözücülerle çalışır. Yapay zekânın kendi maliyeti
+yük donanıma göre yönetilir. Model yoksa her şey bugünkü gibi klasik çözücülerle çalışır. Bir modelin kendi maliyeti
 sağladığı kazancı geçemez. FPS, simülasyon hızı, gecikme, bellek ve sayısal doğruluk ayrı ayrı ölçülür; yalnız daha çok
 kare çizmek fizik motorunun hızlandığı anlamına gelmez.
 
@@ -121,13 +121,13 @@ kare çizmek fizik motorunun hızlandığı anlamına gelmez.
 Daha yüksek gerçek simülasyon hızı, daha akıcı fiziksel görselleştirme, daha düşük hesap maliyeti, daha az özel mekanizma
 kodu, görülmemiş mekanizmalarda doğru davranış, alanların tutarlı bağlanması, uzun süreli sayısal kararlılık, güvenilir
 enerji ve momentum muhasebesi, hassas render'da bağımsız matematiksel çözümlerle uyum, yerel donanımda verimli çalışma,
-kullanıcı müdahalesi gerektirmeyen otomatik hesap yönetimi. Yapay zekâlı yaklaşım aynı doğruluktaki klasik çözücüyle
+kullanıcı müdahalesi gerektirmeyen otomatik hesap yönetimi. Öğrenilmiş modelli yaklaşım aynı doğruluktaki klasik çözücüyle
 karşılaştırılır; gerçek hızlanma ya da genelleme kazancı yoksa o hesapta kullanılmaz.
 
 ## İlk prototip: mekanik ve ısıl
 
 Sürtünme, hareket, temas ve ısı aktarımının birlikte hesaplandığı rastgele düzenekler; hızlı simülasyon ile hassas
-matematiksel çözüm karşılaştırılır. Yapay zekânın ilk görevleri ara durum (7) ve düzeltme (8), sonra bağlantı modeli (10);
+matematiksel çözüm karşılaştırılır. Öğrenilmiş modellerin ilk görevleri ara durum (7) ve düzeltme (8), sonra bağlantı modeli (10);
 ölçütler yukarıdaki başarı ölçütleri.
 
 ## Doğruluk tabanı (dış rapor, P0–P1)

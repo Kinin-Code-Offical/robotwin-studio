@@ -6002,7 +6002,7 @@ asamalar:
 - id: s015
   surum: '0.15'
   ad: 'Genel fizik ve hibrit motor'
-  hedef: 'Her mekanizmaya ayrı kod yazmadan, temel fiziksel kurallardan çalışan genel bir fizik motoru: ortak fiziksel nesne, operatör kütüphanesi, dinamik etkileşim grafiği ve elle yazılmış sıranın yerine matematiksel fizik derleyicisi; yapay zekâ bu iskelete görünmez biçimde takılır (ara durumlar, öğrenilmiş düzeltme, bağlantı modeli, render''ın organizasyonu), sayıları ve doğrulamayı klasik çözücüler yapar (docs/gelistirici/tasarim/hibrit-fizik.md).'
+  hedef: 'Her mekanizmaya ayrı kod yazmadan, temel fiziksel kurallardan çalışan genel bir fizik motoru: ortak fiziksel nesne, operatör kütüphanesi, dinamik etkileşim grafiği ve elle yazılmış sıranın yerine matematiksel fizik derleyicisi; öğrenilmiş modeller bu iskelete görünmez biçimde takılır (ara durumlar, öğrenilmiş düzeltme, bağlantı modeli, render''ın organizasyonu), sayıları ve doğrulamayı klasik çözücüler yapar (docs/gelistirici/tasarim/hibrit-fizik.md). Sürüm sayısı sınırsız: bu altyapı 0.15.x sürümleriyle istenen düzeye gelene dek ilerler, her biri erken erişimde çıkar; ortak fizik ve öğrenilmiş modellerin kullanımı tamamen bitmeden 0.16''ya geçilmez.'
   bitti_olcutu: 'Dış raporun doğrulanan hataları kapandı; kendi çizilen evolvent dişliler, fiziksel ipli Atwood makinesi, kutuplu mıknatıslar ve ayrı bobinler arasında indüksiyon özel kodsuz çalışıyor ve kıyas kataloğunda analitik sonuçlarıyla; dünya adımı derleyicinin kurduğu planla, altın izler değişmeden koşuyor; mekanik ve ısıl ilk prototipte ilk modeller bağımsız kıyasla ölçülmüş kazanç veriyor.'
   maddeler:
   - id: dr-hassasiyet
