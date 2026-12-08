@@ -67,7 +67,7 @@ namespace RobotTwin.CoreSim.Tests
         /// against Jurin's +4.49 mm. The walls' Young–Dupré pull stands a puddle at its contact angle (PTFE, PLA) but does
         /// not draw a column up between plates six particles apart.
         /// </summary>
-        [Theory(Skip = "yuzey-gerilim-dogrulama: kılcal yükselme henüz oluşmuyor (−0,3 … −1,3 mm, Jurin +4,5 mm); 0.15")]
+        [Theory(Skip = "yuzey-gerilim-dogrulama: kılcal yükselme henüz oluşmuyor (−0,3 … −1,3 mm, Jurin +4,5 mm); sivi-yuzey-2, 0.16")]
         [InlineData(false, 0.0)]
         [InlineData(true, 0.0)]
         [InlineData(true, 256.0)]
