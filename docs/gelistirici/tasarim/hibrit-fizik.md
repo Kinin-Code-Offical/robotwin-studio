@@ -312,6 +312,10 @@ Bozulan bir dünya, hatayı hâlâ veren en küçük hâline sadeleştirilir (ci
 böylece regresyon testine dönüşür. Sonraki dilimler: yarım adım yakınsaması, momentum, eklemler ve ipler, ısı. Aynı üreteç
 eğitim verisinin düzeneklerini de verir.
 
+**Durum.** İlk dilim girdi (`RandomLabTests`): 3–150 mm'lik cisimler 1,5 m'ye kadar yükseklikten, 100 tohumda hiçbiri
+kuralları bozmadı; testte 60 tohum koşuyor. Enerji kuralı yalnız dünya sakinken uygulanır: çarpışma anında yumuşak temasın
+depoladığı enerji (sayılmayan) geri verildiği için ilk denemede bir yanlış alarm çıktı.
+
 ## Nasıl ilerlenir
 
 Her adımın önce tasarımı, sonra kodu ve testleri; davranışı değiştirmeyen yapısal adımlarda altın izler ve bugünkü testler

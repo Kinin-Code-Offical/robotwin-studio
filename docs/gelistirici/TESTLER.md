@@ -31,6 +31,7 @@ xUnit projesi `CoreSim/tests/RobotTwin.CoreSim.Tests`'tir. Arayüz ve dış ara�
 | Uçuş, gaz, ısı, piller | `AeroWingTests`, `MotorGliderTests`, `QuadFlightTests`, `GasPhysicsTests` (boşalma, KNSB motor, su roketi, patlama), `ThermalWorldTests`, `UsbcBatteryTests` (CC/CV şarj, koruma kartı, sabit çıkışlı AA) |
 | SDK | `SdkTests` (limit hız, rüzgâr, türbülans, ifadeler, eklentiler) |
 | Dosyalar, depo düzeni | `FileFormatTests`, `RtwinRoundTripTests`, `TemplateTests`, `GoldenTraceHarnessTests`, `WorkflowReferenceTests` |
+| Kıyas ve rastgele laboratuvar | `BenchmarkWorldTests` (`benchmarks/` dünyaları API üzerinden, analitik sonuçlarıyla; ölçtükleri doğrulama sayfasına yazılır), `RandomLabTests` (tohumlu rastgele dünyalar: 3–150 mm'lik kutu, küre ve silindirler 1,5 m'ye kadar yükseklikten zemine ve sabit rampalara; her adımda sonlu durum, zeminin altına geçmeme ve sakin dünyada enerjinin artmaması denetlenir, bozulan dünya en küçük hâline sadeleştirilip tohumu ve JSON'uyla yazılır) |
 
 Studio'nun kendi testleri `Studio/RobotWin.Studio.Tests` içindedir (WPF'siz parçalar bağlanır). `SolverCostsTests` performans göstergesinin çözücü tablosunu (simülasyon saniyesi başına maliyet, paylar, çalışma hızı) ve her çözücü adının İngilizcesinin olmasını denetler. `LangTests` dil paketlerini denetler: tam metinler, kalıplar, birleşik metinler, sütun hizalı ölçümler, eskiz satırları, iki dilli arama ve Studio'nun XAML'ındaki her Türkçe etiketin İngilizcesinin olması (`EveryXamlLabelHasItsEnglish`). Böylece İngilizcesi olmadan eklenen bir etiket testlerde yakalanır.
 
