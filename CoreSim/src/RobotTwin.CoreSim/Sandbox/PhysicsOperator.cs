@@ -97,7 +97,10 @@ namespace RobotTwin.CoreSim.Sandbox
         Air = 1 << 21,
 
         /// <summary>Cloths' and sheets' points (m, m/s).</summary>
-        Cloth = 1 << 22
+        Cloth = 1 << 22,
+
+        /// <summary>Who acts on whom: the interaction graph's live edges and their changes.</summary>
+        Interaction = 1 << 23
     }
 
     /// <summary>
@@ -252,6 +255,7 @@ namespace RobotTwin.CoreSim.Sandbox
         internal static readonly PhysicsOperator FeedBack = Def("feedback", "yük geri beslemesi", OperatorKind.Physics, "The shafts' load and speed back to the motors and propellers in the circuit.");
         internal static readonly PhysicsOperator ScriptsAfter = Def("scripts-after", "betik (sonra)", OperatorKind.Script, "User behaviours after the step.", OperatorTimeScale.WhenAsked);
         internal static readonly PhysicsOperator Thermal = Def("thermal", "ısı", OperatorKind.Physics, "Heat in the parts and the air: conduction, convection, radiation, losses, phase change.");
+        internal static readonly PhysicsOperator Interactions = Def("interactions", "etkileşim grafiği", OperatorKind.Supervision, "Who acts on whom after the step: the interaction graph's edges made and gone.");
         internal static readonly PhysicsOperator Ranging = Def("ranging", "ultrasonik ölçüm", OperatorKind.Sensor, "Ultrasonic rangers' echoes.", OperatorTimeScale.EveryNSteps, 5);
 
         /// <summary>The state written from outside the world's step: the circuit, stepped by the caller before it.</summary>
@@ -334,6 +338,7 @@ namespace RobotTwin.CoreSim.Sandbox
             FeedBack.Is(StateField.Constraint, StateField.None, StateField.CircuitInput, EnergyPort.Rotation | EnergyPort.Electrical);
             ScriptsAfter.Is(Body, StateField.None, StateField.Force, Motion);
             Thermal.Is(StateField.Heat | StateField.Circuit | Body | StateField.Liquid, StateField.Temperature | StateField.Phase, StateField.CircuitInput, EnergyPort.Thermal | EnergyPort.Electrical | EnergyPort.Light);
+            Interactions.Is(StateField.Constraint | StateField.Circuit, StateField.Interaction);
             Ranging.Is(StateField.Pose, StateField.None, StateField.Reading);
 
             // the ledger's sites each books under (Sandbox/WorldPhysics.Energy.cs and each step's own)

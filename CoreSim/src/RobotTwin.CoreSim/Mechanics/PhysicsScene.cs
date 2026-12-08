@@ -2425,6 +2425,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 b.PeakImpactSpeed = speed;
                 b.PeakImpactMass = mass;
                 b.PeakImpactDuration = duration;
+                b.PeakImpactWith = other;   // [hf-cizge] a blow inside the step is an edge of the interaction graph
             }
 
             double weight = (b.WholeMass > 0 ? b.WholeMass : b.Mass) * Math.Max(1e-3, Gravity.Length);   // [d20-1] a piece's blow against its whole body's weight

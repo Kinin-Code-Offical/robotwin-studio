@@ -294,6 +294,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Duration of that impact (s), π·√(m/k) of the material pair.</summary>
         public double PeakImpactDuration { get; internal set; }
 
+        /// <summary>[hf-cizge] What it struck in that impact: the other body, null for the ground (valid while <see cref="PeakImpactForce"/> &gt; 0).</summary>
+        public SceneBody? PeakImpactWith { get; internal set; }
+
         internal Vec3 Force;
         internal Vec3 Torque;
         internal Vec3 ExternalForce, ExternalTorque, StepContactImpulse;

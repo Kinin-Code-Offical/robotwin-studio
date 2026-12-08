@@ -107,6 +107,41 @@ namespace RobotTwin.CoreSim.Tests
             Assert.DoesNotContain(edges, e => (string)e["a"]! == "floor" || (string)e["b"]! == "floor");
         }
 
+        /// <summary>
+        /// [hf-cizge] The graph's changes, step by step: a steel ball dropped 0.1 m meets the floor at √(2h/g) = 0.143 s (the
+        /// contact made), leaves it on its bounce (gone) and meets it again 2·v/g later, v its speed up as it left; a world
+        /// built with a joint and a cable starts with no change (what it was built with is not news).
+        /// </summary>
+        [Fact]
+        public void TheGraphKeepsEdgesMadeAndGoneWhenTheyCome()
+        {
+            var w = new WorldDocument();
+            var ball = w.AddBody("sphere", 0.02, 0.02, 0.02, new WorldPose { Z = 0.1 }, "ÇELİK");
+            var post = w.AddBody("box", 0.02, 0.02, 0.2, new WorldPose { X = 0.5 }, "PLA");
+            w.Joints.Add(new WorldJoint { Id = w.NextId("J"), ObjectA = post.Id, Kind = WorldJointKind.Fixed });
+            var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null);
+            Assert.Empty(p.InteractionChanges);
+            var body = p.Scene.Bodies.First(b => b.Tag == ball);
+            var vz = new List<(double T, double V)>();
+            for (int i = 0; i < (int)(0.6 / p.Step); i++)
+            {
+                p.Advance(p.Step, null);
+                vz.Add((p.Scene.Time, body.Velocity.Z));
+            }
+
+            var floor = p.InteractionChanges.Where(c => c.Kind == InteractionKind.Contact && (c.A == ball.Id || c.B == ball.Id)).ToList();
+            foreach (var c in floor.Take(6)) _out.WriteLine(c.ToString());
+            Assert.True(floor.Count >= 3, "met, left and met again");
+            Assert.True(floor[0].Made && !floor[1].Made && floor[2].Made);
+            double first = Math.Sqrt(2 * 0.1 / 9.81);
+            Assert.InRange(floor[0].Time, first - 2 * p.Step, first + 2 * p.Step);
+            double up = vz.First(s => s.T >= floor[1].Time - 1e-12).V, again = floor[1].Time + 2 * up / 9.81;
+            _out.WriteLine($"first meeting {floor[0].Time:F4} s for √(2h/g) {first:F4} s; left at {up:F3} m/s, met again {floor[2].Time:F4} s for {again:F4} s");
+            Assert.True(up > 0.1, "it bounced");
+            Assert.InRange(floor[2].Time, again - 3 * p.Step, again + 3 * p.Step);
+            Assert.DoesNotContain(p.InteractionChanges, c => c.Kind == InteractionKind.Joint);   // the post's joint held all along
+        }
+
         private static System.Text.Json.Nodes.JsonNode Call(Automation.ApiSession s, string method, string args = "{}")
         {
             var r = System.Text.Json.Nodes.JsonNode.Parse(s.Handle("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + method + "\",\"params\":" + args + "}")!)!.AsObject();

@@ -64,6 +64,36 @@ namespace RobotTwin.CoreSim.Sandbox
         public override string ToString() => $"{A} -{Kind}- {B} ({Operator.Id}, {Measure:G4} {UnitOf(Kind)})";
     }
 
+    /// <summary>[hf-cizge] An edge made or gone at the end of a step: when, which, and the operator whose application it is.</summary>
+    public readonly struct InteractionChange
+    {
+        public InteractionChange(double time, bool made, string a, string b, InteractionKind kind, PhysicsOperator op)
+        {
+            Time = time;
+            Made = made;
+            A = a;
+            B = b;
+            Kind = kind;
+            Operator = op;
+        }
+
+        /// <summary>The simulated time at the end of the step it came in (s).</summary>
+        public double Time { get; }
+
+        /// <summary>True for an edge made, false for one gone.</summary>
+        public bool Made { get; }
+
+        public string A { get; }
+
+        public string B { get; }
+
+        public InteractionKind Kind { get; }
+
+        public PhysicsOperator Operator { get; }
+
+        public override string ToString() => $"{Time:F4} s {(Made ? "made" : "gone")}: {A} -{Kind}- {B} ({Operator.Id})";
+    }
+
     /// <summary>
     /// [hf-cizge] Who acts on whom in the world now: the shared records and the world as nodes, an edge wherever an operator
     /// applies, each with its measure. Exact relations only, read from each operator's own state (docs/gelistirici/tasarim/hibrit-fizik.md, step 5).

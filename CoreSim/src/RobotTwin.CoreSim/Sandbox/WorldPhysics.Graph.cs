@@ -60,6 +60,68 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>An operator says where it applied in this step (the step's start clears them).</summary>
         private void Act(string a, string b, InteractionKind kind, PhysicsOperator op, double measure) => _acts.Add(new Interaction(a, b, kind, op, measure));
 
+        /// <summary>The live edges after the last step (their ends, kind and operator), and the ones being gathered for this step.</summary>
+        private HashSet<(string, string, InteractionKind, PhysicsOperator)> _live = new HashSet<(string, string, InteractionKind, PhysicsOperator)>(),
+            _gathering = new HashSet<(string, string, InteractionKind, PhysicsOperator)>();
+
+        private readonly List<InteractionChange> _changes = new List<InteractionChange>();
+
+        /// <summary>[hf-cizge] How many changes the graph keeps (the oldest let go past it).</summary>
+        public const int MaxInteractionChanges = 10000;
+
+        /// <summary>[hf-cizge] The edges made and gone since the world was built, the oldest first (the last <see cref="MaxInteractionChanges"/>).</summary>
+        public IReadOnlyList<InteractionChange> InteractionChanges => _changes;
+
+        /// <summary>[hf-cizge] The changes after a time (s).</summary>
+        public IEnumerable<InteractionChange> InteractionChangesSince(double time)
+        {
+            foreach (var c in _changes)
+                if (c.Time > time) yield return c;
+        }
+
+        /// <summary>
+        /// After the step: the edges that change from step to step (contacts, joints, ropes, cables, the magnets' pulls)
+        /// gathered and set against the last step's; an edge new now is made, one no more is gone. The heat paths change with
+        /// the world's build and are read when the graph is.
+        /// </summary>
+        private void UpdateInteractions(bool record = true)
+        {
+            var now = _gathering;
+            now.Clear();
+            void Live(string? a, string? b, InteractionKind kind, PhysicsOperator op)
+            {
+                if (a == null || b == null || string.Equals(a, b, StringComparison.OrdinalIgnoreCase)) return;
+                if (string.CompareOrdinal(a, b) > 0) (a, b) = (b, a);
+                now.Add((a, b, kind, op));
+            }
+
+            _contactScratch.Clear();
+            Scene.CopyContacts(_contactScratch);
+            foreach (var c in _contactScratch) Live(IdOfBody(c.A), IdOfBody(c.B), InteractionKind.Contact, PhysicsOperator.Bodies);
+            foreach (var k in _resting.Keys) Live(IdOfBody(k.A), IdOfBody(k.B), InteractionKind.Contact, PhysicsOperator.Bodies);
+            foreach (var b in Scene.Bodies)   // a blow begun and done inside the step's substeps
+                if (b.PeakImpactForce > 0) Live(IdOfBody(b), IdOfBody(b.PeakImpactWith), InteractionKind.Contact, PhysicsOperator.Bodies);
+            foreach (var j in Scene.Joints)
+                if (j.Enabled) Live(IdOfBody(j.A), IdOfBody(j.B), InteractionKind.Joint, PhysicsOperator.Bodies);
+            foreach (var t in _ropes.Values) Live(IdOfBody(t.A), IdOfBody(t.B), InteractionKind.Rope, PhysicsOperator.Bodies);
+            foreach (var (id, a, b) in _cableEnds)
+                if (!(_cables.Find(c => string.Equals(c.Cable.Id, id, StringComparison.OrdinalIgnoreCase)) is { } link && link.Rope.Broken)) Live(a, b, InteractionKind.Cable, PhysicsOperator.Cables);
+            foreach (var e in _acts) Live(e.A, e.B, e.Kind, e.Operator);
+
+            if (record)
+            {
+                double t = Scene.Time;
+                foreach (var k in now)
+                    if (!_live.Contains(k)) _changes.Add(new InteractionChange(t, true, k.Item1, k.Item2, k.Item3, k.Item4));
+                foreach (var k in _live)
+                    if (!now.Contains(k)) _changes.Add(new InteractionChange(t, false, k.Item1, k.Item2, k.Item3, k.Item4));
+                if (_changes.Count > MaxInteractionChanges) _changes.RemoveRange(0, _changes.Count - MaxInteractionChanges);
+            }
+
+            _gathering = _live;
+            _live = now;
+        }
+
         /// <summary>[hf-cizge] Who acts on whom now: an edge per pair, kind and operator, measures of the same summed.</summary>
         public InteractionGraph Graph()
         {
