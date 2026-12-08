@@ -14,45 +14,48 @@ namespace RobotWin.Studio.Pages
         private void LiquidPalette()
         {
             Palette.Children.Add(Caption("Sıvılar (parçacıklarla gerçek akış)"));
-            Palette.Children.Add(Row("Cam bardak (su dolu)", "Ø70 × 100 mm, 2,5 mm cam, 193 ml su", () => AddGlass(true)));
-            Palette.Children.Add(Row("Cam bardak (boş)", "Ø70 × 100 mm, 2,5 mm cam", () => AddGlass(false)));
-            Palette.Children.Add(Row("Su (silindir hacim)", "Ø60 × 60 mm, 170 ml", () => AddLiquid("cylinder", 0.06, 0.06, 0.06)));
-            Palette.Children.Add(Row("Su (kutu hacim)", "60 × 60 × 60 mm, 216 ml", () => AddLiquid("box", 0.06, 0.06, 0.06)));
+            Palette.Children.Add(Row("Cam bardak (su dolu)", "Ø70 × 100 mm, 2,5 mm cam, 193 ml su", () => AddGlass(true), "g:full", w => MakeGlass(w, new WorldPose(), true)));
+            Palette.Children.Add(Row("Cam bardak (boş)", "Ø70 × 100 mm, 2,5 mm cam", () => AddGlass(false), "g:empty", w => MakeGlass(w, new WorldPose(), false)));
+            Palette.Children.Add(BodyRow("Su (silindir hacim)", "Ø60 × 60 mm, 170 ml", "cylinder", 0.06, 0.06, 0.06, LiquidTweak("water")));
+            Palette.Children.Add(BodyRow("Su (kutu hacim)", "60 × 60 × 60 mm, 216 ml", "box", 0.06, 0.06, 0.06, LiquidTweak("water")));
         }
 
-        private void AddLiquid(string shape, double sx, double sy, double sz, string kind = "water")
+        private void AddLiquid(string shape, double sx, double sy, double sz, string kind = "water") => AddBody(shape, sx, sy, sz, LiquidTweak(kind));
+
+        /// <summary>A body made a volume of that liquid, its mass the liquid's.</summary>
+        private Action<WorldObject> LiquidTweak(string kind) => o =>
         {
-            AddBody(shape, sx, sy, sz, o =>
-            {
-                var k = LiquidKind.Find(kind);
-                o.Name = World!.UniqueName(k.Name);
-                o.Parameters["liquid"] = k.Id;
-                o.MassKg = k.Density * WorldPhysics.LiquidVolume(o);
-            });
-        }
+            var k = LiquidKind.Find(kind);
+            o.Name = World?.UniqueName(k.Name) ?? k.Name;
+            o.Parameters["liquid"] = k.Id;
+            o.MassKg = k.Density * WorldPhysics.LiquidVolume(o);
+        };
 
         private void AddGlass(bool full)
         {
             EnsureWorld();
             WorldObject? glass = null;
-            Edit(full ? "Su dolu bardak eklendi" : "Bardak eklendi", () =>
-            {
-                var w = World!;
-                glass = w.AddBody("cylinder", 0.07, 0.07, 0.10, NewPose(), "CAM");
-                glass.Name = w.UniqueName("Bardak");
-                glass.MassKg = 0.21;
-                glass.Parameters["tube.wall"] = "0.0025";
-                glass.Parameters["tube.bottom"] = "0.006";
-                if (!full) return;
-                double ri = 0.035 - 0.0025 - 0.0005;
-                var pose = glass.Pose.Clone();
-                pose.Z += 0.0065;
-                var water = w.AddBody("cylinder", 2 * ri, 2 * ri, 0.06, pose, "PLA");
-                water.Name = w.UniqueName("Su");
-                water.Parameters["liquid"] = "water";
-                water.MassKg = LiquidKind.Water.Density * WorldPhysics.LiquidVolume(water);
-            });
+            Edit(full ? "Su dolu bardak eklendi" : "Bardak eklendi", () => glass = MakeGlass(World!, NewPose(), full));
             if (glass != null) Scene.Select(glass.Id);
+        }
+
+        /// <summary>A glass, with water in it when <paramref name="full"/>, in <paramref name="w"/> (the world, or a palette picture's own).</summary>
+        private static WorldObject MakeGlass(WorldDocument w, WorldPose at, bool full)
+        {
+            var glass = w.AddBody("cylinder", 0.07, 0.07, 0.10, at, "CAM");
+            glass.Name = w.UniqueName("Bardak");
+            glass.MassKg = 0.21;
+            glass.Parameters["tube.wall"] = "0.0025";
+            glass.Parameters["tube.bottom"] = "0.006";
+            if (!full) return glass;
+            double ri = 0.035 - 0.0025 - 0.0005;
+            var pose = glass.Pose.Clone();
+            pose.Z += 0.0065;
+            var water = w.AddBody("cylinder", 2 * ri, 2 * ri, 0.06, pose, "PLA");
+            water.Name = w.UniqueName("Su");
+            water.Parameters["liquid"] = "water";
+            water.MassKg = LiquidKind.Water.Density * WorldPhysics.LiquidVolume(water);
+            return glass;
         }
 
         /// <summary>The inspector of a liquid: where its volume is, how big, which liquid, and what that liquid is.</summary>

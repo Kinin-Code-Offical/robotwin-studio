@@ -726,6 +726,32 @@ namespace RobotWin.Studio.Pages
         // ================================================================ snapshots
 
         /// <summary>--fault "template:studio:tabbed:game:sensor:sensors": the template id plus view modes for the snapshot.</summary>
+        /// <summary>
+        /// [parca-gorsel] "…:liste": the whole palette as it is built, every row and its picture, drawn into a PNG of its own
+        /// beside the snapshot (the snapshot shows only what fits the panel).
+        /// </summary>
+        private void SavePaletteList(string path)
+        {
+            const double width = 280;
+            Palette.Measure(new Size(width, double.PositiveInfinity));
+            double height = Math.Ceiling(Palette.DesiredSize.Height);
+            Palette.Arrange(new Rect(0, 0, width, height));
+            Palette.UpdateLayout();
+            var visual = new DrawingVisual();
+            using (var dc = visual.RenderOpen())
+            {
+                dc.DrawRectangle((Brush)FindResource("B.Surface"), null, new Rect(0, 0, width, height));
+                dc.DrawRectangle(new VisualBrush(Palette), null, new Rect(0, 0, width, height));
+            }
+
+            var bmp = new RenderTargetBitmap((int)width, (int)height, 96, 96, PixelFormats.Pbgra32);
+            bmp.Render(visual);
+            var png = new PngBitmapEncoder();
+            png.Frames.Add(BitmapFrame.Create(bmp));
+            using var file = System.IO.File.Create(path);
+            png.Save(file);
+        }
+
         private string? SenseSnapshotTemplate(string? template)
         {
             if (template == null || !template.Contains(':')) return template;
@@ -778,6 +804,14 @@ namespace RobotWin.Studio.Pages
             {
                 TabEnv.IsChecked = true;
                 BuildPalette();
+            }
+
+            // [parca-gorsel] "…:mekanik" / "…:parcalar": the palette's Mekanik or Parçalar tab, its pictures drawn
+            if (_snapshotModes.Contains("mekanik") || _snapshotModes.Contains("parcalar"))
+            {
+                (_snapshotModes.Contains("mekanik") ? TabMech : TabParts).IsChecked = true;
+                BuildPalette();
+                if (_snapshotModes.Contains("liste") && App.SnapshotPath is { } shot) SavePaletteList(System.IO.Path.ChangeExtension(shot, null) + "-palette.png");
             }
 
             if (_snapshotModes.Contains("log"))

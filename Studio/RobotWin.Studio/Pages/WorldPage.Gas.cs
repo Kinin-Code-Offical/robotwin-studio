@@ -25,28 +25,28 @@ namespace RobotWin.Studio.Pages
         {
             Palette.Children.Add(Caption("Basınçlı kaplar ve roketler (gaz fiziği)"));
             Palette.Children.Add(Tip("Kabın içindeki gaz ideal gaz yasasıyla (sıcak yanma ürünlerinde Noble–Abel gerçek gaz düzeltmesi), lüleden çıkış izentropik akışla (boğazda kısılma, aşırı genişlemede Schmucker ayrılması), su Bernoulli ile hesaplanır. Katı yakıtı ateşleyicinin sıcak gazı ısıtır, yüzey tutuşma sıcaklığına çıkınca yanar ve alev yayılır; yanma hızı basınca ve kanal akışına (aşındırıcı yanma) bağlıdır. İtki, kütle kaybı, çeper ve lüle ısınması, patlama aynı fizikten çıkar."));
-            Palette.Children.Add(Row("PET şişe 2 L (su roketi)", "0.6 L su · 4 bar · Ø21.5 mm ağız", () => AddBody("cylinder", 0.105, 0.105, 0.30, o =>
+            Palette.Children.Add(BodyRow("PET şişe 2 L (su roketi)", "0.6 L su · 4 bar · Ø21.5 mm ağız", "cylinder", 0.105, 0.105, 0.30, o =>
             {
                 o.Material = "PET";
                 o.MassKg = 0.05;
                 o.Name = World!.UniqueName("PET şişe");
                 SetVessel(o, ("volume", "2.0"), ("wall", "0.3"), ("pressure", "4"), ("water", "0.6"), ("nozzle", "21.5"), ("nozzle.axis", "-z"), ("valve.at", "1"));
-            })));
-            Palette.Children.Add(Row("Hava tankı 1 L (çelik)", "6 bar · 2 mm lüle kapalı", () => AddBody("cylinder", 0.10, 0.10, 0.20, o =>
+            }));
+            Palette.Children.Add(BodyRow("Hava tankı 1 L (çelik)", "6 bar · 2 mm lüle kapalı", "cylinder", 0.10, 0.10, 0.20, o =>
             {
                 o.Material = "ÇELİK";
                 o.Name = World!.UniqueName("Hava tankı");
                 SetVessel(o, ("volume", "1.0"), ("wall", "2"), ("pressure", "6"), ("nozzle", "2"), ("nozzle.axis", "+z"), ("valve.at", "1"));
-            })));
-            Palette.Children.Add(Row("Katı yakıtlı motor (KNSB, Ø32 mm)", "2 BATES tanesi Ø25/8 × 60 mm · 6→14 mm lüle", () => AddBody("cylinder", 0.032, 0.032, 0.16, o =>
+            }));
+            Palette.Children.Add(BodyRow("Katı yakıtlı motor (KNSB, Ø32 mm)", "2 BATES tanesi Ø25/8 × 60 mm · 6→14 mm lüle", "cylinder", 0.032, 0.032, 0.16, o =>
             {
                 o.Material = "ALÜMİNYUM";
                 o.MassKg = 0.12;
                 o.Name = World!.UniqueName("KNSB motor");
                 SetVessel(o, ("wall", "1.5"), ("grain", "KNSB"), ("grain.diameter", "25"), ("grain.core", "8"), ("grain.length", "60"), ("grain.segments", "2"),
                     ("nozzle", "6"), ("nozzle.exit", "14"), ("nozzle.axis", "-z"), ("ignite.at", "1"));
-            })));
-            Palette.Children.Add(Row("Roket kanatçığı", "100 mm veter · 70 mm açıklık · balsa", () => AddBody("wing", 0.10, 0.07, 0.003, o =>
+            }));
+            Palette.Children.Add(BodyRow("Roket kanatçığı", "100 mm veter · 70 mm açıklık · balsa", "wing", 0.10, 0.07, 0.003, o =>
             {
                 o.Material = "BALSA";
                 o.MassKg = 0.012;
@@ -56,7 +56,7 @@ namespace RobotWin.Studio.Pages
                 o.Parameters["tipchord"] = "0.06";
                 o.Parameters["sweep"] = "25";
                 o.Pose.Pitch = -90;
-            })));
+            }));
         }
 
         private static void SetVessel(WorldObject o, params (string Key, string Value)[] values)

@@ -24,7 +24,7 @@ namespace RobotWin.Studio.Pages
             foreach (var s in DriveParts.All)
             {
                 var id = s.Id;
-                Palette.Children.Add(Row(s.Name, null, () => AddDrive(id)));
+                Palette.Children.Add(Row(s.Name, null, () => AddDrive(id), "d:" + id, w => DriveParts.Add(w, id, new WorldPose())));
             }
         }
 

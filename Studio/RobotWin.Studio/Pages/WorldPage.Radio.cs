@@ -51,7 +51,7 @@ namespace RobotWin.Studio.Pages
             foreach (var p in Lib.Presets.Where(p => p.Category == WirelessParts.Category))
             {
                 var id = p.Id;
-                Palette.Children.Add(Row(p.Name, null, () => AddComponent(id)));
+                Palette.Children.Add(PresetRow(p.Name, null, id));
             }
         }
 

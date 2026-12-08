@@ -8,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 using RobotTwin.CoreSim.Analog.Devices;
 using RobotTwin.CoreSim.Design;
@@ -96,13 +97,64 @@ namespace RobotWin.Studio.Pages
             return b;
         }
 
-        private FrameworkElement Row(string title, string? subtitle, Action click, string? tip = null)
+        private FrameworkElement Row(string title, string? subtitle, Action click, string? tip = null) => Row(title, subtitle, click, null, null, tip);
+
+        /// <summary>[parca-gorsel] A library part's row: the click adds it, its picture is drawn from the same part.</summary>
+        private FrameworkElement PresetRow(string title, string? subtitle, string presetId, Action? click = null) =>
+            Row(title, subtitle, click ?? (() => AddComponent(presetId)), "c:" + presetId, PresetMaker(presetId));
+
+        private Func<WorldDocument, WorldObject?> PresetMaker(string presetId) => w => w.AddComponent(Lib, presetId, new WorldPose());
+
+        /// <summary>[parca-gorsel] A body's row (a shape, a wing, a vessel): the click adds it, its picture is drawn from the same body.</summary>
+        private FrameworkElement BodyRow(string title, string? subtitle, string shape, double sx, double sy, double sz, Action<WorldObject>? tweak = null) =>
+            Row(title, subtitle, () => AddBody(shape, sx, sy, sz, tweak), "b:" + shape + ":" + title, w =>
+            {
+                var o = w.AddBody(shape, sx, sy, sz, new WorldPose());
+                tweak?.Invoke(o);
+                return o;
+            });
+
+        /// <summary>
+        /// A palette row: its name and what it is. [parca-gorsel] With <paramref name="make"/> (what the row puts into a world)
+        /// the Part page library's row: a small picture of it and its name on one line, the picture drawn from its own model
+        /// when the page is idle and kept for the session (key <paramref name="pictureKey"/>); held under the pointer, the
+        /// picture large with what it is (<paramref name="subtitle"/>) on the app's shared hover card.
+        /// </summary>
+        private FrameworkElement Row(string title, string? subtitle, Action click, string? pictureKey, Func<WorldDocument, WorldObject?>? make, string? tip = null)
         {
-            var border = new Border { Padding = new Thickness(8, 6, 8, 6), CornerRadius = new CornerRadius(6), Cursor = Cursors.Hand, Background = Brushes.Transparent, ToolTip = tip };
-            var sp = new StackPanel();
+            bool pictured = make != null && pictureKey != null;
+            var border = new Border { Padding = pictured ? new Thickness(6, 3, 6, 3) : new Thickness(8, 6, 8, 6), CornerRadius = new CornerRadius(6), Cursor = Cursors.Hand, Background = Brushes.Transparent, ToolTip = tip };
+            var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             sp.Children.Add(new TextBlock { Text = title, TextTrimming = TextTrimming.CharacterEllipsis });
-            if (!string.IsNullOrEmpty(subtitle)) sp.Children.Add(new TextBlock { Text = subtitle, Style = (Style)FindResource("Text.Caption"), TextTrimming = TextTrimming.CharacterEllipsis });
-            border.Child = sp;
+            if (!pictured && !string.IsNullOrEmpty(subtitle)) sp.Children.Add(new TextBlock { Text = subtitle, Style = (Style)FindResource("Text.Caption"), TextTrimming = TextTrimming.CharacterEllipsis });
+            if (make != null && pictureKey != null)
+            {
+                var image = new Image { Width = 22, Height = 22, Stretch = Stretch.Uniform };
+                // on a small tile of its own: a dark part (a black tyre) reads on the dark panel
+                var tile = new Border { Child = image, Width = 24, Height = 24, CornerRadius = new CornerRadius(3), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+                tile.SetResourceReference(Border.BackgroundProperty, "B.Raised");
+                var line = new DockPanel();
+                line.Children.Add(tile);
+                line.Children.Add(sp);
+                border.Child = line;
+                border.ToolTip = null;
+                Shell.HoverPreview.Attach(border, () => Shell.HoverPreview.Card(title, subtitle ?? tip, null,
+                    image.Source is { } pic ? new Image { Source = pic, Width = 200, Height = 150, Stretch = Stretch.Uniform } : null));
+                void Show(BitmapSource? picture)
+                {
+                    image.Source = picture;
+                    if (picture == null) tile.Visibility = Visibility.Collapsed;   // none drawn: the row keeps its name, no gap
+                }
+
+                if (PalettePictures.TryGet(pictureKey, out var known)) Show(known);
+                else if (Shell.Unattended.Active) Show(PalettePictures.Draw(pictureKey, make, Lib));   // a picture at once, not when idle
+                else Dispatcher.BeginInvoke(new Action(() => Show(PalettePictures.Draw(pictureKey, make, Lib))), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            }
+            else
+            {
+                border.Child = sp;
+            }
+
             border.MouseEnter += (_, _) => border.Background = (Brush)FindResource("B.Hover");
             border.MouseLeave += (_, _) => border.Background = Brushes.Transparent;
             // a row puts its thing in once per click: the second click of a double-click (opening it, as elsewhere) adds no copy
@@ -170,7 +222,7 @@ namespace RobotWin.Studio.Pages
             {
                 var preset = Lib.FindPreset(id);
                 if (preset == null) continue;
-                Palette.Children.Add(Row(preset.Name, null, () => AddComponent(id)));
+                Palette.Children.Add(PresetRow(preset.Name, null, id));
             }
 
             RadioPalette();   // [radio]
@@ -202,7 +254,7 @@ namespace RobotWin.Studio.Pages
                 foreach (var p in g.Take(q.Length == 0 ? 40 : 200))
                 {
                     var id = p.Id;
-                    Palette.Children.Add(Row(p.Name, null, () => AddComponent(id)));
+                    Palette.Children.Add(PresetRow(p.Name, null, id));
                     shown++;
                 }
             }
@@ -214,24 +266,21 @@ namespace RobotWin.Studio.Pages
         {
             Palette.Children.Add(Tip("Gövde, şase, kol, tekerlek ve platform parçaları. Malzeme ve dolulukla kütlesi hesaplanır; servo koluna, motor miline veya birbirine bağlanabilir."));
             Palette.Children.Add(Caption("Temel şekiller"));
-            Palette.Children.Add(Row("Kutu", "100 × 60 × 40 mm", () => AddBody("box", 0.1, 0.06, 0.04)));
-            Palette.Children.Add(Row("Plaka / şase", "200 × 150 × 3 mm", () => AddBody("plate", 0.2, 0.15, 0.003)));
-            Palette.Children.Add(Row("Kol / çubuk", "120 × 18 × 3 mm", () => AddBody("box", 0.12, 0.018, 0.003)));
-            Palette.Children.Add(Row("Silindir", "Ø 40 × 60 mm", () => AddBody("cylinder", 0.04, 0.04, 0.06)));
-            Palette.Children.Add(Row("Tekerlek", "Ø 65 × 26 mm kauçuk lastik", () => AddBody("wheel", 0.065, 0.026, 0.026)));
-            Palette.Children.Add(Row("Küre / bilye", "Ø 40 mm", () => AddBody("sphere", 0.04, 0.04, 0.04)));
+            Palette.Children.Add(BodyRow("Kutu", "100 × 60 × 40 mm", "box", 0.1, 0.06, 0.04));
+            Palette.Children.Add(BodyRow("Plaka / şase", "200 × 150 × 3 mm", "plate", 0.2, 0.15, 0.003));
+            Palette.Children.Add(BodyRow("Kol / çubuk", "120 × 18 × 3 mm", "box", 0.12, 0.018, 0.003));
+            Palette.Children.Add(BodyRow("Silindir", "Ø 40 × 60 mm", "cylinder", 0.04, 0.04, 0.06));
+            Palette.Children.Add(BodyRow("Tekerlek", "Ø 65 × 26 mm kauçuk lastik", "wheel", 0.065, 0.026, 0.026));
+            Palette.Children.Add(BodyRow("Küre / bilye", "Ø 40 mm", "sphere", 0.04, 0.04, 0.04));
             ShellPalette();   // [shell] hollow bodies with lids (Pages/WorldPage.Shells.cs)
             GasPalette();   // [gas] pressure vessels, motors, fins (Pages/WorldPage.Gas.cs)
             LiquidPalette();   // [liquid] water, oil, honey; a glass (Pages/WorldPage.Liquids.cs)
             LiquidBrushPalette();   // [fir-sivi] Pages/WorldPage.PaintBrushes.cs
             Palette.Children.Add(Caption("Uçuş yüzeyleri (gerçek kaldırma, sürükleme, moment)"));
-            Palette.Children.Add(Row("Kanat", "1000 mm açıklık, 150 mm veter, Clark Y", () => AddBody("wing", 0.15, 1.0, 0.012, o => { o.Material = "AHŞAP"; o.MassKg = 0.08; o.Name = World!.UniqueName("Kanat"); o.Parameters["airfoil"] = "clarky"; o.Parameters["incidence"] = "2"; o.Parameters["control"] = "aileron"; })));
-            Palette.Children.Add(Row("Yatay kuyruk + irtifa dümeni", "300 × 80 mm, NACA 0012", () => AddBody("wing", 0.08, 0.30, 0.006, o => { o.Material = "AHŞAP"; o.MassKg = 0.015; o.Name = World!.UniqueName("Yatay kuyruk"); o.Parameters["airfoil"] = "naca0012"; o.Parameters["incidence"] = "-2"; o.Parameters["control"] = "elevator"; o.Parameters["control.chord"] = "0.35"; })));
-            Palette.Children.Add(Row("Dikey kuyruk + yön dümeni", "100 × 80 mm, NACA 0012", () => AddBody("wing", 0.08, 0.10, 0.006, o => { o.Material = "AHŞAP"; o.MassKg = 0.008; o.Name = World!.UniqueName("Dikey kuyruk"); o.Parameters["airfoil"] = "naca0012"; o.Parameters["symmetric"] = "false"; o.Parameters["control"] = "rudder"; })));
-            Palette.Children.Add(Row("Masa / sabit zemin", "600 × 400 × 20 mm, sabit", () =>
-            {
-                AddBody("box", 0.6, 0.4, 0.02, o => { o.IsStatic = true; o.Material = "AHŞAP"; o.Name = World!.UniqueName("Masa"); });
-            }));
+            Palette.Children.Add(BodyRow("Kanat", "1000 mm açıklık, 150 mm veter, Clark Y", "wing", 0.15, 1.0, 0.012, o => { o.Material = "AHŞAP"; o.MassKg = 0.08; o.Name = World!.UniqueName("Kanat"); o.Parameters["airfoil"] = "clarky"; o.Parameters["incidence"] = "2"; o.Parameters["control"] = "aileron"; }));
+            Palette.Children.Add(BodyRow("Yatay kuyruk + irtifa dümeni", "300 × 80 mm, NACA 0012", "wing", 0.08, 0.30, 0.006, o => { o.Material = "AHŞAP"; o.MassKg = 0.015; o.Name = World!.UniqueName("Yatay kuyruk"); o.Parameters["airfoil"] = "naca0012"; o.Parameters["incidence"] = "-2"; o.Parameters["control"] = "elevator"; o.Parameters["control.chord"] = "0.35"; }));
+            Palette.Children.Add(BodyRow("Dikey kuyruk + yön dümeni", "100 × 80 mm, NACA 0012", "wing", 0.08, 0.10, 0.006, o => { o.Material = "AHŞAP"; o.MassKg = 0.008; o.Name = World!.UniqueName("Dikey kuyruk"); o.Parameters["airfoil"] = "naca0012"; o.Parameters["symmetric"] = "false"; o.Parameters["control"] = "rudder"; }));
+            Palette.Children.Add(BodyRow("Masa / sabit zemin", "600 × 400 × 20 mm, sabit", "box", 0.6, 0.4, 0.02, o => { o.IsStatic = true; o.Material = "AHŞAP"; o.Name = World!.UniqueName("Masa"); }));
             ReadyMechPalette();   // [objs] ready wheels, casters, propellers
             DrivePalette();   // [drive] gears, pulleys, bearings, shafts, lead screws (Pages/WorldPage.Drive.cs)
             Palette.Children.Add(Caption("Dışarıdan model"));

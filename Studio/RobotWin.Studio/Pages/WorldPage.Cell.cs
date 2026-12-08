@@ -37,7 +37,7 @@ namespace RobotWin.Studio.Pages
             foreach (var p in Lib.Presets.Where(x => x.Category == CellParts.Category))
             {
                 var id = p.Id;
-                Palette.Children.Add(Row(p.Name, null, () => AddCellPart(id)));
+                Palette.Children.Add(PresetRow(p.Name, null, id, () => AddCellPart(id)));
             }
 
             Palette.Children.Add(Action("Hazır şablon: Fabrika hücresi", () => _main.NewWorld(FactoryCell.Build()),

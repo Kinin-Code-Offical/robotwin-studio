@@ -20,9 +20,9 @@ namespace RobotWin.Studio.Pages
         {
             Palette.Children.Add(Caption("Gövde kabukları"));
             Palette.Children.Add(Tip("İçine kart, pil, servo koyup kabloları geçirebileceğiniz içi boş gövdeler. Duvarlar içerideki parçalarla çarpışır; kapak vidalanır. Seçince “Sığma denetimi” kapağın kapanıp kapanmadığını ve ezilen kabloları gösterir."));
-            Palette.Children.Add(Row("Elektronik kutusu + vidalı kapak", "120 × 80 × 40 mm PLA, 2 mm duvar", () => AddShell(0.12, 0.08, 0.04, "PLA", 0.002, "Kutu")));
-            Palette.Children.Add(Row("Uçak gövdesi (pod) + kapak", "260 × 50 × 45 mm balsa, 2 mm duvar", () => AddShell(0.26, 0.05, 0.045, "BALSA", 0.002, "Gövde")));
-            Palette.Children.Add(Row("Robot şasesi kabuğu + kapak", "200 × 150 × 60 mm PLA, 2.5 mm duvar", () => AddShell(0.2, 0.15, 0.06, "PLA", 0.0025, "Şase")));
+            Palette.Children.Add(Row("Elektronik kutusu + vidalı kapak", "120 × 80 × 40 mm PLA, 2 mm duvar", () => AddShell(0.12, 0.08, 0.04, "PLA", 0.002, "Kutu"), "s:box", w => MakeShell(w, new WorldPose(), 0.12, 0.08, 0.04, "PLA", 0.002, "Kutu")));
+            Palette.Children.Add(Row("Uçak gövdesi (pod) + kapak", "260 × 50 × 45 mm balsa, 2 mm duvar", () => AddShell(0.26, 0.05, 0.045, "BALSA", 0.002, "Gövde"), "s:pod", w => MakeShell(w, new WorldPose(), 0.26, 0.05, 0.045, "BALSA", 0.002, "Gövde")));
+            Palette.Children.Add(Row("Robot şasesi kabuğu + kapak", "200 × 150 × 60 mm PLA, 2.5 mm duvar", () => AddShell(0.2, 0.15, 0.06, "PLA", 0.0025, "Şase"), "s:chassis", w => MakeShell(w, new WorldPose(), 0.2, 0.15, 0.06, "PLA", 0.0025, "Şase")));
         }
 
         /// <summary>A hollow shell with its lid seated on the rim and screwed down.</summary>
@@ -30,21 +30,24 @@ namespace RobotWin.Studio.Pages
         {
             EnsureWorld();
             WorldObject? shell = null;
-            Edit("Kabuk eklendi", () =>
-            {
-                var w = World!;
-                shell = w.AddBody("box", sx, sy, sz, NewPose(), material);
-                shell.Name = w.UniqueName(name);
-                shell.Parameters["shell"] = "true";
-                shell.Parameters["wall"] = wall.ToString(CultureInfo.InvariantCulture);
-                var pose = shell.Pose.Clone();
-                pose.Z += sz;
-                var lid = w.AddBody("box", sx, sy, wall, pose, material);
-                lid.Name = w.UniqueName(name + " kapağı");
-                lid.Parameters["lid.of"] = shell.Id;
-                lid.Parameters["screwed"] = "true";
-            });
+            Edit("Kabuk eklendi", () => shell = MakeShell(World!, NewPose(), sx, sy, sz, material, wall, name));
             if (shell != null) Scene.Select(shell.Id);
+        }
+
+        /// <summary>A hollow box and its screwed lid on top, in <paramref name="w"/> (the world, or a palette picture's own).</summary>
+        private static WorldObject MakeShell(WorldDocument w, WorldPose at, double sx, double sy, double sz, string material, double wall, string name)
+        {
+            var shell = w.AddBody("box", sx, sy, sz, at, material);
+            shell.Name = w.UniqueName(name);
+            shell.Parameters["shell"] = "true";
+            shell.Parameters["wall"] = wall.ToString(CultureInfo.InvariantCulture);
+            var pose = shell.Pose.Clone();
+            pose.Z += sz;
+            var lid = w.AddBody("box", sx, sy, wall, pose, material);
+            lid.Name = w.UniqueName(name + " kapağı");
+            lid.Parameters["lid.of"] = shell.Id;
+            lid.Parameters["screwed"] = "true";
+            return shell;
         }
 
         private void ShellSection(WorldDocument world, WorldObject o)

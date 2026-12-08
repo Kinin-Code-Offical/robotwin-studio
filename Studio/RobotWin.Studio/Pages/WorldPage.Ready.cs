@@ -36,7 +36,7 @@ namespace RobotWin.Studio.Pages
             foreach (var s in ReadyParts.All.Where(x => x.Kind != ReadyPartKind.Propeller))
             {
                 var id = s.Id;
-                Palette.Children.Add(Row(s.Name, null, () => AddReady(id)));
+                Palette.Children.Add(Row(s.Name, null, () => AddReady(id), "r:" + id, w => ReadyParts.Add(w, id, new WorldPose())));
             }
 
             Palette.Children.Add(Caption(ReadyParts.GroupProps));
@@ -44,7 +44,7 @@ namespace RobotWin.Studio.Pages
             foreach (var s in ReadyParts.All.Where(x => x.Kind == ReadyPartKind.Propeller))
             {
                 var id = s.Id;
-                Palette.Children.Add(Row(s.Name, null, () => AddReady(id)));
+                Palette.Children.Add(Row(s.Name, null, () => AddReady(id), "r:" + id, w => ReadyParts.Add(w, id, new WorldPose())));
             }
         }
 
@@ -57,7 +57,7 @@ namespace RobotWin.Studio.Pages
                 var p = Lib.FindPreset(id);
                 if (p == null) continue;
                 var pid = p.Id;
-                Palette.Children.Add(Row(p.Name, null, () => AddComponent(pid)));
+                Palette.Children.Add(PresetRow(p.Name, null, pid));
             }
 
             RoomLightButtons();
