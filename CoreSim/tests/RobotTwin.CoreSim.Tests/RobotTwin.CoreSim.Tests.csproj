@@ -86,4 +86,8 @@
     </None>
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- [hf-baglanti] the learned models, shipped with the app (the default component, through the updater) -->
+    <None Include="..\..\..\models\*.rwmodel" LinkBase="models" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

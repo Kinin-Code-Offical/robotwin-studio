@@ -68,7 +68,8 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             string? floor = LinkModel.TrainingMaterial(Scene.GroundMaterial);
-            if (parts.Count == 0 || floor == null) return null;
+            // its training: 2–5 parts on a floor; a larger world is out of its scope (and its pairs would cost the step)
+            if (parts.Count == 0 || parts.Count > MaxLinkParts || floor == null) return null;
             var nodes = new List<double[]>();
             foreach (var (_, p) in parts) nodes.Add(LinkModel.PartFeatures(p));
             nodes.Add(LinkModel.FloorFeatures(floor));
@@ -102,6 +103,9 @@ namespace RobotTwin.CoreSim.Sandbox
             for (int i = 0; i < parts.Count; i++) muT[parts[i].Id] = part[i];
             return (advice, muT, strong, outside);
         }
+
+        /// <summary>[hf-baglanti] The most parts the connection model is asked about (it was trained on 2–5).</summary>
+        public const int MaxLinkParts = 8;
 
         private int _linkTick;
         private long _linkTp, _linkFp, _linkFn, _linkTn;

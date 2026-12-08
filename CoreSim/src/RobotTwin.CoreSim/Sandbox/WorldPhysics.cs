@@ -225,6 +225,7 @@ namespace RobotTwin.CoreSim.Sandbox
             p.BuildObjects();   // [hf-ortak-nesne] each object one shared record: identity, body, material, temperature (Sandbox/WorldPhysics.Objects.cs)
             p.KeepCableEnds(world);   // [hf-cizge] the cables' ends for the interaction graph (Sandbox/WorldPhysics.Graph.cs)
             p.UpdateInteractions(false);   // [hf-cizge] the graph as built: its first changes are the run's own
+            p.LinkModel = LinkModel.Default;   // [hf-baglanti] the model shipped with the app, checked against the engine by the links operator
             p.BuildWork();   // [hf-derleyici] each operator's condition: one with nothing to apply to is skipped (Sandbox/WorldPhysics.Plan.cs)
             p.BuildEntries();   // [hf-derleyici] each operator's work and what follows it, run in the plan's order (Sandbox/WorldPhysics.Run.cs)
             p.ExpandSolids();   // [d5-5] parts at their starting temperatures' sizes, from the first step

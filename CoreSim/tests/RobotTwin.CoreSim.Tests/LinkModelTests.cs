@@ -108,5 +108,38 @@ namespace RobotTwin.CoreSim.Tests
                 File.Delete(bad);
             }
         }
+
+        /// <summary>
+        /// [hf-baglanti] What an installation answers: with the model shipped in the app's models folder, the step's links
+        /// operator checks it against the engine and world.links reports the agreement (a pendulum run for a second: some
+        /// checks, some agreed contacts); without it (none shipped, or refused), world.links answers with the classical twin
+        /// alone, the engine's own contacts.
+        /// </summary>
+        [Fact]
+        public void TheShippedModelOrTheClassicalTwinAnswers()
+        {
+            using var s = new Automation.ApiSession();
+            Call(s, "world.load", "{\"example\":\"sarkac\",\"world\":true}");
+            Call(s, "sim.step", "{\"dt\":0.01,\"steps\":100}");
+            var r = Call(s, "world.links");
+            _out.WriteLine((LinkModel.Default == null ? "no model shipped: " : "shipped model: ") + r.ToJsonString().Substring(0, Math.Min(400, r.ToJsonString().Length)));
+            if (LinkModel.Default == null)
+            {
+                Assert.Null(r["model"]);
+                Assert.NotNull(r["classical"]);
+                return;
+            }
+
+            Assert.True(LinkModel.Default.CheckError < 1e-4);
+            Assert.True((long)r["agreement"]!["checks"]! > 0, "the links operator checked the model");
+            Assert.True(((JsonArray)r["pairs"]!).Count > 0);
+        }
+
+        private static JsonNode Call(Automation.ApiSession s, string method, string args = "{}")
+        {
+            var r = JsonNode.Parse(s.Handle("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + method + "\",\"params\":" + args + "}")!)!.AsObject();
+            Assert.True(r["error"] == null, method + ": " + r["error"]?.ToJsonString());
+            return r["result"]!;
+        }
     }
 }

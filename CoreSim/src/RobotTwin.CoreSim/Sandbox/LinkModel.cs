@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Text.Json;
 using RobotTwin.CoreSim.Mechanics;
 
@@ -63,13 +64,32 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>The largest difference between its own answer to the file's check example and the trainer's.</summary>
         public double CheckError { get; private set; }
 
-        /// <summary>A model file, or null with the reason when it cannot be read or its check example does not match (1e-4).</summary>
+        /// <summary>The model shipped with the app (models\baglanti-mi.rwmodel beside it), else ROBOTWIN_LINK_MODEL's; null when there is none or it is refused.</summary>
+        public static LinkModel? Default => DefaultModel.Value;
+
+        private static readonly Lazy<LinkModel?> DefaultModel = new Lazy<LinkModel?>(() =>
+        {
+            string shipped = Path.Combine(AppContext.BaseDirectory, "models", "baglanti-mi.rwmodel");
+            string? path = File.Exists(shipped) ? shipped : Environment.GetEnvironmentVariable("ROBOTWIN_LINK_MODEL");
+            return string.IsNullOrWhiteSpace(path) || !File.Exists(path) ? null : Load(path!, out _);
+        });
+
+        /// <summary>A model file (.rwmodel: gzip'd JSON, or plain JSON), or null with the reason when it cannot be read or its check example does not match (1e-4).</summary>
         public static LinkModel? Load(string path, out string? why)
         {
             why = null;
             try
             {
-                using var doc = JsonDocument.Parse(File.ReadAllText(path));
+                var bytes = File.ReadAllBytes(path);
+                if (bytes.Length > 2 && bytes[0] == 0x1f && bytes[1] == 0x8b)
+                {
+                    using var gz = new GZipStream(new MemoryStream(bytes), CompressionMode.Decompress);
+                    using var plain = new MemoryStream();
+                    gz.CopyTo(plain);
+                    bytes = plain.ToArray();
+                }
+
+                using var doc = JsonDocument.Parse(bytes);
                 var r = doc.RootElement;
                 if (r.GetProperty("bicim").GetString() != "robotwin-linknet-1")
                 {
@@ -217,14 +237,44 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private static double[] Vector(JsonElement e)
         {
+            if (e.ValueKind == JsonValueKind.Object) return Floats(e);
             var o = new double[e.GetArrayLength()];
             int i = 0;
             foreach (var v in e.EnumerateArray()) o[i++] = v.GetDouble();
             return o;
         }
 
+        /// <summary>A packed array: little-endian float32 in base64 (the trainer's own values, as it computed with them).</summary>
+        private static double[] Floats(JsonElement e)
+        {
+            var raw = Convert.FromBase64String(e.GetProperty("f32").GetString() ?? "");
+            var o = new double[raw.Length / 4];
+            for (int i = 0; i < o.Length; i++)
+            {
+                if (!BitConverter.IsLittleEndian) Array.Reverse(raw, 4 * i, 4);
+                o[i] = BitConverter.ToSingle(raw, 4 * i);
+            }
+
+            return o;
+        }
+
         private static double[][] Matrix(JsonElement e)
         {
+            if (e.ValueKind == JsonValueKind.Object)
+            {
+                var flat = Floats(e);
+                var shape = Ints(e.GetProperty("shape"));
+                int cols = shape.Length > 1 ? shape[1] : flat.Length;
+                var rows = new double[flat.Length / Math.Max(1, cols)][];
+                for (int r = 0; r < rows.Length; r++)
+                {
+                    rows[r] = new double[cols];
+                    Array.Copy(flat, r * cols, rows[r], 0, cols);
+                }
+
+                return rows;
+            }
+
             var o = new double[e.GetArrayLength()][];
             int i = 0;
             foreach (var row in e.EnumerateArray()) o[i++] = Vector(row);
