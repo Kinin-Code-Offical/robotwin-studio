@@ -46,5 +46,33 @@ namespace RobotTwin.CoreSim.Tests
             Assert.All(costs, c => Assert.True(c.Calls <= steps && c.Seconds >= 0));
             Assert.InRange(sum, 0.5 * wall, wall);
         }
+
+        /// <summary>
+        /// [hf-operator] Each state field has one writer, its owner, but for the named shared ones (each with its writers and
+        /// why); every field an operator reads is written, added to or given from outside the step (the circuit); every law
+        /// of physics writes or adds something; and what adds to the forces exchanges power in motion.
+        /// </summary>
+        [Fact]
+        public void EachFieldHasOneWriterButTheNamedOnesAndEveryReadFieldIsGiven()
+        {
+            var ops = WorldPhysics.Operators;
+            var shared = PhysicsOperator.SharedWrites.ToDictionary(s => s.Field);
+            foreach (var op in ops)
+                _out.WriteLine($"{op.Id,-16} reads {op.Reads}; writes {op.Writes}; adds {op.Adds}; ports {op.Ports}; property ports {op.PropertyPorts}");
+            foreach (StateField f in Enum.GetValues(typeof(StateField)))
+            {
+                if (f == StateField.None) continue;
+                var writers = ops.Where(o => (o.Writes & f) != 0).Select(o => o.Id).OrderBy(x => x, StringComparer.Ordinal).ToArray();
+                if (shared.TryGetValue(f, out var s)) Assert.Equal(s.Writers.OrderBy(x => x, StringComparer.Ordinal), writers);
+                else Assert.True(writers.Length <= 1, $"{f}: written by {string.Join(", ", writers)}");
+                bool given = writers.Length > 0 || ops.Any(o => (o.Adds & f) != 0) || (PhysicsOperator.External & f) != 0;
+                if (ops.Any(o => (o.Reads & f) != 0)) Assert.True(given, $"{f} is read but nothing gives it");
+            }
+
+            Assert.All(ops.Where(o => o.Kind == OperatorKind.Physics), o => Assert.True(o.Writes != StateField.None || o.Adds != StateField.None, o.Id));
+            Assert.All(ops.Where(o => (o.Adds & StateField.Force) != 0), o => Assert.True((o.Ports & (EnergyPort.Translation | EnergyPort.Rotation)) != 0, o.Id));
+            Assert.Equal(StateField.Temperature | StateField.Phase, ops.Single(o => o.Id == "thermal").Writes);
+            Assert.Equal(StateField.Temperature, ops.Single(o => o.Id == "flex").PropertyPorts);   // its stiffness at its temperature
+        }
     }
 }

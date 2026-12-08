@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace RobotTwin.CoreSim.Sandbox
@@ -18,6 +19,103 @@ namespace RobotTwin.CoreSim.Sandbox
         EveryStep,
         WhenAsked,
         EveryNSteps
+    }
+
+    /// <summary>
+    /// [hf-operator] A part of the world's state an operator reads, writes (as its one owner) or adds to (a sum many give to:
+    /// forces, heat, the circuit's inputs). Units are each field's own.
+    /// </summary>
+    [Flags]
+    public enum StateField
+    {
+        None = 0,
+
+        /// <summary>Bodies' positions and orientations (m, rad).</summary>
+        Pose = 1 << 0,
+
+        /// <summary>Bodies' linear and angular velocities (m/s, rad/s).</summary>
+        Velocity = 1 << 1,
+
+        /// <summary>Forces and torques on the bodies over the step (N, N·m): a sum.</summary>
+        Force = 1 << 2,
+
+        /// <summary>Drive commands: joints' target speeds, motor torques and friction, belts' surface speed (rad/s, m/s, N·m).</summary>
+        Drive = 1 << 3,
+
+        /// <summary>Joints' angles and travel, ropes' lengths and tensions, the contacts and their impulses (rad, m, N·s).</summary>
+        Constraint = 1 << 4,
+
+        /// <summary>Parts' temperatures (°C).</summary>
+        Temperature = 1 << 5,
+
+        /// <summary>Heat into the parts over the step (J): a sum (losses, friction, plastic work).</summary>
+        Heat = 1 << 6,
+
+        /// <summary>Parts' phase (solid, liquid).</summary>
+        Phase = 1 << 7,
+
+        /// <summary>Flexible bodies' and living hinges' bending, stresses and set (m, Pa).</summary>
+        Deformation = 1 << 8,
+
+        /// <summary>Bearings' and gear teeth's life used, hinges' fatigue.</summary>
+        Wear = 1 << 9,
+
+        /// <summary>What the world gives the circuit (switch states, induced voltages, shafts' loads, case temperatures): a sum of inputs.</summary>
+        CircuitInput = 1 << 10,
+
+        /// <summary>The circuit's currents and voltages (A, V): stepped by the caller before the world's step.</summary>
+        Circuit = 1 << 11,
+
+        /// <summary>Gas in vessels and under lids: pressure, temperature, mass (Pa, K, kg).</summary>
+        Gas = 1 << 12,
+
+        /// <summary>Liquids as particles and open water (m, m/s), valves' seats.</summary>
+        Liquid = 1 << 13,
+
+        /// <summary>Cables' points as ropes (m, m/s).</summary>
+        Cable = 1 << 14,
+
+        /// <summary>Machines' and PLCs' own state (programs, cylinders' strokes, arms' paths).</summary>
+        Machine = 1 << 15,
+
+        /// <summary>Sensors' readings, zones' occupants, impacts' peaks.</summary>
+        Reading = 1 << 16,
+
+        /// <summary>Model-limit and validity warnings, the run's halt.</summary>
+        Warning = 1 << 17,
+
+        /// <summary>The energy and momentum ledger.</summary>
+        Books = 1 << 18,
+
+        /// <summary>Solver settings: substeps, the fast mode.</summary>
+        Solver = 1 << 19,
+
+        /// <summary>Where the bodies stood before the step (drawing between steps).</summary>
+        Drawing = 1 << 20,
+
+        /// <summary>The air around flying parts (m/s, Pa).</summary>
+        Air = 1 << 21,
+
+        /// <summary>Cloths' and sheets' points (m, m/s).</summary>
+        Cloth = 1 << 22
+    }
+
+    /// <summary>
+    /// [hf-operator] The kinds of power an operator exchanges, each an effort and a flow whose product is power
+    /// (docs/gelistirici/tasarim/hibrit-baglasim.md): force and velocity, torque and angular velocity, voltage and current,
+    /// temperature and heat flow, pressure and volume flow, magnetomotive force and flux change, radiance and light power.
+    /// </summary>
+    [Flags]
+    public enum EnergyPort
+    {
+        None = 0,
+        Translation = 1 << 0,
+        Rotation = 1 << 1,
+        Electrical = 1 << 2,
+        Thermal = 1 << 3,
+        Flow = 1 << 4,
+        Magnetic = 1 << 5,
+        Light = 1 << 6
     }
 
     /// <summary>
@@ -57,6 +155,33 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>What it computes, in a line.</summary>
         public string Description { get; }
+
+        /// <summary>The state it reads.</summary>
+        public StateField Reads { get; private set; }
+
+        /// <summary>The state it writes as its owner (one writer a field, but for <see cref="SharedWrites"/>).</summary>
+        public StateField Writes { get; private set; }
+
+        /// <summary>The sums it adds to (forces, heat, the circuit's inputs, liquid it brings or takes).</summary>
+        public StateField Adds { get; private set; }
+
+        /// <summary>The kinds of power it exchanges.</summary>
+        public EnergyPort Ports { get; private set; }
+
+        /// <summary>
+        /// Its property ports: state it reads that another operator owns and that sets a property of its own (a temperature
+        /// its stiffness, a deformation its shape), as against the power it exchanges.
+        /// </summary>
+        public StateField PropertyPorts => Reads & (StateField.Temperature | StateField.Phase | StateField.Deformation | StateField.Wear) & ~Writes;
+
+        private PhysicsOperator Is(StateField reads, StateField writes, StateField adds = StateField.None, EnergyPort ports = EnergyPort.None)
+        {
+            Reads = reads;
+            Writes = writes;
+            Adds = adds;
+            Ports = ports;
+            return this;
+        }
 
         public override string ToString() => Id;
 
@@ -120,6 +245,78 @@ namespace RobotTwin.CoreSim.Sandbox
         internal static readonly PhysicsOperator ScriptsAfter = Def("scripts-after", "betik (sonra)", OperatorKind.Script, "User behaviours after the step.", OperatorTimeScale.WhenAsked);
         internal static readonly PhysicsOperator Thermal = Def("thermal", "ısı", OperatorKind.Physics, "Heat in the parts and the air: conduction, convection, radiation, losses, phase change.");
         internal static readonly PhysicsOperator Ranging = Def("ranging", "ultrasonik ölçüm", OperatorKind.Sensor, "Ultrasonic rangers' echoes.", OperatorTimeScale.EveryNSteps, 5);
+
+        /// <summary>The state written from outside the world's step: the circuit, stepped by the caller before it.</summary>
+        public const StateField External = StateField.Circuit;
+
+        /// <summary>
+        /// The fields that have more than one writer today, each with its writers and why: the one-writer rule's known
+        /// exceptions, left for the compiler (step 6) to order.
+        /// </summary>
+        public static IReadOnlyList<(StateField Field, string[] Writers, string Why)> SharedWrites { get; } = new[]
+        {
+            (StateField.Pose, new[] { "guard", "bodies" }, "the guard puts the last good state back when it stops the run"),
+            (StateField.Velocity, new[] { "guard", "launches", "bodies" }, "the guard as for the pose; a hand launch throws its part at its speed"),
+            (StateField.Drive, new[] { "joint-drives", "actuators", "machines" }, "each its own joints: the world's drives, the circuit's motors, the machines' axes"),
+            (StateField.Deformation, new[] { "flex", "hinges" }, "each its own parts: flexible bodies, living hinges"),
+            (StateField.Wear, new[] { "hinges", "life" }, "each its own parts: living hinges' fatigue, bearings' and gear teeth's life"),
+            (StateField.Solver, new[] { "fast", "flex-substep" }, "each its own setting: the fast mode the iterations, the flexible bodies the substep")
+        };
+
+        private const StateField Body = StateField.Pose | StateField.Velocity;
+        private const EnergyPort Motion = EnergyPort.Translation | EnergyPort.Rotation;
+
+        // What each reads, writes and adds to, and the power it exchanges (read from each step's code), once every operator is defined.
+        static PhysicsOperator()
+        {
+            Guard.Is(Body, StateField.Warning | Body);
+            Fast.Is(StateField.None, StateField.Solver);
+            ModelLimits.Is(Body | StateField.Constraint, StateField.None, StateField.Warning);
+            Validity.Is(Body | StateField.Temperature | StateField.Deformation | StateField.Liquid | StateField.Gas, StateField.None, StateField.Warning);
+            PreviousPose.Is(StateField.Pose, StateField.Drawing);
+            MomentumBooks.Is(Body | StateField.Liquid, StateField.None, StateField.Books);
+            Sources.Is(StateField.Circuit, StateField.None, StateField.Books);
+            Switches.Is(StateField.Pose, StateField.None, StateField.CircuitInput);
+            JointDrives.Is(StateField.Constraint, StateField.Drive, ports: EnergyPort.Rotation | EnergyPort.Translation);
+            Actuators.Is(StateField.Circuit | StateField.Constraint, StateField.Drive, ports: EnergyPort.Electrical | EnergyPort.Rotation);
+            ReadyParts.Is(Body | StateField.Circuit, StateField.None, StateField.Force, Motion | EnergyPort.Flow);
+            Fans.Is(StateField.Constraint, StateField.None, StateField.Force, Motion | EnergyPort.Flow);
+            Machines.Is(Body | StateField.Constraint | StateField.Circuit, StateField.Machine | StateField.Drive, StateField.Force | StateField.CircuitInput, Motion | EnergyPort.Electrical | EnergyPort.Flow);
+            ScriptsBefore.Is(Body, StateField.None, StateField.Force, Motion);
+            Launches.Is(Body, StateField.Velocity, StateField.Force, EnergyPort.Translation);
+            Wings.Is(Body | StateField.Deformation, StateField.None, StateField.Force, Motion | EnergyPort.Flow);
+            Air3D.Is(Body, StateField.Air, StateField.Force, Motion | EnergyPort.Flow);
+            Gas.Is(Body | StateField.Circuit, StateField.Gas, StateField.Force | StateField.Heat, EnergyPort.Translation | EnergyPort.Flow | EnergyPort.Thermal);
+            Lids.Is(Body | StateField.Temperature | StateField.Gas, StateField.None, StateField.Force, EnergyPort.Translation | EnergyPort.Flow);
+            Chutes.Is(Body, StateField.None, StateField.Force, EnergyPort.Translation | EnergyPort.Flow);
+            ConstantForces.Is(Body, StateField.None, StateField.Force, Motion);
+            Magnets.Is(Body, StateField.None, StateField.Force, Motion | EnergyPort.Magnetic);
+            MagnetPairs.Is(Body, StateField.None, StateField.Force, Motion | EnergyPort.Magnetic);
+            Coils.Is(Body | StateField.Circuit, StateField.None, StateField.Force, Motion | EnergyPort.Magnetic | EnergyPort.Electrical);
+            Induction.Is(Body | StateField.Circuit, StateField.None, StateField.Force | StateField.CircuitInput | StateField.Heat, Motion | EnergyPort.Magnetic | EnergyPort.Electrical);
+            FlexSubstep.Is(Body | StateField.Constraint, StateField.Solver);
+            Valves.Is(StateField.Circuit, StateField.None, StateField.Liquid, EnergyPort.Electrical | EnergyPort.Flow);
+            Pumps.Is(StateField.Circuit | StateField.Liquid, StateField.None, StateField.Liquid, EnergyPort.Electrical | EnergyPort.Flow);
+            Liquids.Is(Body | StateField.Temperature, StateField.Liquid, StateField.Force, Motion | EnergyPort.Flow);
+            Soak.Is(StateField.Liquid, StateField.None, StateField.Liquid, EnergyPort.Flow);
+            LiquidSections.Is(StateField.Liquid, StateField.None, StateField.Reading);
+            Waters.Is(Body, StateField.None, StateField.Force, Motion | EnergyPort.Flow);
+            Bodies.Is(Body | StateField.Force | StateField.Drive | StateField.Constraint, Body | StateField.Constraint, StateField.Heat, Motion | EnergyPort.Thermal);
+            Impacts.Is(StateField.Constraint, StateField.None, StateField.Reading);
+            PushBooks.Is(Body | StateField.Force, StateField.None, StateField.Books);
+            Flex.Is(Body | StateField.Constraint | StateField.Temperature, StateField.Deformation, StateField.Heat, Motion | EnergyPort.Thermal);
+            Hinges.Is(Body | StateField.Constraint | StateField.Temperature, StateField.Deformation | StateField.Wear, StateField.Heat, EnergyPort.Rotation | EnergyPort.Thermal);
+            Life.Is(StateField.Constraint | StateField.Temperature, StateField.Wear);
+            Triggers.Is(StateField.Pose, StateField.None, StateField.Reading);
+            Resonance.Is(StateField.Constraint | StateField.Circuit, StateField.None, StateField.Warning);
+            Field.Is(Body | StateField.Circuit | StateField.Cable, StateField.None, StateField.Force, Motion | EnergyPort.Magnetic | EnergyPort.Electrical);
+            Cables.Is(Body | StateField.Circuit, StateField.Cable, StateField.Force | StateField.CircuitInput, EnergyPort.Translation);
+            Cloths.Is(Body | StateField.Liquid, StateField.Cloth, StateField.Force, EnergyPort.Translation | EnergyPort.Flow);
+            FeedBack.Is(StateField.Constraint, StateField.None, StateField.CircuitInput, EnergyPort.Rotation | EnergyPort.Electrical);
+            ScriptsAfter.Is(Body, StateField.None, StateField.Force, Motion);
+            Thermal.Is(StateField.Heat | StateField.Circuit | Body | StateField.Liquid, StateField.Temperature | StateField.Phase, StateField.CircuitInput, EnergyPort.Thermal | EnergyPort.Electrical | EnergyPort.Light);
+            Ranging.Is(StateField.Pose, StateField.None, StateField.Reading);
+        }
     }
 
     /// <summary>[hf-operator] What an operator cost in a world since it was built: its calls, wall-clock seconds and managed bytes.</summary>
