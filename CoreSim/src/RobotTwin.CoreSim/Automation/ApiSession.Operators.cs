@@ -15,6 +15,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddOperatorMethods()
         {
+            Add("sim.plan", "{} → {order, links:[{from, to, field, lagged}], loops, two_way:[{a, b}], errors, warnings} — [hf-derleyici] the world's step compiled from its operators: who gives which field to whom, in the same step or the next (lagged), the loops beyond the bodies' mechanical one and the pairs that feed each other, what is read but given by nothing or written twice", Plan);
             Add("sim.operators", "{} → {simulated_s, operators:[{id, name, kind, time_scale, every, reads, writes, adds, ports, property_ports, calls, seconds, ms_per_sim_s, allocated_bytes, energy_j, mean_power_w, ledger:[{site, from, to, joules}]}], shared_writes:[{field, writers, why}], shared_sites:[{site, operators}], external, external_sites} — the world's step as its operators in the order it runs them, since the world was loaded", Operators);
         }
 
@@ -67,6 +68,24 @@ namespace RobotTwin.CoreSim.Automation
                 }).ToArray()),
                 ["external"] = Names(PhysicsOperator.External),
                 ["external_sites"] = new JsonArray(PhysicsOperator.ExternalSites.Select(s => (JsonNode)s!).ToArray())
+            };
+        }
+
+        private static JsonNode Plan(JsonObject? p)
+        {
+            _ = p;
+            var plan = PhysicsPlan.Compile();
+            return new JsonObject
+            {
+                ["order"] = new JsonArray(plan.Order.Select(o => (JsonNode)o.Id!).ToArray()),
+                ["links"] = new JsonArray(plan.Links.Select(l => (JsonNode)new JsonObject
+                {
+                    ["from"] = l.From, ["to"] = l.To, ["field"] = Snake(l.Field.ToString()), ["lagged"] = l.Lagged
+                }).ToArray()),
+                ["loops"] = new JsonArray(plan.Loops.Select(l => (JsonNode)new JsonArray(l.Select(x => (JsonNode)x!).ToArray())).ToArray()),
+                ["two_way"] = new JsonArray(plan.TwoWay.Select(x => (JsonNode)new JsonObject { ["a"] = x.A, ["b"] = x.B }).ToArray()),
+                ["errors"] = new JsonArray(plan.Errors.Select(e => (JsonNode)e!).ToArray()),
+                ["warnings"] = new JsonArray(plan.Warnings.Select(w => (JsonNode)w!).ToArray())
             };
         }
 

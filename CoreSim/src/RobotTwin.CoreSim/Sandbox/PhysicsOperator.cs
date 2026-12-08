@@ -316,7 +316,7 @@ namespace RobotTwin.CoreSim.Sandbox
             Magnets.Is(Body, StateField.None, StateField.Force, Motion | EnergyPort.Magnetic);
             MagnetPairs.Is(Body, StateField.None, StateField.Force, Motion | EnergyPort.Magnetic);
             Coils.Is(Body | StateField.Circuit, StateField.None, StateField.Force, Motion | EnergyPort.Magnetic | EnergyPort.Electrical);
-            Induction.Is(Body | StateField.Circuit, StateField.None, StateField.Force | StateField.CircuitInput | StateField.Heat, Motion | EnergyPort.Magnetic | EnergyPort.Electrical);
+            Induction.Is(Body | StateField.Circuit, StateField.None, StateField.Force | StateField.CircuitInput | StateField.Heat, Motion | EnergyPort.Magnetic | EnergyPort.Electrical | EnergyPort.Thermal);   // eddy currents' heat
             FlexSubstep.Is(Body | StateField.Constraint, StateField.Solver);
             Valves.Is(StateField.Circuit, StateField.None, StateField.Liquid, EnergyPort.Electrical | EnergyPort.Flow);
             Pumps.Is(StateField.Circuit | StateField.Liquid, StateField.None, StateField.Liquid, EnergyPort.Electrical | EnergyPort.Flow);
