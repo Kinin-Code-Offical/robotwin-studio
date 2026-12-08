@@ -190,7 +190,11 @@ kurar.
   sıra bugünküyle aynıdır, altın izler ve benchmark dünyaları aynen geçer. Operatör başına farklı adım aralığı
   (ısı her n adımda bir gibi) davranışı değiştirir; doğruluğu ölçülerek ayrı dilimde girer.
 - **Görünürlük.** API'de `sim.plan`: sıra, döngüler ve çözülüşleri, atlananlar, uyarılar. Kullanıcı arayüzünde görünmez.
-- **Durum.** (1), (2) ve (3) girdi. `Advance` artık elle yazılmış çağrı dizisi değil: planın sırasıyla dönen tek bir
+- **Durum.** (1), (2) ve (3) girdi; ek dilimde defter, son alımdan beri hiçbir şey kıpırdamadıysa aşamanın kuvvetlerini
+  almıyor (iki bloklu dünyada adım başına 3 alım, 20 yerine). (4) karma hesap yöneticisine (adım 9) geçiyor: operatörlerin
+  kendi aralıkları bugün içlerinde (ısı `ThermalStep`, geçerlilik kendi aralığı, ölçüm 5 adımda bir); güçlü döngülerde
+  yineleme öğrenilmiş operatörlerle birlikte, ölçülerek girer. Bugün her döngü bir adım gecikmeyle art arda; benchmark
+  dünyaları kuramdan %0,5 içinde. `Advance` artık elle yazılmış çağrı dizisi değil: planın sırasıyla dönen tek bir
   döngü, her operatörün işi ve ardından gelen defter ve zaman işi bir tabloda (`WorldPhysics.Run.cs`). Plan döngüleri kendiliğinden buluyor (devre ile ısı, esneme ile ısı, eyleyici ile
   gövdeler); port denetimi indüksiyonun girdap ısısında eksik ısıl portu buldu. Atlama 24 operatörde, her birinin koşulu
   kendi adımının boşluğu. Ölçüm düzeltildi: iki operatör arasındaki defter işi artık defterin süresi. İki blokluk bir
