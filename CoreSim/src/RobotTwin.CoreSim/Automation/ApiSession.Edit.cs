@@ -326,6 +326,56 @@ namespace RobotTwin.CoreSim.Automation
                     return c.Id;
                 }
 
+                case "add_rope":
+                {
+                    // [dr-ip-makara] a mechanical rope: its ends on parts (or in the world), round the parts it wraps in order
+                    var rope = new WorldRope { Id = doc.NextId("R") };
+                    rope.Name = J.Str(op, "name") ?? "İp " + rope.Id;
+                    WorldRopeEnd RopeEnd(string field)
+                    {
+                        var e = J.Get(op, field) as JsonObject ?? throw ApiException.BadParam(field, "an object: {\"object\": id or name (none: the world), \"at\": [x, y, z] m in its frame}");
+                        var at = J.Vec(e, "at", 1e4) ?? Vec3.Zero;
+                        string id = J.Str(e, "object") is { } key ? ObjectKey(doc, key, field + ".object") : string.Empty;
+                        return new WorldRopeEnd { ObjectId = id, X = at.X, Y = at.Y, Z = at.Z };
+                    }
+
+                    rope.A = RopeEnd("a");
+                    rope.B = RopeEnd("b");
+                    if (J.Get(op, "wraps") is JsonArray wraps)
+                        for (int i = 0; i < wraps.Count; i++)
+                        {
+                            string field = "wraps[" + i + "]";
+                            var w = wraps[i] as JsonObject ?? throw ApiException.BadParam(field, "an object: {\"object\", \"at\", \"axis\", \"radius\", \"side\", \"friction\"}");
+                            var at = J.Vec(w, "at", 1e4) ?? Vec3.Zero;
+                            var axis = J.Vec(w, "axis", 1e4) ?? Vec3.UnitZ;
+                            if (axis.Length < 1e-9) throw ApiException.BadParam(field + ".axis", "a direction, not nought");
+                            int side = J.Int(w, "side", 0);
+                            if (side < -1 || side > 1) throw ApiException.BadParam(field + ".side", "-1 (clockwise about its axis), 1 (counter-clockwise) or 0 (the way that bends the rope round it)");
+                            rope.Wraps.Add(new WorldRopeWrap
+                            {
+                                ObjectId = ObjectKey(doc, J.ReqStr(w, "object"), field + ".object"), X = at.X, Y = at.Y, Z = at.Z,
+                                AxisX = axis.X, AxisY = axis.Y, AxisZ = axis.Z, Radius = J.Num(w, "radius", 0, 100) ?? 0, Side = side,
+                                Friction = J.Num(w, "friction", 0, 10)
+                            });
+                        }
+
+                    rope.Length = J.Num(op, "length", 0, 1e4) ?? 0;
+                    rope.Diameter = J.Num(op, "diameter", 1e-5, 1) ?? rope.Diameter;
+                    rope.Modulus = J.Num(op, "modulus", 1e6, 1e12) ?? rope.Modulus;
+                    (doc.Ropes ??= new List<WorldRope>()).Add(rope);
+                    return rope.Id;
+                }
+
+                case "remove_rope":
+                {
+                    string key = J.ReqStr(op, "rope");
+                    var rope = doc.Ropes?.FirstOrDefault(x => x.Id == key) ?? doc.Ropes?.FirstOrDefault(x => string.Equals(x.Name, key, StringComparison.OrdinalIgnoreCase))
+                        ?? throw ApiException.Missing("rope", key);
+                    doc.Ropes!.Remove(rope);
+                    if (doc.Ropes.Count == 0) doc.Ropes = null;
+                    return rope.Id;
+                }
+
                 case "disconnect":
                 {
                     string key = J.ReqStr(op, "cable");
@@ -603,6 +653,8 @@ namespace RobotTwin.CoreSim.Automation
             ["remove"] = new[] { "op", "id" },
             ["connect"] = new[] { "op", "a", "b", "awg", "color", "length" },
             ["disconnect"] = new[] { "op", "cable" },
+            ["add_rope"] = new[] { "op", "name", "a", "b", "wraps", "length", "diameter", "modulus" },   // [dr-ip-makara]
+            ["remove_rope"] = new[] { "op", "rope" },
             ["join"] = new[] { "op", "a", "b", "fastening", "name", "kind", "axis", "anchor" },
             ["unjoin"] = new[] { "op", "joint" },
             ["add_robot"] = new[] { "op", "path", "position", "rpy_deg", "yaw_deg", "name" },
@@ -678,6 +730,13 @@ namespace RobotTwin.CoreSim.Automation
                     if (o.PartId == null && o.Parameters.TryGetValue(kv.Key, out var set)) CheckBodyParameter(kv.Key, set);   // [api-parametre]
                 }
             }
+        }
+
+        /// <summary>[dr-ip-makara] An object's id from its id or its name, for a field other than "id".</summary>
+        private static string ObjectKey(WorldDocument doc, string key, string field)
+        {
+            var o = doc.Find(key) ?? doc.Objects.FirstOrDefault(x => string.Equals(x.Name, key, StringComparison.OrdinalIgnoreCase));
+            return o?.Id ?? throw ApiException.Missing("object", key, doc.Objects.SelectMany(x => new[] { x.Id, x.Name }));
         }
 
         private static WorldObject Find(WorldDocument doc, JsonObject op)

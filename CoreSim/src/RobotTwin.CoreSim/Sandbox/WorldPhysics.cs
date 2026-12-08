@@ -202,6 +202,7 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var j in world.Joints) p.AddJoint(world, j);
             p.CoupleMimics(world);   // [urdf] mimic joints follow their masters
             p.CoupleJoints(world);   // [couple] gears, belts, lead screws (Sandbox/WorldPhysics.Couplings.cs)
+            p.BuildRopes(world);   // [dr-ip-makara] ropes round pulleys, drums and pegs (Sandbox/WorldPhysics.Ropes.cs)
             p.ApplyFrictionPairs(world);   // [surtunme-ayrinti] the world's own contact pairs (Sandbox/WorldPhysics.Friction.cs)
             p.FinishReady(world);   // [objs] propellers on shafts, light rotors
             p.OutOfTheFloor();   // [kablo-baslangic] free parts placed into the floor set on it (Sandbox/WorldPhysics.Floor.cs)

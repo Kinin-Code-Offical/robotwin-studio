@@ -73,6 +73,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>[dr-ip-makara] Its rows' impulses at the end of the last substep (length, then each wrap's no slip).</summary>
         internal double[] RopeImpulse = Array.Empty<double>();
 
+        /// <summary>[dr-ip-makara] Wrapped, its way at the last substep (world points: the ends, and each arc in eight).</summary>
+        public List<Vec3> WayPoints { get; } = new List<Vec3>();
+
         public Vec3 WorldA => A != null ? A.ToWorld(LocalA) : LocalA;
 
         public Vec3 WorldB => B != null ? B.ToWorld(LocalB) : LocalB;
@@ -112,6 +115,15 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 var t = Tethers[k];
                 int a = TetherSlot(t.A), b = TetherSlot(t.B);
+                if (t.Enabled && t.Length > 0 && a != -2 && b != -2 && t.Wraps.Count > 0)
+                {
+                    // [dr-ip-makara] wrapped round parts: rows of their own (Mechanics/PhysicsScene.Ropes.cs); both its ends may
+                    // be fixed and a pulley it carries still move
+                    t.Impulse = 0;
+                    if (!PrepareRope(t, a, b, h)) t.RopeImpulse = Array.Empty<double>();
+                    continue;
+                }
+
                 if (!t.Enabled || t.Length <= 0 || a == -2 || b == -2 || (a < 0 && b < 0))
                 {
                     t.Impulse = 0;
@@ -128,14 +140,6 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (a >= 0 && b >= 0 && SameWeldGroup(a, b))
                 {
                     t.Impulse = 0;   // [weld] inside one rigid body: its pull is internal
-                    continue;
-                }
-
-                if (t.Wraps.Count > 0)
-                {
-                    // [dr-ip-makara] wrapped round parts: rows of their own (Mechanics/PhysicsScene.Ropes.cs)
-                    t.Impulse = 0;
-                    if (!PrepareRope(t, a, b, h)) t.RopeImpulse = Array.Empty<double>();
                     continue;
                 }
 

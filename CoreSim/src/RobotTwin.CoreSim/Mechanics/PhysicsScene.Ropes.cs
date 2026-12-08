@@ -119,8 +119,6 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int i = 0; i < n; i++)
             {
                 var w = t.Wraps[i];
-                slot[i] = TetherSlot(w.Body);
-                if (slot[i] == -2) return false;
                 centre[i] = w.Body != null ? w.Body.ToWorld(w.LocalCentre) : w.LocalCentre;
             }
 
@@ -161,7 +159,11 @@ namespace RobotTwin.CoreSim.Mechanics
                 path += dx * ux + dy * uy;
             }
 
-            // the arcs: from where the rope meets a wrap round to where it leaves, its own way round
+            // the arcs: from where the rope meets a wrap round to where it leaves, its own way round; the way's points kept
+            // for drawing it and for the API (the straight runs and each arc in eight)
+            var way = t.WayPoints;
+            way.Clear();
+            way.Add(pA);
             for (int i = 0; i < n; i++)
             {
                 var w = t.Wraps[i];
@@ -171,9 +173,29 @@ namespace RobotTwin.CoreSim.Mechanics
                 arc -= 2 * Math.PI * Math.Floor(arc / (2 * Math.PI));
                 w.Angle = arc;
                 path += Math.Abs(rho[i + 1]) * arc;
+                var lift = normal * (centre[i] - origin).Dot(normal);
+                double rr = Math.Abs(rho[i + 1]);
+                for (int q = 0; q <= 8; q++)
+                {
+                    double ang = ain + w.Side * arc * q / 8;
+                    way.Add(origin + lift + e1 * (cx[i + 1] + rr * Math.Cos(ang)) + e2 * (cy[i + 1] + rr * Math.Sin(ang)));
+                }
             }
 
+            way.Add(pB);
+
             t.Path = path;
+            for (int i = 0; i < n; i++)
+            {
+                slot[i] = TetherSlot(t.Wraps[i].Body);
+                if (slot[i] == -2) return false;   // a part it wraps is no longer in the scene
+            }
+
+            // nothing on it can move (all fixed, or all asleep): its rows wait
+            bool Still(int sl) => sl < 0 || Bodies[sl].IsStatic || (sl < _asleep.Length && _asleep[sl]);
+            bool moves = !Still(a) || !Still(b);
+            for (int i = 0; i < n && !moves; i++) moves = !Still(slot[i]);
+            if (!moves) return false;
             double over = path - t.Length;
             double ks = Math.Max(0, t.Stiffness), kd = Math.Max(0, t.Damping), den = kd + h * ks;
             if (!(over > 0) || den <= 0) return false;
@@ -256,6 +278,24 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
             return true;
+        }
+
+        /// <summary>
+        /// [dr-ip-makara] The length of a wrapped tether's way where its ends and parts are now (m): what a rope laid just taut
+        /// is long. Its way's points are kept as well.
+        /// </summary>
+        public double MeasureWrapped(SceneTether t)
+        {
+            if (t.Wraps.Count == 0) return (t.WorldB - t.WorldA).Length;
+            double keep = t.Length, path = t.Path;
+            t.Length = double.MaxValue;   // slack: its geometry, no rows
+            int rows = _ropeCount;
+            PrepareRope(t, TetherSlot(t.A), TetherSlot(t.B), 1e-3);
+            _ropeCount = rows;
+            double measured = t.Path;
+            t.Length = keep;
+            t.Path = path;
+            return measured;
         }
 
         /// <summary>[dr-ip-makara] The wrapped tethers' warm start: last substep's impulses applied again.</summary>

@@ -156,7 +156,7 @@ Böylece makaranın ataleti, ip–makara sürtünmesi ve kayması, palanganın m
 | Aynısı, 3 : 1 | g·(m₂ − e^μθ·m₁) / (m₂ + e^μθ·m₁) = 0,764 m/s² | 0,780 m/s²; gerilmeler tam e^μθ oranında |
 | 2 : 1 palanga, 2 kg hareketli makara, 1,5 kg ağırlık | g·(m_b − m_p/2) / (m_b + m_p/4) = 2,453 m/s² | 2,457 m/s²; yük ağırlığın yolunun yarısını alır |
 
-Satırlar birden çok cismi kapsadığı için sarılmış bir ip olan sahne tek ada olarak çözülür. Dünyada bunu kullanan mekanik bir ip nesnesi (uçları parçaların üstündeki noktalara bağlanan, istenen güzergâhtan döşenen) henüz yok; kablolar bugün eskisi gibi büküldükleri noktalardan geçer ([tasarım](../gelistirici/tasarim/ip-makara.md)).
+Satırlar birden çok cismi kapsadığı için sarılmış bir ip olan sahne tek ada olarak çözülür. Dünyanın mekanik ipi (`WorldRope`, API'de `world.edit` içinde `add_rope`) bunu kullanır: uçları parçaların kendi çerçevesindeki noktalara (ya da dünyaya) bağlanır, sırayla verilen parçaların çevresinden döşenir. Sertliği ipin E·A'sı bölü boyudur; boyu verilmezse çalışma başlarken tam gergin döşenir, dönme yönü verilmezse ipi parçanın içinden değil çevresinden büken yön seçilir, yarıçap verilmezse parçanın kendi yarıçapı alınır. Dünyada yatağa takılı 1 kg makaradan geçen 1 ve 1,5 kg'lık kutular 1,638 m/s² ile iner (analitik 1,635), API'yle kurulan sürtünmesiz sabit makarada 1,965 m/s² (1,962). Elektrik kabloları eskisi gibi büküldükleri noktalardan geçer ([tasarım](../gelistirici/tasarim/ip-makara.md)).
 
 ### Tutarlılık denetimi
 

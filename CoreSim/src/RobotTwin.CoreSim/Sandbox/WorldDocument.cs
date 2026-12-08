@@ -644,6 +644,9 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[mate] Assembly mates between the objects' faces and axes (Sandbox/WorldMates.cs); null when the world has none.</summary>
         public List<WorldMate>? Mates { get; set; }
 
+        /// <summary>[dr-ip-makara] Mechanical ropes round the parts (Sandbox/WorldRope.cs); null when the world has none.</summary>
+        public List<WorldRope>? Ropes { get; set; }
+
         /// <summary>[surtunme-ayrinti] The world's own contact pairs over the material table's (Sandbox/WorldPhysics.Friction.cs); null when none.</summary>
         public List<FrictionPair>? FrictionPairs { get; set; }
 
@@ -765,6 +768,7 @@ namespace RobotTwin.CoreSim.Sandbox
             run.Joints = new List<WorldJoint>(Joints);
             run.Couplings = Couplings == null ? null : new List<WorldCoupling>(Couplings);
             run.Mates = Mates == null ? null : new List<WorldMate>(Mates);
+            run.Ropes = Ropes == null ? null : new List<WorldRope>(Ropes);   // [dr-ip-makara]
             run.Designs = new List<WorldDesign>(Designs);
             run.Explode = null;   // a run is never exploded (and the steps' lists stay the editor's)
             return run;
@@ -1047,6 +1051,13 @@ namespace RobotTwin.CoreSim.Sandbox
             Cables.RemoveAll(c => c.A.ObjectId == o.Id || c.B.ObjectId == o.Id);
             Joints.RemoveAll(j => j.ObjectA == o.Id || j.ObjectB == o.Id);
             PruneCouplings();
+            if (Ropes != null)
+            {
+                // [dr-ip-makara] a rope tied to it goes; one round it is laid without it
+                Ropes.RemoveAll(r => r.A.ObjectId == o.Id || r.B.ObjectId == o.Id);
+                foreach (var r in Ropes) r.Wraps.RemoveAll(w => w.ObjectId == o.Id);
+                if (Ropes.Count == 0) Ropes = null;
+            }
             WorldMates.Prune(this);
             if (Explode != null)
             {

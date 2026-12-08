@@ -1,5 +1,9 @@
 using System;
+using System.Text.Json.Nodes;
+using RobotTwin.CoreSim.Automation;
+using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Sandbox;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -128,6 +132,62 @@ namespace RobotTwin.CoreSim.Tests
                 Assert.InRange(a / expected, 0.97, 1.03);
                 Assert.InRange(up / down, 0.48, 0.52);
             }
+        }
+
+        [Fact]
+        public void AWorldsRopeOverAPulleyOnABearingIsAtwoodsMachine()
+        {
+            // the world's own rope (WorldRope) round a 1 kg pulley hinged to the world: its side, radius and length found
+            var w = new WorldDocument();
+            var pulley = w.AddBody("cylinder", 0.1, 0.1, 0.02, new WorldPose { Z = 1, Roll = 90 }, "ÇELİK");
+            pulley.MassKg = 1;
+            w.Joints.Add(new WorldJoint { Id = w.NextId("J"), ObjectA = pulley.Id, Kind = WorldJointKind.Hinge, AxisY = 1, AxisZ = 0 });   // at its centre, about the world's y
+            var left = w.AddBody("box", Box, Box, Box, new WorldPose { X = -R, Z = 0.4 }, "ÇELİK");
+            left.MassKg = 1;
+            var right = w.AddBody("box", Box, Box, Box, new WorldPose { X = R, Z = 0.4 }, "ÇELİK");
+            right.MassKg = 1.5;
+            w.Ropes = new System.Collections.Generic.List<WorldRope>
+            {
+                new WorldRope
+                {
+                    Id = "R1", A = new WorldRopeEnd { ObjectId = left.Id, Z = Box }, B = new WorldRopeEnd { ObjectId = right.Id, Z = Box }, Modulus = 2e11,
+                    Wraps = { new WorldRopeWrap { ObjectId = pulley.Id, Z = 0.01 } }
+                }
+            };
+            var p = WorldPhysics.Build(w, new ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null);
+            double z0 = p.PoseOf(right.Id)!.Value.Position.Z;
+            for (int i = 0; i < 300; i++) p.Advance(1e-3, null);
+            double a = 2 * (z0 - p.PoseOf(right.Id)!.Value.Position.Z) / (0.3 * 0.3), expected = 0.5 * G / (2.5 + 0.5);
+            var wraps = p.RopeWraps("R1")!;
+            _out.WriteLine($"world: a {a:F4} m/s² (Atwood with I/r²: {expected:F4}); wrapped {wraps[0].Angle * 180 / Math.PI:F1}°, pulls {wraps[0].TensionA:F2} / {wraps[0].TensionB:F2} N, {p.RopeWay("R1")!.Count} way points");
+            Assert.InRange(a / expected, 0.97, 1.03);
+            Assert.InRange(wraps[0].Angle, Math.PI - 0.1, Math.PI + 0.1);   // over the top, found by itself
+        }
+
+        [Fact]
+        public void TheApiLaysARopeOverAFixedPulley()
+        {
+            using var s = new ApiSession();
+            JsonNode Ok(string method, string json)
+            {
+                var r = JsonNode.Parse(s.Handle("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + method + "\",\"params\":" + json + "}"))!;
+                Assert.True(r["error"] == null, method + ": " + r["error"]?.ToJsonString());
+                return r["result"]!;
+            }
+
+            Ok("world.load", "{\"example\":\"empty\",\"firmware\":false}");
+            Ok("world.edit", "{\"ops\":[" +
+                "{\"op\":\"add_body\",\"shape\":\"cylinder\",\"size\":[0.1,0.1,0.02],\"position\":[0,0,1],\"rpy_deg\":[90,0,0],\"fixed\":true,\"name\":\"Makara\"}," +
+                "{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.04,0.04,0.04],\"position\":[-0.05,0,0.4],\"mass_g\":1000,\"name\":\"Hafif\"}," +
+                "{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.04,0.04,0.04],\"position\":[0.05,0,0.4],\"mass_g\":1500,\"name\":\"Ağır\"}," +
+                "{\"op\":\"add_rope\",\"a\":{\"object\":\"Hafif\",\"at\":[0,0,0.04]},\"b\":{\"object\":\"Ağır\",\"at\":[0,0,0.04]}," +
+                "\"wraps\":[{\"object\":\"Makara\",\"at\":[0,0,0.01],\"friction\":0}],\"modulus\":2e11}]}");
+            double z0 = (double)Ok("object.get_pose", "{\"id\":\"Ağır\"}")["position"]![2]!;
+            Ok("sim.step", "{\"dt\":0.001,\"steps\":300}");
+            double z1 = (double)Ok("object.get_pose", "{\"id\":\"Ağır\"}")["position"]![2]!;
+            double a = 2 * (z0 - z1) / (0.3 * 0.3), expected = 0.5 * G / 2.5;
+            _out.WriteLine($"API: a {a:F4} m/s² (frictionless fixed pulley: {expected:F4})");
+            Assert.InRange(a / expected, 0.97, 1.03);
         }
     }
 }

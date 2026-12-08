@@ -156,7 +156,7 @@ The pulley's inertia, the rope's friction and slip on it, and a block and tackle
 | The same, 3 : 1 | g·(m₂ − e^μθ·m₁) / (m₂ + e^μθ·m₁) = 0.764 m/s² | 0.780 m/s²; the pulls exactly e^μθ apart |
 | 2 : 1 block and tackle, a 2 kg moving pulley, a 1.5 kg weight | g·(m_b − m_p/2) / (m_b + m_p/4) = 2.453 m/s² | 2.457 m/s²; the load travels half the weight's way |
 
-Since the rows span several bodies, a scene with a wrapped rope is solved as one island. A mechanical rope in the world that uses this (its ends tied to points on parts, laid along a chosen route) does not exist yet; cables still pass through the points where they bend, as before ([design](../../gelistirici/tasarim/ip-makara.md)).
+Since the rows span several bodies, a scene with a wrapped rope is solved as one island. The world's mechanical rope (`WorldRope`, through the API `add_rope` in `world.edit`) uses it: its ends are tied to points in parts' own frames (or to the world) and it is laid round the parts given, in order. Its stiffness is the rope's E·A over its length; with no length it is laid just taut as the run starts, with no side it goes the way that bends it round the part rather than through it, with no radius it takes the part's own. In the world, boxes of 1 and 1.5 kg over a 1 kg pulley on a bearing come down at 1.638 m/s² (analytic 1.635), and over a frictionless fixed pulley laid through the API at 1.965 m/s² (1.962). Electrical cables still pass through the points where they bend, as before ([design](../../gelistirici/tasarim/ip-makara.md)).
 
 ### Consistency audit
 
