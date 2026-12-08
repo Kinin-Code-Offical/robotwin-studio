@@ -21,6 +21,11 @@
     <ProjectReference Include="..\..\CoreSim\src\RobotTwin.CoreSim\RobotTwin.CoreSim.csproj" />
   </ItemGroup>
 
+  <!-- The GC compacts the large-object heap when it fragments (an analysis's large arrays left gigabytes behind; see the app's) -->
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="9" />
+  </ItemGroup>
+
   <!-- [per-gpu] The app's Direct3D 11 compute device: the analyses' airflow and rays on the GPU here too (Windows; the CPU elsewhere). -->
   <ItemGroup>
     <PackageReference Include="Vortice.D3DCompiler" Version="3.8.3" />

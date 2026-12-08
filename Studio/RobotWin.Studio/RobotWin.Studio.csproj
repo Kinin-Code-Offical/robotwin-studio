@@ -23,6 +23,12 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The GC compacts the large-object heap when it fragments: an analysis's many large arrays (a stress solve's matrices on
+         every core) left gigabytes of free room behind; a mini-drone stress render peaked at 4.9 GB, 2.2 GB with this. -->
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="9" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Content Include="Firmware\*.hex;Firmware\*.ino;Firmware\rw_esp32_v3.h;Firmware\rw_esp32_v2.h" CopyToOutputDirectory="PreserveNewest" />
     <!-- [occt] The Open CASCADE bridge for STEP / IGES (third_party/occt, built by tools/scripts/build_occt.bat): beside the app in occt\ -->
     <!-- [kurulum-arm64] an ARM64 build takes the ARM64 bridge (third_party/occt/win-arm64, .github/workflows/occt-arm64.yml) -->

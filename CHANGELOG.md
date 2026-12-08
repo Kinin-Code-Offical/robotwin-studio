@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A stress render no longer takes the computer's memory:** the solves' large arrays were garbage at once, but .NET kept their room in its large-object heap (a mini-drone stress render: 4.9 GB with 67 MB of it alive, 10 GB on a longer one). The app and the headless tool now have the GC compact that heap when it fragments (System.GC.ConserveMemory 9) and compact it once a render ends: the same render peaks at 1.7 GB, in the same time, and a running world's frames are unchanged (59 FPS).
 - **The guide's flight pictures no longer shake:** a recorded picture steps the world a tenth of a second and then waits, and the follow and chase cameras eased by the wall clock were caught at a different point of their catch-up in each picture. The follow camera is put on its part for each recorded picture, the chase camera eases by the world's own time, and it starts behind its part instead of swooping in from a corner.
 - **Every part ticked for stress is solved:** the render took the first 12 alone without a word, so a drone's fourth propeller stood unsolved beside the other three.
 - **A propeller's stress is its blades':** the strength analysis took a part's physics shape as its solid, and a propeller's is the disc it sweeps, so a solved propeller stood in the render as a solid blue disc beside unsolved ones drawn as blades. It is now a slender bar across the hub: a blade's length either side, its mean chord from the blade area ratio, 12 % thick.

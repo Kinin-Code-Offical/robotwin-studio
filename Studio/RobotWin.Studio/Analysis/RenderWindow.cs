@@ -620,6 +620,10 @@ namespace RobotWin.Studio.Analysis
                 _cancel = null;
                 _render.Content = "Yeniden render al";
                 _progress.Value = 0;
+                // The solves' large arrays are garbage now, but the large-object heap keeps their room: a mini-drone stress
+                // render left 4.9 GB with 67 MB of it alive. Compacted once, the app returns it (to ~0.1 GB).
+                System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+                GC.Collect(2, GCCollectionMode.Aggressive, false, true);
             }
         }
 
