@@ -334,8 +334,8 @@ namespace RobotTwin.CoreSim.Automation
                 "fast" => AccuracyPreset.Fast, "standard" => AccuracyPreset.Standard, "fine" => AccuracyPreset.Fine, "reference" => AccuracyPreset.Reference,
                 _ => throw ApiException.BadParam("accuracy", "one of fast | standard | fine | reference")
             };
-            _analysisWorld = w.World.ToJson();   // [api-analiz] what analysis.frame replays
-            var world = WorldDocument.FromJsonStrict(_analysisWorld);   // a copy: the session's own run stays where it is
+            _analysisWorld = w.World.Clone();   // [api-analiz] what analysis.frame replays
+            var world = _analysisWorld.Clone();   // a copy: the session's own run stays where it is
             var settings = new AnalysisSettings
             {
                 Preset = AnalysisPreset.Custom,
@@ -367,8 +367,8 @@ namespace RobotTwin.CoreSim.Automation
             if (!(R is WorldRunner w)) throw new ApiException(ApiException.Unsupported, "analysis.resume needs a world", "unsupported", null);
             string path = J.ReqStr(p, "path");
             if (!System.IO.File.Exists(path)) throw ApiException.BadParam("path", "an existing checkpoint file");
-            _analysisWorld = w.World.ToJson();
-            var world = WorldDocument.FromJsonStrict(_analysisWorld);
+            _analysisWorld = w.World.Clone();
+            var world = _analysisWorld.Clone();
             var provenance = Provenance.Make("analysis", world, w.Seed, p?.DeepClone());
             return Analyse(provenance, (token, progress) =>
             {

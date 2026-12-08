@@ -106,7 +106,7 @@ namespace RobotTwin.CoreSim.Automation
                 return WorldDocument.Load(path);
             }
 
-            if (R is WorldRunner w) return WorldDocument.FromJsonStrict(w.World.ToJson());   // the world as placed: every run starts from it
+            if (R is WorldRunner w) return w.World.Clone();   // the world as placed: every run starts from it
             throw new ApiException(ApiException.Unsupported, method + " needs a world: world.load one, or give the spec a world_file", "unsupported", null);
         }
 

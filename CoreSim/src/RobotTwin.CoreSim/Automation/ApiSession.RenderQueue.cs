@@ -127,7 +127,7 @@ namespace RobotTwin.CoreSim.Automation
         private static SimRunner FrozenScene(SimRunner r)
         {
             if (!(r is WorldRunner wr)) throw new ApiException(ApiException.Unsupported, "the render queue draws a world", "unsupported", "jobs");
-            var copy = new WorldRunner(WorldDocument.FromJsonStrict(wr.World.ToJson()), new RunnerOptions { Firmware = false, Seed = wr.Seed }, wr.Geometry);
+            var copy = new WorldRunner(wr.World.Clone(), new RunnerOptions { Firmware = false, Seed = wr.Seed }, wr.Geometry);
             if (wr.Physics == null || copy.Physics == null) return copy;
             foreach (var o in wr.World.Objects)
             {

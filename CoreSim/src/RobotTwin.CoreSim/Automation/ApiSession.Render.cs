@@ -29,7 +29,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             if (amount <= 0) return null;
             if (!(r is WorldRunner wr)) throw new ApiException(ApiException.Unsupported, "an exploded picture needs a world", "unsupported", "exploded");
-            var copy = new WorldRunner(WorldDocument.FromJsonStrict(wr.World.ToJson()), new RunnerOptions { Firmware = false, Seed = wr.Seed }, wr.Geometry);
+            var copy = new WorldRunner(wr.World.Clone(), new RunnerOptions { Firmware = false, Seed = wr.Seed }, wr.Geometry);
             var steps = ExplodedView.Auto(wr.World, wr.Geometry, ExplodeLayout.Radial, new Vec3(0, 0, 1));
             var offsets = ExplodedView.Offsets(wr.World, steps, amount, wr.Geometry);
             if (wr.Physics == null || copy.Physics == null) return copy;

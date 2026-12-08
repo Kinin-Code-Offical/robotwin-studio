@@ -463,7 +463,7 @@ namespace RobotTwin.CoreSim.Automation
             });
 
             // ---------------------------------------------------------------- loading
-            Add("world.load", "{path | example | world_json | project_data, world?, seed?, firmware?, start?: rest|steady, max_step?, rel_tol?, damage?, geometry?, environment?, arena?, sensors?[], cable_ropes?, network?, isolate_scripts?} → describe", p =>
+            Add("world.load", "{path | example | world_json | world_data | project_data, world?, seed?, firmware?, start?: rest|steady, max_step?, rel_tol?, damage?, geometry?, environment?, arena?, sensors?[], cable_ropes?, network?, isolate_scripts?} → describe", p =>
             {
                 Load(p ?? new JsonObject());
                 Fresh();
@@ -1002,6 +1002,23 @@ namespace RobotTwin.CoreSim.Automation
                 }
 
                 runner = ProjectRunner(pkg, options, p);
+            }
+            else if (J.Str(p, "world_data") is { } worldData)
+            {
+                // [terrain] a world's .rwworld bytes in base64, its terrain and embedded designs with it: world.edit and edit.undo
+                // build the edited world again this way
+                WorldDocument world;
+                try
+                {
+                    world = WorldDocument.FromBytes(Convert.FromBase64String(worldData));
+                }
+                catch (Exception ex) when (ex is FormatException || ex is InvalidDataException || ex is JsonException || ex is IOException)
+                {
+                    throw new ApiException(ApiException.InvalidParams, "'world_data': " + ex.Message, "invalid_world", "world_data");
+                }
+
+                ApplyEnvironment(world, p);
+                runner = new WorldRunner(world, options, GeometryFor(world, null, J.Str(p, "geometry")));
             }
             else if (json != null)
             {

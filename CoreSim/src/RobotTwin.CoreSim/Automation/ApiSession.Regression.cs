@@ -38,7 +38,7 @@ namespace RobotTwin.CoreSim.Automation
 
             string folder = SafePath(J.ReqStr(p, "out"));
             Directory.CreateDirectory(folder);
-            var world = WorldDocument.FromJson(kept.World);
+            var world = kept.World.Clone();
             var original = _runSpecs.TryGetValue(id, out var s) ? s : r.Spec;
             for (int f = 0; f < original.Factors.Count && f < run.Levels.Length; f++) ExperimentRunner.Apply(world, original.Factors[f].Target, run.Levels[f]);
             string worldPath = Path.Combine(folder, "world.rwworld");

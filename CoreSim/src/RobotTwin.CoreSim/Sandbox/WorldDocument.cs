@@ -1118,10 +1118,18 @@ namespace RobotTwin.CoreSim.Sandbox
             return world;
         }
 
-        /// <summary>Deep copy (used for undo snapshots).</summary>
-        public WorldDocument Clone()
+        /// <summary>Deep copy (used for undo snapshots), with what the JSON leaves out: <see cref="Rehydrate"/>.</summary>
+        public WorldDocument Clone() => Rehydrate(JsonSerializer.Serialize(this, RobotWinFormats.Json));
+
+        /// <summary>
+        /// [terrain] This world's JSON (<paramref name="json"/>, perhaps changed since: an experiment's factors) read back with
+        /// what the JSON leaves out of it: the terrain (a copy), the embedded designs, the preview. Every copy for a run, a
+        /// render, an edit or an experiment's runs is made so: read from the JSON alone a world lost its ground (0.14.1's
+        /// world.edit saved the world without terrain.bin and its designs, and undo did not bring them back).
+        /// </summary>
+        public WorldDocument Rehydrate(string json)
         {
-            var copy = JsonSerializer.Deserialize<WorldDocument>(JsonSerializer.Serialize(this, RobotWinFormats.Json), RobotWinFormats.Json)!;
+            var copy = FromJson(json);
             copy.Designs = Designs.Select(d => new WorldDesign { Id = d.Id, Name = d.Name, SourcePath = d.SourcePath, Package = d.Package }).ToList();
             copy.Preview = Preview;
             copy.Created = Created;

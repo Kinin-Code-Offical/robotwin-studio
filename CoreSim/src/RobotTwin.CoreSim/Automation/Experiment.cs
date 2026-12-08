@@ -697,6 +697,7 @@ namespace RobotTwin.CoreSim.Automation
             var runs = new ExperimentResult.Run[total];
             // [kaynak-yonetimi] what makes a run the same, for the cache: the definition without its name and provenance
             string specKey = control?.Cache != null ? SpecKey(spec) : "";
+            string worldKey = control?.Cache != null ? WorldKey(world, json) : "";
             int resumed = 0, cached = 0;
             void One(int index)
             {
@@ -715,7 +716,7 @@ namespace RobotTwin.CoreSim.Automation
                         return;
                     }
 
-                    string cacheKey = control?.Cache != null ? ExperimentRunCache.Key(json, specKey, combos[c], spec.Seed + r) : "";
+                    string cacheKey = control?.Cache != null ? ExperimentRunCache.Key(worldKey, specKey, combos[c], spec.Seed + r) : "";
                     if (control?.Cache != null && control.Cache.TryGet(cacheKey, out var kept))
                     {
                         runs[index] = kept;
@@ -729,7 +730,7 @@ namespace RobotTwin.CoreSim.Automation
                     var runWatch = System.Diagnostics.Stopwatch.StartNew();
                     try
                     {
-                        var w = WorldDocument.FromJson(json);
+                        var w = world.Rehydrate(json);   // [terrain] with its ground
                         for (int f = 0; f < spec.Factors.Count; f++) Apply(w, spec.Factors[f].Target, combos[c][f]);
                         var graphs = new List<MeasureResult?>();
                         run.Values = Measure(w, spec, run.Seed, cancel, graphs);
@@ -798,6 +799,14 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>[kaynak-yonetimi] The definition as the cache compares it: everything but its name, provenance and results folder.</summary>
+        /// <summary>[terrain] What the run cache knows a world by: its JSON and its terrain, which the JSON leaves out.</summary>
+        private static string WorldKey(WorldDocument world, string json)
+        {
+            if (world.Terrain == null) return json;
+            using var sha = System.Security.Cryptography.SHA256.Create();
+            return json + "\u0003" + Convert.ToBase64String(sha.ComputeHash(world.Terrain.ToBytes()));
+        }
+
         private static string SpecKey(ExperimentSpec spec)
         {
             var copy = ExperimentSpec.FromJson(spec.ToJson());
@@ -914,7 +923,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 try
                 {
-                    var w = WorldDocument.FromJson(json);
+                    var w = world.Rehydrate(json);
                     for (int f = 0; f < spec.Factors.Count; f++) Apply(w, spec.Factors[f].Target, spec.Factors[f].Levels()[0]);
                     using var runner = new WorldRunner(w, new RunnerOptions { Seed = spec.Seed, Firmware = false });
                     foreach (var m in spec.Metrics.SelectMany(m => m.Graph != null
@@ -1049,7 +1058,7 @@ namespace RobotTwin.CoreSim.Automation
             var one = ExperimentSpec.FromJson(spec.ToJson());
             one.Metrics.Clear();
             one.Metrics.Add(new ExperimentMetric { Name = "deneme", Graph = graph });
-            var w = WorldDocument.FromJson(world.ToJson());
+            var w = world.Clone();
             foreach (var f in one.Factors)
                 if (f.Levels().Count > 0) Apply(w, f.Target, f.Levels()[0]);
             var results = new List<MeasureResult?>();

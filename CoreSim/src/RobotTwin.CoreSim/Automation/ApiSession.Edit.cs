@@ -59,7 +59,7 @@ namespace RobotTwin.CoreSim.Automation
         private sealed class EditState
         {
             public string Kind = "world";
-            public string? World;
+            public byte[]? World;   // [terrain] the world's file (.rwworld): its terrain and embedded designs with it, which its JSON leaves out
             public byte[]? Package;
             public string? Model;
         }
@@ -68,7 +68,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private EditState Current(string kind) => kind switch
         {
-            "world" => new EditState { Kind = kind, World = Design((WorldRunner)R).ToJson() },
+            "world" => new EditState { Kind = kind, World = Design((WorldRunner)R).ToBytes() },
             "model" => new EditState { Kind = kind, Model = ModelDraft.ToJson() },
             _ => new EditState { Kind = kind, Package = Draft.ToBytes() },
         };
@@ -113,7 +113,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 case "world":
                     if (!(R is WorldRunner w)) throw new ApiException(ApiException.Unsupported, "the world's edit can be undone in its world only", "unsupported", null);
-                    Reload(w, WorldDocument.FromJsonStrict(target.World!));
+                    Reload(w, WorldDocument.FromBytes(target.World!));
                     r["world"] = R.Describe();
                     break;
                 case "model":
@@ -133,7 +133,7 @@ namespace RobotTwin.CoreSim.Automation
             if (!(R is WorldRunner w)) throw new ApiException(ApiException.Unsupported, "world.edit needs a world (load one first; a vehicle or a circuit is not edited this way)", "unsupported", null);
             if (!(J.Get(p, "ops") is JsonArray ops) || ops.Count == 0) throw ApiException.BadParam("ops", "expected a list of edits");
             if (ops.Count > 500) throw ApiException.BadParam("ops", "at most 500 edits in one request");
-            var doc = WorldDocument.FromJsonStrict(Design(w).ToJson());   // a copy of the design: an edit that fails leaves the loaded world as it was
+            var doc = Design(w).Clone();   // a copy of the design (its terrain too): an edit that fails leaves the loaded world as it was
             _warnings = new List<string>();
             var ids = new JsonArray();
             for (int i = 0; i < ops.Count; i++)
@@ -151,7 +151,7 @@ namespace RobotTwin.CoreSim.Automation
 
             var before = Design(w);
             if (J.Bool(p, "dry_run", false)) return new JsonObject { ["dry_run"] = true, ["ids"] = ids, ["would"] = Would(before, doc) };   // [api-atomik] checked, not applied
-            Remember(new EditState { Kind = "world", World = before.ToJson() });   // [api-atomik] the design before the edit, for edit.undo
+            Remember(new EditState { Kind = "world", World = before.ToBytes() });   // [api-atomik] the design before the edit, for edit.undo
             Reload(w, doc);
             var result = new JsonObject { ["ids"] = ids, ["world"] = R.Describe() };
             if (_warnings is { Count: > 0 } said) result["warnings"] = J.Strs(said);   // [api-parametre] parameters no body reads, kept
@@ -178,9 +178,11 @@ namespace RobotTwin.CoreSim.Automation
                 if (File.Exists(beside)) baked = beside;
             }
 
-            foreach (var key in new[] { "path", "example", "geometry", "sensors", "environment" }) load.Remove(key);
+            foreach (var key in new[] { "path", "example", "world_json", "world_data", "project_data", "geometry", "sensors", "environment" }) load.Remove(key);
             if (baked != null) load["geometry"] = baked;
-            load["world_json"] = doc.ToJson();
+            // [terrain] the whole world file, not its JSON: the terrain and the embedded designs are not in the JSON, and loaded
+            // as world_json the edited world had no ground (and was saved without it); a snapshot's restore loads it so too
+            load["world_data"] = Convert.ToBase64String(doc.ToBytes());
             var carried = w.Sensors.Specs.Where(s => s.Asked != null && (s.Object == null || doc.Find(s.Object) != null))
                 .Select(s => (JsonNode)s.Asked!.DeepClone()).ToArray();
             if (carried.Length > 0) load["sensors"] = new JsonArray(carried);

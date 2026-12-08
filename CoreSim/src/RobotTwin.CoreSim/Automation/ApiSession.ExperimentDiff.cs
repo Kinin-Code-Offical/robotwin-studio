@@ -22,7 +22,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private JsonNode ExperimentDiff(JsonObject? p)
         {
-            (ExperimentResult R, string World, ExperimentSpec Spec) Kept(string key)
+            (ExperimentResult R, WorldDocument World, ExperimentSpec Spec) Kept(string key)
             {
                 string id = J.ReqStr(p, key);
                 if (!_experimentRuns.TryGetValue(id, out var k)) throw ApiException.Missing("experiment", id, _experimentRuns.Keys);
@@ -45,11 +45,11 @@ namespace RobotTwin.CoreSim.Automation
             if (cycle != null && by is not ("" or "turn" or "scan")) throw ApiException.BadParam("at", "by: turn | scan");
             if (time == null && code == null && cycle == null) throw ApiException.BadParam("at", "{time}, {event: code} or {cycle: n, object}");
 
-            WorldRunner Replay((ExperimentResult R, string World, ExperimentSpec Spec) e, int number, out double when)
+            WorldRunner Replay((ExperimentResult R, WorldDocument World, ExperimentSpec Spec) e, int number, out double when)
             {
                 if (number < 1 || number > e.R.Runs.Count) throw ApiException.BadParam("run", "one of 1 … " + e.R.Runs.Count);
                 var run = e.R.Runs[number - 1];
-                var w = WorldDocument.FromJson(e.World);
+                var w = e.World.Clone();
                 for (int f = 0; f < e.Spec.Factors.Count && f < run.Levels.Length; f++) ExperimentRunner.Apply(w, e.Spec.Factors[f].Target, run.Levels[f]);
                 var runner = new WorldRunner(w, new RunnerOptions { Seed = run.Seed, Firmware = e.Spec.Firmware });
                 double limit = time ?? e.Spec.Duration;
@@ -195,10 +195,10 @@ namespace RobotTwin.CoreSim.Automation
         /// [deney-karsilastirma] A run's part solved at a moment: the run's world (its factors' levels, its seed) analysed with
         /// the part's stress up to the moment, the solved frame nearest it.
         /// </summary>
-        private static (StressResult S, StressFrame F) PartAt((ExperimentResult R, string World, ExperimentSpec Spec) e, int number, string id, double when)
+        private static (StressResult S, StressFrame F) PartAt((ExperimentResult R, WorldDocument World, ExperimentSpec Spec) e, int number, string id, double when)
         {
             var run = e.R.Runs[number - 1];
-            var w = WorldDocument.FromJson(e.World);
+            var w = e.World.Clone();
             for (int f = 0; f < e.Spec.Factors.Count && f < run.Levels.Length; f++) ExperimentRunner.Apply(w, e.Spec.Factors[f].Target, run.Levels[f]);
             var settings = new AnalysisSettings
             {

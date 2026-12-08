@@ -220,7 +220,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             var result = new Dictionary<string, JsonObject>(StringComparer.OrdinalIgnoreCase);
             if (live.Physics == null) return result;
-            using var copy = new WorldRunner(WorldDocument.FromJsonStrict(live.World.ToJson()), new RunnerOptions { Firmware = false, Seed = live.Seed }, live.Geometry);
+            using var copy = new WorldRunner(live.World.Clone(), new RunnerOptions { Firmware = false, Seed = live.Seed }, live.Geometry);
             if (copy.Physics == null) return result;
             foreach (var o in live.World.Objects)
             {

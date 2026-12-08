@@ -57,7 +57,7 @@ namespace RobotTwin.CoreSim.Automation
             "to", "to_face", "token", "tolerance", "tones", "tools", "topic", "topics", "torque_nm", "track", "track_scale",
             "truncated", "truth", "tunnel", "turn", "turn_deg", "type", "u", "uncertainty_runs", "unit", "units", "until", "upper_mm", "url",
             "v", "value", "vars", "vary", "velocity", "velocity_m_s", "verify", "video", "view", "viscosity", "viscous", "volume", "w", "wait_hello", "wait_s",
-            "wall", "wheel_radius", "width", "with", "world", "world_json", "world_solids", "x", "y", "yaw", "yaw_deg", "z",
+            "wall", "wheel_radius", "width", "with", "world", "world_data", "world_json", "world_solids", "x", "y", "yaw", "yaw_deg", "z",
         };
     }
 }

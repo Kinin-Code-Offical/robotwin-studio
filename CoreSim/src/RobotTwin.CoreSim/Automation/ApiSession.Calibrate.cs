@@ -67,7 +67,7 @@ namespace RobotTwin.CoreSim.Automation
                 double start = J.Num(o, "start", min, max) ?? (min + max) / 2;
                 try
                 {
-                    ExperimentRunner.Apply(WorldDocument.FromJsonStrict(_analysisWorld), target, start.ToString("R", CultureInfo.InvariantCulture));
+                    ExperimentRunner.Apply(_analysisWorld!.Clone(), target, start.ToString("R", CultureInfo.InvariantCulture));
                 }
                 catch (ArgumentException ex)
                 {
@@ -82,7 +82,7 @@ namespace RobotTwin.CoreSim.Automation
             var lastRms = new Dictionary<string, double>();
             double[] Residuals(double[] x)
             {
-                var w = WorldDocument.FromJsonStrict(_analysisWorld!);
+                var w = _analysisWorld!.Clone();
                 for (int i = 0; i < x.Length; i++) ExperimentRunner.Apply(w, targets[i].Target, x[i].ToString("R", CultureInfo.InvariantCulture));
                 var settings = r.Settings.Clone();
                 settings.UncertaintyRuns = 0;

@@ -26,7 +26,7 @@ namespace RobotTwin.CoreSim.Automation
             string? id = J.Str(p, "run_id") ?? _experimentRuns.Keys.LastOrDefault(k => string.Equals(k, _lastRun, StringComparison.OrdinalIgnoreCase)) ?? _experimentRuns.Keys.LastOrDefault();
             if (id == null) throw new ApiException(ApiException.NotLoaded, "no experiment yet: experiment.run first", "unknown_experiment");
             if (!_experimentRuns.TryGetValue(id, out var kept)) throw ApiException.Missing("experiment", id, _experimentRuns.Keys);
-            var (r, worldJson) = kept;
+            var (r, keptWorld) = kept;
             var spec = _runSpecs.TryGetValue(id, out var sp) ? sp : r.Spec;
             double seconds = J.Num(p, "seconds", 0.01, 600) ?? spec.Duration;
             bool Failed(ExperimentResult.Run x) => x.Error.Length > 0 || x.Accepted == false;
@@ -36,7 +36,7 @@ namespace RobotTwin.CoreSim.Automation
 
             AnalysisResult Replay(string[] levels, int seed)
             {
-                var w = WorldDocument.FromJson(worldJson);
+                var w = keptWorld.Clone();
                 for (int f = 0; f < spec.Factors.Count && f < levels.Length; f++) ExperimentRunner.Apply(w, spec.Factors[f].Target, levels[f]);
                 var settings = new AnalysisSettings { Preset = AnalysisPreset.Custom, Duration = seconds, OutputRate = 200, Accuracy = AccuracyPreset.Standard, Seed = seed, Firmware = spec.Firmware };
                 return AnalysisRun.Run(w, settings, null, CancellationToken.None, null);
@@ -53,7 +53,7 @@ namespace RobotTwin.CoreSim.Automation
                 : newEvents.FirstOrDefault(e => e.Kind is "failure" or "Failure") ?? newEvents.FirstOrDefault(e => e.Kind is "warning" or "Warning" or "impact" or "Impact") ?? newEvents.LastOrDefault();
 
             // what is linked to what: the world's joints and cables, by object id; an event's source by its name or id
-            var world = WorldDocument.FromJson(worldJson);
+            var world = keptWorld.Clone();
             string IdOf(string source) => world.Objects.FirstOrDefault(o => string.Equals(o.Name, source, StringComparison.OrdinalIgnoreCase) || o.Id == source)?.Id ?? source;
             var links = new Dictionary<(string, string), string>();
             void Link(string a, string b, string how)

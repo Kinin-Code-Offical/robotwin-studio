@@ -46,7 +46,7 @@ namespace RobotTwin.CoreSim.Automation
                     var settings = r.Settings.Clone();
                     settings.Seed = r.Settings.Seed + i;
                     settings.UncertaintyRuns = 0;
-                    var run = AnalysisRun.Run(WorldDocument.FromJsonStrict(_analysisWorld), settings);
+                    var run = AnalysisRun.Run(_analysisWorld!.Clone(), settings);
                     var other = run.Channels.Find(name);
                     if (other == null) continue;
                     var ot = run.Channels.TimeArray();

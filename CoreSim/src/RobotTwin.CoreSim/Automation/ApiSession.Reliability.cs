@@ -140,7 +140,7 @@ namespace RobotTwin.CoreSim.Automation
                     settings.Duration = Math.Min(seconds, Math.Max(0.01, r.SimulatedSeconds));
                     settings.Stress = settings.Thermal = settings.Aero = settings.TimeStepCheck = settings.OrderCheck = false;
                     settings.UncertaintyRuns = 0;
-                    var run = AnalysisRun.Run(WorldDocument.FromJsonStrict(_analysisWorld!), settings);
+                    var run = AnalysisRun.Run(_analysisWorld!.Clone(), settings);
                     using var ms = new MemoryStream();
                     run.Channels.Write(ms);
                     using var sha = SHA256.Create();

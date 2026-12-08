@@ -19,7 +19,7 @@ namespace RobotTwin.CoreSim.Automation
     /// </summary>
     public sealed partial class ApiSession
     {
-        private readonly Dictionary<string, (ExperimentResult Result, string World)> _experimentRuns = new Dictionary<string, (ExperimentResult, string)>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, (ExperimentResult Result, WorldDocument World)> _experimentRuns = new Dictionary<string, (ExperimentResult, WorldDocument)>(StringComparer.OrdinalIgnoreCase);
 
         private void AddDiagnoseMethods()
         {
@@ -35,14 +35,14 @@ namespace RobotTwin.CoreSim.Automation
             Add("experiment.diagnose", "{run_id? (default: the last experiment), seconds? (the replays' length, default the experiment's duration)} → {failed[], factors[], failed_run, reference_run, first_deviation, suspects[{cause, objects, time, confidence: high|medium|low, evidence[]}]}", Diagnose);
         }
 
-        private void KeepExperiment(string runId, ExperimentResult result, WorldDocument world) => _experimentRuns[runId] = (result, world.ToJson());
+        private void KeepExperiment(string runId, ExperimentResult result, WorldDocument world) => _experimentRuns[runId] = (result, world.Clone());
 
         private JsonNode Diagnose(JsonObject? p)
         {
             string? id = J.Str(p, "run_id") ?? _experimentRuns.Keys.LastOrDefault(k => string.Equals(k, _lastRun, StringComparison.OrdinalIgnoreCase)) ?? _experimentRuns.Keys.LastOrDefault();
             if (id == null) throw new ApiException(ApiException.NotLoaded, "no experiment yet: experiment.run first", "unknown_experiment");
             if (!_experimentRuns.TryGetValue(id, out var kept)) throw ApiException.Missing("experiment", id, _experimentRuns.Keys);
-            var (r, worldJson) = kept;
+            var (r, keptWorld) = kept;
             var spec = r.Spec;
             double seconds = J.Num(p, "seconds", 0.01, 600) ?? spec.Duration;
 
@@ -112,7 +112,7 @@ namespace RobotTwin.CoreSim.Automation
             var good = r.Runs.Where(x => !Failed(x)).OrderBy(x => x.Seed == bad.Seed ? 0 : 1).FirstOrDefault();
             AnalysisResult Replay(ExperimentResult.Run x)
             {
-                var w = WorldDocument.FromJson(worldJson);
+                var w = keptWorld.Clone();
                 for (int f = 0; f < spec.Factors.Count && f < x.Levels.Length; f++) ExperimentRunner.Apply(w, spec.Factors[f].Target, x.Levels[f]);
                 var settings = new AnalysisSettings
                 {

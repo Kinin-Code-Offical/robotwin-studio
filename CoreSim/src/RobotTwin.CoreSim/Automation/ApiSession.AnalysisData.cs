@@ -19,7 +19,7 @@ namespace RobotTwin.CoreSim.Automation
     /// </summary>
     public sealed partial class ApiSession
     {
-        private string? _analysisWorld;   // the world as it was when analysis.run ran (the replay's bodies and shapes)
+        private WorldDocument? _analysisWorld;   // the world as it was when analysis.run ran (the replay's bodies and shapes)
         private WorldRunner? _replay;
         private AnalysisResult? _replayFor;
 
@@ -63,7 +63,7 @@ namespace RobotTwin.CoreSim.Automation
             if (_replay == null || !ReferenceEquals(_replayFor, r))
             {
                 _replay?.Dispose();
-                _replay = new WorldRunner(WorldDocument.FromJsonStrict(_analysisWorld), new RunnerOptions { Firmware = false });
+                _replay = new WorldRunner(_analysisWorld.Clone(), new RunnerOptions { Firmware = false });
                 _replayFor = r;
             }
 

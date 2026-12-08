@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **An API edit no longer takes a world's ground away:** `world.edit` built the edited world again from its JSON, which leaves out the terrain and the embedded designs, so a part added to the soil field through the API took its ground with it, `world.save` wrote the world without `terrain.bin` and its designs, and `edit.undo` did not bring them back. Every copy of a world now carries them: an edit and its undo keep the whole world file, a snapshot taken after an edit comes back with its ground, and the copies an experiment's runs, a render, a calibration or a cause search are made from have their terrain (they ran on flat ground before). `world.load` takes a world file in base64 too (`world_data`).
 - **An update's size no longer counts the other architecture's packs:** a full x64 copy updating from 0.14.0 was shown about 190 MB for the 50 MB it downloads, the Windows on ARM delta packs counted with its own; each component now counts in the build the setup takes on that PC (on ARM64 the `-arm64` one, the Arduino compiler's x64 one).
 
 ## [0.14.1] - 2026-12-08 (Early access)

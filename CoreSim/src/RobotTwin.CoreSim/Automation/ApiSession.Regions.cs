@@ -28,7 +28,7 @@ namespace RobotTwin.CoreSim.Automation
                 if (!(R is WorldRunner)) throw new ApiException(ApiException.Unsupported, "region.set needs a world (load one first)", "unsupported", null);
                 var w = (WorldRunner)R;
                 string key = J.ReqStr(p, "id");
-                var doc = WorldDocument.FromJsonStrict(w.World.ToJson());   // a copy: a request that fails leaves the world as it was
+                var doc = w.World.Clone();   // a copy (its terrain too): a request that fails leaves the world as it was
                 var (o, mesh) = RegionModel(doc, key);
                 if (!(J.Get(p, "regions") is JsonArray list)) throw ApiException.BadParam("regions", "expected a list of regions (empty to remove them)");
                 if (list.Count > 256) throw ApiException.BadParam("regions", "at most 256 regions");

@@ -323,7 +323,7 @@ namespace RobotTwin.CoreSim.Automation
                 {
                     for (int r = 0; r < repeats; r++)
                     {
-                        var w = WorldDocument.FromJson(json);
+                        var w = world.Rehydrate(json);   // [terrain] with its ground
                         for (int i = 0; i < n; i++)
                         {
                             double x = t.X[i];
