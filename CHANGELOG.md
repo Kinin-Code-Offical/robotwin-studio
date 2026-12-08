@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The tools rail stays on top:** the selected part's label and its mini bar stood over the view's tool strips (the tools rail on the left); they now stand beside a strip they would cover.
 - **No light steps along a road's edge:** the ground's wetness shade took the nearest height point's layer, so it jumped a cell wide where two layers met; each layer is shaded by its own wetness and blended as the layers are.
 - **A terrain stroke ends when the mouse is taken away:** a stroke whose button-up never reached the view (another window in front, a dialog, the button let go outside the app) went on every frame, sculpting under the last point and remeshing the ground for as long as the app ran.
 - **An API edit no longer takes a world's ground away:** `world.edit` built the edited world again from its JSON, which leaves out the terrain and the embedded designs, so a part added to the soil field through the API took its ground with it, `world.save` wrote the world without `terrain.bin` and its designs, and `edit.undo` did not bring them back. Every copy of a world now carries them: an edit and its undo keep the whole world file, a snapshot taken after an edit comes back with its ground, and the copies an experiment's runs, a render, a calibration or a cause search are made from have their terrain (they ran on flat ground before). `world.load` takes a world file in base64 too (`world_data`).

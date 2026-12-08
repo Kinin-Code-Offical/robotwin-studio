@@ -107,7 +107,7 @@ namespace RobotWin.Studio.World
             _hint.IsHitTestVisible = false;
             Children.Add(_hint);
             Children.Add(OverlayPanels);   // [overlays] the view's overlay panels (Shell/SceneOverlays.cs)
-            Panel.SetZIndex(OverlayPanels, 950);   // over the joints' marks and freedom badges (a "1 SD" stood on the grid strip)
+            Panel.SetZIndex(OverlayPanels, 1002);   // over the joints' marks and freedom badges (a "1 SD" stood on the grid strip), and over the selection's label and mini bar (they stand beside a strip, World/WorldScene.Technical.cs)
             InitRadio();   // [radio] World/WorldScene.Radio.cs
             InitSdk();   // [sdk] World/WorldScene.Sdk.cs
             Focusable = true;

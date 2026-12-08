@@ -153,6 +153,43 @@ namespace RobotWin.Studio.World
         private readonly TranslateTransform _techLabelAt = new TranslateTransform();
         private readonly TechMarks _techMarks = new TechMarks();
         private Point3D? _techAt;   // where the label stands (world): the top of the selection
+
+        /// <summary>
+        /// [dunya-duzenleme] The tool strips over the view (the overlays, Shell/SceneOverlays.cs) as rectangles in the view's own
+        /// coordinates: the selection's label and its mini bar keep out of them. The label stood over the tools rail.
+        /// </summary>
+        private System.Collections.Generic.List<Rect> OverlayRects()
+        {
+            var rects = new System.Collections.Generic.List<Rect>();
+            foreach (var o in OverlayPanels.Overlays)
+            {
+                if (o.Visibility != Visibility.Visible || o.ActualWidth <= 0 || !o.IsVisible) continue;
+                rects.Add(new Rect(o.TranslatePoint(new Point(0, 0), this), new Size(o.ActualWidth, o.ActualHeight)));
+            }
+
+            return rects;
+        }
+
+        /// <summary>A box at (x, y) moved beside the tool strips it would stand under: to the right of a strip, else to its left, else below it.</summary>
+        private (double X, double Y) BesideOverlays(double x, double y, Size d)
+        {
+            for (int pass = 0; pass < 3; pass++)
+            {
+                bool moved = false;
+                foreach (var r in OverlayRects())
+                {
+                    if (!new Rect(x, y, d.Width, d.Height).IntersectsWith(r)) continue;
+                    if (r.Right + 6 + d.Width <= ActualWidth - 4) x = r.Right + 6;
+                    else if (r.Left - d.Width - 6 >= 4) x = r.Left - d.Width - 6;
+                    else y = Math.Min(ActualHeight - d.Height - 4, r.Bottom + 6);
+                    moved = true;
+                }
+
+                if (!moved) break;
+            }
+
+            return (x, y);
+        }
         private Point3D? _techCom;
         private readonly System.Collections.Generic.List<(Point3D Anchor, Point3D? A, Point3D? B)> _techJoints = new System.Collections.Generic.List<(Point3D, Point3D?, Point3D?)>();
         private readonly System.Collections.Generic.List<Point3D[]> _techLimits = new System.Collections.Generic.List<Point3D[]>();
@@ -517,6 +554,8 @@ namespace RobotWin.Studio.World
                 if (r.Left - d.Width - 6 >= 4) x = r.Left - d.Width - 6;
                 else y = Math.Min(ActualHeight - d.Height - 4, r.Bottom + 6);
             }
+            // [dunya-duzenleme] nor under a tool strip (the tools rail on the left, a strip on top): the label stands beside it
+            (x, y) = BesideOverlays(x, y, d);
 
             _techLabelAt.X = Math.Round(x);
             _techLabelAt.Y = Math.Round(y);

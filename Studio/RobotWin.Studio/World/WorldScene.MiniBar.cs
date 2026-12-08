@@ -81,8 +81,10 @@ namespace RobotWin.Studio.World
             var d = _miniBar.DesiredSize;
             double top = y + labelHeight + 4;
             if (top + d.Height > ActualHeight - 4) top = y - d.Height - 4;   // no room under the label: above it
-            _miniBarAt.X = Math.Round(Math.Max(4, Math.Min(ActualWidth - d.Width - 4, x)));
-            _miniBarAt.Y = Math.Round(Math.Max(4, top));
+            double bx = Math.Max(4, Math.Min(ActualWidth - d.Width - 4, x)), by = Math.Max(4, top);
+            (bx, by) = BesideOverlays(bx, by, d);   // [dunya-duzenleme] not under a tool strip
+            _miniBarAt.X = Math.Round(bx);
+            _miniBarAt.Y = Math.Round(by);
         }
     }
 }
