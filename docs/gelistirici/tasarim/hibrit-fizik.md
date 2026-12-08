@@ -1,33 +1,44 @@
-# Hibrit fizik motoru: genel fizik kuralları ve öğrenen hızlandırıcılar
+# Hibrit fizik motoru: genel fizik kuralları ve fiziği anlayan model
 
 8 Aralık 2026. Kaynaklar: hibrit fizik motoru önerisi ve 0.14.1'in dış test raporu (11 test turu, Linux başsız paketiyle).
 Koddan önceki tasarım; 0.15 aşamasının ilk hedefi.
 
 Sahibi: Ana oturum. Çekirdek: `CoreSim/src/RobotTwin.CoreSim/` (Mechanics, Sandbox, Automation). Çalışma zamanı: ayrı
 bir derleme, `RobotTwin.CoreSim.Learned` (yeni). Veri üretimi ve eğitim hattı bu deponun dışındadır; depoya yalnız
-modelleri çalıştıran kod ve model kartının biçimi girer.
+modeli çalıştıran kod ve model kartının biçimi girer.
+
+## Amaç
+
+Motor bir mekanizmanın adını ya da amacını bilmeden, geometriden, malzemelerden ve yerleşimden hangi fiziksel
+fenomenlerin etkin olduğunu ve hangi nesnelerin birbirini nasıl etkilediğini bulur. Örnek: bakır sargı, demir çekirdek,
+mıknatıs ve mil → akım alan doğurur, alan kuvvet ve tork verir, tork rotoru döndürür, dönen rotor geri EMK doğurur,
+direnç ısınır, sıcaklık direnci değiştirir. Bunu her mekanizmaya ayrı kod yazmadan yapan katman, fiziği anlayan modeldir.
+Model sonuç sayısı üretmez; sayıları klasik çözücüler verir.
+
+Aynı anlayış iki işe yarar:
+
+- **Hızlı kip:** bulunan ilişkiler gerçek zamanlı modellere bağlanır; hangi bölgenin ve çözücünün sık, hangisinin seyrek
+  çalışacağına karar verilir; adımlar arasındaki durumlar bir öngörücüyle ilerletilir ve klasik çözücü her adımı denetleyip
+  düzeltir.
+- **Render kipi:** problemin matematiği kurulur: operatörler, alanlar arası bağlaşımlar, sınır ve başlangıç koşulları,
+  çözücü seçimi ve sırası. Derleyici birimleri ve tutarlılığı denetler, klasik çözücüler (FEM, CFD, MNA, ODE/DAE,
+  elektromanyetik alan) sayıları hesaplar.
 
 ## Değerlendirme
 
-Yön doğru: hedef, her mekanizmaya ayrı davranış yazmak değil, mekanizmaları ortaya çıkaran genel fizik kurallarını
-çözmek. Öneriden şunlar değişti:
-
-- **Öğretmenler bağımsız motorlar.** Öğrenen bir model, eğitildiği çözücünün hatalarını da öğrenir. Bu yüzden modeller
-  RobotWin'in kendi sonuçlarıyla değil, bağımsız açık kaynak motorların ve analitik çözümlerin sonuçlarıyla eğitilir;
-  RobotWin'in bir sonucu ancak bağımsız bir kaynakla uyuştuğu yerde veriye girer. Böylece yapay zekâ hattı, dış raporun
-  doğruladığı hataların ve genel fizik eksiklerinin (gerçek diş teması, ip ve makara, kutuplu mıknatıs, geometriden
-  indüksiyon) klasik çözücülerde giderilmesini beklemeden, onunla paralel başlar.
-- **Yapay zekânın yeri.** Rijit cisim, temas, eklem ve devre adımları zaten ucuzdur ve kısıtları kesin tutmak zorundadır:
-  orada model sonuç üretmez, yalnız çözücüye ilk tahmin verir (çözücü yine kendi toleransına kadar çözer). Kazanç pahalı alan
-  çözümlerindedir: akış (CFD), gerilme ve şekil değiştirme (FEM), ısı alanı, manyetik alan.
-- **Fizik derleyicisi kurallarla.** Hangi fiziksel ilişkinin kurulacağı (iletken halka + değişen akım → manyetik alan →
-  karşılıklı endüktans; iki mıknatıs → kutuplu kuvvet ve tork; kayan temas → sürtünme ısısı) belirlenimci kurallarla
-  kurulur, birimleri denetlenir, eksik ya da çelişkili bağlaşım raporlanır. Öğrenen bir model burada yalnız öneri sırası ve
-  eksik bağlaşım uyarısı olabilir; denklemi kendisi kurmaz.
+- **Öğretmenler bağımsız motorlar.** Model, eğitildiği çözücünün hatalarını da öğrenir. Bu yüzden RobotWin'in kendi
+  sonuçlarıyla değil, bağımsız açık kaynak motorların ve analitik çözümlerin sonuçlarıyla eğitilir. Böylece model hattı,
+  dış raporun doğruladığı hataların klasik çözücülerde giderilmesini beklemeden, onunla paralel başlar.
+- **Tamamen arka planda.** Modelin çıktısı kullanıcıya ayrıca gösterilmez ve hiçbir sonuç "model tahmini" diye ayrılmaz:
+  her sayıyı klasik çözücü verir ya da denetler. Denklem kalıntısı ya da korunum denetimini geçmeyen bir öngörü sessizce
+  bırakılır, o adım klasik çözücüyle yapılır.
+- **Tek model.** Güven, birkaç modelin birbirine bakmasından değil, fiziksel denetimlerden (denklem kalıntısı, enerji,
+  momentum, kütle ve yük korunumu, temas girişi, kısıt hatası) gelir.
+- **Derleyici doğrular.** Model ilişkileri ve formülasyonu önerir; bağlaşım derleyicisi bunu doğrulanmış operatör
+  kütüphanesiyle kurar, birim ve tutarlılık denetler, eksik ya da çelişkili bağlaşımı reddeder. Model serbest biçimde
+  denklem üretmez.
 - **Çıkarılanlar.** Fiziği bilgilendirilmiş sinir ağları (PINN): her problem için yeniden eğitilir, etkileşimli bir motorda
   çözücüden yavaştır. Dil modeli yok.
-- **Korunanlar.** Tamamen yerel çalışma; belirsizlik ölçümü ve klasik çözücüye dönüş; korunum denetimleri; model tahmini
-  ile çözücü sonucunun her yerde ayrı etiketlenmesi; analitik (indirgenmiş) model ile geometrik model ayrımı.
 
 ## Katmanlar
 
@@ -52,46 +63,40 @@ Yön doğru: hedef, her mekanizmaya ayrı davranış yazmak değil, mekanizmalar
 
 Dünya tek bir türdeş olmayan çizgeye dönüşür. Düğümler: cisimler, yüzeyler, ağ düğümleri, eklemler, elektrik düğümleri,
 malzeme bölgeleri, alanlar (akış, ısı, manyetik). Kenarlar: temas, eklem kısıtı, kuvvet ve tork aktarımı, elektrik
-bağlantısı, manyetik etkileşim, ısı aktarımı, akış etkileşimi, enerji aktarımı. Aynı çizge üç işe yarar: güvenilirlik
-raporu (hangi model, hangi varsayım, hangi etki hesaplanmadı), bağlaşım derleyicisi ve öğrenen modellerin girdisi.
+bağlantısı, manyetik etkileşim, ısı aktarımı, akış etkileşimi, enerji aktarımı. Aynı çizge modelin girdisi, bağlaşım
+derleyicisinin girdisi ve güvenilirlik raporunun (hangi model, hangi varsayım, hangi etki hesaplanmadı) kaynağıdır.
 
-### 2. Bağlaşım derleyicisi
+### 2. Fiziği anlayan model
+
+Girdi: çizgenin geometri, malzeme ve yerleşim özellikleri. Çıktı: hangi düğümde hangi fenomenlerin, hangi kenarda hangi
+bağlaşımların etkin olduğu (çizgede kenar ve tür bulma) ve render için formülasyon: her alanın operatörü, bağlaşım
+terimleri, sınır koşulu türleri, çözücü sırası. Mimari: türdeş olmayan çizge sinir ağı, dönme ve ötelemeye eşdeğişkin
+katmanlarla; tek model.
+
+### 3. Bağlaşım derleyicisi
 
 Mevcut çözücüler operatör kütüphanesidir: rijit cisim ve temas, MNA devre, ısı ağı, FEM, CFD, SPH sıvı, toprak, ip ve
-kumaş, manyetik ve indüksiyon. Derleyici çizgeden hangi operatörün hangi nesneye ve alana uygulanacağını kurallarla seçer,
-birimleri denetler, çözücüler arası aktarımları enerji defterine bağlar, adım ve yakınsama ölçütlerini belirler; kapsam
-dışında kalan bir fenomeni sessizce yanlış hesaplamak yerine "desteklenmiyor" diye raporlar. Her alan için iki yol kalır:
-analitik model (hızlı, geçerlilik aralığı yazılı) ve geometrik model (davranış temastan ve alandan çıkar); hangisinin
-kullanıldığı sonuçta görünür.
+kumaş, manyetik ve indüksiyon. Derleyici modelin önerdiği ilişkilerden ve formülasyondan çalışan bir problem kurar:
+birimleri denetler, bağımlılıkları ve çözüm sırasını belirler, eksik ya da çelişkili denklemleri, eksik sınır koşullarını
+bulur, çözücüler arası aktarımları enerji defterine bağlar, adım ve yakınsama ölçütlerini koyar. Model yoksa ya da önerisi
+reddedilirse derleyici bugünkü kurallarla kurar. Kapsam dışında kalan bir fenomen sessizce yanlış hesaplanmaz,
+"desteklenmiyor" diye raporlanır. Her alan için iki yol kalır: analitik model (hızlı, geçerlilik aralığı yazılı) ve
+geometrik model (davranış temastan ve alandan çıkar); hangisinin kullanıldığı güvenilirlik raporunda görünür.
 
-### 3. Öğrenen hızlandırıcılar
+### 4. Hızlı kipte öngörücü ve denetim
 
-Güvenli olandan riskliye üç tür:
+Adımlar arasında öngörücü bir sonraki durumu önerir; klasik çözücü denklem kalıntısını ve korunumları ölçer, toleransın
+içindeyse kabul eder, dışındaysa o adımı kendisi çözer. Çarpışma, kırılma, ani kuvvet değişimi gibi kritik olaylarda klasik
+çözücü önceliklidir. Akış kuvvetleri gibi pahalı bir etkinin hızlı yaklaşığı da bu öngörücünün bir parçası olabilir;
+kalıntıyla denetlenir.
 
-1. **Çözücü hızlandırıcı.** Model, yinelemeli çözücüye ilk tahmin ya da ön koşullandırıcı verir: CFD'nin basınç çözümü,
-   FEM ve devre Newton adımları, temas impulsları. Sonuç çözücünün kendi toleransındadır: doğruluk değişmez, yineleme
-   sayısı düşer. Model yanılırsa yalnız hız kaybedilir.
-2. **Alan vekilleri.** Hızlı kipte, pahalı alan çözümünün yerine geçen model: kullanıcının çizdiği gövde, kanat, pervane,
-   su çarkı ya da tekne için akış kuvvetleri; mıknatıs ve bobin geometrisinden alan, kuvvet, karşılıklı endüktans; bir
-   parçanın gerilme alanı. Topluluk (birkaç bağımsız model) belirsizliği eşiği aşınca, girdi eğitim dağılımının dışına
-   düşünce ya da korunum denetimi bozulunca o adım klasik çözücüyle çözülür. Doğru kipte vekil sonuç vermez.
-3. **Hata ve inceltme tahmincisi.** Hangi bölgenin ve adımın hassas çözülmesi gerektiğini önerir (uyarlanabilir adım ve
-   ağ inceltme kararları); çözümü yine klasik çözücü yapar.
-
-Kullanılan mimariler: ağ ve parçacık alanları için çizge sinir ağları (MeshGraphNets türü, türdeş olmayan çizge),
-ızgara alanları için sinir operatörleri (Fourier ve DeepONet türü), dönme ve ötelemeye eşdeğişkin katmanlar (kuvvet ve
-tork yönleri), korunum için doğrudan düzeltme katmanları (çıktı kütleyi, momentumu ve enerjiyi tutacak şekilde
-izdüşürülür), belirsizlik için topluluk.
-
-### 4. Güvenilirlik kapısı
+### 5. Güvenilirlik kapısı
 
 Her adımda: NaN ve sonsuz, enerji, momentum, açısal momentum, kütle ve yük korunumu, temas girişi, eklem kısıt hatası,
-denklem kalıntısı. Model tahmini bu denetimlerden geçmezse reddedilir ve adım klasik çözücüyle yeniden yapılır. Sonuçlar
-`analysis.reliability`'de sınıflanır: analitik olarak doğrulandı, ölçümle doğrulandı, sayısal olarak yakınsadı, işlevsel
-olarak çalışıyor, geçerlilik sınırı dışında, desteklenmeyen fenomen, sayısal olarak kararsız; model tahmini olan her sayı
-öyle işaretlidir.
+denklem kalıntısı. Sonuçlar `analysis.reliability`'de sınıflanır: analitik olarak doğrulandı, ölçümle doğrulandı, sayısal
+olarak yakınsadı, işlevsel olarak çalışıyor, geçerlilik sınırı dışında, desteklenmeyen fenomen, sayısal olarak kararsız.
 
-## Veri
+## Veri: ilişkiler ve formülasyon, sayılar değil
 
 - **Öğretmen motorlar.** Yalnız veri üretmek için ayrı süreçte çalışırlar; uygulamaya girmezler, eğitilen model bizimdir:
 
@@ -103,33 +108,38 @@ olarak çalışıyor, geçerlilik sınırı dışında, desteklenmeyen fenomen, 
   | Toprak, tanecikli ortam, araç–zemin | Project Chrono |
   | Mıknatıs ve bobin alanı | Magpylib (analitik) |
 
+- **Etkin bağlaşımlar ablasyonla.** Rastgele bir düzenek öğretmen motorlarla çözülür; sonra her bağlaşım teker teker
+  kapatılıp yeniden çözülür. Kapatılması sonucu toleransın ötesinde değiştiren bağlaşım "etkin"dir. Model, geometri ve
+  malzemelerden hangi bağlaşımların etkin olduğunu öğrenir.
+- **Formülasyon.** Aynı düzenekler için doğru formülasyon (operatörler, bağlaşımlar, sınır koşulları, çözücü sırası)
+  yapılandırılmış hedef olarak kaydedilir; render kipi bunu öğrenir.
 - **Çapraz denetim.** Bir örnek, iki bağımsız kaynak (iki motor ya da motor ve analitik çözüm) toleransı içinde uyuşursa ve
-  zaman adımı ile ağ yarıya indirildiğinde değişmiyorsa "güvenilir" etiketiyle eğitime girer; uyuşmayan örnek dışarıda
-  kalır ve hangi motorun neden saptığı ayrıca incelenir. Böylece bir motorun kendi yaklaşıklığı da modele geçmez.
-- **Öbür kaynaklar.** Analitik çözümler (bağımsız kıyas kataloğu, aşağıda); lisansı uygun açık veri kümeleri (silindir
-  arkasında akış, kanat profili, şekil değiştiren levha, PDE kıyas kümeleri); RobotWin'in doğru kipi, yalnız bağımsız bir
-  kaynakla uyuştuğu yerde; gerçek ölçümler (laboratuvar ve kullanıcı ölçümleri, sonra).
+  zaman adımı ile ağ yarıya indirildiğinde değişmiyorsa eğitime girer; uyuşmayan örnek dışarıda kalır ve hangi motorun neden
+  saptığı ayrıca incelenir.
 - **Rastgele fizik laboratuvarı** hem doğrulama aracı hem veri üreticisidir: seed'li rastgele geometri, malzeme, kütle
   dağılımı, eklem, ip, mıknatıs, bobin, akış bölgesi ve başlangıç koşulu; geometrik geçerlilik denetimi; koşu; ölçüm;
-  korunum ve zaman adımı yakınsaması denetimi. Denetimi geçmeyen örnek veri kümesine girmez, hata kaydı olur ve
-  sadeleştirilip regresyon testine dönüşür.
-- **Kayıt.** Ham fiziksel durumlar (float64), alanlar, çözücü kalıntıları, kuvvetler, enerji aktarımları; görüntü değil.
-  Biçim: Parquet ve NPZ. API'nin sayıları tam hassasiyetle yazması önkoşuldur (Json.cs düzeltmesi).
+  korunum ve zaman adımı yakınsaması denetimi.
+- **Kayıt.** Düzenek çizgesi, etkin bağlaşımlar, formülasyon, ham fiziksel durumlar (float64), kuvvetler ve enerji
+  aktarımları; görüntü değil.
+- **Aşamalar.** Newton mekaniği; temas ve sürtünme; çok cisimli mekanizmalar; elektrik ve ısı; elektromanyetik etkileşim;
+  akış; iki alanın bağlaşımı; karmaşık çoklu fizik; görülmemiş geometri ve mekanizmalar.
 
 ## Eğitim
 
-- **Yer:** veri üretimi ve eğitim bu deponun dışında, geçici bulut kaynaklarında yapılır; iş bitince kaynaklar silinir.
-- **Doğrulama:** eğitimde hiç görülmemiş geometrilerden ayrılmış test kümesi; ölçütler hata, korunum ihlali ve aynı
-  makinede klasik çözücüye göre hız.
-- **Teslim:** ONNX (FP16 ve FP32) ve bir model kartı (öğretmen motorlar, veri sürümü, kapsam aralığı, doğrulama sonuçları,
-  SHA-256); kurulumun isteğe bağlı bir bileşeni olarak `packs` sürümünden iner.
+- **Yer:** veri üretimi ve eğitim bu deponun dışında yapılır; büyük koşular geçici bulut kaynaklarında, iş bitince
+  kaynaklar silinir.
+- **Doğrulama:** eğitimde hiç görülmemiş geometri ve mekanizmalardan ayrılmış test kümesi; ölçütler etkin bağlaşımları
+  bulma doğruluğu (kaçırılan ve fazladan bulunan), formülasyonun derleyiciden geçme oranı ve hızlı kipte öngörücünün kabul
+  oranıyla kazandırdığı süre.
+- **Teslim:** ONNX ve bir model kartı (öğretmen motorlar, veri sürümü, kapsam, doğrulama sonuçları, SHA-256); kurulumun
+  isteğe bağlı bir bileşeni olarak `packs` sürümünden iner.
 
 ## Çalışma zamanı
 
 - `RobotTwin.CoreSim.Learned`: ONNX Runtime ile çıkarım (Windows'ta GPU için DirectML, Linux'ta CPU). Çekirdek bu
-  derlemeye bağlı değildir: model ya da derleme yoksa her şey klasik çözücüyle çalışır.
-- Toplu çıkarım çizge üzerinden, yalnız değişen bölgeler için; model ve sonuç önbelleği.
-- Bir vekil, aynı doğrulukta bağımsız bir kıyasla klasik çözücüden hızlı olduğu ölçülmeden açılmaz.
+  derlemeye bağlı değildir: model ya da derleme yoksa her şey bugünkü kurallar ve klasik çözücülerle çalışır.
+- Çıkarım çizge üzerinden, yalnız değişen bölgeler için; sonuç önbelleği.
+- Hızlı kipte öngörücü, aynı doğrulukta bağımsız bir kıyasla zaman kazandırdığı ölçülmeden açılmaz.
 
 ## Bağımsız kıyas kataloğu (ilk dilim)
 
@@ -145,20 +155,15 @@ yük düşer, mıknatıs ters çevrilince kuvvet yön değiştirir, akım sabitl
 İki hat aynı anda yürür.
 
 **Motor hattı:**
-1. Doğruluk tabanı: doğrulanan dört hata (hassasiyet, sıfır sürtünme, tek başına tork, geçersiz durum kapısı), sonra
-   araştırılacaklar (kutuplu mıknatıs, bobinler arası indüksiyon, sigorta enerjisi, kütle oranı, zincir, dişli, ip).
+1. Doğruluk tabanı: doğrulanan dört hata düzeltildi; sonra araştırılacaklar (kutuplu mıknatıs, bobinler arası indüksiyon,
+   sigorta enerjisi, kütle oranı, zincir, dişli, ip).
 2. Bağımsız kıyas kataloğu ve rastgele fizik laboratuvarı; güvenilirlik sınıfları.
 3. Fizik çizgesi ve bağlaşım derleyicisi.
 
-**Yapay zekâ hattı:**
-1. Veri hattı (depo dışında): rastgele geometri, öğretmen motor vakaları, toplu koşular, çapraz denetim, veri kümesi;
-   eğitim ve ONNX'e çıkış.
-2. İlk vekil: kullanıcı geometrisinde akış kuvvetleri (bugün yalnız parça türüne özgü analitik modeller var), OpenFOAM ve
-   SU2 öğretmen, küre ve silindir sürüklemesiyle doğrulama. Ölçüt: hızlı kipte bir adım 1 ms altında, öğretmenlere göre
-   kuvvette %5 içinde, kapsam dışında klasiğe dönüş.
-3. Çalışma zamanı (`RobotTwin.CoreSim.Learned`, ONNX Runtime) ve dünyaya bağlanması.
-4. Çözücü hızlandırıcı: CFD basınç çözümü ve FEM için öğrenilmiş ilk tahmin. Ölçüt: aynı toleransta yineleme %40 az.
-5. Manyetik alan vekili (Magpylib ve Elmer öğretmen) ve hata/inceltme tahmincisi.
-
-Önerinin ilk prototipi (rijit cisim ve ısı) dördüncü sıraya alınmadı: o çözücüler zaten gerçek zamanın çok altında çalışıyor;
-bir modelin onlardan ucuz olması ve aynı doğruluğu vermesi zor, kazancı ölçülemeyecek kadar küçük.
+**Model hattı:**
+1. İlk pilot: manyetik ve mekanik ilişkiler. Rastgele mıknatıs, bobin, demir ve iletken düzenekleri; öğretmenler analitik
+   alan çözümü ve rijit cisim motoru; etkin bağlaşımlar ablasyonla; çizgede bağlaşım bulma. Ölçüt: görülmemiş düzeneklerde
+   etkin bağlaşımları bulma doğruluğu.
+2. Isı ve elektrik bağlaşımları (direnç ısınması, sürtünme ısısı, sıcaklıkla değişen özellikler), sonra akış.
+3. Render formülasyonu: aynı düzeneklerin operatör, bağlaşım ve sınır koşulu hedefleriyle; derleyiciden geçme oranı.
+4. Çalışma zamanı ve derleyiciye bağlanma; hızlı kipte öngörücü ve kalıntı denetimi.

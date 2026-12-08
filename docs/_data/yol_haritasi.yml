@@ -6002,8 +6002,8 @@ asamalar:
 - id: s015
   surum: '0.15'
   ad: 'Genel fizik ve hibrit motor'
-  hedef: 'Mekanizmalar kendilerine özel davranış kodu olmadan genel fizik kurallarından çalışır; doğruluğu bağımsız kıyaslarla ölçülür; öğrenen modeller pahalı alan çözümlerini hızlandırır, sonucu klasik çözücüler verir (docs/gelistirici/tasarim/hibrit-fizik.md).'
-  bitti_olcutu: 'Dış raporun doğrulanan hataları kapandı; kendi çizilen evolvent dişliler, fiziksel ipli Atwood makinesi, kutuplu mıknatıslar ve ayrı bobinler arasında indüksiyon analitik sonuçlarıyla kıyas kataloğunda; ilk akış vekili hızlı kipte ölçülmüş hızla ve CFD''ye göre %5 içinde. 0.14''ten taşınanlarla: karışmayan iki sıvı ve çarpılan bir FDM baskı doğrulama sayfalarında ölçümle karşılaştırılmış.'
+  hedef: 'Mekanizmalar kendilerine özel davranış kodu olmadan genel fizik kurallarından çalışır; doğruluğu bağımsız kıyaslarla ölçülür; bir model geometriden, malzemelerden ve yerleşimden hangi fiziksel ilişkilerin etkin olduğunu bulur, hızlı kipte bunları gerçek zamanlı modellere, render kipinde problemin matematiğine bağlar; sayıları klasik çözücüler verir (docs/gelistirici/tasarim/hibrit-fizik.md).'
+  bitti_olcutu: 'Dış raporun doğrulanan hataları kapandı; kendi çizilen evolvent dişliler, fiziksel ipli Atwood makinesi, kutuplu mıknatıslar ve ayrı bobinler arasında indüksiyon analitik sonuçlarıyla kıyas kataloğunda; model görülmemiş manyetik ve mekanik düzeneklerde etkin bağlaşımları ölçülmüş bir doğrulukla buluyor. 0.14''ten taşınanlarla: karışmayan iki sıvı ve çarpılan bir FDM baskı doğrulama sayfalarında ölçümle karşılaştırılmış.'
   maddeler:
   - id: dr-hassasiyet
     baslik: 'API sayılarının tam hassasiyeti'
@@ -6106,56 +6106,56 @@ asamalar:
     durum: yapilacak
   - id: hf-guvenilirlik
     baslik: 'Güvenilirlik sınıfları'
-    ayrinti: 'Sonuç yalnız geçti ya da kaldı değil: analitik olarak doğrulandı, sayısal olarak yakınsadı, geçerlilik sınırı dışında, desteklenmeyen fenomen, sayısal olarak kararsız. Model tahmini olan sayılar işaretli.'
+    ayrinti: 'Sonuç yalnız geçti ya da kaldı değil: analitik olarak doğrulandı, sayısal olarak yakınsadı, geçerlilik sınırı dışında, desteklenmeyen fenomen, sayısal olarak kararsız.'
     alan: API ve Headless
     oncelik: P1
     kim: Ana oturum
     durum: yapilacak
   - id: hf-cizge
     baslik: 'Fizik çizgesi'
-    ayrinti: 'Dünyanın türdeş olmayan çizgesi: cisimler, yüzeyler, eklemler, elektrik düğümleri, alanlar; temas, kısıt, elektrik, manyetik, ısı, akış ve enerji kenarları. Güvenilirlik raporu, bağlaşım derleyicisi ve öğrenen modeller aynı çizgeyi kullanır.'
+    ayrinti: 'Dünyanın türdeş olmayan çizgesi: cisimler, yüzeyler, eklemler, elektrik düğümleri, alanlar; temas, kısıt, elektrik, manyetik, ısı, akış ve enerji kenarları. Model, bağlaşım derleyicisi ve güvenilirlik raporu aynı çizgeyi kullanır.'
     alan: Hibrit fizik
     oncelik: P1
     kim: Ana oturum
     durum: yapilacak
   - id: hf-derleyici
     baslik: 'Bağlaşım derleyicisi'
-    ayrinti: 'Hangi çözücünün hangi nesneye ve alana uygulanacağı kurallarla; birim denetimi, eksik ve çelişkili bağlaşım raporu, çözücüler arası enerji aktarımı defterde, analitik ve geometrik modelin ayrı gösterilmesi.'
+    ayrinti: 'Modelin önerdiği ilişkileri ve formülasyonu doğrulanmış operatör kütüphanesiyle çalışan bir probleme çevirir: birim denetimi, bağımlılık ve çözüm sırası, eksik ve çelişkili bağlaşım ile sınır koşulu raporu, çözücüler arası enerji aktarımı defterde. Model yoksa bugünkü kurallarla kurar.'
     alan: Hibrit fizik
     oncelik: P1
     kim: Ana oturum
     durum: yapilacak
   - id: hf-veri
     baslik: 'Eğitim verisi hattı'
-    ayrinti: 'Öğretmen motorlar (OpenFOAM, SU2, CalculiX, Elmer, MuJoCo, Drake, Project Chrono, Magpylib) ve analitik çözümlerle veri; iki bağımsız kaynağın uyuştuğu ve yakınsamış örnekler; Parquet ve NPZ. Hat deponun dışında.'
+    ayrinti: 'Rastgele düzenekler bağımsız öğretmen motorlarla çözülür; her bağlaşım teker teker kapatılıp yeniden çözülür, sonucu toleransın ötesinde değiştiren bağlaşım etkindir. Aynı düzeneklerin doğru formülasyonu (operatörler, bağlaşımlar, sınır koşulları, çözücü sırası) yapılandırılmış hedef. Hat deponun dışında.'
     alan: Hibrit fizik
     oncelik: P1
     kim: Ana oturum
     durum: yapilacak
   - id: hf-calisma
     baslik: 'Öğrenen modellerin çalışma zamanı'
-    ayrinti: 'Ayrı bir derlemede ONNX Runtime (Windows GPU, Linux CPU), belirsizlik için topluluk, kapsam dışında ve denetim bozulunca klasik çözücüye dönüş. Model yoksa her şey klasik.'
+    ayrinti: 'Ayrı bir derlemede ONNX Runtime (Windows GPU, Linux CPU), tek model, tamamen arka planda: denklem kalıntısı ya da korunum denetimini geçmeyen öngörü sessizce bırakılır, o adım klasik çözücüyle yapılır. Model yoksa her şey bugünkü gibi.'
     alan: Hibrit fizik
     oncelik: P1
     kim: Ana oturum
     durum: yapilacak
-  - id: hf-akis-vekil
-    baslik: 'İlk vekil: kullanıcı geometrisinde akış kuvvetleri'
-    ayrinti: 'Kullanıcının çizdiği gövde, kanat, pervane, su çarkı ve teknede hızlı kipte akış kuvvetleri; doğru kipte CFD. Ölçüt: adım 1 ms altında, CFD''ye göre kuvvette %5 içinde.'
+  - id: hf-iliski-pilot
+    baslik: 'İlk pilot: manyetik ve mekanik ilişkiler'
+    ayrinti: 'Rastgele mıknatıs, bobin, demir ve iletken düzenekleri; öğretmenler analitik alan çözümü ve rijit cisim motoru; etkin bağlaşımlar ablasyonla; çizgede bağlaşım bulan tek model. Ölçüt: görülmemiş düzeneklerde etkin bağlaşımları bulma doğruluğu.'
     alan: Hibrit fizik
     oncelik: P1
     kim: Ana oturum
     durum: yapilacak
-  - id: hf-hizlandirici
-    baslik: 'Çözücü hızlandırıcı'
-    ayrinti: 'CFD basınç çözümüne ve FEM yinelemelerine öğrenilmiş ilk tahmin; sonuç çözücünün toleransında. Ölçüt: aynı toleransta yineleme %40 az.'
+  - id: hf-hizli-kip
+    baslik: 'Hızlı kip: ilişkilerin gerçek zamanlı modellere bağlanması ve öngörücü'
+    ayrinti: 'Bulunan ilişkilerden gerçek zamanlı modeller; bölge ve çözücü sıklığı kararları; adımlar arası öngörücü, klasik çözücü kalıntı ve korunumla her adımı denetler. Ölçüt: aynı doğrulukta kazanılan süre, bağımsız kıyasla.'
     alan: Hibrit fizik
     oncelik: P2
     kim: Ana oturum
     durum: yapilacak
-  - id: hf-manyetik-vekil
-    baslik: 'Manyetik alan vekili ve inceltme tahmincisi'
-    ayrinti: 'Mıknatıs ve bobin geometrisinden alan, kuvvet ve karşılıklı endüktans vekili; hangi bölgenin hassas çözüleceğini öneren hata tahmincisi.'
+  - id: hf-formulasyon
+    baslik: 'Render kipi: problemin matematiğinin kurulması'
+    ayrinti: 'Model operatörleri, bağlaşımları, sınır koşullarını ve çözücü sırasını önerir, derleyici doğrular, klasik çözücüler hesaplar. Ölçüt: görülmemiş düzeneklerde derleyiciden geçen ve bağımsız referansla uyuşan formülasyon oranı.'
     alan: Hibrit fizik
     oncelik: P2
     kim: Ana oturum
