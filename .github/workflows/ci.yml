@@ -48,10 +48,21 @@ jobs:
   # [ci] The core's tests that take over 150 s each on this runner ([Trait("Speed", "Slow")]: a minute of rocking water, the
   # crack study, a hundred repeated runs, the FSI benchmarks …), in a job of their own beside the rest: together they took
   # two thirds of the 310 test-minutes, and one job running everything was cancelled at its two-hour limit.
+  # Two parts since 12-08: the two puddles of SurfaceTensionValidationTests run one after the other (one class), 44 + 14 min
+  # beside the rest; on a slower runner the pair passed 2 h and the job was cancelled with every test green. The parts'
+  # filters are each other's complement, so every slow test runs in exactly one of them.
   linux-slow:
-    name: Core, slow tests (Linux)
+    name: Core, slow tests (Linux, ${{ matrix.part }})
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: puddles
+            filter: 'Speed=Slow&FullyQualifiedName~SurfaceTensionValidationTests'
+          - part: rest
+            filter: 'Speed=Slow&FullyQualifiedName!~SurfaceTensionValidationTests'
 
     steps:
       - uses: actions/checkout@v6
@@ -67,7 +78,7 @@ jobs:
           dotnet build tools/RobotWin.Headless/RobotWin.Headless.csproj -c Release
 
       - name: Core tests, the slow ones
-        run: dotnet test CoreSim/tests/RobotTwin.CoreSim.Tests/RobotTwin.CoreSim.Tests.csproj -c Release --no-build --verbosity normal --filter "Speed=Slow"
+        run: dotnet test CoreSim/tests/RobotTwin.CoreSim.Tests/RobotTwin.CoreSim.Tests.csproj -c Release --no-build --verbosity normal --filter "${{ matrix.filter }}"
 
   # [d18-2] Against a real ROS 2: Jazzy's rosbridge_server and a node on simulated time (tools/ros/sim_time_probe.py) in the
   # official ROS image; the world's /clock goes into the ROS graph and the node's time follows it (RealRosTests).
