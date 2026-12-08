@@ -6,6 +6,7 @@ raporu (11 test turu, Linux başsız paketiyle). Koddan önceki tasarım; 0.15 a
 Sahibi: Ana oturum. Çekirdek: `CoreSim/src/RobotTwin.CoreSim/` (Mechanics, Sandbox, Analog, Analysis, Automation).
 Öğrenilmiş modellerin çalışma zamanı ayrı bir derleme, `RobotTwin.CoreSim.Learned` (yeni). Veri üretimi ve eğitim hattı
 bu deponun dışındadır; depoya yalnız modelleri çalıştıran kod ve model kartının biçimi girer.
+Alanlar arası bağlaşımın ayrıntısı (güç portları, kendiliğinden kurulan bağlayıcılar, karar katmanı, hızlı kipte ara hesaplar): [hibrit-baglasim.md](hibrit-baglasim.md).
 
 ## Amaç
 
