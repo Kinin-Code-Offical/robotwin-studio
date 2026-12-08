@@ -22,7 +22,16 @@ namespace RobotTwin.CoreSim.Sandbox
         Heat,
 
         /// <summary>A magnet's or a coil's pull on steel, or two magnets' push or pull by their poles: the force (N).</summary>
-        Magnet
+        Magnet,
+
+        /// <summary>A liquid pressing on a part it touches: its push (N).</summary>
+        Liquid,
+
+        /// <summary>A closed vessel's gas pressing its lid off it: the force (N).</summary>
+        Gas,
+
+        /// <summary>Two windings coupled through their fields: their mutual inductance (H).</summary>
+        Induction
     }
 
     /// <summary>[hf-cizge] One edge of the interaction graph: its two ends (object ids, "world" for the floor and the room), its kind, the operator that made it and its measure.</summary>
@@ -58,6 +67,7 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             InteractionKind.Cable => "A",
             InteractionKind.Heat => "W/K",
+            InteractionKind.Induction => "H",
             _ => "N"
         };
 

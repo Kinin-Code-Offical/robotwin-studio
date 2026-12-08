@@ -343,6 +343,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 var f = Vec3.UnitZ * (dp * Math.PI * hs.Radius * hs.Radius);
                 Scene.Wake(cover);   // a lid at rest on its pot feels its steam
                 cover.AddForceAtPoint(f, new Vec3(hs.Centre.X, hs.Centre.Y, hs.Top));
+                Act(IdOfBody(cover) ?? InteractionGraph.World, IdOfBody(hs.Vessel) ?? InteractionGraph.World, InteractionKind.Gas, PhysicsOperator.Lids, f.Length);   // [hf-cizge]
                 if (hs.Vessel is { IsStatic: false } vessel)
                 {
                     Scene.Wake(vessel);

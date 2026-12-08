@@ -142,6 +142,63 @@ namespace RobotTwin.CoreSim.Tests
             Assert.DoesNotContain(p.InteractionChanges, c => c.Kind == InteractionKind.Joint);   // the post's joint held all along
         }
 
+        /// <summary>
+        /// [hf-cizge] A liquid's and two windings' edges: 48 g of water poured into a glass presses it, once still, with its
+        /// weight (Archimedes at rest, the glass carrying the water); two 100-turn coils of 5 mm radius 50 mm apart on one axis are
+        /// coupled by about the dipole limit μ0·π·R⁴·N²/(2·d³) = 98.7 nH, and the edge holds the windings' own mutual inductance.
+        /// </summary>
+        [Fact]
+        public void LiquidAndCoupledWindingsAreEdgesWithTheirOwnersMeasures()
+        {
+            var lib = PartLibrary.Default;
+            var w = new WorldDocument();
+            var glass = w.AddBody("cylinder", 0.06, 0.06, 0.08, new WorldPose(), "PLA");
+            glass.MassKg = 0.3;
+            glass.Parameters["tube.wall"] = "0.003";
+            glass.Parameters["tube.bottom"] = "0.003";
+            var water = w.AddBody("box", 0.04, 0.04, 0.03, new WorldPose { Z = 0.004 }, "PLA");
+            water.Parameters["liquid"] = "water";
+            water.Parameters["liquid.spacing"] = "0.004";
+            WorldObject Winding(double x)
+            {
+                var c = w.AddComponent(lib, "coil", new WorldPose { X = x, Y = 0.5, Z = 0.05 });
+                c.IsStatic = true;
+                c.Parameters["turns"] = "100";
+                c.Parameters["diameter"] = "10";
+                c.Parameters["length"] = "4";
+                c.Pose.Pitch = 90;   // along x, the two on one axis
+                return c;
+            }
+
+            var c1 = Winding(0.3);
+            var c2 = Winding(0.35);
+            var wc = WorldCompiler.Compile(w, lib, c => 0.25);
+            var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, lib).GeometryOf, wc);
+            var pushes = new List<double>();
+            for (int i = 0; i < 1500; i++)
+            {
+                p.Advance(1e-3, null);
+                if (i >= 1000 && i % 10 == 0)
+                    pushes.Add(p.Graph().Edges.Where(e => e.Kind == InteractionKind.Liquid && (e.A == glass.Id || e.B == glass.Id)).Sum(e => e.Measure));
+            }
+
+            double weight = p.Liquids.Single().Body.TotalMass * 9.81, mean = pushes.Average();
+            var g = p.Graph();
+            var liquid = g.Edges.Where(e => e.Kind == InteractionKind.Liquid).ToList();
+            var coupling = g.Edges.Single(e => e.Kind == InteractionKind.Induction);
+            var device = wc.Compiled.DevicesOf(wc.ComponentRef(c1.Id)!).OfType<Analog.Devices.Coil>().Single();
+            double own = Math.Abs(device.Couplings.Single().M), dipole = 4e-7 * Math.PI * Math.PI * Math.Pow(0.005, 4) * 100 * 100 / (2 * Math.Pow(0.05, 3));
+            _out.WriteLine($"water {weight * 1000:F1} mN; its push on the glass {mean * 1000:F1} mN ({(mean / weight - 1) * 100:+0.0;-0.0} %); liquid edges: {string.Join(", ", liquid)}");
+            _out.WriteLine($"windings: {coupling}; their own M {own * 1e9:F2} nH, the dipole limit {dipole * 1e9:F2} nH");
+            Assert.All(liquid, e => Assert.Equal("liquids", e.Operator.Id));
+            Assert.InRange(mean, 0.95 * weight, 1.05 * weight);
+            Assert.Equal("induction", coupling.Operator.Id);
+            Assert.Equal("H", Interaction.UnitOf(coupling.Kind));
+            Assert.Equal(own, coupling.Measure, 15);
+            Assert.InRange(own, 0.9 * dipole, 1.1 * dipole);
+            Assert.Contains(new[] { c1.Id, c2.Id }, id => id == coupling.A);
+        }
+
         private static System.Text.Json.Nodes.JsonNode Call(Automation.ApiSession s, string method, string args = "{}")
         {
             var r = System.Text.Json.Nodes.JsonNode.Parse(s.Handle("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + method + "\",\"params\":" + args + "}")!)!.AsObject();

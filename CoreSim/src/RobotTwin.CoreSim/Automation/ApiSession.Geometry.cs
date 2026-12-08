@@ -119,7 +119,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["a"] = kv.Key.Item1, ["b"] = kv.Key.Item2, ["depth_m"] = J.N(kv.Value.Depth), ["point"] = J.V(kv.Value.At),
                 }).ToArray());
             });
-            Add("world.graph", "{contacts=true} → {nodes[{id, name, kind}], edges[{a, b, kind: joint|cable|contact|rope|heat|magnet, id?, detail?, measure?, unit?, operator?}]} — who acts on whom now: what is joined, wired, touching, roped, heat-linked and magnetically pulled, \"world\" for the floor and the room", p =>
+            Add("world.graph", "{contacts=true} → {nodes[{id, name, kind}], edges[{a, b, kind: joint|cable|contact|rope|heat|magnet|liquid|gas|induction, id?, detail?, measure?, unit?, operator?}]} — who acts on whom now: what is joined, wired, touching, roped, heat-linked, magnetically pulled, pressed by a liquid or a vessel's gas and coupled through a field, \"world\" for the floor and the room", p =>
             {
                 var w = WorldOnly("world.graph");
                 var nodes = new JsonArray(w.World.Objects.Select(o => (JsonNode)new JsonObject { ["id"] = o.Id, ["name"] = o.Name, ["kind"] = o.Kind.ToString().ToLowerInvariant() }).ToArray());

@@ -107,6 +107,8 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var (id, a, b) in _cableEnds)
                 if (!(_cables.Find(c => string.Equals(c.Cable.Id, id, StringComparison.OrdinalIgnoreCase)) is { } link && link.Rope.Broken)) Live(a, b, InteractionKind.Cable, PhysicsOperator.Cables);
             foreach (var e in _acts) Live(e.A, e.B, e.Kind, e.Operator);
+            foreach (var (a, b, _, _) in LiquidPushes()) Live(a, b, InteractionKind.Liquid, PhysicsOperator.Liquids);
+            foreach (var (a, b, _) in Couplings()) Live(a, b, InteractionKind.Induction, PhysicsOperator.Induction);
 
             if (record)
             {
@@ -173,10 +175,32 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (!n.Inner && n.GAmbient > 0) Add(n.Item.Object.Id, InteractionGraph.World, InteractionKind.Heat, PhysicsOperator.Thermal, n.GAmbient);
 
             foreach (var e in _acts) Add(e.A, e.B, e.Kind, e.Operator, e.Measure, e.Id);
+            foreach (var (a, b, force, _) in LiquidPushes()) Add(a, b, InteractionKind.Liquid, PhysicsOperator.Liquids, force);
+            foreach (var (a, b, m) in Couplings()) Add(a, b, InteractionKind.Induction, PhysicsOperator.Induction, m);
 
             var edges = new List<Interaction>(order.Count);
             foreach (var k in order) edges.Add(new Interaction(k.Item1, k.Item2, k.Item3, k.Item4, sums[k], k.Item5));
             return new InteractionGraph(nodes, edges);
+        }
+
+        /// <summary>Each liquid's last push on each part it touched: the liquid's object, the part's, the force (N) and the part's body.</summary>
+        private IEnumerable<(string Liquid, string Part, double Force, SceneBody Body)> LiquidPushes()
+        {
+            foreach (var l in _liquids)
+                foreach (var kv in l.Body.LastForces)
+                    if (IdOfBody(kv.Key) is { } part) yield return (l.Object.Id, part, kv.Value.Length, kv.Key);
+        }
+
+        /// <summary>Each pair of coupled windings once: their objects and their mutual inductance's size (H).</summary>
+        private IEnumerable<(string A, string B, double M)> Couplings()
+        {
+            if (_coils == null || _coils.Count < 2) yield break;
+            for (int i = 0; i < _coils.Count; i++)
+                foreach (var (other, m) in _coils[i].Device.Couplings)
+                {
+                    int j = _coils.FindIndex(c => ReferenceEquals(c.Device, other));
+                    if (j > i && m != 0) yield return (_coils[i].Item.Object.Id, _coils[j].Item.Object.Id, Math.Abs(m));
+                }
         }
 
         /// <summary>The object a body is part of; <see cref="InteractionGraph.World"/> for none (the floor, the world); null for a body of no object.</summary>
