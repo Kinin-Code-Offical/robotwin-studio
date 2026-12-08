@@ -6003,7 +6003,7 @@ asamalar:
   surum: '0.15'
   ad: 'Genel fizik ve hibrit motor'
   hedef: 'Her mekanizmaya ayrı kod yazmadan, temel fiziksel kurallardan çalışan genel bir fizik motoru: ortak fiziksel nesne, operatör kütüphanesi, dinamik etkileşim grafiği ve elle yazılmış sıranın yerine matematiksel fizik derleyicisi; yapay zekâ bu iskelete görünmez biçimde takılır (ara durumlar, öğrenilmiş düzeltme, bağlantı modeli, render''ın organizasyonu), sayıları ve doğrulamayı klasik çözücüler yapar (docs/gelistirici/tasarim/hibrit-fizik.md).'
-  bitti_olcutu: 'Dış raporun doğrulanan hataları kapandı; kendi çizilen evolvent dişliler, fiziksel ipli Atwood makinesi, kutuplu mıknatıslar ve ayrı bobinler arasında indüksiyon özel kodsuz çalışıyor ve kıyas kataloğunda analitik sonuçlarıyla; dünya adımı derleyicinin kurduğu planla, altın izler değişmeden koşuyor; mekanik ve ısıl ilk prototipte ilk modeller bağımsız kıyasla ölçülmüş kazanç veriyor. 0.14''ten taşınanlarla: karışmayan iki sıvı ve çarpılan bir FDM baskı doğrulama sayfalarında ölçümle karşılaştırılmış.'
+  bitti_olcutu: 'Dış raporun doğrulanan hataları kapandı; kendi çizilen evolvent dişliler, fiziksel ipli Atwood makinesi, kutuplu mıknatıslar ve ayrı bobinler arasında indüksiyon özel kodsuz çalışıyor ve kıyas kataloğunda analitik sonuçlarıyla; dünya adımı derleyicinin kurduğu planla, altın izler değişmeden koşuyor; mekanik ve ısıl ilk prototipte ilk modeller bağımsız kıyasla ölçülmüş kazanç veriyor.'
   maddeler:
   - id: dr-hassasiyet
     baslik: 'API sayılarının tam hassasiyeti'
@@ -6196,6 +6196,74 @@ asamalar:
     oncelik: P1
     kim: Ana oturum
     durum: yapilacak
+- id: s016
+  surum: '0.16'
+  ad: 'Paylaşım, işbirliği ve fizik genişlemeleri'
+  hedef: 'Bir proje, bir koşu ve raporu tek bağlantıyla paylaşılır; başkası uygulamayı kurmadan tarayıcıda açıp oynatır ve yorum bırakır. 0.14''ten kalan fizik ve performans genişlemeleri (sıvı, FEM, kırılma, kompozit, akış, 3B yazıcı, toprak, çekirdek ve süreç ayrımı) de burada.'
+  bitti_olcutu: 'Bir kullanıcı bir koşuyu paylaşıyor; başka bir kullanıcı uygulamayı kurmadan tarayıcıda oynatıyor, grafiklerine bakıyor ve bir ana yorum bırakıyor. 0.14''ten taşınanlarla (8 Aralık''ta 0.15''ten): karışmayan iki sıvı ve çarpılan bir FDM baskı doğrulama sayfalarında ölçümle karşılaştırılmış.'
+  maddeler:
+  - id: web-oynatici
+    baslik: 'Kaydın tarayıcıda oynatılması'
+    ayrinti: 'Bir koşunun kaydı tarayıcıda 3B oynatılır (glTF sahne ve kanallar): zaman çubuğu, grafikler, olaylar ve rapor aynı sayfada; uygulama ya da sunucu gerekmez.'
+    alan: Paylaşım
+    oncelik: P1
+    kim: Ana oturum
+    durum: yapilacak
+  - id: paylasim-paket
+    baslik: 'Tek dosyalık paylaşım paketi'
+    ayrinti: 'Proje, kayıt, rapor ve video tek bir dosyada, sürümü ve sağlamasıyla; açıldığında aynı koşu aynı tohumla yeniden üretilebilir.'
+    alan: Paylaşım
+    oncelik: P1
+    kim: Ana oturum
+    durum: yapilacak
+  - id: yorum
+    baslik: 'Nesneye ve zamana bağlı yorumlar'
+    ayrinti: 'Bir nesneye, bir ana ya da bir grafiğin bir noktasına yorum bırakılır; yorumlar pakette taşınır, uygulamada ve tarayıcıda görünür.'
+    alan: Paylaşım
+    oncelik: P2
+    kim: Ana oturum
+    durum: yapilacak
+  - id: surum-gecmisi
+    baslik: 'Proje sürüm geçmişi'
+    ayrinti: 'Projenin kaydedilmiş sürümleri ve aralarındaki fark (parçalar, bağlantılar, parametreler, yazılım) görülür, bir sürüme dönülür (d16-9 ile).'
+    alan: Paylaşım
+    oncelik: P2
+    kim: Ana oturum
+    durum: yapilacak
+  - id: ornek-galeri
+    baslik: 'Örnek galerisi'
+    ayrinti: 'Hazır dünyalar ve projeler önizlemeleri, açıklamaları ve beklenen sonuçlarıyla bir galeride; indirilip çevrimdışı açılır, katkılar inceleme ile eklenir.'
+    alan: Paylaşım
+    oncelik: P2
+    kim: Ana oturum
+    durum: yapilacak
+  - id: ozel-sensor-api
+    baslik: 'Özel sensör ve eyleyici geliştirme APIsi'
+    ayrinti: 'Kullanıcının kendi sensörünü ve eyleyicisini (modeli, pinleri, 3B görünüşü) eklenti olarak yazması.'
+    alan: Paylaşım
+    oncelik: P2
+    durum: yapilacak
+    kim: Test ve API oturumu
+    dis: 'H F.25'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
+  - id: proje-dogrulama
+    baslik: 'Gönderilen projelerin otomatik doğrulanması'
+    ayrinti: 'Paylaşılan bir proje açılmadan önce açılabilirliği, eksik parçaları ve güvenliği denetlenir.'
+    alan: Paylaşım
+    oncelik: P2
+    durum: yapilacak
+    kim: Test ve API oturumu
+    dis: 'H F.25'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
+  - id: ozel-cozucu
+    baslik: 'Özel fizik çözücüsü bağlama'
+    ayrinti: 'Kullanıcının kendi çözücüsünü enerji defteri ve zaman adımıyla uyumlu biçimde bağlaması.'
+    alan: Paylaşım
+    oncelik: P3
+    durum: yapilacak
+    kim: Fizik oturumu
+    dis: 'H F.25'
+    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
   - id: sivi-yuzey-2
     baslik: 'Yüzey geriliminin ayarı ve doğrulaması'
     ayrinti: 'DFSPH ile Akinci yüzey geriliminde γ''nın σ''ya ayarı, kipin gürültüye karışmaması, varsayılan yapılması; Rayleigh damla salınımı ve Jurin kılcal yükselmesiyle doğrulama.'
@@ -6387,74 +6455,6 @@ asamalar:
     kim: Fizik oturumu
     durum: yapilacak
     not: '0.20''den 5 Aralık''ta 0.14''e alındı. 0.14''ten taşındı (7 Aralık): başlanmadı.'
-- id: s016
-  surum: '0.16'
-  ad: 'Paylaşım ve işbirliği'
-  hedef: 'Bir proje, bir koşu ve raporu tek bağlantıyla paylaşılır; başkası uygulamayı kurmadan tarayıcıda açıp oynatır ve yorum bırakır.'
-  bitti_olcutu: 'Bir kullanıcı bir koşuyu paylaşıyor; başka bir kullanıcı uygulamayı kurmadan tarayıcıda oynatıyor, grafiklerine bakıyor ve bir ana yorum bırakıyor.'
-  maddeler:
-  - id: web-oynatici
-    baslik: 'Kaydın tarayıcıda oynatılması'
-    ayrinti: 'Bir koşunun kaydı tarayıcıda 3B oynatılır (glTF sahne ve kanallar): zaman çubuğu, grafikler, olaylar ve rapor aynı sayfada; uygulama ya da sunucu gerekmez.'
-    alan: Paylaşım
-    oncelik: P1
-    kim: Ana oturum
-    durum: yapilacak
-  - id: paylasim-paket
-    baslik: 'Tek dosyalık paylaşım paketi'
-    ayrinti: 'Proje, kayıt, rapor ve video tek bir dosyada, sürümü ve sağlamasıyla; açıldığında aynı koşu aynı tohumla yeniden üretilebilir.'
-    alan: Paylaşım
-    oncelik: P1
-    kim: Ana oturum
-    durum: yapilacak
-  - id: yorum
-    baslik: 'Nesneye ve zamana bağlı yorumlar'
-    ayrinti: 'Bir nesneye, bir ana ya da bir grafiğin bir noktasına yorum bırakılır; yorumlar pakette taşınır, uygulamada ve tarayıcıda görünür.'
-    alan: Paylaşım
-    oncelik: P2
-    kim: Ana oturum
-    durum: yapilacak
-  - id: surum-gecmisi
-    baslik: 'Proje sürüm geçmişi'
-    ayrinti: 'Projenin kaydedilmiş sürümleri ve aralarındaki fark (parçalar, bağlantılar, parametreler, yazılım) görülür, bir sürüme dönülür (d16-9 ile).'
-    alan: Paylaşım
-    oncelik: P2
-    kim: Ana oturum
-    durum: yapilacak
-  - id: ornek-galeri
-    baslik: 'Örnek galerisi'
-    ayrinti: 'Hazır dünyalar ve projeler önizlemeleri, açıklamaları ve beklenen sonuçlarıyla bir galeride; indirilip çevrimdışı açılır, katkılar inceleme ile eklenir.'
-    alan: Paylaşım
-    oncelik: P2
-    kim: Ana oturum
-    durum: yapilacak
-  - id: ozel-sensor-api
-    baslik: 'Özel sensör ve eyleyici geliştirme APIsi'
-    ayrinti: 'Kullanıcının kendi sensörünü ve eyleyicisini (modeli, pinleri, 3B görünüşü) eklenti olarak yazması.'
-    alan: Paylaşım
-    oncelik: P2
-    durum: yapilacak
-    kim: Test ve API oturumu
-    dis: 'H F.25'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: proje-dogrulama
-    baslik: 'Gönderilen projelerin otomatik doğrulanması'
-    ayrinti: 'Paylaşılan bir proje açılmadan önce açılabilirliği, eksik parçaları ve güvenliği denetlenir.'
-    alan: Paylaşım
-    oncelik: P2
-    durum: yapilacak
-    kim: Test ve API oturumu
-    dis: 'H F.25'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
-  - id: ozel-cozucu
-    baslik: 'Özel fizik çözücüsü bağlama'
-    ayrinti: 'Kullanıcının kendi çözücüsünü enerji defteri ve zaman adımıyla uyumlu biçimde bağlaması.'
-    alan: Paylaşım
-    oncelik: P3
-    durum: yapilacak
-    kim: Fizik oturumu
-    dis: 'H F.25'
-    not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'
 - id: s017
   surum: '0.17'
   ad: 'RP2040 yonga emülatörü'

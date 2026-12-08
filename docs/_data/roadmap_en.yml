@@ -37,11 +37,11 @@ phases:
   s015:
     name: "General physics and a hybrid engine"
     goal: "A general physics engine that runs mechanisms from basic physical rules without code written for each: a shared physical object, an operator library, a dynamic interaction graph and a mathematical physics compiler in place of the hand-written step order; learned models fit invisibly into this frame (intermediate states, learned correction, connection model, organising the render), while classical solvers compute and check the numbers (docs/gelistirici/tasarim/hibrit-fizik.md)."
-    exit: "The external review's confirmed bugs are closed; hand-drawn involute gears, an Atwood machine on a physical rope, magnets that attract and repel by their poles and induction between separate coils work without special code and are in the benchmark catalogue with their analytic results; the world steps by the compiler's plan with the golden traces unchanged; in the first prototype (mechanics and heat) the first models show a gain measured against an independent benchmark. With what moved from 0.14: two immiscible liquids and a warped FDM print are compared with measurements on the validation pages."
+    exit: "The external review's confirmed bugs are closed; hand-drawn involute gears, an Atwood machine on a physical rope, magnets that attract and repel by their poles and induction between separate coils work without special code and are in the benchmark catalogue with their analytic results; the world steps by the compiler's plan with the golden traces unchanged; in the first prototype (mechanics and heat) the first models show a gain measured against an independent benchmark."
   s016:
-    name: "Sharing and collaboration"
-    goal: "A project, a run and its report are shared with one link; someone else opens and plays it in a browser without installing the app and leaves comments."
-    exit: "A user shares a run; another plays it in a browser without installing the app, looks at its plots and leaves a comment on a moment."
+    name: "Sharing, collaboration and physics extensions"
+    goal: "A project, a run and its report are shared with one link; someone else opens and plays it in a browser without installing the app and leaves comments. The physics and performance extensions left from 0.14 (liquids, FEM, fracture, composites, flow, the 3D printer, soil, cores and processes) are here too."
+    exit: "A user shares a run; another plays it in a browser without installing the app, looks at its plots and leaves a comment on a moment. With what moved from 0.14 (from 0.15 on 8 December): two immiscible liquids and a warped FDM print are compared with measurements on the validation pages."
   s017:
     name: "RP2040 chip emulator"
     goal: "Raspberry Pi Pico and Pico W simulated at instruction level with their compiled firmware: Arduino-Pico and Pico SDK sketches unchanged, with two cores, PIO, DMA and USB. Today's fast model stays; the board's setting picks which one runs, as on the ESP32."
