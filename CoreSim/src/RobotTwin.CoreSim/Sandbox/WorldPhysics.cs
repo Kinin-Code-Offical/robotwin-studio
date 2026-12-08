@@ -810,6 +810,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 StepConstantForces();   // [cforce] constant pushes and twists
                 TakeForces("sabit kuvvet", EnergyAccount.Room);
                 StepMagnets(false);   // [cf-manyetik] the magnets pull the steel in front of their faces (their field's energy)
+                StepMagnetPairs();   // [dr-miknatis-kutup] and push and pull each other by their poles
                 TakeForces("mıknatıs", EnergyAccount.Elastic);
                 StepMagnets(true);   // [cf-manyetik] the coils pull with their current (the circuit's energy)
                 TakeForces("bobin", EnergyAccount.Electrical);

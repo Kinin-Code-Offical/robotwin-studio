@@ -36,12 +36,32 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         private sealed class PatchWork
         {
-            public readonly double[] K = new double[MaxPatch * MaxPatch], V = new double[MaxPatch * MaxPatch], Full = new double[MaxPatch * MaxPatch];
-            public readonly double[] Rhs = new double[MaxPatch], X = new double[MaxPatch], Eig = new double[MaxPatch];
-            public readonly double[] Ms = new double[MaxPatch], Isc = new double[MaxPatch];
-            public readonly double[] Acc = new double[MaxPatch], Next = new double[MaxPatch], B = new double[MaxPatch];
-            public readonly bool[] On = new bool[MaxPatch];
-            public readonly int[] Map = new int[MaxPatch];
+            /// <summary>[dr-kutle-orani] Most rows, and the stride of its matrices (a patch's, a contact stack's).</summary>
+            public readonly int S;
+            public readonly double[] K, V, Full;
+            public readonly double[] Rhs, X, Eig;
+            public readonly double[] Ms, Isc;
+            public readonly double[] Acc, Next, B;
+            public readonly bool[] On;
+            public readonly int[] Map;
+
+            public PatchWork(int size)
+            {
+                S = size;
+                K = new double[size * size];
+                V = new double[size * size];
+                Full = new double[size * size];
+                Rhs = new double[size];
+                X = new double[size];
+                Eig = new double[size];
+                Ms = new double[size];
+                Isc = new double[size];
+                Acc = new double[size];
+                Next = new double[size];
+                B = new double[size];
+                On = new bool[size];
+                Map = new int[size];
+            }
         }
 
         [ThreadStatic] private static PatchWork? _patchWork;
@@ -56,7 +76,14 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             public int N, First;
             public bool Flat, Ok, Ready;
-            public readonly double[] Full = new double[MaxPatch * MaxPatch], V = new double[MaxPatch * MaxPatch], Eig = new double[MaxPatch];
+            public readonly double[] Full, V, Eig;
+
+            public PatchCache(int size = MaxPatch)
+            {
+                Full = new double[size * size];
+                V = new double[size * size];
+                Eig = new double[size];
+            }
         }
 
         private PatchCache[] _patchPool = Array.Empty<PatchCache>();
@@ -125,7 +152,7 @@ namespace RobotTwin.CoreSim.Mechanics
             return pc.N == n ? pc : null;
         }
 
-        private static PatchWork Work => _patchWork ??= new PatchWork();
+        private static PatchWork Work => _patchWork ??= new PatchWork(MaxPatch);
 
         /// <summary>How many contacts from <paramref name="t"/> on are one patch: the same pair of solver bodies, no tread among them.</summary>
         private int PatchRun(int t, int end, int[]? index)
@@ -306,9 +333,9 @@ namespace RobotTwin.CoreSim.Mechanics
                     int qa = w.Map[a];
                     double r = w.Rhs[qa];
                     for (int j = 0; j < n; j++)
-                        if (!w.On[j]) r += w.Full[qa * MaxPatch + j] * w.Acc[j];   // a released point's impulse undone
+                        if (!w.On[j]) r += w.Full[qa * w.S + j] * w.Acc[j];   // a released point's impulse undone
                     w.B[a] = r;
-                    for (int b = 0; b < m; b++) w.K[a * MaxPatch + b] = w.Full[qa * MaxPatch + w.Map[b]];
+                    for (int b = 0; b < m; b++) w.K[a * w.S + b] = w.Full[qa * w.S + w.Map[b]];
                 }
 
                 // all the points on: the substep's eigenvectors of K, worked out once (the same arithmetic as PseudoSolve)
@@ -319,7 +346,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 for (int a = 0; a < m; a++)
                 {
                     int qa = w.Map[a];
-                    double kk = w.Full[qa * MaxPatch + qa];
+                    double kk = w.Full[qa * w.S + qa];
                     if (kk > 0) alone += Math.Abs(w.B[a]) / kk;
                 }
 
@@ -402,12 +429,18 @@ namespace RobotTwin.CoreSim.Mechanics
         /// x = K⁺·rhs for the patch's n × n K (in <c>K</c>, worked on in place) (symmetric, positive semi-definite): Jacobi's eigenvalue method, the directions
         /// with eigenvalues under 10⁻⁶ of the largest left out (the least-norm, least-squares solution).
         /// </summary>
-        private static bool PseudoSolve(PatchWork w, int n, double[] rhs)
+        private static bool PseudoSolve(PatchWork w, int n, double[] rhs, double cutoff = PatchCutoff)
         {
             for (int i = 0; i < n; i++)
                 if (!double.IsFinite(rhs[i])) return false;   // a body of no mass, a speed gone wrong: point by point
-            return Decompose(w, n) && Apply(w, n, rhs, w.V, w.Eig);
+            return Decompose(w, n) && Apply(w, n, rhs, w.V, w.Eig, cutoff);
         }
+
+        /// <summary>
+        /// A patch's eigenvalues under this share of its largest are its rank's lack (four coplanar points hold three
+        /// directions), left out of the pseudo-inverse.
+        /// </summary>
+        private const double PatchCutoff = 1e-6;
 
         /// <summary>K's eigenvectors (columns of <c>V</c>) and eigenvalues (<c>Eig</c>) by Jacobi's method, <c>K</c> worked on in place; false when K is not finite.</summary>
         private static bool Decompose(PatchWork w, int n)
@@ -418,8 +451,8 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 for (int j = 0; j < n; j++)
                 {
-                    if (!double.IsFinite(a[i * MaxPatch + j])) return false;
-                    v[i * MaxPatch + j] = i == j ? 1 : 0;
+                    if (!double.IsFinite(a[i * w.S + j])) return false;
+                    v[i * w.S + j] = i == j ? 1 : 0;
                 }
             }
             for (int sweep = 0; sweep < 30; sweep++)
@@ -427,50 +460,50 @@ namespace RobotTwin.CoreSim.Mechanics
                 double off = 0;
                 for (int i = 0; i < n; i++)
                     for (int j = i + 1; j < n; j++)
-                        off += a[i * MaxPatch + j] * a[i * MaxPatch + j];
+                        off += a[i * w.S + j] * a[i * w.S + j];
                 if (off < 1e-30) break;
                 for (int p = 0; p < n; p++)
                     for (int q = p + 1; q < n; q++)
                     {
-                        double apq = a[p * MaxPatch + q];
+                        double apq = a[p * w.S + q];
                         if (Math.Abs(apq) < 1e-300) continue;
-                        double app = a[p * MaxPatch + p], aqq = a[q * MaxPatch + q];
+                        double app = a[p * w.S + p], aqq = a[q * w.S + q];
                         double theta = (aqq - app) / (2 * apq);
                         double tt = theta == 0 ? 1 : (theta > 0 ? 1 : -1) / (Math.Abs(theta) + Math.Sqrt(theta * theta + 1));
                         if (!double.IsFinite(tt)) return false;
                         double cs = 1 / Math.Sqrt(tt * tt + 1), sn = tt * cs;
                         for (int k = 0; k < n; k++)
                         {
-                            double akp = a[k * MaxPatch + p], akq = a[k * MaxPatch + q];
-                            a[k * MaxPatch + p] = cs * akp - sn * akq;
-                            a[k * MaxPatch + q] = sn * akp + cs * akq;
+                            double akp = a[k * w.S + p], akq = a[k * w.S + q];
+                            a[k * w.S + p] = cs * akp - sn * akq;
+                            a[k * w.S + q] = sn * akp + cs * akq;
                         }
 
                         for (int k = 0; k < n; k++)
                         {
-                            double apk = a[p * MaxPatch + k], aqk = a[q * MaxPatch + k];
-                            a[p * MaxPatch + k] = cs * apk - sn * aqk;
-                            a[q * MaxPatch + k] = sn * apk + cs * aqk;
+                            double apk = a[p * w.S + k], aqk = a[q * w.S + k];
+                            a[p * w.S + k] = cs * apk - sn * aqk;
+                            a[q * w.S + k] = sn * apk + cs * aqk;
                         }
 
                         for (int k = 0; k < n; k++)
                         {
-                            double vkp = v[k * MaxPatch + p], vkq = v[k * MaxPatch + q];
-                            v[k * MaxPatch + p] = cs * vkp - sn * vkq;
-                            v[k * MaxPatch + q] = sn * vkp + cs * vkq;
+                            double vkp = v[k * w.S + p], vkq = v[k * w.S + q];
+                            v[k * w.S + p] = cs * vkp - sn * vkq;
+                            v[k * w.S + q] = sn * vkp + cs * vkq;
                         }
                     }
             }
 
-            for (int i = 0; i < n; i++) w.Eig[i] = a[i * MaxPatch + i];
+            for (int i = 0; i < n; i++) w.Eig[i] = a[i * w.S + i];
             return true;
         }
 
         /// <summary>
         /// x = K⁺·rhs into <c>X</c> from K's eigenvectors <paramref name="v"/> and eigenvalues <paramref name="eig"/>, the
-        /// directions with eigenvalues under 10⁻⁶ of the largest left out; false when they could not be read or rhs is not finite.
+        /// directions with eigenvalues under <paramref name="cutoff"/> of the largest left out; false when they could not be read or rhs is not finite.
         /// </summary>
-        private static bool Apply(PatchWork w, int n, double[] rhs, double[]? v, double[] eig)
+        private static bool Apply(PatchWork w, int n, double[] rhs, double[]? v, double[] eig, double cutoff = PatchCutoff)
         {
             if (v == null) return false;
             for (int i = 0; i < n; i++)
@@ -482,11 +515,11 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int k = 0; k < n; k++)
             {
                 double mu = eig[k];
-                if (!(mu > 1e-6 * largest)) continue;
+                if (!(mu > cutoff * largest)) continue;
                 double dot = 0;
-                for (int i = 0; i < n; i++) dot += v[i * MaxPatch + k] * rhs[i];
+                for (int i = 0; i < n; i++) dot += v[i * w.S + k] * rhs[i];
                 double f = dot / mu;
-                for (int i = 0; i < n; i++) w.X[i] += f * v[i * MaxPatch + k];
+                for (int i = 0; i < n; i++) w.X[i] += f * v[i * w.S + k];
             }
 
             return true;

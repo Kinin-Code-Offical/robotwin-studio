@@ -1117,6 +1117,7 @@ namespace RobotTwin.CoreSim.Mechanics
             Soft(Math.Min(JointHertz * _clock, 0.25 / h), JointDampingRatio, h, out double jBias, out double jMass, out double jImp);
 
             PreparePatches();   // [perf] each flat patch's system once for the substep (Mechanics/PhysicsScene.Patches.cs)
+            PrepareStacks();   // [dr-kutle-orani] the contacts round a light body under a heavy one: one system (Mechanics/PhysicsScene.ContactStacks.cs)
             BuildIslands();   // [islands] Mechanics/PhysicsScene.Islands.cs
             BuildJointChains();   // [d2-1] joints held together through their bodies: one system each (Mechanics/PhysicsScene.JointChains.cs)
             _pass = (h, cBias, cMass, cImp, jBias, jMass, jImp);
@@ -2055,9 +2056,38 @@ namespace RobotTwin.CoreSim.Mechanics
             var (cf, ct, ci) = IslandRange(k, _contactCount, _islContactStart, _islContactIndex);
             for (int t = cf; t < ct; t++)
             {
+                if (_stackCount > 0)
+                {
+                    // [dr-kutle-orani] a stack's normals and then its friction all together at the first of its points a pass
+                    // meets, each point's rolling and spin at its turn (Mechanics/PhysicsScene.ContactStacks.cs)
+                    int idx = ci == null ? t : ci[t];
+                    int sk = _stackOf[idx];
+                    if (sk >= 0)
+                    {
+                        var st = _stackPool[sk];
+                        if (st.Left == 0)
+                        {
+                            SolveStack(st, useBias, biasRate, invH, relax);
+                            st.Left = st.N;
+                        }
+
+                        st.Left--;
+                        RollAndSpin(ref _contacts[idx]);   // a stack's points have no squeeze film
+                        continue;
+                    }
+                }
+
                 // [symmetric] a patch's normals together, then each point's friction (Mechanics/PhysicsScene.Patches.cs); a
                 // patch the block solve leaves, point by point as before
                 int run = PatchesTogether ? PatchRun(t, ct, ci) : 1;
+                if (_stackCount > 0)
+                    for (int q = 1; q < run; q++)
+                        if (_stackOf[ci == null ? t + q : ci[t + q]] >= 0)
+                        {
+                            run = q;
+                            break;
+                        }
+
                 if (run >= 2 && SolvePatchNormals(t, run, ci, useBias, biasRate, massScale, impulseScale, invH, relax))
                     for (int q = 0; q < run; q++) ContactFriction(ref _contacts[ci == null ? t + q : ci[t + q]]);
                 else
@@ -2068,6 +2098,13 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>One contact point's normal, friction, rolling and spin, on its own.</summary>
         private void SolvePoint(ref Contact c, bool useBias, double biasRate, double massScale, double impulseScale, double invH, bool relax)
+        {
+            SolvePointNormal(ref c, useBias, biasRate, massScale, impulseScale, invH, relax);
+            ContactFriction(ref c);
+        }
+
+        /// <summary>One contact point's normal on its own.</summary>
+        private void SolvePointNormal(ref Contact c, bool useBias, double biasRate, double massScale, double impulseScale, double invH, bool relax)
         {
             {
                 // Separation, updated by the position step for the relax pass.
@@ -2106,14 +2143,19 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (pn > c.MaxPn) c.MaxPn = pn;
                 if (lambda != 0) ApplyImpulse(c.SA, c.SB, c.RA, c.RB, c.N * lambda);
             }
-
-            ContactFriction(ref c);
         }
 
         /// <summary>A contact point's friction (its cone), rolling resistance and spin, against its normal load so far.</summary>
         private void ContactFriction(ref Contact c)
         {
             if (c.Film > 0) SolveFilm(ref _films[c.Film - 1]);   // [f-sikisma-filmi]
+            ConeFriction(ref c);
+            RollAndSpin(ref c);
+        }
+
+        /// <summary>A contact point's sliding friction (its cone), against its normal load so far.</summary>
+        private void ConeFriction(ref Contact c)
+        {
             {
                 // Friction (cone).
                 if (c.Mu > 0)
@@ -2134,7 +2176,13 @@ namespace RobotTwin.CoreSim.Mechanics
                     c.Pt2 = l2;
                     if (d1 != 0 || d2 != 0) ApplyImpulse(c.SA, c.SB, c.RA, c.RB, c.T1 * d1 + c.T2 * d2);
                 }
+            }
+        }
 
+        /// <summary>A contact point's rolling resistance and spin friction.</summary>
+        private void RollAndSpin(ref Contact c)
+        {
+            {
                 // Rolling resistance: bounded torque against relative rolling.
                 if (c.Rolling)
                 {

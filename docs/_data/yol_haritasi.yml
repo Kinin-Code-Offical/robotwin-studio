@@ -6055,7 +6055,8 @@ asamalar:
     alan: Fizik
     oncelik: P1
     kim: Ana oturum
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-08
   - id: dr-bobin-induksiyon
     baslik: 'Ayrı bobinler arasında geometriden indüksiyon'
     ayrinti: 'Hazır transformatör olmadan iki hava çekirdekli bobinde ikincil gerilim sıfır kalıyor. Karşılıklı endüktans konum ve yönelimden (Neumann); Faraday ve Lenz denetimleri.'
@@ -6069,7 +6070,8 @@ asamalar:
     alan: Fizik
     oncelik: P1
     kim: Ana oturum
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-08
   - id: dr-zincir
     baslik: 'Çok eklemli zincirin kararlılığı'
     ayrinti: 'Makaradan geçen 34 parçalı zincirde 30–40 ms içinde geçersiz durum. Uzun eklem zincirleri kararlı.'

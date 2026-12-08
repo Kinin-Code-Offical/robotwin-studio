@@ -13,8 +13,9 @@ namespace RobotTwin.CoreSim.Sandbox
     /// (a copper resistance in the circuit) × turns through their magnetic circuit (<see cref="Magnetics.CoilCircuit"/>),
     /// from their +Z face only. What is pulled is every steel part in front of a pulling face: along the face's axis, at
     /// the steel's nearest point, as strongly as its gap says and less as the steel sits off the pole; the magnet or the
-    /// coil is pulled back as much (a free magnet jumps to the steel). Limits: two magnets meet as magnet and steel (they
-    /// attract, never repel); the coil's inductance and the plunger's back-EMF are the induction's (Sandbox/WorldPhysics.Induction.cs).
+    /// coil is pulled back as much (a free magnet jumps to the steel). [dr-miknatis-kutup] Two magnets meet by their poles
+    /// (<see cref="StepMagnetPairs"/>); the coil's inductance and the plunger's back-EMF are the induction's
+    /// (Sandbox/WorldPhysics.Induction.cs).
     /// </summary>
     public sealed partial class WorldPhysics
     {
@@ -206,6 +207,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     foreach (var t in _steel)
                     {
                         if (ReferenceEquals(t, m.Item) || t.Body.IsStatic && src.IsStatic) continue;
+                        if (m.Permanent && t.Object.Parameters.ContainsKey(MagnetKey)) continue;   // [dr-miknatis-kutup] by their poles
                         var tb = t.Body;
                         if ((tb.Position - centre).Length - tb.Shape.BoundingRadius > reach) continue;
                         var pts = WorldPoints(tb);
@@ -237,6 +239,91 @@ namespace RobotTwin.CoreSim.Sandbox
                     }
                 }
             }
+        }
+
+        /// <summary>Magnets farther apart than this many times their larger size do not push each other (10⁻⁶ of their touching force).</summary>
+        private const double MagnetPairReach = 40;
+
+        /// <summary>
+        /// [dr-miknatis-kutup] The magnets push and pull each other by their poles: each one's magnetisation in the other's
+        /// exact field (Mechanics/MagneticField.MagnetOnMagnet), alike poles repelling, unlike attracting, each turned towards
+        /// the other's field, and each taking back what it gives (the force, and the torque with the force's moment). Two
+        /// magnets met as a magnet and steel do, always attracting. As steel is, a magnet snapping to another is held to
+        /// what closes their gap in the step.
+        /// </summary>
+        private void StepMagnetPairs()
+        {
+            if (_fieldSources == null) return;
+            for (int i = 0; i < _fieldSources.Count; i++)
+            {
+                var a = _fieldSources[i];
+                if (!a.Permanent || Frame(a) is not { } fa) continue;
+                for (int j = i + 1; j < _fieldSources.Count; j++)
+                {
+                    var b = _fieldSources[j];
+                    if (!b.Permanent || Frame(b) is not { } fb) continue;
+                    var ab = a.Item.Body;
+                    var bb = b.Item.Body;
+                    if (ab.IsStatic && bb.IsStatic || ReferenceEquals(ab, bb)) continue;
+                    var apart = fb.Centre - fa.Centre;
+                    double size = 2 * Math.Max(Math.Max(a.FieldRadius, a.FieldHalf), Math.Max(b.FieldRadius, b.FieldHalf));
+                    if (apart.Length > MagnetPairReach * size) continue;
+                    var (f, t) = MagneticField.MagnetOnMagnet(fa.Centre, fa.Axis, a.FieldRadius, a.FieldHalf, a.Br, fb.Centre, fb.Axis, b.FieldRadius, b.FieldHalf, b.Br);
+                    if (!(double.IsFinite(f.X) && double.IsFinite(f.Y) && double.IsFinite(f.Z) && double.IsFinite(t.X) && double.IsFinite(t.Y) && double.IsFinite(t.Z))) continue;
+
+                    // the pull across their gap held to what closes it in this step (and a hair more)
+                    var pa = WorldPoints(ab);
+                    var pb = WorldPoints(bb);
+                    if (pa.Count > 0 && pb.Count > 0)
+                    {
+                        var gap = ConvexDistance.Between(pa, pb);
+                        var across = gap.OnB - gap.OnA;
+                        var n = across.Length > 1e-12 ? across / across.Length : apart.Normalized();
+                        double pull = -f.Dot(n);
+                        if (pull > 0)
+                        {
+                            // [dr-miknatis-kutup] parting, the room grows: a pull held to the gap as they parted let a pair
+                            // that had snapped together fly apart, as fast as it met
+                            double closing = -(bb.PointVelocity(gap.OnB) - ab.PointVelocity(gap.OnA)).Dot(n);
+                            double mass = ab.IsStatic ? bb.Mass : bb.IsStatic ? ab.Mass : ab.Mass * bb.Mass / Math.Max(1e-12, ab.Mass + bb.Mass);
+                            double room = Math.Max(0, gap.Distance) + 2e-4 - closing * Step;
+                            double most = Math.Max(0, 2 * mass * room / (Step * Step));
+                            if (pull > most) f += n * (pull - most);
+                        }
+                    }
+
+                    var ta = -t - apart.Cross(f);
+                    if (!bb.IsStatic)
+                    {
+                        bb.AddForce(f);
+                        bb.AddTorque(HeldTurn(bb, t, fb.Axis, MagneticField.Solenoid(fa.Centre, fa.Axis, a.FieldRadius, a.FieldHalf, a.Br / MagneticField.Mu0, fb.Centre)));
+                    }
+
+                    if (!ab.IsStatic)
+                    {
+                        ab.AddForce(-f);
+                        ab.AddTorque(HeldTurn(ab, ta, fa.Axis, MagneticField.Solenoid(fb.Centre, fb.Axis, b.FieldRadius, b.FieldHalf, b.Br / MagneticField.Mu0, fa.Centre)));
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// [dr-miknatis-kutup] A magnet's twist held to what turns it, in the step, as far as it is off the other's field (and
+        /// a hair more), as a pull is held to its gap: two small magnets touching swing about their line-up a few thousand
+        /// times a second, faster than the step can follow, and the twist taken whole each step threw them about.
+        /// </summary>
+        private Vec3 HeldTurn(SceneBody body, Vec3 torque, Vec3 axis, Vec3 field)
+        {
+            double size = torque.Length, strength = field.Length;
+            if (!(size > 0) || !(strength > 0)) return torque;
+            var e = torque / size;
+            double give = e.Dot(body.InverseInertiaWorld() * e);
+            if (!(give > 0)) return torque;
+            double off = Math.Acos(Math.Max(-1, Math.Min(1, axis.Dot(field / strength))));
+            double room = off + 0.01 - body.AngularVelocity.Dot(e) * Step;
+            double most = Math.Max(0, 2 * room / (give * Step * Step));
+            return size > most ? torque * (most / size) : torque;
         }
 
         private static Vec3 Perpendicular(Vec3 n)

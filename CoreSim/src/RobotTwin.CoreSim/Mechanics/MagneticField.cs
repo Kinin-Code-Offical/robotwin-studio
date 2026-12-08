@@ -200,6 +200,66 @@ namespace RobotTwin.CoreSim.Mechanics
             return (p - (a + ab * t)).Length;
         }
 
+        /// <summary>
+        /// [dr-miknatis-kutup] The force (N) and the torque (N·m, about its centre) on a uniformly magnetised cylinder b in the
+        /// field of another, a. Near (within <paramref name="near"/> of their larger size apart): b's magnetisation as its
+        /// sheet current M = Br/μ0 round its side, in rings along its height (bands, each at its four Gauss points), each
+        /// ring's I·dl × B over its pieces in a's exact field (<see cref="Solenoid"/>). Farther: the two as point dipoles
+        /// m = M·V, within a percent from twelve sizes apart. Poles alike repel and unlike attract, a magnet across another's
+        /// field turns to line up with it. The reaction on a is −F, and −τ − (c_b − c_a) × F about its own centre.
+        /// </summary>
+        public static (Vec3 Force, Vec3 Torque) MagnetOnMagnet(Vec3 ca, Vec3 axisA, double radiusA, double halfA, double brA,
+            Vec3 cb, Vec3 axisB, double radiusB, double halfB, double brB, double near = 12)
+        {
+            var r = cb - ca;
+            double d = r.Length, size = 2 * Math.Max(Math.Max(radiusA, halfA), Math.Max(radiusB, halfB));
+            if (!(d > 0) || brA == 0 || brB == 0) return (Vec3.Zero, Vec3.Zero);
+            if (d > near * size)
+            {
+                var ma = axisA * (brA / Mu0 * Math.PI * radiusA * radiusA * 2 * halfA);
+                var mb = axisB * (brB / Mu0 * Math.PI * radiusB * radiusB * 2 * halfB);
+                var e = r / d;
+                double k = 3 * Mu0 / (4 * Math.PI * d * d * d * d), ea = ma.Dot(e), eb = mb.Dot(e);
+                var force = (mb * ea + ma * eb + e * ma.Dot(mb) - e * (5 * ea * eb)) * k;
+                var field = (e * (3 * ea) - ma) * (Mu0 / (4 * Math.PI * d * d * d));
+                return (force, mb.Cross(field));
+            }
+
+            double sheetA = brA / Mu0, sheetB = brB / Mu0;
+            Func<Vec3, Vec3> b = p => Solenoid(ca, axisA, radiusA, halfA, sheetA, p);
+            var u = axisB.Cross(Math.Abs(axisB.X) < 0.9 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0));
+            u = u / u.Length;
+            var v = axisB.Cross(u);
+            // within three sizes eight bands of four rings and 32 pieces; farther, where the field varies little across b, two and 16
+            bool close = d < 3 * size;
+            int bands = close ? 8 : 2, pieces = close ? 32 : 16;
+            // the ring's polygon with the circle's area (its moment): inscribed, it was 0.64 % short
+            double around = radiusB * Math.Sqrt(2 * Math.PI / pieces / Math.Sin(2 * Math.PI / pieces));
+            var ring = new Vec3[pieces + 1];
+            var f = Vec3.Zero;
+            var t = Vec3.Zero;
+            double band = 2 * halfB / bands;
+            for (int i = 0; i < bands; i++)
+                for (int g = 0; g < 4; g++)
+                {
+                    double z = -halfB + band * (i + 0.5 + 0.5 * GaussX[g]), current = sheetB * band * 0.5 * GaussW[g];
+                    for (int k = 0; k <= pieces; k++)
+                    {
+                        double a = 2 * Math.PI * k / pieces;
+                        ring[k] = cb + axisB * z + (u * Math.Cos(a) + v * Math.Sin(a)) * around;
+                    }
+
+                    for (int k = 0; k < pieces; k++)
+                    {
+                        var df = ForceOnPiece(ring[k], ring[k + 1], current, b);
+                        f += df;
+                        t += ((ring[k] + ring[k + 1]) * 0.5 - cb).Cross(df);
+                    }
+                }
+
+            return (f, t);
+        }
+
         /// <summary>I·(b − a) × B over one straight piece, B sampled at its four Gauss points.</summary>
         public static Vec3 ForceOnPiece(Vec3 a, Vec3 b, double current, Func<Vec3, Vec3> field)
         {

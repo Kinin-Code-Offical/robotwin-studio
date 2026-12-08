@@ -655,7 +655,7 @@ Kalıcı mıknatıs: düzgün mıknatıslanmış silindirin yüzlerindeki manyet
 | <!--v:mag.d82-paper-->Aynı disk, 0,76 mm kâğıt arayla | 13,3 N | 14,2 N | +7,1 % |
 | <!--v:mag.ledex-b12-->Ledex B12 solenoid, dört görev çevrimi eğrisi (178–561 A·sarım, 0,64–5,08 mm strok; grafiğin 1 oz'dan büyük okunan 16 noktası) | veri sayfası | — | en çok −10,4 % |
 
-**Test ve sınırlar:** `MagneticsTests` (dünyada mıknatıs çeliği kaldırır, alüminyumu bırakır; 12 V solenoid pistonunu yalnız enerjiliyken çeker). İki mıknatıs birbirini mıknatıs ve çelik gibi çeker, itmez; bobinin endüktansı ve pistonun geri EMK'sı devrede (bkz. Manyetik alan, indüksiyon); çok hafif bir parça bir adımda yüzeyi geçmesin diye çekiş o adımda aralığı kapatacak kadarla sınırlı.
+**Test ve sınırlar:** `MagneticsTests` (dünyada mıknatıs çeliği kaldırır, alüminyumu bırakır; 12 V solenoid pistonunu yalnız enerjiliyken çeker). İki mıknatıs kutuplarına göre birbirini çeker ya da iter ve çevirir: biri ötekinin tam alanında yan yüzeyinin akım tabakasıyla (`MagnetPairTests`: yakında kuvvet enerjinin eğimiyle %0,1, uzakta iki dipolünküyle %0,4 içinde; tork m × B ile %0,4 içinde; etki ve tepki eşit); bobinin endüktansı ve pistonun geri EMK'sı devrede (bkz. Manyetik alan, indüksiyon); çok hafif bir parça bir adımda yüzeyi geçmesin diye çekiş o adımda aralığı kapatacak kadarla sınırlı.
 
 ### Manyetik alan
 
@@ -677,7 +677,7 @@ Akım taşıyan kablonun her düz parçası Biot–Savart'ın sonlu doğru parç
 | <!--v:em.paschen-->1 mm hava aralığının delinme gerilimi, 1 atm (Paschen; ölçüme uyan Schumann formülü 24,36·pd + 6,72·√pd kV) | 4607 V | 5035 V | +427 V | +9,3 % | ±%10 |
 | <!--v:em.hall-->Aynı diskin 10 mm üstündeki SS49E Hall sensörü: 5 V'ta çıkışı (eksenel alan, 2,5 V + 1,4 mV/G) | 2926,7 mV | 2926,7 mV | 0 mV | ≈0 % | ±%0,001 |
 
-**Test ve sınırlar:** `MagneticFieldTests`: solenoidin eksen dışındaki alanı sarımlarının tek tek toplamıyla %0,001 içinde; mıknatısın eksenel alanı formülüyle birebir; dünyada 40 W ısıtıcının gidiş ve dönüş kabloları birbirini iter, her birine etki kendi ipinin Biot–Savart hesabıyla alanın tabanı içinde; mıknatısın alan çizgileri içinden geçip kapanır; doğrusal Hall sensörü (SS49E) kendi Z ekseni boyunca alanı besleme oranlı gerilim olarak verir, ±1000 G ötesinde doyar. Telin kendi alanının kendisine etkisi (çember kuvveti) yok; bobin demir çekirdeksiz (havada) sayılır; iki mıknatıs birbirini hâlâ mıknatıs ve çelik gibi çeker. Bir tel çiftinin olası en büyük itişi hafif telin ağırlığının binde birinin altındaysa atlanır; tellerin alanı amper başına saklanır ve itiş bu taban kadar değişebilecek kadar oynadıklarında yeniden kurulur.
+**Test ve sınırlar:** `MagneticFieldTests`: solenoidin eksen dışındaki alanı sarımlarının tek tek toplamıyla %0,001 içinde; mıknatısın eksenel alanı formülüyle birebir; dünyada 40 W ısıtıcının gidiş ve dönüş kabloları birbirini iter, her birine etki kendi ipinin Biot–Savart hesabıyla alanın tabanı içinde; mıknatısın alan çizgileri içinden geçip kapanır; doğrusal Hall sensörü (SS49E) kendi Z ekseni boyunca alanı besleme oranlı gerilim olarak verir, ±1000 G ötesinde doyar. Telin kendi alanının kendisine etkisi (çember kuvveti) yok; bobin demir çekirdeksiz (havada) sayılır. Bir tel çiftinin olası en büyük itişi hafif telin ağırlığının binde birinin altındaysa atlanır; tellerin alanı amper başına saklanır ve itiş bu taban kadar değişebilecek kadar oynadıklarında yeniden kurulur.
 
 ### Parçaların sıcaklığı
 
