@@ -1,0 +1,47 @@
+{
+  "name": "Heated block",
+  "about": {
+    "en": "A 100 g aluminium block held in the air takes 20 W (heat.w) for 10 s: 200 J into m·c = 0.1 kg × 897 J/(kg·K) (NIST-JANAF at 300 K) warm it by ΔT = P·t/(m·c) = 2.2297 K. The air takes back a little through the block's 9600 mm² (about 0.5 %), and aluminium's heat capacity rises with its temperature.",
+    "tr": "Havada tutulan 100 g'lık alüminyum blok 10 s boyunca 20 W alır (heat.w): 200 J, m·c = 0,1 kg × 897 J/(kg·K) (300 K'de NIST-JANAF) bloğu ΔT = P·t/(m·c) = 2,2297 K ısıtır. Hava bloğun 9600 mm²'sinden bir kısmını geri alır (yaklaşık %0,5); alüminyumun ısı sığası sıcaklıkla artar."
+  },
+  "example": "empty",
+  "edit": [
+    {
+      "op": "add_body",
+      "shape": "box",
+      "size": [
+        0.04,
+        0.04,
+        0.04
+      ],
+      "position": [
+        0,
+        0,
+        0.5
+      ],
+      "fixed": true,
+      "mass_g": 100,
+      "material": "aluminium",
+      "name": "Block",
+      "params": {
+        "heat.w": 20
+      }
+    }
+  ],
+  "experiment": {
+    "name": "Heated block",
+    "duration": 10.0,
+    "sample_interval": 0.01,
+    "repeats": 1,
+    "firmware": false,
+    "metrics": [
+      {
+        "name": "warming in 10 s (K)",
+        "source": "Block.temperature",
+        "reduce": "range",
+        "theory": 2.22965,
+        "accept": "2.1851 .. 2.2742"
+      }
+    ]
+  }
+}

@@ -23,6 +23,7 @@ The exit code is 0 when every run passed. The Python tests run the whole suite (
 | `rolling-sphere.json` | A 1 kg Ø50 mm steel ball pushed with 5 N through its centre | a = F/(1.4·m): 0.3 m in 0.40988 s | 0.4100 s (+0.04 %) |
 | `atwood.json` | 1 and 1.5 kg on a world rope over a hinged 1 kg pulley | a = (m₂ − m₁)·g/(m₁ + m₂ + m_p/2): 0.2 m in 0.49462 s | 0.4944 s (−0.05 %) |
 | `mass-ratio-stack.json` | A 10 kg block on a 10 g steel shim (1000:1) | rests on the shim at 5 mm, nothing moves | 5.000 mm, the shim's path 0.000 mm |
+| `heated-block.json` | A 100 g aluminium block in the air taking 20 W for 10 s | ΔT = P·t/(m·c) = 2.2297 K | 2.2281 K (−0.07 %) |
 
 A benchmark file:
 
@@ -50,4 +51,4 @@ geçtiyse çıkış kodu 0'dır. Python testleri bütün paketi çalıştırır 
 serbest düşme (√(2h/g), havanın sürüklemesi), sarkacın periyodu (2π√(I/(m·g·h)) ve 30° düzeltmesi), PLC'li hidrolik
 silindirin hızı (Q/A) ve emniyet basıncı, A4 kâğıdın üç eğimle düşüşü (sınırlar: çırpınma kaotiktir), sürtünmeye karşı itilen
 blok (a = F/m − μ·g), sürtünmesiz ve sürtünmeli 30°'lik rampa, itilerek yuvarlanan bilye (a = F/1,4m), menteşeli makaradan
-geçen dünya ipinde Atwood makinesi ve 10 g'lık pulun üstünde 10 kg'lık blok.
+geçen dünya ipinde Atwood makinesi, 10 g'lık pulun üstünde 10 kg'lık blok ve 20 W'la ısıtılan alüminyum blok (ΔT = P·t/(m·c)).

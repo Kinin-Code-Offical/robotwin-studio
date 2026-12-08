@@ -44,6 +44,7 @@ namespace RobotTwin.CoreSim.Tests
         [InlineData("rolling-sphere")]
         [InlineData("atwood")]
         [InlineData("mass-ratio-stack")]
+        [InlineData("heated-block")]
         public void ABenchmarkWorldMeetsItsExpectedResults(string stem)
         {
             var bench = JsonNode.Parse(File.ReadAllText(Path.Combine(Root(), "benchmarks", stem + ".json")))!;
@@ -97,6 +98,10 @@ namespace RobotTwin.CoreSim.Tests
                     case "mass-ratio-stack":
                         ValidationRecord.At("bench.stack", 3, ValidationRecord.Text("tabanı {0} mm, pulun yolu {1} mm", "its base at {0} mm, the shim's path {1} mm",
                             ValidationRecord.Num(Mean("block's base at the end (m)") * 1000, "0.000"), ValidationRecord.Num(Math.Abs(Mean("shim's path (m)")) * 1000, "0.000")));
+                        break;
+                    case "heated-block":
+                        ValidationRecord.At("bench.heated-block", 3, ValidationRecord.Text("{0} K ({1})", "{0} K ({1})",
+                            ValidationRecord.Num(Mean("warming in 10 s (K)"), "0.0000"), ValidationRecord.Pct(Diff("warming in 10 s (K)") * 100, "+0.00")));
                         break;
                 }
             }

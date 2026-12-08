@@ -778,6 +778,7 @@ Her biri bir şablon ve ölçütleri teorinin değerini ve bir koşunun düşmes
 | <!--v:bench.rolling-sphere-->5 N'la itilen 1 kg Ø50 mm çelik bilye | a = F/(1,4·m): 0,3 m'de 0,40988 s (yuvarlanma direnci en çok +%0,2) | 0,4100 s (+%0,04) |
 | <!--v:bench.atwood-->Menteşeli 1 kg makaradan geçen dünya ipinde 1 ve 1,5 kg | a = (m₂ − m₁)·g/(m₁ + m₂ + m_p/2): 0,2 m'de 0,49462 s | 0,4944 s (−%0,05) |
 | <!--v:bench.stack-->10 g çelik pulun üstünde 10 kg blok (1000:1) | blok pulun 5 mm'deki üst yüzünde durur, pul kıpırdamaz | tabanı 5,000 mm, pulun yolu 0,000 mm |
+| <!--v:bench.heated-block-->Havada 10 s boyunca 20 W alan 100 g alüminyum blok | ΔT = P·t/(m·c) = 2,2297 K | 2,2281 K (−%0,07) |
 
 ## Sizin modeliniz için
 

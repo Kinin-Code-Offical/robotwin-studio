@@ -265,7 +265,8 @@ düşer, mıknatıs ters çevrilince kuvvet yön değiştirir, akım sabitleninc
 
 **Durum.** Mekanik dilim girdi: `benchmarks/` altında API üzerinden koşan dünyalar (itilen blok, sürtünmesiz ve sürtünmeli
 eğik düzlem, yuvarlanan bilye, Atwood, 1000:1 yığın), her test turunda teoriyle karşılaştırılıyor ve doğrulama sayfasına
-yazılıyor; hepsi %0,05 içinde. Serbest düşme ve sarkaç zaten oradaydı. Kurarken bir ölçme hatası bulundu: deneyler hızı ve
+yazılıyor; hepsi %0,05 içinde. Isıdan ilk kıyas: 20 W'la ısıtılan alüminyum blok (ΔT = P·t/(m·c), %0,07). Serbest düşme ve
+sarkaç zaten oradaydı. Kurarken bir ölçme hatası bulundu: deneyler hızı ve
 yolu nesneyle dönen taban noktasından okuyordu; artık kütle merkezinden. Sırada ısı, elektromanyetik, akış, dişli ve
 nedensellik dilimleri.
 
