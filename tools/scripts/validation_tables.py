@@ -11,6 +11,9 @@ k-th value (from 0) of a record that lists several ("a / b / c", "a … b", "a �
 
     python tools/scripts/validation_tables.py --write DIR   # put the tests' numbers into the pages and the digest
     python tools/scripts/validation_tables.py --check DIR   # CI: fail when a page says something else, or a marked row has no record
+
+A row whose test carries Trait("Speed", "Slow") may have no record: the Windows job leaves the slow tests to a Linux job of
+their own, and a chaotic run's numbers on Linux are not the page's (they are written from a Windows run of every test).
 """
 import io
 import json
@@ -23,6 +26,8 @@ sys.stdout.reconfigure(encoding='utf-8')
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 PAGES = {'tr': 'docs/kullanim/12-dogrulama.md', 'en': 'docs/en/guide/12-validation.md'}
 MARK = re.compile(r'<!--v:([A-Za-z0-9_.\-]+)-->')
+TESTS = ('CoreSim/tests', 'Studio/RobotWin.Studio.Tests')
+SLOW = 'Trait("Speed", "Slow")'
 DIGEST = 'README.md'   # English first, Turkish from its '# Türkçe' heading on
 DMARK = re.compile(r'<!--d:([A-Za-z0-9_.\-]+)(?:#(\d+))?-->')
 MINUS = '−'
@@ -63,6 +68,31 @@ def cell(c, lang):
     if not unit:
         return text
     return text + unit if unit in ('°', '′', '″') else text + ' ' + unit
+
+
+_sources = []
+
+
+def slow_test(rid):
+    """Whether the test that records rid is one of the slow ones: its id quoted in a test whose attributes carry SLOW."""
+    if not _sources:
+        for folder in TESTS:
+            for base, dirs, names in os.walk(os.path.join(ROOT, folder)):
+                dirs[:] = [d for d in dirs if d not in ('bin', 'obj')]
+                _sources.extend(io.open(os.path.join(base, n), encoding='utf-8', errors='replace').read().replace('\r\n', '\n')
+                                for n in names if n.endswith('.cs'))
+    quoted = '"%s"' % rid
+    for text in _sources:
+        at = text.find(quoted)
+        while at >= 0:
+            # the attributes of the test it sits in: from the member before it to the test's opening brace
+            fact = max(text.rfind('[Fact', 0, at), text.rfind('[Theory', 0, at))
+            if fact >= 0:
+                start = max(text.rfind('\n\n', 0, fact), text.rfind('}', 0, fact))
+                if SLOW in text[start:text.find('{', fact)]:
+                    return True
+            at = text.find(quoted, at + 1)
+    return False
 
 
 def rows(lines):
@@ -135,7 +165,7 @@ def main():
             if name.endswith('.json'):
                 r = json.load(io.open(os.path.join(folder, name), encoding='utf-8'))
                 records[r['id']] = r
-    problems, broken, used, changed = [], [], set(), 0
+    problems, broken, used, changed, slow = [], [], set(), 0, set()
     files = [(page, lang, rows, apply) for lang, page in PAGES.items()] + [(DIGEST, None, digest_rows, digest_apply)]
     for page, lang, find, put in files:
         path = os.path.join(ROOT, page)
@@ -147,7 +177,10 @@ def main():
             new = lines[i]
             for rid, k in marks:
                 if rid not in records:
-                    broken.append('%s:%d: no test recorded %s' % (page, i + 1, rid))
+                    if slow_test(rid):
+                        slow.add(rid)
+                    else:
+                        broken.append('%s:%d: no test recorded %s' % (page, i + 1, rid))
                     continue
                 used.add(rid)
                 try:
@@ -162,6 +195,8 @@ def main():
                     problems.append('%s:%d: %s says\n    %s\n  the test measured\n    %s' % (page, i + 1, ' '.join(r for r, _ in marks), lines[i].strip(), new.strip()))
         if write:
             io.open(path, 'w', encoding='utf-8', newline='').write('\n'.join(lines).replace('\n', nl))
+    if slow:
+        print('note: %d rows come from slow tests this run left out: %s' % (len(slow), ', '.join(sorted(slow))))
     for rid in sorted(set(records) - used):
         print('note: %s is recorded but no row shows it' % rid)
     problems = broken + problems

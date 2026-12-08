@@ -110,8 +110,8 @@ Every solver is checked against problems with a known answer: analytic solutions
 | Flow (CFD) | <!--d:cfd.st2-st-->Cylinder Strouhal, Schäfer–Turek 2D-2 (Re 100) | 0.300 | 0.2999 | −0.05 % | ±5 % |
 | Flow (CFD) | <!--d:cfd.sphere100-->Sphere Cd (Re 100, Schiller–Naumann) | 1.092 | 1.176 | +7.7 % | −8 / +10 % |
 | Flow (CFD) | <!--d:cfd.cube-->Cube Cd, Re 10⁵ (real Re, LES) | ≈1.05 (Hoerner) | 0.883 | −15.9 % | −22 / +15 % |
-| Liquids | <!--d:liq.wall-force-->Force of 6 cm of still water on a side wall | 1.0576 N | 1.0837 N | +2.5 % | ±5 % |
-| Liquids | <!--d:liq.dam-break#1-->Dam-break front (Martin & Moyce 1952), T = 2.98 | 3.67 | 3.79 | +7.5 % | ±12 % |
+| Liquids | <!--d:liq.wall-force-->Force of 6 cm of still water on a side wall | 1.0576 N | 1.0846 N | +2.6 % | ±5 % |
+| Liquids | <!--d:liq.dam-break#1-->Dam-break front (Martin & Moyce 1952), T = 2.98 | 3.67 | 3.72 | +7.4 % | ±12 % |
 | Liquids | <!--d:liq.evaporation#3-->Evaporation off 1 m² of 80 °C water (Shah 2012, measured pools) | 11.16 kg/h | 11.09 kg/h | −0.6 % | ±15 % |
 | Liquids | <!--d:liq.boiling-point#1-->Water's boiling point at 2000 m (steam tables) | 93.4 °C | 93.36 °C | −0.04 °C | ±0.3 °C |
 | Liquids | <!--d:vap.mist-->Steam over a 95 °C glass: densest mist (mixing line's peak) | 10.1 g/m³ | 9.9 g/m³ | −2 % | ±15 % |
@@ -375,8 +375,8 @@ Her çözücü sonucu bilinen problemlerle sınanır: analitik çözümler, yay�
 | Akış (CFD) | <!--d:cfd.st2-st-->Silindir Strouhal, Schäfer–Turek 2D-2 (Re 100) | 0,300 | 0,2999 | −0,05 % | ±5 % |
 | Akış (CFD) | <!--d:cfd.sphere100-->Küre Cd (Re 100, Schiller–Naumann) | 1,092 | 1,176 | +7,7 % | −8 / +10 % |
 | Akış (CFD) | <!--d:cfd.cube-->Küp Cd, Re 10⁵ (gerçek Re, LES) | ≈1,05 (Hoerner) | 0,883 | −15,9 % | −22 / +15 % |
-| Sıvı | <!--d:liq.wall-force-->6 cm durgun suyun yan duvara kuvveti (ρgD²L/2) | 1,0576 N | 1,0837 N | +2,5 % | ±5 % |
-| Sıvı | <!--d:liq.dam-break#1-->Baraj yıkılması cephesi (Martin ve Moyce 1952), T = 2,98 | 3,67 | 3,79 | +7,5 % | ±12 % |
+| Sıvı | <!--d:liq.wall-force-->6 cm durgun suyun yan duvara kuvveti (ρgD²L/2) | 1,0576 N | 1,0846 N | +2,6 % | ±5 % |
+| Sıvı | <!--d:liq.dam-break#1-->Baraj yıkılması cephesi (Martin ve Moyce 1952), T = 2,98 | 3,67 | 3,72 | +7,4 % | ±12 % |
 | Sıvı | <!--d:liq.evaporation#3-->80 °C suyun 1 m²'sinden buharlaşma (Shah 2012, ölçülmüş havuzlar) | 11,16 kg/h | 11,09 kg/h | −0,6 % | ±15 % |
 | Sıvı | <!--d:liq.boiling-point#1-->Suyun 2000 m'de kaynama noktası (buhar tabloları) | 93,4 °C | 93,36 °C | −0,04 °C | ±0,3 °C |
 | Sıvı | <!--d:vap.mist-->95 °C bardağın buharı: en yoğun sis (karışma çizgisinin tepesi) | 10,1 g/m³ | 9,9 g/m³ | −2 % | ±15 % |
