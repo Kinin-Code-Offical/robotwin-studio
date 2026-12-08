@@ -129,7 +129,7 @@ Sürüm iş akışı (`.github/workflows/release.yml`) ölçümü kendisi yapar 
 
 ```powershell
 RobotWinStudio.exe --perf-check perf.txt --perf-json perf-run.json
-python tools/scripts/perf_history.py add perf-run.json --version 0.14.1
+python tools/scripts/perf_history.py add perf-run.json --version 0.14.2
 python tools/scripts/perf_history.py render
 python tools/scripts/perf_history.py check --tolerance 25
 ```

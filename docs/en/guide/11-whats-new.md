@@ -2,6 +2,36 @@
 
 What each release brought, changed and fixed. After an update, the first start shows this release's news on the start page; this page is always under **Help → 11. What's new**. Every technical detail: [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.14.2 — 8 December 2026 (Early access)
+
+**World editing reworked: the terrain is a mode on the view's tools rail, the brush shows where and how much it works, the textures are sharp and a ground grows to a kilometre; adjustable lights light the scene. A world edited through the API no longer loses its ground.**
+
+### Added
+
+- **Terrain mode:** the view's tools rail starts with two modes, Object and Terrain. In Terrain the rail's tools are the ground's (raise, lower, smooth, flatten, set height, noise, erode, terrace, pinch, smudge, ramp, stamp, paint, road) and the wide panel on the right is the chosen tool's: its brush as sliders with typed values, what the tool takes, the surface layers as tiles of their own textures, the history and the ground's size. The palette's tabs are one row of icons; the terrain's objects (stones, trees, cones) are in Environment, with pictures.
+- **The brush shows where it works:** under the brush the ground's height points stand as small squares, each as large as the brush works there, so the ground's shape, how fine its grid is and the brush's falloff can be read; raising blue, lowering orange, smoothing white, painting in the layer's colour. Flatten and Set height show the height they pull to as a disc.
+- **Brush shapes:** a circle, a square, an uneven rock outline or a blotch broken by noise, turned by its rotation (Q / E, or typed). A brush's radius goes to 100 m (it was 25 m).
+- **Terrace, Pinch and Smudge:** Terrace (U) turns a slope into flat steps of the height set; Pinch (I) draws the ground's shapes towards the brush's centre, with Shift pushes them out; Smudge (O) carries the ground under the brush along as it moves.
+- **Paint eyedropper:** Ctrl+click while painting takes the surface layer under the pointer.
+- **Larger grounds and Extend:** up to 2049 × 2049 height points (a kilometre square at 50 cm, 40 m at 2 cm; it was 1025 × 1025). **Extend** adds metres on one side and leaves what is sculpted and painted where it is. With a terrain the Environment tab's floor is the terrain; without one the floor goes to 2 km.
+- **Scene lights:** point, spot, directional and area lights as objects of their own (Environment → Lights) or as a component on any part (Add component → Light): lumens (lux for a directional light), colour temperature in kelvin, a reach, a spot's cone and the share of it at full intensity. A light shines along its object's −Z and is aimed with the rotate handle. Light sensors receive it by the same model as the LEDs: an 800 lm bulb a metre above a sensor gives 65 lx (64 by the inverse square). A selected light shows its reach, cone or direction as lines. API: `world.edit` → `add_light`; `world.describe` lists the lights.
+- **The world palette shows its parts:** every row that puts a part, a shape, a wheel, a propeller, a gear, a vessel or a cell part into the world has a small picture of it; held under the pointer, the picture large and its sizes.
+
+### Changed
+
+- **A terrain world is out of doors:** behind it the sky's colour by the sun's height, under it a plain in the tone of the ground at its edge (the void round it was black). The camera reaches across a large ground (it was cut at 200 m).
+- **Sharper ground textures:** about 3 mm a pixel close by (every chunk had 1 cm); the tile's repeat does not show; where two layers meet, the stones and grains of each come through first.
+- **A release's page lists what people download:** the setup, the portable app, the headless packages and the checksums. The setup's components (the `.rwpack` files) live in a release of their own, `packs`, and the setup downloads them from there. A release is published only after its setup has installed a copy over the internet and the copy has tested itself.
+
+### Fixed
+
+- **An API edit no longer takes a world's ground away:** `world.edit` built the world again without its terrain and embedded designs; `world.save` wrote it without `terrain.bin` and `edit.undo` did not bring them back. Every copy of a world now carries them: an edit and its undo, an experiment's runs, a render, a calibration. `world.load` takes a world file in base64 too (`world_data`).
+- **A terrain stroke ends when the mouse is taken away:** a stroke whose button-up never reached the view (a window in front, a dialog) went on every frame, sculpting and remeshing the ground.
+- **Erosion at each soil's own angle:** every slope settled at 30°; now at its layer's angle of repose: sand 34°, gravel 38°, grass and dry clay 45°, mud 20°.
+- **No light steps along a road's edge:** the ground's wetness shade took the nearest point's layer; each layer is shaded by its own wetness.
+- **The tools rail stays on top:** the selected part's label and mini bar no longer stand over the view's tool strips.
+- **An update's size:** the other architecture's packs are no longer counted; a full x64 copy updating from 0.14.0 shows the 50 MB it downloads, not 190 MB.
+
 ## 0.14.1 — 8 December 2026 (Early access)
 
 **Fixes for what the first use of 0.14.0 showed. A flying plane no longer jumps back and forth, Record starts where the world is, and a stress render solves every part ticked and gives its memory back.**

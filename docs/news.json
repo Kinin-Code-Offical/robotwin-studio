@@ -2,6 +2,18 @@
   "version": 1,
   "items": [
     {
+      "id": "2026-12-v0-14-2",
+      "date": "2026-12-08",
+      "title": "0.14.2: dünya düzenleme (arazi modu, fırçalar, dokular, büyük arazi) ve sahne ışıkları",
+      "body": "Dünya düzenleme baştan:\n\n- **Arazi modu:** araç çubuğunda Nesne ve Arazi; sağ panel seçili aracın fırçası ve katmanları.\n- **Fırça:** altındaki zemin noktaları etkisi kadar büyük karelerle; daire, kare, kaya, leke şekilleri; Teras, Sıkıştır, Sürükle.\n- **Arazi:** bir kilometreye kadar, Genişlet; keskin dokular; arkasında gök, altında düzlük.\n- **Sahne ışıkları:** nokta, spot, yönlü, alan; lümen, kelvin, menzil, koni; sensörler de görüyor.\n- **Palet:** her satırda parçanın görseli.\n- **API:** `world.edit` artık araziyi kaybettirmiyor.",
+      "link": "https://kinin-code-offical.github.io/robotwin-studio/kullanim/11-yenilikler",
+      "en": {
+        "title": "0.14.2: world editing (terrain mode, brushes, textures, large grounds) and scene lights",
+        "body": "World editing reworked:\n\n- **Terrain mode:** Object and Terrain on the tools rail; the right panel is the chosen tool's brush and layers.\n- **Brush:** the ground's points under it as squares as large as it works there; circle, square, rock and blotch shapes; Terrace, Pinch, Smudge.\n- **Ground:** up to a kilometre, Extend; sharp textures; the sky behind it, a plain under it.\n- **Scene lights:** point, spot, directional, area; lumens, kelvin, reach, cone; the sensors see them too.\n- **Palette:** every row with its part's picture.\n- **API:** `world.edit` no longer loses the terrain.",
+        "link": "https://kinin-code-offical.github.io/robotwin-studio/en/guide/11-whats-new"
+      }
+    },
+    {
       "id": "2026-12-v0-14-1",
       "date": "2026-12-08",
       "title": "0.14.1: düzeltmeler (uçuşta sıçrama, buradan kayıt, gerilme render'ı ve belleği, pencereler, kurulum)",

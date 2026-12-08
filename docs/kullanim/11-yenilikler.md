@@ -2,6 +2,36 @@
 
 Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygulama güncellendikten sonraki ilk açılışta başlangıç sayfası bu sürümün yeniliklerini gösterir; bu sayfaya her zaman **Yardım → 11. Yenilikler** ile ulaşabilirsiniz. Tüm teknik ayrıntılar (İngilizce): [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.14.2 — 8 Aralık 2026 (Erken erişim)
+
+**Dünya düzenleme baştan: arazi görünümün araç çubuğunda bir mod, fırça nereye ne kadar etki ettiğini gösteriyor, dokular keskin, arazi bir kilometreye kadar büyüyor; sahneyi ayarlanabilir ışıklar aydınlatıyor. API ile düzenlenen dünya zeminini artık kaybetmiyor.**
+
+### Yenilikler
+
+- **Arazi modu:** görünümün araç çubuğu iki modla başlıyor: Nesne ve Arazi. Arazi'de çubuktaki araçlar zeminin araçları (yükselt, alçalt, yumuşat, düzleştir, yüksekliğe ayarla, pürüz, aşındır, teras, sıkıştır, sürükle, rampa, damga, boya, yol); sağdaki geniş panel seçili aracın: fırçası yazılabilir değerli kaydırıcılarla, aracın aldığı değerler, kendi dokularından karolarla yüzey katmanları, geçmiş ve zeminin boyutu. Paletin sekmeleri tek sıra simge; arazinin nesneleri (taşlar, ağaçlar, koniler) görselleriyle Ortam'da.
+- **Fırça nerede çalıştığını gösteriyor:** fırçanın altındaki zeminin yükseklik noktaları küçük kareler, her biri fırçanın oradaki etkisi kadar büyük: zeminin şekli, ızgaranın sıklığı ve fırçanın yumuşaklığı okunuyor; yükseltirken mavi, alçaltırken turuncu, yumuşatırken beyaz, boyarken katmanın renginde. Düzleştir ve Yüksekliğe ayarla çektikleri yüksekliği bir disk olarak gösteriyor.
+- **Fırça şekilleri:** daire, kare, düzensiz kaya ve gürültüyle bölünmüş leke; dönüşüyle (Q / E ya da yazarak). Fırçanın yarıçapı 100 m'ye kadar (25 m idi).
+- **Teras, Sıkıştır, Sürükle:** Teras (U) yamacı ayarlanan yükseklikte düz basamaklara çeviriyor; Sıkıştır (I) zeminin şekillerini fırçanın merkezine çekiyor, Shift ile dışa itiyor; Sürükle (O) fırçanın altındaki zemini gidişiyle taşıyor.
+- **Boyada damlalık:** boyarken Ctrl+tık işaretçinin altındaki yüzey katmanını alıyor.
+- **Daha büyük arazi ve Genişlet:** arazi 2049 × 2049 yükseklik noktasına kadar (50 cm hücreyle bir kilometre kare, 2 cm hücreyle 40 m; 1025 × 1025 idi). **Genişlet** bir kenara metre ekliyor, işlenmiş ve boyanmış yerler yerinde kalıyor. Arazi varsa Ortam'daki zemin arazinin kendisi; yoksa düz zemin 2 km'ye kadar.
+- **Sahne ışıkları:** nokta, spot, yönlü ve alan ışıkları kendi nesneleri olarak (Ortam → Işıklar) ya da bir parçaya bileşen olarak (Bileşen ekle → Işık): lümen (yönlü ışıkta lüks), kelvin cinsinden renk sıcaklığı, menzil, spotun konisi ve tam şiddetli iç payı. Işık nesnesinin −Z yönünde parlıyor, döndürme tutamağıyla yönleniyor. Işık sensörleri onu LED'lerle aynı modelle alıyor: bir metre yukarıdaki 800 lm ampul 65 lx (ters kare yasasıyla 64). Seçili ışığın menzili, konisi ya da yönü görünümde çizgilerle görünüyor. API: `world.edit` → `add_light`; `world.describe` ışıkları listeliyor.
+- **Dünya paleti parçalarını gösteriyor:** parça, şekil, teker, pervane, dişli, kap ya da hücre parçası koyan her satırın küçük bir görseli var; üstünde beklenince büyük görseli ve ölçüleri.
+
+### Değişiklikler
+
+- **Arazili dünya açık havada:** arkasında güneşin yüksekliğine göre göğün rengi, altında arazinin kenarındaki zeminin tonunda bir düzlük (siyah boşluk yerine). Kamera büyük bir zeminin ötesine kadar görüyor (200 m'de kesiliyordu).
+- **Daha keskin zemin dokuları:** yakında piksel başına yaklaşık 3 mm (her parça 1 cm idi); döşemenin tekrarı görünmüyor; iki katmanın sınırında taşlar ve çakıllar önce çıkıyor.
+- **Sürüm sayfası sade:** kurulum programı, taşınabilir uygulama, ekransız paketler ve sağlama toplamları. Kurulumun bileşenleri (`.rwpack` dosyaları) ayrı bir `packs` sürümünde; kurulum onları oradan indiriyor. Bir sürüm, kurulumu internetten bir kopya kurup kopya kendini sınamadan yayımlanmıyor.
+
+### Düzeltmeler
+
+- **API ile düzenleme zemini kaybettirmiyor:** `world.edit` dünyayı arazisi ve gömülü tasarımları olmadan yeniden kuruyordu; `world.save` `terrain.bin` olmadan yazıyor, `edit.undo` geri getirmiyordu. Artık dünyanın her kopyası onları taşıyor: düzenleme ve geri alma, deney koşuları, render, kalibrasyon. `world.load` base64 dünya dosyası da alıyor (`world_data`).
+- **Fare elden alınınca arazi fırçası duruyor:** bırakılan tuşu görmeyen bir fırça (öne gelen pencere, bir iletişim kutusu) her karede şekillendirmeye ve zemini yeniden örmeye devam ediyordu.
+- **Aşındır her toprağın kendi açısıyla:** her yamaç 30°'ye çöküyordu; artık katmanın durma açısına: kum 34°, çakıl 38°, çim ve kuru kil 45°, çamur 20°.
+- **Yol kenarında ışık basamakları yok:** zeminin ıslaklık gölgesi en yakın noktanın katmanını alıyordu; her katman kendi ıslaklığıyla gölgeleniyor.
+- **Araç çubuğu üstte kalıyor:** seçili parçanın etiketi ve mini çubuğu görünümün araç şeritlerinin üstüne binmiyor.
+- **Güncellemenin boyutu:** öbür mimarinin paketleri sayılmıyor; 0.14.0'dan güncellenen tam bir x64 kopya 190 MB yerine indirdiği 50 MB'ı gösteriyor.
+
 ## 0.14.1 — 8 Aralık 2026 (Erken erişim)
 
 **Düzeltmeler: 0.14.0'ın ilk kullanımında görülen hatalar. Uçan bir uçak artık ileri geri sıçramıyor, Kayıt dünyanın bulunduğu andan başlıyor, gerilme render'ı işaretlenen her parçayı çözüyor ve belleği geri veriyor.**

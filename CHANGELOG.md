@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.2] - 2026-12-08 (Early access)
+
 ### Added
 
 - **Scene lights:** point, spot, directional and area lights as objects of their own (Environment tab → Lights) or as a component on any part (Add component → Light), not circuit parts: luminous flux in lumens (lux for a directional light), colour by its temperature in kelvin, a reach, a spot's cone and the share of it at full intensity. A light shines along its object's −Z and is aimed with the rotate handle; one on a part moves with it. Light sensors receive it as the view draws it, by the same model as the LEDs: a point light by the inverse square, a spot by its flux over its cone's solid angle, a directional light by its lux, with shadows and the light bouncing back (an 800 lm bulb a metre above a sensor gives 65 lx, 64 by the inverse square; a 40° spot 2170 lx against 2110 on its axis). The API adds them too (`world.edit` → `add_light`). The palette's LEDs and lamps are under their own name.
