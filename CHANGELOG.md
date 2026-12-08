@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-08 (Early access)
+
 ### Added
 
 - **Ropes in the World view:** the Attach group's **Draw a rope** tool lays a mechanical rope: the first click ties one end (on a part or the ground), each part clicked after it is one the rope goes round, a double click on a part or a click on the ground ties the other end; the rope's way shows while it is drawn (Backspace, Enter, Esc). Ropes are drawn where they lie, along the run's own way while the world runs, and listed in the scene tree's Ropes section, where a rope's card sets its length (taut by default), diameter, material and Young's modulus and the friction on each part it goes round. The way of a stopped world's rope comes from the run's own geometry (`WorldRopes.Lay`, `RopeLayTests`).

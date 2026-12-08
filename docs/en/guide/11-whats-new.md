@@ -2,6 +2,27 @@
 
 What each release brought, changed and fixed. After an update, the first start shows this release's news on the start page; this page is always under **Help → 11. What's new**. Every technical detail: [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.15.0 — 8 December 2026 (Early access)
+
+**The general physics engine's first release: mechanisms start working from basic physics, with no code written for each. Gears you draw mesh tooth on tooth, a rope turns its pulley, magnets attract and repel by their poles, coils induce in each other; the bugs the external review of 0.14.1 confirmed are fixed.**
+
+### Added
+
+- **Draw a rope:** a new tool in the Attach group lays a mechanical rope. The first click ties one end (on a part or the ground), parts clicked after it are pulleys the rope goes round, a double click or a click on the ground ties the other end; the rope's way shows while you draw. Ropes are drawn where they lie and along the simulation's way while the world runs; in the scene tree's Ropes section a rope's card sets its length, diameter, material and the friction on each part it goes round. In the API `add_rope` and `remove_rope`.
+
+### Fixed
+
+- **A rope turns its pulley:** a rope passed a part at fixed points; the pulley carried no load and did not turn. Now a rope wraps round parts, keeps its length, turns the pulley by its friction and slips past the friction limit. Atwood's machine with the pulley's inertia, a frictionless pulley, the capstan and a 2:1 block and tackle are within 0.2 % of their textbook values, with no relation written for any of them.
+- **Drawn gears mesh tooth on tooth:** a solid extruded from an outline (a gear, a sprocket, a cam) was split coarsely for collisions, which closed the tooth spaces; two gears met as discs, pressed into each other and jammed. The outline is now split exactly: two gears of 20 and 30 teeth with no gear relation turn at −0.6678 by contact alone (their teeth say −0.6667).
+- **Magnets by their poles:** two magnets always attracted, as a magnet and steel do; now alike poles repel, unlike attract, and each turns the other towards its field.
+- **Coils induce in each other:** an inductor placed in the world had no field; two side by side never coupled. Now each is a winding in its body, coupled to the windings near it by their mutual inductance from where they are and how they face.
+- **A heavy load rests on a light part:** a 10 kg load on a 10 g block sank 1 mm into it, a much heavier one 20 mm; now loads up to 100 000:1 rest within a few micrometres.
+- **An invalid state stops the run:** a step that took a body's position or speed to a value that is not a number (NaN, infinite) spread it through the contacts and joints; now every body goes back to the last good step, the run stops and names the body, the deepest contact and the most open joint.
+- **A blowing fuse's energy is all heat:** what a fuse let through before it opened between two thermal steps heated nothing (85 % unexplained at 1 Ω); losses are now summed over every physics step and the energy books close within 0.04 % at every load.
+- **A friction of 0 is frictionless:** an explicit 0 fell back to the material table; a frictionless 20° incline slid at 0.59 instead of 3.35 m/s².
+- **A torque alone turns the part:** a constant torque on a part with no constant force was not applied.
+- **The API's numbers keep all their digits:** every number was rounded to 9 decimals (0.04 µL/s read 0); now full precision.
+
 ## 0.14.4 — 8 December 2026 (Early access)
 
 **The camera pans smoothly: panning and orbiting no longer stand still and jump.**

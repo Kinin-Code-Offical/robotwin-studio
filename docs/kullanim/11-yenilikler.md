@@ -2,6 +2,27 @@
 
 Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygulama güncellendikten sonraki ilk açılışta başlangıç sayfası bu sürümün yeniliklerini gösterir; bu sayfaya her zaman **Yardım → 11. Yenilikler** ile ulaşabilirsiniz. Tüm teknik ayrıntılar (İngilizce): [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.15.0 — 8 Aralık 2026 (Erken erişim)
+
+**Genel fizik motorunun ilk sürümü: mekanizmalar özel kod olmadan temel fizikten çalışmaya başlıyor. Kendi çizdiğin dişliler diş dişe kavrıyor, ip makarayı döndürüyor, mıknatıslar kutuplarına göre çekip itiyor, bobinler birbirinde gerilim oluşturuyor; 0.14.1'in dış test raporunun doğrulanan hataları düzeldi.**
+
+### Yenilikler
+
+- **İp çek:** Bağla grubundaki yeni araçla mekanik bir ip kurulur. İlk tık bir ucu bağlar (bir parçaya ya da zemine), sonra tıklanan parçalar ipin etrafından geçtiği makaralardır, çift tık ya da zemine tık öbür ucu bağlar; çizerken ipin yolu görünür. İpler durdukları yerde, dünya çalışırken simülasyonun yoluyla çizilir; sahne ağacının İpler bölümünde bir ipin kartı uzunluğunu, çapını, malzemesini ve sarıldığı her parçadaki sürtünmeyi ayarlar. API'de `add_rope` ve `remove_rope`.
+
+### Düzeltmeler
+
+- **İp makarayı döndürüyor:** ip bir parçanın etrafından sabit noktalardan geçiyordu; makara yük taşımıyor, dönmüyordu. Artık ip parçalara sarılıyor, boyunu koruyor, makarayı sürtünmesiyle döndürüyor ve sürtünme sınırını aşınca kayıyor. Makara ataletli Atwood makinesi, sürtünmesiz makara, kapstan ve 2:1 palanga ders kitabı değerlerinin %0,2'si içinde; hiçbiri için ayrı bağıntı yazılmadı.
+- **Kendi çizilen dişliler diş dişe kavrıyor:** bir dış hattan çekilen katı (dişli, zincir dişlisi, kam) çarpışma için kabaca parçalanıyor, dişlerin araları kapanıyordu; iki dişli diskler gibi birbirine giriyor, sıkışıyordu. Artık hat tam olarak parçalanıyor: 20 ve 30 dişli iki dişli, aralarında dişli bağıntısı olmadan yalnız temasla −0,6678 oranında dönüyor (dişlerin söylediği −0,6667).
+- **Mıknatıslar kutuplarına göre:** iki mıknatıs mıknatıs–çelik gibi hep çekiyordu; artık aynı kutuplar itiyor, zıtlar çekiyor, birbirini alanına doğru döndürüyor.
+- **Bobinler birbirinde gerilim oluşturuyor:** dünyaya konan bir bobinin alanı yoktu; yan yana iki bobin birbirini etkilemiyordu. Artık her bobin gövdesinde bir sargı; yakındaki sargılara konumlarından ve yönlerinden hesaplanan karşılıklı endüktansla bağlanıyor.
+- **Ağır yük hafif parçanın üstünde duruyor:** 10 g'lık bir bloğun üstündeki 10 kg yük bloğun içine 1 mm batıyordu, çok daha ağırı 20 mm; artık 100 000:1 orana kadar yük birkaç mikrometre içinde duruyor.
+- **Geçersiz durum koşuyu durduruyor:** bir adım bir gövdenin konumunu ya da hızını sayı olmayan bir değere (NaN, sonsuz) götürünce bu temaslara ve eklemlere yayılıyordu; artık her gövde son sağlam adıma dönüyor, koşu duruyor ve sorunlu gövde, en derin temas ve en çok açılan eklem söyleniyor.
+- **Eriyen sigortanın enerjisi tamamen ısı:** iki ısı adımı arasında açılan bir sigortanın geçirdiği enerji hiçbir şeyi ısıtmıyordu (1 Ω'da %85'i açıklanamıyordu); artık kayıplar her fizik adımında toplanıyor, enerji defteri her yükte %0,04 içinde kapanıyor.
+- **Sıfır sürtünme sürtünmesiz:** açıkça 0 girilen sürtünme malzeme tablosuna dönüyordu; sürtünmesiz 20° eğik düzlemde 3,35 yerine 0,59 m/s² çıkıyordu.
+- **Tek başına tork parçayı döndürüyor:** sabit kuvveti olmayan bir parçaya verilen sabit tork uygulanmıyordu.
+- **API sayıları bütün basamaklarıyla:** API her sayıyı 9 ondalığa yuvarlıyordu (0,04 µL/s 0 okunuyordu); artık tam hassasiyetle.
+
 ## 0.14.4 — 8 Aralık 2026 (Erken erişim)
 
 **Kamera akıcı kayıyor: kaydırırken ve döndürürken görünüm artık durup sıçramıyor.**

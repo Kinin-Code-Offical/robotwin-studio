@@ -25,10 +25,10 @@
 # also gets a pack of the files that changed since that release (RobotWinStudio-<version>-<id>-from-<previous>.rwpack):
 # an update from it takes that instead of the whole component. -CheckUpdate proves it: the previous release's setup
 # installs it into a portable folder, this setup updates it from the release folder, and every file must be this one's.
-# Usage:  powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 [-Version 0.14.4] [-Repo owner/name] [-NoArduino]
+# Usage:  powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 [-Version 0.15.0] [-Repo owner/name] [-NoArduino]
 #                     [-Previous 0.13.0|latest [-CheckUpdate]]
 param(
-    [string]$Version = "0.14.4",
+    [string]$Version = "0.15.0",
     [string]$Repo = "Kinin-Code-Offical/robotwin-studio",
     [switch]$NoArduino,
     [switch]$NoArm64,

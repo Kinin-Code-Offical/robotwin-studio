@@ -2,6 +2,18 @@
   "version": 1,
   "items": [
     {
+      "id": "2026-12-v0-15-0",
+      "date": "2026-12-08",
+      "title": "0.15.0: genel fizik motorunun ilk sürümü (dişliler, ip ve makara, mıknatıslar, bobinler)",
+      "body": "Mekanizmalar özel kod olmadan temel fizikten çalışmaya başlıyor:\n\n- **Dişliler:** kendi çizdiğin dişliler diş dişe kavrıyor.\n- **İp ve makara:** yeni İp çek aracı; ip makarayı döndürüyor, Atwood makinesi ve palanga ders kitabı değerlerinde.\n- **Mıknatıslar:** kutuplarına göre çekip itiyor.\n- **Bobinler:** birbirinde gerilim oluşturuyor.\n- **Hatalar:** ağır yükte temas, geçersiz durum, sigorta enerjisi, sıfır sürtünme, tek başına tork, API hassasiyeti.",
+      "link": "https://kinin-code-offical.github.io/robotwin-studio/kullanim/11-yenilikler",
+      "en": {
+        "title": "0.15.0: the general physics engine's first release (gears, rope and pulley, magnets, coils)",
+        "body": "Mechanisms start working from basic physics with no code written for each:\n\n- **Gears:** gears you draw mesh tooth on tooth.\n- **Rope and pulley:** a new Draw a rope tool; a rope turns its pulley, Atwood's machine and a block and tackle at their textbook values.\n- **Magnets:** attract and repel by their poles.\n- **Coils:** induce in each other.\n- **Fixes:** contact under heavy loads, invalid states, fuse energy, zero friction, a torque alone, API precision.",
+        "link": "https://kinin-code-offical.github.io/robotwin-studio/en/guide/11-whats-new"
+      }
+    },
+    {
       "id": "2026-12-v0-14-4",
       "date": "2026-12-08",
       "title": "0.14.4: akıcı kamera kaydırması",
