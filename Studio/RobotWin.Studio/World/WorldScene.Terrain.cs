@@ -113,6 +113,117 @@ namespace RobotWin.Studio.World
         /// <summary>Builds every pending terrain chunk now (snapshots).</summary>
         public void FlushTerrain() => _terrainView?.BuildAll(_camera.Position);
 
+        // ---------------------------------------------------------------- [dunya-duzenleme] the sky and the plain
+
+        private static readonly Brush IndoorBackground = Frozen(new SolidColorBrush(Color.FromRgb(0x0B, 0x0B, 0x0D)));
+        private static readonly Color NightSky = Color.FromRgb(0x24, 0x2C, 0x3A), DaySky = Color.FromRgb(0x9C, 0xB6, 0xCE);
+        private static readonly Dictionary<int, Color> LayerTones = new Dictionary<int, Color>();
+
+        private static Brush Frozen(Brush b)
+        {
+            b.Freeze();
+            return b;
+        }
+
+        /// <summary>
+        /// A world on a terrain is out of doors: behind it the sky's colour by the sun's height (a flat colour, darker towards
+        /// dusk), under it a plain at the foot of the ground's body, in the tone of the ground at its edge, ten times its size
+        /// (within the camera's reach). The plain is only seen: the ground's edge is still its edge. Other worlds keep the
+        /// workshop's dark. The void round a terrain was black.
+        /// </summary>
+        private void OutdoorSky(Model3DGroup g)
+        {
+            var map = World?.Terrain;
+            if (map == null || _terrainView == null)
+            {
+                Background = IndoorBackground;
+                return;
+            }
+
+            double elevation = World?.Environment.Sensing?.LightElevationDeg ?? 60;
+            double day = Math.Max(0, Math.Min(1, elevation / 35));
+            day = day * day * (3 - 2 * day);
+            Color Mix(Color a, Color b, double f) => Color.FromRgb((byte)(a.R + (b.R - a.R) * f), (byte)(a.G + (b.G - a.G) * f), (byte)(a.B + (b.B - a.B) * f));
+            Background = Frozen(new SolidColorBrush(Mix(NightSky, DaySky, day)));
+
+            // the camera reaches across the whole ground (a kilometre ground was cut at 200 m)
+            double size = Math.Max(map.Width, map.Depth);
+            _camera.FarPlaneDistance = Math.Max(200, size * 4);
+            double reach = Math.Min(_camera.FarPlaneDistance * 0.9, Math.Max(60, size * 10));
+            double z = _terrainView.Bottom - 0.002, cx = map.CenterX, cy = map.CenterY;
+            var plain = new MeshGeometry3D
+            {
+                Positions = new Point3DCollection { new Point3D(cx - reach, cy - reach, z), new Point3D(cx + reach, cy - reach, z), new Point3D(cx + reach, cy + reach, z), new Point3D(cx - reach, cy + reach, z) },
+                Normals = new Vector3DCollection { new Vector3D(0, 0, 1), new Vector3D(0, 0, 1), new Vector3D(0, 0, 1), new Vector3D(0, 0, 1) },
+                TriangleIndices = new Int32Collection { 0, 1, 2, 0, 2, 3 }
+            };
+            plain.Freeze();
+            int edge = EdgeLayer(map);
+            if (!LayerTones.TryGetValue(edge, out var tone))
+            {
+                var px = TerrainTextures.Get(edge);
+                long r = 0, gg = 0, b = 0;
+                foreach (uint p in px)
+                {
+                    r += (p >> 16) & 0xFF;
+                    gg += (p >> 8) & 0xFF;
+                    b += p & 0xFF;
+                }
+
+                // the edge's layer as seen from afar: its texture's mean, a little darker
+                tone = Color.FromRgb((byte)(r * 0.82 / px.Length), (byte)(gg * 0.82 / px.Length), (byte)(b * 0.82 / px.Length));
+                LayerTones[edge] = tone;
+            }
+
+            var mat = new DiffuseMaterial(new SolidColorBrush(tone));
+            mat.Freeze();
+            g.Children.Add(new GeometryModel3D(plain, mat));
+        }
+
+        /// <summary>The layer most of the ground's edge is painted with.</summary>
+        private static int EdgeLayer(TerrainMap map)
+        {
+            var count = new Dictionary<int, int>();
+            void At(int c, int r)
+            {
+                int i = map.Index(c, r), best = -1, top = -1;
+                foreach (int l in map.ActiveLayers)
+                {
+                    int w = map.LayerWeights(l)![i];
+                    if (w > top)
+                    {
+                        top = w;
+                        best = l;
+                    }
+                }
+
+                if (best >= 0) count[best] = count.TryGetValue(best, out var n) ? n + 1 : 1;
+            }
+
+            int step = Math.Max(1, Math.Max(map.Columns, map.Rows) / 64);
+            for (int c = 0; c < map.Columns; c += step)
+            {
+                At(c, 0);
+                At(c, map.Rows - 1);
+            }
+
+            for (int r = 0; r < map.Rows; r += step)
+            {
+                At(0, r);
+                At(map.Columns - 1, r);
+            }
+
+            int layer = map.ActiveLayers.Count > 0 ? map.ActiveLayers[0] : 0, most = -1;
+            foreach (var kv in count)
+                if (kv.Value > most)
+                {
+                    most = kv.Value;
+                    layer = kv.Key;
+                }
+
+            return layer;
+        }
+
         /// <summary>Camera over the whole terrain.</summary>
         public void FrameTerrain()
         {

@@ -1014,6 +1014,7 @@ namespace RobotWin.Studio.World
                 Normals = new Vector3DCollection { new Vector3D(0, 0, 1), new Vector3D(0, 0, 1), new Vector3D(0, 0, 1), new Vector3D(0, 0, 1) }
             };
             SyncTerrain(); // [terrain] sculpted terrain replaces the flat floor
+            OutdoorSky(g);   // [dunya-duzenleme] a world on a terrain under a sky, on a plain (World/WorldScene.Terrain.cs)
             // [surface] the floor as its material looks (World/FloorLook.cs), else the editing grid
             var look = FloorLook.Tile(env?.FloorMaterial);
             var tile = look != null

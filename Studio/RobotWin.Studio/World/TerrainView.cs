@@ -105,6 +105,9 @@ namespace RobotWin.Studio.World
         /// </summary>
         private double _bottom = double.NaN;
 
+        /// <summary>[dunya-duzenleme] The height of the ground's body's bottom (its sides go down to it).</summary>
+        public double Bottom => double.IsNaN(_bottom) ? Map.HeightRange.Min - 2 * Math.Max(0.025, Map.CellSize) : _bottom;
+
         private bool LowerBottom()
         {
             var (lo, _) = Map.HeightRange;
@@ -220,7 +223,7 @@ namespace RobotWin.Studio.World
             int want = (int)Math.Min(1024, Math.Max(64, side * perMetre));
             int size = 64;
             while (size < want && size < 1024) size *= 2;
-            return Math.Max(TextureSize >= 64 ? 64 : TextureSize, size);
+            return Math.Min(TextureSize <= 64 ? 256 : 1024, size);   // the low 3D quality keeps 256 at most
         }
 
         private double Dist2(Chunk c, Point3D cam)
