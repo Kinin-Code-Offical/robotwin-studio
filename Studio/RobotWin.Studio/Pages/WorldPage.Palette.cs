@@ -340,6 +340,7 @@ namespace RobotWin.Studio.Pages
                 env.Obstacles.Add(new WorldObstacle { X = p.X + 0.3, Y = p.Y });
             })));
             if (env.Obstacles.Count > 0) Palette.Children.Add(Action($"Engelleri temizle ({env.Obstacles.Count})", () => Edit("Engeller silindi", () => env.Obstacles.Clear())));
+            SceneLightsPalette();   // [isik] point, spot, directional, area (Pages/WorldPage.Light.cs)
             TerrainPropsPalette();   // [dunya-duzenleme] stones, trees, cones … with pictures (Pages/WorldPage.TerrainPanel.cs)
             ScatterPalette(world);   // [fir-sacma] Pages/WorldPage.Scatter.cs
             HeatBrushPalette();   // [fir-isi] Pages/WorldPage.PaintBrushes.cs

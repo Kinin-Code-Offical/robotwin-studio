@@ -12,7 +12,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
     /// about the part's +Z: an indicator LED's diffused lens (60° viewing angle), an SMD, power LED or strip die's
     /// Lambertian 120°, a bulb all round.
     /// </summary>
-    public static class WorldLights
+    public static partial class WorldLights
     {
         /// <summary>One LED die or lamp of a part.</summary>
         public sealed class Emitter
@@ -27,7 +27,47 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                 Exponent = exponent;
             }
 
-            public AnalogDevice Device { get; }
+            /// <summary>
+            /// [isik] A scene light (WorldLights.Scene.cs): no circuit behind it, its flux as set (lm; lux for a directional
+            /// light), a spot's cone between <paramref name="innerCos"/> and <paramref name="outerCos"/>, its reach
+            /// <paramref name="range"/> (m, 0: none).
+            /// </summary>
+            public Emitter(SceneKind kind, (double R, double G, double B) colour, double flux, double innerCos, double outerCos, double range)
+            {
+                Kind = kind;
+                R = colour.R;
+                G = colour.G;
+                B = colour.B;
+                Lumens = flux;
+                Exponent = kind == SceneKind.Area ? 1 : kind == SceneKind.Spot ? 0 : -1;
+                InnerCos = innerCos;
+                OuterCos = outerCos;
+                Range = range;
+            }
+
+            /// <summary>The LED or lamp behind it; null for a scene light.</summary>
+            public AnalogDevice? Device { get; }
+
+            /// <summary>[isik] What kind of light: an LED or lamp is a <see cref="SceneKind.Part"/>.</summary>
+            public SceneKind Kind { get; } = SceneKind.Part;
+
+            /// <summary>[isik] A spot's cone: full intensity inside <see cref="InnerCos"/>, none outside <see cref="OuterCos"/>.</summary>
+            public double InnerCos { get; } = 1;
+
+            public double OuterCos { get; } = -1;
+
+            /// <summary>[isik] How far it reaches (m): its intensity fades smoothly to none there (0: no limit).</summary>
+            public double Range { get; }
+
+            /// <summary>[isik] The light's fall to none at its range: (1 − (d/r)⁴)², 1 without a range.</summary>
+            public double Window(double d)
+            {
+                if (!(Range > 0)) return 1;
+                double f = d / Range;
+                if (f >= 1) return 0;
+                double w = 1 - f * f * f * f;
+                return w * w;
+            }
 
             /// <summary>Colour, linear 0..1 per channel.</summary>
             public double R { get; }
@@ -41,12 +81,21 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             /// <summary>Beam: I = I0·cosᵐθ about the part's +Z (m), or all round when negative.</summary>
             public double Exponent { get; }
 
-            /// <summary>Flux right now (lm), from the simulated current.</summary>
-            public double Flux => Lumens * Output(Device);
+            /// <summary>Flux right now (lm), from the simulated current; a scene light's as set (lux for a directional one).</summary>
+            public double Flux => Device == null ? Lumens : Lumens * Output(Device);
 
             /// <summary>Luminous intensity per lumen of flux (cd/lm) at an angle off the beam's axis (its cosine).</summary>
             public double IntensityPerLumen(double cosTheta)
             {
+                if (Kind == SceneKind.Spot)
+                {
+                    // [isik] the flux spread over the cone's solid angle, full inside the inner cone, smoothly to none at the outer
+                    if (cosTheta <= OuterCos) return 0;
+                    double omega = 2 * Math.PI * (1 - OuterCos);
+                    double f = InnerCos > OuterCos ? Math.Min(1, (cosTheta - OuterCos) / (InnerCos - OuterCos)) : 1;
+                    return f * f * (3 - 2 * f) / Math.Max(1e-9, omega);
+                }
+
                 if (Exponent < 0) return 1 / (4 * Math.PI);
                 if (cosTheta <= 0) return 0;
                 return (Exponent + 1) / (2 * Math.PI) * Math.Pow(cosTheta, Exponent);
@@ -58,7 +107,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             def != null && (def.Symbol == SymbolKind.Led || def.Symbol == SymbolKind.Lamp || def.Id == "led-rgb" || def.Id == "led-strip" || def.Id == "led-power");
 
         /// <summary>Light output of an LED or lamp relative to its rated drive (0 when dark or failed).</summary>
-        public static double Output(AnalogDevice d) => d switch
+        public static double Output(AnalogDevice? d) => d switch
         {
             Led led => led.IsFailed ? 0 : Math.Min(2.5, led.Brightness),
             Lamp lamp => lamp.IsFailed ? 0 : Math.Min(2.5, lamp.Brightness),

@@ -50,7 +50,7 @@ namespace RobotWin.Studio.Pages
 
         private void ReadyLightsPalette()
         {
-            Palette.Children.Add(Caption("Işıklar (sahneyi aydınlatır)", 0));
+            Palette.Children.Add(Caption("LED'ler ve lambalar", 0));   // [isik] circuit parts; the scene's lights are in Environment
             Palette.Children.Add(Tip("Kabloyla beslenen LED'ler ve lambalar dünyayı gerçekten aydınlatır: rengi ve parlaklığı simüle edilen akımdan gelir."));
             foreach (var id in new[] { "led5-red", "led5-green", "led5-blue", "led5-white", "led3-red", "led-rgb-5mm", "led-1w-white", "led-3w-white", "led-3w-red", "led-strip-12v", "lamp-3v8-0w3", "lamp-6v-0w6", "lamp-12v-5w" })
             {

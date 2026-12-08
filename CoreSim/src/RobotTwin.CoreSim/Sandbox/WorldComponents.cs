@@ -18,7 +18,8 @@ namespace RobotTwin.CoreSim.Sandbox
         public static readonly string[] Switchable =
         {
             "shell", "vessel", "parachute", MachineFaults.Key, WorldPhysics.ConstantForceKey, WorldPhysics.TriggerKey, WorldPhysics.FlexKey, WorldPhysics.HingeAtKey,
-            WorldConstraints.AimKey, WorldConstraints.PositionKey, WorldConstraints.RotationKey, WorldConstraints.ParentKey   // [constraints]
+            WorldConstraints.AimKey, WorldConstraints.PositionKey, WorldConstraints.RotationKey, WorldConstraints.ParentKey,   // [constraints]
+            RobotTwin.CoreSim.Sandbox.Sensing.WorldLights.LightKey   // [isik]
         };
 
         public static bool IsOff(WorldObject o, string key) => o.Parameters.ContainsKey(key + OffSuffix);

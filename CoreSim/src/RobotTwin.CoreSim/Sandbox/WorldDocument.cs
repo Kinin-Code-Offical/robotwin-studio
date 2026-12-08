@@ -810,7 +810,15 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             run.Joints = joints;
+            // [isik] an empty that carries a light stays (a copy, fixed where it stands, nothing mounted on it): the light's
+            // place for the sensors. A light that is to move with a part goes on the part itself.
+            var lights = run.Objects.Where(o => empties.Contains(o.Id) && RobotTwin.CoreSim.Sandbox.Sensing.WorldLights.IsSceneLight(o)).Select(o => o.Clone()).ToList();
             run.Objects.RemoveAll(o => empties.Contains(o.Id));
+            foreach (var l in lights)
+            {
+                l.IsStatic = true;
+                run.Objects.Add(l);
+            }
             run.Cables.RemoveAll(c => empties.Contains(c.A.ObjectId) || empties.Contains(c.B.ObjectId));
             run.PruneCouplings();
             WorldMates.Prune(run);

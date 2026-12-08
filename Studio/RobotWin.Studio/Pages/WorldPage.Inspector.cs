@@ -230,6 +230,7 @@ namespace RobotWin.Studio.Pages
 
             if (o.Kind == WorldObjectKind.Empty)
             {
+                LightSection(o);   // [isik] a scene light is an empty that carries a light (Pages/WorldPage.Light.cs)
                 EmptySection(world, o);   // [empty] a place and a parent: nothing physical (Pages/WorldPage.Empty.cs)
                 EditorSection(world, o);
                 Inspector.Children.Add(Caption("İşlemler"));
@@ -309,6 +310,7 @@ namespace RobotWin.Studio.Pages
             if (!IsSwitchPart(o)) LaunchSection(world, o);   // [launch] parachute
             HeatSection(world, o);   // [fir-isi] starting temperature, heat source, thermostat (Pages/WorldPage.HeatSource.cs)
             ConstantForceSection(o);   // [cforce] Unity's Constant Force (Pages/WorldPage.ConstantForce.cs)
+            LightSection(o);   // [isik] Pages/WorldPage.Light.cs
             Air3DSection(o);   // [d3-8] its own 3D air, both ways (Pages/WorldPage.Air3D.cs)
             MagnetSection(o);   // [cf-manyetik] a permanent magnet (Pages/WorldPage.Air3D.cs)
             ClothSection(o);   // [kumas-zar] a cloth or sheet (Pages/WorldPage.Air3D.cs)

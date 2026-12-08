@@ -214,6 +214,7 @@ The edits of `world.edit` (positions in m, angles in degrees, an object by its i
 |---|---|
 | `add_part` | `part` (an id from `parts.list`), `name?`, `position?`, `rpy_deg?`, `fixed?`, `mass_g?`, `params?` |
 | `add_body` | `shape` (box, plate, cylinder, sphere, wheel), `size` [x, y, z], `material?`, `name?`, `position?`, `rpy_deg?`, `fixed?`, `mass_g?`, `params?` |
+| `add_light` | `kind` (point, spot, directional, area), `position?`, `rpy_deg?` (it shines along its −Z), `lumens?` (point, spot, area), `lux?` (directional), `kelvin?`, `range_m?`, `angle_deg?` and `inner_pct?` (spot), `name?`: a scene light; light sensors receive it (beam, shadows, bounce) |
 | `add_model` | `path?` (a .rwmodel; the part draft of `model.*` when not given), `objects?` [the part's object ids or names; its visible parts when not given], `material?`, `name?`, `position?`, `rpy_deg?`, `fixed?`, `mass_g?`, `params?` |
 | `move` | `id`, `position?`, `rpy_deg?` |
 | `set` | `id`, `name?`, `fixed?`, `mass_g?`, `material?` (a body), `params?` (`{name: value}`, null takes one off) |

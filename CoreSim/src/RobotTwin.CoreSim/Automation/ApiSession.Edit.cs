@@ -42,7 +42,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["pins"] = J.Strs(lib.Find(x.Part)?.Pins.Select(pin => pin.Name) ?? Enumerable.Empty<string>()),
                 }).ToArray());
             });
-            Add("world.edit", "{ops:[{op: add_part|add_body|add_model|move|set|remove|connect|disconnect|join|unjoin|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter|friction_pair, …}], dry_run?} → {ids[], world, warnings?} | dry_run: {ids[], would{added[], removed[], changed[], joints, cables}} — hep ya da hiç; dünya baştan kurulur; world.undo geri alır", Edit);
+            Add("world.edit", "{ops:[{op: add_part|add_body|add_light|add_model|move|set|remove|connect|disconnect|join|unjoin|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter|friction_pair, …}], dry_run?} → {ids[], world, warnings?} | dry_run: {ids[], would{added[], removed[], changed[], joints, cables}} — hep ya da hiç; dünya baştan kurulur; world.undo geri alır", Edit);
             Add("edit.undo", "→ {undone: world.edit | circuit.edit | model.edit, left, world?} — the last edit (world, circuit or board, part model) taken back; as many as 50", p => UndoRedo(true));
             Add("edit.redo", "→ {redone, left, world?} — the edit edit.undo took back, again", p => UndoRedo(false));
             Add("world.undo", "→ edit.undo", p => UndoRedo(true));
@@ -244,6 +244,33 @@ namespace RobotTwin.CoreSim.Automation
                     if (size.X <= 0 || size.Y <= 0 || size.Z <= 0) throw ApiException.BadParam("size", "every side must be above 0 (m)");
                     var o = doc.AddBody(shape, size.X, size.Y, size.Z, Pose(op, new WorldPose()), MaterialOf(op) ?? "PLA");
                     Common(doc, o, op);
+                    return o.Id;
+                }
+
+                case "add_light":
+                {
+                    // [isik] a scene light: an empty that carries a light component, along its −Z (rpy_deg aims it)
+                    string lightKind = J.Str(op, "kind") ?? "point";
+                    if (!new[] { "point", "spot", "directional", "area" }.Contains(lightKind)) throw ApiException.BadParam("kind", "one of point | spot | directional | area");
+                    var o = new WorldObject
+                    {
+                        Id = doc.NextId("O"), Kind = WorldObjectKind.Empty, Shape = "empty", SizeX = 0.02, SizeY = 0.02, SizeZ = 0.02, IsStatic = true,
+                        Name = doc.UniqueName(J.Str(op, "name") ?? lightKind switch { "spot" => "Spot ışık", "directional" => "Yönlü ışık", "area" => "Alan ışığı", _ => "Nokta ışık" }),
+                        Pose = Pose(op, new WorldPose { Z = lightKind == "directional" ? 3 : 2 })
+                    };
+                    o.Parameters[Sandbox.Sensing.WorldLights.LightKey] = lightKind;
+                    void Set(string key, double? v)
+                    {
+                        if (v is double x) o.Parameters[key] = Sandbox.Sensing.WorldLights.Text(x);
+                    }
+
+                    Set(Sandbox.Sensing.WorldLights.LumenKey, J.Num(op, "lumens", 0, 1e7));
+                    Set(Sandbox.Sensing.WorldLights.LuxKey, J.Num(op, "lux", 0, 2e5));
+                    Set(Sandbox.Sensing.WorldLights.KelvinKey, J.Num(op, "kelvin", 1000, 40000));
+                    Set(Sandbox.Sensing.WorldLights.RangeKey, J.Num(op, "range_m", 0, 1e5));
+                    Set(Sandbox.Sensing.WorldLights.AngleKey, J.Num(op, "angle_deg", 1, 179));
+                    Set(Sandbox.Sensing.WorldLights.InnerKey, J.Num(op, "inner_pct", 0, 100));
+                    doc.Objects.Add(o);
                     return o.Id;
                 }
 
@@ -567,6 +594,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             ["add_part"] = new[] { "op", "part", "name", "fixed", "mass_g", "material", "position", "rpy_deg", "params" },
             ["add_body"] = new[] { "op", "shape", "size", "name", "fixed", "mass_g", "material", "position", "rpy_deg", "params" },
+            ["add_light"] = new[] { "op", "kind", "name", "position", "rpy_deg", "lumens", "lux", "kelvin", "range_m", "angle_deg", "inner_pct" },   // [isik]
             ["add_model"] = new[] { "op", "path", "objects", "name", "fixed", "mass_g", "material", "position", "rpy_deg", "params" },
             ["scatter"] = new[] { "op", "shape", "count", "center", "radius", "size_min", "size_max", "seed", "material", "fixed" },
             ["move"] = new[] { "op", "id", "position", "rpy_deg" },

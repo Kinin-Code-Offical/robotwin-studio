@@ -146,6 +146,8 @@ namespace RobotWin.Studio.Pages
             if (o.Kind != WorldObjectKind.Empty && !HasHeat(o))   // [fir-isi] the Heat card
                 Item("Isı (sıcaklık, kaynak, termostat)", "Parçanın dünya başlarken sıcaklığı, gövdesine sürekli ısı veren bir kaynak (W) ya da onu bir sıcaklıkta tutan termostat: ısıtıcı plaka, sıcak bir blok, soğutulan bir parça.",
                     () => o.Parameters["temperature"] = InvText(world.Environment.AmbientC + 25));
+            if (!WorldComponents.Has(o, RobotTwin.CoreSim.Sandbox.Sensing.WorldLights.LightKey))   // [isik]
+                Item("Işık", "Nokta, spot, yönlü ya da alan ışığı; algılayıcılar da görür.", () => o.Parameters[RobotTwin.CoreSim.Sandbox.Sensing.WorldLights.LightKey] = "point");
             if (o.Kind != WorldObjectKind.Empty && !o.IsStatic && !WorldComponents.Has(o, WorldPhysics.ConstantForceKey))   // [cforce]
                 Item("Sabit kuvvet", "Her adımda etkiyen bir kuvvet (N) ve tork (N·m), dünya ya da parçanın kendi eksenlerinde; itici, rüzgâr itişi, sürekli dönen bir mil.",
                     () => o.Parameters[WorldPhysics.ConstantForceKey] = "0,0,0");

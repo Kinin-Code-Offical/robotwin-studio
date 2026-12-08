@@ -31,6 +31,15 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         /// <summary>The room's illuminance on the floor (lux): the world's light level dimmed by its workshop lighting.</summary>
         public double RoomLux => Environment.AmbientLux * Math.Max(0, Math.Min(1, _world.RoomLight));
 
+        /// <summary>[isik] The world's scene lights (a light component on any object) as emitters beside its LEDs and lamps.</summary>
+        private void BindSceneLights()
+        {
+            if (_physics == null) return;
+            foreach (var o in _world.Objects)
+                if (WorldLights.IsSceneLight(o))
+                    _emitters.Add(new LightUnit { Object = o, Emitter = WorldLights.SceneEmitter(o) });
+        }
+
         private void BindAmbient(WorldObject o, string refDes, Dictionary<string, string> p, IReadOnlyList<AnalogDevice> devices)
         {
             if (_physics == null) return;   // a world without its physics keeps the values its parts were given
@@ -255,6 +264,14 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             foreach (var e in _emitters)
             {
                 var (pos, q) = PoseOf(e.Object);
+                if (e.Emitter.Kind != SceneKind.Part)
+                {
+                    // [isik] a scene light: from the object's origin, along its −Z
+                    e.Axis = q.Rotate(-Vec3.UnitZ);
+                    e.Position = pos;
+                    continue;
+                }
+
                 e.Axis = q.Rotate(Vec3.UnitZ);
                 e.Position = e.Emitter.Exponent < 0 ? CentreOf(e.Object, pos) : FacePoint(e.Object, e.Axis, 0);
             }
@@ -310,6 +327,21 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         /// <summary>Lux per lumen a world light sends onto a surface (point, normal) where nothing stands between them.</summary>
         private double Beam(LightUnit e, Vec3 p, Vec3 n, string? receiver)
         {
+            if (e.Emitter.Kind == SceneKind.Directional)
+            {
+                // [isik] parallel light (its flux is lux): on the face as its cosine where nothing stands in the way up its rays
+                var toLight = -e.Axis;
+                double cosSun = n.Dot(toLight);
+                if (cosSun <= 0) return 0;
+                string sunId = e.Object.Id;
+                var sun = Trace(p, toLight, 100, b =>
+                {
+                    string id = ObjectIdOf(b);
+                    return !string.Equals(id, receiver, StringComparison.OrdinalIgnoreCase) && !string.Equals(id, sunId, StringComparison.OrdinalIgnoreCase);
+                });
+                return sun.Hit ? 0 : cosSun;
+            }
+
             var v = e.Position - p;
             double d = v.Length;
             if (d < 1e-4) return 0;
@@ -325,7 +357,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                 return !string.Equals(id, source, StringComparison.OrdinalIgnoreCase) && !string.Equals(id, receiver, StringComparison.OrdinalIgnoreCase);
             });
             if (s.Hit && s.Distance < d - 1e-4) return 0;
-            return perLumen * cosPhi / Math.Max(d * d, 2.5e-5);   // closer than 5 mm the die is no point source
+            return perLumen * cosPhi / Math.Max(d * d, 2.5e-5) * e.Emitter.Window(d);   // closer than 5 mm the die is no point source; [isik] a scene light fades out at its reach
         }
 
         private struct Surface

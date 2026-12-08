@@ -806,6 +806,23 @@ namespace RobotWin.Studio.Pages
                 BuildPalette();
             }
 
+            // [isik] "…:isik": a dim room, a spot and a point light put in, the spot selected (its card and its pool of light)
+            if (_snapshotModes.Contains("isik") && World is { } lit)
+            {
+                lit.RoomLight = 0.25;
+                AddSceneLight(RobotTwin.CoreSim.Sandbox.Sensing.SceneKind.Point);
+                AddSceneLight(RobotTwin.CoreSim.Sandbox.Sensing.SceneKind.Spot);
+                if (World?.Find(Scene.Selected) is { } spot)
+                {
+                    spot.Pose.X += 0.6;
+                    spot.Pose.Z = 1.2;
+                    Scene.Rebuild();
+                    Scene.Select(spot.Id);
+                }
+
+                BuildInspector();
+            }
+
             // [parca-gorsel] "…:mekanik" / "…:parcalar": the palette's Mekanik or Parçalar tab, its pictures drawn
             if (_snapshotModes.Contains("mekanik") || _snapshotModes.Contains("parcalar"))
             {
