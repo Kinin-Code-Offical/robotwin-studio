@@ -23,6 +23,7 @@ namespace RobotTwin.CoreSim.Tests
     /// them; through a rosbridge the joint states pose it, the differences are right, a parting is twin_diverged and a
     /// meeting twin_back, and render.frame draws it over the picture.
     /// </summary>
+    [Collection("Alone")]   // its socket's replies finish on the thread pool, which the physics tests beside it kept busy past 10 s
     public sealed class TwinShadowTests
     {
         private readonly ITestOutputHelper _out;

@@ -45,14 +45,25 @@ namespace RobotTwin.CoreSim.Industrial
 
         public ModbusTcpClient(string host, int port, int timeoutMs = 1000)
         {
-            _client = new TcpClient { NoDelay = true, ReceiveTimeout = timeoutMs, SendTimeout = timeoutMs };
-            var connect = _client.ConnectAsync(host, port);
-            if (!connect.Wait(timeoutMs) || !_client.Connected)
+            var client = new TcpClient { NoDelay = true, ReceiveTimeout = timeoutMs, SendTimeout = timeoutMs };
+            // a blocking connect on a thread of its own: an asynchronous one finishes on the thread pool, which a running
+            // world's physics can keep busy past the timeout even for a PLC on this machine
+            Exception? failed = null;
+            var connecting = new Thread(() =>
             {
-                _client.Dispose();
+                try { client.Connect(host, port); }
+                catch (Exception ex) { failed = ex; }
+            }) { IsBackground = true, Name = "Modbus TCP connect " + host + ":" + port };
+            connecting.Start();
+            bool done = connecting.Join(timeoutMs);
+            if (!done || failed != null || !client.Connected)
+            {
+                client.Dispose();
+                if (done && failed is SocketException refused) throw refused;
                 throw new TimeoutException(host + ":" + port + " did not answer in " + timeoutMs + " ms");
             }
 
+            _client = client;
             _stream = _client.GetStream();
         }
 

@@ -14,6 +14,7 @@ namespace RobotTwin.CoreSim.Tests
     /// for by a Modbus server whose "program" (a thread here) sets the forward valve until the extended sensor comes on.
     /// The client writes the world's sensors to the PLC and reads its outputs back; a server's exception answer is named.
     /// </summary>
+    [Collection("Alone")]   // timed exchanges with a server on this machine: not beside the physics tests that load every core
     public sealed class ModbusClientTests
     {
         private static JsonObject Request(ApiSession s, string method, string paramsJson)

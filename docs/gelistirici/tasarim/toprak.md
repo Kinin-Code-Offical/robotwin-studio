@@ -86,7 +86,9 @@ Başsız koşucu ve uygulama aynı çekirdek katmanını kullanır.
 - Toprağın durumu, nem, iz, kazma, topaklar, gevşeme, suyun toprağa geçmesi, nem probu, API ve nemin görünüşü tamam.
 - Testler (`SoilTests`):
   - Durağan tekerleğin batması Bekker'e %8,4 içinde.
-  - Aynı yükle ikinci geçiş %6,9 daha derin.
+  - Aynı yükle ikinci geçiş %6,9 daha derin. 8 Aralık: tekerleğin izi oturan batmayı izlediğinden (7 Aralık) 1 m/s'de
+    ilk geçiş Bekker'in üçte biri, ikinci geçiş ortalamada %25–28 daha derin; 0,2 m/s'de %14–18. Test atlanıyor,
+    düzeltme e-toprak-2'de.
   - 5 mm'lik şeridin taşıma gücü elle hesaba %0,5 içinde.
   - Kenarına 40 N basılan bıçak kuma gömülür; kazılan hacim topaklarda ve zeminde, kayıp yok.
   - 200 cm³'lük yığın 34,0°'de durur.

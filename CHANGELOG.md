@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The ground seen from below:** the terrain's surface is one-sided, and under it the short skirts between its chunks stood as a grid of green walls. The ground is now a closed body: an earth-coloured bottom and sides, the skirts kept inside it.
 - **No explanation text in the world's catalogues and options:** the Terrain, Cell, Drive, Wireless, ready parts and components rows show the name (props their size and whether they move), and about twenty labels lost their explanations in brackets (Fixed in place, Kinematic, Stick to surface, Lid screwed on, Sensor output …).
 - **Sandboxed FMUs and C# scripts run at low integrity on every profile:** a profile without %LOCALAPPDATA%\Temp\Low (a service account, a CI runner) gets the folder made and labelled low, where the sandboxes used to run at the caller's own level; the scripts' process also gets a minute to start and load its scripts before the per-call limit applies, so a slow machine no longer stops it.
+- **Connecting to a real PLC over Modbus TCP while a heavy world runs:** the connect finished on the .NET thread pool, which the world's physics kept busy past the 1 s timeout even for a PLC on the same machine; it now connects on a thread of its own.
+- **The guide on a second pass over soil:** it said a second pass with the same load sinks no further; measured, it sinks much less than the first but still 25–28 % deeper at 1 m/s, as a rolling wheel's rut follows its settled sinkage. The model's fix is in the roadmap (e-toprak-2).
 
 ## [0.14.0] - 2026-12-07 (Early access)
 

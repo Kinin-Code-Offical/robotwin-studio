@@ -20,6 +20,7 @@ namespace RobotTwin.CoreSim.Tests
         public SurfaceTensionValidationTests(ITestOutputHelper output) => _out = output;
 
         [Theory]
+        [Trait("Speed", "Slow")]   // 14 000 particles for 3 s: 16 + 13 min on Windows CI, 58 + 21 on Linux
         [InlineData("ptfe", 110.0)]
         [InlineData("pla", 75.0)]
         public void APuddleStandsAtTwiceTheCapillaryLengthTimesSinHalfTheAngle(string material, double angle)

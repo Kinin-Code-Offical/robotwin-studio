@@ -6131,7 +6131,7 @@ asamalar:
     not: 'basliksiz-render-kumas''ın 0.13''te kalan kısmı (6 Aralık); uygulamanın ekranını ister. 6 Aralık (0.14 sonu): yapılmadı. Nesne maskelerinin kesişim/birleşim ölçütü uygulamanın --snapshot''ının örnek (instance) resmini istiyor; o çizim uygulamada (GpuHost, ana oturum). Başsız taraf hazır (render.frame output instance). Ana oturumla birlikte taşınması önerilir. 0.14''ten taşındı (7 Aralık): başlanmadı (başsız taraf hazır: render.frame output instance). Bağlamlar birleşti: d11-1''in render.frame renderer:"gpu"si (başsız GPU) da bu maddede.'
   - id: e-toprak-2
     baslik: 'Toprakta tekerleğin önündeki yayın basıncı'
-    ayrinti: 'İz basma modelinde tekerleğin önündeki yayın Bekker''in p = k·zⁿ dağılımıyla kurulması (%20–45 kaymada çekiş Bekker–Wong''a otursun).'
+    ayrinti: 'İz basma modelinde tekerleğin önündeki yayın Bekker''in p = k·zⁿ dağılımıyla kurulması (%20–45 kaymada çekiş Bekker–Wong''a otursun). Yuvarlanan tekerleğin izi tam batmaya insin: 1 m/s''de ilk geçiş Bekker''in üçte biri, aynı yükle ikinci geçiş %25–28 daha derin (ASecondPassSinksNoFurther atlanıyor).'
     alan: Dünya
     oncelik: P3
     kim: Ana oturum
