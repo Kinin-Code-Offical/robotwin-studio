@@ -61,6 +61,29 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
+        public void ATwistWithNoForceKeySpinsThePartToo()
+        {
+            // [dr-tork] a torque alone (no "cforce", as an agent sets it through the API) was skipped: 0 rad/s
+            var (p, o) = Run(o => o.Parameters[WorldPhysics.ConstantTorqueKey] = "0,0,0.001");
+            var body = p.Scene.Bodies.First(b => !b.IsStatic && b.Tag == o);
+            Assert.InRange(body.AngularVelocity.Z, 5.0, 6.1);
+            Assert.InRange(Math.Abs(p.PoseOf(o.Id)!.Value.Position.X), 0, 1e-4);
+        }
+
+        [Fact]
+        public void APushAndATwistTogetherDoBoth()
+        {
+            var (p, o) = Run(o =>
+            {
+                o.Parameters[WorldPhysics.ConstantForceKey] = "0.2,0,0";
+                o.Parameters[WorldPhysics.ConstantTorqueKey] = "0,0,0.001";
+            });
+            var body = p.Scene.Bodies.First(b => !b.IsStatic && b.Tag == o);
+            Assert.InRange(p.PoseOf(o.Id)!.Value.Position.X, 0.120, 0.127);
+            Assert.InRange(body.AngularVelocity.Z, 5.0, 6.1);
+        }
+
+        [Fact]
         public void SwitchedOffItPushesNothingAndKeepsItsValues()
         {
             var (p, o) = Run(o =>

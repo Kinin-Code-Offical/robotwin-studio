@@ -15,7 +15,7 @@ namespace RobotWin.Studio.Pages
         private void ConstantForceSection(WorldObject o)
         {
             const string key = WorldPhysics.ConstantForceKey;
-            if (!WorldComponents.Has(o, key)) return;   // else under "Bileşen ekle"
+            if (!WorldComponents.Has(o, key) && !o.Parameters.ContainsKey(WorldPhysics.ConstantTorqueKey)) return;   // else under "Bileşen ekle"; [dr-tork] a twist alone shows too
             void Remove()
             {
                 foreach (var k in WorldComponents.KeysOf(key)) o.Parameters.Remove(k);

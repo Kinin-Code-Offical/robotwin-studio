@@ -755,12 +755,14 @@ namespace RobotTwin.CoreSim.Sandbox
 
         public void Advance(double dt, AnalogSimulator? sim)
         {
+            if (Halted != null) throw new InvalidStateException(Halted);   // [dr-gecersiz-durum] stopped: it stays stopped
             _pending += dt;
             // [phys] a step is due within a billionth of it: summed in floating point, fifty 0.01 s calls leave 0.000999999…
             // and a whole step waited for the next call (the mechanics at 0.499 s at 0.5)
             while (_pending >= Step * (1 - 1e-9))
             {
                 _pending -= Step;
+                GuardState();   // [dr-gecersiz-durum] what the last step left: kept as the good state, or the run stops (Sandbox/WorldPhysics.Guard.cs)
                 ApplyFast();   // [h13] the fast mode's solver, or back to the accurate one
                 CheckModelLimits();   // [gecerlilik] where the last step left the contacts and joints (Sandbox/WorldPhysics.Limits.cs)
                 CheckValidity();   // [gecerlilik-uyari] each model's own range (Sandbox/WorldPhysics.Validity.cs)

@@ -478,7 +478,16 @@ namespace RobotTwin.CoreSim.Automation
         protected override void AdvanceMechanics(double dt)
         {
             if (Supply != null && Simulator != null) Supply.Sample(Simulator.Time, Simulator);   // [supply]
-            Physics?.Advance(dt, Simulator);
+            try
+            {
+                Physics?.Advance(dt, Simulator);
+            }
+            catch (WorldPhysics.InvalidStateException ex)
+            {
+                // [dr-gecersiz-durum] the step answers it; the bodies stay where the last good step left them
+                throw new ApiException(ApiException.InternalError, ex.Message, EventCodes.InvalidState) { Time = ex.State.Time };
+            }
+
             if (Sensing != null && Simulator != null) Sensing.Advance(Simulator.Time, dt, Simulator);   // [esc] IMU readings follow the motion
         }
 

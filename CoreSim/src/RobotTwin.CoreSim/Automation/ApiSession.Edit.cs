@@ -472,8 +472,9 @@ namespace RobotTwin.CoreSim.Automation
                         return a + "|" + b;
                     }
 
-                    double us = J.Num(op, "static", 0, 5) ?? 0, uk = J.Num(op, "kinetic", 0, 5) ?? 0;
-                    if (us > 0 && uk > us) throw ApiException.BadParam("kinetic", "at most the static friction");
+                    // [dr-sifir-surtunme] 0 is frictionless; a value left out keeps the material table's
+                    double? us = J.Num(op, "static", 0, 5), uk = J.Num(op, "kinetic", 0, 5);
+                    if (us is double s0 && uk is double k0 && k0 > s0) throw ApiException.BadParam("kinetic", "at most the static friction");
                     doc.FrictionPairs.Add(new FrictionPair
                     {
                         A = a, B = b, StaticFriction = us, KineticFriction = uk,

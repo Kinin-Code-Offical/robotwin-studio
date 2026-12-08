@@ -174,5 +174,50 @@ namespace RobotTwin.CoreSim.Tests
             physics = ((RobotTwin.CoreSim.Automation.WorldRunner)s.Runner!).Physics!;
             Assert.Equal(Materials.Pair("steel", "wood").StaticFriction, physics.Scene.PairOf(Materials.IndexOf("steel"), Materials.IndexOf("wood")).StaticFriction);
         }
+
+        [Fact]
+        public void AnExplicitZeroIsFrictionlessAndALeftOutValueKeepsTheTable()
+        {
+            // [dr-sifir-surtunme] a pair's 0 fell back to the table: a frictionless 20° incline slid at 0.59 m/s², not 3.35
+            var table = Materials.Pair("steel", "wood");
+            var zero = new FrictionPair { A = "ÇELİK", B = "AHŞAP", StaticFriction = 0, KineticFriction = 0 }.Over(table);
+            Assert.Equal((0.0, 0.0), (zero.StaticFriction, zero.KineticFriction));
+            var unset = new FrictionPair { A = "ÇELİK", B = "AHŞAP", StribeckSpeed = 0.003 }.Over(table);
+            Assert.Equal((table.StaticFriction, table.KineticFriction), (unset.StaticFriction, unset.KineticFriction));
+            var onlyStatic = new FrictionPair { A = "ÇELİK", B = "AHŞAP", StaticFriction = 0.1 }.Over(table);
+            Assert.Equal((0.1, Math.Min(table.KineticFriction, 0.1)), (onlyStatic.StaticFriction, onlyStatic.KineticFriction));
+
+            double th = 20 * Math.PI / 180;
+            var scene = new PhysicsScene { Gravity = new Vec3(G * Math.Sin(th), 0, -G * Math.Cos(th)), GroundEnabled = false };
+            var floor = SceneBody.Box("floor", new Vec3(20, 1, 0.1), 1, new Vec3(0, 0, -0.05));
+            floor.IsStatic = true;
+            scene.AddBody(floor);
+            var block = scene.AddBody(SceneBody.Box("block", new Vec3(0.05, 0.05, 0.05), 1, new Vec3(-8, 0, 0.025)));
+            scene.SetPair(Materials.Default, Materials.Default, zero);
+            for (int i = 0; i < 100; i++) scene.Step(1e-3);
+            double v0 = block.Velocity.X;
+            for (int i = 0; i < 1000; i++) scene.Step(1e-3);
+            double a = block.Velocity.X - v0, expected = G * Math.Sin(th);
+            _out.WriteLine($"frictionless 20° incline: {a:F4} m/s² (g·sin θ {expected:F4})");
+            Assert.InRange(a, 0.99 * expected, 1.01 * expected);
+        }
+
+        [Fact]
+        public void TheApiTellsZeroFromLeftOutAndAZeroFloorIsFrictionless()
+        {
+            using var s = new RobotTwin.CoreSim.Automation.ApiSession();
+            Ok(s, "world.load", "{\"example\":\"empty\",\"firmware\":false}");
+            Ok(s, "world.edit", "{\"ops\":[{\"op\":\"friction_pair\",\"a\":\"ÇELİK\",\"b\":\"AHŞAP\",\"static\":0,\"kinetic\":0}]}");
+            var pair = ((RobotTwin.CoreSim.Automation.WorldRunner)s.Runner!).Physics!.Scene.PairOf(Materials.IndexOf("steel"), Materials.IndexOf("wood"));
+            Assert.Equal((0.0, 0.0), (pair.StaticFriction, pair.KineticFriction));
+            Ok(s, "world.edit", "{\"ops\":[{\"op\":\"friction_pair\",\"a\":\"ÇELİK\",\"b\":\"AHŞAP\",\"viscous\":0.1}]}");
+            pair = ((RobotTwin.CoreSim.Automation.WorldRunner)s.Runner!).Physics!.Scene.PairOf(Materials.IndexOf("steel"), Materials.IndexOf("wood"));
+            Assert.Equal(Materials.Pair("steel", "wood").StaticFriction, pair.StaticFriction);
+
+            var w = new WorldDocument();
+            w.Environment.Friction = 0;
+            var p = WorldPhysics.Build(w, new RobotTwin.CoreSim.Automation.ApproximateGeometry(w, RobotTwin.CoreSim.Design.PartLibrary.Default).GeometryOf, null);
+            Assert.Equal(0.0, p.Scene.GroundGrip);
+        }
     }
 }

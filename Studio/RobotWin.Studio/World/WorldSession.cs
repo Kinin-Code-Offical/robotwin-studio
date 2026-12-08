@@ -765,6 +765,20 @@ namespace RobotWin.Studio.World
                     RaiseFault(Time, string.Empty, "çözücü", FaultArea.Solver, "Simülasyon durdu: " + ex.Message, false);
                 }
             }
+            catch (RobotTwin.CoreSim.Sandbox.WorldPhysics.InvalidStateException ex)
+            {
+                // [dr-gecersiz-durum] a body's state went NaN or infinite: the bodies are back at the last good step, the run stops
+                if (onThread)
+                {
+                    _solverStopOnThread = ex.State.Turkish;
+                    _stopOnThread = true;
+                }
+                else
+                {
+                    Pause();
+                    RaiseFault(Time, string.Empty, "fizik", FaultArea.Solver, ex.State.Turkish, false);
+                }
+            }
 
             return covered;
         }

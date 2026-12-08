@@ -42,7 +42,7 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             Scene.GroundFriction = null;
             Scene.GroundMaterial = string.IsNullOrWhiteSpace(env.FloorMaterial) ? "wood" : env.FloorMaterial!;
-            Scene.GroundGrip = env.Friction > 0 ? env.Friction : (double?)null;
+            Scene.GroundGrip = env.Friction >= 0 && double.IsFinite(env.Friction) ? env.Friction : (double?)null;   // [dr-sifir-surtunme] 0: a frictionless floor
             Scene.Regions.Clear();
             foreach (var r in env.Regions) Scene.Regions.Add(new SurfaceRegion(r.X, r.Y, r.SizeX, r.SizeY, r.Material));
             if (env.AirDensity is double rho) Scene.AirDensity = rho;

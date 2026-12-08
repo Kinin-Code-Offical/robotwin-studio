@@ -120,7 +120,7 @@ params, `-32603` internal, `-32001` nothing loaded, `-32002` not found, `-32003`
 
 Every error carries `data`: `reason`, a stable English word for programs (`parse_error`, `invalid_request`,
 `unknown_method`, `invalid_param`, `invalid_data`, `invalid_world`, `not_loaded`, `unsupported`, `unauthorized`,
-`outside_workspace`, `no_firmware`, `circuit_error`, `internal`, or `unknown_<kind>` for a thing that is not there:
+`outside_workspace`, `no_firmware`, `circuit_error`, `internal`, `invalid_state` (a step left a body not a finite number: the bodies are back at the last good step, the message names the body, the deepest contact and the most open joint, and every later step answers the same until the world is loaded again), or `unknown_<kind>` for a thing that is not there:
 `unknown_object`, `unknown_sensor`, `unknown_board`, `unknown_pin`, `unknown_part`, `unknown_actuator`,
 `unknown_machine`, `unknown_body`, `unknown_file`, `unknown_observation`); `param`, the parameter at fault, when
 there is one (`steps`, `actions[1].pin` …); and `time`, the simulated time, when the request had already changed the
@@ -229,7 +229,7 @@ The edits of `world.edit` (positions in m, angles in degrees, an object by its i
 | `remove_robot` | `robot` — its objects, joints and cables taken out |
 | `revert` | `id`, `field?` (`name`, `material`, `mass`, `static`, `color`, `param:<key>`) — a robot's part back as its robot brought it, one field or every one changed in the world |
 | `scatter` | `shape` (box, sphere, cylinder), `count`=20 (≤2000), `center` [x, y, z], `radius`=1 m, `size_min`=0.05, `size_max`=0.15 m, `seed`=1, `material?`, `fixed`=true — obstacles of random size and direction strewn apart within the circle; its id is the list of the ones made (fewer when the circle cannot keep them apart) |
-| `friction_pair` | `a`, `b` (materials), `static?`, `kinetic?` (≤ static), `stribeck_speed?` m/s, `stribeck_exponent?` (2), `viscous?` s/m, `remove`=false — a pair of materials' own friction over the table's: μ(v) = μk + (μs − μk)·e^(−(v/v_s)^δ) + σv·v; a value left out is the table's (the scene's v_s); its id is "a\|b" |
+| `friction_pair` | `a`, `b` (materials), `static?`, `kinetic?` (≤ static), `stribeck_speed?` m/s, `stribeck_exponent?` (2), `viscous?` s/m, `remove`=false — a pair of materials' own friction over the table's: μ(v) = μk + (μs − μk)·e^(−(v/v_s)^δ) + σv·v; a value left out is the table's (the scene's v_s), and a 0 is a 0 (`static: 0, kinetic: 0` is frictionless); its id is "a\|b" |
 | `refresh_board` | `board` (a board object's id or name, or its design's id) — every copy of the board takes its project's circuit, PCB and code where it stands; a cable to a part the board no longer has is dropped (a robot's board follows its robot) |
 
 A field an edit does not take (`positon`) is refused with the likely one; an unknown part id (`cap-100ue`, `18650`) with the likely part (`ecap-100u`, `bat-18650`) and those like it; so is a part parameter a slip away from one of the part's (`resistanse`). Start from the empty workshop (`world.load {"example": "empty"}`) to build a world from nothing. In Python: `sim.parts("motor")`,

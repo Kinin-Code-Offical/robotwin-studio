@@ -277,8 +277,12 @@ namespace RobotTwin.CoreSim.Automation
             Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
         };
 
-        /// <summary>A finite number, or null (JSON has no NaN/Infinity: non-finite values travel as null).</summary>
-        public static JsonNode? N(double v) => IsFinite(v) ? JsonValue.Create(Math.Round(v, 9)) : null;
+        /// <summary>
+        /// A finite number at full double precision (its shortest text that reads back as the same double), or null (JSON has
+        /// no NaN/Infinity: non-finite values travel as null). [dr-hassasiyet] It was rounded to 9 decimals, which made
+        /// small SI values zero (a 0.04 µL/s flow, 4e-11 m³/s, read 0); rounding belongs to what a person reads.
+        /// </summary>
+        public static JsonNode? N(double v) => IsFinite(v) ? JsonValue.Create(v) : null;
 
         public static bool IsFinite(double v) => !double.IsNaN(v) && !double.IsInfinity(v);
 

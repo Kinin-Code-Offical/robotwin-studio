@@ -36,10 +36,10 @@ Yön doğru: hedef, her mekanizmaya ayrı davranış yazmak değil, mekanizmalar
 | Bulgu | Durum |
 | --- | --- |
 | API ile düzenlemede arazi ve gömülü tasarımların kaybı | 0.14.2'de düzeltildi (dünya dosyasının tamamı taşınıyor) |
-| API sayılarını 9 ondalığa yuvarlıyor (0,04 µL/s → 0) | doğrulandı: `Automation/Json.cs` `N()` |
-| Açıkça sıfır girilen sürtünme varsayılana dönüyor | doğrulandı: `Sandbox/WorldPhysics.Friction.cs` (`> 0` denetimi) |
-| Sabit tork, sabit kuvvet yoksa uygulanmıyor | doğrulandı: `Sandbox/WorldPhysics.ConstantForce.cs` (`cforce` anahtarı şartı) |
-| NaN/sonsuz durumun yayılması | geçersiz durum kapısı: son geçerli durum, sorumlu cisim/eklem/temas, yeniden üretilebilir deney |
+| API sayılarını 9 ondalığa yuvarlıyor (0,04 µL/s → 0) | düzeltildi: tam double hassasiyeti (`ApiPrecisionTests`) |
+| Açıkça sıfır girilen sürtünme varsayılana dönüyor | düzeltildi: 0 sürtünmesiz, boş bırakılan tablonun (çift ve zemin) |
+| Sabit tork, sabit kuvvet yoksa uygulanmıyor | düzeltildi: kuvvet ve tork ayrı ayrı |
+| NaN/sonsuz durumun yayılması | düzeltildi: son geçerli duruma dönüş, koşu durur, cisim/temas/eklem adıyla (`invalid_state`); deney koşusu `experiment.regression` ile teste döner |
 | Sigorta eriyince enerji açığı (1 Ω'da %85) | araştırılacak: ısı adımında gücün yerine biriken enerji |
 | Aşırı kütle oranında temas girişi (1000:1'de 19 mm) | araştırılacak: kütle oranına dayanıklı temas çözümü |
 | Çok eklemli zincirde 30–40 ms'de geçersiz durum | araştırılacak |

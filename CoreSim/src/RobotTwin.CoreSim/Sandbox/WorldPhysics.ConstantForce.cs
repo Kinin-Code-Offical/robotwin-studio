@@ -69,9 +69,10 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var it in _items.Values)
             {
                 var o = it.Object;
-                if (it.Body == null || !o.Parameters.TryGetValue(ConstantForceKey, out var fs)) continue;
+                // [dr-tork] the push and the twist each on its own: a part with a torque and no force was skipped (0 rad/s)
+                bool hasForce = o.Parameters.TryGetValue(ConstantForceKey, out var fs), hasTorque = o.Parameters.TryGetValue(ConstantTorqueKey, out var ts);
+                if (it.Body == null || !hasForce && !hasTorque) continue;
                 TryVector(fs, out var f);
-                o.Parameters.TryGetValue(ConstantTorqueKey, out var ts);
                 TryVector(ts, out var t);
                 if (f.Length < 1e-12 && t.Length < 1e-12) continue;
                 (_constantPushes ??= new List<ConstantPush>()).Add(new ConstantPush

@@ -69,8 +69,10 @@ namespace RobotWin.Studio.Pages
             row.Children.Add(Material(pair.B, m => pair.B = m));
             head.Children.Add(row);
             Inspector.Children.Add(head);
-            Inspector.Children.Add(NumberField("Statik μs", pair.StaticFriction, v => Edit("Sürtünme değişti", () => pair.StaticFriction = v), 0, 5, "0.###"));
-            Inspector.Children.Add(NumberField("Kinetik μk", pair.KineticFriction, v => Edit("Sürtünme değişti", () => pair.KineticFriction = v), 0, 5, "0.###"));
+            // [dr-sifir-surtunme] an unset value shows the material table's; typing one (0 too) sets it
+            var table = RobotTwin.CoreSim.Sandbox.WorldPhysics.TablePair(pair.A, pair.B);
+            Inspector.Children.Add(NumberField("Statik μs", pair.StaticFriction ?? table.StaticFriction, v => Edit("Sürtünme değişti", () => pair.StaticFriction = v), 0, 5, "0.###"));
+            Inspector.Children.Add(NumberField("Kinetik μk", pair.KineticFriction ?? table.KineticFriction, v => Edit("Sürtünme değişti", () => pair.KineticFriction = v), 0, 5, "0.###"));
             Inspector.Children.Add(NumberField("Stribeck hızı (m/s)", pair.StribeckSpeed, v => Edit("Sürtünme değişti", () => pair.StribeckSpeed = v), 0, 10, "0.####"));
             Inspector.Children.Add(NumberField("Stribeck üssü", pair.StribeckExponent, v => Edit("Sürtünme değişti", () => pair.StribeckExponent = v), 0, 10, "0.##"));
             Inspector.Children.Add(NumberField("Viskoz (s/m)", pair.Viscous, v => Edit("Sürtünme değişti", () => pair.Viscous = v), 0, 100, "0.####"));
