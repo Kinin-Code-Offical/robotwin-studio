@@ -22,6 +22,7 @@ namespace RobotWin.Studio.World
         private bool _stroking;
         private Point _lastMouse;
         private Point3D? _hover;
+        private Point3D? _smudgeFrom;   // [dunya-duzenleme] where the brush was at the smudge's last step
         private double _strokeTarget;
         private Point3D? _rampStart;
         private readonly List<(double X, double Y)> _road = new List<(double, double)>();
@@ -373,6 +374,7 @@ namespace RobotWin.Studio.World
             }
 
             _strokeTarget = TerrainTool == TerrainTool.SetHeight ? Brush.TargetHeight : h.Z;
+            _smudgeFrom = null;   // a new smudge starts where it is pressed
             map.History.BeginStroke(ToolName(TerrainTool));
             _stroking = true;
             CaptureMouse();
@@ -477,6 +479,16 @@ namespace RobotWin.Studio.World
                     break;
                 case TerrainTool.Paint:
                     TerrainSculpt.Paint(map, b, h.X, h.Y, Math.Min(1, b.Strength * dt * 8));
+                    break;
+                case TerrainTool.Terrace:   // [dunya-duzenleme]
+                    TerrainSculpt.Terrace(map, b, h.X, h.Y, b.TerraceStep, Math.Min(1, b.Strength * dt * 10));
+                    break;
+                case TerrainTool.Pinch:
+                    TerrainSculpt.Pinch(map, b, h.X, h.Y, (invert ? -1 : 1) * Math.Min(1, b.Strength * dt * 6));
+                    break;
+                case TerrainTool.Smudge:
+                    if (_smudgeFrom is { } from) TerrainSculpt.Smudge(map, b, h.X, h.Y, h.X - from.X, h.Y - from.Y, b.Strength);
+                    _smudgeFrom = h;
                     break;
             }
         }
@@ -749,6 +761,9 @@ namespace RobotWin.Studio.World
             TerrainTool.Ramp => "Rampa",
             TerrainTool.Stamp => "Damga",
             TerrainTool.Paint => "Boya",
+            TerrainTool.Terrace => "Teras",
+            TerrainTool.Pinch => "Sıkıştır",
+            TerrainTool.Smudge => "Sürükle",
             _ => "Yol"
         };
 

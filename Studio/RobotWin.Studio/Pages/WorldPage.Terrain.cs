@@ -58,7 +58,8 @@ namespace RobotWin.Studio.Pages
         private static readonly (TerrainTool Tool, string Key)[] ToolKeys =
         {
             (TerrainTool.Raise, "1"), (TerrainTool.Lower, "2"), (TerrainTool.Smooth, "3"), (TerrainTool.Flatten, "4"), (TerrainTool.SetHeight, "5"),
-            (TerrainTool.Noise, "6"), (TerrainTool.Erode, "7"), (TerrainTool.Ramp, "8"), (TerrainTool.Stamp, "9"), (TerrainTool.Paint, "0"), (TerrainTool.Road, "Y")
+            (TerrainTool.Noise, "6"), (TerrainTool.Erode, "7"), (TerrainTool.Terrace, "U"), (TerrainTool.Pinch, "I"), (TerrainTool.Smudge, "O"),
+            (TerrainTool.Ramp, "8"), (TerrainTool.Stamp, "9"), (TerrainTool.Paint, "0"), (TerrainTool.Road, "Y")
         };
 
         private void BuildTerrainPalette()
@@ -119,6 +120,9 @@ namespace RobotWin.Studio.Pages
                     break;
                 case TerrainTool.Stamp:
                     BuildStampOptions(brush);
+                    break;
+                case TerrainTool.Terrace:   // [dunya-duzenleme]
+                    Inspector.Children.Add(NumberField("Basamak yüksekliği (mm)", brush.TerraceStep * 1000, v => brush.TerraceStep = v / 1000, 1, 100000, "0.#"));
                     break;
                 case TerrainTool.Paint:
                     BuildLayerList(brush, map);
@@ -399,6 +403,9 @@ namespace RobotWin.Studio.Pages
                 >= Key.D0 and <= Key.D9 => ((int)(e.Key - Key.D0)).ToString(CultureInfo.InvariantCulture),
                 >= Key.NumPad0 and <= Key.NumPad9 => ((int)(e.Key - Key.NumPad0)).ToString(CultureInfo.InvariantCulture),
                 Key.Y => "Y",
+                Key.U => "U",
+                Key.I => "I",
+                Key.O => "O",
                 _ => string.Empty
             };
             foreach (var (tool, key) in ToolKeys)

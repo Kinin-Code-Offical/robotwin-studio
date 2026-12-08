@@ -169,6 +169,9 @@ namespace RobotWin.Studio.Pages
             TerrainTool.Ramp => "I.TRamp",
             TerrainTool.Stamp => "I.TStamp",
             TerrainTool.Paint => "I.TPaint",
+            TerrainTool.Terrace => "I.TTerrace",
+            TerrainTool.Pinch => "I.TPinch",
+            TerrainTool.Smudge => "I.TSmudge",
             _ => "I.TRoad",
         };
 

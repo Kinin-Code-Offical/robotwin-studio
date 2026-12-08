@@ -17,7 +17,16 @@ namespace RobotTwin.CoreSim.Mechanics
         Ramp,
         Stamp,
         Paint,
-        Road
+        Road,
+
+        /// <summary>[dunya-duzenleme] Steps of <see cref="TerrainBrush.TerraceStep"/>, each with a short riser.</summary>
+        Terrace,
+
+        /// <summary>[dunya-duzenleme] Draws the ground towards the brush's centre (Shift: pushes it out).</summary>
+        Pinch,
+
+        /// <summary>[dunya-duzenleme] Carries the ground along with the brush as it moves.</summary>
+        Smudge
     }
 
     public enum TerrainStamp
@@ -55,6 +64,9 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>Feature size of the roughness noise (m).</summary>
         public double NoiseScale { get; set; } = 0.25;
+
+        /// <summary>[dunya-duzenleme] The terrace tool's step height (m).</summary>
+        public double TerraceStep { get; set; } = 0.05;
 
         /// <summary>Layer index for painting and roads.</summary>
         public int Layer { get; set; }
@@ -171,6 +183,98 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
             }
 
+            return Done(map, c0, r0, c1, r1, true, false);
+        }
+
+        /// <summary>
+        /// [dunya-duzenleme] Terraces: each height pulled to its step (a multiple of <paramref name="step"/>), flat over the
+        /// first 85 % of the step and rising to the next over the last 15 %; <paramref name="rate"/> 0…1 per call.
+        /// </summary>
+        public static TerrainChange Terrace(TerrainMap map, TerrainBrush b, double x, double y, double step, double rate)
+        {
+            var (c0, r0, c1, r1) = Range(map, x, y, b.Radius);
+            if (c1 < c0 || r1 < r0 || !(step > 0)) return default;
+            map.BeginModify(c0, r0, c1, r1);
+            var h = map.Heights;
+            rate = Math.Max(0, Math.Min(1, rate));
+            for (int r = r0; r <= r1; r++)
+            {
+                double dy = map.VertexY(r) - y;
+                for (int c = c0; c <= c1; c++)
+                {
+                    double dx = map.VertexX(c) - x;
+                    double w = b.Falloff(Math.Sqrt(dx * dx + dy * dy)) * rate;
+                    if (w <= 0) continue;
+                    int idx = r * map.Columns + c;
+                    double cur = h[idx], level = Math.Floor(cur / step) * step, f = (cur - level) / step;
+                    double riser = f < 0.85 ? 0 : (f - 0.85) / 0.15;
+                    double target = level + step * riser * riser * (3 - 2 * riser);
+                    h[idx] = (float)(cur + (target - cur) * w);
+                }
+            }
+
+            return Done(map, c0, r0, c1, r1, true, false);
+        }
+
+        /// <summary>
+        /// [dunya-duzenleme] Pinch: each point takes the height from farther out along its line from the brush's centre, so the
+        /// ground's shapes gather towards it; a negative <paramref name="amount"/> (0…1) pushes them out. The heights are read
+        /// before any is written.
+        /// </summary>
+        public static TerrainChange Pinch(TerrainMap map, TerrainBrush b, double x, double y, double amount)
+        {
+            var (c0, r0, c1, r1) = Range(map, x, y, b.Radius);
+            if (c1 < c0 || r1 < r0) return default;
+            amount = Math.Max(-1, Math.Min(1, amount));
+            int w0 = c1 - c0 + 1;
+            var next = new float[w0 * (r1 - r0 + 1)];
+            for (int r = r0; r <= r1; r++)
+            {
+                double dy = map.VertexY(r) - y;
+                for (int c = c0; c <= c1; c++)
+                {
+                    double dx = map.VertexX(c) - x;
+                    double w = b.Falloff(Math.Sqrt(dx * dx + dy * dy)) * amount * 0.25;
+                    next[(r - r0) * w0 + (c - c0)] = (float)map.Height(x + dx * (1 + w), y + dy * (1 + w));
+                }
+            }
+
+            map.BeginModify(c0, r0, c1, r1);
+            var h = map.Heights;
+            for (int r = r0; r <= r1; r++)
+            for (int c = c0; c <= c1; c++)
+                h[r * map.Columns + c] = next[(r - r0) * w0 + (c - c0)];
+            return Done(map, c0, r0, c1, r1, true, false);
+        }
+
+        /// <summary>
+        /// [dunya-duzenleme] Smudge: the ground under the brush carried along by (<paramref name="mx"/>, <paramref name="my"/>), the
+        /// brush's move since the last call: each point takes the height from behind it, by the brush's weight there.
+        /// </summary>
+        public static TerrainChange Smudge(TerrainMap map, TerrainBrush b, double x, double y, double mx, double my, double rate)
+        {
+            var (c0, r0, c1, r1) = Range(map, x, y, b.Radius);
+            if (c1 < c0 || r1 < r0 || mx * mx + my * my < 1e-12) return default;
+            rate = Math.Max(0, Math.Min(1, rate));
+            int w0 = c1 - c0 + 1;
+            var next = new float[w0 * (r1 - r0 + 1)];
+            for (int r = r0; r <= r1; r++)
+            {
+                double py = map.VertexY(r), dy = py - y;
+                for (int c = c0; c <= c1; c++)
+                {
+                    double px = map.VertexX(c), dx = px - x;
+                    double w = b.Falloff(Math.Sqrt(dx * dx + dy * dy)) * rate;
+                    double cur = map.VertexHeight(c, r);
+                    next[(r - r0) * w0 + (c - c0)] = (float)(cur + (map.Height(px - mx, py - my) - cur) * w);
+                }
+            }
+
+            map.BeginModify(c0, r0, c1, r1);
+            var h = map.Heights;
+            for (int r = r0; r <= r1; r++)
+            for (int c = c0; c <= c1; c++)
+                h[r * map.Columns + c] = next[(r - r0) * w0 + (c - c0)];
             return Done(map, c0, r0, c1, r1, true, false);
         }
 

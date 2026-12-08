@@ -174,5 +174,8 @@
     <Geometry x:Key="I.TRamp">M3,19 H21 V7 Z M8,19 V16 M12.5,19 V13 M17,19 V10</Geometry>
     <Geometry x:Key="I.TStamp">M9,3 H15 V8 H9 Z M12,8 V12 M5,12 H19 V16 H5 Z M3,20 H21</Geometry>
     <Geometry x:Key="I.TPaint">M14.5,3.5 L20.5,9.5 L12.5,17.5 L6.5,11.5 Z M6.5,11.5 C4.5,13 3.5,16 3,21 C8,20.5 11,19.5 12.5,17.5</Geometry>
+    <Geometry x:Key="I.TTerrace">M3,20 H8 V15 H13 V10 H18 V5 H21 M3,20 H21</Geometry>
+    <Geometry x:Key="I.TPinch">M3,12 H9 M6.5,9.5 L9,12 L6.5,14.5 M21,12 H15 M17.5,9.5 L15,12 L17.5,14.5 M12,3 V9 M9.5,6.5 L12,9 L14.5,6.5 M12,21 V15 M9.5,17.5 L12,15 L14.5,17.5</Geometry>
+    <Geometry x:Key="I.TSmudge">M3,16 C6,16 7,9 11,9 C14,9 15,13 21,13 M16,9 L21,13 L16,17</Geometry>
     <Geometry x:Key="I.TRoad">M9,3 L4,21 M15,3 L20,21 M12,4 V7 M12,10.5 V13.5 M12,17 V20</Geometry>
 </ResourceDictionary>
