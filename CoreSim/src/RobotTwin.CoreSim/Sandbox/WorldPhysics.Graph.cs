@@ -54,6 +54,14 @@ namespace RobotTwin.CoreSim.Sandbox
                     _resting[(c.A, c.B)] = (_resting.TryGetValue((c.A, c.B), out double n) ? n : 0) + (double.IsFinite(c.NormalForce) ? c.NormalForce : 0);
         }
 
+        private readonly List<Func<IEnumerable<Interaction>>> _outsideSources = new List<Func<IEnumerable<Interaction>>>();
+
+        /// <summary>
+        /// [hf-cizge] A layer beside the world's step (the sensors) gives the graph the interactions it finds: read with the
+        /// rest whenever the graph is, and set against the last step's at its end.
+        /// </summary>
+        internal void AddInteractions(Func<IEnumerable<Interaction>> source) => _outsideSources.Add(source);
+
         /// <summary>The pulls and pushes the magnet operators applied in the last step, as they applied them.</summary>
         private readonly List<Interaction> _acts = new List<Interaction>();
 
@@ -111,6 +119,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 foreach (var (a, b, _, _) in LiquidPushes()) Live(a, b, InteractionKind.Liquid, PhysicsOperator.Liquids);
             if (_coils is { Count: > 1 })
                 foreach (var (a, b, _) in Couplings()) Live(a, b, InteractionKind.Induction, PhysicsOperator.Induction);
+            foreach (var source in _outsideSources)
+                foreach (var e in source()) Live(e.A, e.B, e.Kind, e.Operator);
 
             if (record)
             {
@@ -179,6 +189,8 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var e in _acts) Add(e.A, e.B, e.Kind, e.Operator, e.Measure, e.Id);
             foreach (var (a, b, force, _) in LiquidPushes()) Add(a, b, InteractionKind.Liquid, PhysicsOperator.Liquids, force);
             foreach (var (a, b, m) in Couplings()) Add(a, b, InteractionKind.Induction, PhysicsOperator.Induction, m);
+            foreach (var source in _outsideSources)
+                foreach (var e in source()) Add(e.A, e.B, e.Kind, e.Operator, e.Measure, e.Id);
 
             var edges = new List<Interaction>(order.Count);
             foreach (var k in order) edges.Add(new Interaction(k.Item1, k.Item2, k.Item3, k.Item4, sums[k], k.Item5));

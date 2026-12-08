@@ -31,7 +31,10 @@ namespace RobotTwin.CoreSim.Sandbox
         Gas,
 
         /// <summary>Two windings coupled through their fields: their mutual inductance (H).</summary>
-        Induction
+        Induction,
+
+        /// <summary>A light lighting a light sensor's face: its share of the illuminance there (lx).</summary>
+        Light
     }
 
     /// <summary>[hf-cizge] One edge of the interaction graph: its two ends (object ids, "world" for the floor and the room), its kind, the operator that made it and its measure.</summary>
@@ -68,6 +71,7 @@ namespace RobotTwin.CoreSim.Sandbox
             InteractionKind.Cable => "A",
             InteractionKind.Heat => "W/K",
             InteractionKind.Induction => "H",
+            InteractionKind.Light => "lx",
             _ => "N"
         };
 

@@ -258,6 +258,13 @@ namespace RobotTwin.CoreSim.Sandbox
         internal static readonly PhysicsOperator Interactions = Def("interactions", "etkileşim grafiği", OperatorKind.Supervision, "Who acts on whom after the step: the interaction graph's edges made and gone.");
         internal static readonly PhysicsOperator Ranging = Def("ranging", "ultrasonik ölçüm", OperatorKind.Sensor, "Ultrasonic rangers' echoes.", OperatorTimeScale.EveryNSteps, 5);
 
+        /// <summary>
+        /// [hf-cizge] The sensors, stepped beside the world's step (light, sound, fields on their faces): the operator of the
+        /// interactions they find, outside the catalogue of the world's own step.
+        /// </summary>
+        public static PhysicsOperator Sensing { get; } = new PhysicsOperator(-1, "sensing", "algılama", OperatorKind.Sensor, OperatorTimeScale.EveryStep, 1,
+            "Sensors beside the world's step: what light reaches a light sensor's face.");
+
         /// <summary>The state written from outside the world's step: the circuit, stepped by the caller before it.</summary>
         public const StateField External = StateField.Circuit;
 

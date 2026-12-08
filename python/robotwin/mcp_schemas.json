@@ -1849,7 +1849,7 @@
   }
  },
  "world.graph": {
-  "help": "{contacts=true} → {nodes[{id, name, kind}], edges[{a, b, kind: joint|cable|contact|rope|heat|magnet|liquid|gas|induction, id?, detail?, measure?, unit?, operator?}]} — who acts on whom now: what is joined, wired, touching, roped, heat-linked, magnetically pulled, pressed by a liquid or a vessel's gas and coupled through a field, \"world\" for the floor and the room",
+  "help": "{contacts=true} → {nodes[{id, name, kind}], edges[{a, b, kind: joint|cable|contact|rope|heat|magnet|liquid|gas|induction|light, id?, detail?, measure?, unit?, operator?}]} — who acts on whom now: what is joined, wired, touching, roped, heat-linked, magnetically pulled, pressed by a liquid or a vessel's gas, coupled through a field and lit, \"world\" for the floor and the room",
   "params": {
    "additionalProperties": false,
    "properties": {

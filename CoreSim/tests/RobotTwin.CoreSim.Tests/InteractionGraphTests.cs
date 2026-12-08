@@ -4,6 +4,7 @@ using System.Linq;
 using RobotTwin.CoreSim.Analog;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Sandbox;
+using RobotTwin.CoreSim.Sandbox.Sensing;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -197,6 +198,47 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(own, coupling.Measure, 15);
             Assert.InRange(own, 0.9 * dipole, 1.1 * dipole);
             Assert.Contains(new[] { c1.Id, c2.Id }, id => id == coupling.A);
+        }
+
+        /// <summary>
+        /// [hf-cizge] The sensors give the graph what they find: an 800 lm point light 1 m above a light sensor lights its face
+        /// with I/d² = 800/(4π) = 63.7 lx (its 10 m reach's fade a hair under that), a light edge from the light to the sensor by
+        /// the sensors' operator, its measure the sensor's own share from that light.
+        /// </summary>
+        [Fact]
+        public void ALightOnALightSensorIsAnEdge()
+        {
+            var lib = PartLibrary.Default;
+            var w = new WorldDocument { RoomLight = 0 };
+            var ldr = w.AddComponent(lib, "ldr", new WorldPose());
+            var lamp = new WorldObject
+            {
+                Id = w.NextId("O"), Name = "Işık", Kind = WorldObjectKind.Empty, Shape = "empty", SizeX = 0.02, SizeY = 0.02, SizeZ = 0.02, Pose = new WorldPose { Z = 1.0 }
+            };
+            lamp.Parameters[WorldLights.LightKey] = "point";
+            lamp.Parameters[WorldLights.LumenKey] = "800";
+            w.Objects.Add(lamp);
+            var run = w.ForRun();
+            var wc = WorldCompiler.Compile(run, lib, c => 0.2);
+            var sim = new AnalogSimulator(wc.Compiled.Circuit, new AnalogOptions { MaxStep = 1e-3 });
+            sim.Initialize(InitialState.OperatingPoint);
+            var physics = WorldPhysics.Build(run, new Automation.ApproximateGeometry(run, lib).GeometryOf, wc);
+            var sensing = WorldSensing.Build(run, wc, physics);
+            for (int i = 0; i < 200; i++)
+            {
+                sim.Step(1e-3);
+                physics.Advance(1e-3, sim);
+                sensing.Advance(sim.Time, 1e-3, sim);
+            }
+
+            var light = physics.Graph().Edges.Single(e => e.Kind == InteractionKind.Light);
+            double expected = 800 / (4 * Math.PI) * Math.Pow(1 - Math.Pow(1.0 / 10, 4), 2);
+            _out.WriteLine($"{light}; I/d² {expected:F1} lx, the sensor's own {sensing.LuxAt(ldr.Id):F1} lx (the floor's bounce on top)");
+            Assert.Equal(lamp.Id, light.A == ldr.Id ? light.B : light.A);
+            Assert.Equal("sensing", light.Operator.Id);
+            Assert.Equal("lx", Interaction.UnitOf(light.Kind));
+            Assert.InRange(light.Measure, 0.97 * expected, 1.03 * expected);
+            Assert.Contains(physics.InteractionChanges, c => c.Kind == InteractionKind.Light && c.Made);
         }
 
         private static System.Text.Json.Nodes.JsonNode Call(Automation.ApiSession s, string method, string args = "{}")

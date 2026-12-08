@@ -226,6 +226,20 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             public Vec3 Position, Axis;
         }
 
+        /// <summary>[hf-cizge] Each light lighting an LDR's face: the light's object, the sensor's and the light's share there (lx).</summary>
+        private IEnumerable<Interaction> LightInteractions()
+        {
+            foreach (var l in _ldrs)
+            {
+                if (!l.Looked) continue;
+                for (int i = 0; i < l.PerLumen.Length && i < _emitters.Count; i++)
+                {
+                    double lux = l.PerLumen[i] * _emitters[i].Emitter.Flux;
+                    if (lux > 0) yield return new Interaction(_emitters[i].Object.Id, l.Object.Id, InteractionKind.Light, PhysicsOperator.Sensing, lux);
+                }
+            }
+        }
+
         /// <summary>Illuminance on an LDR's face right now (lux), before its cell's lag.</summary>
         public double LuxAt(string objectId) =>
             _ldrs.FirstOrDefault(l => string.Equals(l.Object.Id, objectId, StringComparison.OrdinalIgnoreCase)) is { Looked: true } l ? Illuminance(l) : double.NaN;

@@ -45,6 +45,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             _circuit = circuit;
             _physics = physics;
             Floor = new FloorOptics(world.Environment);
+            physics?.AddInteractions(LightInteractions);   // [hf-cizge] the lights on the light sensors, in the world's interaction graph
         }
 
         public WorldSensors Sensors { get; } = new WorldSensors();
