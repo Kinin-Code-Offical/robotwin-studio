@@ -53,11 +53,20 @@ namespace RobotWin.Studio.Analysis
             line.SetResourceReference(Border.BackgroundProperty, "B.Border");
             Grid.SetRow(line, 1);
             root.Children.Add(line);
+            // the results' height by its top edge, as the pages' bottom panes have it (the render's had only the line: it could not be resized)
+            var split = new GridSplitter
+            {
+                Height = 5, Margin = new Thickness(0, -2, 0, -2), HorizontalAlignment = HorizontalAlignment.Stretch, Background = Brushes.Transparent,
+                ResizeDirection = GridResizeDirection.Rows, ResizeBehavior = GridResizeBehavior.PreviousAndNext, Cursor = Cursors.SizeNS
+            };
+            Panel.SetZIndex(split, 5);
+            Grid.SetRow(split, 1);
+            root.Children.Add(split);
 
             var resultsChip = new RadioButton { Content = Lang.T("Sonuçlar"), GroupName = "render-dock", IsChecked = true };
             resultsChip.SetResourceReference(StyleProperty, "Chip");
             strip.Children.Add(resultsChip);
-            _dock = new DockManager("render", this, root, main, 0, 4, strip, host, bottom, bottomRow, lineRow, line);
+            _dock = new DockManager("render", this, root, main, 0, 4, strip, host, bottom, bottomRow, lineRow, split, line);
             var tree = new ScrollViewer { Content = _tree, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
             _dock.Add(new DockItem("tree", "Analiz ağacı", tree, DockPlace.Left));
             _dock.Add(new DockItem("settings", "Ayarlar", settings, DockPlace.Right));

@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The render's results pane can be resized:** its top edge drags its height, as the pages' bottom panes do (it had only a line).
+- **Scrubbing in Results › Timeline:** the left button held and dragged moves the playback back and forth with the pointer; the middle button drags the view along time (the left drag did, and the playback could only be clicked to).
 - **A flying plane no longer jumps back and forth:** the simulation thread publishes the poses when it ends a piece, at uneven moments, and a frame drew the newest as it came: some frames stood still, the next jumped, and the follow camera easing onto the plane made it go back and forth. A frame now draws between the last published states by a clock of its own that keeps the run's pace and never goes back; flying the motor glider, the drawn speed's unevenness fell from 1.18 to 0.33, with no stalls or jumps left (5 and 3 before).
 - **A selected part's outline stays on it while it moves or the view pans:** frames are no longer recorded on a separate render thread by default (ROBOTWIN_RENDER_THREAD=1 brings it back); its picture came a frame after the outline drawn over it, for about 5 % more frames only while panning.
 - **Percentages in English read 41%, not %41:** a percentage written the Turkish way in a text with a name in it (the render's "Stress: Top plate · %100"), the material charts' axes, the creep strain and the setup's download line now follow the language; the setup's time left reads "~40 s left".

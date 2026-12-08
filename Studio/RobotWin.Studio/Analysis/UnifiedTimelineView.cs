@@ -30,6 +30,7 @@ namespace RobotWin.Studio.Analysis
         private Point _down;
         private double _downStart;
         private bool _dragging;
+        private bool _scrubbing;   // the left button held on the plot: the playback follows the pointer
 
         // what the last render laid out, for hit tests: rows by their top
         private readonly List<(double Top, double Height, string Group, TimelineLane? Lane, Rect More)> _rows = new List<(double, double, string, TimelineLane?, Rect)>();
@@ -495,10 +496,39 @@ namespace RobotWin.Studio.Analysis
                 return;
             }
 
-            _down = p;
-            _downStart = _viewStart;
-            _dragging = false;
+            if (p.X < LabelWidth) return;
+            // as a video editor's playhead: pressed, the playback goes there; held and dragged, it follows (the ruler too)
+            _scrubbing = true;
             CaptureMouse();
+            Scrub(p.X);
+            e.Handled = true;
+        }
+
+        /// <summary>The playback to the time under the pointer, within the run.</summary>
+        private void Scrub(double x)
+        {
+            double t = Math.Max(0, Math.Min(_duration, T(Math.Max(LabelWidth, Math.Min(ActualWidth, x)))));
+            TimeClicked?.Invoke(t);
+        }
+
+        /// <summary>The middle button drags the view along time (the wheel with Shift does too).</summary>
+        protected override void OnMouseDown(MouseButtonEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.ChangedButton != MouseButton.Middle) return;
+            _down = e.GetPosition(this);
+            _downStart = _viewStart;
+            _dragging = true;
+            CaptureMouse();
+            e.Handled = true;
+        }
+
+        protected override void OnMouseUp(MouseButtonEventArgs e)
+        {
+            base.OnMouseUp(e);
+            if (e.ChangedButton != MouseButton.Middle || !_dragging) return;
+            _dragging = false;
+            if (!_scrubbing) ReleaseMouseCapture();
             e.Handled = true;
         }
 
@@ -506,22 +536,17 @@ namespace RobotWin.Studio.Analysis
         {
             var p = e.GetPosition(this);
             _hover = p;
-            if (IsMouseCaptured && e.LeftButton == MouseButtonState.Pressed)
-            {
-                if (Math.Abs(p.X - _down.X) > 3) _dragging = true;
-                if (_dragging) _viewStart = Math.Max(0, Math.Min(_duration - _viewSpan, _downStart - (p.X - _down.X) / PlotWidth * _viewSpan));
-            }
-
+            if (IsMouseCaptured && _scrubbing && e.LeftButton == MouseButtonState.Pressed) Scrub(p.X);
+            else if (IsMouseCaptured && _dragging && e.MiddleButton == MouseButtonState.Pressed)
+                _viewStart = Math.Max(0, Math.Min(_duration - _viewSpan, _downStart - (p.X - _down.X) / PlotWidth * _viewSpan));
             InvalidateVisual();
         }
 
         protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
         {
-            if (!IsMouseCaptured) return;
-            ReleaseMouseCapture();
-            var p = e.GetPosition(this);
-            if (!_dragging && p.X >= LabelWidth && p.Y >= AxisHeight) TimeClicked?.Invoke(Math.Max(0, Math.Min(_duration, T(p.X))));
-            _dragging = false;
+            if (!_scrubbing) return;
+            _scrubbing = false;
+            if (!_dragging) ReleaseMouseCapture();
         }
 
         protected override void OnMouseLeave(MouseEventArgs e)
