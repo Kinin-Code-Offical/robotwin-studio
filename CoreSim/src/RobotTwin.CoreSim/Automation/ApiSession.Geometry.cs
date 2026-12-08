@@ -119,27 +119,38 @@ namespace RobotTwin.CoreSim.Automation
                     ["a"] = kv.Key.Item1, ["b"] = kv.Key.Item2, ["depth_m"] = J.N(kv.Value.Depth), ["point"] = J.V(kv.Value.At),
                 }).ToArray());
             });
-            Add("world.graph", "{contacts=true} → {nodes[{id, name, kind}], edges[{a, b, kind: joint|cable|contact, id?, detail?}]} — what is joined, wired and touching what", p =>
+            Add("world.graph", "{contacts=true} → {nodes[{id, name, kind}], edges[{a, b, kind: joint|cable|contact|rope|heat|magnet, id?, detail?, measure?, unit?, operator?}]} — who acts on whom now: what is joined, wired, touching, roped, heat-linked and magnetically pulled, \"world\" for the floor and the room", p =>
             {
                 var w = WorldOnly("world.graph");
                 var nodes = new JsonArray(w.World.Objects.Select(o => (JsonNode)new JsonObject { ["id"] = o.Id, ["name"] = o.Name, ["kind"] = o.Kind.ToString().ToLowerInvariant() }).ToArray());
                 var edges = new JsonArray();
-                foreach (var j in w.World.Joints)
-                    edges.Add(new JsonObject { ["a"] = j.ObjectA, ["b"] = j.ObjectB ?? "world", ["kind"] = "joint", ["id"] = j.Id, ["detail"] = j.Kind.ToString().ToLowerInvariant() });
-                foreach (var c in w.World.Cables)
-                    edges.Add(new JsonObject { ["a"] = c.A.ObjectId, ["b"] = c.B.ObjectId, ["kind"] = "cable", ["id"] = c.Id, ["detail"] = c.A.Pin + " → " + c.B.Pin });
-                if (J.Bool(p, "contacts", true))
+                var graph = w.Physics?.Graph();   // [hf-cizge] the engine's own interaction graph (Sandbox/WorldPhysics.Graph.cs)
+                JsonObject Edge(string a, string b, string kind, Interaction? e, string? id = null, string? detail = null)
                 {
-                    var samples = new List<ContactSample>();
-                    w.Physics?.Scene.CopyContacts(samples);
-                    var seen = new HashSet<(string, string)>();
-                    foreach (var c in samples)
+                    var o = new JsonObject { ["a"] = a, ["b"] = b, ["kind"] = kind };
+                    if (id != null) o["id"] = id;
+                    if (detail != null) o["detail"] = detail;
+                    if (e is { } x)
                     {
-                        string ia = w.LabelOf(c.A).Id, ib = c.B != null ? w.LabelOf(c.B).Id : "floor";
-                        if (ia == ib) continue;
-                        var key = string.CompareOrdinal(ia, ib) <= 0 ? (ia, ib) : (ib, ia);
-                        if (seen.Add(key)) edges.Add(new JsonObject { ["a"] = key.Item1, ["b"] = key.Item2, ["kind"] = "contact" });
+                        o["measure"] = J.N(x.Measure);
+                        o["unit"] = Interaction.UnitOf(x.Kind);
+                        o["operator"] = x.Operator.Id;
                     }
+
+                    return o;
+                }
+
+                Interaction? Find(InteractionKind kind, string id) =>
+                    graph?.Edges.Where(e => e.Kind == kind && string.Equals(e.Id, id, StringComparison.OrdinalIgnoreCase)).Select(e => (Interaction?)e).FirstOrDefault();
+                foreach (var j in w.World.Joints)
+                    edges.Add(Edge(j.ObjectA, j.ObjectB ?? InteractionGraph.World, "joint", Find(InteractionKind.Joint, j.Id), j.Id, j.Kind.ToString().ToLowerInvariant()));
+                foreach (var c in w.World.Cables)
+                    edges.Add(Edge(c.A.ObjectId, c.B.ObjectId, "cable", Find(InteractionKind.Cable, c.Id), c.Id, c.A.Pin + " → " + c.B.Pin));
+                bool contacts = J.Bool(p, "contacts", true);
+                foreach (var e in graph?.Edges ?? Array.Empty<Interaction>())
+                {
+                    if (e.Kind is InteractionKind.Joint or InteractionKind.Cable || e.Kind == InteractionKind.Contact && !contacts) continue;
+                    edges.Add(Edge(e.A, e.B, e.Kind.ToString().ToLowerInvariant(), e, e.Id));
                 }
 
                 return new JsonObject { ["nodes"] = nodes, ["edges"] = edges };

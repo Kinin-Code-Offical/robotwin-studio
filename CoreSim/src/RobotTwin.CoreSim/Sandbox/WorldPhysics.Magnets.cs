@@ -231,6 +231,7 @@ namespace RobotTwin.CoreSim.Sandbox
                         if (!(pull > 1e-9)) continue;
                         if (!tb.IsStatic) tb.AddForceAtPoint(-n * pull, gap.OnB);
                         if (!src.IsStatic) src.AddForceAtPoint(n * pull, gap.OnA);
+                        Act(m.Item.Object.Id, t.Object.Id, InteractionKind.Magnet, m.Permanent ? PhysicsOperator.Magnets : PhysicsOperator.Coils, pull);   // [hf-cizge]
                         if (pull > m.LastPull)
                         {
                             m.LastPull = pull;
@@ -293,6 +294,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     }
 
                     var ta = -t - apart.Cross(f);
+                    Act(a.Item.Object.Id, b.Item.Object.Id, InteractionKind.Magnet, PhysicsOperator.MagnetPairs, f.Length);   // [hf-cizge]
                     if (!bb.IsStatic)
                     {
                         bb.AddForce(f);

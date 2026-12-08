@@ -223,6 +223,7 @@ namespace RobotTwin.CoreSim.Sandbox
             p.ApplyLaunches(world);   // [aero] hand-launched aircraft
             p.BuildThermal(world);   // [thermal] part temperatures, softening, melting (Sandbox/WorldPhysics.Thermal.cs)
             p.BuildObjects();   // [hf-ortak-nesne] each object one shared record: identity, body, material, temperature (Sandbox/WorldPhysics.Objects.cs)
+            p.KeepCableEnds(world);   // [hf-cizge] the cables' ends for the interaction graph (Sandbox/WorldPhysics.Graph.cs)
             p.ExpandSolids();   // [d5-5] parts at their starting temperatures' sizes, from the first step
             p.SeizeFits();   // [d20-17] and a shaft already grown into its bush held from it
             p.BuildHeatSources();   // [fir-isi] a body's own heater or thermostat (Sandbox/WorldPhysics.Sources.cs)
@@ -860,6 +861,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 TakeForces("sıvı itişi", EnergyAccount.Fluid);
                 t1 = Lap(ref Times.Liquids, ref Times.LiquidsBytes, t1);
                 Scene.Step(Step);
+                KeepRestingContacts();   // [hf-cizge] a body falling asleep keeps its contacts in the graph (Sandbox/WorldPhysics.Graph.cs)
                 Mark(PhysicsOperator.Bodies);
                 // [r-cesit-2] a render's impacts between its samples (Sandbox/WorldPhysics.Impacts.cs)
                 if (KeepImpacts)

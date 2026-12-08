@@ -65,6 +65,7 @@ namespace RobotTwin.CoreSim.Sandbox
             _opStamp = Stopwatch.GetTimestamp();
             _opAllocated = GC.GetAllocatedBytesForCurrentThread();
             _opLast = -1;
+            _acts.Clear();   // [hf-cizge] where the operators apply in this step (Sandbox/WorldPhysics.Graph.cs)
         }
 
         /// <summary>An operator ends: its cost since the last mark, and whether it came after the one before it.</summary>
