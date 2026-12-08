@@ -39,8 +39,11 @@ namespace RobotTwin.CoreSim.Mechanics
     /// </summary>
     public sealed class TerrainMap
     {
-        /// <summary>Largest number of height samples (1025 × 1025).</summary>
-        public const int MaxSamples = 1025 * 1025;
+        /// <summary>
+        /// Largest number of height samples (2049 × 2049): a kilometre square at 50 cm, 40 m at 2 cm. [dunya-duzenleme] It was
+        /// 1025 × 1025, and the panel held a ground to 50 m.
+        /// </summary>
+        public const int MaxSamples = 2049 * 2049;
 
         public const double MinCell = 0.005;
 
@@ -586,6 +589,36 @@ namespace RobotTwin.CoreSim.Mechanics
 
             m.RebuildActive();
             m.CompactLayers();
+            return m;
+        }
+
+        /// <summary>
+        /// [dunya-duzenleme] The ground made larger on its sides (m added to −X, +X, −Y, +Y), at its own cell size: what is sculpted
+        /// and painted stays where it is (Resampled scales it), the new ground carries on its nearest edge's height and layers.
+        /// Null when it would pass <see cref="MaxSamples"/> or add nothing.
+        /// </summary>
+        public TerrainMap? Extended(double west, double east, double south, double north)
+        {
+            int addW = Math.Max(0, (int)Math.Round(west / CellSize)), addE = Math.Max(0, (int)Math.Round(east / CellSize));
+            int addS = Math.Max(0, (int)Math.Round(south / CellSize)), addN = Math.Max(0, (int)Math.Round(north / CellSize));
+            if (addW + addE + addS + addN == 0) return null;
+            int cols = Columns + addW + addE, rows = Rows + addS + addN;
+            if ((long)cols * rows > MaxSamples) return null;
+            var m = new TerrainMap(cols, rows, CellSize, OriginX - addW * CellSize, OriginY - addS * CellSize);
+            foreach (int l in _active) m._w[l] = new byte[cols * rows];
+            for (int r = 0; r < rows; r++)
+            {
+                int sr = Math.Max(0, Math.Min(Rows - 1, r - addS));
+                for (int c = 0; c < cols; c++)
+                {
+                    int sc = Math.Max(0, Math.Min(Columns - 1, c - addW));
+                    int i = r * cols + c, si = Index(sc, sr);
+                    m._h[i] = _h[si];
+                    foreach (int l in _active) m._w[l]![i] = _w[l]![si];
+                }
+            }
+
+            m.RebuildActive();
             return m;
         }
 

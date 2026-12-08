@@ -155,9 +155,9 @@ namespace RobotWin.Studio.Pages
             // Size.
             Inspector.Children.Add(Caption("Boyut ve çözünürlük"));
             double nw = map.Width, nd = map.Depth, nc = map.CellSize * 100;
-            Inspector.Children.Add(NumberField("Genişlik (m)", nw, v => nw = v, 1, 50));
-            Inspector.Children.Add(NumberField("Derinlik (m)", nd, v => nd = v, 1, 50));
-            Inspector.Children.Add(NumberField("Hücre (cm)", nc, v => nc = v, 0.5, 100, "0.#"));
+            Inspector.Children.Add(NumberField("Genişlik (m)", nw, v => nw = v, 1, MaxGround));
+            Inspector.Children.Add(NumberField("Derinlik (m)", nd, v => nd = v, 1, MaxGround));
+            Inspector.Children.Add(NumberField("Hücre (cm)", nc, v => nc = v, 0.5, 500, "0.#"));
             Inspector.Children.Add(Action("Yeniden örnekle", () =>
             {
                 var next = map.Resampled(nw, nd, nc / 100);
@@ -168,7 +168,8 @@ namespace RobotWin.Studio.Pages
                     world.Environment.Depth = next.Depth;
                 });
                 RefreshTerrainPanel();
-            }, "Yükseklikler ve boyalar yeni ızgaraya aktarılır (en fazla 1025 × 1025 nokta)."));
+            }, "Yükseklikler ve boyalar yeni ızgaraya aktarılır (en fazla 2049 × 2049 nokta)."));
+            TerrainExtendRow(world, map);
             Inspector.Children.Add(Action("Araziyi kaldır", () =>
             {
                 _removedTerrain = world.Terrain;
@@ -177,17 +178,61 @@ namespace RobotWin.Studio.Pages
             }));
         }
 
+        /// <summary>[dunya-duzenleme] The largest ground a side (m): 2049 points at 1 m cells.</summary>
+        internal const double MaxGround = 2000;
+
+        /// <summary>
+        /// [dunya-duzenleme] Genişlet: so many metres added on one side, what is sculpted and painted staying where it is (the new
+        /// ground carries on the edge's height and layer). An arrow a side; refused past 2049 × 2049 points.
+        /// </summary>
+        private void TerrainExtendRow(WorldDocument world, TerrainMap map)
+        {
+            double by = Math.Max(1, Math.Round(Math.Max(map.Width, map.Depth) / 2));
+            Inspector.Children.Add(NumberField("Genişlet (m)", by, v => by = v, 0.1, MaxGround));
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
+            void Side(string icon, string tip, double w, double e, double s, double n)
+            {
+                var b = new Button { Content = new Theme.Icon { Data = (Geometry)FindResource(icon), Size = 16 }, ToolTip = Shell.Lang.T(tip), Margin = new Thickness(0, 0, 4, 0), Padding = new Thickness(8, 4, 8, 4) };
+                b.Click += (_, _) =>
+                {
+                    var next = map.Extended(w * by, e * by, s * by, n * by);
+                    if (next == null)
+                    {
+                        W.Status = Shell.Lang.T("Arazi en fazla 2049 × 2049 nokta olabilir; hücreyi büyütün");
+                        return;
+                    }
+
+                    Edit($"Arazi genişletildi: {next.Width:0.##} × {next.Depth:0.##} m", () =>
+                    {
+                        world.Terrain = next;
+                        world.Environment.Width = next.Width;
+                        world.Environment.Depth = next.Depth;
+                    });
+                    Scene.FrameTerrain();
+                    RefreshTerrainPanel();
+                };
+                row.Children.Add(b);
+            }
+
+            Side("I.ChevronLeft", "−X yönüne", 1, 0, 0, 0);
+            Side("I.Chevron", "+X yönüne", 0, 1, 0, 0);
+            Side("I.ChevronDown", "−Y yönüne", 0, 0, 1, 0);
+            Side("I.ChevronUp", "+Y yönüne", 0, 0, 0, 1);
+            Inspector.Children.Add(row);
+        }
+
         private void BuildTerrainCreate(WorldDocument world)
         {
             var env = world.Environment;
             Inspector.Children.Add(Caption("Arazi oluştur", 0));
             Inspector.Children.Add(Tip("Yükseklik haritası tabanlı, şekillendirilebilir ve boyanabilir zemin. Fiziği gerçektir: tekerler eğimde, tümseklerde ve gevşek zeminde (kum, çakıl, çamur) batarak ve kayarak hareket eder."));
             double w = Math.Max(2, env.Width), d = Math.Max(2, env.Depth);
+            // [dunya-duzenleme] a cell the size calls for: about 300 points a side, never finer than 0.5 cm
             double cell = Math.Max(2, Math.Round(Math.Max(w, d) / 300 * 100));
             int layer = TerrainLayers.IndexOf("grass");
-            Inspector.Children.Add(NumberField("Genişlik (m)", w, v => w = v, 1, 50));
-            Inspector.Children.Add(NumberField("Derinlik (m)", d, v => d = v, 1, 50));
-            Inspector.Children.Add(NumberField("Hücre (cm)", cell, v => cell = v, 0.5, 100, "0.#"));
+            Inspector.Children.Add(NumberField("Genişlik (m)", w, v => w = v, 1, MaxGround));
+            Inspector.Children.Add(NumberField("Derinlik (m)", d, v => d = v, 1, MaxGround));
+            Inspector.Children.Add(NumberField("Hücre (cm)", cell, v => cell = v, 0.5, 500, "0.#"));
             var combo = new ComboBox { Margin = new Thickness(0, 0, 0, 8) };
             foreach (var l in TerrainLayers.All) combo.Items.Add(new ComboBoxItem { Content = l.Name, Tag = l.Index, IsSelected = l.Index == layer });
             combo.SelectionChanged += (_, _) =>

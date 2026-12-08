@@ -20,7 +20,9 @@ namespace RobotWin.Studio.World
     /// </summary>
     public sealed class TerrainView
     {
-        public const int ChunkCells = 32;
+        /// <summary>[dunya-duzenleme] Cells a chunk spans: 32, or 64 on a ground of more than 1025 × 1025 points (up to 2049 × 2049) so the
+        /// chunks stay a few hundred models.</summary>
+        public int ChunkCells { get; }
 
         private sealed class Chunk
         {
@@ -50,6 +52,7 @@ namespace RobotWin.Studio.World
         {
             Map = map;
             TextureSize = textureSize;
+            ChunkCells = (long)map.Columns * map.Rows > 1025L * 1025 ? 64 : 32;
             _nx = (map.Columns - 2) / ChunkCells + 1;
             _ny = (map.Rows - 2) / ChunkCells + 1;
             _chunks = new Chunk[_nx * _ny];
@@ -235,7 +238,8 @@ namespace RobotWin.Studio.World
             if (d < 1.6 * size) return 0;
             if (d < 3.2 * size) return 1;
             if (d < 6.4 * size) return 2;
-            return 3;
+            if (d < 12.8 * size || ChunkCells < 64) return 3;
+            return 4;
         }
 
         // ================================================================== geometry
