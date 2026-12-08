@@ -6047,7 +6047,8 @@ asamalar:
     alan: Çoklu fizik
     oncelik: P1
     kim: Ana oturum
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-08
   - id: dr-miknatis-kutup
     baslik: 'Mıknatıslar arasında kutuplu kuvvet ve tork'
     ayrinti: 'İki mıknatıs mıknatıs ve çelik gibi buluşuyor (hep çekiyor). Mıknatıs–mıknatıs etkileşimi kutuplara göre çeker ya da iter, tork verir, karşılıklıdır ve potansiyel enerjisi deftere girer.'

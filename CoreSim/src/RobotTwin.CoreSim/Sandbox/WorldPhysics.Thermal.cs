@@ -27,6 +27,7 @@ namespace RobotTwin.CoreSim.Sandbox
             public double Across;            // m: [convection] the size the air flows round (its middle dimension); 0 for √(A/π)
             public double T;                 // °C
             public double Power;             // W heating it right now
+            public double LossJ;             // [dr-sigorta-enerji] J its devices lost over the physics steps since the last thermal step
             public List<AnalogDevice> Devices = new List<AnalogDevice>();
             public string State = "katı";
             public bool Melted;
@@ -108,6 +109,7 @@ namespace RobotTwin.CoreSim.Sandbox
             public DcMotor Motor = null!;
             public ThermalNode Winding = null!, Can = null!, Mount = null!;
             public double GearShare;          // share of the friction loss that is in the gear train
+            public double CopperJ, FrictionJ, GearJ;   // [dr-sigorta-enerji] J lost since the last thermal step
             public double BellRadius;         // outrunner: the rotating bell cools itself
         }
 
@@ -116,6 +118,7 @@ namespace RobotTwin.CoreSim.Sandbox
         private readonly List<ThermalLink> _thermalLinks = new List<ThermalLink>();
         private readonly List<MotorThermal> _motorThermal = new List<MotorThermal>();
         private readonly List<(Battery Battery, ThermalNode Node)> _batteryThermal = new List<(Battery, ThermalNode)>();
+        private double[] _batteryLossJ = Array.Empty<double>();   // [dr-sigorta-enerji] J each cell lost since the last thermal step
         private readonly Dictionary<SceneJoint, double> _baseBreak = new Dictionary<SceneJoint, double>();
         private double _thermalPending;
         private readonly Dictionary<SceneBody, ThermalNode> _thermalByBody = new Dictionary<SceneBody, ThermalNode>();
@@ -145,6 +148,7 @@ namespace RobotTwin.CoreSim.Sandbox
             _motorThermal.Clear();
             _peltierThermal.Clear();   // [cf-aktuator]
             _batteryThermal.Clear();
+            _batteryLossJ = Array.Empty<double>();
             _ambient = world.Environment.AmbientC;
             // [shared] the world's air (its atmosphere settings): where liquids boil and how much vapour the room already holds
             var atmosphere = world.Sdk?.Atmosphere;
@@ -724,6 +728,10 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             if (_thermal.Count == 0) return;
             _thermalPending += dt;
+            // [dr-sigorta-enerji] the devices' losses over every physics step, as the cells' energy is booked: sampled at
+            // the thermal step alone, what a fuse took before it opened between two samples heated nothing and the
+            // ledger lost it (85 % of a short through 1 Ω)
+            if (sim != null) GatherLosses(dt, sim);
             if (_thermalPending < ThermalStep) return;
             double h = _thermalPending;
             _thermalPending = 0;
@@ -732,7 +740,8 @@ namespace RobotTwin.CoreSim.Sandbox
             double booked = 0;   // [cf-enerji-defteri] the circuit's losses into the parts' heat
             foreach (var n in _thermalNodes)
             {
-                n.Power = sim == null || n.Inner ? 0 : HeatOf(n, sim);
+                n.Power = sim == null || n.Inner ? 0 : n.LossJ / h;   // their mean over the thermal step
+                n.LossJ = 0;
                 booked += n.Power;
                 if (n.Field != null) Array.Clear(n.Field.Local, 0, n.Field.Count);
             }
@@ -742,17 +751,20 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 foreach (var mt in _motorThermal)
                 {
-                    mt.Winding.Power = mt.Motor.CopperLoss;
-                    double friction = mt.Motor.FrictionLoss;
+                    double copper = mt.CopperJ / h, friction = mt.FrictionJ / h, gear = mt.GearJ / h;
+                    mt.CopperJ = mt.FrictionJ = mt.GearJ = 0;
+                    mt.Winding.Power = copper;
                     mt.Can.Power += friction * (1 - mt.GearShare);
-                    mt.Mount.Power += friction * mt.GearShare + mt.Motor.GearLoss;   // [phys] a loaded gear train heats its gearbox
-                    Energy.Book(EnergyAccount.Electrical, EnergyAccount.Thermal, (mt.Motor.CopperLoss + friction + mt.Motor.GearLoss) * h, "motor");
+                    mt.Mount.Power += friction * mt.GearShare + gear;   // [phys] a loaded gear train heats its gearbox
+                    Energy.Book(EnergyAccount.Electrical, EnergyAccount.Thermal, (copper + friction + gear) * h, "motor");
                     if (mt.BellRadius > 0) mt.Mount.SelfAir = 0.3 * Math.Abs(mt.Motor.AngularVelocity) * mt.BellRadius;
                 }
 
-                foreach (var (b, n) in _batteryThermal)
+                for (int i = 0; i < _batteryThermal.Count; i++)
                 {
-                    double q = Math.Abs(b.Current) * (Math.Abs(b.Current) * b.SeriesResistance + Math.Abs(b.PolarizationVoltage));
+                    var n = _batteryThermal[i].Node;
+                    double q = i < _batteryLossJ.Length ? _batteryLossJ[i] / h : 0;
+                    if (i < _batteryLossJ.Length) _batteryLossJ[i] = 0;
                     n.Power += q;
                     Energy.Book(EnergyAccount.Electrical, EnergyAccount.Thermal, q * h, "hücre direnci");
                 }
@@ -1088,6 +1100,29 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>[shared] A circuit part's own temperature model, if it has one (its "Thermal").</summary>
         private static ThermalState? DeviceThermal(AnalogDevice d) => ThermalState.Of(d);
+
+        /// <summary>
+        /// [dr-sigorta-enerji] The devices', motors' and cells' losses over one physics step, gathered for the next thermal
+        /// step: what each turned into heat at the step's end × the step, as the cells' energy into the circuit is booked.
+        /// </summary>
+        private void GatherLosses(double dt, AnalogSimulator sim)
+        {
+            foreach (var n in _thermalNodes)
+                if (!n.Inner) n.LossJ += HeatOf(n, sim) * dt;
+            foreach (var mt in _motorThermal)
+            {
+                mt.CopperJ += mt.Motor.CopperLoss * dt;
+                mt.FrictionJ += mt.Motor.FrictionLoss * dt;
+                mt.GearJ += mt.Motor.GearLoss * dt;
+            }
+
+            if (_batteryLossJ.Length != _batteryThermal.Count) Array.Resize(ref _batteryLossJ, _batteryThermal.Count);
+            for (int i = 0; i < _batteryThermal.Count; i++)
+            {
+                var b = _batteryThermal[i].Battery;
+                _batteryLossJ[i] += Math.Abs(b.Current) * (Math.Abs(b.Current) * b.SeriesResistance + Math.Abs(b.PolarizationVoltage)) * dt;
+            }
+        }
 
         /// <summary>Heat produced inside an object by its devices (W); motors and batteries are handled with their inner nodes.</summary>
         private double HeatOf(ThermalNode n, AnalogSimulator sim)
