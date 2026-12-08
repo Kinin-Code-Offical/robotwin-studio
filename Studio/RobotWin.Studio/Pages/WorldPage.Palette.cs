@@ -62,7 +62,6 @@ namespace RobotWin.Studio.Pages
             SearchBox.Tag = Shell.Lang.T("Parça ara");
             // [ui-review] the hint fits the box; what a search reads is in the tooltip
             SearchBox.ToolTip = Shell.Lang.T("Parçanın adına, numarasına ve açıklamasına göre arar");
-            if (TerrainPalette()) return; // [terrain] Arazi tab
             if (TabBoards.IsChecked == true && World?.IsAssembly == false) BuildAssembliesPalette();   // [montaj-ortami] a world's Montajlar
             else if (TabBoards.IsChecked == true) BuildBoardsPalette();
             else if (TabParts.IsChecked == true) BuildPartsPalette();
@@ -331,6 +330,7 @@ namespace RobotWin.Studio.Pages
                 env.Obstacles.Add(new WorldObstacle { X = p.X + 0.3, Y = p.Y });
             })));
             if (env.Obstacles.Count > 0) Palette.Children.Add(Action($"Engelleri temizle ({env.Obstacles.Count})", () => Edit("Engeller silindi", () => env.Obstacles.Clear())));
+            TerrainPropsPalette();   // [dunya-duzenleme] stones, trees, cones … with pictures (Pages/WorldPage.TerrainPanel.cs)
             ScatterPalette(world);   // [fir-sacma] Pages/WorldPage.Scatter.cs
             HeatBrushPalette();   // [fir-isi] Pages/WorldPage.PaintBrushes.cs
             SenseEnvironmentPalette(world);   // [sense] light, floor, tapes, GPS origin

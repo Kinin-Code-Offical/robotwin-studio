@@ -189,16 +189,25 @@
                     <GridSplitter Grid.Row="1" Height="9" HorizontalAlignment="Stretch" Background="Transparent" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext"/>
                     <Border Grid.Row="1" Height="1" Margin="0,4" Background="{DynamicResource B.Border}" IsHitTestVisible="False"/>
                     <DockPanel Grid.Row="2" Margin="0,8,0,0">
-                    <WrapPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
-                        <RadioButton x:Name="TabBoards" Style="{StaticResource Chip}" Content="Kartlar" GroupName="pal" IsChecked="True" Margin="0,0,0,4" Click="OnPaletteTab"/>
-                        <RadioButton x:Name="TabParts" Style="{StaticResource Chip}" Content="Parçalar" GroupName="pal" Margin="4,0,4,4" Click="OnPaletteTab"/>
-                        <RadioButton x:Name="TabMech" Style="{StaticResource Chip}" Content="Mekanik" GroupName="pal" Margin="0,0,0,4" Click="OnPaletteTab"/>
-                        <RadioButton x:Name="TabEnv" Style="{StaticResource Chip}" Content="Ortam" GroupName="pal" Margin="4,0,0,4" Click="OnPaletteTab"/>
+                    <!-- [dunya-duzenleme] the libraries, one row of icons (the terrain is a mode of the view's tools, not a tab) -->
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
+                        <RadioButton x:Name="TabBoards" Style="{StaticResource Chip}" GroupName="pal" IsChecked="True" Margin="0,0,2,0" Click="OnPaletteTab" ToolTip="Kartlar">
+                            <t:Icon x:Name="TabBoardsIcon" Data="{StaticResource I.Pcb}" Size="16"/>
+                        </RadioButton>
+                        <RadioButton x:Name="TabParts" Style="{StaticResource Chip}" GroupName="pal" Margin="0,0,2,0" Click="OnPaletteTab" ToolTip="Parçalar">
+                            <t:Icon Data="{StaticResource I.Chip}" Size="16"/>
+                        </RadioButton>
+                        <RadioButton x:Name="TabMech" Style="{StaticResource Chip}" GroupName="pal" Margin="0,0,2,0" Click="OnPaletteTab" ToolTip="Mekanik">
+                            <t:Icon Data="{StaticResource I.Wheel}" Size="16"/>
+                        </RadioButton>
+                        <RadioButton x:Name="TabEnv" Style="{StaticResource Chip}" GroupName="pal" Margin="0,0,2,0" Click="OnPaletteTab" ToolTip="Ortam">
+                            <t:Icon Data="{StaticResource I.World}" Size="16"/>
+                        </RadioButton>
                         <!-- [sdk] Pages/WorldPage.Sdk.cs -->
-                        <RadioButton x:Name="TabSdk" Style="{StaticResource Chip}" Content="Betikler" GroupName="pal" Margin="4,0,0,4" Click="OnPaletteTab" ToolTip="Betikler ve eklentiler"/>
-                        <!-- [terrain] terrain / world editor (Pages/WorldPage.Terrain.cs) -->
-                        <RadioButton x:Name="TabTerrain" Style="{StaticResource Chip}" Content="Arazi" GroupName="pal" Margin="4,0,0,4" Click="OnPaletteTab" ToolTip="Arazi düzenleyici"/>
-                    </WrapPanel>
+                        <RadioButton x:Name="TabSdk" Style="{StaticResource Chip}" GroupName="pal" Margin="0,0,2,0" Click="OnPaletteTab" ToolTip="Betikler">
+                            <t:Icon Data="{StaticResource I.Script}" Size="16"/>
+                        </RadioButton>
+                    </StackPanel>
                     <Grid x:Name="SearchRow" DockPanel.Dock="Top" Margin="0,0,6,8" Visibility="Collapsed">
                         <TextBox x:Name="SearchBox" Tag="Parça ara (servo, motor, pil, sensör…)" Padding="28,4,8,4" TextChanged="OnSearch"/>
                         <t:Icon Data="{StaticResource I.Search}" Size="14" Foreground="{DynamicResource B.TextMuted}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="10,0,0,0" IsHitTestVisible="False"/>

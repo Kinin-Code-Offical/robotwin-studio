@@ -321,6 +321,20 @@ namespace RobotWin.Studio.World
             UpdateTerrainHint();
         }
 
+        /// <summary>
+        /// [terrain] The mouse taken away mid-stroke (another window in front, a dialog, a key that starts the run, the button let
+        /// go outside the app): the stroke ends there. Its button-up never came, so the stroke went on every frame, sculpting
+        /// under the last point and remeshing the ground, for as long as the app ran.
+        /// </summary>
+        private void EndStrokeOnLostCapture()
+        {
+            if (_rampStart != null) _rampStart = null;
+            if (!_stroking) return;
+            _stroking = false;
+            if (World?.Terrain is { } map) EndStroke(map);
+            UpdateTerrainOverlay();
+        }
+
         private void ApplyStroke(double dt)
         {
             if (World?.Terrain is not { } map || _hover is not { } h) return;

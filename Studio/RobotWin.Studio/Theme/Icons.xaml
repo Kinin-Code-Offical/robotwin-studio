@@ -161,4 +161,18 @@
     <Geometry x:Key="I.Stackup">M4,6 H20 M4,10 H20 M4,14 H20 M4,18 H20</Geometry>
     <Geometry x:Key="I.Filter">M4,5 H20 L14,12.5 V19 L10,17 V12.5 Z</Geometry>
     <Geometry x:Key="I.Fix">M14.6,4.2 A4.6,4.6 0 1 0 19.8,9.4 L16.9,9.6 L14.4,7.1 Z M12.4,11.6 L4.6,19.4</Geometry>
+    <!-- [dunya-duzenleme] the terrain mode, the scripts tab and the terrain tools -->
+    <Geometry x:Key="I.Terrain">M2.5,19 L9,8 L13.5,15 L16,11.5 L21.5,19 Z M7.5,10.5 L9,12 L10.5,10.5</Geometry>
+    <Geometry x:Key="I.Script">M8,7 L3,12 L8,17 M16,7 L21,12 L16,17 M14,5 L10,19</Geometry>
+    <Geometry x:Key="I.TRaise">M3,19 C7,19 8,13 12,13 C16,13 17,19 21,19 M12,10 V3 M9.5,5.5 L12,3 L14.5,5.5</Geometry>
+    <Geometry x:Key="I.TLower">M3,13 C7,13 8,19 12,19 C16,19 17,13 21,13 M12,3 V10 M9.5,7.5 L12,10 L14.5,7.5</Geometry>
+    <Geometry x:Key="I.TSmooth">M3,10 C6,5 9,15 12,10 C15,5 18,15 21,10 M3,17 C9,15.5 15,15.5 21,17</Geometry>
+    <Geometry x:Key="I.TFlatten">M3,19 H21 M4,15 H20 M6,15 L9,9 L12,15 M13,15 L16,10 L19,15</Geometry>
+    <Geometry x:Key="I.TSetHeight">M3,12 H21 M12,3 V9 M10,7 L12,9 L14,7 M12,21 V15 M10,17 L12,15 L14,17</Geometry>
+    <Geometry x:Key="I.TNoise">M3,16 L5.5,11 L7.5,15 L10,8 L12.5,14 L15,10 L17,15 L19,11 L21,14 M3,20 H21</Geometry>
+    <Geometry x:Key="I.TErode">M3,19 L10,8 L17,19 Z M18.5,4 C18.5,4 21,7 21,8.5 A2.5,2.5 0 0 1 16,8.5 C16,7 18.5,4 18.5,4 Z</Geometry>
+    <Geometry x:Key="I.TRamp">M3,19 H21 V7 Z M8,19 V16 M12.5,19 V13 M17,19 V10</Geometry>
+    <Geometry x:Key="I.TStamp">M9,3 H15 V8 H9 Z M12,8 V12 M5,12 H19 V16 H5 Z M3,20 H21</Geometry>
+    <Geometry x:Key="I.TPaint">M14.5,3.5 L20.5,9.5 L12.5,17.5 L6.5,11.5 Z M6.5,11.5 C4.5,13 3.5,16 3,21 C8,20.5 11,19.5 12.5,17.5</Geometry>
+    <Geometry x:Key="I.TRoad">M9,3 L4,21 M15,3 L20,21 M12,4 V7 M12,10.5 V13.5 M12,17 V20</Geometry>
 </ResourceDictionary>

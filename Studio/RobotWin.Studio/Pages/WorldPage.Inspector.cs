@@ -167,6 +167,12 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
+            if (_terrainMode && Scene.Selected == null)
+            {
+                BuildTerrainPanel(world);   // [dunya-duzenleme] Arazi mode: the ground's panel (Pages/WorldPage.TerrainPanel.cs)
+                return;
+            }
+
             var o = world.Find(Scene.Selected);
             if (o == null)
             {

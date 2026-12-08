@@ -37,12 +37,15 @@ namespace RobotWin.Studio.Pages
             RunButton.Visibility = RunMore.Visibility = StepButton.Visibility = StopButton.Visibility = run;
             RecordButton.Visibility = SpeedBox.Visibility = run;
             MontajBar.Visibility = montaj ? Visibility.Visible : Visibility.Collapsed;   // the assembly's tools in groups, Dünyada dene among them
-            TabEnv.Visibility = TabSdk.Visibility = TabTerrain.Visibility = run;
+            TabEnv.Visibility = TabSdk.Visibility = run;
+            if (montaj) SetTerrainMode(false);   // [dunya-duzenleme] an assembly has no terrain
+            UpdateModeRail();
             // a world takes assemblies: its Kartlar tab is Montajlar and it has no Parçalar (circuits and parts are put
             // together in an assembly)
-            TabBoards.Content = Lang.T(montaj ? "Kartlar" : "Montajlar");
+            TabBoards.ToolTip = Lang.T(montaj ? "Kartlar" : "Montajlar");
+            TabBoardsIcon.Data = (System.Windows.Media.Geometry)FindResource(montaj ? "I.Pcb" : "I.Assembly");
             TabParts.Visibility = montaj ? Visibility.Visible : Visibility.Collapsed;
-            if ((!montaj && TabParts.IsChecked == true) || (montaj && (TabEnv.IsChecked == true || TabSdk.IsChecked == true || TabTerrain.IsChecked == true)))
+            if ((!montaj && TabParts.IsChecked == true) || (montaj && (TabEnv.IsChecked == true || TabSdk.IsChecked == true)))
             {
                 TabBoards.IsChecked = true;   // a tab this document has not: its first palette
                 OnPaletteTab(TabBoards, new RoutedEventArgs());

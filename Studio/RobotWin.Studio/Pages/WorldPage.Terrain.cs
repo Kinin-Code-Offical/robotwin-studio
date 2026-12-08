@@ -21,6 +21,11 @@ namespace RobotWin.Studio.Pages
 
         private void InitTerrain()
         {
+            // [dunya-duzenleme] an object picked (in the tree, or a placed stone) leaves Arazi: its panel and the object tools come back
+            Scene.SelectionChanged += id =>
+            {
+                if (id != null && _terrainMode) SetTerrainMode(false);
+            };
             Scene.TerrainEdited += name =>
             {
                 // Terrain strokes have their own undo; mark the world dirty without rebuilding the scene.
@@ -34,7 +39,7 @@ namespace RobotWin.Studio.Pages
                     _terrainQuiet = false;
                 }
 
-                if (TabTerrain.IsChecked == true) BuildPalette();
+                if (_terrainMode) RefreshTerrainPanel();
             };
             Scene.PropPlaceRequested += (id, x, y) =>
             {
@@ -46,23 +51,8 @@ namespace RobotWin.Studio.Pages
             };
             Scene.TerrainHeightPicked += _ =>
             {
-                if (TabTerrain.IsChecked == true) BuildPalette();
+                if (_terrainMode) RefreshTerrainPanel();
             };
-        }
-
-        /// <summary>Palette hook: true when the Arazi tab is shown (and builds it).</summary>
-        private bool TerrainPalette()
-        {
-            bool on = TabTerrain.IsChecked == true;
-            Scene.TerrainEditing = on && World?.Terrain != null;
-            if (!on)
-            {
-                Scene.PendingProp = null;
-                return false;
-            }
-
-            BuildTerrainPalette();
-            return true;
         }
 
         private static readonly (TerrainTool Tool, string Key)[] ToolKeys =
@@ -76,7 +66,7 @@ namespace RobotWin.Studio.Pages
             var world = World;
             if (world == null)
             {
-                Palette.Children.Add(Tip("Dünya açık değil"));
+                Inspector.Children.Add(Tip("Dünya açık değil"));
                 return;
             }
 
@@ -87,64 +77,52 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
-            Palette.Children.Add(Caption("Arazi", 0));
-            Palette.Children.Add(InfoTable(("Boyut", $"{map.Width:0.##} × {map.Depth:0.##} m"), ("Hücre", $"{map.CellSize * 100:0.#} cm"),
-                ("Nokta", $"{map.Columns} × {map.Rows}"), ("Parça (LOD)", (Scene.TerrainRenderer?.ChunkCount ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture))));
-
-            // Tools.
-            Palette.Children.Add(Caption("Araç"));
-            var tools = new WrapPanel();
-            foreach (var (tool, key) in ToolKeys)
-            {
-                var t = tool;
-                var rb = new RadioButton { Content = WorldScene.ToolName(tool), Style = (Style)FindResource("Chip"), GroupName = "terrainTool", IsChecked = Scene.TerrainTool == tool, Margin = new Thickness(0, 0, 4, 4), ToolTip = "Kısayol: " + key };
-                rb.Click += (_, _) =>
-                {
-                    Scene.TerrainTool = t;
-                    Scene.CancelRoad();
-                    BuildPalette();
-                };
-                tools.Children.Add(rb);
-            }
-
-            Palette.Children.Add(tools);
+            // [dunya-duzenleme] the ground's panel: what it is on top; the tool in use (chosen on the view's rail) and its
+            // brush as the first card, then what that tool takes, the history and the size
+            var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
+            var icon = new Theme.Icon { Data = (Geometry)FindResource("I.Terrain"), Size = 18, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+            head.Children.Add(icon);
+            head.Children.Add(new TextBlock { Text = Shell.Lang.T("Arazi"), FontSize = TitleSize, VerticalAlignment = VerticalAlignment.Center });
+            Inspector.Children.Add(head);
+            Inspector.Children.Add(InfoTable(("Boyut", $"{map.Width:0.##} × {map.Depth:0.##} m"), ("Hücre", $"{map.CellSize * 100:0.#} cm"),
+                ("Nokta", $"{map.Columns} × {map.Rows}")));
             var brush = Scene.Brush;
             var tool0 = Scene.TerrainTool;
 
             // Brush.
+            Inspector.Children.Add(Caption(WorldScene.ToolName(tool0)));
             if (tool0 != TerrainTool.Stamp && tool0 != TerrainTool.Road)
             {
-                Palette.Children.Add(Caption("Fırça"));
-                Palette.Children.Add(NumberField("Yarıçap (cm)  [ ]", brush.Radius * 100, v => { brush.Radius = v / 100; }, 1, 2500, "0.#"));
-                if (tool0 != TerrainTool.Ramp) Palette.Children.Add(NumberField("Güç (%)", brush.Strength * 100, v => brush.Strength = v / 100, 1, 100, "0"));
-                Palette.Children.Add(NumberField("Sertlik (%)", brush.Hardness * 100, v => brush.Hardness = v / 100, 0, 100, "0"));
+                Inspector.Children.Add(BrushSlider("Boyut (yarıçap)  [ ]", brush.Radius * 100, 1, Math.Max(50, Math.Min(2500, Math.Max(map.Width, map.Depth) * 50)), " cm", "0.#", v => brush.Radius = v / 100));
+                if (tool0 != TerrainTool.Ramp) Inspector.Children.Add(BrushSlider("Güç", brush.Strength * 100, 1, 100, " %", "0", v => brush.Strength = v / 100));
+                Inspector.Children.Add(BrushSlider("Sertlik", brush.Hardness * 100, 0, 100, " %", "0", v => brush.Hardness = v / 100));
             }
 
             switch (tool0)
             {
                 case TerrainTool.SetHeight:
                 case TerrainTool.Flatten:
-                    Palette.Children.Add(NumberField("Hedef yükseklik (mm)", brush.TargetHeight * 1000, v => brush.TargetHeight = v / 1000, -10000, 10000, "0.#"));
-                    Palette.Children.Add(Tip(tool0 == TerrainTool.Flatten
+                    Inspector.Children.Add(NumberField("Hedef yükseklik (mm)", brush.TargetHeight * 1000, v => brush.TargetHeight = v / 1000, -10000, 10000, "0.#"));
+                    Inspector.Children.Add(Tip(tool0 == TerrainTool.Flatten
                         ? "Düzleştir: fırçanın ilk değdiği yüksekliğe çeker. Ctrl+tık hedef yüksekliği zeminden alır."
                         : "Fırça altını hedef yüksekliğe çeker. Ctrl+tık hedefi zeminden alır."));
                     break;
                 case TerrainTool.Noise:
-                    Palette.Children.Add(NumberField("Pürüz boyu (cm)", brush.NoiseScale * 100, v => brush.NoiseScale = v / 100, 1, 500, "0.#"));
-                    Palette.Children.Add(Tip("Engebe ekler (fraktal gürültü); Shift ile ters yönde. Küçük pürüz boyu: taşlı/bozuk zemin, büyük: dalgalı arazi."));
+                    Inspector.Children.Add(NumberField("Pürüz boyu (cm)", brush.NoiseScale * 100, v => brush.NoiseScale = v / 100, 1, 500, "0.#"));
+                    Inspector.Children.Add(Tip("Engebe ekler (fraktal gürültü); Shift ile ters yönde. Küçük pürüz boyu: taşlı/bozuk zemin, büyük: dalgalı arazi."));
                     break;
                 case TerrainTool.Erode:
-                    Palette.Children.Add(Tip("Termal erozyon: 30°'den dik yamaçlardan malzeme aşağı kayar; sırtlar yuvarlanır, eteklerde birikir."));
+                    Inspector.Children.Add(Tip("Termal erozyon: 30°'den dik yamaçlardan malzeme aşağı kayar; sırtlar yuvarlanır, eteklerde birikir."));
                     break;
                 case TerrainTool.Ramp:
-                    Palette.Children.Add(NumberField("Bitiş yüksekliği (Ctrl, mm)", brush.TargetHeight * 1000, v => brush.TargetHeight = v / 1000, -10000, 10000, "0.#"));
+                    Inspector.Children.Add(NumberField("Bitiş yüksekliği (Ctrl, mm)", brush.TargetHeight * 1000, v => brush.TargetHeight = v / 1000, -10000, 10000, "0.#"));
                     break;
                 case TerrainTool.Stamp:
                     BuildStampOptions(brush);
                     break;
                 case TerrainTool.Paint:
                     BuildLayerList(brush, map);
-                    Palette.Children.Add(Action("Tüm araziyi bu katmanla kapla", () =>
+                    Inspector.Children.Add(Action("Tüm araziyi bu katmanla kapla", () =>
                     {
                         map.History.BeginStroke("Kapla");
                         map.BeginModify(0, 0, map.Columns - 1, map.Rows - 1);
@@ -153,18 +131,18 @@ namespace RobotWin.Studio.Pages
                     }));
                     break;
                 case TerrainTool.Road:
-                    Palette.Children.Add(Caption("Yol"));
-                    Palette.Children.Add(NumberField("Genişlik (cm)", brush.RoadWidth * 100, v => brush.RoadWidth = v / 100, 5, 2000, "0.#"));
+                    Inspector.Children.Add(Caption("Yol"));
+                    Inspector.Children.Add(NumberField("Genişlik (cm)", brush.RoadWidth * 100, v => brush.RoadWidth = v / 100, 5, 2000, "0.#"));
                     var flat = new CheckBox { Content = "Enine düzleştir", IsChecked = brush.RoadFlatten, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 4, 0, 6) };
                     flat.Click += (_, _) => brush.RoadFlatten = flat.IsChecked == true;
-                    Palette.Children.Add(flat);
-                    Palette.Children.Add(Action($"Yolu döşe (Enter) · {Scene.RoadPoints} nokta", () => Scene.FinishRoad(), primary: true));
+                    Inspector.Children.Add(flat);
+                    Inspector.Children.Add(Action($"Yolu döşe (Enter) · {Scene.RoadPoints} nokta", () => Scene.FinishRoad(), primary: true));
                     BuildLayerList(brush, map);
                     break;
             }
 
             // Undo of strokes.
-            Palette.Children.Add(Caption("Geçmiş"));
+            Inspector.Children.Add(Caption("Geçmiş"));
             var hist = new WrapPanel();
             var undo = new Button { Content = "Geri al (Ctrl+Z)", Margin = new Thickness(0, 0, 6, 6), Padding = new Thickness(10, 4, 10, 4), IsEnabled = map.History.CanUndo, ToolTip = map.History.UndoName };
             undo.Click += (_, _) => TerrainUndoRedo(false);
@@ -172,30 +150,15 @@ namespace RobotWin.Studio.Pages
             redo.Click += (_, _) => TerrainUndoRedo(true);
             hist.Children.Add(undo);
             hist.Children.Add(redo);
-            Palette.Children.Add(hist);
-
-            // Props.
-            Palette.Children.Add(Caption("Nesneler"));
-            foreach (var def in TerrainProps.All)
-            {
-                var id = def.Id;
-                Palette.Children.Add(Row(def.Name, $"{def.SizeX * 1000:0} × {def.SizeY * 1000:0} × {def.SizeZ * 1000:0} mm{(def.Dynamic ? " · hareketli" : " · sabit")}", () => Scene.PendingProp = id));
-            }
-
-            var snap = new CheckBox { Content = "Yüzeye yapıştır", IsChecked = Scene.SurfaceSnap, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 6, 0, 4) };
-            snap.Click += (_, _) => Scene.SurfaceSnap = snap.IsChecked == true;
-            Palette.Children.Add(snap);
-            var align = new CheckBox { Content = "Eğime hizala", IsChecked = Scene.AlignToNormal, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 0, 0, 8) };
-            align.Click += (_, _) => Scene.AlignToNormal = align.IsChecked == true;
-            Palette.Children.Add(align);
+            Inspector.Children.Add(hist);
 
             // Size.
-            Palette.Children.Add(Caption("Boyut ve çözünürlük"));
+            Inspector.Children.Add(Caption("Boyut ve çözünürlük"));
             double nw = map.Width, nd = map.Depth, nc = map.CellSize * 100;
-            Palette.Children.Add(NumberField("Genişlik (m)", nw, v => nw = v, 1, 50));
-            Palette.Children.Add(NumberField("Derinlik (m)", nd, v => nd = v, 1, 50));
-            Palette.Children.Add(NumberField("Hücre (cm)", nc, v => nc = v, 0.5, 100, "0.#"));
-            Palette.Children.Add(Action("Yeniden örnekle", () =>
+            Inspector.Children.Add(NumberField("Genişlik (m)", nw, v => nw = v, 1, 50));
+            Inspector.Children.Add(NumberField("Derinlik (m)", nd, v => nd = v, 1, 50));
+            Inspector.Children.Add(NumberField("Hücre (cm)", nc, v => nc = v, 0.5, 100, "0.#"));
+            Inspector.Children.Add(Action("Yeniden örnekle", () =>
             {
                 var next = map.Resampled(nw, nd, nc / 100);
                 Edit($"Arazi {next.Width:0.##} × {next.Depth:0.##} m, {next.CellSize * 100:0.#} cm", () =>
@@ -204,44 +167,44 @@ namespace RobotWin.Studio.Pages
                     world.Environment.Width = next.Width;
                     world.Environment.Depth = next.Depth;
                 });
-                BuildPalette();
+                RefreshTerrainPanel();
             }, "Yükseklikler ve boyalar yeni ızgaraya aktarılır (en fazla 1025 × 1025 nokta)."));
-            Palette.Children.Add(Action("Araziyi kaldır", () =>
+            Inspector.Children.Add(Action("Araziyi kaldır", () =>
             {
                 _removedTerrain = world.Terrain;
                 Edit("Arazi kaldırıldı", () => world.Terrain = null);
-                BuildPalette();
+                RefreshTerrainPanel();
             }));
         }
 
         private void BuildTerrainCreate(WorldDocument world)
         {
             var env = world.Environment;
-            Palette.Children.Add(Caption("Arazi oluştur", 0));
-            Palette.Children.Add(Tip("Yükseklik haritası tabanlı, şekillendirilebilir ve boyanabilir zemin. Fiziği gerçektir: tekerler eğimde, tümseklerde ve gevşek zeminde (kum, çakıl, çamur) batarak ve kayarak hareket eder."));
+            Inspector.Children.Add(Caption("Arazi oluştur", 0));
+            Inspector.Children.Add(Tip("Yükseklik haritası tabanlı, şekillendirilebilir ve boyanabilir zemin. Fiziği gerçektir: tekerler eğimde, tümseklerde ve gevşek zeminde (kum, çakıl, çamur) batarak ve kayarak hareket eder."));
             double w = Math.Max(2, env.Width), d = Math.Max(2, env.Depth);
             double cell = Math.Max(2, Math.Round(Math.Max(w, d) / 300 * 100));
             int layer = TerrainLayers.IndexOf("grass");
-            Palette.Children.Add(NumberField("Genişlik (m)", w, v => w = v, 1, 50));
-            Palette.Children.Add(NumberField("Derinlik (m)", d, v => d = v, 1, 50));
-            Palette.Children.Add(NumberField("Hücre (cm)", cell, v => cell = v, 0.5, 100, "0.#"));
+            Inspector.Children.Add(NumberField("Genişlik (m)", w, v => w = v, 1, 50));
+            Inspector.Children.Add(NumberField("Derinlik (m)", d, v => d = v, 1, 50));
+            Inspector.Children.Add(NumberField("Hücre (cm)", cell, v => cell = v, 0.5, 100, "0.#"));
             var combo = new ComboBox { Margin = new Thickness(0, 0, 0, 8) };
             foreach (var l in TerrainLayers.All) combo.Items.Add(new ComboBoxItem { Content = l.Name, Tag = l.Index, IsSelected = l.Index == layer });
             combo.SelectionChanged += (_, _) =>
             {
                 if (combo.SelectedItem is ComboBoxItem it) layer = (int)it.Tag;
             };
-            Palette.Children.Add(Labeled("Zemin", combo));
-            Palette.Children.Add(Action("Düz arazi oluştur", () => CreateTerrain(world, w, d, cell / 100, layer, false), primary: true));
-            Palette.Children.Add(Action("Engebeli arazi oluştur", () => CreateTerrain(world, w, d, cell / 100, layer, true)));
-            if (_removedTerrain != null) Palette.Children.Add(Action("Kaldırılan araziyi geri getir", () =>
+            Inspector.Children.Add(Labeled("Zemin", combo));
+            Inspector.Children.Add(Action("Düz arazi oluştur", () => CreateTerrain(world, w, d, cell / 100, layer, false), primary: true));
+            Inspector.Children.Add(Action("Engebeli arazi oluştur", () => CreateTerrain(world, w, d, cell / 100, layer, true)));
+            if (_removedTerrain != null) Inspector.Children.Add(Action("Kaldırılan araziyi geri getir", () =>
             {
                 var back = _removedTerrain;
                 _removedTerrain = null;
                 Edit("Arazi geri getirildi", () => world.Terrain = back);
-                BuildPalette();
+                RefreshTerrainPanel();
             }));
-            Palette.Children.Add(Tip("Hazır şablonlar: Dosya → Yeni dünya → 'Arazi parkuru' veya 'Kapalı atölye'."));
+            Inspector.Children.Add(Tip("Hazır şablonlar: Dosya → Yeni dünya → 'Arazi parkuru' veya 'Kapalı atölye'."));
         }
 
         private void CreateTerrain(WorldDocument world, double w, double d, double cell, int layer, bool bumpy)
@@ -267,12 +230,12 @@ namespace RobotWin.Studio.Pages
                 foreach (var o in world.Objects.Where(o => o.Pose.Z < 0.002)) o.Pose.Z = map.Height(o.Pose.X, o.Pose.Y);
             });
             Scene.FrameTerrain();
-            BuildPalette();
+            RefreshTerrainPanel();
         }
 
         private void BuildStampOptions(TerrainBrush brush)
         {
-            Palette.Children.Add(Caption("Damga"));
+            Inspector.Children.Add(Caption("Damga"));
             var combo = new ComboBox { Margin = new Thickness(0, 0, 0, 6) };
             foreach (TerrainStamp s in Enum.GetValues(typeof(TerrainStamp))) combo.Items.Add(new ComboBoxItem { Content = WorldScene.StampName(s), Tag = s, IsSelected = s == brush.Stamp });
             combo.SelectionChanged += (_, _) =>
@@ -288,51 +251,18 @@ namespace RobotWin.Studio.Pages
                     TerrainStamp.Kerb => (0.04, 0.1, 1.0),
                     _ => (0.03, 0.4, 0.6)
                 };
-                BuildPalette();
+                RefreshTerrainPanel();
             };
-            Palette.Children.Add(Labeled("Şekil", combo));
+            Inspector.Children.Add(Labeled("Şekil", combo));
             bool round = brush.Stamp == TerrainStamp.Bump || brush.Stamp == TerrainStamp.Pothole;
-            Palette.Children.Add(NumberField(brush.Stamp == TerrainStamp.Pothole ? "Derinlik (mm)" : "Yükseklik (mm)", brush.StampHeight * 1000, v => brush.StampHeight = v / 1000, 0.5, 5000, "0.#"));
-            Palette.Children.Add(NumberField(round ? "Çap (mm)" : "Boy, ilerleme yönünde (mm)", brush.StampLength * 1000, v => brush.StampLength = v / 1000, 5, 20000, "0"));
+            Inspector.Children.Add(NumberField(brush.Stamp == TerrainStamp.Pothole ? "Derinlik (mm)" : "Yükseklik (mm)", brush.StampHeight * 1000, v => brush.StampHeight = v / 1000, 0.5, 5000, "0.#"));
+            Inspector.Children.Add(NumberField(round ? "Çap (mm)" : "Boy, ilerleme yönünde (mm)", brush.StampLength * 1000, v => brush.StampLength = v / 1000, 5, 20000, "0"));
             if (!round)
             {
-                Palette.Children.Add(NumberField("Genişlik (mm)", brush.StampWidth * 1000, v => brush.StampWidth = v / 1000, 5, 20000, "0"));
-                Palette.Children.Add(NumberField("Yön (°)  Q / E", brush.Angle, v => brush.Angle = v, -360, 360, "0"));
+                Inspector.Children.Add(NumberField("Genişlik (mm)", brush.StampWidth * 1000, v => brush.StampWidth = v / 1000, 5, 20000, "0"));
+                Inspector.Children.Add(NumberField("Yön (°)  Q / E", brush.Angle, v => brush.Angle = v, -360, 360, "0"));
             }
 
-        }
-
-        private void BuildLayerList(TerrainBrush brush, TerrainMap map)
-        {
-            Palette.Children.Add(Caption("Yüzey katmanı"));
-            foreach (var l in TerrainLayers.All)
-            {
-                var layer = l;
-                bool on = brush.Layer == l.Index;
-                var row = new Border { Padding = new Thickness(6, 4, 6, 4), CornerRadius = new CornerRadius(6), Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 0, 2), Background = on ? (Brush)FindResource("B.Hover") : Brushes.Transparent };
-                var grid = new Grid();
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(26) });
-                grid.ColumnDefinitions.Add(new ColumnDefinition());
-                var c = l.ColorArgb;
-                var swatch = new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(4), VerticalAlignment = VerticalAlignment.Center, Background = new SolidColorBrush(Color.FromRgb((byte)(c >> 16), (byte)(c >> 8), (byte)c)), BorderBrush = on ? (Brush)FindResource("B.Accent") : (Brush)FindResource("B.Border"), BorderThickness = new Thickness(on ? 2 : 1) };   // [palette] a terrain layer's own colour
-                grid.Children.Add(swatch);
-                var sp = new StackPanel();
-                Grid.SetColumn(sp, 1);
-                bool used = map.ActiveLayers.Contains(l.Index);
-                sp.Children.Add(new TextBlock { Text = l.Name + (used ? "  ·  kullanımda" : string.Empty) });
-                var soil = l.Soil is { } s ? $"c {s.Cohesion / 1000:0.##} kPa, φ {s.FrictionAngle:0}°, n {s.N:0.#}" : null;
-                sp.Children.Add(InfoTable(("μ kauçuk", $"{l.Rubber.Static:0.00} / {l.Rubber.Kinetic:0.00}"), ("μ plastik", $"{l.Plastic.Static:0.00}"), ("μ çelik", $"{l.Steel.Static:0.00}"),
-                    ("Yuvarlanma (Crr)", $"{l.Rubber.Rolling:0.000}"), ("Gevşek zemin", soil)));
-                if (l.Note.Length > 0) sp.Children.Add(new TextBlock { Text = l.Note, Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap });
-                grid.Children.Add(sp);
-                row.Child = grid;
-                row.MouseLeftButtonUp += (_, _) =>
-                {
-                    brush.Layer = layer.Index;
-                    BuildPalette();
-                };
-                Palette.Children.Add(row);
-            }
         }
 
         /// <summary>[perf] The bench's terrain edit (ROBOTWIN_BENCH_TERRAIN=1): a Yükselt stroke dragged across the ground, as by mouse.</summary>
@@ -358,12 +288,12 @@ namespace RobotWin.Studio.Pages
                 _terrainQuiet = false;
             }
 
-            BuildPalette();
+            RefreshTerrainPanel();
         }
 
         // ================================================================ undo, keys
 
-        private bool TerrainUndoActive => TabTerrain.IsChecked == true && World?.Terrain != null;
+        private bool TerrainUndoActive => _terrainMode && World?.Terrain != null;
 
         /// <summary>Toolbar/keyboard undo hook: in the Arazi tab, undo terrain strokes.</summary>
         private bool TerrainUndoRedo(bool redo)
@@ -395,7 +325,7 @@ namespace RobotWin.Studio.Pages
                     return TerrainUndoRedo(true);
                 case Key.Enter:
                     Scene.FinishRoad();
-                    BuildPalette();
+                    RefreshTerrainPanel();
                     return true;
                 case Key.Back:
                     Scene.RemoveLastRoadPoint();
@@ -405,16 +335,16 @@ namespace RobotWin.Studio.Pages
                     return true;
                 case Key.OemOpenBrackets:
                     b.Radius = Math.Max(0.01, b.Radius / 1.25);
-                    BuildPalette();
+                    RefreshTerrainPanel();
                     return true;
                 case Key.OemCloseBrackets:
                     b.Radius = Math.Min(25, b.Radius * 1.25);
-                    BuildPalette();
+                    RefreshTerrainPanel();
                     return true;
                 case Key.Q when !ctrl:
                 case Key.E when !ctrl:
                     b.Angle = (b.Angle + (e.Key == Key.Q ? -15 : 15) + 360) % 360;
-                    BuildPalette();
+                    RefreshTerrainPanel();
                     return true;
             }
 
@@ -431,7 +361,7 @@ namespace RobotWin.Studio.Pages
                 if (key != k) continue;
                 Scene.TerrainTool = tool;
                 Scene.CancelRoad();
-                BuildPalette();
+                RefreshTerrainPanel();
                 return true;
             }
 
@@ -509,11 +439,10 @@ namespace RobotWin.Studio.Pages
             string mode = _snapshotTerrainMode ?? string.Empty;
             if (mode == "arazi" || mode == "boya")
             {
-                TabTerrain.IsChecked = true;
                 Scene.TerrainTool = mode == "boya" ? TerrainTool.Paint : TerrainTool.Raise;
                 Scene.Brush.Layer = TerrainLayers.IndexOf("mud");
                 Scene.Brush.Radius = 0.45;
-                BuildPalette();
+                SetTerrainMode(true);
                 Scene.LookAt(new System.Windows.Media.Media3D.Point3D(1.2, 0.6, 0.1), 4.2, 0.62, 1.05);
                 Scene.ShowBrushAt(1.6, 1.0);
                 return;

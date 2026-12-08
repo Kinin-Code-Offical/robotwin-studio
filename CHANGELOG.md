@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Terrain mode:** the view's tools rail starts with two modes, Object and Terrain. In Terrain the rail's tools are the ground's (raise, lower, smooth, flatten, set height, noise, erode, ramp, stamp, paint, road) and the wide panel on the right is the chosen tool's: its brush as sliders with typed values, what the tool takes, the surface layers as tiles of their own textures, the history and the ground's size. The terrain was a sixth palette tab whose tools stood under the scene tree while the rail kept the object tools and the panel kept the last selected object. The palette's tabs are one row of icons; the terrain's objects (stones, trees, cones) are in Environment, with pictures.
 - **The world palette shows its parts:** every row that puts a part, a shape, a wheel, a propeller, a gear, a vessel or a cell part into the world has a small picture of it, drawn from the model the view draws it with (as the Part page library's rows: the picture and the name on one line); held under the pointer, the picture large and its sizes.
 
 ### Changed
@@ -17,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A terrain stroke ends when the mouse is taken away:** a stroke whose button-up never reached the view (another window in front, a dialog, the button let go outside the app) went on every frame, sculpting under the last point and remeshing the ground for as long as the app ran.
 - **An API edit no longer takes a world's ground away:** `world.edit` built the edited world again from its JSON, which leaves out the terrain and the embedded designs, so a part added to the soil field through the API took its ground with it, `world.save` wrote the world without `terrain.bin` and its designs, and `edit.undo` did not bring them back. Every copy of a world now carries them: an edit and its undo keep the whole world file, a snapshot taken after an edit comes back with its ground, and the copies an experiment's runs, a render, a calibration or a cause search are made from have their terrain (they ran on flat ground before). `world.load` takes a world file in base64 too (`world_data`).
 - **An update's size no longer counts the other architecture's packs:** a full x64 copy updating from 0.14.0 was shown about 190 MB for the 50 MB it downloads, the Windows on ARM delta packs counted with its own; each component now counts in the build the setup takes on that PC (on ARM64 the `-arm64` one, the Arduino compiler's x64 one).
 

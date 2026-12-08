@@ -196,7 +196,10 @@ namespace RobotWin.Studio.Pages
             p.Children.Add(Take(GizmoSpace));
             p.Children.Add(Divider(orientation));
             p.Children.Add(PickFilterButton());   // [selfilter]
-            return p;
+            // [dunya-duzenleme] on top the view's mode, Nesne or Arazi; below it the mode's own tools (Pages/WorldPage.TerrainPanel.cs)
+            var rail = new StackPanel { Orientation = orientation };
+            AddModeRail(rail, orientation, p);
+            return rail;
         }
 
         private static readonly (string Kind, string Label)[] PickKinds =

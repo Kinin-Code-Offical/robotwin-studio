@@ -1284,6 +1284,8 @@ Seçili parçanın üstündeki tutamaçlar araç çubuğundaki beş düğmeyle y
 - **Bakışla döndürme (Ctrl+Shift+tık, döndürme tutamacıyla):** döndürme tutamacı açıkken (E) Ctrl+Shift basılı bir yüzeye tıklayın. Seçili parça, kendi +X ekseni (kamera ve mesafe sensörü bu yöne bakar) o noktaya bakacak biçimde döner, yan yatmaz. Üstüne takılanlar onunla birlikte döner.
 - **Pivot / Merkez:** tutamaç parçanın pivotunda ya da şeklinin ortasında durur. **Yerel / Dünya:** eksenleri parçanınkiler ya da dünyanınkiler (ölçek her zaman yereldir).
 
+**Arazi modu.** Görünümün solundaki araç çubuğu iki modla başlar: **Nesne** (seç, taşı, döndür …) ve **Arazi**. Arazi'de çubuğun araçları zeminin araçlarıdır: yükselt, alçalt, yumuşat, düzleştir, yüksekliğe ayarla, pürüz, aşındır, rampa, damga, boya ve yol (tuşlar 1–0 ve Y). Sağdaki geniş panel o zaman seçili aracındır: fırçası (boyut, güç, sertlik; sürükleyerek ya da yazarak), aracın aldıkları (hedef yükseklik, damga, dokusuyla yüzey katmanı), geçmiş ve zeminin boyutu. Bir nesne seçmek Nesne moduna döndürür. Taş, ağaç ve koni gibi arazi nesneleri paletin Ortam sekmesindedir.
+
 Taşıma ızgaraya, döndürme 15° adımlarla yapışır; **Alt** basılıyken serbesttir. Parçaya takılı olan her şey (servo kolu, sensör, kablolar) onunla birlikte gider; aradaki menteşelerin yeri ve ekseni de döner.
 
 ## Kaydetme

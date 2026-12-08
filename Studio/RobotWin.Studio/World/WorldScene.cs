@@ -93,6 +93,11 @@ namespace RobotWin.Studio.World
             InitMiniBar();   // [men-mini] the toolbar under it (World/WorldScene.MiniBar.cs)
             LoadBrushes();   // [fir-ortak] the brushes as they were left (World/WorldScene.Brushes.cs)
             AddGizmoLayer();   // [gizmo] the handles, drawn over the view (World/WorldScene.Gizmo.cs)
+            // [terrain] a stroke whose button-up never comes ends (World/WorldScene.Terrain.cs); the scene's own capture only
+            LostMouseCapture += (_, e) =>
+            {
+                if (ReferenceEquals(e.OriginalSource, this)) EndStrokeOnLostCapture();
+            };
             _hint.Foreground = new SolidColorBrush(Color.FromRgb(0x8E, 0x8E, 0x97));   // TextMuted: 5.9:1 on the canvas
             _hint.FontSize = 12;
             _hint.Margin = new Thickness(14, 0, 14, 10);

@@ -1287,6 +1287,8 @@ The handles on the selected part work; pick them with the five toolbar buttons o
 - **Turn towards a surface (Ctrl+Shift+click, with the rotate handle):** with the rotate handle on (E), Ctrl+Shift+click any surface: the selected part turns so its own +X, the way a camera or a distance sensor looks, points at that spot, without rolling over; what is mounted on it turns along.
 - **Pivot / Centre:** the handles sit on the part's pivot or in the middle of its shape. **Local / World:** their axes are the part's own or the world's (scale is always local).
 
+**Terrain mode.** The view's tools rail starts with two modes: **Object** (select, move, rotate …) and **Terrain**. In Terrain its tools are the ground's: raise, lower, smooth, flatten, set height, noise, erode, ramp, stamp, paint and road (keys 1–0 and Y). The wide panel on the right is then the chosen tool's: its brush (size, strength, hardness; dragged or typed), what the tool takes (a target height, a stamp, the surface layer by its texture), the history and the ground's size. Picking an object goes back to Object mode. Terrain objects such as stones, trees and cones are in the palette's Environment tab.
+
 Moving snaps to the grid and rotating to 15° steps; with **Alt** held it is free. Everything mounted on the part (a servo horn, a sensor, cables) comes with it, and the hinges between them keep their place and axis.
 
 ## Saving
