@@ -6013,6 +6013,7 @@ asamalar:
     kim: Ana oturum
     durum: bitti
     tarih: 2026-12-08
+    commit: 0e31d4d4
   - id: dr-sifir-surtunme
     baslik: 'Açıkça sıfır girilen sürtünme'
     ayrinti: 'Sürtünme çiftinde 0, ayarsız sayılıp malzeme tablosuna dönüyordu (sürtünmesiz eğik düzlemde 3,354 yerine 0,590 m/s²). Sıfır ile ayarsız ayrı; sıfırın fiziksel olarak geçerli olduğu öbür parametreler de taranır.'
@@ -6021,6 +6022,7 @@ asamalar:
     kim: Ana oturum
     durum: bitti
     tarih: 2026-12-08
+    commit: 0e31d4d4
   - id: dr-tork
     baslik: 'Kuvvetsiz sabit tork'
     ayrinti: 'Sabit tork, sabit kuvvet anahtarı yoksa uygulanmıyordu. Kuvvet, tork, darbe ve açısal darbe ayrı ayrı regresyon testinde.'
@@ -6029,6 +6031,7 @@ asamalar:
     kim: Ana oturum
     durum: bitti
     tarih: 2026-12-08
+    commit: 0e31d4d4
   - id: dr-gecersiz-durum
     baslik: 'Geçersiz durum kapısı'
     ayrinti: 'NaN ya da sonsuz bir durum yayılmadan yakalanır: son geçerli durum korunur, koşu durur, sorumlu cisim, eklem ya da temas raporlanır, yeniden üretilebilir deney dosyası yazılır.'
@@ -6037,6 +6040,7 @@ asamalar:
     kim: Ana oturum
     durum: bitti
     tarih: 2026-12-08
+    commit: 0e31d4d4
   - id: dr-sigorta-enerji
     baslik: 'Sigorta erimesinde enerji bilançosu'
     ayrinti: '500 mA sigortada açıklanamayan enerji 1 Ω yükte %85, 3 Ω yükte %11; ısı adımında anlık güç yerine adım boyunca biriken enerji. Ani kesilme ve anahtarlama senaryoları.'
