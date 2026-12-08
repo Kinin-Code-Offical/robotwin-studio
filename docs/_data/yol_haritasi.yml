@@ -6133,7 +6133,9 @@ asamalar:
     alan: Hibrit fizik
     oncelik: P1
     kim: Ana oturum
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-08
+    not: 'Tasarım: docs/gelistirici/tasarim/hibrit-fizik.md, Adım 5. Düğümler ortak kayıtlar ve dünya; kenarlar operatörlerin uygulanma koşullarından (temas, eklem, ip, kablo, ısı yolu, mıknatıs, bobin, sıvı, gaz, ışık), her biri kuran operatörle ve bir ölçüsüyle; adım sonunda güncellenir, kurulma ve kalkma değişim olarak kaydedilir; world.graph aynı grafiği verir. Sıra: (1) grafik ve ilk kenarlar, (2) güncelleme ve değişimler, (3) öbür kenarlar, bölge ve alan düğümleri.'
   - id: hf-derleyici
     baslik: 'Matematiksel fizik derleyicisi'
     ayrinti: 'Grafikten çalışma planı: denklem sistemi, birim ve boyut denetimi, eksik ve çelişkili denklemler, başlangıç ve sınır koşulları, bağımlılık ve hesap sırası, art arda ya da yinelemeli bağlaşım, operatör başına adım aralığı, matrisler, çözücü bağlantıları, yakınsama ölçütleri. Elle yazılmış adım sırasının yerini alır; alanlar arası zincirler kendiliğinden kurulur; hassas render da derleyiciden geçer.'

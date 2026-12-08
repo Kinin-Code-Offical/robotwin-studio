@@ -147,6 +147,27 @@ kaba gruplar halinde (sürücüler, hava, esnek gövdeler, sıvılar, gövdeler,
   andaki alt adımı geri yazıyordu; düzeltildi. Ölçüm, işi olmayan operatörlerin de her adım süre harcadığını gösterdi
   (boş dünyada geçerlilik 6,9 µs); derleyici bunları atlayabilir.
 
+## Adım 5: dinamik etkileşim grafiği
+
+Bugün kimin kiminle etkileştiği alt sistemlerin kendi listelerinde duruyor: temaslar sahnede, eklemler ve ipler
+çözücüde, ısı yolları ısı ağında, mıknatıs çiftleri ve bobin bağları kendi adımlarında. API'nin `world.graph`'ı
+bunlardan yalnız eklemleri, kabloları ve anlık temasları her sorguda yeniden topluyor.
+
+- **Düğümler.** Ortak kayıtlar (`PhysicalObject`) ve dünyanın kendisi (zemin, oda havası). Bölgeler, ağ düğümleri ve
+  alanlar sonraki dilimlerde düğüm olur.
+- **Kenarlar operatörlerden.** Her operatör nerede uygulandığını kendi verir: iki uç, kenarın türü (temas, eklem, ip,
+  kablo, elektrik, ısı, mıknatıs, indüksiyon, sıvı, gaz, ışık), onu kuran operatör ve bir ölçüsü (temas kuvveti, ısıl
+  iletkenlik, mıknatıs kuvveti, karşılıklı endüktans). Koşullar kesin kurallardır: temas sahnenin temas listesinden,
+  ısı yolu ısı ağından, mıknatıs çifti erişim mesafesinden. Sinir ağı yok.
+- **Güncelleme.** Grafik her adımın sonunda operatörlerin kendi durumlarından güncellenir. Bir kenar kurulunca ve
+  kalkınca bu değişim olarak kaydedilir (yeni temas, kopan ip, erişime giren mıknatıs). Derleyici (adım 6) bu
+  değişimlerden hangi operatörün nerede çalışacağını seçer.
+- **Kullanım.** `WorldPhysics.Graph` motorun içinden okunur. API'nin `world.graph`'ı aynı grafiği verir; bugünkü
+  `joint`, `cable` ve `contact` kenarları aynı adlarla kalır, öbürleri eklenir. Kullanıcı arayüzünde görünmez.
+- **Sıra.** (1) Grafik türü; temas, eklem, ip, kablo, ısı yolu, mıknatıs ve bobin kenarları; her biri sahibinin
+  durumuyla aynı (test). (2) Adım sonu güncelleme ve kurulma/kalkma değişimleri. (3) Sıvı, gaz, ışık ve elektrik
+  kenarları; bölge ve alan düğümleri. Fizik değişmez, altın izler aynen geçer.
+
 ## Karma hesap yöneticisi
 
 Her olay ve bölge için yöntemi motor seçer: serbest düşme matematikle, sabit hızlı hareket interpolasyonla, karmaşık şekil
