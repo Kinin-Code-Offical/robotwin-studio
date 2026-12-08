@@ -131,7 +131,8 @@ Tamamen yerel: ONNX Runtime ile ayrı bir derlemede, alan başına küçük mode
   donanımlar arasındaki küçük farklar bağımsız denetimin toleransı içinde kalır.
 - **Görünmez ama şeffaf.** Normal kullanıcı hiçbir ayar ya da etiket görmez. Hangi makinede hangi modelin kullanıldığı,
   ölçüm sonuçları ve bölge başına yöntem teşhis, profil ve API çıktılarındadır. Klasikle eşit doğrulukta kıyas için
-  öneri (karar bekliyor): API ve test araçlarında yalnız klasik hesap koşturan teknik bir parametre, arayüzde değil.
+  API ve test araçlarında yalnız klasik hesap koşturan teknik bir parametre bulunur; arayüzde yoktur, motor her zaman açık
+  kalır. Çalışma zamanıyla birlikte gelir.
 - **Ölçüm.** FPS, simülasyon hızı, gecikme, bellek ve sayısal doğruluk ayrı ayrı ölçülür; yalnız daha çok kare çizmek fizik
   motorunun hızlandığı anlamına gelmez. Model yoksa ya da hiçbiri kazanç vermiyorsa her şey klasik çözücülerle çalışır.
 
