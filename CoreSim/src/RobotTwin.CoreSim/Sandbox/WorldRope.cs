@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
+using RobotTwin.CoreSim.Mechanics;
 
 namespace RobotTwin.CoreSim.Sandbox
 {
@@ -87,5 +89,72 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>A rope's friction on a pulley, a drum or a peg when none is given.</summary>
         public const double DefaultFriction = 0.25;
+    }
+
+    /// <summary>
+    /// [ip-cizim] A rope's way where its parts stand, without a run: the straight runs and the arcs round its wraps, as the
+    /// run lays it when it starts (the same circles, the same sides, the same solver geometry), and its length laid just
+    /// taut. The view draws a rope with it while the world is stopped, and while it is being drawn.
+    /// </summary>
+    public static class WorldRopes
+    {
+        private static readonly PhysicsScene Scratch = new PhysicsScene();
+
+        /// <summary>The circle a rope bears on round a part (world): its centre, its axis, its radius.</summary>
+        internal static (Vec3 Centre, Vec3 Axis, double Radius) WrapCircle(WorldObject o, Vec3 position, Quat orientation, WorldRopeWrap w)
+        {
+            var centre = position + orientation.Rotate(new Vec3(w.X, w.Y, w.Z));
+            var axis = orientation.Rotate(new Vec3(w.AxisX, w.AxisY, w.AxisZ)).Normalized();
+            if (axis.LengthSquared < 0.5) axis = orientation.Rotate(Vec3.UnitZ);
+            double radius = w.Radius > 0 ? w.Radius : o.Shape == "cylinder" || o.Shape == "wheel" ? o.SizeX / 2 : 0.5 * Math.Min(o.SizeX, o.SizeY);
+            return (centre, axis, Math.Max(1e-4, radius));
+        }
+
+        /// <summary>The side that bends a rope round a wrap rather than through it: away from the line between its neighbours.</summary>
+        internal static int AutoSide(Vec3 prev, Vec3 centre, Vec3 next, Vec3 axis) => (next - prev).Cross(centre - prev).Dot(axis) > 0 ? -1 : 1;
+
+        /// <summary>
+        /// The way and the taut length of <paramref name="rope"/> with its parts where <paramref name="poseOf"/> puts them (the
+        /// world's own poses when null); null when it cannot be laid (a part missing, an end inside a wrap).
+        /// </summary>
+        public static (IReadOnlyList<Vec3> Way, double Length)? Lay(WorldDocument world, WorldRope rope, Func<string, (Vec3 Position, Quat Orientation)?>? poseOf = null)
+        {
+            poseOf ??= id => world.Find(id) is { } o ? (o.Pose.Position, o.Pose.Orientation) : null;
+            Vec3? End(WorldRopeEnd e)
+            {
+                var local = new Vec3(e.X, e.Y, e.Z);
+                if (string.IsNullOrEmpty(e.ObjectId)) return local;
+                return poseOf(e.ObjectId) is { } p ? p.Position + p.Orientation.Rotate(local) : null;
+            }
+
+            if (End(rope.A) is not { } a || End(rope.B) is not { } b) return null;
+            if (rope.Wraps.Count == 0) return (new[] { a, b }, (b - a).Length);
+            var tether = new SceneTether(null, a, null, b);
+            var centres = new List<Vec3>();
+            var axes = new List<Vec3>();
+            foreach (var w in rope.Wraps)
+            {
+                if (world.Find(w.ObjectId) is not { } o || poseOf(w.ObjectId) is not { } pose) return null;
+                var (centre, axis, radius) = WrapCircle(o, pose.Position, pose.Orientation, w);
+                tether.Wraps.Add(new TetherWrap(null, centre, axis, radius, w.Side >= 0 ? 1 : -1, w.Friction ?? WorldRopeWrap.DefaultFriction));
+                centres.Add(centre);
+                axes.Add(axis);
+            }
+
+            for (int i = 0; i < rope.Wraps.Count; i++)
+            {
+                if (rope.Wraps[i].Side != 0) continue;
+                var prev = i == 0 ? a : centres[i - 1];
+                var next = i == rope.Wraps.Count - 1 ? b : centres[i + 1];
+                tether.Wraps[i].Side = AutoSide(prev, centres[i], next, axes[i]);
+            }
+
+            lock (Scratch)
+            {
+                double length = Scratch.MeasureWrapped(tether);
+                if (!(length > 0) || !double.IsFinite(length) || tether.WayPoints.Count < 2) return null;
+                return (tether.WayPoints.ToArray(), length);
+            }
+        }
     }
 }

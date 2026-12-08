@@ -56,13 +56,9 @@ namespace RobotTwin.CoreSim.Sandbox
                     }
 
                     var body = it.Body;
-                    var o = it.Object;
-                    var centre = pose.Position + pose.Orientation.Rotate(new Vec3(w.X, w.Y, w.Z));
-                    var axis = pose.Orientation.Rotate(new Vec3(w.AxisX, w.AxisY, w.AxisZ)).Normalized();
-                    if (axis.LengthSquared < 0.5) axis = pose.Orientation.Rotate(Vec3.UnitZ);
-                    double radius = w.Radius > 0 ? w.Radius : o.Shape == "cylinder" || o.Shape == "wheel" ? o.SizeX / 2 : 0.5 * Math.Min(o.SizeX, o.SizeY);
+                    var (centre, axis, radius) = WorldRopes.WrapCircle(it.Object, pose.Position, pose.Orientation, w);   // [ip-cizim] as the view draws it
                     tether.Wraps.Add(new TetherWrap(body, body.Orientation.InverseRotate(centre - body.Position), body.Orientation.InverseRotate(axis),
-                        Math.Max(1e-4, radius), w.Side >= 0 ? 1 : -1, w.Friction ?? WorldRopeWrap.DefaultFriction));
+                        radius, w.Side >= 0 ? 1 : -1, w.Friction ?? WorldRopeWrap.DefaultFriction));
                     centres.Add(centre);
                     axes.Add(axis);
                 }
@@ -75,8 +71,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     if (rope.Wraps[i].Side != 0) continue;
                     var prev = i == 0 ? tether.WorldA : centres[i - 1];
                     var next = i == rope.Wraps.Count - 1 ? tether.WorldB : centres[i + 1];
-                    double turn = (next - prev).Cross(centres[i] - prev).Dot(axes[i]);
-                    tether.Wraps[i].Side = turn > 0 ? -1 : 1;
+                    tether.Wraps[i].Side = WorldRopes.AutoSide(prev, centres[i], next, axes[i]);
                 }
 
                 double length = rope.Length > 0 ? rope.Length : Scene.MeasureWrapped(tether);
