@@ -36,7 +36,8 @@ namespace RobotTwin.CoreSim.Sandbox
         internal static string SurfaceOf(string? name) => (UserMaterials.BaseOf(name) ?? string.Empty).ToUpperInvariant() switch   // [malzeme-editor] a project material as its base
         {
             "KAUÇUK" or "KAUCUK" => "rubber",
-            "AHŞAP" or "AHSAP" or "MDF" or "KONTRPLAK" => "wood",
+            "AHŞAP" or "AHSAP" or "KONTRPLAK" => "wood",
+            // MDF is its own entry in the table (its friction, restitution and contact heat), as a floor of it already was
             "ALÜMİNYUM" or "ALUMINYUM" => "aluminium",
             "ÇELİK" or "CELIK" => "steel",
             "ABS" => "abs",

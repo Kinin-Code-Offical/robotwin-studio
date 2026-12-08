@@ -60,7 +60,7 @@ namespace RobotTwin.CoreSim.Tests
 
         /// <summary>
         /// [hf-ortak-nesne] An object's material is one record every table reads: its contact surface the material table's
-        /// (Turkish and English names alike, MDF as wood, a name the table does not know as PLA), its structure the structural
+        /// (Turkish and English names alike, MDF as itself, a name the table does not know as PLA), its structure the structural
         /// table's, its conductivity the eddy-current table's (annealed copper 5.8e7 S/m, 100 % IACS; steel and rubber none
         /// there), and the body the solver moves touches with that surface.
         /// </summary>
@@ -70,7 +70,7 @@ namespace RobotTwin.CoreSim.Tests
             var w = new WorldDocument();
             var cases = new (string Name, string Surface, double Sigma)[]
             {
-                ("ÇELİK", "steel", 0), ("BAKIR", "copper", 5.8e7), ("KAUÇUK", "rubber", 0), ("MDF", "wood", 0),
+                ("ÇELİK", "steel", 0), ("BAKIR", "copper", 5.8e7), ("KAUÇUK", "rubber", 0), ("MDF", "mdf", 0),
                 ("steel", "steel", 0), ("unobtainium", "pla", 0),
             };
             var ids = cases.Select((c, i) => w.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { X = i * 0.1, Z = 0.02 }, c.Name).Id).ToArray();
@@ -89,6 +89,40 @@ namespace RobotTwin.CoreSim.Tests
                 Assert.Equal(sigma, m.Conductivity);
                 Assert.False(ReferenceEquals(m.Structure(), m.Structure()));   // each reader its own copy, as before
             }
+        }
+
+        /// <summary>
+        /// [hf-ortak-nesne] A material touches as itself whichever side it is on: an MDF block on a steel floor and a steel
+        /// block on an MDF floor slide v₀²/(2·μk·g) from 1 m/s, μk the table's MDF–steel kinetic friction scaled by the floor's
+        /// grip (each floor pair so that a rubber tyre grips 0.9, the default). A body of MDF used to touch as wood
+        /// (steel–wood μk 0.35 against MDF–steel's 0.43: 113 mm on steel for 91 mm), a floor of it as MDF.
+        /// </summary>
+        [Fact]
+        public void AMaterialTouchesAsItselfOnEitherSide()
+        {
+            double mu = Mechanics.Materials.Pair("mdf", "steel").KineticFriction;
+            double Expected(string floor) => 1.0 / (2 * mu * 0.9 / Mechanics.Materials.Pair("rubber", floor).StaticFriction * 9.81);
+            double Slide(string floor, string block)
+            {
+                var w = new WorldDocument();
+                w.Environment.FloorMaterial = floor;
+                var o = w.AddBody("box", 0.1, 0.05, 0.015, new WorldPose { Z = 0.0075 }, block);
+                o.MassKg = 0.2;
+                var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null);
+                var body = p.Scene.Bodies.First(b => b.Tag == o);
+                for (int i = 0; i < 200; i++) p.Advance(5e-4, null);   // settle
+                double x0 = body.Position.X;
+                body.Velocity = new Mechanics.Vec3(1, 0, 0);
+                for (int i = 0; i < 2000; i++) p.Advance(5e-4, null);
+                Assert.True(body.Velocity.Length < 1e-3);
+                return body.Position.X - x0;
+            }
+
+            double mdfBlock = Slide("ÇELİK", "MDF"), mdfFloor = Slide("MDF", "ÇELİK");
+            double onSteel = Expected("steel"), onMdf = Expected("mdf");
+            _out.WriteLine($"μk(MDF–steel) {mu:F4}: MDF block on steel {mdfBlock * 1000:F1} mm for {onSteel * 1000:F1} mm, steel block on MDF {mdfFloor * 1000:F1} mm for {onMdf * 1000:F1} mm");
+            Assert.InRange(mdfBlock, 0.98 * onSteel, 1.02 * onSteel);
+            Assert.InRange(mdfFloor, 0.98 * onMdf, 1.02 * onMdf);
         }
     }
 }

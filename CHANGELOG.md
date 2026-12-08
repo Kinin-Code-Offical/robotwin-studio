@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **An MDF part touches as MDF:** a part of MDF took wood's friction, restitution and contact heat while an MDF floor already took MDF's own, so an MDF block slid 113 mm from 1 m/s on a steel floor instead of 91 mm; a part of it now touches as a floor of it does (`PhysicalObjectTests`).
+
 ## [0.15.0] - 2026-12-08 (Early access)
 
 ### Added
