@@ -108,6 +108,12 @@ tutuluyor; biri unutulunca etki sessizce kayboluyor.
   testler aynen geçer.
 - **Bağlaşımla ilişkisi.** [Bağlaşım tasarımındaki](hibrit-baglasim.md) güç ve özellik portları bu kaydın alanlarını okur ve
   yazar. Örneğin ısıl genleşme bağlayıcısı sıcaklığı kayıttan okur ve geometriyi kayda yazar.
+- **Durum.** Dört dilim de girdi. Kayıt (`PhysicalObject`, `WorldPhysics.ObjectOf`) kimliği, gövdeyi, tek malzemeyi
+  (`ObjectMaterial`: temas yüzeyi, yapı ve ısı malzemesi, iletkenlik, kayıp çarpanı) ve durumu tutuyor. Sıcaklık ve faz ısı
+  ağından, şekil değişimi esnek çözücüden, mıknatıslanma mıknatıstan ya da sargıdan, akım devre cihazlarından okunuyor.
+  Kopya sayılmayanlar: Peltier yüzleri, bağsız motor kasası, rulman ve sensörler, alan tellerinin ve servonun adım başı
+  akımı (hepsi adım girdisi ya da kendi durumu). Malzemeyi tek kayda toplarken bir tutarsızlık çıktı: MDF bir parça ahşap
+  gibi, MDF zemin MDF gibi temas ediyordu; düzeltildi.
 
 ## Karma hesap yöneticisi
 

@@ -124,5 +124,59 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(mdfBlock, 0.98 * onSteel, 1.02 * onSteel);
             Assert.InRange(mdfFloor, 0.98 * onMdf, 1.02 * onMdf);
         }
+
+        /// <summary>
+        /// [hf-ortak-nesne] An object's state is read from its one owner through its record, never copied: a clamped 300 mm
+        /// steel ruler's deformation is its flexible solver's (its tip sagging q·L⁴/(8·E·I) under its own weight), an N42
+        /// magnet's magnetisation its source's Br/μ0 along its axis, a part's phase the heat network's, and a resistor's devices
+        /// the circuit's own (its current theirs).
+        /// </summary>
+        [Fact]
+        public void AnObjectsStateIsReadFromItsOwner()
+        {
+            const double L = 0.30, B = 0.025, H = 0.001;
+            var lib = PartLibrary.Default;
+            var w = new WorldDocument();
+            var steel = StructuralMaterial.For("steel");
+            var ruler = w.AddBody("box", L, B, H, new WorldPose { Z = 0.5 }, "steel");
+            ruler.MassKg = steel.Density * L * B * H;
+            ruler.IsStatic = true;   // clamped at its -x end
+            ruler.Parameters[WorldPhysics.FlexKey] = "true";
+            ruler.Parameters[WorldPhysics.FlexDampingKey] = "0.3";
+            var magnet = w.AddBody("cylinder", 0.01, 0.01, 0.005, new WorldPose { X = 0.5 }, "PLA");
+            magnet.Parameters[WorldPhysics.MagnetKey] = "N42";
+            var block = w.AddBody("box", 0.02, 0.02, 0.02, new WorldPose { X = -0.5 }, "PLA");
+            var bat = w.AddComponent(lib, "bat-4aa", new WorldPose { Y = -0.3 });
+            var res = w.AddComponent(lib, "resistor", new WorldPose { Y = 0.3 });
+            res.Parameters["resistance"] = "10";
+            w.Connect(new CableEnd { ObjectId = bat.Id, Pin = "+" }, new CableEnd { ObjectId = res.Id, Pin = "A" }, 22);
+            w.Connect(new CableEnd { ObjectId = res.Id, Pin = "B" }, new CableEnd { ObjectId = bat.Id, Pin = "-" }, 22);
+            var wc = WorldCompiler.Compile(w, lib, c => 0.25);
+            var sim = new AnalogSimulator(wc.Compiled.Circuit, new AnalogOptions { MaxStep = 1e-3 });
+            sim.Initialize(InitialState.OperatingPoint);
+            var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, lib).GeometryOf, wc);
+            for (int i = 0; i < 3000; i++)
+            {
+                sim.Step(1e-3);
+                p.Advance(1e-3, sim);
+            }
+
+            var bent = p.ObjectOf(ruler.Id)!.Deformation;
+            double sag = steel.Density * B * H * 9.81 * Math.Pow(L, 4) / (8 * steel.E * B * H * H * H / 12);
+            double m = p.ObjectOf(magnet.Id)!.Magnetisation, br = Mechanics.Magnetics.Remanence("N42");
+            var devices = p.ObjectOf(res.Id)!.Devices;
+            var resistor = devices.OfType<Resistor>().Single();
+            _out.WriteLine($"ruler: tip {bent!.Value.TipDeflection * 1000:F2} mm for q·L⁴/(8EI) {sag * 1000:F2} mm; magnet: M {m:E4} A/m for Br/μ0 {br / Mechanics.MagneticField.Mu0:E4}; " +
+                           $"block: {p.ObjectOf(block.Id)!.Phase}; resistor: {devices.Count} device(s), {resistor.Current * 1000:F1} mA");
+            Assert.Equal(p.FlexStateOf(ruler.Id)!.Value.TipDeflection, bent.Value.TipDeflection);
+            Assert.InRange(bent.Value.TipDeflection, 0.97 * sag, 1.03 * sag);
+            Assert.Null(p.ObjectOf(block.Id)!.Deformation);
+            Assert.Equal(br / Mechanics.MagneticField.Mu0, m, 6);
+            Assert.Equal(0, p.ObjectOf(block.Id)!.Magnetisation);
+            Assert.Equal(p.MaterialStateOf(block.Id), p.ObjectOf(block.Id)!.Phase);
+            Assert.Same(wc.Compiled.DevicesOf(wc.ComponentRef(res.Id)!).OfType<Resistor>().Single(), resistor);
+            Assert.True(Math.Abs(resistor.Current) > 0.05, "the cell drives the resistor");
+            Assert.Empty(p.ObjectOf(block.Id)!.Devices);
+        }
     }
 }
