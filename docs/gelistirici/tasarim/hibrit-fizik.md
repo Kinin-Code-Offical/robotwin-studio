@@ -168,6 +168,32 @@ bunlardan yalnız eklemleri, kabloları ve anlık temasları her sorguda yeniden
   durumuyla aynı (test). (2) Adım sonu güncelleme ve kurulma/kalkma değişimleri. (3) Sıvı, gaz, ışık ve elektrik
   kenarları; bölge ve alan düğümleri. Fizik değişmez, altın izler aynen geçer.
 
+## Adım 6: fizik derleyicisi
+
+Bugün adımın sırası `Advance`'te elle yazılı ve her operatör her adımda çağrılıyor, işi olmasa da. Bir operatörün neyi
+okuyup yazdığı, nerede uygulandığı ve ne kadar sürdüğü artık biliniyor (adım 4 ve 5). Derleyici bunlardan adımın planını
+kurar.
+
+- **Bağımlılık sırası.** Bir alanı okuyan operatör, aynı adımda onu yazandan sonra gelir. Bilerek bir önceki adımın
+  değerini okuyan bağlar (kablonun çekişi, kumaşın itişi bir sonraki adımda uygulanır) "gecikmeli" diye adıyla
+  işaretlenir. Derleyici okuma ve yazma listelerinden sırayı çıkarır. Bugünkü elle yazılmış sıranın bu kurallara uyan
+  geçerli bir sıra olduğu testle denetlenir.
+- **Bağlaşım yolu.** İki operatör birbirinin yazdığını okuyorsa döngü vardır: akım → kayıp → sıcaklık → direnç → akım,
+  sürücü → mil hızı → yük → devre. Derleyici her döngüyü bulur ve nasıl çözüldüğünü raporlar: art arda (bir adım
+  gecikmeyle) ya da yinelemeli. Bugün hepsi art arda; güçlü bağlaşımda yineleme sonraki dilimlerde.
+- **Eksik ve çelişkili bağlaşım.** Okunan ama kimsenin vermediği alan ya da adı konmamış ikinci yazan bir derleme
+  hatasıdır. Birimler alanlardan ve portlardan gelir; portlar arasında birim uyuşmazlığı raporlanır.
+- **İşi olmayanı atlamak.** Her operatör uygulandığı bir şey olup olmadığını söyler (gaz kabı, rulman, sıvı, mıknatıs
+  yoksa atlanır). Ölçüm boş bir dünyada bile her adım bunlara süre gittiğini gösterdi. Atlanan operatör zaten bir şey
+  yapmayacağı için sonuç aynıdır.
+- **Plan `Advance`'in yerini alır.** Plan, sırası ve her operatörün adım aralığıyla `Advance`'te koşar. İlk geçişte
+  sıra bugünküyle aynıdır, altın izler ve benchmark dünyaları aynen geçer. Operatör başına farklı adım aralığı
+  (ısı her n adımda bir gibi) davranışı değiştirir; doğruluğu ölçülerek ayrı dilimde girer.
+- **Görünürlük.** API'de `sim.plan`: sıra, döngüler ve çözülüşleri, atlananlar, uyarılar. Kullanıcı arayüzünde görünmez.
+- **Sıra.** (1) Bağımlılık çizgesi, döngüler, eksik ve çelişkili bağlaşım raporu, bugünkü sıranın geçerliliği,
+  `sim.plan`. (2) İşi olmayan operatörü atlamak, ölçülen kazanç. (3) `Advance` planı koşar. (4) Operatör başına adım
+  aralığı ve güçlü bağlaşımda yineleme. Her dilimde altın izler ve benchmark dünyaları yeşil kalır.
+
 ## Karma hesap yöneticisi
 
 Her olay ve bölge için yöntemi motor seçer: serbest düşme matematikle, sabit hızlı hareket interpolasyonla, karmaşık şekil

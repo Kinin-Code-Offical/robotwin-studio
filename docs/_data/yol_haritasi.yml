@@ -6142,7 +6142,9 @@ asamalar:
     alan: Hibrit fizik
     oncelik: P1
     kim: Ana oturum
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-08
+    not: 'Tasarım: docs/gelistirici/tasarim/hibrit-fizik.md, Adım 6. Okuma ve yazma listelerinden bağımlılık sırası (bilerek önceki adımı okuyan bağlar gecikmeli diye adıyla), döngülerin bulunması ve çözülüşü (art arda ya da yinelemeli), eksik ve çelişkili bağlaşım derleme hatası, port birimleri; işi olmayan operatör atlanır; plan Advance yerine koşar. Sıra: (1) çizge, döngüler, rapor, bugünkü sıranın geçerliliği, sim.plan; (2) atlama; (3) plan Advance yerine; (4) operatör başına adım aralığı ve yineleme.'
   - id: hf-ara-durum
     baslik: 'Ara durum modeli'
     ayrinti: 'Yayımlanan iki durumun arası: basit harekette doğrusal ya da Hermite interpolasyonu, doğrusal olmayan değişimde (kumaş, kablo, esnek gövde, akış, titreşim, sıcaklık ve gerilme dağılımı) öğrenilmiş model. Yalnız görüntü için, ölçümleri değiştirmez; kritik olayda klasik sonuç önceliklidir.'
