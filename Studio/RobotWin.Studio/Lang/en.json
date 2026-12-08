@@ -12381,7 +12381,8 @@
   "2 BATES tanesi Ø25/8 × 60 mm · 6→14 mm lüle": "2 BATES grains Ø25/8 × 60 mm · 6→14 mm nozzle",
   "100 mm veter · 70 mm açıklık · balsa": "100 mm chord · 70 mm span · balsa",
   "takılı": "plugged in",
-  "çıkarılmış": "unplugged"
+  "çıkarılmış": "unplugged",
+  "Bilgisayarda kumanda yok": "No gamepad on the computer"
  },
  "patterns": {
   "Akış oturmuyor, dalgalanıyor: debiler ve basınçlar son {…} adımın ortalaması; dalgalanmayı izlemek için süre (seconds) verin.": "The flow does not settle, it swings: the flows and pressures are the mean of the last {0} steps; give a duration (seconds) to follow the swing.",

@@ -25,6 +25,8 @@ namespace RobotWin.Studio.Pages
     public partial class WorldPage
     {
         private TextBlock? _radioLive;
+        private FrameworkElement[]? _padRunOnly;     // the distance slider and its box: usable while the world runs
+        private FrameworkElement? _padStopped;       // the line that says the world is stopped
         private static double _pathLossExponent = 3.0;
         private static double _fadingSigma = 4.0;
 
@@ -58,6 +60,8 @@ namespace RobotWin.Studio.Pages
         private void RadioSection(WorldDocument world, WorldObject o)
         {
             _radioLive = null;
+            _padRunOnly = null;
+            _padStopped = null;
             switch (o.Kind == WorldObjectKind.Component ? o.PartId : null)
             {
                 case WirelessParts.GamepadId:
@@ -200,14 +204,18 @@ namespace RobotWin.Studio.Pages
                     slider.VerticalAlignment = VerticalAlignment.Center;
                     distRow.Children.Add(slider);
                     sp.Children.Add(distRow);
-                    if (!running) sp.Children.Add(Note("Simülasyon durdu"));
+                    var stopped = Note("Simülasyon durdu");
+                    stopped.Visibility = running ? Visibility.Collapsed : Visibility.Visible;
+                    sp.Children.Add(stopped);
+                    _padRunOnly = new FrameworkElement[] { slider, distBox };
+                    _padStopped = stopped;
                     Inspector.Children.Add(sp);
                 }
             }
 
             var real = GamepadInputs.Connected;
             Inspector.Children.Add(Note(real.Count == 0
-                ? "Bilgisayarda gerçek kumanda bulunamadı (DualSense / DualShock 4 USB veya Bluetooth, Xbox XInput). 'Otomatik' kaynak sanal kumandayı kullanır."
+                ? "Bilgisayarda kumanda yok"
                 : "Bilgisayardaki kumandalar: " + string.Join(", ", real.Select(r => r.Name))));
             Inspector.Children.Add(Action("Kumandaları yeniden tara", () =>
             {
@@ -329,6 +337,13 @@ namespace RobotWin.Studio.Pages
                 radio.Propagation.PathLossExponent = _pathLossExponent;
                 radio.Propagation.ShadowingSigmaDb = _fadingSigma;
             }
+
+            // built while the world was stopped, the distance slider and the stopped line follow the run as it starts and ends
+            bool runs = _session.State != SimState.Stopped;
+            if (_padRunOnly != null)
+                foreach (var e in _padRunOnly)
+                    if (e.IsEnabled != runs) e.IsEnabled = runs;
+            if (_padStopped != null) _padStopped.Visibility = runs ? Visibility.Collapsed : Visibility.Visible;
 
             if (_radioLive != null)
             {

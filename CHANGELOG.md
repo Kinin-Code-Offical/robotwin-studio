@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The gamepad's distance to its ESP32 can be dragged while the world runs:** the slider and the "Simulation stopped" line were set when the panel was built with the world stopped and stayed so through the run; they now follow it.
 - **The render's results pane can be resized:** its top edge drags its height, as the pages' bottom panes do (it had only a line).
 - **Scrubbing in Results › Timeline:** the left button held and dragged moves the playback back and forth with the pointer; the middle button drags the view along time (the left drag did, and the playback could only be clicked to).
 - **A flying plane no longer jumps back and forth:** the simulation thread publishes the poses when it ends a piece, at uneven moments, and a frame drew the newest as it came: some frames stood still, the next jumped, and the follow camera easing onto the plane made it go back and forth. A frame now draws between the last published states by a clock of its own that keeps the run's pace and never goes back; flying the motor glider, the drawn speed's unevenness fell from 1.18 to 0.33, with no stalls or jumps left (5 and 3 before).
