@@ -49,6 +49,14 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
+        public void EachRopeGetsItsOwnId()
+        {
+            // a second rope through the API took the first one's id ("R1" again): the run kept one of them
+            var (w, _) = Atwood();
+            Assert.Equal("R2", w.NextId("R"));
+        }
+
+        [Fact]
         public void ARopeWithAMissingPartOrNoWrapsIsLaidOrRefused()
         {
             var (w, rope) = Atwood();

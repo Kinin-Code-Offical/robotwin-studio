@@ -846,7 +846,8 @@ namespace RobotTwin.CoreSim.Sandbox
         public string NextId(string prefix)
         {
             int max = 0;
-            IEnumerable<string> ids = Objects.Select(o => o.Id).Concat(Cables.Select(c => c.Id)).Concat(Joints.Select(j => j.Id)).Concat(Designs.Select(d => d.Id));
+            IEnumerable<string> ids = Objects.Select(o => o.Id).Concat(Cables.Select(c => c.Id)).Concat(Joints.Select(j => j.Id)).Concat(Designs.Select(d => d.Id))
+                .Concat(Ropes?.Select(r => r.Id) ?? Enumerable.Empty<string>());   // [ip-cizim] a second rope got the first one's id
             foreach (var id in ids)
             {
                 if (id.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
