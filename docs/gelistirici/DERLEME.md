@@ -1,6 +1,6 @@
 # Kurulum programını derlemek ve sürüm yayımlamak
 
-RobotWin Studio **tek bir kurulum programıyla** dağıtılır: `RobotWinStudio-Setup-<sürüm>.exe`, yanında da kurduğu bileşenler. Kurulum programı küçüktür (yarım megabayt kadar): sürümünün bileşen listesini boyutları ve SHA-256 özetleriyle taşır, seçilenleri GitHub sürümünden, kendi klasöründen (internetsiz) ya da başka bir kaynaktan alır. Hepsini `tools/build-installer.ps1`, WPF uygulamasından ve `Installer/` içindeki yerel kurulum programından üretir.
+RobotWin Studio **tek bir kurulum programıyla** dağıtılır: `RobotWinStudio-Setup-<sürüm>.exe`, yanında da kurduğu bileşenler. Kurulum programı küçüktür (yarım megabayt kadar): sürümünün bileşen listesini boyutları ve SHA-256 özetleriyle taşır, seçilenleri GitHub'daki `packs` girdisinden (her sürümün bileşenleri yan yana), kendi klasöründen (internetsiz) ya da başka bir kaynaktan alır. Hepsini `tools/build-installer.ps1`, WPF uygulamasından ve `Installer/` içindeki yerel kurulum programından üretir.
 
 ```mermaid
 flowchart LR
@@ -82,7 +82,7 @@ Windows *Uygulamalar* listesine kaydedilmiş bir kurulum yeniden bulunur: yeni b
 
 Pencere Windows'un uygulamalar için açık ya da koyu ayarını (başlık çubuğu da) uygulamanın tonları ve yazı tipiyle (Windows 11'de Segoe UI Variable Text) izler: adımları gösteren ince bir bant, düz düğmeler, yan yana Tam, Hafif ve Özel.
 
-İnternetsiz kurulum: `.rwpack` dosyalarını kurulum programının yanına koyun (ya da herhangi bir yere, `/SOURCE=` ile); doğru boyutta bulunan her biri denetlenip kullanılır, kalanlar indirilir. Varsayılan klasörler: `%LOCALAPPDATA%\Programs\RobotWin Studio` (bu kullanıcı), `%ProgramFiles%\RobotWin Studio` (tüm kullanıcılar), kurulum programının yanında `RobotWin Studio` (taşınabilir). Dosya ilişkilendirmeleri `RobotWinStudio.exe --register-file-types` ile kaydedilir (`--unregister-file-types` ile kaldırılır).
+İnternetsiz kurulum: sürümün `.rwpack` dosyalarını (`packs` girdisinden) kurulum programının yanına koyun (ya da herhangi bir yere, `/SOURCE=` ile); doğru boyutta bulunan her biri denetlenip kullanılır, kalanlar indirilir. Varsayılan klasörler: `%LOCALAPPDATA%\Programs\RobotWin Studio` (bu kullanıcı), `%ProgramFiles%\RobotWin Studio` (tüm kullanıcılar), kurulum programının yanında `RobotWin Studio` (taşınabilir). Dosya ilişkilendirmeleri `RobotWinStudio.exe --register-file-types` ile kaydedilir (`--unregister-file-types` ile kaldırılır).
 
 ## Sürüm iş akışı
 
@@ -90,14 +90,16 @@ Pencere Windows'un uygulamalar için açık ya da koyu ayarını (başlık çubu
 
 1. **windows** (`windows-latest`): `tools/build-installer.ps1 -Version <v'siz etiket> -Repo <bu depo>`'yu çalıştırır (kurulum denetimiyle biter); bütün bileşenleri kurulum programının kendisiyle taşınabilir bir kopyaya kurup `RobotWinStudio-<sürüm>-win-x64-portable.zip` olarak sıkıştırır; o kopyayı `--selftest` ile başlatır ve .NET konağının izinden kendi `dotnet\` klasörüyle çalıştığını denetler; `tools/RobotWin.Headless`'ı `win-x64` için yayınlar, araba örneğiyle 1 s'lik toplu koşu yapıp `RobotWin-Headless-<sürüm>-win-x64.zip` olarak paketler.
 2. **linux** (`ubuntu-latest`): ekransız simülatörü `linux-x64` için (.NET içinde) yayınlar, aynı toplu koşuyu Linux'ta çalıştırır ve `RobotWin-Headless-<sürüm>-linux-x64.tar.gz` yapar; etiketteki kaynağı `RobotWinStudio-<sürüm>-source.zip` ve `.tar.gz` olarak yazar (`git archive`).
-3. **publish**: iki işin dosyalarını toplar, `SHA256SUMS.txt` yazar (`sha256sum`), onu `RELEASE_SIGNING_KEY` sırrındaki anahtarla imzalar (`SHA256SUMS.txt.sig`, ECDSA P-256; imza depodaki `tools/release-signing-public.pem` ile hemen doğrulanır, sır yoksa iş durur) ve hepsini o etiketin GitHub sürümüne ekler (`softprops/action-gh-release`). Uygulama bir güncellemenin kurulum programını yalnız bu imza ve listedeki özet tutarsa çalıştırır.
+3. **packs**: kurulum programının bileşenlerini (`.rwpack` ve `.files` dosyaları, fark paketleri dahil) kalıcı `packs` girdisine yükler (ön sürüm, hiçbir zaman "latest" değil); girdi GitHub'ın 1000 dosya sınırına yaklaşınca uyarır.
+4. **online** (`windows-latest`): klasöründe yalnız kendisi olan kurulum programı internetten taşınabilir tam bir kopya kurar, her bileşeni `packs` girdisinden; kopya `--selftest` ile çalışır.
+5. **publish**: dosyaları toplar, `SHA256SUMS.txt` yazar (`sha256sum`, `packs`'teki bileşenler dahil), onu `RELEASE_SIGNING_KEY` sırrındaki anahtarla imzalar (`SHA256SUMS.txt.sig`, ECDSA P-256; imza depodaki `tools/release-signing-public.pem` ile hemen doğrulanır, sır yoksa iş durur) ve bileşenler dışındaki her şeyi o etiketin GitHub sürümüne ekler (`softprops/action-gh-release`). Uygulama bir güncellemenin kurulum programını yalnız bu imza ve listedeki özet tutarsa çalıştırır.
 
 | Dosya | İçerik |
 | --- | --- |
 | `RobotWinStudio-Setup-<sürüm>.exe` | Windows x64 kurulum programı: tam, hafif ya da özel; bu kullanıcı, tüm kullanıcılar ya da taşınabilir |
-| `RobotWinStudio-<sürüm>-app.rwpack`, `-dotnet.rwpack`, `-arduino.rwpack`, `-occt.rwpack` | Kurulum programının indirdiği (ya da klasöründen aldığı) bileşenler |
-| `RobotWinStudio-<sürüm>-<bileşen>-from-<önceki>.rwpack` | Önceki sürümden bu yana değişen dosyalar ve bileşenin tam listesi: o sürümü güncelleyen kurulum bunu alır |
-| `RobotWinStudio-<sürüm>-<bileşen>.files` | Bileşenin dosyaları, her biri `sha256<TAB>boyut<TAB>yol`; sonraki sürümün fark paketi buna göre yapılır |
+| `RobotWinStudio-<sürüm>-app.rwpack`, `-dotnet.rwpack`, `-arduino.rwpack`, `-occt.rwpack` (ve `-arm64` yapıları) | `packs` girdisinde: kurulum programının indirdiği (ya da klasöründen aldığı) bileşenler |
+| `RobotWinStudio-<sürüm>-<bileşen>-from-<önceki>.rwpack` | `packs` girdisinde: önceki sürümden bu yana değişen dosyalar ve bileşenin tam listesi: o sürümü güncelleyen kurulum bunu alır |
+| `RobotWinStudio-<sürüm>-<bileşen>.files` | `packs` girdisinde: bileşenin dosyaları, her biri `sha256<TAB>boyut<TAB>yol`; sonraki sürümün fark paketi buna göre yapılır |
 | `RobotWinStudio-<sürüm>-win-x64-portable.zip` | Kurulumsuz tam uygulama klasörü: açın ve çalıştırın |
 | `RobotWin-Headless-<sürüm>-win-x64.zip` | Ekransız simülatör ve otomasyon sunucusu, Windows |
 | `RobotWin-Headless-<sürüm>-linux-x64.tar.gz` | Ekransız simülatör ve otomasyon sunucusu, Linux (ESP32 kartları orada yazılımsız çalışır: çizimler Windows DLL'ine derlenir) |
@@ -119,4 +121,4 @@ Uygulama içi güncelleyici kurulum programını indirip kurulu kopyanın üzeri
    git push origin v1.7.0
    ```
 
-5. İş akışı bitince GitHub'daki sürüm notlarını düzenleyin (değişiklik günlüğü bölümünü kopyalayın): indirilecek tek dosya `RobotWinStudio-Setup-<sürüm>.exe`'dir; `.rwpack` dosyaları onun indirdikleridir ve yanına konunca kurulum internetsiz yapılır.
+5. İş akışı bitince GitHub'daki sürüm notlarını düzenleyin (değişiklik günlüğü bölümünü kopyalayın): indirilecek tek dosya `RobotWinStudio-Setup-<sürüm>.exe`'dir; `packs` girdisindeki `.rwpack` dosyaları onun indirdikleridir ve yanına konunca kurulum internetsiz yapılır.

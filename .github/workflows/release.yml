@@ -2,17 +2,17 @@ name: Release
 
 # A pushed tag v* builds every release file, each on the system it is for, checks them and attaches them to the
 # GitHub release with a SHA256SUMS.txt:
-#   RobotWinStudio-Setup-<v>.exe               the Windows x64 installer, one for every kind of installation: full,
+#   RobotWinStudio-Setup-<v>.exe               the Windows installer, one for every kind of installation: full,
 #                                              lite or custom; for this user, all users or portable; the language is
-#                                              chosen in it. It downloads the components below from this release.
-#   RobotWinStudio-<v>-app.rwpack              its components: the app,
-#   RobotWinStudio-<v>-dotnet.rwpack             the app's own .NET 10 Desktop Runtime,
-#   RobotWinStudio-<v>-arduino.rwpack            the Arduino compiler (arduino-cli + AVR core),
-#   RobotWinStudio-<v>-occt.rwpack               STEP / IGES support (Open CASCADE)
+#                                              chosen in it. It downloads its components from the packs release.
 #   RobotWinStudio-<v>-win-x64-portable.zip    the full app as a folder: unzip and run, nothing installed
 #   RobotWin-Headless-<v>-win-x64.zip          headless simulator / automation server for Windows
 #   RobotWin-Headless-<v>-linux-x64.tar.gz     headless simulator / automation server for Linux
 #   RobotWinStudio-<v>-source.zip / .tar.gz    the source at the tag
+# [kurulum-paketler] The setup's components go to one standing release of their own (tag "packs": a prerelease, never
+# "latest", every version's side by side), not to the version's page: RobotWinStudio-<v>-<component>[-arm64].rwpack
+# (app, dotnet, arduino, occt), their lists (.files) and the delta packs (-from-<previous>.rwpack). Order: the packs are
+# uploaded, the setup installs over the internet from there and tests the copy, and only then is the version published.
 
 on:
   push:
@@ -55,8 +55,10 @@ jobs:
           # release, proven by updating that release's installation with them.
           powershell -ExecutionPolicy Bypass -File ./tools/build-installer.ps1 -Version $version -Repo $env:GITHUB_REPOSITORY -Previous latest -CheckUpdate
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          New-Item -ItemType Directory -Force out | Out-Null
-          Copy-Item builds/installer/release/* out/
+          New-Item -ItemType Directory -Force out, packs | Out-Null
+          # [kurulum-paketler] the setup on the version's page, its components (packs, lists, delta packs) in the packs release
+          Get-ChildItem builds/installer/release -File | Where-Object { $_.Extension -notin '.rwpack', '.files' } | Copy-Item -Destination out/
+          Get-ChildItem builds/installer/release -File | Where-Object { $_.Extension -in '.rwpack', '.files' } | Copy-Item -Destination packs/
           # The portable app is what the setup installs as a portable full copy (its components from the folder).
           $portable = "RobotWinStudio-$version-win-x64-portable"
           $p = Start-Process -FilePath "builds/installer/release/RobotWinStudio-Setup-$version.exe" -Wait -PassThru `
@@ -142,6 +144,69 @@ jobs:
           name: windows
           path: out/*
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packs
+          path: packs/*
+
+  # [kurulum-paketler] Into the packs release before the version's own exists: its setup downloads them from there.
+  packs:
+    needs: windows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: packs
+          path: packs
+
+      - name: Into the packs release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: packs
+          name: "RobotWin Studio — kurulum paketleri / setup packs"
+          body: "RobotWinStudio-Setup-<sürüm>.exe bileşenlerini buradan indirir. / The setup downloads its components from here."
+          prerelease: true
+          make_latest: false
+          files: packs/*
+          fail_on_unmatched_files: true
+
+      - name: Room left in it (GitHub keeps up to 1000 files in a release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh release view packs --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets | length')
+          echo "$n files in the packs release"
+          if [ "$n" -gt 900 ]; then echo "::warning::The packs release holds $n of its 1000 files: remove the oldest versions' packs"; fi
+
+  # [kurulum-paketler] The setup as a user gets it, alone in its folder: every component downloaded from the packs release
+  # into a portable full copy, which tests itself. The version's release is published only after this.
+  online:
+    needs: [windows, packs]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: files
+
+      - name: Setup over the internet (portable, full, self-test)
+        shell: pwsh
+        run: |
+          $version = "$env:TAG".TrimStart('v')
+          New-Item -ItemType Directory -Force online | Out-Null
+          Copy-Item "files/RobotWinStudio-Setup-$version.exe" online/
+          $dir = Join-Path $PWD "online-copy"
+          $log = "$env:TEMP\RobotWinStudio-Setup.log"
+          $p = Start-Process -FilePath "online/RobotWinStudio-Setup-$version.exe" -Wait -PassThru -ArgumentList "/S", "/PORTABLE", "/TYPE=full", "/NOUSERLANG", "`"/D=$dir`""
+          if ($p.ExitCode -ne 0) { Get-Content $log; throw "the setup failed with $($p.ExitCode)" }
+          $gets = @(Select-String -Path $log -Pattern "GET https://" | ForEach-Object { $_.Line })
+          $gets
+          if (-not ($gets | Where-Object { $_ -match '/releases/download/packs/' })) { throw "nothing came from the packs release" }
+          if ($gets | Where-Object { $_ -match "/releases/download/v$version/" }) { throw "a component was not in the packs release" }
+          $p = Start-Process (Join-Path $dir "RobotWinStudio.exe") -ArgumentList '--selftest' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "the copy's self-test failed with $($p.ExitCode)" }
+          "installed over the internet from the packs release and self-tested"
+
   linux:
     runs-on: ubuntu-latest
     steps:
@@ -180,7 +245,7 @@ jobs:
           path: out/*
 
   publish:
-    needs: [windows, linux]
+    needs: [windows, linux, packs, online]
     runs-on: ubuntu-latest
     steps:
       # only the release files: the windows job also uploads perf-history (perf-run.json, tools/perf/history.json), which
@@ -193,6 +258,10 @@ jobs:
         with:
           name: linux
           path: files
+      - uses: actions/download-artifact@v4
+        with:
+          name: packs
+          path: packs
 
       # The public key the tag's app carries, to check the signature against (the job builds nothing: only this file).
       - uses: actions/checkout@v6
@@ -202,11 +271,12 @@ jobs:
           sparse-checkout: tools/release-signing-public.pem
           sparse-checkout-cone-mode: false
 
+      # every file of the version, its components in the packs release too
       - name: Checksums
         run: |
-          cd files
-          sha256sum * > SHA256SUMS.txt
-          cat SHA256SUMS.txt
+          ( cd files && sha256sum * ; cd ../packs && sha256sum * ) > SHA256SUMS.txt
+          mv SHA256SUMS.txt files/
+          cat files/SHA256SUMS.txt
 
       # [signed] The app runs an update's installer only when this signature checks with the public key it carries
       # (tools/release-signing-public.pem); the private key is the RELEASE_SIGNING_KEY secret and nothing else holds it.

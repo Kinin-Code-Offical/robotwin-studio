@@ -666,10 +666,15 @@ static fs::path CacheDir()
     return fs::path(std::wstring(tmp, n)) / (L"RobotWinStudio-Setup-" + std::wstring(AppVersion));
 }
 
+// [kurulum-paketler] The components live in one standing release of their own (tag "packs"), every version's side by
+// side; a release up to 0.14.1 carried its own, so a file not there is looked for in this version's release.
+static std::wstring PacksUrl() { return L"https://github.com/" + std::wstring(RW_REPO) + L"/releases/download/packs/"; }
+static std::wstring VersionUrl() { return L"https://github.com/" + std::wstring(RW_REPO) + L"/releases/download/v" + AppVersion + L"/"; }
+
 static std::wstring SourceUrl(const Options& o)
 {
     if (IsUrl(o.source)) return o.source.back() == L'/' ? o.source : o.source + L"/";
-    return L"https://github.com/" + std::wstring(RW_REPO) + L"/releases/download/v" + AppVersion + L"/";
+    return PacksUrl();
 }
 
 // A copy of the component's file at hand (right size; its SHA-256 is checked before use): the /SOURCE folder, else
@@ -976,9 +981,13 @@ public:
         if (_session) WinHttpCloseHandle(_session);
     }
 
+    // The last Get's file was not on the server (HTTP 404).
+    bool missing = false;
+
     // Fetches url into path, going on from what path already has; progress(bytes, bytes per second).
     std::wstring Get(const std::wstring& url, const fs::path& path, uint64_t expected, const std::function<void(uint64_t, double)>& progress)
     {
+        missing = false;
         if (!_session && !Open()) return Tx(L"İnternet bağlantısı açılamadı.", L"Could not open an internet connection.");
         URL_COMPONENTS u{};
         u.dwStructSize = sizeof(u);
@@ -1033,6 +1042,7 @@ public:
             if (!ok) err = NetError(GetLastError());
             else if (status == 404)
             {
+                missing = true;
                 Close(con);
                 return Tx(L"bu sürümün dosyası sunucuda yok (404): ", L"this release's file is not on the server (404): ") + url;
             }
@@ -1936,7 +1946,7 @@ static std::wstring Install(const Options& o)
         for (int pass = 0;; pass++)
         {
             PartState(indexOf(&c), Tx(L"İniyor", L"Downloading"));
-            std::wstring err = http.Get(url, target, fileSize, [&](uint64_t have, double rate)
+            auto progress = [&](uint64_t have, double rate)
             {
                 // [kurulum-ilerleme] the whole run's bytes, share and time left; the component's own beneath
                 uint64_t all = fetched + have;
@@ -1949,7 +1959,14 @@ static std::wstring Install(const Options& o)
                 std::wstring line = SizeText((double)have) + L" / " + SizeText((double)fileSize);
                 if (rate > 0) line += L" · " + TimeLeft((double)(fileSize > have ? fileSize - have : 0) / rate);
                 PartState(indexOf(&c), line);
-            });
+            };
+            std::wstring err = http.Get(url, target, fileSize, progress);
+            if (!err.empty() && http.missing && !g_cancel && o.source.empty() && url != VersionUrl() + file)
+            {
+                url = VersionUrl() + file;   // [kurulum-paketler] not in the packs release: this version's own
+                Trace(L"GET " + url);
+                err = http.Get(url, target, fileSize, progress);
+            }
             if (!err.empty()) return g_cancel ? Cancelled() : name + L": " + err;
             Report(Tx(L"Doğrulanıyor", L"Verifying") + nth, L"SHA-256", dlFraction(fetched + fileSize));
             PartState(indexOf(&c), Tx(L"Doğrulanıyor (SHA-256)…", L"Verifying (SHA-256)…"));

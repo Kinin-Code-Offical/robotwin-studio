@@ -230,7 +230,7 @@ if (-not $vs) { throw "Visual Studio C++ araçları bulunamadı" }
 $vcvars = Join-Path $vs "VC\Auxiliary\Build\vcvars64.bat"
 function Build-Setup($exe) {
     $cmd = "`"$vcvars`" >nul && cd /d `"$root\Installer`" && rc /nologo /i `"$obj`" /fo `"$obj\setup.res`" setup.rc && " +
-           "cl /nologo /I`"$obj`" /std:c++20 /O2 /EHsc /MT /utf-8 /W3 /Fo`"$obj\\`" setup.cpp `"$obj\setup.res`" /link /SUBSYSTEM:WINDOWS /OUT:`"$exe`""
+           "cl /nologo /I`"$obj`" /std:c++20 /O2 /EHsc /MT /utf-8 /W3 /Fo`"$obj\\`" setup.cpp `"$obj\setup.res`" /link /SUBSYSTEM:WINDOWS /MANIFEST:NO /OUT:`"$exe`""
     if (Test-Path $exe) { Remove-Item -Force $exe }
     cmd /c $cmd | Out-Host
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path $exe)) { throw "setup.cpp derlenemedi" }
@@ -287,16 +287,19 @@ if ($prev -eq $Version) { $prev = "" }
 if ($prev) {
     $prevDir = Join-Path $obj "previous-$prev"
     New-Item -ItemType Directory -Force $prevDir | Out-Null
-    $from = "https://github.com/$Repo/releases/download/v$prev"
+    # [kurulum-paketler] the packs release first, then the version's own (a release up to 0.14.1 carried its components)
+    $froms = @("https://github.com/$Repo/releases/download/packs", "https://github.com/$Repo/releases/download/v$prev")
+    function Get-Previous($name, $out) {
+        foreach ($f in $froms) { try { Invoke-WebRequest -UseBasicParsing "$f/$name" -OutFile $out; return $true } catch { } }
+        return $false
+    }
     foreach ($e in $entries) {
         $list = Join-Path $prevDir "RobotWinStudio-$prev-$($e.Id).files"
         if (-not (Test-Path $list)) {
-            try { Invoke-WebRequest -UseBasicParsing "$from/RobotWinStudio-$prev-$($e.Id).files" -OutFile $list }
-            catch {
+            if (-not (Get-Previous "RobotWinStudio-$prev-$($e.Id).files" $list)) {
                 # a release before the lists: its pack, listed here
                 $pack = Join-Path $prevDir "RobotWinStudio-$prev-$($e.Id).rwpack"
-                try { Invoke-WebRequest -UseBasicParsing "$from/RobotWinStudio-$prev-$($e.Id).rwpack" -OutFile $pack }
-                catch { Write-Host "  $($e.Id): $prev sürümünde yok, fark paketi yok"; continue }
+                if (-not (Get-Previous "RobotWinStudio-$prev-$($e.Id).rwpack" $pack)) { Write-Host "  $($e.Id): $prev sürümünde yok, fark paketi yok"; continue }
                 $p = Start-Process -FilePath $packer -ArgumentList "--manifest", "`"$pack`"", "`"$list`"" -Wait -PassThru -NoNewWindow
                 Remove-Item -Force $pack
                 if ($p.ExitCode -ne 0) { throw "$prev $($e.Id) listesi yazılamadı ($($p.ExitCode))" }

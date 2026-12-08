@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **A release's page lists what people download:** the setup, the portable app, the headless packages, the source and the checksums. The setup's components (the `.rwpack` files, their lists and delta packs, x64 and ARM64: 22 of 0.14.1's 32 files) live in one release of their own, `packs`, every version's side by side; the setup downloads them from there, and a version's from its own release when they are not there (up to 0.14.1). A release is published only after its setup, alone in a folder, has installed a copy over the internet from there and the copy has tested itself. The linker's side file `RobotWinStudio-Setup-<version>.exe.manifest`, which nothing read, is no longer made.
+
+### Fixed
+
+- **An update's size no longer counts the other architecture's packs:** a full x64 copy updating from 0.14.0 was shown about 190 MB for the 50 MB it downloads, the Windows on ARM delta packs counted with its own; each component now counts in the build the setup takes on that PC (on ARM64 the `-arm64` one, the Arduino compiler's x64 one).
+
 ## [0.14.1] - 2026-12-08 (Early access)
 
 ### Fixed

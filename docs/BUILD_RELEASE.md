@@ -1,6 +1,6 @@
 # Building the installer and releasing
 
-RobotWin Studio ships as **one setup program**, `RobotWinStudio-Setup-<version>.exe`, and the components it installs. The setup is small (about half a megabyte): it carries the list of its release's components with their sizes and SHA-256, and takes the chosen ones from the GitHub release, from its own folder (offline) or from another source. `tools/build-installer.ps1` produces all of it from the WPF app and the native installer in `Installer/`.
+RobotWin Studio ships as **one setup program**, `RobotWinStudio-Setup-<version>.exe`, and the components it installs. The setup is small (about half a megabyte): it carries the list of its release's components with their sizes and SHA-256, and takes the chosen ones from the `packs` release on GitHub (every version's components side by side), from its own folder (offline) or from another source. `tools/build-installer.ps1` produces all of it from the WPF app and the native installer in `Installer/`.
 
 | Component | File | Installed as |
 | --- | --- | --- |
@@ -72,7 +72,7 @@ An installation recorded in *Apps* (Windows) is found again: a newer setup updat
 
 The window follows Windows' light or dark apps setting (its title bar too) with the app's tones and font (Segoe UI Variable Text on Windows 11), a thin band with the steps, flat buttons, and Full, Lite and Custom side by side.
 
-Offline installation: put the `.rwpack` files next to the setup (or anywhere, with `/SOURCE=`); each one found with the right size is checked and used, the rest are downloaded. Default folders: `%LOCALAPPDATA%\Programs\RobotWin Studio` (this user), `%ProgramFiles%\RobotWin Studio` (all users), `RobotWin Studio` beside the setup (portable). File associations are registered by running `RobotWinStudio.exe --register-file-types` (and removed with `--unregister-file-types`).
+Offline installation: put the version's `.rwpack` files (from the `packs` release) next to the setup (or anywhere, with `/SOURCE=`); each one found with the right size is checked and used, the rest are downloaded. Default folders: `%LOCALAPPDATA%\Programs\RobotWin Studio` (this user), `%ProgramFiles%\RobotWin Studio` (all users), `RobotWin Studio` beside the setup (portable). File associations are registered by running `RobotWinStudio.exe --register-file-types` (and removed with `--unregister-file-types`).
 
 ## Release workflow
 
@@ -80,14 +80,16 @@ Offline installation: put the `.rwpack` files next to the setup (or anywhere, wi
 
 1. **windows** (`windows-latest`): runs `tools/build-installer.ps1 -Version <tag without v> -Repo <this repository>` (which ends with the install check), installs the full set as a portable copy with the setup itself and zips it as `RobotWinStudio-<version>-win-x64-portable.zip`, starts that copy with `--selftest` and checks from the .NET host's trace that it ran on its own `dotnet\` folder, and publishes `tools/RobotWin.Headless` for `win-x64` as `RobotWin-Headless-<version>-win-x64.zip` after a one-second batch run of the car example.
 2. **linux** (`ubuntu-latest`): publishes the headless simulator for `linux-x64` (self-contained), runs the same batch run on Linux and packs `RobotWin-Headless-<version>-linux-x64.tar.gz`; writes the source at the tag as `RobotWinStudio-<version>-source.zip` and `.tar.gz` (`git archive`).
-3. **publish**: collects both jobs' files, writes `SHA256SUMS.txt` (`sha256sum`) and attaches everything to the GitHub release for that tag (`softprops/action-gh-release`).
+3. **packs**: uploads the setup's components (the `.rwpack` and `.files` files, delta packs included) to the standing `packs` release (a prerelease, never "latest"); it warns when that release nears GitHub's 1000 files.
+4. **online** (`windows-latest`): the setup alone in a folder installs a portable full copy over the internet, every component from the `packs` release, and the copy runs `--selftest`.
+5. **publish**: collects the files, writes `SHA256SUMS.txt` (`sha256sum`, the components in `packs` included) and attaches everything but the components to the GitHub release for that tag (`softprops/action-gh-release`).
 
 | File | Contents |
 | --- | --- |
 | `RobotWinStudio-Setup-<version>.exe` | The Windows x64 installer: full, lite or custom; this user, all users or portable |
-| `RobotWinStudio-<version>-app.rwpack`, `-dotnet.rwpack`, `-arduino.rwpack`, `-occt.rwpack` | The components the setup downloads (or takes from its folder) |
-| `RobotWinStudio-<version>-<component>-from-<previous>.rwpack` | The files changed since the previous release and the component's whole list: the setup takes it when it updates that release |
-| `RobotWinStudio-<version>-<component>.files` | The component's files, each `sha256<TAB>size<TAB>path`; the next release's delta packs are made against it |
+| `RobotWinStudio-<version>-app.rwpack`, `-dotnet.rwpack`, `-arduino.rwpack`, `-occt.rwpack` (and `-arm64` builds) | In the `packs` release: the components the setup downloads (or takes from its folder) |
+| `RobotWinStudio-<version>-<component>-from-<previous>.rwpack` | In the `packs` release: the files changed since the previous release and the component's whole list: the setup takes it when it updates that release |
+| `RobotWinStudio-<version>-<component>.files` | In the `packs` release: the component's files, each `sha256<TAB>size<TAB>path`; the next release's delta packs are made against it |
 | `RobotWinStudio-<version>-win-x64-portable.zip` | The full app as a folder: unzip and run |
 | `RobotWin-Headless-<version>-win-x64.zip` | Headless simulator and automation server, Windows |
 | `RobotWin-Headless-<version>-linux-x64.tar.gz` | Headless simulator and automation server, Linux (ESP32 boards run without firmware there: sketches compile to Windows DLLs) |
@@ -108,4 +110,4 @@ The in-app updater downloads the setup and runs it on the installed copy (`/S /P
    git push origin v1.7.0
    ```
 
-5. When the workflow finishes, edit the release notes on GitHub (copy the changelog section): one file to download, `RobotWinStudio-Setup-<version>.exe`; the `.rwpack` files are what it downloads, and with them beside it the setup installs offline.
+5. When the workflow finishes, edit the release notes on GitHub (copy the changelog section): one file to download, `RobotWinStudio-Setup-<version>.exe`; the `.rwpack` files in the `packs` release are what it downloads, and with them beside it the setup installs offline.

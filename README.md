@@ -123,7 +123,7 @@ All 184 measurements in eight areas, grid convergence and a before/after compari
 
 ## Download and install
 
-1. Download the one installer, `RobotWinStudio-Setup-<version>.exe` (about half a megabyte), from [Releases](https://github.com/Kinin-Code-Offical/robotwin-studio/releases/latest). It downloads the components you choose from the same release and checks each with SHA-256. Each release also has: the components themselves (`RobotWinStudio-<version>-app.rwpack`, `-dotnet.rwpack`, `-arduino.rwpack`, `-occt.rwpack`; put them next to the installer to install offline), `RobotWinStudio-<version>-win-x64-portable.zip` (no installation: unzip and run), `RobotWin-Headless-<version>-win-x64.zip` and `RobotWin-Headless-<version>-linux-x64.tar.gz` (the windowless simulator and automation API; the graphical app is Windows-only), the source as `RobotWinStudio-<version>-source.zip` / `.tar.gz`, and `SHA256SUMS.txt`.
+1. Download the one installer, `RobotWinStudio-Setup-<version>.exe` (about half a megabyte), from [Releases](https://github.com/Kinin-Code-Offical/robotwin-studio/releases/latest). It downloads the components you choose from the [setup packs](https://github.com/Kinin-Code-Offical/robotwin-studio/releases/tag/packs) (every version's `RobotWinStudio-<version>-app.rwpack`, `-dotnet.rwpack`, `-arduino.rwpack`, `-occt.rwpack`; put them next to the installer to install offline) and checks each with SHA-256. Each release also has: `RobotWinStudio-<version>-win-x64-portable.zip` (no installation: unzip and run), `RobotWin-Headless-<version>-win-x64.zip` and `RobotWin-Headless-<version>-linux-x64.tar.gz` (the windowless simulator and automation API; the graphical app is Windows-only), the source as `RobotWinStudio-<version>-source.zip` / `.tar.gz`, and `SHA256SUMS.txt`.
 2. Run it. On the first page choose the **language** (the wizard's and the app's) and the **kind of installation**: **Full** (recommended: the app, its own .NET 10, the Arduino compiler and STEP / IGES support; everything works offline right away), **Lite** (the app alone on the PC's .NET 10 Desktop Runtime, adding its own copy only when there is none) or **Custom** (choose the components).
 3. Then choose **how**: for this user (default, `%LOCALAPPDATA%\Programs\RobotWin Studio`), for all users (`Program Files`, administrator) or **portable** (a folder only: no shortcuts, registry or file types). Components can be added or removed later with **Settings → Updates → Change components…** or Windows *Apps → Modify*. Command line: `/S` (silent; updates an existing installation with its kind and components), `/PASSIVE`, `/TYPE=full|lite`, `/COMPONENTS=app,arduino,occt`, `/LANG=en|tr`, `/ALLUSERS`, `/PORTABLE`, `/D=<dir>`, `/SOURCE=<folder or URL>`, `/NODESKTOP`, `/NOTYPES`, `/LAUNCH`. Uninstall from Windows *Apps* or `Uninstall.exe`.
 
@@ -389,17 +389,18 @@ Mekanik, FEM ve ısı teoriyle binde birler düzeyinde uyuşur; en büyük sapma
 
 ## İndirme ve kurulum
 
-1. [Sürümler (Releases)](https://github.com/Kinin-Code-Offical/robotwin-studio/releases/latest) sayfasından tek kurulum dosyasını, `RobotWinStudio-Setup-<sürüm>.exe`'yi indirin (yarım megabayt kadar). Seçtiğiniz bileşenleri kurarken aynı sürümden kendisi indirir ve her birini SHA-256 ile doğrular. Her sürümde şu dosyalar bulunur:
+1. [Sürümler (Releases)](https://github.com/Kinin-Code-Offical/robotwin-studio/releases/latest) sayfasından tek kurulum dosyasını, `RobotWinStudio-Setup-<sürüm>.exe`'yi indirin (yarım megabayt kadar). Seçtiğiniz bileşenleri [kurulum paketlerinden](https://github.com/Kinin-Code-Offical/robotwin-studio/releases/tag/packs) kendisi indirir ve her birini SHA-256 ile doğrular. Her sürümde şu dosyalar bulunur:
 
    | Dosya | Ne için |
    | --- | --- |
    | `RobotWinStudio-Setup-<sürüm>.exe` | Windows x64 kurulum programı: tam, hafif ya da özel kurulum; bu kullanıcı, tüm kullanıcılar ya da taşınabilir; dil de burada seçilir |
-   | `RobotWinStudio-<sürüm>-app.rwpack`, `-dotnet.rwpack`, `-arduino.rwpack`, `-occt.rwpack` | Kurulumun indirdiği bileşenler: uygulama, kendi .NET 10'u, Arduino derleyicisi, STEP / IGES desteği. Kurulum dosyasının yanına konunca kurulum internetsiz yapılır |
    | `RobotWinStudio-<sürüm>-win-x64-portable.zip` | Kurulumsuz: açın ve `RobotWinStudio.exe`'yi çalıştırın |
    | `RobotWin-Headless-<sürüm>-win-x64.zip` | Ekransız simülatör ve otomasyon API'si (Windows) |
    | `RobotWin-Headless-<sürüm>-linux-x64.tar.gz` | Ekransız simülatör ve otomasyon API'si (Linux; içindeki `OKUBENI.txt`'ye bakın) |
    | `RobotWinStudio-<sürüm>-source.zip` / `.tar.gz` | Kaynak kodu |
    | `SHA256SUMS.txt` | Her dosyanın SHA-256 özeti |
+
+   Kurulumun indirdiği bileşenler (`RobotWinStudio-<sürüm>-app.rwpack`, `-dotnet.rwpack`, `-arduino.rwpack`, `-occt.rwpack`: uygulama, kendi .NET 10'u, Arduino derleyicisi, STEP / IGES desteği) [kurulum paketleri](https://github.com/Kinin-Code-Offical/robotwin-studio/releases/tag/packs) girdisindedir; kurulum dosyasının yanına konunca kurulum internetsiz yapılır.
 
    Grafik arayüz Windows içindir; Linux'ta simülasyon çekirdeği ekransız çalışır (ESP32 kodu orada derlenemez).
 2. Çalıştırın. Sihirbazın ilk sayfasında **dili** (sihirbazın ve uygulamanın dili) ve **kurulum türünü** seçin:

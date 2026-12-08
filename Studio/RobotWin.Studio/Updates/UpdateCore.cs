@@ -200,28 +200,34 @@ namespace RobotWin.Studio.Updates
             }
         }
 
-        /// <summary>[kurulum-delta] The component a delta pack updates ("app").</summary>
-        public string? DeltaComponent
+        /// <summary>[kurulum-delta] The component a delta pack updates ("app"; "app" for "app-arm64" too).</summary>
+        public string? DeltaComponent => DeltaFrom == null ? null : IdOf(Name.Substring(0, Name.LastIndexOf("-from-", StringComparison.OrdinalIgnoreCase)));
+
+        /// <summary>
+        /// The component's id: what follows the version in its name ("app", "dotnet", "arduino", "occt"); [kurulum-arm64] a
+        /// Windows on ARM build ("app-arm64") has its component's plain id and <see cref="IsArm64"/>.
+        /// </summary>
+        public string? ComponentId => IsComponent ? IdOf(Name.Substring(0, Name.Length - ".rwpack".Length)) : null;
+
+        /// <summary>[kurulum-arm64] A pack of a component's Windows on ARM build ("RobotWinStudio-0.14.1-app-arm64.rwpack").</summary>
+        public bool IsArm64
         {
             get
             {
-                if (DeltaFrom == null) return null;
-                string stem = Name.Substring(0, Name.LastIndexOf("-from-", StringComparison.OrdinalIgnoreCase));
-                int dash = stem.LastIndexOf('-');
-                return dash > 0 && dash < stem.Length - 1 ? stem.Substring(dash + 1).ToLowerInvariant() : null;
+                if (!IsPack) return false;
+                int from = Name.LastIndexOf("-from-", StringComparison.OrdinalIgnoreCase);
+                string stem = Name.Substring(0, from > 0 ? from : Name.Length - ".rwpack".Length);
+                return stem.EndsWith(Arm64Suffix, StringComparison.OrdinalIgnoreCase);
             }
         }
 
-        /// <summary>The component's id: what follows the version in its name ("app", "dotnet", "arduino", "occt").</summary>
-        public string? ComponentId
+        private const string Arm64Suffix = "-arm64";
+
+        private static string? IdOf(string stem)
         {
-            get
-            {
-                if (!IsComponent) return null;
-                string stem = Name.Substring(0, Name.Length - ".rwpack".Length);
-                int dash = stem.LastIndexOf('-');
-                return dash > 0 && dash < stem.Length - 1 ? stem.Substring(dash + 1).ToLowerInvariant() : null;
-            }
+            if (stem.EndsWith(Arm64Suffix, StringComparison.OrdinalIgnoreCase)) stem = stem.Substring(0, stem.Length - Arm64Suffix.Length);
+            int dash = stem.LastIndexOf('-');
+            return dash > 0 && dash < stem.Length - 1 ? stem.Substring(dash + 1).ToLowerInvariant() : null;
         }
     }
 
@@ -279,9 +285,32 @@ namespace RobotWin.Studio.Updates
                 if (r != null) list.Add(r);
             }
 
+            AttachPacks(list);
+
             // Newest first: by version, then by date.
             return list.OrderByDescending(r => r.Version, Comparer<SemVersion?>.Create((a, b) => a is null ? (b is null ? 0 : -1) : a.CompareTo(b)))
                 .ThenByDescending(r => r.PublishedAt ?? DateTimeOffset.MinValue).ToList();
+        }
+
+        /// <summary>[kurulum-paketler] The release that holds every version's components, side by side (not a version).</summary>
+        public const string PacksTag = "packs";
+
+        /// <summary>
+        /// [kurulum-paketler] From 0.14.2 on a release's components live in the "packs" release, every version's side by
+        /// side: each goes to the release whose version its name carries (the longest such tag, so 0.15.0-rc.1's are not
+        /// 0.15.0's), and the packs release itself leaves the list.
+        /// </summary>
+        private static void AttachPacks(List<ReleaseInfo> list)
+        {
+            var packs = list.FirstOrDefault(r => string.Equals(r.Tag, PacksTag, StringComparison.OrdinalIgnoreCase));
+            if (packs == null) return;
+            list.Remove(packs);
+            foreach (var a in packs.Assets)
+            {
+                var owner = list.Where(r => a.Name.StartsWith("RobotWinStudio-" + r.Tag.TrimStart('v', 'V') + "-", StringComparison.OrdinalIgnoreCase))
+                    .OrderByDescending(r => r.Tag.Length).FirstOrDefault();
+                if (owner != null && !owner.Assets.Any(b => string.Equals(b.Name, a.Name, StringComparison.OrdinalIgnoreCase))) owner.Assets.Add(a);
+            }
         }
 
         private static ReleaseInfo? ParseOne(JsonElement e)
@@ -491,16 +520,22 @@ namespace RobotWin.Studio.Updates
         /// <summary>
         /// [setup] What updating this copy downloads: the setup and, from a release with components, the components the
         /// copy has (a full one all of them); [kurulum-delta] a component that has a delta pack from the installed version
-        /// (<paramref name="installed"/>) comes as that.
+        /// (<paramref name="installed"/>) comes as that. [kurulum-arm64] Each component in the build the setup takes on this
+        /// PC (<paramref name="arm64"/>, else this Windows's architecture): on ARM64 the "-arm64" pack where the release has
+        /// one (the Arduino compiler is x64 there too), elsewhere the x64 one; until 0.14.1 a full copy counted both.
         /// </summary>
-        public static long DownloadSize(ReleaseInfo release, ReleaseAsset setup, InstallInfo info, SemVersion? installed = null)
+        public static long DownloadSize(ReleaseInfo release, ReleaseAsset setup, InstallInfo info, SemVersion? installed = null, bool? arm64 = null)
         {
             if (!release.HasComponents) return setup.Size;
+            bool onArm = arm64 ?? System.Runtime.InteropServices.RuntimeInformation.OSArchitecture == System.Runtime.InteropServices.Architecture.Arm64;
             bool all = info.Kind == "full" || (info.Kind.Length == 0 && info.SelfContained);
             long size = setup.Size;
-            foreach (var a in release.Assets.Where(a => a.IsComponent && (all || info.Components.Contains(a.ComponentId ?? string.Empty))))
+            var builds = release.Assets.Where(a => a.IsComponent && (all || info.Components.Contains(a.ComponentId ?? string.Empty))).GroupBy(a => a.ComponentId);
+            foreach (var g in builds)
             {
-                var delta = installed == null ? null : release.Assets.FirstOrDefault(d => d.DeltaComponent == a.ComponentId && installed.Equals(SemVersion.Parse(d.DeltaFrom)));
+                var a = g.FirstOrDefault(p => p.IsArm64 == onArm) ?? (onArm ? g.FirstOrDefault(p => !p.IsArm64) : null);
+                if (a == null) continue;
+                var delta = installed == null ? null : release.Assets.FirstOrDefault(d => d.DeltaComponent == a.ComponentId && d.IsArm64 == a.IsArm64 && installed.Equals(SemVersion.Parse(d.DeltaFrom)));
                 size += delta?.Size ?? a.Size;
             }
 

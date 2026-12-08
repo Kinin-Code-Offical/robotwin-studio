@@ -369,6 +369,87 @@ public class UpdateSelectionTests
         Assert.Equal(1 + 50 + 60, UpdateLogic.DownloadSize(WithDeltas, setup, full));
     }
 
+    // [kurulum-arm64] a release with Windows on ARM builds of app, dotnet and occt (the Arduino compiler is x64 only)
+    private static readonly ReleaseInfo WithArm64 = SizedArm64(Release("v1.8.0", assets: new[]
+    {
+        "RobotWinStudio-Setup-1.8.0.exe", "RobotWinStudio-1.8.0-app.rwpack", "RobotWinStudio-1.8.0-app-arm64.rwpack",
+        "RobotWinStudio-1.8.0-dotnet.rwpack", "RobotWinStudio-1.8.0-dotnet-arm64.rwpack", "RobotWinStudio-1.8.0-arduino.rwpack",
+        "RobotWinStudio-1.8.0-occt.rwpack", "RobotWinStudio-1.8.0-occt-arm64.rwpack",
+        "RobotWinStudio-1.8.0-app-from-1.7.0.rwpack", "RobotWinStudio-1.8.0-app-arm64-from-1.7.0.rwpack"
+    }));
+
+    private static ReleaseInfo SizedArm64(ReleaseInfo r)
+    {
+        foreach (var a in r.Assets)
+            a.Size = a.Name.EndsWith("-app-arm64-from-1.7.0.rwpack") ? 9 : a.Name.EndsWith("-app-from-1.7.0.rwpack") ? 7
+                   : a.Name.EndsWith("-app-arm64.rwpack") ? 500 : a.Name.EndsWith("-dotnet-arm64.rwpack") ? 600 : a.Name.EndsWith("-occt-arm64.rwpack") ? 150
+                   : a.Name.EndsWith("-app.rwpack") ? 50 : a.Name.EndsWith("-dotnet.rwpack") ? 60 : a.Name.EndsWith("-arduino.rwpack") ? 80 : a.Name.EndsWith("-occt.rwpack") ? 15 : 1;
+        return r;
+    }
+
+    [Fact]
+    public void AnArm64BuildHasItsComponentsPlainId()
+    {
+        var app = WithArm64.Assets.Single(a => a.Name == "RobotWinStudio-1.8.0-app-arm64.rwpack");
+        Assert.Equal("app", app.ComponentId);
+        Assert.True(app.IsArm64);
+        Assert.False(WithArm64.Assets.Single(a => a.Name == "RobotWinStudio-1.8.0-app.rwpack").IsArm64);
+        var delta = WithArm64.Assets.Single(a => a.Name == "RobotWinStudio-1.8.0-app-arm64-from-1.7.0.rwpack");
+        Assert.Equal("app", delta.DeltaComponent);
+        Assert.True(delta.IsArm64);
+        Assert.Equal("1.7.0", delta.DeltaFrom);
+    }
+
+    [Fact]
+    public void AnUpdateCountsOnlyThisPCsBuildOfEachComponent()
+    {
+        var setup = UpdateLogic.SelectAsset(WithArm64, false, true)!;
+        var full = new InstallInfo { Kind = "full", Components = new[] { "app", "dotnet", "arduino", "occt" } };
+        // until 0.14.1 a full copy counted both builds: 1 + 50 + 500 + 60 + 600 + 80 + 15 + 150
+        Assert.Equal(1 + 50 + 60 + 80 + 15, UpdateLogic.DownloadSize(WithArm64, setup, full, arm64: false));
+        Assert.Equal(1 + 500 + 600 + 80 + 150, UpdateLogic.DownloadSize(WithArm64, setup, full, arm64: true));   // the Arduino compiler's x64 pack
+        // from the delta's release: each build's own delta
+        Assert.Equal(1 + 7 + 60 + 80 + 15, UpdateLogic.DownloadSize(WithArm64, setup, full, SemVersion.Parse("1.7.0"), arm64: false));
+        Assert.Equal(1 + 9 + 600 + 80 + 150, UpdateLogic.DownloadSize(WithArm64, setup, full, SemVersion.Parse("1.7.0"), arm64: true));
+        var lite = new InstallInfo { Kind = "lite", Components = new[] { "app" } };
+        Assert.Equal(1 + 500, UpdateLogic.DownloadSize(WithArm64, setup, lite, arm64: true));
+    }
+
+    [Fact]
+    public void ThePacksReleaseGivesEachVersionItsComponentsAndIsNoVersion()
+    {
+        // [kurulum-paketler] from 0.14.2 on the components live in one release of their own
+        const string json = """
+        [
+          { "tag_name": "v0.15.0", "published_at": "2026-12-20T09:00:00Z",
+            "assets": [ { "name": "RobotWinStudio-Setup-0.15.0.exe", "size": 700000, "browser_download_url": "https://example.invalid/s" },
+                        { "name": "SHA256SUMS.txt", "size": 3000, "browser_download_url": "https://example.invalid/sums" } ] },
+          { "tag_name": "v0.15.0-rc.1", "prerelease": true, "published_at": "2026-12-15T09:00:00Z",
+            "assets": [ { "name": "RobotWinStudio-Setup-0.15.0-rc.1.exe", "size": 700000, "browser_download_url": "https://example.invalid/rc" } ] },
+          { "tag_name": "v0.14.1", "published_at": "2026-12-08T09:00:00Z",
+            "assets": [ { "name": "RobotWinStudio-Setup-0.14.1.exe", "size": 700000, "browser_download_url": "https://example.invalid/old" },
+                        { "name": "RobotWinStudio-0.14.1-app.rwpack", "size": 159, "browser_download_url": "https://example.invalid/oldapp" } ] },
+          { "tag_name": "packs", "prerelease": true, "name": "RobotWin Studio setup packs", "published_at": "2026-12-15T09:00:00Z",
+            "assets": [ { "name": "RobotWinStudio-0.15.0-app.rwpack", "size": 160, "browser_download_url": "https://example.invalid/app" },
+                        { "name": "RobotWinStudio-0.15.0-app.files", "size": 2, "browser_download_url": "https://example.invalid/appfiles" },
+                        { "name": "RobotWinStudio-0.15.0-app-from-0.14.1.rwpack", "size": 40, "browser_download_url": "https://example.invalid/delta" },
+                        { "name": "RobotWinStudio-0.15.0-rc.1-app.rwpack", "size": 158, "browser_download_url": "https://example.invalid/rcapp" },
+                        { "name": "RobotWinStudio-0.16.0-app.rwpack", "size": 161, "browser_download_url": "https://example.invalid/future" } ] }
+        ]
+        """;
+        var releases = ReleaseParser.Parse(json);
+        Assert.Equal(new[] { "v0.15.0", "v0.15.0-rc.1", "v0.14.1" }, releases.Select(r => r.Tag));
+        var v15 = releases[0];
+        Assert.True(v15.HasComponents);
+        Assert.Equal(new[] { "RobotWinStudio-Setup-0.15.0.exe", "SHA256SUMS.txt", "RobotWinStudio-0.15.0-app.rwpack", "RobotWinStudio-0.15.0-app.files",
+                             "RobotWinStudio-0.15.0-app-from-0.14.1.rwpack" }, v15.Assets.Select(a => a.Name));
+        Assert.Equal("RobotWinStudio-0.15.0-rc.1-app.rwpack", Assert.Single(releases[1].Assets, a => a.IsComponent).Name);
+        Assert.Equal("RobotWinStudio-0.14.1-app.rwpack", Assert.Single(releases[2].Assets, a => a.IsComponent).Name);   // its own, as published
+        var setup = UpdateLogic.SelectAsset(v15, false, true)!;
+        var lite = new InstallInfo { Kind = "lite", Components = new[] { "app" } };
+        Assert.Equal(700000 + 40, UpdateLogic.DownloadSize(v15, setup, lite, SemVersion.Parse("0.14.1"), arm64: false));
+    }
+
     [Fact]
     public void TheCopysContentsInALine()
     {

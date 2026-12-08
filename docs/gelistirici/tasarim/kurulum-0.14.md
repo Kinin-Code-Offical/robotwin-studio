@@ -101,3 +101,27 @@ Uygulama, başsız araç ve kurulum programı `win-arm64` için de derlenir.
   öykünmeyle çalıştırır). ARM64 kurulumu onu `x64host\` klasöründe taşır; yapım betiği programın x64 olduğunu denetler.
   ARM64 denetimi sunucuyu yayımlayıp x64'e derlenmiş bir FMU'yu çalıştırır, aynı FMU'nun ARM64 yapısıyla adım adım
   karşılaştırır (`FmuSandboxTests.AnX64FmuRunsInTheX64HostOnArm64`).
+
+## Bileşen paketleri ayrı bir girdide {#kurulum-paketler}
+
+8 Aralık 2026. 0.14.1'in sürüm sayfasında 32 dosya vardı; insanın indirdiği yalnız kurulum programı, taşınabilir ZIP,
+headless paketleri, kaynak arşivleri ve sağlama listesiydi. Geri kalan 22'si kurulum programının indirdiği parçalardı
+(`.rwpack`, `.files`, `-from-<önceki>.rwpack`, x64 ve ARM64).
+
+- Parçalar `packs` etiketli tek, kalıcı bir girdide birikir (ön sürüm, hiçbir zaman "Latest" değil; etiketi deponun ilk
+  commit'inde, girdi listenin en altında kalır). Her dosyanın adında sürümü var; her sürümünkiler yan yana durur.
+- Sürümün kendi sayfasında: kurulum programı, taşınabilir ZIP, headless paketleri, kaynak arşivleri, `SHA256SUMS.txt`
+  ve imzası. Sağlama listesi parçaları da kapsar.
+- Kurulum programı parçayı önce `releases/download/packs/`'tan, bulamazsa `releases/download/v<sürüm>/`'den indirir
+  (`/SOURCE=` verilmişse yalnız oradan).
+- Yapım betiği fark paketi için önceki sürümün listesini aynı sırayla arar.
+- Uygulamanın güncelleyicisi `packs` girdisini sürüm listesinde göstermez; bir sürümün indirme boyutunu o girdideki
+  aynı sürümlü parçalardan hesaplar. 0.14.x'in güncelleyicisi sürümden yalnız kurulum programını aldığı için
+  güncellenmeye devam eder; sürüm listesinin en altında bir `packs` kartı görür ve indirme boyutunu eksik gösterir.
+- Sürüm iş akışı sırası: parçalar `packs`'e yüklenir, yeni kurulum programı `/SOURCE` olmadan (internetten) taşınabilir
+  kurulur ve kendini sınar, sürüm ancak bundan sonra yayımlanır.
+- Bağlayıcının yan ürünü `RobotWinStudio-Setup-<sürüm>.exe.manifest` artık yazılmaz (`/MANIFEST:NO`); hiçbir şey onu
+  okumuyordu.
+
+Testler: güncelleyicinin `packs` girdisini ayırması ve boyutu ondan hesaplaması birim testi; internetten kurulum sürüm
+iş akışında.
