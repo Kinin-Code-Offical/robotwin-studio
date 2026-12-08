@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **The terrain tools fit a short view:** at 200 % display scale on a 1080p screen the Terrain mode's fourteen tools ran past the view's bottom (Paint and Road out of reach); past the view's height they now flow into a second column.
+
 ## [0.14.2] - 2026-12-08 (Early access)
 
 ### Added

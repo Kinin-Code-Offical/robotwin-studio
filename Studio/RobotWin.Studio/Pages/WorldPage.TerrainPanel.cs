@@ -210,7 +210,8 @@ namespace RobotWin.Studio.Pages
 
         // ---------------------------------------------------------------- the rail
 
-        private StackPanel? _objectTools, _terrainTools;
+        private StackPanel? _objectTools;
+        private Panel? _terrainTools;
         private ToggleButton? _modeObject, _modeTerrain;
         private readonly List<(ToggleButton Button, TerrainTool Tool)> _terrainToolButtons = new List<(ToggleButton, TerrainTool)>();
 
@@ -232,7 +233,22 @@ namespace RobotWin.Studio.Pages
             rail.Children.Add(Divider(orientation));
             _objectTools = objectTools;
             rail.Children.Add(objectTools);
-            _terrainTools = new StackPanel { Orientation = orientation };
+            if (orientation == Orientation.Vertical)
+            {
+                // [dunya-duzenleme] fourteen tools are taller than a short view (200 % scale): past its height they flow
+                // into a second column
+                var wrap = new WrapPanel { Orientation = Orientation.Vertical };
+                void Fit() => wrap.MaxHeight = Math.Max(4 * 34, Scene.ActualHeight - 150);
+                SizeChangedEventHandler resized = (_, _) => Fit();
+                wrap.Loaded += (_, _) =>
+                {
+                    Scene.SizeChanged += resized;
+                    Fit();
+                };
+                wrap.Unloaded += (_, _) => Scene.SizeChanged -= resized;
+                _terrainTools = wrap;
+            }
+            else _terrainTools = new StackPanel { Orientation = orientation };
             _terrainToolButtons.Clear();
             foreach (var (tool, key) in ToolKeys)
             {
