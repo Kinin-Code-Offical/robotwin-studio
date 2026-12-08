@@ -323,7 +323,10 @@ eğitim verisinin düzeneklerini de verir.
 
 **Durum.** İlk dilim girdi (`RandomLabTests`): 3–150 mm'lik cisimler 1,5 m'ye kadar yükseklikten, 100 tohumda hiçbiri
 kuralları bozmadı; testte 60 tohum koşuyor. Enerji kuralı yalnız dünya sakinken uygulanır: çarpışma anında yumuşak temasın
-depoladığı enerji (sayılmayan) geri verildiği için ilk denemede bir yanlış alarm çıktı.
+depoladığı enerji (sayılmayan) geri verildiği için ilk denemede bir yanlış alarm çıktı. İkinci kural, sabit bir levhanın
+içinden geçmemek, gerçek bir hata buldu: uzun ince bir çubuk levhanın yan kenarını çaprazlayınca hiçbir köşesi levhanın
+içinde olmadığından kutu-kutu teması hiç oluşmuyor, çubuk 20 mm'lik levhadan geçiyordu. Kutulara kenar-kenar eksenleri
+ve teması eklendi; iki tohum regresyon testi oldu.
 
 ## Nasıl ilerlenir
 

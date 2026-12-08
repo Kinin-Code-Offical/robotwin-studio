@@ -66,9 +66,14 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>What a run of the world broke, or null: finite numbers, energy, the floor.</summary>
-        internal static string? Check(WorldDocument w, double seconds, out double worstGain)
+        internal static string? Check(WorldDocument w, double seconds, out double worstGain) => Check(w, seconds, out worstGain, out _, out _);
+
+        /// <summary>The same, with the deepest a resting contact pressed in while the world was quiet and the deepest any impact did (m).</summary>
+        internal static string? Check(WorldDocument w, double seconds, out double worstGain, out double restingPress, out double impactPress)
         {
             worstGain = 0;
+            restingPress = 0;
+            impactPress = 0;
             var p = WorldPhysics.Build(w, new ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null);
             double g = w.Environment.RunGravity;
             var free = w.Objects.Where(o => !o.IsStatic).ToList();
@@ -79,6 +84,17 @@ namespace RobotTwin.CoreSim.Tests
                 foreach (var b in p.BodiesOf(o.Id))
                     if (!b.IsStatic) e += b.KineticEnergy + b.Mass * g * b.Position.Z;
                 return e;
+            }
+
+            // a fixed slab (a ramp): a free body's centre crossing its middle plane from above to below while over its
+            // footprint went through it, which nothing can do
+            var slabs = w.Objects.Where(o => o.IsStatic && o.Shape == "box").ToList();
+            var above = new Dictionary<(string, string), bool>();
+            bool? Over(WorldObject slab, Vec3 at)
+            {
+                var local = slab.Pose.Orientation.InverseRotate(at - slab.Pose.Position);
+                if (Math.Abs(local.X) > slab.SizeX / 2 || Math.Abs(local.Y) > slab.SizeY / 2) return null;
+                return local.Z > slab.SizeZ / 2;
             }
 
             double e0 = Energy(), floor0 = free.SelectMany(o => p.BodiesOf(o.Id)).Sum(b => b.Mass * g * 0.0);
@@ -96,6 +112,19 @@ namespace RobotTwin.CoreSim.Tests
                     if (!double.IsFinite(b.Position.X + b.Position.Y + b.Position.Z + b.Velocity.X + b.Velocity.Y + b.Velocity.Z))
                         return $"not finite: {o.Name} at {i * dt:F3} s";
                     if (b.Position.Z < -0.01) return $"below the floor: {o.Name} at z {b.Position.Z * 1000:F1} mm, {i * dt:F3} s";
+                    foreach (var slab in slabs)
+                    {
+                        var key = (o.Id, slab.Id);
+                        if (Over(slab, b.Position) is not bool now)
+                        {
+                            above.Remove(key);
+                            continue;
+                        }
+
+                        if (above.TryGetValue(key, out bool was) && was && !now)
+                            return $"through a fixed body: {o.Name} went through {slab.Name} at {i * dt:F3} s";
+                        above[key] = now;
+                    }
                 }
 
                 double e = Energy(), gain = (e - e0) / budget;
@@ -111,11 +140,13 @@ namespace RobotTwin.CoreSim.Tests
                 }
 
                 low = Math.Min(low, e);
+                restingPress = Math.Max(restingPress, p.Scene.CurrentPenetration);
                 double rise = (e - low) / budget;
                 if (rise > worstGain) worstGain = rise;
                 if (rise > 0.005 && e - low > 1e-3) return $"energy rose after settling: {(e - low) * 1000:F2} mJ ({rise * 100:F2} %) at {i * dt:F3} s";
             }
 
+            impactPress = p.Scene.DeepestPenetration;
             return null;
         }
 
@@ -145,6 +176,23 @@ namespace RobotTwin.CoreSim.Tests
             return best;
         }
 
+        /// <summary>
+        /// [hf-lab] Seeds 45 and 83 cut down: a long thin brass bar (3.2 × 25 × 89 mm, 4.1 × 7.9 × 94 mm) falls across a
+        /// fixed 20 mm plate's side edge, one end above the plate and the other past its side. Boxes met only by their faces'
+        /// axes and their corners: no corner was inside the plate, so no contact, and the bar went through it at 1 m/s.
+        /// </summary>
+        [Theory]
+        [InlineData(45)]
+        [InlineData(83)]
+        public void ABarCrossingAPlatesEdgeStopsOnIt(int seed)
+        {
+            var w = Make(seed);
+            w.Objects.RemoveAll(o => o.Id != "O1" && o.Id != "O2");   // the plate and the bar
+            string? broke = Check(w, 1.5, out _);
+            _out.WriteLine($"seed {seed}, plate and bar: {broke ?? "held"}");
+            Assert.Null(broke);
+        }
+
         [Fact]
         public void RandomWorldsKeepWhatMustHold()
         {
@@ -153,9 +201,9 @@ namespace RobotTwin.CoreSim.Tests
             for (int seed = 1; seed <= 60; seed++)
             {
                 var w = Make(seed);
-                string? broke = Check(w, seconds, out double worst);
+                string? broke = Check(w, seconds, out double worst, out double resting, out double impact);
                 string bodies = string.Join(", ", w.Objects.Select(o => (o.IsStatic ? "ramp " : "") + o.Shape + " " + o.Material));
-                _out.WriteLine($"seed {seed}: {(broke ?? "held")}; worst rise after settling {worst * 100:F3} %; {bodies}");
+                _out.WriteLine($"seed {seed}: {(broke ?? "held")}; worst rise after settling {worst * 100:F3} %; pressed in {resting * 1000:F3} mm resting, {impact * 1000:F2} mm at impact; {bodies}");
                 if (broke == null) continue;
                 var least = Shrink(w, seconds, broke.Split(':')[0]);
                 string json = string.Join(" ", least.ToJson().Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim()));

@@ -1711,6 +1711,12 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             if (double.IsNegativeInfinity(best)) return;
+            if (sa.Kind == ShapeKind.Box && sb.Kind == ShapeKind.Box)
+            {
+                bool edges = BoxEdges(a, b, sa, A, sb, B, margin, best, in props, h, out bool apart);
+                if (edges || apart) return;
+            }
+
             double supB = double.NegativeInfinity, supA = double.PositiveInfinity;
             for (int i = 0; i < nvb; i++) supB = Math.Max(supB, n.Dot(nw.Vb[i]));
             for (int i = 0; i < nva; i++) supA = Math.Min(supA, n.Dot(nw.Va[i]));
@@ -1742,6 +1748,91 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 if (!duplicate) AddContact(a, b, u, n, s, (1 << 12) + i, props, 0, h);
             }
+        }
+
+        /// <summary>
+        /// [hf-lab] Two boxes edge across edge: the nine axes across an edge of each, as the face normals are. A face's axis
+        /// alone missed a long thin bar crossing a plate's side edge: its corners were all outside the plate (one end above,
+        /// the other past the side), no corner made a contact, and the bar fell through a 20 mm plate at 1 m/s (the random
+        /// physics laboratory's seeds 45 and 83). An edge axis that separates them means no contact; one clearly shallower
+        /// than every face's makes one contact between the two edges' nearest points. Faces resting on faces keep theirs:
+        /// there an edge axis is a face normal again, and a face wins a tie. True when the edges made the contact.
+        /// </summary>
+        private bool BoxEdges(int a, int b, CollisionShape sa, SceneBody A, CollisionShape sb, SceneBody B, double margin, double bestFace,
+            in ContactProperties props, double h, out bool apart)
+        {
+            apart = false;
+            var qa = A.Orientation;
+            var qb = B.Orientation;
+            var ha = sa.HalfExtents;
+            var hb = sb.HalfExtents;
+            Vec3 ea0 = qa.Rotate(Vec3.UnitX), ea1 = qa.Rotate(Vec3.UnitY), ea2 = qa.Rotate(Vec3.UnitZ);
+            Vec3 eb0 = qb.Rotate(Vec3.UnitX), eb1 = qb.Rotate(Vec3.UnitY), eb2 = qb.Rotate(Vec3.UnitZ);
+            Vec3 EA(int k) => k == 0 ? ea0 : k == 1 ? ea1 : ea2;
+            Vec3 EB(int k) => k == 0 ? eb0 : k == 1 ? eb1 : eb2;
+            double HA(int k) => k == 0 ? ha.X : k == 1 ? ha.Y : ha.Z;
+            double HB(int k) => k == 0 ? hb.X : k == 1 ? hb.Y : hb.Z;
+            var between = A.Position - B.Position;
+            double best = double.NegativeInfinity;
+            var n = Vec3.UnitZ;
+            int ia = -1, ib = -1;
+            for (int i = 0; i < 3; i++)
+            for (int j = 0; j < 3; j++)
+            {
+                var axis = EA(i).Cross(EB(j));
+                double len = axis.Length;
+                if (len < 1e-6) continue;   // parallel edges: a face's axis already
+                axis /= len;
+                if (axis.Dot(between) < 0) axis = -axis;   // from B to A, as the faces' normals
+                double ra = 0, rb = 0;
+                for (int k = 0; k < 3; k++)
+                {
+                    ra += Math.Abs(axis.Dot(EA(k))) * HA(k);
+                    rb += Math.Abs(axis.Dot(EB(k))) * HB(k);
+                }
+
+                double sep = axis.Dot(between) - ra - rb;
+                if (sep > margin)
+                {
+                    apart = true;
+                    return false;
+                }
+
+                if (sep > best)
+                {
+                    best = sep;
+                    n = axis;
+                    ia = i;
+                    ib = j;
+                }
+            }
+
+            // only an edge clearly shallower than every face: a tie is a face resting on a face
+            if (ia < 0 || best <= bestFace + Math.Max(1e-4, 0.05 * Math.Abs(bestFace))) return false;
+            // A's edge deepest towards B (least along n), B's deepest towards A (most along n)
+            var ca = A.Position;
+            var cb = B.Position;
+            for (int k = 0; k < 3; k++)
+            {
+                if (k != ia) ca -= EA(k) * (Math.Sign(n.Dot(EA(k))) * HA(k));
+                if (k != ib) cb += EB(k) * (Math.Sign(n.Dot(EB(k))) * HB(k));
+            }
+
+            // the nearest points of the two edges (segments)
+            Vec3 da = EA(ia), db = EB(ib);
+            double la = HA(ia), lb = HB(ib);
+            var r = ca - cb;
+            double d = da.Dot(db), e = da.Dot(r), f = db.Dot(r), den = 1 - d * d;
+            double s = den > 1e-12 ? (d * f - e) / den : 0;
+            s = Math.Max(-la, Math.Min(la, s));
+            double t = Math.Max(-lb, Math.Min(lb, d * s + f));
+            s = Math.Max(-la, Math.Min(la, d * t - e));
+            var pa = ca + da * s;
+            var pb = cb + db * t;
+            double gap = n.Dot(pa - pb);
+            if (gap >= margin) return false;
+            AddContact(a, b, pa, n, gap, (1 << 11) + ia * 3 + ib, props, 0, h);
+            return true;
         }
 
         /// <summary>
