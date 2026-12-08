@@ -31,6 +31,9 @@ namespace RobotWin.Studio.World
             public GeometryModel3D Soil = null!;
             public int Lod = -1;
             public bool GeometryDirty = true, TextureDirty = true;
+
+            /// <summary>[dunya-duzenleme] The size its texture is baked at (pixels a side), by its distance from the camera.</summary>
+            public int TexSize;
             public double Cx, Cy;
         }
 
@@ -144,6 +147,14 @@ namespace RobotWin.Studio.World
                         c.GeometryDirty = true;
                         _anyDirty = true;
                     }
+
+                    int tex = TexFor(c, camera);
+                    if (tex != c.TexSize)
+                    {
+                        c.TexSize = tex;
+                        c.TextureDirty = true;
+                        _anyDirty = true;
+                    }
                 }
             }
 
@@ -192,6 +203,22 @@ namespace RobotWin.Studio.World
 
         /// <summary>Builds everything now (snapshots, first show).</summary>
         public void BuildAll(Point3D camera) => Update(camera, double.PositiveInfinity);
+
+        /// <summary>
+        /// [dunya-duzenleme] A chunk's texture size: about 3 mm a pixel close to the camera (grass blades and gravel stones as
+        /// they are drawn in the layer's texture), fewer pixels with distance, 64 to 1024 a side. Every chunk had 128: a 1.28 m
+        /// chunk at 1 cm a pixel, its texture's 2 mm detail picked by nearest pixel, read as blur and mud.
+        /// </summary>
+        private int TexFor(Chunk c, Point3D camera)
+        {
+            double side = Map.CellSize * ChunkCells;
+            double dist = Math.Sqrt(Dist2(c, camera));
+            double perMetre = 333 * Math.Max(1.0 / 32, Math.Min(1, side * 1.5 / Math.Max(1e-6, dist)));
+            int want = (int)Math.Min(1024, Math.Max(64, side * perMetre));
+            int size = 64;
+            while (size < want && size < 1024) size *= 2;
+            return Math.Max(TextureSize >= 64 ? 64 : TextureSize, size);
+        }
 
         private double Dist2(Chunk c, Point3D cam)
         {
@@ -350,7 +377,7 @@ namespace RobotWin.Studio.World
 
         private BitmapSource Bake(Chunk c)
         {
-            int t = TextureSize;
+            int t = c.TexSize > 0 ? c.TexSize : TextureSize;
             var px = new uint[t * t];
             double x0 = Map.VertexX(c.C0), y1 = Map.VertexY(c.R1), w = Map.VertexX(c.C1) - x0, d = y1 - Map.VertexY(c.R0);
 
@@ -377,66 +404,93 @@ namespace RobotWin.Studio.World
                 arrays[k] = Map.LayerWeights(layers[k])!;
             }
 
-            var wgt = new double[layers.Count];
             int size = TerrainTextures.Size;
-            for (int j = 0; j < t; j++)
+            var run = Map.Run;
+            var kinds = new TerrainLayer[layers.Count];
+            for (int k = 0; k < layers.Count; k++) kinds[k] = TerrainLayers.Get(layers[k]);
+            System.Threading.Tasks.Parallel.For(0, t, j =>
             {
+                var wgt = new double[layers.Count];
+                var col3 = new (double R, double G, double B)[layers.Count];
                 double y = y1 - (j + 0.5) / t * d;
-                double v = (y - Map.OriginY) / Map.CellSize;
-                int r = Math.Max(0, Math.Min(Map.Rows - 2, (int)v));
-                double fy = Math.Max(0, Math.Min(1, v - r));
                 for (int i = 0; i < t; i++)
                 {
                     double x = x0 + (i + 0.5) / t * w;
                     double macro = 0.93 + 0.14 * TerrainTextures.BreakupAt(x * 0.37, y * 0.37, 3);
                     double rr = 0, gg = 0, bb = 0;
+                    double moisture = run != null ? run.MoistureAt(x, y) : 0;
                     if (layers.Count == 1)
                     {
-                        uint p = Sample(tex[0], x, y, tile[0], size);
-                        rr = (p >> 16) & 0xFF;
-                        gg = (p >> 8) & 0xFF;
-                        bb = p & 0xFF;
+                        (rr, gg, bb) = Detail(tex[0], x, y, tile[0], size, layers[0]);
+                        if (run != null)
+                        {
+                            double s = WetShade(kinds[0], moisture);
+                            rr *= s;
+                            gg *= s;
+                            bb *= s;
+                        }
                     }
                     else
                     {
-                        double u = (x - Map.OriginX) / Map.CellSize;
-                        int col = Math.Max(0, Math.Min(Map.Columns - 2, (int)u));
-                        double fx = Math.Max(0, Math.Min(1, u - col));
-                        int i00 = Map.Index(col, r), i10 = i00 + 1, i01 = i00 + Map.Columns, i11 = i01 + 1;
+                        // the weights read a little off the pixel, by a fine noise (up to a cell): a border follows the
+                        // noise, not the grid the weights are painted on (sharpened, a grid's diagonal showed as steps)
+                        double warp = Map.CellSize * 0.9;
+                        double wx = x + warp * (TerrainTextures.SmoothBreakupAt(x * 3.1, y * 3.1, 1) * 2 - 1);
+                        double wy = y + warp * (TerrainTextures.SmoothBreakupAt(x * 3.1 + 7.7, y * 3.1 - 4.2, 2) * 2 - 1);
+                        double u = (wx - Map.OriginX) / Map.CellSize, v = (wy - Map.OriginY) / Map.CellSize;
                         double sum = 0;
                         for (int k = 0; k < layers.Count; k++)
                         {
+                            // a one-cell tent around the point: a layer painted cell by cell (a road's edge, 0 or 1) meets the
+                            // next with a rounded border rather than the corners of the cells it was painted on
                             var a = arrays[k];
-                            double wv = (a[i00] * (1 - fx) + a[i10] * fx) * (1 - fy) + (a[i01] * (1 - fx) + a[i11] * fx) * fy;
-                            wv /= 255.0;
-                            // Organic borders: noise sharpens the blend where layers meet.
-                            if (wv > 0 && wv < 1) wv = Math.Min(1, Math.Max(0, wv * (0.45 + 1.1 * TerrainTextures.BreakupAt(x * 2.3, y * 2.3, layers[k]))));
-                            wv = wv * wv * (3 - 2 * wv);
+                            double wv = (Bilinear(a, u - 0.5, v - 0.5) + Bilinear(a, u + 0.5, v - 0.5) + Bilinear(a, u - 0.5, v + 0.5) + Bilinear(a, u + 0.5, v + 0.5)) / (4 * 255.0);
+                            if (wv <= 0.002)
+                            {
+                                wgt[k] = 0;
+                                continue;
+                            }
+
+                            col3[k] = Detail(tex[k], x, y, tile[k], size, layers[k]);
+                            if (run != null)
+                            {
+                                double s = WetShade(kinds[k], moisture);
+                                col3[k] = (col3[k].R * s, col3[k].G * s, col3[k].B * s);
+                            }
+                            if (wv < 0.998)
+                            {
+                                // where layers meet the lighter parts of each (a stone, a gravel grain) come through first:
+                                // a crisp, natural border instead of two textures faded into one another
+                                double luma = (col3[k].R + col3[k].G + col3[k].B) / 765.0;
+                                double grain = 0.45 + 1.1 * TerrainTextures.SmoothBreakupAt(x * 2.3, y * 2.3, layers[k]);
+                                wv = wv * (0.35 + luma) * grain;
+                                wv *= wv;
+                            }
+
                             wgt[k] = wv;
                             sum += wv;
                         }
 
-                        if (sum <= 1e-9)
+                        if (sum <= 1e-12)
                         {
-                            wgt[0] = 1;
-                            sum = 1;
+                            (rr, gg, bb) = Detail(tex[0], x, y, tile[0], size, layers[0]);
                         }
-
-                        for (int k = 0; k < layers.Count; k++)
+                        else
                         {
-                            double f = wgt[k] / sum;
-                            if (f <= 0.002) continue;
-                            uint p = Sample(tex[k], x, y, tile[k], size);
-                            rr += f * ((p >> 16) & 0xFF);
-                            gg += f * ((p >> 8) & 0xFF);
-                            bb += f * (p & 0xFF);
+                            for (int k = 0; k < layers.Count; k++)
+                            {
+                                double f = wgt[k] / sum;
+                                if (f <= 0.002) continue;
+                                rr += f * col3[k].R;
+                                gg += f * col3[k].G;
+                                bb += f * col3[k].B;
+                            }
                         }
                     }
 
-                    if (Map.Run is { } run) macro *= WetShade(run, x, y);   // [e-toprak] wet soil is darker
                     px[j * t + i] = 0xFF000000u | (uint)Clamp(rr * macro) << 16 | (uint)Clamp(gg * macro) << 8 | Clamp(bb * macro);
                 }
-            }
+            });
 
             var bmp = BitmapSource.Create(t, t, 96, 96, PixelFormats.Bgr32, null, px, t * 4);
             bmp.Freeze();
@@ -449,22 +503,54 @@ namespace RobotWin.Studio.World
         /// [e-toprak] Water darkens soil: its reflectance falls with its saturation (1 − 0.45·S), drawn against the layer's own
         /// moisture, so a layer as painted looks as its texture and only what the run wetted or dried changes.
         /// </summary>
-        private double WetShade(RobotTwin.CoreSim.Mechanics.TerrainRun run, double x, double y)
+        private static double WetShade(TerrainLayer layer, double moisture)
         {
-            int c = (int)Math.Round((x - Map.OriginX) / Map.CellSize), r = (int)Math.Round((y - Map.OriginY) / Map.CellSize);
-            int i = Map.Index(Math.Max(0, Math.Min(Map.Columns - 1, c)), Math.Max(0, Math.Min(Map.Rows - 1, r)));
-            if (run.LayerOf(i) is not { } layer) return 1;
-            double s = layer.Saturation(run.MoistureAt(x, y)), s0 = layer.Saturation(layer.Moisture);
+            // [dunya-duzenleme] each layer by its own wetness, blended as the layers are: the nearest vertex's layer alone
+            // made the shade jump a cell wide where two layers met (light steps along a road's edge)
+            if (layer.Soil == null) return 1;   // rock, asphalt, tiles: water does not soak in
+            double s = layer.Saturation(moisture), s0 = layer.Saturation(layer.Moisture);
             return (1 - 0.45 * s) / (1 - 0.45 * s0);
         }
 
-        private static uint Sample(uint[] tex, double x, double y, double tileMeters, int size)
+        /// <summary>A layer's weight (0…255) at grid point (u, v), bilinear, clamped to the grid.</summary>
+        private double Bilinear(byte[] a, double u, double v)
+        {
+            int col = Math.Max(0, Math.Min(Map.Columns - 2, (int)Math.Floor(u)));
+            int r = Math.Max(0, Math.Min(Map.Rows - 2, (int)Math.Floor(v)));
+            double fx = Math.Max(0, Math.Min(1, u - col)), fy = Math.Max(0, Math.Min(1, v - r));
+            int i00 = Map.Index(col, r), i10 = i00 + 1, i01 = i00 + Map.Columns, i11 = i01 + 1;
+            return (a[i00] * (1 - fx) + a[i10] * fx) * (1 - fy) + (a[i01] * (1 - fx) + a[i11] * fx) * fy;
+        }
+
+        /// <summary>The layer's texture at (x, y), bilinear (the nearest pixel shimmered and blocked at a slant).</summary>
+        private static (double R, double G, double B) Sample(uint[] tex, double x, double y, double tileMeters, int size)
         {
             double u = x / tileMeters, v = -y / tileMeters;
-            int i = (int)Math.Floor((u - Math.Floor(u)) * size), j = (int)Math.Floor((v - Math.Floor(v)) * size);
-            if (i >= size) i = size - 1;
-            if (j >= size) j = size - 1;
-            return tex[j * size + i];
+            u = (u - Math.Floor(u)) * size - 0.5;
+            v = (v - Math.Floor(v)) * size - 0.5;
+            int i0 = (int)Math.Floor(u), j0 = (int)Math.Floor(v);
+            double fu = u - i0, fv = v - j0;
+            int i1 = (i0 + 1) & (size - 1), j1 = (j0 + 1) & (size - 1);
+            i0 &= size - 1;
+            j0 &= size - 1;
+            uint a = tex[j0 * size + i0], b = tex[j0 * size + i1], c = tex[j1 * size + i0], e = tex[j1 * size + i1];
+            double w00 = (1 - fu) * (1 - fv), w10 = fu * (1 - fv), w01 = (1 - fu) * fv, w11 = fu * fv;
+            double R(uint p) => (p >> 16) & 0xFF;
+            double G(uint p) => (p >> 8) & 0xFF;
+            double B(uint p) => p & 0xFF;
+            return (R(a) * w00 + R(b) * w10 + R(c) * w01 + R(e) * w11, G(a) * w00 + G(b) * w10 + G(c) * w01 + G(e) * w11, B(a) * w00 + B(b) * w10 + B(c) * w01 + B(e) * w11);
+        }
+
+        /// <summary>
+        /// [dunya-duzenleme] The layer's colour at (x, y): its texture, and the same texture turned and 2.7 times larger mixed
+        /// in by a slow noise, so the tile's repeat does not show as a grid across a field.
+        /// </summary>
+        private static (double R, double G, double B) Detail(uint[] tex, double x, double y, double tileMeters, int size, int layer)
+        {
+            var a = Sample(tex, x, y, tileMeters, size);
+            var b = Sample(tex, y * 0.8 + 13.1, -x * 0.8 + 7.3, tileMeters * 2.7, size);
+            double m = 0.18 + 0.24 * TerrainTextures.BreakupAt(x * 0.45 + 3.7, y * 0.45 - 1.9, layer + 5);
+            return (a.R + (b.R - a.R) * m, a.G + (b.G - a.G) * m, a.B + (b.B - a.B) * m);
         }
     }
 }

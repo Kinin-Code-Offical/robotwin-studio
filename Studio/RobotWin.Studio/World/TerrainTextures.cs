@@ -311,6 +311,25 @@ namespace RobotWin.Studio.World
             return t;
         }
 
+        /// <summary>
+        /// [dunya-duzenleme] The breakup noise smooth through its table's cells (Hermite, not bilinear) and read along turned
+        /// axes: sharpened into a layer's border, the bilinear one's cells showed as square steps along the grid.
+        /// </summary>
+        public static double SmoothBreakupAt(double x, double y, int channel)
+        {
+            const int n = 64;
+            double rx = 0.8 * x + 0.6 * y, ry = -0.6 * x + 0.8 * y;
+            double fx = rx / 4.0 * n, fy = ry / 4.0 * n;
+            int xi = (int)Math.Floor(fx), yi = (int)Math.Floor(fy);
+            double tx = fx - xi, ty = fy - yi;
+            tx = tx * tx * (3 - 2 * tx);
+            ty = ty * ty * (3 - 2 * ty);
+            int x0 = Wrap(xi, n), x1 = Wrap(xi + 1, n), y0 = Wrap(yi, n), y1 = Wrap(yi + 1, n);
+            int b = (channel & 3) * n * n;
+            double a = Breakup[b + y0 * n + x0], c = Breakup[b + y0 * n + x1], d = Breakup[b + y1 * n + x0], e = Breakup[b + y1 * n + x1];
+            return a + (c - a) * tx + (d - a) * ty + (a - c - d + e) * tx * ty;
+        }
+
         /// <summary>Breakup noise at world (x, y) for a channel (0…3), period 4 m, bilinear.</summary>
         public static double BreakupAt(double x, double y, int channel)
         {

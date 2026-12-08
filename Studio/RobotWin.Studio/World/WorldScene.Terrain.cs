@@ -425,6 +425,98 @@ namespace RobotWin.Studio.World
         private static readonly Material BrushInner = new EmissiveMaterial(new SolidColorBrush(Color.FromRgb(0x3A, 0x55, 0x99)));
         private static readonly Material RoadMat = new EmissiveMaterial(new SolidColorBrush(Color.FromRgb(0xF2, 0xB8, 0x3B)));
 
+        // [dunya-duzenleme] the brush's footprint: the ground's own height points under it, each a small square as large as the
+        // brush works there; raising blue, lowering orange, smoothing white, painting in the layer's colour
+        private static readonly Color RaiseTint = Color.FromRgb(0x6E, 0x9B, 0xFF), LowerTint = Color.FromRgb(0xFF, 0x9A, 0x4A), SmoothTint = Color.FromRgb(0xE6, 0xE8, 0xEE);
+        private const int FootprintMaxPoints = 2400;
+
+        /// <summary>The tint the footprint takes for the tool in use (Shift inverts raise and lower, as the stroke does).</summary>
+        private Color FootprintTint()
+        {
+            bool invert = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+            switch (TerrainTool)
+            {
+                case TerrainTool.Lower: return invert ? RaiseTint : LowerTint;
+                case TerrainTool.Raise:
+                case TerrainTool.Noise: return invert ? LowerTint : RaiseTint;
+                case TerrainTool.Smooth:
+                case TerrainTool.Erode: return SmoothTint;
+                case TerrainTool.Paint:
+                    uint c = TerrainLayers.Get(Brush.Layer).ColorArgb;
+                    return Color.FromRgb((byte)(c >> 16), (byte)(c >> 8), (byte)c);
+                default: return RaiseTint;
+            }
+        }
+
+        /// <summary>
+        /// The height points of the ground inside the brush, a small flat square on each (every k-th when there are more than
+        /// <see cref="FootprintMaxPoints"/>), its size the brush's weight there: the shape of the ground under the brush, how
+        /// fine its grid is and where the brush bites.
+        /// </summary>
+        private void AddFootprint(Model3DGroup g, TerrainMap map, double cx, double cy, double lift)
+        {
+            double radius = Brush.Radius;
+            int c0 = Math.Max(0, (int)Math.Floor((cx - radius - map.OriginX) / map.CellSize)), c1 = Math.Min(map.Columns - 1, (int)Math.Ceiling((cx + radius - map.OriginX) / map.CellSize));
+            int r0 = Math.Max(0, (int)Math.Floor((cy - radius - map.OriginY) / map.CellSize)), r1 = Math.Min(map.Rows - 1, (int)Math.Ceiling((cy + radius - map.OriginY) / map.CellSize));
+            if (c1 < c0 || r1 < r0) return;
+            double inside = Math.PI * radius * radius / (map.CellSize * map.CellSize);
+            int step = Math.Max(1, (int)Math.Ceiling(Math.Sqrt(inside / FootprintMaxPoints)));
+            double spacing = map.CellSize * step;
+            // a square stays visible from afar and never covers its neighbours
+            double full = Math.Max(_distance * 0.0022, Math.Min(spacing * 0.42, _distance * 0.012));
+            var mesh = new MeshGeometry3D();
+            for (int r = r0 - r0 % step; r <= r1; r += step)
+            {
+                for (int c = c0 - c0 % step; c <= c1; c += step)
+                {
+                    double x = map.VertexX(c), y = map.VertexY(r);
+                    double w = TerrainSculpt.Falloff(Math.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)), radius, Brush.Hardness);
+                    if (w < 0.03) continue;
+                    double h = map.VertexHeight(c, r) + lift, s = full * (0.35 + 0.65 * w);
+                    int i = mesh.Positions.Count;
+                    mesh.Positions.Add(new Point3D(x - s, y - s, h));
+                    mesh.Positions.Add(new Point3D(x + s, y - s, h));
+                    mesh.Positions.Add(new Point3D(x + s, y + s, h));
+                    mesh.Positions.Add(new Point3D(x - s, y + s, h));
+                    mesh.TriangleIndices.Add(i);
+                    mesh.TriangleIndices.Add(i + 1);
+                    mesh.TriangleIndices.Add(i + 2);
+                    mesh.TriangleIndices.Add(i);
+                    mesh.TriangleIndices.Add(i + 2);
+                    mesh.TriangleIndices.Add(i + 3);
+                }
+            }
+
+            if (mesh.Positions.Count == 0) return;
+            mesh.Freeze();
+            var mat = new EmissiveMaterial(new SolidColorBrush(FootprintTint()));
+            mat.Freeze();
+            g.Children.Add(new GeometryModel3D(mesh, mat) { BackMaterial = mat });
+        }
+
+        /// <summary>Flatten and Set height: the height they pull to, a disc the brush's size standing over the ground there.</summary>
+        private void AddTargetDisc(Model3DGroup g, double cx, double cy)
+        {
+            double z = TerrainTool == TerrainTool.SetHeight ? Brush.TargetHeight : _stroking ? _strokeTarget : GroundZAt(cx, cy);
+            var mesh = new MeshGeometry3D();
+            mesh.Positions.Add(new Point3D(cx, cy, z));
+            const int n = 48;
+            for (int i = 0; i <= n; i++)
+            {
+                double a = 2 * Math.PI * i / n;
+                mesh.Positions.Add(new Point3D(cx + Brush.Radius * Math.Cos(a), cy + Brush.Radius * Math.Sin(a), z));
+                if (i == 0) continue;
+                mesh.TriangleIndices.Add(0);
+                mesh.TriangleIndices.Add(i);
+                mesh.TriangleIndices.Add(i + 1);
+            }
+
+            mesh.Freeze();
+            var mat = new EmissiveMaterial(new SolidColorBrush(Color.FromArgb(0x48, 0x6E, 0x9B, 0xFF)));
+            mat.Freeze();
+            g.Children.Add(new GeometryModel3D(mesh, mat) { BackMaterial = mat });
+        }
+
         private void UpdateTerrainOverlay()
         {
             var map = World?.Terrain;
@@ -492,6 +584,8 @@ namespace RobotWin.Studio.World
                 {
                     Ring(c.X, c.Y, Brush.Radius, BrushOuter);
                     if (Brush.Hardness > 0.02 && Brush.Hardness < 0.98) Ring(c.X, c.Y, Brush.Radius * Brush.Hardness, BrushInner);
+                    if (map != null && TerrainTool != TerrainTool.Ramp) AddFootprint(g, map, c.X, c.Y, lift);   // [dunya-duzenleme]
+                    if (TerrainTool is TerrainTool.Flatten or TerrainTool.SetHeight) AddTargetDisc(g, c.X, c.Y);
                 }
 
                 if (_rampStart is { } a0)
