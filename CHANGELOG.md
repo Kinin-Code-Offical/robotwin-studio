@@ -7,14 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.14.4] - 2026-12-08 (Early access)
-
 ### Fixed
 
 - **The API's numbers keep all their digits:** every number the API returned was rounded to 9 decimals, so a 0.04 µL/s flow (4e-11 m³/s) read 0; numbers now travel at full double precision, as the shortest text that reads back as the same number (`ApiPrecisionTests`).
 - **A friction of 0 is frictionless:** a friction pair's static or kinetic friction of 0, and a floor friction of 0, fell back to the material table, so a frictionless 20° incline slid at 0.59 m/s² instead of g·sin θ = 3.35; a value left out still keeps the table's, and the inspector shows the table's value until one is typed.
 - **A torque alone turns the part:** a constant torque on a part without a constant force (as an agent sets it through the API) was skipped and the part did not turn; the push and the twist now act each on its own.
 - **An invalid state stops the run:** a step that left a body's position, turn or speed not a finite number (NaN or infinite) carried on and spread through the contacts and joints; now every body goes back where the last good step left it and the run stops, naming the body, what of it went wrong, the deepest contact and the most open joint (`invalid_state`: an event, the API step's error, a failed experiment run that `experiment.regression` turns into a test; in the app the run pauses with it in Problems) (`InvalidStateTests`).
+
+## [0.14.4] - 2026-12-08 (Early access)
+
+### Fixed
+
 - **Smooth panning and orbiting:** the World view, the Part editor and the PCB's 3D view moved the camera on every mouse event; a busy frame let the events pile up and the next took two frames' worth, so the view stood still and jumped while the frame rate stayed high. The camera now moves once a frame, to where the pointer is when the frame is drawn: in the bench's sweep the frame-to-frame speed spread fell from 42–62 % to 11–16 % and the frames that did not move from 7–17 % to none (ps5-plane, arazi-parkuru, mini-drone). A pan while the camera follows a running part moves the view off the part and it stays there; it was pulled back every frame.
 
 ## [0.14.3] - 2026-12-08 (Early access)
