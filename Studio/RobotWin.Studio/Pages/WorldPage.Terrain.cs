@@ -53,6 +53,7 @@ namespace RobotWin.Studio.Pages
             {
                 if (_terrainMode) RefreshTerrainPanel();
             };
+            WireLightHandles();   // [isik] Pages/WorldPage.Light.cs
         }
 
         private static readonly (TerrainTool Tool, string Key)[] ToolKeys =

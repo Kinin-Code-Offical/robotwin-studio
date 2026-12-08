@@ -16,6 +16,7 @@ namespace RobotWin.Studio.World
         /// </summary>
         private void AppendLightGizmo()
         {
+            CollectSunHandle();   // [isik] World/WorldScene.LightHandles.cs
             if (World == null || Selected == null || SelectedAll.Count != 1 || !_items.TryGetValue(Selected, out var it)) return;
             var o = it.Object;
             if (!WorldComponents.Has(o, WorldLights.LightKey)) return;
@@ -41,17 +42,23 @@ namespace RobotWin.Studio.World
                     axis.Normalize();
                     double drop = at.Z - GroundZAt(at.X, at.Y);
                     double toGround = axis.Z < -0.05 && drop > 0 ? drop / -axis.Z : double.PositiveInfinity;
-                    void Cone(List<(Point3D, Point3D)> into, double half)
+                    (double R, double Z) Cone(List<(Point3D, Point3D)> into, double half)
                     {
                         double len = Math.Min(reach, toGround / Math.Cos(half));
                         double r = len * Math.Sin(half), z = -len * Math.Cos(half);
                         Circle(into, a => new Point3D(r * Math.Cos(a), r * Math.Sin(a), z));
                         for (int k = 0; k < 4; k++) into.Add((origin, new Point3D(r * Math.Cos(k * Math.PI / 2), r * Math.Sin(k * Math.PI / 2), z)));
+                        return (r, z);
                     }
 
-                    double halfOuter = l.Angle / 2 * Math.PI / 180;
-                    Cone(outer, halfOuter);
-                    if (l.Inner > 0 && l.Inner < 100) Cone(inner, halfOuter * l.Inner / 100);
+                    double halfOuter = l.Angle / 2 * Math.PI / 180, halfInner = halfOuter * l.Inner / 100;
+                    var rim = Cone(outer, halfOuter);
+                    if (l.Inner > 0 && l.Inner < 100) Cone(inner, halfInner);
+                    // [isik] its handles: the reach at the axis's end when it ends in the air (on the ground the card sets it), the cone and its core by their rims
+                    double innerLen = Math.Min(reach, toGround / Math.Cos(halfInner));
+                    if (reach < toGround) _lightHandles.Add((m.Transform(new Point3D(0, 0, -reach)), LightHandle.SpotReach));   // its reach ends in the air
+                    _lightHandles.Add((m.Transform(new Point3D(rim.R, 0, rim.Z)), LightHandle.SpotAngle));
+                    _lightHandles.Add((m.Transform(new Point3D(0, innerLen * Math.Sin(halfInner), -innerLen * Math.Cos(halfInner))), LightHandle.SpotInner));
                     break;
                 }
 
@@ -59,6 +66,7 @@ namespace RobotWin.Studio.World
                 {
                     double r = l.Range;
                     if (r <= 0) break;
+                    _lightHandles.Add((m.Transform(new Point3D(r, 0, 0)), LightHandle.PointReach));   // [isik] its reach, dragged
                     Circle(outer, a => new Point3D(r * Math.Cos(a), r * Math.Sin(a), 0));
                     Circle(outer, a => new Point3D(r * Math.Cos(a), 0, r * Math.Sin(a)));
                     Circle(outer, a => new Point3D(0, r * Math.Cos(a), r * Math.Sin(a)));

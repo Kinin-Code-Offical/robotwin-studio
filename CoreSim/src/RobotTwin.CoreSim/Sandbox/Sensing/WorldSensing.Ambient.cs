@@ -210,6 +210,9 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             /// <summary>Lux on the face per lumen of each world light (its beam, its shadows, the bounce off what it lights).</summary>
             public double[] PerLumen = Array.Empty<double>();
 
+            /// <summary>[isik] Lux on the face per lux of the sun: its beam, its shadow, the bounce off what it lights.</summary>
+            public double Sun;
+
             /// <summary>The CdS cell's photoconductive state (lux^γ), lagging the light; −1 before the first look.</summary>
             public double State = -1;
 
@@ -229,7 +232,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
 
         private double Illuminance(LdrUnit l)
         {
-            double lux = RoomLux * l.Room;
+            double lux = RoomLux * l.Room + Environment.SunLux * l.Sun;   // [isik] the sun
             for (int i = 0; i < l.PerLumen.Length && i < _emitters.Count; i++)
                 if (l.PerLumen[i] > 0)
                     lux += l.PerLumen[i] * _emitters[i].Emitter.Flux;
@@ -286,6 +289,9 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             var (t, b) = Frame(n);
             double room = 0;
             var bounce = new double[_emitters.Count];
+            // [isik] the sun: straight onto the face where nothing shades it, and off the floor and the parts it lights
+            Vec3? toSun = Environment.SunLux > 0 ? Environment.ToSun() : null;
+            double sun = toSun is { } ts0 ? SunOn(face, n, ts0, self) : 0, sunBounce = 0;
             foreach (var h in Hemisphere)
             {
                 var dir = t * h.X + b * h.Y + n * h.Z;
@@ -293,16 +299,19 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                 if (!s.Hit)
                 {
                     room += dir.Z > 0 ? 1 : Environment.FloorReflectance;
+                    if (dir.Z <= 0 && toSun is { } tf) sunBounce += Environment.FloorReflectance * Math.Max(0, tf.Z);   // open floor far off
                     continue;
                 }
 
                 room += s.Reflectance * RoomOn(s.Point, s.Normal);
+                if (toSun is { } ts) sunBounce += s.Reflectance * SunOn(s.Point + s.Normal * 1e-3, s.Normal, ts, null);
                 for (int i = 0; i < _emitters.Count; i++)
                     if (!string.Equals(s.ObjectId, _emitters[i].Object.Id, StringComparison.OrdinalIgnoreCase))   // a light's own body is not lit by it
                         bounce[i] += s.Reflectance * Beam(_emitters[i], s.Point + s.Normal * 1e-3, s.Normal, null);
             }
 
             l.Room = room / Hemisphere.Length;
+            l.Sun = sun + sunBounce / Hemisphere.Length;
             for (int i = 0; i < _emitters.Count; i++) l.PerLumen[i] += bounce[i] / Hemisphere.Length;
             l.Looked = true;
         }
@@ -322,6 +331,15 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             }
 
             return sum / SmallHemisphere.Length;
+        }
+
+        /// <summary>[isik] The sun's share on a surface (point, normal): its cosine, where nothing stands between it and the sun.</summary>
+        private double SunOn(Vec3 p, Vec3 n, Vec3 toSun, string? receiver)
+        {
+            double cos = n.Dot(toSun);
+            if (cos <= 0) return 0;
+            var s = Trace(p, toSun, 100, b => !string.Equals(ObjectIdOf(b), receiver, StringComparison.OrdinalIgnoreCase));
+            return s.Hit ? 0 : cos;
         }
 
         /// <summary>Lux per lumen a world light sends onto a surface (point, normal) where nothing stands between them.</summary>

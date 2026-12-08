@@ -129,7 +129,7 @@ namespace RobotWin.Studio.World
                 WorldObjectKind.Empty => BuildEmpty(),   // [empty]
                 _ => BuildBody(o)
             };
-            if (RobotTwin.CoreSim.Sandbox.WorldComponents.Has(o, RobotTwin.CoreSim.Sandbox.Sensing.WorldLights.LightKey)) LightModels.AddTo(model, o);   // [isik] World/LightModels.cs
+            if (RobotTwin.CoreSim.Sandbox.WorldComponents.Has(o, RobotTwin.CoreSim.Sandbox.Sensing.WorldLights.LightKey)) LightModels.AddTo(model, o, world.Exposure);   // [isik] World/LightModels.cs
             if (model.Bounds.IsEmpty) model.Bounds = model.Body.Bounds;
             if (o.Kind is WorldObjectKind.Body or WorldObjectKind.Model)
                 SurfaceLook.Apply(model.Body, o, ParseColor(o.Color, MaterialColor(o.Material)), model.Heat);   // [surface] World/SurfaceLook.cs

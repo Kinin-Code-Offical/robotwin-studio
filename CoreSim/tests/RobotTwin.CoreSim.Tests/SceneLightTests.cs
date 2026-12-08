@@ -149,6 +149,53 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
+        public void TheSunLightsAnUpturnedSensorByItsCosineAndABoardShadesIt()
+        {
+            // [isik] the environment's sun: 50 000 lx from 60° up; the room dark so only the sun is read
+            WorldDocument Sunny(bool roof)
+            {
+                var w = new WorldDocument { RoomLight = 0 };
+                w.Environment.Sensing = new SensingEnvironment { SunLux = 50000, LightElevationDeg = 60, LightAzimuthDeg = 30 };
+                if (roof)
+                {
+                    var r = w.AddBody("box", 0.4, 0.4, 0.01, new WorldPose { Z = 0.2 });
+                    r.IsStatic = true;
+                }
+
+                return w;
+            }
+
+            var open = Sunny(false);
+            double lux = LuxOnLdr(open, open.AddComponent(Lib, "ldr", new WorldPose()));
+            double direct = 50000 * Math.Sin(60 * Math.PI / 180);
+            _out.WriteLine($"sun 50 000 lx at 60°: {lux:F0} lx (its cosine {direct:F0} lx)");
+            Assert.InRange(lux, 0.97 * direct, 1.15 * direct);
+
+            var shaded = Sunny(true);
+            double under = LuxOnLdr(shaded, shaded.AddComponent(Lib, "ldr", new WorldPose()));
+            _out.WriteLine($"under a 40 cm board: {under:F0} lx");
+            Assert.True(under < 0.25 * lux, "the board's shadow");
+
+            var none = new WorldDocument { RoomLight = 0 };
+            none.Environment.Sensing = new SensingEnvironment();   // no sun by default: the room alone, as before
+            Assert.True(LuxOnLdr(none, none.AddComponent(Lib, "ldr", new WorldPose())) < 1);
+        }
+
+        [Fact]
+        public void TheApiDescribesTheSunAndTheExposure()
+        {
+            using var s = new ApiSession();
+            System.Text.Json.Nodes.JsonObject Call(string method, string json) =>
+                System.Text.Json.Nodes.JsonNode.Parse(s.Handle("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + method + "\",\"params\":" + json + "}")!)!.AsObject();
+            Assert.Null(Call("world.load", "{\"example\":\"empty\"}")["error"]);
+            var light = Call("world.describe", "{}")["result"]!["environment"]!["light"]!;
+            Assert.Equal(SensingEnvironment.DefaultElevationDeg, (double)light["sun_elevation_deg"]!, 6);
+            Assert.Equal(SensingEnvironment.DefaultAzimuthDeg, (double)light["sun_azimuth_deg"]!, 6);
+            Assert.Equal(0, (double)light["sun_lux"]!, 6);
+            Assert.Null(light["exposure_ev100"]);
+        }
+
+        [Fact]
         public void AWarmBulbIsRedderThanDaylight()
         {
             var bulb = WorldLights.Kelvin(2700);

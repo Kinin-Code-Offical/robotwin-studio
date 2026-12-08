@@ -90,7 +90,7 @@ Arazi parkuru, Arazi sekmesi açık (`--snapshot … --fault arazi-parkuru+arazi
 3. Katman ızgarası ve doku kalitesi.
 4. Boyut ayarları, tek zemin, Genişlet; bölmelerle büyük arazi.
 5. Kenar eteği, ufuk ve gök.
-6. Işık nesneleri ve ayarları; seçili ışığın menzili, konisi ve yönü görünümde çizgiyle; `world.describe` ışıkları listeler. Menzil ve açının görünümde sürüklenmesi, güneşin ışık nesnesi olması ve pozlama sonraki sürümde: bugünkü sahnelerin görünüşü ortamın ışığına (%) bağlı, pozlama onu fiziksel birime taşıyınca birlikte gelir.
+6. Işık nesneleri ve ayarları; seçili ışığın menzili, konisi ve yönü görünümde çizgiyle, menzil, koni ve iç koni küçük karelerle sürüklenir; `world.describe` ışıkları listeler. Güneş ortamın kendi yönlü ışığıdır: sahne ağacında seçilince görünümde bir kareyle gökte sürüklenir, kendi aydınlığı (lx) ışık sensörlerine girer, görünüm onu sensörlerin kullandığı yönden çizer (önceden ayardan bağımsız sabit bir ışıktı). Pozlama (EV100) dünyanın ayarıdır: açıkken oda, güneş, sahne ışıkları ve LED'ler tek bir kameranın pozlamasıyla çizilir; kapalıyken bugünkü gibi her ışık kendi ölçeğinde.
 7. Yeni şekillendirme araçları (Teras, Sıkıştır, Sürükle), fırça şekilleri ve dönüşü; Aşındır katmanın kendi durma açısıyla. Fırçanın aralığı ve rastgeleliği yok: araçlar sürekli etki eder (saniye başına), damga basmaz.
 
 Her adım kendi testleriyle (çekirdekte araç ve boyut; uygulamada çekim modlarıyla görsel denetim) ve uygulama ile ekransız

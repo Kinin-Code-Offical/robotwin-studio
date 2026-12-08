@@ -19,6 +19,29 @@ namespace RobotWin.Studio.Pages
             (SceneKind.Point, "Nokta"), (SceneKind.Spot, "Spot"), (SceneKind.Directional, "Yönlü"), (SceneKind.Area, "Alan")
         };
 
+        /// <summary>[isik] The view's light handles (World/WorldScene.LightHandles.cs) as edits: the sun's direction, a light's reach and cone.</summary>
+        private void WireLightHandles()
+        {
+            Scene.SunDragged += (el, az, done) =>
+            {
+                var world = World;
+                if (world == null) return;
+                if (!done) return;   // the handle and the view's light follow it as it moves
+
+                Edit("Güneşin yönü değişti", () =>
+                {
+                    var se = world.Environment.Sensing ??= new SensingEnvironment { FloorReflectance = 0.3, FloorGloss = 0.02 };
+                    se.LightElevationDeg = el;
+                    se.LightAzimuthDeg = az;
+                });
+            };
+            Scene.LightHandleCommitted += (id, key, value) =>
+            {
+                if (World?.Find(id) is not { } o) return;
+                Edit(key == WorldLights.RangeKey ? "Işık menzili değişti" : "Işık konisi değişti", () => o.Parameters[key] = WorldLights.Text(value));
+            };
+        }
+
         private void LightSection(WorldObject o)
         {
             const string key = WorldLights.LightKey;

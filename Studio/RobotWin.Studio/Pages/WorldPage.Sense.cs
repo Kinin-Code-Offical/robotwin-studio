@@ -823,6 +823,9 @@ namespace RobotWin.Studio.Pages
                 BuildInspector();
             }
 
+            // [isik] "…:gunes": the sun's row picked (its card, its arrow and the handle it is dragged by)
+            if (_snapshotModes.Contains("gunes") && World != null) PickEnvironment("light");
+
             // [parca-gorsel] "…:mekanik" / "…:parcalar": the palette's Mekanik or Parçalar tab, its pictures drawn
             if (_snapshotModes.Contains("mekanik") || _snapshotModes.Contains("parcalar"))
             {

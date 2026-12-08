@@ -96,7 +96,9 @@ namespace RobotWin.Studio.World
             // [terrain] a stroke whose button-up never comes ends (World/WorldScene.Terrain.cs); the scene's own capture only
             LostMouseCapture += (_, e) =>
             {
-                if (ReferenceEquals(e.OriginalSource, this)) EndStrokeOnLostCapture();
+                if (!ReferenceEquals(e.OriginalSource, this)) return;
+                EndStrokeOnLostCapture();
+                if (_handleDrag != LightHandle.None) EndLightHandle(false);   // [isik] a handle's drag put back
             };
             _hint.Foreground = new SolidColorBrush(Color.FromRgb(0x8E, 0x8E, 0x97));   // TextMuted: 5.9:1 on the canvas
             _hint.FontSize = 12;
@@ -287,6 +289,8 @@ namespace RobotWin.Studio.World
             if (o.DesignId != null && World?.FindDesign(o.DesignId) is { } design)
                 b.Append("|d").Append(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(design)).Append(':').Append(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(design.Package));
             b.Append("|L").Append(Library == null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(Library));
+            if (RobotTwin.CoreSim.Sandbox.WorldComponents.Has(o, RobotTwin.CoreSim.Sandbox.Sensing.WorldLights.LightKey))
+                b.Append("|ev").Append(World?.Exposure?.ToString("R", System.Globalization.CultureInfo.InvariantCulture));   // [isik] drawn through the exposure
             return b.ToString();
         }
 
@@ -1001,9 +1005,18 @@ namespace RobotWin.Studio.World
         private void BuildEnvironment()
         {
             var g = new Model3DGroup();
-            g.Children.Add(new AmbientLight(Color.FromRgb(0x58, 0x58, 0x60)));
-            g.Children.Add(new DirectionalLight(Color.FromRgb(0xE6, 0xE2, 0xDA), new Vector3D(-0.45, 0.6, -1)));
-            g.Children.Add(new DirectionalLight(Color.FromRgb(0x48, 0x4C, 0x58), new Vector3D(0.6, -0.4, -0.3)));
+            // [isik] the sun from where the world sets it (its sensors take it from there too; the view drew a fixed light
+            // from 53° · 307° whatever was set), the sky's fill low from the other side, the room's ambient
+            var sky = World?.Environment.Sensing ?? new RobotTwin.CoreSim.Sandbox.Sensing.SensingEnvironment();
+            var toSun = sky.ToSun();
+            double fillAz = (sky.LightAzimuthDeg + 180) * Math.PI / 180, fillEl = 25 * Math.PI / 180;
+            _ambientLight = new AmbientLight(AmbientBase);
+            _sunLight = new DirectionalLight(KeyBase, new Vector3D(-toSun.X, -toSun.Y, -toSun.Z));
+            _fillLight = new DirectionalLight(FillBase, new Vector3D(-Math.Cos(fillEl) * Math.Cos(fillAz), -Math.Cos(fillEl) * Math.Sin(fillAz), -Math.Sin(fillEl)));
+            g.Children.Add(_ambientLight);
+            g.Children.Add(_sunLight);
+            g.Children.Add(_fillLight);
+            ApplyRoomLight();
             var env = World?.Environment;
             double w = env?.Width ?? 4, d = env?.Depth ?? 3;
             var ground = new MeshGeometry3D

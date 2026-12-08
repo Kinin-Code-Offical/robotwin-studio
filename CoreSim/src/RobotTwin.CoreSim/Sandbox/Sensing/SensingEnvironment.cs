@@ -167,10 +167,29 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         /// </summary>
         public double AmbientIr { get; set; } = 0.0;
 
-        /// <summary>Direction the strongest light comes from (degrees): elevation above the floor and azimuth from +X.</summary>
-        public double LightElevationDeg { get; set; } = 60;
+        /// <summary>
+        /// Direction the sun (the strongest light) comes from (degrees): elevation above the floor and azimuth from +X. The view
+        /// lights the world from there too ([isik]: before, it drew a fixed light from 53° · 307° whatever was set).
+        /// </summary>
+        public double LightElevationDeg { get; set; } = DefaultElevationDeg;
 
-        public double LightAzimuthDeg { get; set; } = 135;
+        public double LightAzimuthDeg { get; set; } = DefaultAzimuthDeg;
+
+        /// <summary>[isik] Where the sun stands unless set: high on the right in front of the default camera.</summary>
+        public const double DefaultElevationDeg = 53, DefaultAzimuthDeg = 307;
+
+        /// <summary>
+        /// [isik] The sun's direct illuminance on a face turned to it (lx): 100 000 a clear noon, 20 000 hazy, 0 indoors (the
+        /// default: the room light alone). Light sensors receive it by its cosine where nothing shades them, and off what it lights.
+        /// </summary>
+        public double SunLux { get; set; }
+
+        /// <summary>[isik] The unit vector towards the sun.</summary>
+        public Mechanics.Vec3 ToSun()
+        {
+            double el = LightElevationDeg * Math.PI / 180, az = LightAzimuthDeg * Math.PI / 180;
+            return new Mechanics.Vec3(Math.Cos(el) * Math.Cos(az), Math.Cos(el) * Math.Sin(az), Math.Sin(el));
+        }
 
         /// <summary>Floor IR diffuse reflectance (white laminate ≈ 0.85, light wood 0.6, grey concrete 0.35).</summary>
         public double FloorReflectance { get; set; } = 0.85;

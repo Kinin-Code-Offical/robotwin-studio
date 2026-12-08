@@ -30,7 +30,8 @@ namespace RobotWin.Studio.Pages
             var wind = world.Sdk.Wind;
             var rows = new List<(string Key, Kind Kind, string Title, string Note)>
             {
-                ("light", Kind.Light, Lang.T("Işık"), string.Format(CultureInfo.CurrentCulture, "{0:0}° · {1:0}° · %{2:0}", se?.LightElevationDeg ?? 60, se?.LightAzimuthDeg ?? 135, world.RoomLight * 100)),
+                ("light", Kind.Light, Lang.T("Güneş"), string.Format(CultureInfo.CurrentCulture, "{0:0}° · {1:0}° · %{2:0}",
+                    se?.LightElevationDeg ?? SensingEnvironment.DefaultElevationDeg, se?.LightAzimuthDeg ?? SensingEnvironment.DefaultAzimuthDeg, world.RoomLight * 100)),
             };
             if (wind.Speed > 0 || Math.Abs(wind.Vertical) > 0)
                 rows.Add(("wind", Kind.Wind, Lang.T("Rüzgâr"), string.Format(CultureInfo.CurrentCulture, "{0:0.##} m/s · {1:0}°", wind.Speed, wind.DirectionDeg)));
@@ -67,6 +68,15 @@ namespace RobotWin.Studio.Pages
             if (_envPick == null) return;
             _envPick = null;
             Scene.ShowDirection(null, Colors.Transparent);
+            Scene.SunHandle = null;
+        }
+
+        /// <summary>[isik] The exposure a camera would take of the world: its brightest light (the room's or the sun's) at full white.</summary>
+        private static double SuggestedExposure(WorldDocument world)
+        {
+            var se = world.Environment.Sensing ?? new SensingEnvironment();
+            double lux = Math.Max(1, Math.Max(se.AmbientLux * Math.Max(0, Math.Min(1, world.RoomLight)), se.SunLux));
+            return Math.Round(Math.Log(lux / (1.2 * Math.PI), 2), 1);
         }
 
         private WorldCameraView? CameraOf(string? key)
@@ -75,7 +85,7 @@ namespace RobotWin.Studio.Pages
             return int.TryParse(key.Substring(7), NumberStyles.Integer, Inv, out int i) && i >= 0 && i < views.Count ? views[i] : null;
         }
 
-        /// <summary>The picked row's direction: the light from the sky to the ground, where the wind blows, gravity down.</summary>
+        /// <summary>The picked row's direction: the sun's handle and its line to where the view looks, where the wind blows, gravity down.</summary>
         private void ShowEnvironmentArrow()
         {
             var world = World;
@@ -85,15 +95,6 @@ namespace RobotWin.Studio.Pages
             {
                 switch (_envPick)
                 {
-                    case "light":
-                    {
-                        var se = world.Environment.Sensing;
-                        double el = (se?.LightElevationDeg ?? 60) * Math.PI / 180, az = (se?.LightAzimuthDeg ?? 135) * Math.PI / 180;
-                        along = new Vec3(-Math.Cos(el) * Math.Cos(az), -Math.Cos(el) * Math.Sin(az), -Math.Sin(el));
-                        brush = "B.Warning";
-                        break;
-                    }
-
                     case "wind":
                     {
                         var w = world.Sdk.Wind;
@@ -111,6 +112,8 @@ namespace RobotWin.Studio.Pages
 
             var colour = FindResource(brush) is SolidColorBrush b ? b.Color : Colors.Gray;
             Scene.ShowDirection(along, colour);
+            // [isik] the sun picked: a handle where it stands, dragged round the sky
+            Scene.SunHandle = _envPick == "light" && world != null && !world.IsAssembly ? (world.Environment.Sensing ?? new SensingEnvironment()).ToSun() : null;
         }
 
         /// <summary>The picked environment row's settings in the inspector; false when none is picked.</summary>
@@ -125,12 +128,26 @@ namespace RobotWin.Studio.Pages
             {
                 case "light":
                 {
+                    // [isik] the sun: where it stands (the view's handle drags it round the sky) and its own lux; the room's
+                    // light; the exposure the view draws every light through
                     var se = env.Sensing ?? new SensingEnvironment();
-                    Add(Caption("Işık", 0));
+                    Add(Caption("Güneş", 0));
+                    Add(NumberField("Güneş (lx)", se.SunLux, v => Edit("Güneş değişti", () => Se().SunLux = Math.Max(0, v)), 0, 150000, "0"));
                     Add(NumberField("Yükseklik (°)", se.LightElevationDeg, v => Edit("Işık yönü değişti", () => Se().LightElevationDeg = v), 0, 90, "0"));
                     Add(NumberField("Yön (° +X'ten)", se.LightAzimuthDeg, v => Edit("Işık yönü değişti", () => Se().LightAzimuthDeg = v), -360, 360, "0"));
+                    Add(Caption("Oda"));
                     Add(NumberField("Oda ışığı (%)", world.RoomLight * 100, v => Edit($"Oda ışığı %{v:0}", () => world.RoomLight = v / 100), 0, 300, "0"));
                     Add(NumberField("Ortam ışığı (lx)", se.AmbientLux, v => Edit("Ortam ışığı değişti", () => Se().AmbientLux = v), 0, 120000, "0"));
+                    Add(Caption("Pozlama"));
+                    var manual = new CheckBox { Content = Lang.T("Elle"), IsChecked = world.Exposure != null, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 0, 0, 6) };
+                    manual.Click += (_, _) =>
+                    {
+                        bool on = manual.IsChecked == true;
+                        Edit(on ? "Pozlama elle" : "Pozlama otomatik", () => world.Exposure = on ? SuggestedExposure(world) : null);
+                    };
+                    Add(manual);
+                    if (world.Exposure is { } ev)
+                        Add(NumberField("Pozlama (EV100)", ev, v => Edit("Pozlama değişti", () => world.Exposure = v), -6, 20, "0.#"));
                     return true;
                 }
 

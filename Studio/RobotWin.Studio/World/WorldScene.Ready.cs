@@ -76,7 +76,12 @@ namespace RobotWin.Studio.World
 
         private readonly List<LightSource> _sources = new List<LightSource>();
         private readonly List<PointLight> _pool = new List<PointLight>();
-        private readonly List<(Light Light, Color Base)> _roomLights = new List<(Light, Color)>();
+        /// <summary>[isik] The environment's lights (World/WorldScene.cs BuildEnvironment): the room's ambient, the sun, the sky's fill.</summary>
+        private AmbientLight? _ambientLight;
+
+        private DirectionalLight? _sunLight, _fillLight;
+
+        private static readonly Color AmbientBase = Color.FromRgb(0x58, 0x58, 0x60), KeyBase = Color.FromRgb(0xE6, 0xE2, 0xDA), FillBase = Color.FromRgb(0x48, 0x4C, 0x58);
         private readonly ModelVisual3D _lampVisual = new ModelVisual3D();
         private readonly ModelVisual3D _glowVisual = new ModelVisual3D();
         private static MeshGeometry3D? _unitSphere;
@@ -89,7 +94,6 @@ namespace RobotWin.Studio.World
         {
             _sources.Clear();
             _pool.Clear();
-            _roomLights.Clear();
             var glows = new Model3DGroup();
             var lamps = new Model3DGroup();
             _unitSphere ??= Freeze(M.Sphere(1, 0, 0, 0, 18));
@@ -155,15 +159,6 @@ namespace RobotWin.Studio.World
             _view.Children.Add(_lampVisual);
             _view.Children.Add(_glowVisual);   // translucent glows after everything opaque
             if (_sources.Count > 0) TessellateGround();
-            if (_environment.Content is Model3DGroup env)
-            {
-                foreach (var l in env.Children.OfType<Light>())
-                {
-                    if (l is AmbientLight a) _roomLights.Add((a, a.Color));
-                    else if (l is DirectionalLight d) _roomLights.Add((d, d.Color));
-                }
-            }
-
             ApplyRoomLight();
         }
 
@@ -176,17 +171,24 @@ namespace RobotWin.Studio.World
         /// <summary>Pure emission: WPF adds it onto what is behind (no diffuse layer that would cover it).</summary>
         private static Material Glow(SolidColorBrush brush) => new EmissiveMaterial(brush);
 
-        /// <summary>Dims the workshop lights to <see cref="WorldDocument.RoomLight"/> (ambient keeps a little so nothing is pitch black).</summary>
+        /// <summary>
+        /// The environment's lights by the world: the workshop's dimmed to <see cref="WorldDocument.RoomLight"/> (ambient keeps a
+        /// little so nothing is pitch black); [isik] with an exposure, the room's lux against its full white; a sun with its own
+        /// lux (<see cref="RobotTwin.CoreSim.Sandbox.Sensing.SensingEnvironment.SunLux"/>) shines at 5800 K by it, whatever the room.
+        /// </summary>
         public void ApplyRoomLight()
         {
-            double k = Math.Max(0, Math.Min(1, World?.RoomLight ?? 1));
-            foreach (var (light, c) in _roomLights)
-            {
-                double f = light is AmbientLight ? 0.22 + 0.78 * k : 0.1 + 0.9 * k;
-                var col = Color.FromRgb((byte)(c.R * f), (byte)(c.G * f), (byte)(c.B * f));
-                if (light is AmbientLight a) a.Color = col;
-                else if (light is DirectionalLight d) d.Color = col;
-            }
+            var world = World;
+            double k = Math.Max(0, Math.Min(1, world?.RoomLight ?? 1));
+            var sky = world?.Environment.Sensing;
+            double fa = 0.22 + 0.78 * k, fd = 0.1 + 0.9 * k;
+            if (world?.Exposure is { } ev) fa = fd = (sky?.AmbientLux ?? 400) * k / LightModels.WhiteLux(ev);
+            if (_ambientLight != null) _ambientLight.Color = LightModels.Scale(AmbientBase, fa);
+            if (_fillLight != null) _fillLight.Color = LightModels.Scale(FillBase, fd);
+            if (_sunLight != null)
+                _sunLight.Color = sky is { SunLux: > 0 } s
+                    ? LightModels.Scale(LightModels.Hue(5800), s.SunLux / LightModels.SunWhite(world?.Exposure))
+                    : LightModels.Scale(KeyBase, fd);
         }
 
         /// <summary>
@@ -290,7 +292,7 @@ namespace RobotWin.Studio.World
             if (_sources.Count == 0) return;
             double room = Math.Max(0, Math.Min(1, World?.RoomLight ?? 1));
             // Illuminance that shows as full colour: the eye adapts to a dark room.
-            double eRef = 250 * Math.Max(0.25, room);
+            double eRef = World?.Exposure is { } ev ? LightModels.WhiteLux(ev) : 250 * Math.Max(0.25, room);   // [isik] through the world's exposure
             foreach (var src in _sources)
             {
                 var (r, g, b, lm) = live ? s!.LightOutput(src.It.Object) : (0, 0, 0, 0);

@@ -694,6 +694,13 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>[objs] Workshop lighting 0 (dark room) … 1 (bright); the world's own lights matter more in the dark.</summary>
         public double RoomLight { get; set; } = 1.0;
+
+        /// <summary>
+        /// [isik] The view's exposure (EV100): the room, the sun, the scene lights and the LEDs drawn by their lux through one
+        /// camera (full white at 1.2·π·2^EV lx: EV 4 ≈ 60 lx, 7 ≈ 480 lx an office, 15 ≈ 124 000 lx the sun). Null: each
+        /// light by its own (a lamp's 60 lx full white, the sun's 50 000 lx, the room as set). It changes no physics.
+        /// </summary>
+        public double? Exposure { get; set; }
         /// <summary>
         /// [workspaces] What the app keeps beside the world (its own screen layout), as a project package's settings.json:
         /// a JSON object the app reads and writes; null when there is none.

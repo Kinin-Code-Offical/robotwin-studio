@@ -182,6 +182,7 @@ namespace RobotWin.Studio.World
             {
                 _scene.DrawSelectionBoxes(dc);   // [secim-cizgi] World/WorldScene.SelectionBox.cs
                 _scene.DrawGizmo(dc);
+                _scene.DrawLightHandles(dc);   // [isik] World/WorldScene.LightHandles.cs
             }
         }
 

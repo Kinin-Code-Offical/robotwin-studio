@@ -1418,6 +1418,21 @@ namespace RobotTwin.CoreSim.Automation
             status["mechanics_time"] = J.N(Physics?.Scene.Time ?? double.NaN);
         }
 
+        /// <summary>[isik] The world's sun (where it stands, its lux), the room's light and the exposure the view draws with.</summary>
+        private JsonObject DescribeLight()
+        {
+            var sky = World.Environment.Sensing ?? new Sandbox.Sensing.SensingEnvironment();
+            return new JsonObject
+            {
+                ["sun_elevation_deg"] = J.N(sky.LightElevationDeg),
+                ["sun_azimuth_deg"] = J.N(sky.LightAzimuthDeg),
+                ["sun_lux"] = J.N(sky.SunLux),
+                ["ambient_lux"] = J.N(sky.AmbientLux),
+                ["room_light"] = J.N(World.RoomLight),
+                ["exposure_ev100"] = World.Exposure is { } ev ? J.N(ev) : null
+            };
+        }
+
         public override JsonObject Describe()
         {
             var objects = new JsonArray();
@@ -1517,7 +1532,8 @@ namespace RobotTwin.CoreSim.Automation
                     ["obstacles"] = new JsonArray(env.Obstacles.Select(ob => (JsonNode)new JsonObject
                     {
                         ["x"] = J.N(ob.X), ["y"] = J.N(ob.Y), ["size_x"] = J.N(ob.SizeX), ["size_y"] = J.N(ob.SizeY), ["height"] = J.N(ob.Height)
-                    }).ToArray())
+                    }).ToArray()),
+                    ["light"] = DescribeLight()   // [isik] the sun, the room's light, the view's exposure
                 },
                 ["objects"] = objects,
                 ["joints"] = joints,
