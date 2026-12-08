@@ -82,7 +82,7 @@ More current flowed through it than its gauge can carry. Choose a thicker cable 
 Objects can only be moved while the simulation is stopped. Stop it with **Stop and rewind** (Shift+F5).
 
 **My controller does not show up.**
-Select the controller and press **Rescan gamepads**. Without a real controller use the on-screen one with **Open the virtual gamepad (mouse / keyboard)**. Make sure the controller is paired with the ESP32 (**Pairing mode (PS + Create held)**).
+Select the controller and press **Rescan gamepads**. Without a real controller use the on-screen one with **Open the virtual gamepad (mouse / keyboard)** or **Simulation › Virtual gamepad**. Make sure the controller is paired with the ESP32 (**Pairing mode (PS + Create held)**).
 
 **A part collides oddly or does not roll.**
 **View → Collision shapes (world)** shows the body the physics really uses: the outline of the part's own 3D model.

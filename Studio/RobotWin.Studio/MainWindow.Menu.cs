@@ -313,6 +313,8 @@ namespace RobotWin.Studio
                 Navigate("world");
                 _world.OpenExperiment();
             }, world));
+            // the on-screen gamepad (mouse and keyboard) without finding the gamepad object's panel first
+            m.Items.Add(Item("Sanal kumanda", null, () => RobotWin.Studio.Input.VirtualGamepadWindow.ShowPad(this)));
             m.Items.Add(new Separator());
             var cfg = AppSettings.Current;
             m.Items.Add(Check("Parça hasarı (yanma, sigorta)", null, cfg.EnableDamage, v => { cfg.EnableDamage = v; cfg.Save(); }));

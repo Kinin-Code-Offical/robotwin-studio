@@ -82,7 +82,7 @@ Kablodan geçen akım kesitinin taşıyabileceğinden fazlaydı. Daha kalın bir
 Nesneler yalnızca simülasyon dururken taşınabilir. **Durdur ve başa dön** (Shift+F5) ile durdurun.
 
 **Kumandam görünmüyor.**
-Kumandayı seçip **Kumandaları yeniden tara**'ya basın. Gerçek kumanda yoksa **Sanal kumandayı aç (fare / klavye)** ile ekrandaki kumandayı kullanın. Kumandanın ESP32 ile eşleştiğinden emin olun (**Eşleştirme modu**).
+Kumandayı seçip **Kumandaları yeniden tara**'ya basın. Gerçek kumanda yoksa **Sanal kumandayı aç (fare / klavye)** ya da **Simülasyon › Sanal kumanda** ile ekrandaki kumandayı kullanın. Kumandanın ESP32 ile eşleştiğinden emin olun (**Eşleştirme modu**).
 
 **Bir parça garip çarpışıyor ya da yuvarlanmıyor.**
 **Görünüm → Çarpışma şekilleri (dünya)** fiziğin gerçekten kullandığı gövdeyi gösterir: parçanın kendi 3D modelinin dış hattı.

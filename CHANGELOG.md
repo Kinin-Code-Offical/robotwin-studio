@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Simulation › Virtual gamepad:** the on-screen gamepad opens from the menu too, not only from the gamepad object's panel.
 - **The gamepad's distance to its ESP32 can be dragged while the world runs:** the slider and the "Simulation stopped" line were set when the panel was built with the world stopped and stayed so through the run; they now follow it.
 - **The render's results pane can be resized:** its top edge drags its height, as the pages' bottom panes do (it had only a line).
 - **Scrubbing in Results › Timeline:** the left button held and dragged moves the playback back and forth with the pointer; the middle button drags the view along time (the left drag did, and the playback could only be clicked to).

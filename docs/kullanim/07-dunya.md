@@ -995,7 +995,7 @@ Modülün VCC'si 3,6–6 V ister (üstündeki regülatör mantığı 3,3 V yapar
 ### Kumanda
 
 1. Kumandayı seçin. Denetçide **Eşleştirme modu (PS + Create basılı)** ile ESP32'yle eşleştirin.
-2. **Sanal kumandayı aç (fare / klavye)** ile ekrandaki kumandayı kullanın (W/S gaz, A/D direksiyon), ya da gerçek bir kumandayı USB veya Bluetooth ile bilgisayara bağlayın. Görünmezse **Kumandaları yeniden tara**.
+2. **Sanal kumandayı aç (fare / klavye)** ile (ya da **Simülasyon › Sanal kumanda**) ekrandaki kumandayı kullanın (W/S gaz, A/D direksiyon), ya da gerçek bir kumandayı USB veya Bluetooth ile bilgisayara bağlayın. Görünmezse **Kumandaları yeniden tara**.
 3. **ESP32'ye uzaklık** kaydırıcısı (simülasyon çalışırken) sinyalin uzaklıkla nasıl zayıfladığını gösterir.
 4. **Kumandayı aç/kapat** ve **Eşleşmeyi unut** düğmeleri de buradadır.
 
