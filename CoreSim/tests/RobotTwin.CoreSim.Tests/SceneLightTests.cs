@@ -136,6 +136,12 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Null(Call("world.load", "{\"example\":\"empty\"}")["error"]);
             var made = Call("world.edit", "{\"ops\":[{\"op\":\"add_light\",\"kind\":\"spot\",\"position\":[0,0,1.5],\"lumens\":1200,\"kelvin\":5000,\"angle_deg\":30}]}");
             Assert.Null(made["error"]);
+            var objects = (System.Text.Json.Nodes.JsonArray)made["result"]!["world"]!["objects"]!;   // world.describe lists it as a light
+            var light = Assert.Single(objects, x => x!["light"] != null)!["light"]!;
+            Assert.Equal("spot", (string)light["kind"]!);
+            Assert.Equal(1200, (double)light["lumens"]!, 6);
+            Assert.Equal(30, (double)light["angle_deg"]!, 6);
+            Assert.True((bool)light["on"]!);
             var bad = Call("world.edit", "{\"ops\":[{\"op\":\"add_light\",\"kind\":\"laser\"}]}");
             Assert.Equal("invalid_param", (string)bad["error"]!["data"]!["reason"]!);
             var list = (System.Text.Json.Nodes.JsonArray)Call("object.list", "{}")["result"]!;

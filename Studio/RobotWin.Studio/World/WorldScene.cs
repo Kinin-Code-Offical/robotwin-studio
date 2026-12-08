@@ -1077,6 +1077,7 @@ namespace RobotWin.Studio.World
                     _selectionBoxes.Add((BoxEdges(b).Select(e => (m.Transform(e.Item1), m.Transform(e.Item2))).ToArray(), BoxRelated));
                 }
 
+            AppendLightGizmo();   // [isik] World/WorldScene.LightGizmo.cs
             AppendJointHighlight(g);   // [baglantilar] World/WorldScene.JointHighlight.cs
             AppendGap(g);   // [clearance] World/WorldScene.Explode.cs
             AppendTechnical(g);   // [technical] World/WorldScene.Technical.cs

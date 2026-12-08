@@ -1456,6 +1456,22 @@ namespace RobotTwin.CoreSim.Automation
                     j["geometry"] = geo;
                 }
 
+                if (WorldComponents.Has(o, Sandbox.Sensing.WorldLights.LightKey))   // [isik] a scene light: what it gives
+                {
+                    var l = Sandbox.Sensing.WorldLights.Read(o);
+                    bool spot = l.Kind == Sandbox.Sensing.SceneKind.Spot;
+                    j["light"] = new JsonObject
+                    {
+                        ["kind"] = l.Kind.ToString().ToLowerInvariant(),
+                        [l.Kind == Sandbox.Sensing.SceneKind.Directional ? "lux" : "lumens"] = J.N(l.Flux),
+                        ["kelvin"] = J.N(l.Kelvin),
+                        ["range_m"] = J.N(l.Range),
+                        ["angle_deg"] = spot ? J.N(l.Angle) : null,
+                        ["inner_pct"] = spot ? J.N(l.Inner) : null,
+                        ["on"] = Sandbox.Sensing.WorldLights.IsSceneLight(o)
+                    };
+                }
+
                 objects.Add(j);
             }
 

@@ -75,7 +75,7 @@ namespace RobotWin.Studio.World
         /// <summary>A prop should be placed at (x, y).</summary>
         public event Action<string, double, double>? PropPlaceRequested;
 
-        /// <summary>The flatten/set-height eyedropper picked a height (m).</summary>
+        /// <summary>The eyedropper (Ctrl+click) took the brush's target height or, painting, its layer from the ground; the height there (m).</summary>
         public event Action<double>? TerrainHeightPicked;
 
         /// <summary>Number of points of the road being drawn.</summary>
@@ -368,6 +368,11 @@ namespace RobotWin.Studio.World
                 case TerrainTool.SetHeight when ctrl:
                 case TerrainTool.Flatten when ctrl:
                     Brush.TargetHeight = h.Z;
+                    TerrainHeightPicked?.Invoke(h.Z);
+                    UpdateTerrainHint();
+                    return true;
+                case TerrainTool.Paint when ctrl:   // [dunya-duzenleme] the layer under the pointer
+                    Brush.Layer = map.LayerAt(h.X, h.Y).Index;
                     TerrainHeightPicked?.Invoke(h.Z);
                     UpdateTerrainHint();
                     return true;
