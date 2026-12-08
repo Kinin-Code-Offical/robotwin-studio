@@ -6172,7 +6172,9 @@ asamalar:
     alan: Hibrit fizik
     oncelik: P2
     kim: Ana oturum
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-09
+    not: 'Motor tarafı: LinkModel (kendi kodumuzla mesaj aktaran küçük ağ, ONNX yok), dünyayı modelin eğitildiği özelliklerle okuyor (WorldPhysics.AdviseLinks); dosya açık deponun dışında, yüklenirken kendi denetim örneğini hesaplıyor, eğiticininkinden 1e-4 öteye düşerse kullanılmıyor; kapsam dışı parça (eğitilmemiş şekil, malzeme ya da sabit parça) klasik cevaba kalıyor; API world.links tavsiyeyi motorun kendi temaslarıyla yan yana veriyor (LinkModelTests). Model bu bilgisayarda eğitiliyor: 10 000 düzenek, ablasyon etiketleri.'
   - id: hf-render
     baslik: 'Hassas render: otomatik kurulum ve canlı plan'
     ayrinti: 'Render''a basılınca motor hassas çözümü canlı grafikten ve bağlayıcılardan kendisi kurar (fizik alanları, bağlaşımlar, sınır koşulları, ağ yoğunluğu, çözücüler ve sırası); kullanıcı yalnız neye bakacağını seçer. Hesap sırasında plan canlı yönetilir: önemi artan bağlayıcı uyanır, ilgili çözücüden yalnız o bölgenin artışı istenir (ör. ısınan bölgenin gerilme artışı), geri beslemeler istenir, güçlü bağlaşım birlikte yinelenir, ağ uyarlanır, her istek ve cevap doğrulanır. Öğrenilmiş modeller önden görür ve ilk tahmini verir; sayıları klasik çözücüler verir (docs/gelistirici/tasarim/hibrit-baglasim.md).'

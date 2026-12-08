@@ -1,0 +1,369 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text.Json;
+using RobotTwin.CoreSim.Mechanics;
+
+namespace RobotTwin.CoreSim.Sandbox
+{
+    /// <summary>
+    /// [hf-baglanti] The learned connection model (MIMARI §17 step 10) for rigid mechanics and heat: from the parts' geometry,
+    /// materials, placement and state alone it says which couplings are active (contact, friction, friction heat,
+    /// conduction for each pair; temperature-dependent friction for each part; whether the step's coupling is strong).
+    /// Its classical twin is the engine itself (the interaction graph's edges); the model only advises and is checked
+    /// against it. Loaded from a file outside the open repository (the private training pipeline writes it); on load it
+    /// runs the file's own check example and is refused unless it matches what the trainer computed. Inference is our own
+    /// code: a message-passing net of small dense layers.
+    /// </summary>
+    public sealed class LinkModel
+    {
+        private sealed class Dense
+        {
+            public double[][] W = null!;
+            public double[] B = null!;
+
+            public double[] Apply(double[] x)
+            {
+                var y = new double[B.Length];
+                for (int o = 0; o < B.Length; o++)
+                {
+                    double s = B[o];
+                    var w = W[o];
+                    for (int i = 0; i < x.Length; i++) s += w[i] * x[i];
+                    y[o] = s;
+                }
+
+                return y;
+            }
+        }
+
+        private sealed class Mlp
+        {
+            public Dense[] L = null!;
+
+            public double[] Apply(double[] x) => L[2].Apply(Gelu(L[1].Apply(Gelu(L[0].Apply(x)))));
+
+            private static double[] Gelu(double[] v)
+            {
+                for (int i = 0; i < v.Length; i++) v[i] = 0.5 * v[i] * ToleranceStack.Erfc(-v[i] / Math.Sqrt(2));
+                return v;
+            }
+        }
+
+        private double[] _nm = null!, _ns = null!, _em = null!, _es = null!;
+        private Mlp _encN = null!, _encE = null!, _decE = null!, _decN = null!, _decG = null!;
+        private Mlp[] _updE = null!, _updN = null!;
+
+        /// <summary>The edge labels in its output's order (temas, surtunme, surtunme_isisi, iletim).</summary>
+        public IReadOnlyList<string> EdgeLabels { get; private set; } = Array.Empty<string>();
+
+        /// <summary>Its model card: the trainer's validation on unseen setups.</summary>
+        public string Card { get; private set; } = "{}";
+
+        /// <summary>The largest difference between its own answer to the file's check example and the trainer's.</summary>
+        public double CheckError { get; private set; }
+
+        /// <summary>A model file, or null with the reason when it cannot be read or its check example does not match (1e-4).</summary>
+        public static LinkModel? Load(string path, out string? why)
+        {
+            why = null;
+            try
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(path));
+                var r = doc.RootElement;
+                if (r.GetProperty("bicim").GetString() != "robotwin-linknet-1")
+                {
+                    why = "unknown format";
+                    return null;
+                }
+
+                var m = new LinkModel();
+                var n = r.GetProperty("norm");
+                m._nm = Vector(n.GetProperty("nm"));
+                m._ns = Vector(n.GetProperty("ns"));
+                m._em = Vector(n.GetProperty("em"));
+                m._es = Vector(n.GetProperty("es"));
+                m._encN = Net(r.GetProperty("enc_n"));
+                m._encE = Net(r.GetProperty("enc_e"));
+                m._decE = Net(r.GetProperty("dec_e"));
+                m._decN = Net(r.GetProperty("dec_n"));
+                m._decG = Net(r.GetProperty("dec_g"));
+                m._updE = Nets(r.GetProperty("upd_e"));
+                m._updN = Nets(r.GetProperty("upd_n"));
+                var labels = new List<string>();
+                foreach (var e in r.GetProperty("kenar").EnumerateArray()) labels.Add(e.GetString() ?? "");
+                m.EdgeLabels = labels;
+                m.Card = r.TryGetProperty("kart", out var card) ? card.GetRawText() : "{}";
+
+                // the file's own check: the trainer's inputs (already normalised) and outputs
+                var c = r.GetProperty("denetim");
+                var x = Matrix(c.GetProperty("x"));
+                var ea = Matrix(c.GetProperty("ea"));
+                var src = Ints(c.GetProperty("src"));
+                var dst = Ints(c.GetProperty("dst"));
+                var (edge, node, graph) = m.Forward(x, src, dst, ea);
+                var want = Matrix(c.GetProperty("kenar"));
+                var wantNode = Vector(c.GetProperty("dugum"));
+                double err = Math.Abs(graph - c.GetProperty("duzenek").GetDouble());
+                for (int i = 0; i < want.Length; i++)
+                    for (int k = 0; k < want[i].Length; k++) err = Math.Max(err, Math.Abs(edge[i][k] - want[i][k]));
+                for (int i = 0; i < wantNode.Length; i++) err = Math.Max(err, Math.Abs(node[i] - wantNode[i]));
+                m.CheckError = err;
+                if (!(err < 1e-4))
+                {
+                    why = $"its check example differs from the trainer's by {err:G3}";
+                    return null;
+                }
+
+                return m;
+            }
+            catch (Exception ex) when (ex is IOException or JsonException or KeyNotFoundException or InvalidOperationException or UnauthorizedAccessException)
+            {
+                why = ex.Message;
+                return null;
+            }
+        }
+
+        /// <summary>The net on normalised inputs: edge logits, node logits and the setup's logit.</summary>
+        private (double[][] Edge, double[] Node, double Graph) Forward(double[][] x, int[] src, int[] dst, double[][] ea)
+        {
+            var n = new double[x.Length][];
+            for (int i = 0; i < x.Length; i++) n[i] = _encN.Apply(x[i]);
+            var e = new double[ea.Length][];
+            for (int k = 0; k < ea.Length; k++) e[k] = _encE.Apply(ea[k]);
+            for (int round = 0; round < _updE.Length; round++)
+            {
+                for (int k = 0; k < e.Length; k++)
+                {
+                    var d = _updE[round].Apply(Concat(e[k], n[src[k]], n[dst[k]]));
+                    for (int j = 0; j < d.Length; j++) e[k][j] += d[j];
+                }
+
+                var agg = new double[n.Length][];
+                for (int i = 0; i < n.Length; i++) agg[i] = new double[n[i].Length];
+                for (int k = 0; k < e.Length; k++)
+                    for (int j = 0; j < e[k].Length; j++) agg[dst[k]][j] += e[k][j];
+                for (int i = 0; i < n.Length; i++)
+                {
+                    var d = _updN[round].Apply(Concat(n[i], agg[i]));
+                    for (int j = 0; j < d.Length; j++) n[i][j] += d[j];
+                }
+            }
+
+            var edge = new double[e.Length][];
+            for (int k = 0; k < e.Length; k++) edge[k] = _decE.Apply(Concat(e[k], n[src[k]], n[dst[k]]));
+            var node = new double[n.Length];
+            for (int i = 0; i < n.Length; i++) node[i] = _decN.Apply(n[i])[0];
+            var pooled = new double[n[0].Length];
+            foreach (var v in n)
+                for (int j = 0; j < v.Length; j++) pooled[j] += v[j];
+            return (edge, node, _decG.Apply(pooled)[0]);
+        }
+
+        /// <summary>
+        /// Its answer for a set of parts on a floor: each pair's edge probabilities (the pair given both ways, averaged), each
+        /// part's μ(T) probability and the setup's strong-coupling probability. Raw features in; normalised here.
+        /// </summary>
+        public (double[][] Pair, double[] Part, double Strong) Predict(IReadOnlyList<double[]> nodes, IReadOnlyList<(int A, int B, double[] Features)> pairs)
+        {
+            var x = new double[nodes.Count][];
+            for (int i = 0; i < x.Length; i++) x[i] = Normalise(nodes[i], _nm, _ns);
+            var src = new int[2 * pairs.Count];
+            var dst = new int[2 * pairs.Count];
+            var ea = new double[2 * pairs.Count][];
+            for (int k = 0; k < pairs.Count; k++)
+            {
+                var f = Normalise(pairs[k].Features, _em, _es);
+                src[2 * k] = pairs[k].A; dst[2 * k] = pairs[k].B; ea[2 * k] = f;
+                src[2 * k + 1] = pairs[k].B; dst[2 * k + 1] = pairs[k].A; ea[2 * k + 1] = (double[])f.Clone();
+            }
+
+            var (edge, node, graph) = Forward(x, src, dst, ea);
+            var pair = new double[pairs.Count][];
+            for (int k = 0; k < pairs.Count; k++)
+            {
+                pair[k] = new double[edge[2 * k].Length];
+                for (int j = 0; j < pair[k].Length; j++) pair[k][j] = 0.5 * (Sigmoid(edge[2 * k][j]) + Sigmoid(edge[2 * k + 1][j]));
+            }
+
+            var part = new double[node.Length];
+            for (int i = 0; i < part.Length; i++) part[i] = Sigmoid(node[i]);
+            return (pair, part, Sigmoid(graph));
+        }
+
+        private static double Sigmoid(double v) => 1 / (1 + Math.Exp(-v));
+
+        private static double[] Normalise(double[] v, double[] mean, double[] std)
+        {
+            var o = new double[v.Length];
+            for (int i = 0; i < v.Length; i++) o[i] = (v[i] - mean[i]) / std[i];
+            return o;
+        }
+
+        private static double[] Concat(params double[][] parts)
+        {
+            int len = 0;
+            foreach (var p in parts) len += p.Length;
+            var o = new double[len];
+            int at = 0;
+            foreach (var p in parts)
+            {
+                Array.Copy(p, 0, o, at, p.Length);
+                at += p.Length;
+            }
+
+            return o;
+        }
+
+        private static double[] Vector(JsonElement e)
+        {
+            var o = new double[e.GetArrayLength()];
+            int i = 0;
+            foreach (var v in e.EnumerateArray()) o[i++] = v.GetDouble();
+            return o;
+        }
+
+        private static double[][] Matrix(JsonElement e)
+        {
+            var o = new double[e.GetArrayLength()][];
+            int i = 0;
+            foreach (var row in e.EnumerateArray()) o[i++] = Vector(row);
+            return o;
+        }
+
+        private static int[] Ints(JsonElement e)
+        {
+            var o = new int[e.GetArrayLength()];
+            int i = 0;
+            foreach (var v in e.EnumerateArray()) o[i++] = v.GetInt32();
+            return o;
+        }
+
+        private static Mlp Net(JsonElement e)
+        {
+            var layers = new Dense[3];
+            int i = 0;
+            foreach (var l in e.EnumerateArray()) layers[i++] = new Dense { W = Matrix(l.GetProperty("w")), B = Vector(l.GetProperty("b")) };
+            return new Mlp { L = layers };
+        }
+
+        private static Mlp[] Nets(JsonElement e)
+        {
+            var list = new List<Mlp>();
+            foreach (var m in e.EnumerateArray()) list.Add(Net(m));
+            return list.ToArray();
+        }
+
+        // ------------------------------------------------------------------ the world as the model reads it
+
+        /// <summary>The training's materials (the pipeline's MATERIALS): ρ, μ, β (1/K), c, k, E.</summary>
+        private static readonly Dictionary<string, (double Rho, double Mu, double Beta, double C, double K, double E)> Materials =
+            new Dictionary<string, (double, double, double, double, double, double)>(StringComparer.Ordinal)
+            {
+                ["celik"] = (7850, 0.55, -0.0004, 490, 45, 200e9),
+                ["aluminyum"] = (2700, 0.60, -0.0005, 900, 205, 69e9),
+                ["pirinc"] = (8500, 0.45, -0.0004, 380, 110, 100e9),
+                ["ahsap"] = (600, 0.45, -0.0010, 1700, 0.15, 11e9),
+                ["plastik"] = (1200, 0.35, -0.0020, 1500, 0.20, 2.5e9),
+                ["kaucuk"] = (1100, 0.90, -0.0030, 2000, 0.16, 0.05e9),
+            };
+
+        /// <summary>A world material as one of the training's, null for one outside its scope.</summary>
+        public static string? TrainingMaterial(string? name) => ObjectMaterial.SurfaceOf(name) switch
+        {
+            "steel" => "celik",
+            "aluminium" => "aluminyum",
+            "brass" => "pirinc",
+            "wood" or "mdf" => "ahsap",
+            "rubber" => "kaucuk",
+            "pla" or "petg" or "abs" or "acrylic" or "plastic" => "plastik",
+            _ => null
+        };
+
+        private static double[] MaterialFeatures(string m)
+        {
+            var p = Materials[m];
+            return new[] { Math.Log10(p.Rho), p.Mu, p.Beta * 1000, Math.Log10(p.C), Math.Log10(p.K), Math.Log10(p.E) };
+        }
+
+        private const double AirC = 20.0, G = 9.81;
+
+        /// <summary>A part as the model reads it: its shape and half sizes, material, mass, temperature, motion and push (N/kg).</summary>
+        public sealed class Part
+        {
+            public string Shape = "box";   // box, sphere, cylinder
+            public double[] Half = { 0.01, 0.01, 0.01 };
+            public string Material = "plastik";
+            public double Mass, TemperatureC = AirC, PushPerKg;
+            public Vec3 Position, Velocity, Spin;
+
+            public double Reach => Shape == "box" ? Math.Sqrt(Half[0] * Half[0] + Half[1] * Half[1] + Half[2] * Half[2]) : Shape == "sphere" ? Half[0] : Half[0] + Half[1];
+
+            public double Area => Shape switch
+            {
+                "box" => 8 * (Half[0] * Half[1] + Half[1] * Half[2] + Half[0] * Half[2]),
+                "sphere" => 4 * Math.PI * Half[0] * Half[0],
+                _ => 2 * Math.PI * Half[0] * 2 * Half[1] + 2 * Math.PI * Half[0] * Half[0]
+            };
+        }
+
+        /// <summary>A part's node features (the pipeline's body_features).</summary>
+        public static double[] PartFeatures(Part b)
+        {
+            var f = new List<double>();
+            foreach (var s in new[] { "box", "sphere", "cylinder", "capsule" }) f.Add(b.Shape == s ? 1 : 0);
+            f.Add(0);
+            for (int i = 0; i < 3; i++) f.Add(Math.Log10(Math.Max(i < b.Half.Length ? b.Half[i] : 0, 1e-4)));
+            f.AddRange(MaterialFeatures(b.Material));
+            f.Add(Math.Log10(b.Mass));
+            f.Add(Math.Log10(b.Reach));
+            f.Add(Math.Log10(b.Area));
+            f.Add((b.TemperatureC - AirC) / 100);
+            f.Add(b.Velocity.Length);
+            f.Add(b.Spin.Length / 10);
+            f.Add(b.PushPerKg / G);
+            f.Add(0);
+            f.Add(0);
+            return f.ToArray();
+        }
+
+        /// <summary>The floor's node features (flat floor: slope 0).</summary>
+        public static double[] FloorFeatures(string material, double slopeRad = 0)
+        {
+            var f = new List<double> { 0, 0, 0, 0, 1, 0, 0, 0 };
+            f.AddRange(MaterialFeatures(material));
+            for (int i = 0; i < 7; i++) f.Add(0);
+            f.Add(Math.Sin(slopeRad));
+            f.Add(Math.Cos(slopeRad));
+            return f.ToArray();
+        }
+
+        /// <summary>A part and the floor (the pipeline's edge_features with i = −1), the floor flat at z = 0.</summary>
+        public static double[] FloorPairFeatures(Part b, string floor, double slopeRad = 0)
+        {
+            var n = new Vec3(Math.Sin(slopeRad), 0, Math.Cos(slopeRad));
+            var mz = Materials[floor];
+            var mj = Materials[b.Material];
+            double vn = b.Velocity.Dot(n), vt = (b.Velocity - n * vn).Length, mu = Math.Sqrt(mz.Mu * mj.Mu);
+            double drive = (b.PushPerKg + G * Math.Sin(slopeRad)) / Math.Max(mu * G * Math.Cos(slopeRad), 1e-9);
+            double k = 2 * mz.K * mj.K / (mz.K + mj.K);
+            return new[] { 1, b.Position.Dot(n) / b.Reach, vn, vt, drive, Math.Log10(drive + 1e-6), mu, (b.TemperatureC - AirC) / 100,
+                Math.Abs(b.TemperatureC - AirC) / 100, Math.Log10(k), Math.Log10(b.Reach) };
+        }
+
+        /// <summary>Two parts (the pipeline's edge_features).</summary>
+        public static double[] PairFeatures(Part bi, Part bj)
+        {
+            var mi = Materials[bi.Material];
+            var mj = Materials[bj.Material];
+            var d = bj.Position - bi.Position;
+            double dist = d.Length;
+            var u = d / Math.Max(dist, 1e-12);
+            double gap = dist / (bi.Reach + bj.Reach);
+            var vrel = bj.Velocity - bi.Velocity;
+            double closing = -vrel.Dot(u), mu = Math.Sqrt(mi.Mu * mj.Mu), k = 2 * mi.K * mj.K / (mi.K + mj.K);
+            return new[] { 0, gap, closing, vrel.Length, Math.Log10(gap), closing * 4 / Math.Max(dist, 1e-3), mu, (bj.TemperatureC - bi.TemperatureC) / 100,
+                Math.Abs(bj.TemperatureC - bi.TemperatureC) / 100, Math.Log10(k), Math.Log10(dist) };
+        }
+    }
+}

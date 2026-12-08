@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -13,8 +14,11 @@ namespace RobotTwin.CoreSim.Automation
     /// </summary>
     public sealed partial class ApiSession
     {
+        private static readonly Dictionary<string, LinkModel> LinkModels = new Dictionary<string, LinkModel>(StringComparer.OrdinalIgnoreCase);
+
         private void AddOperatorMethods()
         {
+            Add("world.links", "{model?} → {model:{check_error, card}, pairs:[{a, b, temas, surtunme, surtunme_isisi, iletim, contact_now}], temperature_friction:{id: p}, strong, out_of_scope} — [hf-baglanti] the learned connection model's advice on the loaded world beside the engine's own contacts (model: its file, else ROBOTWIN_LINK_MODEL)", LearnedLinks);
             Add("sim.plan", "{} → {idle?, order, links:[{from, to, field, lagged}], loops, two_way:[{a, b}], errors, warnings} — [hf-derleyici] the world's step compiled from its operators: who gives which field to whom, in the same step or the next (lagged), the loops beyond the bodies' mechanical one and the pairs that feed each other, what is read but given by nothing or written twice, and in a loaded world the operators with nothing to apply to (skipped)", Plan);
             Add("sim.operators", "{} → {simulated_s, operators:[{id, name, kind, time_scale, every, reads, writes, adds, ports, property_ports, calls, skipped, seconds, ms_per_sim_s, allocated_bytes, energy_j, mean_power_w, ledger:[{site, from, to, joules}]}], shared_writes:[{field, writers, why}], shared_sites:[{site, operators}], external, external_sites} — the world's step as its operators in the order it runs them, since the world was loaded", Operators);
         }
@@ -90,6 +94,41 @@ namespace RobotTwin.CoreSim.Automation
                 ["errors"] = new JsonArray(plan.Errors.Select(e => (JsonNode)e!).ToArray()),
                 ["warnings"] = new JsonArray(plan.Warnings.Select(w => (JsonNode)w!).ToArray())
             };
+        }
+
+        private JsonNode LearnedLinks(JsonObject? p)
+        {
+            string? path = J.Str(p, "model") ?? Environment.GetEnvironmentVariable("ROBOTWIN_LINK_MODEL");
+            if (string.IsNullOrWhiteSpace(path)) throw new ApiException(ApiException.InvalidParams, "No connection model: give model (its file) or set ROBOTWIN_LINK_MODEL");
+            if (!LinkModels.TryGetValue(path!, out var model))
+            {
+                model = LinkModel.Load(path!, out var why) ?? throw new ApiException(ApiException.InvalidParams, "The connection model cannot be used: " + why);
+                LinkModels[path!] = model;
+            }
+
+            var ph = (R as WorldRunner)?.Physics ?? throw new ApiException(ApiException.NotLoaded, "world.links needs a world");
+            var advice = ph.AdviseLinks(model);
+            var o = new JsonObject { ["model"] = new JsonObject { ["check_error"] = J.N(model.CheckError), ["card"] = JsonNode.Parse(model.Card) } };
+            if (advice is not { } a)
+            {
+                o["pairs"] = new JsonArray();
+                o["out_of_scope"] = "everything";
+                return o;
+            }
+
+            o["pairs"] = new JsonArray(a.Pairs.Select(x =>
+            {
+                var e = new JsonObject { ["a"] = x.A, ["b"] = x.B };
+                for (int k = 0; k < model.EdgeLabels.Count; k++) e[model.EdgeLabels[k]] = J.N(x.Probabilities[k]);
+                e["contact_now"] = x.ContactNow;
+                return (JsonNode)e;
+            }).ToArray());
+            var mu = new JsonObject();
+            foreach (var kv in a.TemperatureFriction) mu[kv.Key] = J.N(kv.Value);
+            o["temperature_friction"] = mu;
+            o["strong"] = J.N(a.Strong);
+            o["out_of_scope"] = new JsonArray(a.OutOfScope.Select(x => (JsonNode)x!).ToArray());
+            return o;
         }
 
         /// <summary>A flags value's set flags as snake_case names, in their order.</summary>

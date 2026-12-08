@@ -1,0 +1,102 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Text.Json.Nodes;
+using RobotTwin.CoreSim.Sandbox;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace RobotTwin.CoreSim.Tests
+{
+    /// <summary>
+    /// [hf-baglanti] The learned connection model's runtime: a net whose weights are all zero but its last layers' biases
+    /// answers those biases exactly (GELU(0) = 0), so its file's check example is known by hand: the model loads with it
+    /// and is refused when the check is off; on two blocks resting on a wooden floor its advice comes with the engine's own
+    /// contacts beside it (each block on the floor touching, the two apart not), and the floor's pair feature for a 2 N/kg
+    /// push reads (F/m)/(μ·g) with μ = √(μ_floor·μ_part).
+    /// </summary>
+    public class LinkModelTests
+    {
+        private readonly ITestOutputHelper _out;
+
+        public LinkModelTests(ITestOutputHelper output) => _out = output;
+
+        private static JsonArray Zero(int rows, int cols) => new JsonArray(Enumerable.Range(0, rows).Select(_ => (JsonNode)new JsonArray(Enumerable.Range(0, cols).Select(_ => (JsonNode)0.0).ToArray())).ToArray());
+
+        private static JsonArray Mlp(int a, int b, double[]? lastBias = null, int h = 4) => new JsonArray(
+            new JsonObject { ["w"] = Zero(h, a), ["b"] = new JsonArray(Enumerable.Range(0, h).Select(_ => (JsonNode)0.0).ToArray()) },
+            new JsonObject { ["w"] = Zero(h, h), ["b"] = new JsonArray(Enumerable.Range(0, h).Select(_ => (JsonNode)0.0).ToArray()) },
+            new JsonObject { ["w"] = Zero(b, h), ["b"] = new JsonArray((lastBias ?? new double[b]).Select(v => (JsonNode)v).ToArray()) });
+
+        private static string Write(double checkEdge)
+        {
+            const int nf = 23, ef = 11, h = 4;
+            double[] edgeBias = { 2.0, 1.0, -3.0, -1.0 };
+            var doc = new JsonObject
+            {
+                ["bicim"] = "robotwin-linknet-1",
+                ["kenar"] = new JsonArray("temas", "surtunme", "surtunme_isisi", "iletim"),
+                ["norm"] = new JsonObject
+                {
+                    ["nm"] = new JsonArray(Enumerable.Range(0, nf).Select(_ => (JsonNode)0.0).ToArray()), ["ns"] = new JsonArray(Enumerable.Range(0, nf).Select(_ => (JsonNode)1.0).ToArray()),
+                    ["em"] = new JsonArray(Enumerable.Range(0, ef).Select(_ => (JsonNode)0.0).ToArray()), ["es"] = new JsonArray(Enumerable.Range(0, ef).Select(_ => (JsonNode)1.0).ToArray())
+                },
+                ["enc_n"] = Mlp(nf, h), ["enc_e"] = Mlp(ef, h),
+                ["upd_e"] = new JsonArray(Mlp(3 * h, h)), ["upd_n"] = new JsonArray(Mlp(2 * h, h)),
+                ["dec_e"] = Mlp(3 * h, 4, edgeBias), ["dec_n"] = Mlp(h, 1, new[] { -2.0 }), ["dec_g"] = Mlp(h, 1, new[] { 0.5 }),
+                ["denetim"] = new JsonObject
+                {
+                    ["x"] = new JsonArray(new JsonArray(Enumerable.Range(0, nf).Select(_ => (JsonNode)0.3).ToArray()), new JsonArray(Enumerable.Range(0, nf).Select(_ => (JsonNode)(-0.2)).ToArray())),
+                    ["ea"] = new JsonArray(new JsonArray(Enumerable.Range(0, ef).Select(_ => (JsonNode)0.1).ToArray()), new JsonArray(Enumerable.Range(0, ef).Select(_ => (JsonNode)0.1).ToArray())),
+                    ["src"] = new JsonArray(0, 1), ["dst"] = new JsonArray(1, 0),
+                    ["kenar"] = new JsonArray(new JsonArray(checkEdge, 1.0, -3.0, -1.0), new JsonArray(2.0, 1.0, -3.0, -1.0)),
+                    ["dugum"] = new JsonArray(-2.0, -2.0), ["duzenek"] = 0.5
+                },
+                ["kart"] = new JsonObject { ["not"] = "test" }
+            };
+            string path = Path.Combine(Path.GetTempPath(), "rw-linkmodel-" + Guid.NewGuid().ToString("N") + ".json");
+            File.WriteAllText(path, doc.ToJsonString());
+            return path;
+        }
+
+        [Fact]
+        public void TheModelLoadsOnlyWhenItsCheckMatchesAndAdvisesBesideTheEngine()
+        {
+            string good = Write(2.0), bad = Write(2.5);
+            try
+            {
+                var model = LinkModel.Load(good, out var why);
+                Assert.True(model != null, why);
+                Assert.Equal(0, model!.CheckError, 12);
+                Assert.Null(LinkModel.Load(bad, out var refused));
+                _out.WriteLine("refused: " + refused);
+
+                var w = new WorldDocument();
+                w.Environment.FloorMaterial = "wood";
+                var a = w.AddBody("box", 0.04, 0.04, 0.04, new WorldPose(), "PLA");
+                var b = w.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { X = 0.3 }, "ÇELİK");
+                a.MassKg = b.MassKg = 0.1;
+                var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, Design.PartLibrary.Default).GeometryOf, null);
+                for (int i = 0; i < 200; i++) p.Advance(1e-3, null);
+                var advice = p.AdviseLinks(model)!.Value;
+                foreach (var x in advice.Pairs) _out.WriteLine($"{x.A}-{x.B}: {string.Join(", ", x.Probabilities.Select(v => v.ToString("F3")))} contact now {x.ContactNow}");
+                Assert.Equal(3, advice.Pairs.Count);   // each block with the floor, the two blocks
+                Assert.All(advice.Pairs, x => Assert.Equal(1 / (1 + Math.Exp(-2.0)), x.Probabilities[0], 9));
+                Assert.All(advice.Pairs.Where(x => x.A == InteractionGraph.World), x => Assert.True(x.ContactNow));
+                Assert.False(advice.Pairs.Single(x => x.A != InteractionGraph.World).ContactNow);
+                Assert.Equal(1 / (1 + Math.Exp(2.0)), advice.TemperatureFriction[a.Id], 9);
+                Assert.Equal(1 / (1 + Math.Exp(-0.5)), advice.Strong, 9);
+                Assert.Empty(advice.OutOfScope);
+
+                var part = new LinkModel.Part { Material = "plastik", Mass = 0.1, PushPerKg = 2.0, Position = new Mechanics.Vec3(0, 0, 0.02) };
+                double drive = LinkModel.FloorPairFeatures(part, "ahsap")[4];
+                Assert.Equal(2.0 / (Math.Sqrt(0.45 * 0.35) * 9.81), drive, 9);
+            }
+            finally
+            {
+                File.Delete(good);
+                File.Delete(bad);
+            }
+        }
+    }
+}
