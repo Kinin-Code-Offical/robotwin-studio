@@ -40,6 +40,12 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             void On(PhysicsOperator op, Func<bool> f) => _work[op.Index] = f;
+            On(PhysicsOperator.ReadyParts, () => _props.Count > 0 || _rollers.Count > 0);
+            On(PhysicsOperator.Machines, () => !(_arms.Count == 0 && _conveyors.Count == 0 && _curtains.Count == 0 && _modbus.Count == 0 && _photos.Count == 0
+                                                 && _limits.Count == 0 && _cylinders.Count == 0 && _plcs.Count == 0 && _compressors.Count == 0
+                                                 && _hydraulicCylinders.Count == 0 && _hydraulicUnits.Count == 0));
+            On(PhysicsOperator.Liquids, () => _liquids.Count > 0);
+            On(PhysicsOperator.Cables, () => _cables.Count > 0);
             On(PhysicsOperator.Fans, () => _fans.Count > 0);
             On(PhysicsOperator.Launches, () => _pendingLaunches.Count > 0);
             On(PhysicsOperator.Wings, () => _wings.Count > 0);

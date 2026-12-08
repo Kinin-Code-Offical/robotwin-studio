@@ -106,5 +106,38 @@ namespace RobotTwin.CoreSim.Tests
                 Assert.Equal(0, q.SkippedOf(WorldPhysics.Operators.Single(o => o.Id == id)));
             Assert.Equal(20, q.SkippedOf(WorldPhysics.Operators.Single(o => o.Id == "gas")));
         }
+
+        /// <summary>
+        /// [hf-derleyici] The ledger takes a stage's forces only when something that moves or pushes the bodies ran since its
+        /// last take: in a world of two blocks that is what came between two steps and the room's air and behaviours before and
+        /// after the step, three takes a step where it took twenty; a constant push brings its stage's take back (four), and its
+        /// operator still books F·Δx = 25 mJ for the 0.2 N push over 125 mm.
+        /// </summary>
+        [Fact]
+        public void TheLedgerTakesOnlyAfterSomethingMoved()
+        {
+            var w = new WorldDocument();
+            w.AddBody("box", 0.05, 0.05, 0.05, new WorldPose { Z = 0.2 }, "PLA");
+            w.AddBody("cylinder", 0.03, 0.03, 0.06, new WorldPose { X = 0.1, Z = 0.1 }, "ÇELİK");
+            var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, Design.PartLibrary.Default).GeometryOf, null);
+            const int steps = 400;
+            for (int i = 0; i < steps; i++) p.Advance(p.Step, null);
+            var books = p.CostOf(WorldPhysics.Operators.Single(o => o.Id == "push-books"));
+            _out.WriteLine($"two blocks: {p.ForceTakes} takes in {steps} steps; the ledger {books.Seconds / steps * 1e6:F2} µs a step, the bodies {p.CostOf(WorldPhysics.Operators.Single(o => o.Id == "bodies")).Seconds / steps * 1e6:F2} µs");
+            Assert.Equal(3 * steps, p.ForceTakes);
+
+            var w2 = new WorldDocument();
+            var cube = new WorldObject { Id = w2.NextId("O"), Name = "Küp", Kind = WorldObjectKind.Body, Shape = "box", SizeX = 0.05, SizeY = 0.05, SizeZ = 0.05, MassKg = 0.2, Pose = new WorldPose { Z = 0.5 } };
+            cube.Parameters["rb.lockpos"] = "z";
+            cube.Parameters[WorldPhysics.ConstantForceKey] = "0.2,0,0";
+            w2.Objects.Add(cube);
+            var q = WorldPhysics.Build(w2, new Automation.ApproximateGeometry(w2, Design.PartLibrary.Default).GeometryOf, null);
+            double x0 = q.PoseOf(cube.Id)!.Value.Position.X;
+            for (int i = 0; i < 500; i++) q.Advance(1e-3, null);
+            double dx = q.PoseOf(cube.Id)!.Value.Position.X - x0, push = q.EnergyOf(WorldPhysics.Operators.Single(o => o.Id == "constant-forces"));
+            _out.WriteLine($"pushed cube: {q.ForceTakes} takes in 500 steps; Δx {dx * 1000:F2} mm, the push booked {push * 1000:F3} mJ for F·Δx {0.2 * dx * 1000:F3} mJ");
+            Assert.Equal(4 * 500, q.ForceTakes);   // and the push's own stage
+            Assert.InRange(push, 0.995 * 0.2 * dx, 1.005 * 0.2 * dx);
+        }
     }
 }

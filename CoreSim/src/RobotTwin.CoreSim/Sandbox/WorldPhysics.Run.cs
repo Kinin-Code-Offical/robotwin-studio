@@ -16,6 +16,13 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private readonly (Func<bool> Run, Action? After)[] _entries = new (Func<bool>, Action?)[PhysicsOperator.All.Count];
         private AnalogSimulator? _stepSim;
+
+        /// <summary>
+        /// [hf-derleyici] Whether an operator that writes or adds to the bodies' pose, velocity or forces has run since the
+        /// ledger last took the forces: a take after none would book nothing, so it is left out (the ledger's look at every
+        /// body's energy was the step's largest cost after the bodies' own in a plain world).
+        /// </summary>
+        private bool _movedSinceTake = true;
         private long _lapStamp;
 
         private void Lap(ref double seconds, ref long bytes) => _lapStamp = Lap(ref seconds, ref bytes, _lapStamp);

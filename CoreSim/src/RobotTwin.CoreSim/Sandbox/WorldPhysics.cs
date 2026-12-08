@@ -761,12 +761,14 @@ namespace RobotTwin.CoreSim.Sandbox
                 _pending -= Step;
                 _stepSim = sim;
                 StartOperators();   // [hf-operator] each operator's cost from here to its mark (Sandbox/WorldPhysics.Operators.cs)
+                _movedSinceTake = true;   // what came between two steps (a script's or the API's push) is taken first
                 // [hf-derleyici] the compiled plan's order (Sandbox/WorldPhysics.Run.cs): each operator in turn, skipped with nothing
                 // to apply to; what follows it whether it ran or not (its stage's forces taken, the solvers' timers) after it
                 foreach (var op in PlanOrder)
                 {
                     var (run, after) = _entries[op.Index];
                     bool ran = Due(op) && run();
+                    if (ran && ((op.Writes | op.Adds) & PhysicsPlan.Mechanical) != 0) _movedSinceTake = true;
                     if (ran || op.TimeScale == OperatorTimeScale.EveryStep) Mark(op);
                     after?.Invoke();
                 }

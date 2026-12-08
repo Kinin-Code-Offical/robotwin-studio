@@ -161,6 +161,7 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             _markStore = store ?? MechanicalEnergy();
             _markedOnce = true;
+            _movedSinceTake = false;
             int n = Scene.Bodies.Count;
             if (_markF.Length < n)
             {
@@ -185,8 +186,15 @@ namespace RobotTwin.CoreSim.Sandbox
         /// [cf-enerji-defteri] What a stage put on the bodies since the last mark, booked under its name from where it came
         /// once the bodies have stepped under it (its work: F·travel + τ·turn), and marks again.
         /// </summary>
+        /// <summary>[hf-derleyici] How many times the ledger took the stages' forces since the world was built (a take after nothing moved is left out).</summary>
+        public long ForceTakes { get; private set; }
+
         private void TakeForces(string site, EnergyAccount from)
         {
+            // [hf-derleyici] nothing that moves or pushes the bodies has run since the last take: this one would find the same
+            // energy and no new force, book nothing and mark the same again
+            if (!_movedSinceTake && _markedOnce) return;
+            ForceTakes++;
             long since = System.Diagnostics.Stopwatch.GetTimestamp(), bytes = GC.GetAllocatedBytesForCurrentThread();
             TakeForcesOf(site, from);
             LedgerLap(since, bytes);   // [hf-operator] the books' own time, not the next operator's
