@@ -6078,6 +6078,15 @@ asamalar:
     alan: Fizik
     oncelik: P1
     kim: Ana oturum
+    durum: bitti
+    tarih: 2026-12-08
+    not: 'Geçersiz durum yeniden üretilemedi: 34 menteşeli bakla yataklı ve sabit makarada, 3 g ve 20 g baklayla 600 ms geçerli kalıyor; yataklı makarada başlangıç ivmesi Atwood bağıntısıyla %1,5 içinde, sabit makarada sürtünme zinciri tutuyor (ChainOverPulleyTests). Makara üstünde eklemler yumuşak adımın taşıdıkları yük başına g/ω²sı kadar açık kalıyor (17 bakla: 73 µm): dr-zincir-temas.'
+  - id: dr-zincir-temas
+    baslik: 'Temasa yaslanan zincirin eklemleri'
+    ayrinti: 'Bir makaraya ya da yüzeye yaslanan eklem zincirinde eklemler ve zinciri tutan temaslar ayrı çözülüyor; en yüklü eklem tek baklanın etkin kütlesiyle taşıdığı yükün g/ω²sı kadar açılıyor (34 baklalık zincirde 73 µm). Eklemler ve onları tutan temaslar tek sistemde.'
+    alan: Fizik
+    oncelik: P2
+    kim: Ana oturum
     durum: yapilacak
   - id: dr-evolvent
     baslik: 'Kendi çizilen dişlilerde gerçek diş teması'
