@@ -88,6 +88,16 @@ namespace RobotTwin.CoreSim.Tests
                 Assert.Equal(1 / (1 + Math.Exp(-0.5)), advice.Strong, 9);
                 Assert.Empty(advice.OutOfScope);
 
+                // the step's links operator: every half second the advice against the engine's own contacts (p 0.88 for all:
+                // the two floor pairs agree, the two blocks apart are a false contact)
+                p.LinkModel = model;
+                for (int i = 0; i < 1000; i++) p.Advance(1e-3, null);
+                var agree = p.LinkAgreement;
+                _out.WriteLine($"links operator: {agree.Checks} checks, {agree.TruePositive} agreed contacts, {agree.FalsePositive} false");
+                Assert.Equal(6, agree.Checks);
+                Assert.Equal(4, agree.TruePositive);
+                Assert.Equal(2, agree.FalsePositive);
+
                 var part = new LinkModel.Part { Material = "plastik", Mass = 0.1, PushPerKg = 2.0, Position = new Mechanics.Vec3(0, 0, 0.02) };
                 double drive = LinkModel.FloorPairFeatures(part, "ahsap")[4];
                 Assert.Equal(2.0 / (Math.Sqrt(0.45 * 0.35) * 9.81), drive, 9);

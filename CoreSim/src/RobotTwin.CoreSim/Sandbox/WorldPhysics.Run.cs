@@ -161,6 +161,12 @@ namespace RobotTwin.CoreSim.Sandbox
             });
             On(PhysicsOperator.Thermal, () => StepThermal(Step, _stepSim));   // [thermal]
             On(PhysicsOperator.Interactions, () => UpdateInteractions(), () => Lap(ref Times.Thermal, ref Times.ThermalBytes));   // [hf-cizge] the graph's edges made and gone in this step
+            When(PhysicsOperator.Links, () =>
+            {
+                if (LinkModel == null || ++_linkTick % 500 != 0) return false;
+                CheckLinks();
+                return true;
+            });
             When(PhysicsOperator.Ranging, () =>
             {
                 if (++_sonarTick % 5 != 0) return false;

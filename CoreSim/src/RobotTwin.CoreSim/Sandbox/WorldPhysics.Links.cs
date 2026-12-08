@@ -103,6 +103,30 @@ namespace RobotTwin.CoreSim.Sandbox
             return (advice, muT, strong, outside);
         }
 
+        private int _linkTick;
+        private long _linkTp, _linkFp, _linkFn, _linkTn;
+
+        /// <summary>[hf-baglanti] The connection model the step checks against itself (invisible to the user; set through the API).</summary>
+        public LinkModel? LinkModel { get; set; }
+
+        /// <summary>[hf-baglanti] How often the model's contact advice (p &gt; 0.5) agreed with the engine's own contacts, over every check so far.</summary>
+        public (long Checks, long TruePositive, long FalsePositive, long FalseNegative, long TrueNegative) LinkAgreement =>
+            (_linkTp + _linkFp + _linkFn + _linkTn, _linkTp, _linkFp, _linkFn, _linkTn);
+
+        /// <summary>The links operator: the model's advice set against the engine's contacts now.</summary>
+        private void CheckLinks()
+        {
+            if (LinkModel == null || AdviseLinks(LinkModel) is not { } a) return;
+            foreach (var x in a.Pairs)
+            {
+                bool said = x.Probabilities[0] > 0.5;
+                if (said && x.ContactNow) _linkTp++;
+                else if (said) _linkFp++;
+                else if (x.ContactNow) _linkFn++;
+                else _linkTn++;
+            }
+        }
+
         /// <summary>A part's constant push along the floor (N): its world-axis constant force's horizontal part.</summary>
         private static double PushOf(WorldObject o)
         {

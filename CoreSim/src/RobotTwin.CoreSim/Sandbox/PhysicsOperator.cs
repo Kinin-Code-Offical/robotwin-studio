@@ -256,6 +256,7 @@ namespace RobotTwin.CoreSim.Sandbox
         internal static readonly PhysicsOperator ScriptsAfter = Def("scripts-after", "betik (sonra)", OperatorKind.Script, "User behaviours after the step.", OperatorTimeScale.WhenAsked);
         internal static readonly PhysicsOperator Thermal = Def("thermal", "ısı", OperatorKind.Physics, "Heat in the parts and the air: conduction, convection, radiation, losses, phase change.");
         internal static readonly PhysicsOperator Interactions = Def("interactions", "etkileşim grafiği", OperatorKind.Supervision, "Who acts on whom after the step: the interaction graph's edges made and gone.");
+        internal static readonly PhysicsOperator Links = Def("links", "bağlantı modeli", OperatorKind.Supervision, "The learned connection model's advice set against the engine's own contacts, every half second when a model is loaded.", OperatorTimeScale.EveryNSteps, 500);
         internal static readonly PhysicsOperator Ranging = Def("ranging", "ultrasonik ölçüm", OperatorKind.Sensor, "Ultrasonic rangers' echoes.", OperatorTimeScale.EveryNSteps, 5);
 
         /// <summary>
@@ -346,6 +347,7 @@ namespace RobotTwin.CoreSim.Sandbox
             ScriptsAfter.Is(Body, StateField.None, StateField.Force, Motion);
             Thermal.Is(StateField.Heat | StateField.Circuit | Body | StateField.Liquid, StateField.Temperature | StateField.Phase, StateField.CircuitInput, EnergyPort.Thermal | EnergyPort.Electrical | EnergyPort.Light);
             Interactions.Is(StateField.Constraint | StateField.Circuit, StateField.Interaction);
+            Links.Is(Body | StateField.Temperature | StateField.Interaction, StateField.None, StateField.Reading);
             Ranging.Is(StateField.Pose, StateField.None, StateField.Reading);
 
             // the ledger's sites each books under (Sandbox/WorldPhysics.Energy.cs and each step's own)

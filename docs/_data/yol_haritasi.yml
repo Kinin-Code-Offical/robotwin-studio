@@ -6151,14 +6151,18 @@ asamalar:
     alan: Hibrit fizik
     oncelik: P2
     kim: Ana oturum
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-09
+    not: 'Rijit mekanik ve ısı için ölçüldü: ara durum matematikle yeterli (konum kübik Hermite ile 60 Hz arasında ortanca 0,001 mm, dönüş açısal hızla, sıcaklık doğrusal); model gerekmiyor, motor adımlar arasını zaten ara-değerliyor. Model doğrusal olmayan alanlar (kumaş, kablo, esnek gövde, akış) için, verileri sonra.'
   - id: hf-duzeltme
     baslik: 'Öğrenilmiş düzeltme katmanı'
     ayrinti: 'Düşük maliyetli çözümün (kaba akış, kaba FEM, sıvı parçacıkları, büyük adım) yüksek hassasiyetli klasik sonuçla farkını öğrenen küçük modeller; klasik sonuçlarla beslenir, klasiğin yerine geçmez.'
     alan: Hibrit fizik
     oncelik: P2
     kim: Ana oturum
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-09
+    not: 'RobotWin kendi kaba adımı (5 ms) için ölçüldü: aynı durumdan on ince adımla (0,5 ms) farkı öğrenen model, görülmemiş 750 düzenekte toplam hatanın konumda yüzde 44, hızda 28, açısal hızda 11 kadarını kapatıyor ama duran cisimde (kaba adım orada zaten doğru) gürültü katıyor; temas kuvveti ve kapıyla ikinci sürüm daha kötü. Artıklar temas geçişlerinde ve süreksiz. Karar: model yalnız ölçülmüş fayda verdiği yerde girer, bu düzeltme motora girmiyor; sonraki deneme temassız ve kayma evrelerinde düzeltme.'
   - id: hf-denetim
     baslik: 'Hata denetimi ve klasiğe dönüş'
     ayrinti: 'Enerji defteri, model sınırı denetimi, denklem kalıntısı, korunumlar, etki-tepki, kısıtlar, temas ve sınır koşulları, birim tutarlılığı bağımsız bir denetim katmanı; her öğrenilmiş çıktı buradan geçer, geçmezse klasik çözücü çalışır, gerekirse son doğrulanmış duruma dönülüp yeniden hesaplanır.'
@@ -6174,7 +6178,7 @@ asamalar:
     kim: Ana oturum
     durum: kismen
     tarih: 2026-12-09
-    not: 'Motor tarafı: LinkModel (kendi kodumuzla mesaj aktaran küçük ağ, ONNX yok), dünyayı modelin eğitildiği özelliklerle okuyor (WorldPhysics.AdviseLinks); dosya açık deponun dışında, yüklenirken kendi denetim örneğini hesaplıyor, eğiticininkinden 1e-4 öteye düşerse kullanılmıyor; kapsam dışı parça (eğitilmemiş şekil, malzeme ya da sabit parça) klasik cevaba kalıyor; API world.links tavsiyeyi motorun kendi temaslarıyla yan yana veriyor (LinkModelTests). Model bu bilgisayarda eğitiliyor: 10 000 düzenek, ablasyon etiketleri.'
+    not: 'Motor tarafı: LinkModel (kendi kodumuzla mesaj aktaran küçük ağ, ONNX yok), dünyayı modelin eğitildiği özelliklerle okuyor (WorldPhysics.AdviseLinks); dosya açık deponun dışında, yüklenirken kendi denetim örneğini hesaplıyor, eğiticininkinden 1e-4 öteye düşerse kullanılmıyor; kapsam dışı parça (eğitilmemiş şekil, malzeme ya da sabit parça) klasik cevaba kalıyor; API world.links tavsiyeyi motorun kendi temaslarıyla yan yana veriyor (LinkModelTests). Model bu bilgisayarda eğitiliyor (10 000 düzenek, ablasyon etiketleri, yakınsamayanlar ayıklanarak). v0, ilk 1000 düzenekle, görülmemiş düzeneklerde: temas F1 0,95, sürtünme 0,92, iletim 0,84; μ(T) ve sıkı bağlaşım veri bekliyor, sürtünme ısısı hedefli düzenek bekliyor. Motorda PyTorch ile farkı 3e-6, tavsiye 18 ms; aynı soruyu klasik yol (ablasyon) düzenek başına ~40 çekirdek·s ile cevaplıyor. links operatörü model yüklüyken yarım saniyede bir tavsiyeyi motorun kendi temaslarıyla karşılaştırıp uyumu sayıyor; model henüz bir şey atlatmıyor.'
   - id: hf-render
     baslik: 'Hassas render: otomatik kurulum ve canlı plan'
     ayrinti: 'Render''a basılınca motor hassas çözümü canlı grafikten ve bağlayıcılardan kendisi kurar (fizik alanları, bağlaşımlar, sınır koşulları, ağ yoğunluğu, çözücüler ve sırası); kullanıcı yalnız neye bakacağını seçer. Hesap sırasında plan canlı yönetilir: önemi artan bağlayıcı uyanır, ilgili çözücüden yalnız o bölgenin artışı istenir (ör. ısınan bölgenin gerilme artışı), geri beslemeler istenir, güçlü bağlaşım birlikte yinelenir, ağ uyarlanır, her istek ve cevap doğrulanır. Öğrenilmiş modeller önden görür ve ilk tahmini verir; sayıları klasik çözücüler verir (docs/gelistirici/tasarim/hibrit-baglasim.md).'
