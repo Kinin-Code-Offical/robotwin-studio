@@ -44,6 +44,7 @@ namespace RobotWin.Studio.Pcb
         private double _yaw = -1.9, _pitch = 0.75, _distance = 150;
         private Point3D _target;
         private Point? _drag;
+        private Theme.FrameDrag _frameDrag = null!;   // [kamera-akis]
         private bool _pan;
         private double _boardSpan = 100;
         private DateTime _last = DateTime.Now;
@@ -107,19 +108,21 @@ namespace RobotWin.Studio.Pcb
 
                 _drag = e.GetPosition(this);
                 _pan = e.ChangedButton != MouseButton.Left;
+                _frameDrag.Begin(_drag.Value);   // [kamera-akis] the view moves once a frame (Theme/FrameDrag.cs)
                 CaptureMouse();
             };
-            MouseUp += (_, _) =>
+            MouseUp += (_, e) =>
             {
+                if (_drag != null) _frameDrag.End(e.GetPosition(this));
                 _drag = null;
                 ReleaseMouseCapture();
             };
-            MouseMove += (_, e) =>
+            MouseMove += (_, _) =>
             {
-                if (_drag == null) return;
-                var p = e.GetPosition(this);
-                var d = p - _drag.Value;
-                _drag = p;
+                if (_drag != null) _frameDrag.Moved();
+            };
+            _frameDrag = new Theme.FrameDrag(this, d =>
+            {
                 if (_pan)
                 {
                     var right = Vector3D.CrossProduct(_camera.LookDirection, new Vector3D(0, 0, 1));
@@ -136,7 +139,7 @@ namespace RobotWin.Studio.Pcb
                 }
 
                 UpdateCamera();
-            };
+            });
             MouseWheel += (_, e) =>
             {
                 _distance = Math.Max(10, Math.Min(_boardSpan * 6, _distance * Math.Pow(0.999, e.Delta)));

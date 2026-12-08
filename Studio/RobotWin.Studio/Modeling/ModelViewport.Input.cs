@@ -86,7 +86,10 @@ namespace RobotWin.Studio.Modeling
         }
 
         private Nav _nav;
-        private Point _navLast;
+        /// <summary>[kamera-akis] The view's navigation, once a frame (Theme/FrameDrag.cs).</summary>
+        private Theme.FrameDrag? _navDrag;
+
+        private Theme.FrameDrag NavDrag => _navDrag ??= new Theme.FrameDrag(this, ApplyNav);
         private Point? _press;
         private Point? _boxStart, _boxNow;
         private bool _boxExtend, _boxSubtract;
@@ -149,7 +152,7 @@ namespace RobotWin.Studio.Modeling
                     else
                     {
                         _nav = Nav.Orbit;
-                        _navLast = p;
+                        NavDrag.Begin(p);
                         CaptureMouse();
                     }
 
@@ -165,7 +168,7 @@ namespace RobotWin.Studio.Modeling
                 _altClick = e.ChangedButton == MouseButton.Left && _ed.Mode == EditorMode.Edit ? p : null;
                 var mods = Keyboard.Modifiers;
                 _nav = mods.HasFlag(ModifierKeys.Shift) ? Nav.Pan : mods.HasFlag(ModifierKeys.Control) ? Nav.Zoom : Nav.Orbit;
-                _navLast = p;
+                NavDrag.Begin(p);
                 CaptureMouse();
                 e.Handled = true;
                 return;
@@ -218,36 +221,13 @@ namespace RobotWin.Studio.Modeling
                 // [robot-test] a right drag pans, in the three 3D editors alike; a right click without moving opens the menu
                 _rightPress = null;
                 _nav = Nav.Pan;
-                _navLast = rightFrom;
+                NavDrag.Begin(rightFrom);
                 CaptureMouse();
             }
 
             if (_nav != Nav.None)
             {
-                var d = p - _navLast;
-                _navLast = p;
-                switch (_nav)
-                {
-                    case Nav.Orbit:
-                        Cam.Yaw -= d.X * 0.0085;
-                        Cam.Pitch = Math.Max(-Math.PI / 2 + 1e-4, Math.Min(Math.PI / 2 - 1e-4, Cam.Pitch + d.Y * 0.0085));
-                        if (Cam.Ortho && ViewName != "Kullanıcı Ortografik")
-                        {
-                            Cam.Ortho = false;
-                        }
-
-                        ViewName = Cam.Ortho ? "Kullanıcı Ortografik" : "Kullanıcı Perspektif";
-                        break;
-                    case Nav.Pan:
-                        double px = Cam.PixelSize(Cam.Target);
-                        Cam.Target = Cam.Target - Cam.Right * (d.X * px) + Cam.Up * (d.Y * px);
-                        break;
-                    case Nav.Zoom:
-                        Cam.Distance = ClampDistance(Cam.Distance * Math.Exp(d.Y * 0.01));
-                        break;
-                }
-
-                UpdateCamera();
+                NavDrag.Moved();   // [kamera-akis] applied in the next frame, where the pointer is then
                 return;
             }
 
@@ -287,11 +267,40 @@ namespace RobotWin.Studio.Modeling
             }
         }
 
+        /// <summary>[kamera-akis] A navigation step by what the pointer moved (pixels).</summary>
+        private void ApplyNav(Vector d)
+        {
+            if (_nav == Nav.None) return;
+            switch (_nav)
+            {
+                case Nav.Orbit:
+                    Cam.Yaw -= d.X * 0.0085;
+                    Cam.Pitch = Math.Max(-Math.PI / 2 + 1e-4, Math.Min(Math.PI / 2 - 1e-4, Cam.Pitch + d.Y * 0.0085));
+                    if (Cam.Ortho && ViewName != "Kullanıcı Ortografik")
+                    {
+                        Cam.Ortho = false;
+                    }
+
+                    ViewName = Cam.Ortho ? "Kullanıcı Ortografik" : "Kullanıcı Perspektif";
+                    break;
+                case Nav.Pan:
+                    double px = Cam.PixelSize(Cam.Target);
+                    Cam.Target = Cam.Target - Cam.Right * (d.X * px) + Cam.Up * (d.Y * px);
+                    break;
+                case Nav.Zoom:
+                    Cam.Distance = ClampDistance(Cam.Distance * Math.Exp(d.Y * 0.01));
+                    break;
+            }
+
+            UpdateCamera();
+        }
+
         private void OnMouseUp(object sender, MouseButtonEventArgs e)
         {
             var p = e.GetPosition(this);
             if (_nav != Nav.None && (e.ChangedButton == MouseButton.Middle || e.ChangedButton == MouseButton.Left || e.ChangedButton == MouseButton.Right))
             {
+                NavDrag.End(p);   // [kamera-akis] where it was let go
                 _nav = Nav.None;
                 ReleaseMouseCapture();
                 if (_altClick is { } ac && e.ChangedButton == MouseButton.Left && (p - ac).Length < 4) SelectLoopAt(p, Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));

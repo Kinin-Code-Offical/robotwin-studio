@@ -792,6 +792,7 @@ namespace RobotWin.Studio
             // renderer always due, and a Background timer (the default) then never ran: the measurement never ended.
             var timer = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(100) };
             int panStep = 0;
+            bool panEvents = Environment.GetEnvironmentVariable("ROBOTWIN_BENCH_PAN") == "event";   // [kamera-akis]
             var panTimer = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(8) };   // a mouse's moves, faster than frames
             panTimer.Tick += (_, _) => window.PanWorldForBench(++panStep % 240 < 120 ? 6 : -6);
             timer.Tick += (_, _) =>
@@ -830,11 +831,29 @@ namespace RobotWin.Studio
                         phase = 4;
                         phaseStart = DateTime.Now;
                         Perf.BeginRecording();
-                        panTimer.Start();
+                        // [kamera-akis] a pointer swept at 750 px/s, turning every 0.96 s, read by each frame; "event": a step on every
+                        // 8 ms tick, as the mouse's events moved the camera before
+                        if (panEvents)
+                        {
+                            panTimer.Start();
+                            window.BeginPanTraceForBench();
+                        }
+                        else
+                        {
+                            var sweep = System.Diagnostics.Stopwatch.StartNew();
+                            window.BeginPanForBench(() =>
+                            {
+                                double s = sweep.Elapsed.TotalSeconds % 1.92;
+                                return new System.Windows.Point(400 + 750 * (s < 0.96 ? s : 1.92 - s), 300);
+                            });
+                        }
+
                         break;
                     case 4 when elapsed > 1.5:
                         panTimer.Stop();
+                        string evenness = window.EndPanForBench();
                         log.AppendLine($"{templates[index].Id,-14} kaydırma   {Perf.EndRecording()}");
+                        log.AppendLine($"{string.Empty,-14} {evenness} ({(panEvents ? "olay başına" : "kare başına")})");
                         var edited = window.EditWorldForBench();   // [k16] what an edit costs: the page's refresh, twice (the second warm)
                         edited = window.EditWorldForBench();
                         log.AppendLine(string.Format(CultureInfo.InvariantCulture, "{0,-14} düzenleme  {1:F0} ms · {2}", string.Empty, edited.Ms, edited.Profile));

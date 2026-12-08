@@ -114,6 +114,21 @@ namespace RobotWin.Studio
         /// <summary>[h-pan] The World's camera panned sideways by so many screen pixels, as a right-button drag does.</summary>
         public void PanWorldForBench(double dx) => _world.Scene.PanBy(dx, 0);
 
+        /// <summary>[kamera-akis] The bench's pan as a pointer swept at a steady speed, read once a frame; its evenness traced.</summary>
+        public void BeginPanForBench(Func<System.Windows.Point> cursor)
+        {
+            _world.Scene.BeginBenchPan(cursor);
+            _world.Scene.BeginPanTrace();
+        }
+
+        public void BeginPanTraceForBench() => _world.Scene.BeginPanTrace();
+
+        public string EndPanForBench()
+        {
+            _world.Scene.EndBenchPan();
+            return _world.Scene.EndPanTrace();
+        }
+
         /// <summary>[perf] The bench measures the Scene + Game layout (ROBOTWIN_BENCH_STUDIO=1).</summary>
         public void StudioForBench(bool on) => _world.SetStudio(on);
 

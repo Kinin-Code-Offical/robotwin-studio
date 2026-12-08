@@ -226,7 +226,17 @@ namespace RobotWin.Studio.World
         public string? Selected { get; private set; }
 
         /// <summary>Camera follows the selected object (or the first moving one) while simulating.</summary>
-        public bool Follow { get; set; }
+        public bool Follow
+        {
+            get => _follow;
+            set
+            {
+                if (value && !_follow) (_followOffset, _followId) = (new Vector3D(), null);   // [kamera-akis] turned on: on the part
+                _follow = value;
+            }
+        }
+
+        private bool _follow;
 
         /// <summary>Snap grid in metres (0 = off).</summary>
         public double Grid { get; set; } = 0.005;
@@ -826,7 +836,14 @@ namespace RobotWin.Studio.World
         {
             var id = Selected ?? World?.Objects.FirstOrDefault(o => !o.IsStatic)?.Id;
             if (id == null || !_items.TryGetValue(id, out var it)) return;
-            var c = it.Current.Transform(new Point3D(0, 0, 0));
+            if (!string.Equals(id, _followId, StringComparison.OrdinalIgnoreCase))
+            {
+                _followId = id;
+                _followOffset = new Vector3D();   // [kamera-akis] another part followed: on it again
+            }
+
+            // [kamera-akis] where the view was panned to from the part: it does not glide back (it pulled the pan back every frame)
+            var c = it.Current.Transform(new Point3D(0, 0, 0)) + _followOffset;
             // Glide towards the object so the view does not jerk; the further it has got away (a rocket), the faster the catch-up.
             double gap = Math.Sqrt((c.X - _target.X) * (c.X - _target.X) + (c.Y - _target.Y) * (c.Y - _target.Y) + (c.Z + 0.02 - _target.Z) * (c.Z + 0.02 - _target.Z));
             double k = Math.Min(1, 0.15 + gap / Math.Max(0.05, _distance));
@@ -845,7 +862,7 @@ namespace RobotWin.Studio.World
             UpdateKinematics();
             var id = Selected ?? World?.Objects.FirstOrDefault(o => !o.IsStatic)?.Id;
             if (id == null || !_items.TryGetValue(id, out var it)) return;
-            var c = it.Current.Transform(new Point3D(0, 0, 0));
+            var c = it.Current.Transform(new Point3D(0, 0, 0)) + _followOffset;
             _target = new Point3D(c.X, c.Y, c.Z + 0.02);
             UpdateCamera();
         }
@@ -1589,6 +1606,8 @@ namespace RobotWin.Studio.World
                 _lastRendering = re.RenderingTime;
             }
 
+            CameraDragFrame();   // [kamera-akis] a pan or an orbit, where the pointer is now (World/WorldScene.CameraDrag.cs)
+
             // [perf] Drawing runs beside the simulation thread (Simulation/SimThread.cs): it is held off while the frame reads
             // the run and builds the scene from it; the GPU draws what was built while the simulation goes on. A run that
             // cannot keep up gets three quarters of the time: the scene is rebuilt less often, the GPU redraws it between.
@@ -1622,6 +1641,7 @@ namespace RobotWin.Studio.World
             PlaceTechLabel();   // [technical] the label follows the camera
             PlaceJointMarks();   // [ui-montaj-baglanti] and the joints' marks
             PlaceMeasure();   // [montaj-ortami] and the ruler's
+            if (e is RenderingEventArgs shown) PanTraceFrame(shown.RenderingTime);   // [kamera-akis] the bench's evenness
         }
 
         private long _sceneStart;     // [perf] when the last frame began building the scene (Stopwatch ticks)
@@ -2209,24 +2229,7 @@ namespace RobotWin.Studio.World
                 return;
             }
 
-            var d = p - _orbit.Value;
-            _orbit = p;
-            if (_pan)
-            {
-                var right = Vector3D.CrossProduct(_camera.LookDirection, new Vector3D(0, 0, 1));
-                right.Normalize();
-                var fwd = new Vector3D(_camera.LookDirection.X, _camera.LookDirection.Y, 0);
-                if (fwd.Length > 1e-6) fwd.Normalize();
-                double k = _distance * 0.0016;
-                _target += -right * d.X * k + fwd * d.Y * k;
-            }
-            else
-            {
-                _yaw -= d.X * 0.008;
-                _pitch = Math.Max(-0.1, Math.Min(1.55, _pitch + d.Y * 0.006));
-            }
-
-            UpdateCamera();
+            _cameraDragDue = true;   // [kamera-akis] the next frame moves the camera to where the pointer is then (World/WorldScene.CameraDrag.cs)
         }
 
         /// <summary>[h-pan] Pans the camera by a drag of so many screen pixels (the bench's pan; the mouse's does the same).</summary>
@@ -2294,6 +2297,7 @@ namespace RobotWin.Studio.World
 
             if (_drag != null && _dragMoved) TrySnapDropped(_drag);   // [objs] drop a wheel / propeller onto a shaft
             _drag = null;
+            CameraDragFrame();   // [kamera-akis] where the pointer was let go
             _orbit = null;
             ReleaseMouseCapture();
         }
