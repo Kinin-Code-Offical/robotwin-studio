@@ -2,6 +2,18 @@
   "version": 1,
   "items": [
     {
+      "id": "2026-12-v0-14-4",
+      "date": "2026-12-08",
+      "title": "0.14.4: akıcı kamera kaydırması",
+      "body": "Kamera akıcı kayıyor:\n\n- **Kaydırma ve döndürme:** dünya, parça editörü ve PCB 3B görünümünde kamera her karede imlecin o anki yerine gidiyor; görünüm durup sıçramıyor.\n- **Takip kamerası:** çalışan bir parçayı takip ederken kaydırılan görünüm yerinde kalıyor.",
+      "link": "https://kinin-code-offical.github.io/robotwin-studio/kullanim/11-yenilikler",
+      "en": {
+        "title": "0.14.4: smooth camera panning",
+        "body": "The camera pans smoothly:\n\n- **Panning and orbiting:** in the World view, the Part editor and the PCB's 3D view the camera goes to where the pointer is, once a frame; the view no longer stands still and jumps.\n- **Follow camera:** a pan while following a running part stays where it was panned to.",
+        "link": "https://kinin-code-offical.github.io/robotwin-studio/en/guide/11-whats-new"
+      }
+    },
+    {
       "id": "2026-12-v0-14-3",
       "date": "2026-12-08",
       "title": "0.14.3: ışık tutamakları, güneş ve pozlama",

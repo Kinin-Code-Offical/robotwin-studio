@@ -2,6 +2,15 @@
 
 What each release brought, changed and fixed. After an update, the first start shows this release's news on the start page; this page is always under **Help → 11. What's new**. Every technical detail: [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.14.4 — 8 December 2026 (Early access)
+
+**The camera pans smoothly: panning and orbiting no longer stand still and jump.**
+
+### Fixed
+
+- **Smooth panning and orbiting:** the World view, the Part editor and the PCB's 3D view moved the camera on every mouse event; a busy frame let the events pile up and the next took two frames' worth, so the view stood still and jumped while the frame rate stayed high. The camera now moves once a frame, to where the pointer is when the frame is drawn. Measured with a pointer swept at a steady speed, the frame-to-frame speed spread fell from 42–62 % to 11–16 % and the frames that did not move from 7–17 % to none (ps5-plane, arazi-parkuru, mini-drone).
+- **The follow camera keeps a pan:** a pan while the camera follows a running part leaves the view where it was panned to; it was pulled back to the part every frame.
+
 ## 0.14.3 — 8 December 2026 (Early access)
 
 **The lights finished: a selected light's reach and cone are dragged in the view, the sun is the environment's own light (dragged round the sky, its own lux reaching the sensors), and a world can be drawn through one camera's exposure.**

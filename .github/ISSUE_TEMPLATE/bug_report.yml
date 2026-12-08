@@ -36,8 +36,8 @@ body:
     id: version
     attributes:
       label: Version
-      description: Help → About, or the first line of the splash (for example "0.14.3 · Early access"); for a build from source, the commit.
-      placeholder: 0.14.3
+      description: Help → About, or the first line of the splash (for example "0.14.4 · Early access"); for a build from source, the commit.
+      placeholder: 0.14.4
     validations:
       required: true
   - type: dropdown

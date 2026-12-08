@@ -2,6 +2,15 @@
 
 Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygulama güncellendikten sonraki ilk açılışta başlangıç sayfası bu sürümün yeniliklerini gösterir; bu sayfaya her zaman **Yardım → 11. Yenilikler** ile ulaşabilirsiniz. Tüm teknik ayrıntılar (İngilizce): [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.14.4 — 8 Aralık 2026 (Erken erişim)
+
+**Kamera akıcı kayıyor: kaydırırken ve döndürürken görünüm artık durup sıçramıyor.**
+
+### Düzeltmeler
+
+- **Akıcı kaydırma ve döndürme:** dünya görünümü, parça editörü ve PCB'nin 3B görünümü kamerayı her fare hareketinde kaydırıyordu; meşgul bir karede hareketler birikiyor, sonraki kare iki karelik yolu birden alıyordu: kare hızı yüksekken görünüm durup sıçrıyordu. Kamera artık her karede bir kez, kare çizilirken imlecin bulunduğu yere gidiyor. Ölçümde (sabit hızla süpürülen imleç) kareden kareye hız sapması %42–62'den %11–16'ya, hiç kımıldamayan kareler %7–17'den sıfıra indi (ps5-plane, arazi-parkuru, mini-drone).
+- **Takip kamerası kaydırmayı tutuyor:** çalışan bir parçayı takip ederken kaydırınca görünüm kaydırılan yerde kalıyor; her karede parçaya geri çekiliyordu.
+
 ## 0.14.3 — 8 Aralık 2026 (Erken erişim)
 
 **Işıklar tamamlandı: seçili ışığın menzili ve konisi görünümde sürüklenerek ayarlanıyor, güneş ortamın kendi ışığı oldu (gökte sürükleniyor, kendi aydınlığı sensörlere giriyor) ve dünya tek bir kameranın pozlamasıyla çizilebiliyor.**

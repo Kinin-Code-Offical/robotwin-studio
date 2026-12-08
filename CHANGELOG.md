@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.4] - 2026-12-08 (Early access)
+
 ### Fixed
 
 - **Smooth panning and orbiting:** the World view, the Part editor and the PCB's 3D view moved the camera on every mouse event; a busy frame let the events pile up and the next took two frames' worth, so the view stood still and jumped while the frame rate stayed high. The camera now moves once a frame, to where the pointer is when the frame is drawn: in the bench's sweep the frame-to-frame speed spread fell from 42–62 % to 11–16 % and the frames that did not move from 7–17 % to none (ps5-plane, arazi-parkuru, mini-drone). A pan while the camera follows a running part moves the view off the part and it stays there; it was pulled back every frame.
