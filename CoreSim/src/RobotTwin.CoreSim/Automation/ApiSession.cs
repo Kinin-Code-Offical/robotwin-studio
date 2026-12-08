@@ -480,6 +480,7 @@ namespace RobotTwin.CoreSim.Automation
             AddAnalysisMethods();   // [d12-7] analysis.run, analysis.channels, analysis.channel, analysis.stress (Automation/ApiSession.Analysis.cs)
             AddSnapshotMethods();   // [api-anlik] sim.snapshot, sim.restore, events.subscribe (Automation/ApiSession.Snapshot.cs)
             AddProfileMethods();   // [d6-8] sim.profile (Automation/ApiSession.Profile.cs)
+            AddOperatorMethods();   // [hf-operator] sim.operators (Automation/ApiSession.Operators.cs)
             AddTaskMethods();   // [ai-gorev-kalan] task.open, task.status, task.close (Automation/ApiSession.Task.cs)
             AddAccuracyMethods();   // [d6-8] sim.accuracy (Automation/ApiSession.Accuracy.cs)
             AddMemoryMethods();   // [d8-9] firmware.registers, firmware.memory (Automation/ApiSession.Memory.cs)

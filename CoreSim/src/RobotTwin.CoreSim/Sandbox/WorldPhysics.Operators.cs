@@ -36,6 +36,29 @@ namespace RobotTwin.CoreSim.Sandbox
             }
         }
 
+        /// <summary>
+        /// [hf-operator] What the energy ledger booked under an operator's sites since the world was built (its own and the ones it
+        /// shares): each site's flow, from one account to another, in joules.
+        /// </summary>
+        public IReadOnlyList<(string Site, EnergyAccount From, EnergyAccount To, double Joules)> LedgerOf(PhysicsOperator op)
+        {
+            var sites = new HashSet<string>(op.Sites, StringComparer.Ordinal);
+            foreach (var (site, ops) in PhysicsOperator.SharedSites)
+                if (Array.IndexOf(ops, op.Id) >= 0) sites.Add(site);
+            var list = new List<(string, EnergyAccount, EnergyAccount, double)>();
+            foreach (var s in Energy.Sites)
+                if (sites.Contains(s.Site)) list.Add(s);
+            return list;
+        }
+
+        /// <summary>[hf-operator] The energy an operator moved since the world was built (J): the sum of its sites' flows in the ledger, each way counted.</summary>
+        public double EnergyOf(PhysicsOperator op)
+        {
+            double sum = 0;
+            foreach (var s in LedgerOf(op)) sum += s.Joules;
+            return sum;
+        }
+
         /// <summary>A step's operators start: the first one's cost from here.</summary>
         private void StartOperators()
         {

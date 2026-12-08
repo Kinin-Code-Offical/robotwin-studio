@@ -139,6 +139,13 @@ kaba gruplar halinde (sürücüler, hava, esnek gövdeler, sıvılar, gövdeler,
 - **Sıra.** (1) Tanım türü, katalog, `Advance`'teki işaretler, operatör başına ölçülen maliyet, sıra testi. (2) Okuma,
   yazma ve katkı listeleri, portlar, sahiplik testi. (3) Defter eşlemesi, operatör başına güç, API sorgusu. Her dilimde
   altın izler ve bugünkü testler aynen geçer.
+- **Durum.** Üç dilim de girdi. Katalog 47 operatör (`PhysicsOperator`, `WorldPhysics.Operators`); her birinin
+  maliyeti ölçülüyor (`CostOf`), alanları ve portları tanımlı, defter yerleri ona bağlı (`LedgerOf`, `EnergyOf`); API'de
+  `sim.operators`. Bugün iki yazanı olan alanlar adlarıyla listelendi (`SharedWrites`): konum ve hız (durum denetimi ve
+  fırlatma), sürücü, şekil değişimi, aşınma ve çözücü ayarı (her biri kendi eklemleri, parçaları ya da ayarı). Üç defter
+  yeri birden çok operatörün ortak yeri (`SharedSites`). Tek-yazan denetimi bir hata buldu: hızlı kip kapanınca açıldığı
+  andaki alt adımı geri yazıyordu; düzeltildi. Ölçüm, işi olmayan operatörlerin de her adım süre harcadığını gösterdi
+  (boş dünyada geçerlilik 6,9 µs); derleyici bunları atlayabilir.
 
 ## Karma hesap yöneticisi
 

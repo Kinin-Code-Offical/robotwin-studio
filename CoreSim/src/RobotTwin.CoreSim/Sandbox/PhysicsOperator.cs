@@ -174,6 +174,14 @@ namespace RobotTwin.CoreSim.Sandbox
         /// </summary>
         public StateField PropertyPorts => Reads & (StateField.Temperature | StateField.Phase | StateField.Deformation | StateField.Wear) & ~Writes;
 
+        /// <summary>
+        /// The energy ledger's sites it books its transfers under (its forces' work, its losses, its heat), each its own;
+        /// a site several share is in <see cref="SharedSites"/>.
+        /// </summary>
+        public IReadOnlyList<string> Sites { get; private set; } = Array.Empty<string>();
+
+        private void Books(params string[] sites) => Sites = sites;
+
         private PhysicsOperator Is(StateField reads, StateField writes, StateField adds = StateField.None, EnergyPort ports = EnergyPort.None)
         {
             Reads = reads;
@@ -263,6 +271,17 @@ namespace RobotTwin.CoreSim.Sandbox
             (StateField.Solver, new[] { "fast", "flex-substep" }, "each its own setting: the fast mode the iterations, the flexible bodies the substep")
         };
 
+        /// <summary>The ledger's sites several operators book under together (their forces taken at one mark), with their operators.</summary>
+        public static IReadOnlyList<(string Site, string[] Operators)> SharedSites { get; } = new[]
+        {
+            ("mıknatıs", new[] { "magnets", "magnet-pairs" }),
+            ("esnek gövdeler", new[] { "flex-substep", "flex", "hinges" }),
+            ("sıvı itişi", new[] { "liquids", "waters" })
+        };
+
+        /// <summary>The ledger's sites of what comes from outside the step: a script's or the API's pushes between steps.</summary>
+        public static IReadOnlyList<string> ExternalSites { get; } = new[] { "adımlar arası itiş" };
+
         private const StateField Body = StateField.Pose | StateField.Velocity;
         private const EnergyPort Motion = EnergyPort.Translation | EnergyPort.Rotation;
 
@@ -316,6 +335,32 @@ namespace RobotTwin.CoreSim.Sandbox
             ScriptsAfter.Is(Body, StateField.None, StateField.Force, Motion);
             Thermal.Is(StateField.Heat | StateField.Circuit | Body | StateField.Liquid, StateField.Temperature | StateField.Phase, StateField.CircuitInput, EnergyPort.Thermal | EnergyPort.Electrical | EnergyPort.Light);
             Ranging.Is(StateField.Pose, StateField.None, StateField.Reading);
+
+            // the ledger's sites each books under (Sandbox/WorldPhysics.Energy.cs and each step's own)
+            Sources.Books("hücre", "pil yaşlanması", "besleme", "kablo");
+            ReadyParts.Books("makara çekişi", "pervane");
+            Fans.Books("fan havası");
+            Actuators.Books("motor mili", "servo mili", "step motor mili");
+            Machines.Books("makineler");
+            ScriptsBefore.Books("ortam");
+            Launches.Books("fırlatma");
+            Wings.Books("kanatlar");
+            Air3D.Books("3B hava");
+            Gas.Books("gaz");
+            Lids.Books("buhar basıncı");
+            Chutes.Books("paraşüt");
+            ConstantForces.Books("sabit kuvvet");
+            Coils.Books("bobin");
+            Induction.Books("indüksiyon", "girdap akımı");
+            Liquids.Books("sıvı kaynağı");
+            Pumps.Books("pompa");
+            Bodies.Books("hava", "tekerlek", "sönüm", "yürüyen yüzey", "eklem yayı", "eklem sınırı", "eklem kısıtı", "eklem sürtünmesi", "eklem sürücüsü", "temas", "temas (zemin)");
+            Field.Books("manyetik alan");
+            Cables.Books("kablo çekişi");
+            Cloths.Books("kumaş");
+            ScriptsAfter.Books("betik");
+            Thermal.Books("parça kaybı", "motor", "hücre direnci", "Peltier", "yatak", "yatak (oda)", "sıcak gaz", "çiy", "buharın duyulur ısısı", "havaya",
+                "buharlaşma ve kaynama", "ısı kaynağı", "yoğuşma", "damla");
         }
     }
 
