@@ -71,7 +71,11 @@ def main():
     params = os.path.join(tempfile.mkdtemp(), 'move_group.yaml')
     with open(params, 'w') as f:
         yaml.safe_dump(move_group_params(urdf), f)
-    group = subprocess.Popen(['ros2', 'run', 'moveit_ros_move_group', 'move_group', '--ros-args', '--params-file', params])
+    # use_sim_time as a global argument too: with it in the params file alone, Jazzy's packages of December 2026 (rclcpp
+    # 28.1.23, MoveIt 2.12.4) abort move_group at its start (qos_overrides./clock.subscription.durability could not be
+    # set, as in moveit2#2220)
+    group = subprocess.Popen(['ros2', 'run', 'moveit_ros_move_group', 'move_group', '--ros-args', '--params-file', params,
+                              '-p', 'use_sim_time:=true'])
 
     rclpy.init()
     node = Node('moveit_client', parameter_overrides=[])
