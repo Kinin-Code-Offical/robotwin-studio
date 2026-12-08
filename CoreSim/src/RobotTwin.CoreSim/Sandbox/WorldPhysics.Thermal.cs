@@ -1083,11 +1083,14 @@ namespace RobotTwin.CoreSim.Sandbox
                 // body), so a draught, a liquid or a heat sink cools the part through its node (measured against the present
                 // one, the part's share grew as the node's fell, and it ran exactly as hot in water as in still air)
                 double g = n.GStill + n.GRated;
+                var node = n;
                 foreach (var d in n.Devices)
                 {
-                    if (d is Capacitor cap) cap.BodyTempC = n.T;   // [isi-etken] a capacitor at its part's temperature
+                    // [hf-ortak-nesne] they read their part's temperature where it is kept, from the first thermal step on
+                    // (bound then, not at the start: until it they keep the circuit's room, as before)
+                    if (d is Capacitor cap) cap.FollowBody(() => node.T);   // [isi-etken] a capacitor at its part's temperature
                     if (d is DcMotor || d is Battery || DeviceThermal(d) is not { } ts || ts.Driven) continue;
-                    ts.AmbientOverride = n.T;
+                    ts.FollowAmbient(() => node.T);
                     ts.ResistanceToAmbient = g > 0 ? Math.Max(0, ts.ThermalResistance - 1 / g) : ts.ThermalResistance;
                 }
             }

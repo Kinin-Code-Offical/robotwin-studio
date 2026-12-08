@@ -387,7 +387,20 @@ namespace RobotTwin.CoreSim.Analog
         /// [shared] Where the part sits in the world's heat network: its node's temperature (a board, or the part's own body)
         /// stands for the ambient, NaN for the simulator's room.
         /// </summary>
-        public double AmbientOverride { get; set; } = double.NaN;
+        public double AmbientOverride
+        {
+            get => _ambientFollows != null ? _ambientFollows() : _ambientOverride;
+            set => _ambientOverride = value;
+        }
+
+        private double _ambientOverride = double.NaN;
+        private Func<double>? _ambientFollows;
+
+        /// <summary>
+        /// [hf-ortak-nesne] Reads the temperature standing for its ambient from where it is kept (its part's record in the
+        /// heat network) instead of a copy set each thermal step; null lets <see cref="AmbientOverride"/> hold its own again.
+        /// </summary>
+        public void FollowAmbient(Func<double>? ambient) => _ambientFollows = ambient;
 
         /// <summary>
         /// [shared] The part of <see cref="ThermalResistance"/> left between the part and that node (the rest the node models:

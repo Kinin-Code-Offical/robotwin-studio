@@ -159,7 +159,17 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public string Dielectric { get; set; } = string.Empty;
 
         /// <summary>[isi-etken] Its body's temperature (°C) from the world's heat; NaN: the circuit's ambient.</summary>
-        public double BodyTempC { get; set; } = double.NaN;
+        public double BodyTempC
+        {
+            get => _bodyFollows != null ? _bodyFollows() : _bodyTempC;
+            set => _bodyTempC = value;
+        }
+
+        private double _bodyTempC = double.NaN;
+        private Func<double>? _bodyFollows;
+
+        /// <summary>[hf-ortak-nesne] Reads its body's temperature from its part's record instead of a copy; null: its own again.</summary>
+        public void FollowBody(Func<double>? temperature) => _bodyFollows = temperature;
 
         private double _cEff, _esrEff;
 

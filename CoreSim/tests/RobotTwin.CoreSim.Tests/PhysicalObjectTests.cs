@@ -48,7 +48,12 @@ namespace RobotTwin.CoreSim.Tests
             Assert.NotNull(record.Body);
             Assert.True(record.Temperature > 25.05, "the cell warmed");
             Assert.Equal(record.Temperature, cell.Thermal.TemperatureC);   // the same value, not a copy
-            Assert.Equal(p.ObjectOf(res.Id)!.Temperature, p.ObjectOf(res.Id)!.Temperature);
+            // a heated part's own model stands on its part's temperature: the record's, read, not copied
+            var resistor = wc.Compiled.DevicesOf(wc.ComponentRef(res.Id)!).OfType<Resistor>().Single();
+            var model = ThermalState.Of(resistor);
+            _out.WriteLine($"resistor: its part {p.ObjectOf(res.Id)!.Temperature:F4} °C, its model's ambient {model?.AmbientOverride:F4} °C, its element {model?.TemperatureC:F4} °C");
+            Assert.NotNull(model);
+            Assert.Equal(p.ObjectOf(res.Id)!.Temperature, model!.AmbientOverride);
             Assert.Equal(p.PhysicalObjects.Count, p.PhysicalObjects.Select(o => o.Id).Distinct().Count());
         }
     }
