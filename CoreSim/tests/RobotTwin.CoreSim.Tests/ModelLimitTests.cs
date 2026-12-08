@@ -10,9 +10,9 @@ using Xunit.Abstractions;
 namespace RobotTwin.CoreSim.Tests
 {
     /// <summary>
-    /// [gecerlilik] Where the models stop being right, measured: a light body carrying a heavier one (the rigid contacts'
-    /// mass-ratio limit, and the run saying so when it is passed), and the headless camera's geometry against the plane it
-    /// looks at. The numbers are the validation page's "model limits" table.
+    /// [gecerlilik] Where the models stop being right, measured: a light body carrying a heavier one (the rigid contacts at
+    /// mass ratios up to 10 000, [dr-kutle-orani] solved as one system round the light body: no limit there now), and the
+    /// headless camera's geometry against the plane it looks at. The numbers are the validation page's "model limits" table.
     /// </summary>
     public class ModelLimitTests
     {
@@ -45,7 +45,7 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
-        public void ALightBodyCarriesAHeavierOneUpToAHundredTimesItsMass()
+        public void ALightBodyCarriesAHeavierOneAtEveryRatio()
         {
             var rows = new[] { 1.0, 10, 100, 1000, 10000 }.Select(r => (Ratio: r, Result: Carry(r))).ToList();
             foreach (var (ratio, (pen, _, warned)) in rows)   // [d21-1b] the validation page's mass-ratio table
@@ -55,21 +55,13 @@ namespace RobotTwin.CoreSim.Tests
             foreach (var (ratio, (pen, share, warned)) in rows)
                 _out.WriteLine($"1 : {ratio,6:0}  in {pen * 1000,7:0.000} mm  energy unbooked {share * 100,6:0.00} %  {(warned ? "warned" : "")}");
 
-            // within the checked range: under a millimetre (0.66 mm at 1 : 100), no warning
-            foreach (var (ratio, (pen, share, warned)) in rows.Where(r => r.Ratio <= 100))
+            // [dr-kutle-orani] the contacts round the light body solved as one: a few micrometres at every ratio, no warning
+            // (one after the other, 1 : 100 went 0.66 mm in, 1 : 1000 5.6 mm and 1 : 10 000 43 mm, past the checked range)
+            foreach (var (ratio, (pen, share, warned)) in rows)
             {
-                Assert.InRange(pen, 0, 1e-3);
+                Assert.InRange(pen, 0, 0.01e-3);
                 Assert.False(warned, "1 : " + ratio + " is inside the checked range");
             }
-
-            // past it: millimetres into the floor, the books open, and the run says so once
-            foreach (var (ratio, (pen, _, warned)) in rows.Where(r => r.Ratio >= 1000))
-            {
-                Assert.True(pen > 1e-3, "1 : " + ratio + " sinks millimetres");
-                Assert.True(warned, "1 : " + ratio + " is said to be past the limit");
-            }
-
-            Assert.True(rows[4].Result.Penetration >= rows[3].Result.Penetration * 0.9, "no better for a larger ratio");
         }
 
         [Fact]

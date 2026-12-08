@@ -6102,6 +6102,7 @@ asamalar:
     oncelik: P1
     kim: Ana oturum
     durum: yapilacak
+    not: 'Tasarım: docs/gelistirici/tasarim/ip-makara.md (sarılma yayları cisimle birlikte, kaymasızlık ve kapstan satırı, mekanik ip nesnesi, palanga).'
   - id: hf-ortak-nesne
     baslik: 'Ortak fiziksel nesne ve alan'
     ayrinti: 'Her nesne için tek kayıt: kimlik, görsel ve fiziksel geometri, tek malzeme (mekanik, elektrik, ısı, manyetik, optik özellikleriyle) ve tek durum (konum, hız, sıcaklık, akım, mıknatıslanma, şekil değişimi); alt sistemler bu kaydı okur ve yazar, kopyalarını tutmaz. Kademeli: önce sıcaklık ve malzeme; davranış değişmez, altın izler aynen geçer.'

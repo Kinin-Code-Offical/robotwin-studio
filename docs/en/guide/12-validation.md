@@ -202,7 +202,7 @@ Slow creep and drift only show over time: an impulse solver that loses a little 
 | <!--v:rest.creep-25-fine--><!--v:rest.creep-25-coarse-->On 25° (the limit is 26.6°) | 0 | 0.000 mm | 0.015 mm |
 | <!--v:rest.slide-theory--><!--v:rest.slide-fine--><!--v:rest.slide-coarse-->Sliding acceleration on 30° | 2.356 m/s² | 2.357 m/s² | 2.361 m/s² |
 | <!--v:rest.stack-fine--><!--v:rest.stack-coarse-->Top of a twenty-block stack, 20 s (ten blocks at 2 ms) | 0 | 0.039 mm | 0.062 mm |
-| <!--v:rest.heavy-on-light-->A light block under one 100 times heavier, pressed in by | 0 | 0.11 mm | — |
+| <!--v:rest.heavy-on-light-->A light block under one 100 times heavier, pressed in by | 0 | 0.00 mm | — |
 | <!--v:rest.pyramid-->A 120-block pyramid fifteen wide, each row on the gaps of the one under it: its top's drift in 5 s / the most a block sank | 0 / 0 | 0.000 / 0.000 mm | — |
 | <!--v:rest.fourbar-swing-->A crank-rocker four-bar (ground 200, crank 50, coupler 200, rocker 150 mm) turned 60 times in a minute: the rocker's swing | 41.810° | 41.811° | — |
 | <!--v:rest.fourbar-hinges-->… its hinges' opening: the most in the first / the last 10 s, at the end | 0 | 0.49 / 0.11 / 0.005 mm | — |
@@ -232,17 +232,17 @@ Each model was checked over a range, and a run that leaves it says so itself. Wh
 
 Each solver's own error over the run is read with `sim.accuracy`.
 
-The rigid contacts' mass-ratio limit (`ModelLimitTests`): a 5 cm box of 1 kg on a lighter one, 1 s:
+Mass ratios in rigid contacts (`ModelLimitTests`): a 5 cm box of 1 kg on a lighter one, 1 s:
 
 | Lower / upper mass | Deepest contact | Warning |
 | --- | --- | --- |
 | <!--v:limit.mass-ratio-1-->1 : 1 | 0.002 mm | no |
-| <!--v:limit.mass-ratio-10-->1 : 10 | 0.058 mm | no |
-| <!--v:limit.mass-ratio-100-->1 : 100 | 0.66 mm | no |
-| <!--v:limit.mass-ratio-1000-->1 : 1000 | 5.6 mm | yes |
-| <!--v:limit.mass-ratio-10000-->1 : 10 000 | 43 mm | yes |
+| <!--v:limit.mass-ratio-10-->1 : 10 | 0.000 mm | no |
+| <!--v:limit.mass-ratio-100-->1 : 100 | 0.000 mm | no |
+| <!--v:limit.mass-ratio-1000-->1 : 1000 | 0.000 mm | no |
+| <!--v:limit.mass-ratio-10000-->1 : 10 000 | 0.001 mm | no |
 
-The sequential impulses cannot carry the load through the light body, which sinks into the floor. Joint chains are solved as one system, so a heavy load hung from light links has no such limit ([Mechanics](../physics/02-mechanics.md)). Of the 44 built-in worlds only the Z axis warns: its carriage presses 1.2 mm onto the lead screw, whose bearing opens 1.5 mm.
+The contacts on both sides of the light body are solved as one system ([Mechanics](../physics/02-mechanics.md)): the load is carried through it to the floor at every ratio. Solved one after the other, it sank 5.6 mm at 1 : 1000 and 43 mm at 1 : 10 000. Joint chains are solved as one system too, so a heavy load hung from light links has no limit either. Of the 44 built-in worlds only the Z axis warns: its carriage presses 1.2 mm onto the lead screw, whose bearing opens 1.5 mm.
 
 The headless camera (`ModelLimitTests`, `ApiVisionTests`) draws by ray casting, in flat colours with one light; it has no textures or reflections, and it sees the core's bodies, not the app's models. A 320 × 240 point cloud of the floor from 1 m, looking down at 73°, lies within 0.000 mm of it (out to 1.5 m), and a frame takes 24 ms.
 

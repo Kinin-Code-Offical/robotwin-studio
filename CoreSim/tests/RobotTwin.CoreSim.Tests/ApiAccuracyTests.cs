@@ -70,7 +70,7 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
-        public void AHeavyBodyOnALightOnePressesItIntoTheFloorAndAPendulumsHingeHolds()
+        public void AHeavyBodyOnALightOneRestsOnItAndAPendulumsHingeHolds()
         {
             JsonNode Run(string ops)
             {
@@ -89,12 +89,12 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine("dropped: " + drop["rigid_bodies"]!.ToJsonString());
             Assert.Equal(0.0, (double)drop["rigid_bodies"]!["deepest_penetration_m"]!);
 
-            // a kilogram resting on a gram (1000 : 1): the solver's iterations cannot carry the load through the light body, which
-            // sinks millimetres into the floor; the report names it
+            // a kilogram resting on a gram (1000 : 1): [dr-kutle-orani] the contacts round the light body solved as one carry the
+            // load through it (one after the other it sank millimetres into the floor); the report names the deepest pair
             var ratio = Run(Box(0.025, 1, "light") + "," + Box(0.075, 1000, "heavy"));
             _out.WriteLine("1000 : 1: " + ratio.ToJsonString());
-            Assert.InRange((double)ratio["rigid_bodies"]!["deepest_penetration_m"]!, 1e-3, 0.05);
-            Assert.Contains("floor", (string)ratio["rigid_bodies"]!["between"]!);
+            Assert.InRange((double)ratio["rigid_bodies"]!["deepest_penetration_m"]!, 0, 0.01e-3);
+            Assert.False(string.IsNullOrEmpty((string?)ratio["rigid_bodies"]!["between"]));
 
             using var p = new ApiSession();
             Ok(p, "world.load", "{\"example\":\"sarkac\"}");

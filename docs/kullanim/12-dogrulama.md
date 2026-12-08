@@ -202,7 +202,7 @@ Yavaş sürünme ve kayma ancak zamanla görünür: her adımda biraz kaybeden b
 | <!--v:rest.creep-25-fine--><!--v:rest.creep-25-coarse-->25°'lik eğimde (sınır 26,6°) | 0 | 0,000 mm | 0,015 mm |
 | <!--v:rest.slide-theory--><!--v:rest.slide-fine--><!--v:rest.slide-coarse-->30°'lik eğimde kayma ivmesi | 2,356 m/s² | 2,357 m/s² | 2,361 m/s² |
 | <!--v:rest.stack-fine--><!--v:rest.stack-coarse-->Yirmi bloklu yığının tepesi, 20 s (2 ms'de on blok) | 0 | 0,039 mm | 0,062 mm |
-| <!--v:rest.heavy-on-light-->100 kat ağır bloğu taşıyan hafif bloğun gömülmesi | 0 | 0,11 mm | — |
+| <!--v:rest.heavy-on-light-->100 kat ağır bloğu taşıyan hafif bloğun gömülmesi | 0 | 0,00 mm | — |
 | <!--v:rest.pyramid-->On beş genişlikte, her sırası alttakinin aralıklarına oturan 120 bloklu piramit: tepesinin 5 s'deki kayması / bir bloğun en çok gömülmesi | 0 / 0 | 0,000 / 0,000 mm | — |
 | <!--v:rest.fourbar-swing-->Krank-sarkaç dört çubuk (zemin 200, krank 50, biyel 200, sarkaç 150 mm), bir dakikada 60 tur: sarkacın salınımı | 41,810° | 41,811° | — |
 | <!--v:rest.fourbar-hinges-->… menteşelerinin açılması: ilk / son 10 s'de en çok, sonda | 0 | 0,49 / 0,11 / 0,005 mm | — |
@@ -232,17 +232,17 @@ Bir model belli bir aralıkta sınanmıştır; dışına çıkan koşu bunu kend
 
 Her çözücünün kendi hatası koşu boyunca `sim.accuracy` ile okunur.
 
-Katı temasların kütle oranı sınırı (`ModelLimitTests`): 5 cm'lik, 1 kg'lık kutu kendisinden hafif bir kutunun üstünde, 1 s:
+Katı temaslarda kütle oranı (`ModelLimitTests`): 5 cm'lik, 1 kg'lık kutu kendisinden hafif bir kutunun üstünde, 1 s:
 
 | Alttaki / üstteki kütle | En derin temas | Uyarı |
 | --- | --- | --- |
 | <!--v:limit.mass-ratio-1-->1 : 1 | 0,002 mm | yok |
-| <!--v:limit.mass-ratio-10-->1 : 10 | 0,058 mm | yok |
-| <!--v:limit.mass-ratio-100-->1 : 100 | 0,66 mm | yok |
-| <!--v:limit.mass-ratio-1000-->1 : 1000 | 5,6 mm | var |
-| <!--v:limit.mass-ratio-10000-->1 : 10 000 | 43 mm | var |
+| <!--v:limit.mass-ratio-10-->1 : 10 | 0,000 mm | yok |
+| <!--v:limit.mass-ratio-100-->1 : 100 | 0,000 mm | yok |
+| <!--v:limit.mass-ratio-1000-->1 : 1000 | 0,000 mm | yok |
+| <!--v:limit.mass-ratio-10000-->1 : 10 000 | 0,001 mm | yok |
 
-Ardışık itme yükü hafif cismin içinden taşıyamaz, hafif cisim zemine gömülür. Eklem zincirleri tek sistem çözüldüğü için hafif halkalardan asılı ağır yükte bu sınır yoktur ([Mekanik](../fizik/02-mekanik.md)). 44 hazır dünyadan yalnız Z ekseni uyarı verir: taşıyıcısı vida milinin üstüne 1,2 mm basar, milin yatağı 1,5 mm açılır.
+Hafif cismin iki yanındaki temaslar tek sistem olarak çözülür ([Mekanik](../fizik/02-mekanik.md)): yük her oranda hafif cismin içinden zemine taşınır. Ardışık çözümde 1 : 1000'de 5,6 mm, 1 : 10 000'de 43 mm gömülüyordu. Eklem zincirleri de tek sistem çözüldüğü için hafif halkalardan asılı ağır yükte sınır yoktur. 44 hazır dünyadan yalnız Z ekseni uyarı verir: taşıyıcısı vida milinin üstüne 1,2 mm basar, milin yatağı 1,5 mm açılır.
 
 Başsız kamera (`ModelLimitTests`, `ApiVisionTests`): ışın izleyerek çizer, düz renk ve tek ışıkla; doku ve yansıma yoktur, cisimleri uygulamanın modelleri değil çekirdeğin gövdeleridir. 1 m yükseklikten 73° eğik bakan 320 × 240 nokta bulutunun zemine uzaklığı en çok 0,000 mm'dir (1,5 m'ye kadar), bir kare 24 ms sürer.
 

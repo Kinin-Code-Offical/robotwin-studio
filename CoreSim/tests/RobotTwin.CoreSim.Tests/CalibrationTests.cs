@@ -68,7 +68,8 @@ namespace RobotTwin.CoreSim.Tests
             var g = r["params"]![0]!;
             Assert.Equal(9.0, (double)g["value"]!, 1);
             Assert.True(Math.Abs((double)g["value"]! - 9.0) < 0.18, r.ToJsonString());
-            Assert.True((double)g["sigma"]! > 0 && (double)g["sigma"]! < 0.5, r.ToJsonString());
+            // [dr-hassasiyet] the recording at full precision: the same world fits it exactly, its uncertainty nought
+            Assert.True((double)g["sigma"]! >= 0 && (double)g["sigma"]! < 0.5, r.ToJsonString());
             Assert.True((double)r["rms"]![0]!["rms"]! < 0.002);
             Assert.Contains("environment.gravity", File.ReadAllText(md));
 
