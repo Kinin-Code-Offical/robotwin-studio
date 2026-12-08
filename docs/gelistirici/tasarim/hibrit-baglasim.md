@@ -128,6 +128,31 @@ Bu kareler hiçbir ölçümü değiştirmez ve fiziğe geri beslenmez.
 
 Her üçü de port ve defter denetiminden geçer; geçmeyen hesap klasik yoldan yeniden yapılır.
 
+## Hassas render: otomatik kurulum ve canlı plan
+
+**Kurulum.** Etkileşim grafiği, bağlayıcılar ve hesap planı normal simülasyonda zaten canlı. Render'a basılınca motor hassas
+çözümü bunlardan kendisi kurar: hangi fizik alanları (akış, ısı, gerilme, elektromanyetik), hangi bağlaşımlar ve yönleri,
+sınır koşulları (sabitlenen yerler eklemlerden, yükler temaslardan ve akıştan), ağın nerede sıklaşacağı, çözücüler ve
+sırası, tek tek mi birlikte yinelenerek mi çözülecekleri. Kurulumu anlama modeli önerir, derleyici birimleri ve tutarlılığı
+denetleyerek doğrular. Kullanıcı analiz türü ya da parça seçmez; yalnız neye bakacağını seçer (hangi parçanın gerilmesi,
+hangi kesitteki akış, hangi zaman aralığı). Sayıları her zaman klasik çözücüler verir.
+
+**Canlı plan.** Kurulum hesabın başlangıcıdır; hesap ilerledikçe plan yönetilir. Her adımda:
+
+1. **Gözlem:** denetçi alanların durumunu ve bağlayıcıların tahmini önemini izler. Örnek: ağın bir bölgesinde sıcaklık,
+   genleşmenin aralığa ya da toleransa göre önemli olacağı eşiği geçer.
+2. **İstek:** uyuyan bağlayıcı o bölge için uyanır; derleyici ilgili çözücüden yalnız o bölgenin artışını ister (esneklik
+   çözücüsünden sıcaklık artışının doğurduğu gerilme artışı), bütün parçayı baştan çözdürmez.
+3. **Geri besleme:** gelen sonuç başka bir alanı değiştiriyorsa (gerilme bir temas basıncını, temas basıncı ısı geçişini)
+   o alandan da güncelleme istenir; sertlik sıcaklıkla belirgin değişiyorsa iki alan aynı adımda birlikte yinelenir.
+4. **Ağ:** gerilmenin, sıcaklığın ya da akışın hızla değiştiği yerde ağ sıklaşır, sakin yerde seyrekleşir.
+5. **Doğrulama:** her istek ve cevap enerji defterinden ve denklem kalıntısından geçer; yakınsamayan bölgede adım küçülür.
+
+Öğrenilmiş modellerin buradaki rolü önden görmektir: hangi bölgenin birazdan ısınacağını ya da gerilme toplayacağını
+kestirir (ağ, sıcak nokta oluşmadan sıklaşır), hangi bağlayıcının uyanacağını önerir, ek hesaplara ilk tahmini verir. İsteği
+karşılayan ve sayıyı veren klasik çözücü, doğrulayan bağımsız denetimdir. Uzman ve API kurulumu, planın her değişikliğini ve
+her isteği görür.
+
 ## Sıraya oturması
 
 - **Adım 4 (operatörler):** bugünkü alt sistemler portlarını ve özellik portlarını tanımlar; davranış değişmez,
@@ -137,6 +162,7 @@ Her üçü de port ve defter denetiminden geçer; geçmeyen hesap klasik yoldan 
 - **İlk prototip (mekanik ve ısı):** ilk kendiliğinden bağlayıcılar ısıl genleşme, sıcaklıkla sertlik ve sürtünme
   ısısı; bugünkü genleşme kodu aynen korunarak bağlayıcıya çevrilir, sonra ağ ve çok parçalı parçalara genişler.
 - **Adım 8 ve 10:** büyük adım düzeltmesi, bağlantı modeli; güçlü bağlaşımda ilk tahmin.
+- **Adım 11 (hassas render):** otomatik kurulum ve canlı plan; ağın hesap sırasında uyarlanması.
 
 **Ölçütler:**
 - bağlayıcı başına defter farkı açıklanmış dönüşümlerle sıfır;

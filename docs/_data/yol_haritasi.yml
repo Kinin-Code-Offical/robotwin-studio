@@ -6165,8 +6165,8 @@ asamalar:
     kim: Ana oturum
     durum: yapilacak
   - id: hf-render
-    baslik: 'Hassas render''da çözücülerin dinamik bağlanması'
-    ayrinti: 'Derleyici, operatör seçimi ve bağlantı modeliyle render''ın matematiği: etkin fenomenler, operatörler, alanlar arası bağlantılar, sınır koşulları, çözücüler ve sırası, yinelemeli ya da eş zamanlı çözüm, ağ yoğunluğu, sayısal sorun bölgeleri. Hesabı klasik çözücüler yapar; hızlı simülasyonun durumları ilk tahmin olur.'
+    baslik: 'Hassas render: otomatik kurulum ve canlı plan'
+    ayrinti: 'Render''a basılınca motor hassas çözümü canlı grafikten ve bağlayıcılardan kendisi kurar (fizik alanları, bağlaşımlar, sınır koşulları, ağ yoğunluğu, çözücüler ve sırası); kullanıcı yalnız neye bakacağını seçer. Hesap sırasında plan canlı yönetilir: önemi artan bağlayıcı uyanır, ilgili çözücüden yalnız o bölgenin artışı istenir (ör. ısınan bölgenin gerilme artışı), geri beslemeler istenir, güçlü bağlaşım birlikte yinelenir, ağ uyarlanır, her istek ve cevap doğrulanır. Öğrenilmiş modeller önden görür ve ilk tahmini verir; sayıları klasik çözücüler verir (docs/gelistirici/tasarim/hibrit-baglasim.md).'
     alan: Hibrit fizik
     oncelik: P2
     kim: Ana oturum
@@ -6296,7 +6296,7 @@ asamalar:
     oncelik: P1
     kim: Fizik oturumu
     durum: yapilacak
-    not: '0.14''teki fem-ag-iyilestirme''nin devamı (7 Aralık). 0.14''te: ağ kalite haritası; delik, çentik ve iç köşe çevresinde 3 kata dek inceltme.'
+    not: '0.14''teki fem-ag-iyilestirme''nin devamı (7 Aralık). 0.14''te: ağ kalite haritası; delik, çentik ve iç köşe çevresinde 3 kata dek inceltme. 8 Aralık: gerilmeye bağlı uyarlamalı inceltme hf-render''ın canlı planının parçası olarak 0.15''te yapılır; burada zorlanmış yer değiştirme sınır koşulu kalır.'
   - id: d8-2-2
     baslik: 'ESP32 hız iddiaları: Xtensa çevrim tahmini'
     ayrinti: 'Emüle edilen ESP32''de komut başına Xtensa çevrim tahmini; gerçek kart tablosu ölçüldüğünde eklenir.'
