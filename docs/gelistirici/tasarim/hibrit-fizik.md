@@ -297,6 +297,21 @@ sarkaç zaten oradaydı. Kurarken bir ölçme hatası bulundu: deneyler hızı v
 yolu nesneyle dönen taban noktasından okuyordu; artık kütle merkezinden. Sırada ısı, elektromanyetik, akış, dişli ve
 nedensellik dilimleri.
 
+## Rastgele fizik laboratuvarı (ilk dilim)
+
+Kıyas kataloğu bilinen düzenekleri sınar, laboratuvar kimsenin kurmadığı düzenekleri. Tohumlu bir üreteç geçerli dünyalar kurar:
+rastgele şekil (kutu, küre, silindir), boyut, malzeme, duruş ve yükseklikle zemine ve sabit rampalara bırakılan cisimler. Her dünya
+uygulamanın ve başsız koşucunun kurduğu gibi kurulup koşulur; bozulmaması gereken kurallar her adımda denetlenir:
+
+- Sayılar sonlu kalır, koşu durmaz.
+- Pasif bir dünyada (motor, itiş, ısıtıcı yok) cisimlerin kinetik ve konum enerjisi toplamı başlangıçtakini aşmaz; temasların
+  yumuşaklığı için küçük bir pay bırakılır.
+- Hiçbir cisim zeminin altına geçmez.
+
+Bozulan bir dünya, hatayı hâlâ veren en küçük hâline sadeleştirilir (cisimler teker teker çıkarılır) ve tohumuyla birlikte yazılır;
+böylece regresyon testine dönüşür. Sonraki dilimler: yarım adım yakınsaması, momentum, eklemler ve ipler, ısı. Aynı üreteç
+eğitim verisinin düzeneklerini de verir.
+
 ## Nasıl ilerlenir
 
 Her adımın önce tasarımı, sonra kodu ve testleri; davranışı değiştirmeyen yapısal adımlarda altın izler ve bugünkü testler

@@ -6195,7 +6195,9 @@ asamalar:
     alan: Test ve CI
     oncelik: P1
     kim: Ana oturum
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-08
+    not: 'Tasarım: docs/gelistirici/tasarim/hibrit-fizik.md, Rastgele fizik laboratuvarı. İlk dilim: tohumlu üreteç (kutu, küre, silindir; zemin ve sabit rampalar), sonlu durum, pasif dünyada enerjinin artmaması, zeminin altına geçmeme; bozulan dünya en küçük hâline sadeleştirilip tohumuyla yazılır.'
   - id: hf-guvenilirlik
     baslik: 'Güvenilirlik sınıfları ve uzman teşhisi'
     ayrinti: 'Sonuç yalnız geçti ya da kaldı değil: analitik olarak doğrulandı, sayısal olarak yakınsadı, geçerlilik sınırı dışında, desteklenmeyen fenomen, sayısal olarak kararsız. Uzman ve API, hangi sonucun hangi yöntemle üretildiğini, operatörleri, çözücü bağlantılarını ve belirsizliği teşhis ve profil çıktılarından sorgular; normal kullanıcıya hiçbir ayar ya da etiket gösterilmez.'
