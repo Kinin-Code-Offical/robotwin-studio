@@ -8,7 +8,7 @@ name: Release
 #   RobotWinStudio-<v>-win-x64-portable.zip    the full app as a folder: unzip and run, nothing installed
 #   RobotWin-Headless-<v>-win-x64.zip          headless simulator / automation server for Windows
 #   RobotWin-Headless-<v>-linux-x64.tar.gz     headless simulator / automation server for Linux
-#   RobotWinStudio-<v>-source.zip / .tar.gz    the source at the tag
+# The source at the tag is GitHub's own "Source code" zip and tar.gz on every release (the same git archive; ours were copies).
 # [kurulum-paketler] The setup's components go to one standing release of their own (tag "packs": a prerelease, never
 # "latest", every version's side by side), not to the version's page: RobotWinStudio-<v>-<component>[-arm64].rwpack
 # (app, dotnet, arduino, occt), their lists (.files) and the delta packs (-from-<previous>.rwpack). Order: the packs are
@@ -232,12 +232,6 @@ jobs:
           grep -q '"sim_time"' run.json
           tar -C out -czf "out/$name.tar.gz" "$name"
           rm -rf "out/$name"
-
-      - name: Source archives
-        run: |
-          version="${TAG#v}"
-          git archive --format=zip --prefix="robotwin-studio-$version/" -o "out/RobotWinStudio-$version-source.zip" "$TAG"
-          git archive --format=tar.gz --prefix="robotwin-studio-$version/" -o "out/RobotWinStudio-$version-source.tar.gz" "$TAG"
 
       - uses: actions/upload-artifact@v4
         with:

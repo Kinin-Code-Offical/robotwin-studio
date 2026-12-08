@@ -89,7 +89,7 @@ Pencere Windows'un uygulamalar için açık ya da koyu ayarını (başlık çubu
 `.github/workflows/release.yml`, `v*` ile eşleşen her gönderilen etikette (ve var olan bir etiketle elle, *workflow_dispatch*) çalışır:
 
 1. **windows** (`windows-latest`): `tools/build-installer.ps1 -Version <v'siz etiket> -Repo <bu depo>`'yu çalıştırır (kurulum denetimiyle biter); bütün bileşenleri kurulum programının kendisiyle taşınabilir bir kopyaya kurup `RobotWinStudio-<sürüm>-win-x64-portable.zip` olarak sıkıştırır; o kopyayı `--selftest` ile başlatır ve .NET konağının izinden kendi `dotnet\` klasörüyle çalıştığını denetler; `tools/RobotWin.Headless`'ı `win-x64` için yayınlar, araba örneğiyle 1 s'lik toplu koşu yapıp `RobotWin-Headless-<sürüm>-win-x64.zip` olarak paketler.
-2. **linux** (`ubuntu-latest`): ekransız simülatörü `linux-x64` için (.NET içinde) yayınlar, aynı toplu koşuyu Linux'ta çalıştırır ve `RobotWin-Headless-<sürüm>-linux-x64.tar.gz` yapar; etiketteki kaynağı `RobotWinStudio-<sürüm>-source.zip` ve `.tar.gz` olarak yazar (`git archive`).
+2. **linux** (`ubuntu-latest`): ekransız simülatörü `linux-x64` için (.NET içinde) yayınlar, aynı toplu koşuyu Linux'ta çalıştırır ve `RobotWin-Headless-<sürüm>-linux-x64.tar.gz` yapar. Etiketteki kaynak, GitHub'ın sürüme kendisi eklediği *Source code* zip ve tar.gz'dir.
 3. **packs**: kurulum programının bileşenlerini (`.rwpack` ve `.files` dosyaları, fark paketleri dahil) kalıcı `packs` girdisine yükler (ön sürüm, hiçbir zaman "latest" değil); girdi GitHub'ın 1000 dosya sınırına yaklaşınca uyarır.
 4. **online** (`windows-latest`): klasöründe yalnız kendisi olan kurulum programı internetten taşınabilir tam bir kopya kurar, her bileşeni `packs` girdisinden; kopya `--selftest` ile çalışır.
 5. **publish**: dosyaları toplar, `SHA256SUMS.txt` yazar (`sha256sum`, `packs`'teki bileşenler dahil), onu `RELEASE_SIGNING_KEY` sırrındaki anahtarla imzalar (`SHA256SUMS.txt.sig`, ECDSA P-256; imza depodaki `tools/release-signing-public.pem` ile hemen doğrulanır, sır yoksa iş durur) ve bileşenler dışındaki her şeyi o etiketin GitHub sürümüne ekler (`softprops/action-gh-release`). Uygulama bir güncellemenin kurulum programını yalnız bu imza ve listedeki özet tutarsa çalıştırır.
@@ -103,7 +103,6 @@ Pencere Windows'un uygulamalar için açık ya da koyu ayarını (başlık çubu
 | `RobotWinStudio-<sürüm>-win-x64-portable.zip` | Kurulumsuz tam uygulama klasörü: açın ve çalıştırın |
 | `RobotWin-Headless-<sürüm>-win-x64.zip` | Ekransız simülatör ve otomasyon sunucusu, Windows |
 | `RobotWin-Headless-<sürüm>-linux-x64.tar.gz` | Ekransız simülatör ve otomasyon sunucusu, Linux (ESP32 kartları orada yazılımsız çalışır: çizimler Windows DLL'ine derlenir) |
-| `RobotWinStudio-<sürüm>-source.zip`, `.tar.gz` | Etiketteki kaynak kodu |
 | `SHA256SUMS.txt` | Her dosyanın SHA-256 özeti |
 | `SHA256SUMS.txt.sig` | Özet listesinin imzası (güncelleyici bununla doğrular) |
 

@@ -79,7 +79,7 @@ Offline installation: put the version's `.rwpack` files (from the `packs` releas
 `.github/workflows/release.yml` runs on every pushed tag matching `v*` (and manually via *workflow_dispatch* with an existing tag):
 
 1. **windows** (`windows-latest`): runs `tools/build-installer.ps1 -Version <tag without v> -Repo <this repository>` (which ends with the install check), installs the full set as a portable copy with the setup itself and zips it as `RobotWinStudio-<version>-win-x64-portable.zip`, starts that copy with `--selftest` and checks from the .NET host's trace that it ran on its own `dotnet\` folder, and publishes `tools/RobotWin.Headless` for `win-x64` as `RobotWin-Headless-<version>-win-x64.zip` after a one-second batch run of the car example.
-2. **linux** (`ubuntu-latest`): publishes the headless simulator for `linux-x64` (self-contained), runs the same batch run on Linux and packs `RobotWin-Headless-<version>-linux-x64.tar.gz`; writes the source at the tag as `RobotWinStudio-<version>-source.zip` and `.tar.gz` (`git archive`).
+2. **linux** (`ubuntu-latest`): publishes the headless simulator for `linux-x64` (self-contained), runs the same batch run on Linux and packs `RobotWin-Headless-<version>-linux-x64.tar.gz`. The source at the tag is GitHub's own *Source code* zip and tar.gz on the release.
 3. **packs**: uploads the setup's components (the `.rwpack` and `.files` files, delta packs included) to the standing `packs` release (a prerelease, never "latest"); it warns when that release nears GitHub's 1000 files.
 4. **online** (`windows-latest`): the setup alone in a folder installs a portable full copy over the internet, every component from the `packs` release, and the copy runs `--selftest`.
 5. **publish**: collects the files, writes `SHA256SUMS.txt` (`sha256sum`, the components in `packs` included) and attaches everything but the components to the GitHub release for that tag (`softprops/action-gh-release`).
@@ -93,7 +93,6 @@ Offline installation: put the version's `.rwpack` files (from the `packs` releas
 | `RobotWinStudio-<version>-win-x64-portable.zip` | The full app as a folder: unzip and run |
 | `RobotWin-Headless-<version>-win-x64.zip` | Headless simulator and automation server, Windows |
 | `RobotWin-Headless-<version>-linux-x64.tar.gz` | Headless simulator and automation server, Linux (ESP32 boards run without firmware there: sketches compile to Windows DLLs) |
-| `RobotWinStudio-<version>-source.zip`, `.tar.gz` | The source at the tag |
 | `SHA256SUMS.txt` | SHA-256 of every file |
 
 The in-app updater downloads the setup and runs it on the installed copy (`/S /PASSIVE`, the same folder, kind and choices); the setup then downloads the components that copy has. For a release with components it shows the setup plus those components as the update's size, a component with a delta pack from the installed version at that pack's size. Releases up to 1.6 had two installers (the full one, plain or `-tam.exe`, and `-lite.exe`); the updater still recognises them.
