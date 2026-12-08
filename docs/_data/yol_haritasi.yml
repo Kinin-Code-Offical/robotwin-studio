@@ -6124,7 +6124,9 @@ asamalar:
     alan: Hibrit fizik
     oncelik: P1
     kim: Ana oturum
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-08
+    not: 'Tasarım: docs/gelistirici/tasarim/hibrit-fizik.md, Adım 4. Her alt adım bir PhysicsOperator tanımı (okuduğu ve yazdığı alanlar, katkılar, portlar, uygulandığı nesneler, korunan büyüklükler, geçerlilik, zaman ölçeği, ölçülen maliyet); katalog Advance sırasının kendisi; sıra (1) katalog ve maliyet, (2) alanlar, portlar ve sahiplik testi, (3) defter eşlemesi ve API sorgusu; davranış değişmez.'
   - id: hf-cizge
     baslik: 'Dinamik etkileşim grafiği'
     ayrinti: 'Düğümler nesneler, bölgeler, ağ düğümleri, malzemeler ve alanlar; kenarlar temas, kuvvet ve tork, elektriksel iletim, elektromanyetik etkileşim, ısı, akışkan basıncı, şekil değiştirme, optik, enerji aktarımı ve kısıtlar. Operatörlerin uygulanma koşullarından ve geometri sorgularından kurulur, değişince güncellenir; kesin hesaplanabilen ilişki matematikle kurulur.'

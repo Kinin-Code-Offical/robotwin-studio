@@ -115,6 +115,31 @@ tutuluyor; biri unutulunca etki sessizce kayboluyor.
   akımı (hepsi adım girdisi ya da kendi durumu). Malzemeyi tek kayda toplarken bir tutarsızlık çıktı: MDF bir parça ahşap
   gibi, MDF zemin MDF gibi temas ediyordu; düzeltildi.
 
+## Adım 4: operatör kütüphanesi
+
+Bugün `WorldPhysics.Advance` her adımda kırk kadar alt adımı elle yazılmış bir sırayla çağırıyor. Hangisinin neyi okuyup
+yazdığı yalnız kodun içinde yazılı. Enerji defteri her aşamanın kuvvetlerini adıyla kaydediyor; zaman ölçümü ise yalnız
+kaba gruplar halinde (sürücüler, hava, esnek gövdeler, sıvılar, gövdeler, kablolar, ısı).
+
+- **Operatör tanımı.** Her alt adım bir `PhysicsOperator` tanımı taşır: kimliği ve adı (defterdeki aşama adıyla aynı),
+  okuduğu ve yazdığı durum alanları (ortak kayıttaki konum ve hız, sıcaklık, faz, şekil değişimi, mıknatıslanma, akım ve
+  gerilim, basınç ve hacim), katkıları (kuvvet ve ısı akısı gibi birden çok operatörün topladığı büyüklükler), portları
+  ([bağlaşım tasarımındaki](hibrit-baglasim.md) efor–akış çiftleri ve özellik portları), uygulandığı nesneler (kayıt
+  üzerinde bir koşul), koruduğu büyüklükler (enerji, momentum, kütle, yük) ve defter hesabı, geçerlilik aralığı (model
+  sınırı denetimlerine bağ), zaman ölçeği (dünya adımı, alt adım ya da her n adımda bir) ve maliyeti.
+- **Katalog `Advance`'in kendisi.** `WorldPhysics.Operators` bugünkü sırayı tutar. `Advance` her çağrıdan sonra o
+  operatörün işaretini koyar. Maliyet böylece operatör başına ölçülür (adım süresi ve ayrılan bellek), çalışan sıranın
+  katalogla aynı olduğu da bir testle denetlenir. Fizik değişmez, altın izler aynen geçer.
+- **Sahiplik denetimi.** Bir durum alanını tek operatör yazar; katkılar toplanır. Denetim katalogdaki okuma ve yazma
+  listelerinden yapılır. Bugün iki yazanı olan bir alan çıkarsa adıyla listelenir ve derleyiciye (adım 6) kalır.
+- **Portlar ve defter.** Güç taşıyan her operatör portunu tanımlar. Defterdeki aşamalar operatör kimliğine eşlenir ve
+  operatör başına güç defterden okunur (bağlaşım tasarımında adım 4'ün ölçütü).
+- **Görünürlük.** Operatörler kullanıcı arayüzünde görünmez. API salt okunur bir sorgu verir: hangi operatörler, hangi
+  nesnelere uygulanıyor, ne kadar sürüyor.
+- **Sıra.** (1) Tanım türü, katalog, `Advance`'teki işaretler, operatör başına ölçülen maliyet, sıra testi. (2) Okuma,
+  yazma ve katkı listeleri, portlar, sahiplik testi. (3) Defter eşlemesi, operatör başına güç, API sorgusu. Her dilimde
+  altın izler ve bugünkü testler aynen geçer.
+
 ## Karma hesap yöneticisi
 
 Her olay ve bölge için yöntemi motor seçer: serbest düşme matematikle, sabit hızlı hareket interpolasyonla, karmaşık şekil
