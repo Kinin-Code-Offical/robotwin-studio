@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The API dates the bodies' state:** a world's physics runs in whole 1 ms steps and keeps the rest for the next, so after a `sim.step` shorter than 1 ms the clock had moved on while the bodies stood where they were at the last whole step, and nothing said so (a body at 1 m/s stepped in 20–500 µs did not seem to move). `sim.step` and `object.get_pose` now carry `state_time`, the moment the state they give is of; the bodies are always where it puts them.
 - **A pin's voltage by the part's name:** the API's `circuit.voltage` took "object:pin" by the object's id alone, though every other call takes its name too; "Secondary:1" was not found, so an open second winding's induced voltage could not be read and looked absent. It now takes the name (and a name with a colon in it).
 
 ## [0.15.1] - 2026-12-09 (Early access)

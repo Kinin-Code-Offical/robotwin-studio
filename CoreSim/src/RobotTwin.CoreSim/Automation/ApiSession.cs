@@ -558,7 +558,7 @@ namespace RobotTwin.CoreSim.Automation
             });
 
             // ---------------------------------------------------------------- stepping
-            Add("sim.step", "{dt=0.01, steps=1, duration?, actions?[], observe?[], pace?, stop_on_failure?, events?} → {time, rtf, observation, ...}", Step);
+            Add("sim.step", "{dt=0.01, steps=1, duration?, actions?[], observe?[], pace?, stop_on_failure?, events?} → {time, state_time, rtf, observation, ...}", Step);
             Add("sim.status", "→ zaman, gerçek-zaman oranı, arızalar", p => R.Status());
             Add("sim.mode", "{mode?: fast|accurate} → {mode, firmware_slice_s} — [h13] fast: the firmware's slices ten times as long, the circuit and the mechanics stepped less often", SimMode);
             Add("sim.cancel", "→ bool — çalışan adımı (başka bir bağlantıdan) şimdiki diliminden sonra durdurur", p => Cancel());
@@ -582,7 +582,7 @@ namespace RobotTwin.CoreSim.Automation
 
                 return a;
             });
-            Add("object.get_pose", "{id} → {position, orientation[x,y,z,w], rpy, linear_velocity, angular_velocity}", p => Pose(ObjectId(J.ReqStr(p, "id"))));
+            Add("object.get_pose", "{id} → {position, orientation[x,y,z,w], rpy, linear_velocity, angular_velocity, state_time}", p => Pose(ObjectId(J.ReqStr(p, "id"))));
 
             // ---------------------------------------------------------------- machines [api] (Sandbox/MachineQuantities.cs)
             Add("machine.list", "→ [{id, name, part, quantities:[{key, label, unit}]}] — silindirler, hidrolik ve pnömatik üniteler, tutucular, bantlar, perdeler, sensörler, PLC'ler, kollar, kaplar, kanatlar", p =>
@@ -1639,6 +1639,7 @@ namespace RobotTwin.CoreSim.Automation
             var result = new JsonObject
             {
                 ["time"] = J.N(r.Time),
+                ["state_time"] = J.N(r.Time - r.StateLag),   // [api-zaman] the bodies' state is of this moment
                 ["steps"] = done,
                 ["sim_time"] = J.N(simTime),
                 ["wall_time"] = J.N(wallTime),
@@ -1955,7 +1956,11 @@ namespace RobotTwin.CoreSim.Automation
         private JsonObject Pose(string id)
         {
             if (!R.TryGetBody(id, out var s)) throw ApiException.Missing("body", id);
-            return Observations.Pose(id, s);   // [ai-gorev-kalan] the app's task strip reads the same
+            var o = Observations.Pose(id, s);   // [ai-gorev-kalan] the app's task strip reads the same
+            // [api-zaman] the moment this state is of: a world's physics runs in whole steps (1 ms) and keeps the rest for the
+            // next, so after a 100 µs step the bodies were where they were at the last whole step, while "time" ran on
+            o["state_time"] = J.N(R.Time - R.StateLag);
+            return o;
         }
     }
 }
