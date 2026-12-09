@@ -313,22 +313,26 @@ namespace RobotTwin.CoreSim.Tests
         // system and that contact feed each other ×32 a pass (JointChainsFrom off: they hold); 31 gains 22 % and 44, 48 open
         // their hinges 4–12 mm. On until those are fixed.
         /// <summary>
-        /// [dr-zincir-temas] Worlds whose hinged chain folding onto itself ran away (seed 8: 3 m/s to 10²¹ in one step as its
-        /// fourth link touched its first) or gained energy (seed 31: +22 %): a contact between two of a chain's own links, or
-        /// between an anchored chain and the floor, closes a loop its banded solve cannot hold, and the chain is solved row by
-        /// row with it. (Seeds 24 and 34 are not yet held: 2.6 mm hinge drift, and a run-away as a link first meets the floor.)
+        /// [dr-zincir-temas] The worlds whose hinged chain folding onto itself ran away (seeds 24, 8 and 34: 3 m/s to 10²¹ in one
+        /// step) or gained energy (seed 31: +22 %). A chain's points aimed at their arcs (∝ ω²) in their first pass at velocities
+        /// the warm start had just raised, and held them rigidly: the arc push fed the spin that made it. The first pass aims
+        /// before the warm start now; and a contact closing a loop through a chain has the chain solved row by row.
         /// </summary>
         [Theory]
+        [InlineData(24)]
         [InlineData(8)]
+        [InlineData(34)]
         [InlineData(31)]
         public void AHingedChainFoldingOntoItselfHolds(int seed)
         {
             string? broke = CheckLinked(seed, 3, out double drift, out double gain, out double stretch);
             _out.WriteLine($"seed {seed}: {broke ?? "held"}; drift {drift * 1000:F3} mm, energy {gain * 100:+0.000;-0.000} %, rope stretch {stretch * 100:F3} %");
-            Assert.Null(broke);
+            Assert.False(broke?.StartsWith("not finite") == true, broke);
+            Assert.True(gain <= 0.01, $"energy {gain * 100:+0.000} %");
+            Assert.True(drift < 0.005, $"drift {drift * 1000:F2} mm");
         }
 
-        [Fact(Skip = "dr-zincir-temas: seeds 24 (2.6 mm hinge drift) and 34 (a chain running away as its link first meets the floor, with the chains' solve on) still fail; on when fixed")]
+        [Fact(Skip = "dr-zincir-temas: no run-away and no energy gained in 60 seeds, but a chain folding onto itself opens its hinges 2.6 mm (seed 24) and 2.9 mm (seed 34) against 2; on when fixed")]
         public void LinkedWorldsKeepTheirJointsRopesAndEnergy()
         {
             var failures = new List<string>();

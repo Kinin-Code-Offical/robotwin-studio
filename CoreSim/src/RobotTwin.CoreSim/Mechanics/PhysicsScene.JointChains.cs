@@ -28,6 +28,9 @@ namespace RobotTwin.CoreSim.Mechanics
 
             /// <summary>[f-eklem-sonum] The points' arcs over the substep (PointDrift / h), and the impulses that alone hold them.</summary>
             public double[] Arc = Array.Empty<double>(), XArc = Array.Empty<double>();
+            public double[] Aim = Array.Empty<double>();   // [dr-zincir-temas] each point unit's arc, aimed once a substep
+            public bool Arcs;
+            public int Aimed;   // the biased passes since the substep's aim
 
             /// <summary>Units another set of units already holds (a closed loop's): left out of the system.</summary>
             public bool[] Dropped = Array.Empty<bool>();
@@ -54,11 +57,16 @@ namespace RobotTwin.CoreSim.Mechanics
         private bool Chained(ref PointRow p) => !Joints[p.Joint].HardPoint && Moves(p.P) | Moves(p.C);
 
         /// <summary>Finds the chains among this substep's joint rows and factors each one's system (after the islands, which set the rows' unit responses).</summary>
-        private void BuildJointChains()
+        private void BuildJointChains(double h)
         {
             FindJointChains();
             if (_jointChainCount == 0) return;
             LoosenLoopedChains();
+            for (int k = 0; k < _jointChainCount; k++)
+            {
+                AimJointChain(_jointChains[k], h);
+                _jointChains[k].Aimed = 0;
+            }
             // A hinge's limit, drive or spring is solved on its own point's manifold (a Schur mass and a compensating push on
             // the point). Where the point is a chain's, the chain holds it each pass: the row is a plain one. Kept, a loop
             // that left the point out (the shaft's other bearing holds it) took the row's push and gave it back: a pinion
@@ -73,6 +81,31 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         private readonly HashSet<int> _chainBodies = new HashSet<int>();
+
+        /// <summary>
+        /// [dr-zincir-temas] A chain's points aim at where their anchors will be on their arcs at the substep's end
+        /// (PointDrift), held rigidly through the chain's K (XArc). The first pass aims at the velocities the substep starts
+        /// with, before the warm start; the later ones at the velocities the passes leave, so the aim settles with them. Aimed
+        /// in the first pass at velocities the warm start had just raised, the arc (∝ ω²) bent by what it pushed: a link
+        /// warm-started from 38 to 1090 rad/s took a 1 N·s arc push that turned it at 9780 rad/s in the next pass, and a hinged
+        /// chain folded onto itself went from 2 m/s to 10⁷⁵ in a substep. Aimed only once, before the warm start, a spinning
+        /// wheel on a pivoted axle precessed 10 % slow (0.721 rad/s for 0.800): its arcs wanted the velocities it ends with.
+        /// </summary>
+        private void AimJointChain(JointChain ch, double h)
+        {
+            int n = ch.Count;
+            ch.Arcs = false;
+            for (int i = 0; i < n; i++)
+            {
+                int u = ch.Units[i];
+                ch.Aim[i] = u < 0 && !ch.Dropped[i] ? Component(PointDrift(ref _points[(-u - 1) / 3], h), (-u - 1) % 3) / h : 0;
+                ch.Arcs |= ch.Aim[i] != 0;
+            }
+
+            if (!ch.Arcs) return;
+            Array.Copy(ch.Aim, ch.Arc, n);
+            Substitute(ch, ch.Arc, ch.XArc);   // the impulses that alone bend the points onto their arcs
+        }
 
         /// <summary>
         /// [dr-zincir-temas] A chain's banded system holds its joints alone, along the chain: a contact between two of its own
@@ -331,6 +364,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 c.X = new double[count];
                 c.Arc = new double[count];
                 c.XArc = new double[count];
+                c.Aim = new double[count];
             }
 
             int size = count * (band + 1);
@@ -484,7 +518,8 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             int n = ch.Count;
             var y = ch.R;
-            bool arcs = false;
+            if (useBias && ch.Aimed++ > 0) AimJointChain(ch, _pass.H);   // the later passes at the velocities the passes leave
+            bool arcs = useBias && ch.Arcs;
             for (int i = 0; i < n; i++)
             {
                 int u = ch.Units[i];
@@ -498,17 +533,14 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 double err = u >= 0 ? _rows[u].Err : Component(_points[(-u - 1) / 3].Err, (-u - 1) % 3);
-                // [f-eklem-sonum] a point aims at where its anchors will be at the substep's end, on their arcs (PointDrift)
-                double arc = useBias && u < 0 && !ch.Dropped[i] ? Component(PointDrift(ref _points[(-u - 1) / 3], _pass.H), (-u - 1) % 3) / _pass.H : 0;
-                ch.Arc[i] = arc;
-                arcs |= arc != 0;
+                // [f-eklem-sonum] a point aims at where its anchors will be at the substep's end, on their arcs (AimJointChain)
+                double arc = useBias ? ch.Aim[i] : 0;
                 y[i] = ch.Dropped[i] ? 0 : useBias ? cdot + arc + biasRate * err : cdot;
             }
 
             var x = ch.X;
             Substitute(ch, y, x);
-            // and the impulses that alone bend the points onto their arcs, held rigidly: left out of the soft step's give
-            if (arcs) Substitute(ch, ch.Arc, ch.XArc);
+            // (the impulses that alone bend the points onto their arcs, XArc, are held rigidly: left out of the soft step's give)
 
             for (int i = 0; i < n; i++)
             {

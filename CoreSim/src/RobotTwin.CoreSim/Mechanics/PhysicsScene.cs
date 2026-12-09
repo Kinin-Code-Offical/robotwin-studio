@@ -1121,7 +1121,7 @@ namespace RobotTwin.CoreSim.Mechanics
             PreparePatches();   // [perf] each flat patch's system once for the substep (Mechanics/PhysicsScene.Patches.cs)
             PrepareStacks();   // [dr-kutle-orani] the contacts round a light body under a heavy one: one system (Mechanics/PhysicsScene.ContactStacks.cs)
             BuildIslands();   // [islands] Mechanics/PhysicsScene.Islands.cs
-            BuildJointChains();   // [d2-1] joints held together through their bodies: one system each (Mechanics/PhysicsScene.JointChains.cs)
+            BuildJointChains(h);   // [d2-1] joints held together through their bodies: one system each (Mechanics/PhysicsScene.JointChains.cs)
             _pass = (h, cBias, cMass, cImp, jBias, jMass, jImp);
             PhaseTimes.Setup += Lap();
             if (_islandCount < 2) IterateIsland(-1);

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
@@ -86,7 +87,6 @@ namespace RobotTwin.CoreSim.Tests
                 Assert.False(advice.Pairs.Single(x => x.A != InteractionGraph.World).ContactNow);
                 Assert.Equal(1 / (1 + Math.Exp(2.0)), advice.TemperatureFriction[a.Id], 9);
                 Assert.Equal(1 / (1 + Math.Exp(-0.5)), advice.Strong, 9);
-                Assert.Empty(advice.OutOfScope);
 
                 // the step's links operator: every half second the advice against the engine's own contacts (p 0.88 for all:
                 // the two floor pairs agree, the two blocks apart are a false contact)
@@ -119,7 +119,11 @@ namespace RobotTwin.CoreSim.Tests
         public void TheShippedModelOrTheClassicalTwinAnswers()
         {
             using var s = new Automation.ApiSession();
-            Call(s, "world.load", "{\"example\":\"sarkac\",\"world\":true}");
+            var w = new WorldDocument();
+            w.Environment.FloorMaterial = "wood";
+            w.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { Z = 0.02 }, "PLA").MassKg = 0.1;
+            w.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { X = 0.2, Z = 0.02 }, "ÇELİK").MassKg = 0.1;
+            Call(s, "world.load", new JsonObject { ["world_json"] = w.ToJson() }.ToJsonString());
             Call(s, "sim.step", "{\"dt\":0.01,\"steps\":100}");
             var r = Call(s, "world.couplings");
             _out.WriteLine((LinkModel.Default == null ? "no model shipped: " : "shipped model: ") + r.ToJsonString().Substring(0, Math.Min(400, r.ToJsonString().Length)));
@@ -136,10 +140,77 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [hf-baglanti] A world outside what the model was trained on (two blocks on a floor, apart) is answered by the classical
+        /// twin alone, as a whole, with why: an aluminium block on a steel one (the model, asked, gave 3.6 % contact with the
+        /// block it stood on and 99.3 % with the floor it did not touch), a block on a fixed platform, a hinged pendulum. The
+        /// classical answer is the engine's own: the stacked blocks touch each other and the lower one the floor.
+        /// </summary>
+        [Fact]
+        public void AWorldOutsideTheModelsTrainingIsAnsweredByTheClassicalTwin()
+        {
+            string path = Write(2.0);
+            try
+            {
+                var model = LinkModel.Load(path, out _)!;
+                (IReadOnlyList<string> Why, JsonNode Answer) Run(WorldDocument w)
+                {
+                    var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, Design.PartLibrary.Default).GeometryOf, null);
+                    for (int i = 0; i < 300; i++) p.Advance(1e-3, null);
+                    var why = p.OutsideLinkScope(model);
+                    Assert.Equal(why.Count == 0, p.AdviseLinks(model) != null);
+                    using var s = new Automation.ApiSession();
+                    Call(s, "world.load", new JsonObject { ["world_json"] = w.ToJson() }.ToJsonString());
+                    Call(s, "sim.step", "{\"dt\":0.01,\"steps\":30}");
+                    var r = Call(s, "world.couplings", new JsonObject { ["model"] = path }.ToJsonString());
+                    _out.WriteLine(string.Join("; ", why) + " → " + r.ToJsonString().Substring(0, Math.Min(300, r.ToJsonString().Length)));
+                    return (why, r);
+                }
+
+                var stack = new WorldDocument();
+                stack.Environment.FloorMaterial = "wood";
+                var low = stack.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { Z = 0.02 }, "ÇELİK");
+                var top = stack.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { Z = 0.06 }, "ALÜMİNYUM");
+                var (why, r) = Run(stack);
+                Assert.Contains("not on the floor: " + top.Id, why);
+                Assert.DoesNotContain("not on the floor: " + low.Id, why);
+                Assert.Null(r["model"]);
+                Assert.Contains("not on the floor: " + top.Id, ((JsonArray)r["out_of_scope"]!).Select(x => (string)x!));
+                var classical = ((JsonArray)r["classical"]!).Select(x => ((string)x!["a"]!, (string)x["b"]!)).ToList();
+                Assert.Contains(classical, c => (c.Item1 == low.Id || c.Item2 == low.Id) && (c.Item1 == top.Id || c.Item2 == top.Id));
+                Assert.Contains(classical, c => (c.Item1 == low.Id || c.Item2 == low.Id) && (c.Item1 == InteractionGraph.World || c.Item2 == InteractionGraph.World));
+                Assert.DoesNotContain(classical, c => (c.Item1 == top.Id || c.Item2 == top.Id) && (c.Item1 == InteractionGraph.World || c.Item2 == InteractionGraph.World));
+
+                var platform = new WorldDocument();
+                platform.Environment.FloorMaterial = "wood";
+                var deck = platform.AddBody("box", 0.1, 0.1, 0.04, new WorldPose { Z = 0.02 }, "ÇELİK");
+                deck.IsStatic = true;
+                var on = platform.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { Z = 0.06 }, "PLA");
+                platform.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { X = 0.2, Z = 0.02 }, "PLA");
+                (why, r) = Run(platform);
+                Assert.Contains("fixed body: " + deck.Id, why);
+                Assert.Contains("not on the floor: " + on.Id, why);
+                Assert.Null(r["model"]);
+
+                var apart = new WorldDocument();
+                apart.Environment.FloorMaterial = "wood";
+                apart.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { Z = 0.02 }, "ÇELİK");
+                apart.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { X = 0.2, Z = 0.02 }, "ALÜMİNYUM");
+                (why, r) = Run(apart);
+                Assert.Empty(why);
+                Assert.NotNull(r["model"]);
+                Assert.Equal(3, ((JsonArray)r["pairs"]!).Count);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        /// <summary>
         /// [hf-denetim] A model that keeps disagreeing with the engine is set aside: the all-zero net says contact (p 0.88) for
         /// every pair, so beside two blocks apart its precision is exactly 2/3 (each check: two floor contacts right, the blocks'
         /// pair wrong), under the 0.7 floor once 40 pairs are in (the 14th check), and the classical answer stands from then on,
-        /// with an event; beside one block it is always right (precision 1) and stays in use.
+        /// with an event; one block alone is outside its training (2–5 parts): never asked, never checked, never set aside.
         /// </summary>
         [Fact]
         public void AModelThatKeepsDisagreeingIsSetAside()
@@ -170,7 +241,7 @@ namespace RobotTwin.CoreSim.Tests
                 for (int i = 0; i < 21000; i++) one.Advance(1e-3, null);
                 _out.WriteLine($"one block: {one.LinkAgreement.Checks} pairs checked, set aside: {one.LinkSetAside ?? "no"}");
                 Assert.Null(one.LinkSetAside);
-                Assert.Equal(42, one.LinkAgreement.Checks);
+                Assert.Equal(0, one.LinkAgreement.Checks);
             }
             finally
             {

@@ -61,6 +61,9 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Its model card: the trainer's validation on unseen setups.</summary>
         public string Card { get; private set; } = "{}";
 
+        /// <summary>[hf-baglanti] What the model was trained on, from its card's "kapsam" (the first model's card has none: its training).</summary>
+        public LinkScope Scope { get; private set; } = new LinkScope();
+
         /// <summary>The largest difference between its own answer to the file's check example and the trainer's.</summary>
         public double CheckError { get; private set; }
 
@@ -114,6 +117,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 foreach (var e in r.GetProperty("kenar").EnumerateArray()) labels.Add(e.GetString() ?? "");
                 m.EdgeLabels = labels;
                 m.Card = r.TryGetProperty("kart", out var card) ? card.GetRawText() : "{}";
+                if (card.ValueKind == JsonValueKind.Object && card.TryGetProperty("kapsam", out var scope)) m.Scope = LinkScope.Of(scope);
 
                 // the file's own check: the trainer's inputs (already normalised) and outputs
                 var c = r.GetProperty("denetim");
@@ -414,6 +418,55 @@ namespace RobotTwin.CoreSim.Sandbox
             double closing = -vrel.Dot(u), mu = Math.Sqrt(mi.Mu * mj.Mu), k = 2 * mi.K * mj.K / (mi.K + mj.K);
             return new[] { 0, gap, closing, vrel.Length, Math.Log10(gap), closing * 4 / Math.Max(dist, 1e-3), mu, (bj.TemperatureC - bi.TemperatureC) / 100,
                 Math.Abs(bj.TemperatureC - bi.TemperatureC) / 100, Math.Log10(k), Math.Log10(dist) };
+        }
+    }
+
+    /// <summary>
+    /// [hf-baglanti] The worlds a connection model was trained on, as its card states them ("kapsam"). A world outside them is
+    /// answered by the classical twin alone, as a whole: the model is never asked about what it has not seen. The defaults
+    /// are the first model's training: 2–5 parts of box, sphere or cylinder shape, 5–40 mm half sizes, each resting on the
+    /// floor (none on another, none on a fixed body), no fixed body besides the floor, nothing joined, tied or pulled, at
+    /// 15–200 °C, starting at most 1.6 m/s without spin, pushed at most 4 N/kg, their centres at most 0.34 m apart.
+    /// </summary>
+    public sealed class LinkScope
+    {
+        public int MinParts = 2, MaxParts = 5;
+        public double MinHalf = 0.005, MaxHalf = 0.04;   // m
+        public double MinTemperature = 15, MaxTemperature = 200;   // °C
+        public double MaxSpeed = 1.6;   // m/s
+        public double MaxSpin = 1;   // rad/s
+        public double MaxPush = 4;   // N/kg
+        public double MaxSpread = 0.34;   // m between two parts' centres
+        public bool Stacked;   // a part resting on another part
+        public bool FixedBodies;   // a fixed body besides the floor
+
+        internal static LinkScope Of(JsonElement k)
+        {
+            var s = new LinkScope();
+            static bool Range(JsonElement k, string name, ref double lo, ref double hi)
+            {
+                if (!k.TryGetProperty(name, out var v)) return false;
+                if (v.ValueKind == JsonValueKind.Array && v.GetArrayLength() == 2)
+                {
+                    lo = v[0].GetDouble();
+                    hi = v[1].GetDouble();
+                }
+                else if (v.ValueKind == JsonValueKind.Number) hi = v.GetDouble();
+                return true;
+            }
+
+            double a = s.MinParts, b = s.MaxParts;
+            if (Range(k, "parca", ref a, ref b)) (s.MinParts, s.MaxParts) = ((int)a, (int)b);
+            Range(k, "yari_boyut_m", ref s.MinHalf, ref s.MaxHalf);
+            Range(k, "sicaklik_C", ref s.MinTemperature, ref s.MaxTemperature);
+            double z = 0;
+            Range(k, "hiz_m_s", ref z, ref s.MaxSpeed);
+            Range(k, "donus_rad_s", ref z, ref s.MaxSpin);
+            Range(k, "itis_N_kg", ref z, ref s.MaxPush);
+            Range(k, "yayilim_m", ref z, ref s.MaxSpread);
+            if (k.TryGetProperty("ust_uste", out var st)) s.Stacked = st.ValueKind == JsonValueKind.True;
+            if (k.TryGetProperty("sabit_cisim", out var fx)) s.FixedBodies = fx.ValueKind == JsonValueKind.True;
+            return s;
         }
     }
 }

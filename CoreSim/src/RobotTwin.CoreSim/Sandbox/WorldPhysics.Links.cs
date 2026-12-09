@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using RobotTwin.CoreSim.Mechanics;
 
 namespace RobotTwin.CoreSim.Sandbox
@@ -30,26 +31,103 @@ namespace RobotTwin.CoreSim.Sandbox
     public sealed partial class WorldPhysics
     {
         /// <summary>
+        /// [hf-baglanti] Why this world is outside what the connection model was trained on (its card's scope), empty when it is
+        /// inside: a fixed body besides the floor, a part resting on another (or on a fixed body, or in the air), a shape,
+        /// material or size it has not seen, a joint, rope, cable, magnet or liquid between them, too many or too few parts, a
+        /// temperature, speed, spin or push past its range, parts farther apart than its setups. Outside, the world is
+        /// answered by the classical twin alone, as a whole: an aluminium block on a steel one was given 3.6 % contact with
+        /// the block it stood on and 99.3 % with the floor it did not touch.
+        /// </summary>
+        public IReadOnlyList<string> OutsideLinkScope(LinkModel model)
+        {
+            var s = model.Scope;
+            var why = new List<string>();
+            var centres = new List<(string Id, Vec3 At)>();
+            foreach (var it in _items.Values)
+            {
+                var b = it.Body;
+                var o = it.Object;
+                if (b == null) continue;
+                if (b.IsStatic)
+                {
+                    if (!s.FixedBodies) why.Add("fixed body: " + o.Id);
+                    continue;
+                }
+
+                centres.Add((o.Id, b.Position));
+                var shape = b.Shape;
+                if (shape == null || shape.Kind is not (ShapeKind.Box or ShapeKind.Sphere or ShapeKind.Cylinder))
+                {
+                    why.Add("shape: " + o.Id);
+                    continue;
+                }
+
+                if (LinkModel.TrainingMaterial(o.Material) == null) why.Add($"material: {o.Id} ({o.Material})");
+                double[] halves = shape.Kind == ShapeKind.Box ? new[] { shape.HalfExtents.X, shape.HalfExtents.Y, shape.HalfExtents.Z }
+                    : shape.Kind == ShapeKind.Sphere ? new[] { shape.Radius } : new[] { shape.Radius, shape.HalfHeight };
+                if (halves.Any(h => h < s.MinHalf * 0.99 || h > s.MaxHalf * 1.01)) why.Add("size: " + o.Id);
+                // resting on the floor: its lowest point at the floor (a part on another, on a fixed body or in the air is not)
+                double bottom = b.Position.Z - Reach(b, shape);
+                if (!s.Stacked && (!Scene.GroundEnabled || bottom - Scene.GroundHeight(b.Position.X, b.Position.Y) > OnFloor)) why.Add("not on the floor: " + o.Id);
+                double t = ObjectOf(o.Id)?.Temperature ?? _ambient;
+                if (t < s.MinTemperature - 0.5 || t > s.MaxTemperature + 0.5) why.Add($"temperature: {o.Id}");
+                if (b.Velocity.Length > s.MaxSpeed) why.Add("speed: " + o.Id);
+                if (b.AngularVelocity.Length > s.MaxSpin) why.Add("spin: " + o.Id);
+                if (PushOf(o) / Math.Max(1e-6, b.Mass) > s.MaxPush) why.Add("push: " + o.Id);
+            }
+
+            if (centres.Count < s.MinParts || centres.Count > s.MaxParts) why.Add($"parts: {centres.Count} (trained on {s.MinParts}–{s.MaxParts})");
+            for (int j = 0; j < centres.Count; j++)
+                for (int i = 0; i < j; i++)
+                {
+                    var d = centres[j].At - centres[i].At;
+                    if (Math.Sqrt(d.X * d.X + d.Y * d.Y) > s.MaxSpread) why.Add($"apart: {centres[i].Id}–{centres[j].Id}");
+                }
+
+            if (LinkModel.TrainingMaterial(Scene.GroundMaterial) == null) why.Add($"floor material: {Scene.GroundMaterial}");
+            if (Scene.Terrain != null) why.Add("terrain");
+            // joined, tied, pulled or wet: its setups had only contact and heat between the parts
+            foreach (var kind in Graph().Edges.Select(e => e.Kind).Distinct())
+                if (kind is not (InteractionKind.Contact or InteractionKind.Heat or InteractionKind.Light)) why.Add(kind.ToString().ToLowerInvariant());
+            return why;
+        }
+
+        /// <summary>[hf-baglanti] How far above the floor a part's lowest point may be and still rest on it (its setups: 0.5 mm).</summary>
+        private const double OnFloor = 0.003;
+
+        private static double Reach(SceneBody b, CollisionShape shape)
+        {
+            var q = b.Orientation;
+            switch (shape.Kind)
+            {
+                case ShapeKind.Sphere:
+                    return shape.Radius;
+                case ShapeKind.Cylinder:
+                    double az = Math.Abs(q.Rotate(new Vec3(0, 0, 1)).Z);
+                    return az * shape.HalfHeight + shape.Radius * Math.Sqrt(Math.Max(0, 1 - az * az));
+                default:
+                    return Math.Abs(q.Rotate(new Vec3(1, 0, 0)).Z) * shape.HalfExtents.X + Math.Abs(q.Rotate(new Vec3(0, 1, 0)).Z) * shape.HalfExtents.Y
+                        + Math.Abs(q.Rotate(new Vec3(0, 0, 1)).Z) * shape.HalfExtents.Z;
+            }
+        }
+
+        /// <summary>
         /// [hf-baglanti] The learned connection model's advice on this world now, beside the engine's own answer: each pair of
         /// parts (and each part with the floor) with its probabilities, each part's temperature-dependent friction, the
-        /// setup's strong coupling; the parts outside the model's scope (a shape or material it was not trained on, a part
-        /// held still) are named and left to the classical answer alone. Null when nothing is in its scope.
+        /// setup's strong coupling. Null when the world is outside the model's scope (<see cref="OutsideLinkScope"/>): then
+        /// the classical answer stands alone.
         /// </summary>
-        public (IReadOnlyList<LinkAdvice> Pairs, IReadOnlyDictionary<string, double> TemperatureFriction, double Strong, IReadOnlyList<string> OutOfScope)? AdviseLinks(LinkModel model)
+        public (IReadOnlyList<LinkAdvice> Pairs, IReadOnlyDictionary<string, double> TemperatureFriction, double Strong)? AdviseLinks(LinkModel model)
         {
+            if (OutsideLinkScope(model).Count > 0) return null;
             var parts = new List<(string Id, LinkModel.Part Part)>();
-            var outside = new List<string>();
             foreach (var it in _items.Values)
             {
                 var b = it.Body;
                 var o = it.Object;
                 var shape = b?.Shape;
                 string? material = LinkModel.TrainingMaterial(o.Material);
-                if (b == null || b.IsStatic || shape == null || material == null || shape.Kind is not (ShapeKind.Box or ShapeKind.Sphere or ShapeKind.Cylinder))
-                {
-                    outside.Add(o.Id);
-                    continue;
-                }
+                if (b == null || b.IsStatic || shape == null || material == null) continue;
 
                 var p = new LinkModel.Part
                 {
@@ -101,7 +179,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
             var muT = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < parts.Count; i++) muT[parts[i].Id] = part[i];
-            return (advice, muT, strong, outside);
+            return (advice, muT, strong);
         }
 
         /// <summary>[hf-baglanti] The most parts the connection model is asked about (it was trained on 2–5).</summary>
