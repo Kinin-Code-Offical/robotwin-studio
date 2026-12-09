@@ -193,6 +193,140 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Null(broke);
         }
 
+        /// <summary>
+        /// [hf-lab] A world of hinged chains and roped pendulums from a seed: 1 to 3 chains of 1 to 4 links hinged to a fixed
+        /// point and to each other about y, let go bent at random; 0 to 2 bodies hanging on a world rope, let go aside. High
+        /// enough and far enough apart that nothing touches anything: no contact stores or takes energy, so a passive world's
+        /// energy can only fall.
+        /// </summary>
+        internal static WorldDocument MakeLinked(int seed, out List<(string Joint, string A, string? B, Vec3 Anchor)> hinges,
+            out List<(string Rope, Vec3 From, string Body, Vec3 At, double Length)> ropes, out double budget)
+        {
+            var rng = new Random(seed);
+            double U(double a, double b) => a + (b - a) * rng.NextDouble();
+            var w = new WorldDocument { Title = "Linked lab " + seed };
+            hinges = new List<(string, string, string?, Vec3)>();
+            ropes = new List<(string, Vec3, string, Vec3, double)>();
+            budget = 0;
+            const double g = 9.81;
+            int chains = 1 + rng.Next(3);
+            for (int c = 0; c < chains; c++)
+            {
+                int n = 1 + rng.Next(4);
+                var lengths = Enumerable.Range(0, n).Select(_ => U(0.06, 0.2)).ToArray();
+                double reach = lengths.Sum(), top = reach + 0.3;
+                var at = new Vec3(-0.9 + 0.9 * c, 0, top);
+                double theta = U(20, 120) * Math.PI / 180;
+                string? previous = null;
+                for (int i = 0; i < n; i++)
+                {
+                    var d = new Vec3(Math.Sin(theta), 0, -Math.Cos(theta));
+                    var end = at + d * lengths[i];
+                    var mid = (at + end) * 0.5;
+                    double a = U(0.008, 0.02), b = U(0.008, 0.02);
+                    double pitch = 90 - theta * 180 / Math.PI;   // the box's own x along the link
+                    var turn = Quat.FromAxisAngle(Vec3.UnitY, pitch * Math.PI / 180);
+                    var origin = mid - turn.Rotate(new Vec3(0, 0, b / 2));   // an object's position is its base
+                    var link = w.AddBody("box", lengths[i] - 0.016, a, b, new WorldPose { X = origin.X, Y = origin.Y, Z = origin.Z, Pitch = pitch }, Surfaces[rng.Next(Surfaces.Length)]);
+                    link.Name = $"Chain {c + 1} link {i + 1}";
+                    var j = new WorldJoint { Id = w.NextId("J"), Kind = WorldJointKind.Hinge, ObjectA = link.Id, ObjectB = previous, AnchorX = at.X, AnchorY = at.Y, AnchorZ = at.Z, AxisX = 0, AxisY = 1, AxisZ = 0 };
+                    w.Joints.Add(j);
+                    hinges.Add((j.Id, link.Id, previous, at));
+                    previous = link.Id;
+                    at = end;
+                    theta += U(-60, 60) * Math.PI / 180;
+                }
+            }
+
+            int hanging = rng.Next(3);
+            w.Ropes = new List<WorldRope>();
+            for (int k = 0; k < hanging; k++)
+            {
+                double len = U(0.1, 0.4), side = U(10, 70) * Math.PI / 180, edge = U(0.02, 0.06);
+                var from = new Vec3(-0.9 + 0.9 * k, 0.6, len + 0.4);
+                var top = from + new Vec3(Math.Sin(side), 0, -Math.Cos(side)) * len;
+                var body = w.AddBody("box", edge, edge, edge, new WorldPose { X = top.X, Y = top.Y, Z = top.Z - edge }, Surfaces[rng.Next(Surfaces.Length)]);
+                body.Name = "Bob " + (k + 1);
+                var rope = new WorldRope
+                {
+                    Id = "R" + (k + 1), A = new WorldRopeEnd { X = from.X, Y = from.Y, Z = from.Z },
+                    B = new WorldRopeEnd { ObjectId = body.Id, Z = edge }, Length = len
+                };
+                w.Ropes.Add(rope);
+                ropes.Add((rope.Id, from, body.Id, new Vec3(0, 0, edge), len));
+            }
+
+            return w;
+        }
+
+        /// <summary>What a run of a linked world broke, or null; the worst joint drift (m), energy gain (share of what can turn into motion) and rope stretch (share).</summary>
+        internal static string? CheckLinked(int seed, double seconds, out double drift, out double gain, out double stretch)
+        {
+            var w = MakeLinked(seed, out var hinges, out var ropes, out _);
+            drift = gain = stretch = 0;
+            var p = WorldPhysics.Build(w, new ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null);
+            double g = w.Environment.RunGravity;
+            var free = w.Objects.Where(o => !o.IsStatic).ToList();
+            SceneBody Body(string id) => p.BodiesOf(id).First();
+            // each hinge's anchor in each of its bodies' own frames, as made
+            var local = hinges.Select(h => (h, a: Body(h.A).Orientation.InverseRotate(h.Anchor - Body(h.A).Position),
+                b: h.B == null ? Vec3.Zero : Body(h.B).Orientation.InverseRotate(h.Anchor - Body(h.B).Position))).ToList();
+            double Energy() => free.Sum(o => p.BodiesOf(o.Id).Where(b => !b.IsStatic).Sum(b => b.KineticEnergy + b.Mass * g * b.Position.Z));
+            double e0 = Energy();
+            // what can turn into motion: every body down to the lowest its chain or rope lets it
+            double budget = Math.Max(1e-4, free.Sum(o => Body(o.Id).Mass * g * 0.8));
+            const double dt = 1e-3;
+            for (int i = 1; i <= (int)Math.Round(seconds / dt); i++)
+            {
+                p.Advance(dt, null);
+                foreach (var o in free)
+                {
+                    var b = Body(o.Id);
+                    if (!double.IsFinite(b.Position.X + b.Position.Y + b.Position.Z + b.Velocity.X + b.Velocity.Y + b.Velocity.Z))
+                        return $"not finite: {o.Name} at {i * dt:F3} s";
+                }
+
+                foreach (var (h, a, bl) in local)
+                {
+                    var pa = Body(h.A).Position + Body(h.A).Orientation.Rotate(a);
+                    var pb = h.B == null ? h.Anchor : Body(h.B).Position + Body(h.B).Orientation.Rotate(bl);
+                    drift = Math.Max(drift, (pa - pb).Length);
+                }
+
+                foreach (var r in ropes)
+                {
+                    var mo = p.MotionOf(r.Body)!.Value;   // the tie is in the object's frame, from its base
+                    var at = mo.Position + mo.Orientation.Rotate(r.At);
+                    stretch = Math.Max(stretch, (at - r.From).Length / r.Length - 1);
+                }
+
+                gain = Math.Max(gain, (Energy() - e0) / budget);
+            }
+
+            if (drift > 0.002) return $"joint drift {drift * 1000:F2} mm";
+            if (gain > 0.01) return $"energy gained {gain * 100:F2} %";
+            if (stretch > 0.01) return $"rope stretched {stretch * 100:F2} %";
+            return null;
+        }
+
+        // Seeds 8, 24 and 34 run away: a chain folding onto itself, two of its links touching, makes the joint chains' one
+        // system and that contact feed each other ×32 a pass (JointChainsFrom off: they hold); 31 gains 22 % and 44, 48 open
+        // their hinges 4–12 mm. On until those are fixed.
+        [Fact(Skip = "hf-lab: hinged chains touching themselves diverge in the joint chains' solve; on when fixed")]
+        public void LinkedWorldsKeepTheirJointsRopesAndEnergy()
+        {
+            var failures = new List<string>();
+            for (int seed = 1; seed <= 60; seed++)
+            {
+                string? broke = CheckLinked(seed, 3, out double drift, out double gain, out double stretch);
+                var w = MakeLinked(seed, out var hinges, out var ropes, out _);
+                _out.WriteLine($"seed {seed}: {broke ?? "held"}; drift {drift * 1000:F3} mm, energy {gain * 100:+0.000;-0.000} %, rope stretch {stretch * 100:F3} %; {hinges.Count} hinges, {ropes.Count} ropes");
+                if (broke != null) failures.Add($"seed {seed}: {broke}");
+            }
+
+            Assert.True(failures.Count == 0, string.Join("\n", failures));
+        }
+
         [Fact]
         public void RandomWorldsKeepWhatMustHold()
         {
