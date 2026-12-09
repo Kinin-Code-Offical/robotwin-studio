@@ -82,7 +82,9 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine(res.ToJsonString());
             Assert.Equal("wall", (string)res["faces"]!["y_min"]!["kind"]!);
             Assert.True((double)res["faces"]!["x_min"]!["flow_m3_s"]! > 0);
-            Assert.InRange((double)res["faces"]!["x_max"]!["flow_m3_s"]! / (double)res["faces"]!["x_min"]!["flow_m3_s"]!, -1.001, -0.999);
+            // what goes in comes out, within the lattice's little compressibility (as the solver's own test allows); it held to
+            // 0.1 % only while the API rounded every number to 9 decimals (1.77e-8 and −1.77e-8 m³/s both read 1.8e-8)
+            Assert.InRange((double)res["faces"]!["x_max"]!["flow_m3_s"]! / (double)res["faces"]!["x_min"]!["flow_m3_s"]!, -1.01, -0.99);
             Assert.True((double)res["pressure_drop_pa"]! > 0 && (double)res["pressure_drop_pa"]! < 0.002);
         }
 
