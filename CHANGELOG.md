@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **What a push gives is what the body gains:** the energy ledger booked a force's work over each substep's end velocity, so a body set going by a steady push was booked (k + 1)/k of what it gained in a step of k substeps: two magnets read 81.0 mJ given for 64.8 mJ gained, 25 % over, pulling and pushing alike. It now books every push over the substep's mean velocity, which is exactly how the kinetic energy changes; the magnets' books close within 0.01 %.
 - **The API dates the bodies' state:** a world's physics runs in whole 1 ms steps and keeps the rest for the next, so after a `sim.step` shorter than 1 ms the clock had moved on while the bodies stood where they were at the last whole step, and nothing said so (a body at 1 m/s stepped in 20–500 µs did not seem to move). `sim.step` and `object.get_pose` now carry `state_time`, the moment the state they give is of; the bodies are always where it puts them.
 - **A pin's voltage by the part's name:** the API's `circuit.voltage` took "object:pin" by the object's id alone, though every other call takes its name too; "Secondary:1" was not found, so an open second winding's induced voltage could not be read and looked absent. It now takes the name (and a name with a colon in it).
 

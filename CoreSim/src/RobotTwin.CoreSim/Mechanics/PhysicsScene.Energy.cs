@@ -109,8 +109,12 @@ namespace RobotTwin.CoreSim.Mechanics
                 // (RowTravel) and as its kinetic energy changes with them. Its turn read from its orientation (2·dq.xyz) fell
                 // short of ω·h as a turn grew: a 65 mm prop at 2650 rad/s turns 1.32 rad in a 0.5 ms substep, and its drag
                 // torque's work read 16 % low against the motor's drive row (the prop stand's books were 1.8 % short).
-                var travel = b.Velocity * h;
-                var turn = b.AngularVelocity * h;
+                // [cf-enerji-defteri] over its mean velocity in the substep, the start's and the end's: its kinetic energy changes
+                // by exactly Σ impulse · (v₀ + v₁)/2, so each push's share is its impulse over that mean. Over the end's alone a
+                // body set going from rest by a steady push was booked (k + 1)/k of what it gained in a step of k substeps: an
+                // outside tester's magnet read 81.0 mJ given for 64.8 mJ gained, 25 % over in a 1 ms step of four.
+                var travel = (_state[i].V0 + b.Velocity) * (0.5 * h);
+                var turn = (_state[i].W0 + b.AngularVelocity) * (0.5 * h);
                 _mTravel[i] = travel;
                 _mTurn[i] = turn;
                 b.ForceTravel += travel;
