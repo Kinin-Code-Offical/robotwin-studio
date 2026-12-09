@@ -61,6 +61,16 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Its model card: the trainer's validation on unseen setups.</summary>
         public string Card { get; private set; } = "{}";
 
+        /// <summary>
+        /// [hf-baglanti] Its format: 1 reads parts and the floor; 2 also reads fixed bodies as their own kind of node (a flag on
+        /// every node), each pair a flag for a fixed body and how hard the part is pressed onto the surface the pair meets at.
+        /// </summary>
+        public int Format { get; private set; } = 1;
+
+        public static int NodeLength(int format) => format == 1 ? 23 : 24;
+
+        public static int EdgeLength(int format) => format == 1 ? 11 : 13;
+
         /// <summary>[hf-baglanti] What the model was trained on, from its card's "kapsam" (the first model's card has none: its training).</summary>
         public LinkScope Scope { get; private set; } = new LinkScope();
 
@@ -94,18 +104,25 @@ namespace RobotTwin.CoreSim.Sandbox
 
                 using var doc = JsonDocument.Parse(bytes);
                 var r = doc.RootElement;
-                if (r.GetProperty("bicim").GetString() != "robotwin-linknet-1")
+                string? format = r.GetProperty("bicim").GetString();
+                int version = format == "robotwin-linknet-1" ? 1 : format == "robotwin-linknet-2" ? 2 : 0;
+                if (version == 0)
                 {
                     why = "unknown format";
                     return null;
                 }
 
-                var m = new LinkModel();
+                var m = new LinkModel { Format = version };
                 var n = r.GetProperty("norm");
                 m._nm = Vector(n.GetProperty("nm"));
                 m._ns = Vector(n.GetProperty("ns"));
                 m._em = Vector(n.GetProperty("em"));
                 m._es = Vector(n.GetProperty("es"));
+                if (m._nm.Length != NodeLength(version) || m._em.Length != EdgeLength(version))
+                {
+                    why = $"its features ({m._nm.Length} a node, {m._em.Length} a pair) are not format {version}'s";
+                    return null;
+                }
                 m._encN = Net(r.GetProperty("enc_n"));
                 m._encE = Net(r.GetProperty("enc_e"));
                 m._decE = Net(r.GetProperty("dec_e"));
@@ -350,6 +367,7 @@ namespace RobotTwin.CoreSim.Sandbox
             public string Material = "plastik";
             public double Mass, TemperatureC = AirC, PushPerKg;
             public Vec3 Position, Velocity, Spin;
+            public Vec3 Push;   // [format 2] the push's direction and size, N/kg (horizontal)
 
             public double Reach => Shape == "box" ? Math.Sqrt(Half[0] * Half[0] + Half[1] * Half[1] + Half[2] * Half[2]) : Shape == "sphere" ? Half[0] : Half[0] + Half[1];
 
@@ -360,6 +378,78 @@ namespace RobotTwin.CoreSim.Sandbox
                 _ => 2 * Math.PI * Half[0] * 2 * Half[1] + 2 * Math.PI * Half[0] * Half[0]
             };
         }
+
+        /// <summary>[format 2] A fixed body as the model reads it: a box, its half sizes, material, centre and orientation.</summary>
+        public sealed class Fixed
+        {
+            public double[] Half = { 0.1, 0.1, 0.01 };
+            public string Material = "celik";
+            public Vec3 Position;
+            public Quat Orientation = Quat.Identity;
+
+            public double Reach => Math.Sqrt(Half[0] * Half[0] + Half[1] * Half[1] + Half[2] * Half[2]);
+
+            public double Area => 8 * (Half[0] * Half[1] + Half[1] * Half[2] + Half[0] * Half[2]);
+        }
+
+        /// <summary>[format 2] A fixed body's node features (the pipeline's fixed_features): its top's tilt in the last two before the flag.</summary>
+        public static double[] FixedFeatures(Fixed f)
+        {
+            double up = Math.Abs(f.Orientation.Rotate(new Vec3(0, 0, 1)).Z);
+            var x = new List<double> { 1, 0, 0, 0, 0 };
+            for (int i = 0; i < 3; i++) x.Add(Math.Log10(Math.Max(f.Half[i], 1e-4)));
+            x.AddRange(MaterialFeatures(f.Material));
+            x.Add(Math.Log10(Materials[f.Material].Rho * 8 * f.Half[0] * f.Half[1] * f.Half[2]));
+            x.Add(Math.Log10(f.Reach));
+            x.Add(Math.Log10(f.Area));
+            x.AddRange(new double[] { 0, 0, 0, 0, Math.Sqrt(Math.Max(0, 1 - up * up)), up, 1 });
+            return x.ToArray();
+        }
+
+        /// <summary>[format 2] How hard the part's weight and push press it onto a surface whose outward normal is n, in g.</summary>
+        private static double Press(Part b, Vec3 n) => (G * n.Z - b.Push.Dot(n)) / G;
+
+        /// <summary>
+        /// [format 2] A fixed box and a part (the pipeline's fixed_edge_features): from the box's point nearest the part's
+        /// centre, the height over it, the velocity along and across its normal, the slide ratio on it and the press onto it.
+        /// </summary>
+        public static double[] FixedPairFeatures(Fixed f, Part b)
+        {
+            var local = f.Orientation.InverseRotate(b.Position - f.Position);
+            var near = new Vec3(Math.Clamp(local.X, -f.Half[0], f.Half[0]), Math.Clamp(local.Y, -f.Half[1], f.Half[1]), Math.Clamp(local.Z, -f.Half[2], f.Half[2]));
+            var dl = local - near;
+            double dist = dl.Length;
+            if (dist < 1e-9)
+            {
+                // the centre inside the box: the face it is least deep under
+                double ex = f.Half[0] - Math.Abs(local.X), ey = f.Half[1] - Math.Abs(local.Y), ez = f.Half[2] - Math.Abs(local.Z);
+                dl = ex <= ey && ex <= ez ? new Vec3(local.X < 0 ? -1 : 1, 0, 0) : ey <= ez ? new Vec3(0, local.Y < 0 ? -1 : 1, 0) : new Vec3(0, 0, local.Z < 0 ? -1 : 1);
+            }
+
+            var n = f.Orientation.Rotate(dl / dl.Length);
+            var mz = Materials[f.Material];
+            var mj = Materials[b.Material];
+            double vn = b.Velocity.Dot(n), vt = (b.Velocity - n * vn).Length;
+            double cos = Math.Max(n.Z, 0), sin = Math.Sqrt(Math.Max(0, 1 - cos * cos)), mu = Math.Sqrt(mz.Mu * mj.Mu);
+            double drive = (b.PushPerKg + G * sin) / Math.Max(mu * G * cos, 1e-3);
+            double k = 2 * mz.K * mj.K / (mz.K + mj.K);
+            return new[] { 1, dist / b.Reach, vn, vt, drive, Math.Log10(drive + 1e-6), mu, (b.TemperatureC - AirC) / 100,
+                Math.Abs(b.TemperatureC - AirC) / 100, Math.Log10(k), Math.Log10(b.Reach), 1, Press(b, n) };
+        }
+
+        /// <summary>A node or pair feature row in the given format: format 2 adds the fixed flag (and on a pair the press).</summary>
+        public static double[] InFormat(double[] v1, int format, params double[] extra) => format == 1 ? v1 : Concat(v1, extra);
+
+        private static double[] Concat(double[] a, double[] b)
+        {
+            var r = new double[a.Length + b.Length];
+            a.CopyTo(r, 0);
+            b.CopyTo(r, a.Length);
+            return r;
+        }
+
+        /// <summary>[format 2] The floor's press on a part (flat floor: its weight, the push being level).</summary>
+        public static double FloorPress(Part b, double slopeRad = 0) => Press(b, new Vec3(Math.Sin(slopeRad), 0, Math.Cos(slopeRad)));
 
         /// <summary>A part's node features (the pipeline's body_features).</summary>
         public static double[] PartFeatures(Part b)
@@ -438,7 +528,8 @@ namespace RobotTwin.CoreSim.Sandbox
         public double MaxPush = 4;   // N/kg
         public double MaxSpread = 0.34;   // m between two parts' centres
         public bool Stacked;   // a part resting on another part
-        public bool FixedBodies;   // a fixed body besides the floor
+        public bool FixedBodies;   // a fixed body besides the floor (a box)
+        public double MinFixedHalf = 0.0025, MaxFixedHalf = 0.3;   // m, a fixed box's half sizes
 
         internal static LinkScope Of(JsonElement k)
         {
@@ -466,6 +557,7 @@ namespace RobotTwin.CoreSim.Sandbox
             Range(k, "yayilim_m", ref z, ref s.MaxSpread);
             if (k.TryGetProperty("ust_uste", out var st)) s.Stacked = st.ValueKind == JsonValueKind.True;
             if (k.TryGetProperty("sabit_cisim", out var fx)) s.FixedBodies = fx.ValueKind == JsonValueKind.True;
+            Range(k, "sabit_yari_boyut_m", ref s.MinFixedHalf, ref s.MaxFixedHalf);
             return s;
         }
     }

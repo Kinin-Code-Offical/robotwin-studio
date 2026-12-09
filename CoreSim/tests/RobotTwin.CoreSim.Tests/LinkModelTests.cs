@@ -140,6 +140,48 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [hf-baglanti] Format 2 reads a fixed body as its own node and a part beside it from the box's nearest point, as the
+        /// pipeline does (its values for the same box and parts, to 1e-9): a plastic block resting on a steel plate turned 30°
+        /// (0.4 of its reach over the top face, pressed at 1 g, slide ratio 0.37) and a rubber block beside the plate's end
+        /// pushed into it at 2 N/kg (its normal level: slide ratio past any grip, pressed at 0.18 g).
+        /// </summary>
+        [Fact]
+        public void FormatTwoReadsAFixedBodyAsThePipelineDoes()
+        {
+            double y = Math.PI / 6;
+            var plate = new LinkModel.Fixed
+            {
+                Half = new[] { 0.1, 0.08, 0.02 }, Material = "celik", Position = new Mechanics.Vec3(0.01, -0.02, 0.02),
+                Orientation = Mechanics.Quat.FromAxisAngle(new Mechanics.Vec3(0, 0, 1), y)
+            };
+            var top = new LinkModel.Part
+            {
+                Half = new[] { 0.02, 0.015, 0.01 }, Material = "plastik", Position = new Mechanics.Vec3(0.03, 0.01, 0.0505),
+                Velocity = new Mechanics.Vec3(0.1, -0.05, 0), Push = new Mechanics.Vec3(1.5, -0.5, 0), PushPerKg = Math.Sqrt(1.5 * 1.5 + 0.5 * 0.5), TemperatureC = 85
+            };
+            var side = new LinkModel.Part
+            {
+                Half = new[] { 0.02, 0.015, 0.01 }, Material = "kaucuk", Position = new Mechanics.Vec3(0.01 + Math.Cos(y) * 0.13, -0.02 + Math.Sin(y) * 0.13, 0.01),
+                Push = new Mechanics.Vec3(-2, 0, 0), PushPerKg = 2, TemperatureC = 20
+            };
+            void Same(double[] want, double[] got)
+            {
+                Assert.Equal(want.Length, got.Length);
+                for (int i = 0; i < want.Length; i++) Assert.True(Math.Abs(want[i] - got[i]) < 1e-9 * Math.Max(1, Math.Abs(want[i])), $"[{i}] {got[i]:R} for {want[i]:R}");
+            }
+
+            Same(new[] { 1.0, 0, 0, 0, 0, -1, -1.0969100130080565, -1.6989700043360187, 3.8948696567452528, 0.55, -0.4, 2.690196080028514, 1.6532125137753437,
+                11.301029995663981, 1.0020796263931209, -0.8873453591370686, -1.0324520237811379, 0, 0, 0, 0, 0, 1, 1 }, LinkModel.FixedFeatures(plate));
+            Same(new[] { 1.0, 0.389960210171809, 0, 0.1118033988749895, 0.3673547248503808, -0.4349131877467667, 0.4387482193696061, 0.65, 0.65,
+                -0.3998659297080761, -1.5698309967145032, 1, 1 }, LinkModel.FixedPairFeatures(plate, top));
+            Same(new[] { 1.0, 1.1141720290623112, 0, 0, 11810.0, 4.0722498976502886, 0.7035623639735145, 0, 0, -0.4963914411576805, -1.5698309967145032,
+                1, 0.17655971534850942 }, LinkModel.FixedPairFeatures(plate, side));
+            Assert.Equal(1.0, LinkModel.FloorPress(top), 12);
+            Assert.Equal(LinkModel.NodeLength(2), LinkModel.FixedFeatures(plate).Length);
+            Assert.Equal(LinkModel.EdgeLength(2), LinkModel.FixedPairFeatures(plate, top).Length);
+        }
+
+        /// <summary>
         /// [hf-baglanti] A world outside what the model was trained on (two blocks on a floor, apart) is answered by the classical
         /// twin alone, as a whole, with why: an aluminium block on a steel one (the model, asked, gave 3.6 % contact with the
         /// block it stood on and 99.3 % with the floor it did not touch), a block on a fixed platform, a hinged pendulum. The

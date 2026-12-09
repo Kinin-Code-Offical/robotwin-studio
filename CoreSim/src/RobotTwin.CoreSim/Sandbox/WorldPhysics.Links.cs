@@ -50,7 +50,10 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (b == null) continue;
                 if (b.IsStatic)
                 {
-                    if (!s.FixedBodies) why.Add("fixed body: " + o.Id);
+                    if (!s.FixedBodies || model.Format < 2) why.Add("fixed body: " + o.Id);
+                    else if (b.Shape is not { Kind: ShapeKind.Box } box) why.Add("fixed shape: " + o.Id);
+                    else if (LinkModel.TrainingMaterial(o.Material) == null) why.Add($"material: {o.Id} ({o.Material})");
+                    else if (new[] { box.HalfExtents.X, box.HalfExtents.Y, box.HalfExtents.Z }.Any(h => h < s.MinFixedHalf * 0.99 || h > s.MaxFixedHalf * 1.01)) why.Add("fixed size: " + o.Id);
                     continue;
                 }
 
@@ -121,13 +124,25 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             if (OutsideLinkScope(model).Count > 0) return null;
             var parts = new List<(string Id, LinkModel.Part Part)>();
+            var fixedBodies = new List<(string Id, LinkModel.Fixed Body)>();
             foreach (var it in _items.Values)
             {
                 var b = it.Body;
                 var o = it.Object;
                 var shape = b?.Shape;
                 string? material = LinkModel.TrainingMaterial(o.Material);
-                if (b == null || b.IsStatic || shape == null || material == null) continue;
+                if (b == null || shape == null || material == null) continue;
+                if (b.IsStatic)
+                {
+                    // [format 2] a fixed box as its own node (in scope only for a model that reads them)
+                    if (model.Format >= 2 && shape.Kind == ShapeKind.Box)
+                        fixedBodies.Add((o.Id, new LinkModel.Fixed
+                        {
+                            Half = new[] { shape.HalfExtents.X, shape.HalfExtents.Y, shape.HalfExtents.Z }, Material = material,
+                            Position = b.Position, Orientation = b.Orientation
+                        }));
+                    continue;
+                }
 
                 var p = new LinkModel.Part
                 {
@@ -140,7 +155,8 @@ namespace RobotTwin.CoreSim.Sandbox
                     Position = b.Position,
                     Velocity = b.Velocity,
                     Spin = b.AngularVelocity,
-                    PushPerKg = PushOf(o) / Math.Max(1e-6, b.Mass)
+                    PushPerKg = PushOf(o) / Math.Max(1e-6, b.Mass),
+                    Push = PushVectorOf(o) / Math.Max(1e-6, b.Mass)
                 };
                 parts.Add((o.Id, p));
             }
@@ -148,20 +164,29 @@ namespace RobotTwin.CoreSim.Sandbox
             string? floor = LinkModel.TrainingMaterial(Scene.GroundMaterial);
             // its training: 2–5 parts on a floor; a larger world is out of its scope (and its pairs would cost the step)
             if (parts.Count == 0 || parts.Count > MaxLinkParts || floor == null) return null;
+            int fmt = model.Format;
             var nodes = new List<double[]>();
-            foreach (var (_, p) in parts) nodes.Add(LinkModel.PartFeatures(p));
-            nodes.Add(LinkModel.FloorFeatures(floor));
+            foreach (var (_, p) in parts) nodes.Add(LinkModel.InFormat(LinkModel.PartFeatures(p), fmt, 0));
+            nodes.Add(LinkModel.InFormat(LinkModel.FloorFeatures(floor), fmt, 0));
             int floorNode = parts.Count;
+            foreach (var (_, f) in fixedBodies) nodes.Add(LinkModel.FixedFeatures(f));   // after the floor, as in its training
             var pairs = new List<(int, int, double[])>();
             var names = new List<(string, string)>();
             for (int j = 0; j < parts.Count; j++)
             {
-                pairs.Add((floorNode, j, LinkModel.FloorPairFeatures(parts[j].Part, floor)));
+                var pj = parts[j].Part;
+                pairs.Add((floorNode, j, LinkModel.InFormat(LinkModel.FloorPairFeatures(pj, floor), fmt, 0, LinkModel.FloorPress(pj))));
                 names.Add((InteractionGraph.World, parts[j].Id));
                 for (int i = 0; i < j; i++)
                 {
-                    pairs.Add((i, j, LinkModel.PairFeatures(parts[i].Part, parts[j].Part)));
+                    pairs.Add((i, j, LinkModel.InFormat(LinkModel.PairFeatures(parts[i].Part, pj), fmt, 0, 0)));
                     names.Add((parts[i].Id, parts[j].Id));
+                }
+
+                for (int f = 0; f < fixedBodies.Count; f++)
+                {
+                    pairs.Add((j, floorNode + 1 + f, LinkModel.FixedPairFeatures(fixedBodies[f].Body, pj)));
+                    names.Add((fixedBodies[f].Id, parts[j].Id));
                 }
             }
 
@@ -241,6 +266,17 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>A part's constant push along the floor (N): its world-axis constant force's horizontal part.</summary>
+        /// <summary>[format 2] An object's constant push as a level vector (N).</summary>
+        private static Vec3 PushVectorOf(WorldObject o)
+        {
+            if (!o.Parameters.TryGetValue(ConstantForceKey, out var s) || string.IsNullOrWhiteSpace(s)) return Vec3.Zero;
+            var v = s.Split(',');
+            if (v.Length < 2) return Vec3.Zero;
+            double.TryParse(v[0], NumberStyles.Float, CultureInfo.InvariantCulture, out double x);
+            double.TryParse(v[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double y);
+            return new Vec3(x, y, 0);
+        }
+
         private static double PushOf(WorldObject o)
         {
             if (!o.Parameters.TryGetValue(ConstantForceKey, out var s) || string.IsNullOrWhiteSpace(s)) return 0;
