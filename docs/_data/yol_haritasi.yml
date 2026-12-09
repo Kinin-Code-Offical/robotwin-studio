@@ -6169,7 +6169,9 @@ asamalar:
     alan: Hibrit fizik
     oncelik: P1
     kim: Ana oturum
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-10
+    not: 'Tasarım: docs/gelistirici/tasarim/hibrit-fizik.md, Adım 9 (kapsam, ikizle uyum, fiziksel denetim, görünürlük). İlk dilim: bağlantı modeli son 40 çiftte motorun kendi temaslarıyla temas kesinliği ya da duyarlılığı 0,7 altına düşerse o dünyada bırakılıyor, olay yazılıyor (learned_model_set_aside), world.couplings klasik cevabı veriyor (LinkModelTests: aralı iki blokta kesinlik tam 2/3 ile 14. denetimde bırakılıyor, tek blokta hiç). Sıradaki: durumu değiştiren ilk öğrenilmiş operatörle fiziksel denetimler.'
   - id: hf-baglanti
     baslik: 'Bağlantı modeli'
     ayrinti: 'Hangi koşulda hangi operatörün ve bağlaşımın gerektiğini öğrenen model; büyük dünyalarda grafiği hızlandırır, önemsiz bağlaşımları ayıklar. Etiketler bağlaşımı kapatıp sonucun değişip değişmediğine bakarak.'

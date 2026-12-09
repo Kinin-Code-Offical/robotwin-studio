@@ -117,10 +117,24 @@ namespace RobotTwin.CoreSim.Sandbox
         public (long Checks, long TruePositive, long FalsePositive, long FalseNegative, long TrueNegative) LinkAgreement =>
             (_linkTp + _linkFp + _linkFn + _linkTn, _linkTp, _linkFp, _linkFn, _linkTn);
 
-        /// <summary>The links operator: the model's advice set against the engine's contacts now.</summary>
+        /// <summary>
+        /// [hf-denetim] Why the connection model was set aside for this world (null while it is in use): its contact advice over
+        /// the last <see cref="LinkWindow"/> pairs fell below <see cref="LinkFloor"/> in precision or recall against the engine's
+        /// own contacts (its validation on unseen setups is 0.99 and 0.91). From then on the classical answer stands alone.
+        /// </summary>
+        public string? LinkSetAside { get; private set; }
+
+        /// <summary>[hf-denetim] The pairs the set-aside rule looks back over, and the agreement below which the model goes.</summary>
+        public const int LinkWindow = 40;
+
+        public const double LinkFloor = 0.7;
+
+        private readonly Queue<(bool Said, bool Real)> _linkRecent = new Queue<(bool, bool)>();
+
+        /// <summary>The links operator: the model's advice set against the engine's contacts now; set aside when it keeps disagreeing.</summary>
         private void CheckLinks()
         {
-            if (LinkModel == null || AdviseLinks(LinkModel) is not { } a) return;
+            if (LinkModel == null || LinkSetAside != null || AdviseLinks(LinkModel) is not { } a) return;
             foreach (var x in a.Pairs)
             {
                 bool said = x.Probabilities[0] > 0.5;
@@ -128,7 +142,24 @@ namespace RobotTwin.CoreSim.Sandbox
                 else if (said) _linkFp++;
                 else if (x.ContactNow) _linkFn++;
                 else _linkTn++;
+                _linkRecent.Enqueue((said, x.ContactNow));
+                while (_linkRecent.Count > LinkWindow) _linkRecent.Dequeue();
             }
+
+            if (_linkRecent.Count < LinkWindow) return;
+            int tp = 0, fp = 0, fn = 0;
+            foreach (var (s, r) in _linkRecent)
+            {
+                if (s && r) tp++;
+                else if (s) fp++;
+                else if (r) fn++;
+            }
+
+            double precision = tp + fp > 0 ? tp / (double)(tp + fp) : 1, recall = tp + fn > 0 ? tp / (double)(tp + fn) : 1;
+            if (precision >= LinkFloor && recall >= LinkFloor) return;
+            LinkSetAside = FormattableString.Invariant($"contact precision {precision:F2}, recall {recall:F2} over the last {LinkWindow} pairs (floor {LinkFloor:F2})");
+            Scene.Report(new PhysicsEvent(Scene.Time, InteractionGraph.World, PhysicsEventKind.Information, EventCodes.LearnedModelSetAside,
+                "bağlantı modeli bu dünyada bırakıldı: " + LinkSetAside, "the connection model was set aside in this world: " + LinkSetAside, 0, false));
         }
 
         /// <summary>A part's constant push along the floor (N): its world-axis constant force's horizontal part.</summary>

@@ -135,6 +135,49 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(((JsonArray)r["pairs"]!).Count > 0);
         }
 
+        /// <summary>
+        /// [hf-denetim] A model that keeps disagreeing with the engine is set aside: the all-zero net says contact (p 0.88) for
+        /// every pair, so beside two blocks apart its precision is exactly 2/3 (each check: two floor contacts right, the blocks'
+        /// pair wrong), under the 0.7 floor once 40 pairs are in (the 14th check), and the classical answer stands from then on,
+        /// with an event; beside one block it is always right (precision 1) and stays in use.
+        /// </summary>
+        [Fact]
+        public void AModelThatKeepsDisagreeingIsSetAside()
+        {
+            string path = Write(2.0);
+            try
+            {
+                var model = LinkModel.Load(path, out _)!;
+                WorldPhysics World(int blocks)
+                {
+                    var w = new WorldDocument();
+                    w.Environment.FloorMaterial = "wood";
+                    for (int i = 0; i < blocks; i++) w.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { X = 0.3 * i }, "PLA").MassKg = 0.1;
+                    var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, Design.PartLibrary.Default).GeometryOf, null);
+                    p.LinkModel = model;
+                    return p;
+                }
+
+                var two = World(2);
+                for (int i = 0; i < 7500; i++) two.Advance(1e-3, null);
+                var a = two.LinkAgreement;
+                _out.WriteLine($"two blocks: {a.Checks} pairs checked, set aside: {two.LinkSetAside}");
+                Assert.NotNull(two.LinkSetAside);
+                Assert.Equal(42, a.Checks);   // the 14th check (42 pairs) put it under the floor; none after
+                Assert.Contains(two.Scene.PendingEvents, e => e.Code == EventCodes.LearnedModelSetAside);
+
+                var one = World(1);
+                for (int i = 0; i < 21000; i++) one.Advance(1e-3, null);
+                _out.WriteLine($"one block: {one.LinkAgreement.Checks} pairs checked, set aside: {one.LinkSetAside ?? "no"}");
+                Assert.Null(one.LinkSetAside);
+                Assert.Equal(42, one.LinkAgreement.Checks);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
         private static JsonNode Call(Automation.ApiSession s, string method, string args = "{}")
         {
             var r = JsonNode.Parse(s.Handle("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + method + "\",\"params\":" + args + "}")!)!.AsObject();

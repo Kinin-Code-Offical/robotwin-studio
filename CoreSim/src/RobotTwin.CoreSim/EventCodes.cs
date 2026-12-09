@@ -36,6 +36,7 @@ namespace RobotTwin.CoreSim
         public const string BoltLoose = "bolt_loose";
         public const string ClothTorn = "cloth_torn";
         public const string PropellerCavitating = "propeller_cavitating";
+        public const string LearnedModelSetAside = "learned_model_set_aside";
         public const string BoltSlipping = "bolt_slipping";
         public const string BoltSeparating = "bolt_separating";
         public const string IgniterFired = "igniter_fired";
@@ -231,6 +232,7 @@ namespace RobotTwin.CoreSim
             [LivingHingeTorn] = "A living hinge was folded so far that its outer layer stretched past the material's elongation at break; the value is that strain.",
             [LivingHingeCracked] = "A living hinge cracked through by fatigue (its folds' Miner sum reached one); the value is the folds counted.",
             [BearingLifeReached] = "A rolling bearing turned through its L10 life at the loads it carried (ISO 281, Palmgren–Miner): one bearing in ten would have failed by fatigue; the value is the revolutions.",
+            [LearnedModelSetAside] = "A learned model was set aside for this world: its advice disagreed with the engine's own answer beyond its validation, and the classical answer stands alone from then on.",
             [PropellerCavitating] = "A marine screw's blades began to cavitate (Carmichael's correlation of the blade loading and the cavitation number at 0.7 R), and again once past 25 %, where its thrust starts to break down; the value is the share of the blades' back in cavitation, %.",
             [ClothTorn] = "A cloth or sheet tore: a grid line's force per width passed its strength (a seam's share of it at a seam); the tear runs on as its neighbours take the load. The value is the springs torn.",
             [BoltLoose] = "A screwed joint's preload went to nothing as its temperature moved its parts against its screws; the value is the joint's temperature in °C.",
