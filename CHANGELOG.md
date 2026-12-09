@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-09 (Early access)
+
 ### Added
 
 - **The step compiled from its operators, through the API:** `sim.plan` gives the world's step as the compiler reads it from what each operator reads and writes: who gives which field to whom, in the same step or the next, the loops of operators that feed each other (current, loss, temperature and resistance; a drive and its shaft) and the pairs that do so directly, and any field read that nothing gives or written twice; the step skips an operator with nothing to apply to in the world (no gas vessel, flexible part, bearing, fan or magnet), and `sim.plan` lists them (`PhysicsPlanTests`).

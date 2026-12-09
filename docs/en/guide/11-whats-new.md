@@ -2,6 +2,25 @@
 
 What each release brought, changed and fixed. After an update, the first start shows this release's news on the start page; this page is always under **Help → 11. What's new**. Every technical detail: [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.15.1 — 9 December 2026 (Early access)
+
+**The general physics engine's frame is in: each object one physical record, 48 operators that describe themselves, the engine's own interaction graph and a physics compiler that builds the step's order from the operators. Benchmark worlds with analytic results and a random physics laboratory check every release; the laboratory found a contact bug on its first round.**
+
+### Added
+
+- **The engine's step in the API:** `sim.operators` lists the world's step as 48 operators, each with the state it reads, writes and adds to, the kinds of power it exchanges, its cost in the loaded world and the energy the ledger booked under it. `sim.plan` gives the order the compiler builds: who gives which field to whom, the loops that feed each other (current, loss, temperature and resistance; a drive and its shaft). `world.graph` gives the engine's interaction graph: joints, cables, contacts, ropes, heat paths, magnets' pulls and pushes, a liquid's and a gas's push, two windings' coupling, light on a sensor, each edge with its measure (a contact's force, a rope's tension, a heat path's conductance, a mutual inductance…).
+- **The first learned model's place in the engine:** the engine can run a small connection model, which suggests which contacts and couplings matter, in our own code; with a model loaded it sets its advice against the engine's own contacts every half second and gives the agreement in `world.links`. Parts out of its scope, and a model file that fails its check, stay classical. The model file comes with the next release; in this one everything is computed classically.
+- **Idle work is skipped:** a computation with nothing to apply to in the world (no gas vessel, flexible part, bearing, fan or magnet) does not run in the step.
+- **Benchmark catalogue:** seven new open worlds with analytic results run through the API in every test round and are checked against theory: a block pushed against friction, a frictionless and a rough 30° ramp, a ball pushed into rolling, Atwood's machine on a rope over a hinged pulley, a 10 kg block on a 10 g shim, an aluminium block heated with 20 W, and magnets with unlike and alike poles facing. All within 0.5 % of theory; the numbers are on the validation page.
+- **Centre of mass in experiments:** `.cx`, `.cy` and `.cz` read an object's centre of mass.
+
+### Fixed
+
+- **A bar crossing a plate's edge stops on it:** two boxes met only by their faces and corners; a long thin bar falling across a fixed plate's side edge had no corner inside the plate, made no contact and went through a 20 mm plate at 1 m/s. Boxes now also meet edge across edge. Found by the random physics laboratory.
+- **A rolling ball's speed is its own:** experiments read an object's speed and path at the base point that turns with it; a rolling ball's speed read anywhere from 0 to twice its own and its path ran long. Speed and path are now the centre of mass's.
+- **Turning the fast mode off restores the flexible parts' step:** turning it off put back the fine substep of the moment it was turned on; the rest of a run with flexible parts did twice the work.
+- **An MDF part touches as MDF:** an MDF part took wood's friction and bounce; it slid 113 mm from 1 m/s instead of 91 mm.
+
 ## 0.15.0 — 8 December 2026 (Early access)
 
 **The general physics engine's first release: mechanisms start working from basic physics, with no code written for each. Gears you draw mesh tooth on tooth, a rope turns its pulley, magnets attract and repel by their poles, coils induce in each other; the bugs the external review of 0.14.1 confirmed are fixed.**

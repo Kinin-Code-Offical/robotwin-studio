@@ -2,6 +2,25 @@
 
 Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygulama güncellendikten sonraki ilk açılışta başlangıç sayfası bu sürümün yeniliklerini gösterir; bu sayfaya her zaman **Yardım → 11. Yenilikler** ile ulaşabilirsiniz. Tüm teknik ayrıntılar (İngilizce): [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.15.1 — 9 Aralık 2026 (Erken erişim)
+
+**Genel fizik motorunun iskeleti kuruldu: her nesnenin tek fiziksel kaydı, kendini tanımlayan 48 operatör, motorun kendi etkileşim grafiği ve adımın sırasını operatörlerden kendisi kuran fizik derleyicisi. Analitik sonuçlu kıyas dünyaları ve rastgele fizik laboratuvarı her sürümü denetliyor; laboratuvar ilk turunda bir temas hatası buldu.**
+
+### Yenilikler
+
+- **Motorun adımı API'de görünüyor:** `sim.operators` dünyanın adımını 48 operatör olarak sıralar: her birinin okuduğu, yazdığı ve katkı verdiği durum, alışverişini yaptığı güç türleri, yüklü dünyadaki maliyeti ve enerji defterinde ona yazılan enerji. `sim.plan` derleyicinin kurduğu sırayı verir: kim kime hangi alanı veriyor, birbirini besleyen döngüler (akım, kayıp, sıcaklık ve direnç; bir sürücü ve mili). `world.graph` motorun etkileşim grafiğini verir: eklemler, kablolar, temaslar, ipler, ısı yolları, mıknatısların çekip itmesi, sıvının ve gazın itişi, iki sargının bağlaşımı, ışığın sensöre düşmesi; her kenar ölçüsüyle (temasın kuvveti, ipin gerilmesi, ısı yolunun iletkenliği, karşılıklı endüktans…).
+- **İlk öğrenilmiş modelin motordaki yeri:** motor, hangi temasların ve bağlaşımların önemli olduğunu öneren küçük bir bağlantı modelini kendi kodumuzla çalıştırabiliyor; model yüklüyken her yarım saniyede bir önerisini motorun kendi temaslarıyla karşılaştırıyor ve uyumu `world.links`'te veriyor. Kapsamı dışındaki parçalar ve denetimden geçmeyen bir model dosyası klasik hesapta kalıyor. Model dosyası sonraki sürümle gelecek; bu sürümde bütün hesaplar klasik.
+- **Boştaki hesaplar atlanıyor:** dünyada uygulanacağı nesne olmayan bir hesap (gaz kabı, esnek parça, rulman, fan ya da mıknatıs yoksa) adımda hiç koşmuyor.
+- **Kıyas kataloğu:** analitik sonucu bilinen yedi yeni açık dünya her test turunda API üzerinden koşup teoriyle karşılaştırılıyor: sürtünmeye karşı itilen blok, sürtünmesiz ve sürtünmeli 30°'lik rampa, itilerek yuvarlanan bilye, menteşeli makaradan geçen ipte Atwood makinesi, 10 g'lık pulun üstünde 10 kg'lık blok, 20 W'la ısıtılan alüminyum blok ve zıt ya da aynı kutupları karşılıklı mıknatıslar. Hepsi teorinin %0,5'i içinde; değerler doğrulama sayfasında.
+- **Deneylerde kütle merkezi:** `.cx`, `.cy` ve `.cz` bir nesnenin kütle merkezini okur.
+
+### Düzeltmeler
+
+- **Levhanın kenarını çaprazlayan çubuk üstünde duruyor:** iki kutu yalnız yüzleri ve köşeleriyle karşılaşıyordu; sabit bir levhanın yan kenarını çapraz kesen uzun ince bir çubuğun hiçbir köşesi levhanın içinde olmadığından temas oluşmuyor, çubuk 20 mm'lik levhadan 1 m/s'de geçiyordu. Artık kutular kenar kenara da karşılaşıyor. Rastgele fizik laboratuvarı buldu.
+- **Yuvarlanan topun hızı kendi hızı:** deneyler bir nesnenin hızını ve yolunu, onunla dönen taban noktasından okuyordu; yuvarlanan bir topun hızı 0 ile kendi hızının iki katı arasında okunuyor, yolu uzun çıkıyordu. Artık hız ve yol kütle merkezinden.
+- **Hızlı kip kapanınca esnek parçaların adımı geri geliyor:** hızlı kip kapanınca açıldığı andaki ince alt adımı geri yazıyordu; esnek parçalı bir dünyanın kalanı iki kat iş yaparak sürüyordu.
+- **MDF parça MDF gibi temas ediyor:** MDF parça ahşabın sürtünmesini ve sekmesini alıyordu; 1 m/s'den 91 yerine 113 mm kayıyordu.
+
 ## 0.15.0 — 8 Aralık 2026 (Erken erişim)
 
 **Genel fizik motorunun ilk sürümü: mekanizmalar özel kod olmadan temel fizikten çalışmaya başlıyor. Kendi çizdiğin dişliler diş dişe kavrıyor, ip makarayı döndürüyor, mıknatıslar kutuplarına göre çekip itiyor, bobinler birbirinde gerilim oluşturuyor; 0.14.1'in dış test raporunun doğrulanan hataları düzeldi.**
