@@ -58,6 +58,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             FindJointChains();
             if (_jointChainCount == 0) return;
+            LoosenLoopedChains();
             // A hinge's limit, drive or spring is solved on its own point's manifold (a Schur mass and a compensating push on
             // the point). Where the point is a chain's, the chain holds it each pass: the row is a plain one. Kept, a loop
             // that left the point out (the shaft's other bearing holds it) took the row's push and gave it back: a pinion
@@ -70,6 +71,59 @@ namespace RobotTwin.CoreSim.Mechanics
                 r.Mass = RowMass(r.P, r.C, r.LP, r.AP, r.LC, r.AC);
             }
         }
+
+        private readonly HashSet<int> _chainBodies = new HashSet<int>();
+
+        /// <summary>
+        /// [dr-zincir-temas] A chain's banded system holds its joints alone, along the chain: a contact between two of its own
+        /// bodies closes a loop the band cannot hold, and so does one between its body and the floor or a still body when the
+        /// chain is itself held to the world or a still body. The two fed each other in every pass (×32 a pass: a hinged chain folding
+        /// onto itself went from 3 m/s to 10²¹ in one step as its fourth link touched its first). Such a chain is solved row by
+        /// row with that contact in this substep, and found again in the next.
+        /// </summary>
+        private void LoosenLoopedChains()
+        {
+            if (_contactCount == 0) return;
+            for (int k = 0; k < _jointChainCount; k++)
+            {
+                var ch = _jointChains[k];
+                if (ch.Count == 0) continue;
+                _chainBodies.Clear();
+                bool anchored = false;   // held to the world or a still body: the floor and the still bodies are one with it
+                for (int i = 0; i < ch.Count; i++)
+                {
+                    UnitBodies(ch.Units[i], out int p, out int c);
+                    if (p >= 0 && Moves(p)) _chainBodies.Add(p);
+                    else anchored = true;
+                    if (c >= 0 && Moves(c)) _chainBodies.Add(c);
+                    else anchored = true;
+                }
+
+                bool looped = false;
+                for (int i = 0; i < _contactCount && !looped; i++)
+                {
+                    ref var ct = ref _contacts[i];
+                    bool a = ct.SA >= 0 && _chainBodies.Contains(ct.SA), b = ct.SB >= 0 && _chainBodies.Contains(ct.SB);
+                    bool aStill = ct.SA < 0 || !Moves(ct.SA), bStill = ct.SB < 0 || !Moves(ct.SB);
+                    looped = a && b && ct.SA != ct.SB || anchored && (a && bStill || b && aStill);
+                }
+
+                if (!looped) continue;
+                for (int i = 0; i < ch.Count; i++)
+                {
+                    int u = ch.Units[i];
+                    if (u >= 0) _jointChainOfRow[u] = -1;
+                    else _jointChainOfPoint[(-u - 1) / 3] = -1;
+                }
+
+                ch.Count = 0;
+                _jointChainKnown = false;   // found again in the next substep, the contact gone or not
+                LoosenedChains++;
+            }
+        }
+
+        /// <summary>[dr-zincir-temas] How many times a chain was solved row by row for a contact between its own bodies.</summary>
+        internal long LoosenedChains { get; private set; }
 
         private void FindJointChains()
         {

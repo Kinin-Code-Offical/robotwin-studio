@@ -312,7 +312,23 @@ namespace RobotTwin.CoreSim.Tests
         // Seeds 8, 24 and 34 run away: a chain folding onto itself, two of its links touching, makes the joint chains' one
         // system and that contact feed each other ×32 a pass (JointChainsFrom off: they hold); 31 gains 22 % and 44, 48 open
         // their hinges 4–12 mm. On until those are fixed.
-        [Fact(Skip = "hf-lab: hinged chains touching themselves diverge in the joint chains' solve; on when fixed")]
+        /// <summary>
+        /// [dr-zincir-temas] Worlds whose hinged chain folding onto itself ran away (seed 8: 3 m/s to 10²¹ in one step as its
+        /// fourth link touched its first) or gained energy (seed 31: +22 %): a contact between two of a chain's own links, or
+        /// between an anchored chain and the floor, closes a loop its banded solve cannot hold, and the chain is solved row by
+        /// row with it. (Seeds 24 and 34 are not yet held: 2.6 mm hinge drift, and a run-away as a link first meets the floor.)
+        /// </summary>
+        [Theory]
+        [InlineData(8)]
+        [InlineData(31)]
+        public void AHingedChainFoldingOntoItselfHolds(int seed)
+        {
+            string? broke = CheckLinked(seed, 3, out double drift, out double gain, out double stretch);
+            _out.WriteLine($"seed {seed}: {broke ?? "held"}; drift {drift * 1000:F3} mm, energy {gain * 100:+0.000;-0.000} %, rope stretch {stretch * 100:F3} %");
+            Assert.Null(broke);
+        }
+
+        [Fact(Skip = "dr-zincir-temas: seeds 24 (2.6 mm hinge drift) and 34 (a chain running away as its link first meets the floor, with the chains' solve on) still fail; on when fixed")]
         public void LinkedWorldsKeepTheirJointsRopesAndEnergy()
         {
             var failures = new List<string>();
