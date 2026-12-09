@@ -233,6 +233,21 @@ namespace RobotTwin.CoreSim.Tests
                 Assert.Contains("not on the floor: " + on.Id, why);
                 Assert.Null(r["model"]);
 
+                // [hf-denetim] the step's links operator counts who answered: the stacked world three times the classical twin
+                // (a check every half second), never the model; sim.plan shows it
+                using (var s = new Automation.ApiSession())
+                {
+                    Call(s, "world.load", new JsonObject { ["world_json"] = stack.ToJson() }.ToJsonString());
+                    Call(s, "sim.step", "{\"dt\":0.01,\"steps\":150}");
+                    var learned = Call(s, "sim.plan")["learned"];
+                    _out.WriteLine("sim.plan learned: " + learned?.ToJsonString());
+                    if (LinkModel.Default != null)
+                    {
+                        Assert.Equal(0, (long)learned![0]!["answered"]!);
+                        Assert.Equal(3, (long)learned[0]!["classical"]!["not on the floor"]!);
+                    }
+                }
+
                 var apart = new WorldDocument();
                 apart.Environment.FloorMaterial = "wood";
                 apart.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { Z = 0.02 }, "ÇELİK");
@@ -241,6 +256,11 @@ namespace RobotTwin.CoreSim.Tests
                 Assert.Empty(why);
                 Assert.NotNull(r["model"]);
                 Assert.Equal(3, ((JsonArray)r["pairs"]!).Count);
+                var inScope = WorldPhysics.Build(apart, new Automation.ApproximateGeometry(apart, Design.PartLibrary.Default).GeometryOf, null);
+                inScope.LinkModel = model;
+                for (int i = 0; i < 1500; i++) inScope.Advance(1e-3, null);
+                Assert.Equal(3, inScope.LinkAnswered);
+                Assert.Empty(inScope.LinkFallbacks);
             }
             finally
             {

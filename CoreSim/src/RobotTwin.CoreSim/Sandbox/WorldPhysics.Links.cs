@@ -235,9 +235,36 @@ namespace RobotTwin.CoreSim.Sandbox
         private readonly Queue<(bool Said, bool Real)> _linkRecent = new Queue<(bool, bool)>();
 
         /// <summary>The links operator: the model's advice set against the engine's contacts now; set aside when it keeps disagreeing.</summary>
+        /// <summary>
+        /// [hf-denetim] At the links operator's checks: how often the connection model answered this world, and how often the
+        /// classical twin did instead, by why (set aside, or the scope's reason: not on the floor, fixed body, parts, apart, …).
+        /// </summary>
+        public long LinkAnswered { get; private set; }
+
+        public IReadOnlyDictionary<string, long> LinkFallbacks => _linkFallbacks;
+
+        private readonly Dictionary<string, long> _linkFallbacks = new Dictionary<string, long>(StringComparer.Ordinal);
+
+        private void Fallback(string why) => _linkFallbacks[why] = (_linkFallbacks.TryGetValue(why, out long n) ? n : 0) + 1;
+
         private void CheckLinks()
         {
-            if (LinkModel == null || LinkSetAside != null || AdviseLinks(LinkModel) is not { } a) return;
+            if (LinkModel == null) return;
+            if (LinkSetAside != null)
+            {
+                Fallback("set aside");
+                return;
+            }
+
+            var outside = OutsideLinkScope(LinkModel);
+            if (outside.Count > 0)
+            {
+                foreach (var why in outside.Select(r => r.Split(':')[0]).Distinct()) Fallback(why);
+                return;
+            }
+
+            if (AdviseLinks(LinkModel) is not { } a) return;
+            LinkAnswered++;
             foreach (var x in a.Pairs)
             {
                 bool said = x.Probabilities[0] > 0.5;

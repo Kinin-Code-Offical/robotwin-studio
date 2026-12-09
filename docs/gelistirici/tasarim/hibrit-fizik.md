@@ -218,7 +218,12 @@ geçerse kullanılır; geçmezse cevabı ikiz verir ve neden kaydedilir.
 - **Sıra.** (1) Bağlantı modeli: kapsam, ikizle uyum penceresi, bırakma ve olay. (2) Durumu değiştiren ilk öğrenilmiş
   operatörle birlikte fiziksel denetimler. (3) Dönüşlerin sayımı ve nedenleri `sim.plan`'da.
 - **Durum.** (1) girdi: son 40 çiftte temas kesinliği ya da duyarlılığı 0,7'nin altına inen model bırakılıyor
-  (`LinkSetAside`, `learned_model_set_aside` olayı); `world.couplings` o andan sonra klasik cevabı veriyor.
+  (`LinkSetAside`, `learned_model_set_aside` olayı); `world.couplings` o andan sonra klasik cevabı veriyor. Kapsam da girdi: kartın
+  `kapsam`ı dışındaki dünya (başka bir parçanın ya da sabit cismin üstündeki parça, sabit cisim, eklem ya da ip, eğitimde
+  görülmemiş şekil, malzeme, boyut, sıcaklık, hız, dönüş, itiş, parça sayısı ya da yayılma) bütünüyle ikize gidiyor,
+  nedenleriyle. (3) girdi: `sim.plan`'ın `learned` alanı her denetimde cevabı kimin verdiğini sayıyor (model ya da ikiz ve
+  nedeni). (2) durumu değiştiren ilk öğrenilmiş operatörü bekliyor: düzeltme modeli ölçülmüş fayda vermediği için motorda
+  değil.
 
 ## Karma hesap yöneticisi
 

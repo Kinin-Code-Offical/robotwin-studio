@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Who answered a learned model's question, through the API:** `sim.plan` now counts, at each check of the connection model, whether the model answered the world or the engine's own contacts did instead, and why (the model set aside, a part resting on another, a fixed body, too many parts, parts too far apart, and so on).
+
 ### Fixed
 
 - **What a push gives is what the body gains:** the energy ledger booked a force's work over each substep's end velocity, so a body set going by a steady push was booked (k + 1)/k of what it gained in a step of k substeps: two magnets read 81.0 mJ given for 64.8 mJ gained, 25 % over, pulling and pushing alike. It now books every push over the substep's mean velocity, which is exactly how the kinetic energy changes; the magnets' books close within 0.01 %.
