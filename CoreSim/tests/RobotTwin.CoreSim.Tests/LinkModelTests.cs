@@ -111,8 +111,8 @@ namespace RobotTwin.CoreSim.Tests
 
         /// <summary>
         /// [hf-baglanti] What an installation answers: with the model shipped in the app's models folder, the step's links
-        /// operator checks it against the engine and world.links reports the agreement (a pendulum run for a second: some
-        /// checks, some agreed contacts); without it (none shipped, or refused), world.links answers with the classical twin
+        /// operator checks it against the engine and world.couplings reports the agreement (a pendulum run for a second: some
+        /// checks, some agreed contacts); without it (none shipped, or refused), world.couplings answers with the classical twin
         /// alone, the engine's own contacts.
         /// </summary>
         [Fact]
@@ -121,7 +121,7 @@ namespace RobotTwin.CoreSim.Tests
             using var s = new Automation.ApiSession();
             Call(s, "world.load", "{\"example\":\"sarkac\",\"world\":true}");
             Call(s, "sim.step", "{\"dt\":0.01,\"steps\":100}");
-            var r = Call(s, "world.links");
+            var r = Call(s, "world.couplings");
             _out.WriteLine((LinkModel.Default == null ? "no model shipped: " : "shipped model: ") + r.ToJsonString().Substring(0, Math.Min(400, r.ToJsonString().Length)));
             if (LinkModel.Default == null)
             {
