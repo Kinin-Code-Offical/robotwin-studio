@@ -203,6 +203,23 @@ kurar.
   `sim.plan`. (2) İşi olmayan operatörü atlamak, ölçülen kazanç. (3) `Advance` planı koşar. (4) Operatör başına adım
   aralığı ve güçlü bağlaşımda yineleme. Her dilimde altın izler ve benchmark dünyaları yeşil kalır.
 
+## Adım 9: hata denetimi ve klasik ikize dönüş
+
+Her öğrenilmiş operatörün aynı fiziği hesaplayan klasik bir ikizi vardır. Modelin çıktısı ikizin yerine ancak denetimden
+geçerse kullanılır; geçmezse cevabı ikiz verir ve neden kaydedilir.
+
+- **Kapsam.** Model yalnız eğitildiği aralıkta sorulur (şekil, malzeme, parça sayısı, hız ve itiş aralığı). Dışındaki
+  girdi doğrudan ikize gider.
+- **İkizle uyum.** İkiz ucuzsa model onunla sürekli karşılaştırılır. Son pencerede uyum kartındaki doğrulamanın belirgin
+  altına düşerse model o dünyada bırakılır, bir olay yazılır ve ikiz tek başına kalır.
+- **Fiziksel denetim.** Durumu değiştiren öğrenilmiş operatörlerde çıktı korunum ve geçerlilikten geçer: enerji
+  defterinde açıklanamayan fark, momentum, iç içe geçme, sayı olmayan değer. Geçmeyen adım ikizle yeniden hesaplanır.
+- **Görünürlük.** Kullanıcı görmez. API hangi cevabın hangi yöntemle verildiğini ve dönüşlerin nedenini gösterir.
+- **Sıra.** (1) Bağlantı modeli: kapsam, ikizle uyum penceresi, bırakma ve olay. (2) Durumu değiştiren ilk öğrenilmiş
+  operatörle birlikte fiziksel denetimler. (3) Dönüşlerin sayımı ve nedenleri `sim.plan`'da.
+- **Durum.** (1) girdi: son 40 çiftte temas kesinliği ya da duyarlılığı 0,7'nin altına inen model bırakılıyor
+  (`LinkSetAside`, `learned_model_set_aside` olayı); `world.couplings` o andan sonra klasik cevabı veriyor.
+
 ## Karma hesap yöneticisi
 
 Her olay ve bölge için yöntemi motor seçer: serbest düşme matematikle, sabit hızlı hareket interpolasyonla, karmaşık şekil
