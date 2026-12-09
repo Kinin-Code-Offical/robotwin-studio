@@ -369,7 +369,15 @@ namespace RobotTwin.CoreSim.Automation
 
         private VehicleRunner V => R as VehicleRunner ?? throw new ApiException(ApiException.Unsupported, "This method works on a vehicle project");
 
-        private void Add(string name, string help, Func<JsonObject?, JsonNode?> run) => _methods[name] = (run, help);
+        /// <summary>
+        /// One method by its name. A name given twice is a mistake, never a replacement: the connection model's world.links
+        /// silently took the place of the robots' own, and every agent reading its robots got the model's answer instead.
+        /// </summary>
+        private void Add(string name, string help, Func<JsonObject?, JsonNode?> run)
+        {
+            if (_methods.ContainsKey(name)) throw new InvalidOperationException("API method '" + name + "' is added twice");
+            _methods[name] = (run, help);
+        }
 
         // ================================================================ methods
 
