@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **The first learned model comes with the app:** the connection model for rigid parts and heat (which couplings are active between parts on a floor: contact, friction, conduction, temperature-dependent friction, strong coupling) is installed with the app in its `models` folder and updated by the updater like any other file. It works out of sight: the world's step checks its advice against the engine's own answer every half second and changes nothing in the physics yet; `world.couplings` gives its advice beside the engine's, and without the file the engine's own answer stands alone. On setups it never saw it finds contact with F1 0.95, friction 0.94, conduction 0.91 (`LinkModelTests`).
+
 ## [0.15.1] - 2026-12-09 (Early access)
 
 ### Added
