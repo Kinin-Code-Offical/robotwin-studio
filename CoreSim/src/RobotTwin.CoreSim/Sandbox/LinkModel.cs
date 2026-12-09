@@ -77,13 +77,17 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>The largest difference between its own answer to the file's check example and the trainer's.</summary>
         public double CheckError { get; private set; }
 
-        /// <summary>The model shipped with the app (models\baglanti-mi.rwmodel beside it), else ROBOTWIN_LINK_MODEL's; null when there is none or it is refused.</summary>
+        /// <summary>
+        /// The model ROBOTWIN_LINK_MODEL names when it is set (a model being examined goes before the shipped one), else the
+        /// one shipped with the app (models\baglanti-mi.rwmodel beside it); null when there is none or it is refused.
+        /// </summary>
         public static LinkModel? Default => DefaultModel.Value;
 
         private static readonly Lazy<LinkModel?> DefaultModel = new Lazy<LinkModel?>(() =>
         {
             string shipped = Path.Combine(AppContext.BaseDirectory, "models", "baglanti-mi.rwmodel");
-            string? path = File.Exists(shipped) ? shipped : Environment.GetEnvironmentVariable("ROBOTWIN_LINK_MODEL");
+            string? named = Environment.GetEnvironmentVariable("ROBOTWIN_LINK_MODEL");
+            string? path = !string.IsNullOrWhiteSpace(named) && File.Exists(named) ? named : shipped;
             return string.IsNullOrWhiteSpace(path) || !File.Exists(path) ? null : Load(path!, out _);
         });
 
