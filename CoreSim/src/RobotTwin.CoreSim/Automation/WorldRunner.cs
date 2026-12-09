@@ -1349,8 +1349,12 @@ namespace RobotTwin.CoreSim.Automation
         public override double NodeVoltage(string node)
         {
             var sim = Simulator ?? throw new ApiException(ApiException.NotLoaded, "Nothing is loaded");
-            int colon = node.IndexOf(':');
-            if (colon > 0 && Circuit != null && World.Find(node.Substring(0, colon)) is { } o)
+            // "object:pin" by the object's id or its name, as everywhere else in the API: by its id alone, an outside tester's
+            // "Secondary:1" was "not found" and the second winding's induced voltage could not be read at all
+            int colon = node.LastIndexOf(':');
+            string key = colon > 0 ? node.Substring(0, colon) : string.Empty;
+            if (colon > 0 && Circuit != null
+                && (World.Find(key) ?? World.Objects.FirstOrDefault(x => string.Equals(x.Name, key, StringComparison.OrdinalIgnoreCase))) is { } o)
             {
                 double v = Circuit.Voltage(sim, new CableEnd { ObjectId = o.Id, Pin = node.Substring(colon + 1) });
                 if (!double.IsNaN(v)) return v;

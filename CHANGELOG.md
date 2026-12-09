@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A pin's voltage by the part's name:** the API's `circuit.voltage` took "object:pin" by the object's id alone, though every other call takes its name too; "Secondary:1" was not found, so an open second winding's induced voltage could not be read and looked absent. It now takes the name (and a name with a colon in it).
+
 ## [0.15.1] - 2026-12-09 (Early access)
 
 ### Added

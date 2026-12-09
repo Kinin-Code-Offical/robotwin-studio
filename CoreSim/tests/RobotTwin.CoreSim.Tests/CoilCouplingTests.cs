@@ -337,5 +337,43 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(m != 0 && Math.Abs(m) < l1.Inductance, "coupled, below perfect coupling");
             Assert.InRange(v2 / expected, 0.97, 1.03);
         }
+
+        /// <summary>
+        /// An open second winding's voltage read through the API by the objects' names, as an agent writes it: circuit.voltage
+        /// took "object:pin" by the object's id alone, so an outside tester's "Secondary:1" was not found and the induced
+        /// voltage looked absent.
+        /// </summary>
+        [Fact]
+        public void TheApiReadsAnOpenSecondarysVoltageByItsName()
+        {
+            using var s = new ApiSession();
+            System.Text.Json.Nodes.JsonNode Ok(string method, string json)
+            {
+                var r = System.Text.Json.Nodes.JsonNode.Parse(s.Handle("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + method + "\",\"params\":" + json + "}"))!;
+                Assert.True(r["error"] == null, method + ": " + r["error"]?.ToJsonString());
+                return r["result"]!;
+            }
+
+            Ok("world.load", "{\"example\":\"empty\",\"firmware\":false}");
+            var made = Ok("world.edit", "{\"ops\":[" +
+                "{\"op\":\"add_part\",\"part\":\"coil\",\"position\":[0,0,0.05],\"fixed\":true,\"name\":\"Primary\"}," +
+                "{\"op\":\"add_part\",\"part\":\"coil\",\"position\":[0,0,0.07],\"fixed\":true,\"name\":\"Secondary\"}," +
+                "{\"op\":\"add_part\",\"part\":\"signal-generator\",\"position\":[-0.2,0,0],\"name\":\"Gen\",\"params\":{\"shape\":\"sine\",\"frequency\":1000,\"amplitude\":5}}," +
+                "{\"op\":\"connect\",\"a\":\"Gen:+\",\"b\":\"Primary:1\"},{\"op\":\"connect\",\"a\":\"Primary:2\",\"b\":\"Gen:-\"}]}");
+            string id = (string)made["ids"]![1]!;   // the second winding, by the id the edit gave it
+            double peak = 0, worst = 0;
+            for (int k = 0; k < 40; k++)
+            {
+                Ok("sim.step", "{\"dt\":0.0001,\"steps\":1}");
+                double byName = (double)Ok("circuit.voltage", "{\"node\":\"Secondary:1\"}") - (double)Ok("circuit.voltage", "{\"node\":\"Secondary:2\"}");
+                double byId = (double)Ok("circuit.voltage", "{\"node\":\"" + id + ":1\"}") - (double)Ok("circuit.voltage", "{\"node\":\"" + id + ":2\"}");
+                if (k > 10) peak = Math.Max(peak, Math.Abs(byName));
+                worst = Math.Max(worst, Math.Abs(byName - byId));
+            }
+
+            _out.WriteLine($"open secondary, read by its name: {peak * 1000:F1} mV peak; by name against by id {worst:E1} V");
+            Assert.True(peak > 0.1, "the open winding's induced voltage is there to read");
+            Assert.Equal(0, worst);
+        }
     }
 }
