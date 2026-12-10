@@ -142,8 +142,10 @@ namespace RobotTwin.CoreSim.Tests
         /// <summary>
         /// [hf-baglanti] Format 2 reads a fixed body as its own node and a part beside it from the box's nearest point, as the
         /// pipeline does (its values for the same box and parts, to 1e-9): a plastic block resting on a steel plate turned 30°
-        /// (0.4 of its reach over the top face, pressed at 1 g, slide ratio 0.37) and a rubber block beside the plate's end
-        /// pushed into it at 2 N/kg (its normal level: slide ratio past any grip, pressed at 0.18 g).
+        /// (0.4 of its reach over the top face, pressed at 1 g, slide ratio 0.37, 0.5 mm over it by its own reach) and a rubber
+        /// block beside the plate's end pushed into it at 2 N/kg (its normal level: slide ratio past any grip, pressed at
+        /// 0.18 g); a tilted aluminium can 1.2 mm over a wooden floor by its reach, and the block and the can, their reaches
+        /// overlapping 26 % along their centres' line.
         /// </summary>
         [Fact]
         public void FormatTwoReadsAFixedBodyAsThePipelineDoes()
@@ -157,7 +159,13 @@ namespace RobotTwin.CoreSim.Tests
             var top = new LinkModel.Part
             {
                 Half = new[] { 0.02, 0.015, 0.01 }, Material = "plastik", Position = new Mechanics.Vec3(0.03, 0.01, 0.0505),
-                Velocity = new Mechanics.Vec3(0.1, -0.05, 0), Push = new Mechanics.Vec3(1.5, -0.5, 0), PushPerKg = Math.Sqrt(1.5 * 1.5 + 0.5 * 0.5), TemperatureC = 85
+                Velocity = new Mechanics.Vec3(0.1, -0.05, 0), Push = new Mechanics.Vec3(1.5, -0.5, 0), PushPerKg = Math.Sqrt(1.5 * 1.5 + 0.5 * 0.5), TemperatureC = 85,
+                Orientation = Mechanics.Quat.FromAxisAngle(new Mechanics.Vec3(0, 0, 1), 0.4)
+            };
+            var can = new LinkModel.Part
+            {
+                Shape = "cylinder", Half = new[] { 0.015, 0.03 }, Material = "aluminyum", Position = new Mechanics.Vec3(0.05, 0.04, 0.03),
+                Velocity = new Mechanics.Vec3(0, 0.2, 0), TemperatureC = 150, Orientation = Mechanics.Quat.FromAxisAngle(new Mechanics.Vec3(1, 0, 0), 1.0)
             };
             var side = new LinkModel.Part
             {
@@ -173,10 +181,13 @@ namespace RobotTwin.CoreSim.Tests
             Same(new[] { 1.0, 0, 0, 0, 0, -1, -1.0969100130080565, -1.6989700043360187, 3.8948696567452528, 0.55, -0.4, 2.690196080028514, 1.6532125137753437,
                 11.301029995663981, 1.0020796263931209, -0.8873453591370686, -1.0324520237811379, 0, 0, 0, 0, 0, 1, 1 }, LinkModel.FixedFeatures(plate));
             Same(new[] { 1.0, 0.389960210171809, 0, 0.1118033988749895, 0.3673547248503808, -0.4349131877467667, 0.4387482193696061, 0.65, 0.65,
-                -0.3998659297080761, -1.5698309967145032, 1, 1 }, LinkModel.FixedPairFeatures(plate, top));
+                -0.3998659297080761, -1.5698309967145032, 1, 1, 0.018569533817705267, 0.17609125905568188 }, LinkModel.FixedPairFeatures(plate, top));
             Same(new[] { 1.0, 1.1141720290623112, 0, 0, 11810.0, 4.0722498976502886, 0.7035623639735145, 0, 0, -0.4963914411576805, -1.5698309967145032,
-                1, 0.17655971534850942 }, LinkModel.FixedPairFeatures(plate, side));
-            Assert.Equal(1.0, LinkModel.FloorPress(top), 12);
+                1, 0.17655971534850942, 0.19236150089405643, 0.7909527690145696 }, LinkModel.FixedPairFeatures(plate, side));
+            Same(new[] { 1.0, 0.6666666666666666, 0, 0.2, 0, -6, 0.5196152422706632, 1.3, 1.3, -0.5231964055275148, -1.3467874862246563, 0, 1,
+                0.0259748011519413, 0.33623273101639406 }, LinkModel.FloorPairFeatures2(can, "ahsap"));
+            Same(new[] { 0.0, 0.5766481951490815, -0.13260713930027337, 0.26925824035672524, -0.23908906293186488, -12.788838831565172, 0.458257569495584,
+                0.65, 0.65, -0.3983635040560619, -1.3822042167407849, 0, 0, -0.2596193447389865, -1.2938779939904204 }, LinkModel.PairFeatures2(top, can));
             Assert.Equal(LinkModel.NodeLength(2), LinkModel.FixedFeatures(plate).Length);
             Assert.Equal(LinkModel.EdgeLength(2), LinkModel.FixedPairFeatures(plate, top).Length);
         }
@@ -233,18 +244,21 @@ namespace RobotTwin.CoreSim.Tests
                 Assert.Contains("not on the floor: " + on.Id, why);
                 Assert.Null(r["model"]);
 
-                // [hf-denetim] the step's links operator counts who answered: the stacked world three times the classical twin
-                // (a check every half second), never the model; sim.plan shows it
+                // [hf-denetim] the step's links operator counts who answered: seven blocks in a row (more parts than any model
+                // shipped has seen) three times the classical twin (a check every half second), never the model; sim.plan shows it
+                var row = new WorldDocument();
+                row.Environment.FloorMaterial = "wood";
+                for (int i = 0; i < 7; i++) row.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { X = 0.1 * i, Z = 0.02 }, "PLA");
                 using (var s = new Automation.ApiSession())
                 {
-                    Call(s, "world.load", new JsonObject { ["world_json"] = stack.ToJson() }.ToJsonString());
+                    Call(s, "world.load", new JsonObject { ["world_json"] = row.ToJson() }.ToJsonString());
                     Call(s, "sim.step", "{\"dt\":0.01,\"steps\":150}");
                     var learned = Call(s, "sim.plan")["learned"];
                     _out.WriteLine("sim.plan learned: " + learned?.ToJsonString());
                     if (LinkModel.Default != null)
                     {
                         Assert.Equal(0, (long)learned![0]!["answered"]!);
-                        Assert.Equal(3, (long)learned[0]!["classical"]!["not on the floor"]!);
+                        Assert.Equal(3, (long)learned[0]!["classical"]!["parts"]!);
                     }
                 }
 

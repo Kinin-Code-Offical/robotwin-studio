@@ -156,7 +156,8 @@ namespace RobotTwin.CoreSim.Sandbox
                     Velocity = b.Velocity,
                     Spin = b.AngularVelocity,
                     PushPerKg = PushOf(o) / Math.Max(1e-6, b.Mass),
-                    Push = PushVectorOf(o) / Math.Max(1e-6, b.Mass)
+                    Push = PushVectorOf(o) / Math.Max(1e-6, b.Mass),
+                    Orientation = b.Orientation
                 };
                 parts.Add((o.Id, p));
             }
@@ -175,11 +176,11 @@ namespace RobotTwin.CoreSim.Sandbox
             for (int j = 0; j < parts.Count; j++)
             {
                 var pj = parts[j].Part;
-                pairs.Add((floorNode, j, LinkModel.InFormat(LinkModel.FloorPairFeatures(pj, floor), fmt, 0, LinkModel.FloorPress(pj))));
+                pairs.Add((floorNode, j, fmt == 1 ? LinkModel.FloorPairFeatures(pj, floor) : LinkModel.FloorPairFeatures2(pj, floor)));
                 names.Add((InteractionGraph.World, parts[j].Id));
                 for (int i = 0; i < j; i++)
                 {
-                    pairs.Add((i, j, LinkModel.InFormat(LinkModel.PairFeatures(parts[i].Part, pj), fmt, 0, 0)));
+                    pairs.Add((i, j, fmt == 1 ? LinkModel.PairFeatures(parts[i].Part, pj) : LinkModel.PairFeatures2(parts[i].Part, pj)));
                     names.Add((parts[i].Id, parts[j].Id));
                 }
 

@@ -69,7 +69,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
         public static int NodeLength(int format) => format == 1 ? 23 : 24;
 
-        public static int EdgeLength(int format) => format == 1 ? 11 : 13;
+        public static int EdgeLength(int format) => format == 1 ? 11 : 15;
 
         /// <summary>[hf-baglanti] What the model was trained on, from its card's "kapsam" (the first model's card has none: its training).</summary>
         public LinkScope Scope { get; private set; } = new LinkScope();
@@ -372,6 +372,7 @@ namespace RobotTwin.CoreSim.Sandbox
             public double Mass, TemperatureC = AirC, PushPerKg;
             public Vec3 Position, Velocity, Spin;
             public Vec3 Push;   // [format 2] the push's direction and size, N/kg (horizontal)
+            public Quat Orientation = Quat.Identity;   // [format 2] for how far it reaches in a direction (a cylinder's axis: its z)
 
             public double Reach => Shape == "box" ? Math.Sqrt(Half[0] * Half[0] + Half[1] * Half[1] + Half[2] * Half[2]) : Shape == "sphere" ? Half[0] : Half[0] + Half[1];
 
@@ -410,6 +411,36 @@ namespace RobotTwin.CoreSim.Sandbox
             return x.ToArray();
         }
 
+        /// <summary>[format 2] How far a part reaches from its centre in direction u (its support): box, sphere, cylinder (axis its z).</summary>
+        public static double Extent(Part b, Vec3 u)
+        {
+            if (b.Shape == "sphere") return b.Half[0];
+            if (b.Shape == "box")
+                return Math.Abs(b.Orientation.Rotate(new Vec3(1, 0, 0)).Dot(u)) * b.Half[0] + Math.Abs(b.Orientation.Rotate(new Vec3(0, 1, 0)).Dot(u)) * b.Half[1]
+                    + Math.Abs(b.Orientation.Rotate(new Vec3(0, 0, 1)).Dot(u)) * b.Half[2];
+            double c = Math.Abs(b.Orientation.Rotate(new Vec3(0, 0, 1)).Dot(u));
+            return c * b.Half[1] + b.Half[0] * Math.Sqrt(Math.Max(0, 1 - c * c));
+        }
+
+        /// <summary>[format 2] A gap two ways: over the reaches' sum, and the signed log of its millimetres.</summary>
+        private static double[] Gap(double gap, double scale) => new[] { gap / scale, Math.Sign(gap) * Math.Log10(Math.Abs(gap) / 0.001 + 1) };
+
+        /// <summary>[format 2] A part and the floor: v1's eleven, no fixed flag, the press, and the lowest point's height (its support gap).</summary>
+        public static double[] FloorPairFeatures2(Part b, string floor, double slopeRad = 0)
+        {
+            var n = new Vec3(Math.Sin(slopeRad), 0, Math.Cos(slopeRad));
+            return Concat(Concat(FloorPairFeatures(b, floor, slopeRad), new[] { 0, Press(b, n) }), Gap(b.Position.Dot(n) - Extent(b, n), b.Reach));
+        }
+
+        /// <summary>[format 2] Two parts: v1's eleven, no fixed flag or press, and their gap along the line between their centres, from each one's reach along it.</summary>
+        public static double[] PairFeatures2(Part bi, Part bj)
+        {
+            var d = bj.Position - bi.Position;
+            double dist = d.Length;
+            var u = d / Math.Max(dist, 1e-12);
+            return Concat(Concat(PairFeatures(bi, bj), new double[] { 0, 0 }), Gap(dist - Extent(bi, u) - Extent(bj, u), bi.Reach + bj.Reach));
+        }
+
         /// <summary>[format 2] How hard the part's weight and push press it onto a surface whose outward normal is n, in g.</summary>
         private static double Press(Part b, Vec3 n) => (G * n.Z - b.Push.Dot(n)) / G;
 
@@ -423,6 +454,8 @@ namespace RobotTwin.CoreSim.Sandbox
             var near = new Vec3(Math.Clamp(local.X, -f.Half[0], f.Half[0]), Math.Clamp(local.Y, -f.Half[1], f.Half[1]), Math.Clamp(local.Z, -f.Half[2], f.Half[2]));
             var dl = local - near;
             double dist = dl.Length;
+            // the centre's height over the face, less how far the part reaches toward it (inside: how deep, negative)
+            double over = dist > 0 ? dist : -Math.Min(f.Half[0] - Math.Abs(local.X), Math.Min(f.Half[1] - Math.Abs(local.Y), f.Half[2] - Math.Abs(local.Z)));
             if (dist < 1e-9)
             {
                 // the centre inside the box: the face it is least deep under
@@ -437,8 +470,8 @@ namespace RobotTwin.CoreSim.Sandbox
             double cos = Math.Max(n.Z, 0), sin = Math.Sqrt(Math.Max(0, 1 - cos * cos)), mu = Math.Sqrt(mz.Mu * mj.Mu);
             double drive = (b.PushPerKg + G * sin) / Math.Max(mu * G * cos, 1e-3);
             double k = 2 * mz.K * mj.K / (mz.K + mj.K);
-            return new[] { 1, dist / b.Reach, vn, vt, drive, Math.Log10(drive + 1e-6), mu, (b.TemperatureC - AirC) / 100,
-                Math.Abs(b.TemperatureC - AirC) / 100, Math.Log10(k), Math.Log10(b.Reach), 1, Press(b, n) };
+            return Concat(new[] { 1, dist / b.Reach, vn, vt, drive, Math.Log10(drive + 1e-6), mu, (b.TemperatureC - AirC) / 100,
+                Math.Abs(b.TemperatureC - AirC) / 100, Math.Log10(k), Math.Log10(b.Reach), 1, Press(b, n) }, Gap(over - Extent(b, n), b.Reach));
         }
 
         /// <summary>A node or pair feature row in the given format: format 2 adds the fixed flag (and on a pair the press).</summary>
