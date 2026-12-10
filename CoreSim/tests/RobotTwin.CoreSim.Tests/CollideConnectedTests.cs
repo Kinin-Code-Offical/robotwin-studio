@@ -58,7 +58,11 @@ namespace RobotTwin.CoreSim.Tests
             double through = Swing(false), stopped = Swing(true);
             _out.WriteLine($"by default it turned {through:F0}°; set to collide, {stopped:F0}° (the frame at 180°)");
             Assert.True(through > 200, "by default the hinged parts pass through each other");
-            Assert.InRange(stopped, 150, 180);
+            // [kutu-kirpma] the frame's corner stops it: the hinge is 5 mm off the frame's face and the frame 20 mm thick, so its
+            // corner stands 11.2 mm from the hinge's axis at atan2(10, −5) = 116.6°, and the flap (2.5 mm half thick) meets it
+            // at 116.6° − asin(2.5 / 11.2) = 103.7°. It swung on to 150–180° while the corner, crossing the flap's face with
+            // no corner of either inside the other, made no contact.
+            Assert.InRange(stopped, 100, 112);
         }
     }
 }
