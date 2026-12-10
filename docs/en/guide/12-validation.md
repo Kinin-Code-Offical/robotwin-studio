@@ -97,7 +97,7 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | <!--v:mech.rotor-offset-->A disc spinning free on a frictionless hinge, its centre of mass 1 mm off the axis, 1 s at 500 / 2000 rad/s (0.5 ms substep): energy | conserved | 0.0000 / −0.0003 % | — | — | ±0.1 % |
 | <!--v:mech.rotor-tilted-->The same disc centred but tilted 1° on its shaft (dynamically unbalanced), 1 s at 500 / 2000 rad/s: energy / spin | conserved | 0.0000 / 0.0000 %; 500.000 / 2000.000 rad/s | — | — | ±0.01 % |
 | <!--v:mech.hinged-pair-->A hinged pair tumbling in space, 60 s: momentum / angular momentum / energy | conserved | 5·10⁻¹⁵ / 1.5 % / −0.47 % | — | — | 10⁻⁶ / ±3 % / ±1 % |
-| <!--v:mech.double-pendulum-->A frictionless double pendulum released level, 60 s (chaotic, 1 ms step): energy | conserved | at most +0.16 %, at least −0.17 % (of its swing energy) | — | — | none made; ≤ 2 % lost |
+| <!--v:mech.double-pendulum-->A frictionless double pendulum released level, 60 s (chaotic, 1 ms step): energy | conserved | at most +0.17 %, at least −0.16 % (of its swing energy) | — | — | none made; ≤ 2 % lost |
 | <!--v:mech.boxes-rest-->Boxes at rest on the floor and on a 15° rubber slope, 120 s: creep / fastest | 0 | 0.0 µm / 0.000 mm/s | 0 | — | ≤ 0.1 mm (floor), 1 mm (slope) |
 | <!--v:mech.dzhanibekov-e-->The same box's rotational energy, 6 s | conserved | ≈0 % | — | ≈0 % | ±3 % |
 | <!--v:mech.vacuum-energy-->Mechanical energy of a body thrown in vacuum, 2 s | conserved | at most 0.087 % | — | 0.087 % | ±0.2 % |
@@ -304,7 +304,7 @@ What the step leaves grows as the motion gets quicker for its size: a pendulum's
 | <!--v:fem.buckling-1-->Buckling: 200 × 10 × 10 mm steel column, held at one end and pushed along its axis at the other (Euler, π²EI/(4L²)) | 10281 N | 10294 N | +13 N | +0.13 % | −2 / +1 % |
 | <!--v:fem.large-bend-->Large deflection: 200 × 5 × 5 mm steel cantilever under a dead tip load of 2·EI/L², its tip's drop (the elastica) | 98.69 mm | 98.45 mm | −0.25 mm | −0.2 % | ±2 % |
 | <!--v:fem.postbuckling-->Past buckling: the same bar pushed along its axis to 1.2 × Euler's load, its tip's sideways deflection (the post-buckled elastica) | 129.8 mm | 128.2 mm | −1.6 mm | −1.2 % | ±2 % |
-| <!--v:fem.hertz-->Contact: a steel sphere (R 10 mm) pressed on a rigid flat for a 1.5 mm contact radius, its peak pressure (Hertz; the mesh bisected to 0.15 mm under it) | 20.99 GPa | 21.42 GPa | +0.43 GPa | +2.0 % | ±5 % |
+| <!--v:fem.hertz-->Contact: a steel sphere (R 10 mm) pressed on a rigid flat for a 1.5 mm contact radius, its peak pressure (Hertz; the mesh bisected to 0.15 mm under it) | 20.99 GPa | 21.42 GPa | +0.43 GPa | +2.1 % | ±5 % |
 | <!--v:fem.modal-free-->Same bar free-free, 1st bending (βL = 4.7300; six rigid modes set apart) | 1297.1 Hz | 1285.8 Hz | −11.3 Hz | −0.9 % | −3 / +2 % |
 | <!--v:fem.oscillator-->Dynamic analysis: a mode's oscillator stepped for a load straight between steps (suddenly applied at ζ = 0 / 5 / 30 %, a ramp), seven steps a period: worst error | 0 | 1·10⁻¹⁴ of p/k | — | — | 10⁻⁹ |
 | <!--v:fem.frf-->The 200 × 10 × 10 mm cantilever swung at its tip (ζ = 2 %): at f1/1000; at its peak; the half-power band | the static deflection; 0.9707/(2ζ) = 24.27 × static at f1; 2ζ = 0.040 | 1.0000 ×; 24.27 × at 204.07 Hz (f1 204.12); 0.0403 | — | 0.00 / 0 / +0.7 % | ±0.1 / ±3 / ±5 % |
@@ -478,7 +478,7 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | <!--v:air3d.wind-->60 mm cube in a 3 m/s wind, the air's push (½ρv²·Cd·A, Cd 1.05) | 0.0201 N | 0.0218 N | +8.0 % | ±30 % |
 | <!--v:air3d.fall-->A 2 g 60 mm cube falling face-down in still air: its speed at 1.2 s (the terminal speed for Cd 1.05) | 2.961 m/s | 2.804 m/s | −5.3 % | −10 / +20 % |
 | <!--v:air3d.fall-force-->The same, the air's force at terminal speed / its weight | 0.0196 N | 0.0196 N | ≈0 % | ±20 % |
-| <!--v:air3d.strip-->A clamped rubber strip (200 × 40 × 12 mm) in a 10 m/s updraft: its tip's rise / a uniformly loaded cantilever under the measured air force | 18.31 mm | 19.76 mm | +7.9 % | ±40 % |
+| <!--v:air3d.strip-->A clamped rubber strip (200 × 40 × 12 mm) in a 10 m/s updraft: its tip's rise / a uniformly loaded cantilever under the measured air force | 18.45 mm | 19.45 mm | +5.4 % | ±40 % |
 
 
 **Test, source, conditions and validity:** `CfdValidationTests`, `CfdHighReynoldsTests`, `WorldAir3DTests`. References: Poiseuille flow, the DFG benchmark of Schäfer and Turek (2D-1, 2D-2), the Schiller–Naumann drag curve, Hoerner's cube data. Conditions: the Reynolds number in the rows, 20 cells across the cylinder (40 in the grid table), an inlet speed that gives the exact flow rate. Validity: low Mach number (incompressible flow); in thin boundary layers the skin friction is under-resolved (the y+ note).
@@ -489,7 +489,7 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | --- | --- | --- | --- | --- | --- |
 | <!--v:liq.wall-force-->Force of 6 cm of still water on a side wall (ρgD²L/2) | 1.0576 N | 1.0846 N | +0.0270 N | +2.6 % | ±5 % |
 | <!--v:liq.slosh-->A column of water let go in one half of a closed tank, 60 s: particles / mass / interior density / its surface at rest (its volume over the floor 30.0 mm) | conserved | 3000 / 3000; exact; 0.08 % at most; 29.9 mm | — | −0.5 % | 0 / 0 / ±1 % / ±3 % |
-| <!--v:liq.rock-->A closed tank rocked ±10 mm at 1 Hz for 60 s (8 mm particles): particles / interior density / its surface once still (24.0 mm) | conserved | 300 / 300; 0.01 % at most; 23.8 mm | — | −0.8 % | 0 / ±1 % / ±3 % |
+| <!--v:liq.rock-->A closed tank rocked ±10 mm at 1 Hz for 60 s (8 mm particles): particles / interior density / its surface once still (24.0 mm) | conserved | 300 / 300; 0.00 % at most; 24.0 mm | — | ≈0 % | 0 / ±1 % / ±3 % |
 | <!--v:liq.wall-map-->The same wall's pressure map: its cells together / the wall's force; pressure at 6 / 14 / 22 / 30 / 38 mm (ρ·g·d 529 / 450 / 372 / 294 / 215 Pa) | the wall's; ρ·g·d | 1.0833 / 1.0827 N; 597 / 494 / 403 / 327 / 222 Pa | — | 0; +13 / +10 / +8 / +11 / +3 % | exact; ±20 % |
 | <!--v:liq.glass-load-->A glass with 3 cm of water: the pressure map's upward push / the water's weight; the floor's mean pressure (ρ·g·H 294 Pa) | 0.944 N; 294 Pa | 0.943 N; 288 Pa | −0.001 N; −6 Pa | −0.1 %; −2.1 % | ±1 %; ±10 % |
 | <!--v:liq.glass-floor-->The same glass: the floor's pressure in its middle (r < 10 mm) and at its rim against the wall (r > 25 mm) | 294 Pa; 294 Pa | 292 Pa; 285 Pa | −1 Pa; −9 Pa | −0.5 %; −3.0 % | ±8 %; ±8 % |
@@ -517,7 +517,7 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | <!--v:liq.boiling-point-->Boiling point (steam tables): water at sea level / at 2000 m, ethanol | 100.00 / 93.4 / 78.37 °C | 99.997 / 93.36 / 78.32 °C | −0.003 / −0.04 / −0.05 °C | — | ±0.3 °C |
 | <!--v:liq.latent-->Water's latent heat (steam tables) at 20 / 60 °C | 2.454 / 2.359 MJ/kg | 2.488 / 2.377 MJ/kg | +0.034 / +0.018 MJ/kg | +1.4 / +0.8 % | ±2 % |
 | <!--v:liq.evaporation-share-->A glass of 80 °C water, room at 20 °C and 50 %: share of the heat it gives the air that goes by evaporating | — | 66 % | — | — | 50–90 % |
-| <!--v:liq.block-glass-->A 20 mm steel block let go in a glass of water: its bounce on the floor / fastest water / highest water (glass 100 mm) | stays in the glass | 0.0 mm / 2.0 m/s / 72 mm (the median of four runs nudged by 10⁻⁷ m) | — | — | each < 1 mm / each < 5 m/s / each in the glass |
+| <!--v:liq.block-glass-->A 20 mm steel block let go in a glass of water: its bounce on the floor / fastest water / highest water (glass 100 mm) | stays in the glass | 0.0 mm / 1.6 m/s / 67 mm (the median of four runs nudged by 10⁻⁷ m) | — | — | each < 1 mm / each < 5 m/s / each in the glass |
 | <!--v:liq.hull-draft-->A hollow 100 × 60 × 40 mm PLA hull carrying 100 g, in a tank (5 mm particles): draft (Archimedes m / ρLB) | 24.09 mm | 22.13 mm | −2.0 mm | −8.1 % | ±3 mm |
 | <!--v:liq.hull-tip-->The same hull tipped 10°, 1.2 s (7 mm particles): load on its floor / on a 60 mm post | rights itself / capsizes | 0.1° / 149° | — | — | < 4° / > 45° |
 | <!--v:water.hull-draft-->The same hull in open water (a lake, no particles): its draft against m/(ρ·L·B) | 24.09 mm | 24.06 mm | −0.03 mm | −0.1 % | ±2 % |
@@ -529,7 +529,7 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | <!--v:water.buoy-heave-->A 100 mm sphere at half the water's density in 40 mm Airy waves 3 m long: its heave at their frequency against A/(1 − (m + mₐ)·ω²/(ρ·g·A_wp)) | 44.52 mm | 44.61 mm | +0.09 mm | +0.2 % | ±10 % |
 | <!--v:liq.orifice-->Draining through a 16 mm slot at a tank's floor (Torricelli): discharge coefficient Cd at 4 / 5.3 particles across, and towards finer | 0.61 (sharp-edged) | 0.530 / 0.550 → 0.612 | — | 0 % | 0.58 … 0.66 |
 | <!--v:liq.gap-->A gap narrower than a particle (3 mm under 4 mm particles), 0.5 s | holds | 0 of 4200 out | — | — | ≤ 1 % |
-| <!--v:liq.underwater-prop-->An 8520 motor and a 55 mm propeller under water in a tank (1S LiPo), 0.4 s: the density of the disc's medium (over the air's) and the water's speed along the jet ahead of / at / behind the disc (an actuator disc: it speeds up, of the order of v_i = √(T/(2ρA)); the jet meets the motor right behind and the floor 0.7 diameters below); its speed against in air | ×815; v_i 0.317 m/s | ×814; 0.065 / 0.085 / 0.110 m/s; 1369 / 25961 rpm | — | — | 1 %; rising, 0.3–2·v_i; under a fifth of the air's |
+| <!--v:liq.underwater-prop-->An 8520 motor and a 55 mm propeller under water in a tank (1S LiPo), 0.4 s: the density of the disc's medium (over the air's) and the water's speed along the jet ahead of / at / behind the disc (an actuator disc: it speeds up, of the order of v_i = √(T/(2ρA)); the jet meets the motor right behind and the floor 0.7 diameters below); its speed against in air | ×815; v_i 0.316 m/s | ×814; 0.059 / 0.081 / 0.110 m/s; 1367 / 25961 rpm | — | — | 1 %; rising, 0.3–2·v_i; under a fifth of the air's |
 | <!--v:vap.mist-->Steam over a 95 °C glass, room at 20 °C and 50 %: densest mist (the peak of saturated air's mixing line with the room's, latent heat included; a third steam) | 10.1 g/m³ | 9.9 g/m³ | −0.2 g/m³ | −2 % | ±15 % |
 | <!--v:vap.conserved-->Vapour conserved: evaporated = in the air + mist + mixed into the room + condensed | 0.023 g | 0.023 g (what is under a 3 mm puff waits) | — | ≈0 % | ±2 % |
 | <!--v:vap.lid-latent-->A cold steel lid over water boiled by a 900 °C stone, 3 s: warming from the latent heat / the extra warming of the lid's mean (sensible heat too; where the steam meets it is far warmer) | 3.49 K | 3.41 K | — | — | ≥ 80 % of it |

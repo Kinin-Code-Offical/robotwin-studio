@@ -54,7 +54,9 @@ namespace RobotTwin.CoreSim.Tests
         public void AWorldWithImpossibleValuesBuildsAndRuns(string which, bool listed)
         {
             var w = new WorldDocument();
-            var good = w.AddBody("box", 0.05, 0.05, 0.05, new WorldPose { X = 0.3, Z = 0.2 }, "PLA");
+            // beside the bad one in y too: a "size huge" bar clamped to 1000 m runs along x under x = 0.3, and the block rests on
+            // it there (it fell through it while crossing box faces met nowhere)
+            var good = w.AddBody("box", 0.05, 0.05, 0.05, new WorldPose { X = 0.3, Y = 0.3, Z = 0.2 }, "PLA");
             string shape = which.StartsWith("cylinder") ? "cylinder" : which.StartsWith("sphere") ? "sphere" : "box";
             var bad = w.AddBody(shape, 0.04, 0.04, 0.04, new WorldPose { Z = 0.1 }, "PLA");
             bool joined = which.StartsWith("hinge");

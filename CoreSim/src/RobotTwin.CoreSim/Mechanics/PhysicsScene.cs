@@ -1748,6 +1748,82 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 if (!duplicate) AddContact(a, b, u, n, s, (1 << 12) + i, props, 0, h);
             }
+
+            // [kutu-kirpma] two faces crossing like a plus sign (a door's tall narrow edge into a wide short stop, a Jenga
+            // block across the one below) overlap in the middle of both: no corner of either is inside the other, so the
+            // corners above made no contact and the bodies went through each other
+            if (nw.Count == first && sa.Kind == ShapeKind.Box && sb.Kind == ShapeKind.Box) BoxFaces(a, b, sa, A, sb, B, n, margin, in props, h);
+        }
+
+        /// <summary>
+        /// [kutu-kirpma] Two boxes' contact by clipping: the face of the other box most against the reference face (the one
+        /// <paramref name="n"/> is the normal of) clipped by the reference face's four side planes, every point left that is
+        /// below the reference face (or within the margin) a contact. Run where the corners found none, so a box resting on a
+        /// box keeps its corners' contacts as before.
+        /// </summary>
+        private void BoxFaces(int a, int b, CollisionShape sa, SceneBody A, CollisionShape sb, SceneBody B, Vec3 n, double margin, in ContactProperties props, double h)
+        {
+            Vec3 Ax(Quat q, int k) => q.Rotate(k == 0 ? Vec3.UnitX : k == 1 ? Vec3.UnitY : Vec3.UnitZ);
+            static double Half(Vec3 e, int k) => k == 0 ? e.X : k == 1 ? e.Y : e.Z;
+            int Most(Quat q, Vec3 d)
+            {
+                int best = 0;
+                for (int k = 1; k < 3; k++)
+                    if (Math.Abs(d.Dot(Ax(q, k))) > Math.Abs(d.Dot(Ax(q, best)))) best = k;
+                return best;
+            }
+
+            var qa = A.Orientation;
+            var qb = B.Orientation;
+            int ka = Most(qa, n), kb = Most(qb, n);
+            bool refB = Math.Abs(n.Dot(Ax(qb, kb))) >= Math.Abs(n.Dot(Ax(qa, ka))) - 1e-9;
+            var R = refB ? B : A;
+            var I = refB ? A : B;
+            var qr = refB ? qb : qa;
+            var qi = refB ? qa : qb;
+            var hr = (refB ? sb : sa).HalfExtents;
+            var hi = (refB ? sa : sb).HalfExtents;
+            int kr = refB ? kb : ka;
+            var outward = refB ? n : -n;   // the reference face's normal, towards the other box
+            var er = Ax(qr, kr);
+            var faceR = R.Position + er * (Math.Sign(outward.Dot(er)) * Half(hr, kr));
+            int ur = (kr + 1) % 3, vr = (kr + 2) % 3;
+            // the incident face: the other box's face whose normal is most against the reference face's
+            int ki = Most(qi, outward);
+            var ei = Ax(qi, ki);
+            var faceI = I.Position + ei * (-Math.Sign(outward.Dot(ei)) * Half(hi, ki));
+            var ui = Ax(qi, (ki + 1) % 3) * Half(hi, (ki + 1) % 3);
+            var vi = Ax(qi, (ki + 2) % 3) * Half(hi, (ki + 2) % 3);
+            Span<Vec3> poly = stackalloc Vec3[16];
+            Span<Vec3> next = stackalloc Vec3[16];
+            poly[0] = faceI + ui + vi;
+            poly[1] = faceI - ui + vi;
+            poly[2] = faceI - ui - vi;
+            poly[3] = faceI + ui - vi;
+            int count = 4;
+            for (int side = 0; side < 4 && count > 0; side++)
+            {
+                var d = Ax(qr, side < 2 ? ur : vr) * (side % 2 == 0 ? 1 : -1);
+                double limit = Half(hr, side < 2 ? ur : vr) + d.Dot(R.Position);
+                int m = 0;
+                for (int i = 0; i < count; i++)
+                {
+                    var p = poly[i];
+                    var q = poly[(i + 1) % count];
+                    double fp = d.Dot(p) - limit, fq = d.Dot(q) - limit;
+                    if (fp <= 0) next[m++] = p;
+                    if ((fp <= 0) != (fq <= 0)) next[m++] = p + (q - p) * (fp / (fp - fq));
+                }
+
+                count = m;
+                for (int i = 0; i < count; i++) poly[i] = next[i];
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                double sep = outward.Dot(poly[i] - faceR);
+                if (sep < margin) AddContact(a, b, poly[i], n, sep, (1 << 10) + i, props, 0, h);
+            }
         }
 
         /// <summary>
