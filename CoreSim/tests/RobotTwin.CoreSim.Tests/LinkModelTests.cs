@@ -91,6 +91,7 @@ namespace RobotTwin.CoreSim.Tests
                 // the step's links operator: every half second the advice against the engine's own contacts (p 0.88 for all:
                 // the two floor pairs agree, the two blocks apart are a false contact)
                 p.LinkModel = model;
+                p.LinkCheckSteps = 500;   // every half second, as when the world keeps changing
                 for (int i = 0; i < 1000; i++) p.Advance(1e-3, null);
                 var agree = p.LinkAgreement;
                 _out.WriteLine($"links operator: {agree.Checks} checks, {agree.TruePositive} agreed contacts, {agree.FalsePositive} false");
@@ -245,7 +246,8 @@ namespace RobotTwin.CoreSim.Tests
                 Assert.Null(r["model"]);
 
                 // [hf-denetim] the step's links operator counts who answered: seven blocks in a row (more parts than any model
-                // shipped has seen) three times the classical twin (a check every half second), never the model; sim.plan shows it
+                // shipped has seen) the classical twin once (their contacts made at the start; nothing after), never the model;
+                // sim.plan shows it
                 var row = new WorldDocument();
                 row.Environment.FloorMaterial = "wood";
                 for (int i = 0; i < 7; i++) row.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { X = 0.1 * i, Z = 0.02 }, "PLA");
@@ -258,7 +260,7 @@ namespace RobotTwin.CoreSim.Tests
                     if (LinkModel.Default != null)
                     {
                         Assert.Equal(0, (long)learned![0]!["answered"]!);
-                        Assert.Equal(3, (long)learned[0]!["classical"]!["parts"]!);
+                        Assert.Equal(1, (long)learned[0]!["classical"]!["parts"]!);
                     }
                 }
 
@@ -272,6 +274,7 @@ namespace RobotTwin.CoreSim.Tests
                 Assert.Equal(3, ((JsonArray)r["pairs"]!).Count);
                 var inScope = WorldPhysics.Build(apart, new Automation.ApproximateGeometry(apart, Design.PartLibrary.Default).GeometryOf, null);
                 inScope.LinkModel = model;
+                inScope.LinkCheckSteps = 500;
                 for (int i = 0; i < 1500; i++) inScope.Advance(1e-3, null);
                 Assert.Equal(3, inScope.LinkAnswered);
                 Assert.Empty(inScope.LinkFallbacks);
@@ -302,6 +305,7 @@ namespace RobotTwin.CoreSim.Tests
                     for (int i = 0; i < blocks; i++) w.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { X = 0.3 * i }, "PLA").MassKg = 0.1;
                     var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, Design.PartLibrary.Default).GeometryOf, null);
                     p.LinkModel = model;
+                    p.LinkCheckSteps = 500;
                     return p;
                 }
 

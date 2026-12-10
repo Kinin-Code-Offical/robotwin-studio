@@ -211,7 +211,10 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[hf-baglanti] The most parts the connection model is asked about (it was trained on 2–5).</summary>
         public const int MaxLinkParts = 8;
 
-        private int _linkTick;
+        private long _linkTick, _linkCheckedAt, _linkChangesSeen = -1;
+
+        /// <summary>[hf-denetim] Steps between the links operator's checks while nothing is made or gone (5 s at 1 ms).</summary>
+        internal int LinkCheckSteps { get; set; } = 5000;
         private long _linkTp, _linkFp, _linkFn, _linkTn;
 
         /// <summary>[hf-baglanti] The connection model the step checks against itself (invisible to the user; set through the API).</summary>

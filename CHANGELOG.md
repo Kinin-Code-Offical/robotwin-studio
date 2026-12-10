@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **The connection model no longer slows the worlds it covers:** it was checked against the engine's own contacts every half second, asking the same question while nothing changed, and that took a fifth to two fifths of each step (five blocks on a floor: 47 ms for every simulated second, now 30). It is checked now when parts touch or part, and every five seconds otherwise, with the same answers.
+
 ## [0.15.2] - 2026-12-10 (Early access)
 
 ### Added

@@ -80,6 +80,9 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[hf-cizge] The edges made and gone since the world was built, the oldest first (the last <see cref="MaxInteractionChanges"/>).</summary>
         public IReadOnlyList<InteractionChange> InteractionChanges => _changes;
 
+        /// <summary>[hf-cizge] How many edges were made or gone since the world was built (all of them, the list keeps the last ones).</summary>
+        public long InteractionChangeCount { get; private set; }
+
         /// <summary>[hf-cizge] The changes after a time (s).</summary>
         public IEnumerable<InteractionChange> InteractionChangesSince(double time)
         {
@@ -125,10 +128,12 @@ namespace RobotTwin.CoreSim.Sandbox
             if (record)
             {
                 double t = Scene.Time;
+                int was = _changes.Count;
                 foreach (var k in now)
                     if (!_live.Contains(k)) _changes.Add(new InteractionChange(t, true, k.Item1, k.Item2, k.Item3, k.Item4));
                 foreach (var k in _live)
                     if (!now.Contains(k)) _changes.Add(new InteractionChange(t, false, k.Item1, k.Item2, k.Item3, k.Item4));
+                InteractionChangeCount += _changes.Count - was;
                 if (_changes.Count > MaxInteractionChanges) _changes.RemoveRange(0, _changes.Count - MaxInteractionChanges);
             }
 

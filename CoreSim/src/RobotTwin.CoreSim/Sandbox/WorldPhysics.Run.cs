@@ -163,7 +163,15 @@ namespace RobotTwin.CoreSim.Sandbox
             On(PhysicsOperator.Interactions, () => UpdateInteractions(), () => Lap(ref Times.Thermal, ref Times.ThermalBytes));   // [hf-cizge] the graph's edges made and gone in this step
             When(PhysicsOperator.Links, () =>
             {
-                if (LinkModel == null || ++_linkTick % 500 != 0) return false;
+                // [hf-denetim] checked when the world's interactions changed (at most every half second), else every
+                // LinkCheckSteps: checked every half second, the model's own answer (3–6 ms) took 19–33 % of a step in the
+                // worlds it covers, asked the same question while nothing was made or gone
+                if (LinkModel == null) return false;
+                long since = ++_linkTick - _linkCheckedAt;
+                bool changed = InteractionChangeCount != _linkChangesSeen;
+                if (!(changed && since >= 500) && since < LinkCheckSteps) return false;
+                _linkCheckedAt = _linkTick;
+                _linkChangesSeen = InteractionChangeCount;
                 CheckLinks();
                 return true;
             });

@@ -225,6 +225,30 @@ geçerse kullanılır; geçmezse cevabı ikiz verir ve neden kaydedilir.
   nedeni). (2) durumu değiştiren ilk öğrenilmiş operatörü bekliyor: düzeltme modeli ölçülmüş fayda vermediği için motorda
   değil.
 
+## Bağlantı modelinin kazancı: ölçüldü (10 Aralık 2026)
+
+Karar katmanında (hibrit-baglasim.md) model, iki parça arasında etkin olmadığından emin olduğu bağlayıcıyı seyrekleştirir ya
+da atlar; temas algılaması hiçbir zaman modelin sözüyle atlanmaz. Önce payı ölçüldü: 1 ms adımla 3 s, `sim.operators`.
+
+| Dünya | ms / benzetim s | `thermal` | `links` (modelin gölge denetimi) | `bodies` |
+|---|---|---|---|---|
+| zeminde 5 blok | 47,1 | %3,0 | %41 → %33 (çıkarım hızlandı) | %27 |
+| 3 katlı yığın | 35,5 | %4,2 | %31 → %24 | %31 |
+| sabit platform | 45,1 | %7,0 | %35 → %26 | %28 |
+| sıcak blok | 28,8 | %4,3 | %24 → %19 | %34 |
+| MotorWheel, Containers, SensorRover | 37–223 | %1–13 | kapsam dışı (%0) | %53–90 |
+
+- **Karar.** Modelin kapatabileceği en büyük bağlayıcı (`thermal`: ısı yolları, iletim) kapsamındaki dünyalarda adımın
+  %3–7,5'i; sürtünme ısısı ve μ(T) temas çözücüsünün içinde, maliyeti ölçülemeyecek kadar küçük. Model bedava olsa bile
+  kazanç en çok %7,5; denetimi ise %19–41 alıyordu. Bağlayıcı seyreltme açılmadı: model gölgede kalıyor.
+- **Asıl kazanç gölge denetiminde.** Denetim her yarım saniye aynı soruyu soruyordu (cevabı 2,5–6 ms). Artık yalnız dünyanın
+  etkileşimleri değişince (temas kuruldu ya da koptu; en çok yarım saniyede bir), değişmezse 5 saniyede bir: `links` %0,0;
+  adım zeminde 47,1 → 29,7 ms/s (−%37), yığında 35,5 → 25,5 (−%28), platformda 45,1 → 34,4 (−%24), sıcak blokta
+  28,8 → 25,9 (−%10). Klasik ikizle aynı hız; cevaplar aynı (sınav 0,994). Çıkarım da hızlandı (ilk katmanın düğüm payı
+  düğüm başına bir kez, vektör döngüsü).
+- **Sıradaki.** Kazanç, modelin adımı değiştiren ilk işinde aranır (adım 7–8: düzeltme ya da ara durum); bağlantı modeli
+  bugünkü hâliyle kapsam, denetim ve görünürlük işini görüyor.
+
 ## Karma hesap yöneticisi
 
 Her olay ve bölge için yöntemi motor seçer: serbest düşme matematikle, sabit hızlı hareket interpolasyonla, karmaşık şekil

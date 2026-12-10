@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.Numerics;
 using System.Text.Json;
 using RobotTwin.CoreSim.Mechanics;
 
@@ -22,19 +23,37 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             public double[][] W = null!;
             public double[] B = null!;
+            private double[]? _flat;   // [perf] the rows end to end, for the vector loop
+            private int _in;
 
             public double[] Apply(double[] x)
             {
-                var y = new double[B.Length];
-                for (int o = 0; o < B.Length; o++)
+                var y = (double[])B.Clone();
+                AddPart(x, 0, x.Length, y);
+                return y;
+            }
+
+            /// <summary>[perf] y += W[:, from … from + len) · x: a layer's product with one part of its input.</summary>
+            public void AddPart(double[] x, int from, int len, double[] y)
+            {
+                if (_flat == null)
                 {
-                    double s = B[o];
-                    var w = W[o];
-                    for (int i = 0; i < x.Length; i++) s += w[i] * x[i];
-                    y[o] = s;
+                    _in = W[0].Length;
+                    var flat = new double[B.Length * _in];
+                    for (int o = 0; o < B.Length; o++) Array.Copy(W[o], 0, flat, o * _in, _in);
+                    _flat = flat;
                 }
 
-                return y;
+                int vc = Vector<double>.Count;
+                for (int o = 0; o < y.Length; o++)
+                {
+                    int row = o * _in + from, i = 0;
+                    var acc = Vector<double>.Zero;
+                    for (; i <= len - vc; i += vc) acc += new Vector<double>(_flat, row + i) * new Vector<double>(x, i);
+                    double s = System.Numerics.Vector.Dot(acc, Vector<double>.One);
+                    for (; i < len; i++) s += _flat[row + i] * x[i];
+                    y[o] += s;
+                }
             }
         }
 
@@ -43,6 +62,37 @@ namespace RobotTwin.CoreSim.Sandbox
             public Dense[] L = null!;
 
             public double[] Apply(double[] x) => L[2].Apply(Gelu(L[1].Apply(Gelu(L[0].Apply(x)))));
+
+            /// <summary>[perf] The rest of it from its first layer's sum (before the activation).</summary>
+            public double[] FromFirst(double[] y0) => L[2].Apply(Gelu(L[1].Apply(Gelu(y0))));
+
+            /// <summary>
+            /// [perf] For an edge's input (its own state, its source's, its target's): the first layer's products with each
+            /// node's state, once a node instead of once an edge (a node is the end of several edges).
+            /// </summary>
+            public (double[][] Src, double[][] Dst) NodeParts(double[][] n, int h)
+            {
+                var s = new double[n.Length][];
+                var d = new double[n.Length][];
+                for (int i = 0; i < n.Length; i++)
+                {
+                    s[i] = new double[L[0].B.Length];
+                    d[i] = new double[L[0].B.Length];
+                    L[0].AddPart(n[i], h, h, s[i]);
+                    L[0].AddPart(n[i], 2 * h, h, d[i]);
+                }
+
+                return (s, d);
+            }
+
+            /// <summary>[perf] The edge's output from its own state and its ends' first-layer parts.</summary>
+            public double[] Edge(double[] e, double[] src, double[] dst)
+            {
+                var y0 = (double[])L[0].B.Clone();
+                L[0].AddPart(e, 0, e.Length, y0);
+                for (int j = 0; j < y0.Length; j++) y0[j] += src[j] + dst[j];
+                return FromFirst(y0);
+            }
 
             private static double[] Gelu(double[] v)
             {
@@ -176,11 +226,13 @@ namespace RobotTwin.CoreSim.Sandbox
             for (int i = 0; i < x.Length; i++) n[i] = _encN.Apply(x[i]);
             var e = new double[ea.Length][];
             for (int k = 0; k < ea.Length; k++) e[k] = _encE.Apply(ea[k]);
+            int h = n[0].Length;
             for (int round = 0; round < _updE.Length; round++)
             {
+                var (ps, pd) = _updE[round].NodeParts(n, h);
                 for (int k = 0; k < e.Length; k++)
                 {
-                    var d = _updE[round].Apply(Concat(e[k], n[src[k]], n[dst[k]]));
+                    var d = _updE[round].Edge(e[k], ps[src[k]], pd[dst[k]]);
                     for (int j = 0; j < d.Length; j++) e[k][j] += d[j];
                 }
 
@@ -196,7 +248,8 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             var edge = new double[e.Length][];
-            for (int k = 0; k < e.Length; k++) edge[k] = _decE.Apply(Concat(e[k], n[src[k]], n[dst[k]]));
+            var (es, ed) = _decE.NodeParts(n, h);
+            for (int k = 0; k < e.Length; k++) edge[k] = _decE.Edge(e[k], es[src[k]], ed[dst[k]]);
             var node = new double[n.Length];
             for (int i = 0; i < n.Length; i++) node[i] = _decN.Apply(n[i])[0];
             var pooled = new double[n[0].Length];
