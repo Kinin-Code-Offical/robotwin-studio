@@ -332,7 +332,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(drift < 0.005, $"drift {drift * 1000:F2} mm");
         }
 
-        [Fact(Skip = "dr-zincir-temas: no run-away and no energy gained in 60 seeds, but a chain folding onto itself opens its hinges 2.6 mm (seed 24) and 2.9 mm (seed 34) against 2; on when fixed")]
+        [Fact(Skip = "dr-zincir-temas: no run-away and no energy gained in 60 seeds, but a chain folding onto itself opens its hinges 2.4 mm (seed 34) against 2 (the next 0.7 mm); on when fixed")]
         public void LinkedWorldsKeepTheirJointsRopesAndEnergy()
         {
             var failures = new List<string>();

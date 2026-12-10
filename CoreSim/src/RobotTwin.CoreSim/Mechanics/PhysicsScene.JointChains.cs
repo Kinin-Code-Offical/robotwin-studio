@@ -81,6 +81,16 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         private readonly HashSet<int> _chainBodies = new HashSet<int>();
+        private readonly HashSet<long> _chainJoined = new HashSet<long>();
+
+        /// <summary>A pair of solver bodies as one key, either way round, the world and every still body as one ground (−1).</summary>
+        private long Joined(int a, int b)
+        {
+            if (a < 0 || !Moves(a)) a = -1;
+            if (b < 0 || !Moves(b)) b = -1;
+            if (a > b) (a, b) = (b, a);
+            return (a + 1L) * 1_000_003L + b + 1L;
+        }
 
         /// <summary>
         /// [dr-zincir-temas] A chain's points aim at where their anchors will be on their arcs at the substep's end
@@ -112,7 +122,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// bodies closes a loop the band cannot hold, and so does one between its body and the floor or a still body when the
         /// chain is itself held to the world or a still body. The two fed each other in every pass (×32 a pass: a hinged chain folding
         /// onto itself went from 3 m/s to 10²¹ in one step as its fourth link touched its first). Such a chain is solved row by
-        /// row with that contact in this substep, and found again in the next.
+        /// row with that contact in this substep, and found again in the next. A contact beside a single joint of the chain (the
+        /// two bodies it joins, the ground counted as one) closes no loop through it: a model plane's servo horns touching the
+        /// tail boom their servos are fixed to loosened its chain all flight long, and the row-by-row solve flew it elsewhere.
         /// </summary>
         private void LoosenLoopedChains()
         {
@@ -122,6 +134,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 var ch = _jointChains[k];
                 if (ch.Count == 0) continue;
                 _chainBodies.Clear();
+                _chainJoined.Clear();
                 bool anchored = false;   // held to the world or a still body: the floor and the still bodies are one with it
                 for (int i = 0; i < ch.Count; i++)
                 {
@@ -130,6 +143,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     else anchored = true;
                     if (c >= 0 && Moves(c)) _chainBodies.Add(c);
                     else anchored = true;
+                    _chainJoined.Add(Joined(p, c));
                 }
 
                 bool looped = false;
@@ -138,7 +152,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     ref var ct = ref _contacts[i];
                     bool a = ct.SA >= 0 && _chainBodies.Contains(ct.SA), b = ct.SB >= 0 && _chainBodies.Contains(ct.SB);
                     bool aStill = ct.SA < 0 || !Moves(ct.SA), bStill = ct.SB < 0 || !Moves(ct.SB);
-                    looped = a && b && ct.SA != ct.SB || anchored && (a && bStill || b && aStill);
+                    looped = (a && b && ct.SA != ct.SB || anchored && (a && bStill || b && aStill)) && !_chainJoined.Contains(Joined(ct.SA, ct.SB));
                 }
 
                 if (!looped) continue;
