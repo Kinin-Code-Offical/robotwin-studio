@@ -2,6 +2,22 @@
 
 Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygulama güncellendikten sonraki ilk açılışta başlangıç sayfası bu sürümün yeniliklerini gösterir; bu sayfaya her zaman **Yardım → 11. Yenilikler** ile ulaşabilirsiniz. Tüm teknik ayrıntılar (İngilizce): [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.15.2 — 10 Aralık 2026 (Erken erişim)
+
+**Bağlantı modelinin ikinci sürümü üst üste duran, sabit bir platformun ya da rampanın üstündeki ve duvara dayanan cisimleri de tanıyor; bağımsız sınavda F1 0,991. Dış testlerin bulduğu temas, enerji ve API hataları düzeldi: yüzleri çapraz kesişen kutular artık birbirinin içinden geçmiyor, kendi üstüne katlanan zincirler patlamıyor.**
+
+### Yenilikler
+
+- **Bağlantı modelinin ikinci sürümü:** ilk sürüm yalnız zemine konmuş tek katlı cisimlerle eğitilmişti; üst üste duran ve sabit bir platformdaki cisimlerde bağımsız bir denemede F1 0,71'e düşüyordu. İkinci sürüm 2–4 katlı yığınlar, sabit platformlar, rampalar ve duvarlarla da eğitildi; sabit cisimleri ayrı bir tür olarak tanıyor. Eğitimdekinden ayrı bir üreteçle kurulan sınavda (zemin, yığın, platform, rampa, duvar) her türde F1 0,95'in üstünde, toplamda 0,991. Kapsamı dışındaki bir dünyayı klasik ikizi cevaplıyor; `sim.plan` modelin sorularını kimin cevapladığını sayıyor.
+
+### Düzeltmeler
+
+- **Yüzleri çapraz kesişen kutular temas ediyor:** iki kutu yalnız birinin köşesi ötekinin içindeyken karşılaşıyordu; artı işareti gibi kesişen iki yüz hiç temas etmiyordu. Sürgülü bir kapının dar ve uzun ucu geniş ve kısa bir engelin içinden geçiyor (77,5 mm), Jenga blokları çaprazladıkları blokların içine gömülüyordu (3,1 mm). Artık kapı engelinde duruyor, blok 2 µm içinde oturuyor.
+- **Kendi üstüne katlanan zincir patlamıyor:** menteşeli bir zincirin iki halkası birbirine değince zincirin tek sistem çözümü ile o temas birbirini büyütüyor, hızlar bir adımda sonsuza gidiyordu.
+- **Bir itişin verdiği, cismin kazandığı:** enerji defteri bir kuvvetin işini alt adımların son hızıyla sayıyordu; durgun başlayan bir cisme verilen iş kazandığının 5/4'ü yazılıyordu (iki mıknatısta 81,0 mJ'ye karşı 64,8 mJ). Artık ortalama hızla sayılıyor, defter %0,01 içinde kapanıyor.
+- **API cisimlerin durumunun zamanını veriyor:** fizik 1 ms'lik tam adımlarla ilerleyip artanı sonrakine bıraktığından 1 ms'den kısa bir adımdan sonra saat ilerlerken cisimler son tam adımdaki yerindeydi. `sim.step` ve `object.get_pose` artık durumun ait olduğu anı (`state_time`) veriyor.
+- **Pin gerilimi parçanın adıyla:** `circuit.voltage` "nesne:pin"i yalnız nesnenin kimliğiyle okuyordu; "İkincil:1" bulunamıyor, açık bir ikincil sargının gerilimi okunamıyordu.
+
 ## 0.15.1 — 9 Aralık 2026 (Erken erişim)
 
 **Genel fizik motorunun iskeleti kuruldu: her nesnenin tek fiziksel kaydı, kendini tanımlayan 48 operatör, motorun kendi etkileşim grafiği ve adımın sırasını operatörlerden kendisi kuran fizik derleyicisi. Analitik sonuçlu kıyas dünyaları ve rastgele fizik laboratuvarı her sürümü denetliyor; laboratuvar ilk turunda bir temas hatası buldu. İlk öğrenilmiş model de uygulamayla geliyor.**

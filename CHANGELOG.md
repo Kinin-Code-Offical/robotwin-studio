@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.2] - 2026-12-10 (Early access)
+
 ### Added
 
 - **The connection model's second version comes with the app:** besides parts side by side on a floor, it was trained on stacks two to four high, parts on fixed platforms up to 20 cm high, on ramps and against walls, with fixed bodies read as their own kind of part, and how far two parts are apart measured along the line between them by their real shapes. On worlds built independently of its training (floors, stacks, platforms, ramps and walls, compared with the engine's own contacts at rest) it says which parts touch with an F1 of 0.991 (each kind 0.976 or better); on setups built differently from its own it reaches 0.875, on a held-out share of its own 0.947. A world outside what it was trained on is still answered by the engine alone.

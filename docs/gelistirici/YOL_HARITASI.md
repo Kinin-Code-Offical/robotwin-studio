@@ -12,6 +12,8 @@ Büyük sürüme giden liste kapandı: aşağıdaki bölümlerde 230'u aşkın m
 
 **Büyük sürüm yayımlandı: [0.8.0 (Erken erişim)](https://github.com/Kinin-Code-Offical/robotwin-studio/releases/tag/v0.8.0), 30 Kasım 2026.**
 
+**Genel fizik ve hibrit motor dizisinin üçüncü sürümü yayımlandı: [0.15.2 (Erken erişim)](https://github.com/Kinin-Code-Offical/robotwin-studio/releases/tag/v0.15.2), 10 Aralık 2026.** Bağlantı modelinin ikinci sürümü (yığınlar, sabit platformlar, rampalar, duvarlar; bağımsız sınavda F1 0,991), çapraz kesişen kutu yüzlerinin teması ve dış testlerin bulduğu enerji ve API hataları.
+
 **Genel fizik ve hibrit motor dizisinin ikinci sürümü yayımlandı: [0.15.1 (Erken erişim)](https://github.com/Kinin-Code-Offical/robotwin-studio/releases/tag/v0.15.1), 9 Aralık 2026.** Sıranın 3–6. adımları: ortak fiziksel nesne, operatör kütüphanesi, etkileşim grafiği ve fizik derleyicisi; ilk öğrenilmiş model (bağlantı modeli, mekanik ve ısı); bağımsız kıyas kataloğu ve rastgele fizik laboratuvarı.
 
 **Genel fizik ve hibrit motor dizisinin ilk sürümü yayımlandı: [0.15.0 (Erken erişim)](https://github.com/Kinin-Code-Offical/robotwin-studio/releases/tag/v0.15.0), 8 Aralık 2026.** Sıranın ilk iki adımı: dış test raporunun doğrulanan hataları ve genel temas (kendi çizilen dişliler, makarayı döndüren ip, kutuplu mıknatıslar, bobinler arası indüksiyon). Dizi, ortak fizik ve öğrenilmiş modeller tamamlanana dek 0.15.x sürümleriyle sürer.

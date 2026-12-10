@@ -2,6 +2,22 @@
 
 What each release brought, changed and fixed. After an update, the first start shows this release's news on the start page; this page is always under **Help → 11. What's new**. Every technical detail: [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.15.2 — 10 December 2026 (Early access)
+
+**The connection model's second version also knows bodies stacked on each other, on a fixed platform or ramp and against a wall; F1 0.991 on an independent exam. The contact, energy and API bugs outside tests found are fixed: boxes whose faces cross no longer pass through each other, chains that fold onto themselves no longer run away.**
+
+### Added
+
+- **The connection model's second version:** the first was trained on bodies resting on the floor in one layer; on stacked bodies and bodies on a fixed platform an independent run measured F1 0.71. The second was trained on stacks 2–4 high, fixed platforms, ramps and walls too, and knows a fixed body as its own kind. On an exam built by a generator other than its training one (floor, stack, platform, ramp, wall) it scores F1 above 0.95 on every kind, 0.991 overall. A world outside its scope is answered by its classical twin; `sim.plan` counts who answered the model's questions.
+
+### Fixed
+
+- **Boxes whose faces cross meet:** two boxes met only where a corner of one was inside the other, so two faces crossing like a plus sign never touched. A sliding door's tall narrow edge went through a wide short stop (77.5 mm) and Jenga blocks sank into the ones they cross (3.1 mm). Now the door stops at its stop and the block rests within 2 µm.
+- **A chain folding onto itself no longer runs away:** when two links of a hinged chain touched, the chain's one-system solve and that contact fed each other and its speeds went to infinity in one step.
+- **What a push gives is what the body gains:** the energy ledger booked a force's work over each substep's end velocity, so a body set going from rest was booked 5/4 of what it gained (two magnets: 81.0 mJ given for 64.8 mJ gained). It now uses the mean velocity and the books close within 0.01 %.
+- **The API dates the bodies' state:** the physics runs in whole 1 ms steps and keeps the rest for the next, so after a step shorter than 1 ms the clock moved on while the bodies stood at the last whole step. `sim.step` and `object.get_pose` now give `state_time`, the moment the state is of.
+- **A pin's voltage by the part's name:** `circuit.voltage` read "object:pin" by the object's id alone; "Secondary:1" was not found and an open secondary winding's voltage could not be read.
+
 ## 0.15.1 — 9 December 2026 (Early access)
 
 **The general physics engine's frame is in: each object one physical record, 48 operators that describe themselves, the engine's own interaction graph and a physics compiler that builds the step's order from the operators. Benchmark worlds with analytic results and a random physics laboratory check every release; the laboratory found a contact bug on its first round. The first learned model comes with the app.**

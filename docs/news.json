@@ -2,6 +2,18 @@
   "version": 1,
   "items": [
     {
+      "id": "2026-12-v0-15-2",
+      "date": "2026-12-10",
+      "title": "0.15.2: bağlantı modelinin ikinci sürümü, çapraz kesişen kutuların teması",
+      "body": "- **Bağlantı modeli v2:** üst üste duran, platformdaki, rampadaki ve duvara dayanan cisimleri de tanıyor; bağımsız sınavda F1 0,991.\n- **Temas:** yüzleri çapraz kesişen kutular artık birbirinin içinden geçmiyor (sürgülü kapı, Jenga).\n- **Zincirler:** kendi üstüne katlanan zincir patlamıyor.\n- **Enerji ve API:** enerji defteri bir itişin işini doğru sayıyor; API cisimlerin durumunun zamanını veriyor; pin gerilimi parça adıyla okunuyor.",
+      "link": "https://kinin-code-offical.github.io/robotwin-studio/kullanim/11-yenilikler",
+      "en": {
+        "title": "0.15.2: the connection model's second version, crossing boxes in contact",
+        "body": "- **Connection model v2:** also knows stacked bodies and bodies on platforms, ramps and against walls; F1 0.991 on an independent exam.\n- **Contact:** boxes whose faces cross no longer pass through each other (a sliding door, Jenga).\n- **Chains:** a chain folding onto itself no longer runs away.\n- **Energy and API:** the energy ledger books a push's work right; the API dates the bodies' state; a pin's voltage is read by the part's name.",
+        "link": "https://kinin-code-offical.github.io/robotwin-studio/en/guide/11-whats-new"
+      }
+    },
+    {
       "id": "2026-12-v0-15-1",
       "date": "2026-12-09",
       "title": "0.15.1: genel fizik motorunun iskeleti, ilk öğrenilmiş model, kıyas kataloğu ve rastgele fizik laboratuvarı",
