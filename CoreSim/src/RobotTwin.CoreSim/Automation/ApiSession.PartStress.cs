@@ -19,10 +19,11 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddPartStressMethods()
         {
-            Add("part.stress", "{object?, fixed?, fixtures?: [{faces, axes?=xyz}], supports?: [{faces, stiffness N/mm³, axis?}], loads?: [{kind: force|pressure|torque|remote|point|bearing|acceleration|spin, faces?, force?[x,y,z] N, pressure? MPa, torque?[x,y,z] N·m, acceleration?[x,y,z] m/s², rpm?, axis?, at?[x,y,z] mm, radius? mm, case?}], gravity?=false, gravity_case?, combinations?: [{name?, factors}], material?, element_size?, large_displacement?=false, probe?[x,y,z] mm, field?=stress|displacement} → {max_stress MPa, stress_p98 MPa, safety_factor, max_displacement mm, yield MPa, worst mm, applied[{kind, force N, moment N·m, nodes}], mesh{elements, nodes, element_size mm}, probe?{point mm, displacement mm, stress MPa}, cases?[{name, max_stress MPa, stress_p98 MPa, safety_factor, max_displacement mm, worst mm}], worst_case?, notes, field?{name, nodes mm, values}}", p =>
+            Add("part.stress", "{object?, fixed?, fixtures?: [{faces, axes?=xyz}], supports?: [{faces, stiffness N/mm³, axis?}], loads?: [{kind: force|pressure|torque|remote|point|bearing|acceleration|spin, faces?, force?[x,y,z] N, pressure? MPa, torque?[x,y,z] N·m, acceleration?[x,y,z] m/s², rpm?, axis?, at?[x,y,z] mm, radius? mm, case?}], gravity?=false, gravity_case?, combinations?: [{name?, factors}], material?, element_size?, large_displacement?=false, limits?=false, probe?[x,y,z] mm, field?=stress|displacement} → {max_stress MPa, stress_p98 MPa, safety_factor, max_displacement mm, yield MPa, worst mm, applied[{kind, force N, moment N·m, nodes}], mesh{elements, nodes, element_size mm}, probe?{point mm, displacement mm, stress MPa}, cases?[{name, max_stress MPa, stress_p98 MPa, safety_factor, max_displacement mm, worst mm}], worst_case?, limits?{all, loads[{load, kind, factor, size}]}, notes, field?{name, nodes mm, values}}", p =>
             {
                 var (mesh, study) = StressStudy(p);
                 study.LargeDisplacement = J.Bool(p, "large_displacement", false);
+                study.LoadLimits = J.Bool(p, "limits", false);
                 CasesOf(p, study);
                 var r = RunStudy(mesh, study);
                 return StressJson(p, r);
@@ -207,6 +208,15 @@ namespace RobotTwin.CoreSim.Automation
                 result["worst_case"] = r.Cases[r.WorstCase].Name;
             }
 
+            if (!double.IsNaN(r.LimitFactor))
+                result["limits"] = new JsonObject
+                {
+                    ["all"] = J.N(r.LimitFactor),
+                    ["loads"] = new JsonArray(r.Limits.Select(l => (JsonNode?)new JsonObject
+                    {
+                        ["load"] = l.Load, ["kind"] = LoadKindName(l.Kind), ["factor"] = J.N(l.Factor), ["size"] = J.N(l.Kind == StudyLoad.Pressure ? l.Magnitude / 1e6 : l.Magnitude)
+                    }).ToArray())
+                };
             if (Point(p ?? new JsonObject(), "probe") is { } probe)
             {
                 int node = Enumerable.Range(0, r.Nodes.Length).OrderBy(i => (r.Nodes[i] - probe * 0.001).Length).First();

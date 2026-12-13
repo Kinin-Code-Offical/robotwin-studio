@@ -12534,7 +12534,15 @@
   "kombinasyonun adı": "combination name",
   "kombinasyonun çarpanı": "combination factor",
   "kombinasyon": "combination",
-  "Yük durumu": "Load case"
+  "Yük durumu": "Load case",
+  "Akma sınırındaki yük": "Load at the yield limit",
+  "akma sınırındaki yük": "load at the yield limit",
+  "Tüm yükler": "All loads",
+  "Parça bir eksen çevresinde serbestçe döner: sabitlemeler dönmeyi de tutmalı.": "The part turns freely about an axis: the fixtures must hold its turn too.",
+  "Bir yükün bazı yüzeyleri sabit: onlara düşen payı doğrudan mesnede gider.": "Some of a load's faces are fixed: their share of it goes straight into the fixture.",
+  "Bir esnek mesnet sabit yüzeylerde: etkisi yok.": "An elastic support is on fixed faces: it has no effect.",
+  "Bir yüze iki ayrı sıcaklık verilmiş.": "A face is given two temperatures.",
+  "Bir yüzde iki basınç var: toplanırlar.": "A face has two pressures: they add up."
  },
  "patterns": {
     "İp · {…} makara →": "Rope · {0} round →",
@@ -16791,6 +16799,7 @@
   "{…} × {…} × {…} mm · hareketli": "{0} × {1} × {2} mm · movable",
   "Ağ parçanın hacminin %{…}'ini kaplıyor: eleman boyunu küçültün.": "The mesh fills {0} % of the part's volume: make the element size smaller.",
   "Nokta yükünün yarıçapı bir eleman boyuna büyütüldü: {…} mm.": "The point load's radius was made one element wide: {0} mm.",
-  "Zaman tablolu yük: en büyük yer değiştirme {…} ms'de, yükler tam değerinde dururkenkinin {…} katı.": "Load along a time table: the largest displacement is at {0} ms, {1} times that of the loads held at their full value."
+  "Zaman tablolu yük: en büyük yer değiştirme {…} ms'de, yükler tam değerinde dururkenkinin {…} katı.": "Load along a time table: the largest displacement is at {0} ms, {1} times that of the loads held at their full value.",
+  "Parça {…} ekseni çevresinde serbestçe döner: sabitlemeler dönmeyi de tutmalı.": "The part turns freely about the {0} axis: the fixtures must hold its turn too."
  }
 }

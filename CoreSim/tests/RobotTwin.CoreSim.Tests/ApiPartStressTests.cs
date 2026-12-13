@@ -86,6 +86,11 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal("1.35·dead", (string)r["cases"]![0]!["name"]!);
             Assert.Equal((double)r["cases"]![1]!["max_stress"]!, (double)r["max_stress"]!);
             Assert.Equal(1.35, (double)r["cases"]![0]!["max_stress"]! / (double)each["cases"]![0]!["max_stress"]!, 6);
+            // the limits of the worst combination: the live load alone can go further than both together
+            var l = Ok(s, "part.stress", "{\"limits\":true," + loads + ",\"combinations\":[{\"factors\":{\"dead\":1.35,\"live\":1.5}}]}")["limits"]!;
+            Assert.Equal((double)r["safety_factor"]!, (double)l["all"]!, 6);
+            Assert.Equal(60 * (double)l["loads"]![1]!["factor"]!, (double)l["loads"]![1]!["size"]!, 6);
+            Assert.True((double)l["loads"]![1]!["factor"]! > (double)l["all"]!);
             Assert.Contains("factors.wind", Send(s, "part.stress", "{" + loads + ",\"combinations\":[{\"factors\":{\"wind\":1}}]}")["error"]!.ToJsonString());
         }
 

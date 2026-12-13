@@ -639,10 +639,14 @@ Faces are indices as `model.get` counts them or a side of the part (`"-x"` … `
 
 | Method | Params | Result |
 |---|---|---|
-| `part.stress` | `object?`, `fixed?`, `fixtures?` [{`faces`, `axes`=xyz}], `supports?` [{`faces`, `stiffness` N/mm³, `axis?`}], `loads`, `gravity?`=false, `gravity_case?`, `combinations?` [{`name?`, `factors` {case: factor}}], `material?`, `element_size?` mm, `large_displacement?`=false, `probe?` mm, `field?`=`stress` \| `displacement` | `max_stress`, `stress_p98`, `yield` MPa, `safety_factor`, `max_displacement` mm, `worst` mm, `applied` [{`kind`, `force` N, `moment` N·m about the part's origin, `nodes`}] (the totals of the nodal forces each load became), `mesh`, `probe` {`point`, `displacement`, `stress`}, `cases` [{`name`, `max_stress`, `stress_p98`, `safety_factor`, `max_displacement`, `worst`}] and `worst_case` with load cases, `notes`, `field` {`nodes`, `values`} |
+| `part.stress` | `object?`, `fixed?`, `fixtures?` [{`faces`, `axes`=xyz}], `supports?` [{`faces`, `stiffness` N/mm³, `axis?`}], `loads`, `gravity?`=false, `gravity_case?`, `combinations?` [{`name?`, `factors` {case: factor}}], `material?`, `element_size?` mm, `large_displacement?`=false, `limits?`=false, `probe?` mm, `field?`=`stress` \| `displacement` | `max_stress`, `stress_p98`, `yield` MPa, `safety_factor`, `max_displacement` mm, `worst` mm, `applied` [{`kind`, `force` N, `moment` N·m about the part's origin, `nodes`}] (the totals of the nodal forces each load became), `mesh`, `probe` {`point`, `displacement`, `stress`}, `cases` [{`name`, `max_stress`, `stress_p98`, `safety_factor`, `max_displacement`, `worst`}] and `worst_case` with load cases, `notes`, `field` {`nodes`, `values`} |
 
 A load with a `case` (a name) belongs to that load case. With more than one case, or with `combinations`, each combination (none
 given: each case on its own) is solved and the answer is the worst one's, the one with the highest stress; `cases` lists them all.
+
+With `limits` the answer says how far the loads can go before the part yields: `limits.all`, the factor on all of them together,
+and for each of `loads` its `factor` and its `size` at the limit (N, MPa, N·m, m/s² or rev/min) with the others as they are. The
+part is linear, so each is found from one solve; solving again at a limit gives a safety factor of 1 (`StudyLimitTests`).
 
 Checked (`StudyLoadKindTests`, `ApiPartStressTests`): a bar hanging under 5 g carries ρ·a·L within 0.2 % and stretches
 ρ·a·L²/2E; a ring at 10 000 rev/min grows by σ·r/E within 1 %; a 20 mm shaft twists T·L/(G·J) within 2 %; a cantilever under a

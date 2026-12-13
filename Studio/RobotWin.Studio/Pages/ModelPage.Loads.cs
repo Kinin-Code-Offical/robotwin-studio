@@ -151,6 +151,13 @@ namespace RobotWin.Studio.Pages
             var on = new CheckBox { Style = (Style)FindResource("Switch"), Content = Lang.T("Yük durumları"), IsChecked = s.LoadCases, Margin = new Thickness(0, 4, 0, 0) };
             on.Click += (_, _) => StudyEdit("yük durumları", st => st.LoadCases = on.IsChecked == true);
             _study.Children.Add(on);
+            if (s.Kind == PartStudy.Static && !s.LargeDisplacement)
+            {
+                var limits = new CheckBox { Style = (Style)FindResource("Switch"), Content = Lang.T("Akma sınırındaki yük"), IsChecked = s.LoadLimits, Margin = new Thickness(0, 4, 0, 0) };
+                limits.Click += (_, _) => StudyEdit("akma sınırındaki yük", st => st.LoadLimits = limits.IsChecked == true);
+                _study.Children.Add(limits);
+            }
+
             if (!s.LoadCases) return;
             var cases = s.Cases();
             _study.Children.Add(Overline(Lang.T("Kombinasyonlar")));
@@ -180,6 +187,23 @@ namespace RobotWin.Studio.Pages
             {
                 Name = "K" + (st.Combinations.Count + 1), Factors = st.Cases().Select(n => new StudyCaseFactor { Case = n }).ToList()
             })))));
+        }
+
+        /// <summary>How far the loads can go before the part yields: all together (a factor), and each alone with the others as they are.</summary>
+        private void LimitResults(PartStudyResult r)
+        {
+            if (double.IsNaN(r.LimitFactor) || StudyTarget is not { } o || StudyOf(o) is not { } s) return;
+            string Number3(double v) => double.IsInfinity(v) ? "∞" : v.ToString(v >= 1000 ? "0" : v >= 10 ? "0.#" : "0.###", System.Globalization.CultureInfo.CurrentCulture);
+            var rows = new List<(string, string)> { ("Tüm yükler", "× " + Number3(r.LimitFactor)) };
+            foreach (var l in r.Limits)
+            {
+                var (label, factor) = LoadUnit(l.Kind);
+                string name = Lang.T(LoadName(l.Kind)) + (r.Limits.Count(x => x.Kind == l.Kind) > 1 ? " " + (r.Limits.Where(x => x.Kind == l.Kind).ToList().IndexOf(l) + 1) : string.Empty);
+                rows.Add((name, Number3(l.Magnitude / factor) + " " + Lang.T(label)[(Lang.T(label).IndexOf('(') + 1)..].TrimEnd(')')));
+            }
+
+            _study.Children.Add(Pcb.PcbForms.Caption(Lang.T("Akma sınırındaki yük") + (r.Cases.Count > 0 ? " · " + r.Cases[r.WorstCase].Name : string.Empty), 6));
+            _study.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(rows.ToArray()));
         }
 
         /// <summary>A study with load cases: the combination shown (the worst one first) and each one's highest stress and safety factor.</summary>
@@ -320,7 +344,7 @@ namespace RobotWin.Studio.Pages
             void Along(Vec3 v)
             {
                 v = v.Normalized();
-                (load.X, load.Y, load.Z) = (Math.Round(v.X, 6), Math.Round(v.Y, 6), Math.Round(v.Z, 6));
+                (load.X, load.Y, load.Z) = (Math.Round(v.X, 6) + 0.0, Math.Round(v.Y, 6) + 0.0, Math.Round(v.Z, 6) + 0.0);
             }
 
             if (kind is StudyLoad.Torque or StudyLoad.Spin) Along(wall?.Axis ?? (faces.Count > 0 ? mesh.FaceNormal(faces[0]) : Vec3.UnitZ));
@@ -328,8 +352,8 @@ namespace RobotWin.Studio.Pages
             if (kind == StudyLoad.Bearing && wall is { } hole && Math.Abs(hole.Axis.Z) > 0.7) Along(Vec3.UnitX);   // −Z would be along it
             if (kind is StudyLoad.Remote or StudyLoad.Point or StudyLoad.Spin)
             {
-                var at = wall?.Centre ?? middle;
-                load.At = new[] { Math.Round(at.X, 3), Math.Round(at.Y, 3), Math.Round(at.Z, 3) };
+                var at = kind == StudyLoad.Point ? mesh.FaceCenter(faces[0]) : wall?.Centre ?? middle;   // a point load on the wall itself, not on its axis
+                load.At = new[] { Math.Round(at.X, 3) + 0.0, Math.Round(at.Y, 3) + 0.0, Math.Round(at.Z, 3) + 0.0 };   // + 0: no "-0"
             }
 
             StudyEdit(kind switch { StudyLoad.Pressure => "basınç", StudyLoad.Force => "kuvvet", _ => "yük" }, st => st.Loads.Add(load));

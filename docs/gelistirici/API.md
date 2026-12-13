@@ -565,10 +565,14 @@ değiştirmesi çıkar. Yüzler `model.get` sırasıyla ya da parçanın bir yan
 
 | Yöntem | Parametreler | Sonuç |
 |---|---|---|
-| `part.stress` | `object?`, `fixed?`, `fixtures?` [{`faces`, `axes`=xyz}], `supports?` [{`faces`, `stiffness` N/mm³, `axis?`}], `loads`, `gravity?`=false, `gravity_case?`, `combinations?` [{`name?`, `factors` {durum: çarpan}}], `material?`, `element_size?` mm, `large_displacement?`=false, `probe?` mm, `field?`=`stress` \| `displacement` | `max_stress`, `stress_p98`, `yield` MPa, `safety_factor`, `max_displacement` mm, `worst` mm, `applied` [{`kind`, `force` N, parçanın başlangıç noktasına göre `moment` N·m, `nodes`}] (her yükün düğüm kuvvetlerinin toplamı), `mesh`, `probe` {`point`, `displacement`, `stress`}, yük durumlarıyla `cases` [{`name`, `max_stress`, `stress_p98`, `safety_factor`, `max_displacement`, `worst`}] ve `worst_case`, `notes`, `field` {`nodes`, `values`} |
+| `part.stress` | `object?`, `fixed?`, `fixtures?` [{`faces`, `axes`=xyz}], `supports?` [{`faces`, `stiffness` N/mm³, `axis?`}], `loads`, `gravity?`=false, `gravity_case?`, `combinations?` [{`name?`, `factors` {durum: çarpan}}], `material?`, `element_size?` mm, `large_displacement?`=false, `limits?`=false, `probe?` mm, `field?`=`stress` \| `displacement` | `max_stress`, `stress_p98`, `yield` MPa, `safety_factor`, `max_displacement` mm, `worst` mm, `applied` [{`kind`, `force` N, parçanın başlangıç noktasına göre `moment` N·m, `nodes`}] (her yükün düğüm kuvvetlerinin toplamı), `mesh`, `probe` {`point`, `displacement`, `stress`}, yük durumlarıyla `cases` [{`name`, `max_stress`, `stress_p98`, `safety_factor`, `max_displacement`, `worst`}] ve `worst_case`, `notes`, `field` {`nodes`, `values`} |
 
 `case` (bir ad) verilen yük o yük durumundadır. Birden çok durum ya da `combinations` varsa her kombinasyon (verilmemişse her
 durum tek başına) çözülür ve yanıt en kötüsünün, gerilmesi en yüksek olanındır; `cases` hepsini sıralar.
+
+`limits` ile yanıt, parça akmadan yüklerin nereye kadar gidebileceğini söyler: `limits.all` hepsinin ortak çarpanı, `loads`
+içindeki her yük için de ötekiler olduğu gibi dururken `factor` ve sınırdaki `size` (N, MPa, N·m, m/s² ya da dev/dk). Parça doğrusal
+olduğu için her biri tek çözümle bulunur; sınırda yeniden çözünce emniyet katsayısı 1 çıkar (`StudyLimitTests`).
 
 ### Parçanın dinamik analizi
 

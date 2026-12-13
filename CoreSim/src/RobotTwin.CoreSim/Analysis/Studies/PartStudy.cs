@@ -97,6 +97,9 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         /// <summary>[fem-yukler] The factored combinations of the load cases.</summary>
         public List<StudyCombination> Combinations { get; set; } = new List<StudyCombination>();
 
+        /// <summary>[fem-yukler] A static study also says how far its loads can go before the part yields: all together and each alone (<see cref="PartStudyResult.Limits"/>).</summary>
+        public bool LoadLimits { get; set; }
+
         /// <summary>[fem-yukler] The load cases the loads (and the part's weight) are told into, in their first order.</summary>
         public List<string> Cases()
         {
@@ -172,7 +175,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             VolumeFraction = VolumeFraction, KeepFaces = KeepFaces.ToList(),
             Fixtures = Fixtures.Select(f => new StudyFixture { Faces = f.Faces.ToList(), X = f.X, Y = f.Y, Z = f.Z }).ToList(),
             Loads = Loads.Select(l => l.Clone()).ToList(),
-            LoadCases = LoadCases, GravityCase = GravityCase, Combinations = Combinations.Select(c => c.Clone()).ToList(),
+            LoadLimits = LoadLimits, LoadCases = LoadCases, GravityCase = GravityCase, Combinations = Combinations.Select(c => c.Clone()).ToList(),
             Supports = Supports.Select(u => new StudySupport { Faces = u.Faces.ToList(), Stiffness = u.Stiffness, Axis = u.Axis }).ToList(),
             Temperatures = Temperatures.Select(t => new StudyTemperature { Faces = t.Faces.ToList(), Celsius = t.Celsius }).ToList(),
         };
@@ -375,6 +378,15 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         public double MaxDisplacement { get; set; }
         public double MinSafetyFactor { get; set; }
         public double TotalLoad { get; set; }
+
+        /// <summary>
+        /// [fem-yukler] Where the limits were asked for (<see cref="PartStudy.LoadLimits"/>): the factor on every load together that
+        /// brings the lowest safety factor to 1 (NaN: not asked), and each load's on its own with the others as they are. With
+        /// load cases, of the worst combination, its factors counted in.
+        /// </summary>
+        public double LimitFactor { get; set; } = double.NaN;
+
+        public List<StudyLimit> Limits { get; set; } = new List<StudyLimit>();
 
         /// <summary>[fem-yukler] A study with load cases: its answer to each combination; the result's own fields are the one shown's (<see cref="Show"/>).</summary>
         public List<StudyCaseResult> Cases { get; set; } = new List<StudyCaseResult>();
@@ -583,6 +595,8 @@ namespace RobotTwin.CoreSim.Analysis.Studies
                 c.Errors.Add("Sabit yüzey yok: parça yük altında serbestçe hareket eder (en az bir yüzeyi sabitleyin).");
             else if (!anyWay && !holding.Any(f => f.HoldsAll) && !(Holds("x") && Holds("y") && Holds("z")))
                 c.Errors.Add("Parça bir eksende serbest: kayar sabitlemeler her ekseni bir yerde tutmalı.");
+            else if (Turns(part, study) is { } turn)   // [fem-yukler] every axis held, yet it turns: two rollers on one line
+                c.Errors.Add(turn.Length > 0 ? "Parça " + turn + " ekseni çevresinde serbestçe döner: sabitlemeler dönmeyi de tutmalı." : "Parça bir eksen çevresinde serbestçe döner: sabitlemeler dönmeyi de tutmalı.");
             if (study.Fixtures.Any(f => f.Faces.Count > 0 && !Valid(f.Faces)) || study.Supports.Any(u => !Valid(u.Faces)) || study.Temperatures.Any(t => !Valid(t.Faces)))
                 c.Errors.Add("Bir sabitlemenin yüzeyleri artık parçada yok (parça değişti): yeniden seçin.");
             if (study.Supports.Any(u => u.Stiffness <= 0)) c.Errors.Add("Bir esnek mesnedin yatak katsayısı sıfır.");
@@ -640,8 +654,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             if (study.Kind == PartStudy.Transient && study.Loads.Any(l => l.History is { } h && (h.Count == 0 || h.Any(x => !(x.Ms >= 0) || !double.IsFinite(x.Ms) || !double.IsFinite(x.Factor)))))
                 c.Errors.Add("Bir yükün zaman tablosu boş ya da bozuk.");
 
-            var fixedFaces = new HashSet<int>(study.Fixtures.SelectMany(f => f.Faces));
-            if (study.Loads.Any(l => l.Faces.Count > 0 && l.Faces.All(fixedFaces.Contains))) c.Warnings.Add("Bir yük yalnız sabit yüzeylerde: doğrudan mesnede gider, gerilme oluşturmaz.");
+            Contradictions(part, study, c);   // [fem-yukler]
             if (StructuralMaterial.Names.All(n => !string.Equals(StructuralMaterial.For(study.Material).Name, StructuralMaterial.For(n).Name, StringComparison.Ordinal)))
                 c.Warnings.Add("Malzeme tanınmadı: PLA kullanılır.");
             return c;
@@ -685,6 +698,12 @@ namespace RobotTwin.CoreSim.Analysis.Studies
                 result.WorstCase = cases.Worst;
                 result.Show(cases.Worst);
                 if (study.Temperatures.Count > 0) result.Assumptions.Add("Sıcaklık her kombinasyonda çarpansız etkir.");
+            }
+
+            if (study.LoadLimits && study.Kind == PartStudy.Static && !large)
+            {
+                progress?.Invoke("yük sınırları");
+                Limits(study, model, loadCase, cases.All.Count > 0 ? cases.All[cases.Worst].Combination : null, sol, result, cancel);
             }
 
             result.Applied = Applied(study, model, loadCase);   // [fem-yukler] each load as given, before any combination's factors

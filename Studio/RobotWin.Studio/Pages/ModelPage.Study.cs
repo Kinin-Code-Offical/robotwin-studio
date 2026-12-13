@@ -681,6 +681,7 @@ namespace RobotWin.Studio.Pages
             else
                 _study.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(("En yüksek von Mises", Stress(r.MaxVonMises)), ("Von Mises, %98", Stress(r.P98)),
                     ("En büyük yer değiştirme", Disp(r.MaxDisplacement)), ("En düşük emniyet katsayısı", r.MinSafetyFactor.ToString("0.##", CultureInfo.CurrentCulture))));
+            LimitResults(r);   // [fem-yukler] Pages/ModelPage.Loads.cs
             // [kirilma-mekanigi] at a crack's tip the stress is singular and past the yield by its nature: the crack's K is its verdict
             if (r.MinSafetyFactor < 1 && r.Kind != PartStudy.Crack) _study.Children.Add(Colored(Lang.T("Emniyet katsayısı 1'in altında: parça bu yükte akar (kalıcı şekil değiştirir)."), "B.Danger"));
             if (kept)
@@ -863,6 +864,7 @@ namespace RobotWin.Studio.Pages
             }
             if (loads)
             {
+                study.LoadLimits = true;
                 // [fem-yukler] "study:loads": the tip twisted, pulled from 60 mm past it, pressed on its top, shaken and spun
                 int top = Enumerable.Range(0, bar.Faces.Count).First(f => bar.FaceNormal(f).Z > 0.9);
                 study.Loads.Add(new StudyLoad { Faces = { tip }, Kind = StudyLoad.Torque, Magnitude = 5, X = 1, Z = 0 });
