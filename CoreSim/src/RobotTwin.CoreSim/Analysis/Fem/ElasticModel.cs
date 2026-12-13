@@ -833,6 +833,40 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             return sol;
         }
 
+        /// <summary>[cok-izgara] The unknowns from which conjugate gradients go with a multigrid preconditioner (under it building one costs more than it saves).</summary>
+        public const int MultigridFrom = 15000;
+
+        // [cok-izgara] the preconditioner for the stiffness and the held components it was last built for (null: it could not be)
+        private ElasticMultigrid? _grid;
+        private SparseMatrix? _gridOf;
+        private bool[]? _gridFixed;
+
+        /// <summary>
+        /// [cok-izgara] K·u = f by conjugate gradients from <paramref name="u"/>, a large system's preconditioned by a multigrid
+        /// built once for the stiffness and its held components; one it does not bring down goes on as a small one does.
+        /// </summary>
+        private SolveReport Iterate(SparseMatrix k, double[] f, double[] u, bool[] fixedDof, double tolerance, CancellationToken cancel)
+        {
+            if (k.Size >= MultigridFrom)
+            {
+                if (!(ReferenceEquals(_gridOf, k) && Same(_gridFixed, fixedDof)))
+                {
+                    _grid = ElasticMultigrid.TryBuild(k, Mesh.Nodes, fixedDof, cancel);
+                    _gridOf = k;
+                    _gridFixed = (bool[])fixedDof.Clone();
+                }
+
+                if (_grid != null)
+                {
+                    var rep = ConjugateGradient.Solve(k, f, u, fixedDof, tolerance, 1000, cancel, _grid);
+                    if (rep.Converged) return rep;
+                    _grid = null;
+                }
+            }
+
+            return ConjugateGradient.Solve(k, f, u, fixedDof, tolerance, 0, cancel);
+        }
+
         // [f-render-hiz-2] the stiffness matrix factored for the held components it was last solved with
         private SkylineCholesky? _factor;
         private SparseMatrix? _factorOf, _seenOf;
@@ -870,7 +904,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 _factor.Solve(f, u);
                 rep = new SolveReport(0, Residual(k, f, u, fixedDof), true);
             }
-            else rep = ConjugateGradient.Solve(k, f, u, fixedDof, Tolerance, 0, cancel);
+            else rep = Iterate(k, f, u, fixedDof, Tolerance, cancel);
             _lastU = u;
             var sol = new FemSolution { Displacement = u, Solver = rep };
             RecoverStress(sol);

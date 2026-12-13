@@ -427,6 +427,7 @@ namespace RobotTwin.CoreSim.Analysis
                 {
                     if (cancel.IsCancellationRequested) break;
                     var part = PartOf(world, scene, id, runner.Physics);
+                    if (part != null) OwnShape(part, world.Find(id)!, runner.Geometry);
                     if (part != null && result.Channels.Find("pose/" + id + "/temp") is { } tempChannel)
                     {
                         var store = result.Channels;
@@ -585,6 +586,24 @@ namespace RobotTwin.CoreSim.Analysis
             foreach (var kv in lo) result.Bands[kv.Key] = (kv.Value, hi[kv.Key]);
             result.BandRuns = runs;
             result.Note($"Belirsizlik bandı: {runs} tolerans koşusu (parçalar tolerans bantlarından, klonlar geniş yayılımlarından çekildi).");
+        }
+
+        /// <summary>
+        /// [ince-cidar] An imported part's stress is solved on its own closed surface. Its body in the physics is the convex
+        /// hull of it, in which a box's shell was a solid block and a bracket had no inside corner.
+        /// </summary>
+        private static void OwnShape(PartGeometry part, WorldObject o, IWorldGeometry geometry)
+        {
+            if (o.Kind != WorldObjectKind.Model || part.Shape != "hull" || !(geometry.MeshOf(o) is { TriangleCount: > 0 } mesh) || !mesh.AnalyzeTopology().IsClosed) return;
+            var own = new MeshModel();
+            foreach (var v in mesh.Vertices) own.Vertices.Add(part.BodyTurn.InverseRotate(v - part.BodyOffset));
+            own.Indices.AddRange(mesh.Indices);
+            var solid = new MeshSolid(own, Vec3.Zero);
+            // a body made of a piece of the model, or of another shape, is not this surface
+            Aabb a = solid.Bounds, b = part.Solid.Bounds;
+            if ((a.Min - b.Min).Length + (a.Max - b.Max).Length > 0.02 * b.Size.Length) return;
+            part.Solid = solid;
+            part.Shape = "mesh";
         }
 
         /// <summary>Geometry, material and pose of an object's physical body.</summary>

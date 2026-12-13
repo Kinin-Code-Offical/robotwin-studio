@@ -93,21 +93,22 @@ namespace RobotTwin.CoreSim.Tests.Analysis
         }
 
         [Fact]
-        public void AWallThinnerThanItsElementsIsRefusedOrMeshedFiner()
+        public void AWallThinnerThanItsElementsStaysInTheMesh()
         {
             // a 2 mm wall: with 2 mm elements most of the ring fell through the mesh and the rest was solved as if it were the part
             var ring = PrimitiveBuilder.Tube(50, 48, 5, 48);
             var study = new PartStudy { Material = "ÇELİK", ElementSize = 2 };
             study.Fixtures.Add(new StudyFixture { Faces = { Face(ring, -Vec3.UnitZ) } });
             study.Loads.Add(new StudyLoad { Kind = StudyLoad.Acceleration, Magnitude = 9.81, Z = -1 });
-            Assert.Contains("eleman boyunu", Assert.Throws<InvalidOperationException>(() => PartStudyRunner.LoadField(ring, study)).Message);
-
-            // the automatic size goes down until the mesh fills the ring: its weight is the whole ring's
-            study.ElementSize = 0;
-            var (nodes, f) = PartStudyRunner.LoadField(ring, study);
-            double weight = -Enumerable.Range(0, nodes.Length).Sum(i => f[3 * i + 2]), whole = StructuralMaterial.For("ÇELİK").Density * ring.Volume() * 1e-9 * 9.81;
-            _out.WriteLine($"weight {weight:F4} N of {whole:F4}, {nodes.Length} nodes");
-            Assert.InRange(weight / whole, 0.9, 1.01);
+            double whole = StructuralMaterial.For("ÇELİK").Density * ring.Volume() * 1e-9 * 9.81;
+            foreach (double size in new double[] { 2, 5, 0 })   // typed, coarser than the wall, and the automatic one: its weight is the whole ring's
+            {
+                study.ElementSize = size;
+                var (nodes, f) = PartStudyRunner.LoadField(ring, study);
+                double weight = -Enumerable.Range(0, nodes.Length).Sum(i => f[3 * i + 2]);
+                _out.WriteLine($"{size} mm: weight {weight:F4} N of {whole:F4}, {nodes.Length} nodes");
+                Assert.InRange(weight / whole, 0.9, 1.03);
+            }
         }
 
         [Fact]

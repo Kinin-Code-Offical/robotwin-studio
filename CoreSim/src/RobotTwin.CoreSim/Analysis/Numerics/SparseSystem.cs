@@ -68,6 +68,9 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
 
         public int BlockSize { get; private set; } = 1;
 
+        /// <summary>[cok-izgara] A matrix of dense blocks on a pattern of its own (its rows' columns in order, whole blocks).</summary>
+        internal static SparseMatrix Blocks(int size, int[] rowStart, int[] columns, int blockSize) => new SparseMatrix(size, rowStart, columns) { BlockSize = blockSize };
+
         public int Find(int row, int col)
         {
             int lo = RowStart[row], hi = RowStart[row + 1] - 1;
@@ -161,12 +164,18 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
     public static class ConjugateGradient
     {
         public static SolveReport Solve(SparseMatrix a, double[] b, double[] x, bool[]? fixedDof = null, double tolerance = 1e-9, int maxIterations = 0,
-            CancellationToken cancel = default)
+            CancellationToken cancel = default, ElasticMultigrid? multigrid = null)
         {
             int n = a.Size;
             int bs = a.BlockSize;
             if (maxIterations <= 0) maxIterations = Math.Max(1000, 4 * n);
-            var pre = BlockInverse(a, fixedDof);
+            var pre = multigrid == null ? BlockInverse(a, fixedDof) : Array.Empty<double>();
+            void Apply(double[] from, double[] to)
+            {
+                if (multigrid != null) multigrid.Apply(from, to);   // [cok-izgara]
+                else ApplyBlock(pre, bs, from, to);
+            }
+
             var r = new double[n];
             var z = new double[n];
             var p = new double[n];
@@ -193,7 +202,7 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
                 return new SolveReport(0, 0, true);
             }
 
-            ApplyBlock(pre, bs, r, z);
+            Apply(r, z);
             Array.Copy(z, p, n);
             double rz = Dot(r, z);
             double res = Math.Sqrt(Dot(r, r)) / bnorm;
@@ -220,7 +229,7 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
                 }
 
                 res = Math.Sqrt(rr) / bnorm;
-                ApplyBlock(pre, bs, r, z);
+                Apply(r, z);
                 double rzNew = Dot(r, z);
                 double beta = rzNew / rz;
                 rz = rzNew;
@@ -239,7 +248,7 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
         }
 
         /// <summary>Inverse of each node's diagonal block (bs × bs), fixed unknowns get 0.</summary>
-        private static double[] BlockInverse(SparseMatrix a, bool[]? fixedDof)
+        internal static double[] BlockInverse(SparseMatrix a, bool[]? fixedDof)
         {
             int bs = a.BlockSize;
             int nodes = a.Size / bs;
@@ -286,7 +295,7 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
             return inv;
         }
 
-        private static void ApplyBlock(double[] inv, int bs, double[] r, double[] z)
+        internal static void ApplyBlock(double[] inv, int bs, double[] r, double[] z)
         {
             int nodes = r.Length / bs;
             if (bs == 1)

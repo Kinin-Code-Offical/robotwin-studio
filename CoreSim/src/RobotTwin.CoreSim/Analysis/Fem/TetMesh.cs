@@ -133,6 +133,16 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 dropped = KeepLargestPiece(keep, nx, ny, nz);
             }
 
+            // [ince-cidar] the walls these cells would miss, cut finer (TetMesh.Thin.cs); then the floating pieces are told apart
+            if (CutThinWalls(solid, dropped > 0 ? KeepInside(solid, xs, ys, zs) : keep, ref xs, ref ys, ref zs, maxCells, out double filled) is { } thin)
+            {
+                nx = xs.Length - 1;
+                ny = ys.Length - 1;
+                nz = zs.Length - 1;
+                keep = thin;
+                dropped = KeepLargestPiece(keep, nx, ny, nz);
+            }
+
             if (regions != null && regions.Count > 0 && RefineLines(regions, ref xs, ref ys, ref zs, maxCells))
             {
                 nx = xs.Length - 1;
@@ -172,6 +182,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
 
             var mesh = BuildFromCells(xs, ys, zs, keep);
             mesh.DroppedCells = dropped;
+            mesh.Filled = filled;
             mesh.ElementSize = Math.Min(hx, Math.Min(hy, hz));
             mesh.MinElementSize = Math.Min(Finest(xs), Math.Min(Finest(ys), Finest(zs)));
             mesh.Snap(solid);
