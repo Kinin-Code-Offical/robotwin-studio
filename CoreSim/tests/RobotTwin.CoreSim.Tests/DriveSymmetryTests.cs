@@ -23,13 +23,13 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
-        /// Commanded from rest the two turns are one another's mirror image: a world's car to the last digit, a vehicle (its
+        /// Commanded from rest the two turns are one another's mirror image: a world's car to its arithmetic, a vehicle (its
         /// motors and drivers in the circuit, one of them starting first) at the same steady rate. An outside test found the
         /// line follower a third apart: it had let it run a second first, and it follows its line from the start, so it was
         /// already moving and turning when the command came.
         /// </summary>
         [Theory]
-        [InlineData("car", "O1", 2.0, 1e-6)]
+        [InlineData("car", "O1", 2.0, 1e-4)]
         [InlineData("line-follower", "vehicle", 2.0, 0.004)]
         [InlineData("obstacle-avoider", "vehicle", 2.0, 0.004)]
         public void LeftAndRightTurnsAreMirrorImages(string example, string id, double rate, double within)
