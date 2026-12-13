@@ -51,6 +51,21 @@ namespace RobotTwin.CoreSim.Mechanics
     /// </summary>
     public sealed partial class PhysicsScene
     {
+        /// <summary>[cizge-eksik] The last substep's contacts of bodies moved from outside since: no longer there.</summary>
+        internal void ForgetContacts(IReadOnlyCollection<SceneBody> moved)
+        {
+            for (int i = 0; i < _contactCount; i++)
+            {
+                ref var c = ref _contacts[i];
+                foreach (var b in moved)
+                    if (c.A >= 0 && c.A < Bodies.Count && ReferenceEquals(Bodies[c.A], b) || c.B >= 0 && c.B < Bodies.Count && ReferenceEquals(Bodies[c.B], b))
+                    {
+                        c.Pn = c.Pt1 = c.Pt2 = 0;
+                        break;
+                    }
+            }
+        }
+
         /// <summary>Appends the contacts of the last substep to <paramref name="into"/>.</summary>
         public void CopyContacts(List<ContactSample> into)
         {
@@ -64,7 +79,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 var a = Bodies[c.A];
                 var b = c.B >= 0 && c.B < Bodies.Count ? Bodies[c.B] : null;
                 var slip = c.Dv0 - c.N * c.Dv0.Dot(c.N);
-                into.Add(new ContactSample(a, b, _state[c.SA].X + c.RA, c.N, p / _h,   // [weld] RA is from the solver body's centre
+                var at = _state[c.SA].X + c.RA;   // [weld] RA is from the solver body's centre
+                if (c.SB >= 0 && _state[c.SA].InvMass > 0 && _state[c.SB].InvMass > 0) at += _state[c.SA].DX;   // [acisal-momentum] met where both bodies are now
+                into.Add(new ContactSample(a, b, at, c.N, p / _h,
                     c.Pn / _h, System.Math.Sqrt(c.Pt1 * c.Pt1 + c.Pt2 * c.Pt2) / _h, slip.Length, System.Math.Max(0, -c.Sep)));
             }
         }

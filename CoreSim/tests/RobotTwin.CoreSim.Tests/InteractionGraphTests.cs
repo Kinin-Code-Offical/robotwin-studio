@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using RobotTwin.CoreSim.Analog;
 using RobotTwin.CoreSim.Design;
+using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Sandbox;
 using RobotTwin.CoreSim.Sandbox.Sensing;
 using Xunit;
@@ -246,6 +247,75 @@ namespace RobotTwin.CoreSim.Tests
             var r = System.Text.Json.Nodes.JsonNode.Parse(s.Handle("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + method + "\",\"params\":" + args + "}")!)!.AsObject();
             Assert.True(r["error"] == null, method + ": " + r["error"]?.ToJsonString());
             return r["result"]!;
+        }
+
+        /// <summary>
+        /// [cizge-eksik] What an outside test found acting with no edge: a magnet on a winding it falls through (their mutual
+        /// inductance, the magnet being its side's current) and open water on a float (its push: the weight, once it floats).
+        /// </summary>
+        [Fact]
+        public void AMagnetAtAWindingAndOpenWaterOnAFloatAreEdges()
+        {
+            var lib = PartLibrary.Default;
+            var (w, coil, magnet) = InductionTests.MagnetOverCoil(1e6);
+            var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, lib).GeometryOf, WorldCompiler.Compile(w, lib));
+            for (int i = 0; i < 20; i++) p.Advance(1e-3, null);
+            var link = p.Graph().Edges.Single(e => e.Kind == InteractionKind.Induction);
+            Assert.Equal(new[] { coil.Id, magnet.Id }.OrderBy(x => x, StringComparer.Ordinal), new[] { link.A, link.B });
+            double current = Magnetics.Remanence("N42") / MagneticField.Mu0 * 0.005;   // 5 mm long
+            Assert.Equal(p.CoilState(coil.Id)!.Value.Linkage / current, link.Measure * Math.Sign(p.CoilState(coil.Id)!.Value.Linkage), 9);
+
+            var sea = new WorldDocument();
+            var pool = sea.AddBody("box", 1, 1, 0.5, new WorldPose(), "PLA");
+            pool.Parameters[WorldPhysics.WaterKey] = "water";
+            pool.IsStatic = true;
+            var raft = sea.AddBody("box", 0.1, 0.1, 0.05, new WorldPose { Z = 0.47 }, "wood");
+            var q = WorldPhysics.Build(sea, new Automation.ApproximateGeometry(sea, lib).GeometryOf, null);
+            for (int i = 0; i < 6000; i++) q.Advance(1e-3, null);
+            var push = q.Graph().Edges.Single(e => e.Kind == InteractionKind.Liquid);
+            double mean = 0;   // it bobs a little still: over four seconds
+            for (int i = 0; i < 4000; i++)
+            {
+                q.Advance(1e-3, null);
+                mean += q.Graph().Edges.Single(e => e.Kind == InteractionKind.Liquid).Measure / 4000;
+            }
+
+            double weight = q.Scene.Bodies.First(b => ReferenceEquals(b.Tag, raft) || b.Id == raft.Id).Mass * 9.81;
+            _out.WriteLine($"{link}; {push}, {mean:F3} N over 4 s, the float's weight {weight:F3} N");
+            Assert.Equal("waters", push.Operator.Id);
+            Assert.InRange(mean, 0.97 * weight, 1.03 * weight);
+        }
+
+        /// <summary>
+        /// [cizge-eksik] contacts.list: a block gone to sleep still rests on the floor (its contacts as last solved, marked), and
+        /// one taken away by object.set_pose rests on it no more, before any step.
+        /// </summary>
+        [Fact]
+        public void ASleepingBlocksContactsAreListedAndAMovedOnesAreNot()
+        {
+            using var s = new Automation.ApiSession();
+            System.Text.Json.Nodes.JsonNode Call(string method, object args) =>
+                System.Text.Json.Nodes.JsonNode.Parse(s.Handle(System.Text.Json.JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 1, method, @params = args }))!)!["result"]!;
+            var w = new WorldDocument();
+            var block = w.AddBody("box", 0.1, 0.1, 0.1, new WorldPose(), "steel");
+            Call("world.load", new { world_json = w.ToJson() });
+            Call("sim.step", new { dt = 0.01, steps = 10 });
+            double Held(out bool asleep)
+            {
+                var list = Call("contacts.list", new { @object = block.Id }).AsArray();
+                asleep = list.Count > 0 && list.All(c => c!["asleep"] != null);
+                return list.Sum(c => (double)c!["normal_force_n"]!);
+            }
+
+            double awake = Held(out bool slept);
+            Assert.False(slept);
+            Call("sim.step", new { dt = 0.01, steps = 400 });
+            double resting = Held(out slept);
+            _out.WriteLine($"awake {awake:F3} N, later {resting:F3} N, asleep {slept}");
+            Assert.True(slept, "it went to sleep");
+            Assert.InRange(resting, 0.99 * awake, 1.01 * awake);
+            Call("object.set_pose", new { id = block.Id, position = new[] { 0.5, 0, 0.5 } });
+            Assert.Equal(0, Held(out _));
         }
     }
 }

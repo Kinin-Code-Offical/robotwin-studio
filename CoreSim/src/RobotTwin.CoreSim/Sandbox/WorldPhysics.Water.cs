@@ -161,6 +161,7 @@ namespace RobotTwin.CoreSim.Sandbox
                         {
                             Add(ref sum, Took(it.Body, HydroForces.Apply(it.Body, hull, water, t, dt, Scene.Gravity, centre, false)));
                             _hydro[it.Object.Id] = sum;
+                            if (sum.SubmergedVolume > 0) Act(w.Object.Id, it.Object.Id, InteractionKind.Liquid, PhysicsOperator.Waters, (sum.Buoyancy + sum.Drag).Length);
                             break;
                         }
                     }
@@ -178,6 +179,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     if (sum.SubmergedVolume > 0)
                     {
                         _hydro[it.Object.Id] = sum;
+                        Act(w.Object.Id, it.Object.Id, InteractionKind.Liquid, PhysicsOperator.Waters, (sum.Buoyancy + sum.Drag).Length);   // [cizge-eksik]
                         break;
                     }
                 }

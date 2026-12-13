@@ -21,7 +21,33 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>The contacts of the bodies asleep, as the solver last solved them when they fell asleep (asleep, the scene solves them no more).</summary>
-        private readonly Dictionary<(SceneBody A, SceneBody? B), double> _resting = new Dictionary<(SceneBody, SceneBody?), double>();
+        private readonly Dictionary<(SceneBody A, SceneBody? B), List<ContactSample>> _resting = new Dictionary<(SceneBody, SceneBody?), List<ContactSample>>();
+
+        /// <summary>[cizge-eksik] The contacts of the bodies asleep, as last solved: what they rest on still holds them.</summary>
+        public IEnumerable<ContactSample> RestingContacts()
+        {
+            foreach (var list in _resting.Values)
+                foreach (var c in list) yield return c;
+        }
+
+        /// <summary>
+        /// [cizge-eksik] A body put somewhere else from outside (the API's object.set_pose, an editor's drag): the contacts it had
+        /// are gone with the place it was in, not at the next step.
+        /// </summary>
+        internal void ForgetContacts(IReadOnlyCollection<SceneBody> moved)
+        {
+            Scene.ForgetContacts(moved);
+            List<(SceneBody, SceneBody?)>? gone = null;
+            foreach (var k in _resting.Keys)
+                foreach (var b in moved)
+                    if (ReferenceEquals(k.A, b) || ReferenceEquals(k.B, b))
+                    {
+                        (gone ??= new List<(SceneBody, SceneBody?)>()).Add(k);
+                        break;
+                    }
+
+            if (gone != null) foreach (var k in gone) _resting.Remove(k);
+        }
 
         private readonly HashSet<SceneBody> _asleep = new HashSet<SceneBody>();
         private readonly List<ContactSample> _contactScratch = new List<ContactSample>();
@@ -51,7 +77,10 @@ namespace RobotTwin.CoreSim.Sandbox
             Scene.CopyContacts(_contactScratch);
             foreach (var c in _contactScratch)
                 if (fell.Contains(c.A) || c.B != null && fell.Contains(c.B))
-                    _resting[(c.A, c.B)] = (_resting.TryGetValue((c.A, c.B), out double n) ? n : 0) + (double.IsFinite(c.NormalForce) ? c.NormalForce : 0);
+                {
+                    if (!_resting.TryGetValue((c.A, c.B), out var list)) _resting[(c.A, c.B)] = list = new List<ContactSample>();
+                    list.Add(c);
+                }
         }
 
         private readonly List<Func<IEnumerable<Interaction>>> _outsideSources = new List<Func<IEnumerable<Interaction>>>();
@@ -168,8 +197,8 @@ namespace RobotTwin.CoreSim.Sandbox
             Scene.CopyContacts(samples);
             foreach (var c in samples)
                 Add(IdOfBody(c.A), IdOfBody(c.B), InteractionKind.Contact, PhysicsOperator.Bodies, double.IsFinite(c.NormalForce) ? c.NormalForce : 0);
-            foreach (var kv in _resting)   // asleep: their contacts as last solved
-                Add(IdOfBody(kv.Key.A), IdOfBody(kv.Key.B), InteractionKind.Contact, PhysicsOperator.Bodies, kv.Value);
+            foreach (var c in RestingContacts())   // asleep: their contacts as last solved
+                Add(IdOfBody(c.A), IdOfBody(c.B), InteractionKind.Contact, PhysicsOperator.Bodies, double.IsFinite(c.NormalForce) ? c.NormalForce : 0);
 
             // the joints between two objects, or an object and the world: their reaction force
             foreach (var j in Scene.Joints)

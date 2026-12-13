@@ -239,7 +239,11 @@ namespace RobotTwin.CoreSim.Sandbox
                     {
                         if (!m.Permanent || Frame(m) is not { } f) continue;
                         if ((f.Centre - centre).Length > 12 * (c.Radius + c.Half + m.FieldRadius + m.FieldHalf)) continue;
-                        linkage += Induction.CoilMagnetLinkage(centre, axis, c.Radius, c.Half, c.Turns, f.Centre, f.Axis, m.FieldRadius, m.FieldHalf, m.Br / MagneticField.Mu0);
+                        double through = Induction.CoilMagnetLinkage(centre, axis, c.Radius, c.Half, c.Turns, f.Centre, f.Axis, m.FieldRadius, m.FieldHalf, m.Br / MagneticField.Mu0);
+                        linkage += through;
+                        // [cizge-eksik] the magnet is its side's current Br/μ0 over its length: what it links over that current is their mutual inductance
+                        double around = Math.Abs(m.Br) / MagneticField.Mu0 * 2 * m.FieldHalf;
+                        if (through != 0 && around > 0) Act(m.Item.Object.Id, c.Item.Object.Id, InteractionKind.Induction, PhysicsOperator.Induction, Math.Abs(through) / around);
                     }
 
                 double emf = double.IsNaN(c.Linkage) ? 0 : -(linkage - c.Linkage) / dt;
@@ -439,6 +443,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     if (!body.IsStatic) body.AddForce(ta * applied);
                     if (!t.Item.Body.IsStatic) t.Item.Body.AddForce(ta * -applied);
                     t.LastForce += applied;
+                    Act(m.Item.Object.Id, t.Item.Object.Id, InteractionKind.Magnet, PhysicsOperator.Induction, Math.Abs(applied));   // [cizge-eksik] its eddy brake
                 }
             }
         }

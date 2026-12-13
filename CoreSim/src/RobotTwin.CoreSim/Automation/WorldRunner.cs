@@ -827,7 +827,9 @@ namespace RobotTwin.CoreSim.Automation
             var p = position ?? current.Position;
             var q = orientation ?? current.Orientation;
             var turn = (q * current.Orientation.Conjugate).Normalized();
-            foreach (var b in AssemblyOf(o.Id))
+            var assembly = AssemblyOf(o.Id).ToList();
+            Physics.ForgetContacts(assembly);   // [cizge-eksik]
+            foreach (var b in assembly)
             {
                 b.Position = p + turn.Rotate(b.Position - current.Position);
                 b.Orientation = (turn * b.Orientation).Normalized();

@@ -52,7 +52,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(ring, closed * 0.9999, closed * 1.0001);
         }
 
-        private static (WorldDocument W, WorldObject Coil, WorldObject Magnet) MagnetOverCoil(double load)
+        internal static (WorldDocument W, WorldObject Coil, WorldObject Magnet) MagnetOverCoil(double load)
         {
             var lib = PartLibrary.Default;
             var w = new WorldDocument();
