@@ -133,6 +133,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 using (RobotTwin.CoreSim.Sdk.WorldSdkRuntime.IsolationScope(Options.IsolateScripts))   // [e-ayri-surec]
                     Physics = WorldPhysics.Build(World, Geometry.GeometryOf, Circuit, Options.Liquid);
+                    Physics.FollowCircuit(Simulator);   // [devre-defteri]
                 Physics.Fast = Options.Fast;   // [h13]
                 // [route] With the app's pin positions (a baked geometry file) the cables are the same physical ropes as in
                 // the app: routed, laid, settled, colliding and pulling on their plugs.

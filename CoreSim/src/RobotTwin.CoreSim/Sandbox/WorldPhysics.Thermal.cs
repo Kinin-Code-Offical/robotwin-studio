@@ -1109,24 +1109,27 @@ namespace RobotTwin.CoreSim.Sandbox
         private void GatherLosses(double dt, AnalogSimulator sim)
         {
             foreach (var n in _thermalNodes)
-                if (!n.Inner) n.LossJ += HeatOf(n, sim) * dt;
+                if (!n.Inner) n.LossJ += HeatOf(n, sim, dt) * dt;
             foreach (var mt in _motorThermal)
             {
-                mt.CopperJ += mt.Motor.CopperLoss * dt;
-                mt.FrictionJ += mt.Motor.FrictionLoss * dt;
-                mt.GearJ += mt.Motor.GearLoss * dt;
+                var (copper, friction, gear) = _booksKept ? _circuitBooks.MotorLoss(mt.Motor)
+                    : (mt.Motor.CopperLoss * dt, mt.Motor.FrictionLoss * dt, mt.Motor.GearLoss * dt);
+                mt.CopperJ += copper;
+                mt.FrictionJ += friction;
+                mt.GearJ += gear;
             }
 
             if (_batteryLossJ.Length != _batteryThermal.Count) Array.Resize(ref _batteryLossJ, _batteryThermal.Count);
             for (int i = 0; i < _batteryThermal.Count; i++)
             {
                 var b = _batteryThermal[i].Battery;
-                _batteryLossJ[i] += Math.Abs(b.Current) * (Math.Abs(b.Current) * b.SeriesResistance + Math.Abs(b.PolarizationVoltage)) * dt;
+                _batteryLossJ[i] += _booksKept ? _circuitBooks.LostIn(b)
+                    : Math.Abs(b.Current) * (Math.Abs(b.Current) * b.SeriesResistance + Math.Abs(b.PolarizationVoltage)) * dt;
             }
         }
 
         /// <summary>Heat produced inside an object by its devices (W); motors and batteries are handled with their inner nodes.</summary>
-        private double HeatOf(ThermalNode n, AnalogSimulator sim)
+        private double HeatOf(ThermalNode n, AnalogSimulator sim, double dt)
         {
             double p = 0;
             foreach (var d in n.Devices)
@@ -1153,7 +1156,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
                         break;
                     default:
-                        p += ReportedLoss(d);
+                        p += _booksKept ? _circuitBooks.LostIn(d) / dt : ReportedLoss(d);
                         break;
                 }
             }

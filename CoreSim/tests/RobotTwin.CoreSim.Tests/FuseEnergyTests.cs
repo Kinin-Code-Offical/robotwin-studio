@@ -38,6 +38,7 @@ namespace RobotTwin.CoreSim.Tests
             var sim = new AnalogSimulator(wc.Compiled.Circuit, new AnalogOptions { MaxStep = step });
             sim.Initialize(InitialState.OperatingPoint);
             var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, Lib).GeometryOf, wc);
+            p.FollowCircuit(sim);
             p.EnergyBalance();
             int n = (int)Math.Round(seconds / step);
             for (int i = 0; i < n; i++)
@@ -47,6 +48,25 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             return (p, sim);
+        }
+
+        /// <summary>
+        /// [devre-defteri] The same, the circuit called in long steps: the solver cuts them where the fuse melts, and what flowed
+        /// before the cut counts as what it was, not as the step's last (zero) current. With 0.5 Ω and 20 ms steps 42 % of all
+        /// that flowed was in no book; a near short (0.1 Ω) still leaves a little under 1 %.
+        /// </summary>
+        [Theory]
+        [InlineData(0.1, 0.02)]
+        [InlineData(0.5, 0.02)]
+        [InlineData(1.0, 0.01)]
+        [InlineData(2.0, 0.005)]
+        public void TheBooksCloseWhateverStepTheCircuitIsCalledIn(double ohms, double step)
+        {
+            var (p, sim) = Run(ohms, 0.5, step);
+            double flow = p.Energy.TotalFlow, worst = p.EnergyBalance().Max(l => Math.Abs(l.Unaccounted));
+            _out.WriteLine($"{ohms} Ω in {step * 1000} ms steps: flow {flow:F4} J, worst short {worst:F5} J ({worst / flow:P3})");
+            Assert.Contains(sim.Events, e => e.Code == EventCodes.FuseBlown);
+            Assert.True(worst < 0.01 * flow, $"unexplained {worst / flow:P3} of {flow:F3} J");
         }
 
         [Theory]

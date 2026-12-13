@@ -115,17 +115,35 @@ namespace RobotTwin.CoreSim.Sandbox
             return sum * b.Cells * b.EffectiveCapacityAh * 3600;   // [pil-yaslanma] what its age has left
         }
 
+        private readonly CircuitBooks _circuitBooks = new CircuitBooks();
+
+        /// <summary>
+        /// [devre-defteri] The simulator this world's circuit runs on, before its first step: what its devices give and lose is
+        /// counted over every step it takes. (Not told, the world starts counting at its own first step.)
+        /// </summary>
+        public void FollowCircuit(AnalogSimulator sim) => _circuitBooks.Follow(sim);
+
+        private bool _booksKept;
+
         /// <summary>[cf-enerji-defteri] The circuit's sources over a physics step: the cells' chemical energy and a supply's from outside.</summary>
         private void BookSources(double dt)
         {
-            if (!Energy.Started) StartBooks(EnergyStores());
+            _booksKept = _circuit != null && _stepSim != null && _circuitBooks.Close(_stepSim);   // [devre-defteri] over every step the circuit took since the last one
+            if (!Energy.Started)
+            {
+                // the circuit has taken its first step already: what the cells gave in it is booked below, so they start with it
+                var stores = EnergyStores();
+                if (_booksKept) foreach (var b in Cells()) stores[(int)EnergyAccount.Chemical] += _circuitBooks.GivenBy(b);
+                StartBooks(stores);
+            }
+
             if (_circuit == null) return;
             foreach (var kv in _circuit.Compiled.DevicesByPart)
                 foreach (var d in kv.Value)
                 {
                     if (d is Battery b)
                     {
-                        Energy.Book(EnergyAccount.Chemical, EnergyAccount.Electrical, b.OpenCircuitVoltage * b.Current * dt, "hücre");
+                        Energy.Book(EnergyAccount.Chemical, EnergyAccount.Electrical, _booksKept ? _circuitBooks.GivenBy(b) : b.OpenCircuitVoltage * b.Current * dt, "hücre");
                         // [pil-yaslanma] the capacity its age took holds no more charge: what was stored in it is gone
                         // with it (side reactions), its share of the cell's chemical energy since the last step
                         double health = b.Ageing.Health;
@@ -133,15 +151,15 @@ namespace RobotTwin.CoreSim.Sandbox
                             Energy.Book(EnergyAccount.Chemical, EnergyAccount.Room, ChemicalEnergy(b) * (was / health - 1), "pil yaşlanması");
                         _cellHealth[b] = health;
                     }
-                    else if (d is VoltageSource v && !(d is Ammeter)) Energy.Book(EnergyAccount.Room, EnergyAccount.Electrical, v.Voltage * v.Current * dt, "besleme");
-                    else if (d is CurrentSource i) Energy.Book(EnergyAccount.Room, EnergyAccount.Electrical, i.Voltage * i.Current * dt, "besleme");
-                    else if (d is BenchSupply bench) Energy.Book(EnergyAccount.Room, EnergyAccount.Electrical, bench.Power * dt, "besleme");
+                    else if (d is VoltageSource v && !(d is Ammeter)) Energy.Book(EnergyAccount.Room, EnergyAccount.Electrical, _booksKept ? _circuitBooks.GivenBy(v) : v.Voltage * v.Current * dt, "besleme");
+                    else if (d is CurrentSource i) Energy.Book(EnergyAccount.Room, EnergyAccount.Electrical, _booksKept ? _circuitBooks.GivenBy(i) : i.Voltage * i.Current * dt, "besleme");
+                    else if (d is BenchSupply bench) Energy.Book(EnergyAccount.Room, EnergyAccount.Electrical, _booksKept ? _circuitBooks.GivenBy(bench) : bench.Power * dt, "besleme");
                 }
 
             // the cables' copper and plug contacts: their heat goes to the room's air (they keep their own temperature)
             double wires = 0;
-            foreach (var wire in _circuit.CableDevices.Values) wires += Math.Abs(wire.Power);
-            Energy.Book(EnergyAccount.Electrical, EnergyAccount.Room, wires * dt, "kablo");
+            foreach (var wire in _circuit.CableDevices.Values) wires += _booksKept ? _circuitBooks.LostIn(wire) : Math.Abs(wire.Power) * dt;
+            Energy.Book(EnergyAccount.Electrical, EnergyAccount.Room, wires, "kablo");
         }
 
         // ------------------------------------------------------------------ forces on the bodies
