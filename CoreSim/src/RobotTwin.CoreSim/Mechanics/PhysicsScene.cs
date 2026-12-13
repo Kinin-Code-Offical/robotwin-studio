@@ -1777,10 +1777,13 @@ namespace RobotTwin.CoreSim.Mechanics
             // [kayik-yigin] or, one a little aside of the other both ways, one corner of each inside the other: two points on a
             // diagonal, and a block set so on another tipped over them. Where the faces' overlap has more corners, they carry it.
             int corners = nw.Count - first;
-            if (corners < 4 && sa.Kind == ShapeKind.Box && sb.Kind == ShapeKind.Box)
+            // (Four of one box's corners inside the other's face are its whole face: nothing to add.)
+            bool boxes = sa.Kind == ShapeKind.Box && sb.Kind == ShapeKind.Box;
+            if (npa > 0 && npb > 0 && !(boxes && (fromA - first >= 4 || nw.Count - fromA >= 4)))
             {
                 int mid = nw.Count;
-                BoxFaces(a, b, sa, A, sb, B, n, margin, in props, h);
+                if (boxes) BoxFaces(a, b, sa, A, sb, B, n, margin, in props, h);
+                else PolyFaces(a, b, nva, npa, sa.FloorPlane, nvb, npb, sb.FloorPlane, n, margin, in props, h);   // Mechanics/PhysicsScene.FaceClip.cs
                 int clipped = nw.Count - mid;
                 if (clipped > corners)
                 {

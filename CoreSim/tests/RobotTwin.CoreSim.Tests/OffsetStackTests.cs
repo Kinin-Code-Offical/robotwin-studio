@@ -50,5 +50,46 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(worst < 1e-3, $"a block moved {worst * 1000:F2} mm");
             Assert.True(worstTilt < 0.5, $"a block tilted {worstTilt:F2} degrees");
         }
+
+        /// <summary>An imported part meets as a convex hull: prisms of four and six sides and a wedge, 5 mm aside and turned 4°, on a box and on their like.</summary>
+        [Theory]
+        [InlineData("block", "box")]
+        [InlineData("block", "block")]
+        [InlineData("hexagon", "box")]
+        [InlineData("hexagon", "hexagon")]
+        [InlineData("wedge", "box")]
+        [InlineData("wedge", "wedge")]
+        [InlineData("cylinder", "box")]
+        public void AHullLaidALittleAsideStands(string kind, string under)
+        {
+            var s = new PhysicsScene { AirDensity = 0 };
+            SceneBody Make(string id, string what, double x, double y, double z, double yaw)
+            {
+                var at = new Vec3(x, y, z + 0.015);
+                var b = what == "cylinder" ? SceneBody.Cylinder(id, 0.03, 0.03, 0.3, at, "wood") : SceneBody.Box(id, new Vec3(0.06, 0.06, 0.03), 0.3, at, "wood");
+                if (what != "box" && what != "cylinder")
+                {
+                    int n = what == "hexagon" ? 6 : 4;
+                    double r = what == "hexagon" ? 0.032 : 0.03 * Math.Sqrt(2);
+                    b.Shape = CollisionShape.ConvexHull(Enumerable.Range(0, 2 * n).Select(k =>
+                    {
+                        double a = 2 * Math.PI * (k / 2 + (n == 4 ? 0.5 : 0)) / n;
+                        return new Vec3(r * Math.Cos(a) * (what == "wedge" && k % 2 == 1 ? 0.8 : 1), r * Math.Sin(a), k % 2 == 0 ? -0.015 : 0.015);
+                    }).ToList());
+                }
+
+                b.Orientation = Quat.FromAxisAngle(Vec3.UnitZ, yaw * Math.PI / 180);
+                return s.AddBody(b);
+            }
+
+            Make("low", under, 0, 0, 0, 0);
+            var top = Make("top", kind, 0.004, 0.003, 0.03, 4);
+            var start = top.Position;
+            for (int i = 0; i < 3000; i++) s.Step(1e-3);
+            double moved = (top.Position - start).Length, tilt = Math.Acos(Math.Min(1, top.Orientation.Rotate(Vec3.UnitZ).Z)) * 180 / Math.PI;
+            _out.WriteLine($"{kind} on {under}: moved {moved * 1000:F3} mm, tilted {tilt:F3} deg");
+            Assert.True(moved < 3e-4, $"moved {moved * 1000:F2} mm");
+            Assert.True(tilt < 0.2, $"tilted {tilt:F2} degrees");
+        }
     }
 }
