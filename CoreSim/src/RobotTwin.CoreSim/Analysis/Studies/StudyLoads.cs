@@ -1,0 +1,404 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using RobotTwin.CoreSim.Analysis.Fem;
+using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Modeling;
+
+namespace RobotTwin.CoreSim.Analysis.Studies
+{
+    /// <summary>
+    /// [part-study] A load on the part. [fem-yukler] Its kinds: on faces a total force, a pressure, a torque, a remote load
+    /// (a force at a point off the part) or a pin's push on a round hole; at a place on the surface a point load over its
+    /// radius; through the whole part an acceleration (g) or a steady spin.
+    /// </summary>
+    public sealed class StudyLoad
+    {
+        public const string Force = "kuvvet", Pressure = "basınç", Torque = "tork", Remote = "uzak", Point = "nokta", Bearing = "yatak",
+            Acceleration = "ivme", Spin = "merkezkaç";
+
+        /// <summary>Every kind, in the order they are offered.</summary>
+        public static readonly string[] Kinds = { Force, Pressure, Torque, Remote, Point, Bearing, Acceleration, Spin };
+
+        /// <summary>The part mesh's face indices; none for a load through the whole part (<see cref="Whole"/>), and a point load may name the faces it stays on.</summary>
+        public List<int> Faces { get; set; } = new List<int>();
+
+        /// <summary>
+        /// <see cref="Force"/>: a total force spread over the faces along (X, Y, Z); <see cref="Pressure"/>: a pressure pushing
+        /// on them; <see cref="Torque"/>: a torque about (X, Y, Z), right-handed; <see cref="Remote"/>: a force along (X, Y, Z)
+        /// at <see cref="At"/>, off the part, carried to the faces with its moment; <see cref="Point"/>: a force at
+        /// <see cref="At"/> on the surface, spread over <see cref="Radius"/>; <see cref="Bearing"/>: a pin pushing a round hole
+        /// along (X, Y, Z), its pressure a cosine over the half it pushes; <see cref="Acceleration"/>: every kilogram of the part
+        /// pushed along (X, Y, Z) as gravity does; <see cref="Spin"/>: the part turning about the axis (X, Y, Z) through <see cref="At"/>.
+        /// </summary>
+        public string Kind { get; set; } = Force;
+
+        /// <summary>Newtons for a force (remote, point and bearing loads too), pascals for a pressure, N·m for a torque, m/s² for an acceleration, rev/min for a spin.</summary>
+        public double Magnitude { get; set; } = 10;
+
+        /// <summary>The load's direction, or a torque's and a spin's axis (normalised when used); a pressure acts along each face's inward normal.</summary>
+        public double X { get; set; }
+
+        public double Y { get; set; }
+
+        public double Z { get; set; } = -1;
+
+        /// <summary>A remote or point load's place, or a point of a spin's axis (mm, the part's frame); null: the faces' middle, a spin through the part's centre of mass.</summary>
+        public double[]? At { get; set; }
+
+        /// <summary>A point load's radius (mm); 0: one and a half elements.</summary>
+        public double Radius { get; set; }
+
+        /// <summary>It acts through the whole part, on no face of it.</summary>
+        [System.Text.Json.Serialization.JsonIgnore]
+        public bool Whole => Kind is Acceleration or Spin;
+
+        /// <summary>It needs a direction or an axis.</summary>
+        [System.Text.Json.Serialization.JsonIgnore]
+        public bool Directed => Kind != Pressure;
+
+        internal Vec3 Direction => new Vec3(X, Y, Z).Normalized();
+
+        /// <summary><see cref="At"/> in metres.</summary>
+        internal Vec3? Place => At is { Length: 3 } a ? new Vec3(a[0], a[1], a[2]) * 0.001 : (Vec3?)null;
+
+        public StudyLoad Clone() => new StudyLoad { Faces = Faces.ToList(), Kind = Kind, Magnitude = Magnitude, X = X, Y = Y, Z = Z, At = (double[]?)At?.Clone(), Radius = Radius };
+    }
+
+    /// <summary>[fem-yukler] What a load put on the part: its kind, the total of its nodal forces (N) and their moment about the part's origin (N·m).</summary>
+    public sealed class StudyApplied
+    {
+        public string Kind { get; set; } = string.Empty;
+
+        public Vec3 Force { get; set; }
+
+        public Vec3 Moment { get; set; }
+
+        /// <summary>The mesh nodes it loads.</summary>
+        public int Nodes { get; set; }
+    }
+
+    /// <summary>[fem-yukler] The round wall a set of faces makes (a hole, a shaft): its axis, the axis' point nearest their middle (mm) and its radius (mm).</summary>
+    public readonly struct RoundWall
+    {
+        internal RoundWall(Vec3 axis, Vec3 centre, double radius)
+        {
+            Axis = axis;
+            Centre = centre;
+            Radius = radius;
+        }
+
+        public Vec3 Axis { get; }
+        public Vec3 Centre { get; }
+        public double Radius { get; }
+
+        /// <summary>
+        /// The faces' round wall, null when they make none. Its axis is the direction their normals have the least of (a
+        /// cylinder's are all across it) and its centre the point nearest the lines along their normals.
+        /// </summary>
+        public static RoundWall? Of(PolyMesh part, IEnumerable<int> faces)
+        {
+            var list = faces.Distinct().Where(f => f >= 0 && f < part.Faces.Count).Select(f => (At: part.FaceCenter(f), N: part.FaceNormal(f), Area: part.FaceArea(f))).Where(f => f.Area > 0).ToList();
+            double area = list.Sum(f => f.Area);
+            if (list.Count < 3 || !(area > 0)) return null;
+            var spread = list.Aggregate(new Mat3(0, 0, 0, 0, 0, 0, 0, 0, 0), (m, f) => m + Mat3.Outer(f.N, f.N) * (f.Area / area));
+            var (values, axes) = spread.SymmetricEigen();
+            var v = new[] { values.X, values.Y, values.Z };
+            int low = v[0] <= v[1] && v[0] <= v[2] ? 0 : v[1] <= v[2] ? 1 : 2;
+            double next = Enumerable.Range(0, 3).Where(k => k != low).Min(k => v[k]);
+            if (v[low] > 1e-3 || next < 0.02) return null;   // a cone or a ball has normals along the axis too; flat faces point one way
+            var axis = new Vec3(axes[0, low], axes[1, low], axes[2, low]);
+            var middle = list.Aggregate(Vec3.Zero, (s, f) => s + f.At * (f.Area / area));
+            // Σ A (1 − n·nᵀ)(c − p) = 0 across the axis; along it, the middle
+            var lhs = Mat3.Outer(axis, axis);
+            var rhs = axis * axis.Dot(middle);
+            foreach (var (at, n, a) in list)
+            {
+                var flat = (n - axis * n.Dot(axis)).Normalized();
+                var side = axis.Cross(flat);
+                var across = Mat3.Outer(side, side) * (a / area);
+                lhs += across;
+                rhs += across * at;
+            }
+
+            double det = lhs.Column(0).Dot(lhs.Column(1).Cross(lhs.Column(2)));
+            if (Math.Abs(det) < 1e-9) return null;
+            Vec3 c0 = lhs.Column(0), c1 = lhs.Column(1), c2 = lhs.Column(2);
+            var centre = new Vec3(rhs.Dot(c1.Cross(c2)), c0.Dot(rhs.Cross(c2)), c0.Dot(c1.Cross(rhs))) / det;
+            double Off((Vec3 At, Vec3 N, double Area) f)
+            {
+                var r = f.At - centre;
+                return (r - axis * r.Dot(axis)).Length;
+            }
+
+            double radius = list.Sum(f => Off(f) * f.Area) / area;
+            if (!(radius > 0) || list.Any(f => Math.Abs(Off(f) - radius) > 0.1 * radius)) return null;
+            if (axis.X + axis.Y + axis.Z < 0) axis = -axis;
+            return new RoundWall(axis, centre, radius);
+        }
+    }
+
+    /// <summary>[part-study] The faces of a part on its mesh: the boundary nodes and the surface triangles that lie on chosen ones, and the loads put there.</summary>
+    internal sealed class StudySurface
+    {
+        private readonly PolyMesh _part;
+        private readonly TetMesh _mesh;
+
+        public StudySurface(PolyMesh part, TetMesh mesh)
+        {
+            _part = part;
+            _mesh = mesh;
+        }
+
+        /// <summary>The faces' polygons as triangles (m).</summary>
+        public List<(Vec3 A, Vec3 B, Vec3 C)> Triangles(IEnumerable<int> faces)
+        {
+            var tris = new List<(Vec3 A, Vec3 B, Vec3 C)>();
+            foreach (int f in faces.Distinct())
+            {
+                if (f < 0 || f >= _part.Faces.Count) continue;
+                var loop = _part.Faces[f];
+                for (int k = 1; k + 1 < loop.Length; k++)
+                    tris.Add((_part.Vertices[loop[0]] * 0.001, _part.Vertices[loop[k]] * 0.001, _part.Vertices[loop[k + 1]] * 0.001));
+            }
+
+            return tris;
+        }
+
+        private static (Vec3 Lo, Vec3 Hi) Box(List<(Vec3 A, Vec3 B, Vec3 C)> tris)
+        {
+            var lo = new Vec3(double.MaxValue, double.MaxValue, double.MaxValue);
+            var hi = new Vec3(double.MinValue, double.MinValue, double.MinValue);
+            foreach (var (a, b, c) in tris)
+            {
+                lo = Vec3.Min(lo, Vec3.Min(a, Vec3.Min(b, c)));
+                hi = Vec3.Max(hi, Vec3.Max(a, Vec3.Max(b, c)));
+            }
+
+            return (lo, hi);
+        }
+
+        /// <summary>Nodes on given faces: boundary nodes within a third of an element of the faces' polygons.</summary>
+        public List<int> NodesOn(IEnumerable<int> faces)
+        {
+            var tris = Triangles(faces);
+            double tol = 0.35 * _mesh.ElementSize;
+            var (lo, hi) = Box(tris);
+            return _mesh.SurfaceNodes.Where(n => Near(_mesh.Nodes[n], tris, lo, hi, tol)).ToList();
+        }
+
+        /// <summary>The mesh's surface triangles lying on given faces: their middle within a tenth of an element of the faces' polygons.</summary>
+        public List<int[]> FacesOn(IEnumerable<int> faces)
+        {
+            var tris = Triangles(faces);
+            double tol = 0.1 * _mesh.ElementSize;
+            var (lo, hi) = Box(tris);
+            return _mesh.Surface.Where(s => Near(Middle(s), tris, lo, hi, tol)).ToList();
+        }
+
+        private Vec3 Middle(int[] s) => (_mesh.Nodes[s[0]] + _mesh.Nodes[s[1]] + _mesh.Nodes[s[2]]) * (1.0 / 3);
+
+        private static bool Near(Vec3 p, List<(Vec3 A, Vec3 B, Vec3 C)> tris, Vec3 lo, Vec3 hi, double tol)
+        {
+            if (p.X < lo.X - tol || p.Y < lo.Y - tol || p.Z < lo.Z - tol || p.X > hi.X + tol || p.Y > hi.Y + tol || p.Z > hi.Z + tol) return false;
+            foreach (var (a, b, c) in tris)
+                if (PartStudyRunner.TriangleDistance(p, a, b, c) <= tol) return true;
+            return false;
+        }
+
+        // [part-study] a load spread evenly over faces, as a uniform traction loads the nodes: each mesh triangle lying on them
+        // (its middle within a tenth of an element of their polygons) gives its area to its nodes, a third to each edge's
+        // middle of a quadratic one and none to its corners, a third to each corner of a linear one; the shares sum to 1. No
+        // triangle on them: equal shares among the nodes on them, as before.
+        private Dictionary<int, double> Shares(IEnumerable<int> faces)
+        {
+            var w = new Dictionary<int, double>();
+            void Give(int n, double a) => w[n] = (w.TryGetValue(n, out double v) ? v : 0) + a;
+            foreach (var s in FacesOn(faces))
+            {
+                double area = 0.5 * (_mesh.Nodes[s[1]] - _mesh.Nodes[s[0]]).Cross(_mesh.Nodes[s[2]] - _mesh.Nodes[s[0]]).Length;
+                for (int k = 0; k < 3; k++) Give(s[3 + k] >= 0 ? s[3 + k] : s[k], area / 3);
+            }
+
+            if (w.Count == 0)
+                foreach (int n in NodesOn(faces))
+                    w[n] = 1;
+            double sum = w.Values.Sum();
+            foreach (int n in w.Keys.ToList()) w[n] /= sum;
+            return w;
+        }
+
+        /// <summary>The patch faces make on the mesh; faces smaller than its triangles, the nodes on them alike.</summary>
+        private ElasticModel.SurfacePatch Patch(IEnumerable<int> faces)
+        {
+            var patch = ElasticModel.Patch(_mesh, FacesOn(faces));
+            if (patch.Count == 0)
+                foreach (int n in NodesOn(faces))
+                    patch.Add(_mesh.Nodes[n], Vec3.Zero, 1, new[] { n }, new[] { 1.0 });
+            return patch;
+        }
+
+        /// <summary>A load as a load case of its own (the part held by its supports, no inertia relief); what changed of it, into <paramref name="notes"/>.</summary>
+        public FemLoadCase Case(StudyLoad l, Vec3 centreOfMass, List<(string Text, double Value)>? notes = null)
+        {
+            var lc = new FemLoadCase { InertiaRelief = false };
+            var dir = l.Direction;
+            if (l.Kind == StudyLoad.Pressure)
+            {
+                // each face: its area × pressure, pushing along its inward normal, spread evenly over it
+                foreach (int f in l.Faces.Distinct())
+                {
+                    var force = _part.FaceNormal(f) * (-l.Magnitude * _part.FaceArea(f) * 1e-6);
+                    foreach (var kv in Shares(new[] { f }))
+                        if (kv.Value > 0) lc.NodeLoads.Add((kv.Key, force * kv.Value));
+                }
+
+                return lc;
+            }
+
+            if (l.Kind == StudyLoad.Acceleration)
+            {
+                lc.Gravity = dir * l.Magnitude;
+                return lc;
+            }
+
+            if (l.Kind == StudyLoad.Spin)
+            {
+                lc.Spins.Add(new SpinLoad(dir * (l.Magnitude * 2 * Math.PI / 60), l.Place ?? centreOfMass));
+                return lc;
+            }
+
+            if (l.Kind is StudyLoad.Torque or StudyLoad.Remote or StudyLoad.Point or StudyLoad.Bearing)
+            {
+                var f = new double[3 * _mesh.Nodes.Count];
+                bool carried;
+                if (l.Kind == StudyLoad.Torque)
+                {
+                    var patch = Patch(l.Faces);
+                    carried = patch.Spread(f, Vec3.Zero, dir * l.Magnitude, patch.Middle);
+                }
+                else if (l.Kind == StudyLoad.Remote)
+                {
+                    var patch = Patch(l.Faces);
+                    carried = patch.Spread(f, dir * l.Magnitude, Vec3.Zero, l.Place ?? patch.Middle);
+                }
+                else if (l.Kind == StudyLoad.Bearing)
+                {
+                    if (!(RoundWall.Of(_part, l.Faces) is { } wall)) throw new InvalidOperationException(NotRound);
+                    carried = ElasticModel.Patch(_mesh, FacesOn(l.Faces)).Bearing(f, dir * l.Magnitude, wall.Axis, wall.Centre * 0.001);
+                }
+                else carried = PointLoad(l, f, notes);
+
+                if (!carried) throw new InvalidOperationException("Yükün yüzeyi onu taşıyacak kadar geniş değil: eleman boyunu küçültün ya da daha çok yüz seçin.");
+                for (int n = 0; n < _mesh.Nodes.Count; n++)
+                {
+                    var v = new Vec3(f[3 * n], f[3 * n + 1], f[3 * n + 2]);
+                    if (v.X != 0 || v.Y != 0 || v.Z != 0) lc.NodeLoads.Add((n, v));
+                }
+
+                return lc;
+            }
+
+            foreach (var kv in Shares(l.Faces))
+                if (kv.Value > 0) lc.NodeLoads.Add((kv.Key, dir * (l.Magnitude * kv.Value)));
+            return lc;
+        }
+
+        public const string NotRound = "Yatak yükü yuvarlak bir yüzey ister (bir delik ya da mil).";
+
+        /// <summary>
+        /// A force at a place on the surface, its pressure falling from the place to nothing at the radius as 1 − (d/R)², over
+        /// the faces named or, with none, the surface facing as it does there (a thin part's other side is not loaded). The
+        /// radius is at least an element: a smaller patch would be one node's force, whose stress grows without bound as the
+        /// mesh is refined.
+        /// </summary>
+        private bool PointLoad(StudyLoad l, double[] f, List<(string Text, double Value)>? notes)
+        {
+            var faces = l.Faces.Count > 0 ? FacesOn(l.Faces) : _mesh.Surface;
+            if (faces.Count == 0) return false;
+            var at = l.Place ?? ElasticModel.Patch(_mesh, faces).Middle;
+            var nearest = faces[0];
+            var on = at;
+            double best = double.MaxValue;
+            foreach (var s in faces)
+            {
+                var p = Closest(at, _mesh.Nodes[s[0]], _mesh.Nodes[s[1]], _mesh.Nodes[s[2]]);
+                double d = (p - at).Length;
+                if (d >= best) continue;
+                best = d;
+                nearest = s;
+                on = p;
+            }
+
+            double h = _mesh.ElementSize, asked = l.Radius > 0 ? l.Radius * 0.001 : 1.5 * h, radius = Math.Max(asked, h);
+            if (radius > asked) notes?.Add(("Nokta yükünün yarıçapı bir eleman boyuna büyütüldü: {0:0.##} mm.", radius * 1000));
+            var facing = (_mesh.Nodes[nearest[1]] - _mesh.Nodes[nearest[0]]).Cross(_mesh.Nodes[nearest[2]] - _mesh.Nodes[nearest[0]]).Normalized();
+            var patch = ElasticModel.Patch(_mesh, faces.Where(s => _mesh.Nodes.Count > 0 && (Middle(s) - on).Length < radius + 2 * h), (p, n) =>
+            {
+                double d = (p - on).Length / radius;
+                return d < 1 && (l.Faces.Count > 0 || n.Dot(facing) > 0.3) ? 1 - d * d : 0;
+            });
+            return patch.Spread(f, l.Direction * l.Magnitude, Vec3.Zero, on);
+        }
+
+        /// <summary>The point of the triangle a, b, c nearest to <paramref name="p"/> (Ericson).</summary>
+        internal static Vec3 Closest(Vec3 p, Vec3 a, Vec3 b, Vec3 c)
+        {
+            Vec3 ab = b - a, ac = c - a, ap = p - a;
+            double d1 = ab.Dot(ap), d2 = ac.Dot(ap);
+            if (d1 <= 0 && d2 <= 0) return a;
+            var bp = p - b;
+            double d3 = ab.Dot(bp), d4 = ac.Dot(bp);
+            if (d3 >= 0 && d4 <= d3) return b;
+            double vc = d1 * d4 - d3 * d2;
+            if (vc <= 0 && d1 >= 0 && d3 <= 0) return a + ab * (d1 / (d1 - d3));
+            var cp = p - c;
+            double d5 = ab.Dot(cp), d6 = ac.Dot(cp);
+            if (d6 >= 0 && d5 <= d6) return c;
+            double vb = d5 * d2 - d1 * d6;
+            if (vb <= 0 && d2 >= 0 && d6 <= 0) return a + ac * (d2 / (d2 - d6));
+            double va = d3 * d6 - d5 * d4;
+            if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) return b + (c - b) * ((d4 - d3) / ((d4 - d3) + (d5 - d6)));
+            double denom = 1 / (va + vb + vc);
+            return a + ab * (vb * denom) + ac * (vc * denom);
+        }
+    }
+
+    public static partial class PartStudyRunner
+    {
+        /// <summary>[fem-yukler] What each of the study's loads put on the mesh, as totals.</summary>
+        private static List<StudyApplied> Applied(PartStudy study, ElasticModel model, FemLoadCase loads)
+        {
+            var list = new List<StudyApplied>();
+            for (int k = 0; k < loads.Parts.Count && k < study.Loads.Count; k++)
+            {
+                var f = model.Loads(loads.Parts[k], out _, out _, out _);
+                Vec3 force = Vec3.Zero, moment = Vec3.Zero;
+                int nodes = 0;
+                for (int n = 0; n < model.Mesh.Nodes.Count; n++)
+                {
+                    var v = new Vec3(f[3 * n], f[3 * n + 1], f[3 * n + 2]);
+                    if (v.X == 0 && v.Y == 0 && v.Z == 0) continue;
+                    force += v;
+                    moment += model.Mesh.Nodes[n].Cross(v);
+                    nodes++;
+                }
+
+                list.Add(new StudyApplied { Kind = study.Loads[k].Kind, Force = force, Moment = moment, Nodes = nodes });
+            }
+
+            return list;
+        }
+
+        /// <summary>
+        /// [fem-yukler] The study's loads as they lie on its mesh: the nodes (m, the part's frame) and the force on each (N, 3 a
+        /// node), one load's (<paramref name="load"/>) or all of them together (−1, with the part's own weight).
+        /// </summary>
+        public static (Vec3[] Nodes, double[] Force) LoadField(PolyMesh part, PartStudy study, int load = -1, CancellationToken cancel = default)
+        {
+            var (model, loads, mesh) = PrepareWith(part, study, null, study.ElementSize * 0.001, cancel);
+            return (mesh.Nodes.ToArray(), model.Loads(load >= 0 ? loads.Parts[load] : loads, out _, out _, out _));
+        }
+    }
+}

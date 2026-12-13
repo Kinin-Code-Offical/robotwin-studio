@@ -546,12 +546,33 @@ ve montajın hesapları (`assembly.fit`, `assembly.tolerance`, `assembly.bolt`, 
 | `assembly.open` | – | taslağın montajı (Montaj'ı ya da boş bir montaj) oturumun dünyası olarak (`world.describe` gibi): `world.edit` ile kurulur |
 | `assembly.save` | – | `{objects, joints}`: dünyanın şimdiki hâli taslağa Montaj'ı olarak geri konur; `circuit.save` onu .rwproj'a yazar |
 
+### Parçanın dayanımı
+
+Parça taslağında (`model.new` / `model.open`) Parça sayfasının çalışması: parça yüzlerinden (`fixed` ya da her birinin
+tuttuğu eksenlerle `fixtures`) ya da `supports` ile tutulur, üstüne istenen sayıda `loads` konur, gerilmesi ve yer
+değiştirmesi çıkar. Yüzler `model.get` sırasıyla ya da parçanın bir yanıyla (`"-x"` … `"+z"`), yerler parçanın çerçevesinde mm.
+
+| Yükün `kind`'ı | Alanları | Ne yapar |
+|---|---|---|
+| `force` | `faces`, `force` [x, y, z] N | yüzlere eşit yayılan toplam kuvvet |
+| `pressure` | `faces`, `pressure` MPa | her yüzü içe doğru iter |
+| `torque` | `faces`, `torque` [x, y, z] N·m | kendi yönü çevresinde (sağ el) tork, T·r/J gibi yayılır |
+| `remote` | `faces`, `force` N, `at` mm | parçanın dışındaki bir noktadaki kuvvet, yüzlere momentiyle aktarılır |
+| `point` | `at` mm, `force` N, `radius?` mm, `faces?` | yüzeydeki bir yere kuvvet, basıncı yarıçapta sıfıra iner (en az bir eleman; öntanımlı 1,5 eleman) |
+| `bearing` | `faces`, `force` N | yuvarlak bir deliği (ya da mili) iten pim: ittiği yarıda p₀·cos θ, p₀ = 2F/(π·R·L) |
+| `acceleration` | `acceleration` [x, y, z] m/s² | parçanın her kilogramını yerçekimi gibi bu yönde çeker |
+| `spin` | `rpm`, `axis?`=z, `at?` mm | `at` noktasından (öntanımlı kütle merkezi) geçen eksende dönen parça: dışa doğru ρ·ω²·r |
+
+| Yöntem | Parametreler | Sonuç |
+|---|---|---|
+| `part.stress` | `object?`, `fixed?`, `fixtures?` [{`faces`, `axes`=xyz}], `supports?` [{`faces`, `stiffness` N/mm³, `axis?`}], `loads`, `gravity?`=false, `material?`, `element_size?` mm, `large_displacement?`=false, `probe?` mm, `field?`=`stress` \| `displacement` | `max_stress`, `stress_p98`, `yield` MPa, `safety_factor`, `max_displacement` mm, `worst` mm, `applied` [{`kind`, `force` N, parçanın başlangıç noktasına göre `moment` N·m, `nodes`}] (her yükün düğüm kuvvetlerinin toplamı), `mesh`, `probe` {`point`, `displacement`, `stress`}, `notes`, `field` {`nodes`, `values`} |
+
 ### Parçanın dinamik analizi
 
 Parça taslağında (`model.new` / `model.open`) parça, Parça sayfasının çalışması gibi kurulur: `object?` (kimliği ya da adı;
 öntanımlı ilk parça), `fixed` ve `load` (tutulan ve yüklenen yüzler: `model.get`'in saydığı sıralar ya da parçanın bir yanı,
 `"-x"`, `"+x"`, `"-y"`, `"+y"`, `"-z"`, `"+z"`: o kenarda o yöne bakan yüzleri), `force` [x, y, z] N (yüklenen yüzlere
-yayılır), `material?` (öntanımlı parçanın kendi malzemesi), `element_size?` mm, `modes?`=8, `damping?`=0.02 (ζ, her mod için
+yayılır; ya da `part.stress`'in aldığı türlerle `loads`), `material?` (öntanımlı parçanın kendi malzemesi), `element_size?` mm, `modes?`=8, `damping?`=0.02 (ζ, her mod için
 aynı), `probe?` [x, y, z] mm (okunan nokta: ona en yakın ağ düğümü; öntanımlı yüklenen yüzlerin ortası). Hareket en düşük
 modlarındır (modal süperpozisyon); dışarıda kalan modlar yüke olduğu gibi karşılık verir, böylece yavaş bir yük statik sehimi
 tam olarak verir.

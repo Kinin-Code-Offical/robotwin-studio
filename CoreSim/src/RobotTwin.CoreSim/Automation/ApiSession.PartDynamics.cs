@@ -22,7 +22,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddPartDynamicsMethods()
         {
-            Add("part.frequency_response", "{object?, fixed, load, force[x,y,z] N, material?, damping?=0.02, from?, to?, points?=120, log?=true, modes?=8, probe?[x,y,z] mm, element_size?} → {natural_frequencies, frequencies, amplitude{x,y,z} mm, magnitude mm, phase °, static mm, peak{frequency, amplitude}}", p =>
+            Add("part.frequency_response", "{object?, fixed, load?, force?[x,y,z] N, loads?: [as part.stress], material?, damping?=0.02, from?, to?, points?=120, log?=true, modes?=8, probe?[x,y,z] mm, element_size?} → {natural_frequencies, frequencies, amplitude{x,y,z} mm, magnitude mm, phase °, static mm, peak{frequency, amplitude}}", p =>
             {
                 var (dyn, node, axis) = PartSetup(p);
                 var f = dyn.Modes.Frequencies.Where(x => x > 1e-6).ToList();
@@ -50,7 +50,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["probe"] = J.Arr(new[] { dyn.Mesh.Nodes[node].X * 1000, dyn.Mesh.Nodes[node].Y * 1000, dyn.Mesh.Nodes[node].Z * 1000 })
                 };
             });
-            Add("part.transient", "{object?, fixed, load, force[x,y,z] N, history?=step|impulse:s|sine:Hz|ramp:s|[[t, s]…], duration? s, step? s, damping?=0.02, modes?=8, probe?[x,y,z] mm, element_size?} → {natural_frequencies, time, displacement{x,y,z} mm, magnitude mm, static mm, peak{value, time}, dynamic_factor}", p =>
+            Add("part.transient", "{object?, fixed, load?, force?[x,y,z] N, loads?: [as part.stress], history?=step|impulse:s|sine:Hz|ramp:s|[[t, s]…], duration? s, step? s, damping?=0.02, modes?=8, probe?[x,y,z] mm, element_size?} → {natural_frequencies, time, displacement{x,y,z} mm, magnitude mm, static mm, peak{value, time}, dynamic_factor}", p =>
             {
                 var (dyn, node, _) = PartSetup(p);
                 var f = dyn.Modes.Frequencies.Where(x => x > 1e-6).ToList();
@@ -145,17 +145,22 @@ namespace RobotTwin.CoreSim.Automation
             var mesh = doc.WorldMesh(o);
             if (mesh.IsEmpty) throw ApiException.BadParam("object", "the part has no solid");
             var fixedFaces = Faces(mesh, J.Get(p, "fixed"), "fixed");
-            var loadFaces = Faces(mesh, J.Get(p, "load"), "load");
-            var force = Point(p!, "force") ?? throw ApiException.BadParam("force", "the load: [x, y, z] N");
-            if (force.Length <= 0) throw ApiException.BadParam("force", "a load that is not zero");
             var study = new PartStudy
             {
                 Material = MaterialOf(p) ?? (string.IsNullOrWhiteSpace(o.Material) ? "PLA" : o.Material),
                 ElementSize = J.Num(p, "element_size") ?? 0
             };
             study.Fixtures.Add(new StudyFixture { Faces = fixedFaces });
-            var dir = force.Normalized();
-            study.Loads.Add(new StudyLoad { Faces = loadFaces, Kind = StudyLoad.Force, Magnitude = force.Length, X = dir.X, Y = dir.Y, Z = dir.Z });
+            study.Loads.AddRange(LoadsOf(p, mesh));   // [fem-yukler] any kinds, as part.stress takes them
+            if (study.Loads.Count == 0 || J.Get(p, "load") != null || J.Get(p, "force") != null)
+            {
+                var loadFaces = Faces(mesh, J.Get(p, "load"), "load");
+                var force = Point(p!, "force") ?? throw ApiException.BadParam("force", "the load: [x, y, z] N");
+                if (force.Length <= 0) throw ApiException.BadParam("force", "a load that is not zero");
+                var dir = force.Normalized();
+                study.Loads.Insert(0, new StudyLoad { Faces = loadFaces, Kind = StudyLoad.Force, Magnitude = force.Length, X = dir.X, Y = dir.Y, Z = dir.Z });
+            }
+
             PartDynamics dyn;
             try
             {
@@ -166,12 +171,20 @@ namespace RobotTwin.CoreSim.Automation
                 throw ApiException.BadParam("fixed", ex.Message);
             }
 
-            // the read point: the one given, or the loaded faces' middle
-            var probe = Point(p!, "probe") ?? loadFaces.Select(mesh.FaceCenter).Aggregate(Vec3.Zero, (a, b) => a + b) * (1.0 / loadFaces.Count);
-            int node = dyn.NearestNode(probe * 0.001);
-            double ax = Math.Abs(dir.X), ay = Math.Abs(dir.Y), az = Math.Abs(dir.Z);
+            // the read point: the one given, the loaded faces' middle, or (loads through the whole part) where it gives most
+            var faces = study.Loads.SelectMany(l => l.Faces).ToList();
+            int node;
+            if (Point(p!, "probe") is { } probe) node = dyn.NearestNode(probe * 0.001);
+            else if (faces.Count > 0) node = dyn.NearestNode(faces.Select(mesh.FaceCenter).Aggregate(Vec3.Zero, (a, b) => a + b) * (0.001 / faces.Count));
+            else node = Enumerable.Range(0, dyn.Mesh.Nodes.Count).OrderByDescending(i => StaticSize(dyn, i)).First();
+            // a force's own axis; for the others the one the part gives most along there
+            var along = study.Loads.All(l => l.Kind == StudyLoad.Force) ? study.Loads.Aggregate(Vec3.Zero, (s, l) => s + new Vec3(l.X, l.Y, l.Z) * l.Magnitude)
+                : new Vec3(dyn.Static[3 * node], dyn.Static[3 * node + 1], dyn.Static[3 * node + 2]);
+            double ax = Math.Abs(along.X), ay = Math.Abs(along.Y), az = Math.Abs(along.Z);
             return (dyn, node, ax >= ay && ax >= az ? 0 : ay >= az ? 1 : 2);
         }
+
+        private static double StaticSize(PartDynamics dyn, int node) => Math.Sqrt(Enumerable.Range(0, 3).Sum(a => dyn.Static[3 * node + a] * dyn.Static[3 * node + a]));
 
         /// <summary>Faces by index ([3, 4]) or by a side of the part ("-z": the faces looking down at the bottom, "+x" …).</summary>
         private static List<int> Faces(PolyMesh mesh, JsonNode? node, string name)

@@ -60,12 +60,28 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// <summary>Angular velocity of the part (body frame, rad/s) for centrifugal loads.</summary>
         public Vec3 Omega { get; set; }
 
+        /// <summary>[fem-yukler] The part turning about axes of its own frame, held by its supports (<see cref="ElasticModel.AddSpin"/>).</summary>
+        public List<SpinLoad> Spins { get; } = new List<SpinLoad>();
+
         /// <summary>
         /// Inertia relief: the part is free; the rigid-body acceleration that balances every applied
         /// load is applied as a d'Alembert body force and a statically determinate 3-2-1 support removes
         /// the rigid motion (its reactions are ~0). False = only the user's fixed supports hold the part.
         /// </summary>
         public bool InertiaRelief { get; set; } = true;
+
+        /// <summary>[fem-yukler] The loads this case is made of, each a case of its own (empty when it was not put together from others).</summary>
+        internal List<FemLoadCase> Parts { get; } = new List<FemLoadCase>();
+
+        /// <summary>[fem-yukler] Adds another case's loads, each times <paramref name="factor"/>.</summary>
+        internal void Include(FemLoadCase other, double factor = 1)
+        {
+            foreach (var l in other.Loads) Loads.Add(new PointLoad(l.Point, l.Force * factor, l.Source));
+            foreach (var (n, force) in other.NodeLoads) NodeLoads.Add((n, force * factor));
+            foreach (var j in other.Joints) Joints.Add(new JointLoad(j.Point, j.Force * factor, j.Moment * factor));
+            foreach (var s in other.Spins) Spins.Add(new SpinLoad(s.Omega, s.Point, s.Factor * factor));
+            Gravity += other.Gravity * factor;
+        }
     }
 
     /// <summary>Result of one static solve.</summary>
@@ -153,6 +169,9 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         public double[] Inertia { get; private set; } = new double[9];
 
         public double Tolerance { get; set; } = 1e-8;
+
+        /// <summary>[fem-yukler] What putting a study's loads on the mesh changed of them (a format and its value).</summary>
+        internal List<(string Text, double Value)> LoadNotes { get; } = new List<(string Text, double Value)>();
 
         /// <summary>
         /// Uniform free thermal strain α·ΔT of the part (temperature above the assembly temperature).
@@ -600,13 +619,17 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             Inertia[3] * v.X + Inertia[4] * v.Y + Inertia[5] * v.Z,
             Inertia[6] * v.X + Inertia[7] * v.Y + Inertia[8] * v.Z);
 
-        /// <summary>Builds the load vector of a case; with inertia relief also returns the balancing acceleration.</summary>
-        public double[] LoadVector(FemLoadCase lc, out Vec3 reliefAccel, out double totalLoad)
+        /// <summary>
+        /// [fem-yukler] A case's loads as nodal forces (N, 3 a node) without what the part strains itself with (heat, creep,
+        /// bolts): their total and moment about the centre of mass (gravity's left out: it pulls at the centre), and the sum of
+        /// their sizes.
+        /// </summary>
+        public double[] Loads(FemLoadCase lc, out Vec3 sumF, out Vec3 sumM, out double totalLoad)
         {
             if (_nodeMass == null || _nodeMoment == null) Assemble();
             var f = new double[DofCount];
-            var sumF = Vec3.Zero;
-            var sumM = Vec3.Zero;
+            sumF = Vec3.Zero;
+            sumM = Vec3.Zero;
             totalLoad = 0;
             foreach (var l in lc.Loads)
             {
@@ -634,11 +657,28 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 totalLoad += j.Force.Length;
             }
 
+            foreach (var spin in lc.Spins)
+            {
+                // about the centre of mass the spin's body force turns the part by −ω × (I·ω) and pushes it by its total
+                var push = AddSpin(f, spin, out double size);
+                sumF += push;
+                sumM -= spin.Omega.Cross(InertiaTimes(spin.Omega)) * spin.Factor;
+                totalLoad += size;
+            }
+
             AddBodyAcceleration(f, lc.Gravity);
+            totalLoad += Mass * lc.Gravity.Length;
+            return f;
+        }
+
+        /// <summary>Builds the load vector of a case; with inertia relief also returns the balancing acceleration.</summary>
+        public double[] LoadVector(FemLoadCase lc, out Vec3 reliefAccel, out double totalLoad)
+        {
+            if (_nodeMass == null || _nodeMoment == null) Assemble();
+            var f = Loads(lc, out var sumF, out var sumM, out totalLoad);
             AddThermalLoad(f);   // self-balanced: it never changes the inertia-relief acceleration
             AddInitialStrainLoad(f);   // [sunme] self-balanced too
             AddPrestrainLoad(f);   // [fem-ag-iyilestirme] bolts' preload, self-balanced too
-            totalLoad += Mass * lc.Gravity.Length;
             reliefAccel = Vec3.Zero;
             if (!lc.InertiaRelief) return f;
 

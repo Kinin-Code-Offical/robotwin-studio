@@ -258,27 +258,7 @@ namespace RobotWin.Studio.Pages
             {
                 // loads
                 _study.Children.Add(Overline(Lang.T("Yükler")));
-                for (int i = 0; i < s.Loads.Count; i++)
-                {
-                    int k = i;
-                    var l = s.Loads[i];
-                    bool pressure = l.Kind == StudyLoad.Pressure;
-                    var row = new StackPanel { Margin = new Thickness(0, 0, 0, 6) };
-                    row.Children.Add(ItemRow(Lang.T(pressure ? $"Basınç · {l.Faces.Count} yüz" : $"Kuvvet · {l.Faces.Count} yüz"), () => StudyEdit("yük kaldırıldı", st => st.Loads.RemoveAt(k)), () => ShowFaces(l.Faces)));
-                    row.Children.Add(Row(Lang.T(pressure ? "Basınç (kPa)" : "Kuvvet (N)"), Number(pressure ? l.Magnitude / 1000 : l.Magnitude, v => StudyEdit("yük", st => st.Loads[k].Magnitude = pressure ? v * 1000 : v), 0, 1e9), 110));
-                    if (!pressure)
-                    {
-                        var dirs = new[] { "−Z", "+Z", "−X", "+X", "−Y", "+Y" };
-                        string now = l.Z < -0.5 ? "−Z" : l.Z > 0.5 ? "+Z" : l.X < -0.5 ? "−X" : l.X > 0.5 ? "+X" : l.Y < -0.5 ? "−Y" : "+Y";
-                        row.Children.Add(Row(Lang.T("Yön"), Combo(dirs, now, d => StudyEdit("yük yönü", st =>
-                        {
-                            var ld = st.Loads[k];
-                            (ld.X, ld.Y, ld.Z) = d switch { "+Z" => (0.0, 0.0, 1.0), "−X" => (-1.0, 0.0, 0.0), "+X" => (1.0, 0.0, 0.0), "−Y" => (0.0, -1.0, 0.0), "+Y" => (0.0, 1.0, 0.0), _ => (0.0, 0.0, -1.0) };
-                        })), 110));
-                    }
-
-                    _study.Children.Add(row);
-                }
+                LoadRows(s);   // [fem-yukler] Pages/ModelPage.Loads.cs
 
                 // [fem-sinir-kosullari] faces held at temperatures
                 for (int i = 0; i < s.Temperatures.Count; i++)
@@ -294,23 +274,10 @@ namespace RobotWin.Studio.Pages
                 if (s.Temperatures.Count > 0)
                     _study.Children.Add(Row(Lang.T("Gerilmesiz T (°C)"), Number(s.StressFreeTemperature, v => StudyEdit("gerilmesiz sıcaklık", st => st.StressFreeTemperature = v), -273.15, 5000, true), 110));
 
-                void AddLoad(string kind)
-                {
-                    var faces = PickedFaces();
-                    if (faces.Count == 0)
-                    {
-                        _ed.Status(Lang.T("Yüz seçilmedi"));
-                        return;
-                    }
-
-                    if (kind == "sıcaklık") StudyEdit("sıcaklık", st => st.Temperatures.Add(new StudyTemperature { Faces = faces }));
-                    else StudyEdit(kind == StudyLoad.Pressure ? "basınç" : "kuvvet", st => st.Loads.Add(new StudyLoad { Faces = faces, Kind = kind, Magnitude = kind == StudyLoad.Pressure ? 100_000 : 10 }));
-                }
-
                 bool cracked = s.Kind == PartStudy.Crack;   // [kirilma-mekanigi] forces and pressures alone
-                var add = new List<UIElement> { Button(Lang.T("+ Kuvvet"), (_, _) => AddLoad(StudyLoad.Force)), Button(Lang.T("+ Basınç"), (_, _) => AddLoad(StudyLoad.Pressure)) };
-                if (!cracked) add.Add(Button(Lang.T("+ Sıcaklık"), (_, _) => AddLoad("sıcaklık")));
-                _study.Children.Add(Buttons(add.ToArray()));
+                Button? add = null;
+                add = Button(Lang.T("+ Yük"), (_, _) => ShowLoadMenu(add!, o, s));
+                _study.Children.Add(Buttons(add));
                 if (!cracked || s.Gravity)
                 {
                     var gravity = new CheckBox { Style = (Style)FindResource("Switch"), Content = Lang.T("Yerçekimi (parçanın kendi ağırlığı)"), IsChecked = s.Gravity, Margin = new Thickness(0, 4, 0, 0) };
@@ -860,7 +827,7 @@ namespace RobotWin.Studio.Pages
         }
 
         /// <summary>--snapshot "study": a bar held at one end and pushed down at the other, solved, its stress on view.</summary>
-        internal void StudyForSnapshot(string plot, bool sideBySide = false, string kind = PartStudy.Static, bool large = false)
+        internal void StudyForSnapshot(string plot, bool sideBySide = false, string kind = PartStudy.Static, bool large = false, bool loads = false)
         {
             _sideBySide = sideBySide;
             var bar = PrimitiveBuilder.Box(100, 10, 10);
@@ -891,6 +858,17 @@ namespace RobotWin.Studio.Pages
                 study.Random = StudyRandom.Default();
                 foreach (var p in study.Random.Psd) p.G2 *= 20;
             }
+            if (loads)
+            {
+                // [fem-yukler] "study:loads": the tip twisted, pulled from 60 mm past it, pressed on its top, shaken and spun
+                int top = Enumerable.Range(0, bar.Faces.Count).First(f => bar.FaceNormal(f).Z > 0.9);
+                study.Loads.Add(new StudyLoad { Faces = { tip }, Kind = StudyLoad.Torque, Magnitude = 5, X = 1, Z = 0 });
+                study.Loads.Add(new StudyLoad { Faces = { tip }, Kind = StudyLoad.Remote, Magnitude = 40, X = 0.6, Z = -0.8, At = new double[] { 110, 0, 5 } });
+                study.Loads.Add(new StudyLoad { Faces = { top }, Kind = StudyLoad.Point, Magnitude = 200, Radius = 4, At = new double[] { 20, 0, 10 } });
+                study.Loads.Add(new StudyLoad { Kind = StudyLoad.Acceleration, Magnitude = 5 * 9.81 });
+                study.Loads.Add(new StudyLoad { Kind = StudyLoad.Spin, Magnitude = 3000, Z = 1, At = new double[] { -50, 0, 5 } });
+            }
+
             study.LargeDisplacement = large;   // [fem-buyuk] a far bent bar (snapshot "study:large"), of PLA
             if (large) study.Material = "PLA";   // [fem-yorulma] the life map: reversed, under the yield, at a load that wears it
             if (plot == "temp")

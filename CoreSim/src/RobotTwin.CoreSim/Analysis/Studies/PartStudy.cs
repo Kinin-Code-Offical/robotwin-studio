@@ -54,27 +54,6 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         public double Celsius { get; set; } = 60;
     }
 
-    /// <summary>[part-study] A load on faces of the part.</summary>
-    public sealed class StudyLoad
-    {
-        public const string Force = "kuvvet", Pressure = "basınç";
-
-        public List<int> Faces { get; set; } = new List<int>();
-
-        /// <summary><see cref="Force"/>: a total force spread over the faces along (X, Y, Z); <see cref="Pressure"/>: a pressure pushing on them.</summary>
-        public string Kind { get; set; } = Force;
-
-        /// <summary>Newtons for a force, pascals for a pressure.</summary>
-        public double Magnitude { get; set; } = 10;
-
-        /// <summary>A force's direction (normalised when used); a pressure acts along each face's inward normal.</summary>
-        public double X { get; set; }
-
-        public double Y { get; set; }
-
-        public double Z { get; set; } = -1;
-    }
-
     /// <summary>
     /// [part-study] A linear static study of one part, set up as structural tools set one up: the material, the fixed faces,
     /// the loads (forces, pressures, gravity), the mesh's element size; saved with the part so it can be run again after a
@@ -172,7 +151,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             Kind = Kind, Damping = Damping, Pulse = Pulse, PulseMs = PulseMs, StressFreeTemperature = StressFreeTemperature, CreepLaw = CreepLaw?.Clone(), Random = Random?.Clone(), CrackSetup = CrackSetup?.Clone(),
             VolumeFraction = VolumeFraction, KeepFaces = KeepFaces.ToList(),
             Fixtures = Fixtures.Select(f => new StudyFixture { Faces = f.Faces.ToList(), X = f.X, Y = f.Y, Z = f.Z }).ToList(),
-            Loads = Loads.Select(l => new StudyLoad { Faces = l.Faces.ToList(), Kind = l.Kind, Magnitude = l.Magnitude, X = l.X, Y = l.Y, Z = l.Z }).ToList(),
+            Loads = Loads.Select(l => l.Clone()).ToList(),
             Supports = Supports.Select(u => new StudySupport { Faces = u.Faces.ToList(), Stiffness = u.Stiffness, Axis = u.Axis }).ToList(),
             Temperatures = Temperatures.Select(t => new StudyTemperature { Faces = t.Faces.ToList(), Celsius = t.Celsius }).ToList(),
         };
@@ -375,6 +354,10 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         public double MaxDisplacement { get; set; }
         public double MinSafetyFactor { get; set; }
         public double TotalLoad { get; set; }
+
+        /// <summary>[fem-yukler] What each of the study's loads put on the part, in their order (the totals of its nodal forces).</summary>
+        public List<StudyApplied> Applied { get; set; } = new List<StudyApplied>();
+
         public int FixedNodes { get; set; }
         public int LoadedNodes { get; set; }
         public int Iterations { get; set; }
@@ -465,7 +448,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         }
     }
 
-    public static class PartStudyRunner
+    public static partial class PartStudyRunner
     {
         private static readonly Lazy<StudyReference> _reference = new Lazy<StudyReference>(SolveReference, LazyThreadSafetyMode.ExecutionAndPublication);
 
@@ -549,13 +532,19 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             }
             foreach (var l in study.Loads)
             {
-                if (!Valid(l.Faces)) c.Errors.Add("Bir yükün yüzeyleri artık parçada yok (parça değişti): yeniden seçin.");
-                if (l.Kind == StudyLoad.Force && Math.Abs(l.X) + Math.Abs(l.Y) + Math.Abs(l.Z) < 1e-12) c.Errors.Add("Bir kuvvetin yönü yok.");
+                if (!l.Whole && !(l.Kind == StudyLoad.Point && l.Faces.Count == 0 && l.At != null) && !Valid(l.Faces)) c.Errors.Add("Bir yükün yüzeyleri artık parçada yok (parça değişti): yeniden seçin.");
+                if (l.Directed && Math.Abs(l.X) + Math.Abs(l.Y) + Math.Abs(l.Z) < 1e-12) c.Errors.Add("Bir kuvvetin yönü yok.");
+                if (l.At != null && (l.At.Length != 3 || l.At.Any(v => !double.IsFinite(v)))) c.Errors.Add("Bir yükün noktası üç sayı olmalı.");
+                if (l.Kind == StudyLoad.Remote && l.At == null) c.Errors.Add("Uzak yükün noktası yok.");
+                if (l.Kind == StudyLoad.Bearing && Valid(l.Faces) && RoundWall.Of(part, l.Faces) == null) c.Errors.Add(StudySurface.NotRound);
+                if (Array.IndexOf(StudyLoad.Kinds, l.Kind) < 0) c.Errors.Add("Bir yükün türü tanınmadı.");
+                if (l.Whole && study.Kind == PartStudy.Topology) c.Errors.Add("Topolojide ivme ve dönme yük olamaz.");
+                if (study.Kind == PartStudy.Crack && l.Kind != StudyLoad.Force && l.Kind != StudyLoad.Pressure) c.Errors.Add("Çatlak çalışmasında yalnız kuvvet ve basınç yükleri.");
                 if (l.Magnitude == 0) c.Warnings.Add("Büyüklüğü sıfır olan bir yük var.");
             }
 
             var fixedFaces = new HashSet<int>(study.Fixtures.SelectMany(f => f.Faces));
-            if (study.Loads.Any(l => l.Faces.All(fixedFaces.Contains))) c.Warnings.Add("Bir yük yalnız sabit yüzeylerde: doğrudan mesnede gider, gerilme oluşturmaz.");
+            if (study.Loads.Any(l => l.Faces.Count > 0 && l.Faces.All(fixedFaces.Contains))) c.Warnings.Add("Bir yük yalnız sabit yüzeylerde: doğrudan mesnede gider, gerilme oluşturmaz.");
             if (StructuralMaterial.Names.All(n => !string.Equals(StructuralMaterial.For(study.Material).Name, StructuralMaterial.For(n).Name, StringComparison.Ordinal)))
                 c.Warnings.Add("Malzeme tanınmadı: PLA kullanılır.");
             return c;
@@ -592,6 +581,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             result.MaxDisplacement = sol.MaxDisplacement;
             result.MinSafetyFactor = sol.MinSafetyFactor;
             result.TotalLoad = sol.TotalLoad;
+            result.Applied = Applied(study, model, loadCase);   // [fem-yukler]
             result.FixedNodes = fixedNodes;
             result.LoadedNodes = loadedNodes;
             result.Iterations = sol.Solver.Iterations;
@@ -605,6 +595,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             var quality = mesh.Quality();   // [fem] d5-2
             result.NodeQuality = quality.NodeQuality(mesh);   // [fem-ag-iyilestirme] the quality map
             if (model.NodeTemperature is { } temps) result.Temperature = (double[])temps.Clone();   // [fem-sinir-kosullari]
+            result.Notes.AddRange(model.LoadNotes.Select(n => string.Format(CultureInfo.CurrentCulture, n.Text, n.Value)));   // [fem-yukler]
             result.Notes.Add(quality.Summary);
             if (quality.Warning is { } poor) result.Notes.Add(poor);
             foreach (string w in check.Warnings) result.Notes.Add(w);
@@ -620,19 +611,26 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             if (study.MeshCheck && mesh.Nodes.Count <= 20000)
             {
                 progress?.Invoke("yakınsama");
-                // two coarser meshes beside the user's: a three-grid study of the representative stress
-                var medium = Solve(part, study, solid, mat, h * 1.4, cancel, out var m2, out _, out _, out _, out _);
-                var coarse = Solve(part, study, solid, mat, h * 1.96, cancel, out var m3, out _, out _, out _, out _);
-                double f2 = StressJob.P98(medium.VonMises.Select(v => (float)v).ToArray()), f3 = StressJob.P98(coarse.VonMises.Select(v => (float)v).ToArray());
-                if (m3.ElementSize > m2.ElementSize * 1.05 && m2.ElementSize > mesh.ElementSize * 1.05)
+                try
                 {
-                    var g = GridConvergence.ThreeGrids(mesh.ElementSize, result.P98, m2.ElementSize, f2, m3.ElementSize, f3);
-                    result.MeshGci = g.GciFine;
-                    result.MeshExtrapolated = g.Extrapolated;
+                    // two coarser meshes beside the user's: a three-grid study of the representative stress
+                    var medium = Solve(part, study, solid, mat, h * 1.4, cancel, out var m2, out _, out _, out _, out _);
+                    var coarse = Solve(part, study, solid, mat, h * 1.96, cancel, out var m3, out _, out _, out _, out _);
+                    double f2 = StressJob.P98(medium.VonMises.Select(v => (float)v).ToArray()), f3 = StressJob.P98(coarse.VonMises.Select(v => (float)v).ToArray());
+                    if (m3.ElementSize > m2.ElementSize * 1.05 && m2.ElementSize > mesh.ElementSize * 1.05)
+                    {
+                        var g = GridConvergence.ThreeGrids(mesh.ElementSize, result.P98, m2.ElementSize, f2, m3.ElementSize, f3);
+                        result.MeshGci = g.GciFine;
+                        result.MeshExtrapolated = g.Extrapolated;
+                    }
+                    else
+                    {
+                        result.MeshGci = Math.Abs(result.P98 - f2) / Math.Max(1e-12, result.P98);
+                    }
                 }
-                else
+                catch (InvalidOperationException)
                 {
-                    result.MeshGci = Math.Abs(result.P98 - f2) / Math.Max(1e-12, result.P98);
+                    result.Notes.Add("Ağ yakınsaması denetlenemedi: kaba ağ parçayı kaplamıyor.");   // [fem-yukler]
                 }
             }
 
@@ -721,7 +719,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             for (int i = 0; i < mesh.Nodes.Count; i++)
                 if (model.Fixed[3 * i] || model.Fixed[3 * i + 1] || model.Fixed[3 * i + 2]) keep.Add(i);
             foreach (var (n, _) in loads.NodeLoads) keep.Add(n);
-            if (study.KeepFaces.Count > 0) keep.UnionWith(FaceNodes(part, mesh, study.KeepFaces));
+            if (study.KeepFaces.Count > 0) keep.UnionWith(new StudySurface(part, mesh).NodesOn(study.KeepFaces));
             var solid = new bool[mesh.Elements.Count];
             for (int e = 0; e < solid.Length; e++)
                 foreach (int n in mesh.Elements[e])
@@ -741,31 +739,6 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             result.Notes.Add(string.Format(CultureInfo.CurrentCulture, "Topoloji: {0} yinelemede {1}; hacmin %{2:0.#}'i, uyum {3:0.###} J'den {4:0.###} J'ye.",
                 top.Iterations, top.Converged ? "yakınsadı" : "yineleme sınırında durdu", top.VolumeFraction * 100, top.Compliance[0], top.Compliance[top.Compliance.Count - 1]));
             result.Assumptions.Add("Topoloji: en az uyum (SIMP, p = 3, yoğunluk süzgeci); yükler yoğunluğa bağlı değildir; sonuç parçası en yoğun elemanlardır, yoğunlukların doldurduğu hacim kadar.");
-        }
-
-        /// <summary>The mesh's boundary nodes on given faces of the part: within a third of an element of their polygons.</summary>
-        private static List<int> FaceNodes(PolyMesh part, TetMesh tm, IEnumerable<int> faces)
-        {
-            double tol = 0.35 * tm.ElementSize;
-            var tris = new List<(Vec3 A, Vec3 B, Vec3 C)>();
-            foreach (int f in faces.Distinct())
-            {
-                if (f < 0 || f >= part.Faces.Count) continue;
-                var loop = part.Faces[f];
-                for (int k = 1; k + 1 < loop.Length; k++)
-                    tris.Add((part.Vertices[loop[0]] * 0.001, part.Vertices[loop[k]] * 0.001, part.Vertices[loop[k + 1]] * 0.001));
-            }
-
-            var list = new List<int>();
-            foreach (int n in tm.SurfaceNodes)
-                foreach (var (a, b, c) in tris)
-                    if (TriangleDistance(tm.Nodes[n], a, b, c) <= tol)
-                    {
-                        list.Add(n);
-                        break;
-                    }
-
-            return list;
         }
 
         /// <summary>
@@ -1111,7 +1084,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         /// caller's (a crack cut into it): its model, its loads and its mesh. <paramref name="elementSize"/> in metres (0: the
         /// study's automatic size).
         /// </summary>
-        internal static (ElasticModel Model, FemLoadCase Loads, TetMesh Mesh) PrepareWith(PolyMesh part, PartStudy study, Func<Solid, double, TetMesh> mesher, double elementSize, CancellationToken cancel = default)
+        internal static (ElasticModel Model, FemLoadCase Loads, TetMesh Mesh) PrepareWith(PolyMesh part, PartStudy study, Func<Solid, double, TetMesh>? mesher, double elementSize, CancellationToken cancel = default)
         {
             var check = Check(part, study);
             if (!check.Ready) throw new InvalidOperationException(check.Errors[0]);
@@ -1126,82 +1099,17 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             out TetMesh mesh, out int fixedNodes, out int loadedNodes, Func<Solid, double, TetMesh>? mesher = null)
         {
             var tm = mesher != null ? mesher(solid, h) : TetMesh.FromSolid(solid, h, 2);
+            // [fem-yukler] a wall thinner than the elements can fall through the mesh: the automatic size goes down until the mesh
+            // fills the part; a size typed that leaves most of the part out is refused
+            double whole = part.IsClosed ? Math.Abs(part.Volume()) * 1e-9 : 0;
+            for (int t = 0; t < 8 && mesher == null && study.ElementSize <= 0 && whole > 0 && tm.Volume() < 0.9 * whole; t++) tm = TetMesh.FromSolid(solid, h *= 0.8, 2);
             mesh = tm;
             if (tm.Elements.Count == 0) throw new InvalidOperationException("Ağ oluşturulamadı: eleman boyu parçaya göre büyük.");
+            double filled = whole > 0 ? tm.Volume() / whole : 1;
+            if (filled < 0.5) throw new InvalidOperationException("Ağ parçanın yarısından azını kaplıyor (ince yerler elemandan küçük): eleman boyunu küçültün.");
             var model = new ElasticModel(tm, mat.Clone()) { Tolerance = 1e-8 };
-            double tol = 0.35 * tm.ElementSize;
-            var boundary = tm.SurfaceNodes;
-
-            // the faces' polygons as triangles (m)
-            List<(Vec3 A, Vec3 B, Vec3 C)> Triangles(IEnumerable<int> faces)
-            {
-                var tris = new List<(Vec3 A, Vec3 B, Vec3 C)>();
-                foreach (int f in faces.Distinct())
-                {
-                    var loop = part.Faces[f];
-                    for (int k = 1; k + 1 < loop.Length; k++)
-                        tris.Add((part.Vertices[loop[0]] * 0.001, part.Vertices[loop[k]] * 0.001, part.Vertices[loop[k + 1]] * 0.001));
-                }
-
-                return tris;
-            }
-
-            // nodes on given faces: boundary nodes within a third of an element of the faces' polygons
-            List<int> NodesOn(IEnumerable<int> faces)
-            {
-                var tris = Triangles(faces);
-
-                var lo = new Vec3(double.MaxValue, double.MaxValue, double.MaxValue);
-                var hi = new Vec3(double.MinValue, double.MinValue, double.MinValue);
-                foreach (var (a, b, c) in tris)
-                    foreach (var p in new[] { a, b, c })
-                    {
-                        lo = new Vec3(Math.Min(lo.X, p.X), Math.Min(lo.Y, p.Y), Math.Min(lo.Z, p.Z));
-                        hi = new Vec3(Math.Max(hi.X, p.X), Math.Max(hi.Y, p.Y), Math.Max(hi.Z, p.Z));
-                    }
-
-                var list = new List<int>();
-                foreach (int n in boundary)
-                {
-                    var p = tm.Nodes[n];
-                    if (p.X < lo.X - tol || p.Y < lo.Y - tol || p.Z < lo.Z - tol || p.X > hi.X + tol || p.Y > hi.Y + tol || p.Z > hi.Z + tol) continue;
-                    foreach (var (a, b, c) in tris)
-                        if (TriangleDistance(p, a, b, c) <= tol)
-                        {
-                            list.Add(n);
-                            break;
-                        }
-                }
-
-                return list;
-            }
-
-            // [part-study] a load spread evenly over faces, as a uniform traction loads the nodes: each mesh triangle lying on them
-            // (its middle within a tenth of an element of their polygons) gives its area to its nodes, a third to each edge's
-            // middle of a quadratic one and none to its corners, a third to each corner of a linear one; the shares sum to 1. No
-            // triangle on them: equal shares among the nodes on them, as before.
-            Dictionary<int, double> Shares(IEnumerable<int> faces)
-            {
-                var tris = Triangles(faces);
-                double near = 0.1 * tm.ElementSize;
-                var w = new Dictionary<int, double>();
-                void Give(int n, double a) => w[n] = (w.TryGetValue(n, out double v) ? v : 0) + a;
-                foreach (var s in tm.Surface)
-                {
-                    Vec3 p0 = tm.Nodes[s[0]], p1 = tm.Nodes[s[1]], p2 = tm.Nodes[s[2]];
-                    var middle = (p0 + p1 + p2) * (1.0 / 3);
-                    if (!tris.Any(t => TriangleDistance(middle, t.A, t.B, t.C) <= near)) continue;
-                    double area = 0.5 * (p1 - p0).Cross(p2 - p0).Length;
-                    for (int k = 0; k < 3; k++) Give(s[3 + k] >= 0 ? s[3 + k] : s[k], area / 3);
-                }
-
-                if (w.Count == 0)
-                    foreach (int n in NodesOn(faces))
-                        w[n] = 1;
-                double sum = w.Values.Sum();
-                foreach (int n in w.Keys.ToList()) w[n] /= sum;
-                return w;
-            }
+            if (filled < 0.9) model.LoadNotes.Add(("Ağ parçanın hacminin %{0:0}'ini kaplıyor: eleman boyunu küçültün.", filled * 100));
+            var surface = new StudySurface(part, tm);
 
             // [fem-sinir-kosullari] each fixture holds its axes (all three a fixed geometry, fewer a roller)
             model.FixNodes(p => false);
@@ -1209,7 +1117,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             foreach (var fx in study.Fixtures)
             {
                 if (fx.Faces.Count == 0 || !(fx.X || fx.Y || fx.Z)) continue;
-                foreach (int i in NodesOn(fx.Faces))
+                foreach (int i in surface.NodesOn(fx.Faces))
                 {
                     held.Add(i);
                     if (fx.X) model.Fixed[3 * i] = true;
@@ -1221,46 +1129,13 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             if (held.Count == 0 && study.Supports.Count == 0) throw new InvalidOperationException("Sabit yüzeylerde ağ düğümü bulunamadı: eleman boyunu küçültün.");
             fixedNodes = held.Count;
 
-            var lc = new FemLoadCase { InertiaRelief = false, Gravity = study.Gravity ? new Vec3(0, 0, -9.81) : Vec3.Zero };
-            var loaded = new HashSet<int>();
-            foreach (var l in study.Loads)
-            {
-                if (l.Kind == StudyLoad.Pressure)
-                {
-                    // each face: its area × pressure, pushing along its inward normal, spread evenly over it
-                    foreach (int f in l.Faces.Distinct())
-                    {
-                        var shares = Shares(new[] { f });
-                        var force = part.FaceNormal(f) * (-l.Magnitude * part.FaceArea(f) * 1e-6);
-                        foreach (var (n, share) in shares.Select(kv => (kv.Key, kv.Value)))
-                        {
-                            if (share <= 0) continue;
-                            lc.NodeLoads.Add((n, force * share));
-                            loaded.Add(n);
-                        }
-                    }
-                }
-                else
-                {
-                    var shares = Shares(l.Faces);
-                    var dir = new Vec3(l.X, l.Y, l.Z).Normalized();
-                    foreach (var (n, share) in shares.Select(kv => (kv.Key, kv.Value)))
-                    {
-                        if (share <= 0) continue;
-                        lc.NodeLoads.Add((n, dir * (l.Magnitude * share)));
-                        loaded.Add(n);
-                    }
-                }
-            }
-
-            loadedNodes = loaded.Count;
             // [fem-sinir-kosullari] faces held at temperatures: the steady conduction through the part, before the
             // stiffness is assembled (each element stiff as at its own temperature, as its thermal load is)
             if (study.Temperatures.Count > 0)
             {
                 var at = new Dictionary<Vec3, double>();
                 foreach (var t in study.Temperatures)
-                    foreach (int n in NodesOn(t.Faces))
+                    foreach (int n in surface.NodesOn(t.Faces))
                         at[tm.Nodes[n]] = t.Celsius;
                 if (at.Count == 0) throw new InvalidOperationException("Sıcaklık verilen yüzeylerde ağ düğümü bulunamadı: eleman boyunu küçültün.");
                 model.ReferenceTemperature = study.StressFreeTemperature;
@@ -1273,12 +1148,24 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             foreach (var u in study.Supports)
             {
                 if (u.Faces.Count == 0 || u.Stiffness <= 0) continue;
-                var tris = Triangles(u.Faces);
+                var tris = surface.Triangles(u.Faces);
                 Vec3? axis = u.Axis switch { "x" => Vec3.UnitX, "y" => Vec3.UnitY, "z" => Vec3.UnitZ, _ => (Vec3?)null };
                 // a mesh face lies on them when its middle does (a tenth of an element: a side face along their edge has its middle a third in)
                 model.AddSupport(m => tris.Any(t => TriangleDistance(m, t.A, t.B, t.C) <= 0.1 * tm.ElementSize), u.Stiffness * 1e9, axis);
             }
 
+            // [fem-yukler] each load a case of its own (a spin about the part's centre of mass needs its mass), then all of them
+            var lc = new FemLoadCase { InertiaRelief = false, Gravity = study.Gravity ? new Vec3(0, 0, -9.81) : Vec3.Zero };
+            var loaded = new HashSet<int>();
+            foreach (var l in study.Loads)
+            {
+                var one = surface.Case(l, model.CenterOfMass, model.LoadNotes);
+                lc.Parts.Add(one);
+                lc.Include(one);
+                foreach (var (n, _) in one.NodeLoads) loaded.Add(n);
+            }
+
+            loadedNodes = loaded.Count;
             return (model, lc);
         }
     }

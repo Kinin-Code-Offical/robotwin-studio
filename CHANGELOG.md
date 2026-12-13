@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **More kinds of load in the strength analysis:** besides a force and a pressure, a part now takes a torque on its faces about an axis, a remote load (a force at a point off the part, carried to the faces with its moment), a point load spread over a radius, a bearing load (a pin's cosine pressure in a round hole), an acceleration in g through the whole part and the centrifugal load of a steady spin (rev/min and an axis). They are added from the Loads section's **+ Load** menu, with a direction along an axis or typed as three numbers, and work in every kind of analysis that takes loads. Each is checked against its closed form, and its nodal forces sum to the force and the moment asked (`StudyLoadKindTests`).
+- **Strength analysis through the API:** `part.stress` runs the Part page's static study with any number of loads of any kind and gives the stress, the displacement, the safety factor, one point's or the whole field, and what each load put on the mesh; `part.transient` and `part.frequency_response` take the same `loads`.
+
 ### Fixed
 
 - **Colliding bodies keep their angular momentum:** two bodies that slid past each other in a step had their contact's bounce applied at two points a little apart, a moment nobody gave, and the spin a blow gave was turned by the inertia from before it; sixty random clusters colliding in empty space now keep their angular momentum to a part in 10¹¹ (up to 0.4 % off before), their momentum to the arithmetic, and gain no energy.
@@ -14,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A part saved as OBJ or PLY comes back its own size:** neither format has a field for its unit, so a 60 mm part exported in millimetres was read as 60 m; the file now names its unit in its header (`# units: mm`, `comment units: mm`) and the reader goes by it, in the app without asking.
 - **Three file parameters of the API stay in the workspace:** the checkpoint `analysis.run` writes, the one `analysis.resume` goes on from and the model `world.couplings` takes were opened wherever they pointed; outside the workspace they are now refused like every other file.
 - **Worlds with many parts run several times faster:** the heat the parts radiate to each other was set up again from nothing at every step, taking each of its paths out of every part's list one by one; in stacks of 200 blocks that took nine tenths of the step. The paths are kept now until something moves, with exactly the same temperatures: 200 blocks 963 → 222 ms for every simulated second, 100 blocks 273 → 97, 50 blocks 46 → 28.
+- **A thin-walled part is no longer solved with most of it missing:** with elements as big as its walls, most of a thin part fell through the mesh and the rest was solved as if it were the part, without a word (a ring with a 2 mm wall kept a tenth of itself, with the automatic element size too). The automatic size now goes down until the mesh fills the part, and a typed size that leaves more than half of it out is refused with the reason.
 - **The connection model no longer slows the worlds it covers:** it was checked against the engine's own contacts every half second, asking the same question while nothing changed, and that took a fifth to two fifths of each step (five blocks on a floor: 47 ms for every simulated second, now 30). It is checked now when parts touch or part, and every five seconds otherwise, with the same answers.
 
 ## [0.15.2] - 2026-12-10 (Early access)

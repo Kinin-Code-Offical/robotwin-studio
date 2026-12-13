@@ -620,12 +620,37 @@ all take or none does, a reading back, a file the app opens.
 | `assembly.contact` | `material_a`, `material_b`=material_a, `pressure_kpa`, `roughness_um`=1 (RMS, each surface), `roughness_b_um?`, `air`=true | `solid_w_m2k`, `gas_w_m2k`, `total_w_m2k`, `resistance_m2k_w`, `regime` (plastic \| elastic): two pressed surfaces' thermal contact conductance, Mikic–Yovanovich through the asperities, Yovanovich's gas gap |
 | `analysis.topology` | `nelx`=60, `nely`=20, `nelz`=1 (2 or more: a box of hexahedra, (nely + 1)·(nelz + 1) ≤ 300, x the long side), `volume`=0.5, `penalty`=3, `radius`=2.4, `filter`=sensitivity \| density, `preset?` (mbb; in a box through its whole depth), `loads?` [{`x`, `y`, `z?`, `fx`, `fy`, `fz?`}], `supports?` [{`x`, `y`, `z?`, `fix`: x \| y \| z \| xy \| xyz …}], `max_iterations`=500 (200 in a box) | `compliance`, `iterations`, `volume`, `densities` (row by row from the top; in a box layer by layer from z 0): where material goes in a rectangle or a box of elements under its loads and supports, SIMP with the optimality criteria (as the 88-line code, and as top3d in 3D) |
 
+### A part's strength
+
+On the part draft (`model.new` / `model.open`), the study the Part page runs: the part held by its faces (`fixed`, or
+`fixtures` with the axes each holds) or by `supports`, any number of `loads`, the stress and the displacement they give.
+Faces are indices as `model.get` counts them or a side of the part (`"-x"` … `"+z"`); places are mm in the part's frame.
+
+| A load's `kind` | Its fields | What it does |
+|---|---|---|
+| `force` | `faces`, `force` [x, y, z] N | a total force spread evenly over the faces |
+| `pressure` | `faces`, `pressure` MPa | pushes on each face along its inward normal |
+| `torque` | `faces`, `torque` [x, y, z] N·m | a torque about its own direction, right-handed, spread as T·r/J |
+| `remote` | `faces`, `force` N, `at` mm | a force at a point off the part, carried to the faces with its moment |
+| `point` | `at` mm, `force` N, `radius?` mm, `faces?` | a force at a place on the surface, its pressure falling to nothing at the radius (an element at least; 1.5 elements by default) |
+| `bearing` | `faces`, `force` N | a pin pushing a round hole (or a shaft): p₀·cos θ over the half it pushes, p₀ = 2F/(π·R·L) |
+| `acceleration` | `acceleration` [x, y, z] m/s² | every kilogram of the part pushed along it, as gravity pulls |
+| `spin` | `rpm`, `axis?`=z, `at?` mm | the part turning about the axis through `at` (its centre of mass by default): ρ·ω²·r outward |
+
+| Method | Params | Result |
+|---|---|---|
+| `part.stress` | `object?`, `fixed?`, `fixtures?` [{`faces`, `axes`=xyz}], `supports?` [{`faces`, `stiffness` N/mm³, `axis?`}], `loads`, `gravity?`=false, `material?`, `element_size?` mm, `large_displacement?`=false, `probe?` mm, `field?`=`stress` \| `displacement` | `max_stress`, `stress_p98`, `yield` MPa, `safety_factor`, `max_displacement` mm, `worst` mm, `applied` [{`kind`, `force` N, `moment` N·m about the part's origin, `nodes`}] (the totals of the nodal forces each load became), `mesh`, `probe` {`point`, `displacement`, `stress`}, `notes`, `field` {`nodes`, `values`} |
+
+Checked (`StudyLoadKindTests`, `ApiPartStressTests`): a bar hanging under 5 g carries ρ·a·L within 0.2 % and stretches
+ρ·a·L²/2E; a ring at 10 000 rev/min grows by σ·r/E within 1 %; a 20 mm shaft twists T·L/(G·J) within 2 %; a cantilever under a
+force 200 mm past its tip goes down F·L³/3EI + F·a·L²/2EI within 0.4 %; every load's nodal forces sum to the force and the moment asked.
+
 ### A part's dynamic analysis
 
 On the part draft (`model.new` / `model.open`), the part set up as the Part page's study is: `object?` (its id or name; the
 first part by default), `fixed` and `load` (the faces held and the faces loaded: indices as `model.get` counts them, or a side
 of the part, `"-x"`, `"+x"`, `"-y"`, `"+y"`, `"-z"`, `"+z"`: its faces looking that way at that edge), `force` [x, y, z] N
-(spread over the loaded faces), `material?` (the part's own by default), `element_size?` mm, `modes?`=8, `damping?`=0.02 (ζ,
+(spread over the loaded faces; or `loads`, any kinds, as `part.stress` takes them), `material?` (the part's own by default), `element_size?` mm, `modes?`=8, `damping?`=0.02 (ζ,
 the same for every mode), `probe?` [x, y, z] mm (the point read: the mesh node nearest it; the loaded faces' middle by
 default). The motion is the lowest modes' (modal superposition) with the modes left out answering the load as it stands, so a
 slow load gives the static deflection exactly.

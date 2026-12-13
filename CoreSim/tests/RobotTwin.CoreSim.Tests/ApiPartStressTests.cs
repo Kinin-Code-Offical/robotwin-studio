@@ -1,0 +1,88 @@
+using System;
+using System.Linq;
+using System.Text.Json.Nodes;
+using RobotTwin.CoreSim.Analysis.Fem;
+using RobotTwin.CoreSim.Automation;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace RobotTwin.CoreSim.Tests
+{
+    /// <summary>
+    /// [fem-yukler] A part's strength through the API: a steel cantilever under each kind of load, what each put on it as asked,
+    /// its tip's deflection beam theory's, and each wrong load named.
+    /// </summary>
+    public class ApiPartStressTests
+    {
+        private readonly ITestOutputHelper _out;
+
+        public ApiPartStressTests(ITestOutputHelper output) => _out = output;
+
+        private static JsonNode Send(ApiSession s, string method, string paramsJson = "{}") =>
+            JsonNode.Parse(s.Handle("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + method + "\",\"params\":" + paramsJson + "}")!)!;
+
+        private static JsonNode Ok(ApiSession s, string method, string paramsJson = "{}")
+        {
+            var r = Send(s, method, paramsJson);
+            Assert.True(r["error"] == null, method + ": " + r["error"]?.ToJsonString());
+            return r["result"]!;
+        }
+
+        private static double[] Arr(JsonNode n) => ((JsonArray)n).Select(v => (double)v!).ToArray();
+
+        private static ApiSession Bar()
+        {
+            var s = new ApiSession();
+            Ok(s, "model.new");
+            Ok(s, "model.edit", "{\"ops\":[{\"op\":\"add_shape\",\"kind\":\"box\",\"params\":{\"x\":100,\"y\":10,\"z\":10}}]}");
+            return s;
+        }
+
+        [Fact]
+        public void EachKindOfLoadPutsOnWhatWasAsked()
+        {
+            using var s = Bar();
+            string Run(string loads) => "{\"fixed\":\"-x\",\"material\":\"ÇELİK\",\"element_size\":2.5,\"loads\":[" + loads + "]}";
+            var steel = StructuralMaterial.For("ÇELİK");
+            var r = Ok(s, "part.stress", Run("{\"kind\":\"force\",\"faces\":\"+x\",\"force\":[0,0,-100]},{\"kind\":\"torque\",\"faces\":\"+x\",\"torque\":[2,0,0]},{\"kind\":\"acceleration\",\"acceleration\":[0,0,-49.05]},{\"kind\":\"spin\",\"rpm\":600,\"axis\":\"z\",\"at\":[-50,0,0]}"));
+            var applied = (JsonArray)r["applied"]!;
+            Assert.Equal(new[] { "force", "torque", "acceleration", "spin" }, applied.Select(a => (string)a!["kind"]!));
+            double mass = steel.Density * 1e-5;
+            Assert.Equal(-100, Arr(applied[0]!["force"]!)[2], 6);
+            Assert.Equal(0, Arr(applied[1]!["force"]!)[2], 6);
+            Assert.Equal(2, Arr(applied[1]!["moment"]!)[0], 6);
+            Assert.Equal(-mass * 49.05, Arr(applied[2]!["force"]!)[2], 6);
+            _out.WriteLine(r["applied"]!.ToJsonString());
+
+            // a force on the tip alone: F·L³/3EI with shear, read at the tip
+            var tip = Ok(s, "part.stress", Run("{\"faces\":\"+x\",\"force\":[0,0,-100]}").Replace("\"loads\"", "\"field\":\"stress\",\"probe\":[50,0,5],\"loads\""));
+            double i = 1e-8 / 12, down = 100 * 1e-3 / (3 * steel.E * i) * 1000;
+            double got = -Arr(tip["probe"]!["displacement"]!)[2];
+            _out.WriteLine($"tip {got:F5} mm (FL³/3EI {down:F5}), safety {(double)tip["safety_factor"]!:F2}");
+            Assert.InRange(got / down, 0.98, 1.03);
+            Assert.Equal((double)tip["max_stress"]!, Arr(tip["field"]!["values"]!).Max(), 9);
+        }
+
+        [Fact]
+        public void AWrongLoadIsNamed()
+        {
+            using var s = Bar();
+            string Error(string loads) => Send(s, "part.stress", "{\"fixed\":\"-x\",\"loads\":[" + loads + "]}")["error"]!.ToJsonString();
+            Assert.Contains("loads[0].kind", Error("{\"kind\":\"wind\"}"));
+            Assert.Contains("loads[0].at", Error("{\"kind\":\"remote\",\"faces\":\"+x\",\"force\":[1,0,0]}"));
+            Assert.Contains("loads[1].rpm", Error("{\"faces\":\"+x\",\"force\":[1,0,0]},{\"kind\":\"spin\"}"));
+            Assert.Contains("radius", Error("{\"faces\":\"+x\",\"force\":[1,0,0],\"radius\":2}"));
+        }
+
+        [Fact]
+        public void AShakenPartTakesAnAccelerationInTime()
+        {
+            // half a 5 g shock's worth put on at once: the tip goes to nearly twice where the same acceleration held still puts it
+            using var s = Bar();
+            var r = Ok(s, "part.transient", "{\"fixed\":\"-x\",\"material\":\"ÇELİK\",\"element_size\":5,\"loads\":[{\"kind\":\"acceleration\",\"acceleration\":[0,0,-49.05]}]}");
+            double factor = (double)r["dynamic_factor"]!;
+            _out.WriteLine($"dynamic factor {factor:F3}");
+            Assert.InRange(factor, 1.8, 2.05);
+        }
+    }
+}

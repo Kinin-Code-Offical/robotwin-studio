@@ -1,0 +1,208 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RobotTwin.CoreSim.Mechanics;
+
+namespace RobotTwin.CoreSim.Analysis.Fem
+{
+    /// <summary>[fem-yukler] A part turning steadily about an axis: its angular velocity (rad/s) and a point of the axis (m, the part's frame).</summary>
+    public readonly struct SpinLoad
+    {
+        public SpinLoad(Vec3 omega, Vec3 point, double factor = 1)
+        {
+            Omega = omega;
+            Point = point;
+            Factor = factor;
+        }
+
+        public Vec3 Omega { get; }
+        public Vec3 Point { get; }
+
+        /// <summary>Its force times this (a load combination's factor; the force grows with the speed's square).</summary>
+        public double Factor { get; }
+    }
+
+    /// <summary>
+    /// [fem-yukler] Loads on a patch of the mesh's surface as consistent nodal forces: a force and a moment spread over it as a
+    /// distributing coupling does (<see cref="SurfacePatch.Spread"/>) and a pin's cosine pressure on a round wall
+    /// (<see cref="SurfacePatch.Bearing"/>); and a part turning about an axis (<see cref="AddSpin"/>).
+    /// </summary>
+    public sealed partial class ElasticModel
+    {
+        /// <summary>
+        /// The body force of a steady spin, f = ρ ∫ N·(−ω × (ω × (x − p))) dV: ρ·ω²·r outward from the axis at every point.
+        /// Returns its total and, in <paramref name="size"/>, the sum of the nodal forces' sizes (a balanced wheel's total is nothing).
+        /// </summary>
+        public Vec3 AddSpin(double[] f, SpinLoad spin, out double size)
+        {
+            if (_nodeMass == null || _nodeMoment == null) Assemble();
+            var w = spin.Omega;
+            var arm = CenterOfMass - spin.Point;
+            var total = Vec3.Zero;
+            size = 0;
+            for (int n = 0; n < _nodeMass!.Length; n++)   // Assemble() above has made both
+            {
+                var fn = w.Cross(w.Cross(_nodeMoment![n] + arm * _nodeMass[n])) * -spin.Factor;
+                f[3 * n] += fn.X;
+                f[3 * n + 1] += fn.Y;
+                f[3 * n + 2] += fn.Z;
+                total += fn;
+                size += fn.Length;
+            }
+
+            return total;
+        }
+
+        /// <summary>The patch of the surface triangles <paramref name="faces"/> (of <see cref="TetMesh.Surface"/>), each place weighed by <paramref name="weight"/> (its position and the outward normal; null: evenly).</summary>
+        public static SurfacePatch Patch(TetMesh mesh, IEnumerable<int[]> faces, Func<Vec3, Vec3, double>? weight = null)
+        {
+            var patch = new SurfacePatch();
+            var shape = new double[6];
+            foreach (var face in faces)
+            {
+                Vec3 pa = mesh.Nodes[face[0]], pb = mesh.Nodes[face[1]], pc = mesh.Nodes[face[2]];
+                var cross = (pb - pa).Cross(pc - pa);
+                double area = cross.Length / 2;
+                if (!(area > 0)) continue;
+                var normal = cross.Normalized();   // the faces are ordered outward
+                for (int q = 0; q < Tri7.Length; q++)
+                {
+                    int count = FaceShape(face, Tri7[q], shape);
+                    var at = Vec3.Zero;
+                    for (int a = 0; a < count; a++) at += mesh.Nodes[face[a]] * shape[a];
+                    double w = Tri7W[q] * area * (weight?.Invoke(at, normal) ?? 1);
+                    if (w <= 0) continue;
+                    patch.Add(at, normal, w, face.Take(count).ToArray(), shape.Take(count).ToArray());
+                }
+            }
+
+            return patch;
+        }
+
+        /// <summary>[fem-yukler] Places on the surface with their weights (m²) and the mesh nodes that carry each one.</summary>
+        public sealed class SurfacePatch
+        {
+            private readonly List<(Vec3 At, Vec3 Normal, double Weight, int[] Nodes, double[] Shape)> _places = new List<(Vec3, Vec3, double, int[], double[])>();
+
+            public int Count => _places.Count;
+
+            public void Add(Vec3 at, Vec3 normal, double weight, int[] nodes, double[] shape) => _places.Add((at, normal, weight, nodes, shape));
+
+            /// <summary>The sum of the weights (the patch's area when they are even).</summary>
+            public double Weight => _places.Sum(p => p.Weight);
+
+            /// <summary>The weighted middle.</summary>
+            public Vec3 Middle
+            {
+                get
+                {
+                    var c = Vec3.Zero;
+                    double w = 0;
+                    foreach (var p in _places)
+                    {
+                        c += p.At * p.Weight;
+                        w += p.Weight;
+                    }
+
+                    return w > 0 ? c / w : c;
+                }
+            }
+
+            private static void Put(double[] f, int[] nodes, double[] shape, Vec3 force)
+            {
+                for (int a = 0; a < nodes.Length; a++)
+                {
+                    int o = 3 * nodes[a];
+                    f[o] += shape[a] * force.X;
+                    f[o + 1] += shape[a] * force.Y;
+                    f[o + 2] += shape[a] * force.Z;
+                }
+            }
+
+            /// <summary>
+            /// The force <paramref name="force"/> acting at <paramref name="point"/> and the moment <paramref name="moment"/>
+            /// spread over the patch: the traction F/W + ω × r at each place, r from the patch's middle c, with I·ω = M + (p − c) × F
+            /// and I = Σ w (|r|² 1 − r rᵀ). The nodal forces sum to F and their moment is exactly the load's, for every mesh; on a
+            /// shaft's end a torque is the traction T·r/J of torsion itself. False when the patch is too narrow to carry the moment
+            /// (its places on one line).
+            /// </summary>
+            public bool Spread(double[] f, Vec3 force, Vec3 moment, Vec3 point)
+            {
+                double sum = Weight;
+                if (!(sum > 0)) return false;
+                var c = Middle;
+                var m = moment + (point - c).Cross(force);
+                var inertia = new Mat3(0, 0, 0, 0, 0, 0, 0, 0, 0);
+                foreach (var p in _places)
+                {
+                    var r = p.At - c;
+                    inertia += (Mat3.Identity * r.Dot(r) - Mat3.Outer(r, r)) * p.Weight;
+                }
+
+                // solved in its own axes, so a patch along one line shows as an axis it cannot turn about
+                var (values, axes) = inertia.SymmetricEigen();
+                double top = Math.Max(values.X, Math.Max(values.Y, values.Z));
+                var omega = Vec3.Zero;
+                bool carried = true;
+                for (int k = 0; k < 3; k++)
+                {
+                    var axis = new Vec3(axes[0, k], axes[1, k], axes[2, k]);
+                    double value = k == 0 ? values.X : k == 1 ? values.Y : values.Z, part = m.Dot(axis);
+                    if (value > 1e-9 * top) omega += axis * (part / value);
+                    else if (Math.Abs(part) > 1e-9 * (m.Length + force.Length * Math.Sqrt(top / sum))) carried = false;
+                }
+
+                foreach (var p in _places) Put(f, p.Nodes, p.Shape, (force / sum + omega.Cross(p.At - c)) * p.Weight);
+                return carried;
+            }
+
+            /// <summary>
+            /// A pin pushing a round wall along <paramref name="force"/>: the pressure p₀·cos θ over the half of the wall that
+            /// faces it (θ from the force), p₀ = 2F/(π·R·L) on a full hole, none on the other half. What the wall's facets leave
+            /// short of the asked force (and any part of it along the hole's axis) is spread evenly, so the total is the force,
+            /// acting at <paramref name="centre"/> on the hole's axis.
+            /// </summary>
+            public bool Bearing(double[] f, Vec3 force, Vec3 axis, Vec3 centre)
+            {
+                // the wall's own normal at a place, away from or towards the axis, rather than its facet's
+                Vec3 Wall((Vec3 At, Vec3 Normal, double Weight, int[] Nodes, double[] Shape) p)
+                {
+                    var r = p.At - centre;
+                    r = (r - axis * r.Dot(axis)).Normalized();
+                    return r.Dot(p.Normal) < 0 ? -r : r;
+                }
+
+                var radial = force - axis * force.Dot(axis);
+                var put = new double[f.Length];
+                var total = Vec3.Zero;
+                var turn = Vec3.Zero;
+                if (radial.Length > 1e-12 * force.Length)
+                {
+                    var d = radial.Normalized();
+                    double along = 0;
+                    foreach (var p in _places)
+                    {
+                        double c = -Wall(p).Dot(d);   // the wall facing the push has its outward normal against it
+                        if (c > 0) along += c * c * p.Weight;
+                    }
+
+                    if (!(along > 0)) return false;
+                    double p0 = radial.Length / along;
+                    foreach (var p in _places)
+                    {
+                        var normal = Wall(p);
+                        double c = -normal.Dot(d);
+                        if (c <= 0) continue;
+                        var push = normal * (-p0 * c * p.Weight);
+                        Put(put, p.Nodes, p.Shape, push);
+                        total += push;
+                        turn += (p.At - centre).Cross(push);
+                    }
+                }
+
+                for (int i = 0; i < f.Length; i++) f[i] += put[i];
+                return Spread(f, force - total, -turn, centre);
+            }
+        }
+    }
+}
