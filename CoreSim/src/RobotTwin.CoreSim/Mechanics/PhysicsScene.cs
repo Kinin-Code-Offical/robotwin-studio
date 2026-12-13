@@ -1774,7 +1774,21 @@ namespace RobotTwin.CoreSim.Mechanics
             // [kutu-kirpma] two faces crossing like a plus sign (a door's tall narrow edge into a wide short stop, a Jenga
             // block across the one below) overlap in the middle of both: no corner of either is inside the other, so the
             // corners above made no contact and the bodies went through each other
-            if (nw.Count == first && sa.Kind == ShapeKind.Box && sb.Kind == ShapeKind.Box) BoxFaces(a, b, sa, A, sb, B, n, margin, in props, h);
+            // [kayik-yigin] or, one a little aside of the other both ways, one corner of each inside the other: two points on a
+            // diagonal, and a block set so on another tipped over them. Where the faces' overlap has more corners, they carry it.
+            int corners = nw.Count - first;
+            if (corners < 4 && sa.Kind == ShapeKind.Box && sb.Kind == ShapeKind.Box)
+            {
+                int mid = nw.Count;
+                BoxFaces(a, b, sa, A, sb, B, n, margin, in props, h);
+                int clipped = nw.Count - mid;
+                if (clipped > corners)
+                {
+                    if (corners > 0) Array.Copy(nw.Contacts, mid, nw.Contacts, first, clipped);
+                    nw.Count = first + clipped;
+                }
+                else nw.Count = mid;
+            }
         }
 
         /// <summary>
