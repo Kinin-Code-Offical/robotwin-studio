@@ -268,6 +268,22 @@ komşuluklara bölünüyor (`WorldPhysics.AdviseWorld`), parça sayısının sı
 - **Sınav.** `LinkModelExamTests` çok parçalı dünyalarla da ölçüyor: 60 parçalık alan, iki sabit platform ve çevresinde 60
   parça, onar katlı 20 kule (200 parça).
 
+## Bağlantı modeli: dünyanın zemin tutuşu ve bozuk sürtünme etiketleri (14 Aralık 2026)
+
+200 rastgele düzenek iki motorda 2 saniye yan yana yürütülünce modelin eğitiminde iki eksik çıktı:
+
+- **Zemin tutuşu.** Dünyanın tutuş ayarı (varsayılan 0,9) zemindeki her çiftin sürtünmesini ölçekler: malzeme tablosunun
+  1,2–1,4 katı, kauçuk zeminde 0,78 katı. Eğitim bunu hiç görmemişti; model sıradan bir dünyada zemin sürtünmesini düşük
+  okuyor. Motor artık ölçeği modele verebiliyor (`LinkScope.ReadsGrip`, kartta `zemin_tutusu`), ama yalnız onunla eğitilmiş
+  modele. Bugünkü model (v2) ölçekle de sınandı: duvarda 0,983 → 1,000, alanda 0,913 → 0,902, platformlarda 0,996 → 0,979;
+  toplamda kazanç yok, v2 olduğu gibi kaldı.
+- **Bozuk etiketler.** 10–14 Aralık arasında üretilen, birden çok parçalı ve sabit cisimli düzeneklerde sürtünme yanlış
+  çiftlere verilmiş. Bulut verisinin 150 000 düzeneğinden 54 000'i bu yüzden eğitime girmiyor. v2 böyle 1800 düzenek
+  gördü: temas cevapları sınavdan geçiyor, sabit cisim yanındaki sürtünme cevapları güvenilir değil (simülasyonu
+  değiştirmiyorlar).
+- **Sıradaki.** Yaklaşık 14 000 temiz düzenek, yarısı varsayılan tutuşla, beşte biri rastgele (0,3–1,5) tutuşla; sonra
+  baştan eğitim ve sınav. Yeni model ancak her türde v2 kadar iyiyse yerine geçer.
+
 ## Büyük dünyada ısı: parçalar arası ışınım kendi hızında (14 Aralık 2026)
 
 Bağlantı modelinin büyük dünyada kazandırıp kazandırmayacağına bakılırken ölçüldü: yığılmış, bir kısmı sıcak bloklarda adımın

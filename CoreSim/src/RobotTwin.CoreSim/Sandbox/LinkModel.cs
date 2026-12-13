@@ -515,10 +515,10 @@ namespace RobotTwin.CoreSim.Sandbox
         private static double[] Gap(double gap, double scale) => new[] { gap / scale, Math.Sign(gap) * Math.Log10(Math.Abs(gap) / 0.001 + 1) };
 
         /// <summary>[format 2] A part and the floor: v1's eleven, no fixed flag, the press, and the lowest point's height (its support gap).</summary>
-        public static double[] FloorPairFeatures2(Part b, string floor, double slopeRad = 0)
+        public static double[] FloorPairFeatures2(Part b, string floor, double slopeRad = 0, double grip = 1)
         {
             var n = new Vec3(Math.Sin(slopeRad), 0, Math.Cos(slopeRad));
-            return Concat(Concat(FloorPairFeatures(b, floor, slopeRad), new[] { 0, Press(b, n) }), Gap(b.Position.Dot(n) - Extent(b, n), b.Reach));
+            return Concat(Concat(FloorPairFeatures(b, floor, slopeRad, grip), new[] { 0, Press(b, n) }), Gap(b.Position.Dot(n) - Extent(b, n), b.Reach));
         }
 
         /// <summary>[format 2] Two parts: v1's eleven, no fixed flag or press, and their gap along the line between their centres, from each one's reach along it.</summary>
@@ -585,11 +585,13 @@ namespace RobotTwin.CoreSim.Sandbox
             return f.ToArray();
         }
 
-        /// <summary>The floor's node features (flat floor: slope 0).</summary>
-        public static double[] FloorFeatures(string material, double slopeRad = 0)
+        /// <summary>The floor's node features (flat floor: slope 0). The world's grip scales every pair on the floor; a pair's μ is the geometric mean, so the floor's own takes its square.</summary>
+        public static double[] FloorFeatures(string material, double slopeRad = 0, double grip = 1)
         {
             var f = new List<double> { 0, 0, 0, 0, 1, 0, 0, 0 };
-            f.AddRange(MaterialFeatures(material));
+            var m = MaterialFeatures(material);
+            m[1] *= grip * grip;
+            f.AddRange(m);
             for (int i = 0; i < 7; i++) f.Add(0);
             f.Add(Math.Sin(slopeRad));
             f.Add(Math.Cos(slopeRad));
@@ -597,12 +599,12 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>A part and the floor (the pipeline's edge_features with i = −1), the floor flat at z = 0.</summary>
-        public static double[] FloorPairFeatures(Part b, string floor, double slopeRad = 0)
+        public static double[] FloorPairFeatures(Part b, string floor, double slopeRad = 0, double grip = 1)
         {
             var n = new Vec3(Math.Sin(slopeRad), 0, Math.Cos(slopeRad));
             var mz = Materials[floor];
             var mj = Materials[b.Material];
-            double vn = b.Velocity.Dot(n), vt = (b.Velocity - n * vn).Length, mu = Math.Sqrt(mz.Mu * mj.Mu);
+            double vn = b.Velocity.Dot(n), vt = (b.Velocity - n * vn).Length, mu = Math.Sqrt(mz.Mu * mj.Mu) * grip;
             double drive = (b.PushPerKg + G * Math.Sin(slopeRad)) / Math.Max(mu * G * Math.Cos(slopeRad), 1e-9);
             double k = 2 * mz.K * mj.K / (mz.K + mj.K);
             return new[] { 1, b.Position.Dot(n) / b.Reach, vn, vt, drive, Math.Log10(drive + 1e-6), mu, (b.TemperatureC - AirC) / 100,
@@ -644,6 +646,8 @@ namespace RobotTwin.CoreSim.Sandbox
         public bool Stacked;   // a part resting on another part
         public bool FixedBodies;   // a fixed body besides the floor (a box)
         public double MinFixedHalf = 0.0025, MaxFixedHalf = 0.3;   // m, a fixed box's half sizes
+        public double MinGrip = 1, MaxGrip = 1;   // the world's floor grip over the materials' table; 1–1: trained without it
+        public bool ReadsGrip => MaxGrip > MinGrip;
 
         internal static LinkScope Of(JsonElement k)
         {
@@ -672,6 +676,7 @@ namespace RobotTwin.CoreSim.Sandbox
             if (k.TryGetProperty("ust_uste", out var st)) s.Stacked = st.ValueKind == JsonValueKind.True;
             if (k.TryGetProperty("sabit_cisim", out var fx)) s.FixedBodies = fx.ValueKind == JsonValueKind.True;
             Range(k, "sabit_yari_boyut_m", ref s.MinFixedHalf, ref s.MaxFixedHalf);
+            Range(k, "zemin_tutusu", ref s.MinGrip, ref s.MaxGrip);
             return s;
         }
     }

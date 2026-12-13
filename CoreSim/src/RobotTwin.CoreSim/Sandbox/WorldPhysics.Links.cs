@@ -43,6 +43,7 @@ namespace RobotTwin.CoreSim.Sandbox
             public List<int[]> Windows = new List<int[]>();   // each window's parts, the centre first (a whole group: −1 in Centre)
             public List<int> Centre = new List<int>();
             public string? FloorMaterial;
+            public double FloorGrip = 1;   // the world's grip over the materials' table, for every pair on the floor
             public readonly List<string> World = new List<string>();   // why no part of the world is inside: its floor
         }
 
@@ -63,6 +64,13 @@ namespace RobotTwin.CoreSim.Sandbox
             var s = model.Scope;
             var w = new LinkWorld { FloorMaterial = LinkModel.TrainingMaterial(Scene.GroundMaterial) };
             if (w.FloorMaterial == null) w.World.Add($"floor material: {Scene.GroundMaterial}");
+            if (Scene.GroundGrip is double grip)
+            {
+                double tyre = Materials.Pair("rubber", Scene.GroundMaterial).StaticFriction;   // as the scene scales them (GripScaled)
+                if (tyre > 1e-6) w.FloorGrip = Math.Max(0, grip) / tyre;
+            }
+
+            if (s.ReadsGrip && (w.FloorGrip < s.MinGrip * 0.99 || w.FloorGrip > s.MaxGrip * 1.01)) w.World.Add(FormattableString.Invariant($"floor grip: {w.FloorGrip:0.##}"));
             if (Scene.Terrain != null) w.World.Add("terrain");
             var index = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (var it in _items.Values)
@@ -260,6 +268,7 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             var n = new Vec3(0, 0, 1);
             string under = w.FloorMaterial ?? p.Material;
+            bool onFloor = true;
             double best = p.Position.Z - LinkModel.Extent(p, n);
             foreach (var (_, body, _) in w.Fixed)
             {
@@ -269,9 +278,10 @@ namespace RobotTwin.CoreSim.Sandbox
                 best = g;
                 n = LinkModel.NormalFrom(body, p);
                 under = body.Material;
+                onFloor = false;
             }
 
-            double mu = Math.Sqrt(LinkModel.FrictionOf(under) * LinkModel.FrictionOf(p.Material));
+            double mu = Math.Sqrt(LinkModel.FrictionOf(under) * LinkModel.FrictionOf(p.Material)) * (onFloor ? w.FloorGrip : 1);
             var pull = new Vec3(p.Push.X, p.Push.Y, -LinkModel.Gravity);
             double press = Math.Max(0, -pull.Dot(n));
             double drive = press > 0 ? (pull + n * press).Length : pull.Length;
@@ -310,9 +320,10 @@ namespace RobotTwin.CoreSim.Sandbox
             var members = w.Windows[window];
             int fmt = model.Format;
             string floor = w.FloorMaterial!;
+            double grip = model.Scope.ReadsGrip ? w.FloorGrip : 1;   // a model trained without the grip reads the materials' table
             var nodes = new List<double[]>();
             foreach (int i in members) nodes.Add(LinkModel.InFormat(LinkModel.PartFeatures(w.Parts[i].Part!), fmt, 0));
-            nodes.Add(LinkModel.InFormat(LinkModel.FloorFeatures(floor), fmt, 0));
+            nodes.Add(LinkModel.InFormat(LinkModel.FloorFeatures(floor, 0, grip), fmt, 0));
             int floorNode = members.Length;
             var near = fmt >= 2 ? members.SelectMany(i => w.NearFixed[i]).Distinct().OrderBy(f => f).Where(f => w.Fixed[f].Body != null).ToList() : new List<int>();
             foreach (int f in near) nodes.Add(LinkModel.FixedFeatures(w.Fixed[f].Body!));   // after the floor, as in its training
@@ -321,7 +332,7 @@ namespace RobotTwin.CoreSim.Sandbox
             for (int j = 0; j < members.Length; j++)
             {
                 var pj = w.Parts[members[j]].Part!;
-                pairs.Add((floorNode, j, fmt == 1 ? LinkModel.FloorPairFeatures(pj, floor) : LinkModel.FloorPairFeatures2(pj, floor)));
+                pairs.Add((floorNode, j, fmt == 1 ? LinkModel.FloorPairFeatures(pj, floor, 0, grip) : LinkModel.FloorPairFeatures2(pj, floor, 0, grip)));
                 names.Add((InteractionGraph.World, w.Parts[members[j]].Id));
                 for (int i = 0; i < j; i++)
                 {

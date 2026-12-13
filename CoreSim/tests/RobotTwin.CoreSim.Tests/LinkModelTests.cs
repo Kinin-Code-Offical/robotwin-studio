@@ -195,6 +195,57 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [zemin-tutusu] The world's floor grip scales every pair on the floor, so a model trained with it reads the floor's
+        /// friction scaled (the pipeline's own numbers for a rubber block pushed on wood at 1.2 of the table); one whose card
+        /// does not name it reads the materials' table, and a grip outside the card's range is outside its training.
+        /// </summary>
+        [Fact]
+        public void TheFloorsGripReachesAModelTrainedWithIt()
+        {
+            var block = new LinkModel.Part
+            {
+                Half = new[] { 0.02, 0.015, 0.01 }, Material = "kaucuk", Position = new Mechanics.Vec3(0.03, 0.01, 0.01),
+                Push = new Mechanics.Vec3(-2, 0, 0), PushPerKg = 2, TemperatureC = 20
+            };
+            void Same(double[] want, double[] got)
+            {
+                Assert.Equal(want.Length, got.Length);
+                for (int i = 0; i < want.Length; i++) Assert.True(Math.Abs(want[i] - got[i]) < 1e-9 * Math.Max(1, Math.Abs(want[i])), $"[{i}] {got[i]:R} for {want[i]:R}");
+            }
+
+            Same(new[] { 1.0, 0.3713906763541037, 0, 0, 0.26696371094746385, -0.5735461425817762, 0.7636753236814713, 0, 0, -0.8101204564586855,
+                -1.5698309967145032, 0, 1, 0, 0 }, LinkModel.FloorPairFeatures2(block, "ahsap", 0, 1.2));
+            Same(new[] { 0.0, 0, 0, 0, 1, 0, 0, 0, 2.7781512503836434, 0.648, -1, 3.230448921378274, -0.8239087409443188, 10.041392685158225,
+                0, 0, 0, 0, 0, 0, 0, 0, 1 }, LinkModel.FloorFeatures("ahsap", 0, 1.2));
+
+            string path = Write(2.0);
+            try
+            {
+                var model = LinkModel.Load(path, out _)!;
+                IReadOnlyList<string> Why(double grip)
+                {
+                    var w = new WorldDocument();
+                    w.Environment.FloorMaterial = "wood";
+                    w.Environment.Friction = grip;
+                    w.AddBody("box", 0.04, 0.04, 0.04, new WorldPose(), "PLA");
+                    w.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { X = 0.055 }, "PLA");
+                    return WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, Design.PartLibrary.Default).GeometryOf, null).OutsideLinkScope(model);
+                }
+
+                Assert.False(model.Scope.ReadsGrip);
+                Assert.Empty(Why(1.6));
+                (model.Scope.MinGrip, model.Scope.MaxGrip) = (0.3, 1.5);
+                Assert.Empty(Why(0.9));   // the default: 1.2 of the table on wood
+                Assert.Empty(Why(-1));   // none: the table itself
+                Assert.Contains("floor grip: 2.13", Why(1.6));
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        /// <summary>
         /// [hf-baglanti] A world outside what the model was trained on (two blocks on a floor, apart) is answered by the classical
         /// twin alone, as a whole, with why: an aluminium block on a steel one (the model, asked, gave 3.6 % contact with the
         /// block it stood on and 99.3 % with the floor it did not touch), a block on a fixed platform, a hinged pendulum. The
