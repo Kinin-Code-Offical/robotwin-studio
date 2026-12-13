@@ -85,6 +85,26 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         /// <summary>The part's own weight (9.81 m/s² along −Z).</summary>
         public bool Gravity { get; set; }
 
+        /// <summary>
+        /// [fem-yukler] A static study's loads told into cases (<see cref="StudyLoad.Case"/>), each combination of them solved
+        /// (<see cref="Combinations"/>; none: each case on its own) and the worst one shown. Off: every load acts at once.
+        /// </summary>
+        public bool LoadCases { get; set; }
+
+        /// <summary>[fem-yukler] The case the part's own weight belongs to.</summary>
+        public string GravityCase { get; set; } = "1";
+
+        /// <summary>[fem-yukler] The factored combinations of the load cases.</summary>
+        public List<StudyCombination> Combinations { get; set; } = new List<StudyCombination>();
+
+        /// <summary>[fem-yukler] The load cases the loads (and the part's weight) are told into, in their first order.</summary>
+        public List<string> Cases()
+        {
+            var list = Loads.Select(l => l.Case).ToList();
+            if (Gravity) list.Add(GravityCase);
+            return list.Distinct().ToList();
+        }
+
         /// <summary>Element size (mm); 0: chosen from the part's size.</summary>
         public double ElementSize { get; set; }
 
@@ -152,6 +172,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             VolumeFraction = VolumeFraction, KeepFaces = KeepFaces.ToList(),
             Fixtures = Fixtures.Select(f => new StudyFixture { Faces = f.Faces.ToList(), X = f.X, Y = f.Y, Z = f.Z }).ToList(),
             Loads = Loads.Select(l => l.Clone()).ToList(),
+            LoadCases = LoadCases, GravityCase = GravityCase, Combinations = Combinations.Select(c => c.Clone()).ToList(),
             Supports = Supports.Select(u => new StudySupport { Faces = u.Faces.ToList(), Stiffness = u.Stiffness, Axis = u.Axis }).ToList(),
             Temperatures = Temperatures.Select(t => new StudyTemperature { Faces = t.Faces.ToList(), Celsius = t.Celsius }).ToList(),
         };
@@ -355,6 +376,24 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         public double MinSafetyFactor { get; set; }
         public double TotalLoad { get; set; }
 
+        /// <summary>[fem-yukler] A study with load cases: its answer to each combination; the result's own fields are the one shown's (<see cref="Show"/>).</summary>
+        public List<StudyCaseResult> Cases { get; set; } = new List<StudyCaseResult>();
+
+        /// <summary>[fem-yukler] The combination with the highest stress, and the one shown.</summary>
+        public int WorstCase { get; set; } = -1;
+
+        public int ShownCase { get; private set; } = -1;
+
+        /// <summary>[fem-yukler] Puts a combination's answer in the result's own fields.</summary>
+        public void Show(int index)
+        {
+            if (index < 0 || index >= Cases.Count) return;
+            var c = Cases[index];
+            ShownCase = index;
+            (VonMises, Displacement, LifePulsating, LifeReversed) = (c.VonMises, c.Displacement, c.LifePulsating, c.LifeReversed);
+            (MaxVonMises, P98, MaxDisplacement, MinSafetyFactor, TotalLoad) = (c.MaxVonMises, c.P98, c.MaxDisplacement, c.MinSafetyFactor, c.TotalLoad);
+        }
+
         /// <summary>[fem-yukler] What each of the study's loads put on the part, in their order (the totals of its nodal forces).</summary>
         public List<StudyApplied> Applied { get; set; } = new List<StudyApplied>();
 
@@ -407,7 +446,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
     /// <summary>[d5-6] A study ready for dynamic analysis (<see cref="PartStudyRunner.Dynamics"/>).</summary>
     public sealed class PartDynamics
     {
-        internal PartDynamics(ElasticModel model, TetMesh mesh, double[] force, double[] stat, ModalResult modes, int loadedNodes)
+        internal PartDynamics(ElasticModel model, TetMesh mesh, double[] force, double[] stat, ModalResult modes, int loadedNodes, FemLoadCase loads)
         {
             Model = model;
             Mesh = mesh;
@@ -415,6 +454,53 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             Static = stat;
             Modes = modes;
             LoadedNodes = loadedNodes;
+            _loads = loads;
+        }
+
+        private readonly FemLoadCase _loads;
+
+        /// <summary>
+        /// [fem-yukler] The motion from rest with each of the study's loads along its own course (<paramref name="course"/>: the
+        /// load's place in the study → seconds → factor; −1 for what is not one of them, the part's weight). The part answers
+        /// linearly, so the loads of one course go together and the answers add up.
+        /// </summary>
+        public TransientResult Transient(Func<int, Func<double, double>> course, double duration, double step, double damping, int[] dofs, CancellationToken cancel = default)
+        {
+            var groups = new List<(Func<double, double> Course, FemLoadCase Loads)>();
+            void Put(Func<double, double> c, FemLoadCase one)
+            {
+                int g = groups.FindIndex(x => ReferenceEquals(x.Course, c));
+                if (g < 0)
+                {
+                    groups.Add((c, new FemLoadCase { InertiaRelief = false }));
+                    g = groups.Count - 1;
+                }
+
+                groups[g].Loads.Include(one);
+            }
+
+            for (int k = 0; k < _loads.Parts.Count; k++) Put(course(k), _loads.Parts[k]);
+            var weight = _loads.Gravity - _loads.Parts.Aggregate(Vec3.Zero, (v, p) => v + p.Gravity);
+            if (weight.Length > 1e-12) Put(course(-1), new FemLoadCase { InertiaRelief = false, Gravity = weight });
+            TransientResult? sum = null;
+            foreach (var (c, loads) in groups)
+            {
+                var force = Model.LoadVector(loads, out _, out _);
+                var one = Model.Transient(Modes, force, c, duration, step, damping, dofs, Model.Solve(loads, cancel).Displacement);
+                if (sum == null)
+                {
+                    sum = one;
+                    continue;
+                }
+
+                for (int d = 0; d < dofs.Length; d++)
+                {
+                    sum.Static[d] += one.Static[d];
+                    for (int s = 0; s < sum.Steps; s++) sum.Displacement[s, d] += one.Displacement[s, d];
+                }
+            }
+
+            return sum ?? throw new InvalidOperationException("Yük yok: bir kuvvet, basınç ya da yerçekimi ekleyin.");
         }
 
         public ElasticModel Model { get; }
@@ -543,6 +629,17 @@ namespace RobotTwin.CoreSim.Analysis.Studies
                 if (l.Magnitude == 0) c.Warnings.Add("Büyüklüğü sıfır olan bir yük var.");
             }
 
+            if (study.LoadCases)
+            {
+                // [fem-yukler] combinations are sums of solutions: of the linear static study alone
+                if (study.Kind != PartStudy.Static || study.LargeDisplacement) c.Errors.Add("Yük durumları yalnız statik (küçük yer değiştirme) analizde.");
+                var cases = study.Cases();
+                if (study.Combinations.Any(k => k.Factors.All(f => f.Factor == 0 || !cases.Contains(f.Case)))) c.Errors.Add("Bir kombinasyonda etkiyen yük yok.");
+            }
+
+            if (study.Kind == PartStudy.Transient && study.Loads.Any(l => l.History is { } h && (h.Count == 0 || h.Any(x => !(x.Ms >= 0) || !double.IsFinite(x.Ms) || !double.IsFinite(x.Factor)))))
+                c.Errors.Add("Bir yükün zaman tablosu boş ya da bozuk.");
+
             var fixedFaces = new HashSet<int>(study.Fixtures.SelectMany(f => f.Faces));
             if (study.Loads.Any(l => l.Faces.Count > 0 && l.Faces.All(fixedFaces.Contains))) c.Warnings.Add("Bir yük yalnız sabit yüzeylerde: doğrudan mesnede gider, gerilme oluşturmaz.");
             if (StructuralMaterial.Names.All(n => !string.Equals(StructuralMaterial.For(study.Material).Name, StructuralMaterial.For(n).Name, StringComparison.Ordinal)))
@@ -565,7 +662,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             var size = solid.Bounds.Size;
             double h = study.ElementSize > 0 ? study.ElementSize * 0.001 : AutoSize(size);
             progress?.Invoke("ağ");
-            var sol = Solve(part, study, solid, mat, h, cancel, out var mesh, out int fixedNodes, out int loadedNodes, out var model, out var loadCase);
+            var sol = Solve(part, study, solid, mat, h, cancel, out var mesh, out int fixedNodes, out int loadedNodes, out var model, out var loadCase, out var cases);
             result.Nodes = mesh.Nodes.ToArray();
             result.Surface = mesh.Surface.SelectMany(f => f).ToArray();
             result.Elements = mesh.Elements.Count;
@@ -581,7 +678,16 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             result.MaxDisplacement = sol.MaxDisplacement;
             result.MinSafetyFactor = sol.MinSafetyFactor;
             result.TotalLoad = sol.TotalLoad;
-            result.Applied = Applied(study, model, loadCase);   // [fem-yukler]
+            if (cases.All.Count > 0)
+            {
+                // [fem-yukler] every combination's answer, the worst one shown
+                result.Cases = cases.All.Select(x => CaseResult(mat, x.Combination.Name, x.Solution)).ToList();
+                result.WorstCase = cases.Worst;
+                result.Show(cases.Worst);
+                if (study.Temperatures.Count > 0) result.Assumptions.Add("Sıcaklık her kombinasyonda çarpansız etkir.");
+            }
+
+            result.Applied = Applied(study, model, loadCase);   // [fem-yukler] each load as given, before any combination's factors
             result.FixedNodes = fixedNodes;
             result.LoadedNodes = loadedNodes;
             result.Iterations = sol.Solver.Iterations;
@@ -614,8 +720,8 @@ namespace RobotTwin.CoreSim.Analysis.Studies
                 try
                 {
                     // two coarser meshes beside the user's: a three-grid study of the representative stress
-                    var medium = Solve(part, study, solid, mat, h * 1.4, cancel, out var m2, out _, out _, out _, out _);
-                    var coarse = Solve(part, study, solid, mat, h * 1.96, cancel, out var m3, out _, out _, out _, out _);
+                    var medium = Solve(part, study, solid, mat, h * 1.4, cancel, out var m2, out _, out _, out _, out _, out _);
+                    var coarse = Solve(part, study, solid, mat, h * 1.96, cancel, out var m3, out _, out _, out _, out _, out _);
                     double f2 = StressJob.P98(medium.VonMises.Select(v => (float)v).ToArray()), f3 = StressJob.P98(coarse.VonMises.Select(v => (float)v).ToArray());
                     if (m3.ElementSize > m2.ElementSize * 1.05 && m2.ElementSize > mesh.ElementSize * 1.05)
                     {
@@ -1002,15 +1108,26 @@ namespace RobotTwin.CoreSim.Analysis.Studies
                 bool knock = study.Pulse == "pulse";
                 double width = Math.Max(1e-5, study.PulseMs * 1e-3);
                 Func<double, double> history = knock ? t => t < width ? Math.Sin(Math.PI * t / width) : 0 : _ => 1;
-                double duration = Math.Max(6 / f1, knock ? 4 * width : 0);
+                var tables = study.Loads.Where(l => l.History is { Count: > 0 }).SelectMany(l => l.History!).ToList();
+                double last = tables.Count > 0 ? tables.Max(h => h.Ms) * 1e-3 : 0;
+                double duration = Math.Max(Math.Max(6 / f1, knock ? 4 * width : 0), last > 0 ? last + 3 / f1 : 0);
                 double step = Math.Max(duration / 20000, Math.Min(1 / (20 * top), duration / 2000));
-                var tr = model.Transient(modes, force, history, duration, step, zeta, new[] { dof }, sol.Displacement);
+                TransientResult tr;
+                if (tables.Count == 0) tr = model.Transient(modes, force, history, duration, step, zeta, new[] { dof }, sol.Displacement);
+                else
+                {
+                    // [fem-yukler] each load along its own table, the others along the study's: the answers add up
+                    var dyn = new PartDynamics(model, model.Mesh, force, sol.Displacement, modes, result.LoadedNodes, loadCase);
+                    tr = dyn.Transient(k => k >= 0 && study.Loads[k].History is { Count: > 0 } h ? StudyLoadPoint.Course(h) : history, duration, step, zeta, new[] { dof }, cancel);
+                }
+
                 result.TransientTime = Enumerable.Range(0, tr.Steps).Select(s => s * step).ToArray();
                 result.TransientDisplacement = Enumerable.Range(0, tr.Steps).Select(s => tr.Displacement[s, 0]).ToArray();
                 var (value, at) = tr.Peak(0);
                 result.Amplification = value / still;
                 result.PeakAt = at;
-                result.Notes.Add(string.Format(CultureInfo.CurrentCulture, knock
+                if (tables.Count > 0) result.Notes.Add(string.Format(CultureInfo.CurrentCulture, "Zaman tablolu yük: en büyük yer değiştirme {0:0.###} ms'de, yükler tam değerinde dururkenkinin {1:0.##} katı.", at * 1000, result.Amplification));
+                else result.Notes.Add(string.Format(CultureInfo.CurrentCulture, knock
                         ? "Darbe ({0:0.##} ms yarım sinüs): en büyük yer değiştirme {1:0.###} ms'de, aynı yük dururkenkinin {2:0.##} katı."
                         : "Ani yük: en büyük yer değiştirme {1:0.###} ms'de, yük dururkenkinin {2:0.##} katı (sönümsüz bir yay iki kat gider).",
                     study.PulseMs, at * 1000, result.Amplification));
@@ -1051,10 +1168,18 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         }
 
         private static FemSolution Solve(PolyMesh part, PartStudy study, Solid solid, StructuralMaterial mat, double h, CancellationToken cancel,
-            out TetMesh mesh, out int fixedNodes, out int loadedNodes, out ElasticModel solved, out FemLoadCase loadCase)
+            out TetMesh mesh, out int fixedNodes, out int loadedNodes, out ElasticModel solved, out FemLoadCase loadCase, out (int Worst, List<(StudyCombination Combination, FemLoadCase Loads, FemSolution Solution)> All) cases)
         {
             var (model, lc) = Prepare(part, study, solid, mat, h, cancel, out mesh, out fixedNodes, out loadedNodes);
             solved = model;
+            if (study.LoadCases)
+            {
+                cases = SolveCases(study, model, lc, cancel);
+                loadCase = cases.All[cases.Worst].Loads;
+                return cases.All[cases.Worst].Solution;
+            }
+
+            cases = (0, new List<(StudyCombination, FemLoadCase, FemSolution)>());
             loadCase = lc;
             return model.Solve(lc, cancel);
         }
@@ -1076,7 +1201,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             var force = model.LoadVector(lc, out _, out _);
             var stat = model.Solve(lc, cancel).Displacement;
             var modes = model.NaturalFrequencies(Math.Max(1, modeCount), model.Fixed, false, cancel);
-            return new PartDynamics(model, mesh, force, stat, modes, loadedNodes);
+            return new PartDynamics(model, mesh, force, stat, modes, loadedNodes, lc);
         }
 
         /// <summary>

@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using RobotTwin.CoreSim.Analysis.Fem;
+using RobotTwin.CoreSim.Analysis.Jobs;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Modeling;
 
@@ -50,6 +52,12 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         /// <summary>A point load's radius (mm); 0: one and a half elements.</summary>
         public double Radius { get; set; }
 
+        /// <summary>[fem-yukler] The load case it belongs to, where the study tells its loads into cases (<see cref="PartStudy.LoadCases"/>).</summary>
+        public string Case { get; set; } = "1";
+
+        /// <summary>[fem-yukler] A transient study's course of this load: its factor at each time, straight between the points and held after the last; null: the study's own (<see cref="PartStudy.Pulse"/>).</summary>
+        public List<StudyLoadPoint>? History { get; set; }
+
         /// <summary>It acts through the whole part, on no face of it.</summary>
         [System.Text.Json.Serialization.JsonIgnore]
         public bool Whole => Kind is Acceleration or Spin;
@@ -63,7 +71,102 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         /// <summary><see cref="At"/> in metres.</summary>
         internal Vec3? Place => At is { Length: 3 } a ? new Vec3(a[0], a[1], a[2]) * 0.001 : (Vec3?)null;
 
-        public StudyLoad Clone() => new StudyLoad { Faces = Faces.ToList(), Kind = Kind, Magnitude = Magnitude, X = X, Y = Y, Z = Z, At = (double[]?)At?.Clone(), Radius = Radius };
+        public StudyLoad Clone() => new StudyLoad { Faces = Faces.ToList(), Kind = Kind, Magnitude = Magnitude, X = X, Y = Y, Z = Z, At = (double[]?)At?.Clone(), Radius = Radius, Case = Case, History = History?.Select(h => new StudyLoadPoint(h.Ms, h.Factor)).ToList() };
+    }
+
+    /// <summary>[fem-yukler] A load's factor at a time (ms) from the start.</summary>
+    public sealed class StudyLoadPoint
+    {
+        public StudyLoadPoint()
+        {
+        }
+
+        public StudyLoadPoint(double ms, double factor)
+        {
+            Ms = ms;
+            Factor = factor;
+        }
+
+        public double Ms { get; set; }
+
+        public double Factor { get; set; }
+
+        /// <summary>The course the points make (seconds → factor): straight between them, the first's before it and the last's after it.</summary>
+        public static Func<double, double> Course(IReadOnlyList<StudyLoadPoint> points)
+        {
+            var p = points.OrderBy(x => x.Ms).Select(x => (T: x.Ms * 1e-3, K: x.Factor)).ToArray();
+            return t =>
+            {
+                if (p.Length == 0) return 1;
+                if (t <= p[0].T) return p[0].K;
+                int lo = 0, hi = p.Length - 1;
+                if (t >= p[hi].T) return p[hi].K;
+                while (hi - lo > 1)
+                {
+                    int mid = (lo + hi) / 2;
+                    if (p[mid].T <= t) lo = mid;
+                    else hi = mid;
+                }
+
+                return p[lo].K + (p[hi].K - p[lo].K) * (t - p[lo].T) / Math.Max(1e-15, p[hi].T - p[lo].T);
+            };
+        }
+
+        /// <summary>
+        /// A table read from text: a time (ms) and a factor a line, apart by a comma, a semicolon, a tab or spaces; lines that are
+        /// not two numbers (a heading) are left out. A comma is a decimal one where a semicolon, a tab or a space parts the two.
+        /// </summary>
+        public static List<StudyLoadPoint> Read(string text)
+        {
+            var list = new List<StudyLoadPoint>();
+            foreach (string raw in text.Split('\n'))
+            {
+                string line = raw.Trim();
+                if (line.Length == 0) continue;
+                bool wide = line.IndexOfAny(new[] { ';', '\t', ' ' }) >= 0;
+                var parts = line.Split(wide ? new[] { ';', '\t', ' ' } : new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length < 2) continue;
+                bool Num(string t, out double v) => double.TryParse((wide ? t.Trim().TrimEnd(',').Replace(',', '.') : t.Trim()), NumberStyles.Float, CultureInfo.InvariantCulture, out v) && !double.IsNaN(v) && !double.IsInfinity(v);
+                if (Num(parts[0], out double ms) && Num(parts[1], out double k) && ms >= 0) list.Add(new StudyLoadPoint(ms, k));
+            }
+
+            return list.OrderBy(x => x.Ms).ToList();
+        }
+    }
+
+    /// <summary>[fem-yukler] A case's factor in a load combination.</summary>
+    public sealed class StudyCaseFactor
+    {
+        public string Case { get; set; } = "1";
+
+        public double Factor { get; set; } = 1;
+    }
+
+    /// <summary>[fem-yukler] Load cases put together, each times its factor (1.35 × the dead load + 1.5 × the live one); a case not named does not act.</summary>
+    public sealed class StudyCombination
+    {
+        public string Name { get; set; } = string.Empty;
+
+        public List<StudyCaseFactor> Factors { get; set; } = new List<StudyCaseFactor>();
+
+        public double Of(string loadCase) => Factors.Where(f => f.Case == loadCase).Sum(f => f.Factor);
+
+        public StudyCombination Clone() => new StudyCombination { Name = Name, Factors = Factors.Select(f => new StudyCaseFactor { Case = f.Case, Factor = f.Factor }).ToList() };
+    }
+
+    /// <summary>[fem-yukler] A static study's answer to one combination of its load cases (or one case on its own).</summary>
+    public sealed class StudyCaseResult
+    {
+        public string Name { get; set; } = string.Empty;
+        public double[] VonMises { get; set; } = Array.Empty<double>();
+        public double[] Displacement { get; set; } = Array.Empty<double>();
+        public double[] LifePulsating { get; set; } = Array.Empty<double>();
+        public double[] LifeReversed { get; set; } = Array.Empty<double>();
+        public double MaxVonMises { get; set; }
+        public double P98 { get; set; }
+        public double MaxDisplacement { get; set; }
+        public double MinSafetyFactor { get; set; }
+        public double TotalLoad { get; set; }
     }
 
     /// <summary>[fem-yukler] What a load put on the part: its kind, the total of its nodal forces (N) and their moment about the part's origin (N·m).</summary>
@@ -367,6 +470,52 @@ namespace RobotTwin.CoreSim.Analysis.Studies
 
     public static partial class PartStudyRunner
     {
+        /// <summary>
+        /// [fem-yukler] The combinations a study with load cases solves: its own, or with none each case on its own. The part's
+        /// weight belongs to <see cref="PartStudy.GravityCase"/>.
+        /// </summary>
+        public static List<StudyCombination> Combinations(PartStudy study)
+        {
+            if (study.Combinations.Count > 0) return study.Combinations;
+            return study.Cases().Select(c => new StudyCombination { Name = c, Factors = { new StudyCaseFactor { Case = c } } }).ToList();
+        }
+
+        private static FemLoadCase Combine(PartStudy study, FemLoadCase loads, StudyCombination combination)
+        {
+            var lc = new FemLoadCase { InertiaRelief = false, Gravity = study.Gravity ? new Vec3(0, 0, -9.81) * combination.Of(study.GravityCase) : Vec3.Zero };
+            lc.Parts.AddRange(loads.Parts);   // as given, for what each put on
+            for (int k = 0; k < study.Loads.Count; k++)
+                if (combination.Of(study.Loads[k].Case) is double factor && factor != 0) lc.Include(loads.Parts[k], factor);
+            return lc;
+        }
+
+        /// <summary>
+        /// Every combination solved on the one mesh (the stiffness factored once for them all where it pays), the worst first
+        /// named: the one with the highest von Mises stress.
+        /// </summary>
+        private static (int Worst, List<(StudyCombination Combination, FemLoadCase Loads, FemSolution Solution)> All) SolveCases(PartStudy study, ElasticModel model, FemLoadCase loads, CancellationToken cancel)
+        {
+            var all = new List<(StudyCombination, FemLoadCase, FemSolution)>();
+            var combinations = Combinations(study);
+            if (combinations.Count > 2) model.PrepareDirect(false, cancel);
+            int worst = 0;
+            foreach (var c in combinations)
+            {
+                cancel.ThrowIfCancellationRequested();
+                var lc = Combine(study, loads, c);
+                all.Add((c, lc, model.Solve(lc, cancel)));
+                if (all[all.Count - 1].Item3.MaxVonMises > all[worst].Item3.MaxVonMises) worst = all.Count - 1;
+            }
+
+            return (worst, all);
+        }
+
+        private static StudyCaseResult CaseResult(StructuralMaterial mat, string name, FemSolution sol) => new StudyCaseResult
+        {
+            Name = name, VonMises = sol.VonMises, Displacement = sol.Displacement, LifePulsating = Fatigue.LifeMap(mat, sol.Stress, true), LifeReversed = Fatigue.LifeMap(mat, sol.Stress, false),
+            MaxVonMises = sol.MaxVonMises, P98 = StressJob.P98(sol.VonMises.Select(v => (float)v).ToArray()), MaxDisplacement = sol.MaxDisplacement, MinSafetyFactor = sol.MinSafetyFactor, TotalLoad = sol.TotalLoad,
+        };
+
         /// <summary>[fem-yukler] What each of the study's loads put on the mesh, as totals.</summary>
         private static List<StudyApplied> Applied(PartStudy study, ElasticModel model, FemLoadCase loads)
         {

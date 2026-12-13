@@ -12511,7 +12511,30 @@
   "çatlağın düzlemi": "crack plane",
   "çatlağın yeri": "crack position",
   "basınç": "pressure",
-  "kuvvet": "force"
+  "kuvvet": "force",
+  "Yük durumları yalnız statik (küçük yer değiştirme) analizde.": "Load cases work only in a static (small displacement) study.",
+  "Bir kombinasyonda etkiyen yük yok.": "A combination has no load acting.",
+  "Bir yükün zaman tablosu boş ya da bozuk.": "A load's time table is empty or broken.",
+  "Sıcaklık her kombinasyonda çarpansız etkir.": "The temperatures act in every combination without a factor.",
+  "Dosyada iki sütunlu sayı yok": "The file has no two columns of numbers",
+  "+ Zaman tablosu": "+ Time table",
+  "Çarpan": "Factor",
+  "Tabloyu kaldır": "Remove the table",
+  "Yerçekiminin durumu": "Gravity's case",
+  "Yük durumları": "Load cases",
+  "Kombinasyonlar": "Combinations",
+  "+ Kombinasyon": "+ Combination",
+  "Kombinasyon": "Combination",
+  "Emniyet": "Safety",
+  "yük durumu": "load case",
+  "yük durumları": "load cases",
+  "zaman tablosu": "time table",
+  "zaman tablosu kaldırıldı": "time table removed",
+  "kombinasyon kaldırıldı": "combination removed",
+  "kombinasyonun adı": "combination name",
+  "kombinasyonun çarpanı": "combination factor",
+  "kombinasyon": "combination",
+  "Yük durumu": "Load case"
  },
  "patterns": {
     "İp · {…} makara →": "Rope · {0} round →",
@@ -16767,6 +16790,7 @@
   "{…} × {…} × {…} mm · sabit": "{0} × {1} × {2} mm · fixed",
   "{…} × {…} × {…} mm · hareketli": "{0} × {1} × {2} mm · movable",
   "Ağ parçanın hacminin %{…}'ini kaplıyor: eleman boyunu küçültün.": "The mesh fills {0} % of the part's volume: make the element size smaller.",
-  "Nokta yükünün yarıçapı bir eleman boyuna büyütüldü: {…} mm.": "The point load's radius was made one element wide: {0} mm."
+  "Nokta yükünün yarıçapı bir eleman boyuna büyütüldü: {…} mm.": "The point load's radius was made one element wide: {0} mm.",
+  "Zaman tablolu yük: en büyük yer değiştirme {…} ms'de, yükler tam değerinde dururkenkinin {…} katı.": "Load along a time table: the largest displacement is at {0} ms, {1} times that of the loads held at their full value."
  }
 }

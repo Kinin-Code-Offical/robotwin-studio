@@ -75,6 +75,35 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
+        public void CombinationsGiveEachAnswerAndTheWorst()
+        {
+            using var s = Bar();
+            const string loads = "\"fixed\":\"-x\",\"material\":\"ÇELİK\",\"element_size\":5,\"loads\":[{\"faces\":\"+x\",\"force\":[0,0,-100],\"case\":\"dead\"},{\"faces\":\"+x\",\"force\":[0,60,0],\"case\":\"live\"}]";
+            var each = Ok(s, "part.stress", "{" + loads + "}");
+            Assert.Equal(new[] { "dead", "live" }, ((JsonArray)each["cases"]!).Select(c => (string)c!["name"]!));
+            var r = Ok(s, "part.stress", "{" + loads + ",\"combinations\":[{\"factors\":{\"dead\":1.35}},{\"name\":\"ULS\",\"factors\":{\"dead\":1.35,\"live\":1.5}}]}");
+            Assert.Equal("ULS", (string)r["worst_case"]!);
+            Assert.Equal("1.35·dead", (string)r["cases"]![0]!["name"]!);
+            Assert.Equal((double)r["cases"]![1]!["max_stress"]!, (double)r["max_stress"]!);
+            Assert.Equal(1.35, (double)r["cases"]![0]!["max_stress"]! / (double)each["cases"]![0]!["max_stress"]!, 6);
+            Assert.Contains("factors.wind", Send(s, "part.stress", "{" + loads + ",\"combinations\":[{\"factors\":{\"wind\":1}}]}")["error"]!.ToJsonString());
+        }
+
+        [Fact]
+        public void EachLoadOfATransientTakesItsOwnHistory()
+        {
+            // the load along Y put on slowly while the one along Z never comes: the tip goes where the first alone puts it
+            using var s = Bar();
+            var r = Ok(s, "part.transient", "{\"fixed\":\"-x\",\"material\":\"ÇELİK\",\"element_size\":5,\"duration\":0.06,\"loads\":[{\"faces\":\"+x\",\"force\":[0,60,0],\"history\":\"ramp:0.05\"},{\"faces\":\"+x\",\"force\":[0,0,-100],\"history\":[[0,0]]}]}");
+            var y = Arr(r["displacement"]!["y"]!);
+            var z = Arr(r["displacement"]!["z"]!);
+            var held = Arr(r["static"]!);
+            _out.WriteLine($"y {y.Last():F5} mm (held still {held[1]:F5}), z at most {z.Max(Math.Abs):G2}");
+            Assert.InRange(y.Last() / held[1], 0.98, 1.02);
+            Assert.True(z.Max(Math.Abs) < 0.01 * Math.Abs(held[2]));
+        }
+
+        [Fact]
         public void AShakenPartTakesAnAccelerationInTime()
         {
             // half a 5 g shock's worth put on at once: the tip goes to nearly twice where the same acceleration held still puts it

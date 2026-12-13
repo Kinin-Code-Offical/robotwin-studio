@@ -50,7 +50,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["probe"] = J.Arr(new[] { dyn.Mesh.Nodes[node].X * 1000, dyn.Mesh.Nodes[node].Y * 1000, dyn.Mesh.Nodes[node].Z * 1000 })
                 };
             });
-            Add("part.transient", "{object?, fixed, load?, force?[x,y,z] N, loads?: [as part.stress], history?=step|impulse:s|sine:Hz|ramp:s|[[t, s]…], duration? s, step? s, damping?=0.02, modes?=8, probe?[x,y,z] mm, element_size?} → {natural_frequencies, time, displacement{x,y,z} mm, magnitude mm, static mm, peak{value, time}, dynamic_factor}", p =>
+            Add("part.transient", "{object?, fixed, load?, force?[x,y,z] N, loads?: [as part.stress, each with history?], history?=step|impulse:s|sine:Hz|ramp:s|[[t, s]…], duration? s, step? s, damping?=0.02, modes?=8, probe?[x,y,z] mm, element_size?} → {natural_frequencies, time, displacement{x,y,z} mm, magnitude mm, static mm, peak{value, time}, dynamic_factor}", p =>
             {
                 var (dyn, node, _) = PartSetup(p);
                 var f = dyn.Modes.Frequencies.Where(x => x > 1e-6).ToList();
@@ -61,7 +61,11 @@ namespace RobotTwin.CoreSim.Automation
                 var history = History(J.Get(p, "history"));
                 double zeta = Damping(p);
                 var dofs = new[] { 3 * node, 3 * node + 1, 3 * node + 2 };
-                var r = dyn.Model.Transient(dyn.Modes, dyn.Force, history, duration, step, zeta, dofs, dyn.Static);
+                // [fem-yukler] a load with a history of its own follows it, the others the call's
+                var own = Items(p, "loads").Select(x => J.Get(x.Item, "history") is { } h ? History(h) : history).ToList();
+                int before = (J.Get(p, "load") != null || J.Get(p, "force") != null) && own.Count > 0 ? 1 : 0;   // the single load goes first
+                var r = own.All(h => ReferenceEquals(h, history)) ? dyn.Model.Transient(dyn.Modes, dyn.Force, history, duration, step, zeta, dofs, dyn.Static)
+                    : dyn.Transient(k => k - before >= 0 && k - before < own.Count ? own[k - before] : history, duration, step, zeta, dofs);
                 int steps = r.Steps;
                 var d = new double[3][];
                 for (int a = 0; a < 3; a++) d[a] = Enumerable.Range(0, steps).Select(i => r.Displacement[i, a] * 1000).ToArray();
@@ -151,7 +155,7 @@ namespace RobotTwin.CoreSim.Automation
                 ElementSize = J.Num(p, "element_size") ?? 0
             };
             study.Fixtures.Add(new StudyFixture { Faces = fixedFaces });
-            study.Loads.AddRange(LoadsOf(p, mesh));   // [fem-yukler] any kinds, as part.stress takes them
+            study.Loads.AddRange(LoadsOf(p, mesh, "history"));   // [fem-yukler] any kinds, as part.stress takes them
             if (study.Loads.Count == 0 || J.Get(p, "load") != null || J.Get(p, "force") != null)
             {
                 var loadFaces = Faces(mesh, J.Get(p, "load"), "load");

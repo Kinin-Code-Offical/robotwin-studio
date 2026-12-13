@@ -284,6 +284,8 @@ namespace RobotWin.Studio.Pages
                     gravity.Click += (_, _) => StudyEdit("yerçekimi", st => st.Gravity = gravity.IsChecked == true);
                     _study.Children.Add(gravity);
                 }
+
+                CaseRows(s);   // [fem-yukler] Pages/ModelPage.Loads.cs
             }
 
             // mesh
@@ -672,6 +674,7 @@ namespace RobotWin.Studio.Pages
             }
 
             _study.Children.Add(plots);
+            CaseResults(r);   // [fem-yukler] Pages/ModelPage.Loads.cs
             string Stress(double pa) => (pa / 1e6).ToString(pa < 1e6 ? "0.###" : "0.#", CultureInfo.CurrentCulture) + " MPa";
             string Disp(double m) => m < 1e-3 ? (m * 1e6).ToString("0.##", CultureInfo.CurrentCulture) + " µm" : (m * 1e3).ToString("0.###", CultureInfo.CurrentCulture) + " mm";
             if (shaken) RandomTable(r);
@@ -827,7 +830,7 @@ namespace RobotWin.Studio.Pages
         }
 
         /// <summary>--snapshot "study": a bar held at one end and pushed down at the other, solved, its stress on view.</summary>
-        internal void StudyForSnapshot(string plot, bool sideBySide = false, string kind = PartStudy.Static, bool large = false, bool loads = false)
+        internal void StudyForSnapshot(string plot, bool sideBySide = false, string kind = PartStudy.Static, bool large = false, bool loads = false, bool cases = false, bool table = false)
         {
             _sideBySide = sideBySide;
             var bar = PrimitiveBuilder.Box(100, 10, 10);
@@ -868,6 +871,18 @@ namespace RobotWin.Studio.Pages
                 study.Loads.Add(new StudyLoad { Kind = StudyLoad.Acceleration, Magnitude = 5 * 9.81 });
                 study.Loads.Add(new StudyLoad { Kind = StudyLoad.Spin, Magnitude = 3000, Z = 1, At = new double[] { -50, 0, 5 } });
             }
+
+            if (cases)
+            {
+                // [fem-yukler] "study:cases": its own weight and a load across it in two cases, three combinations of them
+                study.Loads[0].Case = "G";
+                study.Loads.Add(new StudyLoad { Faces = { tip }, Magnitude = 60, Y = 1, Z = 0, Case = "Q" });
+                study.LoadCases = true;
+                foreach (var (name, g, q) in new[] { ("1,35·G", 1.35, 0.0), ("1,35·G + 1,5·Q", 1.35, 1.5), ("G − 1,5·Q", 1.0, -1.5) })
+                    study.Combinations.Add(new StudyCombination { Name = name, Factors = { new StudyCaseFactor { Case = "G", Factor = g }, new StudyCaseFactor { Case = "Q", Factor = q } } });
+            }
+
+            if (table) study.Loads[0].History = new List<StudyLoadPoint> { new(0, 0), new(0.5, 1), new(2, 1), new(2.5, 0) };   // [fem-yukler] "study:transient:table"
 
             study.LargeDisplacement = large;   // [fem-buyuk] a far bent bar (snapshot "study:large"), of PLA
             if (large) study.Material = "PLA";   // [fem-yorulma] the life map: reversed, under the yield, at a load that wears it

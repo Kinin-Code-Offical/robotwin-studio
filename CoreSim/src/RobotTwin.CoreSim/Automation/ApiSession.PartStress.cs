@@ -19,10 +19,11 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddPartStressMethods()
         {
-            Add("part.stress", "{object?, fixed?, fixtures?: [{faces, axes?=xyz}], supports?: [{faces, stiffness N/mm³, axis?}], loads?: [{kind: force|pressure|torque|remote|point|bearing|acceleration|spin, faces?, force?[x,y,z] N, pressure? MPa, torque?[x,y,z] N·m, acceleration?[x,y,z] m/s², rpm?, axis?, at?[x,y,z] mm, radius? mm}], gravity?=false, material?, element_size?, large_displacement?=false, probe?[x,y,z] mm, field?=stress|displacement} → {max_stress MPa, stress_p98 MPa, safety_factor, max_displacement mm, yield MPa, worst mm, applied[{kind, force N, moment N·m, nodes}], mesh{elements, nodes, element_size mm}, probe?{point mm, displacement mm, stress MPa}, notes, field?{name, nodes mm, values}}", p =>
+            Add("part.stress", "{object?, fixed?, fixtures?: [{faces, axes?=xyz}], supports?: [{faces, stiffness N/mm³, axis?}], loads?: [{kind: force|pressure|torque|remote|point|bearing|acceleration|spin, faces?, force?[x,y,z] N, pressure? MPa, torque?[x,y,z] N·m, acceleration?[x,y,z] m/s², rpm?, axis?, at?[x,y,z] mm, radius? mm, case?}], gravity?=false, gravity_case?, combinations?: [{name?, factors}], material?, element_size?, large_displacement?=false, probe?[x,y,z] mm, field?=stress|displacement} → {max_stress MPa, stress_p98 MPa, safety_factor, max_displacement mm, yield MPa, worst mm, applied[{kind, force N, moment N·m, nodes}], mesh{elements, nodes, element_size mm}, probe?{point mm, displacement mm, stress MPa}, cases?[{name, max_stress MPa, stress_p98 MPa, safety_factor, max_displacement mm, worst mm}], worst_case?, notes, field?{name, nodes mm, values}}", p =>
             {
                 var (mesh, study) = StressStudy(p);
                 study.LargeDisplacement = J.Bool(p, "large_displacement", false);
+                CasesOf(p, study);
                 var r = RunStudy(mesh, study);
                 return StressJson(p, r);
             });
@@ -59,8 +60,31 @@ namespace RobotTwin.CoreSim.Automation
                 study.Supports.Add(new StudySupport { Faces = Faces(mesh, J.Get(item, "faces"), name + ".faces"), Stiffness = J.Num(item, "stiffness") ?? throw ApiException.BadParam(name + ".stiffness", "N/mm³"), Axis = axis });
             }
 
-            study.Loads.AddRange(LoadsOf(p, mesh));
+            study.Loads.AddRange(LoadsOf(p, mesh, "case"));
             return (mesh, study);
+        }
+
+        /// <summary>The load cases and their combinations: on where a load names its case or a combination is given.</summary>
+        private static void CasesOf(JsonObject? p, PartStudy study)
+        {
+            if (J.Str(p, "gravity_case") is { } weight) study.GravityCase = weight;
+            foreach (var (item, name) in Items(p, "combinations"))
+            {
+                ApiException.OnlyFields(item, name, "name", "factors");
+                if (!(J.Get(item, "factors") is JsonObject factors) || factors.Count == 0) throw ApiException.BadParam(name + ".factors", "{case: factor, …}");
+                var c = new StudyCombination();
+                foreach (var kv in factors)
+                {
+                    if (!study.Cases().Contains(kv.Key)) throw ApiException.BadParam(name + ".factors." + kv.Key, "a load case of the study: " + string.Join(", ", study.Cases()));
+                    if (!(kv.Value is JsonValue v && v.TryGetValue(out double k)) || !J.IsFinite(k)) throw ApiException.BadParam(name + ".factors." + kv.Key, "a number");
+                    c.Factors.Add(new StudyCaseFactor { Case = kv.Key, Factor = k });
+                }
+
+                c.Name = J.Str(item, "name") ?? string.Join(" + ", c.Factors.Select(f => f.Factor.ToString("G6", System.Globalization.CultureInfo.InvariantCulture) + "·" + f.Case));
+                study.Combinations.Add(c);
+            }
+
+            study.LoadCases = study.Combinations.Count > 0 || study.Cases().Count > 1;
         }
 
         private static IEnumerable<(JsonObject Item, string Name)> Items(JsonObject? p, string name)
@@ -71,9 +95,9 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>The loads of a strength study given as <c>loads</c>: each by its kind and that kind's own fields.</summary>
-        private static List<StudyLoad> LoadsOf(JsonObject? p, PolyMesh mesh) => Items(p, "loads").Select(x => LoadOf(x.Item, x.Name, mesh)).ToList();
+        private static List<StudyLoad> LoadsOf(JsonObject? p, PolyMesh mesh, params string[] also) => Items(p, "loads").Select(x => LoadOf(x.Item, x.Name, mesh, also)).ToList();
 
-        private static StudyLoad LoadOf(JsonObject item, string name, PolyMesh mesh)
+        private static StudyLoad LoadOf(JsonObject item, string name, PolyMesh mesh, string[] also)
         {
             string kind = (J.Str(item, "kind") ?? "force").Trim().ToLowerInvariant();
             string[] own = kind switch
@@ -87,7 +111,7 @@ namespace RobotTwin.CoreSim.Automation
                 "spin" => new[] { "rpm", "axis", "at" },
                 _ => throw ApiException.BadParam(name + ".kind", "force, pressure, torque, remote, point, bearing, acceleration or spin")
             };
-            ApiException.OnlyFields(item, name, own.Append("kind").ToArray());
+            ApiException.OnlyFields(item, name, own.Append("kind").Concat(also).ToArray());
             var load = new StudyLoad
             {
                 Kind = kind switch
@@ -99,6 +123,7 @@ namespace RobotTwin.CoreSim.Automation
             if (own.Contains("faces") && (kind != "point" || J.Get(item, "faces") != null)) load.Faces = Faces(mesh, J.Get(item, "faces"), name + ".faces");
             if (own.Contains("at") && J.Vec(item, "at") is { } at) load.At = new[] { at.X, at.Y, at.Z };
             else if (kind is "remote" or "point") throw ApiException.BadParam(name + ".at", "where it acts: [x, y, z] mm, in the part's frame");
+            if (also.Contains("case") && J.Str(item, "case") is { } loadCase) load.Case = loadCase;
             if (own.Contains("radius")) load.Radius = J.Num(item, "radius", 0, 1e6) ?? 0;
             if (kind == "pressure")
             {
@@ -172,6 +197,16 @@ namespace RobotTwin.CoreSim.Automation
                 ["mesh"] = new JsonObject { ["elements"] = r.Elements, ["nodes"] = r.Nodes.Length, ["element_size"] = r.ElementSize * 1000 },
                 ["notes"] = new JsonArray(r.Notes.Select(n => (JsonNode?)JsonValue.Create(n)).ToArray())
             };
+            if (r.Cases.Count > 0)
+            {
+                result["cases"] = new JsonArray(r.Cases.Select(c => (JsonNode?)new JsonObject
+                {
+                    ["name"] = c.Name, ["max_stress"] = c.MaxVonMises / 1e6, ["stress_p98"] = c.P98 / 1e6, ["safety_factor"] = J.N(c.MinSafetyFactor), ["max_displacement"] = c.MaxDisplacement * 1000,
+                    ["worst"] = Mm(r.Nodes[Math.Max(0, Array.IndexOf(c.VonMises, c.MaxVonMises))])
+                }).ToArray());
+                result["worst_case"] = r.Cases[r.WorstCase].Name;
+            }
+
             if (Point(p ?? new JsonObject(), "probe") is { } probe)
             {
                 int node = Enumerable.Range(0, r.Nodes.Length).OrderBy(i => (r.Nodes[i] - probe * 0.001).Length).First();

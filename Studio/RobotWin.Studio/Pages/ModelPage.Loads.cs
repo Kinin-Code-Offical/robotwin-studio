@@ -61,8 +61,163 @@ namespace RobotWin.Studio.Pages
                     st.Loads[k].At = at;
                 })), 168));
                 if (l.Kind == StudyLoad.Point) row.Children.Add(Row(Lang.T("Yarıçap (mm)"), Number(l.Radius, v => StudyEdit("yükün yarıçapı", st => st.Loads[k].Radius = v), 0, 1e5, true), 110));
+                if (s.LoadCases) row.Children.Add(Row(Lang.T("Yük durumu"), Text(l.Case, v => StudyEdit("yük durumu", st => st.Loads[k].Case = CaseName(v))), 110));
+                if (s.Kind == PartStudy.Transient) HistoryRows(row, l, k);
                 _study.Children.Add(row);
             }
+        }
+
+        private static string CaseName(string typed) => typed.Trim() is { Length: > 0 } name ? name : "1";
+
+        /// <summary>A load's course in time: none (the study's own), or a table of times (ms) and factors, typed or read from a CSV file.</summary>
+        private void HistoryRows(StackPanel row, StudyLoad l, int k)
+        {
+            void History(string what, Action<List<StudyLoadPoint>> change) => StudyEdit(what, st => change(st.Loads[k].History ??= new List<StudyLoadPoint>()));
+            void FromFile()
+            {
+                var dlg = new Microsoft.Win32.OpenFileDialog { Filter = Lang.Filter("CSV (*.csv;*.txt)|*.csv;*.txt") };
+                if (dlg.ShowDialog() != true) return;
+                List<StudyLoadPoint> read;
+                try
+                {
+                    read = StudyLoadPoint.Read(System.IO.File.ReadAllText(dlg.FileName));
+                }
+                catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+                {
+                    _ed.Status(ex.Message);
+                    return;
+                }
+
+                if (read.Count == 0) _ed.Status(Lang.T("Dosyada iki sütunlu sayı yok"));
+                else StudyEdit("zaman tablosu", st => st.Loads[k].History = read);
+            }
+
+            if (l.History is not { } table)
+            {
+                row.Children.Add(Buttons(Button(Lang.T("+ Zaman tablosu"), (_, _) => History("zaman tablosu", h => h.AddRange(new[] { new StudyLoadPoint(0, 0), new StudyLoadPoint(1, 1) }))),
+                    Button("CSV…", (_, _) => FromFile())));
+                return;
+            }
+
+            Grid Line(UIElement a, UIElement b, UIElement? c)
+            {
+                var g = new Grid { Margin = new Thickness(0, 0, 0, 3) };
+                foreach (var w in new[] { new GridLength(1, GridUnitType.Star), new GridLength(1, GridUnitType.Star), new GridLength(28) }) g.ColumnDefinitions.Add(new ColumnDefinition { Width = w });
+                int col = 0;
+                foreach (var e in new[] { a, b, c })
+                {
+                    if (e is FrameworkElement fe && col < 2) fe.Margin = new Thickness(0, 0, 6, 0);
+                    if (e != null)
+                    {
+                        Grid.SetColumn(e, col);
+                        g.Children.Add(e);
+                    }
+
+                    col++;
+                }
+
+                return g;
+            }
+
+            row.Children.Add(Line(new TextBlock { Text = "t (ms)", Style = (Style)FindResource("Text.Caption") }, new TextBlock { Text = Lang.T("Çarpan"), Style = (Style)FindResource("Text.Caption") }, null));
+            const int most = 12;   // a file's hundreds of points are not typed over: their number instead
+            for (int i = 0; i < table.Count && table.Count <= most; i++)
+            {
+                int n = i;
+                var del = new Button { Content = "×", Style = (Style)FindResource("Btn.Ghost"), Padding = new Thickness(6, 0, 6, 0), ToolTip = Lang.T("Kaldır"), IsEnabled = table.Count > 1 };
+                del.Click += (_, _) => History("zaman tablosu", h => h.RemoveAt(n));
+                row.Children.Add(Line(Number(table[n].Ms, v => History("zaman tablosu", h => h[n].Ms = v), 0, 1e6, true), Number(table[n].Factor, v => History("zaman tablosu", h => h[n].Factor = v), -1e6, 1e6, true), del));
+            }
+
+            if (table.Count > most) row.Children.Add(Pcb.PcbForms.Caption(Lang.T($"{table.Count} satır") + $" · {table[0].Ms:0.###} … {table[^1].Ms:0.###} ms", 2));
+            var buttons = new List<UIElement>();
+            if (table.Count < most)
+                buttons.Add(Button(Lang.T("+ Satır"), (_, _) => History("zaman tablosu", h =>
+                {
+                    var last = h.Count > 0 ? h[^1] : new StudyLoadPoint(0, 1);
+                    double step = h.Count > 1 ? Math.Max(1e-3, last.Ms - h[^2].Ms) : 1;
+                    h.Add(new StudyLoadPoint(Math.Round(last.Ms + step, 6), last.Factor));
+                })));
+            buttons.Add(Button("CSV…", (_, _) => FromFile()));
+            buttons.Add(Button(Lang.T("Tabloyu kaldır"), (_, _) => StudyEdit("zaman tablosu kaldırıldı", st => st.Loads[k].History = null)));
+            row.Children.Add(Buttons(buttons.ToArray()));
+        }
+
+        /// <summary>The load cases' switch, the weight's case and the factored combinations: a name and a factor for each case.</summary>
+        private void CaseRows(PartStudy s)
+        {
+            if (!s.LoadCases && (s.Kind != PartStudy.Static || s.LargeDisplacement)) return;
+            if (s.LoadCases && s.Gravity) _study.Children.Add(Row(Lang.T("Yerçekiminin durumu"), Text(s.GravityCase, v => StudyEdit("yük durumu", st => st.GravityCase = CaseName(v))), 110));
+            var on = new CheckBox { Style = (Style)FindResource("Switch"), Content = Lang.T("Yük durumları"), IsChecked = s.LoadCases, Margin = new Thickness(0, 4, 0, 0) };
+            on.Click += (_, _) => StudyEdit("yük durumları", st => st.LoadCases = on.IsChecked == true);
+            _study.Children.Add(on);
+            if (!s.LoadCases) return;
+            var cases = s.Cases();
+            _study.Children.Add(Overline(Lang.T("Kombinasyonlar")));
+            for (int i = 0; i < s.Combinations.Count; i++)
+            {
+                int k = i;
+                var c = s.Combinations[i];
+                var row = new StackPanel { Margin = new Thickness(0, 0, 0, 6) };
+                var head = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
+                var del = new Button { Content = "×", Style = (Style)FindResource("Btn.Ghost"), Padding = new Thickness(6, 0, 6, 0), ToolTip = Lang.T("Kaldır") };
+                del.Click += (_, _) => StudyEdit("kombinasyon kaldırıldı", st => st.Combinations.RemoveAt(k));
+                DockPanel.SetDock(del, Dock.Right);
+                head.Children.Add(del);
+                head.Children.Add(Text(c.Name, v => StudyEdit("kombinasyonun adı", st => st.Combinations[k].Name = v.Trim())));
+                row.Children.Add(head);
+                foreach (string name in cases)
+                    row.Children.Add(Row(name, Number(c.Of(name), v => StudyEdit("kombinasyonun çarpanı", st =>
+                    {
+                        var factors = st.Combinations[k].Factors;
+                        factors.RemoveAll(f => f.Case == name);
+                        if (v != 0) factors.Add(new StudyCaseFactor { Case = name, Factor = v });
+                    }), -1e4, 1e4, true), 110));
+                _study.Children.Add(row);
+            }
+
+            _study.Children.Add(Buttons(Button(Lang.T("+ Kombinasyon"), (_, _) => StudyEdit("kombinasyon", st => st.Combinations.Add(new StudyCombination
+            {
+                Name = "K" + (st.Combinations.Count + 1), Factors = st.Cases().Select(n => new StudyCaseFactor { Case = n }).ToList()
+            })))));
+        }
+
+        /// <summary>A study with load cases: the combination shown (the worst one first) and each one's highest stress and safety factor.</summary>
+        private void CaseResults(PartStudyResult r)
+        {
+            if (r.Cases.Count == 0) return;
+            _study.Children.Add(Row(Lang.T("Kombinasyon"), Combo(Enumerable.Range(0, r.Cases.Count), r.ShownCase, i =>
+            {
+                r.Show(i);
+                ShowResult();
+                BuildStudy();
+            }, i => r.Cases[i].Name), 130));
+            var table = new Grid { Margin = new Thickness(0, 2, 0, 6) };
+            foreach (var w in new[] { new GridLength(1, GridUnitType.Star), GridLength.Auto, new GridLength(52) }) table.ColumnDefinitions.Add(new ColumnDefinition { Width = w });
+            void Cell(string text, int row, int col, bool head, bool worst)
+            {
+                var t = new TextBlock { Text = text, Style = (Style)FindResource("Text.Caption"), TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = col == 0 ? HorizontalAlignment.Left : HorizontalAlignment.Right, Margin = new Thickness(0, 1, 0, 1) };
+                if (worst) t.SetResourceReference(TextBlock.ForegroundProperty, "B.Text");
+                if (!head && col > 0) t.FontFamily = (System.Windows.Media.FontFamily)FindResource("F.Mono");
+                Grid.SetRow(t, row);
+                Grid.SetColumn(t, col);
+                table.Children.Add(t);
+            }
+
+            table.RowDefinitions.Add(new RowDefinition());
+            Cell("von Mises", 0, 1, true, false);
+            Cell(Lang.T("Emniyet"), 0, 2, true, false);
+            for (int i = 0; i < r.Cases.Count; i++)
+            {
+                table.RowDefinitions.Add(new RowDefinition());
+                var c = r.Cases[i];
+                bool worst = i == r.WorstCase;
+                Cell(c.Name, i + 1, 0, false, worst);
+                Cell((c.MaxVonMises / 1e6).ToString(c.MaxVonMises < 1e6 ? "0.###" : "0.#", System.Globalization.CultureInfo.CurrentCulture) + " MPa", i + 1, 1, false, worst);
+                Cell(c.MinSafetyFactor.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture), i + 1, 2, false, worst);
+            }
+
+            _study.Children.Add(table);
         }
 
         /// <summary>A load's direction (a torque's or a spin's axis): along an axis, or three numbers.</summary>

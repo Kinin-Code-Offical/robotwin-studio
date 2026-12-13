@@ -565,7 +565,10 @@ değiştirmesi çıkar. Yüzler `model.get` sırasıyla ya da parçanın bir yan
 
 | Yöntem | Parametreler | Sonuç |
 |---|---|---|
-| `part.stress` | `object?`, `fixed?`, `fixtures?` [{`faces`, `axes`=xyz}], `supports?` [{`faces`, `stiffness` N/mm³, `axis?`}], `loads`, `gravity?`=false, `material?`, `element_size?` mm, `large_displacement?`=false, `probe?` mm, `field?`=`stress` \| `displacement` | `max_stress`, `stress_p98`, `yield` MPa, `safety_factor`, `max_displacement` mm, `worst` mm, `applied` [{`kind`, `force` N, parçanın başlangıç noktasına göre `moment` N·m, `nodes`}] (her yükün düğüm kuvvetlerinin toplamı), `mesh`, `probe` {`point`, `displacement`, `stress`}, `notes`, `field` {`nodes`, `values`} |
+| `part.stress` | `object?`, `fixed?`, `fixtures?` [{`faces`, `axes`=xyz}], `supports?` [{`faces`, `stiffness` N/mm³, `axis?`}], `loads`, `gravity?`=false, `gravity_case?`, `combinations?` [{`name?`, `factors` {durum: çarpan}}], `material?`, `element_size?` mm, `large_displacement?`=false, `probe?` mm, `field?`=`stress` \| `displacement` | `max_stress`, `stress_p98`, `yield` MPa, `safety_factor`, `max_displacement` mm, `worst` mm, `applied` [{`kind`, `force` N, parçanın başlangıç noktasına göre `moment` N·m, `nodes`}] (her yükün düğüm kuvvetlerinin toplamı), `mesh`, `probe` {`point`, `displacement`, `stress`}, yük durumlarıyla `cases` [{`name`, `max_stress`, `stress_p98`, `safety_factor`, `max_displacement`, `worst`}] ve `worst_case`, `notes`, `field` {`nodes`, `values`} |
+
+`case` (bir ad) verilen yük o yük durumundadır. Birden çok durum ya da `combinations` varsa her kombinasyon (verilmemişse her
+durum tek başına) çözülür ve yanıt en kötüsünün, gerilmesi en yüksek olanındır; `cases` hepsini sıralar.
 
 ### Parçanın dinamik analizi
 
@@ -580,7 +583,7 @@ tam olarak verir.
 | Yöntem | Parametreler | Sonuç |
 | --- | --- | --- |
 | `part.frequency_response` | kurulum, `from?`, `to?` (Hz; öntanımlı ilk modun onda birinden son modun 1,5 katına), `points?`=120, `log?`=true | `natural_frequencies` [Hz], `frequencies`, `amplitude` {x, y, z} [mm], `magnitude` [mm], yükün ana ekseni boyunca `phase` [°] (`phase_axis`), `static` [x, y, z] mm, `peak` {frequency, amplitude}, `probe`: her frekansta gidip gelen yükün altındaki sürekli salınım |
-| `part.transient` | kurulum, `history?`: `step` (öntanımlı), `impulse:<s>`, `sine:<Hz>`, `ramp:<s>` ya da [[t, ölçek], …] (aralarında doğrusal), `duration?` s (ilk modun 5 periyodu), `step?` s (en yüksek modun periyodunun yirmide biri) | `natural_frequencies`, `time` [s], `displacement` {x, y, z} [mm], `magnitude` [mm], `static`, `peak` {değer mm, zaman s}, `dynamic_factor` (tepenin statik sehime oranı), `probe`: durgun hâlden hareket |
+| `part.transient` | kurulum, `history?`: `step` (öntanımlı), `impulse:<s>`, `sine:<Hz>`, `ramp:<s>` ya da [[t, ölçek], …] (aralarında doğrusal), `duration?` s (ilk modun 5 periyodu), `step?` s (en yüksek modun periyodunun yirmide biri) | `natural_frequencies`, `time` [s], `displacement` {x, y, z} [mm], `magnitude` [mm], `static`, `peak` {değer mm, zaman s}, `dynamic_factor` (tepenin statik sehime oranı), `probe`: durgun hâlden hareket; `loads` içinde kendi `history`'si olan yük onu, ötekiler çağrınınkini izler |
 
 Doğrulandı (`ApiPartDynamicsTests`): bir ucundan tutulan, öbür ucuna 100 N aşağı yüklenen 100 × 10 × 10 mm çelik konsol: ilk
 mod 813 Hz (Euler–Bernoulli 815 Hz), 50 Hz'de statik sehim (0,1996 / 0,1989 mm), 812 Hz'deki tepe 24,2 kat büyür (1/2ζ = 25),

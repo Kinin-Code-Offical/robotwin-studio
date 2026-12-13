@@ -639,7 +639,10 @@ Faces are indices as `model.get` counts them or a side of the part (`"-x"` … `
 
 | Method | Params | Result |
 |---|---|---|
-| `part.stress` | `object?`, `fixed?`, `fixtures?` [{`faces`, `axes`=xyz}], `supports?` [{`faces`, `stiffness` N/mm³, `axis?`}], `loads`, `gravity?`=false, `material?`, `element_size?` mm, `large_displacement?`=false, `probe?` mm, `field?`=`stress` \| `displacement` | `max_stress`, `stress_p98`, `yield` MPa, `safety_factor`, `max_displacement` mm, `worst` mm, `applied` [{`kind`, `force` N, `moment` N·m about the part's origin, `nodes`}] (the totals of the nodal forces each load became), `mesh`, `probe` {`point`, `displacement`, `stress`}, `notes`, `field` {`nodes`, `values`} |
+| `part.stress` | `object?`, `fixed?`, `fixtures?` [{`faces`, `axes`=xyz}], `supports?` [{`faces`, `stiffness` N/mm³, `axis?`}], `loads`, `gravity?`=false, `gravity_case?`, `combinations?` [{`name?`, `factors` {case: factor}}], `material?`, `element_size?` mm, `large_displacement?`=false, `probe?` mm, `field?`=`stress` \| `displacement` | `max_stress`, `stress_p98`, `yield` MPa, `safety_factor`, `max_displacement` mm, `worst` mm, `applied` [{`kind`, `force` N, `moment` N·m about the part's origin, `nodes`}] (the totals of the nodal forces each load became), `mesh`, `probe` {`point`, `displacement`, `stress`}, `cases` [{`name`, `max_stress`, `stress_p98`, `safety_factor`, `max_displacement`, `worst`}] and `worst_case` with load cases, `notes`, `field` {`nodes`, `values`} |
+
+A load with a `case` (a name) belongs to that load case. With more than one case, or with `combinations`, each combination (none
+given: each case on its own) is solved and the answer is the worst one's, the one with the highest stress; `cases` lists them all.
 
 Checked (`StudyLoadKindTests`, `ApiPartStressTests`): a bar hanging under 5 g carries ρ·a·L within 0.2 % and stretches
 ρ·a·L²/2E; a ring at 10 000 rev/min grows by σ·r/E within 1 %; a 20 mm shaft twists T·L/(G·J) within 2 %; a cantilever under a
@@ -658,7 +661,7 @@ slow load gives the static deflection exactly.
 | Method | Params | Result |
 |---|---|---|
 | `part.frequency_response` | the setup, `from?`, `to?` (Hz; a tenth of the first mode to 1.5 × the last by default), `points?`=120, `log?`=true | `natural_frequencies` [Hz], `frequencies`, `amplitude` {x, y, z} [mm], `magnitude` [mm], `phase` [°] along the load's main axis (`phase_axis`), `static` [x, y, z] mm, `peak` {frequency, amplitude}, `probe`: the steady swing under the load going back and forth at each frequency |
-| `part.transient` | the setup, `history?`: `step` (default), `impulse:<s>`, `sine:<Hz>`, `ramp:<s>` or [[t, scale], …] (straight between), `duration?` s (5 periods of the first mode), `step?` s (a twentieth of the highest mode's period) | `natural_frequencies`, `time` [s], `displacement` {x, y, z} [mm], `magnitude` [mm], `static`, `peak` {value mm, time s}, `dynamic_factor` (the peak over the static deflection), `probe`: the motion from rest |
+| `part.transient` | the setup, `history?`: `step` (default), `impulse:<s>`, `sine:<Hz>`, `ramp:<s>` or [[t, scale], …] (straight between), `duration?` s (5 periods of the first mode), `step?` s (a twentieth of the highest mode's period) | `natural_frequencies`, `time` [s], `displacement` {x, y, z} [mm], `magnitude` [mm], `static`, `peak` {value mm, time s}, `dynamic_factor` (the peak over the static deflection), `probe`: the motion from rest; a load of `loads` with its own `history` follows that one, the others the call's |
 
 Checked (`ApiPartDynamicsTests`): a 100 × 10 × 10 mm steel cantilever held at one end, 100 N down at the other: first mode
 813 Hz against Euler–Bernoulli's 815 Hz, at 50 Hz the static deflection (0.1996 / 0.1989 mm), the peak at 812 Hz magnified
