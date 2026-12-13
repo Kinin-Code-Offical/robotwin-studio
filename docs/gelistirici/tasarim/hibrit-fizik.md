@@ -249,6 +249,25 @@ da atlar; temas algılaması hiçbir zaman modelin sözüyle atlanmaz. Önce pay
 - **Sıradaki.** Kazanç, modelin adımı değiştiren ilk işinde aranır (adım 7–8: düzeltme ya da ara durum); bağlantı modeli
   bugünkü hâliyle kapsam, denetim ve görünürlük işini görüyor.
 
+## Bağlantı modeli, sınırsız dünya: komşuluklar ve pencereler (14 Aralık 2026)
+
+Modelin eğitimi en çok altı parçalık düzeneklerdi; dünya bundan büyükse eskiden bütünüyle ikize kalıyordu. Artık dünya
+komşuluklara bölünüyor (`WorldPhysics.AdviseWorld`), parça sayısının sınırı yok:
+
+- **Komşu.** İki parça, merkezlerini birleştiren doğru boyunca gerçek şekilleriyle 20 mm'den yakınsa, ya da modelin 4
+  saniyelik ufkunda hızlarıyla ve altlarındaki yüzeyin sürtünmesini aşan itiş ve ağırlık payıyla birbirine ulaşabiliyorsa
+  komşudur (yuvarlanan parçayı sürtünme durdurmaz; parça başına en çok 0,6 m). Eğitim verisinde değen parça çiftlerinin
+  %98'i, zemin ve sabit cisim temaslarının %99'u bu kuralla komşu. Komşular zemin planında bir ızgarayla bulunur.
+- **Pencere.** Eğitimdeki boyu aşmayan komşu grubu tek penceredir. Aşan grupta her parçanın çevresinde bir pencere açılır
+  (parça ve en yakın komşuları); bir çiftin cevabı, iki ucunun çevresindeki pencerelerin ortalamasıdır. Listelenmeyen çift
+  komşu değildir.
+- **Kapsam pencere başına.** Eklem, ip, görülmemiş malzeme ya da boyut yalnız kendi komşuluğunu ikize bırakır (`declined`,
+  nedenleriyle); dünyanın geri kalanı yanıtlanır.
+- **Gölge denetimi.** Her denetim en çok iki pencere sorar: önce etkileşimi değişen parçaların pencereleri, sonra sırayla
+  öbürleri. Maliyeti dünyanın boyuyla büyümez: 60 parçada 2,6 ms, 200'de 3,3 ms, 1000'de 6,4 ms (en çok yarım saniyede bir).
+- **Sınav.** `LinkModelExamTests` çok parçalı dünyalarla da ölçüyor: 60 parçalık alan, iki sabit platform ve çevresinde 60
+  parça, onar katlı 20 kule (200 parça).
+
 ## Karma hesap yöneticisi
 
 Her olay ve bölge için yöntemi motor seçer: serbest düşme matematikle, sabit hızlı hareket interpolasyonla, karmaşık şekil

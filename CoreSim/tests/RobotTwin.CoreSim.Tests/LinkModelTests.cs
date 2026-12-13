@@ -74,8 +74,9 @@ namespace RobotTwin.CoreSim.Tests
 
                 var w = new WorldDocument();
                 w.Environment.FloorMaterial = "wood";
+                // 15 mm apart: neighbours, one window of two (its scope here is 2–5 parts a window), not touching
                 var a = w.AddBody("box", 0.04, 0.04, 0.04, new WorldPose(), "PLA");
-                var b = w.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { X = 0.3 }, "ÇELİK");
+                var b = w.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { X = 0.055 }, "ÇELİK");
                 a.MassKg = b.MassKg = 0.1;
                 var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, Design.PartLibrary.Default).GeometryOf, null);
                 for (int i = 0; i < 200; i++) p.Advance(1e-3, null);
@@ -245,12 +246,13 @@ namespace RobotTwin.CoreSim.Tests
                 Assert.Contains("not on the floor: " + on.Id, why);
                 Assert.Null(r["model"]);
 
-                // [hf-denetim] the step's links operator counts who answered: seven blocks in a row (more parts than any model
-                // shipped has seen) the classical twin once (their contacts made at the start; nothing after), never the model;
-                // sim.plan shows it
+                // [hf-denetim] the step's links operator counts who answered: two blocks on a hinge (no model has seen a joint)
+                // the classical twin once (their contacts made at the start; nothing after), never the model; sim.plan shows it
                 var row = new WorldDocument();
                 row.Environment.FloorMaterial = "wood";
-                for (int i = 0; i < 7; i++) row.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { X = 0.1 * i, Z = 0.02 }, "PLA");
+                var left = row.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { Z = 0.02 }, "PLA");
+                var right = row.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { X = 0.05, Z = 0.02 }, "PLA");
+                row.Joints.Add(new WorldJoint { Id = row.NextId("J"), Kind = WorldJointKind.Hinge, ObjectA = right.Id, ObjectB = left.Id, AnchorX = 0.025, AnchorZ = 0.02, AxisY = 1 });
                 using (var s = new Automation.ApiSession())
                 {
                     Call(s, "world.load", new JsonObject { ["world_json"] = row.ToJson() }.ToJsonString());
@@ -260,14 +262,14 @@ namespace RobotTwin.CoreSim.Tests
                     if (LinkModel.Default != null)
                     {
                         Assert.Equal(0, (long)learned![0]!["answered"]!);
-                        Assert.Equal(1, (long)learned[0]!["classical"]!["parts"]!);
+                        Assert.Equal(1, (long)learned[0]!["classical"]!["joint"]!);
                     }
                 }
 
                 var apart = new WorldDocument();
                 apart.Environment.FloorMaterial = "wood";
                 apart.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { Z = 0.02 }, "ÇELİK");
-                apart.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { X = 0.2, Z = 0.02 }, "ALÜMİNYUM");
+                apart.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { X = 0.055, Z = 0.02 }, "ALÜMİNYUM");   // neighbours: one window
                 (why, r) = Run(apart);
                 Assert.Empty(why);
                 Assert.NotNull(r["model"]);
@@ -302,7 +304,7 @@ namespace RobotTwin.CoreSim.Tests
                 {
                     var w = new WorldDocument();
                     w.Environment.FloorMaterial = "wood";
-                    for (int i = 0; i < blocks; i++) w.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { X = 0.3 * i }, "PLA").MassKg = 0.1;
+                    for (int i = 0; i < blocks; i++) w.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { X = 0.055 * i }, "PLA").MassKg = 0.1;   // neighbours 15 mm apart
                     var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, Design.PartLibrary.Default).GeometryOf, null);
                     p.LinkModel = model;
                     p.LinkCheckSteps = 500;

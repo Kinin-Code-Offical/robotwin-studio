@@ -475,6 +475,42 @@ namespace RobotTwin.CoreSim.Sandbox
             return c * b.Half[1] + b.Half[0] * Math.Sqrt(Math.Max(0, 1 - c * c));
         }
 
+        public const double Gravity = G;
+
+        public static double FrictionOf(string material) => Materials[material].Mu;
+
+        /// <summary>The gap between two parts along the line between their centres, by how far each reaches along it (negative: they overlap).</summary>
+        public static double GapBetween(Part a, Part b)
+        {
+            var d = b.Position - a.Position;
+            double dist = d.Length;
+            var u = d / Math.Max(dist, 1e-12);
+            return dist - Extent(a, u) - Extent(b, u);
+        }
+
+        /// <summary>The outward normal of a fixed box at its point nearest a part's centre (inside: the face it is least deep under).</summary>
+        public static Vec3 NormalFrom(Fixed f, Part b) => NearestOn(f, b.Position).Normal;
+
+        /// <summary>The gap between a fixed box and a part along that normal, by how far the part reaches toward it.</summary>
+        public static double GapToFixed(Fixed f, Part b)
+        {
+            var (n, over) = NearestOn(f, b.Position);
+            return over - Extent(b, n);
+        }
+
+        private static (Vec3 Normal, double Over) NearestOn(Fixed f, Vec3 at)
+        {
+            var local = f.Orientation.InverseRotate(at - f.Position);
+            var near = new Vec3(Math.Clamp(local.X, -f.Half[0], f.Half[0]), Math.Clamp(local.Y, -f.Half[1], f.Half[1]), Math.Clamp(local.Z, -f.Half[2], f.Half[2]));
+            var dl = local - near;
+            double dist = dl.Length;
+            double ex = f.Half[0] - Math.Abs(local.X), ey = f.Half[1] - Math.Abs(local.Y), ez = f.Half[2] - Math.Abs(local.Z);
+            double over = dist > 0 ? dist : -Math.Min(ex, Math.Min(ey, ez));
+            if (dist < 1e-9)
+                dl = ex <= ey && ex <= ez ? new Vec3(local.X < 0 ? -1 : 1, 0, 0) : ey <= ez ? new Vec3(0, local.Y < 0 ? -1 : 1, 0) : new Vec3(0, 0, local.Z < 0 ? -1 : 1);
+            return (f.Orientation.Rotate(dl / dl.Length), over);
+        }
+
         /// <summary>[format 2] A gap two ways: over the reaches' sum, and the signed log of its millimetres.</summary>
         private static double[] Gap(double gap, double scale) => new[] { gap / scale, Math.Sign(gap) * Math.Log10(Math.Abs(gap) / 0.001 + 1) };
 
@@ -503,20 +539,8 @@ namespace RobotTwin.CoreSim.Sandbox
         /// </summary>
         public static double[] FixedPairFeatures(Fixed f, Part b)
         {
-            var local = f.Orientation.InverseRotate(b.Position - f.Position);
-            var near = new Vec3(Math.Clamp(local.X, -f.Half[0], f.Half[0]), Math.Clamp(local.Y, -f.Half[1], f.Half[1]), Math.Clamp(local.Z, -f.Half[2], f.Half[2]));
-            var dl = local - near;
-            double dist = dl.Length;
-            // the centre's height over the face, less how far the part reaches toward it (inside: how deep, negative)
-            double over = dist > 0 ? dist : -Math.Min(f.Half[0] - Math.Abs(local.X), Math.Min(f.Half[1] - Math.Abs(local.Y), f.Half[2] - Math.Abs(local.Z)));
-            if (dist < 1e-9)
-            {
-                // the centre inside the box: the face it is least deep under
-                double ex = f.Half[0] - Math.Abs(local.X), ey = f.Half[1] - Math.Abs(local.Y), ez = f.Half[2] - Math.Abs(local.Z);
-                dl = ex <= ey && ex <= ez ? new Vec3(local.X < 0 ? -1 : 1, 0, 0) : ey <= ez ? new Vec3(0, local.Y < 0 ? -1 : 1, 0) : new Vec3(0, 0, local.Z < 0 ? -1 : 1);
-            }
-
-            var n = f.Orientation.Rotate(dl / dl.Length);
+            var (n, over) = NearestOn(f, b.Position);
+            double dist = Math.Max(0, over);
             var mz = Materials[f.Material];
             var mj = Materials[b.Material];
             double vn = b.Velocity.Dot(n), vt = (b.Velocity - n * vn).Length;

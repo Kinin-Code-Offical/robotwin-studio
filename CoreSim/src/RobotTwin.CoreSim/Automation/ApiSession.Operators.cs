@@ -18,7 +18,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddOperatorMethods()
         {
-            Add("world.couplings", "{model?} → {model:{check_error, card} (null: the classical twin alone, classical:[{a, b, contact_now}], set_aside: why the step set the model aside, if it did, out_of_scope:[why the world is outside what the model was trained on] with its card), agreement:{checks, contact_precision, contact_recall}, pairs:[{a, b, temas, surtunme, surtunme_isisi, iletim, contact_now}], temperature_friction:{id: p}, strong} — [hf-baglanti] the learned connection model's advice on the loaded world beside the engine's own contacts (model: its file, else the one shipped with the app or ROBOTWIN_LINK_MODEL's)", LearnedLinks);
+            Add("world.couplings", "{model?} → {model:{check_error, card} (null: the classical twin alone, classical:[{a, b, contact_now}], set_aside: why the step set the model aside, if it did, out_of_scope:[why the world is outside what the model was trained on] with its card), agreement:{checks, contact_precision, contact_recall}, pairs:[{a, b, temas, surtunme, surtunme_isisi, iletim, contact_now}], temperature_friction:{id: p}, strong, windows, declined:[{parts, why}] (the neighbourhoods outside its training, the engine's own answer there)} — [hf-baglanti] the learned connection model's advice on the loaded world beside the engine's own contacts (model: its file, else the one shipped with the app or ROBOTWIN_LINK_MODEL's)", LearnedLinks);
             Add("sim.plan", "{} → {idle?, learned?:[{operator, answered, classical:{why: checks}, set_aside}], order, links:[{from, to, field, lagged}], loops, two_way:[{a, b}], errors, warnings} — [hf-derleyici] the world's step compiled from its operators: who gives which field to whom, in the same step or the next (lagged), the loops beyond the bodies' mechanical one and the pairs that feed each other, what is read but given by nothing or written twice, and in a loaded world the operators with nothing to apply to (skipped)", Plan);
             Add("sim.operators", "{} → {simulated_s, operators:[{id, name, kind, time_scale, every, reads, writes, adds, ports, property_ports, calls, skipped, seconds, ms_per_sim_s, allocated_bytes, energy_j, mean_power_w, ledger:[{site, from, to, joules}]}], shared_writes:[{field, writers, why}], shared_sites:[{site, operators}], external, external_sites} — the world's step as its operators in the order it runs them, since the world was loaded", Operators);
         }
@@ -115,8 +115,9 @@ namespace RobotTwin.CoreSim.Automation
 
             if (model != null && ph.LinkSetAside == null) ph.LinkModel = model;   // the step's links operator checks it against the engine from now on
             // [hf-baglanti] a world outside what the model was trained on is answered by the classical twin alone, as a whole
-            var outside = model == null || ph.LinkSetAside != null ? (IReadOnlyList<string>)Array.Empty<string>() : ph.OutsideLinkScope(model);
-            if (model == null || ph.LinkSetAside != null || outside.Count > 0)
+            var advice = model == null || ph.LinkSetAside != null ? null : ph.AdviseWorld(model);
+            var outside = advice is { } w ? w.Declined.SelectMany(d => d.Why).Distinct().ToList() : model == null || ph.LinkSetAside != null ? new List<string>() : new List<string> { "parts: 0" };
+            if (model == null || ph.LinkSetAside != null || advice is not { } answer || answer.Declined.Count == answer.Windows)
             {
                 // no model (none shipped, or refused), set aside, or outside its scope: the engine's own contacts
                 var classical = new JsonArray(ph.Graph().Edges.Where(e => e.Kind == InteractionKind.Contact)
@@ -131,7 +132,6 @@ namespace RobotTwin.CoreSim.Automation
                 return c;
             }
 
-            var advice = ph.AdviseLinks(model);
             var agree = ph.LinkAgreement;
             var o = new JsonObject
             {
@@ -142,12 +142,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["contact_recall"] = agree.TruePositive + agree.FalseNegative > 0 ? J.N(agree.TruePositive / (double)(agree.TruePositive + agree.FalseNegative)) : null
                 }
             };
-            if (advice is not { } a)
-            {
-                o["pairs"] = new JsonArray();
-                return o;
-            }
-
+            var a = answer;
             o["pairs"] = new JsonArray(a.Pairs.Select(x =>
             {
                 var e = new JsonObject { ["a"] = x.A, ["b"] = x.B };
@@ -159,6 +154,12 @@ namespace RobotTwin.CoreSim.Automation
             foreach (var kv in a.TemperatureFriction) mu[kv.Key] = J.N(kv.Value);
             o["temperature_friction"] = mu;
             o["strong"] = J.N(a.Strong);
+            o["windows"] = a.Windows;
+            // [hf-baglanti] the neighbourhoods outside its training: the engine's own answer alone there
+            o["declined"] = new JsonArray(a.Declined.Select(d => (JsonNode)new JsonObject
+            {
+                ["parts"] = new JsonArray(d.Parts.Select(x => (JsonNode)x!).ToArray()), ["why"] = new JsonArray(d.Why.Select(x => (JsonNode)x!).ToArray())
+            }).ToArray());
             return o;
         }
 

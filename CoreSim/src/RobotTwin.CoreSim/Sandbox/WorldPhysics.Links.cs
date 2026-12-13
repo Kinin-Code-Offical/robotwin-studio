@@ -31,185 +31,398 @@ namespace RobotTwin.CoreSim.Sandbox
     public sealed partial class WorldPhysics
     {
         /// <summary>
-        /// [hf-baglanti] Why this world is outside what the connection model was trained on (its card's scope), empty when it is
-        /// inside: a fixed body besides the floor, a part resting on another (or on a fixed body, or in the air), a shape,
-        /// material or size it has not seen, a joint, rope, cable, magnet or liquid between them, too many or too few parts, a
-        /// temperature, speed, spin or push past its range, parts farther apart than its setups. Outside, the world is
-        /// answered by the classical twin alone, as a whole: an aluminium block on a steel one was given 3.6 % contact with
-        /// the block it stood on and 99.3 % with the floor it did not touch.
+        /// [hf-baglanti] A world for the connection model: its parts and fixed bodies as the model reads them, each with why it
+        /// is outside the model's training (empty when inside), and its neighbours.
         /// </summary>
-        public IReadOnlyList<string> OutsideLinkScope(LinkModel model)
+        private sealed class LinkWorld
+        {
+            public readonly List<(string Id, LinkModel.Part? Part, List<string> Why)> Parts = new List<(string, LinkModel.Part?, List<string>)>();
+            public readonly List<(string Id, LinkModel.Fixed? Body, List<string> Why)> Fixed = new List<(string, LinkModel.Fixed?, List<string>)>();
+            public List<int>[] Neighbours = Array.Empty<List<int>>();   // a part's neighbouring parts, nearest first
+            public List<int>[] NearFixed = Array.Empty<List<int>>();   // the fixed bodies near it
+            public List<int[]> Windows = new List<int[]>();   // each window's parts, the centre first (a whole group: −1 in Centre)
+            public List<int> Centre = new List<int>();
+            public string? FloorMaterial;
+            public readonly List<string> World = new List<string>();   // why no part of the world is inside: its floor
+        }
+
+        /// <summary>[hf-baglanti] How near two parts count as neighbours: their gap, and what both can travel over the model's horizon.</summary>
+        private const double LinkMargin = 0.02, LinkHorizon = 4, LinkReachCap = 0.6;
+        private const string Stand = "celik";   // a body of a material the model does not know, for its size alone
+
+        /// <summary>
+        /// [hf-baglanti] The world cut into the neighbourhoods the model is asked about. Two parts are neighbours when their
+        /// gap along the line between their centres (by their real shapes) is under 20 mm, or they can come together in the
+        /// model's 4 s from their speed and from what their push and weight on the surface under them leave after friction (a
+        /// rolling part is not stopped by it; at most 0.6 m each): 98 % of the pairs that came to touch in its training, 99 %
+        /// of those with the floor or a fixed body. A group of neighbours of the trained size is one window; a larger one, a
+        /// window round each of its parts (the part and its nearest neighbours), so a world of any size costs by its parts.
+        /// </summary>
+        private LinkWorld LinkWorldOf(LinkModel model)
         {
             var s = model.Scope;
-            var why = new List<string>();
-            var centres = new List<(string Id, Vec3 At)>();
+            var w = new LinkWorld { FloorMaterial = LinkModel.TrainingMaterial(Scene.GroundMaterial) };
+            if (w.FloorMaterial == null) w.World.Add($"floor material: {Scene.GroundMaterial}");
+            if (Scene.Terrain != null) w.World.Add("terrain");
+            var index = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (var it in _items.Values)
             {
                 var b = it.Body;
                 var o = it.Object;
                 if (b == null) continue;
-                if (b.IsStatic)
-                {
-                    if (!s.FixedBodies || model.Format < 2) why.Add("fixed body: " + o.Id);
-                    else if (b.Shape is not { Kind: ShapeKind.Box } box) why.Add("fixed shape: " + o.Id);
-                    else if (LinkModel.TrainingMaterial(o.Material) == null) why.Add($"material: {o.Id} ({o.Material})");
-                    else if (new[] { box.HalfExtents.X, box.HalfExtents.Y, box.HalfExtents.Z }.Any(h => h < s.MinFixedHalf * 0.99 || h > s.MaxFixedHalf * 1.01)) why.Add("fixed size: " + o.Id);
-                    continue;
-                }
-
-                centres.Add((o.Id, b.Position));
                 var shape = b.Shape;
-                if (shape == null || shape.Kind is not (ShapeKind.Box or ShapeKind.Sphere or ShapeKind.Cylinder))
-                {
-                    why.Add("shape: " + o.Id);
-                    continue;
-                }
-
-                if (LinkModel.TrainingMaterial(o.Material) == null) why.Add($"material: {o.Id} ({o.Material})");
-                double[] halves = shape.Kind == ShapeKind.Box ? new[] { shape.HalfExtents.X, shape.HalfExtents.Y, shape.HalfExtents.Z }
-                    : shape.Kind == ShapeKind.Sphere ? new[] { shape.Radius } : new[] { shape.Radius, shape.HalfHeight };
-                if (halves.Any(h => h < s.MinHalf * 0.99 || h > s.MaxHalf * 1.01)) why.Add("size: " + o.Id);
-                // resting on the floor: its lowest point at the floor (a part on another, on a fixed body or in the air is not)
-                double bottom = b.Position.Z - Reach(b, shape);
-                if (!s.Stacked && (!Scene.GroundEnabled || bottom - Scene.GroundHeight(b.Position.X, b.Position.Y) > OnFloor)) why.Add("not on the floor: " + o.Id);
-                double t = ObjectOf(o.Id)?.Temperature ?? _ambient;
-                if (t < s.MinTemperature - 0.5 || t > s.MaxTemperature + 0.5) why.Add($"temperature: {o.Id}");
-                if (b.Velocity.Length > s.MaxSpeed) why.Add("speed: " + o.Id);
-                if (b.AngularVelocity.Length > s.MaxSpin) why.Add("spin: " + o.Id);
-                if (PushOf(o) / Math.Max(1e-6, b.Mass) > s.MaxPush) why.Add("push: " + o.Id);
-            }
-
-            if (centres.Count < s.MinParts || centres.Count > s.MaxParts) why.Add($"parts: {centres.Count} (trained on {s.MinParts}–{s.MaxParts})");
-            for (int j = 0; j < centres.Count; j++)
-                for (int i = 0; i < j; i++)
-                {
-                    var d = centres[j].At - centres[i].At;
-                    if (Math.Sqrt(d.X * d.X + d.Y * d.Y) > s.MaxSpread) why.Add($"apart: {centres[i].Id}–{centres[j].Id}");
-                }
-
-            if (LinkModel.TrainingMaterial(Scene.GroundMaterial) == null) why.Add($"floor material: {Scene.GroundMaterial}");
-            if (Scene.Terrain != null) why.Add("terrain");
-            // joined, tied, pulled or wet: its setups had only contact and heat between the parts
-            foreach (var kind in Graph().Edges.Select(e => e.Kind).Distinct())
-                if (kind is not (InteractionKind.Contact or InteractionKind.Heat or InteractionKind.Light)) why.Add(kind.ToString().ToLowerInvariant());
-            return why;
-        }
-
-        /// <summary>[hf-baglanti] How far above the floor a part's lowest point may be and still rest on it (its setups: 0.5 mm).</summary>
-        private const double OnFloor = 0.003;
-
-        private static double Reach(SceneBody b, CollisionShape shape)
-        {
-            var q = b.Orientation;
-            switch (shape.Kind)
-            {
-                case ShapeKind.Sphere:
-                    return shape.Radius;
-                case ShapeKind.Cylinder:
-                    double az = Math.Abs(q.Rotate(new Vec3(0, 0, 1)).Z);
-                    return az * shape.HalfHeight + shape.Radius * Math.Sqrt(Math.Max(0, 1 - az * az));
-                default:
-                    return Math.Abs(q.Rotate(new Vec3(1, 0, 0)).Z) * shape.HalfExtents.X + Math.Abs(q.Rotate(new Vec3(0, 1, 0)).Z) * shape.HalfExtents.Y
-                        + Math.Abs(q.Rotate(new Vec3(0, 0, 1)).Z) * shape.HalfExtents.Z;
-            }
-        }
-
-        /// <summary>
-        /// [hf-baglanti] The learned connection model's advice on this world now, beside the engine's own answer: each pair of
-        /// parts (and each part with the floor) with its probabilities, each part's temperature-dependent friction, the
-        /// setup's strong coupling. Null when the world is outside the model's scope (<see cref="OutsideLinkScope"/>): then
-        /// the classical answer stands alone.
-        /// </summary>
-        public (IReadOnlyList<LinkAdvice> Pairs, IReadOnlyDictionary<string, double> TemperatureFriction, double Strong)? AdviseLinks(LinkModel model)
-        {
-            if (OutsideLinkScope(model).Count > 0) return null;
-            var parts = new List<(string Id, LinkModel.Part Part)>();
-            var fixedBodies = new List<(string Id, LinkModel.Fixed Body)>();
-            foreach (var it in _items.Values)
-            {
-                var b = it.Body;
-                var o = it.Object;
-                var shape = b?.Shape;
                 string? material = LinkModel.TrainingMaterial(o.Material);
-                if (b == null || shape == null || material == null) continue;
+                var why = new List<string>();
+                if (material == null) why.Add($"material: {o.Id} ({o.Material})");
                 if (b.IsStatic)
                 {
-                    // [format 2] a fixed box as its own node (in scope only for a model that reads them)
-                    if (model.Format >= 2 && shape.Kind == ShapeKind.Box)
-                        fixedBodies.Add((o.Id, new LinkModel.Fixed
+                    LinkModel.Fixed? f = null;
+                    if (!s.FixedBodies || model.Format < 2) why.Add("fixed body: " + o.Id);
+                    if (shape is { Kind: ShapeKind.Box })
+                    {
+                        f = new LinkModel.Fixed
                         {
-                            Half = new[] { shape.HalfExtents.X, shape.HalfExtents.Y, shape.HalfExtents.Z }, Material = material,
+                            Half = new[] { shape.HalfExtents.X, shape.HalfExtents.Y, shape.HalfExtents.Z }, Material = material ?? Stand,
                             Position = b.Position, Orientation = b.Orientation
-                        }));
+                        };
+                        if (f.Half.Any(h => h < s.MinFixedHalf * 0.99 || h > s.MaxFixedHalf * 1.01)) why.Add("fixed size: " + o.Id);
+                    }
+                    else
+                    {
+                        why.Add("fixed shape: " + o.Id);
+                        if (shape != null)   // its box in the world, for who is near it
+                        {
+                            var box = shape.WorldBounds(b.Position, b.Orientation);
+                            var half = (box.Max - box.Min) * 0.5;
+                            f = new LinkModel.Fixed { Half = new[] { half.X, half.Y, half.Z }, Material = material ?? Stand, Position = (box.Max + box.Min) * 0.5 };
+                        }
+                    }
+
+                    w.Fixed.Add((o.Id, f, why));
                     continue;
                 }
 
-                var p = new LinkModel.Part
+                // an unknown shape or material stands in as its box in a known one: it is near its neighbours all the same, and
+                // its neighbourhood is left to the classical answer
+                LinkModel.Part? p = null;
+                bool known = shape is { Kind: ShapeKind.Box or ShapeKind.Sphere or ShapeKind.Cylinder };
+                if (!known) why.Add("shape: " + o.Id);
+                if (shape != null)
                 {
-                    Shape = shape.Kind == ShapeKind.Box ? "box" : shape.Kind == ShapeKind.Sphere ? "sphere" : "cylinder",
-                    Half = shape.Kind == ShapeKind.Box ? new[] { shape.HalfExtents.X, shape.HalfExtents.Y, shape.HalfExtents.Z }
-                         : shape.Kind == ShapeKind.Sphere ? new[] { shape.Radius } : new[] { shape.Radius, shape.HalfHeight },
-                    Material = material,
-                    Mass = Math.Max(1e-6, b.Mass),
-                    TemperatureC = ObjectOf(o.Id)?.Temperature ?? _ambient,
-                    Position = b.Position,
-                    Velocity = b.Velocity,
-                    Spin = b.AngularVelocity,
-                    PushPerKg = PushOf(o) / Math.Max(1e-6, b.Mass),
-                    Push = PushVectorOf(o) / Math.Max(1e-6, b.Mass),
-                    Orientation = b.Orientation
-                };
-                parts.Add((o.Id, p));
+                    var box = known ? default : shape.WorldBounds(b.Position, b.Orientation);
+                    var half = known ? Vec3.Zero : (box.Max - box.Min) * 0.5;
+                    p = new LinkModel.Part
+                    {
+                        Shape = !known || shape.Kind == ShapeKind.Box ? "box" : shape.Kind == ShapeKind.Sphere ? "sphere" : "cylinder",
+                        Half = !known ? new[] { half.X, half.Y, half.Z } : shape.Kind == ShapeKind.Box ? new[] { shape.HalfExtents.X, shape.HalfExtents.Y, shape.HalfExtents.Z }
+                             : shape.Kind == ShapeKind.Sphere ? new[] { shape.Radius } : new[] { shape.Radius, shape.HalfHeight },
+                        Material = material ?? Stand,
+                        Mass = Math.Max(1e-6, b.Mass),
+                        TemperatureC = ObjectOf(o.Id)?.Temperature ?? _ambient,
+                        Position = b.Position,
+                        Velocity = b.Velocity,
+                        Spin = b.AngularVelocity,
+                        PushPerKg = PushOf(o) / Math.Max(1e-6, b.Mass),
+                        Push = PushVectorOf(o) / Math.Max(1e-6, b.Mass),
+                        Orientation = known ? b.Orientation : Quat.Identity
+                    };
+                    if (known && p.Half.Any(h => h < s.MinHalf * 0.99 || h > s.MaxHalf * 1.01)) why.Add("size: " + o.Id);
+                    // resting on the floor: its lowest point at the floor (a part on another, on a fixed body or in the air is not)
+                    double bottom = b.Position.Z - LinkModel.Extent(p, new Vec3(0, 0, 1));
+                    if (!s.Stacked && (!Scene.GroundEnabled || bottom - Scene.GroundHeight(b.Position.X, b.Position.Y) > OnFloor)) why.Add("not on the floor: " + o.Id);
+                    if (p.TemperatureC < s.MinTemperature - 0.5 || p.TemperatureC > s.MaxTemperature + 0.5) why.Add($"temperature: {o.Id}");
+                    if (p.Velocity.Length > s.MaxSpeed) why.Add("speed: " + o.Id);
+                    if (p.Spin.Length > s.MaxSpin) why.Add("spin: " + o.Id);
+                    if (p.PushPerKg > s.MaxPush) why.Add("push: " + o.Id);
+                }
+
+                index[o.Id] = w.Parts.Count;
+                w.Parts.Add((o.Id, p, why));
             }
 
-            string? floor = LinkModel.TrainingMaterial(Scene.GroundMaterial);
-            // its training: 2–5 parts on a floor; a larger world is out of its scope (and its pairs would cost the step)
-            if (parts.Count == 0 || parts.Count > MaxLinkParts || floor == null) return null;
+            // joined, tied, pulled or wet: its setups had only contact and heat between the parts
+            foreach (var e in Graph().Edges)
+                if (e.Kind is not (InteractionKind.Contact or InteractionKind.Heat or InteractionKind.Light))
+                    foreach (var id in new[] { e.A, e.B })
+                        if (index.TryGetValue(id, out int k) && !w.Parts[k].Why.Contains(e.Kind.ToString().ToLowerInvariant())) w.Parts[k].Why.Add(e.Kind.ToString().ToLowerInvariant());
+
+            Neighbourhoods(w, Math.Max(1, s.MaxParts));
+            return w;
+        }
+
+        private static void Neighbourhoods(LinkWorld w, int size)
+        {
+            int n = w.Parts.Count;
+            w.Neighbours = new List<int>[n];
+            w.NearFixed = new List<int>[n];
+            var reach = new double[n];
+            var gaps = new Dictionary<(int, int), double>();
+            for (int i = 0; i < n; i++)
+            {
+                w.Neighbours[i] = new List<int>();
+                w.NearFixed[i] = new List<int>();
+                if (w.Parts[i].Part is { } p) reach[i] = TravelOf(p, w);
+            }
+
+            // [perf] who can be near whom, by a grid on the floor plan: each part in every cell its size and travel reach over
+            const double Cell = 0.15;
+            var cells = new Dictionary<(int, int), List<int>>();
+            IEnumerable<(int, int)> CellsOf(int i)
+            {
+                if (w.Parts[i].Part is not { } q) yield break;
+                double r = q.Reach + reach[i] + LinkMargin;
+                for (int cx = (int)Math.Floor((q.Position.X - r) / Cell); cx <= (int)Math.Floor((q.Position.X + r) / Cell); cx++)
+                    for (int cy = (int)Math.Floor((q.Position.Y - r) / Cell); cy <= (int)Math.Floor((q.Position.Y + r) / Cell); cy++)
+                        yield return (cx, cy);
+            }
+
+            List<int> Near(int i)
+            {
+                var found = new List<int>();
+                var seen = new HashSet<int>();
+                foreach (var c in CellsOf(i))
+                    if (cells.TryGetValue(c, out var l))
+                        foreach (int j in l)
+                            if (j < i && seen.Add(j)) found.Add(j);
+                found.Sort();
+                return found;
+            }
+
+            for (int i = 0; i < n; i++)
+                foreach (var c in CellsOf(i))
+                {
+                    if (!cells.TryGetValue(c, out var l)) cells[c] = l = new List<int>();
+                    l.Add(i);
+                }
+
+            for (int i = 0; i < n; i++)
+            {
+                if (w.Parts[i].Part is not { } pi) continue;
+                for (int f = 0; f < w.Fixed.Count; f++)
+                {
+                    if (w.Fixed[f].Body is not { } fb || LinkModel.GapToFixed(fb, pi) <= Math.Max(LinkMargin, 0.005 + reach[i])) w.NearFixed[i].Add(f);
+                }
+
+                foreach (int j in Near(i))
+                {
+                    if (w.Parts[j].Part is not { } pj) continue;
+                    double far = 0.005 + reach[i] + reach[j];
+                    var d = pj.Position - pi.Position;
+                    if (d.Length > pi.Reach + pj.Reach + Math.Max(LinkMargin, far)) continue;   // the bounding spheres first
+                    double gap = LinkModel.GapBetween(pi, pj);
+                    if (gap > Math.Max(LinkMargin, far)) continue;
+                    w.Neighbours[i].Add(j);
+                    w.Neighbours[j].Add(i);
+                    gaps[(j, i)] = gaps[(i, j)] = gap;
+                }
+            }
+
+            for (int i = 0; i < n; i++) w.Neighbours[i].Sort((a, b) => gaps[(i, a)].CompareTo(gaps[(i, b)]));
+
+            var group = new int[n];
+            for (int i = 0; i < n; i++) group[i] = -1;
+            for (int i = 0; i < n; i++)
+            {
+                if (group[i] >= 0) continue;
+                var members = new List<int> { i };
+                group[i] = i;
+                for (int k = 0; k < members.Count; k++)
+                    foreach (int m in w.Neighbours[members[k]])
+                        if (group[m] < 0)
+                        {
+                            group[m] = i;
+                            members.Add(m);
+                        }
+
+                if (members.Count <= size)
+                {
+                    members.Sort();
+                    w.Windows.Add(members.ToArray());
+                    w.Centre.Add(-1);
+                    continue;
+                }
+
+                // too big for one window: one round each part, the part and its nearest (then theirs) up to the trained size
+                foreach (int c in members)
+                {
+                    var win = new List<int> { c };
+                    for (int k = 0; k < win.Count && win.Count < size; k++)
+                        foreach (int m in w.Neighbours[win[k]])
+                            if (win.Count < size && !win.Contains(m)) win.Add(m);
+                    w.Windows.Add(win.ToArray());
+                    w.Centre.Add(c);
+                }
+            }
+        }
+
+        /// <summary>[hf-baglanti] How far a part can go over the horizon: its speed, and what its push and weight leave after the friction of what carries it.</summary>
+        private static double TravelOf(LinkModel.Part p, LinkWorld w)
+        {
+            var n = new Vec3(0, 0, 1);
+            string under = w.FloorMaterial ?? p.Material;
+            double best = p.Position.Z - LinkModel.Extent(p, n);
+            foreach (var (_, body, _) in w.Fixed)
+            {
+                if (body == null) continue;
+                double g = LinkModel.GapToFixed(body, p);
+                if (g >= best - 1e-6) continue;
+                best = g;
+                n = LinkModel.NormalFrom(body, p);
+                under = body.Material;
+            }
+
+            double mu = Math.Sqrt(LinkModel.FrictionOf(under) * LinkModel.FrictionOf(p.Material));
+            var pull = new Vec3(p.Push.X, p.Push.Y, -LinkModel.Gravity);
+            double press = Math.Max(0, -pull.Dot(n));
+            double drive = press > 0 ? (pull + n * press).Length : pull.Length;
+            bool rolls = p.Shape == "sphere" || p.Shape == "cylinder" && Math.Abs(p.Orientation.Rotate(new Vec3(0, 0, 1)).Z) < 0.5;
+            double a = rolls ? drive * 2 / 3 : Math.Max(0, drive - mu * press);
+            return Math.Min(LinkReachCap, p.Velocity.Length * LinkHorizon + 0.5 * a * LinkHorizon * LinkHorizon);
+        }
+
+        /// <summary>[hf-baglanti] Why a window is outside the model's training (its parts', its fixed bodies' and its own spread), empty when inside.</summary>
+        private static List<string> WindowOutside(LinkWorld w, int window, LinkModel model)
+        {
+            var s = model.Scope;
+            var parts = w.Windows[window];
+            var why = new List<string>(w.World);
+            foreach (int i in parts)
+            {
+                why.AddRange(w.Parts[i].Why);
+                foreach (int f in w.NearFixed[i]) why.AddRange(w.Fixed[f].Why);
+            }
+
+            if (parts.Length < s.MinParts || parts.Length > s.MaxParts) why.Add($"parts: {parts.Length} (trained on {s.MinParts}–{s.MaxParts})");
+            for (int a = 0; a < parts.Length; a++)
+                for (int b = 0; b < a; b++)
+                    if (w.Parts[parts[a]].Part is { } pa && w.Parts[parts[b]].Part is { } pb)
+                    {
+                        var d = pa.Position - pb.Position;
+                        if (Math.Sqrt(d.X * d.X + d.Y * d.Y) > s.MaxSpread) why.Add($"apart: {w.Parts[parts[b]].Id}–{w.Parts[parts[a]].Id}");
+                    }
+
+            return why.Distinct().ToList();
+        }
+
+        /// <summary>[hf-baglanti] The model's answer for one window: its pairs (a part and the floor, two parts, a part and a fixed body), its parts' μ(T), its strong coupling.</summary>
+        private static (List<(string A, string B, double[] P)> Pairs, double[] MuT, double Strong) AskWindow(LinkWorld w, int window, LinkModel model)
+        {
+            var members = w.Windows[window];
             int fmt = model.Format;
+            string floor = w.FloorMaterial!;
             var nodes = new List<double[]>();
-            foreach (var (_, p) in parts) nodes.Add(LinkModel.InFormat(LinkModel.PartFeatures(p), fmt, 0));
+            foreach (int i in members) nodes.Add(LinkModel.InFormat(LinkModel.PartFeatures(w.Parts[i].Part!), fmt, 0));
             nodes.Add(LinkModel.InFormat(LinkModel.FloorFeatures(floor), fmt, 0));
-            int floorNode = parts.Count;
-            foreach (var (_, f) in fixedBodies) nodes.Add(LinkModel.FixedFeatures(f));   // after the floor, as in its training
+            int floorNode = members.Length;
+            var near = fmt >= 2 ? members.SelectMany(i => w.NearFixed[i]).Distinct().OrderBy(f => f).Where(f => w.Fixed[f].Body != null).ToList() : new List<int>();
+            foreach (int f in near) nodes.Add(LinkModel.FixedFeatures(w.Fixed[f].Body!));   // after the floor, as in its training
             var pairs = new List<(int, int, double[])>();
             var names = new List<(string, string)>();
-            for (int j = 0; j < parts.Count; j++)
+            for (int j = 0; j < members.Length; j++)
             {
-                var pj = parts[j].Part;
+                var pj = w.Parts[members[j]].Part!;
                 pairs.Add((floorNode, j, fmt == 1 ? LinkModel.FloorPairFeatures(pj, floor) : LinkModel.FloorPairFeatures2(pj, floor)));
-                names.Add((InteractionGraph.World, parts[j].Id));
+                names.Add((InteractionGraph.World, w.Parts[members[j]].Id));
                 for (int i = 0; i < j; i++)
                 {
-                    pairs.Add((i, j, fmt == 1 ? LinkModel.PairFeatures(parts[i].Part, pj) : LinkModel.PairFeatures2(parts[i].Part, pj)));
-                    names.Add((parts[i].Id, parts[j].Id));
+                    var pi = w.Parts[members[i]].Part!;
+                    pairs.Add((i, j, fmt == 1 ? LinkModel.PairFeatures(pi, pj) : LinkModel.PairFeatures2(pi, pj)));
+                    names.Add((w.Parts[members[i]].Id, w.Parts[members[j]].Id));
                 }
 
-                for (int f = 0; f < fixedBodies.Count; f++)
+                for (int f = 0; f < near.Count; f++)
                 {
-                    pairs.Add((j, floorNode + 1 + f, LinkModel.FixedPairFeatures(fixedBodies[f].Body, pj)));
-                    names.Add((fixedBodies[f].Id, parts[j].Id));
+                    pairs.Add((j, floorNode + 1 + f, LinkModel.FixedPairFeatures(w.Fixed[near[f]].Body!, pj)));
+                    names.Add((w.Fixed[near[f]].Id, w.Parts[members[j]].Id));
                 }
             }
 
             var (pair, part, strong) = model.Predict(nodes, pairs);
+            var outPairs = new List<(string, string, double[])>(pairs.Count);
+            for (int k = 0; k < pairs.Count; k++) outPairs.Add((names[k].Item1, names[k].Item2, pair[k]));
+            return (outPairs, part, strong);
+        }
+
+        /// <summary>
+        /// [hf-baglanti] The learned connection model's advice on this world now, beside the engine's own answer, window by
+        /// window: each neighbouring pair with its probabilities (a pair in several windows: the mean of those round either of
+        /// its parts), each part's temperature-dependent friction, the strongest coupling of any window; and the windows left
+        /// to the classical answer, with why. A pair that is not listed is not a neighbour: too far to touch in the horizon.
+        /// </summary>
+        public (IReadOnlyList<LinkAdvice> Pairs, IReadOnlyDictionary<string, double> TemperatureFriction, double Strong,
+            IReadOnlyList<(IReadOnlyList<string> Parts, IReadOnlyList<string> Why)> Declined, int Windows)? AdviseWorld(LinkModel model)
+        {
+            var w = LinkWorldOf(model);
+            if (w.Windows.Count == 0) return null;
+            var answers = new (List<(string A, string B, double[] P)> Pairs, double[] MuT, double Strong)?[w.Windows.Count];
+            var why = new List<string>?[w.Windows.Count];
+            System.Threading.Tasks.Parallel.For(0, w.Windows.Count, k =>
+            {
+                var o = WindowOutside(w, k, model);
+                if (o.Count > 0) why[k] = o;
+                else answers[k] = AskWindow(w, k, model);
+            });
+            var sum = new Dictionary<(string, string), (double[] P, int N)>();
+            var order = new List<(string A, string B)>();
+            var muT = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            double strong = 0;
+            for (int k = 0; k < w.Windows.Count; k++)
+            {
+                if (answers[k] is not { } a) continue;
+                int c = w.Centre[k];
+                string? centre = c < 0 ? null : w.Parts[c].Id;
+                foreach (var (x, y, p) in a.Pairs)
+                {
+                    if (centre != null && x != centre && y != centre) continue;   // only what the window is round
+                    if (sum.TryGetValue((x, y), out var v))
+                    {
+                        for (int q = 0; q < p.Length; q++) v.P[q] += p[q];
+                        sum[(x, y)] = (v.P, v.N + 1);
+                    }
+                    else
+                    {
+                        sum[(x, y)] = ((double[])p.Clone(), 1);
+                        order.Add((x, y));
+                    }
+                }
+
+                for (int q = 0; q < w.Windows[k].Length; q++)
+                    if (centre == null || w.Windows[k][q] == c) muT[w.Parts[w.Windows[k][q]].Id] = a.MuT[q];
+                strong = Math.Max(strong, a.Strong);
+            }
+
             var contacts = new HashSet<(string, string)>();
             foreach (var e in Graph().Edges)
                 if (e.Kind == InteractionKind.Contact) contacts.Add(string.CompareOrdinal(e.A, e.B) <= 0 ? (e.A, e.B) : (e.B, e.A));
-            var advice = new List<LinkAdvice>(pairs.Count);
-            for (int k = 0; k < pairs.Count; k++)
+            var advice = new List<LinkAdvice>(order.Count);
+            foreach (var key in order)
             {
-                var (a, c) = names[k];
-                var key = string.CompareOrdinal(a, c) <= 0 ? (a, c) : (c, a);
-                advice.Add(new LinkAdvice(a, c, pair[k], contacts.Contains(key)));
+                var (p, n) = sum[key];
+                for (int q = 0; q < p.Length; q++) p[q] /= n;
+                var sorted = string.CompareOrdinal(key.A, key.B) <= 0 ? (key.A, key.B) : (key.B, key.A);
+                advice.Add(new LinkAdvice(key.A, key.B, p, contacts.Contains(sorted)));
             }
 
-            var muT = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
-            for (int i = 0; i < parts.Count; i++) muT[parts[i].Id] = part[i];
-            return (advice, muT, strong);
+            var declined = new List<(IReadOnlyList<string>, IReadOnlyList<string>)>();
+            for (int k = 0; k < w.Windows.Count; k++)
+                if (why[k] is { } r) declined.Add((w.Windows[k].Select(i => w.Parts[i].Id).ToArray(), r));
+            return (advice, muT, strong, declined, w.Windows.Count);
         }
 
-        /// <summary>[hf-baglanti] The most parts the connection model is asked about (it was trained on 2–5).</summary>
-        public const int MaxLinkParts = 8;
+        /// <summary>[hf-baglanti] Why any of this world's neighbourhoods is outside the model's training, empty when all are inside.</summary>
+        public IReadOnlyList<string> OutsideLinkScope(LinkModel model)
+        {
+            var w = LinkWorldOf(model);
+            if (w.Windows.Count == 0) return new[] { "parts: 0" };
+            return Enumerable.Range(0, w.Windows.Count).SelectMany(k => WindowOutside(w, k, model)).Distinct().ToList();
+        }
+
+        /// <summary>[hf-baglanti] The model's advice when every neighbourhood of the world is inside its training, else null.</summary>
+        public (IReadOnlyList<LinkAdvice> Pairs, IReadOnlyDictionary<string, double> TemperatureFriction, double Strong)? AdviseLinks(LinkModel model) =>
+            AdviseWorld(model) is { } a && a.Declined.Count == 0 ? (a.Pairs, a.TemperatureFriction, a.Strong) : null;
+
+        /// <summary>[hf-baglanti] How far above the floor a part's lowest point may be and still rest on it (its setups: 0.5 mm).</summary>
+        private const double OnFloor = 0.003;
 
         private long _linkTick, _linkCheckedAt, _linkChangesSeen = -1;
 
@@ -238,10 +451,9 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private readonly Queue<(bool Said, bool Real)> _linkRecent = new Queue<(bool, bool)>();
 
-        /// <summary>The links operator: the model's advice set against the engine's contacts now; set aside when it keeps disagreeing.</summary>
         /// <summary>
-        /// [hf-denetim] At the links operator's checks: how often the connection model answered this world, and how often the
-        /// classical twin did instead, by why (set aside, or the scope's reason: not on the floor, fixed body, parts, apart, …).
+        /// [hf-denetim] At the links operator's checks: how many windows the connection model answered, and how many the
+        /// classical twin did instead, by why (set aside, or the scope's reason: not on the floor, fixed body, joint, …).
         /// </summary>
         public long LinkAnswered { get; private set; }
 
@@ -250,6 +462,12 @@ namespace RobotTwin.CoreSim.Sandbox
         private readonly Dictionary<string, long> _linkFallbacks = new Dictionary<string, long>(StringComparer.Ordinal);
 
         private void Fallback(string why) => _linkFallbacks[why] = (_linkFallbacks.TryGetValue(why, out long n) ? n : 0) + 1;
+
+        /// <summary>[hf-denetim] The most windows one check asks the model about: its cost stays the same however big the world is.</summary>
+        internal int LinkWindowsPerCheck { get; set; } = 2;
+
+        private int _linkNext;   // the round-robin when nothing changed
+        private double _linkSeenAt = double.NegativeInfinity;
 
         private void CheckLinks()
         {
@@ -260,24 +478,57 @@ namespace RobotTwin.CoreSim.Sandbox
                 return;
             }
 
-            var outside = OutsideLinkScope(LinkModel);
-            if (outside.Count > 0)
+            var w = LinkWorldOf(LinkModel);
+            if (w.Windows.Count == 0) return;
+            // the windows with a part whose interactions were made or gone since the last check, then one after another
+            var changed = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var c in InteractionChangesSince(_linkSeenAt))
             {
-                foreach (var why in outside.Select(r => r.Split(':')[0]).Distinct()) Fallback(why);
-                return;
+                changed.Add(c.A);
+                changed.Add(c.B);
             }
 
-            if (AdviseLinks(LinkModel) is not { } a) return;
-            LinkAnswered++;
-            foreach (var x in a.Pairs)
+            _linkSeenAt = Scene.Time;
+            var pick = new List<int>();
+            for (int k = 0; k < w.Windows.Count && pick.Count < LinkWindowsPerCheck; k++)
+                if (w.Centre[k] < 0 ? w.Windows[k].Any(i => changed.Contains(w.Parts[i].Id)) : changed.Contains(w.Parts[w.Centre[k]].Id)) pick.Add(k);
+            for (int k = 0; k < w.Windows.Count && pick.Count < LinkWindowsPerCheck; k++)
             {
-                bool said = x.Probabilities[0] > 0.5;
-                if (said && x.ContactNow) _linkTp++;
-                else if (said) _linkFp++;
-                else if (x.ContactNow) _linkFn++;
-                else _linkTn++;
-                _linkRecent.Enqueue((said, x.ContactNow));
-                while (_linkRecent.Count > LinkWindow) _linkRecent.Dequeue();
+                int next = _linkNext++ % w.Windows.Count;
+                if (!pick.Contains(next)) pick.Add(next);
+            }
+
+            HashSet<(string, string)>? contacts = null;
+            foreach (int k in pick)
+            {
+                var outside = WindowOutside(w, k, LinkModel);
+                if (outside.Count > 0)
+                {
+                    foreach (var why in outside.Select(r => r.Split(':')[0]).Distinct()) Fallback(why);
+                    continue;
+                }
+
+                LinkAnswered++;
+                var answer = AskWindow(w, k, LinkModel);
+                if (contacts == null)
+                {
+                    contacts = new HashSet<(string, string)>();
+                    foreach (var g in Graph().Edges)
+                        if (g.Kind == InteractionKind.Contact) contacts.Add(string.CompareOrdinal(g.A, g.B) <= 0 ? (g.A, g.B) : (g.B, g.A));
+                }
+
+                string? centre = w.Centre[k] < 0 ? null : w.Parts[w.Centre[k]].Id;
+                foreach (var (x, y, p) in answer.Pairs)
+                {
+                    if (centre != null && x != centre && y != centre) continue;
+                    bool said = p[0] > 0.5, real = contacts.Contains(string.CompareOrdinal(x, y) <= 0 ? (x, y) : (y, x));
+                    if (said && real) _linkTp++;
+                    else if (said) _linkFp++;
+                    else if (real) _linkFn++;
+                    else _linkTn++;
+                    _linkRecent.Enqueue((said, real));
+                    while (_linkRecent.Count > LinkWindow) _linkRecent.Dequeue();
+                }
             }
 
             if (_linkRecent.Count < LinkWindow) return;

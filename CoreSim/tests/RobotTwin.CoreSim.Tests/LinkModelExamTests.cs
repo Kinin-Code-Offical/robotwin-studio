@@ -41,6 +41,49 @@ namespace RobotTwin.CoreSim.Tests
 
             switch (kind)
             {
+                // many parts: a field of boxes, some of them 4 mm from the next (near, not touching)
+                case "field":
+                    for (int i = 0; i < 60; i++)
+                    {
+                        int row = i / 10, col = i % 10;
+                        bool beside = col % 3 == 1;   // 4 mm from the one before it
+                        Box(0.05, 0.05, U(0.02, 0.06), 0.14 * col - (beside ? 0.086 : 0), 0.14 * row, 0, false, "Body " + (i + 1));
+                        var o = w.Objects[^1];
+                        o.Pose = new WorldPose { X = o.Pose.X, Y = o.Pose.Y, Z = 0, Yaw = 0 };
+                    }
+
+                    break;
+                // towers of ten, far apart or with one side 10 mm from the next
+                case "towers":
+                    for (int tower = 0; tower < 20; tower++)
+                    {
+                        double z = 0, x = 0.2 * (tower % 5), y = 0.2 * (tower / 5) + (tower % 4 == 1 ? -0.13 : 0);
+                        for (int l = 0; l < 10; l++)
+                        {
+                            double h = U(0.02, 0.04);
+                            Box(0.06, 0.06, h, x + U(-0.002, 0.002), y + U(-0.002, 0.002), z, false, $"T{tower + 1} L{l + 1}");
+                            var o = w.Objects[^1];
+                            o.Pose = new WorldPose { X = o.Pose.X, Y = o.Pose.Y, Z = z, Yaw = 0 };
+                            z += h;
+                        }
+                    }
+
+                    break;
+                // two fixed decks full of parts and stacks, others on the floor round them
+                case "decks":
+                    for (int d = 0; d < 2; d++)
+                    {
+                        Box(0.5, 0.4, 0.08, 0.7 * d, 0, 0, true, "Deck " + (d + 1));
+                        for (int i = 0; i < 20; i++)
+                        {
+                            double x = 0.7 * d - 0.2 + 0.1 * (i % 5), y = -0.15 + 0.1 * (i / 5), h = U(0.02, 0.04);
+                            Box(U(0.03, 0.06), U(0.03, 0.06), h, x, y, 0.08, false, $"On {d + 1}.{i + 1}");
+                            if (i % 4 == 0) Box(0.03, 0.03, 0.02, x, y, 0.08 + h, false, $"Top {d + 1}.{i + 1}");
+                        }
+                    }
+
+                    for (int i = 0; i < 10; i++) Box(0.04, 0.04, U(0.02, 0.05), -0.4 + 0.15 * i, 0.4, 0, false, "Floor " + (i + 1));
+                    break;
                 case "floor":
                     for (int i = 0, n = 2 + rng.Next(4); i < n; i++)
                         Box(U(0.03, 0.08), U(0.03, 0.08), U(0.02, 0.06), -0.3 + 0.15 * i, U(-0.05, 0.05), 0, false, "Body " + (i + 1));
@@ -104,7 +147,8 @@ namespace RobotTwin.CoreSim.Tests
 
         private sealed class Score
         {
-            public int Tp, Fp, Fn, Tn, Uncovered, Declined, Worlds;
+            public int Tp, Fp, Fn, Tn, Uncovered, Declined, Worlds, Windows, LeftOut;
+            public double Ms;
             public double Precision => Tp + Fp > 0 ? Tp / (double)(Tp + Fp) : double.NaN;
             public double Recall => Tp + Fn > 0 ? Tp / (double)(Tp + Fn) : double.NaN;
             public double F1 => Precision + Recall > 0 ? 2 * Precision * Recall / (Precision + Recall) : double.NaN;
@@ -113,12 +157,21 @@ namespace RobotTwin.CoreSim.Tests
         private static string Pair(string a, string b) => string.CompareOrdinal(a, b) < 0 ? a + "|" + b : b + "|" + a;
 
         [Fact]
-        public void TheConnectionModelIsExaminedOnWorldsItWasNotTrainedOn()
+        public void TheConnectionModelIsExaminedOnWorldsItWasNotTrainedOn() =>
+            Examine(new[] { "floor", "stack", "platform", "ramp", "wall" }, 12);
+
+        /// <summary>
+        /// Worlds of many parts (60 in a field, 200 in towers of ten, 60 on and round two fixed decks), the model asked window
+        /// by window of neighbours: a world of any size is in its scope, only a neighbourhood it has not seen is not.
+        /// </summary>
+        [Fact]
+        public void TheConnectionModelIsExaminedOnWorldsOfManyParts() => Examine(new[] { "field", "towers", "decks" }, 2);
+
+        private void Examine(string[] kinds, int seeds)
         {
-            var kinds = new[] { "floor", "stack", "platform", "ramp", "wall" };
             var scores = kinds.ToDictionary(k => k, _ => new Score());
             foreach (var kind in kinds)
-            for (int seed = 1; seed <= 12; seed++)
+            for (int seed = 1; seed <= seeds; seed++)
             {
                 using var s = new ApiSession();
                 JsonNode Ok(string method, JsonObject args)
@@ -132,7 +185,11 @@ namespace RobotTwin.CoreSim.Tests
                 Ok("sim.step", new JsonObject { ["dt"] = 0.01, ["steps"] = 150 });   // 1.5 s: everything rests
                 var truth = new HashSet<string>(((JsonArray)Ok("world.graph", new JsonObject())["edges"]!)
                     .Where(e => (string)e!["kind"]! == "contact").Select(e => Pair((string)e!["a"]!, (string)e["b"]!)));
+                var sw = System.Diagnostics.Stopwatch.StartNew();
                 var c = Ok("world.couplings", new JsonObject());
+                scores[kind].Ms += sw.Elapsed.TotalMilliseconds;
+                scores[kind].Windows += (int?)c["windows"] ?? 0;
+                scores[kind].LeftOut += (c["declined"] as JsonArray)?.Count ?? 0;
                 var sc = scores[kind];
                 sc.Worlds++;
                 if (c["model"] == null || c["pairs"] is not JsonArray pairs || pairs.Count == 0)
@@ -159,7 +216,7 @@ namespace RobotTwin.CoreSim.Tests
             foreach (var kind in kinds)
             {
                 var sc = scores[kind];
-                _out.WriteLine($"{kind,-9} worlds {sc.Worlds}, declined {sc.Declined}: TP {sc.Tp} FP {sc.Fp} FN {sc.Fn} TN {sc.Tn}, contacts it said nothing of {sc.Uncovered}; precision {sc.Precision:F3} recall {sc.Recall:F3} F1 {sc.F1:F3}");
+                _out.WriteLine($"{kind,-9} worlds {sc.Worlds}, declined {sc.Declined}: TP {sc.Tp} FP {sc.Fp} FN {sc.Fn} TN {sc.Tn}, contacts it said nothing of {sc.Uncovered}; {sc.Windows} windows, {sc.LeftOut} left to the engine, {sc.Ms / sc.Worlds:F0} ms a world; precision {sc.Precision:F3} recall {sc.Recall:F3} F1 {sc.F1:F3}");
             }
 
             var all = new Score
@@ -168,7 +225,7 @@ namespace RobotTwin.CoreSim.Tests
             };
             _out.WriteLine($"all kinds: F1 {all.F1:F3}");
             // an exam, not yet a gate: every world got an answer, the model's or the classical twin's
-            Assert.All(scores.Values, x => Assert.Equal(12, x.Worlds));
+            Assert.All(scores.Values, x => Assert.Equal(seeds, x.Worlds));
         }
     }
 }
