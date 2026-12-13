@@ -451,7 +451,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 for (int i = 0; i < f.Count; i++)
                 {
                     double ci = cp != null ? f.C[i] * cp.At(0.5 * (f.T0[i] + f.T[i])) : f.C[i];   // at the step's middle: ∫c_p dT to second order
-                    double num = ci / h * f.T0[i] + n.Power * f.Share[i] + f.Local[i] + f.Air[i] * _ambient, den = ci / h + f.Air[i];
+                    double num = ci / h * f.T0[i] + n.Power * f.Share[i] + f.Local[i] + (n.RadiatedCells?[i] ?? 0) + f.Air[i] * _ambient, den = ci / h + f.Air[i];
                     for (int w = 0; w < n.Wet.Count && w < f.WetShares.Count; w++)
                     {
                         double g = n.Wet[w].G * f.WetShares[w][i];

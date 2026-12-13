@@ -116,7 +116,8 @@ namespace RobotTwin.CoreSim.Sandbox
             var nodes = RadiatingNodes();
             if (nodes.Count < 2)
             {
-                DropRadiationLinks();
+                ClearRadiated();
+                _radiationLinks.Clear();
                 if (_radiation.Count > 0) BuildRadiation();
                 foreach (var n in _thermalNodes) n.Shaded = 0;
                 return;
@@ -147,16 +148,26 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
             }
 
-            // [perf] The links stay where they are until the views change (a recast): each step only their conductances. Taken
-            // out of their parts' lists one by one (a search each) and made anew every step, they took 58 % of the step of 50
-            // blocks and 91 % of 200 in stacks, the same values in the same order.
-            if (_radiationFor != _viewVersion)
+            // [perf] The exchange between the parts at its own rate: each link's flow from its ends' temperatures, given to one
+            // and taken from the other (so nothing is made or lost between them), every RadiationInterval and held between. A
+            // cell or a part loses its excess to the others in tens of seconds; taken into every sweep of every step, 200
+            // stacked blocks, some of them hot, walked 110 000 links eight times a step. Where one would lose more than a
+            // fifth of it between two refreshes, they are every step.
+            _radiationElapsed += h;
+            bool rebuilt = _radiationFor != _viewVersion;
+            if (rebuilt)
             {
-                DropRadiationLinks();
+                ClearRadiated();
+                _radiationLinks.Clear();
                 BuildRadiationLinks();
                 _radiationFor = _viewVersion;
             }
 
+            if (!rebuilt && _radiationElapsed < RadiationEvery - 1e-9 && !_radiationStiff) return;
+            double since = _radiationElapsed;
+            _radiationElapsed = 0;
+            ClearRadiated();
+            _radiatedG.Clear();
             int at = 0;
             foreach (var p in _radiation)
             {
@@ -179,36 +190,58 @@ namespace RobotTwin.CoreSim.Sandbox
                 {
                     var link = _radiationLinks[at++];
                     link.G = passes ? g * link.Share / link.Af : 0;
-                    if (passes) p.Watts += link.G * (TempOf(a, link.CellA) - TempOf(b, link.CellB));
+                    if (!passes) continue;
+                    double q = link.G * (TempOf(a, link.CellA) - TempOf(b, link.CellB));
+                    Radiate(a, link.CellA, -q, link.G);
+                    Radiate(b, link.CellB, q, link.G);
+                    p.Watts += q;
                 }
+            }
+
+            // what a refresh may take of any one's excess
+            _radiationStiff = false;
+            double step = Math.Max(Math.Min(since, 1), RadiationEvery);
+            foreach (var ((n, cell), g) in _radiatedG)
+                if (g * step > 0.2 * (cell >= 0 ? n.Field!.C[cell] : n.Capacity)) _radiationStiff = true;
+        }
+
+        /// <summary>[perf] How often the heat the parts radiate to each other is refreshed (s).</summary>
+        public const double RadiationInterval = 0.02;
+
+        /// <summary>[perf] The same for this world (0: every step).</summary>
+        internal double RadiationEvery { get; set; } = RadiationInterval;
+
+        private double _radiationElapsed = double.PositiveInfinity;
+        private bool _radiationStiff;
+        private readonly Dictionary<(ThermalNode, int), double> _radiatedG = new Dictionary<(ThermalNode, int), double>();
+
+        private void ClearRadiated()
+        {
+            foreach (var n in _thermalNodes)
+            {
+                n.Radiated = 0;
+                if (n.RadiatedCells != null) Array.Clear(n.RadiatedCells, 0, n.RadiatedCells.Length);
+            }
+        }
+
+        private void Radiate(ThermalNode n, int cell, double watts, double g)
+        {
+            if (cell >= 0)
+            {
+                (n.RadiatedCells ??= new double[n.Field!.Count])[cell] += watts;
+                _radiatedG[(n, cell)] = (_radiatedG.TryGetValue((n, cell), out double was) ? was : 0) + g;
+            }
+            else
+            {
+                n.Radiated += watts;
+                _radiatedG[(n, -1)] = (_radiatedG.TryGetValue((n, -1), out double was) ? was : 0) + g;
             }
         }
 
         private long _viewVersion;      // [perf] raised when the views are cast or cleared: the links are made for one of them
         private long _radiationFor = -1;
 
-        /// <summary>[perf] Every part's radiation links gone, one pass over each part's list (the others keep their order).</summary>
-        private void DropRadiationLinks()
-        {
-            if (_radiationLinks.Count == 0) return;
-            var touched = new HashSet<ThermalNode>();
-            foreach (var l in _radiationLinks)
-            {
-                touched.Add(l.A);
-                touched.Add(l.B);
-            }
-
-            foreach (var n in touched)
-            {
-                n.Links.RemoveAll(x => x.Link.Radiation);
-                if (n.CellLinks == null) continue;
-                foreach (var c in n.CellLinks) c?.RemoveAll(x => x.Link.Radiation);
-            }
-
-            _radiationLinks.Clear();
-        }
-
-        /// <summary>[perf] A link for each pair of cells that see each other, in the pairs' order (conductances set each step).</summary>
+        /// <summary>[perf] A link for each pair of cells that see each other, in the pairs' order (conductances set at each refresh).</summary>
         private void BuildRadiationLinks()
         {
             foreach (var p in _radiation)
@@ -220,18 +253,10 @@ namespace RobotTwin.CoreSim.Sandbox
                 foreach (var v in cells.Values) af += v;
                 if (!(af > 0)) continue;
                 foreach (var ((ca, cb), share) in cells)
-                {
-                    var link = new ThermalLink { A = a, B = b, Share = share, Af = af, Radiation = true, CellA = a.Field != null ? ca : -1, CellB = b.Field != null ? cb : -1 };
-                    a.Links.Add((link, true));
-                    b.Links.Add((link, false));
-                    if (link.CellA >= 0) (CellLinksOf(a)[link.CellA] ??= new List<(ThermalLink, bool)>()).Add((link, true));
-                    if (link.CellB >= 0) (CellLinksOf(b)[link.CellB] ??= new List<(ThermalLink, bool)>()).Add((link, false));
-                    _radiationLinks.Add(link);
-                }
+                    _radiationLinks.Add(new ThermalLink { A = a, B = b, Share = share, Af = af, Radiation = true, CellA = a.Field != null ? ca : -1, CellB = b.Field != null ? cb : -1 });
             }
         }
 
-        private static List<(ThermalLink Link, bool AtA)>?[] CellLinksOf(ThermalNode n) => n.CellLinks ??= new List<(ThermalLink, bool)>?[n.Field!.Count];
 
         /// <summary>The parts with a surface of their own: one node per body, not a part's inner one (a winding inside its can).</summary>
         private List<ThermalNode> RadiatingNodes()

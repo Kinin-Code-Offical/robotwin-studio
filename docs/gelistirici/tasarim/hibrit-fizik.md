@@ -268,6 +268,21 @@ komşuluklara bölünüyor (`WorldPhysics.AdviseWorld`), parça sayısının sı
 - **Sınav.** `LinkModelExamTests` çok parçalı dünyalarla da ölçüyor: 60 parçalık alan, iki sabit platform ve çevresinde 60
   parça, onar katlı 20 kule (200 parça).
 
+## Büyük dünyada ısı: parçalar arası ışınım kendi hızında (14 Aralık 2026)
+
+Bağlantı modelinin büyük dünyada kazandırıp kazandırmayacağına bakılırken ölçüldü: yığılmış, bir kısmı sıcak bloklarda adımın
+%58'i (50 blok), %79'u (100), %91'i (200) `thermal`. Hepsi parçalar arası ışınım (200 blokta hücre hücre 110 000 bağ); model
+ışınım için bir şey söylemiyor, gerçek bir ısı akışı da tahminle kapatılmaz. Klasik yöntem yetti:
+
+- **Muhasebe.** Bağlar her adımda listelerden tek tek çıkarılıp yeniden kuruluyordu; artık görüş değişene kadar duruyor
+  (200 blok 963 → 222 ms/s, sonuç bit bit aynı).
+- **Kendi hızı.** Her bağın alışverişi 20 ms'de bir, uçlarının sıcaklığından hesaplanıp birinden alınıp öbürüne veriliyor
+  (aradaki ısı tam korunuyor) ve arada sabit güç olarak tutuluyor; ısı çözümü bağları artık gezmiyor. Bir hücre ya da
+  parça iki yenileme arasında fazlasının beşte birinden çoğunu verecekse yenileme her adıma döner. İki sıcak, dört soğuk
+  parçada 60 s sonra her adımla dört ondalığa dek aynı (RadiationExchangeTests).
+- **Sıradaki.** Isı çözümünün kalanı (hücre taramaları) da sıcaklığın saniyelerle değiştiği yerde daha seyrek adımlanabilir;
+  hız, en hızlı zaman sabitinden seçilir.
+
 ## Karma hesap yöneticisi
 
 Her olay ve bölge için yöntemi motor seçer: serbest düşme matematikle, sabit hızlı hareket interpolasyonla, karmaşık şekil

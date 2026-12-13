@@ -97,5 +97,44 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(aside.Upper, 19.9, 20.5);   // a grazing view of its edge: a milliwatt, into the cell that sees it
             Assert.True(Math.Abs(aside.Watts) < 5e-3, "out of its face's view, next to nothing passes");
         }
+
+        /// <summary>
+        /// [perf] The exchange between the parts is refreshed every 20 ms, held between: the same temperatures as refreshed every
+        /// step (a hot steel block and a hot aluminium one facing four cooler parts for 60 s, within 0.05 K, 0.1 % of the rise),
+        /// and what leaves one part reaches another: over the pairs, the watts to and from the parts sum to nothing.
+        /// </summary>
+        [Fact]
+        public void TheExchangesOwnRateGivesTheStepsTemperatures()
+        {
+            (double[] T, double Balance) Run(double every)
+            {
+                var w = new WorldDocument();
+                w.Environment.FloorMaterial = "wood";
+                string[] mats = { "ÇELİK", "ALÜMİNYUM", "PLA", "wood", "ÇELİK", "PLA" };
+                for (int i = 0; i < 6; i++)
+                {
+                    var o = w.AddBody("box", 0.04, 0.12, 0.12, new WorldPose { X = 0.06 * i }, mats[i]);
+                    if (i == 0) o.Parameters["temperature"] = "180";
+                    if (i == 1) o.Parameters["temperature"] = "90";
+                }
+
+                var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, Design.PartLibrary.Default).GeometryOf, null);
+                p.RadiationEvery = every;
+                for (int k = 0; k < 60000; k++) p.Advance(1e-3, null);
+                double sum = 0;
+                for (int i = 0; i < 6; i++)
+                    for (int j = 0; j < 6; j++)
+                        if (i != j) sum += p.RadiationBetween(w.Objects[i].Id, w.Objects[j].Id);
+                return (w.Objects.Select(o => p.TemperatureOf(o.Id)).ToArray(), sum);
+            }
+
+            var (step, _) = Run(0);
+            var (own, balance) = Run(WorldPhysics.RadiationInterval);
+            for (int i = 0; i < 6; i++) _out.WriteLine($"part {i + 1}: every step {step[i]:F4} °C, every 20 ms {own[i]:F4} °C");
+            _out.WriteLine($"pairs' watts, both ways: {balance:E2} W");
+            Assert.All(step.Zip(own), x => Assert.True(Math.Abs(x.First - x.Second) < 0.05, $"{x.First} against {x.Second}"));
+            Assert.True(Math.Abs(balance) < 1e-9, $"{balance} W made or lost between the parts");
+            Assert.True(own[2] > 25.1, "the cool part facing them warms by it");
+        }
     }
 }

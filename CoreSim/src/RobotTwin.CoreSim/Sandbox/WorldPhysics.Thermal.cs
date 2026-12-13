@@ -84,6 +84,11 @@ namespace RobotTwin.CoreSim.Sandbox
 
             /// <summary>[e-render-fizik] With a field: the links at each of its cells.</summary>
             public List<(ThermalLink Link, bool AtA)>?[]? CellLinks;
+
+            /// <summary>[perf] What the other parts' radiation gives it now (W, net; negative: it loses), held between the refreshes
+            /// (<see cref="RadiationInterval"/>); a field's cells each their own.</summary>
+            public double Radiated;
+            public double[]? RadiatedCells;
         }
 
         private sealed class ThermalLink
@@ -995,7 +1000,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     }
 
                     double cap = n.Material.SpecificHeatCurve is { } cpc ? n.Capacity * cpc.At(0.5 * (n.T0 + n.T)) : n.Capacity;   // [malzeme-sicaklik] c_p at its temperature
-                    double num = cap / h * n.T0 + n.Power + (n.GAmbient + n.GRated) * _ambient, den = cap / h + n.GAmbient + n.GRated;
+                    double num = cap / h * n.T0 + n.Power + n.Radiated + (n.GAmbient + n.GRated) * _ambient, den = cap / h + n.GAmbient + n.GRated;
                     foreach (var (l, g) in n.Wet)
                     {
                         num += g * l.T;
