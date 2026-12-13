@@ -576,7 +576,7 @@ sıkılan bir burç F/A gerilmesini okur ve F·L/(E·A) kısalır.
 `{kind: world, object, time? | from?, to?, moments?=12}` parçanın son `analysis.run`'da (yüklerini kaydeden: `stress: [id]`) taşıdığı
 yükleri alır: temaslar, eklemler, kaynaklar ve ipler, ağırlığı ve ataleti; bir anda ya da yarısı yüklerin en büyük olduğu birkaç
 anda. Bunlar dengededir, bu yüzden hiçbir yüzü sabitlemek gerekmez; `applied[].unbalanced` açık kalan paydır (hava, mıknatıs, sıvı;
-bir çarpmanın temasları son alt adımınkilerdir). Birkaç an tek tek çözülür: `cases` her birinin `time` değerini verir, yanıt en
+bunlar yoksa bir çarpma da %0,1 içinde dengelenir). Birkaç an tek tek çözülür: `cases` her birinin `time` değerini verir, yanıt en
 kötüsünündür. Taslak, dünyadaki parçanın kendisi olmalıdır (aynı boyutlar, aynı eksenler).
 
 `case` (bir ad) verilen yük o yük durumundadır. Birden çok durum ya da `combinations` varsa her kombinasyon (verilmemişse her

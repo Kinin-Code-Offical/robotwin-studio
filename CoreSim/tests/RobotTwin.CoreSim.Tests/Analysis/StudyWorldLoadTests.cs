@@ -124,8 +124,8 @@ namespace RobotTwin.CoreSim.Tests.Analysis
                 (m.Forces.Aggregate(Vec3.Zero, (f, k) => f + V(k.Force)) + (V(m.Gravity) - V(m.Acceleration)) * load.FromWorld.Mass).Length / (m.Total + weight));
             _out.WriteLine($"{scene}: {load.FromWorld.Moments.Count} moments, worst off by {worst:P2}; weight {weight:F2} N, hardest {load.Magnitude:F1} N");
             Assert.Equal(7850 * x * y * z, load.FromWorld.Mass, 3);
+            Assert.True(worst < 0.01);
             if (scene == "dropped") Assert.True(load.Magnitude > 20 * weight);   // a knock shorter than the time between samples is among them
-            else Assert.True(worst < 0.01);
 
             // written and read back, the loads are the same ones
             string file = System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".rwanalysis");

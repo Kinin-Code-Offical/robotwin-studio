@@ -17,12 +17,23 @@ namespace RobotTwin.CoreSim.Analysis.Recording
         private readonly Dictionary<string, LoadSample> _hardest = new Dictionary<string, LoadSample>(StringComparer.OrdinalIgnoreCase);
         private readonly List<ContactSample> _loadContacts = new List<ContactSample>();
 
-        /// <summary>The contacts of the last substep and, of the bodies asleep, as they were last solved.</summary>
+        /// <summary>
+        /// The last step's contacts, each with its force averaged over the step as the joints' and the acceleration are (the
+        /// last substep's alone were off by the whole of a knock), and, of the bodies asleep, their contacts as last solved.
+        /// </summary>
         private void TakeContacts(PhysicsScene scene)
         {
             _loadContacts.Clear();
-            scene.CopyContacts(_loadContacts);
-            if (_runner.Physics is { } physics) _loadContacts.AddRange(physics.RestingContacts());
+            scene.CopyStepContacts(_loadContacts);
+            if (!(_runner.Physics is { } physics)) return;
+            int solved = _loadContacts.Count;
+            foreach (var r in physics.RestingContacts())
+            {
+                // a body that fell asleep in this very step has its contacts among the step's already
+                bool there = false;
+                for (int i = 0; i < solved && !there; i++) there = ReferenceEquals(_loadContacts[i].A, r.A) && ReferenceEquals(_loadContacts[i].B, r.B);
+                if (!there) _loadContacts.Add(r);
+            }
         }
 
         /// <summary>After each step: the loads on each part where they are harder than at any step since the last sample.</summary>

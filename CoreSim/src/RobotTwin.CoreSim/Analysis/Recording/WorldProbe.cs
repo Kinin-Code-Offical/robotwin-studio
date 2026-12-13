@@ -75,12 +75,14 @@ namespace RobotTwin.CoreSim.Analysis.Recording
             _store = result.Channels;
             _loadBodies = new HashSet<string>(loadBodies, StringComparer.OrdinalIgnoreCase);
             Discover();
+            if (!_channelsOnly && _loadBodies.Count > 0 && _runner.Physics != null) _runner.Physics.Scene.KeepStepContacts = true;   // [fem-yukler] the parts' loads (WorldProbe.Loads.cs)
             _runner.Sliced += OnSlice;
         }
 
         public void Detach()
         {
             _runner.Sliced -= OnSlice;
+            if (!_channelsOnly && _loadBodies.Count > 0 && _runner.Physics != null) _runner.Physics.Scene.KeepStepContacts = false;
             foreach (var (board, handler, irq) in _espTaps)
             {
                 board.PinChanged -= handler;

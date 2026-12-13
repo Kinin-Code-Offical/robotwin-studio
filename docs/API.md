@@ -650,7 +650,7 @@ sleeve under its whole end reads F/A and shortens by F·L/(E·A).
 `{kind: world, object, time? | from?, to?, moments?=12}` takes the loads the part carried in the last `analysis.run` (one that
 recorded them: `stress: [id]`): its contacts, joints, welds and ropes, its weight and its inertia, at one moment or at several, half
 of them where the loads are largest. They balance, so nothing has to be fixed; `applied[].unbalanced` is the share they miss by
-(the air, a magnet, a liquid; a knock's contacts are the last sub-step's). Several moments are solved one by one: `cases` gives each
+(the air, a magnet, a liquid; with none of them a knock balances within 0.1 % too). Several moments are solved one by one: `cases` gives each
 one's `time` and the answer is the worst one's. The draft has to be the part the world has (the same size, the same axes).
 
 A load with a `case` (a name) belongs to that load case. With more than one case, or with `combinations`, each combination (none
