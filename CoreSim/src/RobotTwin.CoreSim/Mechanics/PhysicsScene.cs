@@ -1583,6 +1583,13 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private void CollideShapes(int a, int b, CollisionShape sa, CollisionShape sb, double h)
         {
+            int first = Narrow.Count;
+            if (CollideFeatures(a, b, sa, sb, h)) NearestContact(a, b, sa, sb, first, h);   // [en-yakin] Mechanics/PhysicsScene.Nearest.cs
+        }
+
+        /// <summary>Two solids' contacts by their corners, rims and faces; false when they are proved apart.</summary>
+        private bool CollideFeatures(int a, int b, CollisionShape sa, CollisionShape sb, double h)
+        {
             var A = Bodies[a];
             var B = Bodies[b];
             double margin = Margin(a, b, h);
@@ -1591,7 +1598,7 @@ namespace RobotTwin.CoreSim.Mechanics
             var qa = A.Orientation;
             var qb = B.Orientation;
             // [perf] boxes overlapping, solids apart: settled by their support functions before the face-by-face tests
-            if (Heavy(sa) && Heavy(sb) && (sa.Kind != ShapeKind.Box || sb.Kind != ShapeKind.Box) && StillApart(a, b, sa, xa, qa, sb, xb, qb, margin)) return;
+            if (Heavy(sa) && Heavy(sb) && (sa.Kind != ShapeKind.Box || sb.Kind != ShapeKind.Box) && StillApart(a, b, sa, xa, qa, sb, xb, qb, margin)) return false;
             var props = PairOf(A.MaterialIndex, B.MaterialIndex);   // [surtunme-ayrinti] the world's own pairs first
 
             if (sa.Kind == ShapeKind.Sphere)
@@ -1601,13 +1608,13 @@ namespace RobotTwin.CoreSim.Mechanics
                     var d = xa - xb;
                     double len = d.Length;
                     double sep = len - sa.Radius - sb.Radius;
-                    if (sep >= margin) return;
+                    if (sep >= margin) return true;
                     var n = len > 1e-12 ? d / len : Vec3.UnitZ;
                     AddContact(a, b, xa - n * sa.Radius, n, sep, 0, props, sa.Radius, h);
-                    return;
+                    return true;
                 }
 
-                if (!sb.HasSolid) return;
+                if (!sb.HasSolid) return true;
                 if (sb.SignedDistance(qb.InverseRotate(xa - xb), margin + sa.Radius, out double dist, out var nl))
                 {
                     double sep = dist - sa.Radius;
@@ -1618,12 +1625,12 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
                 }
 
-                return;
+                return true;
             }
 
             if (sb.Kind == ShapeKind.Sphere)
             {
-                if (!sa.HasSolid) return;
+                if (!sa.HasSolid) return true;
                 if (sa.SignedDistance(qa.InverseRotate(xb - xa), margin + sb.Radius, out double dist, out var nl))
                 {
                     double sep = dist - sb.Radius;
@@ -1634,13 +1641,13 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
                 }
 
-                return;
+                return true;
             }
 
             if (IsPolyhedral(sa) && IsPolyhedral(sb) && (sa.Planes.Length > 0 || sb.Planes.Length > 0))
             {
                 PolyPoly(a, b, sa, A, sb, B, margin, props, h);
-                return;
+                return true;
             }
 
             // A's candidates against B's solid.
@@ -1648,6 +1655,7 @@ namespace RobotTwin.CoreSim.Mechanics
             // B's candidates against A's solid (corners of B poking into A's faces).
             if (sa.HasSolid && sb.Kind != ShapeKind.Mesh) Candidates(b, a, sb, B, sa, A, margin, props, h, true);
             else if (sa.HasSolid && sb.Kind == ShapeKind.Mesh && sb.Verts.Length > 0) Candidates(b, a, sb, B, sa, A, margin, props, h, true);
+            return true;
         }
 
         private static bool IsPolyhedral(CollisionShape s) => s.Kind == ShapeKind.Box || s.Kind == ShapeKind.ConvexHull || s.Kind == ShapeKind.Points;

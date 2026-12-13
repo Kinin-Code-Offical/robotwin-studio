@@ -500,9 +500,54 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (bi < 0) return false;
                     distance = best;
                     normal = Planes[bi].Normal;
-                    return true;
+                    if (best <= 1e-9 || OverFace(q - normal * best, bi)) return true;
+                    // [keskin-govde] outside past an edge or a corner: the furthest plane is nearer than the solid, by any amount
+                    // off a sharp edge (a ball 4.5 mm from a wedge's tip was told it was 46 mm inside, and pushed). Its nearest point.
+                    if (!PhysicsScene.NearestPoints(this, Vec3.Zero, Quat.Identity, APoint, q, Quat.Identity, out var at, out _)) return true;
+                    var off = q - at;
+                    double away = off.Length;
+                    if (away <= best) return true;   // (a hull's contact corners may be fewer than its own: never nearer than its planes)
+                    distance = away;
+                    normal = off / away;
+                    return away < maxDistance;
                 }
             }
+        }
+
+        private CollisionShape? _core;
+        private double _skin;
+
+        /// <summary>[en-yakin] The solid a little inside this one (a ball's middle; a box or a cylinder a millimetre in, a fifth of its thinnest side at most), and how far in: none for a hull.</summary>
+        internal CollisionShape Core
+        {
+            get
+            {
+                if (_core != null) return _core;
+                double thin = Kind == ShapeKind.Box ? Math.Min(HalfExtents.X, Math.Min(HalfExtents.Y, HalfExtents.Z)) : Kind == ShapeKind.Cylinder ? Math.Min(Radius, HalfHeight) : 0;
+                double skin = Math.Min(1e-3, 0.4 * thin);
+                var core = Kind switch
+                {
+                    ShapeKind.Sphere => APoint,
+                    ShapeKind.Box => Box(new Vec3(HalfExtents.X - skin, HalfExtents.Y - skin, HalfExtents.Z - skin) * 2),
+                    ShapeKind.Cylinder => Cylinder(Radius - skin, 2 * (HalfHeight - skin)),
+                    _ => this
+                };
+                _skin = Kind == ShapeKind.Sphere ? Radius : skin;
+                return _core = core;
+            }
+        }
+
+        internal double Skin => Core == null ? 0 : _skin;
+
+        /// <summary>A point as a solid, for the distance to one.</summary>
+        private static readonly CollisionShape APoint = new CollisionShape(ShapeKind.Sphere) { Radius = 0 };
+
+        /// <summary>A point on a face's plane lies on the face: no other face has it outside.</summary>
+        private bool OverFace(Vec3 p, int face)
+        {
+            for (int i = 0; i < Planes.Length; i++)
+                if (i != face && Planes[i].Distance(p) > 1e-7) return false;
+            return true;
         }
 
         /// <summary>Deepest point of a round shape in direction <paramref name="dir"/> (body frame).</summary>
