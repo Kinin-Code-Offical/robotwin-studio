@@ -168,7 +168,7 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"energy {e0:F6} → {e1:F6} J, angular momentum {l0:F6} → {l1:F6} N·m·s, {flips} flips");
             Assert.True(flips >= 2, "it flips about its middle axis, as a tumbling body does");
             Assert.True(Math.Abs(e1 - e0) < 1e-9 * e0, "the gyroscopic term did no work");
-            Assert.True(Math.Abs(l1 - l0) < 0.01 * l0, "its angular momentum holds");
+            Assert.True(Math.Abs(l1 - l0) < 1e-9 * l0, "its angular momentum holds");
         }
 
         /// <summary>

@@ -353,7 +353,7 @@ namespace RobotTwin.CoreSim.Automation
             string? checkpoint = null;
             if (Options(p, "checkpoint", "path", "every_s") is { } ck)
             {
-                checkpoint = J.ReqStr(ck, "path");
+                checkpoint = SafePath(J.ReqStr(ck, "path"));
                 settings.CheckpointEvery = J.Num(ck, "every_s", 0.001, 3600) ?? Math.Max(0.1, seconds / 10);
             }
 
@@ -365,7 +365,7 @@ namespace RobotTwin.CoreSim.Automation
         private JsonNode ResumeAnalysis(JsonObject? p)
         {
             if (!(R is WorldRunner w)) throw new ApiException(ApiException.Unsupported, "analysis.resume needs a world", "unsupported", null);
-            string path = J.ReqStr(p, "path");
+            string path = SafePath(J.ReqStr(p, "path"));
             if (!System.IO.File.Exists(path)) throw ApiException.BadParam("path", "an existing checkpoint file");
             _analysisWorld = w.World.Clone();
             var world = _analysisWorld.Clone();

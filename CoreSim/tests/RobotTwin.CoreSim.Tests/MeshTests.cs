@@ -645,7 +645,7 @@ namespace RobotTwin.CoreSim.Tests
 
             // Saving back as Y-up restores the file coordinates.
             m.Save(P("yup2.obj"), new MeshSaveOptions { UpAxis = MeshUpAxis.Y, Units = MeshUnits.Centimeter });
-            var again = MeshModel.Load(P("yup2.obj"));
+            var again = MeshModel.Load(P("yup2.obj"), new MeshLoadOptions { Units = MeshUnits.Meter });   // the file's numbers (it names centimetres)
             Near(new Vec3(0.5, 3, 1), again.Bounds.Max, 1e-9);
         }
 

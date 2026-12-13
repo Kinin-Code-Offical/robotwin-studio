@@ -33,6 +33,7 @@ namespace RobotWin.Studio.Shell
         public static MeshModel? Load(Window? owner, string path)
         {
             if (CarriesUnit(path)) return PartModelFiles.IsCad(path) ? PartModelFiles.LoadMesh(path) : MeshModel.Load(path);
+            if (MeshModel.UnitNamedBy(path) is { } named) return MeshModel.Load(path, new MeshLoadOptions { Units = named });   // [ag-birim] the file says it
             var raw = MeshModel.Load(path, new MeshLoadOptions { Units = MeshUnits.Meter });   // the file's numbers as they are
             var size = raw.Bounds.Size;
             double largest = Math.Max(size.X, Math.Max(size.Y, size.Z));

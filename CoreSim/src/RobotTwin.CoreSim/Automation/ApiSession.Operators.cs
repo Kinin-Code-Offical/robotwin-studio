@@ -105,7 +105,7 @@ namespace RobotTwin.CoreSim.Automation
         private JsonNode LearnedLinks(JsonObject? p)
         {
             var ph = (R as WorldRunner)?.Physics ?? throw new ApiException(ApiException.NotLoaded, "world.couplings needs a world");
-            string? path = J.Str(p, "model");
+            string? path = J.Str(p, "model") is { } named && !string.IsNullOrWhiteSpace(named) ? SafePath(named) : null;
             LinkModel? model = ph.LinkModel ?? LinkModel.Default;
             if (!string.IsNullOrWhiteSpace(path) && !LinkModels.TryGetValue(path!, out model))
             {

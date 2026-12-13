@@ -33,6 +33,32 @@ namespace RobotTwin.CoreSim.Mechanics
 
         internal static MeshUnits DefaultUnits(MeshFileFormat f) => f == MeshFileFormat.Stl ? MeshUnits.Millimeter : MeshUnits.Meter;
         internal double Factor(MeshFileFormat f) => (Units ?? DefaultUnits(f)).ToMetres() * Scale;
+
+        /// <summary>
+        /// [ag-birim] The unit a file names in a comment of its header ("# units: mm" in an OBJ, "comment units: mm" in a PLY,
+        /// as written here); null when the text says none. OBJ and PLY have no field for it, so without the comment a part
+        /// saved in millimetres came back a thousand times as large.
+        /// </summary>
+        internal static MeshUnits? NamedUnit(string comment)
+        {
+            int at = comment.IndexOf("unit", StringComparison.OrdinalIgnoreCase);
+            if (at < 0) return null;
+            int colon = comment.IndexOfAny(new[] { ':', '=' }, at);
+            if (colon < 0 || comment.Substring(at, colon - at).Trim().ToLowerInvariant() is not ("unit" or "units")) return null;
+            return comment.Substring(colon + 1).Trim().ToLowerInvariant() switch
+            {
+                "mm" or "millimeter" or "millimeters" or "millimetre" or "millimetres" => MeshUnits.Millimeter,
+                "cm" or "centimeter" or "centimeters" or "centimetre" or "centimetres" => MeshUnits.Centimeter,
+                "m" or "meter" or "meters" or "metre" or "metres" => MeshUnits.Meter,
+                "in" or "inch" or "inches" => MeshUnits.Inch,
+                _ => (MeshUnits?)null
+            };
+        }
+
+        internal static string UnitName(MeshUnits u) => u switch
+        {
+            MeshUnits.Millimeter => "mm", MeshUnits.Centimeter => "cm", MeshUnits.Inch => "in", _ => "m"
+        };
     }
 
     public sealed class MeshSaveOptions
@@ -54,6 +80,25 @@ namespace RobotTwin.CoreSim.Mechanics
     public sealed partial class MeshModel
     {
         // ================================================================== loading
+
+        /// <summary>[ag-birim] The unit an OBJ or PLY file names in its header's comments; null when it names none (or is another format).</summary>
+        public static MeshUnits? UnitNamedBy(string path)
+        {
+            bool obj = path.EndsWith(".obj", StringComparison.OrdinalIgnoreCase), ply = path.EndsWith(".ply", StringComparison.OrdinalIgnoreCase);
+            if (!obj && !ply) return null;
+            var head = new byte[4096];
+            int n;
+            using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read)) n = fs.Read(head, 0, head.Length);
+            foreach (var raw in Encoding.ASCII.GetString(head, 0, n).Split('\n'))
+            {
+                string line = raw.Trim();
+                if (line == "end_header" || line.StartsWith("v ", StringComparison.Ordinal)) break;
+                if ((obj && line.StartsWith("#", StringComparison.Ordinal) || ply && line.StartsWith("comment ", StringComparison.Ordinal))
+                    && MeshLoadOptions.NamedUnit(line) is { } unit) return unit;
+            }
+
+            return null;
+        }
 
         /// <summary>Loads an STL, OBJ, PLY or COLLADA file (format from the extension, STL/PLY/COLLADA also sniffed).</summary>
         public static MeshModel Load(string path, MeshLoadOptions? options = null)
@@ -368,7 +413,15 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 var tk = new Tokenizer(line);
-                if (!tk.Next(out var kw) || kw[0] == '#') continue;
+                if (!tk.Next(out var kw)) continue;
+                if (kw[0] == '#')
+                {
+                    // [ag-birim] the unit named before the first vertex, unless the caller gives one
+                    if (o.Units == null && m.Vertices.Count == 0 && line.Length < 200
+                        && MeshLoadOptions.NamedUnit(Encoding.ASCII.GetString(line.ToArray())) is { } named) f = named.ToMetres() * o.Scale;
+                    continue;
+                }
+
 
                 if (kw.Length == 1 && kw[0] == 'v')
                 {
@@ -637,6 +690,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 throw new FormatException("PLY dosyası değil.");
             int format = -1; // 0 ascii, 1 LE, 2 BE
             var elements = new List<PlyElement>();
+            MeshUnits? named = null;
             while (true)
             {
                 if (!r.ReadLine(out int s, out int l)) throw new FormatException("PLY: başlık beklenmedik yerde bitti.");
@@ -645,6 +699,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (parts[0] == "end_header") break;
                 switch (parts[0])
                 {
+                    case "comment":
+                        named ??= MeshLoadOptions.NamedUnit(string.Join(" ", parts.Skip(1)));   // [ag-birim]
+                        break;
                     case "format":
                         format = parts[1] == "ascii" ? 0 : parts[1] == "binary_little_endian" ? 1 : parts[1] == "binary_big_endian" ? 2 : -1;
                         if (format < 0) throw new FormatException($"PLY: desteklenmeyen biçim '{parts[1]}'.");
@@ -675,7 +732,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             if (format < 0) throw new FormatException("PLY: format satırı yok.");
             var m = new MeshModel();
-            double f = o.Factor(MeshFileFormat.Ply);
+            double f = o.Units == null && named is { } unit ? unit.ToMetres() * o.Scale : o.Factor(MeshFileFormat.Ply);
             var src = new PlyValueSource(r, format);
             var values = new double[64];
             var list = new List<long>(16);
@@ -977,6 +1034,7 @@ namespace RobotTwin.CoreSim.Mechanics
             var up = options.UpAxis;
             using var w = new StreamWriter(stream, new UTF8Encoding(false), 1 << 16, leaveOpen: true) { NewLine = "\n" };
             w.WriteLine("# RobotWin OBJ export");
+            w.WriteLine("# units: " + MeshLoadOptions.UnitName(options.Units ?? MeshLoadOptions.DefaultUnits(MeshFileFormat.Obj)));
             bool colors = options.WriteColors && mtlStream != null && HasAnyColor();
             if (colors) w.WriteLine("mtllib " + mtlFileName);
             if (!string.IsNullOrEmpty(Name)) w.WriteLine("o " + Name);
@@ -1057,6 +1115,7 @@ namespace RobotTwin.CoreSim.Mechanics
             sb.Append("ply\n");
             sb.Append(options.Binary ? "format binary_little_endian 1.0\n" : "format ascii 1.0\n");
             sb.Append("comment RobotWin export\n");
+            sb.Append("comment units: " + MeshLoadOptions.UnitName(options.Units ?? MeshLoadOptions.DefaultUnits(MeshFileFormat.Ply)) + "\n");
             sb.Append($"element vertex {Vertices.Count}\nproperty float x\nproperty float y\nproperty float z\n");
             if (vColors) sb.Append("property uchar red\nproperty uchar green\nproperty uchar blue\nproperty uchar alpha\n");
             sb.Append($"element face {TriangleCount}\nproperty list uchar int vertex_indices\n");

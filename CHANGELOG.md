@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A body tumbling free keeps its angular momentum:** the gyroscopic step kept the energy of the spin but not its momentum, so a body turning about its middle axis in empty space changed its angular momentum by up to 8 % in ten seconds with nothing to take it; a body nothing pushed in a substep now turns by the midpoint of its spin, which keeps both (a plate spun at 120 rad/s: within a part in 10⁸ after ten seconds, alone or welded to another).
+- **A part saved as OBJ or PLY comes back its own size:** neither format has a field for its unit, so a 60 mm part exported in millimetres was read as 60 m; the file now names its unit in its header (`# units: mm`, `comment units: mm`) and the reader goes by it, in the app without asking.
+- **Three file parameters of the API stay in the workspace:** the checkpoint `analysis.run` writes, the one `analysis.resume` goes on from and the model `world.couplings` takes were opened wherever they pointed; outside the workspace they are now refused like every other file.
 - **The connection model no longer slows the worlds it covers:** it was checked against the engine's own contacts every half second, asking the same question while nothing changed, and that took a fifth to two fifths of each step (five blocks on a floor: 47 ms for every simulated second, now 30). It is checked now when parts touch or part, and every five seconds otherwise, with the same answers.
 
 ## [0.15.2] - 2026-12-10 (Early access)

@@ -958,6 +958,7 @@ namespace RobotTwin.CoreSim.Mechanics
             PhaseTimes.Bounds += Lap();
 
             FindFastRotors(count, h);   // [rotor-girdap] Mechanics/PhysicsScene.Rotors.cs
+            BeginFreeSpins(count);   // [acisal-momentum] Mechanics/PhysicsScene.FreeSpin.cs
 
             // ---------------------------------------------------------- forces
             foreach (var j in Joints)
@@ -1056,7 +1057,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (!InWeldGroup(i) && b.Sheet == null)
                 {
                     var v0 = b.Velocity;
+                    if (!_spinHeld[i] && b.LockRotation == 0) _freeSpin[i] = b.SpinUntwisted(h);   // [acisal-momentum]
                     b.IntegrateVelocity(h, _spinHeld[i]);
+                    _spinGiven[i] = b.AngularVelocity;
                     if (b.LinearDrag > 0) Impulse(MomentumSource.Damping, b.Position, (b.Velocity - v0) * b.Mass - b.Force * h, Vec3.Zero);   // [enerji-momentum] the drag's share
                 }
             }
@@ -1131,6 +1134,7 @@ namespace RobotTwin.CoreSim.Mechanics
             // ---------------------------------------------------------- positions
             CoupleRotors(h);   // [rotor-girdap] each frame and its fast rotors turned as one by the rotors' momentum
             PlanRotorTurns(count, h);   // [rotor-girdap] a fast rotor turns with its frame, then about its hinge
+            TurnFreeSpins(count, h);   // [acisal-momentum] a body nothing pushed keeps its angular momentum and its energy
             for (int i = 0; i < count; i++)
             {
                 var b = Bodies[i];

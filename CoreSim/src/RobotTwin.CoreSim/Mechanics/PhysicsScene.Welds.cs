@@ -250,7 +250,9 @@ namespace RobotTwin.CoreSim.Mechanics
                     w = RigidBody.KeepSpinEnergy(w, I * w, e0);   // [cf-enerji-defteri] it turns ω and does no work
                 }
 
+                if (!_spinHeld[g.Rep]) _freeSpin[g.Rep] = g.W + g.InvIWorld * torque * h;   // [acisal-momentum]
                 g.W = w + g.InvIWorld * torque * h;
+                _spinGiven[g.Rep] = g.W;
                 SyncGroupMembers(g, false);
             }
         }

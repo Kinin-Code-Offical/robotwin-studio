@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using RobotTwin.CoreSim.Mechanics;
 using Xunit;
 using Xunit.Abstractions;
@@ -141,9 +142,9 @@ namespace RobotTwin.CoreSim.Tests
             ValidationRecord.Cells("mech.dzhanibekov-e", ValidationRecord.Cell.Of("korunur", "conserved"), new ValidationRecord.Cell((e1 / e0 - 1) * 100, "+0.00", "", true),
                 ValidationRecord.Cell.Of("—"), new ValidationRecord.Cell((e1 / e0 - 1) * 100, "+0.00", "", true));
             Assert.True(minAlong < -0.9, "it flipped: its middle axis turned round against the angular momentum");
-            Assert.InRange(l1.Length / l0.Length, 0.98, 1.0 + 1e-6);
-            Assert.True(angle < 1, "and the angular momentum keeps its direction");
-            Assert.InRange(e1 / e0, 0.97, 1.0 + 1e-6);
+            Assert.InRange(l1.Length / l0.Length, 1 - 1e-8, 1 + 1e-8);
+            Assert.True(angle < 1e-4, "and the angular momentum keeps its direction");
+            Assert.InRange(e1 / e0, 1 - 1e-8, 1 + 1e-8);
         }
 
         [Fact]
@@ -194,6 +195,45 @@ namespace RobotTwin.CoreSim.Tests
                 ValidationRecord.Text(worstRise > 0 ? "+{0} J" : "{0} J", worstRise > 0 ? "+{0} J" : "{0} J", rise), ValidationRecord.Cell.Of("≈0"));
             Assert.True(worstRise < 0.01 * e0, "no bounce gives more than 1 % of the energy back");
             Assert.True(E() < 0.5 * e0, "and it comes to rest");
+        }
+
+        /// <summary>
+        /// [acisal-momentum] A lone body and two welded into one, tumbling about the middle axis in vacuum for ten seconds at
+        /// the default step: the angular momentum keeps its size and its direction and the energy its size, to the arithmetic.
+        /// </summary>
+        [Theory]
+        [InlineData(false, 20)]
+        [InlineData(false, 120)]
+        [InlineData(true, 20)]
+        public void ABodyNothingTouchesKeepsItsAngularMomentumExactly(bool welded, double spin)
+        {
+            var s = new PhysicsScene { Gravity = Vec3.Zero, AirDensity = 0 };
+            var a = s.AddBody(SceneBody.Box("plate", new Vec3(0.05, 0.1, 0.2), 0.5, new Vec3(0, 0, 10), "steel"));
+            a.DragArea = Vec3.Zero;
+            var all = new[] { a };
+            if (welded)
+            {
+                var c = s.AddBody(SceneBody.Box("lug", new Vec3(0.04, 0.04, 0.04), 0.2, new Vec3(0.045, 0.02, 10.05), "steel"));
+                c.DragArea = Vec3.Zero;
+                s.AddJoint(JointKind.Fixed, a, c, new Vec3(0.025, 0.02, 10.05), Vec3.UnitZ, "w").Weld = true;
+                all = new[] { a, c };
+            }
+
+            var w = new Vec3(0.05 * spin, spin, 0.05 * spin);
+            foreach (var b in all)
+            {
+                b.AngularVelocity = w;
+                b.Velocity = w.Cross(b.Position - a.Position);
+            }
+
+            double Energy() => all.Sum(b => 0.5 * b.Mass * b.Velocity.LengthSquared + 0.5 * b.AngularVelocity.Dot(Mat3.RotatedDiagonal(b.Orientation * b.PrincipalAxes, b.Inertia) * b.AngularVelocity));
+            s.Step(1e-3);   // the weld's group takes the parts as one
+            var l0 = AngularMomentum(all);
+            double e0 = Energy();
+            for (int i = 0; i < 10000; i++) s.Step(1e-3);
+            var l1 = AngularMomentum(all);
+            Assert.True((l1 - l0).Length < 1e-8 * l0.Length, $"angular momentum {(l1 - l0).Length / l0.Length:E2}");
+            Assert.True(Math.Abs(Energy() - e0) < 1e-8 * e0, $"energy {(Energy() - e0) / e0:E2}");
         }
     }
 }

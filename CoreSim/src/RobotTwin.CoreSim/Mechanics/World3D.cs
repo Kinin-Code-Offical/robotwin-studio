@@ -432,6 +432,18 @@ namespace RobotTwin.CoreSim.Mechanics
             return e1 > 0 && e0 > 0 ? w * Math.Sqrt(e0 / e1) : w;
         }
 
+        /// <summary>[acisal-momentum] The spin <see cref="IntegrateVelocity"/> would give without the gyroscopic term: the torque's and the drag's share alone.</summary>
+        internal Vec3 SpinUntwisted(double dt)
+        {
+            if (Torque.LengthSquared == 0 && AngularDrag <= 0) return AngularVelocity;
+            var frame = Orientation * PrincipalAxes;
+            var w = frame.InverseRotate(AngularVelocity);
+            var t = frame.InverseRotate(Torque);
+            w += new Vec3(t.X / Inertia.X, t.Y / Inertia.Y, t.Z / Inertia.Z) * dt;
+            if (AngularDrag > 0) w = new Vec3(w.X / (1.0 + AngularDrag / Inertia.X * dt), w.Y / (1.0 + AngularDrag / Inertia.Y * dt), w.Z / (1.0 + AngularDrag / Inertia.Z * dt));
+            return frame.Rotate(w);
+        }
+
         /// <summary>Velocities → pose.</summary>
         internal void IntegratePosition(double dt)
         {

@@ -56,6 +56,38 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Null(Request(s, "hello")["error"]);   // the session goes on
         }
 
+        /// <summary>[api-yol] A render's checkpoint, the file it goes on from and a named connection model stay in the workspace too.</summary>
+        [Fact]
+        public void CheckpointsAndModelsStayInTheWorkspace()
+        {
+            using var s = new ApiSession(new ApiHostOptions { Workspace = _dir });
+            Assert.Null(Request(s, "world.load", new { example = "empty" })["error"]);
+            string outside = Path.Combine(Path.GetTempPath(), "rw-outside-" + Guid.NewGuid().ToString("N").Substring(0, 6));
+            File.WriteAllText(outside, "kept");
+            try
+            {
+                foreach (var path in new[] { outside, "../" + Path.GetFileName(outside) })
+                {
+                    foreach (var r in new[]
+                    {
+                        Request(s, "analysis.run", new { seconds = 0.01, checkpoint = new { path } }),
+                        Request(s, "analysis.resume", new { path }),
+                        Request(s, "world.couplings", new { model = path }),
+                    })
+                    {
+                        Assert.Equal(ApiException.Unauthorized, (int)r["error"]!["code"]!);
+                        Assert.Contains("outside_workspace", r.ToJsonString());
+                    }
+                }
+
+                Assert.Equal("kept", File.ReadAllText(outside));
+            }
+            finally
+            {
+                File.Delete(outside);
+            }
+        }
+
         [Fact]
         public void FilesStayInTheWorkspaceWithTheirExtensions()
         {
