@@ -9,7 +9,7 @@ RobotWin Studio'nun dağıttığı ve derlemede kullandığı bileşenler, her b
 | K4os.Compression.LZ4 | 1.3.8 | MIT | RobotTwin.CoreSim, RobotTwin.CoreSim.Tests, RobotWin.Headless, RobotWin.Studio, RobotWin.Studio.Tests |
 | K4os.Compression.LZ4.Streams | 1.3.8 | MIT | RobotTwin.CoreSim, RobotTwin.CoreSim.Tests, RobotWin.Headless, RobotWin.Studio, RobotWin.Studio.Tests |
 | K4os.Hash.xxHash | 1.0.8 | MIT | RobotTwin.CoreSim, RobotTwin.CoreSim.Tests, RobotWin.Headless, RobotWin.Studio, RobotWin.Studio.Tests |
-| Microsoft.Bcl.AsyncInterfaces | 10.0.8 | MIT | RobotTwin.CoreSim |
+| Microsoft.Bcl.AsyncInterfaces | 10.0.16 | MIT | RobotTwin.CoreSim |
 | Microsoft.Data.Sqlite.Core | 10.0.0 | MIT | RobotTwin.CoreSim, RobotTwin.CoreSim.Tests, RobotWin.Headless, RobotWin.Studio, RobotWin.Studio.Tests |
 | SQLite | 3.53.4 | blessing | RobotTwin.CoreSim, RobotTwin.CoreSim.Tests, RobotWin.Headless, RobotWin.Studio, RobotWin.Studio.Tests |
 | SQLitePCLRaw.bundle_e_sqlite3 | 3.0.5 | Apache-2.0 | RobotTwin.CoreSim, RobotTwin.CoreSim.Tests, RobotWin.Headless, RobotWin.Studio, RobotWin.Studio.Tests |
@@ -18,11 +18,11 @@ RobotWin Studio'nun dağıttığı ve derlemede kullandığı bileşenler, her b
 | SQLitePCLRaw.provider.e_sqlite3 | 3.0.5 | Apache-2.0 | RobotTwin.CoreSim, RobotTwin.CoreSim.Tests, RobotWin.Headless, RobotWin.Studio, RobotWin.Studio.Tests |
 | SharpGen.Runtime | 2.4.2-beta | MIT | RobotWin.Headless, RobotWin.Studio, RobotWin.Studio.Tests |
 | SharpGen.Runtime.COM | 2.4.2-beta | MIT | RobotWin.Headless, RobotWin.Studio, RobotWin.Studio.Tests |
-| System.IO.Pipelines | 10.0.8 | MIT | RobotTwin.CoreSim |
+| System.IO.Pipelines | 10.0.16 | MIT | RobotTwin.CoreSim |
 | System.IO.Ports | 10.0.8 | MIT | RobotTwin.CoreSim, RobotTwin.CoreSim.Tests, RobotWin.Headless, RobotWin.Studio, RobotWin.Studio.Tests |
 | System.Runtime.CompilerServices.Unsafe | 6.1.2 | MIT | RobotTwin.CoreSim |
-| System.Text.Encodings.Web | 10.0.8 | MIT | RobotTwin.CoreSim |
-| System.Text.Json | 10.0.8 | MIT | RobotTwin.CoreSim |
+| System.Text.Encodings.Web | 10.0.16 | MIT | RobotTwin.CoreSim |
+| System.Text.Json | 10.0.16 | MIT | RobotTwin.CoreSim |
 | Vortice.D3DCompiler | 3.8.3 | MIT | RobotWin.Headless, RobotWin.Studio, RobotWin.Studio.Tests |
 | Vortice.DXGI | 3.8.3 | MIT | RobotWin.Headless, RobotWin.Studio, RobotWin.Studio.Tests |
 | Vortice.Direct3D11 | 3.8.3 | MIT | RobotWin.Headless, RobotWin.Studio, RobotWin.Studio.Tests |

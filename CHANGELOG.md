@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Strength analysis through the API:** `part.stress` runs the Part page's static study with any number of loads of any kind and gives the stress, the displacement, the safety factor, one point's or the whole field, and what each load put on the mesh; `part.transient` and `part.frequency_response` take the same `loads`.
 - **The connection model answers worlds of any size:** it answered a world of up to six parts and left every larger one to the engine. It is now asked neighbourhood by neighbourhood (the parts that are near each other, or that their speed and push can bring together, at most six at a time), and only a neighbourhood it was not trained on is left to the engine, with why (`world.couplings`: `windows`, `declined`). Two fixed decks with 60 parts on and round them: every contact right. Its check against the engine asks two neighbourhoods at a time, so it costs the same in a small and a large world.
 
+### Changed
+
+- **System.Text.Json 10.0.16**, with the fixes of its security advisories.
+
 ### Fixed
 
 - **A block set a little aside on another stays there:** two boxes one on the other met only where a corner of one was inside the other's face, so a block a couple of millimetres aside both ways rested on two points of a diagonal and tipped over them; every such stack fell. The four corners of the faces' overlap carry it now: ten blocks laid up to 5 mm aside and 5° turned stand, moving 0.16 mm.
