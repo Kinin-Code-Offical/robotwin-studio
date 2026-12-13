@@ -393,8 +393,8 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int q = 0; q < n; q++)
             {
                 ref var c = ref _contacts[t + q];
-                if (c.E <= 0 || c.Vn0 > -RestitutionThreshold || c.MaxPn == 0) return false;
-                w.Rhs[q] = -(RelativeVelocity(c).Dot(c.N) + c.E * c.Vn0);
+                if (c.E <= 0 || c.VnMet > -RestitutionThreshold || c.MaxPn == 0) return false;
+                w.Rhs[q] = -(RelativeVelocity(c).Dot(c.N) + c.E * c.VnMet);
                 w.Ms[q] = 1;
                 w.Isc[q] = 0;
                 w.Acc[q] = c.Pn;

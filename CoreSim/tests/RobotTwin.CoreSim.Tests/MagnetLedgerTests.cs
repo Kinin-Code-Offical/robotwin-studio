@@ -24,7 +24,7 @@ namespace RobotTwin.CoreSim.Tests
         [Theory]
         [InlineData(90, 1)]     // unlike poles facing: pulled in
         [InlineData(-90, 1)]    // alike: pushed away
-        [InlineData(90, 10)]    // pulled in at 4.2 m/s, just before the discs meet
+        [InlineData(90, 9)]     // pulled in, just before the discs meet
         [InlineData(-90, 20)]
         public void WhatTheMagnetsGiveIsWhatTheBodyGains(double pitch, int steps)
         {

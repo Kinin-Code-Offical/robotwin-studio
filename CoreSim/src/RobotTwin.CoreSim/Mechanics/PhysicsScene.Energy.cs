@@ -189,18 +189,62 @@ namespace RobotTwin.CoreSim.Mechanics
             return u;
         }
 
+        private bool[] _struck = new bool[16];   // by joint: something stopped it or set it off at once in this substep
+
         /// <summary>
-        /// A rigid row's or an end stop's work over the substep. Held, its force × how far it moved (a hold pulling a sagging
+        /// [eklem-defteri] The joints struck in the substep: one whose rigid rows, end stops or anchors start or end it moving
+        /// against each other, and every joint it reaches through their bodies. Over the mean of the speeds before and after,
+        /// the impulses of all the rows of one blow add up to the energy it took; measured some by that and some by their
+        /// travel, a slide hitting its stop off its middle was booked up to half as much again for the rail that kept it straight.
+        /// </summary>
+        private void FindStruck()
+        {
+            if (_struck.Length < Joints.Count) _struck = new bool[Math.Max(Joints.Count, 2 * _struck.Length)];
+            Array.Clear(_struck, 0, _struck.Length);
+            bool any = false;
+            for (int i = 0; i < _rowCount; i++)
+            {
+                ref var r = ref _rows[i];
+                if (r.Joint < 0 || _struck[r.Joint] || IsDriveSlot(r.Slot) || r.Slot == RoleFriction || r.Slot == RoleSpring || Joints[r.Joint].Impulse[r.Slot] == 0) continue;
+                if (Math.Max(Math.Abs(RowSpeed(ref r, true)), Math.Abs(RowSpeed(ref r, false))) > RestitutionThreshold) any = _struck[r.Joint] = true;
+            }
+
+            for (int t = 0; t < _pointCount; t++)
+            {
+                ref var pr = ref _points[t];
+                if (_struck[pr.Joint] || SameWeldGroup(Joints[pr.Joint].ParentSlot, Joints[pr.Joint].ChildSlot)) continue;
+                if (Math.Max(PointSpeed(ref pr, true).Length, PointSpeed(ref pr, false).Length) > RestitutionThreshold) any = _struck[pr.Joint] = true;
+            }
+
+            // through the moving bodies they share
+            bool more = any && Joints.Count > 1;
+            while (more)
+            {
+                more = false;
+                for (int a = 0; a < Joints.Count; a++)
+                {
+                    if (_struck[a] || !Joints[a].Enabled || Joints[a].Broken) continue;
+                    for (int b = 0; b < Joints.Count && !_struck[a]; b++)
+                        if (_struck[b] && Share(Joints[a], Joints[b])) _struck[a] = more = true;
+                }
+            }
+
+            bool Share(SceneJoint a, SceneJoint b)
+            {
+                bool Same(int p, int q) => p >= 0 && q >= 0 && !Bodies[p].IsStatic && SolverIndex(p) == SolverIndex(q);
+                return Same(a.ChildSlot, b.ChildSlot) || Same(a.ChildSlot, b.ParentSlot) || Same(a.ParentSlot, b.ChildSlot) || Same(a.ParentSlot, b.ParentSlot);
+            }
+        }
+
+        /// <summary>
+        /// A joint's row's work over the substep. Held, its force × how far it moved (a hold pulling a sagging
         /// body back up does the work of lifting it). Struck, its impulse over the mean of its speed as the substep started and
         /// as it ends: a joint starts or ends a substep moving only when something after the solve changed the bodies' speeds
         /// (a part bounced off the floor while its joint held it to another), and the joint stops it at once, an inelastic
         /// collision with no travel to measure it by; −½·P·(v₀ + v₁) is the energy it takes, as for a contact's impact.
         /// </summary>
-        private double HoldWork(ref Row r, double imp, double h)
-        {
-            double v0 = RowSpeed(ref r, true), v1 = RowSpeed(ref r, false);
-            return Math.Max(Math.Abs(v0), Math.Abs(v1)) > RestitutionThreshold ? imp * (v0 + v1) / 2 : imp * RowTravel(ref r) / h;
-        }
+        private double RowWork(ref Row r, double imp, double h) =>
+            _struck[r.Joint] ? imp * (RowSpeed(ref r, true) + RowSpeed(ref r, false)) / 2 : imp * RowTravel(ref r) / h;
 
         private Vec3 PointSpeed(ref PointRow pr, bool start)
         {
@@ -217,7 +261,7 @@ namespace RobotTwin.CoreSim.Mechanics
             return v;
         }
 
-        /// <summary>A joint's point block struck (see <see cref="HoldWork"/>): what it took as it stopped the two anchors' parting.</summary>
+        /// <summary>A joint's point block struck (see <see cref="RowWork"/>): what it took as it stopped the two anchors' parting.</summary>
         private void MeterPoints()
         {
             for (int t = 0; t < _pointCount; t++)
@@ -225,8 +269,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 ref var pr = ref _points[t];
                 var j = Joints[pr.Joint];
                 if (!j.Enabled || j.Broken || SameWeldGroup(j.ParentSlot, j.ChildSlot)) continue;
-                Vec3 v0 = PointSpeed(ref pr, true), v1 = PointSpeed(ref pr, false);
-                if (Math.Max(v0.Length, v1.Length) > RestitutionThreshold) j.HoldSince += j.PointImpulse.Dot(v0 + v1) / 2;
+                if (_struck[pr.Joint]) j.HoldSince += j.PointImpulse.Dot(PointSpeed(ref pr, true) + PointSpeed(ref pr, false)) / 2;
             }
         }
     }

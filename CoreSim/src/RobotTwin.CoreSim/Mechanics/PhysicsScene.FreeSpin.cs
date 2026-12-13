@@ -107,8 +107,15 @@ namespace RobotTwin.CoreSim.Mechanics
                 ref var b = ref _state[c.SB];
                 if (a.InvMass == 0 || b.InvMass == 0) continue;
                 var apart = (a.X + a.DX + c.RA - b.X - b.DX - c.RB) * 0.5;
+                if (apart.LengthSquared == 0) continue;
                 c.RA -= apart;
                 c.RB += apart;
+                // its bounce is of the approach this point had, and its masses are this point's: kept from the old one, a pair
+                // of magnets fluttering against each other at thousands of rad/s bounced off harder than it met
+                c.VnMet = c.Vn0 - (_spinGiven[c.SA] + _spinGiven[c.SB]).Cross(apart).Dot(c.N);
+                c.MassN = TangentMass(a.InvMass, a.InvI, c.RA, b.InvMass, b.InvI, c.RB, c.N, true);
+                c.MassT1 = TangentMass(a.InvMass, a.InvI, c.RA, b.InvMass, b.InvI, c.RB, c.T1, true);
+                c.MassT2 = TangentMass(a.InvMass, a.InvI, c.RA, b.InvMass, b.InvI, c.RB, c.T2, true);
             }
         }
 

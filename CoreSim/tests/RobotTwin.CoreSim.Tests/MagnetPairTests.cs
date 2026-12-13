@@ -146,7 +146,9 @@ namespace RobotTwin.CoreSim.Tests
             b.Parameters[WorldPhysics.MagnetKey] = "N42";
             var p = WorldPhysics.Build(w, new ApproximateGeometry(w, Lib).GeometryOf, null);
             double a0 = p.PoseOf(a.Id)!.Value.Position.X, b0 = p.PoseOf(b.Id)!.Value.Position.X;
-            for (int i = 0; i < 300; i++) p.Advance(1e-3, null);
+            // side by side they meet in three milliseconds; left there they roll over into a stack sooner or later, as disc
+            // magnets on a table do, so they are looked at while they lie side by side
+            for (int i = 0; i < (flipped ? 20 : 300); i++) p.Advance(1e-3, null);
             double a1 = p.PoseOf(a.Id)!.Value.Position.X, b1 = p.PoseOf(b.Id)!.Value.Position.X;
             _out.WriteLine($"{(flipped ? "opposed" : "parallel")}: a {a0 * 1000:F2} → {a1 * 1000:F2} mm, b {b0 * 1000:F2} → {b1 * 1000:F2} mm");
             if (flipped) Assert.True(b1 - a1 < b0 - a0 - 0.002, "opposed side by side, they come together");

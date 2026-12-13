@@ -314,19 +314,9 @@ namespace RobotTwin.CoreSim.Sandbox
                     if (!m.Permanent || Frame(m) is not { } f) continue;
                     if ((f.Centre - c.Centre).Length > 10 * (c.Radius + c.Half + m.FieldRadius + m.FieldHalf)) continue;
                     var (force, torque) = MagnetPush(m, f.Centre, f.Axis, q => MagneticField.Solenoid(c.Centre, c.Axis, c.Radius, c.Half, sheet, q));
-                    var body = m.Item.Body;
-                    if (!body.IsStatic)
-                    {
-                        body.AddForce(force);
-                        body.AddTorque(torque);
-                    }
-
                     var coil = c.Item.Body;
-                    if (!coil.IsStatic)
-                    {
-                        coil.AddForce(-force);
-                        coil.AddTorque(-torque - (f.Centre - coil.Position).Cross(force));
-                    }
+                    Scene.PushAtOnce(m.Item.Body, force, torque, "indüksiyon");   // [cift-itis]
+                    Scene.PushAtOnce(coil, -force, -torque - (f.Centre - coil.Position).Cross(force), "indüksiyon");
                 }
             }
         }
@@ -441,7 +431,12 @@ namespace RobotTwin.CoreSim.Sandbox
                     double gravity = Scene.Gravity.Dot(ta);
                     double applied = (force - a * body.Mass * gravity) / (1 + a);
                     if (!body.IsStatic) body.AddForce(ta * applied);
-                    if (!t.Item.Body.IsStatic) t.Item.Body.AddForce(ta * -applied);
+                    if (!t.Item.Body.IsStatic)
+                    {
+                        t.Item.Body.AddForce(ta * -applied);
+                        if (!body.IsStatic) t.Item.Body.AddTorque((t.Item.Body.Position - body.Position).Cross(ta * applied));   // [cift-moment] the magnet off its axis
+                    }
+
                     t.LastForce += applied;
                     Act(m.Item.Object.Id, t.Item.Object.Id, InteractionKind.Magnet, PhysicsOperator.Induction, Math.Abs(applied));   // [cizge-eksik] its eddy brake
                 }

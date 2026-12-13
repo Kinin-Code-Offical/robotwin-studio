@@ -241,7 +241,8 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             foreach (var (site, from, b, f, t) in _pushes)
             {
-                Energy.Book(from, EnergyAccount.Mechanical, f.Dot(b.ForceTravel) + t.Dot(b.ForceTurn), site);
+                // [cift-itis] a pair's push is given at the step's start: what that did more is in the same booking
+                Energy.Book(from, EnergyAccount.Mechanical, f.Dot(b.ForceTravel) + t.Dot(b.ForceTurn) + Scene.TakePairWork(site), site);
                 if (!b.IsStatic) BookMomentum(site, b, f, t);   // [enerji-momentum] the same push's impulse, by its site
             }
             _pushes.Clear();

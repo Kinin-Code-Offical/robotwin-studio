@@ -503,6 +503,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public double Pn, Pt1, Pt2, Pr1, Pr2, MaxPn;
             public int Film;   // [f-sikisma-filmi] its patch's squeeze film, from 1 (on the patch's first contact)
             public double Mu, E, Crr, RollR, Stiff, Vn0;
+            public double VnMet;   // [acisal-momentum] the approach its bounce is of: at the point it has after the positions
             public double Wet;   // [f-islak-surtunme] its friction's wet share of the dry
             public Vec3 Dv0, Dw0;   // [contact-heat] the contact point's relative velocity and spin as the solve starts
             public Vec3 Dvb, Dwb;   // [contact-heat] and before the substep's forces (a resting contact's are nought)
@@ -831,6 +832,7 @@ namespace RobotTwin.CoreSim.Mechanics
             n = CcdSubsteps(dt, n); // [phys] more substeps for fast thin bodies
             double h = dt / n;
             _h = h;
+            _pairStep = dt;   // [cift-itis]
             int count = Bodies.Count;
             EnsureBodyArrays(count);
             for (int i = 0; i < count; i++)
@@ -907,6 +909,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             WeldReactions(dt);   // [weld] loads of the welds inside the groups, by inverse dynamics
 
+            _pairPushes.Clear();   // [cift-itis]
             foreach (var b in Bodies)
             {
                 b.ExternalForce = Vec3.Zero;
@@ -968,6 +971,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             MeterBegin(count);   // [cf-enerji-defteri] the work of what pushes the bodies (Mechanics/PhysicsScene.Energy.cs)
+            if (_pairPushes.Count > 0) SharePairPushes(h);   // [cift-itis] Mechanics/PhysicsScene.PairPushes.cs
             foreach (var w in Wheels)
                 if (w.Body != null && !w.Detached)
                 {
@@ -1176,6 +1180,7 @@ namespace RobotTwin.CoreSim.Mechanics
             IntegrateWeldPositions(h);   // [weld]
             TurnRotorSpins(h);   // [rotor-girdap] a fast rotor's spin turned with its frame
             MeterForces(count, h);   // [cf-enerji-defteri] the work of what pushed the bodies: force × how far they went
+            if (_pairPushes.Count > 0) MeterPairPushes();   // [cift-itis]
             PhaseTimes.Integrate += Lap();
 
             TurnJointArms();   // [solver] the relaxation solves where the anchors are now
@@ -2163,7 +2168,10 @@ namespace RobotTwin.CoreSim.Mechanics
             c.Mu = props.FrictionAt((dv0 - n * dv0.Dot(n)).Length, StickVelocity);
             c.Wet = props.WetFactor;   // [f-islak-surtunme]
             c.E = props.Restitution;
-            c.Vn0 = vn;
+            // [cift-itis] what a strong push (a magnet's tens of newtons on a gram) gave in this very substep is no approach to
+            // bounce from: two magnets held together were struck anew, and bounced, every substep
+            double vnBefore = dv0.Dot(n);
+            c.Vn0 = c.VnMet = vn < vnBefore - 2 * Gravity.Length * h - 1e-3 ? vnBefore : vn;
             c.Dv0 = dv;
             c.Dw0 = sa.W - (b >= 0 ? _state[b].W : Vec3.Zero);
             c.Dvb = dv0;
@@ -2468,10 +2476,10 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 ref var c = ref _contacts[i];
-                if (c.E <= 0 || c.Vn0 > -RestitutionThreshold || c.MaxPn == 0) continue;
+                if (c.E <= 0 || c.VnMet > -RestitutionThreshold || c.MaxPn == 0) continue;
                 var dv = RelativeVelocity(c);
                 double vn = dv.Dot(c.N);
-                double lambda = -c.MassN * (vn + c.E * c.Vn0);
+                double lambda = -c.MassN * (vn + c.E * c.VnMet);
                 double pn = Math.Max(c.Pn + lambda, 0);
                 lambda = pn - c.Pn;
                 c.Pn = pn;
@@ -3223,6 +3231,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 j.SpringTorque = 0;
             }
 
+            FindStruck();
             for (int i = 0; i < _rowCount; i++)
             {
                 ref var r = ref _rows[i];
@@ -3238,11 +3247,12 @@ namespace RobotTwin.CoreSim.Mechanics
                 // [cf-enerji-defteri] a drive's work and a friction row's heat: its force over the substep × how far the joint
                 // moved in it (the rows' impulses inside a Gauss–Seidel solve push against each other, so theirs summed pass
                 // by pass are not what the joint did)
-                if (IsDriveSlot(r.Slot)) j.WorkSince += imp * RowTravel(ref r) / h;
-                else if (r.Slot == RoleFriction) j.FrictionSince -= imp * RowTravel(ref r) / h;
-                else if (r.Slot == RoleSpring) j.SpringSince += imp * RowTravel(ref r) / h;
-                else if (IsLimitSlot(r.Slot)) j.LimitSince += HoldWork(ref r, imp, h);
-                else j.HoldSince += HoldWork(ref r, imp, h);
+                double work = imp == 0 ? 0 : RowWork(ref r, imp, h);
+                if (IsDriveSlot(r.Slot)) j.WorkSince += work;
+                else if (r.Slot == RoleFriction) j.FrictionSince -= work;
+                else if (r.Slot == RoleSpring) j.SpringSince += work;
+                else if (IsLimitSlot(r.Slot)) j.LimitSince += work;
+                else j.HoldSince += work;
                 if (r.Slot == RoleDrive) j.SubDrive = imp;
                 if (r.Slot == RoleSpring) j.SpringTorque = imp / h;   // [spring]
                 if (r.Angular) j.SubTorque += r.AC * imp;
