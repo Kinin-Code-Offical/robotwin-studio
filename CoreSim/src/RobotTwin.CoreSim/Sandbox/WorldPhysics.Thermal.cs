@@ -94,6 +94,9 @@ namespace RobotTwin.CoreSim.Sandbox
             /// <summary>[d4-11] Radiation between two parts (rebuilt each step), not a joint's or a fastener's path.</summary>
             public bool Radiation;
 
+            /// <summary>[perf] A radiation link's share of its pair's exchange, and the pair's A·F: its conductance each step is g·Share/Af.</summary>
+            public double Share, Af;
+
             /// <summary>[e-render-fizik] The cells of a field part it conducts through (at the joint's anchor); −1 for the whole part.</summary>
             public int CellA = -1, CellB = -1;
         }
