@@ -1625,7 +1625,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (sep < margin)
                     {
                         var na = qa.Rotate(nl);
-                        AddContact(a, b, xb - na * sb.Radius, -na, sep, 0, props, sb.Radius, h);
+                        AddContact(a, b, xb - na * sb.Radius, -na, sep, 0, props, sb.Radius, h, onB: true);
                     }
                 }
 
@@ -1700,6 +1700,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
             }
 
+            double bestB = best, bestA = double.NegativeInfinity;
+            Vec3 nB = n, nA = n;
             // A's faces: axis from B to A along −n_A (a small bias keeps B's faces on ties, e.g. resting on a static body).
             for (int f = 0; f < npa; f++)
             {
@@ -1709,6 +1711,12 @@ namespace RobotTwin.CoreSim.Mechanics
                 for (int i = 0; i < nvb; i++) min = Math.Min(min, nf.Dot(nw.Vb[i]));
                 double sep = min - nw.Oa[f];
                 if (sep > margin) return;
+                if (sep > bestA)
+                {
+                    bestA = sep;
+                    nA = -nf;
+                }
+
                 if (sep > best + 1e-5)
                 {
                     best = sep;
@@ -1721,6 +1729,9 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 bool edges = BoxEdges(a, b, sa, A, sb, B, margin, best, in props, h, out bool apart);
                 if (edges || apart) return;
+                // [simetri] a corner edge square on a corner edge, one box the other's mirror image: each one's face is as good a
+                // normal as the other's, and either alone sent them off askew; between the two they part as they met
+                if (Math.Abs(bestA - bestB) < 1e-9 && nA.Dot(nB) < 0.9999 && nA.Dot(nB) > 0 && BoxCorners(a, b, nva, nvb, (nA + nB).Normalized(), margin, in props, h)) return;
             }
 
             double supB = double.NegativeInfinity, supA = double.PositiveInfinity;
@@ -1752,13 +1763,61 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
                 }
 
-                if (!duplicate) AddContact(a, b, u, n, s, (1 << 12) + i, props, 0, h);
+                if (!duplicate) AddContact(a, b, u, n, s, (1 << 12) + i, props, 0, h, onB: true);
             }
 
             // [kutu-kirpma] two faces crossing like a plus sign (a door's tall narrow edge into a wide short stop, a Jenga
             // block across the one below) overlap in the middle of both: no corner of either is inside the other, so the
             // corners above made no contact and the bodies went through each other
             if (nw.Count == first && sa.Kind == ShapeKind.Box && sb.Kind == ShapeKind.Box) BoxFaces(a, b, sa, A, sb, B, n, margin, in props, h);
+        }
+
+        /// <summary>
+        /// Two boxes' contact where their furthest corners along <paramref name="n"/> (from b to a) meet: each corner of one's
+        /// foremost edge that faces the other's, halfway across the gap. False when none does (the edges pass each other).
+        /// </summary>
+        private bool BoxCorners(int a, int b, int nva, int nvb, Vec3 n, double margin, in ContactProperties props, double h)
+        {
+            var nw = Narrow;
+            double front = double.PositiveInfinity, back = double.NegativeInfinity;
+            for (int i = 0; i < nva; i++) front = Math.Min(front, n.Dot(nw.Va[i]));
+            for (int i = 0; i < nvb; i++) back = Math.Max(back, n.Dot(nw.Vb[i]));
+            double gap = front - back;
+            if (gap >= margin) return true;   // apart this way
+            const double level = 1e-7, aside = 5e-4;
+            int first = nw.Count;
+            // a corner against the other's foremost corners: on one of them, or between two
+            bool Faces(Vec3 p, Vec3[] v, int count, double at)
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    if (Math.Abs(n.Dot(v[i]) - at) > level) continue;
+                    for (int k = i; k < count; k++)
+                    {
+                        if (Math.Abs(n.Dot(v[k]) - at) > level) continue;
+                        var d = v[k] - v[i];
+                        double l2 = d.LengthSquared, t = l2 > 0 ? Math.Max(0, Math.Min(1, (p - v[i]).Dot(d) / l2)) : 0;
+                        var off = p - (v[i] + d * t);
+                        if ((off - n * n.Dot(off)).LengthSquared < aside * aside) return true;
+                    }
+                }
+
+                return false;
+            }
+
+            for (int i = 0; i < nva; i++)
+                if (Math.Abs(n.Dot(nw.Va[i]) - front) <= level && Faces(nw.Va[i], nw.Vb, nvb, back)) AddContact(a, b, nw.Va[i], n, gap, i, props, 0, h);
+            int fromA = nw.Count;
+            for (int i = 0; i < nvb; i++)
+            {
+                if (Math.Abs(n.Dot(nw.Vb[i]) - back) > level || !Faces(nw.Vb[i], nw.Va, nva, front)) continue;
+                var at = nw.Vb[i] + n * (0.5 * gap);
+                bool met = false;
+                for (int c = first; c < fromA && !met; c++) met = (_state[nw.Contacts[c].SA].X + nw.Contacts[c].RA - at).LengthSquared < 1e-6;
+                if (!met) AddContact(a, b, nw.Vb[i], n, gap, (1 << 12) + i, props, 0, h, onB: true);
+            }
+
+            return nw.Count > first;
         }
 
         /// <summary>
@@ -1828,7 +1887,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int i = 0; i < count; i++)
             {
                 double sep = outward.Dot(poly[i] - faceR);
-                if (sep < margin) AddContact(a, b, poly[i], n, sep, (1 << 10) + i, props, 0, h);
+                if (sep < margin) AddContact(a, b, poly[i], n, sep, (1 << 10) + i, props, 0, h, onB: !refB);
             }
         }
 
@@ -2013,7 +2072,7 @@ namespace RobotTwin.CoreSim.Mechanics
                         continue;
                     }
 
-                    if (flip) AddContact(k, i, p, -n, d, featureBase + c, props, 0, h);
+                    if (flip) AddContact(k, i, p, -n, d, featureBase + c, props, 0, h, onB: true);
                     else AddContact(i, k, p, n, d, featureBase + c, props, 0, h);
                 }
 
@@ -2035,13 +2094,20 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (!sk.SignedDistance(local, margin, out double d, out var nl)) continue;
                     if (d >= margin) continue;
                     var n = qk.Rotate(nl);
-                    if (flip) AddContact(k, i, p, -n, d, featureBase + c, props, 0, h);
+                    if (flip) AddContact(k, i, p, -n, d, featureBase + c, props, 0, h, onB: true);
                     else AddContact(i, k, p, n, d, featureBase + c, props, 0, h);
                 }
             }
         }
 
-        private void AddContact(int a, int b, Vec3 p, Vec3 n, double sep, int feature, in ContactProperties props, double rollRadius, double h)
+        /// <summary>
+        /// A contact of body <paramref name="a"/> on <paramref name="b"/> (−1: the ground) at <paramref name="p"/>, a point of a's
+        /// surface (of b's when <paramref name="onB"/>), along <paramref name="n"/> (from b to a), <paramref name="sep"/> apart.
+        /// Between two moving bodies it is put halfway across the gap: they are met a substep ahead, up to a substep's travel
+        /// apart, and a point on one's surface stood that much further from the other's centre. Two like balls rolling at each
+        /// other then rubbed (their surfaces move alike where they meet, but not a gap away) and parted 4 % unlike.
+        /// </summary>
+        private void AddContact(int a, int b, Vec3 p, Vec3 n, double sep, int feature, in ContactProperties props, double rollRadius, double h, bool onB = false)
         {
             var nw = Narrow;
             if (nw.Count == nw.Contacts.Length) Array.Resize(ref nw.Contacts, nw.Contacts.Length * 2);
@@ -2054,6 +2120,7 @@ namespace RobotTwin.CoreSim.Mechanics
             c.SA = a;
             c.SB = b;
             ref var sa = ref _state[a];
+            if (b >= 0 && sa.InvMass > 0 && _state[b].InvMass > 0) p += n * (onB ? 0.5 * sep : -0.5 * sep);   // [simetri]
             c.N = n;
             c.Sep = sep;
             c.RA = p - sa.X;
