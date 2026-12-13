@@ -210,7 +210,9 @@ A part in a printed material (PLA, PETG, ABS, nylon) has a **3D printing** secti
   - **Acceleration** (g): pulls the whole part along the direction in proportion to its mass, as gravity does (a 5 g drop, a landing).
   - **Centrifugal** (rpm): the part turns steadily about the axis through **Position**; every point is pulled outwards by ρ·ω²·r (a propeller, a fan blade, a flywheel).
 
-  The crack kind takes forces and pressures only; the topology kind takes every load but acceleration and centrifugal.
+  - **From simulation**: the contact, joint, weld and rope forces the part carried in a run of a world. A run rendered in the world's **Render** window with the part's **Stress** on keeps that part's loads; in the part's analysis **+ Load ▸ From simulation** lists the runs of a part of this shape. The loads come with their twelve hardest moments; each is solved and the one with the highest stress is shown, and the **Moment** list picks one. The part's weight and acceleration come too, so the loads balance: no fixture is needed, the part's own inertia holds it. A part that stood fixed in the world needs the face it is held by.
+
+  The crack kind takes forces and pressures only; the topology kind takes every load but acceleration, centrifugal and a simulation's.
 
   **Load cases** (in a static analysis) tell the loads apart by name: each load's **Load case** field takes a name (dead, live, wind). **+ Combination** adds the cases up with their factors (1.35·dead + 1.5·live); with no combination each case is solved on its own. The mesh is made once and all of them are solved on it, and the combination with the highest stress is shown by itself; the table gives every one's stress and safety, and the **Combination** list shows one of them on the part.
 

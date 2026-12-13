@@ -12542,7 +12542,20 @@
   "Bir yükün bazı yüzeyleri sabit: onlara düşen payı doğrudan mesnede gider.": "Some of a load's faces are fixed: their share of it goes straight into the fixture.",
   "Bir esnek mesnet sabit yüzeylerde: etkisi yok.": "An elastic support is on fixed faces: it has no effect.",
   "Bir yüze iki ayrı sıcaklık verilmiş.": "A face is given two temperatures.",
-  "Bir yüzde iki basınç var: toplanırlar.": "A face has two pressures: they add up."
+  "Bir yüzde iki basınç var: toplanırlar.": "A face has two pressures: they add up.",
+  "Simülasyondan": "From simulation",
+  "Kayıtlı yük yok": "No recorded loads",
+  "An": "Moment",
+  "yükün anı": "load's moment",
+  "simülasyondan yük": "load from simulation",
+  "Parça dünyada sabit duruyordu: tutulduğu yüzeyi seçin.": "The part stood fixed in the world: select the face it is held by.",
+  "Çalışmada simülasyondan gelen tek bir yük olabilir.": "A study can have one load from a simulation.",
+  "Serbest parça yalnız statik (küçük yer değiştirme) analizde: başka analiz için bir yüzeyi sabitleyin.": "A free part only in a static (small displacement) analysis: fix a face for another analysis.",
+  "Simülasyonun birden çok anı yalnız statik (küçük yer değiştirme) analizde.": "Several moments of a simulation only in a static (small displacement) analysis.",
+  "Simülasyondaki temaslar parçanın dışında kalıyor: parça o koşudan sonra değişmiş olabilir.": "The simulation's contacts lie off the part: the part may have changed since that run.",
+  "Simülasyondan gelen bir yük parçanın yüzeyine oturmadı.": "A load from the simulation found no place on the part's surface.",
+  "Simülasyondan gelen yükte hiç an yok.": "The load from the simulation has no moment in it.",
+  "Parçayı bir sabitleme değil kendi ataleti tutar: simülasyondaki yükler ağırlığı ve ivmesiyle dengelenir.": "The part is held by its own inertia, not by a fixture: the simulation's loads balance with its weight and its acceleration."
  },
  "patterns": {
     "İp · {…} makara →": "Rope · {0} round →",
@@ -16800,6 +16813,7 @@
   "Ağ parçanın hacminin %{…}'ini kaplıyor: eleman boyunu küçültün.": "The mesh fills {0} % of the part's volume: make the element size smaller.",
   "Nokta yükünün yarıçapı bir eleman boyuna büyütüldü: {…} mm.": "The point load's radius was made one element wide: {0} mm.",
   "Zaman tablolu yük: en büyük yer değiştirme {…} ms'de, yükler tam değerinde dururkenkinin {…} katı.": "Load along a time table: the largest displacement is at {0} ms, {1} times that of the loads held at their full value.",
-  "Parça {…} ekseni çevresinde serbestçe döner: sabitlemeler dönmeyi de tutmalı.": "The part turns freely about the {0} axis: the fixtures must hold its turn too."
+  "Parça {…} ekseni çevresinde serbestçe döner: sabitlemeler dönmeyi de tutmalı.": "The part turns freely about the {0} axis: the fixtures must hold its turn too.",
+  "Simülasyondaki yükler parçanın ivmesiyle %{…} tutmuyor: kalanı bütün parçaya yayıldı.": "The simulation's loads are {0} % off the part's acceleration: what is left was spread over the whole part."
  }
 }

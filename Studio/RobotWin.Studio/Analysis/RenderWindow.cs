@@ -1023,6 +1023,7 @@ namespace RobotWin.Studio.Analysis
         {
             if (!_switchingSlot) AddSlot(r);   // [r-yuvalar] every result in its own slot (Analysis/RenderWindow.Slots.cs)
             _result = r;
+            RecordedLoads.Keep(r, _world, _geometry);   // [fem-yukler] for the parts' strength studies
             BuildAnalysisTree();   // [analiz-calisma-alani] the results' rows
             RebindPins();   // [r-deger] the pins stay; those on a stress mesh find the same part's mesh in this result
             ShowReports(r);   // [r-cesit] the reports' tabs (Analysis/RenderWindow.Reports.cs)

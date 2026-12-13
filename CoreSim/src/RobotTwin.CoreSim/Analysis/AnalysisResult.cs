@@ -119,9 +119,18 @@ namespace RobotTwin.CoreSim.Analysis
         public Vec3 Gravity { get; set; }
         public Vec3 Omega { get; set; }
         public Vec3 Acceleration { get; set; }
+
+        /// <summary>[fem-yukler] How fast its spin changes (rad/s², body frame); zero in a file written before it was kept.</summary>
+        public Vec3 AngularAcceleration { get; set; }
+
+        /// <summary>[fem-yukler] The body's mass then (kg; 0 in an older file) and whether it stood fixed in the world.</summary>
+        public double Mass { get; set; }
+
+        public bool Fixed { get; set; }
+
         public List<(Vec3 Point, Vec3 Force, byte Kind)> Loads { get; } = new List<(Vec3, Vec3, byte)>();
 
-        public const byte KindContact = 0, KindJoint = 1, KindJointTorque = 2;
+        public const byte KindContact = 0, KindJoint = 1, KindJointTorque = 2, KindRope = 3;
 
         public double Magnitude
         {
@@ -1402,11 +1411,21 @@ namespace RobotTwin.CoreSim.Analysis
                     }
                 }
             }
+
+            // [fem-yukler] after them, so an older reader stops before it: each sample's angular acceleration and mass, in the same order
+            foreach (var kv in Loads.OrderBy(k => k.Key, StringComparer.Ordinal))
+                foreach (var l in kv.Value)
+                {
+                    W(w, l.AngularAcceleration);
+                    w.Write(l.Mass);
+                    w.Write(l.Fixed);
+                }
         }
 
         private void ReadLoads(BinaryReader r)
         {
             int n = r.ReadInt32();
+            var read = new List<List<LoadSample>>();
             for (int i = 0; i < n; i++)
             {
                 string key = r.ReadString();
@@ -1421,7 +1440,12 @@ namespace RobotTwin.CoreSim.Analysis
                 }
 
                 Loads[key] = list;
+                read.Add(list);
             }
+
+            if (r.BaseStream.Position >= r.BaseStream.Length) return;   // an older file ends here
+            foreach (var list in read)
+                foreach (var l in list) (l.AngularAcceleration, l.Mass, l.Fixed) = (V(r), r.ReadDouble(), r.ReadBoolean());
         }
 
         private static void WriteStress(Stream s, StressResult x)

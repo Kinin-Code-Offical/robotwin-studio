@@ -639,7 +639,13 @@ Faces are indices as `model.get` counts them or a side of the part (`"-x"` … `
 
 | Method | Params | Result |
 |---|---|---|
-| `part.stress` | `object?`, `fixed?`, `fixtures?` [{`faces`, `axes`=xyz}], `supports?` [{`faces`, `stiffness` N/mm³, `axis?`}], `loads`, `gravity?`=false, `gravity_case?`, `combinations?` [{`name?`, `factors` {case: factor}}], `material?`, `element_size?` mm, `large_displacement?`=false, `limits?`=false, `probe?` mm, `field?`=`stress` \| `displacement` | `max_stress`, `stress_p98`, `yield` MPa, `safety_factor`, `max_displacement` mm, `worst` mm, `applied` [{`kind`, `force` N, `moment` N·m about the part's origin, `nodes`}] (the totals of the nodal forces each load became), `mesh`, `probe` {`point`, `displacement`, `stress`}, `cases` [{`name`, `max_stress`, `stress_p98`, `safety_factor`, `max_displacement`, `worst`}] and `worst_case` with load cases, `notes`, `field` {`nodes`, `values`} |
+| `part.stress` | `object?`, `fixed?`, `fixtures?` [{`faces`, `axes`=xyz}], `supports?` [{`faces`, `stiffness` N/mm³, `axis?`}], `loads`, `gravity?`=false, `gravity_case?`, `combinations?` [{`name?`, `factors` {case: factor}}], `material?`, `element_size?` mm, `large_displacement?`=false, `limits?`=false, `probe?` mm, `field?`=`stress` \| `displacement` | `max_stress`, `stress_p98`, `yield` MPa, `safety_factor`, `max_displacement` mm, `worst` mm, `applied` [{`kind`, `force` N, `moment` N·m about the part's origin, `nodes`, `unbalanced?`}] (the totals of the nodal forces each load became), `mesh`, `probe` {`point`, `displacement`, `stress`}, `cases` [{`name`, `max_stress`, `stress_p98`, `safety_factor`, `max_displacement`, `worst`}] and `worst_case` with load cases, `notes`, `field` {`nodes`, `values`} |
+
+`{kind: world, object, time? | from?, to?, moments?=12}` takes the loads the part carried in the last `analysis.run` (one that
+recorded them: `stress: [id]`): its contacts, joints, welds and ropes, its weight and its inertia, at one moment or at several, half
+of them where the loads are largest. They balance, so nothing has to be fixed; `applied[].unbalanced` is the share they miss by
+(the air, a magnet, a liquid; a knock's contacts are the last sub-step's). Several moments are solved one by one: `cases` gives each
+one's `time` and the answer is the worst one's. The draft has to be the part the world has (the same size, the same axes).
 
 A load with a `case` (a name) belongs to that load case. With more than one case, or with `combinations`, each combination (none
 given: each case on its own) is solved and the answer is the worst one's, the one with the highest stress; `cases` lists them all.

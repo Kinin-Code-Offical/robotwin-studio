@@ -79,6 +79,33 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             return patch;
         }
 
+        /// <summary>
+        /// [fem-yukler] A force and a moment at a place on (or in) the part, over the surface within <paramref name="radius"/> of
+        /// it, its weight falling to the edge; a place off the surface reaches farther by as much. The nodal forces sum to the
+        /// force and their moment is the load's about its own place. A patch too narrow for the moment grows until it carries it.
+        /// </summary>
+        public static bool Round(TetMesh mesh, Vec3 place, double radius, double[] f, Vec3 force, Vec3 moment)
+        {
+            double h = mesh.ElementSize, off = double.MaxValue;
+            foreach (int n in mesh.SurfaceNodes) off = Math.Min(off, (mesh.Nodes[n] - place).Length);
+            double reach = Math.Max(radius, h) + (off < double.MaxValue ? off : 0);
+            for (int t = 0; t < 6; t++, reach *= 1.5)
+            {
+                var near = mesh.Surface.Where(s => ((mesh.Nodes[s[0]] + mesh.Nodes[s[1]] + mesh.Nodes[s[2]]) * (1.0 / 3) - place).Length < reach + h);
+                var patch = Patch(mesh, near, (p, _) =>
+                {
+                    double d = (p - place).Length / reach;
+                    return d < 1 ? 1 - d * d : 0;
+                });
+                var put = new double[f.Length];
+                if (patch.Count == 0 || !patch.Spread(put, force, moment, place)) continue;
+                for (int i = 0; i < f.Length; i++) f[i] += put[i];
+                return true;
+            }
+
+            return false;
+        }
+
         /// <summary>[fem-yukler] Places on the surface with their weights (m²) and the mesh nodes that carry each one.</summary>
         public sealed class SurfacePatch
         {

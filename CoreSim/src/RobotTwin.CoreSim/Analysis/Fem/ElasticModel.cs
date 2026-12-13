@@ -63,6 +63,12 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// <summary>[fem-yukler] The part turning about axes of its own frame, held by its supports (<see cref="ElasticModel.AddSpin"/>).</summary>
         public List<SpinLoad> Spins { get; } = new List<SpinLoad>();
 
+        /// <summary>[fem-yukler] The part's spin changing (rad/s², the part's frame): the body force −ρ·α × r about its centre of mass that answers it.</summary>
+        public Vec3 AngularAcceleration { get; set; }
+
+        /// <summary>[fem-yukler] This load at each of several moments, when it has them (loads from a simulation); itself is the first one's.</summary>
+        internal List<FemLoadCase> Moments { get; } = new List<FemLoadCase>();
+
         /// <summary>
         /// Inertia relief: the part is free; the rigid-body acceleration that balances every applied
         /// load is applied as a d'Alembert body force and a statically determinate 3-2-1 support removes
@@ -81,6 +87,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             foreach (var j in other.Joints) Joints.Add(new JointLoad(j.Point, j.Force * factor, j.Moment * factor));
             foreach (var s in other.Spins) Spins.Add(new SpinLoad(s.Omega, s.Point, s.Factor * factor));
             Gravity += other.Gravity * factor;
+            AngularAcceleration += other.AngularAcceleration * factor;
         }
     }
 
@@ -667,6 +674,21 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 sumF += push;
                 sumM -= spin.Omega.Cross(InertiaTimes(spin.Omega)) * spin.Factor;
                 totalLoad += size;
+            }
+
+            if (lc.AngularAcceleration.LengthSquared > 0)
+            {
+                var turn = lc.AngularAcceleration;
+                for (int n = 0; n < _nodeMoment!.Length; n++)
+                {
+                    var fn = turn.Cross(_nodeMoment[n]);
+                    f[3 * n] -= fn.X;
+                    f[3 * n + 1] -= fn.Y;
+                    f[3 * n + 2] -= fn.Z;
+                    totalLoad += fn.Length;
+                }
+
+                sumM -= InertiaTimes(turn);
             }
 
             AddBodyAcceleration(f, lc.Gravity);

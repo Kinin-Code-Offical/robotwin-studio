@@ -25,7 +25,7 @@ namespace RobotWin.Studio.Pages
         private static string LoadName(string kind) => kind switch
         {
             StudyLoad.Pressure => "Basınç", StudyLoad.Torque => "Tork", StudyLoad.Remote => "Uzak yük", StudyLoad.Point => "Nokta yükü", StudyLoad.Bearing => "Yatak yükü",
-            StudyLoad.Acceleration => "İvme", StudyLoad.Spin => "Merkezkaç", _ => "Kuvvet"
+            StudyLoad.Acceleration => "İvme", StudyLoad.Spin => "Merkezkaç", StudyLoad.World => "Simülasyon", _ => "Kuvvet"
         };
 
         /// <summary>The size's label and what one of its unit is in the study's own.</summary>
@@ -45,6 +45,12 @@ namespace RobotWin.Studio.Pages
                 int k = i;
                 var l = s.Loads[i];
                 var row = new StackPanel { Margin = new Thickness(0, 0, 0, 6) };
+                if (l.FromWorld is { } world)
+                {
+                    WorldRows(s, world, k);
+                    continue;
+                }
+
                 string title = l.Faces.Count > 0 ? Lang.T($"{Lang.T(LoadName(l.Kind))} · {l.Faces.Count} yüz") : Lang.T(LoadName(l.Kind));
                 row.Children.Add(ItemRow(title, () =>
                 {
@@ -65,6 +71,42 @@ namespace RobotWin.Studio.Pages
                 if (s.Kind == PartStudy.Transient) HistoryRows(row, l, k);
                 _study.Children.Add(row);
             }
+        }
+
+        /// <summary>[fem-yukler] A load taken from a simulation: the part it was recorded on and which of its moments are studied.</summary>
+        private void WorldRows(PartStudy s, StudyWorldLoad world, int k)
+        {
+            var row = new StackPanel { Margin = new Thickness(0, 0, 0, 6) };
+            row.Children.Add(ItemRow(Lang.T(LoadName(StudyLoad.World)) + " · " + world.Name, () => StudyEdit("yük kaldırıldı", st => st.Loads.RemoveAt(k)), null));
+            string Moment(int i) => i < 0 ? Lang.T($"Tümü ({world.Moments.Count})") : $"{world.Moments[i].Time:0.###} s · {world.Moments[i].Total:0.#} N";
+            if (world.Moments.Count > 1)
+                row.Children.Add(Row(Lang.T("An"), Combo(Enumerable.Range(-1, world.Moments.Count + 1), world.Only ?? -1, i => StudyEdit("yükün anı", st => st.Loads[k].FromWorld!.Only = i < 0 ? null : i), Moment), 150));
+            else row.Children.Add(Pcb.PcbForms.Caption(Moment(0), 2));
+            if (s.LoadCases) row.Children.Add(Row(Lang.T("Yük durumu"), Text(s.Loads[k].Case, v => StudyEdit("yük durumu", st => st.Loads[k].Case = CaseName(v))), 110));
+            _study.Children.Add(row);
+        }
+
+        /// <summary>[fem-yukler] The menu's "From simulation": the renders' recorded loads on a part of this one's shape, at their hardest moments.</summary>
+        private MenuItem WorldLoadMenu(ModelObject o, PartStudy s)
+        {
+            var sub = new MenuItem { Header = Lang.T("Simülasyondan") };
+            var found = RobotWin.Studio.Analysis.RecordedLoads.For(_ed.Doc.WorldMesh(o));
+            foreach (var (entry, origin) in found)
+            {
+                string name = entry.Name + " · " + (entry.Run.WorldTitle.Length > 0 ? entry.Run.WorldTitle + " · " : string.Empty) + $"{entry.To - entry.From:0.##} s";
+                sub.Items.Add(Item(name, null, () => AddWorldLoad(o, entry, origin)));
+            }
+
+            if (found.Count == 0) sub.Items.Add(Item(Lang.T("Kayıtlı yük yok"), null, () => { }, false));
+            sub.IsEnabled = s.Moments.Count == 0;
+            return sub;
+        }
+
+        private void AddWorldLoad(ModelObject o, RobotWin.Studio.Analysis.RecordedLoads.Entry entry, Vec3 origin)
+        {
+            if (StudyWorldLoad.Of(entry.Run, entry.ObjectId, origin) is not { } load) return;
+            load.FromWorld = load.FromWorld!.InOwnAxes(_ed.Doc, o);
+            StudyEdit("simülasyondan yük", st => st.Loads.Add(load));
         }
 
         private static string CaseName(string typed) => typed.Trim() is { Length: > 0 } name ? name : "1";
@@ -210,7 +252,7 @@ namespace RobotWin.Studio.Pages
         private void CaseResults(PartStudyResult r)
         {
             if (r.Cases.Count == 0) return;
-            _study.Children.Add(Row(Lang.T("Kombinasyon"), Combo(Enumerable.Range(0, r.Cases.Count), r.ShownCase, i =>
+            _study.Children.Add(Row(Lang.T(double.IsNaN(r.Cases[0].Time) ? "Kombinasyon" : "An"), Combo(Enumerable.Range(0, r.Cases.Count), r.ShownCase, i =>
             {
                 r.Show(i);
                 ShowResult();
@@ -309,6 +351,7 @@ namespace RobotWin.Studio.Pages
             if (s.Kind != PartStudy.Crack)
             {
                 menu.Items.Add(new Separator());
+                if (s.Kind != PartStudy.Topology) menu.Items.Add(WorldLoadMenu(o, s));
                 menu.Items.Add(Item("Sıcaklık", null, () =>
                 {
                     if (FacesForLoad() is { } faces) StudyEdit("sıcaklık", st => st.Temperatures.Add(new StudyTemperature { Faces = faces }));

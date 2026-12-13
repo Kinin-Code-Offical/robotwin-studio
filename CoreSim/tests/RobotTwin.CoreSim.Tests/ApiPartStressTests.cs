@@ -3,6 +3,7 @@ using System.Linq;
 using System.Text.Json.Nodes;
 using RobotTwin.CoreSim.Analysis.Fem;
 using RobotTwin.CoreSim.Automation;
+using RobotTwin.CoreSim.Sandbox;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -61,6 +62,40 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"tip {got:F5} mm (FL³/3EI {down:F5}), safety {(double)tip["safety_factor"]!:F2}");
             Assert.InRange(got / down, 0.98, 1.03);
             Assert.Equal((double)tip["max_stress"]!, Arr(tip["field"]!["values"]!).Max(), 9);
+        }
+
+        /// <summary>A bar welded to a wall, a weight on its end: its study takes what the run put on it, needs no fixture, and reads beam theory's stress at its middle.</summary>
+        [Fact]
+        public void APartTakesTheLoadsItCarriedInTheWorld()
+        {
+            using var s = Bar();
+            string Error(string load) => Send(s, "part.stress", "{\"loads\":[" + load + "]}")["error"]!.ToJsonString();
+            Assert.Contains("analysis.run", Error("{\"kind\":\"world\",\"object\":\"Bar\"}"));
+            var w = new WorldDocument { Title = "bracket" };
+            Ok(s, "world.load", new JsonObject { ["world_json"] = w.ToJson() }.ToJsonString());
+            Ok(s, "world.edit", "{\"ops\":[" +
+                "{\"op\":\"add_body\",\"name\":\"Wall\",\"size\":[0.02,0.02,0.1],\"position\":[-0.06,0,0],\"fixed\":true,\"material\":\"steel\"}," +
+                "{\"op\":\"add_body\",\"name\":\"Bar\",\"size\":[0.1,0.01,0.01],\"position\":[0,0,0.05],\"material\":\"steel\"}," +
+                "{\"op\":\"add_body\",\"name\":\"Weight\",\"size\":[0.02,0.02,0.02],\"position\":[0.06,0,0.045],\"material\":\"steel\",\"mass_g\":2000}," +
+                "{\"op\":\"join\",\"kind\":\"fixed\",\"a\":\"Bar\",\"b\":\"Wall\"}," +
+                "{\"op\":\"join\",\"kind\":\"fixed\",\"a\":\"Weight\",\"b\":\"Bar\"}]}");
+            Ok(s, "analysis.run", "{\"seconds\":0.1,\"stress\":[\"Bar\"],\"fem\":{\"cells\":100,\"instants\":1}}");
+            string Study(string moments) => "{\"material\":\"ÇELİK\",\"element_size\":2.5,\"probe\":[0,0,10],\"loads\":[{\"kind\":\"world\",\"object\":\"Bar\"," + moments + "}]}";
+            var r = Ok(s, "part.stress", Study("\"time\":0.1"));
+            double g = 9.81, bar = 7850 * 1e-5, moment = bar * g * 0.1 / 8 + 2 * g * 0.06, sigma = moment * 0.005 / (1e-8 / 12) / 1e6;   // over the middle: half the bar, the weight 60 mm off
+            double got = (double)r["probe"]!["stress"]!, off = (double)r["applied"]![0]!["unbalanced"]!;
+            _out.WriteLine($"{got:F2} MPa, beam theory {sigma:F2}; off balance {off:E2}");
+            Assert.InRange(got / sigma, 0.97, 1.03);
+            Assert.True(off < 1e-3);
+
+            // three moments: each solved, the one with the highest stress first in view
+            var several = Ok(s, "part.stress", Study("\"moments\":3"));
+            var cases = (JsonArray)several["cases"]!;
+            Assert.Equal(3, cases.Count);
+            Assert.Equal((double)several["max_stress"]!, cases.Max(c => (double)c!["max_stress"]!), 9);
+            Assert.Equal(0.1, (double)cases[2]!["time"]!, 6);
+            Assert.Contains("loads[0].object", Error("{\"kind\":\"world\",\"object\":\"Weight\"}"));
+            Assert.Contains("loads[0].from", Error("{\"kind\":\"world\",\"object\":\"Bar\",\"from\":5}"));
         }
 
         [Fact]

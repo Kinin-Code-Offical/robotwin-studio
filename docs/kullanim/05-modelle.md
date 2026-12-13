@@ -210,7 +210,9 @@ Basılan bir malzemedeki (PLA, PETG, ABS, Naylon) parçanın denetçisinde **3B 
   - **İvme** (g): parçanın tümünü, kütlesiyle orantılı, yerçekimi gibi bu yönde çeker (5 g düşme, iniş).
   - **Merkezkaç** (dev/dk): parça, **Yer**'den geçen eksen çevresinde düzgün döner; her noktası eksenden dışa ρ·ω²·r ile çekilir (pervane, fan kanadı, volan).
 
-  Çatlak türü yalnız kuvvet ve basınç, topoloji türü ivme ve merkezkaç dışındaki yükleri alır.
+  - **Simülasyondan**: dünyada bir koşuda parçanın taşıdığı temas, eklem, kaynak ve ip kuvvetleri. Dünyada **Render** penceresinde parçanın **Gerilme**'si açıkken alınan koşu, o parçanın yüklerini saklar; parçanın analizinde **+ Yük ▸ Simülasyondan** aynı biçimdeki parçanın koşularını sıralar. Yükler en zorlu on iki anıyla gelir; hepsi tek tek çözülür ve en yüksek gerilmeli an gösterilir, **An** listesi birini seçer. Parçanın ağırlığı ve ivmesi de alındığı için yükler dengededir: sabitleme gerekmez, parçayı kendi ataleti tutar. Dünyada sabit duran bir parçanın tutulduğu yüzü ise seçilir.
+
+  Çatlak türü yalnız kuvvet ve basınç, topoloji türü ivme, merkezkaç ve simülasyon dışındaki yükleri alır.
 
   **Yük durumları** (statik analizde) yükleri adlarıyla durumlara ayırır: her yükün **Yük durumu** alanına bir ad yazılır (ölü, hareketli, rüzgâr). **+ Kombinasyon** durumları çarpanlarıyla toplar (1,35·ölü + 1,5·hareketli); kombinasyon yoksa her durum tek başına çözülür. Ağ bir kez kurulur, hepsi onun üstünde çözülür ve en yüksek gerilmeli kombinasyon kendiliğinden gösterilir; tablo hepsinin gerilmesini ve emniyetini yazar, **Kombinasyon** listesi birini parçanın üstünde gösterir.
 

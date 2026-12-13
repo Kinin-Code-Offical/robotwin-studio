@@ -320,15 +320,15 @@ namespace RobotWin.Studio.Pages
             if (_studyResult != null && _studyResultFor == o.Id && !_studyStale) Results(_studyResult);
         }
 
-        private UIElement ItemRow(string text, Action remove, Action show)
+        private UIElement ItemRow(string text, Action remove, Action? show)
         {
             var row = new DockPanel { Margin = new Thickness(0, 0, 0, 2) };
             var del = new Button { Content = "×", Style = (Style)FindResource("Btn.Ghost"), Padding = new Thickness(6, 0, 6, 0), ToolTip = Lang.T("Kaldır") };
             del.Click += (_, _) => remove();
             DockPanel.SetDock(del, Dock.Right);
             row.Children.Add(del);
-            var name = new Button { Content = text, Style = (Style)FindResource("Btn.Ghost"), HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(6, 2, 6, 2), ToolTip = Lang.T("Yüzleri seçili göster") };
-            name.Click += (_, _) => show();
+            var name = new Button { Content = text, Style = (Style)FindResource("Btn.Ghost"), HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(6, 2, 6, 2), ToolTip = show != null ? Lang.T("Yüzleri seçili göster") : null };
+            name.Click += (_, _) => show?.Invoke();
             row.Children.Add(name);
             return row;
         }
@@ -831,7 +831,7 @@ namespace RobotWin.Studio.Pages
         }
 
         /// <summary>--snapshot "study": a bar held at one end and pushed down at the other, solved, its stress on view.</summary>
-        internal void StudyForSnapshot(string plot, bool sideBySide = false, string kind = PartStudy.Static, bool large = false, bool loads = false, bool cases = false, bool table = false)
+        internal void StudyForSnapshot(string plot, bool sideBySide = false, string kind = PartStudy.Static, bool large = false, bool loads = false, bool cases = false, bool table = false, bool world = false)
         {
             _sideBySide = sideBySide;
             var bar = PrimitiveBuilder.Box(100, 10, 10);
@@ -898,8 +898,27 @@ namespace RobotWin.Studio.Pages
                 study.Temperatures.Add(new StudyTemperature { Faces = { tip }, Celsius = 120 });
             }
 
+            if (world)
+            {
+                // [fem-yukler] "study:world": the bar welded to a wall in a world, a 2 kg block on its end let go of; what it carried, no fixture
+                var w = new RobotTwin.CoreSim.Sandbox.WorldDocument { Title = "Raf" };
+                var wall = w.AddBody("box", 0.02, 0.02, 0.1, new RobotTwin.CoreSim.Sandbox.WorldPose { X = -0.06 }, "steel");
+                wall.IsStatic = true;
+                var arm = w.AddBody("box", 0.1, 0.01, 0.01, new RobotTwin.CoreSim.Sandbox.WorldPose { Z = 0.05 }, "steel");
+                arm.Name = o.Name;
+                var block = w.AddBody("box", 0.02, 0.02, 0.02, new RobotTwin.CoreSim.Sandbox.WorldPose { X = 0.04, Z = 0.065 }, "steel");
+                block.MassKg = 2;
+                w.Joints.Add(new RobotTwin.CoreSim.Sandbox.WorldJoint { Id = w.NextId("J"), Kind = RobotTwin.CoreSim.Sandbox.WorldJointKind.Fixed, ObjectA = arm.Id, ObjectB = wall.Id, AnchorX = -0.05, AnchorZ = 0.055 });
+                var run = RobotTwin.CoreSim.Analysis.AnalysisRun.Run(w, new RobotTwin.CoreSim.Analysis.AnalysisSettings { Preset = RobotTwin.CoreSim.Analysis.AnalysisPreset.Custom, Duration = 0.2, OutputRate = 200, Firmware = false, Stress = true, StressObjects = { arm.Id }, StressInstants = 1, StressTargetCells = 100 });
+                RobotWin.Studio.Analysis.RecordedLoads.Keep(run, w, new RobotTwin.CoreSim.Automation.ApproximateGeometry(w, RobotTwin.CoreSim.Design.PartLibrary.Default));
+                var (entry, origin) = RobotWin.Studio.Analysis.RecordedLoads.For(_ed.Doc.WorldMesh(o))[0];
+                study.Fixtures.Clear();
+                study.Loads.Clear();
+                study.Loads.Add(StudyWorldLoad.Of(entry.Run, entry.ObjectId, origin, moments: 6)!);
+            }
+
             _ed.Doc.Studies = new List<PartStudy> { study };
-            if (kind == PartStudy.Static) _studyPrevious = PartStudyRunner.Run(bar, new PartStudy { Material = "ALÜMİNYUM", ElementSize = 2.5, Fixtures = study.Clone().Fixtures, Loads = study.Clone().Loads });
+            if (kind == PartStudy.Static && !world) _studyPrevious = PartStudyRunner.Run(bar, new PartStudy { Material = "ALÜMİNYUM", ElementSize = 2.5, Fixtures = study.Clone().Fixtures, Loads = study.Clone().Loads });
             _studyResult = PartStudyRunner.Run(bar, study);
             PartStudyRunner.Reference();
             _studyResultScale = (1, 1, 1);

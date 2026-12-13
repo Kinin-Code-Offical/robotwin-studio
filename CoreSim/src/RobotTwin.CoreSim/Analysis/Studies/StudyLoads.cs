@@ -20,6 +20,9 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         public const string Force = "kuvvet", Pressure = "basınç", Torque = "tork", Remote = "uzak", Point = "nokta", Bearing = "yatak",
             Acceleration = "ivme", Spin = "merkezkaç";
 
+        /// <summary>Taken from a simulation (<see cref="FromWorld"/>); not one to add by hand, so not among <see cref="Kinds"/>.</summary>
+        public const string World = "dünya";
+
         /// <summary>Every kind, in the order they are offered.</summary>
         public static readonly string[] Kinds = { Force, Pressure, Torque, Remote, Point, Bearing, Acceleration, Spin };
 
@@ -58,20 +61,24 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         /// <summary>[fem-yukler] A transient study's course of this load: its factor at each time, straight between the points and held after the last; null: the study's own (<see cref="PartStudy.Pulse"/>).</summary>
         public List<StudyLoadPoint>? History { get; set; }
 
-        /// <summary>It acts through the whole part, on no face of it.</summary>
+        /// <summary>[fem-yukler] A world load's forces and moments of time.</summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public StudyWorldLoad? FromWorld { get; set; }
+
+        /// <summary>It acts through the whole part, on no face chosen for it.</summary>
         [System.Text.Json.Serialization.JsonIgnore]
-        public bool Whole => Kind is Acceleration or Spin;
+        public bool Whole => Kind is Acceleration or Spin or World;
 
         /// <summary>It needs a direction or an axis.</summary>
         [System.Text.Json.Serialization.JsonIgnore]
-        public bool Directed => Kind != Pressure;
+        public bool Directed => Kind is not (Pressure or World);
 
         internal Vec3 Direction => new Vec3(X, Y, Z).Normalized();
 
         /// <summary><see cref="At"/> in metres.</summary>
         internal Vec3? Place => At is { Length: 3 } a ? new Vec3(a[0], a[1], a[2]) * 0.001 : (Vec3?)null;
 
-        public StudyLoad Clone() => new StudyLoad { Faces = Faces.ToList(), Kind = Kind, Magnitude = Magnitude, X = X, Y = Y, Z = Z, At = (double[]?)At?.Clone(), Radius = Radius, Case = Case, History = History?.Select(h => new StudyLoadPoint(h.Ms, h.Factor)).ToList() };
+        public StudyLoad Clone() => new StudyLoad { Faces = Faces.ToList(), Kind = Kind, Magnitude = Magnitude, X = X, Y = Y, Z = Z, At = (double[]?)At?.Clone(), Radius = Radius, Case = Case, FromWorld = FromWorld?.Clone(), History = History?.Select(h => new StudyLoadPoint(h.Ms, h.Factor)).ToList() };
     }
 
     /// <summary>[fem-yukler] A load's factor at a time (ms) from the start.</summary>
@@ -158,6 +165,9 @@ namespace RobotTwin.CoreSim.Analysis.Studies
     public sealed class StudyCaseResult
     {
         public string Name { get; set; } = string.Empty;
+
+        /// <summary>The moment of the simulation its world load is of (s); NaN without one.</summary>
+        public double Time { get; set; } = double.NaN;
         public double[] VonMises { get; set; } = Array.Empty<double>();
         public double[] Displacement { get; set; } = Array.Empty<double>();
         public double[] LifePulsating { get; set; } = Array.Empty<double>();
@@ -180,6 +190,9 @@ namespace RobotTwin.CoreSim.Analysis.Studies
 
         /// <summary>The mesh nodes it loads.</summary>
         public int Nodes { get; set; }
+
+        /// <summary>A world load's: how far its forces, the part's weight and its inertia are from balancing (a share of their sizes; NaN for the others).</summary>
+        public double Unbalanced { get; set; } = double.NaN;
     }
 
     /// <summary>[fem-yukler] The round wall a set of faces makes (a hole, a shaft): its axis, the axis' point nearest their middle (mm) and its radius (mm).</summary>
@@ -480,12 +493,13 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             return study.Cases().Select(c => new StudyCombination { Name = c, Factors = { new StudyCaseFactor { Case = c } } }).ToList();
         }
 
-        private static FemLoadCase Combine(PartStudy study, FemLoadCase loads, StudyCombination combination)
+        /// <summary>The study's loads in a combination, a world load's at one of its moments.</summary>
+        private static FemLoadCase Combine(PartStudy study, FemLoadCase loads, StudyCombination combination, int moment)
         {
-            var lc = new FemLoadCase { InertiaRelief = false, Gravity = study.Gravity ? new Vec3(0, 0, -9.81) * combination.Of(study.GravityCase) : Vec3.Zero };
-            lc.Parts.AddRange(loads.Parts);   // as given, for what each put on
+            var lc = new FemLoadCase { InertiaRelief = study.Free, Gravity = study.Gravity ? new Vec3(0, 0, -9.81) * combination.Of(study.GravityCase) : Vec3.Zero };
+            lc.Parts.AddRange(loads.Parts.Select(p => p.Moments.Count > 0 ? p.Moments[Math.Min(moment, p.Moments.Count - 1)] : p));   // as given, for what each put on
             for (int k = 0; k < study.Loads.Count; k++)
-                if (combination.Of(study.Loads[k].Case) is double factor && factor != 0) lc.Include(loads.Parts[k], factor);
+                if (combination.Of(study.Loads[k].Case) is double factor && factor != 0) lc.Include(lc.Parts[k], factor);
             return lc;
         }
 
@@ -496,16 +510,21 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         private static (int Worst, List<(StudyCombination Combination, FemLoadCase Loads, FemSolution Solution)> All) SolveCases(PartStudy study, ElasticModel model, FemLoadCase loads, CancellationToken cancel)
         {
             var all = new List<(StudyCombination, FemLoadCase, FemSolution)>();
-            var combinations = Combinations(study);
-            if (combinations.Count > 2) model.PrepareDirect(false, cancel);
+            // without cases every load acts at once; a world load's moments are each solved with them
+            var combinations = study.LoadCases ? Combinations(study) : new List<StudyCombination> { new StudyCombination { Factors = study.Cases().Select(c => new StudyCaseFactor { Case = c }).ToList() } };
+            var moments = study.Moments;
+            int steps = Math.Max(1, moments.Count);
+            if (combinations.Count * steps > 2) model.PrepareDirect(study.Free, cancel);
             int worst = 0;
             foreach (var c in combinations)
-            {
-                cancel.ThrowIfCancellationRequested();
-                var lc = Combine(study, loads, c);
-                all.Add((c, lc, model.Solve(lc, cancel)));
-                if (all[all.Count - 1].Item3.MaxVonMises > all[worst].Item3.MaxVonMises) worst = all.Count - 1;
-            }
+                for (int m = 0; m < steps; m++)
+                {
+                    cancel.ThrowIfCancellationRequested();
+                    var lc = Combine(study, loads, c, m);
+                    string name = steps < 2 ? c.Name : c.Name.Length > 0 ? c.Name + " · " + StudyWorldCase.Moment(moments[m]) : StudyWorldCase.Moment(moments[m]);
+                    all.Add((new StudyCombination { Name = name, Factors = c.Factors }, lc, model.Solve(lc, cancel)));
+                    if (all[all.Count - 1].Item3.MaxVonMises > all[worst].Item3.MaxVonMises) worst = all.Count - 1;
+                }
 
             return (worst, all);
         }
@@ -534,7 +553,15 @@ namespace RobotTwin.CoreSim.Analysis.Studies
                     nodes++;
                 }
 
-                list.Add(new StudyApplied { Kind = study.Loads[k].Kind, Force = force, Moment = moment, Nodes = nodes });
+                var applied = new StudyApplied { Kind = study.Loads[k].Kind, Force = force, Moment = moment, Nodes = nodes };
+                if (study.Loads[k].FromWorld is { } world)
+                {
+                    var at = world.Used.OrderBy(m => Math.Abs(m.Time - loads.Parts[k].Time)).First();
+                    applied.Nodes = loads.Parts[k].NodeLoads.Count;
+                    applied.Unbalanced = StudyWorldCase.Unbalanced(at, world.Mass > 0 ? world.Mass : model.Mass, model, force, moment);
+                }
+
+                list.Add(applied);
             }
 
             return list;

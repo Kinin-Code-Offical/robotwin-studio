@@ -189,6 +189,8 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                 b.CurW = b.Body.AngularVelocity;
                 b.SliceDt = dt;
             }
+
+            WatchLoads();   // [fem-yukler] WorldProbe.Loads.cs
         }
 
         private static string UnitOf(string key) => key switch
@@ -538,61 +540,6 @@ namespace RobotTwin.CoreSim.Analysis.Recording
             esp.PinChanged += Handler;
             esp.InterruptHandled += Irq;
             _espTaps.Add((esp, Handler, Irq));
-        }
-
-        /// <summary>Contacts and joint reactions on each stress part, in its body frame.</summary>
-        private void RecordLoads(PhysicsScene scene, double t)
-        {
-            if (_loadBodies.Count == 0) return;
-            foreach (string id in _loadBodies)
-            {
-                var body = scene.FindBody(id);
-                if (body == null) continue;
-                var q = body.Orientation;
-                var x = body.Position;
-                Vec3 Local(Vec3 p) => q.InverseRotate(p - x);
-                Vec3 Dir(Vec3 f) => q.InverseRotate(f);
-                var ls = new LoadSample
-                {
-                    Time = t,
-                    Gravity = Dir(scene.Gravity),
-                    Omega = Dir(body.AngularVelocity),
-                    Acceleration = Dir(_bodies.FirstOrDefault(b => b.Body == body) is { } bc && bc.SliceDt > 0 ? (bc.CurV - bc.PrevV) / bc.SliceDt : Vec3.Zero)
-                };
-                foreach (var c in _contacts)
-                {
-                    if (c.A == body) ls.Loads.Add((Local(c.Point), Dir(c.ForceOnA), LoadSample.KindContact));
-                    else if (c.B == body) ls.Loads.Add((Local(c.Point), Dir(-c.ForceOnA), LoadSample.KindContact));
-                }
-
-                foreach (var j in scene.Joints)
-                {
-                    if (!j.Enabled || j.Broken) continue;
-                    double sign;
-                    if (ReferenceEquals(j.ChildBody, body)) sign = 1;
-                    else if (ReferenceEquals(j.ParentBody, body)) sign = -1;
-                    else continue;
-                    var anchor = j.WorldAnchor;
-                    var f = j.ReactionForce * sign;
-                    var torque = j.ReactionTorque * sign;
-                    if (j.Kind == JointKind.Hinge) torque += j.WorldAxis * (j.MotorTorque * sign);
-                    ls.Loads.Add((Local(anchor), Dir(f), LoadSample.KindJoint));
-                    // A couple as two opposite forces ±T×n/(2a) a lever 2a apart (a = 5 mm) about the anchor.
-                    double tm = torque.Length;
-                    if (tm > 1e-9)
-                    {
-                        var n = torque / tm;
-                        var perp = n.AnyPerpendicular().Normalized();
-                        const double arm = 0.005;
-                        var force = n.Cross(perp) * (tm / (2 * arm));
-                        ls.Loads.Add((Local(anchor + perp * arm), Dir(force), LoadSample.KindJointTorque));
-                        ls.Loads.Add((Local(anchor - perp * arm), Dir(-force), LoadSample.KindJointTorque));
-                    }
-                }
-
-                if (!_result.Loads.TryGetValue(id, out var list)) _result.Loads[id] = list = new List<LoadSample>();
-                list.Add(ls);
-            }
         }
     }
 }

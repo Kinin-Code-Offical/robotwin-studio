@@ -62,8 +62,8 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         private static void Limits(PartStudy study, ElasticModel model, FemLoadCase loads, StudyCombination? combination, FemSolution solution, PartStudyResult result, CancellationToken cancel)
         {
             var parts = Enumerable.Range(0, study.Loads.Count).Select(k => (Load: k, Factor: combination?.Of(study.Loads[k].Case) ?? 1)).Where(x => x.Factor != 0).ToList();
-            if (parts.Count > 2) model.PrepareDirect(false, cancel);
-            double[]? own = study.Temperatures.Count > 0 ? model.Solve(new FemLoadCase { InertiaRelief = false }, cancel).Stress : null;   // its own strain's, no load on
+            if (parts.Count > 2) model.PrepareDirect(study.Free, cancel);
+            double[]? own = study.Temperatures.Count > 0 ? model.Solve(new FemLoadCase { InertiaRelief = study.Free }, cancel).Stress : null;   // its own strain's, no load on
             double[] Less(double[] s, double[]? t) => t == null ? s : s.Select((v, i) => v - t[i]).ToArray();
             result.LimitFactor = YieldFactor(own, Less(solution.Stress, own), solution.YieldAt);
             foreach (var (k, factor) in parts)
@@ -73,7 +73,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
                 if (parts.Count == 1 && !study.Gravity) mine = Less(solution.Stress, own);
                 else
                 {
-                    var lc = new FemLoadCase { InertiaRelief = false };
+                    var lc = new FemLoadCase { InertiaRelief = study.Free };
                     lc.Include(loads.Parts[k], factor);
                     mine = Less(model.Solve(lc, cancel).Stress, own);
                 }

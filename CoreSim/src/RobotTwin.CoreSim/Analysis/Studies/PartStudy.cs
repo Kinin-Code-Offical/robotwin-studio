@@ -108,6 +108,17 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             return list.Distinct().ToList();
         }
 
+        /// <summary>[fem-yukler] The moments of the load taken from a simulation (none without one).</summary>
+        [System.Text.Json.Serialization.JsonIgnore]
+        public IReadOnlyList<StudyWorldMoment> Moments => (IReadOnlyList<StudyWorldMoment>?)Loads.FirstOrDefault(l => l.FromWorld != null)?.FromWorld!.Used ?? Array.Empty<StudyWorldMoment>();
+
+        /// <summary>
+        /// [fem-yukler] Nothing holds the part and nothing has to: its loads come from a simulation, where they balance with its
+        /// weight and its inertia. What they leave is taken by an even acceleration of the whole part (inertia relief).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore]
+        public bool Free => Loads.Any(l => l.FromWorld is { Held: false }) && !Fixtures.Any(f => f.Faces.Count > 0 && (f.X || f.Y || f.Z)) && !Supports.Any(u => u.Faces.Count > 0);
+
         /// <summary>Element size (mm); 0: chosen from the part's size.</summary>
         public double ElementSize { get; set; }
 
@@ -591,8 +602,9 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             bool Holds(string axis) => study.Fixtures.Any(f => f.Faces.Count > 0 && (axis == "x" ? f.X : axis == "y" ? f.Y : f.Z)) || study.Supports.Any(u => u.Faces.Count > 0 && u.Axis == axis);
             bool anyWay = study.Supports.Any(u => u.Faces.Count > 0 && string.IsNullOrEmpty(u.Axis) && u.Stiffness > 0);
             var holding = study.Fixtures.Where(f => f.Faces.Count > 0 && (f.X || f.Y || f.Z)).ToList();
-            if (holding.Count == 0 && !anyWay)
-                c.Errors.Add("Sabit yüzey yok: parça yük altında serbestçe hareket eder (en az bir yüzeyi sabitleyin).");
+            if (study.Free) { }   // [fem-yukler] its own inertia holds it
+            else if (holding.Count == 0 && !anyWay)
+                c.Errors.Add(study.Loads.Any(l => l.FromWorld is { Held: true }) ? "Parça dünyada sabit duruyordu: tutulduğu yüzeyi seçin." : "Sabit yüzey yok: parça yük altında serbestçe hareket eder (en az bir yüzeyi sabitleyin).");
             else if (!anyWay && !holding.Any(f => f.HoldsAll) && !(Holds("x") && Holds("y") && Holds("z")))
                 c.Errors.Add("Parça bir eksende serbest: kayar sabitlemeler her ekseni bir yerde tutmalı.");
             else if (Turns(part, study) is { } turn)   // [fem-yukler] every axis held, yet it turns: two rollers on one line
@@ -637,10 +649,21 @@ namespace RobotTwin.CoreSim.Analysis.Studies
                 if (l.At != null && (l.At.Length != 3 || l.At.Any(v => !double.IsFinite(v)))) c.Errors.Add("Bir yükün noktası üç sayı olmalı.");
                 if (l.Kind == StudyLoad.Remote && l.At == null) c.Errors.Add("Uzak yükün noktası yok.");
                 if (l.Kind == StudyLoad.Bearing && Valid(l.Faces) && RoundWall.Of(part, l.Faces) == null) c.Errors.Add(StudySurface.NotRound);
-                if (Array.IndexOf(StudyLoad.Kinds, l.Kind) < 0) c.Errors.Add("Bir yükün türü tanınmadı.");
+                if (l.Kind == StudyLoad.World ? !(l.FromWorld?.Moments.Count > 0) : Array.IndexOf(StudyLoad.Kinds, l.Kind) < 0) c.Errors.Add("Bir yükün türü tanınmadı.");
                 if (l.Whole && study.Kind == PartStudy.Topology) c.Errors.Add("Topolojide ivme ve dönme yük olamaz.");
                 if (study.Kind == PartStudy.Crack && l.Kind != StudyLoad.Force && l.Kind != StudyLoad.Pressure) c.Errors.Add("Çatlak çalışmasında yalnız kuvvet ve basınç yükleri.");
                 if (l.Magnitude == 0) c.Warnings.Add("Büyüklüğü sıfır olan bir yük var.");
+            }
+
+            // [fem-yukler] loads from a simulation: one set of them, moment by moment or on a free part in the linear static study
+            if (study.Loads.Count(l => l.FromWorld != null) > 1) c.Errors.Add("Çalışmada simülasyondan gelen tek bir yük olabilir.");
+            if ((study.Free || study.Moments.Count > 1) && (study.Kind != PartStudy.Static || study.LargeDisplacement))
+                c.Errors.Add(study.Free ? "Serbest parça yalnız statik (küçük yer değiştirme) analizde: başka analiz için bir yüzeyi sabitleyin." : "Simülasyonun birden çok anı yalnız statik (küçük yer değiştirme) analizde.");
+            if (!part.IsEmpty && study.Moments.Count > 0)
+            {
+                Vec3 lo = part.Bounds.Min, hi = part.Bounds.Max, room = new Vec3(1, 1, 1) * (0.05 * (hi - lo).Length);
+                bool Off(Vec3 p) => p.X < lo.X - room.X || p.Y < lo.Y - room.Y || p.Z < lo.Z - room.Z || p.X > hi.X + room.X || p.Y > hi.Y + room.Y || p.Z > hi.Z + room.Z;
+                if (study.Moments.Any(m => m.Forces.Any(f => f.Kind == StudyWorldForce.Contact && Off(StudyWorldLoad.V(f.At))))) c.Warnings.Add("Simülasyondaki temaslar parçanın dışında kalıyor: parça o koşudan sonra değişmiş olabilir.");
             }
 
             if (study.LoadCases)
@@ -695,6 +718,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             {
                 // [fem-yukler] every combination's answer, the worst one shown
                 result.Cases = cases.All.Select(x => CaseResult(mat, x.Combination.Name, x.Solution)).ToList();
+                for (int i = 0; study.Moments.Count > 0 && i < cases.All.Count; i++) result.Cases[i].Time = study.Moments[i % study.Moments.Count].Time;
                 result.WorstCase = cases.Worst;
                 result.Show(cases.Worst);
                 if (study.Temperatures.Count > 0) result.Assumptions.Add("Sıcaklık her kombinasyonda çarpansız etkir.");
@@ -707,6 +731,9 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             }
 
             result.Applied = Applied(study, model, loadCase);   // [fem-yukler] each load as given, before any combination's factors
+            if (study.Free) result.Assumptions.Add("Parçayı bir sabitleme değil kendi ataleti tutar: simülasyondaki yükler ağırlığı ve ivmesiyle dengelenir.");
+            if (result.Applied.Any(a => a.Unbalanced > 0.05))
+                result.Notes.Add(string.Format(CultureInfo.CurrentCulture, "Simülasyondaki yükler parçanın ivmesiyle %{0:0.#} tutmuyor: kalanı bütün parçaya yayıldı.", 100 * result.Applied.Where(a => a.Unbalanced > 0).Max(a => a.Unbalanced)));
             result.FixedNodes = fixedNodes;
             result.LoadedNodes = loadedNodes;
             result.Iterations = sol.Solver.Iterations;
@@ -1191,7 +1218,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         {
             var (model, lc) = Prepare(part, study, solid, mat, h, cancel, out mesh, out fixedNodes, out loadedNodes);
             solved = model;
-            if (study.LoadCases)
+            if (study.LoadCases || study.Moments.Count > 1)
             {
                 cases = SolveCases(study, model, lc, cancel);
                 loadCase = cases.All[cases.Worst].Loads;
@@ -1270,7 +1297,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
                 }
             }
 
-            if (held.Count == 0 && study.Supports.Count == 0) throw new InvalidOperationException("Sabit yüzeylerde ağ düğümü bulunamadı: eleman boyunu küçültün.");
+            if (held.Count == 0 && study.Supports.Count == 0 && !study.Free) throw new InvalidOperationException("Sabit yüzeylerde ağ düğümü bulunamadı: eleman boyunu küçültün.");
             fixedNodes = held.Count;
 
             // [fem-sinir-kosullari] faces held at temperatures: the steady conduction through the part, before the
@@ -1299,11 +1326,11 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             }
 
             // [fem-yukler] each load a case of its own (a spin about the part's centre of mass needs its mass), then all of them
-            var lc = new FemLoadCase { InertiaRelief = false, Gravity = study.Gravity ? new Vec3(0, 0, -9.81) : Vec3.Zero };
+            var lc = new FemLoadCase { InertiaRelief = study.Free, Gravity = study.Gravity ? new Vec3(0, 0, -9.81) : Vec3.Zero };
             var loaded = new HashSet<int>();
             foreach (var l in study.Loads)
             {
-                var one = surface.Case(l, model.CenterOfMass, model.LoadNotes);
+                var one = l.FromWorld != null ? StudyWorldCase.Of(l.FromWorld, model) : surface.Case(l, model.CenterOfMass, model.LoadNotes);
                 lc.Parts.Add(one);
                 lc.Include(one);
                 foreach (var (n, _) in one.NodeLoads) loaded.Add(n);

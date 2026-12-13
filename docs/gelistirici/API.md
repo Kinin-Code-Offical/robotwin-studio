@@ -565,7 +565,13 @@ değiştirmesi çıkar. Yüzler `model.get` sırasıyla ya da parçanın bir yan
 
 | Yöntem | Parametreler | Sonuç |
 |---|---|---|
-| `part.stress` | `object?`, `fixed?`, `fixtures?` [{`faces`, `axes`=xyz}], `supports?` [{`faces`, `stiffness` N/mm³, `axis?`}], `loads`, `gravity?`=false, `gravity_case?`, `combinations?` [{`name?`, `factors` {durum: çarpan}}], `material?`, `element_size?` mm, `large_displacement?`=false, `limits?`=false, `probe?` mm, `field?`=`stress` \| `displacement` | `max_stress`, `stress_p98`, `yield` MPa, `safety_factor`, `max_displacement` mm, `worst` mm, `applied` [{`kind`, `force` N, parçanın başlangıç noktasına göre `moment` N·m, `nodes`}] (her yükün düğüm kuvvetlerinin toplamı), `mesh`, `probe` {`point`, `displacement`, `stress`}, yük durumlarıyla `cases` [{`name`, `max_stress`, `stress_p98`, `safety_factor`, `max_displacement`, `worst`}] ve `worst_case`, `notes`, `field` {`nodes`, `values`} |
+| `part.stress` | `object?`, `fixed?`, `fixtures?` [{`faces`, `axes`=xyz}], `supports?` [{`faces`, `stiffness` N/mm³, `axis?`}], `loads`, `gravity?`=false, `gravity_case?`, `combinations?` [{`name?`, `factors` {durum: çarpan}}], `material?`, `element_size?` mm, `large_displacement?`=false, `limits?`=false, `probe?` mm, `field?`=`stress` \| `displacement` | `max_stress`, `stress_p98`, `yield` MPa, `safety_factor`, `max_displacement` mm, `worst` mm, `applied` [{`kind`, `force` N, parçanın başlangıç noktasına göre `moment` N·m, `nodes`, `unbalanced?`}] (her yükün düğüm kuvvetlerinin toplamı), `mesh`, `probe` {`point`, `displacement`, `stress`}, yük durumlarıyla `cases` [{`name`, `max_stress`, `stress_p98`, `safety_factor`, `max_displacement`, `worst`}] ve `worst_case`, `notes`, `field` {`nodes`, `values`} |
+
+`{kind: world, object, time? | from?, to?, moments?=12}` parçanın son `analysis.run`'da (yüklerini kaydeden: `stress: [id]`) taşıdığı
+yükleri alır: temaslar, eklemler, kaynaklar ve ipler, ağırlığı ve ataleti; bir anda ya da yarısı yüklerin en büyük olduğu birkaç
+anda. Bunlar dengededir, bu yüzden hiçbir yüzü sabitlemek gerekmez; `applied[].unbalanced` açık kalan paydır (hava, mıknatıs, sıvı;
+bir çarpmanın temasları son alt adımınkilerdir). Birkaç an tek tek çözülür: `cases` her birinin `time` değerini verir, yanıt en
+kötüsünündür. Taslak, dünyadaki parçanın kendisi olmalıdır (aynı boyutlar, aynı eksenler).
 
 `case` (bir ad) verilen yük o yük durumundadır. Birden çok durum ya da `combinations` varsa her kombinasyon (verilmemişse her
 durum tek başına) çözülür ve yanıt en kötüsünün, gerilmesi en yüksek olanındır; `cases` hepsini sıralar.
