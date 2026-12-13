@@ -236,7 +236,15 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             foreach (var l in study.Loads)
             {
                 var d = To(f, new Vec3(l.X, l.Y, l.Z));
-                st.Loads.Add(new StudyLoad { Faces = l.Faces, Kind = l.Kind, Magnitude = l.Magnitude, X = d.X, Y = d.Y, Z = d.Z });
+                var turned = l.Clone();   // [fem-yukler] every kind's own fields, its direction and its place turned
+                (turned.X, turned.Y, turned.Z) = (d.X, d.Y, d.Z);
+                if (l.At is { Length: 3 } at)
+                {
+                    var p = To(f, new Vec3(at[0], at[1], at[2]));
+                    turned.At = new[] { p.X, p.Y, p.Z };
+                }
+
+                st.Loads.Add(turned);
             }
 
             return st;

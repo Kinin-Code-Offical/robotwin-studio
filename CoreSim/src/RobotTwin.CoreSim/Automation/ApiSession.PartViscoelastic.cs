@@ -17,17 +17,13 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddPartViscoelasticMethods()
         {
-            Add("part.viscoelastic", "{object?, fixed, load, force[x,y,z] N, material? (its Poisson's ratio), element_size?, prony: {e_inf_mpa, arms: [[e_mpa, tau_s]…]}, seconds | hours, frames?=20, probe?[x,y,z] mm} → {times s, probe mm, displacement mm, compliance 1/MPa, relaxation MPa, instant_mpa, long_term_mpa, notes}", p =>
+            Add("part.viscoelastic", "{object?, fixed? | fixtures?, load & force[x,y,z] N | loads: [as part.stress], gravity?=false, material? (its Poisson's ratio), element_size?, prony: {e_inf_mpa, arms: [[e_mpa, tau_s]…]}, seconds | hours, frames?=20, probe?[x,y,z] mm} → {times s, probe mm, displacement mm, compliance 1/MPa, relaxation MPa, instant_mpa, long_term_mpa, notes}", p =>
             {
                 var doc = ModelDraft;
                 var o = J.Str(p, "object") is { } key ? FindModelObject(doc, key)
                     : doc.Objects.FirstOrDefault(x => !x.IsReference) ?? throw ApiException.BadParam("object", "the draft has no part");
                 var mesh = doc.WorldMesh(o);
                 if (mesh.IsEmpty) throw ApiException.BadParam("object", "the part has no solid");
-                var fixedFaces = Faces(mesh, J.Get(p, "fixed"), "fixed");
-                var loadFaces = Faces(mesh, J.Get(p, "load"), "load");
-                var force = Point(p!, "force") ?? throw ApiException.BadParam("force", "the load: [x, y, z] N");
-                if (force.Length <= 0) throw ApiException.BadParam("force", "a load that is not zero");
                 if (!(J.Get(p, "prony") is JsonObject pr)) throw ApiException.BadParam("prony", "{e_inf_mpa, arms: [[e_mpa, tau_s]…]}");
                 double eInf = J.Num(pr, "e_inf_mpa", 0, 1e7) ?? throw ApiException.BadParam("prony.e_inf_mpa", "the long-term modulus (MPa, 0 for a fluid)");
                 var series = new PronySeries(eInf * 1e6);
@@ -45,16 +41,16 @@ namespace RobotTwin.CoreSim.Automation
 
                 string material = MaterialOf(p) ?? (string.IsNullOrWhiteSpace(o.Material) ? "PLA" : o.Material);
                 var study = new PartStudy { Kind = PartStudy.Static, Material = material, ElementSize = J.Num(p, "element_size") ?? 0 };
-                study.Fixtures.Add(new StudyFixture { Faces = fixedFaces });
-                var dir = force.Normalized();
-                study.Loads.Add(new StudyLoad { Faces = loadFaces, Kind = StudyLoad.Force, Magnitude = force.Length, X = dir.X, Y = dir.Y, Z = dir.Z });
+                HoldsOf(p, mesh, study);   // [fem-yukler] the loads part.stress takes, of any kinds; they and the answer are linear
+                study.Gravity = J.Bool(p, "gravity", false);
+                PutLoads(p, mesh, study);
+                if (study.Moments.Count > 1) throw ApiException.BadParam("loads", "a simulation's loads at one moment: give its time");
                 var check = PartStudyRunner.Check(mesh, study);
                 if (!check.Ready) throw ApiException.BadParam("fixed", check.Errors[0]);
                 var r = PartStudyRunner.Run(mesh, study);
                 double eMat = StructuralMaterial.For(material).E;
 
-                var probe = (Point(p!, "probe") ?? loadFaces.Select(mesh.FaceCenter).Aggregate(Vec3.Zero, (a, b) => a + b) * (1.0 / loadFaces.Count)) * 0.001;
-                int node = Enumerable.Range(0, r.Nodes.Length).OrderBy(i => (r.Nodes[i] - probe).Length).First();
+                int node = ReadNode(p, mesh, study, r);
                 double elastic = r.DisplacementAt(node);   // m, at the material's own modulus
                 // the moments: 0, then log-spaced from a thousandth of the time to all of it
                 var times = new double[frames + 1];

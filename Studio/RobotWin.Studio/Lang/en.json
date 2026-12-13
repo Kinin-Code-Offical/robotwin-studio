@@ -12555,7 +12555,16 @@
   "Simülasyondaki temaslar parçanın dışında kalıyor: parça o koşudan sonra değişmiş olabilir.": "The simulation's contacts lie off the part: the part may have changed since that run.",
   "Simülasyondan gelen bir yük parçanın yüzeyine oturmadı.": "A load from the simulation found no place on the part's surface.",
   "Simülasyondan gelen yükte hiç an yok.": "The load from the simulation has no moment in it.",
-  "Parçayı bir sabitleme değil kendi ataleti tutar: simülasyondaki yükler ağırlığı ve ivmesiyle dengelenir.": "The part is held by its own inertia, not by a fixture: the simulation's loads balance with its weight and its acceleration."
+  "Parçayı bir sabitleme değil kendi ataleti tutar: simülasyondaki yükler ağırlığı ve ivmesiyle dengelenir.": "The part is held by its own inertia, not by a fixture: the simulation's loads balance with its weight and its acceleration.",
+  "Cıvata": "Bolt",
+  "Sıkma kuvveti (N)": "Clamping force (N)",
+  "Baş çapı (mm)": "Head diameter (mm)",
+  "cıvatanın başı": "bolt's head",
+  "Yatak yükü ve cıvata yuvarlak bir yüzey ister (bir delik ya da mil).": "A bearing load and a bolt need a round surface (a hole or a shaft).",
+  "Cıvata deliğinin iki ucunda da başının oturacağı düz yüzey yok.": "The bolt's hole has no flat face for its head at either end.",
+  "Cıvatanın sıkma kuvveti yük altında değişmez: bağlantı açılmaz ve cıvata dış yükten pay almaz.": "A bolt's clamping force does not change under load: the joint does not open and the bolt takes no share of the outer load.",
+  "Çatlak çalışmasında yalnız yüzeye etkiyen yükler: ivme, merkezkaç, simülasyon ve yerçekimi olamaz.": "A crack study takes only loads on the part's surface: no acceleration, centrifugal, simulation or gravity.",
+  "Salınım (%)": "Swing (%)"
  },
  "patterns": {
     "İp · {…} makara →": "Rope · {0} round →",

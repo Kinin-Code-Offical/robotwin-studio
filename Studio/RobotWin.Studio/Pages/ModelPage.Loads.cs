@@ -25,18 +25,18 @@ namespace RobotWin.Studio.Pages
         private static string LoadName(string kind) => kind switch
         {
             StudyLoad.Pressure => "Basınç", StudyLoad.Torque => "Tork", StudyLoad.Remote => "Uzak yük", StudyLoad.Point => "Nokta yükü", StudyLoad.Bearing => "Yatak yükü",
-            StudyLoad.Acceleration => "İvme", StudyLoad.Spin => "Merkezkaç", StudyLoad.World => "Simülasyon", _ => "Kuvvet"
+            StudyLoad.Acceleration => "İvme", StudyLoad.Spin => "Merkezkaç", StudyLoad.World => "Simülasyon", StudyLoad.Bolt => "Cıvata", _ => "Kuvvet"
         };
 
         /// <summary>The size's label and what one of its unit is in the study's own.</summary>
         private static (string Label, double Factor) LoadUnit(string kind) => kind switch
         {
-            StudyLoad.Pressure => ("Basınç (kPa)", 1000), StudyLoad.Torque => ("Tork (N·m)", 1), StudyLoad.Acceleration => ("İvme (g)", 9.81), StudyLoad.Spin => ("Hız (dev/dk)", 1),
+            StudyLoad.Pressure => ("Basınç (kPa)", 1000), StudyLoad.Torque => ("Tork (N·m)", 1), StudyLoad.Acceleration => ("İvme (g)", 9.81), StudyLoad.Spin => ("Hız (dev/dk)", 1), StudyLoad.Bolt => ("Sıkma kuvveti (N)", 1),
             _ => ("Kuvvet (N)", 1)
         };
 
         /// <summary>A new load's size, in the study's own unit.</summary>
-        private static double FirstSize(string kind) => kind switch { StudyLoad.Pressure => 100_000, StudyLoad.Torque => 1, StudyLoad.Acceleration => 9.81, StudyLoad.Spin => 1000, _ => 10 };
+        private static double FirstSize(string kind) => kind switch { StudyLoad.Pressure => 100_000, StudyLoad.Torque => 1, StudyLoad.Acceleration => 9.81, StudyLoad.Spin or StudyLoad.Bolt => 1000, _ => 10 };
 
         private void LoadRows(PartStudy s)
         {
@@ -60,6 +60,7 @@ namespace RobotWin.Studio.Pages
                 var (label, factor) = LoadUnit(l.Kind);
                 row.Children.Add(Row(Lang.T(label), Number(Math.Round(l.Magnitude / factor, 9), v => StudyEdit("yük", st => st.Loads[k].Magnitude = v * factor), 0, 1e9), 110));
                 if (l.Directed) DirectionRows(row, l, k);
+                if (l.Kind == StudyLoad.Bolt && StudyTarget is { } held) BoltRows(row, StudyMesh(held), l, k);
                 if (l.Kind is StudyLoad.Remote or StudyLoad.Point or StudyLoad.Spin) row.Children.Add(Row(Lang.T("Yer (mm)"), Three(l.At ?? new double[3], (a, v) => StudyEdit("yükün yeri", st =>
                 {
                     var at = st.Loads[k].At is { Length: 3 } now ? (double[])now.Clone() : new double[3];
@@ -71,6 +72,15 @@ namespace RobotWin.Studio.Pages
                 if (s.Kind == PartStudy.Transient) HistoryRows(row, l, k);
                 _study.Children.Add(row);
             }
+        }
+
+        /// <summary>[civata-onyuk] A bolt's other fields: the torque that gives its clamping force (T = 0.2·F·d, d its hole's less a tenth) and its head's diameter.</summary>
+        private void BoltRows(StackPanel row, PolyMesh mesh, StudyLoad l, int k)
+        {
+            if (RoundWall.Of(mesh, l.Faces) is not { } hole) return;
+            double arm = StudyLoad.NutFactor * StudyLoad.BoltDiameter(hole.Radius), own = 2 * StudyLoad.BoltHead * hole.Radius;
+            row.Children.Add(Row(Lang.T("Sıkma torku (N·m)"), Number(Math.Round(l.Magnitude * arm, 4), v => StudyEdit("yük", st => st.Loads[k].Magnitude = v / arm), 0, 1e6), 110));
+            row.Children.Add(Row(Lang.T("Baş çapı (mm)"), Number(Math.Round(l.Radius > 0 ? 2 * l.Radius : own, 2), v => StudyEdit("cıvatanın başı", st => st.Loads[k].Radius = v / 2), 0, 1e5), 110));
         }
 
         /// <summary>[fem-yukler] A load taken from a simulation: the part it was recorded on and which of its moments are studied.</summary>
@@ -340,9 +350,9 @@ namespace RobotWin.Studio.Pages
             return grid;
         }
 
-        /// <summary>The kinds a study of this kind takes: a crack's are forces and pressures, a topology's do not hang on the part's mass.</summary>
+        /// <summary>The kinds a study of this kind takes: a crack's act on its surface, a topology's do not hang on the part's mass: neither an acceleration nor a spin.</summary>
         private static IEnumerable<string> LoadKinds(PartStudy s) => StudyLoad.Kinds.Where(k =>
-            s.Kind == PartStudy.Crack ? k is StudyLoad.Force or StudyLoad.Pressure : s.Kind != PartStudy.Topology || k is not (StudyLoad.Acceleration or StudyLoad.Spin));
+            s.Kind is not (PartStudy.Crack or PartStudy.Topology) || k is not (StudyLoad.Acceleration or StudyLoad.Spin));
 
         private void ShowLoadMenu(UIElement target, ModelObject o, PartStudy s)
         {

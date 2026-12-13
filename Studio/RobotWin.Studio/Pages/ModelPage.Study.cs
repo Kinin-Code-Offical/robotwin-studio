@@ -831,10 +831,10 @@ namespace RobotWin.Studio.Pages
         }
 
         /// <summary>--snapshot "study": a bar held at one end and pushed down at the other, solved, its stress on view.</summary>
-        internal void StudyForSnapshot(string plot, bool sideBySide = false, string kind = PartStudy.Static, bool large = false, bool loads = false, bool cases = false, bool table = false, bool world = false)
+        internal void StudyForSnapshot(string plot, bool sideBySide = false, string kind = PartStudy.Static, bool large = false, bool loads = false, bool cases = false, bool table = false, bool world = false, bool bolt = false)
         {
             _sideBySide = sideBySide;
-            var bar = PrimitiveBuilder.Box(100, 10, 10);
+            var bar = bolt ? PrimitiveBuilder.Tube(20, 5.5, 12, 64) : PrimitiveBuilder.Box(100, 10, 10);
             var o = new ModelObject { Name = Lang.T("Çubuk"), Material = "ÇELİK" };
             o.SetMesh(bar);
             _ed.Doc.Add(o);
@@ -898,6 +898,16 @@ namespace RobotWin.Studio.Pages
                 study.Temperatures.Add(new StudyTemperature { Faces = { tip }, Celsius = 120 });
             }
 
+            if (bolt)
+            {
+                // [civata-onyuk] "study:bolt": a disc clamped by an M10 tightened to 8 kN through its middle, nothing holding it
+                study.Fixtures.Clear();
+                study.Loads.Clear();
+                study.Loads.Add(new StudyLoad { Kind = StudyLoad.Bolt, Magnitude = 8000, Faces = Enumerable.Range(0, bar.Faces.Count).Where(f => Math.Abs(bar.FaceNormal(f).Z) < 0.01 && bar.FaceCenter(f).Length < 6).ToList() });
+                study.ElementSize = 2;
+                study.MeshCheck = false;
+            }
+
             if (world)
             {
                 // [fem-yukler] "study:world": the bar welded to a wall in a world, a 2 kg block on its end let go of; what it carried, no fixture
@@ -918,7 +928,7 @@ namespace RobotWin.Studio.Pages
             }
 
             _ed.Doc.Studies = new List<PartStudy> { study };
-            if (kind == PartStudy.Static && !world) _studyPrevious = PartStudyRunner.Run(bar, new PartStudy { Material = "ALÜMİNYUM", ElementSize = 2.5, Fixtures = study.Clone().Fixtures, Loads = study.Clone().Loads });
+            if (kind == PartStudy.Static && !world && !bolt) _studyPrevious = PartStudyRunner.Run(bar, new PartStudy { Material = "ALÜMİNYUM", ElementSize = 2.5, Fixtures = study.Clone().Fixtures, Loads = study.Clone().Loads });
             _studyResult = PartStudyRunner.Run(bar, study);
             PartStudyRunner.Reference();
             _studyResultScale = (1, 1, 1);

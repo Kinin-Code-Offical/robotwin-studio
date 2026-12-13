@@ -19,7 +19,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddPartStressMethods()
         {
-            Add("part.stress", "{object?, fixed?, fixtures?: [{faces, axes?=xyz}], supports?: [{faces, stiffness N/mm³, axis?}], loads?: [{kind: force|pressure|torque|remote|point|bearing|acceleration|spin, faces?, force?[x,y,z] N, pressure? MPa, torque?[x,y,z] N·m, acceleration?[x,y,z] m/s², rpm?, axis?, at?[x,y,z] mm, radius? mm, case?} | {kind: world, object, time? s, from? s, to? s, moments?=12}], gravity?=false, gravity_case?, combinations?: [{name?, factors}], material?, element_size?, large_displacement?=false, limits?=false, probe?[x,y,z] mm, field?=stress|displacement} → {max_stress MPa, stress_p98 MPa, safety_factor, max_displacement mm, yield MPa, worst mm, applied[{kind, force N, moment N·m, nodes, unbalanced?}], mesh{elements, nodes, element_size mm}, probe?{point mm, displacement mm, stress MPa}, cases?[{name, time? s, max_stress MPa, stress_p98 MPa, safety_factor, max_displacement mm, worst mm}], worst_case?, limits?{all, loads[{load, kind, factor, size}]}, notes, field?{name, nodes mm, values}}", p =>
+            Add("part.stress", "{object?, fixed?, fixtures?: [{faces, axes?=xyz}], supports?: [{faces, stiffness N/mm³, axis?}], loads?: [{kind: force|pressure|torque|remote|point|bearing|acceleration|spin, faces?, force?[x,y,z] N, pressure? MPa, torque?[x,y,z] N·m, acceleration?[x,y,z] m/s², rpm?, axis?, at?[x,y,z] mm, radius? mm, case?} | {kind: bolt, faces, preload N | tightening N·m, head? mm, case?} | {kind: world, object, time? s, from? s, to? s, moments?=12}], gravity?=false, gravity_case?, combinations?: [{name?, factors}], material?, element_size?, large_displacement?=false, limits?=false, probe?[x,y,z] mm, field?=stress|displacement} → {max_stress MPa, stress_p98 MPa, safety_factor, max_displacement mm, yield MPa, worst mm, applied[{kind, force N, moment N·m, nodes, unbalanced?}], mesh{elements, nodes, element_size mm}, probe?{point mm, displacement mm, stress MPa}, cases?[{name, time? s, max_stress MPa, stress_p98 MPa, safety_factor, max_displacement mm, worst mm}], worst_case?, limits?{all, loads[{load, kind, factor, size}]}, notes, field?{name, nodes mm, values}}", p =>
             {
                 var (mesh, study) = StressStudy(p);
                 study.LargeDisplacement = J.Bool(p, "large_displacement", false);
@@ -44,6 +44,14 @@ namespace RobotTwin.CoreSim.Automation
                 ElementSize = J.Num(p, "element_size") ?? 0,
                 Gravity = J.Bool(p, "gravity", false)
             };
+            HoldsOf(p, mesh, study);
+            study.Loads.AddRange(LoadsOf(p, mesh, "case"));
+            return (mesh, study);
+        }
+
+        /// <summary>What holds the part: <c>fixed</c> faces, <c>fixtures</c> and <c>supports</c>.</summary>
+        private static void HoldsOf(JsonObject? p, PolyMesh mesh, PartStudy study)
+        {
             if (J.Get(p, "fixed") is { } held) study.Fixtures.Add(new StudyFixture { Faces = Faces(mesh, held, "fixed") });
             foreach (var (item, name) in Items(p, "fixtures"))
             {
@@ -60,9 +68,26 @@ namespace RobotTwin.CoreSim.Automation
                 if (axis.Length > 0 && axis != "x" && axis != "y" && axis != "z") throw ApiException.BadParam(name + ".axis", "x, y or z (left out: every way)");
                 study.Supports.Add(new StudySupport { Faces = Faces(mesh, J.Get(item, "faces"), name + ".faces"), Stiffness = J.Num(item, "stiffness") ?? throw ApiException.BadParam(name + ".stiffness", "N/mm³"), Axis = axis });
             }
+        }
 
-            study.Loads.AddRange(LoadsOf(p, mesh, "case"));
-            return (mesh, study);
+        /// <summary>A study's loads: the list <c>loads</c>, and before them the single force given as <c>load</c> (its faces) and <c>force</c> (required when there is no list).</summary>
+        private void PutLoads(JsonObject? p, PolyMesh mesh, PartStudy study, params string[] also)
+        {
+            study.Loads.AddRange(LoadsOf(p, mesh, also));
+            if (study.Loads.Count > 0 && J.Get(p, "load") == null && J.Get(p, "force") == null) return;
+            var faces = Faces(mesh, J.Get(p, "load"), "load");
+            var force = Point(p!, "force") ?? throw ApiException.BadParam("force", "the load: [x, y, z] N");
+            if (force.Length <= 0) throw ApiException.BadParam("force", "a load that is not zero");
+            var dir = force.Normalized();
+            study.Loads.Insert(0, new StudyLoad { Faces = faces, Kind = StudyLoad.Force, Magnitude = force.Length, X = dir.X, Y = dir.Y, Z = dir.Z });
+        }
+
+        /// <summary>The node a long study reads: the one nearest <c>probe</c>, else the first loaded faces' middle, else the one that moved most.</summary>
+        private static int ReadNode(JsonObject? p, PolyMesh mesh, PartStudy study, PartStudyResult r)
+        {
+            var faces = study.Loads.Select(l => l.Faces).FirstOrDefault(f => f.Count > 0);
+            var probe = Point(p ?? new JsonObject(), "probe") ?? (faces != null ? faces.Select(mesh.FaceCenter).Aggregate(Vec3.Zero, (a, b) => a + b) / faces.Count : (Vec3?)null);
+            return probe is { } at ? Enumerable.Range(0, r.Nodes.Length).OrderBy(i => (r.Nodes[i] - at * 0.001).Length).First() : Enumerable.Range(0, r.Nodes.Length).OrderByDescending(r.DisplacementAt).First();
         }
 
         /// <summary>The load cases and their combinations: on where a load names its case or a combination is given.</summary>
@@ -130,7 +155,8 @@ namespace RobotTwin.CoreSim.Automation
                 "point" => new[] { "faces", "force", "at", "radius" },
                 "acceleration" => new[] { "acceleration" },
                 "spin" => new[] { "rpm", "axis", "at" },
-                _ => throw ApiException.BadParam(name + ".kind", "force, pressure, torque, remote, point, bearing, acceleration, spin or world")
+                "bolt" => new[] { "faces", "preload", "tightening", "head" },
+                _ => throw ApiException.BadParam(name + ".kind", "force, pressure, torque, remote, point, bearing, bolt, acceleration, spin or world")
             };
             ApiException.OnlyFields(item, name, own.Append("kind").Concat(also).ToArray());
             var load = new StudyLoad
@@ -138,7 +164,7 @@ namespace RobotTwin.CoreSim.Automation
                 Kind = kind switch
                 {
                     "pressure" => StudyLoad.Pressure, "torque" => StudyLoad.Torque, "remote" => StudyLoad.Remote, "point" => StudyLoad.Point, "bearing" => StudyLoad.Bearing,
-                    "acceleration" => StudyLoad.Acceleration, "spin" => StudyLoad.Spin, _ => StudyLoad.Force
+                    "acceleration" => StudyLoad.Acceleration, "spin" => StudyLoad.Spin, "bolt" => StudyLoad.Bolt, _ => StudyLoad.Force
                 }
             };
             if (own.Contains("faces") && (kind != "point" || J.Get(item, "faces") != null)) load.Faces = Faces(mesh, J.Get(item, "faces"), name + ".faces");
@@ -149,6 +175,18 @@ namespace RobotTwin.CoreSim.Automation
             if (kind == "pressure")
             {
                 load.Magnitude = (J.Num(item, "pressure") ?? throw ApiException.BadParam(name + ".pressure", "MPa, positive pushing on the faces")) * 1e6;
+                return load;
+            }
+
+            if (kind == "bolt")
+            {
+                // [civata-onyuk] its clamping force, or the torque it is tightened with: F = T/(K·d)
+                double? preload = J.Num(item, "preload"), torque = J.Num(item, "tightening");
+                if (preload == null == (torque == null)) throw ApiException.BadParam(name + ".preload", "the bolt's clamping force (N), or tightening (N·m), one of them");
+                load.Radius = (J.Num(item, "head", 0, 1e6) ?? 0) / 2;
+                var hole = RoundWall.Of(mesh, load.Faces) ?? throw ApiException.BadParam(name + ".faces", "the round wall of the bolt's hole");
+                load.Magnitude = preload ?? torque!.Value / (StudyLoad.NutFactor * StudyLoad.BoltDiameter(hole.Radius));
+                if (!(load.Magnitude > 0)) throw ApiException.BadParam(name + (preload != null ? ".preload" : ".tightening"), "positive");
                 return load;
             }
 
@@ -184,7 +222,7 @@ namespace RobotTwin.CoreSim.Automation
         private static string LoadKindName(string kind) => kind switch
         {
             StudyLoad.Pressure => "pressure", StudyLoad.Torque => "torque", StudyLoad.Remote => "remote", StudyLoad.Point => "point", StudyLoad.Bearing => "bearing",
-            StudyLoad.Acceleration => "acceleration", StudyLoad.Spin => "spin", StudyLoad.World => "world", _ => "force"
+            StudyLoad.Acceleration => "acceleration", StudyLoad.Spin => "spin", StudyLoad.World => "world", StudyLoad.Bolt => "bolt", _ => "force"
         };
 
         /// <summary>Runs a study, its refusals as the API's.</summary>

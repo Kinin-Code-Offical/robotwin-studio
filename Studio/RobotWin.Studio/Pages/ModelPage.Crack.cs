@@ -63,7 +63,10 @@ namespace RobotWin.Studio.Pages
             _study.Children.Add(cycles);
             if (c.DeltaForce is double df)
             {
-                _study.Children.Add(Row("ΔF (N)", Number(df, v => Crack("kuvvet salınımı", cr => cr.DeltaForce = v), 0, 1e9), 110));
+                // a swing in newtons of loads that are forces; with a torque, a pressure or a bolt among them, its share of all of them
+                bool forces = s.Loads.All(l => l.Kind is StudyLoad.Force or StudyLoad.Remote or StudyLoad.Point or StudyLoad.Bearing);
+                double one = forces || !(loads > 0) ? 1 : loads / 100;
+                _study.Children.Add(Row(forces ? "ΔF (N)" : Lang.T("Salınım (%)"), Number(Math.Round(df / one, 9), v => Crack("kuvvet salınımı", cr => cr.DeltaForce = v * one), 0, 1e9), 110));
                 _study.Children.Add(Row("Paris C", OptionalNumber(c.ParisC ?? (mat.ParisC > 0 ? mat.ParisC : null), "G4", v => Crack("Paris C", cr => cr.ParisC = v), 0, 1), 110));
                 _study.Children.Add(Row("Paris m", OptionalNumber(c.ParisM ?? (mat.ParisM > 0 ? mat.ParisM : null), "0.###", v => Crack("Paris m", cr => cr.ParisM = v), 0, 20), 110));
                 double matTh = mat.ThresholdDeltaK / 1e6;

@@ -155,15 +155,7 @@ namespace RobotTwin.CoreSim.Automation
                 ElementSize = J.Num(p, "element_size") ?? 0
             };
             study.Fixtures.Add(new StudyFixture { Faces = fixedFaces });
-            study.Loads.AddRange(LoadsOf(p, mesh, "history"));   // [fem-yukler] any kinds, as part.stress takes them
-            if (study.Loads.Count == 0 || J.Get(p, "load") != null || J.Get(p, "force") != null)
-            {
-                var loadFaces = Faces(mesh, J.Get(p, "load"), "load");
-                var force = Point(p!, "force") ?? throw ApiException.BadParam("force", "the load: [x, y, z] N");
-                if (force.Length <= 0) throw ApiException.BadParam("force", "a load that is not zero");
-                var dir = force.Normalized();
-                study.Loads.Insert(0, new StudyLoad { Faces = loadFaces, Kind = StudyLoad.Force, Magnitude = force.Length, X = dir.X, Y = dir.Y, Z = dir.Z });
-            }
+            PutLoads(p, mesh, study, "history");   // [fem-yukler] any kinds, as part.stress takes them
 
             PartDynamics dyn;
             try

@@ -18,13 +18,13 @@ namespace RobotTwin.CoreSim.Analysis.Studies
     public sealed class StudyLoad
     {
         public const string Force = "kuvvet", Pressure = "basınç", Torque = "tork", Remote = "uzak", Point = "nokta", Bearing = "yatak",
-            Acceleration = "ivme", Spin = "merkezkaç";
+            Acceleration = "ivme", Spin = "merkezkaç", Bolt = "cıvata";
 
         /// <summary>Taken from a simulation (<see cref="FromWorld"/>); not one to add by hand, so not among <see cref="Kinds"/>.</summary>
         public const string World = "dünya";
 
         /// <summary>Every kind, in the order they are offered.</summary>
-        public static readonly string[] Kinds = { Force, Pressure, Torque, Remote, Point, Bearing, Acceleration, Spin };
+        public static readonly string[] Kinds = { Force, Pressure, Torque, Remote, Point, Bearing, Bolt, Acceleration, Spin };
 
         /// <summary>The part mesh's face indices; none for a load through the whole part (<see cref="Whole"/>), and a point load may name the faces it stays on.</summary>
         public List<int> Faces { get; set; } = new List<int>();
@@ -34,12 +34,13 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         /// on them; <see cref="Torque"/>: a torque about (X, Y, Z), right-handed; <see cref="Remote"/>: a force along (X, Y, Z)
         /// at <see cref="At"/>, off the part, carried to the faces with its moment; <see cref="Point"/>: a force at
         /// <see cref="At"/> on the surface, spread over <see cref="Radius"/>; <see cref="Bearing"/>: a pin pushing a round hole
-        /// along (X, Y, Z), its pressure a cosine over the half it pushes; <see cref="Acceleration"/>: every kilogram of the part
+        /// along (X, Y, Z), its pressure a cosine over the half it pushes; <see cref="Bolt"/>: a bolt through a round hole, tightened
+        /// to <see cref="Magnitude"/>, clamping the part between its head and what is under it; <see cref="Acceleration"/>: every kilogram of the part
         /// pushed along (X, Y, Z) as gravity does; <see cref="Spin"/>: the part turning about the axis (X, Y, Z) through <see cref="At"/>.
         /// </summary>
         public string Kind { get; set; } = Force;
 
-        /// <summary>Newtons for a force (remote, point and bearing loads too), pascals for a pressure, N·m for a torque, m/s² for an acceleration, rev/min for a spin.</summary>
+        /// <summary>Newtons for a force (remote, point and bearing loads and a bolt's clamping force too), pascals for a pressure, N·m for a torque, m/s² for an acceleration, rev/min for a spin.</summary>
         public double Magnitude { get; set; } = 10;
 
         /// <summary>The load's direction, or a torque's and a spin's axis (normalised when used); a pressure acts along each face's inward normal.</summary>
@@ -52,7 +53,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         /// <summary>A remote or point load's place, or a point of a spin's axis (mm, the part's frame); null: the faces' middle, a spin through the part's centre of mass.</summary>
         public double[]? At { get; set; }
 
-        /// <summary>A point load's radius (mm); 0: one and a half elements.</summary>
+        /// <summary>A point load's radius (mm); 0: one and a half elements. A bolt's head's radius; 0: <see cref="BoltHead"/> times the hole's.</summary>
         public double Radius { get; set; }
 
         /// <summary>[fem-yukler] The load case it belongs to, where the study tells its loads into cases (<see cref="PartStudy.LoadCases"/>).</summary>
@@ -71,7 +72,16 @@ namespace RobotTwin.CoreSim.Analysis.Studies
 
         /// <summary>It needs a direction or an axis.</summary>
         [System.Text.Json.Serialization.JsonIgnore]
-        public bool Directed => Kind is not (Pressure or World);
+        public bool Directed => Kind is not (Pressure or World or Bolt);
+
+        /// <summary>[civata-onyuk] A bolt head's bearing radius over its hole's: ISO 4014's for M3–M20 in medium holes (ISO 273) are 1.5 to 1.6.</summary>
+        public const double BoltHead = 1.55;
+
+        /// <summary>[civata-onyuk] The torque a bolt is tightened with over its force and its diameter (T = K·F·d): 0.2, dry steel.</summary>
+        public const double NutFactor = 0.2;
+
+        /// <summary>[civata-onyuk] A bolt's nominal diameter (m) in a hole of <paramref name="radiusMm"/>: a medium hole is a tenth wider.</summary>
+        public static double BoltDiameter(double radiusMm) => 2 * radiusMm * 0.001 / 1.1;
 
         internal Vec3 Direction => new Vec3(X, Y, Z).Normalized();
 
@@ -385,7 +395,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
                 return lc;
             }
 
-            if (l.Kind is StudyLoad.Torque or StudyLoad.Remote or StudyLoad.Point or StudyLoad.Bearing)
+            if (l.Kind is StudyLoad.Torque or StudyLoad.Remote or StudyLoad.Point or StudyLoad.Bearing or StudyLoad.Bolt)
             {
                 var f = new double[3 * _mesh.Nodes.Count];
                 bool carried;
@@ -404,6 +414,11 @@ namespace RobotTwin.CoreSim.Analysis.Studies
                     if (!(RoundWall.Of(_part, l.Faces) is { } wall)) throw new InvalidOperationException(NotRound);
                     carried = ElasticModel.Patch(_mesh, FacesOn(l.Faces)).Bearing(f, dir * l.Magnitude, wall.Axis, wall.Centre * 0.001);
                 }
+                else if (l.Kind == StudyLoad.Bolt)
+                {
+                    if (!(RoundWall.Of(_part, l.Faces) is { } hole)) throw new InvalidOperationException(NotRound);
+                    carried = Clamp(l, hole, f);
+                }
                 else carried = PointLoad(l, f, notes);
 
                 if (!carried) throw new InvalidOperationException("Yükün yüzeyi onu taşıyacak kadar geniş değil: eleman boyunu küçültün ya da daha çok yüz seçin.");
@@ -421,7 +436,54 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             return lc;
         }
 
-        public const string NotRound = "Yatak yükü yuvarlak bir yüzey ister (bir delik ya da mil).";
+        public const string NotRound = "Yatak yükü ve cıvata yuvarlak bir yüzey ister (bir delik ya da mil).";
+
+        public const string NoSeat = "Cıvata deliğinin iki ucunda da başının oturacağı düz yüzey yok.";
+
+        /// <summary>
+        /// [civata-onyuk] A bolt tightened through a hole: its head presses the ring round the hole's one end and what the part
+        /// is bolted to the ring round the other, each evenly and with the whole clamping force, against each other. A hole
+        /// open at one end only holds the bolt by its thread: the thread pulls the hole's wall out towards the open end and
+        /// the ring there is pressed back. Either way nothing is left over: a bolt clamps the part and does not push it.
+        /// </summary>
+        private bool Clamp(StudyLoad l, RoundWall hole, double[] f)
+        {
+            var axis = hole.Axis;
+            var centre = hole.Centre * 0.001;
+            double near = double.MaxValue, far = double.MinValue;
+            foreach (int face in l.Faces.Distinct().Where(x => x >= 0 && x < _part.Faces.Count))
+                foreach (var v in _part.FacePoints(face))
+                {
+                    double t = (v * 0.001 - centre).Dot(axis);
+                    (near, far) = (Math.Min(near, t), Math.Max(far, t));
+                }
+
+            double h = _mesh.ElementSize, inner = hole.Radius * 0.001, head = l.Radius > 0 ? l.Radius * 0.001 : StudyLoad.BoltHead * inner;
+            // the ring at an end: flat, facing out of the hole, from its edge to the head's; a ring narrower than an element takes the elements round the hole
+            ElasticModel.SurfacePatch Ring(double end, Vec3 outward)
+            {
+                foreach (double wide in new[] { head, Math.Max(head, inner + h) })
+                {
+                    var patch = ElasticModel.Patch(_mesh, _mesh.Surface.Where(s => Math.Abs((Middle(s) - centre).Dot(axis) - end) < 0.1 * h), (p, n) =>
+                    {
+                        var r = p - centre;
+                        return n.Dot(outward) > 0.95 && (r - axis * r.Dot(axis)).Length < wide ? 1 : 0;
+                    });
+                    if (patch.Count >= 3) return patch;
+                }
+
+                return new ElasticModel.SurfacePatch();
+            }
+
+            var low = Ring(near, -axis);
+            var high = Ring(far, axis);
+            if (low.Count == 0 && high.Count == 0) throw new InvalidOperationException(NoSeat);
+            bool Press(ElasticModel.SurfacePatch ring, double end, Vec3 inward) => ring.Spread(f, inward * l.Magnitude, Vec3.Zero, centre + axis * end);
+            if (low.Count > 0 && high.Count > 0) return Press(low, near, axis) && Press(high, far, -axis);
+            bool top = high.Count > 0;
+            var pull = top ? axis : -axis;
+            return Press(top ? high : low, top ? far : near, -pull) && ElasticModel.Patch(_mesh, FacesOn(l.Faces)).Spread(f, pull * l.Magnitude, Vec3.Zero, centre + axis * ((near + far) / 2));
+        }
 
         /// <summary>
         /// A force at a place on the surface, its pressure falling from the place to nothing at the radius as 1 − (d/R)², over

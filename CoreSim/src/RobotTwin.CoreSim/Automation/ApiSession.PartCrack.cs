@@ -17,17 +17,17 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddPartCrackMethods()
         {
-            Add("part.crack", "{object?, fixed, load, force[x,y,z] N, material?, element_size?, crack: {point[x,y,z] mm (where it opens on the surface), normal[x,y,z], front[x,y,z], length_mm}, k_ic? MPa√m, cycles?: {delta_force N, paris_c? m/cycle, paris_m?, threshold? MPa√m}} → {k_i, k_ii, k_iii, k_eq, k_ic, safety MPa√m, j J/m², front_mm, element_mm, curve[{length_mm, k}], growth?[{cycles, length_mm}], cycles_to_failure?, critical_length_mm?, notes}", p =>
+            Add("part.crack", "{object?, fixed | fixtures, load & force[x,y,z] N | loads: [as part.stress] (not acceleration, spin, world), material?, element_size?, crack: {point[x,y,z] mm (where it opens on the surface), normal[x,y,z], front[x,y,z], length_mm}, k_ic? MPa√m, cycles?: {delta_force N | swing (0–1 of the loads), paris_c? m/cycle, paris_m?, threshold? MPa√m}} → {k_i, k_ii, k_iii, k_eq, k_ic, safety MPa√m, j J/m², front_mm, element_mm, curve[{length_mm, k}], growth?[{cycles, length_mm}], cycles_to_failure?, critical_length_mm?, notes}", p =>
             {
                 var doc = ModelDraft;
                 var o = J.Str(p, "object") is { } key ? FindModelObject(doc, key)
                     : doc.Objects.FirstOrDefault(x => !x.IsReference) ?? throw ApiException.BadParam("object", "the draft has no part");
                 var mesh = doc.WorldMesh(o);
                 if (mesh.IsEmpty) throw ApiException.BadParam("object", "the part has no solid");
-                var fixedFaces = Faces(mesh, J.Get(p, "fixed"), "fixed");
-                var loadFaces = Faces(mesh, J.Get(p, "load"), "load");
-                var force = Point(p!, "force") ?? throw ApiException.BadParam("force", "the load: [x, y, z] N");
-                if (force.Length <= 0) throw ApiException.BadParam("force", "a load that is not zero");
+                var study = new PartStudy { Kind = PartStudy.Crack, ElementSize = J.Num(p, "element_size") ?? 0 };
+                HoldsOf(p, mesh, study);   // [fem-yukler] the loads part.stress takes, those that act on its surface
+                PutLoads(p, mesh, study);
+                double top = study.Loads.Sum(l => Math.Abs(l.Magnitude));   // what K is per, and the swing's whole
                 if (!(J.Get(p, "crack") is JsonObject c)) throw ApiException.BadParam("crack", "{point [x, y, z] mm, normal, front, length_mm}");
                 var crack = new CrackSpec
                 {
@@ -49,9 +49,11 @@ namespace RobotTwin.CoreSim.Automation
                 };
                 if (J.Get(p, "cycles") is { } cyc)
                 {
-                    if (!(cyc is JsonObject co)) throw ApiException.BadParam("cycles", "{delta_force N, paris_c?, paris_m?, threshold?}");
-                    double df = J.Num(co, "delta_force", 1e-9, 1e12) ?? throw ApiException.BadParam("cycles.delta_force", "the force's swing in a cycle (N)");
-                    if (df > force.Length * (1 + 1e-9)) throw ApiException.BadParam("cycles.delta_force", "a swing no larger than the force (its top)");
+                    if (!(cyc is JsonObject co)) throw ApiException.BadParam("cycles", "{delta_force N | swing, paris_c?, paris_m?, threshold?}");
+                    bool forces = study.Loads.All(l => l.Kind is StudyLoad.Force or StudyLoad.Remote or StudyLoad.Point or StudyLoad.Bearing);
+                    double df = J.Num(co, "swing", 1e-9, 1) * top ?? (forces ? J.Num(co, "delta_force", 1e-9, 1e12) : null)
+                                ?? throw ApiException.BadParam(forces ? "cycles.delta_force" : "cycles.swing", forces ? "the force's swing in a cycle (N), or swing, its share of the loads (0–1)" : "the swing's share of the loads (0–1): they are not all forces");
+                    if (df > top * (1 + 1e-9)) throw ApiException.BadParam("cycles.delta_force", "a swing no larger than the force (its top)");
                     setup.DeltaForce = df;
                     setup.ParisC = J.Num(co, "paris_c", 1e-30, 1);
                     setup.ParisM = J.Num(co, "paris_m", 0.5, 20);
@@ -60,10 +62,7 @@ namespace RobotTwin.CoreSim.Automation
                         throw ApiException.BadParam("cycles.paris_c", "the material has no Paris law: give paris_c (m/cycle for ΔK in MPa√m) and paris_m");
                 }
 
-                var study = new PartStudy { Kind = PartStudy.Crack, Material = material, ElementSize = J.Num(p, "element_size") ?? 0, CrackSetup = setup };
-                study.Fixtures.Add(new StudyFixture { Faces = fixedFaces });
-                var dir = force.Normalized();
-                study.Loads.Add(new StudyLoad { Faces = loadFaces, Kind = StudyLoad.Force, Magnitude = force.Length, X = dir.X, Y = dir.Y, Z = dir.Z });
+                (study.Material, study.CrackSetup) = (material, setup);
                 var check = PartStudyRunner.Check(mesh, study);
                 if (!check.Ready) throw ApiException.BadParam("fixed", check.Errors[0]);
 

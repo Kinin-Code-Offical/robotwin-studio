@@ -207,12 +207,13 @@ Basılan bir malzemedeki (PLA, PETG, ABS, Naylon) parçanın denetçisinde **3B 
   - **Uzak yük** (N): parçanın dışındaki bir noktada (**Yer**, mm) etkiyen kuvvet; seçili yüzlere kuvvet ve moment olarak aktarılır. Kola takılıp 20 cm ötede taşınan bir yük böyle verilir.
   - **Nokta yükü** (N): yüzeyde bir yere konur ve **Yarıçap** içine yayılır (0: bir buçuk eleman). Tek düğüme konan kuvvetin gerilmesi ağ inceldikçe sınırsız büyürdü; bu yüzden yarıçap bir elemandan küçük olamaz.
   - **Yatak yükü** (N): yuvarlak deliği bir pim gibi iter; basınç ittiği yarıda kosinüsle dağılır, öteki yarıda yoktur.
+  - **Cıvata** (N): seçili yuvarlak delikten geçen cıvatanın sıkma kuvveti. Başı deliğin bir ucundaki halkaya, bağlandığı parça öteki ucundaki halkaya aynı kuvvetle basar; **Sıkma torku** yazılırsa kuvvet T = 0,2·F·d'den bulunur (d, deliğin çapından). Yalnız bir ucu açık delikte cıvatayı dişi tutar: diş deliğin duvarını açık uca doğru çeker, oradaki halka geri basılır. Cıvata parçayı sıkar, itmez; üstünde yalnız cıvata olan parçaya sabitleme gerekmez.
   - **İvme** (g): parçanın tümünü, kütlesiyle orantılı, yerçekimi gibi bu yönde çeker (5 g düşme, iniş).
   - **Merkezkaç** (dev/dk): parça, **Yer**'den geçen eksen çevresinde düzgün döner; her noktası eksenden dışa ρ·ω²·r ile çekilir (pervane, fan kanadı, volan).
 
   - **Simülasyondan**: dünyada bir koşuda parçanın taşıdığı temas, eklem, kaynak ve ip kuvvetleri. Dünyada **Render** penceresinde parçanın **Gerilme**'si açıkken alınan koşu, o parçanın yüklerini saklar; parçanın analizinde **+ Yük ▸ Simülasyondan** aynı biçimdeki parçanın koşularını sıralar. Yükler en zorlu on iki anıyla gelir; hepsi tek tek çözülür ve en yüksek gerilmeli an gösterilir, **An** listesi birini seçer. Parçanın ağırlığı ve ivmesi de alındığı için yükler dengededir: sabitleme gerekmez, parçayı kendi ataleti tutar. Dünyada sabit duran bir parçanın tutulduğu yüzü ise seçilir.
 
-  Çatlak türü yalnız kuvvet ve basınç, topoloji türü ivme, merkezkaç ve simülasyon dışındaki yükleri alır.
+  Çatlak ve topoloji türleri ivme, merkezkaç ve simülasyon dışındaki yükleri alır. Yüklerin hepsi kuvvet değilse çatlağın çevrimdeki salınımı yüzdeyle yazılır.
 
   **Yük durumları** (statik analizde) yükleri adlarıyla durumlara ayırır: her yükün **Yük durumu** alanına bir ad yazılır (ölü, hareketli, rüzgâr). **+ Kombinasyon** durumları çarpanlarıyla toplar (1,35·ölü + 1,5·hareketli); kombinasyon yoksa her durum tek başına çözülür. Ağ bir kez kurulur, hepsi onun üstünde çözülür ve en yüksek gerilmeli kombinasyon kendiliğinden gösterilir; tablo hepsinin gerilmesini ve emniyetini yazar, **Kombinasyon** listesi birini parçanın üstünde gösterir.
 

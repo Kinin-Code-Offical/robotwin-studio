@@ -140,7 +140,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             // a load along axes its face is held along goes straight into the hold
             bool Straight(StudyLoad l, int face)
             {
-                if (!held.TryGetValue(face, out var h)) return false;
+                if (l.Kind == StudyLoad.Bolt || !held.TryGetValue(face, out var h)) return false;
                 if (l.Kind == StudyLoad.Torque) return h.X && h.Y && h.Z;
                 var d = l.Kind == StudyLoad.Pressure && face >= 0 && face < part.Faces.Count ? part.FaceNormal(face) : l.Direction;
                 return (Math.Abs(d.X) < 1e-6 || h.X) && (Math.Abs(d.Y) < 1e-6 || h.Y) && (Math.Abs(d.Z) < 1e-6 || h.Z);

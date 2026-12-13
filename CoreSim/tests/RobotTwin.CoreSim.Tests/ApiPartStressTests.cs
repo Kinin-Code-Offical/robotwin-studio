@@ -98,6 +98,33 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Contains("loads[0].from", Error("{\"kind\":\"world\",\"object\":\"Bar\",\"from\":5}"));
         }
 
+        /// <summary>The creep, viscoelastic and crack studies take the same loads: their answer before any time has passed is part.stress's, and a crack sees a force the same however it is given.</summary>
+        [Fact]
+        public void TheLongStudiesTakeTheSameLoads()
+        {
+            using var s = Bar();
+            const string setup = "\"fixed\":\"-x\",\"material\":\"PLA\",\"element_size\":3.4,\"probe\":[50,5,10],";
+            const string loads = "\"loads\":[{\"kind\":\"torque\",\"faces\":\"+x\",\"torque\":[0.5,0,0]},{\"kind\":\"remote\",\"faces\":\"+x\",\"force\":[0,0,-5],\"at\":[80,0,5]}]";
+            double Length(JsonNode v) => Math.Sqrt(Arr(v).Sum(x => x * x));
+            double still = Length(Ok(s, "part.stress", "{" + setup + loads + "}")["probe"]!["displacement"]!);
+            double creep = Arr(Ok(s, "part.creep", "{" + setup + loads + ",\"A\":1e-12,\"n\":3,\"hours\":1,\"frames\":2}")["displacement"]!)[0];
+            var slow = Ok(s, "part.viscoelastic", "{" + setup + loads + ",\"prony\":{\"e_inf_mpa\":1000,\"arms\":[[1000,10]]},\"seconds\":1000,\"frames\":2}");
+            double instant = Arr(slow["displacement"]!)[0] * 2000e6 / StructuralMaterial.For("PLA").E, late = Arr(slow["displacement"]!)[2];
+            _out.WriteLine($"held still {still:F4} mm, creep at first {creep:F4}, viscoelastic at first {instant:F4} and {late / Arr(slow["displacement"]!)[0]:F3} times as far after its arm let go");
+            Assert.Equal(still, creep, still * 1e-3);
+            Assert.Equal(still, instant, still * 1e-3);
+            Assert.InRange(late / Arr(slow["displacement"]!)[0], 1.98, 2.01);
+
+            // a crack across the bar's top under the same pull on its tip, given as a force and as a remote load at the tip's middle
+            string Crack(string load, string cycles = "") => "{\"fixed\":\"-x\",\"material\":\"ÇELİK\",\"element_size\":3.4,\"loads\":[" + load + "],\"crack\":{\"point\":[0,0,10],\"normal\":[1,0,0],\"front\":[0,1,0],\"length_mm\":2}" + cycles + "}";
+            double force = (double)Ok(s, "part.crack", Crack("{\"faces\":\"+x\",\"force\":[1000,0,0]}"))["k_i"]!, remote = (double)Ok(s, "part.crack", Crack("{\"kind\":\"remote\",\"faces\":\"+x\",\"force\":[1000,0,0],\"at\":[50,0,5]}"))["k_i"]!;
+            _out.WriteLine($"K_I {force:F4} by a force, {remote:F4} MPa√m by a remote load");
+            Assert.Equal(force, remote, force * 1e-3);
+            string Error(string p) => Send(s, "part.crack", p)["error"]!.ToJsonString();
+            Assert.Contains("cycles.swing", Error(Crack("{\"kind\":\"torque\",\"faces\":\"+x\",\"torque\":[1,0,0]}", ",\"cycles\":{\"delta_force\":1}")));
+            Assert.Contains("ivme", Error(Crack("{\"kind\":\"acceleration\",\"acceleration\":[0,0,-9.81]}")));
+        }
+
         [Fact]
         public void AWrongLoadIsNamed()
         {
@@ -106,6 +133,8 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Contains("loads[0].kind", Error("{\"kind\":\"wind\"}"));
             Assert.Contains("loads[0].at", Error("{\"kind\":\"remote\",\"faces\":\"+x\",\"force\":[1,0,0]}"));
             Assert.Contains("loads[1].rpm", Error("{\"faces\":\"+x\",\"force\":[1,0,0]},{\"kind\":\"spin\"}"));
+            Assert.Contains("loads[0].preload", Error("{\"kind\":\"bolt\",\"faces\":\"+x\"}"));
+            Assert.Contains("loads[0].faces", Error("{\"kind\":\"bolt\",\"faces\":\"+x\",\"preload\":1000}"));
             Assert.Contains("radius", Error("{\"faces\":\"+x\",\"force\":[1,0,0],\"radius\":2}"));
         }
 

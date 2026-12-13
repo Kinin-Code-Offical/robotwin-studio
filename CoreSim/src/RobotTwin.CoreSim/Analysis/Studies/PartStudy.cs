@@ -114,10 +114,10 @@ namespace RobotTwin.CoreSim.Analysis.Studies
 
         /// <summary>
         /// [fem-yukler] Nothing holds the part and nothing has to: its loads come from a simulation, where they balance with its
-        /// weight and its inertia. What they leave is taken by an even acceleration of the whole part (inertia relief).
+        /// weight and its inertia, or are bolts alone, which clamp it and push it nowhere. What they leave is taken by an even acceleration of the whole part (inertia relief).
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore]
-        public bool Free => Loads.Any(l => l.FromWorld is { Held: false }) && !Fixtures.Any(f => f.Faces.Count > 0 && (f.X || f.Y || f.Z)) && !Supports.Any(u => u.Faces.Count > 0);
+        public bool Free => (Loads.Any(l => l.FromWorld is { Held: false }) || !Gravity && Loads.Count > 0 && Loads.All(l => l.Kind == StudyLoad.Bolt)) && !Fixtures.Any(f => f.Faces.Count > 0 && (f.X || f.Y || f.Z)) && !Supports.Any(u => u.Faces.Count > 0);
 
         /// <summary>Element size (mm); 0: chosen from the part's size.</summary>
         public double ElementSize { get; set; }
@@ -623,7 +623,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             {
                 // [kirilma-mekanigi] the crack, and its cycles against the loads it swings
                 c.Errors.AddRange(StudyCrack.Faults(study.CrackSetup, study.Loads.Sum(l => Math.Abs(l.Magnitude)), StructuralMaterial.For(study.Material)));
-                if (study.Gravity || study.Temperatures.Count > 0) c.Errors.Add("Çatlak çalışmasında yalnız kuvvet ve basınç yükleri.");
+                if (study.Gravity || study.Temperatures.Count > 0) c.Errors.Add("Çatlak çalışmasında yalnız yüzeye etkiyen yükler: ivme, merkezkaç, simülasyon ve yerçekimi olamaz.");
                 if (study.CrackSetup is { } cs && cs.ToughnessMpa == null && double.IsNaN(StructuralMaterial.For(study.Material).FractureToughness))
                     c.Warnings.Add("Malzemenin kırılma tokluğu yok: güvenlik hesaplanmaz.");
             }
@@ -648,10 +648,10 @@ namespace RobotTwin.CoreSim.Analysis.Studies
                 if (l.Directed && Math.Abs(l.X) + Math.Abs(l.Y) + Math.Abs(l.Z) < 1e-12) c.Errors.Add("Bir kuvvetin yönü yok.");
                 if (l.At != null && (l.At.Length != 3 || l.At.Any(v => !double.IsFinite(v)))) c.Errors.Add("Bir yükün noktası üç sayı olmalı.");
                 if (l.Kind == StudyLoad.Remote && l.At == null) c.Errors.Add("Uzak yükün noktası yok.");
-                if (l.Kind == StudyLoad.Bearing && Valid(l.Faces) && RoundWall.Of(part, l.Faces) == null) c.Errors.Add(StudySurface.NotRound);
+                if (l.Kind is StudyLoad.Bearing or StudyLoad.Bolt && Valid(l.Faces) && RoundWall.Of(part, l.Faces) == null) c.Errors.Add(StudySurface.NotRound);
                 if (l.Kind == StudyLoad.World ? !(l.FromWorld?.Moments.Count > 0) : Array.IndexOf(StudyLoad.Kinds, l.Kind) < 0) c.Errors.Add("Bir yükün türü tanınmadı.");
                 if (l.Whole && study.Kind == PartStudy.Topology) c.Errors.Add("Topolojide ivme ve dönme yük olamaz.");
-                if (study.Kind == PartStudy.Crack && l.Kind != StudyLoad.Force && l.Kind != StudyLoad.Pressure) c.Errors.Add("Çatlak çalışmasında yalnız kuvvet ve basınç yükleri.");
+                if (study.Kind == PartStudy.Crack && l.Whole) c.Errors.Add("Çatlak çalışmasında yalnız yüzeye etkiyen yükler: ivme, merkezkaç, simülasyon ve yerçekimi olamaz.");
                 if (l.Magnitude == 0) c.Warnings.Add("Büyüklüğü sıfır olan bir yük var.");
             }
 
@@ -731,7 +731,8 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             }
 
             result.Applied = Applied(study, model, loadCase);   // [fem-yukler] each load as given, before any combination's factors
-            if (study.Free) result.Assumptions.Add("Parçayı bir sabitleme değil kendi ataleti tutar: simülasyondaki yükler ağırlığı ve ivmesiyle dengelenir.");
+            if (study.Moments.Count > 0 && study.Free) result.Assumptions.Add("Parçayı bir sabitleme değil kendi ataleti tutar: simülasyondaki yükler ağırlığı ve ivmesiyle dengelenir.");
+            if (study.Loads.Any(l => l.Kind == StudyLoad.Bolt)) result.Assumptions.Add("Cıvatanın sıkma kuvveti yük altında değişmez: bağlantı açılmaz ve cıvata dış yükten pay almaz.");
             if (result.Applied.Any(a => a.Unbalanced > 0.05))
                 result.Notes.Add(string.Format(CultureInfo.CurrentCulture, "Simülasyondaki yükler parçanın ivmesiyle %{0:0.#} tutmuyor: kalanı bütün parçaya yayıldı.", 100 * result.Applied.Where(a => a.Unbalanced > 0).Max(a => a.Unbalanced)));
             result.FixedNodes = fixedNodes;

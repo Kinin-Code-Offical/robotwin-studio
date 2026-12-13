@@ -17,17 +17,13 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddPartCreepMethods()
         {
-            Add("part.creep", "{object?, fixed, load, force[x,y,z] N, material?, element_size?, A, n, m?=0, units?=MPa-h|SI, q? kJ/mol, reference_c?, celsius?=20, hours, frames?=20, load_history?: [[h, factor]…], temperatures?: [{faces, celsius}], creep_fatigue?: {lmp: [[stress_mpa, lmp]…], lmp_c?=20, cycles, at?[x,y,z] mm (else the worst point)}, probe?[x,y,z] mm, field?=displacement|stress|creep_strain, at? h} → {times h, probe mm, displacement mm, stress MPa, creep_strain, max{displacement, stress, creep_strain}, notes, field?{name, at, nodes mm, values}}", p =>
+            Add("part.creep", "{object?, fixed | fixtures, load & force[x,y,z] N | loads: [as part.stress], gravity?=false, material?, element_size?, A, n, m?=0, units?=MPa-h|SI, q? kJ/mol, reference_c?, celsius?=20, hours, frames?=20, load_history?: [[h, factor]…], temperatures?: [{faces, celsius}], creep_fatigue?: {lmp: [[stress_mpa, lmp]…], lmp_c?=20, cycles, at?[x,y,z] mm (else the worst point)}, probe?[x,y,z] mm, field?=displacement|stress|creep_strain, at? h} → {times h, probe mm, displacement mm, stress MPa, creep_strain, max{displacement, stress, creep_strain}, notes, field?{name, at, nodes mm, values}}", p =>
             {
                 var doc = ModelDraft;
                 var o = J.Str(p, "object") is { } key ? FindModelObject(doc, key)
                     : doc.Objects.FirstOrDefault(x => !x.IsReference) ?? throw ApiException.BadParam("object", "the draft has no part");
                 var mesh = doc.WorldMesh(o);
                 if (mesh.IsEmpty) throw ApiException.BadParam("object", "the part has no solid");
-                var fixedFaces = Faces(mesh, J.Get(p, "fixed"), "fixed");
-                var loadFaces = Faces(mesh, J.Get(p, "load"), "load");
-                var force = Point(p!, "force") ?? throw ApiException.BadParam("force", "the load: [x, y, z] N");
-                if (force.Length <= 0) throw ApiException.BadParam("force", "a load that is not zero");
 
                 var law = CreepLawOf(p);
                 var study = new PartStudy
@@ -37,9 +33,9 @@ namespace RobotTwin.CoreSim.Automation
                     ElementSize = J.Num(p, "element_size") ?? 0,
                     CreepLaw = law
                 };
-                study.Fixtures.Add(new StudyFixture { Faces = fixedFaces });
-                var dir = force.Normalized();
-                study.Loads.Add(new StudyLoad { Faces = loadFaces, Kind = StudyLoad.Force, Magnitude = force.Length, X = dir.X, Y = dir.Y, Z = dir.Z });
+                HoldsOf(p, mesh, study);   // [fem-yukler] the loads part.stress takes, of any kinds
+                study.Gravity = J.Bool(p, "gravity", false);
+                PutLoads(p, mesh, study);
                 // [sunme] the load over time, and a temperature field from faces held at temperatures
                 if (J.Get(p, "load_history") is { } hist)
                 {
@@ -74,8 +70,7 @@ namespace RobotTwin.CoreSim.Automation
                 var r = PartStudyRunner.Run(mesh, study);
 
                 // the read point: the one given, or the loaded faces' middle
-                var probe = (Point(p!, "probe") ?? loadFaces.Select(mesh.FaceCenter).Aggregate(Vec3.Zero, (a, b) => a + b) * (1.0 / loadFaces.Count)) * 0.001;
-                int node = Enumerable.Range(0, r.Nodes.Length).OrderBy(i => (r.Nodes[i] - probe).Length).First();
+                int node = ReadNode(p, mesh, study, r);
                 int frames = r.CreepTimes.Length;
                 var result = new JsonObject
                 {
