@@ -167,6 +167,107 @@ namespace RobotTwin.CoreSim.Tests
         [Fact]
         public void TheConnectionModelIsExaminedOnWorldsOfManyParts() => Examine(new[] { "field", "towers", "decks" }, 2);
 
+        /// <summary>
+        /// Friction, by statics: does a pair's friction change what happens? One body, two more resting aside, a fixed body in
+        /// every world. On the floor and on a fixed platform friction matters when the body is pushed and not when it only
+        /// rests; on a ramp it always does; against a wall, pressed to it, the wall's matters when the push along it is more
+        /// than the floor holds (0.85 g) and not when the floor holds it alone (0.1 g). Contact has its own exam above: this one
+        /// asks what a model says of friction next to a fixed body, apart from the floor, which every model saw most of.
+        /// </summary>
+        [Fact]
+        public void TheConnectionModelIsExaminedOnFrictionNearFixedBodies()
+        {
+            var density = new Dictionary<string, double> { ["steel"] = 7850, ["aluminium"] = 2700, ["brass"] = 8500, ["wood"] = 600, ["pla"] = 1240, ["rubber"] = 1100 };
+            var names = density.Keys.ToArray();
+            var scores = new Dictionary<string, Score>();
+            foreach (var kind in new[] { "floor", "platform", "ramp", "wall" })
+            for (int seed = 1; seed <= 40; seed++)
+            {
+                var rng = new Random(seed * 104729 + kind[0]);
+                double U(double a, double b) => a + (b - a) * rng.NextDouble();
+                string M() => names[rng.Next(names.Length)];
+                var w = new WorldDocument { Title = "friction " + kind + " " + seed };
+                w.Environment.FloorMaterial = kind == "wall" ? "steel" : M();
+                WorldObject Body(double x, double y, double z, string material, double pushX, double pushY, double pitch = 0)
+                {
+                    double sx = U(0.04, 0.07), sy = U(0.04, 0.07), sz = U(0.02, 0.03);
+                    var b = w.AddBody("box", sx, sy, sz, new WorldPose { X = kind == "wall" && pushX != 0 ? 0.01 + sx / 2 : x, Y = y, Z = z, Pitch = pitch }, material);
+                    b.MassKg = sx * sy * sz * density[material];
+                    if (pushX != 0 || pushY != 0) b.Parameters["cforce"] = FormattableString.Invariant($"{pushX * 9.81 * b.MassKg:R},{pushY * 9.81 * b.MassKg:R},0");
+                    return b;
+                }
+
+                Body(-0.25, 0.3, 0, M(), 0, 0);   // two that rest aside, one before the body asked about and one after
+                bool pushed = seed % 2 == 0, matters = pushed;
+                double a = U(0, 2 * Math.PI), p = U(0.1, 0.7);
+                WorldObject still = w.AddBody("box", 0.3, 0.3, 0.06, new WorldPose { X = kind == "platform" ? 0 : 0.5 }, M()), body;
+                switch (kind)
+                {
+                    case "floor":
+                        body = Body(0, 0, 0, M(), pushed ? p * Math.Cos(a) : 0, pushed ? p * Math.Sin(a) : 0);
+                        break;
+                    case "platform":
+                        body = Body(0, 0, 0.06, M(), pushed ? p * Math.Cos(a) : 0, pushed ? p * Math.Sin(a) : 0);
+                        break;
+                    case "ramp":
+                    {
+                        double tilt = U(5, 18) * Math.PI / 180;
+                        still.IsStatic = true;
+                        still = w.AddBody("box", 0.5, 0.2, 0.02, new WorldPose { Z = 0.08, Pitch = tilt * 180 / Math.PI }, M());
+                        body = Body(Math.Sin(tilt) * 0.02, 0, 0.08 + Math.Cos(tilt) * 0.02, M(), 0, 0, tilt * 180 / Math.PI);
+                        matters = true;
+                        break;
+                    }
+
+                    default:
+                        still.IsStatic = true;
+                        still = w.AddBody("box", 0.02, 0.5, 0.1, new WorldPose { X = 0 }, M());
+                        body = Body(0, 0, 0, M(), -0.4, pushed ? 0.85 : 0.1);
+                        break;
+                }
+
+                still.IsStatic = true;
+                Body(-0.25, -0.3, 0, M(), 0, 0);
+                using var s = new ApiSession();
+                JsonNode Ok(string method, JsonObject args)
+                {
+                    var r = JsonNode.Parse(s.Handle(new JsonObject { ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = method, ["params"] = args }.ToJsonString())!)!;
+                    Assert.True(r["error"] == null, method + ": " + r["error"]?.ToJsonString());
+                    return r["result"]!;
+                }
+
+                Ok("world.load", new JsonObject { ["world_json"] = w.ToJson(), ["firmware"] = false });
+                Ok("sim.step", new JsonObject { ["dt"] = 0.001, ["steps"] = 2 });
+                var c = Ok("world.couplings", new JsonObject());
+                if (!scores.TryGetValue(kind, out var sc)) scores[kind] = sc = new Score();
+                sc.Worlds++;
+                string on = kind == "floor" ? InteractionGraph.World : still.Id;
+                var pair = (c["pairs"] as JsonArray)?.FirstOrDefault(q => Pair((string)q!["a"]!, (string)q["b"]!) == Pair(on, body.Id));
+                if (pair == null)
+                {
+                    sc.Declined++;
+                    continue;
+                }
+
+                bool said = (double)pair["surtunme"]! > 0.5;
+                if (said && matters) sc.Tp++;
+                else if (said) sc.Fp++;
+                else if (matters) sc.Fn++;
+                else sc.Tn++;
+            }
+
+            string Line(string name, IEnumerable<Score> of)
+            {
+                var l = of.ToList();
+                int tp = l.Sum(x => x.Tp), fp = l.Sum(x => x.Fp), fn = l.Sum(x => x.Fn), tn = l.Sum(x => x.Tn), n = tp + fp + fn + tn;
+                return $"friction, {name,-18} right {tp + tn} of {n}: said it matters when it does {tp}/{tp + fn}, said it does not when it does not {tn}/{tn + fp}; left out {l.Sum(x => x.Declined)}";
+            }
+
+            foreach (var (kind, sc) in scores) _out.WriteLine(Line(kind, new[] { sc }));
+            _out.WriteLine(Line("near fixed bodies", scores.Where(x => x.Key != "floor").Select(x => x.Value)));
+            Assert.All(scores.Values, x => Assert.Equal(40, x.Worlds));   // an exam, not yet a gate
+        }
+
         private void Examine(string[] kinds, int seeds)
         {
             var scores = kinds.ToDictionary(k => k, _ => new Score());

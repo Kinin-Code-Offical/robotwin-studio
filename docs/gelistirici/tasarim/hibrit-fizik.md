@@ -281,6 +281,14 @@ komşuluklara bölünüyor (`WorldPhysics.AdviseWorld`), parça sayısının sı
   çiftlere verilmiş. Bulut verisinin 150 000 düzeneğinden 54 000'i bu yüzden eğitime girmiyor. v2 böyle 1800 düzenek
   gördü: temas cevapları sınavdan geçiyor, sabit cisim yanındaki sürtünme cevapları güvenilir değil (simülasyonu
   değiştirmiyorlar).
+- **Sürtünme sınavı.** `LinkModelExamTests` artık sürtünmeyi de soruyor, cevabı statikten bilinen 160 dünyada: v2 zeminde
+  önemli olduğu 20 durumun 20'sini, sabit cisim yanında 80'in yalnız 27'sini biliyor (platform 8/20, rampa 19/40, duvar
+  0/20). Kartında yazıyor (`surtunme_sinavi`).
+- **Etiket kapısı.** Artık hiçbir büyük üretim, etiketleri iki denetimden geçmeden başlamaz: kâğıt üstünde cevabı bilinen
+  sahneler (her tür ve bağ için "var" ve "yok", yanında iki parça ve bir sabit cisimle) ve iki bağımsız motorun uyuşması.
+  İlk çalıştırmada üç eksik daha buldu: MuJoCo'nun yumuşak teması hızlı kayan parçayı yüzeyden kaldırıyor (taşıdığı yük
+  düşüyor), PyBullet'in varsayılan ayarı hafif silindiri kendiliğinden yuvarlıyordu, sabit cisimli düzeneklerin %9–16'sı iç
+  içe başlıyordu. Öğretmen artık sahnelerin hepsinden geçen PyBullet (0,25 ms adım); MuJoCo ikinci görüş.
 - **Sıradaki.** Yaklaşık 14 000 temiz düzenek, yarısı varsayılan tutuşla, beşte biri rastgele (0,3–1,5) tutuşla; sonra
   baştan eğitim ve sınav. Yeni model ancak her türde v2 kadar iyiyse yerine geçer.
 

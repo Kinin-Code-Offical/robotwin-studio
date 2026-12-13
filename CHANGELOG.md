@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Large strength analyses solve several times faster:** conjugate gradients on a stiffness of more than 15 000 unknowns go with a multigrid preconditioner (the part's nodes gathered into groups that move as rigid bodies, level on level). A thin plate takes 216 iterations where it took 27 131 and a thin tube 146 for 17 397, with the same answer to nine digits; a crack study with its growth takes half a minute where it took more than five.
+- **The connection model's card says what it knows of friction:** an exam with answers known from statics (160 worlds) asks it where friction changes the motion. It finds all 20 cases on the floor, but only 27 of 80 next to a fixed platform, ramp or wall, and its card says so (`world.couplings`: `model.card`). The model only advises: the engine's own motion does not use these answers.
 - **System.Text.Json 10.0.16**, with the fixes of its security advisories.
 
 ### Fixed
