@@ -204,12 +204,14 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private Vec3 PointSpeed(ref PointRow pr, bool start)
         {
+            // [eklem-defteri] each speed at the arms of its own moment: the starting speeds at the arms turned since had a fast
+            // link's two anchors parting at ω²·r·h with nothing parting them, and the joint was booked for stopping it
             ref var sc = ref _state[pr.C];
-            var v = (start ? sc.V0 : sc.V) + (start ? sc.W0 : sc.W).Cross(pr.RC);
+            var v = start ? sc.V0 + sc.W0.Cross(pr.RC0) : sc.V + sc.W.Cross(pr.RC);
             if (pr.P >= 0)
             {
                 ref var sp = ref _state[pr.P];
-                v -= (start ? sp.V0 : sp.V) + (start ? sp.W0 : sp.W).Cross(pr.RP);
+                v -= start ? sp.V0 + sp.W0.Cross(pr.RP0) : sp.V + sp.W.Cross(pr.RP);
             }
 
             return v;

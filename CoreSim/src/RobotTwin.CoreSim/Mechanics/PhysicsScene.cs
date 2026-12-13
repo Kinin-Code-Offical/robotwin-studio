@@ -558,7 +558,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private struct PointRow
         {
             public int P, C, Joint;
-            public Vec3 RP, RC, Err;
+            public Vec3 RP, RC, Err, RC0, RP0;
             public Mat3 Mass;
         }
 
@@ -3152,6 +3152,8 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int t = 0; t < _pointCount; t++)
             {
                 ref var pr = ref _points[t];
+                pr.RC0 = pr.RC;   // [eklem-defteri] where they were, for the speeds the substep started with
+                pr.RP0 = pr.RP;
                 pr.RC = Turned(pr.C, pr.RC);
                 if (pr.P >= 0) pr.RP = Turned(pr.P, pr.RP);
             }
