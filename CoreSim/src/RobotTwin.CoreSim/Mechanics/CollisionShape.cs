@@ -516,7 +516,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     var radial = new Vec3(dir.X, dir.Y, 0);
                     double len = radial.Length;
-                    var rim = len > 1e-9 ? radial * (Radius / len) : Vec3.Zero;
+                    // [yatan-silindir] by the direction's own size: the apart test asks along the gap itself, and at a gap under
+                    // a nanometre the rim was left out, the cylinder was taken a radius thinner and proved that far apart
+                    var rim = len > 1e-9 * dir.Length ? radial * (Radius / len) : Vec3.Zero;
                     return rim + new Vec3(0, 0, dir.Z >= 0 ? HalfHeight : -HalfHeight);
                 }
 
