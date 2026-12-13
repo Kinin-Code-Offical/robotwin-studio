@@ -503,6 +503,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public double Pn, Pt1, Pt2, Pr1, Pr2, MaxPn;
             public int Film;   // [f-sikisma-filmi] its patch's squeeze film, from 1 (on the patch's first contact)
             public double Mu, E, Crr, RollR, Stiff, Vn0;
+            public double SpinK;   // [hertz-leke] its patch: SpinK·∛Pn
             public double VnMet;   // [acisal-momentum] the approach its bounce is of: at the point it has after the positions
             public double Wet;   // [f-islak-surtunme] its friction's wet share of the dry
             public Vec3 Dv0, Dw0;   // [contact-heat] the contact point's relative velocity and spin as the solve starts
@@ -833,6 +834,7 @@ namespace RobotTwin.CoreSim.Mechanics
             double h = dt / n;
             _h = h;
             _pairStep = dt;   // [cift-itis]
+            _stepContacts?.Clear();
             int count = Bodies.Count;
             EnsureBodyArrays(count);
             for (int i = 0; i < count; i++)
@@ -1206,6 +1208,7 @@ namespace RobotTwin.CoreSim.Mechanics
             PhaseTimes.Relax += Lap();
 
             StoreAndReport(h);
+            if (_stepContacts != null) AddStepContacts();   // [adim-temas] Mechanics/PhysicsScene.StepContacts.cs
             FinishJoints(h);
             FinishCouplings(h);
             PhaseTimes.Finish += Lap();

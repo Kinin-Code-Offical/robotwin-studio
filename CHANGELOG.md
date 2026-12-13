@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A ball's contact patch follows its load, its radius and its material:** every ball was given a patch of 6 % of its radius to pivot on, which held a steel one several times too hard (its own is well under 1 %), so a ball rolling along a wall crept. The patch is Hertz's now, and a ball spinning on the spot slows by exactly what that gives.
 - **A knock between two samples reaches the stress analysis:** a render read a part's loads at its samples, every 5 ms, and a blow that began and ended between two of them was never solved; the hardest step between two samples is now kept beside them. A body asleep keeps the contacts it rests on, and a rope's pull counts.
 - **A weld's load enters the part where the two parts meet:** a fixed joint made without an anchor had its anchor at the world's origin, and the stress analysis put its load into the part there; a bar held at its end read half the stress at its middle.
 - **No part gets into another, whatever their shapes:** some meetings were missed, a box's edge across a cylinder's side, two cylinders crossing, a pointed part on a ball; any two parts now meet at their nearest points where nothing else of theirs does. Of 1920 random drops of every shape on every other, sixteen went in before and none does now. And a ball or a point beside an imported part's sharp edge is no longer pushed by a contact that is not there: its distance is to the part, not to the planes of its faces.

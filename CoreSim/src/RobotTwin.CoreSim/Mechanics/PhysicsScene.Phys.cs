@@ -33,23 +33,43 @@ namespace RobotTwin.CoreSim.Mechanics
         // ================================================================== torsional friction
 
         /// <summary>
-        /// Radius of the contact patch of round bodies as a fraction of their radius (spin about
-        /// the contact normal is resisted by μ·N·r_patch·2/3, the uniform-pressure disc result).
-        /// Flat faces resolve spin through their several contact points.
+        /// Radius of the contact patch of round bodies as a fraction of their radius (spin about the contact normal is resisted
+        /// by μ·N·r_patch·2/3, the uniform-pressure disc result); null: Hertz's, from the load, the radius and the two materials.
+        /// 0 leaves it out. Flat faces resolve spin through their several contact points.
         /// </summary>
-        public double SpinPatchFraction { get; set; } = 0.06;
+        public double? SpinPatchFraction { get; set; }
+
+        /// <summary>1/E* (1/Pa) of a body's material by its name: (1 − ν²)/E; a floor's as concrete.</summary>
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, double> _compliance = new System.Collections.Concurrent.ConcurrentDictionary<string, double>();
+
+        private static double Compliance(SceneBody? b) => b == null ? (1 - 0.2 * 0.2) / 30e9 : _compliance.GetOrAdd(b.Material ?? string.Empty, name =>
+        {
+            var m = RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For(name);
+            return m.E > 0 ? (1 - m.Nu * m.Nu) / m.E : 0;
+        });
 
         private void SetupSpin(ref Contact c, Mat3 invIA, Mat3 invIB, in ContactProperties props, double rollRadius)
         {
             c.SpinR = 0;
             c.MassS = 0;
+            c.SpinK = 0;
             if (rollRadius <= 0 || SpinPatchFraction <= 0) return;
             // A cylinder rolling on its tread already has points across its width (both edges and the middle).
             if (_shapes[c.A] is { Kind: ShapeKind.Cylinder }) return;
             double k = c.N.Dot((invIA + invIB) * c.N);
             if (k <= 0) return;
             c.MassS = 1 / k;
-            c.SpinR = SpinPatchFraction * rollRadius * (2.0 / 3.0);
+            if (SpinPatchFraction is { } fraction)
+            {
+                c.SpinR = fraction * rollRadius * (2.0 / 3.0);
+                return;
+            }
+
+            // [hertz-leke] a ball's patch is a = ∛(3·N·R / 4E*) and its pressure Hertz's, which turning about the normal rubs with
+            // (3π/16)·μ·N·a. One patch of 6 % of the radius for every ball held a steel ball's pivoting four to five times too
+            // hard (its own is about 1 %), and it crept where a floor meets a wall, rolling on the one and pivoting on the other.
+            c.SpinK = 3 * Math.PI / 16 * Math.Cbrt(0.75 * rollRadius * (Compliance(Bodies[c.A]) + Compliance(c.B >= 0 ? Bodies[c.B] : null)) / _h);
+            c.SpinR = 0.5 * rollRadius;   // at most: the solve takes the load's
         }
 
         // ================================================================== tyre tread
@@ -141,7 +161,8 @@ namespace RobotTwin.CoreSim.Mechanics
             var dw = sa.W;
             if (c.B >= 0) dw -= _state[c.SB].W;
             double lambda = -c.MassS * dw.Dot(c.N);
-            double max = c.Mu * (c.TreadCount > 0 ? TreadLoad(in c) : c.Pn) * c.SpinR;
+            double load = c.TreadCount > 0 ? TreadLoad(in c) : c.Pn;
+            double max = c.Mu * load * (c.SpinK > 0 ? Math.Min(c.SpinR, c.SpinK * Math.Cbrt(Math.Max(0, load))) : c.SpinR);
             double next = Math.Max(-max, Math.Min(max, c.Ps + lambda));
             double d = next - c.Ps;
             c.Ps = next;
