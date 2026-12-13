@@ -13,11 +13,20 @@ namespace RobotTwin.CoreSim.Mechanics
     /// the body's frame it is IΩ₁ = cay(kΩ_m)ᵀ·IΩ₀, so the body turned by that same rotation keeps Iω as a vector in the world.
     /// The Cayley turn of k is 2·atan(½k|Ω_m|); k = h·tan(½h|Ω_m|)/(½h|Ω_m|) makes it h·|Ω_m|, the turn a steady spin takes.
     /// </para>
+    /// <para>
+    /// A body only contacts pushed turns the same way from the spin their impulses leave it: they give it I₀·Δω of angular
+    /// momentum, which the turn keeps (the solver's velocities had the gyroscopic term of the spin before the blow: a body
+    /// knocked into a new spin lost up to 0.4 % of it). What the relaxation and the bounce give after the positions is taken
+    /// to the inertia the body has then. A body on a joint or a rope keeps the solver's spin: the joint holds it there.
+    /// </para>
     /// </summary>
     public sealed partial class PhysicsScene
     {
         private Vec3[] _freeSpin = new Vec3[16];   // by solver body: the spin with the substep's torques and no gyroscopic term (X NaN: not to be turned free)
         private Vec3[] _spinGiven = new Vec3[16];   // the spin the solver was given: unchanged after the solve, nothing pushed the body
+        private bool[] _tied = new bool[16];   // on a joint or a rope
+        private Vec3[] _spinTurned = new Vec3[16];   // the spin after the positions (X NaN: not followed)
+        private Mat3[] _inertiaStart = new Mat3[16];
 
         private void BeginFreeSpins(int count)
         {
@@ -26,13 +35,36 @@ namespace RobotTwin.CoreSim.Mechanics
                 int n = Math.Max(count, 2 * _freeSpin.Length);
                 _freeSpin = new Vec3[n];
                 _spinGiven = new Vec3[n];
+                _tied = new bool[n];
+                _spinTurned = new Vec3[n];
+                _inertiaStart = new Mat3[n];
             }
 
             var none = new Vec3(double.NaN, 0, 0);
-            for (int i = 0; i < count; i++) _freeSpin[i] = none;
+            for (int i = 0; i < count; i++) _freeSpin[i] = _spinTurned[i] = none;
+            Array.Clear(_tied, 0, count);
+            void Tie(int slot)
+            {
+                if (slot >= 0) _tied[SolverIndex(slot)] = true;
+            }
+
+            foreach (var j in Joints)
+                if (j.Enabled && !j.Broken && !SameWeldGroup(j.ParentSlot, j.ChildSlot))
+                {
+                    Tie(j.ParentSlot);
+                    Tie(j.ChildSlot);
+                }
+
+            foreach (var t in Tethers)
+            {
+                if (!t.Enabled) continue;
+                Tie(TetherSlot(t.A));
+                Tie(TetherSlot(t.B));
+                foreach (var w in t.Wraps) Tie(TetherSlot(w.Body));
+            }
         }
 
-        /// <summary>After the solve, before the positions: the bodies nothing pushed turn by the midpoint of their spin.</summary>
+        /// <summary>After the solve, before the positions: the bodies nothing but contacts pushed turn by the midpoint of their spin.</summary>
         private void TurnFreeSpins(int count, double h)
         {
             for (int i = 0; i < count; i++)
@@ -41,12 +73,59 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (double.IsNaN(w0.X) || _mid[i] || _turnParent[i] != -1) continue;
                 ref var st = ref _state[i];
                 var given = _spinGiven[i];
-                if (st.InvMass == 0 || st.W.X != given.X || st.W.Y != given.Y || st.W.Z != given.Z) continue;
-                if (!FreeTurn(InertiaOf(i), w0, h, out var mid, out var w1)) continue;
-                _mid[i] = true;
-                _midV[i] = st.V;
-                _midW[i] = mid;
-                st.W = w1;
+                if (st.InvMass == 0) continue;
+                var pushed = st.W - given;
+                bool free = pushed.X == 0 && pushed.Y == 0 && pushed.Z == 0;
+                if (!free && _tied[i] || !(st.W.Length * h > 1e-6)) continue;
+                var inertia = InertiaOf(i);
+                if (FreeTurn(inertia, free ? w0 : w0 + pushed, h, out var mid, out var w1))
+                {
+                    _mid[i] = true;
+                    _midV[i] = st.V;
+                    _midW[i] = mid;
+                    st.W = w1;
+                }
+
+                if (_tied[i]) continue;
+                _spinTurned[i] = st.W;
+                _inertiaStart[i] = inertia;
+            }
+        }
+
+        /// <summary>
+        /// After the positions: two bodies sliding past each other have carried their contact's point two ways, and the
+        /// relaxation's and the bounce's impulses, equal and opposite, would act along two lines (2 m/s of slip in a 0.5 ms
+        /// substep: 1 mm apart, a moment nobody gave). Both arms meet at the middle of the two again.
+        /// </summary>
+        private void MeetContactArms()
+        {
+            for (int i = 0; i < _contactCount; i++)
+            {
+                ref var c = ref _contacts[i];
+                if (c.SB < 0) continue;
+                ref var a = ref _state[c.SA];
+                ref var b = ref _state[c.SB];
+                if (a.InvMass == 0 || b.InvMass == 0) continue;
+                var apart = (a.X + a.DX + c.RA - b.X - b.DX - c.RB) * 0.5;
+                c.RA -= apart;
+                c.RB += apart;
+            }
+        }
+
+        /// <summary>
+        /// After the relaxation and the bounce: their impulses were turned into spin by the inertia the substep began with; the
+        /// body has turned since, and the angular momentum they gave is I₀·Δω, so its spin is I₁⁻¹·I₀·Δω.
+        /// </summary>
+        private void SettleFreeSpins(int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                var turned = _spinTurned[i];
+                if (double.IsNaN(turned.X)) continue;
+                ref var st = ref _state[i];
+                var d = st.W - turned;
+                if (d.X == 0 && d.Y == 0 && d.Z == 0) continue;
+                st.W = turned + InertiaOf(i).Inverse() * (_inertiaStart[i] * d);
             }
         }
 

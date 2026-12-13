@@ -1179,6 +1179,7 @@ namespace RobotTwin.CoreSim.Mechanics
             PhaseTimes.Integrate += Lap();
 
             TurnJointArms();   // [solver] the relaxation solves where the anchors are now
+            MeetContactArms();   // [acisal-momentum] and each contact between moving bodies at one point
             RefactorJointChains();   // [d2-1] with the arms turned
             if (_islandCount < 2) RelaxIsland(-1);
             else ForIslands(_relax ??= RelaxIsland);
@@ -1186,6 +1187,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (_ropeCount > 0) KeepRopes();   // [dr-ip-makara] and the wrapped tethers'
 
             ApplyRestitution(h);
+            SettleFreeSpins(count);   // [acisal-momentum]
 
             for (int i = 0; i < count; i++)
             {
