@@ -292,6 +292,32 @@ komşuluklara bölünüyor (`WorldPhysics.AdviseWorld`), parça sayısının sı
 - **Sıradaki.** Yaklaşık 14 000 temiz düzenek, yarısı varsayılan tutuşla, beşte biri rastgele (0,3–1,5) tutuşla; sonra
   baştan eğitim ve sınav. Yeni model ancak her türde v2 kadar iyiyse yerine geçer.
 
+## Bağlantı modeli: gerçek aralık ve temasın ısısı (14 Aralık 2026)
+
+Temiz verinin ilk üçte biriyle yapılan deneme eğitimi sürtünme sınavının 160 sorusunu da bildi (v2: 103). O sınav kolaydır:
+içinde itilen parça hemen her zaman "önemli"dir. Aynı deneme temasta geriledi: 200 parçalı kulelerde 0,957 (v2: 0,995), başka
+üreteçten gelen yan yana dizili parçalarda 0,42 (v2: 1,00), duvara yaslanan tahtada 0,12 (v2: 0,78).
+
+- **Neden: modelin gördüğü aralık.** İkinci girdi biçimi iki parçanın aralığını merkezlerini birleştiren çizgi boyunca, her
+  birinin o yöndeki uzanımından hesaplıyor. Yan yana duran kutularda bu 2–4 mm, en çok 30 mm yanlış: gerçekten değen çiftler
+  −13 ile −0,5 mm, 0,3–5 mm uzakta duranlar −11 ile +2 mm görünüyor. Model ikisini ayırt edemez, daha çok veri de öğretemez.
+- **Üçüncü biçim.** Çiftin 15 girdisine üç sayı eklenir: şekillerin gerçek en kısa uzaklığı (oran ve mm'nin logaritması, en çok
+  50 mm) ve iki parçanın itişinin onları birbirine bastırması. Motor uzaklığı kendi en yakın nokta hesabından alır; eğitim
+  hattının başka bir motorla hesapladığıyla 2·10⁻⁵ içinde aynı. Kulelerde temas 0,998'e, dizilerde 0,76'ya çıktı.
+- **Sorusu olmayan temas.** Birbirine 0,05 mm'den yakın olup hafif olanın yükünün yüzde birinden azını aktaran çift eğitimde de
+  "bilinmiyor" sayılır: bir motor hep "değiyor", öbürü çoğu kez "değmiyor" der. Eski verinin sürtünme etiketi bozuk
+  düzenekleri de artık atılmaz, yalnız temasları öğretilir.
+- **Eksik düzenekler.** Yaslanan parça (merdiven problemi; kapıda yedi sahnesi var) ve boyunca itilen sıra üretime girdi. Dış
+  sınavlara benzedikleri için hiç görülmemiş üçüncü bir dış küme ayrıldı: oluk, mengene, çıkmalı kule, raf.
+- **Isı etiketleri.** Öğretmen düz iki yüzü dört küçük noktadan ısı geçirir sayıyordu. Motorun temas ısısı (düzlük tacı, pürüz,
+  hava filmi) ortanca 640 kat çok geçirir. Bir örnekte iletim etiketlerinin %28'i değişti, sürtünme ısısınınkiler değişmedi.
+  Isının kötü iletken parçanın içine yayılması zamanla hesaplanır: plastikte 4 saniyede yaklaşık 1 mm. İnce ağlı tam çözümle
+  fark tipik bir hava filminde %10–15, en çok %30.
+- **Bilinen fark.** Motorun sıcaklık alanı bu ilk saniyelerde kaba kalıyor: plastik, ahşap ve kauçuk parçaya 4 saniyede geçen ısı
+  tam çözümün 2–3 katı.
+
+Yayın koşulu aynı: yeni model, aynı motorda, hiçbir sınav satırında v2'den kötü olmayacak.
+
 ## Büyük dünyada ısı: parçalar arası ışınım kendi hızında (14 Aralık 2026)
 
 Bağlantı modelinin büyük dünyada kazandırıp kazandırmayacağına bakılırken ölçüldü: yığılmış, bir kısmı sıcak bloklarda adımın
