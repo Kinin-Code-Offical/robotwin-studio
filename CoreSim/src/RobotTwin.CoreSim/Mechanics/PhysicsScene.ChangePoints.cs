@@ -23,8 +23,9 @@ namespace RobotTwin.CoreSim.Mechanics
     /// substeps' turn of the line. What stands still, or turns slowly, has no such window.
     /// </para>
     /// <para>
-    /// Limit: past a change point a parallelogram can go on crossed, its links turning against each other. There the pin carries a large
-    /// push through the line, and letting it go takes energy out of the linkage at every pass; it never puts any in.
+    /// Past a change point a parallelogram can go on crossed, its links turning against each other, and keeps its energy there too
+    /// (<see cref="LeanJointChain"/>). Limit: from about 600 rad/s on, where the finest substep turns it by more than it should, it
+    /// gains some tenths of a per cent in a hundred turns.
     /// </para>
     /// </summary>
     public sealed partial class PhysicsScene
@@ -86,7 +87,40 @@ namespace RobotTwin.CoreSim.Mechanics
                 spin = Math.Max(spin, ((c >= 0 ? _state[c].W : Vec3.Zero) - (p >= 0 ? _state[p].W : Vec3.Zero)).LengthSquared);
             }
 
+            ch.Spin = Math.Sqrt(spin);
             return Math.Min(ChangePointWeakest, ChangePointTurns * ChangePointTurns * spin * _h * _h);
+        }
+
+        /// <summary>The share of its lever a closing pin gains or loses in a substep from which its opening follows it.</summary>
+        private const double LeastLean = 0.1;
+
+        /// <summary>How many times over a closing pin's opening is mended while its linkage turns by a radian, its lever at its longest.</summary>
+        private const double MendTurns = 4;
+
+        /// <summary>
+        /// [capraz] Near a change point a closing pin's opening is the linkage's turn off its way times a lever that goes to nothing at
+        /// the line and grows again after it. Held at what it was, as a joint's is, the lever left the turn to grow without bound: an
+        /// opening of 10 µm turned a crossed parallelogram's rocker at 2.4 times its crank where its way has 1.67, and past the line the
+        /// pin took back three quarters of the energy. So there the opening goes as the lever goes, which its last two substeps tell.
+        /// And away from the line it is mended in a part of a turn, however fast that is: at a joint's own 60 1/s what one pass left was
+        /// still there at the next, from 450 rad/s on.
+        /// </summary>
+        private static void LeanJointChain(JointChain ch, double h)
+        {
+            ch.Leans = false;
+            if (!ch.Loops) return;
+            int held = 0;
+            for (int i = 0; i < ch.Count; i++)
+            {
+                double now = ch.Closes[i] ? ch.Pivot[i] : 0, last = ch.Before[i] == held ? ch.LastPivot[i] : 0;
+                (ch.LastPivot[i], ch.Before[i], ch.Lean[i], ch.Mend[i]) = (now, held, 0, 0);
+                if (!ch.Closes[i] || ch.Dropped[i]) continue;
+                held++;
+                double lean = now > 0 && last > 0 ? Math.Max(-1, 1 - Math.Sqrt(last / now)) : 0;
+                if (Math.Abs(lean) >= LeastLean) ch.Lean[i] = lean / h;
+                ch.Mend[i] = Math.Min(MendTurns * ch.Spin * now, 0.2 / h);
+                ch.Leans |= ch.Lean[i] != 0 || ch.Mend[i] > 1;   // (a joint mends 60 times that by itself)
+            }
         }
 
         private int[] _linkage = Array.Empty<int>(), _linkagePart = Array.Empty<int>();

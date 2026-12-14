@@ -6433,7 +6433,9 @@ asamalar:
     alan: Fizik
     oncelik: P2
     kim: Ana oturum
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-15
+    kanit: 'FreeMechanismTests (çapraz ve düz paralelkenar, 30–550 rad/s, 1,5 s: enerji %0,2 içinde); docs/fizik/02-mekanik.md'
   - id: sivi-yuzey-2
     baslik: 'Yüzey geriliminin ayarı ve doğrulaması'
     ayrinti: 'DFSPH ile Akinci yüzey geriliminde γ''nın σ''ya ayarı, kipin gürültüye karışmaması, varsayılan yapılması; Rayleigh damla salınımı ve Jurin kılcal yükselmesiyle doğrulama.'

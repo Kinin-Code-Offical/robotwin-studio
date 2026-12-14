@@ -42,6 +42,15 @@ namespace RobotTwin.CoreSim.Mechanics
             public bool[] Closes = Array.Empty<bool>();
             public bool Loops;
             public double Window;
+
+            /// <summary>[capraz] How weak each closing unit is now and was a substep before (the square of its sine), and how many of them held before it then.</summary>
+            public double[] Pivot = Array.Empty<double>(), LastPivot = Array.Empty<double>();
+            public int[] Before = Array.Empty<int>();
+
+            /// <summary>[capraz] How a closing unit's error goes with its lever and how fast it is mended besides (1/s); whether any does in this substep.</summary>
+            public double[] Lean = Array.Empty<double>(), Mend = Array.Empty<double>(), Off = Array.Empty<double>();
+            public bool Leans;
+            public double Spin;   // how fast its joints turn (rad/s)
         }
 
         /// <summary>Joints joined through a moving body are solved together from this many (a large number turns it off).</summary>
@@ -75,6 +84,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 AimJointChain(_jointChains[k], h, true);
                 _jointChains[k].Aimed = 0;
+                LeanJointChain(_jointChains[k], h);
             }
             // A hinge's limit, drive or spring is solved on its own point's manifold (a Schur mass and a compensating push on
             // the point). Where the point is a chain's, the chain holds it each pass: the row is a plain one. Kept, a loop
@@ -485,7 +495,15 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 c.Dropped = new bool[count];
                 c.Closes = new bool[count];
+                c.Pivot = new double[count];
+                c.LastPivot = new double[count];
+                c.Lean = new double[count];
+                c.Off = new double[count];
+                c.Mend = new double[count];
+                c.Before = new int[count];
             }
+
+            Array.Clear(c.LastPivot, 0, count);
             return c;
         }
 
@@ -607,6 +625,7 @@ namespace RobotTwin.CoreSim.Mechanics
                         if (k >= j - b) sum -= f[i * w + (i - k)] * f[j * w + (j - k)];
                     if (i == j)
                     {
+                        if (shape && ch.Closes[i]) ch.Pivot[i] = sum / kij;
                         if (sum > (shape && ch.Closes[i] ? Math.Max(least, ch.Window) : least) * kij)
                         {
                             f[i * w] = Math.Sqrt(sum);
@@ -656,7 +675,10 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             var x = ch.X;
-            Substitute(ch, y, x);
+            if (ch.Leans)
+                for (int i = 0; i < n; i++)
+                    ch.Off[i] = ch.Dropped[i] ? 0 : ch.Units[i] is var v && v >= 0 ? _rows[v].Err : Component(_points[(-v - 1) / 3].Err, (-v - 1) % 3);
+            Substitute(ch, y, x, ch.Leans, useBias);
             // (the impulses that alone bend the points onto their arcs and hold the substep's forces, XArc, are held rigidly: left out
             // of the soft step's give)
 
@@ -708,7 +730,7 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>The chain's system solved for <paramref name="rhs"/> into <paramref name="x"/>: L y = rhs, then Lᵀ x = y (in place in rhs).</summary>
-        private static void Substitute(JointChain ch, double[] rhs, double[] x)
+        private static void Substitute(JointChain ch, double[] rhs, double[] x, bool lean = false, bool mend = false)
         {
             // (a left-out unit's row and column are the identity's, its right side 0)
             int n = ch.Count, b = ch.Band, w = b + 1;
@@ -718,6 +740,12 @@ namespace RobotTwin.CoreSim.Mechanics
                 double s = rhs[i];
                 for (int k = Math.Max(0, i - b); k < i; k++) s -= f[i * w + (i - k)] * rhs[k];
                 rhs[i] = s / f[i * w];
+                if (!lean) continue;
+                // [capraz] what the units before a closing one do not hold of its error goes with its lever (LeanJointChain)
+                s = ch.Off[i];
+                for (int k = Math.Max(0, i - b); k < i; k++) s -= f[i * w + (i - k)] * ch.Off[k];
+                ch.Off[i] = s / f[i * w];
+                rhs[i] -= (mend ? ch.Lean[i] - ch.Mend[i] : ch.Lean[i]) * ch.Off[i];
             }
 
             for (int i = n - 1; i >= 0; i--)

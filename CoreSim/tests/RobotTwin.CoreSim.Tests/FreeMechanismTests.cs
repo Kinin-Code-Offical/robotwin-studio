@@ -31,8 +31,8 @@ namespace RobotTwin.CoreSim.Tests
         private static void Pin(WorldDocument w, WorldObject a, WorldObject? b, Vec3 at) =>
             w.Joints.Add(new WorldJoint { Id = "P" + w.Joints.Count, Kind = WorldJointKind.Hinge, ObjectA = a.Id, ObjectB = b?.Id, AnchorX = at.X, AnchorY = at.Y, AnchorZ = 1, AxisZ = 1 });
 
-        /// <summary>A slider crank (rocker 0) or a four bar, its crank along +y.</summary>
-        private static (WorldPhysics P, SceneBody Crank) Make(double ground, double crank, double coupler, double rocker)
+        /// <summary>A slider crank (rocker 0) or a four bar, its crank along +y and its rocker on the same side of the ground, or crossed, on the other.</summary>
+        private static (WorldPhysics P, SceneBody Crank) Make(double ground, double crank, double coupler, double rocker, bool crossed = false)
         {
             var w = new WorldDocument();
             w.Environment.Gravity = 0;
@@ -43,7 +43,7 @@ namespace RobotTwin.CoreSim.Tests
             {
                 double d = (c - a).Length, x = (d * d + coupler * coupler - rocker * rocker) / (2 * d), y = Math.Sqrt(coupler * coupler - x * x);
                 var u = (c - a) / d;
-                b = a + u * x + new Vec3(-u.Y, u.X, 0) * y;
+                b = a + u * x + new Vec3(-u.Y, u.X, 0) * (crossed ? -y : y);
             }
 
             var k = Bar(w, "crank", o, a, 1);
@@ -79,9 +79,9 @@ namespace RobotTwin.CoreSim.Tests
         private static double Motion(WorldPhysics p) => p.Scene.Bodies.Where(b => !b.IsStatic).Sum(b => b.KineticEnergy);
 
         /// <summary>
-        /// A four bar, a parallelogram, one that is nearly one (half a millimetre off its change point on either side) and slider cranks
-        /// with a rod as short as their crank, at the world's own step. <paramref name="lost"/> is the share of the energy it may lose on
-        /// the way; it may gain a thousandth.
+        /// A four bar, a parallelogram, also crossed (its links turning against each other, each faster than the other by turns), one that is
+        /// nearly one (half a millimetre off its change point on either side) and slider cranks with a rod as short as their crank, at the
+        /// world's own step. <paramref name="lost"/> is the share of the energy it may lose on the way; it may gain as much, or a thousandth.
         /// </summary>
         [Theory]
         [InlineData(0.2, 0.05, 0.18, 0.09, 100, 0.001)]
@@ -91,13 +91,19 @@ namespace RobotTwin.CoreSim.Tests
         [InlineData(0.2, 0.05, 0.18, 0.0695, 100, 0.005)]
         [InlineData(0.2, 0.05, 0.2, 0.05, 50, 0.001)]
         [InlineData(0.2, 0.05, 0.2, 0.05, 100, 0.001)]
-        [InlineData(0.2, 0.05, 0.2, 0.05, 400, 1)]
+        [InlineData(0.2, 0.05, 0.2, 0.05, 400, 0.002)]
+        [InlineData(0.2, 0.05, 0.2, 0.05, 30, 0.001, true)]
+        [InlineData(0.2, 0.05, 0.2, 0.05, 100, 0.001, true)]
+        [InlineData(0.2, 0.05, 0.2, 0.05, 400, 0.002, true)]
+        [InlineData(0.12, 0.05, 0.12, 0.05, 200, 0.001, true)]
+        [InlineData(0.3, 0.04, 0.3, 0.04, 550, 0.005, true)]
+        [InlineData(0.3, 0.04, 0.3, 0.04, 550, 0.005)]
         [InlineData(0, 0.05, 0.06, 0, 100, 0.001)]
         [InlineData(0, 0.05, 0.0501, 0, 100, 0.002)]
         [InlineData(0, 0.05, 0.15, 0, 300, 0.001)]
-        public void ItKeepsItsEnergyOnceLetGo(double ground, double crank, double coupler, double rocker, double speed, double lost)
+        public void ItKeepsItsEnergyOnceLetGo(double ground, double crank, double coupler, double rocker, double speed, double lost, bool crossed = false)
         {
-            var (p, body) = Make(ground, crank, coupler, rocker);
+            var (p, body) = Make(ground, crank, coupler, rocker, crossed);
             double inertia = p.Scene.Bodies.Where(b => !b.IsStatic).Sum(b => b.Mass) * crank * crank;
             for (int i = 0; i < 3000 && Math.Abs(body.AngularVelocity.Z) < speed; i++)
             {
@@ -116,8 +122,8 @@ namespace RobotTwin.CoreSim.Tests
                 fast = Math.Max(fast, Math.Abs(body.AngularVelocity.Z));
             }
 
-            _out.WriteLine($"{ground * 1000}/{crank * 1000}/{coupler * 1000}/{rocker * 1000} mm at {speed} rad/s: {100 * (most / given - 1):F3} % / {100 * (least / given - 1):F3} %, ends {100 * (Motion(p) / given - 1):F3} %, fastest {fast:F0} rad/s");
-            Assert.InRange(most / given - 1, 0, lost == 1 ? 5e-3 : 1e-3);   // (the crossed parallelogram's way is another on each machine: 0.2 % on Linux)
+            _out.WriteLine($"{ground * 1000}/{crank * 1000}/{coupler * 1000}/{rocker * 1000} mm{(crossed ? " crossed" : "")} at {speed} rad/s: {100 * (most / given - 1):F3} % / {100 * (least / given - 1):F3} %, ends {100 * (Motion(p) / given - 1):F3} %, fastest {fast:F0} rad/s");
+            Assert.InRange(most / given - 1, 0, Math.Max(1e-3, lost));
             Assert.InRange(1 - least / given, 0, lost);
         }
 
