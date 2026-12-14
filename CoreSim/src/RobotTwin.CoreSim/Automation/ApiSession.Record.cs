@@ -4,12 +4,14 @@ using System.Globalization;
 using System.IO;
 using System.Text.Json.Nodes;
 using RobotTwin.CoreSim.Analysis.Reports;
+using RobotTwin.CoreSim.Formats;
 
 namespace RobotTwin.CoreSim.Automation
 {
     /// <summary>
     /// [ai-rl-paralel-kalan] A video of the live run while it steps (an episode of a training, say): pictures through one
-    /// camera at a rate of simulated time, kept until render.record_stop makes them a GIF.
+    /// camera at a rate of simulated time, kept until render.record_stop makes them a GIF, or [video-cikti] coded into an MP4 as
+    /// they are taken.
     /// </summary>
     public sealed partial class ApiSession
     {
@@ -22,14 +24,17 @@ namespace RobotTwin.CoreSim.Automation
             public SimRunner Runner = null!;
             public Action<double> Pump = null!;
             public bool Full;
+            public Mp4File? Film;       // coded as it runs: no picture is kept
+            public string? Path;
+            public int Taken;
         }
 
         private LiveVideo? _video;
 
         private void AddRecordMethods()
         {
-            Add("render.record", "{fps=10, width=320, height=240, eye?[x,y,z], target?[x,y,z] | object?, fov_deg=60, style?: flat|real, samples?, shadows?, max_frames=600} → {recording, fps, width, height} — pictures of the live run while it steps, one each 1/fps of simulated time, until render.record_stop", RecordStart);
-            Add("render.record_stop", "{path? (.gif)} → {frames, seconds, bytes, path | data (GIF, base64)} — the pictures since render.record as a GIF", RecordStop);
+            Add("render.record", "{path? (.mp4: coded as it runs), fps=10, width=320, height=240, eye?[x,y,z], target?[x,y,z] | object?, fov_deg=60, style?: flat|real, samples?, shadows?, quality=70, max_frames=600 (an .mp4: 36000)} → {recording, fps, width, height} — pictures of the live run while it steps, one each 1/fps of simulated time, until render.record_stop", RecordStart);
+            Add("render.record_stop", "{path? (.gif | .mp4), quality=70} → {frames, seconds, bytes, path | data (GIF, base64)} — the pictures since render.record as a GIF or an MP4 (H.264); one begun with an .mp4 path is closed", RecordStop);
         }
 
         private JsonNode RecordStart(JsonObject? p)
@@ -41,12 +46,20 @@ namespace RobotTwin.CoreSim.Automation
             var view = new JsonObject { ["width"] = w, ["height"] = h, ["fov_deg"] = J.N(J.Num(p, "fov_deg", 5, 170) ?? 60) };
             foreach (var key in new[] { "eye", "target", "object", "style", "samples", "shadows" })
                 if (J.Get(p, key) is { } v) view[key] = v.DeepClone();
+            string? film = J.Str(p, "path") is { } to ? SafePath(to, ".mp4") : null;
+            if (film != null) EvenSize(w, h);
             var video = new LiveVideo
             {
-                View = view, Fps = J.Num(p, "fps", 0.1, 60) ?? 10, Width = w, Height = h, MaxFrames = J.Int(p, "max_frames") ?? 600,
+                View = view, Fps = J.Num(p, "fps", 0.1, 60) ?? 10, Width = w, Height = h, MaxFrames = J.Int(p, "max_frames") ?? (film != null ? 36000 : 600), Path = film,
                 Runner = r, Start = r.Time, Next = r.Time
             };
             RenderFrame(view);   // a view it cannot draw fails here
+            if (film != null)
+            {
+                if (Path.GetDirectoryName(film) is { Length: > 0 } folder) Directory.CreateDirectory(folder);
+                video.Film = new Mp4File(film, w, h, video.Fps, QualityOf(p));
+            }
+
             video.Pump = t => Capture(video, t);
             _video = video;
             Capture(video, r.Time);
@@ -54,10 +67,33 @@ namespace RobotTwin.CoreSim.Automation
             return new JsonObject { ["recording"] = true, ["fps"] = J.N(video.Fps), ["width"] = w, ["height"] = h };
         }
 
+        /// <summary>H.264 codes colour for two pixels by two: a film's sides are even.</summary>
+        private static void EvenSize(int w, int h)
+        {
+            if (w % 2 != 0) throw ApiException.BadParam("width", "even for an .mp4");
+            if (h % 2 != 0) throw ApiException.BadParam("height", "even for an .mp4");
+        }
+
+        private static int QualityOf(JsonObject? p) => (int)Math.Round(J.Num(p, "quality", 1, 100) ?? 70);
+
+        /// <summary>The pictures' blue, green, red and alpha as an encoder takes them.</summary>
+        private static byte[] Rgb(byte[] bgra)
+        {
+            var rgb = new byte[bgra.Length / 4 * 3];
+            for (int i = 0, n = bgra.Length / 4; i < n; i++)
+            {
+                rgb[i * 3] = bgra[i * 4 + 2];
+                rgb[i * 3 + 1] = bgra[i * 4 + 1];
+                rgb[i * 3 + 2] = bgra[i * 4];
+            }
+
+            return rgb;
+        }
+
         private void Capture(LiveVideo video, double time)
         {
             if (time + 1e-12 < video.Next || video.Full) return;
-            if (video.Frames.Count >= video.MaxFrames)
+            if (video.Taken >= video.MaxFrames)
             {
                 video.Full = true;
                 return;
@@ -77,7 +113,9 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             Stamp(bgra, w, h, "t=" + time.ToString("0.00", CultureInfo.InvariantCulture) + "s");
-            video.Frames.Add(bgra);
+            video.Taken++;
+            if (video.Film != null) video.Film.Add(Rgb(bgra));
+            else video.Frames.Add(bgra);
         }
 
         private JsonNode RecordStop(JsonObject? p)
@@ -85,16 +123,28 @@ namespace RobotTwin.CoreSim.Automation
             var video = _video ?? throw new ApiException(ApiException.NotFound, "nothing is being recorded: render.record first", "not_recording");
             if (ReferenceEquals(video.Runner, Runner)) Capture(video, video.Runner.Time);   // the run's last instant, when a frame falls on it
             StopVideo();
+            if (video.Path != null)
+                return new JsonObject
+                {
+                    ["frames"] = video.Taken, ["seconds"] = J.N(video.Taken / video.Fps), ["bytes"] = new FileInfo(video.Path).Length, ["full"] = video.Full, ["path"] = video.Path
+                };
+            string? path = J.Str(p, "path") is { } asked ? SafePath(asked, ".gif", ".mp4") : null;
             using var ms = new MemoryStream();
-            if (video.Frames.Count > 0) GifWriter.Write(ms, video.Width, video.Height, video.Frames, (int)Math.Round(1000 / video.Fps));
+            if (path != null && path.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase))
+            {
+                EvenSize(video.Width, video.Height);
+                using var film = new Mp4File(ms, video.Width, video.Height, video.Fps, QualityOf(p));
+                foreach (var f in video.Frames) film.Add(Rgb(f));
+                film.Close();
+            }
+            else if (video.Frames.Count > 0) GifWriter.Write(ms, video.Width, video.Height, video.Frames, (int)Math.Round(1000 / video.Fps));
             var bytes = ms.ToArray();
             var result = new JsonObject
             {
-                ["frames"] = video.Frames.Count, ["seconds"] = J.N(video.Frames.Count / video.Fps), ["bytes"] = bytes.Length, ["full"] = video.Full
+                ["frames"] = video.Taken, ["seconds"] = J.N(video.Taken / video.Fps), ["bytes"] = bytes.Length, ["full"] = video.Full
             };
-            if (J.Str(p, "path") is { } path)
+            if (path != null)
             {
-                path = SafePath(path, ".gif");
                 File.WriteAllBytes(path, bytes);
                 result["path"] = path;
             }
@@ -107,6 +157,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             if (_video == null) return;
             _video.Runner.RemovePump(_video.Pump);
+            _video.Film?.Dispose();   // (what was filmed so far is a whole file)
             _video = null;
         }
     }

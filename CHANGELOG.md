@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **MP4 films without a screen:** `render.record` films the live run into an .mp4 as it steps (its pictures are coded as they are taken, not kept), `render.record_stop` and `analysis.video` write one too, 24, 30 or 60 pictures a second, to 1920 × 1080. The H.264 encoder is the engine's own, so it works the same on Windows and Linux with nothing installed; 326 pictures of 40 random films came out of an independent decoder as it says, to the bit (`VideoFileTests`).
 - **Pictures without a screen show what things are made of:** `render.frame`, `render.record`, `analysis.frame` and `analysis.video` take `style: real`: wood's rings, a print's layers, brushed steel, brass, carbon and rubber from the app's own table, the sun with shadows as soft as it is wide, the sky dimmed where something closes it off, reflections, and glass and water that bend the light. The same world, camera and seed give the same picture on any number of cores. An AI agent's `render_view` draws this way; the flat picture, one colour a body, stays the default of the API for datasets.
 
 ### Fixed

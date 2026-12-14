@@ -47,7 +47,7 @@ namespace RobotTwin.CoreSim.Automation
             "part_material", "particles", "passes", "path", "peak", "penalty", "per_decade", "per_source", "period_ms",
             "pin", "pins", "pitch", "place", "plc", "plies", "plots", "point", "points", "port", "port_axis", "port_pivot",
             "pose_topic", "position", "position_m", "positions", "predict_s", "prefix", "preset", "pressure_kpa", "pressure_pa", "probe", "project_data",
-            "projection", "prony", "psd", "purpose", "q", "quantity", "query", "queue_id", "radius", "randomize", "range_max", "rate",
+            "projection", "prony", "psd", "purpose", "q", "quality", "quantity", "query", "queue_id", "radius", "randomize", "range_max", "rate",
             "rate_hz", "realtime", "recording", "ref", "reference", "reference_c", "regions", "rel_tol", "remove", "reset",
             "resistance", "resolution", "resolution_m", "resume", "right", "robot", "roll", "rotation", "roughness_b_um", "roughness_um",
             "rpy_deg", "run", "run_a", "run_b", "run_id", "run_s", "runs", "runtime", "samples", "scale", "schema_version",

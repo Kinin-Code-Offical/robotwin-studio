@@ -359,16 +359,18 @@ TOOLS: List[Tool] = [
          _schema({"spec": {"type": "object"}, "file": {"type": "string"}, "out": {"type": "string"}}),
          lambda sim, a: sim.call("experiment.optimize", **_pick(a, "spec", "file", "out"))),
     Tool("replay_video", "Record a run's replay as a video",
-         "Writes the last run_analysis' replay as an animated GIF (path ends in .gif): from and to (s), fps, speed (0.5 = "
+         "Writes the last run_analysis' replay as an MP4 (path ends in .mp4) or an animated GIF (.gif): from and to (s), fps, speed (0.5 = "
          "slow motion), width, height; one view holds everything that moved unless object follows one or eye and target "
-         "set it; overlay paints the bodies by stress, fatigue, temperature or speed.",
-         _schema({"path": {"type": "string"}, "from": {"type": "number"}, "to": {"type": "number"},
+         "set it; overlay paints the bodies by stress, fatigue, temperature or speed; style real (the default without an overlay) "
+         "shows materials, sun and reflections, flat one colour a body.",
+         _schema({"path": {"type": "string"}, "style": {"type": "string", "enum": ["real", "flat"]}, "from": {"type": "number"}, "to": {"type": "number"},
                   "fps": {"type": "number", "minimum": 1, "maximum": 60}, "speed": {"type": "number", "exclusiveMinimum": 0},
-                  "width": {"type": "integer", "minimum": 16, "maximum": 1280}, "height": {"type": "integer", "minimum": 16, "maximum": 960},
+                  "width": {"type": "integer", "minimum": 16, "maximum": 1920}, "height": {"type": "integer", "minimum": 16, "maximum": 1080},
                   "object": {"type": "string"}, "overlay": {"type": "string", "enum": ["stress", "fatigue", "temperature", "speed"]},
                   "eye": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
                   "target": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}}, ["path"]),
-         lambda sim, a: sim.call("analysis.video", **_pick(a, "path", "from", "to", "fps", "speed", "width", "height", "object", "overlay", "eye", "target"))),
+         lambda sim, a: sim.call("analysis.video", style=a.get("style", "flat" if a.get("overlay") else "real"),
+                                 **_pick(a, "path", "from", "to", "fps", "speed", "width", "height", "object", "overlay", "eye", "target"))),
     Tool("export_report", "Write a run's report",
          "Writes the last run_analysis as one self-contained HTML page (path .html: charts, motion, joints, contacts, "
          "fatigue, falling plates, power, events) or as JSON (.json). video (true or {from, to, fps, speed, width, height, "

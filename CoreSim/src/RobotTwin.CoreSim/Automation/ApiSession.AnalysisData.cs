@@ -50,7 +50,7 @@ namespace RobotTwin.CoreSim.Automation
                 .Select(s => (JsonNode)new JsonObject { ["object"] = s.ObjectId, ["name"] = s.Name, ["frequencies_hz"] = J.Arr(s.Modal!.Frequencies) }).ToArray()));
             Add("analysis.flow", "{time?} → the air flow's frames [{time, name, cd, cl, drag_n …}] | one frame's slice fields and streamlines", AnalysisFlow);
             Add("analysis.events", "{from?, to?, kind?, code?, max=1000} → [{time, source, kind, code, message}]", AnalysisEvents);
-            Add("analysis.video", "{path (.gif), from?, to? | around: {event | peak, before_s=0.5, after_s=0.5}, fps=20, speed=1, width=480, height=360, fov_deg=50, eye?[x,y,z], target?[x,y,z] | object?, overlay?, overlays?, scale?, deform_scale?} → {path, frames, bytes} (frames between two samples marked *)", AnalysisVideo);
+            Add("analysis.video", "{path (.gif | .mp4), from?, to? | around: {event | peak, before_s=0.5, after_s=0.5}, fps=20, speed=1, width=480, height=360, fov_deg=50, eye?[x,y,z], target?[x,y,z] | object?, overlay?, overlays?, scale?, deform_scale?, style?: flat|real, quality=70 (.mp4)} → {path, frames, bytes} (frames between two samples marked *)", AnalysisVideo);
             AddRenderMomentMethods();   // [render-olay] render.pick (Automation/ApiSession.RenderMoment.cs)
         }
 
@@ -278,24 +278,24 @@ namespace RobotTwin.CoreSim.Automation
 
         private JsonNode AnalysisVideo(JsonObject? p)
         {
-            string path = SafePath(J.ReqStr(p, "path"), ".gif");
-            var v = ReplayGif(AnalysisOrThrow(), p, "en");
+            string path = SafePath(J.ReqStr(p, "path"), ".gif", ".mp4");
+            var v = ReplayFilm(AnalysisOrThrow(), p, "en", path.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase));
             if (Path.GetDirectoryName(path) is { Length: > 0 } folder) Directory.CreateDirectory(folder);
-            File.WriteAllBytes(path, v.Gif);
+            File.WriteAllBytes(path, v.Film);
             return new JsonObject
             {
-                ["path"] = path, ["bytes"] = v.Gif.Length, ["frames"] = v.Frames, ["width"] = v.Width, ["height"] = v.Height,
+                ["path"] = path, ["bytes"] = v.Film.Length, ["frames"] = v.Frames, ["width"] = v.Width, ["height"] = v.Height,
                 ["fps"] = J.N(v.Fps), ["from"] = J.N(v.From), ["to"] = J.N(v.To), ["eye"] = v.Eye, ["target"] = v.Target,
             };
         }
 
         /// <summary>
-        /// [api-deney] The replay from <c>from</c> to <c>to</c> as an animated GIF, frame by frame as analysis.frame draws it
+        /// [api-deney] The replay from <c>from</c> to <c>to</c> as an animated GIF or an MP4, frame by frame as analysis.frame draws it
         /// (an overlay too). Unless it follows an object or is given a viewpoint, one view holds the whole video: aimed at the
         /// middle of everywhere the moving bodies went, far enough for all of it (a falling sheet from its start to the floor).
         /// <c>speed</c> below 1 is slow motion.
         /// </summary>
-        private (byte[] Gif, int Frames, int Width, int Height, double Fps, double From, double To, string Caption, JsonNode? Eye, JsonNode? Target) ReplayGif(AnalysisResult r, JsonObject? p, string language)
+        private (byte[] Film, int Frames, int Width, int Height, double Fps, double From, double To, string Caption, JsonNode? Eye, JsonNode? Target) ReplayFilm(AnalysisResult r, JsonObject? p, string language, bool mp4 = false)
         {
             var store = r.Channels;
             if (store.Count == 0) throw ApiException.Missing("recording", "analysis");
@@ -311,13 +311,15 @@ namespace RobotTwin.CoreSim.Automation
             if (!(to > from)) throw ApiException.BadParam("to", "must be after from, within the recording (" + start.ToString("0.###", CultureInfo.InvariantCulture) + " … " + end.ToString("0.###", CultureInfo.InvariantCulture) + " s)");
             double fps = J.Num(p, "fps", 1, 60) ?? 20, speed = J.Num(p, "speed", 0.01, 100) ?? 1;
             int w = J.Int(p, "width") ?? 480, h = J.Int(p, "height") ?? 360;
-            if (w < 16 || w > 1280) throw ApiException.BadParam("width", "must be within 16 … 1280");
-            if (h < 16 || h > 960) throw ApiException.BadParam("height", "must be within 16 … 960");
+            int widest = mp4 ? 1920 : 1280, tallest = mp4 ? 1080 : 960, most = mp4 ? 18000 : 1500;   // (an MP4 is coded as it is drawn)
+            if (w < 16 || w > widest) throw ApiException.BadParam("width", "must be within 16 … " + widest);
+            if (h < 16 || h > tallest) throw ApiException.BadParam("height", "must be within 16 … " + tallest);
+            if (mp4) EvenSize(w, h);
             int frames = (int)Math.Floor((to - from) / speed * fps + 1e-9) + 1;
-            if (frames > 1500) throw ApiException.BadParam("fps", "at most 1500 frames: fewer a second, a shorter span or a faster speed");
+            if (frames > most) throw ApiException.BadParam("fps", "at most " + most + " frames: fewer a second, a shorter span or a faster speed");
             double fov = J.Num(p, "fov_deg", 5, 170) ?? 50;
             var view = new JsonObject { ["width"] = w, ["height"] = h, ["fov_deg"] = J.N(fov) };
-            foreach (string key in new[] { "object", "overlay", "overlays", "scale", "deform_scale", "eye", "target", "range_max", "shadows" })
+            foreach (string key in new[] { "object", "overlay", "overlays", "scale", "deform_scale", "eye", "target", "range_max", "shadows", "style" })
                 if (J.Get(p, key) is { } n) view[key] = JsonNode.Parse(n.ToJsonString());
             if (!view.ContainsKey("object") && !view.ContainsKey("eye") && !view.ContainsKey("target"))
             {
@@ -331,7 +333,9 @@ namespace RobotTwin.CoreSim.Automation
                 view["eye"] = J.V(centre + new Vec3(-0.62, -0.55, upright ? 0.22 : 0.56).Normalized() * distance);
             }
 
-            var pictures = new List<byte[]>(frames);
+            var pictures = new List<byte[]>(mp4 ? 0 : frames);
+            using var ms = new MemoryStream();
+            using var film = mp4 ? new Formats.Mp4File(ms, w, h, fps, QualityOf(p)) : null;
             for (int k = 0; k < frames; k++)
             {
                 view["time"] = J.N(Math.Min(to, from + k * speed / fps) - start);
@@ -348,11 +352,12 @@ namespace RobotTwin.CoreSim.Automation
 
                 bool between = reading["interpolated"]?.GetValue<bool>() == true;   // [render-olay] a frame between two samples: marked *
                 Stamp(bgra, w, h, "t=" + ((double)view["time"]!).ToString("0.00", CultureInfo.InvariantCulture) + "s" + (between ? "*" : string.Empty));
-                pictures.Add(bgra);
+                if (film != null) film.Add(Rgb(bgra));
+                else pictures.Add(bgra);
             }
 
-            using var ms = new MemoryStream();
-            GifWriter.Write(ms, w, h, pictures, (int)Math.Round(1000 / fps));
+            film?.Close();
+            if (film == null) GifWriter.Write(ms, w, h, pictures, (int)Math.Round(1000 / fps));
             var inv = CultureInfo.InvariantCulture;
             string caption = language == "tr"
                 ? string.Format(Formats.TextCulture.Turkish, "{0:0.##}–{1:0.##} s, saniyede {2:0.#} kare, {3:0.##}× hız{4}", from, to, fps, speed, view.ContainsKey("overlay") ? ", " + J.Str(view, "overlay") : string.Empty)

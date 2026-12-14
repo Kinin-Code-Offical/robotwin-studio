@@ -183,8 +183,8 @@ namespace RobotTwin.CoreSim.Automation
             var video = J.Get(p, "video");
             if (video is JsonObject || (video != null && J.Bool(p, "video", false)))
             {
-                var v = ReplayGif(r, video as JsonObject, language);
-                extras.Gif = v.Gif;
+                var v = ReplayFilm(r, video as JsonObject, language);
+                extras.Gif = v.Film;
                 extras.GifCaption = v.Caption;
             }
 
