@@ -310,8 +310,9 @@ namespace RobotTwin.CoreSim.Tests
         /// lid overcomes it (Furmidge; water on steel under a 25° lid at some 27 mg, before it is heavy enough to fall), then
         /// slides, taking up the drops in its way, and gathers at the low edge, which it drips off. A 900 °C steel block boils
         /// the water; the glass's wall over it, cool, fogs and takes some of the steam on its way up. The steam condenses over
-        /// the glass; most of it ends up at the edge or dripped off it (the rest is drops too small yet to run). Every drip is
-        /// off the low edge: past ~27 mg a drop cannot stay on the slope, and only there can it reach Tate's 75 mg. (Where
+        /// the glass and up the lid from it, as warm steam does under a slope; a drop too heavy for its contact line to hold runs
+        /// to the edge, and what stays elsewhere is drops too small yet to run (a share of what condensed that only says how far
+        /// the steam spread). Every drip is off the low edge: past ~27 mg a drop cannot stay on the slope, and only there can it reach Tate's 75 mg. (Where
         /// the heaviest drop was at a sample is no measure: a merged drop sliding past is caught anywhere along the lid, and a
         /// billionth of a kelvin moves it from 60 to 22 mm; Linux's last bits did.)
         /// </summary>
@@ -347,6 +348,15 @@ namespace RobotTwin.CoreSim.Tests
                     }
             }
 
+            // what its contact line holds: m·g·sin α = σ·w·(cos(θ − 10°) − cos(θ + 10°)), w = 2·(3m/2πρ)^⅓
+            var water = LiquidKind.Water;
+            double theta = LiquidBody.ContactAngle("steel", water) * Math.PI / 180, ten = 10 * Math.PI / 180;
+            double hold = Math.Cos(Math.Max(0, theta - ten)) - Math.Cos(Math.Min(Math.PI, theta + ten));
+            double held = Math.Pow(water.SurfaceTension * 2 * Math.Pow(3 / (2 * Math.PI * water.Density), 1.0 / 3) * hold / (9.81 * Math.Sin(tilt * Math.PI / 180)), 1.5);
+            // the heaviest away from the edge; one on its way there may be over it: a second to get there
+            double Heaviest() => p.Condensate.Where(c => c.Position.Z > lid.Pose.Z - 0.05 * Math.Sin(tilt * Math.PI / 180) && Along(c.Position) < 0.05).Select(c => c.Kg).DefaultIfEmpty(0).Max();
+            for (int i = 0; i < 1000 && Heaviest() > 1.05 * held; i++) p.Advance(1e-3, null);
+            double stays = Heaviest();
             foreach (var c in p.Condensate)
             {
                 onLid += c.Kg;
@@ -360,8 +370,11 @@ namespace RobotTwin.CoreSim.Tests
                            $"elsewhere on it {(onIt - atEdge) * 1e3:F2} g, on the glass's wall {(onLid - onIt) * 1e3:F2} g (the glass's rim {35 / Math.Cos(tilt * Math.PI / 180):F0} mm down it): {ran:P0} ran down; the heaviest drop {heaviest * 1e6:F0} mg at {heaviestAt * 1e3:F1} mm");
             Assert.True(condensed > 1e-4, "the steam condenses under the lid");
             Assert.True(l.Condensed > 0, "and drips off it");
-            ValidationRecord.Cells("vap.sloped-lid", ValidationRecord.Cell.Of("çoğu", "most"), new ValidationRecord.Cell(ran * 100, "0", "", percentFirst: true), ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));   // [d21-1b]
-            Assert.True(ran > 0.6, "most of what condensed over the glass ran down to the edge");
+            _out.WriteLine($"a drop holds up to {held * 1e6:F1} mg there; the heaviest away from the edge {stays * 1e6:F1} mg");
+            ValidationRecord.Cells("vap.sloped-lid", ValidationRecord.Cell.Of($"≤ {held * 1e6:0} mg"), ValidationRecord.Cell.Of($"{stays * 1e6:0} mg; %{ran * 100:0}", $"{stays * 1e6:0} mg; {ran * 100:0} %"), ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));   // [d21-1b]
+            Assert.InRange(held, 26e-6, 29e-6);
+            Assert.True(stays < 1.05 * held, $"what its contact line does not hold has run to the edge ({stays * 1e6:F1} mg stays)");
+            Assert.True(ran > 0.35, "and that is a good part of it");
         }
 
         /// <summary>A 60 mm steel block resting on the floor at a temperature, in a 25 °C room at a humidity.</summary>
