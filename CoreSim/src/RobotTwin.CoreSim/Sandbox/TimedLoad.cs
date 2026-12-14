@@ -195,7 +195,8 @@ namespace RobotTwin.CoreSim.Sandbox
             Id == o.Id && Target == o.Target && Kind == o.Kind && X == o.X && Y == o.Y && Z == o.Z && Local == o.Local && Start == o.Start && Duration == o.Duration &&
             Rise == o.Rise && Fall == o.Fall && Shape == o.Shape && Frequency == o.Frequency && Repeat == o.Repeat && Every == o.Every && Limit == o.Limit &&
             Whole == o.Whole && Off == o.Off && TrackEvery == o.TrackEvery && SameTrack(Track, o.Track) && Nullable.Equals(Point, o.Point) &&
-            LoadTrigger.Same(When, o.When) && Size == o.Size && XOf == o.XOf && YOf == o.YOf && ZOf == o.ZOf;
+            LoadTrigger.Same(When, o.When) && Size == o.Size && XOf == o.XOf && YOf == o.YOf && ZOf == o.ZOf &&
+            LoadSeries.Same(Series, o.Series);
 
         private static bool SameTrack(double[]? a, double[]? b) => ReferenceEquals(a, b) || a != null && b != null && a.AsSpan().SequenceEqual(b);
 

@@ -26,8 +26,8 @@ namespace RobotTwin.CoreSim.Sandbox
     /// <summary>
     /// [yuk-formul] A load that follows functions of the time: its size, and each part of its vector, so its direction too. They are
     /// written in the world's expression language (Sdk/Expressions) with t (s since the load started), T (how long it lasts), time
-    /// (the run's clock), x y z (its place, m) and vx vy vz (that place's speed, m/s). A size takes the vector's direction; the shape
-    /// and the rise and fall multiply what the functions give.
+    /// (the run's clock), x y z (its place, m) and vx vy vz (that place's speed, m/s), and may call the load's series by their names
+    /// (Sandbox/LoadSeries.cs). A size takes the vector's direction; the shape and the rise and fall multiply what the functions give.
     /// </summary>
     public sealed partial class TimedLoad
     {
@@ -45,6 +45,10 @@ namespace RobotTwin.CoreSim.Sandbox
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? ZOf { get; set; }
 
+        /// <summary>[yuk-dizi] The curves its functions may call by name; null: none. A list and its series are replaced, never changed.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<LoadSeries>? Series { get; set; }
+
         /// <summary>It follows a function rather than a number.</summary>
         [JsonIgnore]
         public bool HasFunctions => Size != null || XOf != null || YOf != null || ZOf != null;
@@ -58,18 +62,24 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private static readonly string[] Variables = { "t", "T", "time", "x", "y", "z", "vx", "vy", "vz" };
 
-        private static readonly ExpressionScope FunctionScope = MakeScope();
+        private static readonly ExpressionScope FunctionScope = MakeScope(null);
 
-        private static ExpressionScope MakeScope()
+        private static ExpressionScope MakeScope(IReadOnlyList<LoadSeries>? series)
         {
+            if (series == null && FunctionScope != null) return FunctionScope;
             var s = new ExpressionScope();
             foreach (string v in Variables) s.Declare(v);
+            foreach (var one in series ?? Array.Empty<LoadSeries>()) s.Function(one.Name, one.At);
             return s;
         }
+
+        internal static bool IsVariable(string name) => Array.IndexOf(Variables, name) >= 0;
 
         private sealed class Compiled
         {
             public string? Size, X, Y, Z;
+            public List<LoadSeries>? Series;
+            public LoadSeries[] Called = Array.Empty<LoadSeries>();   // those its functions call
             public Func<double[], double>? SizeOf, XOf, YOf, ZOf;
             public double[] Slots = Array.Empty<double>();
             public bool OfState;
@@ -84,14 +94,15 @@ namespace RobotTwin.CoreSim.Sandbox
         private Compiled Functions()
         {
             var c = _compiled;
-            if (c != null && c.Size == Size && c.X == XOf && c.Y == YOf && c.Z == ZOf) return c;
-            c = new Compiled { Size = Size, X = XOf, Y = YOf, Z = ZOf, Slots = FunctionScope.NewSlots() };
+            if (c != null && c.Size == Size && c.X == XOf && c.Y == YOf && c.Z == ZOf && ReferenceEquals(c.Series, Series)) return c;
+            var scope = MakeScope(Series);
+            c = new Compiled { Size = Size, X = XOf, Y = YOf, Z = ZOf, Series = Series, Slots = scope.NewSlots(), Called = Series?.Where(Calls).ToArray() ?? Array.Empty<LoadSeries>() };
             Func<double[], double>? Of(string? source)
             {
                 if (source == null) return null;
-                c.OfState |= Reads(source);
+                c.OfState |= Reads(source, scope);
                 c.Jumps |= System.Text.RegularExpressions.Regex.IsMatch(source, @"[<>=?%!]|\b(if|square|saw|pulse|step|floor|ceil|round|frac|sign|hash)\b");
-                return ExpressionProgram.CompileExpression(source, FunctionScope);
+                return ExpressionProgram.CompileExpression(source, scope);
             }
 
             c.SizeOf = Of(Size);
@@ -102,10 +113,19 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>It reads where the part is or how fast it goes, or the run's clock: not known before the run.</summary>
-        private static bool Reads(string source)
+        private static bool Reads(string source, ExpressionScope scope)
         {
-            foreach (string name in ExpressionProgram.Compile("f = " + source, FunctionScope).Read)
+            foreach (string name in ExpressionProgram.Compile("f = " + source, scope).Read)
                 if (name != "t" && name != "T" && name != "f") return true;
+            return false;
+        }
+
+        /// <summary>One of its functions calls the series.</summary>
+        public bool Calls(LoadSeries series)
+        {
+            string call = @"(?<![\w.])" + System.Text.RegularExpressions.Regex.Escape(series.Name) + @"\s*\(";
+            foreach (string? f in new[] { Size, XOf, YOf, ZOf })
+                if (f != null && System.Text.RegularExpressions.Regex.IsMatch(f, call)) return true;
             return false;
         }
 
@@ -143,35 +163,51 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             if (!HasFunctions || Problem() != null) return Vector;
             var best = Vec3.Zero;
-            for (int i = 0; i <= 200; i++)
-                if (VectorAt(Duration * Math.Min(i + 1e-6, 200 - 1e-6) / 200) is var v && v.LengthSquared > best.LengthSquared * (1 + 1e-9)) best = v;
+            foreach (double t in Looks(200))
+                if (VectorAt(t) is var v && v.LengthSquared > best.LengthSquared * (1 + 1e-9)) best = v;
             return best;
         }
 
         /// <summary>What cannot be read of a function, in Turkish and English; null when it can be.</summary>
-        public static (string Turkish, string English)? FunctionProblem(string source)
+        public static (string Turkish, string English)? FunctionProblem(string source, IReadOnlyList<LoadSeries>? series = null)
         {
             if (string.IsNullOrWhiteSpace(source)) return ("fonksiyonu boş", "its function is empty");
             try
             {
-                ExpressionProgram.CompileExpression(source, FunctionScope);
+                ExpressionProgram.CompileExpression(source, MakeScope(series));
                 return null;
             }
             catch (ExpressionException ex)
             {
-                return (ex.Detail, $"its function '{source}' cannot be read at character {ex.Position + 1} (variables: {string.Join(", ", Variables)})");
+                return (ex.Detail, $"its function '{source}' cannot be read at character {ex.Position + 1} (variables: {string.Join(", ", Variables)}" +
+                    (series?.Count > 0 ? "; series: " + string.Join(", ", series.Select(s => s.Name)) : string.Empty) + ")");
             }
         }
 
         private (string Turkish, string English)? FunctionsProblem()
         {
+            foreach (var s in Series ?? Enumerable.Empty<LoadSeries>())
+            {
+                if (s.Problem() is { } no) return no;
+                if (Series!.Count(o => o.Name == s.Name) > 1) return ($"'{s.Name}' adında iki dizi var", $"it has two series named '{s.Name}'");
+            }
+
             if (!HasFunctions) return null;
             if (!CanFollow(Kind)) return ("darbe fonksiyon izlemez", "a blow follows no function: use a force or a torque");
             if (Track != null) return ("kayıtlı itiş fonksiyon izlemez", "a recorded push follows no function");
             if (AtOnce) return ("fonksiyon için bir süresi olmalı", "it needs a duration to follow a function");
             foreach (string? f in new[] { Size, XOf, YOf, ZOf })
-                if (f != null && FunctionProblem(f) is { } wrong) return wrong;
+                if (f != null && FunctionProblem(f, Series) is { } wrong) return wrong;
             return null;
+        }
+
+        /// <summary>The moments its curve is looked at for its largest: evenly over its time, and at each sample of the series it calls.</summary>
+        private IEnumerable<double> Looks(int n)
+        {
+            for (int i = 0; i <= n; i++) yield return Duration * Math.Min(i + 1e-6, n - 1e-6) / n;
+            foreach (var s in Functions().Called)
+                foreach (double t in s.Times)
+                    if (t <= Duration) yield return t;
         }
 
         /// <summary>The vector the numbers and the functions give <paramref name="t"/> seconds into it, in its own axes, before its shape; nothing where a function has no value.</summary>
@@ -202,7 +238,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>
         /// The sum of <see cref="VectorAt"/> over time from <paramref name="a"/> to <paramref name="b"/> seconds into it, the part as it is
         /// now: by Gauss's five points over the run's step, over each eighth of it when a function may jump, so what a pulse gives is
-        /// within an eighth of a step of it.
+        /// within an eighth of a step of it; from sample to sample of a series, so what a record gives is the record's own sum.
         /// </summary>
         public Vec3 VectorSum(double a, double b, in LoadState now = default)
         {
@@ -210,6 +246,23 @@ namespace RobotTwin.CoreSim.Sandbox
             b = Math.Min(Duration, b);
             if (!(b > a)) return Vec3.Zero;
             if (!HasFunctions) return Vector * ShapeSum(a, b);
+            var called = Functions().Called;
+            if (called.Length == 0) return Gauss(a, b, now);
+            var all = Vec3.Zero;
+            for (double at = a; at < b;)
+            {
+                double next = b;
+                foreach (var s in called)
+                    if (s.After(at) is var k && k < s.Times.Length && s.Times[k] < next) next = s.Times[k];
+                all += Gauss(at, next, now);
+                at = next;
+            }
+
+            return all;
+        }
+
+        private Vec3 Gauss(double a, double b, in LoadState now)
+        {
             int pieces = Functions().Jumps ? 8 : 1;
             const double x1 = 0.538469310105683, x2 = 0.906179845938664, w0 = 0.568888888888889, w1 = 0.478628670499366, w2 = 0.236926885056189;
             var sum = Vec3.Zero;
@@ -239,10 +292,9 @@ namespace RobotTwin.CoreSim.Sandbox
             double key = Duration + 1e3 * Rise + 1e6 * Fall + 1e9 * Frequency + X + 7 * Y + 13 * Z + (int)Shape;
             if (!double.IsNaN(c.Peak) && c.PeakFor == key) return (c.Peak, c.BothWays);
             double most = 0, least = 0;
-            const int n = 1000;
-            for (int i = 0; i <= n; i++)
+            foreach (double t in Looks(1000))
             {
-                double v = SignedAt(Duration * Math.Min(i + 1e-6, n - 1e-6) / n);
+                double v = SignedAt(t);
                 most = Math.Max(most, v);
                 least = Math.Min(least, v);
             }

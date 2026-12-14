@@ -113,6 +113,17 @@ kendisidir. Biçim, yumuşak giriş ve çıkış bununla çarpılır.
 * Klip bölününce ikinci yarıda `t`, `(t + bölünen an)` olur, `T` bütünün süresinde kalır.
 * Parçanın yerini ya da hızını okuyan fonksiyonun eğrisi önceden bilinemez, klip düz dolar.
 
+## Dosyadan okunan diziler
+
+Yükün `Series` listesi adlı eğriler taşır (`Sandbox/LoadSeries.cs`); fonksiyonlar onları adıyla çağırır: `Fx(t)`, `2*Fx(t - 0.1)`. Dizi
+dünya dosyasında durur, kaynak dosyanın yalnız adı saklanır.
+
+* İki örnek arası doğru; kaydın dışında 0; aynı anda iki örnek bir sıçramadır.
+* Adım ortalaması, çağrılan dizilerin örnek anlarında bölünür: adımdan sık kaydın da itmesi aynen verilir (`LoadSeriesTests`).
+* Birim başlıktan ya da başlığın altındaki satırdan okunup SI'ya çevrilir; bilinmeyen birim, geri giden zaman ve sayı olmayan hücre satır
+  numarasıyla reddedilir.
+* API: `series` [{`name`, `t`, `v`} | {`file`}]. Ekranda *fx* → **Dosyadan…**; kartta dosyanın adı, dizileri, örnek sayısı ve süresi.
+
 Ölçütler: 5·sin(2πt) yarım dalgada 5/π N·s (10⁻⁶); yönü dönen, büyüklüğü artan kuvvet sayısal integralle (10⁻⁵); cos ve sin hızıyla
 300 mm yarıçaplı daire 0,2 mm içinde, tutulmayan yönde serbest düşme; −80·x ile 2 kg'nin periyodu 2π√(m/k), %0,2.
 

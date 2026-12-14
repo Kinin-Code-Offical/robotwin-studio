@@ -28,7 +28,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private static readonly string[] LoadFields =
         {
-            "id", "target", "kind", "vector", "frame", "at", "start", "duration", "rise", "fall", "shape", "frequency_hz", "repeat", "every", "limit", "whole", "enabled", "name", "when", "size"
+            "id", "target", "kind", "vector", "frame", "at", "start", "duration", "rise", "fall", "shape", "frequency_hz", "repeat", "every", "limit", "whole", "enabled", "name", "when", "size", "series"
         };
 
         private static readonly (string Name, LoadEvent Event)[] LoadEvents =
@@ -39,7 +39,8 @@ namespace RobotTwin.CoreSim.Automation
         private void AddLoadMethods()
         {
             const string fields = "vector?[x,y,z], each a number or a function (\"5*sin(2*pi*t)\") of t (s since it started), T (its duration), time (the run's), x y z (its place, m), vx vy vz (that place's speed), "
-                + "size?: a function of the same: the vector's length over time, its direction kept; null: the vector's own; frame?: world|part=world, at?[x,y,z] m in the part's frame (force, impulse; none: its centre of mass), start? s (add: now), "
+                + "size?: a function of the same: the vector's length over time, its direction kept; null: the vector's own; "
+                + "series?: [{name, t: [s], v: [SI]} | {file: a .csv or .txt, its first column the time}]: curves the functions call by name (\"2*Fx(t)\"), straight between samples, 0 outside them; an add without a duration lasts as long as they do; null: none; frame?: world|part=world, at?[x,y,z] m in the part's frame (force, impulse; none: its centre of mass), start? s (add: now), "
                 + "duration? s, rise? s, fall? s, shape?: constant|half_sine|sine|square|triangle, frequency_hz?, repeat?, every? s, limit? (N or N·m: the most a held speed pushes), whole?: bool (everything joined to the part), enabled?=true, name?, "
                 + "when?: {event: contact|enter|exit|above|below|break, of?: part (contact, break: none is the target, a break also takes a joint; enter, exit: none is any part), with?: part|\"world\" (contact: none is anything), "
                 + "zone? (enter, exit: a trigger zone), node? (above, below: \"object:pin\" or a net), level?=0 V (contact: least force N), again?=false}: start is counted from this event (add: 0); null: from the run's start";
@@ -56,6 +57,8 @@ namespace RobotTwin.CoreSim.Automation
                 if ((w.World.Loads?.Count ?? 0) >= 10_000) throw ApiException.BadParam("target", "the world has 10000 loads already");
                 var l = new TimedLoad { Id = w.World.NextId("L"), Target = ObjectId(J.ReqStr(p, "target")), Kind = LoadKind(J.ReqStr(p, "kind")), Start = R.Time };
                 if (p!["vector"] == null) throw ApiException.BadParam("vector", "expected [x, y, z]");
+                ReadSeries(p!, l);
+                if (!p!.ContainsKey("duration") && l.Series?.Max(s => s.End) is { } lasts) l.Duration = lasts;
                 ReadVector(p!, l);
                 if (p!["when"] != null) l.Start = 0;
                 ReadWhen(w, p!, l);
@@ -72,6 +75,7 @@ namespace RobotTwin.CoreSim.Automation
                 var l = old.Clone();
                 if (J.Str(p, "target") is { } target) l.Target = ObjectId(target);
                 if (J.Str(p, "kind") is { } kind) l.Kind = LoadKind(kind);
+                ReadSeries(p!, l);
                 ReadVector(p!, l);
                 ReadWhen(w, p!, l);
                 ReadLoad(p!, l);
@@ -165,10 +169,61 @@ namespace RobotTwin.CoreSim.Automation
                 return (one.X, null);
             }
 
-            static string Function(string name, string text)
+            string Function(string name, string text)
             {
                 text = TimedLoad.CleanFunction(text);
-                return TimedLoad.FunctionProblem(text) is { } wrong ? throw ApiException.BadParam(name, wrong.English) : text;
+                return TimedLoad.FunctionProblem(text, l.Series) is { } wrong ? throw ApiException.BadParam(name, wrong.English) : text;
+            }
+        }
+
+        /// <summary>[yuk-dizi] The load's series as given: numbers, or the columns of a file.</summary>
+        private void ReadSeries(JsonObject p, TimedLoad l)
+        {
+            if (!p.ContainsKey("series")) return;
+            if (p["series"] == null)
+            {
+                l.Series = null;
+                return;
+            }
+
+            if (p["series"] is not JsonArray { Count: >= 1 and <= 32 } a) throw ApiException.BadParam("series", "1 to 32 of {name, t, v} or {file}, or null");
+            var list = new List<LoadSeries>();
+            foreach (var n in a)
+            {
+                var q = n as JsonObject ?? throw ApiException.BadParam("series", "each {name, t, v} or {file}");
+                if (J.Str(q, "file") is { } file)
+                {
+                    ApiException.OnlyFields(q, "series", "file");
+                    string full = SafePath(file, ".csv", ".txt");
+                    if (!File.Exists(full)) throw ApiException.BadParam("file", "there is no such file");
+                    if (new FileInfo(full).Length > 64L << 20) throw ApiException.BadParam("file", "over 64 MB");
+                    try
+                    {
+                        list.AddRange(LoadSeries.Read(File.ReadAllText(full), Path.GetFileName(full), list.Select(s => s.Name)));
+                    }
+                    catch (LoadSeriesException ex)
+                    {
+                        throw ApiException.BadParam("file", ex.Message);
+                    }
+                }
+                else
+                {
+                    ApiException.OnlyFields(q, "series", "name", "t", "v");
+                    var s = new LoadSeries(J.ReqStr(q, "name"), null, Numbers(q, "t"), Numbers(q, "v"));
+                    if (s.Problem() is { } wrong) throw ApiException.BadParam("series", wrong.English);
+                    list.Add(s);
+                }
+            }
+
+            l.Series = list;
+
+            static double[] Numbers(JsonObject q, string name)
+            {
+                if (q[name] is not JsonArray a) throw ApiException.BadParam(name, "an array of numbers");
+                var v = new double[a.Count];
+                for (int i = 0; i < v.Length; i++)
+                    if (a[i] is not JsonValue one || !one.TryGetValue(out v[i])) throw ApiException.BadParam(name, $"its item {i} is not a number");
+                return v;
             }
         }
 
@@ -263,6 +318,11 @@ namespace RobotTwin.CoreSim.Automation
             };
             static JsonNode? Part(string? function, double number) => function != null ? JsonValue.Create(function) : J.N(number);
             if (WhenJson(w, l) is { } waits) r["when"] = waits;   // [yuk-tetik]
+            if (l.Series != null)
+                r["series"] = new JsonArray(l.Series.Select(s => (JsonNode)new JsonObject
+                {
+                    ["name"] = s.Name, ["file"] = s.File, ["samples"] = s.Times.Length, ["ends"] = J.N(s.End), ["min"] = J.N(s.Values.Min()), ["max"] = J.N(s.Values.Max())
+                }).ToArray());
             if (l.Track != null) r["track"] = new JsonObject { ["every"] = J.N(l.TrackEvery), ["samples"] = l.Track.Length / 3 };   // [elle-cekme] a recorded pull
             if (w.Physics?.TimedLoadNow(l.Id) is { } now)
                 r["now"] = new JsonObject { ["level"] = J.N(now.Level), ["value"] = J.V(w.Physics.TimedLoadValue(l.Id) ?? default), ["force"] = J.V(now.Force), ["torque"] = J.V(now.Torque), ["point"] = J.V(now.Point) };

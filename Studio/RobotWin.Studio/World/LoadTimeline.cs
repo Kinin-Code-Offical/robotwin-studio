@@ -1149,7 +1149,7 @@ namespace RobotWin.Studio.World
                         if (!take || box.Text == typed) return;
                         string id = load.Id, written = FunctionBox.Clean(box.Text);
                         bool number = double.TryParse(written, NumberStyles.Float, CultureInfo.InvariantCulture, out _);
-                        if (!number && TimedLoad.CanFollow(load.Kind) && !load.AtOnce && load.Track == null && TimedLoad.FunctionProblem(written) == null)
+                        if (!number && TimedLoad.CanFollow(load.Kind) && !load.AtOnce && load.Track == null && TimedLoad.FunctionProblem(written, load.Series) == null)
                         {
                             Edit?.Invoke("Değer değişti", w =>
                             {

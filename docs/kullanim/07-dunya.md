@@ -1187,6 +1187,21 @@ Nokta parçayla gider; merkezden kaçık bir kuvvet parçayı döndürür de. K�
 - Yumuşak giriş ve çıkış ile dalga biçimi fonksiyonla çarpılır.
 - X, Y, Z'si fonksiyon olan bir hız, yazdığınız her bileşende tutulur; 0 bırakılan yönde parça serbesttir.
 
+**Dosyadan okunan yük:** ölçülmüş bir kuvveti, bir çekiç darbesini ya da bir deprem kaydını aynen uygulamak için kutunun *fx* düğmesinden **Dosyadan…**'ı seçin. Dosya bir CSV ya da metin tablosudur: ilk sütun zaman, ötekiler değerlerdir.
+
+```
+t (ms);Fx (kN);Fy (N)
+0;0;0
+0,5;1,2;30
+1;0,4;12
+```
+
+- Her sütun adıyla çağrılan bir fonksiyon olur: kutuya `Fx(t)` yazılır. `2*Fx(t)` ya da `Fx(t - 0.1)` gibi işlemlere girer; öteki kutulara `Fy(t)` yazılabilir.
+- Klibin süresi kaydın süresi olur. İki örneğin arası doğrudur, kaydın dışında değer 0'dır.
+- Birim başlıkta ayraç içinde ya da başlığın altındaki satırda okunur: ms, kN, kgf, N·mm, g, rpm ve benzerleri çevrilir. Birim yoksa saniye ve SI sayılır.
+- Ayırıcı noktalı virgül, sekme, virgül ya da boşluk; ondalık işareti nokta ya da virgül olabilir.
+- Kayıt fizik adımından sık olsa da parça kaydın bütün itmesini (N·s) alır.
+
 ### Olayla başlayan klip
 
 Klip saate göre değil, dünyada olan bir şeyle de başlayabilir. Klibi seçip **Özellikler**'de **Başlatan**'ı seçin:

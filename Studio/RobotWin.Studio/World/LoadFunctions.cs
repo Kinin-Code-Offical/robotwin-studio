@@ -24,13 +24,18 @@ namespace RobotWin.Studio.World
         private readonly TextBox _box;
         private readonly TextBlock _wrong;
         private readonly Action _take;
+        private readonly IReadOnlyList<LoadSeries>? _series;
         private string _was;
+
+        /// <summary>[yuk-dizi] Asks for a file and reads its columns as series for this box; null: the menu does not offer it.</summary>
+        public Action? FromFile { get; set; }
 
         /// <summary>The text as it is typed (it may not be readable yet).</summary>
         public Action? Typing { get; set; }
 
-        public FunctionBox(string label, string text, IReadOnlyList<(string Name, string Text)> ready, bool mayBeEmpty, Action<string> take)
+        public FunctionBox(string label, string text, IReadOnlyList<(string Name, string Text)> ready, bool mayBeEmpty, Action<string> take, IReadOnlyList<LoadSeries>? series = null)
         {
+            _series = series;
             _was = text;
             Margin = new Thickness(0, 0, 0, 8);
             var caption = new TextBlock { Text = label, Margin = new Thickness(0, 0, 0, 3) };
@@ -60,7 +65,7 @@ namespace RobotWin.Studio.World
             void Take()
             {
                 string now = Clean(_box.Text);
-                if (now == Clean(_was) || (now.Length == 0 && !mayBeEmpty) || now.Length > 0 && TimedLoad.FunctionProblem(now) != null) return;
+                if (now == Clean(_was) || (now.Length == 0 && !mayBeEmpty) || now.Length > 0 && TimedLoad.FunctionProblem(now, _series) != null) return;
                 _was = _box.Text;
                 take(now);
             }
@@ -91,14 +96,14 @@ namespace RobotWin.Studio.World
         }
 
         /// <summary>The function in the box as it is now; null when it cannot be read.</summary>
-        public string? Now => Clean(_box.Text) is { Length: > 0 } f && TimedLoad.FunctionProblem(f) == null ? f : null;
+        public string? Now => Clean(_box.Text) is { Length: > 0 } f && TimedLoad.FunctionProblem(f, _series) == null ? f : null;
 
         public bool Empty => string.IsNullOrWhiteSpace(_box.Text);
 
         private void Say()
         {
             string f = Clean(_box.Text);
-            var wrong = f.Length == 0 ? null : TimedLoad.FunctionProblem(f);
+            var wrong = f.Length == 0 ? null : TimedLoad.FunctionProblem(f, _series);
             _wrong.Text = wrong is { } w ? Lang.T(w.Turkish) : string.Empty;
             _wrong.Visibility = wrong == null ? Visibility.Collapsed : Visibility.Visible;
             if (wrong == null) _box.ClearValue(Control.BorderBrushProperty);
@@ -141,7 +146,9 @@ namespace RobotWin.Studio.World
                     _box.SelectAll();
                     _take();
                 }));
-            if (ready.Count > 0) m.Items.Add(new Separator());
+            foreach (var s in _series ?? Array.Empty<LoadSeries>()) m.Items.Add(Item(s.Name + "(t)", s.File ?? string.Empty, () => Put(s.Name + "(t)", false)));
+            if (FromFile != null) m.Items.Add(Item(Lang.T("Dosyadan…"), "CSV", FromFile));
+            if (m.Items.Count > 0) m.Items.Add(new Separator());
             foreach (var (v, what) in new[]
                      {
                          ("t", "Yükün başlamasından beri (s)"), ("T", "Yükün süresi (s)"), ("time", "Koşunun saati (s)"), ("x", "Yeri (m)"), ("y", "Yeri (m)"), ("z", "Yeri (m)"),

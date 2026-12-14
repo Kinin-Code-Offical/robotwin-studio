@@ -39,6 +39,14 @@ namespace RobotTwin.CoreSim.Sdk.Expressions
         private readonly Dictionary<string, int> _slots = new Dictionary<string, int>(StringComparer.Ordinal);
         private readonly HashSet<string> _writable = new HashSet<string>(StringComparer.Ordinal);
         private readonly Dictionary<string, string> _aliases = new Dictionary<string, string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, Func<double, double>> _functions = new Dictionary<string, Func<double, double>>(StringComparer.Ordinal);
+
+        /// <summary>[yuk-dizi] A function of one value of this scope's own (a measured curve): its name is called as the language's are.</summary>
+        public void Function(string name, Func<double, double> f) => _functions[name] = f;
+
+        public bool TryFunction(string name, out Func<double, double> f) => _functions.TryGetValue(name, out f!);
+
+        public IEnumerable<string> FunctionNames => _functions.Keys;
 
         public int Count => _slots.Count;
 
@@ -86,6 +94,7 @@ namespace RobotTwin.CoreSim.Sdk.Expressions
             var c = new ExpressionScope();
             foreach (var kv in _slots.OrderBy(k => k.Value)) c.Declare(kv.Key, _writable.Contains(kv.Key));
             foreach (var kv in _aliases) c._aliases[kv.Key] = kv.Value;
+            foreach (var kv in _functions) c._functions[kv.Key] = kv.Value;
             return c;
         }
     }
@@ -170,6 +179,9 @@ namespace RobotTwin.CoreSim.Sdk.Expressions
             if (variables != null) foreach (var kv in variables) slots[scope[kv.Key]] = kv.Value;
             return f(slots);
         }
+
+        /// <summary>Whether the language itself uses a name: one of its functions or constants.</summary>
+        public static bool IsTaken(string name) => Builtins.IsFunction(name) || Builtins.IsConstant(name);
 
         /// <summary>Names of the built-in functions with their argument counts (for completion and documentation).</summary>
         public static IReadOnlyList<(string Name, string Signature, string Description)> Functions => Builtins.Help;
@@ -570,6 +582,13 @@ namespace RobotTwin.CoreSim.Sdk.Expressions
                             }
 
                             Expect(")");
+                            if (_scope.TryFunction(tok.Text, out var own))
+                            {
+                                if (args.Count != 1) throw Error($"'{tok.Text}' 1 bağımsız değişken alır, {args.Count} verildi.", tok.Pos);
+                                var x = args[0];
+                                return Count(s => own(x(s)));
+                            }
+
                             return Count(Builtins.Call(tok.Text, args.ToArray(), m => Error(m, tok.Pos)));
                         }
 
@@ -582,7 +601,7 @@ namespace RobotTwin.CoreSim.Sdk.Expressions
                             return Count(s => s[k]);
                         }
 
-                        if (Builtins.IsFunction(tok.Text)) throw Error($"'{tok.Text}' bir fonksiyondur; parantezle çağırın: {tok.Text}(…).", tok.Pos);
+                        if (Builtins.IsFunction(tok.Text) || _scope.TryFunction(tok.Text, out _)) throw Error($"'{tok.Text}' bir fonksiyondur; parantezle çağırın: {tok.Text}(…).", tok.Pos);
                         string hint = Suggest(tok.Text);
                         throw Error($"Bilinmeyen değişken '{tok.Text}'." + (hint.Length > 0 ? $" Bunu mu demek istediniz: {hint}?" : string.Empty), tok.Pos);
                     }

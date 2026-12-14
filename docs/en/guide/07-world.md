@@ -1192,6 +1192,21 @@ With **Value → Function** a force, a torque, a speed, a turning speed or an ac
 - The ease in and out and the waveform multiply the function.
 - A speed whose X, Y, Z are functions is held in each part you write; in a direction left at 0 the part is free.
 
+**A load read from a file:** to put a measured force, a hammer blow or an earthquake's record on a part as it is, choose **From a file…** in the *fx* button beside the box. The file is a CSV or a text table: its first column the time, the others the values.
+
+```
+t (ms),Fx (kN),Fy (N)
+0,0,0
+0.5,1.2,30
+1,0.4,12
+```
+
+- Each column becomes a function called by its name: `Fx(t)` is written into the box. It takes part in sums such as `2*Fx(t)` or `Fx(t - 0.1)`, and `Fy(t)` can go into another box.
+- The clip lasts as long as the record. Between two samples the value runs straight; outside the record it is 0.
+- A unit is read from the heading's brackets or from a line under the headings: ms, kN, kgf, N·mm, g, rpm and the like are converted. With none, the numbers are seconds and SI.
+- The separator may be a semicolon, a tab, a comma or a space; the decimal sign a point or a comma.
+- A record finer than the physics step still gives the part its whole push (N·s).
+
 ### A clip started by an event
 
 A clip can start on something that happens in the world instead of the clock. Pick the clip and choose **Starts** in **Properties**:

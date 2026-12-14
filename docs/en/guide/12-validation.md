@@ -73,7 +73,7 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | <!--v:mech.gyro-nutation-->A 1 kg frame tumbling at 3.2 rad/s with a 0.3 kg disc spinning at 2000 rad/s on its hinge, in free space, 1 s at 0.5 / 0.1 ms substeps: the nutation's frequency, h/√(I₁I₂) | 64.26 Hz | 64.0 / 64.5 Hz | −0.26 / +0.24 Hz | −0.4 % / +0.4 % | ±2 % |
 | <!--v:mech.gyro-across-->The same: how fast the frame turns across the disc's axis (I₁ω₁² + I₂ω₂² kept) | 2.266 … 3.343 rad/s | 2.268 … 3.352 / 2.267 … 3.345 rad/s | — | at most +0.3 % | −3 … +1 % |
 | <!--v:mech.gyro-kept-->The same: ‖L‖ / energy / the disc's own spin | conserved | moved 0.13 / 0.03 %; −0.00004 / −0.00001 %; 2000.5000 rad/s | — | — | 0.5 % / 0.001 % / 0.01 rad/s |
-| <!--v:mech.gyro-precession-->The same disc on a frame at rest under a steady 0.05 N·m across its axis, 1 s: how far its axis turns (precession at τ/h) | 46.263 mrad | 46.230 mrad (0.010 mrad aside) | −0.033 mrad | −0.07 % | ±1 % |
+| <!--v:mech.gyro-precession-->The same disc on a frame at rest under a steady 0.05 N·m across its axis, 1 s: how far its axis turns (precession at τ/h) | 46.263 mrad | 46.230 mrad (0.011 mrad aside) | −0.033 mrad | −0.07 % | ±1 % |
 | <!--v:mech.gyro-drone-->A 30 g drone rolling at 5 rad/s with four props at ±2500 rad/s, 1 s at 0.5 / 0.1 ms: its roll / energy | 5 rad/s; conserved | 5.0000 rad/s; +0.00017 % | 0 | ≈0 % | ±0.2 %; 0.001 % |
 | <!--v:mech.gyro-motor-->A motor spinning a disc up on a free frame (0.1 N·m, 0.5 s, through the speed where the disc is stepped as a gyrostat): the pair's angular momentum / energy against the motor's work | 0; equal | 6·10⁻¹⁶ N·m·s (the disc's 0.050); 2.5906 / 2.5906 J | — | ≈0 % | 0.1 % of the disc's; ±0.5 % |
 | <!--v:mech.wheel-precession-->A 0.5 kg wheel at 2000 rad/s on a 0.2 m axle pivoted at its end, 1 s at 0.1 / 0.5 ms: how fast it turns round the pivot (m·g·r/(I·ω)); how far it dips | 0.800 rad/s; ~5 mm (2·τ·I/L²) | 0.794 / 0.785 rad/s; 5.4 / 5.8 mm | −0.006 / −0.016 rad/s | −0.8 % / −2.0 % | ±5 %; < 10 mm |
@@ -90,11 +90,11 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | <!--v:fric.stribeck-->Its contact's friction sliding at v_s (10 mm/s, σv 0.5 s/m): μk + (μs − μk)/e + σv·v | 0.3786 μ | 0.3786 μ | 0 μ | ≈0 % | ±2 % |
 | <!--v:scale.stack-->1 / 10 / 100 g, five stacked wooden cubes, 1 s: drift; how far they press into each other | 0 | 0.000 / 0.000 / 0.000 mm; 0.027 / 0.028 / 0.028 mm | — | — | 1 mm; 0.05 mm |
 | <!--v:scale.pendulum-->1 / 10 / 100 g, a 30 cm rod pendulum (5°): period; how far its hinge opens | 897.69 / 283.88 / 89.769 ms; 0 | 897.67 / 283.89 / 89.769 ms; 0.0 / 0.0 / 0.0 µm | — | at most 0 % | ±1 %; 6 µm |
-| <!--v:scale.ruler-->1 / 10 g, a 300 × 25 × 2 mm steel ruler bending under its own weight: root stress; tip sag | 10.40 / 103.96 MPa; 1.170 / 11.696 mm | 10.37 / 103.64 MPa; 1.164 / 11.626 mm | — | −0.3 %; −0.6 % | ±3 % |
+| <!--v:scale.ruler-->1 / 10 g, a 300 × 25 × 2 mm steel ruler bending under its own weight: root stress; tip sag | 10.40 / 103.96 MPa; 1.170 / 11.696 mm | 10.37 / 103.64 MPa; 1.164 / 11.627 mm | — | −0.3 %; −0.6 % | ±3 % |
 | <!--v:mech.repeat-->The same scene 100 times, 0.16 s (towers toppling in islands, six cables stepped side by side, water poured into a glass): the whole state | all alike | all 100 alike, bit for bit | 0 | — | no difference |
 | <!--v:mech.gear-train-->A 100-gear train (20 and 40 teeth in turn, each mesh 98 % efficient), 2 s: last gear's speed / product of the ratios; motor torque / (load·0.5 / 0.98⁹⁹); the last gear's angle parting from the ratio | 1; 1; 0 | 1.0000; 1.0000; 0.21 % of its turn | — | ≈0; ≈0 | ±10⁻⁴; ±1 %; 0.5 % (12 % solved mesh by mesh) |
-| <!--v:mech.rotor-swing-->An unbalanced rotor (0.5 kg disc, 10 g at 50 mm off its axis) in a 2 kg frame on a sprung, damped slider (10 Hz, 5 %): the frame's swing at ω/ωn = 0.5 / 1 / 2 | 0.0663 / 1.9920 / 0.2650 mm | 0.0662 / 1.9880 / 0.2644 mm | — | −0.04 / −0.20 / −0.24 % | ±1 % |
-| <!--v:mech.rotor-work-->The same rotor, the last second of the steady swing: the motor's work / what the damper takes | 1 | 1.0014 / 1.0006 / 0.9976 | — | — | ±1 % |
+| <!--v:mech.rotor-swing-->An unbalanced rotor (0.5 kg disc, 10 g at 50 mm off its axis) in a 2 kg frame on a sprung, damped slider (10 Hz, 5 %): the frame's swing at ω/ωn = 0.5 / 1 / 2 | 0.0663 / 1.9920 / 0.2650 mm | 0.0662 / 1.9905 / 0.2645 mm | — | −0.05 / −0.08 / −0.19 % | ±1 % |
+| <!--v:mech.rotor-work-->The same rotor, the last second of the steady swing: the motor's work / what the damper takes | 1 | 0.9990 / 0.9992 / 0.9992 | — | — | ±1 % |
 | <!--v:mech.rotor-offset-->A disc spinning free on a frictionless hinge, its centre of mass 1 mm off the axis, 1 s at 500 / 2000 rad/s (0.5 ms substep): energy | conserved | 0.0000 / −0.0003 % | — | — | ±0.1 % |
 | <!--v:mech.rotor-tilted-->The same disc centred but tilted 1° on its shaft (dynamically unbalanced), 1 s at 500 / 2000 rad/s: energy / spin | conserved | 0.0000 / 0.0000 %; 500.000 / 2000.000 rad/s | — | — | ±0.01 % |
 | <!--v:mech.hinged-pair-->A hinged pair tumbling in space, 60 s: momentum / angular momentum / energy | conserved | 3·10⁻¹⁴ / 0.0 % / 0 % | — | — | 10⁻⁶ / ±3 % / ±1 % |
@@ -205,8 +205,8 @@ Slow creep and drift only show over time: an impulse solver that loses a little 
 | <!--v:rest.stack-fine--><!--v:rest.stack-coarse-->Top of a twenty-block stack, 20 s (ten blocks at 2 ms) | 0 | 0.013 mm | 0.096 mm |
 | <!--v:rest.heavy-on-light-->A light block under one 100 times heavier, pressed in by | 0 | 0.00 mm | — |
 | <!--v:rest.pyramid-->A 120-block pyramid fifteen wide, each row on the gaps of the one under it: its top's drift in 5 s / the most a block sank | 0 / 0 | 0.002 / 0.000 mm | — |
-| <!--v:rest.fourbar-swing-->A crank-rocker four-bar (ground 200, crank 50, coupler 200, rocker 150 mm) turned 60 times in a minute: the rocker's swing | 41.810° | 41.811° | — |
-| <!--v:rest.fourbar-hinges-->… its hinges' opening: the most in the first / the last 10 s, at the end | 0 | 0.49 / 0.10 / 0.003 mm | — |
+| <!--v:rest.fourbar-swing-->A crank-rocker four-bar (ground 200, crank 50, coupler 200, rocker 150 mm) turned 60 times in a minute: the rocker's swing | 41.810° | 41.810° | — |
+| <!--v:rest.fourbar-hinges-->… its hinges' opening: the most in the first / the last 10 s, at the end | 0 | 0.00 / 0.00 / 0.000 mm | — |
 | <!--v:rest.gears-minute-->Ten gears (20 and 40 teeth) turned for a minute under a load: the last one's angle off the ratio's, the most in the first / the last 10 s | 0 | 18.9 / 7.9 mrad | — |
 
 Every other block of the stack is 2 mm off centre, so no interface is symmetric. Whether a contact sticks or slides is decided from the motion at the start of the step: the velocity the step's own forces add (gravity along a slope, a push) is what static friction is there to cancel. The limits of taller stacks and coarser steps are in the validity range of the [Mechanics](../physics/02-mechanics.md) chapter.
@@ -450,7 +450,7 @@ Most of the sphere's remaining deviation comes from the finite domain: at low Re
 | --- | --- | --- | --- | --- | --- |
 | <!--v:cfd.block-fall-->40 × 30 × 20 mm block falling for 0.2 s, force of the air on it (½ρv²·Cd·A, Cd 1.05) | 2.91 mN | 3.42 mN | +0.51 mN | +18 % | ±40 % |
 | <!--v:cfd.still-->Part resting on the floor in a world without wind: air flow | none | none | — | — | no flow frame at all |
-| <!--v:cfd.prop-ground-->55 mm propeller, its disc 61 mm (≈1.1 diameters) over the floor: the speed through the disc, actuator-disc theory's v_i (its slipstream strikes the floor and is drawn back toward the disc) | 6.08 m/s | 6.91 m/s | +0.83 m/s | +14 % | −50 / +60 %, stable |
+| <!--v:cfd.prop-ground-->55 mm propeller, its disc 61 mm (≈1.1 diameters) over the floor: the speed through the disc, actuator-disc theory's v_i (its slipstream strikes the floor and is drawn back toward the disc) | 6.08 m/s | 7.00 m/s | +0.93 m/s | +15 % | −50 / +60 %, stable |
 
 While the block falls, the cell is 3.3 mm and the flow is still developing (the body accelerates). The previous release blew a 2 m/s "test speed" at an assembly standing still; now the air comes only from the wind and from the parts' own motion.
 
@@ -520,7 +520,7 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | <!--v:liq.evaporation-share-->A glass of 80 °C water, room at 20 °C and 50 %: share of the heat it gives the air that goes by evaporating | — | 66 % | — | — | 50–90 % |
 | <!--v:liq.block-glass-->A 20 mm steel block let go in a glass of water: its bounce on the floor / fastest water / highest water (glass 100 mm) | stays in the glass | 0.0 mm / 1.6 m/s / 67 mm (the median of four runs nudged by 10⁻⁷ m) | — | — | each < 1 mm / each < 5 m/s / each in the glass |
 | <!--v:liq.hull-draft-->A hollow 100 × 60 × 40 mm PLA hull carrying 100 g, in a tank (5 mm particles): draft (Archimedes m / ρLB) | 24.09 mm | 22.12 mm | −2.0 mm | −8.2 % | ±3 mm |
-| <!--v:liq.hull-tip-->The same hull tipped 10°, 1.2 s (7 mm particles): load on its floor / on a 60 mm post | rights itself / capsizes | 0.1° / 158° | — | — | < 4° / > 45° |
+| <!--v:liq.hull-tip-->The same hull tipped 10°, 1.2 s (7 mm particles): load on its floor / on a 60 mm post | rights itself / capsizes | 0.1° / 159° | — | — | < 4° / > 45° |
 | <!--v:water.hull-draft-->The same hull in open water (a lake, no particles): its draft against m/(ρ·L·B) | 24.09 mm | 24.06 mm | −0.03 mm | −0.1 % | ±2 % |
 | <!--v:water.barge-gm-->The same barge upright: its metacentric height about its long axis (KB + B²/(12T) − KG) | 125.00 mm | 125.00 mm | 0 mm | ≈0 % | ±1 % |
 | <!--v:pipe.turbulent-->Water through 100 m of 50 mm steel pipe (ε 0.045 mm) under a 10 m head: its discharge (Swamee–Jain's explicit form, within 2 % of Colebrook's) | 4.174 L/s | 4.174 L/s | 0 L/s | ≈0 % | ±2 % |
@@ -531,10 +531,10 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | <!--v:liq.orifice-->Draining through a 16 mm slot at a tank's floor (Torricelli): discharge coefficient Cd at 4 / 5.3 particles across, and towards finer | 0.61 (sharp-edged) | 0.530 / 0.550 → 0.612 | — | 0 % | 0.58 … 0.66 |
 | <!--v:liq.gap-->A gap narrower than a particle (3 mm under 4 mm particles), 0.5 s | holds | 0 of 4200 out | — | — | ≤ 1 % |
 <<<<<<< HEAD
-| <!--v:liq.underwater-prop-->An 8520 motor and a 55 mm propeller under water in a tank (1S LiPo), 0.4 s: the density of the disc's medium (over the air's) and the water's speed along the jet ahead of / at / behind the disc (an actuator disc: it speeds up, of the order of v_i = √(T/(2ρA)); the jet meets the motor right behind and the floor 0.7 diameters below); its speed against in air | ×815; v_i 0.315 m/s | ×814; 0.041 / 0.073 / 0.109 m/s; 1362 / 25951 rpm | — | — | 1 %; rising, 0.3–2·v_i; under a fifth of the air's |
+| <!--v:liq.underwater-prop-->An 8520 motor and a 55 mm propeller under water in a tank (1S LiPo), 0.4 s: the density of the disc's medium (over the air's) and the water's speed along the jet ahead of / at / behind the disc (an actuator disc: it speeds up, of the order of v_i = √(T/(2ρA)); the jet meets the motor right behind and the floor 0.7 diameters below); its speed against in air | ×815; v_i 0.317 m/s | ×814; 0.048 / 0.081 / 0.115 m/s; 1371 / 25952 rpm | — | — | 1 %; rising, 0.3–2·v_i; under a fifth of the air's |
 | <!--v:vap.mist-->Steam over a 95 °C glass, room at 20 °C and 50 %: densest mist (the peak of saturated air's mixing line with the room's, latent heat included; a third steam) | 10.1 g/m³ | 8.9 g/m³ | −1.2 g/m³ | −12 % | ±15 % |
 =======
-| <!--v:liq.underwater-prop-->An 8520 motor and a 55 mm propeller under water in a tank (1S LiPo), 0.4 s: the density of the disc's medium (over the air's) and the water's speed along the jet ahead of / at / behind the disc (an actuator disc: it speeds up, of the order of v_i = √(T/(2ρA)); the jet meets the motor right behind and the floor 0.7 diameters below); its speed against in air | ×815; v_i 0.316 m/s | ×814; 0.026 / 0.061 / 0.109 m/s; 1367 / 25951 rpm | — | — | 1 %; rising, 0.3–2·v_i; under a fifth of the air's |
+| <!--v:liq.underwater-prop-->An 8520 motor and a 55 mm propeller under water in a tank (1S LiPo), 0.4 s: the density of the disc's medium (over the air's) and the water's speed along the jet ahead of / at / behind the disc (an actuator disc: it speeds up, of the order of v_i = √(T/(2ρA)); the jet meets the motor right behind and the floor 0.7 diameters below); its speed against in air | ×815; v_i 0.317 m/s | ×814; 0.048 / 0.081 / 0.115 m/s; 1371 / 25952 rpm | — | — | 1 %; rising, 0.3–2·v_i; under a fifth of the air's |
 | <!--v:vap.mist-->Steam over a 95 °C glass, room at 20 °C and 50 %: densest mist (the peak of saturated air's mixing line with the room's, latent heat included; a third steam) | 10.1 g/m³ | 8.9 g/m³ | −1.2 g/m³ | −12 % | ±15 % |
 | <!--v:vap.plume-->A column of air rising off a heated disc (buoyancy flux 2·10⁻³ m⁴/s³), 0.8 m over it: its half width and speed, Morton, Taylor and Turner's equations followed from 0.34 m up with the entrainment measured in plumes (α 0.11; 0.10–0.12) | 127 mm; 0.301 m/s | 122 mm; 0.310 m/s (α 0.101) | — | −4.4 %; +3.0 % | ±10 % |
 | <!--v:vap.thermal-->A ball of warm air 40 mm in radius let go: how it widens as it climbs, dr/dz (Scorer and after); how evenly its height's square grows with time (R²) | 0.2–0.35; 1 | 0.26; 1.000 | — | — | 0.18–0.36; > 0.99 |
@@ -780,7 +780,7 @@ one `junit.xml` and a table of every metric beside its theory.
 | <!--v:bench.free-fall-->A 50 mm cube falling 0.5 m | √(2h/g) = 0.31928 s | 0.31929 s (+0.003 %; in a vacuum 0.31903 s, the 1 ms step's integration) |
 | <!--v:bench.pendulum-->The pendulum template from 30° | 2π√(I/(m·g·h)) · 2K(sin 15°)/π = 1.1091 s | 1.1088 s (−0.03 %) |
 | <!--v:bench.hydraulic-->A PLC-driven Ø40 mm cylinder | Q/A = 0.14308 m/s, the relief valve's 110 bar | 0.14308 m/s, 110 bar |
-| <!--v:bench.paper-drop-->An A4 sheet from 1.5 m at three tips | lands after 1.43 s, tips past 12°, lies still | 1.73, 1.79, 2.85 s; 19°, 28°, 59° |
+| <!--v:bench.paper-drop-->An A4 sheet from 1.5 m at three tips | lands after 1.43 s, tips past 12°, lies still | 1.73, 1.79, 2.63 s; 19°, 28°, 59° |
 | <!--v:bench.pushed-block-->A 1 kg steel block pushed with 5 N, μ = 0.3 | a = F/m − μ·g: 0.2 m in 0.44097 s | 0.4407 s (−0.05 %) |
 | <!--v:bench.incline-->A block on two 30° ramps: frictionless and μ = 0.2 | a = g·(sin θ − μ·cos θ): 0.4 m in 0.40386 and 0.49954 s | 0.4036 s (−0.05 %); 0.4993 s (−0.04 %) |
 | <!--v:bench.rolling-sphere-->A 1 kg Ø50 mm steel ball pushed with 5 N | a = F/(1.4·m): 0.3 m in 0.40988 s (rolling resistance up to +0.2 %) | 0.4100 s (+0.04 %) |
