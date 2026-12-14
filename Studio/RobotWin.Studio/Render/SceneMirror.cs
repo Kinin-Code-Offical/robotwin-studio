@@ -162,6 +162,9 @@ namespace RobotWin.Studio.Render
         public readonly List<Lamp> Lamps = new List<Lamp>();
         public Vector3 Ambient;
 
+        /// <summary>[buhar-hacim] What fills the scene's air.</summary>
+        public readonly List<Medium> Media = new List<Medium>();
+
         public void Read(Viewport3D view) => Read(view.Children);
 
         /// <summary>[sense] The 3D visuals of a view that is not on screen (an offscreen Viewport3DVisual's children).</summary>
@@ -170,6 +173,7 @@ namespace RobotWin.Studio.Render
             Items.Clear();
             Suns.Clear();
             Lamps.Clear();
+            Media.Clear();
             Ambient = Vector3.Zero;
             foreach (var child in children) Visit(child, Matrix3D.Identity, false);
         }
@@ -180,6 +184,7 @@ namespace RobotWin.Studio.Render
             mark |= Annotation.GetIsAnnotation(visual);
             if (visual is ModelVisual3D mv)
             {
+                if (Medium.GetMedia(mv) is { } media) Media.AddRange(media);
                 if (mv.Content != null) Visit(mv.Content, m, mark);
                 foreach (var child in mv.Children) Visit(child, m, mark);
             }

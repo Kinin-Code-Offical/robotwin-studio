@@ -119,18 +119,22 @@ namespace RobotWin.Studio.World
             {
                 if (!force && pb.Time == _vapourPlaybackTime) return;
                 _vapourPlaybackTime = pb.Time;
-                if (pb.VapourNow is { } recorded)
+                if (TakeSteam(true))   // [buhar-hacim] World/WorldScene.Steam.cs
+                {
+                }
+                else if (pb.VapourNow is { } recorded)
                     foreach (var p in recorded)
                         puffs.Add(new DrawnPuff(p.Position, p.Radius, p.Species, p.VapourDensity, p.Opacity, p.Temperature));
                 if (pb.DropsNow is { } held) drops.AddRange(held);
             }
             else if (physics != null)
             {
+                bool volume = TakeSteam(force);   // [buhar-hacim] each frame: the picture goes from one step to the next
                 var now = DateTime.Now;
                 if (!force && (now - _vapourBuilt).TotalMilliseconds < 50) return;   // the puffs move at the thermal step (20 Hz)
                 _vapourBuilt = now;
                 var list = physics.Vapour;
-                for (int i = 0; i < list.Count; i++)
+                for (int i = 0; i < list.Count && !volume; i++)
                 {
                     var v = list[i];
                     puffs.Add(new DrawnPuff(v.Position, v.Radius, v.Species, v.VapourDensity, v.Opacity, v.Temperature));
@@ -138,6 +142,8 @@ namespace RobotWin.Studio.World
 
                 foreach (var c in physics.Condensate) drops.Add(new RobotTwin.CoreSim.Analysis.VapourTrack.Drop(c.Position, c.Normal, (float)c.Kg, c.Species));
             }
+
+            else if (_airs.Count > 0) ClearSteam();
 
             if (_inFrame)
             {
@@ -166,7 +172,7 @@ namespace RobotWin.Studio.World
             if (puffs.Count == 0)
             {
                 if (_vapourVisual.Content != null) _vapourVisual.Content = null;
-                _vapourLegend.Visibility = Visibility.Collapsed;
+                if (!SteamAsVolume) _vapourLegend.Visibility = Visibility.Collapsed;
                 return;
             }
 

@@ -61,6 +61,9 @@ namespace RobotTwin.CoreSim.Automation
         private readonly Dictionary<SceneBody, Look> _looks = new Dictionary<SceneBody, Look>();
         private readonly Dictionary<string, Look> _meshLooks = new Dictionary<string, Look>(StringComparer.OrdinalIgnoreCase);
 
+        /// <summary>[buhar-hacim] The steam in the world, as light goes through it.</summary>
+        private readonly List<RobotTwin.CoreSim.Analysis.SteamVolume> _steam = new List<RobotTwin.CoreSim.Analysis.SteamVolume>();
+
         private sealed class Look
         {
             public (double R, double G, double B) Colour;
@@ -98,6 +101,8 @@ namespace RobotTwin.CoreSim.Automation
             _seed = seed;
             _scene = (runner as WorldRunner)?.Physics?.Scene;
             _solids = _scene != null ? _scene.Bodies.Where(b => b.EffectiveShape != null && drawn(b)).ToList() : new List<SceneBody>();
+            foreach (var air in (runner as WorldRunner)?.Physics?.Steam ?? Array.Empty<WorldPhysics.SteamView>())
+                if (RobotTwin.CoreSim.Analysis.SteamVolume.Of(air, sun) is { } volume) _steam.Add(volume);
             var world = (runner as WorldRunner)?.World;
             foreach (var b in _solids)
             {
@@ -310,7 +315,7 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>How much of the sun's disc a point sees along one ray (1 or the share clear things on the way let through).</summary>
         private double SunSeen(Vec3 from, Vec3 dir)
         {
-            double share = 1;
+            double share = _steam.Count > 0 ? SteamShade(from, dir) : 1;   // [buhar-hacim]
             SceneBody? past = null;
             VisualSurface? pastMesh = null;
             for (int i = 0; i < 4; i++)
@@ -334,9 +339,60 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>The light a ray brings: what it meets, lit; the sky where it meets nothing.</summary>
         private Rgb Trace(Vec3 from, Vec3 dir, double reach, SceneBody? past, VisualSurface? pastMesh, int depth, ref Dice dice)
         {
-            if (!Cast(from, dir, reach, past, pastMesh, out var s)) return Sky(dir);
-            return Lit(s, dir, depth, ref dice, out var irradiance, out var albedo, out var sheen, out var mirrored) + irradiance * albedo + sheen * mirrored;
+            bool any = Cast(from, dir, reach, past, pastMesh, out var s);
+            var light = any ? Lit(s, dir, depth, ref dice, out var irradiance, out var albedo, out var sheen, out var mirrored) + irradiance * albedo + sheen * mirrored : Sky(dir);
+            if (_steam.Count > 0 && depth <= 4) light = light * Through(from, dir, any ? s.Distance : reach, ref dice, out var sent) + sent;
+            return light;
         }
+
+        /// <summary>
+        /// [buhar-hacim] Light that comes along a ray through the steam before it: each piece of steam takes its share out of it and
+        /// sends on the sun's and the sky's that reaches it. Droplets of 5 µm take up no light and throw most of it on ahead
+        /// (g about 0.85); in a thick cloud it is thrown on many times, each time less one way (the sum of three orders, each half
+        /// as strong, as deep and as one-sided as the last: Wrenninge and others 2013).
+        /// </summary>
+        /// <returns>The share of the light behind it that comes through; <paramref name="sent"/> its own.</returns>
+        private double Through(Vec3 from, Vec3 dir, double reach, ref Dice dice, out Rgb sent)
+        {
+            double left = 1;
+            sent = new Rgb();
+            foreach (var v in _steam)
+            {
+                if (!v.Crosses(from, dir, reach, out double near, out double far)) continue;
+                int steps = Math.Max(8, Math.Min(96, (int)Math.Ceiling((far - near) / (0.12 * v.Grain))));
+                double step = (far - near) / steps, cos = dir.Dot(_sun), off = dice.Next();
+                var sky = (Sky(Vec3.UnitZ) * 2 + Sky(new Vec3(1, 0, 0.2)) * 2 + Sky(-Vec3.UnitZ)) * 0.2;
+                for (int i = 0; i < steps && left > 0.01; i++)
+                {
+                    float e = v.Read(from + dir * (near + (i + off) * step), out float sun, out float open);
+                    if (!(e > 1e-4f)) continue;
+                    double through = Math.Exp(-e * step), lit = 0, depth = -Math.Log(Math.Max(1e-6, sun)), strong = 1;
+                    for (int o = 0; o < 3; o++, strong *= 0.5) lit += strong * Math.Exp(-depth * strong) * Ahead(cos, 0.85 * strong);
+                    double share = left * (1 - through);
+                    sent += (Sun * lit + sky * (0.35 + 0.65 * open)) * share;
+                    left *= through;
+                }
+            }
+
+            return left;
+        }
+
+        /// <summary>The share of the sun's light that comes to a point through the steam on the way.</summary>
+        private double SteamShade(Vec3 from, Vec3 dir)
+        {
+            double depth = 0;
+            foreach (var v in _steam)
+            {
+                if (!v.Crosses(from, dir, 50, out double near, out double far)) continue;
+                const int steps = 12;
+                for (int i = 0; i < steps; i++) depth += v.Read(from + dir * (near + (i + 0.5) * (far - near) / steps), out _, out _) * (far - near) / steps;
+            }
+
+            return Math.Exp(-depth);
+        }
+
+        /// <summary>Henyey and Greenstein's share of light thrown on at an angle (per steradian).</summary>
+        private static double Ahead(double cos, double g) => (1 - g * g) / (4 * Math.PI * Math.Pow(Math.Max(1e-6, 1 + g * g - 2 * g * cos), 1.5));
 
         /// <summary>
         /// The light a surface sends back along a ray but two parts given apart so a picture can average them over its neighbours: the
@@ -551,10 +607,20 @@ namespace RobotTwin.CoreSim.Automation
                     if (!(reach > 0) || !Cast(from, dir, reach, null, null, out var s))
                     {
                         rest[k] = Sky(dir);
+                        if (_steam.Count > 0 && reach > 0) rest[k] = rest[k] * Through(from, dir, reach, ref dice, out var haze) + haze;
                         continue;
                     }
 
                     rest[k] = Lit(s, dir, 0, ref dice, out sky[k], out colour[k], out sheen[k], out mirrored[k]);
+                    if (_steam.Count > 0)
+                    {
+                        // what the steam before it leaves of the surface's light, and its own: the parts averaged later are dimmed alike
+                        double kept = Through(from, dir, s.Distance, ref dice, out var own);
+                        rest[k] = rest[k] * kept + own;
+                        colour[k] *= kept;
+                        mirrored[k] *= kept;
+                    }
+
                     rough[k] = s.Rough;
                     normal[k] = s.Face;
                     point[k] = s.Point;

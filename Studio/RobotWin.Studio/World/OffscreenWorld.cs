@@ -33,6 +33,9 @@ namespace RobotWin.Studio.World
             _root.Children.Add(_viewport);
         }
 
+        /// <summary>[buhar-hacim] What fills the scene's air (steam).</summary>
+        public IReadOnlyList<RobotWin.Studio.Render.Medium> Media { get; set; } = Array.Empty<RobotWin.Studio.Render.Medium>();
+
         /// <summary>Colour behind everything (the room beyond the floor).</summary>
         public Color Background { get; set; } = Color.FromRgb(0x5A, 0x5C, 0x62);
 
@@ -90,6 +93,7 @@ namespace RobotWin.Studio.World
                 _target ??= _gpu.CreateTarget();
                 _target.Resize(width, height);
                 _mirror.Read(_viewport.Children);
+                _mirror.Media.AddRange(Media);
                 _gpu.Render(_target, _mirror, new RobotWin.Studio.Render.GpuRenderer.Camera(position, forward, up, hfovDeg, _camera.NearPlaneDistance, _camera.FarPlaneDistance), Background);
                 return _gpu.ReadPixels(_target);
             }

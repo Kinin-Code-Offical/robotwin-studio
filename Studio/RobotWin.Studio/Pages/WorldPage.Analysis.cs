@@ -182,6 +182,14 @@ namespace RobotWin.Studio.Pages
             int iso = Array.IndexOf(args, "--render-iso");   // [r-esdeger] --render-iso <0…1 of the scale>: the field's iso-surface
             if (iso >= 0 && iso + 1 < args.Length && double.TryParse(args[iso + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double isoAt))
                 w.SetIso(true, isoAt);   // [e-render-hiz] the air flow on where it would start off
+            int far = Array.IndexOf(args, "--render-distance");   // [buhar-hacim] --render-distance <m>:<height looked at, m>
+            void StandBack()
+            {
+                if (far < 0 || far + 1 >= args.Length || args[far + 1].Split(':') is not { Length: 2 } back) return;
+                if (double.TryParse(back[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double away)
+                    && double.TryParse(back[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double height)) w.StandBack(away, height);
+            }
+
             int at = Array.IndexOf(args, "--render-at");
             double seek = at >= 0 && at + 1 < args.Length && double.TryParse(args[at + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double sv) ? sv : secs / 2;
             int sf = Array.IndexOf(args, "--render-field");   // [r-cesit-2] --render-field 1: the fatigue damage (0 stress, 2… a mode)
@@ -253,6 +261,7 @@ namespace RobotWin.Studio.Pages
                 if (_snapshotModes.Contains("vapour")) w.ShowVapourDensity(true);   // [vapour]
                 Scale();
                 w.SeekTo(seek);
+                StandBack();
                 if (args.Contains("--render-close")) w.FrameMoving();   // [r-ucak] close on what moves
                 Pins();
                 Charts();
@@ -268,6 +277,7 @@ namespace RobotWin.Studio.Pages
                 if (_snapshotModes.Contains("vapour")) w.ShowVapourDensity(true);   // [vapour] "…:vapour": the render's density view
                 Scale();
                 w.SeekTo(seek);
+                StandBack();
                 if (args.Contains("--render-close")) w.FrameMoving();   // [r-ucak] close on what moves
                 Pins();
                 Charts();

@@ -55,7 +55,7 @@ sequenceDiagram
 | Radio | Free-space + log-distance path loss, obstacle loss, log-normal shadowing, FSK bit errors | per packet | [Radio](06-radio.md) |
 | Liquids | Position-based fluids (PBF), density-map walls, real viscosity and surface tension, two-way coupling | substeps (CFL), at most 3 ms live | [Liquids](07-liquids.md) |
 | Flexible bodies | A chain of rigid pieces joined by angular springs (EI/ℓ, GJ/ℓ); a plate lattice (D and Poisson diagonals); Brazier ovalisation and local buckling, thermal expansion and stress, Euler buckling, bimetal, curved bodies | the rigid-body substep (ω·h ≤ 1.5–6) | [Flexible bodies](08-flexible-bodies.md) |
-| Vapour | A liquid's vapour in puffs: buoyancy, thermal entrainment and mixing, mist where supersaturated, condensation below the dew point, Tate's drops | 50 ms (thermal step) | [Liquids](07-liquids.md#vapour-mist-and-condensation) |
+| Vapour | The air that carries visible steam solved in cells (incompressible flow, buoyancy, k–ε eddies), weak vapour in puffs; mist where supersaturated, condensation below the dew point, Tate's drops | 50 ms (thermal step) | [Liquids](07-liquids.md#vapour-mist-and-condensation) |
 
 ## Energy ledger
 

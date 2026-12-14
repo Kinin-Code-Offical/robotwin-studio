@@ -275,7 +275,7 @@ namespace RobotTwin.CoreSim.Analysis
                     }
 
                     for (int k = 0; k < liquids.Count; k++) liquids[k].Add(runner.Time, runner.Physics.Liquids[k].Body.Snapshot());
-                    vapour?.Add(runner.Time, runner.Physics.Vapour, runner.Physics.Condensate);
+                    vapour?.Add(runner.Time, runner.Physics);
                     pressure?.Add(runner.Time, runner.Physics.LiquidPressures());
                     }
 
@@ -362,12 +362,13 @@ namespace RobotTwin.CoreSim.Analysis
                     bool lq = i % liquidStride == 0, ht = i % fieldStride == 0, cb = i % cableStride == 0;
                     if (lq || ht || cb) RecordLiquids(lq, ht, cb);
                     // [render-olay-kalan] past the memory limit, every second frame goes and the rates halve
-                    if ((i & 7) == 0 && HistoryBytes(liquids, fields, cables, pressure) > s.HistoryMemoryMb * 1e6)
+                    if ((i & 7) == 0 && HistoryBytes(liquids, fields, cables, pressure) + (vapour?.Bytes ?? 0) > s.HistoryMemoryMb * 1e6)
                     {
                         foreach (var l in liquids) Thin(l.Times, l.Frames);
                         foreach (var f in fields) Thin(f.Times, f.Frames);
                         foreach (var c in cables) Thin(c.Times, c.Points, c.Plugs);
                         if (pressure != null) Thin(pressure.Times, pressure.Frames);
+                        vapour?.Thin();   // [buhar-hacim]
                         liquidStride *= 2;
                         fieldStride *= 2;
                         cableStride *= 2;

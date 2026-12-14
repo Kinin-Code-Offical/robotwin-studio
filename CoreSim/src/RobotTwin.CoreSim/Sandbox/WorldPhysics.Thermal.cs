@@ -1074,6 +1074,7 @@ namespace RobotTwin.CoreSim.Sandbox
             CoupleDevices();
             ExpandSolids();   // [d5-5] parts grow with their temperature (Sandbox/WorldPhysics.Expansion.cs)
             SeizeFits();   // [d20-17] a shaft grown into its bush holds it
+            if (_steam.Count > 0) ReadSteam(h);   // [buhar-hava] Sandbox/WorldPhysics.Steam.cs
             // [shared] a liquid flows as thick as its temperature makes it (honey at 40 °C runs about ten times thinner)
             foreach (var l in _liquids)
             {

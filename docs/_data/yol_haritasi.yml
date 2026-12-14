@@ -6275,6 +6275,24 @@ asamalar:
     durum: kismen
     tarih: 2026-12-14
     not: 'İlk dilim: malzeme rengi, deseni, pürüzlülüğü ve metalliği uygulamayla tek tablodan (SurfacePattern), güneş ve yumuşak gölge, gökyüzü ve ortam örtülmesi, yansıma, cam ve su (RealLook, style: real). Kalan: dünyanın lambaları, devre parçalarının 3B modelleri, uyduğu yerde varsayılan olması. Tasarım ve ölçütler: docs/gelistirici/tasarim/olgunluk-0.16.md'
+  - id: buhar-hava
+    baslik: 'Buharı taşıyan hava çözülür'
+    ayrinti: 'Görünür buhar veren sıvının çevresindeki hava bir ızgarada çözülür: buhar kapağın altından açık kenara akar, yükselir, havayı içine alarak genişler ve dağılır; ince cam ve kapak sızdırmaz, yoğuşma ve ısı bitişik hücrelerden gider, kütle son basamağına kadar kapanır.'
+    alan: Fizik
+    oncelik: P1
+    kim: Fizik oturumu
+    durum: bitti
+    tarih: 2026-12-14
+    not: 'Mechanics/AirFlow.cs, WorldPhysics.Steam.cs. Serbest kolon Morton, Taylor ve Turner''a, bırakılan hava topu Scorer''a göre sınanıyor (AirFlowTests). Hava kendi çekirdeğinde ilerliyor. Tasarım: docs/gelistirici/tasarim/buhar-hava.md'
+  - id: buhar-hacim
+    baslik: 'Buhar hacim olarak çizilir'
+    ayrinti: 'Buhar ışığın içinden geçtiği bir hacimdir: damlacıkların sönümü, güneşin gölge haritası, buharın kendi gölgesi ve gökyüzü; önündeki parça onu kapatır. Dünya görünümü, render penceresinin tekrarı, buhar yoğunluğu görünümü, ısı kamerası ve başsız resim aynı hacmi çizer.'
+    alan: Arayüz
+    oncelik: P1
+    kim: Fizik oturumu
+    durum: bitti
+    tarih: 2026-12-14
+    not: 'Analysis/SteamVolume.cs, Render/GpuRenderer.Medium.cs, Automation/RealLook.cs. Kalan: duman ve başka gazlar aynı hacimle. Tasarım: docs/gelistirici/tasarim/buhar-hava.md'
   - id: bas-gpu
     baslik: 'Başsız resim GPUda'
     ayrinti: 'Aynı resim ekran kartında (bugün sensörlerin ışınlarını çizen yol), kart yoksa işlemcide; iki yolun resmi aynı sınır içinde.'

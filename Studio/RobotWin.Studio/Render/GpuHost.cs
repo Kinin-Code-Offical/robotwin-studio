@@ -62,6 +62,9 @@ namespace RobotWin.Studio.Render
         /// <summary>The GPU draws the view now.</summary>
         public bool Drawn => _shown;
 
+        /// <summary>The GPU stopped working: WPF draws the view from now on.</summary>
+        public bool Failed => _failed;
+
         /// <summary>Things drawn last frame.</summary>
         public int Items => _gpu.LastItems;
 

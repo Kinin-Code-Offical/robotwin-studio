@@ -21,7 +21,7 @@ namespace RobotWin.Studio.Render
     /// based shading and 4× multisampling, then the transparent ones back to front; the result is resolved into a
     /// texture shared with Direct3D 9, which WPF shows through a D3DImage (so the 2D overlays stay as they are).
     /// </summary>
-    internal sealed class GpuRenderer : IDisposable
+    internal sealed partial class GpuRenderer : IDisposable
     {
         [StructLayout(LayoutKind.Sequential)]
         private struct FrameData
@@ -914,7 +914,7 @@ namespace RobotWin.Studio.Render
             int cascades = FitCascades(items, camera, aspect, shadowFov, sun.Direction, ref frame);
             frame.ShadowsOn = cascades > 0 ? 1 : 0;
             bool ao = AoEnabled && _aoOn && target.DepthView != null && target.AoRtv != null;
-            if (ao && Matrix4x4.Invert(frame.ViewProj, out var inverse))
+            if (Matrix4x4.Invert(frame.ViewProj, out var inverse))
             {
                 // [ao] it looks around a pixel over 6 % of the distance to what the view looks at (3.6 cm at 60 cm, 72 cm at 12 m)
                 frame.InvViewProj = inverse;
@@ -1048,6 +1048,8 @@ namespace RobotWin.Studio.Render
 
             if (batch >= 0) Blended(target, items, batch, _transparentSeg.Start + _transparentSeg.Length);
             _ctx.PSSetShaderResource(4, null!);
+
+            if (scene.Media.Count > 0) DrawMedia(target, scene.Media, camera);   // [buhar-hacim] steam, over all that is behind it
 
             // ---- light of their own (a glow, a halo, the editor's handles): added to what is behind, as WPF does
             _ctx.OMSetBlendState(_additive);
@@ -2183,6 +2185,7 @@ namespace RobotWin.Studio.Render
                 t.Texture.Dispose();
             }
 
+            DisposeMedia();
             foreach (var (buffer, _) in _freeVertices) buffer.Dispose();
             foreach (var (buffer, _) in _freeIndices) buffer.Dispose();
             _done.Dispose();

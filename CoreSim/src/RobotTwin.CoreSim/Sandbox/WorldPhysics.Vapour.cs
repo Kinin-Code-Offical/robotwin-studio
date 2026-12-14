@@ -142,7 +142,7 @@ namespace RobotTwin.CoreSim.Sandbox
         private uint _vapourSeed = 2166136261;
 
         /// <summary>[vapour] The puffs of vapour in the room now.</summary>
-        public IReadOnlyList<VapourParcel> Vapour => _vapour;
+        public IReadOnlyList<VapourParcel> Vapour => _shownVapour;
 
         /// <summary>[vapour] The radius of a mist's droplets (m): fresh steam's 2–5 µm, a fog's 10.</summary>
         public const double MistDropletRadius = 5e-6;
@@ -163,7 +163,7 @@ namespace RobotTwin.CoreSim.Sandbox
         public (double InAir, double Mist, double Mixed, double Condensed) VapourOf(string species)
         {
             double air = 0, mist = 0;
-            foreach (var v in _vapour)
+            foreach (var v in _shownVapour)
             {
                 if (!string.Equals(v.Species, species, StringComparison.OrdinalIgnoreCase)) continue;
                 air += v.Vapour;
@@ -181,7 +181,7 @@ namespace RobotTwin.CoreSim.Sandbox
         public (double InAir, double Mist, double Condensed) VapourFrom(LiquidItem l)
         {
             double air = 0, mist = 0, film = 0;
-            foreach (var v in _vapour)
+            foreach (var v in _shownVapour)
             {
                 if (v.Source != l) continue;
                 air += v.Vapour;
@@ -417,8 +417,12 @@ namespace RobotTwin.CoreSim.Sandbox
 
             double kg = 0;
             if (l.Body.Kind.Vapour is { } species)
+            {
                 foreach (var v in _vapour)
                     if (string.Equals(v.Species, species, StringComparison.OrdinalIgnoreCase) && hs.Holds(v.Position)) kg += v.Vapour;
+                kg += SteamIn(hs, species);   // [buhar-hava]
+            }
+
             double vapour = Math.Max(0, kg) / hs.Volume;
             Pressurise(l, hs, vapour, l.Body.Kind.MolarMass);   // [e-buhar-basinc]
             return l.Body.Kind.Vapour == null ? 0 : vapour;
@@ -481,6 +485,14 @@ namespace RobotTwin.CoreSim.Sandbox
             if (l.Body.Kind.Vapour is not { } species || !(kg > 0) || l.Body.Count == 0) return;
             _vapourPending.TryGetValue(l, out double pending);
             pending += kg;
+            if (AirOver(l) is { } solved)
+            {
+                // [buhar-hava] it steams: into the air over it, solved (WorldPhysics.Steam.cs)
+                FeedAir(solved, l, pending, h);
+                _vapourPending[l] = 0;
+                return;
+            }
+
             double area = Math.Max(l.Surface, l.Body.Spacing * l.Body.Spacing);
             var pure = PureOf(species);
             double saturated = Math.Max(1e-6, pure.VapourDensity(l.T)), excess = saturated - SamePressure(RoomVapour(species), _ambient, l.T);
@@ -585,7 +597,13 @@ namespace RobotTwin.CoreSim.Sandbox
         private void StepVapour(double h)
         {
             _steamed.Clear();
-            if (_vapour.Count == 0 && _condensate.Count == 0) return;
+            if (_steam.Count > 0) SendSteam(h);   // [buhar-hava]
+            if (_vapour.Count == 0 && _condensate.Count == 0)
+            {
+                ShowVapour();
+                return;
+            }
+
             double rhoRoom = RobotTwin.CoreSim.Sdk.Atmosphere.Density(_ambient, _pressure, _humidity);
             var g = Scene.Gravity;
             for (int i = _vapour.Count - 1; i >= 0; i--)
@@ -623,6 +641,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
             SlideCondensate(h);
             DripCondensate();
+            ShowVapour();
         }
 
         /// <summary>

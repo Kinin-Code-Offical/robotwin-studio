@@ -429,6 +429,166 @@ float4 OitCompositePS(float4 pos : SV_POSITION, uint s : SV_SampleIndex) : SV_TA
     if (rev >= 0.999) discard;
     return float4(acc.rgb / clamp(acc.a, 1e-5, 5e4), 1 - rev);
 }
+
+// ---- [buhar-hacim] steam: the air's own volume, marched from the eye to what stands behind it. Two of the physics' steps
+// blended; what is finer than its cells from eddies carried along by the flow (two sets handing over to each other), the
+// same as the headless camera's (CoreSim's Analysis/SteamVolume.cs).
+
+cbuffer Medium : register(b4)
+{
+    float4 VolMin[2];    // each step's box; w: it has something
+    float4 VolMax[2];
+    float4 VolLook;      // x: from the first step to the second, y: time (s), z: the largest eddies (m), w: drawn in its own colours
+    float4 VolMore;      // x: steps, y: how uneven the eddies make it, z: how long they are carried (s), w: how far an eddy of 1 m/s carries (s)
+};
+
+Texture3D<float4> VolFirst0  : register(t13);   // extinction (1/m), the sun's share, the sky's share, the eddies' speed
+Texture3D<float4> VolSecond0 : register(t14);   // the air's velocity and how far the nearest surface is (m), or the volume's own colour and extinction
+Texture3D<float4> VolFirst1  : register(t15);
+Texture3D<float4> VolSecond1 : register(t16);
+Texture2D<float4> VolMap0    : register(t17);   // where in the box to where among the cells
+Texture2D<float4> VolMap1    : register(t18);
+Texture3D<float4> Eddies     : register(t19);
+SamplerState      EddyWrap   : register(s5);
+
+bool VolAt(int s, float3 p, out float3 uv)
+{
+    float3 f = (p - VolMin[s].xyz) / (VolMax[s].xyz - VolMin[s].xyz);
+    uv = f;
+    if (VolMin[s].w < 0.5 || any(f < 0) || any(f > 1)) return false;
+    const float n = 512;
+    f = (f * (n - 1) + 0.5) / n;
+    if (s == 0) uv = float3(VolMap0.SampleLevel(LinearClamp, float2(f.x, 0.5), 0).x, VolMap0.SampleLevel(LinearClamp, float2(f.y, 0.5), 0).y, VolMap0.SampleLevel(LinearClamp, float2(f.z, 0.5), 0).z);
+    else        uv = float3(VolMap1.SampleLevel(LinearClamp, float2(f.x, 0.5), 0).x, VolMap1.SampleLevel(LinearClamp, float2(f.y, 0.5), 0).y, VolMap1.SampleLevel(LinearClamp, float2(f.z, 0.5), 0).z);
+    return true;
+}
+
+void VolRead(float3 p, out float4 first, out float4 second)
+{
+    float3 uv;
+    float4 a0 = float4(0, 1, 1, 0), b0 = 0, a1 = float4(0, 1, 1, 0), b1 = 0;
+    if (VolLook.x < 1 && VolAt(0, p, uv)) { a0 = VolFirst0.SampleLevel(LinearClamp, uv, 0); b0 = VolSecond0.SampleLevel(LinearClamp, uv, 0); }
+    if (VolLook.x > 0 && VolAt(1, p, uv)) { a1 = VolFirst1.SampleLevel(LinearClamp, uv, 0); b1 = VolSecond1.SampleLevel(LinearClamp, uv, 0); }
+    first = lerp(a0, a1, VolLook.x);
+    second = lerp(b0, b1, VolLook.x);
+}
+
+float VolExtinction(float3 p)
+{
+    float3 uv;
+    float a = 0, b = 0;
+    if (VolLook.x < 1 && VolAt(0, p, uv)) a = VolFirst0.SampleLevel(LinearClamp, uv, 0).x;
+    if (VolLook.x > 0 && VolAt(1, p, uv)) b = VolFirst1.SampleLevel(LinearClamp, uv, 0).x;
+    return lerp(a, b, VolLook.x);
+}
+
+// The sun's shadow at a place in the air: one tap (the march itself softens it).
+float ShadowInAir(float3 wp)
+{
+    if (ShadowsOn < 0.5) return 1;
+    float depth = dot(wp - CameraPos, CameraDir.xyz);
+    int count = (int)Cascades.w;
+    for (int k = 0; k < count; k++)
+    {
+        if (depth > Cascades[k]) continue;
+        float4 lp = mul(float4(wp, 1), LightViewProj[k]);
+        float3 p = lp.xyz / lp.w;
+        float2 uv = float2(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5);
+        if (any(uv < 0) || any(uv > 1) || p.z > 1) return 1;
+        return ShadowMap.SampleCmpLevelZero(ShadowCmp, float3(uv, k), p.z - CascadeBias[k] * 1.5);
+    }
+
+    return 1;
+}
+
+// Henyey and Greenstein's share of light thrown on at an angle.
+float Ahead(float c, float g)
+{
+    return (1 - g * g) / (4 * PI * pow(max(1e-6, 1 + g * g - 2 * g * c), 1.5));
+}
+
+float4 MediumPS(float4 pos : SV_POSITION) : SV_TARGET
+{
+    float2 ndc = float2(pos.x * AoSize.z * 2 - 1, 1 - pos.y * AoSize.w * 2);
+    float d = Ao.z > 0.5 ? SceneDepthMs.Load(int2(pos.xy), 0) : SceneDepth1.Load(int3(pos.xy, 0));
+    float4 a = mul(float4(ndc, 1, 1), InvViewProj), b = mul(float4(ndc, 0.5, 1), InvViewProj);   // (depth runs from 1 near to 0 far)
+    float3 eye = a.xyz / a.w, dir = normalize(b.xyz / b.w - eye);
+    float far = 1e6;
+    if (d > 0)
+    {
+        float4 h = mul(float4(ndc, d, 1), InvViewProj);
+        far = dot(h.xyz / h.w - eye, dir);
+    }
+
+    // the two steps' boxes together
+    float3 lo = VolMin[0].w > 0.5 ? (VolMin[1].w > 0.5 ? min(VolMin[0].xyz, VolMin[1].xyz) : VolMin[0].xyz) : VolMin[1].xyz;
+    float3 hi = VolMin[0].w > 0.5 ? (VolMin[1].w > 0.5 ? max(VolMax[0].xyz, VolMax[1].xyz) : VolMax[0].xyz) : VolMax[1].xyz;
+    float3 inv = 1 / (abs(dir) < 1e-7 ? 1e-7 : dir);
+    float3 t0 = (lo - eye) * inv, t1 = (hi - eye) * inv;
+    float from = max(0, max(max(min(t0.x, t1.x), min(t0.y, t1.y)), min(t0.z, t1.z)));
+    float to = min(far, min(min(max(t0.x, t1.x), max(t0.y, t1.y)), max(t0.z, t1.z)));
+    if (to <= from) discard;
+
+    float grain = VolLook.z;
+    int steps = (int)clamp(ceil((to - from) / (0.12 * grain)), 8, VolMore.x);
+    float piece = (to - from) / steps;
+    // each pixel starts a little further on than the next: what the steps miss is fine grain, not bands
+    float off = frac(52.9829189 * frac(dot(pos.xy, float2(0.06711056, 0.00583715))));
+    float turn = VolLook.y / VolMore.z, p0 = frac(turn), p1 = frac(p0 + 0.5), w0 = 1 - abs(2 * p0 - 1), even = sqrt(w0 * w0 + (1 - w0) * (1 - w0));
+    float j0 = 0.37 * floor(turn), j1 = 0.37 * floor(turn + 0.5) + 0.5, tile = 1 / (grain * 4);
+    float c = dot(dir, -SunDir);
+    float3 sky = (SkyColor + GroundColor) * 0.5 * AmbientScale;
+    float3 sent = 0;
+    float left = 1;
+    [loop] for (int i = 0; i < steps; i++)
+    {
+        if (left < 0.01) break;
+        float3 p = eye + dir * (from + (i + off) * piece);
+        float4 first, second;
+        VolRead(p, first, second);
+        if (VolLook.w > 0.5)
+        {
+            float own = 1 - exp(-second.w * piece);
+            sent += second.rgb * own * left;
+            left *= 1 - own;
+            continue;
+        }
+
+        if (first.x < 1e-3 && first.w < 0.02) continue;
+        float3 q0 = (p - second.xyz * ((p0 - 0.5) * VolMore.z)) * tile + float3(1, 1.7, 2.3) * j0;
+        float3 q1 = (p - second.xyz * ((p1 - 0.5) * VolMore.z)) * tile + float3(1, 1.7, 2.3) * j1;
+        float4 e = Eddies.SampleLevel(EddyWrap, q0, 0) * w0 + Eddies.SampleLevel(EddyWrap, q1, 0) * (1 - w0);
+        float spread = VolMore.y * min(1, first.w / 0.08);
+        float3 shift = e.xyz * (VolMore.w * first.w / even);
+        shift *= min(1, 0.55 * second.w / max(1e-6, length(shift)));   // (no farther than the nearest surface: it would go through it)
+        float x = VolExtinction(p + shift) * exp(e.w * spread / even - 0.5 * spread * spread);
+        if (x < 1e-3) continue;
+        float own = 1 - exp(-x * piece);
+        // light thrown on once, and many times in a thick cloud: three orders, each half as strong, as deep and as one-sided as the last
+        float deep = -log(max(1e-6, first.y));
+        float lit = exp(-deep) * Ahead(c, 0.85) + 0.5 * exp(-0.5 * deep) * Ahead(c, 0.425) + 0.25 * exp(-0.25 * deep) * Ahead(c, 0.2125);
+        float3 l = SunColor * lit * ShadowInAir(p) + sky * (0.35 + 0.65 * first.z);
+        int lamps = min(4, (int)LampInfo.x);
+        for (int k = 0; k < lamps; k++)
+        {
+            float3 v = LampPos[k].xyz - p;
+            float r = length(v);
+            if (r > LampPos[k].w) continue;
+            float fall = 1 / max(1e-4, LampAtten[k].x + LampAtten[k].y * r + LampAtten[k].z * r * r);
+            if (LampColor[k].w > 0.5) fall *= smoothstep(LampDir[k].w, max(LampAtten[k].w, LampDir[k].w + 1e-4), dot(-v / r, LampDir[k].xyz));
+            l += LampColor[k].rgb * fall / (4 * PI);
+        }
+
+        sent += l * own * left;
+        left *= 1 - own;
+    }
+
+    float cover = 1 - left;
+    if (cover < 0.002) discard;
+    float3 colour = sent / cover;
+    colour = VolLook.w > 0.5 ? ToSrgb(colour) : ToSrgb(Aces(colour * Exposure));
+    return float4(colour * cover, cover);
+}
 ";
     }
 }

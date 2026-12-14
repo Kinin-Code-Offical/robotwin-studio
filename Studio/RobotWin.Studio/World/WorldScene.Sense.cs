@@ -465,6 +465,7 @@ namespace RobotWin.Studio.World
         public byte[] RenderView(int width, int height, Vec3 eye, Vec3 forward, Vec3 up, double hfovDeg)
         {
             _offscreen.Sync(EnvironmentModel, LiveItems().Select(x => (x.Content, x.Matrix)).ToList(), _senseGeneration, TerrainModel);
+            _offscreen.Media = SteamMedia;   // [buhar-hacim]
             return _offscreen.Render(width, height, new Point3D(eye.X, eye.Y, eye.Z), new Vector3D(forward.X, forward.Y, forward.Z), new Vector3D(up.X, up.Y, up.Z), hfovDeg);
         }
 
@@ -529,6 +530,7 @@ namespace RobotWin.Studio.World
                 if (!synced)
                 {
                     _offscreen.Sync(EnvironmentModel, LiveItems().Select(x => (x.Content, x.Matrix)).ToList(), _senseGeneration, TerrainModel);
+                    _offscreen.Media = SteamMedia;   // [buhar-hacim]
                     synced = true;
                 }
 

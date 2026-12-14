@@ -494,6 +494,31 @@ namespace RobotTwin.CoreSim.Analysis
 
         public void Add(double time, IReadOnlyList<Sandbox.WorldPhysics.VapourParcel> parcels) => Add(time, parcels, Array.Empty<(Vec3, Vec3, double, string)>());
 
+        /// <summary>[buhar-hacim] The solved air round each steaming liquid at each frame (empty in recordings made before it was), and how many of the frame's puffs are its cells' (the rest are on their own).</summary>
+        public List<SteamFrame[]> Steam { get; } = new List<SteamFrame[]>();
+
+        public List<int> Solved { get; } = new List<int>();
+
+        /// <summary>[buhar-hacim] The solved air at a frame (none when it was not recorded).</summary>
+        public SteamFrame[] SteamAt(int frame) => frame >= 0 && frame < Steam.Count ? Steam[frame] : Array.Empty<SteamFrame>();
+
+        /// <summary>[buhar-hacim] A frame of a world's steam: its puffs, what has condensed and the solved air.</summary>
+        public void Add(double time, Sandbox.WorldPhysics physics)
+        {
+            Add(time, physics.Vapour, physics.Condensate);
+            var airs = new List<SteamFrame>();
+            foreach (var a in physics.Steam)
+                if (SteamFrame.Of(a, Steam.Count > 0 && airs.Count < Steam[Steam.Count - 1].Length ? Steam[Steam.Count - 1][airs.Count] : null) is { } f) airs.Add(f);
+            while (Steam.Count < Frames.Count - 1)
+            {
+                Steam.Add(Array.Empty<SteamFrame>());
+                Solved.Add(0);
+            }
+
+            Steam.Add(airs.ToArray());
+            Solved.Add(physics.SolvedVapour);
+        }
+
         public void Add(double time, IReadOnlyList<Sandbox.WorldPhysics.VapourParcel> parcels, IReadOnlyList<(Vec3 Position, Vec3 Normal, double Kg, string Species)> condensate)
         {
             var frame = new Puff[parcels.Count];
@@ -513,6 +538,37 @@ namespace RobotTwin.CoreSim.Analysis
             Times.Add(time);
             Frames.Add(frame);
             Drops.Add(drops);
+        }
+
+        /// <summary>[render-olay-kalan] What it holds, in bytes (near enough to keep it under a limit).</summary>
+        internal double Bytes
+        {
+            get
+            {
+                double b = 0;
+                for (int i = 0; i < Frames.Count; i++) b += Frames[i].Length * 48 + DropsAt(i).Length * 64 + SteamAt(i).Where(f => i == 0 || Array.IndexOf(SteamAt(i - 1), f) < 0).Sum(f => (double)f.Size);
+                return b;
+            }
+        }
+
+        /// <summary>[render-olay-kalan] Drops every second frame (the first and the last stay).</summary>
+        internal void Thin()
+        {
+            int n = Frames.Count;
+            if (n < 3) return;
+            void Every<T>(List<T> list)
+            {
+                if (list.Count < n) return;
+                var kept = Enumerable.Range(0, n).Where(k => k % 2 == 0 || k == n - 1).Select(k => list[k]).ToList();
+                list.Clear();
+                list.AddRange(kept);
+            }
+
+            Every(Times);
+            Every(Frames);
+            Every(Drops);
+            Every(Steam);
+            Every(Solved);
         }
 
         /// <summary>[vapour] The condensate at a frame (empty when it was not recorded).</summary>
@@ -1010,6 +1066,15 @@ namespace RobotTwin.CoreSim.Analysis
                 if (Vapour != null)
                 {
                     using (var s = zip.CreateEntry("vapour.bin", CompressionLevel.Optimal).Open()) WriteVapour(s, Vapour);
+                    if (Vapour.Steam.Exists(d => d.Length > 0))
+                    {
+                        // [buhar-hacim]
+                        using var s = zip.CreateEntry("steam.bin", CompressionLevel.Optimal).Open();
+                        using var w = new BinaryWriter(s, Encoding.UTF8, true);
+                        SteamFrame.Write(w, Vapour.Steam);
+                        foreach (int n in Vapour.Solved) w.Write(n);
+                    }
+
                     if (Vapour.Drops.Exists(d => d.Length > 0))
                     {
                         using var s = zip.CreateEntry("condensate.bin", CompressionLevel.Optimal).Open();
@@ -1233,6 +1298,13 @@ namespace RobotTwin.CoreSim.Analysis
             for (int i = 0; zip.GetEntry($"lidars/{i}.bin") != null; i++) Binary(zip, $"lidars/{i}.bin", rd => r.Lidars.Add(ReadLidar(rd)));
             Binary(zip, "breaks.bin", rd => r.Breaks = BreakTrack.Read(rd));
             Binary(zip, "vapour.bin", rd => r.Vapour = ReadVapour(rd));
+            Binary(zip, "steam.bin", rd =>
+            {
+                // [buhar-hacim]
+                if (r.Vapour == null) return;
+                r.Vapour.Steam.AddRange(SteamFrame.Read(rd));
+                foreach (var _ in r.Vapour.Steam) r.Vapour.Solved.Add(rd.ReadInt32());
+            });
             Binary(zip, "condensate.bin", rd => { if (r.Vapour != null) ReadCondensate(rd, r.Vapour); });
             Binary(zip, "pressure.bin", rd => r.Pressure = ReadPressure(rd));
             Binary(zip, "contacts.bin", rd => r.Contacts = ReadContacts(rd));

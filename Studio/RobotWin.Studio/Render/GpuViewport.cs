@@ -267,6 +267,15 @@ namespace RobotWin.Studio.Render
             }
 
             hc.Add(_mirror.Ambient);
+            foreach (var m in _mirror.Media)
+            {
+                // [buhar-hacim]
+                hc.Add(m.Now != null ? RuntimeHelpers.GetHashCode(m.Now) : 0);
+                hc.Add(m.Before != null ? RuntimeHelpers.GetHashCode(m.Before) : 0);
+                hc.Add(m.Blend);
+                hc.Add(m.Time);
+            }
+
             return hc.ToHashCode();
         }
 

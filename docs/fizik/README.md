@@ -55,7 +55,7 @@ sequenceDiagram
 | Radyo | Serbest uzay + log-mesafe yol kaybı, engel kaybı, log-normal gölgeleme, FSK bit hatası | paket başına | [Radyo](06-radyo.md) |
 | Sıvılar | Konum tabanlı akışkan (PBF), yoğunluk haritalı duvarlar, gerçek viskozite ve yüzey gerilimi, iki yönlü etkileşim | alt adım (CFL), canlıda en çok 3 ms | [Sıvılar](07-sivilar.md) |
 | Esnek gövdeler | Açısal yaylarla (EI/ℓ, GJ/ℓ) bağlı rijit parça zinciri; plaka kafesi (D ve Poisson köşegenleri); Brazier ovalleşmesi ve yerel burkulma, ısıl genleşme ve gerilme, Euler burkulması, bimetal, eğri gövdeler | katı cismin alt adımı (ω·h ≤ 1,5–6) | [Esnek gövdeler](08-esnek-govdeler.md) |
-| Buhar | Sıvının buharı parsellerle: kaldırma kuvveti, ısıl sürüklenme ve karışma, aşırı doymuşlukta sis, çiy noktasının altında yoğuşma, Tate damlaları | 50 ms (ısı adımı) | [Sıvılar](07-sivilar.md#buhar-sis-ve-yoğuşma) |
+| Buhar | Görünür buharı taşıyan hava hücre hücre çözülür (sıkıştırılamayan akış, kaldırma kuvveti, k–ε girdapları), zayıf buhar parsellerle; aşırı doymuşlukta sis, çiy noktasının altında yoğuşma, Tate damlaları | 50 ms (ısı adımı) | [Sıvılar](07-sivilar.md#buhar-sis-ve-yoğuşma) |
 
 ## Enerji defteri
 

@@ -1017,6 +1017,13 @@ namespace RobotWin.Studio.Analysis
         }
 
         /// <summary>[vapour] Ticks the vapour density box: the recorded vapour's clear part too, coloured by liquid (a snapshot's "…:vapour").</summary>
+        /// <summary>How far the replay's camera stands from what it looks at (m), and the height of that (for a snapshot).</summary>
+        internal void StandBack(double distance, double lookAt)
+        {
+            var at = _scene.ViewTarget;
+            _scene.LookAt(new System.Windows.Media.Media3D.Point3D(at.X, at.Y, lookAt), distance, 0.5, 1.15);
+        }
+
         public void ShowVapourDensity(bool on) => _vapour.IsChecked = on;
 
         private void Show(AnalysisResult r)
@@ -2281,6 +2288,8 @@ namespace RobotWin.Studio.Analysis
 
             /// <summary>[vapour] Recorded puffs of vapour of the shown result.</summary>
             public RobotTwin.CoreSim.Analysis.VapourTrack? Vapour { get; set; }
+
+            public RobotTwin.CoreSim.Analysis.VapourTrack? VapourTrack => Vapour;
 
             public System.Collections.Generic.IReadOnlyList<RobotTwin.CoreSim.Analysis.VapourTrack.Puff>? VapourNow
             {

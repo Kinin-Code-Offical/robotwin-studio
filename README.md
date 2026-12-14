@@ -114,7 +114,7 @@ Every solver is checked against problems with a known answer: analytic solutions
 | Liquids | <!--d:liq.dam-break#1-->Dam-break front (Martin & Moyce 1952), T = 2.98 | 3.67 | 3.72 | +7.4 % | ±12 % |
 | Liquids | <!--d:liq.evaporation#3-->Evaporation off 1 m² of 80 °C water (Shah 2012, measured pools) | 11.16 kg/h | 11.09 kg/h | −0.6 % | ±15 % |
 | Liquids | <!--d:liq.boiling-point#1-->Water's boiling point at 2000 m (steam tables) | 93.4 °C | 93.36 °C | −0.04 °C | ±0.3 °C |
-| Liquids | <!--d:vap.mist-->Steam over a 95 °C glass: densest mist (mixing line's peak) | 10.1 g/m³ | 9.9 g/m³ | −2 % | ±15 % |
+| Liquids | <!--d:vap.mist-->Steam over a 95 °C glass: densest mist (mixing line's peak) | 10.1 g/m³ | 8.9 g/m³ | −12 % | ±15 % |
 | Gas | <!--d:gas.blowdown-->Air tank blow-down, 0.5 s (adiabatic) | 4.671 bar | 4.709 bar | +0.8 % | −2 / +3 % |
 | Electrical | <!--d:el.no-load-->A TT motor's no-load speed and current at 6 V (datasheet) | 200 rpm / 0.15 A | 200 rpm / 0.15 A | 0 / 0 % | ±2 / ±10 % |
 
@@ -379,7 +379,7 @@ Her çözücü sonucu bilinen problemlerle sınanır: analitik çözümler, yay�
 | Sıvı | <!--d:liq.dam-break#1-->Baraj yıkılması cephesi (Martin ve Moyce 1952), T = 2,98 | 3,67 | 3,72 | +7,4 % | ±12 % |
 | Sıvı | <!--d:liq.evaporation#3-->80 °C suyun 1 m²'sinden buharlaşma (Shah 2012, ölçülmüş havuzlar) | 11,16 kg/h | 11,09 kg/h | −0,6 % | ±15 % |
 | Sıvı | <!--d:liq.boiling-point#1-->Suyun 2000 m'de kaynama noktası (buhar tabloları) | 93,4 °C | 93,36 °C | −0,04 °C | ±0,3 °C |
-| Sıvı | <!--d:vap.mist-->95 °C bardağın buharı: en yoğun sis (karışma çizgisinin tepesi) | 10,1 g/m³ | 9,9 g/m³ | −2 % | ±15 % |
+| Sıvı | <!--d:vap.mist-->95 °C bardağın buharı: en yoğun sis (karışma çizgisinin tepesi) | 10,1 g/m³ | 8,9 g/m³ | −12 % | ±15 % |
 | Gaz | <!--d:gas.blowdown-->Hava tankı boşalması, 0,5 s (adyabatik) | 4,671 bar | 4,709 bar | +0,8 % | −2 / +3 % |
 | Elektrik | <!--d:el.no-load-->TT motorun 6 V'ta yüksüz devri ve akımı (datasheet) | 200 rpm / 0,15 A | 200 rpm / 0,15 A | 0 / 0 % | ±2 / ±10 % |
 | Sensör | <!--d:el.gps-->GPS medyan yatay hatası (datasheet CEP) | 2,50 m | 2,64 m | +5 % | 1,2–4,5 m |

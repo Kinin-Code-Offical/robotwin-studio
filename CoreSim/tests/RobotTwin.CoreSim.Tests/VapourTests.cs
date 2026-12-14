@@ -71,10 +71,13 @@ namespace RobotTwin.CoreSim.Tests
                 p.Advance(1e-3, null);
                 foreach (var v in p.Vapour)
                 {
-                    densest = Math.Max(densest, v.MistDensity);
                     opaque = Math.Max(opaque, v.Opacity);
                     highest = Math.Max(highest, v.Position.Z);
                 }
+
+                // [buhar-hava] the densest of the solved air's cells (a puff is the mean of a block of them)
+                if (i % 50 == 0)
+                    foreach (var box in p.Steam) densest = Math.Max(densest, box.Mist.Max());
             }
 
             var (air, mist, mixed, condensed) = p.VapourOf("water");
@@ -578,6 +581,96 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [buhar-hava] Steam under a lid that covers most of its glass goes out where the lid leaves it open and rises: none of it
+        /// is in the glass's wall or past it below the rim, none in the lid; it climbs half a metre in 3 s; the air is nowhere
+        /// hotter than the boiling water but for the hot stone's own; every gram is booked. (Each puff stuck at the glass's mouth
+        /// before, two hundred of them inside each other.) Solving the air costs the world's own core next to nothing.
+        /// </summary>
+        [Fact]
+        public void SteamGoesOutRoundTheLidAndRises()
+        {
+            var w = WorldExamples.SteamLid(PartLibrary.Default);
+            var p = Build(w);
+            var l = p.Liquids.Single();
+            var lid = w.Objects.First(o => o.Name.StartsWith("Kapak (", StringComparison.Ordinal));
+            for (int i = 0; i < 3000; i++) p.Advance(1e-3, null);
+            var air = p.Steam.Single();
+            const double rim = 0.112, inner = 0.0325;
+            double under = lid.Pose.Z, over = lid.Pose.Z + lid.SizeZ, through = 0, past = 0, top = 0, open = 0, hottest = 0, total = 0;
+            var volume = RobotTwin.CoreSim.Analysis.SteamVolume.Of(air, new Vec3(0.3, -0.4, 0.8))!;
+            for (int k = 0, c = 0; k < volume.Nz; k++)
+                for (int j = 0; j < volume.Ny; j++)
+                    for (int i = 0; i < volume.Nx; i++, c++)
+                    {
+                        double x = volume.X[i], y = volume.Y[j], z = volume.Z[k], r = Math.Sqrt(x * x + y * y), e = volume.Extinction[c];
+                        total += e;
+                        if (e > 0.1) top = Math.Max(top, z);
+                        if (z < rim - 0.015 && r > inner) past += e;   // (what comes out sideways under the lid swirls a centimetre down outside)
+                        if (z > under && z < over && Math.Abs(x - lid.Pose.X) < lid.SizeX / 2 && Math.Abs(y) < lid.SizeY / 2) through += e;
+                    }
+
+            for (int k = 0, c = 0; k < air.Nz; k++)
+                for (int j = 0; j < air.Ny; j++)
+                    for (int i = 0; i < air.Nx; i++, c++)
+                    {
+                        if (air.FacesZ[k] > rim - 0.02) hottest = Math.Max(hottest, air.Temperature[c]);
+                        // what goes up past the lid's height
+                        if (air.FacesZ[k] < over && air.FacesZ[k + 1] >= over)
+                            open += air.Velocity[3 * c + 2] * (air.Vapour[c] + air.Mist[c]) * (air.FacesX[i + 1] - air.FacesX[i]) * (air.FacesY[j + 1] - air.FacesY[j]);
+                    }
+
+            var v = p.VapourOf("water");
+            double left = l.Evaporated + l.Boiled, booked = v.InAir + v.Mist + v.Mixed + v.Condensed + p.VapourPendingOf(l);
+            var cost = p.SteamCost;
+            _out.WriteLine($"3 s: {air.Nx}×{air.Ny}×{air.Nz} cells; boiling {l.VapourRate * 1e3:F2} g/s, {open * 1e3:F2} g/s goes up past the lid; the steam shows up to {top * 1000:F0} mm; of it {past / total:P2} past the glass's bore, 15 mm and more below its rim, {through / total:P2} in the lid; hottest {hottest:F1} °C; " +
+                           $"condensed {v.Condensed * 1e3:F2} g; books off by {(left - booked) * 1e9:F4} µg; the air cost the world's core {cost.World / 3:F3} s and its own {cost.Air / 3:F2} s a simulated second");
+            Assert.True(top > 0.5, "it rises");
+            Assert.InRange(open / l.VapourRate, 0.3, 1.0);   // the rest condenses under the lid
+            Assert.Equal(0, past);
+            Assert.True(through < 0.002 * total, "nothing in the lid");
+            Assert.InRange(hottest, 90, 115);
+            Assert.InRange(Math.Abs(left - booked), 0, 1e-12);
+        }
+
+        /// <summary>
+        /// [buhar-hacim] The eddies a picture draws within the cells carry the mist about and lose none of it: over the plume its
+        /// mean extinction is the cells' own, and it is as uneven as they make it; the light that comes through a cloud is what
+        /// Beer and Lambert give.
+        /// </summary>
+        [Fact]
+        public void ThePicturesEddiesKeepTheMist()
+        {
+            var even = new System.Collections.Generic.List<RobotTwin.CoreSim.Analysis.SteamFrame.Puff>();
+            for (int i = 0; i < 12; i++) even.Add(new RobotTwin.CoreSim.Analysis.SteamFrame.Puff(new Vec3(0, 0, 0.1 + 0.04 * i), 0.08, 4e-3, 0.01, 30));
+            var volume = RobotTwin.CoreSim.Analysis.SteamVolume.Of(RobotTwin.CoreSim.Analysis.SteamFrame.FromPuffs(even, 20, 1.3)!, Vec3.UnitZ)!;
+            double cells = 0, drawn = 0, square = 0, flat = 0;
+            int n = 0;
+            for (int k = 0, c = 0; k < volume.Nz; k++)
+                for (int j = 0; j < volume.Ny; j++)
+                    for (int i = 0; i < volume.Nx; i++, c++)
+                    {
+                        double e = volume.Read(new Vec3(volume.X[i], volume.Y[j], volume.Z[k]), out _, out _);
+                        cells += volume.Extinction[c];
+                        drawn += e;
+                        if (volume.Extinction[c] < 0.5 * volume.Densest) continue;
+                        square += Math.Pow(e / volume.Extinction[c], 2);
+                        flat += e / volume.Extinction[c];
+                        n++;
+                    }
+
+            double spread = Math.Sqrt(square / n - flat / n * (flat / n));
+            // down through it: the sun's share at its foot
+            int mi = volume.Nx / 2, mj = volume.Ny / 2;
+            double depth = 0;
+            for (int k = 0; k < volume.Nz - 1; k++) depth += 0.5 * (volume.Extinction[mi + volume.Nx * (mj + volume.Ny * k)] + volume.Extinction[mi + volume.Nx * (mj + volume.Ny * (k + 1))]) * (volume.Z[k + 1] - volume.Z[k]);
+            double foot = volume.Sun[mi + volume.Nx * mj];
+            _out.WriteLine($"mean extinction drawn {drawn / cells:F3} of the cells', its spread {spread:F2}; the sun's share at its foot {foot:F4}, exp(−{depth:F2}) = {Math.Exp(-depth):F4}");
+            Assert.InRange(drawn / cells, 0.93, 1.07);
+            Assert.InRange(spread, 0.2, 1.0);
+            Assert.InRange(foot, 0.98 * Math.Exp(-depth), 1.02 * Math.Exp(-depth));
+        }
+
+        /// <summary>
         /// [vapour] A saved render keeps its steam: the recorded puffs (place, size, liquid, vapour, mist, temperature) and
         /// the condensate on the lid (place, normal, mass, liquid) come back from the file as they were, so a render opened
         /// again replays the steam, its density view and the drops running on the parts.
@@ -594,7 +687,7 @@ namespace RobotTwin.CoreSim.Tests
             for (int i = 1; i <= 1200; i++)
             {
                 p.Advance(1e-3, null);
-                if (i % 200 == 0) track.Add(i * 1e-3, p.Vapour, p.Condensate);
+                if (i % 200 == 0) track.Add(i * 1e-3, p);
             }
 
             Assert.True(track.Frames.Last().Length > 0, "there is steam to keep");
@@ -636,6 +729,35 @@ namespace RobotTwin.CoreSim.Tests
                     }
                 }
 
+                // [buhar-hacim] and the solved air: its cells within what a byte keeps of them
+                Assert.Equal(track.Frames.Count, back.Steam.Count);
+                Assert.Equal(track.Solved, back.Solved);
+                Assert.Single(track.Steam.Last());
+                for (int f = 0; f < track.Steam.Count; f++)
+                {
+                    Assert.Equal(track.Steam[f].Length, back.Steam[f].Length);
+                    for (int k = 0; k < track.Steam[f].Length; k++)
+                    {
+                        var (a, b) = (track.Steam[f][k].View(), back.Steam[f][k].View());
+                        Assert.Equal(a.Mist, b.Mist);
+                        Assert.Equal(a.Velocity, b.Velocity);
+                        Assert.Equal(a.FacesZ, b.FacesZ);
+                        Assert.Equal(a.Shut, b.Shut);
+                    }
+                }
+
+                var (kept, now) = (back.Steam.Last()[0].View(), p.Steam.Single());
+                double peak = now.Mist.Max(), off = 0;
+                for (int k = 0, c = 0; k < kept.Nz; k++)
+                    for (int j = 0; j < kept.Ny; j++)
+                        for (int i = 0; i < kept.Nx; i++, c++)
+                        {
+                            int at = now.CellAt(new Vec3(0.5 * (kept.FacesX[i] + kept.FacesX[i + 1]), 0.5 * (kept.FacesY[j] + kept.FacesY[j + 1]), 0.5 * (kept.FacesZ[k] + kept.FacesZ[k + 1])));
+                            off = Math.Max(off, Math.Abs(kept.Mist[c] - now.Mist[at]));
+                        }
+
+                _out.WriteLine($"the solved air's last frame {track.Steam.Last()[0].Size / 1024.0:F0} KB of {now.Mist.Length} cells; its mist within {off / peak:P2} of the densest");
+                Assert.True(off < 0.01 * peak, "a byte keeps the mist within a hundredth of its densest");
                 Assert.Equal(1, back.FrameAt(0.45));
                 Assert.Equal(-1, back.FrameAt(0.1));
                 _out.WriteLine($"{track.Frames.Count} frames, {track.Frames.Sum(f => f.Length)} puffs and {track.Drops.Sum(f => f.Length)} drops of condensate ({track.Drops.Last().Sum(d => d.Kg) * 1e6:F1} mg at the end, the widest {track.Drops.Last().Max(d => d.Width) * 1e3:F1} mm) saved and read back");
@@ -660,7 +782,7 @@ namespace RobotTwin.CoreSim.Tests
                 var p = Build(w);
                 for (int i = 0; i < 1500; i++) p.Advance(1e-3, null);
                 var puffs = p.Vapour.Where(v => v.Age > 0.5).ToList();
-                double vz = puffs.Count > 0 ? puffs.Average(v => v.Velocity.Z) : double.NaN;
+                double vz = puffs.Count > 0 ? puffs.Sum(v => v.Velocity.Z * v.Vapour) / puffs.Sum(v => v.Vapour) : double.NaN;   // of its vapour
                 _out.WriteLine($"{kind} at {temp} °C: {puffs.Count} puffs older than 0.5 s, mean height {(puffs.Count > 0 ? puffs.Average(v => v.Position.Z) : double.NaN):F3} m, mean vertical speed {vz:F3} m/s");
                 return vz;
             }
