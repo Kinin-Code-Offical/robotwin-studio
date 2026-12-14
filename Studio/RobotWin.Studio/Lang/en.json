@@ -9789,7 +9789,6 @@
   "+ Basınç": "+ Pressure",
   "+ Kuvvet": "+ Force",
   "+ Seçili yüzleri sabitle": "+ Fix the selected faces",
-  "Ağ yakınsaması denetimi (iki kaba ağla daha)": "Mesh convergence check (two coarser meshes too)",
   "Ağ yakınsaması denetlenmedi (Ağ altındaki kutu).": "Mesh convergence not checked (the box under Mesh).",
   "Düzenleme kipinde seçili yüzlerin her düğümü yerinde tutulur": "Every node of the faces selected in edit mode is held in place",
   "Emniyet katsayısı 1'in altında: parça bu yükte akar (kalıcı şekil değiştirir).": "The safety factor is below 1: the part yields under this load (deforms for good).",
@@ -9803,7 +9802,6 @@
   "Seçili yüzlere toplam bir kuvvet, düğümlerine paylaştırılır": "A total force on the selected faces, shared by their nodes",
   "Sonuçlar": "Results",
   "Statik analiz": "Static analysis",
-  "Yerçekimi (parçanın kendi ağırlığı)": "Gravity (the part's own weight)",
   "Yükler": "Loads",
   "Yüzleri görmek için parçayı düzenleme kipinde (Tab) açın.": "Open the part in edit mode (Tab) to see the faces.",
   "Yüzleri seçili göster": "Show the faces selected",
@@ -12564,7 +12562,8 @@
   "Cıvata deliğinin iki ucunda da başının oturacağı düz yüzey yok.": "The bolt's hole has no flat face for its head at either end.",
   "Cıvatanın sıkma kuvveti yük altında değişmez: bağlantı açılmaz ve cıvata dış yükten pay almaz.": "A bolt's clamping force does not change under load: the joint does not open and the bolt takes no share of the outer load.",
   "Çatlak çalışmasında yalnız yüzeye etkiyen yükler: ivme, merkezkaç, simülasyon ve yerçekimi olamaz.": "A crack study takes only loads on the part's surface: no acceleration, centrifugal, simulation or gravity.",
-  "Salınım (%)": "Swing (%)"
+  "Salınım (%)": "Swing (%)",
+  "Parçanın yüzeyi kapalı değil: içi yaklaşık doldurulur.": "The part's surface is not closed: its inside is filled approximately."
  },
  "patterns": {
     "İp · {…} makara →": "Rope · {0} round →",
@@ -16823,6 +16822,9 @@
   "Nokta yükünün yarıçapı bir eleman boyuna büyütüldü: {…} mm.": "The point load's radius was made one element wide: {0} mm.",
   "Zaman tablolu yük: en büyük yer değiştirme {…} ms'de, yükler tam değerinde dururkenkinin {…} katı.": "Load along a time table: the largest displacement is at {0} ms, {1} times that of the loads held at their full value.",
   "Parça {…} ekseni çevresinde serbestçe döner: sabitlemeler dönmeyi de tutmalı.": "The part turns freely about the {0} axis: the fixtures must hold its turn too.",
-  "Simülasyondaki yükler parçanın ivmesiyle %{…} tutmuyor: kalanı bütün parçaya yayıldı.": "The simulation's loads are {0} % off the part's acceleration: what is left was spread over the whole part."
+  "Simülasyondaki yükler parçanın ivmesiyle %{…} tutmuyor: kalanı bütün parçaya yayıldı.": "The simulation's loads are {0} % off the part's acceleration: what is left was spread over the whole part.",
+  "Parçanın yüzeyindeki {…} açıklık kapatılarak çözülür.": "Solved with the {0} gaps in the part's surface filled.",
+  "{…}: yüzeyindeki {…} açıklık kapatılarak çözüldü.": "{0}: solved with the {1} gaps in its surface filled.",
+  "{…}: yüzeyi kapalı değil, gerilme dışbükey zarfında çözüldü.": "{0}: its surface is not closed, the stress was solved on its convex hull."
  }
 }

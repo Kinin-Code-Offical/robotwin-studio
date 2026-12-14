@@ -277,92 +277,169 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             _mesh = mesh;
         }
 
+        private List<(Vec3 A, Vec3 B, Vec3 C, Vec3 Normal, int Face)>? _pieces;
+
+        // the part's polygons as triangles (m), a hollow outline too (a fan from its first corner would cover what it leaves out)
+        private List<(Vec3 A, Vec3 B, Vec3 C, Vec3 Normal, int Face)> Pieces()
+        {
+            if (_pieces != null) return _pieces;
+            var mesh = _part.Triangulate(out int[] owner);
+            _pieces = new List<(Vec3, Vec3, Vec3, Vec3, int)>();
+            for (int t = 0; t < owner.Length; t++)
+            {
+                var (a, b, c) = mesh.Triangle(t);
+                _pieces.Add((a * 0.001, b * 0.001, c * 0.001, (b - a).Cross(c - a).Normalized(), owner[t]));
+            }
+
+            // [acik-yuzey] what fills a gap is on none of the part's faces
+            if (ClosedPart.Of(_part) is { Added.Count: > 0 } closed)
+            {
+                var filled = new HashSet<int>(closed.Added);
+                var all = closed.Mesh.Triangulate(out int[] of);
+                for (int t = 0; t < of.Length; t++)
+                {
+                    if (!filled.Contains(of[t])) continue;
+                    var (a, b, c) = all.Triangle(t);
+                    _pieces.Add((a * 0.001, b * 0.001, c * 0.001, (b - a).Cross(c - a).Normalized(), -1));
+                }
+            }
+
+            return _pieces;
+        }
+
         /// <summary>The faces' polygons as triangles (m).</summary>
         public List<(Vec3 A, Vec3 B, Vec3 C)> Triangles(IEnumerable<int> faces)
         {
-            var tris = new List<(Vec3 A, Vec3 B, Vec3 C)>();
-            foreach (int f in faces.Distinct())
-            {
-                if (f < 0 || f >= _part.Faces.Count) continue;
-                var loop = _part.Faces[f];
-                for (int k = 1; k + 1 < loop.Length; k++)
-                    tris.Add((_part.Vertices[loop[0]] * 0.001, _part.Vertices[loop[k]] * 0.001, _part.Vertices[loop[k + 1]] * 0.001));
-            }
-
-            return tris;
+            var on = new HashSet<int>(faces);
+            return Pieces().Where(t => on.Contains(t.Face)).Select(t => (t.A, t.B, t.C)).ToList();
         }
 
-        private static (Vec3 Lo, Vec3 Hi) Box(List<(Vec3 A, Vec3 B, Vec3 C)> tris)
+        private int[]? _owner;
+
+        /// <summary>
+        /// [yuz-sahip] The part's face each of the mesh's surface triangles belongs to: the nearest one that looks the way it
+        /// does. Every triangle has one and only one, so what is put on neighbouring faces meets at their edge, and a face is
+        /// covered whole whatever the size of the elements on it (by a distance alone, fine elements beside a hole took the
+        /// next faces' first rows along, and a part askew on the grid lost most of a face).
+        /// </summary>
+        private int[] Owner()
         {
-            var lo = new Vec3(double.MaxValue, double.MaxValue, double.MaxValue);
-            var hi = new Vec3(double.MinValue, double.MinValue, double.MinValue);
-            foreach (var (a, b, c) in tris)
+            if (_owner != null) return _owner;
+            var pieces = Pieces();
+            var b = _mesh.Bounds();
+            double cell = Math.Max(_mesh.ElementSize, b.Size.Length / 100);
+            (int X, int Y, int Z) Cell(Vec3 p) => ((int)Math.Floor((p.X - b.Min.X) / cell), (int)Math.Floor((p.Y - b.Min.Y) / cell), (int)Math.Floor((p.Z - b.Min.Z) / cell));
+            var grid = new Dictionary<(int, int, int), List<int>>();
+            for (int t = 0; t < pieces.Count; t++)
             {
-                lo = Vec3.Min(lo, Vec3.Min(a, Vec3.Min(b, c)));
-                hi = Vec3.Max(hi, Vec3.Max(a, Vec3.Max(b, c)));
+                var (p, q, r, _, _) = pieces[t];
+                var lo = Cell(Vec3.Min(p, Vec3.Min(q, r)));
+                var hi = Cell(Vec3.Max(p, Vec3.Max(q, r)));
+                for (int x = lo.X; x <= hi.X; x++)
+                for (int y = lo.Y; y <= hi.Y; y++)
+                for (int z = lo.Z; z <= hi.Z; z++)
+                {
+                    // a large triangle askew fills a box of cells it mostly does not touch
+                    var middle = b.Min + new Vec3(x + 0.5, y + 0.5, z + 0.5) * cell;
+                    if (PartStudyRunner.TriangleDistance(middle, p, q, r) > 0.87 * cell) continue;
+                    if (!grid.TryGetValue((x, y, z), out var list)) grid[(x, y, z)] = list = new List<int>();
+                    list.Add(t);
+                }
             }
 
-            return (lo, hi);
+            var owner = new int[_mesh.Surface.Count];
+            for (int i = 0; i < owner.Length; i++)
+            {
+                var s = _mesh.Surface[i];
+                var at = Middle(s);
+                var cross = (_mesh.Nodes[s[1]] - _mesh.Nodes[s[0]]).Cross(_mesh.Nodes[s[2]] - _mesh.Nodes[s[0]]);
+                double size = Math.Sqrt(Math.Max(1e-300, cross.Length));
+                var n = cross.Normalized();
+                var c = Cell(at);
+                double best = double.MaxValue;
+                int face = -1;
+                bool found = false;
+                var seen = new HashSet<int>();
+                for (int ring = 1; ring <= 100 && (!found || ring == 1); ring++)
+                    for (int x = c.X - ring; x <= c.X + ring; x++)
+                    for (int y = c.Y - ring; y <= c.Y + ring; y++)
+                    for (int z = c.Z - ring; z <= c.Z + ring; z++)
+                    {
+                        if (!grid.TryGetValue((x, y, z), out var list)) continue;
+                        foreach (int t in list)
+                        {
+                            if (!seen.Add(t)) continue;
+                            var p = pieces[t];
+                            double cost = PartStudyRunner.TriangleDistance(at, p.A, p.B, p.C) / size + 0.5 * (1 - n.Dot(p.Normal));
+                            if (cost >= best - 1e-9) continue;
+                            best = cost;
+                            face = p.Face;
+                            found = true;
+                        }
+                    }
+
+                owner[i] = face;
+            }
+
+            return _owner = owner;
         }
 
-        /// <summary>Nodes on given faces: boundary nodes within a third of an element of the faces' polygons.</summary>
+        /// <summary>The nodes on given faces: those of the mesh's surface triangles lying on them (one across the faces' edge, where the mesh cuts a corner, leaves its far node out).</summary>
         public List<int> NodesOn(IEnumerable<int> faces)
         {
-            var tris = Triangles(faces);
-            double tol = 0.35 * _mesh.ElementSize;
-            var (lo, hi) = Box(tris);
-            return _mesh.SurfaceNodes.Where(n => Near(_mesh.Nodes[n], tris, lo, hi, tol)).ToList();
+            var list = faces.ToList();
+            var nodes = FacesOn(list).SelectMany(s => s).Where(n => n >= 0).Distinct().OrderBy(n => n).ToList();
+            var tris = Triangles(list);
+            double far = 0.2 * _mesh.ElementSize;
+            var near = nodes.Where(n => tris.Any(t => PartStudyRunner.TriangleDistance(_mesh.Nodes[n], t.A, t.B, t.C) <= far)).ToList();
+            return near.Count >= 3 ? near : nodes;
         }
 
-        /// <summary>The mesh's surface triangles lying on given faces: their middle within a tenth of an element of the faces' polygons.</summary>
+        /// <summary>The mesh's surface triangles lying on given faces; on faces smaller than the mesh's triangles, the ones nearest to them.</summary>
         public List<int[]> FacesOn(IEnumerable<int> faces)
         {
-            var tris = Triangles(faces);
-            double tol = 0.1 * _mesh.ElementSize;
-            var (lo, hi) = Box(tris);
-            return _mesh.Surface.Where(s => Near(Middle(s), tris, lo, hi, tol)).ToList();
+            var on = new HashSet<int>(faces);
+            var owner = Owner();
+            var list = Enumerable.Range(0, owner.Length).Where(i => on.Contains(owner[i])).Select(i => _mesh.Surface[i]).ToList();
+            if (list.Count > 0) return list;
+            foreach (int f in on.Where(f => f >= 0 && f < _part.Faces.Count))
+            {
+                Vec3 at = _part.FaceCenter(f) * 0.001, n = _part.FaceNormal(f);
+                int[]? near = null;
+                double best = double.MaxValue;
+                foreach (var s in _mesh.Surface)
+                {
+                    var looks = (_mesh.Nodes[s[1]] - _mesh.Nodes[s[0]]).Cross(_mesh.Nodes[s[2]] - _mesh.Nodes[s[0]]);
+                    double d = (Closest(at, _mesh.Nodes[s[0]], _mesh.Nodes[s[1]], _mesh.Nodes[s[2]]) - at).Length + 0.5 * (1 - n.Dot(looks.Normalized())) * Math.Sqrt(looks.Length);
+                    if (d >= best) continue;
+                    best = d;
+                    near = s;
+                }
+
+                if (near != null && !list.Contains(near)) list.Add(near);
+            }
+
+            return list;
         }
 
         private Vec3 Middle(int[] s) => (_mesh.Nodes[s[0]] + _mesh.Nodes[s[1]] + _mesh.Nodes[s[2]]) * (1.0 / 3);
 
-        private static bool Near(Vec3 p, List<(Vec3 A, Vec3 B, Vec3 C)> tris, Vec3 lo, Vec3 hi, double tol)
-        {
-            if (p.X < lo.X - tol || p.Y < lo.Y - tol || p.Z < lo.Z - tol || p.X > hi.X + tol || p.Y > hi.Y + tol || p.Z > hi.Z + tol) return false;
-            foreach (var (a, b, c) in tris)
-                if (PartStudyRunner.TriangleDistance(p, a, b, c) <= tol) return true;
-            return false;
-        }
+        /// <summary>The patch faces make on the mesh.</summary>
+        private ElasticModel.SurfacePatch Patch(IEnumerable<int> faces) => ElasticModel.Patch(_mesh, FacesOn(faces));
 
-        // [part-study] a load spread evenly over faces, as a uniform traction loads the nodes: each mesh triangle lying on them
-        // (its middle within a tenth of an element of their polygons) gives its area to its nodes, a third to each edge's
-        // middle of a quadratic one and none to its corners, a third to each corner of a linear one; the shares sum to 1. No
-        // triangle on them: equal shares among the nodes on them, as before.
-        private Dictionary<int, double> Shares(IEnumerable<int> faces)
+        /// <summary>The faces' area (m²) and its middle (m), as the part's polygons have them.</summary>
+        private (double Area, Vec3 Middle) Face(IEnumerable<int> faces)
         {
-            var w = new Dictionary<int, double>();
-            void Give(int n, double a) => w[n] = (w.TryGetValue(n, out double v) ? v : 0) + a;
-            foreach (var s in FacesOn(faces))
+            double area = 0;
+            var at = Vec3.Zero;
+            foreach (var (a, b, c) in Triangles(faces))
             {
-                double area = 0.5 * (_mesh.Nodes[s[1]] - _mesh.Nodes[s[0]]).Cross(_mesh.Nodes[s[2]] - _mesh.Nodes[s[0]]).Length;
-                for (int k = 0; k < 3; k++) Give(s[3 + k] >= 0 ? s[3 + k] : s[k], area / 3);
+                double one = (b - a).Cross(c - a).Length / 2;
+                area += one;
+                at += (a + b + c) * (one / 3);
             }
 
-            if (w.Count == 0)
-                foreach (int n in NodesOn(faces))
-                    w[n] = 1;
-            double sum = w.Values.Sum();
-            foreach (int n in w.Keys.ToList()) w[n] /= sum;
-            return w;
-        }
-
-        /// <summary>The patch faces make on the mesh; faces smaller than its triangles, the nodes on them alike.</summary>
-        private ElasticModel.SurfacePatch Patch(IEnumerable<int> faces)
-        {
-            var patch = ElasticModel.Patch(_mesh, FacesOn(faces));
-            if (patch.Count == 0)
-                foreach (int n in NodesOn(faces))
-                    patch.Add(_mesh.Nodes[n], Vec3.Zero, 1, new[] { n }, new[] { 1.0 });
-            return patch;
+            return (area, area > 0 ? at / area : at);
         }
 
         /// <summary>A load as a load case of its own (the part held by its supports, no inertia relief); what changed of it, into <paramref name="notes"/>.</summary>
@@ -370,19 +447,6 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         {
             var lc = new FemLoadCase { InertiaRelief = false };
             var dir = l.Direction;
-            if (l.Kind == StudyLoad.Pressure)
-            {
-                // each face: its area × pressure, pushing along its inward normal, spread evenly over it
-                foreach (int f in l.Faces.Distinct())
-                {
-                    var force = _part.FaceNormal(f) * (-l.Magnitude * _part.FaceArea(f) * 1e-6);
-                    foreach (var kv in Shares(new[] { f }))
-                        if (kv.Value > 0) lc.NodeLoads.Add((kv.Key, force * kv.Value));
-                }
-
-                return lc;
-            }
-
             if (l.Kind == StudyLoad.Acceleration)
             {
                 lc.Gravity = dir * l.Magnitude;
@@ -395,11 +459,12 @@ namespace RobotTwin.CoreSim.Analysis.Studies
                 return lc;
             }
 
-            if (l.Kind is StudyLoad.Torque or StudyLoad.Remote or StudyLoad.Point or StudyLoad.Bearing or StudyLoad.Bolt)
             {
                 var f = new double[3 * _mesh.Nodes.Count];
-                bool carried;
-                if (l.Kind == StudyLoad.Torque)
+                bool carried = true;
+                if (l.Kind == StudyLoad.Pressure) Press(l, f);
+                else if (l.Kind == StudyLoad.Force) Patch(l.Faces).Spread(f, dir * l.Magnitude, Vec3.Zero, Face(l.Faces).Middle);   // evenly, at the faces' own middle
+                else if (l.Kind == StudyLoad.Torque)
                 {
                     var patch = Patch(l.Faces);
                     carried = patch.Spread(f, Vec3.Zero, dir * l.Magnitude, patch.Middle);
@@ -422,18 +487,35 @@ namespace RobotTwin.CoreSim.Analysis.Studies
                 else carried = PointLoad(l, f, notes);
 
                 if (!carried) throw new InvalidOperationException("Yükün yüzeyi onu taşıyacak kadar geniş değil: eleman boyunu küçültün ya da daha çok yüz seçin.");
+                double least = 1e-12 * f.Max(Math.Abs);   // an even load leaves its triangles' corners nothing but rounding
                 for (int n = 0; n < _mesh.Nodes.Count; n++)
                 {
                     var v = new Vec3(f[3 * n], f[3 * n + 1], f[3 * n + 2]);
-                    if (v.X != 0 || v.Y != 0 || v.Z != 0) lc.NodeLoads.Add((n, v));
+                    if (v.Length > least) lc.NodeLoads.Add((n, v));
                 }
 
                 return lc;
             }
+        }
 
-            foreach (var kv in Shares(l.Faces))
-                if (kv.Value > 0) lc.NodeLoads.Add((kv.Key, dir * (l.Magnitude * kv.Value)));
-            return lc;
+        /// <summary>
+        /// A pressure on the faces: on each of the mesh's triangles on them along its own inward normal. What the triangles
+        /// leave short of the part's own faces (a hole's wall has more facets than they) is spread over them, so the total and its moment are those of
+        /// the pressure on the part as it is drawn.
+        /// </summary>
+        private void Press(StudyLoad l, double[] f)
+        {
+            Vec3 force = Vec3.Zero, moment = Vec3.Zero;
+            foreach (var (a, b, c) in Triangles(l.Faces))
+            {
+                var one = (b - a).Cross(c - a) * (-0.5 * l.Magnitude);
+                force += one;
+                moment += ((a + b + c) / 3).Cross(one);
+            }
+
+            var patch = Patch(l.Faces);
+            var (put, turn) = patch.Press(f, l.Magnitude);
+            patch.Spread(f, force - put, moment - turn, Vec3.Zero);
         }
 
         public const string NotRound = "Yatak yükü ve cıvata yuvarlak bir yüzey ister (bir delik ya da mil).";

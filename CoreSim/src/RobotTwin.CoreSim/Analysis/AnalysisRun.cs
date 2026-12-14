@@ -8,9 +8,11 @@ using RobotTwin.CoreSim.Analysis.Geometry;
 using RobotTwin.CoreSim.Analysis.Jobs;
 using RobotTwin.CoreSim.Analysis.Numerics;
 using RobotTwin.CoreSim.Analysis.Recording;
+using RobotTwin.CoreSim.Analysis.Studies;
 using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Modeling;
 using RobotTwin.CoreSim.Sandbox;
 
 namespace RobotTwin.CoreSim.Analysis
@@ -427,7 +429,7 @@ namespace RobotTwin.CoreSim.Analysis
                 {
                     if (cancel.IsCancellationRequested) break;
                     var part = PartOf(world, scene, id, runner.Physics);
-                    if (part != null) OwnShape(part, world.Find(id)!, runner.Geometry);
+                    if (part != null && OwnShape(part, world.Find(id)!, runner.Geometry) is { } open) result.Note(open);
                     if (part != null && result.Channels.Find("pose/" + id + "/temp") is { } tempChannel)
                     {
                         var store = result.Channels;
@@ -590,20 +592,30 @@ namespace RobotTwin.CoreSim.Analysis
 
         /// <summary>
         /// [ince-cidar] An imported part's stress is solved on its own closed surface. Its body in the physics is the convex
-        /// hull of it, in which a box's shell was a solid block and a bracket had no inside corner.
+        /// hull of it, in which a box's shell was a solid block and a bracket had no inside corner. [acik-yuzey] One with gaps is
+        /// solved with them filled, and one that cannot be closed on the hull; either is returned as a note.
         /// </summary>
-        private static void OwnShape(PartGeometry part, WorldObject o, IWorldGeometry geometry)
+        internal static string? OwnShape(PartGeometry part, WorldObject o, IWorldGeometry geometry)
         {
-            if (o.Kind != WorldObjectKind.Model || part.Shape != "hull" || !(geometry.MeshOf(o) is { TriangleCount: > 0 } mesh) || !mesh.AnalyzeTopology().IsClosed) return;
+            if (o.Kind != WorldObjectKind.Model || part.Shape != "hull" || !(geometry.MeshOf(o) is { TriangleCount: > 0 } mesh)) return null;
+            string? note = null;
+            if (!mesh.AnalyzeTopology().IsClosed)
+            {
+                if (!(ClosedPart.Of(PolyMesh.FromMeshModel(mesh, 1000)) is { } closed)) return $"{part.Name}: yüzeyi kapalı değil, gerilme dışbükey zarfında çözüldü.";
+                mesh = closed.Mesh.ToMeshModel(0.001);
+                if (closed.Holes > 0) note = $"{part.Name}: yüzeyindeki {closed.Holes} açıklık kapatılarak çözüldü.";
+            }
+
             var own = new MeshModel();
             foreach (var v in mesh.Vertices) own.Vertices.Add(part.BodyTurn.InverseRotate(v - part.BodyOffset));
             own.Indices.AddRange(mesh.Indices);
             var solid = new MeshSolid(own, Vec3.Zero);
             // a body made of a piece of the model, or of another shape, is not this surface
             Aabb a = solid.Bounds, b = part.Solid.Bounds;
-            if ((a.Min - b.Min).Length + (a.Max - b.Max).Length > 0.02 * b.Size.Length) return;
+            if ((a.Min - b.Min).Length + (a.Max - b.Max).Length > 0.02 * b.Size.Length) return null;
             part.Solid = solid;
             part.Shape = "mesh";
+            return note;
         }
 
         /// <summary>Geometry, material and pose of an object's physical body.</summary>

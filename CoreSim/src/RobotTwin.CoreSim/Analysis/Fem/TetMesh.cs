@@ -88,48 +88,43 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         public static TetMesh FromSolid(Solid solid, double h, int order, int maxCells, IReadOnlyList<RefineRegion>? regions,
             IReadOnlyList<double>? atX, IReadOnlyList<double>? atY, IReadOnlyList<double>? atZ)
         {
-            var b = solid.Bounds;
-            var size = b.Size;
-            int nx = Math.Max(1, (int)Math.Round(size.X / h)), ny = Math.Max(1, (int)Math.Round(size.Y / h)), nz = Math.Max(1, (int)Math.Round(size.Z / h));
-            while ((long)nx * ny * nz > maxCells)
+            if (atX == null && atY == null && atZ == null && solid.Aligned() is { } own)
             {
-                nx = Math.Max(1, nx * 4 / 5);
-                ny = Math.Max(1, ny * 4 / 5);
-                nz = Math.Max(1, nz * 4 / 5);
+                // [ag-cerceve] a part lying askew: meshed in its own axes (TetMesh.Frame.cs) and turned back
+                var straight = FromSolid(own.Solid, h, order, maxCells, Turned(regions, own.Turn), null, null, null);
+                var back = own.Turn.Transpose();
+                for (int n = 0; n < straight.Nodes.Count; n++) straight.Nodes[n] = back * straight.Nodes[n];
+                return straight;
             }
 
-            double hx = size.X / nx, hy = size.Y / ny, hz = size.Z / nz;
-            var o = b.Min;
-            var keep = new bool[nx * ny * nz];
-            for (int k = 0; k < nz; k++)
-            for (int j = 0; j < ny; j++)
-            for (int i = 0; i < nx; i++)
+            var b = solid.Bounds;
+            var size = b.Size;
+            double[] xs, ys, zs;
+            int nx, ny, nz;
+            for (double cell = h; ; cell *= 1.1)
             {
-                var c = o + new Vec3((i + 0.5) * hx, (j + 0.5) * hy, (k + 0.5) * hz);
-                keep[(k * ny + j) * nx + i] = solid.Distance(c) < 0;
+                // [ag-cerceve] the lines lie on the part's flat faces
+                xs = LinesOn(b.Min.X, b.Max.X, cell, FlatsAlong(solid, 0, cell));
+                ys = LinesOn(b.Min.Y, b.Max.Y, cell, FlatsAlong(solid, 1, cell));
+                zs = LinesOn(b.Min.Z, b.Max.Z, cell, FlatsAlong(solid, 2, cell));
+                (nx, ny, nz) = (xs.Length - 1, ys.Length - 1, zs.Length - 1);
+                if ((long)nx * ny * nz <= maxCells) break;
+                h = cell * 1.1;
             }
+
+            double hx = size.X / Math.Max(1, Math.Round(size.X / h)), hy = size.Y / Math.Max(1, Math.Round(size.Y / h)), hz = size.Z / Math.Max(1, Math.Round(size.Z / h));
+            var keep = KeepInside(solid, xs, ys, zs);
 
             // Cells joined only at an edge or a corner, or not at all (a servo's case, flange and horn as separate pieces),
             // would be mechanisms or floating islands: the stiffness matrix is singular and the stresses meaningless. Only the
             // largest face-connected piece is meshed; loads on what is left out go to the nearest surface of the rest.
             int dropped = KeepLargestPiece(keep, nx, ny, nz);
-            var xs = Lines(o.X, hx, nx);
-            var ys = Lines(o.Y, hy, ny);
-            var zs = Lines(o.Z, hz, nz);
             if (Grade(solid, keep, nx, ny, nz, ref xs, ref ys, ref zs, maxCells))
             {
                 nx = xs.Length - 1;
                 ny = ys.Length - 1;
                 nz = zs.Length - 1;
-                keep = new bool[nx * ny * nz];
-                for (int k = 0; k < nz; k++)
-                for (int j = 0; j < ny; j++)
-                for (int i = 0; i < nx; i++)
-                {
-                    var c = new Vec3((xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2, (zs[k] + zs[k + 1]) / 2);
-                    keep[(k * ny + j) * nx + i] = solid.Distance(c) < 0;
-                }
-
+                keep = KeepInside(solid, xs, ys, zs);
                 dropped = KeepLargestPiece(keep, nx, ny, nz);
             }
 
@@ -148,15 +143,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 nx = xs.Length - 1;
                 ny = ys.Length - 1;
                 nz = zs.Length - 1;
-                keep = new bool[nx * ny * nz];
-                for (int k = 0; k < nz; k++)
-                for (int j = 0; j < ny; j++)
-                for (int i = 0; i < nx; i++)
-                {
-                    var c = new Vec3((xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2, (zs[k] + zs[k + 1]) / 2);
-                    keep[(k * ny + j) * nx + i] = solid.Distance(c) < 0;
-                }
-
+                keep = KeepInside(solid, xs, ys, zs);
                 dropped = KeepLargestPiece(keep, nx, ny, nz);
             }
 
@@ -168,15 +155,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 nx = xs.Length - 1;
                 ny = ys.Length - 1;
                 nz = zs.Length - 1;
-                keep = new bool[nx * ny * nz];
-                for (int k = 0; k < nz; k++)
-                for (int j = 0; j < ny; j++)
-                for (int i = 0; i < nx; i++)
-                {
-                    var c = new Vec3((xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2, (zs[k] + zs[k + 1]) / 2);
-                    keep[(k * ny + j) * nx + i] = solid.Distance(c) < 0;
-                }
-
+                keep = KeepInside(solid, xs, ys, zs);
                 dropped = KeepLargestPiece(keep, nx, ny, nz);
             }
 
@@ -185,7 +164,17 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             mesh.Filled = filled;
             mesh.ElementSize = Math.Min(hx, Math.Min(hy, hz));
             mesh.MinElementSize = Math.Min(Finest(xs), Math.Min(Finest(ys), Finest(zs)));
-            mesh.Snap(solid);
+            bool planes = atX != null || atY != null || atZ != null;
+            mesh._sound = mesh.Sound();
+            mesh.Snap(solid, planes);
+            for (int t = 0; t < 4 && !planes && mesh._unsnapped.Count > 0; t++)
+            {
+                for (int u = 0; u < 3 && mesh._unsnapped.Count > 0 && mesh.Peel(solid); u++) mesh.Snap(solid, planes);
+                if (mesh._unsnapped.Count == 0 || !mesh.Join(solid)) break;
+                mesh.Snap(solid, planes);
+            }
+
+            if (!planes) mesh.Smooth(solid);
             if (order == 2) mesh.MakeQuadratic(solid);
             mesh.FindSurface();
             return mesh;
@@ -367,7 +356,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             var fx = new int[nx];
             var fy = new int[ny];
             var fz = new int[nz];
-            double hx = xs[1] - xs[0], hy = ys[1] - ys[0], hz = zs[1] - zs[0];
+            double[] x0 = xs, y0 = ys, z0 = zs;
             bool Kept(int i, int j, int k) => i >= 0 && j >= 0 && k >= 0 && i < nx && j < ny && k < nz && keep[(k * ny + j) * nx + i];
             bool any = false;
             void Mark(int[] f, int at, int n, int cut)
@@ -381,7 +370,8 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             {
                 if (keep[(k * ny + j) * nx + i]) continue;
                 if (!Kept(i - 1, j, k) && !Kept(i + 1, j, k) && !Kept(i, j - 1, k) && !Kept(i, j + 1, k) && !Kept(i, j, k - 1) && !Kept(i, j, k + 1)) continue;
-                var c = new Vec3(xs[i] + hx / 2, ys[j] + hy / 2, zs[k] + hz / 2);
+                double hx = x0[i + 1] - x0[i], hy = y0[j + 1] - y0[j], hz = z0[k + 1] - z0[k];
+                var c = new Vec3((x0[i] + x0[i + 1]) / 2, (y0[j] + y0[j + 1]) / 2, (z0[k] + z0[k + 1]) / 2);
                 double d = solid.Distance(c);
                 if (d <= 0) continue;
                 double D(Vec3 e, double step) => (solid.Distance(c + e * step) + solid.Distance(c - e * step) - 2 * d) / (step * step);
@@ -389,12 +379,12 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 double lap = dxx + dyy + dzz;
                 if (lap >= 0) continue;
                 double radius = -1 / lap, h = Math.Max(hx, Math.Max(hy, hz));
-                int cut = Math.Min(MaxRefine, (int)Math.Ceiling(CellsPerRadius * h / radius - 1e-9));
+                int cut = Math.Min(MaxRefine, (int)Math.Ceiling(CellsPerRadius * h / radius - 1e-5));
                 if (cut < 2) continue;
                 // along the axes the surface curves along (a hole through a plate curves across it, not through it)
-                if (dxx < 0.25 * lap) Mark(fx, i, nx, cut);
-                if (dyy < 0.25 * lap) Mark(fy, j, ny, cut);
-                if (dzz < 0.25 * lap) Mark(fz, k, nz, cut);
+                if (dxx < 0.2501 * lap) Mark(fx, i, nx, cut);
+                if (dyy < 0.2501 * lap) Mark(fy, j, ny, cut);
+                if (dzz < 0.2501 * lap) Mark(fz, k, nz, cut);
                 any = true;
             }
 
@@ -517,7 +507,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         }
 
         /// <summary>Moves boundary corner nodes onto the solid's surface where no element degenerates.</summary>
-        private void Snap(Solid solid)
+        private void Snap(Solid solid, bool planes)
         {
             var boundary = new SortedSet<int>();
             foreach (var (e, f) in BoundaryFaces())
@@ -530,40 +520,102 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             var original = new double[Elements.Count];
             for (int e = 0; e < Elements.Count; e++) original[e] = Vol(e);
             double h = ElementSize;
-            int failed = 0;
-            foreach (int n in boundary)
+            var rims = Rims(solid);
+            var sides = Sides();
+            var left = new List<int>(boundary);
+            double Worst(int n)
             {
-                var p = Nodes[n];
-                double d = solid.Distance(p);
-                if (Math.Abs(d) < 1e-9 * h || Math.Abs(d) > 1.2 * h) continue;
-                var target = solid.Project(p, h);
-                if ((target - p).Length > 1.5 * h) continue;
-                bool ok = false;
-                foreach (double f in SnapSteps)
+                double w = double.MaxValue;
+                foreach (int e in incident[n]) w = Math.Min(w, Vol(e) < 0.08 * original[e] ? -1 : ScaledJacobian(e));
+                return w;
+            }
+
+            // [ag-kenar] a node an element keeps off the surface is tried again once the ones round it have moved and the nodes inside have given way
+            for (int pass = 0; pass < SnapPasses && left.Count > 0; pass++)
+            {
+                var kept = new List<int>();
+                foreach (int n in left)
                 {
-                    Nodes[n] = p + (target - p) * f;
-                    ok = true;
-                    foreach (int e in incident[n])
+                    var p = Nodes[n];
+                    Vec3 target;
+                    if (rims.TryGetValue(n, out var rim) && RimAt(solid, p, rim.Out, rim.Side, h) is { } edge)
                     {
-                        if (Vol(e) < 0.08 * original[e] || ScaledJacobian(e) < SnapQuality)
-                        {
-                            ok = false;
-                            break;
-                        }
+                        target = edge;   // on a flat face's edge: along the face, onto the edge
+                        if ((target - p).Length < 1e-9 * h) continue;
+                    }
+                    else
+                    {
+                        double d = solid.Distance(p);
+                        if (Math.Abs(d) < 1e-9 * h || Math.Abs(d) > 1.2 * h) continue;
+                        target = Onto(solid, n, sides, h);
+                        if ((target - p).Length > 1.5 * h) continue;
                     }
 
-                    if (ok) break;
+                    bool ok = false;
+                    foreach (double f in SnapSteps)
+                    {
+                        Nodes[n] = p + (target - p) * f;
+                        ok = Worst(n) >= _sound;
+                        if (ok && f == 1) break;
+                        if (!ok) continue;
+                        kept.Add(n);
+                        break;
+                    }
+
+                    if (ok) continue;
+                    Nodes[n] = p;
+                    kept.Add(n);
                 }
 
-                if (!ok)
+                left = kept;
+                if (planes || left.Count == 0 || pass == SnapPasses - 1) continue;
+
+                // the inner nodes beside them to the middle of their neighbours, where that betters their worst element
+                var inner = new SortedSet<int>();
+                foreach (int n in left)
+                    foreach (int e in incident[n])
+                        foreach (int m in Elements[e])
+                            if (!boundary.Contains(m)) inner.Add(m);
+                foreach (int m in inner)
                 {
-                    Nodes[n] = p;
-                    failed++;
+                    var p = Nodes[m];
+                    var sum = Vec3.Zero;
+                    int count = 0;
+                    foreach (int e in incident[m])
+                        foreach (int o in Elements[e])
+                            if (o != m)
+                            {
+                                sum += Nodes[o];
+                                count++;
+                            }
+
+                    double before = Worst(m);
+                    foreach (double f in new[] { 0.6, 0.3 })
+                    {
+                        Nodes[m] = p + (sum / count - p) * f;
+                        if (Worst(m) > before) break;
+                        Nodes[m] = p;
+                    }
                 }
             }
 
-            UnsnappedNodes = failed;
+            _unsnapped = left;
+            UnsnappedNodes = left.FindAll(n => Math.Abs(solid.Distance(Nodes[n])) > 0.02 * h).Count;
         }
+
+        private List<int> _unsnapped = new List<int>();
+        private double _sound = SnapQuality;
+
+        /// <summary>[ag-kenar] What an element must keep: <see cref="SnapQuality"/>, or where the cells themselves are slender (a thin wall one cell deep) half of what their own elements have.</summary>
+        private double Sound()
+        {
+            double least = double.MaxValue;
+            for (int e = 0; e < Elements.Count; e++) least = Math.Min(least, ScaledJacobian(e));
+            return Math.Min(SnapQuality, 0.5 * least);
+        }
+
+        /// <summary>[ag-kenar] How many times the boundary is gone over.</summary>
+        private const int SnapPasses = 6;
 
         /// <summary>
         /// [fem] The scaled Jacobian a boundary node's move onto the surface must leave every element at it (d5-2): slivers it
@@ -613,6 +665,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 }
             }
 
+            var rims = solid != null ? Rims(solid) : null;
             var mids = new Dictionary<long, int>();
             for (int e = 0; e < Elements.Count; e++)
             {
@@ -629,7 +682,11 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                         if (solid != null && boundaryEdges.Contains(key))
                         {
                             double len = (Nodes[a] - Nodes[b]).Length;
-                            var t = solid.Project(mid, ElementSize);
+                            // [ag-kenar] along a round face's edge the middle is on the face already: it goes out to the edge with its ends
+                            var t = rims!.TryGetValue(a, out var ra) && rims.TryGetValue(b, out var rb) && ra.Side.Dot(rb.Side) > 0.5 && ra.Out[0].Dot(rb.Out[0]) > 0.9 && Math.Abs((Nodes[a] - Nodes[b]).Dot(ra.Out[0])) < 1e-9 * len
+                                    && RimAt(solid, mid, new List<Vec3> { ra.Out[0] }, (ra.Side + rb.Side).Normalized(), ElementSize) is { } edge && (edge - mid).Length < 0.15 * len
+                                ? edge
+                                : solid.Project(mid, ElementSize);
                             if ((t - mid).Length < 0.2 * len) mid = t;
                         }
 
@@ -655,7 +712,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// A curved (T10) element is only valid while its Jacobian stays positive and well away from zero everywhere inside
         /// it; moving mid-edge nodes onto the true surface next to an already snapped, thin corner element can nearly fold
         /// it, and the stresses there blow up (a 0.02 mm displacement read as 10¹³ MPa). Each element is checked at its
-        /// corners, mid-edges and centre; where the Jacobian drops below a fifth of the straight element's, its mid-edge
+        /// corners, mid-edges and centre; where the Jacobian drops below a fifth of the straight element's, or near the tenth of its own highest that counts as poor, its mid-edge
         /// nodes go back to the straight midpoints (always valid when the corners are).
         /// </summary>
         private void StraightenBadElements()
@@ -669,9 +726,14 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     double vol = TetVolume(Nodes[q[0]], Nodes[q[1]], Nodes[q[2]], Nodes[q[3]]);
                     double reference = 6 * Math.Abs(vol);
                     if (reference <= 0) continue;
-                    double worst = double.MaxValue;
-                    foreach (var l in Probes) worst = Math.Min(worst, DetJ(q, l) * Math.Sign(vol));
-                    if (worst >= 0.2 * reference) continue;
+                    double worst = double.MaxValue, most = 0;
+                    foreach (var l in Probes)
+                    {
+                        double d = DetJ(q, l) * Math.Sign(vol);
+                        (worst, most) = (Math.Min(worst, d), Math.Max(most, d));
+                    }
+
+                    if (worst >= 0.2 * reference && worst >= 1.2 * MeshQuality.PoorJacobianRatio * most) continue;
                     for (int k = 0; k < 6; k++)
                     {
                         int m = q[4 + k];

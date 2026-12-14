@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using RobotTwin.CoreSim.Mechanics;
 
 namespace RobotTwin.CoreSim.Analysis.Fem
@@ -47,16 +48,19 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// (a foundation, a rubber pad), along <paramref name="direction"/> only or every way (null). Added into the assembled
         /// stiffness (∫k·N·Nᵀ dA).
         /// </summary>
-        public void AddSupport(Func<Vec3, bool> where, double stiffness, Vec3? direction = null)
+        public void AddSupport(Func<Vec3, bool> where, double stiffness, Vec3? direction = null) =>
+            AddSupport(Mesh.Surface.FindAll(f => where((Mesh.Nodes[f[0]] + Mesh.Nodes[f[1]] + Mesh.Nodes[f[2]]) / 3)), stiffness, direction);
+
+        /// <summary>The same under the surface triangles given (of <see cref="TetMesh.Surface"/>).</summary>
+        public void AddSupport(IReadOnlyList<int[]> faces, double stiffness, Vec3? direction = null)
         {
             if (Stiffness == null) Assemble();
             var k = Stiffness!;
             var d = direction?.Normalized();
             var fn = new double[6];
-            foreach (var face in Mesh.Surface)
+            foreach (var face in faces)
             {
                 Vec3 pa = Mesh.Nodes[face[0]], pb = Mesh.Nodes[face[1]], pc = Mesh.Nodes[face[2]];
-                if (!where((pa + pb + pc) / 3)) continue;
                 double area = (pb - pa).Cross(pc - pa).Length / 2;
                 for (int q = 0; q < Tri7.Length; q++)
                 {

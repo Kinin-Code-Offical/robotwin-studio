@@ -17,6 +17,12 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
 
         public bool Contains(Vec3 p) => Distance(p) < 0;
 
+        /// <summary>[ag-cerceve] Its flat faces square to the axes: which axis (0 x, 1 y, 2 z), where along it and how large (m²), as far as it knows them.</summary>
+        public virtual IReadOnlyList<(int Axis, double At, double Area)> Flats => Array.Empty<(int, double, double)>();
+
+        /// <summary>[ag-cerceve] The solid turned so that its flat faces lie square to the axes, and that turn; null when it lies so already, or has no way of its own.</summary>
+        public virtual (Solid Solid, Mat3 Turn)? Aligned() => null;
+
         /// <summary>Outward normal by central differences of the distance.</summary>
         public virtual Vec3 Gradient(Vec3 p, double h)
         {
@@ -91,6 +97,15 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
         public Vec3 HalfExtents => _h;
         public override Aabb Bounds => new Aabb(_c - _h, _c + _h);
 
+        public override IReadOnlyList<(int Axis, double At, double Area)> Flats
+        {
+            get
+            {
+                double x = 4 * _h.Y * _h.Z, y = 4 * _h.Z * _h.X, z = 4 * _h.X * _h.Y;
+                return new[] { (0, _c.X - _h.X, x), (0, _c.X + _h.X, x), (1, _c.Y - _h.Y, y), (1, _c.Y + _h.Y, y), (2, _c.Z - _h.Z, z), (2, _c.Z + _h.Z, z) };
+            }
+        }
+
         public override double Distance(Vec3 p)
         {
             var q = p - _c;
@@ -138,6 +153,8 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
 
         public override Aabb Bounds => new Aabb(_c - new Vec3(_r, _r, _hh), _c + new Vec3(_r, _r, _hh));
 
+        public override IReadOnlyList<(int Axis, double At, double Area)> Flats => new[] { (2, _c.Z - _hh, Math.PI * _r * _r), (2, _c.Z + _hh, Math.PI * _r * _r) };
+
         public override double Distance(Vec3 p)
         {
             var q = p - _c;
@@ -159,6 +176,16 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
         }
 
         public override Aabb Bounds => _a.Bounds;
+
+        public override IReadOnlyList<(int Axis, double At, double Area)> Flats
+        {
+            get
+            {
+                var list = new List<(int, double, double)>(_a.Flats);
+                list.AddRange(_b.Flats);
+                return list;
+            }
+        }
         public override double Distance(Vec3 p) => Math.Max(_a.Distance(p), -_b.Distance(p));
     }
 
@@ -178,6 +205,16 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
                 var b = Aabb.Empty;
                 foreach (var s in _parts) b = b.Union(s.Bounds);
                 return b;
+            }
+        }
+
+        public override IReadOnlyList<(int Axis, double At, double Area)> Flats
+        {
+            get
+            {
+                var list = new List<(int, double, double)>();
+                foreach (var s in _parts) list.AddRange(s.Flats);
+                return list;
             }
         }
 
@@ -242,33 +279,6 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
             double d = double.NegativeInfinity;
             foreach (var pl in _planes) d = Math.Max(d, pl.Distance(p));
             return d;
-        }
-    }
-
-    /// <summary>Closed triangle mesh (frame offset subtracted): inside by the nearest face's normal, distance by BVH.</summary>
-    public sealed class MeshSolid : Solid
-    {
-        private readonly MeshBvh _bvh;
-        private readonly Vec3 _offset;
-        private readonly Aabb _bounds;
-
-        public MeshSolid(MeshModel mesh, Vec3 offset)
-        {
-            _bvh = new MeshBvh(mesh);
-            _offset = offset;
-            _bounds = new Aabb(_bvh.Bounds.Min - offset, _bvh.Bounds.Max - offset);
-        }
-
-        public override Aabb Bounds => _bounds;
-
-        public override double Distance(Vec3 p)
-        {
-            var q = p + _offset;
-            double reach = (_bounds.Size.Length + 1e-3) * 2;
-            if (!_bvh.ClosestPoint(q, reach, out var c, out var fn, out double dist)) return reach;
-            var d = q - c;
-            bool inside = fn.Dot(d) < 0;
-            return inside ? -dist : dist;
         }
     }
 }

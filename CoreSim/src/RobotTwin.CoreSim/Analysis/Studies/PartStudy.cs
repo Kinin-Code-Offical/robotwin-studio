@@ -597,6 +597,8 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         {
             var c = new StudyCheck();
             if (part.IsEmpty) c.Errors.Add("Parçanın gövdesi yok.");
+            else if (!(ClosedPart.Of(part) is { } closed)) c.Warnings.Add("Parçanın yüzeyi kapalı değil: içi yaklaşık doldurulur.");
+            else if (closed.Holes > 0) c.Warnings.Add(string.Format(CultureInfo.CurrentCulture, "Parçanın yüzeyindeki {0} açıklık kapatılarak çözülür.", closed.Holes));
             bool Valid(IEnumerable<int> faces) => faces.Any() && faces.All(f => f >= 0 && f < part.Faces.Count);
             // [fem-sinir-kosullari] what holds it: a fixed face, a support every way, or rollers holding each axis somewhere
             bool Holds(string axis) => study.Fixtures.Any(f => f.Faces.Count > 0 && (axis == "x" ? f.X : axis == "y" ? f.Y : f.Z)) || study.Supports.Any(u => u.Faces.Count > 0 && u.Axis == axis);
@@ -693,8 +695,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             if (study.Kind == PartStudy.RandomVibration) return Shaken(part, study, mat, check, cancel, progress);
             if (study.Kind == PartStudy.Crack) return Cracked(part, study, mat, check, cancel, progress);
             var result = new PartStudyResult { Material = mat.Name, Yield = mat.Yield };
-            var tri = part.ToMeshModel(0.001);   // mm → m
-            var solid = new MeshSolid(tri, Vec3.Zero);
+            var solid = SolidOf(part);
             var size = solid.Bounds.Size;
             double h = study.ElementSize > 0 ? study.ElementSize * 0.001 : AutoSize(size);
             progress?.Invoke("ağ");
@@ -1242,7 +1243,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             var check = Check(part, study);
             if (!check.Ready) throw new InvalidOperationException(check.Errors[0]);
             var mat = StructuralMaterial.For(study.Material);
-            var solid = new MeshSolid(part.ToMeshModel(0.001), Vec3.Zero);
+            var solid = SolidOf(part);
             double h = study.ElementSize > 0 ? study.ElementSize * 0.001 : AutoSize(solid.Bounds.Size);
             var (model, lc) = Prepare(part, study, solid, mat, h, cancel, out var mesh, out _, out var loadedNodes);
             var force = model.LoadVector(lc, out _, out _);
@@ -1261,11 +1262,14 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             var check = Check(part, study);
             if (!check.Ready) throw new InvalidOperationException(check.Errors[0]);
             var mat = StructuralMaterial.For(study.Material);
-            var solid = new MeshSolid(part.ToMeshModel(0.001), Vec3.Zero);
+            var solid = SolidOf(part);
             double h = elementSize > 0 ? elementSize : AutoSize(solid.Bounds.Size);
             var (model, lc) = Prepare(part, study, solid, mat, h, cancel, out var mesh, out _, out _, mesher);
             return (model, lc, mesh);
         }
+
+        /// <summary>[acik-yuzey] The part as a solid (m): its gaps closed where its surface does not close by itself.</summary>
+        private static MeshSolid SolidOf(PolyMesh part) => new MeshSolid((ClosedPart.Of(part)?.Mesh ?? part).ToMeshModel(0.001), Vec3.Zero);
 
         private static (ElasticModel Model, FemLoadCase Loads) Prepare(PolyMesh part, PartStudy study, Solid solid, StructuralMaterial mat, double h, CancellationToken cancel,
             out TetMesh mesh, out int fixedNodes, out int loadedNodes, Func<Solid, double, TetMesh>? mesher = null)
@@ -1273,7 +1277,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             var tm = mesher != null ? mesher(solid, h) : TetMesh.FromSolid(solid, h, 2);
             // [fem-yukler] a wall thinner than the elements can fall through the mesh: the automatic size goes down until the mesh
             // fills the part; a size typed that leaves most of the part out is refused
-            double whole = part.IsClosed ? Math.Abs(part.Volume()) * 1e-9 : 0;
+            double whole = ClosedPart.Of(part) is { } closed ? Math.Abs(closed.Mesh.Volume()) * 1e-9 : 0;
             for (int t = 0; t < 8 && mesher == null && study.ElementSize <= 0 && whole > 0 && tm.Volume() < 0.9 * whole; t++) tm = TetMesh.FromSolid(solid, h *= 0.8, 2);
             mesh = tm;
             if (tm.Elements.Count == 0) throw new InvalidOperationException("Ağ oluşturulamadı: eleman boyu parçaya göre büyük.");
@@ -1320,10 +1324,8 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             foreach (var u in study.Supports)
             {
                 if (u.Faces.Count == 0 || u.Stiffness <= 0) continue;
-                var tris = surface.Triangles(u.Faces);
                 Vec3? axis = u.Axis switch { "x" => Vec3.UnitX, "y" => Vec3.UnitY, "z" => Vec3.UnitZ, _ => (Vec3?)null };
-                // a mesh face lies on them when its middle does (a tenth of an element: a side face along their edge has its middle a third in)
-                model.AddSupport(m => tris.Any(t => TriangleDistance(m, t.A, t.B, t.C) <= 0.1 * tm.ElementSize), u.Stiffness * 1e9, axis);
+                model.AddSupport(surface.FacesOn(u.Faces), u.Stiffness * 1e9, axis);
             }
 
             // [fem-yukler] each load a case of its own (a spin about the part's centre of mass needs its mass), then all of them

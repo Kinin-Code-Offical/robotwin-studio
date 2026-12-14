@@ -282,9 +282,9 @@ What the step leaves grows as the motion gets quicker for its size: a pendulum's
 | <!--v:fem.cantilever-root-->Cantilever root stress | 60.00 MPa | 60.06 MPa | +0.06 MPa | +0.11 % | ±5 % |
 | <!--v:fem.cantilever-quarter-->Cantilever σxx at L/4 | 45.00 MPa | 45.06 MPa | +0.06 MPa | +0.14 % | ±5 % |
 | <!--v:fem.beam-element-->Beam element tip deflection and root stress | 0.2000 mm / 60 MPa | same | — | 0 % | ±0.01 % / ±0.1 % |
-| <!--v:fem.kt-->Plate with a hole, stress concentration Kt (Peterson, finite width), 0.8 / 0.83 / 1.2 mm cells | 3.133 | 3.122 / 3.054 / 3.069 | −0.012 / −0.080 / −0.064 | −0.4 / −2.5 / −2.0 % | ±3 % |
+| <!--v:fem.kt-->Plate with a hole, stress concentration Kt (Peterson, finite width), 0.8 / 0.83 / 1.2 mm cells | 3.133 | 3.139 / 3.112 / 3.093 | +0.006 / −0.021 / −0.040 | +0.2 / −0.7 / −1.3 % | ±3 % |
 | <!--v:fem.regular-tet-->Mesh quality, a regular tetrahedron: aspect ratio / scaled Jacobian | 1 / 1 | 1.000 / 1.000 | 0 | ≈0 % | ±10⁻⁹ |
-| <!--v:fem.round-meshes-->Meshes of round and holed parts (65 × 26 mm wheel, Ø40 mm sphere, holed plate): badly shaped elements; lowest scaled Jacobian | 0 | 0 / 0 / 0; 0.10 / 0.10 / 0.10 | — | — | 0 elements; > 0 (before the fix 42 / 171 / 0 elements, lowest 0.05) |
+| <!--v:fem.round-meshes-->Meshes of round and holed parts (65 × 26 mm wheel, Ø40 mm sphere, holed plate): badly shaped elements; lowest scaled Jacobian | 0 | 0 / 0 / 0; 0.21 / 0.10 / 0.16 | — | — | 0 elements; > 0 (before the fix 42 / 171 / 0 elements, lowest 0.05) |
 | <!--v:fem.relief-->Freely accelerating bar (inertia relief), mid stress | 250.00 kPa | 250.00 kPa | 0 kPa | ≈0 % | ±10 % |
 | <!--v:fem.thermal-bar-->Steel bar held at both ends, 50 K warmer (100 × 10 × 10 mm): stress along it −E·∫α dT (α grows with temperature, EN 1993-1-2) | −121.97 MPa | −121.97 MPa | 0 MPa | ≈0 % | ±0.1 % |
 | <!--v:fem.thermal-plate-->Free aluminium plate (2 mm), one face 20 K hotter: stress-free curvature α·ΔT/h | 0.2300 1/m | 0.2300 1/m | 0 1/m | ≈0 % | ±1 % |
@@ -295,7 +295,7 @@ What the step leaves grows as the motion gets quicker for its size: a pendulum's
 | <!--v:mat.steel-kirchhoff-->Middle of a steel bar with its ends at 20 and 600 °C, k(T) from EN 1993-1-2 (Kirchhoff transform) | 278.32 °C | 278.33 °C | +0.01 °C | +0.002 % | ±0.2 °C |
 | <!--v:mat.fit-e-->Young's modulus from a measured tension curve: a Ramberg–Osgood curve with 6061-T6's typical values (n = 17), the material editor's fit | 68.9 GPa | 68.6 GPa | −0.3 GPa | −0.4 % | ±1 % |
 | <!--v:mat.fit-yield-->The 0.2 % offset yield strength from the same curve | 276.00 MPa | 275.95 MPa | −0.05 MPa | ≈0 % | ±2 % |
-| <!--v:fem.adaptive-kt-->Plate with a hole (quarter, 3 mm cells) cut finer by its error estimate, 4 rounds: Kt against Peterson; the estimated error 3.45 → 1.73 → 0.76 → 0.48 % | 3.133 | 2.524 → 2.859 → 2.995 → 3.162 | +0.029 | +0.9 % | ±3 % |
+| <!--v:fem.adaptive-kt-->Plate with a hole (quarter, 3 mm cells) cut finer by its error estimate, 3 rounds: Kt against Peterson; the estimated error 4.97 → 0.69 → 0.27 % | 3.133 | 1.841 → 3.040 → 3.151 | +0.018 | +0.6 % | ±3 % |
 | <!--v:fem.symmetry-->A plate on a support pressed in its middle: its half with a symmetry plane against the whole, the sag under the load | −8.0124 µm | −8.0123 µm | +0.0001 µm | ≈0 % | ±0.5 % |
 | <!--v:fem.support-->A 20 × 20 × 10 mm steel block on a 10⁹ N/m³ support, 1 MPa on top: its top's settlement p/k + p·H/E | −1000.050 µm | −1000.050 µm | 0 µm | ≈0 % | ±1 % |
 | <!--v:fem.bolt-->A 4 × 4 mm steel bolt bonded in a 12 × 12 mm sleeve, tightened to 2 kN, its ends pulled apart by 1 kN: the bolt's share of the pull, P·Ab/(Ab + Am) | 111.1 N | 111.1 N | 0 N | ≈0 % | ±5 % |
@@ -305,7 +305,7 @@ What the step leaves grows as the motion gets quicker for its size: a pendulum's
 | <!--v:fem.buckling-1-->Buckling: 200 × 10 × 10 mm steel column, held at one end and pushed along its axis at the other (Euler, π²EI/(4L²)) | 10281 N | 10294 N | +13 N | +0.13 % | −2 / +1 % |
 | <!--v:fem.large-bend-->Large deflection: 200 × 5 × 5 mm steel cantilever under a dead tip load of 2·EI/L², its tip's drop (the elastica) | 98.69 mm | 98.45 mm | −0.25 mm | −0.2 % | ±2 % |
 | <!--v:fem.postbuckling-->Past buckling: the same bar pushed along its axis to 1.2 × Euler's load, its tip's sideways deflection (the post-buckled elastica) | 129.8 mm | 128.2 mm | −1.6 mm | −1.2 % | ±2 % |
-| <!--v:fem.hertz-->Contact: a steel sphere (R 10 mm) pressed on a rigid flat for a 1.5 mm contact radius, its peak pressure (Hertz; the mesh bisected to 0.15 mm under it) | 20.99 GPa | 21.42 GPa | +0.43 GPa | +2.1 % | ±5 % |
+| <!--v:fem.hertz-->Contact: a steel sphere (R 10 mm) pressed on a rigid flat for a 1.5 mm contact radius, its peak pressure (Hertz; the mesh bisected to 0.15 mm under it) | 20.99 GPa | 20.94 GPa | −0.05 GPa | −0.2 % | ±5 % |
 | <!--v:fem.modal-free-->Same bar free-free, 1st bending (βL = 4.7300; six rigid modes set apart) | 1297.1 Hz | 1285.8 Hz | −11.3 Hz | −0.9 % | −3 / +2 % |
 | <!--v:fem.oscillator-->Dynamic analysis: a mode's oscillator stepped for a load straight between steps (suddenly applied at ζ = 0 / 5 / 30 %, a ramp), seven steps a period: worst error | 0 | 1·10⁻¹⁴ of p/k | — | — | 10⁻⁹ |
 | <!--v:fem.frf-->The 200 × 10 × 10 mm cantilever swung at its tip (ζ = 2 %): at f1/1000; at its peak; the half-power band | the static deflection; 0.9707/(2ζ) = 24.27 × static at f1; 2ζ = 0.040 | 1.0000 ×; 24.27 × at 204.07 Hz (f1 204.12); 0.0403 | — | 0.00 / 0 / +0.7 % | ±0.1 / ±3 / ±5 % |
@@ -623,7 +623,7 @@ A small dish evaporates faster per square metre than a pool (its boundary layer 
 | <!--v:el.reg-impedance-->LM7805 output impedance, no output capacitor (datasheet Figure 7, read off the graph): 100 Hz / 1 kHz / 10 kHz / 100 kHz | 8 / 9 / 28 / 270 mΩ | 8.0 / 8.6 / 32.7 / 305.0 mΩ | 0 / −0.4 / +4.7 / +35.0 mΩ | 0 / −4 / +17 / +13 % | ±40 % |
 | <!--v:el.reg-step-->LM7805, a 0.1 → 0.6 A step (1 µs) on 0.1 µF: the output's dip, against the model's equations solved with a fine step | 244.5 mV | 243.9 mV | −0.5 mV | −0.2 % | ±5 % |
 | <!--v:el.gps-->GPS median horizontal error (datasheet CEP) | 2.50 m | 2.64 m | +0.14 m | +5 % | 1.2–4.5 m |
-| <!--v:el.wheel-mesh-->Wheel mesh radius (mean / worst) | — | 0.15 % / 2.15 % | — | — | worst ≤ 3 % |
+| <!--v:el.wheel-mesh-->Wheel mesh radius (mean / worst) | — | 0.00 % / 0.00 % | — | — | worst ≤ 3 % |
 | <!--v:el.serial2-->A wire looping an ESP32's Serial2 back, 9600 8N1, 8 characters: 79.5 bits to the last byte's stop-bit middle | 8.281 ms | 8.309 ms | +0.028 ms | +0.3 % | ±2 % |
 | <!--v:el.lidar-compensation-->RPLIDAR A1 angle compensation at 0.25–8 m (Slamtec's driver formula: 8° − 24 mm/distance) | 2.509–7.832° | 2.496–7.830° | at most −0.053° | — | ±0.08° |
 | <!--v:el.lidar-modes-->The A1 in its three modes (standard, Express, Boost), a wall at 0.9 m read with Slamtec's decoding code, ±40° | x = 900 mm | 899.4–899.8 mm (spread 9.1–9.5 mm) | −0.6 mm | −0.07 % | ±5 mm |

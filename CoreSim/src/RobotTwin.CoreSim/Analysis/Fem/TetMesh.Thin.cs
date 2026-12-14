@@ -18,8 +18,14 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// <summary>[ince-cidar] Cells across a wall the grid would have missed.</summary>
         public const int CellsPerWall = 2;
 
+        /// <summary>[ince-cidar] And across one that leans or curves, where the cells climb with it in steps: pulled onto its faces, two to the wall left it a third thinner here and there.</summary>
+        public const int CellsPerLeaningWall = 3;
+
         /// <summary>[ince-cidar] How far the kept cells may be from a wall's thickness (a share of it) before it counts as missed.</summary>
         public const double WallMissed = 1.0 / 3;
+
+        /// <summary>[ince-cidar] How far a leaning wall's cells may climb from one to the next, as a share of its thickness: more, and they come to meet at their edges, or pull the wall thin where they are drawn onto it.</summary>
+        private const double Climbs = 0.45;
 
         /// <summary>[ince-cidar] The most cells the thin walls' cuts may leave in the mesh; past it they are cut coarser.</summary>
         public const int MaxWallCells = 15000;
@@ -27,6 +33,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// <summary>[ince-cidar] The share of the part's volume the mesh's cells took up as they were chosen (1: all of it); what is left out is walls thinner than the grid could be cut to.</summary>
         public double Filled { get; private set; } = 1;
 
+        /// <summary>The cells whose middle lies in the part, and those that keep them from hanging together by an edge alone.</summary>
         private static bool[] KeepInside(Solid solid, double[] xs, double[] ys, double[] zs)
         {
             int nx = xs.Length - 1, ny = ys.Length - 1, nz = zs.Length - 1;
@@ -34,15 +41,54 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             for (int k = 0; k < nz; k++)
             for (int j = 0; j < ny; j++)
             for (int i = 0; i < nx; i++)
-                keep[(k * ny + j) * nx + i] = solid.Distance(new Vec3((xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2, (zs[k] + zs[k + 1]) / 2)) < 0;
+                keep[(k * ny + j) * nx + i] = Inside(solid, new Vec3((xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2, (zs[k] + zs[k + 1]) / 2), xs[i + 1] - xs[i]);
+            Unpinch(solid, keep, xs, ys, zs);
             return keep;
+        }
+
+        /// <summary>
+        /// [ince-cidar] Two kept cells that meet at an edge only, the two beside it left out, are a hinge: a leaning wall a cell
+        /// thick came out cut through there, though it stayed one piece by going round. Of the two beside it the one nearer to
+        /// the part's inside is kept too.
+        /// </summary>
+        private static void Unpinch(Solid solid, bool[] keep, double[] xs, double[] ys, double[] zs)
+        {
+            int[] n = { xs.Length - 1, ys.Length - 1, zs.Length - 1 };
+            int[] stride = { 1, n[0], n[0] * n[1] };
+            double Off(int cell)
+            {
+                int i = cell % n[0], j = cell / n[0] % n[1], k = cell / (n[0] * n[1]);
+                return solid.Distance(new Vec3((xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2, (zs[k] + zs[k + 1]) / 2));
+            }
+
+            for (int pass = 0; pass < 4; pass++)
+            {
+                bool any = false;
+                for (int along = 0; along < 3; along++)
+                {
+                    int u = (along + 1) % 3, v = (along + 2) % 3;
+                    for (int a = 0; a < n[along]; a++)
+                    for (int i = 0; i + 1 < n[u]; i++)
+                    for (int j = 0; j + 1 < n[v]; j++)
+                    {
+                        int c = a * stride[along] + i * stride[u] + j * stride[v], right = c + stride[u], up = c + stride[v], across = right + stride[v];
+                        if (keep[c] != keep[across] || keep[right] != keep[up] || keep[c] == keep[right]) continue;
+                        int x = keep[c] ? right : c, y = keep[c] ? up : across;
+                        keep[Off(x) <= Off(y) ? x : y] = true;
+                        any = true;
+                    }
+                }
+
+                if (!any) return;
+            }
         }
 
         /// <summary>A part of an axis to be cut to cells no longer than <see cref="Size"/>.</summary>
         private readonly struct Wall
         {
-            public Wall(int axis, double from, double to, double size, bool flat = false)
+            public Wall(int axis, double from, double to, double size, bool flat, bool leans)
             {
+                Leans = leans;
                 Flat = flat;
                 Axis = axis;
                 From = from;
@@ -55,6 +101,9 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             public double To { get; }
             public double Size { get; }
 
+            /// <summary>It faces none of the axes straight.</summary>
+            public bool Leans { get; }
+
             /// <summary>It faces straight along the axis: the grid's lines go onto its two faces.</summary>
             public bool Flat { get; }
         }
@@ -65,27 +114,50 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             bool[]? result = null;
             filled = 1;
             int budget = Math.Max(MaxWallCells, 3 * Count(keep));
-            for (int pass = 0; pass < 3; pass++)
+            double climbs = Climbs;
+            for (int pass = 0; pass < 6; pass++)
             {
-                var walls = MissedWalls(solid, keep, xs, ys, zs, out filled);
-                if (walls.Count == 0) return result;
-                bool cut = false;
-                // the walls' cells, coarser until the grid and what it keeps are within bounds
-                for (double scale = 1; scale < 4 && !cut; scale *= 1.3)
+                var walls = MissedWalls(solid, keep, xs, ys, zs, climbs, out filled);
+                if (walls.Count == 0)
                 {
-                    double[] x = Across(xs, walls, 0, scale), y = Across(ys, walls, 1, scale), z = Across(zs, walls, 2, scale);
+                    // every wall held, yet the cells in pieces: a leaning wall's that touch at their edges alone
+                    if (climbs < 0.2 || Joined(keep, xs, ys, zs) > 0.98) return result;
+                    climbs /= 2;
+                    continue;
+                }
+
+                (double[] X, double[] Y, double[] Z, bool[] Keep)? best = null;
+                double joined = 0;
+                // the walls' cells, the leaning ones' and then all of them coarser until the grid and what it keeps are within
+                // bounds, its cells in one piece (a leaning wall's, cut too coarse, meet at their edges only)
+                for (int step = 0; step < 7 && joined < 0.98; step++)
+                {
+                    double scale = step < 2 ? 1 : Math.Pow(1.3, step - 1), leaning = step == 0 ? 1 : scale * CellsPerLeaningWall / CellsPerWall;
+                    double[] x = Across(xs, walls, 0, scale, leaning), y = Across(ys, walls, 1, scale, leaning), z = Across(zs, walls, 2, scale, leaning);
                     if (Same(x, xs) && Same(y, ys) && Same(z, zs)) break;
                     if ((long)(x.Length - 1) * (y.Length - 1) * (z.Length - 1) > maxCells) continue;
                     var now = KeepInside(solid, x, y, z);
-                    if (Count(now) > budget) continue;
-                    (xs, ys, zs, keep, result, cut) = (x, y, z, now, now, true);
+                    int all = Count(now);
+                    if (all == 0 || all > budget) continue;
+                    double share = Joined(now, x, y, z);
+                    if (best != null && share <= joined) continue;
+                    joined = share;
+                    best = (x, y, z, now);
                 }
 
-                if (!cut) return result;
+                if (!(best is { } found)) return result;
+                (xs, ys, zs, keep, result) = (found.X, found.Y, found.Z, found.Keep, found.Keep);
             }
 
-            MissedWalls(solid, keep, xs, ys, zs, out filled);
+            MissedWalls(solid, keep, xs, ys, zs, climbs, out filled);
             return result;
+        }
+
+        /// <summary>The share of the kept cells in their largest piece.</summary>
+        private static double Joined(bool[] keep, double[] xs, double[] ys, double[] zs)
+        {
+            int all = Count(keep);
+            return all == 0 ? 1 : 1 - KeepLargestPiece((bool[])keep.Clone(), xs.Length - 1, ys.Length - 1, zs.Length - 1) / (double)all;
         }
 
         private static bool Same(double[] a, double[] b)
@@ -104,7 +176,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             return n;
         }
 
-        private static double[] Across(double[] lines, List<Wall> walls, int axis, double scale)
+        private static double[] Across(double[] lines, List<Wall> walls, int axis, double scale, double leaning)
         {
             double close = 1e-4 * (lines[lines.Length - 1] - lines[0]) / (lines.Length - 1);
             var faces = new List<double>();
@@ -122,7 +194,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             {
                 double a = lines[i], b = lines[i + 1], s = double.PositiveInfinity;
                 foreach (var w in walls)
-                    if (w.Axis == axis && a < w.To - close && b > w.From + close) s = Math.Min(s, w.Size * scale);
+                    if (w.Axis == axis && a < w.To - close && b > w.From + close) s = Math.Min(s, w.Size * (w.Leans ? leaning : scale));
                 int n = double.IsInfinity(s) ? 1 : Math.Max(1, (int)Math.Ceiling((b - a) / s - 1e-6));
                 for (int p = 1; p < n; p++) l.Add(a + (b - a) * p / n);
                 l.Add(b);
@@ -136,7 +208,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// look away from each other (a wall, not the edge of a cylinder or a wedge's tip), crossed within 45° of straight, whose
         /// thickness the kept cells along it are short or over by more than <see cref="WallMissed"/>.
         /// </summary>
-        private static List<Wall> MissedWalls(Solid solid, bool[] keep, double[] xs, double[] ys, double[] zs, out double filled)
+        private static List<Wall> MissedWalls(Solid solid, bool[] keep, double[] xs, double[] ys, double[] zs, double climbs, out double filled)
         {
             var walls = new List<Wall>();
             var axes = new[] { xs, ys, zs };
@@ -198,7 +270,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                         double du = us[a + 1] - us[a], dv = vs[b + 1] - vs[b];
                         if (thick > 3 * Math.Max(widest, Math.Max(du, dv))) return;
                         bool missed = Math.Abs(got - thick) > WallMissed * thick;
-                        if (!missed && Math.Max(du, dv) <= 0.7 * thick) return;
+                        if (!missed && Math.Max(du, dv) <= climbs * thick) return;
                         // a wall crossed within 45° of straight: as deep at its middle as half of it, its two faces away from each other
                         if (-solid.Distance(At((near + far) / 2)) < 0.35 * thick) return;
                         double step = 0.05 * thick;
@@ -208,10 +280,11 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                         // along the wall its cells climb with it: one that climbs more than the wall is thick meets the next only
                         // at an edge, so a leaning wall is cut along every axis it leans to, t/|n| of its thickness each
                         double wall = thick * Part(axis);
-                        if (!missed && du * Part(u) <= 0.7 * wall && dv * Part(v) <= 0.7 * wall) return;
+                        if (!missed && du * Part(u) <= climbs * wall && dv * Part(v) <= climbs * wall) return;
+                        bool leans = Math.Max(Part(0), Math.Max(Part(1), Part(2))) < 0.95;
                         void Cut(int i, double lo, double hi)
                         {
-                            if (Part(i) > 0.05) walls.Add(new Wall(i, lo, hi, wall / CellsPerWall / Part(i), i == axis && Part(i) > 0.9999));
+                            if (Part(i) > 0.05) walls.Add(new Wall(i, lo, hi, wall / (leans ? CellsPerLeaningWall : CellsPerWall) / Part(i), i == axis && Part(i) > 0.9999, leans));
                         }
 
                         Cut(axis, near, far);

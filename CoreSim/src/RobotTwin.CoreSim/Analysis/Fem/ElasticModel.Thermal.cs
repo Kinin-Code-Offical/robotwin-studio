@@ -164,14 +164,17 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         }
 
         // the 7-point rule on a triangle (degree 5, Dunavant): area coordinates and weights
+        // the seven points' places and weights in full: their ten digits left a load 2·10⁻¹⁰ off its total
+        private static readonly double Root15 = Math.Sqrt(15), NearSide = (6 + Root15) / 21, NearCorner = (6 - Root15) / 21, SideW = (155 + Root15) / 1200, CornerW = (155 - Root15) / 1200;
+
         private static readonly double[][] Tri7 =
         {
             new[] { 1.0 / 3, 1.0 / 3, 1.0 / 3 },
-            new[] { 0.0597158717, 0.4701420641, 0.4701420641 }, new[] { 0.4701420641, 0.0597158717, 0.4701420641 }, new[] { 0.4701420641, 0.4701420641, 0.0597158717 },
-            new[] { 0.7974269853, 0.1012865073, 0.1012865073 }, new[] { 0.1012865073, 0.7974269853, 0.1012865073 }, new[] { 0.1012865073, 0.1012865073, 0.7974269853 }
+            new[] { 1 - 2 * NearSide, NearSide, NearSide }, new[] { NearSide, 1 - 2 * NearSide, NearSide }, new[] { NearSide, NearSide, 1 - 2 * NearSide },
+            new[] { 1 - 2 * NearCorner, NearCorner, NearCorner }, new[] { NearCorner, 1 - 2 * NearCorner, NearCorner }, new[] { NearCorner, NearCorner, 1 - 2 * NearCorner }
         };
 
-        private static readonly double[] Tri7W = { 0.225, 0.1323941527, 0.1323941527, 0.1323941527, 0.1259391805, 0.1259391805, 0.1259391805 };
+        private static readonly double[] Tri7W = { 0.225, SideW, SideW, SideW, CornerW, CornerW, CornerW };
 
         /// <summary>A surface face's shape functions at area coordinates l (a, b, c, ab, bc, ca; the linear three when it has no mid nodes).</summary>
         private static int FaceShape(int[] face, double[] l, double[] n)

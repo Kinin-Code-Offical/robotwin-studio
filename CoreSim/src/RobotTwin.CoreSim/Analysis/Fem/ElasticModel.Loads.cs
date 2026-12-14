@@ -146,6 +146,21 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 }
             }
 
+            /// <summary>A pressure at every place along its inward normal; returns the total and its moment about the origin.</summary>
+            public (Vec3 Force, Vec3 Moment) Press(double[] f, double pressure)
+            {
+                Vec3 total = Vec3.Zero, turn = Vec3.Zero;
+                foreach (var p in _places)
+                {
+                    var push = p.Normal * (-pressure * p.Weight);
+                    Put(f, p.Nodes, p.Shape, push);
+                    total += push;
+                    turn += p.At.Cross(push);
+                }
+
+                return (total, turn);
+            }
+
             /// <summary>
             /// The force <paramref name="force"/> acting at <paramref name="point"/> and the moment <paramref name="moment"/>
             /// spread over the patch: the traction F/W + ω × r at each place, r from the patch's middle c, with I·ω = M + (p − c) × F
