@@ -17,10 +17,11 @@ namespace RobotTwin.CoreSim.Tests
     /// [H14] The same world gives the same result on every platform: a few templates run headless and their traces (what
     /// they do over time, sampled) are compared with the traces recorded on Windows (Fixtures/golden-traces.json), each
     /// quantity within its own tolerance: a rigid pendulum to a millionth (only the math library's last bits may differ), a
-    /// flexible body to a ten-thousandth, a boiling, steaming liquid within a tenth (its particles are chaotic, its
+    /// flexible body to a few ten-thousandths (weights bounce on two of them, and one swings by micrometres until it
+    /// sleeps: weights a picometre off moved the plate's tip by 1.1·10⁻⁴ of its height), a boiling, steaming liquid within a tenth (its particles are chaotic, its
     /// totals are not). A failure names the first quantity and time that left the trace, which is where a platform's
     /// difference starts. Recorded again with ROBOTWIN_GOLDEN=record (on Windows, after a change that moves a trace).
-    /// The tolerances are checked on Windows too: nudged by a billionth of a kelvin (a picometre for the pendulum), the
+    /// The tolerances are checked on Windows too: nudged by a billionth of a kelvin (a picometre for what is solid), the
     /// worlds stay on their traces, as another platform's last bits must.
     /// </summary>
     public class GoldenTraceTests
@@ -94,6 +95,7 @@ namespace RobotTwin.CoreSim.Tests
             // flexible bodies: a ruler, a plate, an arch and a hot bimetal strip
             {
                 var w = WorldExamples.FlexShowcase(PartLibrary.Default);
+                foreach (var o in w.Objects.Where(o => !o.IsStatic)) o.Pose.X += 1e-3 * nudge;
                 var p = Build(w);
                 WorldObject Named(string start) => w.Objects.First(o => o.Name.StartsWith(start, StringComparison.Ordinal));
                 var ruler = Named("Çelik cetvel");
@@ -105,8 +107,8 @@ namespace RobotTwin.CoreSim.Tests
                 scenes["flexible bodies"] = Run(p, 1.0, 0.1, new (string, double, double, Func<double>)[]
                 {
                     ("ruler tip z (m)", 1e-4, 1e-7, () => Z(ruler)),
-                    ("plate tip z (m)", 1e-4, 1e-7, () => Z(plate)),
-                    ("arch tip z (m)", 1e-4, 1e-7, () => Z(arch)),
+                    ("plate tip z (m)", 4e-4, 1e-7, () => Z(plate)),
+                    ("arch tip z (m)", 4e-4, 1e-7, () => Z(arch)),
                     ("bimetal tip z (m)", 1e-4, 1e-7, () => Z(bimetal)),
                     ("bimetal T (°C)", 1e-6, 1e-6, () => p.TemperatureOf(bimetal.Id)),
                 });
