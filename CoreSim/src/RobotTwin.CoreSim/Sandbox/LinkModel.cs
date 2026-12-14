@@ -114,13 +114,14 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>
         /// [hf-baglanti] Its format: 1 reads parts and the floor; 2 also reads fixed bodies as their own kind of node (a flag on
         /// every node), each pair a flag for a fixed body and how hard the part is pressed onto the surface the pair meets at;
-        /// 3 also reads the true distance between a pair's shapes and how hard the pushes press the two together.
+        /// 3 also reads the true distance between a pair's shapes and how hard the pushes press the two together; 4 reads that
+        /// distance once more, spread out below a millimetre.
         /// </summary>
         public int Format { get; private set; } = 1;
 
         public static int NodeLength(int format) => format == 1 ? 23 : 24;
 
-        public static int EdgeLength(int format) => format == 1 ? 11 : format == 2 ? 15 : 18;
+        public static int EdgeLength(int format) => format == 1 ? 11 : format == 2 ? 15 : format == 3 ? 18 : 19;
 
         /// <summary>[hf-baglanti] What the model was trained on, from its card's "kapsam" (the first model's card has none: its training).</summary>
         public LinkScope Scope { get; private set; } = new LinkScope();
@@ -160,7 +161,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 using var doc = JsonDocument.Parse(bytes);
                 var r = doc.RootElement;
                 string? format = r.GetProperty("bicim").GetString();
-                int version = format == "robotwin-linknet-1" ? 1 : format == "robotwin-linknet-2" ? 2 : format == "robotwin-linknet-3" ? 3 : 0;
+                int version = format == "robotwin-linknet-1" ? 1 : format == "robotwin-linknet-2" ? 2 : format == "robotwin-linknet-3" ? 3 : format == "robotwin-linknet-4" ? 4 : 0;
                 if (version == 0)
                 {
                     why = "unknown format";
@@ -578,6 +579,16 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             var two = FixedPairFeatures(f, b);
             return Concat(Concat(two, Gap(TrueGap(f, b), b.Reach)), new[] { two[12] });
+        }
+
+        /// <summary>
+        /// [format 4] A pair's eighteen of format 3 and its true gap once more, as the logarithm of hundredths of a millimetre (0 for
+        /// what touches or sinks in a little, 0.8 for 0.05 mm, 1.7 for 0.5 mm, 3.7 for 50 mm). Format 3's, of whole millimetres, has 0 and 0.1 mm 0.04 apart:
+        /// a model read it and called a tenth of the parts that stand against each other in a pushed row apart.
+        /// </summary>
+        public static double[] WithNearGap(double[] three)
+        {
+            return Concat(three, new[] { Math.Log10(100 * (Math.Pow(10, Math.Max(0, three[16])) - 1) + 1) });
         }
 
         /// <summary>[format 2] How hard the part's weight and push press it onto a surface whose outward normal is n, in g.</summary>

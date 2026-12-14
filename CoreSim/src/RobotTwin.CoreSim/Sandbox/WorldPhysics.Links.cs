@@ -329,21 +329,22 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (int f in near) nodes.Add(LinkModel.FixedFeatures(w.Fixed[f].Body!));   // after the floor, as in its training
             var pairs = new List<(int, int, double[])>();
             var names = new List<(string, string)>();
+            double[] Three(double[] f) => fmt >= 4 ? LinkModel.WithNearGap(f) : f;
             for (int j = 0; j < members.Length; j++)
             {
                 var pj = w.Parts[members[j]].Part!;
-                pairs.Add((floorNode, j, fmt == 1 ? LinkModel.FloorPairFeatures(pj, floor, 0, grip) : fmt == 2 ? LinkModel.FloorPairFeatures2(pj, floor, 0, grip) : LinkModel.FloorPairFeatures3(pj, floor, 0, grip)));
+                pairs.Add((floorNode, j, fmt == 1 ? LinkModel.FloorPairFeatures(pj, floor, 0, grip) : fmt == 2 ? LinkModel.FloorPairFeatures2(pj, floor, 0, grip) : Three(LinkModel.FloorPairFeatures3(pj, floor, 0, grip))));
                 names.Add((InteractionGraph.World, w.Parts[members[j]].Id));
                 for (int i = 0; i < j; i++)
                 {
                     var pi = w.Parts[members[i]].Part!;
-                    pairs.Add((i, j, fmt == 1 ? LinkModel.PairFeatures(pi, pj) : fmt == 2 ? LinkModel.PairFeatures2(pi, pj) : LinkModel.PairFeatures3(pi, pj)));
+                    pairs.Add((i, j, fmt == 1 ? LinkModel.PairFeatures(pi, pj) : fmt == 2 ? LinkModel.PairFeatures2(pi, pj) : Three(LinkModel.PairFeatures3(pi, pj))));
                     names.Add((w.Parts[members[i]].Id, w.Parts[members[j]].Id));
                 }
 
                 for (int f = 0; f < near.Count; f++)
                 {
-                    pairs.Add((j, floorNode + 1 + f, fmt == 2 ? LinkModel.FixedPairFeatures(w.Fixed[near[f]].Body!, pj) : LinkModel.FixedPairFeatures3(w.Fixed[near[f]].Body!, pj)));
+                    pairs.Add((j, floorNode + 1 + f, fmt == 2 ? LinkModel.FixedPairFeatures(w.Fixed[near[f]].Body!, pj) : Three(LinkModel.FixedPairFeatures3(w.Fixed[near[f]].Body!, pj))));
                     names.Add((w.Fixed[near[f]].Id, w.Parts[members[j]].Id));
                 }
             }

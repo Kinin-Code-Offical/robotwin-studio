@@ -315,6 +315,20 @@ içinde itilen parça hemen her zaman "önemli"dir. Aynı deneme temasta geriled
   fark tipik bir hava filminde %10–15, en çok %30.
 - **Bilinen fark.** Motorun sıcaklık alanı bu ilk saniyelerde kaba kalıyor: plastik, ahşap ve kauçuk parçaya 4 saniyede geçen ısı
   tam çözümün 2–3 katı.
+- **Dördüncü biçim: yakın aralık.** Üçüncü biçimde uzaklık milimetrenin logaritmasıydı; 0 ile 0,1 mm arası 0,04'tü. Baştan
+  değen 5 224 çiftin hepsi "değiyor" etiketliyken model itilen sıralarda onda birine "değmiyor" dedi. Aynı uzaklık bir de
+  yüzde bir milimetrenin logaritmasıyla verilir (değen 0, 0,05 mm 0,8, 0,5 mm 1,7, 50 mm 3,7).
+- **Havada başlayan, yerinde duran.** Üreteçler iç içe başlamasın diye her parçayı dayanağının 0,5 mm üstüne koyar; parça 10
+  ms'de oturur, cevap değişmez. Uygulamada ise parça oturmuştur, aralığı sıfırdır. Yakın aralığı okuyan ilk model bu yüzden
+  sürtünme sınavında 160'tan 133'e düştü: dayanağına değen parçayı hiç görmemişti. Her düzenek artık oturmuş haliyle de
+  öğretilir ve ölçümler iki halde de yapılır.
+- **Atılan düzeneklerin yakınsayan cevapları.** Eğitime yalnız yakınsamış çözüm girer; ölçüt, 4 saniye sonraki yerin adım
+  yarılanınca yolun %1'inden çok oynamamasıydı. Üst katı itilen yığınların %56'sı bu yüzden atılıyordu: düşen parçanın yeri
+  adımla kayar, ama sorulan yer değil, "değiyor mu" ve "sürtünmesi önemli mi"dir. Artık kaotik olmayan düzenekte cevabın
+  kendisi sınanır: temas üç adım boyunda aynıysa, sürtünme iki adımda aynı yönde ve eşikten üç kat uzaksa alınır, kalanı
+  "bilinmiyor" sayılır. İkinci motor bu cevapların %98'inde aynı fikirde. Görülmemiş partilerin atılan düzeneklerinde
+  yığın içi sürtünme puanı 0,60'tan 0,83'e çıktı.
+- **İki tür daha.** İki ya da üç ayağa oturan kiriş ve komşusuna devrilen dik parça; kapıya beş sahneleri eklendi.
 
 Yayın koşulu aynı: yeni model, aynı motorda, hiçbir sınav satırında v2'den kötü olmayacak.
 

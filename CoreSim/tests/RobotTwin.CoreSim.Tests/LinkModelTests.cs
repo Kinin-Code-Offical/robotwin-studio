@@ -238,6 +238,21 @@ namespace RobotTwin.CoreSim.Tests
             Same(LinkModel.FixedPairFeatures3(plate, parts[3]), 0, 0, 1);
             Same(LinkModel.FloorPairFeatures3(parts[1], "ahsap"), 0.0259748011519413, 0.33623273101639406, 0);
             Assert.InRange(LinkModel.GapBetween(parts[0], parts[1]), -0.0024, -0.0023);   // they overlap, by the line between the centres
+
+            // format 4: the same gap in hundredths of a millimetre
+            void Near(double[] three, double want)
+            {
+                var four = LinkModel.WithNearGap(three);
+                Assert.Equal(LinkModel.EdgeLength(4), four.Length);
+                Assert.Equal(three, four.Take(18));
+                Assert.True(Math.Abs(want - four[18]) < 2e-4, $"{four[18]:R} for {want:R}");
+            }
+
+            Near(LinkModel.PairFeatures3(parts[0], parts[1]), 2.6563525);
+            Near(LinkModel.PairFeatures3(parts[1], parts[2]), 0);
+            Near(LinkModel.PairFeatures3(parts[1], parts[3]), 3.6990569);
+            Near(LinkModel.FixedPairFeatures3(plate, parts[0]), 1.7075702);
+            Near(LinkModel.FloorPairFeatures3(parts[1], "ahsap"), 2.0714645);
         }
 
         /// <summary>
