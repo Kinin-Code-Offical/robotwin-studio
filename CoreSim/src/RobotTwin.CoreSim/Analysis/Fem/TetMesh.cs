@@ -88,10 +88,34 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         public static TetMesh FromSolid(Solid solid, double h, int order, int maxCells, IReadOnlyList<RefineRegion>? regions,
             IReadOnlyList<double>? atX, IReadOnlyList<double>? atY, IReadOnlyList<double>? atZ)
         {
+            var mesh = Lay(solid, h, order, maxCells, regions, atX, atY, atZ);
+            if (regions != null || atX != null || atY != null || atZ != null) return mesh;
+
+            // [ag-kenar] a round wall on cells as large as it is thick can leave a hollow no node reaches (a tube a wall and a half of a cell
+            // thick came out cut half through at 45°): the cells a fifth finer, until none is deeper than a few tenths of a cell
+            double cell = h;
+            for (int t = 0; t < 3 && mesh.Deepest > DeepestHollow * mesh.ElementSize && mesh.Elements.Count < 60000; t++)
+            {
+                var finer = Lay(solid, cell *= 0.8, order, maxCells, null, null, null, null);
+                if (finer.Deepest < mesh.Deepest) mesh = finer;
+            }
+
+            return mesh;
+        }
+
+        /// <summary>[ag-kenar] How deep a hollow, or how tall a step, the mesh's surface may be left with, in cells.</summary>
+        private const double DeepestHollow = 0.25;
+
+        /// <summary>[ag-kenar] The farthest the boundary, a corner left off it or the middle of a face, lies from the part's surface (m).</summary>
+        internal double Deepest { get; private set; }
+
+        private static TetMesh Lay(Solid solid, double h, int order, int maxCells, IReadOnlyList<RefineRegion>? regions,
+            IReadOnlyList<double>? atX, IReadOnlyList<double>? atY, IReadOnlyList<double>? atZ)
+        {
             if (atX == null && atY == null && atZ == null && solid.Aligned() is { } own)
             {
                 // [ag-cerceve] a part lying askew: meshed in its own axes (TetMesh.Frame.cs) and turned back
-                var straight = FromSolid(own.Solid, h, order, maxCells, Turned(regions, own.Turn), null, null, null);
+                var straight = Lay(own.Solid, h, order, maxCells, Turned(regions, own.Turn), null, null, null);
                 var back = own.Turn.Transpose();
                 for (int n = 0; n < straight.Nodes.Count; n++) straight.Nodes[n] = back * straight.Nodes[n];
                 return straight;
@@ -177,6 +201,8 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             if (!planes) mesh.Smooth(solid);
             if (order == 2) mesh.MakeQuadratic(solid);
             mesh.FindSurface();
+            foreach (int n in mesh._unsnapped) mesh.Deepest = Math.Max(mesh.Deepest, Math.Abs(solid.Distance(mesh.Nodes[n])));
+            foreach (var s in mesh.Surface) mesh.Deepest = Math.Max(mesh.Deepest, Math.Abs(solid.Distance((mesh.Nodes[s[0]] + mesh.Nodes[s[1]] + mesh.Nodes[s[2]]) / 3)));
             return mesh;
         }
 

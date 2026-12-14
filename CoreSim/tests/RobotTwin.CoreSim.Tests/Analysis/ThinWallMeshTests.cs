@@ -52,6 +52,24 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             Assert.InRange(share, 0.9, 1.05);
         }
 
+        /// <summary>[ag-kenar] Tubes about a cell to a cell and a half thick, however they are turned about their axis: whole all round, their walls met. They came out cut half through where the wall leans at 45°, down to a third of themselves.</summary>
+        [Theory]
+        [InlineData(10.648, 5.641, 37.23, 3.479, 5.625)]
+        [InlineData(18.661, 10.193, 32.32, 7.638, 5.625)]
+        [InlineData(12, 9.409, 10, 2.4344, 0)]
+        [InlineData(22.8, 18.062, 27.471, 5.1728, 5.625)]
+        [InlineData(16, 10.9, 31, 4.8, 5.625)]
+        [InlineData(10.762, 4.127, 19.98, 6.039, 5.625)]
+        public void ATubeOnCoarseCellsIsWholeHoweverItIsTurned(double outer, double inner, double height, double mm, double degrees)
+        {
+            var part = PrimitiveBuilder.Tube(outer, inner, height, 32).Transformed(Affine.Rotate(Vec3.UnitZ, degrees));
+            var mesh = TetMesh.FromSolid(Of(part), mm * 1e-3, 2);
+            double share = mesh.Volume() * 1e9 / part.Volume();
+            _out.WriteLine($"{mesh.Elements.Count} elements, {share:P1} of the volume, deepest {mesh.Deepest * 1000:F2} mm, dropped {mesh.DroppedCells}");
+            Assert.InRange(share, 0.96, 1.05);
+            Assert.Equal(0, mesh.DroppedCells);
+        }
+
         [Fact]
         public void APartTheGridHoldsKeepsItsMesh()
         {
