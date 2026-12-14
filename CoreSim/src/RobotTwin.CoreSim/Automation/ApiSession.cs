@@ -694,24 +694,14 @@ namespace RobotTwin.CoreSim.Automation
                 var w = WorldOnly("contacts.list");
                 double min = J.Num(p, "min_force_n", 0, 1e9) ?? 0;
                 string? only = J.Str(p, "object") is { } key ? w.ResolveObject(key).Id : null;
-                var samples = new List<ContactSample>();
-                w.Physics?.Scene.CopyContacts(samples);
-                int awake = samples.Count;
-                if (w.Physics != null) samples.AddRange(w.Physics.RestingContacts());   // [cizge-eksik] a body asleep still rests on what held it
+                var (samples, awake) = PhysicsLayers.ContactsNow(w);
                 var list = new JsonArray();
                 for (int k = 0; k < samples.Count; k++)
                 {
                     var c = samples[k];
-                    var (_, aId, aName) = w.LabelOf(c.A);
-                    var (_, bId, bName) = c.B != null ? w.LabelOf(c.B) : ("floor", null!, null!);
-                    if (only != null && aId != only && bId != only) continue;
+                    if (only != null && w.LabelOf(c.A).Id != only && (c.B == null || w.LabelOf(c.B).Id != only)) continue;
                     if (c.NormalForce < min) continue;
-                    list.Add(new JsonObject
-                    {
-                        ["a"] = aId, ["a_name"] = aName, ["b"] = bId, ["b_name"] = bName, ["point"] = J.V(c.Point), ["normal"] = J.V(c.Normal),
-                        ["normal_force_n"] = J.N(c.NormalForce), ["friction_force_n"] = J.N(c.FrictionForce), ["friction"] = J.V(c.Friction), ["slip_speed_m_s"] = J.N(c.SlipSpeed), ["penetration_m"] = J.N(c.Penetration),
-                    });
-                    if (k >= awake) list[list.Count - 1]!["asleep"] = true;
+                    list.Add(PhysicsLayers.ContactRow(w, c, k >= awake));
                 }
 
                 return list;

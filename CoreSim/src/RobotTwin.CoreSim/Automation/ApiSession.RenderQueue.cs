@@ -66,7 +66,7 @@ namespace RobotTwin.CoreSim.Automation
         private JsonNode RenderQueue(JsonObject? p)
         {
             if (!(J.Get(p, "jobs") is JsonArray jobs) || jobs.Count == 0) throw ApiException.BadParam("jobs", "a list of pictures: [{path, …render.frame's parameters}]");
-            var list = new List<(string Path, JsonObject Frame)>();
+            var list = new List<(string Path, JsonObject Frame, PhysicsLayers? Layers)>();
             foreach (var j in jobs)
             {
                 if (!(j is JsonObject o)) throw ApiException.BadParam("jobs", "each job an object {path, …}");
@@ -74,7 +74,7 @@ namespace RobotTwin.CoreSim.Automation
                 if ((J.Str(o, "output") ?? "rgb") != "rgb") throw ApiException.BadParam("jobs", "the queue draws colour pictures (output rgb)");
                 var frame = (JsonObject)o.DeepClone();
                 frame.Remove("path");
-                list.Add((path, frame));
+                list.Add((path, frame, LayersOf(R, frame, CameraOutput.Rgb)));   // [ai-katman] the frozen copy has no contacts and no loads
             }
 
             int cores = J.Int(p, "cores") ?? Math.Max(1, Environment.ProcessorCount / 2);
@@ -88,10 +88,11 @@ namespace RobotTwin.CoreSim.Automation
                 {
                     Parallel.For(0, list.Count, new ParallelOptions { MaxDegreeOfParallelism = cores, CancellationToken = q.Cancel.Token }, k =>
                     {
-                        var (path, frame) = list[k];
+                        var (path, frame, layers) = list[k];
                         try
                         {
                             _renderOn = scene;
+                            _layersOn = layers;
                             var reading = (JsonObject)RenderFrame(frame);
                             var png = reading["png"] is JsonValue b64 ? Convert.FromBase64String(b64.GetValue<string>())
                                 : Formats.PngImage.Encode(Convert.FromBase64String((string)reading["data"]!), (int)reading["width"]!, (int)reading["height"]!);
@@ -106,6 +107,7 @@ namespace RobotTwin.CoreSim.Automation
                         finally
                         {
                             _renderOn = null;
+                            _layersOn = null;
                             lock (_renderQueues) q.Done++;
                         }
                     });

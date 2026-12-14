@@ -428,7 +428,7 @@ namespace RobotTwin.CoreSim.Automation
             }
         }
 
-        private static readonly Dictionary<char, string[]> Glyphs = new Dictionary<char, string[]>
+        internal static readonly Dictionary<char, string[]> Glyphs = new Dictionary<char, string[]>
         {
             ['0'] = new[] { "111", "101", "101", "101", "111" }, ['1'] = new[] { "010", "110", "010", "010", "111" },
             ['2'] = new[] { "111", "001", "111", "100", "111" }, ['3'] = new[] { "111", "001", "111", "001", "111" },

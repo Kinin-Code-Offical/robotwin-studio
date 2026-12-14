@@ -6288,8 +6288,9 @@ asamalar:
     alan: API ve Headless
     oncelik: P1
     kim: Ana oturum
-    durum: yapilacak
-    not: 'Derinlik, normal, nesne ve malzeme kimliği, görünürlük ve hareket kanalları zaten var. Tasarım: docs/gelistirici/tasarim/olgunluk-0.16.md'
+    durum: bitti
+    tarih: 2026-12-14
+    not: 'render.frame ve render.record layers listesi alıyor: collision, contacts, forces, com, inertia, joints. Her satırda değer, birim ve piksel var; bir parçanın kuvvetleri kütle × ivmeyi veriyor. Yük listesi dayanım analiziyle ortak (Mechanics/BodyLoads.cs). Tasarım: docs/gelistirici/tasarim/olgunluk-0.16.md'
   - id: video-cikti
     baslik: 'Başsız video: MP4 ve WebM'
     ayrinti: 'Canlı koşunun ve analizin filmi GIFin yanında MP4 ve WebM olarak, 24, 30 ve 60 kare, seçilen çözünürlük ve nitelikte, Windowsta da Linuxta da; ağır çekim ve görüntü zamanının fiziksel zamanla eşleşmesi.'

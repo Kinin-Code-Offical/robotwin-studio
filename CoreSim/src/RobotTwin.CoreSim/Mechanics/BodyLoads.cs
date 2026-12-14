@@ -1,0 +1,150 @@
+using System;
+using System.Collections.Generic;
+
+namespace RobotTwin.CoreSim.Mechanics
+{
+    /// <summary>[ai-katman] What a load on a body comes from.</summary>
+    public enum LoadSource : byte
+    {
+        Contact,
+        Joint,
+        Rope
+    }
+
+    /// <summary>[ai-katman] One load on a body: a force at a point and a torque beside it (world frame, N and N·m).</summary>
+    public readonly struct BodyLoad
+    {
+        public BodyLoad(LoadSource source, Vec3 point, Vec3 force, Vec3 torque, SceneBody? by, SceneJoint? joint = null, SceneTether? rope = null)
+        {
+            Source = source;
+            Point = point;
+            Force = force;
+            Torque = torque;
+            By = by;
+            Joint = joint;
+            Rope = rope;
+        }
+
+        public LoadSource Source { get; }
+        public Vec3 Point { get; }
+        public Vec3 Force { get; }
+        public Vec3 Torque { get; }
+
+        /// <summary>The body it comes from; null for the ground or the world.</summary>
+        public SceneBody? By { get; }
+
+        public SceneJoint? Joint { get; }
+        public SceneTether? Rope { get; }
+    }
+
+    public sealed partial class SceneBody
+    {
+        internal Vec3 StepFromVelocity;
+
+        /// <summary>[ai-katman] How fast its velocity changed over the last step (m/s², world frame).</summary>
+        public Vec3 StepAcceleration { get; internal set; }
+    }
+
+    /// <summary>
+    /// [ai-katman] Every contact, joint, weld and rope on a body with its force: one list for the strength analysis, for the
+    /// forces drawn on a picture and for their numbers. With its weight, and what the air, a liquid or a magnet does to it,
+    /// they make up its mass times its acceleration.
+    /// </summary>
+    public static class BodyLoads
+    {
+        /// <summary>The loads on <paramref name="body"/>, of the contacts given and of the scene's joints and ropes over its last step.</summary>
+        public static void On(PhysicsScene scene, SceneBody body, IReadOnlyList<ContactSample> contacts, List<BodyLoad> into)
+        {
+            foreach (var c in contacts)
+            {
+                if (c.A != body && c.B != body) continue;
+                bool first = c.A == body;
+                double side = first ? 1 : -1;
+                into.Add(new BodyLoad(LoadSource.Contact, c.Point, c.ForceOnA * side, c.CoupleOnA * side, first ? c.B : c.A));
+            }
+
+            foreach (var j in scene.Joints)
+            {
+                if (!j.Enabled || j.Broken) continue;
+                double sign;
+                if (ReferenceEquals(j.ChildBody, body)) sign = 1;
+                else if (ReferenceEquals(j.ParentBody, body)) sign = -1;
+                else continue;
+                var anchor = j.WorldAnchor;
+                var f = j.ReactionForce * sign;
+                var torque = j.ReactionTorque * sign;
+                if (j.Kind == JointKind.Hinge) torque += j.WorldAxis * (j.MotorTorque * sign);
+                if (j.Kind == JointKind.Slider) f += j.WorldAxis * (j.MotorForce * sign);   // a cylinder's gas pushes its rod and its own barrel
+                var other = sign > 0 ? j.ParentBody : j.ChildBody;
+                if (j.Kind == JointKind.Fixed && other != null)
+                {
+                    var meet = body.Position + body.Orientation.Rotate(Meeting(body, other, body.Orientation.InverseRotate(anchor - body.Position)));
+                    torque += (anchor - meet).Cross(f);
+                    anchor = meet;
+                }
+
+                into.Add(new BodyLoad(LoadSource.Joint, anchor, f, torque, other, j));
+            }
+
+            foreach (var r in scene.Tethers)
+                if (r.Enabled && r.Tension > 0) OfRope(r, body, into);
+        }
+
+        /// <summary>The pull at a rope's end towards where its way goes from there, and its press on each part it runs round.</summary>
+        private static void OfRope(SceneTether r, SceneBody body, List<BodyLoad> into)
+        {
+            const int arc = 9;   // the way's points on each arc (PhysicsScene.Ropes.cs)
+            int n = r.Wraps.Count;
+            bool wrapped = n > 0 && r.WayPoints.Count == 2 + arc * n;
+            var way = r.WayPoints;
+
+            // the pull differs from one side of a pulley to the other as much as the rope holds on it
+            double Before(int i) => r.Wraps[i].TensionA > 0 ? r.Wraps[i].TensionA : r.Tension;
+            double After(int i) => r.Wraps[i].TensionB > 0 ? r.Wraps[i].TensionB : r.Tension;
+            void Pull(Vec3 from, Vec3 to, double tension, SceneBody? by)
+            {
+                var along = to - from;
+                if (along.Length > 1e-9) into.Add(new BodyLoad(LoadSource.Rope, from, along.Normalized() * tension, Vec3.Zero, by, null, r));
+            }
+
+            if (ReferenceEquals(r.A, body)) Pull(r.WorldA, wrapped ? way[1] : r.GuideA ?? r.WorldB, wrapped ? Before(0) : r.Tension, r.B);
+            if (ReferenceEquals(r.B, body)) Pull(r.WorldB, wrapped ? way[way.Count - 2] : r.GuideB ?? r.WorldA, wrapped ? After(n - 1) : r.Tension, r.A);
+            if (!wrapped) return;
+            for (int i = 0; i < n; i++)
+            {
+                if (!ReferenceEquals(r.Wraps[i].Body, body)) continue;
+
+                // at each point of the arc the pull of the piece ahead less that of the piece behind: together, the pulls of
+                // the rope's two straight runs at the places they leave the part
+                double ta = Before(i), tb = After(i);
+                int start = 1 + arc * i;
+                var behind = (way[start] - way[start - 1]).Normalized() * ta;
+                for (int q = 0; q < arc; q++)
+                {
+                    var along = way[start + q + 1] - way[start + q];
+                    var ahead = (along.Length > 1e-12 ? along.Normalized() : Vec3.Zero) * (q == arc - 1 ? tb : ta + (tb - ta) * (q + 0.5) / (arc - 1));
+                    if (along.Length <= 1e-12) ahead = behind;
+                    into.Add(new BodyLoad(LoadSource.Rope, way[start + q], ahead - behind, Vec3.Zero, null, null, r));
+                    behind = ahead;
+                }
+            }
+        }
+
+        /// <summary>
+        /// [fem-yukler] Where a welded, glued or screwed joint passes its load to <paramref name="body"/> (its own frame): the
+        /// joint's anchor when it lies where the two parts meet, else the middle of that place. A fixed joint holds the same
+        /// wherever its anchor is, so one made without an anchor has it anywhere, and its load entered the part there.
+        /// </summary>
+        private static Vec3 Meeting(SceneBody body, SceneBody other, Vec3 anchor)
+        {
+            if (!(body.EffectiveShape is { } own) || !(other.EffectiveShape is { } its)) return anchor;
+            var a = own.WorldBounds(Vec3.Zero, Quat.Identity);
+            var b = its.WorldBounds(body.Orientation.InverseRotate(other.Position - body.Position), (body.Orientation.Conjugate * other.Orientation).Normalized());
+            if (a.IsEmpty || b.IsEmpty) return anchor;
+            Vec3 lo = Vec3.Max(a.Min, b.Min), hi = Vec3.Min(a.Max, b.Max), min = Vec3.Min(lo, hi), max = Vec3.Max(lo, hi);   // apart along an axis: the gap between them
+            double room = 0.02 * a.Size.Length;
+            bool there = anchor.X > min.X - room && anchor.Y > min.Y - room && anchor.Z > min.Z - room && anchor.X < max.X + room && anchor.Y < max.Y + room && anchor.Z < max.Z + room;
+            return there ? anchor : (min + max) * 0.5;
+        }
+    }
+}

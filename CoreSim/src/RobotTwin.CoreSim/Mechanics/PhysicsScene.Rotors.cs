@@ -27,6 +27,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private bool[] _spinHeld = new bool[16];
         private readonly List<(int Frame, int Rotor, Vec3 Axis)> _rotors = new List<(int, int, Vec3)>();
+        private readonly List<(SceneJoint Joint, Vec3 V, Vec3 L)> _rotorHeld = new List<(SceneJoint, Vec3, Vec3)>();   // [ai-katman] beside _rotors: its hinge, its motion before
         private int[] _turnParent = new int[16];   // by solver body: the frame a fast rotor turns with, else −1
         private Quat[] _turn = new Quat[16];
         private bool[] _mid = new bool[16];   // by solver body: moved by the midpoint of its velocities (a frame and its rotors)
@@ -53,6 +54,7 @@ namespace RobotTwin.CoreSim.Mechanics
             Array.Clear(_spinHeld, 0, count);
             Array.Clear(_mid, 0, count);
             _rotors.Clear();
+            _rotorHeld.Clear();
             foreach (var j in Joints)
             {
                 if (!j.Enabled || j.Broken || j.Kind != JointKind.Hinge || j.ChildSlot < 0) continue;
@@ -77,6 +79,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (still) continue;
                 _spinHeld[sp] = true;   // the frame's own momentum is turned with its rotors'
                 _rotors.Add((sp, sc, axis));
+                _rotorHeld.Add((j, Vec3.Zero, Vec3.Zero));
             }
         }
 
@@ -99,6 +102,12 @@ namespace RobotTwin.CoreSim.Mechanics
         private void CoupleRotors(double h)
         {
             if (_rotors.Count == 0) return;
+            for (int k = 0; k < _rotors.Count; k++)
+            {
+                int r = _rotors[k].Rotor;
+                _rotorHeld[k] = (_rotorHeld[k].Joint, _state[r].V, InertiaOf(r) * _state[r].W);
+            }
+
             for (int k = 0; k < _rotors.Count; k++)
             {
                 int frame = _rotors[k].Frame;
@@ -184,6 +193,26 @@ namespace RobotTwin.CoreSim.Mechanics
                 var across = wr - wp - axis * (wr - wp).Dot(axis);
                 var shaft = turn.Rotate(axis);
                 _state[rotor].W = wp + turn.Rotate(across) + shaft * (wr.Dot(axis) - wp.Dot(shaft));
+            }
+        }
+
+        /// <summary>
+        /// [ai-katman] What each fast rotor's bearing carries for being turned with its frame: the push that takes its middle
+        /// round, and the moment that turns its angular momentum with the frame's turn (a prop's gyroscopic moment on its shaft).
+        /// The rows of the hinge have none of it, so its reaction, its welds' loads and its breaking had none either.
+        /// </summary>
+        private void NoteRotorLoads()
+        {
+            for (int k = 0; k < _rotors.Count; k++)
+            {
+                var (j, v, l) = _rotorHeld[k];
+                int r = _rotors[k].Rotor;
+                if (_turnParent[r] != _rotors[k].Frame) continue;
+                var push = (_state[r].V - v) * MassOf(r);
+                var turn = InertiaOf(r) * _state[r].W - l - (j.WorldAnchor - CentreOf(r)).Cross(push);
+                double sign = SolverIndex(j.ChildSlot) == r ? 1 : -1;
+                j.RotorForce = push * sign;
+                j.RotorTorque = turn * sign;
             }
         }
 

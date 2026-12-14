@@ -31,6 +31,41 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>
+        /// [ai-katman] The last step's contacts, each with its force averaged over the step as the joints' and the acceleration
+        /// are (the last substep's alone were off by the whole of a knock), and, of the bodies asleep, their contacts as last
+        /// solved. False when the scene did not keep them: the last substep's are given, and they are kept from now on.
+        /// </summary>
+        internal bool LastStepContacts(List<ContactSample> into)
+        {
+            bool kept = Scene.HasStepContacts;
+            if (kept) Scene.CopyStepContacts(into);
+            else
+            {
+                Scene.CopyContacts(into);
+                Scene.KeepStepContacts = true;
+            }
+
+            int solved = into.Count;
+            foreach (var r in RestingContacts())
+            {
+                // a body that fell asleep in this very step has its contacts among the step's already
+                bool there = false;
+                for (int i = 0; i < solved && !there; i++) there = ReferenceEquals(into[i].A, r.A) && ReferenceEquals(into[i].B, r.B);
+                if (!there) into.Add(r);
+            }
+
+            return kept;
+        }
+
+        /// <summary>[ai-katman] A rope's id in the world; null for one the world does not have.</summary>
+        internal string? RopeIdOf(SceneTether rope)
+        {
+            foreach (var (id, t) in _ropes)
+                if (ReferenceEquals(t, rope)) return id;
+            return null;
+        }
+
+        /// <summary>
         /// [cizge-eksik] A body put somewhere else from outside (the API's object.set_pose, an editor's drag): the contacts it had
         /// are gone with the place it was in, not at the next step.
         /// </summary>

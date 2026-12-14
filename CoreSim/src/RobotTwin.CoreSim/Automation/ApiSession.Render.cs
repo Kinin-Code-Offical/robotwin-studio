@@ -17,7 +17,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddRenderMethods()
         {
-            Add("render.frame", "{eye?[x,y,z], target?[x,y,z] | object?, camera?: name, view?: front|back|left|right|top|iso, distance?, width=320, height=240 (≤ 4096), fov_deg=60 | focal_mm, sensor_mm?[w,h], projection?: perspective|orthographic, ortho_height_m?, samples=1|4|16, style?: flat (one colour a body) | real (materials, sun, sky and reflections), hide?[objects], output?: rgb|depth|segmentation|instance|points, overlay?: temperature|stress, range_max?, shadows?, light?[x,y,z], exposure=1, colour_seed?, depth?, shadow?: bool (the real robot of twin.shadow, see-through), shadow_alpha=0.45} → kamera okuması", RenderFrame);
+            Add("render.frame", "{eye?[x,y,z], target?[x,y,z] | object?, camera?: name, view?: front|back|left|right|top|iso, distance?, width=320, height=240 (≤ 4096), fov_deg=60 | focal_mm, sensor_mm?[w,h], projection?: perspective|orthographic, ortho_height_m?, samples=1|4|16, style?: flat (one colour a body) | real (materials, sun, sky and reflections), hide?[objects], output?: rgb|depth|segmentation|instance|points, overlay?: temperature|stress, layers?: [collision|contacts|forces|com|inertia|joints], layer_objects?[objects], arrow_scale? (m/N), labels=true, range_max?, shadows?, light?[x,y,z], exposure=1, colour_seed?, depth?, shadow?: bool (the real robot of twin.shadow, see-through), shadow_alpha=0.45} → kamera okuması", RenderFrame);
             AddCameraMethods();   // [render-kamera] camera.add, camera.list, camera.remove (Automation/ApiSession.Camera.cs)
         }
 
@@ -186,6 +186,24 @@ namespace RobotTwin.CoreSim.Automation
             _ => throw ApiException.BadParam("style", "flat | real")
         };
 
+        /// <summary>[ai-katman] The render queue's: the layers as they were when its pictures were asked for.</summary>
+        [ThreadStatic] private static PhysicsLayers? _layersOn;
+
+        /// <summary>[ai-katman] The layers a picture asks for, read from the world now; null for none.</summary>
+        private PhysicsLayers? LayersOf(SimRunner r, JsonObject? p, CameraOutput output)
+        {
+            if (J.Get(p, "layers") == null) return null;
+            var kinds = J.StrList(p, "layers");
+            foreach (string k in kinds)
+                if (!PhysicsLayers.Kinds.Contains(k)) throw ApiException.BadParam("layers", "a list of " + string.Join(" | ", PhysicsLayers.Kinds));
+            if (kinds.Count == 0) return null;
+            if (output != CameraOutput.Rgb) throw ApiException.BadParam("layers", "drawn over a colour picture (output rgb)");
+            if (!(r is WorldRunner w) || w.Physics == null) throw new ApiException(ApiException.Unsupported, "layers need a world", "unsupported", "layers");
+            if ((J.Num(p, "exploded", 0, 1) ?? 0) > 0) throw ApiException.BadParam("layers", "not over an exploded picture: its parts are not where the forces are");
+            var of = J.StrList(p, "layer_objects");
+            return PhysicsLayers.Gather(w, kinds, of.Count > 0 ? new HashSet<string>(of.Select(x => ObjectId(x)), StringComparer.OrdinalIgnoreCase) : null);
+        }
+
         private JsonNode RenderFrame(JsonObject? p)
         {
             SimRunner r = _renderOn ?? R;   // [kaynak-yonetimi] the render queue draws its frozen scene
@@ -264,6 +282,7 @@ namespace RobotTwin.CoreSim.Automation
             double exposure = J.Num(p, "exposure", 0.05, 20) ?? 1;
             int k = samples == 16 ? 4 : samples == 4 ? 2 : 1;
             var (section, ghosts, ghostAlpha, transparent, crop) = PictureOptions(p, output, w, h);
+            var layers = _layersOn ?? LayersOf(r, p, output);   // [ai-katman]
             var hidden = HiddenOf(p);
             var look = LookAt(eye, target);
             int? real = RealOf(p, output);
@@ -310,6 +329,20 @@ namespace RobotTwin.CoreSim.Automation
 
                 reading["png"] = Convert.ToBase64String(Formats.PngImage.Encode(rgb, pw, ph));   // [ai-goruntu-kanallari] (n + 1) / 2 as RGB
             }
+            if (layers != null)
+            {
+                // [ai-katman] over the picture as it is, through its own camera; what is behind a body fainter
+                var depthBytes = Convert.FromBase64String((string)RayCamera.Render(r, eye, look, w, h, fov, max, CameraOutput.Depth, null, "render", null, false, null, 1,
+                    default, cam.OrthoHeight, hidden, section, gpu: true)["data"]!);
+                var depth = new float[w * h];
+                Buffer.BlockCopy(depthBytes, 0, depth, 0, Math.Min(depthBytes.Length, 4 * w * h));
+                var drawn = Convert.FromBase64String((string)reading["data"]!);
+                double away = (target - eye).Length;
+                var paint = new LayerPainter(drawn, drawn.Length / (w * h), w, h, eye, look, fov, cam.OrthoHeight, depth, away);
+                reading["layers"] = layers.Draw(paint, away, Math.Min(w, h), J.Num(p, "arrow_scale", 1e-9, 1e3), J.Bool(p, "labels", true), crop is { } cut0 ? (cut0.X, cut0.Y) : (0, 0));
+                reading["data"] = Convert.ToBase64String(drawn);
+            }
+
             if (crop is { } c) Crop(reading, c.X, c.Y, c.W, c.H);
             if (transparent) reading["png"] = Convert.ToBase64String(Formats.PngImage.Encode(Convert.FromBase64String((string)reading["data"]!), (int)reading["width"]!, (int)reading["height"]!, 4));
             if (section is { } cut) reading["section"] = new JsonObject { ["point"] = J.V(cut.Point), ["normal"] = J.V(cut.Normal) };
@@ -367,7 +400,21 @@ namespace RobotTwin.CoreSim.Automation
             }
             if (points.Count == 0) return (Vec3.Zero, 0.5);
             var c = new Vec3(points.Average(x => x.X), points.Average(x => x.Y), points.Average(x => x.Z));
-            return (c, Math.Max(0.1, points.Max(x => (x - c).Length) + 0.05));
+            double radius = Math.Max(0.1, points.Max(x => (x - c).Length) + 0.05);
+
+            // the bodies by their own size, not their middles alone (a pendulum's top beam stuck out of its picture); a floor or
+            // a wall much larger than what stands on it does not set the view
+            var box = Aabb.Empty;
+            foreach (var id in ids)
+                foreach (var b in r is WorldRunner wp ? wp.Physics?.BodiesOf(id) ?? Array.Empty<SceneBody>() : Array.Empty<SceneBody>())
+                {
+                    var of = BoundsOf(b);
+                    if (!of.IsEmpty && double.IsFinite(of.Size.Length) && (!b.IsStatic || of.Size.Length < 3 * radius)) box = Union(box, of);
+                }
+
+            if (box.IsEmpty) return (c, radius);
+            foreach (var p in points) box = Union(box, new Aabb(p, p));
+            return ((box.Min + box.Max) * 0.5, Math.Max(0.05, box.Size.Length / 2));
         }
 
         /// <summary>The camera's turn that looks from <paramref name="eye"/> at <paramref name="target"/> with +z up (its +x forward, +y left).</summary>

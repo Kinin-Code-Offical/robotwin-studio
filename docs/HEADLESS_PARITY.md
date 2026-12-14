@@ -35,4 +35,5 @@ roadmap. When a gap closes, its row moves to "Closed".
 | Measurement and interference | The assembly's measuring tool and interference check: `geometry.distance`, `geometry.overlap`. |
 | Recording rate, memory limit, point-by-point temperature | 6 December: `analysis.run` `record` `liquid_hz`, `heat_hz`, `cable_hz`, `memory_mb`; `analysis.frame` `temperature` from the field's cells (`RecordHistoryTests`). |
 | Exploded and multi-core pictures | 6 December: `render.frame` `exploded`; the ray camera's rows on every core, bit for bit the same as on one core (`RenderCoresExplodedTests`). |
+| The physics over a picture | 14 December: `render.frame` and `render.record` `layers` (collision shapes, contacts, forces, centres of mass, principal axes, joints), drawn and as numbers (`PhysicsLayersTests`). |
 | Transparent, section and cropped pictures | 6 December: `render.frame` `ghost`, `section`, `background: transparent`, `crop`. |

@@ -242,7 +242,9 @@ TOOLS: List[Tool] = [
          "or \"instance\" gives each pixel's class or object (with the legend), \"points\" the point cloud's size, \"depth\" distances. "
          "hide leaves objects out, ghost draws them see-through, section {point, normal} cuts away the normal's side, background "
          "transparent gives a PNG with only the objects, crop [x, y, width, height] a region. A colour picture shows real "
-         "materials, sun, sky and reflections; style flat gives each body one colour.",
+         "materials, sun, sky and reflections; style flat gives each body one colour. layers draws the physics over it and "
+         "gives its numbers: forces (every force and moment on each part, in N and N·m), contacts, com (centres of mass), "
+         "inertia, joints (angles, limits, loads), collision (the shapes contacts are found on).",
          _schema({"object": {"type": "string"}, "output": {"type": "string", "enum": ["rgb", "depth", "segmentation", "instance", "points", "normal", "material", "motion", "flow", "visibility", "wireframe", "field:temperature", "field:speed"]},
                   "eye": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
                   "target": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
@@ -252,10 +254,12 @@ TOOLS: List[Tool] = [
                   "hide": {"type": "array", "items": {"type": "string"}}, "ghost": {"type": "array", "items": {"type": "string"}},
                   "background": {"type": "string", "enum": ["sky", "transparent"]},
                   "style": {"type": "string", "enum": ["real", "flat"]},
+                  "layers": {"type": "array", "items": {"type": "string", "enum": ["collision", "contacts", "forces", "com", "inertia", "joints"]}},
+                  "layer_objects": {"type": "array", "items": {"type": "string"}},
                   "crop": {"type": "array", "items": {"type": "integer", "minimum": 0}, "minItems": 4, "maxItems": 4},
                   "section": {"type": "object", "properties": {"point": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
                                                                "normal": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}}}}),
-         lambda sim, a: sim.call("render.frame", **_pick(a, "object", "output", "eye", "target", "width", "height", "overlay", "depth",
+         lambda sim, a: sim.call("render.frame", **_pick(a, "object", "output", "eye", "target", "width", "height", "overlay", "layers", "layer_objects", "depth",
                                                          "view", "hide", "ghost", "background", "crop", "section"),
                                  **({"style": a.get("style", "real")} if a.get("output", "rgb") == "rgb" and not a.get("depth") else {})), read_only=True),
     Tool("run_analysis", "Record a run",

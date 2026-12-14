@@ -33,7 +33,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddRecordMethods()
         {
-            Add("render.record", "{path? (.mp4: coded as it runs), fps=10, width=320, height=240, eye?[x,y,z], target?[x,y,z] | object?, fov_deg=60, style?: flat|real, samples?, shadows?, quality=70, max_frames=600 (an .mp4: 36000)} → {recording, fps, width, height} — pictures of the live run while it steps, one each 1/fps of simulated time, until render.record_stop", RecordStart);
+            Add("render.record", "{path? (.mp4: coded as it runs), fps=10, width=320, height=240, eye?[x,y,z], target?[x,y,z] | object?, fov_deg=60, style?: flat|real, samples?, shadows?, layers?, layer_objects?, arrow_scale?, labels?, quality=70, max_frames=600 (an .mp4: 36000)} → {recording, fps, width, height} — pictures of the live run while it steps, one each 1/fps of simulated time, until render.record_stop", RecordStart);
             Add("render.record_stop", "{path? (.gif | .mp4), quality=70} → {frames, seconds, bytes, path | data (GIF, base64)} — the pictures since render.record as a GIF or an MP4 (H.264); one begun with an .mp4 path is closed", RecordStop);
         }
 
@@ -44,7 +44,7 @@ namespace RobotTwin.CoreSim.Automation
             int w = J.Int(p, "width") ?? 320, h = J.Int(p, "height") ?? 240;
             if (w < 8 || h < 8 || w > 1920 || h > 1080) throw ApiException.BadParam("width", "8 … 1920 × 8 … 1080");
             var view = new JsonObject { ["width"] = w, ["height"] = h, ["fov_deg"] = J.N(J.Num(p, "fov_deg", 5, 170) ?? 60) };
-            foreach (var key in new[] { "eye", "target", "object", "style", "samples", "shadows" })
+            foreach (var key in new[] { "eye", "target", "object", "style", "samples", "shadows", "layers", "layer_objects", "arrow_scale", "labels" })
                 if (J.Get(p, key) is { } v) view[key] = v.DeepClone();
             string? film = J.Str(p, "path") is { } to ? SafePath(to, ".mp4") : null;
             if (film != null) EvenSize(w, h);

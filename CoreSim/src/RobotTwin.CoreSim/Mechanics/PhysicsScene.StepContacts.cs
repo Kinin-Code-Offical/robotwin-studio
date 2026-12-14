@@ -27,14 +27,37 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 if (value) _stepContacts ??= new Dictionary<long, StepContact>();
                 else _stepContacts = null;
+                if (!value) HasStepContacts = false;
             }
         }
 
+        /// <summary>[ai-katman] Whether the last step's contacts were kept: <see cref="KeepStepContacts"/> was on for it.</summary>
+        public bool HasStepContacts { get; private set; }
+
         private void AddStepContacts()
         {
+            HasStepContacts = true;
             for (int i = 0; i < _contactCount; i++)
             {
                 ref var c = ref _contacts[i];
+                if (c.Film > 0 && c.A >= 0 && c.A < Bodies.Count)
+                {
+                    // [f-sikisma-filmi] a wet patch's film holds or pushes besides its contacts
+                    ref var f = ref _films[c.Film - 1];
+                    double fw = Math.Abs(f.P);
+                    if (fw > 0)
+                    {
+                        long key = ~c.Key;
+                        if (!_stepContacts!.TryGetValue(key, out var fs)) _stepContacts[key] = fs = new StepContact { A = c.A, B = c.B };
+                        fs.Point += (_state[f.SA].X + f.RA) * fw;
+                        fs.Normal += f.N * fw;
+                        fs.Impulse += f.N * f.P;
+                        fs.Couple += f.T1 * f.Pt1 + f.T2 * f.Pt2;
+                        fs.Weight += fw;
+                        fs.Along += f.P;
+                    }
+                }
+
                 var p = c.N * c.Pn + c.T1 * c.Pt1 + c.T2 * c.Pt2;
                 double w = p.Length;
                 if (w == 0 || c.A < 0 || c.A >= Bodies.Count) continue;

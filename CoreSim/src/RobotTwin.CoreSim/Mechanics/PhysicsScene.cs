@@ -321,6 +321,7 @@ namespace RobotTwin.CoreSim.Mechanics
         internal Vec3 PointCoupled;
         internal double ForceFilter, TorqueFilter, StepDriveImpulse, SubDrive;
         internal Vec3 StepForceImpulse, StepTorqueImpulse, SubForce, SubTorque;
+        internal Vec3 RotorForce, RotorTorque;   // [ai-katman] the substep's impulses of a fast rotor carried round with its frame (Mechanics/PhysicsScene.Rotors.cs)
 
         public SceneJoint(string id, JointKind kind, SceneBody a, SceneBody? b, Vec3 worldAnchor, Vec3 worldAxis)
         {
@@ -854,6 +855,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 b.PeakContactForce = 0;
                 b.PeakImpactForce = 0;
                 b.PeakAcceleration = 0;
+                b.StepFromVelocity = b.Velocity;   // [ai-katman]
             }
 
             _noCollide.Clear();
@@ -928,6 +930,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (acc > b.PeakAcceleration) b.PeakAcceleration = acc;
                 }
 
+                b.StepAcceleration = b.IsStatic ? Vec3.Zero : (b.Velocity - b.StepFromVelocity) / dt;
                 b.StepContactImpulse = Vec3.Zero;
                 PeakContactForce = Math.Max(PeakContactForce, b.PeakContactForce);
             }
@@ -1185,6 +1188,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             IntegrateWeldPositions(h);   // [weld]
             TurnRotorSpins(h);   // [rotor-girdap] a fast rotor's spin turned with its frame
+            NoteRotorLoads();   // [ai-katman] and what its bearing carried for it
             MeterForces(count, h);   // [cf-enerji-defteri] the work of what pushed the bodies: force × how far they went
             if (_pairPushes.Count > 0) MeterPairPushes();   // [cift-itis]
             PhaseTimes.Integrate += Lap();
@@ -3414,8 +3418,10 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 var j = Joints[ji];
                 if (!j.Enabled || j.Broken || JointAsleep(j)) continue; // [phys]
-                var force = j.SubForce;
-                var torque = j.SubTorque;
+                var force = j.SubForce + j.RotorForce;
+                var torque = j.SubTorque + j.RotorTorque;
+                j.RotorForce = Vec3.Zero;
+                j.RotorTorque = Vec3.Zero;
                 j.StepDriveImpulse += j.SubDrive;
                 j.StepForceImpulse += force;
                 j.StepTorqueImpulse += torque;

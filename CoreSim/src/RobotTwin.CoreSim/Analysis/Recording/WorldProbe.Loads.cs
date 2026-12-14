@@ -16,6 +16,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
 
         private readonly Dictionary<string, LoadSample> _hardest = new Dictionary<string, LoadSample>(StringComparer.OrdinalIgnoreCase);
         private readonly List<ContactSample> _loadContacts = new List<ContactSample>();
+        private readonly List<BodyLoad> _loads = new List<BodyLoad>();
 
         /// <summary>
         /// The last step's contacts, each with its force averaged over the step as the joints' and the acceleration are (the
@@ -24,16 +25,8 @@ namespace RobotTwin.CoreSim.Analysis.Recording
         private void TakeContacts(PhysicsScene scene)
         {
             _loadContacts.Clear();
-            scene.CopyStepContacts(_loadContacts);
-            if (!(_runner.Physics is { } physics)) return;
-            int solved = _loadContacts.Count;
-            foreach (var r in physics.RestingContacts())
-            {
-                // a body that fell asleep in this very step has its contacts among the step's already
-                bool there = false;
-                for (int i = 0; i < solved && !there; i++) there = ReferenceEquals(_loadContacts[i].A, r.A) && ReferenceEquals(_loadContacts[i].B, r.B);
-                if (!there) _loadContacts.Add(r);
-            }
+            if (_runner.Physics is { } physics && ReferenceEquals(physics.Scene, scene)) physics.LastStepContacts(_loadContacts);
+            else scene.CopyStepContacts(_loadContacts);
         }
 
         /// <summary>After each step: the loads on each part where they are harder than at any step since the last sample.</summary>
@@ -100,68 +93,17 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                 ls.Loads.Add((Local(at - perp * arm), Dir(-force), kind));
             }
 
-            foreach (var c in _loadContacts)
+            _loads.Clear();
+            BodyLoads.On(scene, body, _loadContacts, _loads);
+            foreach (var l in _loads)
             {
-                if (c.A != body && c.B != body) continue;
-                double side = c.A == body ? 1 : -1;
-                ls.Loads.Add((Local(c.Point), Dir(c.ForceOnA * side), LoadSample.KindContact));
-                Couple(c.Point, c.CoupleOnA * side, LoadSample.KindContact);   // [yuz-surtunme] a face's friction acts over it, not at its corners
-            }
-
-            foreach (var j in scene.Joints)
-            {
-                if (!j.Enabled || j.Broken) continue;
-                double sign;
-                if (ReferenceEquals(j.ChildBody, body)) sign = 1;
-                else if (ReferenceEquals(j.ParentBody, body)) sign = -1;
-                else continue;
-                var anchor = j.WorldAnchor;
-                var f = j.ReactionForce * sign;
-                var torque = j.ReactionTorque * sign;
-                if (j.Kind == JointKind.Hinge) torque += j.WorldAxis * (j.MotorTorque * sign);
-                if (j.Kind == JointKind.Fixed && (sign > 0 ? j.ParentBody : j.ChildBody) is { } other)
-                {
-                    var meet = x + q.Rotate(Meeting(body, other, Local(anchor)));
-                    torque += (anchor - meet).Cross(f);
-                    anchor = meet;
-                }
-
-                ls.Loads.Add((Local(anchor), Dir(f), LoadSample.KindJoint));
-                Couple(anchor, torque, LoadSample.KindJointTorque);
-            }
-
-            // [fem-yukler] a rope or a wire pulls at its end towards where its way goes from there
-            foreach (var r in scene.Tethers)
-            {
-                if (!r.Enabled || !(r.Tension > 0)) continue;
-                bool wrapped = r.Wraps.Count > 0 && r.WayPoints.Count > 1;
-                if (ReferenceEquals(r.A, body)) Pull(r.WorldA, wrapped ? r.WayPoints[1] : r.GuideA ?? r.WorldB);
-                if (ReferenceEquals(r.B, body)) Pull(r.WorldB, wrapped ? r.WayPoints[r.WayPoints.Count - 2] : r.GuideB ?? r.WorldA);
-                void Pull(Vec3 from, Vec3 to)
-                {
-                    var along = to - from;
-                    if (along.Length > 1e-9) ls.Loads.Add((Local(from), Dir(along.Normalized() * r.Tension), LoadSample.KindRope));
-                }
+                // [yuz-surtunme] a face's friction acts over it, not at its corners: its couple beside its force
+                byte kind = l.Source == LoadSource.Contact ? LoadSample.KindContact : l.Source == LoadSource.Joint ? LoadSample.KindJoint : LoadSample.KindRope;
+                ls.Loads.Add((Local(l.Point), Dir(l.Force), kind));
+                Couple(l.Point, l.Torque, kind == LoadSample.KindJoint ? LoadSample.KindJointTorque : kind);
             }
 
             return ls;
-        }
-
-        /// <summary>
-        /// [fem-yukler] Where a welded, glued or screwed joint passes its load to <paramref name="body"/> (its own frame): the
-        /// joint's anchor when it lies where the two parts meet, else the middle of that place. A fixed joint holds the same
-        /// wherever its anchor is, so one made without an anchor has it anywhere, and its load entered the part there.
-        /// </summary>
-        private static Vec3 Meeting(SceneBody body, SceneBody other, Vec3 anchor)
-        {
-            if (!(body.EffectiveShape is { } own) || !(other.EffectiveShape is { } its)) return anchor;
-            var a = own.WorldBounds(Vec3.Zero, Quat.Identity);
-            var b = its.WorldBounds(body.Orientation.InverseRotate(other.Position - body.Position), (body.Orientation.Conjugate * other.Orientation).Normalized());
-            if (a.IsEmpty || b.IsEmpty) return anchor;
-            Vec3 lo = Vec3.Max(a.Min, b.Min), hi = Vec3.Min(a.Max, b.Max), min = Vec3.Min(lo, hi), max = Vec3.Max(lo, hi);   // apart along an axis: the gap between them
-            double room = 0.02 * a.Size.Length;
-            bool there = anchor.X > min.X - room && anchor.Y > min.Y - room && anchor.Z > min.Z - room && anchor.X < max.X + room && anchor.Y < max.Y + room && anchor.Z < max.Z + room;
-            return there ? anchor : (min + max) * 0.5;
         }
     }
 }
