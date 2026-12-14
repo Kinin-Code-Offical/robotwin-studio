@@ -19,9 +19,21 @@ namespace RobotWin.Studio.World
         private IReadOnlyList<Vec3>? _reachSource;
         private GeometryModel3D? _reachModel;
         private (double Z, Action<Vec3> Done)? _pointPick;
+        private (string Id, Action<Vec3> Done, Action Left)? _surfacePick;   // [yuk-formul]
 
         /// <summary>True while the next left click picks a point (see <see cref="PickPoint"/>).</summary>
         public bool PickingPoint => _pointPick != null;
+
+        /// <summary>True while a click picks a place on a part (see <see cref="PickSurface"/>).</summary>
+        public bool PickingSurface => _surfacePick != null;
+
+        /// <summary>The next left click on a part gives the place on it, in the part's own frame; Esc or <see cref="CancelPointPick"/> leaves it, told to <paramref name="left"/>.</summary>
+        public void PickSurface(string id, Action<Vec3> done, Action left)
+        {
+            CancelPointPick();
+            _surfacePick = (id, done, left);
+            Cursor = Cursors.Cross;
+        }
 
         /// <summary>The next left click in the view gives the point on the plane z = <paramref name="planeZ"/> under it.</summary>
         public void PickPoint(double planeZ, Action<Vec3> done)
@@ -33,12 +45,44 @@ namespace RobotWin.Studio.World
         public void CancelPointPick()
         {
             _pointPick = null;
+            _surfacePick = null;
             ClearValue(CursorProperty);
+        }
+
+        private bool SurfacePickDown(Point p)
+        {
+            if (_surfacePick is not { } pick) return false;
+            if (SurfaceAt(p) is not { } on || on.Id != pick.Id || !_items.TryGetValue(pick.Id, out var it)) return true;   // beside the part: still picking
+            var m = it.Current;
+            CancelPointPick();
+            if (m.HasInverse)
+            {
+                m.Invert();
+                var at = m.Transform(on.Point);
+                pick.Done(new Vec3(Math.Round(at.X, 5), Math.Round(at.Y, 5), Math.Round(at.Z, 5)));
+            }
+
+            return true;
+        }
+
+        /// <summary>Esc while a place is picked: nothing is.</summary>
+        internal bool LeaveSurfacePick()
+        {
+            if (_surfacePick is not { } pick) return false;
+            CancelPointPick();
+            pick.Left();
+            return true;
         }
 
         /// <summary>A pending point pick takes the click (true when it did).</summary>
         private bool PointPickDown(MouseButtonEventArgs e, Point p)
         {
+            if (e.ChangedButton == MouseButton.Left && !Keyboard.Modifiers.HasFlag(ModifierKeys.Alt) && SurfacePickDown(p))
+            {
+                e.Handled = true;
+                return true;
+            }
+
             if (_pointPick is not { } pick || e.ChangedButton != MouseButton.Left) return false;
             var hit = OnPlane(p, pick.Z);
             CancelPointPick();

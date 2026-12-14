@@ -28,7 +28,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private static readonly string[] LoadFields =
         {
-            "id", "target", "kind", "vector", "frame", "at", "start", "duration", "rise", "fall", "shape", "frequency_hz", "repeat", "every", "limit", "whole", "enabled", "name", "when"
+            "id", "target", "kind", "vector", "frame", "at", "start", "duration", "rise", "fall", "shape", "frequency_hz", "repeat", "every", "limit", "whole", "enabled", "name", "when", "size"
         };
 
         private static readonly (string Name, LoadEvent Event)[] LoadEvents =
@@ -38,11 +38,12 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddLoadMethods()
         {
-            const string fields = "vector?[x,y,z], frame?: world|part=world, at?[x,y,z] m in the part's frame (force, impulse; none: its centre of mass), start? s (add: now), "
+            const string fields = "vector?[x,y,z], each a number or a function (\"5*sin(2*pi*t)\") of t (s since it started), T (its duration), time (the run's), x y z (its place, m), vx vy vz (that place's speed), "
+                + "size?: a function of the same: the vector's length over time, its direction kept; null: the vector's own; frame?: world|part=world, at?[x,y,z] m in the part's frame (force, impulse; none: its centre of mass), start? s (add: now), "
                 + "duration? s, rise? s, fall? s, shape?: constant|half_sine|sine|square|triangle, frequency_hz?, repeat?, every? s, limit? (N or N·m: the most a held speed pushes), whole?: bool (everything joined to the part), enabled?=true, name?, "
                 + "when?: {event: contact|enter|exit|above|below|break, of?: part (contact, break: none is the target, a break also takes a joint; enter, exit: none is any part), with?: part|\"world\" (contact: none is anything), "
                 + "zone? (enter, exit: a trigger zone), node? (above, below: \"object:pin\" or a net), level?=0 V (contact: least force N), again?=false}: start is counted from this event (add: 0); null: from the run's start";
-            Add("load.list", "→ [load: the fields of load.add, unit, now?{level, force, torque, point}] — the world's timed loads", p =>
+            Add("load.list", "→ [load: the fields of load.add, unit, now?{level, value (in its unit), force, torque, point}] — the world's timed loads", p =>
             {
                 var w = WorldOnly("load.list");
                 return new JsonArray((w.World.Loads ?? new List<TimedLoad>()).Select(l => LoadJson(w, l)).ToArray());
@@ -54,7 +55,8 @@ namespace RobotTwin.CoreSim.Automation
                 ApiException.OnlyFields(p!, "load.add", LoadFields.Where(f => f != "id").ToArray());
                 if ((w.World.Loads?.Count ?? 0) >= 10_000) throw ApiException.BadParam("target", "the world has 10000 loads already");
                 var l = new TimedLoad { Id = w.World.NextId("L"), Target = ObjectId(J.ReqStr(p, "target")), Kind = LoadKind(J.ReqStr(p, "kind")), Start = R.Time };
-                l.Vector = J.Vec(p, "vector", 1e9) ?? throw ApiException.BadParam("vector", "expected [x, y, z]");
+                if (p!["vector"] == null) throw ApiException.BadParam("vector", "expected [x, y, z]");
+                ReadVector(p!, l);
                 if (p!["when"] != null) l.Start = 0;
                 ReadWhen(w, p!, l);
                 ReadLoad(p!, l);
@@ -70,7 +72,7 @@ namespace RobotTwin.CoreSim.Automation
                 var l = old.Clone();
                 if (J.Str(p, "target") is { } target) l.Target = ObjectId(target);
                 if (J.Str(p, "kind") is { } kind) l.Kind = LoadKind(kind);
-                if (J.Vec(p, "vector", 1e9) is { } v) l.Vector = v;
+                ReadVector(p!, l);
                 ReadWhen(w, p!, l);
                 ReadLoad(p!, l);
                 w.World.Loads![w.World.Loads.IndexOf(old)] = l;
@@ -139,6 +141,35 @@ namespace RobotTwin.CoreSim.Automation
             foreach (var (n, k) in LoadKinds)
                 if (string.Equals(n, name, StringComparison.OrdinalIgnoreCase)) return k;
             throw ApiException.BadParam("kind", "one of " + string.Join(" | ", LoadKinds.Select(k => k.Name)));
+        }
+
+        /// <summary>[yuk-formul] The load's vector and size as given: numbers, or functions of the time.</summary>
+        private static void ReadVector(JsonObject p, TimedLoad l)
+        {
+            if (p["vector"] != null)
+            {
+                if (p["vector"] is not JsonArray { Count: 3 } a) throw ApiException.BadParam("vector", "expected [x, y, z], each a number or a function of t");
+                (l.X, l.XOf) = Part(a[0]);
+                (l.Y, l.YOf) = Part(a[1]);
+                (l.Z, l.ZOf) = Part(a[2]);
+            }
+
+            if (p.ContainsKey("size")) l.Size = p["size"] == null ? null : Function("size", J.Str(p, "size")!);
+
+            (double, string?) Part(JsonNode? n)
+            {
+                if (n is JsonValue v && v.TryGetValue(out string? text))
+                    return double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double number) && Math.Abs(number) <= 1e9
+                        ? (number, null) : (0, Function("vector", text!));
+                var one = J.Vec(new JsonObject { ["vector"] = new JsonArray(n?.DeepClone(), 0, 0) }, "vector", 1e9)!.Value;
+                return (one.X, null);
+            }
+
+            static string Function(string name, string text)
+            {
+                text = TimedLoad.CleanFunction(text);
+                return TimedLoad.FunctionProblem(text) is { } wrong ? throw ApiException.BadParam(name, wrong.English) : text;
+            }
         }
 
         /// <summary>The optional fields given, into the load; refused with the reason when it cannot run so.</summary>
@@ -225,15 +256,16 @@ namespace RobotTwin.CoreSim.Automation
             var r = new JsonObject
             {
                 ["id"] = l.Id, ["target"] = l.Target, ["target_name"] = w.World.Find(l.Target)?.Name, ["kind"] = LoadKinds.First(k => k.Kind == l.Kind).Name,
-                ["vector"] = J.V(l.Vector), ["unit"] = TimedLoad.UnitOf(l.Kind), ["frame"] = l.Local ? "part" : "world", ["at"] = l.Point is { } at ? J.V(at) : null,
+                ["vector"] = new JsonArray(Part(l.XOf, l.X), Part(l.YOf, l.Y), Part(l.ZOf, l.Z)), ["size"] = l.Size, ["unit"] = TimedLoad.UnitOf(l.Kind), ["frame"] = l.Local ? "part" : "world", ["at"] = l.Point is { } at ? J.V(at) : null,
                 ["start"] = J.N(l.Start), ["duration"] = J.N(l.Duration), ["rise"] = J.N(l.Rise), ["fall"] = J.N(l.Fall),
                 ["shape"] = LoadShapes.First(s => s.Shape == l.Shape).Name, ["frequency_hz"] = J.N(l.Frequency), ["repeat"] = l.Times, ["every"] = J.N(l.Every),
                 ["limit"] = l.Limit is { } most ? J.N(most) : null, ["whole"] = l.Whole, ["enabled"] = !l.Off, ["name"] = l.Name,
             };
+            static JsonNode? Part(string? function, double number) => function != null ? JsonValue.Create(function) : J.N(number);
             if (WhenJson(w, l) is { } waits) r["when"] = waits;   // [yuk-tetik]
             if (l.Track != null) r["track"] = new JsonObject { ["every"] = J.N(l.TrackEvery), ["samples"] = l.Track.Length / 3 };   // [elle-cekme] a recorded pull
             if (w.Physics?.TimedLoadNow(l.Id) is { } now)
-                r["now"] = new JsonObject { ["level"] = J.N(now.Level), ["force"] = J.V(now.Force), ["torque"] = J.V(now.Torque), ["point"] = J.V(now.Point) };
+                r["now"] = new JsonObject { ["level"] = J.N(now.Level), ["value"] = J.V(w.Physics.TimedLoadValue(l.Id) ?? default), ["force"] = J.V(now.Force), ["torque"] = J.V(now.Torque), ["point"] = J.V(now.Point) };
             return r;
         }
     }

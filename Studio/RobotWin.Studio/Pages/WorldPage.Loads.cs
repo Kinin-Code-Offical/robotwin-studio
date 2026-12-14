@@ -180,8 +180,17 @@ namespace RobotWin.Studio.Pages
             Add(Caption(Shell.Lang.T(kind.Name) + " · " + (world.Find(load.Target) is { } on ? Shell.Lang.T(on.Name) : "?"), 0));
             if (load.Problem() is { } wrong) Add(Note(Shell.Lang.T(wrong.Turkish)));
             Add(Switch("Açık", !load.Off, on => Set(on ? "Klip açıldı" : "Klip kapatıldı", l => l.Off = !on)));
-            if (load.Track == null) Add(Vector3Row($"X · Y · Z ({unit})", load.X, load.Y, load.Z, (x, y, z) => Set("Değer değişti", l => l.Vector = new Vec3(x, y, z)), "0.#####"));
-            Add(NumberField(Shell.Lang.T("Değer") + $" ({unit})", load.Vector.Length, v => Set("Değer değişti", l =>
+            bool follows = load.HasFunctions, canFollow = TimedLoad.CanFollow(load.Kind) && !load.AtOnce && load.Track == null;
+            if (canFollow || follows)
+            {
+                var by = new Segmented(new[] { ("number", Shell.Lang.T("Sabit")), ("function", Shell.Lang.T("Fonksiyon")) }, follows ? "function" : "number");
+                by.Changed += v => Set("Değer değişti", l => FollowFunctions(l, v == "function"));
+                Add(Labeled(Shell.Lang.T("Değer"), by));
+            }
+
+            if (follows) FunctionFields(load, unit, Add, Set);
+            if (load.Track == null && !follows) Add(Vector3Row($"X · Y · Z ({unit})", load.X, load.Y, load.Z, (x, y, z) => Set("Değer değişti", l => l.Vector = new Vec3(x, y, z)), "0.#####"));
+            if (!follows) Add(NumberField(Shell.Lang.T("Değer") + $" ({unit})", load.Vector.Length, v => Set("Değer değişti", l =>
             {
                 double n = l.Vector.Length;
                 l.Vector = n > 1e-12 ? l.Vector * (v / n) : new Vec3(v, 0, 0);
@@ -189,6 +198,33 @@ namespace RobotWin.Studio.Pages
             var frame = new Segmented(new[] { ("world", Shell.Lang.T("Dünya")), ("part", Shell.Lang.T("Parça")) }, load.Local ? "part" : "world");
             frame.Changed += v => Set("Eksenler değişti", l => l.Local = v == "part");
             if (load.Track == null) Add(Labeled(Shell.Lang.T("Eksenler"), frame));   // (a recorded pull goes the world's ways it went)
+            Add(Caption("Etki yeri"));
+            if (load.Kind is TimedLoadKind.Force or TimedLoadKind.Impulse && !load.Whole)
+            {
+                Add(Switch("Ağırlık merkezinde", load.At == null, on => Set("Etki noktası değişti", l =>
+                {
+                    var b = Scene.LocalBounds(l.Target);
+                    l.Point = on ? (Vec3?)null : b.IsEmpty ? Vec3.Zero : new Vec3(b.X + b.SizeX / 2, b.Y + b.SizeY / 2, b.Z + b.SizeZ / 2);
+                })));
+                Add(Action(Scene.PickingSurface ? "Yüzeye tıklayın" : "Yüzeyden seç", () =>
+                {
+                    if (Scene.PickingSurface) Scene.CancelPointPick();
+                    else Scene.PickSurface(load.Target, at => Set("Etki noktası değişti", l => l.Point = at), () => BuildInspector());
+                    BuildInspector();
+                }));
+                if (load.Point is { } at)
+                    Add(Vector3Row("Etki noktası (mm) X · Y · Z", at.X * 1000, at.Y * 1000, at.Z * 1000, (x, y, z) => Set("Etki noktası değişti", l => l.Point = new Vec3(x, y, z) / 1000), "0.###"));
+            }
+
+            if (load.IsSpeed && !load.AtOnce)
+            {
+                Add(Switch("Gücü sınırlı", load.Limit != null, on => Set("Sınır değişti", l => l.Limit = on ? 10 : (double?)null)));
+                if (load.Limit is { } most) Add(NumberField(load.Turns ? "En çok tork (N·m)" : "En çok kuvvet (N)", most, v => Set("Sınır değişti", l => l.Limit = v), 1e-9, 1e12, "0.#####"));
+            }
+
+            if (load.Kind is not (TimedLoadKind.Torque or TimedLoadKind.Twist))
+                Add(Switch("Bağlı her şeye", load.Whole, on => Set("Etki değişti", l => l.Whole = on)));
+
             Add(Caption("Zaman"));
             WhenFields(world, load, Add, Set);
             Add(NumberField(load.When == null ? "Başlangıç (s)" : "Gecikme (s)", load.Start, v => Set("Klip taşındı", l => l.Start = v), 0, 1e9, "0.######"));
@@ -220,26 +256,6 @@ namespace RobotWin.Studio.Pages
                 if (l.Repeat > 1 && !(l.Every > 0)) l.Every = Math.Max(0.1, 2 * l.Duration);
             }), 1, 1e6, "0"));
             if (load.Times > 1) Add(NumberField("Aralık (s)", load.Every, v => Set("Klip tekrarlanıyor", l => l.Every = Math.Max(v, l.Duration)), Math.Max(1e-6, load.Duration), 1e9, "0.######"));
-            Add(Caption("Etki yeri"));
-            if (load.Kind is TimedLoadKind.Force or TimedLoadKind.Impulse && !load.Whole)
-            {
-                Add(Switch("Ağırlık merkezinde", load.At == null, on => Set("Etki noktası değişti", l =>
-                {
-                    var b = Scene.LocalBounds(l.Target);
-                    l.Point = on ? (Vec3?)null : b.IsEmpty ? Vec3.Zero : new Vec3(b.X + b.SizeX / 2, b.Y + b.SizeY / 2, b.Z + b.SizeZ / 2);
-                })));
-                if (load.Point is { } at)
-                    Add(Vector3Row("Etki noktası (mm) X · Y · Z", at.X * 1000, at.Y * 1000, at.Z * 1000, (x, y, z) => Set("Etki noktası değişti", l => l.Point = new Vec3(x, y, z) / 1000), "0.###"));
-            }
-
-            if (load.IsSpeed && !load.AtOnce)
-            {
-                Add(Switch("Gücü sınırlı", load.Limit != null, on => Set("Sınır değişti", l => l.Limit = on ? 10 : (double?)null)));
-                if (load.Limit is { } most) Add(NumberField(load.Turns ? "En çok tork (N·m)" : "En çok kuvvet (N)", most, v => Set("Sınır değişti", l => l.Limit = v), 1e-9, 1e12, "0.#####"));
-            }
-
-            if (load.Kind is not (TimedLoadKind.Torque or TimedLoadKind.Twist))
-                Add(Switch("Bağlı her şeye", load.Whole, on => Set("Etki değişti", l => l.Whole = on)));
             Add(Action("Çoğalt (Ctrl+D)", () => _loads!.Duplicate()));
             Add(Action("Sil (Del)", () => _loads!.Delete()));
             return true;
@@ -397,6 +413,18 @@ namespace RobotWin.Studio.Pages
             Scene.FrameAll();
             UpdateLayout();
             var lines = new List<string>();
+            if (Environment.GetEnvironmentVariable("ROBOTWIN_LOAD_FUNCTION") == "1")
+            {
+                // (a picture of clips that follow functions, and the card of one)
+                var f = World.Loads!;
+                (f[0].Size, f[0].XOf, f[0].YOf) = ("5*exp(-t)", "cos(2*pi*t)", "sin(2*pi*t)");
+                (f[2].Start, f[2].Size) = (3.2, "0.5*sin(2*pi*2*t)");
+                (f[3].Size, f[3].Duration) = ("if(t < 1, 5*t, 5)", 2.5);
+                PickLoad(f[0].Id);
+                ShowLoads();
+                return "functions";
+            }
+
             if (Environment.GetEnvironmentVariable("ROBOTWIN_LOAD_WAITS") is { Length: > 0 } waits && Enum.TryParse(waits, out LoadEvent on))
             {
                 // (a picture of a clip that waits, and its card)

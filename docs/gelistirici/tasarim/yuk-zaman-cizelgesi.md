@@ -100,6 +100,22 @@ zamanları olaydan sayılır; `Start` gecikmedir.
 Ölçütler: 0,5 m'den düşen kutunun yere değişi √(2h/g) ile üç adım içinde; 15 N eşiği, ağırlık ve itmenin toplamı 15 N olunca; 2 m/s ile
 zıplatılan kutunun iki dokunuşu arası 2v/g; sinüs kaynağında 2,5 V geçişi, gerilimin kendisinin geçtiği adımda; kırılmanın adımı.
 
+## Fonksiyon izleyen yükler
+
+Yükün büyüklüğü (`Size`) ve vektörünün her bileşeni (`XOf`, `YOf`, `ZOf`) dünyanın ifade diliyle (`Sdk/Expressions`) yazılabilir
+(`Sandbox/TimedLoad.Formulas.cs`, `Sandbox/WorldPhysics.LoadFunctions.cs`). Değer = büyüklük · birim(x, y, z); büyüklük yoksa vektörün
+kendisidir. Biçim, yumuşak giriş ve çıkış bununla çarpılır.
+
+* Bir adımda fonksiyonun **ortalaması** verilir: Gauss'un beş noktası; sıçrayabilen fonksiyonda (`if`, `square`, `pulse` …) adımın her
+  sekizde birinde. Parçanın yeri ve hızı adımın başındakilerdir.
+* Bileşenleri fonksiyon olan hız, sıfırdan farklı her bileşende ayrı tutulur; yolu bileşen bileşen geri alınır.
+* Değeri olmayan (0'a bölme, eksinin kökü) anda yük hiçbir şey vermez.
+* Klip bölününce ikinci yarıda `t`, `(t + bölünen an)` olur, `T` bütünün süresinde kalır.
+* Parçanın yerini ya da hızını okuyan fonksiyonun eğrisi önceden bilinemez, klip düz dolar.
+
+Ölçütler: 5·sin(2πt) yarım dalgada 5/π N·s (10⁻⁶); yönü dönen, büyüklüğü artan kuvvet sayısal integralle (10⁻⁵); cos ve sin hızıyla
+300 mm yarıçaplı daire 0,2 mm içinde, tutulmayan yönde serbest düşme; −80·x ile 2 kg'nin periyodu 2π√(m/k), %0,2.
+
 ## Sonraki aşama
 
-Tablo ve ifade biçimleri, ortam izleri (rüzgâr, yerçekimi), eklem yükleri.
+Tablo biçimi (dosyadan zaman serisi), ortam izleri (rüzgâr, yerçekimi), eklem yükleri.

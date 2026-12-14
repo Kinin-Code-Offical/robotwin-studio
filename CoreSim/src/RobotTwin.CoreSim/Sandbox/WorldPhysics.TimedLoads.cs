@@ -34,6 +34,9 @@ namespace RobotTwin.CoreSim.Sandbox
             public double Path;                      // how far a held speed should have gone
             public Vec3 Force, Torque, Point;        // in the last step
             public double Level;                     // its mean over the last step, of its full value
+            public Vec3 Value;                       // that mean itself, in its unit (world axes)
+            public readonly double[] Ways = new double[3];   // [yuk-formul] how far each held part of a speed should have gone
+            public readonly List<int> HoldPart = new List<int>();   // and which part each hold keeps
             public SceneBody? Piece;                 // [canli-kirilma] the piece of a broken part its point is on, where on it, and how the part lies to it
             public Vec3 PieceAt;
             public Quat PieceTurn;
@@ -49,6 +52,14 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             foreach (var r in _timedLoads)
                 if (r.On && string.Equals(r.Load.Id, id, StringComparison.OrdinalIgnoreCase)) return (r.Force, r.Torque, r.Point, r.Level);
+            return null;
+        }
+
+        /// <summary>[yuk-formul] A timed load's value now, in its unit: the step's mean, world axes; null when it is not on.</summary>
+        public Vec3? TimedLoadValue(string id)
+        {
+            foreach (var r in _timedLoads)
+                if (r.On && string.Equals(r.Load.Id, id, StringComparison.OrdinalIgnoreCase)) return r.Value;
             return null;
         }
 
@@ -121,7 +132,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 r.Point = r.Piece is { } on1 ? on1.Position + on1.Orientation.Rotate(r.PieceAt)
                     : r.Load.Point is { } at ? pose.Position + pose.Orientation.Rotate(at) : MiddleOf(r.Bodies.SelectMany(g => g));
                 var vector = r.Load.Local ? pose.Orientation.Rotate(r.Load.Vector) : r.Load.Vector;
-                if (r.Load.IsSpeed) GiveSpeed(r, vector, t0 - since, t1 - since);
+                if (r.Load.HasFunctions) Follow(r, pose.Orientation, t0 - since, t1 - since);   // [yuk-formul] Sandbox/WorldPhysics.LoadFunctions.cs
+                else if (r.Load.IsSpeed) GiveSpeed(r, vector, t0 - since, t1 - since);
                 else Push(r, vector, t0 - since, t1 - since);
                 if (r.Level == 0 && !r.Load.IsSpeed) continue;
                 foreach (var group in r.Bodies)
@@ -151,6 +163,14 @@ namespace RobotTwin.CoreSim.Sandbox
                 r.Level = vector.Length > 0 ? value.Length / vector.Length : 0;
             }
 
+            Apply(r, value);
+        }
+
+        /// <summary>A push or a twist on the part over the step.</summary>
+        private void Apply(RunningLoad r, Vec3 value)
+        {
+            var l = r.Load;
+            r.Value = value;
             if (value.LengthSquared == 0) return;
             if (l.Turns)
             {
@@ -226,6 +246,7 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             r.Level = full;
+            r.Value = vector * full;
             if (r.Item!.Body is { IsStatic: true, IsKinematic: true } moved)
             {
                 // a kinematic part goes as it is told, whatever it meets
@@ -235,7 +256,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 return;
             }
 
-            if (r.Holds.Count == 0) MakeHolds(r, vector);
+            if (r.Holds.Count == 0) MakeHolds(r, l.AtOnce || vector.LengthSquared == 0 ? new[] { Vec3.UnitX, Vec3.UnitY, Vec3.UnitZ } : new[] { vector });
             bool one = !l.AtOnce && size > 0, throws = l.AtOnce && l.Whole && l.Kind == TimedLoadKind.Spin;
             Vec3 middle = Vec3.Zero, drift = Vec3.Zero;
             if (throws)
@@ -268,11 +289,10 @@ namespace RobotTwin.CoreSim.Sandbox
             if (one) r.Path += size * full * Step;
         }
 
-        private void MakeHolds(RunningLoad r, Vec3 vector)
+        private void MakeHolds(RunningLoad r, Vec3[] axes)
         {
             var l = r.Load;
             bool turns = l.Kind == TimedLoadKind.Spin;
-            var axes = l.AtOnce || vector.LengthSquared == 0 ? new[] { Vec3.UnitX, Vec3.UnitY, Vec3.UnitZ } : new[] { vector };
             // a turning held for a while is the part's own: what is joined to it follows through its joints
             var groups = turns && !l.AtOnce ? r.Bodies.Where(g => g.Contains(r.Item!.Body)).ToList() : r.Bodies;
             double total = groups.Sum(g => g.Sum(b => b.Mass));
@@ -281,16 +301,18 @@ namespace RobotTwin.CoreSim.Sandbox
                 var b = g.Contains(r.Item!.Body) ? r.Item.Body : g[0];
                 var local = b.Orientation.InverseRotate(MiddleOf(g) - b.Position);
                 double? share = l.Limit is { } limit && total > 0 ? limit * g.Sum(x => x.Mass) / total : (double?)null;
-                foreach (var axis in axes)
+                for (int k = 0; k < axes.Length; k++)
                 {
-                    if (turns) Add(new SceneHold(b, axis, true) { Limit = share });
-                    if (!turns || (l.AtOnce && l.Whole)) Add(new SceneHold(b, axis, false) { Local = local, Limit = turns ? null : share });
+                    var axis = axes[k];
+                    if (turns) Add(new SceneHold(b, axis, true) { Limit = share }, k);
+                    if (!turns || (l.AtOnce && l.Whole)) Add(new SceneHold(b, axis, false) { Local = local, Limit = turns ? null : share }, k);
                 }
             }
 
-            void Add(SceneHold h)
+            void Add(SceneHold h, int part)
             {
                 r.Holds.Add(h);
+                r.HoldPart.Add(part);
                 Scene.Holds.Add(h);
             }
         }
@@ -422,6 +444,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (!r.On || !r.Bodies.Any(g => g.Contains(body))) continue;
                 foreach (var h in r.Holds) Scene.Holds.Remove(h);
                 r.Holds.Clear();
+                r.HoldPart.Clear();
                 r.Parted = true;
             }
         }
@@ -430,8 +453,9 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             foreach (var h in r.Holds) Scene.Holds.Remove(h);
             r.Holds.Clear();
+            r.HoldPart.Clear();
             r.On = false;
-            r.Force = r.Torque = Vec3.Zero;
+            r.Force = r.Torque = r.Value = Vec3.Zero;
             r.Level = 0;
         }
 

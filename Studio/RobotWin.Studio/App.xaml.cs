@@ -770,6 +770,9 @@ namespace RobotWin.Studio
             // --bench-filter id1,id2: only these templates (quick A/B runs between versions).
             var only = Environment.GetCommandLineArgs().SkipWhile(a => a != "--bench-filter").Skip(1).FirstOrDefault()?.Split(',');
             var templates = Examples.WorldTemplates.All.Where(t => only == null || only.Contains(t.Id)).ToList();
+            // --bench-world a.rwworld,b.rwworld: these worlds in place of the templates
+            if (Environment.GetCommandLineArgs().SkipWhile(a => a != "--bench-world").Skip(1).FirstOrDefault()?.Split(',') is { } files)
+                templates = files.Select(f => new Examples.WorldTemplate(Path.GetFileNameWithoutExtension(f), string.Empty, string.Empty, () => RobotTwin.CoreSim.Sandbox.WorldDocument.Load(f))).ToList();
             // [bigscene] --bench-copies N: each template N times over in one world (its objects, joints and cables pasted in a
             // grid), for the large-scene numbers: many parts, hundreds of cables, several boards with their own code
             int copies = int.TryParse(Environment.GetCommandLineArgs().SkipWhile(a => a != "--bench-copies").Skip(1).FirstOrDefault(), out int cp) ? Math.Max(1, cp) : 1;
@@ -834,6 +837,7 @@ namespace RobotWin.Studio
                         if (copies > 1) log.AppendLine($"{templates[index].Id,-14} sahne      {built.Objects.Count} nesne · {built.Cables.Count} kablo · {built.Joints.Count} bağlantı");
                         window.NewWorld(built);
                         window.Navigate("world");
+                        window.DockForBench();   // [yuk-formul] ROBOTWIN_DOCK=loads: with the timeline open
                         if (Environment.GetEnvironmentVariable("ROBOTWIN_BENCH_STUDIO") == "1") window.StudioForBench(true);
                         if (Environment.GetEnvironmentVariable("ROBOTWIN_BENCH_TERRAIN") == "1") window.TerrainForBench();
                         Write($"{templates[index].Id,-14} durgun ölçülüyor…");

@@ -52,7 +52,7 @@ namespace RobotTwin.CoreSim.Sandbox
     /// the world's timeline. The world file, the API and the editor hold the same one; every value is in SI units. The physics
     /// is in Sandbox/WorldPhysics.TimedLoads.cs.
     /// </summary>
-    public sealed class TimedLoad
+    public sealed partial class TimedLoad
     {
         public string Id { get; set; } = string.Empty;
 
@@ -186,6 +186,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var c = (TimedLoad)MemberwiseClone();
             c.At = At == null ? null : (double[])At.Clone();
             c.When = When?.Clone();
+            c._compiled = null;   // [yuk-formul] read on another thread: its functions are its own
             return c;
         }
 
@@ -194,7 +195,7 @@ namespace RobotTwin.CoreSim.Sandbox
             Id == o.Id && Target == o.Target && Kind == o.Kind && X == o.X && Y == o.Y && Z == o.Z && Local == o.Local && Start == o.Start && Duration == o.Duration &&
             Rise == o.Rise && Fall == o.Fall && Shape == o.Shape && Frequency == o.Frequency && Repeat == o.Repeat && Every == o.Every && Limit == o.Limit &&
             Whole == o.Whole && Off == o.Off && TrackEvery == o.TrackEvery && SameTrack(Track, o.Track) && Nullable.Equals(Point, o.Point) &&
-            LoadTrigger.Same(When, o.When);
+            LoadTrigger.Same(When, o.When) && Size == o.Size && XOf == o.XOf && YOf == o.YOf && ZOf == o.ZOf;
 
         private static bool SameTrack(double[]? a, double[]? b) => ReferenceEquals(a, b) || a != null && b != null && a.AsSpan().SequenceEqual(b);
 
@@ -214,6 +215,7 @@ namespace RobotTwin.CoreSim.Sandbox
             if (wave && Frequency > 10_000) return ("sıklığı 10 kHz'in üstünde", "its frequency is above 10 kHz");
             if (Limit is <= 0) return ("sınırı 0'dan büyük olmalı", "its limit must be above 0");
             if (When?.Problem() is { } waits) return waits;
+            if (FunctionsProblem() is { } function) return function;   // [yuk-formul] Sandbox/TimedLoad.Formulas.cs
             if (Track != null)
             {
                 if (Kind != TimedLoadKind.Force) return ("kayıtlı itiş yalnız kuvvet olur", "a recorded push is a force");
@@ -348,6 +350,6 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>Its value now (in its unit, with its sign): what the timeline and the graphs draw. A load given at once reads 0.</summary>
-        public double ValueAt(double time) => !AtOnce && On(time, time + 1e-6) is { } s ? ShapeAt(time - s) * Vector.Length : 0;
+        public double ValueAt(double time) => !AtOnce && On(time, time + 1e-6) is { } s ? SignedAt(time - s) : 0;
     }
 }

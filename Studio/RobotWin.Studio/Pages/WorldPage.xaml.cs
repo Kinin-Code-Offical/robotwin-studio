@@ -497,6 +497,16 @@ namespace RobotWin.Studio.Pages
             if (row != null && up is ScrollViewer sv) sv.ScrollToVerticalOffset(row.TransformToAncestor(Inspector).Transform(new Point(0, 0)).Y);
         }
 
+        /// <summary>[yuk-cizelgesi] ROBOTWIN_DOCK=loads[:clip]: the timeline in view, that clip picked.</summary>
+        internal void ShowAskedLoads()
+        {
+            if (Environment.GetEnvironmentVariable("ROBOTWIN_DOCK") is not { } wanted || !wanted.StartsWith("loads", StringComparison.Ordinal) || _dockLoads == null) return;
+            RevealDock("loads", _dockLoads);
+            DockRow.Height = new GridLength(270);
+            ShowLoads();
+            if (wanted.Contains(':')) PickLoad(wanted.Substring(wanted.IndexOf(':') + 1));
+        }
+
         public void PrepareSavedWorldSnapshot(string? select, string? simulate)
         {
             OnShown();
@@ -524,14 +534,7 @@ namespace RobotWin.Studio.Pages
                 foreach (var refresh in _hmiRefresh) refresh();
             }
 
-            // [yuk-cizelgesi] ROBOTWIN_DOCK=loads[:clip]: the timeline in view, that clip picked.
-            if (Environment.GetEnvironmentVariable("ROBOTWIN_DOCK") is { } wanted && wanted.StartsWith("loads", StringComparison.Ordinal) && _dockLoads != null)
-            {
-                RevealDock("loads", _dockLoads);
-                DockRow.Height = new GridLength(270);
-                ShowLoads();
-                if (wanted.Contains(':')) PickLoad(wanted.Substring(wanted.IndexOf(':') + 1));
-            }
+            ShowAskedLoads();
 
             // [plc] ROBOTWIN_LADDER=1: the selected ladder PLC's editor, live, is the picture.
             if (Environment.GetEnvironmentVariable("ROBOTWIN_LADDER") == "1" && select != null && World?.Objects.FirstOrDefault(o => o.Name == select) is { } plc)

@@ -1158,6 +1158,33 @@ Alt paneldeki **Zaman çizelgesi** sekmesi parçalara zamanında kuvvet, tork, d
 | F · Home | Hepsini sığdır · başa dön |
 | Ctrl+tekerlek · Shift+tekerlek · orta tuş | Yakınlaştır · kaydır · sürükleyerek kaydır |
 
+### Etki yeri
+
+Kuvvet ve darbe yükü ağırlık merkezine etki eder. Başka bir yerden uygulamak için **Özellikler → Etki yeri**'nde:
+
+- **Yüzeyden seç**'e basın, 3B görünümde parçanın üstünde bir yere tıklayın. Esc vazgeçer.
+- Ya da **Ağırlık merkezinde**'yi kapatıp noktayı parçanın kendi eksenlerinde, mm olarak yazın.
+
+Nokta parçayla gider; merkezden kaçık bir kuvvet parçayı döndürür de. Kırılan parçada nokta, üstünde olduğu parçada kalır.
+
+### Zamanla değişen klip
+
+**Değer → Fonksiyon** seçilince kuvvet, tork, hız, dönme hızı ve ivme kendi yazdığınız fonksiyonları izler. Altında eğrisi siz yazarken çizilir, klibin üstünde de o eğri durur.
+
+![Fonksiyonlu klip: Özellikler'de büyüklük 5*exp(-t), yönün X ve Y'si cos ve sin, altında üç bileşenin ve büyüklüğün eğrisi; çizelgede klipler kendi eğrileriyle](../images/world-load-function.png)
+
+| Kutu | Anlamı |
+| --- | --- |
+| **Büyüklüğü** | Yükün büyüklüğü: `5*sin(2*pi*t)`. Eksi değer yönü tersine çevirir |
+| **Yön X, Y, Z** | Yönün üç bileşeni; her biri sayı ya da fonksiyondur. X'e `cos(2*pi*t)`, Y'ye `sin(2*pi*t)` yazınca yön saniyede bir tur döner |
+
+- Büyüklük boş bırakılırsa X, Y ve Z doğrudan yükün bileşenleridir (N, m/s …).
+- **Değişkenler:** `t` yükün başlamasından beri geçen süre, `T` yükün süresi, `time` koşunun saati (s); `x`, `y`, `z` etki noktasının yeri (m); `vx`, `vy`, `vz` o noktanın hızı (m/s). `-80*x` bir yay, `-2*vx` bir sönümleyicidir.
+- **Fonksiyonlar:** `sin`, `cos`, `exp`, `sqrt`, `abs`, `min`, `max`, `if(t < 0.5, 5, 0)`, `pulse(t, başlangıç, süre)`, `square(t, periyot)`, `smoothstep`, `noise` ve ötekiler kutunun yanındaki *fx* düğmesindedir; hazır biçimler de oradadır. Açılar radyandır.
+- Klibe çift tıklayıp sayı yerine fonksiyon da yazılabilir.
+- Yumuşak giriş ve çıkış ile dalga biçimi fonksiyonla çarpılır.
+- X, Y, Z'si fonksiyon olan bir hız, yazdığınız her bileşende tutulur; 0 bırakılan yönde parça serbesttir.
+
 ### Olayla başlayan klip
 
 Klip saate göre değil, dünyada olan bir şeyle de başlayabilir. Klibi seçip **Özellikler**'de **Başlatan**'ı seçin:

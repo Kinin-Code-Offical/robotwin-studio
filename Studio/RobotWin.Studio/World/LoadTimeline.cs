@@ -916,6 +916,12 @@ namespace RobotWin.Studio.World
                     late.Start = Round(at);
                     late.Duration = Round(l.Start + l.Duration - at);
                     late.Rise = 0;
+                    if (l.HasFunctions)
+                    {
+                        late.GoOnFrom(at - l.Start, l.Duration);   // [yuk-formul] its functions go on where the first half leaves them
+                        l.GoOnFrom(0, l.Duration);
+                    }
+
                     if (l.Track != null) late.Track = l.Track.Skip(3 * Math.Min(l.Track.Length / 3 - 1, (int)Math.Round((at - l.Start) / l.TrackEvery))).ToArray();   // [elle-cekme] the rest of what was recorded
                     l.Duration = Round(at - l.Start);
                     l.Fall = 0;
@@ -1111,8 +1117,9 @@ namespace RobotWin.Studio.World
                 {
                     if (!row.Lanes[k].Contains(load)) continue;
                     var r = ClipRect(row, k, Shown(load));
-                    var box = new TextBox { Width = 92, Height = LaneHeight - 4, Text = load.Vector.Length.ToString("0.####", CultureInfo.CurrentCulture), HorizontalContentAlignment = HorizontalAlignment.Right };
-                    Canvas.SetLeft(box, Math.Max(HeaderWidth + 2, Math.Min(_plot.ActualWidth - 96, r.Left)));
+                    var box = new TextBox { Width = load.HasFunctions ? 220 : 120, Height = LaneHeight - 4, Text = load.Size ?? load.Vector.Length.ToString("0.####", CultureInfo.CurrentCulture), HorizontalContentAlignment = HorizontalAlignment.Right };
+                    string typed = box.Text;
+                    Canvas.SetLeft(box, Math.Max(HeaderWidth + 2, Math.Min(_plot.ActualWidth - box.Width - 4, r.Left)));
                     Canvas.SetTop(box, r.Top - 1);
                     _over.Children.Clear();
                     _over.Children.Add(box);
@@ -1123,11 +1130,23 @@ namespace RobotWin.Studio.World
                         done = true;
                         _over.Children.Remove(box);
                         Focus();
-                        if (!take || !NumberCheck.TryTake(box, out double v, TimedLoad.UnitOf(load.Kind), 0, 1e9)) return;
-                        string id = load.Id;
+                        if (!take || box.Text == typed) return;
+                        string id = load.Id, written = FunctionBox.Clean(box.Text);
+                        bool number = double.TryParse(written, NumberStyles.Float, CultureInfo.InvariantCulture, out _);
+                        if (!number && TimedLoad.CanFollow(load.Kind) && !load.AtOnce && load.Track == null && TimedLoad.FunctionProblem(written) == null)
+                        {
+                            Edit?.Invoke("Değer değişti", w =>
+                            {
+                                if (w.Loads?.FirstOrDefault(l => l.Id == id) is { } l) l.Size = written;   // [yuk-formul] a function of the time typed over the clip
+                            });
+                            return;
+                        }
+
+                        if (!NumberCheck.TryTake(box, out double v, TimedLoad.UnitOf(load.Kind), 0, 1e9)) return;
                         Edit?.Invoke("Değer değişti", w =>
                         {
                             if (w.Loads?.FirstOrDefault(l => l.Id == id) is not { } l) return;
+                            l.Size = l.Turning ? written : null;
                             double n = l.Vector.Length;
                             l.Vector = n > 1e-12 ? l.Vector * (v / n) : new Vec3(v, 0, 0);
                         });
@@ -1272,6 +1291,18 @@ namespace RobotWin.Studio.World
         /// <summary>"12 N", with the sign or the axis it goes along where it goes along one.</summary>
         public static string ValueText(TimedLoad l)
         {
+            if (l.HasFunctions)
+            {
+                // [yuk-formul] its functions as written: the size's along its axis, else its parts'
+                string unit = " " + TimedLoad.UnitOf(l.Kind);
+                string Part(string axis, string? f, double number) => f != null ? axis + " " + f : number != 0 ? axis + " " + number.ToString("0.###", CultureInfo.CurrentCulture) : string.Empty;
+                string parts = string.Join(" · ", new[] { Part("X", l.XOf, l.X), Part("Y", l.YOf, l.Y), Part("Z", l.ZOf, l.Z) }.Where(x => x.Length > 0));
+                if (l.Size == null) return parts + unit;
+                string along = l.Turning ? " · " + parts : l.Vector.LengthSquared > 0 ? ValueText(new TimedLoad { Kind = l.Kind, Vector = l.Vector }) is var plain && plain.LastIndexOfAny(new[] { 'X', 'Y', 'Z' }) is var k && k > 0
+                    ? (plain[k - 1] == '−' ? " −" : " ") + plain[k] : string.Empty : string.Empty;
+                return l.Size + unit + along;
+            }
+
             var v = l.Vector;
             double n = v.Length;
             string number = n.ToString(n >= 100 ? "0" : n >= 10 ? "0.#" : "0.###", CultureInfo.CurrentCulture) + " " + TimedLoad.UnitOf(l.Kind);
@@ -1478,14 +1509,24 @@ namespace RobotWin.Studio.World
             /// <summary>The clip's value over its time as a filled outline: from the bottom up, a wave's two ways either side of its middle.</summary>
             private static Geometry ShapeOf(TimedLoad l, Rect r)
             {
-                bool wave = TimedLoad.IsWave(l.Shape);
+                var (most, wave) = l.Peak();
                 double zero = wave ? r.Top + r.Height / 2 : r.Bottom, tall = wave ? r.Height / 2 : r.Height;
                 var g = new StreamGeometry();
                 using (var c = g.Open())
                 {
                     c.BeginFigure(new Point(r.Left, zero), true, true);
                     var (rise, fall) = l.Ramps();
-                    if (l.Track == null && l.Shape == TimedLoadShape.Constant)
+                    if (l.HasFunctions && (l.FollowsThePart || !(most > 0)))
+                    {
+                        c.LineTo(new Point(r.Left, r.Top), true, false);   // [yuk-formul] what it gives depends on the run: no curve of it
+                        c.LineTo(new Point(r.Right, r.Top), true, false);
+                    }
+                    else if (l.HasFunctions)
+                    {
+                        int n = (int)Math.Max(8, Math.Min(1200, r.Width));
+                        for (int i = 0; i <= n; i++) c.LineTo(new Point(r.Left + r.Width * i / n, zero - l.SignedAt(l.Duration * Math.Min(i + 1e-6, n - 1e-6) / n) / most * tall), true, false);
+                    }
+                    else if (l.Track == null && l.Shape == TimedLoadShape.Constant)
                     {
                         c.LineTo(new Point(r.Left + rise / l.Duration * r.Width, r.Top), true, false);
                         c.LineTo(new Point(r.Right - fall / l.Duration * r.Width, r.Top), true, false);

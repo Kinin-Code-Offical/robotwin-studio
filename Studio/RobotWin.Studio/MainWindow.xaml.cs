@@ -130,6 +130,8 @@ namespace RobotWin.Studio
         }
 
         /// <summary>[perf] The bench measures the Scene + Game layout (ROBOTWIN_BENCH_STUDIO=1).</summary>
+        public void DockForBench() => _world.ShowAskedLoads();
+
         public void StudioForBench(bool on) => _world.SetStudio(on);
 
         /// <summary>[perf] The bench edits the ground before the run (ROBOTWIN_BENCH_TERRAIN=1).</summary>

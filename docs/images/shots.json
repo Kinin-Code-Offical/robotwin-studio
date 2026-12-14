@@ -61,6 +61,7 @@
     "world-motor-glider": {"args": ["--page", "world", "--fault", "motor-glider:clean", "--simulate", "6", "--size", "1600x1000"], "crop": [450, 200, 1690, 1000]},
     "world-motor-glider-run": {"args": ["--page", "world", "--fault", "motor-glider:clean:follow", "--simulate", "3", "--size", "1600x1000", "--frames", "40", "--frame-interval", "100", "--frame-crop", "450,150,1240,850", "--frame-scale", "0.6"], "gif": true},
     "world-timeline": {"args": ["--page", "world", "--fault", "{images}/worlds/timeline.rwworld", "--simulate", "2.6", "--size", "1440x860"], "env": {"ROBOTWIN_DOCK": "loads:L5"}},
+    "world-load-function": {"args": ["--page", "world", "--fault", "timeline", "--size", "1440x860", "--wait", "2"], "env": {"ROBOTWIN_LOAD_FUNCTION": "1"}},
     "world-load-event": {"args": ["--page", "world", "--fault", "timeline", "--size", "1440x860", "--wait", "2"], "env": {"ROBOTWIN_LOAD_WAITS": "Contact"}},
     "world-pull": {"args": ["--page", "world", "--fault", "pull", "--size", "1440x860", "--wait", "2"], "env": {"ROBOTWIN_PULL_HELD": "1", "ROBOTWIN_DOCK": "loads"}, "crop": [340, 180, 1480, 758]},
     "world-render-steam": ["--page", "world", "--fault", "buhar-kapak:clean", "--analysis", "--render-seconds", "2", "--render-at", "1.8", "--render-accuracy", "Standard", "--render-distance", "0.75:0.18", "--wait", "170", "--size", "1600x1000"],

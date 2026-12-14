@@ -290,6 +290,8 @@ namespace RobotWin.Studio.Pages
                 case Key.M when !ctrl:   // [montaj-ortami] the ruler
                     SetTool(Scene.Tool == WorldTool.Measure ? WorldTool.Select : WorldTool.Measure);
                     break;
+                case Key.Escape when Scene.LeaveSurfacePick():   // [yuk-formul]
+                    break;
                 case Key.Escape:
                     if (_pie?.IsOpen == true)
                     {

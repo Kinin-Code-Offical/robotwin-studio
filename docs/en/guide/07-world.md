@@ -1163,6 +1163,33 @@ The **Timeline** tab of the bottom panel puts forces, torques, impulses, speeds 
 | F · Home | Fit everything · back to the start |
 | Ctrl+wheel · Shift+wheel · middle button | Zoom · scroll · pan |
 
+### Where a load acts
+
+A force or an impulse acts at the centre of mass. To apply it elsewhere, in **Properties → Applied to**:
+
+- press **Pick on the surface** and click a place on the part in the 3D view. Esc leaves it.
+- or turn **At the centre of mass** off and type the point in the part's own axes, in mm.
+
+The point goes with the part; a force away from the centre turns the part as well. When a part breaks, the point stays on the piece it is on.
+
+### A clip that changes over time
+
+With **Value → Function** a force, a torque, a speed, a turning speed or an acceleration follows functions you write. Their curve is drawn under them as you type, and the clip carries it too.
+
+![A clip that follows functions: in Properties the magnitude 5*exp(-t), the direction's X and Y as cos and sin, under them the curves of the three parts and of the magnitude; on the timeline the clips with their own curves](../../images/en/world-load-function.png)
+
+| Box | Meaning |
+| --- | --- |
+| **Magnitude** | The load's size: `5*sin(2*pi*t)`. A minus turns it round |
+| **Direction X, Y, Z** | The direction's three parts, each a number or a function. With `cos(2*pi*t)` in X and `sin(2*pi*t)` in Y the direction goes round once a second |
+
+- With the magnitude left empty, X, Y and Z are the load's own parts (N, m/s …).
+- **Variables:** `t` the time since the load started, `T` the load's duration, `time` the run's clock (s); `x`, `y`, `z` where its point is (m); `vx`, `vy`, `vz` how fast that point goes (m/s). `-80*x` is a spring, `-2*vx` a damper.
+- **Functions:** `sin`, `cos`, `exp`, `sqrt`, `abs`, `min`, `max`, `if(t < 0.5, 5, 0)`, `pulse(t, start, length)`, `square(t, period)`, `smoothstep`, `noise` and the rest are in the *fx* button beside the box, with ready shapes. Angles are in radians.
+- A double-click on the clip takes a function as well as a number.
+- The ease in and out and the waveform multiply the function.
+- A speed whose X, Y, Z are functions is held in each part you write; in a direction left at 0 the part is free.
+
 ### A clip started by an event
 
 A clip can start on something that happens in the world instead of the clock. Pick the clip and choose **Starts** in **Properties**:

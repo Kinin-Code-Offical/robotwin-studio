@@ -70,8 +70,16 @@ namespace RobotWin.Studio.World
                     var local = l.Point is { } at ? new Point3D(at.X, at.Y, at.Z) : b.IsEmpty ? new Point3D() : new Point3D(b.X + b.SizeX / 2, b.Y + b.SizeY / 2, b.Z + b.SizeZ / 2);
                     var from = now is { } n && n.Point.Length > 0 ? new Point3D(n.Point.X, n.Point.Y, n.Point.Z) : it.Current.Transform(local);
                     var way = new Vector3D(l.X, l.Y, l.Z);
-                    if (l.Local) way = it.Current.Transform(way);
-                    double level = now?.Level ?? 1;
+                    double level = now?.Level ?? 1, value = l.Vector.Length;
+                    if (l.HasFunctions)
+                    {
+                        // [yuk-formul] the way and the size its functions give now; while it waits, where they are largest
+                        var v = now != null ? physics!.TimedLoadValue(l.Id) ?? Vec3.Zero : l.LargestVector();
+                        way = new Vector3D(v.X, v.Y, v.Z);
+                        if (l.Local && now == null) way = it.Current.Transform(way);
+                        value = level > 1e-9 && now != null ? way.Length / level : way.Length;
+                    }
+                    else if (l.Local) way = it.Current.Transform(way);
                     if (level < 0) way = -way;
                     var (start, _, visible) = Project(from);
                     if (way.Length < 1e-12 || !visible) continue;
@@ -93,7 +101,7 @@ namespace RobotWin.Studio.World
                         if (!presses && ahead > thin && Project(from + way * ahead) is var (exit, _, inView) && inView) leaves = exit;
                     }
 
-                    double size = Math.Abs(level) * l.Vector.Length;
+                    double size = Math.Abs(level) * value;
                     string text = size.ToString(size >= 100 ? "0" : size >= 10 ? "0.#" : "0.##", CultureInfo.CurrentCulture) + " " + TimedLoad.UnitOf(l.Kind);
                     _loadMarks.Marks.Add((start, leaves, presses, along * (30 + 40 * Math.Min(1, Math.Abs(level))), l.Turns, LoadClipKind.Of(l).Brush, text, now != null, picked));
                 }
@@ -157,8 +165,24 @@ namespace RobotWin.Studio.World
 
         public LoadMarks() => IsHitTestVisible = false;
 
+        // drawn every frame while a load acts: the pens and the values' texts are kept (a text takes a tenth of a millisecond to lay out)
+        private readonly Dictionary<(Brush, double), Pen> _pens = new Dictionary<(Brush, double), Pen>();
+        private readonly Dictionary<string, FormattedText> _texts = new Dictionary<string, FormattedText>(StringComparer.Ordinal);
+        private Brush? _textBrush;
+        private double _textDpi;
+
+        private Pen PenOf(Brush brush, double wide)
+        {
+            if (_pens.TryGetValue((brush, wide), out var pen)) return pen;
+            if (_pens.Count > 40) _pens.Clear();   // another theme's
+            pen = new Pen(brush, wide) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Flat };
+            if (pen.CanFreeze) pen.Freeze();
+            return _pens[(brush, wide)] = pen;
+        }
+
         protected override void OnRender(DrawingContext dc)
         {
+            using var _ = Shell.Perf.Measure("yük okları");
             Brush Res(string key) => TryFindResource(key) as Brush ?? Brushes.Gray;
             double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
             if (Box is { } box) dc.DrawRoundedRectangle(null, new Pen(Res("B.Primary"), 2), box, 4, 4);
@@ -174,7 +198,7 @@ namespace RobotWin.Studio.World
             {
                 var brush = Res(m.Brush);
                 if (!m.Acts) dc.PushOpacity(0.55);
-                var pen = new Pen(brush, m.Picked ? 4 : 3) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Flat };
+                var pen = PenOf(brush, m.Picked ? 4 : 3);
                 var tip = m.From + m.Along;
                 if (m.Turns)
                 {
@@ -221,7 +245,7 @@ namespace RobotWin.Studio.World
                         }
                     }
 
-                    if (!m.Presses || m.Along.Length <= 4) dc.DrawEllipse(brush, new Pen(Res("B.Raised"), 1), m.From, 4, 4);
+                    if (!m.Presses || m.Along.Length <= 4) dc.DrawEllipse(brush, PenOf(Res("B.Raised"), 1), m.From, 4, 4);
                 }
 
                 if (!m.Acts) dc.Pop();   // (the arrow pales while it waits, its value stays readable)
@@ -233,7 +257,15 @@ namespace RobotWin.Studio.World
         private void Value(DrawingContext dc, string value, Point at, double dpi)
         {
             Brush Res(string key) => TryFindResource(key) as Brush ?? Brushes.Gray;
-            var text = new FormattedText(value, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 12, Res("B.Text"), dpi);
+            var ink = Res("B.Text");
+            if (!ReferenceEquals(ink, _textBrush) || dpi != _textDpi || _texts.Count > 2000)
+            {
+                _texts.Clear();
+                (_textBrush, _textDpi) = (ink, dpi);
+            }
+
+            if (!_texts.TryGetValue(value, out var text))
+                _texts[value] = text = new FormattedText(value, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 12, ink, dpi);
             var box = new Rect(at.X, at.Y - text.Height / 2 - 2, text.Width + 10, text.Height + 4);
             dc.DrawRoundedRectangle(Res("B.Raised"), null, box, 3, 3);
             dc.DrawText(text, new Point(box.X + 5, box.Y + 2));
