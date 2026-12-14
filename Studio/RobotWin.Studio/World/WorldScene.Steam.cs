@@ -26,6 +26,7 @@ namespace RobotWin.Studio.World
             public double BeforeTime, NowTime;
             public readonly Stopwatch Since = Stopwatch.StartNew();
             public double Interval = 0.05;
+            public readonly Queue<Medium.Texels> Spent = new Queue<Medium.Texels>();   // shown no more: the next ones are made in them
         }
 
         private readonly List<ShownAir> _airs = new List<ShownAir>();
@@ -155,11 +156,11 @@ namespace RobotWin.Studio.World
             }
 
             // the live run: each air's last step, made beside the interface; and the puffs outside as one more
-            var due = new List<(double Time, Func<SteamVolume?> Make)>();
+            var due = new List<(double Time, Func<SteamVolume?, SteamVolume?> Make)>();
             foreach (var air in physics.Steam)
             {
                 var colours = SteamColours(air.Species, out string look);
-                due.Add((air.Time + look.GetHashCode() % 1000 * 1e6, () => SteamVolume.Of(air, sun, colours)));
+                due.Add((air.Time + look.GetHashCode() % 1000 * 1e6, spent => SteamVolume.Of(air, sun, colours, spent)));
                 if (_showVapourDensity) Dense(air.Species, air.Vapour.Max());
             }
 
@@ -170,7 +171,7 @@ namespace RobotWin.Studio.World
                 if (colours == null && group.All(p => p.Mist <= 0)) continue;
                 double at = Math.Floor(physics.Scene.Time / 0.05) * 0.05;
                 var own = group.Select(p => new SteamFrame.Puff(p.Position, p.Radius, p.MistDensity, p.VapourDensity, p.Temperature)).ToList();
-                due.Add((at + look.GetHashCode() % 1000 * 1e6, () => SteamFrame.FromPuffs(own, ambient, at, group.Key) is { } view ? SteamVolume.Of(view, sun, colours) : null));
+                due.Add((at + look.GetHashCode() % 1000 * 1e6, spent => SteamFrame.FromPuffs(own, ambient, at, group.Key) is { } view ? SteamVolume.Of(view, sun, colours, spent) : null));
                 if (_showVapourDensity) Dense(group.Key, group.Max(p => p.VapourDensity));
             }
 
@@ -189,7 +190,9 @@ namespace RobotWin.Studio.World
                 {
                     s.Taken = due[k].Time;
                     var make = due[k].Make;
-                    Medium.Texels? Make() => make() is { } v ? new Medium.Texels(v) : null;
+                    // (three steps after it was last shown no picture is drawn from it any more)
+                    var spent = s.Spent.Count > 3 ? s.Spent.Dequeue() : null;
+                    Medium.Texels? Make() => make(spent?.Volume) is { } v ? new Medium.Texels(v, spent) : null;
                     if (now)
                     {
                         Land(s, Make());
@@ -208,6 +211,7 @@ namespace RobotWin.Studio.World
 
             static void Land(ShownAir s, Medium.Texels? made)
             {
+                if (s.Medium.Before is { } gone) s.Spent.Enqueue(gone);
                 (s.Medium.Before, s.BeforeTime) = (s.Medium.Now, s.NowTime);
                 s.Medium.Now = made;
                 s.NowTime = made?.Volume.Time ?? s.NowTime;

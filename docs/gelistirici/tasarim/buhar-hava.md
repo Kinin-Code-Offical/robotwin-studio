@@ -62,4 +62,4 @@ parsellerle kalır: orada ızgaranın katacağı bir şey yok, her dünyaya mali
 | Termal (Scorer 1957): dr/dz; yüksekliğin karesinin zamanla düzgünlüğü | 0,2–0,35; R² 1 | 0,26; 1,000 | aynı |
 | Kapağın altı | kapaktan kütle geçmez, açık yandan çıkar | kaynayanın dörtte üçü çıkıp 3 s'de 0,7 m'ye varıyor | `VapourTests` |
 | Kütle | 1 µg'ın altında açık | 10⁻⁴ µg'ın altında | aynı |
-| Maliyet | benzetimin saniyesi başına 0,1 s'nin altında iş | dünyanın çekirdeğinde 0,15 s, kendi çekirdeğinde 1,0 s (bütün çekirdekleri dolu makinede); şablon 0,42× yerine 0,5× | aynı |
+| Maliyet | benzetimin saniyesi başına 0,1 s'nin altında iş | dünyanın çekirdeğinde 0,03 s; kendi çekirdeğinde 1,0 s (bütün çekirdekleri dolu makinede), hedefin üstünde ama dünyayı bekletmiyor: şablon havayla da parsellerle de ×0,45–0,50 | aynı |

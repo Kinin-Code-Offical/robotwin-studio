@@ -32,12 +32,12 @@ namespace RobotWin.Studio.Render
         /// <summary>A volume as the graphics card takes it: half floats, made off the interface's thread.</summary>
         internal sealed class Texels
         {
-            public Texels(SteamVolume volume)
+            public Texels(SteamVolume volume, Texels? spent = null)
             {
                 Volume = volume;
-                int n = volume.Nx * volume.Ny * volume.Nz;
-                First = new ushort[4 * n];
-                Second = new ushort[4 * n];
+                int n = volume.Count;
+                First = spent != null && spent.First.Length >= 4 * n ? spent.First : new ushort[5 * n];
+                Second = spent != null && spent.Second.Length >= 4 * n ? spent.Second : new ushort[5 * n];
                 static ushort H(float v) => BitConverter.HalfToUInt16Bits((Half)v);
                 for (int c = 0; c < n; c++)
                 {

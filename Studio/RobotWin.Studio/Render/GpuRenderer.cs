@@ -685,7 +685,9 @@ namespace RobotWin.Studio.Render
         /// [perf] Times a mesh or a picture this renderer drew changed since (WPF's Changed: a cable moved, a display drawn
         /// anew): a view whose items, camera and lights are as they were draws again only when this moved.
         /// </summary>
-        public long Changes { get; private set; }
+        public long Changes => _changes + (_mediumMade is { IsCompleted: true } ? 1 : 0);   // [buhar-hacim] its steam can be drawn now
+
+        private long _changes;
 
         private static (D3D9.IDirect3D9Ex, D3D9.IDirect3DDevice9Ex) CreateD3D9(IntPtr window)
         {
@@ -1925,7 +1927,7 @@ namespace RobotWin.Studio.Render
                     gm.OnChanged = (_, _) =>
                     {
                         self.Dirty = true;
-                        Changes++;
+                        _changes++;
                     };
                     mesh.Changed += gm.OnChanged;
                 }
@@ -2129,7 +2131,7 @@ namespace RobotWin.Studio.Render
                         cached.OnChanged = (_, _) =>
                         {
                             self.Dirty = true;
-                            Changes++;
+                            _changes++;
                         };
                         image.Changed += cached.OnChanged;
                     }

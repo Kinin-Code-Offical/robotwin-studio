@@ -165,6 +165,64 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [buhar-hava] However hard air is fed into and drawn out of cells beside each other, in corners and dead ends, what it
+        /// carries stays between nothing and what is fed: 30 boxes of random walls, sources and sinks, up to three times a cell's
+        /// own volume a step. (Carried along the axes one after the other, a cell that two of them emptied at once went below
+        /// nothing before the third filled it, and the steam of a finely resolved boiling glass was lost in 0.3 s.)
+        /// </summary>
+        [Fact]
+        public void StrongSourcesNeverBreakIt()
+        {
+            double highest = 0, lowest = 0, fastest = 0;
+            for (int seed = 0; seed < 30; seed++)
+            {
+                var dice = new Random(seed);
+                double[] Random(int n)
+                {
+                    var f = new double[n + 1];
+                    for (int i = 1; i <= n; i++) f[i] = f[i - 1] + 0.004 + 0.01 * dice.NextDouble();
+                    return f;
+                }
+
+                var air = new AirFlow(Random(12), Random(10), Random(14), 1);
+                air.Tells[0] = 1e-6f;
+                foreach (var (_, _, _, c, _) in Cells(air))
+                    if (dice.NextDouble() < 0.15) air.Air[c] = 0;
+                var shut = new HashSet<(int, int)>();
+                foreach (var (_, _, _, c, _) in Cells(air))
+                    for (int a = 0; a < 3; a++)
+                        if (dice.NextDouble() < 0.1) shut.Add((a, c));
+                air.Shut((a, c) => shut.Contains((a, c)));
+                var all = Cells(air).Where(q => air.Air[q.C] > 0).ToList();
+                for (int s = 0; s < 30; s++)
+                {
+                    for (int n = 0; n < 12; n++)
+                    {
+                        var q = all[dice.Next(all.Count)];
+                        double rate = (dice.NextDouble() * 4 - 1) / 0.05;   // of its volume a second: from −1 to 3 a step
+                        if (air.ShutIn(q.C)) continue;                      // (nothing flows into a room with no way out)
+                        air.Draw(q.C, rate * air.Volume[q.C]);
+                        if (rate > 0) air.Feed(q.C, 0, rate);
+                    }
+
+                    Step(air, 0.05);
+                    air.Fed();
+                    Assert.True(double.IsFinite(air.Error) && double.IsFinite(air.Total(air.Fields[0])), $"seed {seed}, step {s}");
+                    foreach (var (_, _, _, c, _) in all)
+                    {
+                        highest = Math.Max(highest, air.Fields[0][c]);
+                        lowest = Math.Min(lowest, air.Fields[0][c]);
+                        fastest = Math.Max(fastest, air.VelocityIn(c).Length);
+                    }
+                }
+            }
+
+            _out.WriteLine($"between {lowest:F4} and {highest:F3} of what is fed; fastest {fastest:F2} m/s");
+            Assert.InRange(lowest, -1e-4, 0);
+            Assert.InRange(highest, 0.9, 1.6);   // (a sink beside a dead end thickens what it leaves behind)
+        }
+
+        /// <summary>
         /// [buhar-hava] What the air carries is neither made nor lost: what comes into a box is in it or has left by its sides; and
         /// walls thinner than the cells hold it all: a warm source in a closed box within the box fills that and nothing else,
         /// and the box's air outside stays as still as it was.

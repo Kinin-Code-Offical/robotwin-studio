@@ -44,6 +44,7 @@ namespace RobotWin.Studio.Render
 
         private readonly Dictionary<Medium.Texels, MediumTextures> _media = new Dictionary<Medium.Texels, MediumTextures>();
         private ID3D11PixelShader? _psMedium;
+        private System.Threading.Tasks.Task<(byte[] Code, ushort[] Eddies)>? _mediumMade;
         private ID3D11Buffer? _mediumCb;
         private ID3D11BlendState? _over;
         private ID3D11Texture3D? _eddyTex;
@@ -110,11 +111,15 @@ namespace RobotWin.Studio.Render
             _mediumFrame++;
             if (_psMedium == null)
             {
+                // compiling it takes most of a second, the eddies a tenth: beside the interface, the steam a moment later (a picture waits for it)
                 string sm = _device.FeatureLevel >= FeatureLevel.Level_11_0 ? "ps_5_0" : _device.FeatureLevel >= FeatureLevel.Level_10_1 ? "ps_4_1" : "ps_4_0";
-                _psMedium = _device.CreatePixelShader(Compiler.Compile(Shaders.Source, "MediumPS", "render", sm, ShaderFlags.OptimizationLevel3, EffectFlags.None).Span);
+                var making = _mediumMade ??= System.Threading.Tasks.Task.Run(() => (Compiler.Compile(Shaders.Source, "MediumPS", "render", sm, ShaderFlags.OptimizationLevel3, EffectFlags.None).ToArray(), Halves(SteamVolume.Noise)));
+                if (!_waitThisFrame && !making.IsCompleted) return;
+                var (code, eddies) = making.GetAwaiter().GetResult();
+                _psMedium = _device.CreatePixelShader(code);
                 _mediumCb = _device.CreateBuffer((uint)Marshal.SizeOf<MediumData>(), BindFlags.ConstantBuffer, ResourceUsage.Default, CpuAccessFlags.None, ResourceOptionFlags.None, 0);
                 _over = _device.CreateBlendState(new BlendDescription(Blend.One, Blend.InverseSourceAlpha, Blend.One, Blend.InverseSourceAlpha));
-                _eddyTex = Volume(Halves(SteamVolume.Noise), SteamVolume.NoiseSize, SteamVolume.NoiseSize, SteamVolume.NoiseSize);
+                _eddyTex = Volume(eddies, SteamVolume.NoiseSize, SteamVolume.NoiseSize, SteamVolume.NoiseSize);
                 _eddyView = _device.CreateShaderResourceView(_eddyTex);
                 _eddyWrap = _device.CreateSamplerState(new SamplerDescription(Filter.MinMagMipLinear, TextureAddressMode.Wrap, 0, 1, ComparisonFunction.Never, 0, float.MaxValue));
             }

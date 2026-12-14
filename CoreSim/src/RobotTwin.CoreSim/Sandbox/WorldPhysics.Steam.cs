@@ -88,7 +88,8 @@ namespace RobotTwin.CoreSim.Sandbox
             public byte[] Cut = Array.Empty<byte>();                       // which eighths of each cell the parts cut off
             public int[] Level = Array.Empty<int>();                       // for each column: the highest cell its liquid fills (0: none)
             public int[] Floor = Array.Empty<int>();                       // and its lowest
-            public bool Rebuild = true;
+            public HashSet<(int, int)>? Shut;                              // the faces surfaces cross, when they have changed
+            public bool Lost;                                              // its numbers are no longer numbers: it starts afresh
             public Task? Running;
             public double Quiet;                                           // how long nothing has steamed (s)
             public Vec3 Centre;
@@ -349,6 +350,8 @@ namespace RobotTwin.CoreSim.Sandbox
             PlaceParts(air);
             PlaceLiquids(air);
             ShutCells(air, 0);
+            flow.Shut((axis, c) => air.Shut!.Contains((axis, c)));
+            air.Shut = null;
             flow.Fill(Scene.WindAt(air.Centre));
             return air;
         }
@@ -647,7 +650,7 @@ namespace RobotTwin.CoreSim.Sandbox
                         air.Temperature[c] = (float)_ambient;
                     }
 
-            f.Shut(shut.Count > 0 ? (axis, c) => shut.Contains((axis, c)) : (Func<int, int, bool>?)null);
+            air.Shut = shut;   // (the faces are shut on the air's own core, before its next step)
             air.Patches.Clear();
             Array.Clear(f.Near, 0, f.Length);
             foreach (var s in air.Solids.Values)
@@ -761,6 +764,21 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 var air = _steam[n];
                 air.Join();
+                if (air.Lost)
+                {
+                    // what it held has gone into the room; the liquid's next vapour starts another
+                    for (int s = 0; s < air.Sources.Count; s++)
+                    {
+                        _vapourTotals.TryGetValue(air.Species[s], out var t);
+                        _vapourTotals[air.Species[s]] = (t.Mixed + air.Booked[s], t.Condensed);
+                    }
+
+                    Phase(air.Species[0]).MistEvaporated.Add(air.MistKg, PureOf(air.Species[0]).LatentHeatAt(_ambient) * air.MistKg);
+                    SteamRestarts++;
+                    _steam.RemoveAt(n);
+                    continue;
+                }
+
                 ReadAir(air, h);
                 double rate = air.Sources.Sum(l => _liquids.Contains(l) ? l.VapourRate : 0), mist = air.Sources.Max(MistOf);
                 air.Quiet = rate < 5e-8 || mist < 0.5 * ShownMist ? air.Quiet + h : 0;
@@ -880,6 +898,9 @@ namespace RobotTwin.CoreSim.Sandbox
             _steamBeside += (System.Diagnostics.Stopwatch.GetTimestamp() - began) / (double)System.Diagnostics.Stopwatch.Frequency;
         }
 
+        /// <summary>[buhar-hava] How often the air had to be started afresh because its numbers were lost: never, if all is well.</summary>
+        internal int SteamRestarts { get; private set; }
+
         /// <summary>[buhar-hava] Off: the air is taken on within the heat step, not beside it (the numbers are the same).</summary>
         internal bool SteamBeside { get; set; } = true;
 
@@ -889,7 +910,16 @@ namespace RobotTwin.CoreSim.Sandbox
             long began = System.Diagnostics.Stopwatch.GetTimestamp();
             var f = air.Flow;
             int n = air.Sources.Count;
+            if (air.Shut is { } shut)
+            {
+                f.Shut(shut.Count > 0 ? (axis, c) => shut.Contains((axis, c)) : (Func<int, int, bool>?)null);
+                air.Shut = null;
+            }
+
             f.Step(h, () => ReactAir(air));
+            for (int s = 0; s < f.Fields.Length && !air.Lost; s++) air.Lost = !double.IsFinite(f.Total(f.Fields[s]));
+            air.Lost |= !double.IsFinite(f.Error);
+            if (air.Lost) return;
             // the cells' numbers are short, the books are not: what rounding left over is spread evenly over what is there
             Array.Clear(air.Gone, 0, n);
             for (int s = 0; s < n; s++)
@@ -1181,13 +1211,36 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 var v = _vapour[i];
                 int at = air.Sources.IndexOf(v.Source), c = at < 0 ? 0 : f.CellAt(v.Position);
-                if (c == 0 || f.Air[c] == 0 || !(v.Vapour + v.Mist > 0)) continue;
+                if (c == 0 || !(v.Vapour + v.Mist > 0)) continue;
+                if (f.Air[c] == 0 && (c = NearestAir(f, c)) == 0) continue;
                 Phase(v.Species).MistEvaporated.Add(v.Mist, PureOf(v.Species).LatentHeatAt(v.Temperature) * v.Mist);
                 f.Fields[1 + at][c] += (float)((v.Vapour + v.Mist) / f.Volume[c]);
                 f.Fields[0][c] += (float)((heat * v.Volume * (v.Temperature - _ambient) - air.Tables[at].Latent(v.Temperature) * v.Mist) / f.Volume[c]);
                 air.Booked[at] += v.Vapour + v.Mist;
                 _vapour.RemoveAt(i);
             }
+        }
+
+        /// <summary>
+        /// [buhar-hava] The air nearest to a cell of a part or a liquid: a puff whose middle is in one (pressed against a wall, or
+        /// given off as the water splashed) is in the air beside it. 0 when there is none within four cells.
+        /// </summary>
+        private static int NearestAir(AirFlow f, int c)
+        {
+            int i0 = c % f.StrideY, j0 = c % f.StrideZ / f.StrideY, k0 = c / f.StrideZ, best = 0;
+            double near = double.MaxValue;
+            var from = f.Middle(i0, j0, k0);
+            for (int k = Math.Max(1, k0 - 4); k <= Math.Min(f.Nz, k0 + 4); k++)
+                for (int j = Math.Max(1, j0 - 4); j <= Math.Min(f.Ny, j0 + 4); j++)
+                    for (int i = Math.Max(1, i0 - 4); i <= Math.Min(f.Nx, i0 + 4); i++)
+                    {
+                        int q = f.At(i, j, k);
+                        if (f.Air[q] == 0) continue;
+                        double d = (f.Middle(i, j, k) - from).LengthSquared;
+                        if (d < near) (near, best) = (d, q);
+                    }
+
+            return best;
         }
 
         /// <summary>[buhar-hava] A liquid's vapour (its species') in a headspace's air (kg), from the cells in it.</summary>

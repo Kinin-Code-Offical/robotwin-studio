@@ -1876,7 +1876,10 @@ namespace RobotWin.Studio.World
                     }
                 }
 
-                if (failed || heat > 0.55)
+                // [buhar-hacim] a plain body smokes only if it chars (plastic, wood): a red-hot steel block does not, and under water
+                // its painted smoke covered the steam and whatever stood before it
+                bool chars = failed || it.Object.Kind is WorldObjectKind.Component or WorldObjectKind.Board || Session.Physics?.MaterialOf(it.Object.Id) is not { MeltingPoint: > 400 };
+                if (chars && (failed || heat > 0.55))
                 {
                     var bb = it.Visual.Transform.TransformBounds(it.Visual.Content.Bounds);
                     var top = new Point3D(bb.X + bb.SizeX / 2, bb.Y + bb.SizeY / 2, bb.Z + bb.SizeZ);

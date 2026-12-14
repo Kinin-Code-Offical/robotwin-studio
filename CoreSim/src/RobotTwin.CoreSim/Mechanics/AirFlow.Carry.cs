@@ -203,11 +203,13 @@ namespace RobotTwin.CoreSim.Mechanics
                         float x = (Math.Max(0, U[c + 1]) - Math.Min(0, U[c])) * _invDx[i];
                         float y = (Math.Max(0, V[c + StrideY]) - Math.Min(0, V[c])) * iy;
                         float z = (Math.Max(0, W[c + StrideZ]) - Math.Min(0, W[c])) * iz;
-                        fastest = Math.Max(fastest, Math.Max(x, Math.Max(y, z)));
+                        // and what it would be short of when the axes that empty it come before the one that fills it
+                        float empty = Math.Max(0, U[c + 1] - U[c]) * _invDx[i] + Math.Max(0, V[c + StrideY] - V[c]) * iy + Math.Max(0, W[c + StrideZ] - W[c]) * iz;
+                        fastest = Math.Max(fastest, Math.Max(empty, Math.Max(x, Math.Max(y, z))));
                     }
                 }
 
-            int goes = Math.Max(1, Math.Min(64, (int)Math.Ceiling(fastest * dt / 0.95)));
+            int goes = Math.Max(1, Math.Min(64, (int)Math.Ceiling(fastest * dt / 0.9)));
             Goes = goes;
             float h = (float)(dt / goes);
             var fed = new System.Collections.Generic.HashSet<int>(_fedCells);

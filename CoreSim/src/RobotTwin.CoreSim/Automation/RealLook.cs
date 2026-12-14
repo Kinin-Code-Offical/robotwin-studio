@@ -348,7 +348,7 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>
         /// [buhar-hacim] Light that comes along a ray through the steam before it: each piece of steam takes its share out of it and
         /// sends on the sun's and the sky's that reaches it. Droplets of 5 µm take up no light and throw most of it on ahead
-        /// (g about 0.85); in a thick cloud it is thrown on many times, each time less one way (the sum of three orders, each half
+        /// (g about 0.85) and a fifth to the sides and back; in a thick cloud it is thrown on many times, each time less one way (the sum of three orders, each half
         /// as strong, as deep and as one-sided as the last: Wrenninge and others 2013).
         /// </summary>
         /// <returns>The share of the light behind it that comes through; <paramref name="sent"/> its own.</returns>
@@ -367,7 +367,7 @@ namespace RobotTwin.CoreSim.Automation
                     float e = v.Read(from + dir * (near + (i + off) * step), out float sun, out float open);
                     if (!(e > 1e-4f)) continue;
                     double through = Math.Exp(-e * step), lit = 0, depth = -Math.Log(Math.Max(1e-6, sun)), strong = 1;
-                    for (int o = 0; o < 3; o++, strong *= 0.5) lit += strong * Math.Exp(-depth * strong) * Ahead(cos, 0.85 * strong);
+                    for (int o = 0; o < 3; o++, strong *= 0.5) lit += strong * Math.Exp(-depth * strong) * (o == 0 ? 0.8 * Ahead(cos, 0.85) + 0.2 / (4 * Math.PI) : Ahead(cos, 0.85 * strong));
                     double share = left * (1 - through);
                     sent += (Sun * lit + sky * (0.35 + 0.65 * open)) * share;
                     left *= through;

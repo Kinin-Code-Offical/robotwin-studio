@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A substep of another length starts from the same forces:** the impulses carried over from the last substep are brought to the new one's length, in adaptive steps too [adim-degisimi]
 - **3D views are drawn at the screen's own pixels when the interface is scaled:** with the automatic interface scale below 100 % (a window smaller than the layout wants) or a scale chosen in the settings, the picture was drawn at another size and squeezed a pixel at a time, so every edge came out in steps [uiscale]
 - **A single joint no longer gives under a load beside it:** a fixed joint, a hinge or a slide that is alone on its part now holds the force and the moment together. A 60 g bar fixed at one end and pulled with 54 N at the other stood 12 mrad down; it stays within 10 µrad [eklem-birlikte]
+- **Red-hot steel no longer smokes:** any object over about 170 °C gave off painted smoke, drawn over the whole picture; under water it looked like more steam and showed through the pot and the lid before it. Only what chars does now: a failed or overheated part, plastic, wood.
 
 ## [0.15.5] - 2026-12-14 (Early access)
 

@@ -566,7 +566,7 @@ float4 MediumPS(float4 pos : SV_POSITION) : SV_TARGET
         float own = 1 - exp(-x * piece);
         // light thrown on once, and many times in a thick cloud: three orders, each half as strong, as deep and as one-sided as the last
         float deep = -log(max(1e-6, first.y));
-        float lit = exp(-deep) * Ahead(c, 0.85) + 0.5 * exp(-0.5 * deep) * Ahead(c, 0.425) + 0.25 * exp(-0.25 * deep) * Ahead(c, 0.2125);
+        float lit = exp(-deep) * (0.8 * Ahead(c, 0.85) + 0.2 / (4 * PI)) + 0.5 * exp(-0.5 * deep) * Ahead(c, 0.425) + 0.25 * exp(-0.25 * deep) * Ahead(c, 0.2125);
         float3 l = SunColor * lit * ShadowInAir(p) + sky * (0.35 + 0.65 * first.z);
         int lamps = min(4, (int)LampInfo.x);
         for (int k = 0; k < lamps; k++)

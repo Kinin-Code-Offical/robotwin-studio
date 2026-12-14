@@ -62,7 +62,8 @@ namespace RobotTwin.CoreSim.Analysis
         /// colours of its own: from a cell's vapour over the room's (kg/m³), mist (kg/m³) and temperature (°C) to a colour and an
         /// extinction. Null when there is nothing to see.
         /// </summary>
-        public static SteamVolume? Of(WorldPhysics.SteamView air, Vec3 sun, Func<float, float, float, (float R, float G, float B, float Extinction)>? colour = null)
+        /// <remarks>What <paramref name="spent"/> was made in is used again when it is as large: a volume is made 20 times a second.</remarks>
+        public static SteamVolume? Of(WorldPhysics.SteamView air, Vec3 sun, Func<float, float, float, (float R, float G, float B, float Extinction)>? colour = null, SteamVolume? spent = null)
         {
             int nx = air.Nx, ny = air.Ny, nz = air.Nz;
             // the cells with something in them, and one round them
@@ -96,9 +97,11 @@ namespace RobotTwin.CoreSim.Analysis
                 Grain = (float)air.Grain
             };
             int n = v.Nx * v.Ny * v.Nz;
-            v.Extinction = new float[n];
-            v.Motion = new float[4 * n];
-            v.Clear = new float[n];
+            v.Count = n;
+            v.Extinction = Again(spent?.Extinction, n, true);
+            v.Motion = Again(spent?.Motion, 4 * n, false);
+            v.Clear = Again(spent?.Clear, n, false);
+            (v.Sun, v.Sky, v._sweep) = (Again(spent?.Sun, n, false), Again(spent?.Sky, n, true), Again(spent?._sweep, n, false));
             var clear = Clearance(air);
             if (colour != null) v.Colours = new float[4 * n];
             float by = (float)ExtinctionOf(1), high = (float)v.Max.Z, fade = (float)(0.12 * (v.Max.Z - v.Min.Z));
@@ -184,6 +187,18 @@ namespace RobotTwin.CoreSim.Analysis
             return d;
         }
 
+        /// <summary>How many cells it has (its arrays may be longer).</summary>
+        public int Count { get; private set; }
+
+        private float[] _sweep = Array.Empty<float>();
+
+        private static float[] Again(float[]? spent, int length, bool clean)
+        {
+            if (spent == null || spent.Length < length) return new float[length + length / 4];
+            if (clean) Array.Clear(spent, 0, spent.Length);
+            return spent;
+        }
+
         private static float[] Middles(double[] faces, int from, int to)
         {
             var m = new float[2 * (to - from + 1)];
@@ -203,21 +218,17 @@ namespace RobotTwin.CoreSim.Analysis
         /// </summary>
         private void Light(Vec3 sun)
         {
-            Sun = Sweep(sun.Normalized());
+            Sweep(sun.Normalized(), Sun);
             // the sky: straight down and from four sides, a mean of them
-            var sky = new float[Extinction.Length];
             foreach (var d in new[] { new Vec3(0, 0, 1), new Vec3(0.75, 0, 0.66), new Vec3(-0.75, 0, 0.66), new Vec3(0, 0.75, 0.66), new Vec3(0, -0.75, 0.66) })
             {
-                var one = Sweep(d);
-                for (int c = 0; c < sky.Length; c++) sky[c] += 0.2f * one[c];
+                Sweep(d, _sweep);
+                for (int c = 0; c < Count; c++) Sky[c] += 0.2f * _sweep[c];
             }
-
-            Sky = sky;
         }
 
-        private float[] Sweep(Vec3 to)
+        private void Sweep(Vec3 to, float[] through)
         {
-            var through = new float[Extinction.Length];
             double ax = Math.Abs(to.X), ay = Math.Abs(to.Y), az = Math.Abs(to.Z);
             int axis = az >= ax && az >= ay ? 2 : ax >= ay ? 0 : 1;
             float[][] middles = { X, Y, Z };
@@ -259,8 +270,6 @@ namespace RobotTwin.CoreSim.Analysis
                         through[here] = Mix(through) * (float)Math.Exp(-0.5 * (Extinction[here] + Mix(Extinction)) * gap * along);
                     }
             }
-
-            return through;
         }
 
         private static void Places(float[] middles, float off, int[] at, float[] share)

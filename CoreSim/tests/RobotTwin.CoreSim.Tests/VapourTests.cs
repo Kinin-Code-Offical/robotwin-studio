@@ -624,6 +624,9 @@ namespace RobotTwin.CoreSim.Tests
             var cost = p.SteamCost;
             _out.WriteLine($"3 s: {air.Nx}×{air.Ny}×{air.Nz} cells; boiling {l.VapourRate * 1e3:F2} g/s, {open * 1e3:F2} g/s goes up past the lid; the steam shows up to {top * 1000:F0} mm; of it {past / total:P2} past the glass's bore, 15 mm and more below its rim, {through / total:P2} in the lid; hottest {hottest:F1} °C; " +
                            $"condensed {v.Condensed * 1e3:F2} g; books off by {(left - booked) * 1e9:F4} µg; the air cost the world's core {cost.World / 3:F3} s and its own {cost.Air / 3:F2} s a simulated second");
+            Assert.Equal(0, p.SteamRestarts);
+            // no puff of it is left on its own in the box: one whose middle was in the water or a wall stuck there, and showed through it
+            Assert.DoesNotContain(p.Vapour.Skip(p.SolvedVapour), q => air.CellAt(q.Position) >= 0);
             Assert.True(top > 0.5, "it rises");
             Assert.InRange(open / l.VapourRate, 0.3, 1.0);   // the rest condenses under the lid
             Assert.Equal(0, past);
