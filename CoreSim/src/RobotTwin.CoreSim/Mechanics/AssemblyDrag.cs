@@ -35,7 +35,7 @@ namespace RobotTwin.CoreSim.Mechanics
         public static void Apply(PhysicsScene scene, IEnumerable<SceneBody> bodies)
         {
             var neighbours = new Dictionary<SceneBody, List<SceneBody>>();
-            foreach (var (a, b) in scene.NoCollide)
+            foreach (var (a, b) in scene.KeptApart())
             {
                 if (!neighbours.TryGetValue(a, out var la)) neighbours[a] = la = new List<SceneBody>();
                 if (!neighbours.TryGetValue(b, out var lb)) neighbours[b] = lb = new List<SceneBody>();

@@ -106,14 +106,15 @@ namespace RobotTwin.CoreSim.Tests
 
         /// <summary>
         /// [shared] A 50 g steel block dropped on the free end of a clamped flexible ruler lands on it (the pieces are solids for
-        /// the contacts), bends it well past its own sag and rests on it, never with more energy than it fell with. At the
-        /// pieces' own substep (ω·h ≤ 6) it gained up to five times its energy and walked off; the contacts take ω·h ≤ 1.5.
+        /// the contacts), bends it well past its own sag and rests on it, never with more energy than it fell with. On a damped
+        /// ruler: bouncing twenty times on a ringing one, where it ends is a matter of its last micrometre.
         /// </summary>
         [Fact]
         public void ABallDroppedOnAFlexibleRulerLandsOnItAndBendsIt()
         {
             var w = new WorldDocument();
             var bar = Bar(w, flex: true, clamped: true);
+            bar.Parameters[WorldPhysics.FlexDampingKey] = "0.1";
             var ball = w.AddBody("box", 0.01, 0.01, 0.01, new WorldPose { X = L / 2 - 0.015, Z = 0.53 }, "steel");
             ball.MassKg = 0.05;
             var p = WorldPhysics.Build(w, Geometry, null);
@@ -122,8 +123,8 @@ namespace RobotTwin.CoreSim.Tests
             {
                 p.Advance(1e-3, null);
                 lowest = Math.Min(lowest, p.FlexTip(bar.Id)!.Value.Z - z0);
-                var m = p.MotionOf(ball.Id)!.Value;
-                double e = 0.5 * 0.05 * m.Velocity.LengthSquared + 0.05 * 9.81 * m.Position.Z;
+                var body = p.Scene.Bodies.First(b => b.Tag == ball);   // about its middle, its turning with it
+                double e = body.KineticEnergy + 0.05 * 9.81 * (body.Position.Z - 0.005);
                 if (double.IsNaN(start)) start = e;
                 most = Math.Max(most, e);
             }

@@ -61,7 +61,7 @@ Her özellik üç durumdan birindedir. **Doğrulandı:** sonucu bilinen probleml
 | <!--v:mech.restitution-->0,5 m'den bırakılan 20 mm'lik top: geri sekme hızı / çarpma hızı. Çelik bloğa çelik (sertleştirilmiş çelik 0,9–0,95; masa tenisi topu ITTF'nin çelik bloğunda 0,89–0,92), ahşaba ve betona kauçuk (dolu kauçuk top 0,70–0,85), beton zemine çelik (rulman bilyesi: 0,60 ölçülmüş), ahşaba çelik | 0,9–0,95; 0,70–0,85; 0,70–0,85; 0,60; 0,45–0,62 | 0,920; 0,775; 0,791; 0,624; 0,535 | — | — | aralıklar; çiftin e'si −0,02 / +0,01 |
 | <!--v:mech.headon-energy-->Çarpışmada kaybolan enerji, (1 − e²)·½μv² | 0,5184 J | 0,5184 J | 0 J | ≈0 % | ±2 % |
 | <!--v:mech.hertz-->Çelik bloğa 0,5 m'den düşen 20 mm'lik bilye, darbesi Hertz temasının verdiği gibi ((4/3)·E*·√R·δ^(3/2), 2,87·(m²/(R·E*²·v))^⅕): çelik / kauçuk | 56,2 µs'de 6738 N / 1255,2 µs'de 42 N | 56,2 µs'de 6731 N / 1255,5 µs'de 42 N | −7 N; 0 | −%0,1; %0 | ±%5 |
-| <!--v:mech.material-damping-->300 × 25 × 2 mm esnek konsolun sönerek salınması (18 Hz, 1 ms adım): modelin kendisininkinin (0,0095–0,010) üstündeki sönüm oranı malzemesinin η/2'sine göre, PLA / çelik | 0,0150 / 0,0003 | 0,0140 / 0,0003 | −0,001 / 0 | −%7 / — | ±%40 ± 0,001 |
+| <!--v:mech.material-damping-->300 × 25 × 2 mm esnek konsolun sönerek salınması (18 Hz, 1 ms adım): modelin kendisininkinin (0,0095–0,010) üstündeki sönüm oranı malzemesinin η/2'sine göre, PLA / çelik | 0,0150 / 0,0003 | 0,0148 / 0,0003 | 0 / 0 | −%2 / — | ±%40 ± 0,001 |
 | <!--v:mech.contact-heat-->Sürtünme ve çarpmalar yüzeyleri ısıtır: betonda 3 m/s'den duruncaya kayan 1 kg'lık çelik kutu / betonda seken çelik bilye (½mv²(1 − e²), e 0,624) / 2 s duran kutu / betonda 5 m/s'den kayan 0,2 kg'lık alüminyum bloğun ortalama ısınması (ısının %92,3'ü efüzyon payı) | 4,5000 J; 98,823 mJ; 0; 12,79 mK | 4,5000 J; 98,885 mJ; −1·10⁻²¹ J; 12,74 mK | — | 0 %; +0,06 %; —; −0,4 % | ±2 %; ±3 %; < 10⁻⁶ J; −5 / +2 % |
 | <!--v:mech.stack-heat-->25 mm'den birlikte düşüp 1 s duran 1 / 2 / 10 kutuluk yığın (1 kg, 5 cm): temasların ısısı / yığının kaybettiği enerji | 1 | 0,983 / 0,990 / 0,999 | — | −%1,74 / −%0,97 / −%0,08 (sekmelerindeki serbest uçuşta tümlevin kendisi) | %2 / %1,5 / %0,5 |
 | <!--v:mech.ramp-heat-->30° çelik rampada 0,82 m kayan 1 kg çelik blok (μk 0,57, tan 30° = 0,577), 1,000 → 1,050 m/s: kaybettiği potansiyel enerji eksi hız kazancı / ısı | eşit | 3,9709 / 3,9708 J | −0,0001 J | %0 | ±%2 |
@@ -128,42 +128,42 @@ Testler: `CableStretchTests`. 22 AWG tel: 0,3255 mm² bakır, E·A 38,1 kN, akma
 
 | Ölçüm | Teori / referans | Simülasyon | Mutlak hata | Bağıl hata | Kabul sınırı |
 | --- | --- | --- | --- | --- | --- |
-| <!--v:flex.ruler-sag-->300 × 25 × 1 mm çelik cetvel, kendi ağırlığıyla uç sehimi (q·L⁴/(8·E·I)) | 4,678 mm | 4,659 mm | −0,019 mm | −0,4 % | ±3 % |
+| <!--v:flex.ruler-sag-->300 × 25 × 1 mm çelik cetvel, kendi ağırlığıyla uç sehimi (q·L⁴/(8·E·I)) | 4,678 mm | 4,652 mm | −0,026 mm | −0,6 % | ±3 % |
 | <!--v:flex.ruler-f1-->Aynı cetvelin ilk eğilme frekansı (βL = 1,875) | 9,06 Hz | 9,08 Hz | +0,02 Hz | +0,2 % | ±3 % |
 | <!--v:flex.ruler-20g-->Ucuna 20 g asılı cetvelin sehimi | 8,81 mm | 8,76 mm | −0,05 mm | −0,5 % | ±3 % |
 | <!--v:flex.ruler-stress-->Cetvelin kök gerilmesi (6·M/(b·h²)) | 20,79 MPa | 20,74 MPa | −0,05 MPa | −0,3 % | ±3 % |
-| <!--v:flex.yield-set-->400 × 10 × 10 mm, 20 parçalı S235 esnek konsol ucundan ilk akmasının 1,2 katına yüklenip bırakılınca: tuttuğu kalıcı şekil (kiriş teorisi, iki doğrulu çelik) | 160,1 µm | 171,8 µm | +11,8 µm | +7,3 % | ±%15 |
+| <!--v:flex.yield-set-->400 × 10 × 10 mm, 20 parçalı S235 esnek konsol ucundan ilk akmasının 1,2 katına yüklenip bırakılınca: tuttuğu kalıcı şekil (kiriş teorisi, iki doğrulu çelik) | 160,1 µm | 171,8 µm | +11,7 µm | +7,3 % | ±%15 |
 | <!--v:flex.large-bend-->Ucunda 2·EI/a² ölü yük taşıyan 200 × 10 × 1 mm, 20 parçalı PLA esnek şerit: ucunun yer değiştirmesi (elastika) | 104,4 mm | 104,3 mm | −0,1 mm | −0,1 % | ±%2 |
-| <!--v:flex.simply-supported-->Aralarında 380 mm olan iki bıçak ağzına konan 400 × 25 × 1 mm çelik cetvel: aradaki sehimi, q·L²·(5L² − 24a²)/(384·E·I)'ya göre | 1,250 mm | 1,244 mm | −0,007 mm | −0,5 % | ±5 % |
-| <!--v:flex.plate-f1-->200 × 200 × 2 mm çelik konsol plaka, 1. kip (Leissa, λ² = 3,492, ν = 0,3) | 42,31 Hz | 42,35 Hz | +0,04 Hz | +0,09 % | ±3 % |
-| <!--v:flex.plate-f2-->Aynı plaka, 2. (burulma) kip (λ² = 8,525) | 103,29 Hz | 99,48 Hz | −3,80 Hz | −3,7 % | ±5 % |
-| <!--v:flex.plate-sag-->Aynı plakanın serbest kenar ortası sehimi: geniş plaka q·a⁴/(8D) ile şerit q·a⁴/(8D(1−ν²)) arasında | 0,2116–0,2310 mm | 0,2148 mm | — | aralıkta | aralık |
-| <!--v:flex.rod-sag-->Ø8 × 400 mm çelik çubuk, kendi ağırlığıyla uç sehimi (I = πr⁴/4) | 0,3080 mm | 0,3058 mm | −0,0022 mm | −0,7 % | ±3 % |
-| <!--v:flex.rod-f1-->Aynı çubuğun ilk eğilme frekansı | 35,30 Hz | 35,36 Hz | +0,06 Hz | +0,2 % | ±3 % |
+| <!--v:flex.simply-supported-->Aralarında 380 mm olan iki bıçak ağzına konan 400 × 25 × 1 mm çelik cetvel: aradaki sehimi, q·L²·(5L² − 24a²)/(384·E·I)'ya göre | 1,250 mm | 1,249 mm | −0,001 mm | −0,1 % | ±5 % |
+| <!--v:flex.plate-f1-->200 × 200 × 2 mm çelik konsol plaka, 1. kip (Leissa, λ² = 3,492, ν = 0,3) | 42,31 Hz | 42,34 Hz | +0,03 Hz | +0,08 % | ±3 % |
+| <!--v:flex.plate-f2-->Aynı plaka, 2. (burulma) kip (λ² = 8,525) | 103,29 Hz | 99,73 Hz | −3,56 Hz | −3,4 % | ±5 % |
+| <!--v:flex.plate-sag-->Aynı plakanın serbest kenar ortası sehimi: geniş plaka q·a⁴/(8D) ile şerit q·a⁴/(8D(1−ν²)) arasında | 0,2116–0,2310 mm | 0,2147 mm | — | aralıkta | aralık |
+| <!--v:flex.rod-sag-->Ø8 × 400 mm çelik çubuk, kendi ağırlığıyla uç sehimi (I = πr⁴/4) | 0,3080 mm | 0,3069 mm | −0,0012 mm | −0,4 % | ±3 % |
+| <!--v:flex.rod-f1-->Aynı çubuğun ilk eğilme frekansı | 35,30 Hz | 35,37 Hz | +0,07 Hz | +0,2 % | ±3 % |
 | <!--v:flex.rod-stress-->Aynı çubuğun kök gerilmesi (M·r/I) | 6,161 MPa | 6,145 MPa | −0,015 MPa | −0,3 % | ±3 % |
-| <!--v:flex.tube-sag-->Ø20 × 1 × 600 mm alüminyum boru, uç sehimi (I = π(r⁴dış − r⁴iç)/4) | 0,1374 mm | 0,1375 mm | +0,0001 mm | +0,07 % | ±3 % |
-| <!--v:flex.tube-f1-->Aynı borunun ilk eğilme frekansı | 52,85 Hz | 53,33 Hz | +0,48 Hz | +0,9 % | ±3 % |
+| <!--v:flex.tube-sag-->Ø20 × 1 × 600 mm alüminyum boru, uç sehimi (I = π(r⁴dış − r⁴iç)/4) | 0,1374 mm | 0,1365 mm | −0,0009 mm | −0,69 % | ±3 % |
+| <!--v:flex.tube-f1-->Aynı borunun ilk eğilme frekansı | 52,85 Hz | 52,86 Hz | +0,01 Hz | ≈0 % | ±3 % |
 | <!--v:flex.cool-->300 × 25 × 2 mm çelik çubuk, esnek ve rijit, 120 °C'den durgun havada 5 s soğuma | −1,336 K (rijit) | −1,336 K | 0 K | ≈0 % | ±2 % |
-| <!--v:flex.push-->Serbest esnek çubuğa 0,5 N sabit itiş: 0,2 s'deki yol (½·F/m·t²), kökte ve uçta | 84,93 mm | 84,90 / 84,90 mm | −0,02 mm | −0,03 % | ±3 % |
-| <!--v:flex.pla-warm-->150 × 20 × 3 mm PLA cetvelin 55 °C'deki sehimi, 25 °C'dekine oranla (E(25)/E(55)) | ×1,453 | ×1,454 | 0 | +0,02 % | ±3 % |
+| <!--v:flex.push-->Serbest esnek çubuğa 0,5 N sabit itiş: 0,2 s'deki yol (½·F/m·t²), kökte ve uçta | 84,93 mm | 84,94 / 84,94 mm | +0,01 mm | +0,01 % | ±3 % |
+| <!--v:flex.pla-warm-->150 × 20 × 3 mm PLA cetvelin 55 °C'deki sehimi, 25 °C'dekine oranla (E(25)/E(55)) | ×1,453 | ×1,453 | 0 | ≈0 % | ±3 % |
 | <!--v:flex.drop-energy-->Kenetli çelik cetvele 28 mm'den düşen 50 g blok: en büyük mekanik enerjisi | 259,96 mJ (başlangıç) | 259,96 mJ | 0 mJ | ≈0 % | +0,1 % |
-| <!--v:flex.brazier-sag-->Ø40 × 0,2 mm alüminyum boru, Brazier sınırının %85'inde uç sehimi (M/EI = κ − 1,5·C·κ³ boyunca integral; doğrusal kuram 3,562) | 3,911 mm | 3,870 mm | −0,040 mm | −1,0 % | ±3 % |
+| <!--v:flex.brazier-sag-->Ø40 × 0,2 mm alüminyum boru, Brazier sınırının %85'inde uç sehimi (M/EI = κ − 1,5·C·κ³ boyunca integral; doğrusal kuram 3,562) | 3,911 mm | 3,962 mm | +0,052 mm | +1,3 % | ±3 % |
 | <!--v:flex.brazier-ovality-->Aynı yükte ilk kesitte (kenetten yarım parça, 15 mm) yassılma ζ | 0,098 | 0,098 | 0 | −0,3 % | ±5 % |
 | <!--v:flex.brazier-collapse-->Aynı borunun çöktüğü yük, Brazier sınırına (0,987·E·r·t²/√(1−ν²)) oranla | 1,000 | 1,013 | +0,013 | +1,3 % | ±3 % |
-| <!--v:flex.local-buckling-->Ø66 × 0,1 mm alüminyum borunun yerel burkulduğu yük, σkr·I/ro'ya oranla (NASA SP-8007 azaltma katsayısıyla) | 1,000 | 1,0131 | +0,0131 | +1,31 % | ±3 % |
+| <!--v:flex.local-buckling-->Ø66 × 0,1 mm alüminyum borunun yerel burkulduğu yük, σkr·I/ro'ya oranla (NASA SP-8007 azaltma katsayısıyla) | 1,000 | 1,0010 | +0,0010 | +0,10 % | ±3 % |
 | <!--v:flex.plate-warm-->200 × 200 × 2 mm alüminyum plaka, bir kenarı ankastre, +99,3 K: serbest kenarın boyuna / enine yer değiştirmesi (α·ΔT·L) | 0,4580 / 0,4580 mm | 0,4581 / 0,4581 mm | +0,0001 mm | ≈0 % | ±5 % |
 | <!--v:flex.plate-held-->Aynı plaka iki ucundan tutulu: o yöndeki gerilme (−E(T)·α·ΔT) ve serbest kenarın yer değiştirmesi | −151 MPa / 0 | −150,5 MPa / 0,0000 mm | — | ≈0 % | −5 / +3 %, α·ΔT·L'nin ±5 %'i |
-| <!--v:flex.bar-grows-->300 mm alüminyum çubuk, bir ucu ankastre, +100 K: ucun boyuna yer değiştirmesi (α·ΔT·L) | 0,6900 mm | 0,6897 mm | −0,0003 mm | −0,04 % | −5 / +3 % |
+| <!--v:flex.bar-grows-->300 mm alüminyum çubuk, bir ucu ankastre, +100 K: ucun boyuna yer değiştirmesi (α·ΔT·L) | 0,6900 mm | 0,6898 mm | −0,0002 mm | −0,02 % | −5 / +3 % |
 | <!--v:flex.bar-held-->100 × 10 × 10 mm çelik çubuk, iki ucu ankastre, +50 K: ısıl gerilme (−E(T)·α·ΔT) | −119,97 MPa | −119,95 MPa | +0,02 MPa | +0,01 % | ±1 % |
 | <!--v:flex.strip-buckling-->300 × 25 × 1 mm çelik şerit, iki ucu ankastre, +30 K: burkulma gerilmesi (π²·E·I/(L/2)²/A) | −7,31 MPa | −7,31 MPa | 0 MPa | ≈0 % | ±0,1 % |
-| <!--v:flex.strip-bow-->Aynı şerit +29,6 K'de: ortasının yayı, a = (2/π)·√(L·ΔL) | 3,422 mm | 3,357 mm | −0,065 mm | −1,9 % | ±10 % |
+| <!--v:flex.strip-bow-->Aynı şerit +29,6 K'de: ortasının yayı, a = (2/π)·√(L·ΔL) | 3,422 mm | 3,230 mm | −0,192 mm | −5,6 % | ±10 % |
 | <!--v:flex.arc-sag-->200 mm yarıçaplı çeyrek daire çelik şerit (20 × 1 mm), ayağından ankastre, kendi ağırlığı: uç sehimi (aynı merkez çizgisinde birim yük yöntemi) | 2,267 mm | 2,314 mm | +0,047 mm | +2,1 % | ±5 % |
 | <!--v:flex.arc-forward-->Aynı şeridin ucunun öne yatması | 2,910 mm | 2,933 mm | +0,022 mm | +0,8 % | ±5 % |
-| <!--v:flex.panel-->200 mm genişliğinde çeyrek silindir panel, aynı yük: serbest kenarın yer değiştirmesi (geniş plaka D·b; şerit E·I 3,843 mm) | 3,520 mm | 3,524 mm | +0,004 mm | +0,1 % | D·b'nin −%10'u … E·I'nın +%10'u |
+| <!--v:flex.panel-->200 mm genişliğinde çeyrek silindir panel, aynı yük: serbest kenarın yer değiştirmesi (geniş plaka D·b; şerit E·I 3,843 mm) | 3,520 mm | 3,527 mm | +0,007 mm | +0,2 % | D·b'nin −%10'u … E·I'nın +%10'u |
 | <!--v:flex.bimetal-->100 × 10 × 1 mm bimetal şerit (yarısı Invar, yarısı pirinç), bir ucu ankastre, +49,7 K: ucun kıvrılması (Timoshenko) | 6,933 mm | 6,937 mm | +0,003 mm | +0,05 % | ±3 % |
-| <!--v:flex.hinge-hardening-->İlk kesitini plastik momentine getiren ağırlığın 1,15 katı altındaki 100 × 10 × 3 mm çelik çubuk: ağırlığının mafsala verdiği moment, Mp + (H/E)·k·θp'ye göre (Mp 5,288 N·m) | 5,622 N·m | 5,662 N·m | +0,040 N·m | +0,7 % | (H/E)·k·θp'nin ±%25'i |
-| <!--v:flex.plate-hinge-->Bir kenarından sıkılı 200 × 200 × 3 mm çelik plaka, ilk mafsalının ağırlığının 1,05 katı altında: ağırlığının ilk sırasına birim genişlikte verdiği moment, mp + (H/E)·(D/ℓ)·θp'ye göre (mp = σy·h²/4 = 528,75 N·m/m) | 535,4 N·m/m | 538,4 N·m/m | +3,0 N·m/m | +0,6 % | ±3 % |
-| <!--v:flex.plate-set-->Aynı plaka yükü kalkınca: serbest kenarının kalıcı sehimi, mafsallarının tuttuğu dönüşlere göre | 34,08 mm | 34,01 mm | −0,07 mm | −0,2 % | ±10 % |
+| <!--v:flex.hinge-hardening-->İlk kesitini plastik momentine getiren ağırlığın 1,15 katı altındaki 100 × 10 × 3 mm çelik çubuk: ağırlığının mafsala verdiği moment, Mp + (H/E)·k·θp'ye göre (Mp 5,288 N·m) | 5,645 N·m | 5,692 N·m | +0,047 N·m | +0,8 % | (H/E)·k·θp'nin ±%25'i |
+| <!--v:flex.plate-hinge-->Bir kenarından sıkılı 200 × 200 × 3 mm çelik plaka, ilk mafsalının ağırlığının 1,05 katı altında: ağırlığının ilk sırasına birim genişlikte verdiği moment, mp + (H/E)·(D/ℓ)·θp'ye göre (mp = σy·h²/4 = 528,75 N·m/m) | 536,6 N·m/m | 533,6 N·m/m | −3,0 N·m/m | −0,6 % | ±3 % |
+| <!--v:flex.plate-set-->Aynı plaka yükü kalkınca: serbest kenarının kalıcı sehimi, mafsallarının tuttuğu dönüşlere göre | 40,20 mm | 39,97 mm | −0,23 mm | −0,6 % | ±10 % |
 | <!--v:cloth.peirce-->Düz tutulan ve eğilme boyunun iki katı taşan pamuklu şerit (150 g/m², eğilme rijitliği 10⁻⁴ N·m): kirişin açısından Peirce'ın c = l·[cos(θ/2)/(8·tan θ)]^⅓ ile bulunan eğilme boyu, (B/w)^⅓'e göre | 40,81 mm | 40,60 mm | −0,21 mm | −0,5 % | ±5 % |
 | <!--v:cloth.stretch-->0,5 kg'lık blok taşıyan 200 × 50 mm pamuklu şerit (5 kN/m): uzaması, F·L/(Y·W)'ye göre | 3,930 mm | 3,926 mm | −0,004 mm | −0,1 % | ±5 % |
 | <!--v:cloth.paper-fall-->Düz bırakılan 200 × 150 mm kâğıt (80 g/m²): düşme hızı, √(2·m·g/(ρ·C_n·A))'ya göre, C_n 1,17 | 1,046 m/s | 1,035 m/s | −0,011 m/s | −1,1 % | ±10 % |
@@ -385,7 +385,7 @@ Aralarındaki üçüncü plaka hepsini alır (`RadiationTests`). Parçalar aras�
 | <!--v:aero.past-stall-->Aynı tablo, stall'ın hemen ardı (11–25°, Re 1,6·10⁵ / 3,6·10⁵ / 7·10⁵ / 10⁶ / 2·10⁶; 30 nokta): kaldırmanın ayrılmış akışa düşüşü | örn. Re 3,6·10⁵: 12° 0,483, 14° 0,289, 20° 0,612 | 0,491 / 0,288 / 0,610 | ortalama sapma 0,022, en çok 0,073 | — | ortalama 0,04, en çok 0,12 |
 | <!--v:aero.fourbar-->Dört çubuk bağlantısı, 45° kol → yüzey | 20,70° | 20,69° | −0,01° | −0,05 % | ±0,5° |
 | <!--v:aero.flex-lift-->Esnek ama sert (12 mm çelik) kanadın kaldırması, aynı rijit kanada göre (15 m/s, 5°) | 6,130 N | 6,131 N | +0,001 N | +0,01 % | ±1 % |
-| <!--v:aero.flex-sag-->10 mm PLA kanadın kendi kaldırmasıyla uç sehimi, o şerit yükleriyle konsol hesabı Σ Fᵢ·aᵢ²·(3L − aᵢ)/(6EI) | 8,85 mm | 8,81 mm | −0,04 mm | −0,5 % | ±5 % |
+| <!--v:aero.flex-sag-->10 mm PLA kanadın kendi kaldırmasıyla uç sehimi, o şerit yükleriyle konsol hesabı Σ Fᵢ·aᵢ²·(3L − aᵢ)/(6EI) | 8,85 mm | 8,81 mm | −0,04 mm | −0,4 % | ±5 % |
 | <!--v:aero.rocket-cd-->Model roket Cd (OpenRocket sınıfı) | 0,5–0,7 | 0,64 | — | aralıkta | 0,4–0,8 |
 | <!--v:aero.plate-model-->Düşen plakanın yarı-durağan modeli, kendi katsayılarıyla (2005b: C_T 1,2, C_R π, A 1,4, B 1,0, μ 0,2), sonsuz şerit: I* = 1,1 / 1,4 | çırpınır / takla atar | ±87° / 4 s'de 16 tur | — | — | tanım |
 | <!--v:aero.plate-flutter-->Suda düşen alüminyum levha, 19 cm × 0,81 mm, eni kalınlığının 14 katı (Andersen ve ark. 2005a, tablo 1): ortalama yana / aşağı hız, dönüş | 19,8 / 9,0 cm/s, 6,8 rad/s | 21,1 / 8,0 cm/s, 9,2 rad/s | — | +6 % / −11 %, +35 % | hızlar ±%20, dönüş −%20…+%60 |

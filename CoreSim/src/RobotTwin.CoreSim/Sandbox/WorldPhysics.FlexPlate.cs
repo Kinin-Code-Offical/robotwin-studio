@@ -50,7 +50,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[flex-plate] An object's lattice, as built (its own "flex.segments", else <see cref="PlateSegments"/>); null when it is a beam.</summary>
         public static FlexPlate? FlexPlateFor(WorldObject o, Vec3 size)
         {
-            var p = FlexPlateLayout(size, o.Parameters.ContainsKey(FlexSegmentsKey) ? AskedSegments(o) : PlateSegments);
+            var p = FlexPlateLayout(size, o.Parameters.ContainsKey(FlexSegmentsKey) ? FlexSegments(o) : PlateSegments);
             if (p == null) return null;
             var drawn = FlexSize(o);
             double wall = p.AxisN == 0 ? drawn.X : p.AxisN == 1 ? drawn.Y : drawn.Z;
@@ -171,8 +171,8 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             // its pieces never meet one another (a thin plate bends, it does not fold onto itself): no contact between any two
-            for (int a1 = 0; a1 < pieces.Length; a1++)
-                for (int b1 = a1 + 1; b1 < pieces.Length; b1++) Scene.NoCollide.Add((pieces[a1], pieces[b1]));
+            int own = ++_flexBodies;
+            foreach (var piece in pieces) piece.PieceOf = own;
             it.Flex = pieces.ToList();
             it.FlexLengths = lengths;
             it.FlexAxis = p.AxisU;
@@ -181,6 +181,12 @@ namespace RobotTwin.CoreSim.Sandbox
             var V = q.Rotate(Along(p.AxisV, 1));   // the arc turns about it: the same everywhere
             Vec3 UAt(Quat turn) => q.Rotate(turn.Rotate(alongU));   // u's direction where the panel has turned so
             double maxOmega = 0;
+            int flexBody = own;   // [esnek-birlikte]
+
+            // [esnek-birlikte] each side also stretches and shears as the sheet between its two pieces does: across the gap E·h, in
+            // the plane 2·G·h (the sides of u and of v share a shear, each turned half of it), through the thickness 5/6·G·h
+            double g = e / (2 * (1 + nu));
+            Vec3 Stretch(double w, double gap) => new Vec3(e, 2 * g, g * 5 / 6) * (h * w / gap);
 
             SceneJoint Join(SceneBody a, SceneBody b, Vec3 anchorLocal, Vec3 axis, Vec3 secondary, Vec3 k, bool point, string name)
             {
@@ -193,6 +199,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 joint.AngularDriveDampingAxes = Damp(k);
                 joint.HardPoint = point;   // an edge's middle stays shared: the material bends at the springs, it does not open
                 _flexJoints.Add(joint);
+                joint.FlexBody = flexBody;
                 return joint;
             }
 
@@ -207,6 +214,7 @@ namespace RobotTwin.CoreSim.Sandbox
                         var k = new Vec3(2 * tw * w / cu, 2 * kU * w / cu, e * h * w * w * w / 12 / cu);
                         var (at, bend) = Surface(-p.Lu / 2 + (i - 0.5) * cu, p.CentresV[j]);
                         var joint = Join(pieces[p.Index(i - 1, j)], pieces[p.Index(i, j)], at, UAt(bend), V, k, true, o.Id + ":esnek-u" + i + "-" + j);
+                        joint.PointStiffness = Stretch(w, cu);
                         info.PlateJoints.Add((joint, 0, w, i, j));
                     }
 
@@ -216,6 +224,7 @@ namespace RobotTwin.CoreSim.Sandbox
                         var k = new Vec3(2 * tw * w / cv, 2 * kV * w / cv, e * h * w * w * w / 12 / cv);
                         var (at, bend) = Surface(p.CentresU[i], -p.Lv / 2 + (j - 0.5) * cv);
                         var joint = Join(pieces[p.Index(i, j - 1)], pieces[p.Index(i, j)], at, V, UAt(bend), k, true, o.Id + ":esnek-v" + i + "-" + j);
+                        joint.PointStiffness = Stretch(w, cv);
                         info.PlateJoints.Add((joint, 1, w, i, j));
                     }
                 }
@@ -252,7 +261,8 @@ namespace RobotTwin.CoreSim.Sandbox
             // [shared] coarse alone, fine when it touches something; cells thick for their size (h over a tenth of a cell: a
             // 10 mm PLA strip 150 mm wide cut in 14 × 3) need the fine one alone too: at the coarse one it swung ±115 mm for the
             // 19 mm it sags
-            NoteFlexOmega(it, maxOmega, 1e-5, h > 0.1 * Math.Min(cu, cv));
+            bool together = Scene.FlexBlockFits(p.Count, p.Nv + 2);
+            NoteFlexOmega(it, maxOmega, 1e-5, h > 0.1 * Math.Min(cu, cv), together ? 13.47 / (p.Lu * p.Lu) * Math.Sqrt(d / Math.Max(1e-12, rhoH)) : 0);
             var tipPiece = pieces[p.Index(p.Nu, p.Nv / 2)];   // [shell] where its free edge's middle rests, in its root's frame
             info.RestTip = root.Orientation.Conjugate.Rotate(tipPiece.Position + tipPiece.Orientation.Rotate(Along(p.AxisU, p.LengthsU[p.Nu] / 2)) - root.Position);
         }

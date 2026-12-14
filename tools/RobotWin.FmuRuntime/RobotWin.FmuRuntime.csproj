@@ -11,6 +11,9 @@
     <AssemblyName>robotwin_fmu</AssemblyName>
     <RootNamespace>RobotWin.FmuRuntime</RootNamespace>
     <PublishAot>true</PublishAot>
+    <!-- the runtime with the December 2026 security fixes, whatever SDK restores it; and no packs of frameworks it has no use for -->
+    <RuntimeFrameworkVersion>10.0.16</RuntimeFrameworkVersion>
+    <DisableTransitiveFrameworkReferenceDownloads>true</DisableTransitiveFrameworkReferenceDownloads>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <InvariantGlobalization>true</InvariantGlobalization>
     <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>

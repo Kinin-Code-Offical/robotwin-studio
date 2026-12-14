@@ -61,7 +61,7 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | <!--v:mech.restitution-->A 20 mm ball dropped from 0.5 m: its rebound speed over its impact speed. Steel on a steel block (hardened steel 0.9–0.95; a table-tennis ball on the ITTF's steel block 0.89–0.92), rubber on wood and on concrete (a solid rubber ball 0.70–0.85), steel on a concrete floor (a ball bearing: 0.60 measured), steel on wood | 0.9–0.95; 0.70–0.85; 0.70–0.85; 0.60; 0.45–0.62 | 0.920; 0.775; 0.791; 0.624; 0.535 | — | — | the ranges; the pair's e −0.02 / +0.01 |
 | <!--v:mech.headon-energy-->Energy lost in the collision, (1 − e²)·½μv² | 0.5184 J | 0.5184 J | 0 J | ≈0 % | ±2 % |
 | <!--v:mech.hertz-->A 20 mm ball dropped 0.5 m on a steel block, its blow as Hertz's contact gives it ((4/3)·E*·√R·δ^(3/2), 2.87·(m²/(R·E*²·v))^⅕): steel / rubber | 6738 N for 56.2 µs / 42 N for 1255.2 µs | 6731 N for 56.2 µs / 42 N for 1255.5 µs | −7 N; 0 | −0.1 %; 0 % | ±5 % |
-| <!--v:mech.material-damping-->A 300 × 25 × 2 mm flexible cantilever ringing down (18 Hz, 1 ms step): its damping ratio over the model's own (0.0095–0.010) against its material's η/2, PLA / steel | 0.0150 / 0.0003 | 0.0140 / 0.0003 | −0.001 / 0 | −7 % / — | ±40 % ± 0.001 |
+| <!--v:mech.material-damping-->A 300 × 25 × 2 mm flexible cantilever ringing down (18 Hz, 1 ms step): its damping ratio over the model's own (0.0095–0.010) against its material's η/2, PLA / steel | 0.0150 / 0.0003 | 0.0148 / 0.0003 | 0 / 0 | −2 % / — | ±40 % ± 0.001 |
 | <!--v:mech.contact-heat-->Friction and impacts heat the surfaces: a 1 kg steel box sliding to a stop on concrete from 3 m/s / a steel ball's bounce on concrete (½mv²(1 − e²), e 0.624) / a box at rest for 2 s / a 0.2 kg aluminium block from 5 m/s on concrete, its mean warming (its effusivity share 92.3 % of the heat) | 4.5000 J; 98.823 mJ; 0; 12.79 mK | 4.5000 J; 98.885 mJ; −1·10⁻²¹ J; 12.74 mK | — | 0 %; +0.06 %; —; −0.4 % | ±2 %; ±3 %; < 10⁻⁶ J; −5 / +2 % |
 | <!--v:mech.stack-heat-->A stack of 1 / 2 / 10 boxes (1 kg, 5 cm) dropped 25 mm together, settling for 1 s: the contacts' heat / the energy the stack lost | 1 | 0.983 / 0.990 / 0.999 | — | −1.74 / −0.97 / −0.08 % (the integrator's free flight in its bounces) | 2 / 1.5 / 0.5 % |
 | <!--v:mech.ramp-heat-->A 1 kg steel block sliding 0.82 m down a 30° steel ramp (μk 0.57 against tan 30° = 0.577), 1.000 → 1.050 m/s: the potential energy it lost less its gain in speed / the heat | equal | 3.9709 / 3.9708 J | −0.0001 J | ≈0 % | ±2 % |
@@ -128,42 +128,42 @@ Tests: `CableStretchTests`. 22 AWG wire: 0.3255 mm² of copper, E·A 38.1 kN, yi
 
 | Measurement | Theory / reference | Simulation | Absolute error | Relative error | Acceptance |
 | --- | --- | --- | --- | --- | --- |
-| <!--v:flex.ruler-sag-->300 × 25 × 1 mm steel ruler, tip sag under its own weight (q·L⁴/(8·E·I)) | 4.678 mm | 4.659 mm | −0.019 mm | −0.4 % | ±3 % |
+| <!--v:flex.ruler-sag-->300 × 25 × 1 mm steel ruler, tip sag under its own weight (q·L⁴/(8·E·I)) | 4.678 mm | 4.652 mm | −0.026 mm | −0.6 % | ±3 % |
 | <!--v:flex.ruler-f1-->The same ruler's first bending frequency (βL = 1.875) | 9.06 Hz | 9.08 Hz | +0.02 Hz | +0.2 % | ±3 % |
 | <!--v:flex.ruler-20g-->The ruler's sag with 20 g at its tip | 8.81 mm | 8.76 mm | −0.05 mm | −0.5 % | ±3 % |
 | <!--v:flex.ruler-stress-->The ruler's root stress (6·M/(b·h²)) | 20.79 MPa | 20.74 MPa | −0.05 MPa | −0.3 % | ±3 % |
-| <!--v:flex.yield-set-->A 400 × 10 × 10 mm S235 flexible cantilever in 20 pieces, loaded at its tip to 1.2 × its first yield and let go: the set it keeps (beam theory, bilinear steel) | 160.1 µm | 171.8 µm | +11.8 µm | +7.3 % | ±15 % |
+| <!--v:flex.yield-set-->A 400 × 10 × 10 mm S235 flexible cantilever in 20 pieces, loaded at its tip to 1.2 × its first yield and let go: the set it keeps (beam theory, bilinear steel) | 160.1 µm | 171.8 µm | +11.7 µm | +7.3 % | ±15 % |
 | <!--v:flex.large-bend-->A 200 × 10 × 1 mm PLA flexible strip in 20 pieces under a dead tip load of 2·EI/a²: its tip's displacement (the elastica) | 104.4 mm | 104.3 mm | −0.1 mm | −0.1 % | ±2 % |
-| <!--v:flex.simply-supported-->A 400 × 25 × 1 mm steel ruler laid on two knife edges 380 mm apart: its sag between them against q·L²·(5L² − 24a²)/(384·E·I) | 1.250 mm | 1.244 mm | −0.007 mm | −0.5 % | ±5 % |
-| <!--v:flex.plate-f1-->200 × 200 × 2 mm steel cantilever plate, mode 1 (Leissa, λ² = 3.492, ν = 0.3) | 42.31 Hz | 42.35 Hz | +0.04 Hz | +0.09 % | ±3 % |
-| <!--v:flex.plate-f2-->The same plate, mode 2 (twisting, λ² = 8.525) | 103.29 Hz | 99.48 Hz | −3.80 Hz | −3.7 % | ±5 % |
-| <!--v:flex.plate-sag-->The same plate's free-edge middle sag: between the wide plate's q·a⁴/(8D) and the strip's q·a⁴/(8D(1−ν²)) | 0.2116–0.2310 mm | 0.2148 mm | — | in the range | range |
-| <!--v:flex.rod-sag-->Ø8 × 400 mm steel rod, tip sag under its own weight (I = πr⁴/4) | 0.3080 mm | 0.3058 mm | −0.0022 mm | −0.7 % | ±3 % |
-| <!--v:flex.rod-f1-->The same rod's first bending frequency | 35.30 Hz | 35.36 Hz | +0.06 Hz | +0.2 % | ±3 % |
+| <!--v:flex.simply-supported-->A 400 × 25 × 1 mm steel ruler laid on two knife edges 380 mm apart: its sag between them against q·L²·(5L² − 24a²)/(384·E·I) | 1.250 mm | 1.249 mm | −0.001 mm | −0.1 % | ±5 % |
+| <!--v:flex.plate-f1-->200 × 200 × 2 mm steel cantilever plate, mode 1 (Leissa, λ² = 3.492, ν = 0.3) | 42.31 Hz | 42.34 Hz | +0.03 Hz | +0.08 % | ±3 % |
+| <!--v:flex.plate-f2-->The same plate, mode 2 (twisting, λ² = 8.525) | 103.29 Hz | 99.73 Hz | −3.56 Hz | −3.4 % | ±5 % |
+| <!--v:flex.plate-sag-->The same plate's free-edge middle sag: between the wide plate's q·a⁴/(8D) and the strip's q·a⁴/(8D(1−ν²)) | 0.2116–0.2310 mm | 0.2147 mm | — | in the range | range |
+| <!--v:flex.rod-sag-->Ø8 × 400 mm steel rod, tip sag under its own weight (I = πr⁴/4) | 0.3080 mm | 0.3069 mm | −0.0012 mm | −0.4 % | ±3 % |
+| <!--v:flex.rod-f1-->The same rod's first bending frequency | 35.30 Hz | 35.37 Hz | +0.07 Hz | +0.2 % | ±3 % |
 | <!--v:flex.rod-stress-->The same rod's root stress (M·r/I) | 6.161 MPa | 6.145 MPa | −0.015 MPa | −0.3 % | ±3 % |
-| <!--v:flex.tube-sag-->Ø20 × 1 × 600 mm aluminium tube, tip sag (I = π(r⁴out − r⁴in)/4) | 0.1374 mm | 0.1375 mm | +0.0001 mm | +0.07 % | ±3 % |
-| <!--v:flex.tube-f1-->The same tube's first bending frequency | 52.85 Hz | 53.33 Hz | +0.48 Hz | +0.9 % | ±3 % |
+| <!--v:flex.tube-sag-->Ø20 × 1 × 600 mm aluminium tube, tip sag (I = π(r⁴out − r⁴in)/4) | 0.1374 mm | 0.1365 mm | −0.0009 mm | −0.69 % | ±3 % |
+| <!--v:flex.tube-f1-->The same tube's first bending frequency | 52.85 Hz | 52.86 Hz | +0.01 Hz | ≈0 % | ±3 % |
 | <!--v:flex.cool-->A 300 × 25 × 2 mm steel bar, flexible and rigid, cooling 5 s from 120 °C in still air | −1.336 K (rigid) | −1.336 K | 0 K | ≈0 % | ±2 % |
-| <!--v:flex.push-->A 0.5 N constant push on a free flexible bar: its travel in 0.2 s (½·F/m·t²), at the root and the tip | 84.93 mm | 84.90 / 84.90 mm | −0.02 mm | −0.03 % | ±3 % |
-| <!--v:flex.pla-warm-->A 150 × 20 × 3 mm PLA ruler's sag at 55 °C against 25 °C (E(25)/E(55)) | ×1.453 | ×1.454 | 0 | +0.02 % | ±3 % |
+| <!--v:flex.push-->A 0.5 N constant push on a free flexible bar: its travel in 0.2 s (½·F/m·t²), at the root and the tip | 84.93 mm | 84.94 / 84.94 mm | +0.01 mm | +0.01 % | ±3 % |
+| <!--v:flex.pla-warm-->A 150 × 20 × 3 mm PLA ruler's sag at 55 °C against 25 °C (E(25)/E(55)) | ×1.453 | ×1.453 | 0 | ≈0 % | ±3 % |
 | <!--v:flex.drop-energy-->A 50 g block dropped 28 mm on a clamped steel ruler: its largest mechanical energy | 259.96 mJ (start) | 259.96 mJ | 0 mJ | ≈0 % | +0.1 % |
-| <!--v:flex.brazier-sag-->A Ø40 × 0.2 mm aluminium tube at 85 % of Brazier's limit, tip sag (M/EI = κ − 1.5·C·κ³ integrated along it; linear theory 3.562) | 3.911 mm | 3.870 mm | −0.040 mm | −1.0 % | ±3 % |
+| <!--v:flex.brazier-sag-->A Ø40 × 0.2 mm aluminium tube at 85 % of Brazier's limit, tip sag (M/EI = κ − 1.5·C·κ³ integrated along it; linear theory 3.562) | 3.911 mm | 3.962 mm | +0.052 mm | +1.3 % | ±3 % |
 | <!--v:flex.brazier-ovality-->The same load, flattening ζ at the first section (half a piece, 15 mm, from the clamp) | 0.098 | 0.098 | 0 | −0.3 % | ±5 % |
 | <!--v:flex.brazier-collapse-->The same tube's collapse load against Brazier's limit (0.987·E·r·t²/√(1−ν²)) | 1.000 | 1.013 | +0.013 | +1.3 % | ±3 % |
-| <!--v:flex.local-buckling-->A Ø66 × 0.1 mm aluminium tube's local buckling load against σcr·I/ro (NASA SP-8007's knockdown) | 1.000 | 1.0131 | +0.0131 | +1.31 % | ±3 % |
+| <!--v:flex.local-buckling-->A Ø66 × 0.1 mm aluminium tube's local buckling load against σcr·I/ro (NASA SP-8007's knockdown) | 1.000 | 1.0010 | +0.0010 | +0.10 % | ±3 % |
 | <!--v:flex.plate-warm-->A 200 × 200 × 2 mm aluminium plate clamped along one edge, +99.3 K: its free edge's move along it / across (α·ΔT·L) | 0.4580 / 0.4580 mm | 0.4581 / 0.4581 mm | +0.0001 mm | ≈0 % | ±5 % |
 | <!--v:flex.plate-held-->The same plate held at both ends: its stress along them (−E(T)·α·ΔT) and its free edge's move | −151 MPa / 0 | −150.5 MPa / 0.0000 mm | — | ≈0 % | −5 / +3 %, ±5 % of α·ΔT·L |
-| <!--v:flex.bar-grows-->A 300 mm aluminium bar clamped at one end, +100 K: its tip's move along it (α·ΔT·L) | 0.6900 mm | 0.6897 mm | −0.0003 mm | −0.04 % | −5 / +3 % |
+| <!--v:flex.bar-grows-->A 300 mm aluminium bar clamped at one end, +100 K: its tip's move along it (α·ΔT·L) | 0.6900 mm | 0.6898 mm | −0.0002 mm | −0.02 % | −5 / +3 % |
 | <!--v:flex.bar-held-->A 100 × 10 × 10 mm steel bar clamped at both ends, +50 K: its thermal stress (−E(T)·α·ΔT) | −119.97 MPa | −119.95 MPa | +0.02 MPa | +0.01 % | ±1 % |
 | <!--v:flex.strip-buckling-->A 300 × 25 × 1 mm steel strip clamped at both ends, +30 K: its buckling stress (π²·E·I/(L/2)²/A) | −7.31 MPa | −7.31 MPa | 0 MPa | ≈0 % | ±0.1 % |
-| <!--v:flex.strip-bow-->The same strip at +29.6 K: its middle's bow, a = (2/π)·√(L·ΔL) | 3.422 mm | 3.357 mm | −0.065 mm | −1.9 % | ±10 % |
+| <!--v:flex.strip-bow-->The same strip at +29.6 K: its middle's bow, a = (2/π)·√(L·ΔL) | 3.422 mm | 3.230 mm | −0.192 mm | −5.6 % | ±10 % |
 | <!--v:flex.arc-sag-->A quarter-circle steel strip of 200 mm radius (20 × 1 mm) clamped at its foot, its own weight: tip sag (the unit-load method on the same centreline) | 2.267 mm | 2.314 mm | +0.047 mm | +2.1 % | ±5 % |
 | <!--v:flex.arc-forward-->The same strip's tip leaning forward | 2.910 mm | 2.933 mm | +0.022 mm | +0.8 % | ±5 % |
-| <!--v:flex.panel-->A quarter-cylinder panel 200 mm wide, the same load: its free edge's move (a wide plate's D·b; the strip's E·I 3.843 mm) | 3.520 mm | 3.524 mm | +0.004 mm | +0.1 % | −10 % of D·b … +10 % of E·I |
+| <!--v:flex.panel-->A quarter-cylinder panel 200 mm wide, the same load: its free edge's move (a wide plate's D·b; the strip's E·I 3.843 mm) | 3.520 mm | 3.527 mm | +0.007 mm | +0.2 % | −10 % of D·b … +10 % of E·I |
 | <!--v:flex.bimetal-->A 100 × 10 × 1 mm bimetal strip (half Invar, half brass) clamped at one end, +49.7 K: its tip's curl (Timoshenko) | 6.933 mm | 6.937 mm | +0.003 mm | +0.05 % | ±3 % |
-| <!--v:flex.hinge-hardening-->A 100 × 10 × 3 mm steel bar under 1.15 times the weight that brings its first section to its plastic moment: the moment its weight puts on its hinge against Mp + (H/E)·k·θp (Mp 5.288 N·m) | 5.622 N·m | 5.662 N·m | +0.040 N·m | +0.7 % | ±25 % of (H/E)·k·θp |
-| <!--v:flex.plate-hinge-->A 200 × 200 × 3 mm steel plate clamped along one edge under 1.05 times its first hinge's weight: the moment a unit width its weight puts on its first row against mp + (H/E)·(D/ℓ)·θp (mp = σy·h²/4 = 528.75 N·m/m) | 535.4 N·m/m | 538.4 N·m/m | +3.0 N·m/m | +0.6 % | ±3 % |
-| <!--v:flex.plate-set-->The same plate unloaded: its free edge's set against the turns its hinges kept | 34.08 mm | 34.01 mm | −0.07 mm | −0.2 % | ±10 % |
+| <!--v:flex.hinge-hardening-->A 100 × 10 × 3 mm steel bar under 1.15 times the weight that brings its first section to its plastic moment: the moment its weight puts on its hinge against Mp + (H/E)·k·θp (Mp 5.288 N·m) | 5.645 N·m | 5.692 N·m | +0.047 N·m | +0.8 % | ±25 % of (H/E)·k·θp |
+| <!--v:flex.plate-hinge-->A 200 × 200 × 3 mm steel plate clamped along one edge under 1.05 times its first hinge's weight: the moment a unit width its weight puts on its first row against mp + (H/E)·(D/ℓ)·θp (mp = σy·h²/4 = 528.75 N·m/m) | 536.6 N·m/m | 533.6 N·m/m | −3.0 N·m/m | −0.6 % | ±3 % |
+| <!--v:flex.plate-set-->The same plate unloaded: its free edge's set against the turns its hinges kept | 40.20 mm | 39.97 mm | −0.23 mm | −0.6 % | ±10 % |
 | <!--v:cloth.peirce-->A cotton strip (150 g/m², bending rigidity 10⁻⁴ N·m) held flat and overhanging twice its bending length: its bending length from the chord's angle by Peirce's c = l·[cos(θ/2)/(8·tan θ)]^⅓ against (B/w)^⅓ | 40.81 mm | 40.60 mm | −0.21 mm | −0.5 % | ±5 % |
 | <!--v:cloth.stretch-->A 200 × 50 mm cotton strip (5 kN/m) carrying a 0.5 kg block: its stretch against F·L/(Y·W) | 3.930 mm | 3.926 mm | −0.004 mm | −0.1 % | ±5 % |
 | <!--v:cloth.paper-fall-->A 200 × 150 mm sheet of paper (80 g/m²) let go flat: its falling speed against √(2·m·g/(ρ·C_n·A)), C_n 1.17 | 1.046 m/s | 1.035 m/s | −0.011 m/s | −1.1 % | ±10 % |
@@ -385,7 +385,7 @@ A third plate between them takes all of it (`RadiationTests`). The air between p
 | <!--v:aero.past-stall-->Same table, just past the stall (11–25°, Re 1.6·10⁵ / 3.6·10⁵ / 7·10⁵ / 10⁶ / 2·10⁶; 30 points): the lift falling onto the separated flow's | e.g. Re 3.6·10⁵: 12° 0.483, 14° 0.289, 20° 0.612 | 0.491 / 0.288 / 0.610 | mean deviation 0.022, largest 0.073 | — | mean 0.04, largest 0.12 |
 | <!--v:aero.fourbar-->Four-bar linkage, 45° horn → surface | 20.70° | 20.69° | −0.01° | −0.05 % | ±0.5° |
 | <!--v:aero.flex-lift-->A flexible but stiff (12 mm steel) wing's lift against the same rigid wing (15 m/s, 5°) | 6.130 N | 6.131 N | +0.001 N | +0.01 % | ±1 % |
-| <!--v:aero.flex-sag-->A 10 mm PLA wing's tip sag under its own lift, against the cantilever with those strip loads Σ Fᵢ·aᵢ²·(3L − aᵢ)/(6EI) | 8.85 mm | 8.81 mm | −0.04 mm | −0.5 % | ±5 % |
+| <!--v:aero.flex-sag-->A 10 mm PLA wing's tip sag under its own lift, against the cantilever with those strip loads Σ Fᵢ·aᵢ²·(3L − aᵢ)/(6EI) | 8.85 mm | 8.81 mm | −0.04 mm | −0.4 % | ±5 % |
 | <!--v:aero.rocket-cd-->Model rocket Cd (OpenRocket class) | 0.5–0.7 | 0.64 | — | in range | 0.4–0.8 |
 | <!--v:aero.plate-model-->The falling plate's quasi-steady model with its own coefficients (2005b: C_T 1.2, C_R π, A 1.4, B 1.0, μ 0.2), an endless strip: I* = 1.1 / 1.4 | flutters / tumbles | ±87° / 16 turns in 4 s | — | — | definition |
 | <!--v:aero.plate-flutter-->An aluminium plate falling in water, 19 cm × 0.81 mm, 14 times as wide as thick (Andersen et al. 2005a, table 1): mean speed sideways / down, rotation | 19.8 / 9.0 cm/s, 6.8 rad/s | 21.1 / 8.0 cm/s, 9.2 rad/s | — | +6 % / −11 %, +35 % | speeds ±20 %, rotation −20…+60 % |

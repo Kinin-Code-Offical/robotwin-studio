@@ -52,8 +52,12 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private bool InWeldGroup(int body) => body >= 0 && _groupOf[body] != null;
 
-        /// <summary>Both bodies are parts of the same welded group (they cannot move relative to each other).</summary>
-        private bool SameWeldGroup(int a, int b) => a >= 0 && b >= 0 && _groupOf[a] != null && ReferenceEquals(_groupOf[a], _groupOf[b]);
+        /// <summary>
+        /// Both bodies are parts of the same welded group (they cannot move relative to each other). Asked before a step has grouped
+        /// them (a fast body's substeps), one added since the last step is in none.
+        /// </summary>
+        private bool SameWeldGroup(int a, int b) =>
+            a >= 0 && b >= 0 && a < _groupOf.Length && b < _groupOf.Length && _groupOf[a] != null && ReferenceEquals(_groupOf[a], _groupOf[b]);
 
         private bool IsActiveWeld(SceneJoint j)
         {

@@ -19,11 +19,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Flexible bodies run several times faster:** a body's pieces, the springs between them and what is fastened to it are solved as one system, and its substep goes by its own first vibration instead of its lightest piece's. A plate of 10 cells takes 7 ms a millisecond instead of 66, one of 16 cells 23 instead of 400; the flexible bodies template runs twice as fast. More pieces no longer make the substep finer, and a thick bar keeps the number it is asked for [esnek-birlikte]
 - **Cloths run twice as fast:** the sheet's equations are solved over runs of its threads, bends and cells with the processor's vectors, each constraint worked out once a step; the cloth template's step went from 3.7 to 1.8 ms on a busy computer, with the same motion [kumas-hiz]
 - **A timeline load's arrow shows where it acts:** it stands outside the part, its head on the point where it presses on a face and its tail there where it pulls at one; a load inside the part has a dot at its place and a dashed line to where the arrow starts [yuk-cizelgesi]
 
 ### Fixed
 
+- **A swinging plate keeps its pitch and its energy:** its twist rang higher the wider it swung; the sheet now stretches in its own plane as its material does, and its first modes keep their frequency at any amplitude. A flexible body's vibration dies by its own damping, not by the solver's, and a ruler or a plate spinning at 300 rad/s loses less than 0.3 % of its energy in a second [esnek-birlikte]
+- **A body that starts fast among many no longer stops the run:** with more than sixteen bodies in the world, one moving faster than its own thickness a step ended the first step with an error [kaynak-tablosu]
 - **What is being typed in a load's box stays:** a click that moved on from a box the world was rebuilding its panel for was lost, and the panel jumped to its top. The panel waits for the mouse and an open list, and keeps its place and the box you are in [yuk-cizelgesi]
 - **A new force moves the part it is put on:** it began below what the friction under a standing part holds [yuk-cizelgesi]
 - **A part is added where you right-clicked:** **Add** in the 3D view's menu put it beside the last one [dunya-ekle]

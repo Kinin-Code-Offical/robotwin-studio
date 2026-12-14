@@ -279,9 +279,9 @@ namespace RobotTwin.CoreSim.Mechanics
             var units = _jointUnits;
             units.Clear();
             for (int i = 0; i < _rowCount; i++)
-                if (Chained(ref _rows[i])) units.Add(i);
+                if (Chained(ref _rows[i]) && !(_flexBlockCount > 0 && _flexBlockOfRow[i] >= 0)) units.Add(i);
             for (int t = 0; t < _pointCount; t++)
-                if (Chained(ref _points[t]))
+                if (Chained(ref _points[t]) && !(_flexBlockCount > 0 && _flexBlockOfPoint[t] >= 0))
                     for (int a = 0; a < 3; a++) units.Add(-(1 + 3 * t + a));
 
             // [perf] the same units on the same bodies as the last substep: the same chains, only K changed (the bodies turned)

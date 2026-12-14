@@ -259,6 +259,10 @@ namespace RobotTwin.CoreSim.Sandbox
                 else if (y == b) set.Add(x);
             }
 
+            if (b.PieceOf != 0)
+                foreach (var other in Scene.Bodies)
+                    if (other.PieceOf == b.PieceOf) set.Add(other);
+
             return set;
         }
 

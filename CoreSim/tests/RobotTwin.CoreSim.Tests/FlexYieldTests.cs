@@ -118,12 +118,12 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
-        /// [fem-plastik] A thick bar asked for more pieces than its substep can follow (200 × 10 × 10 mm in 20: each piece would
-        /// swing past the flexible substep's floor, and it blew up under 2 N) is cut in fewer: it stays put and bends as beam
-        /// theory says, F·L³/(3·E·I) at the tip.
+        /// [fem-plastik] [esnek-birlikte] A thick bar cut fine (200 × 10 × 10 mm in 20: each piece swings far faster than the substep,
+        /// and solved one after another they blew up under 2 N) keeps the pieces it is asked for and bends as beam theory says,
+        /// F·L³/(3·E·I) at the tip.
         /// </summary>
         [Fact]
-        public void AThickBarCutTooFineIsCutAsFineAsItsSubstepFollows()
+        public void AThickBarCutFineBendsAsBeamTheorySays()
         {
             const double L = 0.2;
             var steel = StructuralMaterial.For("ÇELİK");
@@ -147,8 +147,8 @@ namespace RobotTwin.CoreSim.Tests
             double ei = steel.E * Math.Pow(S, 4) / 12, theory = force * at * at * (3 * L - at) / (6 * ei);   // the tip, loaded at `at`
             double tipNow = p.FlexStateOf(bar.Id)!.Value.TipDeflection;
             _out.WriteLine($"asked 20 pieces, cut in {n}: tip {tipNow * 1e3:0.0000} mm under {force} N (theory {theory * 1e3:0.0000})");
-            Assert.InRange(n, 2, 19);
-            Assert.InRange(tipNow, 0.95 * theory, 1.05 * theory);
+            Assert.Equal(20, n);
+            Assert.InRange(tipNow, 0.98 * theory, 1.02 * theory);
         }
     }
 }

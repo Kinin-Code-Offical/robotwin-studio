@@ -152,10 +152,23 @@ namespace RobotTwin.CoreSim.Tests
                     if (p.FlexStateOf(bar.Id) is { } r) worst = Math.Max(worst, r.EquivalentStress);
                 }
 
-                p.SetTemperature(bar.Id, cooledTo);
-                for (int i = 0; i < 700; i++) p.Advance(1e-3, null);
+                // cooled over 0.4 s: at once it would spring back through its straight shape, and its root's stress then goes to twice
+                // the curl's own 140 MPa (the modes of a cantilever let go from a constant curvature: 1.99 at 10 mm), past its yield
+                for (int i = 1; i <= 400; i++)
+                {
+                    p.SetTemperature(bar.Id, placed + (cooledTo - placed) * i / 400);
+                    p.Advance(1e-3, null);
+                }
+
+                double tip = 0;   // its middle over the last 0.3 s: it still swings a little
+                for (int i = 0; i < 600; i++)
+                {
+                    p.Advance(1e-3, null);
+                    if (i >= 300) tip += p.FlexTip(bar.Id)!.Value.Z / 300;
+                }
+
                 Assert.DoesNotContain(p.DrainEvents(), e => e.Message.Contains("akma"));
-                return (worst, p.FlexTip(bar.Id)!.Value.Z);
+                return (worst, tip);
             }
 
             var hot = Run(120, 20);

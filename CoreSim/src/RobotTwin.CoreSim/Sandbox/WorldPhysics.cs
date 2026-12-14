@@ -85,6 +85,9 @@ namespace RobotTwin.CoreSim.Sandbox
             public double FlexOmega, FlexFloor = 1;
 
             public bool FlexWide;
+
+            /// <summary>[esnek-birlikte] Its first swing as a whole, free in the air (rad/s), when the solver takes its pieces together; 0: one after another.</summary>
+            public double FlexFirst;
             public double[]? FlexLengths;
             public int FlexAxis;
             public FlexInfo? FlexInfo;   // [flex] stresses and yield (Sandbox/WorldPhysics.FlexState.cs)
@@ -834,6 +837,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private bool SameAssembly(SceneBody a, SceneBody b)
         {
+            if (a.PieceOf != 0 && a.PieceOf == b.PieceOf) return true;
             foreach (var (x, y) in Scene.NoCollide)
             {
                 if ((x == a && y == b) || (x == b && y == a)) return true;

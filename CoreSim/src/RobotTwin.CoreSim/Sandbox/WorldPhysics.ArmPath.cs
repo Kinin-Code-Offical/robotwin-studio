@@ -81,7 +81,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
             // Everything else that is solid, as it stands now; pieces bolted to the arm's base or links (its pedestal) are not obstacles.
             var attached = new HashSet<SceneBody>();
-            foreach (var (a, b) in Scene.NoCollide)
+            foreach (var (a, b) in Scene.KeptApart())
             {
                 if (moving.Contains(a)) attached.Add(b);
                 if (moving.Contains(b)) attached.Add(a);

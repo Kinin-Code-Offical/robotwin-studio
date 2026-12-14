@@ -6418,12 +6418,14 @@ asamalar:
     not: '100 rad/s''de serbest bırakılan dört çubuk ve krank-biyeller enerjilerini %0,1 içinde koruyor; düzeltmeden önce paralelkenar o noktada taşıyordu. Biyeli krank kadar olan krank-biyel adımda %0,4''ten az yitiriyor (önce %37), motorla sürülen paralelkenarın mafsalları 34 µm''den az açılıyor (önce 8,6 mm).'
   - id: esnek-birlikte-cozum
     baslik: 'Esnek gövdenin parçaları tek takımda çözülür'
-    ayrinti: 'Esnek gövdenin parçaları bugün birbiri ardına çözülüyor; temas ederken bir milisaniyeyi 64 alt adıma bölmek gerekiyor ve esnek gövdeler şablonu gerçek zamanın dörtte birinde koşuyor. Parçaların yayları ve bağları bir gövde için tek bantlı takımda, temaslarıyla birlikte çözülürse adım büyüyebilir.'
+    ayrinti: 'Esnek gövdenin parçaları, aralarındaki yaylar ve gövdeye tutturulmuş parçalar alt adımda tek bantlı takımda çözülür. Alt adım en hafif parçanın değil gövdenin ilk titreşimine göre seçilir; parçaların ortak noktası malzemenin kendisi kadar esner.'
     alan: Performans
     oncelik: P1
     kim: Ana oturum
-    durum: yapilacak
-    not: '14 Aralık ölçümü: sürenin %96''sı katı cisim adımında, yarısı eklem geçişlerinde. Geçiş sayısını azaltmak çözümü ıraksatıyor.'
+    durum: bitti
+    tarih: 2026-12-14
+    kanit: 'FlexSpinTests, FlexPlateTests, FlexYieldTests; Mechanics/PhysicsScene.FlexBlocks.cs'
+    not: '10 hücreli plaka 9 kat, 16 hücreli plaka 17 kat, esnek gövdeler şablonu 2 kat hızlandı. Plakanın burulma titreşimi genlikle sertleşmiyor (99,9 Hz; önce 158 Hz''e kadar), 300 rad/s''de dönen cetvel ve plaka saniyede enerjisinin %0,3''ünden azını yitiriyor.'
   - id: capraz-paralelkenar
     baslik: 'Çapraz duruma geçen paralelkenar'
     ayrinti: 'Hızla dönerken çapraz (kolları ters yöne dönen) duruma geçen paralelkenar, kolların hizalandığı her geçişte enerji yitiriyor ve birkaç turda duruyor. O anda pimin taşıdığı kuvvet büyük; denklem bırakılmadan geçilmesi gerekiyor.'

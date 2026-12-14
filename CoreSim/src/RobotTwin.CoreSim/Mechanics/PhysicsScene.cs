@@ -715,6 +715,18 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Extra body pairs that never collide (parts of one assembly modelled with approximate shapes).</summary>
         public List<(SceneBody A, SceneBody B)> NoCollide { get; } = new List<(SceneBody A, SceneBody B)>();
 
+        /// <summary>The pairs that never meet, those of one body's pieces (<see cref="SceneBody.PieceOf"/>) with them.</summary>
+        internal IEnumerable<(SceneBody A, SceneBody B)> KeptApart()
+        {
+            foreach (var pair in NoCollide) yield return pair;
+            foreach (var pieces in Bodies.Where(b => b.PieceOf != 0).GroupBy(b => b.PieceOf))
+            {
+                var all = pieces.ToList();
+                for (int i = 0; i < all.Count; i++)
+                    for (int j = i + 1; j < all.Count; j++) yield return (all[i], all[j]);
+            }
+        }
+
         /// <summary>[layers] Unity's layer collision matrix: bit b of layer a's mask is set when its bodies meet layer b's (all set by default).</summary>
         public uint[] LayerMasks { get; } = Enumerable.Repeat(uint.MaxValue, 32).ToArray();
 
@@ -1165,6 +1177,7 @@ namespace RobotTwin.CoreSim.Mechanics
             PreparePatches();   // [perf] each flat patch's system once for the substep (Mechanics/PhysicsScene.Patches.cs)
             PrepareStacks();   // [dr-kutle-orani] the contacts round a light body under a heavy one: one system (Mechanics/PhysicsScene.ContactStacks.cs)
             BuildIslands();   // [islands] Mechanics/PhysicsScene.Islands.cs
+            BuildFlexBlocks(h);   // [esnek-birlikte] a flexible body's springs and points together (Mechanics/PhysicsScene.FlexBlocks.cs)
             BuildJointChains(h);   // [d2-1] joints held together through their bodies: one system each (Mechanics/PhysicsScene.JointChains.cs)
             HoldPushes();   // [eklem-birlikte] what one joint holds of the substep's forces, its point and its rows together (Mechanics/PhysicsScene.JointHolds.cs)
             _pass = (h, cBias, cMass, cImp, jBias, jMass, jImp);
@@ -1225,6 +1238,7 @@ namespace RobotTwin.CoreSim.Mechanics
             TurnJointArms();   // [solver] the relaxation solves where the anchors are now
             MeetContactArms();   // [acisal-momentum] and each contact between moving bodies at one point
             RefactorJointChains();   // [d2-1] with the arms turned
+            RefactorFlexBlocks();
             if (_islandCount < 2) RelaxIsland(-1);
             else ForIslands(_relax ??= RelaxIsland);
             for (int i = 0; i < _rowCount; i++) KeepRowImpulse(i);   // [solver] the rows' impulses back to their joints (and tethers)
@@ -1443,6 +1457,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             var bb = Bodies[b];
             if (!LayersMeet(ba, bb)) return;   // [layers]
+            if (ba.PieceOf != 0 && ba.PieceOf == bb.PieceOf) return;
             if (_noCollide.Count > 0 && _noCollide.Contains(PairKey(a, b))) return;
             if (SameWeldGroup(a, b)) return;   // [weld] parts of one rigid body do not collide with each other
             bool swap = ba.IsStatic || (Asleep(a) && !bb.IsStatic); // [phys]
@@ -3212,6 +3227,13 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int t = rf; t < rt; t++)
             {
                 int ri = order[t];
+                if (_flexBlockCount > 0 && _flexBlockOfRow[ri] >= 0)
+                {
+                    var block = _flexBlocks[_flexBlockOfRow[ri]];   // [esnek-birlikte] led by one of its springs
+                    if (block.Leader == ri) SolveFlexBlock(block, useBias, biasRate, h);
+                    continue;
+                }
+
                 if (_jointChainCount > 0 && _jointChainOfRow[ri] >= 0)
                 {
                     // [d2-1] a chain's rigid rows: its leader's turn solves them all, with its point blocks
@@ -3288,6 +3310,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int t = pf; t < pt; t++)
             {
                 int ti = pi == null ? t : pi[t];
+                if (_flexBlockCount > 0 && _flexBlockOfPoint[ti] >= 0) continue;   // [esnek-birlikte]
                 if (_jointChainCount > 0 && _jointChainOfPoint[ti] >= 0)
                 {
                     var chain = _jointChains[_jointChainOfPoint[ti]];   // [d2-1] a chain of ball joints is led by a point block

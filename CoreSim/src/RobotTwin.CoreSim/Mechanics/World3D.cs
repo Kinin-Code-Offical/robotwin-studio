@@ -271,6 +271,9 @@ namespace RobotTwin.CoreSim.Mechanics
 
         public bool Collides { get; set; } = true;
 
+        /// <summary>Above 0: one of the pieces of a thin flexible body (its number); pieces of one body never meet one another.</summary>
+        public int PieceOf { get; set; }
+
         /// <summary>Seen by range sensors.</summary>
         public bool SensorVisible { get; set; } = true;
 

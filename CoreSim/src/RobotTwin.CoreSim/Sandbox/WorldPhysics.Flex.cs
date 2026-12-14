@@ -65,46 +65,8 @@ namespace RobotTwin.CoreSim.Sandbox
             return (ro, wall > 0 ? Math.Max(0, ro - Math.Min(wall, ro)) : 0);
         }
 
-        public static int FlexSegments(WorldObject o)
-        {
-            int asked = AskedSegments(o);
-            // [fem-plastik] a beam's pieces no shorter than its substep can follow: past that a thick bar cut fine (10 × 10 mm,
-            // 20 pieces of 10 mm) swung faster than the flexible substep's floor and blew up
-            var size = FlexSize(o);
-            if (FlexPlateLayout(size, asked) != null) return asked;   // a plate's cells are its own
-            int n = asked;
-            while (n > 2 && FlexPieceOmega(o, size, n) * FlexFloorStep > FlexCoarseStable) n--;
-            return n;
-        }
-
-        /// <summary>The pieces "flex.segments" asks for: 2 to 40, 10 unless it says.</summary>
-        private static int AskedSegments(WorldObject o) => (int)Math.Max(2, Math.Min(40, Math.Round(Param(o, FlexSegmentsKey, 10))));
-
-        /// <summary>[fem-plastik] The flexible substep's floor (s) and the ω·h its springs stay stable within alone.</summary>
-        private const double FlexFloorStep = 2e-5, FlexCoarseStable = 6;
-
-        /// <summary>
-        /// [fem-plastik] The fastest a beam's neighbouring pieces swing against each other cut in <paramref name="n"/> (rad/s):
-        /// 2·√(k/I) about the softer bending axis or in torsion, as <see cref="AddFlexPieces"/> sets its substep by.
-        /// </summary>
-        private static double FlexPieceOmega(WorldObject o, Vec3 size, int n)
-        {
-            var mat = MaterialOf(o).Structure();
-            var (axis, _, _) = FlexLayout(size, n);
-            double length = axis == 0 ? size.X : axis == 1 ? size.Y : size.Z, l = length / n;
-            var (sa, sb) = axis == 0 ? (size.Y, size.Z) : axis == 1 ? (size.Z, size.X) : (size.X, size.Y);
-            bool rod = IsFlexRod(o);
-            var (ro, ri) = rod ? RodRadii(o, size) : (0.0, 0.0);
-            double area = rod ? Math.PI * (ro * ro - ri * ri) : sa * sb;
-            double mass = o.MassKg is > 0 ? o.MassKg.Value : mat.Density * area * length;
-            var (eiA, eiB, gj, _, _, _) = FlexSection(o, size, mass);
-            double pieceMass = mass / n, ring = ro * ro + ri * ri;
-            double iA = rod ? pieceMass * (3 * ring + l * l) / 12 : pieceMass * (l * l + sb * sb) / 12;
-            double iB = rod ? iA : pieceMass * (l * l + sa * sa) / 12;
-            double iT = rod ? pieceMass * ring / 2 : pieceMass * (sa * sa + sb * sb) / 12;
-            double soft = Math.Min(eiA / l / Math.Max(1e-30, iA), eiB / l / Math.Max(1e-30, iB));
-            return 2 * Math.Sqrt(Math.Max(soft, gj / l / Math.Max(1e-30, iT)));
-        }
+        /// <summary>A flexible body's pieces along it: 2 to 40, 10 unless "flex.segments" says. Solved together they may be as short as asked [esnek-birlikte].</summary>
+        public static int FlexSegments(WorldObject o) => (int)Math.Max(2, Math.Min(40, Math.Round(Param(o, FlexSegmentsKey, 10))));
 
         /// <summary>
         /// [shell] "flex.radius": a curved flexible body's radius (m) along its length: a beam curves across its thin side (an
@@ -253,31 +215,48 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         private readonly HashSet<SceneJoint> _flexJoints = new HashSet<SceneJoint>();
+        private int _flexBodies;   // [esnek-birlikte] numbered, for the solver to take each one's joints together
 
         // [shared] The substep the pieces need. Alone, ω·h ≤ 6 keeps their springs stable (the solver's springs are implicit);
         // touching another solid (a part lying on them, the floor, a ball landing) the contacts need ω·h ≤ 1.5: at 6 a 50 g
         // box dropped on a clamped steel ruler gained up to five times its energy and walked off it, at 1.5 it lands and rests.
         // The finer step holds while a piece touches anything or a solid comes near, and 50 ms after.
-        private double _flexOmega, _flexFloor = 1, _flexBase = double.NaN, _flexSet = double.NaN, _flexFineUntil = double.NegativeInfinity;
-
-        /// <summary>
-        /// [shared] The coarse substep's ω·h: 6, or 1.5 even alone for a plate whose cells are thick for their size (see
-        /// AddFlexPlate).
-        /// </summary>
-        private double _flexCoarse = 6;
+        private double _flexOmega, _flexBase = double.NaN, _flexSet = double.NaN, _flexFineUntil = double.NegativeInfinity;
 
         /// <summary>[shared] Every substep scales by this (an analysis's time-step check halves it); 1 for a live run.</summary>
         public double SubstepScale { get; set; } = 1;
 
-        private void NoteFlexOmega(Item it, double omega, double floor, bool wide = false)
+        /// <summary>
+        /// [esnek-birlikte] The substep of a flexible body: solved together its pieces' own swings set no bound, and it goes by the
+        /// body's first one, followed to half a percent, four substeps a millisecond at most; as its pieces' rate asks otherwise.
+        /// Spun as a whole it turns no more than 1/40 rad in one: its springs' axes turn with it, and a ruler at 300 rad/s flew
+        /// apart at 0.075 rad.
+        /// </summary>
+        private double FlexSubstepOf(Item it, bool fine)
+        {
+            bool together = it.FlexFirst > 0 && Scene.FlexBlocksOn;
+            double pieces = Math.Max(it.FlexFloor, (together || fine || it.FlexWide ? 1.5 : 6) / it.FlexOmega);
+            if (!together) return pieces;
+            double whole = Math.Max(pieces, Math.Min(2.5e-4, 0.25 / it.FlexFirst));
+            if (it.Flex != null)
+            {
+                var turn = Vec3.Zero;
+                foreach (var b in it.Flex) turn += b.AngularVelocity;
+                double rate = turn.Length / it.Flex.Count;
+                if (rate * whole > 0.025) whole = Math.Max(it.FlexFloor, 0.025 / rate);
+            }
+
+            return whole;
+        }
+
+        private void NoteFlexOmega(Item it, double omega, double floor, bool wide = false, double first = 0)
         {
             if (!(omega > 0)) return;
+            it.FlexFirst = it.FlexOmega > 0 ? 0 : first;   // (a living hinge's bands beside it are solved one after another)
             it.FlexOmega = Math.Max(it.FlexOmega, omega);   // [cok-oranli] each body's own rate
             it.FlexFloor = Math.Min(it.FlexFloor, floor);
             it.FlexWide |= wide;
-            if (wide) _flexCoarse = 1.5;
             _flexOmega = Math.Max(_flexOmega, omega);
-            _flexFloor = Math.Min(_flexFloor, floor);
             FlexSubstep(false);
         }
 
@@ -291,19 +270,20 @@ namespace RobotTwin.CoreSim.Sandbox
             if (double.IsNaN(_flexBase) || Scene.MaxSubstep != _flexSet) _flexBase = Scene.MaxSubstep;   // set from outside since
             if (look && Scene.Time >= _flexFineUntil - 0.04 && FlexNearAnything()) _flexFineUntil = Scene.Time + 0.05;
             double k = Math.Max(0.05, Math.Min(1, SubstepScale));
-            double limit = (Scene.Time < _flexFineUntil ? 1.5 : _flexCoarse) / _flexOmega;
-            _flexSet = Math.Min(_flexBase, Math.Max(_flexFloor, limit) * k);
+            bool fine = Scene.Time < _flexFineUntil;
+            double limit = _flexBase;
+            foreach (var it in _items.Values)
+                if (it.FlexOmega > 0) limit = Math.Min(limit, FlexSubstepOf(it, fine));
+            _flexSet = Math.Min(_flexBase, limit * k);
             if (Scene.MultiRate && _items.Values.All(x => x.FlexOmega <= 0 || x.Flex != null))
             {
                 // [cok-oranli] each flexible body's island takes its own fine substep (its own swing's), the rest of the world
                 // keeps the scene's
                 Scene.MaxSubstep = _flexBase;
-                bool fine = Scene.Time < _flexFineUntil;
                 foreach (var it in _items.Values)
                 {
                     if (it.Flex == null || it.FlexOmega <= 0) continue;
-                    double own = (fine ? 1.5 : it.FlexWide ? 1.5 : 6) / it.FlexOmega;
-                    double set = Math.Min(_flexBase, Math.Max(it.FlexFloor, own) * k);
+                    double set = Math.Min(_flexBase, FlexSubstepOf(it, fine) * k);
                     foreach (var b in it.Flex) b.SubstepLimit = set;
                 }
 
@@ -394,7 +374,7 @@ namespace RobotTwin.CoreSim.Sandbox
             }
             double soft = Math.Min(k.Y / iA, k.Z / iB);   // the softer bending axis (the one gravity shows across a strip)
             double omegaMax = 2 * Math.Sqrt(Math.Max(soft, k.X / iT));
-            NoteFlexOmega(it, omegaMax, 2e-5);
+            NoteFlexOmega(it, omegaMax, 2e-5, false, 22.37 / (1.875 * 1.875) * Math.Min(wA, wB));   // both ends free
             // A section far stiffer one way (a strip, a wing, a plate edge-on: its width bending in its own plane) bends that way
             // faster than the substep can follow: its spring rang at the step's own frequency, the pieces' velocity with it, and
             // anything reading velocities (a wing's air, an IMU) read the ringing. Such an axis is held rigid; its moment is read
@@ -426,6 +406,11 @@ namespace RobotTwin.CoreSim.Sandbox
             var toward = Along(rod || sb <= sa ? (axis + 2) % 3 : (axis + 1) % 3, 1);
             var straight = Along(axis, 1);
             var previous = root;
+            int flexBody = ++_flexBodies;   // [esnek-birlikte]
+            // and its length stretches and its section shears as its material does (Timoshenko's 5/6; a round one's 0.9)
+            var structure = MaterialOf(o).Structure();
+            double area = rod ? Math.PI * (rOut * rOut - rIn * rIn) : sa * sb, shear = structure.ShearModulus * area * (rod ? 0.9 : 5.0 / 6) / l;
+            var stretch = new Vec3(structure.E * area / l, shear, shear);
             for (int i = 1; i <= n; i++)
             {
                 var piece = rod
@@ -452,6 +437,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 joint.AngularDriveDampingAxes = c;
                 joint.HardPoint = true;   // the material between the pieces: it bends at the springs, it does not open
                 _flexJoints.Add(joint);
+                joint.FlexBody = flexBody;
+                joint.PointStiffness = stretch;
                 it.FlexInfo.Joints.Add(joint);
                 Scene.NoCollide.Add((previous, piece));
                 it.Flex.Add(piece);

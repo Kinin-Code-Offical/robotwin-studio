@@ -231,7 +231,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (kj <= k) continue;
                 double far = s.BoundingRadius + os.BoundingRadius + closing;
                 if ((o.Position - b.Position).LengthSquared > far * far) continue;
-                if (!LayersMeet(b, o)) continue;
+                if (!LayersMeet(b, o) || (b.PieceOf != 0 && b.PieceOf == o.PieceOf)) continue;
                 if (_noCollide.Count > 0 && _noCollide.Contains(PairKey(i, j))) continue;
                 if (SameWeldGroup(i, j)) continue;
                 k = kj;
