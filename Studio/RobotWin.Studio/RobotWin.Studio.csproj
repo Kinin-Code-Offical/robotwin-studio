@@ -26,6 +26,9 @@
     <!-- The GC compacts the large-object heap when it fragments: an analysis's many large arrays (a stress solve's matrices on
          every core) left gigabytes of free room behind; a mini-drone stress render peaked at 4.9 GB, 2.2 GB with this. -->
     <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="9" />
+    <!-- [akicilik-olcum] The code a run leans on is compiled for speed as soon as it is seen to be hot, not once nothing new has
+         started for 100 ms: a world's first seconds took 0.5 to 0.3 s of computing a simulated second, 0.28 to 0.15 with this. -->
+    <RuntimeHostConfigurationOption Include="System.Runtime.TieredCompilation.CallCountingDelayMs" Value="0" />
   </ItemGroup>
 
   <ItemGroup>

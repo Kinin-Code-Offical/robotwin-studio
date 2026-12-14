@@ -468,24 +468,36 @@ namespace RobotWin.Studio.Audio
             lock (_gate)
             {
                 if (_thread != null) return;
-                var fmt = new WaveFormatEx { wFormatTag = 1, nChannels = 2, nSamplesPerSec = Rate, wBitsPerSample = 16, nBlockAlign = 4, nAvgBytesPerSec = Rate * 4 };   // [objs] stereo
-                try
-                {
-                    if (waveOutOpen(out _device, -1, ref fmt, IntPtr.Zero, IntPtr.Zero, 0) != 0) _device = IntPtr.Zero;
-                }
-                catch (DllNotFoundException)
-                {
-                    _device = IntPtr.Zero;
-                }
-
-                _running = _device != IntPtr.Zero;
+                _running = true;
                 _thread = new Thread(Loop) { IsBackground = true, Name = "RobotWin audio", Priority = ThreadPriority.AboveNormal };
-                if (_running) _thread.Start();
+                _thread.Start();
             }
+        }
+
+        /// <summary>[akicilik-olcum] The device opened on the audio's own thread: it took 0.3 s of the first frame of a run.</summary>
+        private bool OpenDevice()
+        {
+            var fmt = new WaveFormatEx { wFormatTag = 1, nChannels = 2, nSamplesPerSec = Rate, wBitsPerSample = 16, nBlockAlign = 4, nAvgBytesPerSec = Rate * 4 };   // [objs] stereo
+            try
+            {
+                if (waveOutOpen(out _device, -1, ref fmt, IntPtr.Zero, IntPtr.Zero, 0) != 0) _device = IntPtr.Zero;
+            }
+            catch (DllNotFoundException)
+            {
+                _device = IntPtr.Zero;
+            }
+
+            return _device != IntPtr.Zero;
         }
 
         private void Loop()
         {
+            if (!OpenDevice())
+            {
+                _running = false;
+                return;
+            }
+
             var headers = new IntPtr[BufferCount];
             var data = new IntPtr[BufferCount];
             var samples = new short[BufferSamples * 2];   // [objs] interleaved stereo frames

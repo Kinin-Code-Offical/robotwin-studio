@@ -6350,7 +6350,9 @@ asamalar:
     alan: Performans
     oncelik: P1
     kim: Ana oturum
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-14
+    not: '--bench bunları metin ve JSON olarak veriyor, smooth_check.py sınırlarla karşılaştırıyor (CIda uyarı). Ölçü dört hata buldu: kilitte ikinci istek birinciyi gizliyordu (0,5 sn donma), koşu ilk resimden 0,7 sn önce başlıyordu, ilk koşu derleme yüzünden yavaştı, değen kabloların manyetik itmesi gereğinden ince hesaplanıyordu.'
   - id: tek-dunya-gpu
     baslik: 'Tek bir karmaşık dünyanın GPUda çözülmesi'
     ayrinti: 'Bugün akış, ışınlar ve toplu deney GPUda; sıra tek dünyanın FEM çözümünde ve kalabalık temas adalarında, aktarım maliyeti ölçülüp kazandırdığı yerde.'

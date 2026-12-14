@@ -33,8 +33,10 @@ namespace RobotWin.Studio.Simulation
     /// </summary>
     internal static class SimThread
     {
+        private static readonly CountedGate Counted = new CountedGate();
+
         /// <summary>Held by whichever thread is working on a running simulation.</summary>
-        public static readonly object Gate = new object();
+        public static readonly object Gate = Counted.Lock;
 
         /// <summary>Longest piece the simulation thread advances without letting the UI thread in (seconds of computing).</summary>
         public const double MaxPiece = 0.002;
@@ -42,7 +44,6 @@ namespace RobotWin.Studio.Simulation
         private static readonly List<ISimThreadWork> Work = new List<ISimThreadWork>();   // under the Gate
         private static readonly AutoResetEvent WakeUp = new AutoResetEvent(false);
         private static Thread? _thread;
-        private static volatile bool _uiWaiting;
         private static Dispatcher? _ui;
         private static int _operations;   // UI thread: posted work in progress (not drawing)
         private static int _inputs;       // UI thread: input events being routed
@@ -53,7 +54,7 @@ namespace RobotWin.Studio.Simulation
         public static bool OnSimThread => _isSimThread;
 
         /// <summary>The UI thread is waiting for the gate: the simulation thread ends its piece at the next step.</summary>
-        public static bool UiWaiting => _uiWaiting;
+        public static bool UiWaiting => Counted.Waited;
 
         private static volatile bool _behind;
 
@@ -191,17 +192,11 @@ namespace RobotWin.Studio.Simulation
                 return;
             }
 
-            _uiWaiting = true;
-            try
-            {
-                Monitor.Enter(Gate);
-            }
-            finally
-            {
-                _uiWaiting = false;
-            }
-
+            long asked = Stopwatch.GetTimestamp();
+            Counted.Enter();
             if (_depth++ == 0) _heldFrom = Stopwatch.GetTimestamp();
+            long waited = Stopwatch.GetTimestamp() - asked;
+            if (waited > Interlocked.Read(ref _uiLongestWait)) Interlocked.Exchange(ref _uiLongestWait, waited);
         }
 
         /// <summary>Gives the gate back; the outermost release of the UI thread's hold is counted (<see cref="GateProfile"/>).</summary>
@@ -230,7 +225,7 @@ namespace RobotWin.Studio.Simulation
 
         [ThreadStatic] private static int _depth;          // this thread's holds of the gate (re-entrant)
         [ThreadStatic] private static long _heldFrom;      // when its outermost hold began
-        private static long _uiHeldTicks, _uiHolds, _uiLongest, _simWaitTicks, _simAdvanceTicks, _markedAt;
+        private static long _uiHeldTicks, _uiHolds, _uiLongest, _uiLongestWait, _simWaitTicks, _simAdvanceTicks, _markedAt;
 
         // [per-kilit] Who held the gate, counted once the bench marks it: the operation, input or Hold() caller that took it.
         private static volatile bool _profiling;
@@ -255,6 +250,7 @@ namespace RobotWin.Studio.Simulation
             Interlocked.Exchange(ref _uiHeldTicks, 0);
             Interlocked.Exchange(ref _uiHolds, 0);
             Interlocked.Exchange(ref _uiLongest, 0);
+            Interlocked.Exchange(ref _uiLongestWait, 0);
             Interlocked.Exchange(ref _simWaitTicks, 0);
             Interlocked.Exchange(ref _simAdvanceTicks, 0);
             Interlocked.Exchange(ref _markedAt, Stopwatch.GetTimestamp());
@@ -270,10 +266,14 @@ namespace RobotWin.Studio.Simulation
             if (wall <= 0) return "—";
             double Ms(long ticks) => ticks * 1000.0 / Stopwatch.Frequency;
             var c = System.Globalization.CultureInfo.InvariantCulture;
-            return string.Format(c, "simülasyon bekledi {0:F0} ms/s, ilerledi {1:F0} ms/s · arayüz tuttu {2:F0} ms/s, {3:F0} kez/s, en uzun {4:F1} ms",
+            return string.Format(c, "simülasyon bekledi {0:F0} ms/s, ilerledi {1:F0} ms/s · arayüz tuttu {2:F0} ms/s, {3:F0} kez/s, en uzun {4:F1} ms, en çok bekledi {5:F1} ms",
                 Ms(Interlocked.Read(ref _simWaitTicks)) / wall, Ms(Interlocked.Read(ref _simAdvanceTicks)) / wall,
-                Ms(Interlocked.Read(ref _uiHeldTicks)) / wall, Interlocked.Read(ref _uiHolds) / wall, Ms(Interlocked.Read(ref _uiLongest)));
+                Ms(Interlocked.Read(ref _uiHeldTicks)) / wall, Interlocked.Read(ref _uiHolds) / wall, Ms(Interlocked.Read(ref _uiLongest)),
+                Ms(Interlocked.Read(ref _uiLongestWait)));
         }
+
+        /// <summary>[akicilik-olcum] The longest the UI thread waited for the gate since <see cref="MarkGate"/> (ms).</summary>
+        public static double LongestWaitMs => Interlocked.Read(ref _uiLongestWait) * 1000.0 / Stopwatch.Frequency;
 
         /// <summary>[per-kilit] The UI's holds since <see cref="MarkGate"/> by what took them, most time first: per second of wall time.</summary>
         public static string GateHolders(int top = 8)
@@ -368,7 +368,7 @@ namespace RobotWin.Studio.Simulation
                 // same load (another session's tests on the machine): the servo arm ran ×0.78–0.79 real time against ×0.69.
                 long asked = Stopwatch.GetTimestamp();
                 var spin = new SpinWait();
-                while (_uiWaiting) spin.SpinOnce(-1);
+                while (UiWaiting) spin.SpinOnce(-1);
                 bool behind = false, any;
                 while (!Monitor.TryEnter(Gate))
                 {

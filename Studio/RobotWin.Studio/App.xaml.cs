@@ -259,6 +259,18 @@ namespace RobotWin.Studio
             {
                 Shell.StartupTrace.Mark("İlk çizim", 1);
                 Shell.StartupSplash.Finish(window);
+                if (!automated || Shell.Unattended.Benchmarking)
+                {
+                    // [akicilik-olcum] once it has settled: the engine's code ready before the first run
+                    var warm = new DispatcherTimer(DispatcherPriority.ApplicationIdle) { Interval = TimeSpan.FromSeconds(1) };
+                    warm.Tick += (_, _) =>
+                    {
+                        warm.Stop();
+                        Simulation.EngineWarmUp.Begin();
+                    };
+                    warm.Start();
+                }
+
                 if (Arg("--startup-report") is { } report)
                 {
                     // measured: the timings, then out (after the window has had a moment to settle)
@@ -764,6 +776,13 @@ namespace RobotWin.Studio
             // grid), for the large-scene numbers: many parts, hundreds of cables, several boards with their own code
             int copies = int.TryParse(Environment.GetCommandLineArgs().SkipWhile(a => a != "--bench-copies").Skip(1).FirstOrDefault(), out int cp) ? Math.Max(1, cp) : 1;
             var log = new StringBuilder($"RobotWin Studio kare hızı ölçümü · {DateTime.Now:yyyy-MM-dd HH:mm} · {secs:0.#} s/şablon · 1600×960" + (copies > 1 ? $" · her şablon ×{copies}" : string.Empty) + Environment.NewLine);
+            // [akicilik-olcum] the same figures for a script beside the text: FILE.json
+            var figures = new System.Text.Json.Nodes.JsonObject();
+            System.Text.Json.Nodes.JsonObject Frames() => new System.Text.Json.Nodes.JsonObject
+            {
+                ["frames"] = Perf.Recorded.Count, ["mean_ms"] = Perf.Recorded.Count > 0 ? Math.Round(Perf.Recorded.Average(), 3) : null,
+                ["slowest_1_ms"] = Perf.Recorded.Count > 0 ? Math.Round(RobotTwin.CoreSim.Analysis.Smoothness.SlowestMean(Perf.Recorded, 0.01), 3) : null
+            };
             int index = -1;
             var phaseStart = DateTime.Now;
             int phase = 0;   // 0 = load, 1 = idle, 3 = warming up, 2 = running
@@ -806,6 +825,7 @@ namespace RobotWin.Studio
                         {
                             timer.Stop();
                             File.WriteAllText(path, log.ToString());
+                            File.WriteAllText(path + ".json", new System.Text.Json.Nodes.JsonObject { ["seconds"] = secs, ["cores"] = Environment.ProcessorCount, ["templates"] = figures }.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
                             window.ForceClose();
                             return;
                         }
@@ -823,8 +843,9 @@ namespace RobotWin.Studio
                         phaseStart = DateTime.Now;
                         Perf.BeginRecording();
                         break;
-                    case 1 when elapsed > 1.5:
+                    case 1 when elapsed > 1.5 && (index > 0 || Simulation.EngineWarmUp.Done || elapsed > 30 || Environment.GetCommandLineArgs().Contains("--bench-cold")):   // [akicilik-olcum] --bench-cold: a run started before the engine is warm
                         log.AppendLine($"{templates[index].Id,-14} durgun     {Perf.EndRecording()}");
+                        figures[templates[index].Id] = new System.Text.Json.Nodes.JsonObject { ["idle"] = Frames() };
                         log.AppendLine($"{string.Empty,-14} yükleme    {window.WorldLoadProfile}");   // [perf] where opening it went
                         // [h-pan] the camera dragged sideways a step every frame, as a right-button pan does
                         Write($"{templates[index].Id,-14} kaydırılıyor…");
@@ -853,11 +874,15 @@ namespace RobotWin.Studio
                         panTimer.Stop();
                         string evenness = window.EndPanForBench();
                         log.AppendLine($"{templates[index].Id,-14} kaydırma   {Perf.EndRecording()}");
+                        figures[templates[index].Id]!["pan"] = Frames();
                         log.AppendLine($"{string.Empty,-14} {evenness} ({(panEvents ? "olay başına" : "kare başına")})");
                         var edited = window.EditWorldForBench();   // [k16] what an edit costs: the page's refresh, twice (the second warm)
                         edited = window.EditWorldForBench();
                         log.AppendLine(string.Format(CultureInfo.InvariantCulture, "{0,-14} düzenleme  {1:F0} ms · {2}", string.Empty, edited.Ms, edited.Profile));
                         Write($"{templates[index].Id,-14} çalıştırılıyor…");
+                        Simulation.SimThread.MarkGate();   // [akicilik-olcum] the start on its own: what the first frames wait for
+                        Perf.BeginRecording();
+                        window.BeginWorldTrace();
                         window.RunWorldForBench();
                         Write($"{templates[index].Id,-14} ısınıyor…");
                         phase = 3;
@@ -867,6 +892,12 @@ namespace RobotWin.Studio
                     case 3 when window.WorldSimTime - runStart >= warmup || elapsed > 15:
                         Write($"{templates[index].Id,-14} çalışırken ölçülüyor…");
                         if (Environment.GetEnvironmentVariable("ROBOTWIN_BENCH_TERRAIN") == "run") window.TerrainForBench();   // [perf] the ground edited while it runs
+                        var first = window.EndWorldTrace();
+                        string opening = Perf.EndRecording();
+                        log.AppendLine($"{templates[index].Id,-14} başlangıç  {opening}");
+                        if (index == 0) log.AppendLine($"{string.Empty,-14} motorun ısınması {Simulation.EngineWarmUp.Report}");
+                        log.AppendLine($"{templates[index].Id,-14} başlarken  en kötü kare {(first?.WorstMs ?? double.NaN):0} ms · hareketin en büyük sıçraması {(first?.JumpMs ?? double.NaN):0} ms · arayüzün en uzun işi {Simulation.SimThread.LongestOperation()}");
+                        if (first != null) figures[templates[index].Id]!["start"] = first.ToJson();
                         phase = 2;
                         phaseStart = DateTime.Now;
                         simStart = window.WorldSimTime;
@@ -874,12 +905,28 @@ namespace RobotWin.Studio
                         Simulation.SimThread.MarkGate();   // [per-kilit]
                         gcMark = (GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2), GC.GetTotalPauseDuration());   // [per-kilit] the collector's share
                         Perf.BeginRecording();
+                        window.BeginWorldTrace();   // [akicilik-olcum]
                         break;
-                    case 2 when elapsed > secs:
+                    case 2 when elapsed <= secs:
+                        window.GiveWorldControl();   // [akicilik-olcum] a control ten times a second, wherever its frame is
+                        break;
+                    case 2:
                         // [perf] How much of real time the run kept up with, and whether it ran on the simulation thread.
                         double pace = (window.WorldSimTime - simStart) / elapsed;
                         string where = Shell.AppSettings.Current.SimulationThread ? "ayrı iş parçacığı" : "arayüz karelerinde";
+                        var smooth = window.EndWorldTrace();
                         log.AppendLine($"{templates[index].Id,-14} çalışırken {Perf.EndRecording()}");
+                        if (smooth != null) log.AppendLine($"{string.Empty,-14} akıcılık   {RobotTwin.CoreSim.Analysis.Smoothness.Describe(smooth, CultureInfo.InvariantCulture)}");   // [akicilik-olcum]
+                        log.AppendLine($"{string.Empty,-14} en uzun durma {window.WorldLongestStop.What}");
+                        var run = Frames();
+                        if (smooth != null) run["motion"] = smooth.ToJson();
+                        run["gate_wait_ms"] = Math.Round(Simulation.SimThread.LongestWaitMs, 1);
+                        run["longest_stop_ms"] = Math.Round(window.WorldLongestStop.Ms, 1);
+                        run["real_time"] = Math.Round(pace, 3);
+                        run["gc_gen2"] = GC.CollectionCount(2) - gcMark.G2;
+                        run["gc_pause_ms"] = Math.Round((GC.GetTotalPauseDuration() - gcMark.Pause).TotalMilliseconds, 1);
+                        run["gc_longest_ms"] = Math.Round(Perf.LongestPauseMs, 2);
+                        figures[templates[index].Id]!["run"] = run;
                         log.AppendLine($"{string.Empty,-14} simülasyon ×{pace.ToString("0.00", CultureInfo.InvariantCulture)} gerçek zaman ({where})");
                         log.AppendLine($"{string.Empty,-14} çözücüler  {window.WorldSolverProfile}");   // [bigscene] which one holds it back
                         log.AppendLine($"{string.Empty,-14} kilit      {Simulation.SimThread.GateProfile()}");   // [per-kilit] what the UI's hold on the gate costs

@@ -155,6 +155,15 @@ namespace RobotWin.Studio
 
         public void StopWorldForBench() => _world.StopSimulation();
 
+        /// <summary>[akicilik-olcum] The running world's frames traced: how evenly it moves and how soon a control shows.</summary>
+        public void BeginWorldTrace() => _world.Scene.Session!.BeginTrace();
+
+        public void GiveWorldControl() => _world.Scene.Session!.TraceControl();
+
+        public (double Ms, string What) WorldLongestStop => (_world.Scene.Session!.LongestStopMs, _world.Scene.Session!.LongestStop);
+
+        public RobotTwin.CoreSim.Analysis.Smoothness.Reading? EndWorldTrace() => _world.Scene.Session!.EndTrace();
+
         /// <summary>[perf] The running world's simulated time (for --bench: how close to real time it ran).</summary>
         public double WorldSimTime => _world.SimTime;
 

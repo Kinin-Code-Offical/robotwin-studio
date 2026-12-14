@@ -210,12 +210,14 @@ namespace RobotWin.Studio.World
             LastStartProfile = string.Join(" · ", steps) + " ms";
             int parts = Circuit.Compiled.DevicesByPart.Count;
             AddLog(new SimLogEntry(0, "dünya", $"{world.Objects.Count} nesne, {world.Cables.Count} kablo, {parts} parça tek devrede çözülüyor", AnalogEventKind.StateChange));
+            EngineWarmUp.End();   // [akicilik-olcum]
             State = SimState.Running;
             _wall.Restart();
             _lastWall = 0;
             _costAvr = _costEsp = _costRadio = _costCircuit = _costPhysics = _costSense = _simulated = 0;
             Perf.Solvers = this;   // [perf] the performance indicator shows this run's solvers
             _threaded = SimThread.Enabled;
+            _framesShown = 0;
             RestartClock();
             if (_threaded) SimThread.Add(this);
             message = string.Empty;
@@ -309,6 +311,100 @@ namespace RobotWin.Studio.World
         /// </summary>
         public RobotTwin.CoreSim.Sandbox.WorldPhysics.RenderState? DrawState()
         {
+            var state = NextDrawState();
+            if (_trace != null && state != null) TraceFrame(state);
+            return state;
+        }
+
+        // [akicilik-olcum] --bench: what each frame drew, and when the effect of a control given came onto the screen
+        private RobotTwin.CoreSim.Analysis.Smoothness? _trace;
+        private double _controlWall = double.NaN, _controlSim = double.NaN;   // when it was given, and the simulated time of the run's first step after it
+        private double _publishedWall = double.NaN;                           // when the newest state was published (the simulation thread)
+        private RobotTwin.CoreSim.Sandbox.WorldPhysics.RenderState? _publishedSeen;
+
+        internal void BeginTrace()
+        {
+            _controlWall = _controlSim = double.NaN;
+            _longest = default;
+            _turnEnded = double.NaN;
+            _trace = new RobotTwin.CoreSim.Analysis.Smoothness();
+        }
+
+        internal RobotTwin.CoreSim.Analysis.Smoothness.Reading? EndTrace()
+        {
+            var read = _trace?.Read();
+            if (_trace != null && Environment.GetEnvironmentVariable("ROBOTWIN_BENCH_TRACE") is { Length: > 0 } table) System.IO.File.WriteAllText(table, _trace.ToCsv());
+            _trace = null;
+            return read;
+        }
+
+        /// <summary>A control given now, as a key or a slider gives one: the run takes it at the next piece it advances.</summary>
+        internal void TraceControl()
+        {
+            if (_trace == null || !double.IsNaN(System.Threading.Volatile.Read(ref _controlWall))) return;   // the last one has not shown yet
+            _controlSim = double.NaN;
+            System.Threading.Volatile.Write(ref _controlWall, _wall.Elapsed.TotalSeconds);
+        }
+
+        // the longest the run stood still: one slice that took that long (and what took it), or the wait for its next turn
+        private readonly List<(string Name, double Seconds)> _sliceBefore = new List<(string, double)>(), _sliceAfter = new List<(string, double)>();
+        private double _sliceWall, _slicePaused, _turnEnded = double.NaN;
+        private (double Ms, double At, string What) _longest;
+
+        /// <summary>The longest stop of the traced run and what it was.</summary>
+        internal string LongestStop => _longest.Ms <= 0 ? "–" : string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0:F1} ms · t = {1:F3} s · {2}", _longest.Ms, _longest.At, _longest.What);
+
+        internal double LongestStopMs => _longest.Ms;
+
+        private void SliceBegins()
+        {
+            _sliceBefore.Clear();
+            ((ISolverCosts)this).Costs(_sliceBefore);
+            _slicePaused = GC.GetTotalPauseDuration().TotalMilliseconds;
+            _sliceWall = _wall.Elapsed.TotalSeconds;
+        }
+
+        private void SliceEnds()
+        {
+            double ms = (_wall.Elapsed.TotalSeconds - _sliceWall) * 1000;
+            if (ms <= _longest.Ms) return;
+            _sliceAfter.Clear();
+            ((ISolverCosts)this).Costs(_sliceAfter);
+            string what = string.Empty;
+            double most = 0;
+            for (int i = 0; i < _sliceAfter.Count && i < _sliceBefore.Count; i++)
+            {
+                double s = _sliceAfter[i].Seconds - _sliceBefore[i].Seconds;
+                if (s <= most) continue;
+                most = s;
+                what = string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} {1:F1} ms", _sliceAfter[i].Name, s * 1000);
+            }
+
+            double paused = GC.GetTotalPauseDuration().TotalMilliseconds - _slicePaused;
+            _longest = (ms, Time, what + (paused > 0.5 ? string.Format(System.Globalization.CultureInfo.InvariantCulture, " · çöp toplama {0:F1} ms", paused) : string.Empty));
+        }
+
+        private void TraceFrame(RobotTwin.CoreSim.Sandbox.WorldPhysics.RenderState state)
+        {
+            double now = _wall.Elapsed.TotalSeconds;
+            _trace!.Frame(now, state.Time, Time);
+            var newest = _drawn.Count > 0 ? _drawn[_drawn.Count - 1] : null;
+            if (newest != null && !ReferenceEquals(newest, _publishedSeen))
+            {
+                _publishedSeen = newest;
+                double at = System.Threading.Volatile.Read(ref _publishedWall);
+                if (at <= now) _trace.Published(now - at);
+            }
+
+            double taken = System.Threading.Volatile.Read(ref _controlSim);
+            if (double.IsNaN(taken) || state.Time <= taken) return;
+            _trace.Control(now - _controlWall);
+            _controlSim = double.NaN;
+            System.Threading.Volatile.Write(ref _controlWall, double.NaN);
+        }
+
+        private RobotTwin.CoreSim.Sandbox.WorldPhysics.RenderState? NextDrawState()
+        {
             var latest = RenderState();
             if (latest == null || double.IsNaN(latest.Time))
             {
@@ -382,6 +478,12 @@ namespace RobotWin.Studio.World
         private int _eventsSeen;                         // circuit events already looked at for failures (simulation thread)
         private readonly List<SimLogEntry> _logFromThread = new List<SimLogEntry>();   // the log lines it wrote, for the UI
 
+        // [akicilik-olcum] The run waits for its first picture: the frame that builds a running world's view takes a while the
+        // first time (half a second in a program just opened), and the world had gone that far before anybody saw it move.
+        private volatile int _framesShown;
+        private const int FramesToStart = 2;      // the second frame begins: the first is on the screen
+        private const double LongestHold = 2;     // seconds; a world run with no view of it in sight goes on without one
+
         private void RestartClock()
         {
             _owed = 0;
@@ -440,16 +542,26 @@ namespace RobotWin.Studio.World
             if (!_threaded || State != SimState.Running || Simulator == null || _haltedOnThread != null || _stopOnThread) return false;
             if (CameraHeld()) return false;   // [d15-2] a camera frame is due: the world waits for it to be drawn
             double now = _wall.Elapsed.TotalSeconds;
+            if (_framesShown < FramesToStart)
+            {
+                _threadWall = now;
+                if (now < LongestHold) return false;
+            }
+
             // Never more than 50 ms of the wall clock behind: a run the computer cannot keep up with runs as fast as it can.
             _owed = Math.Min(_owed + (now - _threadWall) * Speed, 0.05 * Speed);
             _threadWall = now;
             if (_owed < 1e-4 * Speed) return false;
+            if (_trace != null && !double.IsNaN(_turnEnded) && (now - _turnEnded) * 1000 > _longest.Ms) _longest = ((now - _turnEnded) * 1000, Time, "sırasını bekledi");
+            if (_trace != null && !double.IsNaN(System.Threading.Volatile.Read(ref _controlWall)) && double.IsNaN(_controlSim)) System.Threading.Volatile.Write(ref _controlSim, Time);   // [akicilik-olcum]
             _owed -= Advance(_owed, Stopwatch.StartNew(), maxWall);
+            if (_trace != null) _turnEnded = _wall.Elapsed.TotalSeconds;
             if (_renderAsked)
             {
                 // [per-kilit] a frame asked: the poses it draws with, taken here while the world is ours anyway
                 _renderAsked = false;
                 Physics?.PublishRender(Time);
+                System.Threading.Volatile.Write(ref _publishedWall, _wall.Elapsed.TotalSeconds);
             }
 
             return _owed >= 1e-4 * Speed && State == SimState.Running && _haltedOnThread == null && !_stopOnThread;
@@ -522,6 +634,7 @@ namespace RobotWin.Studio.World
             if (State != SimState.Running || Simulator == null) return;
             if (_threaded)
             {
+                if (_framesShown < FramesToStart) _framesShown++;
                 _deferLog = true;
                 try
                 {
@@ -668,6 +781,8 @@ namespace RobotWin.Studio.World
                     // [debug] One clock: a program that stops at a breakpoint inside the slice stops the world at that
                     // instant (the circuit, the mechanics and the other boards go exactly as far as it did).
                     object? halted = null;
+                    bool traced = _trace != null;
+                    if (traced) SliceBegins();   // [akicilik-olcum]
                     long t0 = Stopwatch.GetTimestamp();
                     if (BoardsInParallel())
                     {
@@ -720,6 +835,7 @@ namespace RobotWin.Studio.World
                         _simulated += dt;
                     }
 
+                    if (traced) SliceEnds();
                     if (onThread)
                     {
                         if (halted != null)

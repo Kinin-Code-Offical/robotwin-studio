@@ -59,6 +59,13 @@ namespace RobotWin.Studio.Shell
             {
                 double dt = now - _lastFrame;
                 _recFrames?.Add(dt);
+                if (_recFrames != null)
+                {
+                    // [akicilik-olcum] the collector's longest stop within a frame
+                    double paused = GC.GetTotalPauseDuration().TotalMilliseconds;
+                    LongestPauseMs = Math.Max(LongestPauseMs, paused - _pausedBefore);
+                    _pausedBefore = paused;
+                }
                 _frames.Enqueue(dt);
                 while (_frames.Count > 240) _frames.Dequeue();
             }
@@ -109,12 +116,20 @@ namespace RobotWin.Studio.Shell
         // ------------------------------------------------------------------ benchmark recording
 
         private static List<double>? _recFrames;
+        private static double _pausedBefore;
+
+        /// <summary>[akicilik-olcum] The longest the garbage collector stopped a frame of the recording (ms), and the recording's frame times (ms).</summary>
+        public static double LongestPauseMs { get; private set; }
+
+        public static IReadOnlyList<double> Recorded { get; private set; } = Array.Empty<double>();
         private static Dictionary<string, List<double>>? _recSections;
 
         /// <summary>Starts collecting every frame time and section call (for --bench).</summary>
         public static void BeginRecording()
         {
             _recFrames = new List<double>();
+            LongestPauseMs = 0;
+            _pausedBefore = GC.GetTotalPauseDuration().TotalMilliseconds;
             _recSections = new Dictionary<string, List<double>>(StringComparer.Ordinal);
         }
 
@@ -125,12 +140,13 @@ namespace RobotWin.Studio.Shell
             var sections = _recSections ?? new Dictionary<string, List<double>>();
             _recFrames = null;
             _recSections = null;
+            Recorded = frames;
             if (frames.Count < 2) return "kare yok";
             var sorted = frames.OrderBy(f => f).ToList();
             double mean = frames.Average(), p95 = sorted[(int)(0.95 * (sorted.Count - 1))], p99 = sorted[(int)(0.99 * (sorted.Count - 1))], worst = sorted[^1];
             // [bigscene] the slow tail too (p99), and the memory the process holds when the recording ends
             double mb = System.Diagnostics.Process.GetCurrentProcess().WorkingSet64 / (1024.0 * 1024.0);
-            var sb = new StringBuilder($"{1000 / mean,5:0} FPS  kare ort {mean,5:0.0} ms  p95 {p95,5:0.0}  p99 {p99,5:0.0}  en kötü {worst,5:0.0}  bellek {mb,5:0} MB");
+            var sb = new StringBuilder($"{1000 / mean,5:0} FPS  kare ort {mean,5:0.0} ms  p95 {p95,5:0.0}  p99 {p99,5:0.0}  en yavaş %1 {RobotTwin.CoreSim.Analysis.Smoothness.SlowestMean(frames, 0.01),5:0.0}  en kötü {worst,5:0.0}  bellek {mb,5:0} MB");
             foreach (var kv in sections.OrderByDescending(kv => kv.Value.Sum()))
             {
                 sb.Append($"  | {kv.Key} {kv.Value.Average():0.00}/{kv.Value.Max():0.0} ms Σ{kv.Value.Sum():0}");   // [perf] the total too: a section run less often

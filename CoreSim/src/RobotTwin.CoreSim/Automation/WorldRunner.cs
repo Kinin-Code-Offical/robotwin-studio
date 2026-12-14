@@ -94,12 +94,21 @@ namespace RobotTwin.CoreSim.Automation
             : base(options ?? new RunnerOptions())
         {
             World = world ?? throw new ArgumentNullException(nameof(world));
+            if (world.Objects.Any(o => DriveParts.Of(o) != null)) Mechanism = DriveAssembly.Assemble(world);   // [drive]
             Geometry = geometry ?? new ApproximateGeometry(world, Library);
             if (Geometry is ApproximateGeometry approx && Options.CableRopes) approx.Pins = true;   // [api-fis]
             Reset();
         }
 
         public WorldDocument World { get; }
+
+        /// <summary>
+        /// [drive] How the machine parts in it (shafts, bearings, couplers, gears, screws, belts) were joined by where they stand,
+        /// as the app joins them when a run starts; null for a world without any. Left apart, the Z axis' coupler and motor shaft
+        /// pressed into each other with 700 N and nothing turned the screw.
+        /// </summary>
+        public DriveAssembly.Report? Mechanism { get; }
+
         public IWorldGeometry Geometry { get; }
         public WorldCircuit? Circuit { get; private set; }
         public WorldPhysics? Physics { get; private set; }
@@ -1554,6 +1563,7 @@ namespace RobotTwin.CoreSim.Automation
                 ["objects"] = objects,
                 ["joints"] = joints,
                 ["cables"] = cables,
+                ["mechanism"] = Mechanism == null ? null : new JsonObject { ["joints"] = Mechanism.Joints, ["couplings"] = Mechanism.Couplings, ["problems"] = Mechanism.Problems.Count },   // [drive]
                 ["boards"] = new JsonArray(Boards.Select(b => (JsonNode)b.ToJson()).ToArray()),
                 ["actuators"] = ListActuators(),
                 ["sensors"] = Sensors.List()

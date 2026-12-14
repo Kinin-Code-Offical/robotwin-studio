@@ -66,7 +66,7 @@ namespace RobotWin.Studio.Theme
             // [align] drawn again once the row is laid out, and whenever its label changes size, so it follows the label
             Loaded += (_, _) =>
             {
-                Dispatcher.BeginInvoke(new System.Action(InvalidateVisual), System.Windows.Threading.DispatcherPriority.Loaded);
+                DrawAgain(this);
                 if (TextOptics.TextBeside(this) is { } label && !ReferenceEquals(label, _label))
                 {
                     _label = label;
@@ -76,6 +76,24 @@ namespace RobotWin.Studio.Theme
         }
 
         private System.Windows.Controls.TextBlock? _label;
+
+        private static readonly System.Collections.Generic.List<Icon> Late = new System.Collections.Generic.List<Icon>();
+
+        /// <summary>
+        /// [akicilik-olcum] The icons that came in together drawn again in one go. One posted call an icon was one wait for a running
+        /// simulation each: a panel of sixty held a frame back by 0.3 s.
+        /// </summary>
+        private static void DrawAgain(Icon icon)
+        {
+            Late.Add(icon);
+            if (Late.Count > 1) return;
+            icon.Dispatcher.BeginInvoke(new System.Action(() =>
+            {
+                var all = Late.ToArray();
+                Late.Clear();
+                foreach (var i in all) i.InvalidateVisual();
+            }), System.Windows.Threading.DispatcherPriority.Loaded);
+        }
 
         protected override Size MeasureOverride(Size availableSize) => new Size(Size, Size);
 

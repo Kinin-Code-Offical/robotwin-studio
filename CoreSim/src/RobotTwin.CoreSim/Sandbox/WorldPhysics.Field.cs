@@ -395,6 +395,9 @@ namespace RobotTwin.CoreSim.Sandbox
         /// δ against each other changes it by at most about push × δ / gap (a turn of them all, push × δ / length). The
         /// pieces are kept while those changes sum under a quarter of the wire's floor, the most changed taken first: the
         /// rule the wire's kernel is kept by. Taken every step, the mini drone's eight wires spent 60 % of its time on it.
+        /// [akicilik-olcum] No more than an eighth of them (<see cref="TouchTurns"/>) are taken in one step, the most changed first:
+        /// wires shaken against each other went past the quarter every step, and all of them were taken again for a push that
+        /// is a hundredth of the wires' weight. A wire at rest is there in eight steps.
         /// </para>
         /// </summary>
         private static Vec3 TouchPush(FieldWire w, Vec3[] load, double floor)
@@ -460,10 +463,11 @@ namespace RobotTwin.CoreSim.Sandbox
                 var order = new int[groups];
                 for (int g = 0; g < groups; g++) order[g] = g;
                 Array.Sort(order, (x, y) => change[y].CompareTo(change[x]) != 0 ? change[y].CompareTo(change[x]) : x.CompareTo(y));
+                int turns = Math.Max(2, groups / TouchTurns);
                 foreach (int g in order)
                 {
                     bool due = double.IsInfinity(change[g]);
-                    if (!due && sum <= 0.25 * floor) break;   // the rest stay as they were taken
+                    if (!due && (sum <= 0.25 * floor || turns-- <= 0)) break;   // the rest stay as they were taken
                     if (!due) sum -= change[g];
                     TakeTouch(w, g);
                 }
@@ -515,7 +519,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     var o = k.Sources[k.Touch[x].Source];
                     var src = o.Link.Rope.Points;
                     int j = k.Touch[x].Segment;
-                    int parts = Parts(len, Math.Max(MagneticField.DistanceBetweenPieces(a, b, src[j], src[j + 1]), w.Core));
+                    int parts = Parts(len, TouchPart * Math.Max(MagneticField.DistanceBetweenPieces(a, b, src[j], src[j + 1]), w.Core));
                     var step = (b - a) / parts;
                     for (int p = 0; p < parts; p++)
                     {
@@ -530,6 +534,16 @@ namespace RobotTwin.CoreSim.Sandbox
                 k.TouchForce[group] = f;
             }
         }
+
+        /// <summary>How many steps the touching pieces of a wire in motion are taken again in, at most.</summary>
+        private const int TouchTurns = 8;
+
+        /// <summary>
+        /// How long a part of a touching piece may be for its gap from the source. The field along it has its poles a gap off the
+        /// line: four Gauss points over 2.5 gaps are within 3 in 1000 of it (over one gap, 1 in 100 000), and the push itself is
+        /// about a hundredth of the wire's weight.
+        /// </summary>
+        private const double TouchPart = 2.5;
 
         /// <summary>How many parts a piece <paramref name="len"/> long is split into for a source <paramref name="gap"/> away: none past its length, at most 64.</summary>
         private static int Parts(double len, double gap) => gap >= len ? 1 : (int)Math.Min(64, Math.Ceiling(len / gap));
