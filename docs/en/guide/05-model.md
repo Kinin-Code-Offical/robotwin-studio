@@ -173,7 +173,7 @@ Selection: **Alt+click** (without dragging) selects the loop of the clicked edge
 
 Part of a part can bend while the rest stays rigid: a lidded box's hinge band, a fold line. In edit mode (Tab), select the faces that bend in face mode (3); **+ Region from the selected faces** in the Properties' **Flexible regions** section makes them a region. The region's name, whether it bends, its material (the part's when none is chosen), its thickness (0 measures it from its faces) and its damping change there; **Add the selected faces**, **Remove the selected faces** and **Make the selected faces this region** correct its faces, and clicking the region's name shows its faces selected. Flexible regions are drawn in orange. When the part goes into a world, the physics builds the region from these faces: the region splits the part into rigid pieces and bends between them as a living hinge (see [Flexible bodies](../physics/08-flexible-bodies.md)). If the mesh's faces change afterwards, the section says how many of the region's faces are gone.
 
-![A flexible region: the hinge band across the lid in orange, the faces of a new region selected](../images/en/modeler-regions.png)
+![A flexible region: the hinge band across the lid in orange, the faces of a new region selected](../../images/en/modeler-regions.png)
 
 ## Material and mass
 

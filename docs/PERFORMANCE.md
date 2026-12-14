@@ -6,7 +6,7 @@ The calibration workload is independent of the engine. It used to be 64 boxes' p
 
 At every push CI makes the same measurement against `tools/perf/baseline.json` and writes a template that got slower as a warning; the history here keeps one point per release (`tools/perf/history.json`).
 
-![Each template's score from release to release, each in a small chart of its own](../images/en/perf-history.svg)
+![Each template's score from release to release, each in a small chart of its own](images/en/perf-history.svg)
 
 Each release's score and its change from the release before:
 

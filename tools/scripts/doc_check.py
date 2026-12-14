@@ -9,6 +9,8 @@
      removed test cannot stay cited as the evidence of a validation).
   4. [d1] Buttons, tabs, menus, boxes and settings: a name in bold followed by "düğmesi", "sekmesi", "menüsü" … ("button",
      "tab", "menu" … in the English guide) is a text the app shows too.
+  7. Pictures and links: every picture and every link to a file of the repository finds one (a guide went out with a picture
+     that had not been taken yet).
   The app's texts are its string literals and XAML values, comments left out (a name kept only in a comment, such as the
   old "Özellik ekle", is not on screen), and for the English guide the language pack's translations of those texts.
 
@@ -20,6 +22,7 @@ import json
 import pathlib
 import re
 import sys
+import urllib.parse
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 
@@ -177,6 +180,7 @@ def main():
     dotnet = re.compile(r"\.NET (\d+)(?![\d.])")
     tfm = re.compile(r"\bnet(\d+)\.0(?:-windows)?\b")
     bold = re.compile(r"\*\*(.+?)\*\*")
+    target = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
     source = corpus(["Studio/RobotWin.Studio", "CoreSim/src"])
     english = json.loads((ROOT / "Studio" / "RobotWin.Studio" / "Lang" / "en.json").read_text(encoding="utf-8"))
     # [d1] the pack's translations of texts the app still has (a stale entry, "Özellik ekle ▾" → "Add feature ▾", does not count)
@@ -200,6 +204,14 @@ def main():
                 for m in test_name.finditer(line):
                     if m.group(1) not in test_classes:
                         problems.append(f"{rel}:{no}: test class `{m.group(1)}` is not in the repository")
+            for m in target.finditer(line) if not line.lstrip().startswith("```") else ():
+                path = m.group(1).split("#")[0].split("?")[0]
+                if not path or "://" in path or path.startswith(("mailto:", "/", "{")):
+                    continue
+                found = doc.parent / urllib.parse.unquote(path)
+                if not found.exists() and not found.with_suffix(".html").exists():   # (a page of the site: yol-haritasi/arayuz/)
+                    kind = "picture" if m.group(0).startswith("!") else "link"
+                    problems.append(f"{rel}:{no}: {kind} '{path}' finds no file")
             for m in code.finditer(line):
                 path = m.group(1).replace("\\", "/")
                 if "/" in path and path not in IGNORE_PATHS and not exists(path, files):
