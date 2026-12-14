@@ -48,6 +48,6 @@ builds\RobotWin.Studio\Debug\net10.0-windows\RobotWinStudio.exe --selftest --sel
 Get-Content selftest.txt -Tail 1   # SELFTEST PASS
 ```
 
-Sonra uygulamayı açın, Ana sayfadan *Arduino: Gerçek Firmware* örneğini yükleyin, **Kod**'a geçin (Ctrl+3) ve arduino-cli'yi denemek için **Derle**'ye (F7) basın; ESP32 için *ESP32: PWM Işık Ayarı*'nı açıp simülasyonu başlatın (F5): ilk çalıştırma çizimi MSVC ile derler, sonrakiler önbelleği kullanır.
+Sonra uygulamayı açın, Ana sayfadan *Arduino: Gerçek Firmware* örneğini yükleyin, **Kod**'a geçin (Alt+3) ve arduino-cli'yi denemek için **Derle**'ye (F7) basın; ESP32 için *ESP32: PWM Işık Ayarı*'nı açıp simülasyonu başlatın (F5): ilk çalıştırma çizimi MSVC ile derler, sonrakiler önbelleği kullanır.
 
 Sonraki: [Testler](TESTLER.md), [Derleme ve sürüm](DERLEME.md), [Sorun giderme](SORUN_GIDERME.md).

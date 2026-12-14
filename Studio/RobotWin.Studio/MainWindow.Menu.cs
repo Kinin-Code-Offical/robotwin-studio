@@ -202,21 +202,23 @@ namespace RobotWin.Studio
 
         private void ViewMenu(MenuItem m)
         {
-            var pages = new (string Key, string Title, string Keys)[]
+            // [keys] the documents are in the explorer and in their tabs; here what every project shares, and the circuit's views
+            foreach (string id in new[] { "page.home", "page.library", string.Empty, "page.schematic", "page.pcb", "page.code", string.Empty })
             {
-                ("home", "Başlangıç", "Ctrl+0"), ("schematic", "Devre", "Ctrl+1"), ("pcb", "PCB", "Ctrl+2"), ("code", "Kod", "Ctrl+3"),
-                ("model", "Parça (modelle)", "Ctrl+4"), ("assembly", "Montaj", "Ctrl+5"), ("world", "Dünya", "Ctrl+6"), ("library", "Kütüphane", "Ctrl+7")
-            };
-            foreach (var (key, title, keys) in pages)
-            {
-                var k = key;
-                var it = Item(title, keys, () => NavigateStage(k));
+                if (id.Length == 0)
+                {
+                    m.Items.Add(new Separator());
+                    continue;
+                }
+
+                string page = id.Substring(5);
+                var c = Shortcuts.All.First(x => x.Id == id);
+                var it = Item(c.Title, c.Keys, () => Navigate(page), page is "home" or "library" || HasCircuit);
                 it.IsCheckable = true;
-                it.IsChecked = _current == key;
+                it.IsChecked = _current == page;
                 m.Items.Add(it);
             }
 
-            m.Items.Add(new Separator());
             m.Items.Add(Check("Proje gezgini", "Ctrl+B", ExplorerHost.Visibility == Visibility.Visible, v => SetExplorerShown(v)));   // [l11]
             m.Items.Add(Check("Durum çubuğu", null, StatusBar.Visibility == Visibility.Visible, v =>
             {
@@ -250,7 +252,7 @@ namespace RobotWin.Studio
 
             m.Items.Add(scale);
             m.Items.Add(new Separator());
-            m.Items.Add(Check("Performans göstergesi (FPS)", "Ctrl+Shift+F", _perf.Visibility == Visibility.Visible, ShowPerf));
+            m.Items.Add(Check("Performans göstergesi (FPS)", "Ctrl+Alt+P", _perf.Visibility == Visibility.Visible, ShowPerf));
             m.Items.Add(Check("Isı kamerası (dünya)", null, _world.ThermalView, v => _world.SetThermalView(v)));   // [thermal]
             m.Items.Add(Check("Çarpışma şekilleri (dünya)", null, _world.CollisionView, v => _world.SetCollisionView(v)));   // [hull]
             var panels = new MenuItem { Header = "Dünya panelleri" };   // [dock] where the palette, inspector and bottom tabs sit
@@ -260,7 +262,6 @@ namespace RobotWin.Studio
             _schematic.FillLayoutMenu(circuitPanels);
             m.Items.Add(circuitPanels);
             m.Items.Add(new Separator());
-            m.Items.Add(Check("Sol şerit", "Ctrl+Shift+B", !AppSettings.Current.NavHidden, v => SetRailHidden(!v)));   // [rail]
             m.Items.Add(Check("Odak modu", null, _focusMode, v => SetFocusMode(v)));
             m.Items.Add(Check("Tam ekran", "F11", _fullScreen, _ => ToggleFullScreen()));
         }

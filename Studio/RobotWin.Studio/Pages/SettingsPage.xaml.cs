@@ -160,7 +160,7 @@ namespace RobotWin.Studio.Pages
                 {
                     S.ShowPerf = v;
                     (Window.GetWindow(this) as MainWindow)?.ShowPerf(v);
-                }, "Ctrl+Shift+F ile de açılıp kapanır."));
+                }, "Ctrl+Alt+P ile de açılıp kapanır."));
             });
             Card("Efektler ve ses", "Görsel efektler ve simülasyon sesleri.", c =>
             {
@@ -213,8 +213,9 @@ namespace RobotWin.Studio.Pages
             Card("Dünya ve düzenleme", "Yeni dünyaların ortamı ve editörlerin ızgarası.", c =>
             {
                 c.Children.Add(Choice("Yeni dünyaların yerçekimi", new[] { ("Dünya 9.81 m/s²", 9.81), ("Ay 1.62 m/s²", 1.62), ("Mars 3.71 m/s²", 3.71), ("Sıfır", 0.0) }, S.WorldGravity, v => S.WorldGravity = v));
-                c.Children.Add(Choice("Dünya editörü ızgarası", new[] { ("Kapalı", 0.0), ("1 mm", 1.0), ("2.5 mm", 2.5), ("5 mm", 5.0), ("10 mm", 10.0) }, S.WorldGridMm, v => S.WorldGridMm = v,
-                    "Nesneler taşınırken bu adıma yaslanır; sürüklerken Alt basılıysa ızgara kapanır."));
+                // the same switch and step as the world's own grid panel: an "off" among the steps was a second switch that left that one on
+                c.Children.Add(Toggle("Izgaraya yakala", S.WorldSnap, v => S.WorldSnap = v));
+                c.Children.Add(Number("Izgara adımı (mm)", S.WorldGridMm, v => S.WorldGridMm = v, 0.01, 1000));
                 c.Children.Add(Toggle("Ortak seçim (devre ↔ PCB)", S.CrossSelect, v => S.CrossSelect = v,
                     "Devrede seçilen parça PCB'de de seçili olur, PCB'de seçilen devrede; görünüm yerinde kalır."));
             });

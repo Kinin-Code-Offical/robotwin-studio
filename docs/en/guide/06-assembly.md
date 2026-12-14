@@ -1,6 +1,6 @@
 # 6. Assembly
 
-**Assembly** (Ctrl+5) is where all of a robot's parts come together:
+**Assembly** is where all of a robot's parts come together:
 - your projects' boards and parts arrive as real 3D parts,
 - they are joined with the bodies, brackets and wheels you modelled on the [Part](05-model.md) page.
 

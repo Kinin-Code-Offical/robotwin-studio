@@ -114,7 +114,7 @@ namespace RobotWin.Studio.Pages
                     ("Araçlar", new[]
                     {
                         ("Z", "dolgu alanı çiz"), ("T", "serigrafi yazısı"), ("Ctrl+Shift+M", "ölç"), ("Ctrl+Shift+H", "ölçü çizgisi"), ("F8 / Shift+F8", "sonraki / önceki DRC işareti"), ("Sol çubuk", "kart kenarı, montaj deliği"),
-                        ("Sağ tık", "bağlam menüsü (parça, yol, via, dolgu, boş alan)"), ("F1 / ?", "bu liste")
+                        ("Sağ tık", "bağlam menüsü (parça, yol, via, dolgu, boş alan)"), ("?", "bu liste")
                     })
                 };
                 foreach (var (title, rows) in groups)

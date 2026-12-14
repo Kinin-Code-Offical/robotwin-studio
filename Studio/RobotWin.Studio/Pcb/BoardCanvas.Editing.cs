@@ -1171,13 +1171,14 @@ namespace RobotWin.Studio.Pcb
             var board = Board;
             var key = e.Key == Key.System ? e.SystemKey : e.Key;
             var mods = Keyboard.Modifiers;
+            if (Shell.Shortcuts.WindowOwns(Shell.PageShortcuts.Pcb, key, mods)) return;   // [keys] Ctrl+K, Ctrl+W, Ctrl+1 …
             e.Handled = true;
             // [keys] a key the user moved an action to becomes the action's own key; the action's old key does nothing
             if (!Shell.Shortcuts.Translate(Shell.PageShortcuts.Pcb, ref key, ref mods)) return;
             bool ctrl = (mods & ModifierKeys.Control) != 0;
             bool shift = (mods & ModifierKeys.Shift) != 0;
 
-            if (key == Key.F1)
+            if (key == Key.OemQuestion && shift)
             {
                 HelpRequested?.Invoke(this, EventArgs.Empty);
                 return;
@@ -1913,7 +1914,7 @@ namespace RobotWin.Studio.Pcb
                         }, true, Math.Abs(GridSize - g.Mm) < 1e-9))));
                         Add(Sub("Etkin katman", board.CopperLayers().Select(l => Item(PcbLayers.DisplayName(l), null, () => ActiveLayer = l, true, l == _activeLayer))));
                         Add(null);
-                        Add(Item("Kısayollar", "F1", () => HelpRequested?.Invoke(this, EventArgs.Empty)));
+                        Add(Item("Kısayollar", "?", () => HelpRequested?.Invoke(this, EventArgs.Empty)));
                         break;
                 }
             }

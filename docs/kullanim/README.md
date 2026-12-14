@@ -44,11 +44,11 @@ Ekranın solundaki dikey çizgi, bir projenin aşamalarını sırayla gösterir.
 | Aşama | Kısayol | Kılavuz |
 | --- | --- | --- |
 | Başlangıç | Ctrl+0 | [1. Başlarken](01-baslarken.md) |
-| Devre | Ctrl+1 | [2. Devre](02-devre.md) |
-| PCB | Ctrl+2 | [3. PCB](03-pcb.md) |
-| Kod | Ctrl+3 | [4. Kod](04-kod.md) |
-| Parça | Ctrl+4 | [5. Parça](05-modelle.md) |
-| Montaj | Ctrl+5 | [6. Montaj](06-montaj.md) |
-| Dünya | Ctrl+6 | [7. Dünya](07-dunya.md) |
-| Kütüphane | Ctrl+7 | [1. Başlarken](01-baslarken.md#kütüphane) |
+| Devre | Alt+1 | [2. Devre](02-devre.md) |
+| PCB | Alt+2 | [3. PCB](03-pcb.md) |
+| Kod | Alt+3 | [4. Kod](04-kod.md) |
+| Parça | – | [5. Parça](05-modelle.md) |
+| Montaj | – | [6. Montaj](06-montaj.md) |
+| Dünya | – | [7. Dünya](07-dunya.md) |
+| Kütüphane | Ctrl+Shift+L | [1. Başlarken](01-baslarken.md#kütüphane) |
 | Ayarlar | Ctrl+, | [1. Başlarken](01-baslarken.md#ayarlar) |

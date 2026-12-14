@@ -31,7 +31,7 @@ namespace RobotWin.Studio
         public string CurrentPage => _current;
 
         /// <summary>
-        /// A stage the user asked for (the rail, Ctrl+0…7, the Pencere menu). [assembly] Dünya is where robots are tried
+        /// A page the user asked for (the explorer's rows, the title bar, the Görünüm menu). [assembly] Dünya is where robots are tried
         /// out: asked for while a Montaj is open, it goes to a test world (the last one, or a new one), never the Montaj.
         /// </summary>
         public void NavigateStage(string page)
@@ -149,23 +149,24 @@ namespace RobotWin.Studio
 
         /// <summary>Wires the design-to-real line: navigation, shortcuts and the live status of every stage.</summary>
 
-        /// <summary>[l11] There is no rail to widen any more (the editors are in the title bar): kept for old snapshot command lines.</summary>
-        public void ExpandRailForSnapshot()
-        {
-        }
-
         private void SetupRail()
         {
             Rail.Navigate += NavigateStage;   // [l11] the title bar's editors (Shell/ModeBar.cs)
             Rail.StatusProvider = StageStatus;
+            // [keys] a project's documents are its tabs, so a number is a tab's place; the open circuit's three views have
+            // their own keys, in the explorer's order. (The numbers were the steps of one circuit, part, Montaj, world line.)
             Command("page.home", "Sayfalar", "Başlangıç", "Ctrl+0", () => Navigate("home"));
-            Command("page.schematic", "Sayfalar", "Devre", "Ctrl+1", () => Navigate("schematic"));
-            Command("page.pcb", "Sayfalar", "PCB", "Ctrl+2", () => Navigate("pcb"));
-            Command("page.code", "Sayfalar", "Kod", "Ctrl+3", () => Navigate("code"));
-            Command("page.model", "Sayfalar", "Parça", "Ctrl+4", () => Navigate("model"));
-            Command("page.assembly", "Sayfalar", "Montaj", "Ctrl+5", () => Navigate("assembly"));
-            Command("page.world", "Sayfalar", "Dünya", "Ctrl+6", () => NavigateStage("world"));
-            Command("page.library", "Sayfalar", "Kütüphane", "Ctrl+7", () => Navigate("library"));
+            Command("page.library", "Sayfalar", "Kütüphane", "Ctrl+Shift+L", () => Navigate("library"));
+            Command("page.schematic", "Devrenin görünümleri", "Şema", "Alt+1", () => Navigate("schematic"));
+            Command("page.pcb", "Devrenin görünümleri", "PCB", "Alt+2", () => Navigate("pcb"));
+            Command("page.code", "Devrenin görünümleri", "Kod", "Alt+3", () => Navigate("code"));
+            for (int k = 1; k <= 8; k++)
+            {
+                int place = k;
+                Command("tabs.go" + k, "Sekmeler", k + ". sekme", "Ctrl+" + k, () => GoToTab(place));
+            }
+
+            Command("tabs.last", "Sekmeler", "Son sekme", "Ctrl+9", () => GoToTab(0));
             _railTimer.Tick += (_, _) =>
             {
                 string key = RailKey(_current);   // another world tab may have become active
@@ -175,6 +176,17 @@ namespace RobotWin.Studio
             };
             _railTimer.Start();
         }
+
+        /// <summary>[keys] The tab at a place of the strip, as it is shown (from 1; 0: the last one).</summary>
+        private void GoToTab(int place)
+        {
+            var shown = Tabs.Items.OfType<OpenDocument>().ToList();
+            if (shown.Count == 0 || place > shown.Count) return;
+            W.Activate(shown[place == 0 ? shown.Count - 1 : place - 1]);
+        }
+
+        /// <summary>[keys] Whether a circuit is at hand for its views: one open, or a board of the world in front.</summary>
+        private bool HasCircuit => !W.DesignDocument.IsPristine || W.ActiveDocument is { Kind: DocumentKind.World, IsMontaj: false } && ActiveWorldBoards().Count > 0;
 
         private RailStatus StageStatus(string stage)
         {

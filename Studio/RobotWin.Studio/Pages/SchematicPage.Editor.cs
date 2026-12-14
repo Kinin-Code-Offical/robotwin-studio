@@ -141,7 +141,7 @@ namespace RobotWin.Studio.Pages
             ("FMU olarak dışa aktar (FMI 2.0 / 3.0)…", SchematicCommand.ExportFmu, null),
             ("Şemayı PNG / SVG olarak kaydet…", SchematicCommand.ExportImage, null),
             ("Şemayı yazdır / PDF…", SchematicCommand.Print, "Ctrl+P"),
-            ("Şema kısayolları", SchematicCommand.Help, "F1"),
+            ("Şema kısayolları", SchematicCommand.Help, "?"),
         };
 
         public void RunEditorCommand(SchematicCommand command) => Dispatcher.BeginInvoke(new Action(() => RunCommand(command, null)), System.Windows.Threading.DispatcherPriority.Loaded);

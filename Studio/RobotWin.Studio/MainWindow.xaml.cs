@@ -277,7 +277,7 @@ namespace RobotWin.Studio
             Panel.SetZIndex(_perf, 900);
             Root.Children.Add(_perf);
             _perf.Visibility = AppSettings.Current.ShowPerf ? Visibility.Visible : Visibility.Collapsed;
-            Command("view.perf", "Görünüm", "Performans göstergesi", "Ctrl+Shift+F", () => ShowPerf(_perf.Visibility != Visibility.Visible));
+            Command("view.perf", "Görünüm", "Performans göstergesi", "Ctrl+Alt+P", () => ShowPerf(_perf.Visibility != Visibility.Visible));
             Command("app.settings", "Uygulama", "Ayarlar", "Ctrl+,", () => Navigate("settings"));
             SetupTabDrag();
             SetupTabStrip();   // [tabs] MainWindow.Tabs.cs

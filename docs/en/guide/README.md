@@ -46,11 +46,11 @@ The vertical line on the left of the screen shows a project's stages in order, e
 | Stage | Shortcut | Guide |
 | --- | --- | --- |
 | Start | Ctrl+0 | [1. Getting started](01-getting-started.md) |
-| Circuit | Ctrl+1 | [2. Circuit](02-circuit.md) |
-| PCB | Ctrl+2 | [3. PCB](03-pcb.md) |
-| Code | Ctrl+3 | [4. Code](04-code.md) |
-| Part | Ctrl+4 | [5. Part](05-model.md) |
-| Assembly | Ctrl+5 | [6. Assembly](06-assembly.md) |
-| World | Ctrl+6 | [7. World](07-world.md) |
-| Library | Ctrl+7 | [1. Getting started](01-getting-started.md#library) |
+| Circuit | Alt+1 | [2. Circuit](02-circuit.md) |
+| PCB | Alt+2 | [3. PCB](03-pcb.md) |
+| Code | Alt+3 | [4. Code](04-code.md) |
+| Part | – | [5. Part](05-model.md) |
+| Assembly | – | [6. Assembly](06-assembly.md) |
+| World | – | [7. World](07-world.md) |
+| Library | Ctrl+Shift+L | [1. Getting started](01-getting-started.md#library) |
 | Settings | Ctrl+, | [1. Getting started](01-getting-started.md#settings) |

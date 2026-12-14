@@ -1,6 +1,6 @@
 # 2. Devre
 
-**Devre** sayfası (Ctrl+1) şema çizdiğiniz ve devreyi canlı simüle ettiğiniz yerdir. Simülasyon gerçek bir analog devre çözücüsüyle çalışır: gerilimler, akımlar, ısınma ve parça hasarı hesaplanır.
+**Devre** sayfası (Alt+1) şema çizdiğiniz ve devreyi canlı simüle ettiğiniz yerdir. Simülasyon gerçek bir analog devre çözücüsüyle çalışır: gerilimler, akımlar, ısınma ve parça hasarı hesaplanır.
 
 ![Devre sayfası: çizgi izleyen robot şeması ve osiloskop](../images/schematic.png)
 
@@ -96,7 +96,7 @@ Sayfa açıkken sol üstte bir yol çubuğu belirir: **◀ Geri**, **▲ Üst sa
 | V, F2 veya çift tık | Değeri yerinde düzenle (örneğin `4k7`) |
 | D | Parçanın datasheet'i |
 | Ctrl+F / Ctrl+H | Bul / bul ve değiştir (`*` ve `?` joker karakterleri) |
-| F1 veya ? | Tüm kısayollar |
+| ? | Tüm kısayollar |
 
 - **Numaralandır:** parça adlarını (R1, R2, C1…) satıra veya sütuna göre sırayla verir; PCB ve montajdaki adlar da güncellenir.
 - **Alan tablosu** (boş yere sağ tık): şemadaki bütün parçalar referans, tür, değer, kılıf ve açıklamayla tek tabloda. Aynı tür ve değerdekiler bir satırda toplanır (istenirse parça parça). Bir satırın değeri yazılınca ya da listeden seçilince o satırdaki bütün parçalar değişir ve tek adımda geri alınır. Birimli değerler (4k7, 100nF) okunamazsa kabul edilmez. Referansa tıklamak o parçaları şemada seçer.
@@ -217,7 +217,7 @@ Devre sayfasından şunları dışa aktarabilirsiniz:
 
 ## Sonraki adım
 
-Devreniz hazırsa **PCB** sayfasına geçin (Ctrl+2) veya kartın kodunu yazın (Ctrl+3). Ölçü aletlerinin ayrıntıları [8. Ölçü aletleri](08-olcu-aletleri.md) bölümündedir.
+Devreniz hazırsa **PCB** sayfasına geçin (Alt+2) veya kartın kodunu yazın (Alt+3). Ölçü aletlerinin ayrıntıları [8. Ölçü aletleri](08-olcu-aletleri.md) bölümündedir.
 
 ---
 

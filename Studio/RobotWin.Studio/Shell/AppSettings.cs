@@ -124,22 +124,13 @@ namespace RobotWin.Studio.Shell
         /// <summary>[men-ozel] Right-click menu items hidden under "Gizlenenler" in every menu they are in (their Turkish words).</summary>
         public List<string> MenuHidden { get; set; } = new List<string>();
 
-        /// <summary>[u18] The explanations put away with their ×, by the start of their words (Settings brings them back).</summary>
-        public List<string> DismissedTips { get; set; } = new List<string>();
-
         /// <summary>Particle effects (smoke, sparks, fire) in 2D and 3D.</summary>
         public bool Effects { get; set; } = true;
 
-        /// <summary>FPS / frame-time overlay (Ctrl+Shift+F).</summary>
+        /// <summary>FPS / frame-time overlay (Ctrl+Alt+P).</summary>
         public bool ShowPerf { get; set; }
 
-        /// <summary>Navigation rail shows stage names and live status (Ctrl+B).</summary>
-        public bool NavExpanded { get; set; }
-
-        /// <summary>[rail] The left design-to-real rail is hidden (the title bar's sidebar button and Ctrl+Shift+B bring it back).</summary>
-        public bool NavHidden { get; set; }
-
-        /// <summary>[l11] The project explorer beside the rail is shown once a saved document is open (Proje on the rail, Ctrl+Shift+E).</summary>
+        /// <summary>[l11] The project explorer at the left is shown (Ctrl+B).</summary>
         public bool ExplorerShown { get; set; } = true;
 
         /// <summary>[proje] The project open last (its folder), shown in the explorer at the next start; empty: none.</summary>
@@ -328,7 +319,7 @@ namespace RobotWin.Studio.Shell
         /// <summary>[backup] After a crash, the start page points at the latest autosaves.</summary>
         public bool CrashRecovery { get; set; } = true;
 
-        /// <summary>Folder offered for new projects.</summary>
+        /// <summary>The app's own folder in the documents: the backups and the code folders made outside a project (projects: <see cref="ProjectsFolder"/>).</summary>
         public string ProjectFolder { get; set; } =
             Path.Combine(RobotWin.Studio.Shell.UserDirs.Documents, "RobotWin");
 
@@ -391,7 +382,19 @@ namespace RobotWin.Studio.Shell
             if (Unattended.Active) return new AppSettings();   // snapshots, bench, self-test: the defaults, never the user's
             try
             {
-                if (File.Exists(StorePath)) return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(StorePath), Json) ?? new AppSettings();
+                if (File.Exists(StorePath))
+                {
+                    var kept = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(StorePath), Json) ?? new AppSettings();
+                    if (kept.WorldGridMm <= 0)
+                    {
+                        // a step of 0 was the settings page's "off": the grid's own switch now
+                        kept.WorldSnap = false;
+                        kept.WorldGridMm = 5;
+                    }
+
+                    return kept;
+                }
+
                 // [setup] A user's first start: the language chosen in the installer (install.json beside the exe).
                 var first = new AppSettings();
                 string? chosen = Updates.InstallProfile.Current?.Language;

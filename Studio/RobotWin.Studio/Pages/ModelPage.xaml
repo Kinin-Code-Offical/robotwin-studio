@@ -59,8 +59,8 @@
         <Border Grid.Row="0" Background="{DynamicResource B.Base}" BorderBrush="{DynamicResource B.Border}" BorderThickness="0,0,0,1">
             <Grid Margin="10,0">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Style="{StaticResource Btn.Icon}" ToolTip="Yeni model (Ctrl+N)" Click="OnNew"><t:Icon Data="{StaticResource M.Box}" Size="16"/></Button>
-                    <Button Style="{StaticResource Btn.Icon}" ToolTip="Aç (Ctrl+O)" Click="OnOpen"><t:Icon Data="{StaticResource I.Folder}" Size="16"/></Button>
+                    <Button Style="{StaticResource Btn.Icon}" ToolTip="Yeni parça" Click="OnNew"><t:Icon Data="{StaticResource M.Box}" Size="16"/></Button>
+                    <Button Style="{StaticResource Btn.Icon}" ToolTip="Parça aç" Click="OnOpen"><t:Icon Data="{StaticResource I.Folder}" Size="16"/></Button>
                     <Button Style="{StaticResource Btn.Icon}" ToolTip="Kaydet (Ctrl+S, farklı kaydet Ctrl+Shift+S)" Click="OnSave"><t:Icon Data="{StaticResource I.Save}" Size="16"/></Button>
                     <Border Width="1" Height="16" Background="{DynamicResource B.Border}" Margin="8,0"/>
                     <Button Style="{StaticResource Btn.Icon}" ToolTip="İçe aktar: STL / OBJ / PLY" Click="OnImport"><t:Icon Data="{StaticResource I.Import}" Size="16"/></Button>

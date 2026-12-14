@@ -1,6 +1,6 @@
 # 9. Klavye kısayolları
 
-Uygulamanın içinde de kısayol listeleri vardır: **Ctrl+K** komut paleti her komutu kısayoluyla gösterir; Devre ve PCB sayfalarında **F1** veya **?** o sayfanın listesini açar; **Ayarlar → Klavye kısayolları** da bir liste içerir.
+Uygulamanın içinde de kısayol listeleri vardır: **Ctrl+K** komut paleti her komutu kısayoluyla gösterir; Devre ve PCB sayfalarında **?** o sayfanın listesini açar; **Ayarlar → Klavye kısayolları** da bir liste içerir.
 
 Bu sayfadaki tuşlar varsayılanlardır. Pencerenin kısayollarını ve Devre, PCB, Dünya, Kod ve Parça sayfalarının tuşlarını **Ayarlar → Klavye kısayolları**'ndan değiştirebilirsiniz.
 
@@ -21,13 +21,12 @@ Bu sayfadaki tuşlar varsayılanlardır. Pencerenin kısayollarını ve Devre, P
 | Ctrl+K | Komut paleti: her şeyi ara |
 | Ctrl+, | Ayarlar |
 | Ctrl+0 | Başlangıç |
-| Ctrl+1 | Devre |
-| Ctrl+2 | PCB |
-| Ctrl+3 | Kod |
-| Ctrl+4 | Parça |
-| Ctrl+5 | Montaj |
-| Ctrl+6 | Dünya |
-| Ctrl+7 | Kütüphane |
+| Ctrl+1 … Ctrl+8 | O sıradaki sekme |
+| Ctrl+9 | Son sekme |
+| Alt+1 / Alt+2 / Alt+3 | Açık devrenin şeması / PCB'si / kodu |
+| Ctrl+Shift+L | Kütüphane |
+| F1 | Kılavuz |
+| Ctrl+Alt+P | Performans göstergesi |
 | Ctrl+B | Proje gezginini göster / gizle |
 | Ctrl+\\ | Bölünmüş görünüm aç / kapat |
 | Ctrl+Tab / Ctrl+Shift+Tab | Sonraki / önceki sekme |
@@ -78,7 +77,7 @@ Bu sayfadaki tuşlar varsayılanlardır. Pencerenin kısayollarını ve Devre, P
 | 1 tuşunun solundaki tuş | İmleç altındaki hattı vurgula |
 | Ctrl+Shift+X | Artı imleç |
 | Ctrl+P | Yazdır / PDF |
-| F1 veya ? | Kısayol listesi |
+| ? | Kısayol listesi |
 
 ## PCB
 
@@ -109,7 +108,7 @@ Bu sayfadaki tuşlar varsayılanlardır. Pencerenin kısayollarını ve Devre, P
 | Ctrl+Shift+M | Ölç |
 | Ctrl+Shift+H | Ölçü çizgisi |
 | F8 / Shift+F8 | Sonraki / önceki DRC işareti |
-| F1 veya ? | Kısayol listesi |
+| ? | Kısayol listesi |
 
 ## Kod
 
@@ -152,7 +151,6 @@ Bu sayfadaki tuşlar varsayılanlardır. Pencerenin kısayollarını ve Devre, P
 | W | Seçme aracı |
 | F2 | Yeniden adlandır |
 | Ctrl+Z / Ctrl+Shift+Z | Geri al / yinele |
-| Ctrl+N / Ctrl+O / Ctrl+S | Yeni model / aç / kaydet |
 | Orta tuş, Shift + orta tuş, tekerlek | Döndür, kaydır, yakınlaştır |
 
 ## Dünya

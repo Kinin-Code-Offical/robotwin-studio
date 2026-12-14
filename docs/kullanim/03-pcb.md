@@ -1,6 +1,6 @@
 # 3. PCB
 
-**PCB** sayfası (Ctrl+2) devrenizi baskılı devre kartına dönüştürür: parçaları yerleştirir, bakır yolları çizer, kuralları denetler ve üretime gönderilecek dosyaları çıkarırsınız.
+**PCB** sayfası (Alt+2) devrenizi baskılı devre kartına dönüştürür: parçaları yerleştirir, bakır yolları çizer, kuralları denetler ve üretime gönderilecek dosyaları çıkarırsınız.
 
 ![PCB sayfası](../images/pcb.png)
 
@@ -254,7 +254,7 @@ Tuvalin sağ üstündeki araç kutusundaki ızgara düğmesi ızgarayı gösteri
 | Ctrl+Shift+H | Ölçü |
 | Ctrl+G / Ctrl+Shift+G | Grupla / grubu çöz (gruptaki bir öğeye tıklamak bütün grubu seçer, birlikte taşınır) |
 | T | Serigrafi yazısı |
-| F1 veya ? | Tüm PCB kısayolları |
+| ? | Tüm PCB kısayolları |
 | F8 / Shift+F8 | Sonraki / önceki DRC işareti |
 
 **Katmanlar** sekmesinin altındaki **Seçim süzgeci** tıklamanın, kutu seçiminin ve Ctrl+A'nın hangi türleri alacağını belirler: parçalar (ve aralarında kilitli olanlar), yollar, vialar, yazılar, montaj delikleri, dolgu alanları, ölçüler, kart kenarı. Kapalı bir tür çizilmeye ve denetlenmeye devam eder, yalnızca seçilemez; örneğin vialar kapalıyken bir via'nın altındaki yol doğrudan seçilir. **Hepsi** bütün türleri açar ya da kapatır.

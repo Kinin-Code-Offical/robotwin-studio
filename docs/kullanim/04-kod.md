@@ -1,6 +1,6 @@
 # 4. Kod
 
-**Kod** sayfası (Ctrl+3), kartların yazılımını yazdığınız yerdir. Sayfa bir kod editörü gibi çalışır:
+**Kod** sayfası (Alt+3), kartların yazılımını yazdığınız yerdir. Sayfa bir kod editörü gibi çalışır:
 
 - solda klasörler ve dosyalar;
 - ortada tamamlama ve imza yardımı olan editör;

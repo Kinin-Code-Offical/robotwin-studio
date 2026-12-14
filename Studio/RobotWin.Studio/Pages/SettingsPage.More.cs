@@ -33,7 +33,7 @@ namespace RobotWin.Studio.Pages
 
             Card("Yedek klasörü ve saklama", "Yedeklerin yeri, her belge için kaç kopya tutulacağı ve klasörün en fazla ne kadar yer kaplayacağı.", c =>
             {
-                c.Children.Add(Text("Yedek klasörü", S.BackupFolder, v => S.BackupFolder = v, "Boş bırakılırsa proje klasöründeki Yedekler kullanılır. Şu an: " + Unattended.Display(Backups.Folder)));
+                c.Children.Add(Text("Yedek klasörü", S.BackupFolder, v => S.BackupFolder = v, "Şu an: " + Unattended.Display(Backups.Folder)));
                 c.Children.Add(Choice("Belge başına kopya", new[] { ("3", 3), ("5", 5), ("10", 10), ("20", 20), ("50", 50) }, S.BackupKeepPerFile, v => S.BackupKeepPerFile = v,
                     "Otomatik yedekler ve önceki sürümler için ayrı ayrı sayılır; sınırı aşınca en eskileri silinir."));
                 c.Children.Add(Choice("Klasörün boyut sınırı", new[] { ("100 MB", 100), ("250 MB", 250), ("500 MB", 500), ("1 GB", 1000), ("2 GB", 2000) }, S.BackupMaxMb, v => S.BackupMaxMb = v,
@@ -125,7 +125,8 @@ namespace RobotWin.Studio.Pages
         {
             "Dosya" => "Yeni belge, açma ve kaydetme.",
             "Sekmeler" => "Açık sekmeler arasında.",
-            "Sayfalar" => "Sol şeritteki sayfalara geçiş.",
+            "Sayfalar" => "Başlangıç ve kütüphane.",
+            "Devrenin görünümleri" => "Açık devrenin şeması, kartı ve kodu.",
             "Görünüm" => "Pencere düzeni ve göstergeler.",
             "Uygulama" => "Ayarlar ve komut paleti.",
             "Devre sayfası" => "Şema düzenleyicinin araçları; yalnız şema odaktayken çalışır, tek harf olabilir.",
@@ -143,6 +144,7 @@ namespace RobotWin.Studio.Pages
             "Sayfalar" => 2,
             "Görünüm" => 3,
             "Uygulama" => 4,
+            "Devrenin görünümleri" => 3,
             "Devre sayfası" => 6,
             "PCB sayfası" => 7,
             "Dünya sayfası" => 8,

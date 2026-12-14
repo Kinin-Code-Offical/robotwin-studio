@@ -52,18 +52,18 @@ The [documentation site](https://kinin-code-offical.github.io/robotwin-studio/en
 
 ## What's inside
 
-The editors are icons in the title bar (circuit, PCB, code, part, assembly, world, then the library and the help), each with its state on it; the project explorer on the left shows the open document's folder: its projects, parts and worlds, their state and where each is used.
+A project's documents stand in the project explorer at the left with their states and where each is used; a click opens one in its editor, in a tab of its own, and the open circuit has its schematic, its PCB and its code under it.
 
-| Stage | Shortcut | What you do |
-| --- | --- | --- |
-| **Circuit** | Ctrl+1 | Schematic capture with 256 real parts, live analog simulation, 4-channel oscilloscope, multimeter, bench supply, tolerances, Monte Carlo, fault diagnosis, ERC; BOM/KiCad/SPICE/PNG/SVG export. |
-| **PCB** | Ctrl+2 | Boards of 2 to 32 copper layers, copper zones, interactive router that walks around obstacles, auto-placement and auto-routing, DRC, Gerber RS-274X X2 + Excellon + BOM + CPL, KiCad 8 project export, footprint editor, 3D board view. |
-| **Code** | Ctrl+3 | Write, build (F7) and run (F5) firmware: Arduino Uno/Nano via `arduino-cli` on a cycle-counted ATmega328P emulator (timers/PWM, USART, ADC, EEPROM, watchdog, TWI with SSD1306/LCD/MPU-6050 models); ESP32 sketches compiled natively with MSVC against an Arduino-level HAL (GPIO, ADC, LEDC, DAC, timers, FreeRTOS, Wire, Servo, simulated Wi-Fi, BLE subset, Bluepad32). Source-level debugging of Uno/Nano code (breakpoints, steps, variables from the build's DWARF) on one clock with the circuit and the world. |
-| **Part** | Ctrl+4 | 3D modeller, several parts per file: primitives, edit mode (vertex/edge/face, extrude, inset, knife, loop cut, bevel, solidify, subdivide, …), slicing into two closed pieces, CSG union/difference/intersection, mirror/array, parametric robot parts, materials and mass, STL/OBJ/PLY import/export; *send to assembly* makes each part a body of its own. A strength analysis on the part's own mesh: static (with large displacements), frequency response, transient, random vibration, buckling, plastic, creep, topology optimisation and cracks; a part can be a laminate (classical lamination theory, first ply failure). |
-| **Assembly** | Ctrl+5 | Parts put together: the boards and parts of one or more projects (with or without their PCB) and the bodies modelled on the Part page, joined. Saved with the project and brought up to date with its circuit, PCB and code when opened; rover projects are built on their chassis with the wheels on the motor shafts. Record and run fault experiments. |
-| **World** | Ctrl+6 | Place your boards, catalogue parts, mechanical bodies and imported meshes in a physics world; wire them with real cables (AWG, standard jumper lengths, resistance and voltage drop, rope physics that pulls plugs out when too short, burn-out), join them (fixed, servo horn/motor shaft, hinge, slider) and run everything in lock-step: circuit, firmware, radio and rigid-body physics. Pressure vessels, water rockets and solid motors share one gas physics: Noble–Abel real gas for hot products, isentropic nozzle flow with Schmucker separation, ignition through the real chain (bridgewire, pyrogen, grain surface soak by convection and radiation, flame spread from the head end; a weak igniter fails), erosive burning, wall and throat heating (Dittus–Boelter, Bartz) shown in the thermal camera, launch switches on a countdown and parachutes at apogee — the **solid rocket** template climbs to ~1 km and comes down under its canopy. Ultrasonic sensors ray-cast the scene; BLE/Wi-Fi/Bluetooth gamepads and IR remotes are simulated; a PC + USB cable powers a board and opens its serial port. **Record and render** (● Record, Ctrl+R; Simulation › Render, Ctrl+F5): the recorded stretch is recomputed off-screen at full accuracy — every pose, force and signal, FEM stress of every part at video frame rate, 3D lattice-Boltzmann flow around the whole assembly and heating — and replayed like a video in the same 3D scene with a timeline, slow motion, per-part stress colours, force arrows, a flow slice and graphs that jump to the clicked second. A steady flow box (CFD) in the Environment tab, soil that sinks, slips and keeps its tracks, sound from motors and impacts. Real hardware in the loop: a real board over its serial line, a real PLC over Modbus TCP, a real robot's live shadow, a measurement laid over the result and calibrating it. |
+| Editor | What you do |
+| --- | --- |
+| **Circuit** | Schematic capture with 256 real parts, live analog simulation, 4-channel oscilloscope, multimeter, bench supply, tolerances, Monte Carlo, fault diagnosis, ERC; BOM/KiCad/SPICE/PNG/SVG export. |
+| **PCB** | Boards of 2 to 32 copper layers, copper zones, interactive router that walks around obstacles, auto-placement and auto-routing, DRC, Gerber RS-274X X2 + Excellon + BOM + CPL, KiCad 8 project export, footprint editor, 3D board view. |
+| **Code** | Write, build (F7) and run (F5) firmware: Arduino Uno/Nano via `arduino-cli` on a cycle-counted ATmega328P emulator (timers/PWM, USART, ADC, EEPROM, watchdog, TWI with SSD1306/LCD/MPU-6050 models); ESP32 sketches compiled natively with MSVC against an Arduino-level HAL (GPIO, ADC, LEDC, DAC, timers, FreeRTOS, Wire, Servo, simulated Wi-Fi, BLE subset, Bluepad32). Source-level debugging of Uno/Nano code (breakpoints, steps, variables from the build's DWARF) on one clock with the circuit and the world. |
+| **Part** | 3D modeller, several parts per file: primitives, edit mode (vertex/edge/face, extrude, inset, knife, loop cut, bevel, solidify, subdivide, …), slicing into two closed pieces, CSG union/difference/intersection, mirror/array, parametric robot parts, materials and mass, STL/OBJ/PLY import/export; *send to assembly* makes each part a body of its own. A strength analysis on the part's own mesh: static (with large displacements), frequency response, transient, random vibration, buckling, plastic, creep, topology optimisation and cracks; a part can be a laminate (classical lamination theory, first ply failure). |
+| **Assembly** | Parts put together: the boards and parts of one or more projects (with or without their PCB) and the bodies modelled on the Part page, joined. Saved with the project and brought up to date with its circuit, PCB and code when opened; rover projects are built on their chassis with the wheels on the motor shafts. Record and run fault experiments. |
+| **World** | Place your boards, catalogue parts, mechanical bodies and imported meshes in a physics world; wire them with real cables (AWG, standard jumper lengths, resistance and voltage drop, rope physics that pulls plugs out when too short, burn-out), join them (fixed, servo horn/motor shaft, hinge, slider) and run everything in lock-step: circuit, firmware, radio and rigid-body physics. Pressure vessels, water rockets and solid motors share one gas physics: Noble–Abel real gas for hot products, isentropic nozzle flow with Schmucker separation, ignition through the real chain (bridgewire, pyrogen, grain surface soak by convection and radiation, flame spread from the head end; a weak igniter fails), erosive burning, wall and throat heating (Dittus–Boelter, Bartz) shown in the thermal camera, launch switches on a countdown and parachutes at apogee — the **solid rocket** template climbs to ~1 km and comes down under its canopy. Ultrasonic sensors ray-cast the scene; BLE/Wi-Fi/Bluetooth gamepads and IR remotes are simulated; a PC + USB cable powers a board and opens its serial port. **Record and render** (● Record, Ctrl+R; Simulation › Render, Ctrl+F5): the recorded stretch is recomputed off-screen at full accuracy — every pose, force and signal, FEM stress of every part at video frame rate, 3D lattice-Boltzmann flow around the whole assembly and heating — and replayed like a video in the same 3D scene with a timeline, slow motion, per-part stress colours, force arrows, a flow slice and graphs that jump to the clicked second. A steady flow box (CFD) in the Environment tab, soil that sinks, slips and keeps its tracks, sound from motors and impacts. Real hardware in the loop: a real board over its serial line, a real PLC over Modbus TCP, a real robot's live shadow, a measurement laid over the result and calibrating it. |
 
-Plus **Home** (Ctrl+0), **Library** (Ctrl+7: browse parts, make custom `.rwpart` parts, import KiCad symbols/footprints) and **Settings** (Ctrl+,). Window features: document tabs, split view (Ctrl+\\), detach a page into its own window, focus mode, full screen (F11), command palette (Ctrl+K), autosave backups.
+Plus **Home** (Ctrl+0), **Library** (Ctrl+Shift+L: browse parts, make custom `.rwpart` parts, import KiCad symbols/footprints) and **Settings** (Ctrl+,). Window features: document tabs, split view (Ctrl+\\), detach a page into its own window, focus mode, full screen (F11), command palette (Ctrl+K), autosave backups.
 
 **Physics since 1.7.0.** Bodies can be flexible: beams, plates that bend both ways, rods and tubes whose thin walls ovalise and buckle, curved arches and panels, and wings that bend under their own lift. Their stress, yield and permanent set are checked as they run; they grow with heat, carry thermal stress, buckle at Euler's load, and a bimetal strip curls as Timoshenko says ([Flexible bodies](docs/en/physics/08-flexible-bodies.md)). Liquids hold their heat: they take it from the parts they wet, thin and swell as they warm, evaporate as measured pools do and boil where the air's pressure says. Their vapour rises as steam that shows as mist and condenses and drips from a cold lid ([Liquids](docs/en/physics/07-liquids.md)). Wings have a real lifting line ([Aerodynamics](docs/en/physics/04-aerodynamics.md)); moving metal bodies shadow radios where they are. The [World](docs/en/guide/07-world.md) chapter shows how to use each.
 
@@ -141,7 +141,7 @@ Or pick a template on the Home page (e.g. *Two-axis servo arm with Arduino*): it
 
 ## Keyboard shortcuts
 
-Ctrl+N new project · Ctrl+Shift+N add a world to the project · Ctrl+O open · Ctrl+S save · Ctrl+Shift+S save as · Ctrl+Z/Ctrl+Y undo/redo · Ctrl+K command palette · Ctrl+0…7 pages · Ctrl+, settings · Ctrl+B project explorer · Ctrl+\\ split view · Ctrl+Tab/Ctrl+Shift+Tab/Ctrl+W tabs · F5/Shift+F5 run-pause/stop · F7 build · F10 menu bar · F11 full screen. Page-specific keys: [docs/kullanim/09-kisayollar.md](docs/kullanim/09-kisayollar.md).
+Ctrl+N new project · Ctrl+Shift+N add a world to the project · Ctrl+O open · Ctrl+S save · Ctrl+Shift+S save as · Ctrl+Z/Ctrl+Y undo/redo · Ctrl+K command palette · Ctrl+0 home · Ctrl+1…9 the tabs · Alt+1/2/3 the circuit's schematic, PCB and code · Ctrl+Shift+L library · Ctrl+, settings · Ctrl+B project explorer · Ctrl+\\ split view · Ctrl+Tab/Ctrl+Shift+Tab/Ctrl+W tabs · F5/Shift+F5 run-pause/stop · F7 build · F10 menu bar · F11 full screen. Page-specific keys: [docs/kullanim/09-kisayollar.md](docs/kullanim/09-kisayollar.md).
 
 ## File types
 
@@ -266,18 +266,18 @@ MIT. See [LICENSE](LICENSE). Documentation: [kinin-code-offical.github.io/robotw
 
 ## Ne yapabilirsiniz?
 
-Editörler başlık çubuğunda simgelerdir (Devre, PCB, Kod, Parça, Montaj, Dünya, ardından Kütüphane ve Yardım), her birinin durumu üstünde; soldaki proje gezgini açık belgenin klasörünü gösterir: projelerini, parçalarını ve dünyalarını, durumlarını ve her birinin nerede kullanıldığını.
+Projenin belgeleri soldaki proje gezginindedir: durumları ve her birinin nerede kullanıldığıyla. Bir belgeye tıklamak onu kendi editöründe, kendi sekmesinde açar; açık devrenin şeması, PCB'si ve kodu altında durur.
 
-| Aşama | Kısayol | Ne yapılır |
-| --- | --- | --- |
-| **Devre** | Ctrl+1 | Şema çizin, 256 gerçek parçadan seçin, analog çözücüyle canlı simüle edin; osiloskop, multimetre, Monte Carlo, arıza tespiti. |
-| **PCB** | Ctrl+2 | 2'den 32'ye kadar katmanlı kart, bakır alanlar, etkileşimli ve otomatik yol çizimi, DRC, Gerber/Excellon ve KiCad 8 dışa aktarımı. |
-| **Kod** | Ctrl+3 | Arduino Uno/Nano (arduino-cli ile) ve ESP32 (MSVC ile) kodu yazın, derleyin, emüle karta yükleyip çalıştırın. Uno / Nano kodunda kesme noktası, adım ve değişkenler: kart durunca devre ve dünya da durur. |
-| **Parça** | Ctrl+4 | 3D modelleyici, bir dosyada birden çok parça: temel şekiller, nokta/kenar/yüz düzenleme, ekstrüzyon, bıçak ve dilimleme, halka kesim, pah, kalınlık, CSG (birleşim/fark/kesişim), hazır robot parçaları, STL/OBJ/PLY. **Montaja gönder** her parçayı ayrı gövde yapar. |
-| **Montaj** | Ctrl+5 | Parçaların bir araya geldiği yer: bir ya da birden çok projenin kartı ve parçaları (PCB'li ya da PCB'siz) ile Parça'da modellenen gövdeler bir arada, bağlantılarıyla. Projeyle birlikte kaydedilir, açılınca devre, PCB ve kod değişikliklerini alır; araç projeleri şasesi ve tekerlekleriyle kurulur. |
-| **Dünya** | Ctrl+6 | Kartları, parçaları, gövdeleri ve modelleri gerçek fizikli bir dünyaya koyun; kablolayın, mekanik olarak bağlayın, çalıştırın. |
+| Editör | Ne yapılır |
+| --- | --- |
+| **Devre** | Şema çizin, 256 gerçek parçadan seçin, analog çözücüyle canlı simüle edin; osiloskop, multimetre, Monte Carlo, arıza tespiti. |
+| **PCB** | 2'den 32'ye kadar katmanlı kart, bakır alanlar, etkileşimli ve otomatik yol çizimi, DRC, Gerber/Excellon ve KiCad 8 dışa aktarımı. |
+| **Kod** | Arduino Uno/Nano (arduino-cli ile) ve ESP32 (MSVC ile) kodu yazın, derleyin, emüle karta yükleyip çalıştırın. Uno / Nano kodunda kesme noktası, adım ve değişkenler: kart durunca devre ve dünya da durur. |
+| **Parça** | 3D modelleyici, bir dosyada birden çok parça: temel şekiller, nokta/kenar/yüz düzenleme, ekstrüzyon, bıçak ve dilimleme, halka kesim, pah, kalınlık, CSG (birleşim/fark/kesişim), hazır robot parçaları, STL/OBJ/PLY. **Montaja gönder** her parçayı ayrı gövde yapar. |
+| **Montaj** | Parçaların bir araya geldiği yer: bir ya da birden çok projenin kartı ve parçaları (PCB'li ya da PCB'siz) ile Parça'da modellenen gövdeler bir arada, bağlantılarıyla. Projeyle birlikte kaydedilir, açılınca devre, PCB ve kod değişikliklerini alır; araç projeleri şasesi ve tekerlekleriyle kurulur. |
+| **Dünya** | Kartları, parçaları, gövdeleri ve modelleri gerçek fizikli bir dünyaya koyun; kablolayın, mekanik olarak bağlayın, çalıştırın. |
 
-Ayrıca **Başlangıç** (Ctrl+0), **Kütüphane** (Ctrl+7) ve **Ayarlar** (Ctrl+,) sayfaları vardır. Arayüz İngilizce açılır; Türkçe ve başka diller Ayarlar → Genel → Dil ile seçilir.
+Ayrıca **Başlangıç** (Ctrl+0), **Kütüphane** (Ctrl+Shift+L) ve **Ayarlar** (Ctrl+,) sayfaları vardır. Arayüz İngilizce açılır; Türkçe ve başka diller Ayarlar → Genel → Dil ile seçilir.
 
 ## Ekran görüntüleri
 
@@ -543,7 +543,10 @@ Ayrıntılı anlatım: [docs/kullanim/07-dunya.md](docs/kullanim/07-dunya.md).
 | Ctrl+O / Ctrl+S / Ctrl+Shift+S | Aç · Kaydet · Farklı kaydet |
 | Ctrl+Z / Ctrl+Y | Geri al · Yinele |
 | Ctrl+K | Komut paleti (her şeyi ara) |
-| Ctrl+0 … Ctrl+7 | Başlangıç, Devre, PCB, Kod, Parça, Montaj, Dünya, Kütüphane |
+| Ctrl+0 | Başlangıç |
+| Ctrl+1 … Ctrl+8, Ctrl+9 | O sıradaki sekme, son sekme |
+| Alt+1 / Alt+2 / Alt+3 | Açık devrenin şeması / PCB'si / kodu |
+| Ctrl+Shift+L | Kütüphane |
 | Ctrl+, | Ayarlar |
 | Ctrl+B | Proje gezginini göster / gizle |
 | Ctrl+\\ | Bölünmüş görünüm aç / kapat |

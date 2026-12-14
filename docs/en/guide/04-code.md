@@ -1,6 +1,6 @@
 # 4. Code
 
-The **Code** page (Ctrl+3) is where you write the boards' firmware. It works like a code editor:
+The **Code** page (Alt+3) is where you write the boards' firmware. It works like a code editor:
 
 - folders and files on the left;
 - an editor with completion and signature help in the middle;

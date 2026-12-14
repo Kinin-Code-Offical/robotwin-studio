@@ -471,6 +471,19 @@ namespace RobotWin.Studio
             Shortcuts.Set("dunya.kablo", "Ctrl+K");
             Check("Dünya: kablo aracı Ctrl+K'ye taşındı, K olarak gider", Press(PageShortcuts.World, Key.K, ModifierKeys.Control) == (true, "K"));
             Shortcuts.Reset("dunya.kablo");
+            foreach (var (page, key, mods, what) in new[]
+                     {
+                         (PageShortcuts.World, Key.K, ModifierKeys.Control, "Dünya: Ctrl+K palet"), (PageShortcuts.World, Key.B, ModifierKeys.Control, "Dünya: Ctrl+B gezgin"),
+                         (PageShortcuts.Model, Key.K, ModifierKeys.Control, "Parça: Ctrl+K palet"), (PageShortcuts.Model, Key.W, ModifierKeys.Control, "Parça: Ctrl+W sekme"),
+                         (PageShortcuts.Model, Key.D1, ModifierKeys.Control, "Parça: Ctrl+1 ilk sekme"), (PageShortcuts.Pcb, Key.D2, ModifierKeys.Alt, "PCB: Alt+2"),
+                         (PageShortcuts.Schematic, Key.F1, ModifierKeys.None, "Devre: F1 kılavuz")
+                     })
+                Check(what + " pencereye kalır", Shortcuts.WindowOwns(page, key, mods));
+            Check("Dünya: K kablo aracınındır", !Shortcuts.WindowOwns(PageShortcuts.World, Key.K, ModifierKeys.None));
+            Check("PCB: Ctrl+B dolguları boşaltır", !Shortcuts.WindowOwns(PageShortcuts.Pcb, Key.B, ModifierKeys.Control));
+            Check("Kod: F11 işlevin içine girer", !Shortcuts.WindowOwns(PageShortcuts.Code, Key.F11, ModifierKeys.None));
+            foreach (var c in Shortcuts.All.Where(c => !c.IsChanged && Shortcuts.Clashes(c).Any()))
+                Check("varsayılan tuş iki komutta: " + c.Title + " " + c.Keys + " / " + string.Join(", ", Shortcuts.Clashes(c).Select(x => x.Title)), false);
             Shortcuts.Set("devre.etiket", "K");
             var wire = Shortcuts.All.First(c => c.Id == "devre.kablo");
             Check("iki araç aynı tuşta: çakışma bildirilir", Shortcuts.Clashes(wire).Any(c => c.Id == "devre.etiket"));

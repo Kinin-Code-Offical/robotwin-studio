@@ -153,9 +153,6 @@ namespace RobotWin.Studio
 
         private void OnRailButton(object sender, RoutedEventArgs e) => SetExplorerShown(RailButton.IsChecked == true);   // [l11] the project explorer
 
-        /// <summary>[rail] Hides or shows the left rail (kept between sessions); the pages stay a click away in the title bar's button, Ctrl+1…7 and the palette.</summary>
-        public void SetRailHidden(bool hidden, bool save = true) => SetExplorerShown(!hidden, save);   // [l11] the left panel is the explorer now
-
         /// <summary>Hides the navigation rail and status bar to give the editor the whole window.</summary>
         public void SetFocusMode(bool on)
         {

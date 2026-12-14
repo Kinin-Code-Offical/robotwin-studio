@@ -271,7 +271,7 @@ namespace RobotWin.Studio.Editor
                         Item("Elektriksel kural denetimi (ERC)", "", () => RequestCommand(SchematicCommand.Erc));
                         Item("Bul / değiştir…", "Ctrl+F", () => RequestCommand(SchematicCommand.Find));
                         Item("Multimetre uçlarını yerleştir", "", () => BeginLeadPlacement(true));
-                        Item("Kısayollar", "F1", () => RequestCommand(SchematicCommand.Help));
+                        Item("Kısayollar", "?", () => RequestCommand(SchematicCommand.Help));
                         break;
                     }
             }

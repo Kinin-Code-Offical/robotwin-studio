@@ -1068,6 +1068,7 @@ namespace RobotWin.Studio.Pages
         {
             var key = e.Key == Key.System ? e.SystemKey : e.Key;
             var mods = Keyboard.Modifiers;
+            if (Shell.Shortcuts.WindowOwns(Shell.PageShortcuts.Code, key, mods)) return;   // [keys] Ctrl+K, Ctrl+W, Ctrl+1 …
             // [keys] a key the user moved a command to becomes the command's own key; the old key does nothing
             if (!Shell.Shortcuts.Translate(Shell.PageShortcuts.Code, ref key, ref mods))
             {

@@ -35,6 +35,19 @@ namespace RobotWin.Studio.Shell
             S("sil", "Sil", "Del");
             S("sigdir", "Ekrana sığdır", "F");
             S("hat", "İmlecin altındaki hattı vurgula", "`");
+            S("global", "Global etiket", "Ctrl+L");
+            S("sayfa", "Hiyerarşik sayfa", "S");
+            S("sayfa-etiketi", "Hiyerarşik etiket", "H");
+            S("bus", "Bus", "B");
+            S("bus-girisi", "Bus girişi", "Z");
+            S("dugum", "Birleşim noktası", "J");
+            S("baglanti", "Bağlantıyı seç", "U");
+            S("grupla", "Grupla", "Ctrl+G");
+            S("grup-coz", "Grubu çöz", "Ctrl+Shift+G");
+            S("bul", "Bul", "Ctrl+F");
+            S("degistir", "Bul ve değiştir", "Ctrl+H");
+            S("arti", "Artı imleç", "Ctrl+Shift+X");
+            S("yazdir", "Yazdır / PDF", "Ctrl+P");
 
             void P(string id, string title, string keys) => Shortcuts.RegisterPage(Pcb, "pcb." + id, "PCB sayfası", title, keys);
             P("rota", "Rota çiz", "X");
@@ -54,6 +67,11 @@ namespace RobotWin.Studio.Shell
             P("ozellik", "Özellikler", "E");
             P("sil", "Sil", "Del");
             P("sigdir", "Ekrana sığdır", "Home");
+            P("dolgu-bosalt", "Dolguları boşalt", "Ctrl+B");
+            P("olc", "Ölç", "Ctrl+Shift+M");
+            P("olcu", "Ölçü çizgisi", "Ctrl+Shift+H");
+            P("grupla", "Grupla", "Ctrl+G");
+            P("grup-coz", "Grubu çöz", "Ctrl+Shift+G");
 
             void W(string id, string title, string keys) => Shortcuts.RegisterPage(World, "dunya." + id, "Dünya sayfası", title, keys);
             W("kablo", "Kablo aracı", "K");
@@ -77,7 +95,18 @@ namespace RobotWin.Studio.Shell
             W("gorunume-tasi", "Görünüme taşı", "Ctrl+Alt+F");
             W("cogalt", "Çoğalt", "Ctrl+D");
             W("sil", "Sil", "Del");
-            W("takip", "Kamera seçili nesneyi izlesin", "T");
+            W("tutamac-dikdortgen", "Dikdörtgen tutamacı", "T");
+            W("takip", "Kamera seçili nesneyi izlesin", "Shift+F");
+            W("ekle", "Ekle menüsü", "Shift+A");
+            W("eslestir", "Eşleme aracı", "H");
+            W("olc", "Ölç", "M");
+            W("firca", "Seçim fırçası", "C");
+            W("secimi-cevir", "Seçimi ters çevir", "Ctrl+I");
+            W("katmanlar", "Sahne katmanları menüsü", "`");
+            W("gorunume-hizala", "Seçiliyi görünüme hizala", "Ctrl+Shift+F");
+            W("calistir", "Çalıştır / duraklat", "F5");
+            W("durdur", "Durdur", "Shift+F5");
+            W("render", "Render", "Ctrl+F5");
             W("odakla", "Seçiliye ya da her şeye odaklan", "F");
             W("kayit", "Kayıt al / bitir", "Ctrl+R");
 
@@ -112,6 +141,16 @@ namespace RobotWin.Studio.Shell
             M("golgeleme", "Gölgeleme menüsü", "Z");
             M("sec-araci", "Seçim aracı", "W");
             M("adlandir", "Yeniden adlandır", "F2");
+            M("yan-panel", "Yan panel", "N");
+            M("raf", "Araç rafı", "T");
+            M("cevir", "Seçimi ters çevir", "Ctrl+I");
+            M("birak", "Seçimi kaldır", "Alt+A");
+            M("ust", "Ebeveyn yap", "Ctrl+P");
+            M("ust-kaldir", "Ebeveyni kaldır", "Alt+P");
+            M("digerlerini-gizle", "Diğerlerini gizle", "Shift+H");
+            M("goster", "Hepsini göster", "Alt+H");
+            M("tel-kafes", "Tel kafes", "Shift+Z");
+            M("xray", "X-ray", "Alt+Z");
         }
     }
 }

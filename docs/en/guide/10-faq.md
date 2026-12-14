@@ -64,7 +64,7 @@ The simulation computes part damage as in real life. See the reason with **Fault
 **The status bar says "…% of real time".**
 The PC cannot keep up with the simulation in real time. Lower the speed, lower the quality under **Settings → Appearance and theme → 3D view** or close tabs you are not using. The results are still correct; it just advances more slowly.
 
-To see what slows it, open **View → Performance overlay** (Ctrl+Shift+F). While a world runs, it lists how many milliseconds each solver (circuit, board firmware, rigid bodies, liquids, cables, heat…) takes per simulated second, and its share. When they add up to more than a thousand, the world cannot keep up with real time. On the water glass, for example, most of it is the liquid; a coarser particle spacing makes it faster.
+To see what slows it, open **View → Performance overlay** (Ctrl+Alt+P). While a world runs, it lists how many milliseconds each solver (circuit, board firmware, rigid bodies, liquids, cables, heat…) takes per simulated second, and its share. When they add up to more than a thousand, the world cannot keep up with real time. On the water glass, for example, most of it is the liquid; a coarser particle spacing makes it faster.
 
 **The 3D view stays black, flickers or draws wrongly.**
 The 3D views (the world, the game view, the modeller, the board's 3D view, part previews) are drawn by RobotWin's own renderer on the graphics card: realistic materials, the sun's soft shadow, lamps and LEDs lit pixel by pixel. If the graphics card or its driver gives trouble, go back to the old drawing with **Settings → Appearance and theme → 3D renderer → WPF**. When the graphics card cannot be used at all, the app goes back to WPF by itself and says so in the status bar.

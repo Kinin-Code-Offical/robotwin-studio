@@ -1,6 +1,6 @@
 # 3. PCB
 
-The **PCB** page (Ctrl+2) turns your circuit into a printed circuit board: you place the parts, draw the copper tracks, check the rules and produce the files to send for manufacturing.
+The **PCB** page (Alt+2) turns your circuit into a printed circuit board: you place the parts, draw the copper tracks, check the rules and produce the files to send for manufacturing.
 
 ![PCB page](../../images/en/pcb.png)
 
@@ -254,7 +254,7 @@ The **Opacity** sliders in the **Layers** tab fade tracks (with their teardrops)
 | Ctrl+Shift+H | Dimension |
 | Ctrl+G / Ctrl+Shift+G | Group / ungroup (clicking an item of a group selects the whole group, and it moves together) |
 | T | Silkscreen text |
-| F1 or ? | All PCB shortcuts |
+| ? | All PCB shortcuts |
 | F8 / Shift+F8 | Next / previous DRC marker |
 
 The **Selection filter** at the foot of the **Layers** tab decides which kinds a click, a box selection and Ctrl+A pick up: parts (and among them the locked ones), tracks, vias, texts, mounting holes, copper zones, dimensions, the board edge. A kind turned off is still drawn and checked, it just cannot be picked; with vias off, for example, the track under a via is picked directly. **All** turns every kind on or off.

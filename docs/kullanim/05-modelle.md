@@ -1,6 +1,6 @@
 # 5. Parça
 
-**Parça** sayfası (Ctrl+4) robotunuzun mekanik parçalarını (şase, braket, kutu, tekerlek göbeği…) 3 boyutlu modellediğiniz yerdir. Nesne modu, düzenleme modu ve klavyeyle hızlı dönüşümlerle çalışır.
+**Parça** sayfası robotunuzun mekanik parçalarını (şase, braket, kutu, tekerlek göbeği…) 3 boyutlu modellediğiniz yerdir. Nesne modu, düzenleme modu ve klavyeyle hızlı dönüşümlerle çalışır.
 
 Bir dosyada istediğiniz kadar parça olur:
 - Sağdaki **Parçalar** listesinde en üstteki her nesne ayrı bir parçadır.

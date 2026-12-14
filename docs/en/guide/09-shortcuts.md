@@ -1,6 +1,6 @@
 # 9. Keyboard shortcuts
 
-The app has its own shortcut lists too: the **Ctrl+K** command palette shows every command with its shortcut; on the Circuit and PCB pages **F1** or **?** opens that page's list; **Settings → Keyboard shortcuts** has a list as well.
+The app has its own shortcut lists too: the **Ctrl+K** command palette shows every command with its shortcut; on the Circuit and PCB pages **?** opens that page's list; **Settings → Keyboard shortcuts** has a list as well.
 
 The keys on this page are the defaults. In **Settings → Keyboard shortcuts** you can change the window's shortcuts and the keys of the Circuit, PCB, World, Code and Part pages.
 
@@ -21,13 +21,12 @@ The keys on this page are the defaults. In **Settings → Keyboard shortcuts** y
 | Ctrl+K | Command palette: search everything |
 | Ctrl+, | Settings |
 | Ctrl+0 | Home |
-| Ctrl+1 | Circuit |
-| Ctrl+2 | PCB |
-| Ctrl+3 | Code |
-| Ctrl+4 | Part |
-| Ctrl+5 | Assembly |
-| Ctrl+6 | World |
-| Ctrl+7 | Library |
+| Ctrl+1 … Ctrl+8 | The tab in that place |
+| Ctrl+9 | The last tab |
+| Alt+1 / Alt+2 / Alt+3 | The open circuit's schematic / PCB / code |
+| Ctrl+Shift+L | Library |
+| F1 | Guide |
+| Ctrl+Alt+P | Performance overlay |
 | Ctrl+B | Show / hide the project explorer |
 | Ctrl+\\ | Split view on / off |
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab |
@@ -78,7 +77,7 @@ The keys on this page are the defaults. In **Settings → Keyboard shortcuts** y
 | The key left of 1 | Highlight the net under the cursor |
 | Ctrl+Shift+X | Crosshair cursor |
 | Ctrl+P | Print / PDF |
-| F1 or ? | Shortcut list |
+| ? | Shortcut list |
 
 ## PCB
 
@@ -109,7 +108,7 @@ The keys on this page are the defaults. In **Settings → Keyboard shortcuts** y
 | Ctrl+Shift+M | Measure |
 | Ctrl+Shift+H | Dimension line |
 | F8 / Shift+F8 | Next / previous DRC marker |
-| F1 or ? | Shortcut list |
+| ? | Shortcut list |
 
 ## Code
 

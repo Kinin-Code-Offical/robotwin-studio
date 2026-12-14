@@ -78,11 +78,9 @@ namespace RobotWin.Studio
                 int n = level;
                 yield return new PaletteCommand("Yardım", $"Öğrenme yolu · düzey {n}: {LearningLevelNames[n - 1]}", () => StartLearningGuide(n)) { Keywords = "learning path guide tutorial rehber öğren ders" };
             }
-            foreach (var kv in _pageNames)
-            {
-                string page = kv.Key;
-                yield return new PaletteCommand(go, kv.Value, () => Navigate(page));
-            }
+            foreach (var c in Shortcuts.All.Where(c => c.Id.StartsWith("page.", StringComparison.Ordinal)))
+                if (c.Id is "page.home" or "page.library" || HasCircuit) yield return new PaletteCommand(go, c.Title, c.Action!, c.Keys);
+            yield return new PaletteCommand(go, "Ayarlar", () => Navigate("settings"), "Ctrl+,");
 
             foreach (var c in SettingsCommands()) yield return c;   // [ayar-arama]
 

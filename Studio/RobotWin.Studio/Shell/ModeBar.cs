@@ -37,7 +37,7 @@ namespace RobotWin.Studio.Shell
     /// [l11] The editors in the title bar: Devre, PCB, Kod, Parça, Montaj, Dünya as icons (the left rail that drew them as
     /// the steps of one pipeline is gone; the documents are in the project explorer), then the library and the help. The
     /// open editor stands in its own colour (Shell/StageColors.cs); a dot on an icon says its state (an error, a warning,
-    /// pulsing while it runs) and its tooltip says it in words. Ctrl+1…7 as before.
+    /// pulsing while it runs) and its tooltip says it in words.
     /// </summary>
     public sealed class ModeBar : StackPanel
     {
@@ -64,7 +64,7 @@ namespace RobotWin.Studio.Shell
             VerticalAlignment = VerticalAlignment.Center;
             // [proje] no line of editors: a project's documents are opened from the project explorer, each in its editor;
             // the title bar keeps the tools every project shares
-            Add("library", "Kütüphane", "I.Library", Colors.Transparent, "Parçalar, modeller, ayak izleri (Ctrl+7)", false);
+            Add("library", "Kütüphane", "I.Library", Colors.Transparent, "Parçalar, modeller, ayak izleri (Ctrl+Shift+L)", false);
             Add("help", "Yardım", "I.Help", Colors.Transparent, "Kullanım kılavuzu, haberler ve güncellemeler (F1)", false);
             Themes.Changed += () =>
             {

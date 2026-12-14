@@ -1,6 +1,6 @@
 # 6. Montaj
 
-**Montaj** (Ctrl+5) robotun bütün parçalarının bir araya geldiği yerdir:
+**Montaj** robotun bütün parçalarının bir araya geldiği yerdir:
 - projelerinizin kartları ve parçaları gerçek 3B parçalar olarak gelir,
 - [Parça](05-modelle.md) sayfasında modellediğiniz gövde, braket ve tekerleklerle birleşir.
 

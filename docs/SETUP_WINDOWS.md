@@ -48,6 +48,6 @@ builds\RobotWin.Studio\Debug\net10.0-windows\RobotWinStudio.exe --selftest --sel
 Get-Content selftest.txt -Tail 1   # SELFTEST PASS
 ```
 
-Then open the app, load the *Arduino: Gerçek Firmware* example from the Home page, go to **Kod** (Ctrl+3) and press **Derle** (F7) to check arduino-cli; for ESP32, open *ESP32: PWM Işık Ayarı* and start the simulation (F5): the first run compiles the sketch with MSVC, later runs use the cache.
+Then open the app, load the *Arduino: Gerçek Firmware* example from the Home page, go to **Kod** (Alt+3) and press **Derle** (F7) to check arduino-cli; for ESP32, open *ESP32: PWM Işık Ayarı* and start the simulation (F5): the first run compiles the sketch with MSVC, later runs use the cache.
 
 Next: [TESTING.md](TESTING.md), [BUILD_RELEASE.md](BUILD_RELEASE.md), [TROUBLESHOOTING.md](TROUBLESHOOTING.md).

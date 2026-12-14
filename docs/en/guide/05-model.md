@@ -1,6 +1,6 @@
 # 5. Part
 
-The **Part** page (Ctrl+4) is where you model your robot's mechanical parts (chassis, brackets, boxes, wheel hubs …) in 3D, with an object mode, an edit mode and quick keyboard transforms.
+The **Part** page is where you model your robot's mechanical parts (chassis, brackets, boxes, wheel hubs …) in 3D, with an object mode, an edit mode and quick keyboard transforms.
 
 One file holds as many parts as you like:
 - In the **Parts** list on the right, every top-level object is a part of its own.

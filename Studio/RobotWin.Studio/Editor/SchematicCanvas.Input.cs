@@ -452,6 +452,7 @@ namespace RobotWin.Studio.Editor
             }
 
             if (mods.HasFlag(ModifierKeys.Alt)) return;
+            if (Shell.Shortcuts.WindowOwns(Shell.PageShortcuts.Schematic, key, mods)) return;   // [keys] Ctrl+K, Ctrl+W, Ctrl+1 …
             // [keys] a key the user moved a tool to becomes the tool's own key; the tool's old key does nothing
             if (!Shell.Shortcuts.Translate(Shell.PageShortcuts.Schematic, ref key, ref mods))
             {
@@ -511,9 +512,6 @@ namespace RobotWin.Studio.Editor
                     return true;
                 case Key.Enter when _wirePoints != null:
                     FinishWire();
-                    return true;
-                case Key.F1:
-                    RequestCommand(SchematicCommand.Help);
                     return true;
                 case Key.OemQuestion when shift && !ctrl:
                     RequestCommand(SchematicCommand.Help);

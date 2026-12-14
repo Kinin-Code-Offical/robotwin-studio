@@ -208,6 +208,7 @@ namespace RobotWin.Studio.Pages
 
             var key = e.Key == Key.System ? e.SystemKey : e.Key;
             var mods = Keyboard.Modifiers;
+            if (Shell.Shortcuts.WindowOwns(Shell.PageShortcuts.Model, key, mods)) return;   // [keys] Ctrl+K, Ctrl+W, Ctrl+1 …
             // [keys] a key the user moved a tool to becomes the tool's own key; the tool's old key does nothing
             if (!Shell.Shortcuts.Translate(Shell.PageShortcuts.Model, ref key, ref mods))
             {
@@ -229,12 +230,6 @@ namespace RobotWin.Studio.Pages
                     break;
                 case Key.S when ctrl:
                     Save(shift);
-                    break;
-                case Key.O when ctrl:
-                    OnOpen(this, new RoutedEventArgs());
-                    break;
-                case Key.N when ctrl && !shift:
-                    OnNew(this, new RoutedEventArgs());
                     break;
                 case Key.Z when alt:
                     SetShading(_ed.Shading == ShadingMode.XRay ? ShadingMode.Solid : ShadingMode.XRay);
@@ -382,25 +377,25 @@ namespace RobotWin.Studio.Pages
                 case Key.NumPad5:
                     _vp.ToggleOrtho();
                     break;
-                case Key.D1 when edit:
+                case Key.D1 when edit && mods == ModifierKeys.None:
                     _ed.SetElementMode(ElementMode.Vertex);
                     break;
-                case Key.D2 when edit:
+                case Key.D2 when edit && mods == ModifierKeys.None:
                     _ed.SetElementMode(ElementMode.Edge);
                     break;
-                case Key.D3 when edit:
+                case Key.D3 when edit && mods == ModifierKeys.None:
                     _ed.SetElementMode(ElementMode.Face);
                     break;
-                case Key.D1:
+                case Key.D1 when mods == ModifierKeys.None:
                     _vp.ViewFront(ctrl);
                     break;
-                case Key.D3:
+                case Key.D3 when mods == ModifierKeys.None:
                     _vp.ViewRight(ctrl);
                     break;
-                case Key.D7:
+                case Key.D7 when mods == ModifierKeys.None:
                     _vp.ViewTop(ctrl);
                     break;
-                case Key.D5:
+                case Key.D5 when mods == ModifierKeys.None:
                     _vp.ToggleOrtho();
                     break;
                 default:

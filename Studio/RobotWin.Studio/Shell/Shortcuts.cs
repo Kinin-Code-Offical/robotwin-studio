@@ -98,6 +98,18 @@ namespace RobotWin.Studio.Shell
             return moved == null;
         }
 
+        /// <summary>
+        /// [keys] A key of the window's that <paramref name="page"/> has no use of its own for: the page leaves it alone. The
+        /// pages see a key before the window does, and one that looked at the letter alone took the window's: Ctrl+K drew a
+        /// cable in a world and picked the knife on a part instead of opening the palette, Ctrl+W closed no tab there.
+        /// </summary>
+        public static bool WindowOwns(string page, Key key, ModifierKeys mods)
+        {
+            string pressed = Format(key, mods);
+            bool On(ShortcutCommand c) => Gestures(c.Keys).Any(g => string.Equals(Format(g.Key, g.Modifiers), pressed, StringComparison.OrdinalIgnoreCase));
+            return Commands.Any(c => c.Page == null && On(c)) && !Commands.Any(c => c.Page == page && On(c));
+        }
+
         public static void Set(string id, string keys)
         {
             var c = Commands.FirstOrDefault(x => x.Id == id);

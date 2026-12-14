@@ -1,6 +1,6 @@
 # 2. Circuit
 
-The **Circuit** page (Ctrl+1) is where you draw schematics and simulate them live. The simulation runs on a real analog circuit solver: voltages, currents, heating and part damage are computed.
+The **Circuit** page (Alt+1) is where you draw schematics and simulate them live. The simulation runs on a real analog circuit solver: voltages, currents, heating and part damage are computed.
 
 ![Circuit page: line-follower schematic and oscilloscope](../../images/en/schematic.png)
 
@@ -96,7 +96,7 @@ With a sheet open, a path bar appears at the top left: **◀ Back**, **▲ Up** 
 | V, F2 or double-click | Edit the value in place (e.g. `4k7`) |
 | D | The part's datasheet |
 | Ctrl+F / Ctrl+H | Find / find and replace (`*` and `?` wildcards) |
-| F1 or ? | All shortcuts |
+| ? | All shortcuts |
 
 - **Annotate**: numbers part names (R1, R2, C1…) by row or column; the names on the PCB and in the assembly follow.
 - **Fields table** (right-click empty space): every part of the sheet in one table with its reference, kind, value, package and description. The same kind and value share a row (or one row per part if you like). A row's value typed or picked from its list changes every part of the row, one step to undo; a value with a unit that does not read (4k7, 100nF) is refused. Clicking the references selects those parts on the sheet.
@@ -217,7 +217,7 @@ The **BOM** command opens the bill of materials in a window. Identical parts are
 
 ## Next step
 
-When your circuit is ready, go to the **PCB** page (Ctrl+2) or write the board's code (Ctrl+3). The instruments are covered in [8. Instruments](08-instruments.md). How the solver works: [Circuit solver](../physics/01-circuit.md).
+When your circuit is ready, go to the **PCB** page (Alt+2) or write the board's code (Alt+3). The instruments are covered in [8. Instruments](08-instruments.md). How the solver works: [Circuit solver](../physics/01-circuit.md).
 
 ---
 
