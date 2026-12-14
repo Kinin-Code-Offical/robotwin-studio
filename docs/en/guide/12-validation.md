@@ -41,7 +41,7 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | --- | --- | --- | --- | --- | --- |
 | <!--v:mech.hinge-pendulum-->Hinged physical pendulum period | 0.89769 s | 0.89767 s | −0.00003 s | −0.003 % | ±0.5 % |
 | <!--v:mech.pendulum-template-->Pendulum template period (30°, large-amplitude corrected) | 1.1091 s | 1.1081 s | −0.0010 s | −0.09 % | ±1 % |
-| <!--v:mech.pendulum-energy-->Pendulum energy conservation | 0 | −0.75 % | −0.75 % | −0.75 % | ±3 % |
+| <!--v:mech.pendulum-energy-->Pendulum energy conservation | 0 | ≈0 % | ≈0 % | ≈0 % | ±3 % |
 | <!--v:mom.free-collision-->Two free bodies colliding (1 and 3 kg, no gravity): change of their total momentum | 0.000000 % | 0.000000 % | 0 % | — | ±10⁻⁹ N·s |
 | <!--v:mom.falling-box-->Steel box falling onto the floor, 1.5 s: momentum no source booked, against all booked | 0.000000 % | 0.000000 % | 0 % | — | ±10⁻⁴ % |
 | <!--v:mech.bounce-->Bounce height e²·h | 0.4232 m | 0.4226 m | −0.0006 m | −0.15 % | ±5 % |
@@ -73,14 +73,14 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | <!--v:mech.gyro-nutation-->A 1 kg frame tumbling at 3.2 rad/s with a 0.3 kg disc spinning at 2000 rad/s on its hinge, in free space, 1 s at 0.5 / 0.1 ms substeps: the nutation's frequency, h/√(I₁I₂) | 64.26 Hz | 64.0 / 64.5 Hz | −0.26 / +0.24 Hz | −0.4 % / +0.4 % | ±2 % |
 | <!--v:mech.gyro-across-->The same: how fast the frame turns across the disc's axis (I₁ω₁² + I₂ω₂² kept) | 2.266 … 3.343 rad/s | 2.268 … 3.352 / 2.267 … 3.345 rad/s | — | at most +0.3 % | −3 … +1 % |
 | <!--v:mech.gyro-kept-->The same: ‖L‖ / energy / the disc's own spin | conserved | moved 0.13 / 0.03 %; −0.00004 / −0.00001 %; 2000.5000 rad/s | — | — | 0.5 % / 0.001 % / 0.01 rad/s |
-| <!--v:mech.gyro-precession-->The same disc on a frame at rest under a steady 0.05 N·m across its axis, 1 s: how far its axis turns (precession at τ/h) | 46.263 mrad | 46.228 mrad (0.011 mrad aside) | −0.035 mrad | −0.08 % | ±1 % |
+| <!--v:mech.gyro-precession-->The same disc on a frame at rest under a steady 0.05 N·m across its axis, 1 s: how far its axis turns (precession at τ/h) | 46.263 mrad | 46.230 mrad (0.010 mrad aside) | −0.033 mrad | −0.07 % | ±1 % |
 | <!--v:mech.gyro-drone-->A 30 g drone rolling at 5 rad/s with four props at ±2500 rad/s, 1 s at 0.5 / 0.1 ms: its roll / energy | 5 rad/s; conserved | 5.0000 rad/s; +0.00017 % | 0 | ≈0 % | ±0.2 %; 0.001 % |
 | <!--v:mech.gyro-motor-->A motor spinning a disc up on a free frame (0.1 N·m, 0.5 s, through the speed where the disc is stepped as a gyrostat): the pair's angular momentum / energy against the motor's work | 0; equal | 6·10⁻¹⁶ N·m·s (the disc's 0.050); 2.5906 / 2.5906 J | — | ≈0 % | 0.1 % of the disc's; ±0.5 % |
-| <!--v:mech.wheel-precession-->A 0.5 kg wheel at 2000 rad/s on a 0.2 m axle pivoted at its end, 1 s at 0.1 / 0.5 ms: how fast it turns round the pivot (m·g·r/(I·ω)); how far it dips | 0.800 rad/s; ~5 mm (2·τ·I/L²) | 0.795 / 0.826 rad/s; 5.4 / 5.8 mm | −0.006 / +0.026 rad/s | −0.7 % / +3.2 % | ±5 %; < 10 mm |
+| <!--v:mech.wheel-precession-->A 0.5 kg wheel at 2000 rad/s on a 0.2 m axle pivoted at its end, 1 s at 0.1 / 0.5 ms: how fast it turns round the pivot (m·g·r/(I·ω)); how far it dips | 0.800 rad/s; ~5 mm (2·τ·I/L²) | 0.794 / 0.785 rad/s; 5.4 / 5.8 mm | −0.006 / −0.016 rad/s | −0.8 % / −2.0 % | ±5 %; < 10 mm |
 | <!--v:mech.wheel-burnout-->A rubber wheel on a sliding carriage spun against the floor (burnout) by 1.5 N·m for 0.2 s: the tread's slip heat against the motor's work less what the wheel and carriage hold | 69.917 J | 69.858 J | −0.059 J | ≈0 % | ±3 % |
-| <!--v:mech.chain-rest-->A weight hung from two hinged 10 g links, 2 s: how far the joints open at rest (1:1 / 100:1 / 1000:1 / 17 000:1 / 100 000:1; the joint chain one system) | 0 | at most 0.0043 mm at every ratio | +0.0043 mm | — | 0.01 mm |
-| <!--v:mech.chain-swing-->The same 1000:1 weight let go from 60°, 2 s: the hinges' largest opening / the swing's energy change | 0 / 0 | 0.004 mm / −0.14 % (one by one: 18 mm / −80 %) | — | −0.14 % | 0.05 mm / −0.5 … +0.1 % |
-| <!--v:mech.parallelogram-->A 10 kg bar on two 10 g cranks (a parallelogram, a closed loop), from 45°, 2 s: the hinges' opening / the bar's tilt / energy | 0 / 0 / 0 | 0.0043 mm / 0.0000° / −0.09 % (one by one: 3.8 mm / −20 %) | — | −0.09 % | 0.05 mm / 0.01° / −1 … +0.1 % |
+| <!--v:mech.chain-rest-->A weight hung from two hinged 10 g links, 2 s: how far the joints open at rest (1:1 / 100:1 / 1000:1 / 17 000:1 / 100 000:1; the joint chain one system) | 0 | at most 0.0000 mm at every ratio | +0.0000 mm | — | 0.01 mm |
+| <!--v:mech.chain-swing-->The same 1000:1 weight let go from 60°, 2 s: the hinges' largest opening / the swing's energy change | 0 / 0 | 0.000 mm / −0.13 % (one by one: 18 mm / −80 %) | — | −0.13 % | 0.05 mm / −0.5 … +0.1 % |
+| <!--v:mech.parallelogram-->A 10 kg bar on two 10 g cranks (a parallelogram, a closed loop), from 45°, 2 s: the hinges' opening / the bar's tilt / energy | 0 / 0 / 0 | 0.0000 mm / 0.0000° / −0.09 % (one by one: 3.8 mm / −20 %) | — | −0.09 % | 0.05 mm / 0.01° / −1 … +0.1 % |
 | <!--v:scale.slide-->1 / 10 / 100 g, a block's slide down a 30° wooden slope / theory | 1 | 1.0000 / 0.9993 / 1.0000 | — | at most −0.07 % | ±2 % |
 | <!--v:scale.stop-->1 / 10 / 100 g, a steel block's stopping distance on concrete / theory (from 1.5·√k m/s) | 1 | 0.9985 / 0.9987 / 0.9985 | — | at most −0.15 % | ±2 % |
 | <!--v:mech.wet-glass-->A steel block on a glass ramp at 20°: dry, how far it creeps in 0.3 s; wetted, how far it slides in 0.3 s (μk 0.40 × 0.49, ½·g·(sin θ − μk·cos θ)·t²); dry again, its speed after 2 s | 0; 69.70 mm; 0 | 0.040 mm; 68.32 mm; 0.000 mm/s | −1.38 mm | −2.0 % (its first 8 ms under the 5 mm/s stick speed, at the wet static friction) | 1 mm; −4 / 0 %; 1 mm/s |
@@ -89,16 +89,16 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | <!--v:fric.stick-slip-->The same on a belt at 10 mm/s against a 200 N/m spring: the spring's pull between μk·m·g − k·√(Δ² + (v_b/ω)²) and μs·m·g | 0.976…4.905 N | 0.963…4.912 N | −0.013 / +0.007 N | +0.1 % | ±2 %; ±0.1 N |
 | <!--v:fric.stribeck-->Its contact's friction sliding at v_s (10 mm/s, σv 0.5 s/m): μk + (μs − μk)/e + σv·v | 0.3786 μ | 0.3786 μ | 0 μ | ≈0 % | ±2 % |
 | <!--v:scale.stack-->1 / 10 / 100 g, five stacked wooden cubes, 1 s: drift; how far they press into each other | 0 | 0.000 / 0.000 / 0.000 mm; 0.027 / 0.028 / 0.028 mm | — | — | 1 mm; 0.05 mm |
-| <!--v:scale.pendulum-->1 / 10 / 100 g, a 30 cm rod pendulum (5°): period; how far its hinge opens | 897.69 / 283.88 / 89.769 ms; 0 | 897.67 / 283.78 / 89.769 ms; 4.3 / 4.5 / 4.5 µm | — | at most −0.03 % | ±1 %; 6 µm |
+| <!--v:scale.pendulum-->1 / 10 / 100 g, a 30 cm rod pendulum (5°): period; how far its hinge opens | 897.69 / 283.88 / 89.769 ms; 0 | 897.67 / 283.89 / 89.769 ms; 0.0 / 0.0 / 0.0 µm | — | at most 0 % | ±1 %; 6 µm |
 | <!--v:scale.ruler-->1 / 10 g, a 300 × 25 × 2 mm steel ruler bending under its own weight: root stress; tip sag | 10.40 / 103.96 MPa; 1.170 / 11.696 mm | 10.37 / 103.64 MPa; 1.164 / 11.626 mm | — | −0.3 %; −0.6 % | ±3 % |
 | <!--v:mech.repeat-->The same scene 100 times, 0.16 s (towers toppling in islands, six cables stepped side by side, water poured into a glass): the whole state | all alike | all 100 alike, bit for bit | 0 | — | no difference |
 | <!--v:mech.gear-train-->A 100-gear train (20 and 40 teeth in turn, each mesh 98 % efficient), 2 s: last gear's speed / product of the ratios; motor torque / (load·0.5 / 0.98⁹⁹); the last gear's angle parting from the ratio | 1; 1; 0 | 1.0000; 1.0000; 0.21 % of its turn | — | ≈0; ≈0 | ±10⁻⁴; ±1 %; 0.5 % (12 % solved mesh by mesh) |
 | <!--v:mech.rotor-swing-->An unbalanced rotor (0.5 kg disc, 10 g at 50 mm off its axis) in a 2 kg frame on a sprung, damped slider (10 Hz, 5 %): the frame's swing at ω/ωn = 0.5 / 1 / 2 | 0.0663 / 1.9920 / 0.2650 mm | 0.0662 / 1.9880 / 0.2644 mm | — | −0.04 / −0.20 / −0.24 % | ±1 % |
-| <!--v:mech.rotor-work-->The same rotor, the last second of the steady swing: the motor's work / what the damper takes | 1 | 1.0027 / 1.0005 / 1.0077 | — | — | ±1 % |
+| <!--v:mech.rotor-work-->The same rotor, the last second of the steady swing: the motor's work / what the damper takes | 1 | 1.0014 / 1.0006 / 0.9976 | — | — | ±1 % |
 | <!--v:mech.rotor-offset-->A disc spinning free on a frictionless hinge, its centre of mass 1 mm off the axis, 1 s at 500 / 2000 rad/s (0.5 ms substep): energy | conserved | 0.0000 / −0.0003 % | — | — | ±0.1 % |
 | <!--v:mech.rotor-tilted-->The same disc centred but tilted 1° on its shaft (dynamically unbalanced), 1 s at 500 / 2000 rad/s: energy / spin | conserved | 0.0000 / 0.0000 %; 500.000 / 2000.000 rad/s | — | — | ±0.01 % |
 | <!--v:mech.hinged-pair-->A hinged pair tumbling in space, 60 s: momentum / angular momentum / energy | conserved | 3·10⁻¹⁴ / 0.0 % / 0 % | — | — | 10⁻⁶ / ±3 % / ±1 % |
-| <!--v:mech.double-pendulum-->A frictionless double pendulum released level, 60 s (chaotic, 1 ms step): energy | conserved | at most +0.17 %, at least −0.16 % (of its swing energy) | — | — | none made; ≤ 2 % lost |
+| <!--v:mech.double-pendulum-->A frictionless double pendulum released level, 60 s (chaotic, 1 ms step): energy | conserved | at most +0.16 %, at least −0.17 % (of its swing energy) | — | — | none made; ≤ 2 % lost |
 | <!--v:mech.boxes-rest-->Boxes at rest on the floor and on a 15° rubber slope, 120 s: creep / fastest | 0 | 0.0 µm / 0.000 mm/s | 0 | — | ≤ 0.1 mm (floor), 1 mm (slope) |
 | <!--v:mech.dzhanibekov-e-->The same box's rotational energy, 6 s | conserved | ≈0 % | — | ≈0 % | ±3 % |
 | <!--v:mech.vacuum-energy-->Mechanical energy of a body thrown in vacuum, 2 s | conserved | at most 0.087 % | — | 0.087 % | ±0.2 % |
@@ -168,14 +168,14 @@ Tests: `CableStretchTests`. 22 AWG wire: 0.3255 mm² of copper, E·A 38.1 kN, yi
 | <!--v:cloth.stretch-->A 200 × 50 mm cotton strip (5 kN/m) carrying a 0.5 kg block: its stretch against F·L/(Y·W) | 3.930 mm | 3.926 mm | −0.004 mm | −0.1 % | ±5 % |
 | <!--v:cloth.paper-fall-->A 200 × 150 mm sheet of paper (80 g/m²) let go flat: its falling speed against √(2·m·g/(ρ·C_n·A)), C_n 1.17 | 1.046 m/s | 1.035 m/s | −0.011 m/s | −1.1 % | ±10 % |
 | <!--v:shell.dome-point-->A steel spherical shell (R 0.5 m, t 1 mm, 160 mm square, held at its rim) pressed at its apex by 2 N: its sinking against Reissner's P·R·√(3(1 − ν²))/(4·E·t²) | 2.07 µm | 2.20 µm | +0.13 µm | +6.3 % | ±15 % |
-| <!--v:hinge.sag-->An 80 × 20 × 2 mm PP strip with a 0.4 × 1.5 mm living hinge across its middle, one half held: the band's bend under the other half's weight (M/k, k = E·w·t³/(12·L)) | 2.713 mrad | 2.720 mrad | +0.007 mrad | +0.3 % | ±2 % |
+| <!--v:hinge.sag-->An 80 × 20 × 2 mm PP strip with a 0.4 × 1.5 mm living hinge across its middle, one half held: the band's bend under the other half's weight (M/k, k = E·w·t³/(12·L)) | 2.713 mrad | 2.718 mrad | +0.005 mrad | +0.2 % | ±2 % |
 | <!--v:hinge.plastic-->The same band folded to 90°: the moment it carries (the elastic-plastic section's σy·w·t²/4·(1 − (κy/κ)²/3)) | 26.302 mN·m | 26.293 mN·m | −0.010 mN·m | −0.04 % | ±1 % |
 | <!--v:hinge.set-->The same band let go slowly: where it rests (θ − M/k) | 75.58° | 75.56° | −0.01° | — | ±0.5° |
-| <!--v:hinge.tear-->A PLA band the same size: the angle it tears at (its outer layer at the elongation at break: 2·L·ε/t) | 25.78° | 25.81° | +0.03° | — | 0 … +0.5° |
+| <!--v:hinge.tear-->A PLA band the same size: the angle it tears at (its outer layer at the elongation at break: 2·L·ε/t) | 25.78° | 25.85° | +0.07° | — | 0 … +0.5° |
 | <!--v:hinge.fatigue-->An ABS band the same size folded to 60° and back: the folds it cracks after (strain–life at its deepest fold) | 4.28 | 4.5 | +0.22 | — | ±0.75 |
 | <!--v:region.band-->A box with its lid open flat as one model (a band 40 mm wide, 1.5 mm across, 0.4 mm thick; its faces a region): the thickness × length × width measured from the band's faces | 0.4 × 1.5 × 40 mm | 0.39999932 × 1.50000118 × 39.99999911 mm (a world keeps its model in float32) | 1.2 nm | — | 10 nm |
 | <!--v:region.share-->The same model: the lid's share of the mass (the closed pieces' volumes, 1 600 / 17 600 mm³) | 1/11 = 0.09091 | 0.09091 | 0 | — | ±0.1 % |
-| <!--v:region.sag-->The same model, the box held, a polypropylene band: the band's bend under the lid's weight (M/k) | 8.981 mrad | 8.976 mrad | −0.006 mrad | −0.06 % | ±2 % |
+| <!--v:region.sag-->The same model, the box held, a polypropylene band: the band's bend under the lid's weight (M/k) | 8.981 mrad | 8.976 mrad | −0.005 mrad | −0.06 % | ±2 % |
 | <!--v:region.rigid-->A region that does not split the part (the box's top face) | reported, rigid | reported, one body | — | — | the same |
 
 **Tests:** `FlexBodyTests`, `FlexPlateTests`, `FlexRodTests`, `TubeShellTests`, `FlexThermalTests`, `CurvedFlexTests`, `LivingHingeTests`, `MeshRegionTests`, `SharedPhysicsTests` (a flexible body is one part to the rest of the world: heat, constant push, triggers, stiffness with temperature, energy in contact). The plate with its default 6 cells; the twisting mode approaches Leissa's as the cells shrink (6 → 10 cells: −3.8 % → −1.9 %).
@@ -187,9 +187,9 @@ The same motion, run again with the solver's step halved each time, must approac
 | Measurement | 4 ms | 2 ms | 1 ms | 0.5 ms (the app) | 0.25 ms |
 | --- | --- | --- | --- | --- | --- |
 | <!--v:step.projectile-->Thrown body, position error after 1 s | 19.62 mm | 9.81 mm | 4.90 mm | 2.45 mm | 1.23 mm |
-| <!--v:step.pendulum-->Hinged pendulum's period, relative error | 3.2·10⁻⁵ | 7.9·10⁻⁶ | 1.8·10⁻⁶ | 2.9·10⁻⁷ | 1.0·10⁻⁷ |
+| <!--v:step.pendulum-->Hinged pendulum's period, relative error | 3.3·10⁻⁵ | 8.0·10⁻⁶ | 1.8·10⁻⁶ | 3.1·10⁻⁷ | 7.9·10⁻⁸ |
 | <!--v:step.box-->Box dropped to rest, height of its centre (theory 30 mm) | 29.936 mm | 29.984 mm | 29.996 mm | 29.999 mm | 29.999 mm |
-| <!--v:step.chain-->Swinging chain of five links, largest joint separation in 10 s | 0.06 mm | — | — | 0.004 mm | — |
+| <!--v:step.chain-->Swinging chain of five links, largest joint separation in 10 s | 0.00 mm | — | — | 0.000 mm | — |
 
 The thrown body's error halves exactly with each halving: semi-implicit (symplectic) Euler is first order, and the error is what a·T·h/2 gives. The pendulum's period converges at nearly second order; the 1.6·10⁻⁷ at 0.25 ms is the truncation of the analytic formula it is compared with (the θ⁴ term of the large-amplitude correction). A contact acts like a stiff, heavily damped spring: under its weight the box overlaps the ground by at most 64 µm (at the coarsest step, where the spring softens with the step), and neither sinks nor floats. For small fast bodies the solver shortens the step by itself so as not to miss a collision (continuous collision detection); the thrown body is 40 cm across to stay out of that.
 
@@ -206,8 +206,8 @@ Slow creep and drift only show over time: an impulse solver that loses a little 
 | <!--v:rest.heavy-on-light-->A light block under one 100 times heavier, pressed in by | 0 | 0.00 mm | — |
 | <!--v:rest.pyramid-->A 120-block pyramid fifteen wide, each row on the gaps of the one under it: its top's drift in 5 s / the most a block sank | 0 / 0 | 0.002 / 0.000 mm | — |
 | <!--v:rest.fourbar-swing-->A crank-rocker four-bar (ground 200, crank 50, coupler 200, rocker 150 mm) turned 60 times in a minute: the rocker's swing | 41.810° | 41.811° | — |
-| <!--v:rest.fourbar-hinges-->… its hinges' opening: the most in the first / the last 10 s, at the end | 0 | 0.49 / 0.11 / 0.005 mm | — |
-| <!--v:rest.gears-minute-->Ten gears (20 and 40 teeth) turned for a minute under a load: the last one's angle off the ratio's, the most in the first / the last 10 s | 0 | 19.0 / 7.9 mrad | — |
+| <!--v:rest.fourbar-hinges-->… its hinges' opening: the most in the first / the last 10 s, at the end | 0 | 0.49 / 0.10 / 0.003 mm | — |
+| <!--v:rest.gears-minute-->Ten gears (20 and 40 teeth) turned for a minute under a load: the last one's angle off the ratio's, the most in the first / the last 10 s | 0 | 18.9 / 7.9 mrad | — |
 
 Every other block of the stack is 2 mm off centre, so no interface is symmetric. Whether a contact sticks or slides is decided from the motion at the start of the step: the velocity the step's own forces add (gravity along a slope, a push) is what static friction is there to cancel. The limits of taller stacks and coarser steps are in the validity range of the [Mechanics](../physics/02-mechanics.md) chapter.
 
@@ -259,8 +259,8 @@ The same four measurements at every size L, at the app's step (1 ms, 0.5 ms subs
 
 | L | Pendulum period (2π√(L/g)·(1 + θ²/16)) | Slide (of v²/2μg) | Creep on 20° | Bounce (of e² = 0.846) |
 | --- | --- | --- | --- | --- |
-| <!--v:scale.1mm-->1 mm | −0.173 % | 98.41 % | 0 | 0.786 |
-| <!--v:scale.1mm-fine-->1 mm at 0.1 ms | +0.001 % | 99.57 % | 0 | 0.835 |
+| <!--v:scale.1mm-->1 mm | −0.150 % | 98.41 % | 0 | 0.786 |
+| <!--v:scale.1mm-fine-->1 mm at 0.1 ms | +0.007 % | 99.57 % | 0 | 0.835 |
 | <!--v:scale.1cm-->1 cm | +0.007 % | 99.52 % | 0 | 0.830 |
 | <!--v:scale.10cm-->10 cm | +0.008 % | 99.85 % | 0 | 0.840 |
 | <!--v:scale.1m-->1 m | +0.008 % | 99.95 % | 0 | 0.845 |
@@ -327,15 +327,15 @@ What the step leaves grows as the motion gets quicker for its size: a pendulum's
 | <!--v:heat.conduction-->1D transient conduction (Fourier series), largest error | — | 0.0174 K / 80 K | — | 0.02 % | 0.1 K |
 | <!--v:heat.plate-->Convective energy balance of a heated plate | 18.797 K | 18.798 K | +0.001 K | +0.004 % | ±2 % |
 | <!--v:heat.cube-->A 20 mm steel cube in the world, 10 s from 80 °C in still 20 °C air (lumped heat balance: Churchill and Chu's still-air h over its 20 mm side at its temperature, 8.1 W/m²K at first, and radiation at ε 0.3) | 79.5512 °C | 79.5512 °C | 0 K | ≈0 % | ±1 % of the cooling |
-| <!--v:heat.expansion-->Thermal expansion: a 100 mm steel cube at 520 °C against 20 °C, its top (it grows about its middle, α·ΔT·h/2); a steel shaft in a bronze bush (8 mm, 0.25 % clearance) turned by 0.5 N·m for 0.2 s, at 15 K under and 35 K over where its growth closes the clearance (228 °C in a 20 °C housing) | 300.0 µm; turns / seized | 300.0 µm; 328 rad / 0.0000 rad | 0 µm | ≈0 % | ±3 %; < 0.01 rad seized |
+| <!--v:heat.expansion-->Thermal expansion: a 100 mm steel cube at 520 °C against 20 °C, its top (it grows about its middle, α·ΔT·h/2); a steel shaft in a bronze bush (8 mm, 0.25 % clearance) turned by 0.5 N·m for 0.2 s, at 15 K under and 35 K over where its growth closes the clearance (228 °C in a 20 °C housing) | 300.0 µm; turns / seized | 300.0 µm; 329 rad / 0.0000 rad | 0 µm | ≈0 % | ±3 %; < 0.01 rad seized |
 | <!--v:heat.tt-burn-->A stalled TT motor on 4×AA: when its winding passes 130 °C and burns (can ~14 J/K, ~35 K/W to the air, winding ~45 K above the can) | ~220 s | 169 s | — | — | 150–600 s |
 | <!--v:heat.block-water-->An 80 °C steel block in a glass of water, 3 s: the heat the water and the glass take over the heat the block gives (198.3 + 4.5 J / 203.5 J; the glass's heat from its cells' mean) | 1.000 | 0.997 | −0.003 | −0.3 % | 0.97–1.0 |
 | <!--v:heat.water-column-->A column of water in a glass warmed from 20 to 80 °C, 0.9 s: its height ratio against the density ratio (Kell: 998.2 / 971.8) | ×1.0272 | ×1.0280 | +0.0008 | +3 % (of the rise) | ±30 % of the rise |
 | <!--v:heat.boiling-->A 600 °C steel block dropped into 99.5 °C water in a glass, 100 °C room, 3 s: the water's warming + the glass + the latent heat of what boiled (192 + 12.7 + 2087 J) over the heat the block gives (2291 J); the water at 99.997 °C, 0.833 g boiled | 1.0000 | 1.0002 | +0.0002 | +0.02 % | 0.95–1.002 |
 | <!--v:heat.resistor-->A 10 Ω 2 W resistor (its own 15 × 5 mm, 2 g body) on 4×AA, still air, 600 s: the part's temperature against 25 °C + P·R_th (datasheet 42.5 K/W); its world body 147.9 °C | 148.2 °C | 148.0 °C | −0.3 K | −0.2 % (of the rise) | −5 / +3 % |
-| <!--v:heat.resistor-block-->The same resistor unpowered, screwed to an 80 °C steel block, 60 s: the part's temperature against its world body's (its 15 × 5 mm face takes the block's heat slowly) | 29.72 °C | 29.72 °C | 0 K | — | ±0.5 K |
+| <!--v:heat.resistor-block-->The same resistor unpowered, screwed to an 80 °C steel block, 60 s: the part's temperature against its world body's (its 15 × 5 mm face takes the block's heat slowly) | 29.73 °C | 29.73 °C | 0 K | — | ±0.5 K |
 | <!--v:heat.resistor-draught-->The same resistor in a 4 m/s draught, 240 s: its rise over still air's P·R_th (55.9 K / 125.1 K); its body sheds a third of 1/R_th from its surface in still air (Churchill and Chu, 14 W/m²K with radiation over 350 mm²), its leads the rest, and at 4 m/s that surface's h is 94 W/m²K (Churchill and Bernstein) | 0.46 | 0.45 | −0.01 | — | 0.35–0.8 |
-| <!--v:heat.resistor-prop-->A 10 Ω 2 W resistor (its own AXIAL-800 body) in the slipstream of an 8520 motor's 55 mm propeller on a 1S LiPo, 60 s: the air over it (disc theory v_i…2·v_i) / its rise against a draught of that speed | v_i 5.78…11.6 m/s; 1 | 9.76 m/s; 38.67 / 38.74 K | — | −0.2 % | v_i…2·v_i; ±3 % (still air 73.40 K) |
+| <!--v:heat.resistor-prop-->A 10 Ω 2 W resistor (its own AXIAL-800 body) in the slipstream of an 8520 motor's 55 mm propeller on a 1S LiPo, 60 s: the air over it (disc theory v_i…2·v_i) / its rise against a draught of that speed | v_i 5.78…11.6 m/s; 1 | 9.76 m/s; 38.68 / 38.75 K | — | −0.2 % | v_i…2·v_i; ±3 % (still air 73.40 K) |
 | <!--v:heat.cell-resistance-->An 18650 (Li-ion, 50 mΩ at 25 °C) into 2 Ω: its resistance at 0 °C / at −10 °C / at 45 °C over 25 °C's (DC resistance of lithium-ion cells: about ×2, ×3–4 and ×0.6–0.8) | ~2; 3–4; 0.6–0.8 | 2.21; 3.26; 0.62 | — | — | 1.8–2.6; 3.0–4.0; 0.55–0.8 |
 | <!--v:heat.cell-warms-->A 3 Ah lithium-ion cell under 7 A in a −10 °C room, 5 min: its own warming / its resistance after over before | warms; falls | +15.2 K; 0.57 | — | — | > 5 K; < 0.8 |
 | <!--v:heat.cell-cutoff-->The same cell with 15 % of its charge left into 10 Ω: at 25 °C / at −10 °C (it delivers 82 % of its charge there, the last 18 % held back) / warmed back to 25 °C | delivers; cuts; delivers | 3.587 V; 0.000 V; 3.587 V | — | — | > 3.4 V; < 0.1 V; > 3.4 V |
@@ -450,7 +450,7 @@ Most of the sphere's remaining deviation comes from the finite domain: at low Re
 | --- | --- | --- | --- | --- | --- |
 | <!--v:cfd.block-fall-->40 × 30 × 20 mm block falling for 0.2 s, force of the air on it (½ρv²·Cd·A, Cd 1.05) | 2.91 mN | 3.42 mN | +0.51 mN | +18 % | ±40 % |
 | <!--v:cfd.still-->Part resting on the floor in a world without wind: air flow | none | none | — | — | no flow frame at all |
-| <!--v:cfd.prop-ground-->55 mm propeller, its disc 61 mm (≈1.1 diameters) over the floor: the speed through the disc, actuator-disc theory's v_i (its slipstream strikes the floor and is drawn back toward the disc) | 6.08 m/s | 6.91 m/s | +0.84 m/s | +14 % | −50 / +60 %, stable |
+| <!--v:cfd.prop-ground-->55 mm propeller, its disc 61 mm (≈1.1 diameters) over the floor: the speed through the disc, actuator-disc theory's v_i (its slipstream strikes the floor and is drawn back toward the disc) | 6.08 m/s | 6.91 m/s | +0.83 m/s | +14 % | −50 / +60 %, stable |
 
 While the block falls, the cell is 3.3 mm and the flow is still developing (the body accelerates). The previous release blew a 2 m/s "test speed" at an assembly standing still; now the air comes only from the wind and from the parts' own motion.
 
@@ -501,7 +501,7 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | <!--v:liq.start-mass-->Mass of the water in the glass when the world starts (ρV, at the room's 25 °C: ρ 997.05 kg/m³) | 192.45 g | 192.45 g | 0 g | ≈0 % | ±0.01 % |
 | <!--v:liquid.section-total-->A tap pours 30 mL into a glass through a measuring section: the mass that crossed it against what the tap gave | 29.90 g | 29.90 g | 0 g | ≈0 % | ±2 % |
 | <!--v:liquid.glass-holds-->The same: the mass the glass holds | 29.90 g | 29.90 g | 0 g | ≈0 % | −3 % … 0 |
-| <!--v:liq.start-rest-->Water in the glass 0.2 s after the start: rms speed / compression | 0 / 0 | 12.5 mm/s / 1.03 % | — | — | < 30 mm/s / < 2 % |
+| <!--v:liq.start-rest-->Water in the glass 0.2 s after the start: rms speed / compression | 0 / 0 | 12.3 mm/s / 1.11 % | — | — | < 30 mm/s / < 2 % |
 | <!--v:liquid.source-2-->A 6 mL source (60 °C water, a tap's face 20 × 20 mm) at 2 mm particles: volume given | 6.000 mL | 6.000 mL | 0 mL | +0.01 % | ±½ particle |
 | <!--v:liquid.source-3-->The same at 3 mm particles | 6.000 mL | 5.990 mL | −0.010 mL | −0.17 % | ±½ particle |
 | <!--v:liquid.source-4-->The same at 4 mm particles | 6.000 mL | 5.977 mL | −0.023 mL | −0.39 % | ±½ particle |
@@ -530,7 +530,7 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | <!--v:water.buoy-heave-->A 100 mm sphere at half the water's density in 40 mm Airy waves 3 m long: its heave at their frequency against A/(1 − (m + mₐ)·ω²/(ρ·g·A_wp)) | 44.52 mm | 44.61 mm | +0.09 mm | +0.2 % | ±10 % |
 | <!--v:liq.orifice-->Draining through a 16 mm slot at a tank's floor (Torricelli): discharge coefficient Cd at 4 / 5.3 particles across, and towards finer | 0.61 (sharp-edged) | 0.530 / 0.550 → 0.612 | — | 0 % | 0.58 … 0.66 |
 | <!--v:liq.gap-->A gap narrower than a particle (3 mm under 4 mm particles), 0.5 s | holds | 0 of 4200 out | — | — | ≤ 1 % |
-| <!--v:liq.underwater-prop-->An 8520 motor and a 55 mm propeller under water in a tank (1S LiPo), 0.4 s: the density of the disc's medium (over the air's) and the water's speed along the jet ahead of / at / behind the disc (an actuator disc: it speeds up, of the order of v_i = √(T/(2ρA)); the jet meets the motor right behind and the floor 0.7 diameters below); its speed against in air | ×815; v_i 0.316 m/s | ×814; 0.026 / 0.061 / 0.109 m/s; 1367 / 25951 rpm | — | — | 1 %; rising, 0.3–2·v_i; under a fifth of the air's |
+| <!--v:liq.underwater-prop-->An 8520 motor and a 55 mm propeller under water in a tank (1S LiPo), 0.4 s: the density of the disc's medium (over the air's) and the water's speed along the jet ahead of / at / behind the disc (an actuator disc: it speeds up, of the order of v_i = √(T/(2ρA)); the jet meets the motor right behind and the floor 0.7 diameters below); its speed against in air | ×815; v_i 0.315 m/s | ×814; 0.041 / 0.073 / 0.109 m/s; 1362 / 25951 rpm | — | — | 1 %; rising, 0.3–2·v_i; under a fifth of the air's |
 | <!--v:vap.mist-->Steam over a 95 °C glass, room at 20 °C and 50 %: densest mist (the peak of saturated air's mixing line with the room's, latent heat included; a third steam) | 10.1 g/m³ | 9.9 g/m³ | −0.2 g/m³ | −2 % | ±15 % |
 | <!--v:vap.conserved-->Vapour conserved: evaporated = in the air + mist + mixed into the room + condensed | 0.023 g | 0.023 g (what is under a 3 mm puff waits) | — | ≈0 % | ±2 % |
 | <!--v:vap.lid-latent-->A cold steel lid over water boiled by a 900 °C stone, 3 s: warming from the latent heat / the extra warming of the lid's mean (sensible heat too; where the steam meets it is far warmer) | 3.49 K | 3.41 K | — | — | ≥ 80 % of it |
@@ -576,7 +576,7 @@ A small dish evaporates faster per square metre than a pool (its boundary layer 
 
 | Measurement | Theory / reference | Simulation | Absolute error | Relative error | Tolerance |
 | --- | --- | --- | --- | --- | --- |
-| <!--v:hyd.out-->Ø40/22 × 200 mm cylinder on a 10.8 L/min pump: out-stroke time (pump-limited, stroke / (Q / A)) | 1.384 s | 1.387 s | +0.003 s | +0.2 % | ±10 % |
+| <!--v:hyd.out-->Ø40/22 × 200 mm cylinder on a 10.8 L/min pump: out-stroke time (pump-limited, stroke / (Q / A)) | 1.384 s | 1.386 s | +0.002 s | +0.2 % | ±10 % |
 | <!--v:hyd.back-->Same cylinder, back stroke (the rod side's area) | 0.965 s | 0.968 s | +0.003 s | +0.3 % | ±10 % |
 | <!--v:hyd.force-->Force at the end stop (relief valve at full flow, 110 bar × A) | 13 823 N | 13 823 N | 0 | ≈0 % | −5 / +12 % |
 | <!--v:hyd.end-stop-->The same load: overrun at the end stop; the reported position (200 mm stroke) | 0 / 200 mm | 0.000 mm / 200.00 mm | 0.000 mm | — | ≤ 0.5 mm / ≤ stroke |
