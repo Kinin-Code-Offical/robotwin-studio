@@ -162,10 +162,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 double h = coarse / m;
                 _h = h;
                 Time = start;
-                for (int s = 0; s < n * m; s++) Substep(h);
+                substeps += Substeps(h, n * m);
                 _warmByRate[m] = (_warm, _warmNext);
                 (_warm, _warmNext) = (sceneWarm, sceneNext);
-                substeps += n * m;
             }
 
             // rates no island needs any more give their warm starts back

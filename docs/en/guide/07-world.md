@@ -520,7 +520,9 @@ With a vacuum cup's **Vacuum generator** set to `ejector` (or with the *with eje
 
 - the vacuum it can reach rises with its supply pressure: it gets to its best (85 kPa by default) at about 4.5 bar and to a third of it at 1.5 bar;
 - while on, it draws its **air consumption** from the tank of the compressor named as its **Air source**;
-- a weak air line weakens the hold: a Ø50 mm cup lifts a 5 kg box at 6 bar and drops it at 1.5 bar.
+- a weak air line weakens the hold: a Ø50 mm cup lifts a 5 kg box at 6 bar and cannot at 1.5 bar.
+
+Once the vacuum holds, the cup's bellows closes and draws the part up by itself, 12 mm at most. A part it has lost is taken again only when the cup is pressed onto it anew.
 
 ### Hydraulic cylinder and hydraulic power unit
 

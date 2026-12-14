@@ -101,6 +101,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private void LimitTurns(double dt)
         {
             int count = Bodies.Count;
+            _linkageJoints.Clear();
             for (int i = 0; i < count; i++)
             {
                 var b = Bodies[i];
@@ -168,6 +169,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (!j.Enabled || j.Broken || !LinkageEnds(j, out int p, out int c)) continue;
                 int r = Root(c >= 0 ? c : p);
                 if (_linkageSpin[r] == 0) continue;   // open: no loop in it
+                _linkageJoints.Add((p, c));
                 double turn = ((c >= 0 ? Bodies[c].AngularVelocity : Vec3.Zero) - (p >= 0 ? Bodies[p].AngularVelocity : Vec3.Zero)).Length;
                 if (_linkageSpin[r] < 0 || turn > _linkageSpin[r]) _linkageSpin[r] = Math.Max(turn, 1e-9);
             }
@@ -175,7 +177,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int i = 0; i < count; i++)
             {
                 if (Bodies[i].IsStatic) continue;
-                double turn = _linkageSpin[Root(i)];
+                double turn = _linkageSpin[_linkage[i] = Root(i)];
                 if (!(turn * MaxSubstep > LinkageTurn)) continue;
                 double limit = MaxSubstep;
                 while (limit * turn > LinkageTurn && limit > 2 * MinSubstep) limit /= 2;
@@ -183,6 +185,62 @@ namespace RobotTwin.CoreSim.Mechanics
                 Bodies[i].TurnLimit = limit;
                 Bodies[i].TurnKept = TurnKeep;
             }
+        }
+
+        /// <summary>The joints of the closed linkages of this step, by their moving bodies (−1: none on that side).</summary>
+        private readonly List<(int P, int C)> _linkageJoints = new List<(int, int)>();
+
+        /// <summary>
+        /// Takes <paramref name="n"/> substeps of <paramref name="h"/>, each in halves from where a closed linkage turns faster than the
+        /// step began with: a slider crank with a rod as long as its crank goes from 100 to 640 rad/s within a millisecond as its block
+        /// passes the crank's axle, and the substep its speed before that asked for took a quarter of its energy there. Finer only: the
+        /// next steps start from the finest, as <see cref="TurnKeep"/> says. The number taken.
+        /// </summary>
+        private int Substeps(double h, int n)
+        {
+            int made = 0;
+            double own = h;
+            for (int left = n; left > 0; left--)
+            {
+                if (MultiRate && _linkageJoints.Count > 0)
+                {
+                    double turn = 0;
+                    int fastest = -1;
+                    foreach (var (p, c) in _linkageJoints)
+                    {
+                        if (Asleep(c >= 0 ? c : p)) continue;   // another rate's, held still now
+                        double t = ((c >= 0 ? Bodies[c].AngularVelocity : Vec3.Zero) - (p >= 0 ? Bodies[p].AngularVelocity : Vec3.Zero)).Length;
+                        if (!(t > turn)) continue;
+                        turn = t;
+                        fastest = c >= 0 ? c : p;
+                    }
+
+                    bool finer = false;
+                    while (own * turn > LinkageTurn && own > 2 * MinSubstep)
+                    {
+                        own /= 2;
+                        left *= 2;
+                        finer = true;
+                    }
+
+                    if (finer)
+                    {
+                        int linkage = _linkage[fastest];
+                        for (int i = 0; i < Bodies.Count; i++)
+                        {
+                            if (_linkage[i] != linkage || Bodies[i].IsStatic || Bodies[i].TurnLimit <= own) continue;
+                            Bodies[i].TurnLimit = own;
+                            Bodies[i].TurnKept = TurnKeep;
+                        }
+                    }
+                }
+
+                _h = own;
+                Substep(own);
+                made++;
+            }
+
+            return made;
         }
 
         /// <summary>

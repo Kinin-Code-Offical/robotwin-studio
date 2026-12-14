@@ -32,6 +32,9 @@ namespace RobotTwin.CoreSim.Mechanics
             public bool Arcs;
             public int Aimed;   // the biased passes since the substep's aim
 
+            /// <summary>[mafsal-surucu] The rows beside its own that turn or push its bodies: its joints' drives, springs, frictions and limits.</summary>
+            public readonly List<int> Drives = new List<int>();
+
             /// <summary>Units another set of units already holds (a closed loop's): left out of the system.</summary>
             public bool[] Dropped = Array.Empty<bool>();
 
@@ -67,9 +70,10 @@ namespace RobotTwin.CoreSim.Mechanics
             FindJointChains();
             if (_jointChainCount == 0) return;
             LoosenLoopedChains();
+            NoteChainDrives();
             for (int k = 0; k < _jointChainCount; k++)
             {
-                AimJointChain(_jointChains[k], h);
+                AimJointChain(_jointChains[k], h, true);
                 _jointChains[k].Aimed = 0;
             }
             // A hinge's limit, drive or spring is solved on its own point's manifold (a Schur mass and a compensating push on
@@ -106,10 +110,12 @@ namespace RobotTwin.CoreSim.Mechanics
         /// chain folded onto itself went from 2 m/s to 10⁷⁵ in a substep. Aimed only once, before the warm start, a spinning
         /// wheel on a pivoted axle precessed 10 % slow (0.721 rad/s for 0.800): its arcs wanted the velocities it ends with.
         /// </summary>
-        private void AimJointChain(JointChain ch, double h)
+        private void AimJointChain(JointChain ch, double h, bool before = false)
         {
             int n = ch.Count;
             ch.Arcs = false;
+            bool driven = ch.Drives.Count > 0;
+            if (driven) DriveChain(ch, before);
             for (int i = 0; i < n; i++)
             {
                 int u = ch.Units[i];
@@ -117,10 +123,89 @@ namespace RobotTwin.CoreSim.Mechanics
                 // [lab-mekanizma] and what holds the substep's forces, as known as the arcs
                 double pushed = ch.Dropped[i] ? 0 : u >= 0 ? _rows[u].Pushed : Component(_points[(-u - 1) / 3].Pushed, (-u - 1) % 3);
                 ch.Arc[i] = ch.Aim[i] + pushed;
+                if (driven && !ch.Dropped[i])
+                {
+                    UnitJacobian(u, out int p, out int c, out var lp, out var ap, out var lc, out var ac);
+                    if (c >= 0) ch.Arc[i] += lc.Dot(_drivenV[c]) + ac.Dot(_drivenW[c]);
+                    if (p >= 0) ch.Arc[i] += lp.Dot(_drivenV[p]) + ap.Dot(_drivenW[p]);
+                }
+
                 ch.Arcs |= ch.Arc[i] != 0;
             }
 
             if (ch.Arcs) Substitute(ch, ch.Arc, ch.XArc);   // the impulses that alone bend the points onto their arcs and hold the forces
+        }
+
+        private int[] _chainOfBody = Array.Empty<int>();
+        private Vec3[] _drivenV = Array.Empty<Vec3>(), _drivenW = Array.Empty<Vec3>();
+
+        /// <summary>[mafsal-surucu] Each chain's drives in this substep: the joints' rows on its bodies that are not its own.</summary>
+        private void NoteChainDrives()
+        {
+            int count = Bodies.Count;
+            if (_chainOfBody.Length < count)
+            {
+                _chainOfBody = new int[2 * count];
+                _drivenV = new Vec3[2 * count];
+                _drivenW = new Vec3[2 * count];
+            }
+
+            for (int i = 0; i < count; i++) _chainOfBody[i] = -1;
+            for (int k = 0; k < _jointChainCount; k++)
+            {
+                var ch = _jointChains[k];
+                ch.Drives.Clear();
+                for (int i = 0; i < ch.Count; i++)
+                {
+                    UnitBodies(ch.Units[i], out int p, out int c);
+                    if (p >= 0 && Moves(p)) _chainOfBody[p] = k;
+                    if (c >= 0 && Moves(c)) _chainOfBody[c] = k;
+                }
+            }
+
+            for (int i = 0; i < _rowCount; i++)
+            {
+                ref var r = ref _rows[i];
+                if (r.Type == RowType.Equality || _jointChainOfRow[i] >= 0) continue;
+                int a = r.P >= 0 ? _chainOfBody[r.P] : -1, b = r.C >= 0 ? _chainOfBody[r.C] : -1;
+                if (a >= 0) _jointChains[a].Drives.Add(i);
+                if (b >= 0 && b != a) _jointChains[b].Drives.Add(i);
+            }
+        }
+
+        /// <summary>
+        /// [mafsal-surucu] What its drives' impulses so far give each of a chain's bodies. The chain holds them as it holds the substep's
+        /// forces, rigidly: left to the soft step's give, a motor of 50 N·m turning a 63 g crank opened the joints at both its ends by
+        /// 8.5 mm, as a spring would.
+        /// </summary>
+        private void DriveChain(JointChain ch, bool before)
+        {
+            for (int i = 0; i < ch.Count; i++)
+            {
+                UnitBodies(ch.Units[i], out int p, out int c);
+                if (p >= 0) _drivenV[p] = _drivenW[p] = Vec3.Zero;
+                if (c >= 0) _drivenV[c] = _drivenW[c] = Vec3.Zero;
+            }
+
+            foreach (int k in ch.Drives)
+            {
+                ref var r = ref _rows[k];
+                // (the warm start has not loaded the rows yet; and what an end stop pushes is held from the next substep on, a blow on it being
+                // the soft step's to spread)
+                double imp = before || r.Type == RowType.Limit ? RowImpulse(r) : r.Acc;
+                if (imp == 0) continue;
+                if (r.P >= 0 && Moves(r.P))
+                {
+                    _drivenV[r.P] += r.LP * (imp * _state[r.P].InvMass);
+                    _drivenW[r.P] += r.IAP * imp;
+                }
+
+                if (r.C >= 0 && Moves(r.C))
+                {
+                    _drivenV[r.C] += r.LC * (imp * _state[r.C].InvMass);
+                    _drivenW[r.C] += r.IAC * imp;
+                }
+            }
         }
 
         /// <summary>

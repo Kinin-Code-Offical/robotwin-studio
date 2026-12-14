@@ -519,7 +519,9 @@ Vakum vantuzunun **Vakum üreteci** `ejektör` yapılırsa (ya da *ejektörlü* 
 
 - ulaşabildiği vakum besleme basıncıyla yükselir: en yüksek vakumuna (öntanımlı 85 kPa) ~4,5 bar'da varır, 1,5 bar'da üçte birine iner;
 - açıkken **hava tüketimi** kadar havayı **Hava kaynağı**ndaki kompresörün tankından çeker;
-- hava hattı zayıflarsa tutma kuvveti düşer: Ø50 mm'lik vantuz 6 bar'da 5 kg'lık kutuyu kaldırır, 1,5 bar'da düşürür.
+- hava hattı zayıflarsa tutma kuvveti düşer: Ø50 mm'lik vantuz 6 bar'da 5 kg'lık kutuyu kaldırır, 1,5 bar'da kaldıramaz.
+
+Vakum tutunca vantuzun körüğü kapanır ve parçayı kendiliğinden en çok 12 mm yukarı çeker. Kaçırdığı parçayı yeniden tutması için üstüne tekrar bastırılması gerekir.
 
 ### Hidrolik silindir ve hidrolik ünite
 

@@ -914,8 +914,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     _h = h;
                 }
 
-                for (int s = 0; s < n; s++) Substep(h);
-                PhaseTimes.Substeps += n;
+                PhaseTimes.Substeps += Substeps(h, n);
             }
 
             foreach (var j in Joints)

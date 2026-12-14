@@ -6414,8 +6414,8 @@ asamalar:
     oncelik: P1
     kim: Ana oturum
     durum: bitti
-    kanit: 'FreeMechanismTests; Mechanics/PhysicsScene.ChangePoints.cs'
-    not: '100 rad/s''de serbest bırakılan dört çubuk ve krank-biyeller enerjilerini %0,1 içinde koruyor; düzeltmeden önce paralelkenar o noktada taşıyordu.'
+    kanit: 'FreeMechanismTests, DrivenLinkageTests; Mechanics/PhysicsScene.ChangePoints.cs, PhysicsScene.JointChains.cs'
+    not: '100 rad/s''de serbest bırakılan dört çubuk ve krank-biyeller enerjilerini %0,1 içinde koruyor; düzeltmeden önce paralelkenar o noktada taşıyordu. Biyeli krank kadar olan krank-biyel adımda %0,4''ten az yitiriyor (önce %37), motorla sürülen paralelkenarın mafsalları 34 µm''den az açılıyor (önce 8,6 mm).'
   - id: esnek-birlikte-cozum
     baslik: 'Esnek gövdenin parçaları tek takımda çözülür'
     ayrinti: 'Esnek gövdenin parçaları bugün birbiri ardına çözülüyor; temas ederken bir milisaniyeyi 64 alt adıma bölmek gerekiyor ve esnek gövdeler şablonu gerçek zamanın dörtte birinde koşuyor. Parçaların yayları ve bağları bir gövde için tek bantlı takımda, temaslarıyla birlikte çözülürse adım büyüyebilir.'

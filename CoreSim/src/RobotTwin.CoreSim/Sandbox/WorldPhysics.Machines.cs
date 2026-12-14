@@ -166,6 +166,10 @@ namespace RobotTwin.CoreSim.Sandbox
         internal double OpenGap;
         internal double StallTime;
         internal double SealTime;
+
+        /// <summary>[vakum-koruk] How near the part's face was when the cup sealed on it (m), the part it lost, and how near that has to come to be taken again.</summary>
+        internal double SealGap, LostGap;
+        internal SceneBody? Lost;
         internal readonly HashSet<SceneBody> Own = new HashSet<SceneBody>();
 
         /// <summary>Close / vacuum on.</summary>
@@ -910,8 +914,14 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (tool.Grip == null)
                 {
                     tool.Pressure += (0.08 * target - tool.Pressure) * Math.Min(1, dt / 0.05);   // open cup: only a weak flow vacuum
-                    if (TrySeal(tool, axis, out var part, out var at))
+                    bool near = TrySeal(tool, axis, out var part, out var at, out double gap);
+                    if (!near || part != tool.Lost) tool.Lost = null;
+                    // [vakum-koruk] a cup that let a part go has let air in: it takes it again only pressed onto it anew. Taken again in the
+                    // next millisecond, a cup of 44 N carried 49 N up, a tenth of a second at a time
+                    if (near && (tool.Lost == null || gap < tool.LostGap))
                     {
+                        tool.SealGap = gap;
+                        tool.Lost = null;
                         var j = Scene.AddJoint(JointKind.Fixed, cup, part!, at, axis, tool.ObjectId + ":VAC");
                         tool.Grip = j;
                         tool.SealTime = 0;
@@ -931,6 +941,9 @@ namespace RobotTwin.CoreSim.Sandbox
             // Effective holding force (≈ 80 % of the ideal ΔP·A: lip leakage, bellows stiffness).
             tool.HoldForce = 0.8 * tool.Pressure * 1000 * area;
             tool.Holding = tool.Grip != null && tool.Pressure > 0.7 * Math.Max(1, target);
+            // [vakum-koruk] the vacuum closes the bellows with the force it holds by: loose, the arm took up its travel first and then
+            // pulled the part up from rest within a step
+            if (tool.CupJoint != null) tool.CupJoint.MotorTorque = tool.Grip != null ? -tool.HoldForce : 0;
             if (tool.Grip == null)
             {
                 tool.Load = 0;
@@ -965,6 +978,9 @@ namespace RobotTwin.CoreSim.Sandbox
                     EventCodes.VacuumGripLost, FormattableString.Invariant($"The vacuum grip let go: the part pulls {equivalent:0} N, the cups hold {tool.HoldForce:0} N") +
                     (line != null ? FormattableString.Invariant($" (line {line.Line}: {line.Text})") : string.Empty) +
                     FormattableString.Invariant($" [tension {tension:0} N, shear {shear:0} N, tilt {tilt:0.0} N·m, pressure {compression:0} N]"));
+                tool.Lost = tool.Grip.ChildBody == cup ? tool.Grip.ParentBody : tool.Grip.ChildBody;
+                tool.LostGap = tool.SealGap - 3e-4;
+                tool.Pressure = 0.08 * target;
                 Release(tool);
             }
         }
@@ -975,12 +991,14 @@ namespace RobotTwin.CoreSim.Sandbox
             tool.Grip = null;
             tool.Holding = false;
             tool.Load = 0;
+            if (tool.CupJoint != null) tool.CupJoint.MotorTorque = 0;
         }
 
         /// <summary>All cup centres sit on one flat face of a loose part, within a few millimetres, square to the cup.</summary>
-        private bool TrySeal(MachineTool tool, Vec3 axis, out SceneBody? part, out Vec3 at)
+        private bool TrySeal(MachineTool tool, Vec3 axis, out SceneBody? part, out Vec3 at, out double gap)
         {
             part = null;
+            gap = double.NegativeInfinity;
             at = Vec3.Zero;
             var cup = tool.Cup!;
             var layout = ToolGeometry.CupLayout(tool.Cups, tool.Diameter);
@@ -997,6 +1015,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (hit.Normal.Dot(-axis) < Math.Cos(12 * Math.PI / 180)) return false;
                 if (part != null && hit.Body != part) return false;
                 part = hit.Body;
+                gap = Math.Max(gap, hit.Distance - 0.004);
                 sum += hit.Point;
             }
 

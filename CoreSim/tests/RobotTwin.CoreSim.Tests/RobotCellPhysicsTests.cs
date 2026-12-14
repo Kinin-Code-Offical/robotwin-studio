@@ -229,6 +229,37 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"1.5 bar: reachable {arm2.Tool!.VacuumTarget:0} kPa, hold {arm2.Tool.HoldForce:0} N");
             Assert.InRange(arm2.Tool.VacuumTarget, 25, 32);   // 85 kPa × 1.5 / 4.5
             Assert.True(starved < 0.02, $"a starved ejector should drop 5 kg, lifted {starved * 1000:0} mm");
+            // [vakum-koruk] it loses the part once; it took it again in the next millisecond, a tenth of a second at a time
+            Assert.Equal(1, log.Split("Vakum tutuşu kaçtı").Length - 1);
+        }
+
+        /// <summary>[vakum-koruk] The vacuum that holds a part closes the bellows: the part comes up by the cup's travel while the arm stands still.</summary>
+        [Fact]
+        public void AVacuumCupDrawsItsPartUpByItsBellows()
+        {
+            var w = new WorldDocument();
+            var armObj = AddArm(w);
+            var tool = w.AddComponent(Lib, "vacuum-cup-50", new WorldPose());
+            w.Joints.Add(new WorldJoint { Id = "J1", ObjectA = tool.Id, ObjectB = armObj.Id, PortB = "flange" });
+            CellGeometry.SeatTools(w, armObj);
+            var table = w.AddBody("box", 0.4, 0.4, 0.3, new WorldPose { X = 0.6 }, "AHŞAP");
+            table.IsStatic = true;
+            var box = w.AddBody("box", 0.16, 0.12, 0.1, new WorldPose { X = 0.6, Z = 0.3 }, "AHŞAP");
+            box.MassKg = 1;
+            armObj.Parameters["points"] = "UST = C(600, 0, 550, 180, 0, 0)\nAL = C(600, 0, 395, 180, 0, 0)";
+            armObj.Parameters["program"] = "MOVEJ UST HIZ=80\nMOVEL AL HIZ=200\nKAVRA\nTUTUSBEKLE 1.5\nBEKLE 1";
+            armObj.Parameters["loop"] = "false";
+            var p = WorldPhysics.Build(w, Geometry, null);
+            var arm = p.ArmOf(armObj.Id)!;
+            double z0 = p.PoseOf(box.Id)!.Value.Position.Z;
+            Assert.True(arm.Controller.Start());
+            Run(p, 12, () => arm.Controller.State != ArmState.Running);
+            double up = p.PoseOf(box.Id)!.Value.Position.Z - z0;
+            _out.WriteLine($"drawn up {up * 1000:0.00} mm, bellows {arm.Tool!.CupTravel * 1000:0.00} mm, hold {arm.Tool.HoldForce:0} N");
+            Assert.True(arm.Tool.Holding);
+            // the cup was pressed 5 mm in as it took hold; the rest of its 12 mm is left, and its rubber folds give a little more
+            Assert.InRange(up, 0.006, 0.0095);
+            Assert.InRange(arm.Tool.CupTravel, -ToolGeometry.VacuumStroke - 2e-3, -ToolGeometry.VacuumStroke + 5e-4);
         }
 
         [Fact]
