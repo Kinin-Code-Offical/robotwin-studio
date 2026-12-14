@@ -213,6 +213,8 @@ Basılan bir malzemedeki (PLA, PETG, ABS, Naylon) parçanın denetçisinde **3B 
 
   - **Simülasyondan**: dünyada bir koşuda parçanın taşıdığı temas, eklem, kaynak ve ip kuvvetleri. Dünyada **Render** penceresinde parçanın **Gerilme**'si açıkken alınan koşu, o parçanın yüklerini saklar; parçanın analizinde **+ Yük ▸ Simülasyondan** aynı biçimdeki parçanın koşularını sıralar. Yükler en zorlu on iki anıyla gelir; hepsi tek tek çözülür ve en yüksek gerilmeli an gösterilir, **An** listesi birini seçer. Parçanın ağırlığı ve ivmesi de alındığı için yükler dengededir: sabitleme gerekmez, parçayı kendi ataleti tutar. Dünyada sabit duran bir parçanın tutulduğu yüzü ise seçilir.
 
+  Yükler parçanın üstünde de görünür: kuvvet bir ok, tork ve merkezkaç bir halka, basınç yüze yayılmış küçük oklardır; her birinin yanında değeri yazar. Oku boyunca sürüklemek yükü büyütür ya da küçültür, ucundaki noktayı sürüklemek yönünü çevirir (eksenlere ve yüzün normaline oturur; **Shift** basılıyken oturmaz), değere tıklamak onu yazdırır. Sürüklerken **Esc** eski haline döndürür.
+
   Çatlak ve topoloji türleri ivme, merkezkaç ve simülasyon dışındaki yükleri alır. Yüklerin hepsi kuvvet değilse çatlağın çevrimdeki salınımı yüzdeyle yazılır.
 
   **Yük durumları** (statik analizde) yükleri adlarıyla durumlara ayırır: her yükün **Yük durumu** alanına bir ad yazılır (ölü, hareketli, rüzgâr). **+ Kombinasyon** durumları çarpanlarıyla toplar (1,35·ölü + 1,5·hareketli); kombinasyon yoksa her durum tek başına çözülür. Ağ bir kez kurulur, hepsi onun üstünde çözülür ve en yüksek gerilmeli kombinasyon kendiliğinden gösterilir; tablo hepsinin gerilmesini ve emniyetini yazar, **Kombinasyon** listesi birini parçanın üstünde gösterir.

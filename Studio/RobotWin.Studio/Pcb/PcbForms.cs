@@ -34,7 +34,8 @@ namespace RobotWin.Studio.Pcb
             return r.Ok;
         }
 
-        public static string Fmt(double v) => v.ToString("0.####", CultureInfo.InvariantCulture);
+        /// <summary>A number as a field shows it, with the language's decimal separator (a point or a comma is read in either).</summary>
+        public static string Fmt(double v) => v.ToString("0.####", CultureInfo.CurrentCulture);
 
         /// <summary>A label on the left and an editor on the right (fixed editor width).</summary>
         public static Grid Row(string label, UIElement editor, double editorWidth = 96, string? tip = null)

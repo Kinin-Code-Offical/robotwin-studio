@@ -129,6 +129,8 @@ namespace RobotWin.Studio.Modeling
             Render.GpuHost.Attach(this, _view, focus: () => Cam.Ortho ? Cam.Distance * 20 : Cam.Distance);
             _overlay = new ModelOverlay(this);
             Children.Add(_overlay);
+            Loads = new LoadOverlay(this) { Visibility = Visibility.Collapsed };
+            Children.Add(Loads);
             RenderOptions.SetEdgeMode(_view, EdgeMode.Unspecified);
 
             SizeChanged += (_, _) =>
@@ -151,6 +153,10 @@ namespace RobotWin.Studio.Modeling
         }
 
         public ViewCamera Cam { get; }
+
+        /// <summary>[yuk-oklari] The strength study's loads drawn on the part.</summary>
+        internal LoadOverlay Loads { get; }
+
         internal ModelEditor Editor => _ed;
 
         /// <summary>Right click without dragging (the page opens a context menu).</summary>

@@ -110,6 +110,7 @@ namespace RobotWin.Studio.Pages
                 _vp.ResultModel = null;
                 _vp.Rebuild();
                 ShowCompare(false);
+                DrawLoads();
             }
         }
 
@@ -143,6 +144,7 @@ namespace RobotWin.Studio.Pages
         private void BuildStudy()
         {
             _study.Children.Clear();
+            DrawLoads();   // [yuk-oklari]
             var o = StudyTarget;
             var s = o == null ? null : StudyOf(o) ?? new PartStudy { ObjectId = o.Id, Material = string.IsNullOrWhiteSpace(o.Material) ? "PLA" : o.Material };
             string kindName = s?.Kind switch { PartStudy.Frequency => "Frekans yanıtı", PartStudy.Transient => "Geçici yük", PartStudy.Buckling => "Burkulma", PartStudy.Plastic => "Plastik", PartStudy.Creep => "Sünme", PartStudy.Topology => "Topoloji", PartStudy.RandomVibration => "Rastgele titreşim", PartStudy.Crack => "Çatlak", _ => "Statik analiz" };
@@ -280,7 +282,7 @@ namespace RobotWin.Studio.Pages
                 _study.Children.Add(Buttons(add));
                 if (!cracked || s.Gravity)
                 {
-                    var gravity = new CheckBox { Style = (Style)FindResource("Switch"), Content = Lang.T("Yerçekimi (parçanın kendi ağırlığı)"), IsChecked = s.Gravity, Margin = new Thickness(0, 4, 0, 0) };
+                    var gravity = new CheckBox { Style = (Style)FindResource("Switch"), Content = Lang.T("Yerçekimi"), IsChecked = s.Gravity, Margin = new Thickness(0, 4, 0, 0) };
                     gravity.Click += (_, _) => StudyEdit("yerçekimi", st => st.Gravity = gravity.IsChecked == true);
                     _study.Children.Add(gravity);
                 }
@@ -294,7 +296,7 @@ namespace RobotWin.Studio.Pages
             if (s.Kind is not (PartStudy.RandomVibration or PartStudy.Crack))
             {
                 // the convergence check's two coarser meshes: the solves that answer a stress field from one load (the others do not use it)
-                var check = new CheckBox { Style = (Style)FindResource("Switch"), Content = Lang.T("Ağ yakınsaması denetimi (iki kaba ağla daha)"), IsChecked = s.MeshCheck };
+                var check = new CheckBox { Style = (Style)FindResource("Switch"), Content = Lang.T("Ağ yakınsaması denetimi"), IsChecked = s.MeshCheck };
                 check.Click += (_, _) => StudyEdit("ağ denetimi", st => st.MeshCheck = check.IsChecked == true);
                 _study.Children.Add(check);
             }
@@ -870,6 +872,7 @@ namespace RobotWin.Studio.Pages
                 study.Loads.Add(new StudyLoad { Faces = { tip }, Kind = StudyLoad.Torque, Magnitude = 5, X = 1, Z = 0 });
                 study.Loads.Add(new StudyLoad { Faces = { tip }, Kind = StudyLoad.Remote, Magnitude = 40, X = 0.6, Z = -0.8, At = new double[] { 110, 0, 5 } });
                 study.Loads.Add(new StudyLoad { Faces = { top }, Kind = StudyLoad.Point, Magnitude = 200, Radius = 4, At = new double[] { 20, 0, 10 } });
+                study.Loads.Add(new StudyLoad { Faces = { Enumerable.Range(0, bar.Faces.Count).First(f => Math.Abs(bar.FaceNormal(f).Y) > 0.9) }, Kind = StudyLoad.Pressure, Magnitude = 50_000 });
                 study.Loads.Add(new StudyLoad { Kind = StudyLoad.Acceleration, Magnitude = 5 * 9.81 });
                 study.Loads.Add(new StudyLoad { Kind = StudyLoad.Spin, Magnitude = 3000, Z = 1, At = new double[] { -50, 0, 5 } });
             }

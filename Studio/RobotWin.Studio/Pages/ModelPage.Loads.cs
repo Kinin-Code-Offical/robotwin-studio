@@ -35,6 +35,50 @@ namespace RobotWin.Studio.Pages
             _ => ("Kuvvet (N)", 1)
         };
 
+        /// <summary>A load's size as it is read: "100 N", "0,5 N·m".</summary>
+        private static string LoadText(string kind, double magnitude)
+        {
+            var (label, factor) = LoadUnit(kind);
+            string unit = Lang.T(label), v = (magnitude / factor).ToString(Math.Abs(magnitude / factor) >= 100 ? "0.#" : "0.###", System.Globalization.CultureInfo.CurrentCulture);
+            return v + " " + unit[(unit.IndexOf('(') + 1)..].TrimEnd(')');
+        }
+
+        /// <summary>[yuk-oklari] The study's loads on the part in the view, while its panel is open.</summary>
+        private void DrawLoads()
+        {
+            var o = StudyToggle.IsChecked == true ? StudyTarget : null;
+            var s = StudyOf(o);
+            if (!_loadsWired)
+            {
+                _loadsWired = true;
+                _vp.Loads.Written = LoadText;
+                _vp.Loads.Resized += (k, v) => StudyEdit("yük", st => st.Loads[k].Magnitude = v);
+                _vp.Loads.Steered += (k, v) =>
+                {
+                    _freeDirections.Remove(k);
+                    StudyEdit("yük yönü", st => (st.Loads[k].X, st.Loads[k].Y, st.Loads[k].Z) = (v.X, v.Y, v.Z));
+                };
+                _vp.Loads.Typed = (k, v) =>
+                {
+                    double factor = LoadUnit(StudyOf(StudyTarget)!.Loads[k].Kind).Factor;
+                    return Number(Math.Round(v / factor, 9), x => StudyEdit("yük", st => st.Loads[k].Magnitude = x * factor), 0, 1e9);
+                };
+            }
+
+            if (o == null || s == null || s.Kind == PartStudy.RandomVibration || s.Loads.Count == 0)
+            {
+                _vp.Loads.Show(new List<StudyLoadMark>(), Array.Empty<double>(), Affine.Identity);
+                return;
+            }
+
+            // the marks are in the study's frame, the part at its own scale; its place and turn are the view's
+            var t = o.Transform;
+            double Inv(double k) => Math.Abs(k) > 1e-12 ? 1 / k : 1;
+            _vp.Loads.Show(StudyLoadMarks.Of(StudyMesh(o), s), s.Loads.Select(l => l.Magnitude).ToList(), _ed.Doc.WorldMatrix(o) * Affine.Scale(new Vec3(Inv(t.SX), Inv(t.SY), Inv(t.SZ))));
+        }
+
+        private bool _loadsWired;
+
         /// <summary>A new load's size, in the study's own unit.</summary>
         private static double FirstSize(string kind) => kind switch { StudyLoad.Pressure => 100_000, StudyLoad.Torque => 1, StudyLoad.Acceleration => 9.81, StudyLoad.Spin or StudyLoad.Bolt => 1000, _ => 10 };
 

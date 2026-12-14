@@ -181,8 +181,8 @@ namespace RobotWin.Studio.Theme
             if (r.Ok)
             {
                 // the echo only says something when the text is not already the plain number
-                string echo = NumberInput.Echo(r.Value, _unit);
-                bool plain = double.TryParse(t, NumberStyles.Float, CultureInfo.InvariantCulture, out double p) && p == r.Value && _unit.Length == 0;
+                string echo = Local(NumberInput.Echo(r.Value, _unit));
+                bool plain = double.TryParse(t.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double p) && p == r.Value && _unit.Length == 0;
                 if (plain) Hide();
                 else Note(echo, false);
             }
@@ -202,11 +202,14 @@ namespace RobotWin.Studio.Theme
             _popup.IsOpen = true;
         }
 
+        /// <summary>A number written with a point, with the language's decimal separator.</summary>
+        private static string Local(string number) => number.Replace(".", CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator);
+
         /// <summary>Why a typed number was refused, in words.</summary>
         public static string Message(NumberRead r, string typed, string unit = "")
         {
             string u = unit.Trim();
-            string Bound(double v) => NumberInput.Show(v) + (u.Length > 0 ? (u == "°" || u == "%" ? u : " " + u) : string.Empty);
+            string Bound(double v) => Local(NumberInput.Show(v)) + (u.Length > 0 ? (u == "°" || u == "%" ? u : " " + u) : string.Empty);
             string T(string s) => Shell.Lang.T(s);
             return r.Problem switch
             {

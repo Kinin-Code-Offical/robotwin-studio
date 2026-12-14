@@ -116,6 +116,7 @@ namespace RobotWin.Studio.Pages
             if ((change & ModelChange.Geometry) != 0) StudyGeometryChanged();   // [part-study] Pages/ModelPage.Study.cs
             // an undo or a redo puts the study back too: its panel showed the undone values until rebuilt
             if (change == ModelChange.All && !_scrubbing && StudyToggle.IsChecked == true) BuildStudy();
+            else if (StudyToggle.IsChecked == true) DrawLoads();   // [yuk-oklari] the part moved or another one is picked
         }
 
         private void UpdateHint()

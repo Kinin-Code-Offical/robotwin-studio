@@ -689,7 +689,7 @@ namespace RobotWin.Studio.Pcb
             _props.Children.Add(Row("Kimlik", _idBox, 170));
             _props.Children.Add(Row("Açıklama", Text(_fp.Description, v => _fp.Description = v), 170));
             _props.Children.Add(Row("Gövde yüksekliği (mm)", Number(_fp.Height, v => _fp.Height = v, 0.05, 100)));
-            _props.Children.Add(Caption($"Courtyard: {Fmt(_fp.CourtyardMinX)}, {Fmt(_fp.CourtyardMinY)} → {Fmt(_fp.CourtyardMaxX)}, {Fmt(_fp.CourtyardMaxY)}", 2));
+            _props.Children.Add(Caption($"Courtyard: {Fmt(_fp.CourtyardMinX)}; {Fmt(_fp.CourtyardMinY)} → {Fmt(_fp.CourtyardMaxX)}; {Fmt(_fp.CourtyardMaxY)}", 2));
             var court = new Grid();
             for (int i = 0; i < 4; i++) court.ColumnDefinitions.Add(new ColumnDefinition());
             var boxes = new[]

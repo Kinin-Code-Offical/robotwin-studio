@@ -163,7 +163,7 @@ namespace RobotWin.Studio.Pages
         /// </summary>
         private static TextBox OptionalNumber(double? value, string format, Action<double> commit, double min, double max)
         {
-            string Shown(double? v) => v is double x ? x.ToString(format, CultureInfo.InvariantCulture) : string.Empty;
+            string Shown(double? v) => v is double x ? x.ToString(format, CultureInfo.CurrentCulture) : string.Empty;
             var box = new TextBox { Text = Shown(value) };
             double? current = value;
             var check = RobotWin.Studio.Theme.NumberCheck.Attach(box, string.Empty, t =>

@@ -117,6 +117,7 @@ namespace RobotWin.Studio.Pages
                     AddTopologyPart(bar, topologyPart);
                 _vp.FrameAll();
                 if (toEnd) Dispatcher.BeginInvoke(new Action(() => _studyPane?.ScrollToEnd()), System.Windows.Threading.DispatcherPriority.Loaded);
+                if (demo.Contains(":drag", StringComparison.Ordinal)) Dispatcher.BeginInvoke(new Action(DragLoads), System.Windows.Threading.DispatcherPriority.Loaded);
                 if (toMid) Dispatcher.BeginInvoke(new Action(() => _studyPane?.ScrollToVerticalOffset(_studyPane.ScrollableHeight / 2)), System.Windows.Threading.DispatcherPriority.Loaded);
                 return;
             }
@@ -1006,6 +1007,40 @@ namespace RobotWin.Studio.Pages
 
         /// <summary>Path of the e2e log (set by <see cref="RunSnapshot"/>).</summary>
         private static string? _e2eLog;
+
+        /// <summary>[yuk-oklari] "study:drag": the bar's 100 N taken by its arrow and pulled to twice, its dot turned onto −Y, each kept, then let go with Escape; what came of it to the log.</summary>
+        private void DragLoads()
+        {
+            var log = new System.Text.StringBuilder();
+            var view = _vp.Loads;
+            StudyLoad Now() => StudyOf(StudyTarget)!.Loads[0];
+            void Say(string what, bool ok) => log.AppendLine((ok ? "OK   " : "FAIL ") + what + $": {Now().Magnitude:0.###} N along {Now().X:0.###}, {Now().Y:0.###}, {Now().Z:0.###}");
+            var (dot, from, to) = view.ArrowOf(0);
+            Point Middle(Point a, Point b) => new Point((a.X + b.X) / 2, (a.Y + b.Y) / 2);
+            var along = to - from;
+            along.Normalize();
+            bool held = view.Grab(Middle(from, to));
+            view.Pull(Middle(from, to) + along * 60, false);
+            view.Drop(true);
+            Say("pulled 60 pixels", held && Now().Magnitude == 200 && Now().Z == -1);
+            UpdateLayout();
+            Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Loaded);   // drawn again
+            (dot, from, _) = view.ArrowOf(0);
+            var at = new RobotTwin.CoreSim.Mechanics.Vec3(50, 0, 0);
+            var way = _vp.Cam.ProjectPoint(at - RobotTwin.CoreSim.Mechanics.Vec3.UnitY * (_vp.Cam.PixelSize(at) * 96));
+            held = view.Grab(dot);
+            view.Pull(way, false);
+            view.Drop(true);
+            Say("dot turned", held && Now().Magnitude == 200 && Now().Y == -1 && Now().X == 0 && Now().Z == 0);
+            UpdateLayout();
+            Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Loaded);   // drawn again
+            (_, from, to) = view.ArrowOf(0);
+            held = view.Grab(Middle(from, to));
+            view.Pull(Middle(from, to) + new Vector(40, 25), false);
+            view.Drop(false);
+            Say("put back", held && Now().Magnitude == 200);
+            if (_e2eLog != null) File.WriteAllText(_e2eLog, log.ToString());
+        }
 
         /// <summary>Where the e2e log goes when the page is rendered inside MainWindow.</summary>
         public static string? E2eLogPath

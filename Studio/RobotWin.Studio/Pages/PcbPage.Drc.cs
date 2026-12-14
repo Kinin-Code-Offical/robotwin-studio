@@ -265,7 +265,7 @@ namespace RobotWin.Studio.Pages
             m.Items.Add(new Separator());
             Add("Sonraki işaret", () => StepMarker(1), "F8");
             Add("Önceki işaret", () => StepMarker(-1), "Shift+F8");
-            Add("Kopyala", () => Clipboard.SetText($"[{v.Rule}] {v.Message} @ ({Fmt(v.X)}, {Fmt(v.Y)}) mm"));
+            Add("Kopyala", () => Clipboard.SetText($"[{v.Rule}] {v.Message} @ ({Fmt(v.X)}; {Fmt(v.Y)}) mm"));
             DrcList.ContextMenu = m;
         }
 

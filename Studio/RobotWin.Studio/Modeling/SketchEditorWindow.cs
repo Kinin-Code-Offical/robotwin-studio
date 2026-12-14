@@ -928,7 +928,7 @@ namespace RobotWin.Studio.Modeling
             TextBox Box(string label, double value, string unit, string tip)
             {
                 row.Children.Add(new TextBlock { Text = label, Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center, Style = R<Style>("Text.Caption") });
-                var b = new TextBox { Text = value.ToString("0.##", CultureInfo.InvariantCulture), Width = 48, HorizontalContentAlignment = HorizontalAlignment.Right, VerticalContentAlignment = VerticalAlignment.Center, ToolTip = tip, Margin = new Thickness(0, 0, 2, 4) };
+                var b = new TextBox { Text = value.ToString("0.##", CultureInfo.CurrentCulture), Width = 48, HorizontalContentAlignment = HorizontalAlignment.Right, VerticalContentAlignment = VerticalAlignment.Center, ToolTip = tip, Margin = new Thickness(0, 0, 2, 4) };
                 row.Children.Add(b);
                 row.Children.Add(new TextBlock { Text = unit, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, Style = R<Style>("Text.Caption") });
                 return b;
@@ -1107,7 +1107,7 @@ namespace RobotWin.Studio.Modeling
             {
                 var corner = pts[0];
                 var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 8) };
-                var size = new TextBox { Text = _cornerSize.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture), Width = 56, HorizontalContentAlignment = HorizontalAlignment.Right, VerticalContentAlignment = VerticalAlignment.Center, ToolTip = "Yarıçap ya da pah boyu (mm)" };
+                var size = new TextBox { Text = _cornerSize.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture), Width = 56, HorizontalContentAlignment = HorizontalAlignment.Right, VerticalContentAlignment = VerticalAlignment.Center, ToolTip = "Yarıçap ya da pah boyu (mm)" };
                 row.Children.Add(size);
                 row.Children.Add(new TextBlock { Text = "mm", Margin = new Thickness(4, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, Style = R<Style>("Text.Caption") });
                 void CornerButton(string name, string tip, Func<ConstrainedSketch, string, double, string?> cut)

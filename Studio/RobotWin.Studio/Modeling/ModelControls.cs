@@ -184,7 +184,7 @@ namespace RobotWin.Studio.Modeling
         private void Show() => _check.SetQuietly(Shown());
 
         private string Shown() => IsLength && !Integer
-            ? RobotWin.Studio.Shell.LengthUnits.Format(_value, Decimals, CultureInfo.InvariantCulture)
+            ? RobotWin.Studio.Shell.LengthUnits.Format(_value, Decimals, CultureInfo.CurrentCulture)
             : Format(_value) + (Unit.Length > 0 ? " " + Unit : string.Empty);
 
         /// <summary>[k10-k14] The box's text as this field reads it (a formula being typed is not read here).</summary>
@@ -206,7 +206,7 @@ namespace RobotWin.Studio.Modeling
             return NumberInput.Read(raw, Unit, Min, Max, Integer);
         }
 
-        private string Format(double v) => Integer ? v.ToString("0", CultureInfo.InvariantCulture) : v.ToString("0." + new string('#', Math.Max(1, Decimals)), CultureInfo.InvariantCulture);
+        private string Format(double v) => Integer ? v.ToString("0", CultureInfo.CurrentCulture) : v.ToString("0." + new string('#', Math.Max(1, Decimals)), CultureInfo.CurrentCulture);
 
         private void CommitText()
         {
@@ -280,7 +280,7 @@ namespace RobotWin.Studio.Modeling
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(130) });
                 row.Children.Add(new TextBlock { Text = label, Foreground = (Brush)Application.Current.FindResource("B.TextSecondary"), VerticalAlignment = VerticalAlignment.Center });
-                var box = new TextBox { Text = value.ToString(CultureInfo.InvariantCulture), FontFamily = (FontFamily)Application.Current.FindResource("F.Mono"), Padding = new Thickness(6, 3, 6, 3) };
+                var box = new TextBox { Text = value.ToString(CultureInfo.CurrentCulture), FontFamily = (FontFamily)Application.Current.FindResource("F.Mono"), Padding = new Thickness(6, 3, 6, 3) };
                 Grid.SetColumn(box, 1);
                 row.Children.Add(box);
                 panel.Children.Add(row);
