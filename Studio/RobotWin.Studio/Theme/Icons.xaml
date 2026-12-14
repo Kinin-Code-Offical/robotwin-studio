@@ -16,6 +16,8 @@
     <Geometry x:Key="I.Loop">M4.5,12.5 A5,5 0 0 1 9.5,7.5 H17.5 M15,5 L17.5,7.5 L15,10 M19.5,11.5 A5,5 0 0 1 14.5,16.5 H6.5 M9,14 L6.5,16.5 L9,19</Geometry>
     <Geometry x:Key="I.Wind">M3,9 H13.5 A2.5,2.5 0 1 0 11,6.5 M3,13 H17.5 A2.5,2.5 0 1 1 15,15.5 M3,17 H9.5</Geometry>
     <Geometry x:Key="I.Force">M4.5,19.5 L17.5,6.5 M10.5,6 H18 V13.5</Geometry>
+    <Geometry x:Key="I.Accelerate">M3,12 H13 M9,7 L14,12 L9,17 M15,7 L20,12 L15,17</Geometry>
+    <Geometry x:Key="I.Gravity">M12,2.5 V12.5 M8,8.5 L12,12.5 L16,8.5 M3,20 C6,15.5 18,15.5 21,20</Geometry>
     <Geometry x:Key="I.Vapour">M7,19 C5,17 9,15 7,12.5 C5,10 9,8 7,5 M12,19 C10,17 14,15 12,12.5 C10,10 14,8 12,5 M17,19 C15,17 19,15 17,12.5 C15,10 19,8 17,5</Geometry>
     <Geometry x:Key="I.Reset">M4.5,12 A7.5,7.5 0 1 0 7,6.4 M4,3.5 V7.5 H8</Geometry>
     <Geometry x:Key="I.Plus">M12,5 V19 M5,12 H19</Geometry>

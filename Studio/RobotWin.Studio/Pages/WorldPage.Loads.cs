@@ -141,6 +141,12 @@ namespace RobotWin.Studio.Pages
         /// <summary>A new load of a kind with a size that shows: a push of 2 m/s² on what the part weighs, a blow of 1 m/s, a turn a second …</summary>
         private TimedLoad NewLoad(WorldDocument world, LoadClipKind kind, string objectId, double time)
         {
+            if (kind.OfWorld)
+                return new TimedLoad
+                {
+                    Target = TimedLoad.World, Kind = kind.Kind, Start = time, Duration = 2,
+                    Vector = kind.Kind == TimedLoadKind.Wind ? new Vec3(5, 0, 0) : new Vec3(0, 0, Math.Round(world.Environment.RunGravity, 5))   // weightless while it lasts
+                };
             var o = world.Find(objectId)!;
             double kg = Math.Max(1e-4, EstimateMass(world, o) / 1000.0);
             var box = Scene.LocalBounds(objectId);
@@ -180,7 +186,7 @@ namespace RobotWin.Studio.Pages
             });
             string unit = TimedLoad.UnitOf(load.Kind);
             var kind = LoadClipKind.Of(load);
-            Add(Caption(Shell.Lang.T(kind.Name) + " · " + (world.Find(load.Target) is { } on ? Shell.Lang.T(on.Name) : "?"), 0));
+            Add(Caption(Shell.Lang.T(kind.Name) + " · " + (load.OfWorld ? Shell.Lang.T("Ortam") : world.Find(load.Target) is { } on ? Shell.Lang.T(on.Name) : "?"), 0));
             if (load.Problem() is { } wrong) Add(Note(Shell.Lang.T(wrong.Turkish)));
             Add(Switch("Açık", !load.Off, on => Set(on ? "Klip açıldı" : "Klip kapatıldı", l => l.Off = !on)));
             bool follows = load.HasFunctions, canFollow = TimedLoad.CanFollow(load.Kind) && !load.AtOnce && load.Track == null;
@@ -200,8 +206,8 @@ namespace RobotWin.Studio.Pages
             }), 0, 1e9, "0.#####"));
             var frame = new Segmented(new[] { ("world", Shell.Lang.T("Dünya")), ("part", Shell.Lang.T("Parça")) }, load.Local ? "part" : "world");
             frame.Changed += v => Set("Eksenler değişti", l => l.Local = v == "part");
-            if (load.Track == null) Add(Labeled(Shell.Lang.T("Eksenler"), frame));   // (a recorded pull goes the world's ways it went)
-            Add(Caption("Etki yeri"));
+            if (load.Track == null && !load.OfWorld) Add(Labeled(Shell.Lang.T("Eksenler"), frame));   // (a recorded pull goes the world's ways it went)
+            if (!load.OfWorld) Add(Caption("Etki yeri"));
             if (load.Kind is TimedLoadKind.Force or TimedLoadKind.Impulse && !load.Whole)
             {
                 Add(Switch("Ağırlık merkezinde", load.At == null, on => Set("Etki noktası değişti", l =>
@@ -225,7 +231,7 @@ namespace RobotWin.Studio.Pages
                 if (load.Limit is { } most) Add(NumberField(load.Turns ? "En çok tork (N·m)" : "En çok kuvvet (N)", most, v => Set("Sınır değişti", l => l.Limit = v), 1e-9, 1e12, "0.#####"));
             }
 
-            if (load.Kind is not (TimedLoadKind.Torque or TimedLoadKind.Twist))
+            if (load.Kind is not (TimedLoadKind.Torque or TimedLoadKind.Twist) && !load.OfWorld)
                 Add(Switch("Bağlı her şeye", load.Whole, on => Set("Etki değişti", l => l.Whole = on)));
 
             Add(Caption("Zaman"));
@@ -315,6 +321,7 @@ namespace RobotWin.Studio.Pages
                     var was = l.When;
                     l.When = new LoadTrigger { Event = e, Again = was?.Again ?? false };
                     if (l.When.OfZone) l.When.With = was?.OfZone == true ? was.With : zones[0].Id;
+                    if (l.OfWorld && e is LoadEvent.Contact or LoadEvent.Break && l.OfWorld) l.When.Of = parts.FirstOrDefault()?.Id;
                     if (!l.When.OfPin) return;
                     l.When.Level = was?.OfPin == true ? was.Level : 2.5;
                     l.When.Pin = was?.OfPin == true ? was.Pin : wired[0].Id + ":" + Scene.PinsOf(wired[0].Id)[0].Pin;

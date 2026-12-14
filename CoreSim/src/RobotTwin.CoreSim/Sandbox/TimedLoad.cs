@@ -26,7 +26,13 @@ namespace RobotTwin.CoreSim.Sandbox
         Spin,
 
         /// <summary>An acceleration (m/s²) of the whole part, as a field gives it.</summary>
-        Acceleration
+        Acceleration,
+
+        /// <summary>[yuk-ortam] A wind (m/s) over the whole world, added to its own.</summary>
+        Wind,
+
+        /// <summary>[yuk-ortam] A gravity (m/s²) over the whole world, added to its own: 9.81 up leaves a world of Earth's weightless.</summary>
+        Gravity
     }
 
     /// <summary>[yuk-cizelgesi] How a load goes over its time.</summary>
@@ -148,6 +154,13 @@ namespace RobotTwin.CoreSim.Sandbox
         [JsonIgnore]
         public bool AtOnce => !(Duration > 0);
 
+        /// <summary>[yuk-ortam] The target of what acts on the whole world.</summary>
+        public const string World = InteractionGraph.World;
+
+        /// <summary>[yuk-ortam] It acts on the whole world rather than on a part.</summary>
+        [JsonIgnore]
+        public bool OfWorld => Kind is TimedLoadKind.Wind or TimedLoadKind.Gravity;
+
         /// <summary>A speed, given or held, rather than a push.</summary>
         [JsonIgnore]
         public bool IsSpeed => Kind is TimedLoadKind.Velocity or TimedLoadKind.Spin;
@@ -178,6 +191,7 @@ namespace RobotTwin.CoreSim.Sandbox
             TimedLoadKind.Twist => "N·m·s",
             TimedLoadKind.Velocity => "m/s",
             TimedLoadKind.Spin => "rad/s",
+            TimedLoadKind.Wind => "m/s",
             _ => "m/s²"
         };
 
@@ -216,6 +230,9 @@ namespace RobotTwin.CoreSim.Sandbox
             if (wave && Frequency > 10_000) return ("sıklığı 10 kHz'in üstünde", "its frequency is above 10 kHz");
             if (Limit is <= 0) return ("sınırı 0'dan büyük olmalı", "its limit must be above 0");
             if (When?.Problem() is { } waits) return waits;
+            if (OfWorld && When is { Event: LoadEvent.Contact or LoadEvent.Break } w && string.IsNullOrEmpty(w.Of)) return ("beklediği parça seçilmemiş", "the part it waits for is not given");
+            if (OfWorld != string.Equals(Target, World, StringComparison.OrdinalIgnoreCase))
+                return OfWorld ? ("rüzgâr ve yerçekimi bütün dünyaya etkir", "a wind and a gravity act on the whole world: their target is \"world\"") : ("bir parçaya etkir, dünyaya değil", "it acts on a part, not on the world");
             if (FunctionsProblem() is { } function) return function;   // [yuk-formul] Sandbox/TimedLoad.Formulas.cs
             if (Track != null)
             {

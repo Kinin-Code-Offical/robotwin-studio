@@ -91,6 +91,7 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var gone in _timedLoads) Release(gone);
             _timedLoads = next;
             if (next.Count == 0) Scene.Applied.Clear();
+            if (!next.Any(r => r.Load.OfWorld)) SetAround(Vec3.Zero, Vec3.Zero);
             KeepForLoadEvents();
         }
 
@@ -100,8 +101,10 @@ namespace RobotTwin.CoreSim.Sandbox
             StepPull();   // [elle-cekme] Sandbox/WorldPhysics.Pull.cs
             WatchLoadEvents();   // [yuk-tetik] Sandbox/WorldPhysics.LoadEvents.cs
             double t0 = Scene.Time, t1 = t0 + Step;
+            StepAround(t0, t1);
             foreach (var r in _timedLoads)
             {
+                if (r.Load.OfWorld) continue;
                 double zero = r.Load.When == null ? 0 : r.Fired ?? double.NaN;   // its times are counted from here
                 var on = r.Item == null || double.IsNaN(zero) ? null : r.Load.On(t0 - zero, t1 - zero) + zero;
                 if (on is not { } since)
@@ -139,6 +142,66 @@ namespace RobotTwin.CoreSim.Sandbox
                 foreach (var group in r.Bodies)
                     foreach (var b in group) Scene.Wake(b);
             }
+        }
+
+        // ------------------------------------------------------------------ the whole world
+
+        private Vec3 _gravityAdded;
+
+        /// <summary>[yuk-ortam] The step's winds and gravities over the whole world, each its mean over the step, added to the world's own.</summary>
+        private void StepAround(double t0, double t1)
+        {
+            Vec3 wind = Vec3.Zero, gravity = Vec3.Zero;
+            bool any = false;
+            foreach (var r in _timedLoads)
+            {
+                if (!r.Load.OfWorld) continue;
+                any = true;
+                double zero = r.Load.When == null ? 0 : r.Fired ?? double.NaN;
+                if ((double.IsNaN(zero) ? null : r.Load.On(t0 - zero, t1 - zero) + zero) is not { } since)
+                {
+                    if (r.On) Finish(r);
+                    continue;
+                }
+
+                if (!r.On || since != r.Since)
+                {
+                    r.On = true;
+                    r.Since = since;
+                    TellStart(r);
+                }
+
+                var l = r.Load;
+                r.Value = (l.HasFunctions ? l.VectorSum(t0 - since, t1 - since, new LoadState(t0, Vec3.Zero, Vec3.Zero)) : l.Vector * l.ShapeSum(t0 - since, t1 - since)) / Step;
+                double most = l.Peak().Most;
+                r.Level = l.HasFunctions ? most > 0 ? r.Value.Length / most : 0 : l.ShapeSum(t0 - since, t1 - since) / Step;
+                if (l.Kind == TimedLoadKind.Wind) wind += r.Value;
+                else gravity += r.Value;
+            }
+
+            if (any) SetAround(wind, gravity);
+        }
+
+        private void SetAround(Vec3 wind, Vec3 gravity)
+        {
+            Scene.WindAdded = wind;
+            if (gravity.Equals(_gravityAdded)) return;
+            // what is higher or lower under the new gravity than under the old is the gravity's to give
+            double before = Energy.Started ? MechanicalEnergy() : 0;
+            Scene.Gravity += gravity - _gravityAdded;
+            _gravityAdded = gravity;
+            if (gravity.LengthSquared == 0 && Scene.Gravity is var g) Scene.Gravity = new Vec3(Tidy(g.X), Tidy(g.Y), Tidy(g.Z));
+            if (Energy.Started)
+            {
+                double gave = MechanicalEnergy() - before;
+                _markStore += gave;
+                Energy.Book(EnergyAccount.Room, EnergyAccount.Mechanical, gave, TimedLoadSite);
+            }
+
+            foreach (var b in Scene.Bodies)
+                if (!b.IsStatic) Scene.Wake(b);
+
+            static double Tidy(double v) => Math.Abs(v) < 1e-12 ? 0 : v;
         }
 
         // ------------------------------------------------------------------ pushes
@@ -473,11 +536,11 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             var l = r.Load;
             var (tr, en) = NameOf(l.Kind);
-            string unit = TimedLoad.UnitOf(l.Kind), name = r.Item!.Object.Name;
-            double value = l.Vector.Length;
-            Scene.Report(new PhysicsEvent(Scene.Time, r.Item.Object.Id, PhysicsEventKind.Information, code,
+            string unit = TimedLoad.UnitOf(l.Kind), name = r.Item?.Object.Name ?? "Ortam", inEnglish = r.Item?.Object.Name ?? "Environment";
+            double value = l.HasFunctions ? l.Peak().Most : l.Vector.Length;
+            Scene.Report(new PhysicsEvent(Scene.Time, r.Item?.Object.Id ?? "dünya", PhysicsEventKind.Information, code,
                 $"{name}: {value.ToString("0.###", TextCulture.Turkish)} {unit} {tr} {turkish}",
-                $"{name}: {en} of {value.ToString("0.###", CultureInfo.InvariantCulture)} {unit} {english}", value, false));
+                $"{inEnglish}: {en} of {value.ToString("0.###", CultureInfo.InvariantCulture)} {unit} {english}", value, false));
         }
 
         /// <summary>A kind's name in Turkish and English, as the log writes it.</summary>
@@ -489,6 +552,8 @@ namespace RobotTwin.CoreSim.Sandbox
             TimedLoadKind.Twist => ("döndürme darbesi", "turning blow"),
             TimedLoadKind.Velocity => ("hız", "speed"),
             TimedLoadKind.Spin => ("dönme hızı", "turning speed"),
+            TimedLoadKind.Wind => ("rüzgâr", "wind"),
+            TimedLoadKind.Gravity => ("yerçekimi", "gravity"),
             _ => ("ivme", "acceleration")
         };
     }

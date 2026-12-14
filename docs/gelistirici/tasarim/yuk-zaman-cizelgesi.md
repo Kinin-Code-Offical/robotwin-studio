@@ -11,7 +11,7 @@ Arayüz, API, dosya ve motor aynı yapıyı kullanır (`Sandbox/TimedLoad.cs`, d
 | Alan | Anlamı |
 | --- | --- |
 | `Target` | etki ettiği nesne |
-| `Kind` | `force` N · `torque` N·m · `impulse` N·s · `twist` N·m·s · `velocity` m/s · `spin` rad/s · `acceleration` m/s² |
+| `Kind` | `force` N · `torque` N·m · `impulse` N·s · `twist` N·m·s · `velocity` m/s · `spin` rad/s · `acceleration` m/s² · bütün dünyaya `wind` m/s, `gravity` m/s² |
 | `X, Y, Z`, `Local` | vektör, dünyanın ya da parçanın eksenlerinde |
 | `At` | etki noktası (parçanın çerçevesinde, m); boş: ağırlık merkezi |
 | `Start`, `Duration` | başlangıç ve süre (s) |
@@ -112,6 +112,16 @@ kendisidir. Biçim, yumuşak giriş ve çıkış bununla çarpılır.
 * Değeri olmayan (0'a bölme, eksinin kökü) anda yük hiçbir şey vermez.
 * Klip bölününce ikinci yarıda `t`, `(t + bölünen an)` olur, `T` bütünün süresinde kalır.
 * Parçanın yerini ya da hızını okuyan fonksiyonun eğrisi önceden bilinemez, klip düz dolar.
+
+## Bütün dünyaya etkiyen yükler
+
+`Wind` ve `Gravity` türlerinin hedefi `world`'dür; değerleri dünyanın kendi rüzgârına (`PhysicsScene.WindAdded`) ve yerçekimine
+(`PhysicsScene.Gravity`) **eklenir**, birden çoğu toplanır (`WorldPhysics.TimedLoads.cs`, `StepAround`).
+
+* Yerçekimi değişince uyuyan gövdeler uyanır; gövdelerin yükseklik enerjisindeki değişim enerji defterinde "zamanlı yük" satırındadır.
+* IMU özgül kuvveti sahnenin o anki yerçekiminden hesaplar.
+* Fonksiyonlarında `x y z vx vy vz` sıfırdır: dünyanın yeri yoktur.
+* Çizelgede **Ortam** izi; eksen, etki yeri ve "bağlı her şeye" ayarı yoktur.
 
 ## Dosyadan okunan diziler
 

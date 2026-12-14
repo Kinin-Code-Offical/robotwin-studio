@@ -122,7 +122,11 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         /// <param name="angularVelocity">World angular velocity (rad/s).</param>
         /// <param name="gravity">Gravitational acceleration (m/s², positive).</param>
         /// <param name="mountC">[temp] Temperature of what the chip is mounted on (°C): the board, the air around it.</param>
-        public void Update(double dt, Quat orientation, Vec3 velocity, Vec3 angularVelocity, double gravity, bool addNoise = true, double mountC = 25.0)
+        public void Update(double dt, Quat orientation, Vec3 velocity, Vec3 angularVelocity, double gravity, bool addNoise = true, double mountC = 25.0) =>
+            Update(dt, orientation, velocity, angularVelocity, new Vec3(0, 0, -gravity), addNoise, mountC);
+
+        /// <summary>The same under a gravity that points anywhere (m/s², as bodies fall).</summary>
+        public void Update(double dt, Quat orientation, Vec3 velocity, Vec3 angularVelocity, Vec3 gravity, bool addNoise = true, double mountC = 25.0)
         {
             if (dt <= 0) return;
             // [temp] the chip starts at its mount's temperature and settles its self-heating above it
@@ -134,7 +138,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             // Contacts make single-step accelerations spiky; the chip's DLPF smooths them.
             double alpha = 1 - Math.Exp(-2 * Math.PI * Spec.Bandwidth * dt);
             _accelFiltered = _accelFiltered + (a - _accelFiltered) * alpha;
-            var specific = _accelFiltered + new Vec3(0, 0, gravity);
+            var specific = _accelFiltered - gravity;
             TrueAccel = orientation.InverseRotate(specific);
             TrueGyro = orientation.InverseRotate(angularVelocity);
 

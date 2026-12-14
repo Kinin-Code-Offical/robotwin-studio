@@ -1144,6 +1144,7 @@ Alt paneldeki **Zaman çizelgesi** sekmesi parçalara zamanında kuvvet, tork, d
 | **Hız** (m/s), **Dönme hızı** (rad/s) | Süresi boyunca o hızda tutar; bunun için gereken kuvveti uygular. Yalnız kendi yönünü tutar: x yönünde itilen kutu yine düşer. 0 parçayı durdurur |
 | **Anlık hız**, **Anlık dönme** | O anda verilir: fırlatma, dönerek başlama |
 | **İvme** (m/s²) | Parçanın her yerine aynı ivmeyi verir, bir alan gibi |
+| **Rüzgâr** (m/s), **Yerçekimi** (m/s²) | Bütün dünyaya etkir ve çizelgenin en üstündeki **Ortam** izinde durur. Dünyanın kendi rüzgârına ve yerçekimine eklenir: yukarı 9,81 m/s² dünyayı o süre ağırlıksız bırakır. Yatay bir yerçekimini fonksiyonla ya da kayıttan vermek, zemini sarsmakla aynı şeydir |
 
 - **Eklemek:** çubuktaki simgeyi bir ize ya da 3B görünümdeki bir cismin üstüne sürükleyin; simgeye tıklamak seçili nesneye imlecin anında ekler. İzin boş yerine sağ tık da aynı listeyi açar. Sahne ağacından çizelgeye bırakılan nesneye boş bir iz açılır.
 - **Taşımak:** klibi izinde sürükleyin. Başka bir ize ya da 3B görünümdeki başka bir cisme bırakırsanız o cisme geçer.

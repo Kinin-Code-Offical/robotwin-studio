@@ -291,7 +291,7 @@ namespace RobotTwin.CoreSim.Sdk
             BuildBehaviors();
             Scene.Wind = Vec3.Zero;
             Scene.GustIntensity = 0;
-            Scene.WindProvider = HasWind ? (p, _) => WindAt(p) : (Func<Vec3, double, Vec3>?)null;
+            Scene.WindProvider = HasWind ? (p, _) => OwnWindAt(p) : (Func<Vec3, double, Vec3>?)null;
             if (_circuit != null)
             {
                 foreach (var list in _circuit.Compiled.DevicesByPart.Values)
@@ -622,7 +622,9 @@ namespace RobotTwin.CoreSim.Sdk
         // ================================================================ wind
 
         /// <summary>Total air velocity at a point: wind model + every wind source (fans, vortices, expressions, plugins).</summary>
-        public Vec3 WindAt(Vec3 p)
+        public Vec3 WindAt(Vec3 p) => OwnWindAt(p) + Scene.WindAdded;
+
+        private Vec3 OwnWindAt(Vec3 p)
         {
             var w = Wind.At(p, Scene.GroundHeight(p.X, p.Y));
             for (int i = 0; i < _windSources.Count; i++)
@@ -1180,7 +1182,7 @@ namespace RobotTwin.CoreSim.Sdk
                 set
                 {
                     Raw.DragArea = value;
-                    if (value.LengthSquared > 0 && _rt.Scene.WindProvider == null && _rt.HasWind) _rt.Scene.WindProvider = (p, _) => _rt.WindAt(p);
+                    if (value.LengthSquared > 0 && _rt.Scene.WindProvider == null && _rt.HasWind) _rt.Scene.WindProvider = (p, _) => _rt.OwnWindAt(p);
                 }
             }
 

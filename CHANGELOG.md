@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Wind and gravity on the timeline:** clips on the **Environment** lane blow over the whole world or pull it another way for a time, constant, by a function or from a record, added to the world's own: a moment of weightlessness, a gust, a shaken floor. In the API: `wind` and `gravity` kinds of `load.add` [yuk-ortam]
 - **A load can follow a measured record:** choose **From a file…** beside a load's function box and the columns of a CSV become functions called by their names (`Fx(t)`, `2*Fx(t)`), with their units read from the headings. A record far finer than the physics step still gives the part its whole push. In the API: `series` of `load.add` and `load.set` [yuk-dizi]
 - **A load's point is picked on the part:** **Properties → Applied to → Pick on the surface**, then a click in the 3D view; that section now stands above the clip's times [yuk-formul]
 - **Loads that follow your own functions:** a clip's magnitude can be a function of time (`5*sin(2*pi*t)`, `if(t < 0.5, 5, 0)`), and so can each part of its direction, or of a speed; a function may read where the part is and how fast it goes (`-80*x` is a spring). The curve is drawn as you type and on the clip. In the API: functions in `vector` and `size` of `load.add` and `load.set` [yuk-formul]

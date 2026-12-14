@@ -17,7 +17,8 @@ namespace RobotTwin.CoreSim.Automation
         private static readonly (string Name, TimedLoadKind Kind)[] LoadKinds =
         {
             ("force", TimedLoadKind.Force), ("torque", TimedLoadKind.Torque), ("impulse", TimedLoadKind.Impulse), ("angular_impulse", TimedLoadKind.Twist),
-            ("velocity", TimedLoadKind.Velocity), ("angular_velocity", TimedLoadKind.Spin), ("acceleration", TimedLoadKind.Acceleration)
+            ("velocity", TimedLoadKind.Velocity), ("angular_velocity", TimedLoadKind.Spin), ("acceleration", TimedLoadKind.Acceleration),
+            ("wind", TimedLoadKind.Wind), ("gravity", TimedLoadKind.Gravity)
         };
 
         private static readonly (string Name, TimedLoadShape Shape)[] LoadShapes =
@@ -49,13 +50,14 @@ namespace RobotTwin.CoreSim.Automation
                 var w = WorldOnly("load.list");
                 return new JsonArray((w.World.Loads ?? new List<TimedLoad>()).Select(l => LoadJson(w, l)).ToArray());
             });
-            Add("load.add", "{target, kind: force (N)|torque (N·m)|impulse (N·s)|angular_impulse (N·m·s)|velocity (m/s)|angular_velocity (rad/s)|acceleration (m/s²), " + fields
-                + "} → load — puts it on the part at its time; a velocity without a duration is given at once, with one it is held along its direction", p =>
+            Add("load.add", "{target, kind: force (N)|torque (N·m)|impulse (N·s)|angular_impulse (N·m·s)|velocity (m/s)|angular_velocity (rad/s)|acceleration (m/s²)|wind (m/s)|gravity (m/s²), " + fields
+                + "} → load — puts it on the part at its time; a velocity without a duration is given at once, with one it is held along its direction. A wind and a gravity act on the whole world (target: \"world\", or none) and are added to its own", p =>
             {
                 var w = WorldOnly("load.add");
                 ApiException.OnlyFields(p!, "load.add", LoadFields.Where(f => f != "id").ToArray());
                 if ((w.World.Loads?.Count ?? 0) >= 10_000) throw ApiException.BadParam("target", "the world has 10000 loads already");
-                var l = new TimedLoad { Id = w.World.NextId("L"), Target = ObjectId(J.ReqStr(p, "target")), Kind = LoadKind(J.ReqStr(p, "kind")), Start = R.Time };
+                var l = new TimedLoad { Id = w.World.NextId("L"), Kind = LoadKind(J.ReqStr(p, "kind")), Start = R.Time };
+                l.Target = l.OfWorld && p!["target"] == null ? TimedLoad.World : LoadTarget(J.ReqStr(p, "target"));
                 if (p!["vector"] == null) throw ApiException.BadParam("vector", "expected [x, y, z]");
                 ReadSeries(p!, l);
                 if (!p!.ContainsKey("duration") && l.Series?.Max(s => s.End) is { } lasts) l.Duration = lasts;
@@ -73,7 +75,7 @@ namespace RobotTwin.CoreSim.Automation
                 ApiException.OnlyFields(p!, "load.set", LoadFields);
                 var old = FindLoad(w, J.ReqStr(p, "id"));
                 var l = old.Clone();
-                if (J.Str(p, "target") is { } target) l.Target = ObjectId(target);
+                if (J.Str(p, "target") is { } target) l.Target = LoadTarget(target);
                 if (J.Str(p, "kind") is { } kind) l.Kind = LoadKind(kind);
                 ReadSeries(p!, l);
                 ReadVector(p!, l);
@@ -139,6 +141,8 @@ namespace RobotTwin.CoreSim.Automation
             w.World.Loads?.FirstOrDefault(l => string.Equals(l.Id, key, StringComparison.OrdinalIgnoreCase))
             ?? w.World.Loads?.FirstOrDefault(l => string.Equals(l.Name, key, StringComparison.OrdinalIgnoreCase))
             ?? throw ApiException.Missing("load", key, (w.World.Loads ?? new List<TimedLoad>()).Select(l => l.Id));
+
+        private string LoadTarget(string name) => string.Equals(name, TimedLoad.World, StringComparison.OrdinalIgnoreCase) ? TimedLoad.World : ObjectId(name);
 
         private static TimedLoadKind LoadKind(string name)
         {

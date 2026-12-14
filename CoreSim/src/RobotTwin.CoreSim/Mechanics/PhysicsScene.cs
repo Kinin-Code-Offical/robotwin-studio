@@ -836,11 +836,16 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Replaces <see cref="Wind"/>/<see cref="GustIntensity"/>: air velocity at a point and time (world environment model).</summary>
         public Func<Vec3, double, Vec3>? WindProvider { get; set; }   // [sdk] Sdk/WorldSdkRuntime.cs
 
+        /// <summary>[yuk-ortam] A wind over the whole world beside its own (m/s): the timed ones of the step.</summary>
+        public Vec3 WindAdded { get; set; }
+
         /// <summary>Wind at a point including deterministic gusts.</summary>
         public Vec3 WindAt(Vec3 p) => WindAt(p, Time);
 
         /// <summary>Wind at a point and any time (s): the same air model at another instant (e.g. replaying a recording).</summary>
-        public Vec3 WindAt(Vec3 p, double time)
+        public Vec3 WindAt(Vec3 p, double time) => OwnWindAt(p, time) + WindAdded;
+
+        private Vec3 OwnWindAt(Vec3 p, double time)
         {
             if (WindProvider != null) return WindProvider(p, time);   // [sdk]
             if (GustIntensity <= 0) return Wind;

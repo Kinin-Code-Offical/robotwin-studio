@@ -41,17 +41,22 @@ namespace RobotWin.Studio.World
             new LoadClipKind(TimedLoadKind.Impulse, false, "Darbe yükü", "I.Bolt", "B.Info"),
             new LoadClipKind(TimedLoadKind.Velocity, true, "Hız", "I.Move", "B.Success"),
             new LoadClipKind(TimedLoadKind.Spin, true, "Dönme hızı", "I.Loop", "B.Accent"),
-            new LoadClipKind(TimedLoadKind.Acceleration, true, "İvme", "I.Wind", "B.TextSecondary"),
+            new LoadClipKind(TimedLoadKind.Acceleration, true, "İvme", "I.Accelerate", "B.TextSecondary"),
+            new LoadClipKind(TimedLoadKind.Wind, true, "Rüzgâr", "I.Wind", "B.Info"),
+            new LoadClipKind(TimedLoadKind.Gravity, true, "Yerçekimi", "I.Gravity", "B.Text"),
             new LoadClipKind(TimedLoadKind.Twist, false, "Döndürme darbesi", "I.Reset", "B.Info"),
             new LoadClipKind(TimedLoadKind.Velocity, false, "Anlık hız", "I.Move", "B.Success"),
             new LoadClipKind(TimedLoadKind.Spin, false, "Anlık dönme", "I.Loop", "B.Accent"),
         };
 
         /// <summary>The kinds the toolbar has; the others are in the right-click menu.</summary>
-        public const int OnBar = 6;
+        public const int OnBar = 8;
+
+        /// <summary>[yuk-ortam] It is put on the whole world, in the timeline's own lane for it.</summary>
+        public bool OfWorld => Kind is TimedLoadKind.Wind or TimedLoadKind.Gravity;
 
         public static LoadClipKind Of(TimedLoad l) =>
-            All.First(k => k.Kind == l.Kind && (k.Held == !l.AtOnce || k.Kind is TimedLoadKind.Force or TimedLoadKind.Torque or TimedLoadKind.Impulse or TimedLoadKind.Twist or TimedLoadKind.Acceleration));
+            All.First(k => k.Kind == l.Kind && (k.Held == !l.AtOnce || k.Kind is TimedLoadKind.Force or TimedLoadKind.Torque or TimedLoadKind.Impulse or TimedLoadKind.Twist or TimedLoadKind.Acceleration or TimedLoadKind.Wind or TimedLoadKind.Gravity));
     }
 
     /// <summary>
@@ -299,12 +304,12 @@ namespace RobotWin.Studio.World
                     chip.ReleaseMouseCapture();
                     if (down == null) return;
                     down = null;
-                    if ((SceneObject?.Invoke() ?? PickedRow()) is { } id) Add(k, id, _cursor);
+                    if (TargetFor(k, SceneObject?.Invoke() ?? PickedRow()) is { } id) Add(k, id, _cursor);
                 };
                 chip.Click += (_, _) =>
                 {
                     // from the keyboard
-                    if ((SceneObject?.Invoke() ?? PickedRow()) is { } id) Add(k, id, _cursor);
+                    if (TargetFor(k, SceneObject?.Invoke() ?? PickedRow()) is { } id) Add(k, id, _cursor);
                 };
                 bar.Children.Add(chip);
             }
@@ -355,6 +360,15 @@ namespace RobotWin.Studio.World
             return r;
         }
 
+        /// <summary>[yuk-ortam] What the lane of the whole world stands for.</summary>
+        private static readonly WorldObject Around = new WorldObject { Id = TimedLoad.World, Name = "Ortam" };
+
+        private static WorldObject? On(WorldDocument world, string id) => id == TimedLoad.World ? Around : world.Find(id);
+
+        /// <summary>What a kind goes on when it is asked for somewhere: the world for a wind or a gravity, else that part (none: what is picked in the scene).</summary>
+        private string? TargetFor(LoadClipKind kind, string? there) =>
+            kind.OfWorld ? TimedLoad.World : there != null && there != TimedLoad.World ? there : SceneObject?.Invoke();
+
         private string? PickedRow()
         {
             if (World?.Loads is { } loads && PickedLoad is { } id) return loads.FirstOrDefault(l => l.Id == id)?.Target;
@@ -402,6 +416,7 @@ namespace RobotWin.Studio.World
             _rows.Clear();
             if (World == null) return;
             var order = new List<string>();
+            if (World.Loads?.Any(l => l.OfWorld) == true) order.Add(TimedLoad.World);
             foreach (var l in World.Loads ?? new List<TimedLoad>())
                 if (!order.Contains(l.Target)) order.Add(l.Target);   // a clip held over another lane leaves its own where it is
             foreach (var id in _opened)
@@ -410,7 +425,7 @@ namespace RobotWin.Studio.World
             double y = 0;
             foreach (var id in order)
             {
-                if (World.Find(id) is not { } o) continue;
+                if (On(World, id) is not { } o) continue;
                 var row = new Row { Object = o, Top = y };
                 foreach (var l in (World.Loads ?? new List<TimedLoad>()).Where(l => Shown(l).Target == id).OrderBy(l => Shown(l).Start).ThenBy(l => l.Id, StringComparer.Ordinal))
                 {
@@ -664,7 +679,7 @@ namespace RobotWin.Studio.World
                 {
                     var g = l.Clone();
                     g.Start = Round(l.Start + by);
-                    if (target != null && RowAt(_down.Y)?.Object.Id != target) g.Target = target;
+                    if (target != null && target != TimedLoad.World && !l.OfWorld && RowAt(_down.Y)?.Object.Id != target) g.Target = target;
                     _ghosts[l.Id] = g;
                 }
 
@@ -717,7 +732,7 @@ namespace RobotWin.Studio.World
             Clear();
             if (grab == Grab.New && kind != null)
             {
-                string? id = over ?? (_inside ? RowAt(p.Y)?.Object.Id ?? SceneObject?.Invoke() : null);
+                string? id = over ?? (_inside ? TargetFor(kind, RowAt(p.Y)?.Object.Id) : null);
                 if (id != null) Add(kind, id, over != null ? _cursor : Math.Max(0, Snapped(TimeAt(p.X), null)));
             }
             else if (moved && made.Count > 0)
@@ -824,7 +839,8 @@ namespace RobotWin.Studio.World
 
         public void Add(LoadClipKind kind, string objectId, double time)
         {
-            if (World == null || Make == null || World.Find(objectId) == null) return;
+            if (kind.OfWorld) objectId = TimedLoad.World;
+            if (World == null || Make == null || On(World, objectId) == null || kind.OfWorld != (objectId == TimedLoad.World)) return;
             TimedLoad? made = null;
             Edit?.Invoke(kind.Name + " eklendi", w =>
             {
@@ -896,8 +912,8 @@ namespace RobotWin.Studio.World
             {
                 foreach (var l in from)
                 {
-                    if (objectId != null) l.Target = objectId;
-                    if (w.Find(l.Target) == null) continue;
+                    if (objectId != null && objectId != TimedLoad.World && !l.OfWorld) l.Target = objectId;
+                    if (On(w, l.Target) == null) continue;
                     l.Id = w.NextId("L");
                     if (l.When == null || !toMoment) l.Start = Round(Math.Max(0, l.Start + by));   // (a delay after an event is not a moment of the run)
                     (w.Loads ??= new List<TimedLoad>()).Add(l);
@@ -1067,7 +1083,7 @@ namespace RobotWin.Studio.World
                 string? on = RowAt(p.Y)?.Object.Id ?? SceneObject?.Invoke();
                 void Kinds(ItemsControl into, string id)
                 {
-                    foreach (var kind in LoadClipKind.All)
+                    foreach (var kind in LoadClipKind.All.Where(k => k.OfWorld == (id == TimedLoad.World)))
                     {
                         var k = kind;
                         var i = Item(k.Name, () => Add(k, id, time));
@@ -1079,8 +1095,8 @@ namespace RobotWin.Studio.World
                     }
                 }
 
-                if (on != null) Kinds(m, on);
-                else
+                if (on != null && on != TimedLoad.World) Kinds(m, on);
+                else if (on == null)
                     foreach (var o in World.Objects.Where(o => !o.IsStatic && o.Kind != WorldObjectKind.Empty).Take(60))
                     {
                         var sub = new MenuItem { Header = T(o.Name) };
@@ -1089,7 +1105,8 @@ namespace RobotWin.Studio.World
                         m.Items.Add(sub);
                     }
 
-                if (m.Items.Count == 0) return;
+                if (m.Items.Count > 0) m.Items.Add(new Separator());
+                Kinds(m, TimedLoad.World);
                 m.Items.Add(new Separator());
                 m.Items.Add(Item("Yapıştır", () => Paste(time, RowAt(p.Y)?.Object.Id), "Ctrl+V", Clipboard.Count > 0));
             }
