@@ -181,7 +181,7 @@ namespace RobotWin.Studio.Theme
             if (r.Ok)
             {
                 // the echo only says something when the text is not already the plain number
-                string echo = Local(NumberInput.Echo(r.Value, _unit));
+                string echo = NumberText.Local(NumberInput.Echo(r.Value, _unit));
                 bool plain = double.TryParse(t.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double p) && p == r.Value && _unit.Length == 0;
                 if (plain) Hide();
                 else Note(echo, false);
@@ -202,26 +202,11 @@ namespace RobotWin.Studio.Theme
             _popup.IsOpen = true;
         }
 
-        /// <summary>A number written with a point, with the language's decimal separator.</summary>
-        public static string Local(string number) => number.Replace(".", CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator);
-
-        /// <summary>A value kept as text, as a box shows it: a plain number ("0.65") with the language's separator, any other text ("4.7k", "SG90") as it is.</summary>
-        public static string Shown(string stored) => Plain.IsMatch(stored) ? Local(stored) : stored;
-
-        /// <summary>What a box's text is kept as: a plain number with a point, whichever separator was typed.</summary>
-        public static string Stored(string typed)
-        {
-            string t = typed.Trim();
-            return Plain.IsMatch(t) ? t.Replace(',', '.') : t;
-        }
-
-        private static readonly System.Text.RegularExpressions.Regex Plain = new System.Text.RegularExpressions.Regex(@"^[-+]?\d+[.,]\d+$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
-
         /// <summary>Why a typed number was refused, in words.</summary>
         public static string Message(NumberRead r, string typed, string unit = "")
         {
             string u = unit.Trim();
-            string Bound(double v) => Local(NumberInput.Show(v)) + (u.Length > 0 ? (u == "°" || u == "%" ? u : " " + u) : string.Empty);
+            string Bound(double v) => NumberText.Local(NumberInput.Show(v)) + (u.Length > 0 ? (u == "°" || u == "%" ? u : " " + u) : string.Empty);
             string T(string s) => Shell.Lang.T(s);
             return r.Problem switch
             {

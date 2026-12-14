@@ -1,6 +1,6 @@
 using System.Globalization;
-using RobotWin.Studio.Pages;
 using RobotWin.Studio.Theme;
+using Xunit;
 
 namespace RobotWin.Studio.Tests;
 
@@ -20,10 +20,10 @@ public class NumberTextTests
         try
         {
             CultureInfo.CurrentCulture = RobotTwin.CoreSim.Formats.TextCulture.Turkish;
-            Assert.Equal(turkish, NumberCheck.Shown(stored));
-            Assert.Equal(stored, NumberCheck.Stored(NumberCheck.Shown(stored)));
+            Assert.Equal(turkish, NumberText.Shown(stored));
+            Assert.Equal(stored, NumberText.Stored(NumberText.Shown(stored)));
             CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-            Assert.Equal(stored, NumberCheck.Shown(stored));
+            Assert.Equal(stored, NumberText.Shown(stored));
         }
         finally
         {
@@ -36,5 +36,5 @@ public class NumberTextTests
     [InlineData("0.65", 0.65, "0.65")]
     [InlineData("4k7", 4700, "4k7")]
     [InlineData("1000/3", 1000.0 / 3, "333.333333")]
-    public void WhatIsKeptIsWhatTheCircuitReads(string typed, double value, string kept) => Assert.Equal(kept, SchematicPage.StoredQuantity(typed, value));
+    public void WhatIsKeptIsWhatTheCircuitReads(string typed, double value, string kept) => Assert.Equal(kept, NumberText.Quantity(typed, value));
 }

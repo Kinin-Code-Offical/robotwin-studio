@@ -660,15 +660,15 @@ namespace RobotWin.Studio.Pages
                 else if (SchematicPage.IsQuantity(p))
                 {
                     // [k10-k14] read as the circuit's inspector reads it, refused with the reason under the box
-                    var tb = new TextBox { Text = Theme.NumberCheck.Shown(current), ToolTip = string.IsNullOrEmpty(p.Unit) ? null : p.Unit };
+                    var tb = new TextBox { Text = Theme.NumberText.Shown(current), ToolTip = string.IsNullOrEmpty(p.Unit) ? null : p.Unit };
                     var check = SchematicPage.QuantityCheck(tb, p);
                     void Take()
                     {
-                        string typed = Theme.NumberCheck.Stored(tb.Text);
+                        string typed = Theme.NumberText.Stored(tb.Text);
                         if (typed == current) return;
                         var r = check.Take();
-                        if (r.Ok) Edit(p.Label + " değişti", () => o.Parameters[key] = SchematicPage.StoredQuantity(typed, r.Value));
-                        else check.SetQuietly(Theme.NumberCheck.Shown(current));
+                        if (r.Ok) Edit(p.Label + " değişti", () => o.Parameters[key] = Theme.NumberText.Quantity(typed, r.Value));
+                        else check.SetQuietly(Theme.NumberText.Shown(current));
                     }
 
                     tb.LostFocus += (_, _) => Take();

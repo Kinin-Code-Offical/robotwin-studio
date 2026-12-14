@@ -21,14 +21,5 @@ namespace RobotWin.Studio.Pages
 
         internal static NumberCheck QuantityCheck(TextBox box, ParameterDefinition p) =>
             NumberCheck.Attach(box, p.Unit, t => NumberInput.Read(t, p.Unit, QuantityMin(p.Unit)));
-
-        /// <summary>
-        /// The text kept for a typed quantity: as typed when the circuit's reader takes it the same way ("4k7", "10 kΩ"),
-        /// else the number it came to ("1000/3" → "333.333333").
-        /// </summary>
-        internal static string StoredQuantity(string typed, double value) =>
-            SiValue.TryParse(typed, out double v) && Math.Abs(v - value) <= 1e-9 * Math.Max(1, Math.Abs(value))
-                ? NumberCheck.Stored(typed)
-                : NumberInput.Show(value);
     }
 }

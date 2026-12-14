@@ -92,7 +92,7 @@ namespace RobotWin.Studio.Pages
                                     return;
                                 }
 
-                                v = StoredQuantity(v, r.Value);
+                                v = Theme.NumberText.Quantity(v, r.Value);
                             }
 
                             W.BeginChange();
