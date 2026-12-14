@@ -37,6 +37,7 @@ namespace RobotTwin.CoreSim.Sandbox
             public Vec3 Force, Torque, Point;        // in the last step
             public double Level;                     // its mean over the last step, of its full value
             public Vec3 Value;                       // that mean itself, in its unit (world axes)
+            public int Way = 1;                      // [yuk-kayit] −1: its size's function has turned it round
             public readonly double[] Ways = new double[3];   // [yuk-formul] how far each held part of a speed should have gone
             public readonly List<int> HoldPart = new List<int>();   // and which part each hold keeps
             public SceneBody? Piece;                 // [canli-kirilma] the piece of a broken part its point is on, where on it, and how the part lies to it
@@ -63,6 +64,26 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var r in _timedLoads)
                 if (r.On && string.Equals(r.Load.Id, id, StringComparison.OrdinalIgnoreCase)) return r.Value;
             return null;
+        }
+
+        /// <summary>[yuk-kayit] How many times the loads that run were put in place of others: who keeps their curves looks for new ones then.</summary>
+        internal int TimedLoadsGiven { get; private set; }
+
+        /// <summary>
+        /// [yuk-kayit] A timed load in three numbers, as a recording keeps it: its value with its sign (its unit; along its vector, a joint's
+        /// along its axis, its size where its direction turns), and the size of the force and of the torque it takes (N, N·m); nought when it is not on.
+        /// </summary>
+        public (double Value, double Force, double Torque) TimedLoadReading(string id)
+        {
+            foreach (var r in _timedLoads)
+            {
+                if (!r.On || !string.Equals(r.Load.Id, id, StringComparison.OrdinalIgnoreCase)) continue;
+                var l = r.Load;
+                double value = l.OfJoint ? r.Value.X : l.HasFunctions ? r.Way * r.Value.Length : l.Track != null ? r.Value.Length : r.Level * l.Vector.Length;
+                return (value, r.Force.Length, r.Torque.Length);
+            }
+
+            return (0, 0, 0);
         }
 
         /// <summary>
@@ -93,6 +114,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
             foreach (var gone in _timedLoads) Release(gone);
             _timedLoads = next;
+            TimedLoadsGiven++;
             if (next.Count == 0) Scene.Applied.Clear();
             if (!next.Any(r => r.Load.OfWorld)) SetAround(Vec3.Zero, Vec3.Zero);
             KeepForLoadEvents();
@@ -182,6 +204,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
                 var l = r.Load;
                 r.Value = (l.HasFunctions ? l.VectorSum(t0 - since, t1 - since, new LoadState(t0, Vec3.Zero, Vec3.Zero)) : l.Vector * l.ShapeSum(t0 - since, t1 - since)) / Step;
+                r.Way = l.Turning || r.Value.Dot(l.Vector) >= 0 ? 1 : -1;
                 double most = l.Peak().Most;
                 r.Level = l.HasFunctions ? most > 0 ? r.Value.Length / most : 0 : l.ShapeSum(t0 - since, t1 - since) / Step;
                 if (l.Kind == TimedLoadKind.Wind) wind += r.Value;

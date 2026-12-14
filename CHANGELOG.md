@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A recording keeps the timeline's loads:** each clip's value over time, and the force and the torque a held speed or a joint takes, are channels of a render and of a live run's recording (`load/<id>/value`), beside the others in its charts. The render's analysis tree lists the clips with when they act (a click draws one's curve), and the length it suggests covers the last one's end [yuk-kayit]
 - **Loads on joints:** a clip can twist or push the two parts of a hinge or a slide against each other, keep the joint at a speed or take it along a path, constant, by a function or from a record; a motor of the joint's own waits and goes on after it. Right-click a part's lane: its joints are at the list's end. In the API: `joint_force`, `joint_speed` and `joint_position` kinds of `load.add` [yuk-eklem]
 - **Wind and gravity on the timeline:** clips on the **Environment** lane blow over the whole world or pull it another way for a time, constant, by a function or from a record, added to the world's own: a moment of weightlessness, a gust, a shaken floor. In the API: `wind` and `gravity` kinds of `load.add` [yuk-ortam]
 - **A load can follow a measured record:** choose **From a file…** beside a load's function box and the columns of a CSV become functions called by their names (`Fx(t)`, `2*Fx(t)`), with their units read from the headings. A record far finer than the physics step still gives the part its whole push. In the API: `series` of `load.add` and `load.set` [yuk-dizi]
@@ -28,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A render's channels are in English in an English window:** 45 of their names and groups (a cable's pull, packets, eddy currents, a wing's forces, vapour and condensation) were left in Turkish, and the units kept the rest from being translated; the search finds them in both languages [kanal-adi]
 - **The palette's small pictures are drawn when they show, and not while the window changes:** all of them were drawn at the start, before any world was open; the window was once seen to stop answering for good when it was minimised and brought back just then [pencere-kilit]
 - **A swinging plate keeps its pitch and its energy:** its twist rang higher the wider it swung; the sheet now stretches in its own plane as its material does, and its first modes keep their frequency at any amplitude. A flexible body's vibration dies by its own damping, not by the solver's, and a ruler or a plate spinning at 300 rad/s loses less than 0.3 % of its energy in a second [esnek-birlikte]
 - **A body that starts fast among many no longer stops the run:** with more than sixteen bodies in the world, one moving faster than its own thickness a step ended the first step with an error [kaynak-tablosu]

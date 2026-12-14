@@ -448,6 +448,35 @@ public class LangTests
         }
     }
 
+    /// <summary>[yuk-kayit] What a recording's channels and their groups are called is in the pack: the render's charts list them.</summary>
+    [Fact]
+    public void EveryChannelOfARecordingHasItsEnglish()
+    {
+        string? dir = System.AppContext.BaseDirectory;
+        while (dir != null && !System.IO.Directory.Exists(System.IO.Path.Combine(dir, "Studio", "RobotWin.Studio"))) dir = System.IO.Path.GetDirectoryName(dir);
+        Assert.NotNull(dir);
+        var names = new System.Collections.Generic.SortedSet<string>(System.StringComparer.Ordinal);
+        foreach (var f in System.IO.Directory.GetFiles(System.IO.Path.Combine(dir!, "CoreSim", "src", "RobotTwin.CoreSim", "Analysis"), "*.cs", System.IO.SearchOption.AllDirectories))
+        {
+            string code = System.IO.File.ReadAllText(f);
+            foreach (Match by in Regex.Matches(code, "\\bChannel (\\w+)\\(string key, string label, string unit\\) =>"))
+                foreach (Match m in Regex.Matches(code, "\\b" + by.Groups[1].Value + "\\(\"[^\"]*\", \"([^\"]+)\"")) names.Add(m.Groups[1].Value);
+            foreach (Match m in Regex.Matches(code, "\\.Get\\(\"[^;]*?\"([^\";]*)\", \"([^\"]*)\", \"([^\"]+)\"\\)"))
+            {
+                names.Add(m.Groups[1].Value.Split(" · ")[^1].Trim());
+                foreach (var g in m.Groups[3].Value.Split('/')) names.Add(g);
+            }
+
+            foreach (Match m in Regex.Matches(code, "\\bg = \"([^\"]+)/\" \\+")) foreach (var g in m.Groups[1].Value.Split('/')) names.Add(g);
+        }
+
+        Assert.True(names.Count > 100, "found only " + names.Count);
+        using var pack = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(dir!, "Studio", "RobotWin.Studio", "Lang", "en.json")));
+        var known = pack.RootElement.GetProperty("strings");
+        var missing = names.Where(n => n.Count(char.IsLetter) > 2 && !known.TryGetProperty(n, out _)).ToList();
+        Assert.True(missing.Count == 0, "Channels with no English:\n" + string.Join("\n", missing));
+    }
+
     [Fact]
     public void ATurkishPercentReadsTheLanguagesWay()
     {

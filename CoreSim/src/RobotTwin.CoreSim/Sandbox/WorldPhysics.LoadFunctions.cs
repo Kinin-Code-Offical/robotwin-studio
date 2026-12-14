@@ -31,6 +31,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var now = new LoadState(Scene.Time, r.Point + speed * ReadAhead(body), speed);
             Vec3 World(Vec3 v) => l.Local ? turn.Rotate(v) : v;
             var sum = l.VectorSum(from, to, now);
+            r.Way = l.Turning || sum.Dot(l.Vector) >= 0 ? 1 : -1;
             double most = l.Peak().Most;
             r.Level = most > 0 ? sum.Length / Step / most : 0;
             if (!l.IsSpeed)

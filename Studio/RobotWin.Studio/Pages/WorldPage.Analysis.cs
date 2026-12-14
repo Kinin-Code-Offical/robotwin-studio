@@ -73,8 +73,9 @@ namespace RobotWin.Studio.Pages
         }
 
         /// <summary>Opens the render window on a private copy of the world (later edits do not affect it).</summary>
+        /// <param name="duration">How long it renders (s); none: two seconds, or until the timeline's last clip is over.</param>
         /// <param name="live">[unified-timeline] The run's own recording: shown at once, while the render recomputes it.</param>
-        public RenderWindow? OpenRender(double duration = 2, bool autoStart = false, RobotTwin.CoreSim.Automation.InputJournal? inputs = null,
+        public RenderWindow? OpenRender(double? duration = null, bool autoStart = false, RobotTwin.CoreSim.Automation.InputJournal? inputs = null,
             RobotTwin.CoreSim.Analysis.AnalysisResult? live = null, double startAt = 0)
         {
             var world = World;
@@ -84,6 +85,7 @@ namespace RobotWin.Studio.Pages
                 return null;
             }
 
+            double length = duration ?? Math.Ceiling(2 * (world.Loads?.Where(l => !l.Off && l.When == null).Select(RenderWindow.LastOf).Append(2).Max() ?? 2)) / 2;
             string temp = Path.Combine(Path.GetTempPath(), "robotwin-render-" + Guid.NewGuid().ToString("N") + ".rwworld");
             WorldDocument copy;
             try
@@ -105,7 +107,7 @@ namespace RobotWin.Studio.Pages
             // The cables' pin positions go along too: the render lays, settles and pulls the same physical ropes as the live world.
             var geometry = new CapturedGeometry(copy, o => Scene.GeometryOf(world.Find(o.Id) ?? o), c => Scene.CableLength(world.Cables.FirstOrDefault(x => x.Id == c.Id) ?? c),
                 c => Scene.CablePinsOf(world.Cables.FirstOrDefault(x => x.Id == c.Id) ?? c));
-            var w = new RenderWindow(copy, geometry, duration, Scene.Library, Scene.MassOf) { Owner = Window.GetWindow(this), Inputs = inputs, StartAt = startAt, WorldPath = Shell.Workspace.Current.FilePath };
+            var w = new RenderWindow(copy, geometry, length, Scene.Library, Scene.MassOf) { Owner = Window.GetWindow(this), Inputs = inputs, StartAt = startAt, WorldPath = Shell.Workspace.Current.FilePath };
             w.Show();
             if (live != null) w.ShowLive(live);
             if (autoStart) w.ShowChoice();   // [r-yukleme] what to render is asked first, the recorded run playing behind

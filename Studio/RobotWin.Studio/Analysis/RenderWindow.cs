@@ -1088,6 +1088,21 @@ namespace RobotWin.Studio.Analysis
             Seek(0);
         }
 
+        /// <summary>[yuk-kayit] When a load given at a time is over, its repeats too (s).</summary>
+        internal static double LastOf(TimedLoad l) => l.Start + Math.Max(0, l.Times - 1) * l.Every + Math.Max(0, l.Duration);
+
+        /// <summary>[yuk-kayit] Draws one channel of the result alone in the charts; nothing before there is a result.</summary>
+        private void ShowChannel(string name)
+        {
+            if (_result?.Channels.Find(name) == null) return;
+            _filter.Text = string.Empty;
+            ShowTab("Grafikler");
+            _channels.SelectedItems.Clear();
+            if (_channels.Items.Cast<ListBoxItem>().FirstOrDefault(i => (string)i.Tag == name) is not { } item) return;
+            item.IsSelected = true;
+            _channels.ScrollIntoView(item);
+        }
+
         private void FillChannels()
         {
             _channels.Items.Clear();
@@ -1096,9 +1111,10 @@ namespace RobotWin.Studio.Analysis
             foreach (var c in _result.Channels.Channels)
             {
                 if (c.Name.StartsWith("pose/", StringComparison.Ordinal)) continue;
-                string label = c.Unit.Length > 0 ? $"{c.Label} [{c.Unit}]" : c.Label;
-                if (f.Length > 0 && (label + " " + c.Group).IndexOf(f, StringComparison.CurrentCultureIgnoreCase) < 0) continue;
-                _channels.Items.Add(new ListBoxItem { Content = label, Tag = c.Name, Foreground = Foreground, ToolTip = c.Group });
+                string label = Shell.Lang.T(c.Label) + (c.Unit.Length > 0 ? $" [{c.Unit}]" : string.Empty);
+                string group = string.Join("/", c.Group.Split('/').Select(g => Shell.Lang.T(g)));
+                if (f.Length > 0 && (label + " " + c.Label + " " + c.Group + " " + group).IndexOf(f, StringComparison.CurrentCultureIgnoreCase) < 0) continue;
+                _channels.Items.Add(new ListBoxItem { Content = label, Tag = c.Name, Foreground = Foreground, ToolTip = group });
             }
         }
 

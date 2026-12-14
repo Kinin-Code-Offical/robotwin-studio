@@ -149,6 +149,14 @@ namespace RobotWin.Studio.Analysis
             Head("Yükler");
             Row(Lang.T("Yerçekimi"), w.Environment.Gravity.ToString("0.##", CultureInfo.CurrentCulture) + " m/s²");
             if (w.Sdk.Wind.Speed > 0 || Math.Abs(w.Sdk.Wind.Vertical) > 0) Row(Lang.T("Rüzgâr"), w.Sdk.Wind.Speed.ToString("0.##", CultureInfo.CurrentCulture) + " m/s");
+            // [yuk-kayit] the timeline's clips and when they act; a click draws the clip's curve
+            foreach (var l in w.Loads?.Where(l => !l.Off).Take(40) ?? Enumerable.Empty<TimedLoad>())
+            {
+                string T(double t) => t.ToString("0.###", CultureInfo.CurrentCulture);
+                string when = l.When != null ? Lang.T("olayla") : l.AtOnce ? T(l.Start) + " s" : T(l.Start) + "–" + T(LastOf(l)) + " s", channel = "load/" + l.Id + "/value";
+                Row(Lang.T(RobotTwin.CoreSim.Analysis.Recording.WorldProbe.LoadName(w, l)), when, () => ShowChannel(channel));
+            }
+
             int drives = w.Objects.Count(o => o.Kind == WorldObjectKind.Component && (o.PartId ?? string.Empty).ToLowerInvariant() is var p && (p.Contains("servo") || p.Contains("motor") || p.Contains("stepper")));
             if (drives > 0) Row(Lang.T("Motor ve servo"), drives.ToString(CultureInfo.CurrentCulture));
             if (w.Sdk.Fields.Count > 0) Row(Lang.T("Kuvvet alanı"), w.Sdk.Fields.Count.ToString(CultureInfo.CurrentCulture));
