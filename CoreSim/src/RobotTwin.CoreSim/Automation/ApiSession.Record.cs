@@ -101,6 +101,9 @@ namespace RobotTwin.CoreSim.Automation
 
             video.Next = video.Start + (Math.Floor((time - video.Start) * video.Fps + 1e-9) + 1) / video.Fps;
             var reading = (JsonObject)RenderFrame((JsonObject)video.View.DeepClone());
+
+            // [ai-katman] a film's arrows keep one scale: the first picture's with a force in it, when none was given
+            if (!video.View.ContainsKey("arrow_scale") && reading["layers"]?["metres_per_newton"] is JsonValue scale && (double)scale > 0) video.View["arrow_scale"] = (double)scale;
             var rgb = Convert.FromBase64String((string)reading["data"]!);
             int w = video.Width, h = video.Height;
             var bgra = new byte[w * h * 4];

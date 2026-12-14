@@ -216,7 +216,7 @@ namespace RobotTwin.CoreSim.Automation
         public bool Text(Vec3 at, string text)
         {
             if (PixelOf(at) is not { } p || p.U < 0 || p.V < 0 || p.U >= _w || p.V >= _h) return false;
-            int s = Math.Max(1, (int)Math.Round(Unit * 1.3)), pad = s + 1, width = pad * 2 - s, height = 5 * s + 2 * pad, gap = (int)Math.Round(5 * Unit);
+            int s = Math.Max(1, (int)Math.Round(Unit * 1.3)), pad = s + 1, width = pad * 2 - s, height = 6 * s + 2 * pad, gap = (int)Math.Round(5 * Unit);
             foreach (char c in text) width += (Glyph(c)[0].Length + 1) * s;
             foreach (var (x0, y0) in new[] { ((int)p.U + gap, (int)p.V - height / 2), ((int)p.U - gap - width, (int)p.V - height / 2), ((int)p.U - width / 2, (int)p.V - gap - height), ((int)p.U - width / 2, (int)p.V + gap) })
             {
@@ -230,7 +230,7 @@ namespace RobotTwin.CoreSim.Automation
                 foreach (char c in text)
                 {
                     var rows = Glyph(c);
-                    for (int gy = 0; gy < 5; gy++)
+                    for (int gy = 0; gy < rows.Length; gy++)
                         for (int gx = 0; gx < rows[gy].Length; gx++)
                             if (rows[gy][gx] == '1')
                                 for (int dy = 0; dy < s; dy++)
@@ -260,7 +260,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             ['N'] = new[] { "1001", "1101", "1011", "1001", "1001" }, ['m'] = new[] { "00000", "11010", "10101", "10101", "10101" },
             ['M'] = new[] { "10001", "11011", "10101", "10001", "10001" }, ['k'] = new[] { "100", "101", "110", "110", "101" },
-            ['g'] = new[] { "0111", "1001", "0111", "0001", "1110" }, ['u'] = new[] { "0000", "1010", "1010", "1110", "1001" },
+            ['g'] = new[] { "0000", "0111", "1001", "1001", "0111", "0001", "0110" }, ['u'] = new[] { "0000", "1010", "1010", "1110", "1001" },
             ['°'] = new[] { "111", "101", "111", "000", "000" }, ['·'] = new[] { "0", "0", "1", "0", "0" },
             ['.'] = new[] { "0", "0", "0", "0", "1" }, [' '] = new[] { "0", "0", "0", "0", "0" }
         };

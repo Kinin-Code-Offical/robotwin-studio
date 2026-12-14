@@ -55,6 +55,14 @@ The API reads and writes files only inside --workdir (default: the current folde
                 return args.Length == 0 ? 1 : 0;
             }
 
+            // an option it has not got is said, not passed over: --workspace for --workdir wrote the files somewhere else
+            var known = System.Text.RegularExpressions.Regex.Matches(Usage, "--[a-z][a-z0-9-]*").Select(m => m.Value).Concat(new[] { "--help", "--fmu-sandbox", "--script-sandbox", "--low" }).Distinct().ToList();
+            if (args.FirstOrDefault(a => a.StartsWith("--", StringComparison.Ordinal) && !known.Contains(a)) is { } unknown)
+            {
+                Console.Error.WriteLine("Unknown option " + unknown + (ApiException.Closest(unknown, known) is { } near ? " — did you mean " + near + "?" : string.Empty) + " (--help lists them)");
+                return 2;
+            }
+
             // [per-gpu] the GPU as the app has it: Direct3D 11 compute on Windows (an analysis's airflow, its LiDAR and camera
             // rays), the CPU elsewhere or without a card; --compute picks, an API call's device overrides it
             if (OperatingSystem.IsWindows()) RobotTwin.CoreSim.Compute.GpuCompute.Provider = () => RobotWin.Studio.Render.GpuComputeDevice.TryCreate();

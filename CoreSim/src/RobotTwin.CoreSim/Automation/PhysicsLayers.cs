@@ -448,6 +448,13 @@ namespace RobotTwin.CoreSim.Automation
 
         // ------------------------------------------------------------------ the drawing
 
+        /// <summary>The largest of 1, 2 and 5 times a power of ten not over a length: an arrow's scale a person can say.</summary>
+        private static double Round(double x)
+        {
+            double ten = Math.Pow(10, Math.Floor(Math.Log10(x))), m = x / ten;
+            return (m >= 5 ? 5 : m >= 2 ? 2 : 1) * ten;
+        }
+
         /// <summary>
         /// Draws the layers over a picture and gives their numbers: each row with its pixel (<c>px</c>, of the picture as cut
         /// to <paramref name="corner"/>) and whether nothing is in front of it.
@@ -456,8 +463,8 @@ namespace RobotTwin.CoreSim.Automation
         {
             double unit = paint.Unit, metres = paint.MetresPerPixel(distance);
             double force = _marks.Select(m => m.Force.Length).DefaultIfEmpty(0).Max(), torque = _marks.Select(m => m.Torque.Length).DefaultIfEmpty(0).Max();
-            double perNewton = arrowScale ?? (force > 0 ? 0.24 * smaller * metres / force : 0);
-            double perNewtonMetre = torque > 0 ? 0.07 * smaller * metres / torque : 0;
+            double perNewton = arrowScale ?? (force > 0 ? Round(0.3 * smaller * metres / force) : 0);
+            double perNewtonMetre = torque > 0 ? Round(0.09 * smaller * metres / torque) : 0;
             var result = new JsonObject();
             foreach (string kind in _kinds) result[kind] = new JsonArray();
             foreach (var m in _marks)

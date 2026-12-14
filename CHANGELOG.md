@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The headless server says an option it has not got:** a mistyped one (`--workspace` for `--workdir`) was passed over without a word and the run went on without it; now it stops with the closest name.
 - **A fast rotor's shaft carries its gyroscopic moment:** a propeller or a flywheel turned with its frame moved right, but what its bearing held for it was in no reaction, so the strength analysis of a shaft, a weld behind it and a joint's breaking load had none of it. A disc at 1000 rad/s on a frame turning at 2 rad/s now reads I·ω·Ω = 0.5000 N·m.
 - **A pneumatic cylinder's push and a rope's press on its pulley are loads:** the strength analysis left out the gas's force on the rod and the barrel, the rope's force all round a pulley's rim, the difference of its pull on the two sides of a driven one, and a wet contact's suction.
 - **A picture of the whole scene holds the whole scene:** it was framed by the parts' middles, and the beam over a pendulum stuck out of it.
