@@ -612,7 +612,15 @@ namespace RobotTwin.CoreSim.Mechanics
                 for (int r = 0; r < rows; r++)
                     if (w.On[r]) w.Map[m++] = r;
                 for (int r = 0; r < rows; r++) w.Next[r] = w.On[r] ? 0 : w.Fix[r];
-                if (m == 0) return true;
+                if (m == 0)
+                {
+                    // [birakilan] all let go: none pulls, but one may close (a corner coming down beside a heavy block was taken for
+                    // free here, and went 16 mm into a wall before it was met again)
+                    int none = TakeBack(st, w, rows);
+                    if (none <= 0) return none == 0;
+                    continue;
+                }
+
                 for (int a = 0; a < m; a++)
                 {
                     int ra = w.Map[a];
@@ -641,8 +649,13 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
                 }
 
-                if (worst < 0 && !TakeBack(st, w, rows)) return true;
-                if (worst < 0) continue;
+                if (worst < 0)
+                {
+                    int back = TakeBack(st, w, rows);
+                    if (back <= 0) return back == 0;
+                    continue;
+                }
+
                 w.On[worst] = false;
                 w.Fix[worst] = 0;
                 if (rows <= n) continue;
@@ -653,14 +666,17 @@ namespace RobotTwin.CoreSim.Mechanics
             return false;
         }
 
-        /// <summary>The point let go that closes fastest with these impulses pushes again (each twice at most); whether there was one.</summary>
-        private static bool TakeBack(ContactStack st, PatchWork w, int rows)
+        /// <summary>
+        /// The point let go that closes fastest with these impulses pushes again: 1 when there was one, 0 when none closes, −1
+        /// when one that closes has been taken back twice already (the stack is solved another way).
+        /// </summary>
+        private static int TakeBack(ContactStack st, PatchWork w, int rows)
         {
             int n = st.N, s = w.S, fastest = -1;
             double most = 1e-9;
             for (int q = 0; q < n; q++)
             {
-                if (w.On[q] || st.Back[q] >= 2) continue;
+                if (w.On[q]) continue;
                 double closing = w.Rhs[q];
                 for (int j = 0; j < rows; j++) closing -= w.Full[q * s + j] * (w.Next[j] - w.Acc[j]);
                 if (closing <= most) continue;
@@ -668,11 +684,12 @@ namespace RobotTwin.CoreSim.Mechanics
                 fastest = q;
             }
 
-            if (fastest < 0) return false;
+            if (fastest < 0) return 0;
+            if (st.Back[fastest] >= 2) return most > 1e-6 ? -1 : 0;
             st.Back[fastest]++;
             w.On[fastest] = true;
             if (rows > n && !st.Slides[fastest]) w.On[n + 2 * fastest] = w.On[n + 2 * fastest + 1] = true;
-            return true;
+            return 1;
         }
 
         /// <summary>
