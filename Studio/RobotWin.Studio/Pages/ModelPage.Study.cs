@@ -754,7 +754,7 @@ namespace RobotWin.Studio.Pages
             if (!ownSolve) _study.Children.Add(Pcb.PcbForms.Caption(Lang.T($"Çözücü: {r.Iterations} yineleme, bağıl artık {r.Residual:0.#e0} · toplam yük {r.TotalLoad:0.###} N"), 2));
             if (double.IsNaN(r.MeshGci))
             {
-                if (!ownSolve) _study.Children.Add(Pcb.PcbForms.Caption(Lang.T("Ağ yakınsaması denetlenmedi (Ağ altındaki kutu)."), 2));
+                if (!ownSolve) _study.Children.Add(Pcb.PcbForms.Caption(Lang.T("Ağ yakınsaması denetlenmedi."), 2));
             }
             else
             {
@@ -768,7 +768,6 @@ namespace RobotWin.Studio.Pages
                 _study.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(("Referans konsol", Disp(rf.Fem)), ("Teori", Disp(rf.Theory)), ("Sapma", Lang.Percent(rf.Deviation * 100, "0.0"))));
             }
 
-            foreach (string a in r.Assumptions) _study.Children.Add(Pcb.PcbForms.Caption("• " + Lang.T(a), 2));
             foreach (string n in r.Notes.Skip(1)) _study.Children.Add(Pcb.PcbForms.Caption("• " + Lang.T(n), 2));
 
             // [validation] the solver's other reference cases, in the guide's validation chapter at its stress section

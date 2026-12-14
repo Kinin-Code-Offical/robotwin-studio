@@ -632,12 +632,12 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         private List<int> _unsnapped = new List<int>();
         private double _sound = SnapQuality;
 
-        /// <summary>[ag-kenar] What an element must keep: <see cref="SnapQuality"/>, or where the cells themselves are slender (a thin wall one cell deep) half of what their own elements have.</summary>
+        /// <summary>[ag-kenar] What an element must keep: <see cref="SnapQuality"/>, or where the cells themselves are hardly better (a thin wall one cell deep) half of what their own elements have.</summary>
         private double Sound()
         {
             double least = double.MaxValue;
             for (int e = 0; e < Elements.Count; e++) least = Math.Min(least, ScaledJacobian(e));
-            return Math.Min(SnapQuality, 0.5 * least);
+            return least > 1.2 * SnapQuality ? SnapQuality : 0.5 * least;
         }
 
         /// <summary>[ag-kenar] How many times the boundary is gone over.</summary>

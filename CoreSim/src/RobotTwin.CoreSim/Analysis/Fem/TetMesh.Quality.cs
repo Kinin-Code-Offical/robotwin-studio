@@ -60,12 +60,12 @@ namespace RobotTwin.CoreSim.Analysis.Fem
 
         /// <summary>The mesh's quality in a line (Turkish source text, translated where it is shown; numbers in the user's culture).</summary>
         public string Summary => Curved
-            ? $"Ağ kalitesi: en-boy oranı ortalama {MeanAspect:0.0}, en kötü {WorstAspect:0.0}; ölçekli Jacobian en az {WorstScaledJacobian:0.00}, eğri elemanlarda Jacobian oranı en az {WorstJacobianRatio:0.00}."
-            : $"Ağ kalitesi: en-boy oranı ortalama {MeanAspect:0.0}, en kötü {WorstAspect:0.0}; ölçekli Jacobian en az {WorstScaledJacobian:0.00}.";
+            ? $"Ağ kalitesi: en-boy oranı en çok {WorstAspect:0.0}, ölçekli Jacobian en az {WorstScaledJacobian:0.00}, Jacobian oranı en az {WorstJacobianRatio:0.00}."
+            : $"Ağ kalitesi: en-boy oranı en çok {WorstAspect:0.0}, ölçekli Jacobian en az {WorstScaledJacobian:0.00}.";
 
         /// <summary>A warning when some elements are poor, with where the worst one is (mm, the part's frame); null when none is.</summary>
         public string? Warning => Poor == 0 ? null :
-            $"{Poor} eleman (%{100.0 * Poor / Math.Max(1, Elements):0.#}) kötü biçimli (en-boy oranı 10'un üstünde, ölçekli Jacobian ya da eğri elemanın Jacobian oranı 0,1'in altında); en kötüsü ({WorstAt.X * 1000:0.#}; {WorstAt.Y * 1000:0.#}; {WorstAt.Z * 1000:0.#}) mm'de. Oradaki gerilme güvenilmez: eleman boyunu küçültün.";
+            $"{Poor} eleman kötü biçimli, en kötüsü ({WorstAt.X * 1000:0.#}; {WorstAt.Y * 1000:0.#}; {WorstAt.Z * 1000:0.#}) mm'de.";
     }
 
     public sealed partial class TetMesh

@@ -282,7 +282,7 @@ Adımın bıraktığı hata, hareket boyuna göre hızlandıkça büyür: sarkac
 | <!--v:fem.cantilever-root-->Konsol kök gerilmesi | 60,00 MPa | 60,06 MPa | +0,06 MPa | +0,11 % | ±5 % |
 | <!--v:fem.cantilever-quarter-->Konsolda σxx (L/4) | 45,00 MPa | 45,06 MPa | +0,06 MPa | +0,14 % | ±5 % |
 | <!--v:fem.beam-element-->Kiriş elemanı uç sehimi ve kök gerilmesi | 0,2000 mm / 60 MPa | aynı | — | 0 % | ±0,01 % / ±0,1 % |
-| <!--v:fem.kt-->Delikli plaka gerilme yığılması Kt (Peterson, sonlu genişlik), 0,8 / 0,83 / 1,2 mm hücre | 3,133 | 3,139 / 3,112 / 3,093 | +0,006 / −0,021 / −0,040 | +0,2 / −0,7 / −1,3 % | ±%3 |
+| <!--v:fem.kt-->Delikli plaka gerilme yığılması Kt (Peterson, sonlu genişlik), 0,8 / 0,83 / 1,2 mm hücre | 3,133 | 3,139 / 3,113 / 3,085 | +0,006 / −0,020 / −0,048 | +0,2 / −0,6 / −1,5 % | ±%3 |
 | <!--v:fem.regular-tet-->Ağ kalitesi, düzgün dörtyüzlü: en-boy oranı / ölçekli Jacobian | 1 / 1 | 1,000 / 1,000 | 0 | ≈0 % | ±10⁻⁹ |
 | <!--v:fem.round-meshes-->Yuvarlak ve delikli parçaların ağı (65 × 26 mm tekerlek, Ø40 mm küre, delikli plaka): kötü biçimli eleman; en düşük ölçekli Jacobian | 0 | 0 / 0 / 0; 0,21 / 0,10 / 0,16 | — | — | 0 eleman; > 0 (düzeltmeden önce 42 / 171 / 0 eleman, en düşük 0,05) |
 | <!--v:fem.relief-->Serbest ivmelenen çubuk (atalet dengesi), orta gerilme | 250,00 kPa | 250,00 kPa | 0 kPa | ≈0 % | ±10 % |
@@ -295,7 +295,7 @@ Adımın bıraktığı hata, hareket boyuna göre hızlandıkça büyür: sarkac
 | <!--v:mat.steel-kirchhoff-->Uçları 20 ve 600 °C çelik çubuğun ortası, k(T) EN 1993-1-2 (Kirchhoff dönüşümü) | 278,32 °C | 278,33 °C | +0,01 °C | +0,002 % | ±0,2 °C |
 | <!--v:mat.fit-e-->Ölçülmüş çekme eğrisinden elastisite modülü: Ramberg–Osgood eğrisi, 6061-T6'nın tipik değerleri (n = 17), malzeme editörünün uydurması | 68,9 GPa | 68,6 GPa | −0,3 GPa | −0,4 % | ±1 % |
 | <!--v:mat.fit-yield-->Aynı eğriden %0,2 ötelemeli akma dayanımı | 276,00 MPa | 275,95 MPa | −0,05 MPa | ≈0 % | ±2 % |
-| <!--v:fem.adaptive-kt-->Delikli plaka (çeyrek, 3 mm hücre) hata tahminiyle inceltilerek, 3 tur: Kt Peterson'a karşı; tahmini hata %4,97 → 0,69 → 0,27 | 3,133 | 1,841 → 3,040 → 3,151 | +0,018 | +0,6 % | ±3 % |
+| <!--v:fem.adaptive-kt-->Delikli plaka (çeyrek, 3 mm hücre) hata tahminiyle inceltilerek, 3 tur: Kt Peterson'a karşı; tahmini hata %4,97 → 0,69 → 0,27 | 3,133 | 1,841 → 3,017 → 3,151 | +0,018 | +0,6 % | ±3 % |
 | <!--v:fem.symmetry-->Desteğin üstünde ortasından bastırılan plaka: simetri düzlemli yarısı bütününe karşı, yükün altındaki çökme | −8,0124 µm | −8,0123 µm | +0,0001 µm | ≈0 % | ±0,5 % |
 | <!--v:fem.support-->10⁹ N/m³ destek üstünde 20 × 20 × 10 mm çelik blok, üstünde 1 MPa: üstünün oturması p/k + p·H/E | −1000,050 µm | −1000,050 µm | 0 µm | ≈0 % | ±1 % |
 | <!--v:fem.bolt-->12 × 12 mm kovana yapışık 4 × 4 mm çelik cıvata, 2 kN'a sıkılmış, uçları 1 kN ile ayrılmaya çekiliyor: cıvatanın çekişten payı, P·Ab/(Ab + Am) | 111,1 N | 111,1 N | 0 N | ≈0 % | ±5 % |
