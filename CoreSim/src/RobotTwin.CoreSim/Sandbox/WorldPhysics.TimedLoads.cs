@@ -1,0 +1,404 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using RobotTwin.CoreSim.Formats;
+using RobotTwin.CoreSim.Mechanics;
+
+namespace RobotTwin.CoreSim.Sandbox
+{
+    /// <summary>
+    /// [yuk-cizelgesi] The world's timed loads (<see cref="TimedLoad"/>): forces, torques, blows, speeds and accelerations put
+    /// on its parts at their times. A step gives the mean of the load's shape over it, so a blow of 0.2 ms and a push of 2 s
+    /// both give their whole impulse. A force at a place turns the part by where that place is now. A speed is held by the
+    /// solver itself (<see cref="SceneHold"/>), as exactly on a machine's link as on a loose box.
+    /// </summary>
+    public sealed partial class WorldPhysics
+    {
+        private const string TimedLoadSite = "zamanlı yük";
+
+        private sealed class RunningLoad
+        {
+            public TimedLoad Load = null!;
+            public Item? Item;
+            public bool On;
+            public double Since;                     // the start of the one that is on
+            public bool Told;                        // its start is in the log
+            public List<List<SceneBody>> Bodies = new List<List<SceneBody>>();   // what it acts on, by what is bolted together
+            public readonly List<SceneHold> Holds = new List<SceneHold>();
+            public double Path;                      // how far a held speed should have gone
+            public Vec3 Force, Torque, Point;        // in the last step
+            public double Level;                     // its mean over the last step, of its full value
+        }
+
+        private List<RunningLoad> _timedLoads = new List<RunningLoad>();
+
+        /// <summary>The timed loads of the world, as they run.</summary>
+        public IReadOnlyList<TimedLoad> TimedLoads => _timedLoads.Select(r => r.Load).ToList();
+
+        /// <summary>What a timed load does now: its force and torque (N, N·m, world axes, the step's mean), where, and how much of its value is on (−1 … 1); null when it is not on.</summary>
+        public (Vec3 Force, Vec3 Torque, Vec3 Point, double Level)? TimedLoadNow(string id)
+        {
+            foreach (var r in _timedLoads)
+                if (r.On && string.Equals(r.Load.Id, id, StringComparison.OrdinalIgnoreCase)) return (r.Force, r.Torque, r.Point, r.Level);
+            return null;
+        }
+
+        /// <summary>
+        /// Puts these loads in place of the ones that run: the document's after an edit while the world runs. A load that did not
+        /// change goes on as it was; a changed one is taken up where its new times have it now.
+        /// </summary>
+        public void SetTimedLoads(IEnumerable<TimedLoad>? loads)
+        {
+            var next = new List<RunningLoad>();
+            foreach (var l in loads ?? Enumerable.Empty<TimedLoad>())
+            {
+                if (l.Problem() != null) continue;
+                var old = _timedLoads.FirstOrDefault(r => r.Load.Same(l));
+                if (old != null)
+                {
+                    next.Add(old);
+                    _timedLoads.Remove(old);
+                }
+                else next.Add(new RunningLoad { Load = l.Clone(), Item = _items.TryGetValue(l.Target, out var it) ? it : null });
+            }
+
+            foreach (var gone in _timedLoads) Release(gone);
+            _timedLoads = next;
+            if (next.Count == 0) Scene.Applied.Clear();
+        }
+
+        private void StepTimedLoads()
+        {
+            Scene.Applied.Clear();
+            double t0 = Scene.Time, t1 = t0 + Step;
+            foreach (var r in _timedLoads)
+            {
+                var on = r.Item == null ? null : r.Load.On(t0, t1);
+                if (on is not { } since)
+                {
+                    if (r.On) Finish(r);
+                    continue;
+                }
+
+                if (!r.On || since != r.Since)
+                {
+                    Release(r);
+                    r.On = true;
+                    r.Since = since;
+                    r.Path = 0;
+                    r.Bodies = LoadedBodies(r.Item!, r.Load.Whole);
+                    TellStart(r);
+                }
+
+                r.Force = r.Torque = Vec3.Zero;
+                if (PoseOf(r.Item!.Object.Id) is not { } pose) continue;
+                r.Point = r.Load.Point is { } at ? pose.Position + pose.Orientation.Rotate(at) : MiddleOf(r.Bodies.SelectMany(g => g));
+                var vector = r.Load.Local ? pose.Orientation.Rotate(r.Load.Vector) : r.Load.Vector;
+                if (r.Load.IsSpeed) GiveSpeed(r, vector, t0 - since, t1 - since);
+                else Push(r, vector, t0 - since, t1 - since);
+                if (r.Level == 0 && !r.Load.IsSpeed) continue;
+                foreach (var group in r.Bodies)
+                    foreach (var b in group) Scene.Wake(b);
+            }
+        }
+
+        // ------------------------------------------------------------------ pushes
+
+        private void Push(RunningLoad r, Vec3 vector, double from, double to)
+        {
+            var l = r.Load;
+            bool blow = l.Kind is TimedLoadKind.Impulse or TimedLoadKind.Twist;
+            double mean;
+            if (!blow) mean = r.Level = l.ShapeSum(from, to) / Step;
+            else
+            {
+                double part = l.AtOnce ? 1 : l.ShapeSum(0, l.Duration) is var whole && whole > 0 ? l.ShapeSum(from, to) / whole : 0;   // of the blow, in this step
+                mean = part / Step;
+                r.Level = l.AtOnce ? 1 : l.ShapeSum(from, to) / Step;
+            }
+
+            var value = vector * mean;
+            if (value.LengthSquared == 0) return;
+            if (l.Turns)
+            {
+                // a twist is the part's own, whatever is joined to it: the joints carry it on
+                var own = SolidsOf(r.Item!).Where(b => !b.IsStatic).ToList();
+                double mass = own.Sum(b => Math.Max(0, b.Mass));
+                if (!(mass > 0)) return;
+                foreach (var b in own) Give(b, b.Position, Vec3.Zero, value * (b.Mass / mass), false);
+                r.Torque = value;
+                return;
+            }
+
+            // through the part's centre of mass, shared by its solids as their masses (the whole's, when it is on the whole)
+            var bodies = l.Whole ? r.Bodies.SelectMany(g => g).ToList() : SolidsOf(r.Item!).Where(b => !b.IsStatic).ToList();
+            double total = bodies.Sum(b => Math.Max(0, b.Mass));
+            if (!(total > 0)) return;
+            if (!l.Whole) r.Point = l.Point == null ? MiddleOf(bodies) : r.Point;
+            bool field = l.Kind == TimedLoadKind.Acceleration;
+            r.Force = field ? value * total : value;
+            if (field || l.Point == null || l.Whole)
+            {
+                foreach (var b in bodies) Give(b, b.Position, r.Force * (b.Mass / total), Vec3.Zero, true);
+                return;
+            }
+
+            if (Nearest(bodies, r.Point) is { } near) Give(near, r.Point, value, Vec3.Zero, false);
+        }
+
+        private void Give(SceneBody b, Vec3 point, Vec3 force, Vec3 torque, bool spread)
+        {
+            if (spread) b.AddForce(force);
+            else if (force.LengthSquared > 0) b.AddForceAtPoint(force, point);
+            if (torque.LengthSquared > 0) b.AddTorque(torque);
+            Scene.Applied.Add(new AppliedLoad(b, point, force, torque, spread));
+        }
+
+        /// <summary>The solid a place belongs to: the one whose box is nearest to it.</summary>
+        private static SceneBody? Nearest(List<SceneBody> bodies, Vec3 point)
+        {
+            if (bodies.Count == 1) return bodies[0];
+            SceneBody? best = null;
+            double least = double.PositiveInfinity;
+            foreach (var b in bodies)
+            {
+                var p = b.Orientation.InverseRotate(point - b.Position);
+                double d = p.Length;
+                if (b.EffectiveShape is { } shape)
+                {
+                    var (lo, hi) = AssemblyDrag.LocalBounds(shape);
+                    d = (p - new Vec3(Math.Max(lo.X, Math.Min(hi.X, p.X)), Math.Max(lo.Y, Math.Min(hi.Y, p.Y)), Math.Max(lo.Z, Math.Min(hi.Z, p.Z)))).Length;
+                }
+
+                if (!(d < least)) continue;
+                least = d;
+                best = b;
+            }
+
+            return best;
+        }
+
+        // ------------------------------------------------------------------ speeds
+
+        private void GiveSpeed(RunningLoad r, Vec3 vector, double from, double to)
+        {
+            var l = r.Load;
+            double size = vector.Length, full = 1, s0 = 1, s1 = 1;
+            if (!l.AtOnce)
+            {
+                double a = Math.Max(0, from), b = Math.Min(l.Duration, to), eps = Math.Min(1e-7, (b - a) / 4);
+                full = l.ShapeSum(a, b) / (b - a);
+                s0 = l.ShapeAt(a + eps);
+                s1 = l.ShapeAt(b - eps);
+            }
+
+            r.Level = full;
+            if (r.Item!.Body is { IsStatic: true, IsKinematic: true } moved)
+            {
+                // a kinematic part goes as it is told, whatever it meets
+                var along = size > 0 ? vector / size : Vec3.Zero;
+                if (l.Kind == TimedLoadKind.Spin) moved.AngularVelocity = vector * full;
+                else moved.Velocity = l.AtOnce ? vector : moved.Velocity - along * moved.Velocity.Dot(along) + vector * full;
+                return;
+            }
+
+            if (r.Holds.Count == 0) MakeHolds(r, vector);
+            bool one = !l.AtOnce && size > 0, throws = l.AtOnce && l.Whole && l.Kind == TimedLoadKind.Spin;
+            Vec3 middle = Vec3.Zero, drift = Vec3.Zero;
+            if (throws)
+            {
+                // the whole turned about its own centre of mass, which goes on as it went
+                var all = r.Bodies.SelectMany(g => g).ToList();
+                double mass = all.Sum(b => b.Mass);
+                middle = MiddleOf(all);
+                foreach (var b in all) drift += b.Velocity * (b.Mass / mass);
+            }
+
+            for (int i = 0; i < r.Holds.Count; i++)
+            {
+                var h = r.Holds[i];
+                if (!one)
+                {
+                    h.SpeedFrom = h.SpeedTo = (throws && !h.Angular ? drift + vector.Cross(h.WorldPoint - middle) : vector).Dot(h.Direction);
+                    continue;
+                }
+
+                // straight over the step, with the shape's own way gone in it, and what the steps before left of the way
+                // caught up; at its limit it gives up what it could not do
+                h.Direction = vector / size;
+                if (i == 0 && h.Saturated) r.Path = h.Travel;
+                double more = size * (full - (s0 + s1) / 2) + (h.Saturated ? 0 : (r.Path - h.Travel) * 0.2 / Step);
+                h.SpeedFrom = size * s0 + more;
+                h.SpeedTo = size * s1 + more;
+            }
+
+            if (one) r.Path += size * full * Step;
+        }
+
+        private void MakeHolds(RunningLoad r, Vec3 vector)
+        {
+            var l = r.Load;
+            bool turns = l.Kind == TimedLoadKind.Spin;
+            var axes = l.AtOnce || vector.LengthSquared == 0 ? new[] { Vec3.UnitX, Vec3.UnitY, Vec3.UnitZ } : new[] { vector };
+            // a turning held for a while is the part's own: what is joined to it follows through its joints
+            var groups = turns && !l.AtOnce ? r.Bodies.Where(g => g.Contains(r.Item!.Body)).ToList() : r.Bodies;
+            double total = groups.Sum(g => g.Sum(b => b.Mass));
+            foreach (var g in groups)
+            {
+                var b = g.Contains(r.Item!.Body) ? r.Item.Body : g[0];
+                var local = b.Orientation.InverseRotate(MiddleOf(g) - b.Position);
+                double? share = l.Limit is { } limit && total > 0 ? limit * g.Sum(x => x.Mass) / total : (double?)null;
+                foreach (var axis in axes)
+                {
+                    if (turns) Add(new SceneHold(b, axis, true) { Limit = share });
+                    if (!turns || (l.AtOnce && l.Whole)) Add(new SceneHold(b, axis, false) { Local = local, Limit = turns ? null : share });
+                }
+            }
+
+            void Add(SceneHold h)
+            {
+                r.Holds.Add(h);
+                Scene.Holds.Add(h);
+            }
+        }
+
+        // ------------------------------------------------------------------ what it acts on
+
+        /// <summary>
+        /// The moving solids a load acts on, those bolted together in one list: the part with what is fixed to it, and with
+        /// everything joined to it when the load is on the whole.
+        /// </summary>
+        private List<List<SceneBody>> LoadedBodies(Item it, bool whole)
+        {
+            var seen = new HashSet<SceneBody>();
+            var groups = new List<List<SceneBody>>();
+            var next = new Queue<SceneBody>(SolidsOf(it).Where(b => !b.IsStatic));
+            var by = new Dictionary<SceneBody, List<SceneJoint>>();
+            foreach (var j in Scene.Joints)
+            {
+                if (!j.Enabled || j.Broken || j.ParentBody == null) continue;
+                foreach (var b in new[] { j.ChildBody, j.ParentBody })
+                {
+                    if (!by.TryGetValue(b, out var list)) by[b] = list = new List<SceneJoint>();
+                    list.Add(j);
+                }
+            }
+
+            while (next.Count > 0)
+            {
+                var first = next.Dequeue();
+                if (first.IsStatic || !seen.Add(first)) continue;
+                var group = new List<SceneBody> { first };
+                for (int i = 0; i < group.Count; i++)
+                {
+                    if (!by.TryGetValue(group[i], out var joints)) continue;
+                    foreach (var j in joints)
+                    {
+                        var other = ReferenceEquals(j.ChildBody, group[i]) ? j.ParentBody! : j.ChildBody;
+                        if (other.IsStatic) continue;
+                        if (j.Kind == JointKind.Fixed)
+                        {
+                            if (seen.Add(other)) group.Add(other);
+                        }
+                        else if (whole) next.Enqueue(other);
+                    }
+                }
+
+                groups.Add(group);
+            }
+
+            return groups;
+        }
+
+        private static Vec3 MiddleOf(IEnumerable<SceneBody> bodies)
+        {
+            double m = 0;
+            var sum = Vec3.Zero;
+            foreach (var b in bodies)
+            {
+                sum += b.Position * b.Mass;
+                m += b.Mass;
+            }
+
+            return m > 0 ? sum / m : Vec3.Zero;
+        }
+
+        // ------------------------------------------------------------------ after the bodies' step
+
+        /// <summary>The held speeds' forces after the step, and their work and momentum in the books.</summary>
+        private void BookTimedLoads()
+        {
+            if (Scene.Holds.Count == 0) return;
+            foreach (var r in _timedLoads)
+            {
+                if (r.Holds.Count == 0) continue;
+                r.Force = r.Torque = Vec3.Zero;
+                foreach (var h in r.Holds)
+                {
+                    var push = h.Direction * h.Force;
+                    if (h.Angular) r.Torque += push;
+                    else r.Force += push;
+                    _momentumSites.TryGetValue(TimedLoadSite, out var s);
+                    _momentumSites[TimedLoadSite] = h.Angular ? (s.Linear, s.Angular + push * Step) : (s.Linear + push * Step, s.Angular + h.WorldPoint.Cross(push * Step));
+                    Energy.Book(EnergyAccount.Room, EnergyAccount.Mechanical, h.TakeWork(), TimedLoadSite);
+                }
+            }
+        }
+
+        private void Finish(RunningLoad r)
+        {
+            Release(r);
+            if (r.Load.AtOnce) return;
+            if (r.Load.IsSpeed && r.Item?.Body is { IsStatic: true, IsKinematic: true } moved)
+            {
+                if (r.Load.Kind == TimedLoadKind.Spin) moved.AngularVelocity = Vec3.Zero;
+                else moved.Velocity = Vec3.Zero;
+            }
+
+            if (Scene.Time + Step >= r.Load.End) Tell(r, EventCodes.LoadEnded, "bitti", "ended");
+        }
+
+        private void Release(RunningLoad r)
+        {
+            foreach (var h in r.Holds) Scene.Holds.Remove(h);
+            r.Holds.Clear();
+            r.On = false;
+            r.Force = r.Torque = Vec3.Zero;
+            r.Level = 0;
+        }
+
+        // ------------------------------------------------------------------ the log
+
+        private void TellStart(RunningLoad r)
+        {
+            if (r.Told) return;   // one that comes again and again is told once
+            r.Told = true;
+            if (r.Load.AtOnce) Tell(r, EventCodes.LoadGiven, "verildi", "given");
+            else Tell(r, EventCodes.LoadStarted, "başladı", "started");
+        }
+
+        private void Tell(RunningLoad r, string code, string turkish, string english)
+        {
+            var l = r.Load;
+            var (tr, en) = NameOf(l.Kind);
+            string unit = TimedLoad.UnitOf(l.Kind), name = r.Item!.Object.Name;
+            double value = l.Vector.Length;
+            Scene.Report(new PhysicsEvent(Scene.Time, r.Item.Object.Id, PhysicsEventKind.Information, code,
+                $"{name}: {value.ToString("0.###", TextCulture.Turkish)} {unit} {tr} {turkish}",
+                $"{name}: {en} of {value.ToString("0.###", CultureInfo.InvariantCulture)} {unit} {english}", value, false));
+        }
+
+        /// <summary>A kind's name in Turkish and English, as the log writes it.</summary>
+        public static (string Turkish, string English) NameOf(TimedLoadKind kind) => kind switch
+        {
+            TimedLoadKind.Force => ("kuvvet", "force"),
+            TimedLoadKind.Torque => ("tork", "torque"),
+            TimedLoadKind.Impulse => ("darbe", "blow"),
+            TimedLoadKind.Twist => ("döndürme darbesi", "turning blow"),
+            TimedLoadKind.Velocity => ("hız", "speed"),
+            TimedLoadKind.Spin => ("dönme hızı", "turning speed"),
+            _ => ("ivme", "acceleration")
+        };
+    }
+}

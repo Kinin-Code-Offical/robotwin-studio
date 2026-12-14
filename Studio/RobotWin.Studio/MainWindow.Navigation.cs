@@ -519,6 +519,18 @@ namespace RobotWin.Studio
             if (fault == "tabs" && App.SnapshotPath != null) RunTabsCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [tabs]
             if (fault == "part-tabs" && App.SnapshotPath != null) RunPartTabsCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [parca-sekme]
             if (fault == "template-split" && App.SnapshotPath != null) File.WriteAllText(Path.ChangeExtension(App.SnapshotPath, ".txt"), TemplateProject.Check());   // [montaj-ortami]
+            if (fault == "timeline" && App.SnapshotPath != null)   // [yuk-cizelgesi]
+            {
+                string log = Path.ChangeExtension(App.SnapshotPath, ".txt");
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    NewWorld(WorldPage.TimelineSample());
+                    _world.PrepareSavedWorldSnapshot(null, null);
+                    UpdateLayout();
+                    File.WriteAllText(log, _world.CheckLoads());
+                }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            }
+
             if (fault == "keys" && App.SnapshotPath != null) RunKeysCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [keys]
             if (fault == "upgrade" && App.SnapshotPath != null) RunUpgradeCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [proje-donusturme]
             if (fault == "debug-e2e-circuit" && App.SnapshotPath != null) RunCircuitDebugCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));

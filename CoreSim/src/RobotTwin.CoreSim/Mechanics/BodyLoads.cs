@@ -8,7 +8,10 @@ namespace RobotTwin.CoreSim.Mechanics
     {
         Contact,
         Joint,
-        Rope
+        Rope,
+
+        /// <summary>[yuk-cizelgesi] A timed load: a push, a twist or a hold from outside.</summary>
+        Applied
     }
 
     /// <summary>[ai-katman] One load on a body: a force at a point and a torque beside it (world frame, N and N·m).</summary>
@@ -46,7 +49,7 @@ namespace RobotTwin.CoreSim.Mechanics
     }
 
     /// <summary>
-    /// [ai-katman] Every contact, joint, weld and rope on a body with its force: one list for the strength analysis, for the
+    /// [ai-katman] Every contact, joint, weld, rope and timed load on a body with its force: one list for the strength analysis, for the
     /// forces drawn on a picture and for their numbers. With its weight, and what the air, a liquid or a magnet does to it,
     /// they make up its mass times its acceleration.
     /// </summary>
@@ -88,6 +91,12 @@ namespace RobotTwin.CoreSim.Mechanics
 
             foreach (var r in scene.Tethers)
                 if (r.Enabled && r.Tension > 0) OfRope(r, body, into);
+
+            foreach (var a in scene.Applied)
+                if (ReferenceEquals(a.Body, body)) into.Add(new BodyLoad(LoadSource.Applied, a.Point, a.Force, a.Torque, null));
+            foreach (var o in scene.Holds)
+                if (o.Enabled && o.Force != 0 && ReferenceEquals(o.Body, body))
+                    into.Add(new BodyLoad(LoadSource.Applied, o.WorldPoint, o.Angular ? Vec3.Zero : o.Direction * o.Force, o.Angular ? o.Direction * o.Force : Vec3.Zero, null));
         }
 
         /// <summary>The pull at a rope's end towards where its way goes from there, and its press on each part it runs round.</summary>

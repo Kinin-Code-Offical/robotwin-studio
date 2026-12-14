@@ -230,6 +230,7 @@ namespace RobotTwin.CoreSim.Sandbox
         internal static readonly PhysicsOperator Lids = Def("lids", "buhar basıncı", OperatorKind.Physics, "A closed vessel's gas pressure on its lid.");
         internal static readonly PhysicsOperator Chutes = Def("chutes", "paraşüt", OperatorKind.Physics, "Recovery parachutes' drag.");
         internal static readonly PhysicsOperator ConstantForces = Def("constant-forces", "sabit kuvvet", OperatorKind.Physics, "Constant pushes and twists.");
+        internal static readonly PhysicsOperator TimedLoads = Def("timed-loads", "zamanlı yükler", OperatorKind.Physics, "The timeline's forces, torques, blows, speeds and accelerations at their times.");
         internal static readonly PhysicsOperator Magnets = Def("magnets", "mıknatıs", OperatorKind.Physics, "Permanent magnets' pull on the steel in front of their faces.");
         internal static readonly PhysicsOperator MagnetPairs = Def("magnet-pairs", "mıknatıs çiftleri", OperatorKind.Physics, "Magnets' push and pull on each other by their poles.");
         internal static readonly PhysicsOperator Coils = Def("coils", "bobin", OperatorKind.Physics, "Electromagnets' and solenoids' pull with their current.");
@@ -321,6 +322,7 @@ namespace RobotTwin.CoreSim.Sandbox
             Lids.Is(Body | StateField.Temperature | StateField.Gas, StateField.None, StateField.Force, EnergyPort.Translation | EnergyPort.Flow);
             Chutes.Is(Body, StateField.None, StateField.Force, EnergyPort.Translation | EnergyPort.Flow);
             ConstantForces.Is(Body, StateField.None, StateField.Force, Motion);
+            TimedLoads.Is(Body, StateField.None, StateField.Force, Motion);
             Magnets.Is(Body, StateField.None, StateField.Force, Motion | EnergyPort.Magnetic);
             MagnetPairs.Is(Body, StateField.None, StateField.Force, Motion | EnergyPort.Magnetic);
             Coils.Is(Body | StateField.Circuit, StateField.None, StateField.Force, Motion | EnergyPort.Magnetic | EnergyPort.Electrical);
@@ -364,6 +366,7 @@ namespace RobotTwin.CoreSim.Sandbox
             Lids.Books("buhar basıncı");
             Chutes.Books("paraşüt");
             ConstantForces.Books("sabit kuvvet");
+            TimedLoads.Books("zamanlı yük");
             Coils.Books("bobin");
             Induction.Books("indüksiyon", "girdap akımı");
             Liquids.Books("sıvı kaynağı");

@@ -93,6 +93,7 @@ namespace RobotWin.Studio.World
             Children.Add(_effects);
             InitTechnical();   // [technical] the selection's label (World/WorldScene.Technical.cs)
             InitMeasure();   // [montaj-ortami] the ruler's marks and card (World/WorldScene.Measure.cs)
+            InitLoadMarks();   // [yuk-cizelgesi] World/WorldScene.Loads.cs
             InitJointMarks();   // [ui-montaj-baglanti] the assembly's joints, freedoms and clashes (World/WorldScene.JointMarks.cs)
             InitMiniBar();   // [men-mini] the toolbar under it (World/WorldScene.MiniBar.cs)
             LoadBrushes();   // [fir-ortak] the brushes as they were left (World/WorldScene.Brushes.cs)
@@ -1651,6 +1652,7 @@ namespace RobotWin.Studio.World
             GpuFrame();   // [render] our GPU renderer draws what the frame built (World/WorldScene.Gpu.cs)
             PlaceTechLabel();   // [technical] the label follows the camera
             PlaceJointMarks();   // [ui-montaj-baglanti] and the joints' marks
+            PlaceLoadMarks();   // [yuk-cizelgesi] and what the timeline puts on the parts
             PlaceMeasure();   // [montaj-ortami] and the ruler's
             if (e is RenderingEventArgs shown) PanTraceFrame(shown.RenderingTime);   // [kamera-akis] the bench's evenness
         }

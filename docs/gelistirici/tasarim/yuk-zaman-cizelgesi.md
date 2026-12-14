@@ -1,0 +1,75 @@
+# Yük olayları ve zaman çizelgesi
+
+Bir dünyada fizik denemesi yapmak için bir cisme **belirli bir anda, belirli bir süre** kuvvet, tork, darbe, hız ya da dönme
+verilebilmeli; bunlar alt panelde bir zaman çizelgesinde görülüp taşınabilmeli. Bugün yalnız süresiz sabit kuvvet var ve parçanın
+ağırlık merkezine etki ediyor.
+
+## Veri: yük olayı
+
+Arayüz, API, dosya ve motor aynı yapıyı kullanır (`Sandbox/TimedLoad.cs`, dünyada `Loads`). Dosyada her değer SI.
+
+| Alan | Anlamı |
+| --- | --- |
+| `Target` | etki ettiği nesne |
+| `Kind` | `force` N · `torque` N·m · `impulse` N·s · `twist` N·m·s · `velocity` m/s · `spin` rad/s · `acceleration` m/s² |
+| `X, Y, Z`, `Local` | vektör, dünyanın ya da parçanın eksenlerinde |
+| `At` | etki noktası (parçanın çerçevesinde, m); boş: ağırlık merkezi |
+| `Start`, `Duration` | başlangıç ve süre (s) |
+| `Rise`, `Fall` | yumuşak giriş ve çıkış (s) |
+| `Shape`, `Frequency` | sabit, yarım sinüs, sinüs, kare, üçgen; sıklığı (Hz) |
+| `Repeat`, `Every` | kaç kez, kaç saniyede bir |
+| `Limit` | hız ve dönme tutulurken en çok kuvvet (N) ya da tork (N·m); boş: ne gerekirse |
+| `Whole` | eklemlerle bağlı bütün montaja (aracı fırlatmak gibi) |
+| `Off` | kapalı |
+
+Süresi sıfır olan hız ve dönme, o anda **verilir** (fırlatma, dönerek başlama); süresi olan hız ve dönme o aralıkta **tutulur**.
+Süresi sıfır olan darbe tek adımda verilir.
+
+## Fizik
+
+* Bir adımda uygulanan değer, biçimin o adımdaki **ortalamasıdır** (kırılma noktalarında bölünmüş integral). 0,2 ms süren bir darbe
+  de 2 s süren bir itme de N·s olarak tamı tamına verilir.
+* Noktaya etki eden kuvvetin torku parçanın o anki duruşuyla hesaplanır; nokta parçayla gider.
+* Tutulan hız yalnız vektörün yönünde tutulur: x yönünde 1 m/s ile itilen kutu yine düşer. Sıfır vektör parçayı durdurur. Tutmayı çözücü
+  eklemler ve temaslarla birlikte çözer (`SceneHold`), bir makinenin kolunda da boştaki kutudaki kadar kesindir; yol hatası geri alınır,
+  `Limit` varsa kuvvet onda kalır.
+* Etkin yük uyuyan parçayı uyandırır. İşi enerji defterinde "zamanlı yük" satırındadır (oda → mekanik).
+* Başlayınca ve bitince olay günlüğüne yazılır.
+
+## Ekran
+
+Dünya sayfasının alt panelinde **Zaman çizelgesi** sekmesi.
+
+* **Üst şerit:** solda zaman sayacı, yanında yük türlerinin simgeleri (tıkla: seçili nesneye ekle; sürükle: ize ya da cisme bırak), böl,
+  mıknatıs (yapışma), sığdır. Altında zaman cetveli; üstünde koşunun anı ve tıklanan yere giden imleç.
+* **Sol başlıklar:** her nesne bir iz; adı, aç/kapat gözü. Aynı anda birden çok yük taşıyan nesnenin izi alt alta şeritlere açılır.
+* **Klipler:** türünün düz rengiyle; içinde biçimin eğrisi ve değeri ("12 N"). Anlık yük ince bir işarettir.
+* **Fare:** klibi sürükle → zamanı; başka ize bırak → o nesneye; 3B görünümdeki bir cismin üstüne bırak → o cisme. Kenarından çek →
+  süresi. Üst köşelerindeki tutamak → yumuşak giriş ve çıkış. Çift tık → değerini yaz. Boş yere sağ tık → yük ekle; klibe sağ
+  tık → çoğalt, böl, biçim, kapat, sil. Sahne ağacından bir nesneyi çizelgeye bırakmak ona iz açar.
+* **Yakınlaştırma:** Ctrl+tekerlek imleçte, altta iki ucundan çekilen görünüm çubuğu; Shift+tekerlek kaydırır.
+* **Yapışma:** imlece, kliplerin uçlarına ve cetvelin çizgilerine; Alt basılıyken yapışmaz.
+* **Klavye:** Delete, Ctrl+C/V/D, S (böl), ok tuşları (bir cetvel adımı).
+* **Özellikler paneli:** seçili klibin bütün alanları yazılarak girilir; nokta 3B görünümde yüzeye tıklanarak seçilebilir.
+* **3B görünüm:** etkin yük bir ok ya da dönme yayıdır, yanında değeri; seçili klip etkin değilken soluk durur.
+* Her değişiklik geri alınır. Koşu sürerken eklenen ya da değiştirilen yük hemen geçerlidir.
+
+## API
+
+`load.add`, `load.list`, `load.set`, `load.remove`; `render.frame` `layers` `forces` yükü `source: load` olarak gösterir. `load.add`
+`start` verilmezse o andan başlar.
+
+## Ölçütler
+
+1. 1 kg kutuya 2 N·s: 2 m/s, %0,1 içinde.
+2. 2 kg kutuya 0,5 s boyunca 10 N ve aynı darbe 0,25 ms'ye sıkıştırılmış: ikisinde de 2,5 m/s.
+3. Çubuğun ucuna dik darbe: Δv = J/m, Δω = I⁻¹·(r × J).
+4. 12 m/s, 30° ile fırlatma: menzil v²·sin 2θ/g.
+5. 2 kg parçada 1,5 m/s² yamuk hız: yerinden 0,1 mm içinde, kuvvet 3 N.
+6. Yükün işi defterde; hesaba katılmayan pay %0,1'in altında.
+7. Aynı tohum aynı sonucu verir; koşarken eklenen yük kayıttan tekrar koşulunca da.
+
+## Sonraki aşama
+
+Olayla tetiklenen yükler (temas, pin, sensör), tablo ve ifade biçimleri, çalışırken fareyle tutup çekme ve o itişin çizelgeye klip
+olarak düşmesi, ortam izleri (rüzgâr, yerçekimi), eklem yükleri.

@@ -21,6 +21,9 @@ namespace RobotTwin.CoreSim.Sandbox
         public List<WorldMate> Mates { get; set; } = new List<WorldMate>();
         public List<WorldCoupling> Couplings { get; set; } = new List<WorldCoupling>();
 
+        /// <summary>[yuk-cizelgesi] What the timeline puts on its parts.</summary>
+        public List<TimedLoad> Loads { get; set; } = new List<TimedLoad>();
+
         public bool IsEmpty => Objects.Count == 0;
 
         private static T Copy<T>(T value) => JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(value, RobotWinFormats.Json), RobotWinFormats.Json)!;
@@ -53,6 +56,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var jointIds = new HashSet<string>(joints.Select(j => j.Id), StringComparer.OrdinalIgnoreCase);
             if (world.Couplings != null)
                 f.Couplings.AddRange(world.Couplings.Where(c => jointIds.Contains(c.JointA) && jointIds.Contains(c.JointB)).Select(Copy));
+            if (world.Loads != null) f.Loads.AddRange(world.Loads.Where(l => set.Contains(l.Target)).Select(l => l.Clone()));
             return f;
         }
 
@@ -158,6 +162,14 @@ namespace RobotTwin.CoreSim.Sandbox
                     c.JointB = jointIds[src.JointB];
                     world.Couplings.Add(c);
                 }
+            }
+
+            foreach (var src in Loads)
+            {
+                var l = src.Clone();
+                l.Id = world.NextId("L");
+                l.Target = ids[src.Target];
+                (world.Loads ??= new List<TimedLoad>()).Add(l);
             }
 
             var mounted = new HashSet<string>(Joints.Where(j => !string.IsNullOrEmpty(j.ObjectB)).Select(j => ids[j.ObjectA]), StringComparer.OrdinalIgnoreCase);

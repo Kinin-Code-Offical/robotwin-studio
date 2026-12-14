@@ -49,6 +49,9 @@ namespace RobotTwin.CoreSim
         public const string VesselBurst = "vessel_burst";
         public const string SwitchClosed = "switch_closed";
         public const string SwitchOpened = "switch_opened";
+        public const string LoadStarted = "load_started";
+        public const string LoadEnded = "load_ended";
+        public const string LoadGiven = "load_given";
         public const string ParachuteDeployed = "parachute_deployed";
         public const string ParachuteOpen = "parachute_open";
         public const string LiquidBoiling = "liquid_boiling";
@@ -252,6 +255,9 @@ namespace RobotTwin.CoreSim
             [VesselBurst] = "A pressure vessel's wall gave way; the value is the gauge pressure in Pa.",
             [SwitchClosed] = "A timed switch (a launcher's valve, an igniter's switch) closed.",
             [SwitchOpened] = "A timed switch opened.",
+            [LoadStarted] = "A timed load began; the value is its size in its own unit.",
+            [LoadEnded] = "A timed load ended (its last repeat); the value is its size in its own unit.",
+            [LoadGiven] = "A blow or a speed was given at once; the value is its size in its own unit.",
             [ParachuteDeployed] = "A parachute was deployed.",
             [ParachuteOpen] = "A parachute opened fully; the value is the opening shock in N.",
             [LiquidBoiling] = "A liquid started to boil; the value is its temperature in °C.",

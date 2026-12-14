@@ -6322,6 +6322,22 @@ asamalar:
     kim: Ana oturum
     durum: yapilacak
     not: 'Uygulamada çarpışma şekilleri görünümü ve sapma ölçüsü, bağlı parçalar için gömülme denetimi var.'
+  - id: yuk-cizelgesi
+    baslik: 'Zamanlı yükler ve zaman çizelgesi'
+    ayrinti: 'Bir cisme istenen anda, istenen süre kuvvet, tork, darbe, hız, dönme ya da ivme; alt panelde nesne başına bir iz, klipler sürüklenir, uzatılır, bölünür, başka cisme taşınır. Aynı yükler APIde ve dünya dosyasında.'
+    alan: Simülasyon
+    oncelik: P1
+    kim: Ana oturum
+    durum: kismen
+    tarih: 2026-12-14
+    not: 'docs/gelistirici/tasarim/yuk-zaman-cizelgesi.md; ölçütler TimedLoadsTests ve ApiLoadsTests, farenin yaptıkları --fault timeline ile denetlenir. Kalan: kayıt ve render kanallarında yükler.'
+  - id: yuk-tetik
+    baslik: 'Olayla başlayan yükler ve fareyle tutup çekme'
+    ayrinti: 'Temas, pin ya da sensörle başlayan yükler; tablo ve ifade biçimleri; simülasyon çalışırken parçayı tutup çekme, dürtme ve fırlatma, yapılan itişin çizelgeye klip olarak düşmesi; rüzgâr ve yerçekimi izleri; eklem yükleri.'
+    alan: Simülasyon
+    oncelik: P1
+    kim: Ana oturum
+    durum: yapilacak
   - id: canli-kirilma
     baslik: 'Canlı dünyada kırılan parça'
     ayrinti: 'Dayanımını aşan katı bir parça en zorlanan kesitinden ayrılır; parçaların ağı, kütlesi, ataleti ve çarpışma şekli kesilen geometriden gelir, momentum korunur, kırılma enerjisi defterden düşer. Mekanizmaya özel kural yoktur.'

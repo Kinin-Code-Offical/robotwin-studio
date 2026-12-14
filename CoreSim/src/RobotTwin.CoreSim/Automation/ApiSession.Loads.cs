@@ -1,0 +1,140 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Nodes;
+using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Sandbox;
+
+namespace RobotTwin.CoreSim.Automation
+{
+    /// <summary>
+    /// [yuk-cizelgesi] The timed loads through the API: forces, torques, blows, speeds and accelerations on the world's parts at
+    /// their times, the same ones the editor's timeline holds and the world file keeps. One added while the world runs acts from
+    /// then on; without a start it starts now.
+    /// </summary>
+    public sealed partial class ApiSession
+    {
+        private static readonly (string Name, TimedLoadKind Kind)[] LoadKinds =
+        {
+            ("force", TimedLoadKind.Force), ("torque", TimedLoadKind.Torque), ("impulse", TimedLoadKind.Impulse), ("angular_impulse", TimedLoadKind.Twist),
+            ("velocity", TimedLoadKind.Velocity), ("angular_velocity", TimedLoadKind.Spin), ("acceleration", TimedLoadKind.Acceleration)
+        };
+
+        private static readonly (string Name, TimedLoadShape Shape)[] LoadShapes =
+        {
+            ("constant", TimedLoadShape.Constant), ("half_sine", TimedLoadShape.HalfSine), ("sine", TimedLoadShape.Sine), ("square", TimedLoadShape.Square),
+            ("triangle", TimedLoadShape.Triangle)
+        };
+
+        private static readonly string[] LoadFields =
+        {
+            "id", "target", "kind", "vector", "frame", "at", "start", "duration", "rise", "fall", "shape", "frequency_hz", "repeat", "every", "limit", "whole", "enabled", "name"
+        };
+
+        private void AddLoadMethods()
+        {
+            const string fields = "vector?[x,y,z], frame?: world|part=world, at?[x,y,z] m in the part's frame (force, impulse; none: its centre of mass), start? s (add: now), "
+                + "duration? s, rise? s, fall? s, shape?: constant|half_sine|sine|square|triangle, frequency_hz?, repeat?, every? s, limit? (N or N·m: the most a held speed pushes), whole?: bool (everything joined to the part), enabled?=true, name?";
+            Add("load.list", "→ [load: the fields of load.add, unit, now?{level, force, torque, point}] — the world's timed loads", p =>
+            {
+                var w = WorldOnly("load.list");
+                return new JsonArray((w.World.Loads ?? new List<TimedLoad>()).Select(l => LoadJson(w, l)).ToArray());
+            });
+            Add("load.add", "{target, kind: force (N)|torque (N·m)|impulse (N·s)|angular_impulse (N·m·s)|velocity (m/s)|angular_velocity (rad/s)|acceleration (m/s²), " + fields
+                + "} → load — puts it on the part at its time; a velocity without a duration is given at once, with one it is held along its direction", p =>
+            {
+                var w = WorldOnly("load.add");
+                ApiException.OnlyFields(p!, "load.add", LoadFields.Where(f => f != "id").ToArray());
+                if ((w.World.Loads?.Count ?? 0) >= 10_000) throw ApiException.BadParam("target", "the world has 10000 loads already");
+                var l = new TimedLoad { Id = w.World.NextId("L"), Target = ObjectId(J.ReqStr(p, "target")), Kind = LoadKind(J.ReqStr(p, "kind")), Start = R.Time };
+                l.Vector = J.Vec(p, "vector", 1e9) ?? throw ApiException.BadParam("vector", "expected [x, y, z]");
+                ReadLoad(p!, l);
+                (w.World.Loads ??= new List<TimedLoad>()).Add(l);
+                w.Physics?.SetTimedLoads(w.World.Loads);
+                return LoadJson(w, l);
+            });
+            Add("load.set", "{id, target?, kind?, " + fields + "} → load — changes what is given; a running world takes it up at once", p =>
+            {
+                var w = WorldOnly("load.set");
+                ApiException.OnlyFields(p!, "load.set", LoadFields);
+                var old = FindLoad(w, J.ReqStr(p, "id"));
+                var l = old.Clone();
+                if (J.Str(p, "target") is { } target) l.Target = ObjectId(target);
+                if (J.Str(p, "kind") is { } kind) l.Kind = LoadKind(kind);
+                if (J.Vec(p, "vector", 1e9) is { } v) l.Vector = v;
+                ReadLoad(p!, l);
+                w.World.Loads![w.World.Loads.IndexOf(old)] = l;
+                w.Physics?.SetTimedLoads(w.World.Loads);
+                return LoadJson(w, l);
+            });
+            Add("load.remove", "{id | all: true} → {removed}", p =>
+            {
+                var w = WorldOnly("load.remove");
+                int n = w.World.Loads?.Count ?? 0;
+                if (J.Bool(p, "all", false)) w.World.Loads = null;
+                else
+                {
+                    w.World.Loads?.Remove(FindLoad(w, J.ReqStr(p, "id")));
+                    if (w.World.Loads?.Count == 0) w.World.Loads = null;
+                }
+
+                w.Physics?.SetTimedLoads(w.World.Loads);
+                return new JsonObject { ["removed"] = n - (w.World.Loads?.Count ?? 0) };
+            });
+        }
+
+        private static TimedLoad FindLoad(WorldRunner w, string key) =>
+            w.World.Loads?.FirstOrDefault(l => string.Equals(l.Id, key, StringComparison.OrdinalIgnoreCase))
+            ?? w.World.Loads?.FirstOrDefault(l => string.Equals(l.Name, key, StringComparison.OrdinalIgnoreCase))
+            ?? throw ApiException.Missing("load", key, (w.World.Loads ?? new List<TimedLoad>()).Select(l => l.Id));
+
+        private static TimedLoadKind LoadKind(string name)
+        {
+            foreach (var (n, k) in LoadKinds)
+                if (string.Equals(n, name, StringComparison.OrdinalIgnoreCase)) return k;
+            throw ApiException.BadParam("kind", "one of " + string.Join(" | ", LoadKinds.Select(k => k.Name)));
+        }
+
+        /// <summary>The optional fields given, into the load; refused with the reason when it cannot run so.</summary>
+        private static void ReadLoad(JsonObject p, TimedLoad l)
+        {
+            if (J.Str(p, "frame") is { } frame)
+                l.Local = frame switch { "part" => true, "world" => false, _ => throw ApiException.BadParam("frame", "world | part") };
+            if (p.ContainsKey("at")) l.Point = J.Vec(p, "at", 1e5);
+            if (J.Num(p, "start", 0, 1e9) is { } start) l.Start = start;
+            if (J.Num(p, "duration", 0, 1e9) is { } duration) l.Duration = duration;
+            if (J.Num(p, "rise", 0, 1e9) is { } rise) l.Rise = rise;
+            if (J.Num(p, "fall", 0, 1e9) is { } fall) l.Fall = fall;
+            if (J.Str(p, "shape") is { } shape)
+            {
+                int k = Array.FindIndex(LoadShapes, s => string.Equals(s.Name, shape, StringComparison.OrdinalIgnoreCase));
+                if (k < 0) throw ApiException.BadParam("shape", "one of " + string.Join(" | ", LoadShapes.Select(s => s.Name)));
+                l.Shape = LoadShapes[k].Shape;
+            }
+
+            if (J.Num(p, "frequency_hz", 0, 1e4) is { } hz) l.Frequency = hz;
+            if (J.Int(p, "repeat") is { } repeat) l.Repeat = repeat is >= 0 and <= 1_000_000 ? repeat : throw ApiException.BadParam("repeat", "must be within 0 … 1000000");
+            if (J.Num(p, "every", 0, 1e9) is { } every) l.Every = every;
+            if (p.ContainsKey("limit")) l.Limit = J.Num(p, "limit", 0, 1e12);
+            l.Whole = J.Bool(p, "whole", l.Whole);
+            l.Off = !J.Bool(p, "enabled", !l.Off);
+            if (p.ContainsKey("name")) l.Name = J.Str(p, "name");
+            if (l.Problem() is { } wrong) throw ApiException.BadParam(p.ContainsKey("duration") ? "duration" : "kind", wrong.English);
+        }
+
+        private static JsonObject LoadJson(WorldRunner w, TimedLoad l)
+        {
+            var r = new JsonObject
+            {
+                ["id"] = l.Id, ["target"] = l.Target, ["target_name"] = w.World.Find(l.Target)?.Name, ["kind"] = LoadKinds.First(k => k.Kind == l.Kind).Name,
+                ["vector"] = J.V(l.Vector), ["unit"] = TimedLoad.UnitOf(l.Kind), ["frame"] = l.Local ? "part" : "world", ["at"] = l.Point is { } at ? J.V(at) : null,
+                ["start"] = J.N(l.Start), ["duration"] = J.N(l.Duration), ["rise"] = J.N(l.Rise), ["fall"] = J.N(l.Fall),
+                ["shape"] = LoadShapes.First(s => s.Shape == l.Shape).Name, ["frequency_hz"] = J.N(l.Frequency), ["repeat"] = l.Times, ["every"] = J.N(l.Every),
+                ["limit"] = l.Limit is { } most ? J.N(most) : null, ["whole"] = l.Whole, ["enabled"] = !l.Off, ["name"] = l.Name,
+            };
+            if (w.Physics?.TimedLoadNow(l.Id) is { } now)
+                r["now"] = new JsonObject { ["level"] = J.N(now.Level), ["force"] = J.V(now.Force), ["torque"] = J.V(now.Torque), ["point"] = J.V(now.Point) };
+            return r;
+        }
+    }
+}

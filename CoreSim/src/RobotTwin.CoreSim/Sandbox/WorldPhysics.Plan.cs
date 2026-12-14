@@ -54,6 +54,7 @@ namespace RobotTwin.CoreSim.Sandbox
             On(PhysicsOperator.Lids, () => _headspaces.Count > 0);
             On(PhysicsOperator.Chutes, () => _chutes != null);
             On(PhysicsOperator.ConstantForces, () => _constantPushes != null);
+            On(PhysicsOperator.TimedLoads, () => _timedLoads.Count > 0);
             On(PhysicsOperator.Magnets, () => _magnets != null && _steel != null);
             On(PhysicsOperator.MagnetPairs, () => _fieldSources != null);
             On(PhysicsOperator.Coils, () => _magnets != null && _steel != null);

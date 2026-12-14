@@ -1,0 +1,185 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Media3D;
+using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Sandbox;
+
+namespace RobotWin.Studio.World
+{
+    /// <summary>
+    /// [yuk-cizelgesi] What the timeline puts on the parts, over the scene: while it acts, an arrow at its place along the push
+    /// or the speed (an arc about the axis for a twist or a turning) with its value now; the picked clip's always, dim while it
+    /// waits. And the object a clip is held over, outlined.
+    /// </summary>
+    public sealed partial class WorldScene
+    {
+        private readonly LoadMarks _loadMarks = new LoadMarks();
+
+        /// <summary>The clip picked on the timeline, or null.</summary>
+        public string? PickedLoad { get; set; }
+
+        /// <summary>The object a clip is held over, or null.</summary>
+        public string? LoadHeldOver { get; set; }
+
+        private void InitLoadMarks()
+        {
+            Children.Add(_loadMarks);
+            Panel.SetZIndex(_loadMarks, 901);
+        }
+
+        /// <summary>The object under a point of the screen, or null.</summary>
+        public string? ObjectAtScreen(Point screen)
+        {
+            if (PresentationSource.FromVisual(this) == null) return null;
+            var p = PointFromScreen(screen);
+            return p.X >= 0 && p.Y >= 0 && p.X < ActualWidth && p.Y < ActualHeight ? Pick(p).ObjectId : null;
+        }
+
+        /// <summary>Where an object's middle is on the screen now, or null when it is out of view.</summary>
+        public Point? ScreenPointOf(string id)
+        {
+            if (!_items.TryGetValue(id, out var it) || it.Model.Bounds.IsEmpty || PresentationSource.FromVisual(this) == null) return null;
+            var b = it.Model.Bounds;
+            var (p, _, visible) = Project(it.Current.Transform(new Point3D(b.X + b.SizeX / 2, b.Y + b.SizeY / 2, b.Z + b.SizeZ / 2)));
+            return visible && p.X >= 0 && p.Y >= 0 && p.X < ActualWidth && p.Y < ActualHeight ? PointToScreen(p) : (Point?)null;
+        }
+
+        private void PlaceLoadMarks()
+        {
+            bool had = _loadMarks.Marks.Count > 0 || _loadMarks.Box != null;
+            _loadMarks.Marks.Clear();
+            _loadMarks.Box = LoadHeldOver != null ? ScreenBox(LoadHeldOver) : null;
+            var physics = Session != null && Session.State != Simulation.SimState.Stopped ? Session.Physics : null;
+            if (World?.Loads is { Count: > 0 } loads && Playback == null)
+            {
+                foreach (var l in loads)
+                {
+                    bool picked = l.Id == PickedLoad;
+                    var now = physics?.TimedLoadNow(l.Id);
+                    if (l.Off || (now == null && !picked) || !_items.TryGetValue(l.Target, out var it)) continue;
+                    var b = it.Model.Bounds;
+                    var local = l.Point is { } at ? new Point3D(at.X, at.Y, at.Z) : b.IsEmpty ? new Point3D() : new Point3D(b.X + b.SizeX / 2, b.Y + b.SizeY / 2, b.Z + b.SizeZ / 2);
+                    var from = now is { } n && n.Point.Length > 0 ? new Point3D(n.Point.X, n.Point.Y, n.Point.Z) : it.Current.Transform(local);
+                    var way = new Vector3D(l.X, l.Y, l.Z);
+                    if (l.Local) way = it.Current.Transform(way);
+                    double level = now?.Level ?? 1;
+                    if (level < 0) way = -way;
+                    var (start, _, visible) = Project(from);
+                    if (way.Length < 1e-12 || !visible) continue;
+                    way.Normalize();
+                    // as long on the screen whatever the distance, shorter as it points at the eye, and as its level
+                    var (near, _, seen) = Project(from + way * 0.01);
+                    if (!seen) continue;
+                    double scale = PixelsPerMetre(from);
+                    var along = (near - start) / 0.01 / Math.Max(1e-9, scale);
+                    double size = Math.Abs(level) * l.Vector.Length;
+                    string text = size.ToString(size >= 100 ? "0" : size >= 10 ? "0.#" : "0.##", CultureInfo.CurrentCulture) + " " + TimedLoad.UnitOf(l.Kind);
+                    _loadMarks.Marks.Add((start, along * (30 + 40 * Math.Min(1, Math.Abs(level))), l.Turns, LoadClipKind.Of(l).Brush, text, now != null, picked));
+                }
+            }
+
+            if (had || _loadMarks.Marks.Count > 0 || _loadMarks.Box != null) _loadMarks.InvalidateVisual();
+        }
+
+        /// <summary>How many pixels a metre across the view takes at a point.</summary>
+        private double PixelsPerMetre(Point3D p)
+        {
+            var look = _camera.LookDirection;
+            var side = Vector3D.CrossProduct(look, _camera.UpDirection);
+            if (side.Length < 1e-9) return 1000;
+            side.Normalize();
+            return (Project(p + side * 0.01).Screen - Project(p).Screen).Length / 0.01;
+        }
+
+        private Rect? ScreenBox(string id)
+        {
+            if (!_items.TryGetValue(id, out var it) || it.Model.Bounds.IsEmpty) return null;
+            var b = it.Model.Bounds;
+            var r = Rect.Empty;
+            foreach (double x in new[] { b.X, b.X + b.SizeX })
+                foreach (double y in new[] { b.Y, b.Y + b.SizeY })
+                    foreach (double z in new[] { b.Z, b.Z + b.SizeZ })
+                        if (Project(it.Current.Transform(new Point3D(x, y, z))) is var (s, _, visible) && visible) r.Union(s);
+            if (r.IsEmpty) return null;
+            r.Inflate(4, 4);
+            return r;
+        }
+    }
+
+    /// <summary>[yuk-cizelgesi] The loads' arrows and arcs, drawn over the view.</summary>
+    internal sealed class LoadMarks : FrameworkElement
+    {
+        public List<(Point From, Vector Along, bool Turns, string Brush, string Text, bool Acts, bool Picked)> Marks { get; } =
+            new List<(Point, Vector, bool, string, string, bool, bool)>();
+
+        public Rect? Box { get; set; }
+
+        public LoadMarks() => IsHitTestVisible = false;
+
+        protected override void OnRender(DrawingContext dc)
+        {
+            Brush Res(string key) => TryFindResource(key) as Brush ?? Brushes.Gray;
+            double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+            if (Box is { } box) dc.DrawRoundedRectangle(null, new Pen(Res("B.Primary"), 2), box, 4, 4);
+            foreach (var m in Marks)
+            {
+                var brush = Res(m.Brush);
+                if (!m.Acts) dc.PushOpacity(0.55);
+                var pen = new Pen(brush, m.Picked ? 4 : 3) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Flat };
+                var tip = m.From + m.Along;
+                if (m.Turns)
+                {
+                    // three quarters of a turn about the axis, seen as it lies: across the axis full, along it as the axis leans
+                    var axis = m.Along;
+                    double lean = Math.Min(1, axis.Length / 70), radius = 26;
+                    var u = axis.Length > 1e-6 ? axis / axis.Length : new Vector(0, -1);
+                    var v = new Vector(-u.Y, u.X);
+                    double flat = Math.Sqrt(Math.Max(0.04, 1 - lean * lean));
+                    Point At(double a) => m.From + v * (radius * Math.Cos(a)) + u * (radius * flat * Math.Sin(a));
+                    var g = new StreamGeometry();
+                    using (var c = g.Open())
+                    {
+                        c.BeginFigure(At(-0.2), false, false);
+                        for (int i = 1; i <= 30; i++) c.LineTo(At(-0.2 + i * 0.15), true, true);
+                    }
+
+                    dc.DrawGeometry(null, pen, g);
+                    Head(dc, brush, At(4.35), At(4.6) - At(4.3));
+                    tip = At(-0.2);
+                }
+                else if (m.Along.Length > 4)
+                {
+                    dc.DrawLine(pen, m.From, tip);
+                    Head(dc, brush, tip, m.Along);
+                }
+
+                var text = new FormattedText(m.Text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 12, Res("B.Text"), dpi);
+                var at = new Rect(tip.X + 8, tip.Y - text.Height / 2 - 2, text.Width + 10, text.Height + 4);
+                dc.DrawRoundedRectangle(Res("B.Raised"), null, at, 3, 3);
+                dc.DrawText(text, new Point(at.X + 5, at.Y + 2));
+                if (!m.Acts) dc.Pop();
+            }
+        }
+
+        private static void Head(DrawingContext dc, Brush brush, Point tip, Vector along)
+        {
+            if (along.Length < 1e-6) return;
+            along.Normalize();
+            var side = new Vector(-along.Y, along.X);
+            var g = new StreamGeometry();
+            using (var c = g.Open())
+            {
+                c.BeginFigure(tip + along * 9, true, true);
+                c.LineTo(tip - along * 3 + side * 6.5, true, false);
+                c.LineTo(tip - along * 3 - side * 6.5, true, false);
+            }
+
+            dc.DrawGeometry(brush, null, g);
+        }
+    }
+}

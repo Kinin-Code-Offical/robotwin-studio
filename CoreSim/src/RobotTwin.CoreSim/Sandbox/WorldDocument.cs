@@ -647,6 +647,9 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[dr-ip-makara] Mechanical ropes round the parts (Sandbox/WorldRope.cs); null when the world has none.</summary>
         public List<WorldRope>? Ropes { get; set; }
 
+        /// <summary>[yuk-cizelgesi] Forces, speeds and blows put on the parts at their times (Sandbox/TimedLoad.cs); null when the world has none.</summary>
+        public List<TimedLoad>? Loads { get; set; }
+
         /// <summary>[surtunme-ayrinti] The world's own contact pairs over the material table's (Sandbox/WorldPhysics.Friction.cs); null when none.</summary>
         public List<FrictionPair>? FrictionPairs { get; set; }
 
@@ -769,6 +772,7 @@ namespace RobotTwin.CoreSim.Sandbox
             run.Couplings = Couplings == null ? null : new List<WorldCoupling>(Couplings);
             run.Mates = Mates == null ? null : new List<WorldMate>(Mates);
             run.Ropes = Ropes == null ? null : new List<WorldRope>(Ropes);   // [dr-ip-makara]
+            run.Loads = Loads == null ? null : new List<TimedLoad>(Loads);   // [yuk-cizelgesi]
             run.Designs = new List<WorldDesign>(Designs);
             run.Explode = null;   // a run is never exploded (and the steps' lists stay the editor's)
             return run;
@@ -847,7 +851,8 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             int max = 0;
             IEnumerable<string> ids = Objects.Select(o => o.Id).Concat(Cables.Select(c => c.Id)).Concat(Joints.Select(j => j.Id)).Concat(Designs.Select(d => d.Id))
-                .Concat(Ropes?.Select(r => r.Id) ?? Enumerable.Empty<string>());   // [ip-cizim] a second rope got the first one's id
+                .Concat(Ropes?.Select(r => r.Id) ?? Enumerable.Empty<string>())   // [ip-cizim] a second rope got the first one's id
+                .Concat(Loads?.Select(l => l.Id) ?? Enumerable.Empty<string>());
             foreach (var id in ids)
             {
                 if (id.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
@@ -1059,6 +1064,12 @@ namespace RobotTwin.CoreSim.Sandbox
                 foreach (var r in Ropes) r.Wraps.RemoveAll(w => w.ObjectId == o.Id);
                 if (Ropes.Count == 0) Ropes = null;
             }
+            if (Loads != null)
+            {
+                Loads.RemoveAll(l => l.Target == o.Id);   // [yuk-cizelgesi]
+                if (Loads.Count == 0) Loads = null;
+            }
+
             WorldMates.Prune(this);
             if (Explode != null)
             {

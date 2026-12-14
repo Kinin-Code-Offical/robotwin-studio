@@ -1121,6 +1121,37 @@ The **Scene** tab shows everything in the world as a tree of what is attached to
 
 **Multiple selection:** Ctrl+click (in the view or the tree) adds an object to the selection or takes it out, Shift+click in the tree selects the rows between (Ctrl+Shift+click adds them), Shift+drag on empty space in the view draws a rectangle and selects every visible object whose middle falls inside it (Ctrl+Shift+drag adds them; a plain drag still turns the camera), Ctrl+A selects everything, Ctrl+I inverts the selection (everything that was not selected). The **selection brush** (C) puts a circle under the pointer: dragged with the left button, every object whose middle it passes over joins the selection, dragged with Ctrl they leave it; scattered parts are picked so without catching what lies between them. [ ] or Shift+wheel sizes it as they size the other brushes, Esc or a right-click puts it away. Right-click in the tree ▸ **Select children** selects the object and everything mounted on it. The last one clicked is the **active** object: the inspector and the handle are its, and the inspector says how many more are selected. A small toolbar sits under the selected part's label: frame, duplicate, fix or free (all the selected), switch off, join to another object, delete; each works as its key does, and it hides while the world runs and while dragging. Moving and turning with the handle apply to all of them (with Center they turn about one centre, with Pivot each about its own pivot; a part mounted on another selected part goes with it, a locked one stays); copy, cut, duplicate and delete take them all.
 
+## Timeline
+
+The **Timeline** tab of the bottom panel puts forces, torques, impulses, speeds and accelerations on the parts at their times. Every object has a lane; every clip in it is a load, saved with the world.
+
+![The timeline: four objects' lanes with force, torque, impulse and speed clips; in the running world the loads that act are arrows and turning arcs in the scene](../../images/en/world-timeline.png)
+
+| Clip | What it does |
+| --- | --- |
+| **Force** (N), **Torque** (N·m) | Pushes or turns for as long as it lasts |
+| **Impulse** (N·s), **Angular impulse** (N·m·s) | Gives the whole of itself however short it is: 2 N·s brings a 1 kg box to 2 m/s |
+| **Speed** (m/s), **Turning speed** (rad/s) | Holds the part at that speed for as long as it lasts, with the force that takes. It holds its own direction only: a box pushed along x still falls. 0 stops the part |
+| **Speed at once**, **Turning at once** | Given at that moment: a launch, a start already turning |
+| **Acceleration** (m/s²) | The same acceleration all through the part, as a field gives it |
+
+- **Adding:** drag an icon from the bar onto a lane or onto a body in the 3D view; a click on it adds to the picked object at the cursor's moment. A right-click on a lane's empty room opens the same list. An object dropped on the timeline from the scene tree gets an empty lane.
+- **Moving:** drag the clip along its lane. Let go on another lane, or on another body in the 3D view, it goes to that body.
+- **Longer, shorter:** pull the clip by its end. The squares at its upper corners are its ease in and out.
+- **Value:** double-click the clip and type. Its direction, point of application, waveform, repeats and the most force a held speed may use are in **Properties**.
+- **Everything joined to it:** the load acts on every part joined to this one, not on it alone (a whole car thrown).
+- **Snapping:** clips snap to the cursor, to each other's ends and to the ruler; not while Alt is held.
+
+| Shortcut (with the timeline in focus) | Function |
+| --- | --- |
+| Del · Ctrl+C / X / V / D | Delete · copy / cut / paste / duplicate |
+| S | Split at the cursor |
+| ← / → (Shift: a large step) | Shift the picked clips, or the cursor when none is picked |
+| F · Home | Fit everything · back to the start |
+| Ctrl+wheel · Shift+wheel · middle button | Zoom · scroll · pan |
+
+A clip added or changed while the world runs acts at once. A load that acts shows in the 3D view with its value and is written to the event log as it starts and ends; its work is on the energy ledger's **timed load** line. The same loads are in the [API](../../API.md) as `load.add`, `load.list`, `load.set` and `load.remove`.
+
 ## Running
 
 | Button / key | Function |

@@ -149,6 +149,12 @@ namespace RobotWin.Studio.Pages
                 if (!Scene.Focus()) box.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
             }
 
+            if (LoadKeys(e))   // [yuk-cizelgesi] the timeline's own keys while it has the keyboard
+            {
+                e.Handled = true;
+                return;
+            }
+
             if (TerrainKeys(e)) // [terrain] Arazi tab keys
             {
                 e.Handled = true;

@@ -86,6 +86,7 @@ namespace RobotTwin.CoreSim.Sandbox
             On(PhysicsOperator.Lids, PressLids, () => TakeForces("buhar basıncı", EnergyAccount.Vapour));   // [e-buhar-basinc] a closed vessel's gas on its lid
             On(PhysicsOperator.Chutes, StepChutes, () => TakeForces("paraşüt", EnergyAccount.Room));   // [launch] recovery parachutes
             On(PhysicsOperator.ConstantForces, StepConstantForces, () => TakeForces("sabit kuvvet", EnergyAccount.Room));   // [cforce] constant pushes and twists
+            On(PhysicsOperator.TimedLoads, StepTimedLoads, () => TakeForces(TimedLoadSite, EnergyAccount.Room));   // [yuk-cizelgesi] Sandbox/WorldPhysics.TimedLoads.cs
             On(PhysicsOperator.Magnets, () => StepMagnets(false));   // [cf-manyetik] the magnets pull the steel in front of their faces (their field's energy)
             On(PhysicsOperator.MagnetPairs, StepMagnetPairs, () => TakeForces("mıknatıs", EnergyAccount.Elastic));   // [dr-miknatis-kutup] and push and pull each other by their poles
             On(PhysicsOperator.Coils, () => StepMagnets(true), () => TakeForces("bobin", EnergyAccount.Electrical));   // [cf-manyetik] the coils pull with their current (the circuit's energy)
@@ -122,6 +123,7 @@ namespace RobotTwin.CoreSim.Sandbox
             });
             On(PhysicsOperator.PushBooks, () =>
             {
+                BookTimedLoads();   // [yuk-cizelgesi] a held speed's force, read after the step
                 BookPushes();   // [cf-enerji-defteri] what those forces, the air and the drives did on the bodies over the step
                 MarkForces();
             }, () => Lap(ref Times.Bodies, ref Times.BodiesBytes));

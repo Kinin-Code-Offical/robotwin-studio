@@ -718,6 +718,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             Joints.RemoveAll(j => j.A == body || j.B == body);
             Tethers.RemoveAll(t => t.A == body || t.B == body);   // [d20-8]
+            Holds.RemoveAll(o => o.Body == body);   // [yuk-cizelgesi]
             Couplings.RemoveAll(c => !Joints.Contains(c.A) || !Joints.Contains(c.B));   // [couple] a gear whose shaft is gone
             return Bodies.Remove(body);
         }
@@ -875,6 +876,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             foreach (var t in Tethers) t.StepImpulse = 0;   // [d20-8]
+            BeginHolds();   // [yuk-cizelgesi] Mechanics/PhysicsScene.Holds.cs
 
             foreach (var (a, b) in NoCollide)
             {
@@ -923,6 +925,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 t.Tension = t.StepImpulse / dt;
             }
 
+            EndHolds(dt);   // [yuk-cizelgesi]
             WeldReactions(dt);   // [weld] loads of the welds inside the groups, by inverse dynamics
 
             _pairPushes.Clear();   // [cift-itis]
@@ -1138,6 +1141,7 @@ namespace RobotTwin.CoreSim.Mechanics
             PrepareJoints(h);
             NotePushes();   // [lab-mekanizma]
             PrepareTethers(h);   // [d20-8] wires and ropes (Mechanics/PhysicsScene.Tethers.cs)
+            PrepareHolds(h);   // [yuk-cizelgesi] what is kept at a speed (Mechanics/PhysicsScene.Holds.cs)
             PrepareCouplings(h);   // [couple] gears, belts, lead screws (Mechanics/PhysicsScene.Couplings.cs)
 
             Soft(Math.Min(ContactHertz * _clock, 0.25 / h), ContactDampingRatio, h, out double cBias, out double cMass, out double cImp);
@@ -3446,6 +3450,12 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int i = 0; i < _rowCount; i++)
             {
                 ref var r = ref _rows[i];
+                if (IsHold(r))
+                {
+                    FinishHold(ref r, h);   // [yuk-cizelgesi]
+                    continue;
+                }
+
                 if (r.Joint < 0)
                 {
                     var tether = Tethers[~r.Joint];   // [d20-8] its pull, pulling (the impulse is negative)

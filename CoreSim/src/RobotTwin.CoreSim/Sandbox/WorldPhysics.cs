@@ -239,6 +239,7 @@ namespace RobotTwin.CoreSim.Sandbox
             p.BuildMagnets(world);   // [cf-manyetik] magnets and coils pull steel (Sandbox/WorldPhysics.Magnets.cs)
             p.BuildInduction();   // [em-induksiyon] coils' induced voltages and couplings, eddy currents in tubes (Sandbox/WorldPhysics.Induction.cs)
             p.BuildConstantForces();   // [cforce] Unity's Constant Force (Sandbox/WorldPhysics.ConstantForce.cs)
+            p.SetTimedLoads(world.Loads);   // [yuk-cizelgesi] Sandbox/WorldPhysics.TimedLoads.cs
             p.BuildTriggers(world, geometry);   // [trigger] Unity's trigger zones
             p.ApplyTransmittance();   // [d20-9] a part's own clarity (Mechanics/PhysicsScene.Optics.cs)
             p.FlexSubstep(false);   // [cok-oranli] the flexible pieces' own substeps, now that every piece is built

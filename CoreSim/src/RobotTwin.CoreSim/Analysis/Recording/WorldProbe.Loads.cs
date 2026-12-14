@@ -97,8 +97,9 @@ namespace RobotTwin.CoreSim.Analysis.Recording
             BodyLoads.On(scene, body, _loadContacts, _loads);
             foreach (var l in _loads)
             {
+                if (l.Source == LoadSource.Applied && l.Torque.LengthSquared == 0 && (l.Point - body.Position).LengthSquared < 1e-18) continue;   // [yuk-cizelgesi] all through the part, as its weight
                 // [yuz-surtunme] a face's friction acts over it, not at its corners: its couple beside its force
-                byte kind = l.Source == LoadSource.Contact ? LoadSample.KindContact : l.Source == LoadSource.Joint ? LoadSample.KindJoint : LoadSample.KindRope;
+                byte kind = l.Source is LoadSource.Contact or LoadSource.Applied ? LoadSample.KindContact : l.Source == LoadSource.Joint ? LoadSample.KindJoint : LoadSample.KindRope;
                 ls.Loads.Add((Local(l.Point), Dir(l.Force), kind));
                 Couple(l.Point, l.Torque, kind == LoadSample.KindJoint ? LoadSample.KindJointTorque : kind);
             }

@@ -180,11 +180,12 @@ namespace RobotWin.Studio.Pages
             };
             W.WorldChanged += (_, _) =>
             {
-                if (W.ActiveWorld != null && W.ActiveWorld == _shown && !_terrainQuiet && !_hmiQuiet) Refresh(); // [terrain] strokes do not rebuild the scene; [hmi] nor do panel edits
+                if (W.ActiveWorld != null && W.ActiveWorld == _shown && !_terrainQuiet && !_hmiQuiet && !_loadsQuiet) Refresh(); // [terrain] strokes do not rebuild the scene; [hmi] nor do panel edits
                 if (_massShown) ShowMassCard();   // [montaj-ortami] the mass card follows the assembly
                 if (!_hmiQuiet) _hmiDesigner?.Rebind(W.ActiveWorld);   // [hmi-designer] an undo hands it the world as it is now
                 if (_dockHmi != null && DockShowing("hmi", _dockHmi)) BuildHmiPanel();   // [hmi] the panel as it is now
                 if (DockShowing("cables", DockCables)) BuildCableTable();   // the cables as they are now (a deleted part's go)
+                if (!_loadsQuiet && _loads != null) LoadsFollow();   // [yuk-cizelgesi] an undo, a part gone
             };
             AppSettings.Changed += (_, _) => ApplyGridSettings();
             PreviewKeyDown += OnKeys;
@@ -520,6 +521,15 @@ namespace RobotWin.Studio.Pages
                 RevealDock("hmi", _dockHmi);
                 BuildHmiPanel();
                 foreach (var refresh in _hmiRefresh) refresh();
+            }
+
+            // [yuk-cizelgesi] ROBOTWIN_DOCK=loads[:clip]: the timeline in view, that clip picked.
+            if (Environment.GetEnvironmentVariable("ROBOTWIN_DOCK") is { } wanted && wanted.StartsWith("loads", StringComparison.Ordinal) && _dockLoads != null)
+            {
+                RevealDock("loads", _dockLoads);
+                DockRow.Height = new GridLength(270);
+                ShowLoads();
+                if (wanted.Contains(':')) PickLoad(wanted.Substring(wanted.IndexOf(':') + 1));
             }
 
             // [plc] ROBOTWIN_LADDER=1: the selected ladder PLC's editor, live, is the picture.

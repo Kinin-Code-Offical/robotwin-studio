@@ -62,6 +62,7 @@ namespace RobotWin.Studio.Pages
             W.WorldChanged += (_, _) => _game?.RefreshSources();
             BuildSensorsDock();
             BuildHmiDock();   // [hmi] Pages/WorldPage.Hmi.cs
+            BuildLoadsDock();   // [yuk-cizelgesi] Pages/WorldPage.Loads.cs
             BuildViewHost();
             PreviewKeyDown += (_, e) =>
             {

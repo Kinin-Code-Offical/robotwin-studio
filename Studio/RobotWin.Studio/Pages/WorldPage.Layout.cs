@@ -28,6 +28,8 @@ namespace RobotWin.Studio.Pages
             _dock.Add(new DockItem("serial", "Seri monitör", SerialPanel, DockPlace.Bottom) { CanBottom = true, Chip = DockSerial, FramedMargin = framed });
             _dock.Add(new DockItem("cables", "Kablolar ve ölçümler", CablePanel, DockPlace.Bottom) { CanBottom = true, Chip = DockCables, FramedMargin = framed });
             _dock.Add(new DockItem("rf", "RF", RfPanel, DockPlace.Bottom) { CanBottom = true, Chip = DockRf, FramedMargin = framed });
+            if (_dockLoads != null && _loads != null)
+                _dock.Add(new DockItem("loads", "Zaman çizelgesi", _loads, DockPlace.Bottom) { CanBottom = true, Chip = _dockLoads, FramedMargin = framed });
             if (_dockSensors != null && _sensorsPanel != null)
                 _dock.Add(new DockItem("sensors", "Sensörler", _sensorsPanel, DockPlace.Bottom) { CanBottom = true, Chip = _dockSensors, FramedMargin = framed });
             if (_dockHmi != null && _hmiPanel != null)
@@ -38,6 +40,7 @@ namespace RobotWin.Studio.Pages
                 else if (key == "rf") UpdateRfPanel();
                 else if (key == "sensors") UpdateSensorsPanel();
                 else if (key == "hmi") BuildHmiPanel();
+                else if (key == "loads") ShowLoads();
             };
             _dock.StartFolded = true;   // [fold] events, serial, cables … open when picked or when something arrives
             _dock.FoldEveryStart = true;   // as the other pages: the page opens with its bottom as its tabs, not half the window

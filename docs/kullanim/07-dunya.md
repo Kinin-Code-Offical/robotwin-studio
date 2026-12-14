@@ -1116,6 +1116,37 @@ Ayarlar kaydedilir; her dünya ve montaj onlarla açılır.
 
 **Çoklu seçim:** Ctrl+tık (sahnede ya da ağaçta) nesneyi seçime ekler ya da çıkarır, ağaçta Shift+tık iki satır arasını seçer (Ctrl+Shift+tık mevcut seçime ekler), sahnede boş yerde Shift+sürükle bir dikdörtgen çizer ve ortası içinde kalan her görünen nesneyi seçer (Ctrl+Shift+sürükle seçime ekler; düz sürükleme kamerayı döndürmeye devam eder), Ctrl+A hepsini seçer, Ctrl+I seçimi tersine çevirir (seçili olmayanların hepsi). **Seçim fırçası** (C) imlecin altına bir daire koyar: sol tuşla sürükleyince ortası dairenin altından geçen her nesne seçime girer, Ctrl ile sürükleyince çıkar; aralarındakini yakalamadan dağınık parçalar böyle seçilir. Boyutunu öteki fırçalar gibi [ ] ya da Shift+teker değiştirir, Esc ya da sağ tık fırçayı bırakır. Ağaçta sağ tık ▸ **Alt nesneleri seç** nesneyi ve ona takılı her şeyi seçer. Son tıklanan **etkin** nesnedir: denetçi ve tutamaç onundur, denetçide kaç nesnenin daha seçili olduğu yazar. Seçili parçanın etiketinin altında küçük bir araç çubuğu durur: sığdır, çoğalt, sabitle ya da serbest bırak (seçilenlerin hepsini), devre dışı bırak, başka bir nesneye bağla, sil; her biri tuşu gibi çalışır, dünya çalışırken ve sürüklerken gizlenir. Tutamaçla taşıma ve döndürme seçili hepsine uygulanır (Merkez seçiliyken hepsi tek merkez çevresinde, Pivot'ta her biri kendi pivotu çevresinde döner; başka bir seçili parçaya takılı olan onunla gider, kilitli olan yerinde kalır); kopyala, kes, çoğalt ve sil de hepsini alır.
 
+## Zaman çizelgesi
+
+Alt paneldeki **Zaman çizelgesi** sekmesi parçalara zamanında kuvvet, tork, darbe, hız ve ivme verir. Her nesnenin bir izi vardır; izdeki her klip bir yüktür ve dünyayla kaydedilir.
+
+![Zaman çizelgesi: dört nesnenin izleri, kuvvet, tork, darbe ve hız klipleri; çalışan dünyada etkin yükler sahnede ok ve dönme yayı olarak](../images/world-timeline.png)
+
+| Klip | Ne yapar |
+| --- | --- |
+| **Kuvvet** (N), **Tork** (N·m) | Süresi boyunca iter ya da döndürür |
+| **Darbe yükü** (N·s), **Döndürme darbesi** (N·m·s) | Ne kadar kısa sürerse sürsün bütününü verir: 2 N·s, 1 kg'lık kutuyu 2 m/s'ye çıkarır |
+| **Hız** (m/s), **Dönme hızı** (rad/s) | Süresi boyunca o hızda tutar; bunun için gereken kuvveti uygular. Yalnız kendi yönünü tutar: x yönünde itilen kutu yine düşer. 0 parçayı durdurur |
+| **Anlık hız**, **Anlık dönme** | O anda verilir: fırlatma, dönerek başlama |
+| **İvme** (m/s²) | Parçanın her yerine aynı ivmeyi verir, bir alan gibi |
+
+- **Eklemek:** çubuktaki simgeyi bir ize ya da 3B görünümdeki bir cismin üstüne sürükleyin; simgeye tıklamak seçili nesneye imlecin anında ekler. İzin boş yerine sağ tık da aynı listeyi açar. Sahne ağacından çizelgeye bırakılan nesneye boş bir iz açılır.
+- **Taşımak:** klibi izinde sürükleyin. Başka bir ize ya da 3B görünümdeki başka bir cisme bırakırsanız o cisme geçer.
+- **Uzatmak, kısaltmak:** klibi ucundan çekin. Üst köşelerindeki kareler yumuşak giriş ve çıkışıdır.
+- **Değer:** klibe çift tıklayıp yazın. Yönü, etki noktası, dalga biçimi, tekrarı ve tutulan hızın en çok uygulayacağı kuvvet **Özellikler**'dedir.
+- **Bağlı her şeye:** yük yalnız o parçaya değil, ona bağlı her parçaya uygulanır (bir aracı bütünüyle fırlatmak).
+- **Yapışma:** klipler imlece, birbirlerinin uçlarına ve cetvele yapışır; Alt basılıyken yapışmaz.
+
+| Kısayol (çizelge odaktayken) | İşlev |
+| --- | --- |
+| Del · Ctrl+C / X / V / D | Sil · kopyala / kes / yapıştır / çoğalt |
+| S | İmlecin anında böl |
+| ← / → (Shift: büyük adım) | Seçili klipleri, seçim yoksa imleci kaydır |
+| F · Home | Hepsini sığdır · başa dön |
+| Ctrl+tekerlek · Shift+tekerlek · orta tuş | Yakınlaştır · kaydır · sürükleyerek kaydır |
+
+Dünya çalışırken eklenen ya da değiştirilen klip hemen geçerlidir. Etkin yük 3B görünümde değeriyle görünür, olay günlüğüne başlarken ve biterken yazılır; yaptığı iş enerji defterinde **zamanlı yük** satırındadır. Aynı yükler [API](../gelistirici/API.md)'de `load.add`, `load.list`, `load.set` ve `load.remove` iledir.
+
 ## Çalıştırma
 
 | Düğme / tuş | İşlev |

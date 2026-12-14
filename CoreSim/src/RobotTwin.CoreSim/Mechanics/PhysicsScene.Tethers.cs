@@ -217,11 +217,12 @@ namespace RobotTwin.CoreSim.Mechanics
         private void KeepRowImpulse(int i)
         {
             ref var r = ref _rows[i];
-            if (r.Joint < 0) Tethers[~r.Joint].Impulse = r.Acc;
+            if (IsHold(r)) HoldOf(r).Impulse = r.Acc;   // [yuk-cizelgesi]
+            else if (r.Joint < 0) Tethers[~r.Joint].Impulse = r.Acc;
             else Joints[r.Joint].Impulse[r.Slot] = r.Acc;
         }
 
         /// <summary>[d20-8] The impulse a row starts its substep with (warm start).</summary>
-        private double RowImpulse(in Row r) => r.Joint < 0 ? Tethers[~r.Joint].Impulse : Joints[r.Joint].Impulse[r.Slot];
+        private double RowImpulse(in Row r) => IsHold(r) ? HoldOf(r).Impulse : r.Joint < 0 ? Tethers[~r.Joint].Impulse : Joints[r.Joint].Impulse[r.Slot];
     }
 }

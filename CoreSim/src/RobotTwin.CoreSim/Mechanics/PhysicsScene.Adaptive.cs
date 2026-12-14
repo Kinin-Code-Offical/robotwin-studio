@@ -191,6 +191,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     Hold(j.ParentBody);
                 }
 
+            foreach (var o in Holds) Hold(o.Body);   // [yuk-cizelgesi]
             foreach (var t in Tethers)
             {
                 Hold(t.A);

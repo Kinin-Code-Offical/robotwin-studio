@@ -510,6 +510,7 @@ namespace RobotTwin.CoreSim.Automation
             AddModelMethods();   // [d12-6] model.new, model.open, model.edit, model.get, model.save, model.export (Automation/ApiSession.Model.cs)
             AddAssemblyMethods();   // [d12-6] assembly.open, assembly.save: the draft's Montaj built as a world
             AddRegionMethods();   // [mesh-bolge] region.list, region.set (Automation/ApiSession.Regions.cs)
+            AddLoadMethods();   // [yuk-cizelgesi] load.add, load.list, load.set, load.remove (Automation/ApiSession.Loads.cs)
             AddClothMethods();   // [h-kumas-durum] cloth.list, cloth.state (Automation/ApiSession.Cloth.cs)
             AddRunUntilMethods();
             AddSensorRecordMethods();
@@ -1780,7 +1781,7 @@ namespace RobotTwin.CoreSim.Automation
             ["hava"] = "air", ["pervane"] = "propeller", ["tekerlek"] = "wheel", ["sönüm"] = "damping",
             ["yürüyen yüzey"] = "moving surface", ["adımlar arası itiş"] = "push between steps",
             ["makara çekişi"] = "roller traction", ["makineler"] = "machines", ["betik"] = "script", ["fırlatma"] = "launch",
-            ["kanatlar"] = "wings", ["gaz"] = "gas", ["paraşüt"] = "parachute", ["sabit kuvvet"] = "constant force",
+            ["kanatlar"] = "wings", ["gaz"] = "gas", ["paraşüt"] = "parachute", ["sabit kuvvet"] = "constant force", ["zamanlı yük"] = "timed load",
             ["esnek gövdeler"] = "flexible bodies", ["sıvı itişi"] = "liquid push", ["kablo çekişi"] = "cable pull",
             ["buharın duyulur ısısı"] = "vapour's sensible heat", ["ortam"] = "environment", ["damla"] = "drop"
         };
