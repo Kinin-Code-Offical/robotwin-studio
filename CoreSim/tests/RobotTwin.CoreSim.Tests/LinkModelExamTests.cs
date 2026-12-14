@@ -147,7 +147,7 @@ namespace RobotTwin.CoreSim.Tests
 
         private sealed class Score
         {
-            public int Tp, Fp, Fn, Tn, Uncovered, Declined, Worlds, Windows, LeftOut;
+            public int Tp, Fp, Fn, Tn, Uncovered, Declined, Worlds, Windows, LeftOut, Undecided;
             public double Ms;
             public double Precision => Tp + Fp > 0 ? Tp / (double)(Tp + Fp) : double.NaN;
             public double Recall => Tp + Fn > 0 ? Tp / (double)(Tp + Fn) : double.NaN;
@@ -286,6 +286,28 @@ namespace RobotTwin.CoreSim.Tests
                 Ok("sim.step", new JsonObject { ["dt"] = 0.01, ["steps"] = 150 });   // 1.5 s: everything rests
                 var truth = new HashSet<string>(((JsonArray)Ok("world.graph", new JsonObject())["edges"]!)
                     .Where(e => (string)e!["kind"]! == "contact").Select(e => Pair((string)e!["a"]!, (string)e["b"]!)));
+                // what each pair carries: two bodies that all but meet (under 0.05 mm) and hand each other less than a hundredth
+                // of the load of the lighter one are no question of contact (a box the floor holds alone, laid against a wall:
+                // whether the two touch is a rounding), for any model
+                var load = new Dictionary<string, double>();
+                var total = new Dictionary<string, double>();
+                foreach (var k in (JsonArray)Ok("contacts.list", new JsonObject()))
+                {
+                    string ka = (string?)k!["a"] ?? InteractionGraph.World, kb = (string?)k["b"] ?? InteractionGraph.World;
+                    double n = Math.Abs((double)k["normal_force_n"]!);
+                    load[Pair(ka, kb)] = load.GetValueOrDefault(Pair(ka, kb)) + n;
+                    total[ka] = total.GetValueOrDefault(ka) + n;
+                    total[kb] = total.GetValueOrDefault(kb) + n;
+                }
+
+                var fixedOnes = new HashSet<string>(Make(kind, seed).Objects.Where(o => o.IsStatic).Select(o => o.Id)) { InteractionGraph.World };
+                bool NoQuestion(string a, string b)
+                {
+                    double own = new[] { a, b }.Where(x => !fixedOnes.Contains(x)).Select(x => total.GetValueOrDefault(x)).DefaultIfEmpty(0).Min();
+                    if (load.GetValueOrDefault(Pair(a, b)) >= 0.01 * own || a == InteractionGraph.World || b == InteractionGraph.World) return false;
+                    return (double)Ok("geometry.distance", new JsonObject { ["a"] = a, ["b"] = b })["distance_m"]! < 5e-5;
+                }
+
                 var sw = System.Diagnostics.Stopwatch.StartNew();
                 var c = Ok("world.couplings", new JsonObject());
                 scores[kind].Ms += sw.Elapsed.TotalMilliseconds;
@@ -304,6 +326,12 @@ namespace RobotTwin.CoreSim.Tests
                 {
                     string key = Pair((string)p!["a"]!, (string)p["b"]!);
                     seen.Add(key);
+                    if (NoQuestion((string)p["a"]!, (string)p["b"]!))
+                    {
+                        sc.Undecided++;
+                        continue;
+                    }
+
                     bool said = (double)p["temas"]! > 0.5, real = truth.Contains(key) || (bool)p["contact_now"]!;
                     if (said && real) sc.Tp++;
                     else if (said) sc.Fp++;
@@ -317,7 +345,7 @@ namespace RobotTwin.CoreSim.Tests
             foreach (var kind in kinds)
             {
                 var sc = scores[kind];
-                _out.WriteLine($"{kind,-9} worlds {sc.Worlds}, declined {sc.Declined}: TP {sc.Tp} FP {sc.Fp} FN {sc.Fn} TN {sc.Tn}, contacts it said nothing of {sc.Uncovered}; {sc.Windows} windows, {sc.LeftOut} left to the engine, {sc.Ms / sc.Worlds:F0} ms a world; precision {sc.Precision:F3} recall {sc.Recall:F3} F1 {sc.F1:F3}");
+                _out.WriteLine($"{kind,-9} worlds {sc.Worlds}, declined {sc.Declined}: TP {sc.Tp} FP {sc.Fp} FN {sc.Fn} TN {sc.Tn}, contacts it said nothing of {sc.Uncovered}, carrying nothing and not asked {sc.Undecided}; {sc.Windows} windows, {sc.LeftOut} left to the engine, {sc.Ms / sc.Worlds:F0} ms a world; precision {sc.Precision:F3} recall {sc.Recall:F3} F1 {sc.F1:F3}");
             }
 
             var all = new Score
