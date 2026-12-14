@@ -47,7 +47,7 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var r in _timedLoads)
             {
                 if (r.Load.When is not { } when) continue;
-                bool waits = !r.Load.Off && (r.Item != null || r.Load.OfWorld) && (r.Fired == null || when.Again && now >= r.Fired.Value + r.Load.End - 1e-9);
+                bool waits = !r.Load.Off && (r.Item != null || r.Load.OfWorld || r.Joint != null) && (r.Fired == null || when.Again && now >= r.Fired.Value + r.Load.End - 1e-9);
                 if (when.Event == LoadEvent.Contact && !read)
                 {
                     read = true;

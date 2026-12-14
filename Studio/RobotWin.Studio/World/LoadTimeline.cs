@@ -47,6 +47,9 @@ namespace RobotWin.Studio.World
             new LoadClipKind(TimedLoadKind.Twist, false, "Döndürme darbesi", "I.Reset", "B.Info"),
             new LoadClipKind(TimedLoadKind.Velocity, false, "Anlık hız", "I.Move", "B.Success"),
             new LoadClipKind(TimedLoadKind.Spin, false, "Anlık dönme", "I.Loop", "B.Accent"),
+            new LoadClipKind(TimedLoadKind.JointForce, true, "Eklem yükü", "I.Joint", "B.Warning"),
+            new LoadClipKind(TimedLoadKind.JointSpeed, true, "Eklem hızı", "I.Loop", "B.Success"),
+            new LoadClipKind(TimedLoadKind.JointPosition, true, "Eklem konumu", "I.Pin", "B.Accent"),
         };
 
         /// <summary>The kinds the toolbar has; the others are in the right-click menu.</summary>
@@ -55,8 +58,11 @@ namespace RobotWin.Studio.World
         /// <summary>[yuk-ortam] It is put on the whole world, in the timeline's own lane for it.</summary>
         public bool OfWorld => Kind is TimedLoadKind.Wind or TimedLoadKind.Gravity;
 
+        /// <summary>[yuk-eklem] It is put on a hinge or a slide.</summary>
+        public bool OfJoint => Kind is TimedLoadKind.JointForce or TimedLoadKind.JointSpeed or TimedLoadKind.JointPosition;
+
         public static LoadClipKind Of(TimedLoad l) =>
-            All.First(k => k.Kind == l.Kind && (k.Held == !l.AtOnce || k.Kind is TimedLoadKind.Force or TimedLoadKind.Torque or TimedLoadKind.Impulse or TimedLoadKind.Twist or TimedLoadKind.Acceleration or TimedLoadKind.Wind or TimedLoadKind.Gravity));
+            All.First(k => k.Kind == l.Kind && (k.Held == !l.AtOnce || k.Kind is not (TimedLoadKind.Velocity or TimedLoadKind.Spin)));
     }
 
     /// <summary>
@@ -363,11 +369,28 @@ namespace RobotWin.Studio.World
         /// <summary>[yuk-ortam] What the lane of the whole world stands for.</summary>
         private static readonly WorldObject Around = new WorldObject { Id = TimedLoad.World, Name = "Ortam" };
 
-        private static WorldObject? On(WorldDocument world, string id) => id == TimedLoad.World ? Around : world.Find(id);
+        private static WorldObject? On(WorldDocument world, string id) =>
+            id == TimedLoad.World ? Around : world.Find(id) ?? (Moving(world, id) is { } j ? new WorldObject { Id = j.Id, Name = JointName(world, j) } : null);
+
+        /// <summary>[yuk-eklem] A hinge or a slide of the world by its id.</summary>
+        public static WorldJoint? Moving(WorldDocument world, string id) =>
+            world.Joints.FirstOrDefault(j => j.Id == id && j.Kind is WorldJointKind.Hinge or WorldJointKind.Slider && j.Id == id);
+
+        /// <summary>A joint by the part that moves on it: "Kol (menteşe)".</summary>
+        public static string JointName(WorldDocument world, WorldJoint j) =>
+            (world.Find(j.ObjectA) is { } o ? Lang.T(o.Name) : j.RosName) + " (" + Lang.T(j.Kind == WorldJointKind.Hinge ? "menteşe" : "kızak") + ")";
+
+        /// <summary>A load's unit where it is: a joint load on a slide is in N and m.</summary>
+        public static string Unit(WorldDocument? world, TimedLoad l) =>
+            TimedLoad.UnitOf(l.Kind, l.OfJoint && world != null && Moving(world, l.Target)?.Kind == WorldJointKind.Slider);
+
+        /// <summary>Whether a load can be put on that: a part's on a part, the world's on the world, a joint's on a joint.</summary>
+        private bool Fits(TimedLoad l, string target) =>
+            World != null && (target == TimedLoad.World ? l.OfWorld : Moving(World, target) != null ? l.OfJoint : !l.OfWorld && !l.OfJoint);
 
         /// <summary>What a kind goes on when it is asked for somewhere: the world for a wind or a gravity, else that part (none: what is picked in the scene).</summary>
         private string? TargetFor(LoadClipKind kind, string? there) =>
-            kind.OfWorld ? TimedLoad.World : there != null && there != TimedLoad.World ? there : SceneObject?.Invoke();
+            kind.OfWorld ? TimedLoad.World : there != null && there != TimedLoad.World && (World == null || Moving(World, there) != null == kind.OfJoint) ? there : kind.OfJoint ? null : SceneObject?.Invoke();
 
         private string? PickedRow()
         {
@@ -679,7 +702,7 @@ namespace RobotWin.Studio.World
                 {
                     var g = l.Clone();
                     g.Start = Round(l.Start + by);
-                    if (target != null && target != TimedLoad.World && !l.OfWorld && RowAt(_down.Y)?.Object.Id != target) g.Target = target;
+                    if (target != null && Fits(l, target) && RowAt(_down.Y)?.Object.Id != target) g.Target = target;
                     _ghosts[l.Id] = g;
                 }
 
@@ -840,7 +863,7 @@ namespace RobotWin.Studio.World
         public void Add(LoadClipKind kind, string objectId, double time)
         {
             if (kind.OfWorld) objectId = TimedLoad.World;
-            if (World == null || Make == null || On(World, objectId) == null || kind.OfWorld != (objectId == TimedLoad.World)) return;
+            if (World == null || Make == null || On(World, objectId) == null || kind.OfWorld != (objectId == TimedLoad.World) || kind.OfJoint != (Moving(World, objectId) != null)) return;
             TimedLoad? made = null;
             Edit?.Invoke(kind.Name + " eklendi", w =>
             {
@@ -912,7 +935,7 @@ namespace RobotWin.Studio.World
             {
                 foreach (var l in from)
                 {
-                    if (objectId != null && objectId != TimedLoad.World && !l.OfWorld) l.Target = objectId;
+                    if (objectId != null && Fits(l, objectId)) l.Target = objectId;
                     if (On(w, l.Target) == null) continue;
                     l.Id = w.NextId("L");
                     if (l.When == null || !toMoment) l.Start = Round(Math.Max(0, l.Start + by));   // (a delay after an event is not a moment of the run)
@@ -1083,7 +1106,7 @@ namespace RobotWin.Studio.World
                 string? on = RowAt(p.Y)?.Object.Id ?? SceneObject?.Invoke();
                 void Kinds(ItemsControl into, string id)
                 {
-                    foreach (var kind in LoadClipKind.All.Where(k => k.OfWorld == (id == TimedLoad.World)))
+                    foreach (var kind in LoadClipKind.All.Where(k => k.OfWorld == (id == TimedLoad.World) && k.OfJoint == (Moving(World, id) != null)))
                     {
                         var k = kind;
                         var i = Item(k.Name, () => Add(k, id, time));
@@ -1092,6 +1115,15 @@ namespace RobotWin.Studio.World
                         icon.SetResourceReference(Icon.ForegroundProperty, k.Brush);
                         i.Icon = icon;
                         into.Items.Add(i);
+                    }
+
+                    // [yuk-eklem] and the hinges and slides this part moves on or carries
+                    foreach (var j in World.Joints.Where(j => Moving(World, j.Id) != null && (j.ObjectA == id || j.ObjectB == id)).Take(20))
+                    {
+                        var sub = new MenuItem { Header = JointName(World, j) };
+                        Lang.SetKeep(sub, true);
+                        Kinds(sub, j.Id);
+                        into.Items.Add(sub);
                     }
                 }
 
@@ -1144,7 +1176,7 @@ namespace RobotWin.Studio.World
                 {
                     if (!row.Lanes[k].Contains(load)) continue;
                     var r = ClipRect(row, k, Shown(load));
-                    var box = new TextBox { Width = load.HasFunctions ? 220 : 120, Height = LaneHeight - 4, Text = load.Size ?? load.Vector.Length.ToString("0.####", CultureInfo.CurrentCulture), HorizontalContentAlignment = HorizontalAlignment.Right };
+                    var box = new TextBox { Width = load.HasFunctions ? 220 : 120, Height = LaneHeight - 4, Text = load.OfJoint ? FunctionBox.Shown(load.XOf, load.X) : load.Size ?? load.Vector.Length.ToString("0.####", CultureInfo.CurrentCulture), HorizontalContentAlignment = HorizontalAlignment.Right };
                     string typed = box.Text;
                     if (load.HasFunctions)
                     {
@@ -1170,15 +1202,23 @@ namespace RobotWin.Studio.World
                         {
                             Edit?.Invoke("Değer değişti", w =>
                             {
-                                if (w.Loads?.FirstOrDefault(l => l.Id == id) is { } l) l.Size = written;   // [yuk-formul] a function of the time typed over the clip
+                                if (w.Loads?.FirstOrDefault(l => l.Id == id) is not { } l) return;
+                                if (l.OfJoint) l.XOf = written;
+                                else l.Size = written;   // [yuk-formul] a function of the time typed over the clip
                             });
                             return;
                         }
 
-                        if (!NumberCheck.TryTake(box, out double v, TimedLoad.UnitOf(load.Kind), 0, 1e9)) return;
+                        if (!NumberCheck.TryTake(box, out double v, Unit(World, load), load.OfJoint ? -1e9 : 0, 1e9)) return;
                         Edit?.Invoke("Değer değişti", w =>
                         {
                             if (w.Loads?.FirstOrDefault(l => l.Id == id) is not { } l) return;
+                            if (l.OfJoint)
+                            {
+                                (l.X, l.XOf) = (v, null);
+                                return;
+                            }
+
                             l.Size = l.Turning ? written : null;
                             double n = l.Vector.Length;
                             l.Vector = n > 1e-12 ? l.Vector * (v / n) : new Vec3(v, 0, 0);
@@ -1322,8 +1362,9 @@ namespace RobotWin.Studio.World
         }
 
         /// <summary>"12 N", with the sign or the axis it goes along where it goes along one.</summary>
-        public static string ValueText(TimedLoad l)
+        public static string ValueText(TimedLoad l, WorldDocument? world = null)
         {
+            if (l.OfJoint) return (l.XOf ?? l.X.ToString(Math.Abs(l.X) >= 100 ? "0" : "0.###", CultureInfo.CurrentCulture)) + " " + Unit(world, l);
             if (l.HasFunctions)
             {
                 // [yuk-formul] its functions as written: the size's along its axis, else its parts'
@@ -1505,7 +1546,7 @@ namespace RobotWin.Studio.World
                 }
 
                 if (first.Left > right || first.Right < HeaderWidth - 200) return;
-                string label = string.IsNullOrEmpty(l.Name) ? ValueText(l) : l.Name + " · " + ValueText(l);
+                string label = string.IsNullOrEmpty(l.Name) ? ValueText(l, _t.World) : l.Name + " · " + ValueText(l, _t.World);
                 if (l.When is { } when) label = EventText(when) + " · " + label;   // [yuk-tetik]
                 dc.PushClip(new RectangleGeometry(new Rect(HeaderWidth, first.Top, Math.Max(0, right - HeaderWidth), first.Height)));
                 double at = l.AtOnce ? _t.X(l.Start) + MinClip + 3 : Math.Max(first.Left, HeaderWidth) + 6, most = l.AtOnce ? Room(row, lane, l, at) : first.Right - at - 4;

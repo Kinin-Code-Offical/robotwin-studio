@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Loads on joints:** a clip can twist or push the two parts of a hinge or a slide against each other, keep the joint at a speed or take it along a path, constant, by a function or from a record; a motor of the joint's own waits and goes on after it. Right-click a part's lane: its joints are at the list's end. In the API: `joint_force`, `joint_speed` and `joint_position` kinds of `load.add` [yuk-eklem]
 - **Wind and gravity on the timeline:** clips on the **Environment** lane blow over the whole world or pull it another way for a time, constant, by a function or from a record, added to the world's own: a moment of weightlessness, a gust, a shaken floor. In the API: `wind` and `gravity` kinds of `load.add` [yuk-ortam]
 - **A load can follow a measured record:** choose **From a file…** beside a load's function box and the columns of a CSV become functions called by their names (`Fx(t)`, `2*Fx(t)`), with their units read from the headings. A record far finer than the physics step still gives the part its whole push. In the API: `series` of `load.add` and `load.set` [yuk-dizi]
 - **A load's point is picked on the part:** **Properties → Applied to → Pick on the surface**, then a click in the 3D view; that section now stands above the clip's times [yuk-formul]
@@ -27,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The palette's small pictures are drawn when they show, and not while the window changes:** all of them were drawn at the start, before any world was open; the window was once seen to stop answering for good when it was minimised and brought back just then [pencere-kilit]
 - **A swinging plate keeps its pitch and its energy:** its twist rang higher the wider it swung; the sheet now stretches in its own plane as its material does, and its first modes keep their frequency at any amplitude. A flexible body's vibration dies by its own damping, not by the solver's, and a ruler or a plate spinning at 300 rad/s loses less than 0.3 % of its energy in a second [esnek-birlikte]
 - **A body that starts fast among many no longer stops the run:** with more than sixteen bodies in the world, one moving faster than its own thickness a step ended the first step with an error [kaynak-tablosu]
 - **What is being typed in a load's box stays:** a click that moved on from a box the world was rebuilding its panel for was lost, and the panel jumped to its top. The panel waits for the mouse and an open list, and keeps its place and the box you are in [yuk-cizelgesi]

@@ -18,7 +18,8 @@ namespace RobotTwin.CoreSim.Automation
         {
             ("force", TimedLoadKind.Force), ("torque", TimedLoadKind.Torque), ("impulse", TimedLoadKind.Impulse), ("angular_impulse", TimedLoadKind.Twist),
             ("velocity", TimedLoadKind.Velocity), ("angular_velocity", TimedLoadKind.Spin), ("acceleration", TimedLoadKind.Acceleration),
-            ("wind", TimedLoadKind.Wind), ("gravity", TimedLoadKind.Gravity)
+            ("wind", TimedLoadKind.Wind), ("gravity", TimedLoadKind.Gravity),
+            ("joint_force", TimedLoadKind.JointForce), ("joint_speed", TimedLoadKind.JointSpeed), ("joint_position", TimedLoadKind.JointPosition)
         };
 
         private static readonly (string Name, TimedLoadShape Shape)[] LoadShapes =
@@ -29,7 +30,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private static readonly string[] LoadFields =
         {
-            "id", "target", "kind", "vector", "frame", "at", "start", "duration", "rise", "fall", "shape", "frequency_hz", "repeat", "every", "limit", "whole", "enabled", "name", "when", "size", "series"
+            "id", "target", "kind", "vector", "frame", "at", "start", "duration", "rise", "fall", "shape", "frequency_hz", "repeat", "every", "limit", "whole", "enabled", "name", "when", "size", "series", "value"
         };
 
         private static readonly (string Name, LoadEvent Event)[] LoadEvents =
@@ -50,15 +51,16 @@ namespace RobotTwin.CoreSim.Automation
                 var w = WorldOnly("load.list");
                 return new JsonArray((w.World.Loads ?? new List<TimedLoad>()).Select(l => LoadJson(w, l)).ToArray());
             });
-            Add("load.add", "{target, kind: force (N)|torque (N·m)|impulse (N·s)|angular_impulse (N·m·s)|velocity (m/s)|angular_velocity (rad/s)|acceleration (m/s²)|wind (m/s)|gravity (m/s²), " + fields
-                + "} → load — puts it on the part at its time; a velocity without a duration is given at once, with one it is held along its direction. A wind and a gravity act on the whole world (target: \"world\", or none) and are added to its own", p =>
+            Add("load.add", "{target, kind: force (N)|torque (N·m)|impulse (N·s)|angular_impulse (N·m·s)|velocity (m/s)|angular_velocity (rad/s)|acceleration (m/s²)|wind (m/s)|gravity (m/s²)|joint_force (N·m, a slide's N)|joint_speed (rad/s, m/s)|joint_position (rad, m), " + fields
+                + "} → load — puts it on the part at its time; a velocity without a duration is given at once, with one it is held along its direction. A wind and a gravity act on the whole world (target: \"world\", or none) and are added to its own. The joint_… kinds act on a hinge or a slide (target: the joint's id or name) along its axis: value, a number or a function (x the joint's place, vx its speed), in place of vector; "
+                + "limit is the most a held joint is pushed with", p =>
             {
                 var w = WorldOnly("load.add");
                 ApiException.OnlyFields(p!, "load.add", LoadFields.Where(f => f != "id").ToArray());
                 if ((w.World.Loads?.Count ?? 0) >= 10_000) throw ApiException.BadParam("target", "the world has 10000 loads already");
                 var l = new TimedLoad { Id = w.World.NextId("L"), Kind = LoadKind(J.ReqStr(p, "kind")), Start = R.Time };
-                l.Target = l.OfWorld && p!["target"] == null ? TimedLoad.World : LoadTarget(J.ReqStr(p, "target"));
-                if (p!["vector"] == null) throw ApiException.BadParam("vector", "expected [x, y, z]");
+                l.Target = l.OfWorld && p!["target"] == null ? TimedLoad.World : LoadTarget(w, l, J.ReqStr(p, "target"));
+                if (!l.OfJoint && p!["vector"] == null) throw ApiException.BadParam("vector", "expected [x, y, z]");
                 ReadSeries(p!, l);
                 if (!p!.ContainsKey("duration") && l.Series?.Max(s => s.End) is { } lasts) l.Duration = lasts;
                 ReadVector(p!, l);
@@ -75,8 +77,8 @@ namespace RobotTwin.CoreSim.Automation
                 ApiException.OnlyFields(p!, "load.set", LoadFields);
                 var old = FindLoad(w, J.ReqStr(p, "id"));
                 var l = old.Clone();
-                if (J.Str(p, "target") is { } target) l.Target = LoadTarget(target);
                 if (J.Str(p, "kind") is { } kind) l.Kind = LoadKind(kind);
+                if (J.Str(p, "target") is { } target) l.Target = LoadTarget(w, l, target);
                 ReadSeries(p!, l);
                 ReadVector(p!, l);
                 ReadWhen(w, p!, l);
@@ -142,7 +144,14 @@ namespace RobotTwin.CoreSim.Automation
             ?? w.World.Loads?.FirstOrDefault(l => string.Equals(l.Name, key, StringComparison.OrdinalIgnoreCase))
             ?? throw ApiException.Missing("load", key, (w.World.Loads ?? new List<TimedLoad>()).Select(l => l.Id));
 
-        private string LoadTarget(string name) => string.Equals(name, TimedLoad.World, StringComparison.OrdinalIgnoreCase) ? TimedLoad.World : ObjectId(name);
+        private string LoadTarget(WorldRunner w, TimedLoad l, string name)
+        {
+            if (string.Equals(name, TimedLoad.World, StringComparison.OrdinalIgnoreCase)) return TimedLoad.World;
+            if (!l.OfJoint) return ObjectId(name);
+            var moving = w.World.Joints.Where(j => j.Kind is WorldJointKind.Hinge or WorldJointKind.Slider).ToList();
+            return (moving.FirstOrDefault(j => string.Equals(j.Id, name, StringComparison.OrdinalIgnoreCase)) ?? moving.FirstOrDefault(j => string.Equals(j.Name, name, StringComparison.OrdinalIgnoreCase)))?.Id
+                ?? throw ApiException.Missing("joint", name, moving.Select(j => j.RosName));
+        }
 
         private static TimedLoadKind LoadKind(string name)
         {
@@ -154,6 +163,15 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[yuk-formul] The load's vector and size as given: numbers, or functions of the time.</summary>
         private static void ReadVector(JsonObject p, TimedLoad l)
         {
+            if (l.OfJoint)
+            {
+                if (p["vector"] != null || p["size"] != null) throw ApiException.BadParam("value", "a joint load has one value, along the joint's axis, in place of vector and size");
+                if (p["value"] != null) (l.X, l.XOf) = Part(p["value"]);
+                else if (l.X == 0 && l.XOf == null && l.Kind == TimedLoadKind.JointForce) throw ApiException.BadParam("value", "a number or a function of t");
+                return;
+            }
+
+            if (p["value"] != null) throw ApiException.BadParam("value", "only the joint_… kinds take it: vector [x, y, z]");
             if (p["vector"] != null)
             {
                 if (p["vector"] is not JsonArray { Count: 3 } a) throw ApiException.BadParam("vector", "expected [x, y, z], each a number or a function of t");
@@ -315,11 +333,12 @@ namespace RobotTwin.CoreSim.Automation
             var r = new JsonObject
             {
                 ["id"] = l.Id, ["target"] = l.Target, ["target_name"] = w.World.Find(l.Target)?.Name, ["kind"] = LoadKinds.First(k => k.Kind == l.Kind).Name,
-                ["vector"] = new JsonArray(Part(l.XOf, l.X), Part(l.YOf, l.Y), Part(l.ZOf, l.Z)), ["size"] = l.Size, ["unit"] = TimedLoad.UnitOf(l.Kind), ["frame"] = l.Local ? "part" : "world", ["at"] = l.Point is { } at ? J.V(at) : null,
+                ["vector"] = new JsonArray(Part(l.XOf, l.X), Part(l.YOf, l.Y), Part(l.ZOf, l.Z)), ["size"] = l.Size, ["unit"] = TimedLoad.UnitOf(l.Kind, l.OfJoint && w.World.Joints.Any(j => j.Id == l.Target && j.Kind == WorldJointKind.Slider)), ["frame"] = l.Local ? "part" : "world", ["at"] = l.Point is { } at ? J.V(at) : null,
                 ["start"] = J.N(l.Start), ["duration"] = J.N(l.Duration), ["rise"] = J.N(l.Rise), ["fall"] = J.N(l.Fall),
                 ["shape"] = LoadShapes.First(s => s.Shape == l.Shape).Name, ["frequency_hz"] = J.N(l.Frequency), ["repeat"] = l.Times, ["every"] = J.N(l.Every),
                 ["limit"] = l.Limit is { } most ? J.N(most) : null, ["whole"] = l.Whole, ["enabled"] = !l.Off, ["name"] = l.Name,
             };
+            if (l.OfJoint) r["value"] = Part(l.XOf, l.X);
             static JsonNode? Part(string? function, double number) => function != null ? JsonValue.Create(function) : J.N(number);
             if (WhenJson(w, l) is { } waits) r["when"] = waits;   // [yuk-tetik]
             if (l.Series != null)

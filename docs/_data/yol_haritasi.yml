@@ -6355,10 +6355,10 @@ asamalar:
     alan: Simülasyon
     oncelik: P1
     kim: Ana oturum
-    durum: kismen
-    tarih: 2026-12-14
-    kanit: 'HandPullTests, LoadEventTests, LoadFunctionTests, LoadSeriesTests, LoadAroundTests; load.pull, load.release, load.add when, size ve series; docs/kullanim/07-dunya.md (Etki yeri, Zamanla değişen klip, Olayla başlayan klip, Çalışan dünyada parçayı çekmek)'
-    not: 'Fareyle tutup çekme, fırlatma, çekişin çizelgeye klip olarak düşmesi ve temas, tetik bölgesi, pin gerilimi ya da kırılmayla başlayan yükler, büyüklüğü ve yönü zaman fonksiyonu olan ve CSV kaydından okunan yükler, bütün dünyaya etkiyen rüzgâr ve yerçekimi klipleri bitti. Kalan: eklem yükleri.'
+    durum: bitti
+    tarih: 2026-12-15
+    kanit: 'HandPullTests, LoadEventTests, LoadFunctionTests, LoadSeriesTests, LoadAroundTests, JointLoadTests; load.pull, load.release, load.add when, size ve series; docs/kullanim/07-dunya.md (Etki yeri, Zamanla değişen klip, Olayla başlayan klip, Çalışan dünyada parçayı çekmek)'
+    not: 'Fareyle tutup çekme, fırlatma, çekişin çizelgeye klip olarak düşmesi ve temas, tetik bölgesi, pin gerilimi ya da kırılmayla başlayan yükler, büyüklüğü ve yönü zaman fonksiyonu olan ve CSV kaydından okunan yükler, bütün dünyaya etkiyen rüzgâr ve yerçekimi klipleri, menteşe ve kızaklara verilen yük, hız ve konum bitti.'
   - id: canli-kirilma
     baslik: 'Canlı dünyada kırılan parça'
     ayrinti: 'Dayanımını aşan katı bir parça en zorlanan kesitinden ayrılır; parçaların ağı, kütlesi, ataleti ve çarpışma şekli kesilen geometriden gelir, momentum korunur, kırılma enerjisi defterden düşer. Mekanizmaya özel kural yoktur.'

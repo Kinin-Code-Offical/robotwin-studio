@@ -273,6 +273,7 @@ namespace RobotWin.Studio
             _behavior = new WindowBehavior(this, MaxButton);
             Activated += (_, _) => LogoImage.Opacity = 1;   // the logo stands for the window: dimmed while another has the focus
             Deactivated += (_, _) => LogoImage.Opacity = 0.55;
+            QuietWindow.Watch(this);   // [pencere-kilit] 3D pictures off the screen wait until it stands still
             BuildMenuBar();
             Perf.Start();
             Grid.SetRowSpan(_perf, 3);

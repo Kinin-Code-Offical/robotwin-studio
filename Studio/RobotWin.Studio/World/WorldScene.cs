@@ -1729,7 +1729,7 @@ namespace RobotWin.Studio.World
                 using (Shell.Perf.Measure("kablo okuma")) CaptureCables();   // [per-kilit] the tubes are built in FrameBuild
                 CaptureRopes();   // [ip-cizim] the ropes' ways, under the gate
                 _cablesDue = true;
-                if (Selected != null)
+                if (Selected != null || HighlightedJoint != null)
                 {
                     using (Shell.Perf.Measure("seçim")) RebuildOverlay();
                 }
@@ -2291,7 +2291,7 @@ namespace RobotWin.Studio.World
         /// <summary>The picked parts' boxes drawn again where the parts are now (a run stopped: back where they were laid).</summary>
         internal void RedrawSelection()
         {
-            if (Selected != null) RebuildOverlay();
+            if (Selected != null || HighlightedJoint != null) RebuildOverlay();
         }
 
         /// <summary>[montaj-ortami] A right-click on a part (not dragged): the page opens the part's menu there.</summary>

@@ -128,8 +128,13 @@ namespace RobotWin.Studio.Pages
             _loadPick = id;
             Scene.PickedLoad = id;
             _loads?.Pick(id);
+            string? joint = World?.Loads?.FirstOrDefault(l => l.Id == id) is { OfJoint: true } on ? on.Target : null;
+            if (joint != null || _jointOfPick) Scene.HighlightJoint(joint);   // [yuk-eklem] the joint it is on, in the scene
+            _jointOfPick = joint != null;
             BuildInspector();
         }
+
+        private bool _jointOfPick;
 
         private void ForgetLoadPick()
         {
@@ -147,6 +152,18 @@ namespace RobotWin.Studio.Pages
                     Target = TimedLoad.World, Kind = kind.Kind, Start = time, Duration = 2,
                     Vector = kind.Kind == TimedLoadKind.Wind ? new Vec3(5, 0, 0) : new Vec3(0, 0, Math.Round(world.Environment.RunGravity, 5))   // weightless while it lasts
                 };
+            if (kind.OfJoint && LoadTimeline.Moving(world, objectId) is { } joint)
+            {
+                // [yuk-eklem] a push its part feels, a turn in six seconds, half a radian
+                double weighs = Math.Max(1e-4, world.Find(joint.ObjectA) is { } moved ? EstimateMass(world, moved) / 1000.0 : 0.1);
+                bool slide = joint.Kind == WorldJointKind.Slider;
+                return new TimedLoad
+                {
+                    Target = objectId, Kind = kind.Kind, Start = time, Duration = 1,
+                    X = kind.Kind switch { TimedLoadKind.JointForce => Math.Round(slide ? 5 * weighs : weighs, 3) is var f && f > 0 ? f : 0.001, TimedLoadKind.JointSpeed => slide ? 0.1 : 1, _ => slide ? 0.05 : 0.5 }
+                };
+            }
+
             var o = world.Find(objectId)!;
             double kg = Math.Max(1e-4, EstimateMass(world, o) / 1000.0);
             var box = Scene.LocalBounds(objectId);
@@ -184,9 +201,9 @@ namespace RobotWin.Studio.Pages
             {
                 if (w.Loads?.FirstOrDefault(l => l.Id == _loadPick) is { } l) change(l);
             });
-            string unit = TimedLoad.UnitOf(load.Kind);
+            string unit = LoadTimeline.Unit(world, load);
             var kind = LoadClipKind.Of(load);
-            Add(Caption(Shell.Lang.T(kind.Name) + " · " + (load.OfWorld ? Shell.Lang.T("Ortam") : world.Find(load.Target) is { } on ? Shell.Lang.T(on.Name) : "?"), 0));
+            Add(Caption(Shell.Lang.T(kind.Name) + " · " + (load.OfWorld ? Shell.Lang.T("Ortam") : LoadTimeline.Moving(world, load.Target) is { } hinge ? LoadTimeline.JointName(world, hinge) : world.Find(load.Target) is { } on ? Shell.Lang.T(on.Name) : "?"), 0));
             if (load.Problem() is { } wrong) Add(Note(Shell.Lang.T(wrong.Turkish)));
             Add(Switch("Açık", !load.Off, on => Set(on ? "Klip açıldı" : "Klip kapatıldı", l => l.Off = !on)));
             bool follows = load.HasFunctions, canFollow = TimedLoad.CanFollow(load.Kind) && !load.AtOnce && load.Track == null;
@@ -198,16 +215,17 @@ namespace RobotWin.Studio.Pages
             }
 
             if (follows) FunctionFields(load, unit, Add, Set);
-            if (load.Track == null && !follows) Add(Vector3Row($"X · Y · Z ({unit})", load.X, load.Y, load.Z, (x, y, z) => Set("Değer değişti", l => l.Vector = new Vec3(x, y, z)), "0.#####"));
-            if (!follows) Add(NumberField(Shell.Lang.T("Değer") + $" ({unit})", load.Vector.Length, v => Set("Değer değişti", l =>
+            if (load.OfJoint && !follows) Add(NumberField(Shell.Lang.T("Değer") + $" ({unit})", load.X, v => Set("Değer değişti", l => l.X = v), -1e9, 1e9, "0.#####"));
+            if (load.Track == null && !follows && !load.OfJoint) Add(Vector3Row($"X · Y · Z ({unit})", load.X, load.Y, load.Z, (x, y, z) => Set("Değer değişti", l => l.Vector = new Vec3(x, y, z)), "0.#####"));
+            if (!follows && !load.OfJoint) Add(NumberField(Shell.Lang.T("Değer") + $" ({unit})", load.Vector.Length, v => Set("Değer değişti", l =>
             {
                 double n = l.Vector.Length;
                 l.Vector = n > 1e-12 ? l.Vector * (v / n) : new Vec3(v, 0, 0);
             }), 0, 1e9, "0.#####"));
             var frame = new Segmented(new[] { ("world", Shell.Lang.T("Dünya")), ("part", Shell.Lang.T("Parça")) }, load.Local ? "part" : "world");
             frame.Changed += v => Set("Eksenler değişti", l => l.Local = v == "part");
-            if (load.Track == null && !load.OfWorld) Add(Labeled(Shell.Lang.T("Eksenler"), frame));   // (a recorded pull goes the world's ways it went)
-            if (!load.OfWorld) Add(Caption("Etki yeri"));
+            if (load.Track == null && !load.OfWorld && !load.OfJoint) Add(Labeled(Shell.Lang.T("Eksenler"), frame));   // (a recorded pull goes the world's ways it went)
+            if (!load.OfWorld && !load.OfJoint) Add(Caption("Etki yeri"));
             if (load.Kind is TimedLoadKind.Force or TimedLoadKind.Impulse && !load.Whole)
             {
                 Add(Switch("Ağırlık merkezinde", load.At == null, on => Set("Etki noktası değişti", l =>
@@ -225,13 +243,13 @@ namespace RobotWin.Studio.Pages
                     Add(Vector3Row("Etki noktası (mm) X · Y · Z", at.X * 1000, at.Y * 1000, at.Z * 1000, (x, y, z) => Set("Etki noktası değişti", l => l.Point = new Vec3(x, y, z) / 1000), "0.###"));
             }
 
-            if (load.IsSpeed && !load.AtOnce)
+            if (load.IsSpeed && !load.AtOnce || load.Kind is TimedLoadKind.JointSpeed or TimedLoadKind.JointPosition)
             {
                 Add(Switch("Gücü sınırlı", load.Limit != null, on => Set("Sınır değişti", l => l.Limit = on ? 10 : (double?)null)));
-                if (load.Limit is { } most) Add(NumberField(load.Turns ? "En çok tork (N·m)" : "En çok kuvvet (N)", most, v => Set("Sınır değişti", l => l.Limit = v), 1e-9, 1e12, "0.#####"));
+                if (load.Limit is { } most) Add(NumberField(load.Turns || load.OfJoint && LoadTimeline.Moving(world, load.Target)?.Kind == WorldJointKind.Hinge ? "En çok tork (N·m)" : "En çok kuvvet (N)", most, v => Set("Sınır değişti", l => l.Limit = v), 1e-9, 1e12, "0.#####"));
             }
 
-            if (load.Kind is not (TimedLoadKind.Torque or TimedLoadKind.Twist) && !load.OfWorld)
+            if (load.Kind is not (TimedLoadKind.Torque or TimedLoadKind.Twist) && !load.OfWorld && !load.OfJoint)
                 Add(Switch("Bağlı her şeye", load.Whole, on => Set("Etki değişti", l => l.Whole = on)));
 
             Add(Caption("Zaman"));
@@ -321,7 +339,7 @@ namespace RobotWin.Studio.Pages
                     var was = l.When;
                     l.When = new LoadTrigger { Event = e, Again = was?.Again ?? false };
                     if (l.When.OfZone) l.When.With = was?.OfZone == true ? was.With : zones[0].Id;
-                    if (l.OfWorld && e is LoadEvent.Contact or LoadEvent.Break && l.OfWorld) l.When.Of = parts.FirstOrDefault()?.Id;
+                    if ((l.OfWorld || l.OfJoint) && e is LoadEvent.Contact or LoadEvent.Break && (l.OfWorld || l.OfJoint)) l.When.Of = parts.FirstOrDefault()?.Id;
                     if (!l.When.OfPin) return;
                     l.When.Level = was?.OfPin == true ? was.Level : 2.5;
                     l.When.Pin = was?.OfPin == true ? was.Pin : wired[0].Id + ":" + Scene.PinsOf(wired[0].Id)[0].Pin;

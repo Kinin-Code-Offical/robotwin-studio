@@ -11,7 +11,7 @@ Arayüz, API, dosya ve motor aynı yapıyı kullanır (`Sandbox/TimedLoad.cs`, d
 | Alan | Anlamı |
 | --- | --- |
 | `Target` | etki ettiği nesne |
-| `Kind` | `force` N · `torque` N·m · `impulse` N·s · `twist` N·m·s · `velocity` m/s · `spin` rad/s · `acceleration` m/s² · bütün dünyaya `wind` m/s, `gravity` m/s² |
+| `Kind` | `force` N · `torque` N·m · `impulse` N·s · `twist` N·m·s · `velocity` m/s · `spin` rad/s · `acceleration` m/s² · bütün dünyaya `wind` m/s, `gravity` m/s² · ekleme `joint_force`, `joint_speed`, `joint_position` |
 | `X, Y, Z`, `Local` | vektör, dünyanın ya da parçanın eksenlerinde |
 | `At` | etki noktası (parçanın çerçevesinde, m); boş: ağırlık merkezi |
 | `Start`, `Duration` | başlangıç ve süre (s) |
@@ -122,6 +122,18 @@ kendisidir. Biçim, yumuşak giriş ve çıkış bununla çarpılır.
 * IMU özgül kuvveti sahnenin o anki yerçekiminden hesaplar.
 * Fonksiyonlarında `x y z vx vy vz` sıfırdır: dünyanın yeri yoktur.
 * Çizelgede **Ortam** izi; eksen, etki yeri ve "bağlı her şeye" ayarı yoktur.
+
+## Eklem yükleri
+
+`JointForce`, `JointSpeed` ve `JointPosition` türlerinin hedefi bir menteşe ya da kızaktır; tek değerleri (`X` ya da `XOf`) eklemin
+ekseni boyuncadır (`WorldPhysics.JointLoads.cs`, `JointLoadTests`).
+
+* Yük, eklemin iki parçasına eşit ve ters verilir; serbest bir çiftin momentumu değişmez.
+* Hız ve konum, eklemin motoru gibi çözücüde tutulur. Konum yolunun hızı ileri beslenir, sapma motorların kendi kazancıyla kapanır.
+* Eklemin kendi motorunun ayarları saklanır, yük bitince geri verilir.
+* Fonksiyonlarında `x` eklemin yeri, `vx` hızıdır: `-5*x` bir burulma yayıdır.
+* Parça kopyalanınca eklemlerinin yükleri de kopyalanır, silinince silinir.
+* Ekranda eklemin kendi izi vardır; sağ tık listesinde parçanın menteşe ve kızakları altında. Seçilen klibin eklemi sahnede vurgulanır.
 
 ## Dosyadan okunan diziler
 

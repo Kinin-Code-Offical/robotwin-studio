@@ -32,7 +32,16 @@ namespace RobotTwin.CoreSim.Sandbox
         Wind,
 
         /// <summary>[yuk-ortam] A gravity (m/s²) over the whole world, added to its own: 9.81 up leaves a world of Earth's weightless.</summary>
-        Gravity
+        Gravity,
+
+        /// <summary>[yuk-eklem] A twist about a hinge's axis (N·m) or a push along a slide's (N): one way on one of its parts, the other way on the other.</summary>
+        JointForce,
+
+        /// <summary>[yuk-eklem] A joint's speed, held (rad/s, m/s).</summary>
+        JointSpeed,
+
+        /// <summary>[yuk-eklem] A joint's place, followed (rad, m).</summary>
+        JointPosition
     }
 
     /// <summary>[yuk-cizelgesi] How a load goes over its time.</summary>
@@ -161,6 +170,10 @@ namespace RobotTwin.CoreSim.Sandbox
         [JsonIgnore]
         public bool OfWorld => Kind is TimedLoadKind.Wind or TimedLoadKind.Gravity;
 
+        /// <summary>[yuk-eklem] It acts on a hinge or a slide, its target; its value is <see cref="X"/> or <see cref="XOf"/>, along the joint's axis.</summary>
+        [JsonIgnore]
+        public bool OfJoint => Kind is TimedLoadKind.JointForce or TimedLoadKind.JointSpeed or TimedLoadKind.JointPosition;
+
         /// <summary>A speed, given or held, rather than a push.</summary>
         [JsonIgnore]
         public bool IsSpeed => Kind is TimedLoadKind.Velocity or TimedLoadKind.Spin;
@@ -192,7 +205,19 @@ namespace RobotTwin.CoreSim.Sandbox
             TimedLoadKind.Velocity => "m/s",
             TimedLoadKind.Spin => "rad/s",
             TimedLoadKind.Wind => "m/s",
+            TimedLoadKind.JointForce => "N·m",
+            TimedLoadKind.JointSpeed => "rad/s",
+            TimedLoadKind.JointPosition => "rad",
             _ => "m/s²"
+        };
+
+        /// <summary>[yuk-eklem] A joint load's unit on a slide, the others' as they are.</summary>
+        public static string UnitOf(TimedLoadKind kind, bool slide) => !slide ? UnitOf(kind) : kind switch
+        {
+            TimedLoadKind.JointForce => "N",
+            TimedLoadKind.JointSpeed => "m/s",
+            TimedLoadKind.JointPosition => "m",
+            _ => UnitOf(kind)
         };
 
         public TimedLoad Clone()
@@ -230,7 +255,7 @@ namespace RobotTwin.CoreSim.Sandbox
             if (wave && Frequency > 10_000) return ("sıklığı 10 kHz'in üstünde", "its frequency is above 10 kHz");
             if (Limit is <= 0) return ("sınırı 0'dan büyük olmalı", "its limit must be above 0");
             if (When?.Problem() is { } waits) return waits;
-            if (OfWorld && When is { Event: LoadEvent.Contact or LoadEvent.Break } w && string.IsNullOrEmpty(w.Of)) return ("beklediği parça seçilmemiş", "the part it waits for is not given");
+            if ((OfWorld || OfJoint && When?.Event == LoadEvent.Contact) && When is { Event: LoadEvent.Contact or LoadEvent.Break } w && string.IsNullOrEmpty(w.Of)) return ("beklediği parça seçilmemiş", "the part it waits for is not given");
             if (OfWorld != string.Equals(Target, World, StringComparison.OrdinalIgnoreCase))
                 return OfWorld ? ("rüzgâr ve yerçekimi bütün dünyaya etkir", "a wind and a gravity act on the whole world: their target is \"world\"") : ("bir parçaya etkir, dünyaya değil", "it acts on a part, not on the world");
             if (FunctionsProblem() is { } function) return function;   // [yuk-formul] Sandbox/TimedLoad.Formulas.cs

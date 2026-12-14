@@ -279,6 +279,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Its value (with its size's sign when only the size is a function), in its unit, <paramref name="t"/> seconds into it.</summary>
         public double SignedAt(double t)
         {
+            if (OfJoint) return VectorAt(t).X;   // [yuk-eklem] along its axis or against it
             if (!HasFunctions) return ShapeAt(t) * Vector.Length;
             var v = VectorAt(t);
             return Turning ? v.Length : v.Dot(Vector) < 0 ? -v.Length : v.Length;
@@ -287,7 +288,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Its largest value over its time and whether it goes both ways: what its curve is drawn to.</summary>
         public (double Most, bool BothWays) Peak()
         {
-            if (!HasFunctions) return (Vector.Length, IsWave(Shape));
+            if (!HasFunctions) return (Vector.Length, IsWave(Shape) || OfJoint && X < 0);
             var c = Functions();
             double key = Duration + 1e3 * Rise + 1e6 * Fall + 1e9 * Frequency + X + 7 * Y + 13 * Z + (int)Shape;
             if (!double.IsNaN(c.Peak) && c.PeakFor == key) return (c.Peak, c.BothWays);

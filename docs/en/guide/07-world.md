@@ -1150,6 +1150,8 @@ The **Timeline** tab of the bottom panel puts forces, torques, impulses, speeds 
 | **Speed at once**, **Turning at once** | Given at that moment: a launch, a start already turning |
 | **Acceleration** (m/s²) | The same acceleration all through the part, as a field gives it |
 | **Wind** (m/s), **Gravity** (m/s²) | Act on the whole world and stand in the **Environment** lane at the top of the timeline. They are added to the world's own wind and gravity: 9.81 m/s² up leaves the world weightless for that time. A sideways gravity given by a function or a record is the same as shaking the floor |
+| **Joint load** (N·m, on a slide N) | Turns or pushes the two parts of a hinge or a slide against each other: what it gives one it gives the other the opposite way |
+| **Joint speed** (rad/s, m/s), **Joint position** (rad, m) | Keeps the joint at that speed, or takes it along the path it is given; a position is counted from where the joint was made. A motor of the joint's own waits for that time and then goes on. **Limited power** sets the most torque or force it uses |
 
 - **Adding:** drag an icon from the bar onto a lane or onto a body in the 3D view; a click on it adds to the picked object at the cursor's moment. A right-click on a lane's empty room opens the same list. An object dropped on the timeline from the scene tree gets an empty lane.
 - **Moving:** drag the clip along its lane. Let go on another lane, or on another body in the 3D view, it goes to that body.

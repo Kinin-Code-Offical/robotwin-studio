@@ -7,16 +7,28 @@ namespace RobotTwin.CoreSim.Sandbox
 {
     /// <summary>
     /// [yuk-formul] The timed loads that follow functions (Sandbox/TimedLoad.Formulas.cs). A step gives the functions' mean over it, with
-    /// the part where the step finds it. A speed whose parts are functions is held in each of those parts; one whose size alone is a
+    /// the part a little into it (<see cref="ReadAhead"/>). A speed whose parts are functions is held in each of those parts; one whose size alone is a
     /// function is held along its vector, as a plain one is.
     /// </summary>
     public sealed partial class WorldPhysics
     {
+        /// <summary>
+        /// How far into the step (s) a load reads the place of its part, going as it goes now. The force it finds there acts over the whole
+        /// step, in n substeps: (n − 1)/2n of the step is where a spring written as −k·x neither gives energy nor takes any. Read where
+        /// the step begins, it gave the part a little in every step, and a stiff one more and more.
+        /// </summary>
+        private double ReadAhead(SceneBody body)
+        {
+            double h = Math.Min(Scene.MaxSubstep, Math.Min(body.SubstepLimit, body.TurnLimit)), n = Math.Max(1, Math.Ceiling(Step / h - 1e-9));
+            return Step * (n - 1) / (2 * n);
+        }
+
         private void Follow(RunningLoad r, Quat turn, double from, double to)
         {
             var l = r.Load;
             var body = r.Piece ?? r.Item!.Body;
-            var now = new LoadState(Scene.Time, r.Point, body.Velocity + body.AngularVelocity.Cross(r.Point - body.Position));
+            var speed = body.Velocity + body.AngularVelocity.Cross(r.Point - body.Position);
+            var now = new LoadState(Scene.Time, r.Point + speed * ReadAhead(body), speed);
             Vec3 World(Vec3 v) => l.Local ? turn.Rotate(v) : v;
             var sum = l.VectorSum(from, to, now);
             double most = l.Peak().Most;

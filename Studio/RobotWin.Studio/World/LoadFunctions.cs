@@ -170,6 +170,9 @@ namespace RobotWin.Studio.World
 
         public LoadCurve() => Height = 92;
 
+        /// <summary>The unit it is in; null: the load's kind's own.</summary>
+        public string? Unit { get; set; }
+
         public TimedLoad? Load
         {
             get => _load;
@@ -197,7 +200,7 @@ namespace RobotWin.Studio.World
                 double t = l.Duration * Math.Min(i + 1e-6, n - 1e-6) / n;
                 values[i] = l.VectorAt(t);
                 sizes[i] = l.SignedAt(t);
-                foreach (double v in l.Turning ? new[] { values[i].X, values[i].Y, values[i].Z, sizes[i] } : new[] { sizes[i] })
+                foreach (double v in l.Turning && !l.OfJoint ? new[] { values[i].X, values[i].Y, values[i].Z, sizes[i] } : new[] { sizes[i] })
                 {
                     most = Math.Max(most, v);
                     least = Math.Min(least, v);
@@ -222,7 +225,7 @@ namespace RobotWin.Studio.World
                 dc.DrawGeometry(null, new Pen(Res(brush), wide) { LineJoin = PenLineJoin.Round }, g);
             }
 
-            if (l.Turning)
+            if (l.Turning && !l.OfJoint)
             {
                 Draw(i => values[i].X, "B.Danger", 1.2);
                 Draw(i => values[i].Y, "B.Success", 1.2);
@@ -240,7 +243,7 @@ namespace RobotWin.Studio.World
             }
 
             string N(double v) => v.ToString(Math.Abs(v) >= 100 ? "0" : Math.Abs(v) >= 10 ? "0.#" : "0.###", CultureInfo.CurrentCulture);
-            string unit = " " + TimedLoad.UnitOf(l.Kind);
+            string unit = " " + (Unit ?? TimedLoad.UnitOf(l.Kind));
             Text(N(most) + unit, 6, 3, false);
             if (least < 0) Text(N(least) + unit, 6, h - 17, false);
             Text(N(l.Duration) + " s", w - 6, h - 17, true);

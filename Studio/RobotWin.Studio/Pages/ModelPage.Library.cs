@@ -260,7 +260,7 @@ namespace RobotWin.Studio.Pages
                 Show(LibraryPictures[key]);
             }
             else
-                Dispatcher.BeginInvoke(new Action(() =>
+                Shell.QuietWindow.When(b, () =>   // [pencere-kilit]
                 {
                     if (!LibraryPictures.TryGetValue(key, out var bmp))
                     {
@@ -269,7 +269,7 @@ namespace RobotWin.Studio.Pages
                     }
 
                     Show(bmp);
-                }), DispatcherPriority.ApplicationIdle);
+                });
             return b;
         }
 

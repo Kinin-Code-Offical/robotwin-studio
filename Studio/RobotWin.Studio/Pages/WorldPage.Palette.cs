@@ -147,7 +147,7 @@ namespace RobotWin.Studio.Pages
 
                 if (PalettePictures.TryGet(pictureKey, out var known)) Show(known);
                 else if (Shell.Unattended.Active) Show(PalettePictures.Draw(pictureKey, make, Lib));   // a picture at once, not when idle
-                else Dispatcher.BeginInvoke(new Action(() => Show(PalettePictures.Draw(pictureKey, make, Lib))), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                else Shell.QuietWindow.When(border, () => Show(PalettePictures.Draw(pictureKey, make, Lib)));   // [pencere-kilit]
             }
             else
             {

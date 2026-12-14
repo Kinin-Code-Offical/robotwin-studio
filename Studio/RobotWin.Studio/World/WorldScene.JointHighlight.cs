@@ -44,13 +44,22 @@ namespace RobotWin.Studio.World
                 g.Children.Add(box);
             }
 
+            // the joint goes with the part it is on: where that has gone from where the joint was made
+            var marks = new Model3DGroup();
+            g.Children.Add(marks);
+            if (_items.TryGetValue(j.ObjectA, out var on) && on.Placed is { HasInverse: true } placed)
+            {
+                placed.Invert();
+                if (placed * on.Current is var gone && !gone.IsIdentity) marks.Transform = new MatrixTransform3D(gone);
+            }
+
             var p = new Point3D(j.AnchorX, j.AnchorY, j.AnchorZ);
-            g.Children.Add(new GeometryModel3D(M.Sphere(0.003, p.X, p.Y, p.Z, 12), amber));
+            marks.Children.Add(new GeometryModel3D(M.Sphere(0.003, p.X, p.Y, p.Z, 12), amber));
             var axis = new Vector3D(j.AxisX, j.AxisY, j.AxisZ);
             if (j.Axial && axis.Length > 1e-9)
             {
                 axis.Normalize();
-                g.Children.Add(new GeometryModel3D(Edge(p - axis * 0.04, p + axis * 0.04, 0.0008), amber));
+                marks.Children.Add(new GeometryModel3D(Edge(p - axis * 0.04, p + axis * 0.04, 0.0008), amber));
             }
         }
     }

@@ -21,6 +21,8 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             public TimedLoad Load = null!;
             public Item? Item;
+            public SceneJoint? Joint;                // [yuk-eklem] the hinge or the slide it acts on
+            public (JointDrive Drive, double Speed, double Angle, double Most, double Stiffness, double Damping)? Own;   // and that joint's own drive, while the load has it
             public bool On;
             public double Since;                     // the start of the one that is on
             public bool Told;                        // its start is in the log
@@ -81,7 +83,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
                 else
                 {
-                    var r = new RunningLoad { Load = l.Clone(), Item = _items.TryGetValue(l.Target, out var it) ? it : null };
+                    var r = new RunningLoad { Load = l.Clone(), Item = !l.OfJoint && _items.TryGetValue(l.Target, out var it) ? it : null };
+                    if (l.OfJoint) r.Joint = Scene.Joints.FirstOrDefault(j => j.Kind is JointKind.Hinge or JointKind.Slider && string.Equals(j.Id, l.Target, StringComparison.OrdinalIgnoreCase));
                     if (l.When != null && _timedLoads.FirstOrDefault(x => x.Load.Id == l.Id && x.Load.Target == l.Target && LoadTrigger.Same(x.Load.When, l.When)) is { } was)
                         (r.Fired, r.MetAt, r.Inside, r.Past) = (was.Fired, was.MetAt, was.Inside, was.Past);   // [yuk-tetik] what it waits for has happened all the same
                     next.Add(r);
@@ -105,6 +108,12 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var r in _timedLoads)
             {
                 if (r.Load.OfWorld) continue;
+                if (r.Load.OfJoint)
+                {
+                    StepJointLoad(r, t0, t1);   // [yuk-eklem] Sandbox/WorldPhysics.JointLoads.cs
+                    continue;
+                }
+
                 double zero = r.Load.When == null ? 0 : r.Fired ?? double.NaN;   // its times are counted from here
                 var on = r.Item == null || double.IsNaN(zero) ? null : r.Load.On(t0 - zero, t1 - zero) + zero;
                 if (on is not { } since)
@@ -517,6 +526,7 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var h in r.Holds) Scene.Holds.Remove(h);
             r.Holds.Clear();
             r.HoldPart.Clear();
+            GiveBack(r);   // [yuk-eklem]
             r.On = false;
             r.Force = r.Torque = r.Value = Vec3.Zero;
             r.Level = 0;
@@ -536,9 +546,9 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             var l = r.Load;
             var (tr, en) = NameOf(l.Kind);
-            string unit = TimedLoad.UnitOf(l.Kind), name = r.Item?.Object.Name ?? "Ortam", inEnglish = r.Item?.Object.Name ?? "Environment";
+            string unit = TimedLoad.UnitOf(l.Kind, r.Joint?.Kind == JointKind.Slider), name = r.Joint?.Id ?? r.Item?.Object.Name ?? "Ortam", inEnglish = r.Joint?.Id ?? r.Item?.Object.Name ?? "Environment";
             double value = l.HasFunctions ? l.Peak().Most : l.Vector.Length;
-            Scene.Report(new PhysicsEvent(Scene.Time, r.Item?.Object.Id ?? "dünya", PhysicsEventKind.Information, code,
+            Scene.Report(new PhysicsEvent(Scene.Time, r.Joint?.Id ?? r.Item?.Object.Id ?? "dünya", PhysicsEventKind.Information, code,
                 $"{name}: {value.ToString("0.###", TextCulture.Turkish)} {unit} {tr} {turkish}",
                 $"{inEnglish}: {en} of {value.ToString("0.###", CultureInfo.InvariantCulture)} {unit} {english}", value, false));
         }
@@ -554,6 +564,9 @@ namespace RobotTwin.CoreSim.Sandbox
             TimedLoadKind.Spin => ("dönme hızı", "turning speed"),
             TimedLoadKind.Wind => ("rüzgâr", "wind"),
             TimedLoadKind.Gravity => ("yerçekimi", "gravity"),
+            TimedLoadKind.JointForce => ("eklem yükü", "joint load"),
+            TimedLoadKind.JointSpeed => ("eklem hızı", "joint speed"),
+            TimedLoadKind.JointPosition => ("eklem konumu", "joint position"),
             _ => ("ivme", "acceleration")
         };
     }

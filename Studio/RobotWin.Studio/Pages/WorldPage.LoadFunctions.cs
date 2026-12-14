@@ -19,6 +19,14 @@ namespace RobotWin.Studio.Pages
         private static void FollowFunctions(TimedLoad l, bool follow)
         {
             if (follow == l.HasFunctions) return;
+            if (l.OfJoint)
+            {
+                // [yuk-eklem] one value, along the joint's axis
+                (l.X, l.XOf) = follow ? (0, l.X.ToString("0.######", CultureInfo.InvariantCulture)) : (Math.Round(l.LargestVector().X, 6), (string?)null);
+                if (!follow) l.Series = null;
+                return;
+            }
+
             if (follow)
             {
                 // the size apart, the vector is a way: 1, 0, 0 rather than the 5, 0, 0 it was
@@ -70,6 +78,30 @@ namespace RobotWin.Studio.Pages
             {
                 ("Sinüs", s + "*sin(2*pi*t)"), ("Artan", s + "*t/T"), ("Azalan", s + "*(1 - t/T)"), ("Sönen titreşim", s + "*exp(-3*t)*cos(2*pi*5*t)"), ("Aç kapa", s + "*(square(t, 0.5) > 0)")
             };
+            if (load.OfJoint)
+            {
+                // [yuk-eklem] one box: the joint's twist or push, its speed or its place
+                curve.Unit = unit;
+                var one = new FunctionBox(Shell.Lang.T("Değer") + " (" + unit + ")", FunctionBox.Shown(load.XOf, load.X), waves, false, f => Give(l => (l.XOf, l.X) = (f, 0)), load.Series)
+                {
+                    FromFile = () => AddSeries(load, set, (l, f) => (l.XOf, l.X) = (f, 0))
+                };
+                add(one);
+                add(curve);
+                foreach (var file in (load.Series ?? new List<LoadSeries>()).GroupBy(x => x.File ?? string.Empty)) add(SeriesRow(load, file.ToList(), set));
+                void Redraw()
+                {
+                    if (one.Now == null) return;
+                    var l = load.Clone();
+                    (l.XOf, l.X) = (one.Now, 0);
+                    curve.Load = l;
+                }
+
+                one.Typing = Redraw;
+                Redraw();
+                return;
+            }
+
             var sizeBox = new FunctionBox(Shell.Lang.T("Büyüklüğü") + " (" + unit + ")", load.Size ?? string.Empty, waves, true, f => Give(l => l.Size = f.Length > 0 ? f : null), load.Series)
             {
                 FromFile = () => AddSeries(load, set, (l, f) => l.Size = f)

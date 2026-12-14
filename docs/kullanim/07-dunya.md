@@ -1145,8 +1145,10 @@ Alt paneldeki **Zaman çizelgesi** sekmesi parçalara zamanında kuvvet, tork, d
 | **Anlık hız**, **Anlık dönme** | O anda verilir: fırlatma, dönerek başlama |
 | **İvme** (m/s²) | Parçanın her yerine aynı ivmeyi verir, bir alan gibi |
 | **Rüzgâr** (m/s), **Yerçekimi** (m/s²) | Bütün dünyaya etkir ve çizelgenin en üstündeki **Ortam** izinde durur. Dünyanın kendi rüzgârına ve yerçekimine eklenir: yukarı 9,81 m/s² dünyayı o süre ağırlıksız bırakır. Yatay bir yerçekimini fonksiyonla ya da kayıttan vermek, zemini sarsmakla aynı şeydir |
+| **Eklem yükü** (N·m, kızakta N) | Menteşenin ya da kızağın iki parçasını birbirine karşı döndürür ya da iter: birine verdiğinin tersini ötekine verir |
+| **Eklem hızı** (rad/s, m/s), **Eklem konumu** (rad, m) | Eklemi süresi boyunca o hızda tutar ya da verilen yolda götürür; konum, eklemin kurulduğu yerden sayılır. Eklemin kendi motoru bu sürede bekler, sonra kaldığı yerden sürer. **Gücü sınırlı** en çok uygulanacak torku ya da kuvveti belirler |
 
-- **Eklemek:** çubuktaki simgeyi bir ize ya da 3B görünümdeki bir cismin üstüne sürükleyin; simgeye tıklamak seçili nesneye imlecin anında ekler. İzin boş yerine sağ tık da aynı listeyi açar. Sahne ağacından çizelgeye bırakılan nesneye boş bir iz açılır.
+- **Eklemek:** çubuktaki simgeyi bir ize ya da 3B görünümdeki bir cismin üstüne sürükleyin; simgeye tıklamak seçili nesneye imlecin anında ekler. İzin boş yerine sağ tık da aynı listeyi açar; bir parçanın menteşe ve kızakları bu listenin sonundadır ve kendi izlerinde durur. Sahne ağacından çizelgeye bırakılan nesneye boş bir iz açılır.
 - **Taşımak:** klibi izinde sürükleyin. Başka bir ize ya da 3B görünümdeki başka bir cisme bırakırsanız o cisme geçer.
 - **Uzatmak, kısaltmak:** klibi ucundan çekin. Üst köşelerindeki kareler yumuşak giriş ve çıkışıdır.
 - **Değer:** klibe çift tıklayıp yazın. Yönü, etki noktası, dalga biçimi, tekrarı ve tutulan hızın en çok uygulayacağı kuvvet **Özellikler**'dedir.

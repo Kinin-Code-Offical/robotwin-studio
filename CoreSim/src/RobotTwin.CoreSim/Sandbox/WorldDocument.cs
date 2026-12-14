@@ -1066,7 +1066,7 @@ namespace RobotTwin.CoreSim.Sandbox
             }
             if (Loads != null)
             {
-                Loads.RemoveAll(l => l.Target == o.Id);   // [yuk-cizelgesi]
+                Loads.RemoveAll(l => l.Target == o.Id || l.OfJoint && Joints.All(j => j.Id != l.Target));   // [yuk-cizelgesi] [yuk-eklem]
                 if (Loads.Count == 0) Loads = null;
             }
 

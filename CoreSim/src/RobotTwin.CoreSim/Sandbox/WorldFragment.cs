@@ -56,7 +56,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var jointIds = new HashSet<string>(joints.Select(j => j.Id), StringComparer.OrdinalIgnoreCase);
             if (world.Couplings != null)
                 f.Couplings.AddRange(world.Couplings.Where(c => jointIds.Contains(c.JointA) && jointIds.Contains(c.JointB)).Select(Copy));
-            if (world.Loads != null) f.Loads.AddRange(world.Loads.Where(l => set.Contains(l.Target)).Select(l => l.Clone()));
+            if (world.Loads != null) f.Loads.AddRange(world.Loads.Where(l => l.OfJoint ? jointIds.Contains(l.Target) : set.Contains(l.Target)).Select(l => l.Clone()));
             return f;
         }
 
@@ -168,7 +168,7 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 var l = src.Clone();
                 l.Id = world.NextId("L");
-                l.Target = ids[src.Target];
+                l.Target = src.OfJoint ? jointIds[src.Target] : ids[src.Target];
                 l.When?.Rename(id => ids.TryGetValue(id, out var copy) ? copy : null);   // [yuk-tetik]
                 (world.Loads ??= new List<TimedLoad>()).Add(l);
             }
