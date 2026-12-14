@@ -54,6 +54,36 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(c.AngularVelocity.Z * r / c.Velocity.X, 0.99, 1.01);
         }
 
+        /// <summary>
+        /// A disc on its rim set into a 20 mm ramp, up to past the ramp's middle, comes out where its middle is, on top, and rolls
+        /// down it. Nearer the underside, it had been pushed out there.
+        /// </summary>
+        [Theory]
+        [InlineData(0.002)]
+        [InlineData(0.009)]
+        [InlineData(0.011)]
+        [InlineData(0.017)]
+        public void ADiscSetIntoARampComesOutOnItsTop(double deep)
+        {
+            var s = new PhysicsScene { AirDensity = 0, GroundEnabled = false };
+            var lean = Quat.FromAxisAngle(Vec3.UnitY, 15 * Math.PI / 180);
+            Vec3 up = lean.Rotate(Vec3.UnitZ), down = lean.Rotate(Vec3.UnitX);
+            var ramp = s.AddBody(SceneBody.Box("ramp", new Vec3(2, 0.4, 0.02), 10, Vec3.Zero, "steel"));
+            ramp.IsStatic = true;
+            ramp.Orientation = lean;
+            s.SetPair("steel", "steel", new ContactProperties(0.5, 0.5, 0, 0, 1e8));
+            var disc = s.AddBody(SceneBody.Cylinder("disc", 0.05, 0.04, 0.4, down * -0.8 + up * (0.06 - deep), "steel"));
+            disc.Orientation = Quat.FromAxisAngle(Vec3.UnitX, Math.PI / 2);
+            disc.DragArea = Vec3.Zero;
+            for (int i = 0; i < 200; i++) s.Step(1e-3);
+            double over = disc.Position.Dot(up) - 0.06, from = disc.Position.Dot(down), v = disc.Velocity.Dot(down);
+            for (int i = 0; i < 500; i++) s.Step(1e-3);
+            double a = 2 * (disc.Position.Dot(down) - from - v * 0.5) / 0.25, expected = 9.81 * Math.Sin(15 * Math.PI / 180) / 1.5;
+            _out.WriteLine($"{deep * 1000:F0} mm in: {over * 1000:F3} mm over the ramp after 0.2 s, then rolls at {a:F3} m/s² ({expected:F3})");
+            Assert.InRange(over, -1e-4, 1e-3);
+            Assert.InRange(a / expected, 0.98, 1.02);
+        }
+
         /// <summary>A box or another cylinder laid on an upright cylinder's top at random.</summary>
         [Fact]
         public void WhatIsSetOnItsTopStandsWhileItsMiddleIsOverIt()

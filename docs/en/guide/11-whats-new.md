@@ -2,6 +2,33 @@
 
 What each release brought, changed and fixed. After an update, the first start shows this release's news on the start page; this page is always under **Help → 11. What's new**. Every technical detail: [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.15.4 — 14 December 2026 (Early access)
+
+**The trials that hold random worlds to rules that must always be true grew, and found what was left in contact, circuits and heat: nothing pushes a body at rest, a heavy load stops with the light plate under it, a part spinning on its face stops where its friction says, and every circuit finds its operating point.**
+
+### Added
+
+- **Loads are drawn on the part:** an arrow for a force, a ring for a torque or a spin, arrows over the faces for a pressure, each with its value. Drag an arrow for its size, its dot for its direction, or click the value and type it.
+
+### Fixed
+
+- **A strength analysis no longer hangs on how the part lies:** the mesh follows the part's own flat faces. A box turned 35° did twice the straight one's work on an elastic pad; a turned, moved or scaled part answers alike now.
+- **Round parts are meshed round:** a tube's end lost up to a tenth of its area to notches in its rim. The stress at a hole's edge is within 1.5 % of the handbook's on every mesh tried.
+- **A fixture holds its own faces only,** and an imported part with gaps in its surface is solved as itself, not as its outer hull.
+- **Nothing pushes a cylinder at rest:** one that touched a wall with an end and then came to lie along it kept that end's friction, and rolled off again with no load behind it. No contact rubs harder than its load lets it now, checked in every step of random worlds.
+- **A heavy load stays on the light plate that slides under it:** above some 20 times the plate's mass the floor's friction did not reach the load, and at 70 times it slid on and left it. Up to a thousand times the two stop together, after v²/2μg.
+- **A light body beside a heavy one does not get into a wall:** a small box beside a body ten times its mass could go 16 mm into a wall before it was met.
+- **An upright cylinder rolls along the wall it leans on:** where the wall stood on the same floor, the cylinder's lower rim caught on the wall's underside and a push did not move it. It goes as far as the formula says now.
+- **A round part that starts set into a thin plate comes out on its own side:** a disc placed 12 mm into a 20 mm ramp was pushed out below and rolled along under it.
+- **What is set aside on a round top stands still:** the corners where a box's edges cross the rim were missing; a rubber box crept 1.8 mm in four seconds by itself, now a thousandth of that.
+- **A part spinning on its face stops in the right place:** a face rubbed only at the corners that carry it, half as much again too hard for a disc and almost twice for a square. The whole face rubs now: a 60 mm steel block spinning at 10 rad/s on wood stops after 15.3°, not 8.2°.
+- **Circuits find their operating point:** a MOSFET conducting backwards beside its body diode left the solver between two guesses. Three thousand random circuits with diodes and transistors all have one now, the same in whatever order their parts are written.
+- **PWM circuits no longer crawl after an edge:** the on-time of the motor example took some 350 steps and takes under 40.
+- **A ringing circuit keeps its pitch:** an LC tank's period was 1.3 % too long and is within 0.7 % now.
+- **The heat shown on a path is the heat that flows:** the inspector, the thermal camera and the API worked it out from the parts' mean temperatures; now from the places the path joins.
+- **A gamepad connects at the edge of its range:** one fade while it was connecting sent it back to the start.
+- **Number boxes write the decimal separator of the language:** in Turkish the part and board pages' boxes showed 0.5, now 0,5.
+
 ## 0.15.3 — 14 December 2026 (Early access)
 
 **Contact and the conservation laws were checked in depth: parts set on each other a little aside no longer tip over, colliding and freely turning bodies keep their angular momentum, and magnets that meet stay together. The strength analysis also takes torque, remote, point and bearing loads, acceleration and spin, and load cases.**

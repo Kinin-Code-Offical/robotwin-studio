@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.4] - 2026-12-14 (Early access)
+
 ### Added
 
 - **The loads of a strength analysis are drawn on the part:** an arrow for a force, a ring for a torque or a spin, arrows spread over the faces for a pressure, each with its value. An arrow is dragged along itself for the load's size and by its dot for its direction, which settles on the axes and the face's normal; a click on the value types it.
@@ -14,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **An upright cylinder rolls along the wall it leans on:** where the wall stood on the same floor, its underside was taken for the face the cylinder's lower rim met, and the push was held fast; it moved nothing in a second and now goes as far as the formula says (49 mm for 49, 327 mm for 327).
+- **A round part that starts set into a thin plate comes out on its own side:** a disc placed 12 mm into a 20 mm ramp was nearer the ramp's underside, was pushed out there and rolled along under it. It comes out where its middle is and rolls down the top at 1.694 m/s² (1.693 by the formula).
 - **What is set aside on a round top stands still:** a box or a disc lying partly over an upright cylinder's end was carried on one or two points, because the corners where its edges cross the rim were missing; a rubber box crept 1.8 mm in four seconds with nothing pushing it, now a thousandth of that.
 - **A light body beside a heavy one is not let through a wall:** where every contact of the two had been let go in the solve, none was asked whether it closed, and a small box next to one ten times its mass went 16 mm into a wall before it was met again. Found by a hundred pens of thrown boxes, balls, cylinders and wedges (`RandomLabArenaTests`).
 - **A heavy load stays on the light plate that slides under it:** from some 20 times the plate's mass the floor's friction did not reach the load through the plate, and at 70 times it slid on and left it. Load and plate stop together now, after v²/2μg, up to a thousand times, and a load held by less slides on over a plate that stays (`LoadOnPlateTests`).

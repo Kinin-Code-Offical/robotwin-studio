@@ -447,6 +447,14 @@ ve teması eklendi; iki tohum regresyon testi oldu.
 | Dönen ve köşede yuvarlanan bilyeler (`HertzPatchTests`) | Yavaşlama Hertz lekesinin verdiği kadar | Leke yarıçapın %6'sı sayılıyordu: çelik bilye köşede sürünüyordu |
 | Statik (270 blok, 78 rampa) | Elle hesaplanan cevap: durur ya da devrilir, kalır ya da kayar | – |
 | Kaydırılmış yığınlar | 5 mm ve 5° kaydırılmış on blok durur | Yüzlerin örtüştüğü alanın dört köşesinden ikisi temas etmiyordu, yığın devriliyordu |
+| Rastgele devreler (400 direnç ağı, 120 RLC, 1000 diyotlu ve transistörlü) | Düğüm analizi ve kendi denklemleri; yazılış sırasından bağımsız | 300 devrenin 3'ünde çalışma noktası bulunmuyordu; PWM kenarından sonra adım on nanosaniyelerde kalıyordu; LC periyodu %1,3 uzundu |
+| Sıcak ve soğuk odalar (60) | Hiçbir parça sıcaklık aralığının dışına çıkmaz, ısı yokuş aşağı akar, defter kapanır | Gösterilen akış parçaların ortalamasından hesaplanıyordu |
+| Her adımda sürtünme konisi (`RandomLabConeTests`) | Hiçbir temas yükünün izin verdiğinden fazla sürtünmez | Duvara yaslanan silindir, yüksüz bir noktanın 0,06 N'uyla itiliyordu |
+| Duvarlı alana fırlatılan cisimler (`RandomLabArenaTests`) | Enerji kazanılmaz, duvardan geçilmez, sonunda herkes durur | Ağır bir cismin yanındaki hafif kutu duvara 16 mm giriyordu |
+| Dik silindir duvara yaslı, üstüne kenardan konan cisimler (`UprightCylinderTests`) | a = p/1,5; ağırlık merkezi tablanın üstündeyse durur, değilse düşer | Silindir itilince yerinden kıpırdamıyordu; kutu 4 s'de 1,8 mm sürünüyordu |
+| Kayan plakadaki yük (`LoadOnPlateTests`), dönen yüz (`FaceFrictionTests`) | v²/2μg; μ·N·r̄ | 70 kat yük plakayı bırakıyordu; kare yüz dönmeye neredeyse iki kat direniyordu |
+
+Motorların ortak eksiğini motorları karşılaştırmak göstermez: yüz sürtünmesi üç motorda da köşelerdeydi, onu formül buldu.
 
 Açık kalan: aynı anda değen birkaç noktanın çözülme sırası. Aynalı dünyaların yaklaşık %2'si bu yüzden ayrılıyor (ilk farkta
 hız en çok 0,1 m/s).

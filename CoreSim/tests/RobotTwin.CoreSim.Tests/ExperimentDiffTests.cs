@@ -93,13 +93,15 @@ namespace RobotTwin.CoreSim.Tests
         {
             using var s = new ApiSession();
             Ok(s, "world.load", "{\"example\":\"empty\",\"world\":true}");
-            Ok(s, "world.edit", "{\"ops\":[{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[1.2,0.4,0.02],\"name\":\"Rampa\",\"position\":[0,0,0.3],\"rpy_deg\":[0,15,0],\"fixed\":true},"
-                + "{\"op\":\"add_body\",\"shape\":\"cylinder\",\"size\":[0.1,0.1,0.04],\"name\":\"Silindir\",\"position\":[-0.45,0,0.47],\"rpy_deg\":[90,0,0]}]}");
+            Ok(s, "world.edit", "{\"ops\":[{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[1.2,0.4,0.02],\"material\":\"steel\",\"name\":\"Rampa\",\"position\":[0,0,0.3],\"rpy_deg\":[0,15,0],\"fixed\":true},"
+                + "{\"op\":\"add_body\",\"shape\":\"cylinder\",\"size\":[0.1,0.1,0.04],\"material\":\"steel\",\"name\":\"Silindir\",\"position\":[-0.45,0,0.49305],\"rpy_deg\":[90,0,0]}]}");
             string earth = Gravity(s, "g", 9.81, 2, "Silindir"), heavy = Gravity(s, "2g", 19.62, 2, "Silindir");
             var d = Ok(s, "experiment.diff", "{\"a\":\"" + earth + "\",\"b\":\"" + heavy + "\",\"at\":{\"cycle\":2,\"object\":\"Silindir\"},\"width\":32,\"height\":24}");
             double ta = (double)d["a"]!["time"]!, tb = (double)d["b"]!["time"]!;
             _out.WriteLine($"second turn at {ta:F3} s and {tb:F3} s: {ta / tb:F4} (√2 {Math.Sqrt(2):F4})");
             Assert.InRange(ta / tb, Math.Sqrt(2) * 0.97, Math.Sqrt(2) * 1.03);
+            // two turns down the ramp's top at 2/3 g sin 15° (set into the ramp it had fallen through and rolled along the underside)
+            Assert.InRange(ta, 0.99 * Math.Sqrt(2 * 4 * Math.PI * 0.05 / (9.81 * Math.Sin(15 * Math.PI / 180) / 1.5)), 1.02 * Math.Sqrt(2 * 4 * Math.PI * 0.05 / (9.81 * Math.Sin(15 * Math.PI / 180) / 1.5)));
             Assert.Equal("invalid_param", (string)Request(s, "experiment.diff", "{\"a\":\"" + earth + "\",\"b\":\"" + heavy + "\",\"at\":{\"cycle\":2,\"object\":\"Silindir\",\"by\":\"scan\"}}")["error"]!["data"]!["reason"]!);
         }
     }

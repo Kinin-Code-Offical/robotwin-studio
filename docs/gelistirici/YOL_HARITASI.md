@@ -12,6 +12,8 @@ Büyük sürüme giden liste kapandı: aşağıdaki bölümlerde 230'u aşkın m
 
 **Büyük sürüm yayımlandı: [0.8.0 (Erken erişim)](https://github.com/Kinin-Code-Offical/robotwin-studio/releases/tag/v0.8.0), 30 Kasım 2026.**
 
+**Beşinci sürümü yayımlandı: [0.15.4 (Erken erişim)](https://github.com/Kinin-Code-Offical/robotwin-studio/releases/tag/v0.15.4), 14 Aralık 2026.** Rastgele laboratuvarın yeni aileleri (devre, ısı, sürtünme konisi, duvarlı alan) ve buldukları: hayalet kuvvet, hafif plakadaki ağır yük, duvar dibindeki dik silindir, yüz sürtünmesi, çalışma noktası, zikzak ve çınlama.
+
 **Dördüncü sürümü yayımlandı: [0.15.3 (Erken erişim)](https://github.com/Kinin-Code-Offical/robotwin-studio/releases/tag/v0.15.3), 14 Aralık 2026.** Derinleştirme turu: kaydırılarak konan parçaların teması, açısal momentum, mıknatıslar ve enerji defteri; rastgele laboratuvarın korunum, ayna, defter ve mekanizma aileleri; dayanım analizinde yeni yükler ve yük durumları; her boyutta dünyada çalışan bağlantı modeli.
 
 **Genel fizik ve hibrit motor dizisinin üçüncü sürümü yayımlandı: [0.15.2 (Erken erişim)](https://github.com/Kinin-Code-Offical/robotwin-studio/releases/tag/v0.15.2), 10 Aralık 2026.** Bağlantı modelinin ikinci sürümü (yığınlar, sabit platformlar, rampalar, duvarlar; bağımsız sınavda F1 0,991), çapraz kesişen kutu yüzlerinin teması ve dış testlerin bulduğu enerji ve API hataları.

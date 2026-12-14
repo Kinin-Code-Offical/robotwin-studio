@@ -2,6 +2,18 @@
   "version": 1,
   "items": [
     {
+      "id": "2026-12-v0-15-4",
+      "date": "2026-12-14",
+      "title": "0.15.4: rastgele dünyaların bulduğu hatalar",
+      "body": "- **Temas:** duran bir cismi kimse itmiyor; ağır yük altındaki hafif plakayla birlikte duruyor; yüzü üstünde dönen parça doğru yerde duruyor.\n- **Devre:** her devre çalışma noktasını buluyor; PWM devreleri daha az adımda çözülüyor; rezonans daha doğru.\n- **Isı ve radyo:** ısı yolunda gösterilen, akan ısı; kumanda menzil sınırında bağlanıyor.",
+      "link": "https://kinin-code-offical.github.io/robotwin-studio/kullanim/11-yenilikler",
+      "en": {
+        "title": "0.15.4: what random worlds found",
+        "body": "- **Contact:** nothing pushes a body at rest; a heavy load stops with the light plate under it; a part spinning on its face stops in the right place.\n- **Circuits:** every circuit finds its operating point; PWM circuits take fewer steps; ringing is closer.\n- **Heat and radio:** the heat shown on a path is the heat that flows; a gamepad connects at the edge of its range.",
+        "link": "https://kinin-code-offical.github.io/robotwin-studio/en/guide/11-whats-new"
+      }
+    },
+    {
       "id": "2026-12-v0-15-3",
       "date": "2026-12-14",
       "title": "0.15.3: devrilmeyen yığınlar, korunan momentum, yeni dayanım yükleri",

@@ -2,6 +2,33 @@
 
 Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygulama güncellendikten sonraki ilk açılışta başlangıç sayfası bu sürümün yeniliklerini gösterir; bu sayfaya her zaman **Yardım → 11. Yenilikler** ile ulaşabilirsiniz. Tüm teknik ayrıntılar (İngilizce): [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.15.4 — 14 Aralık 2026 (Erken erişim)
+
+**Rastgele dünyaları her zaman tutması gereken kurallarla sınayan denemeler genişledi ve temasta, devrede ve ısıda kalan hataları buldu: duran bir cismi kimse itmiyor, ağır yük altındaki hafif plakayla birlikte duruyor, yüzü üstünde dönen parça sürtünmesinin dediği yerde duruyor, her devre çalışma noktasını buluyor.**
+
+### Yenilikler
+
+- **Yükler parçanın üstünde çizili:** kuvvet ok, tork ve dönme halka, basınç yüze yayılan oklar olarak görünüyor, her birinin değeri yanında. Ok boyunca sürükleyince büyüklük, noktasından sürükleyince yön değişiyor; değere tıklayıp yazılabiliyor.
+
+### Düzeltmeler
+
+- **Dayanım analizi parçanın duruşuna bağlı değil:** ağ artık parçanın kendi düz yüzlerine oturuyor. Önceden 35° döndürülmüş bir kutu, esnek bir yastıkta düz duranın iki katı iş yapıyordu. Döndürülen, taşınan ya da ölçeklenen parça aynı cevabı veriyor.
+- **Yuvarlak parçaların ağı yuvarlak:** bir borunun ucu kenarındaki çentiklerle alanının onda birine kadarını yitiriyordu. Delik kenarındaki gerilme, denenen her ağda el kitabı değerinin %1,5'i içinde.
+- **Sabitleme yalnız kendi yüzünü tutuyor** ve yüzeyinde boşluk olan içe aktarılmış bir parça, dış kabuğuyla değil kendisi olarak çözülüyor.
+- **Duran bir silindiri kimse itmiyor:** duvara önce bir ucuyla değip sonra boyunca yaslanan silindir o ucun sürtünmesini taşımayı sürdürüyor, arkasında yük olmayan bu kuvvetle geri yuvarlanıyordu. Artık hiçbir temas, yükünün izin verdiğinden fazla sürtünme veremiyor; rastgele dünyaların her adımında denetleniyor.
+- **Ağır yük, altında kayan hafif plakadan ayrılmıyor:** plakanın 20 katından ağır yüklerde zeminin freni yüke ulaşmıyordu, 70 katında yük kayıp plakayı bırakıyordu. Bin katına kadar ikisi birlikte, v²/2μg sonra duruyor.
+- **Ağır bir cismin yanındaki hafif cisim duvara girmiyor:** kendisinden on kat ağır bir cismin yanındaki küçük bir kutu, karşılanmadan önce duvara 16 mm girebiliyordu.
+- **Dik duran silindir yaslandığı duvar boyunca yuvarlanıyor:** duvar aynı zeminde duruyorsa silindirin alt kenarı duvarın altına takılıyor, itilince yerinden kıpırdamıyordu. Artık formülün dediği kadar yol alıyor.
+- **İnce bir plakaya gömülü başlayan yuvarlak parça kendi tarafından çıkıyor:** 20 mm'lik rampaya 12 mm gömülü konan disk alttan itiliyor, rampanın altına asılı yuvarlanıyordu.
+- **Yuvarlak tablaya kenardan konan cisim kıpırdamadan duruyor:** kutunun kenarlarının çemberi kestiği köşeler hesaba katılmıyordu; lastik bir kutu kendiliğinden dört saniyede 1,8 mm sürünüyordu, şimdi bunun binde biri.
+- **Yüzü üstünde dönen parça doğru yerde duruyor:** yüz yalnız yükü taşıyan köşelerinde sürtünüyordu; dönmeye karşı sürtünme diskte bir buçuk kat, karede neredeyse iki kat fazlaydı. Artık yüzün tamamı sürtünüyor: ahşapta 10 rad/s ile dönen 60 mm'lik çelik blok 8,2° yerine 15,3°'de duruyor.
+- **Devreler çalışma noktasını buluyor:** gövde diyotunun yanında ters yönde ileten bir MOSFET çözücüyü iki tahmin arasında bırakıyordu. Üç bin rastgele diyotlu ve transistörlü devrenin hepsinde çalışma noktası bulunuyor, sonuç parçaların yazılış sırasına bağlı değil.
+- **PWM devreleri kenardan sonra sürünmüyor:** motor örneğinin açık kısmı yaklaşık 350 adımda çözülüyordu, şimdi 40'tan az.
+- **Çınlayan devre sesini koruyor:** bir LC tankının periyodu %1,3 uzundu, şimdi %0,7 içinde.
+- **Isı yolunda gösterilen, akan ısı:** denetçi, termal kamera ve API akışı parçaların ortalama sıcaklığından hesaplıyordu; artık yolun birleştirdiği yerlerden.
+- **Kumanda menzil sınırında bağlanıyor:** bağlanırken gelen tek bir sönüm her şeyi baştan başlatıyordu.
+- **Sayı kutuları dilin ondalık ayırıcısını kullanıyor:** Türkçede parça ve kart sayfalarının kutuları 0.5 yazıyordu, şimdi 0,5.
+
 ## 0.15.3 — 14 Aralık 2026 (Erken erişim)
 
 **Temas ve korunum yasaları derinden denetlendi: üst üste biraz kaydırılarak konan parçalar artık devrilmiyor, çarpışan ve serbest dönen cisimler açısal momentumunu koruyor, mıknatıslar buluşunca birlikte kalıyor. Dayanım analizi tork, uzak yük, nokta yükü, yatak yükü, ivme ve dönme ile yük durumlarını da alıyor.**
