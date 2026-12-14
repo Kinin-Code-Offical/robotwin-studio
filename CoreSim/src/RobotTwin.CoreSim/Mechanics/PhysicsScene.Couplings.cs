@@ -12,7 +12,7 @@ namespace RobotTwin.CoreSim.Mechanics
     /// 1/η of the ideal torque, and the load turning it back gets only (2 − 1/η) of it through, nothing at η ≤ 0.5, which is
     /// why a fine lead screw holds its load with the motor off.
     /// </summary>
-    public sealed class SceneCoupling
+    public sealed partial class SceneCoupling
     {
         internal SceneCoupling(string id, SceneJoint a, SceneJoint b, double ratio)
         {

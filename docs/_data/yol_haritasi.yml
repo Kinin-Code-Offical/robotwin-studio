@@ -6386,6 +6386,22 @@ asamalar:
     durum: kismen
     tarih: 2026-12-14
     not: 'hf-labın devamı. Jenga kulesi ve sürgülü kapı (ReportedWorldsTests); krank-biyel, seri kol, dişli dizisi, kayan top, topaç, bileşik sarkaç ve iki tekerlekli araç (RandomLabMachinesTests), iki motor hatası buldular. Kalan: rulman, saat, pompa, su çarkı ve jeneratör.'
+  - id: hizli-mekanizma
+    baslik: 'Hızlı dönen kapalı mekanizmalar'
+    ayrinti: 'Paralelkenar ve dört çubuk, kolların aynı doğruya geldiği noktadan momentumuyla geçer; hızlı dönen kapalı mekanizma kendi ince alt adımını alır ve koştuğu sürece tutar.'
+    alan: Fizik
+    oncelik: P1
+    kim: Ana oturum
+    durum: bitti
+    kanit: 'FreeMechanismTests; Mechanics/PhysicsScene.ChangePoints.cs'
+    not: '100 rad/s''de serbest bırakılan dört çubuk ve krank-biyeller enerjilerini %0,1 içinde koruyor; düzeltmeden önce paralelkenar o noktada taşıyordu.'
+  - id: capraz-paralelkenar
+    baslik: 'Çapraz duruma geçen paralelkenar'
+    ayrinti: 'Hızla dönerken çapraz (kolları ters yöne dönen) duruma geçen paralelkenar, kolların hizalandığı her geçişte enerji yitiriyor ve birkaç turda duruyor. O anda pimin taşıdığı kuvvet büyük; denklem bırakılmadan geçilmesi gerekiyor.'
+    alan: Fizik
+    oncelik: P2
+    kim: Ana oturum
+    durum: yapilacak
   - id: sivi-yuzey-2
     baslik: 'Yüzey geriliminin ayarı ve doğrulaması'
     ayrinti: 'DFSPH ile Akinci yüzey geriliminde γ''nın σ''ya ayarı, kipin gürültüye karışmaması, varsayılan yapılması; Rayleigh damla salınımı ve Jurin kılcal yükselmesiyle doğrulama.'

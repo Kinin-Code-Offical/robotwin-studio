@@ -13,7 +13,7 @@ namespace RobotTwin.CoreSim.Mechanics
     /// is not in <see cref="PhysicsScene.Joints"/>, so nothing that walks the joints (heat paths, recordings, held plates)
     /// takes a wire for one.
     /// </summary>
-    public sealed class SceneTether
+    public sealed partial class SceneTether
     {
         public SceneTether(SceneBody? a, Vec3 localA, SceneBody? b, Vec3 localB)
         {

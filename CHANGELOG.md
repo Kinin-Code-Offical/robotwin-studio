@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **A run that stopped at an invalid state says so afterwards:** `sim.status` gave `halted: false` after a step had answered `invalid_state`; it gives `halted: true` and the reason until the world is reset [dr-gecersiz-durum]
+- **The world's tool strip fits a low view:** with the bottom panel open at a 200 % scale its lower buttons were cut off; it flows into more columns as the view gets lower. A waiting load's value is as readable as an acting one's [yuk-cizelgesi]
+- **Closed linkages turn at speed without blowing up:** a parallelogram, or any four bar whose links all come onto one line, went from a few joules to 10¹⁷ within a substep of that point. It goes through on its momentum now; spun to 100 rad/s and let go, four bars and slider cranks with a rod as short as the crank keep their energy within 0.1 % (0.2 % half a millimetre off the line) [donum-noktasi]
+- **A fast closed linkage takes its own finer substep:** its joints turn no more than 0.02 rad in one, and it keeps that step while it runs; what is in no loop, and everything else in the world, steps as before [hizli-mekanizma]
+- **A substep of another length starts from the same forces:** the impulses carried over from the last substep are brought to the new one's length, in adaptive steps too [adim-degisimi]
 - **3D views are drawn at the screen's own pixels when the interface is scaled:** with the automatic interface scale below 100 % (a window smaller than the layout wants) or a scale chosen in the settings, the picture was drawn at another size and squeezed a pixel at a time, so every edge came out in steps [uiscale]
 - **A single joint no longer gives under a load beside it:** a fixed joint, a hinge or a slide that is alone on its part now holds the force and the moment together. A 60 g bar fixed at one end and pulled with 54 N at the other stood 12 mrad down; it stays within 10 µrad [eklem-birlikte]
 

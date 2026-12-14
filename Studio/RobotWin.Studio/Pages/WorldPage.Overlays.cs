@@ -189,7 +189,7 @@ namespace RobotWin.Studio.Pages
         /// <summary>The tools overlay (Unity's): Q W E R Y T, and where the handles stand and which axes they take.</summary>
         private FrameworkElement ToolsOverlay(Orientation orientation)
         {
-            var p = new StackPanel { Orientation = orientation };
+            var p = ToolColumn(orientation);
             foreach (var b in new ButtonBase[] { ToolSelect, GizmoMove, GizmoRotate, GizmoScale, GizmoAll, GizmoRect }) p.Children.Add(Take(b));
             p.Children.Add(Divider(orientation));
             p.Children.Add(Take(GizmoPlace));

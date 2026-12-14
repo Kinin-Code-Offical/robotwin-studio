@@ -8,7 +8,7 @@ namespace RobotTwin.CoreSim.Mechanics
     /// or torque that takes (up to <see cref="Limit"/>): a hand, a test rig, a launcher. Solved with the joints and contacts,
     /// so it holds a part of a machine as exactly as a loose one, and its force is the one a load cell in it would read.
     /// </summary>
-    public sealed class SceneHold
+    public sealed partial class SceneHold
     {
         public SceneHold(SceneBody body, Vec3 direction, bool angular)
         {

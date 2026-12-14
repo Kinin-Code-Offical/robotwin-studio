@@ -211,11 +211,11 @@ namespace RobotWin.Studio.World
                     if (!m.Presses || m.Along.Length <= 4) dc.DrawEllipse(brush, new Pen(Res("B.Raised"), 1), m.From, 4, 4);
                 }
 
+                if (!m.Acts) dc.Pop();   // (the arrow pales while it waits, its value stays readable)
                 var text = new FormattedText(m.Text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 12, Res("B.Text"), dpi);
                 var at = new Rect(tip.X + 8, tip.Y - text.Height / 2 - 2, text.Width + 10, text.Height + 4);
                 dc.DrawRoundedRectangle(Res("B.Raised"), null, at, 3, 3);
                 dc.DrawText(text, new Point(at.X + 5, at.Y + 2));
-                if (!m.Acts) dc.Pop();
             }
         }
 

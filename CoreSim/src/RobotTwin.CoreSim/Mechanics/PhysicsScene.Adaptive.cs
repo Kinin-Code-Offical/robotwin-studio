@@ -82,8 +82,8 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>The longest substep a body may take (s): its own limit (a flexible body's pieces) and its error's.</summary>
         private double LimitOf(SceneBody b)
         {
-            if (StepMode != StepMode.Adaptive || double.IsNaN(b.AdaptiveLimit)) return b.SubstepLimit;
-            return Math.Min(b.SubstepLimit, b.AdaptiveLimit);
+            if (StepMode != StepMode.Adaptive || double.IsNaN(b.AdaptiveLimit)) return Math.Min(b.SubstepLimit, b.TurnLimit);
+            return Math.Min(Math.Min(b.SubstepLimit, b.TurnLimit), b.AdaptiveLimit);
         }
 
         /// <summary>

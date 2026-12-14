@@ -148,7 +148,7 @@ namespace RobotTwin.CoreSim.Mechanics
             double k = c.N.Dot(invI * c.N);
             c.MassS = k > 0 ? 1 / k : 0;
             c.SpinR = c.MassS > 0 ? halfWidth / 2 : 0;
-            if (c.SpinR > 0 && _warm.TryGetValue(c.Key, out var ws)) c.Ps = ws.Ps;
+            if (c.SpinR > 0 && _warm.TryGetValue(c.Key, out var ws)) c.Ps = ws.In(_h).Ps;
         }
 
         /// <summary>A tread's friction contact: its own normal load and its points'.</summary>

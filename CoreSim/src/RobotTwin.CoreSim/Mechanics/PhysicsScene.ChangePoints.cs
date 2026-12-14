@@ -1,0 +1,211 @@
+using System;
+using System.Collections.Generic;
+
+namespace RobotTwin.CoreSim.Mechanics
+{
+    public sealed partial class SceneBody
+    {
+        /// <summary>[hizli-mekanizma] The longest substep the turning of its closed linkage lets it take in this step (s); infinite for a body in none.</summary>
+        internal double TurnLimit = double.PositiveInfinity;
+
+        /// <summary>How long it keeps that substep after it last needed it (s).</summary>
+        internal double TurnKept;
+    }
+
+    /// <summary>
+    /// [donum-noktasi] Closed linkages: what holds one of their loops together fails at a change point, and how fast they turn says how
+    /// fine a substep they need.
+    /// <para>
+    /// A parallelogram, or any four bar whose shortest and longest links are together as long as the other two, has all its links on one
+    /// line twice a turn. There its last pin holds nothing the other pins do not, and a little off it the pin asks for a push without
+    /// bound to mend an error without importance: in one substep a parallelogram at 100 rad/s went from a few joules to 10¹⁷. A real one
+    /// goes through on its momentum, and so does this one: the pin's weak direction is left out while the links are within a few
+    /// substeps' turn of the line. What stands still, or turns slowly, has no such window.
+    /// </para>
+    /// <para>
+    /// Limit: past a change point a parallelogram can go on crossed, its links turning against each other. There the pin carries a large
+    /// push through the line, and letting it go takes energy out of the linkage at every pass; it never puts any in.
+    /// </para>
+    /// </summary>
+    public sealed partial class PhysicsScene
+    {
+        /// <summary>How many substeps' turn before and after a change point its weak pin is let go, and the weakest that ever is (the square of its sine).</summary>
+        private const double ChangePointTurns = 4, ChangePointWeakest = 1e-2;
+
+        /// <summary>How far a closed linkage's joints may turn in a substep (rad): its energy is off by the square of this.</summary>
+        private const double LinkageTurn = 0.02;
+
+        /// <summary>How long a linkage keeps the finest substep it needed (s): several turns of a fast one.</summary>
+        private const double TurnKeep = 0.5;
+
+        private readonly Dictionary<long, int> _closingPairs = new Dictionary<long, int>();
+        private readonly Dictionary<int, int> _closingRoot = new Dictionary<int, int>();
+
+        private int ClosingRoot(int b)
+        {
+            while (_closingRoot.TryGetValue(b, out int up) && up != b) b = up;
+            return b;
+        }
+
+        /// <summary>
+        /// Joins two bodies (−1: whatever cannot move) by a joint; true when the joints before it already join them another way round,
+        /// through at least one more body: a four bar's last pin, not a shaft's second bearing.
+        /// </summary>
+        private bool Closes(int a, int b, int joint)
+        {
+            long pair = Joined(a, b);
+            if (a < 0 || !Moves(a)) a = -1;
+            if (b < 0 || !Moves(b)) b = -1;
+            int ra = ClosingRoot(a), rb = ClosingRoot(b);
+            if (!_closingPairs.TryGetValue(pair, out int by)) _closingPairs[pair] = by = ra == rb ? ~joint : joint;   // ~: it found them joined
+            if (ra != rb) _closingRoot[ra] = rb;
+            return by == ~joint;
+        }
+
+        private void FindClosingUnits(JointChain ch)
+        {
+            ch.Loops = false;
+            _closingPairs.Clear();
+            _closingRoot.Clear();
+            for (int i = 0; i < ch.Count; i++)
+            {
+                UnitBodies(ch.Units[i], out int p, out int c);
+                ch.Closes[i] = Closes(p, c, UnitJoint(ch.Units[i]));
+                ch.Loops |= ch.Closes[i];
+            }
+        }
+
+        /// <summary>How weak a closing unit may be and still hold in this substep: the square of the turn its chain makes in a few of them.</summary>
+        private double ChangePointWindow(JointChain ch)
+        {
+            if (!ch.Loops) return 0;
+            double spin = 0;
+            for (int i = 0; i < ch.Count; i++)
+            {
+                UnitBodies(ch.Units[i], out int p, out int c);
+                spin = Math.Max(spin, ((c >= 0 ? _state[c].W : Vec3.Zero) - (p >= 0 ? _state[p].W : Vec3.Zero)).LengthSquared);
+            }
+
+            return Math.Min(ChangePointWeakest, ChangePointTurns * ChangePointTurns * spin * _h * _h);
+        }
+
+        private int[] _linkage = Array.Empty<int>(), _linkagePart = Array.Empty<int>();
+        private double[] _linkageSpin = Array.Empty<double>();
+
+        /// <summary>
+        /// The substep each closed linkage needs in this step, by halves of the scene's: its joints turn no more than
+        /// <see cref="LinkageTurn"/> in one. A slider crank at 100 rad/s is then off by some hundredths of a per cent of its energy; what
+        /// is in no loop (a wheel, a rotor, an arm) keeps the scene's. Its speed rises and falls in every turn, and a substep that went
+        /// with it would take some energy out at each change, always the same way: it keeps the finest it needed for a while.
+        /// </summary>
+        private void LimitTurns(double dt)
+        {
+            int count = Bodies.Count;
+            for (int i = 0; i < count; i++)
+            {
+                var b = Bodies[i];
+                if (b.TurnLimit == double.PositiveInfinity) continue;
+                if ((b.TurnKept -= dt) > 0) continue;
+                b.TurnLimit = 2 * b.TurnLimit < MaxSubstep ? 2 * b.TurnLimit : double.PositiveInfinity;
+                b.TurnKept = TurnKeep;
+            }
+
+            if (Joints.Count < 3) return;
+            if (_linkage.Length < count)
+            {
+                _linkage = new int[count * 2];
+                _linkagePart = new int[count * 2];
+                _linkageSpin = new double[count * 2];
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                _linkage[i] = i;
+                _linkageSpin[i] = 0;
+            }
+
+            int Root(int x)
+            {
+                while (_linkage[x] != x) x = _linkage[x] = _linkage[_linkage[x]];
+                return x;
+            }
+
+            // a loop by what joins bodies, the world one with whatever cannot move; a linkage by its moving bodies alone
+            _closingPairs.Clear();
+            _closingRoot.Clear();
+            bool any = false;
+            // what is welded together is one part: no joint of the linkage, and two bearings on it are one hold
+            for (int k = 0; k < Joints.Count; k++)
+            {
+                var j = Joints[k];
+                if (!j.Weld || !j.Enabled || j.Broken || !LinkageEnds(j, out int p, out int c)) continue;
+                int a = ClosingRoot(p), b = ClosingRoot(c);
+                if (a != b) _closingRoot[a] = b;
+                if (p >= 0 && c >= 0 && Root(p) is var ra && Root(c) is var rb && ra != rb) _linkage[ra] = rb;
+            }
+
+            int still = ClosingRoot(-1);
+            for (int i = 0; i < count; i++) _linkagePart[i] = ClosingRoot(i) is var part && part == still ? -1 : part;
+            _closingRoot.Clear();
+            for (int k = 0; k < Joints.Count; k++)
+            {
+                var j = Joints[k];
+                if (j.Weld || !j.Enabled || j.Broken || !LinkageEnds(j, out int p, out int c)) continue;
+                if (p >= 0 && c >= 0 && Root(p) is var ra && Root(c) is var rb && ra != rb) _linkage[ra] = rb;
+                if (!ClosesSlots(p >= 0 ? _linkagePart[p] : -1, c >= 0 ? _linkagePart[c] : -1, k)) continue;
+                any = true;
+                _linkageSpin[c >= 0 ? c : p] = -1;   // its linkage is closed
+            }
+
+            if (!any) return;
+            for (int i = 0; i < count; i++)
+                if (_linkageSpin[i] < 0 && Root(i) is var r && r != i) _linkageSpin[r] = -1;
+            for (int i = 0; i < count; i++)
+                if (_linkage[i] != i) _linkageSpin[i] = 0;
+            for (int k = 0; k < Joints.Count; k++)
+            {
+                var j = Joints[k];
+                if (!j.Enabled || j.Broken || !LinkageEnds(j, out int p, out int c)) continue;
+                int r = Root(c >= 0 ? c : p);
+                if (_linkageSpin[r] == 0) continue;   // open: no loop in it
+                double turn = ((c >= 0 ? Bodies[c].AngularVelocity : Vec3.Zero) - (p >= 0 ? Bodies[p].AngularVelocity : Vec3.Zero)).Length;
+                if (_linkageSpin[r] < 0 || turn > _linkageSpin[r]) _linkageSpin[r] = Math.Max(turn, 1e-9);
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                if (Bodies[i].IsStatic) continue;
+                double turn = _linkageSpin[Root(i)];
+                if (!(turn * MaxSubstep > LinkageTurn)) continue;
+                double limit = MaxSubstep;
+                while (limit * turn > LinkageTurn && limit > 2 * MinSubstep) limit /= 2;
+                if (limit > Bodies[i].TurnLimit) continue;
+                Bodies[i].TurnLimit = limit;
+                Bodies[i].TurnKept = TurnKeep;
+            }
+        }
+
+        /// <summary>
+        /// The slots of a joint's two bodies, −1 for the world and what cannot move; false when neither moves, and between two pieces of
+        /// a flexible body: those joints are its material, and it has its own substep already.
+        /// </summary>
+        private bool LinkageEnds(SceneJoint j, out int p, out int c)
+        {
+            p = j.ParentSlot;
+            c = j.ChildSlot;
+            if (p >= 0 && Bodies[p].IsStatic) p = -1;
+            if (c >= 0 && Bodies[c].IsStatic) c = -1;
+            return (p >= 0 || c >= 0) && !(p >= 0 && c >= 0 && Bodies[p].SubstepLimit < double.PositiveInfinity && Bodies[c].SubstepLimit < double.PositiveInfinity);
+        }
+
+        /// <summary><see cref="Closes"/> before the substep's states are there.</summary>
+        private bool ClosesSlots(int a, int b, int joint)
+        {
+            long pair = a < b ? (a + 1L) * 1_000_003L + b + 1L : (b + 1L) * 1_000_003L + a + 1L;
+            int ra = ClosingRoot(a), rb = ClosingRoot(b);
+            if (!_closingPairs.TryGetValue(pair, out int by)) _closingPairs[pair] = by = ra == rb ? ~joint : joint;
+            if (ra != rb) _closingRoot[ra] = rb;
+            return by == ~joint;
+        }
+    }
+}

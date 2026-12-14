@@ -34,6 +34,11 @@ namespace RobotTwin.CoreSim.Mechanics
 
             /// <summary>Units another set of units already holds (a closed loop's): left out of the system.</summary>
             public bool[] Dropped = Array.Empty<bool>();
+
+            /// <summary>[donum-noktasi] The units that close a loop, whether there are any, and how weak one may be in this substep (Mechanics/PhysicsScene.ChangePoints.cs).</summary>
+            public bool[] Closes = Array.Empty<bool>();
+            public bool Loops;
+            public double Window;
         }
 
         /// <summary>Joints joined through a moving body are solved together from this many (a large number turns it off).</summary>
@@ -205,7 +210,12 @@ namespace RobotTwin.CoreSim.Mechanics
             if (signature == _jointChainSignature && _jointChainKnown)
             {
                 bool all = true;
-                for (int k = 0; k < _jointChainCount && all; k++) all = FactorJointChain(_jointChains[k]);
+                for (int k = 0; k < _jointChainCount && all; k++)
+                {
+                    _jointChains[k].Window = ChangePointWindow(_jointChains[k]);
+                    all = FactorJointChain(_jointChains[k]);
+                }
+
                 if (all)
                 {
                     for (int k = 0; k < _jointChainCount; k++) Mark(_jointChains[k]);
@@ -326,6 +336,8 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 // the first rigid row in the pass's order, or (a chain of ball joints) its first point block
                 chain.Leader = leaderRow != int.MaxValue ? leaderRow : -(1 + 3 * leaderPoint);
+                FindClosingUnits(chain);
+                chain.Window = ChangePointWindow(chain);
                 if (!FactorJointChain(chain))
                 {
                     _jointChainCount--;   // nothing left once the repeats are out: its rows one by one
@@ -384,7 +396,11 @@ namespace RobotTwin.CoreSim.Mechanics
 
             int size = count * (band + 1);
             if (c.Factor.Length < size) c.Factor = new double[size];
-            if (c.Dropped.Length < count) c.Dropped = new bool[count];
+            if (c.Dropped.Length < count)
+            {
+                c.Dropped = new bool[count];
+                c.Closes = new bool[count];
+            }
             return c;
         }
 
@@ -473,7 +489,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (n == 0) return false;
             var dropped = ch.Dropped;
             for (int i = 0; i < n; i++) dropped[i] = false;
-            Cholesky(ch, true, 1e-6);
+            Cholesky(ch, true, 1e-6);   // (and what is near a change point, within the substep's window)
             return Cholesky(ch, false, 1e-13) > 0;
         }
 
@@ -506,7 +522,7 @@ namespace RobotTwin.CoreSim.Mechanics
                         if (k >= j - b) sum -= f[i * w + (i - k)] * f[j * w + (j - k)];
                     if (i == j)
                     {
-                        if (sum > least * kij)
+                        if (sum > (shape && ch.Closes[i] ? Math.Max(least, ch.Window) : least) * kij)
                         {
                             f[i * w] = Math.Sqrt(sum);
                             kept++;

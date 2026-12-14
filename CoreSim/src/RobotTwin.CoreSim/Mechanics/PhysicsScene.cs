@@ -527,6 +527,10 @@ namespace RobotTwin.CoreSim.Mechanics
             public double Pn;
             public Vec3 Pt, Pr;
             public double Ps; // [phys]
+            public double H;   // [adim-degisimi] the substep they were pushed in
+
+            /// <summary>The same forces' impulses in a substep of another length.</summary>
+            public WarmImpulse In(double h) => H == h || !(H > 0) ? this : new WarmImpulse { Pn = Pn * (h / H), Pt = Pt * (h / H), Pr = Pr * (h / H), Ps = Ps * (h / H), H = h };
         }
 
         private enum RowType : byte
@@ -890,6 +894,7 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var b in Bodies) ClearWeldAccumulators(b);
             BuildWelds(count);   // [weld] welded parts move as one rigid body (Mechanics/PhysicsScene.Welds.cs)
             PhaseTimes.Other += Lap();
+            if (MultiRate) LimitTurns(dt);   // [hizli-mekanizma] a fast closed linkage at its own finer substep (Mechanics/PhysicsScene.ChangePoints.cs)
             if (adaptive) AdaptiveBegin();   // [adaptif-adim]
             if (MultiRate && TryMultiRateStep(dt, n, count)) { }   // [cok-oranli] the islands at their own rates (Mechanics/PhysicsScene.MultiRate.cs)
             else
@@ -978,6 +983,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             int count = Bodies.Count;
             var g = Gravity;
+            FitWarmStarts(h);   // [adim-degisimi] Mechanics/PhysicsScene.WarmStarts.cs
             PhaseTimes.Other += Lap();
             ComputeBounds(h);
             PhaseTimes.Bounds += Lap();
@@ -2312,6 +2318,7 @@ namespace RobotTwin.CoreSim.Mechanics
             c.Key = key;
             if (_warm.TryGetValue(c.Key, out var ws))
             {
+                ws = ws.In(_h);
                 c.Pn = ws.Pn;
                 c.Pt1 = c.Mu > 0 ? ws.Pt.Dot(c.T1) : 0;   // (friction switched off since: none is left)
                 c.Pt2 = c.Mu > 0 ? ws.Pt.Dot(c.T2) : 0;
@@ -2707,7 +2714,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int i = 0; i < _contactCount; i++)
             {
                 ref var c = ref _contacts[i];
-                _warmNext[c.Key] = new WarmImpulse { Pn = c.Pn, Pt = c.T1 * c.Pt1 + c.T2 * c.Pt2, Pr = c.T1 * c.Pr1 + c.T2 * c.Pr2, Ps = c.Ps }; // [phys] Ps
+                _warmNext[c.Key] = new WarmImpulse { Pn = c.Pn, Pt = c.T1 * c.Pt1 + c.T2 * c.Pt2, Pr = c.T1 * c.Pr1 + c.T2 * c.Pr2, Ps = c.Ps, H = h }; // [phys] Ps
 
                 // Net contact impulse per body (averaged over the step later); an impact is
                 // spread over the physical contact time π·√(m/k) of the material pair.

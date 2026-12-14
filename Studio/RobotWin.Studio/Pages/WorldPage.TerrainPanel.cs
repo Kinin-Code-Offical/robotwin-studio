@@ -210,13 +210,32 @@ namespace RobotWin.Studio.Pages
 
         // ---------------------------------------------------------------- the rail
 
-        private StackPanel? _objectTools;
+        private Panel? _objectTools;
         private Panel? _terrainTools;
         private ToggleButton? _modeObject, _modeTerrain;
         private readonly List<(ToggleButton Button, TerrainTool Tool)> _terrainToolButtons = new List<(ToggleButton, TerrainTool)>();
 
         /// <summary>The rail's mode switch, and the tools of each mode (built into the tools overlay, Pages/WorldPage.Overlays.cs).</summary>
-        private void AddModeRail(StackPanel rail, Orientation orientation, StackPanel objectTools)
+        /// <summary>
+        /// [dunya-duzenleme] A strip's tools in a row, or down the side in as many columns as the view's height asks for: fourteen tools
+        /// are taller than a short view (a 200 % scale, or the bottom panel open).
+        /// </summary>
+        private Panel ToolColumn(Orientation orientation)
+        {
+            if (orientation != Orientation.Vertical) return new StackPanel { Orientation = orientation };
+            var wrap = new WrapPanel { Orientation = Orientation.Vertical };
+            void Fit() => wrap.MaxHeight = Math.Max(2 * 34, Scene.ActualHeight - 150);
+            SizeChangedEventHandler resized = (_, _) => Fit();
+            wrap.Loaded += (_, _) =>
+            {
+                Scene.SizeChanged += resized;
+                Fit();
+            };
+            wrap.Unloaded += (_, _) => Scene.SizeChanged -= resized;
+            return wrap;
+        }
+
+        private void AddModeRail(StackPanel rail, Orientation orientation, Panel objectTools)
         {
             ToggleButton Mode(string icon, string tip, bool terrain)
             {
@@ -235,18 +254,7 @@ namespace RobotWin.Studio.Pages
             rail.Children.Add(objectTools);
             if (orientation == Orientation.Vertical)
             {
-                // [dunya-duzenleme] fourteen tools are taller than a short view (200 % scale): past its height they flow
-                // into a second column
-                var wrap = new WrapPanel { Orientation = Orientation.Vertical };
-                void Fit() => wrap.MaxHeight = Math.Max(4 * 34, Scene.ActualHeight - 150);
-                SizeChangedEventHandler resized = (_, _) => Fit();
-                wrap.Loaded += (_, _) =>
-                {
-                    Scene.SizeChanged += resized;
-                    Fit();
-                };
-                wrap.Unloaded += (_, _) => Scene.SizeChanged -= resized;
-                _terrainTools = wrap;
+                _terrainTools = ToolColumn(orientation);
             }
             else _terrainTools = new StackPanel { Orientation = orientation };
             _terrainToolButtons.Clear();
