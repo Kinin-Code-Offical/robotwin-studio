@@ -297,6 +297,7 @@ namespace RobotWin.Studio.Pages
                         break;
                     }
 
+                    if (Scene.EndPull()) break;   // [elle-cekme] lets go of the part, nothing else
                     Scene.CancelTool();
                     SetTool(WorldTool.Select);
                     break;

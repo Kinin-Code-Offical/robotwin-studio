@@ -67,6 +67,37 @@ namespace RobotTwin.CoreSim.Automation
                 w.Physics?.SetTimedLoads(w.World.Loads);
                 return LoadJson(w, l);
             });
+            Add("load.pull", "{target, to: [x,y,z] m (world), at?: [x,y,z] m in the part's frame (its centre of mass), limit? N} → {target, point, to, force, limit, since} — takes hold of a part of the running world at a point and draws it to a place, as the mouse does in the editor; the same part held already goes on to the new place. One part at a time", p =>
+            {
+                var w = WorldOnly("load.pull");
+                ApiException.OnlyFields(p!, "load.pull", new[] { "target", "to", "at", "limit" });
+                string id = ObjectId(J.ReqStr(p, "target"));
+                var to = J.Vec(p, "to", 1e5) ?? throw ApiException.BadParam("to", "expected [x, y, z]");
+                var physics = w.Physics ?? throw new ApiException(ApiException.NotLoaded, "The world is not running");
+                if (physics.Pull?.ObjectId != id || p!.ContainsKey("at") || p.ContainsKey("limit"))
+                {
+                    var pose = physics.PoseOf(id) ?? throw ApiException.BadParam("target", "it has no place in the running world");
+                    var point = J.Vec(p, "at", 1e5) is { } at ? pose.Position + pose.Orientation.Rotate(at) : physics.CentreOf(id) ?? pose.Position;
+                    if (!physics.BeginPull(id, point, J.Num(p, "limit", 1e-6, 1e12))) throw ApiException.BadParam("target", "it is fixed: nothing of it can move");
+                }
+
+                physics.MovePull(to);
+                return PullJson(physics.Pull!);
+            });
+            Add("load.release", "{keep?=false} → {released, load?} — lets go of the part; keep: its pull, force by force, as a load of the world (load.list), which gives the same push again", p =>
+            {
+                var w = WorldOnly("load.release");
+                ApiException.OnlyFields(p ?? new JsonObject(), "load.release", new[] { "keep" });
+                bool held = w.Physics?.Pull != null;
+                var load = w.Physics?.EndPull();
+                var r = new JsonObject { ["released"] = held };
+                if (load == null || !J.Bool(p, "keep", false)) return r;
+                load.Id = w.World.NextId("L");
+                (w.World.Loads ??= new List<TimedLoad>()).Add(load);
+                w.Physics?.SetTimedLoads(w.World.Loads);
+                r["load"] = LoadJson(w, load);
+                return r;
+            });
             Add("load.remove", "{id | all: true} → {removed}", p =>
             {
                 var w = WorldOnly("load.remove");
@@ -82,6 +113,11 @@ namespace RobotTwin.CoreSim.Automation
                 return new JsonObject { ["removed"] = n - (w.World.Loads?.Count ?? 0) };
             });
         }
+
+        private static JsonObject PullJson(WorldPhysics.HandPull pull) => new JsonObject
+        {
+            ["target"] = pull.ObjectId, ["point"] = J.V(pull.Point), ["to"] = J.V(pull.Target), ["force"] = J.V(pull.Force), ["limit"] = J.N(pull.Limit), ["since"] = J.N(pull.Since)
+        };
 
         private static TimedLoad FindLoad(WorldRunner w, string key) =>
             w.World.Loads?.FirstOrDefault(l => string.Equals(l.Id, key, StringComparison.OrdinalIgnoreCase))
@@ -132,6 +168,7 @@ namespace RobotTwin.CoreSim.Automation
                 ["shape"] = LoadShapes.First(s => s.Shape == l.Shape).Name, ["frequency_hz"] = J.N(l.Frequency), ["repeat"] = l.Times, ["every"] = J.N(l.Every),
                 ["limit"] = l.Limit is { } most ? J.N(most) : null, ["whole"] = l.Whole, ["enabled"] = !l.Off, ["name"] = l.Name,
             };
+            if (l.Track != null) r["track"] = new JsonObject { ["every"] = J.N(l.TrackEvery), ["samples"] = l.Track.Length / 3 };   // [elle-cekme] a recorded pull
             if (w.Physics?.TimedLoadNow(l.Id) is { } now)
                 r["now"] = new JsonObject { ["level"] = J.N(now.Level), ["force"] = J.V(now.Force), ["torque"] = J.V(now.Torque), ["point"] = J.V(now.Point) };
             return r;

@@ -124,6 +124,12 @@ namespace RobotWin.Studio.World
             MouseUp += OnMouseUp;
             MouseWheel += (_, e) =>
             {
+                if (PullWheel(e.Delta))   // [elle-cekme]
+                {
+                    e.Handled = true;
+                    return;
+                }
+
                 // [fir-ortak] Shift+wheel: a brush's strength (the terrain's) or width (the track brush's), not the zoom
                 if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0 && (_terrainEditing || _tapeBrush || _selectBrush || _heatBrush))
                 {
@@ -1636,6 +1642,7 @@ namespace RobotWin.Studio.World
                     _inFrame = true;
                     try
                     {
+                        PullFrame();   // [elle-cekme]
                         FrameScene(dt);
                     }
                     finally
@@ -2135,6 +2142,7 @@ namespace RobotWin.Studio.World
                             o = lead;
                         }
 
+                        if (PullPress(Pick(p).ObjectId ?? id, p)) return;   // [elle-cekme] a running world's part comes with the mouse (World/WorldScene.Pull.cs)
                         if (!ReadOnly && (Session == null || Session.State == Simulation.SimState.Stopped) && !EditorLocked(o)) // [terrain] locked objects stay
                         {
                             _drag = id;
@@ -2173,6 +2181,7 @@ namespace RobotWin.Studio.World
             UpdateThermalHover(e.GetPosition(_view));   // [thermal] World/WorldScene.Thermal.cs
             var p = e.GetPosition(this);
             TakePressure(e);   // [fir-ortak] a pen paints as hard as it is pressed
+            if (PullMove(p)) return;   // [elle-cekme]
             if (SelectBrushMove(p)) return;   // [fir-secim] painting the selection
             if (PaintBrushMove(p)) return;   // [fir-sivi] [fir-isi]
             if (RopeMouseMove(p)) return;   // [ip-cizim]
@@ -2278,6 +2287,7 @@ namespace RobotWin.Studio.World
 
         private void OnMouseUp(object sender, MouseButtonEventArgs e)
         {
+            if (PullUp()) return;   // [elle-cekme]
             if (SelectBrushUp()) return;   // [fir-secim]
             if (PaintBrushUp(e)) return;   // [fir-sivi] [fir-isi]
             if (e.ChangedButton == MouseButton.Right && _rightDown is { } down)

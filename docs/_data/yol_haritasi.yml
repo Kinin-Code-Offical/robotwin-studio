@@ -6337,7 +6337,10 @@ asamalar:
     alan: Simülasyon
     oncelik: P1
     kim: Ana oturum
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-14
+    kanit: 'HandPullTests; load.pull, load.release; docs/kullanim/07-dunya.md (Çalışan dünyada parçayı çekmek)'
+    not: 'Fareyle tutup çekme, fırlatma ve çekişin çizelgeye klip olarak düşmesi bitti. Kalan: temas, pin ya da sensörle başlayan yükler, tablo ve ifade biçimleri, ortam izleri, eklem yükleri.'
   - id: canli-kirilma
     baslik: 'Canlı dünyada kırılan parça'
     ayrinti: 'Dayanımını aşan katı bir parça en zorlanan kesitinden ayrılır; parçaların ağı, kütlesi, ataleti ve çarpışma şekli kesilen geometriden gelir, momentum korunur, kırılma enerjisi defterden düşer. Mekanizmaya özel kural yoktur.'
@@ -6395,6 +6398,14 @@ asamalar:
     durum: bitti
     kanit: 'FreeMechanismTests; Mechanics/PhysicsScene.ChangePoints.cs'
     not: '100 rad/s''de serbest bırakılan dört çubuk ve krank-biyeller enerjilerini %0,1 içinde koruyor; düzeltmeden önce paralelkenar o noktada taşıyordu.'
+  - id: esnek-birlikte-cozum
+    baslik: 'Esnek gövdenin parçaları tek takımda çözülür'
+    ayrinti: 'Esnek gövdenin parçaları bugün birbiri ardına çözülüyor; temas ederken bir milisaniyeyi 64 alt adıma bölmek gerekiyor ve esnek gövdeler şablonu gerçek zamanın dörtte birinde koşuyor. Parçaların yayları ve bağları bir gövde için tek bantlı takımda, temaslarıyla birlikte çözülürse adım büyüyebilir.'
+    alan: Performans
+    oncelik: P1
+    kim: Ana oturum
+    durum: yapilacak
+    not: '14 Aralık ölçümü: sürenin %96''sı katı cisim adımında, yarısı eklem geçişlerinde. Geçiş sayısını azaltmak çözümü ıraksatıyor.'
   - id: capraz-paralelkenar
     baslik: 'Çapraz duruma geçen paralelkenar'
     ayrinti: 'Hızla dönerken çapraz (kolları ters yöne dönen) duruma geçen paralelkenar, kolların hizalandığı her geçişte enerji yitiriyor ve birkaç turda duruyor. O anda pimin taşıdığı kuvvet büyük; denklem bırakılmadan geçilmesi gerekiyor.'

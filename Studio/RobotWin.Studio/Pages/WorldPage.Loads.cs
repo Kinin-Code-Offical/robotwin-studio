@@ -57,6 +57,13 @@ namespace RobotWin.Studio.Pages
             _loads.HeldOver = id => Scene.LoadHeldOver = id;
             _loads.SceneObject = () => World?.Find(Scene.Selected) is { IsStatic: false, Kind: not WorldObjectKind.Empty } o ? o.Id : null;
             _loads.Make = NewLoad;
+            Scene.Pulled += load =>
+            {
+                // [elle-cekme] let go: the pull becomes a clip where it was given, when the timeline keeps them
+                if (_loads?.KeepPulls != true || World?.Find(load.Target) == null) return;
+                load.Id = World.NextId("L");
+                _loads.Edit!("Çekme çizelgeye eklendi", w => (w.Loads ??= new List<TimedLoad>()).Add(load));
+            };
             _loads.AllowDrop = true;
             _loads.DragOver += (_, e) =>
             {
@@ -172,7 +179,7 @@ namespace RobotWin.Studio.Pages
             Add(Caption(Shell.Lang.T(kind.Name) + " · " + (world.Find(load.Target) is { } on ? Shell.Lang.Name(on.Name) : "?"), 0));
             if (load.Problem() is { } wrong) Add(Note(Shell.Lang.T(wrong.Turkish)));
             Add(Switch("Açık", !load.Off, on => Set(on ? "Klip açıldı" : "Klip kapatıldı", l => l.Off = !on)));
-            Add(Vector3Row($"X · Y · Z ({unit})", load.X, load.Y, load.Z, (x, y, z) => Set("Değer değişti", l => l.Vector = new Vec3(x, y, z)), "0.#####"));
+            if (load.Track == null) Add(Vector3Row($"X · Y · Z ({unit})", load.X, load.Y, load.Z, (x, y, z) => Set("Değer değişti", l => l.Vector = new Vec3(x, y, z)), "0.#####"));
             Add(NumberField(Shell.Lang.T("Değer") + $" ({unit})", load.Vector.Length, v => Set("Değer değişti", l =>
             {
                 double n = l.Vector.Length;
@@ -180,11 +187,11 @@ namespace RobotWin.Studio.Pages
             }), 0, 1e9, "0.#####"));
             var frame = new Segmented(new[] { ("world", Shell.Lang.T("Dünya")), ("part", Shell.Lang.T("Parça")) }, load.Local ? "part" : "world");
             frame.Changed += v => Set("Eksenler değişti", l => l.Local = v == "part");
-            Add(Labeled(Shell.Lang.T("Eksenler"), frame));
+            if (load.Track == null) Add(Labeled(Shell.Lang.T("Eksenler"), frame));   // (a recorded pull goes the world's ways it went)
             Add(Caption("Zaman"));
             Add(NumberField("Başlangıç (s)", load.Start, v => Set("Klip taşındı", l => l.Start = v), 0, 1e9, "0.######"));
             Add(NumberField("Süre (s)", load.Duration, v => Set("Klip değişti", l => l.Duration = v), TimedLoad.CanBeAtOnce(load.Kind) ? 0 : 1e-6, 1e9, "0.######"));
-            if (!load.AtOnce)
+            if (!load.AtOnce && load.Track == null)
             {
                 Add(NumberField("Yumuşak giriş (s)", load.Rise, v => Set("Klip değişti", l => l.Rise = v), 0, 1e9, "0.######"));
                 Add(NumberField("Yumuşak çıkış (s)", load.Fall, v => Set("Klip değişti", l => l.Fall = v), 0, 1e9, "0.######"));
@@ -234,6 +241,38 @@ namespace RobotWin.Studio.Pages
             Add(Action("Çoğalt (Ctrl+D)", () => _loads!.Duplicate()));
             Add(Action("Sil (Del)", () => _loads!.Delete()));
             return true;
+        }
+
+        /// <summary>[elle-cekme] The app's own check: a box of the running world pulled with the mouse and let go, its pull kept as a clip.</summary>
+        internal string CheckPull()
+        {
+            var told = new System.Text.StringBuilder();
+            if (World is not { } world || _loads == null) return "no world";
+            world.Loads = null;
+            _loads.KeepPulls = true;
+            Run();
+            _session.Pause();
+            bool Go(double s)
+            {
+                for (double t = 0; t < s - 1e-9; t += 0.01) _session.StepOnce(0.01);
+                OnSimUpdated();
+                Scene.UpdateLayout();
+                return _session.Physics != null;
+            }
+
+            Go(0.3);
+            var box = world.Objects.First(o => o.Kind == WorldObjectKind.Body && !o.IsStatic);
+            var from = Scene.ScreenPointOf(box.Id) is { } p ? Scene.PointFromScreen(p) : new Point(0, 0);
+            told.AppendLine(Scene.CheckPull(from, new Vector(60, -220), Go));
+            var was = _session.Physics!.PoseOf(box.Id)!.Value.Position;
+            told.AppendLine($"{box.Name} at {was}");
+            if (Environment.GetEnvironmentVariable("ROBOTWIN_PULL_HELD") == "1") return told.ToString();   // (a picture of the pull itself)
+            Scene.EndPull();
+            Go(0.5);
+            told.AppendLine($"let go: {box.Name} at {_session.Physics.PoseOf(box.Id)!.Value.Position}, holds {_session.Physics.Scene.Holds.Count}");
+            var clip = world.Loads?.FirstOrDefault();
+            told.AppendLine(clip == null ? "no clip" : $"clip {clip.Id}: {clip.Start:F2} s, {clip.Duration:F2} s long, at most {clip.Vector.Length:F1} N, {clip.Track?.Length / 3} samples, {(clip.Problem() == null ? "sound" : clip.Problem()!.Value.English)}");
+            return told.ToString();
         }
 
         private CheckBox Switch(string text, bool on, Action<bool> set)

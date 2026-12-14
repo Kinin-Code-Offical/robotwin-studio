@@ -90,6 +90,10 @@ namespace RobotWin.Studio.World
 
         private double _from, _span = 10, _scroll, _cursor, _now = double.NaN;
         private bool _snap = true;
+
+        /// <summary>[elle-cekme] A part pulled with the mouse in the running world leaves its pull here as a clip.</summary>
+        public bool KeepPulls { get; set; }
+
         private Grab _grab;
         private Point _down;
         private double _downTime, _downFrom, _downSpan;
@@ -276,6 +280,14 @@ namespace RobotWin.Studio.World
             magnet.SetResourceReference(StyleProperty, "Toggle.Tool");
             magnet.Click += (_, _) => _snap = magnet.IsChecked == true;
             bar.Children.Add(magnet);
+            var hand = new System.Windows.Controls.Primitives.ToggleButton
+            {
+                ToolTip = T("Elle çekmeyi klip yap"), Width = 26, Height = 26, MinHeight = 0, Padding = new Thickness(0), Content = new Icon { Size = 15 }
+            };
+            ((Icon)hand.Content).SetResourceReference(Icon.DataProperty, "I.Hand");
+            hand.SetResourceReference(StyleProperty, "Toggle.Tool");
+            hand.Click += (_, _) => KeepPulls = hand.IsChecked == true;
+            bar.Children.Add(hand);
             var fit = Button("I.ZoomFit", "Sığdır");
             fit.Click += (_, _) =>
             {
@@ -429,8 +441,8 @@ namespace RobotWin.Studio.World
             var (rise, fall) = l.Ramps();
             if (r.Width > 34 && p.Y < r.Top + 10)
             {
-                if (Math.Abs(p.X - X(l.Start + rise)) <= 7) return Grab.Rise;
-                if (Math.Abs(p.X - X(l.Start + l.Duration - fall)) <= 7) return Grab.Fall;
+                if (l.Track == null && Math.Abs(p.X - X(l.Start + rise)) <= 7) return Grab.Rise;
+                if (l.Track == null && Math.Abs(p.X - X(l.Start + l.Duration - fall)) <= 7) return Grab.Fall;
             }
 
             if (p.X > r.Right - Math.Min(Edge, r.Width / 3) && p.X <= r.Right) return Grab.End;
@@ -863,6 +875,7 @@ namespace RobotWin.Studio.World
                     late.Start = Round(at);
                     late.Duration = Round(l.Start + l.Duration - at);
                     late.Rise = 0;
+                    if (l.Track != null) late.Track = l.Track.Skip(3 * Math.Min(l.Track.Length / 3 - 1, (int)Math.Round((at - l.Start) / l.TrackEvery))).ToArray();   // [elle-cekme] the rest of what was recorded
                     l.Duration = Round(at - l.Start);
                     l.Fall = 0;
                     if (l.Kind is TimedLoadKind.Impulse or TimedLoadKind.Twist)
@@ -964,7 +977,7 @@ namespace RobotWin.Studio.World
             if (load != null)
             {
                 m.Items.Add(Item("Değer…", () => TypeValue(load)));
-                var shape = new MenuItem { Header = T("Dalga biçimi"), IsEnabled = !load.AtOnce };
+                var shape = new MenuItem { Header = T("Dalga biçimi"), IsEnabled = !load.AtOnce && load.Track == null };
                 foreach (var (s, name) in Shapes)
                 {
                     var which = s;
@@ -1390,7 +1403,7 @@ namespace RobotWin.Studio.World
                 {
                     c.BeginFigure(new Point(r.Left, zero), true, true);
                     var (rise, fall) = l.Ramps();
-                    if (l.Shape == TimedLoadShape.Constant)
+                    if (l.Track == null && l.Shape == TimedLoadShape.Constant)
                     {
                         c.LineTo(new Point(r.Left + rise / l.Duration * r.Width, r.Top), true, false);
                         c.LineTo(new Point(r.Right - fall / l.Duration * r.Width, r.Top), true, false);

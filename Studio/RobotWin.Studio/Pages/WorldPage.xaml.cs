@@ -447,6 +447,7 @@ namespace RobotWin.Studio.Pages
 
         public void StopSimulation()
         {
+            Scene.EndPull();   // [elle-cekme]
             Scene.ForgetModels();   // [k16] a run lit, wrote on and charred models in place
             _liveRecording?.Cancel();   // [unified-timeline] a recording stopped before it ended is dropped
             _liveRecording = null;

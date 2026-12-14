@@ -69,7 +69,17 @@ Dünya sayfasının alt panelinde **Zaman çizelgesi** sekmesi.
 6. Yükün işi defterde; hesaba katılmayan pay %0,1'in altında.
 7. Aynı tohum aynı sonucu verir; koşarken eklenen yük kayıttan tekrar koşulunca da.
 
+## Elle çekme
+
+Çalışan dünyada parçaya basıp sürüklemek onu tutar (`Sandbox/WorldPhysics.Pull.cs`). Basılan nokta üç eksende tutulan bir hızdır: hedefe
+uzaklığının 0,04 saniyede kapanacağı hız, en çok 15 m/s, en çok birlikte hareket edenlerin ağırlığının 12 katı kuvvet. Fare saniyede
+altmış kez atladığından nokta hedefin kendisini değil, 0,03 s gecikmeli izini sürer; yoksa kuvvet her atlamada vurur. İşi defterde
+"elle çekme" satırındadır. Bırakınca çekiş 0,01 s aralıklı bir kuvvet kaydına (`Track`) dönüşebilir; kayıt adımlara bölünürken itişi
+(N·s) korunur, böylece aynı dünya aynı hareketi yapar. Klibin değeri kaydın en büyük kuvvetidir ve bütününü ölçekler.
+
+Ölçütler: asılı kutuda kuvvetin ortalaması ağırlığıdır (%0,1), tutma sınırını aşmaz, sabit parça tutulmaz, kayıttan verilen çekiş
+kutuyu aynı hızla fırlatır (%0,1), iki katı değer iki katı hız verir.
+
 ## Sonraki aşama
 
-Olayla tetiklenen yükler (temas, pin, sensör), tablo ve ifade biçimleri, çalışırken fareyle tutup çekme ve o itişin çizelgeye klip
-olarak düşmesi, ortam izleri (rüzgâr, yerçekimi), eklem yükleri.
+Olayla tetiklenen yükler (temas, pin, sensör), tablo ve ifade biçimleri, ortam izleri (rüzgâr, yerçekimi), eklem yükleri.

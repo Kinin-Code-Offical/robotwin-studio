@@ -104,6 +104,16 @@ namespace RobotTwin.CoreSim.Sandbox
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public double Every { get; set; }
 
+        /// <summary>
+        /// [elle-cekme] A force recorded as it was given, each way: its three parts (N) in each <see cref="TrackEvery"/> seconds after another, in
+        /// the load's axes; null for a load with a shape. Its size goes with the vector's: the track's largest force is as large as the vector.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double[]? Track { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public double TrackEvery { get; set; }
+
         /// <summary>The most a held speed pushes (N) or a held turning twists (N·m); null: what it takes.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public double? Limit { get; set; }
@@ -178,7 +188,9 @@ namespace RobotTwin.CoreSim.Sandbox
         public bool Same(TimedLoad o) =>
             Id == o.Id && Target == o.Target && Kind == o.Kind && X == o.X && Y == o.Y && Z == o.Z && Local == o.Local && Start == o.Start && Duration == o.Duration &&
             Rise == o.Rise && Fall == o.Fall && Shape == o.Shape && Frequency == o.Frequency && Repeat == o.Repeat && Every == o.Every && Limit == o.Limit &&
-            Whole == o.Whole && Off == o.Off && Nullable.Equals(Point, o.Point);
+            Whole == o.Whole && Off == o.Off && TrackEvery == o.TrackEvery && SameTrack(Track, o.Track) && Nullable.Equals(Point, o.Point);
+
+        private static bool SameTrack(double[]? a, double[]? b) => ReferenceEquals(a, b) || a != null && b != null && a.AsSpan().SequenceEqual(b);
 
         /// <summary>What is wrong with it, in Turkish and English; null when it can run.</summary>
         public (string Turkish, string English)? Problem()
@@ -195,6 +207,14 @@ namespace RobotTwin.CoreSim.Sandbox
             if (wave && !(Frequency > 0)) return ("dalganın bir sıklığı olmalı", "its wave needs a frequency");
             if (wave && Frequency > 10_000) return ("sıklığı 10 kHz'in üstünde", "its frequency is above 10 kHz");
             if (Limit is <= 0) return ("sınırı 0'dan büyük olmalı", "its limit must be above 0");
+            if (Track != null)
+            {
+                if (Kind != TimedLoadKind.Force) return ("kayıtlı itiş yalnız kuvvet olur", "a recorded push is a force");
+                if (Track.Length == 0 || Track.Length % 3 != 0 || Track.Length > 300_000 || !(TrackEvery > 0)) return ("kaydı üçerli değil", "its record takes three numbers a sample");
+                foreach (double v in Track)
+                    if (double.IsNaN(v) || double.IsInfinity(v)) return ("bir değeri sayı değil", "one of its values is not a number");
+            }
+
             return null;
         }
 
@@ -204,6 +224,7 @@ namespace RobotTwin.CoreSim.Sandbox
         public double ShapeAt(double t)
         {
             if (!(t >= 0) || t > Duration || Duration <= 0) return 0;
+            if (Track != null) return TrackPeak().Length is var most && most > 0 ? TrackAt((int)(t / TrackEvery)).Length / most : 0;
             double w = Shape switch
             {
                 TimedLoadShape.HalfSine => Math.Sin(Math.PI * t / Duration),
@@ -237,6 +258,14 @@ namespace RobotTwin.CoreSim.Sandbox
             a = Math.Max(0, a);
             b = Math.Min(Duration, b);
             if (!(b > a)) return 0;
+            if (Track != null)
+            {
+                double most = TrackPeak().Length, over = 0;
+                if (!(most > 0)) return 0;
+                for (int i = (int)(a / TrackEvery); i * TrackEvery < b && i < Track.Length / 3; i++) over += TrackAt(i).Length * Math.Max(0, Math.Min(b, (i + 1) * TrackEvery) - Math.Max(a, i * TrackEvery));
+                return over / most;
+            }
+
             var (rise, fall) = Ramps();
             double sum = 0, from = a, late = Duration - fall;
             // smooth between the ramps' corners, and over each quarter of a wave
@@ -258,6 +287,34 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             return sum;
+        }
+
+        private Vec3 TrackAt(int i) => Track != null && i >= 0 && 3 * i + 2 < Track.Length ? new Vec3(Track[3 * i], Track[3 * i + 1], Track[3 * i + 2]) : Vec3.Zero;
+
+        private double[]? _peakOf;
+        private Vec3 _peak;
+
+        /// <summary>[elle-cekme] The recorded force at its largest (N).</summary>
+        public Vec3 TrackPeak()
+        {
+            if (ReferenceEquals(_peakOf, Track)) return _peak;
+            _peak = Vec3.Zero;
+            for (int i = 0; 3 * i + 2 < (Track?.Length ?? 0); i++)
+                if (TrackAt(i) is var f && f.LengthSquared > _peak.LengthSquared) _peak = f;
+            _peakOf = Track;
+            return _peak;
+        }
+
+        /// <summary>[elle-cekme] The recorded force over time from <paramref name="a"/> to <paramref name="b"/> seconds into it (N·s), at the size the vector gives it.</summary>
+        public Vec3 TrackSum(double a, double b)
+        {
+            double most = TrackPeak().Length;
+            a = Math.Max(0, a);
+            b = Math.Min(Duration, b);
+            if (Track == null || !(most > 0) || !(b > a)) return Vec3.Zero;
+            var sum = Vec3.Zero;
+            for (int i = (int)(a / TrackEvery); i * TrackEvery < b && i < Track.Length / 3; i++) sum += TrackAt(i) * Math.Max(0, Math.Min(b, (i + 1) * TrackEvery) - Math.Max(a, i * TrackEvery));
+            return sum * (Vector.Length / most);
         }
 
         /// <summary>Gauss's five points: exact for the ramps and the triangles, a sine's quarter to 10⁻¹⁰.</summary>

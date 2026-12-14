@@ -1158,7 +1158,18 @@ Alt paneldeki **Zaman çizelgesi** sekmesi parçalara zamanında kuvvet, tork, d
 | F · Home | Hepsini sığdır · başa dön |
 | Ctrl+tekerlek · Shift+tekerlek · orta tuş | Yakınlaştır · kaydır · sürükleyerek kaydır |
 
-Dünya çalışırken eklenen ya da değiştirilen klip hemen geçerlidir. Etkin yük 3B görünümde değeriyle görünür, olay günlüğüne başlarken ve biterken yazılır; yaptığı iş enerji defterinde **zamanlı yük** satırındadır. Aynı yükler [API](../gelistirici/API.md)'de `load.add`, `load.list`, `load.set` ve `load.remove` iledir.
+### Çalışan dünyada parçayı çekmek
+
+Dünya çalışırken bir parçaya sol tuşla basıp sürükleyin: bastığınız nokta imlecin peşinden gelir, parça o noktadan asılı kalır. Kuvvet bastığınız noktayla imleç arasındaki çizginin ucunda yazar.
+
+![Çalışan dünyada bir kutu köşesinden tutulmuş, imlecin ardından havada asılı; çizginin ucunda çekiş kuvveti yazıyor](../images/world-pull.png)
+
+- **Uzaklık:** parça, tutulduğu andaki uzaklıkta gezer; sürüklerken tekerlek onu yaklaştırır ya da uzaklaştırır.
+- **Güç:** çekiş en çok parçanın ve ona bağlı her şeyin ağırlığının 12 katıdır. Makinenin bir kolu eklemlerinden çekilir, duvara dayanan parça duvara bastırır; sabit parça gelmez.
+- **Bırakmak:** tuşu bırakınca parça o anki hızıyla gider, yani fırlatılabilir. Esc de bırakır.
+- **Klip yapmak:** çizelge çubuğundaki **Elle çekmeyi klip yap** (el simgesi) açıkken her çekiş, kuvveti saniyenin yüzde biri aralıklarla kaydedilmiş bir klip olarak çizelgeye düşer. Dünya yeniden başlatıldığında aynı itişi verir; klibin değeri değiştirilince itişin bütünü o oranda büyür.
+
+Dünya çalışırken eklenen ya da değiştirilen klip hemen geçerlidir. Etkin yük 3B görünümde değeriyle görünür, olay günlüğüne başlarken ve biterken yazılır; yaptığı iş enerji defterinde **zamanlı yük** satırındadır. Aynı yükler [API](../gelistirici/API.md)'de `load.add`, `load.list`, `load.set` ve `load.remove`, elle çekme `load.pull` ve `load.release` iledir.
 
 ## Çalıştırma
 
@@ -1298,7 +1309,7 @@ Seri monitör çıktısını `.csv` olarak kaydedip içe aktarın. Aynı çizimi
 
 | Fare | İşlev |
 | --- | --- |
-| Nesneyi sol tuşla sürükle | Taşı (takılı her şeyle birlikte) |
+| Nesneyi sol tuşla sürükle | Taşı (takılı her şeyle birlikte); dünya çalışırken [tutup çek](#çalışan-dünyada-parçayı-çekmek) |
 | Shift + sürükle | Yüksekliği değiştir |
 | Alt + sürükle | 5 mm ızgarayı yok say |
 | Boşlukta sol tuşla sürükle | Görünümü döndür |

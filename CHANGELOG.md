@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Parts of the running world are pulled with the mouse:** press on a part and drag; the point you pressed follows the cursor, by a force its weight allows, and the part hangs from it, presses on what it meets or pulls its machine through its joints. Let go, it flies on. With the hand on in the timeline's bar each pull lands there as a clip that gives the same push again. `load.pull` and `load.release` do the same through the API [elle-cekme]
 - **Parts break in the running world:** with Parts can break on in the Environment tab (`environment.fracture`), a rigid part comes apart at its most loaded section when it cannot carry what goes through it, by its material's strength, elongation and toughness. The pieces take their mass, inertia and shape from the cut geometry, keep the momentum, can break again and carry on the joints, ropes, cables and timeline loads that were on them; a blow gives the break its energy and goes on through. A clamped bar breaks within 0.3 % of the handbook's load. `breaks.list` tells the breaks and the pieces [canli-kirilma]
 
 ### Changed

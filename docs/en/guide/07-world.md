@@ -1163,7 +1163,18 @@ The **Timeline** tab of the bottom panel puts forces, torques, impulses, speeds 
 | F · Home | Fit everything · back to the start |
 | Ctrl+wheel · Shift+wheel · middle button | Zoom · scroll · pan |
 
-A clip added or changed while the world runs acts at once. A load that acts shows in the 3D view with its value and is written to the event log as it starts and ends; its work is on the energy ledger's **timed load** line. The same loads are in the [API](../../API.md) as `load.add`, `load.list`, `load.set` and `load.remove`.
+### Pulling a part of the running world
+
+While the world runs, press on a part with the left button and drag: the point you pressed follows the cursor and the part hangs from it. The force stands at the end of the line between the point and the cursor.
+
+![A box of the running world held near a corner, hanging in the air after the cursor; the pull's force at the end of the line](../../images/en/world-pull.png)
+
+- **Distance:** the part moves at the distance it was taken at; the wheel brings it nearer or takes it away as you drag.
+- **Strength:** the pull is at most 12 times the weight of the part and everything joined to it. A machine's link is pulled through its joints, a part against a wall presses on it; a fixed part does not come.
+- **Letting go:** the part goes on at the speed it has, so it can be thrown. Esc lets go too.
+- **Keeping it:** with **Keep mouse pulls as clips** (the hand) on in the timeline's bar, every pull lands on the timeline as a clip of its force, recorded every hundredth of a second. The world run again gives the same push; changing the clip's value scales all of it.
+
+A clip added or changed while the world runs acts at once. A load that acts shows in the 3D view with its value and is written to the event log as it starts and ends; its work is on the energy ledger's **timed load** line. The same loads are in the [API](../../API.md) as `load.add`, `load.list`, `load.set` and `load.remove` (the mouse's pull: `load.pull` and `load.release`).
 
 ## Running
 
@@ -1303,7 +1314,7 @@ Save the serial monitor output as `.csv` and import it. Load the same sketch int
 
 | Mouse | Function |
 | --- | --- |
-| Drag an object with the left button | Move (with everything attached) |
+| Drag an object with the left button | Move (with everything attached); while the world runs, [take hold and pull](#pulling-a-part-of-the-running-world) |
 | Shift + drag | Change height |
 | Alt + drag | Ignore the 5 mm grid |
 | Drag on empty space with the left button | Orbit |

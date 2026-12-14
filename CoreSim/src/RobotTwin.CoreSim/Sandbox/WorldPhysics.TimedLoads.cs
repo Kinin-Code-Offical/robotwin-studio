@@ -75,6 +75,7 @@ namespace RobotTwin.CoreSim.Sandbox
         private void StepTimedLoads()
         {
             Scene.Applied.Clear();
+            StepPull();   // [elle-cekme] Sandbox/WorldPhysics.Pull.cs
             double t0 = Scene.Time, t1 = t0 + Step;
             foreach (var r in _timedLoads)
             {
@@ -131,6 +132,12 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             var value = vector * mean;
+            if (l.Track != null)
+            {
+                value = l.TrackSum(from, to) / Step;   // [elle-cekme] a recorded pull's force as it was, each way
+                r.Level = vector.Length > 0 ? value.Length / vector.Length : 0;
+            }
+
             if (value.LengthSquared == 0) return;
             if (l.Turns)
             {
@@ -342,6 +349,7 @@ namespace RobotTwin.CoreSim.Sandbox
         private void BookTimedLoads()
         {
             if (Scene.Holds.Count == 0) return;
+            BookPull();   // [elle-cekme]
             foreach (var r in _timedLoads)
             {
                 if (r.Holds.Count == 0) continue;
@@ -374,6 +382,14 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[canli-kirilma] A part broke: a load on a point of it goes with the piece that point is on, a held speed is held on the pieces.</summary>
         private void LoadsOnPieces(Item it, SceneBody body, Func<Vec3, int> pieceAt, IReadOnlyList<SceneBody> pieces, Func<int, Vec3> middle)
         {
+            if (Pull is { } pull && ReferenceEquals(pull.Body, body))
+            {
+                int held = pieceAt(pull.Local);
+                pull.Body = pieces[held];
+                pull.Local -= middle(held);
+                TakeHold(pull);
+            }
+
             if (PoseOf(it.Object.Id) is not { } pose) return;
             foreach (var r in _timedLoads)
             {

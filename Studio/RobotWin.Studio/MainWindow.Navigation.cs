@@ -531,6 +531,18 @@ namespace RobotWin.Studio
                 }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
             }
 
+            if (fault == "pull" && App.SnapshotPath != null)   // [elle-cekme]
+            {
+                string log = Path.ChangeExtension(App.SnapshotPath, ".txt");
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    NewWorld(WorldPage.TimelineSample());
+                    _world.PrepareSavedWorldSnapshot(null, null);
+                    UpdateLayout();
+                    File.WriteAllText(log, _world.CheckPull());
+                }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            }
+
             if (fault == "keys" && App.SnapshotPath != null) RunKeysCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [keys]
             if (fault == "upgrade" && App.SnapshotPath != null) RunUpgradeCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [proje-donusturme]
             if (fault == "debug-e2e-circuit" && App.SnapshotPath != null) RunCircuitDebugCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));

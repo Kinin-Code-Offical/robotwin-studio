@@ -34,7 +34,7 @@ namespace RobotTwin.CoreSim.Automation
             "fps", "fqbn", "frames", "frequency", "friction", "from", "fx", "fy", "fz", "geometry", "ghost", "ghost_alpha",
             "gps", "gps_hz", "gps_outage", "gps_sigma", "grasp_max_m", "gravity", "grip_mm", "group", "head_friction",
             "heading", "heat_hz", "height", "hex", "hidden", "hide", "history", "hole_c", "hole_material", "host", "hours",
-            "humidity", "id", "ignore", "imu", "index", "inputs", "instants", "isolate_scripts", "jobs", "joint", "joint_mm", "joints", "joints_topic",
+            "humidity", "id", "ignore", "imu", "index", "inputs", "instants", "isolate_scripts", "jobs", "joint", "joint_mm", "joints", "keep", "joints_topic",
             "k_ic", "keep_tools", "keep_velocity", "kind", "kinds", "kinetic", "labels", "language", "latency_s", "layer", "layer_objects", "layers", "left",
             "length", "length_m", "length_mm", "level", "lidar", "light", "limit_mm", "line", "liquid_hz", "lmp", "lmp_c", "load", "load_history", "lock", "locked", "log",
             "lower_mm", "m", "map", "mass", "mass_g", "mass_kg", "material", "material_a", "material_b", "max",

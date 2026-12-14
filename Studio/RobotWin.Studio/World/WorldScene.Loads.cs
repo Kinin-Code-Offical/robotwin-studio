@@ -32,6 +32,7 @@ namespace RobotWin.Studio.World
         {
             Children.Add(_loadMarks);
             Panel.SetZIndex(_loadMarks, 901);
+            LostMouseCapture += (_, _) => EndPull();   // [elle-cekme] another window took the mouse
         }
 
         /// <summary>The object under a point of the screen, or null.</summary>
@@ -53,7 +54,8 @@ namespace RobotWin.Studio.World
 
         private void PlaceLoadMarks()
         {
-            bool had = _loadMarks.Marks.Count > 0 || _loadMarks.Box != null;
+            bool had = _loadMarks.Marks.Count > 0 || _loadMarks.Box != null || _loadMarks.Pull != null;
+            PlacePull();   // [elle-cekme] World/WorldScene.Pull.cs
             _loadMarks.Marks.Clear();
             _loadMarks.Box = LoadHeldOver != null ? ScreenBox(LoadHeldOver) : null;
             var physics = Session != null && Session.State != Simulation.SimState.Stopped ? Session.Physics : null;
@@ -97,7 +99,7 @@ namespace RobotWin.Studio.World
                 }
             }
 
-            if (had || _loadMarks.Marks.Count > 0 || _loadMarks.Box != null) _loadMarks.InvalidateVisual();
+            if (had || _loadMarks.Marks.Count > 0 || _loadMarks.Box != null || _loadMarks.Pull != null) _loadMarks.InvalidateVisual();
         }
 
         /// <summary>How far a line from a point goes before it is out of a box; 0 from outside it.</summary>
@@ -150,6 +152,9 @@ namespace RobotWin.Studio.World
 
         public Rect? Box { get; set; }
 
+        /// <summary>[elle-cekme] The part pulled with the mouse: its held point, the cursor, the force.</summary>
+        public (Point From, Point To, string Text)? Pull { get; set; }
+
         public LoadMarks() => IsHitTestVisible = false;
 
         protected override void OnRender(DrawingContext dc)
@@ -157,6 +162,14 @@ namespace RobotWin.Studio.World
             Brush Res(string key) => TryFindResource(key) as Brush ?? Brushes.Gray;
             double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
             if (Box is { } box) dc.DrawRoundedRectangle(null, new Pen(Res("B.Primary"), 2), box, 4, 4);
+            if (Pull is { } pull)
+            {
+                var hand = Res("B.Primary");
+                dc.DrawLine(new Pen(hand, 2), pull.From, pull.To);
+                dc.DrawEllipse(hand, new Pen(Res("B.Raised"), 1), pull.From, 4.5, 4.5);
+                Value(dc, pull.Text, pull.To + new Vector(10, -14), dpi);
+            }
+
             foreach (var m in Marks)
             {
                 var brush = Res(m.Brush);
@@ -212,11 +225,18 @@ namespace RobotWin.Studio.World
                 }
 
                 if (!m.Acts) dc.Pop();   // (the arrow pales while it waits, its value stays readable)
-                var text = new FormattedText(m.Text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 12, Res("B.Text"), dpi);
-                var at = new Rect(tip.X + 8, tip.Y - text.Height / 2 - 2, text.Width + 10, text.Height + 4);
-                dc.DrawRoundedRectangle(Res("B.Raised"), null, at, 3, 3);
-                dc.DrawText(text, new Point(at.X + 5, at.Y + 2));
+                Value(dc, m.Text, tip + new Vector(8, 0), dpi);
             }
+        }
+
+        /// <summary>A value in its box, its left side's middle at a point.</summary>
+        private void Value(DrawingContext dc, string value, Point at, double dpi)
+        {
+            Brush Res(string key) => TryFindResource(key) as Brush ?? Brushes.Gray;
+            var text = new FormattedText(value, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 12, Res("B.Text"), dpi);
+            var box = new Rect(at.X, at.Y - text.Height / 2 - 2, text.Width + 10, text.Height + 4);
+            dc.DrawRoundedRectangle(Res("B.Raised"), null, box, 3, 3);
+            dc.DrawText(text, new Point(box.X + 5, box.Y + 2));
         }
 
         private static void Head(DrawingContext dc, Brush brush, Point tip, Vector along)
