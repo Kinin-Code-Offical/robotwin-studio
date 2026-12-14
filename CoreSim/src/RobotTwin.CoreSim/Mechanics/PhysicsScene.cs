@@ -2057,6 +2057,7 @@ namespace RobotTwin.CoreSim.Mechanics
             var xk = bk.Position;
             var qk = bk.Orientation;
             int featureBase = flip ? 1 << 12 : 0;
+            var centre = xi + qi.Rotate(si.LocalCentre);
             if (si.Kind == ShapeKind.Cylinder)
             {
                 // Direction from the cylinder into the other solid.
@@ -2099,9 +2100,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 for (int c = 0; c < nc; c++)
                 {
                     var p = xi + qi.Rotate(nw.Candidates[c]);
-                    if (!sk.SignedDistance(qk.InverseRotate(p - xk), margin, out double d, out var nl)) continue;
-                    if (d >= margin) continue;
-                    var n = qk.Rotate(nl);
+                    if (!Facing(sk, xk, qk, p, centre, margin, out double d, out var n)) continue;
                     if (support && c < CollisionShape.TreadPoints)
                     {
                         tread.Add(p, flip ? -n : n, d, featureBase + c, props);   // [phys] the tread shares one patch
@@ -2114,6 +2113,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 if (flip) AddTread(k, i, ref tread, si.Radius, si.HalfHeight, featureBase, h);
                 else AddTread(i, k, ref tread, si.Radius, si.HalfHeight, featureBase, h);
+                RimCrossings(i, k, si, xi, qi, sk, xk, qk, dirW, margin, props, h, flip, featureBase);   // [tepe-kenar] Mechanics/PhysicsScene.RimClip.cs
                 return;
             }
 
@@ -2127,13 +2127,32 @@ namespace RobotTwin.CoreSim.Mechanics
                     var p = xi + qi.Rotate(verts[c]);
                     var local = qk.InverseRotate(p - xk);
                     if (sk.Kind != ShapeKind.Mesh && local.LengthSquared > rk * rk) continue;
-                    if (!sk.SignedDistance(local, margin, out double d, out var nl)) continue;
-                    if (d >= margin) continue;
-                    var n = qk.Rotate(nl);
+                    if (!Facing(sk, xk, qk, p, centre, margin, out double d, out var n)) continue;
                     if (flip) AddContact(k, i, p, -n, d, featureBase + c, props, 0, h, onB: true);
                     else AddContact(i, k, p, n, d, featureBase + c, props, 0, h);
                 }
             }
+        }
+
+        /// <summary>
+        /// [alt-kenar] How far a point of a convex body's surface is from another solid, and that solid's normal there, towards the
+        /// body. Where the point is on an edge of the solid two of its faces are as near: the lower rim of a cylinder by a wall, both
+        /// standing on the floor, was given the wall's underside, its line of contact leaned 26 degrees, and it would not roll along
+        /// the wall. A face that looks away from the body's middle cannot be the one it meets: the point is asked again a thousandth
+        /// nearer the middle, and left out if it still meets none.
+        /// </summary>
+        private static bool Facing(CollisionShape sk, Vec3 xk, Quat qk, Vec3 p, Vec3 centre, double margin, out double d, out Vec3 n)
+        {
+            n = default;
+            if (!sk.SignedDistance(qk.InverseRotate(p - xk), margin, out d, out var nl) || d >= margin) return false;
+            n = qk.Rotate(nl);
+            var inward = centre - p;
+            if (n.Dot(inward) > 0 || sk.Kind == ShapeKind.Mesh) return true;   // (a mesh has an inside and folds)
+            var step = inward * 1e-3;
+            if (!sk.SignedDistance(qk.InverseRotate(p + step - xk), margin, out d, out nl)) return false;
+            n = qk.Rotate(nl);
+            d -= n.Dot(step);
+            return d < margin && n.Dot(inward) > 0;
         }
 
         /// <summary>
