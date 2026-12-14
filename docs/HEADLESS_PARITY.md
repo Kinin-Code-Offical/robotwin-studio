@@ -11,7 +11,7 @@ roadmap. When a gap closes, its row moves to "Closed".
 
 | Area | On the desktop | Headless | Item |
 |---|---|---|---|
-| Camera | The camera part is drawn on the GPU, lit and textured. | The ray camera draws flat colours (the sensor up to 640 × 480, `render.frame` up to 4096 pixels). | `d11-1` |
+| Camera | The camera part is drawn on the GPU, lit and textured. | `render.frame`, `render.record`, `analysis.frame` and `analysis.video` draw real materials, sun, sky, shadows and reflections with `style: real` (up to 4096 pixels); a circuit part is its box, not its 3D model, the world's lamps do not light the picture, and the camera part's own sensor (up to 640 × 480) draws flat colours. | `d11-1` |
 | Documents | Schematic, PCB (3D included), technical drawing, PLC ladder and FBD, oscilloscope and material curve on screen. | `doc.render`: schematic SVG, PCB SVG and PDF, part PNG, the last analysis's channels (`scope`) and the material curve (`material_curve`) as SVG and PNG. No 3D PCB, technical drawing, assembly drawing, PLC ladder or FBD. | `belge-goruntu-kalan` |
 | Analysis layers | — | `analysis.frame` has no current density, voltage drop or centre of buoyancy layers. | `analiz-katmanlari-kalan` |
 | Physics | The app builds the world in its own session. | The headless runner builds the subsystems itself: both paths must give the same result; a subsystem forgotten in one makes the results part. | `per-surec` |

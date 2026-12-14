@@ -10,7 +10,7 @@ sınar. Bir fark kapanınca satırı "Kapananlar" bölümüne taşıyın.
 
 | Alan | Masaüstünde | Başsızda | Madde |
 |---|---|---|---|
-| Kamera | Kamera parçası GPU ile, ışıklı ve dokulu çizilir. | Işın kamerası düz renkli çizer (sensör 640 × 480'e, `render.frame` 4096 piksele kadar). | `d11-1` |
+| Kamera | Kamera parçası GPU ile, ışıklı ve dokulu çizilir. | `style: real` ile `render.frame`, `render.record`, `analysis.frame` ve `analysis.video` gerçek malzeme, güneş, gökyüzü, gölge ve yansımayla çiziyor (4096 piksele kadar); devre parçası 3B modeliyle değil kutusuyla, dünyanın lambaları resmi aydınlatmıyor, kamera parçasının kendi sensörü (640 × 480'e kadar) düz renk çiziyor. | `d11-1` |
 | Belgeler | Şema, PCB (3B dahil), teknik resim, PLC merdiven ve FBD, osiloskop ve malzeme eğrisi ekranda. | `doc.render`: şema SVG, PCB SVG ve PDF, parça PNG, son analizin kanalları (`scope`) ve malzeme eğrisi (`material_curve`) SVG ve PNG. PCB'nin 3B'si, teknik resim, montaj resmi, PLC merdiven ve FBD yok. | `belge-goruntu-kalan` |
 | Analiz katmanları | — | `analysis.frame`'de akım yoğunluğu, gerilim düşümü ve kaldırma merkezi katmanları yok. | `analiz-katmanlari-kalan` |
 | Fizik | Uygulama dünyayı kendi oturumunda kurar. | Başsız koşucu alt sistemleri ayrı kurar: iki yol aynı sonucu vermeli; bir alt sistem birinde unutulursa sonuçlar ayrılır. | `per-surec` |

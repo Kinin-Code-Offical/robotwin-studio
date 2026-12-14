@@ -241,7 +241,8 @@ TOOLS: List[Tool] = [
          "\"stress\" the flexible bodies by their stress against their yield (blue low, red at yield). output \"segmentation\" "
          "or \"instance\" gives each pixel's class or object (with the legend), \"points\" the point cloud's size, \"depth\" distances. "
          "hide leaves objects out, ghost draws them see-through, section {point, normal} cuts away the normal's side, background "
-         "transparent gives a PNG with only the objects, crop [x, y, width, height] a region.",
+         "transparent gives a PNG with only the objects, crop [x, y, width, height] a region. A colour picture shows real "
+         "materials, sun, sky and reflections; style flat gives each body one colour.",
          _schema({"object": {"type": "string"}, "output": {"type": "string", "enum": ["rgb", "depth", "segmentation", "instance", "points", "normal", "material", "motion", "flow", "visibility", "wireframe", "field:temperature", "field:speed"]},
                   "eye": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
                   "target": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
@@ -250,11 +251,13 @@ TOOLS: List[Tool] = [
                   "view": {"type": "string", "enum": ["front", "back", "left", "right", "top", "iso"]},
                   "hide": {"type": "array", "items": {"type": "string"}}, "ghost": {"type": "array", "items": {"type": "string"}},
                   "background": {"type": "string", "enum": ["sky", "transparent"]},
+                  "style": {"type": "string", "enum": ["real", "flat"]},
                   "crop": {"type": "array", "items": {"type": "integer", "minimum": 0}, "minItems": 4, "maxItems": 4},
                   "section": {"type": "object", "properties": {"point": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
                                                                "normal": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}}}}),
          lambda sim, a: sim.call("render.frame", **_pick(a, "object", "output", "eye", "target", "width", "height", "overlay", "depth",
-                                                         "view", "hide", "ghost", "background", "crop", "section")), read_only=True),
+                                                         "view", "hide", "ghost", "background", "crop", "section"),
+                                 **({"style": a.get("style", "real")} if a.get("output", "rgb") == "rgb" and not a.get("depth") else {})), read_only=True),
     Tool("run_analysis", "Record a run",
          "Runs the loaded world from its start for seconds (a copy: the live run is not touched) the way the app's render does "
          "and records every channel: positions, speeds, forces, currents, voltages, temperatures, machines, radio. stress "

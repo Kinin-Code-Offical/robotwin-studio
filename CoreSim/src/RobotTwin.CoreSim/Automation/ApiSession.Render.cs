@@ -17,7 +17,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddRenderMethods()
         {
-            Add("render.frame", "{eye?[x,y,z], target?[x,y,z] | object?, camera?: name, view?: front|back|left|right|top|iso, distance?, width=320, height=240 (≤ 4096), fov_deg=60 | focal_mm, sensor_mm?[w,h], projection?: perspective|orthographic, ortho_height_m?, samples=1|4|16, hide?[objects], output?: rgb|depth|segmentation|instance|points, overlay?: temperature|stress, range_max?, shadows?, light?[x,y,z], exposure=1, colour_seed?, depth?, shadow?: bool (the real robot of twin.shadow, see-through), shadow_alpha=0.45} → kamera okuması", RenderFrame);
+            Add("render.frame", "{eye?[x,y,z], target?[x,y,z] | object?, camera?: name, view?: front|back|left|right|top|iso, distance?, width=320, height=240 (≤ 4096), fov_deg=60 | focal_mm, sensor_mm?[w,h], projection?: perspective|orthographic, ortho_height_m?, samples=1|4|16, style?: flat (one colour a body) | real (materials, sun, sky and reflections), hide?[objects], output?: rgb|depth|segmentation|instance|points, overlay?: temperature|stress, range_max?, shadows?, light?[x,y,z], exposure=1, colour_seed?, depth?, shadow?: bool (the real robot of twin.shadow, see-through), shadow_alpha=0.45} → kamera okuması", RenderFrame);
             AddCameraMethods();   // [render-kamera] camera.add, camera.list, camera.remove (Automation/ApiSession.Camera.cs)
         }
 
@@ -175,6 +175,17 @@ namespace RobotTwin.CoreSim.Automation
             return inst;
         }
 
+        /// <summary>
+        /// [bas-isik] A picture's style: flat, one colour a body under one light, as datasets and older pictures have it (null), or
+        /// real, its materials, sun, sky and reflections (<see cref="RealLook"/>) by its seed.
+        /// </summary>
+        private static int? RealOf(JsonObject? p, CameraOutput output) => (J.Str(p, "style") ?? "flat") switch
+        {
+            "flat" => null,
+            "real" => output == CameraOutput.Rgb ? J.Int(p, "seed") ?? 1 : throw ApiException.BadParam("style", "a colour picture's (output rgb)"),
+            _ => throw ApiException.BadParam("style", "flat | real")
+        };
+
         private JsonNode RenderFrame(JsonObject? p)
         {
             SimRunner r = _renderOn ?? R;   // [kaynak-yonetimi] the render queue draws its frozen scene
@@ -255,15 +266,16 @@ namespace RobotTwin.CoreSim.Automation
             var (section, ghosts, ghostAlpha, transparent, crop) = PictureOptions(p, output, w, h);
             var hidden = HiddenOf(p);
             var look = LookAt(eye, target);
+            int? real = RealOf(p, output);
             var reading = RayCamera.Render(r, eye, look, w * k, h * k, fov, max, output, null, "render", tint, J.Bool(p, "shadows", false), light, exposure,
-                default, cam.OrthoHeight, hidden, section, gpu: true);
+                default, cam.OrthoHeight, hidden, section, gpu: true, real: real);
             if (ghosts != null)
             {
                 // [render-kamera] the see-through objects: the picture without them, the picture with them laid over it
                 var without = new HashSet<string>(hidden ?? (IEnumerable<string>)Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
                 without.UnionWith(ghosts);
                 var behind = RayCamera.Render(r, eye, look, w * k, h * k, fov, max, output, null, "render", tint, J.Bool(p, "shadows", false), light, exposure,
-                    default, cam.OrthoHeight, without, section, gpu: true);
+                    default, cam.OrthoHeight, without, section, gpu: true, real: real);
                 Blend(reading, behind, ghostAlpha);
                 reading["ghost"] = J.Strs(ghosts);
             }

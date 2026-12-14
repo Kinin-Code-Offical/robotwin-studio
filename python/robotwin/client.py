@@ -350,9 +350,9 @@ class RobotWinClient:
 
     def render(self, eye: Optional[Sequence[float]] = None, target: Optional[Sequence[float]] = None, object: Optional[str] = None,
                width: int = 320, height: int = 240, fov_deg: float = 60, depth: bool = False, overlay: Optional[str] = None,
-               output: Optional[str] = None) -> dict:
-        """A picture of the world now without a screen, as a camera reading (save_png() writes it); overlay "temperature" or
-        "stress"; output "depth", "segmentation", "instance" (masks: save_mask_png()) or "points" (save_ply())."""
+               output: Optional[str] = None, style: Optional[str] = None) -> dict:
+        """A picture of the world now without a screen, as a camera reading (save_png() writes it); style "real" for its
+        materials, sun, sky and reflections ("flat": one colour a body); overlay "temperature" or "stress"; output "depth", "segmentation", "instance" (masks: save_mask_png()) or "points" (save_ply())."""
         params: Dict[str, Any] = {"width": width, "height": height, "fov_deg": fov_deg, "output": output or ("depth" if depth else "rgb")}
         if eye is not None:
             params["eye"] = list(eye)
@@ -362,6 +362,8 @@ class RobotWinClient:
             params["object"] = object
         if overlay:
             params["overlay"] = overlay
+        if style:
+            params["style"] = style
         return self.call("render.frame", **params)
 
     def analysis(self, seconds: float = 2.0, accuracy: str = "standard", rate: float = 200, stress: Any = None,

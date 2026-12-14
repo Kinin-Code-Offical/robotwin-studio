@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Pictures without a screen show what things are made of:** `render.frame`, `render.record`, `analysis.frame` and `analysis.video` take `style: real`: wood's rings, a print's layers, brushed steel, brass, carbon and rubber from the app's own table, the sun with shadows as soft as it is wide, the sky dimmed where something closes it off, reflections, and glass and water that bend the light. The same world, camera and seed give the same picture on any number of cores. An AI agent's `render_view` draws this way; the flat picture, one colour a body, stays the default of the API for datasets.
+
 ### Fixed
 
 - **Parts that touch pass heat:** only joined parts conducted, so a copper block heated by 20 W left the aluminium one it lay on at the room's temperature. The path is the contact's own now, from the load it carries and where it touches: flat faces by their flatness, roughness and the air between them, a ball at a spot, a cylinder along a line, and on into each part; it comes and goes with the contact, shows in the inspector and the interaction graph, and a part on the ground warms it too (`TouchHeatTests`).

@@ -55,7 +55,7 @@ namespace RobotTwin.CoreSim.Automation
             "sensors", "severity", "shadow", "shadow_alpha", "shadows", "shaft_c", "shaft_material", "shape", "side",
             "size", "size_max", "size_min", "size_mm", "size_x", "size_y", "slow_ms", "smagorinsky", "source", "space",
             "spec", "specific_heat", "speed", "speed_m_s", "spin", "start", "static", "step", "step_s", "steps", "stop_on_failure",
-            "stress_unit", "stribeck_exponent", "stribeck_speed", "substeps", "supply", "target", "target_altitude", "task", "tcp",
+            "stress_unit", "stribeck_exponent", "stribeck_speed", "style", "substeps", "supply", "target", "target_altitude", "task", "tcp",
             "temperature_c", "temperatures", "template", "test", "text", "thickness_m", "thickness_mm", "thread_friction", "three_d", "threshold", "threshold_m",
             "threshold_rad", "throttle", "time", "time_column", "time_step_check", "timeout_ms", "timeout_s", "title",
             "to", "to_face", "token", "tolerance", "tones", "tools", "topic", "topics", "torque_nm", "track", "track_scale",

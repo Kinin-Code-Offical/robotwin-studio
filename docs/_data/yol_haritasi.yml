@@ -6272,8 +6272,9 @@ asamalar:
     alan: API ve Headless
     oncelik: P1
     kim: Ana oturum
-    durum: yapilacak
-    not: 'Tasarım ve ölçütler: docs/gelistirici/tasarim/olgunluk-0.16.md'
+    durum: kismen
+    tarih: 2026-12-14
+    not: 'İlk dilim: malzeme rengi, deseni, pürüzlülüğü ve metalliği uygulamayla tek tablodan (SurfacePattern), güneş ve yumuşak gölge, gökyüzü ve ortam örtülmesi, yansıma, cam ve su (RealLook, style: real). Kalan: dünyanın lambaları, devre parçalarının 3B modelleri, uyduğu yerde varsayılan olması. Tasarım ve ölçütler: docs/gelistirici/tasarim/olgunluk-0.16.md'
   - id: bas-gpu
     baslik: 'Başsız resim GPUda'
     ayrinti: 'Aynı resim ekran kartında (bugün sensörlerin ışınlarını çizen yol), kart yoksa işlemcide; iki yolun resmi aynı sınır içinde.'

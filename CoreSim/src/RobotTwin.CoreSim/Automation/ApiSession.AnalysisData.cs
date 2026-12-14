@@ -41,7 +41,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddAnalysisDataMethods()
         {
-            Add("analysis.frame", "{time | event: {code?, source?, index=0, offset_s} | peak: {channel, of: max|min}, eye?[x,y,z], target?[x,y,z] | object?, width=320, height=240, fov_deg=60, output?: rgb|depth|segmentation|instance|points, overlay?: stress|fatigue|temperature|speed, overlays?: [{kind, alpha}], scale?: {min, max, palette: heat|viridis|inferno|coolwarm|grey, log}, deform_scale?, shadows=true} → a picture of the replay {…, time, sample_time, interpolated}", AnalysisFrame);
+            Add("analysis.frame", "{time | event: {code?, source?, index=0, offset_s} | peak: {channel, of: max|min}, eye?[x,y,z], target?[x,y,z] | object?, width=320, height=240, fov_deg=60, output?: rgb|depth|segmentation|instance|points, overlay?: stress|fatigue|temperature|speed, overlays?: [{kind, alpha}], scale?: {min, max, palette: heat|viridis|inferno|coolwarm|grey, log}, deform_scale?, shadows=true, style?: flat|real} → a picture of the replay {…, time, sample_time, interpolated}", AnalysisFrame);
             Add("analysis.thermal", "{object?, time?} → heated parts [{object, name, grid, sources, history}] | one part's temperature grid at a time", AnalysisThermal);
             Add("analysis.stress_field", "{object, time} → {nodes[x,y,z…], surface[…], von_mises_pa[…], displacement_m[…]}", AnalysisStressField);
             Add("analysis.heat_field", "{object?, time?} → parts with a temperature field inside [{object, name, cells, hottest_c}] | one part's cells: centres (object frame) and °C at a time", AnalysisHeatField);
@@ -222,7 +222,7 @@ namespace RobotTwin.CoreSim.Automation
                 };
             }
 
-            var reading = RayCamera.Render(replay, eye, LookAt(eye, target), w, h, fov, max, output, null, "analysis", tint, J.Bool(p, "shadows", true), tintAt: tintAt, gpu: true);
+            var reading = RayCamera.Render(replay, eye, LookAt(eye, target), w, h, fov, max, output, null, "analysis", tint, J.Bool(p, "shadows", true), tintAt: tintAt, gpu: true, real: RealOf(p, output));
             // [analiz-katmanlari] the contact forces as arrows, the streamlines as lines, over the colour picture
             var legend = new JsonArray(layers.Select(l => (JsonNode)new JsonObject
             {

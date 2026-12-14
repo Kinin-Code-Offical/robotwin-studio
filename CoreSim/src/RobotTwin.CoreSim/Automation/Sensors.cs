@@ -921,8 +921,10 @@ namespace RobotTwin.CoreSim.Automation
         public static JsonObject Render(SimRunner runner, Vec3 p, Quat q, int w, int h, double fovDeg, double max, CameraOutput output, string? ignore, string frame,
             Func<SceneBody?, (double R, double G, double B)?>? tint = null, bool shadows = false, Vec3? lightTo = null, double exposure = 1, LensDistortion lens = default,
             double orthoHeight = 0, ISet<string>? hidden = null, (Vec3 Point, Vec3 Normal)? section = null,
-            Func<SceneBody?, Vec3, (double R, double G, double B)?>? tintAt = null, bool gpu = false)
+            Func<SceneBody?, Vec3, (double R, double G, double B)?>? tintAt = null, bool gpu = false, int? real = null)
         {
+            bool lifelike = real != null && output == CameraOutput.Rgb;   // [bas-isik] real surfaces and light (RealLook), by this seed
+            gpu &= !lifelike;
             double fov = fovDeg * Math.PI / 180;
             // [render-kamera] an orthographic camera: parallel rays from a plane orthoHeight high, the pixels that many metres apart
             bool ortho = orthoHeight > 0;
@@ -1264,8 +1266,15 @@ namespace RobotTwin.CoreSim.Automation
                 }
             }
 
+            if (lifelike)
+            {
+                Func<SceneBody?, Vec3, (double R, double G, double B)?>? paint = tintAt == null && tint == null ? null : (b, at) => tintAt?.Invoke(b, at) ?? tint?.Invoke(b);
+                data = new RealLook(runner, surfaces, b => notDrawnAsMesh(b) && (ignore == null || !string.Equals(b.Id, ignore, StringComparison.Ordinal)), paint, light, max, 1 / f, real!.Value)
+                    .Picture(w, h, PixelRay, exposure, SingleCore);
+                for (int v = 0; v < h; v++) rowSeen[v] = new List<int>();
+            }
             // an instance id is given as an object is first seen when the runner has no world to number them from: one core then
-            if (!SingleCore && w * h >= 4096 && Environment.ProcessorCount > 1 && !(output == CameraOutput.Instance && !(runner is WorldRunner)))
+            else if (!SingleCore && w * h >= 4096 && Environment.ProcessorCount > 1 && !(output == CameraOutput.Instance && !(runner is WorldRunner)))
                 System.Threading.Tasks.Parallel.For(0, h, Row);
             else
                 for (int v = 0; v < h; v++) Row(v);
