@@ -67,11 +67,27 @@ namespace RobotTwin.CoreSim.Mechanics
                 var wp = still ? Vec3.Zero : SpinOf(sp);
                 if (Math.Abs((wc - wp).Dot(axis)) * h < FastRotorAngle) continue;
                 if (!still && Math.Abs(wp.Dot(axis)) > Math.Abs(wc.Dot(axis))) (sc, sp) = (sp, sc);   // the parent spins
+                // [eklem-momentum] it takes the frame for slow beside its rotor: two parts tumbling at 60 rad/s with a hinge turning
+                // at 20 between them lost 4 % of their angular momentum to it in a second
+                if (!still && Math.Abs((wc - wp).Dot(axis)) < 4 * SpinOf(sp).Length) continue;
+                // the rule is a round rotor's, its momentum along its shaft: a lopsided one's it bent away (a
+                // third of it in a second), and that turns by its own momentum as any other body
+                if (!still && Math.Abs((wc - wp).Dot(axis)) * h < 0.2 && !RoundAbout(sc, axis)) continue;   // (a propeller at thousands of rad/s is round on the whole)
                 _spinHeld[sc] = true;
                 if (still) continue;
                 _spinHeld[sp] = true;   // the frame's own momentum is turned with its rotors'
                 _rotors.Add((sp, sc, axis));
             }
+        }
+
+        /// <summary>Whether a body turns alike whichever way its shaft <paramref name="axis"/> has turned it: its inertia across it the same all round, within a tenth, and the axis one of its own.</summary>
+        private bool RoundAbout(int solver, Vec3 axis)
+        {
+            var inertia = InertiaOf(solver);
+            var u = axis.AnyPerpendicular();
+            var v = axis.Cross(u);
+            double uu = u.Dot(inertia * u), vv = v.Dot(inertia * v), uv = u.Dot(inertia * v), along = (inertia * axis).Cross(axis).Length;
+            return Math.Abs(uu - vv) + 2 * Math.Abs(uv) < 0.1 * (uu + vv) && along < 0.05 * (uu + vv);
         }
 
         /// <summary>

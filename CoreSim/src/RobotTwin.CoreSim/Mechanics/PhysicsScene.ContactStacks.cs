@@ -11,7 +11,7 @@ namespace RobotTwin.CoreSim.Mechanics
     /// over all their rows, each contact is as stiff as what it holds back, and the load's weight on the block and the
     /// block's on the floor balance through K. A stack's rows are rigid, a pressed-in point pushed out at the soft step's
     /// rate (its bias, without its softness): softness given back row by row (ms, isc) left an impulse a few per cent of the
-    /// load's on the light block, which threw it. A stack is the flat patches and single points around a body whose heaviest
+    /// load's on the light block, which threw it. A stack is the patches, cylinders' treads and single points around a body whose heaviest
     /// moving neighbour across them is <see cref="StackRatio"/> times its mass or more, joined through such bodies, up to
     /// <see cref="MaxStack"/> points. The points that would have to pull let go one at a time, the hardest pulling first (the
     /// active set). A point whose friction would leave its cone slides: its friction is held at the
@@ -84,6 +84,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private double[] _heaviest = new double[16];
         private int[] _firstUnit = new int[16];
         private bool[] _treadPoint = new bool[16];
+        private int[] _treadRun = new int[16];   // by a tread's first point: its contacts, its friction's the last
 
         [ThreadStatic] private static PatchWork? _stackWork;
 
@@ -100,9 +101,11 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int i = 0; i < _contactCount; i++) _stackOf[i] = -1;
             if (!(StackRatio > 0) || _contactCount < 2) return;
 
-            // the units: a flat patch, or a single point that is not a tread's, between a moving body and another body
-            if (_treadPoint.Length < _contactCount) _treadPoint = new bool[2 * _contactCount];
+            // the units: a flat patch, a cylinder's tread (its points and its friction's, one after the other) or a single point,
+            // between a moving body and another body
+            if (_treadPoint.Length < _contactCount) (_treadPoint, _treadRun) = (new bool[2 * _contactCount], new int[2 * _contactCount]);
             Array.Clear(_treadPoint, 0, _contactCount);
+            Array.Clear(_treadRun, 0, _contactCount);
             for (int i = 0; i < _contactCount; i++)
             {
                 ref var c = ref _contacts[i];
@@ -110,25 +113,31 @@ namespace RobotTwin.CoreSim.Mechanics
                 _treadPoint[i] = true;
                 for (int q = c.TreadFirst; q < c.TreadFirst + c.TreadCount && q < _contactCount; q++)
                     if (q >= 0) _treadPoint[q] = true;
+                if (c.TreadFirst >= 0 && c.TreadFirst + c.TreadCount == i) _treadRun[c.TreadFirst] = c.TreadCount + 1;
             }
 
             _unitCount = 0;
             for (int i = 0; i < _contactCount;)
             {
-                int run = Math.Max(1, PatchesTogether ? PatchRun(i, _contactCount, null) : 1);
-                bool ok = run == 1 || (_patchOf[i] >= 0 && _patchPool[_patchOf[i]].Flat);
+                bool tread = _treadRun[i] > 0;   // [iz-yigin]
+                int run = tread ? _treadRun[i] : Math.Max(1, PatchesTogether ? PatchRun(i, _contactCount, null) : 1);
+                bool whole = run == 1 || tread || (_patchOf[i] >= 0 && _patchPool[_patchOf[i]].Flat), ok = true;
                 for (int q = 0; q < run && ok; q++)
-                    if (_treadPoint[i + q] || _contacts[i + q].Film > 0) ok = false;
+                    if (_treadPoint[i + q] && !tread || _contacts[i + q].Film > 0) ok = false;
                 ref var c = ref _contacts[i];
                 int sb = c.B >= 0 ? c.SB : -1;
                 if (ok && (Moves(c.SA) || Moves(sb)))
                 {
-                    if (_unitCount == _unitStart.Length) GrowUnits();
-                    _unitStart[_unitCount] = i;
-                    _unitLength[_unitCount] = run;
-                    _unitA[_unitCount] = c.SA;
-                    _unitB[_unitCount] = sb;
-                    _unitCount++;
+                    // (a patch round a curve, its points each with a normal of its own: each is a unit)
+                    for (int q = 0; q < run; q += whole ? run : 1)
+                    {
+                        if (_unitCount == _unitStart.Length) GrowUnits();
+                        _unitStart[_unitCount] = i + q;
+                        _unitLength[_unitCount] = whole ? run : 1;
+                        _unitA[_unitCount] = c.SA;
+                        _unitB[_unitCount] = sb;
+                        _unitCount++;
+                    }
                 }
 
                 i += run;

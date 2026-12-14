@@ -23,7 +23,11 @@ namespace RobotTwin.CoreSim.Tests
 
         private const double Half = 0.25;
 
-        internal static PhysicsScene Make(int seed)
+        /// <summary>
+        /// The pen of a seed. <paramref name="kind"/>: "plain"; "uneven", masses from 5 g to 5 kg; "linked", every second body
+        /// fastened to the one before it by a hinge, a slide, a ball joint or a weld.
+        /// </summary>
+        internal static PhysicsScene Make(int seed, string kind = "plain")
         {
             var rng = new Random(9000 + seed);
             double U(double a, double b) => a + (b - a) * rng.NextDouble();
@@ -47,7 +51,7 @@ namespace RobotTwin.CoreSim.Tests
             int n = 4 + rng.Next(6);
             for (int i = 0; i < n; i++)
             {
-                double a = U(0.02, 0.05), b = U(0.02, 0.05), c = U(0.01, 0.05), mass = U(0.02, 0.5);
+                double a = U(0.02, 0.05), b = U(0.02, 0.05), c = U(0.01, 0.05), mass = kind == "uneven" ? 0.005 * Math.Pow(1000, rng.NextDouble()) : U(0.02, 0.5);
                 var at = new Vec3(U(-0.12, 0.12), U(-0.12, 0.12), 0.12 + 0.09 * i);
                 string m = Stuff[rng.Next(Stuff.Length)], id = "b" + i;
                 var body = rng.Next(4) switch
@@ -62,6 +66,19 @@ namespace RobotTwin.CoreSim.Tests
                 body.Velocity = new Vec3(U(-2, 2), U(-2, 2), U(-1, 1));
                 body.AngularVelocity = new Vec3(U(-20, 20), U(-20, 20), U(-20, 20));
                 s.AddBody(body);
+                if (kind != "linked" || i % 2 == 0) continue;
+                // the two meet halfway, one over the other, and set off together
+                var before = s.Bodies[^2];
+                body.Position = before.Position + new Vec3(0, 0, 0.065);
+                body.Velocity = before.Velocity;
+                body.AngularVelocity = before.AngularVelocity = Vec3.Zero;
+                var joint = rng.Next(4) switch { 0 => JointKind.Hinge, 1 => JointKind.Slider, 2 => JointKind.Ball, _ => JointKind.Fixed };
+                s.AddJoint(joint, body, before, before.Position + new Vec3(0, 0, 0.0325), rng.Next(2) == 0 ? Vec3.UnitZ : Vec3.UnitX, "j" + i);
+                if (joint == JointKind.Slider)
+                {
+                    s.Joints[^1].Lower = -0.01;
+                    s.Joints[^1].Upper = 0.02;
+                }
             }
 
             return s;
@@ -98,8 +115,11 @@ namespace RobotTwin.CoreSim.Tests
             return e;
         }
 
-        [Fact]
-        public void WhatIsThrownIntoThePenStaysInItAndGainsNothing()
+        [Theory]
+        [InlineData("plain")]
+        [InlineData("uneven")]
+        [InlineData("linked")]
+        public void WhatIsThrownIntoThePenStaysInItAndGainsNothing(string kind)
         {
             var gains = new List<(double Gain, int Seed, double At)>();
             var deep = new List<(double Depth, int Seed, string Who)>();
@@ -108,17 +128,19 @@ namespace RobotTwin.CoreSim.Tests
             var list = new List<ContactSample>();
             for (int seed = 0; seed < 50; seed++)
             {
-                var s = Make(seed);
+                var s = Make(seed, kind);
                 double weight = s.Bodies.Where(b => !b.IsStatic).Sum(b => b.Mass) * 9.81, least = Energy(s), start = least, gain = 0, gainAt = 0, most = 0, rub = 0;
                 string who = "", rubber = "";
                 for (int i = 0; i < 3000; i++)
                 {
                     s.Step(1e-3);
                     double e = Energy(s);
-                    if ((e - least) / start > gain) (gain, gainAt) = ((e - least) / start, i * 1e-3);
-                    least = Math.Min(least, e);
                     list.Clear();
                     s.CopyContacts(list);
+                    if ((e - least) / start > gain) (gain, gainAt) = ((e - least) / start, i * 1e-3);
+                    // (a ball landing on a roller a seventieth of its mass presses it 1.5 mm into the floor, and has a part of its
+                    // energy back as that springs out: the least is the least with nothing pressed in)
+                    if (kind == "plain" || !list.Any(c => c.Penetration > 2e-4)) least = Math.Min(least, e);
                     foreach (var g in list.GroupBy(c => (c.A, c.B)))
                     {
                         double load = g.Sum(c => c.NormalForce), t = g.Aggregate(Vec3.Zero, (f, c) => f + c.Friction).Length;
@@ -138,14 +160,16 @@ namespace RobotTwin.CoreSim.Tests
                 }
             }
 
-            foreach (var g in gains.OrderByDescending(g => g.Gain).Take(5)) _out.WriteLine($"gain {g.Gain:P3} seed {g.Seed} by {g.At:F3} s");
-            foreach (var g in deep.OrderByDescending(g => g.Depth).Take(5)) _out.WriteLine($"deep {g.Depth * 1000:F3} mm seed {g.Seed} {g.Who}");
-            foreach (var g in past.OrderByDescending(g => g.Past).Take(3)) _out.WriteLine($"past {g.Past:E1} of the weight seed {g.Seed} {g.Who}");
-            foreach (var e in escaped.Take(10)) _out.WriteLine("escaped " + e);
+            foreach (var g in gains.OrderByDescending(g => g.Gain).Take(5)) _out.WriteLine($"{kind} gain {g.Gain:P3} seed {g.Seed} by {g.At:F3} s");
+            foreach (var g in deep.OrderByDescending(g => g.Depth).Take(5)) _out.WriteLine($"{kind} deep {g.Depth * 1000:F3} mm seed {g.Seed} {g.Who}");
+            foreach (var g in past.OrderByDescending(g => g.Past).Take(3)) _out.WriteLine($"{kind} past {g.Past:E1} of the weight seed {g.Seed} {g.Who}");
+            foreach (var e in escaped.Take(10)) _out.WriteLine($"{kind} escaped {e}");
             Assert.Empty(escaped);
-            Assert.True(gains.Max(g => g.Gain) < 0.002, "energy from nowhere");
+            // (two balls on a hinge thrown off a wall tumble at 226 rad/s, 0.2 rad a step)
+            Assert.True(gains.Max(g => g.Gain) < (kind == "linked" ? 0.01 : 0.002), "energy from nowhere");
             Assert.True(past.Max(g => g.Past) < 1e-3, "friction past its load");
-            Assert.True(deep.Max(g => g.Depth) < 1e-3, "one body in another");
+            // (wedged between a wall and the ramp by the part it hangs on; pinched by a body hundreds of times its mass)
+            Assert.True(deep.Max(g => g.Depth) < (kind == "plain" ? 1e-3 : 2.5e-3), "one body in another");
         }
 
         /// <summary>Left alone, every pen comes to rest: the last to do so are balls spinning on the spot.</summary>

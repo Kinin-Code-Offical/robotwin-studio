@@ -15,7 +15,7 @@ Liste 0.15.1'in bağımsız denemelerinden hatalar bildiriyor. Düzenekler yenid
 | Hızlı üç eksenli serbest dönüş: açısal momentum | %8,02 | 10⁻¹¹ (60 rastgele küme) | `SpinTests`, `RandomLabInvariantTests` |
 | Mıknatısların enerjisi | %2,5–20 sapma | mıknatısların verdiği ile cismin aldığı %0,04 içinde | `MagnetLedgerTests` |
 | Diferansiyel sürüşte sağ ve sol dönüş | %32,9 fark | hazır araçlarda %0–0,7 | `DriveSymmetryTests` |
-| Yüksek kütle oranında içe girme | kalan penetrasyon | duran yük 100 000:1'de 0,000 mm. Kalan: hafif parça iki cisim arasında sıkışırken (365:1'de 3,7 mm); düzeltmesi sırada | `LoadOnPlateTests`, `RandomLabArenaTests` |
+| Yüksek kütle oranında içe girme | kalan penetrasyon | duran yük 100 000:1'de 0,000 mm. Hafif parça iki cisim arasında sıkışırken (365:1) 3,7 mm'den 0,5 mm'nin altına indi | `LoadOnPlateTests`, `RandomLabArenaTests` |
 | Eşzamanlı simetrik çarpışma | küçük yönsel sapma | en çok 1,2 µm | `SymmetricCollisionTests` |
 | Sigorta atınca enerji defteri | küçük farklar | %0,035 | `FuseEnergyTests` |
 | Düz temasın ısı iletmemesi | ısı yolu yok | **sürüyor:** 20 W ısıtılan bakır blok alüminyumun üstünde yatarken alttaki 20 s sonunda hâlâ 25,00 °C | sırada: `temas-isi` |

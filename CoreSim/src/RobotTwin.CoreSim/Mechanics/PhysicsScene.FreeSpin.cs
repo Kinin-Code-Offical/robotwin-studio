@@ -17,14 +17,15 @@ namespace RobotTwin.CoreSim.Mechanics
     /// A body only contacts pushed turns the same way from the spin their impulses leave it: they give it I₀·Δω of angular
     /// momentum, which the turn keeps (the solver's velocities had the gyroscopic term of the spin before the blow: a body
     /// knocked into a new spin lost up to 0.4 % of it). What the relaxation and the bounce give after the positions is taken
-    /// to the inertia the body has then. A body on a joint or a rope keeps the solver's spin: the joint holds it there.
+    /// to the inertia the body has then. [eklem-momentum] So does a body on a joint or a rope, its joints' impulses among those:
+    /// kept at the solver's spin, two parts tumbling on a joint at 60 rad/s lost a third of their angular momentum in a second,
+    /// and a door on an axis askew to its own turned 5 % slower after two, with nothing to brake it.
     /// </para>
     /// </summary>
     public sealed partial class PhysicsScene
     {
         private Vec3[] _freeSpin = new Vec3[16];   // by solver body: the spin with the substep's torques and no gyroscopic term (X NaN: not to be turned free)
         private Vec3[] _spinGiven = new Vec3[16];   // the spin the solver was given: unchanged after the solve, nothing pushed the body
-        private bool[] _tied = new bool[16];   // on a joint or a rope
         private Vec3[] _spinTurned = new Vec3[16];   // the spin after the positions (X NaN: not followed)
         private Mat3[] _inertiaStart = new Mat3[16];
 
@@ -35,36 +36,15 @@ namespace RobotTwin.CoreSim.Mechanics
                 int n = Math.Max(count, 2 * _freeSpin.Length);
                 _freeSpin = new Vec3[n];
                 _spinGiven = new Vec3[n];
-                _tied = new bool[n];
                 _spinTurned = new Vec3[n];
                 _inertiaStart = new Mat3[n];
             }
 
             var none = new Vec3(double.NaN, 0, 0);
             for (int i = 0; i < count; i++) _freeSpin[i] = _spinTurned[i] = none;
-            Array.Clear(_tied, 0, count);
-            void Tie(int slot)
-            {
-                if (slot >= 0) _tied[SolverIndex(slot)] = true;
-            }
-
-            foreach (var j in Joints)
-                if (j.Enabled && !j.Broken && !SameWeldGroup(j.ParentSlot, j.ChildSlot))
-                {
-                    Tie(j.ParentSlot);
-                    Tie(j.ChildSlot);
-                }
-
-            foreach (var t in Tethers)
-            {
-                if (!t.Enabled) continue;
-                Tie(TetherSlot(t.A));
-                Tie(TetherSlot(t.B));
-                foreach (var w in t.Wraps) Tie(TetherSlot(w.Body));
-            }
         }
 
-        /// <summary>After the solve, before the positions: the bodies nothing but contacts pushed turn by the midpoint of their spin.</summary>
+        /// <summary>After the solve, before the positions: the bodies turn by the midpoint of their spin, with what pushed them.</summary>
         private void TurnFreeSpins(int count, double h)
         {
             for (int i = 0; i < count; i++)
@@ -76,7 +56,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (st.InvMass == 0) continue;
                 var pushed = st.W - given;
                 bool free = pushed.X == 0 && pushed.Y == 0 && pushed.Z == 0;
-                if (!free && _tied[i] || !(st.W.Length * h > 1e-6)) continue;
+                if (!(st.W.Length * h > 1e-6)) continue;
                 var inertia = InertiaOf(i);
                 if (FreeTurn(inertia, free ? w0 : w0 + pushed, h, out var mid, out var w1))
                 {
@@ -86,7 +66,6 @@ namespace RobotTwin.CoreSim.Mechanics
                     st.W = w1;
                 }
 
-                if (_tied[i]) continue;
                 _spinTurned[i] = st.W;
                 _inertiaStart[i] = inertia;
             }

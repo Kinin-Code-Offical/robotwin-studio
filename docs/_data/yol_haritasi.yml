@@ -6248,14 +6248,16 @@ asamalar:
     alan: Fizik
     oncelik: P1
     kim: Ana oturum
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-14
   - id: dr-sikisma
     baslik: 'İki cisim arasında sıkışan hafif parça'
     ayrinti: 'Kendisinden yüzlerce kat ağır bir silindirin ya da eğri bir yüzün duvara ya da zemine bastırdığı hafif parça içeri girmez: silindirin çizgi teması ve eğri yüz temasları da yığın çözümüne girer.'
     alan: Fizik
     oncelik: P1
     kim: Ana oturum
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-14
     not: '365:1 kütle oranında 3,7 mm ölçüldü (RandomLabArenaTests, uneven).'
 - id: s016
   surum: '0.16'

@@ -547,6 +547,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 double err = u >= 0 ? _rows[u].Err : Component(_points[(-u - 1) / 3].Err, (-u - 1) % 3);
+                if (u < 0) cdot += Component(OwnSpeed(ref _points[(-u - 1) / 3]), (-u - 1) % 3);
                 // [f-eklem-sonum] a point aims at where its anchors will be at the substep's end, on their arcs (AimJointChain)
                 double arc = useBias ? ch.Aim[i] : 0;
                 y[i] = ch.Dropped[i] ? 0 : useBias ? cdot + arc + biasRate * err : cdot;

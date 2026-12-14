@@ -116,6 +116,8 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             double inertia = 0.5 * PulleyMass * R * R, alpha = pull / (chain + inertia / (rp * rp)) / rp;
+            // as it runs the long side grows by what the short one loses: v = a·sinh(kt)/k, k² = 2·g·λ / (m + I/r²), 1.7 % more by 50 ms
+            double kt = Math.Sqrt(2 * 9.81 * linkMass / L / (chain + inertia / (rp * rp))) * 0.05, due = alpha * 0.05 * Math.Sinh(kt) / kt;
             double worst = 0, running = 0, spinAt50 = double.NaN;
             int steps = 0;
             for (; steps < 600; steps++)
@@ -130,7 +132,7 @@ namespace RobotTwin.CoreSim.Tests
                 if (steps % 100 == 0) _out.WriteLine($"{steps} ms: pulley at {pulley.AngularVelocity.Y:F3} rad/s, chain end at z {links[0].Position.Z * 1000:F1} mm, joints open {Opening(joints) * 1000:F4} mm, {s.ContactCount} contacts");
             }
 
-            _out.WriteLine($"{(fixedPulley ? "fixed" : "bearing")}, {linkMass * 1000} g links: {steps} ms; the joints opened at most {running * 1000:F4} mm running, {worst * 1000:F4} mm as its end whipped off, {Opening(joints) * 1000:F4} mm at the end; at 50 ms the pulley {spinAt50:F3} rad/s, Atwood {alpha * 0.05:F3} rad/s");
+            _out.WriteLine($"{(fixedPulley ? "fixed" : "bearing")}, spin at 50 ms {spinAt50 / due:F4} of what is due, {linkMass * 1000} g links: {steps} ms; the joints opened at most {running * 1000:F4} mm running, {worst * 1000:F4} mm as its end whipped off, {Opening(joints) * 1000:F4} mm at the end; at 50 ms the pulley {spinAt50:F3} rad/s, Atwood {alpha * 0.05:F3} rad/s");
             Assert.Equal(600, steps);   // no invalid state
             // over the pulley its joints give the soft step's g/ω² per link of load they carry (17 links: 73 µm), whatever a
             // link weighs: the contacts that hold the chain up are solved apart from its joints (a running chain clatters: 82 µm
@@ -139,7 +141,7 @@ namespace RobotTwin.CoreSim.Tests
             // whipping off at hundreds of g the joints give as the soft step lets them (F / (m·ω²), a millimetre or so)
             Assert.True(worst < 3e-3, $"whipping off they stay joined ({worst * 1000:F3} mm)");
             if (fixedPulley) Assert.True(Math.Abs(links[0].Position.Z - (Z0 - 0.1495)) < 0.02, "on a fixed pulley friction holds it: 19 links against 15 is less than e^(μπ)");
-            else Assert.InRange(spinAt50 / (alpha * 0.05), 0.98, 1.02);
+            else Assert.InRange(spinAt50 / due, 0.985, 1.015);
         }
     }
 }

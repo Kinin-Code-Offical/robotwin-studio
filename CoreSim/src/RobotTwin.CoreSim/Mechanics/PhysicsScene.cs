@@ -563,6 +563,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             public int P, C, Joint;
             public Vec3 RP, RC, Err, RC0, RP0;
+            public Vec3 OwnP, OwnC;   // [eklem-momentum] each body's arm to its own anchor (RP, RC end halfway between the two)
             public Mat3 Mass;
         }
 
@@ -2897,16 +2898,22 @@ namespace RobotTwin.CoreSim.Mechanics
                     pr.P = p;
                     pr.C = c;
                     pr.Joint = ji;
-                    pr.RP = rP;
-                    pr.RC = rC;
+                    pr.RP = pr.OwnP = rP;
+                    pr.RC = pr.OwnC = rC;
+                    if (pr.P >= 0)
+                    {
+                        var gap = (_state[pr.C].X + rC - _state[pr.P].X - rP) * 0.5;
+                        pr.RC -= gap;
+                        pr.RP += gap;
+                    }
                     pr.Err = d;
                     var K = Mat3.Identity * stC.InvMass;
-                    var sk = Mat3.Skew(rC);
+                    var sk = Mat3.Skew(pr.RC);
                     K = K - sk * stC.InvI * sk;
                     if (p >= 0)
                     {
                         ref var stP = ref _state[p];
-                        var skp = Mat3.Skew(rP);
+                        var skp = Mat3.Skew(pr.RP);
                         K = K + Mat3.Identity * stP.InvMass - skp * stP.InvI * skp;
                     }
 
@@ -3237,6 +3244,8 @@ namespace RobotTwin.CoreSim.Mechanics
                     cdot -= sp.V + sp.W.Cross(pr.RP);
                 }
 
+                cdot += OwnSpeed(ref pr);
+
                 // [f-eklem-sonum] where the anchors will be, on their arcs; the push that bends them onto those arcs is held
                 // rigidly, left out of the soft step's give (which is for what loads the joint)
                 var arc = useBias ? PointDrift(ref pr, h) * invH : Vec3.Zero;
@@ -3269,8 +3278,16 @@ namespace RobotTwin.CoreSim.Mechanics
                 ref var pr = ref _points[t];
                 pr.RC0 = pr.RC;   // [eklem-defteri] where they were, for the speeds the substep started with
                 pr.RP0 = pr.RP;
-                pr.RC = Turned(pr.C, pr.RC);
-                if (pr.P >= 0) pr.RP = Turned(pr.P, pr.RP);
+                pr.RC = pr.OwnC = Turned(pr.C, pr.OwnC);
+                if (pr.P >= 0)
+                {
+                    pr.RP = pr.OwnP = Turned(pr.P, pr.OwnP);
+                    // [eklem-momentum] both arms end halfway between the two anchors: a joint gives a tenth of a millimetre under a
+                    // fast tumble's load, and its push and pull along two lines are a moment nobody gave
+                    var gap = (CentreOf(pr.C) + pr.RC - CentreOf(pr.P) - pr.RP) * 0.5;
+                    pr.RC -= gap;
+                    pr.RP += gap;
+                }
             }
 
             // a hinge's angular rows are about directions fixed in its parent (its axis, the two across it): turned with the
@@ -3279,6 +3296,21 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int i = 0; i < _rowCount; i++)
             {
                 ref var r = ref _rows[i];
+                if (!r.Angular && r.P >= 0 && r.Joint >= 0 && Joints[r.Joint].Kind == JointKind.Slider)
+                {
+                    // [eklem-momentum] a slide's rows push along directions its parent carries, at the child's anchor for both
+                    var arm = Turned(r.C, r.LC.Cross(r.AC));
+                    var across = CentreOf(r.C) + arm - CentreOf(r.P);
+                    r.LC = Turned(r.P, r.LC);
+                    r.LP = -r.LC;
+                    r.AC = arm.Cross(r.LC);
+                    r.AP = -across.Cross(r.LC);
+                    r.IAP = _state[r.P].InvI * r.AP;
+                    r.IAC = _state[r.C].InvI * r.AC;
+                    if (r.Mass > 0 && r.Type == RowType.Equality) r.Mass = RowMass(r.P, r.C, r.LP, r.AP, r.LC, r.AC);
+                    continue;
+                }
+
                 if (!r.Angular || r.P < 0 || Joints[r.Joint].Kind != JointKind.Hinge || r.LP.LengthSquared > 0 || r.LC.LengthSquared > 0) continue;
                 r.AP = Turned(r.P, r.AP);
                 r.AC = -r.AP;
@@ -3290,6 +3322,16 @@ namespace RobotTwin.CoreSim.Mechanics
                     r.U = PointCoupling(r.P, r.C, pr.RP, pr.RC, r.LP, r.AP, r.LC, r.AC);
                 }
             }
+        }
+
+        /// <summary>
+        /// [eklem-momentum] How much faster the two anchors part than the bodies do at the point halfway between, where the joint
+        /// pushes both: a wheel at 1000 rad/s carries its anchor round, and that point is no part of it.
+        /// </summary>
+        private Vec3 OwnSpeed(ref PointRow pr)
+        {
+            if (pr.P < 0) return Vec3.Zero;
+            return _state[pr.C].W.Cross(pr.OwnC - pr.RC) - _state[pr.P].W.Cross(pr.OwnP - pr.RP);
         }
 
         /// <summary>
@@ -3305,8 +3347,8 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         private Vec3 PointDrift(ref PointRow pr, double h)
         {
-            var d = ArmDrift(pr.C, pr.RC, h);
-            if (pr.P >= 0) d -= ArmDrift(pr.P, pr.RP, h);
+            var d = ArmDrift(pr.C, pr.OwnC, h);
+            if (pr.P >= 0) d -= ArmDrift(pr.P, pr.OwnP, h);
             return d;
         }
 

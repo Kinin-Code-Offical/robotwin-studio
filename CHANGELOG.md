@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Joints keep the angular momentum:** a joint pushed its two parts at their own anchors, a tenth of a millimetre apart under a fast tumble's load, and held each at the spin the solver gave it. Two parts thrown tumbling at 60 rad/s on a hinge, a ball joint, a weld or a slide lost up to a third of their angular momentum in a second and a third of their energy; now 10⁻¹⁴ and 0.3 % (`JointMomentumTests`).
+- **A door on a fixed hinge goes on turning:** a part hung on an axis askew to its own, with nothing to brake it, turned 5 % slower after two seconds, an odd shape up to a fifth; now a thousandth of that for a plain door.
+- **A light part pinched by a heavy roller is not pressed into the wall:** a cylinder's line of contact and a patch round a curve stayed out of the solve that holds a light part under a heavy one; a 6 g box between a 2 kg cylinder and a wall went 3.7 mm in, now under half a millimetre.
 - **The world's number boxes write the decimal separator of the language:** the inspector, the palette, the material editor and the circuit's values showed 0.65 in Turkish, now 0,65. A component's parameter in the world is checked as it is typed: text that is no number was taken without a word.
 - **Wedges and imported parts meet on their edges:** two hulls crossing edge on edge were met by the nearest face, which had them up to a millimetre or more inside each other in the substep they touched, or by nothing once they overlapped. They meet where the edges cross, as deep as they are: 300 random pairs of wedges to the last digit (`HullEdgeTests`).
 
