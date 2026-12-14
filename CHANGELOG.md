@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A laboratory of whole machines:** slider cranks, serial arms of three to seven links, gear trains, sliding balls, tops, compound pendulums and two-wheeled cars of random sizes, each judged by the answer worked out by hand for it.
 - **How smooth a live run is, measured:** `--bench` tells the slowest hundredth of the frames, how evenly the motion advances, its largest jump, how soon a control shows and the longest stops, in text and as JSON; `tools/scripts/smooth_check.py` holds them against limits.
 - **The physics over a picture, with its numbers:** `render.frame` and `render.record` take `layers`: the collision shapes, the contacts, every force and moment on each part as an arrow, the centres of mass, the principal axes and the joints with their limits. Each comes back as a row with its value, unit and the pixel it is drawn at; a part's forces add up to its mass times its acceleration (`PhysicsLayersTests`, `BodyLoadsTests`).
 - **MP4 films without a screen:** `render.record` films the live run into an .mp4 as it steps (its pictures are coded as they are taken, not kept), `render.record_stop` and `analysis.video` write one too, 24, 30 or 60 pictures a second, to 1920 × 1080. The H.264 encoder is the engine's own, so it works the same on Windows and Linux with nothing installed; 326 pictures of 40 random films came out of an independent decoder as it says, to the bit (`VideoFileTests`).
@@ -16,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A joint does not open under what pulls at it:** a joint gave way by its parts' free acceleration, 4 µm under any hanging weight and up to 0.4 mm at both ends of a light crank on a strong motor, whose far hinge then read 2100 N where it carries 10. What the weight, a motor's torque and the other known forces need is held exactly now. A slider crank's block is where r·cos θ + √(l² − r²·sin² θ) says, to a tenth of a micrometre (`RandomLabMachinesTests`).
+- **A joint's angle is the one its parts stand at:** it was read half a step early, 1.7° behind at 60 rad/s, by the encoders, the drives and the API.
 - **A world's machine parts are joined without the app too:** shafts, bearings, couplers, gears and screws placed as in a machine were joined when a run started in the app, but not in a headless run or through the API: the Z axis' coupler and motor shaft pressed into each other with 700 N and nothing turned the screw. `world.load` says what it joined (`mechanism`).
 - **A heavy world no longer freezes the window:** while the window waited for the running simulation, a second request could hide the first, and the simulation went on for up to half a second without letting the picture through; a panel of icons waited once for each icon. The mini drone's slowest hundredth of frames took 148 ms, now 26.
 - **A run is seen from its start:** the world had already gone 0.7 s when the first picture of it was up, and the motion jumped 0.3 s to catch up. The run now waits for its first picture, and the sound device opens beside it instead of in it.

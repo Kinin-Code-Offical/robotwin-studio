@@ -68,7 +68,28 @@ verdiği kadar; 1280 × 720 bir resim bu bilgisayarda 1 saniyenin altında.
 Her katman hem resme çizilir hem sayısı verilir (nesne, nokta, yön, büyüklük, birim, ölçek), böylece ok okunmak zorunda kalınmaz.
 Sayılar yeni bir hesap değildir: `contacts.list`, `hinge.list` ve `world.graph` ne diyorsa odur; test ikisini karşılaştırır.
 
-**Canlı kırılma (`canli-kirilma`), ana çizgiler.** Parça, çarpmada taşıdığı yüklerle (bugün `part.stress`'in dünyadan aldığı) en zorlanan
-kesitinden ikiye ayrılır; kesit düzlemi en büyük asal gerilmeye diktir. Parçalar kapalı ağ olarak kesilir, kütle, atalet ve çarpışma
-şekli ağdan; hız ve açısal hız momentumu koruyacak biçimde paylaşılır, kırılma enerjisi (G_c × alan) defterden düşer. Hangi parçanın
-kırılabileceği malzemesinden gelir, mekanizmaya özel kural yoktur.
+**Canlı kırılma (`canli-kirilma`).** Kural tek: bir parçanın bir kesiti, taşıdığı yükü taşıyamıyorsa ve kopacak enerji varsa oradan
+ayrılır. Mekanizmaya, örneğe ya da parça adına özel kural yoktur.
+
+1. *Yük.* Parçaya binen her kuvvet bilinir (`Mechanics/BodyLoads.cs`: temaslar, eklemler, ipler, ağırlık; toplamı kütle × ivme).
+   Bir kesitin bir yanındaki yüklerden o yanın ataleti (kütlesi × ivmesi, açısal ivme ve merkezkaç dahil) düşülünce kalan, kesitten
+   geçen kuvvet ve momenttir. Katı cisim için bu, sonlu eleman çözmeden kesin dengedir.
+2. *Kesit.* Parçanın geometrisi asal eksenleri boyunca on altışar yerden kesilir; her kesitin alanı, atalet momentleri, plastik
+   modülü, burulma sabiti ve dış noktaları bir kez hesaplanıp saklanır. Delik ve boyun böylece kendiliğinden en zayıf yer olur.
+3. *Dayanım.* Gevrek malzeme (uzaması %5'in altında) en büyük asal çekmesi çekme dayanımını geçince; sünek malzeme kesitin
+   bütünü kopma gerilmesinde akınca (normal kuvvet ile moment doğrusal, kesme ve burulma karesel etkileşimle) kopar.
+4. *Enerji.* Çarpmanın parçaya verebileceği enerji kopmanınkinden azsa parça ayrılmaz: gevrekte K_Ic²/E × alan, sünekte kopma
+   gerilmesi × uzama × akan hacim. Duran bir yükte enerjiyi yük verir; orada aşımın birkaç adım sürmesi yeter.
+5. *Ayrılma.* Ağ o düzlemden kesilir ve kapatılır. İki parçanın kütlesi, ataleti ve çarpışma şekli kendi ağından gelir; hızları
+   v + ω × r olduğundan momentum ve açısal momentum aynen korunur, kopma enerjisi parçaların birbirine göre hareketinden düşülür ve
+   deftere yazılır. Eklemler, ipler ve kablolar anchor'ının kaldığı parçaya geçer. Parçalar yeniden kırılabilir.
+6. *Görüntü.* Uygulama da ekransız motor da aynı iki ağı çizer.
+
+Her adımda bütün parçalar için bu hesap yapılmaz: yüklerin toplamı, en ince kesitin dayanımına göre kaba bir sınırın altındaysa
+(neredeyse her zaman) birkaç çarpmayla geçilir.
+
+Ölçütler: ankastre kirişin kopma yükü b·h²·σ/(6L) (gevrek) ve b·h²·σ/(4L) (sünek) ile; düşen çubuğun kırılma yeri en büyük
+momentin yerinde; enerjisi yetmeyen çarpma kırmaz; hiçbir dünya şablonu kendi kendine kırılmaz; momentum yuvarlama hatasında korunur.
+
+Bilinen sınırlar: katı gövde kırılmadan önce bükülmez (kalıcı hasar `canli-hasar`'da), kesitler yalnız asal eksenlere diktir (eğik
+kopma yüzeyi yaklaşıktır), keskin köşedeki gerilme yığılması nominal kesitte görünmez.

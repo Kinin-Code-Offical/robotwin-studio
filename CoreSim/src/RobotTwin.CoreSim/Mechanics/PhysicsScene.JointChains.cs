@@ -109,12 +109,13 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 int u = ch.Units[i];
                 ch.Aim[i] = u < 0 && !ch.Dropped[i] ? Component(PointDrift(ref _points[(-u - 1) / 3], h), (-u - 1) % 3) / h : 0;
-                ch.Arcs |= ch.Aim[i] != 0;
+                // [lab-mekanizma] and what holds the substep's forces, as known as the arcs
+                double pushed = ch.Dropped[i] ? 0 : u >= 0 ? _rows[u].Pushed : Component(_points[(-u - 1) / 3].Pushed, (-u - 1) % 3);
+                ch.Arc[i] = ch.Aim[i] + pushed;
+                ch.Arcs |= ch.Arc[i] != 0;
             }
 
-            if (!ch.Arcs) return;
-            Array.Copy(ch.Aim, ch.Arc, n);
-            Substitute(ch, ch.Arc, ch.XArc);   // the impulses that alone bend the points onto their arcs
+            if (ch.Arcs) Substitute(ch, ch.Arc, ch.XArc);   // the impulses that alone bend the points onto their arcs and hold the forces
         }
 
         /// <summary>
@@ -555,7 +556,8 @@ namespace RobotTwin.CoreSim.Mechanics
 
             var x = ch.X;
             Substitute(ch, y, x);
-            // (the impulses that alone bend the points onto their arcs, XArc, are held rigidly: left out of the soft step's give)
+            // (the impulses that alone bend the points onto their arcs and hold the substep's forces, XArc, are held rigidly: left out
+            // of the soft step's give)
 
             for (int i = 0; i < n; i++)
             {
@@ -587,7 +589,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (u >= 0)
                 {
                     ref var r = ref _rows[u];
-                    double lambda = useBias ? -massScale * x[i] - impulseScale * r.Acc : -x[i];
+                    double lambda = useBias ? -massScale * x[i] - impulseScale * (r.Acc + (arcs ? ch.XArc[i] : 0)) : -x[i];
                     r.Acc += lambda;
                     ApplyRow(ref r, lambda);
                 }

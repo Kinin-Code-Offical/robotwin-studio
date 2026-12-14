@@ -551,6 +551,9 @@ namespace RobotTwin.CoreSim.Mechanics
 
             public Vec3 U;
 
+            /// <summary>[lab-mekanizma] How the substep's forces part its bodies along it.</summary>
+            public double Pushed;
+
             /// <summary>
             /// [solver] For the substep: the impulse accumulated on the row (its joint's, loaded by the warm start and written
             /// back after the relaxation passes), and the angular velocity a unit impulse gives each body (InvI · AP, InvI · AC).
@@ -564,6 +567,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             public int P, C, Joint;
             public Vec3 RP, RC, Err, RC0, RP0;
+            public Vec3 Pushed;       // [lab-mekanizma] how the substep's forces part its two anchors (m/s)
             public Vec3 OwnP, OwnC;   // [eklem-momentum] each body's arm to its own anchor (RP, RC end halfway between the two)
             public Mat3 Mass;
         }
@@ -906,6 +910,11 @@ namespace RobotTwin.CoreSim.Mechanics
                 j.ReactionTorque = j.StepTorqueImpulse / dt;
             }
 
+            // [lab-mekanizma] The joints' places as the step ends, with the bodies': taken only as the substep's rows were made, they
+            // were a substep old (1.7° at 60 rad/s), and an encoder, a drive or the API read a shaft where it had been
+            foreach (var j in Joints)
+                if (j.Enabled && !j.Broken && j.Kind != JointKind.Fixed && j.ChildSlot >= 0 && !JointAsleep(j) && !SameWeldGroup(j.ParentSlot, j.ChildSlot)) TakeAngle(j);
+
             foreach (var t in Tethers)
             {
                 // [d20-8] a sleeping wire keeps the pull it had
@@ -1127,6 +1136,7 @@ namespace RobotTwin.CoreSim.Mechanics
             NoteContactDepths();   // [d6-8] once the contacts are joined (the narrow phase may run side by side)
             PhaseTimes.Contacts += Lap();
             PrepareJoints(h);
+            NotePushes();   // [lab-mekanizma]
             PrepareTethers(h);   // [d20-8] wires and ropes (Mechanics/PhysicsScene.Tethers.cs)
             PrepareCouplings(h);   // [couple] gears, belts, lead screws (Mechanics/PhysicsScene.Couplings.cs)
 
@@ -2367,6 +2377,39 @@ namespace RobotTwin.CoreSim.Mechanics
             return v;
         }
 
+        /// <summary>
+        /// [lab-mekanizma] How this substep's forces and torques (a motor's, the weight, a spring's) part each joint's two sides, before
+        /// the solve. What holds them is held rigidly, as what bends the anchors onto their arcs is: it is known, and the soft
+        /// step's give is for what is not. Left in the give, a joint opened by its parts' free acceleration over (2π·240 Hz)²:
+        /// 4 µm under a hanging weight, whatever it weighed, and 0.4 mm at both ends of a light crank on a strong motor.
+        /// </summary>
+        private void NotePushes()
+        {
+            for (int t = 0; t < _pointCount; t++)
+            {
+                ref var pr = ref _points[t];
+                ref var c = ref _state[pr.C];
+                pr.Pushed = c.V - c.V0 + SpunUp(pr.C).Cross(pr.RC);
+                if (pr.P < 0) continue;
+                ref var p = ref _state[pr.P];
+                pr.Pushed -= p.V - p.V0 + SpunUp(pr.P).Cross(pr.RP);
+            }
+
+            for (int t = 0; t < _rowCount; t++)
+            {
+                ref var r = ref _rows[t];
+                if (r.Type != RowType.Equality || r.C < 0) continue;
+                ref var c = ref _state[r.C];
+                r.Pushed = r.LC.Dot(c.V - c.V0) + r.AC.Dot(SpunUp(r.C));
+                if (r.P < 0) continue;
+                ref var p = ref _state[r.P];
+                r.Pushed += r.LP.Dot(p.V - p.V0) + r.AP.Dot(SpunUp(r.P));
+            }
+        }
+
+        /// <summary>The spin a body's torques gave it this substep. Its gyroscopic term is no torque: a top at 600 rad/s turns by its own momentum (PhysicsScene.FreeSpin.cs).</summary>
+        private Vec3 SpunUp(int i) => (double.IsNaN(_freeSpin[i].X) ? _state[i].W : _freeSpin[i]) - _state[i].W0;
+
         /// <summary>The impulses of the last substep applied again (island <paramref name="k"/>'s constraints, or all: −1).</summary>
         private void WarmStart(int k = -1)
         {
@@ -2858,22 +2901,14 @@ namespace RobotTwin.CoreSim.Mechanics
                 var wRel = stC.W - (p >= 0 ? _state[p].W : Vec3.Zero);
                 if (j.Kind == JointKind.Slider)
                 {
-                    value = d.Dot(axis);
+                    TakeAngle(j);
+                    value = j.Angle;
                     var vRel = stC.V + stC.W.Cross(rC) - (p >= 0 ? _state[p].V + _state[p].W.Cross(rP + d) : Vec3.Zero);
                     speed = vRel.Dot(axis);
-                    j.Angle = value;
                 }
                 else
                 {
-                    var qr = (qP * j.Rest).Conjugate * qC;
-                    double wrapped = 2 * Math.Atan2(new Vec3(qr.X, qr.Y, qr.Z).Dot(j.AxisC), qr.W);
-                    if (wrapped > Math.PI) wrapped -= 2 * Math.PI;
-                    if (wrapped < -Math.PI) wrapped += 2 * Math.PI;
-                    double delta = wrapped - j.PrevWrapped;
-                    if (delta > Math.PI) delta -= 2 * Math.PI;
-                    if (delta < -Math.PI) delta += 2 * Math.PI;
-                    j.Angle += delta;
-                    j.PrevWrapped = wrapped;
+                    TakeAngle(j);
                     value = j.Angle;
                     speed = wRel.Dot(axis);
                 }
@@ -3176,7 +3211,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 switch (r.Type)
                 {
                     case RowType.Equality:
-                        lambda = useBias ? -r.Mass * massScale * (cdot + biasRate * r.Err) - impulseScale * acc : -r.Mass * cdot;
+                        lambda = useBias ? -r.Mass * massScale * (cdot + biasRate * r.Err) - impulseScale * (acc + r.Mass * r.Pushed) : -r.Mass * cdot;
                         next = acc + lambda;
                         break;
                     case RowType.Limit:
@@ -3261,7 +3296,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 // rows add to keep it in place (a friction row's, held at its bound by a light part) are theirs. Given back too,
                 // the point let go of what they held and the part turned on its own centre of mass while its velocity read
                 // nought: a 2 g horn on 0.068 N·m of friction that stops at 0.6° went on to −17° in 20 ms at 0.1 ms substeps.
-                else if (useBias) imp = -(pr.Mass * (cdot + pr.Err * biasRate)) * massScale - (j.PointImpulse - j.PointCoupled + pr.Mass * arc) * impulseScale;
+                else if (useBias) imp = -(pr.Mass * (cdot + pr.Err * biasRate)) * massScale - (j.PointImpulse - j.PointCoupled + pr.Mass * (arc + pr.Pushed)) * impulseScale;
                 else imp = -(pr.Mass * cdot);
                 j.PointImpulse += imp;
                 ApplyJointImpulse(pr.P, pr.C, pr.RP, pr.RC, imp);
@@ -3370,6 +3405,29 @@ namespace RobotTwin.CoreSim.Mechanics
             var dth = _state[slot].DTheta;
             double a = dth.Length;
             return a < 1e-12 ? r : Quat.FromAxisAngle(dth / a, a).Rotate(r);
+        }
+
+        /// <summary>The joint's coordinate from where its two bodies are now: along the axis for a slide, about it for the rest, over whole turns.</summary>
+        private void TakeAngle(SceneJoint j)
+        {
+            int p = j.ParentSlot, c = j.ChildSlot;
+            var qP = p >= 0 ? Bodies[p].Orientation : Quat.Identity;
+            if (j.Kind == JointKind.Slider)
+            {
+                var at = (p >= 0 ? Bodies[p].Position : Vec3.Zero) + qP.Rotate(j.AnchorP);
+                j.Angle = (Bodies[c].Position + Bodies[c].Orientation.Rotate(j.AnchorC) - at).Dot(qP.Rotate(j.AxisP));
+                return;
+            }
+
+            var qr = (qP * j.Rest).Conjugate * Bodies[c].Orientation;
+            double wrapped = 2 * Math.Atan2(new Vec3(qr.X, qr.Y, qr.Z).Dot(j.AxisC), qr.W);
+            if (wrapped > Math.PI) wrapped -= 2 * Math.PI;
+            if (wrapped < -Math.PI) wrapped += 2 * Math.PI;
+            double delta = wrapped - j.PrevWrapped;
+            if (delta > Math.PI) delta -= 2 * Math.PI;
+            if (delta < -Math.PI) delta += 2 * Math.PI;
+            j.Angle += delta;
+            j.PrevWrapped = wrapped;
         }
 
         private void FinishJoints(double h)

@@ -6366,8 +6366,9 @@ asamalar:
     alan: Test ve CI
     oncelik: P1
     kim: Ana oturum
-    durum: yapilacak
-    not: 'hf-labın devamı. Jenga kulesi ve sürgülü kapı girdi: ReportedWorldsTests.'
+    durum: kismen
+    tarih: 2026-12-14
+    not: 'hf-labın devamı. Jenga kulesi ve sürgülü kapı (ReportedWorldsTests); krank-biyel, seri kol, dişli dizisi, kayan top, topaç, bileşik sarkaç ve iki tekerlekli araç (RandomLabMachinesTests), iki motor hatası buldular. Kalan: rulman, saat, pompa, su çarkı ve jeneratör.'
   - id: sivi-yuzey-2
     baslik: 'Yüzey geriliminin ayarı ve doğrulaması'
     ayrinti: 'DFSPH ile Akinci yüzey geriliminde γ''nın σ''ya ayarı, kipin gürültüye karışmaması, varsayılan yapılması; Rayleigh damla salınımı ve Jurin kılcal yükselmesiyle doğrulama.'
