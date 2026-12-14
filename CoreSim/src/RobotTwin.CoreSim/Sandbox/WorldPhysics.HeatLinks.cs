@@ -24,12 +24,19 @@ namespace RobotTwin.CoreSim.Sandbox
                     if (link.Radiation) continue;   // [d4-11] its radiation: RadiationBetween
                     var other = atA ? link.B : link.A;
                     if (string.Equals(other.Item.Object.Id, objectId, StringComparison.OrdinalIgnoreCase)) continue;
-                    list.Add((other.Item.Object.Id, other.Label, link.G, link.G * (mine.T - other.T)));
+                    list.Add((other.Item.Object.Id, other.Label, link.G, atA ? FlowOf(link) : -FlowOf(link)));
                 }
             }
 
             return list.OrderByDescending(x => Math.Abs(x.Item4)).ToList();
         }
+
+        /// <summary>
+        /// [isi-yolu] The heat a path carries (W, from A to B): between the places it joins, the cells at a joint's anchor in a
+        /// part with a temperature field, as the step itself moves it. By the parts' means a thick rubber block, its face long
+        /// at the steel's temperature, was shown to take 8.6 W it did not.
+        /// </summary>
+        private static double FlowOf(ThermalLink l) => l.G * (TempOf(l.A, l.CellA) - TempOf(l.B, l.CellB));
 
         /// <summary>
         /// [isil-temas] Every path heat takes between two objects now, the paths between the same two summed: the hotter object,
@@ -43,7 +50,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (link.Radiation) continue;
                 string a = link.A.Item.Object.Id, b = link.B.Item.Object.Id;
                 if (string.Equals(a, b, StringComparison.OrdinalIgnoreCase)) continue;
-                double q = link.G * (link.A.T - link.B.T);
+                double q = FlowOf(link);
                 var key = string.CompareOrdinal(a, b) < 0 ? (a, b) : (b, a);
                 if (!ReferenceEquals(key.Item1, a)) q = -q;
                 flows[key] = (flows.TryGetValue(key, out double f) ? f : 0) + q;
