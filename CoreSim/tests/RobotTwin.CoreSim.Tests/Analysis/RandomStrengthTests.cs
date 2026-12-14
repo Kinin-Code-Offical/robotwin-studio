@@ -512,6 +512,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             }
 
             double work = Dot(force, sol.Displacement);
+            if (work < 1e-9 * total * total / (model.Material.E * size)) return;   // pressed straight into what holds it: nothing moves, and nothing is left to compare but rounding
 
             // 5. the study moved, scaled, its axes exchanged, its faces in another order
             void Same(string rule, PolyMesh part2, PartStudy study2, double scale, bool alike = true)
