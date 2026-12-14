@@ -169,6 +169,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 var l = src.Clone();
                 l.Id = world.NextId("L");
                 l.Target = ids[src.Target];
+                l.When?.Rename(id => ids.TryGetValue(id, out var copy) ? copy : null);   // [yuk-tetik]
                 (world.Loads ??= new List<TimedLoad>()).Add(l);
             }
 

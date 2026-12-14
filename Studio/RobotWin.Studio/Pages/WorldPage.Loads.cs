@@ -57,6 +57,7 @@ namespace RobotWin.Studio.Pages
             _loads.HeldOver = id => Scene.LoadHeldOver = id;
             _loads.SceneObject = () => World?.Find(Scene.Selected) is { IsStatic: false, Kind: not WorldObjectKind.Empty } o ? o.Id : null;
             _loads.Make = NewLoad;
+            _loads.HappenedAt = id => _session.State == SimState.Stopped ? null : _session.Physics?.TimedLoadEventAt(id);   // [yuk-tetik]
             Scene.Pulled += load =>
             {
                 // [elle-cekme] let go: the pull becomes a clip where it was given, when the timeline keeps them
@@ -176,7 +177,7 @@ namespace RobotWin.Studio.Pages
             });
             string unit = TimedLoad.UnitOf(load.Kind);
             var kind = LoadClipKind.Of(load);
-            Add(Caption(Shell.Lang.T(kind.Name) + " · " + (world.Find(load.Target) is { } on ? Shell.Lang.Name(on.Name) : "?"), 0));
+            Add(Caption(Shell.Lang.T(kind.Name) + " · " + (world.Find(load.Target) is { } on ? Shell.Lang.T(on.Name) : "?"), 0));
             if (load.Problem() is { } wrong) Add(Note(Shell.Lang.T(wrong.Turkish)));
             Add(Switch("Açık", !load.Off, on => Set(on ? "Klip açıldı" : "Klip kapatıldı", l => l.Off = !on)));
             if (load.Track == null) Add(Vector3Row($"X · Y · Z ({unit})", load.X, load.Y, load.Z, (x, y, z) => Set("Değer değişti", l => l.Vector = new Vec3(x, y, z)), "0.#####"));
@@ -189,7 +190,8 @@ namespace RobotWin.Studio.Pages
             frame.Changed += v => Set("Eksenler değişti", l => l.Local = v == "part");
             if (load.Track == null) Add(Labeled(Shell.Lang.T("Eksenler"), frame));   // (a recorded pull goes the world's ways it went)
             Add(Caption("Zaman"));
-            Add(NumberField("Başlangıç (s)", load.Start, v => Set("Klip taşındı", l => l.Start = v), 0, 1e9, "0.######"));
+            WhenFields(world, load, Add, Set);
+            Add(NumberField(load.When == null ? "Başlangıç (s)" : "Gecikme (s)", load.Start, v => Set("Klip taşındı", l => l.Start = v), 0, 1e9, "0.######"));
             Add(NumberField("Süre (s)", load.Duration, v => Set("Klip değişti", l => l.Duration = v), TimedLoad.CanBeAtOnce(load.Kind) ? 0 : 1e-6, 1e9, "0.######"));
             if (!load.AtOnce && load.Track == null)
             {
@@ -241,6 +243,95 @@ namespace RobotWin.Studio.Pages
             Add(Action("Çoğalt (Ctrl+D)", () => _loads!.Duplicate()));
             Add(Action("Sil (Del)", () => _loads!.Delete()));
             return true;
+        }
+
+        /// <summary>[yuk-tetik] What starts the clip: the run's clock, or something that happens in the world.</summary>
+        private void WhenFields(WorldDocument world, TimedLoad load, Action<UIElement> add, Action<string, Action<TimedLoad>> set)
+        {
+            const string changed = "Klibi başlatan değişti";
+            var zones = world.Objects.Where(WorldPhysics.IsTrigger).ToList();
+            var parts = world.Objects.Where(o => o.Kind != WorldObjectKind.Empty && !WorldPhysics.IsTrigger(o)).ToList();
+            var wired = world.Objects.Where(o => Scene.PinsOf(o.Id).Count > 0).ToList();
+            void Pick(string label, IEnumerable<(string? Key, string Name)> from, string? now, Action<string?> take)
+            {
+                var box = new ComboBox();
+                var all = from.ToList();
+                if (!string.IsNullOrEmpty(now) && !all.Any(x => string.Equals(x.Key, now, StringComparison.OrdinalIgnoreCase))) all.Insert(0, (now, "?"));   // what it waits for is not there (any more)
+                foreach (var (key, name) in all)
+                {
+                    var item = new ComboBoxItem { Content = name, Tag = key, IsSelected = string.Equals(key ?? string.Empty, now ?? string.Empty, StringComparison.OrdinalIgnoreCase) };
+                    Shell.Lang.SetKeep(item, true);
+                    box.Items.Add(item);
+                }
+
+                box.SelectionChanged += (_, _) =>
+                {
+                    if (box.SelectedItem is ComboBoxItem { Tag: var tag } && (tag as string ?? string.Empty) != (now ?? string.Empty)) take(tag as string);
+                };
+                add(Labeled(Shell.Lang.T(label), box));
+            }
+
+            (string?, string) Named(WorldObject o) => (o.Id, Shell.Lang.T(o.Name));
+            var starts = new ComboBox();
+            starts.Items.Add(new ComboBoxItem { Content = Shell.Lang.T("Saatle"), IsSelected = load.When == null });
+            foreach (var (e, name) in LoadTimeline.Events)
+                starts.Items.Add(new ComboBoxItem
+                {
+                    Content = Shell.Lang.T(name), Tag = e, IsSelected = load.When?.Event == e,
+                    IsEnabled = e switch { LoadEvent.Enter or LoadEvent.Exit => zones.Count > 0, LoadEvent.Above or LoadEvent.Below => wired.Count > 0, _ => true }
+                });
+            starts.SelectionChanged += (_, _) =>
+            {
+                var to = (starts.SelectedItem as ComboBoxItem)?.Tag as LoadEvent?;
+                if (to == load.When?.Event) return;
+                set(changed, l =>
+                {
+                    if (to is not { } e)
+                    {
+                        l.When = null;
+                        return;
+                    }
+
+                    if (l.When == null) l.Start = 0;
+                    var was = l.When;
+                    l.When = new LoadTrigger { Event = e, Again = was?.Again ?? false };
+                    if (l.When.OfZone) l.When.With = was?.OfZone == true ? was.With : zones[0].Id;
+                    if (!l.When.OfPin) return;
+                    l.When.Level = was?.OfPin == true ? was.Level : 2.5;
+                    l.When.Pin = was?.OfPin == true ? was.Pin : wired[0].Id + ":" + Scene.PinsOf(wired[0].Id)[0].Pin;
+                });
+            };
+            add(Labeled(Shell.Lang.T("Başlatan"), starts));
+            if (load.When is not { } when) return;
+            void Change(Action<LoadTrigger> to) => set(changed, l =>
+            {
+                if (l.When != null) to(l.When);
+            });
+            if (when.OfZone)
+            {
+                Pick("Tetik bölgesi", zones.Select(Named), when.With, id => Change(w => w.With = id));
+                Pick(when.Event == LoadEvent.Enter ? "Giren" : "Çıkan", parts.Select(Named).Prepend((null, Shell.Lang.T("Herhangi biri"))), when.Of, id => Change(w => w.Of = id));
+            }
+            else if (when.OfPin)
+            {
+                int colon = when.Pin?.LastIndexOf(':') ?? -1;
+                string on = colon > 0 ? when.Pin!.Substring(0, colon) : string.Empty, pin = colon > 0 ? when.Pin!.Substring(colon + 1) : when.Pin ?? string.Empty;
+                Pick("Devre parçası", wired.Select(Named), on, id => Change(w => w.Pin = id + ":" + Scene.PinsOf(id!)[0].Pin));
+                Pick("Pin", Scene.PinsOf(on).Select(p => ((string?)p.Pin, p.Label)), pin, p => Change(w => w.Pin = on + ":" + p));
+                add(NumberField("Gerilim (V)", when.Level, v => Change(w => w.Level = v), -1e6, 1e6, "0.###"));
+            }
+            else
+            {
+                Pick("Parça", parts.Select(Named), when.Of ?? load.Target, id => Change(w => w.Of = id == load.Target ? null : id));
+                if (when.Event == LoadEvent.Contact)
+                {
+                    Pick("Değdiği", parts.Where(o => o.Id != (when.Of ?? load.Target)).Select(Named).Prepend((InteractionGraph.World, Shell.Lang.T("Zemin"))).Prepend((null, Shell.Lang.T("Herhangi bir şey"))),
+                        when.With, id => Change(w => w.With = id));
+                    add(NumberField("En az kuvvet (N)", when.Level, v => Change(w => w.Level = v), 0, 1e12, "0.###"));
+                }
+            }
+
+            add(Switch("Her seferinde", when.Again, again => Change(w => w.Again = again)));
         }
 
         /// <summary>[elle-cekme] The app's own check: a box of the running world pulled with the mouse and let go, its pull kept as a clip.</summary>
@@ -306,6 +397,18 @@ namespace RobotWin.Studio.Pages
             Scene.FrameAll();
             UpdateLayout();
             var lines = new List<string>();
+            if (Environment.GetEnvironmentVariable("ROBOTWIN_LOAD_WAITS") is { Length: > 0 } waits && Enum.TryParse(waits, out LoadEvent on))
+            {
+                // (a picture of a clip that waits, and its card)
+                var l = World.Loads![0];
+                string first = World.Objects[0].Id, second = World.Objects[1].Id;
+                l.When = new LoadTrigger { Event = on, Of = second, Pin = second + ":1", Level = on == LoadEvent.Contact ? 3 : 2.5, With = on == LoadEvent.Contact ? first : World.Objects[2].Id };
+                l.Start = 0.2;
+                PickLoad(l.Id);
+                ShowLoads();
+                return "waits";
+            }
+
             foreach (var (what, ok, got) in _loads.Check(id => Scene.ScreenPointOf(id), () => W.Undo()))
             {
                 lines.Add((ok ? "OK   " : "FAIL ") + what + " (" + got + ")");

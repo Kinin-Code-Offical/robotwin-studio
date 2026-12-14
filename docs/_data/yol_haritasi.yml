@@ -6357,8 +6357,8 @@ asamalar:
     kim: Ana oturum
     durum: kismen
     tarih: 2026-12-14
-    kanit: 'HandPullTests; load.pull, load.release; docs/kullanim/07-dunya.md (Çalışan dünyada parçayı çekmek)'
-    not: 'Fareyle tutup çekme, fırlatma ve çekişin çizelgeye klip olarak düşmesi bitti. Kalan: temas, pin ya da sensörle başlayan yükler, tablo ve ifade biçimleri, ortam izleri, eklem yükleri.'
+    kanit: 'HandPullTests, LoadEventTests; load.pull, load.release, load.add when; docs/kullanim/07-dunya.md (Olayla başlayan klip, Çalışan dünyada parçayı çekmek)'
+    not: 'Fareyle tutup çekme, fırlatma, çekişin çizelgeye klip olarak düşmesi ve temas, tetik bölgesi, pin gerilimi ya da kırılmayla başlayan yükler bitti. Kalan: tablo ve ifade biçimleri, ortam izleri, eklem yükleri.'
   - id: canli-kirilma
     baslik: 'Canlı dünyada kırılan parça'
     ayrinti: 'Dayanımını aşan katı bir parça en zorlanan kesitinden ayrılır; parçaların ağı, kütlesi, ataleti ve çarpışma şekli kesilen geometriden gelir, momentum korunur, kırılma enerjisi defterden düşer. Mekanizmaya özel kural yoktur.'

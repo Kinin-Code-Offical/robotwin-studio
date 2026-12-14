@@ -5,7 +5,8 @@
 Turkish pictures go to docs/images/<name>.png, others to docs/images/<lang>/<name>.png. With names, only those.
 Each picture is the app's own --snapshot of a page (see docs/TOOLS.md); "crop" and "resize" are applied after.
 A shot with "gif": true is a moving picture (<name>.gif): the app writes it itself from its args (--frames,
---frame-interval, --frame-step, --frame-crop, --frame-scale).
+--frame-interval, --frame-step, --frame-crop, --frame-scale). "{images}" in an argument is docs/images: the worlds some
+pictures show are in its worlds folder.
 """
 import io, json, os, subprocess, sys
 
@@ -36,7 +37,7 @@ def main(argv):
     for name, spec in shots.items():
         if names and name not in names:
             continue
-        args = spec if isinstance(spec, list) else spec['args']
+        args = [a.replace('{images}', images) for a in (spec if isinstance(spec, list) else spec['args'])]
         moving = isinstance(spec, dict) and spec.get('gif', False)
         target = os.path.join(out_dir, name + ('.gif' if moving else '.png'))
         raw = target if isinstance(spec, list) or moving else target + '.raw.png'

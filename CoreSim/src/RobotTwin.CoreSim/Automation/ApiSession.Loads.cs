@@ -28,13 +28,20 @@ namespace RobotTwin.CoreSim.Automation
 
         private static readonly string[] LoadFields =
         {
-            "id", "target", "kind", "vector", "frame", "at", "start", "duration", "rise", "fall", "shape", "frequency_hz", "repeat", "every", "limit", "whole", "enabled", "name"
+            "id", "target", "kind", "vector", "frame", "at", "start", "duration", "rise", "fall", "shape", "frequency_hz", "repeat", "every", "limit", "whole", "enabled", "name", "when"
+        };
+
+        private static readonly (string Name, LoadEvent Event)[] LoadEvents =
+        {
+            ("contact", LoadEvent.Contact), ("enter", LoadEvent.Enter), ("exit", LoadEvent.Exit), ("above", LoadEvent.Above), ("below", LoadEvent.Below), ("break", LoadEvent.Break)
         };
 
         private void AddLoadMethods()
         {
             const string fields = "vector?[x,y,z], frame?: world|part=world, at?[x,y,z] m in the part's frame (force, impulse; none: its centre of mass), start? s (add: now), "
-                + "duration? s, rise? s, fall? s, shape?: constant|half_sine|sine|square|triangle, frequency_hz?, repeat?, every? s, limit? (N or N·m: the most a held speed pushes), whole?: bool (everything joined to the part), enabled?=true, name?";
+                + "duration? s, rise? s, fall? s, shape?: constant|half_sine|sine|square|triangle, frequency_hz?, repeat?, every? s, limit? (N or N·m: the most a held speed pushes), whole?: bool (everything joined to the part), enabled?=true, name?, "
+                + "when?: {event: contact|enter|exit|above|below|break, of?: part (contact, break: none is the target, a break also takes a joint; enter, exit: none is any part), with?: part|\"world\" (contact: none is anything), "
+                + "zone? (enter, exit: a trigger zone), node? (above, below: \"object:pin\" or a net), level?=0 V (contact: least force N), again?=false}: start is counted from this event (add: 0); null: from the run's start";
             Add("load.list", "→ [load: the fields of load.add, unit, now?{level, force, torque, point}] — the world's timed loads", p =>
             {
                 var w = WorldOnly("load.list");
@@ -48,6 +55,8 @@ namespace RobotTwin.CoreSim.Automation
                 if ((w.World.Loads?.Count ?? 0) >= 10_000) throw ApiException.BadParam("target", "the world has 10000 loads already");
                 var l = new TimedLoad { Id = w.World.NextId("L"), Target = ObjectId(J.ReqStr(p, "target")), Kind = LoadKind(J.ReqStr(p, "kind")), Start = R.Time };
                 l.Vector = J.Vec(p, "vector", 1e9) ?? throw ApiException.BadParam("vector", "expected [x, y, z]");
+                if (p!["when"] != null) l.Start = 0;
+                ReadWhen(w, p!, l);
                 ReadLoad(p!, l);
                 (w.World.Loads ??= new List<TimedLoad>()).Add(l);
                 w.Physics?.SetTimedLoads(w.World.Loads);
@@ -62,6 +71,7 @@ namespace RobotTwin.CoreSim.Automation
                 if (J.Str(p, "target") is { } target) l.Target = ObjectId(target);
                 if (J.Str(p, "kind") is { } kind) l.Kind = LoadKind(kind);
                 if (J.Vec(p, "vector", 1e9) is { } v) l.Vector = v;
+                ReadWhen(w, p!, l);
                 ReadLoad(p!, l);
                 w.World.Loads![w.World.Loads.IndexOf(old)] = l;
                 w.Physics?.SetTimedLoads(w.World.Loads);
@@ -158,6 +168,58 @@ namespace RobotTwin.CoreSim.Automation
             if (l.Problem() is { } wrong) throw ApiException.BadParam(p.ContainsKey("duration") ? "duration" : "kind", wrong.English);
         }
 
+        /// <summary>[yuk-tetik] What the load waits for, its names turned into ids; refused when the world has no such part, zone or pin.</summary>
+        private void ReadWhen(WorldRunner w, JsonObject p, TimedLoad l)
+        {
+            if (!p.ContainsKey("when")) return;
+            if (p["when"] == null)
+            {
+                l.When = null;
+                return;
+            }
+
+            var q = p["when"] as JsonObject ?? throw ApiException.BadParam("when", "an object {event, …} or null");
+            ApiException.OnlyFields(q, "when", "event", "of", "with", "zone", "node", "level", "again");
+            string name = J.ReqStr(q, "event");
+            int k = Array.FindIndex(LoadEvents, e => string.Equals(e.Name, name, StringComparison.OrdinalIgnoreCase));
+            if (k < 0) throw ApiException.BadParam("event", "one of " + string.Join(" | ", LoadEvents.Select(e => e.Name)));
+            var when = new LoadTrigger { Event = LoadEvents[k].Event, Again = J.Bool(q, "again", false), Level = J.Num(q, "level", -1e9, 1e12) ?? 0 };
+            if (J.Str(q, "of") is { Length: > 0 } of)
+                when.Of = when.Event == LoadEvent.Break && w.World.Joints.FirstOrDefault(j => string.Equals(j.Id, of, StringComparison.OrdinalIgnoreCase)) is { } joint ? joint.Id : ObjectId(of);
+            if (when.Event == LoadEvent.Contact && J.Str(q, "with") is { Length: > 0 } with)
+                when.With = string.Equals(with, InteractionGraph.World, StringComparison.OrdinalIgnoreCase) ? InteractionGraph.World : ObjectId(with);
+            if (when.OfZone)
+            {
+                when.With = ObjectId(J.ReqStr(q, "zone"));
+                if (!WorldPhysics.IsTrigger(w.World.Find(when.With)!)) throw ApiException.BadParam("zone", "it is not a trigger zone (its parameter trigger is not 1)");
+            }
+
+            if (when.OfPin)
+            {
+                string node = J.ReqStr(q, "node");
+                if (w.Simulator != null) w.NodeVoltage(node);   // refused with the nets there are
+                int colon = node.LastIndexOf(':');
+                var on = colon > 0 ? w.World.Objects.FirstOrDefault(o => o.Id == node.Substring(0, colon) || string.Equals(o.Name, node.Substring(0, colon), StringComparison.OrdinalIgnoreCase)) : null;
+                when.Pin = on != null ? on.Id + node.Substring(colon) : node;
+            }
+
+            l.When = when;
+        }
+
+        private static JsonObject? WhenJson(WorldRunner w, TimedLoad l)
+        {
+            if (l.When is not { } when) return null;
+            var r = new JsonObject { ["event"] = LoadEvents.First(e => e.Event == when.Event).Name };
+            if (!when.OfPin) r["of"] = string.IsNullOrEmpty(when.Of) ? when.OfZone ? null : l.Target : when.Of;
+            if (when.Event == LoadEvent.Contact) r["with"] = string.IsNullOrEmpty(when.With) ? null : when.With;
+            if (when.OfZone) r["zone"] = when.With;
+            if (when.OfPin) r["node"] = when.Pin;
+            if (when.OfPin || when.Event == LoadEvent.Contact) r["level"] = J.N(when.Level);
+            r["again"] = when.Again;
+            r["happened"] = w.Physics?.TimedLoadEventAt(l.Id) is { } at ? J.N(at) : null;
+            return r;
+        }
+
         private static JsonObject LoadJson(WorldRunner w, TimedLoad l)
         {
             var r = new JsonObject
@@ -168,6 +230,7 @@ namespace RobotTwin.CoreSim.Automation
                 ["shape"] = LoadShapes.First(s => s.Shape == l.Shape).Name, ["frequency_hz"] = J.N(l.Frequency), ["repeat"] = l.Times, ["every"] = J.N(l.Every),
                 ["limit"] = l.Limit is { } most ? J.N(most) : null, ["whole"] = l.Whole, ["enabled"] = !l.Off, ["name"] = l.Name,
             };
+            if (WhenJson(w, l) is { } waits) r["when"] = waits;   // [yuk-tetik]
             if (l.Track != null) r["track"] = new JsonObject { ["every"] = J.N(l.TrackEvery), ["samples"] = l.Track.Length / 3 };   // [elle-cekme] a recorded pull
             if (w.Physics?.TimedLoadNow(l.Id) is { } now)
                 r["now"] = new JsonObject { ["level"] = J.N(now.Level), ["force"] = J.V(now.Force), ["torque"] = J.V(now.Torque), ["point"] = J.V(now.Point) };

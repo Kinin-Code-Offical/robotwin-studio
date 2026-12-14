@@ -24,6 +24,10 @@ namespace RobotTwin.CoreSim.Sandbox
             public bool On;
             public double Since;                     // the start of the one that is on
             public bool Told;                        // its start is in the log
+            public double? Fired;                    // [yuk-tetik] when what it waits for happened (Sandbox/WorldPhysics.LoadEvents.cs)
+            public double? MetAt;                    // the last step the parts it waits for touched
+            public HashSet<string>? Inside;          // who was in its zone
+            public bool Past;                        // its pin was past its level
             public bool Parted;                      // [canli-kirilma] what it acts on broke: its solids gathered again
             public List<List<SceneBody>> Bodies = new List<List<SceneBody>>();   // what it acts on, by what is bolted together
             public readonly List<SceneHold> Holds = new List<SceneHold>();
@@ -64,22 +68,31 @@ namespace RobotTwin.CoreSim.Sandbox
                     next.Add(old);
                     _timedLoads.Remove(old);
                 }
-                else next.Add(new RunningLoad { Load = l.Clone(), Item = _items.TryGetValue(l.Target, out var it) ? it : null });
+                else
+                {
+                    var r = new RunningLoad { Load = l.Clone(), Item = _items.TryGetValue(l.Target, out var it) ? it : null };
+                    if (l.When != null && _timedLoads.FirstOrDefault(x => x.Load.Id == l.Id && x.Load.Target == l.Target && LoadTrigger.Same(x.Load.When, l.When)) is { } was)
+                        (r.Fired, r.MetAt, r.Inside, r.Past) = (was.Fired, was.MetAt, was.Inside, was.Past);   // [yuk-tetik] what it waits for has happened all the same
+                    next.Add(r);
+                }
             }
 
             foreach (var gone in _timedLoads) Release(gone);
             _timedLoads = next;
             if (next.Count == 0) Scene.Applied.Clear();
+            KeepForLoadEvents();
         }
 
         private void StepTimedLoads()
         {
             Scene.Applied.Clear();
             StepPull();   // [elle-cekme] Sandbox/WorldPhysics.Pull.cs
+            WatchLoadEvents();   // [yuk-tetik] Sandbox/WorldPhysics.LoadEvents.cs
             double t0 = Scene.Time, t1 = t0 + Step;
             foreach (var r in _timedLoads)
             {
-                var on = r.Item == null ? null : r.Load.On(t0, t1);
+                double zero = r.Load.When == null ? 0 : r.Fired ?? double.NaN;   // its times are counted from here
+                var on = r.Item == null || double.IsNaN(zero) ? null : r.Load.On(t0 - zero, t1 - zero) + zero;
                 if (on is not { } since)
                 {
                     if (r.On) Finish(r);
@@ -376,7 +389,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 else moved.Velocity = Vec3.Zero;
             }
 
-            if (Scene.Time + Step >= r.Load.End) Tell(r, EventCodes.LoadEnded, "bitti", "ended");
+            if (Scene.Time + Step >= r.Load.End + (r.Load.When == null ? 0 : r.Fired ?? 0)) Tell(r, EventCodes.LoadEnded, "bitti", "ended");
         }
 
         /// <summary>[canli-kirilma] A part broke: a load on a point of it goes with the piece that point is on, a held speed is held on the pieces.</summary>

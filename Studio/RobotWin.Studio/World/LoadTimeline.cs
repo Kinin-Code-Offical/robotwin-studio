@@ -168,6 +168,32 @@ namespace RobotWin.Studio.World
         /// <summary>A new load of a kind for an object, with a size that suits it.</summary>
         public Func<WorldDocument, LoadClipKind, string, double, TimedLoad>? Make { get; set; }
 
+        /// <summary>[yuk-tetik] When what a clip waits for happened in the run (s); null while it waits.</summary>
+        public Func<string, double?>? HappenedAt { get; set; }
+
+        private readonly Dictionary<string, double> _happened = new Dictionary<string, double>(StringComparer.Ordinal);
+
+        /// <summary>What a clip's times are counted from as it is drawn: what it waits for, once it has happened.</summary>
+        private double Zero(TimedLoad l) => l.When != null && _happened.TryGetValue(l.Id, out double at) ? at : 0;
+
+        /// <summary>The events of the run so far, taken over; true when one is new or gone.</summary>
+        private bool ReadEvents()
+        {
+            bool changed = false;
+            foreach (var l in World?.Loads ?? new List<TimedLoad>())
+            {
+                if (l.When == null && !_happened.ContainsKey(l.Id)) continue;
+                if (l.When != null && !double.IsNaN(_now) && HappenedAt?.Invoke(l.Id) is { } at)
+                {
+                    changed |= !_happened.TryGetValue(l.Id, out double was) || was != at;
+                    _happened[l.Id] = at;
+                }
+                else changed |= _happened.Remove(l.Id);
+            }
+
+            return changed;
+        }
+
         public string? PickedLoad => _picked.Count == 1 ? _picked.First() : null;
 
         public void Show(WorldDocument? world)
@@ -199,6 +225,12 @@ namespace RobotWin.Studio.World
                 {
                     _from = Math.Max(0, value - 0.1 * _span);
                     _plot.InvalidateVisual();
+                }
+
+                if (_grab == Grab.None && ReadEvents())
+                {
+                    Draw();
+                    return;
                 }
 
                 ShowClock();
@@ -335,7 +367,7 @@ namespace RobotWin.Studio.World
 
         private double TimeAt(double x) => _from + (x - HeaderWidth) / PlotWidth * _span;
 
-        private double ContentEnd => Math.Max(5, (World?.Loads?.Count > 0 ? World.Loads.Max(l => l.End) : 0) * 1.08);
+        private double ContentEnd => Math.Max(5, (World?.Loads?.Count > 0 ? World.Loads.Max(l => l.End + Zero(l)) : 0) * 1.08);
 
         private double BarEnd => Math.Max(ContentEnd, Math.Max(_from + _span, double.IsNaN(_now) ? 0 : _now));
 
@@ -345,8 +377,15 @@ namespace RobotWin.Studio.World
             _span = ContentEnd;
         }
 
-        /// <summary>A clip as it is drawn now: the one being dragged as it would be.</summary>
-        private TimedLoad Shown(TimedLoad l) => _ghosts.TryGetValue(l.Id, out var g) ? g : l;
+        /// <summary>A clip as it is drawn now: the one being dragged as it would be, one that waited where its event put it.</summary>
+        private TimedLoad Shown(TimedLoad l)
+        {
+            var s = _ghosts.TryGetValue(l.Id, out var g) ? g : l;
+            if (!(Zero(s) is var zero && zero > 0)) return s;
+            s = s.Clone();
+            s.Start += zero;
+            return s;
+        }
 
         private void Arrange()
         {
@@ -604,9 +643,10 @@ namespace RobotWin.Studio.World
             if (World?.Loads is not { } loads || _hot == null || loads.FirstOrDefault(l => l.Id == _hot) is not { } held) return;
             _ghosts.Clear();
             _snapLine = double.NaN;
+            double zero = Zero(held);
             if (_grab == Grab.Move)
             {
-                double start = Snapped(held.Start + dt, held.Duration, _picked), by = start - held.Start;
+                double start = Snapped(held.Start + zero + dt, held.Duration, _picked) - zero, by = start - held.Start;
                 by = Math.Max(by, -loads.Where(l => _picked.Contains(l.Id)).Min(l => l.Start));
                 Over(p);
                 string? target = _overObject ?? (_inside ? RowAt(p.Y)?.Object.Id : null);
@@ -626,11 +666,11 @@ namespace RobotWin.Studio.World
             switch (_grab)
             {
                 case Grab.Start:
-                    c.Start = Round(Math.Max(0, Math.Min(end - 0.001, Snapped(held.Start + dt, null, _picked))));
+                    c.Start = Round(Math.Max(0, Math.Min(end - 0.001, Snapped(held.Start + zero + dt, null, _picked) - zero)));
                     c.Duration = Round(end - c.Start);
                     break;
                 case Grab.End:
-                    c.Duration = Round(Math.Max(0.001, Snapped(end + dt, null, _picked) - held.Start));
+                    c.Duration = Round(Math.Max(0.001, Snapped(end + zero + dt, null, _picked) - zero - held.Start));
                     if (c.Repeat > 1) c.Every = Math.Max(c.Every, c.Duration);
                     break;
                 case Grab.Rise:
@@ -740,8 +780,8 @@ namespace RobotWin.Studio.World
             foreach (var l in World?.Loads ?? new List<TimedLoad>())
             {
                 if (but?.Contains(l.Id) == true) continue;
-                marks.Add(l.Start);
-                marks.Add(l.Start + l.Duration);
+                marks.Add(Zero(l) + l.Start);
+                marks.Add(Zero(l) + l.Start + l.Duration);
             }
 
             double best = 7 * per, found = double.NaN;
@@ -821,7 +861,7 @@ namespace RobotWin.Studio.World
             var of = PickedLoads();
             if (of.Count == 0) return;
             double first = of.Min(l => l.Start), last = of.Max(l => Math.Max(l.End, l.Start + 0.1));
-            Put(of, last - first, null);
+            Put(of, last - first, null, false);
         }
 
         private void Copy()
@@ -834,10 +874,10 @@ namespace RobotWin.Studio.World
         private void Paste(double at, string? objectId)
         {
             if (Clipboard.Count == 0) return;
-            Put(Clipboard, at - Clipboard.Min(l => l.Start), objectId);
+            Put(Clipboard, at - Clipboard.Min(l => l.Start), objectId, true);
         }
 
-        private void Put(List<TimedLoad> of, double by, string? objectId)
+        private void Put(List<TimedLoad> of, double by, string? objectId, bool toMoment)
         {
             if (World == null) return;
             var made = new List<string>();
@@ -849,7 +889,7 @@ namespace RobotWin.Studio.World
                     if (objectId != null) l.Target = objectId;
                     if (w.Find(l.Target) == null) continue;
                     l.Id = w.NextId("L");
-                    l.Start = Round(Math.Max(0, l.Start + by));
+                    if (l.When == null || !toMoment) l.Start = Round(Math.Max(0, l.Start + by));   // (a delay after an event is not a moment of the run)
                     (w.Loads ??= new List<TimedLoad>()).Add(l);
                     made.Add(l.Id);
                 }
@@ -861,9 +901,9 @@ namespace RobotWin.Studio.World
         }
 
         /// <summary>The picked clips (none picked: every clip there) cut in two at a time.</summary>
-        public void Split(double at)
+        public void Split(double moment)
         {
-            bool Crossed(TimedLoad l) => !l.AtOnce && l.Times == 1 && at > l.Start + 1e-6 && at < l.Start + l.Duration - 1e-6;
+            bool Crossed(TimedLoad l) => !l.AtOnce && l.Times == 1 && moment - Zero(l) > l.Start + 1e-6 && moment - Zero(l) < l.Start + l.Duration - 1e-6;
             var ids = new HashSet<string>((World?.Loads ?? new List<TimedLoad>()).Where(l => Crossed(l) && (_picked.Count == 0 || _picked.Contains(l.Id))).Select(l => l.Id));
             if (ids.Count == 0) return;
             Edit?.Invoke("Klip bölündü", w =>
@@ -871,6 +911,7 @@ namespace RobotWin.Studio.World
                 foreach (var l in w.Loads!.Where(l => ids.Contains(l.Id)).ToList())
                 {
                     var late = l.Clone();
+                    double at = moment - Zero(l);
                     late.Id = w.NextId("L");
                     late.Start = Round(at);
                     late.Duration = Round(l.Start + l.Duration - at);
@@ -1026,7 +1067,7 @@ namespace RobotWin.Studio.World
                 else
                     foreach (var o in World.Objects.Where(o => !o.IsStatic && o.Kind != WorldObjectKind.Empty).Take(60))
                     {
-                        var sub = new MenuItem { Header = Lang.Name(o.Name) };
+                        var sub = new MenuItem { Header = T(o.Name) };
                         Lang.SetKeep(sub, true);
                         Kinds(sub, o.Id);
                         m.Items.Add(sub);
@@ -1047,6 +1088,21 @@ namespace RobotWin.Studio.World
             (TimedLoadShape.Constant, "Sabit"), (TimedLoadShape.HalfSine, "Yarım sinüs"), (TimedLoadShape.Sine, "Sinüs"), (TimedLoadShape.Square, "Kare"), (TimedLoadShape.Triangle, "Üçgen")
         };
 
+        /// <summary>[yuk-tetik] What a clip can wait for, as the panel lists it.</summary>
+        public static readonly (LoadEvent Event, string Name)[] Events =
+        {
+            (LoadEvent.Contact, "Değince"), (LoadEvent.Enter, "Bölgeye girince"), (LoadEvent.Exit, "Bölgeden çıkınca"), (LoadEvent.Above, "Pin gerilimi aşınca"),
+            (LoadEvent.Below, "Pin gerilimi altına inince"), (LoadEvent.Break, "Kırılınca")
+        };
+
+        /// <summary>What a clip waits for, in a word or two on it.</summary>
+        public static string EventText(LoadTrigger when) => when.Event switch
+        {
+            LoadEvent.Above => "> " + when.Level.ToString("0.###", CultureInfo.CurrentCulture) + " V",
+            LoadEvent.Below => "< " + when.Level.ToString("0.###", CultureInfo.CurrentCulture) + " V",
+            var e => T(Events.First(x => x.Event == e).Name)
+        };
+
         /// <summary>The clip's size typed over it: its vector keeps its way.</summary>
         private void TypeValue(TimedLoad load)
         {
@@ -1054,7 +1110,7 @@ namespace RobotWin.Studio.World
                 for (int k = 0; k < row.Lanes.Count; k++)
                 {
                     if (!row.Lanes[k].Contains(load)) continue;
-                    var r = ClipRect(row, k, load);
+                    var r = ClipRect(row, k, Shown(load));
                     var box = new TextBox { Width = 92, Height = LaneHeight - 4, Text = load.Vector.Length.ToString("0.####", CultureInfo.CurrentCulture), HorizontalContentAlignment = HorizontalAlignment.Right };
                     Canvas.SetLeft(box, Math.Max(HeaderWidth + 2, Math.Min(_plot.ActualWidth - 96, r.Left)));
                     Canvas.SetTop(box, r.Top - 1);
@@ -1112,7 +1168,7 @@ namespace RobotWin.Studio.World
                     for (int k = 0; k < row.Lanes.Count; k++)
                         foreach (var l in row.Lanes[k].Where(l => l.Id == id))
                         {
-                            var r = ClipRect(row, k, l);
+                            var r = ClipRect(row, k, Shown(l));
                             return new Point(r.Left + along * r.Width, r.Top + down * r.Height);
                         }
 
@@ -1182,6 +1238,22 @@ namespace RobotWin.Studio.World
             var from = At(id, 0.5);
             Drag(from, from + new Vector((mark.Start - L(id).Start) * second + 4, 0), ModifierKeys.None);
             yield return ("yapıştı", Math.Abs(L(id).Start - mark.Start) < 1e-9 || Math.Abs(L(id).Start + L(id).Duration - mark.Start) < 1e-9, N(L(id).Start) + " / " + N(mark.Start));
+            // one that waits: at the run's start until its event, then from where that was
+            var asks = HappenedAt;
+            double before = At(id, 0).X, delay = L(id).Start;
+            L(id).When = new LoadTrigger { Event = LoadEvent.Contact };
+            HappenedAt = _ => null;
+            Now = 0.5;
+            yield return ("olayı bekleyen klip yerinde", Math.Abs(At(id, 0).X - before) < 0.5, N(At(id, 0).X - before));
+            HappenedAt = _ => 0.75;
+            Now = 1;
+            yield return ("olay olunca klip ona gitti", Math.Abs(At(id, 0).X - before - 0.75 * second) < 1, N(At(id, 0).X - before));
+            from = At(id, 0.5);
+            Drag(from, from + new Vector(0.25 * second, 0));
+            yield return ("olaydan sonraki gecikmesi değişti", Near(L(id).Start, delay + 0.25), N(L(id).Start));
+            Now = double.NaN;
+            yield return ("koşu durunca başa döndü", Math.Abs(At(id, 0).X - X(L(id).Start)) < 0.5, N(At(id, 0).X));
+            HappenedAt = asks;
             double span = _span;
             _checking = false;
             yield return ("ölçek değişmedi", span == _span, N(_span));
@@ -1265,7 +1337,7 @@ namespace RobotWin.Studio.World
                     dc.DrawRectangle(_t.Res("B.Surface"), null, new Rect(0, y, HeaderWidth, row.Height));
                     bool off = row.Lanes.Count > 0 && row.Lanes.SelectMany(x => x).All(x => x.Off), chosen = _t.SceneObject?.Invoke() == row.Object.Id;
                     if (chosen) dc.DrawRectangle(_t.Res("B.Primary"), null, new Rect(0, y, 2, row.Height));
-                    var name = F(Lang.Name(row.Object.Name), off ? _t.Res("B.TextMuted") : text, 12, HeaderWidth - 40);
+                    var name = F(T(row.Object.Name), off ? _t.Res("B.TextMuted") : text, 12, HeaderWidth - 40);
                     dc.DrawText(name, new Point(10, y + (LaneHeight - name.Height) / 2));
                     if (row.Lanes.Count > 0) DrawIcon(dc, off ? "I.EyeOff" : "I.Eye", new Point(HeaderWidth - 22, y + (LaneHeight - 14) / 2), 14, quiet);
                     dc.DrawLine(thin, new Point(0, y + row.Height - 0.5), new Point(w, y + row.Height - 0.5));
@@ -1359,7 +1431,9 @@ namespace RobotWin.Studio.World
                         dc.DrawGeometry(colour, null, shape);
                         dc.Pop();
                         dc.Pop();
-                        dc.DrawRoundedRectangle(null, new Pen(bad ? _t.Res("B.Danger") : picked ? _t.Res("B.Text") : colour, picked ? 1.6 : 1), new Rect(r.X + 0.5, r.Y + 0.5, Math.Max(1, r.Width - 1), r.Height - 1), 3, 3);
+                        var edge = new Pen(bad ? _t.Res("B.Danger") : picked ? _t.Res("B.Text") : colour, picked ? 1.6 : 1);
+                        if (l.When != null && !_t._happened.ContainsKey(l.Id)) edge.DashStyle = new DashStyle(new[] { 3.0, 2.0 }, 0);   // [yuk-tetik] it waits
+                        dc.DrawRoundedRectangle(null, edge, new Rect(r.X + 0.5, r.Y + 0.5, Math.Max(1, r.Width - 1), r.Height - 1), 3, 3);
                     }
 
                     if (i > 0) dc.Pop();
@@ -1368,8 +1442,16 @@ namespace RobotWin.Studio.World
 
                 if (first.Left > right || first.Right < HeaderWidth - 200) return;
                 string label = string.IsNullOrEmpty(l.Name) ? ValueText(l) : l.Name + " · " + ValueText(l);
+                if (l.When is { } when) label = EventText(when) + " · " + label;   // [yuk-tetik]
                 dc.PushClip(new RectangleGeometry(new Rect(HeaderWidth, first.Top, Math.Max(0, right - HeaderWidth), first.Height)));
                 double at = l.AtOnce ? _t.X(l.Start) + MinClip + 3 : Math.Max(first.Left, HeaderWidth) + 6, most = l.AtOnce ? Room(row, lane, l, at) : first.Right - at - 4;
+                if (l.When != null && most > 18)
+                {
+                    DrawIcon(dc, "I.Bell", new Point(at, first.Top + (first.Height - 12) / 2), 12, _t.Res(l.Off ? "B.TextMuted" : "B.Text"));
+                    at += 16;
+                    most -= 16;
+                }
+
                 if (most > 14)
                 {
                     var t = f(label, _t.Res(l.Off ? "B.TextMuted" : "B.Text"), 11, most);

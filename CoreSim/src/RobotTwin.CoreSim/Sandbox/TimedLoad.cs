@@ -77,7 +77,11 @@ namespace RobotTwin.CoreSim.Sandbox
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public double[]? At { get; set; }
 
-        /// <summary>When it starts (s from the run's start).</summary>
+        /// <summary>[yuk-tetik] What it waits for; null: it goes by the run's clock.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public LoadTrigger? When { get; set; }
+
+        /// <summary>When it starts (s from the run's start, or from what it waits for).</summary>
         public double Start { get; set; }
 
         /// <summary>How long it lasts (s); 0: at once (a blow, a speed given).</summary>
@@ -156,7 +160,7 @@ namespace RobotTwin.CoreSim.Sandbox
         [JsonIgnore]
         public int Times => Repeat > 1 && Every > 0 ? Repeat : 1;
 
-        /// <summary>When its last one is over (s).</summary>
+        /// <summary>When its last one is over (s; counted as <see cref="Start"/> is).</summary>
         [JsonIgnore]
         public double End => Start + (Times - 1) * Every + Math.Max(0, Duration);
 
@@ -181,6 +185,7 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             var c = (TimedLoad)MemberwiseClone();
             c.At = At == null ? null : (double[])At.Clone();
+            c.When = When?.Clone();
             return c;
         }
 
@@ -188,7 +193,8 @@ namespace RobotTwin.CoreSim.Sandbox
         public bool Same(TimedLoad o) =>
             Id == o.Id && Target == o.Target && Kind == o.Kind && X == o.X && Y == o.Y && Z == o.Z && Local == o.Local && Start == o.Start && Duration == o.Duration &&
             Rise == o.Rise && Fall == o.Fall && Shape == o.Shape && Frequency == o.Frequency && Repeat == o.Repeat && Every == o.Every && Limit == o.Limit &&
-            Whole == o.Whole && Off == o.Off && TrackEvery == o.TrackEvery && SameTrack(Track, o.Track) && Nullable.Equals(Point, o.Point);
+            Whole == o.Whole && Off == o.Off && TrackEvery == o.TrackEvery && SameTrack(Track, o.Track) && Nullable.Equals(Point, o.Point) &&
+            LoadTrigger.Same(When, o.When);
 
         private static bool SameTrack(double[]? a, double[]? b) => ReferenceEquals(a, b) || a != null && b != null && a.AsSpan().SequenceEqual(b);
 
@@ -207,6 +213,7 @@ namespace RobotTwin.CoreSim.Sandbox
             if (wave && !(Frequency > 0)) return ("dalganın bir sıklığı olmalı", "its wave needs a frequency");
             if (wave && Frequency > 10_000) return ("sıklığı 10 kHz'in üstünde", "its frequency is above 10 kHz");
             if (Limit is <= 0) return ("sınırı 0'dan büyük olmalı", "its limit must be above 0");
+            if (When?.Problem() is { } waits) return waits;
             if (Track != null)
             {
                 if (Kind != TimedLoadKind.Force) return ("kayıtlı itiş yalnız kuvvet olur", "a recorded push is a force");

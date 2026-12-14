@@ -1163,6 +1163,23 @@ The **Timeline** tab of the bottom panel puts forces, torques, impulses, speeds 
 | F · Home | Fit everything · back to the start |
 | Ctrl+wheel · Shift+wheel · middle button | Zoom · scroll · pan |
 
+### A clip started by an event
+
+A clip can start on something that happens in the world instead of the clock. Pick the clip and choose **Starts** in **Properties**:
+
+| Starts | When |
+| --- | --- |
+| **On contact** | The chosen part touches another part, the ground or anything; with **Force at least**, once the contact carries that force |
+| **On entering a zone**, **On leaving a zone** | The chosen part, or any, comes into a trigger zone or leaves it |
+| **When a pin rises past**, **falls below** | A circuit part's pin goes past the voltage typed: a sensor's output, a board's pin |
+| **On breaking** | The chosen part breaks |
+
+![A clip that waits for an event, dashed on the timeline, and the contact that starts it in Properties: which part, what it touches, the least force](../../images/en/world-load-event.png)
+
+- **Delay:** the clip's start is counted from the event. A clip that waits stands dashed at the timeline's beginning and goes to its event's moment once it happens.
+- **Every time:** off, only the first event starts it. On, it waits for the next one when it is over; parts that touch have to be 10 ms apart before they count as touching anew.
+- What holds already when the run starts (the contact of a box lying on the ground) starts it at once.
+
 ### Pulling a part of the running world
 
 While the world runs, press on a part with the left button and drag: the point you pressed follows the cursor and the part hangs from it. The force stands at the end of the line between the point and the cursor.

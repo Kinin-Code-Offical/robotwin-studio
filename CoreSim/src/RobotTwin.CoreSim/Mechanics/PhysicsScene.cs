@@ -703,7 +703,14 @@ namespace RobotTwin.CoreSim.Mechanics
             return copy;
         }
 
-        internal void Report(PhysicsEvent e) => _events.Add(e);
+        internal void Report(PhysicsEvent e)
+        {
+            _events.Add(e);
+            Reported?.Invoke(e);
+        }
+
+        /// <summary>[yuk-tetik] Told each event as it happens, whoever takes the list afterwards.</summary>
+        internal Action<PhysicsEvent>? Reported { get; set; }
 
         /// <summary>Extra body pairs that never collide (parts of one assembly modelled with approximate shapes).</summary>
         public List<(SceneBody A, SceneBody B)> NoCollide { get; } = new List<(SceneBody A, SceneBody B)>();

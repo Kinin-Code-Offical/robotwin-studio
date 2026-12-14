@@ -80,6 +80,26 @@ altmış kez atladığından nokta hedefin kendisini değil, 0,03 s gecikmeli iz
 Ölçütler: asılı kutuda kuvvetin ortalaması ağırlığıdır (%0,1), tutma sınırını aşmaz, sabit parça tutulmaz, kayıttan verilen çekiş
 kutuyu aynı hızla fırlatır (%0,1), iki katı değer iki katı hız verir.
 
+## Olayla başlayan yükler
+
+Bir yük saat yerine bir olayı bekleyebilir (`Sandbox/LoadTrigger.cs`, yükte `When`; arama `Sandbox/WorldPhysics.LoadEvents.cs`). Yükün bütün
+zamanları olaydan sayılır; `Start` gecikmedir.
+
+| Olay | Neye bakılır |
+| --- | --- |
+| temas | son adımın bütün temasları, adım boyunca ortalama kuvvetle; bir adımdan kısa dokunuş da sayılır |
+| bölgeye giriş, çıkış | tetik bölgelerinin içindekiler |
+| pin gerilimi aşma, altına inme | devrenin gerilimleri; yalnız geçiş anı sayılır |
+| kırılma | kırılan parça ya da eklem |
+
+* Yük, olaydan sonraki adımda başlar; pin olayında, pinin eşiği geçtiği adımda (devre cisimlerden önce çözülür).
+* Olay her adımda aranır, yük etkinken de; böylece süren bir temas yük bitince yeni sayılmaz. Temas, 10 ms ayrılıktan sonra yeniden temastır.
+* İlk bakışta zaten olan (zeminde duran kutu) olmuş sayılır.
+* Çalışırken değiştirilen yük, beklediği değişmedikçe olmuş olayını korur. Kopyalanan parçaların yükleri kopyaları bekler.
+
+Ölçütler: 0,5 m'den düşen kutunun yere değişi √(2h/g) ile üç adım içinde; 15 N eşiği, ağırlık ve itmenin toplamı 15 N olunca; 2 m/s ile
+zıplatılan kutunun iki dokunuşu arası 2v/g; sinüs kaynağında 2,5 V geçişi, gerilimin kendisinin geçtiği adımda; kırılmanın adımı.
+
 ## Sonraki aşama
 
-Olayla tetiklenen yükler (temas, pin, sensör), tablo ve ifade biçimleri, ortam izleri (rüzgâr, yerçekimi), eklem yükleri.
+Tablo ve ifade biçimleri, ortam izleri (rüzgâr, yerçekimi), eklem yükleri.

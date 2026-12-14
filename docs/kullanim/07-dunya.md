@@ -1158,6 +1158,23 @@ Alt paneldeki **Zaman çizelgesi** sekmesi parçalara zamanında kuvvet, tork, d
 | F · Home | Hepsini sığdır · başa dön |
 | Ctrl+tekerlek · Shift+tekerlek · orta tuş | Yakınlaştır · kaydır · sürükleyerek kaydır |
 
+### Olayla başlayan klip
+
+Klip saate göre değil, dünyada olan bir şeyle de başlayabilir. Klibi seçip **Özellikler**'de **Başlatan**'ı seçin:
+
+| Başlatan | Ne zaman |
+| --- | --- |
+| **Değince** | Seçilen parça başka bir parçaya, zemine ya da herhangi bir şeye değince; **En az kuvvet** verilirse temas o kuvveti bulunca |
+| **Bölgeye girince**, **Bölgeden çıkınca** | Seçilen parça ya da herhangi biri bir tetik bölgesine girince, ondan çıkınca |
+| **Pin gerilimi aşınca**, **altına inince** | Bir devre parçasının pini yazılan gerilimi geçince: bir sensörün çıkışı, bir kartın pini |
+| **Kırılınca** | Seçilen parça kırılınca |
+
+![Zaman çizelgesinde bir olayı bekleyen klip kesik çizgiyle, Özellikler'de onu başlatan temas: hangi parça, neye değince, en az hangi kuvvetle](../images/world-load-event.png)
+
+- **Gecikme:** klibin başlangıcı olaydan sayılır. Bekleyen klip çizelgenin başında kesik çizgiyle durur; olay olunca olduğu ana geçer.
+- **Her seferinde:** kapalıyken yalnız ilk olay başlatır. Açıkken klip bitince yeni olayı bekler; birbirine değen parçalar yeniden değmiş sayılmak için 10 ms ayrı kalmalıdır.
+- Çalıştırınca zaten olmuş olan (zeminde duran kutunun teması) hemen başlatır.
+
 ### Çalışan dünyada parçayı çekmek
 
 Dünya çalışırken bir parçaya sol tuşla basıp sürükleyin: bastığınız nokta imlecin peşinden gelir, parça o noktadan asılı kalır. Kuvvet bastığınız noktayla imleç arasındaki çizginin ucunda yazar.
