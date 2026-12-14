@@ -321,7 +321,7 @@ Denklemler ve doğrulama: [Sıvılar](../fizik/07-sivilar.md).
 
 **Buhar.** Sıvı görünür buhar verecek kadar sıcaksa üstündeki hava çözülür: buharı taşıyan hava ısındığı için yükselir, kapağın altından açık kenara akar, çevreden hava alarak genişler, soğur ve taşıyabileceğinden fazla buharı görünür sise döner. Sis seyreldikçe yeniden buharlaşır. Kaynarken buhar yüzeyin hemen üstünde saydamdır, birkaç santimetre yukarıda beyazlaşır. Daha soğuk sıvının buharı doymuş hava parselleri olarak ayrılır: etil alkolünkü havadan ağır olduğu için bardaktan taşıp aşağıda kalır. Sahne buharı ışığın içinden geçtiği bir hacim olarak çizer; güneş, parçaların gölgesi ve buharın kendi gölgesi üstüne düşer, önündeki parça onu kapatır. Çiy noktasının altındaki bir parçaya değen buhar orada yoğuşur, gizli ısısıyla parçayı ısıtır; parçadaki damlalar görünür, eğik bir yüzeyde aşağı akar ve damla damla sıvıya geri düşer. Odanın nemi de (**Ortam → Hava → Bağıl nem**) çiy noktasının altındaki parçalarda çiy olarak toplanır: soğuk bir kutu terler. **Kaplamalar → Buhar yoğunluğu** görünmeyen buharı türüne göre renkli gösterir (açıklaması sahnenin sol üstünde); render penceresinde de aynı kutu vardır. Denemek için: **Buhar: kaynayan su ve soğuk kapak** şablonu. Fizik ayrıntıları: [Sıvılar](../fizik/07-sivilar.md).
 
-![Buhar şablonu: kızgın taşın kaynattığı sudan yükselen buhar soğuk kapağın altında sise dönüyor](../images/world-vapour.png)
+![Buhar şablonu: kızgın taşın kaynattığı suyun buharı kapağın kenarlarından çıkıyor, sise dönerek yükseliyor](../images/world-vapour.png)
 
 ![Buhar yoğunluğu kaplaması: görünmeyen su buharı, sol üstte en yoğun yerin değeriyle](../images/world-vapour-density.png)
 

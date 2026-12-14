@@ -321,7 +321,7 @@ Equations and validation: [Liquids](../physics/07-liquids.md).
 
 **Steam.** Where a liquid is hot enough for its steam to show, the air over it is solved: warmed, it rises with the vapour it carries, flows from under a lid to its open edge, widens and cools as it takes in room air, and the vapour it can no longer hold becomes visible mist. Thinned further, the mist evaporates again. Over boiling water the steam is clear right at the surface and turns white a few centimetres up. A cooler liquid's vapour leaves as parcels of saturated air: ethanol's is heavier than air, so it spills over the glass and stays low. The scene draws steam as a volume that light goes through: the sun, the parts' shadows and the steam's own fall on it, and a part in front hides it. Vapour touching a part below its dew point condenses there, warms the part with its latent heat; its drops show on the part, run down a slope and drip back into the liquid. The room's own moisture (**Environment → Air → Relative humidity**) gathers as dew on parts below its dew point too: a cold can sweats. **Overlays → Vapour density** shows the invisible vapour coloured by species (its legend at the scene's top left); the render window has the same box. To try it: the **Steam: boiling water and a cold lid** template. The physics: [Liquids](../physics/07-liquids.md).
 
-![The steam template: steam rising from water boiled by a hot stone turns to mist under the cold lid](../../images/en/world-vapour.png)
+![The steam template: steam from water boiled by a hot stone comes out round the lid and rises, turning to mist](../../images/en/world-vapour.png)
 
 ![The vapour density overlay: the invisible water vapour, with the densest value at the top left](../../images/en/world-vapour-density.png)
 
