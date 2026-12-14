@@ -2230,8 +2230,8 @@ namespace RobotTwin.CoreSim.Mechanics
             if (_warm.TryGetValue(c.Key, out var ws))
             {
                 c.Pn = ws.Pn;
-                c.Pt1 = ws.Pt.Dot(c.T1);
-                c.Pt2 = ws.Pt.Dot(c.T2);
+                c.Pt1 = c.Mu > 0 ? ws.Pt.Dot(c.T1) : 0;   // (friction switched off since: none is left)
+                c.Pt2 = c.Mu > 0 ? ws.Pt.Dot(c.T2) : 0;
                 c.Pr1 = c.Rolling ? ws.Pr.Dot(c.T1) : 0;
                 c.Pr2 = c.Rolling ? ws.Pr.Dot(c.T2) : 0;
                 c.Ps = c.SpinR > 0 ? ws.Ps : 0; // [phys]
@@ -2508,6 +2508,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 int run = PatchesTogether ? PatchRun(i, _contactCount, null) : 1;
                 if (run >= 2 && PatchRestitution(i, run))
                 {
+                    for (int q = i; q < i + run; q++) KeepInCone(ref _contacts[q]);
                     i += run - 1;
                     continue;
                 }
@@ -2521,7 +2522,15 @@ namespace RobotTwin.CoreSim.Mechanics
                 lambda = pn - c.Pn;
                 c.Pn = pn;
                 if (lambda != 0) ApplyImpulse(c.SA, c.SB, c.RA, c.RB, c.N * lambda);
+                KeepInCone(ref c);
             }
+        }
+
+        /// <summary>A point the bounce has taken load from (another corner threw it up faster than its own bounce) rubs by what is left.</summary>
+        private void KeepInCone(ref Contact c)
+        {
+            double most = c.Mu * (c.TreadCount > 0 ? TreadLoad(in c) : c.Pn);
+            if (c.Pt1 * c.Pt1 + c.Pt2 * c.Pt2 > most * most * (1 + 1e-9)) ConeFriction(ref c);
         }
 
         /// <summary>

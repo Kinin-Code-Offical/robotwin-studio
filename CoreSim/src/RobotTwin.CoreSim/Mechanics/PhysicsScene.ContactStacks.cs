@@ -13,10 +13,12 @@ namespace RobotTwin.CoreSim.Mechanics
     /// rate (its bias, without its softness): softness given back row by row (ms, isc) left an impulse a few per cent of the
     /// load's on the light block, which threw it. A stack is the flat patches and single points around a body whose heaviest
     /// moving neighbour across them is <see cref="StackRatio"/> times its mass or more, joined through such bodies, up to
-    /// <see cref="MaxStack"/> points. The points that would have to pull let go a unit (a patch, a point) at a time, the
-    /// hardest pulling first (the active set). Where a point's friction would leave its cone (the stack slides) the normals
-    /// are solved together and the friction point by point; where the system cannot be read or would move a point ten times
-    /// faster than any row asks, the normals too, rigidly, as before.
+    /// <see cref="MaxStack"/> points. The points that would have to pull let go one at a time, the hardest pulling first (the
+    /// active set). A point whose friction would leave its cone slides: its friction is held at the
+    /// cone's edge against its slip and the rest solved again (<see cref="StackSystem"/>); solved point by point there, a light
+    /// plate could not hand the floor's friction on, and a load 35 times its mass slid on and left it. Where that does not
+    /// settle the normals are solved together and the friction point by point; where the system cannot be read or would move a
+    /// point ten times faster than any row asks, the normals too, rigidly, as before.
     /// </summary>
     public sealed partial class PhysicsScene
     {
@@ -58,6 +60,12 @@ namespace RobotTwin.CoreSim.Mechanics
 
             /// <summary>The substep's K and its eigenvectors, normals and friction (3N rows), and the normals' alone (N rows).</summary>
             public readonly PatchCache Full = new PatchCache(3 * MaxStack), Normals = new PatchCache(3 * MaxStack);
+
+            /// <summary>The points whose friction is at its cone's edge in the system being solved.</summary>
+            public readonly bool[] Slides = new bool[MaxStack];
+
+            /// <summary>How often a point let go has been taken back in the system being solved.</summary>
+            public readonly int[] Back = new int[MaxStack];
 
             /// <summary>Its points a pass has still to visit since it solved the stack (0: solve it at the next one).</summary>
             public int Left;
@@ -164,7 +172,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 for (int e = 0; e < 2; e++)
                 {
                     int x = e == 0 ? _unitA[u] : _unitB[u];
-                    if (!Moves(x) || _heaviest[x] * _state[x].InvMass < StackRatio) continue;
+                    if (!Moves(x) || _heaviest[x] * _state[x].InvMass < StackRatio * (1 - 1e-9)) continue;
                     if (_firstUnit[x] < 0) _firstUnit[x] = u;
                     else
                     {
@@ -198,6 +206,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (_stackCount == _stackPool.Length) Array.Resize(ref _stackPool, Math.Max(4, 2 * _stackPool.Length));
                     var fresh = _stackPool[_stackCount] ??= new ContactStack();
                     fresh.N = fresh.Units = fresh.BodyCount = fresh.Left = 0;
+                    Array.Clear(fresh.Slides, 0, MaxStack);
                     fresh.Full.Ready = fresh.Full.Ok = fresh.Normals.Ready = fresh.Normals.Ok = false;
                     _rootStack[r] = _stackCount++;
                 }
@@ -306,6 +315,106 @@ namespace RobotTwin.CoreSim.Mechanics
             return (r - n) % 2 == 0 ? c.T1 : c.T2;
         }
 
+        /// <summary>Most times a stack is solved again for the points found to slide, or to turn the way they slide.</summary>
+        private const int MostSlideRounds = 12;
+
+        /// <summary>
+        /// Whether each point's friction is as it should be: inside its cone where it holds, at the cone's edge against its slip
+        /// where it slides. If not, what is most out of place is set right (its rows held at that impulse) for the stack to be
+        /// solved again: first the one face whose whole friction is furthest past what its load allows slides, then single corners
+        /// past theirs (they share a face's friction no better than they must), and a face pushed the way its friction points holds
+        /// again. All that were past it at once let a load slide on the plate it lay on, because the floor under the plate slid.
+        /// </summary>
+        private bool ConesHold(ContactStack st, PatchWork w, int rows, int round)
+        {
+            int n = st.N, s = w.S, worst = -1;
+            double past = 1 + 1e-6;
+            bool hold = true;
+            for (int u = 0; u < st.Units; u++)
+            {
+                int from = st.UnitStart[u], to = from + st.UnitLength[u], slide = 0;
+                double bears = 0, along = 0, size = 0;
+                var rub = Vec3.Zero;
+                for (int q = from; q < to; q++)
+                {
+                    ref var c = ref _contacts[st.Contacts[q]];
+                    double most = c.Mu * Math.Max(0, w.Next[q]), t1 = w.Next[n + 2 * q], t2 = w.Next[n + 2 * q + 1];
+                    bears += most;
+                    rub += c.T1 * t1 + c.T2 * t2;
+                    if (!st.Slides[q]) continue;
+                    slide++;
+                    var (v1, v2) = StackSlip(w, rows, n + 2 * q);
+                    double v = Math.Sqrt(v1 * v1 + v2 * v2), f = Math.Sqrt(t1 * t1 + t2 * t2);
+                    along += v1 * t1 + v2 * t2;
+                    size += v * f;
+                    double w1 = t1, w2 = t2;
+                    if (f > 0 && v > 1e-9)
+                    {
+                        // halfway to the way it slips: taken at its word each time, two faces answered each other, further each time
+                        (w1, w2) = (t1 / f - v1 / v, t2 / f - v2 / v);
+                        double l = Math.Sqrt(w1 * w1 + w2 * w2);
+                        (w1, w2) = l > 1e-3 ? (w1 / l * most, w2 / l * most) : (t1 / f * most, t2 / f * most);
+                    }
+                    else if (f > 0) (w1, w2) = (t1 / f * most, t2 / f * most);
+                    else if (v > 1e-9) (w1, w2) = (-v1 / v * most, -v2 / v * most);
+                    (w.Fix[n + 2 * q], w.Fix[n + 2 * q + 1]) = (w1, w2);
+                    if (Math.Abs(w1 - t1) + Math.Abs(w2 - t2) > 1e-3 * most + 1e-18) hold = false;
+                }
+
+                if (slide == to - from && along > 1e-6 * size && round < MostSlideRounds / 2)
+                {
+                    for (int q = from; q < to; q++) st.Slides[q] = false;
+                    hold = false;
+                }
+                else if (slide < to - from && rub.Length > past * bears + 1e-15)
+                {
+                    past = bears > 0 ? rub.Length / bears : double.MaxValue;
+                    worst = u;
+                }
+            }
+
+            if (worst >= 0)
+            {
+                for (int q = st.UnitStart[worst]; q < st.UnitStart[worst] + st.UnitLength[worst]; q++) Slide(st, w, q);
+                return false;
+            }
+
+            for (int q = 0; q < n; q++)
+            {
+                if (st.Slides[q]) continue;
+                double most = _contacts[st.Contacts[q]].Mu * Math.Max(0, w.Next[q]), t1 = w.Next[n + 2 * q], t2 = w.Next[n + 2 * q + 1];
+                if (t1 * t1 + t2 * t2 <= most * most * (1 + 1e-9) + 1e-30) continue;
+                Slide(st, w, q);
+                hold = false;
+            }
+
+            return hold;
+        }
+
+        /// <summary>Holds a point's friction at its cone's edge, the way the solve asked for it.</summary>
+        private void Slide(ContactStack st, PatchWork w, int q)
+        {
+            int r1 = st.N + 2 * q, r2 = r1 + 1;
+            double most = _contacts[st.Contacts[q]].Mu * Math.Max(0, w.Next[q]), t = Math.Sqrt(w.Next[r1] * w.Next[r1] + w.Next[r2] * w.Next[r2]);
+            st.Slides[q] = true;
+            (w.Fix[r1], w.Fix[r2]) = t > 0 ? (w.Next[r1] / t * most, w.Next[r2] / t * most) : (0, 0);
+        }
+
+        /// <summary>How a point slips along its two tangents (rows <paramref name="r"/> and the next) with the impulses in <c>Next</c>.</summary>
+        private static (double V1, double V2) StackSlip(PatchWork w, int rows, int r)
+        {
+            double v1 = -w.Rhs[r], v2 = -w.Rhs[r + 1];
+            for (int j = 0; j < rows; j++)
+            {
+                double d = w.Next[j] - w.Acc[j];
+                if (d == 0) continue;
+                v1 += w.Full[r * w.S + j] * d;
+                v2 += w.Full[(r + 1) * w.S + j] * d;
+            }
+
+            return (v1, v2);
+        }
+
         private bool StackSystem(ContactStack st, bool friction, bool useBias, double biasRate, double invH, bool relax)
         {
             var w = StackWork;
@@ -366,26 +475,24 @@ namespace RobotTwin.CoreSim.Mechanics
                 for (int a = 0; a < m; a++)
                 for (int b = 0; b < m; b++)
                     w.K[a * s + b] = sys.Full[a * s + b];
-                sys.Ok = Decompose(w, m);
-                if (sys.Ok)
-                {
-                    Array.Copy(w.V, sys.V, s * s);
-                    Array.Copy(w.Eig, sys.Eig, s);
-                }
+                sys.Ok = LeastFactor(w.K, sys.V, s, m);
 
                 sys.Ready = true;
             }
 
             Array.Copy(sys.Full, w.Full, s * s);
-            if (!StackActiveSet(st, w, m, sys) || !StackHolds(st, w, m)) return false;
-
-            // a point's friction within its cone, or the stack slides: the normals alone
+            // the points that slid in the last pass slide in this one till it shows otherwise
             if (friction)
                 for (int q = 0; q < n; q++)
-                {
-                    double t1 = w.Next[n + 2 * q], t2 = w.Next[n + 2 * q + 1], most = _contacts[st.Contacts[q]].Mu * w.Next[q];
-                    if (t1 * t1 + t2 * t2 > most * most * (1 + 1e-9) + 1e-30) return false;
-                }
+                    if (st.Slides[q]) (w.Fix[n + 2 * q], w.Fix[n + 2 * q + 1]) = (w.Acc[n + 2 * q], w.Acc[n + 2 * q + 1]);
+            bool settled = false;
+            for (int round = 0; round < MostSlideRounds && !settled; round++)
+            {
+                if (!StackActiveSet(st, w, m, sys)) return false;
+                settled = !friction || ConesHold(st, w, m, round);
+            }
+
+            if (!settled || !StackHolds(st, w, m)) return false;
 
             for (int r = 0; r < m; r++)
             {
@@ -408,34 +515,117 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>
+        /// The factor (lower triangle of <paramref name="a"/>) of K² + δ·I for the least-squares, least-norm solution of K·x = b:
+        /// x = K·(K² + δ)⁻¹·b, which leaves out what K cannot give (four corners hold three directions) as its eigenvectors would,
+        /// at a hundredth of their cost: with them a sliding stack took a step of 40 ms. False when K is not finite.
+        /// </summary>
+        private static bool LeastFactor(double[] k, double[] a, int s, int m)
+        {
+            double most = 0;
+            for (int i = 0; i < m; i++)
+            {
+                double row = 0;
+                for (int j = 0; j < m; j++) row += Math.Abs(k[i * s + j]);
+                most = Math.Max(most, row);
+            }
+
+            if (!(most > 0) || !double.IsFinite(most)) return false;
+            double shift = LeastShift * most * most;
+            for (int i = 0; i < m; i++)
+                for (int j = 0; j <= i; j++)
+                {
+                    double sum = i == j ? shift : 0;
+                    for (int q = 0; q < m; q++) sum += k[i * s + q] * k[j * s + q];
+                    for (int q = 0; q < j; q++) sum -= a[i * s + q] * a[j * s + q];
+                    if (i != j) a[i * s + j] = sum / a[j * s + j];
+                    else if (sum > 0) a[i * s + i] = Math.Sqrt(sum);
+                    else return false;
+                }
+
+            return true;
+        }
+
+        /// <summary>δ as a share of K's largest eigenvalue squared: directions under some 10⁻⁷ of it are left out.</summary>
+        private const double LeastShift = 1e-14;
+
+        /// <summary>x = K·(K² + δ)⁻¹·b, then once more for what is left of b (the weak directions' δ); false when it is not finite.</summary>
+        private static bool LeastSolve(double[] k, double[] a, int s, int m, double[] b, double[] x, double[] y)
+        {
+            for (int i = 0; i < m; i++) x[i] = 0;
+            for (int turn = 0; turn < 2; turn++)
+            {
+                for (int i = 0; i < m; i++)
+                {
+                    double sum = b[i];
+                    if (turn > 0)
+                        for (int j = 0; j < m; j++) sum -= k[i * s + j] * x[j];
+                    y[i] = sum;
+                }
+
+                for (int i = 0; i < m; i++)
+                {
+                    double sum = y[i];
+                    for (int j = 0; j < i; j++) sum -= a[i * s + j] * y[j];
+                    y[i] = sum / a[i * s + i];
+                }
+
+                for (int i = m - 1; i >= 0; i--)
+                {
+                    double sum = y[i];
+                    for (int j = i + 1; j < m; j++) sum -= a[j * s + i] * y[j];
+                    y[i] = sum / a[i * s + i];
+                }
+
+                // (x is read whole above: added to only after)
+                for (int i = 0; i < m; i++)
+                {
+                    double sum = 0;
+                    for (int j = 0; j < m; j++) sum += k[i * s + j] * y[j];
+                    x[i] += sum;
+                    if (!double.IsFinite(x[i])) return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>
         /// The stack's accumulated impulses after this pass (in <c>Next</c>), no normal pulling: solved for all its rows;
-        /// where a normal would pull, the unit (a patch, a point) whose normal pulls hardest lets go, its normals and its
-        /// friction (their impulses to nought, what that changes at the others counted), and the rest are solved again, until
-        /// none pulls. Letting all the pulling points go at once, as a patch does, let a block's floor go with the load above
-        /// it that was still closing its gap.
+        /// where a normal would pull, the point that pulls hardest lets go, its normal and its friction (their impulses to
+        /// nought, what that changes at the others counted), and the rest are solved again, until none pulls and none let go
+        /// closes. Letting all the pulling points go at once, as a patch does, let a block's floor go with the load above it that
+        /// was still closing its gap; a whole face at a time, a load sliding on a plate fell into it.
         /// </summary>
         private static bool StackActiveSet(ContactStack st, PatchWork w, int rows, PatchCache sys)
         {
             int s = w.S, n = st.N;
-            for (int r = 0; r < rows; r++) w.On[r] = true;
-            for (int round = 0; round <= st.Units; round++)
+            for (int r = 0; r < rows; r++)
+            {
+                w.On[r] = r < n || rows == n || !st.Slides[(r - n) / 2];
+                if (w.On[r]) w.Fix[r] = 0;
+            }
+
+            Array.Clear(st.Back, 0, n);
+            for (int round = 0; round <= 4 * n; round++)
             {
                 int m = 0;
                 for (int r = 0; r < rows; r++)
                     if (w.On[r]) w.Map[m++] = r;
-                for (int r = 0; r < rows; r++) w.Next[r] = 0;
+                for (int r = 0; r < rows; r++) w.Next[r] = w.On[r] ? 0 : w.Fix[r];
                 if (m == 0) return true;
                 for (int a = 0; a < m; a++)
                 {
                     int ra = w.Map[a];
                     double rhs = w.Rhs[ra];
                     for (int j = 0; j < rows; j++)
-                        if (!w.On[j]) rhs += w.Full[ra * s + j] * w.Acc[j];   // a released unit's impulse undone
+                        if (!w.On[j]) rhs += w.Full[ra * s + j] * (w.Acc[j] - w.Fix[j]);   // a released unit's impulse undone, a sliding point's held
                     w.B[a] = rhs;
                     for (int b = 0; b < m; b++) w.K[a * s + b] = w.Full[ra * s + w.Map[b]];
                 }
 
-                if (m == rows ? !Apply(w, m, w.B, sys.Ok ? sys.V : null, sys.Eig, StackCutoff) : !PseudoSolve(w, m, w.B, StackCutoff)) return false;
+                bool all = m == rows;   // (the whole system's factor is the substep's)
+                if (!(all ? sys.Ok && LeastSolve(w.K, sys.V, s, m, w.B, w.X, w.Eig) : LeastFactor(w.K, w.V, s, m) && LeastSolve(w.K, w.V, s, m, w.B, w.X, w.Eig)) &&
+                    !PseudoSolve(w, m, w.B, StackCutoff)) return false;
                 int worst = -1;
                 double low = 0;
                 for (int a = 0; a < m; a++)
@@ -451,22 +641,38 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
                 }
 
-                if (worst < 0) return true;
-                for (int u = 0; u < st.Units; u++)
-                {
-                    int from = st.UnitStart[u], len = st.UnitLength[u];
-                    if (worst < from || worst >= from + len) continue;
-                    for (int q = from; q < from + len; q++)
-                    {
-                        w.On[q] = false;
-                        if (rows > n) w.On[n + 2 * q] = w.On[n + 2 * q + 1] = false;
-                    }
-
-                    break;
-                }
+                if (worst < 0 && !TakeBack(st, w, rows)) return true;
+                if (worst < 0) continue;
+                w.On[worst] = false;
+                w.Fix[worst] = 0;
+                if (rows <= n) continue;
+                w.On[n + 2 * worst] = w.On[n + 2 * worst + 1] = false;
+                w.Fix[n + 2 * worst] = w.Fix[n + 2 * worst + 1] = 0;
             }
 
             return false;
+        }
+
+        /// <summary>The point let go that closes fastest with these impulses pushes again (each twice at most); whether there was one.</summary>
+        private static bool TakeBack(ContactStack st, PatchWork w, int rows)
+        {
+            int n = st.N, s = w.S, fastest = -1;
+            double most = 1e-9;
+            for (int q = 0; q < n; q++)
+            {
+                if (w.On[q] || st.Back[q] >= 2) continue;
+                double closing = w.Rhs[q];
+                for (int j = 0; j < rows; j++) closing -= w.Full[q * s + j] * (w.Next[j] - w.Acc[j]);
+                if (closing <= most) continue;
+                most = closing;
+                fastest = q;
+            }
+
+            if (fastest < 0) return false;
+            st.Back[fastest]++;
+            w.On[fastest] = true;
+            if (rows > n && !st.Slides[fastest]) w.On[n + 2 * fastest] = w.On[n + 2 * fastest + 1] = true;
+            return true;
         }
 
         /// <summary>
@@ -490,14 +696,14 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     ref var sa = ref _state[c.SA];
                     st.Dv[st.RowA[q]] += p * sa.InvMass;
-                    st.Dw[st.RowA[q]] += sa.InvI * c.RA.Cross(p);
+                    st.Dw[st.RowA[q]] += sa.InvI * (r < st.N ? c.RA : c.RA + c.In).Cross(p);
                 }
 
                 if (st.RowB[q] >= 0)
                 {
                     ref var sb = ref _state[c.SB];
                     st.Dv[st.RowB[q]] -= p * sb.InvMass;
-                    st.Dw[st.RowB[q]] -= sb.InvI * c.RB.Cross(p);
+                    st.Dw[st.RowB[q]] -= sb.InvI * (r < st.N ? c.RB : c.RB + c.In).Cross(p);
                 }
             }
 

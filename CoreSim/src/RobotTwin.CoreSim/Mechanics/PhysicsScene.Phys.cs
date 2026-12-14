@@ -127,7 +127,11 @@ namespace RobotTwin.CoreSim.Mechanics
             if (t.Count > 2) AddContact(a, b, t.P2, t.N2, t.S2, t.F2, t.Props, radius, h);
             for (int i = first; i < nw.Count; i++)
             {
-                nw.Contacts[i].Mu = 0;   // their friction is the patch's
+                // their friction is the patch's: what one carried on its own a substep ago (a cylinder come down on its length from
+                // one end) goes with it. Kept, nothing bounded or took back 0.06 N of it, and a cylinder at rest against a wall
+                // rolled off by itself
+                nw.Contacts[i].Mu = 0;
+                nw.Contacts[i].Pt1 = nw.Contacts[i].Pt2 = nw.Contacts[i].Ps = 0;
                 nw.Contacts[i].SpinR = 0;
             }
 

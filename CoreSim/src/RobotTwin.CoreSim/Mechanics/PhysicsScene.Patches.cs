@@ -41,7 +41,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public readonly double[] K, V, Full;
             public readonly double[] Rhs, X, Eig;
             public readonly double[] Ms, Isc;
-            public readonly double[] Acc, Next, B;
+            public readonly double[] Acc, Next, B, Fix;   // Fix: what a row that is not solved for is held at
             public readonly bool[] On;
             public readonly int[] Map;
 
@@ -59,6 +59,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 Acc = new double[size];
                 Next = new double[size];
                 B = new double[size];
+                Fix = new double[size];
                 On = new bool[size];
                 Map = new int[size];
             }
