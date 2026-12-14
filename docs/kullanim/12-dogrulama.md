@@ -67,6 +67,7 @@ Her özellik üç durumdan birindedir. **Doğrulandı:** sonucu bilinen probleml
 | <!--v:mech.ramp-heat-->30° çelik rampada 0,82 m kayan 1 kg çelik blok (μk 0,57, tan 30° = 0,577), 1,000 → 1,050 m/s: kaybettiği potansiyel enerji eksi hız kazancı / ısı | eşit | 3,9709 / 3,9708 J | −0,0001 J | %0 | ±%2 |
 | <!--v:mech.off-centre-->Merkez dışı vuruş: momentum ve açısal momentum | korunur | 3·10⁻¹⁶ (‖L‖ 0,225) | — | ≈0 | %1 |
 | <!--v:mech.flat-drop-->1 m'den düz bırakılan 10 cm'lik kutu, sekip durana dek 1,5 s (0°, 45°, yan yüzünde): en büyük yan hız / dönme / durduğu yerin kayması (temas yaması tek sistem) | 0 / 0 / 0 | 1,9·10⁻¹³ m/s / 3,8·10⁻¹² rad/s / 4,5·10⁻¹⁴ m (nokta nokta: 0,14 m/s / 0,46 rad/s / 79 mm) | — | — | 10⁻⁹ |
+| <!--v:mech.face-spin-->Ahşabın üstünde 10 rad/s ile dönen çelik blok (μ 0,4975), 60 × 60 / 100 × 20 mm / 60 mm disk: durana dek döndüğü açı (yüze düzgün yayılan basınç, ω²·I / (2·μ·N·r̄)) | 15,34 / 19,53 / 13,21° | 15,34 / 19,53 / 13,21° | — | — | ±%3 |
 | <!--v:mech.dzhanibekov-l-->Serbest kutu ara ekseninde (Dzhanibekov): devrilir, ‖L‖ 6 s'de | korunur | 0 %, yönü 0,00° | — | ≈0 % | ±2 %, 1° |
 | <!--v:mech.dzhanibekov-e-->Aynı kutunun dönme enerjisi, 6 s | korunur | ≈0 % | — | ≈0 % | ±3 % |
 | <!--v:mech.major-axis-->Büyük ekseninde dönen serbest kutu, 120 s: ‖L‖ / enerji | korunur | 0 % / 0 % | — | — | ±0,5 % / ±1 % |

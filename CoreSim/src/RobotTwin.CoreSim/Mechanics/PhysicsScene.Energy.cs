@@ -43,7 +43,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private void MeterSurface(in Contact c)
         {
             var p = c.N * c.Pn + c.T1 * c.Pt1 + c.T2 * c.Pt2;   // on A; −p on B
-            var couple = c.T1 * c.Pr1 + c.T2 * c.Pr2 + c.N * c.Ps;
+            var couple = c.T1 * c.Pr1 + c.T2 * c.Pr2 + c.N * c.Ps + FrictionCouple(in c);
             if (c.B >= 0 && Bodies[c.B].IsStatic)
             {
                 ref var sb = ref _state[c.SB];

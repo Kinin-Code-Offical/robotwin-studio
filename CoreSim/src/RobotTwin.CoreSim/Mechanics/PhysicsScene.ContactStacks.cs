@@ -257,15 +257,18 @@ namespace RobotTwin.CoreSim.Mechanics
             if (a != b) _unitParent[Math.Max(a, b)] = Math.Min(a, b);
         }
 
-        /// <summary>K_ij of two contacts' rows along <paramref name="da"/> and <paramref name="db"/>, through the bodies they share.</summary>
-        private double StackCoupling(ref Contact a, Vec3 da, ref Contact b, Vec3 db)
+        /// <summary>
+        /// K_ij of two contacts' rows along <paramref name="da"/> and <paramref name="db"/>, through the bodies they share; a
+        /// friction row's arms end where its friction acts (<paramref name="ia"/>, <paramref name="ib"/> from its point).
+        /// </summary>
+        private double StackCoupling(ref Contact a, Vec3 da, Vec3 ia, ref Contact b, Vec3 db, Vec3 ib)
         {
             int ab = a.B >= 0 ? a.SB : -1, bb = b.B >= 0 ? b.SB : -1;
             double k = 0;
-            if (a.SA == b.SA) k += Coupling(a.SA, a.RA, da, b.RA, db);
-            if (a.SA == bb) k -= Coupling(a.SA, a.RA, da, b.RB, db);
-            if (ab >= 0 && ab == b.SA) k -= Coupling(ab, a.RB, da, b.RA, db);
-            if (ab >= 0 && ab == bb) k += Coupling(ab, a.RB, da, b.RB, db);
+            if (a.SA == b.SA) k += Coupling(a.SA, a.RA + ia, da, b.RA + ib, db);
+            if (a.SA == bb) k -= Coupling(a.SA, a.RA + ia, da, b.RB + ib, db);
+            if (ab >= 0 && ab == b.SA) k -= Coupling(ab, a.RB + ia, da, b.RA + ib, db);
+            if (ab >= 0 && ab == bb) k += Coupling(ab, a.RB + ia, da, b.RB + ib, db);
             return k;
         }
 
@@ -339,7 +342,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     w.Acc[r] = (r - n) % 2 == 0 ? c.Pt1 : c.Pt2;
                 }
 
-                w.Rhs[r] = -(RelativeVelocity(c).Dot(d) + target);
+                w.Rhs[r] = -((r < n ? RelativeVelocity(c) : FrictionVelocity(in c)).Dot(d) + target);
                 w.Ms[r] = 1;
                 w.Isc[r] = 0;
             }
@@ -353,7 +356,9 @@ namespace RobotTwin.CoreSim.Mechanics
                     for (int b = 0; b <= a; b++)
                     {
                         var db = StackDirection(st, b, out int qb);
-                        double k = StackCoupling(ref _contacts[st.Contacts[qa]], da, ref _contacts[st.Contacts[qb]], db);
+                        ref var ca = ref _contacts[st.Contacts[qa]];
+                        ref var cb = ref _contacts[st.Contacts[qb]];
+                        double k = StackCoupling(ref ca, da, a < n ? Vec3.Zero : ca.In, ref cb, db, b < n ? Vec3.Zero : cb.In);
                         sys.Full[a * s + b] = sys.Full[b * s + a] = k;
                     }
                 }
@@ -394,7 +399,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
                 else if ((r - n) % 2 == 0) c.Pt1 = w.Next[r];
                 else c.Pt2 = w.Next[r];
-                if (lambda != 0) ApplyImpulse(c.SA, c.SB, c.RA, c.RB, d * lambda);
+                if (lambda == 0) continue;
+                if (r < n) ApplyImpulse(c.SA, c.SB, c.RA, c.RB, d * lambda);
+                else ApplyImpulse(c.SA, c.SB, c.RA + c.In, c.RB + c.In, d * lambda);
             }
 
             return true;

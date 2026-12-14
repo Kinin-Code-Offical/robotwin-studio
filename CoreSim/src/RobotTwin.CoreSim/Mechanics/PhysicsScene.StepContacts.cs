@@ -13,7 +13,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private sealed class StepContact
         {
             public int A, B;
-            public Vec3 Point, Normal, Impulse;
+            public Vec3 Point, Normal, Impulse, Couple;
             public double Weight, Along, Across, Slip, Depth;
         }
 
@@ -44,6 +44,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 s.Point += at * w;
                 s.Normal += c.N * w;
                 s.Impulse += p;
+                s.Couple += c.T1 * c.Pr1 + c.T2 * c.Pr2 + c.N * c.Ps + FrictionCouple(in c);
                 s.Weight += w;
                 s.Along += c.Pn;
                 s.Across += Math.Sqrt(c.Pt1 * c.Pt1 + c.Pt2 * c.Pt2);
@@ -63,7 +64,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 if (s.A >= Bodies.Count || s.B >= Bodies.Count) continue;
                 into.Add(new ContactSample(Bodies[s.A], s.B >= 0 ? Bodies[s.B] : null, s.Point / s.Weight, s.Normal.Normalized(), s.Impulse / _pairStep,
-                    s.Along / _pairStep, s.Across / _pairStep, s.Slip / s.Weight, Math.Max(0, s.Depth)));
+                    s.Along / _pairStep, s.Across / _pairStep, s.Slip / s.Weight, Math.Max(0, s.Depth), s.Couple / _pairStep));
             }
         }
     }

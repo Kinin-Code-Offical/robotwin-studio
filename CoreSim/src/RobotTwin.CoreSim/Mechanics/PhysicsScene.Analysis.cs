@@ -6,7 +6,7 @@ namespace RobotTwin.CoreSim.Mechanics
     public readonly struct ContactSample
     {
         public ContactSample(SceneBody a, SceneBody? b, Vec3 point, Vec3 normal, Vec3 forceOnA, double normalForce = double.NaN, double frictionForce = double.NaN,
-            double slipSpeed = double.NaN, double penetration = double.NaN)
+            double slipSpeed = double.NaN, double penetration = double.NaN, Vec3 coupleOnA = default)
         {
             A = a;
             B = b;
@@ -17,10 +17,14 @@ namespace RobotTwin.CoreSim.Mechanics
             FrictionForce = frictionForce;
             SlipSpeed = slipSpeed;
             Penetration = penetration;
+            CoupleOnA = coupleOnA;
         }
 
         /// <summary>[h-temas-kuvvet] The force along the normal (N), the friction across it (N), how fast the surfaces slide past (m/s) and how far they overlap (m).</summary>
         public double NormalForce { get; }
+
+        /// <summary>[yuz-surtunme] The couple about the normal on <see cref="A"/> that the friction over the face and a round body's patch give besides <see cref="ForceOnA"/> at <see cref="Point"/>, and its rolling resistance (N·m).</summary>
+        public Vec3 CoupleOnA { get; }
 
         public double FrictionForce { get; }
 
@@ -82,7 +86,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 var at = _state[c.SA].X + c.RA;   // [weld] RA is from the solver body's centre
                 if (c.SB >= 0 && _state[c.SA].InvMass > 0 && _state[c.SB].InvMass > 0) at += _state[c.SA].DX;   // [acisal-momentum] met where both bodies are now
                 into.Add(new ContactSample(a, b, at, c.N, p / _h,
-                    c.Pn / _h, System.Math.Sqrt(c.Pt1 * c.Pt1 + c.Pt2 * c.Pt2) / _h, slip.Length, System.Math.Max(0, -c.Sep)));
+                    c.Pn / _h, System.Math.Sqrt(c.Pt1 * c.Pt1 + c.Pt2 * c.Pt2) / _h, slip.Length, System.Math.Max(0, -c.Sep),
+                    (c.T1 * c.Pr1 + c.T2 * c.Pr2 + c.N * c.Ps + FrictionCouple(in c)) / _h));
             }
         }
     }

@@ -87,10 +87,25 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                 Acceleration = moved ? Dir((motion!.CurV - motion.PrevV) / motion.SliceDt) : Vec3.Zero,
                 AngularAcceleration = moved ? Dir((motion!.CurW - motion.PrevW) / motion.SliceDt) : Vec3.Zero
             };
+            // A couple as two opposite forces ±T×n/(2a) a lever 2a apart (a = 5 mm) about its place.
+            void Couple(Vec3 at, Vec3 torque, byte kind)
+            {
+                double tm = torque.Length;
+                if (!(tm > 1e-9)) return;
+                var n = torque / tm;
+                var perp = n.AnyPerpendicular().Normalized();
+                const double arm = 0.005;
+                var force = n.Cross(perp) * (tm / (2 * arm));
+                ls.Loads.Add((Local(at + perp * arm), Dir(force), kind));
+                ls.Loads.Add((Local(at - perp * arm), Dir(-force), kind));
+            }
+
             foreach (var c in _loadContacts)
             {
-                if (c.A == body) ls.Loads.Add((Local(c.Point), Dir(c.ForceOnA), LoadSample.KindContact));
-                else if (c.B == body) ls.Loads.Add((Local(c.Point), Dir(-c.ForceOnA), LoadSample.KindContact));
+                if (c.A != body && c.B != body) continue;
+                double side = c.A == body ? 1 : -1;
+                ls.Loads.Add((Local(c.Point), Dir(c.ForceOnA * side), LoadSample.KindContact));
+                Couple(c.Point, c.CoupleOnA * side, LoadSample.KindContact);   // [yuz-surtunme] a face's friction acts over it, not at its corners
             }
 
             foreach (var j in scene.Joints)
@@ -112,17 +127,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                 }
 
                 ls.Loads.Add((Local(anchor), Dir(f), LoadSample.KindJoint));
-                // A couple as two opposite forces ±T×n/(2a) a lever 2a apart (a = 5 mm) about the anchor.
-                double tm = torque.Length;
-                if (tm > 1e-9)
-                {
-                    var n = torque / tm;
-                    var perp = n.AnyPerpendicular().Normalized();
-                    const double arm = 0.005;
-                    var force = n.Cross(perp) * (tm / (2 * arm));
-                    ls.Loads.Add((Local(anchor + perp * arm), Dir(force), LoadSample.KindJointTorque));
-                    ls.Loads.Add((Local(anchor - perp * arm), Dir(-force), LoadSample.KindJointTorque));
-                }
+                Couple(anchor, torque, LoadSample.KindJointTorque);
             }
 
             // [fem-yukler] a rope or a wire pulls at its end towards where its way goes from there

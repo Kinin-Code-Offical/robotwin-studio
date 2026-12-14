@@ -499,6 +499,8 @@ namespace RobotTwin.CoreSim.Mechanics
             /// <summary>Bodies in contact (accounting, reports); SA / SB are the solver bodies (a welded group's representative).</summary>
             public int A, B, SA, SB;
             public Vec3 RA, RB, N, T1, T2;
+            public Vec3 In;   // [yuz-surtunme] from its point to where its friction acts (0: at the point)
+            public double Nearer;   // and that as a share of the way to the middle of its face's load
             public double Sep, MassN, MassT1, MassT2, MassR1, MassR2;
             public double Pn, Pt1, Pt2, Pr1, Pr2, MaxPn;
             public int Film;   // [f-sikisma-filmi] its patch's squeeze film, from 1 (on the patch's first contact)
@@ -1127,6 +1129,7 @@ namespace RobotTwin.CoreSim.Mechanics
             Soft(Math.Min(ContactHertz * _clock, 0.25 / h), ContactDampingRatio, h, out double cBias, out double cMass, out double cImp);
             Soft(Math.Min(JointHertz * _clock, 0.25 / h), JointDampingRatio, h, out double jBias, out double jMass, out double jImp);
 
+            SpreadFaceFriction();   // [yuz-surtunme] Mechanics/PhysicsScene.FaceFriction.cs
             PreparePatches();   // [perf] each flat patch's system once for the substep (Mechanics/PhysicsScene.Patches.cs)
             PrepareStacks();   // [dr-kutle-orani] the contacts round a light body under a heavy one: one system (Mechanics/PhysicsScene.ContactStacks.cs)
             BuildIslands();   // [islands] Mechanics/PhysicsScene.Islands.cs
@@ -2217,6 +2220,8 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             SetupSpin(ref c, sa.InvI, invIB, props, rollRadius); // [phys]
+            c.In = Vec3.Zero;
+            c.Nearer = 0;
             c.TreadFirst = 0;
             c.TreadCount = 0;
             c.MaxPn = 0;
@@ -2305,6 +2310,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 ref var c = ref _contacts[ci == null ? t : ci[t]];
                 if (c.Pn == 0 && c.Pt1 == 0 && c.Pt2 == 0) continue;
                 ApplyImpulse(c.SA, c.SB, c.RA, c.RB, c.N * c.Pn + c.T1 * c.Pt1 + c.T2 * c.Pt2);
+                if (c.In.LengthSquared > 0) ApplyAngular(c.SA, c.SB, FrictionCouple(in c));   // [yuz-surtunme]
                 if (c.Rolling && (c.Pr1 != 0 || c.Pr2 != 0)) ApplyAngular(c.SA, c.SB, c.T1 * c.Pr1 + c.T2 * c.Pr2);
                 if (c.Ps != 0) ApplyAngular(c.SA, c.SB, c.N * c.Ps); // [phys]
             }
@@ -2368,7 +2374,10 @@ namespace RobotTwin.CoreSim.Mechanics
                         }
 
                 if (run >= 2 && SolvePatchNormals(t, run, ci, useBias, biasRate, massScale, impulseScale, invH, relax))
+                {
+                    CentreFaceFriction(t, run, ci);   // [yuz-surtunme]
                     for (int q = 0; q < run; q++) ContactFriction(ref _contacts[ci == null ? t + q : ci[t + q]]);
+                }
                 else
                     for (int q = 0; q < run; q++) SolvePoint(ref _contacts[ci == null ? t + q : ci[t + q]], useBias, biasRate, massScale, impulseScale, invH, relax);
                 t += run - 1;
@@ -2439,7 +2448,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 // Friction (cone).
                 if (c.Mu > 0)
                 {
-                    var dv = RelativeVelocity(c);
+                    var dv = FrictionVelocity(in c);
                     double l1 = c.Pt1 - c.MassT1 * dv.Dot(c.T1);
                     double l2 = c.Pt2 - c.MassT2 * dv.Dot(c.T2);
                     double max = c.Mu * (c.TreadCount > 0 ? TreadLoad(in c) : c.Pn), len = Math.Sqrt(l1 * l1 + l2 * l2);
@@ -2453,7 +2462,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     double d1 = l1 - c.Pt1, d2 = l2 - c.Pt2;
                     c.Pt1 = l1;
                     c.Pt2 = l2;
-                    if (d1 != 0 || d2 != 0) ApplyImpulse(c.SA, c.SB, c.RA, c.RB, c.T1 * d1 + c.T2 * d2);
+                    if (d1 != 0 || d2 != 0) ApplyImpulse(c.SA, c.SB, c.RA + c.In, c.RB + c.In, c.T1 * d1 + c.T2 * d2);
                 }
             }
         }
@@ -2548,7 +2557,7 @@ namespace RobotTwin.CoreSim.Mechanics
             var spin = (dw + (impact ? c.Dw0 : c.Dwb)) * 0.5;
             double q = -(c.Pn * slip.Dot(c.N) + c.Pt1 * slip.Dot(c.T1) + c.Pt2 * slip.Dot(c.T2));
             if (c.Film > 0) q += FilmHeat(_films[c.Film - 1]);   // [f-sikisma-filmi] its patch's film
-            q -= c.Pr1 * spin.Dot(c.T1) + c.Pr2 * spin.Dot(c.T2) + c.Ps * spin.Dot(c.N);
+            q -= c.Pr1 * spin.Dot(c.T1) + c.Pr2 * spin.Dot(c.T2) + c.Ps * spin.Dot(c.N) + FrictionCouple(in c).Dot(spin);
             MeterSurface(c);
             if (q == 0 || !double.IsFinite(q)) return;
             ContactHeatTotal += q;
@@ -2579,7 +2588,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 var point = _state[c.SA].X + c.RA;
                 if (c.Film > 0) FilmLoad(in c, _films[c.Film - 1]);   // [f-sikisma-filmi]
                 if (ContactHeatShare != null) ContactLoss(ref c, point);   // [contact-heat]
-                var couple = c.T1 * c.Pr1 + c.T2 * c.Pr2 + c.N * c.Ps;   // rolling resistance and spin friction act as torques
+                var couple = c.T1 * c.Pr1 + c.T2 * c.Pr2 + c.N * c.Ps + FrictionCouple(in c);   // rolling resistance and spin friction act as torques
                 Bodies[c.A].StepContactImpulse += p;
                 Bodies[c.A].StepContactAngular += (point - Bodies[c.A].Position).Cross(p) + couple;   // [weld]
                 if (c.B >= 0)

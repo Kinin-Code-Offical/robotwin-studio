@@ -114,8 +114,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 // of magnets fluttering against each other at thousands of rad/s bounced off harder than it met
                 c.VnMet = c.Vn0 - (_spinGiven[c.SA] + _spinGiven[c.SB]).Cross(apart).Dot(c.N);
                 c.MassN = TangentMass(a.InvMass, a.InvI, c.RA, b.InvMass, b.InvI, c.RB, c.N, true);
-                c.MassT1 = TangentMass(a.InvMass, a.InvI, c.RA, b.InvMass, b.InvI, c.RB, c.T1, true);
-                c.MassT2 = TangentMass(a.InvMass, a.InvI, c.RA, b.InvMass, b.InvI, c.RB, c.T2, true);
+                c.MassT1 = TangentMass(a.InvMass, a.InvI, c.RA + c.In, b.InvMass, b.InvI, c.RB + c.In, c.T1, true);
+                c.MassT2 = TangentMass(a.InvMass, a.InvI, c.RA + c.In, b.InvMass, b.InvI, c.RB + c.In, c.T2, true);
             }
         }
 

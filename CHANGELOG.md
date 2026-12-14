@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A part spinning on its face stops where its friction says:** a face rubbed only at the corners that carry it, so its friction against turning was half as much again too high for a disc and almost twice for a square. It rubs over the whole face now: a 60 mm steel block spinning at 10 rad/s on wood turns 15.3° before it stops (8.2° before), as an even pressure gives. A straight slide, tipping and the load's share between the corners are as they were; a contact's couple is in the loads the stress analysis takes from a run.
 - **The heat shown on a path is the heat that flows:** the inspector, the thermal camera and the API worked a path's watts out from the two parts' mean temperatures, while the step moves them between the cells the path joins. A hot steel ball on a rubber block was shown passing 8.6 W for as long as it lay there; the block's face warms, and it passes 4.0 W after five seconds.
 - **A gamepad at the edge of its range connects:** one fade in the half second a controller pages its board sent it back to the start, over and over; a fade now holds the page up, as hopping over 79 channels does, and it gives up after 5.12 s without an answer.
 - **A ringing circuit keeps its pitch:** an LC tank was followed in 16 steps a period and rang 1.3 % too slow; a swing's error is held closer now, and its period is within 0.7 %.
