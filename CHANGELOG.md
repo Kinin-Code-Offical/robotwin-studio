@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Cloths run twice as fast:** the sheet's equations are solved over runs of its threads, bends and cells with the processor's vectors, each constraint worked out once a step; the cloth template's step went from 3.7 to 1.8 ms on a busy computer, with the same motion [kumas-hiz]
 - **A timeline load's arrow shows where it acts:** it stands outside the part, its head on the point where it presses on a face and its tail there where it pulls at one; a load inside the part has a dot at its place and a dashed line to where the arrow starts [yuk-cizelgesi]
 
 ### Fixed

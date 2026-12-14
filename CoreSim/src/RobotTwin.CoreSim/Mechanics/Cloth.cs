@@ -98,7 +98,7 @@ namespace RobotTwin.CoreSim.Mechanics
         public double ForceShear { get; }
     }
 
-    public sealed class ClothSheet
+    public sealed partial class ClothSheet
     {
         private struct Link
         {
@@ -133,7 +133,6 @@ namespace RobotTwin.CoreSim.Mechanics
         private readonly Hinge[] _hinges;
         private readonly Twist[] _twists;
         private readonly List<SceneBody> _near = new List<SceneBody>();
-        private readonly Dictionary<long, List<int>> _hash = new Dictionary<long, List<int>>();
         private readonly double _hardening;
 
         public ClothSheet(string id, int nx, int ny, double lengthU, double lengthV, double thickness, SheetStiffness s, Func<int, int, Vec3> at,
@@ -756,11 +755,6 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>The most conjugate-gradient iterations a substep's solve takes.</summary>
         public int Iterations { get; set; } = 300;
 
-        private Vec3[] _r = Array.Empty<Vec3>(), _z = Array.Empty<Vec3>(), _d = Array.Empty<Vec3>(), _q = Array.Empty<Vec3>(), _dx = Array.Empty<Vec3>();
-        private Sym[] _diag = Array.Empty<Sym>();
-        private Vec3[] _linkDir = Array.Empty<Vec3>(), _hingeGa = Array.Empty<Vec3>(), _hingeGb = Array.Empty<Vec3>(), _twistN = Array.Empty<Vec3>();
-        private double[] _linkSide = Array.Empty<double>();
-
         /// <summary>
         /// One Newton step of backward Euler from where it is: (M/h² + H)·Δ = −(M/h²·(x − y) + ∇E), H the energy's
         /// stiffness (Gauss–Newton), solved by conjugate gradients with each particle's own 3 × 3 block as the
@@ -769,158 +763,13 @@ namespace RobotTwin.CoreSim.Mechanics
         private void Newton(double invH2)
         {
             int n = _x.Length;
-            if (_r.Length != n)
-            {
-                _r = new Vec3[n];
-                _z = new Vec3[n];
-                _d = new Vec3[n];
-                _q = new Vec3[n];
-                _dx = new Vec3[n];
-                _diag = new Sym[n];
-                _linkDir = new Vec3[_links.Length];
-                _linkSide = new double[_links.Length];
-                _hingeGa = new Vec3[_hinges.Length];
-                _hingeGb = new Vec3[_hinges.Length];
-                _twistN = new Vec3[_twists.Length];
-            }
-
-            Linearise();
+            if (_cx.Length != 3 * n) LayOut();
+            Linearise(invH2);
+            Solve();   // Mechanics/Cloth.Solve.cs
             for (int k = 0; k < n; k++)
             {
-                _dx[k] = Vec3.Zero;
-                if (_pinned[k])
-                {
-                    _r[k] = Vec3.Zero;
-                    continue;
-                }
-
-                double mh = _m[k] * invH2;
-                _r[k] = -((_p[k] - _y[k]) * mh + Elastic(k, _p, out var hess));
-                hess.Xx += mh;
-                hess.Yy += mh;
-                hess.Zz += mh;
-                _diag[k] = hess;
-            }
-
-            double rz = 0, r0 = 0;
-            for (int k = 0; k < n; k++)
-            {
-                _z[k] = _pinned[k] ? Vec3.Zero : _diag[k].Solve(_r[k]) ?? Vec3.Zero;
-                _d[k] = _z[k];
-                rz += _r[k].Dot(_z[k]);
-                r0 += _r[k].LengthSquared;
-            }
-
-            if (!(r0 > 0)) return;
-            LastIterations = 0;
-            LastResidual = 1;
-            for (int it = 0; it < Iterations; it++)
-            {
-                Apply(_d, _q, invH2);
-                double dq = 0;
-                for (int k = 0; k < n; k++) dq += _d[k].Dot(_q[k]);
-                LastIterations = it + 1;
-                if (!(dq > 0)) break;
-                double alpha = rz / dq, rr = 0;
-                for (int k = 0; k < n; k++)
-                {
-                    _dx[k] += _d[k] * alpha;
-                    _r[k] -= _q[k] * alpha;
-                    rr += _r[k].LengthSquared;
-                }
-
-                LastResidual = Math.Sqrt(rr / r0);
-                if (rr < 1e-8 * r0) break;   // a ten-thousandth of where it started
-                double rzNew = 0;
-                for (int k = 0; k < n; k++)
-                {
-                    _z[k] = _pinned[k] ? Vec3.Zero : _diag[k].Solve(_r[k]) ?? Vec3.Zero;
-                    rzNew += _r[k].Dot(_z[k]);
-                }
-
-                double beta = rzNew / rz;
-                rz = rzNew;
-                for (int k = 0; k < n; k++) _d[k] = _z[k] + _d[k] * beta;
-            }
-
-            for (int k = 0; k < n; k++)
-                if (!_pinned[k] && double.IsFinite(_dx[k].X + _dx[k].Y + _dx[k].Z)) _p[k] += _dx[k];
-        }
-
-        /// <summary>Each constraint's direction at the particles' places now, for the stiffness's products.</summary>
-        private void Linearise()
-        {
-            for (int c = 0; c < _links.Length; c++)
-            {
-                ref var l = ref _links[c];
-                var d = _p[l.A] - _p[l.B];
-                double len = d.Length;
-                _linkDir[c] = len > 1e-12 ? d / len : Vec3.Zero;
-                _linkSide[c] = len > 1e-12 ? Math.Max(0, 1 - l.Rest / len) : 0;
-            }
-
-            for (int c = 0; c < _hinges.Length; c++)
-            {
-                ref var hg = ref _hinges[c];
-                Turn(ref hg, _p, out var t, out var a, out var b);
-                double la = a.LengthSquared, lb = b.LengthSquared;
-                _hingeGa[c] = la > 1e-20 ? t.Cross(a) / la : Vec3.Zero;
-                _hingeGb[c] = lb > 1e-20 ? t.Cross(b) / lb : Vec3.Zero;
-            }
-
-            for (int c = 0; c < _twists.Length; c++)
-            {
-                ref var tw = ref _twists[c];
-                var nrm = (_p[tw.D] - _p[tw.A]).Cross(_p[tw.C] - _p[tw.B]);
-                double nl = nrm.Length;
-                _twistN[c] = nl > 1e-20 ? nrm / nl : Vec3.Zero;
-            }
-        }
-
-        /// <summary>q = (M/h² + H)·d over the free particles (a pinned one's part is left out).</summary>
-        private void Apply(Vec3[] d, Vec3[] q, double invH2)
-        {
-            int n = _x.Length;
-            for (int k = 0; k < n; k++) q[k] = _pinned[k] ? Vec3.Zero : d[k] * (_m[k] * invH2);
-            Vec3 D(int k) => _pinned[k] ? Vec3.Zero : d[k];
-            void Add(int k, Vec3 v)
-            {
-                if (!_pinned[k]) q[k] += v;
-            }
-
-            for (int c = 0; c < _links.Length; c++)
-            {
-                ref var l = ref _links[c];
-                double kk = 1 / l.Compliance, side = _linkSide[c];
-                var dir = _linkDir[c];
-                var rel = D(l.A) - D(l.B);
-                var f = rel * (kk * side) + dir * (kk * (1 - side) * dir.Dot(rel));
-                Add(l.A, f);
-                Add(l.B, -f);
-            }
-
-            for (int c = 0; c < _hinges.Length; c++)
-            {
-                ref var hg = ref _hinges[c];
-                if (!(hg.K > 0)) continue;
-                var ga = _hingeGa[c];
-                var gb = _hingeGb[c];
-                var gm = -(ga + gb);
-                double sum = ga.Dot(D(hg.A)) + gm.Dot(D(hg.M)) + gb.Dot(D(hg.B));
-                Add(hg.A, ga * (hg.K * sum));
-                Add(hg.M, gm * (hg.K * sum));
-                Add(hg.B, gb * (hg.K * sum));
-            }
-
-            for (int c = 0; c < _twists.Length; c++)
-            {
-                ref var tw = ref _twists[c];
-                var nrm = _twistN[c];
-                double kt = 1 / tw.Compliance, sum = nrm.Dot(D(tw.A) - D(tw.B) - D(tw.C) + D(tw.D));
-                Add(tw.A, nrm * (kt * sum));
-                Add(tw.B, nrm * (-kt * sum));
-                Add(tw.C, nrm * (-kt * sum));
-                Add(tw.D, nrm * (kt * sum));
+                double x = _cx[k], y = _cx[n + k], z = _cx[2 * n + k];
+                if (!_pinned[k] && double.IsFinite(x + y + z)) _p[k] += new Vec3(x, y, z);
             }
         }
 
@@ -939,13 +788,15 @@ namespace RobotTwin.CoreSim.Mechanics
                 Yz += k * a.Y * a.Z;
             }
 
-            public Vec3? Solve(Vec3 b)
+            /// <summary>Adds a·aᵀ + s·1.</summary>
+            public void Add(Vec3 a, double s)
             {
-                double c00 = Yy * Zz - Yz * Yz, c01 = Xz * Yz - Xy * Zz, c02 = Xy * Yz - Xz * Yy;
-                double det = Xx * c00 + Xy * c01 + Xz * c02;
-                if (!(Math.Abs(det) > 1e-300)) return null;
-                double c11 = Xx * Zz - Xz * Xz, c12 = Xy * Xz - Xx * Yz, c22 = Xx * Yy - Xy * Xy;
-                return new Vec3(c00 * b.X + c01 * b.Y + c02 * b.Z, c01 * b.X + c11 * b.Y + c12 * b.Z, c02 * b.X + c12 * b.Y + c22 * b.Z) / det;
+                Xx += a.X * a.X + s;
+                Yy += a.Y * a.Y + s;
+                Zz += a.Z * a.Z + s;
+                Xy += a.X * a.Y;
+                Xz += a.X * a.Z;
+                Yz += a.Y * a.Z;
             }
         }
 
@@ -1321,14 +1172,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             double r = SelfRadius, cell = 2 * r;
             if (!(r > 0)) return;
-            foreach (var list in _hash.Values) list.Clear();
-            for (int k = 0; k < _p.Length; k++)
-            {
-                long key = Key(_p[k], cell);
-                if (!_hash.TryGetValue(key, out var list)) _hash[key] = list = new List<int>();
-                list.Add(k);
-            }
-
+            SortByCell(cell);
             for (int k = 0; k < _p.Length; k++)
             {
                 int ik = k / Ny, jk = k % Ny;
@@ -1338,10 +1182,12 @@ namespace RobotTwin.CoreSim.Mechanics
                     for (long oy = -1; oy <= 1; oy++)
                         for (long oz = -1; oz <= 1; oz++)
                         {
-                            if (!_hash.TryGetValue(Pack(cx + ox, cy + oy, cz + oz), out var list)) continue;
-                            foreach (int o in list)
+                            long key = Pack(cx + ox, cy + oy, cz + oz);
+                            int slot = Slot(key);
+                            for (int e = _slotStart[slot]; e < _slotStart[slot + 1]; e++)
                             {
-                                if (o <= k) continue;
+                                int o = _slotItem[e];
+                                if (o <= k || _cellKey[o] != key) continue;
                                 int io = o / Ny, jo = o % Ny;
                                 if (Math.Abs(io - ik) <= 2 && Math.Abs(jo - jk) <= 2) continue;
                                 var d = _p[o] - _p[k];
@@ -1355,6 +1201,33 @@ namespace RobotTwin.CoreSim.Mechanics
                             }
                         }
             }
+        }
+
+        private long[] _cellKey = Array.Empty<long>();
+        private int[] _slotStart = Array.Empty<int>(), _slotItem = Array.Empty<int>();
+
+        private int Slot(long key) => (int)((ulong)(key * -7046029254386353131L) >> 40) & (_slotStart.Length - 2);
+
+        /// <summary>[kumas-hiz] The particles by the cell they are in, those of one cell in their own order, in one table instead of a list a cell.</summary>
+        private void SortByCell(double cell)
+        {
+            int n = _p.Length;
+            if (_cellKey.Length != n)
+            {
+                int slots = 64;
+                while (slots < 2 * n) slots *= 2;
+                _cellKey = new long[n];
+                _slotItem = new int[n];
+                _slotStart = new int[slots + 1];
+            }
+
+            Array.Clear(_slotStart, 0, _slotStart.Length);
+            for (int k = 0; k < n; k++) _slotStart[Slot(_cellKey[k] = Key(_p[k], cell)) + 1]++;
+            for (int c = 1; c < _slotStart.Length; c++) _slotStart[c] += _slotStart[c - 1];
+            for (int k = n - 1; k >= 0; k--) _slotItem[--_slotStart[Slot(_cellKey[k]) + 1]] = k;
+            // each start went down to its own cell's first: one place over, as the next cell's end was
+            for (int c = 0; c + 1 < _slotStart.Length; c++) _slotStart[c] = _slotStart[c + 1];
+            _slotStart[^1] = n;
         }
 
         private static long Key(Vec3 p, double cell) => Pack((long)Math.Floor(p.X / cell), (long)Math.Floor(p.Y / cell), (long)Math.Floor(p.Z / cell));
