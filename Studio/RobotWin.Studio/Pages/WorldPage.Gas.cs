@@ -143,7 +143,7 @@ namespace RobotWin.Studio.Pages
         /// <summary>A numeric parameter in the object's parameter table (empty = the model's default).</summary>
         private FrameworkElement Field(WorldObject o, string key, string label, string fallback)
         {
-            var box = new TextBox { Text = o.Parameters.TryGetValue(key, out var v) ? v : fallback };
+            var box = new TextBox { Text = Theme.NumberCheck.Local(o.Parameters.TryGetValue(key, out var v) ? v : fallback) };
             box.LostFocus += (_, _) =>
             {
                 string text = box.Text.Trim().Replace(',', '.');

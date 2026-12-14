@@ -203,7 +203,19 @@ namespace RobotWin.Studio.Theme
         }
 
         /// <summary>A number written with a point, with the language's decimal separator.</summary>
-        private static string Local(string number) => number.Replace(".", CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator);
+        public static string Local(string number) => number.Replace(".", CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator);
+
+        /// <summary>A value kept as text, as a box shows it: a plain number ("0.65") with the language's separator, any other text ("4.7k", "SG90") as it is.</summary>
+        public static string Shown(string stored) => Plain.IsMatch(stored) ? Local(stored) : stored;
+
+        /// <summary>What a box's text is kept as: a plain number with a point, whichever separator was typed.</summary>
+        public static string Stored(string typed)
+        {
+            string t = typed.Trim();
+            return Plain.IsMatch(t) ? t.Replace(',', '.') : t;
+        }
+
+        private static readonly System.Text.RegularExpressions.Regex Plain = new System.Text.RegularExpressions.Regex(@"^[-+]?\d+[.,]\d+$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
         /// <summary>Why a typed number was refused, in words.</summary>
         public static string Message(NumberRead r, string typed, string unit = "")

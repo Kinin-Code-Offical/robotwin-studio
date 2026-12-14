@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The world's number boxes write the decimal separator of the language:** the inspector, the palette, the material editor and the circuit's values showed 0.65 in Turkish, now 0,65. A component's parameter in the world is checked as it is typed: text that is no number was taken without a word.
 - **Wedges and imported parts meet on their edges:** two hulls crossing edge on edge were met by the nearest face, which had them up to a millimetre or more inside each other in the substep they touched, or by nothing once they overlapped. They meet where the edges cross, as deep as they are: 300 random pairs of wedges to the last digit (`HullEdgeTests`).
 
 ## [0.15.4] - 2026-12-14 (Early access)

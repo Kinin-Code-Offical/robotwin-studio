@@ -327,7 +327,7 @@ namespace RobotWin.Studio.Pages
             var caption = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Background = Brushes.Transparent };
             caption.SetResourceReference(TextBlock.ForegroundProperty, "B.TextSecondary");
             grid.Children.Add(caption);
-            var box = new TextBox { Text = value.ToString(format, CultureInfo.InvariantCulture), HorizontalContentAlignment = HorizontalAlignment.Right };
+            var box = new TextBox { Text = value.ToString(format, CultureInfo.CurrentCulture), HorizontalContentAlignment = HorizontalAlignment.Right };
             Grid.SetColumn(box, 1);
             grid.Children.Add(box);
             var unit = System.Text.RegularExpressions.Regex.Match(label, @"\(([^()]+)\)\s*$");
@@ -335,7 +335,7 @@ namespace RobotWin.Studio.Pages
             void Take(double v)
             {
                 value = v;
-                check.SetQuietly(v.ToString(format, CultureInfo.InvariantCulture));
+                check.SetQuietly(v.ToString(format, CultureInfo.CurrentCulture));
                 set(v);
                 _chart.InvalidateVisual();
                 ShowFit();
@@ -343,7 +343,7 @@ namespace RobotWin.Studio.Pages
 
             void Apply()
             {
-                string shown = value.ToString(format, CultureInfo.InvariantCulture);
+                string shown = value.ToString(format, CultureInfo.CurrentCulture);
                 if (box.Text.Trim() == shown) return;
                 var r = check.Take();
                 if (r.Ok) Take(r.Value);

@@ -19,7 +19,7 @@ namespace RobotWin.Studio.Pages
         /// <summary>Resistance, capacitance and inductance are never negative.</summary>
         internal static double QuantityMin(string unit) => unit.Trim() is "Ω" or "F" or "H" ? 0 : double.NegativeInfinity;
 
-        private static NumberCheck QuantityCheck(TextBox box, ParameterDefinition p) =>
+        internal static NumberCheck QuantityCheck(TextBox box, ParameterDefinition p) =>
             NumberCheck.Attach(box, p.Unit, t => NumberInput.Read(t, p.Unit, QuantityMin(p.Unit)));
 
         /// <summary>
@@ -28,7 +28,7 @@ namespace RobotWin.Studio.Pages
         /// </summary>
         internal static string StoredQuantity(string typed, double value) =>
             SiValue.TryParse(typed, out double v) && Math.Abs(v - value) <= 1e-9 * Math.Max(1, Math.Abs(value))
-                ? typed.Trim()
+                ? NumberCheck.Stored(typed)
                 : NumberInput.Show(value);
     }
 }

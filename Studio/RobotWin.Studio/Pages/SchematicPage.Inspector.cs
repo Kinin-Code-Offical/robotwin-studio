@@ -194,16 +194,16 @@ namespace RobotWin.Studio.Pages
                 else if (IsQuantity(p))
                 {
                     // [k10-k14] a quantity: read as one ("4k7", "100n", "12 V"), echoed ("= 4.7 kΩ"), refused with the reason
-                    var box = new TextBox { Text = current, IsEnabled = !locked };
+                    var box = new TextBox { Text = NumberCheck.Shown(current), IsEnabled = !locked };
                     var check = QuantityCheck(box, p);
                     Commit(box, value =>
                     {
-                        value = value.Trim();
+                        value = NumberCheck.Stored(value);
                         if (value == current) return;
                         var r = check.Take();
                         if (!r.Ok)
                         {
-                            check.SetQuietly(current);
+                            check.SetQuietly(NumberCheck.Shown(current));
                             return;
                         }
 

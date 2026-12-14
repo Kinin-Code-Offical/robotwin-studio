@@ -45,7 +45,7 @@ namespace RobotWin.Studio.Theme
                 v = Math.Round(v / step) * step;   // on the step's grid, so the box does not read 0.30000000000000004
                 if (whole) v = Math.Round(v);
                 now = Math.Max(min, Math.Min(max, v));
-                box.Text = now.ToString(format, CultureInfo.InvariantCulture);
+                box.Text = now.ToString(format, CultureInfo.CurrentCulture);
             };
             label.MouseLeftButtonUp += (_, e) =>
             {

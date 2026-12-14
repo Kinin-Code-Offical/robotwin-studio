@@ -124,7 +124,7 @@ namespace RobotWin.Studio.Pages
 
             // mass (g, 0 automatic): "—" while they differ, a typed value for all
             var masses = all.Select(o => o.MassKg ?? 0).Distinct().ToList();
-            var mass = new TextBox { Text = masses.Count == 1 ? (masses[0] * 1000).ToString("0.###", CultureInfo.InvariantCulture) : "—", HorizontalContentAlignment = HorizontalAlignment.Right,
+            var mass = new TextBox { Text = masses.Count == 1 ? (masses[0] * 1000).ToString("0.###", CultureInfo.CurrentCulture) : "—", HorizontalContentAlignment = HorizontalAlignment.Right,
                 ToolTip = masses.Count == 1 ? null : Shell.Lang.T("Seçilenlerin kütleleri farklı; yazılan değer hepsine verilir") };
             var check = Theme.NumberCheck.Attach(mass, "g", 0, 1e7);
             void ApplyMass()

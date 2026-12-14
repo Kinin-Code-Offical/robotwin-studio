@@ -465,7 +465,7 @@ namespace RobotWin.Studio.Pages
             var grid = new UniformGrid { Columns = 3 };
             var exact = new[] { a, b, c };
             // a value that rounds to nothing reads 0, not "-0" (a part turned by a robot's placement, -1e-17 m)
-            string Shown(double v) => v.ToString(format, CultureInfo.InvariantCulture) is { } s && s.StartsWith("-", StringComparison.Ordinal) && s.Trim('-', '0', '.') .Length == 0 ? s.Substring(1) : v.ToString(format, CultureInfo.InvariantCulture);
+            string Shown(double v) => v.ToString(format, CultureInfo.CurrentCulture) is { } s && s.StartsWith("-", StringComparison.Ordinal) && s.Trim('-', '0', '.', ',').Length == 0 ? s.Substring(1) : v.ToString(format, CultureInfo.CurrentCulture);
             // each box names its axis on hover too (the three read alike)
             var boxes = exact.Select((v, i) => new TextBox { Text = Shown(v), Margin = new Thickness(0, 0, 4, 0), HorizontalContentAlignment = HorizontalAlignment.Right, ToolTip = "XYZ"[i].ToString() }).ToArray();
             // [k10-k14] each a number box from the start: the first click takes the box and its whole value (a click after
@@ -656,6 +656,27 @@ namespace RobotWin.Studio.Pages
                         if (cb.SelectedItem is ComboBoxItem it && it.Tag is string c && c != current) Edit(p.Label + " değişti", () => o.Parameters[key] = c);
                     };
                     editor = cb;
+                }
+                else if (SchematicPage.IsQuantity(p))
+                {
+                    // [k10-k14] read as the circuit's inspector reads it, refused with the reason under the box
+                    var tb = new TextBox { Text = Theme.NumberCheck.Shown(current), ToolTip = string.IsNullOrEmpty(p.Unit) ? null : p.Unit };
+                    var check = SchematicPage.QuantityCheck(tb, p);
+                    void Take()
+                    {
+                        string typed = Theme.NumberCheck.Stored(tb.Text);
+                        if (typed == current) return;
+                        var r = check.Take();
+                        if (r.Ok) Edit(p.Label + " değişti", () => o.Parameters[key] = SchematicPage.StoredQuantity(typed, r.Value));
+                        else check.SetQuietly(Theme.NumberCheck.Shown(current));
+                    }
+
+                    tb.LostFocus += (_, _) => Take();
+                    tb.KeyDown += (_, e) =>
+                    {
+                        if (e.Key == Key.Enter) Take();
+                    };
+                    editor = tb;
                 }
                 else
                 {

@@ -357,7 +357,7 @@ namespace RobotWin.Studio.Pages
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });
             var caption = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)FindResource("B.TextSecondary"), TextWrapping = TextWrapping.Wrap, Background = Brushes.Transparent };
             grid.Children.Add(caption);
-            var box = new TextBox { Text = value.ToString(format, CultureInfo.InvariantCulture), HorizontalContentAlignment = HorizontalAlignment.Right };
+            var box = new TextBox { Text = value.ToString(format, CultureInfo.CurrentCulture), HorizontalContentAlignment = HorizontalAlignment.Right };
             Grid.SetColumn(box, 1);
             grid.Children.Add(box);
             // [k10-k14] the label's unit ("Zemin genişliği (m)") may be typed after the value; outside the range is refused with the reason
@@ -367,13 +367,13 @@ namespace RobotWin.Studio.Pages
                 min <= double.MinValue ? double.NegativeInfinity : min, max >= double.MaxValue ? double.PositiveInfinity : max);
             void Apply()
             {
-                string shown = value.ToString(format, CultureInfo.InvariantCulture);
+                string shown = value.ToString(format, CultureInfo.CurrentCulture);
                 if (box.Text.Trim() == shown) return;
                 var r = check.Take();
                 if (r.Ok && Math.Abs(r.Value - value) > 1e-12)
                 {
                     value = r.Value;
-                    check.SetQuietly(value.ToString(format, CultureInfo.InvariantCulture));
+                    check.SetQuietly(value.ToString(format, CultureInfo.CurrentCulture));
                     set(r.Value);
                 }
                 else
@@ -391,7 +391,7 @@ namespace RobotWin.Studio.Pages
             Theme.NumberScrub.Attach(caption, box, () => value, v =>
             {
                 value = v;
-                check.SetQuietly(v.ToString(format, CultureInfo.InvariantCulture));
+                check.SetQuietly(v.ToString(format, CultureInfo.CurrentCulture));
                 set(v);
             }, min <= double.MinValue ? double.NegativeInfinity : min, max >= double.MaxValue ? double.PositiveInfinity : max, format);
             caption.ToolTip = null;
