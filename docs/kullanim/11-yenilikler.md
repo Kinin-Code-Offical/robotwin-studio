@@ -2,6 +2,35 @@
 
 Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygulama güncellendikten sonraki ilk açılışta başlangıç sayfası bu sürümün yeniliklerini gösterir; bu sayfaya her zaman **Yardım → 11. Yenilikler** ile ulaşabilirsiniz. Tüm teknik ayrıntılar (İngilizce): [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.15.3 — 14 Aralık 2026 (Erken erişim)
+
+**Temas ve korunum yasaları derinden denetlendi: üst üste biraz kaydırılarak konan parçalar artık devrilmiyor, çarpışan ve serbest dönen cisimler açısal momentumunu koruyor, mıknatıslar buluşunca birlikte kalıyor. Dayanım analizi tork, uzak yük, nokta yükü, yatak yükü, ivme ve dönme ile yük durumlarını da alıyor.**
+
+### Yenilikler
+
+- **Dayanım analizinde yeni yükler:** bir yüze bir eksen etrafında tork, parçanın dışındaki bir noktadan gelen uzak yük, bir yarıçapa yayılan nokta yükü, bir deliğe yatak yükü, g cinsinden ivme ve sabit dönme. Hepsi **+ Yük** menüsünde; yön bir eksen ya da üç sayı.
+- **Yük durumları:** yükler adlı durumlara ayrılıyor ve katsayılı birleşimlerde toplanıyor; hepsi tek ağda çözülüyor, en kötüsü gösteriliyor. Geçici analizde her yükün kendi zaman tablosu olabiliyor (elle ya da CSV'den).
+- **Parça ne kadar yük taşır:** statik analiz emniyet katsayısını 1 yapan yükü veriyor; hem bütün yükler birlikte hem her biri tek başına.
+- **Dünyadan yük:** bir parçanın analizi, render alınmış bir koşuda taşıdığı temas, eklem ve ip kuvvetlerini yük olarak alabiliyor; en zorlandığı anlar, çarpmalar da içinde, çözülüyor.
+- **Cıvata ön yükü:** yuvarlak bir delik, kuvvetiyle ya da sıkma torkuyla verilen bir cıvata alıyor; başının ve altındaki parçanın bastığı halkalar yükleniyor.
+- **Sünme, viskoelastik ve çatlak analizlerinde bütün yük türleri:** üçü de statik analizin yük listesini alıyor.
+- **API'den dayanım analizi:** `part.stress`, Parça sayfasının statik analizini istenen sayıda ve türde yükle koşuyor.
+- **Bağlantı modeli her boyutta dünyada:** model altı parçadan büyük dünyaları motora bırakıyordu. Artık birbirine yakın parçaların grubu grubuna soruluyor; parça sınırı kalmadı. Cevabı elle hesaplanan 160 dünyalık sürtünme sınavı eklendi: düz zeminde 20 durumun 20'sini, sabit bir platform, rampa ya da duvarın yanında 80 durumun 27'sini buluyor; oralarda motorun kendi hesabı geçerli.
+
+### Düzeltmeler
+
+- **Biraz kaydırılarak konan parça devrilmiyor:** iki kutu yalnız birinin köşesi ötekinin yüzünün içindeyken temas ediyordu; iki yöne birkaç milimetre kaydırılmış bir blok bir köşegenin iki noktasına oturup devriliyordu. Artık yüzlerin örtüştüğü alanın köşeleri taşıyor: 5 mm'ye kadar kaydırılmış ve 5° döndürülmüş on blokluk yığın 0,16 mm oynayıp duruyor. İçe aktarılan parçalar da öyle.
+- **Hiçbir parça ötekinin içine girmiyor:** yan yatan bir silindir kutunun içinden düşebiliyor, bir kutunun kenarı silindirin yanını çaprazlayınca temas oluşmayabiliyordu. Her şeklin her şeklin üstüne 1920 rastgele bırakılışında önceden on altısı içeri giriyordu, şimdi hiçbiri. İçe aktarılan parçaların sivri kenarlarının yanındaki cisimler de olmayan bir temasla itilmiyor.
+- **Bilyeler duvar dibinde sürünmüyor:** her bilyenin temas lekesi yarıçapının %6'sı sayılıyordu. Artık yükünden, yarıçapından ve malzemesinden (Hertz) bulunuyor; yerinde dönen bir bilye tam bunun verdiği kadar yavaşlıyor.
+- **İnce duvarlar dayanım ağında kalıyor:** eleman boyu kadar ya da daha ince bir duvar ağın hücreleri arasında kayboluyordu; 2 mm duvarlı bir halkanın onda biri çözülüyordu.
+- **Açısal momentum korunuyor:** boşlukta serbestçe takla atan bir cismin açısal momentumu on saniyede %8'e kadar, çarpışan cisimlerinki %0,4'e kadar kayıyordu. İkisi de artık hesabın son basamaklarına kadar korunuyor.
+- **Buluşan mıknatıslar birlikte kalıyor:** serbest iki mıknatıs kendi kendini döndürebiliyor, yapışan bir çift kendini gevşetebiliyordu. İtiş artık adımın başında veriliyor, iki cismin torku birlikte sınırlanıyor.
+- **Kafa kafaya çarpışan eş cisimler eş ayrılıyor:** birbirine doğru yuvarlanan iki özdeş küre %4 farklı hızla ayrılıyordu.
+- **Enerji defteri:** devrenin enerjisi çözücünün her adımında sayılıyor (adımın içinde atan bir sigortada akan enerjinin yarısına yakını deftere yazılmıyordu); bir eklem yalnız gerçekten durdurduğu hareketle yazılıyor.
+- **Etkileşim grafiği:** açık suyun taşıdığı parça, bobine yaklaşan mıknatıs ve uyuyan cisimlerin temasları da görünüyor.
+- **Çok parçalı dünyalar birkaç kat hızlı:** parçaların birbirine yaydığı ısı her adımda baştan kuruluyordu.
+- **Dosyalar:** milimetre olarak kaydedilen OBJ ve PLY parçaları kendi boyutunda geri açılıyor; API'nin üç dosya parametresi çalışma alanının dışına çıkamıyor.
+
 ## 0.15.2 — 10 Aralık 2026 (Erken erişim)
 
 **Bağlantı modelinin ikinci sürümü üst üste duran, sabit bir platformun ya da rampanın üstündeki ve duvara dayanan cisimleri de tanıyor; bağımsız sınavda F1 0,991. Dış testlerin bulduğu temas, enerji ve API hataları düzeldi: yüzleri çapraz kesişen kutular artık birbirinin içinden geçmiyor, kendi üstüne katlanan zincirler patlamıyor.**

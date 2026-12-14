@@ -2,6 +2,35 @@
 
 What each release brought, changed and fixed. After an update, the first start shows this release's news on the start page; this page is always under **Help → 11. What's new**. Every technical detail: [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.15.3 — 14 December 2026 (Early access)
+
+**Contact and the conservation laws were checked in depth: parts set on each other a little aside no longer tip over, colliding and freely turning bodies keep their angular momentum, and magnets that meet stay together. The strength analysis also takes torque, remote, point and bearing loads, acceleration and spin, and load cases.**
+
+### Added
+
+- **New loads in the strength analysis:** a torque on a face about an axis, a remote load from a point off the part, a point load spread over a radius, a bearing load in a hole, an acceleration in g and a steady spin. All from the **+ Load** menu; the direction is an axis or three numbers.
+- **Load cases:** loads go into named cases and add up in combinations with factors; all are solved on one mesh and the worst is shown. In the transient analysis each load can have its own time table (typed or from a CSV file).
+- **How much load a part takes:** the static analysis gives the load that brings the safety factor to 1, for all loads together and for each one alone.
+- **Loads from the world:** a part's study can take the contact, joint and rope forces it carried in a rendered run as its loads; its hardest moments, knocks included, are solved.
+- **Bolt preload:** a round hole takes a bolt, by its force or its tightening torque; the rings its head and the part under it press are loaded.
+- **Every kind of load in the creep, viscoelastic and crack studies:** all three take the static study's list of loads.
+- **Strength analysis through the API:** `part.stress` runs the Part page's static study with any number and kind of loads.
+- **The connection model in worlds of any size:** the model left worlds of more than six parts to the engine. It is now asked about each group of neighbouring parts; there is no limit on parts any more. A friction exam of 160 worlds with hand-worked answers was added: it finds 20 of 20 cases on a flat floor and 27 of 80 beside a fixed platform, ramp or wall; there the engine's own calculation stands.
+
+### Fixed
+
+- **A part set a little aside no longer tips over:** two boxes met only where a corner of one was inside the other's face, so a block a few millimetres aside both ways rested on two points of a diagonal and fell. The corners of the faces' overlap carry it now: a stack of ten blocks up to 5 mm aside and 5° turned stands, moving 0.16 mm. Imported parts do too.
+- **No part gets into another:** a cylinder lying on its side could fall through a box, and a box's edge across a cylinder's side could make no contact. Of 1920 random drops of every shape on every other, sixteen got in before and none does now. Bodies beside the sharp edges of imported parts are no longer pushed by a contact that is not there.
+- **Balls no longer creep along a wall:** every ball's contact patch was taken as 6 % of its radius. It comes from its load, its radius and its material now (Hertz), and a ball spinning on the spot slows by exactly what that gives.
+- **Thin walls stay in the strength mesh:** a wall about as thick as an element, or thinner, fell between the mesh's cells; a tenth of a ring with a 2 mm wall was solved.
+- **Angular momentum is kept:** a body tumbling freely in empty space lost or gained up to 8 % of its angular momentum in ten seconds, colliding bodies up to 0.4 %. Both now keep it to the arithmetic's last digits.
+- **Magnets that meet stay together:** two free magnets could turn themselves, and a pair stuck together could work itself loose. Their push is given at the step's start now and the two bodies' torques are held together.
+- **Like bodies meeting head on part alike:** two identical balls rolling at each other parted at speeds 4 % apart.
+- **The energy ledger:** the circuit's energy is counted over every step its solver takes (when a fuse blew inside a step, close to half of what had flowed was in no book); a joint is booked only for the motion it really stopped.
+- **The interaction graph:** a part carried by open water, a magnet near a winding and sleeping bodies' contacts are in it too.
+- **Worlds with many parts run several times faster:** the heat parts radiate to each other was set up from nothing at every step.
+- **Files:** OBJ and PLY parts saved in millimetres open at their own size; three file parameters of the API can no longer leave the workspace.
+
 ## 0.15.2 — 10 December 2026 (Early access)
 
 **The connection model's second version also knows bodies stacked on each other, on a fixed platform or ramp and against a wall; F1 0.991 on an independent exam. The contact, energy and API bugs outside tests found are fixed: boxes whose faces cross no longer pass through each other, chains that fold onto themselves no longer run away.**

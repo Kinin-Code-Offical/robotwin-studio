@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.3] - 2026-12-14 (Early access)
+
 ### Added
 
 - **More kinds of load in the strength analysis:** besides a force and a pressure, a part now takes a torque on its faces about an axis, a remote load (a force at a point off the part, carried to the faces with its moment), a point load spread over a radius, a bearing load (a pin's cosine pressure in a round hole), an acceleration in g through the whole part and the centrifugal load of a steady spin (rev/min and an axis). They are added from the Loads section's **+ Load** menu, with a direction along an axis or typed as three numbers, and work in every kind of analysis that takes loads. Each is checked against its closed form, and its nodal forces sum to the force and the moment asked (`StudyLoadKindTests`).

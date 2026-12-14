@@ -2,6 +2,18 @@
   "version": 1,
   "items": [
     {
+      "id": "2026-12-v0-15-3",
+      "date": "2026-12-14",
+      "title": "0.15.3: devrilmeyen yığınlar, korunan momentum, yeni dayanım yükleri",
+      "body": "- **Temas:** biraz kaydırılarak konan parçalar artık devrilmiyor; on blokluk kaydırılmış yığın yerinde duruyor.\n- **Korunum:** çarpışan ve serbest dönen cisimler açısal momentumunu koruyor; mıknatıslar buluşunca birlikte kalıyor.\n- **Dayanım analizi:** tork, uzak yük, nokta yükü, yatak yükü, ivme, dönme, yük durumları ve taşınabilecek en büyük yük.\n- **Bağlantı modeli:** her boyutta dünyada çalışıyor; çok parçalı dünyalar birkaç kat hızlı.",
+      "link": "https://kinin-code-offical.github.io/robotwin-studio/kullanim/11-yenilikler",
+      "en": {
+        "title": "0.15.3: stacks that stand, momentum that is kept, new strength loads",
+        "body": "- **Contact:** parts set on each other a little aside no longer tip over; a stack of ten offset blocks stands.\n- **Conservation:** colliding and freely turning bodies keep their angular momentum; magnets that meet stay together.\n- **Strength analysis:** torque, remote, point and bearing loads, acceleration, spin, load cases and the largest load a part takes.\n- **Connection model:** works in worlds of any size; worlds with many parts run several times faster.",
+        "link": "https://kinin-code-offical.github.io/robotwin-studio/en/guide/11-whats-new"
+      }
+    },
+    {
       "id": "2026-12-v0-15-2",
       "date": "2026-12-10",
       "title": "0.15.2: bağlantı modelinin ikinci sürümü, çapraz kesişen kutuların teması",

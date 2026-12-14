@@ -432,6 +432,25 @@ içinden geçmemek, gerçek bir hata buldu: uzun ince bir çubuk levhanın yan k
 içinde olmadığından kutu-kutu teması hiç oluşmuyor, çubuk 20 mm'lik levhadan geçiyordu. Kutulara kenar-kenar eksenleri
 ve teması eklendi; iki tohum regresyon testi oldu.
 
+**İkinci dilim: yasalar** (`RandomLabInvariantTests`, `RandomLabBooksTests`, `RandomLabMechanismTests`, `OffsetStackTests`,
+`SymmetricCollisionTests`). Her aile bir dünyada değil, her dünyada tutması gereken bir kuralı sınar:
+
+| Aile | Kural | Bulduğu ve düzeltilen |
+| --- | --- | --- |
+| Uzayda çarpışan kümeler (60) | Momentum, açısal momentum, enerji artmaz | Kayan iki cismin temas kolu iki noktaya ayrılıyordu: açısal momentum %0,4 kayıyordu, şimdi 10⁻¹¹ |
+| Aynadaki dünya (200) | Aynanın yansıttığı dünya aynanın görüntüsü gibi koşar | Temas noktası boşluğun ortasında değildi; köşe köşeye çarpan kutular tek kutunun yüzünü normal alıyordu |
+| Aynı dünya iki kez (20) | Bit bit aynı | – |
+| Düşen cisimler ve zincirler (120) | Enerji ve momentum defteri kapanır; değen her çift grafikte | Hızlı bir zincirde eklem, olmayan bir duruşla yazılıyordu |
+| Serbest mıknatıslar (40) | Yalnız birbirlerini döndürürler | Torklar ayrı ayrı sınırlanıyordu: açısal momentum yarısına kadar bozuluyordu, şimdi 10⁻¹² |
+| Kanatlar ve sürgüler (60) | Durağında durur, raydan çıkmaz, enerji kazanmaz | Durağa çarpmanın enerjisi iki ayrı yolla yazılıyordu (%18), şimdi %0,2 |
+| Her şekil her şeklin üstünde (1920) | Hiçbir cisim ötekinin içine girmez | Yan yatan silindir kutudan düşüyordu; kenar-yan buluşmalarında temas yoktu; gövdenin dışı yüz düzlemlerinden ölçülüyordu |
+| Dönen ve köşede yuvarlanan bilyeler (`HertzPatchTests`) | Yavaşlama Hertz lekesinin verdiği kadar | Leke yarıçapın %6'sı sayılıyordu: çelik bilye köşede sürünüyordu |
+| Statik (270 blok, 78 rampa) | Elle hesaplanan cevap: durur ya da devrilir, kalır ya da kayar | – |
+| Kaydırılmış yığınlar | 5 mm ve 5° kaydırılmış on blok durur | Yüzlerin örtüştüğü alanın dört köşesinden ikisi temas etmiyordu, yığın devriliyordu |
+
+Açık kalan: aynı anda değen birkaç noktanın çözülme sırası. Aynalı dünyaların yaklaşık %2'si bu yüzden ayrılıyor (ilk farkta
+hız en çok 0,1 m/s).
+
 ## Nasıl ilerlenir
 
 Her adımın önce tasarımı, sonra kodu ve testleri; davranışı değiştirmeyen yapısal adımlarda altın izler ve bugünkü testler
