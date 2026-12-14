@@ -1753,6 +1753,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (Math.Abs(bestA - bestB) < 1e-9 && nA.Dot(nB) < 0.9999 && nA.Dot(nB) > 0 && BoxCorners(a, b, nva, nvb, (nA + nB).Normalized(), margin, in props, h)) return;
             }
 
+            else if (best < -2e-4 && OnEdges(sa, A, sb, B, best)) return;   // [kenar-govde] NearestContact puts the contact where they meet
+
             double supB = double.NegativeInfinity, supA = double.PositiveInfinity;
             for (int i = 0; i < nvb; i++) supB = Math.Max(supB, n.Dot(nw.Vb[i]));
             for (int i = 0; i < nva; i++) supA = Math.Min(supA, n.Dot(nw.Va[i]));

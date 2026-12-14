@@ -517,12 +517,13 @@ namespace RobotTwin.CoreSim.Mechanics
         private CollisionShape? _core;
         private double _skin;
 
-        /// <summary>[en-yakin] The solid a little inside this one (a ball's middle; a box or a cylinder a millimetre in, a fifth of its thinnest side at most), and how far in: none for a hull.</summary>
+        /// <summary>[en-yakin] The solid a little inside this one (a ball's middle; a box, a cylinder or a hull a millimetre in, a fifth of its thinnest side at most), and how far in: none for a flat hull.</summary>
         internal CollisionShape Core
         {
             get
             {
                 if (_core != null) return _core;
+                if (Kind == ShapeKind.ConvexHull) return _core = HullCore(out _skin);
                 double thin = Kind == ShapeKind.Box ? Math.Min(HalfExtents.X, Math.Min(HalfExtents.Y, HalfExtents.Z)) : Kind == ShapeKind.Cylinder ? Math.Min(Radius, HalfHeight) : 0;
                 double skin = Math.Min(1e-3, 0.4 * thin);
                 var core = Kind switch
@@ -538,6 +539,40 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         internal double Skin => Core == null ? 0 : _skin;
+
+        /// <summary>
+        /// [kenar-govde] A hull with every face moved in by <paramref name="skin"/>, so its edges run as the hull's own do. Its
+        /// corners come of the dual: seen from a point inside, a face n·x = d is the point n/d, and each face of those points'
+        /// hull is a corner of this one.
+        /// </summary>
+        private CollisionShape HullCore(out double skin)
+        {
+            skin = 0;
+            if (Planes.Length < 4 || Verts.Length < 4) return this;
+            var middle = Vec3.Zero;
+            foreach (var v in Verts) middle += v;
+            middle /= Verts.Length;
+            double thin = double.PositiveInfinity;
+            foreach (var f in Planes) thin = Math.Min(thin, -f.Distance(middle));
+            if (!(thin > 1e-6)) return this;
+            double deep = Math.Min(1e-3, 0.4 * thin);
+            var dual = new Vec3[Planes.Length];
+            for (int i = 0; i < dual.Length; i++) dual[i] = Planes[i].Normal / (-Planes[i].Distance(middle) - deep);
+            var hull = Mechanics.ConvexHull.Compute(dual);
+            if (hull.IsDegenerate) return this;
+            var core = new CollisionShape(ShapeKind.ConvexHull) { Planes = new HullPlane[Planes.Length], FloorPlane = new bool[Planes.Length] };
+            for (int i = 0; i < Planes.Length; i++) core.Planes[i] = new HullPlane(Planes[i].Normal, Planes[i].Offset - deep);
+            var corners = new System.Collections.Generic.List<Vec3>();
+            foreach (var f in hull.Planes)
+                if (f.Offset > 1e-12) corners.Add(middle + f.Normal / f.Offset);
+            if (corners.Count < 4) return this;
+            core.Verts = corners.ToArray();
+            core.Caster = new bool[core.Verts.Length];
+            foreach (var v in core.Verts) core.BoundingRadius = Math.Max(core.BoundingRadius, v.Length);
+            core.Enclose(core.Verts);
+            skin = deep;
+            return core;
+        }
 
         /// <summary>A point as a solid, for the distance to one.</summary>
         private static readonly CollisionShape APoint = new CollisionShape(ShapeKind.Sphere) { Radius = 0 };

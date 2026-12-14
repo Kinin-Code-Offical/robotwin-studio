@@ -27,9 +27,31 @@ namespace RobotTwin.CoreSim.Mechanics
             double margin = Margin(a, b, h);
             var A = Bodies[a];
             var B = Bodies[b];
-            double gap;
-            Vec3 n;
-            if (NearestPoints(sa, A.Position, A.Orientation, sb, B.Position, B.Orientation, out var pa, out var pb) && (pa - pb).Length > 1e-7)
+            if (!Gap(sa, A, sb, B, out double gap, out var n, out var pa)) return;
+            if (gap >= margin) return;
+            // (a hull's distance outside its edges is told by its faces' planes, so a contact may claim less of a gap than there is)
+            for (int c = first; c < nw.Count; c++)
+                if (nw.Contacts[c].Sep < gap + 1e-4 && nw.Contacts[c].N.Dot(n) > NearestFacing) return;
+            AddContact(a, b, pa, n, gap, (1 << 13) + 1, PairOf(A.MaterialIndex, B.MaterialIndex), 0, h);
+        }
+
+        /// <summary>
+        /// [kenar-govde] Whether two hulls that overlap by <paramref name="best"/> (negative) as far as their faces tell meet on their
+        /// edges: no face's normal parts two edges crossing, and the one nearest to it had two parts 3.4 mm inside each other in
+        /// the substep they touched. They are as deep as their nearest points say, clearly less than any face does (a tie is a face
+        /// resting on a face).
+        /// </summary>
+        private static bool OnEdges(CollisionShape sa, SceneBody A, CollisionShape sb, SceneBody B, double best) =>
+            Convex(sa) && Convex(sb) && Gap(sa, A, sb, B, out double gap, out _, out _) && gap > best + Math.Max(1e-4, 0.05 * -best);
+
+        /// <summary>
+        /// How far two convex solids are apart (negative: how deep one is in the other), the direction from
+        /// b to a, and a's nearest point. False when they overlap by more than their skins.
+        /// </summary>
+        private static bool Gap(CollisionShape sa, SceneBody A, CollisionShape sb, SceneBody B, out double gap, out Vec3 n, out Vec3 pa)
+        {
+            (gap, n) = (0, Vec3.UnitZ);
+            if (NearestPoints(sa, A.Position, A.Orientation, sb, B.Position, B.Orientation, out pa, out var pb) && (pa - pb).Length > 1e-7)
             {
                 gap = (pa - pb).Length;
                 n = (pa - pb) / gap;
@@ -37,19 +59,18 @@ namespace RobotTwin.CoreSim.Mechanics
             else
             {
                 double skin = sa.Skin + sb.Skin;
-                if (!(skin > 0) || !NearestPoints(sa.Core, A.Position, A.Orientation, sb.Core, B.Position, B.Orientation, out pa, out pb)) return;
+                if (!(skin > 0) || !NearestPoints(sa.Core, A.Position, A.Orientation, sb.Core, B.Position, B.Orientation, out pa, out pb)) return false;
                 double between = (pa - pb).Length;
-                if (!(between > 1e-7)) return;
+                if (!(between > 1e-7)) return false;
                 n = (pa - pb) / between;
-                gap = between - skin;
-                pa -= n * sa.Skin;
+                // the cores say which way; how deep, the solids' own furthest points along it (a sharp edge's core lies further in
+                // than its skin: two wedges pressed 0.5 mm into each other were taken for apart)
+                double front = n.Dot(A.Position + A.Orientation.Rotate(sa.Support(A.Orientation.InverseRotate(-n))));
+                gap = front - n.Dot(B.Position + B.Orientation.Rotate(sb.Support(B.Orientation.InverseRotate(n))));
+                pa += n * (front - n.Dot(pa));
             }
 
-            if (gap >= margin) return;
-            // (a hull's distance outside its edges is told by its faces' planes, so a contact may claim less of a gap than there is)
-            for (int c = first; c < nw.Count; c++)
-                if (nw.Contacts[c].Sep < gap + 1e-4 && nw.Contacts[c].N.Dot(n) > NearestFacing) return;
-            AddContact(a, b, pa, n, gap, (1 << 13) + 1, PairOf(A.MaterialIndex, B.MaterialIndex), 0, h);
+            return true;
         }
 
         /// <summary>The nearest points of two convex solids apart from each other; false when they overlap (or the walk does not settle).</summary>
