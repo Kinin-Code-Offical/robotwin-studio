@@ -46,7 +46,8 @@ namespace RobotTwin.CoreSim.Tests
 
         private static (WorldPhysics Physics, AnalogSimulator Sim, Resistor Device) Run(WorldDocument w, WorldObject res, double seconds, bool ownBody = true)
         {
-            w.Environment.Gravity = 0;   // afloat in the free air a datasheet measures its resistance in: on the floor it has that too
+            // held in the free air a datasheet measures its resistance in: lying on the floor it has that too, and loose it goes with a draught
+            w.Joints.Add(new WorldJoint { Id = w.NextId("J"), Kind = WorldJointKind.Fixed, ObjectA = res.Id, AnchorX = res.Pose.X, AnchorY = res.Pose.Y, AnchorZ = res.Pose.Z });
             var wc = WorldCompiler.Compile(w, Lib, c => 0.25);
             var sim = new AnalogSimulator(wc.Compiled.Circuit, new AnalogOptions { MaxStep = 1e-3 });
             sim.Initialize(InitialState.OperatingPoint);
