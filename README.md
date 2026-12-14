@@ -190,11 +190,11 @@ Installer (needs Visual Studio C++ tools): `powershell -ExecutionPolicy Bypass -
 - **0.13, performance, reliability and integration:** released (6 December): the assembly in its own environment, a material editor, wires that heat and fuses that blow, the magnetic field, a reliable and queryable headless API; what was left moved to 0.14.
 - **0.14, real hardware, digital twins and new physics:** released (7 December): a real board, PLC or robot in the loop, a recording laid over the simulation and calibrating it; creep, topology, random vibration, cracks and laminates in the strength analysis; a flow box, sand and sound in the world; adaptive physics steps; what was left moved to 0.15.
 - **0.15.x, general physics and a hybrid engine:** mechanisms work from general physical rules without code written for each (hand-drawn gears, a physical rope over a pulley, magnets by their poles, induction between separate coils), accuracy measured against independent benchmarks; learned models speed up costly computations invisibly, classical solvers give the results.
-- **0.16, sharing and physics extensions:** a run and its report shared as one link, replayed in a browser without the app, commented on; the physics and performance extensions left from 0.14.
+- **0.16, pictures, speed and live damage:** headless pictures and video with real materials, light and the physics drawn in them; smoothness measured and held; parts that break in the running world; the physics and performance extensions left from 0.14.
 - **0.17, RP2040 chip emulator:** Pico and Pico W firmware run instruction by instruction: the Cortex-M0+ core, both cores, PIO, DMA, USB and the Pico W radio, checked against a real board.
 - **0.18, STM32 chip emulator:** Blue Pill and Nucleo-F401RE on Cortex-M3 and M4F, STM32duino and HAL builds unchanged, timers, ADC and DMA cycle-accurate.
 - **0.19, industrial buses:** CAN and CANopen (CiA 402 drives), EtherNet/IP, PROFINET and EtherCAT; BLE gamepads; a block cache that speeds up the emulators.
-- **0.20, physics and manufacturing:** large-deformation and plastic FEM, immiscible liquids and bubbles, soil and sand, motor and impact sounds, warping FDM prints, GPS/IMU fusion and SLAM.
+- **0.20, sharing:** a run and its report shared as one link, replayed in a browser without the app, commented on.
 - **0.21, CAD, PCB and platform:** B-rep parametric CAD, drawings and tolerance stacks, signal integrity, push-and-shove routing and board heat, a Linux desktop.
 
 ## License
@@ -648,11 +648,11 @@ Ayrıntılar: [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md), mimari: [d
 - **0.13, performans, güvenilirlik ve bütünleşme:** yayımlandı (6 Aralık): kendi ortamında montaj, malzeme editörü, ısınan teller ve atan sigortalar, manyetik alan, güvenilir ve sorgulanabilir başsız API; kalanlar 0.14'e taşındı.
 - **0.14, gerçek donanım, dijital ikiz ve yeni fizik:** yayımlandı (7 Aralık): gerçek kart, PLC ya da robot döngüde, kayıt simülasyonun üstünde ve onu kalibre ediyor; dayanım analizinde sünme, topoloji, rastgele titreşim, çatlak ve laminat; dünyada akış kutusu, kum ve ses; uyarlanabilir fizik adımı; kalanlar 0.15'e taşındı.
 - **0.15.x, genel fizik ve hibrit motor:** mekanizmalar kendilerine özel kod olmadan genel fizik kurallarından çalışır (kendi çizilen dişliler, fiziksel ip ve makara, kutuplu mıknatıslar, ayrı bobinler arasında indüksiyon), doğruluk bağımsız kıyaslarla ölçülür; ortak fiziksel nesne, operatör kütüphanesi, etkileşim grafiği ve fizik derleyicisi; öğrenilmiş modeller bu iskelete görünmez biçimde takılır, sayıları ve doğrulamayı klasik çözücüler yapar.
-- **0.16, paylaşım ve fizik genişlemeleri:** bir koşu ve raporu tek bağlantıyla paylaşılır, uygulama kurulmadan tarayıcıda oynatılır, yorumlanır; 0.14'ten kalan fizik ve performans genişlemeleri (sıvılar, FEM, kırılma, kompozit, akış, 3B yazıcı, toprak, çekirdek ve süreç ayrımı).
+- **0.16, görüntü, hız ve canlı hasar:** gerçek malzeme ve ışıkla, fiziği de gösteren başsız resim ve video; ölçülen ve sınırlanan akıcılık; çalışan dünyada kırılan parçalar; 0.14'ten kalan fizik ve performans genişlemeleri (sıvılar, FEM, kırılma, kompozit, akış, 3B yazıcı, toprak, çekirdek ve süreç ayrımı).
 - **0.17, RP2040 yonga emülatörü:** Pico ve Pico W yazılımı komut komut çalışır: Cortex-M0+ çekirdeği, iki çekirdek, PIO, DMA, USB ve Pico W'nin radyosu, gerçek kartla karşılaştırılmış.
 - **0.18, STM32 yonga emülatörü:** Blue Pill ve Nucleo-F401RE, Cortex-M3 ve M4F ile; STM32duino ve HAL derlemeleri değiştirilmeden, zamanlayıcılar, ADC ve DMA çevrim doğruluğunda.
 - **0.19, endüstriyel veriyolları:** CAN ve CANopen (CiA 402 sürücüler), EtherNet/IP, PROFINET ve EtherCAT; BLE kumandalar; emülatörleri hızlandıran blok önbelleği.
-- **0.20, fizik ve imalat:** büyük şekil değiştirmeli ve plastik FEM, karışmayan sıvılar ve kabarcıklar, toprak ve kum, motor ve çarpma sesleri, çarpılan FDM baskılar, GPS/IMU füzyonu ve SLAM.
+- **0.20, paylaşım:** bir koşu ve raporu tek bağlantıyla paylaşılır, uygulama kurulmadan tarayıcıda oynatılır, yorumlanır.
 - **0.21, CAD, PCB ve platform:** B-rep parametrik CAD, teknik resim ve tolerans yığını, sinyal bütünlüğü, itip kaydırmalı yönlendirme ve kartın ısısı, Linux masaüstü.
 
 ## Katkı, güvenlik, belgeler

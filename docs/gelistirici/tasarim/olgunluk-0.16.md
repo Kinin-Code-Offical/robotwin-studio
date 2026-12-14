@@ -1,0 +1,74 @@
+# 0.16: görüntü, hız ve canlı hasar
+
+0.15 genel fizik motorunu ve öğrenilmiş modelleri tamamlar. 0.16 yeni bir alan açmaz: var olanı daha anlaşılır, daha hızlı ve
+daha gerçek yapar. Dışarıdan gelen bir öneri listesi (14 başlık) bu sürümün girdisidir. Aşağıda her başlığın bugünkü karşılığı,
+eksiği ve yol haritasındaki maddesi var.
+
+## Bildirilen hatalar: güncel motorda yeniden ölçüldü
+
+Liste 0.15.1'in bağımsız denemelerinden hatalar bildiriyor. Düzenekler yeniden kuruldu, sayılar 14 Aralık 2026'nın motorundan:
+
+| Bulgu | 0.15.1'de | Bugün | Test |
+| --- | --- | --- | --- |
+| Sürgülü kapı, rayın hizası dışında bir engele çarpınca | 77,5 mm içine giriyor, raydan 32,09 mm kayıyor, defter %99,74 açık | 0,002 mm; 0,1 mm; %0,2 (5–500 kg engel, 1 ve 3 m/s) | `ReportedWorldsTests` |
+| 54 bloklu Jenga kulesi | 3,10 mm iç içe | dururken 0,033 mm, ortasından blok çekilirken 0,062 mm | `ReportedWorldsTests` |
+| Hızlı üç eksenli serbest dönüş: açısal momentum | %8,02 | 10⁻¹¹ (60 rastgele küme) | `SpinTests`, `RandomLabInvariantTests` |
+| Mıknatısların enerjisi | %2,5–20 sapma | mıknatısların verdiği ile cismin aldığı %0,04 içinde | `MagnetLedgerTests` |
+| Diferansiyel sürüşte sağ ve sol dönüş | %32,9 fark | hazır araçlarda %0–0,7 | `DriveSymmetryTests` |
+| Yüksek kütle oranında içe girme | kalan penetrasyon | duran yük 100 000:1'de 0,000 mm. Kalan: hafif parça iki cisim arasında sıkışırken (365:1'de 3,7 mm); düzeltmesi sırada | `LoadOnPlateTests`, `RandomLabArenaTests` |
+| Eşzamanlı simetrik çarpışma | küçük yönsel sapma | en çok 1,2 µm | `SymmetricCollisionTests` |
+| Sigorta atınca enerji defteri | küçük farklar | %0,035 | `FuseEnergyTests` |
+| Düz temasın ısı iletmemesi | ısı yolu yok | **sürüyor:** 20 W ısıtılan bakır blok alüminyumun üstünde yatarken alttaki 20 s sonunda hâlâ 25,00 °C | sırada: `temas-isi` |
+
+Bildirilen düzeneklerin dosyaları elimizde yok; kapı ve kule tarife göre kuruldu. Farkı sürdüren bir dünya dosyası gelirse o da
+teste girer. Etkileşim grafiği eksiklerinden açık su, dönen mıknatıs ile bobin, uyuyan ve eskiyen temaslar 0.15.3'te eklendi
+(`InteractionGraphTests`).
+
+## Başlıklar, bugün ve eksik
+
+| Başlık | Bugün var | Eksik | Madde |
+| --- | --- | --- | --- |
+| 1. Başsız resim | Her çekirdekte çizen ışın kamerası: gölge, ışığın yönü, pozlama, kesit, saydam ve patlatılmış görünüm, kadraj | Malzemenin dokusu, pürüzlülüğü, metalliği, camı ve suyu; yumuşak gölge, ortam örtülmesi, gökyüzü ışığı; GPU | `bas-isik`, `bas-gpu` |
+| 2. Video | Başsız GIF (kare hızı, ağır çekim, olayın çevresi, katmanlar), uygulamada MP4, ara kareler, nesneyi izleyen kamera | Başsız MP4 ve WebM, 24/30/60 kare, aynı anda birkaç kamera, olaya kendiliğinden yakın plan | `video-cikti`, `video-olay` |
+| 3. AI'ın görmesi | Derinlik, yüzey normali, nesne ve sınıf maskesi, malzeme kimliği, görünürlük, hareket, nokta bulutu, sıcaklık ve gerilme; kamera parametreleri ve zaman | Çarpışma geometrisi, kuvvet ve tork okları, kütle merkezi ve atalet eksenleri, eklem ve sınırları, temas noktaları aynı resimde | `ai-katman` |
+| 4. API'den CAD | Çekme, döndürme, loft, sweep, sarmal, boolean, delik, havşa, yuvarlatma, formüllü ölçüler, yerleştirme | Kısıtlı eskiz, dişli, vida dişi, desenler, standart bağlantı elemanları, STEP'in API'den okunup yazılması | `model-api-cad`, sonra `d10-4`, `d10-12` |
+| 5. Görsel ve fiziksel geometri | Uygulamada çarpışma şekilleri görünümü, hacim ve en uzak sapma; bağlı parçalar için gömülme denetimi | Aynı ölçüler API'de, her parça için başlangıç gömülmesi ve boşluk denetimi, deliği kapanan parçanın uyarılması | `carpisma-denetim` |
+| 6. Hasar ve kırılma | Eklem, kablo, pervane, kol ve esnek gövdede kopma, akma ve yorulma; parça analizinde çatlak, delaminasyon, sünme | Katı bir parçanın canlı dünyada parçalara ayrılması ve bunun kütleye, devreye, ısıya, aerodinamiğe ve grafiğe yansıması | `canli-kirilma`, `kirilma-sonuclari`, `canli-hasar` |
+| 7. Klasik motor | Yukarıdaki tablo | Sıkışan hafif parça | `dr-sikisma` |
+| 8. Etkileşim grafiği | Temas, eklem, ip, kablo, ısı, mıknatıs, sıvı, gaz, indüksiyon, ışık; büyüklüğü, operatörü, doğduğu ve bittiği an | Düz temastan geçen ısı: ne çözülüyor ne grafikte | `temas-isi`, `hf-cizge` |
+| 9. Öğrenilmiş modeller | Arka planda; üst üste duranlar, sabit cisimler, sınırsız parça; emin olmadığında klasik çözüme dönüyor | İçbükey parçalar, sürtünme ısısı ve sıcaklığa bağlı sürtünme | `hf-baglanti`, `hf-duzeltme`, `hf-denetim` |
+| 10. CPU ve GPU | Adaların, sıvının ve analizlerin çok çekirdekli çözümü; akışın, ışınların ve toplu deneyin GPU'su | Alt sistemlerin ayrı çekirdeklerde yürümesi, tek dünyanın FEM'i ve teması GPU'da, değişmeyen bölgenin atlanması | `per-alt`, `per-simd-2`, `tek-dunya-gpu` |
+| 11. Akıcılık | Gerçek zaman oranı, gecikme kilidi, çözücü profili | %1 ve %0,1 en kötü kareler, kumanda ve yayınlama gecikmesi, çöp toplama duraklamaları; hepsi `--bench` ve CI'da sınırlı | `akicilik-olcum` |
+| 12. Hassas render | Uyarlanan ağ, hata tahmini, kontrol noktasından devam, güvenilirlik denetimi | Çözücünün ve ağın kendiliğinden seçimi, kalan süre, yakınsamayan sonucun sonuçta yazması | `hf-render` |
+| 13. Laboratuvar | On bir rastgele aile, elle hesaplanan cevaplar, bozulan dünyanın sadeleşmesi | Bütün mekanizmalar: saat, bilardo, rulman, dişli kutusu, pompa, su çarkı, çok eklemli robot | `lab-mekanizma` |
+| 14. Olgunluk | – | Bu sürümün kendisi | – |
+
+## Sıra
+
+1. **Motor önce.** 0.15.x: eklemlerin açısal momentumu (`eklem-momentum`), sıkışan hafif parça (`dr-sikisma`), duran temastan ısı
+   (`temas-isi`), öğrenilmiş modelin üçüncü sürümü.
+2. **Görmek.** `bas-isik` ve `ai-katman`: bir mekanizmanın resmine bakan kişi ya da AI ne olduğunu ve ne taşıdığını anlamalı.
+   Ardından `video-cikti`.
+3. **Ölçmek.** `akicilik-olcum` ve `lab-mekanizma`: hızlandırmadan önce sayı, yeni özellikten önce kural.
+4. **Kırılmak.** `canli-kirilma`, sonra sonuçları.
+5. **Hızlanmak.** `per-alt`, `tek-dunya-gpu`.
+6. `model-api-cad` ve `carpisma-denetim` aralara girer; ikisi de ötekileri beklemez.
+
+## İlk iki işin tasarımı
+
+**Başsız ışık (`bas-isik`).** Işın kamerası kalır, yanına yansıma ve ışık hesabı gelir: her yüzeyin rengi, pürüzlülüğü, metalliği ve
+saydamlığı uygulamanın malzeme tablosundan (`Materials3D`) okunur; iki kopya tutulmaz, tablo çekirdeğe taşınır. Işık üç kaynaktan:
+güneş (açısal çapı kadar yumuşak gölge), gökyüzü (yönü eşit dağılan birkaç ışınla, aynı ışınlar ortam örtülmesini verir) ve
+sahnenin ışıkları. Cam ve su kırılma ve Fresnel ile. Gürültü tohumlu ve pikselin yerine bağlı: aynı dünya, tohum ve kamera aynı
+resmi verir, bir çekirdekte de yirmi dörtte de. Eski düz resim `style: flat` ile kalır, çünkü eğitim verisi ve eski kayıtlar ona
+bağlı. Ölçütler: düz bir levhanın parlaklığı cosθ yasasında, beyaz fırın testinde enerji artmaz, camın yansıttığı Fresnel'in
+verdiği kadar; 1280 × 720 bir resim bu bilgisayarda 1 saniyenin altında.
+
+**Fiziksel katmanlar (`ai-katman`).** `render.frame` `layers` listesi alır: `collision`, `contacts`, `forces`, `com`, `inertia`, `joints`.
+Her katman hem resme çizilir hem sayısı verilir (nesne, nokta, yön, büyüklük, birim, ölçek), böylece ok okunmak zorunda kalınmaz.
+Sayılar yeni bir hesap değildir: `contacts.list`, `hinge.list` ve `world.graph` ne diyorsa odur; test ikisini karşılaştırır.
+
+**Canlı kırılma (`canli-kirilma`), ana çizgiler.** Parça, çarpmada taşıdığı yüklerle (bugün `part.stress`'in dünyadan aldığı) en zorlanan
+kesitinden ikiye ayrılır; kesit düzlemi en büyük asal gerilmeye diktir. Parçalar kapalı ağ olarak kesilir, kütle, atalet ve çarpışma
+şekli ağdan; hız ve açısal hız momentumu koruyacak biçimde paylaşılır, kırılma enerjisi (G_c × alan) defterden düşer. Hangi parçanın
+kırılabileceği malzemesinden gelir, mekanizmaya özel kural yoktur.

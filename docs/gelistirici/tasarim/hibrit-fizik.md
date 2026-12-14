@@ -384,13 +384,13 @@ Linux makinelerinde ölçülür; geçince bir 0.15.x erken erişim sürümünde,
 | Açıkça sıfır girilen sürtünme varsayılana dönüyor | düzeltildi: 0 sürtünmesiz, boş bırakılan tablonun (çift ve zemin) |
 | Sabit tork, sabit kuvvet yoksa uygulanmıyor | düzeltildi: kuvvet ve tork ayrı ayrı |
 | NaN/sonsuz durumun yayılması | düzeltildi: son geçerli duruma dönüş, koşu durur, cisim/temas/eklem adıyla (`invalid_state`); deney koşusu `experiment.regression` ile teste döner |
-| Sigorta eriyince enerji açığı (1 Ω'da %85) | araştırılacak: ısı adımında gücün yerine biriken enerji |
-| Aşırı kütle oranında temas girişi (1000:1'de 19 mm) | araştırılacak: kütle oranına dayanıklı temas çözümü |
-| Çok eklemli zincirde 30–40 ms'de geçersiz durum | araştırılacak |
-| Kendi evolvent dişlilerinde yapay giriş ve sıkışma | araştırılacak: içbükey ayrıştırmanın diş boşluklarını kapatması |
-| Fiziksel iple Atwood makinesi | araştırılacak: ipin güzergâhı, makara ataleti, ip–makara sürtünmesi |
-| Aynı kutuplu mıknatısların çekmesi | doğrulandı: mıknatıs–çelik modeli mıknatıs–mıknatısa da uygulanıyor |
-| Ayrı bobinler arasında indüksiyon yok | araştırılacak: karşılıklı endüktans altyapısı var, düzenekte sıfır |
+| Sigorta eriyince enerji açığı (1 Ω'da %85) | düzeltildi: enerji çözücünün her adımında sayılıyor, açık %0,035 (`FuseEnergyTests`) |
+| Aşırı kütle oranında temas girişi (1000:1'de 19 mm) | düzeltildi: 100 000:1'de 0,000 mm (`MassRatioContactTests`); iki cisim arasında sıkışan hafif parça sırada (`dr-sikisma`) |
+| Çok eklemli zincirde 30–40 ms'de geçersiz durum | düzeltildi: zincir tek sistem olarak çözülüyor, kendi halkalarına değen zincirde de (`RandomLabTests`, `MassRatioContactTests`) |
+| Kendi evolvent dişlilerinde yapay giriş ve sıkışma | düzeltildi: diş boşlukları açık kalıyor, aktarım oranı temastan (`EvolventGearTests`) |
+| Fiziksel iple Atwood makinesi | düzeltildi: kıyas kataloğunda, %0,05 içinde (`benchmarks/atwood.json`) |
+| Aynı kutuplu mıknatısların çekmesi | düzeltildi: mıknatıslar kutuplarıyla, iki diskin kesin kuvvetine %0,46 (`benchmarks/magnet-poles.json`) |
+| Ayrı bobinler arasında indüksiyon yok | düzeltildi: ayrı bobinler karşılıklı endüktanslarıyla bağlı (`CoilCouplingTests`) |
 
 ## Bağımsız kıyas kataloğu (ilk dilim)
 
