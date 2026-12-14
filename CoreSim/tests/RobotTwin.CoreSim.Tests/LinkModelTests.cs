@@ -195,6 +195,52 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [hf-baglanti] Format 3 reads the true distance between a pair's shapes, as the pipeline does (its own numbers, from
+        /// another engine's distance routine): blocks, a tilted can, a ball and a turned steel plate, touching, 0.5 mm, 4.5 mm,
+        /// 16 mm, 21 mm, 26 mm apart and past the 50 mm that is "far"; the line between the centres says −2.3 mm for the first
+        /// pair, which is 4.5 mm apart. Last, how hard the two pushes press the pair together, in g.
+        /// </summary>
+        [Fact]
+        public void FormatThreeReadsTheTrueGapAsThePipelineDoes()
+        {
+            var z = new Mechanics.Vec3(0, 0, 1);
+            LinkModel.Part Of(string shape, double[] half, string material, Mechanics.Vec3 at, Mechanics.Quat turn, double px = 0, double py = 0) => new LinkModel.Part
+            {
+                Shape = shape, Half = half, Material = material, Position = at, Orientation = turn, Push = new Mechanics.Vec3(px, py, 0), PushPerKg = Math.Sqrt(px * px + py * py)
+            };
+            var parts = new[]
+            {
+                Of("box", new[] { 0.02, 0.015, 0.01 }, "plastik", new Mechanics.Vec3(0.03, 0.01, 0.0505), Mechanics.Quat.FromAxisAngle(z, 0.4), 1.5, -0.5),
+                Of("cylinder", new[] { 0.015, 0.03 }, "aluminyum", new Mechanics.Vec3(0.07, 0.04, 0.03), Mechanics.Quat.FromAxisAngle(new Mechanics.Vec3(1, 0, 0), 1.0)),
+                Of("box", new[] { 0.03, 0.01, 0.02 }, "celik", new Mechanics.Vec3(0.03, 0.06, 0.02), Mechanics.Quat.FromAxisAngle(z, 0.4), 0, -2),
+                Of("sphere", new[] { 0.02 }, "kaucuk", new Mechanics.Vec3(-0.03, 0.02, 0.06), Mechanics.Quat.Identity)
+            };
+            var plate = new LinkModel.Fixed
+            {
+                Half = new[] { 0.1, 0.08, 0.02 }, Material = "celik", Position = new Mechanics.Vec3(0.01, -0.02, 0.02), Orientation = Mechanics.Quat.FromAxisAngle(z, Math.PI / 6)
+            };
+            void Same(double[] got, double share, double log, double press)
+            {
+                Assert.Equal(LinkModel.EdgeLength(3), got.Length);
+                var want = new[] { share, log, press };
+                for (int i = 0; i < 3; i++) Assert.True(Math.Abs(want[i] - got[15 + i]) < 2e-5, $"[{15 + i}] {got[15 + i]:R} for {want[i]:R}");
+            }
+
+            Same(LinkModel.PairFeatures3(parts[0], parts[1]), 0.062879410985, 0.742147791822, 0.084885495891);
+            Same(LinkModel.PairFeatures3(parts[0], parts[2]), 0.327295639032, 1.34358554976, 0.130535720164);
+            Same(LinkModel.PairFeatures3(parts[0], parts[3]), 0.340060280561, 1.22936461441, -0.157297083286);
+            Same(LinkModel.PairFeatures3(parts[1], parts[2]), 0, 0, 0.088977733022);
+            Same(LinkModel.PairFeatures3(parts[1], parts[3]), 0.769230769231, 1.707570176098, 0);
+            Same(LinkModel.PairFeatures3(parts[2], parts[3]), 0.445992158061, 1.425001486802, 0.098893221218);
+            Same(LinkModel.FixedPairFeatures3(plate, parts[0]), 0.018569533818, 0.176091259056, 1);
+            Same(LinkModel.FixedPairFeatures3(plate, parts[1]), 0, 0, 1);
+            Same(LinkModel.FixedPairFeatures3(plate, parts[2]), 0, 0, 1);
+            Same(LinkModel.FixedPairFeatures3(plate, parts[3]), 0, 0, 1);
+            Same(LinkModel.FloorPairFeatures3(parts[1], "ahsap"), 0.0259748011519413, 0.33623273101639406, 0);
+            Assert.InRange(LinkModel.GapBetween(parts[0], parts[1]), -0.0024, -0.0023);   // they overlap, by the line between the centres
+        }
+
+        /// <summary>
         /// [zemin-tutusu] The world's floor grip scales every pair on the floor, so a model trained with it reads the floor's
         /// friction scaled (the pipeline's own numbers for a rubber block pushed on wood at 1.2 of the table); one whose card
         /// does not name it reads the materials' table, and a grip outside the card's range is outside its training.

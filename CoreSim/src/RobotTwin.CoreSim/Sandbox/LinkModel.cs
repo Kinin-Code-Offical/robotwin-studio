@@ -113,13 +113,14 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>
         /// [hf-baglanti] Its format: 1 reads parts and the floor; 2 also reads fixed bodies as their own kind of node (a flag on
-        /// every node), each pair a flag for a fixed body and how hard the part is pressed onto the surface the pair meets at.
+        /// every node), each pair a flag for a fixed body and how hard the part is pressed onto the surface the pair meets at;
+        /// 3 also reads the true distance between a pair's shapes and how hard the pushes press the two together.
         /// </summary>
         public int Format { get; private set; } = 1;
 
         public static int NodeLength(int format) => format == 1 ? 23 : 24;
 
-        public static int EdgeLength(int format) => format == 1 ? 11 : 15;
+        public static int EdgeLength(int format) => format == 1 ? 11 : format == 2 ? 15 : 18;
 
         /// <summary>[hf-baglanti] What the model was trained on, from its card's "kapsam" (the first model's card has none: its training).</summary>
         public LinkScope Scope { get; private set; } = new LinkScope();
@@ -159,7 +160,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 using var doc = JsonDocument.Parse(bytes);
                 var r = doc.RootElement;
                 string? format = r.GetProperty("bicim").GetString();
-                int version = format == "robotwin-linknet-1" ? 1 : format == "robotwin-linknet-2" ? 2 : 0;
+                int version = format == "robotwin-linknet-1" ? 1 : format == "robotwin-linknet-2" ? 2 : format == "robotwin-linknet-3" ? 3 : 0;
                 if (version == 0)
                 {
                     why = "unknown format";
@@ -528,6 +529,55 @@ namespace RobotTwin.CoreSim.Sandbox
             double dist = d.Length;
             var u = d / Math.Max(dist, 1e-12);
             return Concat(Concat(PairFeatures(bi, bj), new double[] { 0, 0 }), Gap(dist - Extent(bi, u) - Extent(bj, u), bi.Reach + bj.Reach));
+        }
+
+        /// <summary>[format 3] Beyond this (m) two shapes are far for the model, however far.</summary>
+        public const double Far = 0.05;
+
+        private static Mechanics.CollisionShape ShapeOf(Part p) => p.Shape switch
+        {
+            "sphere" => Mechanics.CollisionShape.Sphere(p.Half[0]),
+            "cylinder" => Mechanics.CollisionShape.Cylinder(p.Half[0], 2 * p.Half[1]),
+            _ => Mechanics.CollisionShape.Box(new Vec3(2 * p.Half[0], 2 * p.Half[1], 2 * p.Half[2]))
+        };
+
+        /// <summary>
+        /// [format 3] The shortest distance between two shapes (0: they touch or overlap; at most <see cref="Far"/>). Format 2's
+        /// gap runs along the line between the centres, from each one's reach along it: for two boxes side by side it is off by
+        /// 2–4 mm, at worst 30, so a pair that touches looked the same as one half a millimetre apart.
+        /// </summary>
+        public static double TrueGap(Part a, Part b) => TrueGap(ShapeOf(a), a.Position, a.Orientation, a.Reach, b);
+
+        /// <summary>[format 3] The shortest distance between a fixed box and a part, as <see cref="TrueGap(Part, Part)"/>.</summary>
+        public static double TrueGap(Fixed f, Part b) =>
+            TrueGap(Mechanics.CollisionShape.Box(new Vec3(2 * f.Half[0], 2 * f.Half[1], 2 * f.Half[2])), f.Position, f.Orientation, f.Reach, b);
+
+        private static double TrueGap(Mechanics.CollisionShape a, Vec3 at, Quat turn, double reach, Part b)
+        {
+            if ((b.Position - at).Length - reach - b.Reach > Far) return Far;
+            return Mechanics.PhysicsScene.NearestPoints(a, at, turn, ShapeOf(b), b.Position, b.Orientation, out var pa, out var pb) ? Math.Min(Far, (pa - pb).Length) : 0;
+        }
+
+        /// <summary>[format 3] A part and the floor: format 2's, whose height over the floor is already the true one, and no push between two parts.</summary>
+        public static double[] FloorPairFeatures3(Part b, string floor, double slopeRad = 0, double grip = 1)
+        {
+            var two = FloorPairFeatures2(b, floor, slopeRad, grip);
+            return Concat(two, new[] { two[^2], two[^1], 0 });
+        }
+
+        /// <summary>[format 3] Two parts: format 2's, their true gap two ways, and how hard their pushes press them together along their centres' line, in g.</summary>
+        public static double[] PairFeatures3(Part bi, Part bj)
+        {
+            var d = bj.Position - bi.Position;
+            var u = d / Math.Max(d.Length, 1e-12);
+            return Concat(Concat(PairFeatures2(bi, bj), Gap(TrueGap(bi, bj), bi.Reach + bj.Reach)), new[] { (bi.Push - bj.Push).Dot(u) / G });
+        }
+
+        /// <summary>[format 3] A fixed box and a part: format 2's, their true gap two ways, and the press onto the box again.</summary>
+        public static double[] FixedPairFeatures3(Fixed f, Part b)
+        {
+            var two = FixedPairFeatures(f, b);
+            return Concat(Concat(two, Gap(TrueGap(f, b), b.Reach)), new[] { two[12] });
         }
 
         /// <summary>[format 2] How hard the part's weight and push press it onto a surface whose outward normal is n, in g.</summary>
