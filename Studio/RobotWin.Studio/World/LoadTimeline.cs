@@ -194,6 +194,8 @@ namespace RobotWin.Studio.World
             return changed;
         }
 
+        private double _stillFrom, _stillSpan;   // the part of the time in view as the run began
+
         public string? PickedLoad => _picked.Count == 1 ? _picked.First() : null;
 
         public void Show(WorldDocument? world)
@@ -220,7 +222,15 @@ namespace RobotWin.Studio.World
             set
             {
                 if (value.Equals(_now)) return;
+                if (double.IsNaN(_now)) (_stillFrom, _stillSpan) = (_from, _span);
+                bool stopped = double.IsNaN(value);
                 _now = value;
+                if (stopped && _grab == Grab.None && _span == _stillSpan && _from != _stillFrom)
+                {
+                    _from = _stillFrom;   // the run took the view along: back where the clips are
+                    _plot.InvalidateVisual();
+                }
+
                 if (!double.IsNaN(value) && _grab == Grab.None && (value > _from + _span || value < _from))
                 {
                     _from = Math.Max(0, value - 0.1 * _span);
@@ -1119,6 +1129,12 @@ namespace RobotWin.Studio.World
                     var r = ClipRect(row, k, Shown(load));
                     var box = new TextBox { Width = load.HasFunctions ? 220 : 120, Height = LaneHeight - 4, Text = load.Size ?? load.Vector.Length.ToString("0.####", CultureInfo.CurrentCulture), HorizontalContentAlignment = HorizontalAlignment.Right };
                     string typed = box.Text;
+                    if (load.HasFunctions)
+                    {
+                        box.HorizontalContentAlignment = HorizontalAlignment.Left;
+                        box.SetResourceReference(Control.FontFamilyProperty, "F.Mono");
+                    }
+
                     Canvas.SetLeft(box, Math.Max(HeaderWidth + 2, Math.Min(_plot.ActualWidth - box.Width - 4, r.Left)));
                     Canvas.SetTop(box, r.Top - 1);
                     _over.Children.Clear();

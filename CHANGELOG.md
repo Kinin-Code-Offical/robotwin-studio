@@ -24,6 +24,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **What is being typed in a load's box stays:** a click that moved on from a box the world was rebuilding its panel for was lost, and the panel jumped to its top. The panel waits for the mouse and an open list, and keeps its place and the box you are in [yuk-cizelgesi]
+- **A new force moves the part it is put on:** it began below what the friction under a standing part holds [yuk-cizelgesi]
+- **A part is added where you right-clicked:** **Add** in the 3D view's menu put it beside the last one [dunya-ekle]
+- **After a stop the view is where it was:** the selection's box stayed where the run had left the part, and the timeline at the run's last second [yuk-cizelgesi]
+- **Pulling with the mouse shows its force:** the part's card covered the arrow's value while it was pulled. In lists, what cannot be chosen is dim [fare-cekme]
+- **A slider crank whose rod is as long as its crank keeps its energy:** as the block passes the crank's axle the rod turns over within microseconds, and up to 37 % of the energy went in one step. A linkage that speeds up within a step takes finer substeps for the rest of it; at most 0.4 % goes now [hizli-mekanizma]
+- **A strong motor no longer pulls its linkage's joints open:** a motor of 50 N·m on a light steel parallelogram opened them by up to 8.6 mm; what a drive pushes is held together with the joints, and they stay within 0.04 mm [mafsal-surucu]
+- **A vacuum cup lifts no more than it holds:** a cup that had lost its part took it again in the next millisecond, so one of 44 N carried 49 N up in hops. It takes it again only when pressed onto it anew, and its vacuum closes the bellows, drawing the part up by up to 12 mm; the part is no longer jerked off the table [vakum-koruk]
 - **The timeline names parts as the scene tree does:** in English a box the app named itself stood as "Box 2" in the tree and "Kutu 2" on the timeline [yuk-tetik]
 - **A glass is clear all round:** what stood behind a hollow glass was cut into upright bands and, at its foot, into rays, as its near wall showed in some slices and the far inside in others. The outer wall shows everywhere [cam-katman]
 - **A run that stopped at an invalid state says so afterwards:** `sim.status` gave `halted: false` after a step had answered `invalid_state`; it gives `halted: true` and the reason until the world is reset [dr-gecersiz-durum]

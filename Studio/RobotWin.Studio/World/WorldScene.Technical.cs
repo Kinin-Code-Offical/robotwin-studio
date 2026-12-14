@@ -522,7 +522,7 @@ namespace RobotWin.Studio.World
             _techMarks.Com = On(_techCom);
             if (hadMarks || _techMarks.Com != null || _techMarks.Joints.Count > 0 || _techMarks.Skeleton != null) _techMarks.InvalidateVisual();
 
-            if (_techAt is not { } at || SelectionChromeHidden)
+            if (_techAt is not { } at || SelectionChromeHidden || _pulling)   // (a part held by the mouse: its place is the force's)
             {
                 _techLabel.Visibility = Visibility.Collapsed;
                 PlaceMiniBar(0, 0, 0, false);   // [men-mini]

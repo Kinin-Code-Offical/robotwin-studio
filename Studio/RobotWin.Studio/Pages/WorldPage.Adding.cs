@@ -28,6 +28,14 @@ namespace RobotWin.Studio.Pages
         private WorldPose NewPose()
         {
             var p = Scene.DropPoint();
+            if (Scene.AddAt is { } at)
+            {
+                // [men-yer] the Add menu opened there: on the grid, whatever is beside it
+                Scene.AddAt = null;
+                var (gx, gy) = Scene.SnapXY(at.X, at.Y);
+                return new WorldPose { X = gx, Y = gy, Z = Scene.GroundZAt(gx, gy) };
+            }
+
             // Keep new objects from landing exactly on top of each other.
             double x = p.X, y = p.Y;
             var world = World!;

@@ -2285,6 +2285,15 @@ namespace RobotWin.Studio.World
         /// <summary>[men-bos] A right-click on empty room (not dragged, nothing under it): the page opens its Add menu there.</summary>
         public event Action? EmptyRightClick;
 
+        /// <summary>[men-yer] Where the Add menu was opened over the ground; null: not by a click there. What is added then stands there.</summary>
+        public Point3D? AddAt { get; set; }
+
+        /// <summary>The picked parts' boxes drawn again where the parts are now (a run stopped: back where they were laid).</summary>
+        internal void RedrawSelection()
+        {
+            if (Selected != null) RebuildOverlay();
+        }
+
         /// <summary>[montaj-ortami] A right-click on a part (not dragged): the page opens the part's menu there.</summary>
         public event Action<string>? ObjectRightClick;
 
@@ -2302,7 +2311,11 @@ namespace RobotWin.Studio.World
                     var under = Pick(up).ObjectId;
                     _orbit = null;
                     ReleaseMouseCapture();
-                    if (under == null) EmptyRightClick?.Invoke();
+                    if (under == null)
+                    {
+                        AddAt = (PickGround(up) ?? OnPlane(up, 0)) is { } ground ? new Point3D(ground.X, ground.Y, 0) : (Point3D?)null;
+                        EmptyRightClick?.Invoke();
+                    }
                     else ObjectRightClick?.Invoke(under);
                     return;
                 }

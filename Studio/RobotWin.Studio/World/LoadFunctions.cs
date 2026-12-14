@@ -23,6 +23,7 @@ namespace RobotWin.Studio.World
     {
         private readonly TextBox _box;
         private readonly TextBlock _wrong;
+        private readonly Action _take;
         private string _was;
 
         /// <summary>The text as it is typed (it may not be readable yet).</summary>
@@ -36,7 +37,7 @@ namespace RobotWin.Studio.World
             caption.SetResourceReference(TextBlock.ForegroundProperty, "B.TextSecondary");
             Children.Add(caption);
             var row = new DockPanel();
-            var menu = new Button { Width = 26, Height = 26, Margin = new Thickness(4, 0, 0, 0), ToolTip = Lang.T("Fonksiyon ekle"), Content = new Icon { Size = 15 } };
+            var menu = new Button { Width = 26, Height = 26, Margin = new Thickness(4, 0, 0, 0), Focusable = false, ToolTip = Lang.T("Fonksiyon ekle"), Content = new Icon { Size = 15 } };
             ((Icon)menu.Content).SetResourceReference(Icon.DataProperty, "I.Function");
             menu.SetResourceReference(StyleProperty, "Btn.Icon");
             menu.Click += (_, _) => OpenMenu(menu, ready);
@@ -59,11 +60,26 @@ namespace RobotWin.Studio.World
             void Take()
             {
                 string now = Clean(_box.Text);
-                if (now == _was || (now.Length == 0 && !mayBeEmpty) || now.Length > 0 && TimedLoad.FunctionProblem(now) != null) return;
-                _was = now;
+                if (now == Clean(_was) || (now.Length == 0 && !mayBeEmpty) || now.Length > 0 && TimedLoad.FunctionProblem(now) != null) return;
+                _was = _box.Text;
                 take(now);
             }
 
+            _take = Take;
+            // a number is typed over, as in every number box: the first click takes the whole of it; in a function the click is where one
+            // writes on, and a triple click takes it all
+            _box.PreviewMouseLeftButtonDown += (_, e) =>
+            {
+                bool number = double.TryParse(Clean(_box.Text), NumberStyles.Float, CultureInfo.InvariantCulture, out double _);
+                if (e.ClickCount < 3 && (_box.IsKeyboardFocusWithin || !number)) return;
+                _box.Focus();
+                _box.SelectAll();
+                e.Handled = true;
+            };
+            _box.GotKeyboardFocus += (_, _) =>
+            {
+                if (Mouse.LeftButton != MouseButtonState.Pressed) _box.SelectAll();   // by Tab
+            };
             _box.LostKeyboardFocus += (_, _) => Take();
             _box.KeyDown += (_, e) =>
             {
@@ -93,16 +109,17 @@ namespace RobotWin.Studio.World
         public static string Clean(string text) => TimedLoad.CleanFunction(Regex.Replace(text, @"(?<=\d),(?=\d)", "."));
 
         /// <summary>What a load's function or number reads in a box: its function as written, or the number in the language's way.</summary>
-        public static string Shown(string? function, double number) => function ?? number.ToString("0.######", CultureInfo.InvariantCulture);
+        public static string Shown(string? function, double number) =>
+            function != null && !double.TryParse(function, NumberStyles.Float, CultureInfo.InvariantCulture, out number) ? function : number.ToString("0.######", CultureInfo.CurrentCulture);
 
         private void Put(string text, bool call)
         {
             int at = _box.SelectionStart;
+            _box.Focus();
             string chosen = _box.SelectedText, put = call ? text + "(" + chosen + ")" : text;
             _box.SelectedText = put;
             _box.SelectionLength = 0;
             _box.SelectionStart = at + (call && chosen.Length == 0 ? put.Length - 1 : put.Length);
-            _box.Focus();
         }
 
         private void OpenMenu(Button from, IReadOnlyList<(string Name, string Text)> ready)
@@ -120,8 +137,9 @@ namespace RobotWin.Studio.World
                 m.Items.Add(Item(Lang.T(name), text, () =>
                 {
                     _box.Text = text;
-                    _box.SelectAll();
                     _box.Focus();
+                    _box.SelectAll();
+                    _take();
                 }));
             if (ready.Count > 0) m.Items.Add(new Separator());
             foreach (var (v, what) in new[]

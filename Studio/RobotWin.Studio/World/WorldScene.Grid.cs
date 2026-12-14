@@ -39,7 +39,7 @@ namespace RobotWin.Studio.World
         private bool GridTurned => Math.Abs(Math.IEEERemainder(GridAngle, 360)) > 1e-9;
 
         /// <summary>[grid] A place in X and Y onto the grid: in the grid's own turned frame, each axis its own step.</summary>
-        private (double X, double Y) SnapXY(double x, double y)
+        internal (double X, double Y) SnapXY(double x, double y)
         {
             if (!GridTurned) return (SnapX(x), SnapY(y));
             if (!SnapOn || System.Windows.Input.Keyboard.IsKeyDown(System.Windows.Input.Key.LeftAlt)) return (x, y);

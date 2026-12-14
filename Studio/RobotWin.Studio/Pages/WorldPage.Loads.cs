@@ -108,8 +108,11 @@ namespace RobotWin.Studio.Pages
             if (_session.State != SimState.Stopped && _session.Physics is { } physics)
                 using (SimThread.Hold()) physics.SetTimedLoads(World?.Loads);
             ShowLoads();
-            BuildInspector();
+            if (!_loadCardKept) BuildInspector();
         }
+
+        /// <summary>[yuk-formul] A function's box has just given its text: the card shows what it says already and stays as it is, the keyboard in it.</summary>
+        private bool _loadCardKept;
 
         /// <summary>The world changed elsewhere (an undo, a part deleted with what was on it): the running world and the timeline follow.</summary>
         private void LoadsFollow()
@@ -151,7 +154,7 @@ namespace RobotWin.Studio.Pages
             bool joined = o.Robot != null || world.Joints.Any(j => j.Kind != WorldJointKind.Fixed && (j.ObjectA == o.Id || j.ObjectB == o.Id));
             var vector = kind.Kind switch
             {
-                TimedLoadKind.Force => new Vec3(Nice(2 * kg), 0, 0),
+                TimedLoadKind.Force => new Vec3(Nice(world.Environment.Gravity > 0 ? 0.8 * kg * world.Environment.Gravity : 2 * kg), 0, 0),   // enough to slide it
                 TimedLoadKind.Torque => new Vec3(0, 0, Nice(10 * inertia)),
                 TimedLoadKind.Impulse => new Vec3(Nice(kg), 0, 0),
                 TimedLoadKind.Twist => new Vec3(0, 0, Nice(10 * inertia)),

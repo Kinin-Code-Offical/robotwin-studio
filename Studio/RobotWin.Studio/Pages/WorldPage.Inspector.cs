@@ -26,11 +26,36 @@ namespace RobotWin.Studio.Pages
         // ================================================================ inspector
 
         /// <summary>The inspector: its sections, then each made a component card (Pages/WorldPage.Components.cs).</summary>
+        private System.Windows.Threading.DispatcherTimer? _inspectorLate;
+
+        /// <summary>
+        /// [ui-tik-kaybi] Built again while the mouse is down in it, or a list or a menu of it is open, the inspector waits for that to be
+        /// over: a value typed and another control clicked took the value as the box lost the keyboard, and the click then fell on a
+        /// control that was gone.
+        /// </summary>
+        private bool InspectorWaits()
+        {
+            static bool Busy() => Mouse.LeftButton == MouseButtonState.Pressed || Mouse.Captured is FrameworkElement { IsVisible: true };
+            if (App.IsSnapshot || !Busy() || !Inspector.IsMouseOver && !Inspector.IsKeyboardFocusWithin) return false;
+            if (_inspectorLate != null) return true;
+            _inspectorLate = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(40) };
+            _inspectorLate.Tick += (_, _) =>
+            {
+                if (Busy()) return;
+                _inspectorLate.Stop();
+                _inspectorLate = null;
+                BuildInspector();
+            };
+            _inspectorLate.Start();
+            return true;
+        }
+
         private void BuildInspector()
         {
             // [k16] built again for the same object, the inspector keeps its place: the scroll, and the field the keyboard is in
             // (a value typed and Tab pressed lands in the next field, where before the focus fell out of the inspector)
-            string? shownFor = Scene.Selected;
+            if (InspectorWaits()) return;
+            string? shownFor = Scene.Selected ?? (_loadPick != null ? "load " + _loadPick : null);
             bool same = shownFor != null && shownFor == _inspectorFor;
             int field = same ? FocusedInspectorField() : -1;
             double offset = InspectorPane.VerticalOffset;
@@ -49,6 +74,7 @@ namespace RobotWin.Studio.Pages
                 {
                     var fields = InspectorFields();
                     if (field >= fields.Count) return;
+                    if (Keyboard.FocusedElement is DependencyObject there && fields.Any(f => ReferenceEquals(f, there))) return;   // the person is in another already
                     fields[field].Focus();
                     if (fields[field] is TextBox box) box.SelectAll();
                 }), System.Windows.Threading.DispatcherPriority.Loaded);

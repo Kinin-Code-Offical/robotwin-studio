@@ -11,7 +11,10 @@ namespace RobotWin.Studio.Pages
     /// </summary>
     public partial class WorldPage
     {
-        private void ShowAddSearch() => ShowAddSearch(string.Empty);
+        private void ShowAddSearch()
+        {
+            if (ShowAddSearch(string.Empty) is { } menu) menu.Closed += (_, _) => Dispatcher.BeginInvoke(new System.Action(() => Scene.AddAt = null), System.Windows.Threading.DispatcherPriority.Background);
+        }
 
         /// <summary>[men-bos] --snapshot --fault add-search: the Add menu with "motor" typed, as the picture.</summary>
         public void SnapshotAddSearch()

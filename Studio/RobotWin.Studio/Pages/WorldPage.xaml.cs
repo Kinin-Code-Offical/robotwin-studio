@@ -457,6 +457,7 @@ namespace RobotWin.Studio.Pages
             RefreshCollisionView();   // [hull] back to the bodies a run would build
             TaskRewound();   // [ai-gorev-kalan] the task's next episode
             TwinWorldChanged();   // [ikiz-golge] the stopped shadow stands on the document again
+            Dispatcher.BeginInvoke(new Action(Scene.RedrawSelection), System.Windows.Threading.DispatcherPriority.Background);
         }
 
         private void OnNewWorld(object sender, RoutedEventArgs e) => _main.NewWorld();
