@@ -295,7 +295,7 @@ Adımın bıraktığı hata, hareket boyuna göre hızlandıkça büyür: sarkac
 | <!--v:mat.steel-kirchhoff-->Uçları 20 ve 600 °C çelik çubuğun ortası, k(T) EN 1993-1-2 (Kirchhoff dönüşümü) | 278,32 °C | 278,33 °C | +0,01 °C | +0,002 % | ±0,2 °C |
 | <!--v:mat.fit-e-->Ölçülmüş çekme eğrisinden elastisite modülü: Ramberg–Osgood eğrisi, 6061-T6'nın tipik değerleri (n = 17), malzeme editörünün uydurması | 68,9 GPa | 68,6 GPa | −0,3 GPa | −0,4 % | ±1 % |
 | <!--v:mat.fit-yield-->Aynı eğriden %0,2 ötelemeli akma dayanımı | 276,00 MPa | 275,95 MPa | −0,05 MPa | ≈0 % | ±2 % |
-| <!--v:fem.adaptive-kt-->Delikli plaka (çeyrek, 3 mm hücre) hata tahminiyle inceltilerek, 3 tur: Kt Peterson'a karşı; tahmini hata %4,97 → 0,69 → 0,27 | 3,133 | 1,841 → 3,017 → 3,151 | +0,018 | +0,6 % | ±3 % |
+| <!--v:fem.adaptive-kt-->Delikli plaka (çeyrek, 3 mm hücre) hata tahminiyle inceltilerek, 3 tur: Kt Peterson'a karşı; tahmini hata %4,97 → 0,67 → 0,24 | 3,133 | 1,841 → 3,017 → 3,151 | +0,018 | +0,6 % | ±3 % |
 | <!--v:fem.symmetry-->Desteğin üstünde ortasından bastırılan plaka: simetri düzlemli yarısı bütününe karşı, yükün altındaki çökme | −8,0124 µm | −8,0123 µm | +0,0001 µm | ≈0 % | ±0,5 % |
 | <!--v:fem.support-->10⁹ N/m³ destek üstünde 20 × 20 × 10 mm çelik blok, üstünde 1 MPa: üstünün oturması p/k + p·H/E | −1000,050 µm | −1000,050 µm | 0 µm | ≈0 % | ±1 % |
 | <!--v:fem.bolt-->12 × 12 mm kovana yapışık 4 × 4 mm çelik cıvata, 2 kN'a sıkılmış, uçları 1 kN ile ayrılmaya çekiliyor: cıvatanın çekişten payı, P·Ab/(Ab + Am) | 111,1 N | 111,1 N | 0 N | ≈0 % | ±5 % |

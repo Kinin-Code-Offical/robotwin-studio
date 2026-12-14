@@ -295,7 +295,7 @@ What the step leaves grows as the motion gets quicker for its size: a pendulum's
 | <!--v:mat.steel-kirchhoff-->Middle of a steel bar with its ends at 20 and 600 °C, k(T) from EN 1993-1-2 (Kirchhoff transform) | 278.32 °C | 278.33 °C | +0.01 °C | +0.002 % | ±0.2 °C |
 | <!--v:mat.fit-e-->Young's modulus from a measured tension curve: a Ramberg–Osgood curve with 6061-T6's typical values (n = 17), the material editor's fit | 68.9 GPa | 68.6 GPa | −0.3 GPa | −0.4 % | ±1 % |
 | <!--v:mat.fit-yield-->The 0.2 % offset yield strength from the same curve | 276.00 MPa | 275.95 MPa | −0.05 MPa | ≈0 % | ±2 % |
-| <!--v:fem.adaptive-kt-->Plate with a hole (quarter, 3 mm cells) cut finer by its error estimate, 3 rounds: Kt against Peterson; the estimated error 4.97 → 0.69 → 0.27 % | 3.133 | 1.841 → 3.017 → 3.151 | +0.018 | +0.6 % | ±3 % |
+| <!--v:fem.adaptive-kt-->Plate with a hole (quarter, 3 mm cells) cut finer by its error estimate, 3 rounds: Kt against Peterson; the estimated error 4.97 → 0.67 → 0.24 % | 3.133 | 1.841 → 3.017 → 3.151 | +0.018 | +0.6 % | ±3 % |
 | <!--v:fem.symmetry-->A plate on a support pressed in its middle: its half with a symmetry plane against the whole, the sag under the load | −8.0124 µm | −8.0123 µm | +0.0001 µm | ≈0 % | ±0.5 % |
 | <!--v:fem.support-->A 20 × 20 × 10 mm steel block on a 10⁹ N/m³ support, 1 MPa on top: its top's settlement p/k + p·H/E | −1000.050 µm | −1000.050 µm | 0 µm | ≈0 % | ±1 % |
 | <!--v:fem.bolt-->A 4 × 4 mm steel bolt bonded in a 12 × 12 mm sleeve, tightened to 2 kN, its ends pulled apart by 1 kN: the bolt's share of the pull, P·Ab/(Ab + Am) | 111.1 N | 111.1 N | 0 N | ≈0 % | ±5 % |
