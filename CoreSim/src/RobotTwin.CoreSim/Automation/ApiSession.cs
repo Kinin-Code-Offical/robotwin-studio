@@ -510,6 +510,7 @@ namespace RobotTwin.CoreSim.Automation
             AddModelMethods();   // [d12-6] model.new, model.open, model.edit, model.get, model.save, model.export (Automation/ApiSession.Model.cs)
             AddAssemblyMethods();   // [d12-6] assembly.open, assembly.save: the draft's Montaj built as a world
             AddRegionMethods();   // [mesh-bolge] region.list, region.set (Automation/ApiSession.Regions.cs)
+            AddBreakMethods();   // [canli-kirilma] breaks.list (Automation/ApiSession.Breaks.cs)
             AddLoadMethods();   // [yuk-cizelgesi] load.add, load.list, load.set, load.remove (Automation/ApiSession.Loads.cs)
             AddClothMethods();   // [h-kumas-durum] cloth.list, cloth.state (Automation/ApiSession.Cloth.cs)
             AddRunUntilMethods();

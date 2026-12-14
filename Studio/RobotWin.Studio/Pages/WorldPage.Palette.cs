@@ -333,6 +333,14 @@ namespace RobotWin.Studio.Pages
             var walls = new CheckBox { Content = "Çevre duvarları", IsChecked = env.Walls, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 6, 0, 8) };
             walls.Click += (_, _) => Edit("Duvarlar değişti", () => env.Walls = walls.IsChecked == true);
             Palette.Children.Add(walls);
+            var breaks = new CheckBox { Content = "Parçalar kırılabilir", IsChecked = env.Fracture, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 0, 0, 8) };   // [canli-kirilma]
+            breaks.Click += (_, _) =>
+            {
+                Edit("Kırılma değişti", () => env.Fracture = breaks.IsChecked == true);
+                if (_session.State != SimState.Stopped && _session.Physics is { } running)
+                    using (SimThread.Hold()) running.Fracture = env.Fracture;
+            };
+            Palette.Children.Add(breaks);
             if (env.Walls) Palette.Children.Add(NumberField("Duvar yüksekliği (m)", env.WallHeight, v => Edit("Duvar yüksekliği değişti", () => env.WallHeight = v), 0.01, 5));
             Palette.Children.Add(Action("Engel ekle (200 × 200 × 150 mm)", () => Edit("Engel eklendi", () =>
             {

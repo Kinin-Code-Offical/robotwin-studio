@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Parts break in the running world:** with Parts can break on in the Environment tab (`environment.fracture`), a rigid part comes apart at its most loaded section when it cannot carry what goes through it, by its material's strength, elongation and toughness. The pieces take their mass, inertia and shape from the cut geometry, keep the momentum, can break again and carry on the joints, ropes, cables and timeline loads that were on them; a blow gives the break its energy and goes on through. A clamped bar breaks within 0.3 % of the handbook's load. `breaks.list` tells the breaks and the pieces [canli-kirilma]
+
+### Changed
+
+- **A timeline load's arrow shows where it acts:** it stands outside the part, its head on the point where it presses on a face and its tail there where it pulls at one; a load inside the part has a dot at its place and a dashed line to where the arrow starts [yuk-cizelgesi]
+
+### Fixed
+
+- **3D views are drawn at the screen's own pixels when the interface is scaled:** with the automatic interface scale below 100 % (a window smaller than the layout wants) or a scale chosen in the settings, the picture was drawn at another size and squeezed a pixel at a time, so every edge came out in steps [uiscale]
+- **A single joint no longer gives under a load beside it:** a fixed joint, a hinge or a slide that is alone on its part now holds the force and the moment together. A 60 g bar fixed at one end and pulled with 54 N at the other stood 12 mrad down; it stays within 10 µrad [eklem-birlikte]
+
 ## [0.15.5] - 2026-12-14 (Early access)
 
 ### Added

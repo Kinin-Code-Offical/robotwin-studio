@@ -634,6 +634,19 @@ Simülasyon çalışırken ip, simülasyonun yoluyla çizilir. API'de aynı ip `
 
 Denetçide her bağlantının altında katlanmış bir **Kırılma** bölümü vardır (menteşe ve kızakta **Sınırlar ve kırılma**). **Hareket sınırlı** işaretlenince menteşe **Alt sınır** ile **Üst sınır** arasında döner (°), kızak o aralıkta kayar (mm). **Kırılma kuvveti** (N) ve **Kırılma torku** (N·m) aşılınca bağlantı kopar, olaylara yazılır ve parçalar serbest kalır; örneğin bir konsolun ucuna asılan yük köşebendi eğip koparır. 0 kopmaz demektir; vidalanmış ya da yapıştırılmış bir bağlantıda kuvvet verilmedikçe bağlantı türünün kendi dayanımı geçerlidir.
 
+### Kırılan parçalar
+
+**Ortam** sekmesindeki **Parçalar kırılabilir** açıkken katı bir parça, taşıyamadığı yükün altında en zorlanan kesitinden ayrılır. Parçaların kütlesi, ataleti ve çarpışma şekli kesilen geometriden gelir; yeniden kırılabilirler.
+
+![Yarım metreden düşen çelik bilye iki desteğin üstündeki cam şeridi kırıp aşağı geçiyor: düşerken, kırdığı an, 0,4 s sonra](../images/world-break.png)
+
+- **Malzeme:** dayanım, uzama ve kırılma tokluğu parçanın malzemesinden okunur. Cam ve PLA gibi gevrek malzeme en büyük çekme gerilmesinde, çelik gibi sünek malzeme bütün kesiti akınca kopar.
+- **Vuruş:** çarpan cisim, kopmanın gerektirdiği enerjiyi getirmiyorsa parça kırılmaz. Kırarsa yalnız o enerjiyi verir ve parçaların arasından yoluna devam eder.
+- **Bağlı olanlar:** eklem, ip, kablo ve zaman çizelgesindeki yük, tuttuğu yerin kaldığı parçayla gider.
+- **Kayıt:** ilk kırılma **Olaylar**'da arızadır; kesit alanı ve gerilmesiyle yazılır. Dünya durunca parça yeniden bütündür.
+
+Parça kırılmadan önce bükülmez ve keskin köşedeki gerilme yığılması hesaba girmez; ikisi için parçanın yapısal analizi vardır. Kalınlığı kadar kısa bir parça daha fazla bölünmez. Kırılmaları API'de [`breaks.list`](../gelistirici/API.md) verir.
+
 ### Karakter ve yapılandırılabilir eklem
 
 İkisi de aynı altı eksenli eklemdir. Eklemin çerçevesinde X eklemin eksenidir, Y ikinci eksendir (salınım ekseni), Z ikisine diktir. **Karakter eklemi** omuz, kalça ya da bir kuklanın uzuvları içindir. Bağlantı noktası yerinde kalır, parça eksen çevresinde **Burulma alt sınırı** ile **Burulma üst sınırı** arasında döner (yeni eklemde −20° … 70°). Eksenden sapması **Salınım 1 sınırı** (Y çevresinde) ile **Salınım 2 sınırı**nın (Z çevresinde) çizdiği elips koninin içinde kalır (yeni eklemde 40°). 0° o salınımı kilitler.

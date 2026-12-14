@@ -13,6 +13,7 @@ namespace RobotTwin.CoreSim
     {
         // ---- Mechanics and the world ----
         public const string BodyBroken = "body_broken";
+        public const string PartBroken = "part_broken";
         public const string Impact = "impact";
         public const string JointBroken = "joint_broken";
         public const string CableUnplugged = "cable_unplugged";
@@ -255,6 +256,7 @@ namespace RobotTwin.CoreSim
             [VesselBurst] = "A pressure vessel's wall gave way; the value is the gauge pressure in Pa.",
             [SwitchClosed] = "A timed switch (a launcher's valve, an igniter's switch) closed.",
             [SwitchOpened] = "A timed switch opened.",
+            [PartBroken] = "A rigid part parted where a section of it could not carry its load; the value is the tension there in Pa.",
             [LoadStarted] = "A timed load began; the value is its size in its own unit.",
             [LoadEnded] = "A timed load ended (its last repeat); the value is its size in its own unit.",
             [LoadGiven] = "A blow or a speed was given at once; the value is its size in its own unit.",

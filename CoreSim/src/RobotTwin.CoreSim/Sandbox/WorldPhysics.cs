@@ -75,6 +75,7 @@ namespace RobotTwin.CoreSim.Sandbox
             /// <summary>[interpolate] Unity's Rigidbody Interpolate: 0 none, 1 interpolate (the default), 2 extrapolate.</summary>
             public int Interpolation = 1;
             public SceneBody? Rotor;
+            public List<SceneBody>? Broken;   // [canli-kirilma] the other pieces of a broken part (Sandbox/WorldPhysics.Fracture.cs)
             public List<SceneBody>? Walls;   // [shell] Sandbox/WorldPhysics.Shells.cs
 
             // [flex] a flexible body's pieces from its -axis end (the first is Body), their lengths and the beam's axis (Sandbox/WorldPhysics.Flex.cs)
@@ -239,6 +240,7 @@ namespace RobotTwin.CoreSim.Sandbox
             p.BuildMagnets(world);   // [cf-manyetik] magnets and coils pull steel (Sandbox/WorldPhysics.Magnets.cs)
             p.BuildInduction();   // [em-induksiyon] coils' induced voltages and couplings, eddy currents in tubes (Sandbox/WorldPhysics.Induction.cs)
             p.BuildConstantForces();   // [cforce] Unity's Constant Force (Sandbox/WorldPhysics.ConstantForce.cs)
+            p.Fracture = world.Environment.Fracture;   // [canli-kirilma] Sandbox/WorldPhysics.Fracture.cs
             p.SetTimedLoads(world.Loads);   // [yuk-cizelgesi] Sandbox/WorldPhysics.TimedLoads.cs
             p.BuildTriggers(world, geometry);   // [trigger] Unity's trigger zones
             p.ApplyTransmittance();   // [d20-9] a part's own clarity (Mechanics/PhysicsScene.Optics.cs)
@@ -1016,6 +1018,8 @@ namespace RobotTwin.CoreSim.Sandbox
             if (it.Pieces != null)   // [mesh-bolge]
                 foreach (var b in it.Pieces)
                     if (!ReferenceEquals(b, it.Body)) yield return b;
+            if (it.Broken != null)   // [canli-kirilma]
+                foreach (var b in it.Broken) yield return b;
         }
 
         /// <summary>Current pose of an object's frame (origin = its pose point).</summary>

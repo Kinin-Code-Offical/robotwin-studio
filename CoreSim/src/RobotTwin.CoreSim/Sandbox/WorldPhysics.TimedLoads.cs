@@ -24,11 +24,15 @@ namespace RobotTwin.CoreSim.Sandbox
             public bool On;
             public double Since;                     // the start of the one that is on
             public bool Told;                        // its start is in the log
+            public bool Parted;                      // [canli-kirilma] what it acts on broke: its solids gathered again
             public List<List<SceneBody>> Bodies = new List<List<SceneBody>>();   // what it acts on, by what is bolted together
             public readonly List<SceneHold> Holds = new List<SceneHold>();
             public double Path;                      // how far a held speed should have gone
             public Vec3 Force, Torque, Point;        // in the last step
             public double Level;                     // its mean over the last step, of its full value
+            public SceneBody? Piece;                 // [canli-kirilma] the piece of a broken part its point is on, where on it, and how the part lies to it
+            public Vec3 PieceAt;
+            public Quat PieceTurn;
         }
 
         private List<RunningLoad> _timedLoads = new List<RunningLoad>();
@@ -91,9 +95,17 @@ namespace RobotTwin.CoreSim.Sandbox
                     TellStart(r);
                 }
 
+                if (r.Parted)
+                {
+                    r.Parted = false;
+                    r.Bodies = LoadedBodies(r.Item!, r.Load.Whole);
+                }
+
                 r.Force = r.Torque = Vec3.Zero;
                 if (PoseOf(r.Item!.Object.Id) is not { } pose) continue;
-                r.Point = r.Load.Point is { } at ? pose.Position + pose.Orientation.Rotate(at) : MiddleOf(r.Bodies.SelectMany(g => g));
+                if (r.Piece is { } piece) pose = (piece.Position, (piece.Orientation * r.PieceTurn).Normalized());
+                r.Point = r.Piece is { } on1 ? on1.Position + on1.Orientation.Rotate(r.PieceAt)
+                    : r.Load.Point is { } at ? pose.Position + pose.Orientation.Rotate(at) : MiddleOf(r.Bodies.SelectMany(g => g));
                 var vector = r.Load.Local ? pose.Orientation.Rotate(r.Load.Vector) : r.Load.Vector;
                 if (r.Load.IsSpeed) GiveSpeed(r, vector, t0 - since, t1 - since);
                 else Push(r, vector, t0 - since, t1 - since);
@@ -144,7 +156,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 return;
             }
 
-            if (Nearest(bodies, r.Point) is { } near) Give(near, r.Point, value, Vec3.Zero, false);
+            if ((r.Piece ?? Nearest(bodies, r.Point)) is { } near) Give(near, r.Point, value, Vec3.Zero, false);
         }
 
         private void Give(SceneBody b, Vec3 point, Vec3 force, Vec3 torque, bool spread)
@@ -357,6 +369,32 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             if (Scene.Time + Step >= r.Load.End) Tell(r, EventCodes.LoadEnded, "bitti", "ended");
+        }
+
+        /// <summary>[canli-kirilma] A part broke: a load on a point of it goes with the piece that point is on, a held speed is held on the pieces.</summary>
+        private void LoadsOnPieces(Item it, SceneBody body, Func<Vec3, int> pieceAt, IReadOnlyList<SceneBody> pieces, Func<int, Vec3> middle)
+        {
+            if (PoseOf(it.Object.Id) is not { } pose) return;
+            foreach (var r in _timedLoads)
+            {
+                if (ReferenceEquals(r.Item, it) && r.Load.Point is { } at && (r.Piece == null || ReferenceEquals(r.Piece, body)))
+                {
+                    if (r.Piece == null)
+                    {
+                        r.PieceAt = body.Orientation.InverseRotate(pose.Position + pose.Orientation.Rotate(at) - body.Position);
+                        r.PieceTurn = (body.Orientation.Conjugate * pose.Orientation).Normalized();
+                    }
+
+                    int on = pieceAt(r.PieceAt);
+                    r.Piece = pieces[on];
+                    r.PieceAt -= middle(on);
+                }
+
+                if (!r.On || !r.Bodies.Any(g => g.Contains(body))) continue;
+                foreach (var h in r.Holds) Scene.Holds.Remove(h);
+                r.Holds.Clear();
+                r.Parted = true;
+            }
         }
 
         private void Release(RunningLoad r)

@@ -681,6 +681,12 @@ namespace RobotTwin.CoreSim.Automation
                     o != null ? ColorOfObject(o) : (0.86, 0.86, 0.84), 1, VisualMeshes.Cloth(sheet)));
             }
 
+            // [canli-kirilma] a broken part as its pieces stand now
+            foreach (var o in World.Objects)
+            {
+                if (Physics.PiecesOf(o.Id) is { } pieces) list.Add(InPieces(o, pieces.Select(p => (p.Mesh, p.Body.Position, p.Body.Orientation))));
+            }
+
             foreach (var l in Physics.Liquids)
             {
                 var xyz = l.Body.Snapshot();
@@ -702,6 +708,13 @@ namespace RobotTwin.CoreSim.Automation
             return list;
         }
 
+        private VisualSurface InPieces(WorldObject o, IEnumerable<(MeshModel Mesh, Vec3 Position, Quat Orientation)> pieces)
+        {
+            var all = new MeshModel();
+            foreach (var (mesh, position, orientation) in pieces) all.Append(VisualMeshes.Placed(mesh, position, orientation));
+            return new VisualSurface(o.Id, o.Name, o.Kind.ToString().ToLowerInvariant(), ColorOfObject(o), 1, all, replacesBody: true);
+        }
+
         /// <summary>[basliksiz-render-kumas] What a recording kept at its moment: cloths, flexible bodies, liquids, the water's waves then.</summary>
         private void ReplaySurfaces(ReplayMoment replay, List<VisualSurface> list)
         {
@@ -709,7 +722,12 @@ namespace RobotTwin.CoreSim.Automation
             foreach (var o in World.Objects)
             {
                 string cls = o.Kind.ToString().ToLowerInvariant();
-                if (WorldPhysics.IsCloth(o) && replay.Cloth(o.Id) is { } cloth)
+                if (replay.Broken(o.Id) is { } broken)
+                {
+                    list.RemoveAll(s => s.Key == o.Id);
+                    list.Add(InPieces(o, broken));   // [canli-kirilma]
+                }
+                else if (WorldPhysics.IsCloth(o) && replay.Cloth(o.Id) is { } cloth)
                     list.Add(new VisualSurface(o.Id, o.Name, cls, ColorOfObject(o), 1, VisualMeshes.ClothGrid(cloth.Positions, cloth.Nx, cloth.Ny)));
                 else if (replay.FlexPieces(o.Id) is { } pieces && WorldPhysics.FlexPieceSizes(o) is { } sizes && sizes.Count == pieces.Count && Physics!.PoseOf(o.Id) is { } pose)
                 {
@@ -753,7 +771,7 @@ namespace RobotTwin.CoreSim.Automation
             foreach (var o in World.Objects)
             {
                 // a CAD part's own mesh, where the physics holds it by its hull: its pockets, holes and fillets
-                if (o.Kind != WorldObjectKind.Model || o.Mesh == null || Physics.PoseOf(o.Id) is not { } pose) continue;
+                if (o.Kind != WorldObjectKind.Model || o.Mesh == null || Physics.PoseOf(o.Id) is not { } pose || Physics.PiecesOf(o.Id) != null) continue;
                 if (!_visualMeshes.TryGetValue(o.Id, out var local))
                 {
                     try

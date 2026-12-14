@@ -67,15 +67,25 @@ namespace RobotWin.Studio.Render
         /// <summary>Raised once when the GPU stopped working (the device was lost for good): the view should go back to WPF.</summary>
         public event Action<string>? Failed;
 
+        /// <summary>How many of the screen's pixels a unit of this view takes, across and down.</summary>
+        private (double X, double Y) PixelsPerUnit()
+        {
+            var dpi = VisualTreeHelper.GetDpi(this);
+            var m = PresentationSource.FromVisual(this)?.RootVisual is Visual root && !ReferenceEquals(root, this) && TransformToAncestor(root) is MatrixTransform t ? t.Matrix : Matrix.Identity;
+            return (dpi.DpiScaleX * Math.Sqrt(m.M11 * m.M11 + m.M12 * m.M12), dpi.DpiScaleY * Math.Sqrt(m.M21 * m.M21 + m.M22 * m.M22));
+        }
+
         /// <summary>Draws the view now; false when it could not (hidden, no size, no GPU).</summary>
         public bool Draw()
         {
             if (!IsVisible || !_images[0].IsFrontBufferAvailable || !_images[1].IsFrontBufferAvailable) return false;
             if (_source.Camera is not ProjectionCamera camera || camera is not (PerspectiveCamera or OrthographicCamera)) return false;
             if (!_source.IsVisible) return false;
-            // The size of the view it stands in for (an Image takes its size from its picture, which has none at first).
-            var dpi = VisualTreeHelper.GetDpi(this);
-            int w = (int)Math.Ceiling(_source.ActualWidth * dpi.DpiScaleX), h = (int)Math.Ceiling(_source.ActualHeight * dpi.DpiScaleY);
+            // The size of the view it stands in for (an Image takes its size from its picture, which has none at first), in the
+            // screen's own pixels: [uiscale] the interface's scale is on it besides the monitor's. Drawn at another size, the
+            // picture was stretched a pixel at a time and every edge came out in steps.
+            var (sx, sy) = PixelsPerUnit();
+            int w = (int)Math.Round(_source.ActualWidth * sx), h = (int)Math.Round(_source.ActualHeight * sy);
             if (w < 2 || h < 2) return false;
             var window = Window.GetWindow(this);
             if (window == null) return false;

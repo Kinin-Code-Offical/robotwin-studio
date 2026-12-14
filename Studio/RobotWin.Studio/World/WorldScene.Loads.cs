@@ -14,7 +14,9 @@ namespace RobotWin.Studio.World
     /// <summary>
     /// [yuk-cizelgesi] What the timeline puts on the parts, over the scene: while it acts, an arrow at its place along the push
     /// or the speed (an arc about the axis for a twist or a turning) with its value now; the picked clip's always, dim while it
-    /// waits. And the object a clip is held over, outlined.
+    /// waits. The place is a dot; the arrow stands outside the part, its head on the dot where it presses on a face, its tail
+    /// there where it pulls at one, and where its line leaves the part when the place is inside. And the object a clip is held
+    /// over, outlined.
     /// </summary>
     public sealed partial class WorldScene
     {
@@ -77,13 +79,42 @@ namespace RobotWin.Studio.World
                     if (!seen) continue;
                     double scale = PixelsPerMetre(from);
                     var along = (near - start) / 0.01 / Math.Max(1e-9, scale);
+                    bool presses = false;
+                    var leaves = start;
+                    if (!l.Turns && !b.IsEmpty && it.Current is var placed && placed.HasInverse)
+                    {
+                        // where the push's line goes from its place, in the part's own frame
+                        placed.Invert();
+                        var (on, dir) = (placed.Transform(from), placed.Transform(way));
+                        double ahead = WayOut(b, on, dir), behind = WayOut(b, on, -dir), thin = 0.02 * Math.Min(b.SizeX, Math.Min(b.SizeY, b.SizeZ));
+                        presses = behind <= thin && ahead > thin;
+                        if (!presses && ahead > thin && Project(from + way * ahead) is var (exit, _, inView) && inView) leaves = exit;
+                    }
+
                     double size = Math.Abs(level) * l.Vector.Length;
                     string text = size.ToString(size >= 100 ? "0" : size >= 10 ? "0.#" : "0.##", CultureInfo.CurrentCulture) + " " + TimedLoad.UnitOf(l.Kind);
-                    _loadMarks.Marks.Add((start, along * (30 + 40 * Math.Min(1, Math.Abs(level))), l.Turns, LoadClipKind.Of(l).Brush, text, now != null, picked));
+                    _loadMarks.Marks.Add((start, leaves, presses, along * (30 + 40 * Math.Min(1, Math.Abs(level))), l.Turns, LoadClipKind.Of(l).Brush, text, now != null, picked));
                 }
             }
 
             if (had || _loadMarks.Marks.Count > 0 || _loadMarks.Box != null) _loadMarks.InvalidateVisual();
+        }
+
+        /// <summary>How far a line from a point goes before it is out of a box; 0 from outside it.</summary>
+        private static double WayOut(Rect3D b, Point3D from, Vector3D way)
+        {
+            double far = double.PositiveInfinity;
+            const double near = 1e-6;
+            void Side(double at, double go, double lo, double size)
+            {
+                if (at < lo - near || at > lo + size + near) far = 0;
+                else if (Math.Abs(go) > 1e-9) far = Math.Min(far, Math.Max(0, ((go > 0 ? lo + size : lo) - at) / go));
+            }
+
+            Side(from.X, way.X, b.X, b.SizeX);
+            Side(from.Y, way.Y, b.Y, b.SizeY);
+            Side(from.Z, way.Z, b.Z, b.SizeZ);
+            return double.IsFinite(far) ? far : 0;
         }
 
         /// <summary>How many pixels a metre across the view takes at a point.</summary>
@@ -114,8 +145,8 @@ namespace RobotWin.Studio.World
     /// <summary>[yuk-cizelgesi] The loads' arrows and arcs, drawn over the view.</summary>
     internal sealed class LoadMarks : FrameworkElement
     {
-        public List<(Point From, Vector Along, bool Turns, string Brush, string Text, bool Acts, bool Picked)> Marks { get; } =
-            new List<(Point, Vector, bool, string, string, bool, bool)>();
+        public List<(Point From, Point Leaves, bool Presses, Vector Along, bool Turns, string Brush, string Text, bool Acts, bool Picked)> Marks { get; } =
+            new List<(Point, Point, bool, Vector, bool, string, string, bool, bool)>();
 
         public Rect? Box { get; set; }
 
@@ -152,10 +183,32 @@ namespace RobotWin.Studio.World
                     Head(dc, brush, At(4.35), At(4.6) - At(4.3));
                     tip = At(-0.2);
                 }
-                else if (m.Along.Length > 4)
+                else
                 {
-                    dc.DrawLine(pen, m.From, tip);
-                    Head(dc, brush, tip, m.Along);
+                    var way = m.Along;
+                    if (way.Length > 1e-6) way.Normalize();
+                    const double head = 12;   // from its barbs to its point
+                    if (m.Presses)
+                    {
+                        tip = m.From - m.Along - way * head;   // the value stands at the tail, off the part
+                        if (m.Along.Length > 4)
+                        {
+                            dc.DrawLine(pen, tip, m.From - way * head);
+                            Head(dc, brush, m.From - way * 9, m.Along);
+                        }
+                    }
+                    else
+                    {
+                        tip = m.Leaves + m.Along;
+                        if (m.Leaves != m.From) dc.DrawLine(new Pen(brush, 1.5) { DashStyle = new DashStyle(new[] { 2.0, 2.0 }, 0) }, m.From, m.Leaves);
+                        if (m.Along.Length > 4)
+                        {
+                            dc.DrawLine(pen, m.Leaves, tip);
+                            Head(dc, brush, tip, m.Along);
+                        }
+                    }
+
+                    if (!m.Presses || m.Along.Length <= 4) dc.DrawEllipse(brush, new Pen(Res("B.Raised"), 1), m.From, 4, 4);
                 }
 
                 var text = new FormattedText(m.Text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 12, Res("B.Text"), dpi);

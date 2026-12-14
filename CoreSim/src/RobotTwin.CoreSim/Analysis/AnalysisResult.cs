@@ -863,6 +863,9 @@ namespace RobotTwin.CoreSim.Analysis
         /// <summary>[vapour] The puffs of vapour over the recording, for the replay (null when no liquid gave any off).</summary>
         public VapourTrack? Vapour { get; set; }
 
+        /// <summary>[canli-kirilma] The parts that broke, with their pieces sample by sample (null when none did).</summary>
+        public BreakTrack? Breaks { get; set; }
+
         /// <summary>[render] How the liquids pressed on the parts, frame by frame (null when no liquid pressed on any).</summary>
         public PressureTrack? Pressure { get; set; }
 
@@ -1002,6 +1005,8 @@ namespace RobotTwin.CoreSim.Analysis
                     WriteLidar(s, Lidars[i]);
                 }
 
+                if (Breaks != null)
+                    using (var s = zip.CreateEntry("breaks.bin", CompressionLevel.Optimal).Open()) Breaks.Write(s);
                 if (Vapour != null)
                 {
                     using (var s = zip.CreateEntry("vapour.bin", CompressionLevel.Optimal).Open()) WriteVapour(s, Vapour);
@@ -1226,6 +1231,7 @@ namespace RobotTwin.CoreSim.Analysis
             for (int i = 0; zip.GetEntry($"liquids/{i}.bin") != null; i++) Binary(zip, $"liquids/{i}.bin", rd => r.Liquids.Add(ReadLiquid(rd)));
             for (int i = 0; zip.GetEntry($"heatfields/{i}.bin") != null; i++) Binary(zip, $"heatfields/{i}.bin", rd => r.HeatFields.Add(ReadHeatField(rd)));
             for (int i = 0; zip.GetEntry($"lidars/{i}.bin") != null; i++) Binary(zip, $"lidars/{i}.bin", rd => r.Lidars.Add(ReadLidar(rd)));
+            Binary(zip, "breaks.bin", rd => r.Breaks = BreakTrack.Read(rd));
             Binary(zip, "vapour.bin", rd => r.Vapour = ReadVapour(rd));
             Binary(zip, "condensate.bin", rd => { if (r.Vapour != null) ReadCondensate(rd, r.Vapour); });
             Binary(zip, "pressure.bin", rd => r.Pressure = ReadPressure(rd));

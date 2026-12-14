@@ -78,11 +78,16 @@ ayrılır. Mekanizmaya, örneğe ya da parça adına özel kural yoktur.
    modülü, burulma sabiti ve dış noktaları bir kez hesaplanıp saklanır. Delik ve boyun böylece kendiliğinden en zayıf yer olur.
 3. *Dayanım.* Gevrek malzeme (uzaması %5'in altında) en büyük asal çekmesi çekme dayanımını geçince; sünek malzeme kesitin
    bütünü kopma gerilmesinde akınca (normal kuvvet ile moment doğrusal, kesme ve burulma karesel etkileşimle) kopar.
+   Kesit, gövdenin ucuna kendi kalınlığının yarısından yakın duramaz (Saint-Venant): daha kısa bir güdük bükülüp ikiye ayrılmaz,
+   ezilir. Ufalanma da böylece biter, kalınlığı kadar kısa kırığın kopacak kesiti yoktur.
 4. *Enerji.* Çarpmanın parçaya verebileceği enerji kopmanınkinden azsa parça ayrılmaz: gevrekte K_Ic²/E × alan, sünekte kopma
    gerilmesi × uzama × akan hacim. Duran bir yükte enerjiyi yük verir; orada aşımın birkaç adım sürmesi yeter.
+   Kıran vuruş, parça sağlammış gibi çözülmüştür: bilye camdan sekerdi. O yüzden adım, vuruşun ulaştığı bütün cisimler için geri
+   alınır, kopma enerjisi vuranla parçanın yaklaşmasından düşülür ve vuruş bir sonraki adımda parçalara yeniden gelir.
 5. *Ayrılma.* Ağ o düzlemden kesilir ve kapatılır. İki parçanın kütlesi, ataleti ve çarpışma şekli kendi ağından gelir; hızları
-   v + ω × r olduğundan momentum ve açısal momentum aynen korunur, kopma enerjisi parçaların birbirine göre hareketinden düşülür ve
-   deftere yazılır. Eklemler, ipler ve kablolar anchor'ının kaldığı parçaya geçer. Parçalar yeniden kırılabilir.
+   v + ω × r olduğundan momentum ve açısal momentum aynen korunur; kopma enerjisi deftere temas kaybı olarak, ısısı parçaya yazılır.
+   Eklemler, ipler, kablolar ve zaman çizelgesinin yükleri tuttukları yerin kaldığı parçaya geçer. Sabit bağlantının tuttuğu yer
+   dayanağı değil (o, iki merkezin ortasında olabilir), iki parçanın birbirine değdiği yerdir. Parçalar yeniden kırılabilir.
 6. *Görüntü.* Uygulama da ekransız motor da aynı iki ağı çizer.
 
 Her adımda bütün parçalar için bu hesap yapılmaz: yüklerin toplamı, en ince kesitin dayanımına göre kaba bir sınırın altındaysa

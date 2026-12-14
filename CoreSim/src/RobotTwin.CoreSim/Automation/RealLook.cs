@@ -116,6 +116,8 @@ namespace RobotTwin.CoreSim.Automation
                 var look = LookOf(m.ReplacesBody ? o : null, m.Colour);
                 if (m.Opacity < 1) (look.Rough, look.Clear) = (0.02, 1 - m.Opacity);
                 if (m.ReplacesBody && (runner as WorldRunner)?.Physics?.PoseOf(m.Key) is { } pose) (look.Position, look.Orientation) = (pose.Position, pose.Orientation);
+                if (m.ReplacesBody && _scene?.Bodies.FirstOrDefault(b => ReferenceEquals(b.Tag, o)) is { } own && Optics.Of(own) is var clear && clear > 0)
+                    (look.Rough, look.Metal, look.Clear, look.Top, look.Side) = (0.03, 0, clear, string.Empty, string.Empty);   // [canli-kirilma] a glass part is glass in pieces too
                 _meshLooks[m.Key] = look;
             }
         }

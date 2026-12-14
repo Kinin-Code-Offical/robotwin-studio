@@ -431,6 +431,9 @@ namespace RobotTwin.CoreSim.Sandbox
         private static double TempAtJoint(ThermalNode n, SceneJoint sj)
         {
             if (n.Field == null) return n.T;
+            // the cell its heat goes through: an anchor on the face between two cells falls in either as the last digit has it
+            foreach (var (link, atA) in n.Links)
+                if (link.Joint != null && link.Joint == sj.Id) return TempOf(n, atA ? link.CellA : link.CellB);
             if (ReferenceEquals(sj.A, n.Item.Body)) return TempAt(n, sj.A, sj.A.Position + sj.A.Orientation.Rotate(sj.LocalAnchorA));
             if (sj.B != null && ReferenceEquals(sj.B, n.Item.Body)) return TempAt(n, sj.B, sj.B.Position + sj.B.Orientation.Rotate(sj.LocalAnchorB));
             return n.T;

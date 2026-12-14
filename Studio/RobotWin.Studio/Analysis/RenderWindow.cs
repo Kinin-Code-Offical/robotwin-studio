@@ -1031,6 +1031,7 @@ namespace RobotWin.Studio.Analysis
             _playback.Store = r.Channels;
             _playback.Liquids = r.Liquids;
             _playback.Vapour = r.Vapour;   // [vapour]
+            _playback.Breaks = r.Breaks;   // [canli-kirilma]
             _vapour.IsEnabled = r.Vapour != null;
             _playback.Cables = r.Cables;
             if (r.AeroFrames.Count > 0) _air.IsChecked = true;   // the air was computed: show it
@@ -2236,6 +2237,13 @@ namespace RobotWin.Studio.Analysis
 
             public System.Collections.Generic.List<(Vec3 Position, Quat Orientation, double Length)>? FlexPiecesLocal(string objectId) =>
                 Store != null ? AnalysisRun.RecordedFlexPieces(Store, objectId, Index) : null;   // [flex]
+
+            /// <summary>[canli-kirilma] The shown result's parts that broke.</summary>
+            public BreakTrack? Breaks { get; set; }
+
+            public System.Collections.Generic.List<(MeshModel Mesh, Vec3 Position, Quat Orientation)>? BrokenAt(string objectId) => Breaks?.At(objectId, Time + 1e-9);
+
+            public System.Collections.Generic.IReadOnlyList<string> BrokenIds => Breaks?.Stages.Select(s => s.ObjectId).Distinct().ToList() ?? (System.Collections.Generic.IReadOnlyList<string>)System.Array.Empty<string>();
 
             public System.Collections.Generic.List<(Vec3 Position, Quat Orientation)>? RegionPiecesLocal(string objectId) =>
                 Store != null ? AnalysisRun.RecordedRegionPieces(Store, objectId, Index) : null;   // [mesh-bolge]

@@ -87,6 +87,9 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>An object's pieces in its own frame.</summary>
         public Func<string, List<(Vec3 Position, Quat Orientation, double Length)>?> FlexPieces { get; set; } = _ => null;
 
+        /// <summary>[canli-kirilma] A broken object's pieces (world), null while it is whole.</summary>
+        public Func<string, List<(MeshModel Mesh, Vec3 Position, Quat Orientation)>?> Broken { get; set; } = _ => null;
+
         public IReadOnlyList<(string ObjectId, string Name, string Kind, double Spacing, float[] Positions)> Liquids { get; set; } =
             Array.Empty<(string, string, string, double, float[])>();
 

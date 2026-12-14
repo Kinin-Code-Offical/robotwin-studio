@@ -6344,8 +6344,9 @@ asamalar:
     alan: Fizik
     oncelik: P1
     kim: Fizik oturumu
-    durum: yapilacak
-    not: 'Bugün eklem, kablo, pervane, kol ve esnek gövde kopuyor. Tasarım: docs/gelistirici/tasarim/olgunluk-0.16.md'
+    durum: bitti
+    kanit: 'LiveFractureTests; breaks.list; docs/kullanim/07-dunya.md (Kırılan parçalar)'
+    not: 'Ankastre çubuğun kopma yükü el hesabından en çok %0,3 sapıyor; cam şeridi kıran bilye hızının %94''üyle geçiyor, enerji defteri %0,2 içinde kapanıyor. 48 şablonun hiçbiri kendi kendine kırılmıyor. Tasarım: docs/gelistirici/tasarim/olgunluk-0.16.md'
   - id: kirilma-sonuclari
     baslik: 'Kırılmanın bütün alanlara yansıması'
     ayrinti: 'Parça ayrılınca devrenin bağlantıları, ısı yolları, aerodinamiği ve etkileşim grafiği yeni parçalara göre kurulur.'

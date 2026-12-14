@@ -36,7 +36,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
             TakeContacts(scene);
             foreach (string id in _loadBodies)
             {
-                if (!(scene.FindBody(id) is { } body)) continue;
+                if (!(scene.FindBody(id) is { } body) || _runner.Physics!.PiecesOf(id) != null) continue;   // [canli-kirilma] in pieces: no more the part whose stress is asked
                 var now = LoadsOn(scene, body, _runner.Time);
                 if (!_hardest.TryGetValue(id, out var most) || now.Magnitude > most.Magnitude) _hardest[id] = now;
             }
@@ -50,7 +50,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
             foreach (string id in _loadBodies)
             {
                 var body = scene.FindBody(id);
-                if (body == null) continue;
+                if (body == null || _runner.Physics?.PiecesOf(id) != null) continue;
                 var now = LoadsOn(scene, body, t);
                 if (!_result.Loads.TryGetValue(id, out var list)) _result.Loads[id] = list = new List<LoadSample>();
                 if (_hardest.TryGetValue(id, out var most) && list.Count > 0 && most.Time > list[list.Count - 1].Time + 1e-9 && most.Time < t - 1e-9 &&

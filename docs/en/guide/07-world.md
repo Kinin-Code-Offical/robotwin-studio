@@ -637,6 +637,19 @@ and tackle. While the world runs the rope is drawn along the simulation's way. T
 
 In the inspector every joint has a folded **Break** section under it (**Limits and break** on a hinge or slider). With **Limited travel** ticked a hinge turns between its **Lower limit** and **Upper limit** (°) and a slider slides within them (mm). Past the **Break force** (N) or the **Break torque** (N·m) the joint breaks, the event is logged and the parts come free; a load hung on the end of a cantilever bends its bracket off, for instance. 0 means it never breaks; on a screwed or glued joint the fastening's own strength stands while no force is given.
 
+### Parts that break
+
+With **Parts can break** on in the **Environment** tab, a rigid part comes apart at its most loaded section under a load it cannot carry. The pieces take their mass, inertia and collision shape from the geometry that was cut, and they can break again.
+
+![A steel ball falling half a metre breaks the glass strip on two supports and goes on down through it: falling, as it breaks it, 0.4 s later](../../images/world-break.png)
+
+- **Material:** strength, elongation and fracture toughness come from the part's material. A brittle one such as glass or PLA parts at the largest tensile stress, a ductile one such as steel once its whole section flows.
+- **A blow:** a part does not break when what strikes it does not bring the energy the break takes. When it does, the striker gives just that energy and goes on through the pieces.
+- **What is attached:** a joint, a rope, a cable and a load on the timeline go with the piece they are on.
+- **The record:** the first break is a failure in **Events**, with the section's area and stress. The part is whole again when the world stops.
+
+A part does not bend before it breaks, and the rise of stress at a sharp corner is not counted; a part's structural analysis has both. A piece as short as it is thick does not divide further. In the API, [`breaks.list`](../../API.md) gives the breaks.
+
 ### Character and configurable joints
 
 Both are the same six-axis joint. In the joint's frame, X is the joint's axis, Y its secondary (swing) axis and Z the axis across both. A **character joint** is for a shoulder, a hip or a puppet's limbs. The anchor stays put while the part turns about the axis between its **Twist lower limit** and **Twist upper limit** (−20° … 70° on a new joint). Its lean off the axis stays inside the elliptic cone of **Swing 1 limit** (about Y) and **Swing 2 limit** (about Z), 40° on a new joint. 0° locks that swing.

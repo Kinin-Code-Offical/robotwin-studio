@@ -167,6 +167,10 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Custom tape polylines as [x, y] pairs.</summary>
         public List<List<double[]>> Lines { get; set; } = new List<List<double[]>>();
 
+        /// <summary>[canli-kirilma] Rigid parts break where a section of them cannot carry its load (Sandbox/WorldPhysics.Fracture.cs).</summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+        public bool Fracture { get; set; }
+
         public List<WorldObstacle> Obstacles { get; set; } = new List<WorldObstacle>();
 
         /// <summary>Obstacles of any shape from imported 3D models (rest on the floor).</summary>

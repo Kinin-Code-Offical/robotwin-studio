@@ -1,0 +1,358 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace RobotTwin.CoreSim.Mechanics
+{
+    /// <summary>[canli-kirilma] What a material gives before it parts, as a section's check needs it.</summary>
+    public readonly struct PartingStrength
+    {
+        public PartingStrength(double ultimate, double elongation, double stiffness, double toughness)
+        {
+            Ultimate = ultimate;
+            Elongation = elongation;
+            Stiffness = stiffness;
+            Toughness = toughness;
+        }
+
+        /// <summary>The stress it parts at in tension (Pa), its strain there, its Young's modulus (Pa) and its fracture toughness K_Ic (Pa·√m; NaN: not known).</summary>
+        public double Ultimate { get; }
+
+        public double Elongation { get; }
+        public double Stiffness { get; }
+        public double Toughness { get; }
+
+        /// <summary>It parts without flowing: under a twentieth of strain.</summary>
+        public bool Brittle => Elongation < 0.05;
+    }
+
+    /// <summary>
+    /// [canli-kirilma] One plane section of a solid, in its body's frame: where it is, how large and how stiff against bending and
+    /// twist, and the part of the body beyond it (towards +normal), whose inertia is not carried through it.
+    /// </summary>
+    public sealed class SolidSection
+    {
+        public Vec3 Centre { get; internal set; }
+        public Vec3 Normal { get; internal set; }
+
+        /// <summary>The section's two directions, its area (m²), its second moments about them through its centroid (m⁴).</summary>
+        public Vec3 U { get; internal set; }
+
+        public Vec3 V { get; internal set; }
+        public double Area { get; internal set; }
+        public double Iuu { get; internal set; }
+        public double Ivv { get; internal set; }
+        public double Iuv { get; internal set; }
+
+        /// <summary>Its plastic moduli about U and V, ∫|v|dA and ∫|u|dA from the centroid (m³), and its torsion constant and modulus (m⁴, m³).</summary>
+        public double Zu { get; internal set; }
+
+        public double Zv { get; internal set; }
+        public double Twist { get; internal set; }
+        public double TwistModulus { get; internal set; }
+
+        /// <summary>The outline's points from the centroid, along U and V.</summary>
+        public (double U, double V)[] Outline { get; internal set; } = Array.Empty<(double, double)>();
+
+        /// <summary>The mass beyond the section (kg), its middle, and its inertia about it (body frame).</summary>
+        public double Mass { get; internal set; }
+
+        public Vec3 MassCentre { get; internal set; }
+        public Mat3 Inertia { get; internal set; }
+
+        /// <summary>What a section carries at a moment: the force and the moment at its centroid the far side pulls the near side with, and how much of its strength that is.</summary>
+        public readonly struct Load
+        {
+            public Load(Vec3 force, Vec3 moment, double used, double tension)
+            {
+                Force = force;
+                Moment = moment;
+                Used = used;
+                Tension = tension;
+            }
+
+            public Vec3 Force { get; }
+            public Vec3 Moment { get; }
+
+            /// <summary>1: it parts.</summary>
+            public double Used { get; }
+
+            /// <summary>The largest principal tension at its outline by the elastic section (Pa).</summary>
+            public double Tension { get; }
+        }
+
+        /// <summary>
+        /// The share of its strength a force and a moment (at its centroid, body frame) take. A brittle one parts where its largest
+        /// principal tension reaches the material's strength; a ductile one once the whole section flows at it, N/N_u + M/M_u with
+        /// the shear and the twist beside them in squares.
+        /// </summary>
+        public Load Of(Vec3 force, Vec3 moment, in PartingStrength m)
+        {
+            double n = force.Dot(Normal), mu = moment.Dot(U), mv = moment.Dot(V), twist = Math.Abs(moment.Dot(Normal));
+            var across = force - Normal * n;
+            double shear = 1.5 * across.Length / Area + (TwistModulus > 0 ? twist / TwistModulus : 0);
+
+            // σ = N/A + (the plane of bending on the section's own axes, skew ones too)
+            double det = Iuu * Ivv - Iuv * Iuv, most = double.NegativeInfinity;
+            double a = det > 0 ? (mu * Ivv + mv * Iuv) / det : 0, b = det > 0 ? (mv * Iuu + mu * Iuv) / det : 0;
+            foreach (var (u, v) in Outline) most = Math.Max(most, n / Area + a * v - b * u);
+            double tension = most / 2 + Math.Sqrt(most * most / 4 + shear * shear);
+            if (m.Brittle) return new Load(force, moment, tension / m.Ultimate, tension);
+
+            double flow = m.Ultimate, yieldShear = flow / Math.Sqrt(3);
+            double plain = Math.Abs(n) / (Area * flow) + (Zu > 0 ? Math.Abs(mu) / (Zu * flow) : 0) + (Zv > 0 ? Math.Abs(mv) / (Zv * flow) : 0);
+            // (a section twisted wholly plastic carries 4/3 of its elastic torque, a round one's share)
+            double slid = across.Length / (Area * yieldShear), turned = TwistModulus > 0 ? twist / (1.333 * TwistModulus * yieldShear) : 0;
+            return new Load(force, moment, Math.Sqrt(plain * plain + slid * slid + turned * turned), tension);
+        }
+
+        /// <summary>The energy parting it takes (J): the crack's G_c·A, or the plastic flow of a hinge as deep as half the section.</summary>
+        public double Work(in PartingStrength m)
+        {
+            if (m.Brittle)
+            {
+                double gc = m.Toughness > 0 && m.Stiffness > 0 ? m.Toughness * m.Toughness / m.Stiffness : 100;   // (J/m²; a glass's is 10, a hard plastic's 300)
+                return gc * Area;
+            }
+
+            double deep = Outline.Length == 0 ? Math.Sqrt(Area) : 2 * Math.Min(Outline.Max(p => Math.Abs(p.U)), Outline.Max(p => Math.Abs(p.V)));
+            return 0.5 * m.Ultimate * m.Elongation * Area * deep / 2;
+        }
+    }
+
+    /// <summary>
+    /// [canli-kirilma] A rigid solid's sections along its three principal axes and what each carries under the loads on it. The far
+    /// side's loads less its own mass times its acceleration are what passes through a section: for a rigid body that is the
+    /// balance itself, no elements solved.
+    /// </summary>
+    public sealed class SolidSections
+    {
+        /// <summary>How many sections along each axis.</summary>
+        public const int PerAxis = 16;
+
+        public IReadOnlyList<SolidSection> Sections { get; private set; } = Array.Empty<SolidSection>();
+
+        /// <summary>The least strength against a push and against a moment of any section, for a quick look at a load (per Pa of strength: m², m³).</summary>
+        public double LeastArea { get; private set; }
+
+        public double LeastModulus { get; private set; }
+
+        /// <summary>The farthest point of the solid from its middle (m).</summary>
+        public double Reach { get; private set; }
+
+        /// <summary>
+        /// The sections of a closed mesh in its body's frame (the origin its centre of mass), <paramref name="axes"/> its principal
+        /// axes, <paramref name="mass"/> its mass. Null when the mesh has no inside.
+        /// </summary>
+        public static SolidSections? Of(MeshModel mesh, Quat axes, double mass)
+        {
+            var sections = new List<SolidSection>();
+            double volume = 0;
+            for (int t = 0; t + 2 < mesh.Indices.Count; t += 3) volume += mesh.Vertices[mesh.Indices[t]].Dot(mesh.Vertices[mesh.Indices[t + 1]].Cross(mesh.Vertices[mesh.Indices[t + 2]])) / 6;
+            volume = Math.Abs(volume);
+            if (!(volume > 0)) return null;
+            double density = mass / volume;
+            foreach (var axis in new[] { axes.Rotate(Vec3.UnitX), axes.Rotate(Vec3.UnitY), axes.Rotate(Vec3.UnitZ) })
+            {
+                double lo = double.MaxValue, hi = double.MinValue;
+                foreach (var v in mesh.Vertices)
+                {
+                    double d = v.Dot(axis);
+                    lo = Math.Min(lo, d);
+                    hi = Math.Max(hi, d);
+                }
+
+                if (!(hi - lo > 1e-6)) continue;
+                // Plane sections stay plane, and the stress is the nominal one, only where the solid goes on past the section at least
+                // half as far as the section is thin (Saint-Venant): a stub shorter than that is crushed, not bent in two. The first and
+                // the last section stand there when a twenty-fifth of the way is nearer the end. It is also where breaking stops: a
+                // splinter as short as it is thick has no section left to part at.
+                static double Least(SolidSection s) => Math.Min(s.Outline.Max(p => Math.Abs(p.U)), s.Outline.Max(p => Math.Abs(p.V)));
+                double first = lo + 0.04 * (hi - lo), last = hi - 0.04 * (hi - lo);
+                if (At(mesh, axis, first, density) is { } near) first = Math.Max(first, lo + Least(near));
+                if (At(mesh, axis, last, density) is { } far) last = Math.Min(last, hi - Least(far));
+                if (!(last > first)) continue;
+                for (int k = 0; k < PerAxis; k++)
+                {
+                    double at = first + (last - first) * k / (PerAxis - 1);
+                    if (At(mesh, axis, at, density) is { } s && Math.Min(at - lo, hi - at) >= 0.999 * Least(s)) sections.Add(s);
+                }
+            }
+
+            if (sections.Count == 0) return null;
+            return new SolidSections
+            {
+                Sections = sections,
+                LeastArea = sections.Min(s => s.Area),
+                LeastModulus = sections.Min(s => Math.Min(s.Zu, s.Zv)) / 1.5,
+                Reach = mesh.Vertices.Max(v => v.Length)
+            };
+        }
+
+        /// <summary>One section at a distance along an axis: the outline's loops (holes turn the other way and take themselves out), and the solid beyond it.</summary>
+        private static SolidSection? At(MeshModel mesh, Vec3 axis, double at, double density)
+        {
+            var u = axis.AnyPerpendicular().Normalized();
+            var v = axis.Cross(u);
+            double area = 0, su = 0, sv = 0, suu = 0, svv = 0, suv = 0;
+            double vol = 0;
+            var first = Vec3.Zero;
+            double xx = 0, yy = 0, zz = 0, xy = 0, xz = 0, yz = 0;
+            var cuts = new List<((double U, double V) P, (double U, double V) Q)>();
+            var corner = new Vec3[3];
+            var far = new double[3];
+
+            // the solid beyond as signed tetrahedra from the plane's own foot: the cut face adds nothing to them
+            var foot = axis * at;
+            void Tetra(Vec3 a, Vec3 b, Vec3 c)
+            {
+                a -= foot;
+                b -= foot;
+                c -= foot;
+                double six = a.Dot(b.Cross(c));
+                vol += six / 6;
+                first += (a + b + c) * (six / 24);
+                double Q(double p0, double p1, double p2, double q0, double q1, double q2) => six / 120 * (2 * (p0 * q0 + p1 * q1 + p2 * q2) + p0 * q1 + p1 * q0 + p0 * q2 + p2 * q0 + p1 * q2 + p2 * q1);
+                xx += Q(a.X, b.X, c.X, a.X, b.X, c.X);
+                yy += Q(a.Y, b.Y, c.Y, a.Y, b.Y, c.Y);
+                zz += Q(a.Z, b.Z, c.Z, a.Z, b.Z, c.Z);
+                xy += Q(a.X, b.X, c.X, a.Y, b.Y, c.Y);
+                xz += Q(a.X, b.X, c.X, a.Z, b.Z, c.Z);
+                yz += Q(a.Y, b.Y, c.Y, a.Z, b.Z, c.Z);
+            }
+
+            var kept = new List<Vec3>(4);
+            for (int t = 0; t + 2 < mesh.Indices.Count; t += 3)
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    corner[i] = mesh.Vertices[mesh.Indices[t + i]];
+                    far[i] = corner[i].Dot(axis) - at;
+                    if (far[i] == 0) far[i] = 1e-15;   // (a corner on the plane is on one side of it)
+                }
+
+                kept.Clear();
+                Vec3? leave = null, enter = null;
+                for (int i = 0; i < 3; i++)
+                {
+                    int j = (i + 1) % 3;
+                    if (far[i] > 0) kept.Add(corner[i]);
+                    if (far[i] > 0 == far[j] > 0) continue;
+                    var p = corner[i] + (corner[j] - corner[i]) * (far[i] / (far[i] - far[j]));
+                    kept.Add(p);
+                    if (far[i] > 0) leave = p;
+                    else enter = p;
+                }
+
+                for (int i = 1; i + 1 < kept.Count; i++) Tetra(kept[0], kept[i], kept[i + 1]);
+                // the far side's border runs from where a triangle enters it to where it leaves; the cut face that closes it, the
+                // section seen from the near side, turns the other way
+                if (leave is { } l && enter is { } e) cuts.Add(((l.Dot(u), l.Dot(v)), (e.Dot(u), e.Dot(v))));
+            }
+
+            foreach (var (p, q) in cuts)
+            {
+                double c = p.U * q.V - q.U * p.V;
+                area += c / 2;
+                su += (p.U + q.U) * c / 6;
+                sv += (p.V + q.V) * c / 6;
+                suu += (p.U * p.U + p.U * q.U + q.U * q.U) * c / 12;
+                svv += (p.V * p.V + p.V * q.V + q.V * q.V) * c / 12;
+                suv += (p.U * q.V + 2 * p.U * p.V + 2 * q.U * q.V + q.U * p.V) * c / 24;
+            }
+
+            double sign = Math.Sign(area);
+            (area, su, sv, suu, svv, suv) = (area * sign, su * sign, sv * sign, suu * sign, svv * sign, suv * sign);
+            if (!(area > 1e-12) || !(Math.Abs(vol) > 0)) return null;
+            double cu = su / area, cv = sv / area;
+            var s = new SolidSection
+            {
+                Normal = axis, U = u, V = v, Area = area, Centre = foot + u * cu + v * cv,
+                Iuu = svv - area * cv * cv, Ivv = suu - area * cu * cu, Iuv = suv - area * cu * cv,
+                Outline = cuts.Select(x => (x.P.U - cu, x.P.V - cv)).Distinct().ToArray()
+            };
+
+            // ∫|v| and ∫|u| from the centroid: each edge's strip to the axis, cut where it crosses it
+            double Plastic(Func<(double U, double V), double> up, Func<(double U, double V), double> along)
+            {
+                double sum = 0;
+                foreach (var (p0, q0) in cuts)
+                {
+                    double y0 = up((p0.U - cu, p0.V - cv)), y1 = up((q0.U - cu, q0.V - cv)), x0 = along((p0.U - cu, p0.V - cv)), x1 = along((q0.U - cu, q0.V - cv));
+                    void Strip(double ya, double yb, double xa, double xb) => sum += (xb - xa) * Math.Sign(ya + yb) * (ya * ya + ya * yb + yb * yb) / 6;   // ∫ y²/2 dx, signed by its side
+                    if (y0 * y1 < 0)
+                    {
+                        double f = y0 / (y0 - y1), xm = x0 + (x1 - x0) * f;
+                        Strip(y0, 0, x0, xm);
+                        Strip(0, y1, xm, x1);
+                    }
+                    else Strip(y0, y1, x0, x1);
+                }
+
+                return Math.Abs(sum);
+            }
+
+            s.Zu = Plastic(p => p.V, p => p.U);
+            s.Zv = Plastic(p => p.U, p => p.V);
+            // Saint-Venant's: A⁴/(4π²·I_p) for a compact section, exact for an ellipse, 1 % for a square
+            double polar = s.Iuu + s.Ivv;
+            s.Twist = area * area * area * area / (4 * Math.PI * Math.PI * polar);
+            double thin = 2 * Math.Min(s.Outline.Max(p => Math.Abs(p.U)), s.Outline.Max(p => Math.Abs(p.V)));
+            s.TwistModulus = thin > 0 ? 2 * s.Twist / thin : 0;
+
+            double beyond = Math.Abs(vol);
+            double turn = Math.Sign(vol);
+            s.Mass = beyond * density;
+            var mid = first * (turn / beyond);
+            s.MassCentre = foot + mid;
+            double d = density * turn;
+            var about = Mat3.Symmetric(d * (yy + zz), d * (xx + zz), d * (xx + yy), -d * xy, -d * xz, -d * yz);
+            s.Inertia = about + (Mat3.Identity * mid.LengthSquared - Mat3.Outer(mid, mid)) * -s.Mass;
+            return s;
+        }
+
+        /// <summary>
+        /// The section that is nearest to parting under the loads on the body (points, forces and torques in its frame), its
+        /// middle's acceleration, its spin and its spin's change, and the weight's pull (all in its frame).
+        /// </summary>
+        public (SolidSection Section, SolidSection.Load Load)? Worst(IReadOnlyList<(Vec3 Point, Vec3 Force, Vec3 Torque)> loads, Vec3 acceleration, Vec3 spin, Vec3 spinning, Vec3 gravity, in PartingStrength m)
+        {
+            (SolidSection, SolidSection.Load)? worst = null;
+            double most = 0;
+            foreach (var s in Sections)
+            {
+                var (force, moment) = Through(s, loads, acceleration, spin, spinning, gravity);
+                var load = s.Of(force, moment, m);
+                if (load.Used <= most) continue;
+                most = load.Used;
+                worst = (s, load);
+            }
+
+            return worst;
+        }
+
+        /// <summary>The force and the moment about its centroid that the far side pulls the near side with at a section.</summary>
+        public static (Vec3 Force, Vec3 Moment) Through(SolidSection s, IReadOnlyList<(Vec3 Point, Vec3 Force, Vec3 Torque)> loads, Vec3 acceleration, Vec3 spin, Vec3 spinning, Vec3 gravity)
+        {
+            double at = s.Centre.Dot(s.Normal);
+            var force = Vec3.Zero;
+            var moment = Vec3.Zero;
+            foreach (var (point, f, torque) in loads)
+            {
+                if (point.Dot(s.Normal) < at) continue;
+                force += f;
+                moment += (point - s.Centre).Cross(f) + torque;
+            }
+
+            // less what the far side's own mass takes to move with the body
+            var r = s.MassCentre;
+            var moves = acceleration + spinning.Cross(r) + spin.Cross(spin.Cross(r)) - gravity;
+            force -= moves * s.Mass;
+            moment -= (r - s.Centre).Cross(moves * s.Mass) + s.Inertia * spinning + spin.Cross(s.Inertia * spin);
+            return (force, moment);
+        }
+
+        /// <summary>Whether loads this large together could part any section at all: what nearly every step answers no to.</summary>
+        public bool Could(double force, double torque, double strength) => force / LeastArea * 2.2 + (force * 2 * Reach + torque) / LeastModulus > strength;
+    }
+}

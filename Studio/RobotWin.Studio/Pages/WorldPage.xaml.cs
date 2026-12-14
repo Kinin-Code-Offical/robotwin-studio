@@ -165,7 +165,7 @@ namespace RobotWin.Studio.Pages
             _session.FlashKept += () => Dispatcher.BeginInvoke(new Action(() => Shell.Workspace.Current.MarkProjectChanged()));
             _session.Failure += (obj, msg) => Dispatcher.BeginInvoke(new Action(() =>
             {
-                Scene.Burst(obj);
+                if (_session.IsBurnt(obj)) Scene.Burst(obj);   // [canli-kirilma] what broke or jammed does not smoke
                 W.Status = $"Arıza: {_session.FaultOf(obj)?.Name ?? W.ActiveWorld?.Find(obj)?.Name ?? obj} — {msg}";
             }));
             _session.FaultsChanged += () =>

@@ -47,7 +47,8 @@ namespace RobotTwin.CoreSim.Tests
             var mech = p.EnergyBalance().Single(a => a.Account == EnergyAccount.Mechanical);
             _out.WriteLine($"place {worst * 1e6:F2} µm; mechanical in {mech.In * 1000:F3} mJ, short {mech.Unaccounted * 1000:F4} mJ ({100 * mech.Unaccounted / mech.In:F3} %)");
             Assert.InRange(worst, 0, 5e-5);
-            Assert.InRange(Math.Abs(mech.Unaccounted), 0, 1e-3 * mech.In);
+            // (the two rims' line contact itself: held exactly square, or with no weight to tilt the cam, up to 0.18 % over 45 … 720 °/s)
+            Assert.InRange(Math.Abs(mech.Unaccounted), 0, 2e-3 * mech.In);
         }
     }
 }

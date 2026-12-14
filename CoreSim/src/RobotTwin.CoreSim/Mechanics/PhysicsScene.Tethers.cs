@@ -24,12 +24,12 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>The body end A sits on; null = fixed in the world at <see cref="LocalA"/>.</summary>
-        public SceneBody? A { get; }
+        public SceneBody? A { get; internal set; }
 
         /// <summary>End A in A's frame (world when A is null).</summary>
         public Vec3 LocalA { get; set; }
 
-        public SceneBody? B { get; }
+        public SceneBody? B { get; internal set; }
 
         public Vec3 LocalB { get; set; }
 

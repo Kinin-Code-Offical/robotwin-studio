@@ -1519,6 +1519,7 @@ namespace RobotWin.Studio.World
             {
                 foreach (var it in _items.Values) Resolve(it, done, 0);
             }
+            UpdateBroken(physics);   // [canli-kirilma] World/WorldScene.Broken.cs
             UpdateFlex(physics);   // [flex] flexible bodies bend (World/WorldScene.Flex.cs)
             UpdateCloths(physics);   // [kumas-zar] cloths and sheets as their particles stand (World/WorldScene.Cloth.cs)
             UpdateWaters(physics);   // [f-acik-su] open water's waves (World/WorldScene.Water.cs)
@@ -1812,7 +1813,7 @@ namespace RobotWin.Studio.World
                 double t = Session!.Temperature(it.Object);
                 bool failed = Session.IsBurnt(it.Object.Id);   // [u8] burnt: charred
                 // [u8] any other failure (a broken joint, a machine's fault): a slow red pulse that stays until the next run
-                bool faulted = !failed && Session.FaultOf(it.Object.Id) != null;
+                bool faulted = !failed && Session.FaultOf(it.Object.Id) != null && Session.Physics?.PiecesOf(it.Object.Id) == null;   // [canli-kirilma] a part in pieces shows it itself
                 // Red-hot tint from 70 °C, full at 250 °C; plastics glow from just below their glass
                 // transition (where they start to sag) and are fully lit at their melting point.
                 double heat = double.IsNaN(t) ? 0 : Math.Max(0, Math.Min(1, (t - 70) / 180));

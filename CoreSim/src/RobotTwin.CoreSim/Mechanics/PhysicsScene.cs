@@ -344,8 +344,8 @@ namespace RobotTwin.CoreSim.Mechanics
 
         public string Id { get; set; }
         public JointKind Kind { get; }
-        public SceneBody A { get; }
-        public SceneBody? B { get; }
+        public SceneBody A { get; private set; }
+        public SceneBody? B { get; private set; }
 
         /// <summary>Anchor on A in A's frame.</summary>
         public Vec3 LocalAnchorA => B != null ? AnchorP : AnchorC;
@@ -551,8 +551,8 @@ namespace RobotTwin.CoreSim.Mechanics
 
             public Vec3 U;
 
-            /// <summary>[lab-mekanizma] How the substep's forces part its bodies along it.</summary>
-            public double Pushed;
+            /// <summary>[lab-mekanizma] How the substep's forces part its bodies along it, and the impulse of this row that holds them (with the joint's others).</summary>
+            public double Pushed, Holds;
 
             /// <summary>
             /// [solver] For the substep: the impulse accumulated on the row (its joint's, loaded by the warm start and written
@@ -568,6 +568,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public int P, C, Joint;
             public Vec3 RP, RC, Err, RC0, RP0;
             public Vec3 Pushed;       // [lab-mekanizma] how the substep's forces part its two anchors (m/s)
+            public Vec3 Holds;        // and the impulse of this point that holds them (with the joint's rows)
             public Vec3 OwnP, OwnC;   // [eklem-momentum] each body's arm to its own anchor (RP, RC end halfway between the two)
             public Mat3 Mass;
         }
@@ -861,6 +862,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 b.PeakImpactForce = 0;
                 b.PeakAcceleration = 0;
                 b.StepFromVelocity = b.Velocity;   // [ai-katman]
+                if (_stepContacts != null) KeepStepStart(b);   // [canli-kirilma] Mechanics/PhysicsScene.Parting.cs
             }
 
             _noCollide.Clear();
@@ -1152,6 +1154,7 @@ namespace RobotTwin.CoreSim.Mechanics
             PrepareStacks();   // [dr-kutle-orani] the contacts round a light body under a heavy one: one system (Mechanics/PhysicsScene.ContactStacks.cs)
             BuildIslands();   // [islands] Mechanics/PhysicsScene.Islands.cs
             BuildJointChains(h);   // [d2-1] joints held together through their bodies: one system each (Mechanics/PhysicsScene.JointChains.cs)
+            HoldPushes();   // [eklem-birlikte] what one joint holds of the substep's forces, its point and its rows together (Mechanics/PhysicsScene.JointHolds.cs)
             _pass = (h, cBias, cMass, cImp, jBias, jMass, jImp);
             PhaseTimes.Setup += Lap();
             if (_islandCount < 2) IterateIsland(-1);
@@ -2409,6 +2412,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 ref var p = ref _state[r.P];
                 r.Pushed += r.LP.Dot(p.V - p.V0) + r.AP.Dot(SpunUp(r.P));
             }
+
+            _heldRows = _rowCount;   // the joints' own: a wire's and a held speed's come after them
         }
 
         /// <summary>The spin a body's torques gave it this substep. Its gyroscopic term is no torque: a top at 600 rad/s turns by its own momentum (PhysicsScene.FreeSpin.cs).</summary>
@@ -3215,7 +3220,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 switch (r.Type)
                 {
                     case RowType.Equality:
-                        lambda = useBias ? -r.Mass * massScale * (cdot + biasRate * r.Err) - impulseScale * (acc + r.Mass * r.Pushed) : -r.Mass * cdot;
+                        lambda = useBias ? -r.Mass * massScale * (cdot + biasRate * r.Err) - impulseScale * (acc - r.Holds) : -r.Mass * cdot;
                         next = acc + lambda;
                         break;
                     case RowType.Limit:
@@ -3300,7 +3305,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 // rows add to keep it in place (a friction row's, held at its bound by a light part) are theirs. Given back too,
                 // the point let go of what they held and the part turned on its own centre of mass while its velocity read
                 // nought: a 2 g horn on 0.068 N·m of friction that stops at 0.6° went on to −17° in 20 ms at 0.1 ms substeps.
-                else if (useBias) imp = -(pr.Mass * (cdot + pr.Err * biasRate)) * massScale - (j.PointImpulse - j.PointCoupled + pr.Mass * (arc + pr.Pushed)) * impulseScale;
+                else if (useBias) imp = -(pr.Mass * (cdot + pr.Err * biasRate)) * massScale - (j.PointImpulse - j.PointCoupled + pr.Mass * arc - pr.Holds) * impulseScale;
                 else imp = -(pr.Mass * cdot);
                 j.PointImpulse += imp;
                 ApplyJointImpulse(pr.P, pr.C, pr.RP, pr.RC, imp);

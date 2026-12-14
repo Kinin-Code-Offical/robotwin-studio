@@ -358,6 +358,7 @@ namespace RobotTwin.CoreSim.Analysis
                     RecordPoses(runner.Physics, result.Channels, poses, world);
                     RecordFieldEffects(runner.Physics, result.Channels, world);   // [render-yeni-fizik]
                     RecordCables(runner, result.Channels, world);   // [analiz-katmanlari-kalan]
+                    if (runner.Physics is { Breaks.Count: > 0 } broken) (result.Breaks ??= new BreakTrack()).Add(runner.Time, broken);   // [canli-kirilma]
                     bool lq = i % liquidStride == 0, ht = i % fieldStride == 0, cb = i % cableStride == 0;
                     if (lq || ht || cb) RecordLiquids(lq, ht, cb);
                     // [render-olay-kalan] past the memory limit, every second frame goes and the rates halve

@@ -104,6 +104,9 @@ namespace RobotTwin.CoreSim.Sandbox
             public ThermalNode A = null!, B = null!;
             public double G;                 // W/K
 
+            /// <summary>The joint whose path it is; null for any other.</summary>
+            public string? Joint;
+
             /// <summary>[d4-11] Radiation between two parts (rebuilt each step), not a joint's or a fastener's path.</summary>
             public bool Radiation;
 
@@ -259,7 +262,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     g = flat.Contact + flat.Air;
                 }
 
-                var link = new ThermalLink { A = a, B = b, G = g };
+                var link = new ThermalLink { A = a, B = b, G = g, Joint = j.Id };
                 // [e-render-fizik] through the cells at the joint's anchor (a rod held at one end is heated at that end)
                 var anchor = new Vec3(j.AnchorX, j.AnchorY, j.AnchorZ);
                 link.CellA = CellOf(a, a.Item.Body, anchor);

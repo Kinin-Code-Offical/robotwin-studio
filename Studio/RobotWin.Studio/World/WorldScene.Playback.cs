@@ -27,6 +27,12 @@ namespace RobotWin.Studio.World
         /// <summary>[flex] A flexible body's pieces in its own frame at the replay frame (null when they were not recorded).</summary>
         System.Collections.Generic.List<(Vec3 Position, Quat Orientation, double Length)>? FlexPiecesLocal(string objectId) => null;
 
+        /// <summary>[canli-kirilma] A broken part's pieces (world) at the replay frame (null while it is whole).</summary>
+        System.Collections.Generic.List<(RobotTwin.CoreSim.Mechanics.MeshModel Mesh, Vec3 Position, Quat Orientation)>? BrokenAt(string objectId) => null;
+
+        /// <summary>[canli-kirilma] The parts that broke anywhere in the recording.</summary>
+        System.Collections.Generic.IReadOnlyList<string> BrokenIds => System.Array.Empty<string>();
+
         /// <summary>[kumas-zar] A cloth's particles (world, x y z each) and its grid at the replay frame (null when not recorded).</summary>
         (float[] Positions, int Nx, int Ny)? ClothAt(string objectId) => null;
 

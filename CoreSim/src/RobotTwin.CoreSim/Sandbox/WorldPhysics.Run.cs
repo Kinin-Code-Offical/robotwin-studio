@@ -113,6 +113,7 @@ namespace RobotTwin.CoreSim.Sandbox
             On(PhysicsOperator.Bodies, () =>
             {
                 Scene.Step(Step);
+                StepFracture();   // [canli-kirilma] Sandbox/WorldPhysics.Fracture.cs
                 KeepRestingContacts();   // [hf-cizge] a body falling asleep keeps its contacts in the graph (Sandbox/WorldPhysics.Graph.cs)
             });
             When(PhysicsOperator.Impacts, () =>   // [r-cesit-2] a render's impacts between its samples (Sandbox/WorldPhysics.Impacts.cs)
