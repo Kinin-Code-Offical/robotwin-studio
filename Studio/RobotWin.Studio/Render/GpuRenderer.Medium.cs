@@ -114,7 +114,7 @@ namespace RobotWin.Studio.Render
                 // compiling it takes most of a second, the eddies a tenth: beside the interface, the steam a moment later (a picture waits for it)
                 string sm = _device.FeatureLevel >= FeatureLevel.Level_11_0 ? "ps_5_0" : _device.FeatureLevel >= FeatureLevel.Level_10_1 ? "ps_4_1" : "ps_4_0";
                 var making = _mediumMade ??= System.Threading.Tasks.Task.Run(() => (Compiler.Compile(Shaders.Source, "MediumPS", "render", sm, ShaderFlags.OptimizationLevel3, EffectFlags.None).ToArray(), Halves(SteamVolume.Noise)));
-                if (!_waitThisFrame && !making.IsCompleted) return;
+                if (!_waitThisFrame && App.SnapshotPath == null && !making.IsCompleted) return;   // (the window's own --snapshot shows the live frame)
                 var (code, eddies) = making.GetAwaiter().GetResult();
                 _psMedium = _device.CreatePixelShader(code);
                 _mediumCb = _device.CreateBuffer((uint)Marshal.SizeOf<MediumData>(), BindFlags.ConstantBuffer, ResourceUsage.Default, CpuAccessFlags.None, ResourceOptionFlags.None, 0);
