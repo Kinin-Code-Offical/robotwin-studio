@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Parts that touch pass heat:** only joined parts conducted, so a copper block heated by 20 W left the aluminium one it lay on at the room's temperature. The path is the contact's own now, from the load it carries and where it touches: flat faces by their flatness, roughness and the air between them, a ball at a spot, a cylinder along a line, and on into each part; it comes and goes with the contact, shows in the inspector and the interaction graph, and a part on the ground warms it too (`TouchHeatTests`).
 - **Joints keep the angular momentum:** a joint pushed its two parts at their own anchors, a tenth of a millimetre apart under a fast tumble's load, and held each at the spin the solver gave it. Two parts thrown tumbling at 60 rad/s on a hinge, a ball joint, a weld or a slide lost up to a third of their angular momentum in a second and a third of their energy; now 10⁻¹⁴ and 0.3 % (`JointMomentumTests`).
 - **A door on a fixed hinge goes on turning:** a part hung on an axis askew to its own, with nothing to brake it, turned 5 % slower after two seconds, an odd shape up to a fifth; now a thousandth of that for a plain door.
 - **A light part pinched by a heavy roller is not pressed into the wall:** a cylinder's line of contact and a patch round a curve stayed out of the solve that holds a light part under a heavy one; a 6 g box between a 2 kg cylinder and a wall went 3.7 mm in, now under half a millimetre.

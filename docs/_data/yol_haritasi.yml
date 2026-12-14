@@ -6240,7 +6240,8 @@ asamalar:
     alan: Fizik
     oncelik: P1
     kim: Ana oturum
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-14
     not: '14 Aralıkta ölçüldü: 20 W ısıtılan bakır blok alüminyum bloğun üstünde yatarken alttaki 20 s sonunda 25,00 °C; yalnız bağlı parçalar ısı iletiyor. Tasarım: docs/gelistirici/tasarim/olgunluk-0.16.md'
   - id: eklem-momentum
     baslik: 'Eklemler açısal momentumu korur'

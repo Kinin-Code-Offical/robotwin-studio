@@ -18,7 +18,7 @@ Liste 0.15.1'in bağımsız denemelerinden hatalar bildiriyor. Düzenekler yenid
 | Yüksek kütle oranında içe girme | kalan penetrasyon | duran yük 100 000:1'de 0,000 mm. Hafif parça iki cisim arasında sıkışırken (365:1) 3,7 mm'den 0,5 mm'nin altına indi | `LoadOnPlateTests`, `RandomLabArenaTests` |
 | Eşzamanlı simetrik çarpışma | küçük yönsel sapma | en çok 1,2 µm | `SymmetricCollisionTests` |
 | Sigorta atınca enerji defteri | küçük farklar | %0,035 | `FuseEnergyTests` |
-| Düz temasın ısı iletmemesi | ısı yolu yok | **sürüyor:** 20 W ısıtılan bakır blok alüminyumun üstünde yatarken alttaki 20 s sonunda hâlâ 25,00 °C | sırada: `temas-isi` |
+| Düz temasın ısı iletmemesi | ısı yolu yok (güncel motorda da öyleydi: 20 W'lık bakır bloğun altındaki alüminyum 25,00 °C'de kalıyordu) | 14 Aralık'ta düzeltildi: yol temasın yükünden ve yerinden, 60 s'de 53 J; temasla gelip gidiyor, grafikte kenarı var | `TouchHeatTests` |
 
 Bildirilen düzeneklerin dosyaları elimizde yok; kapı ve kule tarife göre kuruldu. Farkı sürdüren bir dünya dosyası gelirse o da
 teste girer. Etkileşim grafiği eksiklerinden açık su, dönen mıknatıs ile bobin, uyuyan ve eskiyen temaslar 0.15.3'te eklendi
@@ -35,7 +35,7 @@ teste girer. Etkileşim grafiği eksiklerinden açık su, dönen mıknatıs ile 
 | 5. Görsel ve fiziksel geometri | Uygulamada çarpışma şekilleri görünümü, hacim ve en uzak sapma; bağlı parçalar için gömülme denetimi | Aynı ölçüler API'de, her parça için başlangıç gömülmesi ve boşluk denetimi, deliği kapanan parçanın uyarılması | `carpisma-denetim` |
 | 6. Hasar ve kırılma | Eklem, kablo, pervane, kol ve esnek gövdede kopma, akma ve yorulma; parça analizinde çatlak, delaminasyon, sünme | Katı bir parçanın canlı dünyada parçalara ayrılması ve bunun kütleye, devreye, ısıya, aerodinamiğe ve grafiğe yansıması | `canli-kirilma`, `kirilma-sonuclari`, `canli-hasar` |
 | 7. Klasik motor | Yukarıdaki tablo | Sıkışan hafif parça | `dr-sikisma` |
-| 8. Etkileşim grafiği | Temas, eklem, ip, kablo, ısı, mıknatıs, sıvı, gaz, indüksiyon, ışık; büyüklüğü, operatörü, doğduğu ve bittiği an | Düz temastan geçen ısı: ne çözülüyor ne grafikte | `temas-isi`, `hf-cizge` |
+| 8. Etkileşim grafiği | Temas, eklem, ip, kablo, ısı, mıknatıs, sıvı, gaz, indüksiyon, ışık; büyüklüğü, operatörü, doğduğu ve bittiği an | – | `hf-cizge` |
 | 9. Öğrenilmiş modeller | Arka planda; üst üste duranlar, sabit cisimler, sınırsız parça; emin olmadığında klasik çözüme dönüyor | İçbükey parçalar, sürtünme ısısı ve sıcaklığa bağlı sürtünme | `hf-baglanti`, `hf-duzeltme`, `hf-denetim` |
 | 10. CPU ve GPU | Adaların, sıvının ve analizlerin çok çekirdekli çözümü; akışın, ışınların ve toplu deneyin GPU'su | Alt sistemlerin ayrı çekirdeklerde yürümesi, tek dünyanın FEM'i ve teması GPU'da, değişmeyen bölgenin atlanması | `per-alt`, `per-simd-2`, `tek-dunya-gpu` |
 | 11. Akıcılık | Gerçek zaman oranı, gecikme kilidi, çözücü profili | %1 ve %0,1 en kötü kareler, kumanda ve yayınlama gecikmesi, çöp toplama duraklamaları; hepsi `--bench` ve CI'da sınırlı | `akicilik-olcum` |

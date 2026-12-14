@@ -24,7 +24,11 @@ namespace RobotTwin.CoreSim.Sandbox
                     if (link.Radiation) continue;   // [d4-11] its radiation: RadiationBetween
                     var other = atA ? link.B : link.A;
                     if (string.Equals(other.Item.Object.Id, objectId, StringComparison.OrdinalIgnoreCase)) continue;
-                    list.Add((other.Item.Object.Id, other.Label, link.G, atA ? FlowOf(link) : -FlowOf(link)));
+                    double flow = atA ? FlowOf(link) : -FlowOf(link);
+                    // [temas-isi] a touching face's path is one, however many cells it lies on
+                    int same = link.Touch ? list.FindIndex(x => x.Item1 == other.Item.Object.Id && x.Item2 == other.Label) : -1;
+                    if (same >= 0) list[same] = (list[same].Item1, list[same].Item2, list[same].Item3 + link.G, list[same].Item4 + flow);
+                    else list.Add((other.Item.Object.Id, other.Label, link.G, flow));
                 }
             }
 

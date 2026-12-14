@@ -224,7 +224,9 @@ namespace RobotTwin.CoreSim.Tests
                     liquid.MassKg = 998.2 * Math.PI * ri * ri * 0.05;
                 }
 
-                var block = w.AddBody("box", 0.02, 0.02, 0.02, new WorldPose { Z = 0.065 }, "steel");
+                // (held clear of the glass's bottom, which would take its heat too)
+                var block = w.AddBody("box", 0.02, 0.02, 0.02, new WorldPose { Z = 0.02 }, "steel");
+                block.IsStatic = true;
                 block.MassKg = 7850 * 0.02 * 0.02 * 0.02;
                 block.Parameters["temperature"] = "80";
                 w.Environment.AmbientC = 20;

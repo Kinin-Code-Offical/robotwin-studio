@@ -89,6 +89,14 @@ namespace RobotTwin.CoreSim.Sandbox
             /// (<see cref="RadiationInterval"/>); a field's cells each their own.</summary>
             public double Radiated;
             public double[]? RadiatedCells;
+
+            /// <summary>[temas-isi] Its surface the faces it touches cover now (m²), and by cell with a field: none of it in the air.</summary>
+            public double Covered;
+            public double[]? CoveredCells;
+
+            /// <summary>[temas-isi] Its path into the ground it stands on, to the room's temperature (W/K), and by cell with a field.</summary>
+            public double GGround;
+            public double[]? GroundCells;
         }
 
         private sealed class ThermalLink
@@ -98,6 +106,9 @@ namespace RobotTwin.CoreSim.Sandbox
 
             /// <summary>[d4-11] Radiation between two parts (rebuilt each step), not a joint's or a fastener's path.</summary>
             public bool Radiation;
+
+            /// <summary>[temas-isi] Two parts touching (Sandbox/WorldPhysics.TouchHeat.cs): it goes with their contact.</summary>
+            public bool Touch;
 
             /// <summary>[perf] A radiation link's share of its pair's exchange, and the pair's A·F: its conductance each step is g·Share/Af.</summary>
             public double Share, Af;
@@ -269,6 +280,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 Attach(l.A, l, true);
                 Attach(l.B, l, false);
             }
+
+            BuildTouching();   // [temas-isi]
         }
 
         private static void Attach(ThermalNode n, ThermalLink l, bool atA)
@@ -847,6 +860,7 @@ namespace RobotTwin.CoreSim.Sandbox
             // Convection (natural → forced by the real air speed) and linearised radiation to ambient; [shared] the part of its
             // surface a liquid wets gives its heat to the liquid instead (still water ~500 W/m²K against the air's ~10).
             const double sigma = 5.670374419e-8;
+            UpdateTouching();   // [temas-isi] what rests on what, and how well it conducts (Sandbox/WorldPhysics.TouchHeat.cs)
             UpdateRadiation(h);   // [d4-11] the parts' view of each other as they now stand (Sandbox/WorldPhysics.Radiation.cs)
             foreach (var n in _thermalNodes)
             {
@@ -875,8 +889,9 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
 
                 // [f-kiragi] a layer of frost insulates its surface: its resistance in series with the air's
-                double frost = FrostResistance(n, Math.Max(0, n.Area - wet));
-                n.GAmbient = Math.Max(0, n.Area - wet) / (1 / (hc + hr) + frost);
+                double dry = Math.Max(0, n.Area - wet - n.Covered);
+                double frost = FrostResistance(n, dry);
+                n.GAmbient = dry / (1 / (hc + hr) + frost);
                 if (field != null)
                 {
                     // [e-render-fizik] each cell to the room over its dry surface, its radiation at its own temperature
@@ -885,20 +900,28 @@ namespace RobotTwin.CoreSim.Sandbox
                     {
                         double tc = field.T[c] + 273.15;
                         double hrc = n.Material.Emissivity * sigma * (tc * tc + ta * ta) * (tc + ta);
-                        field.Air[c] = Math.Max(0, field.Area[c] - (wetCells?[c] ?? 0)) / (1 / (hc + hrc) + frost);
+                        field.Air[c] = Math.Max(0, field.Area[c] - (wetCells?[c] ?? 0) - (n.CoveredCells?[c] ?? 0)) / (1 / (hc + hrc) + frost);
                         n.GAmbient += field.Air[c];
                     }
                 }
                 // [d4-11] what of its surface sees another part radiates to that part (its link), not to the room
                 if (n.Shaded > 0 && n.GAmbient > 0)
                 {
-                    double keep = Math.Max(0, 1 - hr * Math.Min(n.Shaded, Math.Max(0, n.Area - wet)) / n.GAmbient);
+                    double keep = Math.Max(0, 1 - hr * Math.Min(n.Shaded, dry) / n.GAmbient);
                     n.GAmbient *= keep;
                     if (field != null)
                         for (int c = 0; c < field.Count; c++) field.Air[c] *= keep;
                 }
 
-                double dew = RoomDew(n, hc, Math.Max(0, n.Area - wet), h);
+                // [temas-isi] what stands on the ground gives it heat too
+                if (n.GGround > 0)
+                {
+                    n.GAmbient += n.GGround;
+                    if (field != null && n.GroundCells != null)
+                        for (int c = 0; c < field.Count; c++) field.Air[c] += n.GroundCells[c];
+                }
+
+                double dew = RoomDew(n, hc, dry, h);
                 n.Power += dew;   // [vapour] the room's moisture: dew on it, or its condensate drying
                 Energy.Book(EnergyAccount.Room, EnergyAccount.Thermal, dew * h, "çiy");
                 // [shared] as well cooled in still air as its best-rated part says: what its surface's still-air convection and

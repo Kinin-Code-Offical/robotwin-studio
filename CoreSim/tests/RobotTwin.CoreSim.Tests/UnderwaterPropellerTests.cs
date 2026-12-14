@@ -60,23 +60,23 @@ namespace RobotTwin.CoreSim.Tests
             sim.Initialize(InitialState.OperatingPoint);
             var p = WorldPhysics.Build(w, new ApproximateGeometry(w, Lib).GeometryOf, wc);
             var dc = wc.Compiled.DevicesOf(wc.ComponentRef(motor.Id)!).OfType<RobotTwin.CoreSim.Analog.Devices.DcMotor>().Single();
-            double fastest = 0;
+            double fastest = 0, ahead = water ? 0 : double.NaN, through = ahead, behind = ahead;
+            var disc = p.Scene.Propellers.Single();
             for (int i = 0; i < 400; i++)
             {
                 sim.Step(1e-3);
                 p.Advance(1e-3, sim);
                 if (water) fastest = Math.Max(fastest, p.Liquids.Single().Body.LastMaxSpeed);
+                if (water && i >= 240 && i % 20 == 19) Jet();   // its mean over the last 160 ms: at one instant it is 0.08 to 0.12 m/s behind, as the particles go
             }
 
             var pr = p.PropReadout(prop.Id)!.Value;
-            var disc = p.Scene.Propellers.Single();
-            var hub = disc.Body!.ToWorld(disc.Mount);
-            var axis = disc.Body.Orientation.Rotate(disc.Axis).Normalized();
             double rho = water ? p.Liquids.Single().Body.RestDensity : p.Scene.AirDensity;
             double area = Math.PI * disc.Diameter * disc.Diameter / 4, vi = Math.Sqrt(Math.Abs(pr.Thrust) / (2 * rho * area));
-            double ahead = double.NaN, through = double.NaN, behind = double.NaN;
-            if (water)
+            void Jet()
             {
+                var hub = disc.Body!.ToWorld(disc.Mount);
+                var axis = disc.Body.Orientation.Rotate(disc.Axis).Normalized();
                 // the water within the disc's radius of its axis, in three slabs: its mean speed along the jet (against the thrust)
                 var l = p.Liquids.Single().Body;
                 double Slab(double a0, double a1)
@@ -90,9 +90,9 @@ namespace RobotTwin.CoreSim.Tests
                     return s.Count > 0 ? -s.Average(i => l.Velocity(i).Dot(axis)) : 0;
                 }
 
-                ahead = Slab(0, 0.015);
-                through = Slab(-0.01, 0.01);
-                behind = Slab(-0.025, -0.01);
+                ahead += Slab(0, 0.015) / 8;
+                through += Slab(-0.01, 0.01) / 8;
+                behind += Slab(-0.025, -0.01) / 8;
             }
 
             return (pr.Rpm, pr.Thrust, disc.DensityRatio, disc.InLiquid, Math.Abs(dc.Current), vi, ahead, through, behind, fastest);
