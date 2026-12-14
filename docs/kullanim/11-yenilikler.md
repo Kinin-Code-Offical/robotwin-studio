@@ -2,6 +2,30 @@
 
 Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygulama güncellendikten sonraki ilk açılışta başlangıç sayfası bu sürümün yeniliklerini gösterir; bu sayfaya her zaman **Yardım → 11. Yenilikler** ile ulaşabilirsiniz. Tüm teknik ayrıntılar (İngilizce): [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.15.5 — 14 Aralık 2026 (Erken erişim)
+
+**Dünyanın bir zaman çizelgesi var: kuvvet, tork, darbe, hız ve dönme parçalara zamanında klip olarak veriliyor, sürükleniyor, uzatılıyor, cisimlerin üstüne bırakılıyor. Çubuk mekanizmaları yüksek devirde artık durmuyor, eklemler tam tutuyor, ekransız görüntüler gerçek malzemeleri, filmleri ve parçadaki her kuvveti gösteriyor.**
+
+### Yenilikler
+
+- **Dünyaya zaman çizelgesi:** alt paneldeki **Zaman çizelgesi** sekmesinde her nesnenin bir izi, ona verilen her kuvvet, tork, darbe, hız ve ivmenin bir klibi var. Klibi izinde, başka bir ize ya da 3B görünümdeki bir cismin üstüne sürükleyin; ucundan uzatın, köşesinden yumuşatın, bölün, çoğaltın, tekrarlatın. Çalışan dünya her değişikliği hemen uygular, etkin yük parçanın üstünde değeriyle görünür ([Zaman çizelgesi](07-dunya.md#zaman-çizelgesi)).
+- **Ekransız film ve gerçek görüntü:** başlıksız sunucu MP4 filmini kendisi yazıyor; ahşabı, fırçalanmış metali, baskıyı ve camı güneş altında gösteriyor; üstüne temasları, ağırlık merkezlerini ve her parçadaki kuvvetleri çiziyor.
+- **Model kendi başlangıç noktasıyla durabiliyor:** milinden kaçık çizilen kam, API ile dünyaya konunca kaçık kalıyor (`origin: "own"`).
+- **39 kısayol daha değiştirilebiliyor:** **Ayarlar → Klavye kısayolları**.
+
+### Değişiklikler
+
+- **Klavye projeyi izliyor:** Ctrl+1 … Ctrl+8 o sıradaki sekmeyi, Ctrl+9 son sekmeyi açar; açık devrenin şeması, PCB'si ve kodu Alt+1, Alt+2 ve Alt+3'te, kütüphane Ctrl+Shift+L'de, performans göstergesi Ctrl+Alt+P'dedir.
+
+### Düzeltmeler
+
+- **Çubuk mekanizması yüksek devirde durmuyor:** krank 50 rad/s dolayına her geldiğinde kendisi, biyeli ve pistonu bir milisaniyede duruyordu. Rastgele ölçülerde kırk mekanizma artık 200 rad/s'ye kadar her hızdan geçiyor, motorun bütün işi hareketlerinde.
+- **Eklemler tam tutuyor:** asılı bir ağırlık eklemi birkaç mikrometre, güçlü bir motor hafif bir krankınkini 0,4 mm açıyordu; eklemi çeken ne varsa artık bütünüyle tutuluyor. Bir eklemde yuvarlanan iki parça ve eğri menteşedeki kapı dönüşünü koruyor.
+- **Enerji defteri motorda kapanıyor:** bir parçayı bir anda döndüren sürücünün işi iki kat yazılıyordu.
+- **Yalnız değen parçalar da ısı geçiriyor,** ne kadar bastıklarına ve nasıl değdiklerine göre.
+- **Koşular daha akıcı:** ağır bir dünya pencereyi anlık dondurmuyor, ilk koşu saate yetişiyor, koşu başından görünüyor.
+- **Pencerenin kısayolları her sayfada çalışıyor:** Dünya'da Ctrl+K palet yerine kablo aracını açıyor, Parça'da Ctrl+W sekmeyi kapatmıyordu.
+
 ## 0.15.4 — 14 Aralık 2026 (Erken erişim)
 
 **Rastgele dünyaları her zaman tutması gereken kurallarla sınayan denemeler genişledi ve temasta, devrede ve ısıda kalan hataları buldu: duran bir cismi kimse itmiyor, ağır yük altındaki hafif plakayla birlikte duruyor, yüzü üstünde dönen parça sürtünmesinin dediği yerde duruyor, her devre çalışma noktasını buluyor.**

@@ -2,6 +2,30 @@
 
 What each release brought, changed and fixed. After an update, the first start shows this release's news on the start page; this page is always under **Help → 11. What's new**. Every technical detail: [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.15.5 — 14 December 2026 (Early access)
+
+**The world has a timeline: forces, torques, impulses, speeds and turning are put on parts at their times as clips, dragged, pulled and dropped onto bodies. Linkages no longer stop dead at speed, joints hold exactly, and pictures without a screen show real materials, films and every force on a part.**
+
+### Added
+
+- **A timeline for the world:** the bottom panel's **Timeline** tab has a lane for every object and a clip for every force, torque, impulse, speed and acceleration put on it. Drag a clip along its lane, onto another lane or onto a body in the 3D view; pull its ends, ease its corners, split, copy and repeat it. A running world takes each change up at once, and what acts shows on the parts with its value ([Timeline](07-world.md#timeline)).
+- **Films and real pictures without a screen:** the headless server writes MP4 films by itself, shows wood, brushed metal, prints and glass under a sun, and draws the contacts, the centres of mass and every force on each part over them.
+- **A model can stand by its own origin:** a cam drawn off its shaft stays off it when it is put into a world through the API (`origin: "own"`).
+- **39 more shortcuts can be changed** in **Settings → Keyboard shortcuts**.
+
+### Changed
+
+- **The keyboard follows the project:** Ctrl+1 … Ctrl+8 open the tab in that place, Ctrl+9 the last one; the open circuit's schematic, PCB and code are on Alt+1, Alt+2 and Alt+3, the library on Ctrl+Shift+L, the performance overlay on Ctrl+Alt+P.
+
+### Fixed
+
+- **A linkage no longer stops dead at speed:** a crank, its rod and its piston stood still within a millisecond every time the crank came to about 50 rad/s. Forty linkages of random sizes go through every speed up to 200 rad/s now, with all the motor's work in their motion.
+- **Joints hold exactly:** a hanging weight opened a joint by some micrometres and a strong motor a light crank's by 0.4 mm; what pulls at a joint is held whole now. Two parts tumbling on a joint and a door on a crooked hinge keep their turning.
+- **The energy books close over a motor:** a drive that set a part going at once was booked twice the energy it gave.
+- **Parts that only touch pass heat,** by how hard they press and how they meet.
+- **Runs are smoother:** a heavy world no longer freezes the window for a moment at a time, the first run keeps up with the clock, and a run is seen from its start.
+- **The window's shortcuts work on every page:** in a world Ctrl+K picked the cable tool instead of opening the palette, on a part Ctrl+W did not close the tab.
+
 ## 0.15.4 — 14 December 2026 (Early access)
 
 **The trials that hold random worlds to rules that must always be true grew, and found what was left in contact, circuits and heat: nothing pushes a body at rest, a heavy load stops with the light plate under it, a part spinning on its face stops where its friction says, and every circuit finds its operating point.**

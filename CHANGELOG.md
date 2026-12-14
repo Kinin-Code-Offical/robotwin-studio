@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.5] - 2026-12-14 (Early access)
+
 ### Added
 
 - **A timeline for the world:** the bottom panel's Timeline tab has a lane for every object and a clip for every force, torque, impulse, speed, turning speed and acceleration put on it. A clip is dragged along its lane, onto another lane or onto a body in the 3D view, pulled longer or shorter by its ends, eased in and out by its corners, split, copied and repeated; a running world takes each change up at once, and what acts shows on the parts with its value. The loads are saved with the world, and the API has the same ones: `load.add`, `load.list`, `load.set`, `load.remove`.
