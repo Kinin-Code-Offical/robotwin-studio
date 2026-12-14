@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A glass is clear all round:** what stood behind a hollow glass was cut into upright bands and, at its foot, into rays, as its near wall showed in some slices and the far inside in others. The outer wall shows everywhere [cam-katman]
 - **A run that stopped at an invalid state says so afterwards:** `sim.status` gave `halted: false` after a step had answered `invalid_state`; it gives `halted: true` and the reason until the world is reset [dr-gecersiz-durum]
 - **The world's tool strip fits a low view:** with the bottom panel open at a 200 % scale its lower buttons were cut off; it flows into more columns as the view gets lower. A waiting load's value is as readable as an acting one's [yuk-cizelgesi]
 - **Closed linkages turn at speed without blowing up:** a parallelogram, or any four bar whose links all come onto one line, went from a few joules to 10¹⁷ within a substep of that point. It goes through on its momentum now; spun to 100 rad/s and let go, four bars and slider cranks with a rod as short as the crank keep their energy within 0.1 % (0.2 % half a millimetre off the line) [donum-noktasi]

@@ -228,28 +228,29 @@ namespace RobotWin.Studio.World
             }
 
             double z0 = bottom;   // the inside starts on the base
-            for (int k = 0; k < seg; k++)
-            {
-                double a0 = 2 * Math.PI * k / seg, a1 = 2 * Math.PI * (k + 1) / seg;
-                var u0 = new Vector3D(Math.Cos(a0), Math.Sin(a0), 0);
-                var u1 = new Vector3D(Math.Cos(a1), Math.Sin(a1), 0);
-                Point3D P(Vector3D u, double r, double z) => new Point3D(u.X * r, u.Y * r, z);
-                // outer wall (outward), inner wall (towards the axis), rim (up), underside (down)
-                Quad(P(u0, ro, 0), P(u1, ro, 0), P(u1, ro, h), P(u0, ro, h), u0, u1);
-                Quad(P(u1, ri, z0), P(u0, ri, z0), P(u0, ri, h), P(u1, ri, h), -u1, -u0);
-                Quad(P(u0, ri, h), P(u0, ro, h), P(u1, ro, h), P(u1, ri, h), new Vector3D(0, 0, 1), new Vector3D(0, 0, 1));
-                if (bottom > 0)
+            Vector3D up = new Vector3D(0, 0, 1), down = new Vector3D(0, 0, -1);
+            // [cam-katman] one layer after another, the outer wall last: a see-through tube's layers lie over each other in one picture, and
+            // what is drawn last is what shows. Slice by slice, the far inside showed in some slices and the near wall in others.
+            for (int layer = 0; layer < 4; layer++)
+                for (int k = 0; k < seg; k++)
                 {
-                    var down = new Vector3D(0, 0, -1);
-                    var up = new Vector3D(0, 0, 1);
-                    Quad(P(u1, ro, 0), P(u0, ro, 0), new Point3D(0, 0, 0), new Point3D(0, 0, 0), down, down);
-                    Quad(P(u0, ri, z0), P(u1, ri, z0), new Point3D(0, 0, z0), new Point3D(0, 0, z0), up, up);
+                    double a0 = 2 * Math.PI * k / seg, a1 = 2 * Math.PI * (k + 1) / seg;
+                    var u0 = new Vector3D(Math.Cos(a0), Math.Sin(a0), 0);
+                    var u1 = new Vector3D(Math.Cos(a1), Math.Sin(a1), 0);
+                    Point3D P(Vector3D u, double r, double z) => new Point3D(u.X * r, u.Y * r, z);
+                    if (layer == 0)   // the floor inside and the underside
+                    {
+                        if (bottom > 0)
+                        {
+                            Quad(P(u0, ri, z0), P(u1, ri, z0), new Point3D(0, 0, z0), new Point3D(0, 0, z0), up, up);
+                            Quad(P(u1, ro, 0), P(u0, ro, 0), new Point3D(0, 0, 0), new Point3D(0, 0, 0), down, down);
+                        }
+                        else Quad(P(u1, ro, 0), P(u0, ro, 0), P(u0, ri, 0), P(u1, ri, 0), down, down);
+                    }
+                    else if (layer == 1) Quad(P(u1, ri, z0), P(u0, ri, z0), P(u0, ri, h), P(u1, ri, h), -u1, -u0);   // the inner wall, towards the axis
+                    else if (layer == 2) Quad(P(u0, ri, h), P(u0, ro, h), P(u1, ro, h), P(u1, ri, h), up, up);   // the rim
+                    else Quad(P(u0, ro, 0), P(u1, ro, 0), P(u1, ro, h), P(u0, ro, h), u0, u1);   // the outer wall, outward
                 }
-                else
-                {
-                    Quad(P(u1, ro, 0), P(u0, ro, 0), P(u0, ri, 0), P(u1, ri, 0), new Vector3D(0, 0, -1), new Vector3D(0, 0, -1));
-                }
-            }
 
             mesh.Freeze();
             return mesh;
