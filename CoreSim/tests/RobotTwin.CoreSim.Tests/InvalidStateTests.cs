@@ -77,6 +77,14 @@ namespace RobotTwin.CoreSim.Tests
             Assert.NotNull(r["error"]);
             Assert.Equal(EventCodes.InvalidState, (string)r["error"]!["data"]!["reason"]!);
             Assert.Contains("Kutu", (string)r["error"]!["message"]!);
+
+            // whoever asks afterwards hears that it has stopped, and why, until the world is started again
+            var status = Call("sim.status", "{}")["result"]!;
+            Assert.True((bool)status["halted"]!);
+            Assert.Contains("Kutu", (string)status["halt_reason"]!);
+            Assert.NotNull(Call("sim.step", "{\"dt\":0.01}")["error"]);
+            Assert.Null(Call("world.reset", "{}")["error"]);
+            Assert.False((bool)Call("sim.status", "{}")["result"]!["halted"]!);
         }
     }
 }

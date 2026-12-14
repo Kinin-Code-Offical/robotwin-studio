@@ -341,6 +341,11 @@ namespace RobotTwin.CoreSim.Automation
 
         public string HaltReason { get; protected set; } = string.Empty;
 
+        /// <summary>A step asked of a run that has stopped: nothing here, the error that stopped it where a kind of runner answers with one.</summary>
+        protected virtual void StepHalted()
+        {
+        }
+
         /// <summary>Objects with a failed (burned, broken) part.</summary>
         public HashSet<string> Failed { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -516,6 +521,7 @@ namespace RobotTwin.CoreSim.Automation
         public double Step(double seconds)
         {
             var sim = Simulator ?? throw new ApiException(ApiException.NotLoaded, "Nothing is loaded");
+            if (Halted) StepHalted();
             if (Halted || seconds <= 0 || BreakBoard != null) return 0;
             var watch = Stopwatch.StartNew();
             double chunk = Math.Min(seconds, 1e-3);

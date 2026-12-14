@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A run that stopped at an invalid state says so afterwards:** `sim.status` gave `halted: false` after a step had answered `invalid_state`; it gives `halted: true` and the reason until the world is reset [dr-gecersiz-durum]
 - **3D views are drawn at the screen's own pixels when the interface is scaled:** with the automatic interface scale below 100 % (a window smaller than the layout wants) or a scale chosen in the settings, the picture was drawn at another size and squeezed a pixel at a time, so every edge came out in steps [uiscale]
 - **A single joint no longer gives under a load beside it:** a fixed joint, a hinge or a slide that is alone on its part now holds the force and the moment together. A 60 g bar fixed at one end and pulled with 54 N at the other stood 12 mrad down; it stays within 10 µrad [eklem-birlikte]
 

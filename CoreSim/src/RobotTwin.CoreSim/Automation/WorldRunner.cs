@@ -485,6 +485,11 @@ namespace RobotTwin.CoreSim.Automation
             return Supply.Report();
         }
 
+        protected override void StepHalted()
+        {
+            if (Physics?.Halted is { } state) throw new ApiException(ApiException.InternalError, state.English, EventCodes.InvalidState) { Time = state.Time };
+        }
+
         protected override void AdvanceMechanics(double dt)
         {
             if (Supply != null && Simulator != null) Supply.Sample(Simulator.Time, Simulator);   // [supply]
@@ -495,7 +500,9 @@ namespace RobotTwin.CoreSim.Automation
             catch (WorldPhysics.InvalidStateException ex)
             {
                 // [dr-gecersiz-durum] the step answers it; the bodies stay where the last good step left them
-                throw new ApiException(ApiException.InternalError, ex.Message, EventCodes.InvalidState) { Time = ex.State.Time };
+                Halted = true;   // and whoever asks after it hears that the run has stopped
+                HaltReason = ex.Message;
+                StepHalted();
             }
 
             if (Sensing != null && Simulator != null) Sensing.Advance(Simulator.Time, dt, Simulator);   // [esc] IMU readings follow the motion
