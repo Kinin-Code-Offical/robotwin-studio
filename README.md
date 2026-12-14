@@ -103,7 +103,7 @@ Every solver is checked against problems with a known answer: analytic solutions
 | Flexible bodies | <!--d:flex.bar-held-->Steel bar held at both ends, +50 K: thermal stress (−E(T)·α·ΔT) | −119.97 MPa | −119.95 MPa | +0.01 % | ±1 % |
 | Flexible bodies | <!--d:flex.bimetal-->Bimetal strip's curl, +49.7 K (Timoshenko) | 6.933 mm | 6.937 mm | +0.05 % | ±3 % |
 | FEM | <!--d:fem.cantilever-tip-->Cantilever tip deflection (Timoshenko) | 0.20156 mm | 0.19993 mm | −0.81 % | −3 / +2 % |
-| FEM | <!--d:fem.adaptive-kt#3-->Plate with a hole, Kt, the mesh refined by its error estimate | 3.133 | 3.162 | +0.9 % | ±3 % |
+| FEM | <!--d:fem.adaptive-kt#2-->Plate with a hole, Kt, the mesh refined by its error estimate | 3.133 | 3.151 | +0.6 % | ±3 % |
 | Heat | <!--d:heat.plate-->Energy balance of a heated plate | 18.797 K | 18.798 K | +0.004 % | ±2 % |
 | Aerodynamics | <!--d:aero.glauert-cl#1-->Wing C_L (AR 6, 4°), Glauert's lifting-line solution | 0.3170 | 0.3157 | −0.4 % | ±1 % |
 | Flow (CFD) | <!--d:cfd.st1-cd-->Cylinder Cd, Schäfer–Turek 2D-1 (Re 20) | 5.5795 | 5.624 | +0.8 % | ±2 % |
@@ -367,7 +367,7 @@ Her çözücü sonucu bilinen problemlerle sınanır: analitik çözümler, yay�
 | Esnek gövde | <!--d:flex.bimetal-->Bimetal şeridin kıvrılması, +49,7 K (Timoshenko) | 6,933 mm | 6,937 mm | +0,05 % | ±3 % |
 | FEM | <!--d:fem.cantilever-tip-->Konsol uç sehimi (Timoshenko) | 0,20156 mm | 0,19993 mm | −0,81 % | −3 / +2 % |
 | FEM | <!--d:fem.cantilever-root-->Konsol kök gerilmesi | 60,00 MPa | 60,06 MPa | +0,11 % | ±5 % |
-| FEM | <!--d:fem.adaptive-kt#3-->Delikli plakada gerilme yığılması Kt, ağ hata tahminiyle inceltilerek | 3,133 | 3,162 | +0,9 % | ±3 % |
+| FEM | <!--d:fem.adaptive-kt#2-->Delikli plakada gerilme yığılması Kt, ağ hata tahminiyle inceltilerek | 3,133 | 3,151 | +0,6 % | ±3 % |
 | Isı | <!--d:heat.plate-->Isıtılan plakanın enerji dengesi | 18,797 K | 18,798 K | +0,004 % | ±2 % |
 | Aerodinamik | <!--d:aero.glauert-cl#1-->Kanat C_L (AR 6, 4°), Glauert'ün taşıyıcı çizgi çözümü | 0,3170 | 0,3157 | −0,4 % | ±1 % |
 | Akış (CFD) | <!--d:cfd.poiseuille-->Kanal akışı (Poiseuille) u_max | 1,0837·10⁻³ | 1,0770·10⁻³ | −0,6 % | ±1 % |
