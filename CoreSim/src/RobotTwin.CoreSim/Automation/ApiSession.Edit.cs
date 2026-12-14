@@ -291,6 +291,7 @@ namespace RobotTwin.CoreSim.Automation
                     if (mesh.TriangleCount == 0) throw ApiException.BadParam("objects", "the part has no shape to put into the world");
                     var o = doc.AddModel(mesh, string.IsNullOrWhiteSpace(part.Title) ? "Parça" : part.Title, Pose(op, new WorldPose()), MaterialOf(op) ?? "PLA");
                     Common(doc, o, op);
+                    PlaceByOrigin(doc, o, mesh, op);
                     return o.Id;
                 }
 
@@ -621,6 +622,33 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>A pose from "position" [x, y, z] (m) and "rpy_deg" [roll, pitch, yaw] (°), the rest kept.</summary>
+        /// <summary>
+        /// [api-koken] Where a model's own origin is. In the world an object stands by the middle of its base, a model too: a cam
+        /// drawn 15 mm off its origin turned about its own middle, its throw gone without a word (an outside tester's). With
+        /// origin "own" the position given is the model's origin; without it, a model whose origin is elsewhere says where.
+        /// </summary>
+        private void PlaceByOrigin(WorldDocument doc, WorldObject o, Mechanics.MeshModel mesh, JsonObject op)
+        {
+            string how = J.Str(op, "origin") ?? "base";
+            if (how != "own" && how != "base") throw ApiException.BadParam("origin", "base (the middle of its base) | own (the model's own origin)");
+            var g = new ApproximateGeometry(doc, _host.Library).GeometryOf(o);
+            var b = mesh.Bounds;
+            var origin = (g.Min + g.Max - b.Min - b.Max) / 2;   // in the object's frame
+            var away = o.Pose.Orientation.Rotate(origin);
+            if (how == "own")
+            {
+                o.Pose.X -= away.X;
+                o.Pose.Y -= away.Y;
+                o.Pose.Z -= away.Z;
+                return;
+            }
+
+            if (Math.Sqrt(origin.X * origin.X + origin.Y * origin.Y) <= 1e-3 * (b.Max - b.Min).Length) return;
+            var at = o.Pose.Position + away;
+            (_warnings ??= new List<string>()).Add(FormattableString.Invariant(
+                $"{o.Id}: placed by the middle of its base; the model's own origin is at [{at.X:0.#####}, {at.Y:0.#####}, {at.Z:0.#####}] (origin: \"own\" puts that at the position given)"));
+        }
+
         private static WorldPose Pose(JsonObject op, WorldPose pose)
         {
             if (J.Vec(op, "position", 1e4) is { } at)
@@ -646,7 +674,7 @@ namespace RobotTwin.CoreSim.Automation
             ["add_part"] = new[] { "op", "part", "name", "fixed", "mass_g", "material", "position", "rpy_deg", "params" },
             ["add_body"] = new[] { "op", "shape", "size", "name", "fixed", "mass_g", "material", "position", "rpy_deg", "params" },
             ["add_light"] = new[] { "op", "kind", "name", "position", "rpy_deg", "lumens", "lux", "kelvin", "range_m", "angle_deg", "inner_pct" },   // [isik]
-            ["add_model"] = new[] { "op", "path", "objects", "name", "fixed", "mass_g", "material", "position", "rpy_deg", "params" },
+            ["add_model"] = new[] { "op", "path", "objects", "origin", "name", "fixed", "mass_g", "material", "position", "rpy_deg", "params" },
             ["scatter"] = new[] { "op", "shape", "count", "center", "radius", "size_min", "size_max", "seed", "material", "fixed" },
             ["move"] = new[] { "op", "id", "position", "rpy_deg" },
             ["set"] = new[] { "op", "id", "name", "fixed", "mass_g", "material", "position", "rpy_deg", "params" },

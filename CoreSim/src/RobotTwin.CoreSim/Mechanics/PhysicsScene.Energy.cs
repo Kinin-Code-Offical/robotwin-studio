@@ -241,10 +241,13 @@ namespace RobotTwin.CoreSim.Mechanics
         /// body back up does the work of lifting it). Struck, its impulse over the mean of its speed as the substep started and
         /// as it ends: a joint starts or ends a substep moving only when something after the solve changed the bodies' speeds
         /// (a part bounced off the floor while its joint held it to another), and the joint stops it at once, an inelastic
-        /// collision with no travel to measure it by; −½·P·(v₀ + v₁) is the energy it takes, as for a contact's impact.
+        /// collision with no travel to measure it by; −½·P·(v₀ + v₁) is the energy it takes, as for a contact's impact. A motor's
+        /// and a friction's row always so: what they give or take is the change of the parts' motion, Σ P·(v₀ + v₁)/2. Over the
+        /// end's speed alone a drive that set a cam going within a substep was booked twice the energy the cam then had (an
+        /// outside tester's cam and follower: 3 % of its work unaccounted for).
         /// </summary>
         private double RowWork(ref Row r, double imp, double h) =>
-            _struck[r.Joint] ? imp * (RowSpeed(ref r, true) + RowSpeed(ref r, false)) / 2 : imp * RowTravel(ref r) / h;
+            _struck[r.Joint] || IsDriveSlot(r.Slot) || r.Slot == RoleFriction ? imp * (RowSpeed(ref r, true) + RowSpeed(ref r, false)) / 2 : imp * RowTravel(ref r) / h;
 
         private Vec3 PointSpeed(ref PointRow pr, bool start)
         {
