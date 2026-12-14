@@ -1124,6 +1124,9 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
 
         private bool HostReady(Esp32RadioNode h) => h.IsOn() && h.PadEnabled;
 
+        /// <summary>[bt-cagri] How long a controller pages with no answer before it gives up (Bluetooth's default, 8192 slots).</summary>
+        private const double PageTimeout = 5.12;
+
         private void UpdatePads(double t)
         {
             double sensitivity = RadioPropagation.SensitivityDbm(RadioTech.Bluetooth);
@@ -1172,8 +1175,21 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 {
                     var h = pad.Connecting;
                     double rssi = HostReady(h) ? Rssi(pad, h, RadioTech.Bluetooth, t) : -200;
+                    // [bt-cagri] A fade holds the page up, it does not end it: its packets hop over 79 channels and are sent again
+                    // until the page timeout. One dip in half a second had sent a pad at the edge of its range back to the start,
+                    // over and over.
+                    double since = t - pad.PagedAt;
+                    pad.PagedAt = t;
                     if (rssi < sensitivity)
                     {
+                        pad.ConnectDoneAt += since;
+                        if (double.IsNaN(pad.BadSince)) pad.BadSince = t;
+                    }
+                    else pad.BadSince = double.NaN;
+
+                    if (!HostReady(h) || rssi < sensitivity && t - pad.BadSince >= PageTimeout)
+                    {
+                        pad.BadSince = double.NaN;
                         pad.Connecting = null;
                         pad.Status = pad.PairingMode ? "Eşleştirme modunda (ESP32 bulunamadı)" : "Bağlanamadı";
                         continue;
@@ -1234,6 +1250,8 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 {
                     pad.Connecting = best;
                     pad.ConnectIsPairing = pad.PairingMode;
+                    pad.PagedAt = t;
+                    pad.BadSince = double.NaN;
                     pad.ConnectDoneAt = t + (pad.PairingMode ? 1.2 : 0.5);   // inquiry + SSP pairing vs. page + HID reconnect
                     Emit(pad, RadioTech.Bluetooth, t, 0);
                 }

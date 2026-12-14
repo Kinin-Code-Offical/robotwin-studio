@@ -82,7 +82,7 @@ namespace RobotTwin.CoreSim.Tests
             // step quarters the error. (An RC charge from a switched-on source mixes in the few backward Euler steps the
             // solver takes after a discontinuity, which are first order.)
             double period = 2 * Math.PI * Math.Sqrt(1e-3 * 1e-6);
-            int[] perPeriod = { 32, 64, 128, 256 };   // coarser than T/32 the step control takes smaller steps by itself
+            int[] perPeriod = { 32, 64, 128, 256 };   // the rule's own order: the step control, which takes smaller steps by itself, is off
             var errors = perPeriod.Select(k => TankPeriod(period / k, 20) / period - 1).ToArray();
             var ratios = Enumerable.Range(1, errors.Length - 1).Select(i => errors[i - 1] / errors[i]).ToArray();
             _out.WriteLine("LC period error at " + string.Join(", ", perPeriod.Select((k, i) => $"T/{k}: {errors[i] * 100:F4} % (theory {Math.Pow(2 * Math.PI / k, 2) / 12 * 100:F4} %)")));
@@ -100,7 +100,7 @@ namespace RobotTwin.CoreSim.Tests
             int top = c.Node("top");
             c.Add(new Capacitor("C1", top, 0, 1e-6) { InitialVoltage = 1.0 });
             c.Add(new Inductor("L1", top, 0, 1e-3) { SeriesResistance = 0.0 });
-            var sim = new AnalogSimulator(c, new AnalogOptions { MaxStep = dt });
+            var sim = new AnalogSimulator(c, new AnalogOptions { MaxStep = dt, ErrorControl = false });
             sim.Initialize();
             double period = 2 * Math.PI * Math.Sqrt(1e-3 * 1e-6), last = 1, first = double.NaN, latest = double.NaN;
             int crossings = 0;

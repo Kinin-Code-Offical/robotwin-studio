@@ -100,6 +100,12 @@ namespace RobotTwin.CoreSim.Analog
         /// <summary>Called before the Newton loop of each time step.</summary>
         public virtual void BeginStep(StepInfo step) { }
 
+        /// <summary>
+        /// [newton-sonum] The junction voltages its last solve came to are where the next one's limiting starts (the next step
+        /// of a search for the operating point that goes there by degrees); or none, to start from rest.
+        /// </summary>
+        internal virtual void KeepGuess(bool atRest) { }
+
         /// <summary>Add this device's contribution for the current Newton iterate.</summary>
         public abstract void Stamp(StampContext ctx);
 

@@ -407,6 +407,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         public Esp32RadioNode? Host { get; internal set; }
         public Esp32RadioNode? Connecting { get; internal set; }
         internal double ConnectDoneAt = double.NaN;
+        internal double PagedAt;
         internal bool ConnectIsPairing;
         internal double BadSince = double.NaN;
         internal double LastRssi = double.NaN;

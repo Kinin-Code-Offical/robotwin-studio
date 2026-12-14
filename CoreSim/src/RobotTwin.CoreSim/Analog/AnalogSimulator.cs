@@ -446,6 +446,12 @@ namespace RobotTwin.CoreSim.Analog
                 }
 
                 if (iterations > 12) growth = Math.Min(growth, 1.0);
+                bool damped = p.Damping > 0;
+                if (damped)
+                {
+                    growth = Math.Min(growth, 1.0);   // [zikzak] its two steps go unjudged: no longer than the last one that was
+                    p.Damping--;
+                }
 
                 // Commit the step.
                 var u = p.Unknowns;
@@ -476,7 +482,7 @@ namespace RobotTwin.CoreSim.Analog
                 accept.Time = p.Time;
                 accept.Dt = h;
                 accept.IsDc = false;
-                accept.AfterBreak = p.StepsSinceDiscontinuity == 0 || p.StepAtBreak;   // [edges]
+                accept.AfterBreak = p.StepsSinceDiscontinuity == 0 && !damped || p.StepAtBreak;   // [edges]
                 accept.AmbientTempC = Options.AmbientTempC;
                 accept.EnableDamage = Options.EnableDamage;
                 AcceptAll(p, accept);
@@ -507,6 +513,7 @@ namespace RobotTwin.CoreSim.Analog
 
                 if (discontinuity)
                 {
+                    p.Damping = 0;
                     p.IslandsStale = true;   // [islands]
                     p.ForceBackwardEuler = true;
                     p.StepsSinceDiscontinuity = 0;
@@ -516,6 +523,17 @@ namespace RobotTwin.CoreSim.Analog
                 {
                     p.ForceBackwardEuler = false;
                     p.StepsSinceDiscontinuity++;
+                    if (p.Zigzag)
+                    {
+                        // [zikzak] A node far faster than the step (a drain behind a MOSFET's few milliohms) is left swinging by
+                        // the trapezoidal rule about its answer, a step up and a step down, and hardly dies: 0.1 mV of it read
+                        // as error held the steps after a PWM edge at tens of nanoseconds for hundreds of them. One backward
+                        // Euler step ends it, and the error is told from the points after it.
+                        p.Zigzag = false;
+                        p.Damping = 2;
+                        p.ForceBackwardEuler = true;
+                        p.StepsSinceDiscontinuity = 0;
+                    }
                     // Never below the floor: a step accepted at the minimum because the error could not be met there would
                     // otherwise halve on every step, down to 1e-21 s where the companion models are all round-off.
                     p.HNext = Math.Min(Math.Max(h * growth, Options.MinStep), p.Quiet ? Math.Max(Options.MaxStep, Options.QuietMaxStep) : Options.MaxStep);
@@ -590,13 +608,13 @@ namespace RobotTwin.CoreSim.Analog
             {
                 // Pseudo-transient continuation: every node gets a shunt to its previous
                 // value that is relaxed away. Robust for saturating amplifiers/regulators.
-                Array.Clear(_x, 0, _size);
+                FromRest();
                 ok = SolvePseudoTransient();
             }
             if (!ok)
             {
                 // Gmin stepping: start heavily damped and relax towards the real circuit.
-                Array.Clear(_x, 0, _size);
+                FromRest();
                 ok = true;
                 for (double gmin = 1e-2; gmin >= Options.Gmin * 0.999; gmin *= 0.1)
                 {
@@ -605,6 +623,8 @@ namespace RobotTwin.CoreSim.Analog
                         ok = false;
                         break;
                     }
+
+                    KeepGuess();
                 }
 
                 if (ok) ok = SolveDc(Options.Gmin, 1.0);
@@ -612,16 +632,26 @@ namespace RobotTwin.CoreSim.Analog
 
             if (!ok)
             {
-                // Source stepping: ramp every independent source from zero.
-                Array.Clear(_x, 0, _size);
-                ok = true;
-                for (int i = 1; i <= 20 && ok; i++)
+                // Source stepping: ramp every independent source from zero, each solved from the last one that was found; a step
+                // too far (a transistor that comes on within it) is halved, and grows back where the going is easy.
+                FromRest();
+                double at = 0, step = 0.05;
+                for (int tries = 0; tries < 400 && at < 1 && step > 1e-5; tries++)
                 {
-                    ok = SolveDc(Options.Gmin, i / 20.0);
+                    double to = Math.Min(1, at + step);
+                    if (SolveDc(Options.Gmin, to))
+                    {
+                        KeepGuess();
+                        at = to;
+                        step = Math.Min(0.05, step * 2);
+                    }
+                    else step *= 0.25;
                 }
+
+                ok = at >= 1;
             }
 
-            if (!ok) return false;
+            if (!ok) return _singular != null ? throw _singular : false;
 
             Array.Copy(_x, _xPrev, _size);
             Array.Copy(_x, _xPrev2, _size);
@@ -637,6 +667,18 @@ namespace RobotTwin.CoreSim.Analog
             return true;
         }
 
+        /// <summary>[newton-sonum] Another way of looking for the operating point starts with every node and junction at 0 V.</summary>
+        private void FromRest()
+        {
+            Array.Clear(_x, 0, _size);
+            foreach (var device in _devices) device.KeepGuess(true);
+        }
+
+        private void KeepGuess()
+        {
+            foreach (var device in _devices) device.KeepGuess(false);
+        }
+
         private bool SolvePseudoTransient()
         {
             var anchor = new double[_size];
@@ -646,6 +688,7 @@ namespace RobotTwin.CoreSim.Analog
                 Array.Copy(_x, anchor, _size);
                 if (SolveDc(Options.Gmin, 1.0, g, anchor))
                 {
+                    KeepGuess();
                     if (g < 1e-12) return SolveDc(Options.Gmin, 1.0);
                     g *= 0.3;
                 }
@@ -669,9 +712,17 @@ namespace RobotTwin.CoreSim.Analog
             _shunt = shunt;
             _shuntAnchor = anchor;
             bool ok;
+            _singular = null;
             try
             {
                 ok = Newton(_whole, Options.MaxNewtonIterations * 3, out _);
+            }
+            catch (AnalogSimulationException ex)
+            {
+                // [newton-sonum] a guess far off (a junction's current past any conductance beside it) makes the matrix singular
+                // too: the next way of looking starts elsewhere. A circuit that has no answer is singular every way.
+                _singular = ex;
+                ok = false;
             }
             finally
             {
@@ -683,6 +734,7 @@ namespace RobotTwin.CoreSim.Analog
             return ok;
         }
 
+        private AnalogSimulationException? _singular;
         private double _shunt;
         private double[]? _shuntAnchor;
 
@@ -824,7 +876,12 @@ namespace RobotTwin.CoreSim.Analog
                     }
                 }
 
-                for (int i = 0; i < size; i++) _xNew[u[i]] = scratch[i];
+                // [newton-sonum] An iteration that has gone on this long goes back and forth between two guesses (a MOSFET
+                // conducting backwards beside its body diode: -3.2 V, 620 V, -3.2 V, ...): shorter steps end it. What is
+                // accepted is judged by the whole step, so the answer is the same.
+                double part = converged || iterations < 14 ? 1.0 : iterations < 34 ? 0.5 : 0.2;
+                if (part == 1.0) for (int i = 0; i < size; i++) _xNew[u[i]] = scratch[i];
+                else for (int i = 0; i < size; i++) _xNew[u[i]] += part * (scratch[i] - _xNew[u[i]]);
                 if (!p.HasNonlinear) return true;
                 if (converged && iterations > 1) return true;
             }
@@ -859,8 +916,14 @@ namespace RobotTwin.CoreSim.Analog
         /// </summary>
         private double EstimateErrorRatio(Part p, double h, bool trapezoidal)
         {
+            // [cinlama] What a step gets wrong on the way to a level dies out with it; in a swing it is phase, and adds up: at
+            // 5·10⁻³ a step a ringing tank was followed in 16 steps a period and rang 1.3 % too slow. Where the third derivative
+            // pulls against the slope (x‴ = −ω²·x′) the error is held four times closer: 25 steps a period, 0.7 %.
+            const double Ringing = 4;
             double worst = 0.0;
             p.WorstLte = 0;
+            p.Zigzag = false;
+            bool zigzag = false;
             double relTol = Options.ErrorRelTol, absTol = Options.ErrorAbsTol;
             double h1 = p.HPrev, h2 = p.HPrev2;
             bool third = trapezoidal && h2 > 0.0 && p.StepsSinceDiscontinuity >= 3;
@@ -872,12 +935,17 @@ namespace RobotTwin.CoreSim.Analog
                 double d1a = (xn - x0) / h, d1b = (x0 - x1) / h1;
                 double d2a = (d1a - d1b) / (h + h1);
                 double lte;
+                bool swings = false;
                 if (third)
                 {
                     double d1c = (x1 - _xPrev2[i]) / h2;
                     double d2b = (d1b - d1c) / (h1 + h2);
                     double d3 = (d2a - d2b) / (h + h1 + h2);
                     lte = 0.5 * h * h * h * Math.Abs(d3);
+                    // up, down, up by like amounts: the rule's own zigzag, not the circuit's
+                    double s1 = xn - x0, s2 = x0 - x1, s3 = x1 - _xPrev2[i];
+                    swings = s1 * s2 < 0 && s2 * s3 < 0 && Math.Abs(s1 + s2) < 0.5 * Math.Abs(s2) && Math.Abs(s3 + s2) < 0.5 * Math.Abs(s2);
+                    if (d3 * d1b < 0 && !swings) lte *= Ringing;
                 }
                 else
                 {
@@ -890,9 +958,11 @@ namespace RobotTwin.CoreSim.Analog
                 {
                     worst = ratio;
                     p.WorstLte = lte;
+                    zigzag = swings;
                 }
             }
 
+            p.Zigzag = zigzag && worst > 0.1;
             return worst;
         }
 

@@ -150,6 +150,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 : 0.0;
         }
 
+        internal override void KeepGuess(bool atRest) => _vAccepted = atRest ? 0.0 : _vIter;
+
         public override void BeginStep(StepInfo step)
         {
             _vIter = _vAccepted;
@@ -454,6 +456,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
         }
 
         private void ResetJunction() => UpdateTemperature(25.0);
+
+        internal override void KeepGuess(bool atRest) => (_vbeAcc, _vbcAcc) = atRest ? (0.0, 0.0) : (_vbeIter, _vbcIter);
 
         public override void BeginStep(StepInfo step)
         {
@@ -779,6 +783,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             base.Repair();
             Thermal?.Reset(25.0);
         }
+
+        internal override void KeepGuess(bool atRest) => (_vgsAcc, _vdsAcc) = atRest ? (0.0, 0.0) : (_vgsIter, _vdsIter);
 
         public override void BeginStep(StepInfo step)
         {

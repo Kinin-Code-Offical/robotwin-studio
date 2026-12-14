@@ -590,9 +590,9 @@ A small dish evaporates faster per square metre than a pool (its boundary layer 
 | --- | --- | --- | --- | --- | --- |
 | <!--v:el.rc-->RC charge (1 kΩ, 1 µF, 5 V), largest difference from the exponential at the app's step | 0 | 5.21 mV | +5.21 mV | 0.10 % | 10 mV |
 | <!--v:el.rl-->RL current (10 Ω, 10 mH, 10 V), the same | 0 | 1.04 mA | +1.04 mA | 0.10 % | 5 mA |
-| <!--v:el.lc-amplitude-->Lossless LC tank (1 mH, 1 µF), amplitude after 100 periods | 1.0000 V | 0.9999 V | −0.0001 V | −0.01 % | ±1 % |
-| <!--v:el.lc-period-->The same tank's period at 64 steps a period | 198.692 µs | 198.851 µs | +0.159 µs | +0.080 % (the trapezoidal rule's (ωh)²/12) | ±0.1 % |
-| <!--v:el.lc-order-->How much the period error shrinks per halved step (T/32 → T/256) | 4 times (second order) | 3.90 / 4.00 / 4.00 | — | — | 3.6–4.4 |
+| <!--v:el.lc-amplitude-->Lossless LC tank (1 mH, 1 µF), amplitude after 100 periods | 1.0000 V | 1.0000 V | 0 V | ≈0 % | ±1 % |
+| <!--v:el.lc-period-->The same tank's period at 64 steps a period | 198.692 µs | 198.850 µs | +0.158 µs | +0.080 % (the trapezoidal rule's (ωh)²/12) | ±0.1 % |
+| <!--v:el.lc-order-->How much the period error shrinks per halved step (T/32 → T/256) | 4 times (second order) | 3.99 / 4.00 / 4.00 | — | — | 3.6–4.4 |
 | <!--v:el.no-load-->A TT motor's (1:48) no-load speed and current at 6 V (its part's datasheet) | 200 rpm / 0.15 A | 200 rpm / 0.15 A | — | 0 / 0 % | ±2 / ±10 % |
 | <!--v:el.energy-->A gear motor's energy over 3 s: what the supply gave = wiring + winding + friction + gears + work on the load + stored (flywheel, the winding's field) | 8.309 J | 8.309 J (0.434 + 3.482 + 1.040 + 0.937 + 2.187 + 0.229) | — | +0.001 % | ±0.5 % |
 | <!--v:el.winding-heat-->Same motor: winding heat = its own temperature rise + heat into its housing | 3.482 J | 2.995 + 0.487 J | — | −3·10⁻⁵ J | 10⁻³ J |
@@ -613,9 +613,9 @@ A small dish evaporates faster per square metre than a pool (its boundary layer 
 | <!--v:el.noise-opamp-->Same, an NE5532 non-inverting ×11 (1 kΩ / 10 kΩ) at 1 kHz: the noise-gain formula with the data sheet's 5 nV/√Hz and 0.7 pA/√Hz | 69.89 nV/√Hz | 69.89 nV/√Hz | −0.01 nV/√Hz | −0.01 % | ±1 % |
 | <!--v:el.stepper-sudden-->Stepper, pull-out torque of a sudden load (energy method: 0.7245·K·I) | 0.1206 N·m | 0.1227 N·m | +0.0021 N·m | +1.7 % | −6 / +8 % |
 | <!--v:el.l298n-->L298N, 12 V, full duty, 10 Ω / 5 Ω load: the bridge's drop (datasheet typical: 2.55 V at 1 A, 3.7 V at 2 A) | 2.492 / 3.378 V | 2.492 / 3.378 V | 0 / 0 V | — | ±0.1 V |
-| <!--v:el.drv-coast-->DRV8833 and a TT motor (6 V), 1 s at full speed, then 50 ms: both inputs LOW (coast) / both HIGH (brake), the speed left | coasts on / stops | 75 % / 4.5 % | — | — | > 50 % / under half the coast's |
+| <!--v:el.drv-coast-->DRV8833 and a TT motor (6 V), 1 s at full speed, then 50 ms: both inputs LOW (coast) / both HIGH (brake), the speed left | coasts on / stops | 75 % / 4.4 % | — | — | > 50 % / under half the coast's |
 | <!--v:el.drv-decay-->The same at half duty: slow decay / fast decay, share of full speed | ≈ 50 % / faster | 47.1 % / 89.1 % | — | — | 42–55 % / over 1.2 × slow |
-| <!--v:el.two-boards-->Two Unos on their real firmware (the Arduino compatibility sketch), each on one input of the same DRV8833 channel, a TT motor: A's analogWrite(9, 128) alone / with B's added, the motor's speed | runs forward / stops | 930.8 / 1.1 rad/s | — | — | > 300 / under 5 % of A's alone |
+| <!--v:el.two-boards-->Two Unos on their real firmware (the Arduino compatibility sketch), each on one input of the same DRV8833 channel, a TT motor: A's analogWrite(9, 128) alone / with B's added, the motor's speed | runs forward / stops | 930.9 / 1.1 rad/s | — | — | > 300 / under 5 % of A's alone |
 | <!--v:el.latency-->A Uno loop copying D2 to D9, a DRV8833, a TT motor; latency metrics at two rising edges of a 0.5 Hz square wave: the code / the bridge conducting half the time (2 ms filter: τ·ln 2) / the current at half its stall / the motor at half speed | ≤ one step; 1.386 ms; after the bridge; after the current | 0.050; 1.365; 1.9; 19.1 ms | — | — | ≤ 50 µs; ±1 step; in order, the same at each edge |
 | <!--v:el.stepper-slow-->Same, a load raised slowly (K·I ± detent) | 0.144–0.188 N·m | 0.1854 N·m | — | in range | range |
 | <!--v:el.reg-load-->LM7805 load regulation, 5 mA → 1.5 A (TI datasheet: typ. 10, max. 25 mV) | 10 mV | 11.96 mV | +1.96 mV | +20 % | max. 25 mV |

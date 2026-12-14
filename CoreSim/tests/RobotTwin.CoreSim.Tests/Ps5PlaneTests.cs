@@ -152,9 +152,9 @@ namespace RobotTwin.CoreSim.Tests
                             failMinPitch = Math.Min(failMinPitch, pitch);
                         }
 
-                        // back on after 2 s, about 50 m out: the plane's own gear strap, boom and wing shadow its board
-                        // by 3–5 dB (e-radyo-engel), so at 55 m and flying away the link no longer reaches
-                        if (t - since > 2)
+                        // back on after 1.2 s, some 48 m out: the plane's own gear strap, boom and wing shadow its board by
+                        // 3–5 dB (e-radyo-engel), so at 55 m and flying away the link reaches or not by a hair
+                        if (t - since > 1.2)
                         {
                             pad.PoweredOn = true;
                             (phase, since) = ("geri", t);
@@ -164,6 +164,12 @@ namespace RobotTwin.CoreSim.Tests
                     case "geri":
                         input.Throttle = 0;
                         if (pad.Connected) reconnected = true;
+                        else
+                        {
+                            failMaxBank = Math.Max(failMaxBank, Math.Abs(roll));
+                            failMinPitch = Math.Min(failMinPitch, pitch);
+                        }
+
                         if (reconnected || t - since > 4) (phase, since) = ("süzülüş", t);
                         break;
                     case "süzülüş":

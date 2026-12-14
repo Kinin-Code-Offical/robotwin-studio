@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A gamepad at the edge of its range connects:** one fade in the half second a controller pages its board sent it back to the start, over and over; a fade now holds the page up, as hopping over 79 channels does, and it gives up after 5.12 s without an answer.
+- **A ringing circuit keeps its pitch:** an LC tank was followed in 16 steps a period and rang 1.3 % too slow; a swing's error is held closer now, and its period is within 0.7 %.
+- **PWM circuits no longer crawl after an edge:** the trapezoidal rule left a fast node (a MOSFET's drain) zigzagging by 0.1 mV, which read as error and held the steps at tens of nanoseconds; the on-time of the motor example took some 350 steps and takes under 40.
+- **A circuit's operating point is found where it was not:** a MOSFET conducting backwards beside its body diode (a reverse-polarity guard) sent the solver back and forth between two guesses, and its ways of getting there by degrees started every degree from rest. Three in three hundred random circuits of resistors, diodes and transistors had none; three thousand all have one now, the same in whatever order their parts are written (`RandomLabCircuitTests`).
+
 ## [0.15.3] - 2026-12-14 (Early access)
 
 ### Added

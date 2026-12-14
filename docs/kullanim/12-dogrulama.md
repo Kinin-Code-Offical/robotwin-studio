@@ -590,9 +590,9 @@ Buharlaşmada küçük kap metrekare başına havuzdan hızlıdır (sınır taba
 | --- | --- | --- | --- | --- | --- |
 | <!--v:el.rc-->RC şarjı (1 kΩ, 1 µF, 5 V), uygulamanın adımında üstel eğriden en büyük fark | 0 | 5,21 mV | +5,21 mV | %0,10 | 10 mV |
 | <!--v:el.rl-->RL akımı (10 Ω, 10 mH, 10 V), aynı | 0 | 1,04 mA | +1,04 mA | %0,10 | 5 mA |
-| <!--v:el.lc-amplitude-->Kayıpsız LC tankı (1 mH, 1 µF), 100 periyot sonra genlik | 1,0000 V | 0,9999 V | −0,0001 V | −0,01 % | ±%1 |
-| <!--v:el.lc-period-->Aynı tankın periyodu, periyot başına 64 adım | 198,692 µs | 198,851 µs | +0,159 µs | +0,080 % (trapezin (ωh)²/12'si) | ±0,1 % |
-| <!--v:el.lc-order-->Periyot hatasının adım yarıya inince küçülmesi (T/32 → T/256) | 4 kat (ikinci derece) | 3,90 / 4,00 / 4,00 | — | — | 3,6–4,4 |
+| <!--v:el.lc-amplitude-->Kayıpsız LC tankı (1 mH, 1 µF), 100 periyot sonra genlik | 1,0000 V | 1,0000 V | 0 V | ≈0 % | ±%1 |
+| <!--v:el.lc-period-->Aynı tankın periyodu, periyot başına 64 adım | 198,692 µs | 198,850 µs | +0,158 µs | +0,080 % (trapezin (ωh)²/12'si) | ±0,1 % |
+| <!--v:el.lc-order-->Periyot hatasının adım yarıya inince küçülmesi (T/32 → T/256) | 4 kat (ikinci derece) | 3,99 / 4,00 / 4,00 | — | — | 3,6–4,4 |
 | <!--v:el.no-load-->TT motorun (1:48) yüksüz devri ve akımı, 6 V (parçanın veri sayfası) | 200 rpm / 0,15 A | 200 rpm / 0,15 A | — | 0 / 0 % | ±2 / ±10 % |
 | <!--v:el.energy-->Dişli motorun enerji bilançosu, 3 s: kaynağın verdiği = kablo + sargı + sürtünme + dişli + yüke iş + depolanan (volan, sargının alanı) | 8,309 J | 8,309 J (0,434 + 3,482 + 1,040 + 0,937 + 2,187 + 0,229) | — | +0,001 % | ±0,5 % |
 | <!--v:el.winding-heat-->Aynı motorda sargı ısısı = kendi sıcaklık artışı + gövdesine geçen | 3,482 J | 2,995 + 0,487 J | — | −3·10⁻⁵ J | 10⁻³ J |
@@ -613,9 +613,9 @@ Buharlaşmada küçük kap metrekare başına havuzdan hızlıdır (sınır taba
 | <!--v:el.noise-opamp-->Aynı, NE5532 eviremeyen ×11 (1 kΩ / 10 kΩ), 1 kHz: gürültü kazancı formülü, veri sayfasının 5 nV/√Hz ve 0,7 pA/√Hz'i | 69,89 nV/√Hz | 69,89 nV/√Hz | −0,01 nV/√Hz | −0,01 % | ±1 % |
 | <!--v:el.stepper-sudden-->Step motor, ani yükte adım kaçırma torku (enerji yöntemi: 0,7245·K·I) | 0,1206 N·m | 0,1227 N·m | +0,0021 N·m | +1,7 % | −6 / +8 % |
 | <!--v:el.l298n-->L298N, 12 V, tam görev, 10 Ω / 5 Ω yük: köprünün düşümü (veri sayfası tipik: 1 A'de 2,55 V, 2 A'de 3,7 V) | 2,492 / 3,378 V | 2,492 / 3,378 V | 0 / 0 V | — | ±0,1 V |
-| <!--v:el.drv-coast-->DRV8833 ve TT motor (6 V), 1 s tam hızda, sonra 50 ms: iki giriş LOW (boşta) / iki giriş HIGH (fren), kalan hız | boşta döner / durur | %75 / %4,5 | — | — | > %50 / boştakinin yarısından az |
+| <!--v:el.drv-coast-->DRV8833 ve TT motor (6 V), 1 s tam hızda, sonra 50 ms: iki giriş LOW (boşta) / iki giriş HIGH (fren), kalan hız | boşta döner / durur | %75 / %4,4 | — | — | > %50 / boştakinin yarısından az |
 | <!--v:el.drv-decay-->Aynı, yarım görev: yavaş sönüm / hızlı sönüm, tam hıza oranı | ≈ %50 / daha hızlı | %47,1 / %89,1 | — | — | %42–55 / yavaşın 1,2 katından fazla |
-| <!--v:el.two-boards-->İki Uno gerçek yazılımlarında (Arduino uyumluluk çizimi) aynı DRV8833 kanalının birer girişinde, TT motor: A'nın analogWrite(9, 128)'i tek başına / B'ninki de eklenince motorun hızı | ileri döner / durur | 930,8 / 1,1 rad/s | — | — | > 300 / tek başınakinin %5'inden az |
+| <!--v:el.two-boards-->İki Uno gerçek yazılımlarında (Arduino uyumluluk çizimi) aynı DRV8833 kanalının birer girişinde, TT motor: A'nın analogWrite(9, 128)'i tek başına / B'ninki de eklenince motorun hızı | ileri döner / durur | 930,9 / 1,1 rad/s | — | — | > 300 / tek başınakinin %5'inden az |
 | <!--v:el.latency-->Bir Uno'nun D2'yi D9'a kopyalayan döngüsü, DRV8833, TT motor; 0,5 Hz kare dalganın iki yükselen kenarında gecikme ölçütleri: kod / köprünün yarı iletimi (2 ms süzgeç: τ·ln 2) / akımın durma akımının yarısı / motorun yarı hızı | ≤ bir adım; 1,386 ms; köprüden sonra; akımdan sonra | 0,050; 1,365; 1,9; 19,1 ms | — | — | ≤ 50 µs; ±1 adım; sıralı, her kenarda aynı |
 | <!--v:el.stepper-slow-->Aynı, yavaş artan yükte (K·I ± detent) | 0,144–0,188 N·m | 0,1854 N·m | — | aralıkta | aralık |
 | <!--v:el.reg-load-->LM7805 yük regülasyonu, 5 mA → 1,5 A (TI veri sayfası: tipik 10, en çok 25 mV) | 10 mV | 11,96 mV | +1,96 mV | +20 % | en çok 25 mV |

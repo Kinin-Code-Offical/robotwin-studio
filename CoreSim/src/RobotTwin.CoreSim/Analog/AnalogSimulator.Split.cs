@@ -63,6 +63,10 @@ namespace RobotTwin.CoreSim.Analog
             internal bool ForceBackwardEuler = true;
             internal int StepsSinceDiscontinuity;
 
+            /// <summary>[zikzak] The last step's error was the trapezoidal rule's own zigzag; and how many of the steps that end it are left.</summary>
+            internal bool Zigzag;
+            internal int Damping;
+
             /// <summary>[perf] Its solution stopped changing (see <see cref="AnalogOptions.QuietMaxStep"/>), and how many steps in a row changed nothing.</summary>
             internal bool Quiet;
             internal int QuietSteps;

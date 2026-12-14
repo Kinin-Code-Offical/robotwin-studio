@@ -31,7 +31,7 @@ Her eleman, o anki çalışma noktasındaki eğimini (Jacobian katkısı) ve eş
 I = I_s\left(e^{V/(n V_T)} - 1\right), \qquad V_T = \frac{kT}{q} \approx 25{,}9\ \text{mV}\ (27\,^\circ\text{C})
 ```
 
-Üstel terim taşmasın diye gerilim adımı sınırlanır (SPICE'taki gibi "pnjlim").
+Üstel terim taşmasın diye gerilim adımı sınırlanır (SPICE'taki gibi "pnjlim"). İki tahmin arasında gidip gelen bir yineleme, oturana dek adım adım kısaltılır. Çalışma noktası ilk denemede bulunamazsa devre ona derece derece götürülür: önce her düğüm, sonra kaldırılan bir iletkenlikle tutulur; ardından kaynaklar sıfırdan, boyunu kendi ayarlayan adımlarla yükseltilir. Direnç, diyot ve transistörlerden kurulan bin rastgele devrenin her biri çalışma noktasını bulur; sonuç parçaların yazılış sırasına bağlı değildir (`RandomLabCircuitTests`).
 
 ## Zamanda ilerleme
 
@@ -41,7 +41,7 @@ Kondansatör ve endüktans, her adımda eşdeğer bir iletkenlik ve akım kayna�
 i_{n+1} = \frac{2C}{h}\left(v_{n+1} - v_n\right) - i_n
 ```
 
-Ani değişimlerden sonra (anahtar, PWM kenarı, eleman arızası) salınım yapmasın diye birkaç adım geri Euler kullanılır: $`i_{n+1} = \tfrac{C}{h}(v_{n+1} - v_n)`$.
+Ani değişimlerden sonra (anahtar, PWM kenarı, eleman arızası) salınım yapmasın diye birkaç adım geri Euler kullanılır: $`i_{n+1} = \tfrac{C}{h}(v_{n+1} - v_n)`$. Kural yine de bir düğümü cevabının çevresinde zikzak çizer bırakırsa (bir MOSFET'in birkaç miliohm'unun arkasındaki savak gibi) bir geri Euler adımı daha bunu bitirir.
 
 Adım boyu yerel kesme hatasına göre ayarlanır. Trapez kuralında hata, gerilimin üçüncü türevinden kestirilir:
 
@@ -151,7 +151,7 @@ Modelin doğruluğu aşağıdaki aralıkta ölçülmüştür; sayıların testi 
 | Konu | Model | Ölçülen | Model dışında kalan |
 | --- | --- | --- | --- |
 | Devre denklemleri | MNA, doğrusal olmayan elemanlarda Newton-Raphson; tüm dünya tek devre | Aynı girdiler bit bit aynı sonucu verir; döngüsel gerilim kaynakları tekil matris olarak bildirilir | Dağıtılmış devre: iletim hattı, yansıma, anten etkisi (kablolar yalnız bakır dirençleriyle) |
-| Zamanda ilerleme | Trapez kuralı, yerel kesme hatasına göre adım (uygulamada en çok 0,2 ms) | RC şarjı (τ 1 ms) üstel eğriden en çok 5,21 mV (5 V'ta); RL akımı en çok 1,04 mA (1 A'de). Kayıpsız LC tankı 100 periyotta genliğini 0,9999 V'ta tutar; periyodu, periyot başına 64 adımda %0,080 uzun çıkar, trapez kuralının (ωh)²/12'si kadar: adım yarıya inince bu hata 3,89–4,00 kat küçülür (ikinci derece) | Adımdan hızlı olaylar ayrı ayrı görülmez: MHz'lik saat kenarları, anahtarlamalı güç katının ns'lik geçişleri (bunlar ortalama davranışıyla girer) |
+| Zamanda ilerleme | Trapez kuralı, yerel kesme hatasına göre adım (uygulamada en çok 0,2 ms) | RC şarjı (τ 1 ms) üstel eğriden en çok 5,21 mV (5 V'ta); RL akımı en çok 1,04 mA (1 A'de). Kayıpsız LC tankı 100 periyotta genliğini 1,0000 V'ta tutar; periyodu, periyot başına 64 adımda %0,080 uzun çıkar, trapez kuralının (ωh)²/12'si kadar: adım yarıya inince bu hata 3,99–4,00 kat küçülür (ikinci derece). Çözücünün salınımda kendi seçtiği adımda (periyot başına yaklaşık 25) %0,7 uzundur | Adımdan hızlı olaylar ayrı ayrı görülmez: MHz'lik saat kenarları, anahtarlamalı güç katının ns'lik geçişleri (bunlar ortalama davranışıyla girer) |
 | Yarı iletkenler | Diyot: Shockley, seri direnç, kırılma; BJT: Ebers-Moll + Early etkisi; MOSFET: Shichman-Hodges (seviye 1) + gövde diyodu; sıcaklıkla doyma akımı | LED akımı direnç ve ileri gerilimden beklenen değerde, NPN doymada 0,25 V altında, aktif bölgede β 140–160, zener 5,1–5,35 V | Kısa kanal etkileri, eşik altı iletim, yük depolama (ters toparlanma), üreticinin ayrıntılı SPICE modelleri |
 | Pil | OCV(SoC) eğrisi, iç direnç, polarizasyon (RC), kimyaya göre | Yük altında gerilim düşer, doluluk akımla azalır | Yaşlanma, kapasite kaybı, sıcaklığın kimyaya etkisi (pilin sıcaklığı yalnız termal kaçak ve sızıntı eşikleri için) |
 | Isıtıcı, Peltier ve fan | Isıtıcı: V²/P'lik direnç, gücü gövdesinde ısıya döner, ısı yolu yalnız bacakları (30 K/W); Peltier: R + Seebeck EMK S·ΔT, soğuk yüzden Qc = S·I·Tc − ½I²R − K·ΔT pompalar, sıcak yüze Qc + P verir; S, R, K veri sayfasının Vmax, Imax, ΔTmax değerlerinden. Fan (kasalı, fırçasız, kendi sürücüsüyle): anma geriliminde anma akımını çeker (V/I'lık yük), kalkış geriliminden (anmanın %45'i) itibaren anma devri × V/V_anma döner, kalkış süresiyle oraya varır; dünyada kanat halkası büyüklüğünde bir disk +Z yüzünden üfler, itkisi anma debisinin momentumu (2ρQ²/A), hava akımı önündekini soğutur, kanatların gücü odaya, çektiğinin kalanı onu ısıtır | TEC1-12706 12 V'ta 6,2 A çeker, ΔT = 0'da 51 W pompalar (Qmax 50 W); 40 W kartuş bloksuz havada 60 s'de 300 °C'yi geçer; 40 mm 5 V fan 6,27 V'ta 7519 dev/dk döner, 125,5 mA çeker, 12,78 m³/h üfler (anması × V/5 V), hava akımı 30 mm üstündeki 2 W direnci odanın 42,73 K üstünde tutar (durgun havada 73,41 K, akımın 6,92 m/s'lik rüzgârında 42,74 K) | Fanın debisi serbest havada: kanaldan ya da soğutucu kanatlarından karşı basınç yok; ters bağlanınca çeker ama dönmez |
