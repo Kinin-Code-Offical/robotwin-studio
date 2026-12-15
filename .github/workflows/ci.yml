@@ -85,7 +85,7 @@ jobs:
   ros2:
     name: Real ROS 2 (rosbridge, use_sim_time)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
 
     steps:
       - uses: actions/checkout@v6
@@ -98,8 +98,8 @@ jobs:
       - name: ROS 2 Jazzy with rosbridge and a node on sim time
         run: |
           mkdir -p urdf-reference
-          docker run -d --name ros --network host -v "$PWD/tools/ros:/probe:ro" -v "$PWD/CoreSim/tests/RobotTwin.CoreSim.Tests/Fixtures:/fixtures:ro" -v "$PWD/urdf-reference:/out" ros:jazzy-ros-base bash -c "apt-get update -qq && apt-get install -y -qq ros-jazzy-rosbridge-server ros-jazzy-xacro ros-jazzy-urdfdom-py ros-jazzy-control-msgs > /dev/null && . /opt/ros/jazzy/setup.sh && python3 /probe/urdf_reference.py /fixtures /out; (ros2 launch rosbridge_server rosbridge_websocket_launch.xml &) && (python3 /probe/trajectory_client.py &) && python3 /probe/sim_time_probe.py --ros-args -p use_sim_time:=true"
-          for i in $(seq 1 150); do (echo > /dev/tcp/127.0.0.1/9090) 2>/dev/null && break; sleep 2; done
+          docker run -d --name ros --network host -v "$PWD/tools/ros:/probe:ro" -v "$PWD/CoreSim/tests/RobotTwin.CoreSim.Tests/Fixtures:/fixtures:ro" -v "$PWD/urdf-reference:/out" ros:jazzy-ros-base bash -c "apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 update -qq && apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 install -y -qq ros-jazzy-rosbridge-server ros-jazzy-xacro ros-jazzy-urdfdom-py ros-jazzy-control-msgs > /dev/null && . /opt/ros/jazzy/setup.sh && python3 /probe/urdf_reference.py /fixtures /out; (ros2 launch rosbridge_server rosbridge_websocket_launch.xml &) && (python3 /probe/trajectory_client.py &) && python3 /probe/sim_time_probe.py --ros-args -p use_sim_time:=true"
+          bash tools/ros/wait_bridge.sh 20
           docker logs ros | tail -5
 
       - name: Build the core's tests
@@ -119,7 +119,7 @@ jobs:
   moveit:
     name: MoveIt on the world's arm
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
 
     steps:
       - uses: actions/checkout@v6
@@ -131,9 +131,8 @@ jobs:
 
       - name: ROS 2 Jazzy with rosbridge and MoveIt
         run: |
-          docker run -d --name ros --network host -v "$PWD/tools/ros:/probe:ro" -v "$PWD/CoreSim/tests/RobotTwin.CoreSim.Tests/Fixtures:/fixtures:ro" ros:jazzy-ros-base bash -c "apt-get update -qq && apt-get install -y -qq ros-jazzy-rosbridge-server ros-jazzy-xacro ros-jazzy-control-msgs ros-jazzy-moveit-ros-move-group ros-jazzy-moveit-planners-ompl ros-jazzy-moveit-simple-controller-manager ros-jazzy-moveit-kinematics ros-jazzy-moveit-msgs > /dev/null && . /opt/ros/jazzy/setup.sh && (ros2 launch rosbridge_server rosbridge_websocket_launch.xml &) && python3 /probe/moveit_demo.py /fixtures"
-          for i in $(seq 1 300); do (echo > /dev/tcp/127.0.0.1/9090) 2>/dev/null && break; sleep 2; done
-          docker logs ros 2>&1 | tail -5
+          docker run -d --name ros --network host -v "$PWD/tools/ros:/probe:ro" -v "$PWD/CoreSim/tests/RobotTwin.CoreSim.Tests/Fixtures:/fixtures:ro" ros:jazzy-ros-base bash -c "apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 update -qq && apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 install -y -qq ros-jazzy-rosbridge-server ros-jazzy-xacro ros-jazzy-control-msgs ros-jazzy-moveit-ros-move-group ros-jazzy-moveit-planners-ompl ros-jazzy-moveit-simple-controller-manager ros-jazzy-moveit-kinematics ros-jazzy-moveit-msgs > /dev/null && . /opt/ros/jazzy/setup.sh && (ros2 launch rosbridge_server rosbridge_websocket_launch.xml &) && python3 /probe/moveit_demo.py /fixtures"
+          bash tools/ros/wait_bridge.sh 20
 
       - name: Build the core's tests
         run: dotnet build CoreSim/tests/RobotTwin.CoreSim.Tests/RobotTwin.CoreSim.Tests.csproj -c Release
@@ -152,7 +151,7 @@ jobs:
   nav2:
     name: Nav2 drives the world's rover
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 50
 
     steps:
       - uses: actions/checkout@v6
@@ -164,9 +163,8 @@ jobs:
 
       - name: ROS 2 Jazzy with rosbridge and Nav2
         run: |
-          docker run -d --name ros --network host -v "$PWD/tools/ros:/probe:ro" -v "$PWD/CoreSim/tests/RobotTwin.CoreSim.Tests/Fixtures:/fixtures:ro" ros:jazzy-ros-base bash -c "apt-get update -qq && apt-get install -y -qq ros-jazzy-rosbridge-server ros-jazzy-navigation2 ros-jazzy-nav2-bringup ros-jazzy-robot-state-publisher > /dev/null && . /opt/ros/jazzy/setup.sh && (ros2 launch rosbridge_server rosbridge_websocket_launch.xml &) && python3 /probe/nav2_demo.py /fixtures"
-          for i in $(seq 1 300); do (echo > /dev/tcp/127.0.0.1/9090) 2>/dev/null && break; sleep 2; done
-          docker logs ros 2>&1 | tail -5
+          docker run -d --name ros --network host -v "$PWD/tools/ros:/probe:ro" -v "$PWD/CoreSim/tests/RobotTwin.CoreSim.Tests/Fixtures:/fixtures:ro" ros:jazzy-ros-base bash -c "apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 update -qq && apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 install -y -qq ros-jazzy-rosbridge-server ros-jazzy-navigation2 ros-jazzy-nav2-bringup ros-jazzy-robot-state-publisher > /dev/null && . /opt/ros/jazzy/setup.sh && (ros2 launch rosbridge_server rosbridge_websocket_launch.xml &) && python3 /probe/nav2_demo.py /fixtures"
+          bash tools/ros/wait_bridge.sh 20
 
       - name: Build the core's tests
         run: dotnet build CoreSim/tests/RobotTwin.CoreSim.Tests/RobotTwin.CoreSim.Tests.csproj -c Release
