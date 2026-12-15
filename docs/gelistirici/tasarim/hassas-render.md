@@ -88,8 +88,8 @@ Oturmayan dünyalardan arazi parkurunda fark motorun kendisindendir: yapışkan 
 birbirini götüren sürtünme kuvvetleri adım küçüldükçe büyüyor (0,5 ms'de 6 N, 0,05 ms'de 960 N; net kuvvet hep ağırlığı kadar).
 Hareketi bozmaz, gerilmeyi bozar; temas çözücüsünde düzeltilecek.
 
-Servo kolda kolun ucu en ince adımda bile 1,2 mm oynar (yolunun %0,8'i): sınırın içinde, ama adımla küçülmüyor. Kartın darbe
-süresinin ölçülme anından geliyor olabilir; ayrıca bakılacak.
+Servo kolda kolun ucu en ince adımda bile 1,2 mm oynar (yolunun %0,8'i): sınırın içinde, ama adımla küçülmüyor. Kartın darbeleri dört
+adımda da 1 µs içinde aynı; fark, taban plakasının kolun tepkisiyle masada 3 mm kayarken 0,6 mm oynamasından gelir.
 
 ## Sıradaki kararlar
 
@@ -117,8 +117,19 @@ Bağlantı modeli render kurulumunda iki soruya aday: hangi çiftler değecek, h
 | 60 | 28 | 21 s | 135 ms |
 | 200 | 34 | 281 s | 182 ms |
 
-Az parçada klasik yol bir saniyenin altında ve kesindir, model gerekmez. Yüzlerce parçada model adayları verir, klasik yol yalnız
-onları doğrular. *Giriş koşulu:* modelin seçtiği çiftler doğrulanınca toplam süre klasik grup aramasından (bütün çiftler birden, sonra
-ikiye bölerek) az, ve sonucu değiştiren hiçbir çift kaçmıyor. Kazanmazsa model bu işe girmez.
+Model cevabı saniyenin onda birinde verir, ama iş gerçekten kısalıyor mu diye ayrıca ölçüldü: 10 rastgele dünya (8–27 parça, bir ile üç
+katlı yığınlar, yarısı itiliyor), her malzeme çiftinin gerçek etkisi tek tek koşuyla biliniyor. Klasik arama bütün çiftleri birden
+oynatır, sonuç değişirse ikiye böler; modelli arama önce modelin önerdiği çiftleri tek tek sınar, kalanını klasik yolla arar.
+
+| | Koşu | Kaçan çift |
+| --- | --- | --- |
+| tek tek | 124 | 0 |
+| klasik arama | 114 | 0 |
+| modelin önerisiyle başlayan arama | 113 | 0 |
+
+Model sonucu değiştiren 32 çiftin 19'unu biliyor ve 69 çift öneriyor. Eğitildiği soru da tam bu değil: ona sürtünmenin bütünüyle
+kalkmasının hareketi değiştirip değiştirmediği soruldu, burada gereken %20'lik belirsizliğin etkisi. **Karar:** kazanç yok, model
+render kurulumuna girmiyor; kapsam, denetim ve `world.couplings` işini görmeyi sürdürüyor. Bu iş için yeniden denenecekse önce
+etiketi değişmeli: "değeri %20 oynayınca sonuç ne kadar oynar".
 
 Her durumda sayıyı klasik çözücü verir.
