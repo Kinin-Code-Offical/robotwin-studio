@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
+using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Sandbox;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -138,6 +141,30 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"the part at most {fast * 1000:F2} mm/s, {(part.Position.Z - 0.005) * 1e6:F1} µm off the floor at the end, {new Vec3(part.Position.X, part.Position.Y, 0).Length * 1e6:F1} µm aside");
             Assert.True(fast < 0.05, $"{fast} m/s");
             Assert.True(Math.Abs(part.Position.Z - 0.005) < 2e-5);
+        }
+
+        /// <summary>
+        /// The ready Z axis: a motor's shaft and a screw drawn 1.4 mm into their coupling's bore, bushes on their rods. Taken for a heavy load
+        /// they were held without softness, and pushed each other with 2.7 MN for a step.
+        /// </summary>
+        [Fact]
+        public void PartsDrawnIntoEachOtherAreNoHeavyLoad()
+        {
+            var w = WorldCatalog.Build("z-axis", PartLibrary.Default)!;
+            var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null);
+            p.Scene.KeepStepContacts = true;
+            var list = new List<ContactSample>();
+            double most = 0;
+            for (int i = 0; i < 400; i++)
+            {
+                p.Advance(p.Step, null);
+                list.Clear();
+                p.Scene.CopyStepContacts(list);
+                foreach (var c in list) most = Math.Max(most, c.ForceOnA.Length);
+            }
+
+            _out.WriteLine($"the Z axis: {most:0} N at most between two of its parts");
+            Assert.True(most < 2000, $"{most:0} N between two parts");
         }
     }
 }

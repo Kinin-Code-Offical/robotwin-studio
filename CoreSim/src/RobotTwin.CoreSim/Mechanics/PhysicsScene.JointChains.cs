@@ -262,7 +262,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 bool looped = false;
                 for (int i = 0; i < _contactCount && !looped; i++)
                 {
-                    if (_stackCount > 0 && _stackOf[i] >= 0 && _stackPool[_stackOf[i]].Heavy) continue;   // one system with the chain
+                    if (_stackCount > 0 && _stackOf[i] >= 0 && _stackPool[_stackOf[i]].Hung) continue;   // one system with the chain
                     ref var ct = ref _contacts[i];
                     bool a = ct.SA >= 0 && _chainBodies.Contains(ct.SA), b = ct.SB >= 0 && _chainBodies.Contains(ct.SB);
                     bool aStill = ct.SA < 0 || !Moves(ct.SA), bStill = ct.SB < 0 || !Moves(ct.SB);

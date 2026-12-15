@@ -27,10 +27,18 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Most points of a stack whose bodies hang from joints.</summary>
         private const int MostChainPoints = 24;
 
+        /// <summary>
+        /// A direction in which the contacts' bodies and all that is joined to them give less than this share of what their mass would in
+        /// the open is the joints' own: two parts on one slide that are drawn into each other do not come apart whatever pushes them, and
+        /// asked to they pushed with 10⁸ N.
+        /// </summary>
+        private const double HeldFast = 0.01;
+
         private int[] _jointGroup = Array.Empty<int>();
         private int[] _groupUnit = Array.Empty<int>();
         private bool[] _unitChained = Array.Empty<bool>();   // by unit: its stack's bodies hang from joints
         private bool[] _hung = Array.Empty<bool>();   // by body: a joint holds it
+        private bool[] _unitGripped = Array.Empty<bool>(), _groupHangs = Array.Empty<bool>();   // by unit; by a set of joints' lowest body
         private bool[] _underStack = Array.Empty<bool>();   // by body: a heavy stack's
 
         [ThreadStatic] private static double[]? _answerRows;
@@ -64,6 +72,50 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>Whether what moves with a body, joined to it, weighs <see cref="HeavyLoad"/> times as much as it.</summary>
         private bool HangsHeavy(int body) => body >= 0 && Hung(body) && _groupMass[GroupOf(body)] * _state[body].InvMass >= HeavyLoad;
+
+        /// <summary>
+        /// The faces of two bodies that push from opposite sides (a shaft in its bush, a nut on its screw): what presses them is how they were
+        /// drawn into each other and no load; and the same of two bodies deeper in each other than twice what their push sinks them by.
+        /// Held without softness, such sides asked each other for pushes without end: a screw shaft in its coupling pushed with 2.7 MN.
+        /// </summary>
+        private void FindGripped()
+        {
+            if (_unitGripped.Length < _unitCount) _unitGripped = new bool[2 * _unitCount];
+            if (_groupHangs.Length < Bodies.Count) _groupHangs = new bool[2 * Bodies.Count];
+            Array.Clear(_unitGripped, 0, _unitCount);
+            double soft = 2 * Math.PI * Math.Min(ContactHertz * _clock, 0.25 / _h);
+            for (int u = 0, end; u < _unitCount; u = end)
+            {
+                // the two bodies' units follow one another
+                for (end = u + 1; end < _unitCount && _unitA[end] == _unitA[u] && _unitB[end] == _unitB[u]; end++) { }
+                double load = 0, deep = 0, mass = double.PositiveInfinity;
+                for (int v = u; v < end; v++)
+                    for (int q = _unitStart[v]; q < _unitStart[v] + _unitLength[v]; q++)
+                    {
+                        load += _contacts[q].Pn / _h;
+                        deep = Math.Max(deep, -_contacts[q].Sep);
+                    }
+
+                if (Moves(_unitA[u])) mass = 1 / _state[_unitA[u]].InvMass;
+                if (Moves(_unitB[u])) mass = Math.Min(mass, 1 / _state[_unitB[u]].InvMass);
+                bool gripped = deep > 5e-5 + 2 * load / (mass * soft * soft);
+                for (int v = u; v < end && !gripped; v++)
+                {
+                    if (!Pushes(v)) continue;
+                    var n = _contacts[_unitStart[v]].N;
+                    for (int w = u; w < v && !gripped; w++) gripped = n.Dot(_contacts[_unitStart[w]].N) < -0.5 && Pushes(w);
+                }
+
+                for (int v = u; v < end && gripped; v++) _unitGripped[v] = true;
+            }
+
+            bool Pushes(int u)
+            {
+                for (int q = _unitStart[u]; q < _unitStart[u] + _unitLength[u]; q++)
+                    if (_contacts[q].Pn > 0) return true;
+                return false;
+            }
+        }
 
         private int GroupOf(int body)
         {
@@ -222,7 +274,7 @@ namespace RobotTwin.CoreSim.Mechanics
             bool found = false;
             for (int u = 0; u < _unitCount; u++)
             {
-                if (_unitHeavy[u] || _unitLoad[u] > 0) continue;
+                if (_unitHeavy[u] || _unitLoad[u] > 0 || _unitGripped[u]) continue;
                 double near = double.PositiveInfinity;
                 bool bore = false;
                 for (int q = _unitStart[u]; q < _unitStart[u] + _unitLength[u]; q++)
@@ -253,11 +305,11 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int turn = 0; turn < 2; turn++)
                 for (int u = 0; u < _unitCount; u++)
                 {
-                    if (_unitHeavy[u] || turn == 0 && !(_unitLoad[u] > 0)) continue;   // (built in, for now)
+                    if (_unitHeavy[u] || _unitGripped[u] || turn == 0 && !(_unitLoad[u] > 0)) continue;   // (built in, for now)
                     for (int e = 0; e < 2; e++)
                     {
                         int x = e == 0 ? _unitA[u] : _unitB[u];
-                        if (!Hung(x)) continue;
+                        if (!Hung(x) || turn == 0 && !HangsHeavy(x)) continue;
                         int g = GroupOf(x);
                         if (turn == 0)
                         {
@@ -273,14 +325,26 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             if (_unitChained.Length < _unitCount) _unitChained = new bool[2 * _unitCount];
             Array.Clear(_unitChained, 0, _unitCount);
-            for (int i = 0; i < Bodies.Count; i++) _groupUnit[i] = -1;
+            for (int i = 0; i < Bodies.Count; i++)
+            {
+                _groupUnit[i] = -1;
+                _groupHangs[i] = false;
+            }
+
+            for (int u = 0; u < _unitCount; u++)
+            {
+                if (!_unitHeavy[u]) continue;
+                if (HangsHeavy(_unitA[u])) _groupHangs[GroupOf(_unitA[u])] = true;
+                if (HangsHeavy(_unitB[u])) _groupHangs[GroupOf(_unitB[u])] = true;
+            }
+
             for (int u = 0; u < _unitCount; u++)
             {
                 if (!_unitHeavy[u]) continue;
                 for (int e = 0; e < 2; e++)
                 {
                     int x = e == 0 ? _unitA[u] : _unitB[u];
-                    if (!Moves(x)) continue;
+                    if (!Moves(x) || !_groupHangs[GroupOf(x)]) continue;
                     int g = GroupOf(x);
                     if (_groupUnit[g] < 0) _groupUnit[g] = u;
                     else Join(_groupUnit[g], u);
@@ -296,7 +360,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int k = 0; k < _stackCount; k++)
             {
                 var st = _stackPool[k];
-                if (!st.Heavy) continue;
+                if (!st.Hung) continue;
                 for (int i = 0; i < st.BodyCount; i++) _underStack[st.Bodies[i]] = true;
             }
         }
@@ -310,12 +374,22 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int s = 0; s < _stackCount; s++)
             {
                 var st = _stackPool[s];
-                if (!st.Heavy) continue;
+                if (!st.Hung) continue;
+                double moves = 0;
+                for (int i = 0; i < st.BodyCount; i++)
+                {
+                    int g = GroupOf(st.Bodies[i]);
+                    bool first = true;
+                    for (int q = 0; q < i && first; q++) first = GroupOf(st.Bodies[q]) != g;
+                    if (first) moves += _groupMass[g];
+                }
+
                 for (int i = 0; i < st.BodyCount; i++)
                 {
                     int k = _chainOfBody[st.Bodies[i]];
                     if (k < 0 || st.Chains.Contains(k)) continue;
                     st.Chains.Add(k);
+                    st.Least = moves > 0 ? HeldFast / moves : 0;
                     _jointChains[k].Stacks.Add(s);
                     var ch = _jointChains[k];
                     for (int u = 0; u < ch.Count; u++)
@@ -493,7 +567,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (!any) return;
             for (int a = 0; a < m; a++)
                 for (int b = 0; b < m; b++) w.K[a * s + b] = w.Full[w.Map[a] * s + w.Map[b]];
-            if (!LeastFactor(w.K, w.V, s, m) || !LeastSolve(w.K, w.V, s, m, w.B, w.X, w.Eig)) return;
+            if (!LeastFactor(w.K, w.V, s, m, st.Least) || !LeastSolve(w.K, w.V, s, m, w.B, w.X, w.Eig)) return;
             for (int r = n; r < 3 * n; r++)
                 for (int a = 0; a < m; a++) w.Rhs[r] += w.Full[r * s + w.Map[a]] * w.X[a];
         }
@@ -530,12 +604,13 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     int a = n + 2 * q, b = a + 1;
                     double k = w.Full[q * s + q];
-                    if (!(k > 0)) continue;
+                    if (!(k > st.Least)) continue;
                     double next = Math.Max(0, x[q] + Left(q) / k);
                     change = Math.Max(change, Math.Abs(next - x[q]) * k);
                     x[q] = next;
                     double r1 = Left(a), r2 = Left(b), k11 = w.Full[a * s + a], k12 = w.Full[a * s + b], k22 = w.Full[b * s + b];
-                    double soft = 1e-9 * (k11 + k22), det = (k11 + soft) * (k22 + soft) - k12 * k12;
+                    if (!(Math.Max(k11, k22) > st.Least)) continue;
+                    double soft = 1e-9 * (k11 + k22) + st.Least, det = (k11 + soft) * (k22 + soft) - k12 * k12;
                     if (!(det > 0)) continue;
                     double t1 = x[a] + (r1 * (k22 + soft) - r2 * k12) / det, t2 = x[b] + (r2 * (k11 + soft) - r1 * k12) / det;
                     double most = _contacts[st.Contacts[q]].Mu * next, t = Math.Sqrt(t1 * t1 + t2 * t2);

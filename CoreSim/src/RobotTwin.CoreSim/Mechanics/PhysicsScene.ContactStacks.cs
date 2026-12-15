@@ -72,8 +72,14 @@ namespace RobotTwin.CoreSim.Mechanics
             /// <summary>[agir-yuk] It is under a heavy load (Mechanics/PhysicsScene.HeavyLoads.cs).</summary>
             public bool Heavy;
 
+            /// <summary>[dr-zincir-temas] And what loads it hangs from its bodies' joints: solved through them.</summary>
+            public bool Hung;
+
             /// <summary>[dr-zincir-temas] The joint chains on its bodies (Mechanics/PhysicsScene.ChainContacts.cs).</summary>
             public readonly List<int> Chains = new List<int>();
+
+            /// <summary>[dr-zincir-temas] How little (1/kg) the joints on its bodies may let a direction move for its contacts to push along it.</summary>
+            public double Least;
 
             /// <summary>[acik-temas] The points apart.</summary>
             public readonly bool[] Open = new bool[MostChainPoints];
@@ -279,8 +285,9 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (_stackCount == _stackPool.Length) Array.Resize(ref _stackPool, Math.Max(4, 2 * _stackPool.Length));
                     var fresh = _stackPool[_stackCount] ??= new ContactStack();
                     fresh.N = fresh.Units = fresh.BodyCount = fresh.Left = 0;
-                    fresh.Heavy = false;
+                    fresh.Heavy = fresh.Hung = false;
                     fresh.Chains.Clear();
+                    fresh.Least = 0;
                     Array.Clear(fresh.Slides, 0, MostChainPoints);
                     fresh.Full.Ready = fresh.Full.Ok = fresh.Normals.Ready = fresh.Normals.Ok = false;
                     _rootStack[r] = _stackCount++;
@@ -288,6 +295,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 var st = _stackPool[_rootStack[r]];
                 st.Heavy |= heavyOne;
+                st.Hung |= heavyOne && (HangsHeavy(_unitA[u]) || HangsHeavy(_unitB[u]));
                 st.UnitStart[st.Units] = st.N;
                 st.UnitLength[st.Units] = points;
                 st.Units++;
@@ -558,7 +566,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 for (int a = 0; a < m; a++)
                 for (int b = 0; b < m; b++)
                     w.K[a * s + b] = sys.Full[a * s + b];
-                sys.Ok = LeastFactor(w.K, sys.V, s, m);
+                sys.Ok = LeastFactor(w.K, sys.V, s, m, st.Least);
 
                 sys.Ready = true;
             }
@@ -618,9 +626,10 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>
         /// The factor (lower triangle of <paramref name="a"/>) of K² + δ·I for the least-squares, least-norm solution of K·x = b:
         /// x = K·(K² + δ)⁻¹·b, which leaves out what K cannot give (four corners hold three directions) as its eigenvectors would,
-        /// at a hundredth of their cost: with them a sliding stack took a step of 40 ms. False when K is not finite.
+        /// at a hundredth of their cost: with them a sliding stack took a step of 40 ms. Directions that give less than
+        /// <paramref name="least"/> (1/kg) are left out too. False when K is not finite.
         /// </summary>
-        private static bool LeastFactor(double[] k, double[] a, int s, int m)
+        private static bool LeastFactor(double[] k, double[] a, int s, int m, double least = 0)
         {
             double most = 0;
             for (int i = 0; i < m; i++)
@@ -631,7 +640,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             if (!(most > 0) || !double.IsFinite(most)) return false;
-            double shift = LeastShift * most * most;
+            double shift = Math.Max(LeastShift * most * most, least * least);
             for (int i = 0; i < m; i++)
                 for (int j = 0; j <= i; j++)
                 {
@@ -733,7 +742,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 bool all = m == rows;   // (the whole system's factor is the substep's)
-                if (!(all ? sys.Ok && LeastSolve(w.K, sys.V, s, m, w.B, w.X, w.Eig) : LeastFactor(w.K, w.V, s, m) && LeastSolve(w.K, w.V, s, m, w.B, w.X, w.Eig)) &&
+                if (!(all ? sys.Ok && LeastSolve(w.K, sys.V, s, m, w.B, w.X, w.Eig) : LeastFactor(w.K, w.V, s, m, st.Least) && LeastSolve(w.K, w.V, s, m, w.B, w.X, w.Eig)) &&
                     !PseudoSolve(w, m, w.B, StackCutoff)) return false;
                 int worst = -1;
                 double low = 0;

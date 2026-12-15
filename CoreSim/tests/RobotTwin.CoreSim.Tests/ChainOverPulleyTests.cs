@@ -216,14 +216,14 @@ namespace RobotTwin.CoreSim.Tests
             Hang(s, links, joints, 0, light);
             var heavy = Hang(s, links, joints, links.Count - 1, light * ratio);
             double from = heavy.Position.Z, v1 = 0, v2 = 0;
-            for (int i = 0; i < 70; i++)
+            for (int i = 0; i < 200; i++)   // (over several links: each takes the load on its own)
             {
                 s.Step(1e-3);
                 if (i == 19) v1 = heavy.Velocity.Z;
-                if (i == 69) v2 = heavy.Velocity.Z;
+                if (i == 199) v2 = heavy.Velocity.Z;
             }
 
-            double grip = Math.Exp(Materials.Pair(material, "steel").KineticFriction * Math.PI), due = -9.81 * (ratio - grip) / (ratio + grip), a = (v2 - v1) / 0.05;
+            double grip = Math.Exp(Materials.Pair(material, "steel").KineticFriction * Math.PI), due = -9.81 * (ratio - grip) / (ratio + grip), a = (v2 - v1) / 0.18;
             _out.WriteLine($"{material}, {ratio} to one, e^(μπ) {grip:0.000}: accelerates at {a:0.000} m/s², {(slides ? $"{due:0.000} due" : $"went {(from - heavy.Position.Z) * 1000:0.000} mm")}");
             if (slides) Assert.Equal(due, a, Math.Abs(due) * 0.04);
             else Assert.True(Math.Abs(heavy.Position.Z - from) < 2e-4, $"it held {Materials.Pair(material, "steel").StaticFriction:0.00} friction and went {(from - heavy.Position.Z) * 1000:0.00} mm");

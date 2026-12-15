@@ -91,6 +91,8 @@ Ağır bir yükü taşıyan hafif bir parçanın (10 kg'lık yükün altındaki 
 
 Ağır yük bir cisim değil de bir kuvvetse (mengene, pres, tutucu, mıknatıs) parçanın temasları aynı yoldan, birlikte ve katı çözülür. Temasın yumuşaklığı gördüğü kütlenin üstünde 480 Hz'lik bir yaydır: yüksek yığınları salınmaktan korur, ama 3 g'lık bir parçayı 100 N altında 2,7 mm gömüyor, 1000 N altında zeminin içinden geçiriyordu. Şimdi parça iki yükte de yüzeyde durur (`PressedContactTests`). Dışarıdan gelen kuvvet, bir kızağın motorununki de, temastan temasa ittiği yönde izlenir; eklemlerle bastırılan parça, yüzünün bir süre taşıdığı yükten tanınır. Sınır, parçanın ağırlığının 50 katıdır (`PhysicsScene.HeavyLoad`); altında duran bir temas en çok 50 µm kadar esner. Baştan 20 µm'den fazla iç içe kurulan parçalar yine yumuşakça ayrılır: ayrılırken katı tutulan bir yük, parçalardan biri kopana dek büyürdü.
 
+Birbirinin içine çizilmiş parçalar (burcundaki mil, vidasındaki somun) ağır yük sayılmaz: iki karşıt yüzden itişiyorlarsa ya da itişlerinin gömeceğinin iki katından derindelerse yumuşak temasta kalırlar. Esnemeden tutulduklarında iki yüz birbirinden sonu gelmeyen itme istiyordu; hazır Z ekseninde kaplin ile vidalı mil bir adımda 2,7 MN ile itişiyordu, şimdi parçalar arasındaki en büyük kuvvet 0,6 kN.
+
 ### Dişli dizileri
 
 Dişli, kayış ve vida bağları eklemlerin hızlarını bir oranla bağlayan kısıtlardır. Bir gövde üzerinden birbirine bağlanan katı bağlar (bir dişli dizisi, bir redüktörün kademeleri) her geçişte tek bir denklem sistemi olarak birlikte çözülür. Sistemin matrisi $`K = J M^{-1} J^T`$ dizinin sırasıyla bantlıdır; alt adım başına bir kez çarpanlarına ayrılır (bantlı Cholesky), her geçişte doğrusal zamanda çözülür.
