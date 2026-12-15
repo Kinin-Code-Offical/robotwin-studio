@@ -44,7 +44,7 @@ namespace RobotTwin.CoreSim.Analysis.Reports
 
         public string? PositionObject { get; set; }
 
-        /// <summary>[hf-render] The time step was chosen for the world, and whether the result settled with it.</summary>
+        /// <summary>[hf-render] The time step, or the part's mesh, was chosen for the result, and whether the result settled with it.</summary>
         public bool Chosen { get; set; }
 
         public bool Settled { get; set; } = true;
@@ -74,7 +74,7 @@ namespace RobotTwin.CoreSim.Analysis.Reports
             if (r.OrderCheck is { } oc && double.IsFinite(oc.WorstRelative))
                 items.Add(new AccuracyItem { Check = AccuracyCheck.StepOrder, Subject = oc.WorstChannel ?? string.Empty, Share = oc.WorstRelative, PositionM = oc.PositionM, PositionObject = oc.PositionObject });
             foreach (var st in r.Stress.Where(x => double.IsFinite(x.MeshChange)))
-                items.Add(new AccuracyItem { Check = AccuracyCheck.Mesh, Subject = st.Name, Share = Math.Abs(st.MeshChange) });
+                items.Add(new AccuracyItem { Check = AccuracyCheck.Mesh, Chosen = st.MeshChosen, Settled = st.MeshSettled, Subject = st.Name, Share = Math.Abs(st.MeshChange) });
             foreach (var flow in r.AeroFrames.Where(a => double.IsFinite(a.GridUncertainty)).GroupBy(a => a.Name))
                 items.Add(new AccuracyItem { Check = AccuracyCheck.FlowGrid, Subject = flow.Key, Share = flow.Max(a => Math.Abs(a.GridUncertainty)) });
             return items;

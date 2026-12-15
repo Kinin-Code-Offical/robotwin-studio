@@ -22,8 +22,16 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         /// <summary>N.</summary>
         public double[] Force { get; set; } = new double[3];
 
-        /// <summary>A joint's moment (N·m); null: none.</summary>
+        /// <summary>A joint's moment, or the couple a face's friction gives (N·m); null: none.</summary>
         public double[]? Moment { get; set; }
+
+        /// <summary>[hf-render] The touch it is a place of: those of one touch press together over the face they bound; null: on its own.</summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public int? Touch { get; set; }
+
+        /// <summary>[hf-render] The way the touch pushes into the part; null: the surface there says it.</summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public double[]? Into { get; set; }
     }
 
     /// <summary>[fem-yukler] What the part carried at one moment of a simulation, and how it moved (the part's frame).</summary>
@@ -83,7 +91,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             Moments = Moments.Select(m => new StudyWorldMoment
             {
                 Time = m.Time, Gravity = (double[])m.Gravity.Clone(), Acceleration = (double[])m.Acceleration.Clone(), Spin = (double[])m.Spin.Clone(), SpinChange = (double[])m.SpinChange.Clone(),
-                Forces = m.Forces.Select(f => new StudyWorldForce { Kind = f.Kind, At = (double[])f.At.Clone(), Force = (double[])f.Force.Clone(), Moment = (double[]?)f.Moment?.Clone() }).ToList()
+                Forces = m.Forces.Select(f => new StudyWorldForce { Kind = f.Kind, At = (double[])f.At.Clone(), Force = (double[])f.Force.Clone(), Moment = (double[]?)f.Moment?.Clone(), Touch = f.Touch, Into = (double[]?)f.Into?.Clone() }).ToList()
             }).ToList()
         };
 
@@ -125,7 +133,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             foreach (var m in turned.Moments)
             {
                 (m.Gravity, m.Acceleration, m.Spin, m.SpinChange) = (Dir(m.Gravity), Dir(m.Acceleration), Dir(m.Spin), Dir(m.SpinChange));
-                foreach (var f in m.Forces) (f.At, f.Force, f.Moment) = (Place(f.At), Dir(f.Force), f.Moment is { } t ? Dir(t) : null);
+                foreach (var f in m.Forces) (f.At, f.Force, f.Moment, f.Into) = (Place(f.At), Dir(f.Force), f.Moment is { } t ? Dir(t) : null, f.Into is { } into ? Dir(into) : null);
             }
 
             return turned;
@@ -169,11 +177,20 @@ namespace RobotTwin.CoreSim.Analysis.Studies
                             moment += (tp - p).Cross(tf);
                         }
 
+                    int of = k < s.TouchOf.Count ? s.TouchOf[k] : 0;
+                    if (of > 0)
+                        while (k + 1 < s.TouchOf.Count && s.TouchOf[k + 1] == -of)
+                        {
+                            var (tp, tf, _) = s.Loads[++k];   // [hf-render] the couple of a face's friction, at this place of it
+                            moment += (tp - p).Cross(tf);
+                        }
+
                     if (f.LengthSquared == 0 && moment.LengthSquared == 0) continue;
                     m.Forces.Add(new StudyWorldForce
                     {
                         Kind = kind == LoadSample.KindContact ? StudyWorldForce.Contact : kind == LoadSample.KindRope ? StudyWorldForce.Rope : StudyWorldForce.Joint,
-                        At = Place(p), Force = Dir(f), Moment = moment.LengthSquared > 0 ? Dir(moment) : null
+                        At = Place(p), Force = Dir(f), Moment = moment.LengthSquared > 0 ? Dir(moment) : null,
+                        Touch = of > 0 ? of : (int?)null, Into = of > 0 && of <= s.Touches.Count && s.Touches[of - 1].LengthSquared > 0 ? Dir(s.Touches[of - 1]) : null
                     });
                 }
 
@@ -206,10 +223,13 @@ namespace RobotTwin.CoreSim.Analysis.Studies
                 if (spin.LengthSquared > 0) lc.Spins.Add(new SpinLoad(spin, model.CenterOfMass, share));
                 var f = new double[3 * model.Mesh.Nodes.Count];
                 foreach (var w in m.Forces)
+                    if (w.Kind == StudyWorldForce.Joint) model.AddJointLoad(f, StudyWorldLoad.V(w.At) * 0.001, StudyWorldLoad.V(w.Force), StudyWorldLoad.V(w.Moment));
+                int alone = 0;
+                foreach (var touching in m.Forces.Where(w => w.Kind != StudyWorldForce.Joint).GroupBy(w => w.Touch ?? --alone))
                 {
-                    double radius = w.Kind == StudyWorldForce.Joint ? model.JointRadius : 1.5 * model.Mesh.ElementSize;
-                    if (!ElasticModel.Round(model.Mesh, StudyWorldLoad.V(w.At) * 0.001, radius, f, StudyWorldLoad.V(w.Force), StudyWorldLoad.V(w.Moment)))
-                        throw new InvalidOperationException("Simülasyondan gelen bir yük parçanın yüzeyine oturmadı.");
+                    var touch = new TouchLoad(StudyWorldLoad.V(touching.First().Into));
+                    foreach (var w in touching) touch.Places.Add((StudyWorldLoad.V(w.At) * 0.001, StudyWorldLoad.V(w.Force), StudyWorldLoad.V(w.Moment)));
+                    ElasticModel.AddTouch(model.Mesh, touch, f);
                 }
 
                 for (int n = 0; n < model.Mesh.Nodes.Count; n++)

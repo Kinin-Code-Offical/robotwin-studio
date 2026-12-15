@@ -27,6 +27,11 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// <summary>Nodes on the boundary.</summary>
         public HashSet<int> SurfaceNodes { get; } = new HashSet<int>();
 
+        private MeshSkin? _skin;
+
+        /// <summary>[hf-render] The finished mesh's surface as loads are put on it (made once, then shared).</summary>
+        internal MeshSkin Skin => System.Threading.LazyInitializer.EnsureInitialized(ref _skin, () => new MeshSkin(this))!;
+
         /// <summary>Nominal element (grid cell) size (m).</summary>
         public double ElementSize { get; set; }
 

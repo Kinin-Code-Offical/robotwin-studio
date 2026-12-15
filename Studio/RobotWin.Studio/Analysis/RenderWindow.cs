@@ -1239,7 +1239,7 @@ namespace RobotWin.Studio.Analysis
             if (r.StepCheck is { } sc) lines.Add(StepCheckLine(sc));
             if (r.OrderCheck is { } oc) lines.Add(OrderCheckLine(oc) + OrderAgainstStep(oc, r.StepCheck));
             foreach (var st in r.Stress.Where(x => double.IsFinite(x.MeshChange)))
-                lines.Add($"Ağ ({st.Name}): daha ince ağda gerilme %{st.MeshChange * 100:0.#} değişiyor " + (st.MeshChange > 0.10 ? "(ağa duyarlı)" : "(ağdan bağımsız)"));
+                lines.Add($"Ağ ({st.Name}): daha ince ağda gerilme %{st.MeshChange * 100:0.#} değişiyor " + (!st.MeshSettled ? "(ağla yakınsamıyor)" : st.MeshChange > 0.10 ? "(ağa duyarlı)" : "(ağdan bağımsız)"));
             var grid = r.AeroFrames.Select(a => a.GridUncertainty).Where(double.IsFinite).DefaultIfEmpty(double.NaN).Max();
             if (double.IsFinite(grid)) lines.Add($"Akış ızgarası (GCI): sürükleme ±%{grid * 100:0.#}");
             if (r.BandRuns > 0) lines.Add($"Parça toleransları: {r.BandRuns} koşu, grafiklerde gölge");
@@ -1294,7 +1294,7 @@ namespace RobotWin.Studio.Analysis
                         {
                             Text = $"{st.Name} · {st.Material}\nen kötü an t = {crit.Time:0.000} s: σ = {SiValue.Format(crit.MaxVonMises, "Pa")}, emniyet {crit.MinSafetyFactor:0.#}"
                                    + (crit.MinSafetyFactor < 1 ? "  — AKAR / KIRILIR" : crit.MinSafetyFactor < 2 ? "  — sınırda" : string.Empty)
-                                   + (double.IsFinite(st.MeshChange) ? $"\nağ yakınsaması: %{st.MeshChange * 100:0.#} " + (st.MeshChange > 0.10 ? "(ağa duyarlı)" : "(ağdan bağımsız)") : string.Empty),
+                                   + (double.IsFinite(st.MeshChange) ? $"\nağ yakınsaması: %{st.MeshChange * 100:0.#} " + (!st.MeshSettled ? "(ağla yakınsamıyor)" : st.MeshChange > 0.10 ? "(ağa duyarlı)" : "(ağdan bağımsız)") : string.Empty),
                             Foreground = crit.MinSafetyFactor < 1 ? Brushes.OrangeRed : crit.MinSafetyFactor < 2 ? Brushes.Orange : Foreground,
                             TextWrapping = TextWrapping.Wrap
                         },

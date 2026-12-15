@@ -40,6 +40,7 @@ namespace RobotTwin.CoreSim.Analysis
                 var s = settings.Clone();
                 s.Accuracy = AutoSteps[k];
                 if (s.Accuracy != AccuracyPreset.Reference) s.AirAccuracy = AccuracyPreset.Fine;
+                s.AutoMesh = s.StressElementSize <= 0;   // a size asked for is kept
                 StepCheck? check = null;
                 bool stands = false;
                 var r = RunAt(world, s, geometry, cancel, progress, k > 0 ? checkpoint : null, null, now =>

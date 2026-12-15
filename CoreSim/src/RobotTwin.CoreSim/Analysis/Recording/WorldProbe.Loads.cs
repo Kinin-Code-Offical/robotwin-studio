@@ -18,6 +18,11 @@ namespace RobotTwin.CoreSim.Analysis.Recording
         private readonly List<ContactSample> _loadContacts = new List<ContactSample>();
         private readonly List<BodyLoad> _loads = new List<BodyLoad>();
 
+        /// <summary>[hf-render] How far two contact points may stand off one plane to be one face's (m).</summary>
+        private const double SamePlane = 5e-4;
+
+        private readonly List<BodyLoad> _touches = new List<BodyLoad>();
+
         /// <summary>
         /// The last step's contacts, each with its force averaged over the step as the joints' and the acceleration are (the
         /// last substep's alone were off by the whole of a knock), and, of the bodies asleep, their contacts as last solved.
@@ -81,7 +86,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                 AngularAcceleration = moved ? Dir((motion!.CurW - motion.PrevW) / motion.SliceDt) : Vec3.Zero
             };
             // A couple as two opposite forces ±T×n/(2a) a lever 2a apart (a = 5 mm) about its place.
-            void Couple(Vec3 at, Vec3 torque, byte kind)
+            void Couple(Vec3 at, Vec3 torque, byte kind, int of)
             {
                 double tm = torque.Length;
                 if (!(tm > 1e-9)) return;
@@ -89,8 +94,26 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                 var perp = n.AnyPerpendicular().Normalized();
                 const double arm = 0.005;
                 var force = n.Cross(perp) * (tm / (2 * arm));
-                ls.Loads.Add((Local(at + perp * arm), Dir(force), kind));
-                ls.Loads.Add((Local(at - perp * arm), Dir(-force), kind));
+                Add(Local(at + perp * arm), Dir(force), kind, -of);
+                Add(Local(at - perp * arm), Dir(-force), kind, -of);
+            }
+
+            void Add(Vec3 at, Vec3 force, byte kind, int of)
+            {
+                ls.Loads.Add((at, force, kind));
+                ls.TouchOf.Add((short)of);
+            }
+
+            // [hf-render] the touch a contact is a place of: the same body's, on the same plane; a push or a rope is one of its own
+            _touches.Clear();
+            int TouchOf(in BodyLoad l)
+            {
+                for (int k = 0; k < _touches.Count && l.Source == LoadSource.Contact; k++)
+                    if (_touches[k].Source == LoadSource.Contact && ReferenceEquals(_touches[k].By, l.By) && _touches[k].Normal.Dot(l.Normal) > 0.999 &&
+                        Math.Abs((l.Point - _touches[k].Point).Dot(l.Normal)) < SamePlane) return k + 1;
+                _touches.Add(l);
+                ls.Touches.Add(Dir(l.Normal));
+                return _touches.Count;
             }
 
             _loads.Clear();
@@ -100,8 +123,9 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                 if (l.Source == LoadSource.Applied && l.Torque.LengthSquared == 0 && (l.Point - body.Position).LengthSquared < 1e-18) continue;   // [yuk-cizelgesi] all through the part, as its weight
                 // [yuz-surtunme] a face's friction acts over it, not at its corners: its couple beside its force
                 byte kind = l.Source is LoadSource.Contact or LoadSource.Applied ? LoadSample.KindContact : l.Source == LoadSource.Joint ? LoadSample.KindJoint : LoadSample.KindRope;
-                ls.Loads.Add((Local(l.Point), Dir(l.Force), kind));
-                Couple(l.Point, l.Torque, kind == LoadSample.KindJoint ? LoadSample.KindJointTorque : kind);
+                int of = kind == LoadSample.KindJoint ? 0 : TouchOf(l);
+                Add(Local(l.Point), Dir(l.Force), kind, of);
+                Couple(l.Point, l.Torque, kind == LoadSample.KindJoint ? LoadSample.KindJointTorque : kind, of);
             }
 
             return ls;

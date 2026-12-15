@@ -250,6 +250,14 @@ public class LangTests
     [InlineData("takılmaz: D1 · değer: R1", "not fitted: D1 · value: R1")]
     [InlineData("Zaman adımı: ilk 2 s yarım adımla (250 µs) yeniden: konum en çok 0.123 mm farklı (BT1) — adımdan bağımsız sayılır",
         "Time step: the first 2 s again at half the step (250 µs): positions differ by at most 0.123 mm (BT1) — independent of the step")]
+    [InlineData("Ağ bu parça için seçildi: en zorlanan yerde yarı boy elemanla en büyük gerilme %3.4 değişiyor.",
+        "The mesh was chosen for this part: with elements half as long where it works hardest, the largest stress changes by 3.4%.")]
+    [InlineData("En büyük gerilme ağla yakınsamıyor: en zorlanan yerde yarı boy elemanla %27 değişiyor (keskin bir iç köşede ağ inceldikçe büyür).",
+        "The largest stress does not settle with the mesh: with elements half as long where the part works hardest it changes by 27% (at a sharp inside corner it grows as the mesh gets finer).")]
+    [InlineData("Ağ (Braket): daha ince ağda gerilme %27 değişiyor (ağla yakınsamıyor)",
+        "Mesh (Braket): the stress changes by 27% on a finer mesh (does not settle with the mesh)")]
+    [InlineData("Ağ (Gövde): daha ince ağda gerilme %12.5 değişiyor (ağa duyarlı)", "Mesh (Body): the stress changes by 12.5% on a finer mesh (depends on the mesh)")]
+    [InlineData("Ağ (Gövde): daha ince ağda gerilme %0.5 değişiyor (ağdan bağımsız)", "Mesh (Body): the stress changes by 0.5% on a finer mesh (independent of the mesh)")]
     [InlineData("Zaman adımı: 100 µs seçildi, 250 µs ile karşılaştırıldı · konum farkı 1.15 mm · en büyük yük farkı %10.8 (Kol 2) — adımla yakınsamıyor",
         "Time step: 100 µs chosen, held against 250 µs · position difference 1.15 mm · largest load difference 10.8% (Arm 2) — does not settle with the step")]
     [InlineData("R1: Hafif alternatifinde değer 1k", "R1: value 1k in the Hafif alternative")]

@@ -57,26 +57,49 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         public static SurfacePatch Patch(TetMesh mesh, IEnumerable<int[]> faces, Func<Vec3, Vec3, double>? weight = null)
         {
             var patch = new SurfacePatch();
-            var shape = new double[6];
-            foreach (var face in faces)
-            {
-                Vec3 pa = mesh.Nodes[face[0]], pb = mesh.Nodes[face[1]], pc = mesh.Nodes[face[2]];
-                var cross = (pb - pa).Cross(pc - pa);
-                double area = cross.Length / 2;
-                if (!(area > 0)) continue;
-                var normal = cross.Normalized();   // the faces are ordered outward
-                for (int q = 0; q < Tri7.Length; q++)
-                {
-                    int count = FaceShape(face, Tri7[q], shape);
-                    var at = Vec3.Zero;
-                    for (int a = 0; a < count; a++) at += mesh.Nodes[face[a]] * shape[a];
-                    double w = Tri7W[q] * area * (weight?.Invoke(at, normal) ?? 1);
-                    if (w <= 0) continue;
-                    patch.Add(at, normal, w, face.Take(count).ToArray(), shape.Take(count).ToArray());
-                }
-            }
-
+            foreach (var face in faces) AddFace(patch, mesh, face, weight, 1);
             return patch;
+        }
+
+        /// <summary>One triangle's places, seven in each of the <paramref name="parts"/>² it is cut into (a weight that changes within the triangle).</summary>
+        private static void AddFace(SurfacePatch patch, TetMesh mesh, int[] face, Func<Vec3, Vec3, double>? weight, int parts)
+        {
+            Vec3 pa = mesh.Nodes[face[0]], pb = mesh.Nodes[face[1]], pc = mesh.Nodes[face[2]];
+            var cross = (pb - pa).Cross(pc - pa);
+            double area = cross.Length / 2 / (parts * parts);
+            if (!(area > 0)) return;
+            var normal = cross.Normalized();   // the faces are ordered outward
+            var shape = new double[6];
+            var l = new double[3];
+            for (int i = 0; i < parts; i++)
+                for (int j = 0; j < 2 * (parts - i) - 1; j++)
+                {
+                    // the strip's triangles: upright ones at even j, turned ones between them
+                    bool turned = j % 2 == 1;
+                    double a0 = (double)i / parts, b0 = (double)(j / 2) / parts, step = 1.0 / parts;
+                    for (int q = 0; q < Tri7.Length; q++)
+                    {
+                        if (parts == 1) Array.Copy(Tri7[q], l, 3);
+                        else if (turned)
+                        {
+                            l[0] = a0 + step * (1 - Tri7[q][0]);
+                            l[1] = b0 + step * (1 - Tri7[q][1]);
+                            l[2] = 1 - l[0] - l[1];
+                        }
+                        else
+                        {
+                            l[0] = a0 + step * Tri7[q][0];
+                            l[1] = b0 + step * Tri7[q][1];
+                            l[2] = 1 - l[0] - l[1];
+                        }
+
+                        int count = FaceShape(face, l, shape);
+                        var at = Vec3.Zero;
+                        for (int a = 0; a < count; a++) at += mesh.Nodes[face[a]] * shape[a];
+                        double w = Tri7W[q] * area * (weight?.Invoke(at, normal) ?? 1);
+                        if (w > 0) patch.Add(at, normal, w, face, l);
+                    }
+                }
         }
 
         /// <summary>
@@ -109,11 +132,29 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// <summary>[fem-yukler] Places on the surface with their weights (m²) and the mesh nodes that carry each one.</summary>
         public sealed class SurfacePatch
         {
-            private readonly List<(Vec3 At, Vec3 Normal, double Weight, int[] Nodes, double[] Shape)> _places = new List<(Vec3, Vec3, double, int[], double[])>();
+            private readonly struct Place
+            {
+                public Place(Vec3 at, Vec3 normal, double weight, int[] face, double[] l)
+                {
+                    At = at;
+                    Normal = normal;
+                    Weight = weight;
+                    Face = face;
+                    (La, Lb, Lc) = (l[0], l[1], l[2]);
+                }
+
+                public readonly Vec3 At, Normal;
+                public readonly double Weight;
+                public readonly int[] Face;
+                public readonly double La, Lb, Lc;   // its area coordinates in the face
+            }
+
+            private readonly List<Place> _places = new List<Place>();
+            private readonly double[] _l = new double[3], _shape = new double[6];
 
             public int Count => _places.Count;
 
-            public void Add(Vec3 at, Vec3 normal, double weight, int[] nodes, double[] shape) => _places.Add((at, normal, weight, nodes, shape));
+            internal void Add(Vec3 at, Vec3 normal, double weight, int[] face, double[] l) => _places.Add(new Place(at, normal, weight, face, l));
 
             /// <summary>The sum of the weights (the patch's area when they are even).</summary>
             public double Weight => _places.Sum(p => p.Weight);
@@ -135,14 +176,16 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 }
             }
 
-            private static void Put(double[] f, int[] nodes, double[] shape, Vec3 force)
+            private void Put(double[] f, in Place p, Vec3 force)
             {
-                for (int a = 0; a < nodes.Length; a++)
+                (_l[0], _l[1], _l[2]) = (p.La, p.Lb, p.Lc);
+                int count = FaceShape(p.Face, _l, _shape);
+                for (int a = 0; a < count; a++)
                 {
-                    int o = 3 * nodes[a];
-                    f[o] += shape[a] * force.X;
-                    f[o + 1] += shape[a] * force.Y;
-                    f[o + 2] += shape[a] * force.Z;
+                    int o = 3 * p.Face[a];
+                    f[o] += _shape[a] * force.X;
+                    f[o + 1] += _shape[a] * force.Y;
+                    f[o + 2] += _shape[a] * force.Z;
                 }
             }
 
@@ -153,7 +196,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 foreach (var p in _places)
                 {
                     var push = p.Normal * (-pressure * p.Weight);
-                    Put(f, p.Nodes, p.Shape, push);
+                    Put(f, p, push);
                     total += push;
                     turn += p.At.Cross(push);
                 }
@@ -194,7 +237,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     else if (Math.Abs(part) > 1e-9 * (m.Length + force.Length * Math.Sqrt(top / sum))) carried = false;
                 }
 
-                foreach (var p in _places) Put(f, p.Nodes, p.Shape, (force / sum + omega.Cross(p.At - c)) * p.Weight);
+                foreach (var p in _places) Put(f, p, (force / sum + omega.Cross(p.At - c)) * p.Weight);
                 return carried;
             }
 
@@ -207,7 +250,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             public bool Bearing(double[] f, Vec3 force, Vec3 axis, Vec3 centre)
             {
                 // the wall's own normal at a place, away from or towards the axis, rather than its facet's
-                Vec3 Wall((Vec3 At, Vec3 Normal, double Weight, int[] Nodes, double[] Shape) p)
+                Vec3 Wall(in Place p)
                 {
                     var r = p.At - centre;
                     r = (r - axis * r.Dot(axis)).Normalized();
@@ -236,7 +279,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                         double c = -normal.Dot(d);
                         if (c <= 0) continue;
                         var push = normal * (-p0 * c * p.Weight);
-                        Put(put, p.Nodes, p.Shape, push);
+                        Put(put, p, push);
                         total += push;
                         turn += (p.At - centre).Cross(push);
                     }

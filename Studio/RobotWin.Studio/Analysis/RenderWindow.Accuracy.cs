@@ -87,7 +87,8 @@ namespace RobotWin.Studio.Analysis
             string headline = worst switch
             {
                 AccuracyVerdict.Independent => "Sonuçlar sayısal ayarlardan bağımsız sayılır (her denetimde değişim %2'nin altında).",
-                AccuracyVerdict.Sensitive when items.Any(i => i.Verdict == AccuracyVerdict.Sensitive && !i.Settled) => "Sonuçlardan biri adımla yakınsamıyor (%10'un üstünde): o büyüklüğü karar için kullanmayın.",
+                AccuracyVerdict.Sensitive when items.Any(i => i.Verdict == AccuracyVerdict.Sensitive && !i.Settled && i.Check != AccuracyCheck.Mesh) => "Sonuçlardan biri adımla yakınsamıyor (%10'un üstünde): o büyüklüğü karar için kullanmayın.",
+                AccuracyVerdict.Sensitive when items.Any(i => i.Verdict == AccuracyVerdict.Sensitive && !i.Settled) => "Sonuçlardan biri ağla yakınsamıyor (%10'un üstünde): o büyüklüğü karar için kullanmayın.",
                 AccuracyVerdict.Slight => "Sonuçlar sayısal ayarlara az duyarlı (en çok %10): eğilimler güvenilir, son basamaklar değil.",
                 _ => "Sonuçlardan biri sayısal ayarlara duyarlı (%10'un üstünde): o büyüklüğü karar için kullanmadan önce aşağıdaki öneriyi uygulayın."
             };
@@ -137,7 +138,7 @@ namespace RobotWin.Studio.Analysis
                 if (item.Subject.Length > 0 && item.Check is AccuracyCheck.TimeStep or AccuracyCheck.StepOrder) detail.Add(Lang.T($"en çok değişen: {item.Subject}"));
                 if (double.IsFinite(item.PositionM) && item.PositionM > 0)
                     detail.Add(Lang.T($"konum farkı {item.PositionM * 1000:0.###} mm") + (item.PositionObject != null ? " (" + item.PositionObject + ")" : string.Empty));
-                if (item.Chosen && !item.Settled) detail.Add(Lang.T("adımla yakınsamıyor"));
+                if (item.Chosen && !item.Settled) detail.Add(Lang.T(item.Check == AccuracyCheck.Mesh ? "ağla yakınsamıyor: gerilmenin yığıldığı iç köşeyi yuvarlatın" : "adımla yakınsamıyor"));
                 else if (item.Verdict != AccuracyVerdict.Independent && !item.Chosen) detail.Add(Lang.T(Advice(item)));
                 if (detail.Count > 0)
                 {

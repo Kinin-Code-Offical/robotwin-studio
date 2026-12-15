@@ -140,9 +140,11 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
         {
             var lc = new FemLoadCase { Time = ls.Time, Gravity = ls.Gravity, Omega = ls.Omega, InertiaRelief = relief };
             var list = ls.Loads;
+            if (joints) lc.Touches.AddRange(ls.Touching());   // [hf-render] over the faces that touch
             for (int k = 0; k < list.Count; k++)
             {
                 var (p, f, kind) = list[k];
+                if (joints && kind != LoadSample.KindJoint && kind != LoadSample.KindJointTorque) continue;
                 if (joints && kind == LoadSample.KindJoint)
                 {
                     // [analysis] the joint's force and the couple recorded after it (two forces about the anchor) as one load,
@@ -167,8 +169,105 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
         /// <summary>[hf-render] How near two instants' nodal loads are (a share of their sum) for one solution to serve both.</summary>
         private const double SameLoads = 1e-3;
 
-        /// <summary>[r-simulasyon] How many instants a block has (the same on any number of cores).</summary>
-        private const int InstantBlock = 4;
+        /// <summary>
+        /// [hf-render] The shares of a part's strength between which its mesh is made to settle: under the first a stress several
+        /// times off decides nothing, past the second the part gives way whatever the figure is, and a linear solution's is no
+        /// stress any more.
+        /// </summary>
+        private const double HardFrom = 0.05, GivesWay = 1.25;
+
+        private const int MostRounds = 5, MostElements = 60000;
+
+        /// <summary>[hf-render] Round a node, out to two of the elements there: cut to half their length.</summary>
+        private static RefineRegion Round(TetMesh mesh, int node)
+        {
+            double longest = 0;
+            foreach (var el in mesh.Elements)
+            {
+                if (Array.IndexOf(el, node) < 0) continue;
+                for (int a = 0; a < 4; a++)
+                    for (int b = a + 1; b < 4; b++) longest = Math.Max(longest, (mesh.Nodes[el[a]] - mesh.Nodes[el[b]]).Length);
+            }
+
+            var at = mesh.Nodes[node];
+            var wide = new Vec3(1, 1, 1) * (2 * longest);
+            return new RefineRegion(at - wide, at + wide, 0.5 * longest);
+        }
+
+        /// <summary>[hf-render] An instant's loads on the mesh, with the temperature and the strength the part has then.</summary>
+        private readonly struct Given
+        {
+            public Given(FemLoadCase lc, double[] f, Vec3 relief, double total, double temperature, double yield)
+            {
+                Case = lc;
+                F = f;
+                Relief = relief;
+                Total = total;
+                Temperature = temperature;
+                Yield = yield;
+            }
+
+            public readonly FemLoadCase Case;
+            public readonly double[] F;
+            public readonly Vec3 Relief;
+            public readonly double Total, Temperature, Yield;
+        }
+
+        /// <summary>
+        /// [hf-render] The few load vectors (at right angles, of size one) that give each of <paramref name="f"/> to within
+        /// <see cref="SameLoads"/> of its size, and each one's shares of them. The one worst given so far is taken next, the
+        /// largest first, so the result is the same every time.
+        /// </summary>
+        internal static (List<double[]> Few, double[][] Share) Spanning(double[][] f, CancellationToken cancel = default)
+        {
+            var few = new List<double[]>();
+            var share = new double[f.Length][];
+            var left = new double[f.Length][];
+            var size = new double[f.Length];
+            var rest = new double[f.Length];
+            for (int k = 0; k < f.Length; k++)
+            {
+                left[k] = (double[])f[k].Clone();
+                share[k] = new double[f.Length];
+                rest[k] = size[k] = Math.Sqrt(Product(f[k], f[k]));
+            }
+
+            while (few.Count < f.Length)
+            {
+                cancel.ThrowIfCancellationRequested();
+                int worst = -1;
+                for (int k = 0; k < f.Length; k++)
+                {
+                    if (!(rest[k] > SameLoads * size[k])) continue;
+                    if (worst < 0 || few.Count == 0 && size[k] > size[worst] || few.Count > 0 && rest[k] / size[k] > rest[worst] / size[worst]) worst = k;
+                }
+
+                if (worst < 0) break;
+                var q = (double[])left[worst].Clone();
+                double scale = 1 / rest[worst];
+                for (int i = 0; i < q.Length; i++) q[i] *= scale;
+                int at = few.Count;
+                few.Add(q);
+                for (int k = 0; k < f.Length; k++)
+                {
+                    if (k != worst && !(rest[k] > SameLoads * size[k])) continue;
+                    double c = Product(q, left[k]);
+                    share[k][at] = c;
+                    var l = left[k];
+                    for (int i = 0; i < l.Length; i++) l[i] -= c * q[i];
+                    rest[k] = k == worst ? 0 : Math.Sqrt(Product(l, l));
+                }
+            }
+
+            return (few, share);
+        }
+
+        private static double Product(double[] a, double[] b)
+        {
+            double s = 0;
+            for (int i = 0; i < a.Length; i++) s += a[i] * b[i];
+            return s;
+        }
 
         /// <summary>
         /// [r-simulasyon] The bodies 0 … count−1 on the cores the settings give; a failure inside comes out as itself (as the
@@ -205,6 +304,32 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             }
 
             result.Method = "tet";
+            // Relative CG residual by accuracy: thin parts are ill-conditioned, and 1e-6 already gives
+            // stresses within a fraction of a percent of the 1e-8 reference.
+            double tol = s.Accuracy switch { AccuracyPreset.Reference => 1e-8, AccuracyPreset.Fine => 1e-7, _ => 1e-6 };
+            double baseYield = mat.Yield;
+            bool relief = true;
+            ElasticModel On(TetMesh its)
+            {
+                var m = new ElasticModel(its, mat.Clone()) { Tolerance = tol };
+                if (part.IsStatic)
+                {
+                    // A static part stands on its lowest face: hold the nodes there, no inertia relief.
+                    double minZ = its.Nodes.Min(n => (part.Position + part.Orientation.Rotate(n)).Z);
+                    m.FixNodes(n => (part.Position + part.Orientation.Rotate(n)).Z < minZ + 0.5 * its.ElementSize);
+                    relief = !m.HasUserSupports;
+                }
+
+                m.Assemble(cancel);
+                return m;
+            }
+
+            var model = made?.Model.Beside() ?? On(mesh);
+            StressFrame[] frames = Array.Empty<StressFrame>();
+            All();
+            if (made == null) models?.Keep(part, mesh, model.Beside());
+            if (s.AutoMesh) Settle();
+            result.Frames.AddRange(frames);
             result.Order = mesh.Order;
             result.ElementSize = mesh.ElementSize;
             result.Nodes = new float[mesh.Nodes.Count * 3];
@@ -220,6 +345,10 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             result.Notes.Add($"{mesh.Elements.Count} ikinci derece dörtyüzlü (T10), {mesh.Nodes.Count} düğüm, eleman boyu {mesh.ElementSize * 1000:0.##} mm.");
             if (mesh.MinElementSize < 0.99 * mesh.ElementSize)   // [d5-1]
                 result.Notes.Add($"En ince eleman {mesh.MinElementSize * 1000:0.##} mm.");
+            if (result.MeshChosen)
+                result.Notes.Add(result.MeshSettled
+                    ? $"Ağ bu parça için seçildi: en zorlanan yerde yarı boy elemanla en büyük gerilme %{result.MeshChange * 100:0.#} değişiyor."
+                    : $"En büyük gerilme ağla yakınsamıyor: en zorlanan yerde yarı boy elemanla %{result.MeshChange * 100:0.#} değişiyor (keskin bir iç köşede ağ inceldikçe büyür).");
             if (mesh.Filled < 0.9) result.Notes.Add($"Ağ parçanın hacminin %{mesh.Filled * 100:0}'ini kaplıyor: eleman boyunu küçültün.");   // [ince-cidar]
             if (mesh.UnsnappedNodes > 0) result.Notes.Add($"{mesh.UnsnappedNodes} sınır düğümü eğri yüzeyin dışında kaldı.");
             if (mesh.StraightenedNodes > 0) result.Notes.Add($"{mesh.StraightenedNodes} ara düğüm, eğri yüzeye taşınınca elemanı bozacağı için düz kenarda bırakıldı.");
@@ -227,75 +356,192 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             var quality = mesh.Quality();   // [fem] d5-2
             result.Notes.Add(quality.Summary);
             if (quality.Warning is { } poor) result.Notes.Add(poor);
-            // Relative CG residual by accuracy: thin parts are ill-conditioned, and 1e-6 already gives
-            // stresses within a fraction of a percent of the 1e-8 reference.
-            double tol = s.Accuracy switch { AccuracyPreset.Reference => 1e-8, AccuracyPreset.Fine => 1e-7, _ => 1e-6 };
-            var model = made?.Model.Beside() ?? new ElasticModel(mesh, mat.Clone()) { Tolerance = tol };
-            double baseYield = mat.Yield;
-            bool relief = true;
-            if (part.IsStatic)
+            if (relief) result.Notes.Add("Serbest parça: atalet dengesi (inertia relief) ile çözüldü — yükleri dengeleyen rijit ivme gövde kuvveti olarak uygulandı.");
+            else result.Notes.Add("Sabit parça: en alt yüzeyi mesnetli kabul edildi.");
+
+            // Every instant on the model as it is. [hf-render] The stress is linear in the loads, and a part's thirty instants are
+            // made of a few: its weight, its inertia and its joints' forces turn and grow. The loads that span them all to a
+            // thousandth are solved, and each instant put together from them: three to nine solutions for most parts (a wheel's
+            // contact goes round, and it takes them all).
+            void All()
             {
-                // A static part stands on its lowest face: hold the nodes there, no inertia relief.
-                double minZ = mesh.Nodes.Min(n => (part.Position + part.Orientation.Rotate(n)).Z);
-                model.FixNodes(n => (part.Position + part.Orientation.Rotate(n)).Z < minZ + 0.5 * mesh.ElementSize);
-                relief = !model.HasUserSupports;
-                if (!relief) result.Notes.Add("Sabit parça: en alt yüzeyi mesnetli kabul edildi.");
+                bool direct = model.PrepareDirect(relief, cancel, s.Cores);
+                var given = new Given[instants.Count];
+                var spare = new System.Collections.Concurrent.ConcurrentBag<ElasticModel> { model };
+                void Each(int count, Action<ElasticModel, int> body) => Shared(count, s, cancel, k =>
+                {
+                    var own = spare.TryTake(out var m) ? m : model.Beside();   // factored once, shared
+                    try
+                    {
+                        body(own, k);
+                    }
+                    finally
+                    {
+                        spare.Add(own);
+                    }
+                });
+                Each(given.Length, (em, k) =>
+                {
+                    var ls = loads[instants[k]];
+                    double temp = At(em, ls);
+                    var lc = CaseOf(ls, relief, joints: true);
+                    var f = em.LoadVector(lc, out var accel, out double total);
+                    given[k] = new Given(lc, f, accel, total, temp, em.Material.Yield);
+                });
+                var like = Repeated(given);
+                var own = Enumerable.Range(0, given.Length).Where(k => like[k] == k).ToArray();
+                var (few, share) = Spanning(own.Select(k => given[k].F).ToArray(), cancel);
+                var fixedDof = relief && !model.HasUserSupports ? model.ThreeTwoOne() : model.Fixed;
+                var moved = new double[few.Count][];
+                int done = 0, all = few.Count + own.Length;
+                var gate = new object();
+                void Step()
+                {
+                    int n = System.Threading.Interlocked.Increment(ref done);
+                    lock (gate) progress?.Invoke((double)n / all);
+                }
+
+                void Solve(ElasticModel em, int q)
+                {
+                    em.ColdStart();   // the same on any number of cores, in any order
+                    double most = 1e-9;   // its largest share of any instant: one that is a hundredth of them all may be a hundred times less exact
+                    foreach (var c in share) most = Math.Max(most, Math.Abs(c[q]) / Math.Max(1e-300, Math.Sqrt(Product(c, c))));
+                    em.Tolerance = Math.Min(1e-3, tol / most);
+                    moved[q] = em.Moved(few[q], fixedDof, cancel, out _);
+                    em.Tolerance = tol;
+                    Step();
+                }
+
+                if (direct) Each(few.Count, Solve);
+                else   // too wide to factor: one after another, each on every core
+                    for (int q = 0; q < few.Count; q++) Solve(model, q);
+
+                var solved = new StressFrame[given.Length];
+                Each(own.Length, (em, i) =>
+                {
+                    int k = own[i];
+                    var g = given[k];
+                    At(em, loads[instants[k]]);
+                    var u = new double[g.F.Length];
+                    for (int q = 0; q < moved.Length; q++)
+                    {
+                        double c = share[i][q];
+                        if (c == 0) continue;
+                        var m = moved[q];
+                        for (int d = 0; d < u.Length; d++) u[d] += c * m[d];
+                    }
+
+                    var sol = new FemSolution { Displacement = u };
+                    em.Read(sol, g.Case, g.F, fixedDof, g.Relief, g.Total);
+                    solved[k] = new StressFrame
+                    {
+                        Time = g.Case.Time,
+                        Temperature = g.Temperature,
+                        MaxVonMises = sol.MaxVonMises,
+                        MaxDisplacement = sol.MaxDisplacement,
+                        MinSafetyFactor = sol.MinSafetyFactor,
+                        ReactionRatio = sol.ReactionRatio,
+                        TotalLoad = sol.TotalLoad,
+                        LoadCount = loads[instants[k]].Loads.Count,
+                        VonMises = sol.VonMises.Select(v => (float)v).ToArray(),
+                        Displacement = sol.Displacement.Select(v => (float)v).ToArray()
+                    };
+                    Step();
+                });
+                for (int k = 0; k < solved.Length; k++)
+                    if (like[k] != k) solved[k] = solved[like[k]].At(loads[instants[k]].Time);
+                frames = solved;
             }
 
-            if (relief) result.Notes.Add("Serbest parça: atalet dengesi (inertia relief) ile çözüldü — yükleri dengeleyen rijit ivme gövde kuvveti olarak uygulandı.");
-            if (made == null) model.Assemble(cancel);
-            // [r-simulasyon] the instants in blocks of a fixed size shared by the cores: a block starts its solver from zero and
-            // each instant in it from the one before, so the frames are the same bit for bit on one core or many
-            model.PrepareDirect(relief, cancel, s.Cores);   // every instant solved directly: the frames do not hang on the order
-            if (made == null) models?.Keep(part, mesh, model.Beside());
-            var like = Repeated(model);
-            var solved = Enumerable.Range(0, instants.Count).Where(k => like[k] == k).ToArray();
-            var frames = new StressFrame[instants.Count];
-            var spare = new System.Collections.Concurrent.ConcurrentBag<ElasticModel> { model };
-            int done = 0, blocks = (solved.Length + InstantBlock - 1) / InstantBlock;
-            var gate = new object();
-            Shared(blocks, s, cancel, block =>
+            int Hardest()
             {
-                var own = spare.TryTake(out var m) ? m : model.Beside();   // [hf-render] factored once, shared
-                try
-                {
-                    own.ColdStart();
-                    for (int q = block * InstantBlock; q < Math.Min(solved.Length, (block + 1) * InstantBlock); q++)
-                    {
-                        frames[solved[q]] = SolveInstant(own, solved[q]);
-                        int n = System.Threading.Interlocked.Increment(ref done);
-                        lock (gate) progress?.Invoke((double)n / solved.Length);
-                    }
-                }
-                finally
-                {
-                    spare.Add(own);
-                }
-            });
-            for (int k = 0; k < frames.Length; k++)
-                if (like[k] != k) frames[k] = frames[like[k]].At(loads[instants[k]].Time);
-            result.Frames.AddRange(frames);
+                int at = 0;
+                for (int k = 1; k < frames.Length; k++)
+                    if (frames[k].MaxVonMises > frames[at].MaxVonMises) at = k;
+                return at;
+            }
 
-            // [hf-render] Each instant's earlier one with the same loads on the mesh, to a thousandth of their sum (itself: none). What
-            // stands still, or is carried along evenly, is solved once: the stress is linear in the loads.
-            int[] Repeated(ElasticModel em)
+            // [hf-render] The mesh a part that works hard needs: its hardest instant solved again with elements half as long round the
+            // place where the stress is largest, and again, until that stress changes by no more than the render's 5 % or a finer mesh
+            // brings it no nearer (an inside corner without a round grows for ever) or the part is seen to give way; then every
+            // instant once on that mesh, or on the one it had where the first finer one said the same.
+            void Settle()
             {
-                var of = new int[instants.Count];
-                var kept = new List<(int K, double[] F, double Sum, double Yield)>();
-                for (int k = 0; k < instants.Count; k++)
+                var regions = new List<RefineRegion>();
+                for (int again = 0; again < 3; again++)
+                {
+                    int k = Hardest();
+                    double works = 1 / frames[k].MinSafetyFactor;   // its share of the strength
+                    if (!(works > HardFrom && works < GivesWay)) return;
+                    double peak = frames[k].MaxVonMises, was = double.PositiveInfinity;
+                    int stuck = 0;
+                    int node = Array.IndexOf(frames[k].VonMises, frames[k].VonMises.Max());
+                    var (onMesh, onModel) = (mesh, model);
+                    result.MeshChosen = true;
+                    for (int round = 0; ; round++)
+                    {
+                        regions.Add(Round(onMesh, node));
+                        var finer = TetMesh.FromSolidLocal(part.Solid, h, regions, 2, maxElements: MostElements);
+                        double off = double.NaN;
+                        ElasticModel? its = null;
+                        if (finer.Elements.Count > onMesh.Elements.Count && finer.Elements.Count < MostElements)
+                        {
+                            its = On(finer);
+                            At(its, loads[instants[k]]);
+                            var sol = its.Solve(CaseOf(loads[instants[k]], relief, joints: true), cancel);
+                            off = Math.Abs(sol.MaxVonMises - peak) / Math.Max(1e-300, sol.MaxVonMises);
+                            (peak, node, works) = (sol.MaxVonMises, sol.MaxVonMisesNode, 1 / sol.MinSafetyFactor);
+                        }
+
+                        if (its != null)
+                        {
+                            result.MeshChange = off;
+                            // A load's place finer than the mesh is found in rounds that halve the difference; at a sharp inside corner each
+                            // one is as large as the last (1 − 2^−0.46 = 27 % at a right angle).
+                            stuck = off > 0.8 * was ? stuck + 1 : 0;
+                            was = off;
+                        }
+
+                        result.MeshSettled = off <= AnalysisRun.AutoLoad;
+                        bool done = result.MeshSettled || its == null || stuck == 2 || round + 1 >= MostRounds;
+                        if (works >= GivesWay && !result.MeshSettled)
+                        {
+                            (result.MeshChange, result.MeshChosen, result.MeshSettled) = (double.NaN, false, true);   // nothing to settle: it gives way
+                            (onMesh, onModel) = (finer, its!);
+                            break;
+                        }
+
+                        if (done && !result.MeshSettled && stuck > 0) (onMesh, onModel) = (mesh, model);   // no mesh settles it: the one it had is as good
+                        else if (its != null && !(result.MeshSettled && round == 0)) (onMesh, onModel) = (finer, its);
+                        if (done) break;
+                    }
+
+                    if (ReferenceEquals(onMesh, mesh)) return;
+                    (mesh, model) = (onMesh, onModel);
+                    All();
+                    if (!result.MeshSettled || !result.MeshChosen || Hardest() == k) return;   // another instant, with another place, is the hardest now: it is asked too
+                }
+            }
+
+            // [hf-render] Each instant's earlier one with the same loads on the mesh, to a thousandth of their sum (itself: none): what
+            // stands still, or is carried along evenly, is shown by one solution.
+            int[] Repeated(Given[] given)
+            {
+                var of = new int[given.Length];
+                var kept = new List<(int K, double Sum)>();
+                for (int k = 0; k < given.Length; k++)
                 {
                     cancel.ThrowIfCancellationRequested();
-                    var ls = loads[instants[k]];
-                    At(em, ls);
-                    var f = em.LoadVector(CaseOf(ls, relief, joints: true), out _, out _);
+                    var f = given[k].F;
                     double sum = 0;
                     foreach (double x in f) sum += Math.Abs(x);
                     of[k] = k;
-                    foreach (var (j, g, gs, yield) in kept)
+                    foreach (var (j, gs) in kept)
                     {
                         double most = SameLoads * Math.Min(sum, gs), off = Math.Abs(sum - gs);
-                        if (off > most || Math.Abs(yield - em.Material.Yield) > SameLoads * yield) continue;
+                        if (off > most || Math.Abs(given[j].Yield - given[k].Yield) > SameLoads * given[j].Yield) continue;
                         off = 0;
+                        var g = given[j].F;
                         for (int i = 0; i < f.Length && off <= most; i++) off += Math.Abs(f[i] - g[i]);
                         if (off > most) continue;
                         of[k] = j;
@@ -304,7 +550,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
 
                     if (of[k] != k) continue;
                     if (kept.Count == 16) kept.RemoveAt(0);
-                    kept.Add((k, f, sum, em.Material.Yield));
+                    kept.Add((k, sum));
                 }
 
                 return of;
@@ -318,29 +564,6 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                 em.Material.Yield = baseYield * mat.YieldFactor(temp);
                 em.ThermalStrain = mat.Alpha * (temp - part.ReferenceTemperature) * mat.ModulusFactor(temp);
                 return temp;
-            }
-
-            StressFrame SolveInstant(ElasticModel em, int k)
-            {
-                cancel.ThrowIfCancellationRequested();
-                var ls = loads[instants[k]];
-                double temp = At(em, ls);
-                var sol = em.Solve(CaseOf(ls, relief, joints: true), cancel);
-                var frame = new StressFrame
-                {
-                    Time = ls.Time,
-                    Temperature = temp,
-                    MaxVonMises = sol.MaxVonMises,
-                    MaxDisplacement = sol.MaxDisplacement,
-                    MinSafetyFactor = sol.MinSafetyFactor,
-                    ReactionRatio = sol.ReactionRatio,
-                    TotalLoad = sol.TotalLoad,
-                    Iterations = sol.Solver.Iterations,
-                    LoadCount = ls.Loads.Count,
-                    VonMises = sol.VonMises.Select(v => (float)v).ToArray(),
-                    Displacement = sol.Displacement.Select(v => (float)v).ToArray()
-                };
-                return frame;
             }
 
             // The critical instant as the exact discrete problem, so another solver (CalculiX, ANSYS,
@@ -358,7 +581,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                 result.ExportYoung = mat.E;
                 result.ExportPoisson = mat.Nu;
                 result.ExportTime = result.Frames[ci].Time;
-                if (s.StressMeshCheck) MeshConvergence(part, mat, s, result, critCase, relief, P98(result.Frames[ci].VonMises), cancel);
+                if (s.StressMeshCheck && !result.MeshChosen) MeshConvergence(part, mat, s, result, critCase, relief, result.Frames[ci].MaxVonMises, cancel);
             }
 
             AddFatigue(mat, result);
@@ -405,9 +628,9 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
 
         /// <summary>
         /// [convergence] Solves the critical instant again on two coarser meshes (1.4× and 1.96× the element size) and runs a
-        /// three-grid study of the representative peak stress (<see cref="Numerics.GridConvergence"/>): its observed order,
-        /// the grid-independent value it tends to and the fine mesh's convergence index. Point contacts are singular (their
-        /// peak grows without bound under refinement in every FEM code), so the study uses the 98th percentile.
+        /// three-grid study of the largest stress (<see cref="Numerics.GridConvergence"/>): its observed order, the
+        /// grid-independent value it tends to and the fine mesh's convergence index. [hf-render] It was the 98th percentile's, for a
+        /// contact's load grew with every refinement; the loads enter over the faces they act on now, and what is reported is what is studied.
         /// </summary>
         private static void MeshConvergence(PartGeometry part, StructuralMaterial mat, AnalysisSettings s, StressResult result, FemLoadCase lc, bool relief,
             double coarse, CancellationToken cancel)
@@ -420,7 +643,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
 
             try
             {
-                (double H, double P98, double Peak)? SolveAt(double h)
+                (double H, double Peak)? SolveAt(double h)
                 {
                     var mesh = TetMesh.FromSolid(part.Solid, h, 2);
                     if (mesh.Elements.Count == 0) return null;
@@ -433,21 +656,21 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
 
                     model.Assemble(cancel);
                     var sol = model.Solve(lc, cancel);
-                    return (mesh.ElementSize, P98(sol.VonMises.Select(v => (float)v).ToArray()), sol.MaxVonMises);
+                    return (mesh.ElementSize, sol.MaxVonMises);
                 }
 
                 // the user's mesh is the finest; two coarser ones cost a fraction of it
                 var medium = SolveAt(result.ElementSize * 1.4);
                 var coarser = medium != null ? SolveAt(result.ElementSize * 1.96) : null;
                 if (medium is not { } m2) return;
-                result.MeshChange = Math.Abs(coarse - m2.P98) / coarse;
+                result.MeshChange = Math.Abs(coarse - m2.Peak) / coarse;
                 string Mpa(double v) => Design.SiValue.Format(v, "Pa");
                 if (coarser is { } m3 && m3.H > m2.H * 1.05 && m2.H > result.ElementSize * 1.05)
                 {
-                    var study = Numerics.GridConvergence.ThreeGrids(result.ElementSize, coarse, m2.H, m2.P98, m3.H, m3.P98);
+                    var study = Numerics.GridConvergence.ThreeGrids(result.ElementSize, coarse, m2.H, m2.Peak, m3.H, m3.Peak);
                     result.MeshGci = study.GciFine;
                     result.MeshExtrapolated = study.Extrapolated;
-                    result.Notes.Add($"Ağ yakınsaması (kritik an, %98'lik temsilî tepe gerilme): eleman {result.ElementSize * 1000:0.##} mm'de {Mpa(coarse)}, {m2.H * 1000:0.##} mm'de {Mpa(m2.P98)}, {m3.H * 1000:0.##} mm'de {Mpa(m3.P98)}.");
+                    result.Notes.Add($"Ağ yakınsaması (kritik an, en büyük gerilme): eleman {result.ElementSize * 1000:0.##} mm'de {Mpa(coarse)}, {m2.H * 1000:0.##} mm'de {Mpa(m2.Peak)}, {m3.H * 1000:0.##} mm'de {Mpa(m3.Peak)}.");
                     result.Notes.Add(study.Kind switch
                     {
                         Numerics.ConvergenceKind.Monotonic => $"Tekdüze yakınsıyor (gözlenen mertebe {study.Order:0.0}); ağdan bağımsız değer ≈ {Mpa(study.Extrapolated)}, ağ belirsizliği (GCI) %{study.GciFine * 100:0.#}.",
@@ -460,11 +683,10 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                 }
                 else
                 {
-                    result.Notes.Add($"Ağ yakınsaması (kritik an, %98'lik temsilî tepe gerilme): eleman {result.ElementSize * 1000:0.##} mm'de {Mpa(coarse)}, {m2.H * 1000:0.##} mm'de {Mpa(m2.P98)}, fark %{result.MeshChange * 100:0.#}.");
+                    result.Notes.Add($"Ağ yakınsaması (kritik an, en büyük gerilme): eleman {result.ElementSize * 1000:0.##} mm'de {Mpa(coarse)}, {m2.H * 1000:0.##} mm'de {Mpa(m2.Peak)}, fark %{result.MeshChange * 100:0.#}.");
                     result.Notes.Add(result.MeshChange > 0.10 ? "Ağa duyarlı: daha küçük eleman boyu seçin." : "Ağdan bağımsız sayılır.");
                 }
 
-                result.Notes.Add("Nokta yüklerin altındaki tekil tepe her FEM kodunda ağ inceldikçe büyür; bu yüzden %98'lik değer izlenir.");
             }
             catch (OperationCanceledException)
             {

@@ -17,7 +17,7 @@ namespace RobotTwin.CoreSim.Mechanics
     /// <summary>[ai-katman] One load on a body: a force at a point and a torque beside it (world frame, N and N·m).</summary>
     public readonly struct BodyLoad
     {
-        public BodyLoad(LoadSource source, Vec3 point, Vec3 force, Vec3 torque, SceneBody? by, SceneJoint? joint = null, SceneTether? rope = null)
+        public BodyLoad(LoadSource source, Vec3 point, Vec3 force, Vec3 torque, SceneBody? by, SceneJoint? joint = null, SceneTether? rope = null, Vec3 normal = default)
         {
             Source = source;
             Point = point;
@@ -26,6 +26,7 @@ namespace RobotTwin.CoreSim.Mechanics
             By = by;
             Joint = joint;
             Rope = rope;
+            Normal = normal;
         }
 
         public LoadSource Source { get; }
@@ -38,6 +39,9 @@ namespace RobotTwin.CoreSim.Mechanics
 
         public SceneJoint? Joint { get; }
         public SceneTether? Rope { get; }
+
+        /// <summary>[hf-render] A contact's normal, the way it pushes the body (world frame); zero for the others.</summary>
+        public Vec3 Normal { get; }
     }
 
     public sealed partial class SceneBody
@@ -63,7 +67,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (c.A != body && c.B != body) continue;
                 bool first = c.A == body;
                 double side = first ? 1 : -1;
-                into.Add(new BodyLoad(LoadSource.Contact, c.Point, c.ForceOnA * side, c.CoupleOnA * side, first ? c.B : c.A));
+                into.Add(new BodyLoad(LoadSource.Contact, c.Point, c.ForceOnA * side, c.CoupleOnA * side, first ? c.B : c.A, null, null, c.Normal * side));
             }
 
             foreach (var j in scene.Joints)

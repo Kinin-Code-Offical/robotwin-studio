@@ -54,6 +54,9 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// </summary>
         public List<JointLoad> Joints { get; } = new List<JointLoad>();
 
+        /// <summary>[hf-render] What presses on the part where it touches something (<see cref="ElasticModel.AddTouch"/>).</summary>
+        public List<TouchLoad> Touches { get; } = new List<TouchLoad>();
+
         /// <summary>Gravity in the body frame (m/s²).</summary>
         public Vec3 Gravity { get; set; }
 
@@ -85,6 +88,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             foreach (var l in other.Loads) Loads.Add(new PointLoad(l.Point, l.Force * factor, l.Source));
             foreach (var (n, force) in other.NodeLoads) NodeLoads.Add((n, force * factor));
             foreach (var j in other.Joints) Joints.Add(new JointLoad(j.Point, j.Force * factor, j.Moment * factor));
+            foreach (var t in other.Touches) Touches.Add(t.Times(factor));
             foreach (var s in other.Spins) Spins.Add(new SpinLoad(s.Omega, s.Point, s.Factor * factor));
             Gravity += other.Gravity * factor;
             AngularAcceleration += other.AngularAcceleration * factor;
@@ -366,7 +370,10 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             var n = new double[10];
             var dn = new double[30];
             var g = new double[30];
-            double mass = 0;
+            // [hf-render] The inertia is summed at the same places as the body forces, so a free part's balance is exact on curved
+            // elements too: from straight-sided ones it was a percent off on a round part, and the moment left over stood on the
+            // nodes that hold it while it is solved (up to four times the part's own largest stress, at one node of its rim).
+            double mass = 0, xx = 0, yy = 0, zz = 0, xy = 0, yz = 0, zx = 0;
             var first = Vec3.Zero;
             for (int e = 0; e < Mesh.Elements.Count; e++)
             {
@@ -386,46 +393,26 @@ namespace RobotTwin.CoreSim.Analysis.Fem
 
                     mass += w;
                     first += x * w;
+                    xx += x.X * x.X * w;
+                    yy += x.Y * x.Y * w;
+                    zz += x.Z * x.Z * w;
+                    xy += x.X * x.Y * w;
+                    yz += x.Y * x.Z * w;
+                    zx += x.Z * x.X * w;
                 }
             }
 
             var c = mass > 0 ? first / mass : Vec3.Zero;
             for (int i = 0; i < nn; i++) nx[i] -= c * nm[i];
-            // Inertia about c from the straight-sided corner tetrahedra (exact second moments of a tetrahedron).
-            double ixx = 0, iyy = 0, izz = 0, ixy = 0, iyz = 0, izx = 0;
-            for (int e = 0; e < Mesh.Elements.Count; e++)
-            {
-                var el = Mesh.Elements[e];
-                double rho = MaterialOf(e).Density;
-                var p = new[] { Mesh.Nodes[el[0]] - c, Mesh.Nodes[el[1]] - c, Mesh.Nodes[el[2]] - c, Mesh.Nodes[el[3]] - c };
-                double v = Math.Abs(TetMesh.TetVolume(p[0], p[1], p[2], p[3]));
-                // ∫ x_i x_j dV = V/20 (Σ_a x_ai x_aj + Σ_a x_ai Σ_b x_bj)
-                double Sxx = 0, Syy = 0, Szz = 0, Sxy = 0, Syz = 0, Szx = 0;
-                var s = p[0] + p[1] + p[2] + p[3];
-                foreach (var a in p)
-                {
-                    Sxx += a.X * a.X;
-                    Syy += a.Y * a.Y;
-                    Szz += a.Z * a.Z;
-                    Sxy += a.X * a.Y;
-                    Syz += a.Y * a.Z;
-                    Szx += a.Z * a.X;
-                }
-
-                double f = v / 20 * rho;
-                double xx = f * (Sxx + s.X * s.X), yy = f * (Syy + s.Y * s.Y), zz = f * (Szz + s.Z * s.Z);
-                double xy = f * (Sxy + s.X * s.Y), yz = f * (Syz + s.Y * s.Z), zx = f * (Szx + s.Z * s.X);
-                ixx += yy + zz;
-                iyy += xx + zz;
-                izz += xx + yy;
-                ixy -= xy;
-                iyz -= yz;
-                izx -= zx;
-            }
-
+            xx -= mass * c.X * c.X;
+            yy -= mass * c.Y * c.Y;
+            zz -= mass * c.Z * c.Z;
+            xy -= mass * c.X * c.Y;
+            yz -= mass * c.Y * c.Z;
+            zx -= mass * c.Z * c.X;
             Mass = mass;
             CenterOfMass = c;
-            Inertia = new[] { ixx, ixy, izx, ixy, iyy, iyz, izx, iyz, izz };
+            Inertia = new[] { yy + zz, -xy, -zx, -xy, xx + zz, -yz, -zx, -yz, xx + yy };
             _nodeMass = nm;
             _nodeMoment = nx;
         }
@@ -444,7 +431,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
 
         /// <summary>
         /// [analysis] How far round a joint's anchor its load enters the part: half the part's middle width (a 20 mm wide bar's
-        /// 10 mm), at least 1.5 element sizes.
+        /// 10 mm).
         /// </summary>
         public double JointRadius
         {
@@ -461,75 +448,23 @@ namespace RobotTwin.CoreSim.Analysis.Fem
 
                 var d = new[] { hi.X - lo.X, hi.Y - lo.Y, hi.Z - lo.Z };
                 Array.Sort(d);
-                return _jointRadius = Math.Max(1.5 * Mesh.ElementSize, 0.5 * d[1]);
+                return _jointRadius = 0.5 * d[1];
             }
         }
 
         /// <summary>
         /// [analysis] A joint's force <paramref name="force"/> at <paramref name="point"/> and its moment <paramref name="moment"/>,
-        /// spread over the surface nodes within <see cref="JointRadius"/> as a distributing coupling does (weights falling to
-        /// the edge): f_i = w_i (F/W + ω × r_i), r_i from the nodes' weighted centre, I ω = M + (A − c) × F with I = Σ w_i
-        /// (|r_i|² 1 − r_i r_iᵀ). The nodes' forces sum to F and their moment is exactly the joint's. A weld's moment used to
-        /// reach the part as two forces 10 mm apart at the anchor: a 200 × 20 × 5 mm cantilever read 136 % over beam theory at
-        /// its root. Too few nodes to carry a moment: the force at the anchor.
+        /// spread over the surface round it as a distributing coupling does, falling to nothing <see cref="JointRadius"/> away along
+        /// it: the total and the moment are exactly the joint's. A weld's
+        /// moment used to reach the part as two forces 10 mm apart at the anchor: a 200 × 20 × 5 mm cantilever read 136 % over
+        /// beam theory at its root. [hf-render] An anchor inside the part (a motor's shaft on its axis) reaches to the surface round
+        /// it: half a round or square part's width ends at its surface, where the load fell on the few nodes a hair nearer and a
+        /// small motor's stress read 2.4 MPa on 1.7 mm elements and 31 on 0.5 mm ones.
         /// </summary>
         public void AddJointLoad(double[] f, Vec3 point, Vec3 force, Vec3 moment)
         {
-            var surf = SurfaceList();
-            double r = JointRadius;
-            var nodes = new List<(int N, double W)>();
-            double wsum = 0;
-            var c = Vec3.Zero;
-            foreach (int n in surf)
-            {
-                double d = (Mesh.Nodes[n] - point).Length;
-                if (d >= r) continue;
-                double w = 1 - d / r;
-                nodes.Add((n, w));
-                wsum += w;
-                c += Mesh.Nodes[n] * w;
-            }
-
-            if (nodes.Count < 3 || wsum <= 1e-12)
-            {
-                AddPointLoad(f, point, force);
-                return;
-            }
-
-            c /= wsum;
-            double ixx = 0, iyy = 0, izz = 0, ixy = 0, iyz = 0, izx = 0;
-            foreach (var (n, w) in nodes)
-            {
-                var q = Mesh.Nodes[n] - c;
-                ixx += w * (q.Y * q.Y + q.Z * q.Z);
-                iyy += w * (q.Z * q.Z + q.X * q.X);
-                izz += w * (q.X * q.X + q.Y * q.Y);
-                ixy -= w * q.X * q.Y;
-                iyz -= w * q.Y * q.Z;
-                izx -= w * q.Z * q.X;
-            }
-
-            var m = moment + (point - c).Cross(force);
-            // I w = m (I symmetric; nodes along a line leave it singular about that line: a tiny share of its trace keeps it solvable)
-            double eps = 1e-9 * (ixx + iyy + izz);
-            double a11 = ixx + eps, a22 = iyy + eps, a33 = izz + eps, a12 = ixy, a23 = iyz, a13 = izx;
-            double det = a11 * (a22 * a33 - a23 * a23) - a12 * (a12 * a33 - a23 * a13) + a13 * (a12 * a23 - a22 * a13);
-            var omega = Vec3.Zero;
-            if (Math.Abs(det) > 1e-300)
-            {
-                double b11 = (a22 * a33 - a23 * a23) / det, b12 = (a13 * a23 - a12 * a33) / det, b13 = (a12 * a23 - a13 * a22) / det;
-                double b22 = (a11 * a33 - a13 * a13) / det, b23 = (a12 * a13 - a11 * a23) / det, b33 = (a11 * a22 - a12 * a12) / det;
-                omega = new Vec3(b11 * m.X + b12 * m.Y + b13 * m.Z, b12 * m.X + b22 * m.Y + b23 * m.Z, b13 * m.X + b23 * m.Y + b33 * m.Z);
-            }
-
-            foreach (var (n, w) in nodes)
-            {
-                var q = Mesh.Nodes[n] - c;
-                var fi = (force / wsum + omega.Cross(q)) * w;
-                f[3 * n] += fi.X;
-                f[3 * n + 1] += fi.Y;
-                f[3 * n + 2] += fi.Z;
-            }
+            if (!AroundJoint(Mesh, point, JointRadius, f, force, moment) && !Round(Mesh, point, JointRadius, f, force, moment))
+                throw new InvalidOperationException("Bir eklem yükü parçanın yüzeyine oturmadı.");
         }
 
         /// <summary>Spreads a point force over the surface nodes within ~1.5 element sizes (linear weights).</summary>
@@ -665,6 +600,17 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 sumF += j.Force;
                 sumM += (j.Point - CenterOfMass).Cross(j.Force) + j.Moment;
                 totalLoad += j.Force.Length;
+            }
+
+            foreach (var t in lc.Touches)
+            {
+                AddTouch(Mesh, t, f);
+                foreach (var (p, force, moment) in t.Places)
+                {
+                    sumF += force;
+                    sumM += (p - CenterOfMass).Cross(force) + moment;
+                    totalLoad += force.Length;
+                }
             }
 
             foreach (var spin in lc.Spins)
@@ -841,12 +787,25 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             bool[] fixedDof;
             if (lc.InertiaRelief && !HasUserSupports) fixedDof = ThreeTwoOne();
             else fixedDof = Fixed;
-            var sol = Solve(f, fixedDof, cancel);
+            var sol = new FemSolution { Displacement = Moved(f, fixedDof, cancel, out var rep), Solver = rep };
+            Read(sol, lc, f, fixedDof, relief, total);
+            return sol;
+        }
+
+        /// <summary>[hf-render] A case's solution from its displacements: the stresses, what its supports take, and a free part's motion as a whole left out.</summary>
+        internal void Read(FemSolution sol, FemLoadCase lc, double[] f, bool[] fixedDof, Vec3 relief, double total)
+        {
+            RecoverStress(sol);
             sol.Time = lc.Time;
             sol.ReliefAcceleration = relief;
             sol.TotalLoad = total;
             sol.ReactionRatio = total > 0 ? Reactions(sol.Displacement, f, fixedDof) / total : 0;
-            return sol;
+            if (lc.InertiaRelief && !HasUserSupports)
+            {
+                sol.Displacement = Deformed(sol.Displacement);
+                sol.MaxDisplacement = 0;
+                for (int n = 0; n < Mesh.Nodes.Count; n++) sol.MaxDisplacement = Math.Max(sol.MaxDisplacement, sol.DisplacementMagnitude(n));
+            }
         }
 
         /// <summary>[cok-izgara] The unknowns from which conjugate gradients go with a multigrid preconditioner (under it building one costs more than it saves).</summary>
@@ -895,6 +854,14 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// </summary>
         public FemSolution Solve(double[] f, bool[] fixedDof, CancellationToken cancel = default)
         {
+            var sol = new FemSolution { Displacement = Moved(f, fixedDof, cancel, out var rep), Solver = rep };
+            RecoverStress(sol);
+            return sol;
+        }
+
+        /// <summary>[hf-render] The displacements alone (<see cref="Solve(double[], bool[], CancellationToken)"/> without the stresses).</summary>
+        internal double[] Moved(double[] f, bool[] fixedDof, CancellationToken cancel, out SolveReport rep)
+        {
             if (Stiffness == null) Assemble(cancel);
             var k = Stiffness!;
             if (!(ReferenceEquals(_factorOf, k) && Same(_factorFixed, fixedDof)))
@@ -914,7 +881,6 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             }
 
             var u = _lastU != null && _lastU.Length == DofCount ? (double[])_lastU.Clone() : new double[DofCount];
-            SolveReport rep;
             if (_factor != null)
             {
                 _factor.Solve(f, u);
@@ -922,9 +888,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             }
             else rep = Iterate(k, f, u, fixedDof, Tolerance, cancel);
             _lastU = u;
-            var sol = new FemSolution { Displacement = u, Solver = rep };
-            RecoverStress(sol);
-            return sol;
+            return u;
         }
 
         /// <summary>
@@ -974,16 +938,16 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         {
             var ku = new double[u.Length];
             Stiffness!.Multiply(u, ku);
-            var r = Vec3.Zero;
+            double sum = 0;   // [hf-render] their sizes: two that turn the part against each other cancel as vectors
             for (int n = 0; n < u.Length / 3; n++)
             {
                 double rx = fixedDof[3 * n] ? ku[3 * n] - f[3 * n] : 0;
                 double ry = fixedDof[3 * n + 1] ? ku[3 * n + 1] - f[3 * n + 1] : 0;
                 double rz = fixedDof[3 * n + 2] ? ku[3 * n + 2] - f[3 * n + 2] : 0;
-                r += new Vec3(rx, ry, rz);
+                sum += Math.Sqrt(rx * rx + ry * ry + rz * rz);
             }
 
-            return r.Length;
+            return sum;
         }
 
         /// <summary>

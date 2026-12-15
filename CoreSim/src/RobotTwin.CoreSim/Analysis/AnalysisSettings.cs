@@ -198,6 +198,9 @@ namespace RobotTwin.CoreSim.Analysis
         /// <summary>[hf-render] How finely the air is solved when the step was chosen for the world (the motion may need little, the air no less); null: as <see cref="Accuracy"/>.</summary>
         internal AccuracyPreset? AirAccuracy { get; set; }
 
+        /// <summary>[hf-render] Each part that works hard is meshed finer where it works hardest, until its largest stress stands (Automatic accuracy).</summary>
+        internal bool AutoMesh { get; set; }
+
         /// <summary>[per-gpu] Where the airflow runs: the GPU, the CPU, or (null) as the app's setting says.</summary>
         public Compute.ComputeDevice? Device { get; set; }
 
@@ -295,6 +298,7 @@ namespace RobotTwin.CoreSim.Analysis
             var c = FromJson(ToJson());
             c.Inputs = Inputs;   // [replay] shared, read-only during a run
             c.AirAccuracy = AirAccuracy;
+            c.AutoMesh = AutoMesh;
             return c;
         }
 

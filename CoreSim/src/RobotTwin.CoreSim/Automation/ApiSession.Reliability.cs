@@ -115,12 +115,14 @@ namespace RobotTwin.CoreSim.Automation
             // the stress against a finer mesh
             var meshed = r.Stress.Where(s => double.IsFinite(s.MeshChange)).ToList();
             if (r.Stress.Count == 0) checks["fem"] = Check(Skipped, double.NaN, "%", 5, 15, "no solved part");
+            else if (meshed.Count == 0 && r.StepCheck is { Chosen: true })
+                checks["fem"] = Check(Fine, double.NaN, "%", 5, 15, "no part works between a twentieth of its strength and its strength: a finer mesh would not change which parts hold");
             else if (meshed.Count == 0) checks["fem"] = Check(Skipped, double.NaN, "%", 5, 15, "not run: it solves the critical instant again on a finer mesh", "analysis.run {fem: {mesh_check: true}}");
             else
             {
                 var worst = meshed.OrderByDescending(s => Math.Abs(s.MeshChange)).First();
                 double v = Math.Abs(worst.MeshChange) * 100;
-                checks["fem"] = Check(Grade(v, 5, 15), v, "%", 5, 15, worst.Name + "'s peak stress changes " + Pct(v) + " on a finer mesh");
+                checks["fem"] = Check(Grade(v, 5, 15), v, "%", 5, 15, worst.Name + "'s peak stress changes " + Pct(v) + " on a finer mesh" + (worst.MeshSettled ? string.Empty : " and does not settle with it: an inside corner without a round"));
             }
 
             // the air flow: settled forces and the grid's uncertainty

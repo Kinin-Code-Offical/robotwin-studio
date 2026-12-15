@@ -91,16 +91,60 @@ Hareketi bozmaz, gerilmeyi bozar; temas çözücüsünde düzeltilecek.
 Servo kolda kolun ucu en ince adımda bile 1,2 mm oynar (yolunun %0,8'i): sınırın içinde, ama adımla küçülmüyor. Kartın darbeleri dört
 adımda da 1 µs içinde aynı; fark, taban plakasının kolun tepkisiyle masada 3 mm kayarken 0,6 mm oynamasından gelir.
 
+## Üçüncü dilim: gerilme ağdan bağımsız
+
+Plan, zorlanan parçanın ağını inceltmekti. İnceltince görülen: bildirilen en büyük gerilme çoğu parçada ağın kendisiydi.
+
+27 kuru dünyada yüklü parçaların en zor anı, 350'den 11 200 hücreye kadar altı ağda çözüldü. Önceki motorda akmanın %1'inden çok
+zorlanan 28 parçanın 5'inde 700 hücrenin sayısı en ince ağınkinin %5 içindeydi; 44 parçanın 25'inde iki katından çok sapıyordu. Üç
+nedeni vardı:
+
+- **Temas yükü ağa yayılıyordu.** Her temas noktasının kuvveti 1,5 eleman boyu içindeki düğümlere dağıtılıyordu: eleman küçüldükçe aynı
+  kuvvet daha dar yere biner, gerilme sonsuza büyür (servo kolun tabanı 8,8 mm elemanla 0,06 MPa, 2,8 mm ile 2,3).
+- **Eksendeki eklem yükü birkaç düğüme düşüyordu.** Eklemin yükü parçanın orta genişliğinin yarısı kadar uzağa yayılır; yuvarlak ya da kare bir
+  parçanın ekseninden yüzeyi tam o kadar uzaktadır. Yük, yüzeye bir saç teli daha yakın kalan birkaç düğüme biniyordu (mini drone motoru 2,4 →
+  31 MPa; doğrusu 0,09).
+- **Atalet dengesi yuvarlak parçada açıktı.** Atalet momenti düz kenarlı elemanlardan, atalet kuvveti eğri kenarlılardan hesaplanıyordu; %1'lik açık,
+  çözüm sırasında parçayı tutan üç düğüme biniyordu. Mesnet tepkisi oranı kuvvetleri vektör olarak topladığı için bunu göstermiyordu.
+
+Yeni kural (`ElasticModel.Touch.cs`):
+
+- **Yüz yüze temas, değen yüze.** Kayıt her temas noktasının hangi gövdeyle, hangi düzlemde olduğunu da tutar; aynı kesintisiz yüzün noktaları birlikte
+  alınır (masanın dört ayağı dört ayrı yüzdür). Kuvvet, noktaların çevrelediği alanın, ağırlık merkezi kuvvetin geçtiği yer olan parçasına eşit
+  basınçla yayılır: ortadan yüklenen yüzün hepsi, kenarından yüklenenin kenar boyu bir şeridi.
+- **Kenar ve nokta teması, parçanın oradaki kalınlığının yarısı kadar çevreye.** Daha dar yerdeki ezilme temasın kendi gerilmesidir, kalınlık taşımaz; kaynaklı
+  levhaların yapısal gerilmesi de 0,4 kalınlıktan ötede okunur (IIW).
+- **Eklem, bağlandığı yerin çevresine**, uzaklık yüzey boyunca sayılarak.
+- Düğüm kuvvetlerinin toplamı ve momenti her ağda tam yükünkidir; yer değiştirme parçanın kendi ortalama yerinden ölçülür.
+
+Aynı ölçüm yeni kuralla: akmanın %1'inden çok zorlanan parça 28'den 17'ye indi (öbürleri ağın sahte tepesiydi), 12'si en ince ağın %10 içinde; yer
+değiştirmede iki kat sapan kalmadı (17 parçaydı).
+
+**Ağ kendiliğinden oturur.** Otomatik doğrulukta, dayanımının %5'i ile %125'i arasında zorlanan parçanın en zor anı, tepenin çevresinde yarı boy elemanla
+yeniden çözülür; tepe %5'ten az değişene kadar orada incelir, sonra bütün anlar o ağda bir kez çözülür. İlk denetim tutarsa ağ olduğu gibi kalır.
+
+| | Önce (700 hücre) | Otomatik | Sekiz kat ince ağ, tepede yine inceltilmiş |
+| --- | --- | --- | --- |
+| araba plakası (%13) | 6,67 MPa | 6,67 (fark %0,5) | 6,68 |
+| planör kabini (%37) | 4,42 | 4,42 (%0,1) | 4,42 |
+| mecanum şasesi (%9) | 6,31 | 6,31 (%0,8) | 6,26 |
+| su roketi kanatçığı (%33) | 1,25 | 3,90 (%3,3) | 3,86 |
+
+- Eşiklerin nedeni süredir: %1'den başlayınca SCARA tutucusu (dayanımının %1'i) ve kat kat kırılan roket kanatçıkları render'ı 4 → 15 ve 8 → 46 saniyeye
+  çıkarıyordu. %5'in altında üç katlık hata bile karar değiştirmez; akmanın ötesinde doğrusal çözümün sayısı gerilme değildir.
+- Farkın her turda yarılanması, yükün yerinin ağdan ince olduğunu; aynı kalması tekilliği gösterir: 90°'lik keskin iç köşede her yarılanmada 1 − 2^−0,4555 =
+  %27,1, ölçülen %27,0. Böyle parça eski ağında bırakılır ve "ağla yakınsamıyor" yazılır.
+
+**Bir parçanın anları birkaç çözümden kurulur.** Gerilme yükte doğrusaldır; 30 anın yükü çoğu parçada binde bir hatayla 3–9 temel yükün toplamıdır (ağırlık,
+atalet, eklem kuvvetleri). Yalnız onlar çözülür. Temas noktası dolaşan teker ve bilyede hepsi gerekir. 2 saniyelik otomatik render, on dünyada, bu dilimden önce ve sonra:
+ikisi de 59 saniye; tek tek en çok su roketinde artıyor (2,9 → 6,4).
+
 ## Sıradaki kararlar
 
 Her biri ayrı dilim; giriş koşulu yanında.
 
 1. **Sıvının çözünürlüğü.** Parçacık sayısı ve adım, aynı keşifle. Asıl süre burada.
-2. **Emek, zorlanan parçaya.** Önce her parçanın en zor anı kaba ağda çözülür; akmanın yüzde birine varmayan parça orada kalır,
-   varanın ağı incelir ve ağ denetimi kendiliğinden yapılır. *Koşul:* toplam süre artmadan en zorlanan parçanın ağ
-   belirsizliği düşer.
-3. **Yakınsamayan sonucun adı.** Adımda var; ağı ya da çözücüsü yakınsamayan sayı da sonuçta böyle yazılır (`hf-guvenilirlik` ile).
-4. **Canlı plan.** Isınan bölgenin gerilme artışı, yalnız o bölge için istenir; güçlü bağlaşım birlikte yinelenir.
+2. **Canlı plan.** Isınan bölgenin gerilme artışı, yalnız o bölge için istenir; güçlü bağlaşım birlikte yinelenir.
 
 ## Öğrenilmiş modelin yeri
 

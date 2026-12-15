@@ -132,6 +132,45 @@ namespace RobotTwin.CoreSim.Analysis
 
         public const byte KindContact = 0, KindJoint = 1, KindJointTorque = 2, KindRope = 3;
 
+        /// <summary>
+        /// [hf-render] Which touch each load is of, beside <see cref="Loads"/>: k + 1 a place of touch k, −(k + 1) one of the two
+        /// forces that make the couple at the place before it, 0 none (a joint's). Empty in a file written before it was kept.
+        /// </summary>
+        internal List<short> TouchOf { get; } = new List<short>();
+
+        /// <summary>[hf-render] Which way each touch pushes into the part (its frame); zero for a push or a rope, the surface there says it.</summary>
+        internal List<Vec3> Touches { get; } = new List<Vec3>();
+
+        /// <summary>[hf-render] The touches put together: each one's places with their forces and couples. A load of no known touch is one of its own.</summary>
+        internal List<Fem.TouchLoad> Touching()
+        {
+            var all = new List<Fem.TouchLoad>();
+            var by = new Dictionary<int, Fem.TouchLoad>();
+            for (int k = 0; k < Loads.Count; k++)
+            {
+                var (p, f, kind) = Loads[k];
+                if (kind == KindJoint || kind == KindJointTorque) continue;
+                int of = k < TouchOf.Count ? TouchOf[k] : 0;
+                if (of < 0 && by.TryGetValue(-of, out var last) && last.Places.Count > 0)
+                {
+                    var (at, force, moment) = last.Places[last.Places.Count - 1];
+                    last.Places[last.Places.Count - 1] = (at, force, moment + (p - at).Cross(f));
+                    continue;
+                }
+
+                if (of <= 0 || !by.TryGetValue(of, out var touch))
+                {
+                    touch = new Fem.TouchLoad(of > 0 && of <= Touches.Count ? Touches[of - 1] : Vec3.Zero);
+                    all.Add(touch);
+                    if (of > 0) by[of] = touch;
+                }
+
+                touch.Places.Add((p, f, Vec3.Zero));
+            }
+
+            return all;
+        }
+
         public double Magnitude
         {
             get
@@ -204,8 +243,13 @@ namespace RobotTwin.CoreSim.Analysis
         public double ExportPoisson { get; set; }
         public double ExportTime { get; set; }
 
-        /// <summary>Mesh convergence of the representative peak (98th percentile σ) at the critical instant: relative change on a finer mesh, NaN if not checked.</summary>
+        /// <summary>Mesh convergence of the largest stress at the critical instant: relative change on a finer mesh, NaN if not checked.</summary>
         public double MeshChange { get; set; } = double.NaN;
+
+        /// <summary>[hf-render] The mesh was chosen for the part's largest stress (made finer where it works hardest), and whether that stress settled with it.</summary>
+        public bool MeshChosen { get; set; }
+
+        public bool MeshSettled { get; set; } = true;
 
         /// <summary>[convergence] The three-grid study: the fine mesh's convergence index and the grid-independent value (Pa), NaN if not run.</summary>
         public double MeshGci { get; set; } = double.NaN;
@@ -1519,6 +1563,16 @@ namespace RobotTwin.CoreSim.Analysis
                     w.Write(l.Mass);
                     w.Write(l.Fixed);
                 }
+
+            // [hf-render] and after those, each sample's touches
+            foreach (var kv in Loads.OrderBy(k => k.Key, StringComparer.Ordinal))
+                foreach (var l in kv.Value)
+                {
+                    w.Write(l.TouchOf.Count);
+                    foreach (short of in l.TouchOf) w.Write(of);
+                    w.Write(l.Touches.Count);
+                    foreach (var into in l.Touches) W(w, into);
+                }
         }
 
         private void ReadLoads(BinaryReader r)
@@ -1545,6 +1599,13 @@ namespace RobotTwin.CoreSim.Analysis
             if (r.BaseStream.Position >= r.BaseStream.Length) return;   // an older file ends here
             foreach (var list in read)
                 foreach (var l in list) (l.AngularAcceleration, l.Mass, l.Fixed) = (V(r), r.ReadDouble(), r.ReadBoolean());
+            if (r.BaseStream.Position >= r.BaseStream.Length) return;
+            foreach (var list in read)
+                foreach (var l in list)
+                {
+                    for (int n1 = r.ReadInt32(); n1 > 0; n1--) l.TouchOf.Add(r.ReadInt16());
+                    for (int n2 = r.ReadInt32(); n2 > 0; n2--) l.Touches.Add(V(r));
+                }
         }
 
         private static void WriteStress(Stream s, StressResult x)
@@ -1604,6 +1665,13 @@ namespace RobotTwin.CoreSim.Analysis
                     W(w, k < mo.Shapes.Count ? mo.Shapes[k] : Array.Empty<float>());
                 }
             }
+
+            // [hf-render] how far the mesh decides the stress: a file opened again did not say it
+            w.Write(x.MeshChange);
+            w.Write(x.MeshGci);
+            w.Write(x.MeshExtrapolated);
+            w.Write(x.MeshChosen);
+            w.Write(x.MeshSettled);
         }
 
         private static StressResult ReadStress(BinaryReader r)
@@ -1659,6 +1727,9 @@ namespace RobotTwin.CoreSim.Analysis
 
                     x.Modal = mo;
                 }
+
+                if (r.BaseStream.Length - r.BaseStream.Position >= 26)
+                    (x.MeshChange, x.MeshGci, x.MeshExtrapolated, x.MeshChosen, x.MeshSettled) = (r.ReadDouble(), r.ReadDouble(), r.ReadDouble(), r.ReadBoolean(), r.ReadBoolean());
             }
 
             return x;
