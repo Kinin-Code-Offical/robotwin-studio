@@ -162,6 +162,14 @@ namespace RobotTwin.CoreSim.Analysis
         public double TotalLoad { get; set; }
         public int Iterations { get; set; }
         public int LoadCount { get; set; }
+
+        /// <summary>[hf-render] The same solution at another time (its fields shared, not copied).</summary>
+        internal StressFrame At(double time)
+        {
+            var f = (StressFrame)MemberwiseClone();
+            f.Time = time;
+            return f;
+        }
     }
 
     /// <summary>Structural result of one part: its mesh (body frame) and the solved instants.</summary>

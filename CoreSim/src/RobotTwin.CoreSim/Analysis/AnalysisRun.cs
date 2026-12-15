@@ -427,11 +427,19 @@ namespace RobotTwin.CoreSim.Analysis
                 timing.Recording = Seconds(recordTicks);
                 timing.Physics = runner.Physics?.Times.Copy();
                 long phase = Stopwatch.GetTimestamp();
+                var parts = new Dictionary<string, PartGeometry>(StringComparer.Ordinal);
+                foreach (var id in stressIds)
+                {
+                    if (PartOf(world, scene, id, runner.Physics) is not { } part) continue;
+                    if (OwnShape(part, world.Find(id)!, runner.Geometry) is { } open) result.Note(open);
+                    parts[id] = part;
+                }
+
+                var models = new StressModels(parts.Values);   // [hf-render] equal parts share their mesh and their factor
                 foreach (var id in stressIds)
                 {
                     if (cancel.IsCancellationRequested) break;
-                    var part = PartOf(world, scene, id, runner.Physics);
-                    if (part != null && OwnShape(part, world.Find(id)!, runner.Geometry) is { } open) result.Note(open);
+                    parts.TryGetValue(id, out var part);
                     if (part != null && result.Channels.Find("pose/" + id + "/temp") is { } tempChannel)
                     {
                         var store = result.Channels;
@@ -450,7 +458,8 @@ namespace RobotTwin.CoreSim.Analysis
 
                     result.Loads.TryGetValue(id, out var loads);
                     string label = "Gerilme: " + part.Name;
-                    result.Stress.Add(StressJob.Run(part, s, (IReadOnlyList<LoadSample>?)loads ?? Array.Empty<LoadSample>(), cancel, p => progress?.Invoke(label, p)));
+                    result.Stress.Add(StressJob.Run(part, s, (IReadOnlyList<LoadSample>?)loads ?? Array.Empty<LoadSample>(), cancel, p => progress?.Invoke(label, p), models));
+                    models.Done(part);
                 }
 
                 timing.Stress = Seconds(Stopwatch.GetTimestamp() - phase);

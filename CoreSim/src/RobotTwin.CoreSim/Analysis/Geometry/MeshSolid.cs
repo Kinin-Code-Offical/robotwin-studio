@@ -41,6 +41,17 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
 
         public override Aabb Bounds => _bounds;
 
+        public override bool SameAs(Solid other)
+        {
+            if (ReferenceEquals(this, other)) return true;
+            if (!(other is MeshSolid o) || o._mesh.Vertices.Count != _mesh.Vertices.Count || o._mesh.Indices.Count != _mesh.Indices.Count) return false;
+            for (int i = 0; i < _mesh.Indices.Count; i++)
+                if (_mesh.Indices[i] != o._mesh.Indices[i]) return false;
+            for (int i = 0; i < _mesh.Vertices.Count; i++)
+                if (!SamePoint(_mesh.Vertices[i] - _offset, o._mesh.Vertices[i] - o._offset)) return false;
+            return true;
+        }
+
         public override double Distance(Vec3 p)
         {
             var q = p + _offset;

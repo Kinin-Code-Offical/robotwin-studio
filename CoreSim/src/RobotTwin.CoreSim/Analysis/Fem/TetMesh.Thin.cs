@@ -133,7 +133,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 for (int step = 0; step < 7 && joined < 0.98; step++)
                 {
                     double scale = step < 2 ? 1 : Math.Pow(1.3, step - 1), leaning = step == 0 ? 1 : scale * CellsPerLeaningWall / CellsPerWall;
-                    double[] x = Across(xs, walls, 0, scale, leaning), y = Across(ys, walls, 1, scale, leaning), z = Across(zs, walls, 2, scale, leaning);
+                    double[] x = Across(xs, walls, 0, scale, leaning, maxCells), y = Across(ys, walls, 1, scale, leaning, maxCells), z = Across(zs, walls, 2, scale, leaning, maxCells);
                     if (Same(x, xs) && Same(y, ys) && Same(z, zs)) break;
                     if ((long)(x.Length - 1) * (y.Length - 1) * (z.Length - 1) > maxCells) continue;
                     var now = KeepInside(solid, x, y, z);
@@ -176,7 +176,12 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             return n;
         }
 
-        private static double[] Across(double[] lines, List<Wall> walls, int axis, double scale, double leaning)
+        /// <summary>
+        /// The grid's lines along an axis with the walls on it cut. [koni-ag] Past <paramref name="most"/> cells it stops, as no grid that
+        /// fine is taken: round the rim of a hollow cone each pass found thinner slivers to cut, and the lines ran to the end of
+        /// the memory.
+        /// </summary>
+        private static double[] Across(double[] lines, List<Wall> walls, int axis, double scale, double leaning, int most)
         {
             double close = 1e-4 * (lines[lines.Length - 1] - lines[0]) / (lines.Length - 1);
             var faces = new List<double>();
@@ -195,9 +200,10 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 double a = lines[i], b = lines[i + 1], s = double.PositiveInfinity;
                 foreach (var w in walls)
                     if (w.Axis == axis && a < w.To - close && b > w.From + close) s = Math.Min(s, w.Size * (w.Leans ? leaning : scale));
-                int n = double.IsInfinity(s) ? 1 : Math.Max(1, (int)Math.Ceiling((b - a) / s - 1e-6));
+                int n = double.IsInfinity(s) ? 1 : (int)Math.Max(1, Math.Min(most + 1.0, Math.Ceiling((b - a) / s - 1e-6)));
                 for (int p = 1; p < n; p++) l.Add(a + (b - a) * p / n);
                 l.Add(b);
+                if (l.Count > most + 1) break;
             }
 
             return l.ToArray();
@@ -277,6 +283,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                         var n = solid.Gradient(At(near + step), step / 2);
                         if (n.Dot(solid.Gradient(At(far - step), step / 2)) > -0.94) return;
                         double Part(int i) => Math.Abs(i == 0 ? n.X : i == 1 ? n.Y : n.Z);
+                        if (Part(axis) < 0.6) return;   // [koni-ag] the faces nearest its two ends are not the ones it goes through (a corner's): no wall, and none to cut to nothing
                         // along the wall its cells climb with it: one that climbs more than the wall is thick meets the next only
                         // at an edge, so a leaning wall is cut along every axis it leans to, t/|n| of its thickness each
                         double wall = thick * Part(axis);

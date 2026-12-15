@@ -41,33 +41,83 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
     }
 
     /// <summary>
+    /// [hf-render] The meshes and factored stiffnesses a run's equal parts share (four wheels, ten cones): made for the first of
+    /// them, kept until the last is solved.
+    /// </summary>
+    public sealed class StressModels
+    {
+        private readonly Dictionary<PartGeometry, PartGeometry> _first = new Dictionary<PartGeometry, PartGeometry>();
+        private readonly Dictionary<PartGeometry, int> _left = new Dictionary<PartGeometry, int>();
+        private readonly Dictionary<PartGeometry, (TetMesh Mesh, ElasticModel Model)> _made = new Dictionary<PartGeometry, (TetMesh, ElasticModel)>();
+
+        public StressModels(IEnumerable<PartGeometry> parts)
+        {
+            var kinds = new List<PartGeometry>();
+            foreach (var p in parts)
+            {
+                if (p.IsStatic) continue;   // held where it stands, each its own way
+                var first = kinds.Find(k => k.Shape == p.Shape && k.MaterialName == p.MaterialName && k.Solid.SameAs(p.Solid));
+                if (first == null) kinds.Add(first = p);
+                _first[p] = first;
+                _left[first] = (_left.TryGetValue(first, out int n) ? n : 0) + 1;
+            }
+        }
+
+        internal (TetMesh Mesh, ElasticModel Model)? Of(PartGeometry part) =>
+            _first.TryGetValue(part, out var first) && _made.TryGetValue(first, out var made) ? made : ((TetMesh, ElasticModel)?)null;
+
+        internal void Keep(PartGeometry part, TetMesh mesh, ElasticModel model)
+        {
+            if (_first.TryGetValue(part, out var first) && _left[first] > 1) _made[first] = (mesh, model);
+        }
+
+        /// <summary>The part is solved: what the last of its kind used is let go.</summary>
+        internal void Done(PartGeometry part)
+        {
+            if (_first.TryGetValue(part, out var first) && --_left[first] <= 0) _made.Remove(first);
+        }
+    }
+
+    /// <summary>
     /// [analysis] Linear static stress of one part at chosen instants of the recorded run: tetrahedral
     /// FEM (or a beam model for slender links) loaded with the recorded contact forces, joint
     /// reactions, gravity and inertia (inertia relief), material from the part.
     /// </summary>
     public static class StressJob
     {
-        /// <summary>Indices of the instants to solve: half evenly spaced, half at the largest load peaks.</summary>
+        /// <summary>
+        /// Indices of the instants to solve: half at the largest load peaks, apart from one another, and half evenly spaced.
+        /// [hf-render] The peaks first: chosen after the even ones, a peak next to one of them was left out, and a motor's hardest
+        /// moment (a start's twist, two samples in) stood unsolved, its stress read at 2 % of what it was.
+        /// </summary>
         public static List<int> ChooseInstants(IReadOnlyList<LoadSample> loads, int count)
         {
             int m = loads.Count;
             var set = new SortedSet<int>();
             if (m == 0) return new List<int>();
             count = Math.Max(1, Math.Min(count, m));
-            int even = Math.Max(1, (count + 1) / 2);
-            for (int k = 0; k < even; k++) set.Add(even == 1 ? m - 1 : (int)Math.Round(k * (m - 1.0) / (even - 1)));
-            int sep = Math.Max(1, m / (2 * count));
-            foreach (int i in Enumerable.Range(0, m).OrderByDescending(i => loads[i].Magnitude).ThenBy(i => i))
+            var size = new double[m];
+            for (int i = 0; i < m; i++) size[i] = loads[i].Magnitude;
+            var hardest = Enumerable.Range(0, m).OrderByDescending(i => size[i]).ThenBy(i => i).ToArray();
+            void Peaks(int until, int apart)
             {
-                if (set.Count >= count) break;
-                if (set.Any(j => Math.Abs(j - i) < sep)) continue;
-                set.Add(i);
+                foreach (int i in hardest)
+                {
+                    if (set.Count >= until) break;
+                    if (!set.Any(j => Math.Abs(j - i) < apart)) set.Add(i);
+                }
             }
 
+            int sep = Math.Max(1, m / (2 * count));
+            Peaks(Math.Max(1, count / 2), sep);
+            int even = count - set.Count;
+            for (int k = 0; k < even; k++) set.Add(even == 1 ? m - 1 : (int)Math.Round(k * (m - 1.0) / (even - 1)));
+            Peaks(count, sep);   // an even one that is a peak too leaves room for one more
+            Peaks(count, 1);
             return set.ToList();
         }
 
-        public static StressResult Run(PartGeometry part, AnalysisSettings s, IReadOnlyList<LoadSample> loads, CancellationToken cancel, Action<double>? progress = null)
+        public static StressResult Run(PartGeometry part, AnalysisSettings s, IReadOnlyList<LoadSample> loads, CancellationToken cancel, Action<double>? progress = null, StressModels? models = null)
         {
             var mat = StructuralMaterial.For(part.MaterialName);
             var result = new StressResult { ObjectId = part.ObjectId, Name = part.Name, Material = mat.Name, Yield = mat.Yield, BodyOffset = part.BodyOffset, BodyTurn = part.BodyTurn };
@@ -83,7 +133,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             bool slender = dims[1] > 0 && dims[0] / dims[1] >= 6 && (part.Shape == "box" || part.Shape == "cylinder");
             bool beam = s.StressMethod == "beam" ? part.Shape == "box" || part.Shape == "cylinder" : s.StressMethod == "auto" && slender;
             if (beam) return RunBeam(part, mat, s, result, loads, instants, cancel, progress);
-            return RunTet(part, mat, s, result, loads, instants, cancel, progress);
+            return RunTet(part, mat, s, result, loads, instants, cancel, progress, models);
         }
 
         private static FemLoadCase CaseOf(LoadSample ls, bool relief, bool joints = false)
@@ -114,6 +164,9 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             return lc;
         }
 
+        /// <summary>[hf-render] How near two instants' nodal loads are (a share of their sum) for one solution to serve both.</summary>
+        private const double SameLoads = 1e-3;
+
         /// <summary>[r-simulasyon] How many instants a block has (the same on any number of cores).</summary>
         private const int InstantBlock = 4;
 
@@ -138,12 +191,13 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
         }
 
         private static StressResult RunTet(PartGeometry part, StructuralMaterial mat, AnalysisSettings s, StressResult result, IReadOnlyList<LoadSample> loads, List<int> instants,
-            CancellationToken cancel, Action<double>? progress)
+            CancellationToken cancel, Action<double>? progress, StressModels? models)
         {
             var size = part.Solid.Bounds.Size;
             double vol = Math.Max(1e-12, size.X * size.Y * size.Z);
             double h = s.StressElementSize > 0 ? s.StressElementSize : Math.Pow(vol / Math.Max(50, s.StressTargetCells), 1.0 / 3);
-            var mesh = TetMesh.FromSolid(part.Solid, h, 2);
+            var made = models?.Of(part);
+            var mesh = made?.Mesh ?? TetMesh.FromSolid(part.Solid, h, 2);
             if (mesh.Elements.Count == 0)
             {
                 result.Notes.Add("Ağ oluşturulamadı (parça eleman boyutundan küçük).");
@@ -176,7 +230,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             // Relative CG residual by accuracy: thin parts are ill-conditioned, and 1e-6 already gives
             // stresses within a fraction of a percent of the 1e-8 reference.
             double tol = s.Accuracy switch { AccuracyPreset.Reference => 1e-8, AccuracyPreset.Fine => 1e-7, _ => 1e-6 };
-            var model = new ElasticModel(mesh, mat.Clone()) { Tolerance = tol };
+            var model = made?.Model.Beside() ?? new ElasticModel(mesh, mat.Clone()) { Tolerance = tol };
             double baseYield = mat.Yield;
             bool relief = true;
             if (part.IsStatic)
@@ -189,39 +243,28 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             }
 
             if (relief) result.Notes.Add("Serbest parça: atalet dengesi (inertia relief) ile çözüldü — yükleri dengeleyen rijit ivme gövde kuvveti olarak uygulandı.");
-            model.Assemble(cancel);
+            if (made == null) model.Assemble(cancel);
             // [r-simulasyon] the instants in blocks of a fixed size shared by the cores: a block starts its solver from zero and
             // each instant in it from the one before, so the frames are the same bit for bit on one core or many
-            ElasticModel NewModel()
-            {
-                var m = new ElasticModel(mesh, mat.Clone()) { Tolerance = tol };
-                if (part.IsStatic)
-                {
-                    double low = mesh.Nodes.Min(n => (part.Position + part.Orientation.Rotate(n)).Z);
-                    m.FixNodes(n => (part.Position + part.Orientation.Rotate(n)).Z < low + 0.5 * mesh.ElementSize);
-                }
-
-                m.Assemble(cancel);
-                m.PrepareDirect(relief, cancel);
-                return m;
-            }
-
-            model.PrepareDirect(relief, cancel);   // every instant solved directly: the frames do not hang on the order
+            model.PrepareDirect(relief, cancel, s.Cores);   // every instant solved directly: the frames do not hang on the order
+            if (made == null) models?.Keep(part, mesh, model.Beside());
+            var like = Repeated(model);
+            var solved = Enumerable.Range(0, instants.Count).Where(k => like[k] == k).ToArray();
             var frames = new StressFrame[instants.Count];
             var spare = new System.Collections.Concurrent.ConcurrentBag<ElasticModel> { model };
-            int done = 0, blocks = (instants.Count + InstantBlock - 1) / InstantBlock;
+            int done = 0, blocks = (solved.Length + InstantBlock - 1) / InstantBlock;
             var gate = new object();
             Shared(blocks, s, cancel, block =>
             {
-                var own = spare.TryTake(out var m) ? m : NewModel();
+                var own = spare.TryTake(out var m) ? m : model.Beside();   // [hf-render] factored once, shared
                 try
                 {
                     own.ColdStart();
-                    for (int k = block * InstantBlock; k < Math.Min(instants.Count, (block + 1) * InstantBlock); k++)
+                    for (int q = block * InstantBlock; q < Math.Min(solved.Length, (block + 1) * InstantBlock); q++)
                     {
-                        frames[k] = SolveInstant(own, k);
+                        frames[solved[q]] = SolveInstant(own, solved[q]);
                         int n = System.Threading.Interlocked.Increment(ref done);
-                        lock (gate) progress?.Invoke((double)n / instants.Count);
+                        lock (gate) progress?.Invoke((double)n / solved.Length);
                     }
                 }
                 finally
@@ -229,17 +272,59 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                     spare.Add(own);
                 }
             });
+            for (int k = 0; k < frames.Length; k++)
+                if (like[k] != k) frames[k] = frames[like[k]].At(loads[instants[k]].Time);
             result.Frames.AddRange(frames);
+
+            // [hf-render] Each instant's earlier one with the same loads on the mesh, to a thousandth of their sum (itself: none). What
+            // stands still, or is carried along evenly, is solved once: the stress is linear in the loads.
+            int[] Repeated(ElasticModel em)
+            {
+                var of = new int[instants.Count];
+                var kept = new List<(int K, double[] F, double Sum, double Yield)>();
+                for (int k = 0; k < instants.Count; k++)
+                {
+                    cancel.ThrowIfCancellationRequested();
+                    var ls = loads[instants[k]];
+                    At(em, ls);
+                    var f = em.LoadVector(CaseOf(ls, relief, joints: true), out _, out _);
+                    double sum = 0;
+                    foreach (double x in f) sum += Math.Abs(x);
+                    of[k] = k;
+                    foreach (var (j, g, gs, yield) in kept)
+                    {
+                        double most = SameLoads * Math.Min(sum, gs), off = Math.Abs(sum - gs);
+                        if (off > most || Math.Abs(yield - em.Material.Yield) > SameLoads * yield) continue;
+                        off = 0;
+                        for (int i = 0; i < f.Length && off <= most; i++) off += Math.Abs(f[i] - g[i]);
+                        if (off > most) continue;
+                        of[k] = j;
+                        break;
+                    }
+
+                    if (of[k] != k) continue;
+                    if (kept.Count == 16) kept.RemoveAt(0);
+                    kept.Add((k, f, sum, em.Material.Yield));
+                }
+
+                return of;
+            }
+
+            // [thermal] strength at this instant's temperature, and the free thermal strain
+            // (stress only where the part is held; scaled with the softened modulus).
+            double At(ElasticModel em, LoadSample ls)
+            {
+                double temp = part.TemperatureAt?.Invoke(ls.Time) ?? part.ReferenceTemperature;
+                em.Material.Yield = baseYield * mat.YieldFactor(temp);
+                em.ThermalStrain = mat.Alpha * (temp - part.ReferenceTemperature) * mat.ModulusFactor(temp);
+                return temp;
+            }
 
             StressFrame SolveInstant(ElasticModel em, int k)
             {
                 cancel.ThrowIfCancellationRequested();
                 var ls = loads[instants[k]];
-                // [thermal] strength at this instant's temperature, and the free thermal strain
-                // (stress only where the part is held; scaled with the softened modulus).
-                double temp = part.TemperatureAt?.Invoke(ls.Time) ?? part.ReferenceTemperature;
-                em.Material.Yield = baseYield * mat.YieldFactor(temp);
-                em.ThermalStrain = mat.Alpha * (temp - part.ReferenceTemperature) * mat.ModulusFactor(temp);
+                double temp = At(em, ls);
                 var sol = em.Solve(CaseOf(ls, relief, joints: true), cancel);
                 var frame = new StressFrame
                 {

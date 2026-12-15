@@ -23,6 +23,13 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
         /// <summary>[ag-cerceve] The solid turned so that its flat faces lie square to the axes, and that turn; null when it lies so already, or has no way of its own.</summary>
         public virtual (Solid Solid, Mat3 Turn)? Aligned() => null;
 
+        /// <summary>[hf-render] Whether another solid is this one, to a tenth of a micrometre; false also where it cannot tell.</summary>
+        public virtual bool SameAs(Solid other) => false;
+
+        private protected const double SameWithin = 1e-7;
+
+        private protected static bool SamePoint(Vec3 a, Vec3 b) => Math.Abs(a.X - b.X) < SameWithin && Math.Abs(a.Y - b.Y) < SameWithin && Math.Abs(a.Z - b.Z) < SameWithin;
+
         /// <summary>Outward normal by central differences of the distance.</summary>
         public virtual Vec3 Gradient(Vec3 p, double h)
         {
@@ -95,6 +102,7 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
         }
 
         public Vec3 HalfExtents => _h;
+        public override bool SameAs(Solid other) => other is BoxSolid o && SamePoint(_c, o._c) && SamePoint(_h, o._h);
         public override Aabb Bounds => new Aabb(_c - _h, _c + _h);
 
         public override IReadOnlyList<(int Axis, double At, double Area)> Flats
@@ -130,6 +138,7 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
 
         public override Aabb Bounds => new Aabb(_c - new Vec3(_r, _r, _r), _c + new Vec3(_r, _r, _r));
         public override double Distance(Vec3 p) => (p - _c).Length - _r;
+        public override bool SameAs(Solid other) => other is SphereSolid o && SamePoint(_c, o._c) && Math.Abs(_r - o._r) < SameWithin;
 
         public override Vec3 Gradient(Vec3 p, double h)
         {
@@ -152,6 +161,7 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
         }
 
         public override Aabb Bounds => new Aabb(_c - new Vec3(_r, _r, _hh), _c + new Vec3(_r, _r, _hh));
+        public override bool SameAs(Solid other) => other is CylinderSolid o && SamePoint(_c, o._c) && Math.Abs(_r - o._r) < SameWithin && Math.Abs(_hh - o._hh) < SameWithin;
 
         public override IReadOnlyList<(int Axis, double At, double Area)> Flats => new[] { (2, _c.Z - _hh, Math.PI * _r * _r), (2, _c.Z + _hh, Math.PI * _r * _r) };
 
@@ -273,6 +283,15 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
         }
 
         public override Aabb Bounds => _bounds;
+
+        public override bool SameAs(Solid other)
+        {
+            if (!(other is HullSolid o) || o._planes.Length != _planes.Length || !SamePoint(_bounds.Min, o._bounds.Min) || !SamePoint(_bounds.Max, o._bounds.Max)) return false;
+            var corner = _bounds.Max;
+            for (int i = 0; i < _planes.Length; i++)
+                if ((_planes[i].Normal - o._planes[i].Normal).Length > 1e-6 || Math.Abs(_planes[i].Distance(corner) - o._planes[i].Distance(corner)) > SameWithin) return false;
+            return true;
+        }
 
         public override double Distance(Vec3 p)
         {

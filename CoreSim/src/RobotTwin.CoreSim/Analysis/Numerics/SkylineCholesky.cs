@@ -19,6 +19,11 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
         /// <summary>The largest envelope factored (entries): 40 million doubles, 320 MB.</summary>
         public const long MaxEntries = 40_000_000;
 
+        /// <summary>[hf-render] The rows factored together on the cores, and the multiply–adds from which the cores share them.</summary>
+        private const int Panel = 32;
+
+        private const double SharedFrom = 2e8;
+
         private readonly int[] _order;     // the new position's original unknown
         private readonly int[] _first;     // each new row's first column in its envelope
         private readonly long[] _start;    // where each row's envelope begins in _l (its first column's entry)
@@ -38,6 +43,9 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
             _work2 = new double[_n];
         }
 
+        /// <summary>[hf-render] The same factor for another thread: what is stored is shared, a solve's own room is not.</summary>
+        public SkylineCholesky Beside() => new SkylineCholesky(_size, _order, _first, _start, _l);
+
         /// <summary>The unknowns factored (the free ones).</summary>
         public int Count => _n;
 
@@ -46,15 +54,15 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
 
         /// <summary>
         /// Factors <paramref name="a"/> over its unknowns not in <paramref name="fixedDof"/>; null when its envelope is over
-        /// <see cref="MaxEntries"/> or it is not positive definite.
+        /// <see cref="MaxEntries"/> or it is not positive definite. <paramref name="cores"/>: how many share it (0 = all).
         /// </summary>
-        public static SkylineCholesky? TryFactor(SparseMatrix a, bool[]? fixedDof = null, CancellationToken cancel = default)
+        public static SkylineCholesky? TryFactor(SparseMatrix a, bool[]? fixedDof = null, CancellationToken cancel = default, int cores = 0)
         {
             if (Plan(a, fixedDof) is not { } plan) return null;
             var (order, first, start, position) = plan;
             int n = order.Count;
             if (start[n] > MaxEntries) return null;
-            return Factor(a, order, first, start, position, cancel);
+            return Factor(a, order, first, start, position, cancel, cores);
         }
 
         /// <summary>
@@ -132,7 +140,7 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
             return (order, first, start, position);
         }
 
-        private static SkylineCholesky? Factor(SparseMatrix a, List<int> order, int[] first, long[] start, int[] position, CancellationToken cancel)
+        private static SkylineCholesky? Factor(SparseMatrix a, List<int> order, int[] first, long[] start, int[] position, CancellationToken cancel, int cores)
         {
             int n = order.Count, size = a.Size;
             var l = new double[start[n]];
@@ -148,12 +156,11 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
             }
 
             // L Lᵀ row by row: l_ij = (a_ij − Σ_k l_ik l_jk) / l_jj over the two rows' common envelope, then the diagonal
-            for (int i = 0; i < n; i++)
+            void Row(int i, int begin, int end)
             {
-                if ((i & 255) == 0) cancel.ThrowIfCancellationRequested();
                 long si = start[i];
                 int fi = first[i];
-                for (int j = fi; j < i; j++)
+                for (int j = begin; j < end; j++)
                 {
                     long sj = start[j];
                     int fj = first[j];
@@ -161,10 +168,28 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
                     double s = l[si + (j - fi)] - Dot(l, si + (from - fi), l, sj + (from - fj), j - from);
                     l[si + (j - fi)] = s / l[sj + (j - fj)];
                 }
+            }
 
-                double d = l[si + (i - fi)] - Dot(l, si, l, si, i - fi);
-                if (!(d > 0) || !double.IsFinite(d)) return null;
-                l[si + (i - fi)] = Math.Sqrt(d);
+            // [hf-render] a panel of rows at a time: what its rows take from the finished ones before it is each row's own work, shared by
+            // the cores; what they take from one another comes after, in order. The sums are the same ones, so is every bit.
+            double work = 0;
+            for (int i = 0; i < n; i++) work += 0.5 * (i - first[i]) * (double)(i - first[i]);
+            bool shared = work > SharedFrom && cores != 1;
+            var on = new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = cores > 0 ? cores : Environment.ProcessorCount };
+            for (int p = 0; p < n; p += Panel)
+            {
+                cancel.ThrowIfCancellationRequested();
+                int end = Math.Min(n, p + Panel), from = p;
+                if (shared) System.Threading.Tasks.Parallel.For(p, end, on, i => Row(i, first[i], Math.Min(from, i)));
+                for (int i = p; i < end; i++)
+                {
+                    int fi = first[i];
+                    Row(i, shared ? Math.Max(fi, p) : fi, i);
+                    long si = start[i];
+                    double d = l[si + (i - fi)] - Dot(l, si, l, si, i - fi);
+                    if (!(d > 0) || !double.IsFinite(d)) return null;
+                    l[si + (i - fi)] = Math.Sqrt(d);
+                }
             }
 
             return new SkylineCholesky(size, order.ToArray(), first, start, l);
@@ -189,6 +214,22 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
             return sum;
         }
 
+        /// <summary>a[ia + k] −= b[ib + k]·by over <paramref name="count"/> entries, vectorised.</summary>
+        private static void Take(double[] a, int ia, double[] b, long ib, int count, double by)
+        {
+            if (count <= 0) return;
+            var sa = new Span<double>(a, ia, count);
+            var sb = new Span<double>(b, (int)ib, count);
+            int w = Vector<double>.Count, k = 0;
+            if (Vector.IsHardwareAccelerated)
+            {
+                var v = new Vector<double>(by);
+                for (; k + w <= count; k += w) (new Vector<double>(sa.Slice(k, w)) - new Vector<double>(sb.Slice(k, w)) * v).CopyTo(a, ia + k);
+            }
+
+            for (; k < count; k++) sa[k] -= sb[k] * by;
+        }
+
         /// <summary>x = A⁻¹·b over the free unknowns (held ones set to zero).</summary>
         public void Solve(double[] b, double[] x)
         {
@@ -211,7 +252,7 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
                 int fi = _first[i];
                 double xi = z[i] / _l[si + (i - fi)];
                 z[i] = xi;
-                for (int k = fi; k < i; k++) z[k] -= _l[si + (k - fi)] * xi;
+                Take(z, fi, _l, si, i - fi, xi);
             }
 
             Array.Clear(x, 0, Math.Min(x.Length, _size));

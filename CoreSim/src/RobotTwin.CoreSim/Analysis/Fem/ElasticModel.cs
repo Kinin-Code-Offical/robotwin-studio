@@ -166,7 +166,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         }
 
         public TetMesh Mesh { get; }
-        public StructuralMaterial Material { get; }
+        public StructuralMaterial Material { get; private set; }
         public SparseMatrix? Stiffness { get; private set; }
 
         /// <summary>Fixed displacement components (3 per node).</summary>
@@ -801,14 +801,14 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// so every solve after is direct — the same answer whatever was solved before it. False when it does not factor (then
         /// the solves go by conjugate gradients, from where the last one ended).
         /// </summary>
-        public bool PrepareDirect(bool inertiaRelief, CancellationToken cancel = default)
+        public bool PrepareDirect(bool inertiaRelief, CancellationToken cancel = default, int cores = 0)
         {
             if (Stiffness == null) Assemble(cancel);
             var k = Stiffness!;
             var fixedDof = inertiaRelief && !HasUserSupports ? ThreeTwoOne() : Fixed;
             if (!(ReferenceEquals(_factorOf, k) && Same(_factorFixed, fixedDof)))
             {
-                _factor = SkylineCholesky.TryFactor(k, fixedDof, cancel);
+                _factor = SkylineCholesky.TryFactor(k, fixedDof, cancel, cores);
                 _factorOf = k;
                 _factorFixed = (bool[])fixedDof.Clone();
                 _seenOf = k;
@@ -816,6 +816,22 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             }
 
             return _factor != null;
+        }
+
+        /// <summary>
+        /// [hf-render] This assembled and factored model for another thread: the mesh, the stiffness, its factor and what is held
+        /// are shared (none of them changes any more), the material's state, the thermal strain and the last solution are its own.
+        /// Each of a render's threads used to assemble and factor the same part again.
+        /// </summary>
+        public ElasticModel Beside()
+        {
+            var m = (ElasticModel)MemberwiseClone();
+            m.Material = Material.Clone();
+            m._lastU = null;
+            m._factor = _factor?.Beside();
+            m._grid = null;
+            m._gridOf = null;
+            return m;
         }
 
         public FemSolution Solve(FemLoadCase lc, CancellationToken cancel = default)

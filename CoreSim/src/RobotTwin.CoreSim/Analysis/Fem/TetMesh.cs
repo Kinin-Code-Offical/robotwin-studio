@@ -97,7 +97,11 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             for (int t = 0; t < 3 && mesh.Deepest > DeepestHollow * mesh.ElementSize && mesh.Elements.Count < 60000; t++)
             {
                 var finer = Lay(solid, cell *= 0.8, order, maxCells, null, null, null, null);
+                // [koni-ag] deeper than a whole cell and no better on finer ones: not a hollow between the cells but a model whose shells
+                // run through each other; finer ones yet cost and change nothing
+                bool hopeless = mesh.Deepest > mesh.ElementSize && finer.Deepest > 0.95 * mesh.Deepest;
                 if (finer.Deepest < mesh.Deepest) mesh = finer;
+                if (hopeless) break;
             }
 
             return mesh;
