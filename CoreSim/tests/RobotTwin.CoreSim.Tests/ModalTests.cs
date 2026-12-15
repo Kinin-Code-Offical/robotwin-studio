@@ -134,5 +134,23 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(modes.Frequencies[0], 0.97 * f1, 1.02 * f1);
             Assert.InRange(modes.Frequencies[1], 0.97 * f1, 1.02 * f1);
         }
+
+        /// <summary>
+        /// [kip-saglam] Many modes of a free part: its motions as a whole grew a million times faster than the rest each round, the
+        /// vectors became one another and every frequency came out as 0 Hz.
+        /// </summary>
+        [Fact]
+        public void AFreeBarsThirtyModesAreFoundUpToItsRingingAlong()
+        {
+            var model = Bar(12);
+            var modes = model.NaturalFrequencies(30, free: true);
+            double f1 = Beam(model.Material, 4.730040745), along = Math.Sqrt(model.Material.E / model.Material.Density) / (2 * 0.2);
+            _out.WriteLine($"{string.Join(", ", modes.Frequencies.Select(f => f.ToString("0")))} Hz (bending {f1:0}, along {along:0}); {modes.Iterations} rounds");
+            Assert.True(modes.Converged);
+            Assert.Equal(30, modes.Frequencies.Count);
+            Assert.InRange(modes.Frequencies[0], 0.97 * f1, 1.02 * f1);
+            Assert.InRange(modes.Frequencies.Min(f => Math.Abs(f - along)) / along, 0, 0.01);
+            Assert.True(modes.Frequencies.Zip(modes.Frequencies.Skip(1), (a, b) => a <= b * 1.000001).All(x => x), "lowest first");
+        }
     }
 }

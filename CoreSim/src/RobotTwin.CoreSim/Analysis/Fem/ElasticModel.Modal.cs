@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using RobotTwin.CoreSim.Analysis.Numerics;
+using RobotTwin.CoreSim.Mechanics;
 
 namespace RobotTwin.CoreSim.Analysis.Fem
 {
@@ -101,8 +102,12 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// <summary>
         /// [modal] The <paramref name="count"/> lowest natural frequencies with the nodes in <paramref name="fixedDof"/> held
         /// (none held, or <paramref name="free"/>: the part flies free and its rigid-body modes are left out).
+        /// [kip-saglam] Subspace iteration on K + αM with the free part's six rigid motions known and taken out of every vector, and the
+        /// vectors made M-orthonormal each round. Left in, the rigid motions grew a million times faster than the rest, the vectors
+        /// became one another and the solver gave up in its first round: thirty modes of a plate, or twelve on a fine mesh, came
+        /// out as 0 Hz.
         /// </summary>
-        public ModalResult NaturalFrequencies(int count, bool[]? fixedDof = null, bool free = false, CancellationToken cancel = default, Action<double>? progress = null)
+        public ModalResult NaturalFrequencies(int count, bool[]? fixedDof = null, bool free = false, CancellationToken cancel = default, Action<double>? progress = null, double settle = 1e-7)
         {
             if (Stiffness == null) Assemble(cancel);
             var k = Stiffness!;
@@ -110,13 +115,14 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             int n = DofCount;
             fixedDof ??= new bool[n];
             free = free || !fixedDof.Any(f => f);
-            int rigid = free ? 6 : 0;
-            int q = Math.Min(n - fixedDof.Count(f => f), count + rigid + Math.Max(4, count));
             var result = new ModalResult();
-            if (q <= rigid) return result;
+            var rigid = free ? RigidMotions(mass) : new List<(double[] V, double[] Mv)>();
+            int held = fixedDof.Count(f => f), q = Math.Min(n - held - rigid.Count, count + Math.Max(6, Math.Min(count, 12)));
+            if (q <= 0) return result;
+            result.RigidModes = rigid.Count;
 
             // The shift keeps K + αM positive definite for a free part (and well conditioned for a barely held one): about
-            // (2π·10 Hz)², far under any stiff part's first mode, so it costs nothing in accuracy (Rayleigh–Ritz uses K and M).
+            // (2π·10 Hz)², far under any stiff part's first mode, so it costs nothing in accuracy (Rayleigh–Ritz uses K alone).
             double kd = 0, md = 0;
             for (int i = 0; i < n; i++)
             {
@@ -129,96 +135,133 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             var a = SparseMatrix.FromNodeGraph(Mesh.Nodes.Count, Mesh.Elements, 3);
             for (int i = 0; i < a.Values.Length; i++) a.Values[i] = k.Values[i] + alpha * mass.Values[i];
 
-            // Start vectors: a smooth field per direction and node position mixes, then pseudo-random ones.
             var rng = new Random(7);
-            var x = new double[q][];
-            var z = new double[q][];
-            for (int j = 0; j < q; j++)
+            double[] Fresh()
             {
-                x[j] = new double[n];
-                z[j] = new double[n];
-                for (int node = 0; node < Mesh.Nodes.Count; node++)
-                {
-                    var p = Mesh.Nodes[node];
-                    for (int c = 0; c < 3; c++)
-                    {
-                        int dof = 3 * node + c;
-                        if (fixedDof[dof]) continue;
-                        x[j][dof] = j < 3 ? (c == j ? 1 : 0) : j < 6 ? (c == j - 3 ? p.X + p.Y + p.Z : 0) : rng.NextDouble() - 0.5;
-                    }
-                }
+                var v = new double[n];
+                for (int i = 0; i < n; i++)
+                    if (!fixedDof[i]) v[i] = rng.NextDouble() - 0.5;
+                return v;
             }
 
-            // [f-render-hiz-2] K + αM factored once (it is the same every round): each solve is two triangular sweeps
+            static double Dot(double[] u, double[] v)
+            {
+                double s = 0;
+                for (int i = 0; i < u.Length; i++) s += u[i] * v[i];
+                return s;
+            }
+
+            static void Less(double[] v, double c, double[] u)
+            {
+                for (int i = 0; i < v.Length; i++) v[i] -= c * u[i];
+            }
+
+            // M-orthonormal, each against the rigid motions and those before it, twice; one that is them already starts afresh
+            var mx = new double[q][];
+            void Straighten(double[][] v)
+            {
+                for (int j = 0; j < q; j++)
+                    for (int tries = 0; ; tries++)
+                    {
+                        mx[j] ??= new double[n];
+                        mass.Multiply(v[j], mx[j]);
+                        double was = Dot(v[j], mx[j]), now = was;
+                        for (int pass = 0; pass < 2; pass++)
+                        {
+                            foreach (var (r, mr) in rigid) Less(v[j], Dot(v[j], mr), r);
+                            for (int b = 0; b < j; b++) Less(v[j], Dot(v[j], mx[b]), v[b]);
+                        }
+
+                        mass.Multiply(v[j], mx[j]);
+                        now = Dot(v[j], mx[j]);
+                        if (!(now > 1e-20 * was) && tries < 3)
+                        {
+                            v[j] = Fresh();
+                            continue;
+                        }
+
+                        double scale = 1 / Math.Sqrt(Math.Max(now, 1e-300));
+                        for (int i = 0; i < n; i++)
+                        {
+                            v[j][i] *= scale;
+                            mx[j][i] *= scale;
+                        }
+
+                        break;
+                    }
+            }
+
+            var x = new double[q][];
+            for (int j = 0; j < q; j++) x[j] = Fresh();
+            Straighten(x);
+
+            // [f-render-hiz-2] K + αM factored once (it is the same every round): each solve is two triangular sweeps, the vectors
+            // shared by the cores; too wide to factor, conjugate gradients under a multigrid
             var factor = Numerics.SkylineCholesky.TryFactor(a, fixedDof, cancel);
-            var y = new double[n];
             var last = new double[q];
-            double[] lambda = new double[q];
-            double[,] phi = new double[q, q];
+            var lambda = new double[q];
+            var phi = new double[q, q];
             for (int it = 1; it <= 60; it++)
             {
                 cancel.ThrowIfCancellationRequested();
-                for (int j = 0; j < q; j++)
+                var z = new double[q][];
+                if (factor != null)
+                    System.Threading.Tasks.Parallel.For(0, q, () => factor.Beside(), (j, _, own) =>
+                    {
+                        z[j] = new double[n];
+                        own.Solve(Held(mx[j]), z[j]);
+                        return own;
+                    }, _ => { });
+                else
+                    for (int j = 0; j < q; j++)
+                    {
+                        z[j] = new double[n];
+                        if (it > 1) Less(z[j], -1 / Math.Max(lambda[j] + alpha, 1e-30), x[j]);
+                        Iterate(a, Held(mx[j]), z[j], fixedDof, Math.Min(Tolerance, 1e-8), cancel);
+                    }
+
+                double[] Held(double[] f)
                 {
-                    mass.Multiply(x[j], y);
+                    if (held == 0) return f;
+                    var y = (double[])f.Clone();
                     for (int i = 0; i < n; i++)
                         if (fixedDof[i]) y[i] = 0;
-                    if (factor != null) factor.Solve(y, z[j]);
-                    else ConjugateGradient.Solve(a, y, z[j], fixedDof, Math.Min(Tolerance, 1e-8), 0, cancel);
+                    return y;
                 }
 
-                // Rayleigh–Ritz: Kr = Zᵀ K Z, Mr = Zᵀ M Z
+                // Rayleigh–Ritz in the straightened vectors: Kr = Zᵀ K Z, their mass matrix one
+                Straighten(z);
                 var kr = new double[q * q];
-                var mr = new double[q * q];
-                var kz = new double[q][];
-                var mz = new double[q][];
-                for (int j = 0; j < q; j++)
+                var one = new double[q * q];
+                for (int c = 0; c < q; c++)
                 {
-                    kz[j] = new double[n];
-                    mz[j] = new double[n];
-                    k.Multiply(z[j], kz[j]);
-                    mass.Multiply(z[j], mz[j]);
+                    var kz = new double[n];
+                    k.Multiply(z[c], kz);
+                    one[c * q + c] = 1;
+                    for (int r = 0; r <= c; r++) kr[r * q + c] = kr[c * q + r] = Dot(z[r], kz);
                 }
 
-                for (int r = 0; r < q; r++)
-                for (int c = r; c < q; c++)
-                {
-                    double sk = 0, sm = 0;
-                    for (int i = 0; i < n; i++)
-                    {
-                        if (fixedDof[i]) continue;
-                        sk += z[r][i] * kz[c][i];
-                        sm += z[r][i] * mz[c][i];
-                    }
-
-                    kr[r * q + c] = kr[c * q + r] = sk;
-                    mr[r * q + c] = mr[c * q + r] = sm;
-                }
-
-                if (!GeneralisedEigen(kr, mr, q, lambda, phi)) break;
+                if (!GeneralisedEigen(kr, one, q, lambda, phi)) break;
                 for (int j = 0; j < q; j++)
                 {
-                    var v = x[j];
-                    Array.Clear(v, 0, n);
+                    var v = new double[n];
+                    var mv = new double[n];
                     for (int c = 0; c < q; c++)
                     {
-                        double f = phi[c, j];
-                        if (f == 0) continue;
-                        var zc = z[c];
-                        for (int i = 0; i < n; i++) v[i] += f * zc[i];
+                        Less(v, -phi[c, j], z[c]);
+                        Less(mv, -phi[c, j], mx[c]);
                     }
+
+                    x[j] = v;
+                    kr[j] = 0;
+                    z[j] = mv;
                 }
 
-                // the Ritz vectors are the next round's start; each solve warm-starts from what it will nearly give, x / (λ + α)
-                for (int j = 0; j < q; j++)
-                {
-                    double scale = 1 / Math.Max(lambda[j] + alpha, 1e-30);
-                    for (int i = 0; i < n; i++) z[j][i] = x[j][i] * scale;
-                }
+                for (int j = 0; j < q; j++) mx[j] = z[j];
                 result.Iterations = it;
                 bool settled = it > 2;
-                for (int j = rigid; j < Math.Min(q, rigid + count); j++)
-                    if (Math.Abs(lambda[j] - last[j]) > 1e-7 * Math.Abs(lambda[j])) settled = false;
+                for (int j = 0; j < Math.Min(q, count); j++)
+                    if (Math.Abs(lambda[j] - last[j]) > settle * Math.Abs(lambda[j])) settled = false;
                 Array.Copy(lambda, last, q);
                 progress?.Invoke(Math.Min(1, it / 20.0));
                 if (settled)
@@ -228,22 +271,54 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 }
             }
 
-            // a free part's rigid modes: at (numerically) zero, well under the first elastic one
-            int skip = 0;
-            if (free)
-            {
-                double top = lambda[Math.Min(q - 1, rigid)];
-                while (skip < Math.Min(rigid, q) && lambda[skip] < 1e-4 * Math.Abs(top)) skip++;
-            }
-
-            result.RigidModes = skip;
-            for (int j = skip; j < Math.Min(q, skip + count); j++)
+            if (result.Iterations == 0) return result;
+            for (int j = 0; j < Math.Min(q, count); j++)
             {
                 result.Frequencies.Add(Math.Sqrt(Math.Max(0, lambda[j])) / (2 * Math.PI));
                 result.Shapes.Add(x[j].Select(v => (float)v).ToArray());
             }
 
             return result;
+        }
+
+        /// <summary>[kip-saglam] A free part's six motions as a whole, M-orthonormal: its shifts and its turns about its centre of mass, with M times each.</summary>
+        private List<(double[] V, double[] Mv)> RigidMotions(SparseMatrix mass)
+        {
+            int n = DofCount;
+            var all = new List<(double[], double[])>();
+            for (int m = 0; m < 6; m++)
+            {
+                var v = new double[n];
+                for (int node = 0; node < Mesh.Nodes.Count; node++)
+                {
+                    var axis = m % 3 == 0 ? Vec3.UnitX : m % 3 == 1 ? Vec3.UnitY : Vec3.UnitZ;
+                    var d = m < 3 ? axis : axis.Cross(Mesh.Nodes[node] - CenterOfMass);
+                    (v[3 * node], v[3 * node + 1], v[3 * node + 2]) = (d.X, d.Y, d.Z);
+                }
+
+                foreach (var (r, mr) in all)
+                {
+                    double c = 0;
+                    for (int i = 0; i < n; i++) c += v[i] * mr[i];
+                    for (int i = 0; i < n; i++) v[i] -= c * r[i];
+                }
+
+                var mv = new double[n];
+                mass.Multiply(v, mv);
+                double size = 0;
+                for (int i = 0; i < n; i++) size += v[i] * mv[i];
+                if (!(size > 0)) continue;
+                double scale = 1 / Math.Sqrt(size);
+                for (int i = 0; i < n; i++)
+                {
+                    v[i] *= scale;
+                    mv[i] *= scale;
+                }
+
+                all.Add((v, mv));
+            }
+
+            return all;
         }
 
         /// <summary>Kr φ = λ Mr φ for small symmetric matrices: Cholesky of Mr, Jacobi on L⁻¹ Kr L⁻ᵀ; λ ascending, φ M-normalised in columns.</summary>
