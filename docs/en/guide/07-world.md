@@ -1255,7 +1255,7 @@ If a board has no firmware, the **Events** tab says "No firmware loaded (the boa
 
 ## Recording and rendering
 
-Real-time running has to keep up with the screen. A **render** recomputes a recording from start to end at the accuracy you choose, independent of the screen, then plays it like a video.
+Real-time running has to keep up with the screen. A **render** recomputes a recording from start to end, independent of the screen, then plays it like a video.
 
 1. Press **● Record** on the toolbar (Ctrl+R). A stopped world starts from the beginning; a running one goes on and the recording starts from that moment. The render then steps from the run's start to that moment unrecorded, with the same inputs (gamepad, serial text, switches).
 2. Press **Stop recording** whenever you like. The render window opens and first shows the live run's own recording: the timeline (the boards' pin edges and interrupts, serial lines, events), the circuit and motion channels and the replay, recorded as the world ran, with no render to wait for. Then it starts computing that span with full physics (stress, flow, heat), which takes the recording's place when done. You can also enter the duration yourself with **Simulation → Render: full physics, stress, flow, heat…** (Ctrl+F5).
@@ -1335,7 +1335,7 @@ Real-time running has to keep up with the screen. A **render** recomputes a reco
 
 **Live inputs are recorded too.** While recording, every input you give is kept with the simulation time it took effect at: controller reports (sticks, triggers, buttons, motion; only when they change), switching a controller on or off, pairing, text sent from the serial monitor, plugging a USB cable in or out, IR key presses, conveyor start / stop, light-curtain tests and launch switches. The render applies them again at the same instants; the **Log** tab says how many were replayed. Dragging objects with the mouse is not recorded yet.
 
-The render computes at the accuracy (step size) you choose. With the same inputs, a chaotic motion (a stalling plane, say) can still drift slightly away from the live run over time.
+**Accuracy** sets the render's step. On **Automatic** (the default) the world is run at a coarse step, then at a finer one, and the two are compared: it stops once every object's path differs by less than 1 % of its way (for one that goes little, 1 % of its size, 0.5 mm at most) and every part's hardest load by less than 5 %. Stress, air and heat are solved once, at the step it stopped at. That step and what is left are written under the result; a difference that does not shrink with the step (parts toppling over one another, say) is marked "does not settle with the step". You can also choose the step yourself: **Fast**, **Standard**, **Precise** or **Reference**. With the same inputs, a chaotic motion (a stalling plane, say) can still drift slightly away from the live run over time.
 
 ## Comparing with the bench
 

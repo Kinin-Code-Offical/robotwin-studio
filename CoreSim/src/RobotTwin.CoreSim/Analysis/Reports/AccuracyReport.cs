@@ -44,6 +44,11 @@ namespace RobotTwin.CoreSim.Analysis.Reports
 
         public string? PositionObject { get; set; }
 
+        /// <summary>[hf-render] The time step was chosen for the world, and whether the result settled with it.</summary>
+        public bool Chosen { get; set; }
+
+        public bool Settled { get; set; } = true;
+
         public AccuracyVerdict Verdict => AccuracyReport.VerdictOf(Share);
     }
 
@@ -64,8 +69,8 @@ namespace RobotTwin.CoreSim.Analysis.Reports
         public static List<AccuracyItem> Of(AnalysisResult r)
         {
             var items = new List<AccuracyItem>();
-            if (r.StepCheck is { } sc && double.IsFinite(sc.WorstRelative))
-                items.Add(new AccuracyItem { Check = AccuracyCheck.TimeStep, Subject = sc.WorstChannel ?? string.Empty, Share = sc.WorstRelative, PositionM = sc.PositionM, PositionObject = sc.PositionObject });
+            if (r.StepCheck is { } sc && double.IsFinite(sc.Share))
+                items.Add(new AccuracyItem { Check = AccuracyCheck.TimeStep, Chosen = sc.Chosen, Settled = sc.Settled, Subject = (sc.Chosen || sc.LoadRelative > sc.WorstRelative ? sc.LoadObject : sc.WorstChannel) ?? string.Empty, Share = sc.Share, PositionM = sc.PositionM, PositionObject = sc.PositionObject });
             if (r.OrderCheck is { } oc && double.IsFinite(oc.WorstRelative))
                 items.Add(new AccuracyItem { Check = AccuracyCheck.StepOrder, Subject = oc.WorstChannel ?? string.Empty, Share = oc.WorstRelative, PositionM = oc.PositionM, PositionObject = oc.PositionObject });
             foreach (var st in r.Stress.Where(x => double.IsFinite(x.MeshChange)))

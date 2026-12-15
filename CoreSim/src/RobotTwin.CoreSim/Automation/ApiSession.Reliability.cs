@@ -59,7 +59,16 @@ namespace RobotTwin.CoreSim.Automation
                     + c.Seconds.ToString("0.##", CultureInfo.InvariantCulture) + " s");
             }
 
-            checks["time_step"] = Comparison(r.StepCheck, "with half the step", "analysis.run {time_step_check: true}");
+            if (r.StepCheck is { Chosen: true } step)
+            {
+                // [hf-render] the step was chosen for the world: judged by what it was chosen by
+                double v = step.Share * 100, ok = AnalysisRun.AutoLoad * 100;
+                checks["time_step"] = Check(step.Settled ? Fine : v < 10 ? Caution : Unreliable, v, "%", ok, 10,
+                    "the step was chosen for this world, " + (step.Step * 1e6).ToString("0.#", CultureInfo.InvariantCulture) + " µs: against " + (step.HalfStep * 1e6).ToString("0.#", CultureInfo.InvariantCulture)
+                    + " µs the hardest load on a part differs by " + Pct(step.LoadRelative * 100) + " (" + (step.LoadObject ?? "none") + ") and positions by up to "
+                    + (step.PositionM * 1000).ToString("0.###", CultureInfo.InvariantCulture) + " mm (" + (step.PositionObject ?? "?") + ")" + (step.Settled ? string.Empty : "; a finer step brings them no nearer"));
+            }
+            else checks["time_step"] = Comparison(r.StepCheck, "with half the step", "analysis.run {time_step_check: true}");
             checks["order"] = Comparison(r.OrderCheck, "with the mechanics solved first", "analysis.run {order_check: true}");
 
             // the energy the ledger could not explain, against all that flowed

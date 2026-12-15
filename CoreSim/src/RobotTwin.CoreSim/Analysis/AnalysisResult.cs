@@ -903,6 +903,9 @@ namespace RobotTwin.CoreSim.Analysis
         /// <summary>Number of tolerance runs behind <see cref="Bands"/>.</summary>
         public int BandRuns { get; set; }
 
+        /// <summary>[hf-render] Each object's size (its body's diameter, m), for judging how far off its path is; not saved.</summary>
+        internal Dictionary<string, double> Sizes { get; } = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+
         /// <summary>[uncertainty] The time-step check (<see cref="AnalysisSettings.TimeStepCheck"/>), or null.</summary>
         public StepCheck? StepCheck { get; set; }
 
@@ -987,6 +990,11 @@ namespace RobotTwin.CoreSim.Analysis
                         ["seconds"] = StepCheck.Seconds,
                         ["step"] = StepCheck.Step,
                         ["half_step"] = StepCheck.HalfStep,
+                        ["chosen"] = StepCheck.Chosen,
+                        ["settled"] = StepCheck.Settled,
+                        ["position_share"] = StepCheck.PositionShare,
+                        ["load_relative"] = StepCheck.LoadRelative,
+                        ["load_object"] = StepCheck.LoadObject,
                         ["position_m"] = StepCheck.PositionM,
                         ["position_object"] = StepCheck.PositionObject,
                         ["worst_relative"] = StepCheck.WorstRelative,
@@ -1242,6 +1250,11 @@ namespace RobotTwin.CoreSim.Analysis
                     Seconds = (double?)sc["seconds"] ?? 0,
                     Step = (double?)sc["step"] ?? 0,
                     HalfStep = (double?)sc["half_step"] ?? 0,
+                    Chosen = (bool?)sc["chosen"] ?? false,
+                    Settled = (bool?)sc["settled"] ?? true,
+                    PositionShare = (double?)sc["position_share"] ?? 0,
+                    LoadRelative = (double?)sc["load_relative"] ?? 0,
+                    LoadObject = (string?)sc["load_object"],
                     PositionM = (double?)sc["position_m"] ?? 0,
                     PositionObject = (string?)sc["position_object"],
                     WorstRelative = (double?)sc["worst_relative"] ?? 0,

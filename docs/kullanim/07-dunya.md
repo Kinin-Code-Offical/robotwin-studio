@@ -1250,7 +1250,7 @@ Kartta yazılım yoksa **Olaylar** sekmesine "Yüklü yazılım yok (kart boşta
 
 ## Kayıt ve render
 
-Gerçek zamanlı çalıştırma ekrana yetişmek zorundadır. **Render** ise bir kaydı ekrandan bağımsız olarak, seçtiğiniz doğrulukta baştan sona yeniden hesaplar ve sonra video gibi oynatır.
+Gerçek zamanlı çalıştırma ekrana yetişmek zorundadır. **Render** ise bir kaydı ekrandan bağımsız olarak baştan sona yeniden hesaplar ve sonra video gibi oynatır.
 
 1. Araç çubuğunda **● Kayıt**'a basın (Ctrl+R). Dünya duruyorsa baştan çalışmaya başlar; çalışıyorsa durmaz, kayıt o andan başlar. Render bu durumda koşunun başından o ana kadarını kaydetmeden, aynı girdilerle (kumanda, seri yazılar, anahtarlar) yeniden geçer.
 2. İstediğiniz an **Kaydı bitir**'e basın. Render penceresi açılır ve önce canlı koşunun kendi kaydını gösterir: zaman çizelgesi (kartların pin kenarları ve kesmeleri, seri satırları, olaylar), devre ve hareket kanalları, oynatma; bunlar dünya çalışırken kaydedilir, render beklenmez. Ardından bu süre tam fizikle (gerilme, akış, ısı) hesaplanmaya başlar ve bitince kaydın yerini alır. **Simülasyon › Render** (Ctrl+F5) ile süreyi kendiniz de girebilirsiniz.
@@ -1330,7 +1330,7 @@ Gerçek zamanlı çalıştırma ekrana yetişmek zorundadır. **Render** ise bir
 
 **Canlı girdiler de kaydedilir.** Kayıt sürerken elle verdiğiniz her girdi, etkili olduğu simülasyon anıyla birlikte saklanır: kumanda raporları (çubuklar, tetikler, tuşlar, hareket; yalnızca değiştiklerinde), kumandayı açıp kapama, eşleştirme, seri monitörden gönderilen metin, USB tak / çıkar, IR tuşları, bant başlat / durdur, ışık perdesi testi ve fırlatma anahtarı. Render bunları aynı anlarda yeniden uygular; **Günlük** sekmesi kaç girdinin oynatıldığını yazar. Nesneleri fareyle sürüklemek henüz kaydedilmez.
 
-Render seçtiğiniz doğrulukla (adım boyu) hesaplar. Girdiler aynı olsa da kaotik bir hareket (ör. tutunma kaybındaki bir uçak) canlı koşudan zamanla biraz ayrışabilir.
+Render'ın adım boyunu **Doğruluk** belirler. **Otomatik**'te (varsayılan) dünya önce kaba, sonra ince adımla yürütülür ve iki sonuç karşılaştırılır: her nesnenin yolundaki fark gittiği yolun %1'inin (az gidenlerde boyunun %1'inin, en çok 0,5 mm'nin), her parçanın en büyük yükündeki fark %5'in altına inince durulur. Gerilme, hava ve ısı bir kez, seçilen adımda çözülür. Seçilen adım ve kalan fark sonucun altında yazar; adım inceldikçe küçülmeyen bir fark (üst üste devrilen parçalar gibi) "adımla yakınsamıyor" diye belirtilir. Adımı kendiniz de seçebilirsiniz: **Hızlı**, **Standart**, **Hassas** ya da **Referans**. Girdiler aynı olsa da kaotik bir hareket (ör. tutunma kaybındaki bir uçak) canlı koşudan zamanla biraz ayrışabilir.
 
 ## Tezgâhla karşılaştırma
 

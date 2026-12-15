@@ -20,7 +20,10 @@ namespace RobotTwin.CoreSim.Analysis
         Fine,
 
         /// <summary>50 µs physics, 32 passes, analog 10 µs, tol 1e-5.</summary>
-        Reference
+        Reference,
+
+        /// <summary>[hf-render] As fine as this world needs: run coarser first, and finer until it changes the result no more (AnalysisRun.Auto.cs).</summary>
+        Auto
     }
 
     /// <summary>What the analysis computes in addition to the recorded time series.</summary>
@@ -192,6 +195,9 @@ namespace RobotTwin.CoreSim.Analysis
 
         public double AeroSmagorinsky { get; set; } = 0.17;
 
+        /// <summary>[hf-render] How finely the air is solved when the step was chosen for the world (the motion may need little, the air no less); null: as <see cref="Accuracy"/>.</summary>
+        internal AccuracyPreset? AirAccuracy { get; set; }
+
         /// <summary>[per-gpu] Where the airflow runs: the GPU, the CPU, or (null) as the app's setting says.</summary>
         public Compute.ComputeDevice? Device { get; set; }
 
@@ -280,6 +286,7 @@ namespace RobotTwin.CoreSim.Analysis
             AccuracyPreset.Fast => "Hızlı (gerçek zaman ayarları)",
             AccuracyPreset.Standard => "Standart (0,5 ms)",
             AccuracyPreset.Fine => "Hassas (0,1 ms)",
+            AccuracyPreset.Auto => "Otomatik",
             _ => "Referans (50 µs)"
         };
 
@@ -287,6 +294,7 @@ namespace RobotTwin.CoreSim.Analysis
         {
             var c = FromJson(ToJson());
             c.Inputs = Inputs;   // [replay] shared, read-only during a run
+            c.AirAccuracy = AirAccuracy;
             return c;
         }
 

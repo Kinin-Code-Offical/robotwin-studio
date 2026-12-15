@@ -76,7 +76,14 @@ namespace RobotTwin.CoreSim.Analysis
         }
 
         public static AnalysisResult Run(WorldDocument world, AnalysisSettings settings, IWorldGeometry? geometry = null,
-            CancellationToken cancel = default, Action<string, double>? progress = null, string? checkpoint = null, AnalysisResult? resume = null)
+            CancellationToken cancel = default, Action<string, double>? progress = null, string? checkpoint = null, AnalysisResult? resume = null) =>
+            settings.Accuracy == AccuracyPreset.Auto && resume == null
+                ? RunAuto(world, settings, geometry, cancel, progress, checkpoint)
+                : RunAt(world, settings, geometry, cancel, progress, checkpoint, resume, null);
+
+        /// <param name="goOn">[hf-render] Asked once the world is recorded: false leaves the analyses after it undone (the step was too coarse).</param>
+        private static AnalysisResult RunAt(WorldDocument world, AnalysisSettings settings, IWorldGeometry? geometry,
+            CancellationToken cancel, Action<string, double>? progress, string? checkpoint, AnalysisResult? resume, Func<AnalysisResult, bool>? goOn)
         {
             var s = settings.Clone();
             // [r-simulasyon] carried on from a checkpoint: its record is this one's, the counters where it stopped
@@ -426,6 +433,15 @@ namespace RobotTwin.CoreSim.Analysis
                 timing.Steps = Seconds(stepTicks);
                 timing.Recording = Seconds(recordTicks);
                 timing.Physics = runner.Physics?.Times.Copy();
+                if (goOn != null && scene != null)
+                    foreach (var o in world.Objects)
+                        if (scene.FindBody(o.Id)?.EffectiveShape is { } shape) result.Sizes[o.Id] = 2 * shape.BoundingRadius;
+                if (goOn != null && !goOn(result))
+                {
+                    result.WallSeconds = watch.Elapsed.TotalSeconds;
+                    return result;
+                }
+
                 long phase = Stopwatch.GetTimestamp();
                 var parts = new Dictionary<string, PartGeometry>(StringComparer.Ordinal);
                 foreach (var id in stressIds)

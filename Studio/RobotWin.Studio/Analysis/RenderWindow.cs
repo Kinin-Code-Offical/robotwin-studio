@@ -340,10 +340,11 @@ namespace RobotWin.Studio.Analysis
             _duration.Text = duration.ToString("0.###", CultureInfo.InvariantCulture);
             var record = new StackPanel();
             record.Children.Add(Row("Süre (s)", _duration));
-            foreach (AccuracyPreset a in Enum.GetValues(typeof(AccuracyPreset))) _accuracy.Items.Add(new ComboBoxItem { Content = AnalysisSettings.AccuracyName(a), Tag = a });
-            _accuracy.SelectedIndex = (int)AccuracyPreset.Fine;
+            foreach (var a in new[] { AccuracyPreset.Auto, AccuracyPreset.Fast, AccuracyPreset.Standard, AccuracyPreset.Fine, AccuracyPreset.Reference })
+                _accuracy.Items.Add(new ComboBoxItem { Content = AnalysisSettings.AccuracyName(a), Tag = a });
+            Pick(AccuracyPreset.Auto);   // [hf-render] as fine as the world needs
             int ra = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-accuracy");   // snapshot runs
-            if (ra >= 0 && ra + 1 < Environment.GetCommandLineArgs().Length && Enum.TryParse<AccuracyPreset>(Environment.GetCommandLineArgs()[ra + 1], out var acc)) _accuracy.SelectedIndex = (int)acc;
+            if (ra >= 0 && ra + 1 < Environment.GetCommandLineArgs().Length && Enum.TryParse<AccuracyPreset>(Environment.GetCommandLineArgs()[ra + 1], out var acc)) Pick(acc);
             _accuracy.MinWidth = 150;
             record.Children.Add(Row("Doğruluk", _accuracy));
             // [r-eksikler] what the recording does not hold, said before it runs (a missing curve is not a quiet signal)
@@ -1245,11 +1246,21 @@ namespace RobotWin.Studio.Analysis
             return lines;
         }
 
-        private static string StepCheckLine(StepCheck sc) =>
+        /// <summary>The accuracy box on one of its choices.</summary>
+        private void Pick(AccuracyPreset accuracy) =>
+            _accuracy.SelectedItem = _accuracy.Items.OfType<ComboBoxItem>().FirstOrDefault(i => i.Tag is AccuracyPreset a && a == accuracy);
+
+        private static string StepCheckLine(StepCheck sc) => sc.Chosen ? ChosenStepLine(sc) :
             $"Zaman adımı: ilk {sc.Seconds:0.#} s yarım adımla ({SiValue.Format(sc.HalfStep, "s")}) yeniden: konum en çok {sc.PositionM * 1000:0.###} mm farklı"
             + (sc.PositionObject != null ? $" ({sc.PositionObject})" : string.Empty)
             + (sc.WorstChannel != null ? $", en çok değişen büyüklük %{sc.WorstRelative * 100:0.#} ({sc.WorstChannel})" : string.Empty)
             + (sc.WorstRelative > 0.10 ? " — adıma duyarlı: daha yüksek doğrulukla render alın" : sc.WorstRelative > 0.02 ? " — adıma az duyarlı" : " — adımdan bağımsız sayılır");
+
+        /// <summary>[hf-render] The step the render chose, and what is left between it and the coarser one it was held against.</summary>
+        private static string ChosenStepLine(StepCheck sc) =>
+            $"Zaman adımı: {SiValue.Format(sc.Step, "s")} seçildi, {SiValue.Format(sc.HalfStep, "s")} ile karşılaştırıldı · konum farkı {sc.PositionM * 1000:0.###} mm"
+            + (sc.LoadObject != null ? $" · en büyük yük farkı %{sc.LoadRelative * 100:0.#} ({sc.LoadObject})" : string.Empty)
+            + (sc.Settled ? string.Empty : " — adımla yakınsamıyor");
 
         /// <summary>[order] With the time-step check beside it: the order's effect on the paths as a share of the step's.</summary>
         private static string OrderAgainstStep(OrderCheck oc, StepCheck? sc) =>
@@ -2128,7 +2139,7 @@ namespace RobotWin.Studio.Analysis
             // The settings column shows what the opened render was computed with, not this window's defaults.
             var s = r.Settings;
             _duration.Text = s.Duration.ToString("0.###", CultureInfo.InvariantCulture);
-            _accuracy.SelectedIndex = (int)s.Accuracy;
+            Pick(r.StepCheck is { Chosen: true } ? AccuracyPreset.Auto : s.Accuracy);
             _aero.IsChecked = s.Aero;
             _tunnel.IsChecked = s.AeroTunnel;
             _aeroSpeed.Text = s.AeroSpeed.ToString("0.##", CultureInfo.InvariantCulture);

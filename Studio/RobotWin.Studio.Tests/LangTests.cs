@@ -250,6 +250,8 @@ public class LangTests
     [InlineData("takılmaz: D1 · değer: R1", "not fitted: D1 · value: R1")]
     [InlineData("Zaman adımı: ilk 2 s yarım adımla (250 µs) yeniden: konum en çok 0.123 mm farklı (BT1) — adımdan bağımsız sayılır",
         "Time step: the first 2 s again at half the step (250 µs): positions differ by at most 0.123 mm (BT1) — independent of the step")]
+    [InlineData("Zaman adımı: 100 µs seçildi, 250 µs ile karşılaştırıldı · konum farkı 1.15 mm · en büyük yük farkı %10.8 (Kol 2) — adımla yakınsamıyor",
+        "Time step: 100 µs chosen, held against 250 µs · position difference 1.15 mm · largest load difference 10.8% (Arm 2) — does not settle with the step")]
     [InlineData("R1: Hafif alternatifinde değer 1k", "R1: value 1k in the Hafif alternative")]
     [InlineData("Alternatif silindi: Hafif (geri alınabilir)", "Alternative deleted: Hafif (can be undone)")]
     [InlineData("R1 → R7: adı değişecek, yeri ve izleri korunur", "R1 → R7: will be renamed, keeping its place and tracks")]

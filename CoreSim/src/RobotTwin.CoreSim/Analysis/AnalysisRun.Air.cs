@@ -324,7 +324,7 @@ namespace RobotTwin.CoreSim.Analysis
             var ext = hi - lo;
             double volume = ext.X * ext.Y * ext.Z;
             double work = volume * duration * speed / (u * Math.Pow(dx, 4));
-            double budget = AirBudget(s.Accuracy);
+            double budget = AirBudget(s.AirAccuracy ?? s.Accuracy);
             if (work > budget) dx *= Math.Pow(work / budget, 0.25);
             if (volume / (dx * dx * dx) > 3e6) dx = Math.Pow(volume / 3e6, 1.0 / 3);
             bool floor = !follow && lo.Z < 0;

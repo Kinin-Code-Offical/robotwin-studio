@@ -19,6 +19,17 @@ namespace RobotTwin.CoreSim.Analysis
 
         public string? PositionObject { get; set; }
 
+        /// <summary>
+        /// [hf-render] The largest such difference against what may be left: a hundredth of that object's own way, or, for one that goes
+        /// little, of its size (half a millimetre at most). 1: as much as may be.
+        /// </summary>
+        public double PositionShare { get; set; }
+
+        /// <summary>[hf-render] The largest difference of any part's hardest load between the two, relative to it, and whose it was.</summary>
+        public double LoadRelative { get; set; }
+
+        public string? LoadObject { get; set; }
+
         /// <summary>The recorded quantity that moved most, its difference relative to its own range over the window.</summary>
         public double WorstRelative { get; set; }
 
@@ -32,6 +43,17 @@ namespace RobotTwin.CoreSim.Analysis
         public double Step { get; set; }
 
         public double HalfStep { get; set; }
+
+        /// <summary>
+        /// [hf-render] The step was chosen for the world: <see cref="HalfStep"/> is then the coarser one the run was held against, and
+        /// <see cref="Settled"/> says whether the difference came within what was asked.
+        /// </summary>
+        public bool Chosen { get; set; }
+
+        public bool Settled { get; set; } = true;
+
+        /// <summary>[hf-render] What the result rests on the step by: the most any channel moved, or, where the step was chosen, what it was chosen by (the hardest loads, the paths).</summary>
+        public double Share => Chosen ? Math.Max(LoadRelative, PositionShare * AnalysisRun.AutoPath) : Math.Max(LoadRelative, WorstRelative);
     }
 
     /// <summary>
@@ -156,14 +178,31 @@ namespace RobotTwin.CoreSim.Analysis
                 var bz = temp.Channels.Find(key + "pz");
                 if (bx == null || by == null || bz == null) continue;
                 int m = Math.Min(n, Math.Min(Math.Min(ax.Count, bx.Count), Math.Min(Math.Min(ay.Count, by.Count), Math.Min(az.Count, bz.Count))));
+                double way = 0, off = 0;
                 for (int i = 0; i < m; i++)
                 {
                     double dx = ax[i] - bx[i], dy = ay[i] - by[i], dz = az[i] - bz[i];
                     double d = Math.Sqrt(dx * dx + dy * dy + dz * dz);
-                    if (!double.IsFinite(d) || d <= check.PositionM) continue;
+                    if (!double.IsFinite(d)) continue;
+                    off = Math.Max(off, d);
+                    way = Math.Max(way, new Mechanics.Vec3(ax[i] - ax[0], ay[i] - ay[0], az[i] - az[0]).Length);
+                    if (d <= check.PositionM) continue;
                     check.PositionM = d;
                     check.PositionObject = o.Name;
                 }
+
+                double still = Math.Max(1e-5, Math.Min(5e-4, 0.01 * (result.Sizes.TryGetValue(o.Id, out double size) ? size : 0.05)));
+                check.PositionShare = Math.Max(check.PositionShare, off / Math.Max(still, AutoPath * way));
+            }
+
+            // [hf-render] the hardest load on each part whose loads both kept: what its strength is judged by
+            foreach (var (id, loads) in result.Loads)
+            {
+                if (!temp.Loads.TryGetValue(id, out var others) || loads.Count == 0 || others.Count == 0) continue;
+                double a = loads.Max(l => l.Magnitude), b = others.Max(l => l.Magnitude), most = Math.Max(a, b);
+                if (!(most > 0.05) || Math.Abs(a - b) / most <= check.LoadRelative) continue;
+                check.LoadRelative = Math.Abs(a - b) / most;
+                check.LoadObject = world.Find(id)?.Name ?? id;
             }
 
             // Everything else recorded, smoothed over 50 ms: the difference against the channel's own range in the window.

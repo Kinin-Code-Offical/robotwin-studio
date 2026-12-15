@@ -59,19 +59,48 @@ Tepe seçimi aynı 63 parçada, bütün anların çözümüne karşı:
 Kesit gerilmesi (canlı kırılmanın hesabı: yükler ve atalet kesitten geçirilir) tepeyi yük toplamından daha iyi bulmuyor, o yüzden
 girmedi. Kalan dört parça tekerlek ve küredir: gerilmeleri temas noktasının altındaki düğümün yerine bağlıdır, an seçimine değil.
 
+## İkinci dilim: adımı render seçer
+
+**Doğruluk** "Otomatik" açılır (`AnalysisRun.Auto.cs`). Dünya Hızlı, Standart, Hassas ve Referans adımlarında sırayla yürütülür; her koşu
+bir öncekiyle bütün süre boyunca karşılaştırılır ve ikisi uyuşunca durulur. Gerilme, hava ve ısı bir kez, duran adımda çözülür.
+
+- **Ölçüt.** Her nesnenin yolundaki fark, gittiği yolun %1'i (az gidenlerde boyunun %1'i, en çok 0,5 mm); her parçanın en büyük
+  yükündeki fark %5. Öbür kanallar söylenir ama karar vermez: kıpırdamayan büyüklükler (eklem açıklığı 10⁻¹¹ m, yatak sürtünmesi)
+  adımdan adıma kendilerinden çok değişiyor.
+- **Umutsuz fark.** Adımla küçülmeyen, ya da küçüldüğü hızla bir sonraki adımda da sınırın üç katında kalacak fark için ince koşu
+  yapılmaz; sonuç "adımla yakınsamıyor" diye yazılır.
+- **Sıvı.** Sıvılı dünyada en ince adım Hassas'tır; Referans (120 000 parçacık) yalnız istenirse.
+- **Hava.** Hareket kaba adımda dursa da havanın ızgarası Hassas'taki kadar incedir.
+
+40 hazır dünya, 2 saniye, her adım Referans'a karşı da ölçülerek:
+
+| Durduğu yer | Dünya | Kalan gerçek hata |
+| --- | --- | --- |
+| Standart, oturdu | 28 | yük en çok %6,7, yol sınırın içinde |
+| Hassas, oturdu | 3 | yük en çok %6,5 |
+| Referans, oturdu | 2 | bir önceki adımla farkı %3,3 ve %1,5 |
+| oturmadı, söylüyor | 7 | devrilen kutular, rüzgârda savrulan parçalar, sert çarpan teker ve kanatçık |
+
+Eski varsayılan (her dünyada Hassas) yedi dünyada aynı belirsizliği söylemeden veriyordu. Toplam hareket süresi 98 saniyeden 140
+saniyeye çıktı: bütün dünyalarda sonucun adımdan bağımsızlığı artık ölçülüyor, ve gerilme çözümlerinden kazanılan bunun katlarıdır.
+
+Oturmayan dünyalardan arazi parkurunda fark motorun kendisindendir: yapışkan zeminde duran hafif bir kutunun iki köşesinde
+birbirini götüren sürtünme kuvvetleri adım küçüldükçe büyüyor (0,5 ms'de 6 N, 0,05 ms'de 960 N; net kuvvet hep ağırlığı kadar).
+Hareketi bozmaz, gerilmeyi bozar; temas çözücüsünde düzeltilecek.
+
+Servo kolda kolun ucu en ince adımda bile 1,2 mm oynar (yolunun %0,8'i): sınırın içinde, ama adımla küçülmüyor. Kartın darbe
+süresinin ölçülme anından geliyor olabilir; ayrıca bakılacak.
+
 ## Sıradaki kararlar
 
 Her biri ayrı dilim; giriş koşulu yanında.
 
-1. **Adım.** Doğruluk "Otomatik" olur: dünya hızlı adımla ve yarısıyla kısa bir keşif koşusunda yürütülür, aradaki fark istenen
-   sınırın altına inene kadar adım yarılanır. *Koşul:* hazır dünyalarda seçilen adımın sonucu, Referans adımınkinden sınırdan çok
-   ayrılmaz; keşif, kazandırdığından az sürer.
-2. **Sıvının çözünürlüğü.** Parçacık sayısı ve adım, aynı keşifle. Asıl süre burada.
-3. **Emek, zorlanan parçaya.** Önce her parçanın en zor anı kaba ağda çözülür; akmanın yüzde birine varmayan parça orada kalır,
+1. **Sıvının çözünürlüğü.** Parçacık sayısı ve adım, aynı keşifle. Asıl süre burada.
+2. **Emek, zorlanan parçaya.** Önce her parçanın en zor anı kaba ağda çözülür; akmanın yüzde birine varmayan parça orada kalır,
    varanın ağı incelir ve ağ denetimi kendiliğinden yapılır. *Koşul:* toplam süre artmadan en zorlanan parçanın ağ
    belirsizliği düşer.
-4. **Yakınsamayan sonucun adı.** Adımı, ağı ya da çözücüsü yakınsamayan sayı sonuçta böyle yazılır (`hf-guvenilirlik` ile).
-5. **Canlı plan.** Isınan bölgenin gerilme artışı, yalnız o bölge için istenir; güçlü bağlaşım birlikte yinelenir.
+3. **Yakınsamayan sonucun adı.** Adımda var; ağı ya da çözücüsü yakınsamayan sayı da sonuçta böyle yazılır (`hf-guvenilirlik` ile).
+4. **Canlı plan.** Isınan bölgenin gerilme artışı, yalnız o bölge için istenir; güçlü bağlaşım birlikte yinelenir.
 
 ## Öğrenilmiş modelin yeri
 
