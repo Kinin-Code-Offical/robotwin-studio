@@ -67,6 +67,13 @@ Noktalar tek tek çözüldüğünde ilk köşe kutuyu bir an tek başına durdur
 
 Yükü köşeler taşır, sürtünme ise yüzün tamamında etkir. Düzgün basılı bir yüz, normali çevresinde dönerken $`M = \mu N \bar r`$ ile frenlenir; $`\bar r`$ yüzün ortasından ortalama uzaklığıdır: diskte yarıçapın 2/3'ü, karede yarı köşegenin 0,54'ü, çizgide yarı boyun yarısı. Köşelerde sürtünürken, ahşabın üstünde 10 rad/s ile dönen 60 mm'lik çelik blok 8,2°'de duruyordu; şimdi 15,3°'de duruyor. Her köşenin sürtünmesi, kendi yükünün konisi içinde, yükün ortasına o oranda yaklaştırılarak uygulanır; düz kayma ve yükün köşelere dağılımı değişmez. Masanın ayakları ya da bir borunun ağzı durdukları yerde sürtünür (`FaceFrictionTests`).
 
+### Engebeli zeminde duran parça
+
+Bir parçanın bastığı noktaların normalleri birbirinden ayrıysa (engebeli zemindeki kutu, hafif eğik iki levhaya oturan blok) noktalar birbirine karşı itişebilir: aralarındaki doğru boyunca, toplamı sıfır olan kuvvetler. Her nokta derinliğinden kendi normali boyunca çıkarılır, rijit parça buna ancak böyle bir çiftle uyar; çift hiçbir şeyi hareket ettirmediği için de geri alınmaz ve her alt adımda birikir. Çamurdaki 0,25 kg'lık kutunun her köşesi 500 µs'lik adımda 3 N, 100 µs'likte 102 N ile itiyordu; parçanın hareketi doğru, üstündeki kuvvet ve gerilme yanlıştı. Alt adımın sonunda, kaymayan noktaların kuvvetlerinden birbirini götüren bölümü çıkarılır: iki noktada aralarındaki doğru boyunca olan, üç ve daha çok noktada noktaların düzleminde, toplam itme ve dönmenin en küçük kareler payından artan. Kalan, parçayı olduğu gibi tutan en küçük kuvvetlerdir; hiçbir nokta çekmez, sürtünme konisinden çıkmaz. Normalleri 20°'den çok ayrılan noktalar (oluk, pim çevresindeki halka) sıkar ve olduğu gibi kalır.
+
+- Aynı kutunun en yüklü noktası her adımda 1,235 N taşır (ağırlığı 2,453 N).
+- İki eğik levhaya oturan kauçuk blok her levhayı taşıdığının en çok %1'i kadar yana iter; %96'sıyla itiyordu (`SelfStressTests`, 30 rastgele blok).
+
 ### Eklemli bir parçaya çarpma
 
 Bir eklemin tuttuğu parça darbeyi onu tutanla birlikte alır. Çarpma olan alt adımda temaslar ve eklemler, hiçbir şey değişmeyene kadar sırayla çözülür (en çok 60 tur): önce konumları ilerleten çözümde, sonra hızların kaldığı katı çözümde, en son da vurulan noktaların $`v_n' = -e\,v_n`$ ile geri atıldığı sekmede. Temasın itmesi neredeyse doğruca eklemin içine gidiyorsa ikisi onu birbirine geri verir ve sıradan geçişler yetmez; turlar eşlenik gradyan gibi hızlandırılır (Silcowitz, Niebe ve Erleben 2010). Çarpma itmesi bir sonraki alt adımın başlangıcına karışmaz.
@@ -105,6 +112,13 @@ Paralelkenar gibi en kısa ve en uzun kolunun toplamı öteki ikisininkine eşit
 Hareket eden gövdeler aralarındaki her temas, eklem ve kuplajla adalarda birleşir; hareket etmeyen bir gövde (sabit, kinematik, uyuyan) hiçbir şeyi birleştirmez, çünkü itme almaz. Adalar hareket eden gövde paylaşmaz; her adanın kısıtları bütün listedeki sıralarıyla kendi başına taranır, adalar birden çok çekirdekte yan yana: sonuç her şeyi birlikte taramanınkiyle tam olarak aynıdır. Aynı zemindeki iki robot iki adadır. Aynı sahne yüz kez koşulduğunda (adalarda devrilen kuleler, çekirdeklerde yan yana kablolar ve bardağa dökülen su) her koşunun bütün durumu bit bit aynıdır.
 
 İki katı yüz yüze sınanmadan önce, sınır kutuları örtüşen bir çift destek fonksiyonları üzerinden Gilbert-Johnson-Keerthi algoritmasıyla boşluk için sınanır: boşluğun alt sınırı temas payını geçince çiftten temas çıkamaz. Kanıtlanan boşluk, ikinci gövdenin birincinin çerçevesindeki duruşuyla saklanır; gövdeler birbirine göre bundan az hareket ettikçe çift yeniden sınanmaz.
+
+### Uyku
+
+Bir şeyin tuttuğu ve 0,4 s boyunca 2 mm/s'den yavaş kalan ada uyur: çözüme girmez, hareket etmez. Sürülen eklemi, tekerleği ya da pervanesi olan ada uyumaz. Uyuyan bir cisim neyin üstünde durduğunu hatırlar: değdiği cisimlerin yerini, biçimini, malzemesini ve bant hızını, altındaki zemini, kendi kilitlerini ve kütlesini, onu tutan eklem, ip ve dişli bağlarını. Bunlardan biri değişince (bir desteğin 20 µm'den çok oynaması, kütlenin %1'den çok değişmesi), ona bir kuvvet etkiyince ya da hareket eden bir cisim ulaşınca, birlikte uyuduğu bütün yığınla uyanır.
+
+- Rafı, eklemi, ipi ya da kilidi alınan kutu, o anda serbest düşmeye başlar: yarım saniyede 1,23 m.
+- Yay üstünde uyuyan üç kutunun en üstündeki alınınca levha 3,92 mm kalkar, üç katı ağırlaşınca 7,85 mm iner: yayın verdiği (`SleepWakeTests`).
 
 ### Kaynaklı parçalar: tek rijit gövde
 

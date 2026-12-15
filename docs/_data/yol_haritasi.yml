@@ -6439,6 +6439,26 @@ asamalar:
     tarih: 2026-12-15
     kanit: 'JointedBlowTests, RandomLabClockTests, BodyLoadsTests, ChainOverPulleyTests; Mechanics/PhysicsScene.Restitution.cs'
     not: 'Menteşeli çelik çubuk hızının 0,920''siyle dönüyor (önce 0,64). Parçaya binen kuvvetlerin toplamı kütle × ivmeye milyonda bir içinde eşit.'
+  - id: ic-cekisme
+    baslik: 'Engebeli zeminde duran parçanın kuvvetleri'
+    ayrinti: 'Normalleri ayrı noktalara basan parça noktalar arasında kendini sıkmaz: toplamı sıfır olan kuvvetler alt adımın sonunda çıkarılır, parça yalnızca ağırlığını taşır. Yükler, gerilme ve kırılma adıma bağlı kalmaz.'
+    alan: Fizik
+    oncelik: P1
+    kim: Ana oturum
+    durum: bitti
+    tarih: 2026-12-15
+    kanit: 'SelfStressTests; Mechanics/PhysicsScene.SelfStress.cs'
+    not: 'Çamurdaki 0,25 kg kutunun en yüklü noktası 100 µs adımda 102 N taşıyordu; her adımda 1,24 N.'
+  - id: uyku-uyan
+    baslik: 'Uyuyan cisim desteği gidince uyanır'
+    ayrinti: 'Uyuyan cisim değdiği cisimleri, zemini, kilitlerini, kütlesini ve onu tutan eklem, ip ve dişlileri hatırlar; biri değişince birlikte uyuduğu yığınla uyanır.'
+    alan: Fizik
+    oncelik: P1
+    kim: Ana oturum
+    durum: bitti
+    tarih: 2026-12-15
+    kanit: 'SleepWakeTests; Mechanics/PhysicsScene.SleepHolds.cs'
+    not: 'Rafı, eklemi, ipi ya da kilidi alınan kutu havada kalıyordu; on altı durum serbest düşme, eğim ve yay hesabıyla karşılaştırılıyor.'
   - id: enerji-induksiyon
     baslik: 'Jeneratörün enerjisi milininkiyle kapanır'
     ayrinti: 'Mıknatısın sargıda indüklediği gerilim ve sargının mıknatısa itmesi aynı milisaniyeden: gerilim o adımın akı değişimi, itme o adımın ortalama akımının yolun ortasındaki etkisi.'

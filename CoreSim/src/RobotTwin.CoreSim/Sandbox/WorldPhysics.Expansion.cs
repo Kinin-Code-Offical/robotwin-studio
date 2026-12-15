@@ -45,7 +45,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     if (Grown(drawn.Drawn, scale) is not { } grown) continue;
                     b.Shape = grown;
                     _drawn[b] = (drawn.Drawn, scale);
-                    Scene.Wake(b);
+                    Scene.WakeAlone(b);
                 }
             }
         }

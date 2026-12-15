@@ -257,7 +257,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
         // ================================================================== sleeping
 
-        private sealed class SleepInfo
+        private sealed partial class SleepInfo
         {
             public double Timer;
             public bool Asleep;
@@ -303,14 +303,28 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>True when the body is frozen by the sleep system.</summary>
         public bool IsSleeping(SceneBody body) => _sleep.TryGetValue(body, out var s) && s.Asleep;
 
-        /// <summary>Wakes a body (and with it, at the next step, its whole island).</summary>
+        /// <summary>Wakes a body and all that fell asleep touching it.</summary>
         public void Wake(SceneBody body)
         {
-            if (_sleep.TryGetValue(body, out var s))
-            {
-                s.Asleep = false;
-                s.Timer = 0;
-            }
+            if (!_sleep.TryGetValue(body, out var s)) return;
+            int pile = s.Pile;
+            Rouse(s);
+            if (pile != 0)
+                foreach (var o in _sleep.Values)
+                    if (o.Pile == pile) Rouse(o);
+        }
+
+        /// <summary>Wakes a body and leaves what it lies on asleep.</summary>
+        internal void WakeAlone(SceneBody body)
+        {
+            if (_sleep.TryGetValue(body, out var s)) Rouse(s);
+        }
+
+        private static void Rouse(SleepInfo s)
+        {
+            s.Asleep = false;
+            s.Timer = 0;
+            s.Pile = 0;
         }
 
         private static bool ActiveJoint(SceneJoint j) =>
@@ -355,6 +369,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 bool kicked = b.Velocity.LengthSquared > 1e-12 || b.AngularVelocity.LengthSquared > 1e-12;
                 if (moved || pushed || kicked || gravityChanged) WakeIsland(i);
             }
+
+            WakeUnheld();   // [uyku-uyan] Mechanics/PhysicsScene.SleepHolds.cs
 
             // Islands that contain anything actively driven stay awake.
             foreach (var j in Joints)
@@ -444,15 +460,12 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private void WakeIsland(int slot)
         {
+            Wake(Bodies[slot]);
             int id = slot < _island.Length ? _island[slot] : -1;
             for (int i = 0; i < Bodies.Count; i++)
             {
-                if (i != slot && (id < 0 || i >= _island.Length || _island[i] != id)) continue;
-                if (_sleep.TryGetValue(Bodies[i], out var s))
-                {
-                    s.Asleep = false;
-                    s.Timer = 0;
-                }
+                if (i == slot || id < 0 || i >= _island.Length || _island[i] != id) continue;
+                if (_sleep.TryGetValue(Bodies[i], out var s)) Rouse(s);
             }
         }
 
@@ -575,12 +588,14 @@ namespace RobotTwin.CoreSim.Mechanics
                 islandReady[root] = islandReady.TryGetValue(root, out var prev) ? prev && ready : ready;
             }
 
+            List<int>? asleep = null;
             for (int i = 0; i < count; i++)
             {
                 var b = Bodies[i];
                 if (b.IsStatic) continue;
                 var s = _sleep[b];
                 if (s.Asleep || !islandReady[_island[i]]) continue;
+                (asleep ??= new List<int>()).Add(i);
                 s.Asleep = true;
                 s.Position = b.Position;
                 s.Orientation = b.Orientation;
@@ -590,6 +605,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 b.AngularVelocity = Vec3.Zero;
             }
 
+            if (asleep != null) NoteSupports(asleep);   // [uyku-uyan]
             if (_sleep.Count > 2 * count + 16)
             {
                 var live = new HashSet<SceneBody>(Bodies);

@@ -1283,6 +1283,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             FinishWeldVelocities();   // [weld]
+            EaseContacts();   // [ic-cekisme] Mechanics/PhysicsScene.SelfStress.cs
             PhaseTimes.Relax += Lap();
 
             StoreAndReport(h);

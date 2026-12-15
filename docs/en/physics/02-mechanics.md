@@ -67,6 +67,13 @@ Solved point by point, the first corner stopped the whole box by itself for an i
 
 The corners carry the load; the friction acts over the face. An evenly pressed face turning about its normal is braked by $`M = \mu N \bar r`$, with $`\bar r`$ the mean distance of the face from its middle: 2/3 of a disc's radius, 0.54 of a square's half diagonal, half of a line's half length. Rubbing at the corners, a 60 mm steel block spinning at 10 rad/s on wood stopped after 8.2°; it takes 15.3°. Each corner's friction, in the cone of its own load, is applied that much nearer the middle of the load, so a straight slide and the load's share between the corners are unchanged. A table's feet or a tube's rim rub where they stand (`FaceFrictionTests`).
 
+### A part at rest on rough ground
+
+Where the points a part stands on face different ways (a box on rough ground, a block across two plates that lean a little), they can push against each other: forces along the line between them that add up to nothing. Each point is pushed out of its own depth along its own normal, and a rigid part can follow that only by such a pair; the pair moves nothing, so nothing took it back, and it grew with every substep. A 0.25 kg box on mud pushed with 3 N at each corner at a 500 µs step and with 102 N at 100 µs; its motion was right, the forces and the stress in it were not. At the end of a substep the part of the forces that cancels out is taken from the points that do not slide: between two points what acts along their line, among three or more what is left in their plane once the total push and turn are shared out by least squares. What remains is the least that holds the part as it is held; no point pulls, and none leaves its friction cone. Points whose normals are more than 20° apart (a groove, a ring on a pin) grip, and keep what they squeeze with.
+
+- The same box's hardest point carries 1.235 N at every step (it weighs 2.453 N).
+- A rubber block across two leaning plates pushes each sideways with at most 1 % of what it carries; it used 96 % (`SelfStressTests`, 30 random blocks).
+
 ### A blow on a jointed part
 
 A part held by a joint takes a blow with what holds it. In a substep with a blow, the contacts and the joints are solved in turn until nothing changes (60 rounds at most): first in the solve that moves the bodies, then in the rigid one that leaves their speeds, and last in the bounce, where the struck points are thrown back at $`v_n' = -e\,v_n`$. Where a contact pushes almost straight into a joint, the two give the push back to each other and ordinary passes do not settle it; the rounds are sped up as a conjugate gradient is (Silcowitz, Niebe and Erleben 2010). The blow's impulse is kept out of what the next substep starts from.
@@ -105,6 +112,13 @@ A parallelogram, or any linkage whose shortest and longest links are together as
 Bodies that move are joined into islands by every contact, joint and coupling between them; a body that does not move (static, kinematic, asleep) joins nothing, as it takes no impulse. Islands share no moving body, so each one's constraints are swept on their own, in their order in the whole list, and the islands side by side on several cores: the result is exactly that of sweeping everything together. Two robots on one floor are two islands. Run a hundred times, the same scene (towers toppling in islands, cables and water poured into a glass side by side on the cores) ends in the same whole state every time, bit for bit.
 
 Before two solids are tested face by face, a pair whose bounding boxes overlap is first checked for a gap with the Gilbert-Johnson-Keerthi algorithm on their support functions: once its lower bound on the gap passes the contact margin no contact can come of the pair. The proved gap is remembered with the second body's pose in the first one's frame; while the bodies move less than that, relative to each other, the pair is not tested again.
+
+### Sleep
+
+An island that something holds and that stays slower than 2 mm/s for 0.4 s sleeps: it is left out of the solve and does not move. An island with a driven joint, a wheel or a propeller never sleeps. A sleeper remembers what it rests by: the place, the shape, the material and the belt speed of the bodies it touches, the ground under it, its own locks and mass, and the joints, ropes and gears that hold it. When one of these changes (a support moves by more than 20 µm, a mass by more than 1 %), when a force acts on it or a moving body reaches it, it wakes, and with it the whole pile it fell asleep in.
+
+- A box whose shelf, joint, rope or lock is taken away falls freely from that moment: 1.23 m in half a second.
+- When the top one of three boxes asleep on a spring is taken off, the plate rises 3.92 mm, and when it grows three times as heavy the plate sinks 7.85 mm: what the spring gives (`SleepWakeTests`).
 
 ### Welded parts: one rigid body
 
