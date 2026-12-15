@@ -918,6 +918,47 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[render-kamera-kalan] Draws on one core (the picture is the same either way; a test compares the two).</summary>
         public static bool SingleCore { get; set; }
 
+        /// <summary>
+        /// [kaynak-yonetimi] The threads a picture drawn on this thread takes for its rows, this one included, apart from the
+        /// shared pool (the render queue's: while a heavy run holds the pool, its pictures would wait for the run's end). 0: the pool's.
+        /// </summary>
+        [ThreadStatic] internal static int OwnCores;
+
+        /// <summary>A picture's rows on the shared pool, or on as many threads of their own as <see cref="OwnCores"/>.</summary>
+        internal static void Rows(int count, Action<int> row)
+        {
+            if (OwnCores <= 0)
+            {
+                System.Threading.Tasks.Parallel.For(0, count, row);
+                return;
+            }
+
+            int next = -1;
+            Exception? error = null;
+            void Take()
+            {
+                try
+                {
+                    for (int k; System.Threading.Volatile.Read(ref error) == null && (k = System.Threading.Interlocked.Increment(ref next)) < count;) row(k);
+                }
+                catch (Exception ex)
+                {
+                    System.Threading.Interlocked.CompareExchange(ref error, ex, null);
+                }
+            }
+
+            var others = new System.Threading.Thread[Math.Max(0, Math.Min(OwnCores, count) - 1)];
+            for (int i = 0; i < others.Length; i++)
+            {
+                others[i] = new System.Threading.Thread(Take) { IsBackground = true, Name = "render.queue" };
+                others[i].Start();
+            }
+
+            Take();
+            foreach (var t in others) t.Join();
+            if (error != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error).Throw();
+        }
+
         public static JsonObject Render(SimRunner runner, Vec3 p, Quat q, int w, int h, double fovDeg, double max, CameraOutput output, string? ignore, string frame,
             Func<SceneBody?, (double R, double G, double B)?>? tint = null, bool shadows = false, Vec3? lightTo = null, double exposure = 1, LensDistortion lens = default,
             double orthoHeight = 0, ISet<string>? hidden = null, (Vec3 Point, Vec3 Normal)? section = null,
@@ -997,7 +1038,7 @@ namespace RobotTwin.CoreSim.Automation
             SceneRay[] PixelRays()
             {
                 var batch = new SceneRay[w * h];
-                Parallel.For(0, h, v =>
+                Rows(h, v =>
                 {
                     for (int u = 0; u < w; u++)
                     {
@@ -1275,7 +1316,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             // an instance id is given as an object is first seen when the runner has no world to number them from: one core then
             else if (!SingleCore && w * h >= 4096 && Environment.ProcessorCount > 1 && !(output == CameraOutput.Instance && !(runner is WorldRunner)))
-                System.Threading.Tasks.Parallel.For(0, h, Row);
+                Rows(h, Row);
             else
                 for (int v = 0; v < h; v++) Row(v);
             for (int v = 0; v < h; v++)

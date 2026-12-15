@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Queued pictures are drawn while a heavy run goes on:** `render.queue` draws on threads of its own, as many as `cores` says. It shared them with the analyses and parameter studies, and its pictures could not begin until those let go [kaynak-yonetimi]
 - **A render solves the hardest moment of every part:** the moments were taken evenly over the time first, and a peak of the loads that fell beside one of them was left out: a motor's starting twist, two samples into the run, was never solved. Over 30 ready worlds the largest stress was more than 10 % low for 29 of the 63 parts that carry something, at worst a fiftieth of what it was; the mini drone's motors now show 4.7 MPa, not 1.5. A part study that takes its loads from a run is put right too [hf-render]
 - **Worlds with a traffic cone can be rendered:** the stress mesh of a cone was cut to the end of the memory and the render stopped with an error, in four of the ready worlds (PS5 gamepad aircraft, Terrain course, Indoor workshop, Sand and soil), since 0.15.3 [koni-ag]
 - **Light parts carry heavy loads:** a 3 g part pressed with 100 N sank 2.7 mm into the floor, and under 1000 N went through it: in a clamp, a press, a gripper or under a magnet. It stays on the surface now, whatever the load, and so does each part of a column or a clamp that hands the load on [agir-yuk]

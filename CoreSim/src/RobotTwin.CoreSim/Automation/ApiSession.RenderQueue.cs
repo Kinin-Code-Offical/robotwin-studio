@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading;
-using System.Threading.Tasks;
 using RobotTwin.CoreSim.Sandbox;
 
 namespace RobotTwin.CoreSim.Automation
@@ -82,46 +81,55 @@ namespace RobotTwin.CoreSim.Automation
             var scene = FrozenScene(R);
             var q = new RenderQueueEntry { Id = Provenance.NewRunId(), Total = list.Count };
             lock (_renderQueues) _renderQueues[q.Id] = q;
-            Task.Run(() =>
+            // Threads of their own: on the shared pool the pictures would not begin until a heavy run (a parameter study, a
+            // render) lets go of it.
+            int next = -1, drawing = Math.Min(cores, list.Count);
+            for (int t = drawing; t > 0; t--)
+                new Thread(Draw) { IsBackground = true, Name = "render.queue" }.Start();
+            void Draw()
             {
                 try
                 {
-                    Parallel.For(0, list.Count, new ParallelOptions { MaxDegreeOfParallelism = cores, CancellationToken = q.Cancel.Token }, k =>
-                    {
-                        var (path, frame, layers) = list[k];
-                        try
-                        {
-                            _renderOn = scene;
-                            _layersOn = layers;
-                            var reading = (JsonObject)RenderFrame(frame);
-                            var png = reading["png"] is JsonValue b64 ? Convert.FromBase64String(b64.GetValue<string>())
-                                : Formats.PngImage.Encode(Convert.FromBase64String((string)reading["data"]!), (int)reading["width"]!, (int)reading["height"]!);
-                            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-                            File.WriteAllBytes(path, png);
-                            lock (_renderQueues) q.Files.Add(path);
-                        }
-                        catch (Exception ex) when (ex is ApiException or IOException or UnauthorizedAccessException or ArgumentException)
-                        {
-                            lock (_renderQueues) q.Errors.Add(path + ": " + ex.Message);
-                        }
-                        finally
-                        {
-                            _renderOn = null;
-                            _layersOn = null;
-                            lock (_renderQueues) q.Done++;
-                        }
-                    });
-                    lock (_renderQueues) q.State = "done";
-                }
-                catch (OperationCanceledException)
-                {
-                    lock (_renderQueues) q.State = "cancelled";
+                    for (int k; !q.Cancel.IsCancellationRequested && (k = Interlocked.Increment(ref next)) < list.Count;) One(k);
                 }
                 finally
                 {
-                    if (!ReferenceEquals(scene, R)) scene.Dispose();
+                    if (Interlocked.Decrement(ref drawing) == 0)
+                    {
+                        lock (_renderQueues) q.State = q.Done == q.Total ? "done" : "cancelled";
+                        if (!ReferenceEquals(scene, R)) scene.Dispose();
+                    }
                 }
-            });
+            }
+
+            void One(int k)
+            {
+                var (path, frame, layers) = list[k];
+                try
+                {
+                    _renderOn = scene;
+                    _layersOn = layers;
+                    RayCamera.OwnCores = Math.Max(1, cores / Math.Min(cores, list.Count));
+                    var reading = (JsonObject)RenderFrame(frame);
+                    var png = reading["png"] is JsonValue b64 ? Convert.FromBase64String(b64.GetValue<string>())
+                        : Formats.PngImage.Encode(Convert.FromBase64String((string)reading["data"]!), (int)reading["width"]!, (int)reading["height"]!);
+                    Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+                    File.WriteAllBytes(path, png);
+                    lock (_renderQueues) q.Files.Add(path);
+                }
+                catch (Exception ex)   // on a thread of its own nothing above would take it: it is the picture's answer
+                {
+                    lock (_renderQueues) q.Errors.Add(path + ": " + ex.Message);
+                }
+                finally
+                {
+                    _renderOn = null;
+                    _layersOn = null;
+                    RayCamera.OwnCores = 0;
+                    lock (_renderQueues) q.Done++;
+                }
+            }
+
             return new JsonObject { ["queue_id"] = q.Id, ["total"] = q.Total, ["state"] = "running" };
         }
 

@@ -594,7 +594,7 @@ namespace RobotTwin.CoreSim.Automation
             void Each(Action<int> row)
             {
                 if (oneCore || Environment.ProcessorCount < 2) for (int v = 0; v < h; v++) row(v);
-                else Parallel.For(0, h, row);
+                else RayCamera.Rows(h, row);
             }
 
             Each(v =>

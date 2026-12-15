@@ -136,7 +136,15 @@ namespace RobotTwin.CoreSim.Tests
                 string file = Path.Combine(dir, "q.png");
                 job["path"] = file;
                 string id = (string)Ok(s, "render.queue", new JsonObject { ["jobs"] = new JsonArray(job) })["queue_id"]!;
-                for (int i = 0; i < 600 && (string)Ok(s, "render.queue_status", new JsonObject { ["queue_id"] = id })["state"]! == "running"; i++) System.Threading.Thread.Sleep(20);
+                var status = Ok(s, "render.queue_status", new JsonObject { ["queue_id"] = id });
+                for (int i = 0; i < 1200 && (string)status["state"]! == "running"; i++)
+                {
+                    System.Threading.Thread.Sleep(50);
+                    status = Ok(s, "render.queue_status", new JsonObject { ["queue_id"] = id });
+                }
+
+                Assert.Equal("done", (string)status["state"]!);
+                Assert.Empty((JsonArray)status["errors"]!);
                 Assert.Equal(PngImage.Encode(Convert.FromBase64String((string)whole["data"]!), 160, 120), File.ReadAllBytes(file));
 
                 var film = Frame("forces");
