@@ -32,6 +32,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
             _loadContacts.Clear();
             if (_runner.Physics is { } physics && ReferenceEquals(physics.Scene, scene)) physics.LastStepContacts(_loadContacts);
             else scene.CopyStepContacts(_loadContacts);
+            FindBlows(scene);   // [darbe-yuku] WorldProbe.Blows.cs
         }
 
         /// <summary>After each step: the loads on each part where they are harder than at any step since the last sample.</summary>
@@ -85,8 +86,8 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                 Acceleration = moved ? Dir((motion!.CurV - motion.PrevV) / motion.SliceDt) : Vec3.Zero,
                 AngularAcceleration = moved ? Dir((motion!.CurW - motion.PrevW) / motion.SliceDt) : Vec3.Zero
             };
-            // A couple as two opposite forces ±T×n/(2a) a lever 2a apart (a = 5 mm) about its place.
-            void Couple(Vec3 at, Vec3 torque, byte kind, int of)
+            // A couple as two opposite forces ±T×n/(2a) a lever 2a apart (a = 5 mm) about its place; a blow's is told beside it.
+            void Couple(Vec3 at, Vec3 torque, byte kind, int of, LoadSample.Blow blow)
             {
                 double tm = torque.Length;
                 if (!(tm > 1e-9)) return;
@@ -94,14 +95,18 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                 var perp = n.AnyPerpendicular().Normalized();
                 const double arm = 0.005;
                 var force = n.Cross(perp) * (tm / (2 * arm));
-                Add(Local(at + perp * arm), Dir(force), kind, -of);
-                Add(Local(at - perp * arm), Dir(-force), kind, -of);
+                double now = blow.Time > 0 ? LoadSample.Pulse(ls.BlowAt - blow.From, blow.Time) : 1;
+                LoadSample.Blow Of(Vec3 f) => blow.Time > 0 ? new LoadSample.Blow(f, blow.Time, blow.From, 0, 0, blow.By, blow.At) : default;
+                Add(Local(at + perp * arm), Dir(force) * now, kind, -of, Of(Dir(force)));
+                Add(Local(at - perp * arm), Dir(-force) * now, kind, -of, Of(Dir(-force)));
             }
 
-            void Add(Vec3 at, Vec3 force, byte kind, int of)
+            bool struck = false;
+            void Add(Vec3 at, Vec3 force, byte kind, int of, LoadSample.Blow blow)
             {
                 ls.Loads.Add((at, force, kind));
                 ls.TouchOf.Add((short)of);
+                if (struck) ls.Blows.Add(blow);
             }
 
             // [hf-render] the touch a contact is a place of: the same body's, on the same plane; a push or a rope is one of its own
@@ -118,14 +123,54 @@ namespace RobotTwin.CoreSim.Analysis.Recording
 
             _loads.Clear();
             BodyLoads.On(scene, body, _loadContacts, _loads);
-            foreach (var l in _loads)
+            int its = _loads.Count;
+            struck = Part(scene, body);
+            if (struck)
             {
+                // [darbe-yuku] at the moment they are largest, and the part's motion the one these loads give it then
+                double most = -1;
+                foreach (var s in _struck)
+                {
+                    if (!(s.Time > 0)) continue;
+                    double all = 0, at = s.From + s.Time / 2;
+                    foreach (var o in _struck) all += (o.Force + o.BlowForce * LoadSample.Pulse(at - o.From, o.Time)).Length;
+                    if (all > most) (most, ls.BlowAt) = (all, at);
+                }
+
+                Vec3 more = Vec3.Zero, turn = Vec3.Zero;
+                for (int i = 0; i < _loads.Count; i++)
+                {
+                    double now = LoadSample.Pulse(ls.BlowAt - _struck[i].From, _struck[i].Time);
+                    Vec3 f = _struck[i].Force + _struck[i].BlowForce * now, m = _struck[i].Torque + _struck[i].BlowTorque * now;
+                    if (i < its) (f, m) = (f - _loads[i].Force, m - _loads[i].Torque);   // one still going from an earlier step is none of this one's motion
+                    more += f;
+                    turn += (_loads[i].Point - x).Cross(f) + m;
+                }
+
+                if (!body.IsStatic) ls.Acceleration += Dir(more) / body.Mass;
+                if (!body.IsStatic) ls.AngularAcceleration += Mat3.RotatedDiagonal(body.PrincipalAxes, body.Inertia).Inverse() * Dir(turn);
+            }
+
+            for (int i = 0; i < _loads.Count; i++)
+            {
+                var l = _loads[i];
                 if (l.Source == LoadSource.Applied && l.Torque.LengthSquared == 0 && (l.Point - body.Position).LengthSquared < 1e-18) continue;   // [yuk-cizelgesi] all through the part, as its weight
                 // [yuz-surtunme] a face's friction acts over it, not at its corners: its couple beside its force
                 byte kind = l.Source is LoadSource.Contact or LoadSource.Applied ? LoadSample.KindContact : l.Source == LoadSource.Joint ? LoadSample.KindJoint : LoadSample.KindRope;
                 int of = kind == LoadSample.KindJoint ? 0 : TouchOf(l);
-                Add(Local(l.Point), Dir(l.Force), kind, of);
-                Couple(l.Point, l.Torque, kind == LoadSample.KindJoint ? LoadSample.KindJointTorque : kind, of);
+                byte turns = kind == LoadSample.KindJoint ? LoadSample.KindJointTorque : kind;
+                if (!struck)
+                {
+                    Add(Local(l.Point), Dir(l.Force), kind, of, default);
+                    Couple(l.Point, l.Torque, turns, of, default);
+                    continue;
+                }
+
+                var b = _struck[i];
+                var blow = new LoadSample.Blow(Dir(b.BlowForce), b.Time, b.From, b.Speed, b.Mass, b.By, b.At);
+                Add(Local(l.Point), Dir(b.Force + b.BlowForce * LoadSample.Pulse(ls.BlowAt - b.From, b.Time)), kind, of, blow);
+                Couple(l.Point, b.Torque, turns, of, default);
+                if (b.Time > 0) Couple(l.Point, b.BlowTorque, turns, of, blow);
             }
 
             return ls;

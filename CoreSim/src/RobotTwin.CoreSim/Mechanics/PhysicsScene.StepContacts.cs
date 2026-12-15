@@ -13,11 +13,13 @@ namespace RobotTwin.CoreSim.Mechanics
         private sealed class StepContact
         {
             public int A, B;
-            public Vec3 Point, Normal, Impulse, Couple;
-            public double Weight, Along, Across, Slip, Depth;
+            public Vec3 Point, Normal, Impulse, Couple, OnA, OnB;
+            public double Weight, Along, Across, Slip, Depth, When, Closing;
+            public bool Fresh;
         }
 
         private Dictionary<long, StepContact>? _stepContacts;
+        private double _stepFrom;
 
         /// <summary>Whether the contacts of every substep are kept for <see cref="CopyStepContacts"/> (off: nothing is kept or spent).</summary>
         public bool KeepStepContacts
@@ -34,9 +36,22 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>[ai-katman] Whether the last step's contacts were kept: <see cref="KeepStepContacts"/> was on for it.</summary>
         public bool HasStepContacts { get; private set; }
 
+        /// <summary>[darbe-yuku] The time the last step's contacts, joint reactions and ropes are averaged over (s).</summary>
+        internal double StepTime => _pairStep;
+
+        /// <summary>[darbe-yuku] A place of this substep on a body as it is now: its arm on what carries it, moved and turned along with it.</summary>
+        private Vec3 PlaceOn(int body, int solver, Vec3 arm)
+        {
+            ref var s = ref _state[solver];
+            return OnBody(Bodies[body], s.X + s.DX + arm + s.DTheta.Cross(arm));
+        }
+
+        private static Vec3 OnBody(SceneBody b, Vec3 p) => b.Orientation.InverseRotate(p - b.Position);
+
         private void AddStepContacts()
         {
             HasStepContacts = true;
+            double when = Math.Max(0, Math.Min(_pairStep, Time - _stepFrom));
             for (int i = 0; i < _contactCount; i++)
             {
                 ref var c = ref _contacts[i];
@@ -54,6 +69,9 @@ namespace RobotTwin.CoreSim.Mechanics
                         fs.Impulse += f.N * f.P;
                         fs.Couple += f.T1 * f.Pt1 + f.T2 * f.Pt2;
                         fs.Weight += fw;
+                        fs.OnA += PlaceOn(c.A, f.SA, f.RA) * fw;
+                        if (c.B >= 0) fs.OnB += OnBody(Bodies[c.B], _state[f.SA].X + f.RA) * fw;
+                        fs.When += when * fw;
                         fs.Along += f.P;
                     }
                 }
@@ -61,7 +79,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 var p = c.N * c.Pn + c.T1 * c.Pt1 + c.T2 * c.Pt2;
                 double w = p.Length;
                 if (w == 0 || c.A < 0 || c.A >= Bodies.Count) continue;
-                if (!_stepContacts!.TryGetValue(c.Key, out var s)) _stepContacts[c.Key] = s = new StepContact { A = c.A, B = c.B };
+                // (the substep before's impulses: StoreAndReport has just put this one's in their place)
+                if (!_stepContacts!.TryGetValue(c.Key, out var s)) _stepContacts[c.Key] = s = new StepContact { A = c.A, B = c.B, Fresh = !(_warmNext.TryGetValue(c.Key, out var was) && was.Pn > 0) };
                 var at = _state[c.SA].X + c.RA;
                 if (c.SB >= 0 && _state[c.SA].InvMass > 0 && _state[c.SB].InvMass > 0) at += _state[c.SA].DX;
                 s.Point += at * w;
@@ -69,10 +88,14 @@ namespace RobotTwin.CoreSim.Mechanics
                 s.Impulse += p;
                 s.Couple += c.T1 * c.Pr1 + c.T2 * c.Pr2 + c.N * c.Ps + FrictionCouple(in c);
                 s.Weight += w;
+                s.OnA += PlaceOn(c.A, c.SA, c.RA) * w;
+                if (c.SB >= 0 && c.B >= 0) s.OnB += PlaceOn(c.B, c.SB, c.RB) * w;
+                s.When += when * w;
                 s.Along += c.Pn;
                 s.Across += Math.Sqrt(c.Pt1 * c.Pt1 + c.Pt2 * c.Pt2);
                 s.Slip += (c.Dv0 - c.N * c.Dv0.Dot(c.N)).Length * w;
                 s.Depth = Math.Max(s.Depth, -c.Sep);
+                s.Closing = Math.Max(s.Closing, -c.Vn0);
             }
         }
 
@@ -87,7 +110,8 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 if (s.A >= Bodies.Count || s.B >= Bodies.Count) continue;
                 into.Add(new ContactSample(Bodies[s.A], s.B >= 0 ? Bodies[s.B] : null, s.Point / s.Weight, s.Normal.Normalized(), s.Impulse / _pairStep,
-                    s.Along / _pairStep, s.Across / _pairStep, s.Slip / s.Weight, Math.Max(0, s.Depth), s.Couple / _pairStep));
+                    s.Along / _pairStep, s.Across / _pairStep, s.Slip / s.Weight, Math.Max(0, s.Depth), s.Couple / _pairStep,
+                    s.OnA / s.Weight, s.B >= 0 ? s.OnB / s.Weight : (Vec3?)null, s.When / s.Weight, s.Fresh ? s.Closing : 0));
             }
         }
     }

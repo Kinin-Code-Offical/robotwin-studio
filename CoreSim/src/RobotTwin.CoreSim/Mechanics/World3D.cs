@@ -294,8 +294,11 @@ namespace RobotTwin.CoreSim.Mechanics
         public double PeakImpactSpeed { get; internal set; }
         public double PeakImpactMass { get; internal set; }
 
-        /// <summary>Duration of that impact (s), π·√(m/k) of the material pair.</summary>
+        /// <summary>Duration of that impact (s): the material pair's π·√(m/k), shorter by what does not come back; half a sine of it holds the impulse.</summary>
         public double PeakImpactDuration { get; internal set; }
+
+        /// <summary>[darbe-yuku] What that impact passed over (N·s): its force's mean over its duration times that.</summary>
+        public double PeakImpactImpulse { get; internal set; }
 
         /// <summary>[hf-cizge] What it struck in that impact: the other body, null for the ground (valid while <see cref="PeakImpactForce"/> &gt; 0).</summary>
         public SceneBody? PeakImpactWith { get; internal set; }

@@ -151,6 +151,36 @@ Sıvılı iki hazır dünya Otomatik'te 14 ve 16 dakika sürüyordu. Sıvının 
 
 2 saniyelik render: su bardağı 817 → 121 s (Standart'ta oturuyor), buharlı tencere 952 → 521 s (oturmuyor, söylüyor: sıçrama ve taşın çarpması adıma bağlı).
 
+## Beşinci dilim: darbe
+
+Çözücü bir darbeyi bir alt adımda bitirir ve N·s verir; render onu adıma bölüp kuvvet sayıyordu. Sonuç adıma bağlıydı ve gerçekle ilgisizdi: çelik levhaya düşen
+çelik bilyede 5,4 kN yerine 285 N, düşen PLA kutuda adımla 350–630 N.
+
+- **Her yükün darbe payı ayrı yazılır.** Önceki sakin adımdaki yük çıkarılır; kalan, temas süresi kadar süren yarım sinüstür. Tepesi temas yayının v·√(k·m)'si
+  (yuvarlak cisimde Hertz'in tepesi), süresi itmeyi veren (π/2)·J/F: sekme tepeyi değil süreyi kısaltır. Sekmeyecek kadar yavaş bir dokunuş (0,01 m/s üstü) da darbedir. Ekleme o anda, dayandığı yere kendi süresinde geçer: levhanın altındaki zemin darbe bittikten sonra cevap verir.
+- **Her darbe temasın kurulduğu anda başlar.** İki köşe 1 ms arayla inince uzun adımda ikisi tek adıma, kısa adımda iki adıma düşüyordu. Süren darbe sonraki adıma taşınır.
+- **Yük parçanın üstündeki yerindedir.** Temas noktası adım boyunca dünyada ortalanıyordu; 4 m/s ile seken çubukta adım sonunda parçanın 2 mm dışında kalıyor, yük
+  köşenin başka yüzüne giriyordu (aynı yük, 20 ile 86 MPa arasında).
+- **Parça salınır.** Gerilme, darbenin yarım sinüsüyle parçanın kendi kipleri üstünden (kip ivmesi yöntemi) bütün anlarda taranır; en zor an, parçanın o andaki ivmesi
+  gövde kuvveti yapılarak (`SwingLoad`) yeniden durağan bir çözüme döner. Ağın oturması, dışa aktarma ve yakınsama denetimi olduğu gibi çalışır. Darbe ilk kipin üç
+  periyodundan uzunsa kip aranmaz.
+
+| Düşen parça | Önce, dört adımda | Şimdi, dört adımda |
+| --- | --- | --- |
+| çelik bilye → çelik levha, levhada | 1,01–1,03 MPa | 18,2 MPa |
+| PLA kutu, 0,5 m | 13,6–18,4 | 21,7–22,0 |
+| PLA çubuk, 0,5 m | 7,4–44,6 | 46,3–46,5 |
+
+- **Vurulan parça esner.** Yarım sinüs rijit parçanındır. Parça kendi kipleriyle temas yayının üstünde adımlanır: kütle (J/((1 + e)·v), eklemlerin getirdiğiyle
+  birlikte) yaya v ile gelir, parça bükülerek yol verir, kuvvet düşüp uzar. Robotun 0,5 g'lık pervanesi duvara değince 740 N, 68 µs yazılıyordu; 1,6 N, 33 ms.
+- **Yumuşayan darbe bağlı parçalara geçer.** Vurulan parçalar önce çözülür; öbürleri aynı momentumu onun süresiyle alır (aynı robotta motor 173 → 1 MPa).
+
+Kuramla: serbest çubuğun ortasına darbede karşı yüz kiriş kiplerinin %5'i içinde (ilk periyodun 0,3, 0,8 ve 2,5 katı süreyle), bir kenara inen çubukta %3'ü içinde,
+bilyenin kuvveti Hertz'in %2'si içinde.
+
+Kalan: yalnız vurulan parçanın esnemesi sayılır; sert bir parçanın arkasındaki esnek parçanın (arabanın teker bilyesini tutan plaka) verdiği yol sayılmaz, orada kuvvet
+fazladır. Köşeli cisimlerin temas süresi malzeme çiftinin tek bir sertliğinden gelir (çelik 2·10⁶ N/m), köşenin ya da yüzün biçiminden değil. Canlı kırılma salınımı saymaz.
+
 ## Render'ın öbür sonuçları aynı gözle
 
 Gerilmede çıkan türden hata (sonucu parçanın değil ızgaranın ya da ayrı tutulan bir modelin belirlemesi) ısıda ve havada da arandı.
@@ -168,7 +198,9 @@ Gerilmede çıkan türden hata (sonucu parçanın değil ızgaranın ya da ayrı
 Her biri ayrı dilim; giriş koşulu yanında.
 
 1. **Havada yerel ince ızgara.** Yuvarlak ve ince parçaların çevresinde.
-2. **Canlı plan.** Isınan bölgenin gerilme artışı, yalnız o bölge için istenir; güçlü bağlaşım birlikte yinelenir.
+2. **Bağlı parçaların ortak kipleri.** Darbede montajın kendi esnekliği: her parçanın serbest kipleri eklemlerde birleştirilir.
+3. **Yorulma.** Çevrimler 30 andan değil bütün kayıttan, işaretli genlikle.
+4. **Canlı plan.** Isınan bölgenin gerilme artışı, yalnız o bölge için istenir; güçlü bağlaşım birlikte yinelenir.
 
 ## Öğrenilmiş modelin yeri
 

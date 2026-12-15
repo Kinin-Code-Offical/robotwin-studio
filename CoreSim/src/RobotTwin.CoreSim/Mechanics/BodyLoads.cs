@@ -17,7 +17,7 @@ namespace RobotTwin.CoreSim.Mechanics
     /// <summary>[ai-katman] One load on a body: a force at a point and a torque beside it (world frame, N and N·m).</summary>
     public readonly struct BodyLoad
     {
-        public BodyLoad(LoadSource source, Vec3 point, Vec3 force, Vec3 torque, SceneBody? by, SceneJoint? joint = null, SceneTether? rope = null, Vec3 normal = default)
+        public BodyLoad(LoadSource source, Vec3 point, Vec3 force, Vec3 torque, SceneBody? by, SceneJoint? joint = null, SceneTether? rope = null, Vec3 normal = default, double when = double.NaN, int contact = -1)
         {
             Source = source;
             Point = point;
@@ -27,6 +27,8 @@ namespace RobotTwin.CoreSim.Mechanics
             Joint = joint;
             Rope = rope;
             Normal = normal;
+            When = when;
+            Contact = contact;
         }
 
         public LoadSource Source { get; }
@@ -42,6 +44,12 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>[hf-render] A contact's normal, the way it pushes the body (world frame); zero for the others.</summary>
         public Vec3 Normal { get; }
+
+        /// <summary>[darbe-yuku] When in the last step a contact pressed (s from its start); NaN for the others.</summary>
+        public double When { get; }
+
+        /// <summary>[darbe-yuku] Which of the contacts given it is; −1 for the others.</summary>
+        internal int Contact { get; }
     }
 
     public sealed partial class SceneBody
@@ -62,12 +70,14 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>The loads on <paramref name="body"/>, of the contacts given and of the scene's joints and ropes over its last step.</summary>
         public static void On(PhysicsScene scene, SceneBody body, IReadOnlyList<ContactSample> contacts, List<BodyLoad> into)
         {
-            foreach (var c in contacts)
+            for (int i = 0; i < contacts.Count; i++)
             {
+                var c = contacts[i];
                 if (c.A != body && c.B != body) continue;
                 bool first = c.A == body;
                 double side = first ? 1 : -1;
-                into.Add(new BodyLoad(LoadSource.Contact, c.Point, c.ForceOnA * side, c.CoupleOnA * side, first ? c.B : c.A, null, null, c.Normal * side));
+                var at = (first ? c.OnA : c.OnB) is { } on ? body.ToWorld(on) : c.Point;   // [darbe-yuku] on the body where it is now
+                into.Add(new BodyLoad(LoadSource.Contact, at, c.ForceOnA * side, c.CoupleOnA * side, first ? c.B : c.A, null, null, c.Normal * side, c.When, i));
             }
 
             foreach (var j in scene.Joints)

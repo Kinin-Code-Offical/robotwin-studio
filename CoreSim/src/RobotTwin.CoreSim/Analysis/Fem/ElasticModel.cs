@@ -69,6 +69,9 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// <summary>[fem-yukler] The part's spin changing (rad/s², the part's frame): the body force −ρ·α × r about its centre of mass that answers it.</summary>
         public Vec3 AngularAcceleration { get; set; }
 
+        /// <summary>[darbe-yuku] The part swinging in itself (<see cref="SwingLoad"/>).</summary>
+        public SwingLoad? Swing { get; set; }
+
         /// <summary>[fem-yukler] This load at each of several moments, when it has them (loads from a simulation); itself is the first one's.</summary>
         internal List<FemLoadCase> Moments { get; } = new List<FemLoadCase>();
 
@@ -298,6 +301,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
 
         public void Assemble(CancellationToken cancel = default)
         {
+            _mass = new KeptMass();
             var k = SparseMatrix.FromNodeGraph(Mesh.Nodes.Count, Mesh.Elements, 3);
             var n = new double[10];
             var dn = new double[30];
@@ -635,6 +639,21 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 }
 
                 sumM -= InertiaTimes(turn);
+            }
+
+            if (lc.Swing != null)
+            {
+                var ma = new double[DofCount];
+                Masses().Multiply(lc.Swing.On(Mesh), ma);
+                for (int n = 0; n < Mesh.Nodes.Count; n++)
+                {
+                    var fn = new Vec3(-ma[3 * n], -ma[3 * n + 1], -ma[3 * n + 2]);
+                    f[3 * n] += fn.X;
+                    f[3 * n + 1] += fn.Y;
+                    f[3 * n + 2] += fn.Z;
+                    sumF += fn;
+                    sumM += (Mesh.Nodes[n] - CenterOfMass).Cross(fn);
+                }
             }
 
             AddBodyAcceleration(f, lc.Gravity);

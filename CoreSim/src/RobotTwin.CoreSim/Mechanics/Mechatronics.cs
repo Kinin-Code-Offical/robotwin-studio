@@ -1116,10 +1116,10 @@ namespace RobotTwin.CoreSim.Mechanics
             PeakAcceleration = Math.Max(PeakAcceleration, accel);
             PeakImpactForce = Math.Max(PeakImpactForce, force);
 
-            // A crash: the (soft) wheel springs carry over 20× the weight, or a hard contact does
+            // A crash: the (soft) wheel springs carry over 20× the weight, or a hard contact's peak does
             // so at a real collision speed (> 2 m/s, i.e. more than a ~20 cm drop). A stiff
             // touchdown at walking pace briefly reaches many g without being a crash.
-            bool crash = springs > 20 * weight || (rigid > 10 * weight && body.PeakImpactSpeed > 2.0) || rigid > 100 * weight;
+            bool crash = springs > 20 * weight || (rigid > 22 * weight && body.PeakImpactSpeed > 2.0) || rigid > 220 * weight;
             if (crash && Time - _lastCrash > 0.5)
             {
                 _lastCrash = Time;

@@ -698,8 +698,8 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         public double TreadDeflection { get; set; } = 3e-4;
 
-        /// <summary>Impacts above this many times a body's weight are reported as events.</summary>
-        public double ImpactReportG { get; set; } = 15;
+        /// <summary>Impacts whose peak is above this many times a body's weight are reported as events ([darbe-yuku] a plastic box's peak is 2.2 times the mean it was given by: 15 of those).</summary>
+        public double ImpactReportG { get; set; } = 33;
 
         public double Time { get; private set; }
         public int ContactCount => _contactCount;
@@ -885,6 +885,7 @@ namespace RobotTwin.CoreSim.Mechanics
             double h = dt / n;
             _h = h;
             _pairStep = dt;   // [cift-itis]
+            _stepFrom = Time;   // [darbe-yuku]
             _stepContacts?.Clear();
             int count = Bodies.Count;
             EnsureBodyArrays(count);
@@ -2886,18 +2887,24 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
                 if (c.Vn0 < -RestitutionThreshold && c.Pn > 0)
                 {
-                    double tau = Math.Max(h, Math.PI * Math.Sqrt(c.MassN / c.Stiff));
-                    double force = c.Pn / tau;
-                    if (c.RollR > 0 && Hertz(c, -c.Vn0) is { } hz)
+                    // [darbe-yuku] as Hertz's a peak, whatever the substep is: the contact takes up what comes at it as a spring, to v·√(k·m),
+                    // and gives back e of it in e of the time. (It was the impulse's mean over the whole time of a spring that loses
+                    // nothing, and a light part on a stiff one was struck the softer the longer the substep.)
+                    // What it stopped, by what it took to stop it: its share of the body where four corners land at once, and what the
+                    // joints brought with it (a propeller of half a gram on a robot that runs into a wall with it: timed by its own mass,
+                    // the robot's push took 68 µs for 2 ms, at 30 times the force)
+                    double met = c.Pn / ((1 + c.E) * -c.Vn0);
+                    double force = -c.Vn0 * Math.Sqrt(c.Stiff * met), tau = Math.PI / 2 * c.Pn / force;
+                    if (c.RollR > 0 && Hertz(c, -c.Vn0, met) is { } hz)
                     {
                         tau = hz.Duration;   // [d2-9] a round body's blow as Hertz's contact gives it
                         force = hz.Peak;
                     }
                     var at = _state[c.SA].X + c.RA;
                     var other = c.B >= 0 ? Bodies[c.B] : null;
-                    Record(Bodies[c.A], force, at, -c.Vn0, c.MassN, tau, other, c.Pn);
-                    if (other != null && !other.IsStatic) Record(other, force, at, -c.Vn0, c.MassN, tau, Bodies[c.A], c.Pn);
-                    Hear(Bodies[c.A], other, at, -c.Vn0, c.MassN);   // [ses] PhysicsScene.Sound.cs
+                    Record(Bodies[c.A], force, at, -c.Vn0, met, tau, other, c.Pn);
+                    if (other != null && !other.IsStatic) Record(other, force, at, -c.Vn0, met, tau, Bodies[c.A], c.Pn);
+                    Hear(Bodies[c.A], other, at, -c.Vn0, met);   // [ses] PhysicsScene.Sound.cs
                 }
             }
 
@@ -2968,9 +2975,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// materials' 1/((1 − ν₁²)/E₁ + (1 − ν₂²)/E₂) (the floor as concrete: 30 GPa, 0.2), R the round body's radius at the
         /// contact. A 20 mm steel ball dropped 0.5 m on steel presses 6.7 kN for 56 µs. Null when the materials are unknown.
         /// </summary>
-        private (double Peak, double Duration)? Hertz(in Contact c, double v)
+        private (double Peak, double Duration)? Hertz(in Contact c, double v, double m)
         {
-            if (!(v > 0) || !(c.MassN > 0)) return null;
+            if (!(v > 0) || !(m > 0)) return null;
             static (double E, double Nu) Elastic(SceneBody? b)
             {
                 if (b == null) return (30e9, 0.2);
@@ -2980,7 +2987,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             var (e1, n1) = Elastic(Bodies[c.A]);
             var (e2, n2) = Elastic(c.B >= 0 ? Bodies[c.B] : null);
-            double es = 1 / ((1 - n1 * n1) / e1 + (1 - n2 * n2) / e2), r = c.RollR, m = c.MassN;
+            double es = 1 / ((1 - n1 * n1) / e1 + (1 - n2 * n2) / e2), r = c.RollR;
             double delta = Math.Pow(15 * m * v * v / (16 * es * Math.Sqrt(r)), 0.4);
             double peak = 4.0 / 3 * es * Math.Sqrt(r) * Math.Pow(delta, 1.5);
             double duration = 2.868 * Math.Pow(m * m / (r * es * es * v), 0.2);
@@ -2999,6 +3006,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 b.PeakImpactSpeed = speed;
                 b.PeakImpactMass = mass;
                 b.PeakImpactDuration = duration;
+                b.PeakImpactImpulse = impulse;
                 b.PeakImpactWith = other;   // [hf-cizge] a blow inside the step is an edge of the interaction graph
             }
 

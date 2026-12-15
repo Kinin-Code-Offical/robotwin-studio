@@ -65,6 +65,20 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// <summary>[modal] The rule's points and weights, for tests (barycentric coordinates; weights sum to 1/6).</summary>
         internal static IReadOnlyList<(double[] L, double W)> MassRule => Degree5;
 
+        private sealed class KeptMass
+        {
+            public SparseMatrix? Matrix;
+        }
+
+        private KeptMass _mass = new KeptMass();   // shared by the models beside it
+
+        /// <summary>[darbe-yuku] <see cref="AssembleMass"/>, made once for an assembled model.</summary>
+        internal SparseMatrix Masses(CancellationToken cancel = default)
+        {
+            var kept = _mass;
+            lock (kept) return kept.Matrix ??= AssembleMass(cancel);
+        }
+
         /// <summary>[modal] The consistent mass matrix, on the stiffness matrix's own pattern (so the two add value by value).</summary>
         public SparseMatrix AssembleMass(CancellationToken cancel = default)
         {
@@ -73,9 +87,9 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             var dn = new double[30];
             var g = new double[30];
             var me = new double[_npe * _npe];
-            double rho = Material.Density;
             for (int e = 0; e < Mesh.Elements.Count; e++)
             {
+                double rho = MaterialOf(e).Density;
                 if ((e & 1023) == 0) cancel.ThrowIfCancellationRequested();
                 var el = Mesh.Elements[e];
                 Array.Clear(me, 0, me.Length);
@@ -111,7 +125,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         {
             if (Stiffness == null) Assemble(cancel);
             var k = Stiffness!;
-            var mass = AssembleMass(cancel);
+            var mass = Masses(cancel);
             int n = DofCount;
             fixedDof ??= new bool[n];
             free = free || !fixedDof.Any(f => f);
@@ -192,7 +206,15 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             }
 
             var x = new double[q][];
-            for (int j = 0; j < q; j++) x[j] = Fresh();
+            var smooth = free ? SmoothModes(mass, rigid).Shapes : new List<double[]>();   // near already: half the rounds
+            for (int j = 0; j < q; j++)
+            {
+                // the last third from nowhere: a mode of a symmetry no cubic has (a plate's with two waves each way) is found by these alone
+                x[j] = Fresh();
+                if (j >= smooth.Count || 3 * j >= 2 * q) continue;
+                for (int i = 0; i < n; i++) x[j][i] = smooth[j][i];
+            }
+
             Straighten(x);
 
             // [f-render-hiz-2] K + αM factored once (it is the same every round): each solve is two triangular sweeps, the vectors
@@ -279,6 +301,99 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// [darbe-yuku] A free part's lowest frequencies from above and at once (Rayleigh–Ritz): the best its modes can be as cubics of the
+        /// place. A compact part's first is within a few per cent; one of thin walls or long arms is softer than that.
+        /// </summary>
+        internal double[] FrequenciesAtMost(CancellationToken cancel = default)
+        {
+            if (Stiffness == null) Assemble(cancel);
+            var mass = Masses(cancel);
+            return SmoothModes(mass, RigidMotions(mass)).Frequencies;
+        }
+
+        private (double[] Frequencies, List<double[]> Shapes) SmoothModes(SparseMatrix mass, List<(double[] V, double[] Mv)> rigid)
+        {
+            int n = DofCount, nodes = Mesh.Nodes.Count;
+            var box = Mesh.Bounds();
+            var middle = (box.Min + box.Max) * 0.5;
+            var half = (box.Max - box.Min) * 0.5;
+            var fields = new List<(double[] V, double[] Mv)>();
+            for (int order = 1; order <= 3; order++)
+                for (int a = order; a >= 0; a--)
+                    for (int b = order - a; b >= 0; b--)
+                        for (int c = 0; c < 3; c++)
+                        {
+                            var v = new double[n];
+                            for (int k = 0; k < nodes; k++)
+                            {
+                                var p = Mesh.Nodes[k] - middle;
+                                v[3 * k + c] = Math.Pow(p.X / Math.Max(1e-9, half.X), a) * Math.Pow(p.Y / Math.Max(1e-9, half.Y), b) * Math.Pow(p.Z / Math.Max(1e-9, half.Z), order - a - b);
+                            }
+
+                            var mv = new double[n];
+                            mass.Multiply(v, mv);
+                            double was = 0, now = 0;
+                            for (int i = 0; i < n; i++) was += v[i] * mv[i];
+                            for (int pass = 0; pass < 2; pass++)
+                                foreach (var (r, mr) in rigid.Concat(fields))
+                                {
+                                    double s = 0;
+                                    for (int i = 0; i < n; i++) s += v[i] * mr[i];
+                                    for (int i = 0; i < n; i++) v[i] -= s * r[i];
+                                }
+
+                            mass.Multiply(v, mv);
+                            for (int i = 0; i < n; i++) now += v[i] * mv[i];
+                            if (!(now > 1e-12 * was)) continue;   // one of the motions as a whole, or of those before it
+                            double scale = 1 / Math.Sqrt(now);
+                            for (int i = 0; i < n; i++)
+                            {
+                                v[i] *= scale;
+                                mv[i] *= scale;
+                            }
+
+                            fields.Add((v, mv));
+                        }
+
+            int q = fields.Count;
+            var shapes = new List<double[]>();
+            if (q == 0) return (Array.Empty<double>(), shapes);
+            var kr = new double[q * q];
+            var one = new double[q * q];
+            var kz = new double[n];
+            for (int c = 0; c < q; c++)
+            {
+                Stiffness!.Multiply(fields[c].V, kz);
+                one[c * q + c] = 1;
+                for (int r = 0; r <= c; r++)
+                {
+                    double s = 0;
+                    var v = fields[r].V;
+                    for (int i = 0; i < n; i++) s += v[i] * kz[i];
+                    kr[r * q + c] = kr[c * q + r] = s;
+                }
+            }
+
+            var lambda = new double[q];
+            var phi = new double[q, q];
+            if (!GeneralisedEigen(kr, one, q, lambda, phi)) return (Array.Empty<double>(), shapes);
+            for (int j = 0; j < q; j++)
+            {
+                var v = new double[n];
+                for (int c = 0; c < q; c++)
+                {
+                    double f = phi[c, j];
+                    var z = fields[c].V;
+                    for (int i = 0; i < n; i++) v[i] += f * z[i];
+                }
+
+                shapes.Add(v);
+            }
+
+            return (lambda.Select(l => Math.Sqrt(Math.Max(0, l)) / (2 * Math.PI)).ToArray(), shapes);
         }
 
         /// <summary>[kip-saglam] A free part's six motions as a whole, M-orthonormal: its shifts and its turns about its centre of mass, with M times each.</summary>

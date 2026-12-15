@@ -46,9 +46,13 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
     /// </summary>
     public sealed class StressModels
     {
+        /// <summary>[darbe-yuku] The blows of the parts solved so far, as their own give made them: what they pass on to the parts joined to them.</summary>
+        internal StressJob.BlowBook Blows { get; } = new StressJob.BlowBook();
+
         private readonly Dictionary<PartGeometry, PartGeometry> _first = new Dictionary<PartGeometry, PartGeometry>();
         private readonly Dictionary<PartGeometry, int> _left = new Dictionary<PartGeometry, int>();
         private readonly Dictionary<PartGeometry, (TetMesh Mesh, ElasticModel Model)> _made = new Dictionary<PartGeometry, (TetMesh, ElasticModel)>();
+        private readonly Dictionary<PartGeometry, object> _struck = new Dictionary<PartGeometry, object>();   // [darbe-yuku] how they swing under a blow
 
         public StressModels(IEnumerable<PartGeometry> parts)
         {
@@ -71,10 +75,22 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             if (_first.TryGetValue(part, out var first) && _left[first] > 1) _made[first] = (mesh, model);
         }
 
+        /// <summary>[darbe-yuku] What <paramref name="make"/> makes for the first of a kind, for every one of them.</summary>
+        internal T Once<T>(PartGeometry part, Func<T> make) where T : class
+        {
+            if (!_first.TryGetValue(part, out var first)) return make();
+            if (_struck.TryGetValue(first, out var made)) return (T)made;
+            var its = make();
+            _struck[first] = its;
+            return its;
+        }
+
         /// <summary>The part is solved: what the last of its kind used is let go.</summary>
         internal void Done(PartGeometry part)
         {
-            if (_first.TryGetValue(part, out var first) && --_left[first] <= 0) _made.Remove(first);
+            if (!_first.TryGetValue(part, out var first) || --_left[first] > 0) return;
+            _made.Remove(first);
+            _struck.Remove(first);
         }
     }
 
@@ -83,7 +99,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
     /// FEM (or a beam model for slender links) loaded with the recorded contact forces, joint
     /// reactions, gravity and inertia (inertia relief), material from the part.
     /// </summary>
-    public static class StressJob
+    public static partial class StressJob
     {
         /// <summary>
         /// Indices of the instants to solve: half at the largest load peaks, apart from one another, and half evenly spaced.
@@ -131,7 +147,8 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             var b = part.Solid.Bounds.Size;
             var dims = new[] { b.X, b.Y, b.Z }.OrderByDescending(x => x).ToArray();
             bool slender = dims[1] > 0 && dims[0] / dims[1] >= 6 && (part.Shape == "box" || part.Shape == "cylinder");
-            bool beam = s.StressMethod == "beam" ? part.Shape == "box" || part.Shape == "cylinder" : s.StressMethod == "auto" && slender;
+            // [darbe-yuku] a blow swings a slender part in itself: that is solved on its mesh
+            bool beam = s.StressMethod == "beam" ? part.Shape == "box" || part.Shape == "cylinder" : s.StressMethod == "auto" && slender && !instants.Any(i => loads[i].Struck);
             if (beam) return RunBeam(part, mat, s, result, loads, instants, cancel, progress);
             return RunTet(part, mat, s, result, loads, instants, cancel, progress, models);
         }
@@ -177,6 +194,9 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
         private const double HardFrom = 0.05, GivesWay = 1.25;
 
         private const int MostRounds = 5, MostElements = 60000;
+
+        /// <summary>[darbe-yuku] The hardest of a part's blows besides those solved, worked out for the parts joined to it.</summary>
+        private const int MostBlows = 120;
 
         /// <summary>[hf-render] Round a node, out to two of the elements there: cut to half their length.</summary>
         private static RefineRegion Round(TetMesh mesh, int node)
@@ -326,6 +346,17 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
 
             var model = made?.Model.Beside() ?? On(mesh);
             StressFrame[] frames = Array.Empty<StressFrame>();
+
+            // [darbe-yuku] each instant's loads; at a blow those of the moment the part is strained most, with how it swings then
+            var asked = instants.Select(i => (Loads: loads[i], Swing: (SwingLoad?)null, Told: (BlowTold?)null)).ToArray();
+            Blows();
+            FemLoadCase CaseAt(int k)
+            {
+                var lc = CaseOf(asked[k].Loads, relief, joints: true);
+                lc.Swing = asked[k].Swing;
+                return lc;
+            }
+
             All();
             if (made == null) models?.Keep(part, mesh, model.Beside());
             if (s.AutoMesh) Settle();
@@ -359,6 +390,32 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             if (relief) result.Notes.Add("Serbest parça: atalet dengesi (inertia relief) ile çözüldü — yükleri dengeleyen rijit ivme gövde kuvveti olarak uygulandı.");
             else result.Notes.Add("Sabit parça: en alt yüzeyi mesnetli kabul edildi.");
 
+            void Blows()
+            {
+                if (!asked.Any(a => a.Loads.Struck)) return;
+                BlowResponse Make() => new BlowResponse(part.Solid, mesh, model.Beside(), relief, On, baseYield, s, cancel);
+                var blow = models?.Once(part, Make) ?? Make();
+                Shared(asked.Length, s, cancel, k =>
+                {
+                    var ls = asked[k].Loads;
+                    if (!ls.Struck) return;
+                    var em = blow.Beside();
+                    At(em, ls);
+                    asked[k] = blow.Worst(em, ls, models?.Blows);
+                });
+
+                // and its other blows, which the parts joined to it may be asked about
+                if (models == null) return;
+                var solved = new HashSet<int>(instants);
+                var others = Enumerable.Range(0, loads.Count).Where(i => !solved.Contains(i) && loads[i].Blows.Any(b => b.Mass > 0)).OrderByDescending(i => loads[i].Magnitude).ThenBy(i => i).Take(MostBlows).ToArray();
+                Shared(others.Length, s, cancel, k =>
+                {
+                    var em = blow.Beside();
+                    At(em, loads[others[k]]);
+                    blow.Keep(em, loads[others[k]], models.Blows);
+                });
+            }
+
             // Every instant on the model as it is. [hf-render] The stress is linear in the loads, and a part's thirty instants are
             // made of a few: its weight, its inertia and its joints' forces turn and grow. The loads that span them all to a
             // thousandth are solved, and each instant put together from them: three to nine solutions for most parts (a wheel's
@@ -382,9 +439,8 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                 });
                 Each(given.Length, (em, k) =>
                 {
-                    var ls = loads[instants[k]];
-                    double temp = At(em, ls);
-                    var lc = CaseOf(ls, relief, joints: true);
+                    double temp = At(em, asked[k].Loads);
+                    var lc = CaseAt(k);
                     var f = em.LoadVector(lc, out var accel, out double total);
                     given[k] = new Given(lc, f, accel, total, temp, em.Material.Yield);
                 });
@@ -487,8 +543,8 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                         if (finer.Elements.Count > onMesh.Elements.Count && finer.Elements.Count < MostElements)
                         {
                             its = On(finer);
-                            At(its, loads[instants[k]]);
-                            var sol = its.Solve(CaseOf(loads[instants[k]], relief, joints: true), cancel);
+                            At(its, asked[k].Loads);
+                            var sol = its.Solve(CaseAt(k), cancel);
                             off = Math.Abs(sol.MaxVonMises - peak) / Math.Max(1e-300, sol.MaxVonMises);
                             (peak, node, works) = (sol.MaxVonMises, sol.MaxVonMisesNode, 1 / sol.MinSafetyFactor);
                         }
@@ -574,7 +630,8 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                 if (ci < 0 || result.Frames[k].MaxVonMises > result.Frames[ci].MaxVonMises) ci = k;
             if (ci >= 0)
             {
-                var critCase = CaseOf(loads[instants[ci]], relief, joints: true);
+                var critCase = CaseAt(ci);
+                if (asked[ci].Told is { } told) result.Notes.Add(told.Words);
                 result.ExportForces = model.LoadVector(critCase, out _, out _);
                 var fixedDof = relief && !model.HasUserSupports ? model.ThreeTwoOne() : model.Fixed;
                 result.ExportFixed = Enumerable.Range(0, fixedDof.Length).Where(i => fixedDof[i]).ToArray();

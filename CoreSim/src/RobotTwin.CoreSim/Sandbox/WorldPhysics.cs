@@ -181,7 +181,7 @@ namespace RobotTwin.CoreSim.Sandbox
             p.Scene.Iterations = 16;
             p.Scene.RelaxIterations = 4;
             // Small light parts see large accelerations on ordinary touches; report real knocks only.
-            p.Scene.ImpactReportG = 40;
+            p.Scene.ImpactReportG = 87;   // of the blow's peak
             p.ConfigureGround(env); // [phys] material-pair floor friction scaled to the tyre grip μ, regions, sleeping
             foreach (var ob in env.Obstacles)
             {

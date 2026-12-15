@@ -455,7 +455,10 @@ namespace RobotTwin.CoreSim.Analysis
                 }
 
                 var models = new StressModels(parts.Values);   // [hf-render] equal parts share their mesh and their factor
-                foreach (var id in stressIds)
+                // [darbe-yuku] the parts that were struck first: how they gave way is what those joined to them feel
+                bool Hit(string id) => result.Loads.TryGetValue(id, out var its) && its.Any(l => l.Blows.Any(b => b.Mass > 0));
+                var solved = new Dictionary<string, StressResult>(StringComparer.Ordinal);
+                foreach (var id in stressIds.OrderBy(id => Hit(id) ? 0 : 1))
                 {
                     if (cancel.IsCancellationRequested) break;
                     parts.TryGetValue(id, out var part);
@@ -477,9 +480,12 @@ namespace RobotTwin.CoreSim.Analysis
 
                     result.Loads.TryGetValue(id, out var loads);
                     string label = "Gerilme: " + part.Name;
-                    result.Stress.Add(StressJob.Run(part, s, (IReadOnlyList<LoadSample>?)loads ?? Array.Empty<LoadSample>(), cancel, p => progress?.Invoke(label, p), models));
+                    solved[id] = StressJob.Run(part, s, (IReadOnlyList<LoadSample>?)loads ?? Array.Empty<LoadSample>(), cancel, p => progress?.Invoke(label, p), models);
                     models.Done(part);
                 }
+
+                foreach (var id in stressIds)
+                    if (solved.TryGetValue(id, out var stress)) result.Stress.Add(stress);
 
                 timing.Stress = Seconds(Stopwatch.GetTimestamp() - phase);
                 phase = Stopwatch.GetTimestamp();

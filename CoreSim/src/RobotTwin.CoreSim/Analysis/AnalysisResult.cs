@@ -115,6 +115,31 @@ namespace RobotTwin.CoreSim.Analysis
     /// <summary>All loads on one part at one sample (body frame).</summary>
     public sealed class LoadSample
     {
+        /// <summary>
+        /// [darbe-yuku] The blow in one load: its force at its peak (the part's frame), how long it lasts, half a sine (0: none of it is a
+        /// blow's), and when it started against the hardest one (s; two corners land one after the other). Where the part itself was
+        /// struck there: how fast (m/s, as an elastic blow of the same peak) and what mass it stopped (kg); else 0. And whose blow it is:
+        /// the body that was struck, and when (the scene's time; neither is kept in a file).
+        /// </summary>
+        internal readonly struct Blow
+        {
+            public Blow(Vec3 force, double time, double from, double speed = 0, double mass = 0, string? by = null, double at = 0)
+            {
+                By = by;
+                At = at;
+                Force = force;
+                Time = time;
+                From = from;
+                Speed = speed;
+                Mass = mass;
+            }
+
+            public readonly Vec3 Force;
+            public readonly double Time, From, Speed, Mass;
+            public readonly string? By;
+            public readonly double At;
+        }
+
         public double Time { get; set; }
         public Vec3 Gravity { get; set; }
         public Vec3 Omega { get; set; }
@@ -140,6 +165,50 @@ namespace RobotTwin.CoreSim.Analysis
 
         /// <summary>[hf-render] Which way each touch pushes into the part (its frame); zero for a push or a rope, the surface there says it.</summary>
         internal List<Vec3> Touches { get; } = new List<Vec3>();
+
+        /// <summary>
+        /// [darbe-yuku] The blow in each load, beside <see cref="Loads"/>; empty where nothing struck. The loads are those
+        /// <see cref="BlowAt"/> after the hardest starts, when they are largest.
+        /// </summary>
+        internal List<Blow> Blows { get; } = new List<Blow>();
+
+        /// <summary>[darbe-yuku] How long after the hardest blow's start these loads are (s).</summary>
+        public double BlowAt { get; internal set; }
+
+        /// <summary>[darbe-yuku] Whether something struck the part then.</summary>
+        internal bool Struck => Blows.Count > 0;
+
+        /// <summary>[darbe-yuku] A blow's force as a share of its peak, <paramref name="t"/> after its start: half a sine as long as it lasts.</summary>
+        internal static double Pulse(double t, double lasts) => t > 0 && t < lasts ? Math.Sin(Math.PI * t / lasts) : 0;
+
+        /// <summary>[darbe-yuku] These loads with each blow at <paramref name="share"/> of its peak, <paramref name="t"/> after the hardest one starts.</summary>
+        internal LoadSample After(double t, Func<Blow, double> share) => With((f, b) => f + b.Force * (share(b) - Pulse(BlowAt - b.From, b.Time)), t);
+
+        /// <summary>[darbe-yuku] The blow alone, the share of it that lasts <paramref name="lasts"/> from <paramref name="from"/>, at its peak.</summary>
+        internal LoadSample BlowAlone(double lasts, double from)
+        {
+            var s = With((_, b) => b.Time == lasts && b.From == from ? b.Force : Vec3.Zero, 0);
+            s.Gravity = s.Omega = s.Acceleration = s.AngularAcceleration = Vec3.Zero;
+            return s;
+        }
+
+        private LoadSample With(Func<Vec3, Blow, Vec3> force, double at)
+        {
+            var s = new LoadSample
+            {
+                Time = Time, Gravity = Gravity, Omega = Omega, Acceleration = Acceleration, AngularAcceleration = AngularAcceleration, Mass = Mass, Fixed = Fixed, BlowAt = at
+            };
+            for (int k = 0; k < Loads.Count; k++)
+            {
+                var (p, f, kind) = Loads[k];
+                s.Loads.Add((p, force(f, k < Blows.Count ? Blows[k] : default), kind));
+            }
+
+            s.TouchOf.AddRange(TouchOf);
+            s.Touches.AddRange(Touches);
+            s.Blows.AddRange(Blows);
+            return s;
+        }
 
         /// <summary>[hf-render] The touches put together: each one's places with their forces and couples. A load of no known touch is one of its own.</summary>
         internal List<Fem.TouchLoad> Touching()
@@ -171,12 +240,14 @@ namespace RobotTwin.CoreSim.Analysis
             return all;
         }
 
+        /// <summary>How hard the part is loaded (N): its loads' sizes added up, a joint's couple as two forces 10 mm apart.</summary>
         public double Magnitude
         {
             get
             {
                 double s = 0;
-                foreach (var l in Loads) s += l.Force.Length;
+                for (int k = 0; k < Loads.Count; k++)
+                    if (Loads[k].Kind != KindContact || k >= TouchOf.Count || TouchOf[k] >= 0) s += Loads[k].Force.Length;   // a face's friction counts once, not its couple's arms too
                 return s;
             }
         }
@@ -1591,6 +1662,22 @@ namespace RobotTwin.CoreSim.Analysis
                     w.Write(l.Touches.Count);
                     foreach (var into in l.Touches) W(w, into);
                 }
+
+            // [darbe-yuku] and after those, each sample's blow
+            foreach (var kv in Loads.OrderBy(k => k.Key, StringComparer.Ordinal))
+                foreach (var l in kv.Value)
+                {
+                    w.Write(l.BlowAt);
+                    w.Write(l.Blows.Count);
+                    foreach (var b in l.Blows)
+                    {
+                        W(w, b.Force);
+                        w.Write(b.Time);
+                        w.Write(b.From);
+                        w.Write(b.Speed);
+                        w.Write(b.Mass);
+                    }
+                }
         }
 
         private void ReadLoads(BinaryReader r)
@@ -1623,6 +1710,14 @@ namespace RobotTwin.CoreSim.Analysis
                 {
                     for (int n1 = r.ReadInt32(); n1 > 0; n1--) l.TouchOf.Add(r.ReadInt16());
                     for (int n2 = r.ReadInt32(); n2 > 0; n2--) l.Touches.Add(V(r));
+                }
+
+            if (r.BaseStream.Position >= r.BaseStream.Length) return;
+            foreach (var list in read)
+                foreach (var l in list)
+                {
+                    l.BlowAt = r.ReadDouble();
+                    for (int n3 = r.ReadInt32(); n3 > 0; n3--) l.Blows.Add(new LoadSample.Blow(V(r), r.ReadDouble(), r.ReadDouble(), r.ReadDouble(), r.ReadDouble()));
                 }
         }
 
