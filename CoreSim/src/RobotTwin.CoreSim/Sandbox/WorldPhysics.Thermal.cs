@@ -29,6 +29,7 @@ namespace RobotTwin.CoreSim.Sandbox
             public double Power;             // W heating it right now
             public double LossJ;             // [dr-sigorta-enerji] J its devices lost over the physics steps since the last thermal step
             public List<AnalogDevice> Devices = new List<AnalogDevice>();
+            public Dictionary<AnalogDevice, double>? DeviceJ;   // [render-isi] J each of a board's devices lost since it was last asked; null: not kept
             public string State = "katı";
             public bool Melted;
 
@@ -683,12 +684,13 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Air speed over a part's surface (m/s): its motion through the wind plus any propeller slipstream it sits in.</summary>
         public double AirSpeedOver(string objectId) => _thermal.TryGetValue(objectId, out var n) ? AirSpeedAt(n) : 0;
 
-        private double AirSpeedAt(ThermalNode n)
+        private double AirSpeedAt(ThermalNode n, (double Density, double Viscosity, Vec3 Velocity)? water = null)
         {
             var body = n.Item.Body;
             var p = body.Position;
-            double v = body.IsStatic ? Scene.WindAt(p).Length : (body.Velocity - Scene.WindAt(p)).Length;
-            double rho = Scene.AirDensity;
+            var flow = water?.Velocity ?? Scene.WindAt(p);
+            double v = body.IsStatic ? flow.Length : (body.Velocity - flow).Length;
+            double rho = water?.Density ?? Scene.AirDensity;
             if (rho <= 0) return 0;
             foreach (var pr in Scene.Propellers)
             {
@@ -860,6 +862,13 @@ namespace RobotTwin.CoreSim.Sandbox
                         else n.Power += jet;
                     }
 
+            if (_keepHeat) HoldHeat(h);   // [render-isi] Sandbox/WorldPhysics.DeviceHeat.cs
+            SolveHeat(h);
+        }
+
+        /// <summary>The second half of a thermal step: the parts' heat as it stands, through the network, the liquids and the air, over <paramref name="h"/>.</summary>
+        private void SolveHeat(double h)
+        {
             // Convection (natural → forced by the real air speed) and linearised radiation to ambient; [shared] the part of its
             // surface a liquid wets gives its heat to the liquid instead (still water ~500 W/m²K against the air's ~10).
             const double sigma = 5.670374419e-8;
@@ -871,6 +880,18 @@ namespace RobotTwin.CoreSim.Sandbox
                 double hc = SolidConvection(n.Across > 0 ? n.Across : Math.Sqrt(n.Area / Math.PI), n.T, _ambient, v, _pressure, _humidity, out double hStill);   // [convection]
                 double tk = n.T + 273.15, ta = _ambient + 273.15;
                 double hr = n.Material.Emissivity * sigma * (tk * tk + ta * ta) * (tk + ta);
+                double stillAir = hStill + hr;
+                // [acik-su-isi] in a pool, a lake or the sea it is the water that cools it, and the water lets no radiation through
+                // (a robot's motor under water was cooled by air: 9 W took it to 250 °C)
+                bool sunk = false;
+                if (_waters.Count > 0 && WaterAt(n.Item.Body.Position) is { } open)
+                {
+                    sunk = true;
+                    v = AirSpeedAt(n, open);
+                    hc = WaterConvection(OpenLiquidAt(n.Item.Body.Position), n.Across > 0 ? n.Across : Math.Sqrt(n.Area / Math.PI), n.T, _ambient, v);
+                    hr = 0;
+                }
+
                 double wet = 0;
                 n.Wet.Clear();
                 var field = n.Field;
@@ -902,7 +923,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     for (int c = 0; c < field.Count; c++)
                     {
                         double tc = field.T[c] + 273.15;
-                        double hrc = n.Material.Emissivity * sigma * (tc * tc + ta * ta) * (tc + ta);
+                        double hrc = sunk ? 0 : n.Material.Emissivity * sigma * (tc * tc + ta * ta) * (tc + ta);
                         field.Air[c] = Math.Max(0, field.Area[c] - (wetCells?[c] ?? 0) - (n.CoveredCells?[c] ?? 0)) / (1 / (hc + hrc) + frost);
                         n.GAmbient += field.Air[c];
                     }
@@ -924,19 +945,25 @@ namespace RobotTwin.CoreSim.Sandbox
                         for (int c = 0; c < field.Count; c++) field.Air[c] += n.GroundCells[c];
                 }
 
-                double dew = RoomDew(n, hc, dry, h);
+                double dew = sunk ? 0 : RoomDew(n, hc, dry, h);
                 n.Power += dew;   // [vapour] the room's moisture: dew on it, or its condensate drying
                 Energy.Book(EnergyAccount.Room, EnergyAccount.Thermal, dew * h, "çiy");
                 // [shared] as well cooled in still air as its best-rated part says: what its surface's still-air convection and
                 // radiation fall short of are its leads, its board, its mount, which conduct whatever the air does (a draught,
                 // a prop's slipstream or a liquid cools the surface on top of them; they used to make up only the shortfall,
                 // so a rated part in a draught ran as hot as in still air)
-                double rated = 0;
+                double rated = 0, apart = 0;
                 if (!n.Inner)
                     foreach (var d in n.Devices)
                         if (d is DcMotor && n.MotorRated >= 0) rated = Math.Max(rated, n.MotorRated);
-                        else if (DeviceThermal(d) is { } ts && ts.ThermalResistance > 0) rated = Math.Max(rated, 1 / ts.ThermalResistance);
-                n.GStill = (hStill + hr) * n.Area;
+                        else if (DeviceThermal(d) is { } ts && ts.ThermalResistance > 0)
+                        {
+                            if (d.OwnPackage) apart += 1 / ts.ThermalResistance;   // [isi-ayri-paket] nine LEDs of a strip cool side by side: through one's 300 K/W its 1.5 W read 490 °C
+                            else rated = Math.Max(rated, 1 / ts.ThermalResistance);
+                        }
+
+                rated += apart;
+                n.GStill = stillAir * n.Area;
                 n.GRated = Math.Max(0, rated - n.GStill);
                 if (n.Item.StandIn && rated > 0 && n.GStill > rated)
                 {
@@ -1188,7 +1215,9 @@ namespace RobotTwin.CoreSim.Sandbox
 
                         break;
                     default:
-                        p += _booksKept ? _circuitBooks.LostIn(d) / dt : ReportedLoss(d);
+                        double lost = _booksKept ? _circuitBooks.LostIn(d) / dt : ReportedLoss(d);
+                        p += lost;
+                        if (n.DeviceJ != null) n.DeviceJ[d] = (n.DeviceJ.TryGetValue(d, out double j) ? j : 0) + lost * dt;   // [render-isi]
                         break;
                 }
             }

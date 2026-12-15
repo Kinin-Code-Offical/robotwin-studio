@@ -144,42 +144,54 @@ namespace RobotTwin.CoreSim.Analysis.Thermal
 
         public void ClearSources() => Array.Clear(Source, 0, Source.Length);
 
-        /// <summary>Adds power (W) spread uniformly over the solid cells inside a box.</summary>
+        /// <summary>
+        /// Adds power (W) spread evenly over the solid in a box, each cell by its share of it ([render-isi] a cell was all in or all
+        /// out by its middle: a 5 mm part took 4 or 9 cells of 2 mm as it lay, and read 102 or 167 °C).
+        /// </summary>
         public void AddSource(Vec3 min, Vec3 max, double watts)
         {
-            var list = new List<int>();
-            for (int k = 0; k < Nz; k++)
-            for (int j = 0; j < Ny; j++)
-            for (int i = 0; i < Nx; i++)
-            {
-                int c = Cell(i, j, k);
-                if (!IsSolid(c)) continue;
-                var p = CellCentre(i, j, k);
-                if (p.X >= min.X && p.X <= max.X && p.Y >= min.Y && p.Y <= max.Y && p.Z >= min.Z && p.Z <= max.Z) list.Add(c);
-            }
-
-            if (list.Count == 0)
-            {
-                // smaller than a cell: the nearest solid cell
-                var centre = (min + max) * 0.5;
-                int best = -1;
-                double bd = double.PositiveInfinity;
-                foreach (int c in _cells)
+            (int From, int To) Range(double lo, double hi, double origin, double d, int n) =>
+                (Math.Max(0, Math.Min(n - 1, (int)Math.Floor((lo - origin) / d))), Math.Max(0, Math.Min(n - 1, (int)Math.Floor((hi - origin) / d))));
+            static double Over(double lo, double hi, double from, double d) => Math.Max(0, Math.Min(hi, from + d) - Math.Max(lo, from));
+            var (i0, i1) = Range(min.X, max.X, Origin.X, Dx, Nx);
+            var (j0, j1) = Range(min.Y, max.Y, Origin.Y, Dy, Ny);
+            var (k0, k1) = Range(min.Z, max.Z, Origin.Z, Dz, Nz);
+            double whole = 0;
+            for (int pass = 0; pass < 2; pass++)
+                for (int k = k0; k <= k1; k++)
+                for (int j = j0; j <= j1; j++)
+                for (int i = i0; i <= i1; i++)
                 {
-                    int i = c % Nx, j = (c / Nx) % Ny, k = c / (Nx * Ny);
-                    double d = (CellCentre(i, j, k) - centre).LengthSquared;
-                    if (d < bd)
-                    {
-                        bd = d;
-                        best = c;
-                    }
+                    int c = Cell(i, j, k);
+                    if (!IsSolid(c)) continue;
+                    double v = Over(min.X, max.X, Origin.X + i * Dx, Dx) * Over(min.Y, max.Y, Origin.Y + j * Dy, Dy) * Over(min.Z, max.Z, Origin.Z + k * Dz, Dz);
+                    if (pass == 0) whole += v;
+                    else if (whole > 0) Source[c] += watts * v / whole;
                 }
 
-                if (best >= 0) Source[best] += watts;
-                return;
+            if (whole > 0) return;
+            // no solid in it: the nearest cell
+            var centre = (min + max) * 0.5;
+            int best = -1;
+            double bd = double.PositiveInfinity;
+            foreach (int c in _cells)
+            {
+                int i = c % Nx, j = (c / Nx) % Ny, k = c / (Nx * Ny);
+                double d = (CellCentre(i, j, k) - centre).LengthSquared;
+                if (d < bd)
+                {
+                    bd = d;
+                    best = c;
+                }
             }
 
-            foreach (int c in list) Source[c] += watts / list.Count;
+            if (best >= 0) Source[best] += watts;
+        }
+
+        /// <summary>[render-isi] Every cell warmer by as much.</summary>
+        public void Shift(double kelvin)
+        {
+            foreach (int c in _cells) T[c] += kelvin;
         }
 
         public double MaxTemperature()

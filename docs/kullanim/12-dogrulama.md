@@ -329,6 +329,7 @@ Adımın bıraktığı hata, hareket boyuna göre hızlandıkça büyür: sarkac
 | --- | --- | --- | --- | --- | --- |
 | <!--v:heat.conduction-->1B geçici iletim (Fourier serisi), en büyük hata | — | 0,0174 K / 80 K | — | %0,02 | 0,1 K |
 | <!--v:heat.plate-->Isıtılan plakanın konveksiyon enerji dengesi | 18,797 K | 18,798 K | +0,001 K | +0,004 % | ±2 % |
+| <!--v:heat.plate-source-->Plakanın 5 mm'lik bir yerine verilen 0,5 W (1,6 mm, 17 W/m·K, iki yüzünde 10 W/m²K), 15 mm ötedeki ısınma: sonsuz levhada Q·K₀(m·r)/(2π·k·t) | 3,218 K | 3,227 K | +0,009 K | +0,28 % | ±2 % |
 | <!--v:heat.cube-->Dünyada 20 mm çelik küp, 80 °C'den 20 °C durgun havada 10 s (toplu ısı dengesi: 20 mm kenarı üzerinden Churchill ve Chu'nun durgun hava h'si o anki sıcaklığında, başta 8,1 W/m²K, ve ε 0,3 ışınım) | 79,5512 °C | 79,5512 °C | 0 K | ≈0 % | soğumanın ±%1'i |
 | <!--v:heat.expansion-->Isıl genleşme: 520 °C'de 100 mm'lik çelik küpün tepesi 20 °C'dekine göre (ortası çevresinde büyür, α·ΔT·h/2); bronz burçta (8 mm, %0,25 boşluk) 0,5 N·m ile 0,2 s döndürülen çelik mil, büyümesinin boşluğu kapattığı sıcaklığın 15 K altında ve 35 K üstünde (20 °C gövdede 228 °C) | 300,0 µm; döner / sıkışır | 300,0 µm; 329 rad / 0,0000 rad | 0 µm | %0,0 | ±%3; sıkışmada < 0,01 rad |
 | <!--v:heat.tt-burn-->Kilitli TT motoru 4×AA'da: sargının 130 °C'yi geçip yandığı an (gövde ~14 J/K, havaya ~35 K/W, sargı gövdenin ~45 K üstünde) | ~220 s | 169 s | — | — | 150–600 s |

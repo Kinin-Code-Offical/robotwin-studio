@@ -62,10 +62,10 @@ namespace RobotTwin.CoreSim.Design
                     {
                         string k = "S" + s;
                         int a = c.Internal(k + "a"), b = c.Internal(k + "b"), r = c.Internal(k + "c");
-                        c.Add(new Led(c.Sub(k + "L1"), c.Pin("+"), a, vf, i));
-                        c.Add(new Led(c.Sub(k + "L2"), a, b, vf, i));
-                        c.Add(new Led(c.Sub(k + "L3"), b, r, vf, i));
-                        c.Add(new Resistor(c.Sub(k + "R"), r, c.Pin("-"), c.Num("resistor", 82)) { PowerRating = 0.25 });
+                        c.Add(new Led(c.Sub(k + "L1"), c.Pin("+"), a, vf, i)).OwnPackage = true;
+                        c.Add(new Led(c.Sub(k + "L2"), a, b, vf, i)).OwnPackage = true;
+                        c.Add(new Led(c.Sub(k + "L3"), b, r, vf, i)).OwnPackage = true;
+                        c.Add(new Resistor(c.Sub(k + "R"), r, c.Pin("-"), c.Num("resistor", 82)) { PowerRating = 0.25 }).OwnPackage = true;
                     }
                 },
                 P("model", "Model", "5050 beyaz, 60 LED/m"), P("color", "Renk", "white", "", "white", "warm", "red", "green", "blue"),

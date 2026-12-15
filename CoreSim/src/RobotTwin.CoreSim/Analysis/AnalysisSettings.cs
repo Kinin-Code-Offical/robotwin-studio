@@ -102,14 +102,14 @@ namespace RobotTwin.CoreSim.Analysis
         // ------------------------------------------------ thermal
         public bool Thermal { get; set; }
 
-        /// <summary>Boards / components to solve spatially (empty = all boards and powered parts).</summary>
+        /// <summary>The boards and parts whose heat is given (empty = every one whose circuit makes some).</summary>
         public List<string> ThermalObjects { get; set; } = new List<string>();
 
         /// <summary>Grid cell size (m).</summary>
         public double ThermalCell { get; set; } = 0.002;
 
-        /// <summary>Natural-convection coefficient (W/m²K).</summary>
-        public double ConvectionH { get; set; } = 10;
+        /// <summary>The still air's convection coefficient (W/m²K); 0: each part's own, by its size, its warmth and the air.</summary>
+        public double ConvectionH { get; set; }
 
         /// <summary>Extra time (s) held at the run's mean power after the recording, to approach steady state.</summary>
         public double ThermalExtend { get; set; }
@@ -331,7 +331,7 @@ namespace RobotTwin.CoreSim.Analysis
                 ["thermal"] = Thermal,
                 ["thermal_objects"] = Strs(ThermalObjects),
                 ["thermal_cell"] = ThermalCell,
-                ["convection_h"] = ConvectionH,
+                ["still_air_h"] = ConvectionH,   // [render-isi] a new name: a file from before says 10, which no one chose
                 ["thermal_extend"] = ThermalExtend,
                 ["thermal_frames"] = ThermalFrames,
                 ["liquid_hz"] = LiquidHz,
@@ -393,7 +393,7 @@ namespace RobotTwin.CoreSim.Analysis
                 Thermal = B("thermal", false),
                 ThermalObjects = L("thermal_objects"),
                 ThermalCell = D("thermal_cell", 0.002),
-                ConvectionH = D("convection_h", 10),
+                ConvectionH = D("still_air_h", 0),
                 ThermalExtend = D("thermal_extend", 0),
                 ThermalFrames = I("thermal_frames", 40),
                 LiquidHz = D("liquid_hz", 60),

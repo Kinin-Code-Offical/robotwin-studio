@@ -329,6 +329,7 @@ What the step leaves grows as the motion gets quicker for its size: a pendulum's
 | --- | --- | --- | --- | --- | --- |
 | <!--v:heat.conduction-->1D transient conduction (Fourier series), largest error | — | 0.0174 K / 80 K | — | 0.02 % | 0.1 K |
 | <!--v:heat.plate-->Convective energy balance of a heated plate | 18.797 K | 18.798 K | +0.001 K | +0.004 % | ±2 % |
+| <!--v:heat.plate-source-->0.5 W let into a 5 mm place of a plate (1.6 mm, 17 W/m·K, 10 W/m²K on both faces), its rise 15 mm away: Q·K₀(m·r)/(2π·k·t) in an infinite one | 3.218 K | 3.227 K | +0.009 K | +0.28 % | ±2 % |
 | <!--v:heat.cube-->A 20 mm steel cube in the world, 10 s from 80 °C in still 20 °C air (lumped heat balance: Churchill and Chu's still-air h over its 20 mm side at its temperature, 8.1 W/m²K at first, and radiation at ε 0.3) | 79.5512 °C | 79.5512 °C | 0 K | ≈0 % | ±1 % of the cooling |
 | <!--v:heat.expansion-->Thermal expansion: a 100 mm steel cube at 520 °C against 20 °C, its top (it grows about its middle, α·ΔT·h/2); a steel shaft in a bronze bush (8 mm, 0.25 % clearance) turned by 0.5 N·m for 0.2 s, at 15 K under and 35 K over where its growth closes the clearance (228 °C in a 20 °C housing) | 300.0 µm; turns / seized | 300.0 µm; 329 rad / 0.0000 rad | 0 µm | ≈0 % | ±3 %; < 0.01 rad seized |
 | <!--v:heat.tt-burn-->A stalled TT motor on 4×AA: when its winding passes 130 °C and burns (can ~14 J/K, ~35 K/W to the air, winding ~45 K above the can) | ~220 s | 169 s | — | — | 150–600 s |

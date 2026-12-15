@@ -151,7 +151,8 @@ namespace RobotTwin.CoreSim.Analysis
 
                     denseUntil = Math.Max(denseUntil, runner.Time + s.DenseWindow);
                 }
-                var poses = PoseRecorder(world, result.Channels);
+                if (s.Thermal) runner.Physics?.KeepHeat();   // [render-isi]
+                var poses = PoseRecorder(world, result.Channels, s.Thermal ? runner.Physics : null);
                 int n = s.SampleCount;
                 double dt = 1.0 / s.OutputRate;
                 // [replay] the live run's controller reports and interventions, at the times they were made
@@ -182,7 +183,7 @@ namespace RobotTwin.CoreSim.Analysis
                 if (resume == null)
                 {
                     probe.Sample();
-                    RecordPoses(runner.Physics, result.Channels, poses, world);
+                    RecordPoses(runner.Physics, result.Channels, poses, world, s.OutputRate);
                     RecordFieldEffects(runner.Physics, result.Channels, world);   // [render-yeni-fizik]
                     RecordCables(runner, result.Channels, world);   // [analiz-katmanlari-kalan]
                 }
@@ -362,7 +363,7 @@ namespace RobotTwin.CoreSim.Analysis
 
                         eventsSeen = result.Events.Count;
                     }
-                    RecordPoses(runner.Physics, result.Channels, poses, world);
+                    RecordPoses(runner.Physics, result.Channels, poses, world, s.OutputRate);
                     RecordFieldEffects(runner.Physics, result.Channels, world);   // [render-yeni-fizik]
                     RecordCables(runner, result.Channels, world);   // [analiz-katmanlari-kalan]
                     if (runner.Physics is { Breaks.Count: > 0 } broken) (result.Breaks ??= new BreakTrack()).Add(runner.Time, broken);   // [canli-kirilma]

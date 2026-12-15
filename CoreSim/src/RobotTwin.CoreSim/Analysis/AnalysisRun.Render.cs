@@ -44,10 +44,12 @@ namespace RobotTwin.CoreSim.Analysis
             public Channel[]? RegionPieces;   // [mesh-bolge] 7 per piece of a model split by its regions: its pose in the model's frame
             public Channel[]? ClothPoints;   // [kumas-zar] 3 per particle of a cloth: its place in the world
             public Channel? ClothNx, ClothNy;   // [kumas-zar] its grid
+            public Channel? Heat, Inside;   // [render-isi] what the part's devices turn into heat, and its hottest node inside (a motor's winding)
+            public List<(string Part, Channel Heat)>? Parts;   // [render-isi] and a board's parts, each its own
             public Channel? LiquidTemp, LiquidVapourTemp;   // [render] a liquid's temperature and its hottest puff's
         }
 
-        internal static List<PoseChannels> PoseRecorder(WorldDocument world, ChannelStore store)
+        internal static List<PoseChannels> PoseRecorder(WorldDocument world, ChannelStore store, WorldPhysics? heat = null)
         {
             var list = new List<PoseChannels>();
             // [vapour] condensate can gather on the parts where a liquid steams or the room's air is humid
@@ -76,6 +78,15 @@ namespace RobotTwin.CoreSim.Analysis
                     LiftZ = WorldPhysics.IsWing(o) ? store.Get("aero/" + id + "/col-z", o.Name + " · kaldırma merkezi z (kendi ekseninde)", "m", "Uçuş/Kanat kuvvetleri") : null
                 });
                 var pc = list[list.Count - 1];
+                if (heat != null && heat.HasDevices(id))
+                {
+                    const string hg = "Isı/Parça ısı güçleri";
+                    pc.Heat = store.Get("pose/" + id + "/heat", o.Name + " · ısı gücü", "W", hg);
+                    if (heat.HasInside(id)) pc.Inside = store.Get("pose/" + id + "/temp-inside", o.Name + " · en sıcak iç sıcaklık", "°C", "Isı/Parça sıcaklıkları");
+                    if (o.Kind == WorldObjectKind.Board)
+                        pc.Parts = heat.HeatedParts(id).Select(r => (r, store.Get("pose/" + id + "/heat/" + r, o.Name + " · " + r + " · ısı gücü", "W", hg))).ToList();
+                }
+
                 if (damp && !WorldPhysics.IsLiquid(o)) pc.Wet = store.Get("wet/" + id, o.Name + " · üstündeki yoğuşma", "g", "Sıvılar/Yoğuşma");
                 if (ReadyParts.Of(o)?.Kind == ReadyPartKind.Propeller)
                     pc.PropThrust = store.Get("prop/" + id + "/thrust", o.Name + " · itki", "N", "Uçuş/Pervaneler");
@@ -256,7 +267,7 @@ namespace RobotTwin.CoreSim.Analysis
             }
         }
 
-        internal static void RecordPoses(WorldPhysics? physics, ChannelStore store, List<PoseChannels> list, WorldDocument world)
+        internal static void RecordPoses(WorldPhysics? physics, ChannelStore store, List<PoseChannels> list, WorldDocument world, double rate = 0)
         {
             var wet = physics?.CondensateByObject();
             foreach (var p in list)
@@ -284,6 +295,14 @@ namespace RobotTwin.CoreSim.Analysis
                 store.Set(p.Qz, q.Z);
                 store.Set(p.Port, physics?.PortAngle(p.Id) ?? 0);
                 store.Set(p.Temp, physics?.TemperatureOf(p.Id) ?? world.Environment.AmbientC);
+                if (p.Heat != null) store.Set(p.Heat, physics?.HeatOf(p.Id) ?? 0);
+                if (p.Inside != null) store.Set(p.Inside, physics?.HottestOf(p.Id) ?? world.Environment.AmbientC);
+                if (p.Parts != null)
+                {
+                    var lost = physics?.TakeDeviceHeat(p.Id);
+                    foreach (var (part, channel) in p.Parts) store.Set(channel, lost != null && lost.TryGetValue(part, out double j) ? j * rate : 0);
+                }
+
                 if (p.Wet != null) store.Set(p.Wet, (wet != null && wet.TryGetValue(p.Id, out double kg) ? kg : 0) * 1000);
                 if (p.GasP != null)
                 {

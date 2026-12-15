@@ -33,6 +33,12 @@ namespace RobotTwin.CoreSim.Analog
         public string Id { get; }
 
         /// <summary>
+        /// [isi-ayri-paket] It sits in a package of its own beside the other devices of its part (a strip's LEDs), so its way to
+        /// the air adds to theirs. Off: the part is one package, its datasheet's resistance every device's together.
+        /// </summary>
+        public bool OwnPackage { get; set; }
+
+        /// <summary>
         /// [split] The component the device was built for (a schematic part's designator), set by the compilers. The devices
         /// of one component are solved in one part of the circuit: they may reach each other's state directly (an encoder
         /// that reads its motor's shaft), which the solver cannot see.

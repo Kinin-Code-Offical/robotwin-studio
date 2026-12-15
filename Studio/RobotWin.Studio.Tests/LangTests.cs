@@ -250,6 +250,11 @@ public class LangTests
     [InlineData("takılmaz: D1 · değer: R1", "not fitted: D1 · value: R1")]
     [InlineData("Zaman adımı: ilk 2 s yarım adımla (250 µs) yeniden: konum en çok 0.123 mm farklı (BT1) — adımdan bağımsız sayılır",
         "Time step: the first 2 s again at half the step (250 µs): positions differ by at most 0.123 mm (BT1) — independent of the step")]
+    [InlineData("Sıcaklığı dünyanın ısı hesabından: ısı sığası 9 J/K, h = 39 W/m²K (akıştan 39), ortam 25 °C.",
+        "Its temperature from the world's own heat: heat capacity 9 J/K, h = 39 W/m²K (39 from the flow), ambient 25 °C.")]
+    [InlineData("40×30 hücre (2×2 mm), bakırıyla iletkenliği 0.3–8.8 W/m·K, ortalaması kartın dünyadaki sıcaklığı, ortam 25 °C.",
+        "40×30 cells (2×2 mm), conducting 0.3 to 8.8 W/m·K by its copper, its mean the board's temperature in the world, ambient 25 °C.")]
+    [InlineData("1S LiPo · ısı gücü", "1S LiPo · heat")]
     [InlineData("Ağ bu parça için seçildi: en zorlanan yerde yarı boy elemanla en büyük gerilme %3.4 değişiyor.",
         "The mesh was chosen for this part: with elements half as long where it works hardest, the largest stress changes by 3.4%.")]
     [InlineData("En büyük gerilme ağla yakınsamıyor: en zorlanan yerde yarı boy elemanla %27 değişiyor (keskin bir iç köşede ağ inceldikçe büyür).",

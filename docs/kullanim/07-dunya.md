@@ -1295,7 +1295,7 @@ Gerçek zamanlı çalıştırma ekrana yetişmek zorundadır. **Render** ise bir
   - iki ızgarada çözülen ilk andan gelen ızgara belirsizliği.
 
   Çözücülerin teoriden sapması: [12. Doğrulama](12-dogrulama.md).
-- **Isınma:** kartlardaki bileşenlerin güç kaybından iletim, taşınım ve ışınım çözülür.
+- **Isınma:** devrenin ısıttığı her parçanın sıcaklığı, dünyanın kendi ısı hesabından: parçaların gerçek kaybı ve ısı sığası, motorun sargısı ve gövdesi, temasla iletim, ışınım, hava ya da su. Kendi tasarımınız olan bir baskı devre kartının ayrıca haritası çıkar: her bileşenin kaybı kendi ayak izine verilir ve kartın bakırıyla yayılır.
 
 **Oynatma**
 

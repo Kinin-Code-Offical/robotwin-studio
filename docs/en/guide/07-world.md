@@ -1300,7 +1300,7 @@ Real-time running has to keep up with the screen. A **render** recomputes a reco
   - the grid uncertainty from the first instant solved on two grids.
 
   How far each solver is from theory: [12. Validation](12-validation.md).
-- **Heating:** conduction, convection and radiation from the components' power losses on the boards.
+- **Heating:** the temperature of every part the circuit heats, from the world's own heat: what each part really loses and holds, a motor's winding and can, conduction where parts touch, radiation, the air or the water. A board of your own design is mapped as well: each component's loss goes in over its own footprint and spreads by the board's copper.
 
 **Playback**
 
