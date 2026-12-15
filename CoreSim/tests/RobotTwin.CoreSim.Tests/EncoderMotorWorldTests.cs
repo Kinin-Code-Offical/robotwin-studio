@@ -54,11 +54,21 @@ namespace RobotTwin.CoreSim.Tests
             using var runner = new WorldRunner(WorldDocument.FromJson(w.ToJson()), new RunnerOptions { Firmware = false });
             var body = runner.Physics!.Scene.Bodies.Single(b => b.Id == plate.Id);
             var start = body.Position;
-            while (runner.Time < seconds - 1e-9) runner.Step(0.01);
             var motor = runner.Circuit!.DevicesOf(left.Id, "M1").OfType<RobotTwin.CoreSim.Analog.Devices.DcMotor>().Single();
+            double load = 0;   // over the second half: a wheel binding and slipping on an edge loads its motor in jerks
+            int half = 0;
+            while (runner.Time < seconds - 1e-9)
+            {
+                runner.Step(0.01);
+                if (runner.Time < seconds / 2) continue;
+                load += Math.Abs(motor.LoadTorque);
+                half++;
+            }
+
+            load /= half;
             double travel = (body.Position - start).Length;
-            _out.WriteLine($"şasi {plateWidth * 1000:0} mm geniş: {seconds} s'de {travel * 1000:0} mm; sol motor {motor.AngularVelocity / motor.GearRatio * 60 / (2 * Math.PI):0} dev/dk, yük {motor.LoadTorque * 1000:0} mN·m");
-            return (travel, motor.LoadTorque);
+            _out.WriteLine($"şasi {plateWidth * 1000:0} mm geniş: {seconds} s'de {travel * 1000:0} mm; sol motor {motor.AngularVelocity / motor.GearRatio * 60 / (2 * Math.PI):0} dev/dk, yük {load * 1000:0} mN·m");
+            return (travel, load);
         }
 
         [Fact]

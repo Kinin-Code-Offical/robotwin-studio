@@ -18,6 +18,12 @@ namespace RobotTwin.CoreSim.Sandbox
     /// circuit: a transformer. Their currents push back on the magnets near them (the magnet's sheet current in the coil's
     /// field) and the coil takes the reaction.
     ///
+    /// [enerji-induksiyon] The circuit steps first and the bodies after it, over the same millisecond. Its voltage is the flux change of
+    /// that millisecond, told from how fast the parts move as it starts (the flux told so far is kept, so what was told wrong is made up
+    /// in the next), and the push on the magnet is the current that went through in it, on the middle of the magnet's way: what the
+    /// circuit takes is what the motion gives. The voltage was of the motion two steps before and the push from where the step
+    /// started: a generator at 2500 rpm gave a fifth more electricity than its shaft was braked for.
+    ///
     /// A tube of copper, aluminium or brass ("tube.wall") is a stack of rings, each its resistance 2π·r/(σ·w·h) and
     /// inductance, coupled to the others (Maxwell's coaxial loops): a magnet moving along it changes each ring's flux
     /// (a coaxial cylinder's closed form), the rings' currents solve (M + R·Δt)·i = M·i_old − Δλ, and they brake the magnet
@@ -41,6 +47,9 @@ namespace RobotTwin.CoreSim.Sandbox
             public Magnetics.CoilCircuit? Circuit;
             public MagnetSource? Source;
             public double Linkage = double.NaN, Gap = double.NaN;
+
+            /// <summary>The flux its circuit has been told of so far.</summary>
+            public double Told = double.NaN;
             public Vec3 Centre, Axis;
             public double AirInductance;
         }
@@ -222,32 +231,58 @@ namespace RobotTwin.CoreSim.Sandbox
             if (_tubes != null) StepTubes(dt);
         }
 
-        private void StepCoils(double dt)
+        /// <summary>A point of a body and a direction in it <paramref name="t"/> from now, the body going on as it does.</summary>
+        private static (Vec3 Point, Vec3 Direction) Ahead(SceneBody body, Vec3 point, Vec3 direction, double t)
         {
-            foreach (var c in _coils!)
+            if (body.IsStatic || t == 0) return (point, direction);
+            double turn = body.AngularVelocity.Length * t;
+            var q = turn > 1e-12 ? Quat.FromAxisAngle(body.AngularVelocity.Normalized(), turn) : Quat.Identity;
+            return (body.Position + body.Velocity * t + q.Rotate(point - body.Position), q.Rotate(direction));
+        }
+
+        /// <summary>The flux of the magnets through a coil's turns <paramref name="ahead"/> from now.</summary>
+        private double MagnetsThrough(InductionCoil c, double ahead, bool note)
+        {
+            if (_fieldSources == null) return 0;
+            double linkage = 0;
+            var (centre, axis) = Ahead(c.Item.Body, c.Centre, c.Axis, ahead);
+            foreach (var m in _fieldSources)
             {
-                if (PoseOf(c.Item.Object.Id) is not { } pose) continue;
-                var centre = c.Item.Body.Position;
-                var axis = pose.Orientation.Rotate(c.LocalAxis);
-                c.Centre = centre;
-                c.Axis = axis;
+                if (!m.Permanent || Frame(m) is not { } f) continue;
+                if ((f.Centre - c.Centre).Length > 12 * (c.Radius + c.Half + m.FieldRadius + m.FieldHalf)) continue;
+                var (mc, ma) = Ahead(m.Item.Body, f.Centre, f.Axis, ahead);
+                double through = Induction.CoilMagnetLinkage(centre, axis, c.Radius, c.Half, c.Turns, mc, ma, m.FieldRadius, m.FieldHalf, m.Br / MagneticField.Mu0);
+                linkage += through;
+                // [cizge-eksik] the magnet is its side's current Br/μ0 over its length: what it links over that current is their mutual inductance
+                double around = Math.Abs(m.Br) / MagneticField.Mu0 * 2 * m.FieldHalf;
+                if (note && through != 0 && around > 0) Act(m.Item.Object.Id, c.Item.Object.Id, InteractionKind.Induction, PhysicsOperator.Induction, Math.Abs(through) / around);
+            }
+
+            return linkage;
+        }
+
+        private bool PlaceCoil(InductionCoil c)
+        {
+            if (PoseOf(c.Item.Object.Id) is not { } pose) return false;
+            c.Centre = c.Item.Body.Position;
+            c.Axis = pose.Orientation.Rotate(c.LocalAxis);
+            return true;
+        }
+
+        /// <summary>After the bodies: each coil's induced voltage for the circuit's next step, and its inductance.</summary>
+        private void InduceCoils(double dt)
+        {
+            if (_coils == null) return;
+            foreach (var c in _coils)
+            {
+                if (!PlaceCoil(c)) continue;
                 // the flux of what is outside it, through its turns: magnets circle to circle (a magnet passing through it has
                 // its sheet current inside the disc, where a sum over the disc would not see the field's jump), cables over the disc
-                double linkage = c.Turns * Induction.FluxThroughDisc(centre, axis, c.Radius, c.Half, 3, CableField);
-                if (_fieldSources != null)
-                    foreach (var m in _fieldSources)
-                    {
-                        if (!m.Permanent || Frame(m) is not { } f) continue;
-                        if ((f.Centre - centre).Length > 12 * (c.Radius + c.Half + m.FieldRadius + m.FieldHalf)) continue;
-                        double through = Induction.CoilMagnetLinkage(centre, axis, c.Radius, c.Half, c.Turns, f.Centre, f.Axis, m.FieldRadius, m.FieldHalf, m.Br / MagneticField.Mu0);
-                        linkage += through;
-                        // [cizge-eksik] the magnet is its side's current Br/μ0 over its length: what it links over that current is their mutual inductance
-                        double around = Math.Abs(m.Br) / MagneticField.Mu0 * 2 * m.FieldHalf;
-                        if (through != 0 && around > 0) Act(m.Item.Object.Id, c.Item.Object.Id, InteractionKind.Induction, PhysicsOperator.Induction, Math.Abs(through) / around);
-                    }
-
-                double emf = double.IsNaN(c.Linkage) ? 0 : -(linkage - c.Linkage) / dt;
-                c.Linkage = linkage;
+                double cables = c.Turns * Induction.FluxThroughDisc(c.Centre, c.Axis, c.Radius, c.Half, 3, CableField);
+                c.Linkage = cables + MagnetsThrough(c, 0, true);
+                if (double.IsNaN(c.Told)) c.Told = c.Linkage;
+                double next = cables + MagnetsThrough(c, dt, false), emf = -(next - c.Told) / dt;
+                c.Told = next;
                 // its own inductance: in air, or its iron circuit's at its current and gap, and the plunger's back-EMF
                 double inductance = c.AirInductance;
                 if (c.Circuit != null && c.Source != null)
@@ -266,6 +301,12 @@ namespace RobotTwin.CoreSim.Sandbox
                 c.Device.Inductance = inductance;
                 c.Device.Emf = emf;
             }
+        }
+
+        private void StepCoils(double dt)
+        {
+            foreach (var c in _coils!)
+                if (PlaceCoil(c) && double.IsNaN(c.Told)) c.Told = c.Turns * Induction.FluxThroughDisc(c.Centre, c.Axis, c.Radius, c.Half, 3, CableField) + MagnetsThrough(c, 0, false);
 
             // the coils near each other: their mutual inductances in the circuit ([dr-bobin-induksiyon] worked out again only
             // for a pair of which one has moved: two inductors on a board keep theirs)
@@ -302,40 +343,60 @@ namespace RobotTwin.CoreSim.Sandbox
                     _coils[a].MutualAxis = _coils[a].Axis;
                 }
 
-            // a coil's current pushes the magnets near it (their side's sheet current in its field), and takes it back
-            if (_fieldSources == null) return;
+            // a coil's current pushes the magnets near it (their side's sheet current in its field), and takes it back: the current that went
+            // through it in this step, where the magnet is halfway through it (at two places of a long way, as Gauss sums one)
             foreach (var c in _coils)
             {
-                double ni = c.Turns * c.Device.Current;
-                if (Math.Abs(ni) < 1e-6) continue;
+                double ni = c.Turns * c.Device.TakeMeanCurrent();
+                if (_fieldSources == null || Math.Abs(ni) < 1e-6) continue;
                 double sheet = ni / (2 * c.Half);
+                var coil = c.Item.Body;
                 foreach (var m in _fieldSources)
                 {
                     if (!m.Permanent || Frame(m) is not { } f) continue;
                     if ((f.Centre - c.Centre).Length > 10 * (c.Radius + c.Half + m.FieldRadius + m.FieldHalf)) continue;
-                    var (force, torque) = MagnetPush(m, f.Centre, f.Axis, q => MagneticField.Solenoid(c.Centre, c.Axis, c.Radius, c.Half, sheet, q));
-                    var coil = c.Item.Body;
-                    Scene.PushAtOnce(m.Item.Body, force, torque, "indüksiyon");   // [cift-itis]
-                    Scene.PushAtOnce(coil, -force, -torque - (f.Centre - coil.Position).Cross(force), "indüksiyon");
+                    var body = m.Item.Body;
+                    double size = Math.Min(c.Radius, Math.Max(m.FieldRadius, m.FieldHalf));
+                    double way = ((body.IsStatic ? Vec3.Zero : body.Velocity) - (coil.IsStatic ? Vec3.Zero : coil.Velocity)).Length * dt / size
+                                 + ((body.IsStatic ? Vec3.Zero : body.AngularVelocity) - (coil.IsStatic ? Vec3.Zero : coil.AngularVelocity)).Length * dt;
+                    Vec3 force = Vec3.Zero, torque = Vec3.Zero, onCoil = Vec3.Zero;
+                    int places = way > 0.15 ? 2 : 1;
+                    for (int i = 0; i < places; i++)
+                    {
+                        double ahead = places == 1 ? 0.5 * dt : (i == 0 ? 0.2113248654051871 : 0.7886751345948129) * dt;
+                        var (mc, ma) = Ahead(body, f.Centre, f.Axis, ahead);
+                        var (cc, ca) = Ahead(coil, c.Centre, c.Axis, ahead);
+                        var (push, twist) = MagnetPush(m, mc, ma, q => MagneticField.Solenoid(cc, ca, c.Radius, c.Half, sheet, q));
+                        force += push / places;
+                        torque += twist / places;
+                        onCoil -= (twist + (mc - cc).Cross(push)) / places;
+                    }
+
+                    Scene.PushAtOnce(body, force, torque, "indüksiyon");   // [cift-itis]
+                    Scene.PushAtOnce(coil, -force, onCoil, "indüksiyon");
                 }
             }
         }
 
         /// <summary>
         /// The push (N) and twist (N·m, about its centre) of a field on a magnet: its side's sheet current Br/μ0 in rings
-        /// (four along it, twelve pieces round), I·dl × B at each piece's Gauss points.
+        /// (four or eight along it, twelve pieces round), I·dl × B at each piece's Gauss points.
         /// </summary>
         private static (Vec3 Force, Vec3 Torque) MagnetPush(MagnetSource m, Vec3 centre, Vec3 axis, Func<Vec3, Vec3> field)
         {
             var u = Induction.Perpendicular(axis);
             var v = axis.Cross(u);
-            double sheet = m.Br / MagneticField.Mu0, a = m.FieldRadius, b = m.FieldHalf;
-            const int Rings = 4, Pieces = 12;
+            const int Pieces = 12;
+            // (straight pieces round the circle's own area: between its points they enclosed 4.5 % less, and pushed as much less than the flux
+            // through the coil changed by)
+            double sheet = m.Br / MagneticField.Mu0, b = m.FieldHalf, a = m.FieldRadius * Math.Sqrt(2 * Math.PI / (Pieces * Math.Sin(2 * Math.PI / Pieces)));
             var force = Vec3.Zero;
             var torque = Vec3.Zero;
-            for (int r = 0; r < Rings; r++)
+            // rings at Gauss's places along it, more of them for a long one near a small coil (four evenly spaced pushed a 32 mm magnet 4 % wrong)
+            var (x, w) = MagneticField.Gauss(b > 1.2 * a ? 8 : 4);
+            for (int r = 0; r < x.Length; r++)
             {
-                double z = -b + (r + 0.5) * 2 * b / Rings, current = sheet * 2 * b / Rings;
+                double z = b * x[r], current = sheet * b * w[r];
                 for (int k = 0; k < Pieces; k++)
                 {
                     double t0 = 2 * Math.PI * k / Pieces, t1 = 2 * Math.PI * (k + 1) / Pieces;

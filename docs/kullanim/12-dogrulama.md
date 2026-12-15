@@ -676,7 +676,7 @@ Akım taşıyan kablonun her düz parçası Biot–Savart'ın sonlu doğru parç
 | <!--v:em.ampere-->1 m'lik iki paralel tel, 10 mm arayla, 10 A ve 10 A (aynı yön): kuvvet (Ampère, sonlu teller) | −1,98010 mN | −1,98010 mN | 0 mN | ≈0 % | ±%0,0001 |
 | <!--v:em.ampere-repel-->Aynı teller, 10 A ve −10 A (ters yön) | 1,98010 mN | 1,98010 mN | 0 mN | ≈0 % | ±%0,0001 |
 | <!--v:em.compass-->Dünyada Ø10 × 4 mm N42 diskin 28 mm üstündeki GY-271 pusula: mıknatısın katkısı (eksenel alan formülü) | 19125,6 mG | 19125,6 mG | 0 mG | ≈0 % | ±%3 |
-| <!--v:em.faraday-->Ø10 × 5 mm N42 disk 500 sarımlı, Ø24 × 20 mm sargının içinden düşüyor: indüklenen gerilimin tepesi (kendi yolunun kapalı biçimli −dλ/dt'si) | 574,73 mV | 572,67 mV | −2,06 mV | −0,36 % | ±%3 |
+| <!--v:em.faraday-->Ø10 × 5 mm N42 disk 500 sarımlı, Ø24 × 20 mm sargının içinden düşüyor: indüklenen gerilimin tepesi (kendi yolunun kapalı biçimli −dλ/dt'si) | 574,73 mV | 572,75 mV | −1,98 mV | −0,34 % | ±%3 |
 | <!--v:em.transformer-->10:1 transformatör (L1 100 mH, L2 1 mH, k 0,999), 50 Hz, açık devre: gerilim oranı (ω·M/√(R1² + ω²·L1²)) | 0,09989 | 0,09989 | 0 | ≈0 % | ±%0,1 |
 | <!--v:em.eddy-tube-->Ø10 × 10 mm N42 mıknatıs Ø26 × 2 mm bakır boruda düşüyor: son hızı (ince cidarın sürüklemesi σ·w·2π·a·v·∫B_ρ² dz) | 41,0 mm/s | 41,0 mm/s | 0 mm/s | +0,10 % | ±%5 |
 | <!--v:em.eddy-levin-1-->Levin ve ark.'nın bakır borusu (iç yarıçap 7,85 mm, cidar 1,9 mm), bir Ø12,7 × 6,35 mm 6 g mıknatıs: düşme hızı (ölçüm, arXiv physics/0603270 Tablo I) | 7,40 cm/s | 6,35 cm/s | −1,05 cm/s | −14,2 % | ±%15 |

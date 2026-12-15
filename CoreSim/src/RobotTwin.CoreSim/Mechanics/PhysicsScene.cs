@@ -393,6 +393,11 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>External torque (N·m; force in N for a slider) applied along the axis: +to the child, −to the parent.</summary>
         public double MotorTorque { get; set; }
 
+        /// <summary>[birlikte-sekme] What <see cref="MotorTorque"/> pushed the child with over the last step (N·m, or N for a slider; world): along the axis as it was each time it did.</summary>
+        public Vec3 MotorPush { get; internal set; }
+
+        internal Vec3 StepMotorImpulse;
+
         /// <summary>Alias of <see cref="MotorTorque"/> for sliders.</summary>
         public double MotorForce
         {
@@ -569,6 +574,9 @@ namespace RobotTwin.CoreSim.Mechanics
             public double Acc;
 
             public Vec3 IAP, IAC;
+
+            /// <summary>[birlikte-sekme] What it pushed before its direction turned with the bodies, over the same push along where it points since.</summary>
+            public Vec3 Before;
         }
 
         private struct PointRow
@@ -905,6 +913,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 j.ParentSlot = j.ParentBody?.Slot ?? -1;
                 j.StepDriveImpulse = 0;
                 j.StepForceImpulse = Vec3.Zero;
+                j.StepMotorImpulse = Vec3.Zero;
                 j.StepTorqueImpulse = Vec3.Zero;
                 if (!j.Enabled || j.Broken || j.CollideConnected || j.ParentSlot < 0) continue;
                 _noCollide.Add(PairKey(j.ParentSlot, j.ChildSlot));
@@ -945,6 +954,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (!j.Enabled || j.Broken || JointAsleep(j)) continue; // [phys] sleeping joints keep their last loads
                 j.DriveTorque = j.StepDriveImpulse / dt;
                 j.ReactionForce = j.StepForceImpulse / dt;
+                j.MotorPush = j.StepMotorImpulse / dt;
                 j.ReactionTorque = j.StepTorqueImpulse / dt;
             }
 
@@ -1026,6 +1036,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 if (!j.Enabled || j.Broken || j.MotorTorque == 0) continue;
                 ApplyJointMotor(j);
+                j.StepMotorImpulse += j.WorldAxis * (j.MotorTorque * h);
             }
 
             MeterBegin(count);   // [cf-enerji-defteri] the work of what pushes the bodies (Mechanics/PhysicsScene.Energy.cs)
@@ -1193,9 +1204,11 @@ namespace RobotTwin.CoreSim.Mechanics
             BuildJointChains(h);   // [d2-1] joints held together through their bodies: one system each (Mechanics/PhysicsScene.JointChains.cs)
             HoldPushes();   // [eklem-birlikte] what one joint holds of the substep's forces, its point and its rows together (Mechanics/PhysicsScene.JointHolds.cs)
             _pass = (h, cBias, cMass, cImp, jBias, jMass, jImp);
+            FindBlows(h);   // [birlikte-sekme] Mechanics/PhysicsScene.Restitution.cs
             PhaseTimes.Setup += Lap();
             if (_islandCount < 2) IterateIsland(-1);
             else ForIslands(_iterate ??= IterateIsland);
+            SettleBlows(BlowPass.Moving);   // [birlikte-sekme] a blow on a jointed part, to the end (Mechanics/PhysicsScene.Restitution.cs)
             PhaseTimes.Solve += Lap();
 
             // ---------------------------------------------------------- positions
@@ -1254,10 +1267,11 @@ namespace RobotTwin.CoreSim.Mechanics
             RefactorFlexBlocks();
             if (_islandCount < 2) RelaxIsland(-1);
             else ForIslands(_relax ??= RelaxIsland);
+            SettleBlows(BlowPass.Relaxing);
             for (int i = 0; i < _rowCount; i++) KeepRowImpulse(i);   // [solver] the rows' impulses back to their joints (and tethers)
             if (_ropeCount > 0) KeepRopes();   // [dr-ip-makara] and the wrapped tethers'
 
-            ApplyRestitution(h);
+            ApplyRestitution();   // [birlikte-sekme] Mechanics/PhysicsScene.Restitution.cs
             SettleFreeSpins(count);   // [acisal-momentum]
 
             for (int i = 0; i < count; i++)
@@ -1275,6 +1289,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (_stepContacts != null) AddStepContacts();   // [adim-temas] Mechanics/PhysicsScene.StepContacts.cs
             FinishJoints(h);
             FinishCouplings(h);
+            CalmBlows();   // [birlikte-sekme]
             PhaseTimes.Finish += Lap();
             AccumulateSoilLoad();   // [e-toprak] Mechanics/PhysicsScene.Terrain.cs
             if (StepMode == StepMode.Adaptive) AdaptiveSample(h);   // [adaptif-adim]
@@ -1827,7 +1842,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (Math.Abs(bestA - bestB) < 1e-9 && nA.Dot(nB) < 0.9999 && nA.Dot(nB) > 0 && BoxCorners(a, b, nva, nvb, (nA + nB).Normalized(), margin, in props, h)) return;
             }
 
-            else if (best < -2e-4 && OnEdges(sa, A, sb, B, best)) return;   // [kenar-govde] NearestContact puts the contact where they meet
+            else if (best < -2e-5 && OnEdges(sa, A, sb, B, best)) return;   // [kenar-govde] NearestContact puts the contact where they meet
 
             double supB = double.NegativeInfinity, supA = double.PositiveInfinity;
             for (int i = 0; i < nvb; i++) supB = Math.Max(supB, n.Dot(nw.Vb[i]));
@@ -1844,6 +1859,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             int fromA = nw.Count;
+            double same = Math.Min(1e-3, 0.1 * Math.Min(sa.LocalRadius, sb.LocalRadius));
             for (int i = 0; i < nvb; i++)
             {
                 var u = nw.Vb[i];
@@ -1852,7 +1868,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 bool duplicate = false;
                 for (int c = first; c < fromA; c++)
                 {
-                    if ((_state[nw.Contacts[c].SA].X + nw.Contacts[c].RA - u).LengthSquared < 1e-6)
+                    // [kucuk-parca] the same corner told by both, not a deeper one beside it: every corner of a 0.9 mm pin was within the
+                    // millimetre once taken for the same, and the one 0.1 mm into a pallet was left out for another only touching it
+                    if ((_state[nw.Contacts[c].SA].X + nw.Contacts[c].RA - u).LengthSquared < same * same && s > nw.Contacts[c].Sep - 5e-6)
                     {
                         duplicate = true;
                         break;
@@ -1876,7 +1894,12 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (boxes) BoxFaces(a, b, sa, A, sb, B, n, margin, in props, h);
                 else PolyFaces(a, b, sa, sb, nva, npa, sa.FloorPlane, nvb, npb, sb.FloorPlane, n, margin, in props, h);   // Mechanics/PhysicsScene.FaceClip.cs
                 int clipped = nw.Count - mid;
-                if (clipped > corners)
+                // [kucuk-parca] or where it goes deeper than any corner: a pin wider than the pallet it rests on has no corner over it, and
+                // the pallet's own, beside the pin, told of no more than a touch while the pin was 0.1 mm in
+                double told = double.PositiveInfinity, across = double.PositiveInfinity;
+                for (int c = first; c < mid; c++) told = Math.Min(told, nw.Contacts[c].Sep);
+                for (int c = mid; c < nw.Count; c++) across = Math.Min(across, nw.Contacts[c].Sep);
+                if (clipped > corners || clipped > 0 && across < told - 5e-6)
                 {
                     if (corners > 0) Array.Copy(nw.Contacts, mid, nw.Contacts, first, clipped);
                     nw.Count = first + clipped;
@@ -2781,35 +2804,6 @@ namespace RobotTwin.CoreSim.Mechanics
             }
         }
 
-        private void ApplyRestitution(double h)
-        {
-            // [phys] several Gauss-Seidel passes: one pass over a face's corners is order-dependent
-            // and made flat-dropped boxes spin and tumble on landing.
-            for (int pass = 0; pass < Math.Max(1, RestitutionPasses); pass++)
-            for (int i = 0; i < _contactCount; i++)
-            {
-                // [symmetric] a patch's points bounce together (Mechanics/PhysicsScene.Patches.cs)
-                int run = PatchesTogether ? PatchRun(i, _contactCount, null) : 1;
-                if (run >= 2 && PatchRestitution(i, run))
-                {
-                    for (int q = i; q < i + run; q++) KeepInCone(ref _contacts[q]);
-                    i += run - 1;
-                    continue;
-                }
-
-                ref var c = ref _contacts[i];
-                if (c.E <= 0 || c.VnMet > -RestitutionThreshold || c.MaxPn == 0 || c.Ahead) continue;
-                var dv = RelativeVelocity(c);
-                double vn = dv.Dot(c.N);
-                double lambda = -c.MassN * (vn + c.E * c.VnMet);
-                double pn = Math.Max(c.Pn + lambda, 0);
-                lambda = pn - c.Pn;
-                c.Pn = pn;
-                if (lambda != 0) ApplyImpulse(c.SA, c.SB, c.RA, c.RB, c.N * lambda);
-                KeepInCone(ref c);
-            }
-        }
-
         /// <summary>A point the bounce has taken load from (another corner threw it up faster than its own bounce) rubs by what is left.</summary>
         private void KeepInCone(ref Contact c)
         {
@@ -3524,7 +3518,9 @@ namespace RobotTwin.CoreSim.Mechanics
                     // [eklem-momentum] a slide's rows push along directions its parent carries, at the child's anchor for both
                     var arm = Turned(r.C, r.LC.Cross(r.AC));
                     var across = CentreOf(r.C) + arm - CentreOf(r.P);
+                    var was = r.LC;
                     r.LC = Turned(r.P, r.LC);
+                    r.Before = (was - r.LC) * r.Acc;
                     r.LP = -r.LC;
                     r.AC = arm.Cross(r.LC);
                     r.AP = -across.Cross(r.LC);
@@ -3535,8 +3531,10 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 if (!r.Angular || r.P < 0 || Joints[r.Joint].Kind != JointKind.Hinge || r.LP.LengthSquared > 0 || r.LC.LengthSquared > 0) continue;
+                var axis = r.AC;
                 r.AP = Turned(r.P, r.AP);
                 r.AC = -r.AP;
+                r.Before = (axis - r.AC) * r.Acc;
                 r.IAP = _state[r.P].InvI * r.AP;
                 r.IAC = _state[r.C].InvI * r.AC;
                 if (r.PointPlus1 > 0)
@@ -3656,8 +3654,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 else j.HoldSince += work;
                 if (r.Slot == RoleDrive) j.SubDrive = imp;
                 if (r.Slot == RoleSpring) j.SpringTorque = imp / h;   // [spring]
-                if (r.Angular) j.SubTorque += r.AC * imp;
-                else j.SubForce += r.LC * imp;
+                if (r.Angular) j.SubTorque += r.AC * imp + r.Before;
+                else j.SubForce += r.LC * imp + r.Before;
             }
 
             MeterPoints();   // [cf-enerji-defteri] a struck point block

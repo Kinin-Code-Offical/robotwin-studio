@@ -6411,7 +6411,34 @@ asamalar:
     kim: Ana oturum
     durum: kismen
     tarih: 2026-12-14
-    not: 'hf-labın devamı. Jenga kulesi ve sürgülü kapı (ReportedWorldsTests); krank-biyel, seri kol, dişli dizisi, kayan top, topaç, bileşik sarkaç ve iki tekerlekli araç (RandomLabMachinesTests), iki motor hatası buldular. Bilyeli rulman (HollowContactTests) üç hata daha buldu: kesim yüzleri, kenara yaslanan silindir, temas adları. Kalan: saat, pompa, su çarkı ve jeneratör.'
+    not: 'hf-labın devamı. Jenga kulesi ve sürgülü kapı (ReportedWorldsTests); krank-biyel, seri kol, dişli dizisi, kayan top, topaç, bileşik sarkaç ve iki tekerlekli araç (RandomLabMachinesTests), iki motor hatası buldular. Bilyeli rulman (HollowContactTests) üç hata daha buldu: kesim yüzleri, kenara yaslanan silindir, temas adları. Maşalı sarkaçlı saat (RandomLabClockTests: her salınımda tam yarım diş, periyot sarkacınkinin %1,5 içinde) beş hata buldu: eklemli parçaya çarpma, çıkış yönü, taşan pimin teması, hafif parçanın yığın sayılması, çarpmanın altı milisaniyeye yayılması. Jeneratör (RandomLabGeneratorTests) yoktan enerjiyi buldu. Su çarkı (RandomLabWaterWheelTests) %0,1 içinde kapanıyor. Kalan: pompa; iki pistonlu pres kuruldu, dar kapta su takıldığı için (sivi-dar-kap) bekliyor.'
+  - id: birlikte-sekme
+    baslik: 'Eklemli parçaya çarpma'
+    ayrinti: 'Eklemin tuttuğu parça darbeyi onu tutanla birlikte alır: temaslar ve eklemler çarpma adımında sonuna kadar birlikte çözülür, parça malzemesinin katsayısıyla döner, eklemi açılmaz, yiten enerji değen yüzlere yazılır.'
+    alan: Fizik
+    oncelik: P1
+    kim: Ana oturum
+    durum: bitti
+    tarih: 2026-12-15
+    kanit: 'JointedBlowTests, RandomLabClockTests, BodyLoadsTests, ChainOverPulleyTests; Mechanics/PhysicsScene.Restitution.cs'
+    not: 'Menteşeli çelik çubuk hızının 0,920''siyle dönüyor (önce 0,64). Parçaya binen kuvvetlerin toplamı kütle × ivmeye milyonda bir içinde eşit.'
+  - id: enerji-induksiyon
+    baslik: 'Jeneratörün enerjisi milininkiyle kapanır'
+    ayrinti: 'Mıknatısın sargıda indüklediği gerilim ve sargının mıknatısa itmesi aynı milisaniyeden: gerilim o adımın akı değişimi, itme o adımın ortalama akımının yolun ortasındaki etkisi.'
+    alan: Fizik
+    oncelik: P1
+    kim: Ana oturum
+    durum: bitti
+    tarih: 2026-12-15
+    kanit: 'RandomLabGeneratorTests, InductionTests; Sandbox/WorldPhysics.Induction.cs'
+    not: 'Önce 2500 dev/dk''da milin yitirdiğinden beşte bir fazla elektrik çıkıyordu; 12 rastgele jeneratör %2 içinde kapanıyor.'
+  - id: sivi-dar-kap
+    baslik: 'Dar kapta su takılmasın'
+    ayrinti: 'Altı ile on bir parçacık genişliğindeki kapta su sıra sıra dizilip pistonun altında taneli bir malzeme gibi tutunuyor. 24–44 mm''lik iki pistonlu preste 4 mm''lik suyla seviye farkı dengeden %25–60 uzakta duruyor; aşağıdan gelen eksik, yukarıdan gelen fazla kalıyor. 2,5 mm''lik suyla 28 mm''lik kol %1 içinde, 24 mm''lik kol hâlâ %41 yukarıda. Durgun su duvarda ve içinde kesme kuvveti taşımamalı; çözünürlük yetmiyorsa dünya bunu söylemeli.'
+    alan: Fizik
+    oncelik: P2
+    kim: Fizik oturumu
+    durum: yapilacak
   - id: hizli-mekanizma
     baslik: 'Hızlı dönen kapalı mekanizmalar'
     ayrinti: 'Paralelkenar ve dört çubuk, kolların aynı doğruya geldiği noktadan momentumuyla geçer; hızlı dönen kapalı mekanizma kendi ince alt adımını alır ve koştuğu sürece tutar.'

@@ -676,7 +676,7 @@ Each straight piece of a cable carrying a current by Biot–Savart's finite-segm
 | <!--v:em.ampere-->Two parallel 1 m wires 10 mm apart, 10 A and 10 A (the same way): their force (Ampère, finite wires) | −1.98010 mN | −1.98010 mN | 0 mN | ≈0 % | ±0.0001 % |
 | <!--v:em.ampere-repel-->The same wires, 10 A and −10 A (opposed) | 1.98010 mN | 1.98010 mN | 0 mN | ≈0 % | ±0.0001 % |
 | <!--v:em.compass-->A GY-271 compass in the world 28 mm above a Ø10 × 4 mm N42 disc: the magnet's part (axial field formula) | 19125.6 mG | 19125.6 mG | 0 mG | ≈0 % | ±3 % |
-| <!--v:em.faraday-->A Ø10 × 5 mm N42 disc falling through a 500-turn, Ø24 × 20 mm winding: the induced voltage's peak (its own path's closed-form −dλ/dt) | 574.73 mV | 572.67 mV | −2.06 mV | −0.36 % | ±3 % |
+| <!--v:em.faraday-->A Ø10 × 5 mm N42 disc falling through a 500-turn, Ø24 × 20 mm winding: the induced voltage's peak (its own path's closed-form −dλ/dt) | 574.73 mV | 572.75 mV | −1.98 mV | −0.34 % | ±3 % |
 | <!--v:em.transformer-->A 10:1 transformer (L1 100 mH, L2 1 mH, k 0.999), 50 Hz, open: voltage ratio (ω·M/√(R1² + ω²·L1²)) | 0.09989 | 0.09989 | 0 | ≈0 % | ±0.1 % |
 | <!--v:em.eddy-tube-->A Ø10 × 10 mm N42 magnet falling in a Ø26 × 2 mm copper tube: its terminal speed (the thin wall's drag σ·w·2π·a·v·∫B_ρ² dz) | 41.0 mm/s | 41.0 mm/s | 0 mm/s | +0.10 % | ±5 % |
 | <!--v:em.eddy-levin-1-->Levin et al.'s copper pipe (inner radius 7.85 mm, wall 1.9 mm), one Ø12.7 × 6.35 mm, 6 g magnet: its fall speed (measured, arXiv physics/0603270 Table I) | 7.40 cm/s | 6.35 cm/s | −1.05 cm/s | −14.2 % | ±15 % |

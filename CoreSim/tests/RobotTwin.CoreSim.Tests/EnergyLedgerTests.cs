@@ -172,14 +172,13 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
-        /// Two bodies on a joint landing: the lower bounces off the floor while the upper still comes down, and their joint
-        /// stops the two against each other at once, an inelastic collision with no travel for a force × displacement to see.
-        /// Struck, a joint's hold is metered by its impulse over the mean of its speed before and after (−½·P·(v₀ + v₁), as a
-        /// contact's impact): the motion lost is the contacts' heat and what the joint took. Unmetered, the water rocket's
-        /// nose cone lost 8.2 J of its 19.1 J landing so.
+        /// Two bodies on a joint landing: they meet the floor together and bounce off it together, so what is lost is lost where they
+        /// meet it and the joint takes none ([birlikte-sekme]). The lower bounced off alone while the upper still came down, and
+        /// the joint stopped the two against each other: a fifth of the loss and more was the joint's. What a struck joint does take
+        /// is metered by its impulse over the mean of its speed before and after, as a contact's impact.
         /// </summary>
         [Fact]
-        public void TwoBodiesOnAJointLandingLoseWhatTheirContactsAndJointTook()
+        public void TwoBodiesOnAJointLandTogetherAndLoseItAtTheFloor()
         {
             var s = new PhysicsScene { GroundMaterial = "concrete", AirDensity = 0, ContactHeatShare = (a, b) => 1.0 };
             var lower = s.AddBody(SceneBody.Box("lower", new Vec3(0.04, 0.04, 0.1), 0.5, new Vec3(0, 0, 0.06), "steel"));
@@ -197,7 +196,8 @@ namespace RobotTwin.CoreSim.Tests
 
             double lost = e0 - MotionEnergy(s), heat = s.ContactHeatTotal - q0;
             _out.WriteLine($"motion lost {lost:F4} J: contacts' heat {heat:F4} J, the joint took {-held:F4} J");
-            Assert.True(-held > 0.1 * lost, "the joint's stop took a real share");
+            Assert.True(lost > 1, "it lost something");
+            Assert.True(Math.Abs(held) < 0.01 * lost, $"the joint took {-held:F4} J");
             Assert.True(Math.Abs(lost - heat + held) < 0.01 * lost, "the motion lost is what the contacts and the joint took");
         }
 

@@ -93,8 +93,8 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             _out.WriteLine($" {kind}, pushed {push}: the loads miss m·a by {force:P3} of them, the turning by {moment:P2}");
-            Assert.True(force < (kind == JointKind.Slider ? 0.01 : 1e-6), $"{force:E2}");   // (a slide's rails turn with its parts within the step)
-            Assert.True(moment < 0.02, $"{moment:P2}");
+            Assert.True(force < 1e-6, $"{force:E2}");
+            Assert.True(moment < 0.03, $"{moment:P2}");   // (about a middle that moves and turns within the step it lands in)
         }
 
         /// <summary>

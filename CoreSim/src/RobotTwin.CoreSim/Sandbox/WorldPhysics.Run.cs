@@ -113,6 +113,7 @@ namespace RobotTwin.CoreSim.Sandbox
             On(PhysicsOperator.Bodies, () =>
             {
                 Scene.Step(Step);
+                InduceCoils(Step);   // [enerji-induksiyon] what the coming step of the circuit has induced in it (Sandbox/WorldPhysics.Induction.cs)
                 StepFracture();   // [canli-kirilma] Sandbox/WorldPhysics.Fracture.cs
                 KeepRestingContacts();   // [hf-cizge] a body falling asleep keeps its contacts in the graph (Sandbox/WorldPhysics.Graph.cs)
             });

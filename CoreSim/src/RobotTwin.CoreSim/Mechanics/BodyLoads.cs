@@ -76,8 +76,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 var anchor = j.WorldAnchor;
                 var f = j.ReactionForce * sign;
                 var torque = j.ReactionTorque * sign;
-                if (j.Kind == JointKind.Hinge) torque += j.WorldAxis * (j.MotorTorque * sign);
-                if (j.Kind == JointKind.Slider) f += j.WorldAxis * (j.MotorForce * sign);   // a cylinder's gas pushes its rod and its own barrel
+                if (j.Kind == JointKind.Hinge) torque += j.MotorPush * sign;
+                if (j.Kind == JointKind.Slider) f += j.MotorPush * sign;   // a cylinder's gas pushes its rod and its own barrel
                 var other = sign > 0 ? j.ParentBody : j.ChildBody;
                 if (j.Kind == JointKind.Fixed && other != null)
                 {

@@ -277,6 +277,11 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>[miknatis-carpisma] Gauss–Legendre points and weights on −1…1: 8, 12 and 16 of them.</summary>
         private static readonly (double[] X, double[] W)[] Legendre = { LegendrePoints(8), LegendrePoints(12), LegendrePoints(16) };
 
+        private static readonly (double[] X, double[] W) Legendre4 = LegendrePoints(4);
+
+        /// <summary>Gauss's places along a length from −1 to 1 and their weights: 4 or 8 of them.</summary>
+        internal static (double[] X, double[] W) Gauss(int points) => points <= 4 ? Legendre4 : Legendre[0];
+
         private static (double[], double[]) LegendrePoints(int n)
         {
             var x = new double[n];

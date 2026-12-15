@@ -67,6 +67,17 @@ Solved point by point, the first corner stopped the whole box by itself for an i
 
 The corners carry the load; the friction acts over the face. An evenly pressed face turning about its normal is braked by $`M = \mu N \bar r`$, with $`\bar r`$ the mean distance of the face from its middle: 2/3 of a disc's radius, 0.54 of a square's half diagonal, half of a line's half length. Rubbing at the corners, a 60 mm steel block spinning at 10 rad/s on wood stopped after 8.2°; it takes 15.3°. Each corner's friction, in the cone of its own load, is applied that much nearer the middle of the load, so a straight slide and the load's share between the corners are unchanged. A table's feet or a tube's rim rub where they stand (`FaceFrictionTests`).
 
+### A blow on a jointed part
+
+A part held by a joint takes a blow with what holds it. In a substep with a blow, the contacts and the joints are solved in turn until nothing changes (60 rounds at most): first in the solve that moves the bodies, then in the rigid one that leaves their speeds, and last in the bounce, where the struck points are thrown back at $`v_n' = -e\,v_n`$. Where a contact pushes almost straight into a joint, the two give the push back to each other and ordinary passes do not settle it; the rounds are sped up as a conjugate gradient is (Silcowitz, Niebe and Erleben 2010). The blow's impulse is kept out of what the next substep starts from.
+
+- A steel bar on a hinge leaves a fixed block at 0.920 of the speed it came with (e = 0.92; wood 0.500, rubber 0.800), its hinge opens by 0.04 µm, and all the energy gone is in the faces that met (`JointedBlowTests`). Taking the blow as a free part first and pulled back by its hinge after, it left at 0.64, and four fifths of the heat were booked to the hinge.
+- A pin nine tenths of whose push goes into its axle stops in the substep it meets a slanted face; it took six milliseconds.
+- A chain running over a pulley opens its pins by 0.07 mm, and by 0.17 mm as its end whips off (1.1 mm before).
+- The contact and joint forces on a part add up to its mass × acceleration within a millionth: each push is counted along the way it had when it was given (`BodyLoadsTests`).
+
+Small parts touch as large ones do. Two convex bodies in each other part by their shortest way: moved out along the way known, they turn to the one their nearest points show for as long as it is shorter. A part with no corner over the face it rests on (a pin wider than its pallet) touches where the two faces cross.
+
 ### A heavy load on a light part
 
 The contacts on both sides of a light part holding up a heavy load (a 10 g block under 10 kg, a shim under a machine's foot) are solved as one system each pass, their normals and their friction. Solved patch by patch, a contact's give under load was the soft step's: its effective mass × ω². That effective mass was the light part's, whatever it carried. A load a thousand times the block's mass sank 1.08 mm into it at rest, one 100 000 times 20 mm, and the block 12.6 mm into the floor. Solved together ($`K = J M^{-1} J^\top`$ over all their rows), each contact is as stiff as what it holds back, and the load's weight on the block and the block's on the floor balance through $`K`$. A stack's rows are rigid, and a pressed-in point is pushed out at the soft step's rate. Softness given back row by row left an impulse a few per cent of the load's on the light block, which threw it. A stack is the flat patches and single points round a part whose heaviest moving neighbour is ten times its mass or more (up to 16 points). The points that would have to pull let go one at a time, the hardest pulling first, and one that closes again is taken back. A face whose friction would leave its cone slides: its friction is held at the cone's edge against its slip, the most overloaded face first, and the rest is solved again. A load up to a thousand times its plate's mass then stops with the plate that slides under it, after v²/2μg (`LoadOnPlateTests`); solved point by point there, one 70 times as heavy slid on and left it. At every ratio from 1:1 to 100 000:1 the load rests within a few micrometres (`MassRatioContactTests`).
@@ -193,7 +204,7 @@ A wire's field from the others is kept per ampere where they lie and made again 
 
 A winding (the **Winding (air core)** part, a solenoid's, a holding electromagnet's) is in the circuit as its copper's resistance, its own inductance and an induced voltage in series:
 
-- **Induced voltage:** e = −dλ/dt each step, λ the flux of what is outside it through its turns. A magnet's flux comes circle to circle (Neumann's integral between the winding's turns and the magnet's sheet current); a cable's comes over the winding's section. A magnet passing through a winding, or turning in front of it, makes a voltage; loaded, its current brakes the magnet.
+- **Induced voltage:** e = −dλ/dt each step, λ the flux of what is outside it through its turns. The circuit goes through a millisecond first and the bodies through the same one after it: the voltage is the flux change of that millisecond (told from the parts' speed as it starts; what was told wrong is made up in the next), and the push on the magnet is that of the mean current that went through in it, at the middle of the magnet's way. What the circuit takes is what the shaft loses: within 2 % in 12 random generators, most of them under 1 % (`RandomLabGeneratorTests`). A magnet's flux comes circle to circle (Neumann's integral between the winding's turns and the magnet's sheet current); a cable's comes over the winding's section. A magnet passing through a winding, or turning in front of it, makes a voltage; loaded, its current brakes the magnet.
 - **Inductance:** in air, Nagaoka's coefficient × μ0·N²·π·a²/ℓ. With iron, the iron circuit's incremental inductance at the current it carries and the gap it has, which falls as the iron saturates. A plunger closing the gap induces its back-EMF.
 - **Transformer:** windings near each other are coupled in the circuit by their mutual inductance, solved implicitly. M comes from where they are and how they face, circle to circle by Neumann's integral: for two coaxial windings it is Maxwell's loop formula, in every orientation the flux of one's field through the other's turns; flipped its sign turns, side by side it is negative, across it is nought (`CoilCouplingTests`). A shorted secondary's current runs against the primary's (Lenz) and the primary sees the secondary reflected into its loop. While the windings do not move, M is not worked out again.
 - **Circuit inductor:** an **Inductor** placed in the world is a winding too: in its body, as many turns as give its own inductance in air, its axis along its body's long side (its core taken as air). Two inductors side by side, or one by a coil, are a transformer; a magnet passing one induces a voltage in it.
@@ -203,8 +214,7 @@ Limits:
 
 - the eddy tube's magnet must lie along its axis;
 - plates and discs carry no eddy currents yet;
-- a winding's iron does not gather the outside flux;
-- the induced voltage lags the motion by one physics step.
+- a winding's iron does not gather the outside flux.
 
 ### Sparks and arcs
 

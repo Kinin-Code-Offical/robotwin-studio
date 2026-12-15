@@ -1,0 +1,406 @@
+using System;
+using System.Collections.Generic;
+
+namespace RobotTwin.CoreSim.Mechanics
+{
+    /// <summary>
+    /// [birlikte-sekme] Blows, and how the bodies part after them. Each struck point is thrown back at e times the speed it met at,
+    /// several rounds over a face's corners, for one pass over them depends on their order and made flat-dropped boxes spin.
+    /// <para>
+    /// A part held by joints takes the blow with what holds it. Thrown back as if it were free, a steel bar on a hinge left its block
+    /// at 0.64 of the speed it came with where its steel gives 0.92: its hinge parted for a substep, the next one pulled it back, the
+    /// blow read a fraction of its force, and four fifths of its heat were booked to the hinge and not to the faces that met. The joints are
+    /// solved again after each round, until the struck points leave as fast as they should.
+    /// </para>
+    /// <para>
+    /// And it stops at once. The contact and the hinge are solved in turn, and where the push goes almost straight into the hinge (a
+    /// clock's pin landing on a slanted pallet, nine tenths of it borne by the wheel's axle) each gives most of the push back to the
+    /// other: the passes ended with the pin at two thirds of its speed, and it stopped over six milliseconds. In a substep with a
+    /// blow on a jointed part the rounds go on until nothing changes, sped up as a conjugate gradient is (Silcowitz, Niebe and
+    /// Erleben, The Visual Computer 26, 893, 2010: each round's change is a step, and the last steps are followed further).
+    /// </para>
+    /// </summary>
+    public sealed partial class PhysicsScene
+    {
+        /// <summary>A contact closing faster than this (m/s) is a blow.</summary>
+        private const double BlowSpeed = 0.01;
+
+        /// <summary>Most rounds over a struck island, and how little (a share of the blow's speed) a round changes when it has settled.</summary>
+        private const int MostBlowRounds = 60;
+
+        private const double BlowNear = 1e-4;
+
+        // what the joints and contacts bore before the blow: the next substep starts from that, not from the blow
+        private readonly List<(int Island, int Row, double Impulse)> _calmRows = new List<(int, int, double)>();
+        private readonly List<(int Island, SceneJoint Joint, Vec3 Point)> _calmPoints = new List<(int, SceneJoint, Vec3)>();
+        private readonly List<(int Island, SceneCoupling Coupling, double Low, double High)> _calmCouplings = new List<(int, SceneCoupling, double, double)>();
+        private readonly List<(int Island, long Key, double Pn, Vec3 Pt, Vec3 Pr, double Ps)> _calmContacts = new List<(int, long, double, Vec3, Vec3, double)>();
+
+        private double[] _blow = new double[8];   // by island: the fastest blow on a jointed part in it (m/s), 0 none
+        private bool[] _calm = new bool[8];   // and whether what it bore before is kept
+
+        private bool Bounces(in Contact c) => c.E > 0 && c.VnMet <= -RestitutionThreshold && c.MaxPn != 0 && !c.Ahead;
+
+        /// <summary>What the jointed islands that may be struck in the substep bear, as its solve starts.</summary>
+        private void FindBlows(double h)
+        {
+            _calmRows.Clear();
+            _calmPoints.Clear();
+            _calmCouplings.Clear();
+            _calmContacts.Clear();
+            int islands = Math.Max(1, _islandCount);
+            if (_blow.Length < islands) (_blow, _calm) = (new double[2 * islands], new bool[2 * islands]);
+            for (int n = 0; n < islands; n++)
+            {
+                int k = _islandCount < 2 ? -1 : n;
+                (_blow[n], _calm[n]) = (0, false);
+                if (!Jointed(k)) continue;
+                var (cf, ct, ci) = IslandRange(k, _contactCount, _islContactStart, _islContactIndex);
+                for (int t = cf; t < ct && !_calm[n]; t++)
+                {
+                    ref var c = ref _contacts[ci == null ? t : ci[t]];
+                    _calm[n] = c.Vn0 < -BlowSpeed && c.Sep < 1e-5 - 2 * c.Vn0 * h;
+                }
+
+                if (_calm[n]) KeepCalm(n);
+            }
+        }
+
+        /// <summary>Whether an island's bodies are held by joints that are solved row by row (a flexible body's springs, and ropes, go by their own passes).</summary>
+        private bool Jointed(int k)
+        {
+            if (k < 0 && _ropeCount > 0) return false;
+            var (rf, rt, _) = IslandRange(k, _rowCount, _islRowStart, _islRowIndex);
+            var (pf, pt, _) = IslandRange(k, _pointCount, _islPointStart, _islPointIndex);
+            var (gf, gt, _) = IslandRange(k, _couplingCount, _islCouplingStart, _islCouplingIndex);
+            if (rf == rt && pf == pt && gf == gt) return false;
+            if (_flexBlockCount == 0) return true;
+            var order = k < 0 ? _rowPassAll : _islRowPassIndex;
+            for (int t = rf; t < rt; t++)
+                if (_flexBlockOfRow[order[t]] >= 0) return false;
+            return true;
+        }
+
+        private enum BlowPass
+        {
+            /// <summary>The soft solve, whose velocities move the bodies.</summary>
+            Moving,
+
+            /// <summary>The rigid one after it, which leaves the velocities they go on with.</summary>
+            Relaxing,
+
+            /// <summary>And the struck points thrown back.</summary>
+            Bouncing
+        }
+
+        /// <summary>
+        /// After a solve's own passes: each struck island's contacts and joints to the end. The solve that moves the bodies too: a
+        /// chain of links landing on a pulley one after the other, its blows settled only after it had moved, opened by 0.2 mm.
+        /// </summary>
+        private void SettleBlows(BlowPass pass)
+        {
+            for (int n = 0; n < Math.Max(1, _islandCount); n++)
+            {
+                if (!_calm[n]) continue;
+                int k = _islandCount < 2 ? -1 : n;
+                var (cf, ct, ci) = IslandRange(k, _contactCount, _islContactStart, _islContactIndex);
+                for (int t = cf; t < ct; t++)
+                {
+                    ref var c = ref _contacts[ci == null ? t : ci[t]];
+                    if (c.Vn0 < -BlowSpeed && c.Pn > 0 && !c.Ahead) _blow[n] = Math.Max(_blow[n], -c.Vn0);
+                }
+
+                if (_blow[n] > 0) Settle(k, pass, _blow[n]);
+            }
+        }
+
+        private void ApplyRestitution()
+        {
+            for (int n = 0; n < Math.Max(1, _islandCount); n++)
+            {
+                int k = _islandCount < 2 ? -1 : n;
+                var (cf, ct, ci) = IslandRange(k, _contactCount, _islContactStart, _islContactIndex);
+                double met = 0;
+                for (int t = cf; t < ct; t++)
+                {
+                    ref var c = ref _contacts[ci == null ? t : ci[t]];
+                    if (Bounces(in c)) met = Math.Max(met, -c.VnMet);
+                }
+
+                if (met == 0) continue;
+                if (Jointed(k))
+                {
+                    if (!_calm[n]) KeepCalm(n);
+                    (_calm[n], _blow[n]) = (true, met);
+                    Settle(k, BlowPass.Bouncing, met);
+                }
+                else
+                    for (int pass = 0; pass < Math.Max(1, RestitutionPasses); pass++) BounceOnce(cf, ct, ci);
+            }
+        }
+
+        private void BlowRound(int k, BlowPass pass)
+        {
+            var p = _pass;
+            if (pass == BlowPass.Bouncing)
+            {
+                var (cf, ct, ci) = IslandRange(k, _contactCount, _islContactStart, _islContactIndex);
+                BounceOnce(cf, ct, ci);
+            }
+
+            bool moving = pass == BlowPass.Moving;
+            // (the joints rigid, drawn back together at the soft step's rate: solved to the end they need no give, and a blow of 0.3 m/s opened
+            // them by 0.2 mm with it)
+            SolveJoints(moving, p.JBias, 1, 0, p.H, k);
+            SolveCouplings(moving, p.JBias, 1, 0, k);
+            if (pass != BlowPass.Bouncing) SolveContacts(moving, p.CBias, p.CMass, p.CImp, p.H, !moving, k);
+        }
+
+        private double[] _at = new double[64], _next = new double[64], _way = new double[64];
+        private readonly List<int> _blowBodies = new List<int>();
+        private int[] _blowSeen = new int[16];
+        private int _blowStamp;
+
+        private void Settle(int k, BlowPass pass, double met)
+        {
+            GatherBlowBodies(k);
+            int size = Carry(k, ref _at, false);
+            if (_next.Length < size) _next = new double[2 * size];
+            if (_way.Length < size) _way = new double[2 * size];
+            double before = 0;
+            for (int round = 0; round < MostBlowRounds; round++)
+            {
+                BlowRound(k, pass);
+                Carry(k, ref _next, false);
+                double most = 0, size2 = 0;
+                for (int i = 0; i < _blowBodies.Count; i++)
+                {
+                    int b = _blowBodies[i], at = 6 * i;
+                    ref var st = ref _state[b];
+                    double reach = Bodies[b].EffectiveShape?.BoundingRadius ?? 0.01;
+                    double v = 0, w = 0;
+                    for (int a = 0; a < 3; a++)
+                    {
+                        double dv = _next[at + a] - _at[at + a], dw = _next[at + 3 + a] - _at[at + 3 + a];
+                        v += dv * dv;
+                        w += dw * dw;
+                    }
+
+                    most = Math.Max(most, v + w * reach * reach);
+                    size2 += (v + w * reach * reach) / st.InvMass;
+                }
+
+                if (Math.Sqrt(most) < BlowNear * met || !double.IsFinite(size2)) break;
+                // the last steps followed on by how much this one shrank; none shrinking, from here anew. The last round stands as solved.
+                double on = round == 0 || before <= 0 || size2 >= before ? 0 : size2 / before;
+                before = size2;
+                if (round == MostBlowRounds - 1) break;
+                for (int i = 0; i < size; i++)
+                {
+                    double step = _next[i] - _at[i], far = on * _way[i];
+                    _at[i] = _next[i] + far;
+                    _way[i] = far + step;
+                }
+
+                if (!(on > 0)) continue;
+                // what it is carried on by comes from the fixed parts and the floor (between the bodies it adds up to nothing)
+                for (int i = 0; i < _blowBodies.Count; i++)
+                {
+                    ref var st = ref _state[_blowBodies[i]];
+                    int at = 6 * i;
+                    var dv = new Vec3(_at[at], _at[at + 1], _at[at + 2]) - st.V;
+                    var dw = new Vec3(_at[at + 3], _at[at + 4], _at[at + 5]) - st.W;
+                    FromGround(_blowBodies[i], dv * (1 / st.InvMass), st.InvI.Inverse() * dw);
+                }
+
+                Carry(k, ref _at, true);
+            }
+
+            var (rf, rt, _) = IslandRange(k, _rowCount, _islRowStart, _islRowIndex);
+            var order = k < 0 ? _rowPassAll : _islRowPassIndex;
+            for (int t = rf; t < rt; t++) KeepRowImpulse(order[t]);
+        }
+
+        private void GatherBlowBodies(int k)
+        {
+            _blowBodies.Clear();
+            if (_blowSeen.Length < Bodies.Count) _blowSeen = new int[2 * Bodies.Count];
+            int stamp = ++_blowStamp;
+            void Add(int b)
+            {
+                if (b < 0 || !(_state[b].InvMass > 0) || _blowSeen[b] == stamp) return;
+                _blowSeen[b] = stamp;
+                _blowBodies.Add(b);
+            }
+
+            var (cf, ct, ci) = IslandRange(k, _contactCount, _islContactStart, _islContactIndex);
+            for (int t = cf; t < ct; t++)
+            {
+                ref var c = ref _contacts[ci == null ? t : ci[t]];
+                Add(c.SA);
+                if (c.B >= 0) Add(c.SB);
+            }
+
+            var (rf, rt, _) = IslandRange(k, _rowCount, _islRowStart, _islRowIndex);
+            var order = k < 0 ? _rowPassAll : _islRowPassIndex;
+            for (int t = rf; t < rt; t++)
+            {
+                Add(_rows[order[t]].C);
+                Add(_rows[order[t]].P);
+            }
+
+            var (pf, pt, pi) = IslandRange(k, _pointCount, _islPointStart, _islPointIndex);
+            for (int t = pf; t < pt; t++)
+            {
+                ref var p = ref _points[pi == null ? t : pi[t]];
+                Add(p.C);
+                Add(p.P);
+            }
+
+            var (gf, gt, gi) = IslandRange(k, _couplingCount, _islCouplingStart, _islCouplingIndex);
+            for (int t = gf; t < gt; t++)
+            {
+                ref var g = ref _couplingRows[gi == null ? t : gi[t]];
+                if (g.Count > 0) Add(g.B0);
+                if (g.Count > 1) Add(g.B1);
+                if (g.Count > 2) Add(g.B2);
+                if (g.Count > 3) Add(g.B3);
+            }
+        }
+
+        /// <summary>An island's velocities and impulses into a row of numbers, or back from it; how many there are.</summary>
+        private int Carry(int k, ref double[] x, bool back)
+        {
+            var (cf, ct, ci) = IslandRange(k, _contactCount, _islContactStart, _islContactIndex);
+            var (rf, rt, _) = IslandRange(k, _rowCount, _islRowStart, _islRowIndex);
+            var (pf, pt, pi) = IslandRange(k, _pointCount, _islPointStart, _islPointIndex);
+            var (gf, gt, gi) = IslandRange(k, _couplingCount, _islCouplingStart, _islCouplingIndex);
+            int size = 6 * (_blowBodies.Count + ct - cf + pt - pf) + rt - rf + 2 * (gt - gf), n = 0;
+            if (x.Length < size) x = new double[2 * size];
+            var row = x;
+            void One(ref double v)
+            {
+                if (back) v = row[n++];
+                else row[n++] = v;
+            }
+
+            void Three(ref Vec3 v)
+            {
+                if (back) v = new Vec3(row[n], row[n + 1], row[n + 2]);
+                else (row[n], row[n + 1], row[n + 2]) = (v.X, v.Y, v.Z);
+                n += 3;
+            }
+
+            foreach (int b in _blowBodies)
+            {
+                ref var st = ref _state[b];
+                Three(ref st.V);
+                Three(ref st.W);
+            }
+
+            for (int t = cf; t < ct; t++)
+            {
+                ref var c = ref _contacts[ci == null ? t : ci[t]];
+                One(ref c.Pn);
+                One(ref c.Pt1);
+                One(ref c.Pt2);
+                One(ref c.Pr1);
+                One(ref c.Pr2);
+                One(ref c.Ps);
+            }
+
+            for (int t = pf; t < pt; t++)
+            {
+                var j = Joints[_points[pi == null ? t : pi[t]].Joint];
+                Three(ref j.PointImpulse);
+                Three(ref j.PointCoupled);
+            }
+
+            var order = k < 0 ? _rowPassAll : _islRowPassIndex;
+            for (int t = rf; t < rt; t++) One(ref _rows[order[t]].Acc);
+            for (int t = gf; t < gt; t++)
+            {
+                var g = _couplingRows[gi == null ? t : gi[t]].Coupling;
+                One(ref g.Impulse);
+                One(ref g.ImpulseHi);
+            }
+
+            return size;
+        }
+
+        /// <summary>One round over the struck points, a patch's together (Mechanics/PhysicsScene.Patches.cs).</summary>
+        private void BounceOnce(int from, int to, int[]? index)
+        {
+            for (int t = from; t < to; t++)
+            {
+                int i = index == null ? t : index[t];
+                int run = PatchesTogether ? PatchRun(i, _contactCount, null) : 1;   // [symmetric] (a pair's points follow each other)
+                if (run >= 2 && PatchRestitution(i, run))
+                {
+                    for (int q = i; q < i + run; q++) KeepInCone(ref _contacts[q]);
+                    t += run - 1;
+                    continue;
+                }
+
+                ref var c = ref _contacts[i];
+                if (!Bounces(in c))
+                {
+                    if (c.TreadCount > 0) KeepInCone(ref c);   // a cylinder's friction by what its struck points are left with
+                    continue;
+                }
+
+                double vn = RelativeVelocity(c).Dot(c.N);
+                double pn = Math.Max(c.Pn - c.MassN * (vn + c.E * c.VnMet), 0), lambda = pn - c.Pn;
+                c.Pn = pn;
+                if (lambda != 0) ApplyImpulse(c.SA, c.SB, c.RA, c.RB, c.N * lambda);
+                KeepInCone(ref c);
+            }
+        }
+
+        private void KeepCalm(int n)
+        {
+            int k = _islandCount < 2 ? -1 : n;
+            var (cf, ct, ci) = IslandRange(k, _contactCount, _islContactStart, _islContactIndex);
+            for (int t = cf; t < ct; t++)
+            {
+                ref var c = ref _contacts[ci == null ? t : ci[t]];
+                _calmContacts.Add((n, c.Key, c.Pn, c.T1 * c.Pt1 + c.T2 * c.Pt2, c.T1 * c.Pr1 + c.T2 * c.Pr2, c.Ps));
+            }
+
+            var (rf, rt, _) = IslandRange(k, _rowCount, _islRowStart, _islRowIndex);
+            var order = k < 0 ? _rowPassAll : _islRowPassIndex;
+            for (int t = rf; t < rt; t++) _calmRows.Add((n, order[t], RowImpulse(_rows[order[t]])));
+            var (pf, pt, pi) = IslandRange(k, _pointCount, _islPointStart, _islPointIndex);
+            for (int t = pf; t < pt; t++)
+            {
+                var j = Joints[_points[pi == null ? t : pi[t]].Joint];
+                _calmPoints.Add((n, j, j.PointImpulse));
+            }
+
+            var (gf, gt, gi) = IslandRange(k, _couplingCount, _islCouplingStart, _islCouplingIndex);
+            for (int t = gf; t < gt; t++)
+            {
+                var c = _couplingRows[gi == null ? t : gi[t]].Coupling;
+                _calmCouplings.Add((n, c, c.Impulse, c.ImpulseHi));
+            }
+        }
+
+        /// <summary>The substep's loads read, the struck islands start the next one from what they bore without the blow.</summary>
+        private void CalmBlows()
+        {
+            foreach (var (n, row, impulse) in _calmRows)
+            {
+                if (!(_blow[n] > 0)) continue;
+                _rows[row].Acc = impulse;
+                KeepRowImpulse(row);
+            }
+
+            foreach (var (n, joint, point) in _calmPoints)
+                if (_blow[n] > 0) joint.PointImpulse = point;
+            foreach (var (n, coupling, low, high) in _calmCouplings)
+                if (_blow[n] > 0) (coupling.Impulse, coupling.ImpulseHi) = (low, high);
+            foreach (var (n, key, pn, pt, pr, ps) in _calmContacts)
+                if (_blow[n] > 0 && _warm.TryGetValue(key, out var w)) _warm[key] = new WarmImpulse { Pn = pn, Pt = pt, Pr = pr, Ps = ps, H = w.H, Began = w.Began, Borne = w.Borne };
+        }
+    }
+}

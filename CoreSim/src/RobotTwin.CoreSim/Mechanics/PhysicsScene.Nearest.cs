@@ -106,7 +106,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// resting on a face).
         /// </summary>
         private static bool OnEdges(CollisionShape sa, SceneBody A, CollisionShape sb, SceneBody B, double best) =>
-            Convex(sa) && Convex(sb) && Gap(sa, A, sb, B, out double gap, out _, out _, out _, out _) && gap > best + Math.Max(1e-4, 0.05 * -best);
+            Convex(sa) && Convex(sb) && Gap(sa, A, sb, B, out double gap, out _, out _, out _, out _) && gap > best + Math.Max(1e-5, 0.05 * -best);
 
         /// <summary>
         /// How far two convex solids are apart (negative: how deep one is in the other), the direction from
@@ -160,9 +160,35 @@ namespace RobotTwin.CoreSim.Mechanics
                 double front = n.Dot(A.Position + A.Orientation.Rotate(sa.Support(A.Orientation.InverseRotate(-n))));
                 gap = front - n.Dot(B.Position + B.Orientation.Rotate(sb.Support(B.Orientation.InverseRotate(n))));
                 pa += n * (front - n.Dot(pa));
+                ShortestWayOut(sa, A, sb, B, ref gap, ref n, ref pa, ref onA, ref onB);
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// [en-kisa-cikis] Two solids pressed into each other are as deep as their shortest way apart, and beside a sharp corner the
+        /// cores' way is not that: a clock's pin passing under the corner of a pallet, 0.02 mm in, was pushed back along the pallet's face
+        /// as if 0.2 mm in. Moved out along the way known, the solids themselves say from where they stand which way is nearer:
+        /// each round's way is shorter than the last, until it is the shortest.
+        /// </summary>
+        private static void ShortestWayOut(CollisionShape sa, SceneBody A, CollisionShape sb, SceneBody B, ref double gap, ref Vec3 n, ref Vec3 pa, ref Vec3 onA, ref Vec3 onB)
+        {
+            for (int round = 0; round < 8 && gap < -1e-5; round++)
+            {
+                var lift = n * (-gap + Math.Max(1e-5, -0.25 * gap));
+                if (!NearestPoints(sa, A.Position + lift, A.Orientation, sb, B.Position, B.Orientation, out var qa, out var qb)) return;
+                double apart = (qa - qb).Length;
+                if (!(apart > 1e-7)) return;
+                var way = (qa - qb) / apart;
+                double front = way.Dot(A.Position + A.Orientation.Rotate(sa.Support(A.Orientation.InverseRotate(-way))));
+                double depth = front - way.Dot(B.Position + B.Orientation.Rotate(sb.Support(B.Orientation.InverseRotate(way))));
+                if (!(depth > gap)) return;
+                bool near = depth - gap < -0.01 * gap;
+                (gap, n, onA, onB) = (depth, way, qa - lift, qb);
+                pa = onA + way * (front - way.Dot(onA));
+                if (near) return;
+            }
         }
 
         /// <summary>The nearest points of two convex solids apart from each other; false when they overlap (or the walk does not settle).</summary>

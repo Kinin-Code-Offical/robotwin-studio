@@ -296,6 +296,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
     public sealed class Inductor : AnalogDevice, IWinding
     {
         private double _iPrev;
+        private WindingCharge _through;
         private double _vPrev;
         private double _req;
         private double _veq;
@@ -334,6 +335,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public double PreviousCurrent => _iPrev;
 
+        public double TakeMeanCurrent() => _through.TakeMean(_iPrev);
+
         public void SetMutual(IWinding other, double m)
         {
             if (Winding.Set(_couplings, other, m)) PendingDiscontinuity = true;
@@ -344,6 +347,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public override void Reset()
         {
             _iPrev = InitialCurrent;
+            _through = default;
             _vPrev = 0.0;
             Current = InitialCurrent;
             Voltage = 0.0;
@@ -351,6 +355,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public override void BeginStep(StepInfo step)
         {
+            _through.Begin(step);
             if (step.IsDc)
             {
                 _factor = 0.0;
@@ -394,6 +399,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double i = ctx.Unknown(BranchBase);
             double terminal = ctx.V(A, B);
             double vInductance = terminal - SeriesResistance * i + Emf;   // the inductive part, its own and the mutual
+            _through.Accept(_iPrev, i);
             _iPrev = i;
             _vPrev = ctx.IsDc ? 0.0 : vInductance;
             Current = i;

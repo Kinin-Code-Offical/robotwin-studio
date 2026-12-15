@@ -21,6 +21,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// <summary>Its current at the last accepted step (A): what the others' mutual terms use.</summary>
         double PreviousCurrent { get; }
 
+        /// <summary>
+        /// [enerji-induksiyon] Its current averaged over the steps solved since this was last asked (A): what the magnets near it were
+        /// pushed by while the circuit took its induced voltage.
+        /// </summary>
+        double TakeMeanCurrent();
+
         double Inductance { get; set; }
 
         /// <summary>The voltage the world induces in it from outside (V), driving current from A to B.</summary>
@@ -31,6 +37,28 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         /// <summary>Sets its side of a mutual inductance (0 removes it); <see cref="Winding.Couple"/> sets both.</summary>
         void SetMutual(IWinding other, double m);
+    }
+
+    /// <summary>[enerji-induksiyon] The charge that went through a winding, as its circuit's steps count it.</summary>
+    internal struct WindingCharge
+    {
+        private double _charge, _time, _dt;
+        private bool _trapezoidal;
+
+        public void Begin(StepInfo step) => (_dt, _trapezoidal) = (step.IsDc ? 0 : step.Dt, step.Trapezoidal);
+
+        public void Accept(double before, double now)
+        {
+            _charge += (_trapezoidal ? 0.5 * (before + now) : now) * _dt;
+            _time += _dt;
+        }
+
+        public double TakeMean(double now)
+        {
+            double mean = _time > 0 ? _charge / _time : now;
+            _charge = _time = 0;
+            return mean;
+        }
     }
 
     public static class Winding

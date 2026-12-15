@@ -92,24 +92,25 @@ namespace RobotTwin.CoreSim.Tests
                 return 500 * sum / 20;
             }
 
-            // a step's induced voltage is the change over the step before it (where the magnet was when the step began)
+            // [enerji-induksiyon] the voltage a step of the circuit has is the flux change of that step, told as the last one ended
             var body = p.Scene.Bodies.First(x => ReferenceEquals(x.Tag, magnetObj));
-            double before = Linkage(body.Position.Z), twoBefore = double.NaN, peak = 0, peakTheory = 0, worst = 0;
+            double before = Linkage(body.Position.Z), told = double.NaN, peak = 0, peakTheory = 0, worst = 0;
             for (int i = 0; i < 250; i++)
             {
                 sim.Step(1e-3);
                 p.Advance(1e-3, sim);
                 var state = p.CoilState(coilObj.Id)!.Value;
-                if (!double.IsNaN(twoBefore))
+                double now = Linkage(body.Position.Z);
+                if (!double.IsNaN(told))
                 {
-                    double theory = -(before - twoBefore) / 1e-3;
-                    peak = Math.Max(peak, Math.Abs(state.Emf));
+                    double theory = -(now - before) / 1e-3;
+                    peak = Math.Max(peak, Math.Abs(told));
                     peakTheory = Math.Max(peakTheory, Math.Abs(theory));
-                    worst = Math.Max(worst, Math.Abs(state.Emf - theory));
+                    worst = Math.Max(worst, Math.Abs(told - theory));
                 }
 
-                twoBefore = before;
-                before = Linkage(body.Position.Z);
+                told = state.Emf;
+                before = now;
             }
 
             _out.WriteLine($"peak induced {peak * 1000:F2} mV (−dλ/dt of its path {peakTheory * 1000:F2} mV), largest difference {worst * 1000:F3} mV; L {device.Inductance * 1000:F3} mH");

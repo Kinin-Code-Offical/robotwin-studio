@@ -90,6 +90,23 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>By contact: its stack's slot in <see cref="_stackPool"/>, or −1.</summary>
         private int[] _stackOf = Array.Empty<int>();
 
+        /// <summary>
+        /// [tek-komsu] By body: the one other body it touches (−1 the ground), or that there are several. A light part on a joint that
+        /// touches the heavy one alone does not hold it up against anything it touches, its joint does: the pins of a clock's 10 g wheel
+        /// on its 1 kg pendulum's pallets were solved as a stack of a dozen points, some eighty rounds a pass, and two parts
+        /// took four times real time.
+        /// </summary>
+        private int[] _partner = new int[16];
+
+        private const int PartnerNone = -2, PartnerSeveral = -3;
+
+        private bool HeldByJoint(int slot)
+        {
+            foreach (var j in Joints)
+                if (j.Enabled && !j.Broken && (j.ChildSlot == slot || j.ParentSlot == slot)) return true;
+            return false;
+        }
+
         // the search's working arrays
         private int[] _unitStart = new int[16], _unitLength = new int[16], _unitA = new int[16], _unitB = new int[16], _unitParent = new int[16];
         private int[] _unitRows = new int[16], _unitMembers = new int[16], _rootStack = new int[16];
@@ -167,6 +184,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (_heaviest.Length < bodies)
             {
                 _heaviest = new double[2 * bodies];
+                _partner = new int[2 * bodies];
                 _firstUnit = new int[2 * bodies];
             }
 
@@ -175,16 +193,20 @@ namespace RobotTwin.CoreSim.Mechanics
                 int a = _unitA[u], b = _unitB[u];
                 _heaviest[a] = 0;
                 _firstUnit[a] = -1;
+                _partner[a] = PartnerNone;
                 if (b >= 0)
                 {
                     _heaviest[b] = 0;
                     _firstUnit[b] = -1;
+                    _partner[b] = PartnerNone;
                 }
             }
 
             for (int u = 0; u < _unitCount; u++)
             {
                 int a = _unitA[u], b = _unitB[u];
+                _partner[a] = _partner[a] == PartnerNone || _partner[a] == b ? b : PartnerSeveral;
+                if (b >= 0) _partner[b] = _partner[b] == PartnerNone || _partner[b] == a ? a : PartnerSeveral;
                 if (!Moves(a) || !Moves(b)) continue;
                 _heaviest[a] = Math.Max(_heaviest[a], 1 / _state[b].InvMass);
                 _heaviest[b] = Math.Max(_heaviest[b], 1 / _state[a].InvMass);
@@ -202,6 +224,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     int x = e == 0 ? _unitA[u] : _unitB[u];
                     if (!Moves(x) || _heaviest[x] * _state[x].InvMass < StackRatio * (1 - 1e-9)) continue;
+                    if (_partner[x] != PartnerSeveral && HeldByJoint(x)) continue;   // [tek-komsu]
                     if (_firstUnit[x] < 0) _firstUnit[x] = u;
                     else
                     {

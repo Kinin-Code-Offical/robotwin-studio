@@ -67,6 +67,17 @@ Noktalar tek tek çözüldüğünde ilk köşe kutuyu bir an tek başına durdur
 
 Yükü köşeler taşır, sürtünme ise yüzün tamamında etkir. Düzgün basılı bir yüz, normali çevresinde dönerken $`M = \mu N \bar r`$ ile frenlenir; $`\bar r`$ yüzün ortasından ortalama uzaklığıdır: diskte yarıçapın 2/3'ü, karede yarı köşegenin 0,54'ü, çizgide yarı boyun yarısı. Köşelerde sürtünürken, ahşabın üstünde 10 rad/s ile dönen 60 mm'lik çelik blok 8,2°'de duruyordu; şimdi 15,3°'de duruyor. Her köşenin sürtünmesi, kendi yükünün konisi içinde, yükün ortasına o oranda yaklaştırılarak uygulanır; düz kayma ve yükün köşelere dağılımı değişmez. Masanın ayakları ya da bir borunun ağzı durdukları yerde sürtünür (`FaceFrictionTests`).
 
+### Eklemli bir parçaya çarpma
+
+Bir eklemin tuttuğu parça darbeyi onu tutanla birlikte alır. Çarpma olan alt adımda temaslar ve eklemler, hiçbir şey değişmeyene kadar sırayla çözülür (en çok 60 tur): önce konumları ilerleten çözümde, sonra hızların kaldığı katı çözümde, en son da vurulan noktaların $`v_n' = -e\,v_n`$ ile geri atıldığı sekmede. Temasın itmesi neredeyse doğruca eklemin içine gidiyorsa ikisi onu birbirine geri verir ve sıradan geçişler yetmez; turlar eşlenik gradyan gibi hızlandırılır (Silcowitz, Niebe ve Erleben 2010). Çarpma itmesi bir sonraki alt adımın başlangıcına karışmaz.
+
+- Menteşeli çelik çubuk sabit bloktan geldiği hızın 0,920'siyle döner (e = 0,92; ahşapta 0,500, kauçukta 0,800), menteşesi 0,04 µm açılır ve yiten enerjinin tamamı değen yüzlerdedir (`JointedBlowTests`). Darbeyi önce serbest parça gibi alıp sonra menteşesine çekilirken 0,64'üyle dönüyor, ısının beşte dördü menteşeye yazılıyordu.
+- Yükünün onda dokuzu miline giden bir pim, eğik yüze değdiği alt adımda durur; altı milisaniyeye yayılıyordu.
+- Makaranın üstünden akan zincirin mafsalları 0,07 mm, ucu savrulurken 0,17 mm açılır (önce 1,1 mm).
+- Bir parçaya binen temas ve eklem kuvvetlerinin toplamı kütle × ivmedir, milyonda bir içinde: her itme, uygulandığı andaki yönüyle sayılır (`BodyLoadsTests`).
+
+Küçük parçalar da büyükler gibi değer. İç içe geçmiş iki dışbükey gövdenin çıkış yönü en kısa olandır: bilinen yönde dışarı alınır, yüzeyleri arasındaki en yakın noktalar daha kısa bir yön gösterdikçe o yöne dönülür. Taştığı yüzde köşesi olmayan bir parçanın (paletten geniş bir pim) teması, yüzlerin kesiştiği yerdendir.
+
 ### Hafif bir parçanın üstündeki ağır yük
 
 Ağır bir yükü taşıyan hafif bir parçanın (10 kg'lık yükün altındaki 10 g'lık blok, bir makine ayağının altındaki şim) iki yanındaki temaslar, normalleri ve sürtünmeleriyle her geçişte tek sistem olarak çözülür. Yama yama çözüldüğünde bir temasın yük altındaki esnemesi yumuşak adımınkiydi: etkin kütlesi × ω². Etkin kütle de taşıdığı ne olursa olsun hafif parçanınkiydi. Bloğun bin katı kütledeki yük bloğa duruşta 1,08 mm, 100 000 katı 20 mm gömülüyor, blok da yere 12,6 mm giriyordu. Birlikte çözülünce ($`K = J M^{-1} J^\top`$ bütün satırlar üzerinden) her temas tuttuğu kadar serttir; yükün bloğa, bloğun yere ağırlığı $`K`$ içinde dengelenir. Yığının satırları katıdır, gömülen nokta yumuşak adımın hızıyla dışarı itilir. Yumuşaklık satır satır geri verildiğinde yükünkünün yüzde birkaçı kadar bir itme hafif blokta kalıyor ve onu fırlatıyordu. Yığın, en ağır hareketli komşusu kendi kütlesinin on katı ya da daha ağır olan bir parçanın çevresindeki düz yamalar ve tek noktalardır (en çok 16 nokta). Çekmesi gereken noktalar tek tek, en çok çekenden başlayarak bırakılır; yeniden yaklaşan geri alınır. Sürtünmesi konisinden taşacak olan yüz kayar: sürtünmesi, kaymasına karşı koninin sınırında tutulur, en çok zorlanan yüzden başlanır ve geri kalanı yeniden çözülür. Böylece plakasının bin katına kadar ağır bir yük, altında kayan plakayla birlikte v²/2μg sonra durur (`LoadOnPlateTests`); orada nokta nokta çözülürken 70 kat ağır bir yük kayıp plakayı bırakıyordu. 1:1'den 100 000:1'e kadar her oranda yük duruşta birkaç mikrometre içinde kalır (`MassRatioContactTests`).
@@ -193,7 +204,7 @@ Bir telin ötekilerden gelen alanı onların durduğu yerde amper başına sakla
 
 Sargı (**Sargı (hava çekirdekli)** parçası, solenoidin ve tutucu elektromıknatısın sargısı) devrede bakırının direnci, kendi endüktansı ve indüklenen gerilim olarak seri durur:
 
-- **İndüklenen gerilim:** her adımda e = −dλ/dt; λ dışarıdakinin sarımlarından geçen akısı. Mıknatısın akısı çemberden çembere gelir (sargının sarımlarıyla mıknatısın yüzey akımı arasında Neumann integrali); kablonunki sargının kesiti üstünden. Sargının içinden geçen ya da önünde dönen mıknatıs gerilim üretir; yüklüyse akımı mıknatısı frenler.
+- **İndüklenen gerilim:** her adımda e = −dλ/dt; λ dışarıdakinin sarımlarından geçen akısı. Devre önce, cisimler ardından aynı milisaniyeyi ilerler: gerilim o milisaniyenin akı değişimidir (parçaların başındaki hızından öngörülür, şaşan kısmı sonrakine eklenir), mıknatısa gelen itme de o sürede geçen ortalama akımın yolun ortasındakidir. Devrenin aldığı, milin yitirdiğidir: 12 rastgele jeneratörde %2 içinde, çoğunda %1'in altında (`RandomLabGeneratorTests`). Mıknatısın akısı çemberden çembere gelir (sargının sarımlarıyla mıknatısın yüzey akımı arasında Neumann integrali); kablonunki sargının kesiti üstünden. Sargının içinden geçen ya da önünde dönen mıknatıs gerilim üretir; yüklüyse akımı mıknatısı frenler.
 - **Endüktans:** havada Nagaoka katsayısı × μ0·N²·π·a²/ℓ. Demirliyse demir devresinin taşıdığı akımdaki ve aralığındaki artımsal endüktansı; demir doydukça düşer. Aralığı kapatan piston geri EMK indükler.
 - **Transformatör:** birbirine yakın sargılar devrede karşılıklı endüktanslarıyla örtük bağlanır. M konumlarından ve yönelimlerinden çemberden çembere Neumann integraliyle gelir: eş eksenli iki sargıda Maxwell'in halka formülüyle, her yönelimde birinin alanının ötekinin sarımlarından geçen akısıyla aynı; ters çevrilende işareti döner, yan yanada negatif, dik durunca sıfır (`CoilCouplingTests`). Kısa devre ikincilin akımı birincilinkine karşı akar (Lenz) ve birincil, ikincilin kendine yansıyan empedansını görür. Sargılar kımıldamadıkça M yeniden hesaplanmaz.
 - **Devre bobini:** dünyaya konan bir **Bobin** de sargıdır. Gövdesinde, kendi endüktansını havada verecek kadar sarım, ekseni gövdesinin uzun kenarı boyunca (çekirdeği hava sayılır). Yan yana iki bobin ya da bir bobin ile bir sargı transformatördür; yanından geçen mıknatıs bobinde gerilim indükler.
@@ -203,8 +214,7 @@ Sınırlar:
 
 - girdap borusundaki mıknatıs borunun ekseninde olmalı;
 - plaka ve diskte henüz girdap akımı yok;
-- sargının demiri dışarıdaki akıyı toplamaz;
-- indüklenen gerilim hareketin bir fizik adımı gerisinden gelir.
+- sargının demiri dışarıdaki akıyı toplamaz.
 
 ### Kıvılcım ve ark
 

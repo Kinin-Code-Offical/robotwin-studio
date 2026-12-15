@@ -15,6 +15,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
     public class Coil : Resistor, IWinding
     {
         private double _iPrev, _vPrev, _req, _veq;
+        private WindingCharge _through;
         private readonly List<(IWinding Other, double M)> _couplings = new List<(IWinding, double)>();
 
         public Coil(string id, int a, int b, double resistance, double inductance) : base(id, a, b, resistance)
@@ -33,6 +34,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         /// <summary>Its current at the last accepted step (A).</summary>
         public double PreviousCurrent => _iPrev;
+
+        public double TakeMeanCurrent() => _through.TakeMean(_iPrev);
 
         /// <summary>Sets the mutual inductance between two windings (both sides; 0 removes it).</summary>
         public static void Couple(IWinding a, IWinding b, double m) => Winding.Couple(a, b, m);
@@ -53,6 +56,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public override void BeginStep(StepInfo step)
         {
             base.BeginStep(step);
+            _through.Begin(step);
             if (step.IsDc)
             {
                 _factor = 0;
@@ -84,6 +88,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             double i = ctx.Unknown(BranchBase);
             double terminal = ctx.V(A, B);
+            _through.Accept(_iPrev, i);
             _iPrev = i;
             _vPrev = ctx.IsDc ? 0.0 : terminal - EffectiveResistance * i + Emf;   // the inductive part (own and mutual)
             AcceptCopper(terminal, i, ctx);
@@ -92,6 +97,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public override void Reset()
         {
             base.Reset();
+            _through = default;
             _iPrev = 0;
             _vPrev = 0;
         }

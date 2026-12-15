@@ -62,7 +62,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             var s = new AnalysisSettings
             {
                 Preset = AnalysisPreset.Custom,
-                Duration = 1.0,
+                Duration = 0.15,   // before its front comes down again and bounces: there the moment it lands decides (7 mm either way)
                 OutputRate = 100,
                 Accuracy = AccuracyPreset.Fast,
                 Firmware = false,
@@ -75,7 +75,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             var step = r.StepCheck!;
             _out.WriteLine($"order: {c!.Seconds} s: position {c.PositionM * 1000:F3} mm ({c.PositionObject}), worst {c.WorstRelative * 100:F2} % ({c.WorstChannel})");
             _out.WriteLine($"step:  position {step.PositionM * 1000:F3} mm ({step.PositionObject}), worst {step.WorstRelative * 100:F2} % ({step.WorstChannel})");
-            Assert.InRange(c.Seconds, 0.99, 1.01);
+            Assert.InRange(c.Seconds, 0.14, 0.16);
             Assert.True(c.PositionM < 0.01, $"{c.PositionM * 1000:F1} mm");
             // Which solver goes first moves the car less than halving the step does (0.42 against 1.94 mm when measured):
             // the order's one-slice lag is a small part of the step error. A joint's reaction force differs run to run in
