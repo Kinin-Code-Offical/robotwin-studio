@@ -833,6 +833,21 @@ namespace RobotTwin.CoreSim.Analysis
             Frames.Add((lo, hi, q));
         }
 
+        /// <summary>[hf-render] The middle of a frame's particles.</summary>
+        internal Vec3 Middle(int frame)
+        {
+            var (lo, hi, q) = Frames[frame];
+            double x = 0, y = 0, z = 0, n = Math.Max(1, q.Length / 3) * 65535.0;
+            for (int i = 0; i + 2 < q.Length; i += 3)
+            {
+                x += q[i];
+                y += q[i + 1];
+                z += q[i + 2];
+            }
+
+            return new Vec3(lo.X + x / n * (hi.X - lo.X), lo.Y + y / n * (hi.Y - lo.Y), lo.Z + z / n * (hi.Z - lo.Z));
+        }
+
         /// <summary>Particle positions (x, y, z) of a frame.</summary>
         public float[] Positions(int frame)
         {
@@ -949,6 +964,9 @@ namespace RobotTwin.CoreSim.Analysis
 
         /// <summary>[hf-render] Each object's size (its body's diameter, m), for judging how far off its path is; not saved.</summary>
         internal Dictionary<string, double> Sizes { get; } = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>[hf-render] Each liquid's middle through the run, kept when its frames are let go: how it moved, for holding two runs against each other; not saved.</summary>
+        internal Dictionary<string, List<(double Time, Vec3 At)>> LiquidPaths { get; } = new Dictionary<string, List<(double, Vec3)>>(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>[uncertainty] The time-step check (<see cref="AnalysisSettings.TimeStepCheck"/>), or null.</summary>
         public StepCheck? StepCheck { get; set; }

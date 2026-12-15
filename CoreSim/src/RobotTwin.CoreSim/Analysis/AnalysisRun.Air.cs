@@ -110,6 +110,7 @@ namespace RobotTwin.CoreSim.Analysis
                 moving.RemoveAt(k);
             }
 
+            var standing = new Dictionary<AirPart, Solid>();
             // Parts that do not move over the recording (a board lying on the floor, a free base that stays put) are fixed
             // solids at their recorded pose: the box is fitted around what really moves.
             for (int k = moving.Count - 1; k >= 0; k--)
@@ -124,7 +125,7 @@ namespace RobotTwin.CoreSim.Analysis
                 }
 
                 if (reach > 5e-4) continue;
-                fixedSolids.Add(ap.Part.Solid.Transformed(ap.C[0], ap.Q[0]));
+                fixedSolids.Add(standing[ap] = ap.Part.Solid.Transformed(ap.C[0], ap.Q[0]));
                 still.Add(ap);
                 moving.RemoveAt(k);
             }
@@ -132,6 +133,23 @@ namespace RobotTwin.CoreSim.Analysis
             // With nothing moving only the wind can stir the air: then the box is fitted around the parts that stand in it.
             var shaped = moving.Count > 0 ? moving : still;
             if (shaped.Count == 0 && disks.Count > 0) shaped = disks.Select(dd => dd.Part).ToList();   // [air-disk] a prop on a stand
+            // [hava-sabit] and where everything stands fixed (a mast, a wall, a wing on its mount), round that: the air of such a world was
+            // left unsolved, without a word
+            if (shaped.Count == 0 && fixedParts.Count > 0)
+            {
+                foreach (var (part, placed) in fixedParts)
+                {
+                    var ap = new AirPart { Part = part, C = Enumerable.Repeat(part.Position, ns).ToArray(), Q = Enumerable.Repeat(part.Orientation, ns).ToArray(), Local = part.Solid.Bounds };
+                    var b = ap.Local;
+                    ap.Radius = Math.Sqrt(Math.Max(b.Max.X * b.Max.X, b.Min.X * b.Min.X) + Math.Max(b.Max.Y * b.Max.Y, b.Min.Y * b.Min.Y) + Math.Max(b.Max.Z * b.Max.Z, b.Min.Z * b.Min.Z));
+                    standing[ap] = placed;
+                    still.Add(ap);
+                }
+
+                fixedParts.Clear();
+                shaped = still;
+            }
+
             if (shaped.Count == 0) return frames;
 
             // Region swept by the parts, the assembly's size and the fastest surface speed.
@@ -189,6 +207,8 @@ namespace RobotTwin.CoreSim.Analysis
                 }
             }
 
+            var partsSize = hi0 - lo0;   // without the discs' reach
+            double across = Math.Max(partsSize.X, Math.Max(partsSize.Y, partsSize.Z));
             // [air-disk] a disc draws its air from ahead and throws its slipstream behind: room for both, two diameters along its
             // axis each way and one across (a prop at the box's edge drew its air through the open face and overflowed it)
             IEnumerable<Vec3> DiskReach(Vec3 c, Quat q, Vec3 axisBody, double diameter)
@@ -297,7 +317,10 @@ namespace RobotTwin.CoreSim.Analysis
             bool follow = s.AeroFollow && moving.Count > 0 && travel > 3 * d && Math.Max(relExt.X, Math.Max(relExt.Y, relExt.Z)) < 2.5 * d;
 
             // ---------------------------------------------------------------- the box and the lattice
-            double margin = Math.Max(0.5 * d, 0.03);
+            // [hava-kutusu] Two of the parts' lengths of air on every side and four more behind them: the air has to go round them. With half a
+            // length, its edge held at the wind's speed, a cube in a 5 m/s wind took 76 mN for its 39, a ball and a plate twice
+            // theirs as well; with two it takes 38, with three the same.
+            double margin = Math.Max(Math.Max(0.5 * d, 2 * across), 0.03);
             var through = (centroid[ns - 1] - centroid[0]) - meanWind * duration;   // [air-follow] how it moved through the air
             if (follow)
             {
@@ -311,7 +334,7 @@ namespace RobotTwin.CoreSim.Analysis
             var wake = follow ? (through.Length > 1e-6 ? -through.Normalized() : Vec3.Zero) : meanWind.Length > 0.05 ? meanWind.Normalized() : Vec3.Zero;
             if (wake.LengthSquared > 0)
             {
-                var dn = wake * (1.5 * d);
+                var dn = wake * Math.Max(1.5 * d, 4 * across);
                 lo = Vec3.Min(lo, lo + dn);
                 hi = Vec3.Max(hi, hi + dn);
             }
@@ -373,14 +396,20 @@ namespace RobotTwin.CoreSim.Analysis
             // Fixed parts and the ground, once.
             var staticDist = new float[n];
             var staticSolid = new bool[n];
-            var near = new List<Solid>();
+            var near = new List<(Solid Solid, bool Thin)>();
+            var thinSolids = new HashSet<Solid>();
+            bool ThinPart(PartGeometry p) => 2 * Math.Min(p.Size.X, Math.Min(p.Size.Y, p.Size.Z)) < 2 * dx;
+            foreach (var ap in still)
+                if (ThinPart(ap.Part) && standing.TryGetValue(ap, out var its)) thinSolids.Add(its);
+            foreach (var (part, placed) in fixedParts)
+                if (ThinPart(part)) thinSolids.Add(placed);
             var reachLo = follow ? pathLo + lo : lo;
             var reachHi = follow ? pathHi + hi : hi;
             foreach (var so in fixedSolids)
             {
                 var b = so.Bounds;
                 if (b.Max.X < reachLo.X - 2 * dx || b.Min.X > reachHi.X + 2 * dx || b.Max.Y < reachLo.Y - 2 * dx || b.Min.Y > reachHi.Y + 2 * dx || b.Max.Z < reachLo.Z - 2 * dx || b.Min.Z > reachHi.Z + 2 * dx) continue;
-                near.Add(so);
+                near.Add((so, thinSolids.Contains(so)));
             }
 
             void Statics() => Parallel.For(0, nz, z =>
@@ -391,7 +420,7 @@ namespace RobotTwin.CoreSim.Analysis
                     int i = (z * ny + y) * nx + x;
                     var w = Centre(i);
                     double best = ground ? w.Z / dx : 1e9;
-                    foreach (var so in near)
+                    foreach (var (so, thin) in near)
                     {
                         var b = so.Bounds;
                         double ox = Math.Max(0, Math.Max(b.Min.X - w.X, w.X - b.Max.X));
@@ -399,6 +428,7 @@ namespace RobotTwin.CoreSim.Analysis
                         double oz = Math.Max(0, Math.Max(b.Min.Z - w.Z, w.Z - b.Max.Z));
                         double boxDist = Math.Sqrt(ox * ox + oy * oy + oz * oz);
                         double dk = (boxDist > 2 * dx ? boxDist : so.Distance(w)) / dx;
+                        if (thin && dk > 0 && dk < 0.5) dk = -1e-3;   // [hava-sabit] as a moving one: a sheet between two cells' middles would let the wind through
                         if (dk < best) best = dk;
                     }
 
@@ -412,6 +442,19 @@ namespace RobotTwin.CoreSim.Analysis
             Array.Copy(staticSolid, lbm.Solid, n);
             for (int i = 0; i < n; i++) owner[i] = -1;
             foreach (var ap in moving) ap.Thin = 2 * Math.Min(ap.Part.Size.X, Math.Min(ap.Part.Size.Y, ap.Part.Size.Z)) < 2 * dx;
+            // [hava-sabit] with nothing moving the air's force is the one on the parts that stand in the wind (it was said to be nothing)
+            if (moving.Count == 0)
+                foreach (var ap in still)
+                {
+                    (ap.Cn, ap.Qn) = (ap.C[0], ap.Q[0]);
+                    var placed = ap.Part.Solid.Transformed(ap.Cn, ap.Qn);
+                    Box(ap, out int x0, out int x1, out int y0, out int y1, out int z0, out int z1);
+                    ForBox(x0, x1, y0, y1, z0, z1, i =>
+                    {
+                        if (lbm.Solid[i] && placed.Distance(Centre(i)) < 0.5 * dx) mask[i] = true;
+                    });
+                }
+
 
             // ---------------------------------------------------------------- motion of the parts through the lattice
             int sample = 0;

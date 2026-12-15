@@ -409,6 +409,8 @@ namespace RobotTwin.CoreSim.Analysis
                 denseProbe?.Detach();
                 if (denseResult is { Channels.Count: > 0 }) result.Dense = denseResult.Channels;   // [r-simulasyon]
                 result.Liquids.AddRange(liquids);
+                foreach (var l in liquids)
+                    if (l.Frames.Count > 0) result.LiquidPaths[l.ObjectId] = Enumerable.Range(0, l.Frames.Count).Select(k => (l.Times[k], l.Middle(k))).ToList();   // [hf-render]
                 if (field is { Frames.Count: > 0 }) result.Field = field;   // [render-yeni-fizik]
                 result.HeatFields.AddRange(fields);
                 if (vapour != null && (vapour.Frames.Exists(f => f.Length > 0) || vapour.Drops.Exists(d => d.Length > 0))) result.Vapour = vapour;

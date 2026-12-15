@@ -12,7 +12,7 @@ namespace RobotTwin.CoreSim.Analysis
         /// its size) and a twentieth of any part's hardest load. The other channels are told, not asked: what barely moves (a
         /// hinge's play, a bearing's friction) differs from step to step by more than it is.
         /// </summary>
-        public const double AutoPath = 0.01, AutoLoad = 0.05;
+        public const double AutoPath = 0.01, AutoLoad = 0.05, AutoLiquid = 0.1;
 
         /// <summary>
         /// [hf-render] A difference that did not shrink with the step, or that at the rate it shrinks would still be this many times too

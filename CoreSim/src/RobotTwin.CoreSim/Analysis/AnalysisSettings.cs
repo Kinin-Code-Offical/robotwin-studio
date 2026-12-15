@@ -225,12 +225,14 @@ namespace RobotTwin.CoreSim.Analysis
         public Sandbox.WorldPhysics.LiquidQuality LiquidQuality => Accuracy switch
         {
             // Incompressible to a stated accuracy (the pressure is iterated until no particle is compressed more than the
-            // tolerance), at the physics step, with many times the live view's particles. (Water itself compresses by
-            // 0.005 % per bar.)
-            AccuracyPreset.Fast => new Sandbox.WorldPhysics.LiquidQuality { Particles = 8000, Iterations = 6, MaxStep = AccuracyValues.PhysicsStep, Sleep = false, CompressionTolerance = 0.01 },
-            AccuracyPreset.Standard => new Sandbox.WorldPhysics.LiquidQuality { Particles = 16000, Iterations = 8, MaxStep = AccuracyValues.PhysicsStep, Sleep = false, CompressionTolerance = 0.005 },
-            AccuracyPreset.Reference => new Sandbox.WorldPhysics.LiquidQuality { Particles = 120000, Iterations = 12, MaxStep = AccuracyValues.PhysicsStep, Sleep = false, CompressionTolerance = 0.0005 },
-            _ => new Sandbox.WorldPhysics.LiquidQuality { Particles = 40000, Iterations = 10, MaxStep = AccuracyValues.PhysicsStep, Sleep = false, CompressionTolerance = 0.002 }
+            // tolerance), with many times the live view's particles. (Water itself compresses by 0.005 % per bar.)
+            // [hf-render] The liquid's step is its own, a fifth to a ninth of a particle's spacing at a metre a second. On Fast it was the
+            // physics' 1 ms, and a glass of still water weighed 30 % more or less from step to step; on Fine the physics'
+            // 0.1 ms, for three times the time of 0.2 and the same water within a tenth of a millimetre.
+            AccuracyPreset.Fast => new Sandbox.WorldPhysics.LiquidQuality { Particles = 8000, Iterations = 6, MaxStep = 5e-4, Sleep = false, CompressionTolerance = 0.01 },
+            AccuracyPreset.Standard => new Sandbox.WorldPhysics.LiquidQuality { Particles = 16000, Iterations = 8, MaxStep = 2.5e-4, Sleep = false, CompressionTolerance = 0.005 },
+            AccuracyPreset.Reference => new Sandbox.WorldPhysics.LiquidQuality { Particles = 120000, Iterations = 12, MaxStep = 1e-4, Sleep = false, CompressionTolerance = 0.0005 },
+            _ => new Sandbox.WorldPhysics.LiquidQuality { Particles = 40000, Iterations = 10, MaxStep = 2e-4, Sleep = false, CompressionTolerance = 0.002 }
         };
 
         public int SampleCount => Math.Max(1, (int)Math.Ceiling(Duration * OutputRate - 1e-9));

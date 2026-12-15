@@ -86,7 +86,8 @@ Bir alt adımda hiçbir parçacık, parçacık aralığının 0,3'ünden fazla y
 
 **Render** her şeyi tam hesaplar; ne kadar sürdüğü önemsizdir:
 
-- Sıvının alt adımı doğruluk ayarının fizik adımından uzun olmaz (Hassas'ta 0,1 ms); uyku yoktur.
+- Sıvının alt adımı parçacıklarının arasına göredir: Hızlı'da en çok 0,5 ms, Standart'ta 0,25, Hassas'ta 0,2, Referans'ta 0,1 ms; uyku yoktur.
+- **Doğruluk** **Otomatik**'teyken iki adımın sonucu karşılaştırılırken sıvının ağırlık merkezinin yolu da sayılır (fark gittiği yolun onda birini, en az 0,5 mm'yi geçmemeli).
 - Sıvı, dünya başlarken hacmini tam dolduran bir ızgarayla (yükseklikte tam sayıda katman) kurulur, kütlesi başlangıç sıcaklığının yoğunluğuyla ρ(T₀)·V'ye eşitlenir ve zaman ilerlemeden yoğunluk kısıtı izdüşürülerek durgun hâle getirilir: su ilk andan gerçek kütlesinde ve yoğunluğunda, hareketsiz başlar.
 - Basınç, en büyük sıkışma bir toleransın altına inene kadar yinelenir (Hassas'ta %0,2, Referans'ta %0,05); sabit bir yineleme sayısıyla yetinilmez.
 - Doğruluk ayarına göre 8 000–120 000 parçacık kullanılır (Hassas'ta 40 000).

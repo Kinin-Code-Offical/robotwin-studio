@@ -195,6 +195,25 @@ namespace RobotTwin.CoreSim.Analysis
                 check.PositionShare = Math.Max(check.PositionShare, off / Math.Max(still, AutoPath * way));
             }
 
+            // [hf-render] and each liquid by its middle: a splash is a tenth off where it would be a drop's way for a part
+            foreach (var (id, path) in result.LiquidPaths)
+            {
+                if (!temp.LiquidPaths.TryGetValue(id, out var other) || path.Count == 0 || other.Count == 0) continue;
+                double way = 0, off = 0;
+                int k = 0;
+                foreach (var (time, at) in path)
+                {
+                    while (k + 1 < other.Count && Math.Abs(other[k + 1].Time - time) <= Math.Abs(other[k].Time - time)) k++;
+                    way = Math.Max(way, (at - path[0].At).Length);
+                    if (Math.Abs(other[k].Time - time) < dt) off = Math.Max(off, (at - other[k].At).Length);
+                }
+
+                check.PositionShare = Math.Max(check.PositionShare, off / Math.Max(5e-4, AutoLiquid * way));
+                if (off <= check.PositionM) continue;
+                check.PositionM = off;
+                check.PositionObject = world.Find(id)?.Name ?? id;
+            }
+
             // [hf-render] the hardest load on each part whose loads both kept: what its strength is judged by
             foreach (var (id, loads) in result.Loads)
             {

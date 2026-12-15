@@ -77,6 +77,34 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             Assert.All(auto.Stress, s => Assert.Equal(4, s.Frames.Count));
         }
 
+        /// <summary>
+        /// A glass of still water takes the coarse step too: its weight on the table is the same from step to step (on the coarsest
+        /// it swung by a third, and the render went on to steps that took ten times as long), and the water's own middle is held
+        /// against the coarser run's as the parts' paths are.
+        /// </summary>
+        [Fact]
+        public void StillWaterTakesTheCoarseStep()
+        {
+            var w = new WorldDocument { Title = "Bardak" };
+            var glass = w.AddBody("cylinder", 0.05, 0.05, 0.05, new WorldPose(), "CAM");
+            glass.Name = "Bardak";
+            glass.Parameters["tube.wall"] = "0.003";
+            glass.Parameters["tube.bottom"] = "0.004";
+            var water = w.AddBody("cylinder", 0.044, 0.044, 0.03, new WorldPose { Z = 0.004 }, "PLA");
+            water.Name = "Su";
+            water.Parameters["liquid"] = "water";
+            var s = Settings(w, AccuracyPreset.Auto, 0.1);
+            s.StressObjects.Remove(water.Id);
+            var r = AnalysisRun.Run(w, s);
+            var check = r.StepCheck!;
+            _out.WriteLine($"{r.Settings.Accuracy}, load {check.LoadRelative:P1} ({check.LoadObject}), {check.PositionM * 1000:F3} mm ({check.PositionObject}), {check.PositionShare:F2} of what may be");
+            Assert.Equal(AccuracyPreset.Standard, r.Settings.Accuracy);
+            Assert.True(check.Settled);
+            var path = r.LiquidPaths[water.Id];
+            Assert.True(path.Count > 2);
+            Assert.InRange(path.Max(p => (p.At - path[0].At).Length), 0, 5e-4);   // it stands still
+        }
+
         [Fact]
         public void TheChoiceIsKeptInTheFileAndGradedInTheReport()
         {

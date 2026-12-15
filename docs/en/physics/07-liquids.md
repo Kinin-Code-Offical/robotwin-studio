@@ -86,7 +86,8 @@ No particle moves more than 0.3 spacing in a substep (the CFL condition). As the
 
 **A render** computes everything in full, however long it takes:
 
-- No liquid substep is longer than the accuracy's physics step (0.1 ms on the finest setting), and there is no sleeping.
+- The liquid's substep goes by how far apart its particles are: at most 0.5 ms on Fast, 0.25 on Standard, 0.2 on Precise and 0.1 on Reference, and there is no sleeping.
+- With **Accuracy** on **Automatic**, the path of the liquid's middle counts too when two steps are compared (the difference may be a tenth of its way, or 0.5 mm).
 - When the world starts, the liquid is laid out on a lattice that fills its whole volume (a whole number of layers in height), its mass is set to ρ(T₀)·V at its starting temperature's density, and the density constraint is projected without time passing: the water starts still, at its real mass and density.
 - The pressure is iterated until the largest compression falls below a tolerance (0.2 % on the finest everyday setting, 0.05 % on Reference), not for a fixed number of iterations.
 - It uses 8 000–120 000 particles depending on the accuracy setting (40 000 on Hassas).

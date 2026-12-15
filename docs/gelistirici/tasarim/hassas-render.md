@@ -139,11 +139,35 @@ yeniden çözülür; tepe %5'ten az değişene kadar orada incelir, sonra bütü
 atalet, eklem kuvvetleri). Yalnız onlar çözülür. Temas noktası dolaşan teker ve bilyede hepsi gerekir. 2 saniyelik otomatik render, on dünyada, bu dilimden önce ve sonra:
 ikisi de 59 saniye; tek tek en çok su roketinde artıyor (2,9 → 6,4).
 
+## Dördüncü dilim: sıvının adımı
+
+Sıvılı iki hazır dünya Otomatik'te 14 ve 16 dakika sürüyordu. Sıvının adımı fiziğinkine bağlıydı: Hızlı'da 1 ms, Hassas'ta 0,1.
+
+- **Hızlı'da 1 ms gürültülüydü.** Duran bardağın tuttuğu yük adımdan adıma 55–85 N arasında oynuyordu (doğrusu 64,4); iki basamak bu yüzden
+  uyuşmuyor, render en inceye çıkıyordu. 0,5 ms'de en zor yük Standart'ınkinin %0,2'si içinde.
+- **Hassas'ta 0,1 ms gereksizdi.** 0,25 ms ile su bardağında fark 0,02 mm, düşen kızgın taşta 0,24 mm. Şimdi 0,2 ms.
+- **Sıvının kendisine bakılmıyordu.** Kızgın taşın sıçrattığı suyun merkezi 16 000 parçacıkta (0,5 ms) 3 mm, 40 000'de 6 mm yükseliyordu, ama karar yalnız katı
+  parçaların yolundan veriliyordu. Artık merkezin yolu da karşılaştırılır; sıçrama kaotik olduğundan ölçütü yolun onda biridir.
+
+2 saniyelik render: su bardağı 817 → 121 s (Standart'ta oturuyor), buharlı tencere 952 → 521 s (oturmuyor, söylüyor: sıçrama ve taşın çarpması adıma bağlı).
+
+## Render'ın öbür sonuçları aynı gözle
+
+Gerilmede çıkan türden hata (sonucu parçanın değil ızgaranın ya da ayrı tutulan bir modelin belirlemesi) ısıda ve havada da arandı.
+
+- **Isı.** Render motorun ısı ağını değil kendi eski modelini çalıştırıyordu: devreli her parça kutusu kadar dolu bir ABS bloktu, pilin verdiği güç ısı sayılıyordu. Artık
+  sıcaklıklar dünyanın kendi ağından; yalnız baskı devre kartının yüzey haritası ayrıca çözülür.
+- **Hava.** Kutu parçaların çevresinde yarım boy yer bırakıyordu; hava dolanamıyor, küpün kuvveti 1,9 katına çıkıyordu. Küpte kenar payına göre: 0,5 boy 76,0 mN, 1 boy
+  54,9, 1,5 boy 42,3, 2 boy 38,1, 3 boy 38,2 (kuram 39,4). Kutu artık iki boy yanlarda, dört boy arkada. Aynı bütçede hücre 2,8 mm'den 4,3'e büyüyor ama küpte fark kuramın
+  %7'sine, levhada %16'sına, uzun kutuda %9'una iniyor. Küre (+%59) ve ince silindir (+%88) çaplarındaki 12 ve 3 hücreyle hâlâ fazla: çözücünün yerel ince ızgarası (`LbmNest`)
+  render'a bağlanınca düzelir.
+- Her şey sabitken (rüzgârda bir direk) hava hiç çözülmüyordu; duran parçanın kuvveti sıfır yazılıyordu.
+
 ## Sıradaki kararlar
 
 Her biri ayrı dilim; giriş koşulu yanında.
 
-1. **Sıvının çözünürlüğü.** Parçacık sayısı ve adım, aynı keşifle. Asıl süre burada.
+1. **Havada yerel ince ızgara.** Yuvarlak ve ince parçaların çevresinde.
 2. **Canlı plan.** Isınan bölgenin gerilme artışı, yalnız o bölge için istenir; güçlü bağlaşım birlikte yinelenir.
 
 ## Öğrenilmiş modelin yeri
