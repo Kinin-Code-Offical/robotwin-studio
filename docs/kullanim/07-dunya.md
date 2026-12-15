@@ -645,9 +645,10 @@ Denetçide her bağlantının altında katlanmış bir **Kırılma** bölümü v
 - **Malzeme:** dayanım, uzama ve kırılma tokluğu parçanın malzemesinden okunur. Cam ve PLA gibi gevrek malzeme en büyük çekme gerilmesinde, çelik gibi sünek malzeme bütün kesiti akınca kopar.
 - **Vuruş:** çarpan cisim, kopmanın gerektirdiği enerjiyi getirmiyorsa parça kırılmaz. Kırarsa yalnız o enerjiyi verir ve parçaların arasından yoluna devam eder.
 - **Bağlı olanlar:** eklem, ip, kablo ve zaman çizelgesindeki yük, tuttuğu yerin kaldığı parçayla gider.
+- **Her parça kendi başına:** kırılınca parça, ısısından payını ve bulunduğu yerin sıcaklığını alır; havaya ve değdiği cisme kendi yüzeyinden ısı verir, rüzgârı kendi yüzünden alır, suda kendi hacmi kadar yüzer. Kırılan mıknatısın parçaları ayrı mıknatıslardır, kırılan çeliği mıknatıs parça parça çeker.
 - **Kayıt:** ilk kırılma **Olaylar**'da arızadır; kesit alanı ve gerilmesiyle yazılır. Dünya durunca parça yeniden bütündür.
 
-Parça kırılmadan önce bükülmez ve keskin köşedeki gerilme yığılması hesaba girmez; ikisi için parçanın yapısal analizi vardır. Kalınlığı kadar kısa bir parça daha fazla bölünmez. Kırılmaları API'de [`breaks.list`](../gelistirici/API.md) verir.
+Parça kırılmadan önce bükülmez ve keskin köşedeki gerilme yığılması hesaba girmez; ikisi için parçanın yapısal analizi vardır. Kalınlığı kadar kısa bir parça daha fazla bölünmez. Kartlar ve elektronik parçalar kırılmaz. Kırılmaları API'de [`breaks.list`](../gelistirici/API.md) verir.
 
 ### Karakter ve yapılandırılabilir eklem
 

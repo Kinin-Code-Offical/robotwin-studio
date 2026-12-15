@@ -301,6 +301,32 @@ namespace RobotTwin.CoreSim.Sdk
             }
         }
 
+        /// <summary>
+        /// [kirilma-sonuclari] A part broke into these bodies: each takes the world's air as a part of its own shape (its part's drag
+        /// coefficient if it was given one, over its own area; a given area or volume by its share of the mass).
+        /// </summary>
+        internal void Parted(IReadOnlyList<SceneBody> pieces)
+        {
+            RefreshBodies();
+            double mass = pieces.Sum(b => b.Mass);
+            var own = new List<SceneBody>();
+            foreach (var b in pieces)
+            {
+                if (b.IsStatic || b.Tag is not WorldObject o) continue;
+                var ov = _s.AeroOf(o.Id);
+                double share = mass > 0 ? b.Mass / mass : 1;
+                bool drag = _s.Aero.Drag && (ov?.Drag ?? true);
+                b.DragArea = drag ? Aerodynamics.DragArea(b.Shape, ov?.Cd, ov?.AreaM2 * share) : Vec3.Zero;
+                b.DragRound = -1;
+                if (drag && ov?.Cd == null && ov?.AreaM2 == null) own.Add(b);
+                if (!_s.Aero.Buoyancy && ov?.Buoyancy != true) continue;
+                _buoyant.Add(b);
+                if (ov?.VolumeM3 is double v && Wrap(b) is { } sb) sb.VolumeOverride = v * share;
+            }
+
+            AssemblyDrag.Apply(Scene, own);
+        }
+
         private void RefreshBodies()
         {
             if (_bodies.Count == Scene.Bodies.Count && _bodies.Count > 0) return;

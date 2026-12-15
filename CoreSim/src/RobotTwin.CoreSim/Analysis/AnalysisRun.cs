@@ -289,7 +289,7 @@ namespace RobotTwin.CoreSim.Analysis
 
                     if (heat)
                         foreach (var f in fields)
-                            if (runner.Physics.HeatFieldOf(f.ObjectId) is { } field) f.Add(runner.Time, field.T);
+                            if (runner.Physics.TemperaturesOver(f.ObjectId, f.Grid) is { } cells) f.Add(runner.Time, cells);   // [kirilma-sonuclari] over the whole part, broken or not
                     if (field != null && runner.Time >= fieldNext - 1e-9)
                     {
                         field.Add(runner.Time, runner.Physics);

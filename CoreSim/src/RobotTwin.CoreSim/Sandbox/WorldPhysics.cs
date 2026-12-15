@@ -76,6 +76,8 @@ namespace RobotTwin.CoreSim.Sandbox
             public int Interpolation = 1;
             public SceneBody? Rotor;
             public List<SceneBody>? Broken;   // [canli-kirilma] the other pieces of a broken part (Sandbox/WorldPhysics.Fracture.cs)
+            public List<Item>? Parts;   // [kirilma-sonuclari] and each of them as a part (Sandbox/WorldPhysics.Pieces.cs)
+            public Vec3 InWhole;   // and where its middle was in the whole part, from the whole's
             public List<SceneBody>? Walls;   // [shell] Sandbox/WorldPhysics.Shells.cs
 
             // [flex] a flexible body's pieces from its -axis end (the first is Body), their lengths and the beam's axis (Sandbox/WorldPhysics.Flex.cs)
@@ -1029,7 +1031,11 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Current pose of an object's frame (origin = its pose point).</summary>
         public (Vec3 Position, Quat Orientation)? PoseOf(string objectId)
         {
-            if (!_items.TryGetValue(objectId, out var it)) return null;
+            return _items.TryGetValue(objectId, out var it) ? PoseOf(it) : null;
+        }
+
+        private static (Vec3 Position, Quat Orientation)? PoseOf(Item it)
+        {
             if (SheetOf(it) is { } sheet) return (sheet.Position, sheet.Orientation * it.ShapeTurn.Conjugate);   // [d20-1] a bending sheet's mean frame
             var q = it.Body.Orientation * it.ShapeTurn.Conjugate;
             return (it.Body.Position - q.Rotate(it.Centre), q);

@@ -8,7 +8,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddBreakMethods()
         {
-            Add("breaks.list", "→ {enabled, breaks:[{object, name, time, point, normal, area_m2, tension_pa, used, energy_j, cause: knock|load, pieces}], pieces:[{object, mass_kg, position, orientation, velocity}]} — the rigid parts that broke (environment.fracture turns it on)", p =>
+            Add("breaks.list", "→ {enabled, breaks:[{object, name, time, point, normal, area_m2, tension_pa, used, energy_j, cause: knock|load, pieces}], pieces:[{object, mass_kg, position, orientation, velocity, temperature_c}]} — the rigid parts that broke (environment.fracture turns it on)", p =>
             {
                 var w = WorldOnly("breaks.list");
                 var ph = w.Physics;
@@ -23,7 +23,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["pieces"] = new JsonArray((ph?.Breaks ?? System.Array.Empty<Sandbox.WorldPhysics.PartBreak>()).Select(b => b.ObjectId).Distinct()
                         .SelectMany(id => ph!.PiecesOf(id)!.Select(x => (JsonNode)new JsonObject
                         {
-                            ["object"] = id, ["mass_kg"] = J.N(x.Body.Mass), ["position"] = J.V(x.Body.Position), ["orientation"] = J.Q(x.Body.Orientation), ["velocity"] = J.V(x.Body.Velocity),
+                            ["object"] = id, ["mass_kg"] = J.N(x.Body.Mass), ["position"] = J.V(x.Body.Position), ["orientation"] = J.Q(x.Body.Orientation), ["velocity"] = J.V(x.Body.Velocity), ["temperature_c"] = J.N(ph.PieceTemperature(x.Body)),
                         })).ToArray()),
                 };
             });

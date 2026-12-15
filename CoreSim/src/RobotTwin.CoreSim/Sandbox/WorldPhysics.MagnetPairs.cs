@@ -207,7 +207,7 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 Pull = 0;
                 Longest = double.PositiveInfinity;
-                if (_world.PoseOf(_m.Item.Object.Id) is not { } pose) return;
+                if (PoseOf(_m.Item) is not { } pose) return;
                 var n = pose.Orientation.Rotate(new Vec3(0, 0, _face == 0 ? 1 : -1));
                 double hz = 0;
                 foreach (var q in WorldPoints(A)) hz = Math.Max(hz, Math.Abs((q - A.Position).Dot(n)));

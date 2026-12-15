@@ -113,11 +113,40 @@ namespace RobotTwin.CoreSim.Sandbox
             if (_magnets == null || _steel == null) _magnets = null;
         }
 
+        /// <summary>
+        /// [kirilma-sonuclari] A part broke into these, the first the one that goes on as it: a piece of steel is steel, a piece of a magnet a
+        /// magnet of its own size, magnetised as the whole was. The others' records stay as they are (a coil's flux, a tube's currents).
+        /// </summary>
+        private void PartMagnets(IReadOnlyList<Item> pieces)
+        {
+            var whole = pieces[0];
+            if (_steel != null && _steel.Contains(whole)) _steel.AddRange(pieces.Skip(1));
+            if (_fieldSources?.Find(m => m.Permanent && ReferenceEquals(m.Item, whole)) is not { } source) return;
+            foreach (var it in pieces)
+            {
+                var m = source;
+                if (!ReferenceEquals(it, whole))
+                {
+                    m = new MagnetSource { Item = it, Permanent = true, Br = source.Br };
+                    _fieldSources.Add(m);
+                }
+
+                var (hx, hy, hz) = LocalHalfSizes(it);
+                m.Radius = m.FieldRadius = Math.Sqrt(4 * hx * hy / Math.PI);
+                m.Length = 2 * hz;
+                m.FieldHalf = hz;
+            }
+
+            _magnetPairs.Clear();
+            if (_tubes != null)
+                foreach (var t in _tubes) t.Linkage.Remove(source);
+        }
+
         /// <summary>The part's half sizes along its own axes (m), from its body's points.</summary>
         private (double, double, double) LocalHalfSizes(Item it)
         {
             var pts = WorldPoints(it.Body);
-            if (PoseOf(it.Object.Id) is not { } pose || pts.Count == 0) return (0.005, 0.005, 0.005);
+            if (PoseOf(it) is not { } pose || pts.Count == 0) return (0.005, 0.005, 0.005);
             double hx = 0, hy = 0, hz = 0;
             foreach (var q in pts)
             {

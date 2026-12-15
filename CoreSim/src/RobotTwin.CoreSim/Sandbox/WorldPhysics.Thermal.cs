@@ -592,7 +592,7 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var l in _liquids)
                 if (string.Equals(l.Object.Id, objectId, StringComparison.OrdinalIgnoreCase)) return double.IsNaN(l.T) ? Param(l.Object, "temperature", _ambient) : l.T;   // [shared] a liquid's own
             if (!_thermal.TryGetValue(objectId, out var n)) return _ambient;
-            double t = n.Field?.Hottest ?? n.T;
+            double t = NodesOf(n).Max(p => p.Field?.Hottest ?? p.T);   // [kirilma-sonuclari] a broken part's hottest piece
             foreach (var mt in _motorThermal)
                 if (mt.Mount == n) t = Math.Max(t, mt.Can.T);
             return t;

@@ -93,6 +93,9 @@ namespace RobotTwin.CoreSim.Sandbox
             return list.Select(p => (p.Mesh, back.Rotate(p.Body.Position - pose.Position), (back * p.Body.Orientation).Normalized())).ToList();
         }
 
+        /// <summary>[kirilma-sonuclari] How warm a solid of a part is (°C): a broken part's pieces each their own, its heat over its capacity.</summary>
+        public double PieceTemperature(SceneBody body) => _thermalByBody.TryGetValue(body, out var n) ? n.Field?.Mean() ?? n.T : _ambient;
+
         /// <summary>After the bodies' step: the parts whose loads may be past their strength looked at, at most one break a part.</summary>
         private void StepFracture()
         {
@@ -376,6 +379,15 @@ namespace RobotTwin.CoreSim.Sandbox
             return list;
         }
 
+        /// <summary>A part cut across a plane (its body's frame) as a break would, whatever goes through it; false when it cannot break there.</summary>
+        internal bool BreakApart(SceneBody body, Vec3 at, Vec3 normal)
+        {
+            if (BreakableOf(body) is not { } part) return false;
+            int before = _breaks.Count;
+            Part(body, part, new SolidSection { Centre = at, Normal = normal }, default, 0, false);
+            return _breaks.Count > before;
+        }
+
         /// <summary>A part in two (or as many as the cut leaves): its own body goes on as the piece most of what holds it is on.</summary>
         private void Part(SceneBody body, Breakable part, SolidSection at, SolidSection.Load load, double work, bool knock)
         {
@@ -453,10 +465,7 @@ namespace RobotTwin.CoreSim.Sandbox
             LoadsOnPieces(it, body, PieceAt, Enumerable.Range(0, pieces.Count).Select(i => i == main ? body : pieces[i]).ToList(), i => pieces[i].ModelOffset);   // [yuk-cizelgesi]
 
             // the part's own body becomes the piece it goes on as, where that stands: everything that knows it by its body still does
-            var shift = keep.ModelOffset;
             body.Become(keep);
-            it.Centre += it.ShapeTurn.Rotate(shift);
-            it.HasPrev = false;
             _breakables.Remove(body);
             if (!_broken.TryGetValue(it.Object.Id, out var list)) _broken[it.Object.Id] = list = new List<BrokenPiece>();
             list.RemoveAll(x => ReferenceEquals(x.Body, body));
@@ -473,6 +482,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 (it.Broken ??= new List<SceneBody>()).Add(b);
             }
 
+            var order = new[] { main }.Concat(Enumerable.Range(0, pieces.Count).Where(i => i != main)).ToList();
+            Settle(it, body, order.Select(i => i == main ? body : pieces[i]).ToList(), order.Select(i => pieces[i].ModelOffset).ToList());   // [kirilma-sonuclari] Sandbox/WorldPhysics.Pieces.cs
             foreach (var x in list) Scene.Wake(x.Body);
             foreach (var l in _breakLoads)
                 if (l.By is { IsStatic: false } other) Scene.Wake(other);

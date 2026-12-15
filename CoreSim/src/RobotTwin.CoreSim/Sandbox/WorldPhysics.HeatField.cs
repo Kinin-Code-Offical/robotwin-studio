@@ -512,14 +512,21 @@ namespace RobotTwin.CoreSim.Sandbox
         /// </summary>
         public double TemperatureAtLocal(string objectId, Vec3 objectLocal)
         {
-            if (!_thermal.TryGetValue(objectId, out var n) || n.Field == null || PoseOf(objectId) is not { } pose) return TemperatureOf(objectId);
+            if (!_thermal.TryGetValue(objectId, out var n) || n.Field == null && n.Item.Parts == null || PoseOf(objectId) is not { } pose) return TemperatureOf(objectId);
             return TemperatureAt(objectId, pose.Position + pose.Orientation.Rotate(objectLocal));
         }
 
         /// <summary>[e-render-fizik] A part's temperature at a world point in it (°C): its field's there, or its one temperature.</summary>
         public double TemperatureAt(string objectId, Vec3 world)
         {
-            if (!_thermal.TryGetValue(objectId, out var n) || n.Field == null) return TemperatureOf(objectId);
+            if (!_thermal.TryGetValue(objectId, out var n)) return TemperatureOf(objectId);
+            if (n.Item.Parts != null)   // [kirilma-sonuclari] the piece the point is on
+            {
+                n = NodesOf(n).OrderBy(p => Apart(p.Item.Body, p.Item.Body.Orientation.InverseRotate(world - p.Item.Body.Position))).First();
+                if (n.Field == null) return n.T;
+            }
+
+            if (n.Field == null) return TemperatureOf(objectId);
             if (FlexCellAt(n, world) is var flex && flex >= 0) return n.Field.T[flex];   // [e-render-fizik] a flexible beam's piece
             var body = n.Item.Body;
             var f = n.Field;

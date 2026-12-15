@@ -103,7 +103,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private (Vec3 Centre, Vec3 Axis)? Frame(MagnetSource m)
         {
-            if (PoseOf(m.Item.Object.Id) is not { } pose) return null;
+            if (PoseOf(m.Item) is not { } pose) return null;
             return (m.Item.Body.Position, pose.Orientation.Rotate(new Vec3(0, 0, 1)));
         }
 

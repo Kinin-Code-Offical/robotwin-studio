@@ -6394,10 +6394,20 @@ asamalar:
     not: 'Ankastre çubuğun kopma yükü el hesabından en çok %0,3 sapıyor; cam şeridi kıran bilye hızının %94''üyle geçiyor, enerji defteri %0,2 içinde kapanıyor. 48 şablonun hiçbiri kendi kendine kırılmıyor. Tasarım: docs/gelistirici/tasarim/olgunluk-0.16.md'
   - id: kirilma-sonuclari
     baslik: 'Kırılmanın bütün alanlara yansıması'
-    ayrinti: 'Parça ayrılınca devrenin bağlantıları, ısı yolları, aerodinamiği ve etkileşim grafiği yeni parçalara göre kurulur.'
+    ayrinti: 'Kopan her parça kendi ısısını, yüzeyini, hava direncini ve mıknatıslığını alır; eklemden gelen ısı tuttuğu parçada kalır, parçalar yeniden kırılabilir.'
     alan: Fizik
     oncelik: P1
-    kim: Fizik oturumu
+    kim: Ana oturum
+    durum: bitti
+    tarih: 2026-12-16
+    kanit: 'BrokenPiecesTests; Sandbox/WorldPhysics.Pieces.cs; breaks.list'
+    not: 'Baştan iki parça kurulmuş dünyayla karşılaştırıldı: sıcaklık 0,1 °C, mıknatıs çekişi %0,1, rüzgâr itişi %8 içinde. Kopan parça önce ısı, rüzgâr ve mıknatıs görmüyordu.'
+  - id: kirilma-kart
+    baslik: 'Kırılan kart ve elektronik parça'
+    ayrinti: 'Devre kartı FR4 kesitinden kırılır; kesitten geçen yollar ve lehimler açılır, parçalar kendi yarısıyla çalışmayı sürdürür. Elektronik parçanın gövdesi ve bacakları da taşıyamadığı yükte kopar.'
+    alan: Fizik
+    oncelik: P2
+    kim: Ana oturum
     durum: yapilacak
   - id: canli-hasar
     baslik: 'Canlı koşuda kalıcı hasar, yorulma ve ayrılma'

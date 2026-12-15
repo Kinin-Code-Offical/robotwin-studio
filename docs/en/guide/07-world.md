@@ -648,9 +648,10 @@ With **Parts can break** on in the **Environment** tab, a rigid part comes apart
 - **Material:** strength, elongation and fracture toughness come from the part's material. A brittle one such as glass or PLA parts at the largest tensile stress, a ductile one such as steel once its whole section flows.
 - **A blow:** a part does not break when what strikes it does not bring the energy the break takes. When it does, the striker gives just that energy and goes on through the pieces.
 - **What is attached:** a joint, a rope, a cable and a load on the timeline go with the piece they are on.
+- **Each piece on its own:** a piece takes its share of the part's heat, as warm as the place it was; it gives heat to the air and to what it touches by its own surface, takes the wind by its own face and floats by its own volume. The pieces of a broken magnet are magnets, and a magnet pulls each piece of broken steel.
 - **The record:** the first break is a failure in **Events**, with the section's area and stress. The part is whole again when the world stops.
 
-A part does not bend before it breaks, and the rise of stress at a sharp corner is not counted; a part's structural analysis has both. A piece as short as it is thick does not divide further. In the API, [`breaks.list`](../../API.md) gives the breaks.
+A part does not bend before it breaks, and the rise of stress at a sharp corner is not counted; a part's structural analysis has both. A piece as short as it is thick does not divide further. Boards and electronic parts do not break. In the API, [`breaks.list`](../../API.md) gives the breaks.
 
 ### Character and configurable joints
 
