@@ -329,8 +329,30 @@ içinde itilen parça hemen her zaman "önemli"dir. Aynı deneme temasta geriled
   "bilinmiyor" sayılır. İkinci motor bu cevapların %98'inde aynı fikirde. Görülmemiş partilerin atılan düzeneklerinde
   yığın içi sürtünme puanı 0,60'tan 0,83'e çıktı.
 - **İki tür daha.** İki ya da üç ayağa oturan kiriş ve komşusuna devrilen dik parça; kapıya beş sahneleri eklendi.
+- **Pencerede görünmeyen dayanak.** Motor büyük dünyayı altı parçalık pencerelere böler; on katlı kulenin ortasındaki pencerede
+  en alttaki parçanın dayanağı yoktur. Eğitimde böyle pencere yoktu, deneme modelleri kulelerde zaman zaman değmeyen çifte
+  "değiyor" dedi (0,994–0,999). Eğitimde düzeneklerin %30'unda bir iki parça gizlenir, yalnız temas sorulur; gizlenene değen
+  parçanın zemin bağı sorulmaz, çünkü motor onu parçanın kendi penceresinden okur.
 
 Yayın koşulu aynı: yeni model, aynı motorda, hiçbir sınav satırında v2'den kötü olmayacak.
+
+**v3 (15 Aralık).** Dört aday aynı ayarla eğitildi; seçim, hiçbirinin görmediği son üç partide yapıldı, sınava ve dış kümelere
+bakılmadan. Seçilen, aynı motorda (29f5ffac):
+
+| Sınav | v2 | v3 |
+|---|---|---|
+| Temas, 60 parçalı alan / 200 parçalı kuleler / iki platform | 0,913 / 0,995 / 0,996 | 1,000 / 1,000 / 1,000 |
+| Temas, zemin, yığın, platform, rampa, duvar | 1,000 ×4, duvar 0,982 | 1,000 ×5 |
+| Sürtünme önemliyken: zemin / sabit cisim yanında | 20/20 / 27/80 | 20/20 / 80/80 |
+| Sürtünme önemsizken | 56/60 | 60/60 |
+
+Görülmemiş partilerde (520 düzenek, oturmuş haliyle) F1: temas zeminle 0,95 → 0,99, sabit cisimle 0,81 → 0,93, parçalar arası
+0,79 → 0,87; sürtünme zeminle 0,72 → 0,87, sabit cisimle 0,22 → 0,89, parçalar arası 0,39 → 0,65.
+
+Hiç kullanılmamış üçüncü dış küme (oluk, mengene, çıkmalı kule, raf; 232 düzenek): temasta parçalar arası 0,84 → 0,99, sabit
+cisimle 0,96 → 0,99, zeminle 0,86 → 0,81. Geride kaldığı yerler: çıkmalı kulede parçaların birbirine sürtünmesi (0,46 → 0,03;
+v2 değen her çifte "önemli" der), oluktaki parçanın zeminle teması ve sürtünmesi (8 örnekte; temas 0,33 → 0,18, sürtünme 0,36 → 0,18). Kartında yazıyor
+(`ucuncu_dis_kume`).
 
 ## Büyük dünyada ısı: parçalar arası ışınım kendi hızında (14 Aralık 2026)
 
