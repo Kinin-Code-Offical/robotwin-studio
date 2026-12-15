@@ -254,7 +254,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     // a hollow part (tray, cup, tube, bracket) collides as the union of convex pieces, not as its filled hull
                     var pieces = ConvexDecomposition.Decompose(mesh, tolerance, maxPieces);   // [dr-evolvent] its precision the part's own
                     // [dr-evolvent] each piece with all its corners (up to 128): a tooth's involute flanks kept as drawn
-                    if (pieces.Count > 1) shapes.Pieces = pieces.Select(p => CollisionShape.ConvexHull(p.Select(v => v - com).ToList(), Math.Max(maxHullVertices, Math.Min(p.Count, 128)))).ToArray();
+                    if (pieces.Count > 1) shapes.Pieces = CollisionShape.WithShared(pieces.Select(p => CollisionShape.ConvexHull(p.Select(v => v - com).ToList(), Math.Max(maxHullVertices, Math.Min(p.Count, 128)))).ToArray());   // [ince-dilim] and which of their faces are only cuts
                 }
 
                 lock (HullCacheLock)
@@ -504,6 +504,8 @@ namespace RobotTwin.CoreSim.Mechanics
             public double Nearer;   // and that as a share of the way to the middle of its face's load
             public double Sep, MassN, MassT1, MassT2, MassR1, MassR2;
             public double Pn, Pt1, Pt2, Pr1, Pr2, MaxPn;
+            public double Borne;   // [agir-yuk] how long (s) its face has carried a load far over the weight of what it holds
+            public double Began;   // [agir-yuk] how deep it was as it came to be: two parts put a little into each other
             public int Film;   // [f-sikisma-filmi] its patch's squeeze film, from 1 (on the patch's first contact)
             public double Mu, E, Crr, RollR, Stiff, Vn0;
             public double SpinK;   // [hertz-leke] its patch: SpinK·∛Pn
@@ -529,9 +531,10 @@ namespace RobotTwin.CoreSim.Mechanics
             public Vec3 Pt, Pr;
             public double Ps; // [phys]
             public double H;   // [adim-degisimi] the substep they were pushed in
+            public double Began, Borne;   // [agir-yuk] the contact's
 
             /// <summary>The same forces' impulses in a substep of another length.</summary>
-            public WarmImpulse In(double h) => H == h || !(H > 0) ? this : new WarmImpulse { Pn = Pn * (h / H), Pt = Pt * (h / H), Pr = Pr * (h / H), Ps = Ps * (h / H), H = h };
+            public WarmImpulse In(double h) => H == h || !(H > 0) ? this : new WarmImpulse { Pn = Pn * (h / H), Pt = Pt * (h / H), Pr = Pr * (h / H), Ps = Ps * (h / H), H = h, Began = Began, Borne = Borne };
         }
 
         private enum RowType : byte
@@ -665,6 +668,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Contact stiffness of the soft step (clamped to a quarter of the substep rate).</summary>
         public double ContactHertz { get; set; } = 480;
         public double ContactDampingRatio { get; set; } = 10;
+
         public double JointHertz { get; set; } = 240;
         public double JointDampingRatio { get; set; } = 2;
         public double MaxPushout { get; set; } = 1.0;
@@ -919,6 +923,7 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var b in Bodies) ClearWeldAccumulators(b);
             BuildWelds(count);   // [weld] welded parts move as one rigid body (Mechanics/PhysicsScene.Welds.cs)
             PhaseTimes.Other += Lap();
+            FindThrown();   // [agir-yuk] Mechanics/PhysicsScene.HeavyLoads.cs
             if (MultiRate) LimitTurns(dt);   // [hizli-mekanizma] a fast closed linkage at its own finer substep (Mechanics/PhysicsScene.ChangePoints.cs)
             if (adaptive) AdaptiveBegin();   // [adaptif-adim]
             if (MultiRate && TryMultiRateStep(dt, n, count)) { }   // [cok-oranli] the islands at their own rates (Mechanics/PhysicsScene.MultiRate.cs)
@@ -959,7 +964,8 @@ namespace RobotTwin.CoreSim.Mechanics
             EndHolds(dt);   // [yuk-cizelgesi]
             WeldReactions(dt);   // [weld] loads of the welds inside the groups, by inverse dynamics
 
-            _pairPushes.Clear();   // [cift-itis]
+            EndPairPushes();   // [cift-itis]
+            EndThrown();   // [agir-yuk]
             foreach (var b in Bodies)
             {
                 b.ExternalForce = Vec3.Zero;
@@ -1023,7 +1029,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             MeterBegin(count);   // [cf-enerji-defteri] the work of what pushes the bodies (Mechanics/PhysicsScene.Energy.cs)
-            if (_pairPushes.Count > 0) SharePairPushes(h);   // [cift-itis] Mechanics/PhysicsScene.PairPushes.cs
+            if (_pairPushes.Count + _pairFields.Count > 0) SharePairPushes(h);   // [cift-itis] Mechanics/PhysicsScene.PairPushes.cs
             foreach (var w in Wheels)
                 if (w.Body != null && !w.Detached)
                 {
@@ -1238,7 +1244,7 @@ namespace RobotTwin.CoreSim.Mechanics
             TurnRotorSpins(h);   // [rotor-girdap] a fast rotor's spin turned with its frame
             NoteRotorLoads();   // [ai-katman] and what its bearing carried for it
             MeterForces(count, h);   // [cf-enerji-defteri] the work of what pushed the bodies: force × how far they went
-            if (_pairPushes.Count > 0) MeterPairPushes();   // [cift-itis]
+            if (_pairPushes.Count + _pairFields.Count > 0) MeterPairPushes();   // [cift-itis]
             PhaseTimes.Integrate += Lap();
 
             TurnJointArms();   // [solver] the relaxation solves where the anchors are now
@@ -1592,7 +1598,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     var sj = pb != null ? pb[j] : _shapes[b]!;
                     double reach = si.LocalRadius + sj.LocalRadius + margin;
                     if ((ci - nw.PieceCentres[j]).LengthSquared > reach * reach) continue;
-                    nw.FeatureBase = (i * nb + j + 1) << 13;
+                    nw.FeatureBase = unchecked((i * nb + j + 1) << 13);
                     CollideShapes(a, b, si, sj, h);
                 }
             }
@@ -1677,7 +1683,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 if (!sb.HasSolid) return true;
-                if (sb.SignedDistance(qb.InverseRotate(xa - xb), margin + sa.Radius, out double dist, out var nl))
+                if (sb.SignedDistance(qb.InverseRotate(xa - xb), margin + sa.Radius, out double dist, out var nl, cuts: true))
                 {
                     double sep = dist - sa.Radius;
                     if (sep < margin)
@@ -1693,7 +1699,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (sb.Kind == ShapeKind.Sphere)
             {
                 if (!sa.HasSolid) return true;
-                if (sa.SignedDistance(qa.InverseRotate(xb - xa), margin + sb.Radius, out double dist, out var nl))
+                if (sa.SignedDistance(qa.InverseRotate(xb - xa), margin + sb.Radius, out double dist, out var nl, cuts: true))
                 {
                     double sep = dist - sb.Radius;
                     if (sep < margin)
@@ -1768,6 +1774,12 @@ namespace RobotTwin.CoreSim.Mechanics
                 for (int i = 0; i < nva; i++) min = Math.Min(min, nf.Dot(nw.Va[i]));
                 double sep = min - nw.Ob[f];
                 if (sep > margin) return;
+                if (sb.Shared.Length > 0 && sb.Shared[f])
+                {
+                    if (sep > 0) return;   // [ince-dilim] it lies beyond, at the next piece of the part
+                    continue;
+                }
+
                 if (sep > best)
                 {
                     best = sep;
@@ -1786,6 +1798,12 @@ namespace RobotTwin.CoreSim.Mechanics
                 for (int i = 0; i < nvb; i++) min = Math.Min(min, nf.Dot(nw.Vb[i]));
                 double sep = min - nw.Oa[f];
                 if (sep > margin) return;
+                if (sa.Shared.Length > 0 && sa.Shared[f])
+                {
+                    if (sep > 0) return;   // [ince-dilim]
+                    continue;
+                }
+
                 if (sep > bestA)
                 {
                     bestA = sep;
@@ -1821,6 +1839,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 var v = nw.Va[i];
                 double s = Gap(v, -n, nw.Nb, nw.Ob, npb, sb.FloorPlane, n.Dot(v) - supB, out bool over);
                 if (!over || s >= margin || !WithinSides(v, n, nw.Nb, nw.Ob, npb, sb.FloorPlane, lateral)) continue;
+                if (PastCut(sa, A, v, -n) || PastCut(sb, B, v - n * s, n)) continue;   // [ince-dilim]
                 AddContact(a, b, v, n, s, i, props, 0, h);
             }
 
@@ -1840,7 +1859,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
                 }
 
-                if (!duplicate) AddContact(a, b, u, n, s, (1 << 12) + i, props, 0, h, onB: true);
+                if (!duplicate && !PastCut(sa, A, u + n * s, -n) && !PastCut(sb, B, u, n)) AddContact(a, b, u, n, s, (1 << 12) + i, props, 0, h, onB: true);   // [ince-dilim]
             }
 
             // [kutu-kirpma] two faces crossing like a plus sign (a door's tall narrow edge into a wide short stop, a Jenga
@@ -1855,7 +1874,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 int mid = nw.Count;
                 if (boxes) BoxFaces(a, b, sa, A, sb, B, n, margin, in props, h);
-                else PolyFaces(a, b, nva, npa, sa.FloorPlane, nvb, npb, sb.FloorPlane, n, margin, in props, h);   // Mechanics/PhysicsScene.FaceClip.cs
+                else PolyFaces(a, b, sa, sb, nva, npa, sa.FloorPlane, nvb, npb, sb.FloorPlane, n, margin, in props, h);   // Mechanics/PhysicsScene.FaceClip.cs
                 int clipped = nw.Count - mid;
                 if (clipped > corners)
                 {
@@ -2137,6 +2156,12 @@ namespace RobotTwin.CoreSim.Mechanics
                         var nW = qk.Rotate(sk.Planes[f].Normal);
                         var sup = xi + qi.Rotate(si.Support(qi.InverseRotate(-nW)));
                         double d = sk.Planes[f].Distance(qk.InverseRotate(sup - xk));
+                        if (sk.Shared.Length > 0 && sk.Shared[f])
+                        {
+                            if (d > 0) return;   // [ince-dilim] it lies beyond, at the next piece of the part
+                            continue;
+                        }
+
                         if (d > best)
                         {
                             best = d;
@@ -2144,7 +2169,7 @@ namespace RobotTwin.CoreSim.Mechanics
                         }
                     }
 
-                    if (best >= margin) return;
+                    if (best >= margin || double.IsNegativeInfinity(best)) return;
                     dirW = -bn;
                     deep = best;
                 }
@@ -2169,7 +2194,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     // [kenar-yani] apart, what it meets lies the way its own surface looks there: straight out from its side, out or past
                     // its end at a rim. The middle of a pin's side coming down to a hole's rim 0.1 mm beside it was held up by the
                     // corner under it, which that point is not the nearest to (the corner's own contact, below, is).
-                    if (d > 0 && sk.Planes.Length > 0)
+                    if (d > 0 && (sk.Planes.Length > 0 || sk.Kind == ShapeKind.Cylinder))
                     {
                         double up = -qi.InverseRotate(n).Z, z = nw.Candidates[c].Z;
                         if (z == 0 ? Math.Abs(up) > 0.2 : up * Math.Sign(z) < -0.2) continue;
@@ -2205,6 +2230,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     var local = qk.InverseRotate(p - xk);
                     if (sk.Kind != ShapeKind.Mesh && local.LengthSquared > rk * rk) continue;
                     if (!Facing(si, xi, qi, sk, xk, qk, p, centre, margin, out double d, out var n)) continue;
+                    if (si.Shared.Length > 0 && si.PastCut(verts[c], qi.InverseRotate(-n))) continue;   // [ince-dilim]
                     if (flip) AddContact(k, i, p, -n, d, featureBase + c, props, 0, h, onB: true);
                     else AddContact(i, k, p, n, d, featureBase + c, props, 0, h);
                 }
@@ -2223,13 +2249,13 @@ namespace RobotTwin.CoreSim.Mechanics
         private static bool Facing(CollisionShape si, Vec3 xi, Quat qi, CollisionShape sk, Vec3 xk, Quat qk, Vec3 p, Vec3 centre, double margin, out double d, out Vec3 n)
         {
             n = default;
-            if (!sk.SignedDistance(qk.InverseRotate(p - xk), margin, out d, out var nl) || d >= margin) return false;
+            if (!sk.SignedDistance(qk.InverseRotate(p - xk), margin, out d, out var nl, cuts: true) || d >= margin) return false;
             n = qk.Rotate(nl);
             if (n.Dot(centre - p) > 0 || sk.Kind == ShapeKind.Mesh) return true;   // (a mesh has an inside and folds)
             if (d > -margin)
             {
                 var step = (centre - p) * 1e-3;
-                if (!sk.SignedDistance(qk.InverseRotate(p + step - xk), margin, out d, out nl)) return false;
+                if (!sk.SignedDistance(qk.InverseRotate(p + step - xk), margin, out d, out nl, cuts: true)) return false;
                 n = qk.Rotate(nl);
                 d -= n.Dot(step);
                 return d < margin && n.Dot(step) > 0;
@@ -2262,7 +2288,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 for (int f = 0; f < sk.Planes.Length; f++)
                 {
-                    if (sk.FloorPlane.Length > f && sk.FloorPlane[f]) continue;
+                    if (sk.FloorPlane.Length > f && sk.FloorPlane[f] || sk.Shared.Length > 0 && sk.Shared[f]) continue;
                     var normal = qk.Rotate(sk.Planes[f].Normal);
                     Try(normal, normal.Dot(xk) - sk.Planes[f].Distance(Vec3.Zero), ref at, ref first);
                 }
@@ -2279,6 +2305,18 @@ namespace RobotTwin.CoreSim.Mechanics
         /// apart, and a point on one's surface stood that much further from the other's centre. Two like balls rolling at each
         /// other then rubbed (their surfaces move alike where they meet, but not a gap away) and parted 4 % unlike.
         /// </summary>
+        /// <summary>
+        /// A contact's name from one substep to the next: its bodies, its pair of pieces and its place on them. [temas-adi] The pieces' part had
+        /// eight bits: in a body of more than 255 pieces, or between two hollow ones, contacts far from each other had one name and began
+        /// with each other's forces. Where it does not fit, the pieces are mixed into the whole of it.
+        /// </summary>
+        private static long ContactKey(int a, int b, int pieces, int feature)
+        {
+            long key = ((long)(a + 1) << 42) | ((long)(b + 2) << 21) | (uint)((feature + pieces) & 0x1FFFFF);
+            uint above = (uint)pieces >> 21;
+            return above == 0 ? key : key ^ (long)((above * 0x9E3779B97F4A7C15UL) & ~0x1FFFFFUL);
+        }
+
         private void AddContact(int a, int b, Vec3 p, Vec3 n, double sep, int feature, in ContactProperties props, double rollRadius, double h, bool onB = false)
         {
             var nw = Narrow;
@@ -2286,7 +2324,7 @@ namespace RobotTwin.CoreSim.Mechanics
             ref var c = ref nw.Contacts[nw.Count++];
             c.A = a;
             c.B = b;
-            long key = ((long)(a + 1) << 42) | ((long)(b + 2) << 21) | (uint)((feature + nw.FeatureBase) & 0x1FFFFF);
+            long key = ContactKey(a, b, nw.FeatureBase, feature);
             a = SolverIndex(a);   // [weld] the contact acts on the welded group, from its centre of mass
             b = SolverIndex(b);
             c.SA = a;
@@ -2364,8 +2402,12 @@ namespace RobotTwin.CoreSim.Mechanics
             c.Film = 0;   // [f-sikisma-filmi]
             c.Ahead = false;
             c.Key = key;
+            c.Began = Math.Max(0, -c.Sep);
+            c.Borne = 0;
             if (_warm.TryGetValue(c.Key, out var ws))
             {
+                c.Began = Math.Min(c.Began, ws.Began);
+                c.Borne = ws.Borne;
                 ws = ws.In(_h);
                 c.Pn = ws.Pn;
                 c.Pt1 = c.Mu > 0 ? ws.Pt.Dot(c.T1) : 0;   // (friction switched off since: none is left)
@@ -2378,6 +2420,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 c.Pn = c.Pt1 = c.Pt2 = c.Pr1 = c.Pr2 = 0;
                 c.Ps = 0; // [phys]
+                if (c.Began > BuiltIn) c.Began = Math.Min(c.Began, BeganOf(c.A, c.B));   // [agir-yuk] a new point of two that touched already
             }
         }
 
@@ -2830,7 +2873,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int i = 0; i < _contactCount; i++)
             {
                 ref var c = ref _contacts[i];
-                _warmNext[c.Key] = new WarmImpulse { Pn = c.Pn, Pt = c.T1 * c.Pt1 + c.T2 * c.Pt2, Pr = c.T1 * c.Pr1 + c.T2 * c.Pr2, Ps = c.Ps, H = h }; // [phys] Ps
+                _warmNext[c.Key] = new WarmImpulse { Pn = c.Pn, Pt = c.T1 * c.Pt1 + c.T2 * c.Pt2, Pr = c.T1 * c.Pr1 + c.T2 * c.Pr2, Ps = c.Ps, H = h, Began = c.Began, Borne = c.Borne }; // [phys] Ps
 
                 // Net contact impulse per body (averaged over the step later); an impact is
                 // spread over the physical contact time π·√(m/k) of the material pair.
@@ -2865,6 +2908,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             // This substep's impulses seed the next one.
             (_warm, _warmNext) = (_warmNext, _warm);
+            KeepBegan(h);   // [agir-yuk]
         }
 
         /// <summary>[d20-1] Flexible sheets flying free (Mechanics/PlateSheet.cs): the whole sheet's air on its pieces, then their motion.</summary>

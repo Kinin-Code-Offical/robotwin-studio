@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Mechanics;
@@ -154,6 +155,135 @@ namespace RobotTwin.CoreSim.Tests
             if (flipped) Assert.True(b1 - a1 < b0 - a0 - 0.002, "opposed side by side, they come together");
             else Assert.True(b1 - a1 > b0 - a0 + 0.002, "parallel side by side, they push apart");
             Assert.True(Math.Abs((a1 - a0) + (b1 - b0)) < 0.2 * Math.Abs(b1 - b0), "each moves as much as the other");
+        }
+
+        private static WorldObject Magnet(WorldDocument w, WorldPose at, bool still = false, string material = "PLA")
+        {
+            var o = w.AddBody("cylinder", 2 * Rad, 2 * Rad, 2 * Half, at, material);
+            o.Parameters[WorldPhysics.MagnetKey] = "N42";
+            o.IsStatic = still;
+            return o;
+        }
+
+        private static SceneBody BodyOf(WorldPhysics p, WorldObject o) => p.Scene.Bodies.First(x => x.Id == o.Id);
+
+        private static double EnergyOf(WorldPhysics p, WorldObject a, WorldObject b)
+        {
+            // theirs in each other's field, by the far one's own frame, and what they move and turn with
+            SceneBody ab = BodyOf(p, a), bb = BodyOf(p, b);
+            var axisA = p.PoseOf(a.Id)!.Value.Orientation.Rotate(Vec3.UnitZ);
+            var axisB = p.PoseOf(b.Id)!.Value.Orientation.Rotate(Vec3.UnitZ);
+            double br = Magnetics.Remanence("N42"), sheet = br / MagneticField.Mu0, u = 0;
+            var e1 = axisB.Cross(Math.Abs(axisB.X) < 0.9 ? Vec3.UnitX : Vec3.UnitY).Normalized();
+            var e2 = axisB.Cross(e1);
+            for (int i = 0; i < 8; i++)
+            for (int k = 0; k < 8; k++)
+            for (int j = 0; j < 32; j++)
+            {
+                double r = Gauss(i, 8) * Rad, t = 2 * Math.PI * (j + 0.5) / 32;
+                var q = bb.Position + axisB * ((2 * Gauss(k, 8) - 1) * Half) + (e1 * Math.Cos(t) + e2 * Math.Sin(t)) * r;
+                u -= sheet * axisB.Dot(MagneticField.Solenoid(ab.Position, axisA, Rad, Half, sheet, q)) * r * Weight(i, 8) * Rad * Weight(k, 8) * 2 * Half * (2 * Math.PI / 32);
+            }
+
+            return u + ab.KineticEnergy + bb.KineticEnergy + 9.81 * (ab.Mass * ab.Position.Z + bb.Mass * bb.Position.Z);
+        }
+
+        /// <summary>[miknatis-carpisma] Eleven of twelve such pairs met and flew off again, with several times the energy they had met with.</summary>
+        [Fact]
+        public void TwoMagnetsThatMeetStayTogether()
+        {
+            for (int k = 0; k < 12; k++)
+            {
+                var w = new WorldDocument();
+                var a = Magnet(w, new WorldPose { X = -0.008 - k * 1e-6 });
+                var b = Magnet(w, new WorldPose { X = 0.008, Z = 2 * Half, Roll = 180 });
+                var p = WorldPhysics.Build(w, new ApproximateGeometry(w, Lib).GeometryOf, null);
+                double start = EnergyOf(p, a, b), most = 0, fast = 0, widest = 0;
+                for (int i = 1; i <= 60; i++)
+                {
+                    p.Advance(1e-3, null);
+                    most = Math.Max(most, EnergyOf(p, a, b) - start);
+                    fast = Math.Max(fast, BodyOf(p, b).Velocity.Length);
+                    if (i > 20) widest = Math.Max(widest, Math.Abs((BodyOf(p, b).Position - BodyOf(p, a).Position).Length - 2 * Rad));
+                }
+
+                double apart = (BodyOf(p, b).Position - BodyOf(p, a).Position).Length, late = BodyOf(p, b).Velocity.Length;
+                _out.WriteLine($"{k} µm farther: {apart * 1000:F3} mm apart after 60 ms, {late:F4} m/s (they met at {fast:F2} m/s); energy at most {most * 1000:F4} mJ over the start");
+                Assert.True(widest < 1e-4, $"{widest * 1e6:F0} µm from side by side once they had met");
+                Assert.True(late < 0.6, "what is left rattles them together, not apart");
+                Assert.True(most < 1e-5, "nothing gives them energy");
+            }
+        }
+
+        /// <summary>[miknatis-carpisma] Coaxial in empty space: the speed it meets the other with is what their field gave.</summary>
+        [Theory]
+        [InlineData(0.006)]
+        [InlineData(0.01)]
+        public void ItMeetsTheOtherWithTheEnergyOfTheField(double gap)
+        {
+            var w = new WorldDocument();
+            var a = Magnet(w, new WorldPose { Z = 0.2 }, still: true);
+            var b = Magnet(w, new WorldPose { Z = 0.2 + 2 * Half + gap }, material: "steel");
+            var p = WorldPhysics.Build(w, new ApproximateGeometry(w, Lib).GeometryOf, null);
+            p.Scene.Gravity = Vec3.Zero;
+            p.Scene.AirDensity = 0;
+            double br = Magnetics.Remanence("N42") / Br, start = Energy(2 * Half + gap, Vec3.UnitZ) * br * br;
+            var body = BodyOf(p, b);
+            double worst = 0, last = 0, speed = 0;
+            for (int i = 0; i < 4000; i++)
+            {
+                p.Advance(1e-4, null);
+                double z = body.Position.Z - BodyOf(p, a).Position.Z, apart = z - 2 * Half;
+                if (body.Velocity.Length < speed) break;   // they have met
+                double gave = start - Energy(z, Vec3.UnitZ) * br * br;
+                if (apart < 0.8 * gap) worst = Math.Max(worst, Math.Abs(body.KineticEnergy / gave - 1));
+                last = apart;
+                speed = body.Velocity.Length;
+            }
+
+            _out.WriteLine($"from {gap * 1000} mm: {speed:F2} m/s at {last * 1000:F2} mm, at most {100 * worst:F2} % off the field's energy");
+            Assert.True(last < 0.75 * gap, "it came");
+            Assert.True(worst < 0.04, $"{100 * worst:F2} % off");
+        }
+
+        /// <summary>[miknatis-carpisma] Held to what closes a gap in a millisecond, a touching magnet let go at a twentieth of its pull.</summary>
+        [Theory]
+        [InlineData(true, 0.9, true)]
+        [InlineData(true, 1.1, false)]
+        [InlineData(false, 0.9, true)]
+        [InlineData(false, 1.1, false)]
+        public void WhatTheyHoldIsTheirPull(bool magnet, double share, bool holds)
+        {
+            var w = new WorldDocument();
+            var a = Magnet(w, new WorldPose { Z = 0.2 }, still: true, material: "steel");
+            var b = magnet ? Magnet(w, new WorldPose { Z = 0.194 }, material: "steel") : w.AddBody("box", 0.02, 0.02, 0.005, new WorldPose { Z = 0.194 }, "steel");
+            var p = WorldPhysics.Build(w, new ApproximateGeometry(w, Lib).GeometryOf, null);
+            double br = Magnetics.Remanence("N42");
+            double pull = magnet
+                ? -MagneticField.MagnetOnMagnet(Vec3.Zero, Vec3.UnitZ, Rad, Half, br, new Vec3(0, 0, 2 * Half + Magnetics.ContactGap), Vec3.UnitZ, Rad, Half, br).Force.Z
+                : Magnetics.MagnetPull(br, Rad, 2 * Half, 0);
+            var body = BodyOf(p, b);
+            for (int i = 0; i < 500; i++)
+            {
+                if (i > 100) body.AddForce(new Vec3(0, 0, body.Mass * 9.81 - Math.Min(1, (i - 100) / 200.0) * share * pull));
+                p.Advance(1e-3, null);
+            }
+
+            double apart = BodyOf(p, a).Position.Z - body.Position.Z - 2 * Half;
+            _out.WriteLine($"{(magnet ? "two magnets" : "magnet and steel")}: {share * pull:F1} N of {pull:F1} N, {apart * 1000:F4} mm apart");
+            if (holds) Assert.InRange(apart, -2e-5, 1e-5);
+            else Assert.True(apart > 0.01, "it let go");
+        }
+
+        /// <summary>[miknatis-carpisma] Side by side, nearly touching: rings a few micrometres too wide ran into the other magnet, whose field turns over there (24 % off).</summary>
+        [Fact]
+        public void TouchingSideBySideThePullGoesOnAsItWas()
+        {
+            double At(double gap) => -MagneticField.MagnetOnMagnet(Vec3.Zero, Vec3.UnitZ, Rad, Half, Br, new Vec3(2 * Rad + gap, 0, 0), -Vec3.UnitZ, Rad, Half, Br, gap: gap).Force.X;
+            double near = At(1e-6), far = At(5e-5), farther = At(1e-4);
+            _out.WriteLine($"1 µm {near:F3} N, 50 µm {far:F3} N, 100 µm {farther:F3} N");
+            Assert.InRange(near, far, farther * 1.1);
+            Assert.InRange(far, farther, farther * 1.06);
         }
     }
 }

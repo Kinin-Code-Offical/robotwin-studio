@@ -44,6 +44,7 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             _magnets = null;
             _steel = null;
+            _magnetPairs.Clear();
             _sensingEnv = world.Environment.Sensing;
             foreach (var it in _items.Values)
             {
@@ -184,63 +185,24 @@ namespace RobotTwin.CoreSim.Sandbox
                 double ampereTurns = coils ? Math.Abs(m.Coil!.Current) * m.Turns : 0;
                 if (coils && (ampereTurns < 1e-6 || m.Circuit == null)) continue;   // an air coil has no iron to pull steel with
                 var src = m.Item.Body;
-                if (PoseOf(m.Item.Object.Id) is not { } pose) continue;
-                var axis = pose.Orientation.Rotate(new Vec3(0, 0, 1));
-                var outline = WorldPoints(src);
-                double hz = 0;
-                foreach (var q in outline) hz = Math.Max(hz, Math.Abs((q - src.Position).Dot(axis)));
-                double reach = 12 * Math.Max(m.Radius, 0.003) + (m.Permanent ? m.Length : 0);
                 int faces = m.Permanent ? 2 : 1;
                 for (int f = 0; f < faces; f++)
-                {
-                    var n = f == 0 ? axis : -axis;
-                    var centre = src.Position + n * hz;
-                    var disk = new List<Vec3>(17) { centre };
-                    var u = Perpendicular(n);
-                    var v = n.Cross(u);
-                    for (int k = 0; k < 16; k++)
-                    {
-                        double a = 2 * Math.PI * k / 16;
-                        disk.Add(centre + (u * Math.Cos(a) + v * Math.Sin(a)) * m.Radius);
-                    }
-
                     foreach (var t in _steel)
                     {
-                        if (ReferenceEquals(t, m.Item) || t.Body.IsStatic && src.IsStatic) continue;
+                        if (ReferenceEquals(t, m.Item) || ReferenceEquals(t.Body, src) || t.Body.IsStatic && src.IsStatic) continue;
                         if (m.Permanent && t.Object.Parameters.ContainsKey(MagnetKey)) continue;   // [dr-miknatis-kutup] by their poles
-                        var tb = t.Body;
-                        if ((tb.Position - centre).Length - tb.Shape.BoundingRadius > reach) continue;
-                        var pts = WorldPoints(tb);
-                        if (pts.Count == 0) continue;
-                        var gap = ConvexDistance.Between(disk, pts);
-                        var rel = gap.OnB - centre;
-                        double ahead = rel.Dot(n);
-                        if (ahead < -0.5 * hz) continue;   // behind this face: the other face's
-                        double off = (rel - n * ahead).Length;
-                        double share = off <= m.Radius ? 1 : Math.Exp(-Math.Pow((off - m.Radius) / m.Radius, 2));
-                        double g = Math.Max(0, gap.Distance);
-                        double pull = (m.Permanent ? Magnetics.MagnetPull(m.Br, m.Radius, m.Length, g) : m.Circuit!.Pull(ampereTurns, g)) * share;
-                        if (!(pull > 1e-9)) continue;
-                        // A step never carries the steel past the face: a light part snapping in reaches metres a second and
-                        // went through the magnet within one step. The pull is held to what closes the gap (and a hair more,
-                        // so a part at rest on the face is still held far above its weight) in this step.
-                        double closing = Math.Max(0, -(tb.PointVelocity(gap.OnB) - src.PointVelocity(gap.OnA)).Dot(n));
-                        double mass = src.IsStatic ? tb.Mass : tb.IsStatic ? src.Mass : tb.Mass * src.Mass / Math.Max(1e-12, tb.Mass + src.Mass);
-                        double room = g + 2e-4 - closing * Step;
-                        pull = Math.Min(pull, Math.Max(0, 2 * mass * room / (Step * Step)));
-                        if (!(pull > 1e-9)) continue;
-                        // [cift-itis] at the step's start; the magnet takes it back along the same line, through the steel's
-                        // point (steel drawn in from the side twists it), so the pair gets no moment of its own
-                        Scene.PushAtOnce(tb, -n * pull, (gap.OnB - tb.Position).Cross(-n * pull), coils ? "bobin" : "mıknatıs", g < TouchingGap && (src.IsStatic || tb.IsStatic));
-                        Scene.PushAtOnce(src, n * pull, (gap.OnB - src.Position).Cross(n * pull), coils ? "bobin" : "mıknatıs", g < TouchingGap && (src.IsStatic || tb.IsStatic));
+                        var pair = new SteelPair(this, m, f, t.Body) { AmpereTurns = ampereTurns };
+                        pair.Look();
+                        if (!(pair.Pull > 1e-9)) continue;
+                        double pull = pair.Pull, gap = pair.Gap;
+                        Push(pair, coils ? "bobin" : "mıknatıs", gap);   // [miknatis-carpisma] Sandbox/WorldPhysics.MagnetPairs.cs
                         Act(m.Item.Object.Id, t.Object.Id, InteractionKind.Magnet, m.Permanent ? PhysicsOperator.Magnets : PhysicsOperator.Coils, pull);   // [hf-cizge]
                         if (pull > m.LastPull)
                         {
                             m.LastPull = pull;
-                            m.LastGap = g;
+                            m.LastGap = gap;
                         }
                     }
-                }
             }
         }
 
@@ -254,8 +216,8 @@ namespace RobotTwin.CoreSim.Sandbox
         /// [dr-miknatis-kutup] The magnets push and pull each other by their poles: each one's magnetisation in the other's
         /// exact field (Mechanics/MagneticField.MagnetOnMagnet), alike poles repelling, unlike attracting, each turned towards
         /// the other's field, and each taking back what it gives (the force, and the torque with the force's moment). Two
-        /// magnets met as a magnet and steel do, always attracting. As steel is, a magnet snapping to another is held to
-        /// what closes their gap in the step.
+        /// magnets met as a magnet and steel do, always attracting. [miknatis-carpisma] Close by, in every substep
+        /// (Sandbox/WorldPhysics.MagnetPairs.cs).
         /// </summary>
         private void StepMagnetPairs()
         {
@@ -271,50 +233,12 @@ namespace RobotTwin.CoreSim.Sandbox
                     var ab = a.Item.Body;
                     var bb = b.Item.Body;
                     if (ab.IsStatic && bb.IsStatic || ReferenceEquals(ab, bb)) continue;
-                    var apart = fb.Centre - fa.Centre;
                     double size = 2 * Math.Max(Math.Max(a.FieldRadius, a.FieldHalf), Math.Max(b.FieldRadius, b.FieldHalf));
-                    if (apart.Length > MagnetPairReach * size) continue;
-                    var (f, t) = MagneticField.MagnetOnMagnet(fa.Centre, fa.Axis, a.FieldRadius, a.FieldHalf, a.Br, fb.Centre, fb.Axis, b.FieldRadius, b.FieldHalf, b.Br);
-                    if (!(double.IsFinite(f.X) && double.IsFinite(f.Y) && double.IsFinite(f.Z) && double.IsFinite(t.X) && double.IsFinite(t.Y) && double.IsFinite(t.Z))) continue;
-
-                    // the pull across their gap held to what closes it in this step (and a hair more)
-                    var pa = WorldPoints(ab);
-                    var pb = WorldPoints(bb);
-                    double between = double.PositiveInfinity;
-                    if (pa.Count > 0 && pb.Count > 0)
-                    {
-                        var gap = ConvexDistance.Between(pa, pb);
-                        between = gap.Distance;
-                        var across = gap.OnB - gap.OnA;
-                        var n = across.Length > 1e-12 ? across / across.Length : apart.Normalized();
-                        double pull = -f.Dot(n);
-                        if (pull > 0)
-                        {
-                            // [dr-miknatis-kutup] parting, the room grows: a pull held to the gap as they parted let a pair
-                            // that had snapped together fly apart, as fast as it met
-                            double closing = -(bb.PointVelocity(gap.OnB) - ab.PointVelocity(gap.OnA)).Dot(n);
-                            double mass = ab.IsStatic ? bb.Mass : bb.IsStatic ? ab.Mass : ab.Mass * bb.Mass / Math.Max(1e-12, ab.Mass + bb.Mass);
-                            double room = Math.Max(0, gap.Distance) + 2e-4 - closing * Step;
-                            double most = Math.Max(0, 2 * mass * room / (Step * Step));
-                            if (pull > most) f += n * (pull - most);
-                        }
-                    }
-
-                    var ta = -t - apart.Cross(f);
-                    // [miknatis-momentum] a twist is held to what its body turns by; then the force and both twists in the same
-                    // share, so with the force's moment they still come to nothing (held one by one, the pair turned itself:
-                    // a free pair's angular momentum went by up to half of what each of them turned)
-                    double Share(SceneBody body, Vec3 twist, Vec3 axis, Vec3 field) =>
-                        body.IsStatic || twist.LengthSquared == 0 ? 1 : HeldTurn(body, twist, axis, field).Length / twist.Length;
-                    double share = Math.Min(
-                        Share(bb, t, fb.Axis, MagneticField.Solenoid(fa.Centre, fa.Axis, a.FieldRadius, a.FieldHalf, a.Br / MagneticField.Mu0, fb.Centre)),
-                        Share(ab, ta, fa.Axis, MagneticField.Solenoid(fb.Centre, fb.Axis, b.FieldRadius, b.FieldHalf, b.Br / MagneticField.Mu0, fa.Centre)));
-                    f *= share;
-                    t *= share;
-                    ta *= share;
+                    if ((fb.Centre - fa.Centre).Length > MagnetPairReach * size) continue;
+                    if (!_magnetPairs.TryGetValue((a, b), out var pair)) _magnetPairs[(a, b)] = pair = new MagnetPair(this, a, b);
+                    if (!pair.Look(false)) continue;
+                    var f = Push(pair, "mıknatıs", pair.Gap).Force;
                     Act(a.Item.Object.Id, b.Item.Object.Id, InteractionKind.Magnet, PhysicsOperator.MagnetPairs, f.Length);   // [hf-cizge]
-                    Scene.PushAtOnce(bb, f, t, "mıknatıs", between < TouchingGap && (ab.IsStatic || bb.IsStatic));   // [cift-itis]
-                    Scene.PushAtOnce(ab, -f, ta, "mıknatıs", between < TouchingGap && (ab.IsStatic || bb.IsStatic));
                 }
             }
         }
@@ -324,7 +248,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// a hair more), as a pull is held to its gap: two small magnets touching swing about their line-up a few thousand
         /// times a second, faster than the step can follow, and the twist taken whole each step threw them about.
         /// </summary>
-        private Vec3 HeldTurn(SceneBody body, Vec3 torque, Vec3 axis, Vec3 field)
+        private static Vec3 HeldTurn(SceneBody body, Vec3 torque, Vec3 axis, Vec3 field, double h)
         {
             double size = torque.Length, strength = field.Length;
             if (!(size > 0) || !(strength > 0)) return torque;
@@ -332,8 +256,8 @@ namespace RobotTwin.CoreSim.Sandbox
             double give = e.Dot(body.InverseInertiaWorld() * e);
             if (!(give > 0)) return torque;
             double off = Math.Acos(Math.Max(-1, Math.Min(1, axis.Dot(field / strength))));
-            double room = off + 0.01 - body.AngularVelocity.Dot(e) * Step;
-            double most = Math.Max(0, room / (give * Step * Step));   // [cift-itis] given at once, it turns the body τ·g·Δt² in the step
+            double room = off + 0.01 - body.AngularVelocity.Dot(e) * h;
+            double most = Math.Max(0, room / (give * h * h));   // [cift-itis] given at once, it turns the body τ·g·Δt² in the step
             return size > most ? torque * (most / size) : torque;
         }
 

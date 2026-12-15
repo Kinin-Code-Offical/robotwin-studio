@@ -6409,7 +6409,7 @@ asamalar:
     kim: Ana oturum
     durum: kismen
     tarih: 2026-12-14
-    not: 'hf-labın devamı. Jenga kulesi ve sürgülü kapı (ReportedWorldsTests); krank-biyel, seri kol, dişli dizisi, kayan top, topaç, bileşik sarkaç ve iki tekerlekli araç (RandomLabMachinesTests), iki motor hatası buldular. Kalan: rulman, saat, pompa, su çarkı ve jeneratör.'
+    not: 'hf-labın devamı. Jenga kulesi ve sürgülü kapı (ReportedWorldsTests); krank-biyel, seri kol, dişli dizisi, kayan top, topaç, bileşik sarkaç ve iki tekerlekli araç (RandomLabMachinesTests), iki motor hatası buldular. Bilyeli rulman (HollowContactTests) üç hata daha buldu: kesim yüzleri, kenara yaslanan silindir, temas adları. Kalan: saat, pompa, su çarkı ve jeneratör.'
   - id: hizli-mekanizma
     baslik: 'Hızlı dönen kapalı mekanizmalar'
     ayrinti: 'Paralelkenar ve dört çubuk, kolların aynı doğruya geldiği noktadan momentumuyla geçer; hızlı dönen kapalı mekanizma kendi ince alt adımını alır ve koştuğu sürece tutar.'
@@ -6435,14 +6435,29 @@ asamalar:
     alan: Fizik
     oncelik: P2
     kim: Ana oturum
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-15
+    kanit: 'MagnetPairTests; Sandbox/WorldPhysics.MagnetPairs.cs, Mechanics/PhysicsScene.PairPushes.cs; docs/fizik/02-mekanik.md'
+    not: 'Çift, kuvvetini ve alt adımını kendi salınımına göre her alt adımda alır. On iki denemenin on ikisinde buluşup birlikte kalıyor, enerji artmıyor; değen çift çekme kuvvetinin %90''ını tutup %110''unda kopuyor (önce yarısında kopuyordu). Çelik–mıknatıs ve bobin de aynı yoldan. Yan yana değerken kuvvet formülü %24 sapıyordu, düzeldi.'
+  - id: agir-yuk
+    baslik: 'Hafif parçada ağır yük'
+    ayrinti: 'Mengene, pres, tutucu ya da mıknatısla bastırılan hafif bir parçanın teması, parçanın kendi kütlesine göre yumuşaktı: 3 g''lık parça 100 N altında 2,7 mm gömülüyor, 1000 N altında zeminden geçiyordu. Parçanın ağırlığının 50 katını aşan yükü taşıyan temaslar, ağır bir cismin altındaki hafif parçada olduğu gibi birlikte ve katı çözülür; yük temastan temasa izlenir.'
+    alan: Fizik
+    oncelik: P1
+    kim: Ana oturum
+    durum: bitti
+    tarih: 2026-12-15
+    kanit: 'PressedContactTests (10–1000 N, kolon, mengene, kızaklı pres); Mechanics/PhysicsScene.HeavyLoads.cs; docs/fizik/02-mekanik.md'
   - id: ince-dilim
     baslik: 'İnce dilimli içi boş parçada derin temas'
     ayrinti: 'Uzatılmış bir dış hat tam olarak ayrıştırılır; 256 kenarlı bir boru 256 ince dilim olur. Dilimin kalınlığının yarısından derine bastırılan bir bilye için en yakın çıkış yandaki dilime doğrudur, bu yüzden boruyu itmez, içinde kalır (rulman denemesinde 1 mm). İki parçanın paylaştığı iç yüzler yüzey sayılmamalı; ölçütü bir rulmanla kurulacak (kafesli, birkaç bilyeli: tek bilye ile iç bilezik kararlı tutulamıyor).'
     alan: Fizik
     oncelik: P2
     kim: Ana oturum
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-15
+    kanit: 'HollowContactTests (delikli plaka, boru, sırt, rulman); Mechanics/CollisionShape.Shared.cs; docs/fizik/02-mekanik.md'
+    not: 'Ortak yüzler kesim sayılıyor, kesimin ötesine bakan temas komşu parçanın. Delikli plakada kayan blok önce 6 mm yükselip düşüyordu, şimdi düz plakadakiyle aynı yolu alıyor. 1000 N ile boruya bastırılan bilye, silindir ve blok yüzeyde duruyor. Sekiz bilyeli rulman 20 N altında yuvarlanıyor, bilyeler yatağa en çok 39 µm giriyor.'
   - id: capraz-paralelkenar
     baslik: 'Çapraz duruma geçen paralelkenar'
     ayrinti: 'Hızla dönerken çapraz (kolları ters yöne dönen) duruma geçen paralelkenar, kolların hizalandığı her geçişte enerji yitiriyor ve birkaç turda duruyor. O anda pimin taşıdığı kuvvet büyük; denklem bırakılmadan geçilmesi gerekiyor.'

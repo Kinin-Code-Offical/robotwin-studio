@@ -8,6 +8,12 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>[hizli-mekanizma] The longest substep the turning of its closed linkage lets it take in this step (s); infinite for a body in none.</summary>
         internal double TurnLimit = double.PositiveInfinity;
 
+        /// <summary>[miknatis-carpisma] The longest substep (s) its strong pairs at a distance ask for in this step (Mechanics/PhysicsScene.PairPushes.cs).</summary>
+        internal double PairLimit = double.PositiveInfinity;
+
+        /// <summary>[agir-yuk] The longest substep (s) a force that throws it asks for in this step, and the acceleration (m/s²) the last step's gave (Mechanics/PhysicsScene.HeavyLoads.cs).</summary>
+        internal double LoadLimit = double.PositiveInfinity, LastLoad;
+
         /// <summary>How long it keeps that substep after it last needed it (s).</summary>
         internal double TurnKept;
     }
@@ -267,6 +273,12 @@ namespace RobotTwin.CoreSim.Mechanics
                             Bodies[i].TurnKept = TurnKeep;
                         }
                     }
+                }
+
+                if (_pairFields.Count + _thrown.Count > 0)
+                {
+                    // [miknatis-carpisma] a pair closing in asks for a shorter one than the step began with
+                    for (double least = PairSubstep(); own > least * (1 + 1e-9); left *= 2) own /= 2;
                 }
 
                 _h = own;

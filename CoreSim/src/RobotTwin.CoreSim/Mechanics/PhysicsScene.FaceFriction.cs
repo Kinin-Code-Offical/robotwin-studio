@@ -42,7 +42,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     ref var c = ref _contacts[i + n];
                     if (c.A != first.A || c.B != first.B) break;
                     // (a tread's points come before its patch; the points of two pieces of a body are not one face)
-                    flat &= c.TreadCount == 0 && c.Mu > 0 && ((c.Key ^ first.Key) & 0x1FE000) == 0 && c.N.Dot(first.N) > 1 - 1e-9;
+                    flat &= c.TreadCount == 0 && c.Mu > 0 && ((c.Key ^ first.Key) & ~0x1FFFL) == 0 && c.N.Dot(first.N) > 1 - 1e-9;
                     n++;
                 }
 

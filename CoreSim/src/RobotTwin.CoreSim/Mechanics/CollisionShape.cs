@@ -23,7 +23,7 @@ namespace RobotTwin.CoreSim.Mechanics
     /// Polyhedral shapes keep their vertices (contact candidates) and outward face planes
     /// (for signed distances); round shapes are handled analytically.
     /// </summary>
-    public sealed class CollisionShape
+    public sealed partial class CollisionShape
     {
         private static readonly Vec3[] NoVerts = Array.Empty<Vec3>();
         private static readonly HullPlane[] NoPlanes = Array.Empty<HullPlane>();
@@ -32,6 +32,9 @@ namespace RobotTwin.CoreSim.Mechanics
         internal HullPlane[] Planes = NoPlanes;
         internal bool[] FloorPlane = Array.Empty<bool>();
         internal bool[] Caster = Array.Empty<bool>();
+
+        /// <summary>[ince-dilim] The faces another piece of the same body lies on (Mechanics/CollisionShape.Shared.cs): no surface of the part; empty when none is.</summary>
+        internal bool[] Shared = Array.Empty<bool>();
         internal MeshBvh? Bvh;
 
         private CollisionShape(ShapeKind kind)
@@ -214,6 +217,7 @@ namespace RobotTwin.CoreSim.Mechanics
                             Verts = new Vec3[Verts.Length],
                             Planes = new HullPlane[Planes.Length],
                             FloorPlane = (bool[])FloorPlane.Clone(),
+                            Shared = Shared,
                             Caster = (bool[])Caster.Clone(),
                             Volume = Volume,
                             BoundingRadius = BoundingRadius + d.Length,
@@ -379,9 +383,11 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>
         /// Signed distance from a body-frame point to the solid (negative inside) and the outward
-        /// normal there. Returns false when the shape has no solid or the point is far/irrelevant.
+        /// normal there. Returns false when the shape has no solid or the point is far/irrelevant. [ince-dilim] With
+        /// <paramref name="cuts"/> (the contacts' question) a face shared with the next piece is no surface, and a point nearest to it is
+        /// that piece's: false.
         /// </summary>
-        internal bool SignedDistance(Vec3 q, double maxDistance, out double distance, out Vec3 normal)
+        internal bool SignedDistance(Vec3 q, double maxDistance, out double distance, out Vec3 normal, bool cuts = false)
         {
             distance = double.PositiveInfinity;
             normal = Vec3.UnitZ;
@@ -479,9 +485,17 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (Planes.Length == 0) return false;
                     double best = double.NegativeInfinity;
                     int bi = -1;
+                    bool beyond = false;
                     for (int i = 0; i < Planes.Length; i++)
                     {
                         double d = Planes[i].Distance(q);
+                        if (cuts && Shared.Length > 0 && Shared[i])
+                        {
+                            if (d >= maxDistance) return false;
+                            beyond |= d > 1e-9;   // [ince-dilim] past a cut
+                            continue;
+                        }
+
                         if (FloorPlane[i])
                         {
                             // Below a face that rests on the floor: the ground handles it.
@@ -500,6 +514,21 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (bi < 0) return false;
                     distance = best;
                     normal = Planes[bi].Normal;
+                    if (beyond)
+                    {
+                        // [ince-dilim] the next piece answers for it, unless this one's own face is what it is nearest to: a ball at the foot
+                        // of a ramp touches it while its middle is still over the floor
+                        if (best <= 1e-9) return false;
+                        if (OverFace(q - normal * best, bi)) return true;
+                        if (!PhysicsScene.NearestPoints(this, Vec3.Zero, Quat.Identity, APoint, q, Quat.Identity, out var foot, out _)) return false;
+                        for (int i = 0; i < Planes.Length; i++)
+                            if (Shared[i] && Planes[i].Distance(foot) > -1e-7) return false;
+                        distance = (q - foot).Length;
+                        if (!(distance > 1e-12)) return false;
+                        normal = (q - foot) / distance;
+                        return distance < maxDistance;
+                    }
+
                     if (best <= 1e-9 || OverFace(q - normal * best, bi)) return true;
                     // [keskin-govde] outside past an edge or a corner: the furthest plane is nearer than the solid, by any amount
                     // off a sharp edge (a ball 4.5 mm from a wedge's tip was told it was 46 mm inside, and pushed). Its nearest point.
@@ -553,19 +582,32 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var v in Verts) middle += v;
             middle /= Verts.Length;
             double thin = double.PositiveInfinity;
-            foreach (var f in Planes) thin = Math.Min(thin, -f.Distance(middle));
-            if (!(thin > 1e-6)) return this;
+            // [ince-dilim] a cut is no surface: the core goes up to it, or near a ridge the cores of the two pieces each pointed to the other
+            bool Cut(int i) => Shared.Length > 0 && Shared[i];
+            for (int i = 0; i < Planes.Length; i++)
+            {
+                double inside = -Planes[i].Distance(middle);
+                if (!(inside > 1e-6)) return this;
+                if (!Cut(i)) thin = Math.Min(thin, inside);
+            }
+
+            if (double.IsPositiveInfinity(thin)) return this;
             double deep = Math.Min(1e-3, 0.4 * thin);
             var dual = new Vec3[Planes.Length];
-            for (int i = 0; i < dual.Length; i++) dual[i] = Planes[i].Normal / (-Planes[i].Distance(middle) - deep);
+            for (int i = 0; i < dual.Length; i++) dual[i] = Planes[i].Normal / (-Planes[i].Distance(middle) - (Cut(i) ? 0 : deep));
             var hull = Mechanics.ConvexHull.Compute(dual);
             if (hull.IsDegenerate) return this;
             var core = new CollisionShape(ShapeKind.ConvexHull) { Planes = new HullPlane[Planes.Length], FloorPlane = new bool[Planes.Length] };
-            for (int i = 0; i < Planes.Length; i++) core.Planes[i] = new HullPlane(Planes[i].Normal, Planes[i].Offset - deep);
+            for (int i = 0; i < Planes.Length; i++) core.Planes[i] = new HullPlane(Planes[i].Normal, Planes[i].Offset - (Cut(i) ? 0 : deep));
             var corners = new System.Collections.Generic.List<Vec3>();
             foreach (var f in hull.Planes)
                 if (f.Offset > 1e-12) corners.Add(middle + f.Normal / f.Offset);
             if (corners.Count < 4) return this;
+            // [ince-dilim] a sliver's dual is a thousand times longer one way than another, and the hull of it may leave a face out: the core
+            // then reached out of its solid, and a ball on the plate met an edge 4 mm away
+            foreach (var v in corners)
+                foreach (var f in core.Planes)
+                    if (f.Distance(v) > 1e-6) return this;
             core.Verts = corners.ToArray();
             core.Caster = new bool[core.Verts.Length];
             foreach (var v in core.Verts) core.BoundingRadius = Math.Max(core.BoundingRadius, v.Length);

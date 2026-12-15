@@ -17,10 +17,15 @@ namespace RobotTwin.CoreSim.Mechanics
     /// <para>
     /// A part held against a fixed one is not flying: its push stays spread through the step, so the contact carries it steadily.
     /// </para>
+    /// <para>
+    /// [miknatis-carpisma] A strong pair close by (<see cref="PushBetween"/>) does not keep one force for the step at all: two
+    /// neodymium magnets fly several millimetres in a millisecond just before they meet. Their force is worked out again in
+    /// every substep from where they are then, and the substep is as short as the pair asks for (<see cref="PairField.Longest"/>).
+    /// </para>
     /// </summary>
     public sealed partial class PhysicsScene
     {
-        private sealed class PairPush
+        internal sealed class PairPush
         {
             public SceneBody Body = null!;
             public Vec3 Force, Torque, MoreForce, MoreTorque;
@@ -46,15 +51,138 @@ namespace RobotTwin.CoreSim.Mechanics
             if (!touching) _pairPushes.Add(new PairPush { Body = body, Force = force, Torque = torque, Site = site });
         }
 
+        /// <summary>[miknatis-carpisma] What two bodies push each other with now: the force on B (A takes it back) and the twist on each about its centre.</summary>
+        internal readonly struct PairForce
+        {
+            public PairForce(Vec3 force, Vec3 twistA, Vec3 twistB)
+            {
+                Force = force;
+                TwistA = twistA;
+                TwistB = twistB;
+            }
+
+            public Vec3 Force { get; }
+            public Vec3 TwistA { get; }
+            public Vec3 TwistB { get; }
+        }
+
+        /// <summary>[miknatis-carpisma] Two bodies whose force on each other is worked out in every substep.</summary>
+        internal abstract class PairField
+        {
+            public SceneBody A = null!, B = null!;
+
+            /// <summary>The longest substep (s) the pair can take as it last was: shorter as it is stiffer and as it closes in.</summary>
+            public double Longest = double.PositiveInfinity;
+
+            /// <summary>The force where the two bodies are now, over a substep of <paramref name="h"/> seconds.</summary>
+            public abstract PairForce At(double h);
+
+            internal PairForce First;
+            internal readonly PairPush OnA = new PairPush(), OnB = new PairPush();
+        }
+
+        private readonly List<PairField> _pairFields = new List<PairField>();
+
+        /// <summary>
+        /// [miknatis-carpisma] Two bodies push each other through this step by <paramref name="pair"/>'s force, worked out again
+        /// in every substep; <paramref name="first"/>: the one as the step begins, which the bodies' outside forces count.
+        /// </summary>
+        internal void PushBetween(PairField pair, PairForce first, string site)
+        {
+            pair.First = first;
+            pair.OnA.Body = pair.A;
+            pair.OnB.Body = pair.B;
+            pair.OnA.Site = pair.OnB.Site = site;
+            if (!pair.A.IsStatic)
+            {
+                pair.A.AddForce(-first.Force);
+                pair.A.AddTorque(first.TwistA);
+                pair.A.PairLimit = Math.Min(pair.A.PairLimit, pair.Longest);
+            }
+
+            if (!pair.B.IsStatic)
+            {
+                pair.B.AddForce(first.Force);
+                pair.B.AddTorque(first.TwistB);
+                pair.B.PairLimit = Math.Min(pair.B.PairLimit, pair.Longest);
+            }
+
+            _pairFields.Add(pair);
+        }
+
+        private bool PairMoves(PairField f) => !f.A.IsStatic && !Asleep(f.A.Slot) || !f.B.IsStatic && !Asleep(f.B.Slot);
+
+        /// <summary>[miknatis-carpisma] Each live pair's force as it is now, over what its first one gives.</summary>
+        private void RenewPairFields(double h)
+        {
+            foreach (var f in _pairFields)
+            {
+                if (!PairMoves(f)) continue;
+                var now = f.At(h);
+                Give(f.OnA, f.First.Force - now.Force, now.TwistA - f.First.TwistA);
+                Give(f.OnB, now.Force - f.First.Force, now.TwistB - f.First.TwistB);
+            }
+
+            void Give(PairPush p, Vec3 force, Vec3 twist)
+            {
+                if (p.Body.IsStatic || p.Body.Slot < 0 || Asleep(p.Body.Slot)) return;
+                p.Body.Force += force;
+                p.Body.Torque += twist;
+                p.MoreForce = force;
+                p.MoreTorque = twist;
+                Impulse(MomentumSource.Outside, p.Body.Position, force * h, twist * h);
+            }
+        }
+
+        /// <summary>[miknatis-carpisma] The shortest substep (s) the live pairs of this pass ask for as they last were, and the parts a force throws.</summary>
+        private double PairSubstep()
+        {
+            double least = double.PositiveInfinity;
+            foreach (var f in _pairFields)
+                if (f.Longest < least && PairMoves(f)) least = f.Longest;
+            foreach (var b in _thrown)   // [agir-yuk]
+                if (b.LoadLimit < least && !Asleep(b.Slot)) least = b.LoadLimit;
+            return least;
+        }
+
+        private void EndPairPushes()
+        {
+            _pairPushes.Clear();
+            foreach (var f in _pairFields)
+            {
+                f.A.PairLimit = f.B.PairLimit = double.PositiveInfinity;
+                f.OnA.MoreForce = f.OnA.MoreTorque = f.OnB.MoreForce = f.OnB.MoreTorque = Vec3.Zero;
+            }
+
+            _pairFields.Clear();
+        }
+
+        /// <summary>Whether the scene's contacts may hold these two apart: not two parts joined to each other, nor two listed as never meeting.</summary>
+        internal bool MayTouch(SceneBody a, SceneBody b)
+        {
+            foreach (var (x, y) in NoCollide)
+                if (ReferenceEquals(x, a) && ReferenceEquals(y, b) || ReferenceEquals(x, b) && ReferenceEquals(y, a)) return false;
+            foreach (var j in Joints)
+                if (j.Enabled && !j.Broken && !j.CollideConnected && (ReferenceEquals(j.ChildBody, a) && ReferenceEquals(j.ParentBody, b) || ReferenceEquals(j.ChildBody, b) && ReferenceEquals(j.ParentBody, a))) return false;
+            return true;
+        }
+
         /// <summary>The work (J) of the pushes' place in the step, over what their force would have done spread through it, since last taken, by its site in the ledger.</summary>
         internal double TakePairWork(string site) => _pairWork.Remove(site, out double work) ? work : 0;
 
         /// <summary>After the positions: what each push's extra did over the way its body went in the substep.</summary>
         private void MeterPairPushes()
         {
-            foreach (var p in _pairPushes)
+            foreach (var p in _pairPushes) Meter(p);
+            foreach (var f in _pairFields)
             {
-                if (p.MoreForce.LengthSquared == 0 && p.MoreTorque.LengthSquared == 0) continue;
+                Meter(f.OnA);
+                Meter(f.OnB);
+            }
+
+            void Meter(PairPush p)
+            {
+                if (p.MoreForce.LengthSquared == 0 && p.MoreTorque.LengthSquared == 0) return;
                 double work = p.MoreForce.Dot(_mTravel[p.Body.Slot]) + p.MoreTorque.Dot(_mTurn[p.Body.Slot]);
                 _pairWork[p.Site] = (_pairWork.TryGetValue(p.Site, out double was) ? was : 0) + work;
                 p.MoreForce = p.MoreTorque = Vec3.Zero;
@@ -63,6 +191,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private void SharePairPushes(double h)
         {
+            RenewPairFields(h);   // [miknatis-carpisma]
             foreach (var p in _pairPushes)
             {
                 int slot = p.Body.Slot;

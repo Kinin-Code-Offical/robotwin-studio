@@ -15,7 +15,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>The most contacts a face pair keeps: the ones that span it.</summary>
         private const int MostFaceContacts = 8;
 
-        private void PolyFaces(int a, int b, int nva, int npa, bool[] skipA, int nvb, int npb, bool[] skipB, Vec3 n, double margin, in ContactProperties props, double h)
+        private void PolyFaces(int a, int b, CollisionShape sa, CollisionShape sb, int nva, int npa, bool[] skipA, int nvb, int npb, bool[] skipB, Vec3 n, double margin, in ContactProperties props, double h)
         {
             var nw = Narrow;
             // a's face against the normal (from b to a), b's along it
@@ -65,7 +65,9 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int k = 0; k < keep; k++)
             {
                 var p = poly[k * kept / keep];
-                AddContact(a, b, p, n, normal.Dot(p) - offset, (1 << 10) + k, props, 0, h, onB: !refB);
+                double s = normal.Dot(p) - offset;
+                if (PastCut(sa, Bodies[a], refB ? p : p + n * s, -n) || PastCut(sb, Bodies[b], refB ? p - n * s : p, n)) continue;   // [ince-dilim]
+                AddContact(a, b, p, n, s, (1 << 10) + k, props, 0, h, onB: !refB);
             }
         }
 

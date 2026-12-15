@@ -203,13 +203,18 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>
         /// [dr-miknatis-kutup] The force (N) and the torque (N·m, about its centre) on a uniformly magnetised cylinder b in the
         /// field of another, a. Near (within <paramref name="near"/> of their larger size apart): b's magnetisation as its
-        /// sheet current M = Br/μ0 round its side, in rings along its height (bands, each at its four Gauss points), each
-        /// ring's I·dl × B over its pieces in a's exact field (<see cref="Solenoid"/>). Farther: the two as point dipoles
+        /// sheet current M = Br/μ0 round its side, in rings along its height, each ring's I·dl × B at points round the circle
+        /// in a's exact field (<see cref="Solenoid"/>). Farther: the two as point dipoles
         /// m = M·V, within a percent from twelve sizes apart. Poles alike repel and unlike attract, a magnet across another's
         /// field turns to line up with it. The reaction on a is −F, and −τ − (c_b − c_a) × F about its own centre.
+        /// <para>
+        /// [miknatis-carpisma] The rings are the narrower magnet's (the wider one's points would pass over a small one), and as
+        /// many as the gap between the two surfaces asks for (<paramref name="gap"/>, m; unknown: the most). Within 0.6 % of
+        /// a fine reckoning from 10 µm apart, 0.01 % from a tenth of its radius on.
+        /// </para>
         /// </summary>
         public static (Vec3 Force, Vec3 Torque) MagnetOnMagnet(Vec3 ca, Vec3 axisA, double radiusA, double halfA, double brA,
-            Vec3 cb, Vec3 axisB, double radiusB, double halfB, double brB, double near = 12)
+            Vec3 cb, Vec3 axisB, double radiusB, double halfB, double brB, double near = 12, double gap = 0)
         {
             var r = cb - ca;
             double d = r.Length, size = 2 * Math.Max(Math.Max(radiusA, halfA), Math.Max(radiusB, halfB));
@@ -225,39 +230,81 @@ namespace RobotTwin.CoreSim.Mechanics
                 return (force, mb.Cross(field));
             }
 
-            double sheetA = brA / Mu0, sheetB = brB / Mu0;
-            Func<Vec3, Vec3> b = p => Solenoid(ca, axisA, radiusA, halfA, sheetA, p);
-            var u = axisB.Cross(Math.Abs(axisB.X) < 0.9 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0));
+            if (radiusB > radiusA * (1 + 1e-9))
+            {
+                var (fa, ta) = OnSheet(cb, axisB, radiusB, halfB, brB, ca, axisA, radiusA, halfA, brA, gap);
+                return (-fa, r.Cross(fa) - ta);
+            }
+
+            return OnSheet(ca, axisA, radiusA, halfA, brA, cb, axisB, radiusB, halfB, brB, gap);
+        }
+
+        /// <summary>[miknatis-carpisma] The force and the torque on b's sheet current in a's field: Gauss points along its height, evenly round its circle.</summary>
+        private static (Vec3 Force, Vec3 Torque) OnSheet(Vec3 ca, Vec3 axisA, double radiusA, double halfA, double brA,
+            Vec3 cb, Vec3 axisB, double radiusB, double halfB, double brB, double gap)
+        {
+            double sheetA = brA / Mu0, sheetB = brB / Mu0, apart = gap / radiusB;
+            // where the field's least feature is the gap wide, the points lie closer than it or it is slight
+            int set = apart < 0.1 ? 2 : apart < 0.4 ? 1 : 0, around = set == 2 ? 64 : set == 1 ? 48 : 24;
+            var (x, w) = Legendre[set];
+            int bands = Math.Max(1, Math.Min(6, (int)Math.Ceiling(0.5 * halfB / radiusB)));   // a rod's height in pieces as long as it is wide, twice over
+            // the points start towards a: a pair that is alike on both sides gets a force that is
+            var u = ca - cb;
+            u -= axisB * u.Dot(axisB);
+            if (u.Length < 1e-9 * radiusB) u = axisB.Cross(Math.Abs(axisB.X) < 0.9 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0));
             u = u / u.Length;
             var v = axisB.Cross(u);
-            // within three sizes eight bands of four rings and 32 pieces; farther, where the field varies little across b, two and 16
-            bool close = d < 3 * size;
-            int bands = close ? 8 : 2, pieces = close ? 32 : 16;
-            // the ring's polygon with the circle's area (its moment): inscribed, it was 0.64 % short
-            double around = radiusB * Math.Sqrt(2 * Math.PI / pieces / Math.Sin(2 * Math.PI / pieces));
-            var ring = new Vec3[pieces + 1];
             var f = Vec3.Zero;
             var t = Vec3.Zero;
-            double band = 2 * halfB / bands;
-            for (int i = 0; i < bands; i++)
-                for (int g = 0; g < 4; g++)
-                {
-                    double z = -halfB + band * (i + 0.5 + 0.5 * GaussX[g]), current = sheetB * band * 0.5 * GaussW[g];
-                    for (int k = 0; k <= pieces; k++)
+            double band = halfB / bands, piece = 2 * Math.PI * radiusB / around;
+            for (int k = 0; k < around; k++)
+            {
+                double at = 2 * Math.PI * (k + 0.5) / around, c = Math.Cos(at), s = Math.Sin(at);
+                Vec3 side = (u * c + v * s) * radiusB, along = v * c - u * s;
+                for (int i = 0; i < bands; i++)
+                    for (int g = 0; g < x.Length; g++)
                     {
-                        double a = 2 * Math.PI * k / pieces;
-                        ring[k] = cb + axisB * z + (u * Math.Cos(a) + v * Math.Sin(a)) * around;
-                    }
-
-                    for (int k = 0; k < pieces; k++)
-                    {
-                        var df = ForceOnPiece(ring[k], ring[k + 1], current, b);
+                        var arm = side + axisB * (-halfB + band * (2 * i + 1 + x[g]));
+                        var df = along.Cross(Solenoid(ca, axisA, radiusA, halfA, sheetA, cb + arm)) * (sheetB * band * w[g] * piece);
                         f += df;
-                        t += ((ring[k] + ring[k + 1]) * 0.5 - cb).Cross(df);
+                        t += arm.Cross(df);
                     }
-                }
+            }
 
             return (f, t);
+        }
+
+        /// <summary>[miknatis-carpisma] Gauss–Legendre points and weights on −1…1: 8, 12 and 16 of them.</summary>
+        private static readonly (double[] X, double[] W)[] Legendre = { LegendrePoints(8), LegendrePoints(12), LegendrePoints(16) };
+
+        private static (double[], double[]) LegendrePoints(int n)
+        {
+            var x = new double[n];
+            var w = new double[n];
+            for (int i = 0; i < n; i++)
+            {
+                double z = Math.Cos(Math.PI * (i + 0.75) / (n + 0.5)), slope = 1;
+                for (int it = 0; it < 50; it++)
+                {
+                    double p = 1, before = 0;
+                    for (int j = 0; j < n; j++)
+                    {
+                        double last = before;
+                        before = p;
+                        p = ((2 * j + 1) * z * before - j * last) / (j + 1);
+                    }
+
+                    slope = n * (z * p - before) / (z * z - 1);
+                    double step = p / slope;
+                    z -= step;
+                    if (Math.Abs(step) < 1e-15) break;
+                }
+
+                x[i] = z;
+                w[i] = 2 / ((1 - z * z) * slope * slope);
+            }
+
+            return (x, w);
         }
 
         /// <summary>I·(b − a) × B over one straight piece, B sampled at its four Gauss points.</summary>

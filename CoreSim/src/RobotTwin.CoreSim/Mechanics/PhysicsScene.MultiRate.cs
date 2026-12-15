@@ -96,6 +96,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (c.B.ParentBody != null) Join(c.B.ChildBody.Slot, c.B.ParentBody.Slot);
             }
 
+            foreach (var f in _pairFields) Join(f.A.Slot, f.B.Slot);   // [miknatis-carpisma] each feels where the other is
+
             foreach (var g in _weldGroups)
                 for (int k = 1; k < g.Members.Count; k++) Join(g.Members[0], g.Members[k]);
             // bounds grown by the step's travel (its speed and the fall it can gather) and a margin

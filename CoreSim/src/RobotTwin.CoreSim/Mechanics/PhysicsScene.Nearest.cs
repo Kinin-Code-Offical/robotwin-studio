@@ -27,12 +27,76 @@ namespace RobotTwin.CoreSim.Mechanics
             double margin = Margin(a, b, h);
             var A = Bodies[a];
             var B = Bodies[b];
-            if (!Gap(sa, A, sb, B, out double gap, out var n, out var pa)) return;
+            if (!Gap(sa, A, sb, B, out double gap, out var n, out var pa, out var onA, out var onB)) return;
             if (gap >= margin) return;
             // (a hull's distance outside its edges is told by its faces' planes, so a contact may claim less of a gap than there is)
             for (int c = first; c < nw.Count; c++)
                 if (nw.Contacts[c].Sep < gap + 1e-4 && nw.Contacts[c].N.Dot(n) > NearestFacing) return;
+            if (PastCut(sa, A, onA, -n) || PastCut(sb, B, onB, n)) return;   // [ince-dilim]
+            if (AlongEdge(a, b, sa, A, sb, B, n, pa, margin, h)) return;
             AddContact(a, b, pa, n, gap, (1 << 13) + 1, PairOf(A.MaterialIndex, B.MaterialIndex), 0, h);
+        }
+
+        /// <summary>[ince-dilim] <see cref="CollisionShape.PastCut"/> for a point and a way out in the world.</summary>
+        private static bool PastCut(CollisionShape s, SceneBody body, Vec3 point, Vec3 outward) =>
+            s.Shared.Length > 0 && s.PastCut(body.Orientation.InverseRotate(point - body.Position), body.Orientation.InverseRotate(outward));
+
+        /// <summary>
+        /// [boydan-kenar] A cylinder lying along an edge (a roller on a ridge, a pin against a block's edge, a tube of flat facets) meets
+        /// it all along, and the nearest pair is any one point of that line: it went from one end to the other as the roller turned
+        /// under it, and a 3 g roller pressed on a tube by 10 N tumbled through its wall. They meet at both ends of what they share.
+        /// </summary>
+        private bool AlongEdge(int a, int b, CollisionShape sa, SceneBody A, CollisionShape sb, SceneBody B, Vec3 n, Vec3 pa, double margin, double h)
+        {
+            bool round = sa.Kind == ShapeKind.Cylinder;
+            if (round == (sb.Kind == ShapeKind.Cylinder)) return false;
+            var (cyl, body, other, its) = round ? (sa, A, sb, B) : (sb, B, sa, A);
+            if (other.Verts.Length < 2 || other.Planes.Length == 0) return false;
+            var axis = body.Orientation.Rotate(Vec3.UnitZ);
+            if (Math.Abs(axis.Dot(n)) > 0.05) return false;   // its rim, or its end
+            var towards = round ? n : -n;   // from the edge to the cylinder
+            var aside = axis.Cross(n);
+            double low = double.PositiveInfinity, high = double.NegativeInfinity;
+            Vec3 lowEnd = default, highEnd = default;
+            // the edge: the corner furthest towards the cylinder and those on a line from it along the cylinder, by how far along it they are
+            double level = double.NegativeInfinity, levelAt = 0, levelAside = 0;
+            foreach (var v in other.Verts)
+            {
+                var w = its.Position + its.Orientation.Rotate(v);
+                double up = towards.Dot(w);
+                if (up > level) (level, levelAt, levelAside) = (up, axis.Dot(w - body.Position), aside.Dot(w - pa));
+            }
+
+            foreach (var v in other.Verts)
+            {
+                var w = its.Position + its.Orientation.Rotate(v);
+                double up = towards.Dot(w), t = axis.Dot(w - body.Position), s = aside.Dot(w - pa), off = 2e-5 + 0.06 * Math.Abs(t - levelAt);
+                if (level - up > off || Math.Abs(s - levelAside) > off) continue;
+                if (t < low) (low, lowEnd) = (t, w);
+                if (t > high) (high, highEnd) = (t, w);
+            }
+
+            if (!(high - low > 1e-4)) return false;
+            double from = Math.Max(low, -cyl.HalfHeight), to = Math.Min(high, cyl.HalfHeight);
+            if (!(to - from > 1e-4)) return false;
+            var props = PairOf(A.MaterialIndex, B.MaterialIndex);
+            for (int end = 0; end < 2; end++)
+            {
+                // the edge's point there, and the cylinder's surface straight towards it from its axis
+                double t = end == 0 ? from : to;
+                var rel = lowEnd + (highEnd - lowEnd) * ((t - low) / (high - low)) - body.Position;
+                rel -= axis * axis.Dot(rel);
+                double away = rel.Length;
+                if (!(away > 1e-9)) return false;
+                var outward = rel / away;   // from the cylinder's axis to the edge
+                double sep = away - cyl.Radius;
+                if (sep >= margin) continue;
+                if (PastCut(other, its, body.Position + axis * t + outward * away, -outward)) continue;   // [ince-dilim]
+                var at = body.Position + axis * t + outward * (round ? cyl.Radius : away);
+                AddContact(a, b, at, round ? -outward : outward, sep, (1 << 13) + 2 + end, props, 0, h);
+            }
+
+            return true;
         }
 
         /// <summary>
@@ -42,16 +106,43 @@ namespace RobotTwin.CoreSim.Mechanics
         /// resting on a face).
         /// </summary>
         private static bool OnEdges(CollisionShape sa, SceneBody A, CollisionShape sb, SceneBody B, double best) =>
-            Convex(sa) && Convex(sb) && Gap(sa, A, sb, B, out double gap, out _, out _) && gap > best + Math.Max(1e-4, 0.05 * -best);
+            Convex(sa) && Convex(sb) && Gap(sa, A, sb, B, out double gap, out _, out _, out _, out _) && gap > best + Math.Max(1e-4, 0.05 * -best);
 
         /// <summary>
         /// How far two convex solids are apart (negative: how deep one is in the other), the direction from
-        /// b to a, and a's nearest point. False when they overlap by more than their skins.
+        /// b to a, and a's nearest point; <paramref name="onA"/>, <paramref name="onB"/>: the pair that told it, the solids' own or their cores'
+        /// (a core goes right up to a cut). False when they overlap by more than their skins.
         /// </summary>
-        private static bool Gap(CollisionShape sa, SceneBody A, CollisionShape sb, SceneBody B, out double gap, out Vec3 n, out Vec3 pa)
+        private static bool Gap(CollisionShape sa, SceneBody A, CollisionShape sb, SceneBody B, out double gap, out Vec3 n, out Vec3 pa, out Vec3 onA, out Vec3 onB)
         {
             (gap, n) = (0, Vec3.UnitZ);
-            if (NearestPoints(sa, A.Position, A.Orientation, sb, B.Position, B.Orientation, out pa, out var pb) && (pa - pb).Length > 1e-7)
+            if (sa.Kind == ShapeKind.Sphere || sb.Kind == ShapeKind.Sphere)
+            {
+                // [yakin-bilye] a ball by its middle: walked round its surface the search was still 10 degrees off when it gave up, beside a
+                // face the ball touched
+                double ra = sa.Kind == ShapeKind.Sphere ? sa.Radius : 0, rb = sb.Kind == ShapeKind.Sphere ? sb.Radius : 0;
+                bool out1 = NearestPoints(ra > 0 ? sa.Core : sa, A.Position, A.Orientation, rb > 0 ? sb.Core : sb, B.Position, B.Orientation, out pa, out var q);
+                (onA, onB) = (pa, q);
+                double far = (pa - q).Length;
+                if (!out1 || !(far > 1e-7)) return false;
+                n = (pa - q) / far;
+                gap = far - ra - rb;
+                pa -= n * ra;
+                return true;
+            }
+
+            bool apart = NearestPoints(sa, A.Position, A.Orientation, sb, B.Position, B.Orientation, out pa, out var pb) && (pa - pb).Length > 1e-7;
+            (onA, onB) = (pa, pb);
+            if (apart)
+            {
+                // (a round side beside a wide face is walked in ever smaller steps too: what the two are apart along the way found says whether it got there)
+                double found = (pa - pb).Length;
+                var way = (pa - pb) / found;
+                double along = way.Dot(A.Position + A.Orientation.Rotate(sa.Support(A.Orientation.InverseRotate(-way))) - B.Position - B.Orientation.Rotate(sb.Support(B.Orientation.InverseRotate(way))));
+                apart = along > 0.98 * found - 1e-5;
+            }
+
+            if (apart)
             {
                 gap = (pa - pb).Length;
                 n = (pa - pb) / gap;
@@ -60,6 +151,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 double skin = sa.Skin + sb.Skin;
                 if (!(skin > 0) || !NearestPoints(sa.Core, A.Position, A.Orientation, sb.Core, B.Position, B.Orientation, out pa, out pb)) return false;
+                (onA, onB) = (pa, pb);
                 double between = (pa - pb).Length;
                 if (!(between > 1e-7)) return false;
                 n = (pa - pb) / between;
