@@ -107,6 +107,21 @@ Kapalı bir döngü (paralelkenar bağlantı, delta robotun kolları) bazı yön
 
 Paralelkenar gibi en kısa ve en uzun kolunun toplamı öteki ikisininkine eşit olan mekanizmalar turda iki kez tek çizgiye gelir. Orada son pim, öteki pimlerin tutmadığı hiçbir şeyi tutmaz; çizgiden biraz ötede de önemsiz bir açıklığı düzeltmek için sınırsız bir itme ister. Kollar çizginin birkaç alt adım yakınındayken pimin zayıf yönü bırakılır, mekanizma kendi hızıyla geçer. Çizginin çevresinde pimin açıklığı, mekanizmanın yolundan sapması ile bir kaldıraç kolunun çarpımıdır ve kol çizgide sıfıra iner. Açıklık sabit tutulsaydı sapma sınırsız büyürdü; bu yüzden açıklık kolla birlikte küçülür ve büyür, çizgiden uzakta da turun bir parçasında kapatılır. Kolları ters yöne dönen (çapraz) paralelkenar da böyle döner: 30–550 rad/s'de bırakıldıktan 1,5 s sonra enerjisi %0,2 içindedir.
 
+### Temasa yaslanan zincir
+
+Makaradan sarkan bir vinç zincirinde her halkayı makaraya bastıran, kendi ağırlığı değil zincirin çekişidir: 3 g'lık halkalara 5 kg asılınca yüzlerce katı. Temaslar ve eklemler sırayla çözüldüğünde ikisi de halkanın küçük kütlesine göre esniyordu. Yarım kiloda mafsallar 0,5 mm açılıyor, 5 kg'da hesap geçersiz sayılara gidiyordu. Ağır yük altında bir eklem grubunun bütün temasları tek sistemdir ve gövdeleri, eklemlerinin bıraktığı kadar iter:
+
+```math
+K = J M^{-1} J^\top - C^\top \left(G M^{-1} G^\top\right)^{-1} C
+```
+
+$`J`$ temasların, $`G`$ eklemlerin satırları, $`C`$ ikisinin ortak gövdeler üzerinden bağıdır; ters, zincirin bantlı çarpanıyla alınır. Her çözümün değişimi aynı anda eklemlerden geçirilir, eklemler de temasların itmesini esnemeden tutar. Kendisinin 50 katı ağırlığın asılı olduğu bir parça, yükünü ilk değişten öğrenmeyi beklemeden böyle çözülür. Yükün gerdiği halkalar bir telin boncukları gibi salınır ($`\omega^2 = \sum F r / I`$; 5 kg altında 4000 rad/s); böyle bir zincir, salınımının istediği alt adımı kendi alır.
+
+- İki ucunda 0,5, 5 ve 50 kg olan zincir (bir halkanın 17 000 katına kadar): mafsallar duruşta en çok 29 µm açılır, makara ağırlığın tamamını taşır (982,00 N'a 982,2 N). 5 mm düşüp sarsılarak oturan 0,5 ve 5 kg'lık yükler de tutar.
+- Sabit bir tamburda çelik zincir 4:1 yükü kaymadan tutar; kayan zincir kayış bağıntısının ($`T_2/T_1 = e^{\mu\pi}`$) verdiği ivmeyle iner, %2 içinde (`ChainOverPulleyTests`).
+- Rastgele kurulan 400 menteşeli zincir ve sarkaçta en büyük açılma 0,55 mm'dir (`RandomLabTests`).
+- Sınır: yükü halkaların 50 katından hafif olan zincir yumuşak adımda kalır ve 0,1 mm'ye kadar açılır. Alt adımı 100 µs'ye elle sabitlenmiş bir sahnede 100 kg'ın 3 g'lık halkalara düşerek oturması çözülemez.
+
 ### Adalar
 
 Hareket eden gövdeler aralarındaki her temas, eklem ve kuplajla adalarda birleşir; hareket etmeyen bir gövde (sabit, kinematik, uyuyan) hiçbir şeyi birleştirmez, çünkü itme almaz. Adalar hareket eden gövde paylaşmaz; her adanın kısıtları bütün listedeki sıralarıyla kendi başına taranır, adalar birden çok çekirdekte yan yana: sonuç her şeyi birlikte taramanınkiyle tam olarak aynıdır. Aynı zemindeki iki robot iki adadır. Aynı sahne yüz kez koşulduğunda (adalarda devrilen kuleler, çekirdeklerde yan yana kablolar ve bardağa dökülen su) her koşunun bütün durumu bit bit aynıdır.

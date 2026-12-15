@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace RobotTwin.CoreSim.Mechanics
 {
@@ -49,36 +50,42 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private sealed class ContactStack
         {
-            public readonly int[] Contacts = new int[MaxStack];
+            public readonly int[] Contacts = new int[MostChainPoints];
             public int N;
 
             /// <summary>Its patches and single points: their first point and their number of points.</summary>
-            public readonly int[] UnitStart = new int[MaxStack], UnitLength = new int[MaxStack];
+            public readonly int[] UnitStart = new int[MostChainPoints], UnitLength = new int[MostChainPoints];
             public int Units;
 
             /// <summary>Each point's two bodies as their slots in <see cref="Bodies"/> (−1: fixed or none).</summary>
-            public readonly int[] RowA = new int[MaxStack], RowB = new int[MaxStack];
-            public readonly int[] Bodies = new int[2 * MaxStack];
+            public readonly int[] RowA = new int[MostChainPoints], RowB = new int[MostChainPoints];
+            public readonly int[] Bodies = new int[2 * MostChainPoints];
             public int BodyCount;
-            public readonly Vec3[] Dv = new Vec3[2 * MaxStack], Dw = new Vec3[2 * MaxStack];
+            public readonly Vec3[] Dv = new Vec3[2 * MostChainPoints], Dw = new Vec3[2 * MostChainPoints];
 
             /// <summary>The substep's K and its eigenvectors, normals and friction (3N rows), and the normals' alone (N rows).</summary>
-            public readonly PatchCache Full = new PatchCache(3 * MaxStack), Normals = new PatchCache(3 * MaxStack);
+            public readonly PatchCache Full = new PatchCache(3 * MostChainPoints), Normals = new PatchCache(3 * MostChainPoints);
 
             /// <summary>The points whose friction is at its cone's edge in the system being solved.</summary>
-            public readonly bool[] Slides = new bool[MaxStack];
+            public readonly bool[] Slides = new bool[MostChainPoints];
 
             /// <summary>[agir-yuk] It is under a heavy load (Mechanics/PhysicsScene.HeavyLoads.cs).</summary>
             public bool Heavy;
 
+            /// <summary>[dr-zincir-temas] The joint chains on its bodies (Mechanics/PhysicsScene.ChainContacts.cs).</summary>
+            public readonly List<int> Chains = new List<int>();
+
             /// <summary>[acik-temas] The points apart.</summary>
-            public readonly bool[] Open = new bool[MaxStack];
+            public readonly bool[] Open = new bool[MostChainPoints];
 
             /// <summary>How fast each point apart has to close to meet in this substep (m/s).</summary>
-            public readonly double[] Closing = new double[MaxStack];
+            public readonly double[] Closing = new double[MostChainPoints];
+
+            /// <summary>[dr-zincir-temas] How fast each point is asked to part (below nought) or may close (m/s).</summary>
+            public readonly double[] Target = new double[MostChainPoints];
 
             /// <summary>How often a point let go has been taken back in the system being solved.</summary>
-            public readonly int[] Back = new int[MaxStack];
+            public readonly int[] Back = new int[MostChainPoints];
 
             /// <summary>Its points a pass has still to visit since it solved the stack (0: solve it at the next one).</summary>
             public int Left;
@@ -118,7 +125,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
         [ThreadStatic] private static PatchWork? _stackWork;
 
-        private static PatchWork StackWork => _stackWork ??= new PatchWork(3 * MaxStack);
+        private static PatchWork StackWork => _stackWork ??= new PatchWork(3 * MostChainPoints);
 
         /// <summary>[dr-kutle-orani] How many contact stacks this substep solves as one (for tests and the profiler).</summary>
         internal int ContactStacks => _stackCount;
@@ -251,7 +258,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             for (int r = 0; r < _unitCount && heavy > 0; r++)
-                if (_unitRows[r] > MaxStack && KeepNearest(r))   // [agir-yuk] counted again with its nearest points alone
+                if (_unitRows[r] > StackRoom(r) && KeepNearest(r))   // [agir-yuk] counted again with its nearest points alone
                 {
                     _unitRows[r] = 0;
                     for (int u = 0; u < _unitCount; u++)
@@ -265,15 +272,16 @@ namespace RobotTwin.CoreSim.Mechanics
                 int points = StackPoints(u, heavyOne);
                 double farthest = heavyOne ? _unitFarthest[Root(u)] : 0;
                 if (points == 0) continue;
-                if (_unitRows[r] > MaxStack && heavyOne && points <= MaxStack) r = u;   // [agir-yuk] too many together: each on its own
-                else if (_unitMembers[r] < 2 && !heavyOne || _unitRows[r] > MaxStack) continue;
+                if (_unitRows[r] > StackRoom(r) && heavyOne && points <= MaxStack) r = u;   // [agir-yuk] too many together: each on its own
+                else if (_unitMembers[r] < 2 && !heavyOne || _unitRows[r] > StackRoom(r)) continue;
                 if (_rootStack[r] < 0)
                 {
                     if (_stackCount == _stackPool.Length) Array.Resize(ref _stackPool, Math.Max(4, 2 * _stackPool.Length));
                     var fresh = _stackPool[_stackCount] ??= new ContactStack();
                     fresh.N = fresh.Units = fresh.BodyCount = fresh.Left = 0;
                     fresh.Heavy = false;
-                    Array.Clear(fresh.Slides, 0, MaxStack);
+                    fresh.Chains.Clear();
+                    Array.Clear(fresh.Slides, 0, MostChainPoints);
                     fresh.Full.Ready = fresh.Full.Ok = fresh.Normals.Ready = fresh.Normals.Ok = false;
                     _rootStack[r] = _stackCount++;
                 }
@@ -296,6 +304,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
             }
         }
+
+        /// <summary>How many points a stack (by its root) may have.</summary>
+        private int StackRoom(int root) => _unitChained.Length > root && _unitChained[root] ? MostChainPoints : MaxStack;
 
         private static int Slot(ContactStack st, int body)
         {
@@ -513,6 +524,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     st.Open[q] = sep > StackTouch;
                     if (st.Open[q]) st.Closing[q] = target = sep * invH;
                     else if (useBias && sep < -LinearSlop) target = Math.Max(biasRate * (sep + LinearSlop), -MaxPushout);
+                    st.Target[q] = target;
                     w.Acc[r] = c.Pn;
                 }
                 else
@@ -542,6 +554,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
                 }
 
+                if (st.Chains.Count > 0) ThroughChains(st, sys.Full, s, m);
                 for (int a = 0; a < m; a++)
                 for (int b = 0; b < m; b++)
                     w.K[a * s + b] = sys.Full[a * s + b];
@@ -550,7 +563,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 sys.Ready = true;
             }
 
-            Array.Copy(sys.Full, w.Full, s * s);
+            for (int a = 0; a < m; a++) Array.Copy(sys.Full, a * s, w.Full, a * s, m);
+            if (friction && useBias && st.Chains.Count > 0) LetPushedOut(st, w);
             // the points that slid in the last pass slide in this one till it shows otherwise
             if (friction)
                 for (int q = 0; q < n; q++)
@@ -560,6 +574,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 if (!StackActiveSet(st, w, m, sys))
                 {
+                    if (friction && st.Chains.Count > 0) break;   // [dr-zincir-temas] swept below
                     if (friction || !st.Heavy || !SweepNormals(w, n)) return false;   // [agir-yuk]
                     settled = swept = true;
                     break;
@@ -568,7 +583,11 @@ namespace RobotTwin.CoreSim.Mechanics
                 settled = !friction || ConesHold(st, w, m, round);
             }
 
-            if (!settled || !StackHolds(st, w, m) && !swept)
+            if (st.Chains.Count > 0 && friction)
+            {
+                if ((!settled || !ChainHolds(w, m)) && !SweepCones(st, w)) return false;
+            }
+            else if (!settled || !(st.Chains.Count > 0 ? ChainHolds(w, m) : StackHolds(st, w, m)) && !swept)
             {
                 // [agir-yuk] what it asks is more than a resting stack could: a heavy one is swept instead
                 if (friction || !st.Heavy || !SweepNormals(w, n)) return false;
@@ -590,6 +609,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (r < n) ApplyImpulse(c.SA, c.SB, c.RA, c.RB, d * lambda);
                 else ApplyImpulse(c.SA, c.SB, c.RA + c.In, c.RB + c.In, d * lambda);
             }
+
+            if (st.Chains.Count > 0) AnswerChains(st, w, m);
 
             return true;
         }

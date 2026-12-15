@@ -309,9 +309,6 @@ namespace RobotTwin.CoreSim.Tests
             return null;
         }
 
-        // Seeds 8, 24 and 34 run away: a chain folding onto itself, two of its links touching, makes the joint chains' one
-        // system and that contact feed each other ×32 a pass (JointChainsFrom off: they hold); 31 gains 22 % and 44, 48 open
-        // their hinges 4–12 mm. On until those are fixed.
         /// <summary>
         /// [dr-zincir-temas] The worlds whose hinged chain folding onto itself ran away (seeds 24, 8 and 34: 3 m/s to 10²¹ in one
         /// step) or gained energy (seed 31: +22 %). A chain's points aimed at their arcs (∝ ω²) in their first pass at velocities
@@ -332,7 +329,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(drift < 0.005, $"drift {drift * 1000:F2} mm");
         }
 
-        [Fact(Skip = "dr-zincir-temas: no run-away and no energy gained in 60 seeds, but a chain folding onto itself opens its hinges 2.4 mm (seed 34) against 2 (the next 0.7 mm); on when fixed")]
+        [Fact]
         public void LinkedWorldsKeepTheirJointsRopesAndEnergy()
         {
             var failures = new List<string>();

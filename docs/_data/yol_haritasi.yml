@@ -6085,12 +6085,14 @@ asamalar:
     not: 'Geçersiz durum yeniden üretilemedi: 34 menteşeli bakla yataklı ve sabit makarada, 3 g ve 20 g baklayla 600 ms geçerli kalıyor; yataklı makarada başlangıç ivmesi Atwood bağıntısıyla %1,5 içinde, sabit makarada sürtünme zinciri tutuyor (ChainOverPulleyTests). Makara üstünde eklemler yumuşak adımın taşıdıkları yük başına g/ω²sı kadar açık kalıyor (17 bakla: 73 µm): dr-zincir-temas.'
   - id: dr-zincir-temas
     baslik: 'Temasa yaslanan zincirin eklemleri'
-    ayrinti: 'Bir makaraya ya da yüzeye yaslanan eklem zincirinde eklemler ve zinciri tutan temaslar ayrı çözülüyor; en yüklü eklem tek baklanın etkin kütlesiyle taşıdığı yükün g/ω²sı kadar açılıyor (34 baklalık zincirde 73 µm). Eklemler ve onları tutan temaslar tek sistemde.'
+    ayrinti: 'Makaraya, tambura ya da yüzeye yaslanan yüklü zincirde temaslar ve eklemler tek sistemde çözülür; zincir yükünün istediği alt adımı kendi alır.'
     alan: Fizik
-    oncelik: P2
+    oncelik: P1
     kim: Ana oturum
-    durum: yapilacak
-    not: '8 Aralık: zinciri katı çözmek (yumuşak adımın gevşemesi olmadan, yalnız konum düzeltmesiyle) denendi: makara üstünde duran zincirde açılma 73 µm''den 0,1 µm''ye iniyor, ama ince alt adımda zincir enerji kazanıyor (0,1 ms''de Atwood ivmesi %14 yüksek); bırakıldı. Çözüm eklemlerin ve onları tutan temasların (normal, sürtünme) tek sistemde çözülmesi: temas yığınının sistemine eklem satırları. 10 Aralık: kendi üstüne katlanan menteşeli zincir bir adımda sonsuza kaçıyordu (rastgele laboratuvar, tohum 24, 8, 34). Kök: zincirin noktaları yaylarına ilk geçişte ılık başlangıcın yeni şişirdiği hızlarla nişan alıyor ve bunu katı tutuyordu; yay itişi ω² ile büyüyüp kendi dönüşünü besledi (38 rad/s → 1090 → 9780, geçiş başına ×215). İlk geçiş artık ılık başlangıçtan önceki hızlarla nişan alıyor, sonrakiler geçişlerin bıraktığıyla (yalnız bir kez alınınca dönen tekerin yalpası %10 yavaş kalıyordu); zincirin kendi halkaları arasındaki ya da dünyaya bağlı zincirle zemin arasındaki temas varsa zincir o alt adımda satır satır çözülüyor. 60 tohumda kaçış ve enerji kazancı yok; Tek bir eklemin yanındaki temas (o eklemin birleştirdiği iki cisim, zemin ve durgun cisimler tek zemin) döngü kapatmıyor: model uçağın servo kolları kuyruk borusuna değdiği için zinciri bütün uçuş boyunca satır satır çözülüyor, uçak başka yoldan uçup kumandanın menziline dönmüyordu (Ps5PlaneTests). 60 tohumdan 59 tutuyor; kalan: katlanırken 2,4 mm (tohum 34), sınır 2 mm, sonraki 0,7 mm.'
+    durum: bitti
+    tarih: 2026-12-15
+    kanit: 'ChainOverPulleyTests, RandomLabTests; Mechanics/PhysicsScene.ChainContacts.cs'
+    not: '3 g halkalı zincir 5 kg ile geçersiz duruma gidiyordu; iki ucunda 50 kg ile en çok 29 µm açılıyor, makara 982 N taşıyor. 400 rastgele zincirde en büyük açılma 0,55 mm. Sınır: alt adımı elle 100 µs tutulan sahnede 100 kg düşüşü.'
   - id: dr-evolvent
     baslik: 'Kendi çizilen dişlilerde gerçek diş teması'
     ayrinti: 'Evolvent dişlilerde yapay giriş ve sıkışma: içbükey ayrıştırma diş boşluklarını kapatıyor olabilir. Ayarlanabilir çarpışma geometrisi hassasiyeti, özel çarpışma ağı, fiziksel geometrinin görünmesi; aktarım oranı temastan.'

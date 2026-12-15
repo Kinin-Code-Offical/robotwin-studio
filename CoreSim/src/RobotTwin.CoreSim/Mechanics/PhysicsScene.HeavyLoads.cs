@@ -45,6 +45,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             double least = HeavyLoad * 9.80665 * _clock * _clock;
             if (!(HeavyLoad > 0)) return;
+            FindStrung();   // [dr-zincir-temas] Mechanics/PhysicsScene.ChainContacts.cs
             foreach (var b in Bodies)
             {
                 double was = b.LastLoad;
@@ -54,7 +55,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (!(a > least) || !double.IsFinite(a)) continue;
                 b.LastLoad = a;
                 if (was > 0.5 * a && b.StepAcceleration.Length < 0.1 * a) continue;   // a contact or a joint holds it
-                b.LoadLimit = Math.Max(5e-6, Math.Sqrt(ThrownWay * Math.Max(1e-4, b.EffectiveShape?.BoundingRadius ?? 1e-3) / a));
+                b.LoadLimit = Math.Min(b.LoadLimit, Math.Max(5e-6, Math.Sqrt(ThrownWay * Math.Max(1e-4, b.EffectiveShape?.BoundingRadius ?? 1e-3) / a)));
                 _thrown.Add(b);
             }
         }
@@ -113,6 +114,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             if (!(HeavyLoad > 0) || _unitCount == 0) return 0;
             double least = HeavyLoad * 9.80665 * _clock * _clock;   // (as the softness goes with the pull of gravity)
+            FindJointGroups();   // [dr-zincir-temas]
             bool forces = false;
             for (int i = 0; i < Bodies.Count && !forces; i++)
             {
@@ -172,13 +174,15 @@ namespace RobotTwin.CoreSim.Mechanics
                 bool bears = !builtIn && load > from;
                 double borne = 0;
                 for (int q = _unitStart[u]; q < _unitStart[u] + _unitLength[u]; q++) borne = Math.Max(borne, _contacts[q].Borne);
-                borne = bears ? Math.Min(1, borne + _h * Math.Min(20, load / from)) : 0;   // (sooner the heavier it is)
+                if (!builtIn && (HangsHeavy(_unitA[u]) || HangsHeavy(_unitB[u]))) borne = bears ? 1 : Math.Max(0, borne - _h / HungFor);   // [dr-zincir-temas]
+                else borne = bears ? Math.Min(1, borne + _h * Math.Min(20, load / from)) : 0;   // (sooner the heavier it is)
                 for (int q = _unitStart[u]; q < _unitStart[u] + _unitLength[u]; q++) _contacts[q].Borne = borne;
-                _unitLoad[u] = borne > HeavyAfter ? load : 0;
+                _unitLoad[u] = borne > HeavyAfter ? Math.Max(load, bears ? 0 : from) : 0;
                 _unitHeavy[u] = builtIn;   // (for now: the ones left out)
                 any |= _unitLoad[u] > 0;
             }
 
+            any |= MeetHung(least);   // [dr-zincir-temas]
             if (!any)
             {
                 Array.Clear(_unitHeavy, 0, _unitCount);
@@ -220,6 +224,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (!more) break;
             }
 
+            SpreadOverChains();   // [dr-zincir-temas]
             int heavy = 0;
             for (int u = 0; u < _unitCount; u++)
             {
@@ -313,7 +318,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
             }
 
-            int room = MaxStack - others;
+            int room = StackRoom(root) - others;
             if (room < 0 || n <= room) return false;
             if (room == 0)
             {
@@ -341,7 +346,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 int x = e == 0 ? _unitA[u] : _unitB[u];
                 if (!Moves(x)) continue;
-                bool under = StackRatio > 0 && _heaviest[x] * _state[x].InvMass >= StackRatio * (1 - 1e-9);
+                bool under = StackRatio > 0 && _heaviest[x] * _state[x].InvMass >= StackRatio * (1 - 1e-9) && !HangsHeavy(x);
                 from = Math.Min(from, under ? _heaviest[x] : 1 / _state[x].InvMass);
             }
 
@@ -370,6 +375,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
             }
 
+            JoinChainedUnits();   // [dr-zincir-temas] Mechanics/PhysicsScene.ChainContacts.cs
+            for (int u = 0; u < _unitCount; u++)
+                if (_unitHeavy[u] && (Hung(_unitA[u]) || Hung(_unitB[u]))) _unitChained[Root(u)] = true;
             if (_unitFarthest.Length < _unitCount) _unitFarthest = new double[Math.Max(_unitCount, 2 * _unitFarthest.Length)];
             for (int u = 0; u < _unitCount; u++) _unitFarthest[u] = double.PositiveInfinity;
         }

@@ -107,6 +107,21 @@ A closed loop (a parallelogram linkage, a delta robot's arms) holds some directi
 
 A parallelogram, or any linkage whose shortest and longest links are together as long as the other two, comes onto one line twice a turn. There its last pin holds nothing the other pins do not, and a little off the line it asks for a push without bound to mend an opening without importance. While the links are within a few substeps of the line the pin's weak direction is let go, and the linkage passes on its own speed. Around the line the pin's opening is how far the linkage is off its way times a lever that falls to nothing at the line. Were the opening held, the way off would grow without bound; so it shrinks and grows with the lever, and away from the line it is mended within a part of a turn. A parallelogram going crossed, its links turning against each other, turns the same way: let go at 30 to 550 rad/s, after 1.5 s its energy is within 0.2 %.
 
+### A chain resting on contacts
+
+In a hoist's chain over its pulley each link is pressed on the pulley by the chain's pull and not by its own weight: hundreds of times as hard when 5 kg hang from 3 g links. Solved in turn, the contacts and the joints both gave as the link's small mass lets them: the hinges opened by 0.5 mm under half a kilogram, and under 5 kg the numbers went invalid. Under a heavy load all the contacts of one set of joined bodies are one system, and push the bodies as their joints let them move:
+
+```math
+K = J M^{-1} J^\top - C^\top \left(G M^{-1} G^\top\right)^{-1} C
+```
+
+with $`J`$ the contacts' rows, $`G`$ the joints' and $`C`$ their coupling through the bodies they share; the inverse is the chain's own banded factor. Each solve's change is handed on through the joints at once, and the joints hold what the contacts push without giving. A part that 50 times its weight hangs from is solved so from its first touch, before its load has shown. Links a load pulls straight swing like the beads of a string ($`\omega^2 = \sum F r / I`$, 4000 rad/s under 5 kg); such a chain takes the substep its swing needs.
+
+- A chain with 0.5, 5 and 50 kg on each end (up to 17,000 times a link): its hinges open by 29 µm at most at rest, and the pulley carries the whole weight (982.2 N of 982.0). Loads of 0.5 and 5 kg that drop 5 mm and come to rest with a jerk hold too.
+- On a fixed drum a steel chain holds four to one without sliding; one that slides goes down at what the belt equation ($`T_2/T_1 = e^{\mu\pi}`$) leaves, within 2 % (`ChainOverPulleyTests`).
+- In 400 random hinged chains and pendulums the widest opening is 0.55 mm (`RandomLabTests`).
+- Limit: a chain that carries less than 50 times its links stays with the soft step and opens by up to 0.1 mm. In a scene whose substep is fixed at 100 µs by hand, 100 kg dropping onto 3 g links cannot be solved.
+
 ### Islands
 
 Bodies that move are joined into islands by every contact, joint and coupling between them; a body that does not move (static, kinematic, asleep) joins nothing, as it takes no impulse. Islands share no moving body, so each one's constraints are swept on their own, in their order in the whole list, and the islands side by side on several cores: the result is exactly that of sweeping everything together. Two robots on one floor are two islands. Run a hundred times, the same scene (towers toppling in islands, cables and water poured into a glass side by side on the cores) ends in the same whole state every time, bit for bit.

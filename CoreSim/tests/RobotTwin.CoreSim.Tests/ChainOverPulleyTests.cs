@@ -143,5 +143,116 @@ namespace RobotTwin.CoreSim.Tests
             if (fixedPulley) Assert.True(Math.Abs(links[0].Position.Z - (Z0 - 0.1495)) < 0.02, "on a fixed pulley friction holds it: 19 links against 15 is less than e^(μπ)");
             else Assert.InRange(spinAt50 / due, 0.985, 1.015);
         }
+
+        private static SceneBody Hang(PhysicsScene s, List<SceneBody> links, List<SceneJoint> joints, int end, double load)
+        {
+            var l = links[end];
+            var at = l.Position - new Vec3(0, 0, L / 2);
+            var w = s.AddBody(SceneBody.Box("load" + end, new Vec3(0.02, 0.02, 0.02), load, at - new Vec3(0, 0, 0.01), "steel"));
+            w.Collides = false;
+            joints.Add(s.AddJoint(JointKind.Hinge, w, l, at, Vec3.UnitY, "hook" + end));
+            return w;
+        }
+
+        private static double Carried(PhysicsScene s, SceneBody pulley, List<ContactSample> list)
+        {
+            list.Clear();
+            s.CopyStepContacts(list);
+            double up = 0;
+            foreach (var c in list) up += ReferenceEquals(c.A, pulley) ? -c.ForceOnA.Z : ReferenceEquals(c.B, pulley) ? c.ForceOnA.Z : 0;
+            return up;
+        }
+
+        /// <summary>
+        /// [dr-zincir-temas] A load on each end, hundreds and thousands of times a link's weight: solved in turn with its contacts the chain
+        /// opened by half a millimetre under half a kilogram, and went to an invalid state under five.
+        /// </summary>
+        [Theory]
+        [InlineData(0.5, true, 0)]
+        [InlineData(0.5, false, 0)]
+        [InlineData(5, true, 0)]
+        [InlineData(5, false, 0)]
+        [InlineData(50, true, 0)]
+        [InlineData(50, false, 0)]
+        [InlineData(0.5, true, 5)]
+        [InlineData(0.5, false, 5)]
+        [InlineData(5, true, 5)]
+        [InlineData(5, false, 5)]
+        public void AChainOverAPulleyCarriesAHeavyLoad(double load, bool fixedPulley, double drop)
+        {
+            var (s, pulley, links, joints) = Build(17, 17, fixedPulley, 0.003);
+            s.MultiRate = true;
+            s.KeepStepContacts = true;
+            foreach (int end in new[] { 0, links.Count - 1 }) Hang(s, links, joints, end, load);
+            foreach (var b in s.Bodies)
+                if (b != pulley) b.Position += new Vec3(0, 0, drop * 1e-3);
+            double settled = 0, carried = 0, weight = (2 * load + 34 * 0.003) * 9.81;
+            var list = new List<ContactSample>();
+            for (int i = 0; i < 400; i++)
+            {
+                s.Step(1e-3);
+                if (i < 200) continue;
+                settled = Math.Max(settled, Opening(joints));
+                carried += Carried(s, pulley, list) / 200;
+            }
+
+            _out.WriteLine($"{load} kg on each end, {(fixedPulley ? "fixed" : "bearing")}{(drop > 0 ? $", dropped {drop} mm" : "")}: opens {settled * 1e6:0.0} µm, the pulley carries {carried:0.00} N of {weight:0.00}");
+            Assert.True(settled < 1e-4, $"the links opened by {settled * 1e6:0} µm");
+            Assert.Equal(weight, carried, weight * (drop > 0 ? 0.05 : 0.01));
+        }
+
+        /// <summary>The belt equation: a chain over a fixed drum holds up to e^(μπ) to one, and slides past it by what is left.</summary>
+        [Theory]
+        [InlineData("steel", 4, false)]
+        [InlineData("ptfe", 1.5, true)]
+        [InlineData("ptfe", 3, true)]
+        [InlineData("ice", 3, true)]
+        public void AChainSlidesOverADrumByTheBeltEquation(string material, double ratio, bool slides)
+        {
+            var (s, _, links, joints) = Build(17, 17, true, 0.003);
+            foreach (var b in links) b.Material = material;
+            s.MultiRate = true;
+            const double light = 5;
+            Hang(s, links, joints, 0, light);
+            var heavy = Hang(s, links, joints, links.Count - 1, light * ratio);
+            double from = heavy.Position.Z, v1 = 0, v2 = 0;
+            for (int i = 0; i < 70; i++)
+            {
+                s.Step(1e-3);
+                if (i == 19) v1 = heavy.Velocity.Z;
+                if (i == 69) v2 = heavy.Velocity.Z;
+            }
+
+            double grip = Math.Exp(Materials.Pair(material, "steel").KineticFriction * Math.PI), due = -9.81 * (ratio - grip) / (ratio + grip), a = (v2 - v1) / 0.05;
+            _out.WriteLine($"{material}, {ratio} to one, e^(μπ) {grip:0.000}: accelerates at {a:0.000} m/s², {(slides ? $"{due:0.000} due" : $"went {(from - heavy.Position.Z) * 1000:0.000} mm")}");
+            if (slides) Assert.Equal(due, a, Math.Abs(due) * 0.04);
+            else Assert.True(Math.Abs(heavy.Position.Z - from) < 2e-4, $"it held {Materials.Pair(material, "steel").StaticFriction:0.00} friction and went {(from - heavy.Position.Z) * 1000:0.00} mm");
+        }
+
+        [Theory]
+        [InlineData(5)]
+        [InlineData(50)]
+        public void AHoistsChainHoldsItsLoad(double load)
+        {
+            // one end to the world, over the pulley on its bearing, the load on the other: the pulley takes it twice
+            var (s, pulley, links, joints) = Build(17, 17, false, 0.003);
+            s.MultiRate = true;
+            s.KeepStepContacts = true;
+            joints.Add(s.AddJoint(JointKind.Hinge, links[0], null, links[0].Position - new Vec3(0, 0, L / 2), Vec3.UnitY, "anchor"));
+            var w = Hang(s, links, joints, links.Count - 1, load);
+            double from = w.Position.Z, carried = 0, most = 0, weight = 2 * load * 9.81 + 34 * 0.003 * 9.81;
+            var list = new List<ContactSample>();
+            for (int i = 0; i < 300; i++)
+            {
+                s.Step(1e-3);
+                most = Math.Max(most, Opening(joints));
+                if (i >= 100) carried += Carried(s, pulley, list) / 200;
+            }
+
+            _out.WriteLine($"a hoist with {load} kg: opens {most * 1e6:0.0} µm, the load moved {(w.Position.Z - from) * 1e6:0} µm, the pulley carries {carried:0.00} N of {weight:0.00}");
+            Assert.True(most < 1e-4, $"the links opened by {most * 1e6:0} µm");
+            Assert.True(Math.Abs(w.Position.Z - from) < 2e-4, $"the load moved {(w.Position.Z - from) * 1e6:0} µm");
+            Assert.Equal(weight, carried, weight * 0.01);
+        }
     }
 }

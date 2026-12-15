@@ -31,9 +31,14 @@ namespace RobotTwin.CoreSim.Mechanics
             public double[] Aim = Array.Empty<double>();   // [dr-zincir-temas] each point unit's arc, aimed once a substep
             public bool Arcs;
             public int Aimed;   // the biased passes since the substep's aim
+            public bool Settled;   // [dr-zincir-temas] its aim is left as it is for the substep
+            public double Turned;   // and how far (m/s) the last aim went from the one before
 
             /// <summary>[mafsal-surucu] The rows beside its own that turn or push its bodies: its joints' drives, springs, frictions and limits.</summary>
             public readonly List<int> Drives = new List<int>();
+
+            /// <summary>[dr-zincir-temas] The heavy stacks of contacts on its bodies (Mechanics/PhysicsScene.ChainContacts.cs).</summary>
+            public readonly List<int> Stacks = new List<int>();
 
             /// <summary>Units another set of units already holds (a closed loop's): left out of the system.</summary>
             public bool[] Dropped = Array.Empty<bool>();
@@ -76,10 +81,12 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Finds the chains among this substep's joint rows and factors each one's system (after the islands, which set the rows' unit responses).</summary>
         private void BuildJointChains(double h)
         {
+            if (_stackCount > 0) NoteUnderStacks();
             FindJointChains();
             if (_jointChainCount == 0) return;
             LoosenLoopedChains();
             NoteChainDrives();
+            NoteStackChains();
             for (int k = 0; k < _jointChainCount; k++)
             {
                 AimJointChain(_jointChains[k], h, true);
@@ -123,13 +130,16 @@ namespace RobotTwin.CoreSim.Mechanics
         private void AimJointChain(JointChain ch, double h, bool before = false)
         {
             int n = ch.Count;
+            if (before) (ch.Settled, ch.Turned) = (false, 0);
+            bool aim = before || ch.Stacks.Count == 0 || Nearing(ch, h);   // [dr-zincir-temas] Mechanics/PhysicsScene.ChainContacts.cs
             ch.Arcs = false;
-            bool driven = ch.Drives.Count > 0;
+            bool driven = ch.Drives.Count > 0 || ch.Stacks.Count > 0;
             if (driven) DriveChain(ch, before);
             for (int i = 0; i < n; i++)
             {
                 int u = ch.Units[i];
-                ch.Aim[i] = u < 0 && !ch.Dropped[i] ? Component(PointDrift(ref _points[(-u - 1) / 3], h), (-u - 1) % 3) / h : 0;
+                if (aim) ch.Aim[i] = u < 0 && !ch.Dropped[i] ? Component(PointDrift(ref _points[(-u - 1) / 3], h), (-u - 1) % 3) / h : 0;
+                if (before) ch.Turned = Math.Max(ch.Turned, Math.Abs(ch.Aim[i]));
                 // [lab-mekanizma] and what holds the substep's forces, as known as the arcs
                 double pushed = ch.Dropped[i] ? 0 : u >= 0 ? _rows[u].Pushed : Component(_points[(-u - 1) / 3].Pushed, (-u - 1) % 3);
                 ch.Arc[i] = ch.Aim[i] + pushed;
@@ -216,6 +226,8 @@ namespace RobotTwin.CoreSim.Mechanics
                     _drivenW[r.C] += r.IAC * imp;
                 }
             }
+
+            if (ch.Stacks.Count > 0) PushChain(ch);
         }
 
         /// <summary>
@@ -250,6 +262,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 bool looped = false;
                 for (int i = 0; i < _contactCount && !looped; i++)
                 {
+                    if (_stackCount > 0 && _stackOf[i] >= 0 && _stackPool[_stackOf[i]].Heavy) continue;   // one system with the chain
                     ref var ct = ref _contacts[i];
                     bool a = ct.SA >= 0 && _chainBodies.Contains(ct.SA), b = ct.SB >= 0 && _chainBodies.Contains(ct.SB);
                     bool aStill = ct.SA < 0 || !Moves(ct.SA), bStill = ct.SB < 0 || !Moves(ct.SB);
@@ -299,7 +312,7 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (int u in units)
             {
                 UnitBodies(u, out int p, out int c);
-                signature = (signature * 1000003 + u) * 1000003 + ((p + 2) * 65537 + c) * 4 + (Moves(p) ? 2 : 0) + (Moves(c) ? 1 : 0);
+                signature = (signature * 1000003 + u) * 1000003 + ((p + 2) * 65537 + c) * 4 + (Moves(p) ? 2 : 0) + (Moves(c) ? 1 : 0) + (UnderStack(p) || UnderStack(c) ? 131 : 0);
             }
 
             if (signature == _jointChainSignature && _jointChainKnown)
@@ -379,7 +392,17 @@ namespace RobotTwin.CoreSim.Mechanics
                 // how many joints it holds together: one joint's rows stay its own (its point block and turns as before)
                 var joints = new HashSet<int>();
                 foreach (int k in component) joints.Add(UnitJoint(units[k]));
-                if (joints.Count < JointChainsFrom) continue;
+                if (joints.Count < JointChainsFrom)
+                {
+                    bool under = false;
+                    foreach (int k in component)
+                    {
+                        UnitBodies(units[k], out int p, out int c);
+                        under |= UnderStack(p) || UnderStack(c);
+                    }
+
+                    if (!under) continue;
+                }
 
                 // Cuthill–McKee from a unit with the fewest neighbours (a chain's free end)
                 int first = component[0], fewest = int.MaxValue;
@@ -460,6 +483,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int k = 0; k < _jointChainCount; k++)
             {
                 var ch = _jointChains[k];
+                foreach (int s in ch.Stacks) _stackPool[s].Full.Ready = _stackPool[s].Normals.Ready = false;
                 if (FactorJointChain(ch)) continue;
                 // nothing left of it (cannot happen while one unit stands): its rows one by one for the relaxation
                 for (int i = 0; i < ch.Count; i++)
