@@ -6338,8 +6338,10 @@ asamalar:
     alan: Fizik
     oncelik: P1
     kim: Ana oturum
-    durum: yapilacak
-    not: 'Uygulamada çarpışma şekilleri görünümü ve sapma ölçüsü, bağlı parçalar için gömülme denetimi var.'
+    durum: bitti
+    tarih: 2026-12-15
+    kanit: 'ApiCollisionTests (Ø9,8 pim Ø10 delikten geçer, Ø10,4 geçmez; iç içe ve boşlukta kalan parçalar), ContactMeetTests; geometry.collision, world.check; montaj denetiminde kapanan delik ve boşluk'
+    not: 'Yuvarlak delikler ayrıştırmada tam çapında açık kalır. Birbirini kesen ya da kenara dayanan delikler kapanabilir; denetim söyler.'
   - id: yuk-cizelgesi
     baslik: 'Zamanlı yükler ve zaman çizelgesi'
     ayrinti: 'Bir cisme istenen anda, istenen süre kuvvet, tork, darbe, hız, dönme ya da ivme; alt panelde nesne başına bir iz, klipler sürüklenir, uzatılır, bölünür, başka cisme taşınır. Aynı yükler APIde ve dünya dosyasında.'
@@ -6427,6 +6429,20 @@ asamalar:
     tarih: 2026-12-14
     kanit: 'FlexSpinTests, FlexPlateTests, FlexYieldTests; Mechanics/PhysicsScene.FlexBlocks.cs'
     not: '10 hücreli plaka 9 kat, 16 hücreli plaka 17 kat, esnek gövdeler şablonu 2 kat hızlandı. Plakanın burulma titreşimi genlikle sertleşmiyor (99,9 Hz; önce 158 Hz''e kadar), 300 rad/s''de dönen cetvel ve plaka saniyede enerjisinin %0,3''ünden azını yitiriyor.'
+  - id: miknatis-carpisma
+    baslik: 'Birbirine çarpan mıknatıslar'
+    ayrinti: 'Mıknatıs kuvveti milisaniyede bir hesaplanıyor. İki neodim mıknatıs değmeden hemen önce 3–4 m/s hızla gittiğinden bir hesapta birkaç milimetre yol alıyor; alt adım küçültülünce 12 denemenin 11''inde çarpıp birbirinden fırlıyorlar, oysa çekildikleri enerji buna yetmez. Yakın ve hızlı çiftlerin kuvveti alt adımda yenilenecek, çarpışma enerji kazandırmayacak.'
+    alan: Fizik
+    oncelik: P2
+    kim: Ana oturum
+    durum: yapilacak
+  - id: ince-dilim
+    baslik: 'İnce dilimli içi boş parçada derin temas'
+    ayrinti: 'Uzatılmış bir dış hat tam olarak ayrıştırılır; 256 kenarlı bir boru 256 ince dilim olur. Dilimin kalınlığının yarısından derine bastırılan bir bilye için en yakın çıkış yandaki dilime doğrudur, bu yüzden boruyu itmez, içinde kalır (rulman denemesinde 1 mm). İki parçanın paylaştığı iç yüzler yüzey sayılmamalı; ölçütü bir rulmanla kurulacak (kafesli, birkaç bilyeli: tek bilye ile iç bilezik kararlı tutulamıyor).'
+    alan: Fizik
+    oncelik: P2
+    kim: Ana oturum
+    durum: yapilacak
   - id: capraz-paralelkenar
     baslik: 'Çapraz duruma geçen paralelkenar'
     ayrinti: 'Hızla dönerken çapraz (kolları ters yöne dönen) duruma geçen paralelkenar, kolların hizalandığı her geçişte enerji yitiriyor ve birkaç turda duruyor. O anda pimin taşıdığı kuvvet büyük; denklem bırakılmadan geçilmesi gerekiyor.'

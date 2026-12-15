@@ -44,7 +44,7 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | <!--v:mech.pendulum-energy-->Pendulum energy conservation | 0 | ≈0 % | ≈0 % | ≈0 % | ±3 % |
 | <!--v:mom.free-collision-->Two free bodies colliding (1 and 3 kg, no gravity): change of their total momentum | 0.000000 % | 0.000000 % | 0 % | — | ±10⁻⁹ N·s |
 | <!--v:mom.falling-box-->Steel box falling onto the floor, 1.5 s: momentum no source booked, against all booked | 0.000000 % | 0.000000 % | 0 % | — | ±10⁻⁴ % |
-| <!--v:mech.bounce-->Bounce height e²·h | 0.4232 m | 0.4226 m | −0.0006 m | −0.15 % | ±5 % |
+| <!--v:mech.bounce-->Bounce height e²·h | 0.4232 m | 0.4228 m | −0.0004 m | −0.10 % | ±5 % |
 | <!--v:mech.car-torque-->Car acceleration under constant torque | 0.9714 m/s² | 0.9715 m/s² | 0 m/s² | ≈0 % | ±5 % |
 | <!--v:mech.slope-slide-->Sliding acceleration on a slope | 2.356 m/s² | 2.356 m/s² | 0 m/s² | ≈0 % | ±5 % |
 | <!--v:mech.p-sag-->Droop of a P-controlled arm | 1.405° | 1.405° | 0° | ≈0 % | ±1 % |
@@ -60,13 +60,13 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | <!--v:mech.headon-restitution-->Separation / approach speed (Newton's law of restitution, e = 0.92) | 0.9200 | 0.9200 | 0 | ≈0 % | ±0.02 |
 | <!--v:mech.restitution-->A 20 mm ball dropped from 0.5 m: its rebound speed over its impact speed. Steel on a steel block (hardened steel 0.9–0.95; a table-tennis ball on the ITTF's steel block 0.89–0.92), rubber on wood and on concrete (a solid rubber ball 0.70–0.85), steel on a concrete floor (a ball bearing: 0.60 measured), steel on wood | 0.9–0.95; 0.70–0.85; 0.70–0.85; 0.60; 0.45–0.62 | 0.920; 0.775; 0.791; 0.624; 0.535 | — | — | the ranges; the pair's e −0.02 / +0.01 |
 | <!--v:mech.headon-energy-->Energy lost in the collision, (1 − e²)·½μv² | 0.5184 J | 0.5184 J | 0 J | ≈0 % | ±2 % |
-| <!--v:mech.hertz-->A 20 mm ball dropped 0.5 m on a steel block, its blow as Hertz's contact gives it ((4/3)·E*·√R·δ^(3/2), 2.87·(m²/(R·E*²·v))^⅕): steel / rubber | 6738 N for 56.2 µs / 42 N for 1255.2 µs | 6731 N for 56.2 µs / 42 N for 1255.5 µs | −7 N; 0 | −0.1 %; 0 % | ±5 % |
+| <!--v:mech.hertz-->A 20 mm ball dropped 0.5 m on a steel block, its blow as Hertz's contact gives it ((4/3)·E*·√R·δ^(3/2), 2.87·(m²/(R·E*²·v))^⅕): steel / rubber | 6738 N for 56.2 µs / 42 N for 1255.2 µs | 6744 N for 56.2 µs / 42 N for 1255.1 µs | +6 N; 0 | +0.1 %; 0 % | ±5 % |
 | <!--v:mech.material-damping-->A 300 × 25 × 2 mm flexible cantilever ringing down (18 Hz, 1 ms step): its damping ratio over the model's own (0.0095–0.010) against its material's η/2, PLA / steel | 0.0150 / 0.0003 | 0.0148 / 0.0003 | 0 / 0 | −2 % / — | ±40 % ± 0.001 |
-| <!--v:mech.contact-heat-->Friction and impacts heat the surfaces: a 1 kg steel box sliding to a stop on concrete from 3 m/s / a steel ball's bounce on concrete (½mv²(1 − e²), e 0.624) / a box at rest for 2 s / a 0.2 kg aluminium block from 5 m/s on concrete, its mean warming (its effusivity share 92.3 % of the heat) | 4.5000 J; 98.823 mJ; 0; 12.79 mK | 4.5000 J; 98.885 mJ; −1·10⁻²¹ J; 12.74 mK | — | 0 %; +0.06 %; —; −0.4 % | ±2 %; ±3 %; < 10⁻⁶ J; −5 / +2 % |
-| <!--v:mech.stack-heat-->A stack of 1 / 2 / 10 boxes (1 kg, 5 cm) dropped 25 mm together, settling for 1 s: the contacts' heat / the energy the stack lost | 1 | 0.983 / 0.990 / 0.999 | — | −1.74 / −0.97 / −0.08 % (the integrator's free flight in its bounces) | 2 / 1.5 / 0.5 % |
+| <!--v:mech.contact-heat-->Friction and impacts heat the surfaces: a 1 kg steel box sliding to a stop on concrete from 3 m/s / a steel ball's bounce on concrete (½mv²(1 − e²), e 0.624) / a box at rest for 2 s / a 0.2 kg aluminium block from 5 m/s on concrete, its mean warming (its effusivity share 92.3 % of the heat) | 4.5000 J; 98.885 mJ; 0; 12.79 mK | 4.5000 J; 98.947 mJ; −1·10⁻²¹ J; 12.74 mK | — | 0 %; +0.06 %; —; −0.4 % | ±2 %; ±3 %; < 10⁻⁶ J; −5 / +2 % |
+| <!--v:mech.stack-heat-->A stack of 1 / 2 / 10 boxes (1 kg, 5 cm) dropped 25 mm together, settling for 1 s: the contacts' heat / the energy the stack lost | 1 | 0.997 / 0.990 / 0.999 | — | −0.27 / −0.97 / −0.08 % (the integrator's free flight in its bounces) | 2 / 1.5 / 0.5 % |
 | <!--v:mech.ramp-heat-->A 1 kg steel block sliding 0.82 m down a 30° steel ramp (μk 0.57 against tan 30° = 0.577), 1.000 → 1.050 m/s: the potential energy it lost less its gain in speed / the heat | equal | 3.9709 / 3.9708 J | −0.0001 J | ≈0 % | ±2 % |
-| <!--v:mech.off-centre-->Off-centre hit: momentum and angular momentum | conserved | 3·10⁻¹⁶ (‖L‖ 0.225) | — | ≈0 | 1 % |
-| <!--v:mech.flat-drop-->A 10 cm box dropped flat from 1 m, bouncing and settling for 1.5 s (at 0°, 45°, on another face): the largest sideways speed / spin / how far it rests from where it fell (the contact patch one system) | 0 / 0 / 0 | 1.7·10⁻¹³ m/s / 3.3·10⁻¹² rad/s / 4.4·10⁻¹⁴ m (point by point: 0.12 m/s / 0.38 rad/s / 73 mm) | — | — | 10⁻⁹ |
+| <!--v:mech.off-centre-->Off-centre hit: momentum and angular momentum | conserved | 6·10⁻¹⁶ (‖L‖ 0.225) | — | ≈0 | 1 % |
+| <!--v:mech.flat-drop-->A 10 cm box dropped flat from 1 m, bouncing and settling for 1.5 s (at 0°, 45°, on another face): the largest sideways speed / spin / how far it rests from where it fell (the contact patch one system) | 0 / 0 / 0 | 1.0·10⁻¹³ m/s / 2.7·10⁻¹³ rad/s / 1.6·10⁻¹⁴ m (point by point: 0.26 m/s / 0.83 rad/s / 102 mm) | — | — | 10⁻⁹ |
 | <!--v:mech.face-spin-->A steel block spinning at 10 rad/s on wood (μ 0.4975), 60 × 60 / 100 × 20 mm / a 60 mm disc: how far it turns before it stops (an even pressure over the face, ω²·I / (2·μ·N·r̄)) | 15.34 / 19.53 / 13.21° | 15.34 / 19.53 / 13.21° | — | — | ±3 % |
 | <!--v:mech.dzhanibekov-l-->Free box about its middle axis (Dzhanibekov): it flips, ‖L‖ over 6 s | conserved | 0 %, direction 0.00° | — | ≈0 % | ±2 %, 1° |
 | <!--v:mech.major-axis-->A free box spinning about its major axis, 120 s: ‖L‖ / energy | conserved | 0 % / 0 % | — | — | ±0.5 % / ±1 % |
@@ -102,7 +102,7 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | <!--v:mech.boxes-rest-->Boxes at rest on the floor and on a 15° rubber slope, 120 s: creep / fastest | 0 | 0.0 µm / 0.000 mm/s | 0 | — | ≤ 0.1 mm (floor), 1 mm (slope) |
 | <!--v:mech.dzhanibekov-e-->The same box's rotational energy, 6 s | conserved | ≈0 % | — | ≈0 % | ±3 % |
 | <!--v:mech.vacuum-energy-->Mechanical energy of a body thrown in vacuum, 2 s | conserved | at most 0.087 % | — | 0.087 % | ±0.2 % |
-| <!--v:mech.passivity-->Energy gained in bounces (passivity) | 0 | 6·10⁻¹⁷ J | +6·10⁻¹⁷ J | ≈0 | 1 % of the start |
+| <!--v:mech.passivity-->Energy gained in bounces (passivity) | 0 | 0 J | 0 J | ≈0 | 1 % of the start |
 | <!--v:mech.terminal-->Terminal velocity of a sphere falling in air | 8.5568 m/s | 8.5567 m/s | 0 m/s | ≈0 % | ±0.5 % |
 | <!--v:mech.wind-box-->Wind force on a box | 0.31607 N | 0.31557 N | −0.00050 N | −0.16 % | ±2 % |
 | <!--v:mech.invalid-->Worlds with invalid values (a NaN or 1e308 size, mass or place; NaN angles, joint anchor and axis; NaN and 1e308 gravity; zero and negative sizes and masses), 26 cases, 0.3 s: errors / bodies moving as NaN / the sound block beside it falling | 0 / 0 / unaffected | 0 / 0 / the same | — | — | 0 / 0 / on the floor |
@@ -259,10 +259,10 @@ The same four measurements at every size L, at the app's step (1 ms, 0.5 ms subs
 
 | L | Pendulum period (2π√(L/g)·(1 + θ²/16)) | Slide (of v²/2μg) | Creep on 20° | Bounce (of e² = 0.846) |
 | --- | --- | --- | --- | --- |
-| <!--v:scale.1mm-->1 mm | −0.150 % | 98.41 % | 0 | 0.786 |
-| <!--v:scale.1mm-fine-->1 mm at 0.1 ms | +0.007 % | 99.57 % | 0 | 0.835 |
-| <!--v:scale.1cm-->1 cm | +0.007 % | 99.52 % | 0 | 0.830 |
-| <!--v:scale.10cm-->10 cm | +0.008 % | 99.85 % | 0 | 0.840 |
+| <!--v:scale.1mm-->1 mm | −0.150 % | 98.41 % | 0 | 0.840 |
+| <!--v:scale.1mm-fine-->1 mm at 0.1 ms | +0.007 % | 99.57 % | 0 | 0.843 |
+| <!--v:scale.1cm-->1 cm | +0.007 % | 99.52 % | 0 | 0.831 |
+| <!--v:scale.10cm-->10 cm | +0.008 % | 99.85 % | 0 | 0.846 |
 | <!--v:scale.1m-->1 m | +0.008 % | 99.95 % | 0 | 0.845 |
 | <!--v:scale.10m-->10 m | +0.008 % | 99.99 % | 0 | 0.846 |
 | <!--v:scale.30m-->30 m | +0.008 % | 99.99 % | 0 | 0.846 |
@@ -549,9 +549,9 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | <!--v:vap.dew-rate-->The same 5 °C block's first dew rate (the heat–mass analogy over its five faces in the air, at the same partial pressure, with Churchill and Chu's still-air h over the 60 mm block) | 0.693 mg/s | 0.693 mg/s | 0 mg/s | ≈0 % | ±5 % |
 | <!--v:vap.frost-->Frost: the same block at −10 °C, 10 s: its first rate against the analogy over ice (Buck's vapour pressure over ice); all of it ice; the heat it takes against its dry twin, the sublimation's (vapour's and ice's latent heat) | 1.422 mg/s; all; 41.16 J | 1.422 mg/s; 14.19 of 14.19 mg; 41.04 J | 0; 0; −0.12 J | 0 %; 0 %; −0.3 % | ±5 %; ±0.1 %; ±10 % |
 | <!--v:vap.frost-melts-->A −1 °C steel plate (30 × 30 × 2 mm) in a 30 °C room at 90 %: frosts over, then warms past 0 °C; its frost melts to water, none lost | frost 0 past 0 °C; water = gathered | 1.16 mg of frost before, 0 after; 2.01 mg of water for 2.01 gathered | 0 mg | 0 % | ±0.1 % |
-| <!--v:vap.lid-pressure-->A glass of 95 °C water heated by a 900 °C steel cube, under a steel lid resting on its rim: a 0.226 kg lid lifts at its weight over the headspace's area and rattles; a 5 kg lid holds the pressure, and the water boils at it (Antoine); a lid held 5 mm over the rim | 668 Pa; boils at 101.85 °C for 7.4 kPa; no pressure | 776 Pa, 6 lifts in 2 s; 101.85 °C; 0 Pa | +108 Pa; 0 | +16 % (the pressure is read each 50 ms thermal step, rising up to 522 Pa a step); 0 % | −5 % / + one step's rise; ±0.01 °C; 0 |
+| <!--v:vap.lid-pressure-->A glass of 95 °C water heated by a 900 °C steel cube, under a steel lid resting on its rim: a 0.226 kg lid lifts at its weight over the headspace's area and rattles; a 5 kg lid holds the pressure, and the water boils at it (Antoine); a lid held 5 mm over the rim | 668 Pa; boils at 101.85 °C for 7.4 kPa; no pressure | 776 Pa, 4 lifts in 2 s; 101.85 °C; 0 Pa | +108 Pa; 0 | +16 % (the pressure is read each 50 ms thermal step, rising up to 522 Pa a step); 0 % | −5 % / + one step's rise; ±0.01 °C; 0 |
 | <!--v:vap.headspace-->A glass of 40 °C water 85 mm down, room 40 °C at 50 %, 30 s: open, its evaporation (between its column's pure diffusion, ~26 µg/s, and a bare surface, several hundred); covered, what its headspace holds against $`1 - e^{-30/\tau}`$, τ what it can hold over the rate it started at (94.8 µg/s → 76 s) | 26–400 µg/s; 33 % | 94.9 µg/s; 29 % (2.07 / 7.23 mg) | —; −4 % | — | in between; 0.7–1.15 × |
-| <!--v:vap.stone-->The steam template's steel stone landing on the floor of its glass under water: its fastest rise off the floor at a 0.5 ms / 0.125 ms substep, against off the dry glass | under a tenth of the dry | 0.000 / 0.000 m/s (dry 0.438) | — | — | < 0.061 m/s |
+| <!--v:vap.stone-->The steam template's steel stone landing on the floor of its glass under water: its fastest rise off the floor at a 0.5 ms / 0.125 ms substep, against off the dry glass | under a tenth of the dry | 0.000 / 0.000 m/s (dry 0.610) | — | — | < 0.061 m/s |
 | A 20 mm steel block let go on the water of a glass: its bounce on the floor; how high the water it squeezes out climbs (glass 100 mm); in eight runs nudged by 10⁻⁷ m | little bounce; in the glass | 0.0 mm; 81 mm; in the eight runs 0–11 mm and 74–90 mm, four with no bounce | — | — | < 15 mm; < 100 mm |
 | <!--v:film.disc-->A squeeze film: a 40 mm steel disc settling flat onto a floor through water from 0.3 mm, 1 s at 0.5 / 0.1 ms: its gap against Stefan's law, 1/h² − 1/h₀² = 4Wt / (3πμR⁴); its tilt; the film's heat against the fall's energy | 27.79 µm at 1 s; 0; equal | 27.77 / 27.79 µm, at most 0.55 % / 0.37 % off after 20 ms; 0.00 µrad; 131.712 / 131.712 µJ | −0.03 µm | ≤ 0.55 % | ±1 %; 1 µrad; ±2 % |
 | <!--v:film.honey-->The same film round a 10 mm steel ball settling through honey (μ 10 Pa·s) from 0.5 mm: its gap against h₀·e^(−Wt / 6πμR²), 0.3 s | 38.38 µm | 38.17 µm, at most 0.6 % off | −0.22 µm | −0.6 % | ±1 % |
@@ -712,7 +712,7 @@ The same scenario, with the same sizes, masses, friction and step, run in other 
 | --- | --- | --- | --- | --- |
 | <!--v:cmp.incline-->Box sliding down 30°, μk 0.30: acceleration | 2.3563 m/s² | ≈0 % | +0.73 % | −0.28 % |
 | <!--v:cmp.stopping-->Box stopping from 1.5 m/s, μk 0.45: distance | 0.25484 m | −0.15 % | −0.23 % | −0.30 % |
-| <!--v:cmp.rebound-->Steel ball dropped from 0.5 m, e 0.92: rebound height | 0.4232 m | −0.15 % | +0.06 % (a tuned spring–damper; MuJoCo 4.1.0) | +4.5 % (1 ms; at 0.25 ms it does not bounce) |
+| <!--v:cmp.rebound-->Steel ball dropped from 0.5 m, e 0.92: rebound height | 0.4232 m | −0.10 % | +0.06 % (a tuned spring–damper; MuJoCo 4.1.0) | +4.5 % (1 ms; at 0.25 ms it does not bounce) |
 | <!--v:cmp.slide-roll-->Ball sliding at 2 m/s ends rolling (5/7·v0) | 1.3927 m/s | −0.44 % | −0.35 % | 0.00 % |
 | <!--v:cmp.cylinder-->Cylinder rolling down 10°: acceleration | 1.0970 m/s² | ≈0 % | −0.17 % | +0.12 % |
 | <!--v:cmp.pendulum-->Physical pendulum, 5°: period | 0.89769 s | ≈0 % | +0.01 % | +0.01 % |

@@ -12,9 +12,10 @@ namespace RobotTwin.CoreSim.Mechanics
     /// the piece whose hull overshoots it most is split by the plane that removes the most hull volume.
     /// Candidate planes are the axis planes through its vertex coordinates (walls and steps of CAD parts)
     /// and planes through its deepest notch (the inside of a bend or a bore). Splitting stops once every
-    /// piece's hull exceeds the piece by less than <c>tolerance</c> of the whole solid's volume.
+    /// piece's hull exceeds the piece by less than <c>tolerance</c> of the whole solid's volume. Its round holes are taken out first
+    /// and stay open (Mechanics/ConvexDecomposition.Holes.cs).
     /// </summary>
-    public static class ConvexDecomposition
+    public static partial class ConvexDecomposition
     {
         /// <summary>Hull volume allowed in excess of the solid, as a fraction of the solid's volume.</summary>
         public const double DefaultTolerance = 0.03;
@@ -77,9 +78,10 @@ namespace RobotTwin.CoreSim.Mechanics
             if (volume <= 0) return whole;
             double hull = HullVolume(poly.Vertices);
             double allowed = tolerance * volume;
-            if (hull - volume <= allowed) return whole;
-
             var pieces = new List<Piece> { new Piece { Mesh = poly, Volume = volume, HullVolume = hull } };
+            if (OpenHoles(mesh, pieces)) maxPieces += pieces.Count - 1;   // [carpisma-denetim] the holes first: a tolerance of the volume closes them
+            else if (hull - volume <= allowed) return whole;
+
             while (pieces.Count < maxPieces)
             {
                 Piece? worst = null;

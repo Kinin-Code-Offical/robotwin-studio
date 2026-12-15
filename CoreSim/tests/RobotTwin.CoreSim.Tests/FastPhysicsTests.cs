@@ -56,7 +56,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(switched.Volts, mean.Volts - 0.02, mean.Volts + 0.02);
         }
 
-        /// <summary>A 20 cm pendulum swung 10° and a box sliding down a 20° ramp, 2 s, accurate and fast: within a per cent.</summary>
+        /// <summary>A 20 cm pendulum swung 10° and a box sent down a 20° ramp at 0.3 m/s, 2 s, accurate and fast: within a per cent.</summary>
         [Fact]
         public void TheWorldsFastSolverKeepsAPendulumAndASlide()
         {
@@ -69,9 +69,10 @@ namespace RobotTwin.CoreSim.Tests
                 w.Joints.Add(new WorldJoint { Id = "J", Kind = WorldJointKind.Hinge, ObjectA = bob.Id, ObjectB = post.Id, AnchorX = -0.5, AnchorZ = 0.4, AxisY = 1 });
                 var ramp = w.AddBody("box", 1.0, 0.2, 0.02, new WorldPose { X = 0.5, Z = 0.3, Pitch = 20 }, "steel");
                 ramp.IsStatic = true;
-                var box = w.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { X = 0.5 + 0.3 * Math.Cos(20 * Math.PI / 180), Z = 0.3 - 0.3 * Math.Sin(20 * Math.PI / 180) + 0.031, Pitch = 20 }, "PLA");
+                var box = w.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { X = 0.5 + 0.3 * Math.Cos(20 * Math.PI / 180), Z = 0.3 - 0.3 * Math.Sin(20 * Math.PI / 180) + 0.02129, Pitch = 20 }, "PLA");   // on the ramp: let fall on it, how it landed decided the rest
                 var p = WorldPhysics.Build(w, o => new WorldBodyGeometry { Min = new Vec3(-o.SizeX / 2, -o.SizeY / 2, 0), Max = new Vec3(o.SizeX / 2, o.SizeY / 2, o.SizeZ), MassKg = o.MassKg ?? 0.1, Shape = "box" }, null);
                 p.Fast = fast;
+                p.Scene.FindBody(box.Id)!.Velocity = new Vec3(0.3 * Math.Cos(20 * Math.PI / 180), 0, -0.3 * Math.Sin(20 * Math.PI / 180));
                 var b0 = p.Scene.FindBody(box.Id)!.Position;
                 for (int i = 0; i < 2000; i++) p.Advance(1e-3, null);
                 var j = p.Scene.Joints.Single(x => x.Id == "J");

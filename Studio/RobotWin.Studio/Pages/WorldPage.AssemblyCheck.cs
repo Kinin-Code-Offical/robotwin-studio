@@ -12,7 +12,7 @@ namespace RobotWin.Studio.Pages
     /// [assembly-check] One assembly report in the Problems panel (the roadmap's "tek montaj doğrulama raporu"): the checks
     /// the Montaj and the World already have, run together with **Denetle**: parts that overlap (SolidWorks' interference
     /// detection, joined parts left out), holes of two parts that run into each other off-axis (the bolt that would not
-    /// go through), cables too short or too tight for where their plugs are, and each board against the box its PCB is
+    /// go through), holes the collision shape closes, parts fixed to each other across the air, cables too short or too tight for where their plugs are, and each board against the box its PCB is
     /// built into (the board and its parts to the walls, the floor and the lid). A row selects the part or the cable; an edit
     /// makes the result out of date until it is checked again.
     /// </summary>
@@ -36,7 +36,7 @@ namespace RobotWin.Studio.Pages
             var r = new AreaReport { Check = RunAssemblyCheck };
             if (!ReferenceEquals(_checkedWorld, world))
             {
-                r.NotChecked = "Montaj denetimi bu dünya için çalışmadı: çakışma, delik hizası, kablo boyları ve kart kutusu";
+                r.NotChecked = "Montaj denetimi bu dünya için çalışmadı: çakışma, delikler, boşluklar, kablo boyları ve kart kutusu";
                 return r;
             }
 
@@ -146,6 +146,20 @@ namespace RobotWin.Studio.Pages
             {
                 string a = h.A, msg = string.Format(CultureInfo.CurrentCulture, "{0} ile {1} delikleri {2:0.##} mm kayık (Ø{3:0.#} / Ø{4:0.#} mm): cıvata geçmez", NameOf(h.A), NameOf(h.B), h.DeviationMm, h.DiameterAMm, h.DiameterBMm);
                 found.Add(new Problem(area, ProblemLevel.Warning, "Delik hizası", msg, () => Scene.Select(a)));
+            }
+
+            // [carpisma-denetim] a hole the collision shape closes: the pin that fits the model stops at it when the world runs
+            foreach (var o in world.Objects)
+            {
+                string id = o.Id;
+                foreach (var d in AuditOf(o)?.Holes.Where(h => h.Blocked).Select(h => Math.Round(h.Diameter * 1000, 1)).Distinct() ?? Enumerable.Empty<double>())
+                    found.Add(new Problem(area, ProblemLevel.Warning, "Kapalı delik", string.Format(CultureInfo.CurrentCulture, "{0}: Ø{1:0.#} mm delik çarpışmada kapalı", NameOf(id), d), () => Scene.Select(id)));
+            }
+
+            foreach (var g in WorldPhysics.Build(world, Scene.GeometryOf, null).FixedGaps())
+            {
+                string a = g.A, msg = string.Format(CultureInfo.CurrentCulture, "{0} ile {1} birbirine sabit ama aralarında {2:0.#} mm boşluk var", NameOf(g.A), NameOf(g.B), g.Gap * 1000);
+                found.Add(new Problem(area, ProblemLevel.Warning, "Arada boşluk", msg, () => Scene.Select(a)));
             }
 
             foreach (var c in world.Cables)

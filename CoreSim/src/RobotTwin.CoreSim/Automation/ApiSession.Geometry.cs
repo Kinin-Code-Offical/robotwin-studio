@@ -54,24 +54,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 var (w, oa, ba) = Solids(p, "a");
                 var (_, ob, bb) = Solids(p, "b");
-                double best = double.PositiveInfinity;
-                Vec3 pa = Vec3.Zero, pb = Vec3.Zero;
-                foreach (var x in ba)
-                    foreach (var y in bb)
-                    {
-                        var (xs, xr) = Support(x);
-                        var (ys, yr) = Support(y);
-                        if (xs.Count == 0 || ys.Count == 0) continue;
-                        var gap = ConvexDistance.Between(xs, ys);
-                        double dist = gap.Overlapping ? 0 : Math.Max(0, gap.Distance - xr - yr);
-                        if (dist >= best) continue;
-                        best = dist;
-                        var dir = gap.OnB - gap.OnA;
-                        var n = dir.Length > 1e-12 ? dir * (1 / dir.Length) : Vec3.UnitZ;
-                        pa = gap.OnA + n * xr;
-                        pb = gap.OnB - n * yr;
-                    }
-
+                var (best, pa, pb) = WorldPhysics.GapBetween(ba, bb);   // piece by piece: what stands in a tray is not in its filled hull
                 if (double.IsPositiveInfinity(best)) throw new ApiException(ApiException.Unsupported, "No solids to measure between '" + oa.Name + "' and '" + ob.Name + "'", "unsupported", null);
                 return new JsonObject { ["a"] = oa.Id, ["b"] = ob.Id, ["distance_m"] = J.N(best), ["point_a"] = J.V(pa), ["point_b"] = J.V(pb), ["touching"] = best <= 1e-4 };
             });
@@ -119,6 +102,66 @@ namespace RobotTwin.CoreSim.Automation
                     ["a"] = kv.Key.Item1, ["b"] = kv.Key.Item2, ["depth_m"] = J.N(kv.Value.Depth), ["point"] = J.V(kv.Value.At),
                 }).ToArray());
             });
+            Add("geometry.collision", "{object?} → [{object, name, shape: pieces|hull|box|cylinder|sphere|own, pieces, model_volume_m3?, shape_volume_m3?, ratio?, beyond_m?, beyond_at?, left_out_m?, holes?[{diameter_m, depth_m, clear_m, point, axis, blocked}]}] — what the physics collides for a part beside its model: both volumes, how far the shape stands out of the model and where, how far the model stands out of the shape, and what is left of each round hole (clear_m: the thickest pin that still goes in). own: the part's shape is its model", p =>
+            {
+                var w = WorldOnly("geometry.collision");
+                string? only = J.Str(p, "object") is { } key ? ObjectId(key) : null;
+                var rows = new JsonArray();
+                foreach (var o in w.World.Objects)
+                {
+                    if (only != null && o.Id != only || only == null && (o.Kind == WorldObjectKind.Empty || (w.Physics?.BodiesOf(o.Id).Count ?? 0) == 0)) continue;
+                    var row = new JsonObject { ["object"] = o.Id, ["name"] = o.Name };
+                    rows.Add(row);
+                    if (w.Physics?.AuditShape(o, w.Geometry) is not { } f)
+                    {
+                        row["shape"] = "own";
+                        continue;
+                    }
+
+                    row["shape"] = f.Shape;
+                    row["pieces"] = f.Pieces;
+                    row["model_volume_m3"] = J.N(f.ModelVolume);
+                    row["shape_volume_m3"] = J.N(f.ShapeVolume);
+                    row["ratio"] = J.N(f.Ratio);
+                    row["beyond_m"] = J.N(f.ShapeBeyond);
+                    row["beyond_at"] = J.V(f.ShapeBeyondAt);
+                    row["left_out_m"] = J.N(f.ModelBeyond);
+                    row["holes"] = new JsonArray(f.Holes.Select(h => (JsonNode)HoleJson(h)).ToArray());
+                }
+
+                return rows;
+            });
+            Add("world.check", "{min_m=0.001, holes=true} → {ok, overlaps[{a, b, depth_m, joined}], gaps[{a, b, gap_m, point_a, point_b}], holes[{object, diameter_m, depth_m, clear_m, point, axis, blocked}], cables[{cable, object?, kind, message}]} — what could not be built as it stands, before it runs: parts inside each other (joined: parts fixed to each other, which do not collide and so never show it), parts fixed to each other across the air, holes the collision shape closes to a pin that fits the model's, cables through a solid", p =>
+            {
+                var w = WorldOnly("world.check");
+                var ph = w.Physics ?? throw new ApiException(ApiException.Unsupported, "This world has no physics", "unsupported", null);
+                double min = J.Num(p, "min_m", 0, 1) ?? 0.001;
+                JsonObject Pair(string a, string b, double depth, bool joined) => new JsonObject { ["a"] = a, ["b"] = b, ["depth_m"] = J.N(depth), ["joined"] = joined };
+                var overlaps = ph.FindInterpenetrations(min).Select(o => Pair(o.A, o.B, o.Depth, false)).Concat(ph.JoinedOverlaps(min).Select(i => Pair(i.A, i.B, i.Amount, true))).ToList();
+                var gaps = ph.FixedGaps(min);
+                var holes = new JsonArray();
+                if (J.Bool(p, "holes", true))
+                    foreach (var o in w.World.Objects)
+                        foreach (var h in ph.AuditShape(o, w.Geometry)?.Holes.Where(h => h.Blocked) ?? Enumerable.Empty<ShapeHole>())
+                        {
+                            var row = HoleJson(h);
+                            row["object"] = o.Id;
+                            holes.Add(row);
+                        }
+
+                var cables = ph.CableCrossings();
+                return new JsonObject
+                {
+                    ["ok"] = overlaps.Count + gaps.Count + holes.Count + cables.Count == 0,
+                    ["overlaps"] = new JsonArray(overlaps.Select(o => (JsonNode)o).ToArray()),
+                    ["gaps"] = new JsonArray(gaps.Select(g => (JsonNode)new JsonObject { ["a"] = g.A, ["b"] = g.B, ["gap_m"] = J.N(g.Gap), ["point_a"] = J.V(g.PointA), ["point_b"] = J.V(g.PointB) }).ToArray()),
+                    ["holes"] = holes,
+                    ["cables"] = new JsonArray(cables.Select(c => (JsonNode)new JsonObject
+                    {
+                        ["cable"] = c.A, ["object"] = c.B.Length > 0 ? c.B : null, ["kind"] = c.Kind == "yol yok" ? "no_way" : "through", ["message"] = c.Message,
+                    }).ToArray()),
+                };
+            });
             Add("world.graph", "{contacts=true} → {nodes[{id, name, kind}], edges[{a, b, kind: joint|cable|contact|rope|heat|magnet|liquid|gas|induction|light, id?, detail?, measure?, unit?, operator?}]} — who acts on whom now: what is joined, wired, touching, roped, heat-linked, magnetically pulled, pressed by a liquid or a vessel's gas, coupled through a field and lit, \"world\" for the floor and the room", p =>
             {
                 var w = WorldOnly("world.graph");
@@ -157,6 +200,11 @@ namespace RobotTwin.CoreSim.Automation
             });
         }
 
+        private static JsonObject HoleJson(ShapeHole h) => new JsonObject
+        {
+            ["diameter_m"] = J.N(h.Diameter), ["depth_m"] = J.N(h.Depth), ["clear_m"] = J.N(h.Clear), ["point"] = J.V(h.Point), ["axis"] = J.V(h.Axis), ["blocked"] = h.Blocked,
+        };
+
         private static double Comp(Vec3 v, int i) => i == 0 ? v.X : i == 1 ? v.Y : v.Z;
 
         private static Aabb Union(Aabb a, Aabb b) =>
@@ -170,42 +218,6 @@ namespace RobotTwin.CoreSim.Automation
                 foreach (var s in pieces) box = Union(box, s.WorldBounds(b.Position, b.Orientation));
             else if (b.Shape != null) box = b.Shape.WorldBounds(b.Position, b.Orientation);
             return box;
-        }
-
-        /// <summary>A body's solid as points in the world and a radius round them (a sphere: its centre and radius; a cylinder: its rims).</summary>
-        private static (List<Vec3> Points, double Radius) Support(SceneBody b)
-        {
-            var pts = new List<Vec3>();
-            double radius = 0;
-            void Of(CollisionShape s)
-            {
-                switch (s.Kind)
-                {
-                    case ShapeKind.Sphere:
-                        pts.Add(b.Position + b.Orientation.Rotate(s.LocalCentre));
-                        radius = Math.Max(radius, s.Radius);
-                        break;
-                    case ShapeKind.Cylinder:
-                        for (int k = 0; k < 24; k++)
-                        {
-                            double t = 2 * Math.PI * k / 24;
-                            foreach (double z in new[] { -s.HalfHeight, s.HalfHeight })
-                                pts.Add(b.Position + b.Orientation.Rotate(s.LocalCentre + new Vec3(s.Radius * Math.Cos(t), s.Radius * Math.Sin(t), z)));
-                        }
-
-                        break;
-                    default:
-                        foreach (var v in s.Vertices) pts.Add(b.Position + b.Orientation.Rotate(v));
-                        if (s.Mesh != null && s.Vertices.Count == 0)
-                            foreach (var v in s.Mesh.Vertices) pts.Add(b.Position + b.Orientation.Rotate(v));
-                        break;
-                }
-            }
-
-            if (b.Pieces is { Length: > 0 } pieces)
-                foreach (var s in pieces) Of(s);
-            else if (b.Shape != null) Of(b.Shape);
-            return (pts, radius);
         }
 
         /// <summary>An object by its id or name, its world and its solids now.</summary>

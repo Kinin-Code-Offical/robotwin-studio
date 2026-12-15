@@ -245,6 +245,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 mean += s / n;
             }
 
+            if (relax && _contacts[Idx(0)].Ahead) return false;   // [degmeden-sekme] (its points one by one: none of them does anything)
             var cache = CachedPatch(Idx(0), n);
             for (int q = 1; q < n && cache != null; q++)
                 if (Idx(q) != Idx(0) + q) cache = null;   // an island lists the patch's points as the scene does, or no cache
@@ -394,7 +395,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int q = 0; q < n; q++)
             {
                 ref var c = ref _contacts[t + q];
-                if (c.E <= 0 || c.VnMet > -RestitutionThreshold || c.MaxPn == 0) return false;
+                if (c.E <= 0 || c.VnMet > -RestitutionThreshold || c.MaxPn == 0 || c.Ahead) return false;
                 w.Rhs[q] = -(RelativeVelocity(c).Dot(c.N) + c.E * c.VnMet);
                 w.Ms[q] = 1;
                 w.Isc[q] = 0;

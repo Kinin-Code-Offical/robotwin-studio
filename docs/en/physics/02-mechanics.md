@@ -33,7 +33,7 @@ Measured:
 
 - A body falling freely for 0.5 s is off by 1.23 mm at 3 mm/s and by 0.13 mm at 0.3 mm/s (53 µs), where 1.5 and 0.15 mm are allowed.
 - A free box without gravity takes 135 substeps a second at 10 ms steps instead of 2000, and ends exactly where it should.
-- A steel ball dropped from 0.5 m bounces the same 421.8 mm as at the fixed step; after the impact its substep falls to 20 µs, then returns to 0.5 ms.
+- A steel ball dropped from 0.5 m bounces the same 423.1 mm as at the fixed step; after the impact its substep falls to 20 µs, then returns to 0.5 ms.
 - A 30° pendulum's period is within 0.01 % of theory.
 - The pendulum and servo arm templates end 2 s within 0.16 and 0.05 mm of where the fixed step leaves them. At the default tolerance they take 7619 and 6656 substeps instead of 4000: the error their jointed bodies gather at 0.5 ms is above 3 mm/s.
 
@@ -49,7 +49,7 @@ $`C`$ is the constraint error (penetration depth, joint drift), $`\beta`$ the so
 
 | Constraint | What it does |
 | --- | --- |
-| Contact (normal) | Prevents penetration: acts like a stiff, heavily damped spring from the first micrometre (no dead band), so the pressed side of a tilted interface pushes back. A corner's depth is measured against the face of the other body that it faces. Restitution from the material pair |
+| Contact (normal) | Prevents penetration: acts like a stiff, heavily damped spring from the first micrometre (no dead band), so the pressed side of a tilted interface pushes back. A corner's depth is measured against the face of the other body that it faces. Two surfaces coming together may close exactly the gap between them by the substep's end; two bodies with nothing else about them bounce where they meet, so a falling ball turns back on the floor and not above it. In a crowd the speed of approach is held beforehand to the gap of the next substep, so that bodies do not run into each other. Restitution from the material pair |
 | Friction | Coulomb cone: $`\lvert \lambda_t \rvert \le \mu\,\lambda_n`$, separate static and kinetic $`\mu`$. A contact slipping slower than 5 mm/s at the start of the step sticks ($`\mu_s`$); the velocity the step's own forces add (gravity along a slope, a push) does not change that, static friction cancels it |
 | Rolling resistance | Tyres, balls: $`\tau \le c_{rr}\,r\,\lambda_n`$ |
 | Fixed joint | Two bodies as one (screws, glue) |
@@ -251,6 +251,8 @@ The split is greedy: the piece with the largest $`E`$ is cut by a plane into two
 | Curved inside (bore, bend) | Axis planes at vertex coordinates and planes through the deepest notch | Largest drop of $`\sum V_{\text{hull}}`$ |
 
 It stops when every piece has $`E \le 0.03\,V_{\text{total}}`$ or at 24 pieces. Example: a 90 × 60 × 30 mm tray with 2.5 mm walls splits into exactly 5 pieces (floor and four walls), a Ø40/Ø30 mm tube, an extruded ring, exactly into 32 prisms (below). A part's `collision.tolerance` (the hull excess allowed, as a percentage of the solid's volume) and `collision.pieces` (the most pieces) change these limits for it.
+
+**Round holes.** A hole is a small part of its solid's volume, and the volume tolerance would close it: a 60 × 40 × 30 mm block bored Ø10 down and Ø6 across came out as two solid pieces. So the holes are taken out first: the square column of material round each is cut out and replaced by eight convex pieces whose inner faces touch the hole's circle. The hole stays open at its full diameter, with at most 8 % of its radius to spare between two faces. The 24 widest holes of a part are kept open. A hole without whole material round it (too near an edge, or crossed by another) cannot be taken out so; whether it closed is told by `world.check` and the assembly check.
 
 **Extruded outlines.** A solid made by extruding an outline straight (a gear, a sprocket, a cam, a bracket cut from a plate: every face along one axis or across it, its corners on two planes) is not cut with planes but split exactly: its top face's triangles are merged two by two while their union stays convex (Hertel–Mehlhorn), and each convex polygon becomes a prism between the two planes. Nothing of the hollow is filled: an involute gear's tooth spaces stay open (at 12, 20 and 60 teeth the pieces' hulls are 100.000 % of the solid; two pieces a tooth). Cut greedily to a volume allowance and 24 pieces, the spaces closed and the teeth met as discs and jammed. A piece's hull keeps all its corners (up to 128), so involute flanks stay as drawn. Two self-drawn gears (20 and 30 teeth), with no gear relation between them, turn by contact alone at −20/30: measured −0.6678, overlap at most 0.011 mm (`EvolventGearTests`).
 

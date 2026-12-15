@@ -33,7 +33,7 @@ Dokunan, yere ya da sabit bir cisme yakın, ya da eklem, kaynak, tel veya kuplaj
 
 - Serbest düşen cisim 0,5 s'de 3 mm/s toleransta 1,23 mm, 0,3 mm/s'de (53 µs) 0,13 mm hata yapar (izin verilen 1,5 ve 0,15 mm).
 - Yerçekimsiz, serbest bir kutu 10 ms'lik adımlarla bir saniyede 2000 yerine 135 alt adım alır ve tam yerinde biter.
-- 0,5 m'den düşen çelik bilye sabit adımdakiyle aynı 421,8 mm sıçrar; çarpmadan sonra alt adımı 20 µs'ye iner, sonra 0,5 ms'ye döner.
+- 0,5 m'den düşen çelik bilye sabit adımdakiyle aynı 423,1 mm sıçrar; çarpmadan sonra alt adımı 20 µs'ye iner, sonra 0,5 ms'ye döner.
 - 30°'lik sarkacın periyodu kuramın %0,01 içindedir.
 - Sarkaç ve servo kol şablonları 2 s sonunda sabit adımın bıraktığı yerin 0,16 ve 0,05 mm içinde biter. Varsayılan toleransta 4000 yerine 7619 ve 6656 alt adım alırlar: eklemli cisimlerin 0,5 ms'de topladığı hata 3 mm/s'nin üstündedir.
 
@@ -49,7 +49,7 @@ $`C`$ kısıtın ihlali (iç içe geçme derinliği, eklem kayması), $`\beta`$ 
 
 | Kısıt | Ne sağlar |
 | --- | --- |
-| Temas (normal) | İç içe geçmeyi önler: ilk mikrometreden geri iten sert ve çok sönümlü bir yay gibidir (ölü bant yok), böylece eğik bir arayüzün basılan tarafı geri iter. Bir köşenin derinliği öteki cismin o köşeye bakan yüzüne göre ölçülür. Sekme katsayısı malzeme çiftinden |
+| Temas (normal) | İç içe geçmeyi önler: ilk mikrometreden geri iten sert ve çok sönümlü bir yay gibidir (ölü bant yok), böylece eğik bir arayüzün basılan tarafı geri iter. Bir köşenin derinliği öteki cismin o köşeye bakan yüzüne göre ölçülür. Yaklaşan iki yüzey alt adımın sonuna kadar tam aradaki boşluk kadar yaklaşabilir; çevresinde başka cisim yokken birbirine gelen iki cisim değdiği yerde seker, düşen bilye zeminin üstünde değil zeminde döner. Kalabalıkta yaklaşma hızı bir sonraki alt adımın boşluğuna göre önceden sınırlanır, cisimler birbirinin içine girmesin diye. Sekme katsayısı malzeme çiftinden |
 | Sürtünme | Coulomb konisi: $`\lvert \lambda_t \rvert \le \mu\,\lambda_n`$, statik ve kinetik $`\mu`$ ayrı. Temas adımın başında 5 mm/s'den yavaş kayıyorsa yapışıktır ($`\mu_s`$); adımın kendi kuvvetlerinin eklediği hız (eğimde yerçekimi, bir itme) bu kararı değiştirmez, onu statik sürtünme karşılar |
 | Yuvarlanma direnci | Lastik, bilye: $`\tau \le c_{rr}\,r\,\lambda_n`$ |
 | Sabit eklem | İki gövde tek parça (vida, yapıştırıcı) |
@@ -251,6 +251,8 @@ Ayırma açgözlüdür: $`E`$ değeri en büyük olan parça bir düzlemle iki k
 | Eğri iç yüz (delik, büküm) | Köşe koordinatlarındaki eksen düzlemleri ve en derin girintiden geçen düzlemler | $`\sum V_{\text{zarf}}`$ en çok azalan |
 
 Her parçada $`E \le 0{,}03\,V_{\text{toplam}}`$ olunca ya da 24 parçaya ulaşınca durulur. Örnek: 2,5 mm duvarlı 90 × 60 × 30 mm tepsi tam olarak zemin ve dört duvar olmak üzere 5 parçaya, Ø40/Ø30 mm boru uzatılmış bir halka olduğundan tam olarak 32 prizmaya ayrılır (aşağıda). Bir parçanın `collision.tolerance` (izin verilen zarf fazlası, gövdenin hacminin yüzdesi) ve `collision.pieces` (en çok parça) değerleri bu sınırları kendisi için değiştirir.
+
+**Yuvarlak delikler.** Bir delik gövdenin hacminin küçük bir kısmıdır, hacim payı onu kapatırdı: Ø10 aşağı ve Ø6 enine delikli 60 × 40 × 30 mm blok iki dolu parça çıkıyordu. Bu yüzden delikler önce ayrılır: her deliğin çevresindeki kare kesitli sütun kesilip alınır ve iç yüzleri deliğin çemberine değen sekiz dışbükey parçayla değiştirilir. Delik tam çapında açık kalır, iki yüzün arasında yarıçapın en çok %8'i kadar boşluk olur. Bir parçada en geniş 24 delik açık tutulur. Çevresinde bütün malzeme olmayan delik (kenara çok yakın ya da başka bir delikle kesişen) bu yolla alınamaz; kapanıp kapanmadığını `world.check` ve montaj denetimi söyler.
 
 **Uzatılmış dış hatlar.** Bir dış hattın düz uzatılmasıyla oluşan katı (dişli, dişli kasnak, kam, plakadan kesilmiş braket; her yüzü bir eksen boyunca ya da ona dik, köşeleri iki düzlemde) düzlemle kesilmez, tam olarak ayrılır: üst yüzünün üçgenleri, birleşimleri dışbükey kaldıkça ikişer ikişer birleştirilir (Hertel–Mehlhorn), her dışbükey çokgen iki düzlem arasında bir prizma olur. Boşluğun hiçbir yeri doldurulmaz: evolvent dişlinin diş boşlukları açık kalır (12, 20 ve 60 dişte parçaların zarfları gövdenin %100,000'ü; diş başına iki parça). Hacim payıyla ve 24 parçayla açgözlü kesildiğinde boşluklar kapanıyor, dişler disk gibi buluşuyor ve sıkışıyordu. Bir parçanın zarfı bütün köşelerini taşır (128'e kadar), böylece evolvent yanaklar çizildiği gibi kalır. Kendi çizilen iki dişli (20 ve 30 diş), aralarında dişli bağıntısı olmadan yalnız temasla −20/30 oranında döner: ölçülen −0,6678, girme en çok 0,011 mm (`EvolventGearTests`).
 

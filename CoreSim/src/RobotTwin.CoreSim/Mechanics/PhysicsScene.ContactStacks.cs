@@ -64,6 +64,12 @@ namespace RobotTwin.CoreSim.Mechanics
             /// <summary>The points whose friction is at its cone's edge in the system being solved.</summary>
             public readonly bool[] Slides = new bool[MaxStack];
 
+            /// <summary>[acik-temas] The points apart.</summary>
+            public readonly bool[] Open = new bool[MaxStack];
+
+            /// <summary>How fast each point apart has to close to meet in this substep (m/s).</summary>
+            public readonly double[] Closing = new double[MaxStack];
+
             /// <summary>How often a point let go has been taken back in the system being solved.</summary>
             public readonly int[] Back = new int[MaxStack];
 
@@ -450,7 +456,8 @@ namespace RobotTwin.CoreSim.Mechanics
                         sep += dx.Dot(c.N);
                     }
 
-                    if (sep > StackTouch) target = sep * invH;
+                    st.Open[q] = sep > StackTouch;
+                    if (st.Open[q]) st.Closing[q] = target = sep * invH;
                     else if (useBias && sep < -LinearSlop) target = Math.Max(biasRate * (sep + LinearSlop), -MaxPushout);
                     w.Acc[r] = c.Pn;
                 }
@@ -658,6 +665,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
                 }
 
+                if (worst < 0) worst = Apart(st, w, rows);
                 if (worst < 0)
                 {
                     int back = TakeBack(st, w, rows);
@@ -673,6 +681,28 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// [acik-temas] The point that bears though it stays apart, the furthest from closing; −1 when there is none. A pin between two
+        /// walls it did not touch was pressed by both alike, which no row gainsaid (one asked it one way, the other the other), and
+        /// their friction held it up in the middle of the hole.
+        /// </summary>
+        private static int Apart(ContactStack st, PatchWork w, int rows)
+        {
+            int n = st.N, s = w.S, worst = -1;
+            double most = 0;
+            for (int q = 0; q < n; q++)
+            {
+                if (!w.On[q] || !st.Open[q] || !(w.Next[q] > 0)) continue;
+                double open = -w.Rhs[q];   // how fast it would still have to close
+                for (int j = 0; j < rows; j++) open += w.Full[q * s + j] * (w.Next[j] - w.Acc[j]);
+                if (open <= Math.Max(0.5 * st.Closing[q], most)) continue;
+                most = open;
+                worst = q;
+            }
+
+            return worst;
         }
 
         /// <summary>

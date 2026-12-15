@@ -507,6 +507,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public int Film;   // [f-sikisma-filmi] its patch's squeeze film, from 1 (on the patch's first contact)
             public double Mu, E, Crr, RollR, Stiff, Vn0;
             public double SpinK;   // [hertz-leke] its patch: SpinK·∛Pn
+            public bool Ahead;     // [degmeden-sekme] its bodies have not met in this substep
             public double VnMet;   // [acisal-momentum] the approach its bounce is of: at the point it has after the positions
             public double Wet;   // [f-islak-surtunme] its friction's wet share of the dry
             public Vec3 Dv0, Dw0;   // [contact-heat] the contact point's relative velocity and spin as the solve starts
@@ -1242,6 +1243,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             TurnJointArms();   // [solver] the relaxation solves where the anchors are now
             MeetContactArms();   // [acisal-momentum] and each contact between moving bodies at one point
+            NoteContactsAhead();
             RefactorJointChains();   // [d2-1] with the arms turned
             RefactorFlexBlocks();
             if (_islandCount < 2) RelaxIsland(-1);
@@ -1817,8 +1819,8 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int i = 0; i < nva; i++)
             {
                 var v = nw.Va[i];
-                double s = Gap(v, -n, nw.Nb, nw.Ob, npb, sb.FloorPlane, n.Dot(v) - supB);
-                if (s >= margin || !WithinSides(v, n, nw.Nb, nw.Ob, npb, sb.FloorPlane, lateral)) continue;
+                double s = Gap(v, -n, nw.Nb, nw.Ob, npb, sb.FloorPlane, n.Dot(v) - supB, out bool over);
+                if (!over || s >= margin || !WithinSides(v, n, nw.Nb, nw.Ob, npb, sb.FloorPlane, lateral)) continue;
                 AddContact(a, b, v, n, s, i, props, 0, h);
             }
 
@@ -1826,8 +1828,8 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int i = 0; i < nvb; i++)
             {
                 var u = nw.Vb[i];
-                double s = Gap(u, n, nw.Na, nw.Oa, npa, sa.FloorPlane, supA - n.Dot(u));
-                if (s >= margin || !WithinSides(u, n, nw.Na, nw.Oa, npa, sa.FloorPlane, lateral)) continue;
+                double s = Gap(u, n, nw.Na, nw.Oa, npa, sa.FloorPlane, supA - n.Dot(u), out bool over);
+                if (!over || s >= margin || !WithinSides(u, n, nw.Na, nw.Oa, npa, sa.FloorPlane, lateral)) continue;
                 bool duplicate = false;
                 for (int c = first; c < fromA; c++)
                 {
@@ -2074,19 +2076,24 @@ namespace RobotTwin.CoreSim.Mechanics
         /// corner, which on a tilted interface lies up to a face width × the tilt from the face actually above the point:
         /// that phantom penetration propped a leaning block up at its high side (and, pushed out, tipped it further), so a
         /// twenty-block stack swayed for good. A body without face planes keeps <paramref name="fallback"/>.
+        /// [bos-isin] The ray has to come out of the body after it went in (<paramref name="over"/>): one that passes beside it crosses the
+        /// facing planes too, but leaves it first. The corner of a floor 26 cm from a wedge hovering 0.6 mm above it was told to be 13 mm
+        /// inside the wedge, between two of its slanted faces drawn on, and turned it round.
         /// </summary>
-        private static double Gap(Vec3 p, Vec3 dir, Vec3[] normals, double[] offsets, int count, bool[] floor, double fallback)
+        private static double Gap(Vec3 p, Vec3 dir, Vec3[] normals, double[] offsets, int count, bool[] floor, double fallback, out bool over)
         {
-            double gap = double.NegativeInfinity;
+            double gap = double.NegativeInfinity, leaves = double.PositiveInfinity;
             for (int f = 0; f < count; f++)
             {
                 if (floor.Length > f && floor[f]) continue;
                 double c = -normals[f].Dot(dir);   // the plane faces the corner when the ray runs into it
-                if (c < 0.05) continue;
+                if (Math.Abs(c) < 0.05) continue;
                 double t = (normals[f].Dot(p) - offsets[f]) / c;
-                if (t > gap) gap = t;
+                if (c < 0) leaves = Math.Min(leaves, t);
+                else if (t > gap) gap = t;
             }
 
+            over = gap <= leaves + 1e-3;   // (a corner on an edge may be a little off it, as WithinSides lets it)
             return double.IsNegativeInfinity(gap) ? fallback : gap;
         }
 
@@ -2118,6 +2125,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 // Direction from the cylinder into the other solid.
                 Vec3 dirW;
+                double deep = 0;
                 if (sk.Planes.Length > 0 && sk.Kind != ShapeKind.Mesh)
                 {
                     // Separating-axis test over the other solid's faces.
@@ -2138,6 +2146,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
                     if (best >= margin) return;
                     dirW = -bn;
+                    deep = best;
                 }
                 else if (sk.Kind == ShapeKind.Mesh)
                 {
@@ -2157,6 +2166,15 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     var p = xi + qi.Rotate(nw.Candidates[c]);
                     if (!Facing(si, xi, qi, sk, xk, qk, p, centre, margin, out double d, out var n)) continue;
+                    // [kenar-yani] apart, what it meets lies the way its own surface looks there: straight out from its side, out or past
+                    // its end at a rim. The middle of a pin's side coming down to a hole's rim 0.1 mm beside it was held up by the
+                    // corner under it, which that point is not the nearest to (the corner's own contact, below, is).
+                    if (d > 0 && sk.Planes.Length > 0)
+                    {
+                        double up = -qi.InverseRotate(n).Z, z = nw.Candidates[c].Z;
+                        if (z == 0 ? Math.Abs(up) > 0.2 : up * Math.Sign(z) < -0.2) continue;
+                    }
+
                     if (support && c < CollisionShape.TreadPoints)
                     {
                         tread.Add(p, flip ? -n : n, d, featureBase + c, props);   // [phys] the tread shares one patch
@@ -2169,6 +2187,9 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 if (flip) AddTread(k, i, ref tread, si.Radius, si.HalfHeight, featureBase, h);
                 else AddTread(i, k, ref tread, si.Radius, si.HalfHeight, featureBase, h);
+                // [kenar-govde] (its side against an edge is no end in a face: a cylinder lying against a step's corner was told to have its
+                // end 6 mm in the face round that corner, and thrown out of it)
+                if (deep < -2e-4 && OnEdges(si, bi, sk, bk, deep)) return;
                 RimCrossings(i, k, si, xi, qi, sk, xk, qk, dirW, margin, props, h, flip, featureBase);   // [tepe-kenar] Mechanics/PhysicsScene.RimClip.cs
                 return;
             }
@@ -2341,6 +2362,7 @@ namespace RobotTwin.CoreSim.Mechanics
             c.TreadCount = 0;
             c.MaxPn = 0;
             c.Film = 0;   // [f-sikisma-filmi]
+            c.Ahead = false;
             c.Key = key;
             if (_warm.TryGetValue(c.Key, out var ws))
             {
@@ -2546,6 +2568,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private void SolvePointNormal(ref Contact c, bool useBias, double biasRate, double massScale, double impulseScale, double invH, bool relax)
         {
             {
+                if (relax && c.Ahead) return;
                 // Separation, updated by the position step for the relax pass.
                 double s = c.Sep;
                 if (relax)
@@ -2648,6 +2671,73 @@ namespace RobotTwin.CoreSim.Mechanics
             }
         }
 
+        private int[] _meets = Array.Empty<int>();
+
+        /// <summary>
+        /// [degmeden-sekme] The pairs that come together fast enough to bounce and have not met in this substep. The relaxation holds a
+        /// contact to the speed that closes it within the next substep, and one so held bounced there and then: a ball dropped from
+        /// 37 cm turned back 1.15 mm above the floor, and a pin was thrown back by the rim of the hole it was passing into, 0.1 mm
+        /// beside it. Two bodies with nothing else about them are left to come on and meet. In a crowd the relaxation still holds them
+        /// apart: left out there, fifty random pens gained up to 1.2 % of their energy and lay 1.2 mm in each other.
+        /// </summary>
+        private void NoteContactsAhead()
+        {
+            bool any = false;
+            for (int i = 0; i < _contactCount && !any; i++)
+            {
+                ref var c = ref _contacts[i];
+                any = c.Pn == 0 && c.E > 0 && c.VnMet < -RestitutionThreshold && c.Sep > 0;
+            }
+
+            if (!any) return;
+            // each body's one other body (−1: none; −2: the ground; −3: several, or joints), what cannot move meeting any number of them
+            int count = Bodies.Count;
+            if (_meets.Length < count) _meets = new int[2 * count];
+            Array.Fill(_meets, -1, 0, count);
+            void Meet(int a, int b)
+            {
+                if (a < 0 || _state[a].InvMass == 0) return;
+                int with = b < 0 ? -2 : b;
+                _meets[a] = _meets[a] == -1 || _meets[a] == with ? with : -3;
+            }
+
+            for (int i = 0; i < _contactCount; i++)
+            {
+                Meet(_contacts[i].SA, _contacts[i].SB);
+                Meet(_contacts[i].SB, _contacts[i].SA);
+            }
+
+            foreach (var j in Joints)
+            {
+                if (j.ParentSlot >= 0) _meets[j.ParentSlot] = -3;
+                if (j.ChildSlot >= 0) _meets[j.ChildSlot] = -3;
+            }
+
+            // (two magnets: what they come on by is mostly what the last substep pushed)
+            foreach (var p in _pairPushes)
+                if (Bodies.IndexOf(p.Body) is var at && at >= 0) _meets[at] = -3;
+
+            for (int from = 0, to; from < _contactCount; from = to)
+            {
+                ref var first = ref _contacts[from];
+                // (one ten times the other's mass or more hardly moves from meeting it, whatever else is about it)
+                double ma = _state[first.SA].InvMass, mb = first.SB < 0 ? 0 : _state[first.SB].InvMass;
+                bool ahead = (10 * ma <= mb || _meets[first.SA] != -3) && (10 * mb <= ma || _meets[first.SB] != -3);
+                for (to = from; to < _contactCount && _contacts[to].SA == first.SA && _contacts[to].SB == first.SB; to++)
+                {
+                    ref var c = ref _contacts[to];
+                    if (!ahead) continue;
+                    ref var a = ref _state[c.SA];
+                    var d = a.DX + a.DTheta.Cross(c.RA);
+                    if (c.SB >= 0) d -= _state[c.SB].DX + _state[c.SB].DTheta.Cross(c.RB);
+                    ahead = c.Pn == 0 && c.Sep + d.Dot(c.N) > 1e-7;
+                }
+
+                if (!ahead) continue;
+                for (int i = from; i < to; i++) _contacts[i].Ahead = _contacts[i].E > 0 && _contacts[i].VnMet < -RestitutionThreshold;
+            }
+        }
+
         private void ApplyRestitution(double h)
         {
             // [phys] several Gauss-Seidel passes: one pass over a face's corners is order-dependent
@@ -2665,7 +2755,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 ref var c = ref _contacts[i];
-                if (c.E <= 0 || c.VnMet > -RestitutionThreshold || c.MaxPn == 0) continue;
+                if (c.E <= 0 || c.VnMet > -RestitutionThreshold || c.MaxPn == 0 || c.Ahead) continue;
                 var dv = RelativeVelocity(c);
                 double vn = dv.Dot(c.N);
                 double lambda = -c.MassN * (vn + c.E * c.VnMet);
