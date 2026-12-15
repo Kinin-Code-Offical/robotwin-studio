@@ -451,6 +451,7 @@ namespace RobotWin.Studio.Pages
             Scene.ForgetModels();   // [k16] a run lit, wrote on and charred models in place
             _liveRecording?.Cancel();   // [unified-timeline] a recording stopped before it ended is dropped
             _liveRecording = null;
+            if (_session.State != Simulation.SimState.Stopped) W.Status = "Simülasyon durdu";   // the status bar still said it ran
             _session.Stop();
             Scene.ClearEffects();
             UpdateRunButton();

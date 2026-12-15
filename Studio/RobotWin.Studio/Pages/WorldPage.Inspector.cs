@@ -62,6 +62,9 @@ namespace RobotWin.Studio.Pages
             BuildInspectorSections();
             CardifyInspector();   // [components]
             _inspectorFor = shownFor;
+            // a button of the old inspector (Add component, Remove) is gone with it: the page takes the keys, so Ctrl+D or
+            // Ctrl+Z works at once
+            Dispatcher.BeginInvoke(new Action(_main.RefocusPage), System.Windows.Threading.DispatcherPriority.Input);
             if (!same)
             {
                 InspectorPane.ScrollToTop();   // another object starts at its name, not at the last one's scroll (its cables, say)

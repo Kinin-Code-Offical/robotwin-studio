@@ -364,8 +364,13 @@ namespace RobotWin.Studio.Pages
                 if (q.Length > 0)
                 {
                     title.Text = Shell.Lang.T("Arama");
-                    foreach (var (cat, it) in leaves.Where(l => (l.Item.Header?.ToString() ?? string.Empty).IndexOf(q, StringComparison.CurrentCultureIgnoreCase) >= 0
-                                                                 || l.Category.IndexOf(q, StringComparison.CurrentCultureIgnoreCase) >= 0))
+                    // every word typed, in the component's or its category's name as shown or as written ("magnet", "mıknatıs")
+                    var words = Shell.Lang.Fold(q).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                    foreach (var (cat, it) in leaves.Where(l =>
+                             {
+                                 string hay = Shell.Lang.Searchable(l.Item.Header?.ToString(), l.Category);
+                                 return words.All(w => hay.Contains(w));
+                             }))
                         list.Children.Add(Row((cat.Length > 0 ? cat + " › " : string.Empty) + it.Header, false, () => Take(it), it.ToolTip as string));
                     // [ui-yogunluk] the settings it already has (its physics, material, limits): picked, the setting is shown
                     var settings = MatchSettings(q);
@@ -425,6 +430,7 @@ namespace RobotWin.Studio.Pages
             };
             Fill();
             popup.Opened += (_, _) => search.Focus();
+            popup.Closed += (_, _) => Dispatcher.BeginInvoke(new Action(_main.RefocusPage), DispatcherPriority.Input);
             _lastPicker = popup;
             popup.IsOpen = true;
         }

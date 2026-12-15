@@ -80,9 +80,11 @@ namespace RobotWin.Studio.Pages
             {
                 case SimState.Running:
                     _session.Pause();
+                    W.Status = "Duraklatıldı";
                     break;
                 case SimState.Paused:
                     _session.Resume();
+                    W.Status = RunningStatus(world);
                     break;
                 default:
                     W.FlushActiveDesign();
@@ -141,12 +143,15 @@ namespace RobotWin.Studio.Pages
 
                     _serialShown = 0;
                     SerialView.Clear();
-                    W.Status = $"Dünya çalışıyor: {world.Objects.Count} nesne, {world.Cables.Count} kablo, {_session.Circuit?.Programmables.Count ?? 0} programlı kart";
+                    W.Status = RunningStatus(world);
                     break;
             }
 
             UpdateRunButton();
         }
+
+        private string RunningStatus(WorldDocument world) =>
+            $"Dünya çalışıyor: {world.Objects.Count} nesne, {world.Cables.Count} kablo, {_session.Circuit?.Programmables.Count ?? 0} programlı kart";
 
         private void OnStep(object sender, RoutedEventArgs e)
         {

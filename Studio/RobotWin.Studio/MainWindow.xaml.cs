@@ -330,7 +330,7 @@ namespace RobotWin.Studio
         }
 
         /// <summary>The page takes the keyboard when it went nowhere (its element gone, or only the window holding it).</summary>
-        private void RefocusPage()
+        internal void RefocusPage()
         {
             if (!IsActive || PageHost.Content is not FrameworkElement page) return;
             if (Keyboard.FocusedElement is UIElement now && now != this && now.IsVisible && PresentationSource.FromVisual(now) != null) return;

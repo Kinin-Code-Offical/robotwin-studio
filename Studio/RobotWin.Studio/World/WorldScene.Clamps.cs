@@ -12,7 +12,7 @@ namespace RobotWin.Studio.World
     // tips is visibly screwed down rather than mysteriously stable. A screw goes only where there is
     // something under it to hold: the floor, or the top of the part it sits on (a lid on a post is
     // screwed into the post, not at its corners over the air); a glass is held by cleats round its
-    // foot; a fixed part that rests on nothing shows no screws at all.
+    // foot; a fixed part that rests on nothing, level or tilted, shows no screws at all.
     public sealed partial class WorldScene
     {
         /// <summary>[phys] An object's box in the world: its model's (solid) bounds through its pose.</summary>
@@ -30,14 +30,23 @@ namespace RobotWin.Studio.World
 
         /// <summary>
         /// [phys] Whether there is something to screw into under a world point at a height: the floor, or the top of another
-        /// object's box within 3 mm of it.
+        /// object's box within 3 mm of it. A part that is <paramref name="tilted"/> or on its side may be held by any face of
+        /// another object (a wall).
         /// </summary>
-        private static bool Held(WorldObject self, Point3D at, IReadOnlyList<(WorldObject Object, Rect3D Box)> others)
+        private static bool Held(WorldObject self, Point3D at, IReadOnlyList<(WorldObject Object, Rect3D Box)> others, bool tilted = false)
         {
             if (at.Z < 0.002) return true;
             foreach (var (o, box) in others)
             {
                 if (ReferenceEquals(o, self) || box.IsEmpty) continue;
+                if (tilted)
+                {
+                    const double near = 0.003;
+                    if (at.X >= box.X - near && at.X <= box.X + box.SizeX + near && at.Y >= box.Y - near && at.Y <= box.Y + box.SizeY + near
+                        && at.Z >= box.Z - near && at.Z <= box.Z + box.SizeZ + near) return true;
+                    continue;
+                }
+
                 if (Math.Abs(box.Z + box.SizeZ - at.Z) > 0.003) continue;
                 if (at.X >= box.X - 5e-4 && at.X <= box.X + box.SizeX + 5e-4 && at.Y >= box.Y - 5e-4 && at.Y <= box.Y + box.SizeY + 5e-4) return true;
             }
@@ -55,7 +64,7 @@ namespace RobotWin.Studio.World
             var zAxis = placed.Transform(new Vector3D(0, 0, 1));
             bool upright = zAxis.Z > 0.999 * zAxis.Length;
             Point3D Foot(double x, double y) => placed.Transform(new Point3D(x, y, b.Z));
-            bool HeldAt(double x, double y) => !upright || Held(o, Foot(x, y), others);
+            bool HeldAt(double x, double y) => Held(o, Foot(x, y), others, tilted: !upright);
             var steel = M.Matte(Color.FromRgb(0x9A, 0x9C, 0xA2), 0.4);
             var slot = M.Matte(Color.FromRgb(0x2A, 0x2A, 0x2E));
             var g = new Model3DGroup();
@@ -145,17 +154,14 @@ namespace RobotWin.Studio.World
 
                 if (spots.Count == 0) return null;
             }
-            else if (upright && !HeldAt(b.X + b.SizeX / 2, b.Y + b.SizeY / 2) && !HeldAt(b.X, b.Y + b.SizeY / 2) && !HeldAt(b.X + b.SizeX, b.Y + b.SizeY / 2))
-            {
-                return null;   // a fixed part resting on nothing: no clamp over the air
-            }
-            else if (top > 0.05)
+            else if (b.SizeZ > 0.05)
             {
                 // A tall part (a compressor, a cylinder on its stand) is bolted down by an angle bracket at each end: a
                 // short upright against it and a foot on the floor with its bolt, not a jaw over its whole height.
-                double y = b.Y + b.SizeY / 2, w = Math.Min(0.04, b.SizeY * 0.5), up = Math.Min(0.03, top * 0.3);
+                double y = b.Y + b.SizeY / 2, w = Math.Min(0.04, b.SizeY * 0.5), up = Math.Min(0.03, b.SizeZ * 0.3);
                 foreach (var x in new[] { b.X - 0.002, b.X + b.SizeX + 0.002 })
                 {
+                    if (!HeldAt(x, y)) continue;   // no bracket over the air
                     double outward = x < b.X ? -1 : 1;
                     g.Children.Add(M.Model(M.Box(x, y, b.Z + up / 2, 0.003, w, up), steel));                          // upright
                     g.Children.Add(M.Model(M.Box(x + outward * 0.0125, y, b.Z + 0.0015, 0.025, w, 0.003), steel));    // foot
@@ -164,17 +170,18 @@ namespace RobotWin.Studio.World
             }
             else
             {
-                // Small clamp jaws over both ends.
+                // Small clamp jaws over the ends that rest on something, from its foot to its top.
                 double y = b.Y + b.SizeY / 2, w = Math.Min(0.01, b.SizeY * 0.6);
                 foreach (var x in new[] { b.X - 0.002, b.X + b.SizeX + 0.002 })
                 {
-                    g.Children.Add(M.Model(M.Box(x, y, top / 2 + 0.001, 0.003, w, top + 0.002), steel));
+                    if (!HeldAt(x, y)) continue;
+                    g.Children.Add(M.Model(M.Box(x, y, b.Z + b.SizeZ / 2 + 0.001, 0.003, w, b.SizeZ + 0.002), steel));
                     double inward = x < b.X ? 0.003 : -0.003;
                     g.Children.Add(M.Model(M.Box(x + inward, y, top + 0.0015, 0.008, w, 0.003), steel));
                 }
             }
 
-            return g;
+            return g.Children.Count > 0 ? g : null;
         }
 
         /// <summary>
