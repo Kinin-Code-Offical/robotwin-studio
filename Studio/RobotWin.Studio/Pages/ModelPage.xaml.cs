@@ -857,8 +857,7 @@ namespace RobotWin.Studio.Pages
             string name = set.Count == 1 ? set[0].Name : _ed.Doc.Title;
             var dlg = new SaveFileDialog
             {
-                Filter = RobotWin.Studio.Shell.Lang.Filter("STL, milimetre (*.stl)|*.stl|OBJ, metre (*.obj)|*.obj|PLY, metre (*.ply)|*.ply"
-                    + (RobotTwin.CoreSim.Formats.OcctBridge.Available ? "|STEP katı, milimetre (*.step)|*.step" : string.Empty)),
+                Filter = RobotWin.Studio.Shell.Lang.Filter("STL, milimetre (*.stl)|*.stl|OBJ, metre (*.obj)|*.obj|PLY, metre (*.ply)|*.ply|STEP katı, milimetre (*.step)|*.step"),
                 FileName = SafeName(name) + ".stl"
             };
             if (dlg.ShowDialog(Owner) != true) return;
@@ -866,8 +865,17 @@ namespace RobotWin.Studio.Pages
             {
                 var mesh = ModelOps.ToMeshModel(_ed.Doc, set, name);
                 string ext = Path.GetExtension(dlg.FileName).ToLowerInvariant();
-                if (ext == ".step" || ext == ".stp") RobotTwin.CoreSim.Formats.OcctBridge.WriteStep(mesh, dlg.FileName);   // [occt] sewn into a solid
-                else mesh.Save(dlg.FileName);
+                if (ext is ".step" or ".stp")
+                {
+                    // [api-cad] the engine's own writer: flat faces whole, cylinders, cones and balls as what they are
+                    var step = new RobotTwin.CoreSim.Formats.StepWriter(name);
+                    foreach (var o in set.Where(o => !o.IsReference)) step.Add(_ed.Doc.WorldMesh(o), o.Name, o.Color);
+                    step.Save(dlg.FileName);
+                    _ed.Status($"Dışa aktarıldı: {Path.GetFileName(dlg.FileName)} · {step.Solids} katı, {step.Faces:N0} yüz ({step.Curved:N0} eğri)" + (step.Open.Count > 0 ? $" · uyarı: kapalı olmayan ağ ({string.Join(", ", step.Open)})" : string.Empty));
+                    return;
+                }
+
+                mesh.Save(dlg.FileName);
                 var open = set.Where(o => !_ed.Doc.WorldMesh(o).IsClosed).Select(o => o.Name).ToList();
                 _ed.Status($"Dışa aktarıldı: {Path.GetFileName(dlg.FileName)} · {mesh.TriangleCount:N0} üçgen" + (open.Count > 0 ? $" · uyarı: kapalı olmayan ağ ({string.Join(", ", open)})" : string.Empty));
             }

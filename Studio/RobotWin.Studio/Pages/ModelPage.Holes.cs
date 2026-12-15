@@ -20,7 +20,7 @@ namespace RobotWin.Studio.Pages
         private static readonly (HoleType Type, string Name)[] HoleTypes =
         {
             (HoleType.Clearance, "Geçiş deliği"), (HoleType.Counterbore, "Silindir başlı vida (yuvalı)"), (HoleType.Countersink, "Havşa başlı vida (90°)"),
-            (HoleType.Tapped, "Kılavuz deliği (diş açılacak)"), (HoleType.Insert, "Isıyla gömme somun (3B baskı)")
+            (HoleType.Threaded, "Dişli delik"), (HoleType.Tapped, "Kılavuz deliği (diş açılacak)"), (HoleType.Insert, "Isıyla gömme somun (3B baskı)")
         };
 
         private void OpenHoleWizard()

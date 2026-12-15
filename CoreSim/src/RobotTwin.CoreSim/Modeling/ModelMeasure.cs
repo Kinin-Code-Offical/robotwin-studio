@@ -87,7 +87,10 @@ namespace RobotTwin.CoreSim.Modeling
         };
 
         public static ModelMaterial Get(string? name) =>
-            All.FirstOrDefault(m => string.Equals(m.Name, name, StringComparison.OrdinalIgnoreCase)) ?? All[0];
+            All.FirstOrDefault(m => string.Equals(Plain(m.Name), Plain(name), StringComparison.OrdinalIgnoreCase)) ?? All[0];
+
+        /// <summary>"Çelik" is ÇELİK: i and İ, ı and I are one letter's cases only in Turkish, so they are made one for every host.</summary>
+        private static string? Plain(string? name) => name?.Replace('İ', 'i').Replace('ı', 'i');
     }
 
     /// <summary>Measurements of a solid (millimetre units, grams).</summary>

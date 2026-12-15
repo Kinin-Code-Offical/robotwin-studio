@@ -27,8 +27,15 @@ namespace RobotTwin.CoreSim.Modeling
         public double Max { get; }
         public bool Integer { get; }
 
+        /// <summary>[api-cad] The only values it takes and their names ("M6"), for a size picked from a standard; null: any in its range.</summary>
+        public IReadOnlyList<(double Value, string Name)>? Choices { get; init; }
+
+        /// <summary>The name of the value's choice, or null when it is not one of them.</summary>
+        public string? ChoiceName(double v) => Choices?.Where(c => Math.Abs(c.Value - v) < 1e-9).Select(c => c.Name).FirstOrDefault();
+
         public double Clamp(double v)
         {
+            if (Choices is { Count: > 0 }) return Choices.OrderBy(c => Math.Abs(c.Value - v)).First().Value;
             v = Math.Max(Min, Math.Min(Max, v));
             return Integer ? Math.Round(v) : v;
         }
@@ -231,7 +238,10 @@ namespace RobotTwin.CoreSim.Modeling
                 case PrimitiveKind.Revolve:
                 {
                     var sk = s.Sketch ?? new Sketch2D();
-                    return Revolve(sk.Outer.ToPolygon(I("seg")), G("angle"), I("seg"));
+                    var turned = Revolve(sk.Outer.ToPolygon(I("seg")), G("angle"), I("seg"));
+                    // [api-cad] a hole in the section: the hollow it sweeps, taken out (a part turn's runs out through both ends)
+                    foreach (var h in sk.Holes) turned = Csg.Difference(turned, RevolveHole(h.ToPolygon(I("seg")), G("angle"), I("seg")));
+                    return turned;
                 }
 
                 case PrimitiveKind.Part:
@@ -983,6 +993,14 @@ namespace RobotTwin.CoreSim.Modeling
             m.Weld(Math.Max(1e-9, size * 1e-9));
             m.RemoveDegenerateFaces(1e-14);
             return m;
+        }
+
+        /// <summary>The hollow a hole of a turned section sweeps; for a part turn run on a little past both ends, so it opens them.</summary>
+        private static PolyMesh RevolveHole(List<Vec2> hole, double angleDeg, int segments)
+        {
+            if (angleDeg >= 359.999) return Revolve(hole, 360, segments);
+            const double past = 0.5;
+            return Revolve(hole, Math.Min(359.9, angleDeg + 2 * past), segments).Transform(Affine.Rotate(Vec3.UnitZ, -past));
         }
 
         private static List<Vec2> Ccw(List<Vec2> loop, bool ccw)

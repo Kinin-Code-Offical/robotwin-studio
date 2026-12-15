@@ -35,21 +35,23 @@ namespace RobotTwin.CoreSim.Automation
                 _model = ModelDocument.Load(path);
                 return ModelJson(_model);
             });
-            Add("model.edit", "{ops:[{op: add_shape|add_part|move|set|boolean|duplicate|remove, …}], dry_run?} → model — hep ya da hiç", ModelEdit);
-            Add("model.get", "→ {title, objects[{id, name, kind, template?, params{}, position, rotation, scale, size}], size}", p => ModelJson(ModelDraft));
+            Add("model.edit", "{ops:[{op: add_shape|add_part|move|set|boolean|duplicate|array|remove, …}], dry_run?} → model — hep ya da hiç", ModelEdit);
+            Add("model.get", "→ {title, parameters[], objects[{id, name, kind, template?, params{}, formulas?, features?[], position, rotation, scale, size, volume_mm3}], size}", p => ModelJson(ModelDraft));
             Add("model.save", "{path} → path — taslağı .rwmodel olarak kaydeder (Parça sayfasında açılır)", p =>
             {
                 string path = SafePath(J.ReqStr(p, "path"), ModelDocument.Extension);
                 ModelDraft.Save(path);
                 return path;
             });
-            Add("model.export", "{path, objects?[]} → {path, triangles} — ağ olarak dışa aktarır (.stl, .obj, .ply; mm)", p =>
+            AddModelLibraryMethods();   // [api-cad] model.library, model.import (Automation/ApiSession.ModelLibrary.cs)
+            Add("model.export", "{path, objects?[]} → {path, triangles, faces?, solids?} — ağ (.stl, .obj, .ply) ya da katı (.step, .stp) olarak dışa aktarır; mm", p =>
             {
-                string path = SafePath(J.ReqStr(p, "path"), ".stl", ".obj", ".ply");
+                string path = SafePath(J.ReqStr(p, "path"), ".stl", ".obj", ".ply", ".step", ".stp");
                 var doc = ModelDraft;
                 var ids = J.StrList(p, "objects");
                 var objects = ids.Count == 0 ? doc.Objects.Where(o => o.Visible).ToList() : ids.Select(id => FindModelObject(doc, id)).ToList();
                 if (objects.Count == 0) throw ApiException.BadParam("objects", "the draft has nothing to export");
+                if (path.EndsWith(".step", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".stp", StringComparison.OrdinalIgnoreCase)) return ExportStep(doc, objects, path);
                 var mesh = ModelOps.ToMeshModel(doc, objects, doc.Title);
                 mesh.Save(path, new MeshSaveOptions { Units = MeshUnits.Millimeter });
                 return new JsonObject { ["path"] = path, ["triangles"] = mesh.Indices.Count / 3 };
@@ -109,12 +111,13 @@ namespace RobotTwin.CoreSim.Automation
 
         private static readonly Dictionary<string, string[]> ModelFields = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
-            ["add_shape"] = new[] { "op", "kind", "params", "at", "name" },
+            ["add_shape"] = new[] { "op", "kind", "params", "at", "name", "path", "heights", "holes" },
             ["add_part"] = new[] { "op", "template", "params", "at", "name" },
             ["move"] = new[] { "op", "id", "position", "rotation", "scale" },
-            ["set"] = new[] { "op", "id", "params", "name" },
+            ["set"] = new[] { "op", "id", "params", "name", "path", "heights", "holes" },
             ["boolean"] = new[] { "op", "target", "tools", "mode", "keep_tools" },
             ["duplicate"] = new[] { "op", "id" },
+            ["array"] = new[] { "op", "id", "count", "step", "axis", "center", "angle" },
             ["remove"] = new[] { "op", "id" },
         };
 
@@ -141,7 +144,9 @@ namespace RobotTwin.CoreSim.Automation
                     var at = Point(op, "at") ?? Vec3.Zero;
                     var o = ModelOps.AddPrimitive(doc, shape, at.X, at.Y, at.Z);
                     if (J.Str(op, "name") is { } n) o.Name = n;
-                    SetParams(o.Primitive!, PrimitiveSchema.For(shape), J.Get(op, "params") as JsonObject);
+                    SetShapeLists(o, op);
+                    SetParams(doc, o, PrimitiveSchema.For(shape), J.Get(op, "params") as JsonObject);
+                    o.Anchor = "bottom";   // [api-cad] placed by the point it stands on, and kept there when it changes
                     o.Transform.Position = new Vec3(at.X, at.Y, at.Z + PrimitiveSchema.BottomOffset(o.Primitive!));
                     return o.Id;
                 }
@@ -152,7 +157,9 @@ namespace RobotTwin.CoreSim.Automation
                     var t = RobotParts.Find(id) ?? throw ApiException.Missing("template", id, RobotParts.All.Select(x => x.Id));
                     var at = Point(op, "at") ?? Vec3.Zero;
                     var added = RobotParts.Insert(doc, t.Id, at.X, at.Y);
-                    if (J.Get(op, "params") is JsonObject ps) SetParams(added[0].Primitive!, t.Params, ps);
+                    if (J.Get(op, "params") is JsonObject ps) SetParams(doc, added[0], t.Params, ps);
+                    added[0].Transform.Position = new Vec3(at.X, at.Y, at.Z + PrimitiveSchema.BottomOffset(added[0].Primitive!));   // its own foot, at the height asked
+                    added[0].Anchor = "bottom";
                     if (J.Str(op, "name") is { } n) added[0].Name = n;
                     return J.Strs(added.Select(o => o.Id));
                 }
@@ -175,11 +182,12 @@ namespace RobotTwin.CoreSim.Automation
                 {
                     var o = FindModelObject(doc, J.ReqStr(op, "id"));
                     if (J.Str(op, "name") is { } n) o.Name = n;
+                    SetShapeLists(o, op);
                     if (J.Get(op, "params") is JsonObject ps)
                     {
                         if (o.Primitive == null) throw ApiException.BadParam("params", o.Name + " is a mesh: it has no parameters");
                         var specs = o.Primitive.Template is { } tid && RobotParts.Find(tid) is { } t ? t.Params : PrimitiveSchema.For(o.Primitive.Kind);
-                        SetParams(o.Primitive, specs, ps);
+                        SetParams(doc, o, specs, ps);
                     }
 
                     return o.Id;
@@ -201,6 +209,17 @@ namespace RobotTwin.CoreSim.Automation
                     return ModelOps.Boolean(doc, target, tools, mode, J.Bool(op, "keep_tools", false)).Id;
                 }
 
+                case "array":   // [api-cad] copies of the whole object, each a part of its own
+                {
+                    var o = FindModelObject(doc, J.ReqStr(op, "id"));
+                    int count = J.Int(op, "count") ?? throw ApiException.BadParam("count", "how many, the original included");
+                    if (count < 2 || count > 1000) throw ApiException.BadParam("count", "2 … 1000");
+                    if (J.Has(op, "step") == (J.Has(op, "axis") || J.Has(op, "center"))) throw ApiException.BadParam("step", "a step for a row, or an axis and a center for a ring");
+                    var copies = J.Has(op, "step") ? ModelOps.ArrayLinear(doc, new[] { o }, count, Point(op, "step")!.Value)
+                        : ModelOps.ArrayCircular(doc, new[] { o }, count, J.Num(op, "angle", -360, 360) ?? 360, AxisOf(op, "axis", Vec3.UnitZ), Point(op, "center") ?? Vec3.Zero);
+                    return J.Strs(copies.Select(c => c.Id));
+                }
+
                 case "duplicate":
                     return ModelOps.Duplicate(doc, new[] { FindModelObject(doc, J.ReqStr(op, "id")) })[0].Id;
 
@@ -215,18 +234,77 @@ namespace RobotTwin.CoreSim.Automation
             return null;
         }
 
-        /// <summary>Sets a shape's or a part's parameters by their keys, each within its range (an unknown key is refused with the likely one).</summary>
-        private static void SetParams(PrimitiveSpec spec, IReadOnlyList<ParamSpec> specs, JsonObject? ps)
+        /// <summary>
+        /// Sets a shape's or a part's parameters by their keys, each within its range (an unknown key is refused with the likely one).
+        /// [api-cad] A value is a number, a formula of the model's parameters (kept, and worked out again when they change) or, where a
+        /// size is picked from a standard, its name ("M6"). The part's foot stays where it stands.
+        /// </summary>
+        private static void SetParams(ModelDocument doc, ModelObject o, IReadOnlyList<ParamSpec> specs, JsonObject? ps)
         {
             if (ps == null) return;
+            var spec = o.Primitive!;
+            var values = new List<(ParamSpec Spec, double Value, string? Formula)>();
             foreach (var kv in ps)
             {
                 var s = specs.FirstOrDefault(x => string.Equals(x.Key, kv.Key, StringComparison.OrdinalIgnoreCase))
                         ?? throw ApiException.Missing("param", kv.Key, specs.Select(x => x.Key));
-                if (!(kv.Value is JsonValue v) || !v.TryGetValue(out double d) || !double.IsFinite(d)) throw ApiException.BadParam("params." + kv.Key, "expected a number");
-                if (d < s.Min || d > s.Max) throw ApiException.BadParam("params." + kv.Key, "must be within " + s.Min + " … " + s.Max + " " + s.Unit);
-                spec.Set(s.Key, s.Clamp(d));
+                string where = "params." + kv.Key;
+                var (d, formula) = s.Choices != null ? ChoiceOf(doc, s, kv.Value, where) : NumberOrFormula(doc, kv.Value, where);
+                if (d < s.Min || d > s.Max) throw ApiException.BadParam(where, "must be within " + s.Min + " … " + s.Max + " " + s.Unit);
+                values.Add((s, s.Clamp(d), formula));
             }
+
+            ModelFeatures.KeepFoot(o, () =>
+            {
+                foreach (var (s, d, formula) in values)
+                {
+                    spec.Set(s.Key, d);
+                    if (formula != null) (spec.Expressions ??= new Dictionary<string, string>(StringComparer.Ordinal))[s.Key] = formula;
+                    else spec.Expressions?.Remove(s.Key);
+                }
+
+                if (spec.Expressions is { Count: 0 }) spec.Expressions = null;
+            });
+        }
+
+        /// <summary>[api-cad] The lists a shape is made from: a sweep's path, a boundary solid's heights, a plate's own holes.</summary>
+        private static void SetShapeLists(ModelObject o, JsonObject op)
+        {
+            if (!J.Has(op, "path") && !J.Has(op, "heights") && !J.Has(op, "holes")) return;
+            var spec = o.Primitive ?? throw ApiException.BadParam("id", o.Name + " is a mesh: it has no parameters");
+            if (J.Has(op, "path"))
+            {
+                if (spec.Kind != PrimitiveKind.Sweep) throw ApiException.BadParam("path", "only a sweep follows a path");
+                var path = Points(op, "path");
+                if (path.Count < 2) throw ApiException.BadParam("path", "at least two points");
+                spec.Path = path.SelectMany(v => new[] { v.X, v.Y, v.Z }).ToList();
+            }
+
+            if (J.Has(op, "heights"))
+            {
+                if (spec.Kind != PrimitiveKind.Boundary) throw ApiException.BadParam("heights", "only a boundary solid has heights");
+                var heights = J.Get(op, "heights") is JsonArray a && a.Count >= 2 && a.All(x => J.TryNumber(x, out _)) ? a.Select(x => (double)x!).ToList() : throw ApiException.BadParam("heights", "expected at least two numbers (mm), rising");
+                for (int i = 1; i < heights.Count; i++)
+                    if (heights[i] <= heights[i - 1]) throw ApiException.BadParam("heights", "each above the one before");
+                spec.Sections ??= new List<Sketch2D>();
+                while (spec.Sections.Count < heights.Count) spec.Sections.Add(spec.Sections.Count > 0 ? spec.Sections[spec.Sections.Count - 1].Clone() : new Sketch2D());
+                spec.Sections.RemoveRange(heights.Count, spec.Sections.Count - heights.Count);
+                spec.Heights = heights;
+            }
+
+            if (J.Has(op, "holes"))
+            {
+                if (spec.Kind != PrimitiveKind.Plate) throw ApiException.BadParam("holes", "only a plate lists its holes; model.feature drills any part");
+                if (!(J.Get(op, "holes") is JsonArray holes)) throw ApiException.BadParam("holes", "expected [{x, y, d}]");
+                spec.Holes = holes.Select((h, i) =>
+                {
+                    var one = h as JsonObject ?? throw ApiException.BadParam("holes[" + i + "]", "expected {x, y, d}");
+                    ApiException.OnlyFields(one, "holes[" + i + "]", new[] { "x", "y", "d" });
+                    return new HoleSpec { X = J.ReqNum(one, "x", -1e4, 1e4), Y = J.ReqNum(one, "y", -1e4, 1e4), D = J.ReqNum(one, "d", 0.01, 1e4) };
+                }).ToList();
+            }
+
+            o.Invalidate();
         }
 
         private static Vec3? Point(JsonObject op, string name)
@@ -253,7 +331,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["id"] = o.Id, ["name"] = o.Name,
                     ["kind"] = o.Primitive == null ? "mesh" : o.Primitive.Template != null ? "part" : o.Primitive.Kind.ToString().ToLowerInvariant(),
                     ["position"] = V(o.Transform.Position), ["rotation"] = V(o.Transform.Rotation), ["scale"] = V(o.Transform.Scale),
-                    ["size"] = b.IsEmpty ? null : V(b.Max - b.Min)
+                    ["size"] = b.IsEmpty ? null : V(b.Max - b.Min), ["volume_mm3"] = J.N(Math.Abs(o.LocalMesh().Volume() * doc.WorldMatrix(o).Determinant))
                 };
                 if (o.Primitive?.Template is { } tid) j["template"] = tid;
                 if (o.Primitive != null)
@@ -261,13 +339,29 @@ namespace RobotTwin.CoreSim.Automation
                     var ps = new JsonObject();
                     foreach (var kv in o.Primitive.Values.OrderBy(kv => kv.Key, StringComparer.Ordinal)) ps[kv.Key] = J.N(kv.Value);
                     j["params"] = ps;
+                    if (o.Primitive.Expressions is { Count: > 0 } bound) j["formulas"] = new JsonObject(bound.Select(kv => new KeyValuePair<string, JsonNode?>(kv.Key, kv.Value)));   // [api-cad]
+                    if (o.Primitive.Sketch?.Constrained != null) j["sketch"] = true;
                 }
+
+                if (o.Features is { Count: > 0 }) j["features"] = FeatureJson(doc, o)["features"]!.DeepClone();   // [api-cad]
 
                 objects.Add(j);
             }
 
             var all = ModelOps.WorldBounds(doc, doc.Objects);
-            return new JsonObject { ["title"] = doc.Title, ["objects"] = objects, ["size"] = all.IsEmpty ? null : V(all.Max - all.Min) };
+            var json = new JsonObject { ["title"] = doc.Title, ["objects"] = objects, ["size"] = all.IsEmpty ? null : V(all.Max - all.Min) };
+            if (doc.Parameters is { Count: > 0 })
+            {
+                ModelParameters.Evaluate(doc);
+                json["parameters"] = ParametersJson(doc);
+            }
+
+            return json;
         }
+
+        private static JsonArray ParametersJson(ModelDocument doc) => new JsonArray((doc.Parameters ?? new List<ModelParameter>()).Select(x => (JsonNode)new JsonObject
+        {
+            ["name"] = x.Name, ["expression"] = x.Expression, ["value"] = J.N(x.Value)
+        }).ToArray());
     }
 }

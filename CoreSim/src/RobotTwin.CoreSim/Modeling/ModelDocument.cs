@@ -478,6 +478,13 @@ namespace RobotTwin.CoreSim.Modeling
         public PrimitiveSpec? Primitive { get; set; }
         public MeshData? Mesh { get; set; }
 
+        /// <summary>
+        /// [api-cad] What stays put when the part's dimensions change: "bottom", its foot (a part placed by the point it stands on);
+        /// null, its middle.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string? Anchor { get; set; }
+
         /// <summary>[refgeom] A reference plane, axis or point (Modeling/ModelReferences.cs): no solid, drawn as an outline; null for a part.</summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         public ModelReference? Reference { get; set; }

@@ -22,7 +22,10 @@ namespace RobotTwin.CoreSim.Modeling
         Tapped,
 
         /// <summary>A hole for a heat-set threaded insert pressed into a printed part.</summary>
-        Insert
+        Insert,
+
+        /// <summary>[api-cad] A hole with its thread cut (ISO 68-1, coarse pitch): the screw goes into it.</summary>
+        Threaded
     }
 
     /// <summary>[holes] ISO 273's clearance classes.</summary>
@@ -106,6 +109,7 @@ namespace RobotTwin.CoreSim.Modeling
             {
                 HoleType.Tapped => s.TapDrill,
                 HoleType.Insert => s.InsertDia,
+                HoleType.Threaded => ScrewThread.Find(s.Name) is { } screw ? ScrewThread.MinorDiameter(screw.D, screw.Pitch) : s.TapDrill,
                 _ => spec.Fit == HoleFit.Close ? s.Close : spec.Fit == HoleFit.Loose ? s.Loose : s.Normal
             };
         }
@@ -125,6 +129,7 @@ namespace RobotTwin.CoreSim.Modeling
                 HoleType.Counterbore => $"{s.Name} silindir başlı · Ø{F(BoreDiameter(spec))} / Ø{F(s.Counterbore)} × {F(s.CounterboreDepth)} · {deep}",
                 HoleType.Countersink => $"{s.Name} havşa başlı · Ø{F(BoreDiameter(spec))} / Ø{F(s.Countersink)} 90° · {deep}",
                 HoleType.Tapped => $"{s.Name} kılavuz deliği · Ø{F(s.TapDrill)} · {deep}",
+                HoleType.Threaded => $"{s.Name} dişli delik · {deep}",
                 HoleType.Insert => $"{s.Name} gömme somun · Ø{F(s.InsertDia)} · {deep}",
                 _ => $"{s.Name} geçiş deliği · Ø{F(BoreDiameter(spec))} · {deep}"
             };
@@ -141,6 +146,13 @@ namespace RobotTwin.CoreSim.Modeling
             const double lift = 0.5;
             double depth = spec.Depth > 0 ? spec.Depth : DefaultDepth(spec);
             if (depth <= 0) depth = Math.Max(1, through);
+            if (spec.Type == HoleType.Threaded && ScrewThread.Find(s.Name) is { } screw)
+            {
+                var tap = ScrewThread.Tap(screw.D, screw.Pitch, depth + lift, screw.D < 5 ? 24 : 32);
+                tap.Translate(new Vec3(0, 0, -depth));
+                return new List<PolyMesh> { tap };
+            }
+
             var tools = new List<PolyMesh> { Column(BoreDiameter(spec) / 2, lift, -depth, segments) };
             if (spec.Type == HoleType.Counterbore)
                 tools.Add(Column(s.Counterbore / 2, lift, -Math.Min(depth, s.CounterboreDepth), segments));

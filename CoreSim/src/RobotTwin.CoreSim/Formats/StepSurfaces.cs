@@ -1,0 +1,594 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Modeling;
+
+namespace RobotTwin.CoreSim.Formats
+{
+    internal enum StepSurfaceKind
+    {
+        Plane,
+        Cylinder,
+        Cone,
+        Sphere,
+        Torus
+    }
+
+    /// <summary>[api-cad] A true surface under a patch of a mesh's faces: how far a point is off it and which way that grows.</summary>
+    internal sealed class StepSurface
+    {
+        public StepSurfaceKind Kind;
+
+        /// <summary>A plane's outward normal; a cylinder's axis; a cone's, towards where it widens.</summary>
+        public Vec3 Axis;
+
+        /// <summary>A point of the plane or of the axis; a cone's apex; a sphere's or a torus's middle.</summary>
+        public Vec3 At;
+
+        /// <summary>A cylinder's, a sphere's or a torus's ring's.</summary>
+        public double Radius;
+
+        /// <summary>A torus's tube's radius.</summary>
+        public double Tube;
+
+        /// <summary>A cone's half angle (radians).</summary>
+        public double Half;
+
+        /// <summary>The material is on the inside (a boss), not the outside (a hole).</summary>
+        public bool Outward = true;
+
+        /// <summary>How far the flat facets stand in from the surface at most: what a vertex on one may have to move.</summary>
+        public double Sagitta;
+
+        public double Off(Vec3 x)
+        {
+            var d = x - At;
+            switch (Kind)
+            {
+                case StepSurfaceKind.Plane: return d.Dot(Axis);
+                case StepSurfaceKind.Sphere: return d.Length - Radius;
+                default:
+                    double t = d.Dot(Axis), r = (d - Axis * t).Length;
+                    if (Kind == StepSurfaceKind.Torus) return Math.Sqrt((r - Radius) * (r - Radius) + t * t) - Tube;
+                    return Kind == StepSurfaceKind.Cylinder ? r - Radius : r * Math.Cos(Half) - t * Math.Sin(Half);
+            }
+        }
+
+        public Vec3 Gradient(Vec3 x)
+        {
+            var d = x - At;
+            switch (Kind)
+            {
+                case StepSurfaceKind.Plane: return Axis;
+                case StepSurfaceKind.Sphere: return d.Length < 1e-12 ? Vec3.UnitZ : d.Normalized();
+                default:
+                    var r = d - Axis * d.Dot(Axis);
+                    var u = r.Length < 1e-12 ? Axis.AnyPerpendicular().Normalized() : r.Normalized();
+                    if (Kind == StepSurfaceKind.Torus)
+                    {
+                        var g = u * (r.Length - Radius) + Axis * d.Dot(Axis);
+                        return g.Length < 1e-12 ? u : g.Normalized();
+                    }
+
+                    return Kind == StepSurfaceKind.Cylinder ? u : u * Math.Cos(Half) - Axis * Math.Sin(Half);
+            }
+        }
+
+        /// <summary>The point moved as little as it can onto every one of the surfaces; false when there is none near.</summary>
+        public static bool Solve(IReadOnlyList<StepSurface> on, ref Vec3 x, double reach)
+        {
+            var from = x;
+            for (int pass = 0; pass < 30; pass++)
+            {
+                double worst = 0;
+                double a00 = 1e-13, a01 = 0, a02 = 0, a11 = 1e-13, a12 = 0, a22 = 1e-13;
+                var b = Vec3.Zero;
+                foreach (var s in on)
+                {
+                    double f = s.Off(x);
+                    var g = s.Gradient(x);
+                    worst = Math.Max(worst, Math.Abs(f));
+                    a00 += g.X * g.X;
+                    a01 += g.X * g.Y;
+                    a02 += g.X * g.Z;
+                    a11 += g.Y * g.Y;
+                    a12 += g.Y * g.Z;
+                    a22 += g.Z * g.Z;
+                    b -= g * f;
+                }
+
+                if (worst < 1e-11) return true;
+                // the normal equations (a hair of damping picks the shortest step where the surfaces leave the point free)
+                double c00 = a11 * a22 - a12 * a12, c01 = a02 * a12 - a01 * a22, c02 = a01 * a12 - a02 * a11, det = a00 * c00 + a01 * c01 + a02 * c02;
+                if (Math.Abs(det) < 1e-60) return worst < 1e-6;
+                double c11 = a00 * a22 - a02 * a02, c12 = a01 * a02 - a00 * a12, c22 = a00 * a11 - a01 * a01;
+                x += new Vec3(c00 * b.X + c01 * b.Y + c02 * b.Z, c01 * b.X + c11 * b.Y + c12 * b.Z, c02 * b.X + c12 * b.Y + c22 * b.Z) * (1 / det);
+                if (!((x - from).Length <= reach)) return false;
+            }
+
+            var at = x;
+            return on.All(s => Math.Abs(s.Off(at)) < 1e-6);
+        }
+    }
+
+    /// <summary>
+    /// [api-cad] The true surfaces a mesh stands for. Faces in one plane are one face again; a run of narrow flats whose planes
+    /// stand equally far from one axis is the cylinder they were cut from, flats that all pass through one point round an axis a
+    /// cone, facets whose corners lie on one ball a sphere, and bands about one axis whose edges lie on a circle beside it a torus
+    /// (a rounded shoulder, a ball race). What fits none of them stays flat, as it is drawn.
+    /// </summary>
+    internal sealed class StepPatches
+    {
+        /// <summary>The widest turn between two flats of a round surface: a regular prism of fewer than sixteen sides is a prism.</summary>
+        private const double WidestTurn = 22.6 * Math.PI / 180;
+
+        private readonly PolyMesh _m;
+        private readonly double _tol;
+
+        /// <summary>Each mesh face's flat patch, and each flat patch's final one.</summary>
+        private readonly int[] _flat;
+
+        private readonly List<Vec3> _normal = new List<Vec3>();
+        private readonly List<double> _d = new List<double>();
+        private readonly List<List<int>> _faces = new List<List<int>>();
+        private readonly List<Dictionary<int, List<(int A, int B)>>> _beside = new List<Dictionary<int, List<(int, int)>>>();
+
+        /// <summary>The patch each face of the mesh ends up in.</summary>
+        public int[] PatchOf { get; }
+
+        public List<StepSurface> Surfaces { get; } = new List<StepSurface>();
+
+        /// <summary>The flats each round patch was made of, so it can be given up for them.</summary>
+        private readonly Dictionary<int, List<int>> _made = new Dictionary<int, List<int>>();
+
+        private readonly int[] _final;
+
+        public StepPatches(PolyMesh m, double tolerance)
+        {
+            _m = m;
+            _tol = tolerance;
+            _flat = Enumerable.Repeat(-1, m.Faces.Count).ToArray();
+            PatchOf = new int[m.Faces.Count];
+            FindPlanes();
+            _final = Enumerable.Repeat(-1, _faces.Count).ToArray();
+            FindBalls();
+            FindRound();
+            for (int i = 0; i < _faces.Count; i++)
+                if (_final[i] < 0) _final[i] = Flat(i);
+            Settle();
+        }
+
+        /// <summary>
+        /// A round patch beside flats that stand for something round nobody named (a thread's flanks by its crest) is written flat too:
+        /// the true surface and the flats part between their corners. Until none is left; then each face's patch is set.
+        /// </summary>
+        private void Settle()
+        {
+            for (bool again = true; again;)
+            {
+                again = false;
+                foreach (var kv in _made.ToList())
+                {
+                    bool loose = kv.Value.Any(i => _beside[i].Keys.Any(j => !_made.ContainsKey(_final[j])
+                        && _beside[j].Keys.Any(k => !_made.ContainsKey(_final[k]) && Turn(j, k) is > 2e-4 and <= WidestTurn)));
+                    if (!loose) continue;
+                    foreach (int i in kv.Value) _final[i] = Flat(i);
+                    _made.Remove(kv.Key);
+                    again = true;
+                }
+            }
+
+            for (int f = 0; f < PatchOf.Length; f++) PatchOf[f] = _final[_flat[f]];
+        }
+
+        private int Flat(int i)
+        {
+            Surfaces.Add(new StepSurface { Kind = StepSurfaceKind.Plane, Axis = _normal[i], At = _m.Vertices[_m.Faces[_faces[i][0]][0]] is var v ? v + _normal[i] * (_d[i] - v.Dot(_normal[i])) : v });
+            return Surfaces.Count - 1;
+        }
+
+        /// <summary>Gives a round patch up for the flats it was made of; false when it is one already.</summary>
+        public bool GiveUp(int patch)
+        {
+            if (!_made.TryGetValue(patch, out var flats)) return false;
+            foreach (int i in flats) _final[i] = Flat(i);
+            _made.Remove(patch);
+            Settle();
+            return true;
+        }
+
+        private void FindPlanes()
+        {
+            var edges = _m.EdgeFaces();
+            var area = Enumerable.Range(0, _m.Faces.Count).Select(_m.FaceArea).ToArray();
+            var near = new List<(int Face, int A, int B)>[_m.Faces.Count];
+            for (int i = 0; i < near.Length; i++) near[i] = new List<(int, int, int)>();
+            foreach (var kv in edges)
+            {
+                if (kv.Value.Count != 2) continue;
+                var (a, b) = PolyMesh.EdgeOf(kv.Key);
+                near[kv.Value[0]].Add((kv.Value[1], a, b));
+                near[kv.Value[1]].Add((kv.Value[0], a, b));
+            }
+
+            double cos = Math.Cos(0.02 * Math.PI / 180);
+            // narrower than the tolerance: its normal means nothing, it goes with whichever plane it lies in
+            var thin = Enumerable.Range(0, _m.Faces.Count).Select(f => area[f] < 2 * _tol * _m.Faces[f].Select((v, i) => (_m.Vertices[v] - _m.Vertices[_m.Faces[f][(i + 1) % _m.Faces[f].Length]]).Length).Max()).ToArray();
+            foreach (int seed in Enumerable.Range(0, _m.Faces.Count).OrderByDescending(i => area[i]))
+            {
+                if (_flat[seed] >= 0) continue;
+                var n = _m.FaceNormal(seed);
+                double d = _m.Faces[seed].Average(v => _m.Vertices[v].Dot(n));
+                int id = _faces.Count;
+                var mine = new List<int> { seed };
+                _flat[seed] = id;
+                for (int k = 0; k < mine.Count; k++)
+                    foreach (var (g, _, _) in near[mine[k]])
+                    {
+                        if (_flat[g] >= 0) continue;
+                        // its corners in the plane; a sliver's own normal says little
+                        if (_m.Faces[g].Any(v => Math.Abs(_m.Vertices[v].Dot(n) - d) > _tol)) continue;
+                        double turn = _m.FaceNormal(g).Dot(n);
+                        if (!thin[g] && turn < cos && (turn < 0.5 || area[g] > 1e-3 * area[seed])) continue;
+                        _flat[g] = id;
+                        mine.Add(g);
+                    }
+
+                _faces.Add(mine);
+                _normal.Add(n);
+                _d.Add(d);
+            }
+
+            for (int i = 0; i < _faces.Count; i++) _beside.Add(new Dictionary<int, List<(int, int)>>());
+            for (int f = 0; f < near.Length; f++)
+                foreach (var (g, a, b) in near[f])
+                {
+                    int i = _flat[f], j = _flat[g];
+                    if (i == j) continue;
+                    if (!_beside[i].TryGetValue(j, out var shared)) _beside[i][j] = shared = new List<(int, int)>();
+                    shared.Add((a, b));
+                }
+        }
+
+        private double Turn(int i, int j) => Math.Acos(Math.Max(-1, Math.Min(1, _normal[i].Dot(_normal[j]))));
+
+        private IEnumerable<int> Smooth(int i) => _beside[i].Keys.Where(j => _final[j] < 0 && Turn(i, j) is > 2e-4 and <= WidestTurn);
+
+        /// <summary>A run of flats round an axis: a cylinder, a cone or one band of something rounder.</summary>
+        private readonly List<(List<int> Members, StepSurface Surface)> _bands = new List<(List<int>, StepSurface)>();
+
+        private void FindRound()
+        {
+            FindBands();
+            foreach (var (members, surface) in _bands)
+                foreach (int i in members) _final[i] = -1;   // free again: the bands that make a torus are taken as that
+            var used = new bool[_bands.Count];
+            for (int i = 0; i < _bands.Count; i++)
+                if (!used[i]) Torus(i, used);
+            for (int i = 0; i < _bands.Count; i++)
+                if (!used[i]) Take(_bands[i].Members, _bands[i].Surface);
+        }
+
+        /// <summary>The bands beside this one, about the same axis and turning smoothly into it, whose edges all lie on one circle beside the axis.</summary>
+        private void Torus(int seed, bool[] used)
+        {
+            var s0 = _bands[seed].Surface;
+            var axis = s0.Axis;
+            var bandOf = new Dictionary<int, int>();
+            for (int i = 0; i < _bands.Count; i++)
+                if (!used[i] && Math.Abs(Math.Abs(_bands[i].Surface.Axis.Dot(axis)) - 1) < 1e-9 && Distance(_bands[i].Surface.At, s0.At, axis) < 20 * _tol)
+                    foreach (int m in _bands[i].Members) bandOf[m] = i;
+            // a band's two edges in the half plane through the axis: how far out, how far along
+            List<Vec2> Edges(int band)
+            {
+                var pts = new List<Vec2>();
+                foreach (int v in _bands[band].Members.SelectMany(i => _faces[i]).SelectMany(f => _m.Faces[f]).Distinct())
+                {
+                    var d = _m.Vertices[v] - s0.At;
+                    double t = d.Dot(axis);
+                    var p = new Vec2((d - axis * t).Length, t);
+                    if (pts.All(q => (q - p).Length > 20 * _tol)) pts.Add(p);
+                }
+
+                return pts;
+            }
+
+            HashSet<int> Beside(int band) => new HashSet<int>(_bands[band].Members.SelectMany(i => _beside[i].Keys.Where(j => bandOf.ContainsKey(j) && bandOf[j] != band && Turn(i, j) <= WidestTurn)).Select(j => bandOf[j]));
+            var first = Edges(seed);
+            if (first.Count != 2) return;
+            foreach (int next in Beside(seed))
+            {
+                var second = Edges(next);
+                var far = second.Where(p => first.All(q => (q - p).Length > 20 * _tol)).ToList();
+                if (second.Count != 2 || far.Count != 1) continue;
+                // the circle through the three edges
+                Vec2 a = first[0], b = first[1] - a, c = far[0] - a;
+                double d = 2 * b.Cross(c);
+                if (Math.Abs(d) < 1e-9 * (b.Length + c.Length)) continue;
+                var centre = a + new Vec2(c.Y * b.Dot(b) - b.Y * c.Dot(c), b.X * c.Dot(c) - c.X * b.Dot(b)) * (1 / d);
+                double tube = (a - centre).Length;
+                if (tube > 1e5 || centre.X < tube * 1.0001) continue;   // the circle beside the axis, not across it
+                var run = new List<int> { seed };
+                var seen = new HashSet<int> { seed };
+                for (int k = 0; k < run.Count; k++)
+                    foreach (int j in Beside(run[k]))
+                        if (!seen.Contains(j) && Edges(j) is { Count: 2 } e && e.All(p => Math.Abs((p - centre).Length - tube) < 20 * _tol))
+                        {
+                            seen.Add(j);
+                            run.Add(j);
+                        }
+
+                if (run.Count < 3) continue;
+                var s = new StepSurface { Kind = StepSurfaceKind.Torus, Axis = axis, At = s0.At + axis * centre.Y, Radius = centre.X, Tube = tube };
+                var flat = _bands[seed].Members[0];
+                s.Outward = s.Gradient(_m.FaceCenter(_faces[flat][0])).Dot(_normal[flat]) > 0;
+                s.Sagitta = run.Max(i => _bands[i].Surface.Sagitta) + tube * (1 - Math.Cos(WidestTurn / 2));
+                var members = run.SelectMany(i => _bands[i].Members).ToList();
+                foreach (int i in run) used[i] = true;
+                // all the way round its tube: the inner half and the outer one
+                bool whole = run.All(i => Edges(i).All(p => run.Any(j => j != i && Edges(j).Any(q => (p - q).Length < 20 * _tol))));
+                if (!whole)
+                {
+                    Take(members, s);
+                    return;
+                }
+
+                bool Outer(int band) => Edges(band).Average(p => p.X) > centre.X;
+                Take(run.Where(Outer).SelectMany(i => _bands[i].Members).ToList(), s);
+                Take(run.Where(i => !Outer(i)).SelectMany(i => _bands[i].Members).ToList(), s);
+                return;
+            }
+        }
+
+        private void FindBands()
+        {
+            for (int f1 = 0; f1 < _faces.Count; f1++)
+            {
+                if (_final[f1] >= 0) continue;
+                var around = Smooth(f1).ToList();
+                bool found = false;
+                for (int i = 0; i < around.Count && !found; i++)
+                    for (int j = i + 1; j < around.Count && !found; j++)
+                    {
+                        if (Round(around[i], f1, around[j]) is not { } s) continue;
+                        var members = Grow(f1, s);
+                        if (members.Count < 4 || !Holds(members, s)) continue;
+                        foreach (int i1 in members) _final[i1] = 0;
+                        _bands.Add((members, s));
+                        found = true;
+                    }
+            }
+        }
+
+        /// <summary>The cylinder or cone three neighbouring flats were cut from, or null.</summary>
+        private StepSurface? Round(int f0, int f1, int f2)
+        {
+            Vec3 n0 = _normal[f0], n1 = _normal[f1], n2 = _normal[f2];
+            var a = (n1 - n0).Cross(n2 - n1);
+            double la = a.Length, step = (n1 - n0).Length;
+            if (la < 1e-3 * step * step || la < 1e-12) return null;   // the three turn about no one axis
+            a *= 1 / la;
+            double lean = n1.Dot(a);
+            // a vertex of the ruling between two of the flats: on the surface itself
+            var edge = _beside[f1][f0][0];
+            Vec3 on = _m.Vertices[edge.A], other = _m.Vertices[edge.B];
+            if (Math.Abs(lean) < 1e-6)
+            {
+                // the flats as far from the axis as each other: n·c + h = d
+                var (u, v) = (n1, a.Cross(n1));
+                double x0 = n0.Dot(u), y0 = n0.Dot(v), x2 = n2.Dot(u), y2 = n2.Dot(v);
+                // n1: cu + h = d1
+                double p0 = x0 - 1, q0 = y0, r0 = _d[f0] - _d[f1], p2 = x2 - 1, q2 = y2, r2 = _d[f2] - _d[f1], det = p0 * q2 - p2 * q0;
+                if (Math.Abs(det) < 1e-14) return null;
+                double cu = (r0 * q2 - r2 * q0) / det, cv = (p0 * r2 - p2 * r0) / det, h = _d[f1] - cu;
+                var centre = u * cu + v * cv;
+                double radius = Distance(on, centre, a);
+                if (radius < 1e-4 || radius > 1e5 || Math.Abs(Distance(other, centre, a) - radius) > 10 * _tol) return null;   // the shared edge runs along the axis
+                return new StepSurface { Kind = StepSurfaceKind.Cylinder, Axis = a, At = centre, Radius = radius, Outward = h > 0, Sagitta = Math.Max(0, radius - Math.Abs(h)) };
+            }
+
+            // a cone: every flat runs through its point
+            double dd = n0.Dot(n1.Cross(n2));
+            if (Math.Abs(dd) < 1e-12) return null;
+            var apex = (n1.Cross(n2) * _d[f0] + n2.Cross(n0) * _d[f1] + n0.Cross(n1) * _d[f2]) * (1 / dd);
+            var far = (on - apex).Length > (other - apex).Length ? on : other;
+            var along = far - apex;
+            if (along.Length < 1e-4 || along.Length > 1e5) return null;
+            if (along.Dot(a) < 0) a = -a;
+            double half = Math.Acos(Math.Max(-1, Math.Min(1, along.Normalized().Dot(a))));
+            if (half < 1e-3 || half > Math.PI / 2 - 1e-3) return null;
+            double wide = along.Length * Math.Sin(half);
+            return new StepSurface { Kind = StepSurfaceKind.Cone, Axis = a, At = apex, Half = half, Outward = n1.Dot(a) < 0, Sagitta = wide * (1 - Math.Cos(Math.Max(Turn(f0, f1), Turn(f1, f2)) / 2 / Math.Cos(half))) + _tol };
+        }
+
+        private static double Distance(Vec3 x, Vec3 at, Vec3 axis) => (x - at - axis * (x - at).Dot(axis)).Length;
+
+        /// <summary>The flats joined to one another that the surface was cut into.</summary>
+        private List<int> Grow(int seed, StepSurface s)
+        {
+            double lean = _normal[seed].Dot(s.Axis), h = _d[seed] - _normal[seed].Dot(s.At);
+            double tol = 20 * _tol;
+            var list = new List<int> { seed };
+            var seen = new HashSet<int> { seed };
+            for (int k = 0; k < list.Count; k++)
+                foreach (int j in Smooth(list[k]))
+                {
+                    if (seen.Contains(j)) continue;
+                    if (Math.Abs(_normal[j].Dot(s.Axis) - lean) > 2e-5 || Math.Abs(_d[j] - _normal[j].Dot(s.At) - h) > tol) continue;
+                    // joined along a line of the surface
+                    if (_beside[list[k]][j].Any(e => Math.Abs(s.Off(_m.Vertices[e.A])) > tol || Math.Abs(s.Off(_m.Vertices[e.B])) > tol)) continue;
+                    seen.Add(j);
+                    list.Add(j);
+                }
+
+            return list;
+        }
+
+        private bool Holds(List<int> members, StepSurface s)
+        {
+            double tol = 20 * _tol;
+            // no corner outside the surface (inside, for a hole): the flats are chords of it
+            foreach (int i in members)
+                foreach (int f in _faces[i])
+                    foreach (int v in _m.Faces[f])
+                    {
+                        double off = s.Off(_m.Vertices[v]);
+                        if (off > tol || off < -s.Sagitta * 1.05 - tol) return false;
+                    }
+
+            return true;
+        }
+
+        private void Take(List<int> members, StepSurface s)
+        {
+            // round the whole turn: two halves, each a face with a plain outline
+            var (u, v) = (s.Axis.AnyPerpendicular().Normalized(), Vec3.Zero);
+            v = s.Axis.Cross(u);
+            var turned = members.Select(i => (Flat: i, Angle: Math.Atan2(_normal[i].Dot(v), _normal[i].Dot(u)))).OrderBy(x => x.Angle).ToList();
+            double widest = 0;
+            int gap = 0;
+            for (int i = 0; i < turned.Count; i++)
+            {
+                double next = i + 1 < turned.Count ? turned[i + 1].Angle : turned[0].Angle + 2 * Math.PI;
+                if (next - turned[i].Angle <= widest) continue;
+                widest = next - turned[i].Angle;
+                gap = i;
+            }
+
+            if (widest > WidestTurn * 1.5)
+            {
+                Put(members, s);
+                return;
+            }
+
+            // the same flat cut in pieces has one angle: the halves part between angles, not pieces
+            var angles = new List<double>();
+            foreach (var (_, angle) in turned)
+                if (angles.Count == 0 || angle - angles[angles.Count - 1] > 1e-6) angles.Add(angle);
+            _ = gap;
+            double middle = angles[angles.Count / 2] - 1e-7;
+            Put(turned.Where(x => x.Angle < middle).Select(x => x.Flat).ToList(), s);
+            Put(turned.Where(x => x.Angle >= middle).Select(x => x.Flat).ToList(), s);
+        }
+
+        private void Put(List<int> members, StepSurface s)
+        {
+            if (members.Count == 0) return;
+            Surfaces.Add(s);
+            int id = Surfaces.Count - 1;
+            foreach (int i in members) _final[i] = id;
+            _made[id] = members;
+        }
+
+        private void FindBalls()
+        {
+            for (int seed = 0; seed < _faces.Count; seed++)
+            {
+                if (_final[seed] >= 0) continue;
+                var ring = Smooth(seed).ToList();
+                if (ring.Count < 3) continue;
+                var corners = new HashSet<int>(new[] { seed }.Concat(ring).SelectMany(i => _faces[i]).SelectMany(f => _m.Faces[f]));
+                // triangles have few corners: the next ones round them too
+                if (corners.Count < 8)
+                    foreach (int i in ring.SelectMany(Smooth).SelectMany(Smooth).Distinct().ToList()) corners.UnionWith(_faces[i].SelectMany(f => _m.Faces[f]));
+                if (corners.Count < 8 || Ball(corners.Select(v => _m.Vertices[v]).ToList()) is not { } s) continue;
+                s.Outward = _normal[seed].Dot(_m.FaceCenter(_faces[seed][0]) - s.At) > 0;
+                double tol = 20 * _tol, widest = new[] { seed }.Concat(ring).Max(i => Width(i));
+                s.Sagitta = s.Radius - Math.Sqrt(Math.Max(0, s.Radius * s.Radius - widest * widest / 4));
+                var list = new List<int> { seed };
+                var seen = new HashSet<int> { seed };
+                for (int k = 0; k < list.Count; k++)
+                    foreach (int j in Smooth(list[k]))
+                    {
+                        if (seen.Contains(j)) continue;
+                        bool on = _faces[j].SelectMany(f => _m.Faces[f]).Distinct().All(v => s.Off(_m.Vertices[v]) is var off && off < tol && off > -s.Sagitta * 1.05 - tol);
+                        // its normal along the ball's own, so a flat that only touches the ball is not of it
+                        var out1 = (_m.FaceCenter(_faces[j][0]) - s.At).Normalized() * (s.Outward ? 1 : -1);
+                        if (!on || out1.Dot(_normal[j]) < Math.Cos(WidestTurn)) continue;
+                        seen.Add(j);
+                        list.Add(j);
+                    }
+
+                if (list.Count < 12) continue;
+                // the whole ball: two halves
+                bool whole = list.All(i => _beside[i].Keys.All(seen.Contains));
+                if (!whole)
+                {
+                    Put(list, s);
+                    continue;
+                }
+
+                // parted along a great circle its flats have their edges on; without one it stays flat
+                var across = Halves(list, s.At);
+                if (across is not { } n) continue;
+                Put(list.Where(i => (_m.FaceCenter(_faces[i][0]) - s.At).Dot(n) >= 0).ToList(), s);
+                Put(list.Where(i => (_m.FaceCenter(_faces[i][0]) - s.At).Dot(n) < 0).ToList(), s);
+            }
+        }
+
+        /// <summary>The normal of a plane through a ball's middle that cuts none of its flats, or null.</summary>
+        private Vec3? Halves(List<int> flats, Vec3 middle)
+        {
+            foreach (int i in flats.Take(40))
+                foreach (var shared in _beside[i].Values)
+                {
+                    var n = (_m.Vertices[shared[0].A] - middle).Cross(_m.Vertices[shared[0].B] - middle);
+                    if (n.LengthSquared < 1e-18) continue;
+                    n = n.Normalized();
+                    if (flats.All(k =>
+                        {
+                            var off = _faces[k].SelectMany(f => _m.Faces[f]).Select(v => (_m.Vertices[v] - middle).Dot(n)).ToList();
+                            return off.Min() > -20 * _tol || off.Max() < 20 * _tol;
+                        })) return n;
+                }
+
+            return null;
+        }
+
+        private double Width(int flat)
+        {
+            var pts = _faces[flat].SelectMany(f => _m.Faces[f]).Distinct().Select(v => _m.Vertices[v]).ToList();
+            double w = 0;
+            for (int i = 0; i < pts.Count; i++)
+                for (int j = i + 1; j < pts.Count; j++) w = Math.Max(w, (pts[i] - pts[j]).Length);
+            return w;
+        }
+
+        /// <summary>The ball through the points, when there is one within the tolerance.</summary>
+        private StepSurface? Ball(List<Vec3> pts)
+        {
+            // |x − p|² = r²: linear in p and r² − p²
+            var mid = pts.Aggregate(Vec3.Zero, (a, b) => a + b) * (1.0 / pts.Count);
+            var ata = new double[4, 5];
+            foreach (var x in pts)
+            {
+                var q = x - mid;
+                var row = new[] { 2 * q.X, 2 * q.Y, 2 * q.Z, 1, q.LengthSquared };
+                for (int i = 0; i < 4; i++)
+                    for (int j = 0; j < 5; j++) ata[i, j] += row[i] * row[j];
+            }
+
+            for (int c = 0; c < 4; c++)
+            {
+                int best = c;
+                for (int r = c + 1; r < 4; r++)
+                    if (Math.Abs(ata[r, c]) > Math.Abs(ata[best, c])) best = r;
+                if (Math.Abs(ata[best, c]) < 1e-12) return null;
+                for (int j = 0; j < 5; j++) (ata[c, j], ata[best, j]) = (ata[best, j], ata[c, j]);
+                for (int r = 0; r < 4; r++)
+                {
+                    if (r == c) continue;
+                    double k = ata[r, c] / ata[c, c];
+                    for (int j = c; j < 5; j++) ata[r, j] -= k * ata[c, j];
+                }
+            }
+
+            var p = new Vec3(ata[0, 4] / ata[0, 0], ata[1, 4] / ata[1, 1], ata[2, 4] / ata[2, 2]);
+            double r2 = ata[3, 4] / ata[3, 3] + p.LengthSquared;
+            if (r2 <= 1e-8 || r2 > 1e8) return null;
+            var s = new StepSurface { Kind = StepSurfaceKind.Sphere, Axis = Vec3.UnitZ, At = mid + p, Radius = Math.Sqrt(r2) };
+            return pts.All(x => Math.Abs(s.Off(x)) < 10 * _tol) ? s : null;
+        }
+    }
+}

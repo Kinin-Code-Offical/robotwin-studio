@@ -79,7 +79,7 @@ namespace RobotTwin.CoreSim.Modeling
         public static ModelObject AddPrimitive(ModelDocument doc, PrimitiveKind kind, double x = 0, double y = 0, double floorZ = 0)
         {
             var spec = PrimitiveSchema.Create(kind);
-            var o = new ModelObject { Name = PrimitiveSchema.Name(kind), Primitive = spec };
+            var o = new ModelObject { Name = PrimitiveSchema.Name(kind), Primitive = spec, Anchor = "bottom" };   // [api-cad] it stands there, whatever its dimensions become
             doc.Add(o);
             o.Transform.Position = new Vec3(x, y, floorZ + PrimitiveSchema.BottomOffset(spec));
             return o;
@@ -152,10 +152,11 @@ namespace RobotTwin.CoreSim.Modeling
             o.SetMesh(o.LocalMesh().Clone());
         }
 
-        /// <summary>Bakes rotation and scale into the mesh (Ctrl+A); the position stays.</summary>
-        public static void ApplyTransform(ModelDocument doc, ModelObject o)
+        /// <summary>Bakes rotation and scale into the mesh (Ctrl+A); the position stays. With neither there is nothing to bake: a parametric part keeps its dimensions.</summary>
+        public static bool ApplyTransform(ModelDocument doc, ModelObject o)
         {
             var t = o.Transform;
+            if (t.RX == 0 && t.RY == 0 && t.RZ == 0 && t.SX == 1 && t.SY == 1 && t.SZ == 1) return false;
             var lin = Affine.Euler(t.Rotation) * Affine.Scale(t.Scale);
             var mesh = o.LocalMesh().Transformed(lin);
             o.SetMesh(mesh);
@@ -164,6 +165,7 @@ namespace RobotTwin.CoreSim.Modeling
             t.Rotation = Vec3.Zero;
             t.Scale = new Vec3(1, 1, 1);
             foreach (var (c, w) in children) SetWorldMatrix(doc, c, w);
+            return true;
         }
 
         /// <summary>Moves the object origin to the centre of its bounding box without moving the geometry.</summary>

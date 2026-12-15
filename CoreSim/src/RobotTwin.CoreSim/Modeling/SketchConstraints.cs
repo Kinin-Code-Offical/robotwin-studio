@@ -767,6 +767,65 @@ namespace RobotTwin.CoreSim.Modeling
             return result;
         }
 
+        /// <summary>[api-cad] Whether the relation is between things it can hold (its points and entities there and of the right kind).</summary>
+        public bool Accepts(SketchConstraint c) => Valid(c);
+
+        /// <summary>[api-cad] What a driving dimension measures as the sketch is drawn now (mm, degrees).</summary>
+        public double Measure(SketchConstraint c)
+        {
+            (double X, double Y) Dir(string? id)
+            {
+                var e = Entity(id)!;
+                SketchPoint a = Point(e.Start)!, b = Point(e.End)!;
+                return (b.X - a.X, b.Y - a.Y);
+            }
+
+            double Between(Func<double, double, double> of) => Point(c.A) is { } a && Point(c.B) is { } b ? of(b.X - a.X, b.Y - a.Y) : 0;
+            double Radius()
+            {
+                var e = Entity(c.A)!;
+                return e.Kind == SketchEntityKind.Arc && Point(e.Center) is { } m && Point(e.Start) is { } s ? Math.Sqrt((s.X - m.X) * (s.X - m.X) + (s.Y - m.Y) * (s.Y - m.Y)) : e.Radius;
+            }
+
+            switch (c.Kind)
+            {
+                case SketchConstraintKind.Distance: return Between((x, y) => Math.Sqrt(x * x + y * y));
+                case SketchConstraintKind.HorizontalDistance: return Between((x, _) => x);
+                case SketchConstraintKind.VerticalDistance: return Between((_, y) => y);
+                case SketchConstraintKind.Length:
+                    var d = Dir(c.A);
+                    return Math.Sqrt(d.X * d.X + d.Y * d.Y);
+                case SketchConstraintKind.Radius: return Radius();
+                case SketchConstraintKind.Diameter: return 2 * Radius();
+                case SketchConstraintKind.Angle:
+                    var u = Dir(c.A);
+                    var v = Dir(c.B);
+                    double deg = Math.Atan2(u.X * v.Y - u.Y * v.X, u.X * v.X + u.Y * v.Y) * 180 / Math.PI;
+                    return deg < 0 ? deg + 360 : deg;
+                default: return 0;
+            }
+        }
+
+        /// <summary>
+        /// [api-cad] The side a tangent is drawn on (a tangent's Value): +1 or −1 for the side of the line the circle's centre lies
+        /// on, or for two circles +1 outside each other and −1 one inside the other.
+        /// </summary>
+        public double TangentSide(SketchConstraint c)
+        {
+            SketchEntity a = Entity(c.A)!, b = Entity(c.B)!;
+            if (a.Kind != SketchEntityKind.Line && b.Kind == SketchEntityKind.Line) (a, b) = (b, a);
+            var m = Point(b.Center)!;
+            if (a.Kind == SketchEntityKind.Line)
+            {
+                SketchPoint s = Point(a.Start)!, e = Point(a.End)!;
+                return (e.X - s.X) * (m.Y - s.Y) - (e.Y - s.Y) * (m.X - s.X) < 0 ? -1 : 1;
+            }
+
+            var n = Point(a.Center)!;
+            double apart = Math.Sqrt((m.X - n.X) * (m.X - n.X) + (m.Y - n.Y) * (m.Y - n.Y));
+            return apart < Math.Max(a.Radius, b.Radius) ? -1 : 1;
+        }
+
         private SketchSolveResult SolveOn(List<SketchConstraint> constraints) => Solve(constraints, write: true);
 
         private bool Valid(SketchConstraint c)

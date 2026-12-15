@@ -544,7 +544,15 @@ namespace RobotWin.Studio.Pages
                 var ps = p;
                 double step = ps.Integer ? 1 : ps.Unit == "°" ? 5 : 0.5;
                 string key = ps.Key;
-                Num(host, ps.Label, spec.Get(ps.Key), ps.Unit, v => spec.Set(ps.Key, ps.Clamp(v)), ps.Label, true, step, 3, ps.Min, ps.Max, ps.Integer,
+                // [api-cad] a part placed by its foot keeps it there; a size from a standard is picked from its list
+                void Set(double v) => ModelFeatures.KeepFoot(o, () => spec.Set(ps.Key, ps.Clamp(v)));
+                if (ps.Choices != null)
+                {
+                    ChoiceField(host, ps, spec.Get(ps.Key), Set);
+                    continue;
+                }
+
+                Num(host, ps.Label, spec.Get(ps.Key), ps.Unit, Set, ps.Label, true, step, 3, ps.Min, ps.Max, ps.Integer,
                     spec.Expressions != null && spec.Expressions.TryGetValue(key, out var bound) ? bound : null,
                     formula => BindFormula(ps.Label, formula, () =>
                     {
@@ -555,6 +563,13 @@ namespace RobotWin.Studio.Pages
             }
 
             if (spec.Kind == PrimitiveKind.Part && RobotParts.Find(spec.Template) is { } tpl) Caption(tpl.Description);
+            if (spec.Kind == PrimitiveKind.Cylinder)
+            {
+                var thread = SmallButton("Diş aç", () => ThreadBar(o));
+                thread.HorizontalAlignment = HorizontalAlignment.Left;
+                Props.Children.Add(thread);
+            }
+
             if (spec.Kind == PrimitiveKind.Plate) PlateHoles(spec);
             if (spec.Kind == PrimitiveKind.Extrude) SketchSection(spec);
             if (spec.Kind == PrimitiveKind.Wrap)   // [wrap] the profile laid round the cylinder
@@ -1124,7 +1139,7 @@ namespace RobotWin.Studio.Pages
                 }
             }
 
-            _ed.Do(formula == null ? what + ": formül kaldırıldı" : what + " = " + formula, () =>
+            _ed.Do(formula == null ? Shell.Lang.T(what) + ": " + Shell.Lang.T("formül kaldırıldı") : Shell.Lang.T(what) + " = " + formula, () =>
             {
                 bind();
                 ReportParameters(ModelParameters.Apply(_ed.Doc));

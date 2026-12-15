@@ -28,9 +28,17 @@ namespace RobotTwin.CoreSim.Tests
                 _out.WriteLine($"{t.Id,-16} {t.Category,-8} {size.X:0.#} × {size.Y:0.#} × {size.Z:0.#} mm, {mesh.Volume():0} mm³, closed {mesh.IsClosed}");
                 Assert.True(mesh.Volume() > 0, t.Id);
                 Assert.True(mesh.IsClosed, t.Id + " is not closed");
-                Assert.Contains(t.Category, new[] { "chassis", "mount", "motion", "power" });
+                Assert.Equal(t.Material, ModelMaterials.Get(t.Material).Name);   // its own material, not the list's first
+                Assert.Contains(t.Category, new[] { "chassis", "mount", "fastener", "motion", "power" });
             }
         }
+
+        [Theory]
+        [InlineData("Çelik", "ÇELİK")]
+        [InlineData("alüminyum", "ALÜMİNYUM")]
+        [InlineData("petg", "PETG")]
+        [InlineData("no such", "PLA")]
+        public void AMaterialIsFoundHoweverItIsWritten(string written, string name) => Assert.Equal(name, ModelMaterials.Get(written).Name);
 
         [Fact]
         public void TheGearAndTheStandoffHaveTheirMeasures()

@@ -81,6 +81,49 @@ namespace RobotTwin.CoreSim.Tests
                 Assert.True(Math.Abs(e[i] - got[i]) < tolerance, $"{what} box[{i}]: gmsh {e[i]:R}, RobotWin {got[i]:R}");
         }
 
+        /// <summary>
+        /// [api-cad] The engine's own writer (Formats/StepWriter.cs), read by gmsh's kernel: one solid each, and its volume the solid's
+        /// own formula. The kernel integrates over the surfaces the file holds, so a cylinder written as one gives π·r²·h to the last digits.
+        /// </summary>
+        [Fact]
+        public void TheEnginesOwnStepIsTheExactSolid()
+        {
+            string? python = Environment.GetEnvironmentVariable("RW_STEP_PYTHON");
+            if (string.IsNullOrEmpty(python))
+            {
+                _out.WriteLine("RW_STEP_PYTHON is not set: no independent STEP reader here (CI's Windows job installs gmsh)");
+                return;
+            }
+
+            string dir = Path.Combine(Path.GetTempPath(), "rw-step-own-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                var parts = StepWriterTests.Parts().Select(p => (Name: (string)p[0], Exact: StepWriterTests.Exact((string)p[0], (double)p[1]))).ToList();
+                foreach (var (name, _) in parts)
+                {
+                    var w = new StepWriter(name);
+                    w.Add(StepWriterTests.Make(name), name, "#3B82C4");
+                    w.Save(Path.Combine(dir, name + ".step"));
+                }
+
+                string found = Path.Combine(dir, "found.json");
+                Run(python, new[] { "read", found }.Concat(parts.Select(p => Path.Combine(dir, p.Name + ".step"))).ToArray());
+                var files = ((JsonArray)JsonNode.Parse(File.ReadAllText(found))!["files"]!).ToDictionary(f => (string)f!["file"]!, f => f!);
+                foreach (var (name, exact) in parts)
+                {
+                    double got = (double)files[name + ".step"]["volume"]! * 1e9;
+                    _out.WriteLine($"{name}: gmsh {got:F6} mm³, the formula {exact:F6} ({got / exact - 1:+0.0e+0;-0.0e+0})");
+                    Assert.Equal(1, (int)files[name + ".step"]["solids"]!);
+                    Assert.True(Math.Abs(got / exact - 1) < 1e-5, $"{name}: {got:R} mm³, the formula {exact:R}");
+                }
+            }
+            finally
+            {
+                Scratch.Delete(dir);
+            }
+        }
+
         [WindowsFact]
         public void StepReadsAndWritesAsAnIndependentKernelDoes()
         {

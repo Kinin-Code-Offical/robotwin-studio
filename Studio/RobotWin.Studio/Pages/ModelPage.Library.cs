@@ -58,7 +58,7 @@ namespace RobotWin.Studio.Pages
         /// <summary>The groups in order: their key, their title.</summary>
         private static readonly (string Key, string Title)[] LibraryGroups =
         {
-            ("shapes", "Şekiller"), ("profiles", "Profilden"), ("chassis", "Gövde ve plakalar"), ("mount", "Braket ve bağlantı"),
+            ("shapes", "Şekiller"), ("profiles", "Profilden"), ("chassis", "Gövde ve plakalar"), ("mount", "Braket ve bağlantı"), ("fastener", "Cıvata ve somun"),
             ("motion", "Hareket aktarımı"), ("power", "Güç"),
         };
 
@@ -312,7 +312,7 @@ namespace RobotWin.Studio.Pages
             Extra("Referans düzlem", () => _ed.AddReference(ReferenceKind.Plane, DropPoint()));
             Extra("Referans eksen", () => _ed.AddReference(ReferenceKind.Axis, DropPoint()));
             Extra("Referans nokta", () => _ed.AddReference(ReferenceKind.Point, DropPoint()));
-            Extra("STL / OBJ / PLY içe aktar…", () => OnImport(this, new RoutedEventArgs()));
+            Extra("STL / OBJ / PLY / STEP içe aktar…", () => OnImport(this, new RoutedEventArgs()));
 
             search.TextChanged += (_, _) => Refill();
             search.PreviewKeyDown += (_, e) =>

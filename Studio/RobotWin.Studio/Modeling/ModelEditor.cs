@@ -933,8 +933,13 @@ namespace RobotWin.Studio.Modeling
 
         public void ApplyTransform()
         {
-            var objs = SelectedObjects.ToList();
-            if (objs.Count == 0) return;
+            var objs = SelectedObjects.Where(o => !o.IsReference && (o.Transform.Rotation.Length > 0 || (o.Transform.Scale - new Vec3(1, 1, 1)).Length > 0)).ToList();
+            if (objs.Count == 0)
+            {
+                if (Selected.Count > 0) Status("Uygulanacak döndürme ya da ölçek yok");
+                return;
+            }
+
             Do("Döndürme ve ölçek uygulandı", () =>
             {
                 foreach (var o in objs) ModelOps.ApplyTransform(Doc, o);

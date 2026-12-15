@@ -10,9 +10,10 @@ namespace RobotTwin.CoreSim.Automation
 {
     /// <summary>
     /// [basliksiz-uretim] A part's parametric features and its constraints through the API, as the Part page's history
-    /// keeps them (each stays editable, the part is rebuilt): model.feature drills hole-wizard holes, cuts rectangular or
-    /// round pockets, fillets or chamfers edges (chosen by a point near each, or all vertical or all edges), joins, cuts or
-    /// intersects other objects as features, and suppresses or removes a feature; model.constrain sets the model's
+    /// keeps them (each stays editable, the part is rebuilt): model.feature drills hole-wizard holes, cuts pockets and raises
+    /// bosses, cuts screw threads, fillets or chamfers edges (chosen by a point near each, or all vertical or all edges),
+    /// joins, cuts or intersects other objects as features, makes features again in rows, round an axis or beyond a plane
+    /// [api-cad], sets a feature's measures to numbers or formulas, and suppresses, moves or removes it; model.constrain sets the model's
     /// parameters (formulas of one another), binds a part's dimensions to formulas, and places a part's face against
     /// another's (with an offset that may be a formula, and its middle on the other's along the axes named). All or none;
     /// millimetres and the model's frame (z up).
@@ -21,7 +22,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddModelFeatureMethods()
         {
-            Add("model.feature", "{id, kind: hole|pocket|fillet|chamfer|boolean|suppress|unsuppress|remove, at? [x,y,z] | [[x,y,z]…] (hole, pocket), direction? [x,y,z]=[0,0,-1] (into the part), size?=M3, type?: clearance|counterbore|countersink|tapped|insert, fit?: close|normal|loose, depth? (0: through), shape?: rect|round (pocket), width?, length?, diameter?, edges?: all|vertical|[[x,y,z]…] (fillet, chamfer), radius?, segments?, tools?[], mode?: cut|join|intersect (boolean), index? (suppress, remove)} → {id, features[], volume_mm3, size}", ModelFeatureOp);
+            Add("model.feature", "{id, kind: hole|pocket|boss|thread|fillet|chamfer|boolean|pattern|mirror|set|suppress|unsuppress|remove|move, name?, at? [x,y,z] | [[x,y,z]…] (hole, pocket, boss, thread; each a number or a formula), direction? [x,y,z]=[0,0,-1] (into the part), size?=M3 (M6, M8x1), type?: clearance|counterbore|countersink|tapped|threaded|insert, fit?: close|normal|loose, depth? (0: through), shape?: rect|round (pocket, boss), width?, length?, diameter?, external?: bool, clearance? (thread), edges?: all|vertical|[[x,y,z]…] (fillet, chamfer), radius?, segments?, tools?[], mode?: cut|join|intersect (boolean), of?[] (pattern, mirror: the features by id, name or place), count?, step? [x,y,z], count2?, step2?, axis?: x|y|z|[x,y,z], center? [x,y,z], angle? (pattern), plane?: x|y|z, normal? (mirror), feature? | index?, values? {measure: number|formula} (set), to? (move)} → {id, made[], features[{index, id, name, kind, suppressed, values{}, formulas?, note}], volume_mm3, size}", ModelFeatureOp);
             Add("model.constrain", "{parameters? {name: formula}, bind? [{id, param, formula}], place? [{id, face: top|bottom|left|right|front|back, to, to_face?, offset? (mm or formula), center? [x|y|z…]}]} → {parameters[{name, expression, value}], objects[]}", ModelConstrain);
         }
 
@@ -68,117 +69,36 @@ namespace RobotTwin.CoreSim.Automation
             return new Affine(x.X, y.X, n.X, x.Y, y.Y, n.Y, x.Z, y.Z, n.Z, origin.X, origin.Y, origin.Z);
         }
 
-        /// <summary>How far the part reaches along a line from a point (mm): its extent along the direction past the point.</summary>
-        private static double Reach(PolyMesh mesh, Vec3 from, Vec3 dir) => mesh.Vertices.Count == 0 ? 0 : mesh.Vertices.Max(v => (v - from).Dot(dir));
+        private static readonly string[] FeatureKinds =
+        {
+            "hole", "pocket", "boss", "thread", "fillet", "chamfer", "boolean", "pattern", "mirror", "set", "suppress", "unsuppress", "remove", "move"
+        };
 
         private JsonNode ModelFeatureOp(JsonObject? p)
         {
             var kind = J.ReqStr(p, "kind").Trim().ToLowerInvariant();
-            string[] kinds = { "hole", "pocket", "fillet", "chamfer", "boolean", "suppress", "unsuppress", "remove" };
-            if (!kinds.Contains(kind)) throw ApiException.Missing("kind", kind, kinds);
+            if (!FeatureKinds.Contains(kind)) throw ApiException.Missing("kind", kind, FeatureKinds);
             return ModelChange(doc =>
             {
                 var o = FindModelObject(doc, J.ReqStr(p, "id"));
                 if (o.IsReference) throw ApiException.BadParam("id", "'" + o.Name + "' is a reference, not a part");
-                var toLocal = doc.WorldMatrix(o).Inverse();
+                var before = new HashSet<ModelFeature>(o.Features ?? new List<ModelFeature>());
                 switch (kind)
                 {
                     case "hole":
-                    {
-                        var dir = Dir(p!, "direction", new Vec3(0, 0, -1));
-                        var spec = new DrillSpec
-                        {
-                            Size = J.Str(p, "size") ?? "M3",
-                            Type = Parse(J.Str(p, "type") ?? "clearance", "type", HoleType.Clearance),
-                            Fit = Parse(J.Str(p, "fit") ?? "normal", "fit", HoleFit.Normal),
-                            Depth = J.Num(p, "depth", 0, 1e5) ?? 0
-                        };
-                        try
-                        {
-                            HoleWizard.Find(spec.Size);
-                        }
-                        catch (Exception ex) when (ex is ArgumentException || ex is KeyNotFoundException || ex is InvalidOperationException)
-                        {
-                            throw ApiException.BadParam("size", "a metric size such as M3 (" + ex.Message + ")");
-                        }
-
-                        foreach (var at in Points(p!, "at")) ModelFeatures.AddHole(doc, o, at, -dir, spec);
+                        DrillHoles(doc, o, p!);
                         break;
-                    }
-
                     case "pocket":
-                    {
-                        var dir = Dir(p!, "direction", new Vec3(0, 0, -1));
-                        string shape = (J.Str(p, "shape") ?? "rect").Trim().ToLowerInvariant();
-                        if (shape != "rect" && shape != "round") throw ApiException.Missing("shape", shape, new[] { "rect", "round" });
-                        double depth = J.Num(p, "depth", 0, 1e5) ?? 0;
-                        var mesh = o.LocalMesh();
-                        foreach (var at in Points(p!, "at"))
-                        {
-                            var a = toLocal.Apply(at);
-                            var d = toLocal.ApplyVector(dir).Normalized();
-                            double over = 1, cut = depth > 0 ? depth : Math.Max(1, Reach(mesh, a, d)) + 1;   // through: past the far side
-                            var tool = new PrimitiveSpec { Kind = shape == "rect" ? PrimitiveKind.Box : PrimitiveKind.Cylinder };
-                            if (shape == "rect")
-                            {
-                                tool.Set("x", J.Num(p, "width", 0.01, 1e5) ?? throw ApiException.BadParam("width", "a rectangular pocket's width (mm)"));
-                                tool.Set("y", J.Num(p, "length", 0.01, 1e5) ?? throw ApiException.BadParam("length", "a rectangular pocket's length (mm)"));
-                                tool.Set("z", cut + over);
-                            }
-                            else
-                            {
-                                tool.Set("d", J.Num(p, "diameter", 0.01, 1e5) ?? throw ApiException.BadParam("diameter", "a round pocket's diameter (mm)"));
-                                tool.Set("h", cut + over);
-                                tool.Set("seg", 96);
-                            }
-
-                            // the tool from just outside the face to the pocket's depth, centred on its axis
-                            var centre = a + d * ((cut - over) / 2);
-                            var f = new ModelFeature
-                            {
-                                Name = (shape == "rect" ? "Cep " : "Yuvarlak cep ") + (depth > 0 ? depth.ToString("0.###", CultureInfo.InvariantCulture) + " mm" : "boydan boya"),
-                                Kind = FeatureKind.Cut, Primitive = tool, Placement = FrameAlong(centre, d)
-                            };
-                            (o.Features ??= new List<ModelFeature>()).Add(f);
-                        }
-
-                        o.Invalidate();
+                    case "boss":
+                        Pockets(doc, o, p!, kind == "boss");
                         break;
-                    }
-
+                    case "thread":
+                        Threads(doc, o, p!);
+                        break;
                     case "fillet":
                     case "chamfer":
-                    {
-                        double width = J.Num(p, "radius", 0.001, 1e4) ?? J.Num(p, "size", 0.001, 1e4) ?? throw ApiException.BadParam("radius", "the fillet's radius or the chamfer's size (mm)");
-                        int segments = kind == "chamfer" ? 1 : Math.Max(2, J.Int(p, "segments") ?? 6);
-                        var mesh = o.LocalMesh();
-                        var sharp = ModelFeatures.SharpEdges(mesh);
-                        List<(int A, int B)> chosen;
-                        string? rule = null;
-                        if (J.Get(p, "edges") is JsonValue v && v.TryGetValue(out string? which))
-                        {
-                            if (which != "all" && which != "vertical") throw ApiException.Missing("edges", which ?? "", new[] { "all", "vertical" });
-                            rule = which;
-                            chosen = ModelFeatures.SharpEdges(mesh, which);
-                        }
-                        else
-                        {
-                            chosen = new List<(int, int)>();
-                            foreach (var at in Points(p!, "edges"))
-                            {
-                                var a = toLocal.Apply(at);
-                                if (sharp.Count == 0) break;
-                                var best = sharp.OrderBy(e => SegmentDistance(a, mesh.Vertices[e.A], mesh.Vertices[e.B])).First();
-                                if (!chosen.Contains(best)) chosen.Add(best);
-                            }
-                        }
-
-                        if (chosen.Count == 0) throw ApiException.BadParam("edges", "no sharp edge there");
-                        var bevel = ModelFeatures.AddBevel(o, mesh, chosen, width, segments);
-                        bevel.EdgeRule = rule;   // a rule is found again on the part as it changes
+                        Edges(doc, o, p!, kind == "chamfer");
                         break;
-                    }
-
                     case "boolean":
                     {
                         var tools = J.StrList(p, "tools").Select(id => FindModelObject(doc, id)).ToList();
@@ -195,15 +115,40 @@ namespace RobotTwin.CoreSim.Automation
                         break;
                     }
 
+                    case "pattern":
+                    case "mirror":
+                        Pattern(doc, o, p!, kind == "mirror");
+                        break;
+                    case "set":
+                    {
+                        var f = FindFeature(o, p!, "feature");
+                        if (!(J.Get(p, "values") is JsonObject values) || values.Count == 0) throw ApiException.BadParam("values", "expected {measure: number or formula}; the feature's are " + string.Join(", ", ModelFeatures.Dimensions(doc, o, f).Select(d => d.Key)));
+                        foreach (var kv in values) SetFeature(doc, o, f, kv.Key, kv.Value, "values." + kv.Key);
+                        if (J.Str(p, "name") is { } renamed) f.Name = renamed;
+                        break;
+                    }
+
                     default:
                     {
-                        int count = o.Features?.Count ?? 0;
-                        int index = J.Int(p, "index") ?? throw ApiException.BadParam("index", "the feature's place in the part's history (0 …)");
-                        if (index < 0 || index >= count) throw ApiException.BadParam("index", count == 0 ? "the part has no features" : "0 … " + (count - 1));
-                        if (kind == "remove") ModelFeatures.Remove(o, index);
+                        var f = FindFeature(o, p!, "feature");
+                        int index = o.Features!.IndexOf(f);
+                        if (kind == "remove")
+                        {
+                            var user = o.Features.FirstOrDefault(x => x != f && f.Id != null && x.Pattern?.Sources.Contains(f.Id) == true);
+                            if (user != null) throw ApiException.BadParam("feature", "the pattern '" + user.Name + "' is made of it: remove that first");
+                            ModelFeatures.Remove(o, index);
+                        }
+                        else if (kind == "move")
+                        {
+                            int to = J.Int(p, "to") ?? throw ApiException.BadParam("to", "its new place in the part's history (0 …)");
+                            if (to < 0 || to >= o.Features.Count) throw ApiException.BadParam("to", "0 … " + (o.Features.Count - 1));
+                            o.Features.RemoveAt(index);
+                            o.Features.Insert(to, f);
+                            o.Invalidate();
+                        }
                         else
                         {
-                            o.Features![index].Suppressed = kind == "suppress";
+                            f.Suppressed = kind == "suppress";
                             o.Invalidate();
                         }
 
@@ -211,8 +156,309 @@ namespace RobotTwin.CoreSim.Automation
                     }
                 }
 
-                return FeatureJson(doc, o);
+                var made = (o.Features ?? new List<ModelFeature>()).Where(f => !before.Contains(f)).ToList();
+                foreach (var f in made) ModelFeatures.IdOf(o, f);
+                if (made.Count > 0 && J.Str(p, "name") is { } name)
+                    for (int i = 0; i < made.Count; i++) made[i].Name = made.Count == 1 ? name : name + " " + (i + 1).ToString(CultureInfo.InvariantCulture);
+                var json = FeatureJson(doc, o);
+                json["made"] = J.Strs(made.Select(f => f.Id!));
+                return json;
             });
+        }
+
+        // ------------------------------------------------------------------ numbers, places and features by name
+
+        /// <summary>A number, or a formula of the model's parameters and what it comes to now.</summary>
+        private static (double Value, string? Formula) NumberOrFormula(ModelDocument doc, JsonNode? value, string where)
+        {
+            if (J.TryNumber(value, out double d) && J.IsFinite(d)) return (d, null);
+            if (value is JsonValue v && v.TryGetValue(out string? text) && !string.IsNullOrWhiteSpace(text))
+            {
+                ModelParameters.Evaluate(doc);
+                if (ModelParameters.TryValue(doc, text!, out double at, out string? error) && J.IsFinite(at)) return (at, text!.Trim());
+                throw ApiException.BadParam(where, "the formula '" + text + "' has no value: " + (error ?? "not a number") + KnownNames(doc));
+            }
+
+            throw ApiException.BadParam(where, "expected a number or a formula");
+        }
+
+        private static string KnownNames(ModelDocument doc) => doc.Parameters is { Count: > 0 } ps ? " (the parameters are " + string.Join(", ", ps.Select(x => x.Name)) + ")" : " (the model has no parameters: model.constrain sets them)";
+
+        /// <summary>A place whose x, y and z are numbers or formulas, and the formulas by the measures they set (at.x …); null when there are none.</summary>
+        private static (Vec3 At, Dictionary<string, string>? Formulas) PointFormulas(ModelDocument doc, JsonObject p, string name, Vec3 fallback)
+        {
+            if (J.Get(p, name) is not { } n) return (fallback, null);
+            return PlaceOf(doc, n, name);
+        }
+
+        private static (Vec3 At, Dictionary<string, string>? Formulas) PlaceOf(ModelDocument doc, JsonNode? n, string where, string measure = "at")
+        {
+            if (!(n is JsonArray a) || a.Count != 3 || a.Any(x => x is not JsonValue)) throw ApiException.BadParam(where, "expected [x, y, z], each a number or a formula");
+            var at = new double[3];
+            Dictionary<string, string>? formulas = null;
+            for (int i = 0; i < 3; i++)
+            {
+                var (v, formula) = NumberOrFormula(doc, a[i], where + "[" + i + "]");
+                at[i] = v;
+                if (formula != null) (formulas ??= new Dictionary<string, string>(StringComparer.Ordinal))[measure + "." + "xyz"[i]] = formula;
+            }
+
+            return (new Vec3(at[0], at[1], at[2]), formulas);
+        }
+
+        /// <summary>One place or a list of them.</summary>
+        private static List<(Vec3 At, Dictionary<string, string>? Formulas)> Places(ModelDocument doc, JsonObject p, string name)
+        {
+            if (J.Get(p, name) is JsonArray a && a.Count > 0 && a[0] is JsonArray)
+                return a.Select((n, i) => PlaceOf(doc, n, name + "[" + i + "]")).ToList();
+            if (!J.Has(p, name)) throw ApiException.BadParam(name, "expected [x, y, z] or a list of them");
+            return new List<(Vec3, Dictionary<string, string>?)> { PlaceOf(doc, J.Get(p, name), name) };
+        }
+
+        /// <summary>A feature by its id, its name or its place in the history.</summary>
+        private static ModelFeature FindFeature(ModelObject o, JsonObject p, string field)
+        {
+            var list = o.Features ?? new List<ModelFeature>();
+            if (list.Count == 0) throw ApiException.BadParam(field, "'" + o.Name + "' has no features");
+            var key = J.Get(p, field);
+            if (key == null && field == "feature" && J.Has(p, "index"))
+            {
+                field = "index";
+                key = J.Get(p, "index");
+            }
+
+            if (key == null) throw ApiException.BadParam(field, "the feature's id, name or place in the part's history (0 …)");
+            return FeatureBy(list, key, field);
+        }
+
+        private static ModelFeature FeatureBy(List<ModelFeature> list, JsonNode? key, string where)
+        {
+            if (J.TryNumber(key, out double d))
+            {
+                if (Math.Floor(d) != d || d < 0 || d >= list.Count) throw ApiException.BadParam(where, "0 … " + (list.Count - 1));
+                return list[(int)d];
+            }
+
+            string name = key is JsonValue v && v.TryGetValue(out string? text) ? text ?? "" : "";
+            return list.FirstOrDefault(f => f.Id == name) ?? list.FirstOrDefault(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase))
+                ?? throw ApiException.Missing("feature", name, list.SelectMany(f => new[] { f.Id ?? "", f.Name }).Where(x => x.Length > 0));
+        }
+
+        /// <summary>One of a feature's measures set to a number, or bound to a formula that sets it again whenever a parameter changes.</summary>
+        private static void SetFeature(ModelDocument doc, ModelObject o, ModelFeature f, string key, JsonNode? value, string where)
+        {
+            double v;
+            string? formula;
+            // a size picked from a standard may be given by its name ("M6")
+            var choice = f.Primitive == null ? null : PrimitiveSchema.For(f.Primitive).FirstOrDefault(x => x.Choices != null && string.Equals(x.Key, key, StringComparison.OrdinalIgnoreCase));
+            if (choice != null) (v, formula) = ChoiceOf(doc, choice, value, where);
+            else (v, formula) = NumberOrFormula(doc, value, where);
+            string? why = ModelFeatures.SetDimension(doc, o, f, key, v);
+            if (why != null)
+            {
+                var known = ModelFeatures.Dimensions(doc, o, f).Select(d => d.Key).ToList();
+                if (!known.Contains(key, StringComparer.OrdinalIgnoreCase)) throw ApiException.Missing("measure", key, known);
+                throw ApiException.BadParam(where, why);
+            }
+
+            string name = key.Trim().ToLowerInvariant() is "width" or "size" && f.Kind == FeatureKind.Bevel ? "radius" : key.Trim();
+            if (f.Expressions != null)
+                foreach (string old in f.Expressions.Keys.Where(k => string.Equals(k, name, StringComparison.OrdinalIgnoreCase)).ToList()) f.Expressions.Remove(old);
+            if (formula != null) (f.Expressions ??= new Dictionary<string, string>(StringComparer.Ordinal))[name] = formula;
+            if (f.Expressions is { Count: 0 }) f.Expressions = null;
+        }
+
+        /// <summary>A value of a list to pick from: its name ("M6"), its number, or a formula that comes to one of them.</summary>
+        private static (double Value, string? Formula) ChoiceOf(ModelDocument doc, ParamSpec spec, JsonNode? value, string where)
+        {
+            if (value is JsonValue v && v.TryGetValue(out string? text) && spec.Choices!.Any(c => string.Equals(c.Name, text?.Trim(), StringComparison.OrdinalIgnoreCase)))
+                return (spec.Choices!.First(c => string.Equals(c.Name, text!.Trim(), StringComparison.OrdinalIgnoreCase)).Value, null);
+            string offered = string.Join(", ", spec.Choices!.Select(c => c.Name));
+            if (value is JsonValue sv && sv.TryGetValue(out string? _) && !ModelParameters.TryValue(doc, (string)value!, out _, out _)) throw ApiException.BadParam(where, "one of " + offered);
+            var (d, formula) = NumberOrFormula(doc, value, where);
+            return spec.ChoiceName(d) != null ? (d, formula) : throw ApiException.BadParam(where, "one of " + offered);
+        }
+
+        // ------------------------------------------------------------------ the features
+
+        private static void DrillHoles(ModelDocument doc, ModelObject o, JsonObject p)
+        {
+            var dir = Dir(p, "direction", new Vec3(0, 0, -1));
+            var spec = new DrillSpec
+            {
+                Size = J.Str(p, "size") ?? "M3",
+                Type = Parse(J.Str(p, "type") ?? "clearance", "type", HoleType.Clearance),
+                Fit = Parse(J.Str(p, "fit") ?? "normal", "fit", HoleFit.Normal)
+            };
+            if (!HoleWizard.Sizes.Any(s => string.Equals(s.Name, spec.Size.Trim(), StringComparison.OrdinalIgnoreCase)))
+                throw ApiException.Missing("size", spec.Size, HoleWizard.Sizes.Select(s => s.Name));
+            spec.Size = HoleWizard.Find(spec.Size.Trim()).Name;
+            foreach (var (at, formulas) in Places(doc, p, "at"))
+            {
+                var f = ModelFeatures.AddHole(doc, o, at, -dir, spec);
+                f.Expressions = formulas;
+                if (J.Has(p, "depth")) SetFeature(doc, o, f, "depth", J.Get(p, "depth"), "depth");
+            }
+        }
+
+        private static ModelFeature FaceFeature(ModelDocument doc, ModelObject o, Vec3 at, Vec3 into, FeatureKind kind, PrimitiveSpec tool)
+        {
+            // [api-cad] the tool stands on the face: its depth, its place and a through cut's reach are worked out each time the part is rebuilt
+            var f = new ModelFeature { Kind = kind, Primitive = tool, OnFace = true, Placement = doc.WorldMatrix(o).Inverse() * FrameAlong(at, kind == FeatureKind.Cut ? into : -into) };
+            (o.Features ??= new List<ModelFeature>()).Add(f);
+            ModelFeatures.IdOf(o, f);
+            return f;
+        }
+
+        private static void Pockets(ModelDocument doc, ModelObject o, JsonObject p, bool boss)
+        {
+            var dir = Dir(p, "direction", new Vec3(0, 0, -1));
+            string shape = (J.Str(p, "shape") ?? "rect").Trim().ToLowerInvariant();
+            if (shape != "rect" && shape != "round") throw ApiException.Missing("shape", shape, new[] { "rect", "round" });
+            if (boss && !J.Has(p, "depth")) throw ApiException.BadParam("depth", "how far the boss stands out (mm)");
+            foreach (var (at, formulas) in Places(doc, p, "at"))
+            {
+                var tool = new PrimitiveSpec { Kind = shape == "rect" ? PrimitiveKind.Box : PrimitiveKind.Cylinder };
+                foreach (var s in PrimitiveSchema.For(tool.Kind)) tool.Set(s.Key, s.Default);
+                if (shape == "round") tool.Set("seg", 96);
+                var f = FaceFeature(doc, o, at, dir, boss ? FeatureKind.Join : FeatureKind.Cut, tool);
+                f.Expressions = formulas;
+                f.Through = !boss;
+                foreach (var (name, key, what) in shape == "rect" ? new[] { ("width", "x", "a rectangular one's width (mm)"), ("length", "y", "a rectangular one's length (mm)") } : new[] { ("diameter", "d", "a round one's diameter (mm)") })
+                    SetFeature(doc, o, f, key, J.Get(p, name) ?? throw ApiException.BadParam(name, what), name);
+                if (J.Has(p, "depth")) SetFeature(doc, o, f, "depth", J.Get(p, "depth"), "depth");
+                string deep = f.Through ? "boydan boya" : f.Primitive!.Get(shape == "rect" ? "z" : "h").ToString("0.###", CultureInfo.InvariantCulture) + " mm";
+                f.Name = (boss ? "Çıkıntı " : shape == "rect" ? "Cep " : "Yuvarlak cep ") + deep;
+            }
+
+            o.Invalidate();
+        }
+
+        /// <summary>A screw size with its pitch: "M6" (coarse), "M8x1".</summary>
+        private static (double D, double Pitch) ScrewOf(string text)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(text.Trim(), "^[Mm](\\d+(?:\\.\\d+)?)(?:\\s*[xX×]\\s*(\\d+(?:\\.\\d+)?))?$");
+            if (!m.Success) throw ApiException.BadParam("size", "a metric thread such as M6, or M8x1 for a fine pitch");
+            double d = double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture), pitch = m.Groups[2].Success ? double.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture) : RobotParts.CoarsePitch(d);
+            if (d < 1 || d > 200) throw ApiException.BadParam("size", "M1 … M200");
+            if (pitch < 0.1 || pitch > 0.5 * d) throw ApiException.BadParam("size", "a pitch between 0.1 mm and half the diameter");
+            return (d, pitch);
+        }
+
+        private static void Threads(ModelDocument doc, ModelObject o, JsonObject p)
+        {
+            var dir = Dir(p, "direction", new Vec3(0, 0, -1));
+            var (d, pitch) = ScrewOf(J.ReqStr(p, "size"));
+            bool external = J.Bool(p, "external", false);
+            if (external && !J.Has(p, "depth")) throw ApiException.BadParam("depth", "how far the thread runs along the bar (mm)");
+            foreach (var (at, formulas) in Places(doc, p, "at"))
+            {
+                var world = doc.WorldMatrix(o).Inverse();
+                var f = ModelFeatures.AddThread(o, world.Apply(at), world.ApplyVector(dir).Normalized(), d, pitch, 0, external, J.Num(p, "clearance", 0, 1) ?? 0);
+                f.Expressions = formulas;
+                if (J.Has(p, "depth")) SetFeature(doc, o, f, "depth", J.Get(p, "depth"), "depth");
+                if (external && f.Through) throw ApiException.BadParam("depth", "how far the thread runs along the bar (mm)");
+            }
+
+            o.Invalidate();
+        }
+
+        private static void Edges(ModelDocument doc, ModelObject o, JsonObject p, bool chamfer)
+        {
+            string given = J.Has(p, "radius") ? "radius" : "size";
+            var (width, formula) = NumberOrFormula(doc, J.Get(p, given) ?? throw ApiException.BadParam("radius", "the fillet's radius or the chamfer's size (mm)"), given);
+            if (width < 0.001 || width > 1e4) throw ApiException.BadParam(given, "must be within 0.001 … 10000");
+            int segments = chamfer ? 1 : Math.Max(2, J.Int(p, "segments") ?? 6);
+            var toLocal = doc.WorldMatrix(o).Inverse();
+            var mesh = o.LocalMesh();
+            var sharp = ModelFeatures.SharpEdges(mesh);
+            List<(int A, int B)> chosen;
+            string? rule = null;
+            if (J.Get(p, "edges") is JsonValue v && v.TryGetValue(out string? which))
+            {
+                if (which != "all" && which != "vertical") throw ApiException.Missing("edges", which ?? "", new[] { "all", "vertical" });
+                rule = which;
+                chosen = ModelFeatures.SharpEdges(mesh, which);
+            }
+            else
+            {
+                chosen = new List<(int, int)>();
+                foreach (var at in Points(p, "edges"))
+                {
+                    var a = toLocal.Apply(at);
+                    if (sharp.Count == 0) break;
+                    var best = sharp.OrderBy(e => SegmentDistance(a, mesh.Vertices[e.A], mesh.Vertices[e.B])).First();
+                    if (!chosen.Contains(best)) chosen.Add(best);
+                }
+            }
+
+            if (chosen.Count == 0) throw ApiException.BadParam("edges", "no sharp edge there");
+            var bevel = ModelFeatures.AddBevel(o, mesh, chosen, width, segments);
+            bevel.EdgeRule = rule;   // a rule is found again on the part as it changes
+            if (formula != null) bevel.Expressions = new Dictionary<string, string>(StringComparer.Ordinal) { ["radius"] = formula };
+        }
+
+        private static Vec3 AxisOf(JsonObject p, string name, Vec3 fallback)
+        {
+            if (J.Get(p, name) is JsonValue v && v.TryGetValue(out string? axis))
+                return (axis ?? "").Trim().ToLowerInvariant() switch { "x" => Vec3.UnitX, "y" => Vec3.UnitY, "z" => Vec3.UnitZ, var a => throw ApiException.Missing(name, a, new[] { "x", "y", "z" }) };
+            return Dir(p, name, fallback);
+        }
+
+        private static void Pattern(ModelDocument doc, ModelObject o, JsonObject p, bool mirror)
+        {
+            if (!(J.Get(p, "of") is { } of)) throw ApiException.BadParam("of", "the features to make again, by id, name or place in the history");
+            var list = o.Features ?? new List<ModelFeature>();
+            var keys = of is JsonArray many ? many.ToList() : new List<JsonNode?> { of };
+            if (list.Count == 0 || keys.Count == 0) throw ApiException.BadParam("of", "'" + o.Name + "' has no features to make again");
+            var sources = keys.Select((k, i) => FeatureBy(list, k, "of[" + i + "]")).ToList();
+            if (sources.FirstOrDefault(f => f.EdgeRule != null) is { } ruled) throw ApiException.BadParam("of", "'" + ruled.Name + "' finds its edges by a rule: put it after the pattern, it reaches the copies too");
+            var world = doc.WorldMatrix(o);
+            var toLocal = world.Inverse();
+            var pattern = new FeaturePattern();
+            Dictionary<string, string>? formulas = null;
+            double[] A(Vec3 v) => new[] { v.X, v.Y, v.Z };
+            if (mirror)
+            {
+                // the plane through the part's middle unless a point of it is given
+                var normal = J.Has(p, "normal") ? Dir(p, "normal", Vec3.UnitX) : AxisOf(p, "plane", Vec3.UnitX);
+                var centre = Point(p, "center") ?? world.Apply(Vec3.Zero);
+                pattern.Kind = PatternKind.Mirror;
+                Vec3 c = toLocal.Apply(centre), n = toLocal.ApplyVector(normal).Normalized();
+                pattern.Axis = A(c).Concat(A(n)).ToArray();
+            }
+            else
+            {
+                if (!J.Has(p, "count")) throw ApiException.BadParam("count", "how many, the original included");
+                bool round = J.Has(p, "axis") || J.Has(p, "center") || J.Has(p, "angle");
+                if (round && J.Has(p, "step")) throw ApiException.BadParam("step", "a row takes a step, a pattern round an axis takes axis, center and angle: not both");
+                if (round)
+                {
+                    pattern.Kind = PatternKind.Circular;
+                    Vec3 c = toLocal.Apply(Point(p, "center") ?? world.Apply(Vec3.Zero)), n = toLocal.ApplyVector(AxisOf(p, "axis", Vec3.UnitZ)).Normalized();
+                    pattern.Axis = A(c).Concat(A(n)).ToArray();
+                }
+                else
+                {
+                    var (step, f1) = PlaceOf(doc, J.Get(p, "step") ?? throw ApiException.BadParam("step", "from one to the next, [x, y, z] mm (or axis and center for a pattern round an axis)"), "step", "step");
+                    if (step.Length < 1e-9) throw ApiException.BadParam("step", "not zero");
+                    pattern.Step = A(toLocal.ApplyVector(step));
+                    formulas = f1;
+                    if (J.Has(p, "count2"))
+                    {
+                        var (step2, f2) = PlaceOf(doc, J.Get(p, "step2") ?? throw ApiException.BadParam("step2", "from one row to the next, [x, y, z] mm"), "step2", "step2");
+                        pattern.Step2 = A(toLocal.ApplyVector(step2));
+                        foreach (var kv in f2 ?? new Dictionary<string, string>()) (formulas ??= new Dictionary<string, string>(StringComparer.Ordinal))[kv.Key] = kv.Value;
+                    }
+                }
+            }
+
+            var made = ModelFeatures.AddPattern(o, sources, pattern);
+            made.Expressions = formulas;
+            foreach (string name in new[] { "count", "count2", "angle" })
+                if (J.Has(p, name)) SetFeature(doc, o, made, name, J.Get(p, name), name);
+            made.Name = pattern.Describe();
+            if (o.FeatureNotes[o.Features!.IndexOf(made)] is { } note && note.StartsWith("Uygulanamadı", StringComparison.Ordinal)) throw ApiException.BadParam("of", note);
         }
 
         private static T Parse<T>(string text, string name, T fallback) where T : struct, Enum =>
@@ -235,11 +481,15 @@ namespace RobotTwin.CoreSim.Automation
             for (int i = 0; i < (o.Features?.Count ?? 0); i++)
             {
                 var f = o.Features![i];
-                features.Add(new JsonObject
+                var j = new JsonObject
                 {
-                    ["index"] = i, ["name"] = f.Name, ["kind"] = f.Kind.ToString().ToLowerInvariant(), ["suppressed"] = f.Suppressed,
+                    ["index"] = i, ["id"] = f.Id, ["name"] = f.Name, ["kind"] = f.Kind.ToString().ToLowerInvariant(), ["suppressed"] = f.Suppressed,
+                    ["values"] = new JsonObject(ModelFeatures.Dimensions(doc, o, f).GroupBy(d => d.Key).Select(g => new KeyValuePair<string, JsonNode?>(g.Key, J.N(g.First().Value)))),
                     ["note"] = i < notes.Count ? notes[i] : null
-                });
+                };
+                if (f.Pattern != null) j["of"] = J.Strs(f.Pattern.Sources);
+                if (f.Expressions is { Count: > 0 }) j["formulas"] = new JsonObject(f.Expressions.Select(kv => new KeyValuePair<string, JsonNode?>(kv.Key, kv.Value)));
+                features.Add(j);
             }
 
             return new JsonObject
@@ -282,6 +532,7 @@ namespace RobotTwin.CoreSim.Automation
                         string key = J.ReqStr(b, "param");
                         var spec = specs.FirstOrDefault(x => string.Equals(x.Key, key, StringComparison.OrdinalIgnoreCase)) ?? throw ApiException.Missing("param", key, specs.Select(x => x.Key));
                         string formula = J.ReqStr(b, "formula").Trim();
+                        o.Anchor ??= "bottom";   // [api-cad] a part that changes with a formula keeps its foot where it stands
                         (o.Primitive.Expressions ??= new Dictionary<string, string>(StringComparer.Ordinal))[spec.Key] = formula;
                         o.Invalidate();
                     }
@@ -301,10 +552,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
 
                 var json = (JsonObject)ModelJson(doc);
-                json["parameters"] = new JsonArray((doc.Parameters ?? new List<ModelParameter>()).Select(x => (JsonNode)new JsonObject
-                {
-                    ["name"] = x.Name, ["expression"] = x.Expression, ["value"] = J.N(x.Value)
-                }).ToArray());
+                json["parameters"] = ParametersJson(doc);
                 return json;
             });
         }

@@ -53,5 +53,21 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(8000 - Ngon(2.0) * 6.2, b.LocalMesh().Volume(), 0);   // Ø4 × 5.7 + 0.5 for the melt
             Assert.Contains("gömme somun", HoleWizard.Describe(new DrillSpec { Type = HoleType.Insert }));
         }
+
+        [Fact]
+        public void AThreadedHoleTakesItsScrew()
+        {
+            // [api-cad] an M4 threaded hole through a 10 mm plate, and the bolt of that size seated in it
+            var doc = new ModelDocument();
+            var plate = ModelOps.AddPrimitive(doc, PrimitiveKind.Box);
+            plate.Primitive!.Set("z", 10);
+            plate.Transform.Position = new Vec3(0, 0, 5);
+            ModelFeatures.AddHole(doc, plate, new Vec3(0, 0, 10), Vec3.UnitZ, new DrillSpec { Size = "M4", Type = HoleType.Threaded });
+            var mesh = doc.WorldMesh(plate);
+            Assert.True(mesh.IsClosed);
+            double minor = ScrewThread.MinorDiameter(4, 0.7), gone = 20 * 20 * 10 - mesh.Volume();
+            Assert.InRange(gone, Math.PI * minor * minor / 4 * 10, Math.PI * 4 * 10);
+            Assert.Contains("dişli delik", HoleWizard.Describe(new DrillSpec { Type = HoleType.Threaded, Size = "M4" }));
+        }
     }
 }

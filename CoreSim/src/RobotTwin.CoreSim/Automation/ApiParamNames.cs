@@ -17,6 +17,7 @@ namespace RobotTwin.CoreSim.Automation
             "acceleration", "axes", "force", "large_displacement", "pressure", "rpm", "stiffness", "limits", "torque", "case", "combinations", "moments", "preload", "tightening", "head", "swing", "factors", "gravity_case",   // [fem-yukler] part.stress
             "vector", "frame", "rise", "fall", "frequency_hz", "repeat", "every", "limit", "whole", "when", "again", "zone",   // [yuk-cizelgesi] load.add, load.set
             "model",   // [hf-baglanti] world.couplings
+            "arc", "c", "chamfer", "circle", "clearance", "constraints", "construction", "count2", "d", "deflection_mm", "ellipse", "entities", "external", "feature", "fillet", "heights", "major", "make", "minor", "mirror", "pattern", "plane", "polyline", "rect", "replace", "search", "set", "spline", "step2", "through", "values", "x_axis",   // [api-cad] model.sketch, model.feature, model.library, model.import
             "a", "accuracy", "action_latency_ms", "actions", "actuator", "after_s", "air", "align", "all", "alpha",
             "ambient", "ambient_c", "anchor", "angle", "angle_deg", "angle_max", "angle_min", "angular_velocity", "any", "apply",
             "area_m2", "arena", "armed", "arms", "around", "arrow_scale", "at", "awg", "axis", "b", "background", "band", "base",

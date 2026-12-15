@@ -229,9 +229,20 @@ namespace RobotWin.Studio.Modeling
             if (_cube != null) return;
             _cube = new RobotWin.Studio.Shell.ViewCube { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 22, 22, 0) };
             _cube.SetCamera(Cam.Yaw, Cam.Pitch);
-            _cube.ViewRequested += (yaw, pitch) => SetView(yaw, pitch, "Küp", Cam.Ortho);
+            _cube.ViewRequested += (yaw, pitch) => SetView(yaw, pitch, FaceName(yaw, pitch), Cam.Ortho);
             Children.Add(_cube);
             _overlay.CubeShown = true;
+        }
+
+        /// <summary>The side the view cube turned to, by the name its key gives it; a corner or an edge is the user's own view.</summary>
+        private static string FaceName(double yaw, double pitch)
+        {
+            const double near = 0.02;
+            if (Math.Abs(pitch) > Math.PI / 2 - near) return pitch > 0 ? "Üstten" : "Alttan";
+            if (Math.Abs(pitch) > near) return "Kullanıcı";
+            foreach (var (side, name) in new[] { (Math.PI / 2, "Önden"), (-Math.PI / 2, "Arkadan"), (Math.PI, "Sağdan"), (0.0, "Soldan") })
+                if (Math.Abs(Math.IEEERemainder(yaw - side, 2 * Math.PI)) < near) return name;
+            return "Kullanıcı";
         }
 
         public void SetView(double yaw, double pitch, string name, bool ortho = true)

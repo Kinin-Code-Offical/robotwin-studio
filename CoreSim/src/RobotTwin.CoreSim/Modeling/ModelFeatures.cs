@@ -34,7 +34,13 @@ namespace RobotTwin.CoreSim.Modeling
         /// part's frame and found again on the part as the features before it leave it, so the width and the segments stay
         /// editable and the part is rebuilt (Modeling/MeshCut.Bevel does the cut).
         /// </summary>
-        Bevel
+        Bevel,
+
+        /// <summary>
+        /// [api-cad] Earlier features made again along a line, round an axis or beyond a plane (Modeling/FeaturePattern.cs): the
+        /// copies follow their originals whenever those change.
+        /// </summary>
+        Pattern
     }
 
     /// <summary>
@@ -45,7 +51,31 @@ namespace RobotTwin.CoreSim.Modeling
     public sealed class ModelFeature
     {
         public string Name { get; set; } = "";
+
+        /// <summary>[api-cad] A name that stays with the feature wherever it stands in the history (a pattern's sources); null until one is needed.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Id { get; set; }
+
         public FeatureKind Kind { get; set; }
+
+        /// <summary>[api-cad] What a <see cref="FeatureKind.Pattern"/> makes again, and where.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public FeaturePattern? Pattern { get; set; }
+
+        /// <summary>
+        /// [api-cad] The tool stands on the face it works on: its placement is a point of that face with Z running on into the part
+        /// (a cut) or out of it (a join), and the tool's own height is how far it goes. False: the placement is the tool's middle.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool OnFace { get; set; }
+
+        /// <summary>[api-cad] A cut from its face right through the part, however thick that is when the part is rebuilt.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool Through { get; set; }
+
+        /// <summary>[api-cad] Measures given by a formula of the model's parameters (Modeling/FeatureDimensions.cs: name → formula); null when none.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Dictionary<string, string>? Expressions { get; set; }
 
         /// <summary>Left out of the part while set (SolidWorks' Suppress).</summary>
         public bool Suppressed { get; set; }
@@ -99,7 +129,12 @@ namespace RobotTwin.CoreSim.Modeling
         public ModelFeature Clone() => new ModelFeature
         {
             Name = Name,
+            Id = Id,
             Kind = Kind,
+            Pattern = Pattern?.Clone(),
+            OnFace = OnFace,
+            Through = Through,
+            Expressions = Expressions == null ? null : new Dictionary<string, string>(Expressions, StringComparer.Ordinal),
             Suppressed = Suppressed,
             Primitive = Primitive?.Clone(),
             Mesh = Mesh == null ? null : new MeshData { VertexCount = Mesh.VertexCount, FaceCount = Mesh.FaceCount, Positions = Mesh.Positions, Faces = Mesh.Faces },
@@ -119,7 +154,7 @@ namespace RobotTwin.CoreSim.Modeling
     /// and the features after it, applied in order every time the part is rebuilt. A boolean or a hole made in the
     /// modeller becomes a feature instead of being baked into a mesh, so its tool keeps its parameters.
     /// </summary>
-    public static class ModelFeatures
+    public static partial class ModelFeatures
     {
         /// <summary>The part with its features applied in order (the suppressed ones left out).</summary>
         public static PolyMesh Apply(PolyMesh mesh, IReadOnlyList<ModelFeature> features) => Apply(mesh, features, null);
@@ -143,48 +178,7 @@ namespace RobotTwin.CoreSim.Modeling
                 var before = mesh;
                 try
                 {
-                    if (f.Kind == FeatureKind.Hole)
-                    {
-                        mesh = Drill(mesh, f);
-                    }
-                    else if (f.Kind == FeatureKind.Rib)
-                    {
-                        mesh = AddRib(mesh, f);
-                    }
-                    else if (f.Kind == FeatureKind.Bevel)
-                    {
-                        // [basliksiz-uretim] a cut before it leaves the part's corners as separate vertices and the faces by
-                        // the edges in triangles: one vertex for each corner and the faces whole again, so the bevel reaches
-                        // every face at its ends and follows the faces' own edges, not a triangle's diagonal
-                        var cut = mesh.Clone();
-                        var wb = cut.Bounds;
-                        cut.Weld(Math.Max(1e-9, 1e-9 * (wb.Max - wb.Min).Length));
-                        var edges = f.EdgeRule != null ? SharpEdges(cut, f.EdgeRule) : FindEdges(cut, f.Edges);
-                        if (edges.Count == 0) note = "Kenar bulunamadı: önceki bir adım onu değiştirmiş.";
-                        else
-                        {
-                            JoinFlatFaces(cut, edges.SelectMany(e => new[] { e.A, e.B }), 1.5 * f.Width);
-                            MoveBridges(cut, edges.SelectMany(e => new[] { e.A, e.B }));
-                            DropStraightVertices(cut, edges.SelectMany(e => new[] { e.A, e.B }));
-                            MeshCut.Bevel(cut, edges, f.Width, Math.Max(1, f.Segments));
-                            SplitKeyholes(cut);
-                            mesh = cut;
-                        }
-                    }
-                    else
-                    {
-                        var tool = ToolMesh(f);
-                        if (tool.IsEmpty)
-                        {
-                            note = "Araç boş: parçaya bir şey yapmıyor.";
-                        }
-                        else
-                        {
-                            var op = f.Kind == FeatureKind.Join ? BooleanOp.Union : f.Kind == FeatureKind.Intersect ? BooleanOp.Intersection : BooleanOp.Difference;
-                            mesh = Csg.Apply(mesh, tool, op);
-                        }
-                    }
-
+                    mesh = f.Kind == FeatureKind.Pattern ? MakePattern(mesh, f, features, out note) : ApplyOne(mesh, f, out note);
                     if (note == null && notes != null) note = Effect(before, mesh, f);
                 }
                 catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is IndexOutOfRangeException)
@@ -194,6 +188,55 @@ namespace RobotTwin.CoreSim.Modeling
                 }
 
                 notes?.Add(note);
+            }
+
+            return mesh;
+        }
+
+        /// <summary>One feature that works on the part itself (every kind but a pattern).</summary>
+        private static PolyMesh ApplyOne(PolyMesh mesh, ModelFeature f, out string? note)
+        {
+            note = null;
+            if (f.Kind == FeatureKind.Hole)
+            {
+                mesh = Drill(mesh, f);
+            }
+            else if (f.Kind == FeatureKind.Rib)
+            {
+                mesh = AddRib(mesh, f);
+            }
+            else if (f.Kind == FeatureKind.Bevel)
+            {
+                // [basliksiz-uretim] a cut before it leaves the part's corners as separate vertices and the faces by
+                // the edges in triangles: one vertex for each corner and the faces whole again, so the bevel reaches
+                // every face at its ends and follows the faces' own edges, not a triangle's diagonal
+                var cut = mesh.Clone();
+                var wb = cut.Bounds;
+                cut.Weld(Math.Max(1e-9, 1e-9 * (wb.Max - wb.Min).Length));
+                var edges = f.EdgeRule != null ? SharpEdges(cut, f.EdgeRule) : FindEdges(cut, f.Edges);
+                if (edges.Count == 0) note = "Kenar bulunamadı: önceki bir adım onu değiştirmiş.";
+                else
+                {
+                    JoinFlatFaces(cut, edges.SelectMany(e => new[] { e.A, e.B }), 1.5 * f.Width);
+                    MoveBridges(cut, edges.SelectMany(e => new[] { e.A, e.B }));
+                    DropStraightVertices(cut, edges.SelectMany(e => new[] { e.A, e.B }));
+                    MeshCut.Bevel(cut, edges, f.Width, Math.Max(1, f.Segments));
+                    SplitKeyholes(cut);
+                    mesh = cut;
+                }
+            }
+            else
+            {
+                var tool = ToolMesh(f, mesh);
+                if (tool.IsEmpty)
+                {
+                    note = "Araç boş: parçaya bir şey yapmıyor.";
+                }
+                else
+                {
+                    var op = f.Kind == FeatureKind.Join ? BooleanOp.Union : f.Kind == FeatureKind.Intersect ? BooleanOp.Intersection : BooleanOp.Difference;
+                    mesh = Csg.Apply(mesh, tool, op);
+                }
             }
 
             return mesh;
@@ -531,17 +574,55 @@ namespace RobotTwin.CoreSim.Modeling
             {
                 FeatureKind.Hole => "Etkisiz: delik parçaya değmiyor.",
                 FeatureKind.Rib => "Etkisiz: nervür parçaya değmiyor.",
+                FeatureKind.Pattern => "Etkisiz: kopyalar parçaya değmiyor.",
                 FeatureKind.Join => "Etkisiz: araç parçanın içinde kalıyor.",
                 FeatureKind.Intersect => "Etkisiz: parça aracın içinde kalıyor.",
                 _ => "Etkisiz: araç parçaya değmiyor."
             };
         }
 
-        /// <summary>A tool body where it sits in the part's frame.</summary>
-        public static PolyMesh ToolMesh(ModelFeature f)
+        /// <summary>A tool body where it sits in the part's frame; one that goes right through is as long as <paramref name="part"/> is deep there.</summary>
+        public static PolyMesh ToolMesh(ModelFeature f, PolyMesh? part = null)
         {
+            if (f.OnFace && f.Primitive != null) return FaceTool(f, part).Transform(f.Placement);   // [api-cad]
             var m = f.Primitive != null ? PrimitiveBuilder.Build(f.Primitive).Clone() : f.Mesh?.ToPolyMesh() ?? new PolyMesh();
             return m.Transform(f.Placement);
+        }
+
+        /// <summary>The measure a tool is drawn out along: its height.</summary>
+        internal static string? HeightKey(PrimitiveSpec s) => s.Kind switch
+        {
+            PrimitiveKind.Box or PrimitiveKind.Wedge => "z",
+            PrimitiveKind.Cylinder or PrimitiveKind.Cone or PrimitiveKind.Tube or PrimitiveKind.Extrude or PrimitiveKind.Loft => "h",
+            PrimitiveKind.Plate => "t",
+            PrimitiveKind.Part => PrimitiveSchema.For(s).Any(p => p.Key == "l") ? "l" : null,
+            _ => null
+        };
+
+        /// <summary>
+        /// [api-cad] A tool standing on a face, in the feature's frame: from the face (z = 0) on by its height. A cut begins a
+        /// millimetre above the face, so no face of it lies on the part's; a through one ends past the far side.
+        /// </summary>
+        private static PolyMesh FaceTool(ModelFeature f, PolyMesh? part)
+        {
+            var spec = f.Primitive!.Clone();
+            string? key = HeightKey(spec);
+            double above = f.Kind == FeatureKind.Cut ? 1 : 0;
+            if (key != null)
+            {
+                double deep = spec.Get(key);
+                if (f.Through && part != null && !part.IsEmpty)
+                {
+                    var from = f.Placement.Apply(Vec3.Zero);
+                    var along = f.Placement.ApplyVector(Vec3.UnitZ).Normalized();
+                    deep = Math.Max(1, part.Vertices.Max(v => (v - from).Dot(along)) + 1);
+                }
+
+                spec.Set(key, deep + above);
+            }
+
+            var m = PrimitiveBuilder.Build(spec).Clone();
+            return m.Translate(new Vec3(0, 0, -m.Bounds.Min.Z - above));
         }
 
         private static PolyMesh Drill(PolyMesh mesh, ModelFeature f)
@@ -655,6 +736,17 @@ namespace RobotTwin.CoreSim.Modeling
             {
                 sb.Append((int)f.Kind).Append(f.Suppressed ? 's' : 'a').Append(':');
                 if (f.Primitive != null) sb.Append(f.Primitive.CacheKey());
+                // [api-cad] every measure of the feature: a fillet's width changed by a formula rebuilds the part too
+                if (f.OnFace || f.Through) sb.Append(f.OnFace ? 'f' : ' ').Append(f.Through ? 't' : ' ');
+                if (f.Id != null) sb.Append('#').Append(f.Id);
+                if (f.Pattern != null) sb.Append('p').Append(f.Pattern.Stamp());
+                if (f.Kind == FeatureKind.Bevel)
+                {
+                    sb.Append('b').Append(f.Width.ToString("R", CultureInfo.InvariantCulture)).Append('/').Append(f.Segments).Append(f.EdgeRule);
+                    if (f.Edges != null)
+                        foreach (var v in f.Edges) sb.Append(',').Append(v.ToString("R", CultureInfo.InvariantCulture));
+                }
+
                 if (f.Mesh != null) sb.Append('m').Append(f.Mesh.VertexCount).Append(',').Append(f.Mesh.FaceCount).Append(',').Append(f.Mesh.Positions.Length);
                 if (f.Drill != null) sb.Append('d').Append(f.Drill.Type).Append(f.Drill.Size).Append(f.Drill.Fit).Append(f.Drill.Depth.ToString("R", CultureInfo.InvariantCulture));
                 if (f.Matrix != null)
@@ -742,12 +834,18 @@ namespace RobotTwin.CoreSim.Modeling
         {
             if (o.Features == null || index < 0 || index >= o.Features.Count) return null;
             var f = o.Features[index];
-            if (f.Kind is FeatureKind.Hole or FeatureKind.Rib) return null;   // no tool body to give back
+            if (f.Kind is FeatureKind.Hole or FeatureKind.Rib or FeatureKind.Bevel or FeatureKind.Pattern) return null;   // no tool body to give back
             var t = new ModelObject { Name = f.Name.Contains(": ") ? f.Name.Substring(f.Name.IndexOf(": ", StringComparison.Ordinal) + 2) : f.Name };
-            if (f.Primitive != null) t.Primitive = f.Primitive.Clone();
+            var place = f.Placement;
+            if (f.Primitive != null)
+            {
+                t.Primitive = f.Primitive.Clone();
+                if (f.OnFace) place *= Affine.Translate(new Vec3(0, 0, PrimitiveSchema.BottomOffset(t.Primitive)));   // [api-cad] back on its own middle
+            }
             else t.SetMesh(f.Mesh?.ToPolyMesh() ?? new PolyMesh());
+
             doc.Add(t);
-            ModelOps.SetWorldMatrix(doc, t, doc.WorldMatrix(o) * f.Placement);
+            ModelOps.SetWorldMatrix(doc, t, doc.WorldMatrix(o) * place);
             Remove(o, index);
             return t;
         }

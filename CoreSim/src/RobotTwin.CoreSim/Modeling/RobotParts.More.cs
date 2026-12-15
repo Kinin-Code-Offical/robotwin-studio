@@ -8,7 +8,7 @@ namespace RobotTwin.CoreSim.Modeling
     /// <summary>
     /// [model-kutuphane] The library's further parts, each to the measures of the thing it holds or drives: board plates on
     /// the Arduino Uno's and the Raspberry Pi's own hole patterns, a hex standoff and a spacer for M3, an HC-SR04 holder, an
-    /// N20 motor clamp, a cable clip, an 18650 cell holder, a spur gear with involute teeth, a GT2 pulley and a shaft coupler.
+    /// N20 motor clamp, a cable clip, an 18650 cell holder, spur, helical, ring gears and racks with involute teeth, a GT2 pulley and a shaft coupler.
     /// </summary>
     public static partial class RobotParts
     {
@@ -52,17 +52,29 @@ namespace RobotTwin.CoreSim.Modeling
                 new ParamSpec("n", "Hücre sayısı", "", 2, 1, 6, true), new ParamSpec("d", "Hücre çapı", "mm", 18.6, 14, 34), new ParamSpec("len", "Hücre boyu", "mm", 65.5, 40, 80),
                 new ParamSpec("wall", "Duvar kalınlığı", "mm", 2, 1.2, 4)
             }, Cell18650) { Category = "power" },
-            new PartTemplate("spur-gear", "Düz dişli", "Evolvent dişli (20° basınç açısı): modül ve diş sayısından adım dairesi m·z, diş üstü m·(z + 2).", "Naylon", "#E0A030", new[]
+            new PartTemplate("spur-gear", "Düz ve helis dişli", "Evolvent dişli: adım dairesi m·z, diş üstü m·(z + 2 + 2x). Diş dibi, dişi açan kremayerin bıraktığı eğri; az dişte alttan kesilir.", "NAYLON", "#E0A030", new[]
             {
-                new ParamSpec("m", "Modül", "mm", 1, 0.3, 5), new ParamSpec("z", "Diş sayısı", "", 20, 8, 150, true), new ParamSpec("t", "Kalınlık", "mm", 6, 1, 50),
-                new ParamSpec("bore", "Mil deliği", "mm", 5, 0, 60)
+                new ParamSpec("m", "Modül", "mm", 1, 0.2, 10), new ParamSpec("z", "Diş sayısı", "", 20, 5, 200, true), new ParamSpec("t", "Kalınlık", "mm", 6, 1, 100),
+                new ParamSpec("bore", "Mil deliği", "mm", 5, 0, 200), new ParamSpec("pa", "Basınç açısı", "°", 20, 14.5, 30), new ParamSpec("x", "Profil kaydırma", "", 0, -0.5, 1),
+                new ParamSpec("bl", "Diş boşluğu", "mm", 0, 0, 2), new ParamSpec("helix", "Helis açısı", "°", 0, -45, 45)
             }, SpurGear) { Category = "motion" },
+            new PartTemplate("ring-gear", "İç dişli", "Dişleri içeride olan halka: aynı modülde, daha az dişli bir dişliyi içine alır (planet redüktörü).", "NAYLON", "#C98A2B", new[]
+            {
+                new ParamSpec("m", "Modül", "mm", 1, 0.2, 10), new ParamSpec("z", "Diş sayısı", "", 48, 20, 300, true), new ParamSpec("t", "Kalınlık", "mm", 6, 1, 100),
+                new ParamSpec("rim", "Halka kalınlığı", "mm", 4, 0.5, 100), new ParamSpec("pa", "Basınç açısı", "°", 20, 14.5, 30), new ParamSpec("x", "Profil kaydırma", "", 0, -0.5, 0.5),
+                new ParamSpec("bl", "Diş boşluğu", "mm", 0, 0, 2), new ParamSpec("helix", "Helis açısı", "°", 0, -45, 45)
+            }, RingGear) { Category = "motion" },
+            new PartTemplate("gear-rack", "Kremayer", "Düz dişli çubuk: aynı modüldeki dişli bir turunda onu π·m·z ilerletir. Adım çizgisi merkezindedir.", "NAYLON", "#E0A030", new[]
+            {
+                new ParamSpec("m", "Modül", "mm", 1, 0.2, 10), new ParamSpec("z", "Diş sayısı", "", 20, 2, 300, true), new ParamSpec("t", "Kalınlık", "mm", 6, 1, 100),
+                new ParamSpec("back", "Adım çizgisinden sırta", "mm", 5, 0.5, 100), new ParamSpec("pa", "Basınç açısı", "°", 20, 14.5, 30), new ParamSpec("bl", "Diş boşluğu", "mm", 0, 0, 2)
+            }, GearRack) { Category = "motion" },
             new PartTemplate("gt2-pulley", "GT2 kasnağı", "GT2 kayış (2 mm adım) için dişli kasnak: 20 dişte adım dairesi 12,73 mm; iki flanş ve setuskur delikli göbek.", "PLA", "#8E6CC8", new[]
             {
                 new ParamSpec("z", "Diş sayısı", "", 20, 12, 60, true), new ParamSpec("belt", "Kayış genişliği", "mm", 6, 3, 15), new ParamSpec("bore", "Mil deliği", "mm", 5, 2, 12),
                 new ParamSpec("hub", "Göbek boyu", "mm", 7, 0, 20)
             }, Gt2Pulley) { Category = "motion" },
-            new PartTemplate("coupler", "Mil kaplini", "İki mili uç uca bağlayan kaplin; her yarısında bir M3 setuskur deliği.", "Alüminyum", "#B9BFC9", new[]
+            new PartTemplate("coupler", "Mil kaplini", "İki mili uç uca bağlayan kaplin; her yarısında bir M3 setuskur deliği.", "ALÜMİNYUM", "#B9BFC9", new[]
             {
                 new ParamSpec("od", "Dış çap", "mm", 19, 8, 50), new ParamSpec("l", "Boy", "mm", 25, 10, 80), new ParamSpec("d1", "Birinci mil", "mm", 5, 1, 30),
                 new ParamSpec("d2", "İkinci mil", "mm", 8, 1, 30)
@@ -177,54 +189,39 @@ namespace RobotTwin.CoreSim.Modeling
 
         // ------------------------------------------------------------------ motion
 
-        /// <summary>
-        /// A spur gear's outline: involute flanks (20° pressure angle) from the root (or the base circle) to the tip, the
-        /// tip and the root as arcs; addendum m, dedendum 1.25 m.
-        /// </summary>
-        internal static List<Vec2> GearOutline(double m, int z, double pressureDeg = 20)
+        /// <summary>A spur gear's outline (Modeling/GearGeometry.cs): module, teeth and pressure angle.</summary>
+        internal static List<Vec2> GearOutline(double m, int z, double pressureDeg = 20) => GearGeometry.Outline(new GearSpec { Module = m, Teeth = z, Pressure = pressureDeg });
+
+        private static GearSpec Gear(Func<string, double> p, bool turned = true) => new GearSpec
         {
-            double a = pressureDeg * Math.PI / 180;
-            double rp = m * z / 2, rb = rp * Math.Cos(a), ra = rp + m, rf = Math.Max(0.5 * m, rp - 1.25 * m);
-            static double Inv(double x) => Math.Tan(x) - x;
-            double half = Math.PI / (2 * z) + Inv(a);   // the half tooth angle at the base circle, as the involute leaves it
-            double Theta(double r) => r <= rb ? half : half - Inv(Math.Acos(rb / r));
-            var pts = new List<Vec2>();
-            const int flank = 8;
-            double r0 = Math.Max(rf, rb);
-            for (int i = 0; i < z; i++)
-            {
-                double c = 2 * Math.PI * i / z;
-                void At(double r, double ang) => pts.Add(new Vec2(r * Math.Cos(ang), r * Math.Sin(ang)));
-                if (rf < rb) At(rf, c - half);
-                for (int k = 0; k <= flank; k++)
-                {
-                    double r = r0 + (ra - r0) * k / flank;
-                    At(r, c - Theta(r));
-                }
-
-                for (int k = 1; k < 3; k++) At(ra, c - Theta(ra) + 2 * Theta(ra) * k / 3);
-                for (int k = flank; k >= 0; k--)
-                {
-                    double r = r0 + (ra - r0) * k / flank;
-                    At(r, c + Theta(r));
-                }
-
-                if (rf < rb) At(rf, c + half);
-                double next = 2 * Math.PI * (i + 1) / z - half;
-                At(rf, (c + half + next) / 2);   // the root between this tooth and the next
-            }
-
-            return pts;
-        }
+            Module = p("m"), Teeth = (int)Math.Round(p("z")), Pressure = p("pa"), Shift = turned ? p("x") : 0, Backlash = Math.Min(p("bl"), p("m")), Helix = turned ? p("helix") : 0
+        };
 
         private static PolyMesh SpurGear(Func<string, double> p)
         {
-            double m = p("m"), t = p("t");
-            int z = (int)Math.Round(p("z"));
-            double bore = Math.Min(p("bore"), m * z - 2.5 * m - 2);
+            var g = Gear(p);
+            double t = p("t"), bore = Math.Min(p("bore"), 2 * g.RootRadius - 1.5 * g.Module);
             var holes = new List<List<Vec2>>();
             if (bore > 0) holes.Add(SketchShape.Circle(bore).ToPolygon(40));
-            return PrimitiveBuilder.Extrude(GearOutline(m, z), holes, t).Translate(new Vec3(0, 0, t / 2));
+            return GearGeometry.Twisted(GearGeometry.Outline(g), holes, t, GearGeometry.Twist(g, t));
+        }
+
+        private static PolyMesh RingGear(Func<string, double> p)
+        {
+            var g = Gear(p);
+            double t = p("t"), outside = g.PitchRadius + g.Module * (GearGeometry.Dedendum + g.Shift) + p("rim"), twist = GearGeometry.Twist(g, t);
+            var teeth = GearGeometry.InternalOutline(g);
+            int round = Math.Max(64, g.Teeth * 2);
+            var circle = SketchShape.Circle(2 * outside).ToPolygon(round);
+            if (Math.Abs(twist) < 1e-9) return PrimitiveBuilder.Extrude(circle, new List<List<Vec2>> { teeth }, t).Translate(new Vec3(0, 0, t / 2));
+            return GearGeometry.TwistedRing(circle, teeth, t, twist);
+        }
+
+        private static PolyMesh GearRack(Func<string, double> p)
+        {
+            double t = p("t");
+            var g = Gear(p, turned: false);
+            return PrimitiveBuilder.Extrude(GearGeometry.RackOutline(g, Math.Max(p("back"), GearGeometry.Dedendum * g.Module + 0.5)), new List<List<Vec2>>(), t).Translate(new Vec3(0, 0, t / 2));
         }
 
         private static PolyMesh Gt2Pulley(Func<string, double> p)

@@ -102,48 +102,90 @@ namespace RobotTwin.CoreSim.Modeling
                 }
             }
 
-            var polysA = ToPolys(a, eps);
-            var polysB = ToPolys(b, eps);
-            var treeA = Build(polysA, eps);
-            var treeB = Build(polysB, eps);
-            var boxA = ba.Expanded(weldTol * 10);
-            var boxB = bb.Expanded(weldTol * 10);
-            Split(polysA, boxB, out var nearA, out var farA);
-            Split(polysB, boxA, out var nearB, out var farB);
+            var mesh = ToMesh(Clipped(0, eps, b), weldTol);
+            if (Whole(mesh) || !Whole(a) || !Whole(b)) return mesh;
 
-            var result = new List<Poly>();
-            switch (op)
+            // [api-cad] Two closed solids have to leave one. Where they did not, a sliver about as thin as the weld was closed on one side only
+            // (a thread's crest running out of a face at a grazing angle): welded finer or coarser, or cut in another order, it is whole. The
+            // last resort moves the tool by a millionth or two of the part's size.
+            double volume = mesh.Volume(), near = 1e-5 * Math.Max(Math.Abs(volume), size * size * weldTol);
+            foreach (var (order, fine, move) in new[] { (0, 1.0, 0), (0, 0.1, 0), (1, 1, 0), (1, 0.1, 0), (2, 1, 0), (0, 1, 1), (0, 1, 2), (1, 1, 3) })
             {
-                case BooleanOp.Union:
+                var tool = move == 0 ? b : b.Clone().Translate(new Vec3(0.61, -0.47, 0.64) * (1e-6 * size * move * (move == 2 ? -1 : 1)));
+                var pieces = Clipped(order, eps * fine, tool);
+                foreach (double weld in new[] { 1, 0.3, 3, 0.1, 10 })
                 {
-                    result.AddRange(farA);
-                    result.AddRange(farB);
-                    result.AddRange(Clip(treeB, nearA, false, eps));
-                    var bOut = Clip(treeA, nearB, false, eps);
-                    // Drop B faces coplanar with (and facing the same way as) A faces.
-                    result.AddRange(Flip(Clip(treeA, Flip(bOut), false, eps)));
-                    break;
-                }
-
-                case BooleanOp.Difference:
-                {
-                    result.AddRange(farA);
-                    result.AddRange(Flip(Clip(treeB, Flip(nearA), false, eps)));
-                    var bIn = Clip(treeA, nearB, true, eps);
-                    result.AddRange(Clip(treeA, Flip(bIn), true, eps));
-                    break;
-                }
-
-                default:
-                {
-                    var bIn = Clip(treeA, nearB, true, eps);
-                    result.AddRange(Flip(Clip(treeB, Flip(nearA), true, eps)));
-                    result.AddRange(Flip(Clip(treeA, Flip(bIn), true, eps)));
-                    break;
+                    if (order == 0 && fine == 1 && move == 0 && weld == 1) continue;   // that was the first
+                    var again = ToMesh(pieces, weldTol * weld);
+                    if (Math.Abs(again.Volume() - volume) <= near && Whole(again)) return again;
                 }
             }
 
-            return ToMesh(result, weldTol);
+            return mesh;
+
+            List<Poly> Clipped(int order, double eps, PolyMesh b)
+            {
+                var polysA = ToPolys(a, eps);
+                var polysB = ToPolys(b, eps);
+                var treeA = Build(polysA, eps, order);
+                var treeB = Build(polysB, eps, order);
+                var boxA = ba.Expanded(weldTol * 10);
+                var boxB = bb.Expanded(weldTol * 10);
+                Split(polysA, boxB, out var nearA, out var farA);
+                Split(polysB, boxA, out var nearB, out var farB);
+
+                var result = new List<Poly>();
+                switch (op)
+                {
+                    case BooleanOp.Union:
+                    {
+                        result.AddRange(farA);
+                        result.AddRange(farB);
+                        result.AddRange(Clip(treeB, nearA, false, eps));
+                        var bOut = Clip(treeA, nearB, false, eps);
+                        // Drop B faces coplanar with (and facing the same way as) A faces.
+                        result.AddRange(Flip(Clip(treeA, Flip(bOut), false, eps)));
+                        break;
+                    }
+
+                    case BooleanOp.Difference:
+                    {
+                        result.AddRange(farA);
+                        result.AddRange(Flip(Clip(treeB, Flip(nearA), false, eps)));
+                        var bIn = Clip(treeA, nearB, true, eps);
+                        result.AddRange(Clip(treeA, Flip(bIn), true, eps));
+                        break;
+                    }
+
+                    default:
+                    {
+                        var bIn = Clip(treeA, nearB, true, eps);
+                        result.AddRange(Flip(Clip(treeB, Flip(nearA), true, eps)));
+                        result.AddRange(Flip(Clip(treeA, Flip(bIn), true, eps)));
+                        break;
+                    }
+                }
+
+                return result;
+            }
+        }
+
+        /// <summary>Every edge between two faces, one each way: a closed solid.</summary>
+        private static bool Whole(PolyMesh m)
+        {
+            var edges = new Dictionary<long, int>();
+            foreach (var f in m.Faces)
+                for (int i = 0; i < f.Length; i++)
+                {
+                    int u = f[i], v = f[(i + 1) % f.Length];
+                    long key = PolyMesh.EdgeKey(u, v);
+                    // one way counts 1, the other 16: a whole edge is 17
+                    edges[key] = (edges.TryGetValue(key, out int n) ? n : 0) + (u < v ? 1 : 16);
+                }
+
+            foreach (int n in edges.Values)
+                if (n != 17) return false;
+            return edges.Count > 0 && m.IsClosed;   // and no two of its vertices in one place
         }
 
         private static double MaxExtent(Aabb b) => b.IsEmpty ? 0 : Math.Max(b.Size.X, Math.Max(b.Size.Y, b.Size.Z));
@@ -228,7 +270,7 @@ namespace RobotTwin.CoreSim.Modeling
 
         // ------------------------------------------------------------------ BSP
 
-        private static Node? Build(List<Poly> polys, double eps)
+        private static Node? Build(List<Poly> polys, double eps, int order)
         {
             if (polys.Count == 0) return null;
             var root = new Node();
@@ -237,7 +279,7 @@ namespace RobotTwin.CoreSim.Modeling
             while (stack.Count > 0)
             {
                 var (node, list) = stack.Pop();
-                int splitter = ChooseSplitter(list, eps);
+                int splitter = ChooseSplitter(list, eps, order);
                 node.Plane = list[splitter].P;
                 var front = new List<Poly>();
                 var back = new List<Poly>();
@@ -264,17 +306,17 @@ namespace RobotTwin.CoreSim.Modeling
             return root;
         }
 
-        /// <summary>Picks, among a few candidates, the plane that splits the fewest polygons.</summary>
-        private static int ChooseSplitter(List<Poly> list, double eps)
+        /// <summary>Picks, among a few candidates, the plane that splits the fewest polygons; <paramref name="order"/> other than 0 looks at other ones.</summary>
+        private static int ChooseSplitter(List<Poly> list, double eps, int order)
         {
-            if (list.Count <= 3) return 0;
+            if (list.Count <= 3) return order % list.Count;
             int candidates = Math.Min(5, list.Count);
             int best = 0;
             int bestScore = int.MaxValue;
             int sample = Math.Min(list.Count, 64);
             for (int c = 0; c < candidates; c++)
             {
-                int idx = c * list.Count / candidates;
+                int idx = (c * list.Count / candidates + order * 7919) % list.Count;
                 var plane = list[idx].P;
                 int splits = 0, front = 0, back = 0;
                 for (int s = 0; s < sample; s++)

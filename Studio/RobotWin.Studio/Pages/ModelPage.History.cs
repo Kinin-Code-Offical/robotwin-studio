@@ -68,7 +68,12 @@ namespace RobotWin.Studio.Pages
                     Item("Yukarı al", () => _ed.Do("Özellik yukarı alındı", () => ModelFeatures.Move(o, index, -1)), index > 0);
                     Item("Aşağı al", () => _ed.Do("Özellik aşağı alındı", () => ModelFeatures.Move(o, index, 1)), index < list.Count - 1);
                     menu.Items.Add(new Separator());
-                    if (f.Kind is not (FeatureKind.Hole or FeatureKind.Rib or FeatureKind.Bevel))
+                    // [api-cad] the feature made again
+                    Item("Doğrusal desen", () => AddPatternOf(o, f, PatternKind.Linear));
+                    Item("Dairesel desen", () => AddPatternOf(o, f, PatternKind.Circular));
+                    Item("Ayna", () => AddPatternOf(o, f, PatternKind.Mirror));
+                    menu.Items.Add(new Separator());
+                    if (f.Kind is not (FeatureKind.Hole or FeatureKind.Rib or FeatureKind.Bevel or FeatureKind.Pattern) && !ModelFeatures.IsThread(f))
                         Item("Aracı ayır", () => _ed.Do("Araç geri alındı", () =>
                         {
                             var t = ModelFeatures.Extract(_ed.Doc, o, index);
@@ -117,7 +122,7 @@ namespace RobotWin.Studio.Pages
                     Props.Children.Add(why);
                 }
 
-                if (open) FeatureEditor(f);
+                if (open) FeatureEditor(o, f);
             }
 
             var bake = SmallButton("Geçmişi ağa uygula", _ed.ConvertToMesh, "Taban ve özellikler tek bir düzenlenebilir ağ olur; parametreler kaybolur");
@@ -148,20 +153,10 @@ namespace RobotWin.Studio.Pages
             if (Find(Props) is { } head) scroll.ScrollToVerticalOffset(Math.Max(0, head.TransformToAncestor(Props).Transform(new Point(0, 0)).Y - 10));
         }
 
-        private void FeatureEditor(ModelFeature f)
+        private void FeatureEditor(ModelObject o, ModelFeature f)
         {
             var host = new StackPanel { Margin = new Thickness(22, 2, 0, 8) };
             Props.Children.Add(host);
-            if (f.Primitive is { } spec)
-            {
-                foreach (var p in PrimitiveSchema.For(spec))
-                {
-                    var ps = p;
-                    double step = ps.Integer ? 1 : ps.Unit == "°" ? 5 : 0.5;
-                    Num(host, ps.Label, spec.Get(ps.Key), ps.Unit, v => spec.Set(ps.Key, ps.Clamp(v)), ps.Label, true, step, 3, ps.Min, ps.Max, ps.Integer);
-                }
-            }
-
             if (f.Drill is { } drill)
             {
                 host.Children.Add(new TextBlock { Text = Shell.Lang.T("Ölçü"), Margin = new Thickness(0, 2, 0, 2) });   // [d10-7] K33: the boxes say what they are
@@ -190,28 +185,6 @@ namespace RobotWin.Studio.Pages
                     });
                 };
                 host.Children.Add(kind);
-                Num(host, "Derinlik", drill.Depth, "mm", v =>
-                {
-                    drill.Depth = Math.Max(0, v);
-                    f.Name = "Delik: " + HoleWizard.Describe(drill);
-                }, "Delik derinliği", true, 0.5, 2, 0, 1e5);
-            }
-
-            if (f.Kind == FeatureKind.Bevel)
-            {
-                // [d10-6] a chamfer's or a fillet's size and segments (1: a chamfer)
-                int edges = (f.Edges?.Length ?? 0) / 6;
-                Num(host, "Genişlik", f.Width, "mm", v =>
-                {
-                    f.Width = Math.Max(0.01, v);
-                    f.Name = ModelFeatures.BevelName(f.Width, f.Segments, edges);
-                }, "Kenar değişti", true, 0.1, 3, 0.01, 1e4);
-                Num(host, "Bölüm sayısı", f.Segments, "", v =>
-                {
-                    f.Segments = Math.Max(1, Math.Min(64, (int)Math.Round(v)));
-                    f.Name = ModelFeatures.BevelName(f.Width, f.Segments, edges);
-                }, "Kenar değişti", true, 1, 0, 1, 64);
-                return;
             }
 
             if (f.Rib is { Length: 9 } r)
@@ -223,16 +196,10 @@ namespace RobotWin.Studio.Pages
                     int k = i;
                     Num(host, names[i], r[k], "mm", v => r[k] = v, "Kaburga değişti", true, 0.5, 3);
                 }
-
-                Num(host, "Kalınlık", f.Thickness, "mm", v => f.Thickness = Math.Max(0.01, v), "Kaburga kalınlığı", true, 0.5, 2, 0.01, 1e4);
-                return;
             }
 
-            // its place in the part's frame
-            var m = f.Matrix ??= new[] { 1.0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0 };
-            Num(host, "Konum X", m[9], "mm", v => m[9] = v, "Özellik taşındı", true, 0.5, 3);
-            Num(host, "Konum Y", m[10], "mm", v => m[10] = v, "Özellik taşındı", true, 0.5, 3);
-            Num(host, "Konum Z", m[11], "mm", v => m[11] = v, "Özellik taşındı", true, 0.5, 3);
+            if (f.Pattern != null) PatternPlace(host, f);
+            FeatureMeasures(host, o, f);   // [api-cad] every measure, a number or a formula (Pages/ModelPage.FeatureValues.cs)
         }
     }
 }

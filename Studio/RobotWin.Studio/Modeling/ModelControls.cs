@@ -153,7 +153,7 @@ namespace RobotWin.Studio.Modeling
             set
             {
                 _formula = string.IsNullOrWhiteSpace(value) ? null : value;
-                _label.Text = _formula != null ? "ƒ " + _labelText : _labelText;
+                _label.Text = _formula != null ? "ƒ " + RobotWin.Studio.Shell.Lang.T(_labelText) : _labelText;
                 _box.ToolTip = _formula != null ? "= " + _formula : null;
                 _box.FontStyle = _formula != null ? FontStyles.Italic : FontStyles.Normal;
             }

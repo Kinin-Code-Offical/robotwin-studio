@@ -27,7 +27,10 @@ namespace RobotTwin.CoreSim.Modeling
         public IReadOnlyList<ParamSpec> Params { get; }
         public Func<Func<string, double>, PolyMesh> BuildMesh { get; }
 
-        /// <summary>[model-kutuphane] The library's group it is shown under: chassis, mount, motion, power.</summary>
+        /// <summary>[api-cad] A tool the features use, not a part to add: kept out of the library.</summary>
+        public bool Tool { get; init; }
+
+        /// <summary>[model-kutuphane] The library's group it is shown under: chassis, mount, fastener, motion, power.</summary>
         public string Category { get; init; } = "mount";
     }
 
@@ -36,10 +39,13 @@ namespace RobotTwin.CoreSim.Modeling
     {
         private const int HoleSeg = 32;
 
-        private static IReadOnlyList<PartTemplate>? _all;
+        private static IReadOnlyList<PartTemplate>? _all, _tools;
 
-        /// <summary>Every part: the first ones here, then the mounts, motion parts and holders of RobotParts.More.cs.</summary>
-        public static IReadOnlyList<PartTemplate> All => _all ??= Core().Concat(More()).ToArray();
+        /// <summary>Every part: the first ones here, then the mounts, motion parts and holders of RobotParts.More.cs and the standard parts of RobotParts.Standard.cs.</summary>
+        public static IReadOnlyList<PartTemplate> All => _all ??= Core().Concat(More()).Concat(Standard()).ToArray();
+
+        /// <summary>[api-cad] The tools that cut threads into a part, found by <see cref="Find"/> but not among the parts.</summary>
+        internal static IReadOnlyList<PartTemplate> Tools => _tools ??= ThreadTools();
 
         private static PartTemplate[] Core() => new[]
         {
@@ -76,7 +82,7 @@ namespace RobotTwin.CoreSim.Modeling
             new ParamSpec("screw", "Vida deliği çapı", "mm", 2.5, 1, 6), new ParamSpec("lid", "Kapak kalınlığı", "mm", 2.5, 1, 8)
         };
 
-        public static PartTemplate? Find(string? id) => id == null ? null : All.FirstOrDefault(t => t.Id == id);
+        public static PartTemplate? Find(string? id) => id == null ? null : All.FirstOrDefault(t => t.Id == id) ?? Tools.FirstOrDefault(t => t.Id == id);
 
         public static PolyMesh Build(PrimitiveSpec spec)
         {
@@ -105,7 +111,7 @@ namespace RobotTwin.CoreSim.Modeling
         {
             var result = new List<ModelObject>();
             var t = Find(templateId) ?? throw new ArgumentException("Bilinmeyen parça: " + templateId);
-            var o = new ModelObject { Name = t.Name, Primitive = CreateSpec(templateId), Material = t.Material, Color = t.Color };
+            var o = new ModelObject { Name = t.Name, Primitive = CreateSpec(templateId), Material = t.Material, Color = t.Color, Anchor = "bottom" };
             doc.Add(o);
             o.Transform.Position = new Vec3(x, y, PrimitiveSchema.BottomOffset(o.Primitive));
             result.Add(o);

@@ -547,5 +547,25 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(WorldObjectKind.Model, wo.Kind);
             Assert.Equal(12, MeshModel.FromEmbedded(wo.Mesh!).TriangleCount);
         }
+
+        [Fact]
+        public void APartStandsOnItsFootAndKeepsItsDimensions()
+        {
+            // [api-cad] a cylinder added on the floor made lower: it still stands there, its drilled hole where it was
+            var doc = new ModelDocument();
+            var o = ModelOps.AddPrimitive(doc, PrimitiveKind.Cylinder);
+            ModelFeatures.AddHole(doc, o, new Vec3(10, 0, 3), Vec3.UnitX, new DrillSpec { Size = "M2", Depth = 4 });
+            ModelFeatures.KeepFoot(o, () => o.Primitive!.Set("h", 8));
+            var b = doc.WorldMesh(o).Bounds;
+            Assert.Equal(0, b.Min.Z, 9);
+            Assert.Equal(8, b.Max.Z, 9);
+            Assert.Equal(3, doc.WorldMatrix(o).Apply(o.Features![0].Placement.Translation).Z, 9);
+            // nothing to bake: it is still a cylinder, not a mesh
+            Assert.False(ModelOps.ApplyTransform(doc, o));
+            Assert.NotNull(o.Primitive);
+            o.Transform.Rotation = new Vec3(0, 90, 0);
+            Assert.True(ModelOps.ApplyTransform(doc, o));
+            Assert.Null(o.Primitive);
+        }
     }
 }

@@ -28,8 +28,9 @@ namespace RobotTwin.CoreSim.Modeling
 
     /// <summary>
     /// [param] The model's parameters worked out in the order they need each other (a loop is reported, not followed), and
-    /// pushed into what is bound to them: a part's dimensions (<see cref="PrimitiveSpec.Expressions"/>) and a dimensioned
-    /// sketch's dimensions (<see cref="SketchConstraint.Expression"/>), whose sketches are then solved again.
+    /// pushed into what is bound to them: a part's dimensions (<see cref="PrimitiveSpec.Expressions"/>), its features' measures
+    /// (<see cref="ModelFeature.Expressions"/>) and a dimensioned sketch's dimensions (<see cref="SketchConstraint.Expression"/>),
+    /// whose sketches are then solved again.
     /// </summary>
     public static class ModelParameters
     {
@@ -105,44 +106,78 @@ namespace RobotTwin.CoreSim.Modeling
             var problems = Evaluate(doc);
             foreach (var o in doc.Objects)
             {
-                var spec = o.Primitive;
-                if (spec == null) continue;
-                if (spec.Expressions != null)
+                if (o.Primitive is { } spec)
                 {
-                    foreach (var kv in spec.Expressions)
+                    // the dimensions first worked out, then set together: the part is moved once, its foot where it was
+                    var values = new List<(string Key, double Value)>();
+                    foreach (var kv in spec.Expressions ?? new Dictionary<string, string>())
                     {
-                        if (TryValue(doc, kv.Value, out double v, out string? error)) spec.Set(kv.Key, v);
+                        if (TryValue(doc, kv.Value, out double v, out string? error)) values.Add((kv.Key, v));
                         else problems.Add($"{o.Name} · {kv.Key}: {error}");
                     }
+
+                    if (values.Any(x => spec.Get(x.Key) != x.Value))
+                        ModelFeatures.KeepFoot(o, () =>
+                        {
+                            foreach (var (key, value) in values) spec.Set(key, value);
+                        });
+                    foreach (var sketch in Sketches(spec)) Solve(doc, o, o.Name, sketch, problems);
                 }
 
-                var sketch = spec.Sketch?.Constrained;
-                if (sketch == null || sketch.Constraints.All(c => string.IsNullOrWhiteSpace(c.Expression))) continue;
-                var trial = sketch.Clone();
-                foreach (var c in trial.Constraints)
+                // [api-cad] the features' own measures, each set by its formula
+                foreach (var f in o.Features ?? new List<ModelFeature>())
                 {
-                    if (string.IsNullOrWhiteSpace(c.Expression)) continue;
-                    if (TryValue(doc, c.Expression!, out double v, out string? error)) c.Value = v;
-                    else problems.Add($"{o.Name} · {c.Id}: {error}");
-                }
+                    foreach (var kv in f.Expressions ?? new Dictionary<string, string>())
+                    {
+                        string where = $"{o.Name} · {f.Name} · {kv.Key}";
+                        if (!TryValue(doc, kv.Value, out double v, out string? error)) problems.Add($"{where}: {error}");
+                        else if (ModelFeatures.SetDimension(doc, o, f, kv.Key, v) is { } why) problems.Add($"{where}: {why}");
+                    }
 
-                if (trial.Solve(explain: false).State == SketchState.Conflicting)
-                {
-                    problems.Add($"{o.Name}: eskiz bu değerlerle çelişiyor, eski hâlinde kaldı");
-                    continue;
+                    if (f.Primitive != null)
+                        foreach (var sketch in Sketches(f.Primitive)) Solve(doc, o, $"{o.Name} · {f.Name}", sketch, problems);
                 }
-
-                spec.Sketch!.Constrained = trial;
-                spec.Sketch.ApplyConstrained();
             }
 
             return problems;
         }
 
+        /// <summary>[api-cad] Every profile a shape is made from: its section, a loft's other end, a boundary solid's sections.</summary>
+        public static IEnumerable<Sketch2D> Sketches(PrimitiveSpec spec) =>
+            new[] { spec.Sketch, spec.Sketch2 }.Concat(spec.Sections ?? new List<Sketch2D>()).Where(x => x != null).Select(x => x!);
+
+        /// <summary>A dimensioned sketch's formulas put into its dimensions and the sketch solved again; one they contradict stays as it was.</summary>
+        private static void Solve(ModelDocument doc, ModelObject o, string name, Sketch2D profile, List<string> problems)
+        {
+            var sketch = profile.Constrained;
+            if (sketch == null || sketch.Constraints.All(c => string.IsNullOrWhiteSpace(c.Expression))) return;
+            var trial = sketch.Clone();
+            foreach (var c in trial.Constraints)
+            {
+                if (string.IsNullOrWhiteSpace(c.Expression)) continue;
+                if (TryValue(doc, c.Expression!, out double v, out string? error)) c.Value = v;
+                else problems.Add($"{name} · {c.Id}: {error}");
+            }
+
+            if (trial.Solve(explain: false).State == SketchState.Conflicting)
+            {
+                problems.Add($"{name}: eskiz bu değerlerle çelişiyor, eski hâlinde kaldı");
+                return;
+            }
+
+            profile.Constrained = trial;
+            profile.ApplyConstrained();
+            o.Invalidate();
+        }
+
         /// <summary>Whether anything in the model uses a parameter (so a rename or removal can be warned about).</summary>
         public static bool IsUsed(ModelDocument doc, string name) =>
             (doc.Parameters ?? new List<ModelParameter>()).Any(p => p.Name != name && Expression.Names(p.Expression).Contains(name)) ||
-            doc.Objects.Any(o => o.Primitive?.Expressions?.Values.Any(e => Expression.Names(e).Contains(name)) == true ||
-                                 o.Primitive?.Sketch?.Constrained?.Constraints.Any(c => c.Expression != null && Expression.Names(c.Expression).Contains(name)) == true);
+            doc.Objects.Any(o => (o.Primitive != null && Uses(o.Primitive, name)) ||
+                                 (o.Features?.Any(f => f.Expressions?.Values.Any(e => Expression.Names(e).Contains(name)) == true || (f.Primitive != null && Uses(f.Primitive, name))) ?? false));
+
+        private static bool Uses(PrimitiveSpec spec, string name) =>
+            spec.Expressions?.Values.Any(e => Expression.Names(e).Contains(name)) == true ||
+            Sketches(spec).Any(x => x.Constrained?.Constraints.Any(c => c.Expression != null && Expression.Names(c.Expression).Contains(name)) == true);
     }
 }

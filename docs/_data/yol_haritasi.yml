@@ -6333,6 +6333,23 @@ asamalar:
     alan: API ve Headless
     oncelik: P1
     kim: Ana oturum
+    durum: bitti
+    tarih: 2026-12-15
+    kanit: CoreSim/src/RobotTwin.CoreSim/Automation/ApiSession.ModelSketch.cs, ApiSession.ModelFeature.cs, ApiSession.ModelLibrary.cs; Modeling/GearGeometry.cs, ScrewThread.cs, FeaturePattern.cs; Formats/StepWriter.cs; CoreSim/tests/RobotTwin.CoreSim.Tests/ApiCadTests.cs
+    not: 'Yapıldı (tasarim/api-cad.md): model.sketch, model.library, model.import; model.feature içinde çıkıntı, diş, desen, ayna ve formüllü ölçüler; diş dibi takımın eğrisi olan dişliler, iç dişli, kremayer; gerçek dişli cıvata, somun, saplama ve rulman; gerçek yüzeyli STEP yazıcısı (her işletim sisteminde). Uygulamada kütüphane grubu, desen menüsü, dişli delik ve STEP çıktısı. GearGeometryTests: takımın yuvarlanışından en çok 0,2 µm sapma, eş dişlilerde verilen boşluk ±4 µm. RealStepTests: on altı katının hacmi gmsh çekirdeğinde formülüyle 1e-12, çapraz silindirlerde 2e-6 içinde.'
+  - id: step-okuma
+    baslik: "STEP'in Windows dışında okunması"
+    ayrinti: "STEP, IGES ve BREP dosyaları Open CASCADE köprüsüyle yalnız Windows'ta okunuyor; başsız Linux paketi model.import ile CAD dosyası alamıyor. Yazmak her yerde çalışıyor. Yol: köprünün Linux derlemesi ya da motorun kendi okuyucusu (düzlem, silindir, koni, küre, torus ve B-spline yüzeyler)."
+    alan: API ve Headless
+    oncelik: P2
+    kim: Ana oturum
+    durum: yapilacak
+  - id: step-dis
+    baslik: 'Diş ve dişli yanağının STEP dosyasında eğri yüzeyle yazılması'
+    ayrinti: 'Vida dişi ve evolvent yanak STEP dosyasına düz parçalarla yazılıyor: sekiz M6 dişli delikli bir levha 12 878 yüz ve 14 MB tutuyor. Helis ve evolvent yüzeyler B-spline olarak yazılırsa dosya çok küçülür ve yüzey tam olur.'
+    alan: CAD
+    oncelik: P3
+    kim: Ana oturum
     durum: yapilacak
   - id: carpisma-denetim
     baslik: 'Çarpışma şeklinin hatası ve başlangıç denetimi'

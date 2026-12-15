@@ -727,33 +727,44 @@ namespace RobotTwin.CoreSim.Modeling
             return polys.Select(p => p.ToArray()).ToList();
         }
 
+        /// <summary>
+        /// Neighbouring pieces joined while they stay convex, always the first pair in order that can be. Only a piece that changed and the
+        /// later ones beside it are looked at again: a cap of a thousand triangles took a third of a second when each join began anew.
+        /// </summary>
         private void MergeConvex(List<List<int>> polys, Vec3 normal)
         {
-            bool changed = true;
-            while (changed)
+            var owner = new Dictionary<long, int>();
+            for (int i = 0; i < polys.Count; i++)
+                for (int k = 0; k < polys[i].Count; k++) owner[Directed(polys[i][k], polys[i][(k + 1) % polys[i].Count])] = i;
+            var gone = new bool[polys.Count];
+            var todo = new SortedSet<int>(Enumerable.Range(0, polys.Count));
+            while (todo.Count > 0)
             {
-                changed = false;
-                var edgeOwner = new Dictionary<long, int>();
-                for (int pi = 0; pi < polys.Count && !changed; pi++)
+                int pi = todo.Min;
+                todo.Remove(pi);
+                var p = polys[pi];
+                for (int k = 0; k < p.Count; k++)
                 {
-                    var p = polys[pi];
-                    for (int k = 0; k < p.Count && !changed; k++)
+                    int a = p[k], b = p[(k + 1) % p.Count];
+                    if (!owner.TryGetValue(Directed(b, a), out int qi) || qi >= pi) continue;
+                    var joined = MergeAlong(polys[qi], p, a, b);
+                    if (joined == null || !IsConvex(joined, normal)) continue;
+                    polys[qi] = joined;
+                    gone[pi] = true;
+                    todo.Add(qi);
+                    for (int j = 0; j < joined.Count; j++)
                     {
-                        int a = p[k], b = p[(k + 1) % p.Count];
-                        if (edgeOwner.TryGetValue(Directed(b, a), out int qi) && qi != pi)
-                        {
-                            var mergedPoly = MergeAlong(polys[qi], p, a, b);
-                            if (mergedPoly != null && IsConvex(mergedPoly, normal))
-                            {
-                                polys[qi] = mergedPoly;
-                                polys.RemoveAt(pi);
-                                changed = true;
-                            }
-                        }
-                        else edgeOwner[Directed(a, b)] = pi;
+                        int c = joined[j], d = joined[(j + 1) % joined.Count];
+                        owner[Directed(c, d)] = qi;
+                        if (owner.TryGetValue(Directed(d, c), out int next) && next > qi && !gone[next]) todo.Add(next);
                     }
+
+                    break;
                 }
             }
+
+            int at = 0;
+            polys.RemoveAll(_ => gone[at++]);
         }
 
         /// <summary>Joins polygon q (which has edge b→a) and p (which has edge a→b).</summary>

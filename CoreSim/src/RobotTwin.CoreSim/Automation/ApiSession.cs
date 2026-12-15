@@ -506,6 +506,7 @@ namespace RobotTwin.CoreSim.Automation
             AddSolderLifeMethods();   // [yorulma-omur] board.solder_life (Automation/ApiSession.SolderLife.cs)
             AddCfdSolveMethods();   // [cfd-sinir] cfd.solve (Automation/ApiSession.CfdSolve.cs)
             AddRenderQueueMethods();   // [kaynak-yonetimi] render.queue (Automation/ApiSession.RenderQueue.cs)
+            AddModelSketchMethods();   // [api-cad] model.sketch (Automation/ApiSession.ModelSketch.cs)
             AddModelFeatureMethods();   // [basliksiz-uretim] model.feature, model.constrain (Automation/ApiSession.ModelFeature.cs)
             AddModelMethods();   // [d12-6] model.new, model.open, model.edit, model.get, model.save, model.export (Automation/ApiSession.Model.cs)
             AddAssemblyMethods();   // [d12-6] assembly.open, assembly.save: the draft's Montaj built as a world
