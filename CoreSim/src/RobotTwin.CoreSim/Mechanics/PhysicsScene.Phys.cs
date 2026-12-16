@@ -328,7 +328,7 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         private static bool ActiveJoint(SceneJoint j) =>
-            j.MotorTorque != 0 || j.Drive != JointDrive.None;
+            j.MotorTorque != 0 || j.Drive != JointDrive.None || j.Flows != 0;
 
         private void BeginSleep(double dt)
         {

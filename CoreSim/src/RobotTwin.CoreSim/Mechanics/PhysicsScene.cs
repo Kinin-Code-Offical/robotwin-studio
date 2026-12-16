@@ -917,8 +917,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 j.StepForceImpulse = Vec3.Zero;
                 j.StepMotorImpulse = Vec3.Zero;
                 j.StepTorqueImpulse = Vec3.Zero;
-                if (!j.Enabled || j.Broken || j.CollideConnected || j.ParentSlot < 0) continue;
-                _noCollide.Add(PairKey(j.ParentSlot, j.ChildSlot));
+                int beside = (j.Through ?? j.ParentBody)?.Slot ?? -1;   // [canli-hasar] (a bend's two sides never meet; what its fixed end stands on it may)
+                if (!j.Enabled || j.Broken || j.CollideConnected || beside < 0) continue;
+                _noCollide.Add(PairKey(beside, j.ChildSlot));
             }
 
             foreach (var t in Tethers) t.StepImpulse = 0;   // [d20-8]
@@ -1036,9 +1037,11 @@ namespace RobotTwin.CoreSim.Mechanics
             // ---------------------------------------------------------- forces
             foreach (var j in Joints)
             {
-                if (!j.Enabled || j.Broken || j.MotorTorque == 0) continue;
+                if (!j.Enabled || j.Broken) continue;
+                if (j.YieldTorque > 0) StandAgainst(j, h);   // [canli-hasar]
+                if (j.AxisTorque == 0) continue;
                 ApplyJointMotor(j);
-                j.StepMotorImpulse += j.WorldAxis * (j.MotorTorque * h);
+                j.StepMotorImpulse += j.WorldAxis * (j.AxisTorque * h);
             }
 
             MeterBegin(count);   // [cf-enerji-defteri] the work of what pushes the bodies (Mechanics/PhysicsScene.Energy.cs)
@@ -1336,8 +1339,8 @@ namespace RobotTwin.CoreSim.Mechanics
             }
             else if (j.Kind == JointKind.Hinge)
             {
-                if (!j.ChildBody.IsStatic) j.ChildBody.AddTorque(axis * j.MotorTorque);
-                if (j.ParentBody != null && !j.ParentBody.IsStatic) j.ParentBody.AddTorque(axis * -j.MotorTorque);
+                if (!j.ChildBody.IsStatic) j.ChildBody.AddTorque(axis * j.AxisTorque);
+                if (j.ParentBody != null && !j.ParentBody.IsStatic) j.ParentBody.AddTorque(axis * -j.AxisTorque);
             }
         }
 
@@ -3236,6 +3239,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     var err = axis.Cross(aC);
                     AddAngular(ji, RolePerp0, p, c, b1, err.Dot(b1));
                     AddAngular(ji, RolePerp1, p, c, b2, err.Dot(b2));
+                    if (j.YieldTorque > 0) HoldSet(j, ji, p, c, axis, value);   // [canli-hasar] Mechanics/PhysicsScene.Yielding.cs
                 }
 
                 if (j.Kind == JointKind.Configurable)
@@ -3740,6 +3744,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             MeterPoints();   // [cf-enerji-defteri] a struck point block
+            if (_passing) PassThrough(h);   // [canli-hasar]
 
             for (int ji = 0; ji < Joints.Count; ji++)
             {
@@ -3798,6 +3803,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 else
                 {
                     j.Speed = (c.AngularVelocity - (pb?.AngularVelocity ?? Vec3.Zero)).Dot(axis);
+                    if (j.YieldTorque > 0) Yield(j, h);   // [canli-hasar]
                 }
             }
         }

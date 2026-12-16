@@ -6443,8 +6443,8 @@ asamalar:
     kim: Ana oturum
     durum: kismen
     tarih: 2026-12-16
-    kanit: 'LiveFatigueTests; Sandbox/WorldPhysics.Fatigue.cs'
-    not: 'Yorulma canlı: ankastre alüminyum çubuk S–N doğrusunun verdiği 1.646 çevrim yerine 1.700''de kopuyor, sürekli dayanımın altındaki çelik hiç yıpranmıyor, world.life harcanan ömrü veriyor. Sıcak parça daha az taşıyor, fazla hızlı dönen dağılıyor. Kalan: kalıcı bükülme, delaminasyon ve yapıştırıcı ayrılması, yönlü malzemelerin dayanımı.'
+    kanit: 'LiveFatigueTests, LiveBendingTests; Sandbox/WorldPhysics.Fatigue.cs, WorldPhysics.Bending.cs, Mechanics/BendLaw.cs'
+    not: 'Yorulma canlı: ankastre alüminyum çubuk S–N doğrusunun verdiği 1.646 çevrim yerine 1.700''de kopuyor, sürekli dayanımın altındaki çelik hiç yıpranmıyor, world.life harcanan ömrü veriyor. Sıcak parça daha az taşıyor, fazla hızlı dönen dağılıyor. Sünek parça eğilip öyle kalıyor: alüminyum çubukta katman toplamının verdiği 7,28° yerine 7,39°; vuruşun enerjisini bükülme emiyor, ileri geri bükülen tel çatlıyor. Kalan: delaminasyon ve yapıştırıcı ayrılması, yönlü malzemelerin dayanımı.'
   - id: akicilik-olcum
     baslik: 'Akıcılığın ölçüsü'
     ayrinti: 'Ortalama kare hızının yanında en kötü %1 ve %0,1 kareler, gerçek zaman oranı, kumandadan harekete gecikme, durumun yayınlanma gecikmesi ve çöp toplama duraklamaları --bench raporunda ve CI sınırlarında.'

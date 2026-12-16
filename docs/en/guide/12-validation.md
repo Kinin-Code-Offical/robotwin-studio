@@ -300,8 +300,12 @@ What the step leaves grows as the motion gets quicker for its size: a pendulum's
 | <!--v:fracture.board-->A circuit board (80 × 30 × 1.6 mm) held by one edge, a growing force on the other: the load it breaks at, by b·h²·σ/6 of an FR-4 bar | 53.3 N | 53.4 N | 0 N | +0.07 % | ±5 % |
 | <!--v:fracture.worn-->A clamped aluminium bar (200 × 10 × 12 mm), its tip pushed to and fro at 25 Hz to ±0.85 of the strength at its root: the cycles it parts after (the S–N line) | 1646 | 1700 | +55 | +3.3 % | ±10 % |
 | <!--v:fracture.worn-pulled-->The same bar at ±0.45 of the strength about a steady 0.35 of it: the cycles it parts after (Goodman's line on the S–N line) | 9848 | 10252 | +404 | +4.1 % | ±10 % |
-| <!--v:fracture.warm-->A clamped PLA bar (200 × 10 × 12 mm) at 55 °C, its tip pushed harder and harder: the load it breaks at (b·h²·σ/4 at the strength it has left) | 70.9 N | 71.0 N | 0 N | ≈0 % | ±3 % |
+| <!--v:fracture.warm-->A clamped PLA bar (200 × 10 × 12 mm) at 55 °C, its tip pushed harder and harder: the load it breaks at (b·h²·σ/4 at the strength it has left) | 70.9 N | 69.7 N | −1.2 N | −1.7 % | ±3 % |
 | <!--v:fracture.burst-->A free steel bar 200 mm long spun faster and faster: the speed it flies apart at (ρ·ω²·R²/2 across its middle) | 28920 rpm | 29065 rpm | +145 rpm | +0.5 % | ±2 % |
+| <!--v:fracture.bend-aluminium-->A clamped aluminium bar (200 × 10 × 12 mm) pushed at its tip to 1.6 times the moment it begins to flow at, and let go: the bend it keeps (its layers added up one by one, ∫κ_p dx) | 7.28° | 7.39° | +0.11° | +1.5 % | ±15 % |
+| <!--v:fracture.bend-steel-->The same of S235 steel, to 1.65 times | 6.82° | 7.34° | +0.52° | +7.7 % | ±15 % |
+| <!--v:fracture.section-askew-->A 10 × 20 mm section flowing under a moment 18° off its weak way: M₁/M₁₀ + ¾·(M₂/M₂₀)² | 1.000 | 0.998 | −0.002 | −0.2 % | ±1.5 % |
+| <!--v:fracture.bend-cracked-->A 4 mm steel wire bent to and fro till it cracks: its cycles off the strain-life line, added up (Miner) | 1.00 | 1.00 | 0 | ≈0 % | ±10 % |
 | <!--v:fem.sharp-corner-->A sharp inside corner (90°): the largest stress's change each time the elements are halved, 1 − 2^−0.4555 (Williams) | 27.1 % | 27.0 % | 0 % | −0.1 % | ±2 points |
 | <!--v:fem.thermal-bar-->Steel bar held at both ends, 50 K warmer (100 × 10 × 10 mm): stress along it −E·∫α dT (α grows with temperature, EN 1993-1-2) | −121.97 MPa | −121.97 MPa | 0 MPa | ≈0 % | ±0.1 % |
 | <!--v:fem.thermal-plate-->Free aluminium plate (2 mm), one face 20 K hotter: stress-free curvature α·ΔT/h | 0.2300 1/m | 0.2300 1/m | 0 1/m | ≈0 % | ±1 % |

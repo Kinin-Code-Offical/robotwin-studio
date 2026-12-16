@@ -127,7 +127,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             foreach (var j in Joints)
             {
-                if (!j.Enabled || j.Broken || j.MotorTorque == 0) continue;
+                if (!j.Enabled || j.Broken || j.MotorTorque == 0 && j.FlowTorque == 0) continue;
                 // the motor's torque (a slider's force) on the child and its reaction on the parent, over their mean motion
                 int c = j.ChildBody.Slot, p = j.ParentBody?.Slot ?? -1;
                 bool cm = c >= 0 && c < count && _metered[c], pm = p >= 0 && p < count && _metered[p];
@@ -143,6 +143,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 else continue;
 
                 j.WorkSince += j.MotorTorque * rel;
+                j.FrictionSince += j.FlowTorque * rel;   // [canli-hasar] metal that flows warms
             }
         }
 

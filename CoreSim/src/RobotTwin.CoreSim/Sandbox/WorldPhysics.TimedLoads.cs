@@ -292,7 +292,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 return;
             }
 
-            if (r.Piece is { IsStatic: false } piece && l.Kind == TimedLoadKind.Force) Follow(r, piece, value);
+            // (a part that only bent is still one: it holds what pushes it, [canli-hasar])
+            if (r.Piece is { IsStatic: false } piece && l.Kind == TimedLoadKind.Force && _breaks.Exists(b => string.Equals(b.ObjectId, r.Item!.Object.Id, StringComparison.OrdinalIgnoreCase))) Follow(r, piece, value);
             else if ((r.Piece ?? Nearest(bodies, r.Point)) is { } near) Give(near, r.Point, value, Vec3.Zero, false);
         }
 

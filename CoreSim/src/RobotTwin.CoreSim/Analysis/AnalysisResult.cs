@@ -1234,6 +1234,7 @@ namespace RobotTwin.CoreSim.Analysis
 
                 if (Breaks != null)
                     using (var s = zip.CreateEntry("breaks.bin", CompressionLevel.Optimal).Open()) Breaks.Write(s);
+                    using (var s = zip.CreateEntry("bends.bin", CompressionLevel.Optimal).Open()) Breaks.WriteBends(s);   // [canli-hasar]
                 if (Vapour != null)
                 {
                     using (var s = zip.CreateEntry("vapour.bin", CompressionLevel.Optimal).Open()) WriteVapour(s, Vapour);
@@ -1480,6 +1481,7 @@ namespace RobotTwin.CoreSim.Analysis
             for (int i = 0; zip.GetEntry($"heatfields/{i}.bin") != null; i++) Binary(zip, $"heatfields/{i}.bin", rd => r.HeatFields.Add(ReadHeatField(rd)));
             for (int i = 0; zip.GetEntry($"lidars/{i}.bin") != null; i++) Binary(zip, $"lidars/{i}.bin", rd => r.Lidars.Add(ReadLidar(rd)));
             Binary(zip, "breaks.bin", rd => r.Breaks = BreakTrack.Read(rd));
+            Binary(zip, "bends.bin", rd => r.Breaks?.ReadBends(rd));
             Binary(zip, "vapour.bin", rd => r.Vapour = ReadVapour(rd));
             Binary(zip, "steam.bin", rd =>
             {

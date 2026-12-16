@@ -481,7 +481,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// The blow and the part's swing after it. <paramref name="shortest"/>: how long the shortest blow lasts on a rigid part (s). Ends at the
         /// first section past its strength; else gives the section that came nearest.
         /// </summary>
-        public Outcome? Run(double shortest, bool toTheEnd = false)
+        public Outcome? Run(double shortest, bool toTheEnd = false, bool watch = false)
         {
             Slowest(out double own, out double with);
             double first = double.PositiveInfinity, last = 0;
@@ -513,7 +513,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             Outcome? worst = null;
-            double most = 0, peak = 0, t = 0;
+            double most = 0, peak = 0, t = 0, crossed = double.NaN;
             int steps = 0;
             while (t < end && steps < Most)
             {
@@ -613,6 +613,14 @@ namespace RobotTwin.CoreSim.Mechanics
                     x[i] = free[i];
                 }
 
+                // [canli-hasar] past its strength: watched on, for whether what struck it is gone or comes again
+                if (!double.IsNaN(crossed))
+                {
+                    if (pressing) worst = new Outcome(worst!.Value.At, worst.Value.Load, worst.Value.When, true, peak, steps);
+                    if (pressing || t > crossed + 0.5 * own) break;
+                    continue;
+                }
+
                 if (pressing) over = double.NaN;
                 else if (double.IsNaN(over)) over = t;
                 if (!double.IsNaN(over) && t > over + 0.5 * own) break;
@@ -633,7 +641,9 @@ namespace RobotTwin.CoreSim.Mechanics
                     worst = new Outcome(s, load, first + t, pressing, peak, steps);
                 }
 
-                if (most >= 1 && !toTheEnd) break;
+                if (most < 1 || toTheEnd) continue;
+                if (!watch || pressing) break;
+                crossed = t;
             }
 
             return worst is { } o ? new Outcome(o.At, o.Load, o.When, o.Pressed, peak, steps) : (Outcome?)null;

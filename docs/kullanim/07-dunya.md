@@ -645,6 +645,7 @@ Denetçide her bağlantının altında katlanmış bir **Kırılma** bölümü v
 - **Malzeme:** dayanım, uzama ve kırılma tokluğu parçanın malzemesinden okunur. Cam gibi gevrek malzeme en büyük çekme gerilmesinde, çelik ve PLA gibi sünek malzeme bütün kesiti akınca kopar.
 - **Vuruş:** bir darbe binde birkaç saniyeden kısadır; parça o sürede ne kadar esneyebilirse o kadar zorlanır, darbe bitince de salınır. 20 mm çelik bilye 4 mm cam şeridi 7 cm'den kırmaz, 20 cm'den kırar. Parça, vuran cisim sekip gittikten sonra da kırılabilir. Vuran, kopmanın gerektirdiği enerjiyi getirmiyorsa parça kırılmaz; kırarsa yalnız o enerjiyi verir ve parçaların arasından yoluna devam eder.
 - **Eklemden geçen darbe:** vurulan parçaya bağlı olanlar da zorlanır: yere düşen bir blok, üstündeki çubuğu kökünden koparabilir.
+- **Bükülme:** çelik, alüminyum, PLA gibi sünek bir parça önce akar: eğilir (ya da burulur) ve öyle kalır. Duran yük onu sertleşen metal taşıyana dek, vuruş getirdiği enerji bitene dek büker; harcanan enerji ısı olur, vuran da o kadar az seker. Malzemesinin uzayabileceğinden çok bükülen yerinden kopar, ileri geri bükülen çatlar. Cam ve devre kartı bükülmeden kırılır.
 - **Yorulma:** gidip gelen yük, dayanımın çok altında da olsa parçayı yıpratır. Her kesitin dışındaki gerilme çevrim çevrim sayılır, malzemenin S–N eğrisinden düşülür; ömrü dolan kesit kopar. Çelik, sürekli dayanım sınırının altında hiç yıpranmaz.
 - **Sıcak parça** daha az taşır: 55 °C'deki PLA, soğuktaki dayanımının %69'unda kırılır.
 - **Hızlı dönen parça** kendi kendini çeker; taşıyamadığı hızda dağılır.
@@ -654,7 +655,7 @@ Denetçide her bağlantının altında katlanmış bir **Kırılma** bölümü v
 - **Yük kırıktan sonra:** bastıran şeyin de ağırlığı vardır; kuvvet, boşalan parçayı düşüş hızından hızlı izlemez, bir yere dayanan parçayı eskisi gibi bastırır.
 - **Kayıt:** ilk kırılma **Olaylar**'da arızadır; kesit alanı ve gerilmesiyle yazılır. Dünya durunca parça yeniden bütündür.
 
-Kalıcı bükülme, keskin köşedeki gerilme yığılması (yorulmada da) ve geniş bir levhada vuruş noktasının çevresindeki yerel eğilme hesaba girmez; bunlar için parçanın yapısal analizi vardır. Vuruşun içindeki salınımlar yorulmaya sayılmaz, kopan parçanın ömrü baştan başlar. Art arda gelen iki darbenin salınımı toplanmaz. Kalınlığı kadar kısa bir parça daha fazla bölünmez. Elektronik parçalar kırılmaz; kartın üstündekiler levhayı sertleştirmez. Kırılmaları API'de [`breaks.list`](../gelistirici/API.md), harcanan ömrü `world.life` verir.
+Keskin köşedeki gerilme yığılması (yorulmada da) ve geniş bir levhada vuruş noktasının çevresindeki yerel eğilme hesaba girmez; bunlar için parçanın yapısal analizi vardır. Vuruşun içindeki salınımlar yorulmaya sayılmaz, kopan parçanın ömrü baştan başlar. Bükülen yer kıvrımlı çizilir, çarpışmada iki düz parçadır; yük kalkınca metalin az geri yaylanması ve bir derecenin onda birinden küçük eğilmeler görünmez; halka ve çatal gibi kesitin iki kez geçtiği parçalar bükülmez, kırılır. Art arda gelen iki darbenin salınımı toplanmaz. Kalınlığı kadar kısa bir parça daha fazla bölünmez. Elektronik parçalar kırılmaz; kartın üstündekiler levhayı sertleştirmez. Kırılmaları ve bükülmeleri API'de [`breaks.list`](../gelistirici/API.md), harcanan ömrü `world.life` verir.
 
 ### Karakter ve yapılandırılabilir eklem
 

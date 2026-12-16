@@ -163,7 +163,7 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var (x, y) in NoCollide)
                 if (ReferenceEquals(x, a) && ReferenceEquals(y, b) || ReferenceEquals(x, b) && ReferenceEquals(y, a)) return false;
             foreach (var j in Joints)
-                if (j.Enabled && !j.Broken && !j.CollideConnected && (ReferenceEquals(j.ChildBody, a) && ReferenceEquals(j.ParentBody, b) || ReferenceEquals(j.ChildBody, b) && ReferenceEquals(j.ParentBody, a))) return false;
+                if (j.Enabled && !j.Broken && !j.CollideConnected && (ReferenceEquals(j.ChildBody, a) && ReferenceEquals(j.Through ?? j.ParentBody, b) || ReferenceEquals(j.ChildBody, b) && ReferenceEquals(j.Through ?? j.ParentBody, a))) return false;
             return true;
         }
 

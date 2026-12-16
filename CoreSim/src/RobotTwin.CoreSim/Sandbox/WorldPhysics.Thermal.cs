@@ -882,21 +882,21 @@ namespace RobotTwin.CoreSim.Sandbox
                 double w = sj.TakeFrictionHeat() / h;
                 if (!(w > 0) || !double.IsFinite(w)) continue;
                 _bearingHeat[sj.Id] = w;
-                var na = _thermalByBody.TryGetValue(sj.A, out var a) ? a : null;
+                var na = _thermalByBody.TryGetValue(sj.Through ?? sj.A, out var a) ? a : null;
                 var nb = sj.B != null && _thermalByBody.TryGetValue(sj.B, out var b) ? b : null;
                 // [cf-enerji-defteri] into the parts it joins; a joint between parts without heat (the world's frame, a
                 // fixed anchor) warms the room
                 if (na != null || nb != null) Energy.Book(EnergyAccount.Mechanical, EnergyAccount.Thermal, w * h, "yatak");
                 else Energy.Book(EnergyAccount.Mechanical, EnergyAccount.Room, w * h, "yatak (oda)");
                 // [e-render-fizik] where it turns: the cells at its anchor
-                var atA = sj.A.Position + sj.A.Orientation.Rotate(sj.LocalAnchorA);
+                var atA = sj.Through != null ? sj.WorldAnchor : sj.A.Position + sj.A.Orientation.Rotate(sj.LocalAnchorA);
                 var atB = sj.B != null ? sj.B.Position + sj.B.Orientation.Rotate(sj.LocalAnchorB) : atA;
                 if (na != null && nb != null)
                 {
-                    HeatAt(na, sj.A, atA, w / 2);
+                    HeatAt(na, sj.Through ?? sj.A, atA, w / 2);
                     HeatAt(nb, sj.B!, atB, w / 2);
                 }
-                else if (na != null) HeatAt(na, sj.A, atA, w);
+                else if (na != null) HeatAt(na, sj.Through ?? sj.A, atA, w);
                 else if (nb != null) HeatAt(nb, sj.B!, atB, w);
             }
 

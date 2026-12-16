@@ -143,10 +143,18 @@ Sınırlar: art arda gelen iki darbenin salınımı toplanmaz, bağlı öbür pa
    eğilen milin ömründen bir şey almaz (Sines). Ortalama çekme Goodman'la, akmanın bıraktığından çok olmadan sayılır. Miner toplamı bire
    varınca kesit kopar. Malzemenin sürekli dayanımına (çelik dışında 10⁹ çevrimlik gerilmeye) hiç varmamış parça hiç sayılmaz.
 2. *Sıcaklık.* Kesitin dayanımı parçanın o anki sıcaklığındaki dayanımıdır.
-3. *Dönüş.* Çevre hızı 30 m/s'yi geçen cisim, ona değen olmasa da bakılır; merkezkaç kesit yükünde zaten vardır.
+3. *Kalıcı bükülme.* Sünek parçanın akan kesiti bir mafsaldır: parça orada iki cisme ayrılır, aralarındaki metal aktığı momenti taşır, fazlasını
+   değil (`Mechanics/BendLaw.cs`). Parça boyunca moment, akmanın başladığı andaki gibi azaldığından bükülmenin tamamı (∫κ_p dx) yalnız mafsalın
+   momentine bağlıdır; kesitin yasası iki doğrulu gerilme eğrisinden gelir. Geri bükülmede yasa iki kat büyütülüp dönüş noktasından başlar
+   (Masing), iç içe bükmeler sırayla kapanır. Duran yükün o ana kadar yaptığı eğilme saniyenin ellide birinde alınır, vuruş ise geri alınıp
+   akan mafsala yeniden gelir. Çözücüde mafsal akarken bilinen bir momenttir ve dönen yanı durduracağından çok olamaz, durunca zincirle
+   birlikte çözülen bir kilittir (`Mechanics/PhysicsScene.Yielding.cs`): sürtünme satırı, birkaç gramlık kök parçası yüzünden momentin yarısını
+   taşıyabiliyordu. Duran bir şeye tutturulmuş kök, mafsalın yükünü kendi bağlantısına geçirir. Çizimde akan boy, yasanın verdiği eğrilikle kıvrılır.
+4. *Dönüş.* Çevre hızı 30 m/s'yi geçen cisim, ona değen olmasa da bakılır; merkezkaç kesit yükünde zaten vardır.
 
 Ölçütler: çevrim sayısı S–N doğrusuyla (tam değişken ve ortalamalı), sürekli dayanımın altındaki çelik hiç yıpranmaz, dağılma hızı
-ρω²R²/2 ile; örnek dünyaların hiçbiri kendi kendine kırılmaz. Sıradaki dilim kalıcı bükülmedir.
+ρω²R²/2 ile; kalan eğilme katmanların tek tek toplamıyla, vuruşta enerji defteriyle, ileri geri bükülen tel birim şekil ömrüyle; örnek dünyaların hiçbiri kendi
+kendine kırılmaz ya da eğilmez.
 
-Bilinen sınırlar: kalıcı bükülme henüz yoktur, çentikteki gerilme artışı ve vuruşun içindeki salınım yorulmaya girmez, kesitler yalnız asal eksenlere diktir (eğik
+Bilinen sınırlar: yük kalkınca geri yaylanma görünmez, yalnız çekme ve basma akıtmaz, çarpışmada eğik parça iki düz parçadır, çentikteki gerilme artışı ve vuruşun içindeki salınım yorulmaya girmez, kesitler yalnız asal eksenlere diktir (eğik
 kopma yüzeyi yaklaşıktır), keskin köşedeki gerilme yığılması nominal kesitte görünmez.

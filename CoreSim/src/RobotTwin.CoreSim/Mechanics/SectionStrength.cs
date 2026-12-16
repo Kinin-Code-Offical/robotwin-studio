@@ -51,6 +51,48 @@ namespace RobotTwin.CoreSim.Mechanics
         public double Twist { get; internal set; }
         public double TwistModulus { get; internal set; }
 
+        /// <summary>
+        /// [canli-hasar] Its plastic modulus about any direction across it (m³): what a moment about that line is over the stress the whole section
+        /// flows at. The line it bends about then is another one unless it is a principal axis: a thin strip pushed a little askew still bends about
+        /// its length's weak way, and is no stronger for it.
+        /// </summary>
+        public double PlasticAbout(double u, double v)
+        {
+            double size = Math.Sqrt(u * u + v * v);
+            if (Plastic.Length == 0 || !(size > 0)) return 0;
+            (u, v) = (u / size, v / size);
+            double least = double.PositiveInfinity;
+            for (int i = 0; i < Plastic.Length; i++)
+            {
+                var (pu, pv) = Plastic[i];
+                var (qu, qv) = Plastic[(i + 1) % Plastic.Length];
+                double before = u * pv - v * pu, after = u * qv - v * qu;
+                if (before > 0 == after > 0 && before != 0) continue;
+                double t = before == after ? 0 : before / (before - after), along = u * (pu + (qu - pu) * t) + v * (pv + (qv - pv) * t);
+                if (along > 0) least = Math.Min(least, along);
+            }
+
+            return double.IsInfinity(least) ? 0 : least;
+        }
+
+        /// <summary>The moment (about U and V, over the stress) of the section flowing about each line through its middle, every 7.5° round from a principal axis.</summary>
+        internal (double U, double V)[] Plastic { get; set; } = Array.Empty<(double, double)>();
+
+        /// <summary>[canli-hasar] What the section stands against a moment about one direction of it (a unit vector, body frame): a bend, or a twist along its normal.</summary>
+        internal (SectionYield Yield, Vec3 Turns) YieldAbout(Vec3 about, bool twist, Analysis.Fem.StructuralMaterial m)
+        {
+            double flow = m.Yield, left = Math.Max(1e-4, Math.Min(0.5, m.Hardening / m.E));
+            if (twist)
+            {
+                double shear = flow / Math.Sqrt(3);
+                return (new SectionYield(TwistModulus * shear, 1.333 * TwistModulus * shear, m.ShearModulus * Twist, left * m.E / 3 / m.ShearModulus), Normal);
+            }
+
+            double mu = about.Dot(U), mv = about.Dot(V), det = Iuu * Ivv - Iuv * Iuv, a = (mu * Ivv + mv * Iuv) / det, b = (mv * Iuu + mu * Iuv) / det;
+            double bends = Math.Sqrt(a * a + b * b), modulus = 1 / Outline.Max(p => Math.Abs(a * p.V - b * p.U));
+            return (new SectionYield(modulus * flow, Math.Max(1.02 * modulus, PlasticAbout(mu, mv)) * flow, m.E / bends, left), ((U * a + V * b) / bends).Normalized());
+        }
+
         /// <summary>The outline's points from the centroid, along U and V.</summary>
         public (double U, double V)[] Outline { get; internal set; } = Array.Empty<(double, double)>();
 
@@ -100,7 +142,8 @@ namespace RobotTwin.CoreSim.Mechanics
             if (m.Brittle) return new Load(force, moment, tension / m.Ultimate, tension);
 
             double flow = m.Ultimate, yieldShear = flow / Math.Sqrt(3);
-            double plain = Math.Abs(n) / (Area * flow) + (Zu > 0 ? Math.Abs(mu) / (Zu * flow) : 0) + (Zv > 0 ? Math.Abs(mv) / (Zv * flow) : 0);
+            double bend = Math.Sqrt(mu * mu + mv * mv), round = PlasticAbout(mu, mv);
+            double plain = Math.Abs(n) / (Area * flow) + (bend > 0 && round > 0 ? bend / (round * flow) : 0);
             // (a section twisted wholly plastic carries 4/3 of its elastic torque, a round one's share)
             double slid = across.Length / (Area * yieldShear), turned = TwistModulus > 0 ? twist / (1.333 * TwistModulus * yieldShear) : 0;
             return new Load(force, moment, Math.Sqrt(plain * plain + slid * slid + turned * turned), tension);
@@ -304,6 +347,14 @@ namespace RobotTwin.CoreSim.Mechanics
 
             s.Zu = Plastic(p => p.V, p => p.U);
             s.Zv = Plastic(p => p.U, p => p.V);
+            double principal = 0.5 * Math.Atan2(2 * s.Iuv, s.Iuu - s.Ivv);
+            double About(double turn) => Plastic(p => p.V * Math.Cos(turn) - p.U * Math.Sin(turn), p => p.U * Math.Cos(turn) + p.V * Math.Sin(turn));
+            s.Plastic = Enumerable.Range(0, 48).Select(i =>
+            {
+                // the moment along the line is ∫|distance to it|dA, and across it how that changes as the line turns
+                double turn = -principal + i * Math.PI / 24, along = About(turn), across = (About(turn + 1e-4) - About(turn - 1e-4)) / 2e-4;
+                return (along * Math.Cos(turn) - across * Math.Sin(turn), along * Math.Sin(turn) + across * Math.Cos(turn));
+            }).ToArray();
             // Saint-Venant's: A⁴/(4π²·I_p) for a compact section, exact for an ellipse, 1 % for a square
             double polar = s.Iuu + s.Ivv;
             s.Twist = area * area * area * area / (4 * Math.PI * Math.PI * polar);
@@ -325,11 +376,15 @@ namespace RobotTwin.CoreSim.Mechanics
         /// The section that is nearest to parting under the loads on the body (points, forces and torques in its frame), its
         /// middle's acceleration, its spin and its spin's change, and the weight's pull (all in its frame).
         /// </summary>
-        public (SolidSection Section, SolidSection.Load Load)? Worst(IReadOnlyList<(Vec3 Point, Vec3 Force, Vec3 Torque)> loads, Vec3 acceleration, Vec3 spin, Vec3 spinning, Vec3 gravity, in PartingStrength m)
+        public (SolidSection Section, SolidSection.Load Load)? Worst(IReadOnlyList<(Vec3 Point, Vec3 Force, Vec3 Torque)> loads, Vec3 acceleration, Vec3 spin, Vec3 spinning, Vec3 gravity, in PartingStrength m) =>
+            Worst(Sections, loads, acceleration, spin, spinning, gravity, m);
+
+        /// <summary>The same, of these sections.</summary>
+        internal (SolidSection Section, SolidSection.Load Load)? Worst(IEnumerable<SolidSection> among, IReadOnlyList<(Vec3 Point, Vec3 Force, Vec3 Torque)> loads, Vec3 acceleration, Vec3 spin, Vec3 spinning, Vec3 gravity, in PartingStrength m)
         {
             (SolidSection, SolidSection.Load)? worst = null;
             double most = 0;
-            foreach (var s in Sections)
+            foreach (var s in among)
             {
                 var (force, moment) = Through(s, loads, acceleration, spin, spinning, gravity);
                 var load = s.Of(force, moment, m);

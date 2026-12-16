@@ -369,7 +369,7 @@ namespace RobotTwin.CoreSim.Analysis
                     RecordPoses(runner.Physics, result.Channels, poses, world, s.OutputRate);
                     RecordFieldEffects(runner.Physics, result.Channels, world);   // [render-yeni-fizik]
                     RecordCables(runner, result.Channels, world);   // [analiz-katmanlari-kalan]
-                    if (runner.Physics is { Breaks.Count: > 0 } broken) (result.Breaks ??= new BreakTrack()).Add(runner.Time, broken);   // [canli-kirilma]
+                    if (runner.Physics is { PartedIds.Count: > 0 } broken) (result.Breaks ??= new BreakTrack()).Add(runner.Time, broken);   // [canli-kirilma]
                     bool lq = i % liquidStride == 0, ht = i % fieldStride == 0, cb = i % cableStride == 0;
                     if (lq || ht || cb) RecordLiquids(lq, ht, cb);
                     // [render-olay-kalan] past the memory limit, every second frame goes and the rates halve
@@ -487,6 +487,7 @@ namespace RobotTwin.CoreSim.Analysis
                     string label = "Gerilme: " + part.Name;
                     solved[id] = StressJob.Run(part, s, (IReadOnlyList<LoadSample>?)loads ?? Array.Empty<LoadSample>(), cancel, p => progress?.Invoke(label, p), models);
                     if (result.Breaks?.BrokeAt(id) is { } broke) solved[id].Notes.Insert(0, $"t = {broke:0.000} s'de kırıldı: gerilme o ana kadarki yüklerden.");   // [kirilma-render]
+                    else if (result.Breaks?.ChangedAt(id) is { } bent) solved[id].Notes.Insert(0, $"t = {bent:0.000} s'de eğildi: gerilme o ana kadarki yüklerden.");   // [canli-hasar]
                     models.Done(part);
                 }
 

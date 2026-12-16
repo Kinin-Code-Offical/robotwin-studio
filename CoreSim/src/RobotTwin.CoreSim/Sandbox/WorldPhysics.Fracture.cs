@@ -30,6 +30,21 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             public SceneBody Body { get; internal set; } = null!;
             public MeshModel Mesh { get; internal set; } = null!;
+
+            /// <summary>[canli-hasar] As it is drawn: curved where a bend parted, and without the lengths its bends curve now.</summary>
+            public MeshModel Shown
+            {
+                get => _shown ?? Base;
+                internal set => _shown = value;
+            }
+
+            internal MeshModel Base
+            {
+                get => _base ?? Mesh;
+                set => _base = value;
+            }
+
+            private MeshModel? _shown, _base;
         }
 
         /// <summary>A break: when, where (world), across what, and what it took.</summary>
@@ -65,8 +80,10 @@ namespace RobotTwin.CoreSim.Sandbox
             public Analysis.Fem.StructuralMaterial Solid = null!;
             public double Mass;
             public int Over;   // steps in a row a load that stays has been past its strength
-            public double Warm = 1, Since;   // [canli-hasar] its strength now over its cold one, and when it was first loaded (s)
+            public double Warm = 1, Soft = 1, Since;   // [canli-hasar] its strength now over its cold one, its yield's, and when it was first loaded (s)
             public PartFatigue? Wear;
+            public int Flows;   // steps in a row a load that stays has made a section flow
+            public bool Bends => !Material.Brittle && Solid.Yield < Solid.Ultimate && Solid.Yield < 0.1 * Solid.E;   // (a rubber stretches and comes back)
             public double Floor;   // the stress that wears it at all (Pa)
             public bool Wears => !double.IsInfinity(Floor);
 
@@ -81,6 +98,31 @@ namespace RobotTwin.CoreSim.Sandbox
                 return made;
             }
 
+            /// <summary>
+            /// [canli-hasar] Its sections, and those where something presses on it between them: a bar over two stands pushed at its middle
+            /// bends most there, and the nearest of its own sections may carry a twelfth less.
+            /// </summary>
+            public IEnumerable<SolidSection> SectionsUnder(IReadOnlyList<(Vec3 Point, Vec3 Force, Vec3 Torque)> loads)
+            {
+                foreach (var s in Sections.Sections) yield return s;
+                _spans ??= Sections.Sections.GroupBy(s => s.Normal).Select(g => (g.Key, g.Min(s => s.Centre.Dot(g.Key)), g.Max(s => s.Centre.Dot(g.Key)))).ToList();
+                for (int a = 0; a < _spans.Count; a++)
+                {
+                    var (axis, first, last) = _spans[a];
+                    double step = (last - first) / 360;
+                    if (!(step > 0)) continue;
+                    foreach (var (point, _, _) in loads)
+                    {
+                        int at = (int)Math.Round((point.Dot(axis) - first) / step);
+                        if (at <= 0 || at >= 360 || at % 24 == 0) continue;   // (its own sections stand every twenty-fourth)
+                        if (!_under.TryGetValue((a, at), out var s)) _under[(a, at)] = s = SolidSections.At(Mesh, axis, first + at * step, Density);
+                        if (s != null) yield return s;
+                    }
+                }
+            }
+
+            private List<(Vec3 Axis, double First, double Last)>? _spans;
+            private readonly Dictionary<(int, int), SolidSection?> _under = new Dictionary<(int, int), SolidSection?>();
             private readonly List<(Vec3 Axis, SectionChain? Chain)> _rough = new List<(Vec3, SectionChain?)>();
             private double _density;
 
@@ -136,7 +178,7 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             if (!_broken.TryGetValue(objectId, out var list) || PoseOf(objectId) is not { } pose) return null;
             var back = pose.Orientation.Conjugate;
-            return list.Select(p => (p.Mesh, back.Rotate(p.Body.Position - pose.Position), (back * p.Body.Orientation).Normalized())).ToList();
+            return PiecesShown(objectId)!.Select(p => (p.Item1, back.Rotate(p.Item2 - pose.Position), (back * p.Item3).Normalized())).ToList();
         }
 
         /// <summary>[kirilma-sonuclari] How warm a solid of a part is (°C): a broken part's pieces each their own, its heat over its capacity.</summary>
@@ -146,6 +188,7 @@ namespace RobotTwin.CoreSim.Sandbox
         private void StepFracture()
         {
             if (!_fracture) return;
+            if (_bends.Count > 0) StepBends();   // [canli-hasar] Sandbox/WorldPhysics.Bending.cs
             _breakContacts.Clear();
             if (!LastStepContacts(_breakContacts)) return;
 
@@ -169,7 +212,7 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var j in Scene.Joints)
             {
                 if (!j.Enabled || j.Broken) continue;
-                double f = j.ReactionForce.Length, t = j.ReactionTorque.Length + (j.Kind == JointKind.Hinge ? Math.Abs(j.MotorTorque) : 0);
+                double f = j.ReactionForce.Length, t = j.ReactionTorque.Length + (j.Kind == JointKind.Hinge ? Math.Abs(j.AxisTorque) : 0);
                 Note(j.ChildBody, f, t);
                 Note(j.ParentBody, f, t);
             }
@@ -180,6 +223,8 @@ namespace RobotTwin.CoreSim.Sandbox
 
             bool struck = FindStruck();   // [kirilma-salinim]
             List<(SceneBody Body, Breakable Part, SolidSection At, SolidSection.Load Load, double Work, bool Knock, bool Again)>? parting = null;
+            List<(SceneBody Body, Breakable Part, BendPlan Plan, bool Again)>? bending = null;
+            bool Pressed(SceneBody b) => _breakContacts.Where((c, i) => _meetings[i].Force > 0 && (ReferenceEquals(c.A, b) || ReferenceEquals(c.B, b))).Any();
             for (int i = _doomed.Count - 1; i >= 0; i--)
             {
                 var d = _doomed[i];
@@ -214,24 +259,39 @@ namespace RobotTwin.CoreSim.Sandbox
                     }
                 }
 
-                if (!part.Sections.Could(force * times, torque * times, part.Material.Ultimate))
+                if (!part.Sections.Could(force * times, torque * times, part.Bends ? part.Solid.Yield * part.Soft : part.Material.Ultimate))
                 {
-                    part.Over = 0;
+                    part.Over = part.Flows = 0;
                     continue;
                 }
 
                 if (_breakLoads.Count == 0) BodyLoads.On(Scene, body, _breakContacts, _breakLoads);
+
+                // [canli-hasar] a ductile one flows before it parts: it bends and stays so
+                if (part.Bends)
+                {
+                    bool hit = group >= 0 && Pressed(body) && Struck(body, part, group, part.Solid.Yield * part.Soft) is { Pressed: true };
+                    var plan = hit || group < 0 ? BendOf(body, part, LocalLoads(body)) : null;
+                    part.Flows = plan != null && !hit ? part.Flows + 1 : 0;
+                    if (plan != null && (hit || part.Flows >= StepsOver))
+                    {
+                        (bending ??= new List<(SceneBody, Breakable, BendPlan, bool)>()).Add((body, part, plan, hit));
+                        continue;
+                    }
+
+                    if (plan != null) continue;
+                }
 
                 // a load that stays has to be past a section's strength for some steps; a blow breaks it as it comes, if it brings the energy
                 var stays = WorstSection(body, part);
                 part.Over = stays is { } s && s.Load.Used >= 1 ? part.Over + 1 : 0;
                 if (part.Over >= StepsOver)
                     (parting ??= new List<(SceneBody, Breakable, SolidSection, SolidSection.Load, double, bool, bool)>()).Add((body, part, stays!.Value.At, stays.Value.Load, stays.Value.At.Work(part.Material), false, false));
-                else if (group >= 0 && Struck(body, part, group) is { } blow)
+                else if (group >= 0 && Struck(body, part, group, part.Material.Ultimate) is { } blow)
                 {
                     double work = blow.At.Work(part.Material), when = Scene.Time - Scene.StepTime + blow.When;
                     if (!(_struckGroups[group].Energy >= work)) continue;
-                    bool own = _breakContacts.Where((c, i) => _meetings[i].Force > 0 && (ReferenceEquals(c.A, body) || ReferenceEquals(c.B, body))).Any();
+                    bool own = Pressed(body);
                     if (when <= Scene.Time || blow.Pressed && own)
                         (parting ??= new List<(SceneBody, Breakable, SolidSection, SolidSection.Load, double, bool, bool)>()).Add((body, part, blow.At, blow.Load, work, true, blow.Pressed && own));
                     else if (_doomed.Find(d => ReferenceEquals(d.Body, body)) is not { } known) _doomed.Add(new Doomed { Body = body, Part = part, Time = when, Work = work, At = blow.At, Load = blow.Load });
@@ -240,12 +300,14 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             KeepCalm(struck);
-            if (parting == null) return;
-            if (parting.Any(p => p.Again))
+            var blown = struck && _bends.Count > 0 ? BlownBends() : null;
+            if (parting == null && bending == null && blown == null) return;
+            var again = (parting?.Where(p => p.Again).Select(p => p.Body) ?? Array.Empty<SceneBody>()).Concat(bending?.Where(p => p.Again).Select(p => p.Body) ?? Array.Empty<SceneBody>()).Concat(blown ?? new List<SceneBody>()).ToList();
+            if (again.Count > 0)
             {
                 // the blow was worked out on a part that held: it comes again, less what the break takes, on the pieces
-                Scene.TakeBack(parting.Where(p => p.Again).Select(p => p.Body), _breakContacts);
-                foreach (var p in parting.Where(p => p.Again))
+                Scene.TakeBack(again, _breakContacts);
+                foreach (var p in (parting ??= new List<(SceneBody, Breakable, SolidSection, SolidSection.Load, double, bool, bool)>()).Where(p => p.Again))
                 {
                     ContactSample? hardest = null;
                     for (int i = 0; i < _breakContacts.Count; i++)
@@ -258,7 +320,14 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
             }
 
-            foreach (var (body, part, at, load, work, hit, _) in parting)
+            foreach (var (body, part, plan, blow) in bending ?? new List<(SceneBody, Breakable, BendPlan, bool)>())
+            {
+                _breakLoads.Clear();
+                BodyLoads.On(Scene, body, _breakContacts, _breakLoads);
+                Bend(body, part, plan, blow);
+            }
+
+            foreach (var (body, part, at, load, work, hit, _) in parting ?? new List<(SceneBody, Breakable, SolidSection, SolidSection.Load, double, bool, bool)>())
             {
                 _breakLoads.Clear();
                 BodyLoads.On(Scene, body, _breakContacts, _breakLoads);
@@ -268,7 +337,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>The section nearest to parting under this step's loads, as a rigid body's balance has them.</summary>
         private (SolidSection At, SolidSection.Load Load)? WorstSection(SceneBody body, Breakable part) =>
-            Balance(body, part, LocalLoads(body), body.Orientation.InverseRotate(Scene.Gravity));
+            Balance(body, part, LocalLoads(body), body.Orientation.InverseRotate(Scene.Gravity), part.Material);
 
         /// <summary>The loads found on a body in its own frame, a fixed joint's where the two parts are held together.</summary>
         private List<(Vec3 Point, Vec3 Force, Vec3 Torque)> LocalLoads(SceneBody body)
@@ -466,7 +535,7 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>A part in two (or as many as the cut leaves): its own body goes on as the piece most of what holds it is on.</summary>
-        private void Part(SceneBody body, Breakable part, SolidSection at, SolidSection.Load load, double work, bool knock)
+        private (SceneBody Near, SceneBody Far)? Part(SceneBody body, Breakable part, SolidSection at, SolidSection.Load load, double work, bool knock, bool bend = false)
         {
             var it = part.Item;
             var meshes = CutApart(part.Mesh, at.Centre, at.Normal);
@@ -480,7 +549,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 made.Add((m, mp));
             }
 
-            if (made.Count < 2) return;   // nothing came off (a cut along a face)
+            if (made.Count < 2 || bend && made.Count > 2) return null;   // nothing came off (a cut along a face)
 
             // each piece as its own body, at the speed the part had at its middle
             double density = body.Mass / volume;
@@ -496,6 +565,9 @@ namespace RobotTwin.CoreSim.Sandbox
                 pieces.Add(b);
                 for (int v = 0; v < made[i].Mesh.Vertices.Count; v++) made[i].Mesh.Vertices[v] -= centre;   // in its own frame
             }
+
+            // (the bends that hang on it by its fixed end: their place in it)
+            var hanging = _bends.Where(b => !b.Parted && ReferenceEquals(b.Joint.Through, body)).Select(b => (b.Joint, body.Orientation.InverseRotate(b.Point - body.Position))).ToList();
 
             // what holds the part: each joint, rope and plug on the piece its point lies in
             int PieceAt(Vec3 local)
@@ -563,6 +635,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 (it.Broken ??= new List<SceneBody>()).Add(b);
             }
 
+            foreach (var (joint, at1) in hanging) Hang(joint, PieceAt(at1) is var on && on == main ? body : pieces[on]);   // [canli-hasar]
             if (it.Object.Kind == WorldObjectKind.Board)   // [kirilma-kart] Sandbox/WorldPhysics.Boards.cs
                 CutBoard(it, body, at.Centre, at.Normal, Enumerable.Range(0, pieces.Count).Select(i => (i == main ? body : pieces[i], pieces[i].ModelOffset)).ToList());
             var order = new[] { main }.Concat(Enumerable.Range(0, pieces.Count).Where(i => i != main)).ToList();
@@ -574,23 +647,33 @@ namespace RobotTwin.CoreSim.Sandbox
                 Scene.Wake(x.Body);
             }
 
+            if (_bends.Count > 0) ShowBends(it.Object.Id);   // [canli-hasar]
             foreach (var l in _breakLoads)
                 if (l.By is { IsStatic: false } other) Scene.Wake(other);
-            bool worn = part.Wear is { Gone: true } wear && ReferenceEquals(wear.Section, at);   // [canli-hasar]
-            var broke = new PartBreak
+            if (bend)
             {
-                ObjectId = it.Object.Id, Time = Scene.Time, Point = where, Normal = normal, Area = at.Area, Stress = load.Tension, Used = load.Used, Energy = work, Knock = knock, Pieces = list.Count,
-                Cycles = worn ? Math.Max(1, part.Wear!.Cycles) : 0
-            };
-            _breaks.Add(broke);
+                int far = pieces[0].ModelOffset.Dot(at.Normal) > at.Centre.Dot(at.Normal) ? 0 : 1;
+                return (1 - far == main ? body : pieces[1 - far], far == main ? body : pieces[far]);
+            }
+
+            bool worn = part.Wear is { Gone: true } wear && ReferenceEquals(wear.Section, at);   // [canli-hasar]
+            Broke(it.Object.Id, at, where, normal, load, work, knock, worn ? Math.Max(1, part.Wear!.Cycles) : 0, part.Wear?.PeakStress ?? 0);
+            return null;
+        }
+
+        /// <summary>A break written down and told.</summary>
+        private void Broke(string id, SolidSection at, Vec3 where, Vec3 normal, SolidSection.Load load, double work, bool knock, double cycles, double peak = 0)
+        {
             // the part's first break is its failure; the ones after it are its pieces'
-            double area = at.Area * 1e6, tension = load.Tension / 1e6;
-            bool again = list.Count > pieces.Count;
-            Scene.Report(new PhysicsEvent(Scene.Time, it.Object.Id, again ? PhysicsEventKind.Information : PhysicsEventKind.BodyBroken, EventCodes.PartBroken,
-                worn ? $"yorulup koptu: {area:0.#} mm² kesitte en çok {part.Wear!.PeakStress / 1e6:0.#} MPa, {part.Wear.Cycles:0} çevrim"
-                : again ? $"{list.Count} parça oldu: {area:0.#} mm² kesitte {tension:0.#} MPa" : $"kırıldı: {area:0.#} mm² kesitte {tension:0.#} MPa",
-                FormattableString.Invariant(worn ? (FormattableString)$"worn out and broke: {part.Wear!.PeakStress / 1e6:0.#} MPa at most across {area:0.#} mm², {part.Wear.Cycles:0} cycles"
-                : again ? (FormattableString)$"in {list.Count} pieces: {tension:0.#} MPa across {area:0.#} mm²" : $"broke: {tension:0.#} MPa across {area:0.#} mm²"), load.Tension, !again)
+            bool again = _breaks.Any(b => string.Equals(b.ObjectId, id, StringComparison.OrdinalIgnoreCase));
+            int count = _broken.TryGetValue(id, out var list) ? list.Count : 1;
+            _breaks.Add(new PartBreak { ObjectId = id, Time = Scene.Time, Point = where, Normal = normal, Area = at.Area, Stress = load.Tension, Used = load.Used, Energy = work, Knock = knock, Pieces = count, Cycles = cycles });
+            double area = at.Area * 1e6, tension = (cycles > 0 && peak > 0 ? peak : load.Tension) / 1e6;
+            Scene.Report(new PhysicsEvent(Scene.Time, id, again ? PhysicsEventKind.Information : PhysicsEventKind.BodyBroken, EventCodes.PartBroken,
+                cycles > 0 ? $"yorulup koptu: {area:0.#} mm² kesitte en çok {tension:0.#} MPa, {cycles:0} çevrim"
+                : again ? $"{count} parça oldu: {area:0.#} mm² kesitte {tension:0.#} MPa" : $"kırıldı: {area:0.#} mm² kesitte {tension:0.#} MPa",
+                FormattableString.Invariant(cycles > 0 ? (FormattableString)$"worn out and broke: {tension:0.#} MPa at most across {area:0.#} mm², {cycles:0} cycles"
+                : again ? (FormattableString)$"in {count} pieces: {tension:0.#} MPa across {area:0.#} mm²" : $"broke: {tension:0.#} MPa across {area:0.#} mm²"), load.Tension, !again)
             {
                 Data = new Dictionary<string, double> { ["x_m"] = where.X, ["y_m"] = where.Y, ["z_m"] = where.Z, ["area_m2"] = at.Area, ["energy_j"] = work },
             });

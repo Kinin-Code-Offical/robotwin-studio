@@ -678,7 +678,7 @@ namespace RobotTwin.CoreSim.Automation
             // [canli-kirilma] a broken part as its pieces stand now
             foreach (var o in World.Objects)
             {
-                if (Physics.PiecesOf(o.Id) is { } pieces) list.Add(InPieces(o, pieces.Select(p => (p.Mesh, p.Body.Position, p.Body.Orientation))));
+                if (Physics.PiecesShown(o.Id) is { } pieces) list.Add(InPieces(o, pieces));
             }
 
             foreach (var l in Physics.Liquids)

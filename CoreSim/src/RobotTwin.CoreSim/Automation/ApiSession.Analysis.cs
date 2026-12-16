@@ -82,7 +82,7 @@ namespace RobotTwin.CoreSim.Automation
                 new JsonArray(AnalysisOrThrow().Stress.Select(s => (JsonNode)new JsonObject
                 {
                     ["object"] = s.ObjectId, ["name"] = s.Name, ["material"] = s.Material, ["yield_pa"] = J.N(s.Yield),
-                    ["broke_at"] = AnalysisOrThrow().Breaks?.BrokeAt(s.ObjectId) is { } broke ? J.N(broke) : null,   // [kirilma-render] the frames are the whole part's, up to then
+                    ["broke_at"] = AnalysisOrThrow().Breaks?.BrokeAt(s.ObjectId) is { } broke ? J.N(broke) : null, ["changed_at"] = AnalysisOrThrow().Breaks?.ChangedAt(s.ObjectId) is { } changed ? J.N(changed) : null,   // [kirilma-render] the frames are the whole part's, up to then
                     ["frames"] = new JsonArray(s.Frames.Select(f => (JsonNode)new JsonObject { ["time"] = J.N(f.Time), ["max_von_mises_pa"] = J.N(f.MaxVonMises) }).ToArray()),
                 }).ToArray()));
             Add("analysis.summary", "{language?: en | tr = en, max_notes=8} → {headline, failures, warnings, findings:[{severity, time, source, code, text, count, cause, value, unit}], text} — koşunun kurallarla yazılmış özeti", p =>

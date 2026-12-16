@@ -1518,7 +1518,7 @@ namespace RobotWin.Studio.Analysis
             foreach (var st in _result.Stress)
             {
                 if (st.Frames.Count == 0 || st.NodeCount == 0) continue;
-                if (_result.Breaks?.BrokeAt(st.ObjectId) <= time + 1e-9) continue;   // [kirilma-render] in pieces, which the scene draws
+                if (_result.Breaks?.ChangedAt(st.ObjectId) <= time + 1e-9) continue;   // [kirilma-render] in pieces, which the scene draws
                 var f = st.Frames.OrderBy(x => Math.Abs(x.Time - time)).First();
                 if (vib)
                 {

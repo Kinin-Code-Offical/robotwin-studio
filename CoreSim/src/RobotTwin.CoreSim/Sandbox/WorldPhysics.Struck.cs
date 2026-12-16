@@ -131,8 +131,9 @@ namespace RobotTwin.CoreSim.Sandbox
         /// Where a blow on this part, or on what it is joined to, parts it, how long after the step began, and whether it still pressed
         /// then. Null where the part holds.
         /// </summary>
-        private (SolidSection At, SolidSection.Load Load, double When, bool Pressed)? Struck(SceneBody body, Breakable part, int group)
+        private (SolidSection At, SolidSection.Load Load, double When, bool Pressed)? Struck(SceneBody body, Breakable part, int group, double ultimate)
         {
+            var strength = new PartingStrength(ultimate, part.Material.Elongation, part.Material.Stiffness, part.Material.Toughness);   // [canli-hasar] what it parts at, or what it flows at
             var turn = body.Orientation.Conjugate;
             Vec3 In(Vec3 p) => turn.Rotate(p - body.Position);
             var gravity = turn.Rotate(Scene.Gravity);
@@ -168,7 +169,7 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             // a rigid part's balance under all of it at its hardest: a swing goes past that by so much and no more
-            if (Balance(body, part, hard, gravity) is not { } stiff || !(stiff.Item2.Used * MostAhead >= 1)) return null;
+            if (Balance(body, part, hard, gravity, strength) is not { } stiff || !(stiff.Item2.Used * MostAhead >= 1)) return null;
 
             var material = part.Solid;
             var (others, ends) = Beside(body, turn);
@@ -222,29 +223,29 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 var axis = body.PrincipalAxes.Rotate(unit);
                 if (part.Along(axis, SectionChain.Fewest, null) is not { } rough) continue;
-                var probe = new StruckPart(rough, material.E, material.Nu, part.Material, others);
+                var probe = new StruckPart(rough, material.E, material.Nu, strength, others);
                 Into(probe);
                 if (double.IsInfinity(shortest)) return null;
 
                 if (part.Along(axis, rough.For(shortest, material.E, material.Density), places) is not { } chain) continue;
-                var whole = new StruckPart(chain, material.E, material.Nu, part.Material, others);
+                var whole = new StruckPart(chain, material.E, material.Nu, strength, others);
                 Into(whole);
                 int n = chain.Sections.Length;
                 Vec3[] pull = new Vec3[n], bend = new Vec3[n];
                 var (moves, spinning) = Moving(body, calm, gravity);
                 for (int i = 0; i < n; i++) (pull[i], bend[i]) = SolidSections.Through(chain.Sections[i], calm, moves, Vec3.Zero, spinning, gravity);
                 whole.Carries(pull, bend);
-                if (whole.Run(shortest) is { } o && o.Load.Used >= 1 && (found == null || o.When < found.Value.Item3)) found = (o.At, o.Load, o.When, o.Pressed);
+                if (whole.Run(shortest, watch: ultimate < part.Material.Ultimate) is { } o && o.Load.Used >= 1 && (found == null || o.When < found.Value.Item3)) found = (o.At, o.Load, o.When, o.Pressed);
             }
 
             return found;
         }
 
         /// <summary>The section nearest to parting of a rigid body under these loads (its frame), moving as they alone move it.</summary>
-        private static (SolidSection, SolidSection.Load)? Balance(SceneBody body, Breakable part, List<(Vec3 Point, Vec3 Force, Vec3 Torque)> loads, Vec3 gravity)
+        private static (SolidSection, SolidSection.Load)? Balance(SceneBody body, Breakable part, List<(Vec3 Point, Vec3 Force, Vec3 Torque)> loads, Vec3 gravity, in PartingStrength strength)
         {
             var (moves, spinning) = Moving(body, loads, gravity);
-            return part.Sections.Worst(loads, moves, body.Orientation.InverseRotate(body.AngularVelocity), spinning, gravity, part.Material);
+            return part.Sections.Worst(part.SectionsUnder(loads), loads, moves, body.Orientation.InverseRotate(body.AngularVelocity), spinning, gravity, strength);
         }
 
         /// <summary>How loads alone move a body: the balance then closes in every section, whatever the air does besides.</summary>

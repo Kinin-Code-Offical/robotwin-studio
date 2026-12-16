@@ -25,7 +25,7 @@ namespace RobotWin.Studio.World
         private void UpdateBroken(WorldPhysics? physics)
         {
             // a replay's pieces as they were recorded, a running world's as its physics has them now
-            var broken = Playback is { } shown ? shown.BrokenIds : physics?.Breaks.Select(b => b.ObjectId).Distinct().ToList() ?? (IReadOnlyList<string>)Array.Empty<string>();
+            var broken = Playback is { } shown ? shown.BrokenIds : physics?.PartedIds.ToList() ?? (IReadOnlyList<string>)Array.Empty<string>();
             List<(MeshModel Mesh, Vec3 Position, Quat Orientation)>? Pieces(string id)
             {
                 if (Playback is not { } replay) return physics?.PiecesLocal(id);

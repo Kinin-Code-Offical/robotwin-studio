@@ -85,7 +85,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (!j.Enabled || j.Broken) continue;
                 double sign;
                 if (ReferenceEquals(j.ChildBody, body)) sign = 1;
-                else if (ReferenceEquals(j.ParentBody, body)) sign = -1;
+                else if (ReferenceEquals(j.Through ?? j.ParentBody, body)) sign = -1;   // [canli-hasar]
                 else continue;
                 var anchor = j.WorldAnchor;
                 var f = j.ReactionForce * sign;

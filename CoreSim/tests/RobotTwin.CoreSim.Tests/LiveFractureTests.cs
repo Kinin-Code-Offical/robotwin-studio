@@ -44,7 +44,7 @@ namespace RobotTwin.CoreSim.Tests
         [InlineData("CAM", 6.0, true)]
         [InlineData("CAM", 6.0, false)]
         [InlineData("PLA", 0, true)]
-        [InlineData("ÇELİK", 4.0, true)]
+        [InlineData("ALÜMİNYUM", 4.0, true)]
         public void AClampedBarBreaksAtTheHandbooksLoad(string material, double divisor, bool anchored)
         {
             const double b = 0.01, h = 0.012, l = 0.2;
@@ -70,7 +70,9 @@ namespace RobotTwin.CoreSim.Tests
 
             Assert.True(p.Breaks.Count > 0, "it did not break");
             var broke = p.Breaks[0];
-            _out.WriteLine($"{material}: broke at {force:F1} N of {expected:F1}, {broke.Point.X * 1000:F1} mm from the clamp, {broke.Pieces} pieces");
+            double bent = p.Bends.Sum(x => x.Angle);   // [canli-hasar] a ductile one hangs down by then: the push has a shorter arm
+            expected /= Math.Cos(bent);
+            _out.WriteLine($"{material}: broke at {force:F1} N of {expected:F1}, {broke.Point.X * 1000:F1} mm from the clamp, bent {bent * 180 / Math.PI:F0}°, {broke.Pieces} pieces");
             Assert.InRange(force / expected, 0.97, 1.03);
             Assert.InRange(broke.Point.X, 0, 0.1 * l);
             Assert.Equal(2, broke.Pieces);
@@ -420,7 +422,8 @@ namespace RobotTwin.CoreSim.Tests
                 var w = WorldCatalog.Build(id, PartLibrary.Default)!;
                 w.Environment.Fracture = true;
                 var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null);
-                for (int i = 0; i < 2000 && p.Breaks.Count == 0; i++) p.Advance(p.Step, null);
+                for (int i = 0; i < 2000 && p.Breaks.Count + p.Bends.Count == 0; i++) p.Advance(p.Step, null);
+                foreach (var b in p.Bends) failed.Add($"{id}: {w.Find(b.ObjectId)?.Name} bent at {b.Time:F2} s, {b.Angle * 180 / Math.PI:F2}°, {b.Holds:F2} N·m");
                 foreach (var b in p.Breaks) failed.Add($"{id}: {w.Find(b.ObjectId)?.Name} at {b.Time:F2} s, {b.Stress / 1e6:F0} MPa, {(b.Knock ? "a knock" : "a load")}");
             }
 
