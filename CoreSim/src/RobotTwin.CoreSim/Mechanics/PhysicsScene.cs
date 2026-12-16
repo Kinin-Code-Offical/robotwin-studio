@@ -2902,6 +2902,8 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
                     var at = _state[c.SA].X + c.RA;
                     var other = c.B >= 0 ? Bodies[c.B] : null;
+                    double eased = Eased(force, -c.Vn0, Gives(Bodies[c.A], c.N) + (other != null ? Gives(other, c.N) : 0));
+                    if (eased < force) (force, tau) = (eased, Math.PI / 2 * c.Pn / eased);
                     Record(Bodies[c.A], force, at, -c.Vn0, met, tau, other, c.Pn);
                     if (other != null && !other.IsStatic) Record(other, force, at, -c.Vn0, met, tau, Bodies[c.A], c.Pn);
                     Hear(Bodies[c.A], other, at, -c.Vn0, met);   // [ses] PhysicsScene.Sound.cs
@@ -2992,6 +2994,28 @@ namespace RobotTwin.CoreSim.Mechanics
             double peak = 4.0 / 3 * es * Math.Sqrt(r) * Math.Pow(delta, 1.5);
             double duration = 2.868 * Math.Pow(m * m / (r * es * es * v), 0.2);
             return double.IsFinite(peak) && double.IsFinite(duration) ? (peak, duration) : null;
+        }
+
+        /// <summary>[darbe-levha] How fast a piece of a thin plate runs from a push along <paramref name="n"/> (m/s per N): by its bending, as far as the push is across its face.</summary>
+        private static double Gives(SceneBody b, Vec3 n)
+        {
+            if (!(b.BendImpedance > 0)) return 0;
+            double across = b.Orientation.Rotate(b.FaceAxis == 0 ? Vec3.UnitX : b.FaceAxis == 1 ? Vec3.UnitY : Vec3.UnitZ).Dot(n);
+            return across * across / b.BendImpedance;
+        }
+
+        /// <summary>
+        /// [darbe-levha] The peak of a blow on something that runs from it at <paramref name="give"/> m/s per N: a mass on a spring with a
+        /// damper behind it, struck at v. F″ + 2ζω·F′ + ω²·F = 0 from F = 0, F′ = k·v, with ζ half the hard blow's F/v times the give, peaks at
+        /// F·exp(−ζ·acos ζ/√(1 − ζ²)) (acosh past 1): all of it at ζ = 0, v/give for a plate far softer than the contact (Zener 1941).
+        /// </summary>
+        internal static double Eased(double force, double v, double give)
+        {
+            double z = force / v * give / 2;
+            if (!(z > 1e-9)) return force;
+            double root = Math.Sqrt(Math.Abs(1 - z * z));
+            double over = root < 1e-4 ? 1 : z < 1 ? z * Math.Acos(z) / root : z * Math.Log(z + root) / root;
+            return force * Math.Exp(-over);
         }
 
         private void Record(SceneBody b, double force, Vec3 point, double speed, double mass, double duration, SceneBody? other = null, double impulse = double.NaN)

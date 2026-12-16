@@ -328,8 +328,8 @@ namespace RobotTwin.CoreSim.Tests
         }
         /// <summary>
         /// [d20-1] Tipped 10°, the sheet rocks to 58° and meets the floor with a corner while its middle is 13 cm up. Rigid, it
-        /// stopped there within a step, 210 times its weight; as paper it bends there (its pieces' blows judged against the
-        /// whole sheet's weight), the blow a tenth of that, and it lies flat on the floor after.
+        /// stops there at once, 540 times its weight; as paper it bends there (its pieces' blows judged against the
+        /// whole sheet's weight), the blow a fortieth of that, and it lies flat on the floor after.
         /// </summary>
         [Fact]
         public void AFlexibleSheetGivesWayWhereItsCornerMeetsTheFloor()

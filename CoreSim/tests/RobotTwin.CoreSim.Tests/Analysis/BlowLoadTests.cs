@@ -286,6 +286,50 @@ namespace RobotTwin.CoreSim.Tests.Analysis
         }
 
         /// <summary>A saved run keeps its loads' blows.</summary>
+        /// <summary>
+        /// [darbe-levha] A 20 mm steel ball dropped 50 mm on a flexible steel plate: Hertz's contact on a plate that runs from a force at F/Z,
+        /// Z = 8·√(D·ρ·h), stepped here (Zener 1941). A plate a millimetre thick takes a nineteenth of the blow on a thick block.
+        /// </summary>
+        [Theory]
+        [InlineData(0.001)]
+        [InlineData(0.003)]
+        [InlineData(0.006)]
+        public void AThinPlateRunsFromABallsBlow(double thickness)
+        {
+            var w = new WorldDocument();
+            var plate = w.AddBody("box", 0.3, 0.3, thickness, new WorldPose { Z = 0.5 }, "ÇELİK");
+            plate.IsStatic = true;
+            plate.Parameters[WorldPhysics.FlexKey] = "1";
+            var ball = w.AddBody("sphere", 0.02, 0.02, 0.02, new WorldPose { Z = 0.5 + thickness / 2 + 0.01 + 0.05 }, "ÇELİK");
+            var p = WorldPhysics.Build(w, new ApproximateGeometry(w, RobotTwin.CoreSim.Design.PartLibrary.Default).GeometryOf, null);
+            var body = p.Scene.Bodies.Single(b => b.Id == ball.Id);
+            double force = 0, v = 0, m = body.Mass;
+            for (int i = 0; i < 1200 && force == 0; i++)
+            {
+                p.Advance(1e-4, null);
+                (force, v) = (body.PeakImpactForce, body.PeakImpactSpeed);
+            }
+
+            var steel = StructuralMaterial.For("ÇELİK");
+            double z = 8 * Math.Sqrt(steel.E * Math.Pow(thickness, 3) / (12 * (1 - steel.Nu * steel.Nu)) * steel.Density * thickness);
+            double k = 4.0 / 3 * steel.E / (2 * (1 - steel.Nu * steel.Nu)) * Math.Sqrt(0.01), pressed = 0, speed = v, peak = 0, hard = 0;
+            for (int hardOne = 0; hardOne < 2; hardOne++)
+            {
+                (pressed, speed) = (0, v);
+                for (double t = 0; t < 2e-4 && pressed >= 0; t += 2e-9)
+                {
+                    double f = k * Math.Pow(pressed, 1.5);
+                    if (hardOne == 1) hard = Math.Max(hard, f);
+                    else peak = Math.Max(peak, f);
+                    speed -= f / m * 2e-9;
+                    pressed += (speed - (hardOne == 1 ? 0 : f / z)) * 2e-9;
+                }
+            }
+
+            _out.WriteLine($"{thickness * 1000} mm: {force:F0} N at {v:F2} m/s; Zener's {peak:F0}, on a thick block {hard:F0}, Z·v {z * v:F0}");
+            Assert.InRange(force / peak, 0.85, 1.15);
+        }
+
         [Fact]
         public void ASavedRunKeepsItsBlows()
         {

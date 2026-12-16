@@ -163,6 +163,15 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>[d20-1] The flexible sheet this body is one piece of (its air is the whole sheet's); null for any other body.</summary>
         public PlateSheet? Sheet { get; set; }
 
+        /// <summary>
+        /// [darbe-levha] What a piece of a thin flexible plate gives as it is struck across its face, its face along the body axis
+        /// <see cref="FaceAxis"/>: a point of a plate runs from a force at F/Z, Z = 8·√(D·ρ·h) (N·s/m, Cremer), so no blow on it is
+        /// harder than Z times the speed, whatever the contact's own stiffness; 0 for a body that does not bend.
+        /// </summary>
+        public double BendImpedance { get; set; }
+
+        public int FaceAxis { get; set; }
+
         public bool HasDrag => DirectionalDrag
             ? DragForward.LengthSquared > 0 || DragBackward.LengthSquared > 0
             : _dragArea.X > 0 || _dragArea.Y > 0 || _dragArea.Z > 0;

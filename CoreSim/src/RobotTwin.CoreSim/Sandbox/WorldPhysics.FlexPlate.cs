@@ -174,6 +174,7 @@ namespace RobotTwin.CoreSim.Sandbox
             int own = ++_flexBodies;
             foreach (var piece in pieces) piece.PieceOf = own;
             it.Flex = pieces.ToList();
+            foreach (var piece in pieces) (piece.BendImpedance, piece.FaceAxis) = (8 * Math.Sqrt(d * rhoH), p.AxisN);   // [darbe-levha]
             it.FlexLengths = lengths;
             it.FlexAxis = p.AxisU;
             var info = new FlexInfo { Plate = p, Yield = mat.Yield, Length = p.Lu, Piece = cu, RootStatic = o.IsStatic, PlateD = d, PlateNu = nu, Material = mat, Yield0 = mat.Yield };
