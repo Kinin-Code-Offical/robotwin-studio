@@ -112,6 +112,9 @@ namespace RobotTwin.CoreSim.Sandbox
 
             /// <summary>The live view: interactive.</summary>
             public static LiquidQuality Live => new LiquidQuality();
+
+            /// <summary>[oto-incelik] How many times smaller than a fifth of the liquid's radius the cells of the air over it are while it steams.</summary>
+            public double AirCells { get; set; } = 1;
         }
 
         public LiquidQuality Liquid { get; set; } = new LiquidQuality();

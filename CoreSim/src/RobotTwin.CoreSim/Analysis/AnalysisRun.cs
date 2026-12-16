@@ -86,6 +86,8 @@ namespace RobotTwin.CoreSim.Analysis
             CancellationToken cancel, Action<string, double>? progress, string? checkpoint, AnalysisResult? resume, Func<AnalysisResult, bool>? goOn)
         {
             var s = settings.Clone();
+            var whole = world;
+            if (s.Refine != 1) world = WorldPhysics.Refined(world, s.Refine);   // [oto-incelik]
             // [r-simulasyon] carried on from a checkpoint: its record is this one's, the counters where it stopped
             var ck = resume?.Checkpoint;
             var resumeDense = resume?.Dense;
@@ -247,7 +249,7 @@ namespace RobotTwin.CoreSim.Analysis
                     result.SimulatedSeconds = runner.Time;
                     var facts = new System.Text.Json.Nodes.JsonObject
                     {
-                        ["digest"] = Digest(world, s), ["sample"] = sample, ["time"] = runner.Time,
+                        ["digest"] = Digest(whole, s), ["sample"] = sample, ["time"] = runner.Time,
                         ["liquid_stride"] = liquidStride, ["field_stride"] = fieldStride, ["cable_stride"] = cableStride, ["thinned"] = thinned
                     };
                     if (double.IsFinite(denseUntil)) facts["dense_until"] = denseUntil;

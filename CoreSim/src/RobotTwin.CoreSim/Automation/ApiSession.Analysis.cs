@@ -27,7 +27,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddAnalysisMethods()
         {
-            Add("analysis.run", "{seconds=2, accuracy: auto|fast|standard|fine|reference = standard (auto: as fine as the world needs, the step and the meshes of the parts that work hard; the answer's step says which, and what it leaves), rate=200, stress?: bool | [id], thermal?: bool | [id], firmware?, fem?{method: auto|tet|beam, element_mm, cells, instants, mesh_check, modal}, heat?{cell_mm, convection_h, extend_s, frames}, cfd?: bool | {object, speed_m_s, axis, three_d, tunnel, direction_deg, elevation_deg, resolution, passes, smagorinsky, follow}, record?{bodies, joints, circuit, nodes, liquid_hz=60, heat_hz=60, cable_hz=60, memory_mb=1024, dense_window_s=0.05 (after an impact or a failure, recorded at every sub-step; 0 = none), dense_factor=10}, uncertainty_runs?, time_step_check?, order_check?, cores? (the stress instants' cores, 0 = all; the result is the same on any), checkpoint?{path, every_s} (the record written there as it goes, for analysis.resume)} → özet", RunAnalysis);
+            Add("analysis.run", "{seconds=2, accuracy: auto|fast|standard|fine|reference = standard (auto: as fine as the world needs, the step, the meshes of the parts that work hard, the flexible bodies' pieces and the steaming air's cells; the answer's step says which, and what it leaves), refine=1 (0.5 to 4: so many times finer flexible bodies and steaming air; auto sets its own), rate=200, stress?: bool | [id], thermal?: bool | [id], firmware?, fem?{method: auto|tet|beam, element_mm, cells, instants, mesh_check, modal}, heat?{cell_mm, convection_h, extend_s, frames}, cfd?: bool | {object, speed_m_s, axis, three_d, tunnel, direction_deg, elevation_deg, resolution, passes, smagorinsky, follow}, record?{bodies, joints, circuit, nodes, liquid_hz=60, heat_hz=60, cable_hz=60, memory_mb=1024, dense_window_s=0.05 (after an impact or a failure, recorded at every sub-step; 0 = none), dense_factor=10}, uncertainty_runs?, time_step_check?, order_check?, cores? (the stress instants' cores, 0 = all; the result is the same on any), checkpoint?{path, every_s} (the record written there as it goes, for analysis.resume)} → özet", RunAnalysis);
             Add("analysis.resume", "{path} → özet — a render cut short carried on from its checkpoint (analysis.run's checkpoint): the world run again unrecorded to it, then recorded on; the same record bit for bit as an uncut one (errors: bad_param when the checkpoint is of another world or other settings)", ResumeAnalysis);
             Add("analysis.compare", "{path (.csv, .mcap, .db3, .log), format?: csv|mcap|db3|serial, topics?[], time_column=time, channels: {column: channel}, tolerance?: {column: rms}, offset_s?, max_lag_s=0.5, out?} → {passed, channels:[{column, channel, samples, bias, rms, max_error, max_error_time, nrms, correlation, lag_s, tolerance, passed}], files}", CompareRecording);
             Add("analysis.channels", "{prefix?, group?, max=2000} → [{name, label, unit, group, count}]", p =>
@@ -415,7 +415,7 @@ namespace RobotTwin.CoreSim.Automation
                 // [hf-render] accuracy: auto — the one it settled on, and how far a coarser step's result lies from it
                 ["step"] = r.StepCheck is not { Chosen: true } step ? null : new JsonObject
                 {
-                    ["accuracy"] = r.Settings.Accuracy.ToString().ToLowerInvariant(), ["step_s"] = J.N(step.Step), ["against_s"] = J.N(step.HalfStep), ["settled"] = step.Settled,
+                    ["accuracy"] = r.Settings.Accuracy.ToString().ToLowerInvariant(), ["refine"] = J.N(r.Settings.Refine), ["step_s"] = J.N(step.Step), ["against_s"] = J.N(step.HalfStep), ["settled"] = step.Settled,
                     ["position_m"] = J.N(step.PositionM), ["position_object"] = step.PositionObject, ["load_relative"] = J.N(step.LoadRelative), ["load_object"] = step.LoadObject,
                     ["channel_relative"] = J.N(step.WorstRelative), ["channel"] = step.WorstChannel
                 },
@@ -511,6 +511,7 @@ namespace RobotTwin.CoreSim.Automation
                 };
 
             if (J.Num(p, "uncertainty_runs", 0, 1000) is { } runs) s.UncertaintyRuns = (int)runs;
+            if (J.Num(p, "refine", 0.5, 4) is { } refine) s.Refine = refine;   // [oto-incelik]
             s.TimeStepCheck = J.Bool(p, "time_step_check", s.TimeStepCheck);
             s.OrderCheck = J.Bool(p, "order_check", s.OrderCheck);
         }

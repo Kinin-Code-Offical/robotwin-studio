@@ -297,7 +297,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 mist = Math.Max(mist, MistOf(l));
             }
 
-            double h = Math.Max(0.002, Math.Min(0.04, r / 5)), middleX = (x0 + x1) / 2, middleY = (y0 + y1) / 2;
+            double h = Math.Max(0.002, Math.Min(0.04, r / 5)) / Math.Max(0.5, Math.Min(4, Liquid.AirCells)), middleX = (x0 + x1) / 2, middleY = (y0 + y1) / 2;
             // how far up it shows: a plume takes in air as z^(5/3) (Morton, Taylor and Turner), a strong one (boiling) goes higher
             double tall = Math.Max(8 * r, Math.Min(1.0, 8 * r + 0.75 * Math.Pow(rate / 3e-4, 0.4)));
             double wide = 4 * r + 0.16 * tall;

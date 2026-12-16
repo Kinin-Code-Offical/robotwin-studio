@@ -70,6 +70,8 @@ bir öncekiyle bütün süre boyunca karşılaştırılır ve ikisi uyuşunca du
 - **Umutsuz fark.** Adımla küçülmeyen, ya da küçüldüğü hızla bir sonraki adımda da sınırın üç katında kalacak fark için ince koşu
   yapılmaz; sonuç "adımla yakınsamıyor" diye yazılır.
 - **Sıvı.** Sıvılı dünyada en ince adım Hassas'tır; Referans (120 000 parçacık) yalnız istenirse.
+- **Esnek gövde ve buhar.** Adımla birlikte esnek gövdenin parçaları ve buharlı havanın hücreleri 1, 1,5, 2 ve 3 kat incelir (`AnalysisSettings.Refine`);
+  gövdenin en büyük eğilmesi ve gerilmesi de %5 içinde kalmalıdır. 200 × 150 × 1 mm'lik konsol levha 130 parçada durur: ucu 1,736 mm, 247 parçayla 1,739.
 - **Hava.** Hareket kaba adımda dursa da havanın ızgarası Hassas'taki kadar incedir.
 
 40 hazır dünya, 2 saniye, her adım Referans'a karşı da ölçülerek:

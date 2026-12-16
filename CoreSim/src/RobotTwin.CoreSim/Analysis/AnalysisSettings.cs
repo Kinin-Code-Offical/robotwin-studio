@@ -93,6 +93,12 @@ namespace RobotTwin.CoreSim.Analysis
         /// <summary>Element size (m); 0 = automatic from the target cell count.</summary>
         public double StressElementSize { get; set; }
 
+        /// <summary>
+        /// [oto-incelik] How many times finer than the world's own the run cuts its flexible bodies (those whose "flex.segments" says nothing) and the
+        /// air over a liquid that steams. Automatic accuracy raises it with its step.
+        /// </summary>
+        public double Refine { get; set; } = 1;
+
         /// <summary>Target number of grid cells per part when the size is automatic (each → 6 tetrahedra).</summary>
         public int StressTargetCells { get; set; } = 1500;
 
@@ -222,7 +228,17 @@ namespace RobotTwin.CoreSim.Analysis
         /// [liquid] Liquids in the analysis run: computed in full whatever it costs (no coarse step, no sleeping), more
         /// particles and pressure iterations the higher the accuracy. The live view uses 4000 particles and 4 iterations.
         /// </summary>
-        public Sandbox.WorldPhysics.LiquidQuality LiquidQuality => Accuracy switch
+        public Sandbox.WorldPhysics.LiquidQuality LiquidQuality
+        {
+            get
+            {
+                var quality = LiquidOf;
+                quality.AirCells = Refine;
+                return quality;
+            }
+        }
+
+        private Sandbox.WorldPhysics.LiquidQuality LiquidOf => Accuracy switch
         {
             // Incompressible to a stated accuracy (the pressure is iterated until no particle is compressed more than the
             // tolerance), with many times the live view's particles. (Water itself compresses by 0.005 % per bar.)
@@ -328,6 +344,7 @@ namespace RobotTwin.CoreSim.Analysis
                 ["stress_objects"] = Strs(StressObjects),
                 ["stress_method"] = StressMethod,
                 ["stress_element_size"] = StressElementSize,
+                ["refine"] = Refine,
                 ["stress_target_cells"] = StressTargetCells,
                 ["stress_instants"] = StressInstants,
                 ["thermal"] = Thermal,
@@ -390,6 +407,7 @@ namespace RobotTwin.CoreSim.Analysis
                 StressObjects = L("stress_objects"),
                 StressMethod = S("stress_method") ?? "auto",
                 StressElementSize = D("stress_element_size", 0),
+                Refine = D("refine", 1),
                 StressTargetCells = I("stress_target_cells", 1500),
                 StressInstants = I("stress_instants", 12),
                 Thermal = B("thermal", false),

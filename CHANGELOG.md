@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Automatic accuracy cuts flexible bodies and steam finer too:** it went by the step alone, and called a body of ten pieces settled whatever ten pieces gave. The pieces and the cells of the steaming air grow finer with the step until how far and how hard the body bends stays within 5 %; a body whose number of pieces you gave is left as it is. `analysis.run` takes `refine` for any other accuracy [oto-incelik]
 - CI runs the quick checks on a push to main; the whole round (over 450 test-minutes, in parts side by side) runs at night, on pull requests and by hand before a release. [ci-hizli]
 
 ## [0.15.6] - 2026-12-16 (Early access)

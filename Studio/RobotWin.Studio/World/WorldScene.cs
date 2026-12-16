@@ -45,7 +45,7 @@ namespace RobotWin.Studio.World
             public double FlapAngle;   // [per-kilit] the wing's deflection read, drawn in ApplyKinematics
 
             // [flex] a flexible body drawn as its pieces while it runs (World/WorldScene.Flex.cs)
-            public Model3DGroup? FlexHolder;
+            public Model3DGroup? FlexHolder, FlexGroup;
             public List<MatrixTransform3D>? FlexParts;
             public List<GeometryModel3D>? FlexModels;   // [render] each piece's model, to tint by its stress
             public Material? FlexFront, FlexBack;

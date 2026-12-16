@@ -71,6 +71,26 @@ namespace RobotTwin.CoreSim.Sandbox
         public static int FlexSegments(WorldObject o) => (int)Math.Max(2, Math.Min(40, Math.Round(Param(o, FlexSegmentsKey, 10))));
 
         /// <summary>
+        /// [oto-incelik] A copy of a world whose flexible bodies are cut <paramref name="times"/> finer, those whose "flex.segments" is asked for as it is;
+        /// a beam stays a beam and a plate a plate.
+        /// </summary>
+        public static WorldDocument Refined(WorldDocument world, double times)
+        {
+            var copy = world.Clone();
+            foreach (var o in copy.Objects)
+            {
+                if (!IsFlexible(o) || o.Parameters.ContainsKey(FlexSegmentsKey)) continue;
+                var size = FlexSize(o);
+                bool plate = FlexPlateFor(o, size) != null;
+                int own = plate ? PlateSegments : FlexSegments(o), n = (int)Math.Max(2, Math.Min(40, Math.Round(own * times)));
+                while (n > own && FlexPlateLayout(size, n) != null != plate) n--;
+                if (n != own) o.Parameters[FlexSegmentsKey] = n.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
+
+            return copy;
+        }
+
+        /// <summary>
         /// [shell] "flex.radius": a curved flexible body's radius (m) along its length: a beam curves across its thin side (an
         /// arch, a ring's segment, a hook), a plate along its long side toward its face (a cylindrical panel); 0 straight, a
         /// negative radius curves it the other way. Held to a full ring at most.

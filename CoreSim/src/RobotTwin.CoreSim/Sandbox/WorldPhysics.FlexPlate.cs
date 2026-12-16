@@ -112,6 +112,29 @@ namespace RobotTwin.CoreSim.Sandbox
             return lengths.Select(l => WithLength(size, axis, l)).ToList();
         }
 
+        /// <summary>
+        /// [oto-incelik] The pieces' sizes of a body a recording keeps <paramref name="pieces"/> of: its own cut, or the finer one the run was solved on; null
+        /// when no cut of it has so many.
+        /// </summary>
+        public static List<Vec3>? FlexPieceSizes(WorldObject o, int pieces)
+        {
+            var own = FlexPieceSizes(o);
+            if (own == null || own.Count == pieces) return own;
+            if (IsHinged(o)) return null;
+            var size = FlexSize(o);
+            bool plate = FlexPlateFor(o, size) != null;
+            for (int n = 2; n <= 40; n++)
+            {
+                var p = FlexPlateLayout(size, n);
+                if ((p != null) != plate || (p?.Count ?? n + 1) != pieces) continue;
+                var copy = o.Clone();
+                copy.Parameters[FlexSegmentsKey] = n.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                return FlexPieceSizes(copy);
+            }
+
+            return null;
+        }
+
         /// <summary>[flex-plate] The first piece (the object's own body, the −u, −v corner); the rest follow in <see cref="AddFlexPlate"/>.</summary>
         private static SceneBody FlexPlateRoot(WorldObject o, Vec3 centre, double mass, string material, Item it, FlexPlate p)
         {

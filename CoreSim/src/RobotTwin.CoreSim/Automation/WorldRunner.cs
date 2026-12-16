@@ -725,7 +725,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
                 else if (WorldPhysics.IsCloth(o) && replay.Cloth(o.Id) is { } cloth)
                     list.Add(new VisualSurface(o.Id, o.Name, cls, ColorOfObject(o), 1, VisualMeshes.ClothGrid(cloth.Positions, cloth.Nx, cloth.Ny)));
-                else if (replay.FlexPieces(o.Id) is { } pieces && WorldPhysics.FlexPieceSizes(o) is { } sizes && sizes.Count == pieces.Count && Physics!.PoseOf(o.Id) is { } pose)
+                else if (replay.FlexPieces(o.Id) is { } pieces && WorldPhysics.FlexPieceSizes(o, pieces.Count) is { } sizes && Physics!.PoseOf(o.Id) is { } pose)
                 {
                     var boxes = new List<(Vec3, Quat, Vec3)>(pieces.Count);
                     for (int k = 0; k < pieces.Count; k++)

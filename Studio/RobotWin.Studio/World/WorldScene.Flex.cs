@@ -23,17 +23,25 @@ namespace RobotWin.Studio.World
         {
             var o = it.Object;
             if (!WorldPhysics.IsFlexible(o) && !WorldPhysics.IsHinged(o)) return;   // [canli-mentese] a living-hinged part folds as its pieces
-            var sizes = WorldPhysics.FlexPieceSizes(o);   // [flex-plate] a beam's pieces, or a plate's lattice
-            if (sizes == null) return;
+            if (WorldPhysics.FlexPieceSizes(o) is not { } sizes) return;   // [flex-plate] a beam's pieces, or a plate's lattice
             var (front, back) = MaterialOf(it.Model.Body);
             group.Children.Remove(it.Model.Body);
             it.FlexHolder = new Model3DGroup { Transform = new MatrixTransform3D() };
             it.FlexHolder.Children.Add(it.Model.Body);
             group.Children.Insert(0, it.FlexHolder);
-            it.FlexParts = new List<MatrixTransform3D>();
-            it.FlexModels = new List<GeometryModel3D>();
+            it.FlexGroup = group;
             it.FlexFront = front;
             it.FlexBack = back;
+            CutFlexParts(it, group, sizes);
+        }
+
+        /// <summary>[oto-incelik] A flexible body's pieces in its model, so many as <paramref name="sizes"/>: a replay's may be finer than the world's own.</summary>
+        private static void CutFlexParts(Item it, Model3DGroup group, List<Vec3> sizes)
+        {
+            var o = it.Object;
+            foreach (var old in it.FlexModels ?? new List<GeometryModel3D>()) group.Children.Remove(old);
+            it.FlexParts = new List<MatrixTransform3D>();
+            it.FlexModels = new List<GeometryModel3D>();
             bool rod = WorldPhysics.IsFlexRod(o);   // [flex-rod] round pieces along its axis
             bool wing = WorldPhysics.IsFlexWing(o);   // [flex-wing] slices of its own skin
             var curve = wing ? null : WorldPhysics.FlexCurve(o);   // [shell] a curved body's pieces bent with it (a hook's, a ring's too)
@@ -54,7 +62,7 @@ namespace RobotWin.Studio.World
                         : Assembly3D.Mesh.Box(0, 0, 0, s.X, s.Y, s.Z);
                 }
 
-                var piece = new GeometryModel3D(mesh, front) { BackMaterial = back, Transform = transform };
+                var piece = new GeometryModel3D(mesh, it.FlexFront) { BackMaterial = it.FlexBack, Transform = transform };
                 group.Children.Add(piece);
                 it.FlexParts.Add(transform);
                 it.FlexModels.Add(piece);
@@ -111,6 +119,7 @@ namespace RobotWin.Studio.World
 
                 // a replay bends it as recorded; a running world as its physics has it now
                 var pieces = Playback != null ? Playback.FlexPiecesLocal(it.Object.Id) : physics?.FlexPiecesLocal(it.Object.Id);
+                if (Playback != null && pieces != null && pieces.Count != it.FlexParts.Count && it.FlexGroup is { } drawn && WorldPhysics.FlexPieceSizes(it.Object, pieces.Count) is { } cut) CutFlexParts(it, drawn, cut);
                 if (pieces == null || pieces.Count != it.FlexParts.Count)
                 {
                     // [shell] stopped, a curved body is drawn along its arc (its straight box is the uncurved part)

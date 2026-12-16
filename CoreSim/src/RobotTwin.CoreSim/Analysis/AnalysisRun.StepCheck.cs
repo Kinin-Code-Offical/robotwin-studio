@@ -224,6 +224,23 @@ namespace RobotTwin.CoreSim.Analysis
                 check.LoadObject = world.Find(id)?.Name ?? id;
             }
 
+            // [oto-incelik] a flexible body's path is its held piece's: how far its tip goes at most and how hard it is bent
+            foreach (var o in world.Objects)
+            {
+                if (!WorldPhysics.IsFlexible(o)) continue;
+                foreach (string kind in new[] { "tip", "stress" })
+                {
+                    string name = "flex/" + o.Id + "/" + kind;
+                    if (!main.TryGetValue(name, out var a) || temp.Channels.Find(name) is not { } b) continue;
+                    double ma = 0, mb = 0;
+                    for (int i = 0; i < Math.Min(n, Math.Min(a.Count, b.Count)); i++) (ma, mb) = (Math.Max(ma, Math.Abs(a[i])), Math.Max(mb, Math.Abs(b[i])));
+                    double most = Math.Max(ma, mb), off = Math.Abs(ma - mb) / Math.Max(most, 1e-12);
+                    if (!double.IsFinite(off) || most < (kind == "tip" ? 0.05 : 0.1) || off <= check.LoadRelative) continue;   // (mm, MPa)
+                    check.LoadRelative = off;
+                    check.LoadObject = o.Name;
+                }
+            }
+
             // Everything else recorded, smoothed over 50 ms: the difference against the channel's own range in the window.
             // Two kinds of channel are left out, as they differ from run to run whatever the step and say nothing about it:
             // one that is mostly jitter (its smoothed range under a fifth of its raw one), and one that barely moves next to

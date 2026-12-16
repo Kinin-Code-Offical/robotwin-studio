@@ -20,11 +20,14 @@ namespace RobotTwin.CoreSim.Analysis
         /// </summary>
         private const double AutoHopeless = 3;
 
+        /// <summary>[oto-incelik] With each step the flexible bodies' pieces and the steaming air's cells, so many times finer.</summary>
+        private static readonly double[] AutoRefine = { 1, 1.5, 2, 3 };
+
         private static readonly AccuracyPreset[] AutoSteps = { AccuracyPreset.Fast, AccuracyPreset.Standard, AccuracyPreset.Fine, AccuracyPreset.Reference };
 
         /// <summary>
         /// [hf-render] The run at the coarsest step that gives the world's result: recorded at one step and at the next finer, held
-        /// against each other over the whole run (the paths, the hardest loads), and finer yet until the two agree,
+        /// against each other over the whole run (the paths, the hardest loads, how far and how hard each flexible body bends), and finer yet until the two agree,
         /// or until a finer step brings them no nearer. The stress, the air and the heat are solved once, after the step that
         /// stands. Each step takes two to three times the one before it, so the runs let go cost less than half of the one kept.
         /// </summary>
@@ -39,6 +42,7 @@ namespace RobotTwin.CoreSim.Analysis
             {
                 var s = settings.Clone();
                 s.Accuracy = AutoSteps[k];
+                s.Refine = AutoRefine[k];
                 if (s.Accuracy != AccuracyPreset.Reference) s.AirAccuracy = AccuracyPreset.Fine;
                 s.AutoMesh = s.StressElementSize <= 0;   // a size asked for is kept
                 StepCheck? check = null;
