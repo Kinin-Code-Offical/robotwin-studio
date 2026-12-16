@@ -6227,7 +6227,16 @@ asamalar:
     kim: Fizik oturumu
     durum: bitti
     tarih: 2026-12-16
-    not: '16 Aralık: sağ taraflar çarpanın içinden sekizer geçer, dikleştirme ve birleştirme çekirdeklere bölünür, yeni arama bulunan kiplerden sürer. Gerilme arabada 37 → 16 s, mecanum''da 29 → 11 s; en büyük gerilmeler beş basamakta aynı (ModalTests).'
+    not: '16 Aralık: sağ taraflar çarpanın içinden sekizer geçer, dikleştirme ve birleştirme çekirdeklere bölünür, yeni arama bulunan kiplerden sürer. Gerilme arabada 37 → 16 s, mecanum''da 29 → 11 s; en büyük gerilmeler beş basamakta aynı (ModalTests). Pencerenin kendi ayarlarında çelik bilyenin altı frekansı 43 s tutuyordu: çarpanı sığmayan parçada kipler birlikte iner (6 s, Lamb''e %0,4), bağlı parçalar üçer üçer hazırlanır; arabanın bütün render''ı 83 → 36 s.'
+  - id: render-pencere
+    baslik: 'Render penceresi ne yaptığını doğru söyler'
+    ayrinti: 'Uygulamada baştan sona denenen render''da görülenler: çubuk her parçada %100 · kalan 0:00 yazıyor, sol ağaç ayar değişince eski kalıyor, havanın süresi ekran kartı için yanlış tahmin ediliyor, küçük bir modelin akış çizgileri onu örtüyordu.'
+    alan: Arayüz
+    oncelik: P2
+    kim: Fizik oturumu
+    durum: bitti
+    tarih: 2026-12-16
+    not: '16 Aralık: gerilme bütün parçalarla tek aşama (3/8) ve kalan süre onların hepsi için; ağaç ayarı izler; hava tahmini aygıta göre (`AnalysisRun.AirSeconds`); çizgi kalınlığı akış kutusunun boyuna göre. İngilizce''de "Decoder" ve "Gauge" yazan iki başlık düzeltildi.'
   - id: hf-kiyas
     baslik: 'Bağımsız kıyas kataloğu ve nedensellik denetimleri'
     ayrinti: 'Analitik sonuçlu kıyaslar (itilen blok, yuvarlanan küre, Atwood, eğik düzlem, mıknatıs kuvveti, karşılıklı endüktans, Poiseuille, sürükleme, Fourier) ve nedensellik denetimleri (dişli ayrılınca aktarım kesilir, mıknatıs ters dönünce kuvvet yön değiştirir).'

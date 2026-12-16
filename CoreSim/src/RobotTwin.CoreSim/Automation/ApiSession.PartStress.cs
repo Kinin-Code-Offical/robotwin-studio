@@ -63,6 +63,7 @@ namespace RobotTwin.CoreSim.Automation
                 var move = Point(item, "move") ?? throw ApiException.BadParam(name + ".move", "how far it takes the faces: [x, y, z] mm");
                 if (move.X != 0 && !axes.Contains('x') || move.Y != 0 && !axes.Contains('y') || move.Z != 0 && !axes.Contains('z')) throw ApiException.BadParam(name + ".move", "only along the axes it holds (" + axes + ")");
                 (study.Fixtures[^1].MoveX, study.Fixtures[^1].MoveY, study.Fixtures[^1].MoveZ) = (move.X, move.Y, move.Z);
+                study.Fixtures[^1].Displaces = true;
             }
 
             foreach (var (item, name) in Items(p, "supports"))

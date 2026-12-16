@@ -23,7 +23,7 @@ namespace RobotWin.Studio.Analysis
     public sealed partial class RenderWindow
     {
         private readonly CheckBox _streamlines = new CheckBox { IsChecked = false, ToolTip = "Akım çizgileri" };
-        private readonly CheckBox _section = new CheckBox { IsChecked = false, ToolTip = "Kesit" };
+        private readonly CheckBox _section = new CheckBox { IsChecked = false, ToolTip = "Kesit düzlemi" };
         // [r-kesit] which plane through the 3D flow and where: along the flow (vertical), across it, level, or all three
         private readonly ComboBox _sectionPlane = new ComboBox { MinWidth = 150, ToolTip = "Kesitin düzlemi" };
         private readonly ComboBox _sectionWhat = new ComboBox { MinWidth = 110, ToolTip = null };   // [d3-9] [r-esdeger]
@@ -44,7 +44,7 @@ namespace RobotWin.Studio.Analysis
             _sectionWhat.SelectionChanged += (_, _) => Seek(_t);
             _sectionAt.ValueChanged += (_, _) => Seek(_t);
             var row = new StackPanel { Orientation = Orientation.Horizontal };
-            row.Children.Add(new TextBlock { Text = RobotWin.Studio.Shell.Lang.T("Kesit"), Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
+            row.Children.Add(new TextBlock { Text = RobotWin.Studio.Shell.Lang.T("Kesit düzlemi"), Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
             row.Children.Add(_sectionPlane);
             row.Children.Add(new Border { Width = 6 });
             row.Children.Add(_sectionWhat);
@@ -139,7 +139,7 @@ namespace RobotWin.Studio.Analysis
             var group = new Model3DGroup();
             var flows = FlowsAt(i, t);
             if (flows.Count == 0) return (group, string.Empty);
-            var traced = new List<(IFlowField Field, List<(Vec3 Position, double Speed)> Line)>();
+            var traced = new List<(double Radius, List<(Vec3 Position, double Speed)> Line)>();
             var sections = new List<(Vec3 Origin, Vec3 U, Vec3 V, int Nu, int Nv, double[] Speed)>();
             double vmax = 1e-6, cutMax = 1e-9;
             int what = _sectionWhat.SelectedIndex;   // [d3-9] 0 speed, 1 pressure, 2 vorticity
@@ -147,12 +147,14 @@ namespace RobotWin.Studio.Analysis
             {
                 if (lines)
                 {
+                    // as thin beside the flow's box as beside its cells: a small car's air drew lines as thick as its wheels
+                    double radius = Math.Max(0.0004, Math.Min(0.0015 * Math.Min(depth.Length, Math.Min(u.Length, v.Length)), field.Scale * 0.18));
                     var seeds = field is LiquidFlow lf ? lf.Seeds(30) : GridSeeds(field, origin - depth * 0.5, u, v, depth, 30);
                     foreach (var seed in seeds)
                     {
                         var line = FlowLines.Streamline(field, seed, 300);
                         if (line.Count < 3) continue;
-                        traced.Add((field, line));
+                        traced.Add((radius, line));
                         foreach (var (_, speed) in line) vmax = Math.Max(vmax, speed);
                     }
                 }
@@ -185,7 +187,7 @@ namespace RobotWin.Studio.Analysis
             if (traced.Count > 0)
             {
                 var mesh = new MeshGeometry3D();
-                foreach (var (field, line) in traced)
+                foreach (var (radius, line) in traced)
                 {
                     var pl = new float[line.Count * 4];
                     for (int k = 0; k < line.Count; k++)
@@ -196,7 +198,7 @@ namespace RobotWin.Studio.Analysis
                         pl[4 * k + 3] = (float)line[k].Speed;
                     }
 
-                    StreamTube(mesh, pl, Math.Max(0.0004, Math.Min(0.004, field.Scale * 0.18)), vmax);
+                    StreamTube(mesh, pl, radius, vmax);
                 }
 
                 var m = new MaterialGroup();

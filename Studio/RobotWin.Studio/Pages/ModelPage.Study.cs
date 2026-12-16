@@ -215,20 +215,17 @@ namespace RobotWin.Studio.Pages
                 int k = i;
                 var fx = s.Fixtures[i];
                 var row = new StackPanel { Margin = new Thickness(0, 0, 0, 6) };
-                row.Children.Add(ItemRow(Lang.T(fx.HoldsAll ? $"Sabit · {fx.Faces.Count} yüz" : $"Kayar · {fx.Faces.Count} yüz"), () => StudyEdit("sabitleme kaldırıldı", st => st.Fixtures.RemoveAt(k)), () => ShowFaces(fx.Faces)));
+                row.Children.Add(ItemRow(Lang.T(fx.Displaces ? $"Yer değiştirme · {fx.Faces.Count} yüz" : fx.HoldsAll ? $"Sabit · {fx.Faces.Count} yüz" : $"Kayar · {fx.Faces.Count} yüz"), () => StudyEdit("sabitleme kaldırıldı", st => st.Fixtures.RemoveAt(k)), () => ShowFaces(fx.Faces)));
                 // [fem-sinir-kosullari] the axes it holds: all three fixed, fewer a roller
                 string axes = (fx.X ? "X" : "") + (fx.Y ? "Y" : "") + (fx.Z ? "Z" : "");
                 row.Children.Add(Row(Lang.T("Tutulan eksenler"), Combo(new[] { "XYZ", "X", "Y", "Z", "XY", "YZ", "XZ" }, axes, a => StudyEdit("tutulan eksenler", st =>
-                {
-                    var f = st.Fixtures[k];
-                    (f.X, f.Y, f.Z) = (a.Contains('X'), a.Contains('Y'), a.Contains('Z'));
-                })), 110));
+                    st.Fixtures[k].Hold(a.Contains('X'), a.Contains('Y'), a.Contains('Z')))), 110));
                 // [fem-yer-degistirme] how far it takes the faces, for one that was added to
-                if (fx.Moves)
+                if (fx.Displaces)
                 {
-                    if (fx.X) row.Children.Add(Row(Lang.T("Yer değiştirme X (mm)"), Number(fx.MoveX, v => StudyEdit("yer değiştirme", st => st.Fixtures[k].MoveX = v), -1e4, 1e4), 110));
-                    if (fx.Y) row.Children.Add(Row(Lang.T("Yer değiştirme Y (mm)"), Number(fx.MoveY, v => StudyEdit("yer değiştirme", st => st.Fixtures[k].MoveY = v), -1e4, 1e4), 110));
-                    if (fx.Z) row.Children.Add(Row(Lang.T("Yer değiştirme Z (mm)"), Number(fx.MoveZ, v => StudyEdit("yer değiştirme", st => st.Fixtures[k].MoveZ = v), -1e4, 1e4), 110));
+                    if (fx.X) row.Children.Add(Row("X (mm)", Number(fx.MoveX, v => StudyEdit("yer değiştirme", st => st.Fixtures[k].MoveX = v), -1e4, 1e4), 110));
+                    if (fx.Y) row.Children.Add(Row("Y (mm)", Number(fx.MoveY, v => StudyEdit("yer değiştirme", st => st.Fixtures[k].MoveY = v), -1e4, 1e4), 110));
+                    if (fx.Z) row.Children.Add(Row("Z (mm)", Number(fx.MoveZ, v => StudyEdit("yer değiştirme", st => st.Fixtures[k].MoveZ = v), -1e4, 1e4), 110));
                 }
 
                 _study.Children.Add(row);
@@ -256,7 +253,7 @@ namespace RobotWin.Studio.Pages
                 }
 
                 if (elastic) StudyEdit("esnek mesnet", st => st.Supports.Add(new StudySupport { Faces = faces }));
-                else StudyEdit(moves ? "yer değiştirme" : "sabitleme", st => st.Fixtures.Add(moves ? new StudyFixture { Faces = faces, X = false, Y = false, MoveZ = -1 } : new StudyFixture { Faces = faces }));
+                else StudyEdit(moves ? "yer değiştirme" : "sabitleme", st => st.Fixtures.Add(moves ? new StudyFixture { Faces = faces, X = false, Y = false, MoveZ = -1, Displaces = true } : new StudyFixture { Faces = faces }));
             }
 
             _study.Children.Add(Buttons(
@@ -692,6 +689,8 @@ namespace RobotWin.Studio.Pages
             else
                 _study.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(("En yüksek von Mises", Stress(r.MaxVonMises)), ("Von Mises, %98", Stress(r.P98)),
                     ("En büyük yer değiştirme", Disp(r.MaxDisplacement)), ("En düşük emniyet katsayısı", r.MinSafetyFactor.ToString("0.##", CultureInfo.CurrentCulture))));
+            if (r.Displaced.Count > 0)   // [fem-yer-degistirme] what each displacement takes
+                _study.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(r.Displaced.Select(x => (Lang.T($"Kuvvet ({x.Ways} mm)"), (string?)(x.Newtons.ToString("0.##", CultureInfo.CurrentCulture) + " N"))).ToArray()));
             LimitResults(r);   // [fem-yukler] Pages/ModelPage.Loads.cs
             // [kirilma-mekanigi] at a crack's tip the stress is singular and past the yield by its nature: the crack's K is its verdict
             if (r.MinSafetyFactor < 1 && r.Kind != PartStudy.Crack) _study.Children.Add(Colored(Lang.T("Emniyet katsayısı 1'in altında: parça bu yükte akar (kalıcı şekil değiştirir)."), "B.Danger"));
@@ -796,7 +795,8 @@ namespace RobotWin.Studio.Pages
             {
                 _study.Children.Add(Overline(Lang.T("Karşılaştırma (önceki çözüm)")));
                 var grid = new Grid();
-                foreach (double w in new[] { 0.0, 90, 90, 60 }) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = w > 0 ? new GridLength(w) : new GridLength(1, GridUnitType.Star) });
+                // what is compared over its figures: beside them the panel had no room left for its name
+                foreach (bool rest in new[] { true, true, false }) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = rest ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
                 var rows = new (string Name, string Before, string Now, double Change)[]
                 {
                     ("En yüksek von Mises", Stress(p.MaxVonMises), Stress(r.MaxVonMises), r.MaxVonMises / Math.Max(1e-12, p.MaxVonMises) - 1),
@@ -805,26 +805,29 @@ namespace RobotWin.Studio.Pages
                     ("En düşük emniyet katsayısı", p.MinSafetyFactor.ToString("0.##", CultureInfo.CurrentCulture), r.MinSafetyFactor.ToString("0.##", CultureInfo.CurrentCulture), r.MinSafetyFactor / Math.Max(1e-12, p.MinSafetyFactor) - 1),
                     ("Malzeme", p.Material, r.Material, double.NaN),
                 };
-                void Cell(string text, int row, int col, bool head = false)
+                void Cell(string text, int row, int col, bool head = false, int across = 1)
                 {
                     var t = new TextBlock { Text = text, FontSize = TypeScale.Caption, Margin = new Thickness(0, 1, 6, 1), TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = head ? FontWeights.SemiBold : FontWeights.Normal };
+                    if (across > 1) t.SetResourceReference(TextBlock.ForegroundProperty, "B.TextSecondary");
                     Grid.SetRow(t, row);
                     Grid.SetColumn(t, col);
+                    Grid.SetColumnSpan(t, across);
                     grid.Children.Add(t);
                 }
 
                 grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                Cell(string.Empty, 0, 0, true);
-                Cell(Lang.T("Önceki"), 0, 1, true);
-                Cell(Lang.T("Şimdiki"), 0, 2, true);
-                Cell(Lang.T("Fark"), 0, 3, true);
+                Cell(Lang.T("Önceki"), 0, 0, true);
+                Cell(Lang.T("Şimdiki"), 0, 1, true);
+                Cell(Lang.T("Fark"), 0, 2, true);
                 for (int i = 0; i < rows.Length; i++)
                 {
                     grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                    Cell(Lang.T(rows[i].Name), i + 1, 0);
-                    Cell(rows[i].Before, i + 1, 1);
-                    Cell(rows[i].Now, i + 1, 2);
-                    Cell(double.IsNaN(rows[i].Change) ? string.Empty : (rows[i].Change >= 0 ? "+" : "") + (rows[i].Change * 100).ToString("0.#", CultureInfo.CurrentCulture) + " %", i + 1, 3);
+                    grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                    int at = 2 * i + 1;
+                    Cell(Lang.T(rows[i].Name), at, 0, across: 3);
+                    Cell(rows[i].Before, at + 1, 0);
+                    Cell(rows[i].Now, at + 1, 1);
+                    Cell(double.IsNaN(rows[i].Change) ? string.Empty : (rows[i].Change >= 0 ? "+" : "") + (rows[i].Change * 100).ToString("0.#", CultureInfo.CurrentCulture) + " %", at + 1, 2);
                 }
 
                 _study.Children.Add(grid);
@@ -841,7 +844,7 @@ namespace RobotWin.Studio.Pages
         }
 
         /// <summary>--snapshot "study": a bar held at one end and pushed down at the other, solved, its stress on view.</summary>
-        internal void StudyForSnapshot(string plot, bool sideBySide = false, string kind = PartStudy.Static, bool large = false, bool loads = false, bool cases = false, bool table = false, bool world = false, bool bolt = false)
+        internal void StudyForSnapshot(string plot, bool sideBySide = false, string kind = PartStudy.Static, bool large = false, bool loads = false, bool cases = false, bool table = false, bool world = false, bool bolt = false, bool move = false)
         {
             _sideBySide = sideBySide;
             var bar = bolt ? PrimitiveBuilder.Tube(20, 5.5, 12, 64) : PrimitiveBuilder.Box(100, 10, 10);
@@ -907,6 +910,15 @@ namespace RobotWin.Studio.Pages
                 study.Supports.Add(new StudySupport { Faces = { under }, Stiffness = 0.05, Axis = "z" });
                 study.Temperatures.Add(new StudyTemperature { Faces = { root }, Celsius = 20 });
                 study.Temperatures.Add(new StudyTemperature { Faces = { tip }, Celsius = 120 });
+            }
+
+            if (move)
+            {
+                // [fem-yer-degistirme] "study:move": the tip taken 0.2 mm down instead of pushed, its axis chosen after it was added
+                study.Loads.Clear();
+                var taken = new StudyFixture { Faces = { tip }, Y = false, Z = false, MoveX = -0.2, Displaces = true };
+                taken.Hold(false, false, true);
+                study.Fixtures.Add(taken);
             }
 
             if (bolt)

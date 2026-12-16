@@ -272,7 +272,7 @@ namespace RobotWin.Studio.Shell
 
                         // The first pattern that fits wins, so the most particular one (the most text of its own) goes first;
                         // the fallback's come after the language's own.
-                        own.Sort((a, b) => b.Literal.CompareTo(a.Literal));
+                        own = own.OrderByDescending(x => x.Literal).ToList();   // two alike stay in the pack's order (Sort let one more entry elsewhere turn them round)
                         Patterns.AddRange(own);
                     }
                 }

@@ -192,6 +192,10 @@ bir plakada 40 kip 13 s. Yöntem aynı (alt uzay yinelemesi), işleyişi değiş
 (`SkylineCholesky.Solve(b[], x[])`), vektörleri dikleştirme ve birleştirme çekirdeklere bölünür (`Numerics/Columns.cs`), daha çok kip istenince arama bulunanlardan
 sürer. Araba 37 → 16 s, mecanum 29 → 11 s; on parçanın en büyük gerilmesi beş basamakta aynı, birinde son basamak bir fark etti.
 
+Çarpanı belleğe sığmayan kompakt parçada (çelik bilye) her vektör her turda 10⁻⁸'e kadar çözülüyordu. Artık hepsi birlikte iner (LOBPCG,
+`ElasticModel.ModalTogether.cs`): her turda vektör başına K ve M ile birer çarpım ve bir çok ızgara çevrimi. Bilyenin altı frekansı 43 → 6 s, Lamb'in kapalı
+sonucuna %0,4. Bağlı parçalar üçer üçer hazırlanır. Pencerenin kendi ayarlarıyla (bütün parçalar, doğal frekanslar) arabanın render'ı 83 → 36 s.
+
 ## Altıncı dilim: yorulma ve titreşim
 
 - **Yorulmanın çevrimleri** gerilmenin çizildiği 30 andan sayılıyordu. Saniyede 50 tur dönen mil bir çevrim bile görmüyordu (ömrü yüz kat uzun), sabit 40 MPa'nın üstündeki

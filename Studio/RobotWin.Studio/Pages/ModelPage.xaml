@@ -140,7 +140,7 @@
             <Border x:Name="SectionBar" Grid.Column="2" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,12,0,0" Visibility="Collapsed"
                     Background="{DynamicResource B.Raised}" BorderBrush="{DynamicResource B.BorderStrong}" BorderThickness="1" CornerRadius="8" Padding="10,4,4,4">
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="Kesit" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <TextBlock Text="Kesit düzlemi" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"/>
                     <RadioButton x:Name="SectionX" Style="{StaticResource Chip}" Content="X" GroupName="section" IsChecked="True" Tag="X" Click="OnSectionAxis" ToolTip="YZ düzlemiyle kes (X boyunca)"/>
                     <RadioButton x:Name="SectionY" Style="{StaticResource Chip}" Content="Y" GroupName="section" Tag="Y" Click="OnSectionAxis" ToolTip="XZ düzlemiyle kes (Y boyunca)"/>
                     <RadioButton x:Name="SectionZ" Style="{StaticResource Chip}" Content="Z" GroupName="section" Tag="Z" Click="OnSectionAxis" ToolTip="XY düzlemiyle kes (Z boyunca)"/>

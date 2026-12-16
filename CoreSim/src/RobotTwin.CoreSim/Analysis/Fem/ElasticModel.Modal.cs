@@ -226,7 +226,11 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             var last = new double[q];
             var lambda = new double[q];
             var phi = new double[q, q];
-            for (int it = 1; it <= 60; it++)
+            // [kip-hiz] too wide to factor: all of them together through a multigrid
+            bool done = factor == null && n >= MultigridFrom && ElasticMultigrid.TryBuild(a, Mesh.Nodes, fixedDof, cancel) is { } grid
+                        && ModesTogether(k, mass, grid, alpha, ref x, lambda, Math.Min(q, count), fixedDof, rigid, settle, result, cancel, progress);
+            if (!done && factor == null) Straighten(x);
+            for (int it = 1; it <= 60 && !done; it++)
             {
                 cancel.ThrowIfCancellationRequested();
                 var z = new double[q][];
@@ -240,7 +244,11 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     {
                         z[j] = new double[n];
                         if (it > 1) Less(z[j], -1 / Math.Max(lambda[j] + alpha, 1e-30), x[j]);
-                        Iterate(a, Held(mx[j]), z[j], fixedDof, Math.Min(Tolerance, 1e-8), cancel);
+                        // [kip-hiz] only as near as the round needs: ten times nearer than the vector it starts from, whose own error this round
+                        // takes down by little more (each was solved to 1e-8, thousands of iterations for a steel ball's six modes)
+                        var rhs = Held(mx[j]);
+                        double tolerance = Math.Min(Tolerance, 1e-8), off = Residual(a, rhs, z[j], fixedDof);
+                        Iterate(a, rhs, z[j], fixedDof, Math.Max(tolerance, Math.Min(1e-2, 0.1 * off)), cancel);
                     }
 
                 double[] Held(double[] f)
@@ -313,41 +321,58 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             var box = Mesh.Bounds();
             var middle = (box.Min + box.Max) * 0.5;
             var half = (box.Max - box.Min) * 0.5;
-            var fields = new List<(double[] V, double[] Mv)>();
+            // [kip-hiz] every product of the three places up to the third power along each axis, then each in turn taken out of the ones after it, on the cores
+            var powers = new List<(int A, int B, int C, int Axis)>();
             for (int order = 1; order <= 3; order++)
                 for (int a = order; a >= 0; a--)
                     for (int b = order - a; b >= 0; b--)
-                        for (int c = 0; c < 3; c++)
-                        {
-                            var v = new double[n];
-                            for (int k = 0; k < nodes; k++)
-                            {
-                                var p = Mesh.Nodes[k] - middle;
-                                v[3 * k + c] = Math.Pow(p.X / Math.Max(1e-9, half.X), a) * Math.Pow(p.Y / Math.Max(1e-9, half.Y), b) * Math.Pow(p.Z / Math.Max(1e-9, half.Z), order - a - b);
-                            }
+                        for (int c = 0; c < 3; c++) powers.Add((a, b, order - a - b, c));
+            var made = new (double[] V, double[] Mv)[powers.Count];
+            var was = new double[powers.Count];
+            static double Power(double x, int by) => by == 0 ? 1 : by == 1 ? x : by == 2 ? x * x : x * x * x;
+            System.Threading.Tasks.Parallel.For(0, made.Length, m =>
+            {
+                var (a, b, c, axis) = powers[m];
+                var v = new double[n];
+                for (int k = 0; k < nodes; k++)
+                {
+                    var p = Mesh.Nodes[k] - middle;
+                    v[3 * k + axis] = Power(p.X / Math.Max(1e-9, half.X), a) * Power(p.Y / Math.Max(1e-9, half.Y), b) * Power(p.Z / Math.Max(1e-9, half.Z), c);
+                }
 
-                            var mv = new double[n];
-                            mass.Multiply(v, mv);
-                            double was = 0, now = 0;
-                            for (int i = 0; i < n; i++) was += v[i] * mv[i];
-                            for (int pass = 0; pass < 2; pass++)
-                                foreach (var (r, mr) in rigid.Concat(fields))
-                                {
-                                    Columns.Add(v, -Columns.Dot(v, mr), r);
-                                }
+                made[m] = (v, new double[n]);
+            });
+            for (int m = 0; m < made.Length; m++) mass.Multiply(made[m].V, made[m].Mv);
+            System.Threading.Tasks.Parallel.For(0, made.Length, m =>
+            {
+                was[m] = Columns.Dot(made[m].V, made[m].Mv);
+                for (int pass = 0; pass < 2; pass++)
+                    foreach (var f in rigid) Less(made[m], f);
+            });
+            static void Less((double[] V, double[] Mv) of, (double[] V, double[] Mv) f)
+            {
+                double c = -Columns.Dot(of.V, f.Mv);
+                Columns.Add(of.V, c, f.V);
+                Columns.Add(of.Mv, c, f.Mv);
+            }
 
-                            mass.Multiply(v, mv);
-                            for (int i = 0; i < n; i++) now += v[i] * mv[i];
-                            if (!(now > 1e-12 * was)) continue;   // one of the motions as a whole, or of those before it
-                            double scale = 1 / Math.Sqrt(now);
-                            for (int i = 0; i < n; i++)
-                            {
-                                v[i] *= scale;
-                                mv[i] *= scale;
-                            }
+            var fields = new List<(double[] V, double[] Mv)>();
+            for (int m = 0; m < made.Length; m++)
+            {
+                foreach (var f in fields) Less(made[m], f);   // once more against those before: what the first time left of them
+                double now = Columns.Dot(made[m].V, made[m].Mv);
+                if (!(now > 1e-12 * was[m])) continue;   // one of the motions as a whole, or of those before it
+                double scale = 1 / Math.Sqrt(now);
+                var own = made[m];
+                for (int i = 0; i < n; i++)
+                {
+                    own.V[i] *= scale;
+                    own.Mv[i] *= scale;
+                }
 
-                            fields.Add((v, mv));
-                        }
+                fields.Add(own);
+                System.Threading.Tasks.Parallel.For(m + 1, made.Length, l => Less(made[l], own));
+            }
 
             int q = fields.Count;
             var shapes = new List<double[]>();

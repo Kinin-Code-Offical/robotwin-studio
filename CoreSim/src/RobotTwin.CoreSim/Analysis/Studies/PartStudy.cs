@@ -37,6 +37,21 @@ namespace RobotTwin.CoreSim.Analysis.Studies
 
         public double MoveZ { get; set; }
 
+        /// <summary>[fem-yer-degistirme] Added to take the faces somewhere: it stays one at 0 mm and along another axis.</summary>
+        public bool Displaces { get; set; }
+
+        /// <summary>[fem-yer-degistirme] Another set of axes held; what it took the faces goes to the new ones when none of the old is left.</summary>
+        public void Hold(bool x, bool y, bool z)
+        {
+            double was = X && MoveX != 0 ? MoveX : Y && MoveY != 0 ? MoveY : Z ? MoveZ : 0;
+            (X, Y, Z) = (x, y, z);
+            (MoveX, MoveY, MoveZ) = (x ? MoveX : 0, y ? MoveY : 0, z ? MoveZ : 0);
+            if (Moves) return;
+            if (x) MoveX = was;
+            else if (y) MoveY = was;
+            else if (z) MoveZ = was;
+        }
+
         /// <summary>[fem-yer-degistirme] Whether it takes them anywhere.</summary>
         [System.Text.Json.Serialization.JsonIgnore]
         public bool Moves => X && MoveX != 0 || Y && MoveY != 0 || Z && MoveZ != 0;
@@ -195,7 +210,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             Name = Name, ObjectId = ObjectId, Material = Material, Gravity = Gravity, ElementSize = ElementSize, MeshCheck = MeshCheck, LargeDisplacement = LargeDisplacement,
             Kind = Kind, Damping = Damping, Pulse = Pulse, PulseMs = PulseMs, StressFreeTemperature = StressFreeTemperature, CreepLaw = CreepLaw?.Clone(), Random = Random?.Clone(), CrackSetup = CrackSetup?.Clone(),
             VolumeFraction = VolumeFraction, KeepFaces = KeepFaces.ToList(),
-            Fixtures = Fixtures.Select(f => new StudyFixture { Faces = f.Faces.ToList(), X = f.X, Y = f.Y, Z = f.Z, MoveX = f.MoveX, MoveY = f.MoveY, MoveZ = f.MoveZ }).ToList(),
+            Fixtures = Fixtures.Select(f => new StudyFixture { Faces = f.Faces.ToList(), X = f.X, Y = f.Y, Z = f.Z, MoveX = f.MoveX, MoveY = f.MoveY, MoveZ = f.MoveZ, Displaces = f.Displaces }).ToList(),
             Loads = Loads.Select(l => l.Clone()).ToList(),
             LoadLimits = LoadLimits, LoadCases = LoadCases, GravityCase = GravityCase, Combinations = Combinations.Select(c => c.Clone()).ToList(),
             Supports = Supports.Select(u => new StudySupport { Faces = u.Faces.ToList(), Stiffness = u.Stiffness, Axis = u.Axis }).ToList(),
@@ -238,6 +253,9 @@ namespace RobotTwin.CoreSim.Analysis.Studies
 
         /// <summary>[fem-yer-degistirme] The force (N) each of the study's fixtures puts on the part, in their order: what holds it, and what takes a face somewhere (a small-displacement static study without load cases; else empty).</summary>
         public List<Vec3> Holds { get; set; } = new List<Vec3>();
+
+        /// <summary>[fem-yer-degistirme] Each displacement given ("Z -0.2", mm) and the force it takes (N).</summary>
+        public List<(string Ways, double Newtons)> Displaced { get; } = new List<(string, double)>();
 
         /// <summary>
         /// [fem-plastik] A plastic study's answer once the loads are taken off: the displacement it keeps (3 a node, m), the
@@ -758,15 +776,20 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             {
                 result.Holds = model.Taken(sol.Displacement, model.LoadVector(loadCase, out _, out _), study.Fixtures.Count).ToList();
                 for (int k = 0; k < study.Fixtures.Count; k++)
-                    if (study.Fixtures[k].Moves)
-                        result.Notes.Add(string.Format(CultureInfo.CurrentCulture, "{0}. sabitlemenin yer değiştirmesi {1:0.###} N ister.", k + 1, result.Holds[k].Length));
+                {
+                    var f = study.Fixtures[k];
+                    if (!f.Moves) continue;
+                    var ways = new[] { (Name: "X", On: f.X, Mm: f.MoveX), (Name: "Y", On: f.Y, Mm: f.MoveY), (Name: "Z", On: f.Z, Mm: f.MoveZ) }.Where(w => w.On && w.Mm != 0);
+                    result.Displaced.Add((string.Join(" · ", ways.Select(w => string.Format(CultureInfo.CurrentCulture, "{0} {1:0.###}", w.Name, w.Mm))), result.Holds[k].Length));
+                }
             }
 
             result.FixedNodes = fixedNodes;
             result.LoadedNodes = loadedNodes;
             result.Iterations = sol.Solver.Iterations;
             result.Residual = sol.Solver.Residual;
-            result.Notes.Add(string.Format(CultureInfo.CurrentCulture, "{0} ikinci derece dörtyüzlü (T10), {1} düğüm, eleman boyu {2:0.##} mm; {3} düğüm sabit, {4} düğüm yüklü.",
+            // the first of the notes, whatever was written before it: the panel and the API leave it out, as they say it themselves
+            result.Notes.Insert(0, string.Format(CultureInfo.CurrentCulture, "{0} ikinci derece dörtyüzlü (T10), {1} düğüm, eleman boyu {2:0.##} mm; {3} düğüm sabit, {4} düğüm yüklü.",
                 mesh.Elements.Count, mesh.Nodes.Count, mesh.ElementSize * 1000, fixedNodes, loadedNodes));
             if (mesh.MinElementSize < 0.99 * mesh.ElementSize)   // [d5-1]
                 result.Notes.Add(string.Format(CultureInfo.CurrentCulture, "En ince eleman {0:0.##} mm.", mesh.MinElementSize * 1000));
@@ -800,8 +823,11 @@ namespace RobotTwin.CoreSim.Analysis.Studies
                     if (m3.ElementSize > m2.ElementSize * 1.05 && m2.ElementSize > mesh.ElementSize * 1.05)
                     {
                         var g = GridConvergence.ThreeGrids(mesh.ElementSize, result.P98, m2.ElementSize, f2, m3.ElementSize, f3);
-                        result.MeshGci = g.GciFine;
-                        result.MeshExtrapolated = g.Extrapolated;
+                        // [ag-denetimi] where the differences do not shrink in order no order comes out: the meshes' own spread, with the two-grid
+                        // safety. (It was left empty, and the panel said the check had not been made.)
+                        result.MeshGci = !double.IsNaN(g.GciFine) ? g.GciFine
+                            : GridConvergence.TwoGridSafety * Math.Max(Math.Abs(f2 - result.P98), Math.Abs(f3 - f2)) / Math.Max(1e-12, result.P98);
+                        if (!double.IsNaN(g.GciFine)) result.MeshExtrapolated = g.Extrapolated;   // without an order there is nothing to carry on to
                     }
                     else
                     {

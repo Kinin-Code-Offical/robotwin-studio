@@ -49,6 +49,12 @@ namespace RobotTwin.CoreSim.Analysis
             _ => 5e9
         };
 
+        /// <summary>
+        /// [hava-hiz] About how long (s) the air of a render with something moving in it takes at an accuracy: its budget at the pace measured on an
+        /// RTX 5070 Laptop (4 to 24 s) or a fifteen core processor (26 to 165 s), and what every render of it spends besides.
+        /// </summary>
+        public static double AirSeconds(AccuracyPreset a, bool onGpu) => Math.Round(onGpu ? 4 + AirBudget(a) / 9e8 : 10 + AirBudget(a) / 1.2e8);
+
         public static List<CfdResult> AirFlow(WorldDocument world, PhysicsScene? scene, AnalysisResult r, AnalysisSettings s,
             CancellationToken cancel, Action<double>? progress = null, WorldPhysics? physics = null)
         {

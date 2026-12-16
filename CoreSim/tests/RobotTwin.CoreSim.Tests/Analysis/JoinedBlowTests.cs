@@ -89,7 +89,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             blow.Hits.Add(hit);
             var parts = new Dictionary<string, PartGeometry> { ["A"] = Part("A", L / 2), ["B"] = Part("B", L / 2) };
             var models = new StressModels(parts.Values);
-            models.Joined = new StressJob.JoinedParts(parts, new[] { blow }, p => StressJob.ResponseOf(p, settings, models, default), default);
+            models.Joined = new StressJob.JoinedParts(parts, new[] { blow }, p => StressJob.ResponseOf(p, settings, models, default), models.FirstOf, default);
             var struck = Sample(hit, -L / 4, left.Mass);
             struck.Joined.Add((blow, 0));
             var other = new LoadSample { Time = 1, Mass = right.Mass, BlowAt = hit.Time / 2 };

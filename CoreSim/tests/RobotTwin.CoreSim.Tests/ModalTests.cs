@@ -154,6 +154,28 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(modes.Frequencies.Zip(modes.Frequencies.Skip(1), (a, b) => a <= b * 1.000001).All(x => x), "lowest first");
         }
 
+        /// <summary>
+        /// [kip-hiz] A free steel ball rings first in twisting halves against each other: ω = 2.501·√(G/ρ)/a, whatever Poisson's ratio is, five times over
+        /// (Lamb). Its stiffness is too wide to factor, so the modes come by the iterative solver.
+        /// </summary>
+        [Fact]
+        public void AFreeSteelBallRingsAtLambsTwistingMode()
+        {
+            const double a = 0.01;
+            var mesh = TetMesh.FromSolid(new SphereSolid(Vec3.Zero, a), a / 5, 2);
+            var model = new ElasticModel(mesh, StructuralMaterial.For("ÇELİK"));
+            model.Assemble();
+            Assert.Null(SkylineCholesky.TryFactor(model.Stiffness!, model.ThreeTwoOne()));
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var modes = model.NaturalFrequencies(6, free: true, settle: 1e-4);
+            double f = 2.501 / (2 * Math.PI * a) * Math.Sqrt(model.Material.ShearModulus / model.Material.Density);
+            _out.WriteLine($"{mesh.Nodes.Count} nodes: {string.Join(", ", modes.Frequencies.Select(x => (x / 1000).ToString("0.00")))} kHz (Lamb {f / 1000:0.00}); {modes.Iterations} rounds, {watch.Elapsed.TotalSeconds:0.0} s");
+            Assert.True(modes.Converged);
+            for (int i = 0; i < 5; i++) Assert.InRange(modes.Frequencies[i] / f, 0.99, 1.02);
+            Assert.True(modes.Frequencies[5] > 1.03 * modes.Frequencies[4]);
+            ValidationRecord.Row("fem.modal-ball", f / 1000, modes.Frequencies[0] / 1000, "kHz", 2);
+        }
+
         /// <summary>[kip-hiz] A search asked for more modes goes on from those it has: the same ones come out, in no more rounds.</summary>
         [Fact]
         public void MoreModesAreFoundFromTheOnesBefore()

@@ -83,6 +83,41 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             Assert.False(PartStudyRunner.Check(bar, study).Ready);
         }
 
+        /// <summary>[ag-denetimi] A mesh check that was made says how far the stress may be off, also where three meshes' differences do not shrink in order (as this bar's).</summary>
+        [Theory]
+        [InlineData(2.5)]
+        [InlineData(3)]
+        [InlineData(4)]
+        public void AMeshCheckAlwaysGivesItsUncertainty(double size)
+        {
+            var bar = PrimitiveBuilder.Box(100, 10, 10);
+            var study = new PartStudy { Material = "ÇELİK", ElementSize = size, MeshCheck = true };
+            study.Fixtures.Add(new StudyFixture { Faces = { Face(bar, -Vec3.UnitX) } });
+            study.Loads.Add(new StudyLoad { Faces = { Face(bar, Vec3.UnitX) }, Magnitude = 100 });
+            var r = PartStudyRunner.Run(bar, study);
+            _out.WriteLine($"{size} mm: 98 % stress {r.P98 / 1e6:F2} MPa, uncertainty {r.MeshGci:P1}");
+            Assert.InRange(r.MeshGci, 0, 0.5);
+        }
+
+        /// <summary>[fem-yer-degistirme] Held along another axis, a fixture takes the faces as far along that one; added to one, the first keeps its own.</summary>
+        [Fact]
+        public void ADisplacementGoesWithItsAxis()
+        {
+            var f = new StudyFixture { X = false, Y = false, MoveZ = -1, Displaces = true };
+            f.Hold(true, false, false);
+            Assert.Equal((-1.0, 0.0, 0.0), (f.MoveX, f.MoveY, f.MoveZ));
+            f.Hold(true, true, false);
+            Assert.Equal((-1.0, 0.0, 0.0), (f.MoveX, f.MoveY, f.MoveZ));
+            f.Hold(false, true, true);
+            Assert.Equal((0.0, -1.0, 0.0), (f.MoveX, f.MoveY, f.MoveZ));
+            f.MoveY = 0;
+            Assert.False(f.Moves);
+            Assert.True(new PartStudy { Fixtures = { f } }.Clone().Fixtures[0].Displaces);
+            var plain = new StudyFixture();
+            plain.Hold(false, false, true);
+            Assert.False(plain.Moves);
+        }
+
         /// <summary>[fem-yer-degistirme] A cantilever pushed down 0.2 mm at its end face: the force is what gives a load there that deflection, F = δ/(L³/3EI + L/κGA).</summary>
         [Fact]
         public void ACantileversTipPushedDownTakesBeamTheorysForce()
@@ -98,7 +133,9 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             ValidationRecord.Row("fem.moved-tip", force, -r.Holds[1].Z, "N", 1);
             Assert.InRange(-r.Holds[1].Z / force, 0.98, 1.02);
             Assert.Equal(-r.Holds[1].Z, r.Holds[0].Z, 3);
-            Assert.Contains(r.Notes, n => n.StartsWith("2. sabitlemenin yer değiştirmesi", StringComparison.Ordinal));
+            Assert.Equal(-r.Holds[1].Z, Assert.Single(r.Displaced).Newtons, 6);
+            Assert.StartsWith("Z -0", r.Displaced[0].Ways);
+            Assert.Contains("T10", r.Notes[0]);
         }
 
         [Fact]

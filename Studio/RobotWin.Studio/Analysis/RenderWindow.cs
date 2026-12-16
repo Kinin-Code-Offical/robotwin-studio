@@ -390,13 +390,12 @@ namespace RobotWin.Studio.Analysis
             var (moves, why) = AirMoves(_world);
             _aero.IsChecked = moves;
             air.Children.Add(new TextBlock { Text = why, Style = (Style)Application.Current.FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 2) });
-            // the cost as measured: the air spends its accuracy's lattice budget when anything moves (~94 million cell
-            // updates a second on a desktop processor), whatever the recording's length
+            // the cost as measured: the air spends its accuracy's lattice budget when anything moves, whatever the recording's length
             var cost = new TextBlock { Style = (Style)Application.Current.FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) };
             void Cost()
             {
                 var a = _accuracy.SelectedItem is ComboBoxItem { Tag: AccuracyPreset p } ? p : AccuracyPreset.Fine;
-                cost.Text = Shell.Lang.T(string.Format(CultureInfo.CurrentCulture, "Bu doğrulukla tahminen ~{0} s sürer (bir şey kıpırdıyorsa).", Math.Max(1, Math.Round(AnalysisRun.AirBudget(a) / 94e6))));
+                cost.Text = Shell.Lang.T(string.Format(CultureInfo.CurrentCulture, "Bu doğrulukla tahminen ~{0} s sürer (bir şey kıpırdıyorsa).", AnalysisRun.AirSeconds(a, AirOnGpu)));
             }
 
             string tip = _aero.ToolTip as string ?? string.Empty;
@@ -539,10 +538,11 @@ namespace RobotWin.Studio.Analysis
             var phaseClock = System.Diagnostics.Stopwatch.StartNew();
             var progress = new Progress<(string Phase, double Value)>(p =>
             {
-                // [render-layout] as Blender's "Remaining": the phase's own pace says how long it still takes
-                if (p.Phase != shownPhase)
+                // [render-layout] the stage's own pace says how long it still takes (its parts, named after the colon, are one stage)
+                string stage = p.Phase.Split(':')[0];
+                if (stage != shownPhase)
                 {
-                    shownPhase = p.Phase;
+                    shownPhase = stage;
                     phaseClock.Restart();
                 }
 

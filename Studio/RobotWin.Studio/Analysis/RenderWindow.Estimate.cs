@@ -26,8 +26,13 @@ namespace RobotWin.Studio.Analysis
             _duration.TextChanged += (_, _) => UpdateEstimate();
             _stressFps.TextChanged += (_, _) => UpdateEstimate();
             _accuracy.SelectionChanged += (_, _) => UpdateEstimate();
-            foreach (var box in new[] { _stressOn, _aero, _thermal, _modal, _stepCheck, _orderCheck, _meshCheck, _bands }) box.Click += (_, _) => UpdateEstimate();
-            foreach (var part in _parts.Children.OfType<CheckBox>()) part.Click += (_, _) => UpdateEstimate();
+            // however they change: a click, a preset or a saved render's settings
+            foreach (var box in new[] { _stressOn, _aero, _thermal, _modal, _stepCheck, _orderCheck, _meshCheck, _bands }.Concat(_parts.Children.OfType<CheckBox>()))
+            {
+                box.Checked += (_, _) => UpdateEstimate();
+                box.Unchecked += (_, _) => UpdateEstimate();
+            }
+
             UpdateEstimate();
         }
 
@@ -38,12 +43,34 @@ namespace RobotWin.Studio.Analysis
             UpdateEstimate();
         }
 
+        /// <summary>[hava-hiz] Whether the air goes on the graphics card: the setting lets it, and there is one (asked once a run).</summary>
+        private static bool AirOnGpu => RobotTwin.CoreSim.Compute.GpuCompute.Preference != RobotTwin.CoreSim.Compute.ComputeDevice.Cpu && HasGpu.Value;
+
+        private static readonly Lazy<bool> HasGpu = new Lazy<bool>(() =>
+        {
+            using var device = RobotWin.Studio.Render.GpuComputeDevice.TryCreate();
+            return device != null;
+        });
+
+        private bool _treeAsked;
+
         private void UpdateEstimate()
         {
+            // the tree on the left says the settings too; once for a preset's dozen changes
+            if (!_treeAsked && _tree.Children.Count > 0)
+            {
+                _treeAsked = true;
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    _treeAsked = false;
+                    BuildAnalysisTree();
+                }));
+            }
+
             var c = _lastCosts;
             double duration = Theme.NumberCheck.Of(_duration).Peek() is { Ok: true } d ? d.Value : double.NaN;
             var accuracy = _accuracy.SelectedItem is ComboBoxItem { Tag: AccuracyPreset a } ? a : AccuracyPreset.Fine;
-            double airAlone = Math.Max(1, Math.Round(AnalysisRun.AirBudget(accuracy) / 94e6));
+            double airAlone = AnalysisRun.AirSeconds(accuracy, AirOnGpu);
             if (c == null || double.IsNaN(duration))
             {
                 _estimate.Text = Shell.Lang.T("Tahmini süre ilk render'dan sonra ölçülür.") + (_aero.IsChecked == true

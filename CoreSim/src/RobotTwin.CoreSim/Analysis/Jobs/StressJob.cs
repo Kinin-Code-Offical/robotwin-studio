@@ -70,21 +70,30 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             }
         }
 
-        internal (TetMesh Mesh, ElasticModel Model)? Of(PartGeometry part) =>
-            _first.TryGetValue(part, out var first) && _made.TryGetValue(first, out var made) ? made : ((TetMesh, ElasticModel)?)null;
+        private readonly object _gate = new object();   // [kip-hiz] several parts are made ready at once
+
+        /// <summary>[kip-hiz] The first of its kind: equal parts are one.</summary>
+        internal PartGeometry FirstOf(PartGeometry part) => _first.TryGetValue(part, out var first) ? first : part;
+
+        internal (TetMesh Mesh, ElasticModel Model)? Of(PartGeometry part)
+        {
+            lock (_gate) return _first.TryGetValue(part, out var first) && _made.TryGetValue(first, out var made) ? made : ((TetMesh, ElasticModel)?)null;
+        }
 
         internal void Keep(PartGeometry part, TetMesh mesh, ElasticModel model)
         {
-            if (_first.TryGetValue(part, out var first) && (_left[first] > 1 || Joined != null)) _made[first] = (mesh, model);
+            lock (_gate)
+                if (_first.TryGetValue(part, out var first) && (_left[first] > 1 || Joined != null)) _made[first] = (mesh, model);
         }
 
         /// <summary>[darbe-yuku] What <paramref name="make"/> makes for the first of a kind, for every one of them.</summary>
         internal T Once<T>(PartGeometry part, Func<T> make) where T : class
         {
             if (!_first.TryGetValue(part, out var first)) return make();
-            if (_struck.TryGetValue(first, out var made)) return (T)made;
+            lock (_gate)
+                if (_struck.TryGetValue(first, out var made)) return (T)made;
             var its = make();
-            _struck[first] = its;
+            lock (_gate) _struck[first] = its;
             return its;
         }
 
@@ -715,7 +724,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
         /// </summary>
         private static void AddModal(ElasticModel model, bool free, StressResult result, CancellationToken cancel)
         {
-            var modal = model.NaturalFrequencies(6, free ? null : model.Fixed, free, cancel);
+            var modal = model.NaturalFrequencies(6, free ? null : model.Fixed, free, cancel, null, 1e-4);   // in a note of four digits
             result.Modal = modal;
             if (modal.Frequencies.Count == 0)
             {

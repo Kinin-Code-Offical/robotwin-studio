@@ -69,7 +69,8 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
         /// <paramref name="v"/> made orthonormal in M, <paramref name="mv"/> being M times each: without the motions in <paramref name="rigid"/>, and by
         /// the Cholesky factor of their products, twice. False when one of them is the others' (both are then left half done).
         /// </summary>
-        public static bool Orthonormal(double[][] v, double[][] mv, System.Collections.Generic.List<(double[] V, double[] Mv)> rigid)
+        /// <param name="kv">K times each, kept so as well (the rigid motions have none).</param>
+        public static bool Orthonormal(double[][] v, double[][] mv, System.Collections.Generic.List<(double[] V, double[] Mv)> rigid, double[][]? kv = null)
         {
             int q = v.Length;
             for (int pass = 0; pass < 2; pass++)
@@ -96,7 +97,7 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
 
                 Blocks(v[0].Length, (at, count) =>
                 {
-                    foreach (var set in new[] { v, mv })
+                    foreach (var set in kv == null ? new[] { v, mv } : new[] { v, mv, kv })
                         for (int j = 0; j < q; j++)
                         {
                             var own = set[j].AsSpan(at, count);
@@ -111,17 +112,20 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
         }
 
         /// <summary>New vectors Σ from[c]·phi[c, j], as many as there are old ones.</summary>
-        public static double[][] Combine(double[][] from, double[,] phi)
+        public static double[][] Combine(double[][] from, double[,] phi) => Combine(from, phi, from.Length, 0);
+
+        /// <summary>The first <paramref name="few"/> of them, without the old ones before <paramref name="skip"/>.</summary>
+        public static double[][] Combine(double[][] from, double[,] phi, int few, int skip)
         {
             int q = from.Length, n = from[0].Length;
-            var to = new double[q][];
-            for (int j = 0; j < q; j++) to[j] = new double[n];
+            var to = new double[few][];
+            for (int j = 0; j < few; j++) to[j] = new double[n];
             Blocks(n, (at, count) =>
             {
-                for (int j = 0; j < q; j++)
+                for (int j = 0; j < few; j++)
                 {
                     var own = to[j].AsSpan(at, count);
-                    for (int c = 0; c < q; c++) Add(own, phi[c, j], from[c].AsSpan(at, count));
+                    for (int c = skip; c < q; c++) Add(own, phi[c, j], from[c].AsSpan(at, count));
                 }
             });
             return to;

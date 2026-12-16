@@ -459,13 +459,15 @@ namespace RobotTwin.CoreSim.Analysis
 
                 var models = new StressModels(parts.Values);   // [hf-render] equal parts share their mesh and their factor
                 if (result.Loads.Values.Any(l => l.Any(x => x.Joined.Count > 0)))
-                    models.Joined = new StressJob.JoinedParts(parts, result.Loads.Values.SelectMany(l => l).SelectMany(l => l.Joined).Select(j => j.Blow), p => StressJob.ResponseOf(p, s, models, cancel), cancel);   // [montaj-kipleri]
+                    models.Joined = new StressJob.JoinedParts(parts, result.Loads.Values.SelectMany(l => l).SelectMany(l => l.Joined).Select(j => j.Blow), p => StressJob.ResponseOf(p, s, models, cancel), models.FirstOf, cancel);   // [montaj-kipleri]
                 // [darbe-yuku] the parts that were struck first: how they gave way is what those joined to them feel
                 bool Hit(string id) => result.Loads.TryGetValue(id, out var its) && its.Any(l => l.Blows.Any(b => b.Mass > 0));
                 var solved = new Dictionary<string, StressResult>(StringComparer.Ordinal);
+                int turn = 0;
                 foreach (var id in stressIds.OrderBy(id => Hit(id) ? 0 : 1))
                 {
                     if (cancel.IsCancellationRequested) break;
+                    int own = turn++;
                     parts.TryGetValue(id, out var part);
                     if (part != null && result.Channels.Find("pose/" + id + "/temp") is { } tempChannel)
                     {
@@ -484,8 +486,10 @@ namespace RobotTwin.CoreSim.Analysis
                     }
 
                     result.Loads.TryGetValue(id, out var loads);
-                    string label = "Gerilme: " + part.Name;
-                    solved[id] = StressJob.Run(part, s, (IReadOnlyList<LoadSample>?)loads ?? Array.Empty<LoadSample>(), cancel, p => progress?.Invoke(label, p), models);
+                    // the parts are one stage, and a part is not done when its loads are solved: its mesh, its wear and its modes are still to come
+                    string label = $"Gerilme: {part.Name} ({own + 1}/{stressIds.Count})";
+                    progress?.Invoke(label, own / (double)stressIds.Count);
+                    solved[id] = StressJob.Run(part, s, (IReadOnlyList<LoadSample>?)loads ?? Array.Empty<LoadSample>(), cancel, p => progress?.Invoke(label, (own + 0.7 * p) / stressIds.Count), models);
                     if (result.Breaks?.BrokeAt(id) is { } broke) solved[id].Notes.Insert(0, $"t = {broke:0.000} s'de kırıldı: gerilme o ana kadarki yüklerden, sonrası parçalarında.");   // [kirilma-render]
                     else if (result.Breaks?.ChangedAt(id) is { } bent) solved[id].Notes.Insert(0, $"t = {bent:0.000} s'de eğildi: gerilme o ana kadarki yüklerden, sonrası eğik hâlinde.");   // [canli-hasar]
                     models.Done(part);

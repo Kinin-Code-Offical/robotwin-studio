@@ -165,7 +165,7 @@ namespace RobotWin.Studio.Analysis
             if (magnets > 0) Row(Lang.T("Mıknatıs ve bobin"), magnets.ToString(CultureInfo.CurrentCulture));
             if (w.Cables.Count > 0) Row(Lang.T("Kablo"), w.Cables.Count.ToString(CultureInfo.CurrentCulture));
 
-            Head("Çözücü");
+            Head("Çözüm ayarları");
             Row(Lang.T("Süre"), _duration.Text + " s");
             Row(Lang.T("Doğruluk"), (_accuracy.SelectedItem as ComboBoxItem)?.Content as string);
             foreach (var (box, name) in new[] { (_stressOn, "Gerilme"), (_aero, "Hava akışı"), (_thermal, "Isınma") })

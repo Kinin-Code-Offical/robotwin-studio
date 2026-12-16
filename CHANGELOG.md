@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A displacement in a strength study keeps its place and says its force:** its millimetres no longer vanish when its axis is changed or it is set to 0, and the newtons it takes stand in the results; the comparison with the solve before names its rows again [fem-yer-degistirme]
+- **A mesh check that was made says how far the stress may be off.** Where three meshes did not draw nearer in order it was left empty and read as not made [ag-denetimi]
+- **The render window tells what it does:** the stress of all parts is one stage with the part's number and the time left for all of them, the tree on the left follows the settings, the air's time is told for the graphics card, and a small model's flow lines no longer hide it [render-pencere]
 - **A finely meshed part comes in at once.** A table of a mesh's edges put neighbours in one drawer, and on a part of 194 thousand triangles finding one meant walking past fifty thousand others: an import held the window for minutes. It takes a second and a half, and the window goes on meanwhile; several files ask for their unit once. The same key is under cutting, joining and rounding, the stress mesh and the router. [cift-anahtar]
 - **A heavy part turns smoothly.** The outline of a selected part and its edges in edit mode were made from every edge in every frame: 184 thousand faces went at 22 frames a second, and at 2 in edit mode. Only lines that can be told apart are drawn: 50 and 31. [agir-parca]
 - A closed part stays closed as it comes in: where two of its sheets touch, a corner of one was put into an edge of the other, and an edge was left open. [agir-parca]
@@ -54,7 +57,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **The stress of parts that are struck is found more than twice as fast,** and is the same: the car's takes 16 s for 37, the mecanum platform's 11 s for 29. What took the time was how each part swings on its own, up to forty ways of it; those are now worked out eight at a time, on every core, and a search that needs more goes on from the ones it has [kip-hiz]
+- **The stress of parts that are struck is found more than twice as fast,** and is the same: the car's takes 16 s for 37, the mecanum platform's 11 s for 29. What took the time was how each part swings on its own, up to forty ways of it; those are now worked out eight at a time, on every core, and a search that needs more goes on from the ones it has; a compact part, a steel ball, has its natural frequencies in 6 s for 43 [kip-hiz]
 - **A render's air is solved nine to eleven times as fast on the graphics card:** an arm's second of air takes 11 s for 99, a car's 24 s for 266. The card added up each part's forces in one long row and sent the whole air back after every step; it adds them up in blocks now and keeps the air until something reads it [hava-hiz]
 - **The flow past a part's section is solved seven times as fast**, to the same last bit: cells with air all round them go four at a time in the processor's vector lanes. In an analysis of every kind asked through the API that flow was most of the wait (a 43 s section flow takes 6 s) [kesit-hiz]
 - **Automatic accuracy cuts flexible bodies and steam finer too:** it went by the step alone, and called a body of ten pieces settled whatever ten pieces gave. The pieces and the cells of the steaming air grow finer with the step until how far and how hard the body bends stays within 5 %; a body whose number of pieces you gave is left as it is. `analysis.run` takes `refine` for any other accuracy [oto-incelik]

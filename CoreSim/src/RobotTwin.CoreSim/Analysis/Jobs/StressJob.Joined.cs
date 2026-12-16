@@ -27,9 +27,11 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             /// <summary>A push under this share of the run's hardest does not say how short a blow the parts are asked about.</summary>
             private const double Counts = 0.2;
 
-            public JoinedParts(IReadOnlyDictionary<string, PartGeometry> parts, IEnumerable<JoinedBlow> blows, Func<PartGeometry, BlowResponse?> response, CancellationToken cancel)
+            private readonly Func<PartGeometry, PartGeometry> _kind;
+
+            public JoinedParts(IReadOnlyDictionary<string, PartGeometry> parts, IEnumerable<JoinedBlow> blows, Func<PartGeometry, BlowResponse?> response, Func<PartGeometry, PartGeometry> kind, CancellationToken cancel)
             {
-                (_parts, _response, _cancel) = (parts, response, cancel);
+                (_parts, _response, _kind, _cancel) = (parts, response, kind, cancel);
                 var hits = blows.Distinct().SelectMany(b => b.Hits).Where(h => h.Force > 0 && h.Time > 0).ToArray();
                 double most = hits.Select(h => h.Force).DefaultIfEmpty(0).Max();
                 _shortest = hits.Where(h => h.Force >= Counts * most).Select(h => h.Time).DefaultIfEmpty(1e-3).Min();
@@ -37,9 +39,25 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
 
             private (BlowResponse Response, ModalResult? Modes)? PartOf(string id)
             {
-                if (_made.TryGetValue(id, out var made)) return made;
+                lock (_made)
+                    if (_made.TryGetValue(id, out var made)) return made;
                 var response = _parts.TryGetValue(id, out var part) ? _response(part) : null;
-                return _made[id] = response == null ? ((BlowResponse, ModalResult?)?)null : (response, response.ModesFor(_shortest));
+                var its = response == null ? ((BlowResponse, ModalResult?)?)null : (response, response.ModesFor(_shortest));
+                lock (_made) return _made[id] = its;
+            }
+
+            /// <summary>[kip-hiz] The parts of a blow meshed, factored and their modes found, a few at once (each holds two factors meanwhile); equal ones once.</summary>
+            private void Ready(IEnumerable<string> ids)
+            {
+                var kinds = ids.Distinct().Where(id => _parts.ContainsKey(id)).GroupBy(id => _kind(_parts[id])).Select(g => g.First()).ToArray();
+                try
+                {
+                    System.Threading.Tasks.Parallel.ForEach(kinds, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 3, CancellationToken = _cancel }, id => PartOf(id));
+                }
+                catch (AggregateException ae) when (ae.InnerExceptions.Count >= 1)
+                {
+                    System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ae.InnerExceptions[0]).Throw();
+                }
             }
 
             /// <summary>What a blow's hits do to each joined part; worked out the first time it is asked for, from one thread at a time.</summary>
@@ -56,6 +74,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                 var ties = blow.Ties.Select(t => new PartAssembly.Tie(t.A != null && index.TryGetValue(t.A, out int a) ? a : -1, index[t.B], t.At, t.Kind, t.Axis)).ToArray();
                 var members = new PartAssembly.Member[blow.Bodies.Count];
                 var shares = new PartShare[members.Length];
+                Ready(blow.Bodies.Select(b => b.Id));
                 for (int m = 0; m < members.Length; m++)
                 {
                     _cancel.ThrowIfCancellationRequested();
