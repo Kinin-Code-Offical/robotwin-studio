@@ -4,6 +4,7 @@
 !global.json
 !Directory.Build.props
 !CoreSim/
+!docs/en/guide/12-validation.md
 !tools/RobotWin.Headless/
 !Studio/RobotWin.Studio/Firmware/
 !Studio/RobotWin.Studio/Render/GpuComputeDevice.cs

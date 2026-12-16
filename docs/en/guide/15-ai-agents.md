@@ -86,6 +86,8 @@ report with its video, `diagnose` reproduces a problem, finds its cause and test
 | Read a sampled experiment as Monte Carlo: success rate and interval, critical parameters, spreads | `experiment.uncertainty` | `experiment_uncertainty` |
 | Write a regression test (world, experiment, pytest) from a failed run | `experiment.regression` | `experiment_regression` |
 | Find why a failed run's fault happened: its chain of events and the certain cause | `experiment.cause` | `diagnosis_cause` |
+| What each result of a run is worth: its method, its uncertainty, its class | `analysis.trust` | `validation_trust` |
+| What the engine's methods were checked against | `validation.list` | `validation_cases` |
 | Write an engineering report of the last analysis (HTML, Markdown, PDF, JSON) | `report.build` | `report_build` |
 | Compare two experiments' runs at the same moment and draw the difference | `experiment.diff` | `experiment_diff` |
 | Write the results as data files at a level (CSV, JSON, Parquet, VTU, STL, glTF) | `analysis.data` | `analysis_data` |

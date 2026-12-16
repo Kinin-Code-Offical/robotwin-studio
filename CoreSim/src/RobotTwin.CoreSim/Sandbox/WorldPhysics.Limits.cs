@@ -35,7 +35,10 @@ namespace RobotTwin.CoreSim.Sandbox
                 _modelLimits.Add(en);
                 scene.Report(new PhysicsEvent(now, "geçerlilik", PhysicsEventKind.Information, EventCodes.ModelLimit,
                     $"Bir temas {mm} mm içeride kalıyor ({scene.CurrentPenetrationBodies}): katı temasların sınandığı aralığın dışında (yüz katından ağırını taşıyan hafif bir cisim); oradaki konumlara ve enerji defterine güvenilmez",
-                    en, scene.CurrentPenetration, false));
+                    en, scene.CurrentPenetration, false)
+                {
+                    Data = new Dictionary<string, double> { ["contact_depth"] = scene.CurrentPenetration, ["limit"] = LimitDepth },
+                });
             }
 
             if (!_openJoint && !double.IsNaN(_openSince) && now - _openSince >= LimitHeld)
@@ -46,7 +49,10 @@ namespace RobotTwin.CoreSim.Sandbox
                 _modelLimits.Add(en);
                 scene.Report(new PhysicsEvent(now, "geçerlilik", PhysicsEventKind.Information, EventCodes.ModelLimit,
                     $"{scene.CurrentJointDriftJoint} eklemi {mm} mm açık kalıyor: eklemlerin sınandığı aralığın dışında (ağır yük altında uzun bir zincir ya da kaba bir adım); yüklerine ve açılarına güvenilmez",
-                    en, scene.CurrentJointDrift, false));
+                    en, scene.CurrentJointDrift, false)
+                {
+                    Data = new Dictionary<string, double> { ["joint_gap"] = scene.CurrentJointDrift, ["limit"] = LimitDepth },
+                });
             }
         }
     }

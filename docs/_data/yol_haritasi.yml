@@ -6223,7 +6223,10 @@ asamalar:
     alan: API ve Headless
     oncelik: P1
     kim: Ana oturum
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-16
+    kanit: 'ResultTrustTests; Automation/ApiSession.Trust.cs, Analysis/ValidationTable.cs'
+    not: 'analysis.trust her sonuca yöntemini, operatörlerini, ölçülen belirsizliğini, dayandığı doğrulama satırlarını ve tek bir sınıf verir; validation.list doğrulama sayfasının 467 satırını verir (sayfa motorun içindedir). Çözücü bağlantıları sim.plan''da. Uygulamada hiçbir etiket gösterilmez.'
   - id: hf-calisma
     baslik: 'Çalışma zamanı ve karma hesap yöneticisi'
     ayrinti: 'Ayrı bir derlemede ONNX Runtime, alan başına küçük modeller; kurulumun varsayılan bileşeni, uygulamanın güncelleyicisiyle gelir. Her zaman açık, ayarı ve modu yok. Açılışta donanımı tanır (ekran kartı ve belleği, çekirdekler, bellek; ekran kartında FP16, işlemcide FP32, başsız Linux''ta işlemci); ilk açılışta ve her güncellemeden sonra her modeli o makinede klasik ikiziyle ölçer, aynı doğrulukta daha hızlı değilse kullanmaz. Modeller gerekince yüklenip çıkar, ayrı bir kuyrukta çalışır; aynı makinede sonuç belirlenimci. Her olay ve bölge için yöntem seçilir (matematik, interpolasyon, öğrenilmiş model, klasik çözücü); makine başına kararlar ve bölge başına yöntem teşhis ve API''de ; klasikle eşit doğrulukta kıyas için yalnız API''de ve test araçlarında, yalnız klasik hesap koşturan bir parametre (arayüzde yok). FPS, simülasyon hızı, gecikme, bellek ve doğruluk ayrı ayrı ölçülür.'

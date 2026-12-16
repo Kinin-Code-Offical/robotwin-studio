@@ -35,6 +35,8 @@
     <EmbeddedResource Include="..\..\native\esp32hal\**\*.h;..\..\native\esp32hal\**\*.cpp" LogicalName="esp32hal/%(RecursiveDir)%(Filename)%(Extension)" />
     <!-- [api-fis] the app's plug places (Sandbox/PinTable) -->
     <EmbeddedResource Include="Sandbox\pin-places.txt" LogicalName="pin-places.txt" />
+    <!-- [hf-guvenilirlik] the validation page itself (Analysis/ValidationTable.cs) -->
+    <EmbeddedResource Include="..\..\..\docs\en\guide\12-validation.md" LogicalName="validation.md" Condition="Exists('..\..\..\docs\en\guide\12-validation.md')" />
   </ItemGroup>
 
 </Project>

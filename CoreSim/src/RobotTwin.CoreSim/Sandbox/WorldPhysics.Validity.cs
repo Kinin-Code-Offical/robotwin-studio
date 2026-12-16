@@ -216,7 +216,10 @@ namespace RobotTwin.CoreSim.Sandbox
             if (now)
             {
                 _modelLimits.Add(en);
-                Scene.Report(new PhysicsEvent(Scene.Time, "geçerlilik", PhysicsEventKind.Information, EventCodes.ModelLimit, tr, en, value, false));
+                Scene.Report(new PhysicsEvent(Scene.Time, "geçerlilik", PhysicsEventKind.Information, EventCodes.ModelLimit, tr, en, value, false)
+                {
+                    Data = new Dictionary<string, double> { [key.IndexOf(':') is var cut && cut > 0 ? key.Substring(0, cut) : key] = value, ["limit"] = limit },   // [hf-guvenilirlik]
+                });
             }
             else Scene.Report(new PhysicsEvent(Scene.Time, "geçerlilik", PhysicsEventKind.Information, EventCodes.ModelLimitBack, trBack, enBack, value, false));
         }

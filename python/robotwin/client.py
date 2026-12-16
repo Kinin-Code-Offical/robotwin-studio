@@ -441,6 +441,16 @@ class RobotWinClient:
         the ``films``."""
         return self.call("analysis.video", path=path, **options)
 
+    def trust(self, *results: str) -> dict:
+        """Each result of the last analysis by itself: {classes, results: [{result, class, why, method, uncertainty, validated,
+        enable}]}; ``results`` names those wanted (motion, loads, stress, temperature, circuit …), none means all."""
+        return self.call("analysis.trust", **({"results": list(results)} if results else {}))
+
+    def validation(self, subject: Optional[str] = None, search: Optional[str] = None) -> list:
+        """What the engine's methods were checked against, the validation page's rows: [{id, quantity, theory, simulation,
+        relative, deviation_pct}]."""
+        return self.call("validation.list", **{k: v for k, v in (("subject", subject), ("search", search)) if v})
+
     def moments(self, most: int = 10, **options: Any) -> list:
         """The last analysis' breaks, partings and blows, the hardest first: [{time, kind, object, message, point, speed_m_s,
         energy_j}]; ``codes`` takes other events instead."""

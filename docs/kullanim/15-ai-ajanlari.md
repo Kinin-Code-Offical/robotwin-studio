@@ -86,6 +86,8 @@ sorunu yeniden üretir, nedenini bulur ve kaydedilen durumdan bir düzeltmeyi de
 | Örneklenmiş deneyi Monte Carlo olarak okumak: başarı oranı ve aralığı, kritik parametreler, dağılımlar | `experiment.uncertainty` | `experiment_uncertainty` |
 | Başarısız bir koşudan regresyon testi (dünya, deney, pytest) yazmak | `experiment.regression` | `experiment_regression` |
 | Başarısız koşunun arızasının nedenini bulmak: olay zinciri ve kesin neden | `experiment.cause` | `diagnosis_cause` |
+| Bir koşunun her sonucunun yöntemi, belirsizliği ve güvenilirlik sınıfı | `analysis.trust` | `validation_trust` |
+| Motorun yöntemleri kurama ve ölçüme karşı nerede sınandı | `validation.list` | `validation_cases` |
 | Son analizin mühendislik raporunu yazmak (HTML, Markdown, PDF, JSON) | `report.build` | `report_build` |
 | İki deneyin koşularını aynı anda karşılaştırıp farkı çizmek | `experiment.diff` | `experiment_diff` |
 | Sonuçları bir düzeyde veri dosyası olarak yazmak (CSV, JSON, Parquet, VTU, STL, glTF) | `analysis.data` | `analysis_data` |

@@ -517,6 +517,8 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("render_dataset", "dataset.generate", "Labelled training pictures of the world (COCO, YOLO, NumPy)", False),
     ("render_document", "doc.render", "A picture of a schematic, board or part", True),
     ("validation_reliability", "analysis.reliability", "How far a recorded run can be trusted", True),
+    ("validation_trust", "analysis.trust", "What each result of a run is worth: its method, its uncertainty, its class", True),
+    ("validation_cases", "validation.list", "What the engine's methods were checked against", True),
     ("validation_accuracy", "sim.accuracy", "The run's numerical error", True),
     ("validation_energy", "energy.balance", "Where the energy went", True),
     ("diagnosis_experiment", "experiment.diagnose", "Why an experiment failed", False),

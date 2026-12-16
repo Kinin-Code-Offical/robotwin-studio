@@ -526,7 +526,7 @@ namespace RobotTwin.CoreSim.Automation
                 if (pe.Code == EventCodes.ModelLimit)
                 {
                     // [gecerlilik] past where a model was checked: a warning (Sandbox/WorldPhysics.Limits.cs)
-                    AddEvent(new RunnerEvent(pe.Time, pe.Source, RunnerEventKind.Warning, pe.Message, pe.Value) { Code = pe.Code, English = pe.English });
+                    AddEvent(new RunnerEvent(pe.Time, pe.Source, RunnerEventKind.Warning, pe.Message, pe.Value) { Code = pe.Code, English = pe.English, Data = pe.Data });
                     continue;
                 }
 

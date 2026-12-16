@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Films that know where to look.** `analysis.video` with `closeups` finds the recording's breaks and hard blows, goes in to each from a side nothing stands in, and slows down there; `cameras` films one run from several sides at once, a file each; `analysis.moments` gives the list. The render window makes such a film too (**Video with close-ups**). [video-olay]
+- **What each result is worth.** `analysis.trust` gives every result of a run its method, how far it was seen to move with a finer step, mesh or grid, what that method was checked against, and one class from `verified` to `unstable`; `validation.list` gives the validation page's rows, which the engine carries. [hf-guvenilirlik]
 - A circuit board in a headless picture is the board, with its copper, print and parts, whole or in pieces; it was a 12 mm green box. [video-olay]
 - **A circuit board breaks, and its circuit with it.** With parts that can break on, a board parts as FR-4 of its outline and thickness. Copper and leads over the crack part; each half goes on with what is left on it. `board_nets_opened` names the nets, and `breaks.list` the components on each piece. [kirilma-kart]
 - Three benchmark worlds: a ball cooling in still air, a ball at its terminal speed, a magnet falling in a copper tube. [hf-kiyas]

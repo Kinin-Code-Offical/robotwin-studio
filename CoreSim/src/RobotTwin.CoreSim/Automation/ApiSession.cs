@@ -540,6 +540,7 @@ namespace RobotTwin.CoreSim.Automation
             AddGeometryMethods();   // [geometri-sorgu] geometry.*, world.graph (Automation/ApiSession.Geometry.cs)
             AddResultMethods();   // [sonuc-sorgu] analysis.query, analysis.field, analysis.findings (Automation/ApiSession.Results.cs)
             AddReliabilityMethods();   // [guvenilirlik-raporu] analysis.reliability (Automation/ApiSession.Reliability.cs)
+            AddTrustMethods();   // [hf-guvenilirlik] analysis.trust, validation.list (Automation/ApiSession.Trust.cs)
             AddDocMethods();   // [belge-goruntu] doc.render (Automation/ApiSession.Docs.cs)
             AddFieldMethods();   // [em-alan] field.at, field.lines, field.slice, field.cable_force (Automation/ApiSession.Field.cs)
             AddSoundMethods();   // [ses] sound.at, sound.sources (Automation/ApiSession.Sound.cs)

@@ -377,6 +377,23 @@ değiştirme öğrenilmiş yaklaşık modelle, büyük akış alanı düşük ç
 yüksek belirsizlikte klasik çözücüye dönülür. Bir klasik algoritma daha hızlı ve güvenilirse o kullanılır; öğrenilmiş
 model yalnız doğrulukta, performansta ya da genellemede ölçülmüş fayda verdiği yerde devreye girer.
 
+## Güvenilirlik sınıfları (`hf-guvenilirlik`)
+
+`analysis.reliability` bütün koşuya tek hüküm verir. Uzmanın sorusu daha dar: *şu* sayı nereden geliyor, ne kadar oynar, o yöntem hiç
+kurama karşı sınandı mı? `analysis.trust` son kaydın her sonucu için (hareket, yükler, gerilme, sıcaklık, devre, hava, sıvı, esnek gövde,
+kırılma …) bunu söyler.
+
+- *Sınıf.* `verified`: bu koşuda yakınsadı ve yöntemi doğrulama sayfasında kurama ya da ölçüme karşı sınandı. `converged`: yakınsadı,
+  sınanmış satırı yok. `unchecked`: bu koşuda yakınsamasına bakılmadı; hangi ayarın baktıracağı yazılır. `unsettled`: ince hesapla hâlâ
+  oynuyor. `out_of_range`: bir modelin sınandığı aralığın dışına çıktı. `unsupported`: motorun hesaplamadığı bir şey sonucu belirliyor.
+  `unstable`: çözücü yakınsamadı, durdu ya da enerji kayboldu. En kötüsü geçerlidir.
+- *Yöntem.* Sonucu üreten operatörlerin kimlikleri (`sim.operators`, `sim.plan` ile aynı) ve çözücünün adı.
+- *Belirsizlik.* Ölçülen fark: yarım adımla, ince ağla, ince ızgarayla. Ölçülmediyse sayı yoktur; tahmin yazılmaz.
+- *Dayanak.* Doğrulama sayfasının satırları: kaç tane, en çok sapanı hangisi. Sayfa motorun içindedir, `validation.list` onu verir; iki kopya
+  tutulmaz.
+
+Uygulamada hiçbir sınıf ya da etiket gösterilmez; bu yalnız API'nindir.
+
 ## Modeller ve eğitim
 
 - Büyük dil modeli yok: ortak dünya temsili üzerinde alanlara uzmanlaşmış küçük modeller (türdeş olmayan çizge ağları,

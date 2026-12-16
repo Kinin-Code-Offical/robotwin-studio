@@ -299,6 +299,19 @@
    "type": "object"
   }
  },
+ "analysis.trust": {
+  "help": "{results?[]} → {classes:{name: meaning}, results:[{result, class, why, method:{solver, operators[]}, uncertainty?:{value, unit, of}, validated:{rows, worst?, ids[]}, enable?}]} — each result of the last analysis: where it comes from, how far it moves, what its method was checked against (validation.list), the classes best first",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "results": {
+     "description": "results?[]",
+     "type": "array"
+    }
+   },
+   "type": "object"
+  }
+ },
  "assembly.bolt": {
   "help": "{torque_nm?, grip_mm=6, part_material=steel, thread_friction=0.12, head_friction=0.12, face_friction=0.2, delta_t=0} → {preload_n, screw_limit_n, bearing_limit_n, torque_at_limit_nm, screw_stiffness_n_um, part_stiffness_n_um, joint_constant, thermal_change_n, separating_n, slip_n} — an M3 8.8 screw and nut: preload from the torque (VDI 2230), held under the screw's and the part's limits, the joint's stiffnesses (Shigley's frusta), the preload's change with ΔT, the pull that opens it and the shear it slips at",
   "params": {
@@ -1858,6 +1871,23 @@
   "params": {
    "additionalProperties": false,
    "properties": {},
+   "type": "object"
+  }
+ },
+ "validation.list": {
+  "help": "{subject?: the ids' first part (mech, fem, heat, cfd …), search?, id?} → [{id, subject, section, quantity, theory, simulation, error, relative, tolerance, deviation_pct}] — what the engine's methods were checked against (the validation page)",
+  "params": {
+   "properties": {
+    "id": {
+     "description": "id?"
+    },
+    "search": {
+     "description": "search?"
+    },
+    "subject": {
+     "description": "subject?: the ids' first part (mech, fem, heat, cfd …)"
+    }
+   },
    "type": "object"
   }
  },
