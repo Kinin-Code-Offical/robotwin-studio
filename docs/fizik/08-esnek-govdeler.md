@@ -16,6 +16,8 @@ Dolu çubuğun kesiti daire, borununki (`tube.wall` ile) halkadır: her yönde $
 
 **Parçalar birlikte çözülür.** Gövdenin bütün parçaları, aralarındaki yaylar ve gövdeye tutturulmuş parçalar (ucuna asılan ağırlık) alt adımda tek bir bantlı denklem takımıdır. Komşu iki parçanın ortak noktası malzemenin kendisi kadar esner: aralık boyunca $`E A/\ell`$, kaymada $`\tfrac{5}{6}\,G A/\ell`$ (yuvarlak kesitte 0,9). Eğilme ve burulma yayları alt adımın ortalama hızıyla alınır: titreşen gövde, alt adım ne olursa olsun enerjisini kendi sönümünden başka bir şeye yitirmez. Uzama ve kayma alt adımın vardığı yerden alınır; alt adımdan yüzlerce kat hızlıdır ve doğrudan dengesine gider.
 
+Parçaların birleştiği yan yüzler gövdenin yüzeyi değildir; hiçbir şey oraya değmez. Bir şeye değen gövdede yayların çeyreği alt adımın son hızıyla alınır: ortalama hız en hızlı kipleri de sürdürür, temas onları alt adımdan alt adıma beslerdi. Serbest salınan gövdede bu pay yoktur.
+
 **Alt adım.** Parçaların kendi salınımı sınır koymaz. Alt adım gövdenin iki ucu serbestken ilk titreşimine, $`\omega_1`$'e, göre seçilir: $`h = 0{,}25/\omega_1`$, en çok 0,25 ms; bütün olarak dönen gövde bir alt adımda 1/40 radyandan fazla dönmez. İlk titreşimin sıklığındaki hata $`(\omega_1 h)^2/12`$, yani %0,5'tir. Bir kesit bir yönde çok daha sertse (şeridin kendi düzlemindeki, kanadın veter yönündeki eğilmesi) ve alt adım onu çözemiyorsa o eksen de alt adımın vardığı yerden alınır, momenti eklemin tepki torkundan okunur. Canlı menteşelerin bantları parça parça çözülür: $`\omega = \sqrt{k/I_p}`$ ile tek başına $`\omega h \le 6`$, bir şey değerken $`\omega h \le 1{,}5`$.
 
 **Gerilme ve akma.** Her eklemin momenti kesitinin gerilmesini verir:

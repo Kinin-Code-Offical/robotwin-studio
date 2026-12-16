@@ -443,6 +443,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 joint.PointStiffness = stretch;
                 it.FlexInfo.Joints.Add(joint);
                 Scene.NoCollide.Add((previous, piece));
+                previous.JoinSide(axis, true);   // [esnek-dikis]
+                piece.JoinSide(axis, false);
                 it.Flex.Add(piece);
                 previous = piece;
             }

@@ -6510,6 +6510,15 @@ asamalar:
     durum: bitti
     tarih: 2026-12-16
     not: 'Nedeni çiftlerin yalnız kendi doğrultularında itmesiydi: sıra sıra dizilen parçacıklar bir yöne ötekinden çok basınç geçirip kesme kuvveti tutuyordu. Her parçacığın basıncı komşularının dizilişinin tersiyle tartılır. Sekiz preste su, düzeyine 4 mm''lik parçacıkla yaklaşık bir parçacık aralığı kadar yaklaşır (önce 9 mm''ye kadar uzakta dururdu) ve zamanla yaklaşmayı sürdürür. Aynı preste bir hata daha çıktı: pistonun ya da kapağın altında hapsolan havanın basıncı saniyede yirmi kez okunuyordu ve pistonu deliğinden fırlatıyordu. Hava artık her fizik adımında pistonuyla yürür, sıkışınca ısınır ve çevresindeki boşluktan sızar (NarrowVesselTests). Bedeli: baraj yıkılması cephesi ölçümün %7,4 yerine %9,6 önünde (sınır %12).'
+  - id: esnek-dikis
+    baslik: 'Ayağına yaslanan esnek sac'
+    ayrinti: 'Esnek gövdenin parçalarının birleştiği yan yüzler yüzey sayılmaz; temas, yayların en hızlı kiplerini beslemez. Gerilme hücre sayısına, hücrelerin nerede bittiğine ve çözücünün geçiş sayısına göre değişmez.'
+    alan: Fizik
+    oncelik: P1
+    kim: Fizik oturumu
+    durum: bitti
+    tarih: 2026-12-16
+    not: '1 mm''lik alüminyum plaka ayağının üstünde 6, 10 ve 12 hücreyle 12,0, 12,5 ve 12,7 MPa; önce 12 hücrede 86, dar ayakta 740 MPa veriyordu. Ayağın kenarına yaslanan sac kenara 8,5 N basar, elle 8,7 (FlexOnStandTests). Kalan: dar ve çok hafif bir şeridin altındaki temas yumuşak kalıyor, aynı kenarda 2,9 N yerine 0,3 N taşıyor.'
   - id: hizli-mekanizma
     baslik: 'Hızlı dönen kapalı mekanizmalar'
     ayrinti: 'Paralelkenar ve dört çubuk, kolların aynı doğruya geldiği noktadan momentumuyla geçer; hızlı dönen kapalı mekanizma kendi ince alt adımını alır ve koştuğu sürece tutar.'

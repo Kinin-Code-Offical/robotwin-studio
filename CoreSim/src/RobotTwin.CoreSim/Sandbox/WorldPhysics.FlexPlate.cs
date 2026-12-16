@@ -172,7 +172,17 @@ namespace RobotTwin.CoreSim.Sandbox
 
             // its pieces never meet one another (a thin plate bends, it does not fold onto itself): no contact between any two
             int own = ++_flexBodies;
-            foreach (var piece in pieces) piece.PieceOf = own;
+            for (int i = 0; i <= p.Nu; i++)
+                for (int j = 0; j <= p.Nv; j++)
+                {
+                    var piece = pieces[p.Index(i, j)];
+                    piece.PieceOf = own;
+                    if (i > 0) piece.JoinSide(p.AxisU, false);   // [esnek-dikis]
+                    if (i < p.Nu) piece.JoinSide(p.AxisU, true);
+                    if (j > 0) piece.JoinSide(p.AxisV, false);
+                    if (j < p.Nv) piece.JoinSide(p.AxisV, true);
+                }
+
             it.Flex = pieces.ToList();
             foreach (var piece in pieces) (piece.BendImpedance, piece.FaceAxis) = (8 * Math.Sqrt(d * rhoH), p.AxisN);   // [darbe-levha]
             it.FlexLengths = lengths;

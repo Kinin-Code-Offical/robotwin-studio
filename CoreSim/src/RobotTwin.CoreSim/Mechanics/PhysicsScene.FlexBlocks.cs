@@ -74,6 +74,16 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>How much of a spring's force goes with the mean of the substep's speeds rather than the last (¼: a beam keeps its pitch to (ω·h)²/12 and loses nothing), and the share that damps what the substep cannot follow.</summary>
         internal static double FlexMean = 0.25, FlexLoss = 0.01;
 
+        /// <summary>
+        /// [esnek-dikis] The share of a body that touches something. Springs taken by the mean of the speeds keep a mode however fast it is, and a
+        /// contact that holds a piece where it is feeds the ones far faster than the substep, a little each time: a strip on a stand went
+        /// from 6 MPa to 600 the better its passes settled. At this share 4 passes and 60 give the same, and a first mode (ω·h of a hundredth) loses
+        /// a thousandth of its swing a turn.
+        /// </summary>
+        internal static double FlexTouchLoss = 0.25;
+
+        private bool[] _flexTouched = Array.Empty<bool>();   // by solver body, in this substep
+
         private const double FlexPointStiffness = 1e5;
 
         /// <summary>What a block leaves for the next substep: its pieces moved by less than this since its last solve (m/s, rad/s).</summary>
@@ -116,6 +126,14 @@ namespace RobotTwin.CoreSim.Mechanics
                 for (int i = 0; i < _rowCount; i++) _flexBlockOfRow[i] = -1;
                 for (int i = 0; i < _pointCount; i++) _flexBlockOfPoint[i] = -1;
                 FindFlexBlocks();
+            }
+
+            if (_flexTouched.Length < Bodies.Count) _flexTouched = new bool[2 * Bodies.Count];
+            Array.Clear(_flexTouched, 0, Bodies.Count);
+            for (int i = 0; i < _contactCount; i++)
+            {
+                _flexTouched[_contacts[i].SA] = true;
+                if (_contacts[i].SB >= 0) _flexTouched[_contacts[i].SB] = true;
             }
 
             for (int k = 0; k < _flexBlockCount; k++)
@@ -340,6 +358,9 @@ namespace RobotTwin.CoreSim.Mechanics
         private void AimFlexBlock(FlexBlock b, double h)
         {
             b.Exact = true;
+            double loss = FlexLoss;
+            for (int i = 0; i < b.Bodies && loss < FlexTouchLoss; i++)
+                if (_flexTouched[b.Slots[i]]) loss = FlexTouchLoss;
             for (int i = 0; i < b.Units; i++)
             {
                 ref var u = ref b.Joint[i];
@@ -416,7 +437,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 if (r.Type != RowType.Spring) return;
                 double den = 1 / (h * r.Gamma), ks = r.BiasCoef * den, hk = h * ks, kd = Math.Max(0, den - hk);
-                double now = kd + (FlexMean + FlexLoss) * hk;
+                double now = kd + (FlexMean + loss) * hk;
                 if (!(now > 0)) return;
                 // the last substep's speed along this axis as it stood then: the axis has turned with the parent since. Taken along the
                 // axis now, a ruler spun at 100 rad/s fed its own twist until it flew apart

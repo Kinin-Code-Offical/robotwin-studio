@@ -1582,6 +1582,43 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Narrow phase between dynamic body a and body b (dynamic or static). Normals point from b to a.</summary>
         private void CollidePair(int a, int b, double h)
         {
+            int first = Narrow.Count;
+            CollidePieces(a, b, h);
+            if ((Bodies[a].Seams | Bodies[b].Seams) != 0) DropSeams(first, Bodies[a], Bodies[b]);
+        }
+
+        /// <summary>
+        /// [esnek-dikis] A flexible body is pieces side by side, and the sides they share are not its surface. Where two pieces met just over
+        /// the edge of a stand, the one beyond it sank a micrometre past that edge as the sheet bent down, and met the stand's side with the
+        /// side it shares: pushed along the sheet against a stretch of 10⁸ N/m, a 1 mm plate rang itself up to 740 MPa for its 13. What a
+        /// piece meets there its neighbour carries on its face.
+        /// </summary>
+        private void DropSeams(int first, SceneBody a, SceneBody b)
+        {
+            var nw = Narrow;
+            int kept = first;
+            for (int i = first; i < nw.Count; i++)
+            {
+                ref var c = ref nw.Contacts[i];
+                if (c.TreadCount == 0 && (AtSeam(a, -c.N) || AtSeam(b, c.N))) continue;
+                if (kept != i) nw.Contacts[kept] = c;
+                kept++;
+            }
+
+            nw.Count = kept;
+
+            static bool AtSeam(SceneBody body, Vec3 outward)
+            {
+                if (body.Seams == 0) return false;
+                var d = body.Orientation.InverseRotate(outward);
+                double x = Math.Abs(d.X), y = Math.Abs(d.Y), z = Math.Abs(d.Z);
+                int axis = x >= y && x >= z ? 0 : y >= z ? 1 : 2;
+                return (body.Seams >> (2 * axis + ((axis == 0 ? d.X : axis == 1 ? d.Y : d.Z) > 0 ? 1 : 0)) & 1) != 0;
+            }
+        }
+
+        private void CollidePieces(int a, int b, double h)
+        {
             var nw = Narrow;
             var pa = Bodies[a].Pieces;
             var pb = Bodies[b].Pieces;

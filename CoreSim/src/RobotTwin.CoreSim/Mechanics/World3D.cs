@@ -283,6 +283,15 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Above 0: one of the pieces of a thin flexible body (its number); pieces of one body never meet one another.</summary>
         public int PieceOf { get; set; }
 
+        /// <summary>
+        /// [esnek-dikis] Which of its sides join the next piece of one flexible body, in its own frame: bits 0 and 1 the −x and +x side,
+        /// 2 and 3 the y sides, 4 and 5 the z sides. Nothing meets it there: the body goes on.
+        /// </summary>
+        internal int Seams { get; set; }
+
+        /// <summary>Marks the side of <paramref name="axis"/> toward + or − as a seam.</summary>
+        internal void JoinSide(int axis, bool plus) => Seams |= 1 << (2 * axis + (plus ? 1 : 0));
+
         /// <summary>Seen by range sensors.</summary>
         public bool SensorVisible { get; set; } = true;
 
