@@ -6440,8 +6440,11 @@ asamalar:
     ayrinti: 'Parça analizindeki plastik akma, çatlak ilerlemesi, yorulma, delaminasyon ve yapıştırıcı ayrılması canlı koşunun yükleriyle ilerler; yönlü ve katmanlı malzemelerin dayanımı yönüne göre.'
     alan: Fizik
     oncelik: P2
-    kim: Fizik oturumu
-    durum: yapilacak
+    kim: Ana oturum
+    durum: kismen
+    tarih: 2026-12-16
+    kanit: 'LiveFatigueTests; Sandbox/WorldPhysics.Fatigue.cs'
+    not: 'Yorulma canlı: ankastre alüminyum çubuk S–N doğrusunun verdiği 1.646 çevrim yerine 1.700''de kopuyor, sürekli dayanımın altındaki çelik hiç yıpranmıyor, world.life harcanan ömrü veriyor. Sıcak parça daha az taşıyor, fazla hızlı dönen dağılıyor. Kalan: kalıcı bükülme, delaminasyon ve yapıştırıcı ayrılması, yönlü malzemelerin dayanımı.'
   - id: akicilik-olcum
     baslik: 'Akıcılığın ölçüsü'
     ayrinti: 'Ortalama kare hızının yanında en kötü %1 ve %0,1 kareler, gerçek zaman oranı, kumandadan harekete gecikme, durumun yayınlanma gecikmesi ve çöp toplama duraklamaları --bench raporunda ve CI sınırlarında.'

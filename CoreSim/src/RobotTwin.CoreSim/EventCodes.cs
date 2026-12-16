@@ -258,7 +258,7 @@ namespace RobotTwin.CoreSim
             [SwitchClosed] = "A timed switch (a launcher's valve, an igniter's switch) closed.",
             [SwitchOpened] = "A timed switch opened.",
             [BoardNetsOpened] = "A circuit board broke and copper tracks with it: the nets named are in pieces that no longer conduct to one another; the value is how many.",
-            [PartBroken] = "A rigid part parted where a section of it could not carry its load; the value is the tension there in Pa.",
+            [PartBroken] = "A rigid part parted where a section of it could not carry its load, or where a load that came and went had worn it out; the value is the tension there in Pa.",
             [LoadStarted] = "A timed load began; the value is its size in its own unit.",
             [LoadEnded] = "A timed load ended (its last repeat); the value is its size in its own unit.",
             [LoadGiven] = "A blow or a speed was given at once; the value is its size in its own unit.",

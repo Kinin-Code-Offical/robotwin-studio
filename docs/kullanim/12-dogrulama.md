@@ -298,6 +298,10 @@ Adımın bıraktığı hata, hareket boyuna göre hızlandıkça büyür: sarkac
 | <!--v:fracture.strip-ball-->İki kenara oturan cam şerit (240 × 40 × 4 mm), ortasına 1,65 m/s ile 33 g çelik bilye: canlı kırılmanın gördüğü en büyük gerilme (serbest kipler, bilye ve iki kenar tek yönlü yay) | 56,3 MPa | 52,5 MPa | −3,8 MPa | −6,71 % | −8 / +5 % |
 | <!--v:fracture.landing-block-->Yere inen çelik bloğa tutturulmuş cam çubuk (200 × 6 × 6 mm): kökünden koptuğu iniş hızı (ankastre çubuğun kipleri, bloğun duruşu altında) | 1,68 m/s | 1,73 m/s | +0,05 m/s | +2,74 % | ±6 % |
 | <!--v:fracture.board-->Bir kenarından tutulu devre kartı (80 × 30 × 1,6 mm), öbür kenarına artan kuvvet: kırıldığı yük, FR-4 çubuğun b·h²·σ/6 momentinden | 53,3 N | 53,4 N | 0 N | +0,07 % | ±%5 |
+| <!--v:fracture.worn-->Bir ucu tutulu alüminyum çubuk (200 × 10 × 12 mm), ucu 25 Hz ile kökünde dayanımının ±0,85'ine dek iki yana itiliyor: koptuğu çevrim (S–N doğrusu) | 1646 | 1700 | +55 | +3,3 % | ±%10 |
+| <!--v:fracture.worn-pulled-->Aynı çubuk, dayanımının 0,35'i duran çekme üstünde ±0,45'i: koptuğu çevrim (S–N doğrusunda Goodman doğrusu) | 9848 | 10252 | +404 | +4,1 % | ±%10 |
+| <!--v:fracture.warm-->Bir ucu tutulu PLA çubuk (200 × 10 × 12 mm) 55 °C'de, ucu gittikçe daha sert itiliyor: kırıldığı yük (kalan dayanımıyla b·h²·σ/4) | 70,9 N | 71,0 N | 0 N | ≈0 % | ±%3 |
+| <!--v:fracture.burst-->200 mm uzunluğunda serbest çelik çubuk gittikçe hızlı dönüyor: dağıldığı hız (ortasında ρ·ω²·R²/2) | 28920 rpm | 29065 rpm | +145 rpm | +0,5 % | ±%2 |
 | <!--v:fem.sharp-corner-->Keskin iç köşe (90°): eleman yarılandıkça tepe gerilmenin değişimi, 1 − 2^−0,4555 (Williams) | 27,1 % | 27,0 % | 0 % | −0,1 % | ±2 puan |
 | <!--v:fem.thermal-bar-->İki ucu tutulmuş çelik çubuk 50 K ısınınca (100 × 10 × 10 mm): boyuna gerilme −E·∫α dT (α EN 1993-1-2'ye göre sıcaklıkla artar) | −121,97 MPa | −121,97 MPa | 0 MPa | ≈0 % | ±0,1 % |
 | <!--v:fem.thermal-plate-->Bir yüzü 20 K sıcak serbest alüminyum plaka (2 mm): gerilmesiz eğrilik α·ΔT/h | 0,2300 1/m | 0,2300 1/m | 0 1/m | ≈0 % | ±1 % |

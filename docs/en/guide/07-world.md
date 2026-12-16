@@ -648,13 +648,16 @@ With **Parts can break** on in the **Environment** tab, a rigid part comes apart
 - **Material:** strength, elongation and fracture toughness come from the part's material. A brittle one such as glass parts at the largest tensile stress, a ductile one such as steel or PLA once its whole section flows.
 - **A blow:** a blow lasts less than a few thousandths of a second. The part is strained as far as it can bend in that time, and goes on swinging when the blow is over: a 20 mm steel ball does not break a 4 mm glass strip from 7 cm and does from 20, and a part may break once what struck it has bounced off. A part does not break when what strikes it does not bring the energy the break takes. When it does, the striker gives just that energy and goes on through the pieces.
 - **Through the joints:** what is attached to the part that was struck is strained as well: a block that lands can break the bar on it off at its root.
+- **Fatigue:** a load that comes and goes wears a part, however far under its strength. The stress at the outside of each section is counted cycle by cycle and taken off the material's S–N line; a section that has had its life parts. Steel under its endurance limit never wears.
+- **A warm part** bears less: PLA at 55 °C breaks at 69 % of its cold strength.
+- **A part that spins fast** pulls at itself, and flies apart at the speed it cannot hold.
 - **What is attached:** a joint, a rope, a cable and a load on the timeline go with the piece they are on.
 - **Each piece on its own:** a piece takes its share of the part's heat, as warm as the place it was; it gives heat to the air and to what it touches by its own surface, takes the wind by its own face and floats by its own volume. The pieces of a broken magnet are magnets, and a magnet pulls each piece of broken steel.
 - **A circuit board** breaks as FR-4 of its outline and thickness does, weaker at its mounting holes. The tracks, pours and leads over the crack part with it. Each piece goes on with the circuit left on it, and what had its supply on the other half goes dark. The nets that opened are in **Events**.
 - **The load after the break:** what pushes has a weight too. The force follows a piece that gives way no faster than a fall, and presses one that something holds as it did.
 - **The record:** the first break is a failure in **Events**, with the section's area and stress. The part is whole again when the world stops.
 
-A bend that stays, the rise of stress at a sharp corner and, on a wide plate, the bending close round the point it is struck at are not counted; a part's structural analysis has them. The swings of two blows in turn are not added up. A piece as short as it is thick does not divide further. Electronic parts do not break, and those on a board do not stiffen it. In the API, [`breaks.list`](../../API.md) gives the breaks.
+A bend that stays, the rise of stress at a sharp corner (in fatigue too) and, on a wide plate, the bending close round the point it is struck at are not counted; a part's structural analysis has them. The swings inside a blow do not count as fatigue, and a piece that came off begins its life anew. The swings of two blows in turn are not added up. A piece as short as it is thick does not divide further. Electronic parts do not break, and those on a board do not stiffen it. In the API, [`breaks.list`](../../API.md) gives the breaks and `world.life` the life used.
 
 ### Character and configurable joints
 

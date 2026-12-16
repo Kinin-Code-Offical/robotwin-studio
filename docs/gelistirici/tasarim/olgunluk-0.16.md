@@ -136,5 +136,17 @@ kuramı; cam şeridi kıran hız sonlu eleman çözümününkiyle; örnek dünya
 
 Sınırlar: art arda gelen iki darbenin salınımı toplanmaz, bağlı öbür parçalar esnemez.
 
-Bilinen sınırlar: kalıcı bükülme yoktur (`canli-hasar`'da), kesitler yalnız asal eksenlere diktir (eğik
+**Canlı hasar (`canli-hasar`).** Kırılmanın bildiği kesit yükleri hasarı da ilerletir.
+
+1. *Yorulma.* Her kesitin dış çizgisinin on altı yönündeki uç noktalarında eğilme (σ) ve burulma (√3·τ) bir düzlemde tek noktadır; geçmiş
+   o düzlemin dört yönü boyunca yağmur akışıyla sayılır. Yük türünü koruyorsa genlik von Mises'inkidir, duran bir burulma dönerken
+   eğilen milin ömründen bir şey almaz (Sines). Ortalama çekme Goodman'la, akmanın bıraktığından çok olmadan sayılır. Miner toplamı bire
+   varınca kesit kopar. Malzemenin sürekli dayanımına (çelik dışında 10⁹ çevrimlik gerilmeye) hiç varmamış parça hiç sayılmaz.
+2. *Sıcaklık.* Kesitin dayanımı parçanın o anki sıcaklığındaki dayanımıdır.
+3. *Dönüş.* Çevre hızı 30 m/s'yi geçen cisim, ona değen olmasa da bakılır; merkezkaç kesit yükünde zaten vardır.
+
+Ölçütler: çevrim sayısı S–N doğrusuyla (tam değişken ve ortalamalı), sürekli dayanımın altındaki çelik hiç yıpranmaz, dağılma hızı
+ρω²R²/2 ile; örnek dünyaların hiçbiri kendi kendine kırılmaz. Sıradaki dilim kalıcı bükülmedir.
+
+Bilinen sınırlar: kalıcı bükülme henüz yoktur, çentikteki gerilme artışı ve vuruşun içindeki salınım yorulmaya girmez, kesitler yalnız asal eksenlere diktir (eğik
 kopma yüzeyi yaklaşıktır), keskin köşedeki gerilme yığılması nominal kesitte görünmez.

@@ -38,6 +38,16 @@ namespace RobotTwin.CoreSim.Sandbox
             _points++;
         }
 
+        /// <summary>The turning points whose cycles are still open.</summary>
+        internal int Open => _stack.Count;
+
+        /// <summary>[canli-hasar] What is still open taken as half cycles for good; the count goes on from the last turning point.</summary>
+        internal void Close(Action<double, double, double> cycle)
+        {
+            for (int i = 0; i + 1 < _stack.Count; i++) cycle(Math.Abs(_stack[i + 1] - _stack[i]), (_stack[i + 1] + _stack[i]) / 2, 0.5);
+            if (_stack.Count > 1) _stack.RemoveRange(0, _stack.Count - 1);
+        }
+
         /// <summary>The cycles still open (the stack and the point not yet turned): their half cycles, without changing the count.</summary>
         public void Residue(Action<double, double, double> cycle)
         {
