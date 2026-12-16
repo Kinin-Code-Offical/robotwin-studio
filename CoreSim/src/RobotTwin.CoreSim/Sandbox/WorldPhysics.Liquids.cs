@@ -101,6 +101,9 @@ namespace RobotTwin.CoreSim.Sandbox
             /// <summary>Longest liquid (sub)step (s): 1 ms live (a resting column stays within 1 % of its density), the physics step in a render.</summary>
             public double MaxStep { get; set; } = 1e-3;
 
+            /// <summary>[sivi-hiz] <see cref="LiquidBody.Cores"/>.</summary>
+            public int Cores { get; set; }
+
             /// <summary>Liquid at rest stops being stepped until something moves.</summary>
             public bool Sleep { get; set; } = true;
 
@@ -206,6 +209,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (!StartsEmpty(o) || !(Param(o, "liquid.flow", 0) > 0)) liquid.Add(points);   // [fir-sivi] a source may start with none
                 liquid.Iterations = Liquid.Iterations;
                 liquid.MaxStep = Liquid.MaxStep;
+                liquid.Cores = Liquid.Cores;
                 liquid.SleepEnabled = Liquid.Sleep;
                 liquid.CompressionTolerance = Liquid.CompressionTolerance;
                 liquid.DivergenceFree = Liquid.DivergenceFree;   // [sivi-yuzey-modeli]

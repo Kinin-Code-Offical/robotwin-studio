@@ -1215,6 +1215,7 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 Iterations = Liquid.Iterations,
                 MaxStep = Liquid.MaxStep,
+                Cores = Liquid.Cores,
                 SleepEnabled = Liquid.Sleep,
                 CompressionTolerance = Liquid.CompressionTolerance,
                 DivergenceFree = Liquid.DivergenceFree   // [sivi-yuzey-modeli]

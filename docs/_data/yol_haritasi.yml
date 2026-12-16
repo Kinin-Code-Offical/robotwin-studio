@@ -6237,6 +6237,15 @@ asamalar:
     durum: bitti
     tarih: 2026-12-16
     not: '16 Aralık: gerilme bütün parçalarla tek aşama (3/8) ve kalan süre onların hepsi için; ağaç ayarı izler; hava tahmini aygıta göre (`AnalysisRun.AirSeconds`); çizgi kalınlığı akış kutusunun boyuna göre. İngilizce''de "Decoder" ve "Gauge" yazan iki başlık düzeltildi.'
+  - id: sivi-hiz
+    baslik: 'Sıvılı render üçte bir sürede'
+    ayrinti: 'Sıvılı dünyalarda render süresinin hepsi sıvıdaydı: yarısına yakını koşu başlamadan suyu yatıştırmaya, kalanı sekiz çekirdekte tek tek komşuya gidiyordu.'
+    alan: Performans
+    oncelik: P1
+    kim: Fizik oturumu
+    durum: bitti
+    tarih: 2026-12-16
+    not: '16 Aralık: su bardağının 0,5 saniyesi Standart''ta 54 → 20 s, Hassas''ta 274 → 78 s (kurulum 117 → 12 s). Yatışma %1 sıkışmayla ve titreme kalınca biter, büyük sıvı bütün çekirdeklere bölünür, basınç dörder komşuyla; son ikisi bit bit aynı (LiquidSpeedTests). Kalan: yapışma ve komşu arama vektörde değil, verimli çekirdekte dörtlü yolun kazancı yok.'
   - id: hf-kiyas
     baslik: 'Bağımsız kıyas kataloğu ve nedensellik denetimleri'
     ayrinti: 'Analitik sonuçlu kıyaslar (itilen blok, yuvarlanan küre, Atwood, eğik düzlem, mıknatıs kuvveti, karşılıklı endüktans, Poiseuille, sürükleme, Fourier) ve nedensellik denetimleri (dişli ayrılınca aktarım kesilir, mıknatıs ters dönünce kuvvet yön değiştirir).'

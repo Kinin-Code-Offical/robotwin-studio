@@ -37,6 +37,19 @@ namespace RobotTwin.CoreSim.Mechanics
             return int.TryParse(set, out int n) && n >= 0 ? n : Math.Min(MostWorkers, Environment.ProcessorCount - 1);
         }
 
+        private static readonly System.Collections.Generic.Dictionary<int, WorkTeam> Teams = new System.Collections.Generic.Dictionary<int, WorkTeam>();
+
+        /// <summary>[sivi-hiz] A team of <paramref name="cores"/> threads with the caller, for passes of milliseconds (a render's): one a size, kept.</summary>
+        public static WorkTeam Wide(int cores)
+        {
+            int workers = Math.Max(1, Math.Min(cores, Environment.ProcessorCount)) - 1;
+            lock (Teams)
+            {
+                if (!Teams.TryGetValue(workers, out var team)) Teams[workers] = team = new WorkTeam(workers);
+                return team;
+            }
+        }
+
         /// <summary>How long a worker waits for the next pass before it sleeps.</summary>
         private static readonly long SpinTicks = Stopwatch.Frequency / 500;   // 2 ms
 

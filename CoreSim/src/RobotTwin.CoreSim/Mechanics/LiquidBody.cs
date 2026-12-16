@@ -1267,6 +1267,9 @@ namespace RobotTwin.CoreSim.Mechanics
             if (_even.Length < 6 * n) _even = new double[2 * _x.Length];
             int cap = tol > 0 ? Math.Max(iterations, MaxIterations) : iterations;
             LastIterations = cap;
+#if NET7_0_OR_GREATER
+            bool four = SimdReady;
+#endif
             for (int it = 0; it < cap; it++)
             {
                 bool last = it == cap - 1;
@@ -1278,8 +1281,17 @@ namespace RobotTwin.CoreSim.Mechanics
                         double px = _p[k], py = _p[k + 1], pz = _p[k + 2];
                         double sum = w0, gx = 0, gy = 0, gz = 0, g2 = 0;
                         double sxx = 0, syy = 0, szz = 0, sxy = 0, syz = 0, szx = 0;   // [sivi-yonsuz-basinc]
-                        int cnt = _nbCount[i], b0 = i * MaxNeighbours;
-                        for (int a = 0; a < cnt; a++)
+                        int cnt = _nbCount[i], b0 = i * MaxNeighbours, done = 0;
+#if NET7_0_OR_GREATER
+                        if (four)   // [sivi-hiz] four neighbours at once, bit for bit as below (LiquidBody.Simd.cs)
+                        {
+                            var all = new Around { Sum = w0 };
+                            done = Around4(i, cnt, m, rho0, ref all);
+                            (sum, gx, gy, gz, g2) = (all.Sum, all.Gx, all.Gy, all.Gz, all.G2);
+                            (sxx, syy, szz, sxy, syz, szx) = (all.Sxx, all.Syy, all.Szz, all.Sxy, all.Syz, all.Szx);
+                        }
+#endif
+                        for (int a = done; a < cnt; a++)
                         {
                             int j = _nb[b0 + a], kj = 3 * j;
                             double dx = px - _p[kj], dy = py - _p[kj + 1], dz = pz - _p[kj + 2];
@@ -1343,8 +1355,11 @@ namespace RobotTwin.CoreSim.Mechanics
                         double px = _p[k], py = _p[k + 1], pz = _p[k + 2], li = _lam[i];
                         double xx = _x[k], xy = _x[k + 1], xz = _x[k + 2];
                         double ux = 0, uy = 0, uz = 0;
-                        int cnt = _nbCount[i], b0 = i * MaxNeighbours;
-                        for (int a = 0; a < cnt; a++)
+                        int cnt = _nbCount[i], b0 = i * MaxNeighbours, done = 0;
+#if NET7_0_OR_GREATER
+                        if (four) done = Pushed4(i, cnt, li, ref ux, ref uy, ref uz);   // [sivi-hiz]
+#endif
+                        for (int a = done; a < cnt; a++)
                         {
                             double w = _nbw[b0 + a];
                             if (w == 0) continue;
@@ -1453,8 +1468,19 @@ namespace RobotTwin.CoreSim.Mechanics
             // step first comes to rest at 1 ms (a tenth of the substeps), then settles at its own until it rests there too
             // (at least 30 ms of it): the 41 000 particles of the boiling-water example took 52 s to settle at 0.1 ms.
             double h = Math.Min(1e-3, LongestStep());
-            double coarse = h < 0.999e-3 ? SettleAt(scene, 1e-3, maxTime) : 0;
-            LastSettleSeconds = coarse + SettleAt(scene, h, Math.Max(0.03, maxTime - coarse));
+            if (h < 0.999e-3)
+            {
+                // [sivi-hiz] There it only has to lie down: to a per cent of compression (forty rounds a step took its pressure to the tolerance, for
+                // half of a render's time), and until what still moves is the quivering that never ends. A glass of water left so stirs no more
+                // when the world starts, its middle within 0.02 mm of where it stands after 0.16 s.
+                double tolerance = CompressionTolerance;
+                if (tolerance > 0) CompressionTolerance = Math.Max(tolerance, LayTo);
+                double lay = SettleAt(scene, 1e-3, maxTime, true);
+                CompressionTolerance = tolerance;
+                LastSettleSeconds = lay + SettleAt(scene, h, Math.Max(0.03, maxTime - lay), true);
+            }
+            else LastSettleSeconds = SettleAt(scene, h, maxTime, false);
+
             Array.Clear(_v, 0, 3 * Count);
             _forces.Clear();
             _torques.Clear();
@@ -1464,9 +1490,10 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>
         /// Steps the liquid at <paramref name="h"/> with its motion damped each step until over the last 25 ms no particle
         /// went a quarter of the spacing and on average they went under 1 % of it (at least 30 ms, at most
-        /// <paramref name="maxTime"/>); the time it took (s).
+        /// <paramref name="maxTime"/>); the time it took (s). With <paramref name="quivers"/> it is at rest at a fortieth of the
+        /// spacing on average already, as much as a still glass of water's particles quiver.
         /// </summary>
-        private double SettleAt(PhysicsScene scene, double h, double maxTime)
+        private double SettleAt(PhysicsScene scene, double h, double maxTime, bool quivers)
         {
             int maxSteps = (int)Math.Ceiling(maxTime / h), minSteps = (int)Math.Ceiling(0.03 / h);
             int window = Math.Max(1, (int)Math.Ceiling(0.025 / h));
@@ -1487,17 +1514,17 @@ namespace RobotTwin.CoreSim.Mechanics
 
             (double Worst, double Mean) Moved()
             {
-                double most = 0, sum = 0;
+                double far = 0, sum = 0;
                 for (int i = 0; i < Count; i++)
                 {
                     int j = 3 * _id[i], k = 3 * i;
                     double dx = _x[k] - mark[j], dy = _x[k + 1] - mark[j + 1], dz = _x[k + 2] - mark[j + 2];
                     double d = Math.Sqrt(dx * dx + dy * dy + dz * dz);
-                    most = Math.Max(most, d);
+                    far = Math.Max(far, d);
                     sum += d;
                 }
 
-                return (most, sum / Math.Max(1, Count));
+                return (far, sum / Math.Max(1, Count));
             }
 
             Gather(scene, h);
@@ -1510,9 +1537,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 steps = k + 1;
                 for (int i = 0; i < 3 * Count; i++) _v[i] *= keep;   // quasi-static: the pour's sloshing is gone by the time the world starts
                 if ((k + 1) % window != 0) continue;
-                var (worst, mean) = Moved();
-                SettleTrace?.Invoke(k + 1, worst, mean);
-                if (k + 1 >= minSteps && worst < 0.25 * Spacing && mean < 0.01 * Spacing) break;
+                var (worst, all) = Moved();
+                SettleTrace?.Invoke(k + 1, worst, all);
+                if (k + 1 >= minSteps && (worst < 0.25 * Spacing && all < 0.01 * Spacing || quivers && all < 0.025 * Spacing)) break;
                 Mark();
             }
 
@@ -1523,13 +1550,24 @@ namespace RobotTwin.CoreSim.Mechanics
         private static int Chunk(int n) => Math.Max(32, n / (8 * Environment.ProcessorCount) + 1);
 
         /// <summary>
+        /// [sivi-hiz] The cores a liquid of <see cref="WideFrom"/> particles or more is shared by (0: the solver's eight). A render's fine liquid has
+        /// passes of milliseconds, long enough for all of them: 42 000 particles took 41 ms a step on eight threads and 21 on twenty three.
+        /// The result is the same on any number.
+        /// </summary>
+        public int Cores { get; set; }
+
+        private const int WideFrom = 8000;
+
+        private const double LayTo = 0.01;   // how far a liquid that lies down may be compressed meanwhile
+
+        /// <summary>
         /// A pass over the particles [0, n) on every core: on the solver's work team, which stays awake between the
         /// passes of a step (Mechanics/WorkTeam.cs), or on the thread pool when the team is busy with another liquid.
         /// </summary>
-        private static void For(int n, Action<int, int> body)
+        private void For(int n, Action<int, int> body)
         {
             int chunk = Chunk(n);
-            if (WorkTeam.Shared.RunOrWait(n, chunk, body)) return;
+            if ((Cores > 0 && n >= WideFrom ? WorkTeam.Wide(Cores) : WorkTeam.Shared).RunOrWait(n, chunk, body)) return;
             Parallel.ForEach(Partitioner.Create(0, n, chunk), range => body(range.Item1, range.Item2));
         }
 

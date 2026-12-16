@@ -153,6 +153,22 @@ Sıvılı iki hazır dünya Otomatik'te 14 ve 16 dakika sürüyordu. Sıvının 
 
 2 saniyelik render: su bardağı 817 → 121 s (Standart'ta oturuyor), buharlı tencere 952 → 521 s (oturmuyor, söylüyor: sıçrama ve taşın çarpması adıma bağlı).
 
+**Süresi (`sivi-hiz`, 16 Aralık).** Su bardağının 0,5 saniyelik render'ı, 15 çekirdek: Standart 54 → 20 s, Hassas (41 760 parçacık) 274 → 78 s.
+
+| | Önce | Sonra |
+| --- | --- | --- |
+| Kurulum, Hassas | 117 s | 12 s |
+| Adımlar, Hassas | 157 s | 66 s |
+
+- **Kurulum.** Sıvı koşudan önce 1 ms'lik adımlarla yatışıyor, her adımda basıncı koşunun hassasiyetine kadar (40 tur) çözülüyordu; dinlenme ölçütüne de hiç
+  varmadan 0,4 saniyenin sonuna kadar gidiyordu, çünkü parçacıklar yerlerinde hep biraz titrer. Artık yatarken %1 sıkışma yeter ve ortalama titreme aralığın
+  kırkta birine inince durur; sonra kendi adımında, kendi hassasiyetinde aynı ölçüte varır. Bardak 160 ms sonra 0,02 mm içinde aynı yerde.
+  Canlı dünyanın kurulumu değişmedi.
+- **Çekirdekler.** Çözücünün takımı sekiz iş parçacığıdır, çünkü canlı dünyanın geçişleri mikrosaniyeler sürer. Render'ın 8000 parçacıktan büyük sıvısı
+  bütün çekirdekleri alır (`LiquidBody.Cores`, `WorkTeam.Wide`); sonuç sayıdan bağımsızdır.
+- **Basınç turları** komşuları dörder dörder alır (`LiquidBody.Simd.cs`); toplamlar tek tek yolun sırasındadır, sonuç bit bit aynıdır. Hızlı çekirdekte
+  1,75 kat, verimli çekirdeklerde kazanç yok denecek kadar az (bölme ve karekök orada geniş değil).
+
 ## Beşinci dilim: darbe
 
 Çözücü bir darbeyi bir alt adımda bitirir ve N·s verir; render onu adıma bölüp kuvvet sayıyordu. Sonuç adıma bağlıydı ve gerçekle ilgisizdi: çelik levhaya düşen

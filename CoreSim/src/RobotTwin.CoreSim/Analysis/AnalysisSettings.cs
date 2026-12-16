@@ -234,6 +234,7 @@ namespace RobotTwin.CoreSim.Analysis
             {
                 var quality = LiquidOf;
                 quality.AirCells = Refine;
+                quality.Cores = Cores > 0 ? Cores : Math.Max(1, Environment.ProcessorCount - 2);   // [sivi-hiz] two are left to the window
                 return quality;
             }
         }
