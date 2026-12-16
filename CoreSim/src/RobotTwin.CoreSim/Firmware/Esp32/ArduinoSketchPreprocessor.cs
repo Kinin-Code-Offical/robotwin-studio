@@ -138,7 +138,8 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             var hooks = LineHooks(masked, lineStart);   // [d8-7] where a statement starts a line of code
             // [h-esp32-hesap-zamani] what the loops charge each time round, by line and column
             var loopCosts = new Dictionary<int, List<(int Column, string Text)>>();
-            foreach (var (position, insert) in SketchCost.Loops(masked))
+            var floats = SketchCost.Floats(masked);   // [d8-2-2]
+            foreach (var (position, insert) in SketchCost.Loops(masked, floats))
             {
                 int l = LineOf(lineStart, position);
                 if (!loopCosts.TryGetValue(l, out var at)) loopCosts[l] = at = new List<(int, string)>();
@@ -177,7 +178,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                     // [h-esp32-hesap-zamani] and what its statement costs the chip (cycles)
                     int where = lineFile[ln] * 100000 + lineNumber[ln];
                     int lineEnd = ln + 1 < lineStart.Length ? lineStart[ln + 1] : masked.Length;
-                    int cycles = SketchCost.Line(masked, lineStart[ln] + column, lineEnd);
+                    int cycles = SketchCost.Line(masked, lineStart[ln] + column, lineEnd, floats);
                     inserts.Add((column, "RW_LINE_C(" + where.ToString(CultureInfo.InvariantCulture) + ", " + cycles.ToString(CultureInfo.InvariantCulture) + "); "));
                 }
 

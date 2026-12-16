@@ -49,7 +49,7 @@ Maliyet `Firmware/Esp32/SketchCost.cs`'te hesaplanır:
 
 Çalışma zamanı çevrimleri görevin üstünde biriktirir. Bir sonraki Arduino çağrısıyla ya da 2400 çevrime (240 MHz'te 10 µs) ulaşınca simülasyon zamanına ekler, işlemcinin o anki saatiyle. Hiçbir şey çağırmayan döngü de saati ilerletir, kesmelere ve öteki görevlere yer açar. Tahmin belirleyicidir.
 
-**Kalibrasyon.** `--esp32-compare` altı iş yükünü (CRC32, FFT, matris, sıralama, metin, PID) donanım uyumlu modun gerçek yonga derlemesiyle karşılaştırır. Tahmin ÷ yonga oranları: 2,07, 0,77, 1,25, 0,97, 1,10, 1,11. Tablo `ESP32_MODLARI.md`'de.
+**Kalibrasyon.** `--esp32-compare` altı iş yükünü (CRC32, FFT, matris, sıralama, metin, PID) donanım uyumlu modun gerçek yonga derlemesiyle karşılaştırır. Tahmin ÷ yonga oranları: 2,07, 0,77, 1,25, 0,97, 1,10, 1,11. 16 Aralık'ta (`d8-2-2`) çekirdek boru hattının çevrimlerini sayınca ve tahmin kayan noktayı ayırınca: 1,96, 0,74, 1,08, 0,99, 0,99, 0,95. Tablo `ESP32_MODLARI.md`'de.
 
 **Sınırlar.**
 - Çizimin eklediği kütüphanelerin içi yalnız çağrılarıyla sayılır.

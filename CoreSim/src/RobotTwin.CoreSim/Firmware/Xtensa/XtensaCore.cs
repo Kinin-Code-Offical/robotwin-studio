@@ -48,7 +48,8 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
     /// 2): the windowed register file (64 physical registers, CALL4/8/12, ENTRY, RETW, overflow and underflow
     /// exceptions with L32E/S32E), dense 16-bit instructions, zero-overhead loops, MUL16/MULL/MULUH/MULSH, QUOS/QUOU/REMS/
     /// REMU, MIN/MAX/CLAMPS/SEXT/NSA, booleans, S32C1I, the single-precision FPU, levels 1–5 interrupts and NMI,
-    /// CCOUNT/CCOMPARE timers, and exceptions to the vectors at VECBASE. Cycles are counted per instruction.
+    /// CCOUNT/CCOMPARE timers, and exceptions to the vectors at VECBASE. Cycles are the pipeline's: an instruction waits for
+    /// what it reads (XtensaCore.Pipeline.cs).
     /// </summary>
     public sealed partial class XtensaCore
     {
@@ -290,7 +291,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
 
         /// <summary>Forgets the fetch window: the bus calls it when a span it gave no longer holds (the flash cache remapped).</summary>
         public void ForgetCodeMap() => _fetchMem = null;
-        private bool _branched, _excepted;
+        private bool _branched, _excepted, _loopFresh;
 
         /// <summary>Runs <paramref name="cycles"/> clock cycles (or a little more: an instruction is not cut).</summary>
         public void Run(long cycles)
@@ -424,12 +425,18 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
 
             _nextPc = pc + (uint)length;
             _branched = _excepted = false;
-            int cycles = length == 2 ? ExecuteNarrow(insn) : ExecuteWide(insn);
+            int wait = Interlock(insn);   // XtensaCore.Pipeline.cs
+            int cycles = wait + (length == 2 ? ExecuteNarrow(insn) : ExecuteWide(insn));
             // Zero-overhead loop: falling through the instruction that ends at LEND goes back to LBEG while LCOUNT lasts.
             if (!_branched && !_excepted && _nextPc == Lend && Lcount != 0 && !Excm)
             {
                 Lcount--;
                 _nextPc = Lbeg;
+                if (_loopFresh)
+                {
+                    _loopFresh = false;
+                    cycles += FirstLoopBack;
+                }
             }
 
             if (_branched || _excepted)

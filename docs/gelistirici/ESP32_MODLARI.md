@@ -35,7 +35,7 @@ Gerçek firmware'i simülasyonda çalıştırmak için ESP32'nin komutlarını y
 
 | Katman | İçerik |
 | --- | --- |
-| Çekirdek | Xtensa LX6, ESP32'nin seçenekleriyle: 64 kayıtlık pencereli kayıt dosyası (CALL4/8/12, ENTRY, RETW, pencere taşma/boşalma istisnaları), yoğun (16 bit) komutlar, MUL16/MUL32/MULH, DIV32, tek duyarlıklı FPU (bölme / karekök seçeneğinin adımları da: libgcc'nin `__divsf3`, `__ieee754_sqrtf`, `__recipsf2`, `__rsqrtsf2` dizileri Espressif'in QEMU'sundaki gibi sonuç düzeyinde: MKDADJ.S bölümü, MKSADJ.S karekökü tam yapar, ADDEXPM.S sonucu verir, Newton adımları onu değiştirmez; sonuç doğru yuvarlanmış IEEE değeridir), boolean kayıtlar, sıfır ek yüklü döngüler (LOOP), NSA, MIN/MAX/CLAMPS/SEXT, S32C1I (FreeRTOS'un atomik işlemleri), 1–5. düzey kesmeler + NMI, CCOUNT/CCOMPARE. Komut başına döngü sayımı. |
+| Çekirdek | Xtensa LX6, ESP32'nin seçenekleriyle: 64 kayıtlık pencereli kayıt dosyası (CALL4/8/12, ENTRY, RETW, pencere taşma/boşalma istisnaları), yoğun (16 bit) komutlar, MUL16/MUL32/MULH, DIV32, tek duyarlıklı FPU (bölme / karekök seçeneğinin adımları da: libgcc'nin `__divsf3`, `__ieee754_sqrtf`, `__recipsf2`, `__rsqrtsf2` dizileri Espressif'in QEMU'sundaki gibi sonuç düzeyinde: MKDADJ.S bölümü, MKSADJ.S karekökü tam yapar, ADDEXPM.S sonucu verir, Newton adımları onu değiştirmez; sonuç doğru yuvarlanmış IEEE değeridir), boolean kayıtlar, sıfır ek yüklü döngüler (LOOP), NSA, MIN/MAX/CLAMPS/SEXT, S32C1I (FreeRTOS'un atomik işlemleri), 1–5. düzey kesmeler + NMI, CCOUNT/CCOMPARE. Çevrimler yedi aşamalı boru hattının harcadığı gibi sayılır (ölçümü aşağıda). |
 | Yonga (SoC) | İki çekirdek (PRO_CPU, APP_CPU) ortak bellekle; IRAM/DRAM (520 KB), flaş önbellek eşlemesi (IROM/DROM, MMU), RTC belleği, kesme matrisi, eFuse (MAC). Açılış: uygulama `.elf`'inin bölümleri doğrudan yüklenir, `call_start_cpu0` çalışır; maske ROM'un kullanılan işlevleri araç zinciriyle gelen ROM ELF'inden ya da yüksek düzeyde (HLE) karşılanır. |
 | Çevre birimleri | Yazmaç düzeyinde: GPIO matrisi ve IO_MUX, UART0–2, LEDC, MCPWM, zamanlayıcı grupları ve bekçiler, I2C0–1, SPI2–3 (flaş SPI'ı yedek depo olarak), SAR ADC1–2, DAC, RMT, PCNT, dokunma. Her biri bugünkü CoreSim aygıtlarına bağlanır (`DigitalPin`, `I2cBus`/`II2cDevice`, `SpiBus`/`ISpiDevice`): devre ve dünya tarafında değişiklik gerekmez. |
 | Radyo | Wi-Fi/BLE'nin PHY/MAC kapalı kodu anlamlı biçimde öykünülemez. `esp_wifi_*`, `esp_netif`/lwIP soket ve `esp_bt_*` giriş noktaları ELF simge tablosundan bulunup yakalanır ve Mod 1'in kullandığı `Esp32RadioBridge`'e bağlanır (yazmaç düzeyinde olmayan tek parça; belgelerde böyle yazılır). |
@@ -49,29 +49,47 @@ Arduino-ESP32 3.3.13 ile derlenen `esp32-dimmer` çiziminin ELF'i: 7 yüklenecek
 
 ### Ölçüm: yoğun hesaplı çizimler (d8-2)
 
-`--esp32-compare … --esp32-compare-filter yuk-` gerçek projelerin yaptığı türden altı çizimi trafik ışığının ESP32'sinde iki modda, her biri 8 simülasyon saniyesi koşturur (5 Aralık 2026, Arduino-ESP32 3.3.13). Her tur sonucunun sağlamasını ve çizimin kendi `micros()` ölçümüyle süresini yazar.
+`--esp32-compare … --esp32-compare-filter yuk-` gerçek projelerin yaptığı türden altı çizimi trafik ışığının ESP32'sinde iki modda koşturur (Arduino-ESP32 3.3.13). Her tur sonucunun sağlamasını ve çizimin kendi `micros()` ölçümüyle süresini yazar.
 
-| İş yükü | Sağlama (hızlı / donanım) | Bir tur, çipin µs'si (hızlı / donanım) | 8 s'deki tur (hızlı / donanım) |
-|---|---|---|---|
-| crc32 (16 KB, bitwise) | 9bf86749 / 9bf86749 | 0 / 3899 | 3701 / 1605 |
-| fft-256 (float) | 000000c0 / 000000c0 | 0 / 1149 | 3417 / 3385 |
-| matris-32 (int32) | 4a2d604a / 4a2d604a | 0 / 1671 | 3173 / 2683 |
-| siralama-2000 (qsort) | bae1f837 / bae1f837 | 0 / 3214 | 2776 / 1802 |
-| metin (snprintf, String) | 1987e3a8 / 1987e3a8 | 0 / 3384 | 3701 / 1747 |
-| pid-trig (sinf, cosf) | 0000c3fa / 0000c3fa | 0 / 7127 | 3290 / 943 |
-
-İki mod aynı sonucu hesaplar, kayan noktalı iş yükleri de. Hızlı mod önce hesaplamaya simülasyon zamanı harcatmıyordu (çizimin kendi saati bir turu 0 µs görüyordu); artık yonganın çevrimlerinin bir tahminini harcatır (h-esp32-hesap-zamani). Çizimin her satırı kendi deyiminin maliyetini, her döngü her turunun maliyetini söyler: işlem başına 0,45 çevrim, çağrı başına 12, sık kullanılan kütüphane çağrılarının (`sinf`, `snprintf`, `qsort` …) bilinen maliyeti; işlemcinin saatiyle (240 MHz ya da `setCpuFrequencyMhz`'in kurduğu; Pico'da 133 MHz, STM32'de 72 ya da 84 MHz). Tahmin koşudan koşuya aynıdır. Gerçek yonga derlemesine karşı ölçüm (her biri 3 simülasyon saniyesi):
+İki mod aynı sonucu hesaplar, kayan noktalı iş yükleri de. Hızlı mod önce hesaplamaya simülasyon zamanı harcatmıyordu (çizimin kendi saati bir turu 0 µs görüyordu); artık yonganın çevrimlerinin bir tahminini harcatır (h-esp32-hesap-zamani). Çizimin her satırı kendi deyiminin maliyetini, her döngü her turunun maliyetini söyler: işlem başına 0,45 çevrim, `float` aritmetiğinin ayrıca beklediği süre, `double`'ın kütüphane işlevi (yongada birimi yok: `sin` 2050 çevrim, `sinf` 185), çağrı başına 12, sık kullanılan kütüphane çağrılarının donanım uyumlu çekirdekte ölçülmüş maliyeti (`sinf`, `snprintf`, uzunluğuna göre `qsort` …); işlemcinin saatiyle (240 MHz ya da `setCpuFrequencyMhz`'in kurduğu; Pico'da 133 MHz, STM32'de 72 ya da 84 MHz). Tahmin koşudan koşuya aynıdır. Gerçek yonga derlemesine karşı ölçüm (her biri 3 simülasyon saniyesi, 16 Aralık 2026):
 
 | İş yükü | Sağlama (iki modda) | Bir tur, yongada, donanım uyumlu (µs) | Hızlı modun tahmini (µs) | Tahmin ÷ yonga |
 |---|---|---|---|---|
-| crc32 (16 KB, bitwise) | 9bf86749 | 3899 | 8055 | 2.07 |
-| fft-256 (float) | 000000c0 | 1149 | 882 | 0.77 |
-| matris-32 (int32) | 4a2d604a | 1671 | 2090 | 1.25 |
-| siralama-2000 (qsort) | bae1f837 | 3214 | 3127 | 0.97 |
-| metin (snprintf, String) | 1987e3a8 | 3384 | 3730 | 1.10 |
-| pid-trig (sinf, cosf) | 0000c3fa | 7128 | 7900 | 1.11 |
+| crc32 (16 KB, bitwise) | 9bf86749 | 4110 | 8055 | 1.96 |
+| fft-256 (float) | 000000c0 | 1532 | 1135 | 0.74 |
+| matris-32 (int32) | 4a2d604a | 1944 | 2090 | 1.08 |
+| siralama-2000 (qsort) | bae1f837 | 3987 | 3965 | 0.99 |
+| metin (snprintf, String) | 1987e3a8 | 4343 | 4319 | 0.99 |
+| pid-trig (sinf, cosf) | 0000c3fa | 9906 | 9366 | 0.95 |
 
-Tahmin yonganın yaklaşık iki katı içindedir: sıkı tamsayı döngüleri yonganın iki katına kadar okunur (derleyicisi birkaç işlemi tek komutta yapar), kütüphane ağırlıklı kod dörtte bir içinde. Çizimin eklediği bir kütüphanedeki kod yalnız çağrısıyla sayılır. Yongaya mikrosaniyesine uyması gereken zamanlama donanım uyumlu modda koşar. Bekçi köpeğinin süresi boyunca (simülasyon zamanı) Arduino API'sinden hiçbir şey çağırmadan yalnız hesap yapan görev görev bekçi köpeğini tetikler ve kart yeniden başlar, yongadaki meşgul döngü gibi; önce böyle bir döngü simülasyonun saatini donduruyordu ve onu ana bilgisayarın bekçi köpeği yakalıyordu.
+Kütüphane ağırlıklı kod ve denetim döngüleri yonganın onda biri içindedir; sıkı bir tamsayı döngüsü onun iki katına kadar (derleyicisi birkaç işlemi tek komutta yapar), çok dizinli kayan noktalı bir döngü dörtte üçüne kadar okunur. Çizimin eklediği bir kütüphanedeki kod yalnız çağrısıyla sayılır. Yongaya mikrosaniyesine uyması gereken zamanlama donanım uyumlu modda koşar. Bekçi köpeğinin süresi boyunca (simülasyon zamanı) Arduino API'sinden hiçbir şey çağırmadan yalnız hesap yapan görev görev bekçi köpeğini tetikler ve kart yeniden başlar, yongadaki meşgul döngü gibi; önce böyle bir döngü simülasyonun saatini donduruyordu ve onu ana bilgisayarın bekçi köpeği yakalıyordu.
+
+### Ölçüm: emülatörün çevrimleri yonganınkine karşı (d8-2-2)
+
+Çekirdek, LX6'nın yedi aşamalı boru hattının çevrimlerini sayar (`XtensaCore.Pipeline.cs`): henüz yolda olan bir değeri okuyan komut onu bekler. Yüklenen sözcük 3 çevrim sonra, kayan nokta sonucu 4, çarpım 2 çevrim sonra kullanılabilir; alınan dal, çağrı ve dönüş 4 çevrim tutar; sıfır yüklü döngü ilk geri dönüşünde bir çevrim harcar. Önce neredeyse her komut bir çevrimdi ve yoğun hesaplı yazılım yongadakinin iki katına kadar hızlı okunuyordu.
+
+Hakem, Espressif'in yongada ölçtüğü [esp-dsp kıyas tablosu](https://docs.espressif.com/projects/esp-dsp/en/latest/esp32/esp-dsp-benchmarks.html) (ikinci koşu, kesmeler kapalı). İşlevleri (84c1e1a sürümü) Espressif'in GCC 14.4'üyle çevrildi, C olanlar -O2 ile derlendi ve çekirdekte CCOUNT'un aynı iki okuması arasında koştu:
+
+| İşlev | Yonga (çevrim) | Önce | Şimdi |
+|---|---|---|---|
+| dsps_dotprod_f32, 256 | 1.047 | −%0,4 | 1.047 (%0,0) |
+| dsps_fir_f32, 1024 × 256 | 1.078.691 | −%24,9 | 1.075.227 (−%0,3) |
+| dsps_fft2r_fc32, 1024 | 113.205 | −%1,4 | 113.204 (%0,0) |
+| dsps_fft4r_fc32, 1024 | 75.068 | −%1,0 | 75.068 (%0,0) |
+| dsps_fft2r_sc16, 1024 | 226.154 | −%14,4 | 225.851 (−%0,1) |
+| dsps_biquad_f32, 1024 | 17.442 | −%47,0 | 17.438 (%0,0) |
+| dspm_mult_f32, 16 × 16 | 24.659 | −%3,1 | 24.659 (%0,0) |
+| dspm_mult_s16, 16 × 16 | 24.697 | −%25,9 | 23.415 (−%5,2) |
+| dspm_mult_4x4x4_f32 | 395 | −%34,9 | 394 (−%0,3) |
+| dsps_dotprod_s16, 256 | 437 | −%31,4 | 433 (−%0,9) |
+| dspm_mult_f32_ansi (C), 16 × 16 | 56.915 | −%22,1 | 56.913 (%0,0) |
+| dsps_biquad_f32_ansi (C), 1024 | 26.651 | −%30,8 | 26.650 (%0,0) |
+| dspi_dotprod_s8_ansi (C), 64 × 64 | 37.962 | −%11,3 | 37.958 (%0,0) |
+| dspm_mult_s16_ansi (C), 16 × 16 | 71.112 | −%7,1 | 73.751 (+%3,7) |
+
+Elle yazılmış 21 işlevin hepsinde ortalama hata %0,4 (önce %15), C'den derlenen 15'inde %0,9 (%10). CoreMark sayıların seçiminde kullanılmadı: -O3 ile 240 MHz'te 523 veriyor (önce 673); veri sayfasının baskıları 505 ve 540 der.
+
+Sayılmayanlar: flaş önbelleğinin ıskalaması (kod ve sabitler hep önbellekteymiş gibi koşar) ve çevre birimi veri yolunun yavaşlığı. `dspm_mult_s16`'nın yongada neden %5 fazla sürdüğü bilinmiyor. Bölme, işlenenleri ne olursa olsun 12 çevrim sayılır. Kayan nokta karşılaştırma ve çevirmelerinin gecikmesi aritmetiğinkiyle aynı alındı: bunlar için yayımlanmış bir sayı yok.
 
 ## Doğrulama
 

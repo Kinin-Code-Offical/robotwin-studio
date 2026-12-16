@@ -35,7 +35,7 @@ To run the real firmware in the simulation, we write our own emulator of the ESP
 
 | Layer | Contents |
 | --- | --- |
-| Core | Xtensa LX6 with the ESP32's options: a 64-register windowed register file (CALL4/8/12, ENTRY, RETW, window overflow/underflow exceptions), dense (16-bit) instructions, MUL16/MUL32/MULH, DIV32, the single-precision FPU, boolean registers, zero-overhead loops (LOOP), NSA, MIN/MAX/CLAMPS/SEXT, S32C1I (FreeRTOS's atomics), interrupt levels 1–5 + NMI, CCOUNT/CCOMPARE. Cycles counted per instruction. |
+| Core | Xtensa LX6 with the ESP32's options: a 64-register windowed register file (CALL4/8/12, ENTRY, RETW, window overflow/underflow exceptions), dense (16-bit) instructions, MUL16/MUL32/MULH, DIV32, the single-precision FPU, boolean registers, zero-overhead loops (LOOP), NSA, MIN/MAX/CLAMPS/SEXT, S32C1I (FreeRTOS's atomics), interrupt levels 1–5 + NMI, CCOUNT/CCOMPARE. Cycles counted as the seven-stage pipeline spends them (measured below). |
 | Chip (SoC) | Two cores (PRO_CPU, APP_CPU) sharing memory; IRAM/DRAM (520 KB), the flash cache mapping (IROM/DROM, MMU), RTC memory, the interrupt matrix, eFuse (MAC). Boot: the application `.elf`'s sections are loaded directly and `call_start_cpu0` runs; the mask ROM's functions in use come from the ROM ELF shipped with the toolchain, or are emulated at a high level (HLE). |
 | Peripherals | At register level: the GPIO matrix and IO_MUX, UART0–2, LEDC, MCPWM, timer groups and watchdogs, I2C0–1, SPI2–3 (the flash SPI as backing store), SAR ADC1–2, DAC, RMT, PCNT, touch. Each connects to today's CoreSim devices (`DigitalPin`, `I2cBus`/`II2cDevice`, `SpiBus`/`ISpiDevice`): the circuit and world sides need no change. |
 | Radio | The closed PHY/MAC code of Wi-Fi/BLE cannot be meaningfully emulated. The `esp_wifi_*`, `esp_netif`/lwIP socket and `esp_bt_*` entry points are found through the ELF symbol table, trapped and connected to the `Esp32RadioBridge` Mode 1 uses (the one part not at register level, and documented as such). |
@@ -49,29 +49,47 @@ The ELF of the `esp32-dimmer` sketch built with Arduino-ESP32 3.3.13: 7 loadable
 
 ### Measured: compute-heavy sketches (d8-2)
 
-`--esp32-compare … --esp32-compare-filter yuk-` runs six sketches of the kinds of work real projects do on the traffic light's ESP32, in both modes, for 8 simulated seconds each (2026-12-05, Arduino-ESP32 3.3.13). Each round prints its result's checksum and the microseconds the sketch's own `micros()` saw it take.
+`--esp32-compare … --esp32-compare-filter yuk-` runs six sketches of the kinds of work real projects do on the traffic light's ESP32, in both modes (Arduino-ESP32 3.3.13). Each round prints its result's checksum and the microseconds the sketch's own `micros()` saw it take.
 
-| Workload | Checksum (fast / hardware) | One round, the chip's µs (fast / hardware) | Rounds in 8 s (fast / hardware) |
-|---|---|---|---|
-| crc32 (16 KB, bitwise) | 9bf86749 / 9bf86749 | 0 / 3899 | 3701 / 1605 |
-| fft-256 (float) | 000000c0 / 000000c0 | 0 / 1149 | 3417 / 3385 |
-| matris-32 (int32) | 4a2d604a / 4a2d604a | 0 / 1671 | 3173 / 2683 |
-| siralama-2000 (qsort) | bae1f837 / bae1f837 | 0 / 3214 | 2776 / 1802 |
-| metin (snprintf, String) | 1987e3a8 / 1987e3a8 | 0 / 3384 | 3701 / 1747 |
-| pid-trig (sinf, cosf) | 0000c3fa / 0000c3fa | 0 / 7127 | 3290 / 943 |
-
-Both modes compute the same results, the float workloads too. The fast mode first charged no simulated time for computing (the sketch's own clock saw a round take 0 µs); it now charges an estimate of the chip's cycles (h-esp32-hesap-zamani). Each line of the sketch says what its statement costs, each loop what it costs each time round: its operations at 0.45 cycles each, a call's 12, and the known cost of the common library calls (`sinf`, `snprintf`, `qsort` …), at the CPU's clock (240 MHz, or what `setCpuFrequencyMhz` set; 133 MHz on a Pico, 72 or 84 MHz on an STM32). The estimate is the same from run to run. Measured against the real-chip build (3 simulated seconds each):
+Both modes compute the same results, the float workloads too. The fast mode first charged no simulated time for computing (the sketch's own clock saw a round take 0 µs); it now charges an estimate of the chip's cycles (h-esp32-hesap-zamani). Each line of the sketch says what its statement costs, each loop what it costs each time round: its operations at 0.45 cycles each, what arithmetic on a `float` waits for besides, a `double`'s library routine (the chip has no unit for it: a `sin` is 2050 cycles where `sinf` is 185), a call's 12, and the cost of the common library calls measured on the hardware-compatible core (`sinf`, `snprintf`, a `qsort` by its length …), at the CPU's clock (240 MHz, or what `setCpuFrequencyMhz` set; 133 MHz on a Pico, 72 or 84 MHz on an STM32). The estimate is the same from run to run. Measured against the real-chip build (3 simulated seconds each, 2026-12-16):
 
 | Workload | Checksum (both modes) | One round on the chip, hardware-compatible (µs) | The fast mode's estimate (µs) | Estimate ÷ chip |
 |---|---|---|---|---|
-| crc32 (16 KB, bitwise) | 9bf86749 | 3899 | 8055 | 2.07 |
-| fft-256 (float) | 000000c0 | 1149 | 882 | 0.77 |
-| matris-32 (int32) | 4a2d604a | 1671 | 2090 | 1.25 |
-| siralama-2000 (qsort) | bae1f837 | 3214 | 3127 | 0.97 |
-| metin (snprintf, String) | 1987e3a8 | 3384 | 3730 | 1.10 |
-| pid-trig (sinf, cosf) | 0000c3fa | 7128 | 7900 | 1.11 |
+| crc32 (16 KB, bitwise) | 9bf86749 | 4110 | 8055 | 1.96 |
+| fft-256 (float) | 000000c0 | 1532 | 1135 | 0.74 |
+| matris-32 (int32) | 4a2d604a | 1944 | 2090 | 1.08 |
+| siralama-2000 (qsort) | bae1f837 | 3987 | 3965 | 0.99 |
+| metin (snprintf, String) | 1987e3a8 | 4343 | 4319 | 0.99 |
+| pid-trig (sinf, cosf) | 0000c3fa | 9906 | 9366 | 0.95 |
 
-The estimate is within a factor of about two of the chip: tight integer loops read up to twice the chip's time (its compiler does several operations in one instruction), library-heavy code within a quarter. Code in a library the sketch includes is charged by its calls only. Timing that must match the chip to the microsecond runs in the hardware-compatible mode. A task that only computes, calling nothing of the Arduino API for the watchdog's time (simulated), trips the task watchdog and the board reboots, as a busy loop does on the chip; before, such a loop froze the simulation's clock and the host's watchdog caught it.
+Library-heavy code and control loops come within a tenth of the chip; a tight integer loop reads up to twice its time (the compiler does several operations in one instruction), a float loop with much indexing down to three quarters of it. Code in a library the sketch includes is charged by its calls only. Timing that must match the chip to the microsecond runs in the hardware-compatible mode. A task that only computes, calling nothing of the Arduino API for the watchdog's time (simulated), trips the task watchdog and the board reboots, as a busy loop does on the chip; before, such a loop froze the simulation's clock and the host's watchdog caught it.
+
+### Measured: the emulator's cycles against the chip's (d8-2-2)
+
+The core counts the cycles of the LX6's seven-stage pipeline (`XtensaCore.Pipeline.cs`): an instruction that reads a value still on its way waits for it. A loaded word can be used after 3 cycles, a float result after 4, a product after 2; a taken branch, call or return takes 4; a zero-overhead loop costs one cycle at its first turn back. Before, nearly every instruction took one cycle, so compute-heavy firmware read up to twice as fast as on the chip.
+
+The judge is Espressif's own [esp-dsp benchmark table](https://docs.espressif.com/projects/esp-dsp/en/latest/esp32/esp-dsp-benchmarks.html), measured on the chip (second run, interrupts off). Its routines (revision 84c1e1a) were assembled and, where in C, compiled with -O2 by Espressif's GCC 14.4, and run on the core between the same two reads of CCOUNT:
+
+| Routine | Chip (cycles) | Before | Now |
+|---|---|---|---|
+| dsps_dotprod_f32, 256 | 1,047 | −0.4 % | 1,047 (0.0 %) |
+| dsps_fir_f32, 1024 × 256 | 1,078,691 | −24.9 % | 1,075,227 (−0.3 %) |
+| dsps_fft2r_fc32, 1024 | 113,205 | −1.4 % | 113,204 (0.0 %) |
+| dsps_fft4r_fc32, 1024 | 75,068 | −1.0 % | 75,068 (0.0 %) |
+| dsps_fft2r_sc16, 1024 | 226,154 | −14.4 % | 225,851 (−0.1 %) |
+| dsps_biquad_f32, 1024 | 17,442 | −47.0 % | 17,438 (0.0 %) |
+| dspm_mult_f32, 16 × 16 | 24,659 | −3.1 % | 24,659 (0.0 %) |
+| dspm_mult_s16, 16 × 16 | 24,697 | −25.9 % | 23,415 (−5.2 %) |
+| dspm_mult_4x4x4_f32 | 395 | −34.9 % | 394 (−0.3 %) |
+| dsps_dotprod_s16, 256 | 437 | −31.4 % | 433 (−0.9 %) |
+| dspm_mult_f32_ansi (C), 16 × 16 | 56,915 | −22.1 % | 56,913 (0.0 %) |
+| dsps_biquad_f32_ansi (C), 1024 | 26,651 | −30.8 % | 26,650 (0.0 %) |
+| dspi_dotprod_s8_ansi (C), 64 × 64 | 37,962 | −11.3 % | 37,958 (0.0 %) |
+| dspm_mult_s16_ansi (C), 16 × 16 | 71,112 | −7.1 % | 73,751 (+3.7 %) |
+
+Over all 21 hand-written routines the mean error is 0.4 % (15 % before), over 15 compiled from C 0.9 % (10 %). CoreMark took no part in choosing the figures: built with -O3 it scores 523 at 240 MHz (673 before), where the data sheet's editions give 505 and 540.
+
+Not counted: a miss in the flash cache (code and constants run as if already cached) and the slower peripheral bus. Why `dspm_mult_s16` takes 5 % more on the chip is not known. A quotient counts as 12 cycles whatever its operands. The latencies of float comparisons and conversions are taken as the arithmetic's: no published figure covers them.
 
 ## Validation
 

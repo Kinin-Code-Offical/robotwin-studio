@@ -49,8 +49,9 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             {
                 case 0: F[t] = FromBits(L32U(address)); return 1;                        // LSI
                 case 4: S32U(address, Bits(F[t])); return 1;                             // SSI
-                case 8: F[t] = FromBits(L32U(address)); SetA(s, address); return 1;      // LSIU
-                case 0xC: S32U(address, Bits(F[t])); SetA(s, address); return 1;         // SSIU
+                // The ESP32's FPU steps the address after the access (LSIP, SSIP: *p++), where older ones did before it.
+                case 8: F[t] = FromBits(L32U(A(s))); SetA(s, address); return 1;         // LSIP
+                case 0xC: S32U(A(s), Bits(F[t])); SetA(s, address); return 1;            // SSIP
             }
 
             Illegal();

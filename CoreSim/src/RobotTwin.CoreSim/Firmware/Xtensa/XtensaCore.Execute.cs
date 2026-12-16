@@ -7,8 +7,6 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
         private static readonly int[] B4Const = { -1, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 16, 32, 64, 128, 256 };
         private static readonly uint[] B4ConstU = { 32768, 65536, 2, 3, 4, 5, 6, 7, 8, 10, 12, 16, 32, 64, 128, 256 };
 
-        private const int TakenBranch = 3;
-
         private static int Sx(uint value, int bits) => (int)(value << (32 - bits)) >> (32 - bits);
 
         /// <summary>Leading zero bits of a word (32 for zero).</summary>
@@ -261,16 +259,16 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
 
                 case 8:
                 {
-                    // LSX / LSXU / SSX / SSXU fr, as, at
+                    // LSX / LSXP / SSX / SSXP fr, as, at
                     if (!FpuEnabled()) return 1;
                     if (WindowCheck(Frames(s, t))) return 1;
                     uint address = A(s) + A(t);
                     switch (op2)
                     {
                         case 0: F[r] = BitConverter.Int32BitsToSingle((int)L32U(address)); return 1;
-                        case 1: F[r] = BitConverter.Int32BitsToSingle((int)L32U(address)); SetA(s, address); return 1;
+                        case 1: F[r] = BitConverter.Int32BitsToSingle((int)L32U(A(s))); SetA(s, address); return 1;   // LSXP: the step after the load
                         case 4: S32U(address, (uint)BitConverter.SingleToInt32Bits(F[r])); return 1;
-                        case 5: S32U(address, (uint)BitConverter.SingleToInt32Bits(F[r])); SetA(s, address); return 1;
+                        case 5: S32U(A(s), (uint)BitConverter.SingleToInt32Bits(F[r])); SetA(s, address); return 1;   // SSXP
                     }
 
                     break;
@@ -583,9 +581,9 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             uint x = A(s), y = A(t);
             switch (op2)
             {
-                case 8: SetA(r, x * y); return 2;                                              // MULL
-                case 0xA: SetA(r, (uint)(((ulong)x * y) >> 32)); return 2;                    // MULUH
-                case 0xB: SetA(r, (uint)(((long)(int)x * (int)y) >> 32)); return 2;           // MULSH
+                case 8: SetA(r, x * y); return 1;                                              // MULL
+                case 0xA: SetA(r, (uint)(((ulong)x * y) >> 32)); return 1;                    // MULUH
+                case 0xB: SetA(r, (uint)(((long)(int)x * (int)y) >> 32)); return 1;           // MULSH
                 case 0xC:
                 case 0xD:
                 case 0xE:
@@ -779,6 +777,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
                                     Lbeg = Pc + 3;
                                     Lend = Pc + 4 + imm8;
                                     Lcount = count - 1;
+                                    _loopFresh = true;
                                     bool skip = r == 9 ? count == 0 : r == 0xA && (int)count <= 0;
                                     if (skip)
                                     {

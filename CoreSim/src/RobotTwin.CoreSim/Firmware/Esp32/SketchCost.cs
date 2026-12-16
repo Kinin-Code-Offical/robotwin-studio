@@ -19,24 +19,135 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         /// <summary>Cycles one operation (an identifier, a number, an operator) costs on the Xtensa LX6, calibrated (see docs).</summary>
         public const double CyclesPerOperation = 0.45;
 
-        /// <summary>A call's own overhead, and what the common library calls cost (cycles, LX6 with its FPU).</summary>
+        /// <summary>
+        /// [d8-2-2] What arithmetic on a float costs besides: the FPU gives its result four cycles later, a constant is loaded
+        /// and moved over to it, and a quotient is a routine's. The chip has no double: each of its operations is libgcc's.
+        /// </summary>
+        private const int FloatOperation = 3, FloatConstant = 4, FloatDivision = 45, DoubleOperation = 75, DoubleDivision = 590;
+
+        /// <summary>
+        /// A call's own overhead, and what the common library calls cost besides (cycles, LX6 with its FPU): the toolchain's own
+        /// newlib measured on the hardware-compatible mode's core, arguments 0.137 … 5.5, strings of 40 characters.
+        /// </summary>
         private const int CallCycles = 12;
 
         private static readonly Dictionary<string, int> Library = new Dictionary<string, int>(StringComparer.Ordinal)
         {
-            ["sinf"] = 210, ["cosf"] = 210, ["tanf"] = 160, ["atan2f"] = 200, ["expf"] = 140, ["logf"] = 140, ["powf"] = 260,
-            ["sqrtf"] = 30, ["lroundf"] = 20, ["fabsf"] = 2,
-            ["sin"] = 900, ["cos"] = 900, ["tan"] = 1100, ["atan2"] = 1300, ["exp"] = 1000, ["log"] = 1000, ["pow"] = 1900, ["sqrt"] = 400,
-            ["snprintf"] = 4200, ["sprintf"] = 4200, ["printf"] = 2200, ["strlen"] = 40, ["strcmp"] = 40, ["memcpy"] = 60, ["memset"] = 50,
-            ["qsort"] = 720000, ["malloc"] = 300, ["free"] = 200,
+            ["sinf"] = 185, ["cosf"] = 185, ["tanf"] = 270, ["atan2f"] = 315, ["expf"] = 245, ["logf"] = 210, ["powf"] = 665,
+            ["sqrtf"] = 75, ["lroundf"] = 28, ["fabsf"] = 2,
+            ["sin"] = 2050, ["cos"] = 2050, ["tan"] = 3790, ["atan2"] = 3400, ["exp"] = 2360, ["log"] = 2470, ["pow"] = 8060, ["sqrt"] = 1030,
+            ["snprintf"] = 4900, ["sprintf"] = 4900, ["printf"] = 2600, ["strlen"] = 85, ["strcmp"] = 105, ["memcpy"] = 40, ["memset"] = 35,
+            ["malloc"] = 300, ["free"] = 200,
         };
 
         /// <summary>What the estimate is made of: a sketch built with another calibration is built afresh.</summary>
         public static string Stamp => CyclesPerOperation.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + ";" + CallCycles + ";"
+            + FloatOperation + ";" + FloatConstant + ";" + FloatDivision + ";" + DoubleOperation + ";" + DoubleDivision + ";sort;"
             + string.Join(",", Library.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Key + "=" + kv.Value));
 
+        /// <summary>
+        /// The names the sketch declares as float or double (variables, arrays, parameters, functions): an operation beside one
+        /// is the FPU's, or libgcc's. A name declared as both anywhere counts as float; a class's members go by their name too.
+        /// </summary>
+        public static Dictionary<string, bool> Floats(char[] m)
+        {
+            var doubles = new Dictionary<string, bool>(StringComparer.Ordinal);
+            for (int i = 0; i < m.Length; i++)
+            {
+                bool isDouble = IsWordAt(m, i, "double");
+                if (!isDouble && !IsWordAt(m, i, "float")) continue;
+                i += isDouble ? 6 : 5;
+                // the declarators up to the ';', the ')' or the body, one after each comma outside brackets
+                bool given = false;   // past the declarator's '='
+                for (int depth = 0, next = 1; i < m.Length; i++)
+                {
+                    char c = m[i];
+                    if (c == ';' || (c == ')' && depth == 0) || (c == '{' && depth == 0 && next == 0 && Before(m, i) == ')')) break;
+                    if (c == '(' || c == '[' || c == '{')
+                    {
+                        if (next == 1) break;   // a cast, a template's argument
+                        if (c == '(' && depth == 0 && !given) break;   // a function: its parameters say their own types
+                        depth++;
+                    }
+                    else if (c == ')' || c == ']' || c == '}') depth--;
+                    else if (c == '=' && depth == 0) given = true;
+                    else if (c == ',' && depth == 0) (next, given) = (1, false);
+                    else if (c == '>' && next == 1) break;
+                    else if (char.IsLetter(c) || c == '_')
+                    {
+                        int s = i;
+                        while (i < m.Length && (char.IsLetterOrDigit(m[i]) || m[i] == '_')) i++;
+                        string word = new string(m, s, i - s);
+                        i--;
+                        if (next == 0 || word is "const" or "volatile") continue;
+                        if (IsDeclaration(word))
+                        {
+                            i = s - 1;   // the next parameter's own type
+                            break;
+                        }
+
+                        doubles[word] = isDouble && (!doubles.TryGetValue(word, out bool was) || was);
+                        next = 0;
+                    }
+                }
+            }
+
+            return doubles;
+        }
+
+        /// <summary>The kind of value at a place, read forwards or backwards over brackets: 0 an integer or unknown, 1 float, 2 double.</summary>
+        private static int Kind(char[] m, int i, int step, Dictionary<string, bool> floats)
+        {
+            while (i >= 0 && i < m.Length && (m[i] == ' ' || m[i] == '\t' || (step > 0 && (m[i] == '(' || m[i] == '-')) || (step < 0 && m[i] == ')'))) i += step;
+            if (step < 0 && i >= 0 && m[i] == ']')
+            {
+                for (int depth = 0; i >= 0; i--)
+                {
+                    if (m[i] == ']') depth++;
+                    else if (m[i] == '[' && --depth == 0) break;
+                }
+
+                i--;
+            }
+
+            int a = i;
+            while (i >= 0 && i < m.Length && (char.IsLetterOrDigit(m[i]) || m[i] == '_' || m[i] == '.')) i += step;
+            if (i == a) return 0;
+            string word = step > 0 ? new string(m, a, i - a) : new string(m, i + 1, a - i);
+            if (char.IsDigit(word[0]) || word[0] == '.') return IsFloatNumber(word) ? word.EndsWith("f", StringComparison.OrdinalIgnoreCase) ? 1 : 2 : 0;
+            word = word.Substring(word.LastIndexOf('.') + 1);
+            return floats.TryGetValue(word, out bool isDouble) ? isDouble ? 2 : 1 : 0;
+        }
+
+        private static bool IsFloatNumber(string word) => word.IndexOf('.') >= 0 && !word.StartsWith("0x", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>qsort of n things: about 42 n log₂ n cycles with a short comparison; 100 of them when the sketch does not say a number.</summary>
+        private static int Sort(char[] m, int open, int to)
+        {
+            int depth = 0, argument = 0;
+            for (int i = open; i < to; i++)
+            {
+                if (m[i] == '(' || m[i] == '[') depth++;
+                else if (m[i] == ')' || m[i] == ']') depth--;
+                else if (m[i] == ',' && depth == 1 && ++argument == 1)
+                {
+                    int s = NextSignificant(m, i + 1), e = s;
+                    while (e >= 0 && e < to && char.IsDigit(m[e])) e++;
+                    if (s >= 0 && e > s && e - s < 7 && NextSignificant(m, e) is int after && after >= 0 && m[after] == ',')
+                    {
+                        double n = Math.Max(2, int.Parse(new string(m, s, e - s), System.Globalization.CultureInfo.InvariantCulture));
+                        return (int)(42 * n * Math.Log(n, 2));
+                    }
+
+                    break;
+                }
+            }
+
+            return 28000;
+        }
+
         /// <summary>The cycles a stretch of code costs: its operations, its calls.</summary>
-        public static int Of(char[] m, int from, int to)
+        public static int Of(char[] m, int from, int to, Dictionary<string, bool> floats)
         {
             double ops = 0;
             int extra = 0;
@@ -58,22 +169,30 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                     string word = new string(m, s, i - s);
                     int k = i;
                     while (k < to && char.IsWhiteSpace(m[k])) k++;
-                    if (k < to && m[k] == '(' && !IsKeyword(word)) extra += CallCycles + (Library.TryGetValue(word, out int lib) ? lib : 0);
+                    if (k < to && m[k] == '(' && !IsKeyword(word)) extra += CallCycles + (word == "qsort" ? Sort(m, k, to) : Library.TryGetValue(word, out int lib) ? lib : 0);
                     else if (!IsDeclaration(word)) ops++;
                     continue;
                 }
 
                 if (char.IsDigit(c))
                 {
+                    int s = i;
                     while (i < to && (char.IsLetterOrDigit(m[i]) || m[i] == '.' || m[i] == '_')) i++;
                     ops++;
+                    if (IsFloatNumber(new string(m, s, i - s))) extra += FloatConstant;
                     continue;
                 }
 
                 // an operator, its second character with it (<<, +=, ->, ==)
-                i++;
+                int at = i++;
                 if (i < to && "=<>&|+-".IndexOf(m[i]) >= 0) i++;
                 ops++;
+                if ((c == '+' || c == '-' || c == '*' || c == '/') && m[i - 1] != '>' && !(i - at == 2 && m[at + 1] == c))
+                {
+                    int kind = Math.Max(Kind(m, at - 1, -1, floats), Kind(m, i, 1, floats));
+                    if (kind == 1) extra += c == '/' ? FloatDivision : FloatOperation;
+                    else if (kind == 2) extra += c == '/' ? DoubleDivision : DoubleOperation;
+                }
             }
 
             return (int)Math.Round(ops * CyclesPerOperation) + extra;
@@ -92,7 +211,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         /// header's test and step and what of its body sits on the header's line; the rest of its body is charged by its own
         /// lines' hooks), or around a body of one statement on the header's line ("{ RW_COST(n); stmt; }").
         /// </summary>
-        public static List<(int Position, string Text)> Loops(char[] m)
+        public static List<(int Position, string Text)> Loops(char[] m, Dictionary<string, bool> floats)
         {
             var list = new List<(int, string)>();
             for (int i = 0; i < m.Length; i++)
@@ -130,7 +249,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                         if (semi >= m.Length || m[semi] != ';' || m[open] == ';') continue;
                         string stmt = new string(m, open, semi - open);
                         if (stmt.IndexOf('{') >= 0 || HasControl(m, open, semi)) continue;
-                        int n = Math.Max(1, Of(m, headerFrom, headerTo) + Of(m, open, semi) + 2);
+                        int n = Math.Max(1, Of(m, headerFrom, headerTo, floats) + Of(m, open, semi, floats) + 2);
                         list.Add((open, "{ RW_COST(" + n + "); "));
                         list.Add((semi + 1, " }"));
                         continue;
@@ -141,7 +260,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 if (end < 0) continue;
                 int lineEnd = Array.IndexOf(m, '\n', open);
                 if (lineEnd < 0 || lineEnd > end) lineEnd = end;
-                int cycles = Of(m, headerFrom, headerTo) + Line(m, open + 1, lineEnd) + 2;   // the branch back
+                int cycles = Of(m, headerFrom, headerTo, floats) + Line(m, open + 1, lineEnd, floats) + 2;   // the branch back
                 if (isDo)
                 {
                     int w = NextSignificant(m, end + 1);
@@ -149,7 +268,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                     {
                         int p = NextSignificant(m, w + 5);
                         int close = p >= 0 && m[p] == '(' ? Match(m, p, '(', ')') : -1;
-                        if (close > 0) cycles += Of(m, p, close + 1);
+                        if (close > 0) cycles += Of(m, p, close + 1, floats);
                     }
                 }
 
@@ -172,7 +291,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         /// charges each time round (from its header on) and a braced body on it (an if's: charged where it is entered … here
         /// left out, small).
         /// </summary>
-        public static int Line(char[] m, int from, int lineEnd)
+        public static int Line(char[] m, int from, int lineEnd, Dictionary<string, bool> floats)
         {
             int to = lineEnd;
             for (int i = from; i < lineEnd; i++)
@@ -190,7 +309,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 }
             }
 
-            return Of(m, from, to);
+            return Of(m, from, to, floats);
         }
 
         private static char Before(char[] m, int i)
