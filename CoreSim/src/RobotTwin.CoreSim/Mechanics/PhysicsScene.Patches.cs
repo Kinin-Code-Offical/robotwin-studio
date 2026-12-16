@@ -263,6 +263,7 @@ namespace RobotTwin.CoreSim.Mechanics
             // resting at exactly nought had its corners split by rounding, a 10⁻¹⁸ m either way, some pushed out softly while
             // the others closed rigidly, and it tipped
             bool gap = mean > 0, soft = !gap && useBias && mean < -LinearSlop;
+            if (soft && _contacts[Idx(0)].Firm) (biasRate, massScale, impulseScale) = _firm;   // [esnek-temas]
             for (int q = 0; q < n; q++)
             {
                 ref var c = ref _contacts[Idx(q)];

@@ -6518,7 +6518,7 @@ asamalar:
     kim: Fizik oturumu
     durum: bitti
     tarih: 2026-12-16
-    not: '1 mm''lik alüminyum plaka ayağının üstünde 6, 10 ve 12 hücreyle 12,0, 12,5 ve 12,7 MPa; önce 12 hücrede 86, dar ayakta 740 MPa veriyordu. Ayağın kenarına yaslanan sac kenara 8,5 N basar, elle 8,7 (FlexOnStandTests). Kalan: dar ve çok hafif bir şeridin altındaki temas yumuşak kalıyor, aynı kenarda 2,9 N yerine 0,3 N taşıyor.'
+    not: '1 mm''lik alüminyum plaka ayağının üstünde 6, 10 ve 12 hücreyle 12,0, 12,5 ve 12,7 MPa; önce 12 hücrede 86, dar ayakta 740 MPa veriyordu. Dar ve hafif şeridin altındaki temas da artık tam tutuyor (esnek-temas): kenar 1,0 N taşıması gerekirken 0,01 N taşıyordu; yaslanan sac kenara 5,9 N basar, kendi parça zincirinden elle 6,0 (FlexOnStandTests).'
   - id: hizli-mekanizma
     baslik: 'Hızlı dönen kapalı mekanizmalar'
     ayrinti: 'Paralelkenar ve dört çubuk, kolların aynı doğruya geldiği noktadan momentumuyla geçer; hızlı dönen kapalı mekanizma kendi ince alt adımını alır ve koştuğu sürece tutar.'

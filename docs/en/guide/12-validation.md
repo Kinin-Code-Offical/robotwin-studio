@@ -134,8 +134,8 @@ Tests: `CableStretchTests`. 22 AWG wire: 0.3255 mm² of copper, E·A 38.1 kN, yi
 | <!--v:flex.ruler-stress-->The ruler's root stress (6·M/(b·h²)) | 20.79 MPa | 20.74 MPa | −0.05 MPa | −0.3 % | ±3 % |
 | <!--v:flex.yield-set-->A 400 × 10 × 10 mm S235 flexible cantilever in 20 pieces, loaded at its tip to 1.2 × its first yield and let go: the set it keeps (beam theory, bilinear steel) | 160.1 µm | 171.8 µm | +11.7 µm | +7.3 % | ±15 % |
 | <!--v:flex.large-bend-->A 200 × 10 × 1 mm PLA flexible strip in 20 pieces under a dead tip load of 2·EI/a²: its tip's displacement (the elastica) | 104.4 mm | 104.3 mm | −0.1 mm | −0.1 % | ±2 % |
-| <!--v:flex.over-edge-->A 200 × 60 × 1 mm aluminium sheet held at one end, leaning on a stand's edge 10 mm further: the most the edge bears once it is let go level, against twice its load at rest, 2·(3M/2a + w·c) | 8.7 N | 8.5 N | −0.2 N | −2 % | −20 / +25 % |
-| <!--v:flex.simply-supported-->A 400 × 25 × 1 mm steel ruler laid on two knife edges 380 mm apart: its sag between them against q·L²·(5L² − 24a²)/(384·E·I) | 1.250 mm | 1.249 mm | −0.001 mm | −0.1 % | ±5 % |
+| <!--v:flex.over-edge-->A 200 × 60 × 1 mm aluminium sheet held at one end, leaning on a stand's edge 10 mm further: the most the edge bears once it is let go level, against twice its load at rest by hand, as the chain of its own 10 mm pieces: 2·M/a | 6.0 N | 5.9 N | −0.2 N | −3 % | ±10 % |
+| <!--v:flex.simply-supported-->A 400 × 25 × 1 mm steel ruler laid on two knife edges 380 mm apart: its sag between them against q·L²·(5L² − 24a²)/(384·E·I) | 1.250 mm | 1.248 mm | −0.003 mm | −0.2 % | ±5 % |
 | <!--v:flex.plate-f1-->200 × 200 × 2 mm steel cantilever plate, mode 1 (Leissa, λ² = 3.492, ν = 0.3) | 42.31 Hz | 42.34 Hz | +0.03 Hz | +0.08 % | ±3 % |
 | <!--v:flex.plate-f2-->The same plate, mode 2 (twisting, λ² = 8.525) | 103.29 Hz | 99.73 Hz | −3.56 Hz | −3.4 % | ±5 % |
 | <!--v:flex.plate-sag-->The same plate's free-edge middle sag: between the wide plate's q·a⁴/(8D) and the strip's q·a⁴/(8D(1−ν²)) | 0.2116–0.2310 mm | 0.2147 mm | — | in the range | range |
@@ -349,7 +349,7 @@ What the step leaves grows as the motion gets quicker for its size: a pendulum's
 | <!--v:heat.expansion-->Thermal expansion: a 100 mm steel cube at 520 °C against 20 °C, its top (it grows about its middle, α·ΔT·h/2); a steel shaft in a bronze bush (8 mm, 0.25 % clearance) turned by 0.5 N·m for 0.2 s, at 15 K under and 35 K over where its growth closes the clearance (228 °C in a 20 °C housing) | 300.0 µm; turns / seized | 300.0 µm; 329 rad / 0.0000 rad | 0 µm | ≈0 % | ±3 %; < 0.01 rad seized |
 | <!--v:heat.tt-burn-->A stalled TT motor on 4×AA: when its winding passes 130 °C and burns (can ~14 J/K, ~35 K/W to the air, winding ~45 K above the can) | ~220 s | 169 s | — | — | 150–600 s |
 | <!--v:heat.block-water-->An 80 °C steel block in a glass of water, 3 s: the heat the water and the glass take over the heat the block gives (198.3 + 4.5 J / 203.5 J; the glass's heat from its cells' mean) | 1.000 | 0.997 | −0.003 | −0.3 % | 0.97–1.0 |
-| <!--v:heat.water-column-->A column of water in a glass warmed from 20 to 80 °C, 0.9 s: its height ratio against the density ratio (Kell: 998.2 / 971.8) | ×1.0272 | ×1.0284 | +0.0012 | +4 % (of the rise) | ±30 % of the rise |
+| <!--v:heat.water-column-->A column of water in a glass warmed from 20 to 80 °C, 0.9 s: its height ratio against the density ratio (Kell: 998.2 / 971.8) | ×1.0272 | ×1.0285 | +0.0013 | +5 % (of the rise) | ±30 % of the rise |
 | <!--v:heat.boiling-->A 600 °C steel block dropped into 99.5 °C water in a glass, 100 °C room, 3 s: the water's warming + the glass + the latent heat of what boiled (192 + 12.7 + 2087 J) over the heat the block gives (2291 J); the water at 99.997 °C, 0.833 g boiled | 1.0000 | 1.0002 | +0.0002 | +0.02 % | 0.95–1.002 |
 | <!--v:heat.resistor-->A 10 Ω 2 W resistor (its own 15 × 5 mm, 2 g body) on 4×AA, still air, 600 s: the part's temperature against 25 °C + P·R_th (datasheet 42.5 K/W); its world body 147.9 °C | 148.2 °C | 148.0 °C | −0.3 K | −0.2 % (of the rise) | −5 / +3 % |
 | <!--v:heat.resistor-block-->The same resistor unpowered, screwed to an 80 °C steel block, 60 s: the part's temperature against its world body's (its 15 × 5 mm face takes the block's heat slowly) | 29.63 °C | 29.63 °C | 0 K | — | ±0.5 K |
@@ -540,7 +540,7 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | Precise render, glass of water: particles / mass / largest compression | — / 192.45 g / 0 | 41 760 / 192.45 g / 0.01 % | — | — | tolerance 0.2 % |
 | <!--v:liq.viscosity-->Viscosity with temperature (CRC): water at 80 °C / glycerol at 40 °C | 0.355 mPa·s / 0.284 Pa·s | 0.355 mPa·s / 0.284 Pa·s | — | +0.02 / +0.1 % | ±2 / ±3 % |
 | <!--v:liq.honey-->Honey held at 40 °C, the viscosity its solver runs with (over its 20 °C one) | ~0.1 | 0.0951 | — | — | 0.08–0.12 |
-| <!--v:liq.block-cools-->A 20 mm steel cube at 80 °C dropped into 20 °C water: cooling in 2 s, in water / in air (water ~500 W/m²K) | — | 4.192 K / 0.103 K | — | ×41 | > ×15 |
+| <!--v:liq.block-cools-->A 20 mm steel cube at 80 °C dropped into 20 °C water: cooling in 2 s, in water / in air (water ~500 W/m²K) | — | 4.197 K / 0.103 K | — | ×41 | > ×15 |
 | <!--v:liq.evaporation-->Evaporation off 1 m² of water (Shah 2012, a correlation of measured pools), room at 20 °C and 50 %: water at 25 / 40 / 60 / 80 °C | 0.161 / 0.745 / 2.985 / 11.16 kg/h | 0.169 / 0.795 / 3.198 / 11.09 kg/h | +0.008 / +0.050 / +0.213 / −0.07 kg/h | +5.0 / +6.7 / +7.1 / −0.6 % | ±15 % |
 | <!--v:liq.boiling-point-->Boiling point (steam tables): water at sea level / at 2000 m, ethanol | 100.00 / 93.4 / 78.37 °C | 99.997 / 93.36 / 78.32 °C | −0.003 / −0.04 / −0.05 °C | — | ±0.3 °C |
 | <!--v:liq.latent-->Water's latent heat (steam tables) at 20 / 60 °C | 2.454 / 2.359 MJ/kg | 2.488 / 2.377 MJ/kg | +0.034 / +0.018 MJ/kg | +1.4 / +0.8 % | ±2 % |
@@ -804,7 +804,7 @@ one `junit.xml` and a table of every metric beside its theory.
 | <!--v:bench.free-fall-->A 50 mm cube falling 0.5 m | √(2h/g) = 0.31928 s | 0.31929 s (+0.003 %; in a vacuum 0.31903 s, the 1 ms step's integration) |
 | <!--v:bench.pendulum-->The pendulum template from 30° | 2π√(I/(m·g·h)) · 2K(sin 15°)/π = 1.1091 s | 1.1088 s (−0.03 %) |
 | <!--v:bench.hydraulic-->A PLC-driven Ø40 mm cylinder | Q/A = 0.14308 m/s, the relief valve's 110 bar | 0.14308 m/s, 110 bar |
-| <!--v:bench.paper-drop-->An A4 sheet from 1.5 m at three tips | lands after 1.43 s, tips past 12°, lies still | 1.73, 1.79, 2.63 s; 19°, 28°, 59° |
+| <!--v:bench.paper-drop-->An A4 sheet from 1.5 m at three tips | lands after 1.43 s, tips past 12°, lies still | 1.73, 1.79, 2.61 s; 19°, 28°, 59° |
 | <!--v:bench.pushed-block-->A 1 kg steel block pushed with 5 N, μ = 0.3 | a = F/m − μ·g: 0.2 m in 0.44097 s | 0.4407 s (−0.05 %) |
 | <!--v:bench.incline-->A block on two 30° ramps: frictionless and μ = 0.2 | a = g·(sin θ − μ·cos θ): 0.4 m in 0.40386 and 0.49954 s | 0.4036 s (−0.05 %); 0.4993 s (−0.04 %) |
 | <!--v:bench.rolling-sphere-->A 1 kg Ø50 mm steel ball pushed with 5 N | a = F/(1.4·m): 0.3 m in 0.40988 s (rolling resistance up to +0.2 %) | 0.4100 s (+0.04 %) |

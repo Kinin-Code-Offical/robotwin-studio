@@ -66,25 +66,49 @@ namespace RobotTwin.CoreSim.Tests
             var free = Drop(0.02, 20, 0.005, 240);
             var held = Drop(0.02, 20, stand, 240, passes);
             _out.WriteLine($"on {stand * 1000:F0} mm of stand, {(passes > 0 ? passes : 4)} passes: {held.Stress / 1e6:F1} MPa, {held.Sag * 1000:F2} mm down; with its end alone held {free.Stress / 1e6:F1} MPa, {free.Sag * 1000:F2} mm");
-            Assert.InRange(held.Stress / free.Stress, 0.75, 1.1);
-            Assert.InRange(held.Sag / free.Sag, 0.75, 1.05);
+            // [esnek-temas] the stand's edge is the strip's root now: 0.80 of the stress and 0.75 of the sag past 25 mm, 0.90 of both past 15
+            var (_, down, moment) = Chain(0.02, 20, stand);
+            var (_, freely, whole) = Chain(0.02, 20, 0.005);
+            Assert.InRange(held.Stress / free.Stress / (moment / whole), 0.85, 1.1);
+            Assert.InRange(held.Sag / free.Sag / (down / freely), 0.85, 1.1);
         }
 
         /// <summary>
-        /// A sheet held at 5 mm and leaning on the stand's edge at 15: the edge bears what the overhang's moment asks for over those 10 mm, R = 3M/2a + wc,
-        /// and the tip goes down by w·c⁴/8EI + M·a·c/4EI. Let go level it goes to about twice both.
+        /// The strip at rest by hand, as the chain of its own pieces: the first half a piece long and held, the rest turning on springs of
+        /// EI/d, the stand's edge bearing just what leaves it no way down there. What the edge bears (N), the tip's sag (m), the largest moment (N·m).
+        /// </summary>
+        private static (double Bears, double Down, double Moment) Chain(double wide, int cells, double edge)
+        {
+            double piece = Long / cells, line = 2700 * 9.80665 * wide * Thick, ei = 70e9 * wide * Thick * Thick * Thick / 12, up = 0, levers = 0;
+            var joints = Enumerable.Range(0, cells).Select(i => piece * (i + 0.5)).Where(x => x < Long - 1e-9).ToList();
+            double Bends(double x) => line * (Long - x) * (Long - x) / 2;
+            foreach (double x in joints)
+            {
+                double lever = Math.Max(0, edge - x);
+                up += Bends(x) * lever;
+                levers += lever * lever;
+            }
+
+            double bears = levers > 1e-12 ? up / levers : 0;
+            var moments = joints.Select(x => (At: x, Moment: Bends(x) - bears * Math.Max(0, edge - x))).ToList();
+            return (bears, moments.Sum(m => m.Moment * piece / ei * (Long - m.At)), moments.Max(m => Math.Abs(m.Moment)));
+        }
+
+        /// <summary>
+        /// A sheet held at 5 mm and leaning on the stand's edge at 15: the edge bears what leaves its first piece no way to turn, R = M/a with M
+        /// the weight's moment past 5 mm (a beam in one would ask 3M/2a + wc, half more). Let go level it goes to twice that, and to twice the sag.
         /// </summary>
         [Fact]
         public void ASheetOverAnEdgeLeansOnItByItsOverhangsMoment()
         {
-            const double wide = 0.06, a = 0.01, c = Long - 0.015;
-            double line = 2700 * 9.80665 * wide * Thick, ei = 70e9 * wide * Thick * Thick * Thick / 12, moment = line * c * c / 2;
-            double bears = 2 * (3 * moment / (2 * a) + line * c), down = 2 * (line * c * c * c * c / (8 * ei) + moment * a * c / (4 * ei));
+            const double wide = 0.06;
+            var (rests, sags, _) = Chain(wide, 20, 0.015);
+            double bears = 2 * rests, down = 2 * sags;
             var (sag, _, load) = Drop(wide, 20, 0.015, 48);
             _out.WriteLine($"the edge bears {load:F1} N at most ({bears:F1} by hand), the tip goes {sag * 1000:F2} mm down ({down * 1000:F2})");
             ValidationRecord.Row("flex.over-edge", bears, load, "N", 1, 0);
-            Assert.InRange(load / bears, 0.8, 1.25);
-            Assert.InRange(sag / down, 0.85, 1.15);
+            Assert.InRange(load / bears, 0.9, 1.1);
+            Assert.InRange(sag / down, 0.9, 1.1);
         }
     }
 }

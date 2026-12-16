@@ -15,6 +15,11 @@ namespace RobotTwin.CoreSim.Mechanics
     /// <see cref="HeavyAfter"/> (a press driven through its joints). Parts built into each other are parted gently all the same:
     /// held firmly as they part, a flexible arch whose flat pieces reach 0.6 mm into the deck it rises from pressed on it with 14 kN.
     /// </para>
+    /// <para>
+    /// [mentese-sekme] Two parts of one joint that bear on each other push with what the joint pulls: no load from outside, and the face
+    /// held rigidly and the joint pulled against each other harder every step, until the joint gave by 2 mm. A lid folded shut on its
+    /// other half by 0.1 N·m opened by 29° and slammed shut again eighteen times a second; it closes and stays now.
+    /// </para>
     /// </summary>
     public sealed partial class PhysicsScene
     {
@@ -109,6 +114,19 @@ namespace RobotTwin.CoreSim.Mechanics
             }
         }
 
+        /// <summary>Whether a joint holds two solver bodies to each other.</summary>
+        private bool HeldTogether(int a, int b)
+        {
+            foreach (var j in Joints)
+            {
+                if (!j.Enabled || j.Broken || j.ChildSlot < 0) continue;
+                int child = SolverIndex(j.ChildSlot), parent = j.ParentSlot >= 0 ? SolverIndex(j.ParentSlot) : -1;
+                if (child == a && parent == b || child == b && parent == a) return true;
+            }
+
+            return false;
+        }
+
         /// <summary>The units (faces, treads, single points) under a heavy load, and how many they are.</summary>
         private int FindHeavyUnits()
         {
@@ -172,7 +190,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 _unitNormal[u] = n.LengthSquared > 1e-12 ? n.Normalized() : _contacts[_unitStart[u]].N;
                 load /= _h;
-                bool bears = !builtIn && load > from;
+                bool bears = !builtIn && load > from && !_contacts[_unitStart[u]].Firm && !HeldTogether(_unitA[u], _unitB[u]);
                 double borne = 0;
                 for (int q = _unitStart[u]; q < _unitStart[u] + _unitLength[u]; q++) borne = Math.Max(borne, _contacts[q].Borne);
                 if (!builtIn && (HangsHeavy(_unitA[u]) || HangsHeavy(_unitB[u]))) borne = bears ? 1 : Math.Max(0, borne - _h / HungFor);   // [dr-zincir-temas]

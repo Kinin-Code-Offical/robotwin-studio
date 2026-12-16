@@ -513,6 +513,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public double Began;   // [agir-yuk] how deep it was as it came to be: two parts put a little into each other
             public int Film;   // [f-sikisma-filmi] its patch's squeeze film, from 1 (on the patch's first contact)
             public double Mu, E, Crr, RollR, Stiff, Vn0;
+            public bool Firm;      // [esnek-temas] of a flexible body's piece: as stiff as the substep bears
             public double SpinK;   // [hertz-leke] its patch: SpinK·∛Pn
             public bool Ahead;     // [degmeden-sekme] its bodies have not met in this substep
             public double VnMet;   // [acisal-momentum] the approach its bounce is of: at the point it has after the positions
@@ -1195,6 +1196,10 @@ namespace RobotTwin.CoreSim.Mechanics
             PrepareCouplings(h);   // [couple] gears, belts, lead screws (Mechanics/PhysicsScene.Couplings.cs)
 
             Soft(Math.Min(ContactHertz * _clock, 0.25 / h), ContactDampingRatio, h, out double cBias, out double cMass, out double cImp);
+            // [esnek-temas] A contact's spring is on the mass it sees, and a flexible body's piece weighs next to nothing: the edge of a
+            // stand under a thin strip gave way by a hundred times what the strip bends there, and held 0.01 N of the 1.46 it carries.
+            // Its springs give, so its contacts need not: they are held rigidly, and what went in comes out at a fifth a substep.
+            _firm = (0.2 / h, 1, 0);
             Soft(Math.Min(JointHertz * _clock, 0.25 / h), JointDampingRatio, h, out double jBias, out double jMass, out double jImp);
 
             SpreadFaceFriction();   // [yuz-surtunme] Mechanics/PhysicsScene.FaceFriction.cs
@@ -1297,6 +1302,8 @@ namespace RobotTwin.CoreSim.Mechanics
             if (StepMode == StepMode.Adaptive) AdaptiveSample(h);   // [adaptif-adim]
             Time += h;
         }
+
+        private (double Bias, double Mass, double Impulse) _firm;
 
         private static void Soft(double hertz, double zeta, double h, out double biasRate, out double massScale, out double impulseScale)
         {
@@ -2446,6 +2453,7 @@ namespace RobotTwin.CoreSim.Mechanics
             c.Crr = props.RollingResistance;
             c.RollR = rollRadius;
             c.Stiff = props.Stiffness;
+            c.Firm = Bodies[c.A].Seams != 0 || c.B >= 0 && Bodies[c.B].Seams != 0;
             c.Rolling = rollRadius > 0 && c.Crr > 0;
             if (c.Rolling)
             {
@@ -2484,6 +2492,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 c.Ps = 0; // [phys]
                 if (c.Began > BuiltIn) c.Began = Math.Min(c.Began, BeganOf(c.A, c.B));   // [agir-yuk] a new point of two that touched already
             }
+
+            c.Firm &= c.Began <= BuiltIn;   // [esnek-temas] built into each other, they part gently
         }
 
         private static double TangentMass(double invMA, Mat3 invIA, Vec3 rA, double invMB, Mat3 invIB, Vec3 rB, Vec3 t, bool hasB)
@@ -2698,6 +2708,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     // Penetration is pushed out softly (beyond LinearSlop, if one is set; within it the contact is held
                     // rigidly).
+                    if (c.Firm) (biasRate, massScale, impulseScale) = _firm;
                     bias = Math.Max(biasRate * (s + LinearSlop), -MaxPushout);
                     ms = massScale;
                     isc = impulseScale;

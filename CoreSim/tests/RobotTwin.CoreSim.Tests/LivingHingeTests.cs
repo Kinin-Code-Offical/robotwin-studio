@@ -118,13 +118,18 @@ namespace RobotTwin.CoreSim.Tests
             // folded on, the lid meets the other half's upper face (pressed with no more than a fingertip's 0.1 N·m)
             j.Drive = JointDrive.Position;
             j.MaxTorque = 0.1;
+            double open = 180;
             for (int i = 1; i <= 1500; i++)
             {
                 j.TargetAngle = expectedSet + (200 * Math.PI / 180 - expectedSet) * Math.Min(1, i / 1000.0);
                 p.Advance(1e-3, null);
+                if (i > 1100) open = Math.Min(open, Deg(hinge.Angle));
             }
 
-            _out.WriteLine($"driven toward 200°: stops at {Deg(hinge.Angle):F1}°, strain {hinge.Strain:P1}, broken {hinge.Broken}");            Assert.InRange(Deg(hinge.Angle), 165, 181);
+            _out.WriteLine($"driven toward 200°: stops at {Deg(hinge.Angle):F1}°, strain {hinge.Strain:P1}, broken {hinge.Broken}; closed, it stays at {open:F1}° or more");
+            Assert.InRange(Deg(hinge.Angle), 178, 181);
+            Assert.InRange(open, 177, 181);   // [mentese-sekme] it slammed shut and opened by up to 29° over and over
+
             Assert.False(hinge.Broken, "polypropylene folds flat without tearing");
         }
 
