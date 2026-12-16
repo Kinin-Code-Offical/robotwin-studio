@@ -38,6 +38,18 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
 
         /// <summary>Box half extents; cylinder (r, r, half height).</summary>
         public Vec3 Size { get; set; }
+
+        /// <summary>[kabuk-hava] A hollow part with walls at least this thick (m), thicker only towards its hollow; null for a full one.</summary>
+        internal Func<double, Solid>? Walled { get; set; }
+
+        /// <summary>
+        /// [kabuk-hava] The part as a lattice with cells this long (m) sees it: a wall thinner than a cell fell between their middles and let the air through. A cell and
+        /// a half holds it on a slope too.
+        /// </summary>
+        internal Solid On(double cell) => Walled?.Invoke(1.5 * cell) ?? Solid;
+
+        /// <summary>[kabuk-hava] How thin it is to a lattice (m): its least extent; a hollow part's walls are made as thick as it takes.</summary>
+        internal double Thinnest => Walled != null ? double.PositiveInfinity : 2 * Math.Min(Size.X, Math.Min(Size.Y, Size.Z));
     }
 
     /// <summary>

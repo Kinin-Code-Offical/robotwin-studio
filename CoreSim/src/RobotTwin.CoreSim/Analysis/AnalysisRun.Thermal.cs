@@ -127,7 +127,7 @@ namespace RobotTwin.CoreSim.Analysis
                 bool isBoard = board != null || o.Kind == WorldObjectKind.Board;
                 Result = new ThermalResult
                 {
-                    ObjectId = o.Id, Name = o.Name, BodyOffset = part?.BodyOffset ?? Vec3.Zero, BodyTurn = part?.BodyTurn ?? Quat.Identity,
+                    ObjectId = o.Id, Name = o.Name, BodyOffset = part == null ? Vec3.Zero : part.BodyOffset + (part.Shape == "shell" ? part.BodyTurn.Rotate((part.Solid.Bounds.Min + part.Solid.Bounds.Max) * 0.5) : Vec3.Zero), BodyTurn = part?.BodyTurn ?? Quat.Identity,
                     Kind = isBoard ? "board" : "part", Nx = nx, Ny = ny, Nz = 1, Dx = sx / nx, Dy = sy / ny, Dz = sz, Origin = Vec3.Zero,
                     // the ABS of a placed part is a placeholder, not what it is made of
                     Material = isBoard ? "FR-4" : o.Kind == WorldObjectKind.Component && string.Equals(o.Material, "ABS", StringComparison.OrdinalIgnoreCase) ? string.Empty : o.Material

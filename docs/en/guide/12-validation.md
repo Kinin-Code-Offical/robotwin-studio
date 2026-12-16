@@ -568,9 +568,9 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | <!--v:liq.latent-->Water's latent heat (steam tables) at 20 / 60 °C | 2.454 / 2.359 MJ/kg | 2.488 / 2.377 MJ/kg | +0.034 / +0.018 MJ/kg | +1.4 / +0.8 % | ±2 % |
 | <!--v:liq.evaporation-share-->A glass of 80 °C water, room at 20 °C and 50 %: share of the heat it gives the air that goes by evaporating | — | 66 % | — | — | 50–90 % |
 | <!--v:liq.block-glass-->A 20 mm steel block let go in a glass of water: its bounce on the floor / fastest water / highest water (glass 100 mm) | stays in the glass | 0.0 mm / 1.5 m/s / 68 mm (the median of four runs nudged by 10⁻⁷ m) | — | — | each < 1 mm / each < 5 m/s / each in the glass |
-| <!--v:liq.hull-draft-->A hollow 100 × 60 × 40 mm PLA hull carrying 100 g, in a tank (5 mm particles): draft (Archimedes m / ρLB) | 24.09 mm | 22.36 mm | −1.7 mm | −7.2 % | ±3 mm |
-| <!--v:liq.hull-tip-->The same hull tipped 10°, 1.2 s (7 mm particles): load on its floor / on a 60 mm post | rights itself / capsizes | 0.1° / 133° | — | — | < 4° / > 45° |
-| <!--v:water.hull-draft-->The same hull in open water (a lake, no particles): its draft against m/(ρ·L·B) | 24.09 mm | 24.06 mm | −0.03 mm | −0.1 % | ±2 % |
+| <!--v:liq.hull-draft-->A hollow 100 × 60 × 40 mm PLA hull carrying 100 g, in a tank (5 mm particles): draft (Archimedes m / ρLB) | 24.09 mm | 22.97 mm | −1.1 mm | −4.7 % | ±3 mm |
+| <!--v:liq.hull-tip-->The same hull tipped 10°, 1.2 s (7 mm particles): load on its floor / on a 60 mm post | rights itself / capsizes | 0.2° / 142° | — | — | < 4° / > 45° |
+| <!--v:water.hull-draft-->The same hull in open water (a lake, no particles): its draft against m/(ρ·L·B) | 24.09 mm | 24.09 mm | 0 mm | ≈0 % | ±2 % |
 | <!--v:water.barge-gm-->The same barge upright: its metacentric height about its long axis (KB + B²/(12T) − KG) | 125.00 mm | 125.00 mm | 0 mm | ≈0 % | ±1 % |
 | <!--v:pipe.turbulent-->Water through 100 m of 50 mm steel pipe (ε 0.045 mm) under a 10 m head: its discharge (Swamee–Jain's explicit form, within 2 % of Colebrook's) | 4.174 L/s | 4.174 L/s | 0 L/s | ≈0 % | ±2 % |
 | <!--v:water.sea-hs-->An irregular sea from a JONSWAP spectrum (Hs 100 mm, Tp 1.2 s, γ 3.3, 128 waves) in water 1 m deep: four times the standard deviation of ten minutes of its surface at a point | 100.0 mm | 99.0 mm | −1.0 mm | −1.0 % | ±3 % |

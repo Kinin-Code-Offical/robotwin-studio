@@ -144,6 +144,14 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 return round;
             }
 
+            if (solid is BoxShellSolid shell && atX == null && atY == null && atZ == null)   // [kabuk-gerilme] TetMesh.BoxShell.cs
+            {
+                var box = BoxShell(shell, h, maxCells, regions);
+                if (order == 2) box.MakeQuadratic(solid);
+                box.FindSurface();
+                return box;
+            }
+
             var b = solid.Bounds;
             var size = b.Size;
             double[] xs, ys, zs;

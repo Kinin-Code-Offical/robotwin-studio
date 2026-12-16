@@ -6254,7 +6254,34 @@ asamalar:
     kim: Fizik oturumu
     durum: bitti
     tarih: 2026-12-16
-    not: '16 Aralık: `TubeSolid` ve daire üstünde katmanlı ağı (`TetMesh.Tube.cs`); halka titreşimi kurama %0,3, çekme F/A''ya tam (HollowPartStressTests). Cam gerilme renginde saydam kalır. Kalan: ısı çözümü ve hava bu parçaları hâlâ dış şekliyle alır; kutu kabuklarda (`shell`) duvarların gerilmesi ayrı bakılacak.'
+    not: '16 Aralık: `TubeSolid` ve daire üstünde katmanlı ağı (`TetMesh.Tube.cs`); halka titreşimi kurama %0,3, çekme F/A''ya tam (HollowPartStressTests). Cam gerilme renginde saydam kalır. Hava ve kutu kabuklar 17 Aralık''ta eklendi (`kabuk-hava`, `kabuk-gerilme`).'
+  - id: kabuk-gerilme
+    baslik: 'Kutu kabuk duvarlarıyla çözülür'
+    ayrinti: 'Render bir kutu kabuğun yalnız taban levhasını çözüyordu; duvarlar, kablo delikleri ve onlara dayanan yükler yoktu.'
+    alan: FEM
+    oncelik: P1
+    kim: Fizik oturumu
+    durum: bitti
+    tarih: 2026-12-17
+    not: '17 Aralık: taban ve duvarlar tek katıdır, beş gövdenin yükleri tek parçada toplanır. Kenarına 2 kg konan kutunun duvarları F·l/(E·A)''nın %13 içinde kısalıyor; vidalı kapağın yükü ve momenti dört duvarın kenarından %0,1 içinde geçiyor. Ağın çizgileri kabuğun yüzeylerindedir, cidar her incelikte iki hücredir: 360 ağda hacim tam, olağan kutuda titreşimler yarı boy hücreye %3 içinde (ShellStressTests). Planörün gövdesi 4,42 yerine 0,72 MPa. Kalan: 40 cm''lik 0,8 mm cidarlı kutuda ilk titreşim %5 oynuyor.'
+  - id: kabuk-kutle
+    baslik: 'Kutu kabuk verilen kütleyi tartar'
+    ayrinti: 'Kütle dış yüzeylere göre paylaştırılıyordu, köşeler iki kez sayılıyordu: 50 g verilen kutu 47,8 g tartıyordu.'
+    alan: Fizik
+    oncelik: P1
+    kim: Fizik oturumu
+    durum: bitti
+    tarih: 2026-12-17
+    not: '17 Aralık: pay, tabanın ve her duvarın delikleri düşülmüş hacmidir; otomatik kütle de aynı hacimden (ShellStressTests).'
+  - id: kabuk-hava
+    baslik: 'Render''ın havası içi boş parçayı içi boş görür'
+    ayrinti: 'Kutu kabuk rüzgârda 2 mm''lik taban levhasıydı, boru dolu silindirdi.'
+    alan: CFD ve aerodinamik
+    oncelik: P1
+    kim: Fizik oturumu
+    durum: bitti
+    tarih: 2026-12-17
+    not: '17 Aralık: hücreden ince duvar içeri doğru bir buçuk hücreye kalınlaşır, dış ölçü ve delikler yerinde kalır. Üstü açık kutu ½ρv²·A''nın 0,82''sini alıyor (dolu blok 0,87), boru 0,54''ünü (dolu silindir 0,87) (HollowPartAirTests). Kalan: ısı çözümü parçayı tek sıcaklıkla gösterir.'
   - id: kayit-yer
     baslik: 'Kaydedilen render parçaları yerinde açar'
     ayrinti: 'Gerilme ve ısı ağlarının nesne üstündeki yeri ve dönüşü dosyaya yazılmıyordu; yeniden açılan render''da kâse masaya gömülüyor, tekerlek yatıyordu.'

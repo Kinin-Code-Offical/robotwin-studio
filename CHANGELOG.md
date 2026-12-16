@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A box shell is solved with its walls in a render:** its stress was its floor's alone, a plate with nothing on it, so the walls, their holes and what leans on them were missing. Floor and walls are one part now; a lid screwed down holds on to the rims of all four walls and its load goes in there, not into the middle of the floor [kabuk-gerilme]
+- **A box shell weighs what it is given.** Its mass was shared out by its outside, with the corners counted twice, so a box of 50 g weighed 47.8; the plastic a cable hole takes away is no longer in an automatic weight either [kabuk-kutle]
+- **The render's air sees hollow parts as they are:** a plane's pod or an electronics box stood in the wind as its floor, a sheet 2 mm thick, and a tube as a full cylinder. A box shell takes the wind with its walls, and the wind goes through a tube [kabuk-hava]
+
 ## [0.15.7] - 2026-12-17 (Early access)
 
 ### Fixed

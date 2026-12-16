@@ -450,17 +450,20 @@ namespace RobotTwin.CoreSim.Analysis
 
                 long phase = Stopwatch.GetTimestamp();
                 var parts = new Dictionary<string, PartGeometry>(StringComparer.Ordinal);
+                var joinedAs = new Dictionary<string, PartGeometry>(StringComparer.Ordinal);   // [kabuk-gerilme] as the bodies joined to it have it: a shell's floor
                 foreach (var id in stressIds)
                 {
-                    if (PartOf(world, scene, id, runner.Physics) is not { } part) continue;
+                    if (BodyOf(world, scene, id, runner.Physics) is not { } part) continue;
                     if (OwnShape(part, world.Find(id)!, runner.Geometry) is { } open) result.Note(open);
-                    Hollow(part, runner.Physics);
+                    joinedAs[id] = part;
+                    if (Shell(part, world.Find(id)!, runner.Physics) is { } box) part = box;
+                    else Hollow(part, runner.Physics);
                     parts[id] = part;
                 }
 
                 var models = new StressModels(parts.Values);   // [hf-render] equal parts share their mesh and their factor
                 if (result.Loads.Values.Any(l => l.Any(x => x.Joined.Count > 0)))
-                    models.Joined = new StressJob.JoinedParts(parts, result.Loads.Values.SelectMany(l => l).SelectMany(l => l.Joined).Select(j => j.Blow), p => StressJob.ResponseOf(p, s, models, cancel), models.FirstOf, cancel);   // [montaj-kipleri]
+                    models.Joined = new StressJob.JoinedParts(joinedAs, result.Loads.Values.SelectMany(l => l).SelectMany(l => l.Joined).Select(j => j.Blow), p => StressJob.ResponseOf(p, s, models, cancel), models.FirstOf, cancel);   // [montaj-kipleri]
                 // [darbe-yuku] the parts that were struck first: how they gave way is what those joined to them feel
                 bool Hit(string id) => result.Loads.TryGetValue(id, out var its) && its.Any(l => l.Blows.Any(b => b.Mass > 0));
                 var solved = new Dictionary<string, StressResult>(StringComparer.Ordinal);
@@ -506,7 +509,7 @@ namespace RobotTwin.CoreSim.Analysis
                     result.AeroFrames.AddRange(s.AeroTunnel
                         ? AeroAssembly(world, scene, result, s, cancel, p => progress?.Invoke("Rüzgâr tüneli (3B)", p), runner.Physics)
                         : AirFlow(world, scene, result, s, cancel, p => progress?.Invoke("Hava akışı (3B, zamanla)", p), runner.Physics));
-                else if (s.Aero && !cancel.IsCancellationRequested && s.AeroObject is { } aeroId && PartOf(world, scene, aeroId) is { } aeroPart)
+                else if (s.Aero && !cancel.IsCancellationRequested && s.AeroObject is { } aeroId && PartOf(world, scene, aeroId, runner.Physics) is { } aeroPart)
                     result.Aero = Aero2D(aeroPart, s, scene?.AirDensity ?? 1.2, cancel, p => progress?.Invoke("Akış: " + aeroPart.Name, p));
 
                 timing.Air = Seconds(Stopwatch.GetTimestamp() - phase);
@@ -668,13 +671,36 @@ namespace RobotTwin.CoreSim.Analysis
         }
 
         /// <summary>
+        /// [kabuk-gerilme] A box shell as one piece: its floor, its four walls and the holes in them, in its floor's frame; null for any other part. Its floor
+        /// alone was solved, a plate without the walls that hold it stiff and without what leans on them.
+        /// </summary>
+        internal static PartGeometry? Shell(PartGeometry floor, WorldObject o, WorldPhysics? physics)
+        {
+            if (physics?.ShellOf(o.Id) is not { } shell || physics.WallsOf(o.Id) is not { Count: > 0 } walls) return null;
+            var (size, t) = shell;
+            Vec3 half = size * 0.5, up = new Vec3(0, 0, half.Z - t / 2);   // the box's middle from the floor's
+            var holes = WorldPhysics.HoledWalls(o).Select(k => (k, WorldPhysics.Hole(o, size, k))).Select(x => (x.k, x.Item2.Size, x.Item2.U, x.Item2.CentreZ - t / 2)).ToList();
+            Solid Of(double thick) =>
+                thick >= Math.Min(half.X, half.Y) || thick >= size.Z ? Solid.Box(up - half, up + half) : new BoxShellSolid(new Aabb(up - half, up + half), thick, holes);
+
+            return new PartGeometry
+            {
+                ObjectId = floor.ObjectId, Name = floor.Name, Solid = Of(t), Walled = thick => Of(Math.Max(t, thick)), MaterialName = floor.MaterialName, IsStatic = floor.IsStatic, Position = floor.Position, Orientation = floor.Orientation,
+                Mass = floor.Mass + walls.Sum(w => w.Mass), Shape = "shell", Size = half, BodyOffset = floor.BodyOffset, BodyTurn = floor.BodyTurn, ReferenceTemperature = floor.ReferenceTemperature
+            };
+        }
+
+        /// <summary>
         /// [boru-gerilme] A tube or a cup as it is made, its walls and its floor: solved as the cylinder round it, a glass of 2.5 mm walls was a block of
         /// glass and bore what it was given at a hundredth of its stress.
         /// </summary>
         internal static void Hollow(PartGeometry part, WorldPhysics? physics)
         {
             if (part.Shape != "cylinder" || physics?.TubeOf(part.ObjectId) is not { } tube || !(tube.Inner < part.Size.X)) return;
-            part.Solid = new TubeSolid(part.Size.X, tube.Inner, part.Size.Z, tube.Bottom);
+            var (outer, high) = (part.Size.X, part.Size.Z);
+            var full = part.Solid;
+            part.Solid = new TubeSolid(outer, tube.Inner, high, tube.Bottom);
+            part.Walled = thick => outer - thick > 1e-5 ? new TubeSolid(outer, Math.Min(tube.Inner, outer - thick), high, tube.Bottom > 0 ? Math.Min(Math.Max(tube.Bottom, thick), 2 * high) : 0) : full;
             part.Shape = "tube";
         }
 
@@ -738,6 +764,15 @@ namespace RobotTwin.CoreSim.Analysis
 
         /// <summary>Geometry, material and pose of an object's physical body; of one that broke, the whole it was ([kirilma-render]): its loads are the whole part's, up to the break.</summary>
         public static PartGeometry? PartOf(WorldDocument world, PhysicsScene? scene, string objectId, WorldPhysics? physics = null)
+        {
+            if (BodyOf(world, scene, objectId, physics) is not { } part) return null;
+            if (Shell(part, world.Find(objectId)!, physics) is { } box) return box;   // [kabuk-hava] hollow to the air and to the heat too
+            Hollow(part, physics);
+            return part;
+        }
+
+        /// <summary>An object's own body alone: of a box shell its floor, of a tube the cylinder round it.</summary>
+        private static PartGeometry? BodyOf(WorldDocument world, PhysicsScene? scene, string objectId, WorldPhysics? physics)
         {
             var o = world.Find(objectId);
             var body = scene?.FindBody(objectId);

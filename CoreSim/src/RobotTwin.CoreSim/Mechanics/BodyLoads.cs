@@ -172,5 +172,16 @@ namespace RobotTwin.CoreSim.Mechanics
             bool there = anchor.X > min.X - room && anchor.Y > min.Y - room && anchor.Z > min.Z - room && anchor.X < max.X + room && anchor.Y < max.Y + room && anchor.Z < max.Z + room;
             return there ? anchor : (min + max) * 0.5;
         }
+
+        /// <summary>[kabuk-gerilme] How far apart two bodies' boxes are (m, 0: they touch), the middle of where they face each other and how wide that is (the first's frame).</summary>
+        internal static (double Gap, Vec3 At, double Area) Facing(SceneBody body, SceneBody other)
+        {
+            if (!(body.EffectiveShape is { } own) || !(other.EffectiveShape is { } its)) return (double.PositiveInfinity, Vec3.Zero, 0);
+            var a = own.WorldBounds(Vec3.Zero, Quat.Identity);
+            var b = its.WorldBounds(body.Orientation.InverseRotate(other.Position - body.Position), (body.Orientation.Conjugate * other.Orientation).Normalized());
+            if (a.IsEmpty || b.IsEmpty) return (double.PositiveInfinity, Vec3.Zero, 0);
+            Vec3 lo = Vec3.Max(a.Min, b.Min), hi = Vec3.Min(a.Max, b.Max), over = Vec3.Max(hi - lo, Vec3.Zero);
+            return (Vec3.Max(lo - hi, Vec3.Zero).Length, (lo + hi) * 0.5, Math.Max(over.X * over.Y, Math.Max(over.Y * over.Z, over.Z * over.X)));
+        }
     }
 }

@@ -21,22 +21,36 @@ namespace RobotTwin.CoreSim.Sandbox
 
         public static double WallOf(WorldObject o) => Math.Max(0.0005, Param(o, "wall", 0.002));
 
-        /// <summary>Material volume of a body (m³): a shell is its floor and walls, not the solid box.</summary>
+        /// <summary>Material volume of a body (m³): a shell is its floor and its walls without their holes, not the solid box.</summary>
         public static double MaterialVolume(WorldObject o)
         {
             double solid = o.SizeX * o.SizeY * o.SizeZ;
-            if (!IsShell(o)) return solid;
-            double t = WallOf(o);
-            return solid - Math.Max(0, o.SizeX - 2 * t) * Math.Max(0, o.SizeY - 2 * t) * Math.Max(0, o.SizeZ - t);
+            var size = new Vec3(o.SizeX, o.SizeY, o.SizeZ);
+            return IsShell(o) && WallBoxes(o, size) is { Count: > 0 } walls ? FloorVolume(o, size) + walls.Sum(w => VolumeOf(w.Size)) : solid;
+        }
+
+        private static double FloorVolume(WorldObject o, Vec3 size) => size.X * size.Y * Math.Min(WallOf(o), Math.Min(size.X, size.Y) / 2);
+
+        private static double VolumeOf(Vec3 box) => box.X * box.Y * box.Z;
+
+        /// <summary>
+        /// [kabuk-kutle] The shares of a shell's mass its floor and each wall have: what each is of its material. They were shares of its outside, where
+        /// corners count twice and a hole's plastic is still there: a box given as 50 g weighed 47.8.
+        /// </summary>
+        private static (double Floor, double[] Walls) ShellShares(WorldObject o, Vec3 size)
+        {
+            var walls = new double[4];
+            foreach (var w in WallBoxes(o, size)) walls[w.Wall] += VolumeOf(w.Size);
+            double floor = FloorVolume(o, size), all = floor + walls.Sum();
+            return (floor / all, walls.Select(w => w / all).ToArray());
         }
 
         /// <summary>The floor plate of a shell (the object's own body); the walls follow in <see cref="AddShellWalls"/>.</summary>
         private SceneBody ShellFloor(WorldObject o, Vec3 size, Vec3 centre, double mass, string material, Item it)
         {
             double t = Math.Min(WallOf(o), size.Z / 2);
-            double total = size.X * size.Y + 2 * (size.X + size.Y) * size.Z;
             it.Centre = new Vec3(centre.X, centre.Y, centre.Z - size.Z / 2 + t / 2);
-            return SceneBody.Box(o.Id, new Vec3(size.X, size.Y, t), mass * size.X * size.Y / total, default, material);
+            return SceneBody.Box(o.Id, new Vec3(size.X, size.Y, t), mass * ShellShares(o, size).Floor, default, material);
         }
 
         /// <summary>The four sides in wall order: front (+x), back (−x), left (+y), right (−y).</summary>
@@ -190,7 +204,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var floor = it.Body;
             double t = Math.Min(WallOf(o), Math.Min(size.X, size.Y) / 2), h = size.Z - t;
             if (h <= 0) return;
-            double total = size.X * size.Y + 2 * (size.X + size.Y) * size.Z;
+            var shares = ShellShares(o, size).Walls;
             var q = o.Pose.Orientation;
             var basis = it.Centre - new Vec3(0, 0, t / 2);   // floor underside centre, object frame
             var walls = new (Vec3 Centre, Vec3 Size)[]
@@ -207,9 +221,7 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 var (c, s) = walls[k];
                 var pieces = boxes.Where(b => b.Wall == k).ToList();
-                double area = pieces.Sum(b => Math.Max(b.Size.X, b.Size.Y) * b.Size.Z);
-                double m = mass * area / total;   // the shell's mass shared by area (a hole takes its share away)
-                var wall = SceneBody.Box(o.Id + ":duvar" + k, s, Math.Max(1e-4, m), default, material);
+                var wall = SceneBody.Box(o.Id + ":duvar" + k, s, Math.Max(1e-4, mass * shares[k]), default, material);
                 // [shell] A wall with a cable hole is the frame around it: the solid other bodies and wires hit.
                 if (pieces.Count > 1) wall.Pieces = pieces.Select(b => BoxPiece(b.Centre - c, b.Size)).ToArray();
                 wall.Orientation = q;
@@ -226,6 +238,16 @@ namespace RobotTwin.CoreSim.Sandbox
                 it.Walls.Add(wall);
             }
         }
+
+        /// <summary>[kabuk-gerilme] Which of a shell's walls (0 +x, 1 −x, 2 +y, 3 −y) have a hole.</summary>
+        internal static List<int> HoledWalls(WorldObject o)
+        {
+            var holes = HolesOf(o);
+            return Enumerable.Range(0, 4).Where(k => holes.Contains(ShellSides[k])).ToList();
+        }
+
+        /// <summary>[kabuk-gerilme] A box shell's outside and its walls' thickness (m); null for any other part.</summary>
+        public (Vec3 Size, double Wall)? ShellOf(string objectId) => _shellSize.TryGetValue(objectId, out var shell) ? shell : ((Vec3, double)?)null;
 
         private readonly Dictionary<string, (Vec3 Size, double Wall)> _shellSize = new Dictionary<string, (Vec3, double)>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _screwedLids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

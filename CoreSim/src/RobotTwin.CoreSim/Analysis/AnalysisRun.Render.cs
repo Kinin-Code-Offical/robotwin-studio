@@ -605,6 +605,7 @@ namespace RobotTwin.CoreSim.Analysis
         {
             var store = r.Channels;
             var solids = new List<Solid>();
+            var seen = new List<Func<double, Solid>>();   // [kabuk-hava] as a lattice of given cells sees each
             foreach (var p in parts)
             {
                 var pose = RecordedPose(store, p.ObjectId, sample);
@@ -612,6 +613,7 @@ namespace RobotTwin.CoreSim.Analysis
                 var q = pose?.Orientation ?? p.Orientation;
                 // The part's solid is in its body frame; the body centre is offset from the object origin.
                 solids.Add(p.Solid.Transformed(BodyCentre(p, pos, q), q * p.BodyTurn));
+                seen.Add(cell => p.On(cell).Transformed(BodyCentre(p, pos, q), q * p.BodyTurn));
             }
 
             // Wind tunnel: the assembly is held at this instant's pose and the chosen air is blown at it.
@@ -641,9 +643,9 @@ namespace RobotTwin.CoreSim.Analysis
             double d = Math.Max(Math.Max(width, height), 1e-3);
             int res = Math.Max(10, Math.Min(40, s.AeroResolution));
             double re = speed * d / AirViscosity;
-            var thickness = parts.Select(p => Math.Min(p.Size.X, Math.Min(p.Size.Y, p.Size.Z))).ToList();
+            var thickness = parts.Select(p => p.Thinnest / 2).ToList();
             double share = gridStudy ? 0.7 : 1;
-            var flow = SolveAssembly(solids, thickness, dir, gy, gz, lo, hi, d, res, re, s, cancel, p => progress?.Invoke(p * share));
+            var flow = SolveAssembly(seen, thickness, dir, gy, gz, lo, hi, d, res, re, s, cancel, p => progress?.Invoke(p * share));
             if (flow == null) return null;
             r.ComputeDevice = flow.Device;
             if (flow.GpuProblem.Length > 0) r.Note($"Hava akışı CPU'da hesaplandı ({flow.GpuProblem}).");
@@ -654,10 +656,10 @@ namespace RobotTwin.CoreSim.Analysis
                 // [convergence] two coarser grids (1.5× and 2.25× the cell): a three-grid study of Cd when the coarsest still
                 // resolves the body, else Roache's two-grid index (safety factor 3, the lattice-Boltzmann method's order 2)
                 int midRes = Math.Max(8, (int)Math.Round(res / 1.5)), lowRes = (int)Math.Round(res / 2.25);
-                var coarse = SolveAssembly(solids, thickness, dir, gy, gz, lo, hi, d, midRes, re, s, cancel,
+                var coarse = SolveAssembly(seen, thickness, dir, gy, gz, lo, hi, d, midRes, re, s, cancel,
                     p => progress?.Invoke(share + p * (1 - share) * 0.6));
                 var coarsest = coarse != null && lowRes >= 8 && lowRes < midRes
-                    ? SolveAssembly(solids, thickness, dir, gy, gz, lo, hi, d, lowRes, re, s, cancel, p => progress?.Invoke(share + (1 - share) * (0.6 + 0.4 * p)))
+                    ? SolveAssembly(seen, thickness, dir, gy, gz, lo, hi, d, lowRes, re, s, cancel, p => progress?.Invoke(share + (1 - share) * (0.6 + 0.4 * p)))
                     : null;
                 if (coarse != null && Math.Abs(flow.Cd) > 1e-9)
                 {
@@ -767,7 +769,7 @@ namespace RobotTwin.CoreSim.Analysis
         /// layer along the edges. Runs in windows until the force settles. At the real Reynolds number; if that goes
         /// unstable, once more at Re 1500.
         /// </summary>
-        private static AssemblyFlow? SolveAssembly(List<Solid> solids, List<double> thickness, Vec3 dir, Vec3 gy, Vec3 gz, Vec3 lo, Vec3 hi,
+        private static AssemblyFlow? SolveAssembly(List<Func<double, Solid>> seen, List<double> thickness, Vec3 dir, Vec3 gy, Vec3 gz, Vec3 lo, Vec3 hi,
             double d, int res, double re, AnalysisSettings s, CancellationToken cancel, Action<double>? progress)
         {
             double length = hi.X - lo.X;
@@ -785,6 +787,7 @@ namespace RobotTwin.CoreSim.Analysis
             int nz = ny, n = nx * ny * nz;
             double u = 0.06;
             var origin = new Vec3(lo.X - 1.5 * d, (lo.Y + hi.Y) / 2 - ny * dx / 2, (lo.Z + hi.Z) / 2 - nz * dx / 2);
+            var solids = seen.Select(x => x(dx)).ToList();
             var bounds = solids.Select(so => so.Bounds).ToArray();
             var solid = new bool[n];
             var dist = new float[n];

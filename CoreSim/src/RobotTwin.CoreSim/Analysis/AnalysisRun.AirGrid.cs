@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using RobotTwin.CoreSim.Analysis.Cfd;
 using RobotTwin.CoreSim.Analysis.Geometry;
+using RobotTwin.CoreSim.Analysis.Jobs;
 using RobotTwin.CoreSim.Mechanics;
 
 namespace RobotTwin.CoreSim.Analysis
@@ -21,6 +22,7 @@ namespace RobotTwin.CoreSim.Analysis
             private sealed class Spot
             {
                 public AirPart Part = null!;
+                public Solid Solid = null!;   // [kabuk-hava] as these cells see it
                 public int X0 = 1, X1, Y0, Y1, Z0, Z1;
                 public Vec3 LastC;   // from the box's corner
                 public Quat LastQ = Quat.Identity;
@@ -37,7 +39,7 @@ namespace RobotTwin.CoreSim.Analysis
             private readonly bool[] _staticSolid, _next, _ofPart;
             private readonly bool[]? _floor;   // [zemin-yasasi] the ground's cells
 
-            public AirGrid(Lbm3D lbm, double dx, Vec3 origin, IReadOnlyList<AirPart> moving, IEnumerable<(Solid Solid, double Thickness)> near, bool ground)
+            public AirGrid(Lbm3D lbm, double dx, Vec3 origin, IReadOnlyList<AirPart> moving, IEnumerable<(PartGeometry Part, Vec3 At, Quat Turn)> near, bool ground)
             {
                 (Lbm, Dx, Origin, _ground) = (lbm, dx, origin, ground);
                 (Nx, Ny, Nz) = (lbm.Nx, lbm.Ny, lbm.Nz);
@@ -55,8 +57,8 @@ namespace RobotTwin.CoreSim.Analysis
                 if (ground) lbm.Floor = _floor = new bool[n];
                 lbm.SaysWhatItTouches = true;   // [hava-hiz]
                 lbm.Touch();
-                _near = near.Select(s => (s.Solid, s.Thickness < 2 * dx)).ToList();
-                _spots = moving.Select(ap => new Spot { Part = ap, Thin = 2 * Math.Min(ap.Part.Size.X, Math.Min(ap.Part.Size.Y, ap.Part.Size.Z)) < 2 * dx }).ToList();
+                _near = near.Select(s => (s.Part.On(dx).Transformed(s.At, s.Turn), s.Part.Thinnest < 2 * dx)).ToList();
+                _spots = moving.Select(ap => new Spot { Part = ap, Solid = ap.Part.On(dx), Thin = ap.Part.Thinnest < 2 * dx }).ToList();
                 Statics();
                 _next = (bool[])_staticSolid.Clone();
                 Array.Copy(_staticDist, Dist, n);
@@ -131,7 +133,7 @@ namespace RobotTwin.CoreSim.Analysis
             /// <summary>The cells of a part that stands still whose force counts ([hava-sabit] with nothing moving, the air's force is the one on those).</summary>
             public void Count(AirPart ap)
             {
-                var placed = ap.Part.Solid.Transformed(ap.Cn, ap.Qn);
+                var placed = ap.Part.On(Dx).Transformed(ap.Cn, ap.Qn);
                 var box = Box(ap);
                 Touch(box);
                 Over(box, i =>
@@ -293,7 +295,7 @@ namespace RobotTwin.CoreSim.Analysis
                 for (int k = 0; k < _spots.Count; k++)
                 {
                     var s = _spots[k];
-                    var solid = s.Part.Part.Solid.Transformed(s.Part.Cn, s.Part.Qn);
+                    var solid = s.Solid.Transformed(s.Part.Cn, s.Part.Qn);
                     int kk = k;
                     Over(At(s), i =>
                     {

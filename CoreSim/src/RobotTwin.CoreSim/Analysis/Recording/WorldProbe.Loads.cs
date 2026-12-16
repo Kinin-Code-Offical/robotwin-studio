@@ -61,7 +61,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                 }
 
                 if (!(scene.FindBody(id) is { } body)) continue;
-                Watch(id, LoadsOn(scene, body, _runner.Time));
+                Watch(id, LoadsOnPart(scene, id, body, _runner.Time));
             }
 
             void Watch(string of, LoadSample now)
@@ -98,7 +98,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                 var body = scene.FindBody(id);
                 if (body == null) continue;
                 if (!_result.Loads.TryGetValue(id, out var list)) _result.Loads[id] = list = new List<LoadSample>();
-                Keep(id, list, LoadsOn(scene, body, t));
+                Keep(id, list, LoadsOnPart(scene, id, body, t));
             }
 
             void Keep(string of, List<LoadSample> list, LoadSample now)
@@ -125,6 +125,105 @@ namespace RobotTwin.CoreSim.Analysis.Recording
         private static double Sum(LoadSample[] all) => all.Sum(x => x.Magnitude);
 
         private LoadSample[] LoadsOnHeld(PhysicsScene scene, List<WorldPhysics.BrokenPiece> lot, double t) => lot.Select(x => LoadsOn(scene, x.Body, t, true)).ToArray();
+
+        private readonly HashSet<SceneBody> _oneOf = new HashSet<SceneBody>();   // [kabuk-gerilme] the bodies of the part whose loads are read
+
+        /// <summary>
+        /// [kabuk-gerilme] The loads on a part; on a box shell, which is a floor and four walls to the engine, those on all five in the floor's frame, without
+        /// what its own corners pass.
+        /// </summary>
+        private LoadSample LoadsOnPart(PhysicsScene scene, string id, SceneBody body, double t)
+        {
+            var walls = _runner.Physics?.WallsOf(id);
+            if (walls == null || walls.Count == 0) return LoadsOn(scene, body, t);
+            _oneOf.Add(body);
+            foreach (var w in walls) _oneOf.Add(w);
+            var all = LoadsOn(scene, body, t);
+            foreach (var w in walls)
+                all.Include(LoadsOn(scene, w, t), (body.Orientation.Conjugate * w.Orientation).Normalized(), body.Orientation.InverseRotate(w.Position - body.Position));
+            _oneOf.Clear();
+            all.Joined.Clear();   // (there its floor and its walls are parts of their own)
+            if (body.IsStatic) return all;
+
+            // its motion about the middle of all five: the engine's, and what a blow adds at its peak
+            Vec3 Place(SceneBody b) => body.Orientation.InverseRotate(b.Position - body.Position);
+            var middle = walls.Aggregate(Vec3.Zero, (sum, w) => sum + Place(w) * w.Mass) / all.Mass;
+            if (!all.Struck)
+            {
+                all.Acceleration += all.AngularAcceleration.Cross(middle) + all.Omega.Cross(all.Omega.Cross(middle));
+                return all;
+            }
+
+            Vec3 push = Vec3.Zero, turn = Vec3.Zero;
+            foreach (var (p, f, _) in all.Loads) (push, turn) = (push + f, turn + (p - middle).Cross(f));
+            var inertia = Mat3.Zero;
+            foreach (var b in walls.Append(body))
+            {
+                var r = Mat3.FromQuat((body.Orientation.Conjugate * b.Orientation).Normalized());
+                var from = Place(b) - middle;
+                inertia += r * Mat3.RotatedDiagonal(b.PrincipalAxes, b.Inertia) * r.Transpose() + (Mat3.Identity * from.LengthSquared - Mat3.Outer(from, from)) * b.Mass;
+            }
+
+            all.Acceleration = push / all.Mass + all.Gravity;
+            all.AngularAcceleration = inertia.Inverse() * (turn - all.Omega.Cross(inertia * all.Omega));
+            return all;
+        }
+
+        /// <summary>Two faces this much nearer (m) than another are the ones that meet.</summary>
+        private const double SameGap = 2e-4;
+
+        private readonly List<(Vec3 At, double Share)> _meets = new List<(Vec3, double)>();
+
+        /// <summary>
+        /// [kabuk-gerilme] Where a part fixed to a box shell holds on to it: a lid by the rims of all four walls, a board by the floor or the wall it is on. To the
+        /// engine it is fixed to the shell's floor, and its load went into the floor's middle, and into the lid's. The places (world) and each one's share of them all; none where it
+        /// is as <see cref="BodyLoads.Meeting"/> has it.
+        /// </summary>
+        private void FindMeets(SceneBody body, in BodyLoad l)
+        {
+            _meets.Clear();
+            if (l.Joint?.Kind != JointKind.Fixed || l.By is not { } other || _runner.Physics is not { } physics) return;
+            var its = physics.WallsOf(other.Id);
+            if (_oneOf.Count == 0 && its.Count == 0) return;
+            double least = double.PositiveInfinity;
+            void Look(SceneBody a, SceneBody b)
+            {
+                var (gap, at, area) = BodyLoads.Facing(a, b);
+                if (double.IsInfinity(gap) || gap > least + SameGap) return;
+                if (gap < least - SameGap) _meets.Clear();
+                least = Math.Min(least, gap);
+                _meets.Add((a.ToWorld(at), area));
+            }
+
+            void Round(SceneBody a)
+            {
+                Look(a, other);
+                foreach (var w in its) Look(a, w);
+            }
+
+            if (_oneOf.Count == 0) Round(body);
+            foreach (var a in _oneOf) Round(a);
+            double all = _meets.Sum(m => m.Share);
+            if (!(all > 0)) _meets.Clear();
+            for (int k = 0; k < _meets.Count; k++) _meets[k] = (_meets[k].At, _meets[k].Share / all);
+        }
+
+        /// <summary>A force and a couple at a place as forces at <see cref="_meets"/> that come to the same, the least of them: a place's share of the force, and the couple by how far each is from their middle.</summary>
+        private (Vec3 Force, Vec3 Torque)[] Shared(Vec3 at, Vec3 force, Vec3 torque)
+        {
+            var middle = _meets.Aggregate(Vec3.Zero, (sum, m) => sum + m.At * m.Share);
+            torque += (at - middle).Cross(force);
+            var spread = Mat3.Zero;
+            foreach (var (p, share) in _meets) spread += (Mat3.Identity * (p - middle).LengthSquared - Mat3.Outer(p - middle, p - middle)) * share;
+            double size = (spread.M00 + spread.M11 + spread.M22) / 2;
+            var by = size > 1e-10 ? (spread + Mat3.Identity * (1e-9 * size)).Inverse() * torque : Vec3.Zero;   // (two places turn nothing about the line through them)
+            var all = _meets.Select(m => (Force: (force + by.Cross(m.At - middle)) * m.Share, Torque: Vec3.Zero)).ToArray();
+            var left = torque;
+            for (int k = 0; k < all.Length; k++) left -= (_meets[k].At - middle).Cross(all[k].Force);
+            if (left.Length > 1e-6 * torque.Length)
+                for (int k = 0; k < all.Length; k++) all[k].Torque = left * _meets[k].Share;
+            return all;
+        }
 
         private LoadSample LoadsOn(PhysicsScene scene, SceneBody body, double t, bool piece = false)
         {
@@ -186,6 +285,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
             _loads.Clear();
             BodyLoads.On(scene, body, _loadContacts, _loads);
             if (piece) _loads.RemoveAll(l => l.Joint != null && _runner.Physics!.IsBend(l.Joint));   // what a part's own metal passes within it
+            if (_oneOf.Count > 0) _loads.RemoveAll(l => l.Joint != null && l.By != null && _oneOf.Contains(l.By));   // [kabuk-gerilme]
             int its = _loads.Count;
             struck = !piece && Part(scene, body);
             if (struck)
@@ -223,6 +323,25 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                 byte kind = l.Source is LoadSource.Contact or LoadSource.Applied ? LoadSample.KindContact : l.Source == LoadSource.Joint ? LoadSample.KindJoint : LoadSample.KindRope;
                 int of = kind == LoadSample.KindJoint ? 0 : TouchOf(l);
                 byte turns = kind == LoadSample.KindJoint ? LoadSample.KindJointTorque : kind;
+                if (kind == LoadSample.KindJoint) FindMeets(body, l);
+                if (kind == LoadSample.KindJoint && _meets.Count > 0)
+                {
+                    var s = struck ? _struck[i] : new Struck { Force = l.Force, Torque = l.Torque };
+                    var still = Shared(l.Point, s.Force, s.Torque);
+                    var more = Shared(l.Point, s.BlowForce, s.BlowTorque);
+                    double now = LoadSample.Pulse(ls.BlowAt - s.From, s.Time);
+                    for (int k = 0; k < still.Length; k++)
+                    {
+                        var at = _meets[k].At;
+                        var knock = new LoadSample.Blow(Dir(more[k].Force), s.Time, s.From, s.Speed, s.Mass, s.By, s.At);
+                        Add(Local(at), Dir(still[k].Force + more[k].Force * now), kind, of, knock);
+                        Couple(at, still[k].Torque, turns, of, default);
+                        if (s.Time > 0) Couple(at, more[k].Torque, turns, of, knock);
+                    }
+
+                    continue;
+                }
+
                 if (!struck)
                 {
                     Add(Local(l.Point), Dir(l.Force), kind, of, default);

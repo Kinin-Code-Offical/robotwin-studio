@@ -190,6 +190,36 @@ namespace RobotTwin.CoreSim.Analysis
         /// <summary>[darbe-yuku] These loads with each blow at <paramref name="share"/> of its peak, <paramref name="t"/> after the hardest one starts.</summary>
         internal LoadSample After(double t, Func<Blow, double> share) => With((f, b) => f + b.Force * (share(b) - Pulse(BlowAt - b.From, b.Time)), t);
 
+        /// <summary>
+        /// [kabuk-gerilme] Another body's loads taken in, where the two are one part: <paramref name="turn"/> and <paramref name="shift"/> bring its frame into
+        /// this one's. The blows on both are then read at one moment, the one of the body loaded harder.
+        /// </summary>
+        internal void Include(LoadSample other, Quat turn, Vec3 shift)
+        {
+            bool struck = Struck || other.Struck;
+            double at = !other.Struck || Struck && Magnitude >= other.Magnitude ? BlowAt : other.BlowAt;
+            if (struck)
+                while (Blows.Count < Loads.Count) Blows.Add(default);
+            if (Struck && at != BlowAt)
+                for (int k = 0; k < Loads.Count; k++)
+                    Loads[k] = (Loads[k].Point, Loads[k].Force + Blows[k].Force * (Pulse(at - Blows[k].From, Blows[k].Time) - Pulse(BlowAt - Blows[k].From, Blows[k].Time)), Loads[k].Kind);
+            int touches = Touches.Count;
+            for (int k = 0; k < other.Loads.Count; k++)
+            {
+                var (p, f, kind) = other.Loads[k];
+                var b = k < other.Blows.Count ? other.Blows[k] : default;
+                f += b.Force * (Pulse(at - b.From, b.Time) - Pulse(other.BlowAt - b.From, b.Time));
+                Loads.Add((turn.Rotate(p) + shift, turn.Rotate(f), kind));
+                int of = k < other.TouchOf.Count ? other.TouchOf[k] : 0;
+                TouchOf.Add((short)(of > 0 ? of + touches : of < 0 ? of - touches : 0));
+                if (struck) Blows.Add(new Blow(turn.Rotate(b.Force), b.Time, b.From, b.Speed, b.Mass, b.By, b.At));
+            }
+
+            foreach (var n in other.Touches) Touches.Add(turn.Rotate(n));
+            Mass += other.Mass;
+            if (struck) BlowAt = at;
+        }
+
         /// <summary>[darbe-yuku] The blow alone, the share of it that lasts <paramref name="lasts"/> from <paramref name="from"/>, at its peak.</summary>
         internal LoadSample BlowAlone(double lasts, double from)
         {

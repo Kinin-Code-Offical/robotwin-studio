@@ -418,9 +418,8 @@ namespace RobotTwin.CoreSim.Analysis
             // Fixed parts and the ground, once.
             var reachLo = follow ? pathLo + lo : lo;
             var reachHi = follow ? pathHi + hi : hi;
-            double Thickness(PartGeometry p) => 2 * Math.Min(p.Size.X, Math.Min(p.Size.Y, p.Size.Z));
-            var near = still.Where(ap => standing.ContainsKey(ap)).Select(ap => (Solid: standing[ap], Thickness: Thickness(ap.Part))).Concat(fixedParts.Select(f => (Solid: f.Placed, Thickness: Thickness(f.Part))))
-                .Where(so => so.Solid.Bounds is var b && !(b.Max.X < reachLo.X - 2 * dx || b.Min.X > reachHi.X + 2 * dx || b.Max.Y < reachLo.Y - 2 * dx || b.Min.Y > reachHi.Y + 2 * dx || b.Max.Z < reachLo.Z - 2 * dx || b.Min.Z > reachHi.Z + 2 * dx)).ToList();
+            var near = still.Where(ap => standing.ContainsKey(ap)).Select(ap => (ap.Part, At: ap.C[0], Turn: ap.Q[0], standing[ap].Bounds)).Concat(fixedParts.Select(f => (f.Part, At: f.Part.Position, Turn: f.Part.Orientation, f.Placed.Bounds)))
+                .Where(so => so.Bounds is var b && !(b.Max.X < reachLo.X - 2 * dx || b.Min.X > reachHi.X + 2 * dx || b.Max.Y < reachLo.Y - 2 * dx || b.Min.Y > reachHi.Y + 2 * dx || b.Max.Z < reachLo.Z - 2 * dx || b.Min.Z > reachHi.Z + 2 * dx)).Select(so => (so.Part, so.At, so.Turn)).ToList();
             var grid = new AirGrid(lbm, dx, origin, moving, near, ground);
             var wv = grid.Wall;
             Vec3 forceAcc = Vec3.Zero;
@@ -820,11 +819,11 @@ namespace RobotTwin.CoreSim.Analysis
             {
                 var air = on.Lbm;
                 double cell = on.Dx, step = dtL * on.Dx / dx, nu = nuLat * dx / on.Dx;
-                var bodies = moving.Select(ap => (ap.Part, Placed: ap.Part.Solid.Transformed(ap.Cn, ap.Qn), Turn: ap.Qn, ap.V)).ToList();
+                var bodies = moving.Select(ap => (ap.Part, Placed: ap.Part.On(cell).Transformed(ap.Cn, ap.Qn), Turn: ap.Qn, ap.V)).ToList();
                 var label = (int[])on.Owner.Clone();
                 // the parts that stand still, fixed or not, where they are
-                var placedParts = still.Select(sp => (sp.Part, Placed: sp.Part.Solid.Transformed(sp.C[0], sp.Q[0]), Turn: sp.Q[0]))
-                    .Concat(fixedParts.Select(fp => (fp.Part, fp.Placed, Turn: fp.Part.Orientation))).ToList();
+                var placedParts = still.Select(sp => (sp.Part, Placed: sp.Part.On(cell).Transformed(sp.C[0], sp.Q[0]), Turn: sp.Q[0]))
+                    .Concat(fixedParts.Select(fp => (fp.Part, Placed: fp.Part.On(cell).Transformed(fp.Part.Position, fp.Part.Orientation), Turn: fp.Part.Orientation))).ToList();
                 foreach (var (part, placed, turn) in placedParts)
                 {
                     var b = placed.Bounds;

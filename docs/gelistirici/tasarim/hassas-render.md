@@ -146,6 +146,15 @@ onu dışındaki dolu silindir olarak çözüyordu: bardakta 73 cm³ cam yerine 
 (`TetMesh.Tube.cs`): daire üçgenlenir, yükseklik boyunca aynı üçgenler üst üste konur, cidar iki (uzun ve çok ince boruda bir) ikinci derece katmandır, kenarlar gerçek
 daire üstündedir. Yerel inceltme ve ağ seçimi aynı yoldan sürer. Sınaması: serbest cam halkanın oval titreşimi 1437 Hz (kuram 1432), çekilen boruda F/A.
 
+**Kutu kabuklar (`kabuk-gerilme`, 17 Aralık).** `shell` taşıyan bir kutu fizikte taban ve ona kaynaklı dört duvardır; gerilme yalnız tabanın gövdesini alıyordu.
+`PartOf` artık beşini tek katı olarak verir, `LoadsOnPart` beş gövdenin yüklerini tabanın çerçevesinde toplar ve köşe kaynaklarının iç kuvvetlerini atar. Kutuya sabitlenen bir
+parça (vidalı kapak, duvara ya da tabana bağlı kart) ona en yakın duran yüzeylerden tutunur: yükü oralara, toplamı ve momenti aynı kalacak biçimde paylaşılır.
+Ağı kendi yüzeylerine oturur (`BoxShellSolid`, `TetMesh.BoxShell.cs`): çizgiler her yüzeyde ve delik kenarındadır, cidar iki hücredir. Eşit hücreli ağ, hücrenin yedide
+birinden ince cidarı görmüyordu; rastgele 200 kutunun üç hücre boyundaki ağlarından üçte birinde hacmin %3'ünden fazlası eksikti, çoğu boştu.
+
+**İçi boş parçalar havada (`kabuk-hava`, 17 Aralık).** Hava da aynı şekli alır. Hücreden ince bir duvar hücre ortalarının arasında kalıp havayı geçirirdi; `PartGeometry.On`
+duvarı içeri doğru bir buçuk hücreye kalınlaştırır, dış ölçü değişmez.
+
 ## Dördüncü dilim: sıvının adımı
 
 Sıvılı iki hazır dünya Otomatik'te 14 ve 16 dakika sürüyordu. Sıvının adımı fiziğinkine bağlıydı: Hızlı'da 1 ms, Hassas'ta 0,1.
