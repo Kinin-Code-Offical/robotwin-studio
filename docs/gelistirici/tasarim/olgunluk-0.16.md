@@ -68,6 +68,22 @@ verdiği kadar; 1280 × 720 bir resim bu bilgisayarda 1 saniyenin altında.
 Her katman hem resme çizilir hem sayısı verilir (nesne, nokta, yön, büyüklük, birim, ölçek), böylece ok okunmak zorunda kalınmaz.
 Sayılar yeni bir hesap değildir: `contacts.list`, `hinge.list` ve `world.graph` ne diyorsa odur; test ikisini karşılaştırır.
 
+**Olayın yakın planı (`video-olay`).** `analysis.video`'ya iki alan gelir: `closeups` ve `cameras`. Kayıt değişmez; karar, koşu bittikten
+sonra kayıttan verilir, aynı kayıt hep aynı filmi verir.
+
+1. *An.* Kaydın olaylarından: kırılan parça, kopan bağlantı ya da kablo, çarpma. Kırılma çarpmadan önce gelir; çarpmalar verdikleri
+   enerjiyle (itki × bağıl hız / 2) sıralanır, en büyüğün ellide birinden küçüğü anılmaz. En çok üç an (istenirse başka sayı). Nerede
+   olduğu olayın kendi noktasıdır. `analysis.moments` aynı listeyi verir.
+2. *Kadraj.* Ana görünüşün yönünden, çarpan cismin üç katı ya da kırılan parçanın tamamı sığacak uzaklıktan. Nokta başka bir cismin
+   arkasında kalıyorsa kamera çevresinde dolanıp ilk açık yönü alır. Geçiş yumuşaktır: hedef, yön ve uzaklık birlikte kayar.
+3. *Hız.* Çarpan cisim kadrajı filmin 0,8 saniyesinde geçecek kadar yavaşlatılır; kaydın iki örneği arasına altıdan çok kare düşecek
+   kadar yavaşlatılmaz (uydurulan hareket görülecek bir şey değildir). Köşedeki saatin yanında o anki hız yazar.
+4. *Kameralar.* Her kamera aynı kayıttan kendi dosyasını yazar: verilen yer ya da `front`, `back`, `left`, `right`, `top`, `iso`.
+   Kareleri aynı anlardadır, yan yana oynatılabilir.
+
+Ölçüt: düşen bir bilyenin filminde en yavaş kareler vuruş anındadır ve bilye o karelerde kadrajın ortasındadır; hiç olay yoksa film
+eskisiyle aynıdır.
+
 **Canlı kırılma (`canli-kirilma`).** Kural tek: bir parçanın bir kesiti, taşıdığı yükü taşıyamıyorsa ve kopacak enerji varsa oradan
 ayrılır. Mekanizmaya, örneğe ya da parça adına özel kural yoktur.
 

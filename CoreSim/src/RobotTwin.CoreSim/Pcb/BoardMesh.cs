@@ -149,22 +149,49 @@ namespace RobotTwin.CoreSim.Pcb
             return (x0, y0, x1, y1);
         }
 
-        public static BoardMesh Build(BoardDocument board)
+        /// <summary>The mesh with each triangle's colour at its corners (no two triangles share one).</summary>
+        public MeshModel Coloured()
         {
+            Mesh.VertexColors = new List<MeshColor>(Mesh.Vertices.Count);
+            foreach (uint c in Colours)
+                for (int k = 0; k < 3; k++) Mesh.VertexColors.Add(new MeshColor((byte)(c >> 16), (byte)(c >> 8), (byte)c));
+            return Mesh;
+        }
+
+        public static BoardMesh Build(BoardDocument board) => Build(board, null, BoardCuts.Whole, null);
+
+        /// <summary>[video-olay] With cuts: one piece of a broken board, its laminate as the break left it (the board's frame, m).</summary>
+        internal static BoardMesh Build(BoardDocument board, BoardCuts? cuts, int piece, MeshModel? laminate)
+        {
+            bool Here(double x, double y) => cuts == null || cuts.PieceAt(x, y) == piece;
             var m = new BoardMesh { _w = board.Width, _h = board.Height, Thickness = (board.Stackup?.Thickness ?? 1.6) * 1e-3 };
             double t = m.Thickness, lift = 2e-5;
             if (!(t > 0)) m.Thickness = t = 1.6e-3;
 
             // the laminate: its outline's two faces in mask, its edge bare
+            if (laminate != null)
+            {
+                double hi = laminate.Vertices.Max(v => v.Z) - 1e-6, lo = laminate.Vertices.Min(v => v.Z) + 1e-6;
+                for (int k = 0; k < laminate.TriangleCount; k++)
+                {
+                    var (a, b, c) = laminate.Triangle(k);
+                    m.Tri(a, b, c, Math.Min(a.Z, Math.Min(b.Z, c.Z)) > hi || Math.Max(a.Z, Math.Max(b.Z, c.Z)) < lo ? Mask : Laminate);
+                }
+            }
+
             var outline = board.OutlinePolygon(0.02).Select(p => (p.X, p.Y)).ToList();
             if (outline.Count < 3) outline = new List<(double, double)> { (0, 0), (board.Width, 0), (board.Width, board.Height), (0, board.Height) };
-            m.Flat(outline, t, Mask);
-            m.Flat(outline, 0, Mask, false);
+            if (laminate == null)
+            {
+                m.Flat(outline, t, Mask);
+                m.Flat(outline, 0, Mask, false);
+            }
+
             var ring = outline.Select(p => m.At(p.Item1, p.Item2)).ToList();
             double area = 0;
             for (int i = 0; i < ring.Count; i++) area += ring[i].X * ring[(i + 1) % ring.Count].Y - ring[(i + 1) % ring.Count].X * ring[i].Y;
             if (area < 0) ring.Reverse();
-            for (int i = 0; i < ring.Count; i++)
+            for (int i = 0; i < ring.Count && laminate == null; i++)
             {
                 var a = ring[i];
                 var b = ring[(i + 1) % ring.Count];
@@ -174,13 +201,13 @@ namespace RobotTwin.CoreSim.Pcb
 
             double Top(int k) => t + k * lift;
             double Under(int k) => -k * lift;
-            foreach (var tr in board.Tracks)
+            foreach (var tr in cuts == null ? board.Tracks : board.Tracks.SelectMany(cuts.Split).Where(x => x.Piece == piece).Select(x => x.Part))
             {
                 if (tr.Layer == CopperLayer.Top) m.Strip(tr.X1, tr.Y1, tr.X2, tr.Y2, tr.Width, Top(1), Copper, true);
                 else if (tr.Layer == CopperLayer.Bottom) m.Strip(tr.X1, tr.Y1, tr.X2, tr.Y2, tr.Width, Under(1), Copper, false);
             }
 
-            foreach (var v in board.Vias)
+            foreach (var v in board.Vias.Where(v => Here(v.X, v.Y)))
             {
                 foreach (bool up in new[] { true, false })
                 {
@@ -189,7 +216,7 @@ namespace RobotTwin.CoreSim.Pcb
                 }
             }
 
-            foreach (var h in board.MountingHoles)
+            foreach (var h in board.MountingHoles.Where(h => Here(h.X, h.Y)))
             {
                 m.Flat(Circle(h.X, h.Y, h.Drill / 2, 32), Top(4), Hole);
                 m.Flat(Circle(h.X, h.Y, h.Drill / 2, 32), Under(4), Hole, false);
@@ -203,6 +230,7 @@ namespace RobotTwin.CoreSim.Pcb
                 List<(double, double)> On(IEnumerable<(double X, double Y)> local) => local.Select(p => comp.ToBoard(p.X, p.Y)).ToList();
                 foreach (var pad in fp.Pads)
                 {
+                    if (cuts != null && comp.ToBoard(pad.X, pad.Y) is var place && !Here(place.X, place.Y)) continue;
                     var shape = On(PadShapeOf(pad));
                     bool onTop = pad.IsThroughHole || (pad.Layer == CopperLayer.Top) != bottom;
                     bool onBottom = pad.IsThroughHole || (pad.Layer == CopperLayer.Top) == bottom;
@@ -219,9 +247,11 @@ namespace RobotTwin.CoreSim.Pcb
                 foreach (var s in fp.Silkscreen)
                 {
                     var a = On(new[] { (s.X1, s.Y1), (s.X2, s.Y2) });
+                    if (!Here((a[0].Item1 + a[1].Item1) / 2, (a[0].Item2 + a[1].Item2) / 2)) continue;
                     m.Strip(a[0].Item1, a[0].Item2, a[1].Item1, a[1].Item2, 0.15, bottom ? Under(2) : Top(2), Silk, !bottom);
                 }
 
+                if (cuts != null && cuts.PieceOf(comp) != piece) continue;
                 var (fx0, fy0, fx1, fy1) = BodyOf(fp);
                 var c0 = comp.ToBoard(fx0, fy0);
                 var c1 = comp.ToBoard(fx1, fy1);

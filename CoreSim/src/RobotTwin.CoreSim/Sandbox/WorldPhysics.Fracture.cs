@@ -533,6 +533,7 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var x in list)
             {
                 x.Mesh.InWhole = OwnerOf(it, x.Body).Centre;
+                LookOf(it, x);
                 Scene.Wake(x.Body);
             }
 
@@ -548,7 +549,10 @@ namespace RobotTwin.CoreSim.Sandbox
             bool again = list.Count > pieces.Count;
             Scene.Report(new PhysicsEvent(Scene.Time, it.Object.Id, again ? PhysicsEventKind.Information : PhysicsEventKind.BodyBroken, EventCodes.PartBroken,
                 again ? $"{list.Count} parça oldu: {area:0.#} mm² kesitte {tension:0.#} MPa" : $"kırıldı: {area:0.#} mm² kesitte {tension:0.#} MPa",
-                FormattableString.Invariant(again ? (FormattableString)$"in {list.Count} pieces: {tension:0.#} MPa across {area:0.#} mm²" : $"broke: {tension:0.#} MPa across {area:0.#} mm²"), load.Tension, !again));
+                FormattableString.Invariant(again ? (FormattableString)$"in {list.Count} pieces: {tension:0.#} MPa across {area:0.#} mm²" : $"broke: {tension:0.#} MPa across {area:0.#} mm²"), load.Tension, !again)
+            {
+                Data = new Dictionary<string, double> { ["x_m"] = where.X, ["y_m"] = where.Y, ["z_m"] = where.Z, ["area_m2"] = at.Area, ["energy_j"] = work },
+            });
         }
 
         /// <summary>How far a point (a body's frame) is outside its convex hull; negative inside.</summary>

@@ -435,8 +435,16 @@ class RobotWinClient:
 
     def video(self, path: str, **options: Any) -> dict:
         """The last analysis' replay as an animated GIF (from, to, fps, speed, width, height, fov_deg, eye, target or object,
-        overlay): one view holds the whole of what moved unless it follows an object. Returns {path, frames, bytes}."""
+        overlay): one view holds the whole of what moved unless it follows an object. ``closeups=True`` (or {most, slow, zoom,
+        codes}) goes in to the breaks and blows and slows down there; ``cameras=[{"name": "side", "view": "left"}, …]`` films the
+        same run by several cameras, a file each. Returns {path, frames, bytes}, with closeups the ``moments`` and with cameras
+        the ``films``."""
         return self.call("analysis.video", path=path, **options)
+
+    def moments(self, most: int = 10, **options: Any) -> list:
+        """The last analysis' breaks, partings and blows, the hardest first: [{time, kind, object, message, point, speed_m_s,
+        energy_j}]; ``codes`` takes other events instead."""
+        return self.call("analysis.moments", most=most, **options)
 
     def experiment(self, spec: Optional[dict] = None, file: Optional[str] = None, out: Optional[str] = None) -> dict:
         """Runs a designed experiment on the loaded world (or the spec's world_file): every combination of its factors with

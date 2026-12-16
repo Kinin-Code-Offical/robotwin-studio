@@ -66,7 +66,7 @@ namespace RobotTwin.CoreSim.Analysis
             return first;
         }
 
-        /// <summary>A part's pieces at a moment (world), as the last sample up to it has them; null while it is whole.</summary>
+        /// <summary>A part's pieces at a moment (world), between the samples on either side of it; null while it is whole.</summary>
         public List<(MeshModel Mesh, Vec3 Position, Quat Orientation)>? At(string objectId, double time)
         {
             Stage? stage = null;
@@ -75,10 +75,27 @@ namespace RobotTwin.CoreSim.Analysis
             if (stage == null) return null;
             int f = stage.Times.BinarySearch(time);
             if (f < 0) f = ~f - 1;
-            var at = stage.Poses[Math.Max(0, f)];
+            f = Math.Max(0, f);
+            var at = stage.Poses[f];
+            // [video-olay] a slow picture falls between two samples: moved on evenly, turned the shorter way
+            double part = f + 1 < stage.Times.Count ? (time - stage.Times[f]) / (stage.Times[f + 1] - stage.Times[f]) : 0;
+            if (part > 1e-6 && part < 1)
+            {
+                var next = stage.Poses[f + 1];
+                var between = new float[at.Length];
+                for (int i = 0; i < at.Length; i += 7)
+                {
+                    double same = 0;
+                    for (int k = 3; k < 7; k++) same += at[i + k] * next[i + k];
+                    for (int k = 0; k < 7; k++) between[i + k] = (float)(at[i + k] + part * ((k > 2 && same < 0 ? -next[i + k] : next[i + k]) - at[i + k]));
+                }
+
+                at = between;
+            }
+
             var list = new List<(MeshModel, Vec3, Quat)>(stage.Meshes.Count);
             for (int i = 0; i < stage.Meshes.Count; i++)
-                list.Add((stage.Meshes[i], new Vec3(at[i * 7], at[i * 7 + 1], at[i * 7 + 2]), new Quat(at[i * 7 + 3], at[i * 7 + 4], at[i * 7 + 5], at[i * 7 + 6]).Normalized()));
+                list.Add((stage.Meshes[i], new Vec3(at[i * 7], at[i * 7 + 1], at[i * 7 + 2]), new Quat(at[i * 7 + 6], at[i * 7 + 3], at[i * 7 + 4], at[i * 7 + 5]).Normalized()));
             return list;
         }
 

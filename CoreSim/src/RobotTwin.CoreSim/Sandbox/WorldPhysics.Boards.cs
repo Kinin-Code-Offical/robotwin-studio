@@ -146,6 +146,22 @@ namespace RobotTwin.CoreSim.Sandbox
             b.Waiting = true;
         }
 
+        /// <summary>[video-olay] A board's piece looks like the board it was: its copper, its print and the parts left on it.</summary>
+        private void LookOf(Item it, BrokenPiece x)
+        {
+            if (!_brokenBoards.TryGetValue(it.Object.Id, out var b) || !b.On.TryGetValue(x.Body, out int piece) || x.Mesh.Look != null) return;
+            var (mesh, turn, centre) = (x.Mesh, it.ShapeTurn, x.Mesh.InWhole!.Value);
+            x.Mesh.Look = new Lazy<MeshModel>(() =>
+            {
+                var laminate = new MeshModel();
+                foreach (var v in mesh.Vertices) laminate.Vertices.Add(turn.Rotate(v) + centre);
+                laminate.Indices.AddRange(mesh.Indices);
+                var look = BoardMesh.Build(b.Board, b.Cuts, piece, laminate).Coloured();
+                for (int i = 0; i < look.Vertices.Count; i++) look.Vertices[i] = turn.Conjugate.Rotate(look.Vertices[i] - centre);
+                return look;
+            });
+        }
+
         /// <summary>The circuit follows the boards that broke since the last step.</summary>
         private void OpenBoards(AnalogSimulator sim)
         {

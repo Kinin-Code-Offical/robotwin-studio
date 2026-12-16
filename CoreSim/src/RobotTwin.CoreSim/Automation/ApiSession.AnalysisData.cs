@@ -50,7 +50,8 @@ namespace RobotTwin.CoreSim.Automation
                 .Select(s => (JsonNode)new JsonObject { ["object"] = s.ObjectId, ["name"] = s.Name, ["frequencies_hz"] = J.Arr(s.Modal!.Frequencies) }).ToArray()));
             Add("analysis.flow", "{time?} → the air flow's frames [{time, name, cd, cl, drag_n …}] | one frame's slice fields and streamlines", AnalysisFlow);
             Add("analysis.events", "{from?, to?, kind?, code?, max=1000} → [{time, source, kind, code, message}]", AnalysisEvents);
-            Add("analysis.video", "{path (.gif | .mp4), from?, to? | around: {event | peak, before_s=0.5, after_s=0.5}, fps=20, speed=1, width=480, height=360, fov_deg=50, eye?[x,y,z], target?[x,y,z] | object?, overlay?, overlays?, scale?, deform_scale?, style?: flat|real, quality=70 (.mp4)} → {path, frames, bytes} (frames between two samples marked *)", AnalysisVideo);
+            Add("analysis.video", "{path (.gif | .mp4), from?, to? | around: {event | peak, before_s=0.5, after_s=0.5}, fps=20, speed=1, width=480, height=360, fov_deg=50, eye?[x,y,z], target?[x,y,z] | object?, overlay?, overlays?, scale?, deform_scale?, style?: flat|real, quality=70 (.mp4), closeups?: true | {most=3, slow?, zoom=1, codes?[]} (the impacts and breaks near and slow), cameras?: [{name, eye?, target?, object?, view?: front|back|left|right|top|iso, fov_deg?, closeups?}] (one film each, path-name.mp4)} → {path, frames, bytes, moments?, films?} (frames between two samples marked *)", AnalysisVideo);
+            AddDirectorMethods();   // [video-olay] analysis.moments (Automation/ApiSession.Director.cs)
             AddRenderMomentMethods();   // [render-olay] render.pick (Automation/ApiSession.RenderMoment.cs)
         }
 
@@ -280,6 +281,7 @@ namespace RobotTwin.CoreSim.Automation
         private JsonNode AnalysisVideo(JsonObject? p)
         {
             string path = SafePath(J.ReqStr(p, "path"), ".gif", ".mp4");
+            if (J.Get(p, "cameras") != null) return CameraFilms(AnalysisOrThrow(), p!, path);   // [video-olay]
             var v = ReplayFilm(AnalysisOrThrow(), p, "en", path.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase));
             if (Path.GetDirectoryName(path) is { Length: > 0 } folder) Directory.CreateDirectory(folder);
             File.WriteAllBytes(path, v.Film);
@@ -287,6 +289,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 ["path"] = path, ["bytes"] = v.Film.Length, ["frames"] = v.Frames, ["width"] = v.Width, ["height"] = v.Height,
                 ["fps"] = J.N(v.Fps), ["from"] = J.N(v.From), ["to"] = J.N(v.To), ["eye"] = v.Eye, ["target"] = v.Target,
+                ["moments"] = _filmed is { Count: > 0 } seen ? new JsonArray(seen.Select(m => (JsonNode?)m.Json()).ToArray()) : null,
             };
         }
 
@@ -316,7 +319,10 @@ namespace RobotTwin.CoreSim.Automation
             if (w < 16 || w > widest) throw ApiException.BadParam("width", "must be within 16 … " + widest);
             if (h < 16 || h > tallest) throw ApiException.BadParam("height", "must be within 16 … " + tallest);
             if (mp4) EvenSize(w, h);
-            int frames = (int)Math.Floor((to - from) / speed * fps + 1e-9) + 1;
+            var director = DirectorOf(r, p, from, to, speed, fps);   // [video-olay] Automation/ApiSession.Director.cs
+            _filmed = director?.Moments;
+            var times = director?.Times;
+            int frames = times?.Count ?? (int)Math.Floor((to - from) / speed * fps + 1e-9) + 1;
             if (frames > most) throw ApiException.BadParam("fps", "at most " + most + " frames: fewer a second, a shorter span or a faster speed");
             double fov = J.Num(p, "fov_deg", 5, 170) ?? 50;
             var view = new JsonObject { ["width"] = w, ["height"] = h, ["fov_deg"] = J.N(fov) };
@@ -334,12 +340,15 @@ namespace RobotTwin.CoreSim.Automation
                 view["eye"] = J.V(centre + new Vec3(-0.62, -0.55, upright ? 0.22 : 0.56).Normalized() * distance);
             }
 
+            director?.Frame(view, fov, w, h);
             var pictures = new List<byte[]>(mp4 ? 0 : frames);
             using var ms = new MemoryStream();
             using var film = mp4 ? new Formats.Mp4File(ms, w, h, fps, QualityOf(p)) : null;
             for (int k = 0; k < frames; k++)
             {
-                view["time"] = J.N(Math.Min(to, from + k * speed / fps) - start);
+                double now = times?[k] ?? Math.Min(to, from + k * speed / fps);
+                view["time"] = J.N(now - start);
+                director?.Look(view, now);
                 var reading = (JsonObject)AnalysisFrame(view);
                 var rgb = Convert.FromBase64String((string)reading["data"]!);
                 var bgra = new byte[w * h * 4];
@@ -352,7 +361,8 @@ namespace RobotTwin.CoreSim.Automation
                 }
 
                 bool between = reading["interpolated"]?.GetValue<bool>() == true;   // [render-olay] a frame between two samples: marked *
-                Stamp(bgra, w, h, "t=" + ((double)view["time"]!).ToString("0.00", CultureInfo.InvariantCulture) + "s" + (between ? "*" : string.Empty));
+                Stamp(bgra, w, h, "t=" + ((double)view["time"]!).ToString(director != null ? "0.000" : "0.00", CultureInfo.InvariantCulture) + "s" + (between ? "*" : string.Empty) +
+                    (director != null ? " x" + director.Rate(now).ToString("0.###", CultureInfo.InvariantCulture) : string.Empty));
                 if (film != null) film.Add(Rgb(bgra));
                 else pictures.Add(bgra);
             }
@@ -375,11 +385,12 @@ namespace RobotTwin.CoreSim.Automation
         {
             var store = r.Channels;
             double lo0 = double.PositiveInfinity, lo1 = double.PositiveInfinity, lo2 = double.PositiveInfinity;
-            double hi0 = double.NegativeInfinity, hi1 = double.NegativeInfinity, hi2 = double.NegativeInfinity;
+            double hi0 = double.NegativeInfinity, hi1 = double.NegativeInfinity, hi2 = double.NegativeInfinity, size = 0.02;
             foreach (var cx in store.Channels.Where(c => c.Name.StartsWith("body/", StringComparison.Ordinal) && c.Name.EndsWith("/px", StringComparison.Ordinal)))
             {
                 string stem = cx.Name.Substring(0, cx.Name.Length - 3);
                 if (store.Find(stem + "/py") is not { } cy || store.Find(stem + "/pz") is not { } cz) continue;
+                size = Math.Max(size, RadiusOf(stem.Substring(5)));
                 for (int i = 0; i < store.Count && i < cx.Count && i < cy.Count && i < cz.Count; i++)
                 {
                     double t = store.Time(i);
@@ -398,7 +409,7 @@ namespace RobotTwin.CoreSim.Automation
 
             var centre = new Vec3((lo0 + hi0) / 2, (lo1 + hi1) / 2, (lo2 + hi2) / 2);
             // the bodies' size round their centres: a sheet's half width, a robot's half length
-            return (centre, Math.Max(0.1, new Vec3(hi0 - lo0, hi1 - lo1, hi2 - lo2).Length / 2 + 0.15), hi2 - lo2 > Math.Max(hi0 - lo0, hi1 - lo1));
+            return (centre, new Vec3(hi0 - lo0, hi1 - lo1, hi2 - lo2).Length / 2 + size, hi2 - lo2 > Math.Max(hi0 - lo0, hi1 - lo1));
         }
 
         /// <summary>
@@ -439,7 +450,7 @@ namespace RobotTwin.CoreSim.Automation
             ['.'] = new[] { "000", "000", "000", "000", "010" }, ['='] = new[] { "000", "111", "000", "111", "000" },
             ['t'] = new[] { "010", "111", "010", "010", "011" }, ['s'] = new[] { "011", "100", "010", "001", "110" },
             ['-'] = new[] { "000", "000", "111", "000", "000" }, [' '] = new[] { "000", "000", "000", "000", "000" },
-            ['*'] = new[] { "000", "101", "010", "101", "000" },
+            ['*'] = new[] { "000", "101", "010", "101", "000" }, ['x'] = new[] { "000", "101", "010", "101", "000" },
         };
 
         private static StressFrame Nearest(StressResult s, double time) => s.Frames.OrderBy(f => Math.Abs(f.Time - time)).First();

@@ -366,15 +366,22 @@ TOOLS: List[Tool] = [
          "Writes the last run_analysis' replay as an MP4 (path ends in .mp4) or an animated GIF (.gif): from and to (s), fps, speed (0.5 = "
          "slow motion), width, height; one view holds everything that moved unless object follows one or eye and target "
          "set it; overlay paints the bodies by stress, fatigue, temperature or speed; style real (the default without an overlay) "
-         "shows materials, sun and reflections, flat one colour a body.",
+         "shows materials, sun and reflections, flat one colour a body. closeups: true goes in to every break and hard blow and "
+         "slows down there; cameras films the same run from several sides, one file each (path-name.mp4).",
          _schema({"path": {"type": "string"}, "style": {"type": "string", "enum": ["real", "flat"]}, "from": {"type": "number"}, "to": {"type": "number"},
                   "fps": {"type": "number", "minimum": 1, "maximum": 60}, "speed": {"type": "number", "exclusiveMinimum": 0},
                   "width": {"type": "integer", "minimum": 16, "maximum": 1920}, "height": {"type": "integer", "minimum": 16, "maximum": 1080},
                   "object": {"type": "string"}, "overlay": {"type": "string", "enum": ["stress", "fatigue", "temperature", "speed"]},
                   "eye": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
-                  "target": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}}, ["path"]),
+                  "target": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+                  "closeups": {"type": "boolean"},
+                  "cameras": {"type": "array", "maxItems": 16, "items": {"type": "object", "properties": {
+                      "name": {"type": "string"}, "view": {"type": "string", "enum": ["front", "back", "left", "right", "top", "iso"]},
+                      "object": {"type": "string"}, "eye": {"type": "array", "items": {"type": "number"}},
+                      "target": {"type": "array", "items": {"type": "number"}}}}}}, ["path"]),
          lambda sim, a: sim.call("analysis.video", style=a.get("style", "flat" if a.get("overlay") else "real"),
-                                 **_pick(a, "path", "from", "to", "fps", "speed", "width", "height", "object", "overlay", "eye", "target"))),
+                                 **_pick(a, "path", "from", "to", "fps", "speed", "width", "height", "object", "overlay", "eye", "target",
+                                         "closeups", "cameras"))),
     Tool("export_report", "Write a run's report",
          "Writes the last run_analysis as one self-contained HTML page (path .html: charts, motion, joints, contacts, "
          "fatigue, falling plates, power, events) or as JSON (.json). video (true or {from, to, fps, speed, width, height, "

@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A broken part's pieces lie as they lay in a replay and a render.** Their turns were kept in one order and read in another: a piece that had not turned was drawn half a turn round. They also move between two samples now instead of jumping. [video-olay]
+- A film of something small is framed by its size: every film had 15 cm of room round what moved. [video-olay]
 - **A load no longer grinds what it broke to dust.** A force of the timeline went on driving each chip with all its newtons: a board pushed at 800 N was in 22 pieces nine milliseconds after it broke. What pushes follows a piece now no faster than it would fall, and presses one that is held as before. [kirik-itis]
 - A sensor on an I²C bus stops answering when its wire comes out of the socket or breaks; only its supply was looked at. [kirilma-kart]
 - **Small parts cool as fast as they should.** Every part had the surface of the box round it and the still air of an endless cylinder: a ball had 1.91 times its surface and, below a few millimetres, a third to a half of its film. Each part has its own surface now (a tube's inside too), its shape's own share of air at rest, and a ball its own laws, in air and in liquids. Parts under 100 mm³ were warmed and cooled as if they were that large, and a ball or wheel held still weighed its box. [yuzey-alani]
@@ -20,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Films that know where to look.** `analysis.video` with `closeups` finds the recording's breaks and hard blows, goes in to each from a side nothing stands in, and slows down there; `cameras` films one run from several sides at once, a file each; `analysis.moments` gives the list. [video-olay]
+- A circuit board in a headless picture is the board, with its copper, print and parts, whole or in pieces; it was a 12 mm green box. [video-olay]
 - **A circuit board breaks, and its circuit with it.** With parts that can break on, a board parts as FR-4 of its outline and thickness. Copper and leads over the crack part; each half goes on with what is left on it. `board_nets_opened` names the nets, and `breaks.list` the components on each piece. [kirilma-kart]
 - Three benchmark worlds: a ball cooling in still air, a ball at its terminal speed, a magnet falling in a copper tube. [hf-kiyas]
 

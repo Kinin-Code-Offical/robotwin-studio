@@ -530,7 +530,7 @@ namespace RobotTwin.CoreSim.Automation
                     continue;
                 }
 
-                if (broke) AddFault(new RunnerEvent(pe.Time, pe.Source, RunnerEventKind.Failure, pe.Message, pe.Value) { Area = FaultAreas.OfPhysics(pe.Source), Code = pe.Code, English = pe.English }, World.Find(pe.Source) != null ? pe.Source : string.Empty);
+                if (broke) AddFault(new RunnerEvent(pe.Time, pe.Source, RunnerEventKind.Failure, pe.Message, pe.Value) { Area = FaultAreas.OfPhysics(pe.Source), Code = pe.Code, English = pe.English, Data = pe.Data }, World.Find(pe.Source) != null ? pe.Source : string.Empty);
                 else AddEvent(new RunnerEvent(pe.Time, pe.Source, trigger ? RunnerEventKind.Info : RunnerEventKind.Impact, pe.Message, pe.Value) { Code = pe.Code, English = pe.English, Data = pe.Data });
             }
         }
@@ -704,8 +704,10 @@ namespace RobotTwin.CoreSim.Automation
 
         private VisualSurface InPieces(WorldObject o, IEnumerable<(MeshModel Mesh, Vec3 Position, Quat Orientation)> pieces)
         {
+            var known = pieces.ToList();
+            if (known.All(p => p.Mesh.Look != null)) return Coloured(o, known.Select(p => (p.Mesh.Look!.Value, p.Position, p.Orientation)));
             var all = new MeshModel();
-            foreach (var (mesh, position, orientation) in pieces) all.Append(VisualMeshes.Placed(mesh, position, orientation));
+            foreach (var (mesh, position, orientation) in known) all.Append(VisualMeshes.Placed(mesh, position, orientation));
             return new VisualSurface(o.Id, o.Name, o.Kind.ToString().ToLowerInvariant(), ColorOfObject(o), 1, all, replacesBody: true);
         }
 
@@ -764,6 +766,12 @@ namespace RobotTwin.CoreSim.Automation
         {
             foreach (var o in World.Objects)
             {
+                if (o.Kind == WorldObjectKind.Board && Physics.PoseOf(o.Id) is { } place && Physics.PiecesOf(o.Id) == null && BoardLook(o) is { } board)
+                {
+                    list.Add(Coloured(o, new[] { (board, place.Position, place.Orientation) }));   // [video-olay]
+                    continue;
+                }
+
                 // a CAD part's own mesh, where the physics holds it by its hull: its pockets, holes and fillets
                 if (o.Kind != WorldObjectKind.Model || o.Mesh == null || Physics.PoseOf(o.Id) is not { } pose || Physics.PiecesOf(o.Id) != null) continue;
                 if (!_visualMeshes.TryGetValue(o.Id, out var local))
@@ -783,6 +791,27 @@ namespace RobotTwin.CoreSim.Automation
                 if (local == null || local.TriangleCount == 0) continue;
                 list.Add(new VisualSurface(o.Id, o.Name, o.Kind.ToString().ToLowerInvariant(), ColorOfObject(o), 1, VisualMeshes.Placed(local, pose.Position, pose.Orientation), replacesBody: true));
             }
+        }
+
+        /// <summary>[video-olay] A board as it is made: its outline, copper, print and parts, not the box the physics holds it by.</summary>
+        private MeshModel? BoardLook(WorldObject o)
+        {
+            if (_visualMeshes.TryGetValue(o.Id, out var known)) return known;
+            var board = World.FindDesign(o.DesignId)?.Package.Schematic.Board;
+            return _visualMeshes[o.Id] = board is { Width: > 0, Height: > 0 } ? Pcb.BoardMesh.Build(board).Coloured() : null;
+        }
+
+        private static VisualSurface Coloured(WorldObject o, IEnumerable<(MeshModel Mesh, Vec3 Position, Quat Orientation)> parts)
+        {
+            var all = new MeshModel();
+            var colours = new List<(double R, double G, double B)>();
+            foreach (var (mesh, position, orientation) in parts)
+            {
+                all.Append(VisualMeshes.Placed(mesh, position, orientation));
+                colours.AddRange(mesh.VertexColors!.Select(c => (c.R / 255.0, c.G / 255.0, c.B / 255.0)));
+            }
+
+            return new VisualSurface(o.Id, o.Name, o.Kind.ToString().ToLowerInvariant(), ColorOfObject(o), 1, all, replacesBody: true, vertexColours: colours.ToArray());
         }
 
         /// <summary>[basliksiz-render-kumas] Each model's mesh in its own frame, decoded once.</summary>

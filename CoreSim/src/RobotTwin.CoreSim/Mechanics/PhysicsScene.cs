@@ -3096,7 +3096,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 // round body), the speed it struck at and the impulse the solver gave it
                 Report(new PhysicsEvent(Time, b.Id, PhysicsEventKind.Impact, EventCodes.Impact, $"darbe {force:F1} N ({force / weight:F0} g) · {HitName(other)}", Invariant($"impact {force:F1} N ({force / weight:F0} g) · {EventCodes.En(HitName(other))}"), force, force > 4 * ImpactReportG * weight)
                 {
-                    Data = new Dictionary<string, double> { ["peak_force_n"] = force, ["duration_s"] = duration, ["relative_speed_m_s"] = speed, ["impulse_ns"] = impulse },
+                    Data = new Dictionary<string, double> { ["peak_force_n"] = force, ["duration_s"] = duration, ["relative_speed_m_s"] = speed, ["impulse_ns"] = impulse, ["x_m"] = point.X, ["y_m"] = point.Y, ["z_m"] = point.Z },
                 });
             }
         }
