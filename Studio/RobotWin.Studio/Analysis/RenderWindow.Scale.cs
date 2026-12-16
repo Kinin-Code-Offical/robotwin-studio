@@ -109,7 +109,17 @@ namespace RobotWin.Studio.Analysis
         private static double TextureU(double f) => double.IsNaN(f) ? 0.004 : 0.016 + 0.98 * Math.Clamp(f, 0, 1);
 
         /// <summary>The stress mesh's texture: with the grey band at its start when a threshold is set.</summary>
-        private ImageBrush StressBrush(double threshold) => double.IsNaN(threshold) ? HeatPlain : HeatGrey;
+        private ImageBrush StressBrush(double threshold, bool clear = false) => double.IsNaN(threshold) ? clear ? HeatPlainClear : HeatPlain : clear ? HeatGreyClear : HeatGrey;
+
+        private static readonly ImageBrush HeatPlainClear = Cleared(HeatPlain), HeatGreyClear = Cleared(HeatGrey);
+
+        private static ImageBrush Cleared(ImageBrush brush)
+        {
+            var clear = brush.Clone();
+            clear.Opacity = 0.4;
+            clear.Freeze();
+            return clear;
+        }
 
         private static ImageBrush MakeScaleBrush(bool grey)
         {

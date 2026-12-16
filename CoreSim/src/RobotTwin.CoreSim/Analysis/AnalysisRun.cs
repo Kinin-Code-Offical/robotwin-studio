@@ -454,6 +454,7 @@ namespace RobotTwin.CoreSim.Analysis
                 {
                     if (PartOf(world, scene, id, runner.Physics) is not { } part) continue;
                     if (OwnShape(part, world.Find(id)!, runner.Geometry) is { } open) result.Note(open);
+                    Hollow(part, runner.Physics);
                     parts[id] = part;
                 }
 
@@ -664,6 +665,17 @@ namespace RobotTwin.CoreSim.Analysis
             part.Solid = solid;
             part.Shape = "mesh";
             return note;
+        }
+
+        /// <summary>
+        /// [boru-gerilme] A tube or a cup as it is made, its walls and its floor: solved as the cylinder round it, a glass of 2.5 mm walls was a block of
+        /// glass and bore what it was given at a hundredth of its stress.
+        /// </summary>
+        internal static void Hollow(PartGeometry part, WorldPhysics? physics)
+        {
+            if (part.Shape != "cylinder" || physics?.TubeOf(part.ObjectId) is not { } tube || !(tube.Inner < part.Size.X)) return;
+            part.Solid = new TubeSolid(part.Size.X, tube.Inner, part.Size.Z, tube.Bottom);
+            part.Shape = "tube";
         }
 
         /// <summary>How many of a part's pieces are solved, the heaviest first, and the least a piece is worth it at (its share of the part).</summary>

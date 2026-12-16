@@ -337,6 +337,7 @@ Adımın bıraktığı hata, hareket boyuna göre hızlandıkça büyür: sarkac
 | <!--v:fem.hertz-->Temas: 1,5 mm temas yarıçapı için katı düzleme bastırılan çelik kürenin (R 10 mm) tepe basıncı (Hertz; ağ altında 0,15 mm'ye ikiye bölünerek inceltildi) | 20,99 GPa | 20,94 GPa | −0,05 GPa | −0,2 % | ±%5 |
 | <!--v:fem.modal-free-->Aynı çubuk serbest-serbest, 1. eğilme (βL = 4,7300; altı rijit kip ayrıldı) | 1297,1 Hz | 1285,8 Hz | −11,3 Hz | −0,9 % | −3 / +2 % |
 | <!--v:fem.modal-ball-->Serbest çelik kürenin (çap 20 mm) ilk titreşimi: Lamb'in burulma kipi, 2,501·√(G/ρ)/a | 125,08 kHz | 124,55 kHz | −0,54 kHz | −0,43 % | −%1 / +%2 |
+| <!--v:fem.ring-oval-->Serbest cam halkanın (Ø70, cidar 2,5, boy 10 mm) oval titreşimi: cidarın eğilmesi, (t/R²)·√(E/12ρ)·6/√5/2π | 1432 Hz | 1437 Hz | +5 Hz | +0,35 % | ±%3 |
 | <!--v:fem.oscillator-->Dinamik analiz: adımlar arasında doğrusal yükle adımlanan bir kipin osilatörü (ani yük ζ = 0 / 5 / 30 %, rampa), periyotta yedi adım: en büyük hata | 0 | p/k'nın 1·10⁻¹⁴ katı | — | — | 10⁻⁹ |
 | <!--v:fem.frf-->200 × 10 × 10 mm konsol ucundan sallanıyor (ζ = %2): f1/1000'de; tepede; yarım güç bandı | statik sehim; f1'de 0,9707/(2ζ) = 24,27 × statik; 2ζ = 0,040 | 1,0000 ×; 204,07 Hz'de 24,27 × (f1 204,12); 0,0403 | — | 0,00 / 0 / +0,7 % | ±0,1 / ±3 / ±5 % |
 | <!--v:fem.sudden-load-->Aynı konsolun uç yükü bir anda konuyor: sönümsüz tepe; sönümlü (ζ = %5) 25 periyot sonra | 2 × statik; statik | 1,982 ×; 0,9996 × | — | −0,9 %; −0,04 % | 1,95–2,02; ±0,5 % |

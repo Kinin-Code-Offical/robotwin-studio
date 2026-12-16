@@ -141,6 +141,11 @@ yeniden çözülür; tepe %5'ten az değişene kadar orada incelir, sonra bütü
 atalet, eklem kuvvetleri). Yalnız onlar çözülür. Temas noktası dolaşan teker ve bilyede hepsi gerekir. 2 saniyelik otomatik render, on dünyada, bu dilimden önce ve sonra:
 ikisi de 59 saniye; tek tek en çok su roketinde artıyor (2,9 → 6,4).
 
+**İçi boş parçalar (`boru-gerilme`, 16 Aralık).** `tube.wall` taşıyan bir parça (bardak, kâse, boru, kâğıt roket gövdesi) fizikte halka ve tabandır, ama gerilme
+onu dışındaki dolu silindir olarak çözüyordu: bardakta 73 cm³ cam yerine 385 cm³, 0,11 MPa yerine 0,0045. Artık `TubeSolid`'dir ve kendi ağını alır
+(`TetMesh.Tube.cs`): daire üçgenlenir, yükseklik boyunca aynı üçgenler üst üste konur, cidar iki (uzun ve çok ince boruda bir) ikinci derece katmandır, kenarlar gerçek
+daire üstündedir. Yerel inceltme ve ağ seçimi aynı yoldan sürer. Sınaması: serbest cam halkanın oval titreşimi 1437 Hz (kuram 1432), çekilen boruda F/A.
+
 ## Dördüncü dilim: sıvının adımı
 
 Sıvılı iki hazır dünya Otomatik'te 14 ve 16 dakika sürüyordu. Sıvının adımı fiziğinkine bağlıydı: Hızlı'da 1 ms, Hassas'ta 0,1.

@@ -1529,7 +1529,9 @@ namespace RobotWin.Studio.Analysis
                 }
             }
 
-            foreach (var (st, place) in solved)
+            // [boru-gerilme] glass stays clear under its colours, and goes last: a glass of water showed no water
+            bool Clear(StressResult st) => RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.RefractiveIndexOf(_world.Find(st.ObjectId)?.Material) > 1;
+            foreach (var (st, place) in solved.OrderBy(x => Clear(x.Stress) ? 1 : 0))
             {
                 if (st.Frames.Count == 0 || st.NodeCount == 0) continue;
                 var f = st.Frames.OrderBy(x => Math.Abs(x.Time - time)).First();
@@ -1589,7 +1591,7 @@ namespace RobotWin.Studio.Analysis
                 }
 
                 var mat = new MaterialGroup();
-                var brush = StressBrush(thr);
+                var brush = StressBrush(thr, Clear(st));
                 mat.Children.Add(new DiffuseMaterial(brush));
                 mat.Children.Add(new EmissiveMaterial(brush) { Color = Color.FromRgb(170, 170, 170) });
                 var model = new GeometryModel3D(mesh, mat) { BackMaterial = mat };

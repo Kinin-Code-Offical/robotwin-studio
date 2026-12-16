@@ -123,11 +123,17 @@ namespace RobotTwin.CoreSim.Sandbox
         /// its bore, a pipe. It collides as a ring of wall segments and has a tube's inertia (the mass at the rim). With
         /// "tube.bottom" (m) the lower end is closed by a disc of that thickness: a cup, a glass, a bottle without its neck.
         /// </summary>
-        private static void MakeTube(SceneBody body, double wall, double bottom = 0)
+        private readonly Dictionary<string, (double Inner, double Bottom)?> _bores = new Dictionary<string, (double, double)?>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>[boru-gerilme] The bore a round body has and how thick its floor is (m, 0: open at both ends); null for a full one.</summary>
+        public (double Inner, double Bottom)? TubeOf(string objectId) => _bores.TryGetValue(objectId, out var tube) ? tube : null;
+
+        /// <returns>Its bore's radius and its floor's thickness, or null where it stays full.</returns>
+        private static (double Inner, double Bottom)? MakeTube(SceneBody body, double wall, double bottom = 0)
         {
-            if (body.Shape is not { Kind: ShapeKind.Cylinder } cyl) return;
+            if (body.Shape is not { Kind: ShapeKind.Cylinder } cyl) return null;
             double ro = cyl.Radius, ri = Math.Max(0, ro - Math.Min(wall, ro)), h = cyl.HalfHeight;
-            if (ri <= 1e-5) return;
+            if (ri <= 1e-5) return null;
             bottom = Math.Max(0, Math.Min(bottom, 2 * h - 1e-4));
             // A vessel's inside is seen by liquids: a finer ring keeps its wall round (24 segments of 15°).
             int n = bottom > 0 ? 24 : 16;
@@ -165,6 +171,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
             body.Pieces = pieces;
             body.Inertia = inertia;
+            return (ri, bottom);
         }
 
         private static CollisionShape BoxPiece(Vec3 centre, Vec3 size)

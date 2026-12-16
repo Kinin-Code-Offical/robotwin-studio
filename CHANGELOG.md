@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Glasses, bowls, pipes and tubes are solved hollow in a render:** the stress of a part with a wall and a bore was the full cylinder's round it, so a glass of 2.5 mm walls showed 0.0045 MPa for 0.11 and a bowl a hundredth of its own. They are meshed as their walls and floor, on true circles; glass stays clear under the stress colours [boru-gerilme]
+- **A saved render opens with its parts where they stood:** the stress and heat meshes lost their place on their objects in the file, so a bowl sank into the table and a wheel lay on its side. Renders saved before this keep the fault [kayit-yer]
 - **A displacement in a strength study keeps its place and says its force:** its millimetres no longer vanish when its axis is changed or it is set to 0, and the newtons it takes stand in the results; the comparison with the solve before names its rows again [fem-yer-degistirme]
 - **A mesh check that was made says how far the stress may be off.** Where three meshes did not draw nearer in order it was left empty and read as not made [ag-denetimi]
 - **The render window tells what it does:** the stress of all parts is one stage with the part's number and the time left for all of them, the tree on the left follows the settings, the air's time is told for the graphics card, and a small model's flow lines no longer hide it [render-pencere]

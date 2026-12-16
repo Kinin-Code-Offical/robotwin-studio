@@ -130,6 +130,15 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 return straight;
             }
 
+            if (solid is TubeSolid tube && atX == null && atY == null && atZ == null)   // [boru-gerilme] TetMesh.Tube.cs
+            {
+                var round = Tube(tube, h);
+                if (regions != null && regions.Count > 0) round.Bisect(solid, regions, 2 * maxCells);
+                if (order == 2) round.MakeQuadratic(solid);
+                round.FindSurface();
+                return round;
+            }
+
             var b = solid.Bounds;
             var size = b.Size;
             double[] xs, ys, zs;

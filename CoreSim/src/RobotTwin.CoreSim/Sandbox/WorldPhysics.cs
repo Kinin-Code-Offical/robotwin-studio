@@ -337,8 +337,8 @@ namespace RobotTwin.CoreSim.Sandbox
                     break;
             }
 
-            if (g.Shape is "cylinder-z" or "cylinder-x" or "cylinder-y" && Param(o, "tube.wall", 0) > 0) MakeTube(body, Param(o, "tube.wall", 0), Param(o, "tube.bottom", 0));   // [tube]
-            else if (g.Shape == "cylinder-z" && string.Equals(o.PartId, "coil", StringComparison.OrdinalIgnoreCase)) MakeTube(body, CoilWall(o));   // [em-induksiyon] a winding's bore
+            if (g.Shape is "cylinder-z" or "cylinder-x" or "cylinder-y" && Param(o, "tube.wall", 0) > 0) _bores[o.Id] = MakeTube(body, Param(o, "tube.wall", 0), Param(o, "tube.bottom", 0));   // [tube]
+            else if (g.Shape == "cylinder-z" && string.Equals(o.PartId, "coil", StringComparison.OrdinalIgnoreCase)) _bores[o.Id] = MakeTube(body, CoilWall(o));   // [em-induksiyon] a winding's bore
 
             if (g.SensorOrigin is { } so && _circuit?.ComponentRef(o.Id) is { } sref)
             {

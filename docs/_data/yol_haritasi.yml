@@ -6246,6 +6246,24 @@ asamalar:
     durum: bitti
     tarih: 2026-12-16
     not: '16 Aralık: su bardağının 0,5 saniyesi Standart''ta 54 → 20 s, Hassas''ta 274 → 78 s (kurulum 117 → 12 s). Yatışma %1 sıkışmayla ve titreme kalınca biter, büyük sıvı bütün çekirdeklere bölünür, basınç dörder komşuyla; son ikisi bit bit aynı (LiquidSpeedTests). Kalan: yapışma ve komşu arama vektörde değil, verimli çekirdekte dörtlü yolun kazancı yok.'
+  - id: boru-gerilme
+    baslik: 'İçi boş parçalar kendi cidarıyla çözülür'
+    ayrinti: 'Render bir bardağın, kâsenin ya da borunun gerilmesini dışındaki dolu silindirle çözüyordu; sonuç gerçeğin 25 ile 100 katı altındaydı.'
+    alan: FEM
+    oncelik: P1
+    kim: Fizik oturumu
+    durum: bitti
+    tarih: 2026-12-16
+    not: '16 Aralık: `TubeSolid` ve daire üstünde katmanlı ağı (`TetMesh.Tube.cs`); halka titreşimi kurama %0,3, çekme F/A''ya tam (HollowPartStressTests). Cam gerilme renginde saydam kalır. Kalan: ısı çözümü ve hava bu parçaları hâlâ dış şekliyle alır; kutu kabuklarda (`shell`) duvarların gerilmesi ayrı bakılacak.'
+  - id: kayit-yer
+    baslik: 'Kaydedilen render parçaları yerinde açar'
+    ayrinti: 'Gerilme ve ısı ağlarının nesne üstündeki yeri ve dönüşü dosyaya yazılmıyordu; yeniden açılan render''da kâse masaya gömülüyor, tekerlek yatıyordu.'
+    alan: Render
+    oncelik: P1
+    kim: Fizik oturumu
+    durum: bitti
+    tarih: 2026-12-16
+    not: '16 Aralık: yer, dönüş ve kirişin yönü dosyanın sonuna yazılır; eski dosyalar okunur ama yerleri onlarda yoktur (HollowPartStressTests).'
   - id: hf-kiyas
     baslik: 'Bağımsız kıyas kataloğu ve nedensellik denetimleri'
     ayrinti: 'Analitik sonuçlu kıyaslar (itilen blok, yuvarlanan küre, Atwood, eğik düzlem, mıknatıs kuvveti, karşılıklı endüktans, Poiseuille, sürükleme, Fourier) ve nedensellik denetimleri (dişli ayrılınca aktarım kesilir, mıknatıs ters dönünce kuvvet yön değiştirir).'

@@ -1888,7 +1888,21 @@ namespace RobotTwin.CoreSim.Analysis
             w.Write(x.MeshChosen);
             w.Write(x.MeshSettled);
             W(w, x.Damage);   // [yorulma-cevrim]
+            // [kayit-yer] where its mesh stands on its object: in a render opened again a bowl had sunk into the table and a wheel lay on its side
+            Place(w, x.BodyOffset, x.BodyTurn);
+            W(w, x.BeamUp);
         }
+
+        private static void Place(BinaryWriter w, Vec3 offset, Quat turn)
+        {
+            W(w, offset);
+            w.Write(turn.W);
+            w.Write(turn.X);
+            w.Write(turn.Y);
+            w.Write(turn.Z);
+        }
+
+        private static (Vec3 Offset, Quat Turn) Place(BinaryReader r) => (V(r), new Quat(r.ReadDouble(), r.ReadDouble(), r.ReadDouble(), r.ReadDouble()));
 
         private static StressResult ReadStress(BinaryReader r)
         {
@@ -1947,6 +1961,11 @@ namespace RobotTwin.CoreSim.Analysis
                 if (r.BaseStream.Length - r.BaseStream.Position >= 26)
                     (x.MeshChange, x.MeshGci, x.MeshExtrapolated, x.MeshChosen, x.MeshSettled) = (r.ReadDouble(), r.ReadDouble(), r.ReadDouble(), r.ReadBoolean(), r.ReadBoolean());
                 if (r.BaseStream.Length - r.BaseStream.Position >= 4) x.Damage = Fa(r) ?? Array.Empty<float>();   // [yorulma-cevrim]
+                if (r.BaseStream.Length - r.BaseStream.Position >= 80)   // [kayit-yer]
+                {
+                    (x.BodyOffset, x.BodyTurn) = Place(r);
+                    x.BeamUp = V(r);
+                }
             }
 
             return x;
@@ -1987,6 +2006,7 @@ namespace RobotTwin.CoreSim.Analysis
             }
 
             W(w, x.Notes);
+            Place(w, x.BodyOffset, x.BodyTurn);   // [kayit-yer]
         }
 
         private static ThermalResult ReadThermal(BinaryReader r)
@@ -2004,6 +2024,7 @@ namespace RobotTwin.CoreSim.Analysis
             n = r.ReadInt32();
             for (int i = 0; i < n; i++) x.Sources.Add((r.ReadString(), r.ReadDouble(), r.ReadDouble()));
             Sl(r, x.Notes);
+            if (r.BaseStream.Length - r.BaseStream.Position >= 56) (x.BodyOffset, x.BodyTurn) = Place(r);   // [kayit-yer]
             return x;
         }
 

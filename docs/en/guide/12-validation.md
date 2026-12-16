@@ -337,6 +337,7 @@ What the step leaves grows as the motion gets quicker for its size: a pendulum's
 | <!--v:fem.hertz-->Contact: a steel sphere (R 10 mm) pressed on a rigid flat for a 1.5 mm contact radius, its peak pressure (Hertz; the mesh bisected to 0.15 mm under it) | 20.99 GPa | 20.94 GPa | −0.05 GPa | −0.2 % | ±5 % |
 | <!--v:fem.modal-free-->Same bar free-free, 1st bending (βL = 4.7300; six rigid modes set apart) | 1297.1 Hz | 1285.8 Hz | −11.3 Hz | −0.9 % | −3 / +2 % |
 | <!--v:fem.modal-ball-->The first ring of a free steel ball of 20 mm: Lamb's twisting mode, 2.501·√(G/ρ)/a | 125.08 kHz | 124.55 kHz | −0.54 kHz | −0.43 % | −1 % / +2 % |
+| <!--v:fem.ring-oval-->The oval ringing of a free glass ring (Ø70, wall 2.5, 10 mm long): its wall's bending, (t/R²)·√(E/12ρ)·6/√5/2π | 1432 Hz | 1437 Hz | +5 Hz | +0.35 % | ±3 % |
 | <!--v:fem.oscillator-->Dynamic analysis: a mode's oscillator stepped for a load straight between steps (suddenly applied at ζ = 0 / 5 / 30 %, a ramp), seven steps a period: worst error | 0 | 1·10⁻¹⁴ of p/k | — | — | 10⁻⁹ |
 | <!--v:fem.frf-->The 200 × 10 × 10 mm cantilever swung at its tip (ζ = 2 %): at f1/1000; at its peak; the half-power band | the static deflection; 0.9707/(2ζ) = 24.27 × static at f1; 2ζ = 0.040 | 1.0000 ×; 24.27 × at 204.07 Hz (f1 204.12); 0.0403 | — | 0.00 / 0 / +0.7 % | ±0.1 / ±3 / ±5 % |
 | <!--v:fem.sudden-load-->The same cantilever, its tip load put on all at once: undamped peak; damped (ζ = 5 %) after 25 periods | 2 × static; static | 1.982 ×; 0.9996 × | — | −0.9 %; −0.04 % | 1.95–2.02; ±0.5 % |
